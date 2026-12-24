@@ -6,9 +6,13 @@ import { execFile } from 'node:child_process';
 export interface AudioQuelle {
   knoten: string; beschreibung: string; zustand: string; kanaele: number; ports: string[];
   usb: { vendor: string; produkt: string } | null;
+  pairs?: string[][];   // the ports in pairs, in port order (capturePairs): a card with many channels offers one input per pair
+  positions?: string[];  // with pairs: the channel name of every port (AUX0 ...), the channel map of a recording of the whole card (listen.ts)
 }
+/** The capture ports of a source as pairs in port order: 1+2, 3+4 ...; a last single port stands alone. */
+export const capturePairs = (ports: readonly string[]): string[][] => Array.from({ length: Math.ceil(ports.length / 2) }, (_, i) => ports.slice(2 * i, 2 * i + 2));
 export interface MidiQuelle { port: string; alias: string }
-export interface Erkennung { audio: AudioQuelle[]; midi: MidiQuelle[] }
+export interface Erkennung { audio: AudioQuelle[]; midi: MidiQuelle[]; midi_out?: MidiQuelle[] }   // midi_out: the sockets a cable to an instrument can go to (absent: none)
 export const LEER: Erkennung = { audio: [], midi: [] };
 
 interface Obj { id?: number; type?: string; info?: { state?: string; props?: Record<string, unknown> } }
@@ -41,19 +45,24 @@ export function liesDump(dump: unknown): Erkennung {
     const dev = typeof prop(n, 'device.id') === 'number' ? geraete.get(prop(n, 'device.id') as number) : undefined;
     const usb = dev && prop(dev, 'device.bus') === 'usb'
       ? { vendor: text(prop(dev, 'device.vendor.id')), produkt: text(prop(dev, 'device.product.id')) } : null;
+    const jack = eindeutig ? meine.map((p) => `${client}:${text(prop(p, 'port.name'))}`) : [];
     audio.push({ knoten: name, beschreibung: text(prop(n, 'node.description')) || name, zustand: n.info?.state ?? '',
-      kanaele: Number(prop(n, 'audio.channels') ?? meine.length), ports: eindeutig ? meine.map((p) => `${client}:${text(prop(p, 'port.name'))}`) : [], usb });
+      kanaele: Number(prop(n, 'audio.channels') ?? meine.length), ports: jack, usb,
+      ...(jack.length > 2 ? { pairs: capturePairs(jack), positions: meine.map((p) => text(prop(p, 'audio.channel'))) } : {}) });
   }
-  const midi: MidiQuelle[] = [];
+  const midi: MidiQuelle[] = [], out: MidiQuelle[] = [];
   for (const p of ports) {
-    if (!text(prop(p, 'format.dsp')).toLowerCase().includes('midi') || prop(p, 'port.direction') !== 'out' || prop(p, 'port.physical') !== true) continue;
+    if (!text(prop(p, 'format.dsp')).toLowerCase().includes('midi') || prop(p, 'port.physical') !== true) continue;
     const nn = text(prop(knoten.get(Number(prop(p, 'node.id'))), 'node.name'));
     if (!nn || nn.startsWith('cypherdj-')) continue;
-    midi.push({ port: `${nn}:${text(prop(p, 'port.name'))}`, alias: text(prop(p, 'port.alias')) });
+    const found = { port: `${nn}:${text(prop(p, 'port.name'))}`, alias: text(prop(p, 'port.alias')) };
+    if (prop(p, 'port.direction') === 'out') midi.push(found);
+    else if (prop(p, 'port.direction') === 'in') out.push(found);
   }
   audio.sort((a, b) => a.knoten.localeCompare(b.knoten));
   midi.sort((a, b) => a.port.localeCompare(b.port));
-  return { audio, midi };
+  out.sort((a, b) => a.port.localeCompare(b.port));
+  return { audio, midi, ...(out.length ? { midi_out: out } : {}) };
 }
 
 // Startet `pw-dump` (nur lesend). Wirft, wenn es fehlt oder nicht antwortet; der Aufrufer meldet dann erkennung = nicht_verfuegbar.

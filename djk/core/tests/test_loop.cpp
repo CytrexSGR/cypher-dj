@@ -83,10 +83,10 @@ int main() {
   PRUEF(fehler_von(dir / "gibt_es_nicht").find("loop.json: fehlt") != std::string::npos);
   PRUEF(cdj::loop_name_ok("c-143012-2t") && !cdj::loop_name_ok("../x") && !cdj::loop_name_ok("") &&
         !cdj::loop_name_ok("Gross") && !cdj::loop_name_ok("abcdefghijklmnopqrstuvwxyz0123456"));
-  PRUEF(cdj::loop_beats_ok(1) && cdj::loop_beats_ok(32) && cdj::loop_beats_ok(3) && !cdj::loop_beats_ok(64));
+  PRUEF(cdj::loop_beats_ok(1) && cdj::loop_beats_ok(32) && cdj::loop_beats_ok(3) && cdj::loop_beats_ok(64) && !cdj::loop_beats_ok(65));
   for (int nb = 1; nb <= 12; ++nb) PRUEF(cdj::loop_beats_ok(nb));
-  for (int nb : {14, 16, 18, 20, 22, 24, 28, 32}) PRUEF(cdj::loop_beats_ok(nb));
-  for (int nb : {0, -4, 13, 15, 17, 19, 21, 23, 25, 26, 27, 29, 30, 31, 33, 64}) PRUEF(!cdj::loop_beats_ok(nb));
+  for (int nb : {14, 16, 18, 20, 22, 24, 28, 32, 40, 48, 56, 64}) PRUEF(cdj::loop_beats_ok(nb));
+  for (int nb : {0, -4, 13, 15, 17, 19, 21, 23, 25, 26, 27, 29, 30, 31, 33, 34, 36, 39, 41, 44, 47, 52, 60, 63, 65, 128}) PRUEF(!cdj::loop_beats_ok(nb));
   // Plan Grid: versatz_frames gelesen; fehlt = 0; Betrag >= frames oder nicht ganzzahlig = Fehler
   schreibe(dir / "v1", R"({"schema":1,"name":"v","beats":4,"bpm":128,"frames":90000,"datei":"loop.f32","versatz_frames":-1200})", 90000);
   { std::string fe; auto lv = cdj::lade_loop((dir / "v1").string(), &fe); PRUEF(lv && lv->versatz == -1200); }

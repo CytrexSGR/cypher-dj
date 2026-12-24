@@ -1,0 +1,47 @@
+# one-source fence, site lines of area core (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB site TAB <exact code text, comments blanked, whitespace collapsed> TAB <tag>; written by hand from the survey rows (plan D3).
+# A site whose text is gone fails (GONE): remove the line in the same commit (--prune --area core), or re-add it with the new text.
+djk/core/CMakeLists.txt	site	PASS_REGULAR_EXPRESSION "POSITIVPROBE GERISSEN: 2 layout rows"	not-a-count:other-meaning
+djk/core/dsp/include/cypherdj/dsp/controls.h	site	send_1, send_2, send_3, send_4, anzahl };	not-a-count:tripwire
+djk/core/hand/tool/seam_probe.cpp	site	stellwerk::TeilBefehl{7, stellwerk::Quelle::cypher, "p", 0, "deck/2/fader", 64.0, 32.0, 0.0f, 0, 0, "", ""}	not-a-count:other-meaning
+djk/core/hand/tool/seam_probe.cpp	site	tab.suche("deck/1/fader")	not-a-count:other-meaning
+djk/core/include/cypherdj/arr_playback.h	site	constexpr int ARR_ZELLEN = 8;	phase3:loop-deck
+djk/core/include/cypherdj/core.h	site	int16_t mensch_wieder_[64] = {};	not-a-count:other-meaning
+djk/core/include/cypherdj/core.h	site	int32_t hall_gemeldet_[4] = {-1, -1, -1, -1};	not-a-count:counter
+djk/core/include/cypherdj/core.h	site	int32_t spur_gemeldet_[5] = {-1, -1, -1, -1, -1};	not-a-count:other-meaning
+djk/core/include/cypherdj/core.h	site	int32_t warp_gemeldet_[4] = {-1, -1, -1, -1};	not-a-count:counter
+djk/core/include/cypherdj/capture.h	site	MITSCHNITT_SUMME_KANAELE = 3;	not-a-count:tripwire
+djk/core/include/cypherdj/mixer.h	site	MIX_GRAPH_BLENDE = 480, MIX_BK_FREI = 8;	not-a-count:other-meaning
+djk/core/include/cypherdj/mixer.h	site	void verarbeite(int n, float* master_l, float* master_r, float* cue_l, float* cue_r);	phase3:output-stage
+djk/core/include/cypherdj/state.h	site	CDJ_Z_REGLER * 96 + 32 * 144 + 4 * 168, "Echtzeit-Fach"	not-a-count:tripwire
+djk/core/include/cypherdj/state.h	site	sizeof(cdj_z_abos) == 32 + 8 * 64, "Abonnenten-Fach"	not-a-count:other-meaning
+djk/core/signalbox/include/cypherdj/signalbox/signalbox.h	site	bool stems_[5] = {};	not-a-count:tripwire
+djk/core/signalbox/src/controls.cpp	site	for (int nr = 1; nr <= 8; nr++) {	not-a-count:other-meaning
+djk/core/signalbox/src/controls.cpp	site	for (int nr = 1; nr <= 8; nr++) {	not-a-count:other-meaning
+djk/core/signalbox/src/controls.cpp	site	for (int nr = 9; nr <= 32; nr++) {	not-a-count:other-meaning
+djk/core/signalbox/src/controls.cpp	site	for (int nr = 9; nr <= 32; nr++) {	not-a-count:other-meaning
+djk/core/signalbox/src/controls.cpp	site	for (int u = 0; u < 3; u++) {	phase3:effect-unit
+djk/core/src/arr_bindung.cpp	site	case sw::Rolle::spur_fx_1: feld = ARR_F_FX0 + 0; break;	phase3:effect-unit
+djk/core/src/arr_bindung.cpp	site	case sw::Rolle::spur_fx_2: feld = ARR_F_FX0 + 1; break;	phase3:effect-unit
+djk/core/src/arrangement.cpp	site	for (int s = 0; s < ARR_FX_POOL && best < 0; ++s) if (!belegt[s] && !fx_pool_[s].klingt() && !fx_pool_[ARR_FX_POOL + s].klingt()) best = s;	phase3:effect-unit
+djk/core/src/core_arr.cpp	site	const int32_t v[4] = {arr_->werk_stimmen(),	not-a-count:counter
+djk/core/src/core_arr.cpp	site	const int32_t v[4] = {p && p->an() ? 1 : 0,	not-a-count:counter
+djk/core/src/core_commands25.cpp	site	c.nr < 0 || c.nr > 16	not-a-count:other-meaning
+djk/core/src/core_commands25.cpp	site	einheit < 1 || einheit > Mixer::FX3_EINHEIT + 1	phase3:effect-unit
+djk/core/src/core_hand.cpp	site	for (int i = 0; i < 4; ++i) if (rest <= FRIST[i])	not-a-count:other-meaning
+djk/core/src/core_hand.cpp	site	if (v > 4.0 - 1e-9) v = 0.0;	not-a-count:other-meaning
+djk/core/src/core_hand.cpp	site	static const double FRIST[4] = {128.0, 64.0, 32.0, 16.0};	not-a-count:other-meaning
+djk/core/src/core_hand.cpp	site	std::fmod(ziel - ref->quell_beat_bei(s_ab), 4.0)	not-a-count:other-meaning
+djk/core/src/core_signalbox.cpp	site	mixer_->verarbeite(m, links_ + off, rechts_ + off, cue_l_ + off, cue_r_ + off);	phase3:output-stage
+djk/core/src/core_state.cpp	site	n_mensch_wieder_ < 64	not-a-count:other-meaning
+djk/core/src/main.cpp	site	const int n_ziele = master ? (cue ? 4 : 2) : 0;	phase3:output-stage
+djk/core/src/main.cpp	site	k < 2 ? master : cue, k % 2 ? "R" : "L"	phase3:output-stage
+djk/core/src/mixer.cpp	site	const Wert& rw = fx_rueck_[1];	phase3:effect-unit
+djk/core/src/mixer.cpp	site	fx_l_[1][i] != 0.0f || fx_r_[1][i] != 0.0f	phase3:effect-unit
+djk/core/src/mixer.cpp	site	hall_->block(fx_l_[1], fx_r_[1], hall_l_, hall_r_, n);	phase3:effect-unit
+djk/core/src/programm/start.cpp	site	for (int k = 0; k < 4; ++k) g_aus[k] = jack_port_register(g_client, NAMEN[k],	phase3:output-stage
+djk/core/src/programm/start.cpp	site	static const char* NAMEN[4] = {"master_L", "master_R", "cue_L", "cue_R"};	phase3:output-stage
+djk/core/src/ring_capture.cpp	site	m.l.push_back(d[i + 0]);	phase3:output-stage
+djk/core/src/ring_capture.cpp	site	m.r.push_back(d[i + 1]);	phase3:output-stage
+djk/core/src/state_file.cpp	site	Z_ABOS = 32 + 8 * 64;	not-a-count:frozen-format
+djk/core/src/state_file.cpp	site	Z_HINTER_REGLER = 32 * 144 + 4 * 168;	not-a-count:frozen-format

@@ -83,9 +83,10 @@ test('a track that strikes all 16 steps of every bar: ohne_loch, in the wording 
   assert.equal(h[1], 'Track 2 "Drums" hh strikes all 16 steps of the bar, no hole. Leave one hole per beat ([hh hh hh ~]*4) and keep its other hits.');
 });
 
-test('a closed fader on a clashing track is named in the hint', () => {
+test('a closed track clashes with nothing on the whole map; asked about that track, the hint names it and its fader', () => {
   const p = modul([spur(1, 'Kick', bk('drums-kick'), vierAufDieEins), spur(2, 'Sub Bass', bk('bass-sub'), [note(0, 31)], { fader_db: -70 })]);
-  const h = befundHinweise(befundeVon(jamKarte(p, kitKlaenge)), 3);
+  assert.deepEqual(befundeVon(jamKarte(p, kitKlaenge)).tief_auf_tief, []);
+  const h = befundHinweise(befundeVon(jamKarte(p, kitKlaenge), { strom: 2 }), 3);
   assert.match(h[0], /track 2 "Sub Bass" is held \(fader at -70 dB\): it clashes the moment it sounds\.$/);
 });
 

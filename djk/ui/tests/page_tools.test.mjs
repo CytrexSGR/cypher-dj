@@ -394,8 +394,11 @@ test('review: a refusal of the 2nd /regler request stops the apply: the 3rd is n
   assert.match(hauptfeld().querySelector('.preset-meldung').textContent, /^Applied Tight Gate/);
 });
 
-test('dock helpers: gateGrJetzt and masterLimiterJetzt read the live values without the DOM', async () => {
+test('dock helpers: gateGrJetzt and masterLimiterJetzt read the live values without the DOM', async (t) => {
   const { gateGrJetzt, busGrJetzt, masterLimiterJetzt, zeigeMasterLimiter } = await import('../public/effects_view.js');
+  // a reading counts for 500 ms, and on a busy machine the page of this test needs longer than that to take one event: the clock stands still here
+  const now = performance.now();
+  t.mock.method(performance, 'now', () => now);
   assert.equal(gateGrJetzt('deck/1'), gateGrJetzt('deck/1'), 'callable');
   sendeStrom('/zustand/mix', { kanal: 'deck/1', gate_db: 12 });
   assert.equal(gateGrJetzt('deck/1'), 12);

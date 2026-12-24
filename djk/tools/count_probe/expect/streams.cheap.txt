@@ -1,0 +1,8 @@
+# count probe expectation, entity streams, stage cheap; recorded 2026-12-21 on 789062ec2; one name per line
+count-words:streams
+name-lists
+pytest:test_controls_lines_rows.py::test_row_digests_unchanged[attrappe]
+pytest:test_controls_lines_rows.py::test_row_digests_unchanged[info]
+pytest:test_schema_ties.py::test_regler_pattern_follows_the_source
+pytest:test_streams_table.py::test_mutation_turns_red[9-outside
+schema-regler-pfad

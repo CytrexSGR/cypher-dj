@@ -1,0 +1,2 @@
+# count probe expectation, entity sends, stage core; recorded 2026-12-21 from probe 778 (woche/train-g 8cf26e554) after naming its unnamed guards; one name per line
+dsp-sends

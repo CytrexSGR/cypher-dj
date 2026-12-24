@@ -1281,7 +1281,7 @@ class J2Seite:
         self.wav = wav
         self.loops = [{"name": "starter-909-groove", "ladbar": True}, {"name": "starter-neuro-bass", "ladbar": True}]
         self.kanal_db = lambda kanal, t: None                # per channel level override; None follows pegel_db
-        self.zeile = {1: None, 2: None}                      # the cell row each loop deck plays (1-based), as /loopdeck/stand shows it
+        self.zeile = None                                    # the cell row the loop player plays (1-based), as /loopdeck/stand shows it
         self.aktiv = None                                    # the active SEQ scene slot
         self.zellen_haengen = False                          # only the loop deck cells do not follow a scene call
         self.seq_haengt = False                              # only the SEQ scene slot does not follow a scene call
@@ -1315,24 +1315,23 @@ class J2Seite:
                     t = time.monotonic() - seite.t0
                     master = seite.pegel_db(t)
                     kan = {}
-                    for k in ("master", "deck/1", "deck/2", "pad/1", "pad/2", "strom/1", "strom/2", "strom/3"):
+                    for k in ("master", "loops/1", "pad/1", "pad/2", "strom/1", "strom/2", "strom/3"):
                         db = seite.kanal_db(k, t)
                         db = master if db is None else db
                         kan[k] = {"n": 20, "max_db": db, "median_db": db}
                     return self._senden(200, {"sek": 1, "kanaele": kan})
                 if pfad == "/regler" and getattr(seite, "ramp_pflicht", False) and quelle != "andreas" and isinstance(koerper, dict) \
-                        and str(koerper.get("pfad", "")).startswith("deck/") and not koerper.get("takte"):
+                        and str(koerper.get("pfad", "")).startswith("loops/") and not koerper.get("takte"):
                     return self._senden(409, {"fehler": "nur_rampe", "pfad": koerper["pfad"], "text": "A raise needs a ramp of at least one bar."})
                 if pfad == "/regler" and seite.hoerschein and quelle != "andreas" and isinstance(koerper, dict) \
-                        and str(koerper.get("pfad", "")).startswith("deck/"):
+                        and str(koerper.get("pfad", "")).startswith("loops/"):
                     return self._senden(409, {"ok": False, "grund": "kein_hoerschein", "text": "Only a human opens this channel."})
                 if pfad == "/loopdeck/szene" and isinstance(koerper, dict) and not seite.szene_haengt and not seite.zellen_haengen:
-                    seite.zeile[koerper["deck"]] = koerper["zeile"]
+                    seite.zeile = koerper["zeile"]
                 if pfad == "/seq/szene" and isinstance(koerper, dict) and not seite.szene_haengt and not seite.seq_haengt and koerper.get("aktion") == "starten":
                     seite.aktiv = koerper["slot"]
                 if pfad == "/loopdeck/stand":
-                    return self._senden(200, {"decks": {str(d): {"spuren": [{"lauf": {"zelle": seite.zeile[d]}} for _ in range(4)]}
-                                                        for d in (1, 2)}})
+                    return self._senden(200, {"player": {"tracks": [{"lauf": {"zelle": seite.zeile}} for _ in range(8)]}})
                 if pfad == "/seq/szenen":
                     return self._senden(200, {"szenen": [None] * 8, "aktiv": seite.aktiv, "wartet": None})
                 if pfad == "/loop" and isinstance(koerper, dict) and koerper.get("aktion") == "rec":
@@ -1487,10 +1486,10 @@ class TestJ2:
         j2, seite, _ = umgebung
         s, _ = self.lauf(umgebung, FalscheXrun(0))
         pf = seite.pfade("POST")
-        assert pf.count("/loopdeck/szene") >= 2 * 2          # two decks, at least two scene changes in 1.6 s at 0.5 s
+        assert pf.count("/loopdeck/szene") >= 2              # one call per scene change, at least two in 1.6 s at 0.5 s
         assert "/seq/szene" in pf and "/strudel" in pf
         regler = [k["pfad"] for m, p, k in seite.rufe if p == "/regler"]
-        assert {"deck/1/fader", "deck/2/fader", "pad/1/fader", "pad/2/fader"} <= set(regler)
+        assert {"loops/1/fader", "pad/1/fader", "pad/2/fader"} == set(regler), "the faders of the places that play"
         assert s["j2.szenen"]["werte"]["szenen"] >= 2 and s["j2.container"]["urteil"] == "OK"
 
     def test_a_refused_scene_makes_the_scene_step_red(self, umgebung):
@@ -1583,10 +1582,10 @@ class TestJ2:
 
     def test_a_channel_that_is_loud_first_and_silent_later_while_it_should_play_is_red(self, umgebung):
         j2, seite, _ = umgebung
-        seite.kanal_db = lambda k, t: -200.0 if (k == "deck/1" and t > 0.8) else None
+        seite.kanal_db = lambda k, t: -200.0 if (k == "loops/1" and t > 0.8) else None
         s, _ = self.lauf(umgebung, FalscheXrun(0))
         assert s["j2.container"]["urteil"] == "FEHL" and "silent while it should play" in s["j2.container"]["grund"]
-        assert "deck/1" in s["j2.container"]["grund"]
+        assert "loops/1" in s["j2.container"]["grund"]
 
     def test_scene_whose_loop_cells_do_not_switch_is_red(self, umgebung):
         j2, seite, _ = umgebung
@@ -1617,7 +1616,7 @@ class TestJ2:
         s, b = self.lauf(umgebung, FalscheXrun(0))
         assert s["j2.container"]["urteil"] == "OK"
         liste = s["j2.container"]["werte"]["aufrufe_als_andreas"]
-        assert liste["POST /regler deck/1/fader"] >= 1 and liste["POST /regler pad/2/fader"] >= 1
+        assert liste["POST /regler loops/1/fader"] >= 1 and liste["POST /regler pad/2/fader"] >= 1
         assert s["j2.set"]["werte"]["aufrufe_als_andreas"]
         assert s["j2.container"]["werte"]["fader_als_cypher"] == "409 kein_hoerschein"
         assert "aufrufe_als_andreas" in (Path(b.ausgabe) / "bericht.json").read_text()
@@ -2220,8 +2219,8 @@ class J2ErweitertSeite:
                     db = -200.0
                 else:
                     db = -6.0 + (seite.fader_db if seite.strip_wirkt else 0.0) + (seite.gain_db if seite.gain_wirkt else 0.0)
-                kan = {k: {"n": 20, "max_db": -200.0, "median_db": -200.0} for k in ("deck/2", "pad/1", "pad/2")}
-                kan["deck/1"] = {"n": 20, "max_db": db, "median_db": db}
+                kan = {k: {"n": 20, "max_db": -200.0, "median_db": -200.0} for k in ("pad/1", "pad/2")}
+                kan["loops/1"] = {"n": 20, "max_db": db, "median_db": db}
                 kan["master"] = {"n": 20, "max_db": db, "median_db": db}
                 return {"sek": 1, "kanaele": kan}
 
@@ -2251,8 +2250,8 @@ class J2ErweitertSeite:
                 if pfad == "/loopdeck/stand":
                     zelle = {"name": seite.name, "frames": 90000, "scheiben": seite.scheiben}
                     spuren = [{"spur_id": f"sp{i}", "zellen": [zelle if i == 4 else None] * 8, "lauf": {"zelle": 1 if seite.spielt and i == 4 else None}}
-                              for i in range(1, 5)]
-                    return self._senden(200, {"decks": {"1": {"spuren": spuren}, "2": {"spuren": spuren}}})
+                              for i in range(1, 9)]
+                    return self._senden(200, {"player": {"tracks": spuren}})
                 if pfad == "/loopdeck/start" or pfad == "/loopdeck/sprung":
                     seite.spielt = True
                 if pfad == "/loopdeck/stopp":
@@ -2607,9 +2606,8 @@ def fx_render(proj, von, bis, ausklang, flags):
                 x = np.clip(x, -(10 ** (w["decke"] / 20)), 10 ** (w["decke"] / 20))
         if "pdc_kaputt" in flags and tr["inserts"]:
             x = np.concatenate([np.zeros(69), x[:-69]])
-        winkel = (tr["pan"] + 1) * math.pi / 4
-        aus[:, 0] += x * math.cos(winkel)
-        aus[:, 1] += x * math.sin(winkel)
+        aus[:, 0] += x * (1 - max(0, tr["pan"]))       # the core's pan law: a balance, 0 dB at the centre
+        aus[:, 1] += x * (1 + min(0, tr["pan"]))
         for s in tr["sends"]:
             ret = next((r for r in proj["returns"] if r["id"] == s["id"]), None)
             if ret and ret["hall"]["an"] and "hall_wirkt_nicht" not in flags and s["db"] > -60:
@@ -2991,7 +2989,7 @@ class TestJ3Erweitert:
     def test_limiter_green_and_red_when_the_ceiling_is_not_held(self, tmp_path):
         s, *_ = j3_erw_lauf(tmp_path, J3MOD._limiter)
         self.gruen(s)
-        assert abs(s["werte"]["unter_decke_db"] - 3.0) < 0.2        # the pan law puts the master 3 dB under the ceiling
+        assert abs(s["werte"]["unter_decke_db"]) < 0.2              # a centred track is 0 dB in the pan law: the master reaches the ceiling
         s, *_ = j3_erw_lauf(tmp_path / "b", J3MOD._limiter, flags={"lim_wirkt_nicht"})
         assert s["urteil"] == "FEHL" and s["grund"] == "limiter_haelt_decke_nicht"
 

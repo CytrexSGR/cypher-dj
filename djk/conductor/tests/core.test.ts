@@ -154,6 +154,25 @@ test('gegen den Taktgeber: willkommen, SIGSTOP → hallo nach 100 ms und alle 50
   await mitWiederholung(messeStopp);
 });
 
+test('a standstill of this process is no silence of the kern: its /uhr waits unread in the socket', async () => {
+  const zustaende: string[] = [];
+  let uhren = 0;
+  const k = new KernAnbindung({ kernPort: port, aboPort: await freierUdpPort(), name: 'taub' },
+    { nachricht: (d) => { if (d.adresse === '/uhr') uhren++; }, gesendet: () => {}, zustand: (neu) => zustaende.push(neu), unlesbar: (g) => assert.fail(g) });
+  await k.starte();
+  try {
+    await warteBis(() => k.zustand === 'verbunden' && uhren >= 3, 'verbunden with running /uhr');
+    // block from the check phase: the next turn of the loop runs the overdue watcher tick before it polls the socket
+    await new Promise((r) => setImmediate(r));
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+    const vorher = uhren;
+    await warteBis(() => uhren > vorher + 3, '/uhr after the standstill');
+    assert.deepEqual(zustaende, ['verbunden']);
+  } finally {
+    await k.stoppe();
+  }
+});
+
 test('t_7f487235: the receive buffer holds the stand burst of a new subscriber (8 MiB requested, capped by rmem_max)', async () => {
   const { EMPFANGSPUFFER_BYTES } = await import('../src/core.ts');
   const fs = await import('node:fs');

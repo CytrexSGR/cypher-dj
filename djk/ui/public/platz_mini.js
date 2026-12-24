@@ -4,13 +4,14 @@
 // display: contents, so its grid areas still see the nodes. Moving a node keeps its listeners and state (canvases size themselves per frame).
 // A Track place can fold to a mini view (MINI first in its head, or a double click on the head text): the running waveform, low, with bar and
 // time left beside it; everything else folds away. The other place of the column takes the height. The state lives in the browser.
+import { pultPlaceNumbers } from './pult.js';
+import { SEITE, seitenSpalten } from './page_layout.js';
 const SCHLUESSEL = 'djk-platz-mini';
-export const SPALTEN = { l: [1, 3], r: [2, 4] };
 
 export function ladeMini(speicher) {
   try {
     const a = JSON.parse(speicher?.getItem(SCHLUESSEL) ?? '[]');
-    return new Set(Array.isArray(a) ? a.filter((n) => [1, 2, 3, 4].includes(n)) : []);
+    return new Set(Array.isArray(a) ? a.filter((n) => pultPlaceNumbers.includes(n)) : []);
   } catch { return new Set(); }
 }
 export function speichereMini(speicher, mini) {
@@ -18,8 +19,9 @@ export function speichereMini(speicher, mini) {
 }
 
 // Moves head and node of every place into its side column, top place first. knotenVon(platz) returns the node shown in that place or null.
-export function ordneSpalten($, knotenVon) {
-  for (const [seite, plaetze] of Object.entries(SPALTEN)) {
+// `spalten` is { l: [places], r: [places] } of the shown bank (page_layout.js seitenSpalten); the first bank when it is not given.
+export function ordneSpalten($, knotenVon, spalten = seitenSpalten(SEITE, 0)) {
+  for (const [seite, plaetze] of Object.entries(spalten)) {
     const spalte = $(`.seitenspalte[data-seite="${seite}"]`);
     if (!spalte || typeof spalte.append !== 'function') continue;   // the fake DOM of the page tests has no append
     const soll = [];
@@ -42,7 +44,7 @@ export const istMini = (layout, mini, platz) => layout[platz - 1] === 'track' &&
 // Sets .mini on the placed nodes and the MINI key of each head. knotenVon as above; alle = every node that can be a place.
 export function wendeMiniAn($, layout, mini, knotenVon, alle) {
   for (const k of alle) k?.classList.remove('mini');
-  for (const p of [1, 2, 3, 4]) {
+  for (const p of pultPlaceNumbers) {
     const an = istMini(layout, mini, p);
     knotenVon(p)?.classList.toggle('mini', an);
     const b = $(`.platzkopf[data-platz-kopf="${p}"] [data-platz-mini]`);

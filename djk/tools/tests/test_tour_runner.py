@@ -1,4 +1,6 @@
 """Tour runner (journey tours, task 1): against a fake page server, a fake core and a fake MCP process; no real instance."""
+import fcntl
+import importlib
 import json
 import math
 import os
@@ -20,6 +22,22 @@ sys.path.insert(0, os.path.join(AUS, ".."))
 sys.path.insert(0, os.path.join(AUS, "..", "..", "core", "tests", "restart"))
 import osc  # noqa: E402
 from tour import runner as L  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def plaetze(tmp_path, monkeypatch):
+    """No test here touches the machine's slots: lock files, /dev/shm, units, memory and ports are stand-ins (tests of tour/slots.py itself
+    are in test_tour_slots.py)."""
+    (tmp_path / "slots-shm").mkdir()
+    (tmp_path / "slots-run").mkdir()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "slots-run"))
+    monkeypatch.setattr(L.slots, "SHM", tmp_path / "slots-shm")
+    monkeypatch.setattr(L.slots, "ASIDE", tmp_path / "slots-aside")
+    monkeypatch.setattr(L.slots, "QUIET_S", 0, raising=False)
+    monkeypatch.setattr(L.slots, "_systemctl", lambda *a: "")
+    monkeypatch.setattr(L.slots, "_free_gb", lambda: 30.0)
+    monkeypatch.setattr(L.slots, "_port_bound", lambda x: None)
+    return tmp_path / "slots-shm"
 
 
 class Seite:
@@ -315,11 +333,151 @@ def test_pruefe_datei_too_short_clipping_and_dc(tour, tmp_path):
 
 
 def test_instanz_refuses_letters_outside_b_to_f():
-    for x in ("a", "g", "h", "i", "bb", ""):
+    for x in ("a", "g", "h", "i", "bb", ""):     # a is the owner's manual checks
         with pytest.raises(ValueError):
             L.Instanz(x)
     L.Instanz("b")
     L.Instanz("f")
+
+
+def test_instanz_without_a_letter_takes_the_next_free_one_and_gives_it_back():
+    first, second = L.Instanz(), L.Instanz()
+    assert [first.buchstabe, second.buchstabe] == ["b", "c"] and second.url == "http://127.0.0.1:50300"
+    first.stopp()                                   # never started: the letter is free again all the same
+    third = L.Instanz()
+    assert third.buchstabe == "b"
+    second.stopp()
+    third.stopp()
+
+
+def test_instanz_start_on_a_held_letter_says_who_holds_it_and_runs_nothing(monkeypatch):
+    befehle = []
+    _attrappe_start(monkeypatch, befehle)
+    other = L.slots.take("the dauerlauf agent", "c")
+    with pytest.raises(RuntimeError, match="instance c is taken: held by the dauerlauf agent"):
+        L.Instanz("c").start()
+    assert befehle == []
+    other.release()
+
+
+def test_instanz_without_a_letter_moves_a_foreign_folder_aside_says_so_and_frees_the_slot_at_stop(plaetze, monkeypatch):
+    befehle = []
+    shm = plaetze / "cypherdj-b"
+    shm.mkdir()
+    (shm / "hand.token").write_text("of a dead run")
+    i = L.Instanz()
+    assert i.buchstabe == "b" and any("moved to" in h for h in i.hinweise)
+    i.shm = str(shm)
+    i.kit_ordner = f"{i.shm}/tour/kits"
+    i.env.update(CYPHERDJ_KIT_ORDNER=i.kit_ordner, CYPHERDJ_BK_ORDNER=f"{i.shm}/tour/baukasten", CYPHERDJ_IMPORTE=f"{i.shm}/importe")
+    i.iso_ordner = [f"{i.shm}/tour/iso/sampler"]
+    L.Instanz._test_shm = i.shm
+    _attrappe_start(monkeypatch, befehle)
+    i.start()
+    assert (shm / L.slots.MARK).is_file() and not (shm / "hand.token").exists()
+    assert [p.read_text() for p in L.slots.ASIDE.glob("*/hand.token")] == ["of a dead run"]
+    with pytest.raises(L.slots.Busy):
+        L.slots.take("second", "b")
+    i.stopp()
+    assert not shm.exists()
+    L.slots.take("second", "b").release()
+
+
+def test_instanz_start_on_a_named_letter_leaves_stock_it_did_not_create_where_the_slot_looks(plaetze, monkeypatch):
+    befehle = []
+    (plaetze / "cypherdj-c" / "inhalt").mkdir(parents=True)
+    _attrappe_start(monkeypatch, befehle)
+    i = L.Instanz("c")
+    i.shm = str(plaetze / "cypherdj-c")            # the folder the slot itself looks at, as on the real machine
+    with pytest.raises(RuntimeError, match="did not create"):
+        i.start()
+    i.stopp()
+    assert befehle == [] and (plaetze / "cypherdj-c" / "inhalt").is_dir() and not L.slots.ASIDE.exists()
+
+
+def test_instanz_hands_the_token_of_its_slot_to_everything_it_starts(plaetze, monkeypatch):
+    befehle, umgebungen = [], []
+    _attrappe_start(monkeypatch, befehle)
+    lauf = L.subprocess.run
+    monkeypatch.setattr(L.subprocess, "run", lambda args, *a, **k: umgebungen.append(k.get("env") or {}) or lauf(args, *a, **k))
+    i = L.Instanz("c", stufen=["kits"])
+    i.shm = str(plaetze / "cypherdj-c")
+    i.iso_ordner = []
+    i.env.update(CYPHERDJ_KIT_ORDNER=f"{i.shm}/tour/kits", CYPHERDJ_BK_ORDNER=f"{i.shm}/tour/baukasten", CYPHERDJ_IMPORTE=f"{i.shm}/importe",
+                 CYPHERDJ_SLOT="of another hold")
+    i.kit_ordner = i.env["CYPHERDJ_KIT_ORDNER"]
+    L.Instanz._test_shm = i.shm
+    i.start()
+    token = json.loads((L.slots.runtime() / "c").read_text())["token"]
+    assert [e["CYPHERDJ_SLOT"] for e in umgebungen] == [token] * len(umgebungen) and len(umgebungen) >= 2
+    assert ["sound-slot", token] in befehle
+    i.stopp()
+
+
+def _ohne_instanz(monkeypatch, tmp_path):
+    """tour_cli with everything around the letter faked: which letter each journey got, and whether the real-time lock was free."""
+    import tour_cli
+    bekommen = []
+    monkeypatch.setattr(tour_cli, "lauf_eine", lambda name, x, ausgabe, kurz, slot=None: bekommen.append((name, x, slot and slot.letter)) or 0)
+    monkeypatch.setattr(tour_cli, "live_spielt", lambda: False)
+    monkeypatch.setattr(tour_cli.dauerlauf, "schlosspfad", lambda: str(tmp_path / "rt.lock"))
+    return tour_cli, bekommen
+
+
+def test_tour_cli_without_a_letter_takes_the_next_free_one(tmp_path, monkeypatch):
+    tour_cli, bekommen = _ohne_instanz(monkeypatch, tmp_path)
+    other = L.slots.take("another agent", "b")
+    assert tour_cli.main(["lesen", "--ausgabe", str(tmp_path / "aus")]) == 0
+    assert bekommen == [("lesen", "c", "c")]
+    other.release()
+    L.slots.take("after", "c").release()
+
+
+def test_tour_cli_without_a_letter_waits_its_turn_before_it_takes_the_real_time_lock(tmp_path, monkeypatch):
+    tour_cli, bekommen = _ohne_instanz(monkeypatch, tmp_path)
+    monkeypatch.setattr(L.slots, "POLL_S", 0.02)
+    held = [L.slots.take(f"h{x}", x) for x in L.slots.LETTERS]
+    codes = []
+    t = threading.Thread(target=lambda: codes.append(tour_cli.main(["lesen", "--ausgabe", str(tmp_path / "aus")])), daemon=True)
+    t.start()
+    time.sleep(0.3)
+    with open(tmp_path / "rt.lock", "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)       # waiting for a letter does not hold the real-time lock
+        fcntl.flock(f, fcntl.LOCK_UN)
+    assert t.is_alive() and bekommen == []
+    held[0].release()
+    t.join(10)
+    assert codes == [0] and bekommen == [("lesen", "b", "b")]
+    for s in held[1:]:
+        s.release()
+
+
+def test_tour_cli_gives_75_when_no_letter_comes_free(tmp_path, monkeypatch):
+    tour_cli, bekommen = _ohne_instanz(monkeypatch, tmp_path)
+    monkeypatch.setattr(tour_cli.slots, "WAIT_MIN", 0)
+    held = [L.slots.take(f"h{x}", x) for x in L.slots.LETTERS]
+    assert tour_cli.main(["lesen", "--ausgabe", str(tmp_path / "aus")]) == 75 and bekommen == []
+    for s in held:
+        s.release()
+
+
+@pytest.mark.parametrize("modul", ["j5", "set_projekt"])
+def test_the_journeys_run_as_scripts_take_the_next_free_letter_without_instanz(modul, tmp_path, monkeypatch):
+    mod = importlib.import_module(f"tour.{modul}")
+    gewaehlt = []
+
+    class Genug(Exception):
+        pass
+
+    def instanz(buchstabe=None, **_):
+        gewaehlt.append(buchstabe)
+        raise Genug
+
+    monkeypatch.setattr(L, "Instanz", instanz)
+    monkeypatch.setattr(L, "ERLAUBT", L.ERLAUBT)      # set_projekt widens it for g
+    with pytest.raises(Genug):
+        mod.main(["--ausgabe", str(tmp_path / "aus")])
+    assert gewaehlt == [None]
 
 
 def test_instanz_start_refuses_a_foreign_running_instance(monkeypatch):
@@ -343,6 +501,9 @@ def _attrappe_start(monkeypatch, befehle, shm_inhalt=()):
                 os.makedirs(os.path.join(L.Instanz._test_shm, n), exist_ok=True)
         return subprocess.CompletedProcess(args, 0, "", "")
     monkeypatch.setattr(L.subprocess, "run", lauf)
+    monkeypatch.setattr(L.private_sound, "start", lambda i, slot="": befehle.extend([[f"sound-start-{i}"], ["sound-slot", slot]]) or
+                        {"PIPEWIRE_RUNTIME_DIR": f"/private/{i}"})
+    monkeypatch.setattr(L.private_sound, "stop", lambda i: befehle.append([f"sound-stop-{i}"]))
     monkeypatch.setattr(L, "_http", lambda *a, **k: types.SimpleNamespace(code=200))
 
 
@@ -359,7 +520,11 @@ def test_instanz_runs_the_starter_stages_before_djk_start_and_removes_the_folder
     namen = [os.path.basename(b[0]) for b in befehle]
     assert namen.index("djk-start") > max(k for k, n in enumerate(namen) if n == "djk-starter"), namen      # a fresh installation has no kit for djk-start yet
     assert (Path(i.shm) / "hotcues").is_dir()
+    # its own sound server comes first and goes last: on the shared one every start and stop disturbs a running studio
+    assert namen[0] == "sound-start-c" and i.env["PIPEWIRE_RUNTIME_DIR"] == "/private/c"
     i.stopp()
+    namen = [os.path.basename(b[0]) for b in befehle]
+    assert namen.index("sound-stop-c") > namen.index("djk-stop")
     assert not Path(i.shm).exists(), "the run created the folder, so it takes it away again"
 
 

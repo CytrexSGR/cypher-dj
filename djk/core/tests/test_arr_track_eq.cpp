@@ -186,7 +186,6 @@ int main() {
     const auto breit = mehrfach(FRAMES, bands, amp);
     double theorie = 0.0;   // largest possible step of any sum of these sines with gain <= 1 per band (all aligned): amp * 2 pi f / fs, summed
     for (double h : bands) theorie += amp * 2.0 * PI * h / 48000.0;
-    theorie *= 0.7071;   // the pan law of a centred track (-3 dB), the master sum carries it
     TR(ref)
     spiele(ref, snap(&breit->a, 1), BIS);
     const double j_ref = max_sprung(ref.l, 50000, BIS);

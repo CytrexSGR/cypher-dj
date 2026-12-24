@@ -2,6 +2,8 @@
 // ebur128) with the true peak at most TP_MAX_DBTP, so a quiet pluck and a hot pad sound equally loud one after the other.
 // A file whose peak leaves room just gets the gain (exact, in place). A peaky one (a pluck) goes through ffmpeg's alimiter after the gain, because
 // a bare gain that respects the peak would leave it quieter than the rest. Measuring is project/loudness.ts messeLautheit (nice 19).
+// `linear` (the drum kits): one gain and nothing else, at most up to the true peak ceiling. A limiter changes the balance and the attack of the
+// hits, which is what a kit is judged on, so a peaky kit stays quieter than the target.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { messeLautheit, type Lautheit } from '../project/loudness.ts';
@@ -74,14 +76,33 @@ function begrenze(quelle: string, ziel: string, gainDb: number, ffmpeg: string[]
   });
 }
 
+/**
+ * One fixed gain for a float WAV in place (Surge previews: the state carries the level, D30), less only where a sample would pass tpMax;
+ * measured afterwards. null when the file is no float WAV. lufs_i and true_peak_dbtp are null where ffmpeg cannot measure.
+ */
+export async function hebeLautheit(datei: string, gainDb: number, o: { messe?: Messe; ffmpeg?: string[]; tpMax?: number } = {}):
+  Promise<{ gain_db: number; spitze_db: number; lufs_i: number | null; true_peak_dbtp: number | null } | null> {
+  const b = fs.readFileSync(datei);
+  let spitze = 0;
+  for (let i = 44; i + 4 <= b.length; i += 4) spitze = Math.max(spitze, Math.abs(b.readFloatLE(i)));
+  const roh = spitze > 0 ? 20 * Math.log10(spitze) : -200;
+  const gain = Math.min(gainDb, (o.tpMax ?? TP_MAX_DBTP) - roh);
+  if (!skaliere(datei, 10 ** (gain / 20))) return null;
+  const messe: Messe = o.messe ?? ((d) => messeLautheit(d, o.ffmpeg ?? ['ffmpeg'], 30_000));
+  const m = await messe(datei);
+  const zahl = (x: number | null): number | null => (x === null || !Number.isFinite(x) ? null : r2(x));
+  return { gain_db: r2(gain), spitze_db: r2(roh + gain), lufs_i: zahl(m.lufs_i), true_peak_dbtp: zahl(m.true_peak_dbtp) };
+}
+
 /** Brings the WAV to the target in place. null when the loudness cannot be measured (no ffmpeg, silence): the caller keeps its other normalisation. */
-export async function normalisiereLautheit(datei: string, o: { messe?: Messe; ffmpeg?: string[]; ziel?: number; tpMax?: number } = {}): Promise<Lautheitswerte | null> {
+export async function normalisiereLautheit(datei: string, o: { messe?: Messe; ffmpeg?: string[]; ziel?: number; tpMax?: number; linear?: boolean } = {}): Promise<Lautheitswerte | null> {
   const ffmpeg = o.ffmpeg ?? ['ffmpeg'], ziel = o.ziel ?? ZIEL_LUFS, tpMax = o.tpMax ?? TP_MAX_DBTP;
   const messe: Messe = o.messe ?? ((d) => messeLautheit(d, ffmpeg, 30_000));
   const m = await messe(datei);
   if (m.lufs_i === null || m.true_peak_dbtp === null || !Number.isFinite(m.lufs_i) || m.lufs_i <= -69) return null;
-  const gain = Math.min(GAIN_MAX_DB, ziel - m.lufs_i);
-  if (m.true_peak_dbtp + gain <= tpMax - SPIEGEL) {
+  const wanted = Math.min(GAIN_MAX_DB, ziel - m.lufs_i);
+  const gain = o.linear ? Math.min(wanted, tpMax - SPIEGEL - m.true_peak_dbtp) : wanted;
+  if (m.true_peak_dbtp + gain <= tpMax - SPIEGEL + 1e-9) {
     if (!skaliere(datei, 10 ** (gain / 20))) return null;
     return { gain_db: r2(gain), lufs_i: r2(m.lufs_i + gain), true_peak_dbtp: r2(m.true_peak_dbtp + gain), begrenzt: false };
   }

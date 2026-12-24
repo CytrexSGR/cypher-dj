@@ -26,7 +26,7 @@ function antwort() {
   return {
     slug: 'lage-test',
     projekt: {
-      format: 'cypherdj-projekt/2', name: 'Lage Test', rev: 41, tempo_bpm: 130, taktart: [4, 4], loop: { an: true, von_beat: 0, bis_beat: 64 },
+      format: 'cypherdj-projekt/4', name: 'Lage Test',rev: 41, tempo_bpm: 130, taktart: [4, 4], loop: { an: true, von_beat: 0, bis_beat: 64 },
       metronom: { an: false }, naechste_id: { spur: 9, clip: 40 }, naechste_noten_id: 5, wiedergabe_rev: 17, tonart: { grundton: 0, skala: 'minor' },
       marker: [{ id: 'm1', beat: 0, name: 'Intro' }],
       spuren: [

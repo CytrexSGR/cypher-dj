@@ -10,23 +10,26 @@
 import { GRAPH_KANAL_ART, KOMP_SCHLUESSEL, KOMP_PRESETS, graphWahlOptionen, instrumentQuellen } from '../effects.js';
 import { KOMP_SECHS } from '../comp_controls_table.js';
 import { SPEKTRUM_QUELLEN } from '../spectrum.js';
-import { CONTAINER, STROEME, fxIndex, stromKanal, stromName } from '../kanaele.js';
+import { pultPlaceColour } from '../pult.js';
+import { CONTAINER, BUSSE, STROEME, fxIndex, stromKanal, stromName } from '../kanaele.js';
+import { pultStreamSendTargets } from '../pult.js';
+import { INSTRUMENT_KIND_STREAMS } from '../pult_derived.js';
 
 /** [id, short label, name, colour] of the four container cards, in the order of the tabs. */
-export const LIVE_KANAELE = CONTAINER.map((c, i) => [c.pfad, c.id, c.id, ['var(--a)', 'var(--b)', 'var(--l1)', 'var(--l2)'][i]]);
+export const LIVE_KANAELE = CONTAINER.map((c, i) => [c.pfad, c.id, c.id, pultPlaceColour[i]]);
 /** The channel cards of the dock: the four containers, then the aliases of the streams of the placed Strudel module (`strome`: the stream numbers of the
  *  module rows; none when no module is placed). A stream without an alias strip has no card. Card = [id, short label, name, colour]. */
 export const liveKanaele = (strome = []) => [...LIVE_KANAELE,
   ...[...new Set(strome)].filter((n) => STROEME.includes(n)).sort((a, b) => a - b).map((n) => [stromKanal(n), `S${n}`, stromName(n), 'var(--c)'])];
 /** The effect returns (cards of the EFFECTS row). */
-export const LIVE_RUECKGAENGE = [['fx/3', '3', 'FX3', 'var(--c2)'], ['fx/4', '4', 'FX4', 'var(--c2)']];
+export const LIVE_RUECKGAENGE = pultStreamSendTargets.map((k) => [k, k.split('/')[1], `FX${k.split('/')[1]}`, 'var(--c2)']);
 /** Mixer index of a channel (komp/sc = index + 1); a copy of FX_INDEX of effects_gemeinsam.js (a page module); the test binds it to FX_REITER. */
 export const FX_INDEX = Object.fromEntries(CONTAINER.map((c) => [c.pfad, fxIndex(c.pfad)]));
 
 /** The most knobs a live card shows for a graph or a host plate. The project docks keep MAX_FRONT (6) of dock/bausteine.js. */
 export const LIVE_FRONT_MAX = 8;
-const BUS_KANAELE = ['bus/1', 'bus/2', 'bus/3', 'bus/4'];
-const SURGE_HOST_KANAELE = [stromKanal(2), stromKanal(3)];   // streams 2 (bass) and 3 (melody) play a host instrument while no graph is loaded
+const BUS_KANAELE = [...BUSSE];
+const SURGE_HOST_KANAELE = INSTRUMENT_KIND_STREAMS.map(stromKanal);   // streams 2 (bass) and 3 (melody) play a host instrument while no graph is loaded
 const CHIP_ZEICHEN = 10;
 
 const wert = (stand, pfad, vorgabe = 0) => stand?.regler?.[pfad] ?? vorgabe;

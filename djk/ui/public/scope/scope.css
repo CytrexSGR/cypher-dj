@@ -1,0 +1,70 @@
+/* Live scope (scope/view.js): the envelope picture of a place or stream, in the head of a machine and on the device page of an instrument. */
+.sc { position: relative; min-width: 0; height: 30px; background: var(--bg, #0e0f12); border: 1px solid var(--line, #2a2d36); border-radius: 4px; overflow: hidden; }
+.sc[hidden] { display: none; }
+.sc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sc-name, .sc-note, .sc-key { position: absolute; pointer-events: none; font-size: 10px; letter-spacing: .08em; color: var(--dim, #8a8d98); text-shadow: 0 0 4px var(--bg, #0e0f12); }
+.sc-name { left: 8px; top: 4px; }
+.sc-note { left: 0; right: 0; bottom: 3px; text-align: center; }
+.sc-key { right: 8px; top: 4px; display: flex; gap: 8px; }
+.sc-key i { font-style: normal; font-weight: 700; }
+.sc-low { color: var(--kill, #ff5a1f); }
+.sc-mid { color: var(--a, #2fd6c3); }
+.sc-high { color: var(--d3, #7fb6ff); }
+.sc-large { height: 120px; margin: 8px 0; flex: 0 0 auto; }
+/* machine head: it takes the room between the group name and the keys */
+:is(.maschplatz, .ma-panel) .ma-kopf > .sc { flex: 1 1 80px; align-self: center; }
+
+/* the measured spectrum behind a filter curve (scope/behind_curve.js) */
+.frontplatte .fp-kurve.fp-kurve-hoch:has(.fp-kurve-spektrum) { height: 110px; }
+.frontplatte .fp-kurve path.fp-kurve-spektrum { fill: var(--a, #2fd6c3); fill-opacity: .3; stroke: var(--a, #2fd6c3); stroke-width: 1; stroke-opacity: .8; stroke-linejoin: round; }
+.ma-wave { flex: 0 0 auto; min-width: 0; }
+/* in a compact frame the picture takes what the place has left: it gives way first, down to its floor, then the sequence window shrinks; a place never scrolls for it */
+.ma-wave:not(.ma-wave-large) { flex: 0 1000 clamp(68px, 7.5vh, 112px); min-height: 36px; display: flex; flex-direction: column; }
+.ma-wave[hidden] { display: none; }
+.ma-wave:not(.ma-wave-large) .wv { flex: 1 1 0; height: auto; min-height: 0; }
+.ma-wave:not(.ma-wave-large) .wv-main { container-type: size; }
+/* a very low one has no room for its name (it is in the tooltip); the full height takes its corner, away from the readout above the other */
+@container (max-height: 52px) {
+  .wv-main > .wv-name { display: none; }
+  .wv-compact .wv-main > .wv-scale { left: 8px; right: auto; }
+}
+/* while a picture is in a place, its step rows may be 10 px and its parts sit closer: an eight track sequence and the picture fit a 1080 screen together */
+.maschplatz:has(> .ma-wave:not([hidden])) { gap: 3px; }
+@media (min-height: 801px) {
+  body #pult .maschplatz:has(> .ma-wave:not([hidden])) .ma-seq .sz-raster:not(:has(.sz-text)) { grid-auto-rows: minmax(10px, 14px); }
+  body #pult .maschplatz:has(> .ma-wave:not([hidden])) .ma-seq .sz-kopf { font-size: 9px; line-height: 10px; padding-block: 0; }
+}
+.ma-wave-large .wv { --wv-h: clamp(96px, 10.5vh, 210px); }
+.ma-wave-key[hidden] { display: none; }
+
+/* The oscilloscope picture (scope/wave.js): the standing waveform of a tapped point and its stereo picture. --wv = the colour of the trace. */
+.wv { --wv-h: clamp(180px, 24vh, 260px); display: flex; gap: 8px; min-width: 0; height: var(--wv-h); flex: 0 0 auto; cursor: default; }
+.wv[hidden] { display: none; }
+.wv-compact { --wv-h: clamp(68px, 7.5vh, 112px); gap: 6px; }
+.wv-main, .wv-side { position: relative; background: var(--wv-ground, #0b0c10); border: 1px solid var(--line, #2a2d36); border-radius: 8px; overflow: hidden; }
+.wv-main { flex: 1 1 0; min-width: 0; }
+.wv-side { flex: 0 0 max(var(--wv-h), 140px); }   /* 140 px hold "CORR +1.00 · WIDTH −∞ dB" */
+.wv-wave, .wv-vec { position: absolute; display: block; }
+.wv-wave { left: 0; top: 0; width: 100%; height: 100%; }
+.wv-vec { left: 50%; top: 0; height: calc(100% - 16px); aspect-ratio: 1; transform: translateX(-50%); }
+.wv-name, .wv-read, .wv-note, .wv-scale, .wv-corr { position: absolute; pointer-events: none; font-size: 10px; letter-spacing: .08em; color: var(--dim, #8a8d98);
+  text-shadow: 0 0 4px var(--wv-ground, #0b0c10), 0 0 4px var(--wv-ground, #0b0c10); white-space: nowrap; }
+.wv-name { left: 10px; top: 6px; font-weight: 700; }
+.wv-read { right: 10px; top: 5px; font-size: 12px; font-weight: 600; letter-spacing: .03em; color: var(--text, #e8e9ee); font-variant-numeric: tabular-nums; }
+.wv-scale { left: 10px; bottom: 5px; }
+.wv-note { left: 0; right: 0; top: calc(50% - 16px); text-align: center; white-space: normal; padding: 0 16px; font-weight: 600; }
+.wv-corr { left: 0; right: 0; bottom: 3px; text-align: center; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.wv-waiting { cursor: pointer; }
+.wv-waiting:hover .wv-note { color: var(--text, #e8e9ee); }
+.wv-compact .wv-read { font-size: 10.5px; top: 3px; right: 8px; }
+.wv-compact .wv-name { top: auto; bottom: 3px; left: 8px; font-weight: 600; }
+.wv-compact .wv-scale { left: auto; right: 8px; bottom: 3px; }   /* opposite the readout: two corners that never meet */
+/* a low compact picture: the stereo field left, its two numbers beside it */
+.wv-compact .wv-side { flex: 0 0 116px; }
+.wv-compact .wv-vec { left: 0; width: 46px; height: 100%; aspect-ratio: auto; transform: none; }
+.wv-compact .wv-corr { left: 46px; right: 2px; top: 50%; bottom: auto; transform: translateY(-50%); font-size: 9px; white-space: normal; line-height: 1.5; }
+/* a track window and the device view of PRODUCTION: the panel below needs its room */
+:is([data-w="fenster"], .p-gerpanel) .wv { --wv-h: clamp(120px, 17vh, 200px); margin-bottom: 8px; }
+.instrument-scope { display: flex; flex-direction: column; gap: 6px; }
+.instrument-scope .wv { --wv: var(--a, #2fd6c3); margin-top: 8px; }
+.instrument-scope .sc-large { height: 56px; margin: 0 0 8px; }

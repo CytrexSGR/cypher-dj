@@ -69,24 +69,22 @@ test('UNBLOCK posts the id; a running scan and an unknown plugin say so; no meld
 import { kitZeilen, ladeKits, kitAusOrdner, haengeOrdnerAn, zaehlText, loescheKit, vorhoereKit, importiereKit, benenneKitUm, KITS_NICHT_DA } from '../public/browser/sektion_kits.js';
 import { zeigeKollektionsMenue } from '../public/browser/kollektion_menue.js';
 import { beiAchse, merkeAchse, leseAchse } from '../public/instrument_groups.js';
-import { presetZusatzHtml, vorschau, setzeStern, importiere, ladeExport, ladeFavoritenIds } from '../public/browser/sektion_presets.js';
+import { presetZusatzHtml, sterneHtml, vorschau, setzeSterne, importiere, ladeExport, ladeFavoritenIds } from '../public/browser/sektion_presets.js';
 import { panelHtml, PresetPanel } from '../public/presets.js';
 
-test('presetZusatzHtml: PREVIEW, EXPORT and the star; the id is escaped; a damaged file disables PREVIEW and EXPORT', () => {
-  const h = presetZusatzHtml({}, 'werk:komp/drum-bus', false);
+test('presetZusatzHtml: PREVIEW and EXPORT; the id is escaped; a damaged file disables PREVIEW and EXPORT', () => {
+  const h = presetZusatzHtml({}, 'werk:komp/drum-bus');
   assert.match(h, /data-preset-aktion="vorschau" data-preset-id="werk:komp\/drum-bus"/);
   assert.match(h, /href="\/presets\/export\?id=werk%3Akomp%2Fdrum-bus" download/);
-  assert.match(h, /data-preset-aktion="stern"[^>]*aria-pressed="false"/);
   assert.doesNotMatch(h, / disabled/);
-  assert.match(presetZusatzHtml({}, 'a', true), /aria-pressed="true"[^>]*>★/);
-  const x = presetZusatzHtml({}, 'a"><img src=x onerror=1>', false);
+  const x = presetZusatzHtml({}, 'a"><img src=x onerror=1>');
   assert.doesNotMatch(x, /<img/);
-  const k = presetZusatzHtml({ fehler: 'kaputt' }, 'a', false);
+  const k = presetZusatzHtml({ fehler: 'kaputt' }, 'a');
   assert.match(k, /data-preset-aktion="vorschau"[^>]* disabled/);
   assert.match(k, /data-preset-aktion="export"[^>]*disabled/);
   assert.doesNotMatch(k, /href=/);
-  assert.match(presetZusatzHtml({}, 'a', false, {}, true), /Rendering…/);
-  assert.match(presetZusatzHtml({}, 'a', false, { vorschau: true }), /data-preset-aktion="vorschau"[^>]* disabled[^>]*title="Not available in this build yet"/);
+  assert.match(presetZusatzHtml({}, 'a', {}, true), /Rendering…/);
+  assert.match(presetZusatzHtml({}, 'a', { vorschau: true }), /data-preset-aktion="vorschau"[^>]* disabled[^>]*title="Not available in this build yet"/);
 });
 
 test('PREVIEW posts the id; a 404 only disables the key; a refusal shows its text', async () => {
@@ -99,11 +97,30 @@ test('PREVIEW posts the id; a 404 only disables the key; a refusal shows its tex
   assert.deepEqual(h.meldungen, [['Another preview is rendering', true]]);
 });
 
-test('the star writes the favourites collection with {art: preset, id}', async () => {
-  const h = aktHost();
-  assert.equal((await setzeStern(h, 'werk:komp/x', true)).status, 'ok');
-  assert.equal((await setzeStern(h, 'werk:komp/x', false)).status, 'ok');
-  assert.deepEqual(h.posts, [['/kollektionen/favourites/posten', { hinzu: [{ art: 'preset', id: 'werk:komp/x' }] }], ['/kollektionen/favourites/posten', { weg: [{ art: 'preset', id: 'werk:komp/x' }] }]]);
+test('sterneHtml: five stars, filled up to the rating, only the rating itself is pressed; a favourite without a rating is marked', () => {
+  const h = sterneHtml('werk:komp/x', 3);
+  assert.equal(h.match(/★/g).length, 3); assert.equal(h.match(/☆/g).length, 2);
+  assert.equal(h.match(/aria-pressed="true"/g).length, 1);
+  assert.match(h, /data-preset-sterne="3"[^>]*aria-pressed="true"[^>]*title="Remove the rating"/);
+  assert.match(h, /data-preset-sterne="4"[^>]*title="Rate 4 of 5"/);
+  assert.match(sterneHtml('a', 0), /class="preset-sterne favorit"[^>]*aria-label="Favourite, not rated"/);
+  assert.doesNotMatch(sterneHtml('a', 0), /★/);
+  assert.doesNotMatch(sterneHtml('a'), /favorit/);
+  assert.equal(sterneHtml('a', 2, { stern: true }).match(/ disabled/g).length, 5);
+  assert.doesNotMatch(sterneHtml('a"><img src=x onerror=1>', 1), /<img/);
+});
+
+test('a rating writes the favourites collection; 0 takes the preset out; a rename moves the entry in one request', async () => {
+  const h = aktHost(), P = '/kollektionen/favourites/posten';
+  assert.equal((await setzeSterne(h, 'werk:komp/x', 4)).status, 'ok');
+  assert.equal((await setzeSterne(h, 'werk:komp/x', 0)).status, 'ok');
+  await setzeSterne(h, 'nutzer:komp/neu', 5, 'nutzer:komp/alt');
+  await setzeSterne(h, 'nutzer:komp/neu', 0, 'nutzer:komp/alt');
+  assert.deepEqual(h.posts, [
+    [P, { hinzu: [{ art: 'preset', id: 'werk:komp/x', sterne: 4 }] }],
+    [P, { weg: [{ art: 'preset', id: 'werk:komp/x' }] }],
+    [P, { hinzu: [{ art: 'preset', id: 'nutzer:komp/neu', sterne: 5 }], weg: [{ art: 'preset', id: 'nutzer:komp/alt' }] }],
+    [P, { hinzu: [{ art: 'preset', id: 'nutzer:komp/neu' }], weg: [{ art: 'preset', id: 'nutzer:komp/alt' }] }]]);
 });
 
 test('ladeFavoritenIds asks for the favourites collection only when the list has it (no 404 in the console on a fresh store)', async () => {
@@ -111,11 +128,11 @@ test('ladeFavoritenIds asks for the favourites collection only when the list has
   assert.deepEqual([...await ladeFavoritenIds(h)], []);
   assert.deepEqual(h.gets, ['/kollektionen'], 'a store without favourites: one list request, no request for the missing collection');
   h = aktHost({ '/kollektionen': { status: 200, j: [{ slug: 'favourites', name: 'Favourites' }] },
-    '/kollektionen/favourites': { status: 200, j: { posten: [{ art: 'preset', id: 'werk:komp/x' }, { art: 'geraet', geraet: 'komp' }, { art: 'preset', id: 7 }] } } });
-  assert.deepEqual([...await ladeFavoritenIds(h)], ['werk:komp/x']);
+    '/kollektionen/favourites': { status: 200, j: { posten: [{ art: 'preset', id: 'werk:komp/x' }, { art: 'geraet', geraet: 'komp' }, { art: 'preset', id: 7 }, { art: 'preset', id: 'werk:eq/y', sterne: 5 }] } } });
+  assert.deepEqual([...await ladeFavoritenIds(h)], [['werk:komp/x', 0], ['werk:eq/y', 5]]);
   assert.deepEqual(h.gets, ['/kollektionen', '/kollektionen/favourites']);
   h = aktHost({ '/kollektionen': { status: 404 }, '/kollektionen/favourites': { status: 200, j: { posten: [{ art: 'preset', id: 'p' }] } } });
-  assert.deepEqual([...await ladeFavoritenIds(h)], ['p'], 'an unreadable list falls back to asking for the collection itself');
+  assert.deepEqual([...await ladeFavoritenIds(h)], [['p', 0]], 'an unreadable list falls back to asking for the collection itself');
   h = aktHost({ '/kollektionen': { status: 404 }, '/kollektionen/favourites': { status: 404 } });
   assert.deepEqual([...await ladeFavoritenIds(h)], []);
 });

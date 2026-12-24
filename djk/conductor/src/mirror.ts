@@ -1,7 +1,7 @@
 // Was der Leitstand vom Kern weiß, nur aus dessen Meldungen (§5.4 bis §5.9): Reglerwerte und Halter, geladene und
 // laufende Decks, KI-Stopp. Dient der Vorprüfung beim Annehmen; entschieden wird am Start im Kern (§17).
 import type { Dekodiert } from './addresses.ts';
-import { REGLER } from './controls_info.ts';
+import { REGLER, deckNrVon } from './controls_info.ts';
 
 export interface DeckStand {
   deck: number; material_id: string; basis_bpm: number; fassung: number; mit_stems: number;
@@ -25,9 +25,9 @@ export class Spiegel {
 
   // §4.5 inhalt eines Decks: <material_id>/<bpm·1000>_r<fassung>
   inhalt(kanal: string): string | null {
-    const m = /^deck\/([1-4])$/.exec(kanal);
-    if (!m) return null;
-    const d = this.decks.get(Number(m[1]));
+    const nr = deckNrVon(kanal);
+    if (nr === null) return null;
+    const d = this.decks.get(nr);
     return d ? `${d.material_id}/${Math.round(d.basis_bpm * 1000)}_r${d.fassung}` : null;
   }
 

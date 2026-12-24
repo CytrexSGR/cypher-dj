@@ -5,7 +5,7 @@ import { type Json, httpGrund, fehlerAntwort, isObj, koepfe, schluessel, SEITE, 
 
 const AKTIONEN = ['lesen', 'setzen'] as const;
 /** Types and the group a person alone may change: paths of programs, secrets, broadcast targets and everything that opens the studio to others. */
-const NUR_MENSCH_TYPEN = new Set(['programm', 'geheim', 'senke']);
+const NUR_MENSCH_TYPEN = new Set(['programm', 'geheim', 'senke', 'headphones']);
 const NUR_MENSCH_GRUPPE = 'zugriff';
 
 /** Why an agent may not set this entry, or null when it may. */

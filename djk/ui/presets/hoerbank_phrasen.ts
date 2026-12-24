@@ -1,6 +1,7 @@
 // Hoerbank phrase choice, pure part: which listening phrase a preset plays. The first genre of its description and its role (art) pick a phrase of
 // hoerbank_phrasen.json (4 or 8 bars at the genre's own tempo, built by djk/tools/hoerbank_phrasen_build.py). Drums, percussion and fx have no
-// table entry: they keep the starter-loop preview (prelisten_source.ts phraseFuer). The phrase id travels in the cache key as the `loop` field.
+// table entry: a drum kit plays the phrase of hoerbank_kit.ts, the rest keeps the starter-loop preview (prelisten_source.ts phraseFuer).
+// The phrase id travels in the cache key as the `loop` field.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

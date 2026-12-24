@@ -1,0 +1,4 @@
+# one-source fence, reasons of area tools: <path> TAB <tag> TAB <reason>; one line per (path, tag) of a phase3: or not-a-count: line
+# in djk/tools/one_source/tools.txt or sites/tools.txt. A tripwire reason names the file of its tie. Written by a reader of every site.
+djk/tools/softcontroller/keyboard.h	phase3:controller-maps	The key table of the soft controller maps each terminal key to a MIDI message on a fixed channel 1 or 2 and a target path deck/1/... or deck/2/... (hotcue 1..4, fader, eq, filter, nudge, loop, transport); it mirrors the static controller map of djk/config/controller/softcontroller.json (controller maps, fenced area 5).
+djk/tools/tour/j2.py	phase3:loop-deck	DECKS = (1, 2) and SPUREN = (1, 2, 3) are the loop decks and the tracks of a deck that get a cell in the tour set; the loop-deck family (fenced area 1).

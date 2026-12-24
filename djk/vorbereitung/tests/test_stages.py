@@ -350,3 +350,34 @@ def test_the_default_context_of_the_studio_reads_the_storage_table(tmp_path):
 def test_the_context_is_frozen(ctx):
     with pytest.raises(dataclasses.FrozenInstanceError):
         ctx.node = "x"
+
+
+def test_the_stages_run_with_the_users_workshop_when_there_is_no_other(tmp_path, monkeypatch):
+    """`cypher-dj workshop` sets one up below the home folder; the next run takes it without anything being restarted."""
+    from vorbereitung import stages as S
+    monkeypatch.setattr(S, "DJK", tmp_path / "opt" / "djk")   # a package: no workshop next to the code, /opt/cypher-dj/.venv
+    package = tmp_path / "opt" / ".venv" / "bin" / "python"
+    package.parent.mkdir(parents=True)
+    package.write_text("")
+    env = {"HOME": str(tmp_path / "home")}
+    assert S._python_vorgabe(env) == str(package)
+    ws = tmp_path / "home" / ".local/share/cypherdj/workshop"
+    (ws / "venv" / "bin").mkdir(parents=True)
+    (ws / "venv" / "bin" / "python").write_text("")
+    (ws / "ready").write_text("{}")
+    assert S._python_vorgabe(env) == str(ws / "venv" / "bin" / "python")
+
+
+def test_abschnitte_reads_the_material_where_it_is(ctx, tmp_path):
+    """A track the run only analysed has no material in the deck store: the section run reads the analysis store (it failed every such track with
+    'no material ... in <store>')."""
+    k = dataclasses.replace(ctx, bestand=tmp_path / "bestand")
+    _material(k)
+    b = _stufe("abschnitte").befehl(SHA, PFAD, k)
+    assert b[b.index("--bestand") + 1] == str(k.analyse) and b[b.index("--material") + 1] == SHA[:16]
+    assert b[b.index("--quelle") + 1] == PFAD                  # that folder holds no copy of the audio
+    (k.bestand / SHA[:16]).mkdir(parents=True)
+    (k.bestand / SHA[:16] / "material.json").write_text("{}")   # rendered: the store's material, with its bar one corrections
+    b = _stufe("abschnitte").befehl(SHA, PFAD, k)
+    assert b[b.index("--bestand") + 1] == str(k.bestand)
+    assert "--quelle" not in b

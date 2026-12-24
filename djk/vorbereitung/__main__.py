@@ -1,4 +1,5 @@
-"""python3 -m vorbereitung pfad [--json] | auftrag | lauf | stand | pflege | umbuchen-ohne-takt | nachholen (stand follows in a later task)"""
+"""python3 -m vorbereitung pfad [--json] | auftrag | lauf | stand | pflege | umbuchen-ohne-takt | nachholen | storage | service
+(stand follows in a later task)"""
 from __future__ import annotations
 
 import json
@@ -8,7 +9,8 @@ from . import paths as pfade
 
 KOMMANDOS = ("auftrag", "lauf", "stand", "pflege")
 USAGE = ("usage: python3 -m vorbereitung pfad [--json] | " + " | ".join(KOMMANDOS)
-         + " | umbuchen-ohne-takt [--auftrag F] [--probe] | nachholen [--stufen a,b] [--probe]")
+         + " | umbuchen-ohne-takt [--auftrag F] [--probe] | nachholen [--stufen a,b] [--probe] | storage [--apply|--restore]"
+         + " | stems --material-id M [--bestand B] | service install|remove [--dry-run]")
 
 
 def main(argv: list[str]) -> int:
@@ -29,6 +31,15 @@ def main(argv: list[str]) -> int:
     if argv and argv[0] == "nachholen":
         from . import nachholen
         return nachholen.cli(argv[1:])
+    if argv and argv[0] == "storage":
+        from . import storage_cap
+        return storage_cap.cli(argv[1:])
+    if argv and argv[0] == "stems":
+        from . import stems_make
+        return stems_make.cli(argv[1:])
+    if argv and argv[0] == "service":
+        from . import service
+        return service.cli(argv[1:])
     if argv and argv[0] == "lauf":
         from . import run as lauf
         return lauf.cli(argv[1:])

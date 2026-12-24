@@ -2,17 +2,14 @@
 // It reads routes the page server already has (GET /lage /strudel /graphen /graph/plaetze /proj/routing /maschine/stand /loopdeck/stand
 // /mitschnitt/stand /pegel /kits /loops /bestand, and the two reading POSTs /presets/suche and /klang liste); it adds no route and writes nothing.
 // A route that does not answer is named under fehlt and its section is left out; every field is only there when it says something.
-import { type Json, http, isObj, SEITE, INSTANZ, type Werkzeug } from './hand_core.ts';
+import { type Json, http, isObj, SEITE, INSTANZ, type Werkzeug, PLACE_STRIPS, PLACE_LETTERS, PLACES, BUS_PATHS, SEND_NUMBERS, LETTERS_TO, STRIPS_LIST, PLACES_WORD } from './hand_core.ts';
 import { ALLE_STROEME, BK_STROEME } from '../contract/streams.ts';
 import { gewissenFeld } from './hand_gewissen.ts';
 import { langText } from './commands_help.ts';
 
-const STREIFEN = ['deck/1', 'deck/2', 'pad/1', 'pad/2'] as const;
-const BUCHSTABE = ['A', 'B', 'C', 'D'] as const;
 // color/art 0..5 (DEVICES.md): the names the human sees on the Colour FX
 const FARB_EFFEKTE = ['FILTER', 'SPACE', 'DUB ECHO', 'SWEEP', 'NOISE', 'CRUSH'];   // names only; the chosen kind is read from color/art
 const SURGE_GRUPPE: Readonly<Record<number, string>> = { 2: 'bass', 3: 'melodie' };
-const LOOPDECK_ZELLEN = 32;   // 4 tracks of 8 cells
 const KITS_MAX = 20;
 const STILL_DB = -90;   // the level the hand treats as silence (pegel nur_hoerbar)
 
@@ -116,7 +113,7 @@ export function baueUeberblick(q: Quellen): Json {
   if (mit?.laeuft === true) aus.aufnahme = { laeuft: true, ...(typeof mit.sekunden === 'number' ? { sekunden: mit.sekunden } : {}) };
 
   // the eight streams: the capacity is fixed, what each one holds is read
-  const stroeme: Json = { ids: [...ALLE_STROEME], hinweis: `${ALLE_STROEME.length} Strudel streams in all, there is no ninth: merge two parts into one stream or use the SEQ deck and the loop decks` };
+  const stroeme: Json = { ids: [...ALLE_STROEME], hinweis: `${ALLE_STROEME.length} Strudel streams in all, there is no ninth: merge two parts into one stream or use the SEQ deck and the loop player` };
   if (lage !== null) {
     const studio = obj(lage.studio), klang = obj(studio?.klang) ?? undefined;
     const nachNr = new Map((liste(studio?.stroeme) ?? []).filter(isObj).map((s) => [Number(s.strom), s] as [number, Json]));
@@ -139,41 +136,37 @@ export function baueUeberblick(q: Quellen): Json {
   aus.stroeme = stroeme;
   const gewissen = gewissenFeld(q.gewissen); if (gewissen !== null) aus.gewissen = gewissen;   // the counter per voice: only when a stream is due
 
-  // the four places and what sits in them; the strip level (pegel deck/<n>, pad/<n>) is AFTER the fader, so it is what the place really sounds
-  const stripSignal = (i: number): boolean | undefined => (pegel === null ? undefined : Number(obj(pegel[STREIFEN[i]])?.max_db) > STILL_DB);
+  // the places of the console and what sits in them; the strip level (pegel deck/<n>, pad/<n>) is AFTER the fader, so it is what the place really sounds
+  const stripSignal = (i: number): boolean | undefined => (pegel === null ? undefined : Number(obj(pegel[PLACE_STRIPS[i]])?.max_db) > STILL_DB);
   const maschine = obj(q.maschine);
-  const decks = obj(obj(q.loopdeck)?.decks);
+  const player = obj(obj(q.loopdeck)?.player);
   const maschinenTyp = new Map<number, string>(Object.entries(maschine ?? {}).filter(([, v]) => isObj(v)).map(([k, v]) => [Number(k), String((v as Json).typ)]));
   if (lage !== null) {
     const p = liste(lage.plaetze);
     if (p === null) aus.plaetze_hinweis = 'no live project is open: the places belong to the live project (live_oeffnen)';
-    else aus.plaetze = p.filter(isObj).slice(0, 4).map((x, i) => {
-      const e: Json = { platz: BUCHSTABE[i], streifen: STREIFEN[i], typ: x.typ };
+    else aus.plaetze = p.filter(isObj).slice(0, PLACES).map((x, i) => {
+      const e: Json = { platz: PLACE_LETTERS[i], streifen: PLACE_STRIPS[i], typ: x.typ };
       if (x.typ === 'maschine' && maschinenTyp.has(i + 1)) e.inhalt = maschinenTyp.get(i + 1);
-      const fader = regler(lage, `${STREIFEN[i]}/fader`); if (fader !== undefined) e.fader_db = fader;
-      const trim = regler(lage, `${STREIFEN[i]}/trim`); if (trim !== undefined && trim !== 0) e.trim_db = trim;
+      const fader = regler(lage, `${PLACE_STRIPS[i]}/fader`); if (fader !== undefined) e.fader_db = fader;
+      const trim = regler(lage, `${PLACE_STRIPS[i]}/trim`); if (trim !== undefined && trim !== 0) e.trim_db = trim;
       const sig = stripSignal(i); if (sig !== undefined) e.signal = sig;
-      if (typeof e.fader_db === 'number' && e.fader_db <= FADER_ZU_DB) hinweise.push(streifenZuHinweis(BUCHSTABE[i], STREIFEN[i], String(x.typ), e.fader_db));
-      if (typeof e.trim_db === 'number' && Math.abs(e.trim_db) >= TRIM_WEIT_DB) hinweise.push(`place ${BUCHSTABE[i]}: trim ${e.trim_db} dB is far from 0`);
+      if (typeof e.fader_db === 'number' && e.fader_db <= FADER_ZU_DB) hinweise.push(streifenZuHinweis(PLACE_LETTERS[i], PLACE_STRIPS[i], String(x.typ), e.fader_db));
+      if (typeof e.trim_db === 'number' && Math.abs(e.trim_db) >= TRIM_WEIT_DB) hinweise.push(`place ${PLACE_LETTERS[i]}: trim ${e.trim_db} dB is far from 0`);
       return e;
     });
   }
   const signalVonPlatz = (n: number | undefined): Json => { const s = n !== undefined ? stripSignal(n - 1) : undefined; return s === undefined ? {} : { signal: s }; };
   if (maschine !== null) {
-    const m = [...maschinenTyp].map(([k, typ]) => ({ platz: BUCHSTABE[k - 1], typ, ...signalVonPlatz(k) }));
+    const m = [...maschinenTyp].map(([k, typ]) => ({ platz: PLACE_LETTERS[k - 1], typ, ...signalVonPlatz(k) }));
     if (m.length > 0) aus.maschinen = m;
   }
-  if (decks !== null) {
-    const d = Object.entries(decks).filter(([, v]) => isObj(v)).map(([k, v]) => {
-      const deck = v as Json;
-      const zellen = (liste(deck.spuren) ?? []).filter(isObj).reduce((s, sp) => s + (liste(sp.zellen) ?? []).filter((c) => c !== null).length, 0);
-      const np = typeof deck.ausgang_platz === 'number' ? deck.ausgang_platz : undefined;
-      const platz = np !== undefined ? BUCHSTABE[np - 1] : undefined;
-      return { deck: Number(k), ...(platz !== undefined ? { platz } : {}), zellen, von: LOOPDECK_ZELLEN, ...signalVonPlatz(np) };
-    });
-    if (d.length > 0) aus.loopdecks = d;
+  if (player !== null) {
+    const tracks = (liste(player.tracks) ?? []).filter(isObj);
+    const cells = tracks.flatMap((t) => liste(t.zellen) ?? []);
+    const np = typeof player.place === 'number' ? player.place : undefined;
+    aus.loopplayer = { ...(np !== undefined ? { platz: PLACE_LETTERS[np - 1] } : {}), tracks: tracks.length,
+      zellen: cells.filter((c) => c !== null).length, von: cells.length, ...signalVonPlatz(np) };
   }
-
   // effects: the send returns that carry a graph, which stream sends into which return, the Colour FX kind that is chosen now
   const effekte: Json = {};
   const sl = liste(obj(q.graphPlaetze)?.plaetze);
@@ -183,11 +176,11 @@ export function baueUeberblick(q: Quellen): Json {
   }
   if (lage !== null) {
     const sendet: Record<string, number[]> = {};
-    for (const n of ALLE_STROEME) { const r = [1, 2, 3, 4].filter((k) => { const w = regler(lage, `erz/${n}/send/${k}`); return w !== undefined && w !== -200; }); if (r.length > 0) sendet[`strom/${n}`] = r; }
+    for (const n of ALLE_STROEME) { const r = SEND_NUMBERS.filter((k) => { const w = regler(lage, `erz/${n}/send/${k}`); return w !== undefined && w !== -200; }); if (r.length > 0) sendet[`strom/${n}`] = r; }
     if (Object.keys(sendet).length > 0) effekte.sendet = sendet;
     const art = regler(lage, 'color/art') ?? 0;
     const eigen: Record<string, string> = {};   // channels with an own colour type (<k>/color/art >= 0); the others follow the global one
-    for (const k of ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'bus/1', 'bus/2', 'bus/3', 'bus/4', ...ALLE_STROEME.map((n) => `erz/${n}`)]) {
+    for (const k of [...PLACE_STRIPS, ...BUS_PATHS, ...ALLE_STROEME.map((n) => `erz/${n}`)]) {
       const w = regler(lage, `${k}/color/art`);
       if (w !== undefined && w >= 0) eigen[k] = FARB_EFFEKTE[w] ?? String(w);
     }
@@ -242,7 +235,7 @@ export const WERKZEUGE_UEBERBLICK: Werkzeug[] = [
       'Read this once at the start of a session, before anything else: what the studio holds right now, in one read-only call (it changes nothing).',
       'Read this once at the start of a session, before anything else: what the studio holds right now, in one read-only call (it changes nothing). '
       + 'stroeme: the Strudel streams 1, 2, 3, 5, 6, 7, 9, 10 (eight in all, there is no ninth), each with kanal, kind (kit, surge, plugin, baukasten, midi, keins; plugin = the bass or melody host plays a foreign plugin instrument, instrument says which, e.g. Vital), name or graph (a drum stream on a composite kit says kit_teile, the parts of techno+rec: kits {aktion: zeige, name: "techno+rec"} lists their sounds), the pattern kind to write (spielt_mit), who holds it (autonom false = the human holds it, my writes are refused), whether it plays something (muster, false for silence or an empty text), fader_db and trim_db, and signal_vor_fader: the output BEFORE the fader over the last 3 s, so true is not yet sound in the room and false can be a pattern that rarely plays. A Baukasten stream without a graph says art keins and spielt_mit null (one hint names them all: it carries no instrument, load one with graph); a stream without generator says erzeuger false (and appears under fehlt with what starts it); a stream on an effect graph says graph_art effekt (an instrument pattern stays silent there). '
-      + 'plaetze: the four DJ places A to D (strips deck/1, deck/2, pad/1, pad/2) with typ, inhalt, fader_db, trim_db when not 0, and signal (the strip AFTER its fader, that one is what the place sounds); maschinen and loopdecks carry the signal of their place. '
+      + 'plaetze: the ' + PLACES_WORD + ' DJ places ' + LETTERS_TO + ' (strips ' + STRIPS_LIST + ') with typ, inhalt, fader_db, trim_db when not 0, and signal (the strip AFTER its fader, that one is what the place sounds); maschinen and loopplayer (the loop player, always there beside the places: its place, tracks, filled cells zellen of von) carry the signal of their place. '
       + 'gewissen {hoechster: {strom, rolle, takte_alt, gewissen, urteil}, faellige}: only when a stream has held the same material long enough to be due (the counter per voice, tool gewissen). '
       + 'effekte: send returns with graph and kind, which stream sends where, the Colour FX kind chosen now. graphen: which place carries a graph. vorrat: counts of tracks, loops, kits, graphs, presets and Surge sounds, each with the tool that lists it. '
       + 'hinweise: what to know before the first note (Stop Cypher, AUTO off with a pattern, a trim far from 0, a level above 0 dBFS, a closed fader). fehlt: what did not answer or does not run, and what starts it. weiter names the skills. Only fields that say something are present.'),

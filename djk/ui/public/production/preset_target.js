@@ -15,8 +15,9 @@ export const PRESET_ZIEL_TEXT = {
   kette_voll: `All ${MAX_PLAETZE} stages of this strip are used`,
   ins_voll: 'No free compressor in the project',
 };
-// preset device id -> the device name a track must carry
-const INSTRUMENT = { rb338: 'rb338', baukasten: 'bk' };
+// preset device id -> the device a track must carry (its kind and name)
+const INSTRUMENT = { rb338: { art: 'intern', name: 'rb338' }, baukasten: { art: 'intern', name: 'bk' }, surge: { art: 'wirt', name: 'surge' } };
+const traegt = (spur, g) => spur.geraet?.art === INSTRUMENT[g].art && spur.geraet.name === INSTRUMENT[g].name;
 // preset device ids that become an insert stage (komp is the only active kind; eq and saett wait for slice 4b, hall lives on returns: the server says so)
 const EFFEKT = new Set(['komp', 'eq', 'saett', 'hall']);
 const REGISTER_ID = /^(werk|nutzer):[a-z0-9-]+\/[a-z0-9][a-z0-9-]{0,47}$/;
@@ -55,7 +56,7 @@ export function presetZiel(projekt, ziel, n) {
   if (!spur) return fehler('keine_spur');
   if (instrument) {
     if (spur.art !== 'instrument') return fehler('keine_instrumentspur');
-    return spur.geraet?.art === 'intern' && spur.geraet.name === INSTRUMENT[g] ? { ziel: { art: 'spur', spur_id: spur.id } } : fehler('geraet_passt_nicht');
+    return traegt(spur, g) ? { ziel: { art: 'spur', spur_id: spur.id } } : fehler('geraet_passt_nicht');
   }
   const vorhanden = (spur.inserts ?? []).find((i) => i.art === g);
   if (vorhanden) return { ziel: { art: 'insert', insert_id: vorhanden.id } };
@@ -77,10 +78,9 @@ function neueStufe(projekt, strang, g) {
  */
 export function speicherZiele(projekt, g) {
   if (!projekt) return [];
-  if (g === 'rb338' || g === 'baukasten') {
-    const name = INSTRUMENT[g];
-    return (projekt.spuren ?? []).filter((s) => s.geraet?.art === 'intern' && s.geraet.name === name)
-      .map((s) => ({ wert: `spur:${s.id}`, text: `Track ${s.nr} ${s.name}${name === 'bk' ? ` (${s.geraet.graph})` : ''}`, ziel: { art: 'spur', spur_id: s.id } }));
+  if (g in INSTRUMENT) {
+    return (projekt.spuren ?? []).filter((s) => traegt(s, g))
+      .map((s) => ({ wert: `spur:${s.id}`, text: `Track ${s.nr} ${s.name}${g === 'baukasten' ? ` (${s.geraet.graph})` : ''}`, ziel: { art: 'spur', spur_id: s.id } }));
   }
   if (g !== 'komp') return [];
   return straenge(projekt).flatMap((x) => x.inserts.map((i, pos) => ({ i, pos, x })).filter(({ i }) => i.art === 'komp')

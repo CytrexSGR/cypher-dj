@@ -1,31 +1,33 @@
-/* Loop deck view (loop deck P2, rebuilt on the session column component in session view S1): the places `loops` (deck 1, --l1) and `loops2`
-   (deck 2, --l2). Sized for about 765 x 302 px with the library dock open; the cell rows take the extra height when it is closed (no cap).
-   Budget of one track column: border and padding 4 + 4 + 2 + 1 = 11, rows head 14 + now-playing strip 14 + cells (1fr) + stop 18 + foot 26,
-   gaps 3 x 4 (5 rows). Arithmetic: 302 - 26 (head row) - 4 - 10 (place padding) - 11 - 72 - 12 = 167 px for the cells = 8 rows of about 19.1 px
-   (gap 2 px, minimum 14 px each); about 17 px measured on the place, the number the first loop deck budget was built on. The scene column has
-   the same row template, so a scene button sits beside its cell row at any height.
-   The column itself is `.spalte` (spalte.css, `display: contents` here: its head, strip, cells and stop row are rows of `.ld-spur`).
-   The lane strip row (class `mit-strip` on `.loopdeck`, per deck, toggled by STRIP) sits in the `.zug-slot` of the column: a sixth row of
-   28 px between the stop row and the foot; collapsed it is not in the grid. Default collapsed: with the strip the cells would drop to
-   about 14 px. */
-#platz-loops, #platz-loops2 { display: flex; flex-direction: column; min-height: 0; }
-.loopdeck { position: relative; --farbe: var(--l1); display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; gap: 4px; padding: 4px 6px 6px; }
-#platz-loops2 .loopdeck { --farbe: var(--l2); }
+/* Loop player view (loop deck P2, plan L-P5): the one player in the band under the places (#loop-player, page_build.js), one column per track and the
+   scene column at the right. The column itself is `.spalte` (spalte.css, `display: contents` here: its head, strip, cells and stop row are rows of
+   `.ld-spur`). The track strip row (class `mit-strip` on `.loopdeck`, toggled by STRIP) sits in the `.zug-slot` of the column: a sixth row between the
+   stop row and the foot; collapsed it is not in the grid. Default collapsed.
+   Heights: a cell is at least 14 px. When the view is low (the library open at 1440 px) the columns take their short form (@container below): STOP and the
+   foot share a row and the rows are tight, so all rows fit; below that the rows scroll, together with the scene column, and view.js keeps what plays in view. */
+#loop-player { display: flex; flex-direction: column; min-height: 0; }
+.loopdeck { position: relative; --farbe: var(--pl); display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; gap: 4px; padding: 4px 6px 6px; container: loopplayer / size; }
 .ld-kopfzeile { display: flex; align-items: center; gap: 8px; min-height: 26px; flex: 0 0 auto; }
 .ld-deckname { font-size: 12px; font-weight: 800; letter-spacing: .12em; color: var(--farbe); }
 .ld-raster { display: flex; gap: 2px; margin-right: auto; }
+.ld-laengen { display: flex; align-items: center; gap: 2px; }
+.ld-laengen:empty { display: none; }
 /* the head keys are master keys (.tb, bedien/key.css: colour, shape, states); this file only places them */
-.ld-r, .ld-stopall, .ld-set, .ld-neu { --tb-hoehe: 20px; padding: 0 9px; }
+.ld-r, .ld-stopall, .ld-clear, .ld-set, .ld-oeffnen { --tb-hoehe: 20px; padding: 0 9px; }
 /* UI polish task 5 (Nr. 3): the head keys stay on one line each; a narrow place wraps the head into a second row instead of breaking "STOP ALL" or the name */
-.ld-deckname, .ld-r, .ld-stopall, .ld-set, .ld-neu { white-space: nowrap; }
+.ld-deckname, .ld-r, .ld-stopall, .ld-clear, .ld-set, .ld-oeffnen { white-space: nowrap; }
 .ld-kopfzeile { flex-wrap: wrap; row-gap: 4px; }
 .ld-hinweis { font-size: 10px; color: var(--dim); }
-.ld-neu[hidden], .ld-setmenu[hidden], .ld-hinweis[hidden] { display: none; }
+.ld-zu { display: flex; align-items: center; gap: 12px; }
+.ld-zu .ld-hinweis { font-size: 12px; }
+.ld-zu[hidden], .ld-setmenu[hidden], .ld-hinweis[hidden] { display: none; }
+/* no open live project: the head name, one line and OPEN LIVE SET */
+.loopdeck.leer .ld-rumpf, .loopdeck.leer .ld-kopfzeile > :not(.ld-deckname) { display: none; }
 .ld-setmenu { display: flex; gap: 6px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 11px; color: var(--dim); }
 .ld-rumpf { display: flex; gap: 6px; flex: 1 1 0; min-height: 0; }
-.ld-spur, .ld-szenen { display: grid; grid-template-rows: 14px 14px minmax(0, 1fr) 20px 26px; row-gap: 3px; min-width: 0; min-height: 0; padding: 4px; border: 1px solid transparent; border-top-width: 2px; }
-.ld-szenen { flex: 0 0 22px; padding-left: 0; padding-right: 0; }
-.ld-spur .zellen, .ld-szenenzeilen { display: grid; grid-template-rows: repeat(8, minmax(22px, 1fr)); gap: 2px; min-height: 0; overflow-y: auto; }
+.ld-spur, .ld-szenen { display: grid; grid-template-rows: 14px 14px minmax(0, 1fr) 18px 24px; row-gap: 3px; min-width: 0; min-height: 0; padding: 3px 4px; border: 1px solid transparent; border-top-width: 2px; }
+.ld-szenen { flex: 0 0 30px; padding-left: 0; padding-right: 0; }
+.ld-szenenkopf { font-size: 8px; font-weight: 800; letter-spacing: .08em; color: var(--dim); align-self: center; text-align: center; }
+.ld-spur .zellen, .ld-szenenzeilen { display: grid; grid-template-rows: repeat(var(--zellen), minmax(14px, 1fr)); gap: 2px; min-height: 0; overflow-y: auto; }
 /* UI check M1: the rows scroll when the deck is lower than 8 rows, and the scrollbar is VISIBLE (4 px, only while something is cut; it was hidden before).
    view.js sets `ld-schnitt` on .ld-rumpf while rows are cut off below and removes it at the end of the scroll: the fade is the cut hint. */
 .ld-spur .zellen::-webkit-scrollbar, .ld-szenenzeilen::-webkit-scrollbar { width: 4px; }
@@ -36,11 +38,15 @@
 /* Review: the scene column keeps its full 22 px for the keys (its own scrollbar took 4 px and left 16 px keys); the fade is the cut hint there */
 .ld-szenenzeilen { scrollbar-width: none; }
 .ld-szenenzeilen::-webkit-scrollbar { display: none; }
-.ld-spuren { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; flex: 1 1 0; min-width: 0; min-height: 0; }
+.ld-spuren { display: grid; grid-template-columns: repeat(var(--spuren), minmax(0, 1fr)); gap: 5px; flex: 1 1 0; min-width: 0; min-height: 0; }
 .ld-spur { background: var(--panel); border-color: var(--line); border-radius: 6px; }
+.ld-spur { border-top-color: color-mix(in srgb, var(--farbe) 55%, var(--line)); }
 .ld-spur.spielt { border-top-color: var(--farbe); }
 .ld-spur.verwaist { border-top-color: var(--warn, #e0a040); }
 .ld-spur.stumm { opacity: .6; }
+/* a recording is queued for this track or runs into it (record_control.js) */
+.ld-spur[data-nimmt-auf] { border-color: var(--tb-rec); }
+.ld-spur[data-nimmt-auf] .kopf-spalte::after { content: '● REC'; margin-left: auto; padding-left: 4px; font-size: 9px; font-weight: 800; color: var(--tb-rec); white-space: nowrap; }
 
 /* the session column component inside a track column */
 .ld-spur .spalte { display: contents; --f: var(--farbe); --gut: var(--farbe); }
@@ -50,9 +56,11 @@
 .ld-spur .zug-slot { display: none; }
 .ld-spur .zelle { padding-right: 4px; border-radius: 4px; font-size: 10px; }
 .ld-spur .zelle .nm { font-size: 10px; }
-.ld-spur .zelle.gewaehlt { outline: none; opacity: 1; border-color: var(--farbe); box-shadow: inset 0 0 0 1px var(--farbe); }
+/* the one load target of the library rows: a clear outline and a TARGET tag */
+.ld-spur .zelle.gewaehlt { outline: 2px solid var(--sel, #ffd24a); outline-offset: -2px; opacity: 1; border-color: var(--farbe); }
+.ld-spur .zelle.gewaehlt::after { content: 'TARGET'; position: absolute; right: 0; top: 0; padding: 0 3px; font-size: 7px; line-height: 10px; font-weight: 800; letter-spacing: .06em; background: var(--sel, #ffd24a); color: #000; border-bottom-left-radius: 3px; pointer-events: none; }
 .ld-spur .stopp { font-weight: 800; letter-spacing: .06em; border: 1px solid var(--line); border-radius: 4px; }
-.ld-fuss { display: flex; align-items: center; gap: 4px; height: 26px; min-width: 0; }
+.ld-fuss { display: flex; align-items: center; gap: 4px; height: 24px; min-width: 0; }
 .ld-mute { min-width: 22px; --tb-hoehe: 22px; padding: 0 5px; }   /* a master key (.tb .tb-mute) */
 .ld-fader { flex: 1 1 0; min-width: 0; height: 22px; }
 .ld-filter { flex: 0 0 26px; width: 26px; height: 26px; }
@@ -81,7 +89,7 @@
    6 knob units of 18 px (COLOR 24 px) with 1 px gaps leave about 17 px for each key). M and the fader sit on the lane's foot.
    Effect slot: a second 18 px line under the knobs (menu + on/off key), so the strip row is 48 px high (it was 28 before the slot). */
 .ld-strip, .ld-szenenstrip { display: none; }
-.mit-strip .ld-spur, .mit-strip .ld-szenen { grid-template-rows: 14px 14px minmax(0, 1fr) 20px 48px 26px; }
+.mit-strip .ld-spur, .mit-strip .ld-szenen { grid-template-rows: 14px 14px minmax(0, 1fr) 18px 48px 24px; }
 .mit-strip .ld-spur .zug-slot { display: block; height: 48px; min-width: 0; }
 .mit-strip .ld-strip { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 1px; height: 48px; min-width: 0; }
 .mit-strip .ld-szenenstrip { display: block; }
@@ -101,17 +109,33 @@
 .ld-gross { --tb-hoehe: 20px; font-size: 13px; line-height: 1; padding: 0 8px; }   /* a master key (.tb) */
 .ld-deckname[title] { cursor: pointer; }
 
-/* UI polish fix (1366 x 768): the deck head fits one row (the expand key no longer wraps into a second row), so the cell rows get that height;
-   with less than 8 rows of room the cells keep 20 px and scroll (see view.js), STOP and the foot never lie over them. */
+/* A narrow page (below the two-row break of the header): the head keys and the cells keep less room around them. */
 @media (max-width: 1500px) {
-  /* UI check M2 (1366 x 768): the cell keeps more room for the name: track column padding 2 px, gaps 2 px, loop mark 8 px, grip 9 px.
-     Review decision: the ROWS, the scene keys and the go key keep their base size (22 px rows, 22 x 20 go key, scene keys 20 x 22 each hit over its whole area);
-     with the dock closed 8 rows do not fit at 1366, the cells scroll (visible scrollbar, fade at the lower edge, scenes in sync). */
   .ld-spur .zelle { gap: 2px; padding-right: 2px; }
   .ld-spur { padding-left: 2px; padding-right: 2px; }
   .ld-spur .zelle .art { flex-basis: 8px; }
   .ld-spur .zelle .griff { flex-basis: 9px; }
+  .ld-spur .zelle .go { flex-basis: 16px; }
   .ld-kopfzeile { gap: 4px; }
-  .ld-r, .ld-stopall, .ld-set, .ld-neu { padding: 0 6px; letter-spacing: .04em; }
+  .ld-r, .ld-stopall, .ld-clear, .ld-set, .ld-oeffnen { padding: 0 6px; letter-spacing: .04em; }
   .ld-raster { gap: 1px; }
+  .ld-spuren { gap: 3px; }
+}
+/* Short view (the band in its flat form): STOP and the foot share a row, the segment strip gives its line to the cells (they show their own progress),
+   gaps are tight, the rows keep their 14 px. */
+@container loopplayer (max-height: 270px) {
+  .ld-kopfzeile { min-height: 20px; }
+  .ld-spur, .ld-szenen { grid-template-rows: 12px minmax(0, 1fr) 18px; row-gap: 2px; padding-top: 1px; padding-bottom: 1px; }
+  .ld-spur .jetzt, .ld-szenenwelle { display: none !important; }
+  .ld-spur { grid-template-columns: auto minmax(0, 1fr); column-gap: 3px; }
+  .ld-spur > :is(.kopf-spalte, .zellen), .ld-spur .spalte > :is(.kopf-spalte, .zellen) { grid-column: 1 / -1; }
+  .ld-spur .stopp { grid-column: 1; grid-row: 3; padding: 0 3px; font-size: 8px; letter-spacing: 0; }
+  .ld-spur .ld-fuss { grid-column: 2; grid-row: 3; height: 18px; }
+  .ld-spur .ld-mute { --tb-hoehe: 18px; }
+  .ld-spur .ld-fader { height: 16px; }
+  .ld-spur .zellen, .ld-szenenzeilen { gap: 1px; }
+  .ld-spur .zelle, .ld-spur .zelle .nm { font-size: 9px; line-height: 12px; }
+  .ld-szenenfuss, .ld-szenenstrip { display: none !important; }
+  .mit-strip .ld-spur, .mit-strip .ld-szenen { grid-template-rows: 12px minmax(0, 1fr) 18px 48px; }
+  .mit-strip .ld-spur .zug-slot { grid-column: 1 / -1; grid-row: 4; }
 }

@@ -10,6 +10,7 @@
 // consecutive pads of the running kit (POST /rack/pad_aus_schnitt, the banks as pad names); the kit folder stays untouched.
 // The dialog closes when the selected track or its cut changes (also the same cut with other bounds, ctx.beiSchnittGeaendert), or the module changes, and sends nothing more after that. UI texts English.
 import { neueSpurBefehl, NEU_TEXT } from './tracks.js';
+import { zaehlText } from '../format_text.js';
 
 export const KIT_TEXT = {
   knopf: 'TO KIT', knopfTitel: 'Make a drum kit of the selected slices',
@@ -32,7 +33,7 @@ export const KIT_TEXT = {
   padNote: 'First pad note', padNoteTitel: 'The first slice goes on this pad note, the next ones on the notes after it (0 to 255)',
   padNoteFalsch: 'A pad note is a whole number from 0 to 255; the slices fill the notes from there on',
   padGelegt: (noten, namen) => `Rack pads ${noten.join(', ')}: ${namen.join(' · ')}`,
-  laenger: (takte) => `The module is now ${takte} bars long, so every hit of the kit plays.`,
+  laenger: (takte) => `The module is now ${zaehlText(takte, 'bar')} long, so every hit of the kit plays.`,
 };
 const MODUL_BEATS = [4, 8, 16, 32, 64];   // the module lengths of the top bar, as areas/sampler/area.ts grows them for SLICE TO TRACK
 // KIT TO TRACK writes the hits where the slices sit in the cut (muster of POST /sampler/kit), on a loop as long as the cut, so the track plays at once.

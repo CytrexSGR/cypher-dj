@@ -8,7 +8,7 @@ import { specProjekt, kopie, SHA_A } from './support/project.mjs';
 const opt = (extra = {}) => ({ nr: 1, audioOrdner: '/arbeit/arr/audio', frames: (sha) => (sha === SHA_A ? 2_000_000 : null), ...extra });
 const warp = (extra = {}) => ({ an: true, modus: 'repitch', marker: [[0, 0], [3.84, 8]], versatz_beats: 0, quelle: 'takte', transpose_st: 0, detune_ct: 0, ...extra });
 const projekt = (w, clipExtra = {}) => {
-  const p = kopie(specProjekt()); p.format = 'cypherdj-projekt/2';
+  const p = kopie(specProjekt());
   Object.assign(p.spuren[0].clips[0], { laenge_beats: 8, ...clipExtra }, w === null ? {} : { warp: w });
   return p;
 };

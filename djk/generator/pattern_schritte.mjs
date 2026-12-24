@@ -11,6 +11,7 @@ import { kompiliere } from './src/compile.mjs';
 import { midiNote } from './src/window.mjs';
 import { setzeLane } from './src/strudel.mjs';
 
+const KIT_LEISE = 10 ** (-30 / 20);   // the line of LEISE_DB (ui/areas/live/schritte.ts) as a factor
 const MAX_EREIGNISSE_JE_TAKT = 4000;   // a bar denser than this is no groove: the map says so instead of growing without bound
 let eingabe;
 try {
@@ -38,7 +39,9 @@ for (const e of eingabe.eintraege) {
         const beginn = Number(h.whole.begin);
         if (beginn < z - 1e-9 || beginn >= z + 1 - 1e-9) continue;
         const wert = h.value;
-        ereignisse.push({ pos: Math.round((beginn - z) * proTakt * 1e6) / 1e6, s: typeof wert?.s === 'string' ? wert.s : null, ton: e.midi ? midiNote(wert, true) : null });
+        // a kit hit sounds at velocity x gain (linear in the core): at -30 dB or lower it is barely audible, a ghost hit that drives the ducker
+        const leise = !e.midi && Number(wert?.velocity ?? 1) * Number(wert?.gain ?? 1) <= KIT_LEISE;
+        ereignisse.push({ pos: Math.round((beginn - z) * proTakt * 1e6) / 1e6, s: typeof wert?.s === 'string' ? wert.s : null, ton: e.midi ? midiNote(wert, true) : null, ...(leise ? { leise } : {}) });
         if (ereignisse.length > MAX_EREIGNISSE_JE_TAKT) throw new Error(`more than ${MAX_EREIGNISSE_JE_TAKT} events in one bar`);
       }
       ereignisse.sort((a, b) => a.pos - b.pos);

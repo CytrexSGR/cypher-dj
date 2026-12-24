@@ -1,6 +1,7 @@
 // Channel behaviour layer: the hand tool `verhalten` and the layer stop in `stille`, against a stub page server over stdio.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,6 +77,23 @@ test('the tool is closed to unknown fields and bad values, and its text names th
   assert.equal(r.fehler, true);
   assert.equal(r.j.fehler, 'argument_ungueltig');
   assert.equal(gesehen.filter((g) => g.pfad === '/verhalten').length, 0, 'nothing reached the page');
+});
+
+test('the advice on the coupling knob names its limits: in the tool text, hand-tools and card A24', async (t) => {
+  const { c } = await aufbau(t, () => [200, LAGE]);
+  const w = (await c.listTools()).tools.find((x) => x.name === 'verhalten');
+  const wurzel = path.resolve(path.dirname(HAND), '..', '..');
+  const skills = [path.join(wurzel, 'docs', 'veroeffentlichung', 'public', 'skills'), path.join(wurzel, 'skills')].find((p) => fs.existsSync(p));
+  const lies = (...teile) => fs.readFileSync(path.join(skills, ...teile), 'utf8').replace(/\s+/g, ' ');
+  const karte = lies('djk-craft', 'references', 'arrangement.md').split('## A24')[1];
+  const texte = { tool: voll(w).replace(/\s+/g, ' '), 'hand-tools': lies('djk-live', 'references', 'hand-tools.md'), A24: karte };
+  for (const [name, text] of Object.entries(texte)) {
+    assert.match(text, /from a loose start only 1 /i, `${name}: 0.9 is not enough from a loose start`);
+    assert.match(text, /after half (of )?its bars/, `${name}: when a lock-in ride has the knob at its target`);
+  }
+  assert.doesNotMatch(karte, /four or more followers most loops/, 'at 0.75 four followers are mostly not on the grid');
+  assert.doesNotMatch(karte, /end every ride up at least 4 bars before/, 'holding 4 bars after a short ride does not make it tight');
+  assert.doesNotMatch(karte, /the shift itself does not leap/, 'turning eigensinn makes whole-beat jumps more frequent for some bars');
 });
 
 const STILLE = (verhalten) => (m, u) => {

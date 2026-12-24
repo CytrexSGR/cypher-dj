@@ -14,6 +14,7 @@ export const lernModus = new Set();   // channels whose panel has the LEARN togg
 // Host learn: the host parameters mapped onto slot rows (GET /lernen/host ziele: {pfad, kanal, name, gelernt}). A host panel control has the key `<kanal>/host/<name>`
 // (adapter.lernPfad); the slot row `<kanal>/bk/<n>` is what the controller is learned onto.
 let hostLernen = [];
+export const hostLernZiele = () => hostLernen;   // the host mappings as last read (GET /lernen/host ziele)
 const hostLernStandVon = (k) => hostLernStand(hostLernen, lernen.wartet?.pfad, k, lernModus.has(k));
 /** LEARN options of a host panel: a click on a control arms (again: cancels) host learn, a right click forgets it; the header only has the LEARN toggle. */
 export function hostLernOpt(k) {

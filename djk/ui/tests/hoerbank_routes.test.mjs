@@ -177,6 +177,8 @@ test('POST entwurf builds drafts, queues them and answers the state with what wa
 test('POST entwurf: a kept draft shows up in the library list and the answer names the promotion; bad bodies are refused in the contract shape', async (t) => {
   const s = await stapel(t);
   await post(s.url, '/presets/hoerbank/entwurf', { entwuerfe: [entwurf('Promote Me')] });
+  const [row] = (await hole(s.url, '/presets/hoerbank/entwuerfe')).j.entwuerfe;
+  assert.deepEqual([row.id, row.geraet, row.herkunft, row.beschreibung.energie, row.urteil], ['entwurf:baukasten/promote-me', 'baukasten', 'nutzer', 5, null], 'a row the filters of the page understand');
   const k = await post(s.url, '/presets/hoerbank/urteil', { urteil: 'behalten' });
   assert.deepEqual(k.j.befoerdert, { von: 'entwurf:baukasten/promote-me', nach: 'nutzer:baukasten/promote-me' });
   const lib = await hole(s.url, '/presets?geraet=baukasten');
@@ -194,4 +196,13 @@ test('without a bench there are no draft routes', async (t) => {
   const s = await stapel(t, { ohne: true });
   const r = await post(s.url, '/presets/hoerbank/entwurf', { entwuerfe: [entwurf('Nope')] });
   assert.notEqual(r.code, 200);
+});
+
+test('a start with the ids of a large library is accepted: the body limit is about memory, not about the length of a list', async (t) => {
+  const s = await stapel(t);
+  const viele = Array.from({ length: 1500 }, (_, i) => `nutzer:baukasten/a-preset-that-is-not-there-${i}`);
+  const ids = [s.ids[0], ...viele];
+  assert.ok(JSON.stringify({ ids }).length > 64 * 1024, 'larger than the 32 KiB of the old limit');
+  const a = await post(s.url, '/presets/hoerbank/start', { ids });
+  assert.equal(a.code, 200, JSON.stringify(a.j)); assert.equal(a.j.anzahl, 1); assert.equal(a.j.aktuell.id, s.ids[0]);
 });

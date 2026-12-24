@@ -343,7 +343,7 @@ export function baueTaktFace(slot, ctx) {
     const s = mSlot(), sp = spurNr();
     zelle = normalisiereLocks(zelle, vorgabenKarte());
     const alt = zelleJetzt();
-    const merke = opt.verlauf === false ? null : verlauf.merke(vKey(sp, s), alt ?? null);
+    const merke = opt.verlauf === false ? null : verlauf.merke(vKey(sp, s), alt ?? null, zelle);
     const nurNoten = !!alt && !!projektZelle() && zelleFlug === 0 && ohneNoten(alt) === ohneNoten(zelle);
     if (!lokal || lokal.slot !== s || lokal.spur !== sp) { lokal = { slot: s, spur: sp, basis: projektZelle(), zelle }; noten.vergiss(); }
     lokal.zelle = zelle;

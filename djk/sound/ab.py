@@ -1,6 +1,6 @@
 """A/B zweier Schleusen-Aufnahmen (djk-schleuse --ziel A, --ziel B): pegelgleich nach LUFS (probe.normiere_gruppe),
 damit ein Hörvergleich nicht „lauter = besser“ misst (Katz). Schreibt <ziel>/a.wav, b.wav, ab.json.
-Aufruf (aus djk/): werkstatt/.venv/bin/python -m sound.ab A B ZIEL"""
+Aufruf (aus djk/): workshop/.venv/bin/python -m sound.ab A B ZIEL"""
 import argparse, json, sys
 from pathlib import Path
 from sound import loudness as lautheit, probe, wav

@@ -13,7 +13,7 @@ test('the big browser leaves the desk only the place heads, the mini decks and t
   const zeile = css.split('\n').find((l) => l.startsWith('body.lib-gross:not(.studio) #pult :is('));
   assert.ok(zeile, 'the rule exists');
   assert.ok(zeile.endsWith('{ display: none; }'));
-  for (const s of ['.zug', '.mitte', '.fxmitte', '#platz-loops', '#platz-loops2', '[data-platz]:not(.mini)']) assert.ok(zeile.includes(s), s);
+  for (const s of ['.zug', '.mitte', '.fxmitte', '[data-platz]:not(.mini)']) assert.ok(zeile.includes(s), s);
   assert.ok(!zeile.includes('.xfader') && !zeile.includes('.platzkopf'), 'crossfader and heads stay');
 });
 
@@ -29,6 +29,6 @@ test('the FX keys of a strip and A THRU B have a full-width row of their own', (
 });
 
 test('the loop deck head keeps each key on one line and wraps as a whole', () => {
-  assert.match(loopCss, /\.ld-deckname, \.ld-r, \.ld-stopall, \.ld-set, \.ld-neu \{ white-space: nowrap; \}/);
+  assert.match(loopCss, /\.ld-deckname, \.ld-r, \.ld-stopall, \.ld-clear, \.ld-set, \.ld-oeffnen \{ white-space: nowrap; \}/);
   assert.match(loopCss, /\.ld-kopfzeile \{ flex-wrap: wrap;/);
 });

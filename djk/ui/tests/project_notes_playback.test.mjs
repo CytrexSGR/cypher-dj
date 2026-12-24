@@ -10,7 +10,7 @@ const AUDIO = '/arbeit/arr/audio';
 const opt = (extra = {}) => ({ nr: 1, audioOrdner: AUDIO, frames: (sha) => (sha === SHA_A || sha === SHA_B ? 2_000_000 : null), ...extra });
 // two audio clips on one track: c1 with a loop and a fade, c3 warped, looped and offset
 function projekt() {
-  const p = kopie(specProjekt()); p.format = 'cypherdj-projekt/2';
+  const p = kopie(specProjekt());
   const c1 = p.spuren[0].clips[0]; c1.laenge_beats = 8; c1.loop_beats = 2; c1.gain_db = -3; c1.fade_ein_beats = 0.25;
   p.spuren[0].clips.push({ id: 'c3', art: 'audio', name: 'warped', start_beat: 8, laenge_beats: 6, quelle: { sha256: SHA_B, pfad_hinweis: '/abs/b.wav' }, dekodiert: 'fertig',
     offset_s: 0.25, gain_db: 0, fade_ein_beats: 0, fade_aus_beats: 0, loop_beats: 2,

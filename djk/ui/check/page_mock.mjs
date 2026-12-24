@@ -10,16 +10,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { starteProjAttrappe, neuesProjekt } from './proj_mock.mjs';
 import { starteBrowser } from './cdp.mjs';
+import { voll } from '../tests/helpers/places.mjs';
 
 export { neuesProjekt };
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OEFFENTLICH = path.join(WURZEL, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
-// What the page server answers on GET /lage for a live project, as far as the page reads it: four places with the Strudel module in place C
+// What the page server answers on GET /lage for a live project, as far as the page reads it: the places, the first four as below with the Strudel module in place C
 // (the dock then shows four container cards plus the stream cards of the module), the four container kinds. Tests may replace it in the page.
 export const LAGE_ATTRAPPE = Object.freeze({
-  plaetze: [{ typ: 'track' }, { typ: 'seq', gruppe: 'g-seq' }, { typ: 'strudel', gruppe: 'g-strudel' }, { typ: 'loops', gruppe: 'g-loops' }],
-  container: [{ art: 'player' }, { art: 'modul' }, { art: 'modul' }, { art: 'modul' }],
+  plaetze: voll([{ typ: 'track' }, { typ: 'seq', gruppe: 'g-seq' }, { typ: 'strudel', gruppe: 'g-strudel' }, { typ: 'loops', gruppe: 'g-loops' }]),
+  container: voll([{}, {}, {}, {}]).map((_p, i) => ({ art: ['player', 'modul', 'modul', 'modul'][i] ?? 'leer' })),
   decks: [], studio: { stroeme: [] },
 });
 export const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -38,9 +39,11 @@ export async function sei(s, ausdruck, soll, text) {
   assert.deepEqual(await bis(s, ausdruck, (v) => JSON.stringify(v) === JSON.stringify(soll)), soll, text);
 }
 
-function statisch() {
+// pultJs (optional): the text served as /pult.js instead of the page's own, so a test can show the page against another pult table (check/target_pult.mjs)
+function statisch(pultJs = null) {
   const srv = http.createServer((q, a) => {
     const u = new URL(q.url, 'http://x');
+    if (pultJs !== null && u.pathname === '/pult.js') { a.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); a.end(pultJs); return; }
     if (u.pathname === '/strom') { a.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); a.write(': open\n\n'); return; }   // the stub mixes its events in
     if (u.pathname === '/lage') { a.writeHead(200, { 'content-type': 'application/json' }); a.end(JSON.stringify(LAGE_ATTRAPPE)); return; }
     if (u.pathname === '/bestand' || u.pathname === '/loops') { a.writeHead(200, { 'content-type': 'application/json' }); a.end('[]'); return; }
@@ -53,8 +56,8 @@ function statisch() {
 }
 
 // browser: false starts only the page and the stub (for a real look with another browser)
-export async function starteSeite({ breite = 1280, hoehe = 900, browser = true, port = 0 } = {}) {
-  const oben = await statisch();
+export async function starteSeite({ breite = 1280, hoehe = 900, browser = true, port = 0, pultJs = null } = {}) {
+  const oben = await statisch(pultJs);
   const at = await starteProjAttrappe({ oben: `http://127.0.0.1:${oben.address().port}/`, port });
   const b = browser ? await starteBrowser({ breite, hoehe }) : null;
   const w = (x) => b.werte(x);

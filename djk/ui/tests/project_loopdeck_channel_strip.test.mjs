@@ -1,4 +1,4 @@
-// Loop deck channel strip lane M: EQ and kill in the model (MZ1), later deck returns (MZ2) and the effect slot (MZ3).
+// Loop player channel strip lane M: EQ and kill in the model (MZ1), later player returns (MZ2) and the effect slot (MZ3).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -6,15 +6,14 @@ import { neuesProjekt, pruefeProjekt, eqZeilenWert, EQ_BAENDER, EQ_MIN, EQ_MAX, 
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { Verlauf, aendere, rueckgaengig } from '../project/history.ts';
 import { alleSpurRegler, reglerZuBefehl, istMixerRegler } from '../areas/proj/mapping.ts';
-import { tmpOrdner } from './support/project.mjs';
+import { tmpOrdner, livePlayer } from './support/project.mjs';
 
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }]; return p; };
+const live = () => livePlayer();
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const fehler = (p, ...b) => { try { fuehreListeAus(p, b); } catch (e) { assert.ok(e instanceof BefehlFehler, String(e)); return e; } return assert.fail(`${b.map((x) => x.befehl)} was not refused`); };
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 const A = { quelle: 'andreas', label: 'Test' };
-const mitDeck = (platz = 1) => lauf(live(), { befehl: 'loopdeck_neu', platz });
-const mitPlain = () => lauf(mitDeck(1), { befehl: 'spur_neu', art: 'audio', name: 'Plain' });
+const mitPlain = () => lauf(live(), { befehl: 'spur_neu', art: 'audio', name: 'Plain' });   // one track outside the player, number 9
 const zeile = (r, pfad) => r.regler_aenderungen.filter((x) => x.pfad === pfad);
 
 test('model constants and the row value helper', () => {
@@ -26,9 +25,9 @@ test('model constants and the row value helper', () => {
   assert.equal(eqZeilenWert({ eq: { tief: -3 }, kill: { hoch: true } }, 'tief'), -3);
 });
 
-test('loopdeck_neu writes eq zeros next to filter 0', () => {
-  const p = mitDeck(1);
-  for (const s of p.spuren.slice(0, 4)) assert.deepEqual(s.eq, { tief: 0, mitte: 0, hoch: 0 });
+test('the loop player tracks carry eq zeros next to filter 0', () => {
+  const p = live();
+  for (const s of p.spuren) assert.deepEqual([s.eq, s.filter], [{ tief: 0, mitte: 0, hoch: 0 }, 0]);
   assert.equal(p.spuren[0].kill, undefined);
 });
 
@@ -43,15 +42,15 @@ test('eq and kill validate: wrong band, range, non-true kill, outside a deck', (
   assert.ok(!ok(mut((q) => { q.spuren[0].kill = { tief: 1 }; })), 'kill must be true');
   assert.ok(!ok(mut((q) => { q.spuren[0].kill = { tief: false }; })), 'false is never stored');
   assert.ok(!ok(mut((q) => { q.spuren[0].kill = { x: true }; })), 'wrong band');
-  assert.ok(!ok(mut((q) => { q.spuren[4].eq = { tief: 0 }; })), 'eq on a plain track');
-  assert.ok(!ok(mut((q) => { q.spuren[4].kill = { tief: true }; })), 'kill on a plain track');
-  const nichtLive = kopie(neuesProjekt('n')); nichtLive.spuren.push({ ...kopie(p.spuren[4]), id: 's1', nr: 1, eq: { tief: 0 } });
+  assert.ok(!ok(mut((q) => { q.spuren.at(-1).eq = { tief: 0 }; })), 'eq on a plain track');
+  assert.ok(!ok(mut((q) => { q.spuren.at(-1).kill = { tief: true }; })), 'kill on a plain track');
+  const nichtLive = kopie(neuesProjekt('n')); nichtLive.spuren.push({ ...kopie(p.spuren.at(-1)), id: 's1', nr: 1, eq: { tief: 0 } });
   assert.ok(!ok(pruefeProjekt(nichtLive)));
 });
 
 test('spur_aendern eq merges per band, kill sets and deletes, empty objects vanish, refusals write nothing', () => {
   const p = mitPlain();
-  const id = p.spuren[0].id, plain = p.spuren[4].id;
+  const id = p.spuren[0].id, plain = p.spuren.at(-1).id;
   let q = lauf(p, { befehl: 'spur_aendern', spur_id: id, eq: { mitte: -6 } });
   assert.deepEqual(q.spuren[0].eq, { tief: 0, mitte: -6, hoch: 0 });
   q = lauf(q, { befehl: 'spur_aendern', spur_id: id, eq: { tief: -3, hoch: 2 } });
@@ -75,7 +74,7 @@ test('spur_aendern eq merges per band, kill sets and deletes, empty objects vani
 });
 
 test('kill sends -200 on the band row, kill off sends the stored value, undo restores', (t) => {
-  let p = lauf(mitDeck(1), { befehl: 'spur_aendern', spur_id: mitDeck(1).spuren[0].id, eq: { tief: -4 } });
+  let p = lauf(live(), { befehl: 'spur_aendern', spur_id: live().spuren[0].id, eq: { tief: -4 } });
   const id = p.spuren[0].id;
   const an = fuehreListeAus(p, [{ befehl: 'spur_aendern', spur_id: id, kill: { tief: true } }]);
   assert.deepEqual(zeile(an, 'spur/1/eq/tief'), [{ pfad: 'spur/1/eq/tief', wert: -200 }]);
@@ -95,17 +94,8 @@ test('kill sends -200 on the band row, kill off sends the stored value, undo res
   assert.equal('kill' in u.projekt.spuren[0], false);
 });
 
-test('a new deck sends its zeros only when needed; a deleted deck track resets non-zero bands', () => {
-  const neu = fuehreListeAus(live(), [{ befehl: 'loopdeck_neu', platz: 1 }]);
-  assert.deepEqual(neu.regler_aenderungen.filter((x) => /\/eq\//.test(x.pfad)), [], 'defaults are not re-sent');
-  const p = lauf(mitDeck(1), { befehl: 'spur_aendern', spur_id: mitDeck(1).spuren[1].id, eq: { hoch: 3 }, });
-  const weg = fuehreListeAus(p, [...p.spuren.slice(0, 4).map((x) => ({ befehl: 'spur_loeschen', spur_id: x.id })), { befehl: 'gruppenspur_loeschen', gruppe_id: p.gruppen[0].id }]);
-  assert.deepEqual(zeile(weg, 'spur/2/eq/hoch'), [{ pfad: 'spur/2/eq/hoch', wert: 0 }]);
-  assert.deepEqual(zeile(weg, 'spur/1/eq/hoch'), [], 'a zero band is not sent');
-});
-
 test('alleSpurRegler carries the kill translation; free slots 0', () => {
-  let p = mitDeck(1);
+  let p = live();
   p = lauf(p, { befehl: 'spur_aendern', spur_id: p.spuren[1].id, eq: { mitte: -5, hoch: 2 } });
   p = lauf(p, { befehl: 'spur_aendern', spur_id: p.spuren[1].id, kill: { hoch: true } });
   const r = alleSpurRegler(p);
@@ -123,8 +113,8 @@ test('reglerZuBefehl maps an EQ row to spur_aendern eq; null for no cells, kill 
   assert.equal(reglerZuBefehl(p, 'spur/3/eq/tief', 0), null, 'already stored');
   assert.equal(reglerZuBefehl(p, 'spur/3/eq/mitte', 99).befehl.eq.mitte, 6, 'clamped');
   assert.equal(reglerZuBefehl(p, 'spur/3/eq/mitte', -500).befehl.eq.mitte, -200);
-  assert.equal(reglerZuBefehl(p, 'spur/5/eq/tief', -3), null, 'a plain track has no EQ');
-  assert.equal(reglerZuBefehl(p, 'spur/9/eq/tief', -3), null, 'no track');
+  assert.equal(reglerZuBefehl(p, 'spur/9/eq/tief', -3), null, 'a plain track has no EQ');
+  assert.equal(reglerZuBefehl(p, 'spur/10/eq/tief', -3), null, 'no track');
   p = lauf(p, { befehl: 'spur_aendern', spur_id: id, kill: { tief: true } });
   assert.equal(reglerZuBefehl(p, 'spur/3/eq/tief', -200), null, 'the -200 of a kill never becomes the knob value');
   assert.notEqual(reglerZuBefehl(p, 'spur/3/eq/mitte', -3), null, 'other bands are not blocked');
@@ -132,7 +122,7 @@ test('reglerZuBefehl maps an EQ row to spur_aendern eq; null for no cells, kill 
 });
 
 test('history: two drags on eq.mitte are one entry, two kill toggles are two', (t) => {
-  const p = mitDeck(1), id = p.spuren[0].id;
+  const p = live(), id = p.spuren[0].id;
   const dir = tmpOrdner(t), uhr = { t: 0 };
   const v = new Verlauf(path.join(dir, 'undo.jsonl'), { jetzt: () => uhr.t, zeitgeber: false });
   const f = (q, b) => aendere(v, q, [{ befehl: 'spur_aendern', spur_id: id, ...b }], A).projekt;
@@ -150,12 +140,11 @@ test('history: two drags on eq.mitte are one entry, two kill toggles are two', (
   assert.equal('kill' in u.projekt.spuren[0], false);
 });
 
-// ---- MZ2: deck returns, the send command, the guard ----
-import { HALL_VORGABE, loopDeckGruppe, loopDeckSpuren, LOOP_SEND_MAX, MAX_RETURNS } from '../project/model.ts';
+// ---- MZ2: player returns, the send command, the guard ----
+import { HALL_VORGABE, LOOP_SEND_MAX, MAX_RETURNS } from '../project/model.ts';
 import { LOOP_HALL, LOOP_DELAY } from '../project/commands_loopdeck.ts';
 
 const send = (spurId, ziel, db) => ({ befehl: 'loopdeck_send', spur_id: spurId, ziel, db });
-const retsDeck = (p, platz) => (p.returns ?? []).filter((r) => r.loopdeck?.platz === platz);
 
 test('constants: send max, hall and delay defaults', () => {
   assert.equal(LOOP_SEND_MAX, 0);
@@ -165,13 +154,13 @@ test('constants: send max, hall and delay defaults', () => {
 });
 
 test('loopdeck_send hall creates exactly one return with loopdeck {1, hall}, merged hall values and the send; a second track reuses it', () => {
-  const p0 = mitDeck(1);
+  const p0 = live();
   const [a, b] = p0.spuren;
   let p = lauf(p0, send(a.id, 'hall', -6));
   assert.equal(p.returns.length, 1);
   const r = p.returns[0];
-  assert.deepEqual(r.loopdeck, { platz: 1, art: 'hall' });
-  assert.equal(r.name, 'L1 HALL');
+  assert.deepEqual(r.loopdeck, { art: 'hall' });
+  assert.equal(r.name, 'L HALL');
   assert.deepEqual(r.hall, { ...HALL_VORGABE, pre: 0, decay: 0.25, groesse: 0.15, highcut: 0.7 });
   assert.equal(r.fader_db, 0);
   assert.equal(r.inserts, undefined);
@@ -186,10 +175,10 @@ test('loopdeck_send hall creates exactly one return with loopdeck {1, hall}, mer
 });
 
 test('loopdeck_send delay creates a return with one bk stage fx-delay-sync, werte k1 0.3889, hall off', () => {
-  const p = lauf(mitDeck(2), send(mitDeck(2).spuren[0].id, 'delay', -6));
+  const p = lauf(live(), send(live().spuren[0].id, 'delay', -6));
   const r = p.returns[0];
-  assert.deepEqual(r.loopdeck, { platz: 2, art: 'delay' });
-  assert.equal(r.name, 'L2 DLY');
+  assert.deepEqual(r.loopdeck, { art: 'delay' });
+  assert.equal(r.name, 'L DLY');
   assert.equal(r.hall.an, false);
   assert.equal(r.inserts.length, 1);
   assert.deepEqual([r.inserts[0].art, r.inserts[0].graph, r.inserts[0].werte.k1, r.inserts[0].werte.k2], ['bk', 'fx-delay-sync', 0.3889, 0.5]);
@@ -204,18 +193,17 @@ test('loopdeck_send: -200 with no return creates nothing; bad arguments; outside
   assert.equal(fehler(p, send(id, 'hall', 1)).grund, 'argument_ungueltig', 'above LOOP_SEND_MAX');
   assert.equal(fehler(p, send(id, 'hall', -201)).grund, 'argument_ungueltig');
   assert.equal(fehler(p, send(id, 'chorus', -6)).grund, 'argument_ungueltig');
-  assert.equal(fehler(p, send(p.spuren[4].id, 'hall', -6)).grund, 'kein_loopdeck');
+  assert.equal(fehler(p, send(p.spuren.at(-1).id, 'hall', -6)).grund, 'kein_loopdeck');
   assert.equal(fehler(p, { ...send(id, 'hall', -6), extra: 1 }).grund, 'argument_unbekannt');
 });
 
 test('a fifth return is routing_grenze; no Cypher Modular stage left for the delay is ins_voll', () => {
-  let p = mitDeck(1);
-  for (let i = 0; i < MAX_RETURNS; i++) p = lauf(p, { befehl: 'return_neu' });
+  let p = live();
+  for (let i = 0; i < MAX_RETURNS; i++) p = lauf(p, { befehl: 'return_neu', gruppe_id: p.loopplayer });
   assert.equal(fehler(p, send(p.spuren[0].id, 'hall', -6)).grund, 'routing_grenze');
   // a project with 16 Baukasten stages on tracks: the delay return cannot take a stage
-  let q = mitDeck(1);
-  q = lauf(q, { befehl: 'spur_neu', art: 'audio', name: 'Plain' });
-  const plain = q.spuren[4].id;
+  let q = mitPlain();
+  const plain = q.spuren.at(-1).id;
   for (let i = 0; i < 16; i++) {
     if (i % 5 === 0 && i > 0) q = lauf(q, { befehl: 'spur_neu', art: 'audio', name: `P${i}` });
     const t = q.spuren[q.spuren.length - 1];
@@ -225,31 +213,27 @@ test('a fifth return is routing_grenze; no Cypher Modular stage left for the del
   assert.equal(plain.length > 0, true);
 });
 
-test('a send from another deck or from a PRODUCTION track into a deck return is refused; loopdeck outside live is refused', () => {
-  let p = lauf(mitDeck(1), { befehl: 'loopdeck_neu', platz: 2 });
-  p = lauf(p, { befehl: 'spur_neu', art: 'audio', name: 'Prod' });
-  const retId = lauf(p, send(p.spuren[0].id, 'hall', -6)).returns[0].id;
+test('a send from a track outside the player into a player return is refused; loopdeck outside live is refused', () => {
+  let p = mitPlain();
   p = lauf(p, send(p.spuren[0].id, 'hall', -6));
-  const deck2 = loopDeckSpuren(p, loopDeckGruppe(p, 2))[0], prod = p.spuren.find((s) => s.name === 'Prod');
-  for (const s of [deck2, prod]) {
-    const e = fehler(p, { befehl: 'send_setzen', strang_id: s.id, return_id: retId, db: -6 });
-    assert.equal(e.grund, 'projekt_ungueltig');
-    assert.match(e.detail ?? e.message, /only from its own deck/);
-  }
-  assert.equal(fehler(p, { befehl: 'send_setzen', strang_id: p.gruppen[0].id, return_id: retId, db: -6 }).grund, 'projekt_ungueltig', 'a group is no deck track');
-  // own deck is fine
+  const retId = p.returns[0].id;
+  const prod = p.spuren.at(-1);
+  const e = fehler(p, { befehl: 'send_setzen', strang_id: prod.id, return_id: retId, db: -6 });
+  assert.equal(e.grund, 'projekt_ungueltig');
+  assert.match(e.detail ?? e.message, /only from the loop player/);
+  // the player's tracks are fine
   lauf(p, { befehl: 'send_setzen', strang_id: p.spuren[1].id, return_id: retId, db: -6 });
-  // model validation: loopdeck only with live, unique per (platz, art)
+  // model validation: loopdeck only with live, no other field than art; a kind can be there twice (converted projects)
   const mut = (f) => { const q = kopie(p); f(q); return 'projekt' in pruefeProjekt(q); };
   assert.equal(mut(() => {}), true);
   assert.equal(mut((q) => { delete q.live; }), false, 'loopdeck return in a project without live');
-  assert.equal(mut((q) => { q.returns.push({ ...kopie(q.returns[0]), id: 'r9', nr: 4 }); }), false, 'duplicate (platz, art)');
-  assert.equal(mut((q) => { q.returns[0].loopdeck = { platz: 3, art: 'hall' }; }), false);
-  assert.equal(mut((q) => { q.returns[0].loopdeck = { platz: 1, art: 'chorus' }; }), false);
+  assert.equal(mut((q) => { q.returns.push({ ...kopie(q.returns[0]), id: 'r9', nr: 4 }); }), true, 'a second hall return');
+  assert.equal(mut((q) => { q.returns[0].loopdeck = { platz: 1, art: 'hall' }; }), false);
+  assert.equal(mut((q) => { q.returns[0].loopdeck = { art: 'chorus' }; }), false);
 });
 
 test('undo of the first send removes the return too (one step)', (t) => {
-  const p = mitDeck(1);
+  const p = live();
   const v = new Verlauf(path.join(tmpOrdner(t), 'undo.jsonl'), { jetzt: () => 0, zeitgeber: false });
   const r = aendere(v, p, [send(p.spuren[0].id, 'delay', -6)], A);
   assert.equal(r.projekt.returns.length, 1);
@@ -263,7 +247,7 @@ const fx = (spur_id, extra) => ({ befehl: 'loopdeck_effekt', spur_id, ...extra }
 const bkStufen = (s) => (s.inserts ?? []).filter((i) => i.art === 'bk');
 
 test('loopdeck_effekt: set appends one bk stage, set again replaces it in place, empty graph removes it, no slot + empty is a no-op', () => {
-  let p = mitDeck(1);
+  let p = live();
   const id = p.spuren[0].id;
   p = lauf(p, fx(id, { graph: '' }));
   assert.equal(p.spuren[0].inserts, undefined, 'nothing to remove');
@@ -294,12 +278,12 @@ test('loopdeck_effekt an switches the slot; no slot, both fields, no field, a pl
   assert.equal(fehler(p, fx(id, { graph: 'fx-crunch', an: true })).grund, 'argument_ungueltig');
   assert.equal(fehler(p, fx(id, {})).grund, 'argument_ungueltig');
   assert.equal(fehler(p, fx(id, { an: 1 })).grund, 'argument_ungueltig');
-  assert.equal(fehler(p, fx(p.spuren[4].id, { graph: 'fx-crunch' })).grund, 'kein_loopdeck');
+  assert.equal(fehler(p, fx(p.spuren.at(-1).id, { graph: 'fx-crunch' })).grund, 'kein_loopdeck');
   assert.equal(fehler(p, fx(id, { graph: 'x', extra: 1 })).grund, 'argument_unbekannt');
 });
 
 test('loopdeck_effekt: the 17th Cypher Modular stage of the project is ins_voll, a full chain is kette_voll', () => {
-  let q = lauf(mitDeck(1), { befehl: 'loopdeck_neu', platz: 2 });
+  let q = live();
   const ids = q.spuren.filter((s) => s.zellen).map((s) => s.id);
   for (let i = 0; i < 8; i++) q = lauf(q, fx(ids[i], { graph: 'fx-crunch' }));
   for (let i = 0; i < 8; i++) {   // the other eight stages of the pool of 16 on production tracks
@@ -309,8 +293,8 @@ test('loopdeck_effekt: the 17th Cypher Modular stage of the project is ins_voll,
   assert.equal([...q.spuren].flatMap(bkStufen).length, 16);
   q = lauf(q, fx(ids[0], { graph: 'fx-remix' }));   // a replace in a full pool still works
   assert.equal(bkStufen(q.spuren.find((x) => x.id === ids[0]))[0].graph, 'fx-remix');
-  // fill the pool with sixteen stages on the production tracks, then the deck track gets ins_voll
-  let r = mitDeck(1);
+  // fill the pool with sixteen stages on the production tracks, then the player track gets ins_voll
+  let r = live();
   for (let i = 0; i < 16; i++) {
     r = lauf(r, { befehl: 'spur_neu', art: 'audio', name: `P${i}` });
     const t = r.spuren[r.spuren.length - 1];
@@ -318,14 +302,14 @@ test('loopdeck_effekt: the 17th Cypher Modular stage of the project is ins_voll,
   }
   assert.equal(fehler(r, fx(r.spuren[0].id, { graph: 'fx-crunch' })).grund, 'ins_voll');
   // chain of five
-  let k = mitDeck(1);
+  let k = live();
   for (let i = 0; i < 4; i++) k = lauf(k, { befehl: 'insert_setzen', strang_id: k.spuren[0].id, pos: i, art: 'komp' });
   k = lauf(k, { befehl: 'insert_setzen', strang_id: k.spuren[0].id, pos: 4, art: 'eq' });
   assert.equal(fehler(k, fx(k.spuren[0].id, { graph: 'fx-crunch' })).grund, 'kette_voll');
 });
 
 test('undo of an effect set is one step, and the set is on the general path while an on the track is a light insert_an', (t) => {
-  const p = mitDeck(1);
+  const p = live();
   const v = new Verlauf(path.join(tmpOrdner(t), 'undo.jsonl'), { jetzt: () => 0, zeitgeber: false });
   const r = aendere(v, p, [fx(p.spuren[0].id, { graph: 'fx-crunch' })], A);
   assert.equal(r.projekt.spuren[0].inserts.length, 1);
@@ -335,20 +319,20 @@ test('undo of an effect set is one step, and the set is on the general path whil
   assert.deepEqual(an.regler_aenderungen.map((x) => x.pfad), [`ins/bk/${r.projekt.spuren[0].inserts[0].slot}/an`]);
 });
 
-// lane strip: FX 1 2 3 assignment of a deck track
-test('fx validates: key, boolean, deck tracks only', () => {
+// lane strip: FX 1 2 3 assignment of a player track
+test('fx validates: key, boolean, player tracks only', () => {
   const p = mitPlain();
   const mut = (f) => { const q = kopie(p); f(q); return pruefeProjekt(q); };
   const ok = (u) => 'projekt' in u;
   assert.ok(ok(mut((q) => { q.spuren[0].fx = { 1: true, 3: false }; })));
   assert.ok(!ok(mut((q) => { q.spuren[0].fx = { 4: true }; })), 'wrong key');
   assert.ok(!ok(mut((q) => { q.spuren[0].fx = { 1: 1 }; })), 'boolean expected');
-  assert.ok(!ok(mut((q) => { q.spuren[4].fx = { 1: true }; })), 'fx on a plain track');
+  assert.ok(!ok(mut((q) => { q.spuren.at(-1).fx = { 1: true }; })), 'fx on a plain track');
 });
 
 test('spur_aendern fx merges per key, false deletes, empty vanishes, plain track and bad input are refused', () => {
   const p = mitPlain();
-  const id = p.spuren[0].id, plain = p.spuren[4].id;
+  const id = p.spuren[0].id, plain = p.spuren.at(-1).id;
   let q = lauf(p, { befehl: 'spur_aendern', spur_id: id, fx: { 2: true } });
   assert.deepEqual(q.spuren[0].fx, { 2: true });
   q = lauf(q, { befehl: 'spur_aendern', spur_id: id, fx: { 1: true, 3: true } });
@@ -361,8 +345,8 @@ test('spur_aendern fx merges per key, false deletes, empty vanishes, plain track
   assert.equal(fehler(p, { befehl: 'spur_aendern', spur_id: plain, fx: { 1: true } }).grund, 'argument_ungueltig');
 });
 
-test('fx rows: 0/1 on spur/<n>/fx/<u>, only on change, a deleted deck track resets, alleSpurRegler and reglerZuBefehl carry them, undo restores', (t) => {
-  let p = mitDeck(1);
+test('fx rows: 0/1 on spur/<n>/fx/<u>, only on change, alleSpurRegler and reglerZuBefehl carry them, undo restores', (t) => {
+  let p = live();
   const id = p.spuren[1].id;
   const an = fuehreListeAus(p, [{ befehl: 'spur_aendern', spur_id: id, fx: { 1: true, 3: true } }]);
   assert.deepEqual(an.regler_aenderungen.filter((x) => /\/fx\//.test(x.pfad)), [{ pfad: 'spur/2/fx/1', wert: 1 }, { pfad: 'spur/2/fx/3', wert: 1 }]);
@@ -370,15 +354,13 @@ test('fx rows: 0/1 on spur/<n>/fx/<u>, only on change, a deleted deck track rese
   const w = (pfad) => alleSpurRegler(p).find((x) => x.pfad === pfad).wert;
   assert.equal(alleSpurRegler(p).filter((x) => /\/fx\//.test(x.pfad)).length, FX_NUMMERN.length * MAX_SPUREN);
   assert.deepEqual([w('spur/2/fx/1'), w('spur/2/fx/2'), w('spur/2/fx/3'), w('spur/9/fx/1')], [1, 0, 1, 0]);
-  const weg = fuehreListeAus(p, [...p.spuren.slice(0, 4).map((x) => ({ befehl: 'spur_loeschen', spur_id: x.id })), { befehl: 'gruppenspur_loeschen', gruppe_id: p.gruppen[0].id }]);
-  assert.deepEqual(weg.regler_aenderungen.filter((x) => /\/fx\//.test(x.pfad)), [{ pfad: 'spur/2/fx/1', wert: 0 }, { pfad: 'spur/2/fx/3', wert: 0 }]);
-  assert.deepEqual(reglerZuBefehl(p, 'spur/2/fx/2', 1).befehl, { befehl: 'spur_aendern', spur_id: id, fx: { 2: true } });
+  assert.deepEqual(reglerZuBefehl(p, 'spur/2/fx/2', 1).befehl,{ befehl: 'spur_aendern', spur_id: id, fx: { 2: true } });
   assert.equal(reglerZuBefehl(p, 'spur/2/fx/1', 1), null, 'already on');
   assert.deepEqual(reglerZuBefehl(p, 'spur/2/fx/1', 0).befehl.fx, { 1: false });
-  assert.equal(reglerZuBefehl(mitPlain(), 'spur/5/fx/1', 1), null, 'a plain track has no FX keys');
+  assert.equal(reglerZuBefehl(mitPlain(), 'spur/9/fx/1', 1), null, 'a plain track has no FX keys');
   assert.ok(istMixerRegler('spur/2/fx/3'));
   const v = new Verlauf(path.join(tmpOrdner(t), 'undo.jsonl'), { jetzt: () => 0, zeitgeber: false });
-  const r = aendere(v, mitDeck(1), [{ befehl: 'spur_aendern', spur_id: id, fx: { 2: true } }], A);
+  const r = aendere(v, live(), [{ befehl: 'spur_aendern', spur_id: id, fx: { 2: true } }], A);
   assert.deepEqual(zeile(r, 'spur/2/fx/2'), [{ pfad: 'spur/2/fx/2', wert: 1 }]);
   const u = rueckgaengig(v, r.projekt, { quelle: 'andreas' });
   assert.deepEqual(zeile(u, 'spur/2/fx/2'), [{ pfad: 'spur/2/fx/2', wert: 0 }]);
@@ -392,6 +374,8 @@ test('a strom track takes the beat FX switches: spur_aendern fx, the project row
   assert.deepEqual(an.projekt.spuren.find((x) => x.art === 'strom').fx, { 1: true, 3: true });
   assert.deepEqual(an.regler_aenderungen.filter((x) => /\/fx\//.test(x.pfad)), [{ pfad: `spur/${s.nr}/fx/1`, wert: 1 }, { pfad: `spur/${s.nr}/fx/3`, wert: 1 }]);
   assert.ok(pruefeProjekt(JSON.parse(JSON.stringify(an.projekt))), 'the saved project stays valid');
+  const weg = fuehreListeAus(an.projekt, [{ befehl: 'spur_loeschen', spur_id: s.id }]);
+  assert.deepEqual(weg.regler_aenderungen.filter((x) => /\/fx\//.test(x.pfad)), [{ pfad: `spur/${s.nr}/fx/1`, wert: 0 }, { pfad: `spur/${s.nr}/fx/3`, wert: 0 }], 'a deleted track resets its switches');
   assert.deepEqual(reglerZuBefehl(p0, `spur/${s.nr}/fx/2`, 1).befehl, { befehl: 'spur_aendern', spur_id: s.id, fx: { 2: true } });
   assert.equal(reglerZuBefehl(an.projekt, `spur/${s.nr}/fx/1`, 1), null, 'already on');
   const v = new Verlauf(path.join(tmpOrdner(t), 'undo.jsonl'), { jetzt: () => 0, zeitgeber: false });

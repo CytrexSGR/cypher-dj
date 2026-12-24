@@ -1,5 +1,6 @@
 // djk-hand stimme (strand 11 slice 7, task 7.10): runs the stimme_bauen CLI (stub via DJK_STIMME_BAUEN), then cuts the loop
-// (POST /sampler/schnitt, raster, scheiben = phrases) and puts the cut on a channel (POST /graph). Fake page server and temp folders only.
+// (POST /sampler/schnitt, one slice per phrase) and puts its slice device smp-<id> on a stream (POST /graph). Fake page server and temp folders only;
+// hand_voice_page.test.mjs runs the same against the real routes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -16,7 +17,7 @@ async function aufbau(t, antworten, stubText) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stimme-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const stub = path.join(dir, 'stub.sh');
-  fs.writeFileSync(stub, stubText ?? `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/args.txt"\necho '{"name":"x","phrasen":3}'\n`, { mode: 0o755 });
+  fs.writeFileSync(stub, stubText ?? `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/args.txt"\necho '{"name":"x","phrasen":3,"frames":270000}'\n`, { mode: 0o755 });
   const gesehen = [];
   const s = http.createServer((q, a) => {
     let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => {
@@ -32,14 +33,14 @@ async function aufbau(t, antworten, stubText) {
   t.after(async () => { await c.close(); s.close(); });
   return { c, gesehen, dir };
 }
-const server = (m, u) => (u === '/sampler/schnitt' ? [200, { schnitt: { id: 'cut42' } }] : u === '/graph' ? [200, { ok: true }] : null);
+const server = (m, u) => (u === '/sampler/schnitt' ? [200, { schnitt: { id: 'cut42' } }] : u === '/graph' ? [200, { ok: true, quittung: { status: 3, grund: '' } }] : null);
 const text = (r) => JSON.parse(r.content[0].text);
 
 test('stimme: CLI, then cut, then graph, answer names the notes', async (t) => {
   const { c, gesehen, dir } = await aufbau(t, server);
   const w = (await c.listTools()).tools.find((x) => x.name === 'stimme');
   assert.ok(w, 'the tool exists');
-  assert.deepEqual(w.inputSchema.properties.kanal.enum, ['erz/5', 'erz/6', 'erz/7', 'pad/1', 'pad/2']);
+  assert.deepEqual(w.inputSchema.properties.kanal.enum, ['erz/5', 'erz/6', 'erz/7']);
   assert.ok(w.description.includes('make the WAVs first'));
   const r = await c.callTool({ name: 'stimme', arguments: { dateien: ['/a.wav', '/b.wav', '/c.wav'], stil: 'fluester', takte: 2, name: 'v1', kanal: 'erz/5' } });
   assert.ok(!r.isError, JSON.stringify(r));
@@ -50,8 +51,8 @@ test('stimme: CLI, then cut, then graph, answer names the notes', async (t) => {
   assert.equal(args[args.indexOf('--name') + 1], 'v1');
   assert.match(args[args.indexOf('--loops') + 1], /loops$/);
   assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad]), [['POST', '/sampler/schnitt'], ['POST', '/graph']]);
-  assert.deepEqual(gesehen[0].koerper, { quelle: { art: 'loop', ref: 'v1' }, name: 'v1', methode: 'raster', scheiben: 3 });
-  assert.deepEqual(gesehen[1].koerper, { kanal: 'erz/5', name: 'cut42' });
+  assert.deepEqual(gesehen[0].koerper, { quelle: { art: 'loop', ref: 'v1' }, name: 'v1', methode: 'hand', grenzen: [0, 90000, 180000, 270000] });
+  assert.deepEqual(gesehen[1].koerper, { kanal: 'erz/5', name: 'smp-cut42' });
   const j = text(r);
   assert.equal(j.loop, 'v1'); assert.equal(j.schnitt, 'cut42'); assert.equal(j.kanal, 'erz/5');
   assert.equal(j.noten, 'note n-1 = phrase n');
@@ -59,8 +60,15 @@ test('stimme: CLI, then cut, then graph, answer names the notes', async (t) => {
 
 test('stimme: scheiben overrides the phrase count; a CLI failure stops before any request', async (t) => {
   const { c, gesehen } = await aufbau(t, server);
-  await c.callTool({ name: 'stimme', arguments: { dateien: ['/a.wav'], stil: 'roh', name: 'v2', kanal: 'pad/1', scheiben: 8 } });
+  await c.callTool({ name: 'stimme', arguments: { dateien: ['/a.wav'], stil: 'roh', name: 'v2', kanal: 'erz/7', scheiben: 8 } });
   assert.equal(gesehen[0].koerper.scheiben, 8);
+  assert.equal(gesehen[0].koerper.methode, 'raster');
+  // a graph load the kern refuses is an error, and it names what exists already
+  const nein = await aufbau(t, (m, u) => (u === '/graph' ? [200, { ok: true, quittung: { status: 4, grund: 'graph_fehler' } }] : server(m, u)));
+  const g = await nein.c.callTool({ name: 'stimme', arguments: { dateien: ['/a.wav'], stil: 'roh', name: 'v4', kanal: 'erz/5' } });
+  assert.equal(g.isError, true, JSON.stringify(g));
+  assert.equal(text(g).fehler, 'graph_fehler');
+  assert.equal(text(g).detail.graph, 'smp-cut42');
   const f = await aufbau(t, server, '#!/bin/sh\necho "loop folder exists" >&2\nexit 1\n');
   const r = await f.c.callTool({ name: 'stimme', arguments: { dateien: ['/a.wav'], stil: 'roh', name: 'v3', kanal: 'erz/6' } });
   assert.equal(r.isError, true);

@@ -1,0 +1,48 @@
+# one-source fence, product set of area contract (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB <family> TAB <matched text> TAB <tag>; tags open:<section of djk/contract/pult.json>, phase3:<fence>, not-a-count:<reason>
+# A removed site removes its line in the same commit (python3 djk/tools/one_source_check.py --prune --area contract); a new site gets no line.
+djk/contract/mock_conductor.py	member_key	"send/1": -200	not-a-count:tripwire
+djk/contract/mock_conductor.py	member_key	"send/2": -200	not-a-count:tripwire
+djk/contract/mock_conductor.py	member_key	"send/3": -200	not-a-count:tripwire
+djk/contract/mock_conductor.py	member_key	"send/4": -200	not-a-count:tripwire
+djk/contract/folge.schema.json	schema_bound	"deck": {"type": "integer", "minimum": 1, "maximum": 4	not-a-count:tripwire
+djk/contract/konfig.schema.json	schema_bound	"stimme_eingang": {"type": "integer", "x-typ": "int", "default": 0, "minimum": 0, "maximum": 4	not-a-count:tripwire
+djk/contract/mock_core/generator.mjs	bound	container[i].art === 2	not-a-count:other-meaning
+djk/contract/mock_core/listening_slip.mjs	bound	container[c - 1].art === 2	not-a-count:other-meaning
+djk/contract/mock_core/rec.mjs	bound	spuren.size >= 8	not-a-count:other-meaning
+djk/contract/check_name_lists.py	digit_parse	fx_(\d)	phase3:effect-unit
+djk/contract/check_name_lists.py	member_list	"deck/1", "deck/2"	not-a-count:other-meaning
+djk/contract/controls_lines.ts	member_list	SPUR_FX: Satz = [1, 2, 3]	phase3:effect-unit
+djk/contract/schemas/defs.schema.json	path_class	bus/[1-4]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	bus/[1-4]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	bus/[1-4]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	bus/[1-4]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	deck/[1-4]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	deck/[12]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	deck/[12]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	deck/[12]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	deck/[12]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	erz/(1|2|3|5|6|7|9|10)	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	fx/[1-4]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	fx/[123]	phase3:effect-unit
+djk/contract/schemas/defs.schema.json	path_class	fx/[123]	phase3:effect-unit
+djk/contract/schemas/defs.schema.json	path_class	fx/[12]	phase3:effect-unit
+djk/contract/schemas/defs.schema.json	path_class	fx/[34]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	pad/[12]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	pad/[12]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	pad/[12]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	pad/[12]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	place/(5|6|7|8)	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	place/(5|6|7|8)	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	place/(5|6|7|8)	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	place/(5|6|7|8)	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	send/[1-4]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	send/[1-4]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	send/[1-4]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	send/[1-8]	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	spur/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	spur/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	spur/([1-9]|[12][0-9]|3[0-2])	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	strom/([1-9]|1[0-6])	not-a-count:tripwire
+djk/contract/schemas/defs.schema.json	path_class	strom/([1-9]|1[0-6])	not-a-count:tripwire
+djk/contract/schemas/mcp.schema.json	member_list	pad": {"enum": [1, 2]	not-a-count:tripwire

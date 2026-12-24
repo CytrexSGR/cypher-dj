@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe, sendeStrom } from './helpers/pages_mock.mjs';
+import { voll } from './helpers/places.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const zelle = (n) => ({ id: `z${n}`, name: `cell ${n}`, farbe: n, laenge_beats: 4 });
@@ -33,7 +34,7 @@ before(async () => {
     html: fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'),
     antworten: {
       'GET /bestand': { j: [] }, 'GET /loops': { j: [] },
-      'GET /lage': () => ({ j: { plaetze: LAGE, container: [{ art: 'modul' }, { art: 'player' }, { art: 'leer' }, { art: 'modul' }] } }),
+      'GET /lage': () => ({ j: { plaetze: voll(LAGE), container: [{ art: 'modul' }, { art: 'player' }, { art: 'leer' }, { art: 'modul' }] } }),
       'GET /maschine/stand': () => { standNr++; return { j: stand }; },
       'POST /maschine/start': { j: { ok: true } }, 'POST /maschine/stopp': { j: { ok: true } }, 'POST /maschine/muster': { j: { ok: true } },
     },
@@ -64,7 +65,7 @@ test('the ⤢ key of place 1 opens one overlay for machine 1; a second click ope
   assert.equal(overlays().length, 1);
   assert.equal(panel().getAttribute('role'), 'dialog');
   assert.equal(panel().getAttribute('aria-modal'), 'true');
-  assert.equal(panel().getAttribute('aria-label'), 'Machine 1');
+  assert.equal(panel().getAttribute('aria-label'), 'Machine A');
   assert.equal(dokTasten.size, vorher + 1, 'one key listener while open');
   b.click(); await warte();
   assert.equal(overlays().length, 1, 'still one');
@@ -104,7 +105,7 @@ test('takt16 shows 16 track keys; a key selects the track; the face slot holds t
   const t = pq('button.ma-spur');
   assert.equal(t.length, 16);
   assert.equal(t[0].textContent, 'T1');
-  assert.equal(t[4].title, 'M2.5');
+  assert.equal(t[4].title, 'B.5');
   assert.ok(t[0].classList.contains('an'), 'track 1 is the default');
   t[4].click();
   assert.ok(pq('button.ma-spur')[4].classList.contains('an'));
@@ -210,7 +211,7 @@ test('the pop-up takes the page keys while open; a project event does not redraw
 
 test('TO STUDIO: name prompt, one POST /maschine/ins_studio, one line; the pop-up stays open and nothing else is sent', async () => {
   const meldung = () => attrappe.body.querySelectorAll('#meldung')[0].textContent;
-  attrappe.antworten['POST /maschine/ins_studio'] = (k) => ({ j: { ok: true, slug: 'm1', name: k.name ?? 'Machine 2 TAKT-16' } });
+  attrappe.antworten['POST /maschine/ins_studio'] = (k) => ({ j: { ok: true, slug: 'm1', name: k.name ?? 'Machine B TAKT-16' } });
   gross(2).click(); await warte();
   assert.equal(pq('button.ma-studio').length, 1);
   assert.equal(pq('button.ma-studio')[0].textContent, 'TO STUDIO');
@@ -224,7 +225,7 @@ test('TO STUDIO: name prompt, one POST /maschine/ins_studio, one line; the pop-u
   globalThis.prompt = () => '';
   pq('button.ma-studio')[0].click(); await warte();
   assert.deepEqual(posts(), [['/maschine/ins_studio', { platz: 2 }]], 'empty name: the server takes the default name');
-  assert.equal(meldung(), 'Copied to the studio as Machine 2 TAKT-16; open it from the shelf');
+  assert.equal(meldung(), 'Copied to the studio as Machine B TAKT-16; open it from the shelf');
   frisch();
   globalThis.prompt = () => null;
   pq('button.ma-studio')[0].click(); await warte();
@@ -232,7 +233,7 @@ test('TO STUDIO: name prompt, one POST /maschine/ins_studio, one line; the pop-u
   attrappe.antworten['POST /maschine/ins_studio'] = { code: 409, j: { fehler: 'maschine_fehlt', text: 'place 2 holds no machine' } };
   globalThis.prompt = () => '';
   pq('button.ma-studio')[0].click(); await warte();
-  assert.equal(meldung(), 'TO STUDIO refused: place 2 holds no machine');
+  assert.equal(meldung(), 'TO STUDIO refused: place B holds no machine');
   taste('Escape'); await warte();
   delete globalThis.prompt;
 });
@@ -257,7 +258,7 @@ test('SAVE BOX: asks the name of the box, one POST /maschine/ins_studio, says Sa
   attrappe.antworten['POST /maschine/ins_studio'] = { code: 409, j: { fehler: 'maschine_fehlt', text: 'place 2 holds no machine' } };
   globalThis.prompt = () => 'x';
   pq('button.ma-box')[0].click(); await warte();
-  assert.equal(meldung(), 'SAVE BOX refused: place 2 holds no machine');
+  assert.equal(meldung(), 'SAVE BOX refused: place B holds no machine');
   taste('Escape'); await warte();
   delete globalThis.prompt;
 });

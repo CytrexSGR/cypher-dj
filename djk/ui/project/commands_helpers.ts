@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto';
 import { bkStartwerteSetzen, vorgabenVonGraph } from './modular.ts';
 import { pruefeSchluessel, type SchluesselFrage } from './routing_rules.ts';
 import { PRESET_ID } from '../presets/preset_id.ts';
+import { isInputPair, pultInputPairNumbers, pultInternalInputs } from '../../contract/pult.ts';
 import { modulationFehler, type ModSlot } from '../modulation_slots.ts';
 import { stiftFehler, type Steckfeld, type Stift } from '../steckfeld.ts';
 import { type Patch } from './patch.ts';
@@ -116,6 +117,7 @@ export function flagge(a: Args, k: string, opt = false): boolean | undefined {
   return typeof x === 'boolean' ? x : ab('argument_ungueltig', `${k}: true or false expected`);
 }
 
+const listText = (ns: readonly number[]): string => (ns.length < 2 ? ns.join('') : `${ns.slice(0, -1).join(', ')} or ${ns[ns.length - 1]}`);
 // 1.8 S0: the recording input of a track as the command carries it. Audio tracks take an internal tap or an external pair (mode defaults to stereo),
 // instrument tracks take midi_ein_1; everything else is eingang_fehlt (the same reason the kern gives for an input it cannot tap).
 export function eingangVon(art: 'audio' | 'instrument', roh: unknown): EingangIntern | EingangExtern | EingangMidi {
@@ -125,13 +127,14 @@ export function eingangVon(art: 'audio' | 'instrument', roh: unknown): EingangIn
   }
   if (art === 'audio' && e.art === 'extern') {
     const modus = e.modus === undefined ? 'stereo' : e.modus;
-    if (e.paar !== 1 && e.paar !== 2 && e.paar !== 3 && e.paar !== 4) ab('eingang_fehlt', 'eingang: extern needs paar 1, 2, 3 or 4');
+    if (typeof e.paar !== 'number' || !isInputPair(e.paar)) ab('eingang_fehlt', `eingang: extern needs paar ${listText(pultInputPairNumbers)}`);
     if (!(EXTERN_MODI as readonly unknown[]).includes(modus)) ab('eingang_fehlt', 'eingang: extern modus stereo, links, rechts or summe');
     return { art: 'extern', paar: e.paar as EingangExtern['paar'], modus: modus as EingangExtern['modus'] };
   }
   if (art === 'instrument' && e.art === 'midi') return { art: 'midi' };
   return ab('eingang_fehlt', art === 'audio'
-    ? 'eingang: {art: intern, name: erz/1|erz/2|erz/3|erz/5|erz/6|erz/7|pad/1|pad/2} or {art: extern, paar: 1..4, modus?} or null'
+    ? `eingang: {art: intern, name: ${pultInternalInputs.join('|')}} `
+      + `or {art: extern, paar: ${pultInputPairNumbers[0]}..${pultInputPairNumbers.at(-1)}, modus?} or null`
     : 'eingang: {art: midi} or null on an instrument track');
 }
 export function text(a: Args, k: string, max: number, opt = true): string | undefined {

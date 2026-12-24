@@ -49,8 +49,8 @@ test('the real run removes every removable leftover in one undo step, backs up t
   const a = await verwaistRaeumen(z.zugang, { rev }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   assert.equal(a.j.entfernt.length, 2);
-  assert.equal(z.projekt().gruppen?.length ?? 0, 0);
-  assert.equal(z.projekt().spuren.length, 0);
+  assert.equal(z.projekt().gruppen.filter((g) => g.id !== z.projekt().loopplayer).length, 0);   // the loop player is no leftover
+  assert.equal(z.projekt().spuren.filter((x) => x.ausgang?.id !== z.projekt().loopplayer).length, 0);
   assert.equal(verwaistSicht(z.zugang).j.gruppen.length, 0);
   assert.equal((a.j.hinweise ?? []).filter((h) => h.hinweis === 'maschine_gesichert').length, 1, 'only the machine with patterns gets a box');
   assert.equal(z.bereich.boxen().j.boxen.length, 1);

@@ -9,6 +9,7 @@ import { abBeat } from '../../deck_operation.ts';
 import { vorlaufBeats } from '../../tempo_ramp.ts';
 import { CONTAINER_ART, istOffenesDeck, pythonVorgabe } from '../../server_kopf.ts';
 import { REPO_PFADE } from '../../paths.ts';
+import { placeOfPad } from '../../../contract/pult.ts';
 import { inArbeitsbestand, KopieFehler } from '../../working_inventory.ts';
 import { Oberflaeche } from '../../server.ts';
 
@@ -91,7 +92,7 @@ function schussTempi(arbeitsbestand: string, material_id: string, fassung: numbe
 export async function schussSpielen(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
   const raster = this.rasterAus(d);
   if (raster === null) return this.json(a, 400, { fehler: 'raster' });
-  if (d.pad !== 1 && d.pad !== 2) return this.json(a, 400, { fehler: 'pad' });
+  if (typeof d.pad !== 'number' || placeOfPad(d.pad) === 0) return this.json(a, 400, { fehler: 'pad' });
   if (typeof d.material_id !== 'string' || !MATERIAL_ID.test(d.material_id)) return this.json(a, 400, { fehler: 'material_id' });
   if (!ganz(d.fassung, 1)) return this.json(a, 400, { fehler: 'fassung' });
   if (!ganz(d.schuss_nr, 1)) return this.json(a, 400, { fehler: 'schuss_nr' });
@@ -99,9 +100,9 @@ export async function schussSpielen(this: Oberflaeche, d: Record<string, unknown
   if (typeof pegel !== 'number' || !Number.isFinite(pegel) || pegel < -60 || pegel > 6) return this.json(a, 400, { fehler: 'pegel_db' });
   const u = this.kern.uhr as unknown as { beat: number; bpm: number } | null;
   if (!u) return this.json(a, 409, { fehler: 'keine_uhr' });
-  // pad n is the player of place C or D (players 3 and 4): while the place holds a module, a stream or nothing, the core mixes no player there
+  // pad n is the player of the n-th pad place (pult.json kinds): while the place holds a module, a stream or nothing, the core mixes no player there
   // and a shot is silent
-  const platz = d.pad + 2;
+  const platz = placeOfPad(d.pad);
   const art = CONTAINER_ART[this.proj.sitzung.lage.container[platz - 1]];
   if (art !== 'player') {
     return this.json(a, 409, { fehler: 'platz_kein_player', platz, art, text: `place ${platz} holds ${art}, not a player: a shot would be silent `

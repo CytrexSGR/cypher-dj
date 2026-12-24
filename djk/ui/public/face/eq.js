@@ -8,6 +8,7 @@ import { EQ_TYPEN, EQ_STEIL, EQ_PLATZ, EQ_BAENDER, EQ_BAND_PARAMETER, EQ_KOPF_PA
 import { baueAnzeige, ziehbar } from './display.js';
 import { baueReglerPlatte } from './frame.js';
 import { klemme } from '../util.js';
+import { SPEKTRUM_MIN_DB, SPEKTRUM_MAX_DB } from '../spectrum.js';
 
 export const EQ_ACHSEN = { x: { min: 10, max: 22000, log: true }, y: { min: -30, max: 30 } };
 export const EQ_BODEN_DB = -120;   // a notch at exactly its centre is minus infinity in the formula
@@ -152,6 +153,7 @@ export const eqDynText = (gr) => (endlich(gr) ? `dyn ${(-gr).toFixed(1)} dB` : '
 
 /** The EQ face into `host`. quelle = {get(name), gesperrt?(name), set(name, v) -> Promise<boolean>|void, ende?(), gr?(jetzt) -> dB|null, an: {get(), set(b)},
  *  griff(m, werte {name: value}, einschalten) -> Promise<boolean>|void, waehleBand?(m), band?() -> m, schluessel?() -> boolean (the stage has a key: the key note falls away),
+ *  spectrum?: {step(now) -> {pre, post: [[hz, db]] | null, note, changed}, close()} (face/stage_spectrum.js: the samples in front of and behind the stage),
  *  linear?: {get() -> boolean, set(b) -> Promise<boolean>|void} (strand 13 slice 5: the LINEAR switch; without it the face has none), beiLinear?(an) (called when the switch state changes)}. Returns {aktualisiere(), live(jetzt), zerstoere()}; live is one frame: true when the readout or the moving curve changed.
  *  The curve and the handle follow the hand while it drags (the values the hand sets are shown at once); a write the project refuses gives the handle back. */
 export function baueEqFace(host, quelle) {
@@ -200,6 +202,11 @@ export function baueEqFace(host, quelle) {
   // ---- the display
   const ds = baueAnzeige(anzeigeHost, { breite: 720, hoehe: 320, rand: 30, x: EQ_ACHSEN.x, y: EQ_ACHSEN.y, gitterX: [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000],
     gitterY: [-24, -18, -12, -6, 0, 6, 12, 18, 24], titelX: 'FREQUENCY Hz', titelY: 'GAIN dB', label: 'Response of the EQ' });
+  // the measured spectrum behind everything: its own level scale over the height of the display, not the gain axis
+  const spectrumPath = quelle.spectrum ? ds.pfad('fa-eq-spectrum', []) : null;
+  const prePath = quelle.spectrum ? ds.pfad('fa-eq-spectrum-pre', []) : null;
+  const spectrumNote = quelle.spectrum ? ds.text('fa-marke fa-eq-spectrum-note', 21, -22.5, '', 'start') : null;
+  const spectrumY = (db) => ds.wertY(ds.innen.y1 - ((Math.min(SPEKTRUM_MAX_DB, Math.max(SPEKTRUM_MIN_DB, db)) - SPEKTRUM_MIN_DB) / (SPEKTRUM_MAX_DB - SPEKTRUM_MIN_DB)) * (ds.innen.y1 - ds.innen.y0));
   ds.linieH('fa-eq-null', 0);
   const seitePfad = ds.pfad('fa-eq-seite', []);
   const kurvePfad = ds.pfad('fa-eq-kurve', []);
@@ -388,6 +395,17 @@ export function baueEqFace(host, quelle) {
     const aus = quelle.an ? quelle.an.get() === false : false;
     if (aus !== gedimmt) { gedimmt = aus; wurzel.classList.toggle('fa-aus', aus); }
   };
+  const showSpectrum = (zeit) => {
+    if (!spectrumPath) return false;
+    const s = quelle.spectrum.step(zeit);
+    if (!s.changed) return false;
+    const onAxis = (points) => (points ?? []).map(([hz, db]) => [Math.min(EQ_ACHSEN.x.max, Math.max(EQ_ACHSEN.x.min, hz)), spectrumY(db)]);
+    const pts = onAxis(s.post), floor = spectrumY(SPEKTRUM_MIN_DB);
+    ds.setzePfad(spectrumPath, pts.length ? [[pts[0][0], floor], ...pts, [pts.at(-1)[0], floor]] : []);
+    ds.setzePfad(prePath, onAxis(s.pre));
+    spectrumNote.textContent = s.note;
+    return true;
+  };
   // the readout: the stage's reading from /e/ins_gr (a bypassed stage shows none)
   let zuletzt;
   const zeigeGr = (zeit) => {
@@ -399,7 +417,7 @@ export function baueEqFace(host, quelle) {
   baueBandPlatte(); baueStufePlatte(); nachOben(gewaehlt); dimme(); zeigeReiter(); zeichne(); zeigeGr(jetzt());
   return {
     aktualisiere() { bandPlatte?.aktualisiere(); stufePlatte?.aktualisiere(); dynPlatte2?.aktualisiere(); zeigeReiter(); dimme(); zeichne(); zeigeGr(jetzt()); },
-    live(zeit = jetzt()) { dimme(); return zeigeGr(zeit); },
-    zerstoere() { bandPlatte?.zerstoere?.(); stufePlatte?.zerstoere?.(); dynPlatte2?.zerstoere?.(); wurzel.remove?.(); },
+    live(zeit = jetzt()) { dimme(); const moved = showSpectrum(zeit); return zeigeGr(zeit) || moved; },
+    zerstoere() { quelle.spectrum?.close(); bandPlatte?.zerstoere?.(); stufePlatte?.zerstoere?.(); dynPlatte2?.zerstoere?.(); wurzel.remove?.(); },
   };
 }

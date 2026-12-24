@@ -225,6 +225,17 @@ test('Mediathek.felder: Werk-Felder je material_id, bestand_mid über Geschwiste
   assert.equal(f.has('0000000000000000'), false);               // unbekannt → fehlt in der Map
 });
 
+test('a file without a title tag is named after its file, in the list and by material id', (t) => {
+  const m = tmpMt(t);
+  const db = new DatabaseSync(m.db);
+  db.prepare("DELETE FROM angabe WHERE feld = 'titel' AND inhalt_sha256 = ?").run(sha(5));
+  db.close();
+  const mt = new Mediathek(m.db, HOST);
+  assert.equal(mt.felder([mid(5)], new Set()).get(mid(5)).titel, 'vier');   // musik/vier.flac
+  const treffer = mt.suche({ bpm: [139, 141] }, new Set(), () => null).treffer;
+  assert.deepEqual(treffer.map((x) => x.titel), ['vier']);
+});
+
 // ---- Klänge (Plan 2026-10-06-klaenge, T1): GET /klaenge ----
 const pf = (r) => r.j.treffer.map((x) => path.basename(x.pfad ?? x.name));
 const loopAnlegen = (dir, name) => { fs.mkdirSync(path.join(dir, name), { recursive: true });
@@ -339,6 +350,16 @@ test('Karte: Zahlen je Typ, Packs, Loop-Bibliothek, Stand, exakt gegen die Fixtu
   db.close();
   const spaeter = new Date(Date.now() + 5000); fs.utimesSync(m.db, spaeter, spaeter);
   assert.equal((await hole(s.url, '/klaenge/karte')).j.je_typ.stimme.gesamt, 1);
+});
+
+test('sound map route: never computes on the event loop of the page server', async (t) => {
+  const m = tmpMt(t);
+  const s = await stapel(t, { mediathek: m.db });
+  const karte = t.mock.method(Mediathek.prototype, 'karte', () => { throw new Error('karte() ran on the server thread'); });
+  const r = await hole(s.url, '/klaenge/karte');
+  assert.equal(r.code, 200);
+  assert.equal(r.j.je_typ.oneshot.gesamt, 2);
+  assert.equal(karte.mock.callCount(), 0);
 });
 
 test('Karte: Mediathek fehlt → 200 mediathek:"fehlt", Nullzahlen, Loop-Bibliothek zählt', async (t) => {

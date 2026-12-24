@@ -1,65 +1,74 @@
 # s8_map.py: Traktor Kontrol S8 (17cc:1370) controls -> MIDI messages of the bridge.
-# Byte offsets include the report id at byte 0. Source of the offsets: Encdr's S8 descriptor (foreign), checked on the
-# device in the sandbox for right_play (17/0x10), left_pad_5 (8/0x20), active-high buttons, padding bytes 1..3 = 0xff,
-# heartbeat bytes 26..33 (never state). See ~/sandbox-ws/ni/03-PROTOKOLL-S8.md. Everything else is unverified here.
+# Which report bit a key sits on is data: s8_keys.json ({name: [byte, mask]}, byte offsets with the report id at byte 0, the
+# low byte of each screen dial, the TEMPO knob's nibble). Its start values come from Encdr's S8 descriptor (foreign), checked on
+# the device for right_play, left_pad_5 and a few more (docs/controller/s8-reference.md); the probe (s8_probe.py) rewrites the file with
+# what the device answers. Which note a name is stays here.
 #
+import json
+import os
+
 # MIDI layout (mapping channels 1..16; status channel = kanal - 1). Channels 1..8 belong to the APC20, so the S8 uses:
 #   9..12  mixer channel A..D      CC 1 gain, 2 eq hi, 3 eq mid, 4 eq low, 5 filter, 7 fader
 #                                   notes 1 cue, 2 filter on, 3 fx 1, 4 fx 2
 #   13/14  left/right deck section notes 10 play, 11 cue, 12 sync, 13 shift, 14 hotcue, 15 loop, 16 freeze, 17 remix,
 #                                   18 flux, 19 deck, 20..27 pads 1..8, 30 fx select, 31..34 fx 1..4, 35..38 on 1..4,
-#                                   40..43 screen left 1..4, 44..47 screen right 1..4, 48 back, 49 capture, 50 edit
-#                                   CC 20..23 fx dials 1..4, 24..27 remix faders 1..4, 40..43 screen encoders (relative)
+#                                   40..43 screen left 1..4, 44..47 screen right 1..4, 48 back, 49 capture, 50 edit,
+#                                   51 browse encoder press, 52 loop encoder press
+#                                   CC 20..23 fx dials 1..4, 24..27 remix faders 1..4; left channel also CC 64..87 relative,
+#                                   the channel strips the screen encoders turn
 #   15     global                  CC 8 crossfader; notes 1 snap, 2 quantize, 3 tempo, 4/5 mic 1/2,
-#                                   10..13 deck assign A..D, 20..27 crossfader assign (left/right A..D)
+#                                   10..13 deck assign A..D, 20..27 crossfader assign (left/right A..D). The bridge never sends
+#                                   these notes: the kern maps the notes of channel 15 to the solo of the arrangement tracks
 
 MIX = {"a": 9, "b": 10, "c": 11, "d": 12}
 SEITE = {"left": 13, "right": 14}
 GLOBAL = 15
+NOTE_SHIFT = 13
+KEYS_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "s8_keys.json")
 
-# buttons of report 0x01: (byte, mask) per side; right = left + 8 bytes
-_DECK_TASTEN = {
-    "fx_select": (4, 0x40, 30), "fx_1": (4, 0x80, 31), "fx_2": (5, 0x04, 32), "fx_3": (5, 0x02, 33), "fx_4": (5, 0x01, 34),
-    "on_1": (6, 0x10, 35), "on_2": (6, 0x08, 36), "on_3": (6, 0x04, 37), "on_4": (6, 0x02, 38),
-    "screen_left_1": (4, 0x20, 40), "screen_left_2": (4, 0x10, 41), "screen_left_3": (4, 0x01, 42),
-    "screen_left_4": (6, 0x40, 43), "screen_right_1": (5, 0x08, 44), "screen_right_2": (5, 0x10, 45),
-    "screen_right_3": (5, 0x20, 46), "screen_right_4": (5, 0x40, 47),
-    "play": (9, 0x10, 10), "cue": (9, 0x20, 11), "sync": (9, 0x40, 12), "shift": (9, 0x80, 13),
-    "hotcue": (9, 0x08, 14), "loop": (9, 0x04, 15), "freeze": (9, 0x02, 16), "remix": (9, 0x01, 17),
-    "flux": (8, 0x10, 18), "deck": (8, 0x04, 19),
-    "pad_1": (8, 0x08, 20), "pad_2": (8, 0x01, 21), "pad_3": (7, 0x01, 22), "pad_4": (7, 0x02, 23),
-    "pad_5": (8, 0x20, 24), "pad_6": (8, 0x40, 25), "pad_7": (8, 0x80, 26), "pad_8": (8, 0x02, 27),
-    "back": (6, 0x80, 48), "capture": (6, 0x20, 49), "edit": (6, 0x01, 50),
+# the keys of a deck section and their notes (the two encoder presses last)
+DECK_NOTES = {
+    "fx_select": 30, "fx_1": 31, "fx_2": 32, "fx_3": 33, "fx_4": 34, "on_1": 35, "on_2": 36, "on_3": 37, "on_4": 38,
+    "screen_left_1": 40, "screen_left_2": 41, "screen_left_3": 42, "screen_left_4": 43,
+    "screen_right_1": 44, "screen_right_2": 45, "screen_right_3": 46, "screen_right_4": 47,
+    "play": 10, "cue": 11, "sync": 12, "shift": NOTE_SHIFT, "hotcue": 14, "loop": 15, "freeze": 16, "remix": 17, "flux": 18, "deck": 19,
+    **{f"pad_{n}": 19 + n for n in range(1, 9)}, "back": 48, "capture": 49, "edit": 50, "browse_press": 51, "loop_press": 52,
 }
-_MIX_TASTEN = {  # channel letter -> (cue, filter_on, fx_1, fx_2) as (byte, mask)
-    "a": ((20, 0x08), (20, 0x02), (22, 0x20), (22, 0x40)),
-    "b": ((23, 0x20), (23, 0x08), (25, 0x10), (25, 0x20)),
-    "c": ((20, 0x04), (20, 0x01), (22, 0x08), (22, 0x10)),
-    "d": ((23, 0x40), (23, 0x10), (25, 0x40), (25, 0x80)),
-}
-_GLOBAL_TASTEN = {
-    "snap": (22, 0x80, 1), "quantize": (25, 0x08, 2), "tempo": (23, 0x04, 3), "mic_1": (22, 0x04, 4), "mic_2": (25, 0x01, 5),
-    "deck_assign_a": (22, 0x02, 10), "deck_assign_b": (25, 0x02, 11), "deck_assign_c": (22, 0x01, 12),
-    "deck_assign_d": (25, 0x04, 13),
-    "xfader_assign_left_a": (24, 0x20, 20), "xfader_assign_right_a": (24, 0x10, 21),
-    "xfader_assign_left_b": (24, 0x08, 22), "xfader_assign_right_b": (24, 0x04, 23),
-    "xfader_assign_left_c": (24, 0x80, 24), "xfader_assign_right_c": (24, 0x40, 25),
-    "xfader_assign_left_d": (24, 0x02, 26), "xfader_assign_right_d": (24, 0x01, 27),
+MIX_NOTES = {"cue": 1, "filter_on": 2, "fx_1": 3, "fx_2": 4}   # the keys of a mixer channel
+GLOBAL_NOTES = {
+    "snap": 1, "quantize": 2, "tempo": 3, "mic_1": 4, "mic_2": 5,
+    **{f"deck_assign_{c}": 10 + i for i, c in enumerate("abcd")},
+    **{f"xfader_assign_{side}_{c}": 20 + 2 * i + k for i, c in enumerate("abcd") for k, side in enumerate(("left", "right"))},
 }
 
 
-def tasten():
-    """[(name, byte, mask, kanal, note)] for report 0x01."""
-    t = []
-    for seite, versatz in (("left", 0), ("right", 8)):
-        for n, (b, m, note) in _DECK_TASTEN.items():
-            t.append((f"{seite}_{n}", b + versatz, m, SEITE[seite], note))
-    for ch, felder in _MIX_TASTEN.items():
-        for (b, m), note, n in zip(felder, (1, 2, 3, 4), ("cue", "filter_on", "fx_1", "fx_2")):
-            t.append((f"mixer_{n}_{ch}", b, m, MIX[ch], note))
-    for n, (b, m, note) in _GLOBAL_TASTEN.items():
-        t.append((n, b, m, GLOBAL, note))
-    return t
+def key_names():
+    """{name: (kanal, note)} of every key of the S8, whatever bit it sits on."""
+    names = {f"{seite}_{n}": (kanal, note) for seite, kanal in SEITE.items() for n, note in DECK_NOTES.items()}
+    names.update({f"mixer_{n}_{ch}": (kanal, note) for ch, kanal in MIX.items() for n, note in MIX_NOTES.items()})
+    names.update({n: (GLOBAL, note) for n, note in GLOBAL_NOTES.items()})
+    return names
+
+
+def key_map(path=None):
+    """The data of s8_keys.json: {"version": 1, "probed", "keys": {name: [byte, mask]}, "encoders": {name: byte}, "tempo_knob"}."""
+    with open(path or KEYS_JSON, encoding="utf-8") as f:
+        data = json.load(f)
+    if data.get("version") != 1:
+        raise ValueError(f"{path or KEYS_JSON}: unsupported version")
+    return data
+
+
+def tasten(path=None):
+    """[(name, byte, mask, kanal, note)] for report 0x01. A name the key map lacks has no bit and never fires."""
+    bits = key_map(path)["keys"]
+    return [(name, *bits[name], kanal, note) for name, (kanal, note) in key_names().items() if name in bits]
+
+
+def tempo(path=None):
+    """(byte, shift) of the TEMPO knob's 4-bit counter in report 0x01, None while no probe has seen it."""
+    knob = key_map(path)["tempo_knob"]
+    return (knob["byte"], knob["shift"]) if knob else None
 
 
 # analog fields of report 0x02: (name, low byte offset, kanal, cc, kind); 16-bit little endian, 0..4095
@@ -82,10 +91,9 @@ def analog():
     return a
 
 
-# screen encoders: absolute 0..999, wrapping -> relative CC (two's complement), report 0x02 bytes 1..16
-def encoder():
-    return [(f"{seite}_screen_encoder_{k + 1}", 1 + 8 * i + 2 * k, kanal, 40 + k)
-            for i, (seite, kanal) in enumerate((("left", 13), ("right", 14))) for k in range(4)]
+# screen encoders: absolute 0..999, wrapping, report 0x02 bytes 1..16; what a turn does follows the screen (s8_sicht.dials)
+def encoder(path=None):
+    return list(key_map(path)["encoders"].items())
 
 
 ANALOG_MAX = 4078.0

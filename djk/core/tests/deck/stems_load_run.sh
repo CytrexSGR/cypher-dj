@@ -6,7 +6,7 @@
 #   modus: ohne   Grundlinie, keine Last
 #          mit    echter werkstatt.stems-Lauf (RoFormer on the GPU, 2 threads, nice 19, ionice -c3, CUDA_VISIBLE_DEVICES=0) auf QUELLE, in Schleife über das Messfenster
 # Umgebung: CYPHERDJ_INSTANZ (Prüfinstanz, nie g, h, i, nie der Betrieb), QUELLE (.f32 des Dekodier-Caches, Vorgabe der Probe-Track b3f393fc...),
-#           PY (Werkstatt-venv-Python, Vorgabe $DJK/werkstatt/.venv/bin/python), KERN (Pfad zu cypherdj-kern, Vorgabe $DJK/core/build/cypherdj-kern),
+#           PY (Python interpreter, default: orte_python), KERN (path to cypherdj-kern, default $DJK/core/build/cypherdj-kern),
 #           SCHLOSS_WARTE_S (Wartezeit auf das Echtzeit-Schloss, Vorgabe 7200; für Prüfungen). Das Echtzeit-Schloss nimmt das Skript selbst.
 # Ergebnis: <ausgabe>/<name>-<zeitstempel>-<pid>/{meta.txt, ergebnis.json und pwtop.txt (Kopien des Kern-Laufs), stems.jsonl, stems.stderr}.
 # Rückgabe: Rückgabe von target_run_boxes.py (0 Gate gehalten, 1 gerissen, 2 ungültig), 3 kein Schloss, 4 Aufruf.
@@ -23,7 +23,7 @@ AUS="${4:-$HOME/messungen/2026-10-30-w6-bau/lastlauf}"
 case "$CYPHERDJ_INSTANZ" in g|h|i) echo "Instanz $CYPHERDJ_INSTANZ ist tabu" >&2; exit 4;; esac
 case "$MODUS" in ohne|mit) ;; *) echo "modus ohne|mit" >&2; exit 4;; esac
 KERN="${KERN:-$DJK/core/build/cypherdj-kern}"
-PY="${PY:-$DJK/werkstatt/.venv/bin/python}"
+if [ -z "${PY:-}" ]; then . "$DJK/start/orte.sh"; PY=$(orte_python); fi
 QUELLE="${QUELLE:-$(ls ~/.cache/cypherdj*/arr/audio/b3f393fcf7b9dcf7a1532c0bb77dd5685ecc03927aaf6366233465e3be4948ec.f32 2>/dev/null | head -1)}"
 # Vorprüfungen VOR dem Schloss: ein Lauf, der nicht messen kann, darf das Echtzeit-Schloss nicht halten (und keinen Fork-Sturm auslösen)
 [ -x "$KERN" ] || { echo "KERN nicht ausführbar: $KERN" >&2; exit 4; }

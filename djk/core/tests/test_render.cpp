@@ -451,7 +451,7 @@ int main() {
     r.spur_regler = {{"grp/17/fader", 0.0f}};
     PRUEF(cdj::rendere(r).fehler == "regler");   // Negativ-Kontrolle: keine Gruppe 17
   }
-  // 10 (1.10 Slice 2, AK18): heißes Material (Spur 1,5 · 0,7071 = 1,06 am PM): abgriff produktion enthält die ungebremste Spitze, abgriff set hält die Decke;
+  // 10 (1.10 Slice 2, AK18): heißes Material (track 1.5 at the PM, centre pan is 0 dB): abgriff produktion enthält die ungebremste Spitze, abgriff set hält die Decke;
   // ueber_decke und limiter_db_max sagen es; leises Material: set ist der Abgriff durch den erz/4-Isolator (Gains 1,0), um den Limiter-Vorhalt ausgerichtet,
   // unter −90 dBFS (Nachzug N7: erz/4 ist nur im Betrag neutral, die Phase dreht der LR8-Isolator; ein Sample-Vergleich produktion gegen set ist nie null),
   // ueber_decke aus (Negativ-Kontrolle)
@@ -477,7 +477,7 @@ int main() {
     PRUEF(prod.spitze > 1.0f && prod.ueber_decke);                 // ungebremst, über 0 dBFS, über der Decke (−1 dBTP)
     PRUEF(set.spitze <= 0.92f && !set.ueber_decke);               // die Decke hält
     PRUEF(prod.limiter_db_max > 1.0f && set.limiter_db_max > 1.0f);   // der Set-Limiter hat in beiden Läufen eingegriffen (beide rendern denselben Kern)
-    PRUEF(std::fabs(prod.l[40000] - 1.5f * 0.70710677f) < 1e-3f);    // Mitte des Clips: Wert · 0,7071 unverändert
+    PRUEF(std::fabs(prod.l[40000] - 1.5f) < 1e-3f);    // middle of the clip: the value unchanged (centre pan is 0 dB)
     const cdj::RenderErgebnis pl = lauf(11, cdj::RenderAbgriff::produktion), sl = lauf(11, cdj::RenderAbgriff::set);
     PRUEF(pl.fehler.empty() && sl.fehler.empty() && !pl.ueber_decke && !sl.ueber_decke && pl.limiter_db_max < 0.05f);
     PRUEF(pl.frames == sl.frames && pl.l.size() == sl.l.size() && pl.l.size() == static_cast<size_t>(pl.frames));

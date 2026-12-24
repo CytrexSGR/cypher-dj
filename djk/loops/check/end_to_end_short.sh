@@ -6,7 +6,7 @@
 # (3) Alte Loop-Datei (takte 1, wie die Hörtest-Aufnahmen): djk-loop liste zeigt 4 Beat(s), laden in L1 → bereit.
 set -uo pipefail
 DJK=$(cd "$(dirname "$0")/../.." && pwd)
-PY=$DJK/werkstatt/.venv/bin/python
+. "$DJK/start/orte.sh"; PY=$(orte_python)
 I=i; SFX=-i
 O=${AUSGABE:-$(mktemp -d "${TMPDIR:-/tmp}/durchstich-kurz-XXXX")}
 mkdir -p "$O"

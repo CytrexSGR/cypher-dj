@@ -571,6 +571,44 @@ fn ton_reicht(g: &Graph, nz: &BTreeSet<String>, start: &str) -> Option<String> {
     None
 }
 
+/// **Exact sleep** (`exact`): kinds without state. Only these may also sit where a knob or a constant feeds them.
+pub const EXACT_STATELESS: &[&str] = &["eingang", "ausgang", "konst", "regler", "mul", "add", "wahl", "transponiere", "notenwahl", "pan"];
+
+/// Filters and shapers without any clock, random stream, detector envelope or audio buffer: their state does not move once their
+/// outputs are exactly zero with a silent input. Admitted only on the audio path (fed by a knob they could settle on a value that is
+/// not zero, where nobody sees whether they stopped).
+pub const EXACT_FILTERS: &[&str] =
+    &["svf", "ladder", "ms20", "sem", "diode", "allpass", "kreuz", "saett", "formant", "falter", "eq", "stromsvf", "klemme", "subpumpe"];
+
+/// Admitted in addition in an instrument graph: the voice and the drum kit (its voices stop, its noise streams move only while a voice
+/// sounds). Envelopes and every tone source stay out: an oscillator that runs on between the notes has a phase a skipped block loses.
+pub const EXACT_INSTRUMENT: &[&str] = &["note", "trommeln"];
+
+/// Why the graph may not be skipped bit-exactly while it is at rest (None: it may). Needs the eligibility of the threshold sleep,
+/// admitted kinds only and no modulation slot. Unlike the threshold sleep above (which leaves residues below -140 dBFS, parks free
+/// phases and lets smoothers jump), a skip of such a graph changes no bit of what comes later, so the host has to see input, output and
+/// inner peak at exactly zero with the knobs at rest.
+pub fn exact_reason(json: &str, sr: f32) -> Option<String> {
+    let g = match Graph::lies(json).and_then(|g| crate::makro::aufloesen(g).map_err(|e| e.to_string())) {
+        Ok(g) => g,
+        Err(e) => return Some(format!("graph unreadable: {e}")),
+    };
+    let verdict = pruefe_graph(&g, sr);
+    if !verdict.tauglich { return Some(verdict.grund); }
+    if !g.modulation.is_empty() { return Some("modulation slots".to_string()); }
+    let voice = instrument(&g);
+    let fed_by_knobs = getaintet(&g);
+    g.knoten.iter().find_map(|k| {
+        let art = k.art.as_str();
+        if EXACT_STATELESS.contains(&art) || (voice && EXACT_INSTRUMENT.contains(&art)) { return None; }
+        if !EXACT_FILTERS.contains(&art) { return Some(format!("block kind `{art}` (node {}): keeps running or keeps audio at rest", k.id)); }
+        fed_by_knobs.contains(&k.id).then(|| format!("block kind `{art}` (node {}): filters a value that is not the audio", k.id))
+    })
+}
+
+/// `exact_reason` as a yes or no
+pub fn exact(json: &str, sr: f32) -> bool { exact_reason(json, sr).is_none() }
+
 /// Checks the graph and sums its buffer bound at `sr`. A graph with a `note` node and no host input is checked in instrument mode
 /// (module doc): the verdict then says whether the device may sleep while no voice is held.
 pub fn pruefe(json: &str, sr: f32) -> Urteil {

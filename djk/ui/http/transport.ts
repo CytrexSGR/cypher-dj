@@ -35,9 +35,12 @@ export function postAbgewiesen(q: http.IncomingMessage, a: http.ServerResponse, 
   return true;
 }
 
+// The body limit of every route that has no larger one of its own, as large as the project commands (Spec 3.4). It guards the server's memory only: what a
+// route accepts it checks itself. 32 KiB was too small for honest requests: the listening bench names every preset of the shown list, about 40 bytes each.
+export const BODY_MAX = 1024 * 1024;
 export async function koerper(q: http.IncomingMessage): Promise<Record<string, unknown>> {
   let s = '';
-  for await (const teil of q) { s += teil; if (s.length > 32768) throw new Error('zu groß'); }
+  for await (const teil of q) { s += teil; if (s.length > BODY_MAX) throw new Error('zu groß'); }
   const j = JSON.parse(s || '{}') as unknown;
   if (typeof j !== 'object' || j === null || Array.isArray(j)) throw new Error('kein Objekt');
   KOERPER_GELESEN.set(q, j as Record<string, unknown>);

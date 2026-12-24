@@ -1,7 +1,7 @@
 // Settings plan task 12: the step state machine of the guide (DOM-free).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neu, setzeMusik, setzeSenke, setzeHeim, weiter, zurueck, schreibPlan, quellenName, fortschritt, SCHRITTE, willkommen } from '../public/einstellungen/erststart_model.js';
+import { neu, setzeMusik, setzeSenke, setzeHeadphones, setzeHeim, weiter, zurueck, schreibPlan, quellenName, fortschritt, SCHRITTE, willkommen } from '../public/einstellungen/erststart_model.js';
 
 const start = (o = {}) => neu({ testinstanz: false, heim: '/h/cypherdj', ...o });
 
@@ -93,4 +93,14 @@ test('willkommen: one welcome line on step 1 only, plain English without an em d
   assert.match(t, /^Welcome to cypher-dj\. Three short steps, then the studio is ready\.$/);
   assert.doesNotMatch(t, /\u2014/);
   for (const k of ['ausgabe', 'heim', 'abschluss']) assert.equal(willkommen({ schritt: k }), null);
+});
+
+test('headphones: automatic is preselected and writes nothing; a choice is written after the output', () => {
+  let s = setzeSenke(setzeMusik(start(), '/m'), 'alsa_out');
+  assert.equal(s.headphones, '');
+  assert.equal(schreibPlan(s).some((p) => p.id === 'audio.cue'), false);
+  s = setzeHeadphones(s, 'off');
+  assert.deepEqual(schreibPlan(s).slice(1), [{ art: 'einstellung', id: 'audio.master', wert: 'alsa_out' }, { art: 'einstellung', id: 'audio.cue', wert: 'off' }]);
+  s = setzeHeadphones(s, '');
+  assert.equal(schreibPlan(s).some((p) => p.id === 'audio.cue'), false);
 });

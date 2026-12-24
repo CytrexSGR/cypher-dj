@@ -1,9 +1,12 @@
 // The Hoerbank queue: start by ids, filter or unheard only; prefetch order; verdict then next; output choice and the live-set guard.
 import test from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import { bankAufbau, WARTE } from './support/hoerbank_attrappen.mjs';
 import { HoerbankFehler } from '../presets/hoerbank.ts';
 import { klangHash } from '../presets/hoerbank_urteile.ts';
+import { benchOutputFile } from '../presets/bench_output.ts';
 
 const grund = (g) => (e) => e instanceof HoerbankFehler && e.grund === g;
 
@@ -90,6 +93,18 @@ test('start by filter lists what the list shows; nur_ungehoert leaves out curren
   await assert.rejects(x.bank.start({ ids: ['../x'] }), grund('ids_ungueltig'));
 });
 
+test('presets of a device without a preview are left out of the queue; a start with nothing left says why', async (t) => {
+  const x = bankAufbau(t, { renderer: { silent: ['hall'] } });
+  const hall = 'werk:hall/vocal-hall', factory = path.join(x.speicher.werk, 'reverb');
+  fs.mkdirSync(factory, { recursive: true });
+  fs.copyFileSync(new URL('../presets/factory/reverb/vocal-hall.preset.json', import.meta.url), path.join(factory, 'vocal-hall.preset.json'));
+  const s = await x.bank.start({ ids: [hall, x.ids[0]] });
+  assert.equal(s.anzahl, 1); assert.equal(s.aktuell.id, x.ids[0]); assert.deepEqual(s.uebersprungen, []);
+  await x.bank.urteil('behalten');
+  await assert.rejects(x.bank.start({ ids: [hall, x.ids[0]], nur_ungehoert: true }), (e) => e.grund === 'leere_liste' && /has your verdict; 1 of this list cannot be heard/.test(e.text));
+  await assert.rejects(x.bank.start({ ids: [x.ids[0]], nur_ungehoert: true }), (e) => /every sound of this list has your verdict$/.test(e.text));
+});
+
 test('a discarded preset is not queued by a filter, but by id it can be heard again', async (t) => {
   const x = bankAufbau(t);
   x.urteile.setze(x.ids[2], klangHash(x.speicher.lies('nutzer', 'rb338', 'charlie')), 'verwerfen', '');
@@ -120,6 +135,38 @@ test('output: headphones when connected, else speakers; a chosen output wins; ch
   s = await x.bank.ausgangWechseln('auto');
   assert.equal(s.ausgang_gewaehlt, null);
   await assert.rejects(x.bank.ausgangWechseln('bluetooth'), grund('ausgang_unbekannt'));
+});
+
+test('the output chosen last is used again by the next session and after a restart; auto forgets it', async (t) => {
+  const x = bankAufbau(t, { memory: true });
+  assert.equal((await x.bank.start({ ids: x.ids })).ausgang, 'kopfhoerer', 'nothing chosen yet: headphones when connected');
+  assert.equal((await x.bank.ausgangWechseln('lautsprecher')).ausgang, 'lautsprecher');
+  await x.bank.ende();
+  assert.equal((await x.bank.stand()).ausgang, 'lautsprecher');
+  let s = await x.bank.start({ ids: x.ids });
+  assert.equal(s.ausgang, 'lautsprecher'); assert.equal(s.spielt, true); assert.equal(s.ausgang_gewaehlt, null, 'remembered, not chosen in this session');
+  assert.equal(benchOutputFile(x.speicher.nutzer).read(), 'lautsprecher', 'on disk: a restart of the server reads it');
+  await x.bank.ausgangWechseln('auto');
+  assert.equal(benchOutputFile(x.speicher.nutzer).read(), null);
+  await x.bank.ende();
+  s = await x.bank.start({ ids: x.ids });
+  assert.equal(s.ausgang, 'kopfhoerer');
+});
+
+test('remembered speakers step back for headphones while a live set runs through the master, and an agent output for one session is not remembered', async (t) => {
+  const x = bankAufbau(t, { memory: true, klingt: true });
+  x.memory.write('lautsprecher');
+  let s = await x.bank.start({ ids: x.ids });
+  assert.equal(s.ausgang, 'kopfhoerer'); assert.equal(s.spielt, true);
+  await x.bank.ende(); x.live.an = false;
+  s = await x.bank.start({ ids: x.ids, ausgang: 'kopfhoerer' });
+  assert.equal(s.ausgang, 'kopfhoerer'); assert.equal(x.memory.read(), 'lautsprecher');
+});
+
+test('a damaged output memory means nothing chosen', (t) => {
+  const x = bankAufbau(t, { memory: true });
+  fs.writeFileSync(path.join(x.speicher.nutzer, 'bench_output.json'), '{"output": 7');
+  assert.equal(benchOutputFile(x.speicher.nutzer).read(), null);
 });
 
 test('headphones chosen but not connected: nothing plays and the reason is in the state', async (t) => {
@@ -225,6 +272,79 @@ test('stand carries a window of the queue around the current place (index, id, n
   s = await x.bank.gehe(4);
   assert.equal(s.index, 4);
   assert.ok(s.warteschlange.some((e) => e.index === 4) && s.warteschlange.some((e) => e.index === 1), 'a few places before the current one stay listed');
+});
+
+// The page sends a request per key press and waits for none of them; a browser holds six open requests, so each one must get its answer
+test('skipping faster than the renders, and ending the bench, answers every request', async (t) => {
+  const x = bankAufbau(t, { namen: Array.from({ length: 12 }, (_, i) => `P${String(i).padStart(2, '0')}`), renderer: { verzoegerung: 40 } });
+  let offen = 0;
+  const zaehle = (p) => { offen++; return p.finally(() => offen--); };
+  const alle = [zaehle(x.bank.start({ ids: x.ids }))];
+  await WARTE(5);
+  for (let i = 0; i < 7; i++) { alle.push(zaehle(x.bank.weiter())); await WARTE(2); }
+  await WARTE(10);
+  assert.equal(offen, 1, 'only the request for the current preset still waits for its render');
+  alle.push(zaehle(x.bank.ende()));
+  await Promise.all(alle);
+  alle.push(zaehle(x.bank.start({ ids: x.ids })));
+  await WARTE(5);
+  await zaehle(x.bank.stopp());
+  await WARTE(5);
+  assert.equal(offen, 0, 'stop answers the waiting start');
+});
+
+// The agent reworks a preset while the bench is open: the old render must not be played (and rated) as the new sound
+test('a preset overwritten while the bench is open is rendered again before it plays', async (t) => {
+  const x = bankAufbau(t);
+  await x.bank.start({ ids: [x.ids[0]] });
+  await WARTE(20);
+  const g = x.speicher.lies('nutzer', 'rb338', 'alpha');
+  x.speicher.speichere({ name: 'Alpha', geraet: 'rb338', werte: { cutoff: 2400 }, beschreibung: g.beschreibung }, { ueberschreiben: true });
+  const s = await x.bank.spiele();
+  assert.deepEqual(x.renderer.aufrufe.filter((id) => id === x.ids[0]).length, 2);
+  assert.equal(s.aktuell.bereit, true);
+});
+
+const ueberschreibeAlpha = (x) => {
+  const g = x.speicher.lies('nutzer', 'rb338', 'alpha');
+  x.speicher.speichere({ name: 'Alpha', geraet: 'rb338', werte: { cutoff: 2400 }, beschreibung: g.beschreibung }, { ueberschreiben: true });
+  return klangHash(x.speicher.lies('nutzer', 'rb338', 'alpha'));
+};
+
+test('a verdict on a preset overwritten while it played is refused and the new sound plays; then it counts', async (t) => {
+  const x = bankAufbau(t);
+  await x.bank.start({ ids: [x.ids[0], x.ids[1]] });
+  const neu = ueberschreibeAlpha(x);
+  await assert.rejects(x.bank.urteil('verwerfen', '', x.ids[0]), grund('preset_geaendert'));
+  assert.deepEqual(x.urteile.alle(), [], 'nothing stored for a sound nobody heard');
+  assert.equal(x.renderer.aufrufe.filter((id) => id === x.ids[0]).length, 2, 'rendered again');
+  const s = await x.bank.stand();
+  assert.equal(s.aktuell.id, x.ids[0]); assert.equal(s.spielt, true);
+  await x.bank.urteil('verwerfen', '', x.ids[0]);
+  assert.equal(x.urteile.aktuell(x.ids[0], neu).urteil, 'verwerfen');
+});
+
+test('the same on the way back to a preset that was heard before it changed, also with the preview stopped', async (t) => {
+  const x = bankAufbau(t);
+  await x.bank.start({ ids: [x.ids[0], x.ids[1]] });
+  await x.bank.gehe(1);
+  ueberschreibeAlpha(x);
+  await x.bank.gehe(0, false);
+  await assert.rejects(x.bank.urteil('behalten', '', x.ids[0]), grund('preset_geaendert'));
+  assert.deepEqual(x.urteile.alle(), []);
+  assert.equal((await x.bank.stand()).spielt, true, 'the new sound is played');
+});
+
+test('a preset overwritten during its first render is rendered again before anyone hears it', async (t) => {
+  const x = bankAufbau(t, { renderer: { verzoegerung: 80 }, voraus: 0 });
+  const render = x.renderer.vorhoer;
+  let nr = 0;
+  x.renderer.vorhoer = async (id, opt) => { const n = ++nr; return { ...await render(id, opt), schluessel: `render-${n}` }; };
+  const start = x.bank.start({ ids: [x.ids[0]] });
+  await WARTE(20);
+  ueberschreibeAlpha(x);
+  await start;
+  assert.deepEqual(x.kopf.gespielt.map((e) => e.sha), ['render-2'], 'only the render of the new sound is heard');
 });
 
 test('stand: the queue window is bounded for a long queue and keeps the current place inside', async (t) => {

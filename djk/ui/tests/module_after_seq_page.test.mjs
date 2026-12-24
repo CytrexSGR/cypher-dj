@@ -77,7 +77,7 @@ test('TO SEQ DECK: disabled without a module; a click opens LIVE, loads into the
   const a = aufbau({ projekt: null, antworten: { '/seq/modul': { j: { bericht: BERICHT({ sends: 2, inserts: 1 }) } } } });
   assert.equal(a.$('zu-seq').textContent, 'TO SEQ DECK');
   assert.ok(a.$('zu-seq').disabled);
-  assert.deepEqual(a.$('zu-seq-platz').querySelectorAll('option').map((o) => o.value), ['1', '2', '3', '4']);
+  assert.deepEqual(a.$('zu-seq-platz').querySelectorAll('option').map((o) => o.value), ['1', '2', '3', '4', '5', '6', '7', '8']);
   a.ctx.st.projekt = { name: 'M' }; a.ctx.st.slug = 'mod-a';
   for (const h of a.ctx.beimProjekt) h(a.ctx.st.projekt, true);
   assert.ok(!a.$('zu-seq').disabled);
@@ -151,7 +151,7 @@ const SONG = { tracker: { schema: 1, abschnitte: [{ id: 'a1', laenge_beats: 16 }
 test('TO DJ in the tracker bar: place 1..4, off without a project; a click opens LIVE, sends the section, shows the line, switches to the DJ view', async () => {
   const a = djAufbau({ antworten: { '/seq/modul': { j: { bericht: { ...BERICHT(), abschnitt: { id: 'a2', nr: 1, von_beat: 16, laenge_beats: 16 } } } } } });
   assert.ok(a.$('zu-dj').disabled && a.$('zu-dj-platz').disabled);
-  assert.deepEqual(a.$('zu-dj-platz').querySelectorAll('option').map((o) => o.value), ['1', '2', '3', '4']);
+  assert.deepEqual(a.$('zu-dj-platz').querySelectorAll('option').map((o) => o.value), ['1', '2', '3', '4', '5', '6', '7', '8']);
   a.offen(SONG);
   assert.ok(!a.$('zu-dj').disabled && !a.$('zu-dj-platz').disabled);
   a.$('zu-dj-platz').value = '3';

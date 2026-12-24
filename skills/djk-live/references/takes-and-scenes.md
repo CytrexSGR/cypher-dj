@@ -13,7 +13,7 @@ Thinking pauses between single moves kill the flow; longer takes are better play
 - A random script is composing, not playing: it does not hear that an element has been the same for minutes.
 - **"Off" means silence as the first move**, without repairing anything first: faders to −200 (or over 2 bars),
   `silence` on all three channels, then measure.
-- **Avoid stalls while playing:** no patch loading, no loading into a loop deck, no recording through PipeWire. To measure a channel
+- **Avoid stalls while playing:** no patch loading, no loading into the loop player, no recording through PipeWire. To measure a channel
   before opening it, record it inside the core (`djk/loops/djk-loop rec 8 <name>`), not by patching into the audio graph
   with `pw-record` or `pw-link`: that caused a rumble on the running instrument.
 
@@ -39,8 +39,22 @@ that was taken away.
 ## Scenes as a habit
 
 `szene sichern {name}` stores the whole live state (patterns with their phase offset, mixer, graphs, Surge sounds, FX, your
-loops); `szene laden {name, takte}` brings it back on the next bar (`takte` 0..16 ramps the continuous mixer values) and
-saves `_vor_laden` first, so `szene laden _vor_laden` is the undo. Save one when an arrangement has carried (a drop, a groove
+loops, the groove machines); `szene laden {name, takte}` brings it back on the next bar (`takte` 0..16 ramps the continuous mixer values) and
+saves `_vor_laden` first, so `szene laden _vor_laden` is the undo.
+
+**Groove machines in a scene** (`aufbau` holds them too): the save says in `machines_text` what it has, per place the box, the
+running pattern, the knobs and the strips. A load leaves a machine that lies and runs as saved running without a break,
+writes edited patterns back into the same machine, puts a missing machine on its place, and launches only what differs, on
+the next downbeat. It never swaps or removes a sounding place (strip open and a pattern running): that place is listed under
+`ausgelassen` as `maschine/<place>` with `platz_offen`, machine and strip stay as they are. To get the stored machine
+there, close the strip (a ramp) and load again. A closed strip of a restored machine opens with the load (over one bar when
+`takte` is 0). A running track that still holds machine targets on those places is named in `hinweise`: it will change what
+you just restored, so `spur_stopp` it first if the scene should stay. A scene saved before this has no machines and leaves
+them alone.
+
+**After `stille`:** `szene laden _vor_stille` is what sounded last. A second `stille` over silent streams keeps the first
+picture only while machines, knobs and faders are as they were; if something else played since, it stores that section (without
+the earlier streams), and the earlier picture is `_vor_stille-1`. Save one when an arrangement has carried (a drop, a groove
 the human liked) and name it for what it is (`techno-134`, `deep-prog16`). Not after every small fader move: a scene is a
 place to come back to, not a log. When the human praised what plays, save the scene and call `gewissen {aktion: "gelobt"}`. A taken name answers `szene_vorhanden`; `ersetzen` overwrites on purpose. Before you
 write a long cycle on several streams or load a scene over a running one, read "A long cycle does not start at your

@@ -78,9 +78,16 @@ async function seite(t, opt) {
 // viewport position of (beat, track row) on the overlay canvas. The arrangement body (.p-koerper) scrolls vertically and in the 1280x900 test window it shows
 // only about 1.2 track rows (the page grid gives the rest to the dock and the CLIP editor), so the row is scrolled into the middle of the body first: a point
 // that sits on the edge of the visible body would land on the bar below it as soon as a bar changes by one pixel (the 16 px scrollbar master did exactly that).
-const punkt = (s, beat, zeile, dy = 32) => s.w(`(() => { const k = document.querySelector('[data-p="koerper"]'), a = window.djkProd.ansicht;
-  k.scrollTop = Math.max(0, ${zeile} * 64 + ${dy} - k.clientHeight / 2);
-  const r = document.querySelector('[data-p="ueber"]').getBoundingClientRect(); return { x: r.left + (${beat} - a.beat0) * a.pxProBeat, y: r.top + ${zeile} * 64 + ${dy} }; })()`);
+// The point is read once the layout stands (the same place in three frames): when the clip panel opens or closes, the body changes its height and its
+// scroll position, and a point taken before that lies on another lane.
+const punkt = (s, beat, zeile, dy = 32) => s.w(`(async () => { const k = document.querySelector('[data-p="koerper"]'), a = window.djkProd.ansicht;
+  const lies = () => { k.scrollTop = Math.max(0, ${zeile} * 64 + ${dy} - k.clientHeight / 2); return document.querySelector('[data-p="ueber"]').getBoundingClientRect(); };
+  let r = lies();
+  for (let gleich = 0, i = 0; gleich < 3 && i < 120; i++) {
+    await new Promise((ok) => requestAnimationFrame(ok));
+    const n = lies(); gleich = n.top === r.top && n.left === r.left ? gleich + 1 : 0; r = n;
+  }
+  return { x: r.left + (${beat} - a.beat0) * a.pxProBeat, y: r.top + ${zeile} * 64 + ${dy} }; })()`);
 const klickAn2 = async (s, pt, modifiers) => {
   await s.b.maus('mouseMoved', pt.x, pt.y, { button: 'none', buttons: 0 });
   await s.b.maus('mousePressed', pt.x, pt.y, { modifiers });
@@ -194,6 +201,7 @@ test('page: Ctrl+X removes the clip and Paste here brings it back at the snapped
   await klickAn(s, await punkt(s, 8, 1, 16));
   await taste(s, 'x', 'KeyX', 88);
   assert.ok(await s.bis(async () => (await s.projekt()).spuren[1].clips.length === 0), 'cut');
+  assert.ok(await s.bis(async () => (await s.w('window.djkProd.auswahl')).length === 0), 'the page has the answer: nothing selected, the clip panel closes');
   await klickAn(s, await punkt(s, 20.4, 1, 16), 'right');
   assert.ok(await s.bis(async () => (await menue(s)).length > 0));
   await menuePunkt(s, 'Paste here');

@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "cypherdj/core.h"
+#include "cypherdj/pult_table.h"
 #include "hand/led.h"
 
 namespace cdj {
@@ -83,13 +84,13 @@ void Kern::midi_ein_stempeln(int n) noexcept {
   if (lern_an_ && (lern_rest_ -= n) <= 0) lern_an_ = false;
   {   // 1.8 T7b: a midi_ein went away (any of bits 8..15 of the connection mask fell): a key held on an armed track would never get its off
     const uint32_t vb = ein_verbunden_.load(std::memory_order_relaxed);
-    constexpr uint32_t MIDI_BITS = ((1u << MIDI_EIN_PORTS) - 1u) << 8;
+    constexpr uint32_t MIDI_BITS = ((1u << PULT_MASK_CONNECTION_MIDI_IN_PORTS_WIDTH) - 1u) << PULT_MASK_CONNECTION_MIDI_IN_PORTS_FROM;
     if ((ein_verb_gesehen_ & ~vb & MIDI_BITS) != 0) {
       arr_->live_alle_aus(sample_);
       erz_->tasten_alle_aus();   // Task N2: the keys held on the stream of /k/live/tasten close as well
       pedal_.leeren();           // everything is closed: the pedal and the offs it held back go with it
       for (int p = 0; p < MIDI_EIN_PORTS; ++p)
-        if (((ein_verb_gesehen_ & ~vb) >> (8 + p)) & 1u) {
+        if (((ein_verb_gesehen_ & ~vb) >> (PULT_MASK_CONNECTION_MIDI_IN_PORTS_FROM + p)) & 1u) {
           note_port_weg(p);   // /e/note: the page server learns that the held keys ended
           pad_port_weg(p);    // live capture K2: the held pad hits of the port end with /e/pad vel 0 (live_alle_aus above closed their notes)
         }
@@ -583,8 +584,9 @@ bool Kern::hand_deck(int deck, hand::DeckAktion aktion, hand::Quant quant, int32
   // Tempo wie der Cypher-Start (/k/deck/start). Die alte Sperre „nur beim Tempo der Basis“ (Plan 31 F8, kein Stretcher im
   // MVP) liess Andreas nach jeder BPM-Änderung kein gestopptes Deck mehr starten (gemessen 2026-10-09 bei 135 BPM).
   // Während einer laufenden Tempo-Rampe bleibt Play ohne Wirkung: die Phase am Ziel-Beat wäre noch nicht bestimmt.
+  // A ramp that is only planned is part of the map already (the start beat and its sample are known), it does not block Play.
   const Material* m = dk.material();
-  if (plan_.eintraege() > 0) return false;
+  if (k.k_at(static_cast<double>(s)) != 0.0) return false;
   const double master = k.beat_at(static_cast<double>(s));
   if (quant == hand::Quant::sofort) {  // phasentreu: der Frame nahe der Position, dessen Beat-Phase die des Masters ist
     const double phi = master - std::floor(master);
@@ -610,7 +612,11 @@ bool Kern::hand_deck(int deck, hand::DeckAktion aktion, hand::Quant quant, int32
   // Quantize wie am CDJ: gestartet wird vom nächsten Beat des Tracks, sonst läuft ein mitten im Track gestopptes Deck
   // um den Bruchteil versetzt zum Master (Befund 2026-09-27, Andreas: „nicht mehr sync“).
   DeckAktion* x = hand_aktion_neu(d, 1, ss, auf_beat(dk, pos));
-  if (x) x->loop_halten = true;   // Play nach Pause: der Loop bleibt (Review F2)
+  if (x) {
+    x->loop_halten = true;   // Play nach Pause: der Loop bleibt (Review F2)
+    x->am_beat = true;       // the press chose beat b: a later storno or ramp must not move the start off it
+    x->ab_beat = b;
+  }
   return x != nullptr;
 }
 
@@ -624,6 +630,7 @@ void Kern::hand_ausfuehren(DeckAktion& a, int64_t s) {
     roll_slip_loeschen(d, false);
     dk.loop_aus(s);  // the roll's loop goes with it (a pause would otherwise keep it as a user loop)
   }
+  if (a.art == 1 || a.art == 2 || a.art == 4) w.schatten[d] = Schatten{};  // §4.4 stop clears the slip shadow: controller play, pause and cue too (the switch stays)
   switch (a.art) {
     case 1: {  // Start am Sample s mit Frame ziel_frame
       dk.start(s, a.ziel_frame, a.loop_halten, a.seq);  // Keylock 6a: Schlüssel eines geplanten Starts

@@ -1,5 +1,5 @@
 // Lane strip (pop-up column, loop deck lanes): meter, long fader, knob row HI MID LOW, knob row COLOR HALL DLY, keys M S, keys 1 2 3 (Beat FX 1, 2 and FX3 Remix).
-// Loop deck columns write the loop deck route (POST /loopdeck/spur {deck, spur, <field>}, ADR 042 item 8); solo is a project track
+// The columns write the loop player route (POST /loopdeck/spur {track, <field>}, ADR 042 item 8); solo is a project track
 // fields (spur_aendern, one undo step each) and go out through the host's `spurAendern`. The values come from the stand: a control that is in
 // the hand or has a write in flight keeps what the hand set, so a turned knob does not jump back.
 import { el } from '../page_state.js';
@@ -12,7 +12,7 @@ import { neuerKnopf } from '../bedien/button.js';
 import { neuerMeter } from '../bedien/meter.js';
 export function knopf(wert, beiWert, opt) { return neuerKnopf(wert, beiWert, opt); }
 
-// The knob laws of the lane strip, shared with the DJ place (loopdeck/view.js): EQ bands -200..+6 dB (fully left = band off, the isolator law),
+// The knob laws of the lane strip, shared with the player view (loopdeck/view.js): EQ bands -200..+6 dB (fully left = band off, the isolator law),
 // HALL / DELAY sends -200..0 dB on the fader law (fully left = send off), COLOR -1..+1 (centre = dry).
 export const EQ_OPT = { min: -200, max: 6, neutral: 0, nachX: (db) => kernZuX(KERN.eq, db), vonX: (x) => kernAusX(KERN.eq, x), schritt: 0.025 };
 export const SEND_OPT = { min: -200, max: 0, neutral: -200, nachX: (db) => kernZuX(KERN.fader, db), vonX: (x) => Math.min(0, kernAusX(KERN.fader, x)), schritt: 0.025 };
@@ -44,7 +44,7 @@ export function baueZug(slot, opt = {}) {
   const lauf = async (key, f, feld, warter, mein) => {
     f.laeuft = true; inFlug.set(key, 1);
     let r = null;
-    try { r = await opt.sende?.({ deck: mein.deck, spur: mein.spur, ...feld }) ?? null; } catch { r = null; }
+    try { r = await opt.sende?.({ track: mein.track, ...feld }) ?? null; } catch { r = null; }
     for (const ok of warter) ok(r);
     if (f.spaeter) { const n = f.spaeter, w = f.warten; f.spaeter = null; f.warten = []; return lauf(key, f, n, w, mein); }
     f.laeuft = false; inFlug.set(key, 0);

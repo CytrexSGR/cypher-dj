@@ -41,7 +41,7 @@ test('arrangement answer kurz: ids and report instead of the whole project, and 
   assert.equal(k.code, 200);
   assert.equal(k.j.projekt, undefined, 'no project in the short answer');
   assert.equal(k.j.rev, voll.j.rev);
-  assert.equal(k.j.gruppe_id, z.zugang.offen().projekt.gruppen.find((g) => g.name === 'RB-338 Live M2').id);
+  assert.equal(k.j.gruppe_id, z.zugang.offen().projekt.gruppen.find((g) => g.name === 'RB-338 Live B').id);
   const rb1 = k.j.spuren.find((s) => s.name === 'RB1');
   assert.equal(rb1.clips_zahl, 3);
   assert.deepEqual(rb1.clip_ids, z.zugang.offen().projekt.spuren.find((s) => s.name === 'RB1').clips.map((c) => c.id));

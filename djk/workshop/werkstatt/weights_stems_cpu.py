@@ -19,17 +19,17 @@ def uebernimm(von, ziel, soll=SHA256):
     """Datei `von` nach `ziel` ueber `<ziel>.teil`; 0 ok oder schon vorhanden, 2 sha256 falsch (die .teil bleibt zur Ansicht)."""
     ziel = Path(ziel)
     if ziel.is_file() and sha256(ziel) == soll:
-        print(f"VORHANDEN {ziel} sha256 ok")
+        print(f"PRESENT {ziel} sha256 ok")
         return 0
     ziel.parent.mkdir(parents=True, exist_ok=True)
     teil = ziel.with_suffix(".teil")
     shutil.copyfile(von, teil)
     ist = sha256(teil)
     if ist != soll:
-        print(f"FEHLER sha256 {ist} statt {soll}; {teil} bleibt zur Ansicht liegen")
+        print(f"ERROR sha256 {ist} instead of {soll}; {teil} is left in place")
         return 2
     teil.rename(ziel)
-    print(f"GELADEN {ziel} sha256 ok")
+    print(f"FETCHED {ziel} sha256 ok")
     return 0
 
 
@@ -40,12 +40,12 @@ def main(argv=None):
     ap.add_argument("--nur-pruefen", action="store_true")
     a = ap.parse_args(argv)
     if a.ziel.is_file() and sha256(a.ziel) == SHA256:          # idempotent, vor jedem Netzzugriff (Muster weights.py:57-60)
-        print(f"VORHANDEN {a.ziel} sha256 ok")
+        print(f"PRESENT {a.ziel} sha256 ok")
         return 0
     if a.von is not None:
         return uebernimm(a.von, a.ziel)
     n = groesse_im_netz(URL)
-    print(f"GROESSE {n} Bytes ({n / 2**20:.1f} MiB), Grenze {GRENZE} Bytes")
+    print(f"SIZE {n} bytes ({n / 2**20:.1f} MiB), limit {GRENZE} bytes")
     if n > GRENZE:
         print("HALT: download over the limit, nothing fetched.")
         return 3

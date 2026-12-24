@@ -3,6 +3,7 @@
 // obviously wrong requests off the wire and tells the page what exists.
 import crypto from 'node:crypto';
 import { ALLE_STROEME, INSTRUMENT_STROEME, kanalVonStrom } from '../contract/streams.ts';
+import { pultContainerPfad, pultStreamSendTargets } from '../contract/pult.ts';
 import fs from 'node:fs';
 import { ablageOrdner } from './paths.ts';
 import path from 'node:path';
@@ -257,7 +258,8 @@ export function listeGraphen(ordner: string = graphenOrdner(), o: Ordner = {}, f
     if (g.art !== 'instrument' || !g.name.startsWith('tk-')) continue;
     g.kategorie = 'sampler';
     g.prinzip = 'sampler';
-    const schnitt = liesSchnitt(g.name.slice(3), o);
+    // a drum machine sound has its cut in `<cut store>/takt/` (sampler/bar_sound.ts), a cut of the TAKT demo tool in the store itself
+    const schnitt = liesSchnitt(g.name.slice(3), o) ?? liesSchnitt(g.name.slice(3), { ...o, ordner: path.join(o.ordner ?? ablageOrdner('sampler'), 'takt') });
     g.text = schnitt ? `TAKT voice · ${schnitt.name}`.slice(0, KATEGORIE_TEXT_MAX) : 'TAKT voice';
     // the same cut as the smp- device with the same id, as a one-voice TAKT voice: a duplicate the pickers do not offer (the TAKT demo keeps it through `behalte`)
     g.sample = true; g.verborgen = true;
@@ -306,6 +308,15 @@ export function graphDateien(name: string, ordner: string = graphenOrdner()): st
   return aus;
 }
 
+/** Does the graph take a note number as a slot and not as a pitch: a sampler node in note-select mode (`noten_wahl` 1)? Unknown or unreadable graph: no. */
+export function graphPlaysSlots(name: string, ordner: string = graphenOrdner()): boolean {
+  if (!GRAPH_NAME.test(name)) return false;
+  let g: unknown;
+  try { g = JSON.parse(fs.readFileSync(path.join(ordner, `${name}.json`), 'utf8')); } catch { return false; }
+  const knoten = (g as { knoten?: unknown } | null)?.knoten;
+  return Array.isArray(knoten) && knoten.some((k) => (k as { art?: unknown } | null)?.art === 'sampler' && (k as { noten_wahl?: unknown }).noten_wahl === 1);
+}
+
 /** The sample files of a graph that are not (readable) in <graph folder>/samples. */
 export function graphDateiFehlt(name: string, ordner: string = graphenOrdner()): string[] {
   return graphDateien(name, ordner).filter((d) => {
@@ -330,7 +341,7 @@ export function graphHash(name: string, ordner: string = graphenOrdner()): strin
 // channel erz/<n>, where the effect becomes a bk insert on the strom track of the strudel module (a project edit).
 // A stream channel holds one graph: an instrument graph or the bk insert of its strom track, not both (POST /graph says `belegt`).
 export const INSTRUMENT_KANAELE: string[] = INSTRUMENT_STROEME.map((s) => kanalVonStrom(s) as string);
-export const EFFEKT_KANAELE = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'fx/3', 'fx/4', 'master', ...ALLE_STROEME.map((s) => kanalVonStrom(s) as string)];
+export const EFFEKT_KANAELE = [...pultContainerPfad, ...pultStreamSendTargets, 'master', ...ALLE_STROEME.map((s) => kanalVonStrom(s) as string)];
 export const GRAPH_KANAELE = [...new Set([...INSTRUMENT_KANAELE, ...EFFEKT_KANAELE])];
 
 // Kern restart (Kanban t_e998388c): the kern keeps no graph over a restart, the page server loads again what was loaded. `vorher` is the server's map

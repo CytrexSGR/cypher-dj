@@ -24,6 +24,10 @@ for s in djk-start djk-stop djk-starter djk-doctor djk-bericht; do
 #!/usr/bin/env bash
 echo "$s \$*" >> "$LOG"
 if [ "$s" = djk-start ] && [ "\${1:-}" = --zustand ]; then exit "\${STUB_ZUSTAND_RC:-1}"; fi
+if [ "$s" = djk-start ]; then   # STUB_START_RCS: one exit code per try
+  set -- \${STUB_START_RCS:-\${STUB_START_RC:-0}}; shift \$(( \$(grep '^djk-start ' "$LOG" | grep -vc -- '--zustand') - 1 )); exit "\${1:-0}"
+fi
+if [ "$s" = djk-starter ] && [ "\${1:-}" = --pending ]; then printf '%s' "\${STUB_PENDING:-}"; exit 0; fi
 if [ "$s" = djk-doctor ]; then exit "\${STUB_DOCTOR_RC:-0}"; fi
 exit 0
 STUB
@@ -45,7 +49,10 @@ case "\$*" in
 esac
 printf '%s\n%s' "\$body" "\$code"
 STUB
-chmod +x "$T/stubbin/pactl" "$T/stubbin/curl"
+for s in systemctl systemd-run; do
+  printf '#!/usr/bin/env bash\necho "%s $*" >> "%s"\nexit "${STUB_SYSTEMD_RC:-0}"\n' "$s" "$LOG" > "$T/stubbin/$s"
+done
+chmod +x "$T/stubbin/pactl" "$T/stubbin/curl" "$T/stubbin/systemctl" "$T/stubbin/systemd-run"
 
 CJ="$T/bin/cypher-dj"
 run() { : > "$LOG"; PATH="$T/stubbin:$PATH" HOME="$T/home" CYPHERDJ_UID=${CYPHERDJ_UID:-1000} "$@" > "$T/out" 2> "$T/err"; RC=$?; }
@@ -58,16 +65,27 @@ run() { : > "$LOG"; PATH="$T/stubbin:$PATH" HOME="$T/home" CYPHERDJ_UID=${CYPHER
 run "$CJ" start
 [ "$RC" = 0 ]; check $? "start rc 0 (rc $RC)"
 grep -qx "djk-starter " "$LOG"; check $? "start runs djk-starter"
-grep -qx "djk-start --master alsa_output.test:playback_F --ohne-cue --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG"
+grep -qx "djk-start --master alsa_output.test:playback_F --cue-auto --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG"
 check $? "start args: sink, no Surge adds baukasten/rb338"
 
 # the wrapper no longer names the blocks: they come from the autostart settings (djk-start --autostart-vorgaben, defaults strudel, instruments, bk streams)
 ! grep -q -- '--strudel\|--instrumente\|--bk-stroeme' "$LOG"; check $? "start passes none of --strudel, --instrumente, --bk-stroeme (the settings decide)"
 
+# the loop set of the Marschbefehl starter takes minutes: after a good start, in the background, at idle priority, and only while it is missing
+! grep -q '^systemd-run' "$LOG"; check $? "start with nothing pending: no background unit"
+STUB_PENDING=loopset run "$CJ" start
+[ "$RC" = 0 ] && grep -q '^systemd-run .*--unit=cypherdj-starter-rest .*CPUSchedulingPolicy=idle .*/djk-starter --nur loopset$' "$LOG" \
+  && [ "$(grep -n '^systemd-run' "$LOG" | cut -d: -f1)" -gt "$(grep -n '^djk-start --master' "$LOG" | cut -d: -f1)" ] && grep -q "in the background" "$T/out"
+check $? "start with the loop set missing: rendered in the background after the studio is up, one line says so"
+STUB_PENDING=loopset STUB_START_RC=1 run "$CJ" start
+[ "$RC" = 1 ] && ! grep -q '^systemd-run' "$LOG"; check $? "a failed start passes its code on and renders nothing (rc $RC)"
+STUB_PENDING=loopset STUB_SYSTEMD_RC=1 run "$CJ" start
+[ "$RC" = 0 ] && ! grep -q "in the background" "$T/out"; check $? "a unit that does not start is no failed start, and nothing is promised (rc $RC)"
+
 # with Surge
 mkdir -p "$T/home/.local/lib/cypherdj/lv2/Surge XT.lv2"; : > "$T/home/.local/lib/cypherdj/lv2/Surge XT.lv2/manifest.ttl"
 run "$CJ" start
-grep -qx "djk-start --master alsa_output.test:playback_F --ohne-cue --ton-frei --autostart-vorgaben" "$LOG"
+grep -qx "djk-start --master alsa_output.test:playback_F --cue-auto --ton-frei --autostart-vorgaben" "$LOG"
 check $? "start args with Surge: no melodie/bass override"
 rm -rf "$T/home/.local"
 
@@ -76,36 +94,52 @@ STUB_SINK="" run "$CJ" start
 grep -q '^djk-start ' "$LOG" && ! grep -q -- '--master\|--ton-frei' "$LOG"
 check $? "no sink (empty): no --master/--ton-frei"
 grep -qi "silent" "$T/out" "$T/err"; check $? "no sink (empty): a line says silent sink"
+grep -q '^djk-start --cue-auto --autostart-vorgaben' "$LOG"; check $? "no sink: the headphones still come from the setting or the automatic (--cue-auto)"
 STUB_PACTL_FAIL=1 run "$CJ" start
 grep -q '^djk-start ' "$LOG" && ! grep -q -- '--master\|--ton-frei' "$LOG"
 check $? "no sink (pactl fails): no --master/--ton-frei"
 grep -qi "silent" "$T/out" "$T/err"; check $? "no sink (pactl fails): a line says silent sink"
 
-# audio output setting (CYPHERDJ_MASTER, registry audio.master): the wrapper passes no --master then, still --ohne-cue --ton-frei
+# audio output setting (CYPHERDJ_MASTER, registry audio.master): the wrapper passes no --master then, still --cue-auto --ton-frei
 unset CYPHERDJ_MASTER CYPHERDJ_UMGEBUNG
 CYPHERDJ_MASTER=alsa_output.eigene run "$CJ" start
-grep -qx "djk-start --ohne-cue --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG" && ! grep -q -- '--master' "$LOG"
-check $? "setting in the environment: no --master, --ohne-cue --ton-frei kept"
+grep -qx "djk-start --cue-auto --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG" && ! grep -q -- '--master' "$LOG"
+check $? "setting in the environment: no --master, --cue-auto --ton-frei kept"
 mkdir -p "$T/home/.config/cypherdj"; echo 'CYPHERDJ_MASTER="alsa_output.aus-datei"' > "$T/home/.config/cypherdj/umgebung.env"
 run "$CJ" start
-grep -qx "djk-start --ohne-cue --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG" && ! grep -q -- '--master' "$LOG"
+grep -qx "djk-start --cue-auto --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG" && ! grep -q -- '--master' "$LOG"
 check $? "setting in the owner umgebung file: no --master"
 STUB_SINK="" run "$CJ" start
-grep -qx "djk-start --ohne-cue --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG" && ! grep -qi "silent" "$T/out" "$T/err"
+grep -qx "djk-start --cue-auto --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG" && ! grep -qi "silent" "$T/out" "$T/err"
 check $? "setting set, no default sink: no silent-sink note, same args"
 printf '# CYPHERDJ_MASTER=x\nCYPHERDJ_MASTER=""\nCYPHERDJ_MASTERX=y\n' > "$T/home/.config/cypherdj/umgebung.env"
 run "$CJ" start
-grep -qx "djk-start --master alsa_output.test:playback_F --ohne-cue --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG"
+grep -qx "djk-start --master alsa_output.test:playback_F --cue-auto --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG"
 check $? "commented, empty or look-alike lines do not count as the setting"
 CYPHERDJ_MASTER="" run "$CJ" start
-grep -qx "djk-start --master alsa_output.test:playback_F --ohne-cue --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG"
+grep -qx "djk-start --master alsa_output.test:playback_F --cue-auto --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG"
 check $? "empty setting counts as unset"
 rm -rf "$T/home/.config"
+
+# the wrapper never switches the headphones off itself (they used to be off in every package start)
+! grep -q -- '--ohne-cue' "$LAUNCHER"; check $? "the launcher names no --ohne-cue"
 
 # already running
 STUB_ZUSTAND_RC=0 run "$CJ" start
 [ "$RC" = 0 ] && grep -q "already running" "$T/out" && ! grep -q '^djk-start --master\|^djk-starter' "$LOG"
 check $? "already running: rc 0, says so, starts nothing"
+
+# a start that rolled back (exit 5: a unit died or did not come up in time) is tried once more, with the same call; any other refusal is final
+tries() { grep '^djk-start ' "$LOG" | grep -v -- '--zustand'; }
+STUB_START_RCS="5 0" STUB_PENDING=loopset run "$CJ" start
+[ "$RC" = 0 ] && [ "$(tries | wc -l)" = 2 ] && [ "$(tries | sort -u | wc -l)" = 1 ] && grep -q "trying once more" "$T/err" && grep -q '^systemd-run .*--unit=cypherdj-starter-rest' "$LOG"
+check $? "start rolled back once: tried again with the same call, rc 0, the rest follows (rc $RC, $(tries | wc -l) tries)"
+STUB_START_RCS="5 5" STUB_PENDING=loopset run "$CJ" start
+[ "$RC" = 5 ] && [ "$(tries | wc -l)" = 2 ] && ! grep -q '^systemd-run' "$LOG"
+check $? "start rolled back twice: rc 5, no third try, nothing rendered (rc $RC, $(tries | wc -l) tries)"
+STUB_START_RCS="2 0" run "$CJ" start
+[ "$RC" = 2 ] && [ "$(tries | wc -l)" = 1 ]
+check $? "a refused start (rc 2) is not repeated (rc $RC, $(tries | wc -l) tries)"
 
 # root refusal
 CYPHERDJ_UID=0 run "$CJ" start
@@ -114,6 +148,7 @@ check $? "root: rc 2, one line, nothing started (rc $RC)"
 
 # stop / status pass through
 run "$CJ" stop; grep -qx "djk-stop " "$LOG"; check $? "stop calls djk-stop"
+grep -qx "systemctl --user stop cypherdj-starter-rest.service" "$LOG"; check $? "stop ends a render in the background"
 run "$CJ" status; grep -qx "djk-start --zustand" "$LOG"; check $? "status calls djk-start --zustand"
 
 # demo
@@ -122,6 +157,13 @@ run "$CJ" demo
   && grep -q 'curl .*127.0.0.1:47300/proj/transport' "$LOG" && grep -q '"aktion":"start"' "$LOG" \
   && grep -q 'application/json' "$LOG" && grep -q 'http://127.0.0.1:47300/' "$T/out"
 check $? "demo: open demo, transport start, JSON content type, prints page URL (rc $RC)"
+
+run "$CJ" demo marschbefehl
+[ "$RC" = 0 ] && grep -q '"slug":"marschbefehl"' "$LOG" && grep -q 'proj/transport' "$LOG" && grep -q "marschbefehl project plays" "$T/out"
+check $? "demo marschbefehl: opens and plays that project (rc $RC)"
+run "$CJ" demo other
+[ "$RC" = 2 ] && ! grep -q 'proj/oeffnen' "$LOG" && grep -q "unknown project" "$T/err"
+check $? "demo: an unknown name is refused before any request (rc $RC)"
 
 # demo failure paths
 STUB_TRANSPORT_BODY='{"ok":false,"quittung":{"status":7,"grund":"ki_stopp"}}' run "$CJ" demo
@@ -182,6 +224,33 @@ run "$CJ" help; grep -q "report" "$T/out"; check $? "help names report"
 run "$CJ" frobnicate; [ "$RC" = 2 ] && grep -q "start" "$T/out" "$T/err"; check $? "unknown command: help, rc 2 (rc $RC)"
 run "$CJ"; [ "$RC" = 2 ]; check $? "no command: rc 2 (rc $RC)"
 run "$CJ" help; [ "$RC" = 0 ] && grep -q "demo" "$T/out" && grep -q "doctor" "$T/out"; check $? "help: rc 0"
+
+# workshop: the setup script gets the arguments; `start` asks it for the one hint line (stub script: nothing is installed)
+cat > "$ROOT/djk/start/workshop_setup.py" <<PY
+import sys
+open("$LOG", "a").write("workshop " + " ".join(sys.argv[1:]) + "\\n")
+if sys.argv[1:] == ["--hint"]:
+    print("Your own tracks: run  cypher-dj workshop  once (downloads about 1 MB), then PREPARE works.")
+PY
+run "$CJ" workshop --status; [ "$RC" = 0 ] && grep -qx "workshop --status" "$LOG"; check $? "workshop: passes its arguments to workshop_setup.py (rc $RC)"
+run "$CJ" start
+grep -qx "workshop --hint" "$LOG" && [ "$(grep -c 'cypher-dj workshop' "$T/out")" = 1 ] && grep -q '^djk-start ' "$LOG"
+check $? "start: one line about the workshop, then the studio starts"
+CYPHERDJ_UID=0 run "$CJ" start; ! grep -q "^workshop" "$LOG"; check $? "start as root: no workshop question"
+run "$CJ" help; grep -q "^  workshop " "$T/out"; check $? "help names workshop"
+rm "$ROOT/djk/start/workshop_setup.py"
+run "$CJ" start; [ "$RC" = 0 ] && ! grep -q "workshop" "$T/out" "$T/err"; check $? "start without the setup script: silent, rc 0"
+
+# incidents: arguments go to the TypeScript CLI under the node the launcher resolves (stub node: nothing real runs)
+cat > "$T/stubbin/node" <<STUB
+#!/usr/bin/env bash
+echo "node \$*" >> "$LOG"
+STUB
+chmod +x "$T/stubbin/node"
+CYPHERDJ_NODE="$T/stubbin/node" run "$CJ" incidents --since today
+[ "$RC" = 0 ] && grep -qx "node $ROOT/djk/conductor/src/incidents_cli.ts --since today" "$LOG"
+check $? "incidents: runs node on incidents_cli.ts with the arguments (rc $RC)"
+run "$CJ" help; grep -q "incidents" "$T/out"; check $? "help names incidents"
 
 echo "$OK OK, $FAIL FAIL"
 [ "$FAIL" = 0 ]

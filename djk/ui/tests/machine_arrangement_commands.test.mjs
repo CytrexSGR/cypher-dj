@@ -3,12 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { kitVerlauf, ketteZuAbschnitten, maschineZuArrangement } from '../project/machine_arrangement.ts';
 import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { uebersetze } from '../project/playback.ts';
 
 const rastend = () => new Set([0, 1, 2, 3, 4, 5, 6, 7]);
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
 const note = (beat, laenge, ton, vel = 100, extra = {}) => ({ beat, laenge, ton, vel, ...extra });
 const zelle = (noten, extra = {}) => ({ name: 'A', farbe: 1, art: 'midi', laenge_beats: 4, noten, ...extra });
 const vier = (ton = 36) => [0, 1, 2, 3].map((b) => note(b, 0.5, ton));
@@ -22,7 +23,7 @@ function quelle(typ, zellen, extra = {}) {
   }
   const g2 = p.gruppen.find((x) => x.maschine);
   Object.assign(g2.maschine, extra);
-  return { maschine: g2.maschine, spuren: p.spuren.filter((s) => s.ausgang?.id === g2.id), name: 'Live M1' };
+  return { maschine: g2.maschine, spuren: p.spuren.filter((s) => s.ausgang?.id === g2.id), name: 'Live A' };
 }
 const ziel = () => neuesProjekt('arr');
 const bauen = (q, kette, o = {}, z = ziel()) => {
@@ -109,7 +110,7 @@ test('gruppe_id reuse adds clips to the named tracks', () => {
   const q = quelle('takt16', { 0: { 1: zelle(vier()) } });
   const a = bauen(q, [1]);
   const g = a.p.gruppen.find((x) => x.name === a.bericht.gruppe_name);
-  assert.equal(a.bericht.gruppe_name, 'TAKT-16 Live M1');
+  assert.equal(a.bericht.gruppe_name, 'TAKT-16 Live A');
   const b = maschineZuArrangement(a.p, q, ketteZuAbschnitten(q.maschine, q.spuren, [1]), { rastend, ab_beat: 16, gruppe_id: g.id });
   const p2 = fuehreListeAus(a.p, b.befehle).projekt;
   assert.equal(p2.spuren.length, 1);

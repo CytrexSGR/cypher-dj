@@ -173,3 +173,59 @@ test('a voice behind a closed fader is marked unhoerbar and is never the one nam
   assert.match(g.hinweis(null, vorschlag), /^stream 5 \(lead\) has played the same material for 30 bars/);
   assert.equal(g.stand(vorschlag).stand[0].unhoerbar, undefined, 'the field is only there when it says something');
 });
+
+// ---- the groove machines: a voice per place, its material is what its tracks play and where its knobs stand -----------------------------------------
+test('a machine counts from its last pattern change or knob move, the same pattern launched again does not reset it, a stopped one leaves', () => {
+  const { uhr, g } = bau(100);
+  assert.equal(g.stand(vorschlag).machines, undefined, 'no machine, no field');
+  g.machineRun(1, [2, 2], false);
+  uhr.takt = 130;
+  assert.deepEqual(g.stand(vorschlag).machines, [{ place: 1, patterns: [2], bars: 30, counter: 30, verdict: 'due', changed_by: 'start' }]);
+  g.machineRun(1, [2, 2], false);   // the same pattern again: the core reports a new anchor, the music is the same
+  assert.equal(g.stand(vorschlag).machines[0].bars, 30);
+  g.machineRun(1, [2, 3], false);
+  assert.deepEqual([g.stand(vorschlag).machines[0].bars, g.stand(vorschlag).machines[0].patterns, g.stand(vorschlag).machines[0].changed_by], [0, [2, 3], 'pattern']);
+  uhr.takt = 150;
+  g.machineKnobs(1, 2, { cutoff: 0.4 });
+  assert.deepEqual([g.stand(vorschlag).machines[0].bars, g.stand(vorschlag).machines[0].changed_by], [0, 'knob']);
+  uhr.takt = 160;
+  g.machineKnobs(1, 2, { cutoff: 0.405 });   // not moved
+  assert.equal(g.stand(vorschlag).machines[0].bars, 10);
+  g.machineKnobs(1, 2, { cutoff: 0.6 });
+  assert.equal(g.stand(vorschlag).machines[0].bars, 0);
+  uhr.takt = 170;
+  g.machineRun(1, [2, 3], true);   // the playing cell was edited
+  assert.deepEqual([g.stand(vorschlag).machines[0].bars, g.stand(vorschlag).machines[0].changed_by], [0, 'pattern']);
+  uhr.takt = 180;
+  g.machineRun(1, [2, 3], true);   // still waiting for the pass to end: no new change
+  assert.equal(g.stand(vorschlag).machines[0].bars, 10);
+  g.machineRun(1, [null, null], false);
+  assert.equal(g.stand(vorschlag).machines, undefined);
+  g.machineRun(1, [2, 3], false);
+  assert.equal(g.stand(vorschlag).machines[0].bars, 0, 'it starts at 0 when it plays again');
+});
+
+test('a machine is named in the line, the write hint and the call when it is the one that stood longest; a closed strip leaves it out', () => {
+  const zu = new Set();
+  const uhr = { takt: 100 };
+  const g = new Gewissen({ takt: () => uhr.takt, machineClosed: (p) => zu.has(p) });
+  g.machineRun(1, [2, 2], false);
+  g.muster(5, { text: 't5', inhalt: 'i5', spielt: true });
+  uhr.takt = 190;
+  g.rolle(5, 'textur');   // 90 x 0.6 x 1.5 = 81 against 90 for the machine
+  const st = g.stand(vorschlag);
+  assert.match(st.zeile, /^The machine on place 1 is next: 90 bars on patterns 2 without a pattern change or knob move, counter 90 \(overdue\)/);
+  assert.match(g.hinweis(null, vorschlag), /^the machine on place 1 has run patterns 2 for 90 bars \(90\): launch another pattern or move a knob; the beat frame is not taken out$/);
+  uhr.takt = 250;
+  const ruf = g.ruf(vorschlag, null);
+  assert.deepEqual([ruf.strom, ruf.place, ruf.takte_alt, ruf.gewissen], [undefined, 1, 150, 150]);
+  assert.match(ruf.zeile, /^the machine on place 1 has run patterns 2 for 150 bars \(150\), more than twice/);
+  assert.equal(g.ruf(vorschlag, null)?.place, undefined, 'called once per window');
+  zu.add(1);
+  assert.equal(g.stand(vorschlag).machines[0].closed, true, 'still counted, marked');
+  assert.match(g.stand(vorschlag).zeile, /^Stream 5 /);
+  assert.match(g.hinweis(null, vorschlag), /^stream 5 /);
+  zu.clear();
+  g.gelobt();
+  assert.equal(g.stand(vorschlag).machines[0].bars, 0);
+});

@@ -6,10 +6,10 @@ import { FX_REITER, reiterWahl } from '../public/effects_reiter.js';
 import { busStreifenHtml, masterLimiterLesung, BUS_KANAELE } from '../public/effects.js';
 import { FX_KANAELE } from '../public/live_kanaele.js';
 
-test('FX_REITER: the containers A..D only; no master, sends, bus or stream entry', () => {
-  assert.equal(FX_REITER.length, 4);
+test('FX_REITER: the place strips only; no master, sends, bus or stream entry', () => {
+  assert.equal(FX_REITER.length, 9);
   assert.deepEqual(FX_REITER.map((r) => r.id), FX_KANAELE.map(([k]) => k));
-  assert.deepEqual(FX_REITER.map((r) => r.text), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(FX_REITER.map((r) => r.text), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'L']);
 });
 
 test('reiterWahl: a stored id of the list, else the default (container A)', () => {

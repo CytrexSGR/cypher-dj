@@ -11,6 +11,7 @@ import { json, koerper } from '../http/transport.ts';
 import { PRESET_ID } from './preset_id.ts';
 import { DATEI_MAX, PresetFehler, type Herkunft } from './model.ts';
 import type { PresetSpeicher } from './store.ts';
+import { SURGE_GERAET, ZUSTAND_MAX } from './surge_state.ts';
 import { PresetVorhoerFehler } from './prelisten.ts';
 import { VorhoerFehler, type Element } from '../prelisten.ts';
 import type { PresetOptionen } from './area.ts';
@@ -19,15 +20,16 @@ type Ctx = { log: (z: Record<string, unknown>) => void; quelle: () => 'cypher' |
 
 // Texts for the refusals of the headphone previewer (djk/ui/prelisten.ts); http/reasons.ts has none of them
 const VORHOERER_TEXT: Readonly<Record<string, string>> = {
-  kein_kopfhoerer: 'no headphones are connected to the preview output; connect them and try again',
+  kein_kopfhoerer: 'no headphones are connected; choose them under SETTINGS, Audio, Headphones, then restart the studio',
   ueberholt: 'a newer preview replaced this one',
   kern_ohne_vorhoerkanal: 'the audio core is not running with the headphone preview channel',
 };
 
 const abgelehnt = (a: http.ServerResponse, code: number, grund: string, text: string): void => json(a, code, { ok: false, grund, fehler: grund, text });
 
+const IMPORT_MAX = DATEI_MAX + Math.ceil(ZUSTAND_MAX * 4 / 3);   // a Surge preset file holds its state as base64
 class ZuGross extends Error {}
-// The shared koerper() caps at 32 KiB; a preset file may be DATEI_MAX. Collects up to max bytes, then stops reading and refuses.
+// The shared koerper() caps at BODY_MAX; a preset file may be DATEI_MAX. Collects up to max bytes, then stops reading and refuses.
 function leseRoh(q: http.IncomingMessage, max: number): Promise<Buffer> {
   return new Promise((ok, nein) => {
     const laenge = Number(q.headers['content-length']);
@@ -80,8 +82,12 @@ export function austauschRouten(ctx: Ctx, opt: AustauschOptionen): Route[] {
       if (id === null) return json(a, 400, { fehler: 'argument_fehlt', text: 'the preset id is missing (id)' });
       const m = PRESET_ID.test(id) ? /^(werk|nutzer):([a-z0-9-]+)\/(.+)$/.exec(id) : null;
       if (!m) return json(a, 400, { fehler: 'id_ungueltig', text: 'not a preset id <werk|nutzer>:<device>/<slug>' });
-      speicher.lies(m[1] as Herkunft, m[2], m[3]);   // refuses an unknown, damaged or oversize file with the store's own answer
-      const bytes = fs.readFileSync(speicher.pfad(m[1] as Herkunft, m[2], m[3]));
+      const preset = speicher.lies(m[1] as Herkunft, m[2], m[3]);   // refuses an unknown, damaged or oversize file with the store's own answer
+      let bytes = fs.readFileSync(speicher.pfad(m[1] as Herkunft, m[2], m[3]));
+      if (preset.zustand) {   // D30: the state travels inside the file, one file holds the whole preset
+        const zustand = { sha256: preset.zustand.sha256, daten: speicher.zustandVon(m[1] as Herkunft, preset).toString('base64') };
+        bytes = Buffer.from(`${JSON.stringify({ ...JSON.parse(bytes.toString('utf8')), zustand }, null, 1)}\n`);
+      }
       a.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="${m[3]}.preset.json"`, 'content-length': bytes.length });
       a.end(bytes);
     } catch (e) {
@@ -97,14 +103,16 @@ export function austauschRouten(ctx: Ctx, opt: AustauschOptionen): Route[] {
         const host = String(q.headers.host ?? ''), p = typeof opt.port === 'function' ? opt.port() : opt.port;
         if (host !== `127.0.0.1:${p}` && host !== `localhost:${p}`) return abgelehnt(a, 421, 'falscher_host', 'open the page as http://127.0.0.1:<port>/ to import presets');
       }
+      const zuGross = (): void => abgelehnt(a, 413, 'zu_gross', `the preset file is larger than ${DATEI_MAX / 1024} KiB (a Surge preset carries its state: ${IMPORT_MAX / 1024 / 1024} MiB)`);
       let roh: Buffer;
-      try { roh = await leseRoh(q, DATEI_MAX); } catch (e) {
-        if (e instanceof ZuGross) return abgelehnt(a, 413, 'zu_gross', `the preset file is larger than ${DATEI_MAX / 1024} KiB`);
+      try { roh = await leseRoh(q, IMPORT_MAX); } catch (e) {
+        if (e instanceof ZuGross) return zuGross();
         throw e;
       }
       let j: unknown;
-      try { j = JSON.parse(roh.toString('utf8')); } catch { return abgelehnt(a, 400, 'kein_json', 'the file is not JSON'); }
+      try { j = JSON.parse(roh.toString('utf8')); } catch { return roh.length > DATEI_MAX ? zuGross() : abgelehnt(a, 400, 'kein_json', 'the file is not JSON'); }
       if (j === null || typeof j !== 'object' || Array.isArray(j)) return abgelehnt(a, 400, 'kein_json', 'the file is not a JSON object');
+      if (roh.length > DATEI_MAX && (j as { geraet?: unknown }).geraet !== SURGE_GERAET) return zuGross();
       const r = speicher.importiere(j);
       ctx.log({ typ: 'preset_importiert', id: r.id, schon_da: r.schon_da });
       json(a, 200, { ok: true, id: r.id, schon_da: r.schon_da });

@@ -14,11 +14,12 @@ def alt_faengt_ab(kanal, note):
     return kanal in shift and (20 <= note <= 27 or note in (15, 40))  # note 19 (DECK) joined with the loops view (C1)
 
 
-def test_belegung_has_116_entries_with_the_contract_fields():
+def test_belegung_has_337_entries_with_the_contract_fields():
     b = belegung.belegung()
-    assert len(b) == 116
+    assert len(b) == 337
     assert {e["geraet"] for e in b} == {"s8", "apc20", "mk2"}
-    assert [sum(1 for e in b if e["geraet"] == g) for g in ("s8", "apc20", "mk2")] == [56, 12, 48]
+    assert [sum(1 for e in b if e["geraet"] == g) for g in ("s8", "apc20", "mk2")] == [277, 12, 48]
+    assert len({(e["geraet"], e["quelle"]) for e in b}) == len(b)
     for e in b:
         assert set(e) == {"geraet", "quelle", "ziel", "art", "weg"}
         assert e["art"] in ("taste", "absolut", "relativ", "beruehrung")
@@ -52,39 +53,66 @@ def test_mk2_group_buttons_follow_mk2_plaetze():
     assert [e["ziel"] for e in gruppen] == [p[0] for p in mk2.PLAETZE]
 
 
-def test_faengt_ab_equals_the_old_expression_except_deck_button_and_loops_notes():
+def test_faengt_ab_equals_the_old_expression_except_the_later_keys():
     for kanal in range(1, 17):
         for note in range(128):
-            erwartet = alt_faengt_ab(kanal, note) or (kanal in (13, 14) and note == 19)
-            for ansicht in (None, "deck", "studio", "seq"):  # 35-38, 44, 45, 49 stay MIDI outside the loops view
-                assert belegung.faengt_ab(kanal, note, ansicht) == erwartet, (kanal, note, ansicht)
+            erwartet = alt_faengt_ab(kanal, note) or (kanal in (13, 14) and note in (
+                12, 14, 16, 17, 18, 19, *range(30, 39), *range(41, 48), 48, 49, 50, 51, 52))   # FX keys, EDIT, encoder presses too
+            assert belegung.faengt_ab(kanal, note) == erwartet, (kanal, note)
+            mit_shift = erwartet or (kanal in (13, 14) and note == 11)   # SHIFT + CUE is TO START
+            assert belegung.faengt_ab(kanal, note, shift=True) == mit_shift, (kanal, note)
+            for modus in ("deck", "loops", "stream", "track", "empty", "unknown", "machine", "seq"):
+                # SHIFT + PLAY is the shown machine or SEQ deck, and dead on the other views of a place that is not the deck
+                platz = mit_shift or (kanal in (13, 14) and note == 10 and modus not in ("deck", "loops"))
+                assert belegung.faengt_ab(kanal, note, shift=True, modus=modus) == platz, (kanal, note, modus)
+                assert belegung.faengt_ab(kanal, note, modus=modus) == erwartet, (kanal, note, modus)
+
+
+def test_belegung_lists_the_keys_of_the_deck_of_a_side():
+    ziele = {e["ziel"] for e in belegung.belegung()}
+    for z in ("deck/1/play_on_bar", "deck/4/play_on_bar", "deck/1/to_start", "deck/3/to_start", "deck/3/hotcue/8", "view/2/zoom",
+              "deck/3/stem/bass/mute", "deck/4/scrub", "deck/1/stem/drums/mute",
+              "deck/2/stem/vocals/mute", "deck/1/xseite", "deck/2/xseite", "pad/1/xseite", "pad/2/xseite"):
+        assert z in ziele, z
 
 
 def test_belegung_lists_the_loops_view_controls():
     ziele = {e["ziel"] for e in belegung.belegung()}
-    for z in ("ansicht/1", "loopdeck/1/mute/1", "loopdeck/2/mute/4", "loopdeck/1/szene/upper", "loopdeck/2/szene/lower",
-              "loopdeck/2/laden", "loopdeck/1/slice", "loopdeck/2/slice"):
+    for z in ("ansicht/1", "loopplayer/left/mute/1", "loopplayer/right/mute/4", "loopplayer/scene/1", "loopplayer/scene/8",
+              "loopplayer/right/laden", "loopplayer/left/slice", "loopplayer/right/slice"):
+        assert z in ziele, z
+    assert not [z for z in ziele if z.startswith("loopdeck/")], "the loop player is one, not two decks"
+
+
+def test_belegung_lists_the_keys_that_show_places():
+    ziele = {e["ziel"] for e in belegung.belegung()}
+    for d in (1, 2):
+        for letter in "ABCDEFGH":
+            assert f"view/{d}/{letter}" in ziele
+    for z in ("view/1/home", "view/2/scenes", "view/1/dial/send/2", "pad/1/pfl", "place/8/pfl"):
         assert z in ziele, z
 
 
-def test_fx_buttons_are_intercepted_only_in_the_loops_view():
+def test_the_fx_keys_of_a_deck_section_are_the_bridges_and_the_mixer_keys_are_listed():
     for kanal in (13, 14):
-        for note in (31, 32, 33, 34):
-            assert belegung.faengt_ab(kanal, note, "loops") is True
-            for ansicht in (None, "deck", "studio", "seq"):
-                assert belegung.faengt_ab(kanal, note, ansicht) is False, (kanal, note, ansicht)
-        assert belegung.faengt_ab(kanal, 30, "loops") is False       # fx_select stays unused
-    assert belegung.faengt_ab(9, 31, "loops") is False               # the mixer channels' own buttons are other notes/channels
+        for note in (30, 31, 32, 33, 34):
+            assert belegung.faengt_ab(kanal, note) is True
+    assert belegung.faengt_ab(9, 3) is False                          # the mixer's own FX keys are handled before this
+    ziele = {e["ziel"] for e in belegung.belegung()}
+    for z in ("fx/1/wet", "fx/2/beats", "fx/1/param1", "fx/2/an", "view/1/fx_here", "fx/2/one_bar", "fx/1/art",
+              "fx/1/kanal/deck/1", "fx/2/kanal/pad/2", "tempo"):
+        assert z in ziele, z
 
 
 def test_belegung_lists_the_layer_buttons():
     b = belegung.belegung()
     ziele = {e["ziel"] for e in b}
-    for d in (1, 2):
+    for side in ("left", "right"):
         for n in range(1, 5):
-            assert f"loopdeck/{d}/schicht/{n}" in ziele
-    e = [e for e in b if e["ziel"] == "loopdeck/2/schicht/3"][0]
-    assert e == {"geraet": "s8", "quelle": "right fx button 3", "ziel": "loopdeck/2/schicht/3", "art": "taste", "weg": "seite"}
+            assert f"loopplayer/{side}/schicht/{n}" in ziele
+    e = [e for e in b if e["ziel"] == "loopplayer/right/schicht/3"][0]
+    assert e == {"geraet": "s8", "quelle": "right fx button 3, loop player", "ziel": "loopplayer/right/schicht/3", "art": "taste",
+                 "weg": "seite"}
     assert len({(e["geraet"], e["quelle"]) for e in b}) == len(b)
 
 
@@ -93,7 +121,7 @@ def test_schreibe_roundtrip(tmp_path):
     assert belegung.schreibe(p) is True
     d = json.loads(p.read_text())
     assert d["version"] == 1 and d["geraet"] == "bruecke"
-    assert len(d["eintraege"]) == 116
+    assert len(d["eintraege"]) == 337
     assert not list(tmp_path.glob("*.tmp"))
 
 

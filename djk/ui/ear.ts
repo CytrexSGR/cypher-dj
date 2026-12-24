@@ -3,10 +3,14 @@
 // Zustand des inkrementellen Lesens; alles andere hier ist zustandslos.
 import fs from 'node:fs';
 import path from 'node:path';
+import { pultEnvelopeSlotOfName, pultEnvelopeBkStreamSlots, pultEnvelopeExtensionSlots, envelopeSlotOf } from '../contract/pult.ts';
 
 export const BAENDER = ['sub', 'tief', 'tiefmitte', 'mitte', 'praesenz', 'hoch'] as const;
 export type Band = (typeof BAENDER)[number];
-export const K = { deck1: 0, deck2: 1, deck3: 2, deck4: 3, erz1: 4, pad1: 12, pad2: 13, master: 14, cue: 15 } as const;
+export const K = {
+  deck1: envelopeSlotOf('deck/1'), deck2: envelopeSlotOf('deck/2'), deck3: envelopeSlotOf('deck/3'), deck4: envelopeSlotOf('deck/4'), erz1: envelopeSlotOf('erz/1'),
+  pad1: envelopeSlotOf('pad/1'), pad2: envelopeSlotOf('pad/2'), master: envelopeSlotOf('master'), cue: envelopeSlotOf('cue'),
+} as const;
 
 export interface Satz {
   sample: number;
@@ -21,9 +25,9 @@ const KOPF_BYTES = 64;
 const SATZ_BYTES = 64;
 const KANAELE_IM_RING = 16;
 // Wave 28 K4: behind the 16-channel block the ring may carry extension channels (slot 16 = stream 10): header reserve[0] = how many (0 in a ring from
-// before), record r of extension channel x at KOPF + cap * 16 * 64 + ((r % cap) * n + x) * 64. This reader knows exactly one and uses none when the header
-// says any other number (the stride would be a guess).
-const ZUSATZ_KANAELE = 1;
+// before), record r of extension channel x at KOPF + cap * 16 * 64 + ((r % cap) * n + x) * 64. This reader takes any n from 1 up to its bound (the extension
+// slots of the pult.json ring) as the stride and uses none when the header says more (the stride would be a guess).
+const ZUSATZ_KANAELE = pultEnvelopeExtensionSlots;
 const MAGIC = 'CDJH';
 const VERSION = 1;
 const RATE_HZ = 1000;
@@ -31,10 +35,10 @@ const RATE_HZ = 1000;
 interface Kopf {
   cap: number;
   w: bigint;
-  zusatz: number;   // extension channels this reader can address (0 or ZUSATZ_KANAELE)
+  zusatz: number;   // extension channels the ring carries and this reader can address (0, or n from the header: 1 to the bound)
 }
 
-function liesKopf(fd: number): Kopf | null {
+function liesKopf(fd: number, zusatzBis: number): Kopf | null {
   const buf = Buffer.alloc(KOPF_BYTES);
   const n = fs.readSync(fd, buf, 0, KOPF_BYTES, 0);
   if (n < KOPF_BYTES) return null;
@@ -45,9 +49,10 @@ function liesKopf(fd: number): Kopf | null {
   const cap = buf.readUInt32LE(16);
   if (version !== VERSION || rate !== RATE_HZ || kanaele !== KANAELE_IM_RING) return null;
   const w = buf.readBigUInt64LE(32);
-  // the extension counts only when the header names exactly what this reader knows and the file really holds the block (a ring grown by the kern is complete before the flag is set)
+  // the extension counts only when the header names 1 to the bound of this reader and the file really holds the block (a ring grown by the kern is complete before the flag is set)
   const hauptBytes = KOPF_BYTES + cap * KANAELE_IM_RING * SATZ_BYTES;
-  const zusatz = buf.readUInt32LE(20) === ZUSATZ_KANAELE && fs.fstatSync(fd).size >= hauptBytes + cap * ZUSATZ_KANAELE * SATZ_BYTES ? ZUSATZ_KANAELE : 0;
+  const nz = buf.readUInt32LE(20);
+  const zusatz = nz >= 1 && nz <= zusatzBis && fs.fstatSync(fd).size >= hauptBytes + cap * nz * SATZ_BYTES ? nz : 0;
   return { cap, w, zusatz };
 }
 
@@ -77,13 +82,16 @@ export class OhrLeser {
   private pfad: string;
   private kanaele: number[];
   private halte: number;
+  private zusatzBis: number;
   private wAlt = 0n;
   private puffer = new Map<number, Satz[]>();
 
-  constructor(pfad: string, kanaele: number[], halte = OHR_HALTE) {
+  // zusatzBis: the most extension channels this reader can address (the bound of the pult.json ring; a test passes the bound of another source)
+  constructor(pfad: string, kanaele: number[], halte = OHR_HALTE, zusatzBis = ZUSATZ_KANAELE) {
     this.pfad = pfad;
     this.kanaele = kanaele;
     this.halte = halte;
+    this.zusatzBis = zusatzBis;
     for (const k of kanaele) this.puffer.set(k, []);
   }
 
@@ -96,7 +104,7 @@ export class OhrLeser {
       return 0;
     }
     try {
-      const kopf = liesKopf(fd);
+      const kopf = liesKopf(fd, this.zusatzBis);
       if (!kopf) return 0;
       if (this.kanaele.some((k) => k >= KANAELE_IM_RING + kopf.zusatz)) return 0;   // an extension channel this ring does not carry (a ring from before): no data, never another channel's
       const wNeu = kopf.w;
@@ -110,7 +118,39 @@ export class OhrLeser {
       if (spanne > cap - 1024n) vonR = wNeu - cap + 1024n; // §6.2: zu alt, ab hier lesen
       if (hoechstens !== undefined && wNeu - vonR > BigInt(hoechstens)) vonR = wNeu - BigInt(hoechstens);
       const anzahl = Number(wNeu - vonR);
+      this.uebernimm(fd, kopf, vonR, anzahl, this.kanaele);
+      this.wAlt = wNeu;
+      return anzahl;
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
 
+  // One-shot range read for the live scopes. `plan(w)` names the records [from, to) out of the ring's write counter w. null: no usable ring.
+  // `missing`: the asked channels this ring does not carry (extension slots of an older ring); the others are read, then taken with alle().
+  readRange(plan: (w: number) => { from: number; to: number }): { from: number; to: number; missing: number[] } | null {
+    let fd: number;
+    try {
+      fd = fs.openSync(this.pfad, 'r');
+    } catch {
+      return null;
+    }
+    try {
+      const kopf = liesKopf(fd, this.zusatzBis);
+      if (!kopf) return null;
+      const { from, to } = plan(Number(kopf.w));
+      const carried = this.kanaele.filter((k) => k < KANAELE_IM_RING + kopf.zusatz);
+      for (const k of this.kanaele) this.puffer.set(k, []);
+      if (to > from && carried.length > 0) this.uebernimm(fd, kopf, BigInt(from), to - from, carried);
+      return { from, to, missing: this.kanaele.filter((k) => !carried.includes(k)) };
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+
+  // Appends the `anzahl` records from index vonR of the channels `kanaele` to the held records.
+  private uebernimm(fd: number, kopf: Kopf, vonR: bigint, anzahl: number, kanaele: number[]): void {
+      const cap = BigInt(kopf.cap);
       // Zusammenhängende Zeilen (16 Kanäle × 64 Byte) in höchstens zwei Aufrufen lesen (Ringende geteilt).
       const zeilenBytes = KANAELE_IM_RING * SATZ_BYTES;
       const zeileVon = Number(vonR % cap);
@@ -124,7 +164,7 @@ export class OhrLeser {
       }
       // the extension block, only when a channel of it is asked for: the same record range, one 64-byte record per row
       let zusatzPuffer: Buffer | null = null;
-      if (this.kanaele.some((k) => k >= KANAELE_IM_RING)) {
+      if (kanaele.some((k) => k >= KANAELE_IM_RING)) {
         const zb = kopf.zusatz * SATZ_BYTES;
         const basis = KOPF_BYTES + kopf.cap * zeilenBytes;
         zusatzPuffer = Buffer.alloc(anzahl * zb);
@@ -136,18 +176,13 @@ export class OhrLeser {
         }
       }
       for (let i = 0; i < anzahl; ++i) {
-        for (const kanal of this.kanaele) {
+        for (const kanal of kanaele) {
           const arr = this.puffer.get(kanal)!;
           if (kanal < KANAELE_IM_RING) arr.push(liesSatz(gesamt, i * zeilenBytes + kanal * SATZ_BYTES));
           else arr.push(liesSatz(zusatzPuffer!, i * kopf.zusatz * SATZ_BYTES + (kanal - KANAELE_IM_RING) * SATZ_BYTES));
         }
       }
       for (const arr of this.puffer.values()) if (arr.length > this.halte) arr.splice(0, arr.length - this.halte);   // once per call, not per record
-      this.wAlt = wNeu;
-      return anzahl;
-    } finally {
-      fs.closeSync(fd);
-    }
   }
 
   // everything held for one channel, oldest first
@@ -541,7 +576,7 @@ export class Hoerscheinstelle {
       const kanal = `deck/${d.deck}`;
       const von = uhrBeat - 4 * MINDESTFENSTER_TAKTE;
       const bis = uhrBeat;
-      const kanalIdx = d.deck - 1; // Ring-Layout §6.2: deck/1 = Kanal 0, deck/2 = Kanal 1
+      const kanalIdx = envelopeSlotOf(kanal); // the envelope slot of the player strip or tap (pult.json ring)
       const saetzeDeck = l.saetze(kanalIdx, von, bis);
       const saetzeMaster = l.saetze(K.master, von, bis);
       const lauf = laengsterLauf(saetzeDeck, d.bpm, bpm);
@@ -615,11 +650,8 @@ export class Hoerscheinstelle {
 // erz/5..7 and erz/9; erz/10 sits in the extension channel 16 behind the 16-channel block (wave 28 K4; a kern from before has no slot for it). A kern from
 // before the slot fix wrote the slots 8 and 9 for erz/6 and erz/7 and nothing for erz/5 and erz/9, so ringKanal() asks the capability file before it
 // names a slot.
-export const OSZI_KANAELE: Record<string, number> = {
-  'deck/1': 0, 'deck/2': 1, 'deck/3': 2, 'deck/4': 3, 'erz/1': 4, 'erz/2': 5, 'erz/3': 6, 'erz/4': 7,
-  'erz/5': 8, 'erz/6': 9, 'erz/7': 10, 'erz/9': 11, 'pad/1': 12, 'pad/2': 13, master: 14, cue: 15, 'erz/10': 16,
-};
-const STROM_KANAELE = ['erz/5', 'erz/6', 'erz/7', 'erz/9', 'erz/10'];
+export const OSZI_KANAELE: Record<string, number> = { ...pultEnvelopeSlotOfName };
+const STROM_KANAELE = Object.keys(pultEnvelopeBkStreamSlots);
 const KERN_ALT_SLOTS: Record<string, number> = { 'erz/6': 8, 'erz/7': 9 };   // measured on the kern before the slot fix
 export type RingKanal = { slot: number } | { fehler: 'kanal' | 'kein_ring_kanal' };
 

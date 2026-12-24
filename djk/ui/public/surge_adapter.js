@@ -38,6 +38,8 @@ export function surgeAdapter(gruppe, opt) {
     opt.beiAbgelehnt?.();
   };
   return {
+    /** A hand moved the host parameter `name` through its learned slot row (host learn): remember the travel so the panel follows; nothing is sent. */
+    folge(name, norm) { if (tabelle[name] && Number.isFinite(norm)) gesendet.set(schluessel(name), Math.min(1, Math.max(0, norm))); },
     uebernimm,   // replace what is remembered by the host's reading {name: display value} (the registry's re-read, the host knows best)
     ...(opt.kanal ? { lernPfad: (param) => (tabelle[param] ? `${opt.kanal}/host/${param}` : undefined) } : {}),
     get: (param) => gesendet.get(schluessel(param)) ?? tabelle[param]?.vorgabe,

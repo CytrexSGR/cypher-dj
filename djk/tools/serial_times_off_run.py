@@ -2,6 +2,7 @@
 """Compute seconds per serial page test file from the ui-seriell-*.log files of gate runs and write djk/ui/tests/serial_zeiten.txt.
 
     serial_times_off_run.py [--out FILE] [--alt FILE] [--plan-zeiten FILE] [--tests DIR] RUN [RUN ...]
+    serial_times_off_run.py --complete | --check
 
 RUN is a folder with ui-seriell-<letter>.log files (a result folder of the gate, e.g. ci-ergebnis/209-full) or one such log file.
 The shard logs are TAP and carry no file names, except for a failed test (`location:`) and a file that hit its timeout (`# Subtest: tests/x.test.mjs`).
@@ -13,6 +14,9 @@ Per run, a file's seconds are the sum of its top-level test durations. A run in 
 table value is the median over the runs that count; a file that never counts keeps its value of --alt (default: the table that is replaced), else 60 s.
 A file the runs did not show at all (no test of it was mapped) is kept from --alt, else it gets the default 5 s of alles_verteilen.py. The summary on
 stderr lists the unmapped seconds, the timeouts and the estimated shard sums.
+
+--complete needs no run: it adds a line with the default seconds for every serial file the table lacks and strikes the lines of files that are gone or no
+longer serial (pins_follow_up.sh calls it, so a new serial test never turns the gate red for a missing line). --check only compares: exit 1 with the names.
 
 Hook for the gate: after a run, `serial_times_off_run.py --out <result folder>/serial_zeiten.kandidat.txt <result folder>` writes a candidate table.
 """
@@ -142,15 +146,38 @@ def schreibe(pfad, tab, laeufe):
     Path(pfad).write_text(KOPF.format(laeufe=", ".join(Path(str(l)).name for l in laeufe)) + "\n".join(zeilen) + "\n")
 
 
+def complete(tests, table, write):
+    """-> (missing, gone): serial files without a line, lines without a serial file. With write the table gets the first at the default and loses the second;
+    every other line, its order and the head stay as they are."""
+    serial = av.ohne_ruhig(av.lies_serial(tests / "serial.txt"), tests / "ruhig.txt")
+    have = av.lies_zeiten(table)
+    missing, gone = [f for f in serial if f not in have], sorted(set(have) - set(serial))
+    if write and (missing or gone):
+        rest = [z for z in Path(table).read_text().splitlines() if z.startswith("#") or z.split(None, 1)[-1:] == [] or z.split(None, 1)[1].strip() not in gone]
+        Path(table).write_text("\n".join(rest + [f"{av.UNBEKANNT_S:.1f} {f}" for f in missing]) + "\n")
+    return missing, gone
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
+    ap.add_argument("--complete", action="store_true")
+    ap.add_argument("--check", action="store_true")
     ap.add_argument("--out", default=str(TESTS / "serial_zeiten.txt"))
     ap.add_argument("--alt", default=None, help="table for files without a usable value (default: the table that --out replaces)")
     ap.add_argument("--plan-zeiten", default=str(TESTS / "serial_zeiten.txt"))
     ap.add_argument("--tests", default=str(TESTS))
-    ap.add_argument("laeufe", nargs="+")
+    ap.add_argument("laeufe", nargs="*")
     a = ap.parse_args(argv)
     tests = Path(a.tests)
+    if a.complete or a.check:
+        missing, gone = complete(tests, a.out, a.complete)
+        for f in missing:
+            print(f"{'added' if a.complete else 'missing'}: {f}")
+        for f in gone:
+            print(f"{'struck' if a.complete else 'no serial file any more'}: {f}")
+        return 1 if a.check and (missing or gone) else 0
+    if not a.laeufe:
+        ap.error("name a run, or --complete / --check")
     serial = av.ohne_ruhig(av.lies_serial(tests / "serial.txt"), tests / "ruhig.txt")
     plan = av.verteile(serial, av.lies_zeiten(a.plan_zeiten), av.SHARD_BUCHSTABEN, av.lies_fest(tests / "serial_instanz.txt"))
     alt = av.lies_zeiten(a.alt or a.out)

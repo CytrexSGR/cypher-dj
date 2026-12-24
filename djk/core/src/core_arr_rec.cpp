@@ -4,12 +4,21 @@
 #include <cstring>
 
 #include "cypherdj/core.h"
+#include "cypherdj/pult_table.h"
 
 namespace cdj {
 
 namespace {
 
 bool ist_cypher(const char* q) { return !std::strcmp(q, "cypher"); }
+
+constexpr int rec_code_of_kind(PultRecKind k) noexcept {
+  for (const PultRecCode& c : PULT_REC_CODE)
+    if (c.kind == k) return c.code;
+  return -1;
+}
+
+constexpr int REC_MIDI_IN_CODE = rec_code_of_kind(PultRecKind::midi_in);   // the MIDI in recording input of pult.json rec_codes
 
 }  // namespace
 
@@ -41,7 +50,7 @@ void Kern::einsortieren_rec(const Befehl& c, double beat0) {
   auto ab = [&](const char* grund) { quittung(c.id, c.quelle, 6, sample_, beat0, grund); };
   switch (c.art) {
     case Befehl::REC_SPUR: {
-      if (c.deck == 30 && c.an == 1) {   // 1.8 T7a: eingang 30 = midi_ein_1 on an instrument track, a bit in the module, the RecMidi comes with the command
+      if (c.deck == REC_MIDI_IN_CODE && c.an == 1) {   // 1.8 T7a: the MIDI in recording input (midi_ein_1) on an instrument track, a bit in the module, the RecMidi comes with the command
         RecMidi* neu_m = static_cast<RecMidi*>(const_cast<void*>(c.zeiger));
         if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) { rec_midi_alt_melden(neu_m); return ab("ki_gestoppt"); }
         if (c.nr < 1 || c.nr > ARR_SPUREN || !neu_m) { rec_midi_alt_melden(neu_m); return ab(c.nr < 1 || c.nr > ARR_SPUREN ? "spur_bereich" : "datei_fehlt"); }

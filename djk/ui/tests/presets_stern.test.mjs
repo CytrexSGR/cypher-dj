@@ -95,3 +95,43 @@ test('source cypher may add; removing from the list of Andreas is refused (the e
   assert.equal(weg.code, 403); assert.equal(weg.j.fehler, 'nur_andreas_kollektion');
   assert.equal((await s.fav()).posten.length, 2);
 });
+
+test('a rating is written on the item, replaced in place, and an add without one leaves it alone', async (t) => {
+  const s = await stapel(t);
+  const EQ = { art: 'preset', id: 'werk:eq/dark-room' };
+  await s.post(POSTEN, { hinzu: [KOMP, EQ] });   // two favourites from before the rating existed
+  assert.equal((await s.post(POSTEN, { hinzu: [{ ...KOMP, sterne: 4 }] })).j.anzahl, 2);
+  assert.deepEqual((await s.fav()).posten, [{ ...KOMP, sterne: 4 }, EQ]);
+  await s.post(POSTEN, { hinzu: [{ ...KOMP, sterne: 2 }] });
+  const vor = await s.fav();
+  assert.deepEqual(vor.posten, [{ ...KOMP, sterne: 2 }, EQ]);
+  await s.post(POSTEN, { hinzu: [KOMP] });
+  assert.deepEqual(await s.fav(), vor, 'no write: the rating and the stamp stay');
+  await s.post(POSTEN, { weg: [KOMP] });
+  assert.deepEqual((await s.fav()).posten, [EQ], 'weg needs no rating');
+});
+
+test('a rating outside 1 to 5, or on another kind, is refused', async (t) => {
+  const s = await stapel(t);
+  for (const x of [0, 6, 2.5, '3', null, true]) assert.equal((await s.post(POSTEN, { hinzu: [{ ...KOMP, sterne: x }] })).j.fehler, 'posten_ungueltig', String(x));
+  assert.equal((await s.post(POSTEN, { hinzu: [{ art: 'geraet', geraet: 'komp', sterne: 3 }] })).code, 400);
+});
+
+test('source cypher may add a preset, but not rate it in the list of Andreas', async (t) => {
+  const s = await stapel(t);
+  await s.post(POSTEN, { hinzu: [{ ...KOMP, sterne: 5 }] });
+  s.stand.quelle = 'cypher';
+  const a = await s.post(POSTEN, { hinzu: [{ ...KOMP, sterne: 1 }] });
+  assert.equal(a.code, 403); assert.equal(a.j.fehler, 'nur_andreas_sterne');
+  assert.equal((await s.post(POSTEN, { hinzu: [KOMP] })).code, 200);
+  assert.deepEqual((await s.fav()).posten, [{ ...KOMP, sterne: 5 }]);
+});
+
+test('Favourites holds 2000 rated presets with the longest ids and still reads back', async (t) => {
+  const s = await stapel(t);
+  const lang = (i) => ({ art: 'preset', id: `nutzer:baukasten/${String(i).padStart(4, '0')}${'x'.repeat(44)}`, sterne: 5 });
+  for (let k = 0; k < 10; k++) assert.equal((await s.post(POSTEN, { hinzu: Array.from({ length: 200 }, (_, i) => lang(k * 200 + i)) })).code, 200);   // 200 at a time: a request body has its own limit
+  assert.equal((await s.fav()).posten.length, 2000);
+  const mehr = await s.post(POSTEN, { hinzu: [KOMP] });
+  assert.equal(mehr.code, 409); assert.equal(mehr.j.fehler, 'zu_viele');
+});

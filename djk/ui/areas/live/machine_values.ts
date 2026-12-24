@@ -50,6 +50,16 @@ export class WerteKarte {
 
   loesche(): void { this.karte.clear(); this.hand.clear(); }
 
+  // The hand tool ramps a knob with stepped writes (POST /maschine/live `rampe`): the first step sends 0 and is told a number, each later step sends that number
+  // back. Every other write of the knob (the human, a controller, a move of a track, a new ramp) counts on: null = the ramp has lost the knob.
+  private readonly griffe = new Map<string, number>();
+  rampe(bereich: string, s: Spur, key: string, stand: unknown): number | null {
+    const k = `${schluessel(bereich, s.id)}\u0000${key}`, jetzt = this.griffe.get(k) ?? 0;
+    if (typeof stand === 'number' && stand > 0) return stand === jetzt ? jetzt : null;
+    this.griffe.set(k, jetzt + 1);
+    return jetzt + 1;
+  }
+
   // The value a controller grip shows while it moves (the core already sounds it through its row; the live map only learns it when the grip rests). Display only:
   // klingenderWert and lies show it, the live map and the core are not touched. Dropped when the rest write is done or given up.
   private readonly hand = new Map<string, Map<string, number>>();

@@ -47,6 +47,16 @@ export function bindeClips(ctx) {
     const ok = await ctx.aendereAus((p) => { const b = befehleAus(p); alt = p; return b.length ? { label: label(b), befehle: b } : null; });
     if (ok && alt) ctx.setzeAuswahl(neueClipIds(alt, st.projekt));
   }
+  // A duplicate pressed again while the first copy is on its way waits for it and takes that copy (the selection has moved there by then):
+  // with the selection of the press both copies landed on the same bar, one hidden under the other.
+  let kopieren = null;
+  function dupliziereNacheinander(wahl) {
+    const titel = (b) => (b.length === 1 ? 'Duplicate clip' : `Duplicate ${b.length} clips`);
+    const eins = (ids) => aendereUndWaehle(titel, (p) => dupliziere(p, ids()));
+    const lauf = kopieren ? kopieren.then(() => eins(() => (st.auswahl.length ? st.auswahl : wahl))) : eins(() => wahl);
+    kopieren = lauf;
+    lauf.finally(() => { if (kopieren === lauf) kopieren = null; });
+  }
 
   // Slice 6 (D13): right click on an audio clip: Separate Stems / Cancel Stems; Slice 7 (D14): Merge Tracks with at least two tracks. Fehler mit dem Text des Grunds (fehlerText), nie „Rejected“.
   // 1.14 slice 4 (spec R12): the bounce items join them; after Copy for Bounced Paste a right click into an empty spot offers Paste Bounced Audio.
@@ -212,7 +222,7 @@ export function bindeClips(ctx) {
       if (loop) ctx.melde(CLIP_TEXT.loop_teilen, true);
       return true;
     }
-    if (aktion === 'duplizieren') { aendereUndWaehle((b) => (b.length === 1 ? 'Duplicate clip' : `Duplicate ${b.length} clips`), (p) => dupliziere(p, wahl)); return true; }
+    if (aktion === 'duplizieren') { dupliziereNacheinander(wahl); return true; }
     if (aktion === 'teilen') {
       const beat = st.start, b = teile(st.projekt, ids, beat), loop = loopImWeg(st.projekt, ids, beat);   // Meldungen aus dem gezeigten Stand
       if (b.length === 0) { ctx.melde(loop ? CLIP_TEXT.loop_teilen : CLIP_TEXT.nichts_zu_teilen, true); return true; }

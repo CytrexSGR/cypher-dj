@@ -5,7 +5,9 @@
 // What "current values" and "apply" mean depends on where the panel sits; the page passes both in (host.aktuell, host.anwenden).
 // The page imports it (app.js, 1.16 preset browser).
 import { htmlText, werkzeugAnfrage } from './effects.js';
+import { entityAlternation, pultStreamKind, pultStreamNumbers } from './pult.js';
 import { anzeigeVon } from './instrument_groups.js';
+import { stromKanal } from './kanaele.js';
 import { oeffneInstrumentWahl } from './instrument_choice.js';   // the graph of a Baukasten preset is chosen in the shared picker (it hides the hidden duplicates itself)
 import { planMitFrage } from './preset_graph_frage.js';   // D28: a sound of another instrument asks to load it
 import { bestaetige } from './dock/bestaetigen.js';
@@ -22,6 +24,14 @@ export const FELD_TEXT = { art: 'kind', unterart: 'sub-kind', charakter: 'charac
 // Prefilled kind when saving a preset of a device (DECISIONS.md D15); only a suggestion, the user may pick another kind of the family
 export const VORGABE_ART = { komp: 'compressor', eq: 'eq', hall: 'reverb', saett: 'saturation', rb338: 'bass',
   gate: 'compressor', multiband: 'compressor', 'kanal-limiter': 'compressor', utility: 'utility' };   // A8: the kern mix tools (no gate or limiter kind in the vocabulary)
+
+// D30: where the DJ view takes SAVE CURRENT of a Surge preset from (null: another device, the page sends its values)
+export const surgeZiele = (geraet) => (geraet === 'surge' ? [[stromKanal(2), 'Bass'], [stromKanal(3), 'Melody']].map(([kanal, name]) => ({ wert: kanal, text: `${name} instrument (${kanal})`, ziel: { art: 'kanal', kanal } })) : null);
+/** What the panel says after a save; a Surge state kept as it was heard names its peak when it passes -1 dBFS. */
+export function speicherText(name, j) {
+  const laut = j?.hinweise?.includes('pegel_spitze') && typeof j.spitze_db === 'number';
+  return `Saved ${name}${laut ? `. It peaks at ${j.spitze_db > 0 ? '+' : ''}${j.spitze_db.toFixed(1)} dBFS and can clip on a loud part: lower the Surge volume and save again` : ''}`;
+}
 
 export const presetId = (e) => `${e.herkunft}/${e.geraet}/${e.slug}`;
 // The device group matches PRESET_ID of the server (presets/preset_id.ts): device ids carry hyphens ("kanal-limiter").
@@ -56,6 +66,10 @@ export function alsServerFilter(f) {
   if (f.energie) aus.energie = { min: Number(f.energie) };
   return aus;
 }
+// The rating filter of the browser column. `sterne` on an entry (set by browser/sektion_presets.js): 1 to 5, 0 = a favourite without a rating, absent = neither.
+// 'ohne' = not rated yet; '1' also shows the favourites without a rating, since somebody marked them.
+export const STERNE_FILTER = [['1', '★ and up'], ['2', '★★ and up'], ['3', '★★★ and up'], ['4', '★★★★ and up'], ['5', '★★★★★'], ['ohne', 'Not rated']];
+const sterneDurch = (e, f) => (f === 'ohne' ? !e.sterne : f === '1' ? e.sterne !== undefined : (e.sterne ?? 0) >= Number(f));
 const hatBeschreibungsFilter = (f) => !!(f.art || f.charakter || f.genre || f.einsatz || f.energie);
 
 // Instant filter in the page over the list the server sent (same rule as passt() in presets/model.ts, without the note)
@@ -64,6 +78,7 @@ export function filtere(liste, f, geraete = []) {
   return liste.filter((e) => {
     if (f.geraet && e.geraet !== f.geraet) return false;
     if (f.herkunft && e.herkunft !== f.herkunft) return false;
+    if (f.sterne && !sterneDurch(e, f.sterne)) return false;
     if (e.fehler && (woerter.length || f.tag)) return false;   // a damaged file has no searchable content (as store.ts liste)
     if (f.tag && !(e.tags ?? []).includes(f.tag)) return false;
     if (hatBeschreibungsFilter(f)) {
@@ -86,6 +101,50 @@ export function tagsVon(liste, f = {}) {
   for (const e of liste) if ((!f.geraet || e.geraet === f.geraet) && (!f.herkunft || e.herkunft === f.herkunft)) for (const t of e.tags ?? []) s.add(t);
   return [...s].sort();
 }
+
+// The tag bar shows them most frequent first, then by alphabet. Counted over what the other filters leave; the chosen tag itself does
+// not count, so picking one does not reshuffle the bar. Which tags exist is tagsVon (device and origin), whatever the search says.
+export function tagsNachHaeufigkeit(liste, f = {}, geraete = []) {
+  const anzahl = new Map(tagsVon(liste, f).map((t) => [t, 0]));
+  for (const e of filtere(liste, { ...f, tag: '' }, geraete)) for (const t of new Set(e.tags ?? [])) if (anzahl.has(t)) anzahl.set(t, anzahl.get(t) + 1);
+  return [...anzahl].map(([tag, n]) => ({ tag, anzahl: n })).sort((a, b) => b.anzahl - a.anzahl);   // stable sort over the alphabetic order
+}
+
+export const TAG_ZEILEN = 3;   // rows of the folded tag bar, the key for the rest included
+// Which chips the folded bar keeps (true = shown). chips: [{breite, zaehlt, fest}] in bar order. All of them when they wrap into the
+// rows; otherwise the pinned one plus the longest run from the front that still leaves room for the key (taste: its width).
+export function tagsSichtbar(chips, { breite, luecke, zeilen, taste }) {
+  const passt = (weiten) => {
+    let reihen = 1, x = 0;
+    for (const w of weiten) {
+      if (x && x + luecke + w > breite + 0.01) { reihen++; x = w; } else x += (x ? luecke : 0) + w;
+    }
+    return reihen <= zeilen;
+  };
+  if (passt(chips.map((c) => c.breite))) return chips.map(() => true);
+  const an = chips.map((c) => !!c.fest);
+  for (let i = 0; i < chips.length; i++) {
+    if (an[i] || !chips[i].zaehlt) continue;
+    an[i] = true;
+    if (!passt([...chips.filter((_, j) => an[j]).map((c) => c.breite), taste])) { an[i] = false; break; }
+  }
+  return an;
+}
+const tagTasteHtml = (offen, n) => (offen ? 'Fewer tags <span aria-hidden="true">▴</span>' : `${n} more ${n === 1 ? 'tag' : 'tags'} <span aria-hidden="true">▾</span>`);
+// The chips stand in a box of their own, the key behind it: unfolded the box scrolls and the key covers no chip; folded the box has no box
+// (display: contents), so chips and key wrap together. When no listed preset carries a tag (a search without a hit) only the chosen one
+// stays, so that it can be let go: a key for "the rest" would stand there alone.
+function tagLeisteHtml(tags, gewaehlt, offen) {
+  const treffer = tags.some((t) => t.anzahl > 0);
+  const chips = (treffer ? tags : tags.filter((t) => t.tag === gewaehlt)).map(({ tag: t, anzahl }) => `<button data-preset-aktion="tag" data-preset-tag="${htmlText(t)}" data-preset-n="${anzahl}" class="chip chip-klein${t === gewaehlt ? ' an' : ''}" aria-pressed="${t === gewaehlt}">${htmlText(t)}</button>`);
+  const taste = treffer ? `<button type="button" data-preset-aktion="tags-mehr" class="preset-tags-mehr tb tb-klein" aria-expanded="${offen}" title="${offen ? 'Show only the most frequent tags' : 'Show all tags'}">${tagTasteHtml(offen, tags.length)}</button>` : '';
+  return `<div class="preset-tagleiste${offen && treffer ? ' offen' : ''}" role="group" aria-label="Tags">${chips.length ? `<div class="preset-tagkasten">${chips.join('')}</div>${taste}` : ''}</div>`;
+}
+const RING = 3;   // px of room inside the chip box for the focus ring (presets.css: its padding)
+// What orders the words of the bar: every filter but the chosen tag (tagsNachHaeufigkeit)
+const filterOhneTag = ({ tag, ...rest }) => JSON.stringify(rest);
+// Is the chip wholly inside what the box shows?
+const imKasten = (chip, kasten) => { const c = chip.getBoundingClientRect(), k = kasten.getBoundingClientRect(); return c.top >= k.top && c.bottom <= k.bottom; };
 
 // One value for the detail list: numbers rounded to what a knob shows, switches on/off, choices as they are
 export function wertText(def, w) {
@@ -183,6 +242,8 @@ export async function kanalPlanHolen(senden, id, kanal, opt = {}) {
   // D28: a sound of another instrument asks once whether to load it (opt: presetName, zielName, bestaetige); the answer then carries `graph` ({kanal, name}) to send first
   const { r, graph, abgelehnt } = await planMitFrage((body) => senden('/presets/anwenden', body), { id, ziel: { art: 'kanal', kanal } }, { presetName: opt.presetName, zielName: opt.zielName, bestaetige: opt.bestaetige });
   if (abgelehnt) return { ok: false, text: `${graph} was not loaded`, anfragen: [] };
+  // D30: a Surge preset is no knob list but one state the bass or melody instrument loads
+  if (r?.code === 200 && r.j?.weg === 'klang') return { ok: true, klang: { gruppe: r.j.gruppe, name: r.j.name }, anfragen: [], uebersprungen: [] };
   if (r?.code !== 200 || r.j?.weg !== 'regler' || !Array.isArray(r.j.anfragen)) return { ok: false, text: fehlerText(r), anfragen: [] };
   return { ok: true, anfragen: r.j.anfragen, uebersprungen: r.j.uebersprungen ?? [], ...(r.j.graph ? { graph: r.j.graph } : {}) };
 }
@@ -192,6 +253,12 @@ export async function kanalPlanHolen(senden, id, kanal, opt = {}) {
 export async function kanalAnwenden({ senden, regler, id, kanal, kanalName, presetName, bestaetige }) {
   const plan = await kanalPlanHolen(senden, id, kanal, { presetName, zielName: kanalName ?? kanal, bestaetige });
   if (!plan.ok) return { ok: false, text: plan.text };
+  if (plan.klang) {
+    let r;
+    try { r = await senden('/klang', { gruppe: plan.klang.gruppe, aktion: 'lade', name: plan.klang.name }); } catch (e) { return { ok: false, text: `not loaded: ${e.message}` }; }
+    if (r?.code !== 200) return { ok: false, text: r?.j?.text ?? r?.j?.fehler ?? `HTTP ${r?.code}` };
+    return { ok: true, text: [`channel ${kanalName ?? kanal}`, ...(r.j?.hinweise ?? [])].join('; ') };
+  }
   if (plan.graph) {
     let r;
     try { r = await senden('/graph', plan.graph); } catch (e) { return { ok: false, text: `${plan.graph.name} was not loaded, no knob was set: ${e.message}` }; }
@@ -224,7 +291,7 @@ export function panelHtml(z) {
   const geraete = z.geraete ?? [];
   const vok = z.vok ?? null;
   const sichtbar = filtere(z.liste ?? [], z.filter, geraete);
-  const tags = tagsVon(z.liste ?? [], z.filter);
+  const tags = tagsNachHaeufigkeit(z.liste ?? [], z.filter, geraete);
   const g = geraete.find((x) => x.id === z.filter.geraet);
   const kannSpeichern = !!(g && z.kannSpeichern?.(g.id));
   const ziehbar = !!z.ziehbar?.();                       // 1.16 rest U7: PRODUCTION (host.ziehbar)
@@ -239,7 +306,7 @@ export function panelHtml(z) {
     const hinweis = e.fehler ? fehlerText({ j: { fehler: e.fehler } }) : b ? `${b.text} Genre: ${b.genre.map(wortText).join(', ') || 'any'}. Use: ${b.einsatz.map(wortText).join(', ')}.` : 'Show values';
     const zieh = ziehbar && !e.fehler;   // 1.16 rest U7: in PRODUCTION a readable row is dragged onto a track or a stage
     return `<li class="preset-zeile${an ? ' an' : ''}${e.fehler ? ' kaputt' : ''}" data-preset-id="${htmlText(id)}"${zieh ? ' draggable="true" data-preset-ziehen' : ''}>
-      <button class="preset-name" data-preset-aktion="waehlen" data-preset-id="${htmlText(id)}" title="${htmlText(hinweis)}">${htmlText(e.name)}</button>
+      <button class="preset-name" data-preset-aktion="waehlen" data-preset-id="${htmlText(id)}" title="${htmlText(hinweis)}">${htmlText(e.name)}</button>${z.zeilenSterne?.(e, id) ?? ''}
       <span class="preset-geraet">${htmlText(titel)}</span>
       <span class="preset-herkunft ${e.herkunft}">${HERKUNFT_TEXT[e.herkunft]}</span>${e.autor === 'cypher' ? '<span class="preset-autor" title="Saved by Cypher">by Cypher</span>' : ''}
       <span class="preset-beschreibung">${beschreibungKurz(b)}</span>
@@ -270,6 +337,8 @@ export function panelHtml(z) {
     <select data-preset-feld="genre" aria-label="Genre">${optionen(I.genre, z.filter.genre, 'Any genre')}</select>
     <select data-preset-feld="einsatz" aria-label="Use">${optionen(I.einsatz, z.filter.einsatz, 'Any use')}</select>
     <select data-preset-feld="energie" aria-label="Minimum energy">${optionen(['1', '2', '3', '4', '5'], z.filter.energie, 'Any energy').replace(/>(\d)</g, (_, n) => `>${n === '1' ? '1 calm' : n === '5' ? '5 peak' : `${n}+`}<`)}</select>` : '';
+  const sterneSelect = z.sterneFilter ? `
+    <select data-preset-feld="sterne" aria-label="Rating" title="Show only presets with this rating"><option value="">Any rating</option>${STERNE_FILTER.map(([w, t]) => `<option value="${w}"${w === z.filter.sterne ? ' selected' : ''}>${t}</option>`).join('')}</select>` : '';
   const arten = I && g ? Object.keys(I.familien[g.typ] ?? {}) : [];
   const unterarten = I && ent.art ? (I.familien.instrument[ent.art] ?? I.familien.effekt[ent.art] ?? []) : [];
   const fehlerListe = z.fehlerListe?.length
@@ -302,9 +371,9 @@ export function panelHtml(z) {
     <select data-preset-feld="herkunft" aria-label="Origin"><option value="">Mine and factory</option><option value="nutzer"${z.filter.herkunft === 'nutzer' ? ' selected' : ''}>Mine</option><option value="werk"${z.filter.herkunft === 'werk' ? ' selected' : ''}>Factory</option></select>
     <input type="search" data-preset-feld="q" placeholder="Search name, tag, device, description" value="${htmlText(z.filter.q ?? '')}" autocomplete="off">
   </div>
-  <div class="preset-kopf preset-bfilter">${filterSelects}</div>
+  <div class="preset-kopf preset-bfilter">${filterSelects}${sterneSelect}</div>
   ${ziehbar ? '<p class="preset-ziehen-hinweis">Drag a preset onto a track row (instrument or effect) or onto an insert stage.</p>' : ''}
-  <div class="preset-tagleiste">${tags.map((t) => `<button data-preset-aktion="tag" data-preset-tag="${htmlText(t)}" class="chip chip-klein${t === z.filter.tag ? ' an' : ''}" aria-pressed="${t === z.filter.tag}">${htmlText(t)}</button>`).join('')}</div>
+  ${tagLeisteHtml(tags, z.filter.tag, !!z.merker?.tagsOffen)}
   <div class="preset-rumpf"><ul class="preset-liste" aria-label="Presets">${sichtbar.length ? sichtbar.map(zeile).join('') : `<li class="preset-leer">${z.laedt ? 'Loading…' : 'No presets match.'}</li>`}</ul>${detail}</div>
   ${speichern}`;
 }
@@ -322,7 +391,10 @@ const VORGABE_HOST = {
   aktuell: () => null,                  // geraet → werte | null (null: this device has nothing to save here)
   anwenden: async () => ({ ok: false, text: 'nothing to apply to here' }),
   kannAnwenden: () => false,
+  zeilenSterne: () => '',               // browser column: the rating beside the name (HTML)
   zeilenZusatz: () => '',               // browser column: extra buttons inside the action group of a row (HTML)
+  sterneFilter: false,                  // browser column: the rating filter (the entries carry `sterne` there)
+  umbenannt: () => {},                  // browser column: a preset got a new id (alt, neu: register ids); the rating follows it
   speichernFalten: false,               // browser column: fold the save form behind SAVE AS PRESET
   geaendert: () => {},                  // U7 review R1: a preset was saved, renamed or deleted (PRODUCTION: the origin marks are asked again)
 };
@@ -336,15 +408,99 @@ export class PresetPanel {
     this.host = { ...VORGABE_HOST, ...host };
     const geraet = host.geraet ?? '';
     this.z = { liste: [], geraete: [], vok: null,
-      filter: { q: '', tag: '', geraet, herkunft: '', art: '', charakter: '', genre: '', einsatz: '', energie: '' },
+      filter: { q: '', tag: '', geraet, herkunft: '', art: '', charakter: '', genre: '', einsatz: '', energie: '', sterne: '' },
       gewaehlt: null, detail: null, laedt: false, meldung: null, fehlerListe: [], entwurf: leererEntwurf(VORGABE_ART[geraet] ?? ''),
       kannAnwenden: (g) => this.host.kannAnwenden(g), kannSpeichern: (g) => { const zl = this.host.ziele(g); return Array.isArray(zl) ? zl.length > 0 : this.host.aktuell(g) !== null; },
       ziehbar: () => this.host.ziehbar(), ziele: (g) => this.host.ziele(g), zielWahl: null,
-      zeilenZusatz: (e, id) => this.host.zeilenZusatz(e, id), speichernFalten: !!this.host.speichernFalten, speichernOffen: false };
+      zeilenSterne: (e, id) => this.host.zeilenSterne(e, id), zeilenZusatz: (e, id) => this.host.zeilenZusatz(e, id), sterneFilter: !!this.host.sterneFilter, speichernFalten: !!this.host.speichernFalten, speichernOffen: false,
+      merker: host.merker ?? { tagsOffen: false } };   // what outlives the panel: a host that builds it anew passes the same object again
     this.gebunden = false;
   }
 
-  zeige() { this.wurzel.innerHTML = panelHtml(this.z); this.zeigeSig = this.signatur(); }
+  zeige() { this.merkeTagStand(); this.wurzel.innerHTML = panelHtml(this.z); this.tagFilter = filterOhneTag(this.z.filter); this.zeigeSig = this.signatur(); this.kuerzeTags(); }
+  // Where the unfolded chip box stands: its scroll position, the chosen tag and whether that one is in sight, and the filter its words were
+  // ordered under. Kept in `merker`, read before the keys are replaced and on every scroll of the box. A box that is folded or not shown has
+  // no height: what was kept stays. It stays too while the panel has another size than at the last fit (it was hidden and shows again):
+  // the browser has then clamped or dropped the position by itself, and the fit that follows puts the kept one back.
+  merkeTagStand() {
+    const kasten = this.wurzel.querySelector?.('.preset-tagkasten');
+    if (!kasten?.clientHeight || this.wurzel.clientWidth !== this.tagBreite || this.wurzel.clientHeight !== this.tagHoehe) return;
+    const an = kasten.querySelector('.an');
+    this.z.merker.tagsStand = { oben: kasten.scrollTop, wahl: an?.dataset.presetTag ?? null, imBlick: !!an && imKasten(an, kasten), filter: this.tagFilter };
+  }
+  // The folded tag bar holds TAG_ZEILEN rows, in a low panel only as many as show without scrolling. Which chips that are is tagsSichtbar's
+  // business; this measures, hides and counts. Once per redraw and per change of the panel's size. Without a width (panel not shown)
+  // nothing is touched: the size watcher calls again when it shows.
+  kuerzeTags() {
+    this.passeTagsEin();
+    this.tagBreite = this.wurzel.clientWidth;
+    this.tagHoehe = this.wurzel.clientHeight;
+  }
+  passeTagsEin() {
+    const leiste = this.wurzel.querySelector?.('.preset-tagleiste');
+    const kasten = leiste?.querySelector('.preset-tagkasten');
+    const taste = leiste?.querySelector('[data-preset-aktion="tags-mehr"]');
+    if (!kasten || !taste) return;
+    const chips = [...leiste.querySelectorAll('[data-preset-tag]')];
+    for (const c of chips) c.hidden = false;
+    taste.hidden = false;
+    kasten.style.maxHeight = '';
+    const breite = leiste.clientWidth;
+    if (!breite) return;
+    const offen = this.z.merker.tagsOffen;
+    taste.innerHTML = tagTasteHtml(false, chips.length);   // measured at its widest
+    const stil = globalThis.getComputedStyle?.(leiste);
+    const luecke = parseFloat(stil?.columnGap) || 4;
+    const hoehe = this.wurzel.clientHeight, zeile = chips[0]?.getBoundingClientRect().height;
+    // room between the top of the bar and the lower edge of the panel, with the panel not scrolled
+    const platz = hoehe && leiste.getBoundingClientRect().top - this.wurzel.getBoundingClientRect().top - this.wurzel.clientTop + this.wurzel.scrollTop;
+    const zeilen = hoehe && zeile ? Math.max(1, Math.min(TAG_ZEILEN, Math.floor((hoehe - platz + luecke) / (zeile + luecke)))) : TAG_ZEILEN;
+    const masse = { breite, zeilen, taste: taste.getBoundingClientRect().width, luecke };
+    const an = tagsSichtbar(chips.map((c) => ({ breite: c.getBoundingClientRect().width, zaehlt: Number(c.dataset.presetN) > 0, fest: c.classList.contains('an') })), masse);
+    const weg = an.filter((x) => !x).length;
+    taste.hidden = weg === 0;
+    taste.innerHTML = tagTasteHtml(offen, weg);
+    if (!offen) { chips.forEach((c, i) => { c.hidden = !an[i]; }); return; }
+    // unfolded: the box and the key together are never higher than the panel
+    const grenze = hoehe - taste.getBoundingClientRect().height - luecke - 2 * RING;
+    if (hoehe && grenze < kasten.getBoundingClientRect().height) kasten.style.maxHeight = `${grenze}px`;
+    this.stelleTagKasten(kasten);
+  }
+  // The new chip box stands where the old one stood, as long as the words are ordered as before; after a search or another filter it starts at
+  // the top, where the matching ones are. A tag chosen since then, and one that was in sight, is in sight again.
+  stelleTagKasten(kasten) {
+    const alt = this.z.merker.tagsStand;
+    const stand = alt && alt.filter === this.tagFilter ? alt : null;
+    if (stand) kasten.scrollTop = stand.oben;
+    const an = kasten.querySelector('.an');
+    if (!an || (stand && stand.wahl === an.dataset.presetTag && !stand.imBlick)) return;
+    const k = kasten.getBoundingClientRect(), c = an.getBoundingClientRect();
+    if (c.top < k.top + RING) kasten.scrollTop -= k.top + RING - c.top;
+    else if (c.bottom > k.bottom - RING) kasten.scrollTop += c.bottom - k.bottom + RING;
+  }
+  // In a panel too low for bar and search together, unfolding scrolls the panel down far enough for the key that folds it again;
+  // folding takes that scroll back, so search and filters show again
+  zeigeTagTaste() {
+    if (!this.z.merker.tagsOffen) {
+      if (this.panelVorTags !== undefined) this.wurzel.scrollTop = Math.min(this.wurzel.scrollTop, this.panelVorTags);
+      this.panelVorTags = undefined;
+      return;
+    }
+    const leiste = this.wurzel.querySelector?.('.preset-tagleiste');
+    const taste = leiste?.querySelector('[data-preset-aktion="tags-mehr"]');
+    if (!taste || !this.wurzel.clientHeight) return;
+    const rand = this.wurzel.getBoundingClientRect();
+    const zuTief = taste.getBoundingClientRect().bottom - rand.bottom;
+    if (zuTief <= 0) return;
+    this.panelVorTags = this.wurzel.scrollTop;
+    this.wurzel.scrollTop += Math.min(zuTief + RING, leiste.getBoundingClientRect().top - rand.top - RING);
+  }
+  // A redraw replaces the keys of the bar; after a key press the focus goes to the first of these that shows
+  fokusAuf(finde) {
+    const leiste = this.wurzel.querySelector?.('.preset-tagleiste');
+    const ziel = (leiste && finde(leiste).find((e) => e && !e.hidden)) || this.wurzel.querySelector?.('[data-preset-feld="q"]');
+    ziel?.focus?.();
+  }
   // 1.16 rest U7: what the panel shows of the host (draggable rows, the save targets of the open project)
   signatur() { const g = this.z.filter.geraet; return JSON.stringify([this.host.ziehbar(), g ? this.host.ziele(g) : null]); }
   // The open project or the view changed: draw again only when that changes what the panel shows (a redraw would take the focus from the form)
@@ -442,7 +598,7 @@ export class PresetPanel {
     await this.lade();
     if (this.z.gewaehlt) await this.waehle(this.z.gewaehlt);   // lade() drops a selection the list does not hold
     if (this.z.speichernFalten) this.z.speichernOffen = false;   // the form folds again once the preset is saved
-    this.melde(`Saved ${name.trim()}`);
+    this.melde(speicherText(name.trim(), r.j));
     return r.j;
   }
 
@@ -453,6 +609,7 @@ export class PresetPanel {
     const r = await this.host.senden(presetPfad(id, '/umbenennen'), { name });
     if (r.code !== 200) return this.melde(`Not renamed: ${fehlerText(r)}`, true);
     if (this.z.gewaehlt === id) this.z.gewaehlt = presetId(r.j);
+    await this.host.umbenannt(registerId(id), registerId(presetId(r.j)));
     this.host.geaendert();
     await this.lade();
     this.melde(`Renamed to ${name.trim()}`);
@@ -492,7 +649,20 @@ export class PresetPanel {
       case 'anwenden': return this.anwenden(id);
       case 'umbenennen': return this.umbenennen(id);
       case 'loeschen': return this.loesche(id);
-      case 'tag': this.setzeFilter({ tag: this.z.filter.tag === b.dataset.presetTag ? '' : b.dataset.presetTag }); return null;
+      case 'tag': {
+        const tag = b.dataset.presetTag;
+        this.setzeFilter({ tag: this.z.filter.tag === tag ? '' : tag });
+        // the pressed tag; folded away after letting it go, the key it went behind
+        if (ev.detail === 0) this.fokusAuf((l) => [[...l.querySelectorAll('[data-preset-tag]')].find((c) => c.dataset.presetTag === tag), l.querySelector('[data-preset-aktion="tags-mehr"]')]);
+        return null;
+      }
+      case 'tags-mehr':
+        this.z.merker.tagsOffen = !this.z.merker.tagsOffen;
+        this.zeige();
+        this.z.merker.tagsStand = null;   // the next unfolding starts at the top, with the chosen tag brought into sight
+        this.zeigeTagTaste();
+        if (ev.detail === 0) this.fokusAuf((l) => [l.querySelector('[data-preset-aktion="tags-mehr"]')]);
+        return null;
       case 'graph-wahl': this.waehleGraphPicker(b); return null;
       case 'speichern': return this.speichereAusFeldern();
       case 'speichern-auf': this.z.speichernOffen = true; this.zeige(); return null;
@@ -534,6 +704,13 @@ export class PresetPanel {
     if (this.gebunden) return this;
     this.gebunden = true;
     for (const art of ['click', 'input', 'change', 'keydown', 'dragstart']) this.wurzel.addEventListener(art, (ev) => { this.ereignis(art, ev); });
+    this.wurzel.addEventListener('scroll', (ev) => { if (ev.target?.classList?.contains('preset-tagkasten')) this.merkeTagStand(); }, true);   // scroll does not bubble
+    // the rows of the tag bar depend on the size of the panel: fit again when it changes, and when a folded section or a hidden tab shows
+    if (typeof globalThis.ResizeObserver === 'function') {
+      new globalThis.ResizeObserver(() => globalThis.requestAnimationFrame(() => {
+        if (this.wurzel.clientWidth !== this.tagBreite || this.wurzel.clientHeight !== this.tagHoehe) this.kuerzeTags();
+      })).observe(this.wurzel);
+    }
     return this;
   }
 }
@@ -544,7 +721,7 @@ export class PresetPanel {
 export function hostWechsel(dj, prod, aktiv) {
   const gilt = () => !!aktiv() && !!prod();
   const wahl = (name) => (...a) => (gilt() && prod()[name] ? prod()[name](...a) : dj[name]?.(...a));
-  return { ...dj, ziehbar: () => gilt() && !!prod().ziehbar?.(), ziele: (g) => (gilt() ? (prod().ziele?.(g) ?? null) : null),
+  return { ...dj, ziehbar: () => gilt() && !!prod().ziehbar?.(), ziele: (g) => (gilt() ? (prod().ziele?.(g) ?? null) : (dj.ziele?.(g) ?? null)),
     aktuell: wahl('aktuell'), kannAnwenden: wahl('kannAnwenden'), anwenden: wahl('anwenden'),
     // U7 review R1: a store change concerns both places (the origin marks of PRODUCTION follow a change made in the DJ view too)
     geaendert: () => { dj.geaendert?.(); prod()?.geaendert?.(); } };
@@ -560,8 +737,11 @@ export function bauePresetPanel(wurzel, host) {
 // ---- A8: the kern mix tools as a second kind of device (GET /presets/geraete: herkunft 'kern', kanalArten, pfad per parameter) ----------
 // Applying one = one POST /regler per field on the chosen channel, like the compressor above. Switches are stored as true/false and
 // sent as 1/0. A channel kind the device does not have (Gate on a bus, Multiband on a source) is refused, never sent.
-export const kanalArtVon = (kanal) => (/^(deck\/[1-4]|erz\/([1-7]|9|10)|pad\/[12])$/.test(kanal) ? 'quelle' : /^bus\/[1-4]$/.test(kanal) ? 'bus' : null);
-const ARTEN_TEXT = { quelle: 'source channels (deck, erz, pad)', bus: 'buses' };
+const SOUND_STREAMS = pultStreamNumbers.filter((n) => ['kit', 'instrument', 'production', 'bk'].includes(pultStreamKind[String(n)]));   // every stream that sounds through a source channel
+const QUELLE_KANAL = new RegExp(String.raw`^(${entityAlternation('player')}|erz\/(?:${SOUND_STREAMS.join('|')})|${entityAlternation('place')})$`);
+const BUS_KANAL = new RegExp(String.raw`^${entityAlternation('bus')}$`);
+export const kanalArtVon = (kanal) => (QUELLE_KANAL.test(kanal) ? 'quelle' : BUS_KANAL.test(kanal) ? 'bus' : null);
+const ARTEN_TEXT = { quelle: 'source channels (places, loop player, streams)', bus: 'buses' };
 export const istKernGeraet = (g) => g?.herkunft === 'kern';
 export function kernGeraetAnfragen(g, werte, kanal) {
   if (!istKernGeraet(g)) return { anfragen: [], uebrig: Object.keys(werte ?? {}), fehler: `${g?.titel ?? 'this device'} is a plugin device; the channel strip does not carry it` };

@@ -3,6 +3,8 @@ import {
   type Rack, type Return, SZENEN_ZEILEN, type SessionSzene, type Spur, type Take, type Zelle, gliedMakroParam, glieder, insertParamIndex,
   insertWertNamen, istGliedZiel, istHalten, istInsertZiel,
 } from './model_types.ts';
+import type { PlaceNumber } from './model_types.ts';
+import { pultPadPlaces, pultDeckPlaces } from '../../contract/pult.ts';
 
 // --- IDs ------------------------------------------------------------------------------------------------------------
 const ZIFFERN = /^\d+$/;
@@ -127,30 +129,35 @@ function alleZellenIds(p: Projekt): string[] {
     ...(s.mzellen ?? []).flatMap((z) => (z ? [z.id] : [])),   // groove machine MIDI cells share the cell id space
   ]);
 }
-// The loop deck group of a place (1 = deck A, 2 = deck B): the top group whose `loopdeck.platz` is `platz`
-export function loopDeckGruppe(p: Projekt, platz: 1 | 2): Gruppe | null {
-  return (p.gruppen ?? []).find((g) => g.loopdeck?.platz === platz && !g.ausgang) ?? null;
-}
 // The place (container 1..4 = A..D) a top group sits in; null = parked (a live top group no place holds) or no live project
-export function platzVonGruppe(p: Projekt, gruppeId: string): 1 | 2 | 3 | 4 | null {
+export function platzVonGruppe(p: Projekt, gruppeId: string): PlaceNumber | null {
   const i = (p.plaetze ?? []).findIndex((x) => 'gruppe' in x && x.gruppe === gruppeId);
-  return i < 0 ? null : (i + 1) as 1 | 2 | 3 | 4;
+  return i < 0 ? null : (i + 1) as PlaceNumber;
 }
-// The first place a new group may take without displacing anything: a `leer` or `track` place, scanning 3, 4, 1, 2 (the old defaults first); null = none free
-export function ersterFreierPlatz(p: Projekt): 1 | 2 | 3 | 4 | null {
-  for (const n of [3, 4, 1, 2] as const) { const t = p.plaetze?.[n - 1]?.typ; if (t === 'leer' || t === 'track') return n; }
+// The first place a new group may take without displacing anything: a `leer` or `track` place, scanning the pad places,
+// then the deck places (the old module slots first: 3, 4, 1, 2 today); null = none free
+export function ersterFreierPlatz(p: Projekt): PlaceNumber | null {
+  for (const n of [...pultPadPlaces, ...pultDeckPlaces]) { const t = p.plaetze?.[n - 1]?.typ; if (t === 'leer' || t === 'track') return n; }
   return null;
 }
 // The strudel group of the project (placed or parked), if any
 export const strudelGruppe = (p: Projekt): Gruppe | null => (p.gruppen ?? []).find((g) => g.strudel !== undefined && !g.ausgang) ?? null;
 // The strom track that reads stream `strom`, if any
 export const stromSpur = (p: Projekt, strom: number): Spur | null => p.spuren.find((s) => s.art === 'strom' && s.strom === strom) ?? null;
-// Live top groups that hold a deck, a machine, a module or the strudel marker but sit in no place (parked: silent, nothing deleted)
+// Live top groups that hold a SEQ deck, a machine, a module or the strudel marker but sit in no place (parked: silent, nothing deleted).
+// The loop player is never parked: it sits in its fixed place.
 export function geparkteGruppen(p: Projekt): Gruppe[] {
   if (p.live !== true) return [];
-  return (p.gruppen ?? []).filter((g) => !g.ausgang && (g.seq || g.loopdeck || g.modul || g.strudel || g.maschine) && platzVonGruppe(p, g.id) === null);
+  return (p.gruppen ?? []).filter((g) => !g.ausgang && (g.seq || g.modul || g.strudel || g.maschine) && platzVonGruppe(p, g.id) === null);
 }
-// The 4 tracks of a loop deck group in member order (the order of the track list)
+/** The HALL or DELAY return of the loop player (`g` its group) for track `s`: the one the track already sends into, else the first of the kind
+ *  (the player can hold two of a kind). */
+export function loopRueckgang(p: Projekt, g: Gruppe | null | undefined, s: Spur | null | undefined, art: 'hall' | 'delay'): Return | undefined {
+  if (!g?.loopdeck) return undefined;
+  const eigene = (p.returns ?? []).filter((r) => r.loopdeck?.art === art && r.gruppe === g.id);
+  return eigene.find((r) => s?.sends?.some((x) => x.id === r.id)) ?? eigene[0];
+}
+// The tracks of the loop player in member order (the order of the track list)
 export function loopDeckSpuren(p: Projekt, g: Gruppe): Spur[] {
   return p.spuren.filter((s) => s.ausgang?.id === g.id);
 }
@@ -256,6 +263,6 @@ export function sessionSzenen(p: Projekt | undefined): SessionSzene[] {
   return p?.session?.szenen ?? Array.from({ length: SZENEN_ZEILEN }, (_, i) => standardSzene(i + 1));
 }
 // the global launch grid: the stored one, else 'takt'
-// Without a session block the grid is the one the loop decks already launch on (a project from before the session view), else takt.
+// Without a session block the grid is the one the loop player launches on, else takt.
 export const sessionRaster = (p: Projekt): LoopRaster =>
-  p.session?.raster ?? loopDeckGruppe(p, 1)?.loopdeck?.raster ?? loopDeckGruppe(p, 2)?.loopdeck?.raster ?? 'takt';
+  p.session?.raster ?? (p.gruppen ?? []).find((g) => g.id === p.loopplayer)?.loopdeck?.raster ?? 'takt';

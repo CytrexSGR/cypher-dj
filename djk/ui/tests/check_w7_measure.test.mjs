@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_SPUREN } from '../project/model.ts';
-import { PAN_MITTE_DB, mergeRegler } from '../project/merge.ts';
+import { mergeRegler } from '../project/merge.ts';
 import { neuesProjekt } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { nullDifferenz, nullOk, NULL_TOR_DB, pegelVerhaeltnisDb, versatz, anfangUndRest, reglerSolo, standSchluessel } from '../check/w7_measure.mjs';
@@ -34,8 +34,8 @@ test('negative control: one sample shifted noise is above -90, and versatz() fin
   assert.equal(versatz(a, Float32Array.from(a), { maxLag: 8 }), 0, 'negative control: no shift');
 });
 
-test('negative control: pan compensation missing (-3.0103 dB) is above -90; the level ratio shows -3.01 dB', () => {
-  const a = sinus(), g = 10 ** (-PAN_MITTE_DB / 20);
+test('negative control: a level error of -3.0103 dB is above -90; the level ratio shows -3.01 dB', () => {
+  const a = sinus(), g = Math.SQRT1_2;
   const b = a.map((x) => x * g);
   assert.ok(!nullOk(nullDifferenz(a, b)));
   assert.ok(Math.abs(pegelVerhaeltnisDb(a, b) + 3.0103) < 1e-3);

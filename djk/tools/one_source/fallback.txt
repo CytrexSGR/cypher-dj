@@ -1,0 +1,3 @@
+# one-source fence, product set of area fallback (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB <family> TAB <matched text> TAB <tag>; tags open:<section of djk/contract/pult.json>, phase3:<fence>, not-a-count:<reason>
+# A removed site removes its line in the same commit (python3 djk/tools/one_source_check.py --prune --area fallback); a new site gets no line.

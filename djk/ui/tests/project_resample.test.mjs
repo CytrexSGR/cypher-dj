@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fuehreListeAus } from '../project/commands.ts';
 import { neuesProjekt, sucheSpur, MAX_SPUREN } from '../project/model.ts';
-import { PAN_MITTE_DB } from '../project/merge.ts';
 import { resamplePlan, baueResampleProjekt, ResampleFehler, RESAMPLE_MAX_BEATS } from '../project/resample.ts';
 
 const SHA = 'd'.repeat(64);
@@ -50,7 +49,7 @@ test('6.2 plan refusals (error cases): unknown strip, bad arguments, range of 25
   assert.equal(grund(() => resamplePlan(voll, { strang_id: 's1' }, VORGABE)), 'merge_keine_spur_frei');
 });
 
-test('6.3 new state: track "<source> (resampled)" with one clip, gain PAN_MITTE_DB, output master, below the source for a track, at the end otherwise', () => {
+test('6.3 new state: track "<source> (resampled)" with one clip at 0 dB (pre and post tap alike), output master, below the source for a track, at the end otherwise', () => {
   const p = projekt();
   const datei = { sha256: SHA, pfad: '/p/resample/resample-7.wav' };
   const bau = (id, d = {}) => baueResampleProjekt(p, resamplePlan(p, { strang_id: id, ...d }, VORGABE), datei, 'andreas');
@@ -59,7 +58,9 @@ test('6.3 new state: track "<source> (resampled)" with one clip, gain PAN_MITTE_
   const neu = sucheSpur(t.projekt, t.spurId);
   assert.equal(neu.ausgang, undefined, 'output master');
   assert.equal(neu.clips.length, 1);
-  assert.deepEqual([neu.clips[0].start_beat, neu.clips[0].laenge_beats, neu.clips[0].gain_db, neu.clips[0].quelle.sha256], [2, 8, PAN_MITTE_DB, SHA]);
+  assert.deepEqual([neu.clips[0].start_beat, neu.clips[0].laenge_beats, neu.clips[0].gain_db, neu.clips[0].quelle.sha256], [2, 8, 0, SHA]);
+  // the pre tap is taken in front of chain, fader and pan: any gain on its clip would make it louder than the source
+  assert.equal(sucheSpur(bau('s1', { punkt: 'pre' }).projekt, t.spurId).clips[0].gain_db, 0);
   assert.deepEqual(sucheSpur(t.projekt, 's1'), sucheSpur(p, 's1'), 'the source is unchanged');
   assert.deepEqual(p.spuren.map((s) => s.name), ['Kick', 'Bass', 'Lead'], 'the input project is untouched');
   for (const id of ['g1', 'r1', 'master']) {

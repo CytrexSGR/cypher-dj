@@ -1,6 +1,6 @@
-// Loop deck drag and drop (plan loop deck P4). Two kinds of drag end on a cell:
+// Loop player drag and drop (plan loop deck P4). Two kinds of drag end on a cell:
 //   a library row or module entry   dataTransfer `application/x-djk-loopquelle`, JSON of the `quelle` ({ sha } | { loop } | { modul, stem? } ...)
-//   a filled cell of any loop deck  dataTransfer `application/x-djk-loopzelle`, JSON { deck, spur, zelle }
+//   a filled cell of the player    dataTransfer `application/x-djk-loopzelle`, JSON { track, zelle }
 // This module only reads and writes the transfer; what a drop does is the caller's (view.js posts the routes).
 export const TYP_QUELLE = 'application/x-djk-loopquelle';
 export const TYP_ZELLE = 'application/x-djk-loopzelle';
@@ -19,16 +19,16 @@ export function quelleZiehbar(knoten, quelle) {
 }
 /** Writes the transfer of a cell drag. */
 export function schreibeZelle(e, koord) {
-  e.dataTransfer?.setData(TYP_ZELLE, JSON.stringify({ deck: koord.deck, spur: koord.spur, zelle: koord.zelle }));
+  e.dataTransfer?.setData(TYP_ZELLE, JSON.stringify({ track: koord.track, zelle: koord.zelle }));
   if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
 }
-/** What a drop carries: { art: 'quelle', quelle } | { art: 'zelle', von: { deck, spur, zelle } } | null (something else, or malformed). */
+/** What a drop carries: { art: 'quelle', quelle } | { art: 'zelle', von: { track, zelle } } | null (something else, or malformed). */
 export function leseAblage(e) {
   const dt = e?.dataTransfer;
   if (!dt) return null;
   try {
     const z = dt.getData(TYP_ZELLE);
-    if (z) { const v = JSON.parse(z); return ganz(v?.deck) && ganz(v?.spur) && ganz(v?.zelle) ? { art: 'zelle', von: { deck: v.deck, spur: v.spur, zelle: v.zelle } } : null; }
+    if (z) { const v = JSON.parse(z); return ganz(v?.track) && ganz(v?.zelle) ? { art: 'zelle', von: { track: v.track, zelle: v.zelle } } : null; }
     const q = dt.getData(TYP_QUELLE);
     if (q) { const v = JSON.parse(q); return v && typeof v === 'object' && !Array.isArray(v) ? { art: 'quelle', quelle: v } : null; }
   } catch { /* not ours */ }

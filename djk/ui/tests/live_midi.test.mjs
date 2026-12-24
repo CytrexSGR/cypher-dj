@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { neuesProjekt, pruefeProjekt, MAX_BK_SPUREN } from '../project/model.ts';
+import { pruefeProjekt, MAX_BK_SPUREN } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { baueModul, baueNeuePfade, modulAmPlatz, NEU_INSTRUMENT } from '../project/live.ts';
 import { pythonMidiLauf } from '../areas/live/midi.ts';
 import { rmsDbVonWav, pegelVersatz } from '../areas/live/level.ts';
@@ -20,7 +21,7 @@ const HASH = 'c'.repeat(64), D = (n) => ({ sha256: n.repeat(64), pfad: `/x/${n}.
 const herkunft = (extra = {}) => ({ quelle_sha256: HASH, titel: 'Song', kuenstler: 'Art', fassung: '1', basis_bpm: 120, von_beat: 4, laenge_beats: 16, bpm: 120,
   tonart: '8A', datum: '2026-11-12', ...extra });
 const LOOP = { ...D('e'), beats: 16, frames: 16 * 24000 };
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }]; return p; };
+const live = () => livePlayer();
 const vier = () => ({ drums: D('1'), bass: D('2'), other: D('3'), vocals: D('4') });
 const KICK = [{ beat: 0, laenge: 0.25, ton: 36, vel: 100 }, { beat: 2, laenge: 0.25, ton: 39, vel: 90 }, { beat: 13, laenge: 0.25, ton: 42, vel: 80 }, { beat: 15.5, laenge: 0.5, ton: 42, vel: 70 }];
 const BASS = [{ beat: 0, laenge: 1, ton: 36, vel: 100 }, { beat: 8, laenge: 2, ton: 41, vel: 90 }];

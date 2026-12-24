@@ -83,7 +83,7 @@ export function baueBearbeiter({ platz, sende, projekt, stand, beiAenderung }) {
   function schreibe(nr, slot, neu, o = {}) {
     const s = zustand(nr), k = vKey(nr, slot);
     const alt = o.alt !== undefined ? o.alt : zelle(nr, slot);
-    const e = o.verlauf === false ? null : verlauf.merke(k, alt ?? null);
+    const e = o.verlauf === false ? null : verlauf.merke(k, alt ?? null, neu);
     if (e) {
       s.ausstehend.add({ k, e });
       const i = reihe.findIndex((x) => x.nr === nr && x.slot === slot);

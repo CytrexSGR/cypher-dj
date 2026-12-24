@@ -1,6 +1,7 @@
 #include <cypherdj/dsp/channel_strip.h>
 
 #include <algorithm>
+#include <array>
 
 #include <cypherdj/dsp/denormal.h>
 
@@ -13,7 +14,22 @@ namespace cypherdj::dsp {
 namespace {
 constexpr Regler kEq[3] = {Regler::eq_tief, Regler::eq_mitte, Regler::eq_hoch};
 constexpr Regler kKill[3] = {Regler::kill_tief, Regler::kill_mitte, Regler::kill_hoch};
-constexpr Regler kSend[kAnzahlSends] = {Regler::send_1, Regler::send_2, Regler::send_3, Regler::send_4};
+// One source, initial values: send s (0-based) is the regler send_1 + s. Built, not listed, so a larger kAnzahlSends cannot leave a
+// slot at Regler(0) (trim); the check below makes kAnzahlSends and the send entries of controls.h move together.
+constexpr std::array<Regler, kAnzahlSends> make_send_reglers() noexcept {
+    std::array<Regler, kAnzahlSends> a{};
+    for (int s = 0; s < kAnzahlSends; ++s) a[s] = static_cast<Regler>(static_cast<int>(Regler::send_1) + s);
+    return a;
+}
+constexpr bool sends_are_send_reglers() noexcept {
+    for (int s = 0; s < kAnzahlSends; ++s) {
+        const int i = static_cast<int>(Regler::send_1) + s;
+        if (i >= kAnzahlRegler || !kReglerInfo[i].pfad.starts_with("send/")) return false;
+    }
+    return true;
+}
+static_assert(sends_are_send_reglers(), "channel_strip.h kAnzahlSends: one regler send_1..send_N per send, consecutive in controls.h (kReglerInfo send/<n>)");
+constexpr std::array<Regler, kAnzahlSends> kSend = make_send_reglers();
 // Decay floor of the filter states. FTZ/DAZ does not make the double recursions of the biquads and SVFs decay to zero: they
 // stay on a floor near the smallest normal double (measured with an LR8 impulse response under FTZ/DAZ: the stage states stay at
 // 2e-308 to 7e-308 for good, also after 3 million samples). Exactly zero

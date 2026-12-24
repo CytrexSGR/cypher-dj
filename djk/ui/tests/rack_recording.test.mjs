@@ -210,6 +210,17 @@ test('(13) the hook feeds the recorder: /uhr and /e/pad of the core', async () =
   assert.equal(r.stand(1).offen, 0);
 });
 
+test('S2: a click on a pad of the page enters the take with the clock of now, without the device offset, and only while armed', async () => {
+  const { r, w, uhr } = bau({ latenz: { rate: 48000, bpm: 120, vorhalt_samples: 0, versatz_samples: 24000 } });   // 24000 samples = one beat of device offset
+  uhr(0);
+  assert.equal(r.klick(1, 36, 100), false, 'not armed: nothing');
+  await r.schalte(1, true, { takte: 1, raster: '1/16' });
+  w.ms += 500;   // the clock ran one beat on since the last /uhr
+  assert.equal(r.klick(1, 36, 100), true);
+  uhr(3.2); await r.ruhe();
+  assert.deepEqual(schritte(w.text, 36), [4], 'beat 1: the device offset does not apply to a mouse click');
+});
+
 async function mitServer(t, o = {}) {
   const b = bau(o), quelle = { v: 'andreas' }, ki = { v: false };
   const ctx = { log: (z) => b.w.log.push(z), quelle: () => quelle.v, kiGestoppt: () => ki.v };

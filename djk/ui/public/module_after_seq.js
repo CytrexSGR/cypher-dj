@@ -1,8 +1,9 @@
 // Workbench module -> SEQ deck (page side): the readable line of a load, the load itself (POST /seq/modul) and the way from the Workbench (open LIVE, load,
 // the DJ view). Pure parts and calls with an injected holeJson, so they run in node tests; the two entries (werkbank/zu_seq.js, seq_view.js) bind them.
 import { oeffneLive } from './live_module.js';
+import { WAHL_PLAETZE } from './slots.js';
 
-export const PLAETZE = [1, 2, 3, 4];
+export const PLAETZE = WAHL_PLAETZE;   // the loop player place takes no SEQ deck
 const mehrzahl = (n, wort, viele = `${wort}s`) => `${n} ${n === 1 ? wort : viele}`;
 const grundVon = (j) => {
   const t = j?.text ?? j?.fehler ?? 'unknown';

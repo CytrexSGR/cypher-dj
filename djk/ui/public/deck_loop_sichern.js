@@ -12,7 +12,7 @@ const AUS_TITEL = 'Needs a running loop: set a loop on this deck first';
 
 /** The words for an answer of the page server. */
 export function sichernText(r) {
-  if (r?.status === 200 && r.j?.ok) return `Loop saved to the library as “${r.j.name}”`;
+  if (r?.status === 200 && r.j?.ok) return `Loop saved to the library as “${r.j.titel ?? r.j.name}”`;   // the name the LOOPS list shows
   const g = GRUND[r?.j?.fehler];
   return `Saving the loop failed: ${g ? g + (r.j.text ? `: ${r.j.text}` : '') : (r?.j?.text ?? r?.j?.fehler ?? 'page server unreachable')}`;
 }
@@ -42,6 +42,6 @@ export function zeigeSichern(tasten, loopLaeuft) {
   for (const b of tasten) {
     b.dataset.aus = loopLaeuft ? '0' : '1';
     b.disabled = !loopLaeuft;
-    b.title = loopLaeuft ? 'Save the running loop into the loop library (EXPORT puts it into a loop deck cell instead)' : AUS_TITEL;
+    b.title = loopLaeuft ? 'Save the running loop into the loop library (EXPORT puts it into a loop player cell instead)' : AUS_TITEL;
   }
 }

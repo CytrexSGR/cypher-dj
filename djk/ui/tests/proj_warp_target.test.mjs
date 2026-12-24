@@ -106,7 +106,7 @@ test('the switch survives a marker edit and a split (the warp is copied with its
 const FRAMES = 4 * SR;
 const hash = (x) => crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 function uebersicht(w, transienten) {
-  const p = kopie(specProjekt()); p.format = 'cypherdj-projekt/2';
+  const p = kopie(specProjekt());
   Object.assign(p.spuren[0].clips[0], { laenge_beats: 8, warp: w });
   return uebersetze(p, { nr: 1, audioOrdner: '/arbeit/arr/audio', frames: (sha) => (sha === SHA_A ? FRAMES : null), transienten });
 }
@@ -145,7 +145,7 @@ test('B: the markers of the translation sit on the hits, the beats stay; the sto
 });
 test('B without transients (not found or no source list): the markers stay as stored and the note says so', () => {
   const hinweise = [];
-  const p = kopie(specProjekt()); p.format = 'cypherdj-projekt/2';
+  const p = kopie(specProjekt());
   Object.assign(p.spuren[0].clips[0], { laenge_beats: 8, warp: warp({ marker: karte(), ziel: 'anschlag' }) });
   const w = uebersetze(p, { nr: 1, audioOrdner: '/a', frames: () => FRAMES, hinweise });
   assert.ok(Math.abs(w.spuren[0].clips[0].warp.w[1][1] - 0.51 * SR) < 1e-6);

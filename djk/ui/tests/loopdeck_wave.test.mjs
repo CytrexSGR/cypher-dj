@@ -17,22 +17,19 @@ test('laden creates the live container and the deck itself; /welle?sha= serves t
   const katalog = baueKatalog(path.join(loops, '..', `kat-${path.basename(loops)}`), []);
   t.after(() => fs.rmSync(path.join(loops, '..', `kat-${path.basename(loops)}`), { recursive: true, force: true }));
   const { url } = await stapel(t, { loops, katalog });
-  assert.equal((await ruf(url, 'GET', '/loopdeck/stand')).j.decks['1'], null, 'no container yet');
-  const a = await ruf(url, 'POST', '/loopdeck/laden', { deck: 1, quelle: { loop: 'groove' } });
+  assert.equal((await ruf(url, 'GET', '/loopdeck/stand')).j.player, null, 'no container yet');
+  const a = await ruf(url, 'POST', '/loopdeck/laden', { haelfte: 1, quelle: { loop: 'groove' } });
   assert.equal(a.code, 200, JSON.stringify(a.j));
-  assert.deepEqual([a.j.ok, a.j.spur, a.j.zelle], [true, 1, 1]);
+  assert.deepEqual([a.j.ok, a.j.track, a.j.zelle], [true, 1, 1]);
   const akt = (await ruf(url, 'GET', '/proj/aktuell')).j;
   assert.equal(akt.projekt.live, true, 'the live container was created and opened');
   const stand = (await ruf(url, 'GET', '/loopdeck/stand')).j;
-  const zelle = stand.decks['1'].spuren[0].zellen[0];
+  const zelle = stand.player.tracks[0].zellen[0];
   assert.equal(zelle.name, 'groove');
   const w = await fetch(`${url}/welle?sha=${zelle.sha256}`);
   assert.equal(w.status, 200, `waveform of a cell: ${w.status} ${await w.clone().text().catch(() => '')}`);
   assert.ok((await w.arrayBuffer()).byteLength > 0);
   assert.equal((await fetch(`${url}/welle?sha=${'d'.repeat(64)}`)).status, 404, 'a sha that neither the catalogue nor the project knows');
-  // neu is idempotent on the real server too
-  const n = await ruf(url, 'POST', '/loopdeck/neu', { deck: 1 });
-  assert.deepEqual([n.code, n.j.gruppe_id], [200, stand.decks['1'].gruppe_id]);
 });
 
 // ---- review fixes: the {sha} source takes one-shots too; a start does not wait for a pending receipt --------------------------------------------
@@ -55,21 +52,21 @@ test('{sha}: a catalogue one-shot loads as art einmal, a track is quelle_unbekan
     { n: 22, typ: 'oneshot', instrument: 'kick', schutz: 'ableton', dauer_s: 0.5, pfad: kick }]);
   const loops = path.join(dir, 'loops'); fs.mkdirSync(loops);
   const { url } = await stapel(t, { loops, katalog });
-  const a = await ruf(url, 'POST', '/loopdeck/laden', { deck: 1, quelle: { sha: ksha(21) } });
+  const a = await ruf(url, 'POST', '/loopdeck/laden', { haelfte: 1, quelle: { sha:ksha(21) } });
   assert.equal(a.code, 200, JSON.stringify(a.j));
   const stand = async () => (await ruf(url, 'GET', '/loopdeck/stand')).j;
-  const z = (await stand()).decks['1'].spuren[0].zellen[0];
+  const z = (await stand()).player.tracks[0].zellen[0];
   assert.deepEqual([z.name, z.art, z.sha256, 'beats' in z, 'bpm' in z], ['Kick 01', 'einmal', ksha(21), false, false]);
   assert.match(z.pfad_hinweis, /^loops\/\d+-L1-Kick-01\.wav$/);
-  const t1 = await ruf(url, 'POST', '/loopdeck/laden', { deck: 1, quelle: { sha: ksha(1) } });
+  const t1 = await ruf(url, 'POST', '/loopdeck/laden', { haelfte: 1, quelle: { sha:ksha(1) } });
   assert.deepEqual([t1.code, t1.j.grund], [409, 'quelle_unbekannt']);
-  assert.equal((await ruf(url, 'POST', '/loopdeck/laden', { deck: 1, quelle: { sha: ksha(22) } })).j.grund, 'quelle_unbekannt', 'protected: only for Live');
+  assert.equal((await ruf(url, 'POST', '/loopdeck/laden', { haelfte: 1, quelle: { sha:ksha(22) } })).j.grund, 'quelle_unbekannt', 'protected: only for Live');
   // the cell is decoded for the core in the background; before that a start is zelle_laedt
-  for (let i = 0; i < 250 && (await stand()).decks['1'].spuren[0].zellen[0].frames === null; i++) await new Promise((r) => setTimeout(r, 20));
-  assert.ok((await stand()).decks['1'].spuren[0].zellen[0].frames > 0, 'decoded');
+  for (let i = 0; i < 250 && (await stand()).player.tracks[0].zellen[0].frames === null; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok((await stand()).player.tracks[0].zellen[0].frames > 0, 'decoded');
   for (let i = 0; i < 250 && (await stand()).beat === null; i++) await new Promise((r) => setTimeout(r, 20));
   const t0 = Date.now();
-  const s = await ruf(url, 'POST', '/loopdeck/start', { deck: 1, spur: 1, zelle: 1, raster: '4takte' });
+  const s = await ruf(url, 'POST', '/loopdeck/start', { track: 1, zelle: 1, raster: '4takte' });
   const ms = Date.now() - t0;
   assert.equal(s.code, 200, JSON.stringify(s.j));
   assert.equal(s.j.status, 1, 'accepted and pending: that is the answer');

@@ -18,7 +18,7 @@ export const VORGABE_CFG = {
   // (tests/config.test.mjs). arr_ordner "" heißt wie im Kern ~/.cache/cypherdj[-<i>]/arr (mock_core.mjs).
   hoerschein_pflicht: false, keylock: true, keylock_maschine: 'r3', arr_ordner: '', arr_budget_mib: 1024,
   // 1.15 mix tools (A1b, D8): 0 = the four channel limiters are not built; warp_faeden and graph_faeden were missing since 1.13 / Baukasten S3b
-  kanal_limiter_vorhalt_ms: 0.0, kanal_limiter_echtspitze: false, warp_faeden: 4, graph_faeden: 2,
+  kanal_limiter_vorhalt_ms: 0.0, kanal_limiter_echtspitze: false, warp_faeden: 4, graph_faeden: 'auto',   // "auto" or a number
   hall_faeden: 7, hall_cpus: '',   // mehrkern Task 5
   spur_pool: 'an',   // mehrkern slice 3.2 (Task 7 key, in the dummy since Task 8)
   stimme_eingang: 0, stimme_duck_db: -12.0, stimme_pegel_db: 0.0,   // voice channel (demo)

@@ -273,18 +273,12 @@
  "project/kits_einsammeln.ts": {
   "TS2339": 2
  },
- "project/live.ts": {
-  "TS2339": 2
- },
- "project/machine_channel_anlegen.ts": {
-  "TS2339": 1
- },
  "project/mix_union.ts": {
   "TS2339": 1
  },
  "project/model_ids.ts": {
   "TS2322": 1,
-  "TS2339": 2
+  "TS2339": 1
  },
  "project/model_modulator.ts": {
   "TS2339": 1

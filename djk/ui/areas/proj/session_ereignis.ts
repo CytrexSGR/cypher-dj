@@ -2,17 +2,29 @@ import fs from 'node:fs';
 import { GESTE_RUHE_MS } from './times.ts';
 import { aendere } from '../../project/history.ts';
 import { type Quelle, type Quittung, type ReglerErgebnis, quittungAbgelehnt, quittungOk } from './core_path.ts';
-import { alleRegler, istMixerRegler, reglerZuBefehl } from './mapping.ts';
+import { alleRegler, istMixerRegler, reglerZuBefehl, startValue } from './mapping.ts';
 import { wiedergabeDatei } from '../../project/playback.ts';
 import { istStromZeile } from '../../stream_alias.ts';
+import { resumePlaying } from './resume_playing.ts';
 import { type Offen, RUECKWEG_MS, reglerBefund } from './session_helpers.ts';
 import type { ProjSitzung } from './session.ts';
+import { entityAlternation, pultPlaces } from '../../../contract/pult.ts';
+
+export const PAD_REGLER = new RegExp(String.raw`^${entityAlternation('pad_place')}\/(fader|trim)$`);
 
 // --- Kern-Ereignisse (Haken ereignis, Spec 2.10) ---------------------------------------------------------------------
 export function ereignis(this: ProjSitzung, adresse: string, f: Record<string, unknown>): void {
   const vorherGeneration = this.lage.generation;
   this.aufAuto.raeume();                       // a deleted track does not stay armed
-  const { neustart } = this.lage.nimm(adresse, f);
+  const masterDelay = this.lage.masterDelay;
+  this.playMemory.take(adresse, f);
+  const { neustart, kalt } = this.lage.nimm(adresse, f);
+  // a core without a state knows nothing of what it was told: the next open sends every place again (nothing is loaded on its own)
+  if (kalt) { this.containerGesendet.fill(null); this.containerInputGesendet.fill(null); }
+  // audio inputs: the recording offset of an input place carries the delay of the master; another delay goes to the core again
+  if (this.lage.masterDelay !== masterDelay && this.offen?.projekt.plaetze?.some((p) => p.typ === 'input')) {
+    void this.inputsChanged().catch((e: unknown) => this.ctx.log({ typ: 'proj_inputs_fehler', fehler: (e as Error).message }));
+  }
   // 1.12 slice 3 (D6/D8): a new core generation clears the mirror (the new core overrides nothing); the first /k/willkommen since this server
   // started ends any override of a core that kept running (AK34, own start). A re-hello of the same generation changes nothing.
   if (adresse === '/e/ins_mess' || adresse === '/zustand/arr') this.hosts.ereignis(adresse, f);   // plan 1.11 task 7
@@ -21,7 +33,7 @@ export function ereignis(this: ProjSitzung, adresse: string, f: Record<string, u
   if (adresse === '/e/hand') this.reglerWeiter.ereignis(adresse, f);
   if (adresse === '/e/auto') this.nimmAuto(f);
   // a channel closed under a module at -200
-  const padRegler = adresse === '/e/regler' && /^pad\/[12]\/(fader|trim)$/.test(String(f.pfad));
+  const padRegler = adresse === '/e/regler' && PAD_REGLER.test(String(f.pfad));
   if (padRegler && this.liveFaderFaellig()) void this.liveModulFader().catch(() => undefined);
   if (neustart || (adresse === '/k/willkommen' && vorherGeneration !== null && Number(f.generation) !== vorherGeneration)) {
     this.uebersteuert.clear();
@@ -146,26 +158,35 @@ export function rueckwegSpeichern(this: ProjSitzung): void {
 export function nachNeustart(this: ProjSitzung): void {
   void this.seriell(async () => {
     for (const h of this.neustartHaken) try { h(); } catch (e) { this.ctx.log({ typ: 'proj_neustart_haken_fehler', fehler: (e as Error).message }); }
+    const generation = this.playMemory.current, transportWas = this.transportQuelle;
     const o = this.offen;
-    if (!o) return;
+    if (!o) { this.playMemory.claim(generation); return; }
     this.leereVorhoeren(o);                      // 1.14: the new core plays the main lane; wiedergabe_rev already holds every comp made during an audition
     const nr = o.projekt.wiedergabe_rev;
     const wiedergabe: Record<string, unknown> = !o.merk.laden && !o.merk.stifte && nr > 0 && fs.existsSync(wiedergabeDatei(this.arbeitsordner, nr))
       ? { nr, quittung: await this.kern.laden(nr, 'andreas') } : await this.ladeWiedergabe('andreas');
     if (typeof wiedergabe.nr === 'number' && quittungOk(wiedergabe.quittung as Quittung)) { o.merk.laden = false; o.merk.loop = false; }
     this.transportQuelle = null;
-    this.containerGesendet = [null, null, null, null];   // the new core knows nothing of what it was told
+    this.containerGesendet = Array.from({ length: pultPlaces }, () => null);   // the new core knows nothing of what it was told
+    this.containerInputGesendet = Array.from({ length: pultPlaces }, () => null);
     const containerNein = o.projekt.live ? await this.sendeContainer(o.projekt, 'beide', 'andreas', true) : [];   // all four again, like the graphs
+    await this.waitForReplay();   // the rows the new core took over from its state: what it holds already is not written again, the set sounds that much sooner
     // Spec 6.31, 6.32: wartende Handwerte ins Projekt, unmittelbar vor dem Senden der Regler (nach der Lade-Quittung, kein await dazwischen),
     // damit auch, was während des Ladens kam, an den neuen Kern geht und Kern und Projekt denselben Wert haben
     this.rueckwegSpeichern();
     // No /k/hand/frei here: the cause of a core restart is unknown, and the server must never release Andreas's hand in his name (D9).
-    const [regler, loop, metronom, ki] = await Promise.all([this.kern.setzeRegler(alleRegler(o.projekt), 'andreas'),
+    // Only a core whose replay was complete is spared the rows it holds. The load above may have muted a track by itself (stumm_start), and the report of that
+    // may still be on its way: the mutes always go out.
+    const held = (pfad: string): number | null => (!this.lage.replayComplete || pfad.endsWith('/mute') ? null : this.lage.reglerImKern(pfad, startValue));
+    const [regler, loop, metronom, ki] = await Promise.all([this.kern.setzeRegler(alleRegler(o.projekt, held), 'andreas'),
       this.kern.loop(o.projekt, 'andreas'), this.kern.metronom(o.projekt, 'andreas'), this.leereKiMaske()]);
     // S17: the sound snapshot again (a new kern knows no graph); source andreas like the controls above (Spec 6.35 E-a)
     const baukasten = o.projekt.baukasten ? await this.bk.wiederherstellen(o.projekt, 'andreas', { schonGeladenUeberspringen: false }) : undefined;
+    // last, when levels and graphs stand: the cells and the transport that played when the old core died
+    const lost = this.playMemory.claim(generation);   // taken only now: a STOP ordered while this restore ran has already left it
+    const resumed = lost ? await resumePlaying.call(this, o, lost, transportWas) : undefined;
     this.ctx.log({ typ: 'proj_neustart', slug: o.slug, wiedergabe, ...(containerNein.length ? { container_abgelehnt: containerNein } : {}),
-      ...reglerBefund(regler), loop, metronom, ki, ...(baukasten ? { baukasten } : {}) });
+      ...reglerBefund(regler), loop, metronom, ki, ...(baukasten ? { baukasten } : {}), ...(resumed ? { resumed } : {}) });
     this.meldeStand(o);                      // 1.8 S3 (D13): the new core gets arm, input, mode and monitor of every armed track
   }).catch((e) => this.ctx.log({ typ: 'proj_neustart_fehler', fehler: (e as Error).message }));
 }

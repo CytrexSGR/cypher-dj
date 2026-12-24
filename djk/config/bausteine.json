@@ -87,13 +87,13 @@
   {
     "id": "pult",
     "titel": "Controller bridge",
-    "hilfe": "The bridge for the APC20 and Traktor S8 controllers. It is an enabled user service that the start script does not start; switch it off if you have no such controller.",
+    "hilfe": "The bridge for the Traktor S8, Maschine MK2, APC20 and Novation controllers. The studio start brings it up; without a controller it stays quiet. If you have none, take away the tick 'with the studio'.",
     "units": [
       "cypherdj-pult"
     ],
     "art": "schaltbar",
     "braucht": [],
-    "autostart": "bausteine.autostart_pult"
+    "autostart": "bausteine.autostart_pult_studio"
   },
   {
     "id": "kern",
@@ -204,7 +204,7 @@
   {
     "id": "vorbereitung",
     "titel": "Preparation, stems and analysis",
-    "hilfe": "Track preparation, stem separation and analysis run in transient units in their own slice and only when asked for, at night or on demand. They show here while they run.",
+    "hilfe": "Track preparation, stem separation and analysis run in their own slice at the lowest priority: the installed preparation service while the computer is on (it waits while the studio plays), or a run started by hand. They show here while they run.",
     "units": [
       "cypherdj-vorbereitung",
       "cypherdj-vorbereitung[*]",

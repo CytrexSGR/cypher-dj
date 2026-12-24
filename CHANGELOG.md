@@ -3,6 +3,100 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-24, sixty-sixth update (2.0.0)
+
+Release 2.0.0: eight places and one loop player, recording from any strip, pictures of the real sound inside the devices, presets
+bred from the ones you keep, and groove machines that are part of your scenes. Projects have a new format.
+
+- **Upgrading from 1.x, once:** this release stores projects as `cypherdj-projekt/4` and reads no older format. Projects, saved
+  versions, the live set and loop sets of 1.x are converted with a tool that ships beside the program
+  (`tools/convert-1x`, [INSTALL.md](INSTALL.md#upgrading-from-1x)). It has a dry run, keeps every file it changes, and 1.x cannot
+  read the result, so that copy is the way back. A 1.x file that is opened is refused with a sentence that names the tool and is
+  left as it is.
+- **Also changed for someone coming from 1.x:** everything that plays on an arrangement track is 3 dB louder against your DJ
+  tracks, because a centred track now passes at 0 dB; recorded loops come back as loud as they were recorded. In a source
+  checkout the previewer and the core have to be rebuilt and the studio restarted.
+- **Your own tracks with the package:** `cypher-dj workshop` sets up what `PREPARE` needs in your own folders (PyTorch for the
+  CPU, the beat model, the stem model; about 450 MB), without root and without a GPU, on Ubuntu 24.04 and 26.04. Until then
+  `PREPARE` answers with that command. The key it names can be a major key now; without libKeyFinder every track was given a minor one.
+- **The first evening on a fresh Ubuntu:** the first project after a start opens in about 2 seconds; it could take 30 there. The
+  studio also starts when the default output has brackets, a colon or an apostrophe in its name, as a monitor on HDMI or a pair of
+  earphones often has; 1.x refused that. `ADD FOLDER` with tracks now lists them at once on an installed package, and they can
+  be queued for `PREPARE NOW`. On a slow or busy computer `cypher-dj start` waits longer, and tries a second time before it gives up.
+- **Eight places and one loop player:** the DJ view has the places A to H, each named by its letter, and a loop player with eight
+  tracks of eight cells that is always there. It replaces the two loop decks. Places A to D can play a track deck; every place can
+  hold a SEQ deck or a groove machine, and one of them the Strudel channels. Loop sets keep the mixer of their tracks.
+- **The TAKT-16 has drum sounds:** a new machine starts with a full kit on its sixteen tracks: kick, second kick, snare, clap,
+  closed and open hat, ride, crash, two toms, two percussion sounds, rim, bass, stab and effect. Three kits come with the program
+  (Techno, Hard techno, Dub and drum and bass), rendered from the studio's own instruments. The SAMPLE bar of the selected track
+  shows the wave: its arrows step through sounds while the pattern plays, its two edges cut start and end without touching the
+  file. Drag a sample from the browser or a drum rack pad onto a track's row of the machine on the DJ view, or a sampler cut onto a
+  track in the STUDIO; LOAD KIT fills all sixteen tracks from a kit or from a folder of drum samples, sorted by their names, and
+  UNDO LOAD takes the last load back. At most 30 seconds of a sample play on a track; files over one minute are cut in the sampler
+  first. An exported project zip brings the drum samples its tracks play. A machine from an older project keeps the sound it had.
+  The agent has the same through the tool `maschine` (actions `klang` and `kit`).
+- **Record from anywhere:** every strip (the places, the loop player, the master) has a REC key that records into a loop player
+  track of your choice, before or after the fader, for 1, 2, 4, 8 or 16 bars, or open until you end it (at most 16 bars). A drum rack pad can resample
+  the master or a place.
+- **Anything on your sound card as a deck:** a turntable, a synthesizer, a guitar or a microphone sits on any place A to H like a
+  track, with its strip, its effects and the loop recording. New device asks what it is, finds the input you make a sound on and
+  keeps it by name; a wrong switch on the back of a Traktor Kontrol S8 is named. The agent can only use an input you released for it.
+- **External instruments in time:** a drum machine or a synthesizer on a MIDI cable runs on the studio's clock while it sits on a
+  place. RUN starts it on the next bar one, ALIGN measures how late its sound comes back, and the studio then sends that much
+  early, so it lands on the beat. The value can be nudged by hand.
+- **Stems on a track deck:** DRUMS, BASS, VOCALS and OTHER have a key, a solo and a level each; MAKE STEMS separates a track
+  that has none.
+- **See the sound you are working on:** an oscilloscope with stereo picture on instruments and groove machines, the spectrum behind
+  the channel and insert EQ, the input running on the saturator and clipper curve, computed echoes over the measured level for
+  beat FX, and the last 8 seconds in compressor, limiter and multiband. A hall shows its measured tail in three bands and a delay
+  its real repeats on the beat grid, each with the computed ones dashed behind. Two points can be heard at once. The agent reads
+  the same numbers.
+- **Breed presets:** BREED makes new presets of an instrument, a drum kit or an effect from the ones you kept on the listening
+  bench, and for Surge XT presets. The results are drafts; only your key puts one into the library. The bench plays an effect with
+  a key that switches between dry and through it. Presets have a rating of one to five stars, and there are 596 factory presets, 84
+  of them bred.
+- **Groove machines in scenes and on the bar grid:** scenes and session setups hold which machine lies where, its patterns, what
+  runs and the knobs, and bring them back without tearing the music. The agent can prepare a change (machine patterns, knobs,
+  streams) and fire it on a named bar; a second launch that replaces a waiting one says so, and stop stops.
+- **Tech House:** a nineteenth genre in the skill `djk-craft`, with its own cards and a preset tag.
+- **A sound that is too expensive no longer drops the mix:** only the device graphs that do not fit into an audio block fall
+  silent, fading out and back without a click, and the level readout names the stream.
+- **Traktor Kontrol S8, new layout, not yet tried on the controller:** the eight places on the keys around the screens, four decks,
+  stems, beat effects per side, recording, groove machines and SEQ decks on the pads, the library on the screens, and controls that
+  pick up without a jump. SNAP, QUANTIZE and the crossfader switches no longer solo arrangement tracks. It was built against test
+  doubles. `pult_bridge.py --probe-s8` records which key and lamp is which on your unit.
+- **Maschine MK2, the knobs play the sound:** in groovebox mode the eight knobs turn the eight parameters of the selected track on
+  RAWLINE, LOWLINE, TAKT-16, RB-338 and free boxes, the displays show name and value over each knob, and a finished turn is one
+  undo step. PLAY is bright while the place plays; keys that do something are dim, the others dark. Not yet tried on the device.
+- **Smaller:** equaliser, filter and drum graphs that have been silent for two seconds are not computed until sound, a note or a
+  knob arrives; a waiting machine pattern shows its knob values when it starts, not before; the Launchpad Mini MK3 lights its whole
+  grid again; Track left and right on the Launch Control 3 step through the synths that were in front; stopping the last target
+  ends a broadcast completely; fewer false warnings about low hits together; a Strudel pattern that does not evaluate is refused before anything
+  starts, with the line; an RB-338 pattern whose kit sets `tune` loads; CUE lights on the APC20 and the S8 mixer (not yet tried on the devices); `maschine text`
+  answers short; after a restart of the audio core everything that played comes back, also after two restarts in a row, and a STOP
+  pressed meanwhile wins; the last German names of effects and factory presets are English (`Cypher EQ Pult` is now `Cypher Desk
+  EQ`; the preset ids stay); a track without a steady beat is marked `NO BEAT` instead of `FAILED`.
+- **Controllers work with the package:** S8, MK2, APC20 and the Novation feedback now start with the installed package. The studio
+  start brings up the controller bridge and installs the desk mapping where there is none, `cypher-dj stop` takes the bridge
+  away, and a udev rule gives you access to the Native Instruments devices. It works on Ubuntu 24.04 and 26.04, and the bridge
+  can be switched off for good ([INSTALL.md](INSTALL.md#controllers)).
+- **A drum and bass set to open and to play:** the package brings "Marschbefehl". The project `marschbefehl` is a 13 minute
+  arrangement at 170 BPM in eighteen named sections (drumfunk, the first halftime drop, dub valley, jungle, jump-up, liquid,
+  techstep, neurofunk, sunrise): open it and press play, or run `cypher-dj demo marschbefehl`. The same material comes live: eight
+  session setups (SNAP, SETUPS) with the Strudel patterns, instruments, drum kit and two groove machines of each style, and the
+  loop set `Marschbefehl` for the loop player, one scene row per style and all rows in one key. The loop set is rendered on your
+  machine in the background after the first start and takes some minutes. The drums and breaks are synthesised and the voice is a
+  synthetic one, so it sounds on a fresh installation without any sound pack; the code that makes them lies in
+  `djk/starter/marschbefehl/make/`. Nothing you already have is replaced.
+  `djk-starter --nur marschbefehl` installs it on an existing setup.
+- **A session setup keeps its drum kits:** a setup (SNAP, SETUPS) stores the kit of every Strudel stream that plays one and brings it
+  back before the patterns. Until now a setup loaded while another kit was chosen played silent or wrong drums.
+- **Loop player, a scene pressed right after loading:** the press waits up to two seconds for cells that are still being decoded, so
+  the row starts whole.
+- **Headphones work with the package:** `cypher-dj start` used to start without a headphone output, so PFL and the preview
+  reached nobody. It now uses outputs 3 and 4 of a four channel sound card by itself, and a new setting Headphones (also in the
+  first-start guide) chooses any other output ([INSTALL.md](INSTALL.md#sound-output-and-headphones)).
+
 ## 2026-12-20, sixty-fifth update (1.3.0)
 
 Release 1.3.0: a riser sampler for voice slices, beat effects and a compressor meter on the Strudel streams, controller pages for
@@ -1802,7 +1896,7 @@ projects, a SYNC that lands on the bar, and a pass over the interface at 1366×7
 **First track made entirely inside cypher-dj**
 - Cypher produced a five-minute techno track in the application alone: the patterns written in TRACKER, Kraken as
   bass, drone and acid line, the Drum Synth, a Kick Synth tuned to the key and resampled to audio, Duck by Kick,
-  returns and automation lanes, measured and exported in PRODUCTION. Andreas judged it by ear and liked it. Every
+  returns and automation lanes, measured and exported in PRODUCTION. The founder judged it by ear and liked it. Every
   place where the work got stuck became a fix or a note below.
 
 **Studio**

@@ -19,23 +19,21 @@ test('the Mediathek buttons and the deck export no longer depend on a Loops plac
   assert.match(funktion('zeigeExport'), /\[data-exportloop=/);
   assert.doesNotMatch(funktion('zeigeExport'), /nachspur|nachdeck/);
   const s = funktion('zeigeLoopsSperre');
-  assert.doesNotMatch(s, /#loopliste button\.laden/, 'the LOOPS tab buttons load into a loop deck: no place needed'); assert.match(s, /button\.in-box/);
+  assert.doesNotMatch(s, /#loopliste button\.laden/, 'the LOOPS tab buttons load into a loop deck: no place needed'); assert.match(s, /zeichneZielKnoepfe\(\)/);
   assert.match(funktion('wendePlaetzeAn'), /zeigeLoopsSperre\(\);/, 'every layout change refreshes the buttons');
-  assert.match(app, /b\.disabled = !s\.aktiv \|\| loopImportLaeuft;/, 'the Mediathek buttons no longer need a Loops place (loop deck P3)');
   assert.doesNotMatch(app, /if \(!loopsPlatzDa\(\)\) \{ b\.disabled = true;/);
 });
 
 test('the hand is not restricted: the server verbs are not touched by the layout (no layout check before a call)', () => {
-  const lad = app.slice(app.indexOf('async function ladeInDeck('), app.indexOf('async function exportiereVonDeck('));
-  assert.ok(lad.length > 40, 'ladeInDeck');
+  const lad = app.slice(app.indexOf('async function ladeInPlayer('), app.indexOf('async function exportiereVonDeck('));
+  assert.ok(lad.length > 40, 'ladeInPlayer');
   assert.doesNotMatch(lad, /loopsPlatz|plaetzeLayout|zustand\.plaetze/);
 });
 
-test('a loops place holds the deck container of its group: the LIVE head, the closed-container hint and the module panel left (loop deck P1)', () => {
-  const loops = html.slice(html.indexOf('<section id="platz-loops"'), html.indexOf('<section id="platz-remix"'));
-  assert.match(loops, /<section id="platz-loops"[^>]*>\s*<div class="loopdeck" data-deck="1"><\/div>\s*<\/section>/);
-  assert.match(loops, /<section id="platz-loops2"[^>]*>\s*<div class="loopdeck" data-deck="2"><\/div>\s*<\/section>/);
-  assert.match(funktion('loopDeckVon'), /g\?\.loopdeck\?\.platz/, 'the deck identity comes from the group, not from the place number');
+test('the loop player has its own container in the band: no loops place in the page, the LIVE head and the module panel left', () => {
+  assert.doesNotMatch(html, /platz-loops|class="loopdeck"/, 'no loop deck places');
+  assert.match(lies('page_build.js'), /'data-player': '1'/, 'page_build builds the one player container');
+  assert.doesNotMatch(app, /loopDeckVon/);
   assert.doesNotMatch(html, /live-panel|live-slot|data-loops-leer|data-liveoeffnen/);
   const z = funktion('zeichneLive');
   assert.doesNotMatch(z, /innerHTML|live-panel|modulHtml|bindeLoopWellen/);
@@ -48,9 +46,10 @@ test('a loops place holds the deck container of its group: the LIVE head, the cl
 
 test('the page never opens the live container by itself and never closes it', () => {
   // the opening is reached from the loop deck view only after its question (senden: projekt_offen), never by a page start (pruefeLive only reads)
-  assert.equal((app.match(/oeffneLive\(/g) ?? []).length, 2, 'the call of liveOeffnen and the hook of the loop deck view');
+  assert.equal((app.match(/oeffneLive\(/g) ?? []).length, 3, 'the call of liveOeffnen, the hook of the loop player view and its OPEN LIVE SET key');
   const hook = app.match(/\n[^\n]*haken\.oeffneLive\(\)/g) ?? [];
-  assert.equal(hook.length, 1, 'one use of the hook');
+  assert.equal(hook.length, 2, 'the question before a send and the OPEN LIVE SET key');
+  assert.match(app, /oeffnen\.addEventListener\('click', async \(\) => \{ const o = await haken\.oeffneLive\(\);/, 'that key opens on a click only');
   assert.match(app, /!\(await haken\.frage\(FRAGE_PROJEKT\)\)\) return[^\n]*\n\s*const o = await haken\.oeffneLive\(\);/, 'the question comes first');
   const ohneImport = app.replace(/^import .*$/gm, '');   // since the module split a use is also imported once; the import lines are not uses
   assert.equal((ohneImport.match(/liveOeffnen/g) ?? []).length, 4, 'the definition, the registration, the OPEN LIVE button of the loop deck pop-up and the key of the closed-set banner (a click only), nothing else');

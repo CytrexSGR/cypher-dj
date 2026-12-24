@@ -34,10 +34,11 @@ SHARD_BUCHSTABEN = list("abcdefghjklm")
 # py-carla the letter f (CYPHERDJ_TEST_INSTANZ=f) and no shard may run on it. Both are expressed as VORLAST: more seconds of load than a shard has files (VORLAST > the sum of the
 # table / the shards): the shard gets no file and alles.sh does not plan it (the rest is spread over 10 shards). Seconds of the serial_zeiten.txt scale; keep them above the
 # share of one shard when the table grows (a test checks it).
-VORLAST = {"f": 700.0, "g": 700.0}
-# The core package of the quiet stage (alles.sh --paket M+1) runs core-ruhig and generator-ruhig (CI 242: 105 s and 4 s) and then takes its share of the quiet page files, so
-# its container is no longer idle for the last two minutes while the page packages still run. Seconds of the ruhig_zeiten.txt scale.
-KERN_RUHIG_S = 110.0
+VORLAST = {"f": 1000.0, "g": 1000.0}
+# The core package of the quiet stage (alles.sh --paket M+1) runs core-ruhig and generator-ruhig and then takes its share of the quiet page files, so its container
+# is no longer idle while the page packages still run. core-ruhig runs at ctest -j CORE_RUHIG_J (2): about 246 s (490 s of test time / 2, CI 743), generator-ruhig 4 s (F4, 2026-12-20).
+# Seconds of the ruhig_zeiten.txt scale; set it to the measured core-ruhig plus generator-ruhig seconds when CORE_RUHIG_J changes.
+KERN_RUHIG_S = 250.0
 
 
 def lies_serial(pfad):

@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { schreibeAtomar } from '../../atomar.ts';
 import { LernFehler } from '../learn/store.ts';
+import { listPattern, numberPattern, pultBkN } from '../../../contract/pult.ts';
+import { uncaptured, INSTRUMENT_KIND_STREAMS } from '../../public/pult_derived.js';
 
 export type HostArt = 'surge' | 'rb338' | 'vst3';
 export interface HostZiel { gruppe: string; art: HostArt; name: string }
@@ -12,7 +14,7 @@ export interface HostStand { datei: 'fehlt' | 'ok' | 'kaputt'; ziele: Record<str
 export const SLOTS = 64;
 
 const istObjekt = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
-const SLOT = /^(erz\/[23])\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/;
+const SLOT = new RegExp(String.raw`^(erz\/${uncaptured(listPattern(INSTRUMENT_KIND_STREAMS))})\/bk\/${numberPattern(1, pultBkN)}$`);
 export const slotKanal = (pfad: string): string | null => SLOT.exec(pfad)?.[1] ?? null;
 /** The slot row of a row the kern reports: `erz/2|3/bk/<n>` itself, or the stream row `strom/2|3/bk/<n>` that the learn table resolves it to (no graph, stream_alias.ts). */
 export const erzSlot = (pfad: string): string | null => SLOT.test(pfad) ? pfad : /^strom\/([23])\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/.test(pfad) ? pfad.replace('strom/', 'erz/') : null;

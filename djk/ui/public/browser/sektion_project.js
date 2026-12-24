@@ -5,6 +5,7 @@
 import { baueAbschnitt, holeAbschnitt } from './abschnitt.js';
 import { bestaetige } from '../dock/bestaetigen.js';
 import { routeFuerDatei, echterSender } from './einwurf.js';
+import { zaehlText } from '../format_text.js';
 
 const KOPF = { audio: 'AUDIO', midi: 'MIDI', take: 'TAKES', export: 'EXPORTS', stem: 'STEMS', bounce: 'BOUNCES', resample: 'RESAMPLES', instrument: 'INSTRUMENTS', kit: 'KITS', preset: 'PRESETS' };
 
@@ -96,7 +97,7 @@ export async function sammleAlles(host) {
   if (r.status === 404) return { status: 'nicht_da' };
   if (!ok2(r)) { const text = ANTWORT_TEXT(r); host.melde(text, true); return { status: 'fehler', text }; }
   const b = r.j ?? {};
-  const teile = [`${b.kopiert ?? 0} files copied into the project`];
+  const teile = [`${zaehlText(b.kopiert ?? 0, 'file')} copied into the project`];
   if (b.schon_da) teile.push(`${b.schon_da} already there`);
   if (b.fehlt?.length) teile.push(`${b.fehlt.length} missing`);
   if (b.aufgeschoben) teile.push(`${b.aufgeschoben} postponed`);
@@ -113,7 +114,7 @@ export async function raeumeAuf(host, frage = (t) => bestaetige(t, { ok: 'MOVE' 
   if (!(await frage(t.frage))) return { status: 'abgelehnt' };
   const r = await host.holeJson('/proj/aufraeumen', {});
   if (!ok2(r)) { const text = ANTWORT_TEXT(r); host.melde(text, true); return { status: 'fehler', text }; }
-  host.melde(`${r.j?.dateien?.length ?? 0} files moved to .papierkorb/`, false);
+  host.melde(`${zaehlText(r.j?.dateien?.length ?? 0, 'file')} moved to .papierkorb/`, false);
   return { status: 'ok', dateien: r.j?.dateien ?? [] };
 }
 
@@ -191,12 +192,15 @@ export function baueProjektAbschnitt(host) {
     feld.type = 'search'; feld.className = 'b-name'; feld.placeholder = 'Search your library'; feld.setAttribute('aria-label', 'Search your library');
     const liste = document.createElement('div'); liste.className = 'b-wahlliste';
     feld.addEventListener('click', (e) => e.stopPropagation());
+    let suche = 0;   // only the newest search fills the list (audit DJ-5)
     feld.addEventListener('keydown', async (e) => {
       e.stopPropagation();
       if (e.key !== 'Enter' || feld.value.trim() === '') return;
+      const n = ++suche;
       liste.textContent = '';
       for (const typ of ['oneshot', 'loop', 'track']) {
         const r = await host.holeGet(`/stoebern?typ=${typ}&text=${encodeURIComponent(feld.value.trim())}`);
+        if (n !== suche) return;
         for (const z of (r.j?.treffer ?? []).slice(0, 20)) {
           const b = document.createElement('button');
           b.type = 'button'; b.className = 'b-taste b-name'; b.textContent = z.name ?? z.titel ?? z.sha?.slice(0, 8); b.title = typ;

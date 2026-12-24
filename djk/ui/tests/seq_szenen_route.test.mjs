@@ -1,5 +1,6 @@
 // SEQ scenes T3: POST /seq/szene and GET /seq/szenen of SeqBereich. The core side (bar target, parts, receipts) is a double (SzenenWeg) so every receipt is
 // fed by hand; the live container is the real proj session of support/live_modul.mjs.
+import { pultPlaceNumbers } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -85,7 +86,7 @@ test('save then list: counts, aktiv, and GET /seq/stand keeps exactly the keys 1
   assert.equal(l.wartet, null);
   await z.setze(true, true, false);
   assert.equal(z.seq.szenenStand().j.aktiv, null, 'the buttons no longer show the picture');
-  assert.deepEqual(Object.keys(z.seq.stand().j), ['1', '2', '3', '4']);
+  assert.deepEqual(Object.keys(z.seq.stand().j), pultPlaceNumbers.map(String));
   assert.ok(z.ctx && z.protokoll.verteilt.some((e) => e.a === 'seq' && e.f.szene === true));
 });
 

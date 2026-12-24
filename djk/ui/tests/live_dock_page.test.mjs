@@ -19,7 +19,7 @@ test('the EFFECTS tab shows the live dock; values refresh in place; a card click
   // record what the page sends, answer /regler and /controller/fokus in the page (the stub does not serve them)
   await s.w(`(() => { window.__gesendet = []; const f = window.fetch; window.fetch = (u, o) => { const w = String(u); if (o?.method === 'POST') window.__gesendet.push({ w, body: o.body }); return /\\/(regler|controller\\/fokus)$/.test(w) ? Promise.resolve(new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })) : f(u, o); }; })()`);
   await s.b.klick('[data-bereich="effekte"]');
-  await sei(s, `document.querySelectorAll('[data-w="dock-kanaele"] [data-w="karte-live"]').length`, 7, 'four containers and three streams');
+  await sei(s, `document.querySelectorAll('[data-w="dock-kanaele"] [data-w="karte-live"]').length`, 12, 'nine place strips and three streams');
   assert.deepEqual(await s.w(`[...document.querySelectorAll('[data-w="dock-fx"] [data-w="karte-live"]')].map((e) => e.dataset.strang)`), ['fx/3', 'fx/4']);
   assert.equal(await s.w(`document.querySelectorAll('[data-w="dock-master"] [data-w="karte-live"]').length`), 1, 'one MASTER card');
   assert.equal(await s.w(`[...document.querySelectorAll('#live-dock .w-chip-teil')].filter((b) => /INSERT/.test(b.textContent) && b.dataset.w === 'karte-teil').length`), 0, 'no chip is labelled INSERT');
@@ -41,5 +41,5 @@ test('the EFFECTS tab shows the live dock; values refresh in place; a card click
   await s.b.klick('[data-bereich="library"]');
   await sei(s, `document.querySelectorAll('#live-dock [data-w="karte-live"]').length`, 0, 'leaving empties the dock');
   await s.b.klick('[data-bereich="effekte"]');
-  await sei(s, `document.querySelectorAll('#live-dock [data-w="karte-live"]').length`, 10, 'coming back shows the cards at once');
+  await sei(s, `document.querySelectorAll('#live-dock [data-w="karte-live"]').length`, 15, 'coming back shows the cards at once');
 });

@@ -119,8 +119,8 @@ test('the host draws no markup of its own: no class="knopf" in session/dock_host
 const decksProjekt = () => projekt({
   returns: [
     { id: 'r1', name: 'Hall', farbe: '#7a5ad0', fader_db: 0, inserts: [ins('rh', 'hall')] },
-    { id: 'r2', name: 'L1 HALL', farbe: '#5a7ad0', fader_db: 0, inserts: [ins('lh', 'hall')], loopdeck: { platz: 1, art: 'hall' } },
-    { id: 'r3', name: 'L2 DLY', farbe: '#5a7ad0', fader_db: 0, inserts: [ins('ld', 'bk', { graph: 'fx-delay-sync' })], loopdeck: { platz: 2, art: 'dly' } },
+    { id: 'r2', name: 'L1 HALL', farbe: '#5a7ad0', fader_db: 0, inserts: [ins('lh', 'hall')], loopdeck: { art: 'hall' } },
+    { id: 'r3', name: 'L2 DLY', farbe: '#5a7ad0', fader_db: 0, inserts: [ins('ld', 'bk', { graph: 'fx-delay-sync' })], loopdeck: { art: 'dly' } },
   ],
 });
 
@@ -129,7 +129,7 @@ test('the EFFECTS row lists every return of the live project; deck HALL and DLY 
   const karten = t.alle('karte-fx');
   assert.deepEqual(karten.map((k) => k.getAttribute('data-return-id')), ['r1', 'r2', 'r3']);
   const von = karten.map((k) => k.querySelector('[data-w="karte-von"]').textContent);
-  assert.match(von[1], /L1/); assert.match(von[2], /L2/);
+  assert.match(von[1], /\bL\b/); assert.match(von[2], /\bL\b/);   // one loop player: its returns say L
   assert.deepEqual(t.dockEl.querySelectorAll('.w-dock-etikett').map((e) => e.textContent), ['TRACKS', 'EFFECTS']);
 });
 

@@ -1,6 +1,6 @@
 // Library binding, prepare state and the set list.
-import { fehlerAnzeige, setzeVorbereitLive, statusText, vorbereitText, postenArtText } from './browse.js';
-import { $, $$, BUCHSTABE, LADE_DECKS, klasseLaden, melde, postJson, zustand } from './page_state.js';
+import { OHNE_TAKT_TEXT, fehlerAnzeige, setzeVorbereitLive, statusText, vorbereitText, postenArtText } from './browse.js';
+import { $, $$, LADE_DECKS, klasseLaden, ladeFarbe, ladeWort, melde,postJson, zustand } from './page_state.js';
 import { stoebernLaden, stz } from './browse_table.js';
 import { ladeBaum, markiereTyp, schliesseListenMenue, zeigeDetail } from './browse_detail.js';
 import { fmtZeit, ladeBestand, laden } from './deck_view.js';
@@ -8,10 +8,8 @@ import { bestaetige } from './dock/bestaetigen.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { merkeBenutzt } from './usage.js';
 import { zaehlText } from './format_text.js';
-import { initSwap } from './swap_view.js';
 import { ladeKarte } from './klaenge_map.js';
 export function bindeLibrary() {
-  initSwap();
   for (const b of $$('[data-typ]')) b.addEventListener('click', () => {
     for (const x of $$('[data-typ]')) { x.classList.toggle('an', x === b); x.setAttribute('aria-selected', String(x === b)); }
     Object.assign(stz, { typ: b.dataset.typ, sort: null, ab: false, vorrang: true, seite: 0, ordner: null, feld: null, wert: null, facetteOffen: {}, liste: null, listeArt: null });
@@ -61,7 +59,7 @@ export function bindeLibrary() {
 // nachLaden: optional, called once the server answered 200 (the library marks the sample as recently used)
 export function ladeKnopf(n, e, nachLaden) {
   const b = document.createElement('button');
-  b.className = `laden tb tb-klein tb-bereich ${klasseLaden(n)}`; b.textContent = `LOAD ${BUCHSTABE[n]}`;
+  b.className = `laden tb tb-klein tb-bereich ${klasseLaden(n)}`; b.textContent = `LOAD ${ladeWort(n)}`; b.style.setProperty('--farbe', ladeFarbe(n));
   b.dataset.deck = String(n);
   b.addEventListener('click', async () => { if (await laden(n, e) === true) nachLaden?.(); });
   return b;
@@ -81,7 +79,7 @@ export function libKnoepfe(td, t) {
   b.className = 'laden tb tb-klein';
   let zeile = null, fehlerzeile = false;
   if (!t.pfad_da) { b.textContent = 'MISSING'; b.disabled = true; b.title = 'File not found (drive unplugged?)'; }
-  else if (t.vorbereitung === 'laeuft') {
+  else if (t.vorbereitung === 'laeuft' || beobachtet.has(t.material_id)) {   // also a panel drawn from a state that knows nothing of the run
     b.textContent = 'PREPARING…'; b.disabled = true;   // der Knopf bleibt kurz (Spalte!), Stufe, Prozent und Zeit stehen darunter
     beobachteVorbereitung(t);   // Seite neu geladen oder Liste neu gezeichnet, Lauf besteht noch: weiter beobachten
     zeile = vorbereitAnzeigen.get(t.material_id) ?? null;
@@ -90,7 +88,8 @@ export function libKnoepfe(td, t) {
     // FAILED-Grund: aus der Beobachtung dieser Sitzung, sonst aus den /stoebern-Daten (überlebt F5; der Server nennt Grund und Stufe)
     const f = fehlerAnzeige(t, vorbereitFehler.get(t.material_id));
     if (f) { zeile = f; fehlerzeile = true; }
-    b.textContent = f ? 'RETRY' : 'PREPARE'; b.addEventListener('click', () => vorbereiten(t, td));
+    if (f === OHNE_TAKT_TEXT) { b.textContent = 'NO BEAT'; b.disabled = true; b.title = f; }
+    else { b.textContent = f ? 'RETRY' : 'PREPARE'; b.addEventListener('click', () => vorbereiten(t, td)); }
   }
   td.append(b);
   if (zeile) {
@@ -99,28 +98,31 @@ export function libKnoepfe(td, t) {
     z.textContent = zeile; z.title = zeile;
     td.append(z);
   }
-  vorbereitZelle.set(t.material_id, { t, td });
+  const zellen = vorbereitZellen.get(t.material_id) ?? new Map();   // the row, the detail panel: every place that shows this track
+  vorbereitZellen.set(t.material_id, zellen.set(td, t));
 }
 async function vorbereiten(t, td) {
   const r = await fetch('/mediathek/vorbereiten', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ material_id: t.material_id }) });
   const j = await r.json();
   if (r.status === 200) { await ladeBestand(); return stoebernLaden(); }
-  if (r.status !== 202) return melde(`Prepare rejected: “${t.titel}” ${j.fehler}`, true);
+  if (r.status !== 202) return melde(`Prepare rejected: “${t.titel}” ${j.text ?? j.fehler}`, true);
   vorbereitFehler.delete(t.material_id); vorbereitAnzeigen.delete(t.material_id);
   t.vorbereitung = 'laeuft'; setzeVorbereitLive(t.material_id, 'laeuft'); libKnoepfe(td, t); zeichneVorbereitung(t.material_id);
   melde(`Preparing “${t.titel}” …`);
 }
 // Fragt den Stand alle 2 s ab und zeigt Stufe, Prozent, Zeit und „no progress for N s“ (browse.js vorbereitText). Eine Beobachtung je Track;
 // Text und Fehler liegen je material_id, weil die Liste neu gezeichnet wird (neue Zeilenobjekte) und die Beobachtung weiterläuft.
-const vorbereitAnzeigen = new Map(), vorbereitFehler = new Map(), vorbereitZelle = new Map(), beobachtet = new Set();
+const vorbereitAnzeigen = new Map(), vorbereitFehler = new Map(), vorbereitZellen = new Map(), beobachtet = new Set();
 const zeichneVorbereitung = (mid) => {
-  const z = vorbereitZelle.get(mid);
-  if (!z || !z.td.isConnected) return;
-  libKnoepfe(z.td, z.t);
-  const sz = z.td.closest('tr')?.querySelector('td.status');   // Status-Spalte der Zeile: PREPARING… bzw. FAILED statt PREPARE
-  if (sz) sz.textContent = statusText(z.t);
+  for (const [td, t] of [...(vorbereitZellen.get(mid) ?? [])]) {
+    if (!td.isConnected) { vorbereitZellen.get(mid).delete(td); continue; }
+    libKnoepfe(td, t);
+    const sz = td.closest('tr')?.querySelector('td.status');   // Status-Spalte der Zeile: PREPARING… bzw. FAILED statt PREPARE
+    if (sz) sz.textContent = statusText(t);
+  }
 };
+const beendeAnzeige = (mid) => { for (const t of vorbereitZellen.get(mid)?.values() ?? []) t.vorbereitung = null; };
 async function beobachteVorbereitung(t) {
   const mid = t.material_id;
   if (beobachtet.has(mid)) return;
@@ -141,12 +143,12 @@ async function beobachteVorbereitung(t) {
       }
       vorbereitAnzeigen.delete(mid);
       t.vorbereitung = null;
+      beobachtet.delete(mid); beendeAnzeige(mid);   // before any redraw: the run is over
       if (!rs.ok || s?.status === 'fehler') {
         const text = vorbereitText(s?.status === 'fehler' ? s : { status: 'fehler', grund: s?.fehler ?? `http ${rs.status}` });
-        vorbereitFehler.set(mid, text); setzeVorbereitLive(mid, 'fehler');
-        for (const z of [vorbereitZelle.get(mid)]) if (z) z.t.vorbereitung = null;
+        vorbereitFehler.set(mid, text); setzeVorbereitLive(mid, s?.grund === 'ohne_takt' ? 'ohne_takt' : 'fehler');
         zeichneVorbereitung(mid);
-        return melde(`Prepare failed — “${t.titel}”: ${text}`, true);
+        return melde(text === OHNE_TAKT_TEXT ? `“${t.titel}”: ${text}` : `Prepare failed — “${t.titel}”: ${text}`, true);
       }
       vorbereitFehler.delete(mid); setzeVorbereitLive(mid, null);
       await ladeBestand();
@@ -197,17 +199,19 @@ function zeigeLeerZustand(sets) {
   const tabelle = $('[data-tabelle="sets"] table'); if (tabelle) tabelle.hidden = !z.knoepfeAn;
   return z;
 }
+let setAufbau = 0;   // builds of the set table: only the newest one writes its rows (audit DJ-5)
 async function zeigeSet() {
+  const n = ++setAufbau;
   const slug = $('#set-wahl').value;
   const tb = $('#setliste');
-  tb.textContent = '';
-  if (!slug) { $('#set-zusammenfassung').textContent = zeigeLeerZustand(0).text; return; }
+  if (!slug) { tb.replaceChildren(); $('#set-zusammenfassung').textContent = zeigeLeerZustand(0).text; return; }
   zeigeLeerZustand(1);
   const r = await fetch(`/sammlungen/${encodeURIComponent(slug)}`);
   const j = await r.json();
-  if (!r.ok) return melde(`Set: ${j.fehler}`, true);
+  if (n !== setAufbau) return;
+  if (!r.ok) { tb.replaceChildren(); return melde(`Set: ${j.fehler}`, true); }
   zustand.set = j;
-  for (const p of j.posten) tb.append(setZeile(p));
+  tb.replaceChildren(...j.posten.map((p) => setZeile(p)));
   const u = j.uebersicht;
   const bpm = u.bpm ? (u.bpm.min === u.bpm.max ? `${u.bpm.min} BPM` : `${u.bpm.min}–${u.bpm.max} BPM`) : 'BPM –';
   const keys = Object.entries(u.camelot).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k}×${n}`).join(' ');
@@ -282,7 +286,7 @@ export function bindeSets() {
     const slug = $('#set-wahl').value;
     if (!slug) return;
     const r = await postJson(`/sammlungen/${encodeURIComponent(slug)}/vorbereiten`, {});
-    if (!r.ok) return melde(`Prepare all: ${r.j.fehler}`, true);
+    if (!r.ok) return melde(`Prepare all: ${r.j.text ?? r.j.fehler}`, true);
     melde(`${zaehlText(r.j.eingereiht, 'track')} queued (about a minute each, two at a time)`);
     beobachteSet();
   });

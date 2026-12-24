@@ -20,6 +20,7 @@
 #include "cypherdj/kit.h"
 #include "cypherdj/mixer.h"
 #include "cypherdj/net.h"
+#include "cypherdj/pult_table.h"
 #include "peer.h"
 #include "check.h"
 
@@ -160,7 +161,10 @@ int main() {
       frage(netz, 7, "andreas");
       const auto l = lies(g);
       const Liste gr = graphen_aus(l);
-      PRUEF(gr.size() == 14);
+      // one slot per place, per stream send, the master and per instrument stream (pult.json)
+      const size_t slots = v::werte::graph_platz.size();
+      PRUEF(slots == static_cast<size_t>(cdj::PULT_PLACES + cdj::PULT_STREAM_SENDS + 1 + cdj::PULT_INSTRUMENT_STREAMS_N));
+      PRUEF(gr.size() == slots);
       for (size_t i = 0; i < gr.size() && i < v::werte::graph_platz.size(); ++i)
         PRUEF(gr[i].first == v::werte::graph_platz[i] && gr[i].second.empty());
       int q1 = 0, q3 = 0;
@@ -169,7 +173,7 @@ int main() {
       for (const auto& m : l) {
         if (m.adr == "/e/graph") ++graphen_gesehen;
         if (m.adr == "/q" && m.id == 7 && m.s0 == "andreas") {
-          graph_vor_q = graph_vor_q && graphen_gesehen == 14;
+          graph_vor_q = graph_vor_q && graphen_gesehen == slots;
           if (m.status == 1) ++q1;
           if (m.status == 3) { ++q3; q1_vor_q3 = q1 == 1; }
         }
@@ -302,17 +306,18 @@ int main() {
       PRUEF(q6);
     }
 
-    // 12. the slot table equals the contract: the graph_kanal entries plus strom/<n> for the streams 2,3,5,6,7,9,10
+    // 12. the slot table equals the contract: the graph_kanal entries plus strom/<n> for the instrument streams of pult.json
     {
       const auto in_platz = [](const std::string& k) {
         for (const auto& p : v::werte::graph_platz)
           if (p == k) return true;
         return false;
       };
-      PRUEF(v::werte::graph_platz.size() == 14);
+      PRUEF(v::werte::graph_platz.size() == v::werte::graph_kanal.size() + cdj::PULT_INSTRUMENT_STREAMS_N);
       for (const auto& k : v::werte::graph_kanal) PRUEF(in_platz(std::string(k)));
-      for (int n = 1; n <= 16; ++n) {
-        const bool soll = n == 2 || n == 3 || n == 5 || n == 6 || n == 7 || n == 9 || n == 10;
+      for (int n = 1; n <= cdj::PULT_STREAMS; ++n) {
+        bool soll = false;
+        for (const int strom_nr : cdj::PULT_INSTRUMENT_STREAMS) soll = soll || strom_nr == n;
         const std::string name = "strom/" + std::to_string(n);
         if (in_platz(name) != soll) {
           std::fprintf(stderr, "slot table: %s expected %d\n", name.c_str(), soll);

@@ -12,6 +12,7 @@ import { maschinenQuellen, maschineArrangementSchreiben } from '../areas/proj/ma
 import { fuehreListeAus } from '../project/commands.ts';
 import { pruefeFehler } from '../project/model.ts';
 import { kanalStand } from '../project/machine_channel.ts';
+import { pultPlaces } from '../../contract/pult.ts';
 
 const note = (beat, ton, extra = {}) => ({ beat, laenge: 0.5, ton, vel: 100, ...extra });
 const Z = (noten, extra = {}) => ({ name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, noten, ...extra });
@@ -91,7 +92,7 @@ test('to deck: an occupied place, a playing deck, an open channel, an unknown or
   z.flags.kanal = false;
   assert.equal((await z.bereich.modul({ slug: 'gibt-es-nicht', platz: 3 }, 'andreas')).code, 404);
   assert.equal(fehler(await z.bereich.modul({ slug: 'live', platz: 3 }, 'andreas')), 'argument_ungueltig', 'the live container is no module');
-  assert.equal(fehler(await z.bereich.modul({ slug, platz: 5 }, 'andreas')), 'argument_ungueltig');
+  assert.equal(fehler(await z.bereich.modul({ slug, platz: pultPlaces + 1 }, 'andreas')), 'argument_ungueltig');
   assert.equal(fehler(await z.bereich.modul({ slug, platz: 3, extra: 1 }, 'andreas')), 'argument_unbekannt');
   assert.equal(z.schritte(), n0, 'no undo step');
   assert.equal(z.bereich.stand().j[3], null);
@@ -105,10 +106,10 @@ test('to studio: a new module file the model accepts, with the machine and the l
   const live0 = JSON.stringify(z.projekt()), rev0 = z.projekt().rev, n0 = z.schritte(), ereignisse = z.verteilt.length;
   const a = await z.bereich.insStudio({ platz: 1 }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
-  assert.deepEqual([a.j.ok, a.j.name], [true, 'Machine 1 RB-338']);
+  assert.deepEqual([a.j.ok, a.j.name], [true, 'Machine A RB-338']);
   const modul = z.zugang.liesProjekt(a.j.slug);
   assert.equal(pruefeFehler(modul), null, 'the model accepts the file');
-  assert.equal(modul.name, 'Machine 1 RB-338');
+  assert.equal(modul.name, 'Machine A RB-338');
   assert.ok(modul.werkbank);
   assert.equal(modul.tempo_bpm, z.projekt().tempo_bpm);
   const g = modul.gruppen.find((x) => x.maschine);
@@ -193,7 +194,7 @@ test('sources: a live machine with its slots and runs, and a module machine; a m
     ab_beat: 16 }], fill: [] }]);
   const r = maschinenQuellen(z.zugang);
   assert.deepEqual(r.quellen, [
-    { art: 'live', platz: 2, typ: 'rb338', name: 'Live M2', muster: [2, 7], laeufe: 2 },
+    { art: 'live', platz: 2, typ: 'rb338', name: 'Live B', muster: [2, 7], laeufe: 2 },
     { art: 'modul', slug, typ: 'rb338', name: 'Hats', muster: [1, 4] },
   ]);
 });
@@ -215,7 +216,7 @@ test('arrangement from a chain into a production project: report shape, one undo
   const a = await maschineArrangementSchreiben(z.zugang, { rev: o.projekt.rev, quelle: { art: 'live', platz: 2 }, kette: [1, 2, 1] }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   const b = a.j.bericht;
-  assert.equal(b.gruppe_name, 'RB-338 Live M2');
+  assert.equal(b.gruppe_name, 'RB-338 Live B');
   assert.deepEqual(b.spuren, [{ name: 'RB1', clips: 3, verbunde: 1 }]);
   assert.deepEqual(b.stumm, ['RB2'], 'the empty unit 2 is reported silent');
   assert.equal(b.beats, 12);
@@ -225,7 +226,7 @@ test('arrangement from a chain into a production project: report shape, one undo
   const p = z.zugang.offen().projekt;
   const sp = p.spuren.find((s) => s.name === 'RB1');
   assert.deepEqual(sp.clips.map((c) => c.start_beat), [0, 4, 8]);
-  assert.equal(p.gruppen.find((g) => g.name === 'RB-338 Live M2')?.id, sp.ausgang.id);
+  assert.equal(p.gruppen.find((g) => g.name === 'RB-338 Live B')?.id, sp.ausgang.id);
   assert.equal((await z.s.umkehr('undo', { rev: p.rev }, 'andreas')).code, 200);
   assert.equal(z.zugang.offen().projekt.spuren.some((s) => s.name === 'RB1'), false, 'undo takes the group out');
 });
@@ -259,7 +260,7 @@ test('arrangement from a module and from a recorded run: fill and the final stop
   const sp = z.zugang.offen().projekt.spuren.find((s) => s.name === 'RB1');
   assert.deepEqual(sp.clips.map((c) => [c.start_beat, c.laenge_beats]), [[16, 8], [24, 4]]);
   // a module source and a second write into the same group by its id
-  const gid = z.zugang.offen().projekt.gruppen.find((g) => g.name === 'RB-338 Live M1').id;
+  const gid = z.zugang.offen().projekt.gruppen.find((g) => g.name === 'RB-338 Live A').id;
   const m = await maschineArrangementSchreiben(z.zugang, { rev: a.j.rev, quelle: { art: 'modul', slug }, kette: [1], ab_beat: 40, gruppe_id: gid }, 'andreas');
   assert.equal(m.code, 200, JSON.stringify(m.j));
   assert.equal(z.zugang.offen().projekt.spuren.find((s) => s.name === 'RB1').clips.length, 3, 'the clip joined the same track');
@@ -333,7 +334,7 @@ test('two machine writes without gruppe_id make two groups; the second name carr
   const a = await maschineArrangementSchreiben(z.zugang, { rev: o.projekt.rev, quelle: { art: 'live', platz: 2 }, kette: [1] }, 'andreas');
   const b = await maschineArrangementSchreiben(z.zugang, { rev: a.j.rev, quelle: { art: 'live', platz: 2 }, kette: [1] }, 'andreas');
   const c = await maschineArrangementSchreiben(z.zugang, { rev: b.j.rev, quelle: { art: 'live', platz: 2 }, kette: [1] }, 'andreas');
-  assert.deepEqual([a.j.bericht.gruppe_name, b.j.bericht.gruppe_name, c.j.bericht.gruppe_name], ['RB-338 Live M2', 'RB-338 Live M2 (2)', 'RB-338 Live M2 (3)']);
+  assert.deepEqual([a.j.bericht.gruppe_name, b.j.bericht.gruppe_name, c.j.bericht.gruppe_name], ['RB-338 Live B', 'RB-338 Live B (2)', 'RB-338 Live B (3)']);
   const namen = z.zugang.offen().projekt.gruppen.map((g) => g.name);
   assert.equal(new Set(namen).size, namen.length);
 });

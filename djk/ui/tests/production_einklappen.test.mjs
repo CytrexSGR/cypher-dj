@@ -65,3 +65,10 @@ test('the stylesheet gives the arrangement 300 px at compact height and lets CLI
   assert.match(css, /\.p-roll-leiste input \{ width: 7ch;/);
   assert.match(css, /\.p-transport \[data-p="neu-name"\] \{ min-width: 18ch; flex: 1 1 18ch; \}/);
 });
+
+// 1920x1080 with a group, a return and open INPUTS is taller than the window: the view must scroll, and an empty CLIP must not hold 346 px
+test('the production view scrolls what does not fit, and CLIP without a selection is one line', () => {
+  const css = fs.readFileSync(new URL('../public/production/production.css', import.meta.url), 'utf8');
+  assert.match(css, /^body\.produktion #produktion \{ overflow-y: auto; overflow-x: hidden; \}/m);
+  assert.match(css, /#produktion:has\(> \.p-detail > \.p-detail-leer:not\(\[hidden\]\)\) \{ --detail: auto; \}/);
+});

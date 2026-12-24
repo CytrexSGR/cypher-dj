@@ -2,11 +2,11 @@
 // Check: python3 djk/contract/generate_pult.py --pruefen
 // The regler lists carry the full suffix text including the bk/<k> token. Erasable syntax only (node type stripping).
 
-export const pultContainer = 4;
+export const pultContainer = 9;
 export const pultBusse = 4;
 export const pultSends = 4;
-export const pultContainerPfad = ["deck/1", "deck/2", "pad/1", "pad/2"] as const;
-export const pultContainerPlayer = [1, 2, 3, 4] as const;
+export const pultContainerPfad = ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1"] as const;
+export const pultContainerPlayer = [1, 2, 3, 4, null, null, null, null, null] as const;
 export const pultBusPfad = ["bus/1", "bus/2", "bus/3", "bus/4"] as const;
 export const pultSendPfad = ["fx/1", "fx/2", "fx/3", "fx/4"] as const;
 export const pultBkN = 64;
@@ -19,25 +19,272 @@ export const pultReglerStrom = ["komp/an", "komp/schwelle", "komp/ratio", "komp/
 export const pultAliasSuffixe = ["fader", "trim", "pfl", "eq/tief", "eq/mitte", "eq/hoch", "kill/tief", "kill/mitte", "kill/hoch", "filter", "color/art", "komp/an", "komp/schwelle", "komp/ratio", "komp/attack", "komp/release", "komp/makeup", "komp/mix", "komp/sc", "pan", "mute", "solo", "send/1", "send/2", "send/3", "send/4", "fx/1", "fx/2", "fx/3", "bk/<k>"] as const;
 export const PULT_ALIAS_SUFFIXE = ["fader", "trim", "pfl", "eq/tief", "eq/mitte", "eq/hoch", "kill/tief", "kill/mitte", "kill/hoch", "filter", "color/art", "komp/an", "komp/schwelle", "komp/ratio", "komp/attack", "komp/release", "komp/makeup", "komp/mix", "komp/sc", "pan", "mute", "solo", "send/1", "send/2", "send/3", "send/4", "fx/1", "fx/2", "fx/3", "bk/<k>"] as const;
 export const PULT_ALIAS_STROEME = [1, 2, 3, 5, 6, 7, 9, 10] as const;
-export const pultMixIndexListe = ["deck/1", "deck/2", "pad/1", "pad/2", "bus/1", "bus/2", "bus/3", "bus/4", "master"] as const;
+export const pultMixIndexListe = ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "bus/1", "bus/2", "bus/3", "bus/4", "master"] as const;
 // The fixed console topology with the container/bus classes expanded (source: `kanten` of pult.json). `zeile` is the control row that carries
 // the live value of the edge; `ziel` the value of the target switch row that selects it.
-export const pultKanten = [{"von": "A", "nach": "master", "art": "signal", "zeile": "deck/1/ziel", "ziel": 0}, {"von": "B", "nach": "master", "art": "signal", "zeile": "deck/2/ziel", "ziel": 0}, {"von": "C", "nach": "master", "art": "signal", "zeile": "pad/1/ziel", "ziel": 0}, {"von": "D", "nach": "master", "art": "signal", "zeile": "pad/2/ziel", "ziel": 0}, {"von": "A", "nach": "bus/1", "art": "signal", "zeile": "deck/1/ziel", "ziel": 1}, {"von": "B", "nach": "bus/1", "art": "signal", "zeile": "deck/2/ziel", "ziel": 1}, {"von": "C", "nach": "bus/1", "art": "signal", "zeile": "pad/1/ziel", "ziel": 1}, {"von": "D", "nach": "bus/1", "art": "signal", "zeile": "pad/2/ziel", "ziel": 1}, {"von": "A", "nach": "bus/2", "art": "signal", "zeile": "deck/1/ziel", "ziel": 2}, {"von": "B", "nach": "bus/2", "art": "signal", "zeile": "deck/2/ziel", "ziel": 2}, {"von": "C", "nach": "bus/2", "art": "signal", "zeile": "pad/1/ziel", "ziel": 2}, {"von": "D", "nach": "bus/2", "art": "signal", "zeile": "pad/2/ziel", "ziel": 2}, {"von": "A", "nach": "bus/3", "art": "signal", "zeile": "deck/1/ziel", "ziel": 3}, {"von": "B", "nach": "bus/3", "art": "signal", "zeile": "deck/2/ziel", "ziel": 3}, {"von": "C", "nach": "bus/3", "art": "signal", "zeile": "pad/1/ziel", "ziel": 3}, {"von": "D", "nach": "bus/3", "art": "signal", "zeile": "pad/2/ziel", "ziel": 3}, {"von": "A", "nach": "bus/4", "art": "signal", "zeile": "deck/1/ziel", "ziel": 4}, {"von": "B", "nach": "bus/4", "art": "signal", "zeile": "deck/2/ziel", "ziel": 4}, {"von": "C", "nach": "bus/4", "art": "signal", "zeile": "pad/1/ziel", "ziel": 4}, {"von": "D", "nach": "bus/4", "art": "signal", "zeile": "pad/2/ziel", "ziel": 4}, {"von": "A", "nach": "fx/1", "art": "send", "zeile": "deck/1/send/1"}, {"von": "B", "nach": "fx/1", "art": "send", "zeile": "deck/2/send/1"}, {"von": "C", "nach": "fx/1", "art": "send", "zeile": "pad/1/send/1"}, {"von": "D", "nach": "fx/1", "art": "send", "zeile": "pad/2/send/1"}, {"von": "A", "nach": "fx/2", "art": "send", "zeile": "deck/1/send/2"}, {"von": "B", "nach": "fx/2", "art": "send", "zeile": "deck/2/send/2"}, {"von": "C", "nach": "fx/2", "art": "send", "zeile": "pad/1/send/2"}, {"von": "D", "nach": "fx/2", "art": "send", "zeile": "pad/2/send/2"}, {"von": "A", "nach": "fx/3", "art": "send", "zeile": "deck/1/send/3"}, {"von": "B", "nach": "fx/3", "art": "send", "zeile": "deck/2/send/3"}, {"von": "C", "nach": "fx/3", "art": "send", "zeile": "pad/1/send/3"}, {"von": "D", "nach": "fx/3", "art": "send", "zeile": "pad/2/send/3"}, {"von": "A", "nach": "fx/4", "art": "send", "zeile": "deck/1/send/4"}, {"von": "B", "nach": "fx/4", "art": "send", "zeile": "deck/2/send/4"}, {"von": "C", "nach": "fx/4", "art": "send", "zeile": "pad/1/send/4"}, {"von": "D", "nach": "fx/4", "art": "send", "zeile": "pad/2/send/4"}, {"von": "bus/1", "nach": "fx/1", "art": "send", "zeile": "bus/1/send/1"}, {"von": "bus/2", "nach": "fx/1", "art": "send", "zeile": "bus/2/send/1"}, {"von": "bus/3", "nach": "fx/1", "art": "send", "zeile": "bus/3/send/1"}, {"von": "bus/4", "nach": "fx/1", "art": "send", "zeile": "bus/4/send/1"}, {"von": "bus/1", "nach": "fx/2", "art": "send", "zeile": "bus/1/send/2"}, {"von": "bus/2", "nach": "fx/2", "art": "send", "zeile": "bus/2/send/2"}, {"von": "bus/3", "nach": "fx/2", "art": "send", "zeile": "bus/3/send/2"}, {"von": "bus/4", "nach": "fx/2", "art": "send", "zeile": "bus/4/send/2"}, {"von": "bus/1", "nach": "fx/3", "art": "send", "zeile": "bus/1/send/3"}, {"von": "bus/2", "nach": "fx/3", "art": "send", "zeile": "bus/2/send/3"}, {"von": "bus/3", "nach": "fx/3", "art": "send", "zeile": "bus/3/send/3"}, {"von": "bus/4", "nach": "fx/3", "art": "send", "zeile": "bus/4/send/3"}, {"von": "bus/1", "nach": "fx/4", "art": "send", "zeile": "bus/1/send/4"}, {"von": "bus/2", "nach": "fx/4", "art": "send", "zeile": "bus/2/send/4"}, {"von": "bus/3", "nach": "fx/4", "art": "send", "zeile": "bus/3/send/4"}, {"von": "bus/4", "nach": "fx/4", "art": "send", "zeile": "bus/4/send/4"}, {"von": "bus/1", "nach": "master", "art": "signal"}, {"von": "bus/2", "nach": "master", "art": "signal"}, {"von": "bus/3", "nach": "master", "art": "signal"}, {"von": "bus/4", "nach": "master", "art": "signal"}, {"von": "fx/1", "nach": "master", "art": "signal"}, {"von": "fx/2", "nach": "master", "art": "signal"}, {"von": "fx/3", "nach": "master", "art": "signal"}, {"von": "fx/4", "nach": "master", "art": "signal"}, {"von": "A", "nach": "cue", "art": "signal", "zeile": "deck/1/pfl"}, {"von": "B", "nach": "cue", "art": "signal", "zeile": "deck/2/pfl"}, {"von": "C", "nach": "cue", "art": "signal", "zeile": "pad/1/pfl"}, {"von": "D", "nach": "cue", "art": "signal", "zeile": "pad/2/pfl"}, {"von": "bus/1", "nach": "cue", "art": "signal", "zeile": "bus/1/pfl"}, {"von": "bus/2", "nach": "cue", "art": "signal", "zeile": "bus/2/pfl"}, {"von": "bus/3", "nach": "cue", "art": "signal", "zeile": "bus/3/pfl"}, {"von": "bus/4", "nach": "cue", "art": "signal", "zeile": "bus/4/pfl"}] as const;
+export const pultKanten = [{"von": "A", "nach": "master", "art": "signal", "zeile": "deck/1/ziel", "ziel": 0}, {"von": "B", "nach": "master", "art": "signal", "zeile": "deck/2/ziel", "ziel": 0}, {"von": "C", "nach": "master", "art": "signal", "zeile": "pad/1/ziel", "ziel": 0}, {"von": "D", "nach": "master", "art": "signal", "zeile": "pad/2/ziel", "ziel": 0}, {"von": "E", "nach": "master", "art": "signal", "zeile": "place/5/ziel", "ziel": 0}, {"von": "F", "nach": "master", "art": "signal", "zeile": "place/6/ziel", "ziel": 0}, {"von": "G", "nach": "master", "art": "signal", "zeile": "place/7/ziel", "ziel": 0}, {"von": "H", "nach": "master", "art": "signal", "zeile": "place/8/ziel", "ziel": 0}, {"von": "L", "nach": "master", "art": "signal", "zeile": "loops/1/ziel", "ziel": 0}, {"von": "A", "nach": "bus/1", "art": "signal", "zeile": "deck/1/ziel", "ziel": 1}, {"von": "B", "nach": "bus/1", "art": "signal", "zeile": "deck/2/ziel", "ziel": 1}, {"von": "C", "nach": "bus/1", "art": "signal", "zeile": "pad/1/ziel", "ziel": 1}, {"von": "D", "nach": "bus/1", "art": "signal", "zeile": "pad/2/ziel", "ziel": 1}, {"von": "E", "nach": "bus/1", "art": "signal", "zeile": "place/5/ziel", "ziel": 1}, {"von": "F", "nach": "bus/1", "art": "signal", "zeile": "place/6/ziel", "ziel": 1}, {"von": "G", "nach": "bus/1", "art": "signal", "zeile": "place/7/ziel", "ziel": 1}, {"von": "H", "nach": "bus/1", "art": "signal", "zeile": "place/8/ziel", "ziel": 1}, {"von": "L", "nach": "bus/1", "art": "signal", "zeile": "loops/1/ziel", "ziel": 1}, {"von": "A", "nach": "bus/2", "art": "signal", "zeile": "deck/1/ziel", "ziel": 2}, {"von": "B", "nach": "bus/2", "art": "signal", "zeile": "deck/2/ziel", "ziel": 2}, {"von": "C", "nach": "bus/2", "art": "signal", "zeile": "pad/1/ziel", "ziel": 2}, {"von": "D", "nach": "bus/2", "art": "signal", "zeile": "pad/2/ziel", "ziel": 2}, {"von": "E", "nach": "bus/2", "art": "signal", "zeile": "place/5/ziel", "ziel": 2}, {"von": "F", "nach": "bus/2", "art": "signal", "zeile": "place/6/ziel", "ziel": 2}, {"von": "G", "nach": "bus/2", "art": "signal", "zeile": "place/7/ziel", "ziel": 2}, {"von": "H", "nach": "bus/2", "art": "signal", "zeile": "place/8/ziel", "ziel": 2}, {"von": "L", "nach": "bus/2", "art": "signal", "zeile": "loops/1/ziel", "ziel": 2}, {"von": "A", "nach": "bus/3", "art": "signal", "zeile": "deck/1/ziel", "ziel": 3}, {"von": "B", "nach": "bus/3", "art": "signal", "zeile": "deck/2/ziel", "ziel": 3}, {"von": "C", "nach": "bus/3", "art": "signal", "zeile": "pad/1/ziel", "ziel": 3}, {"von": "D", "nach": "bus/3", "art": "signal", "zeile": "pad/2/ziel", "ziel": 3}, {"von": "E", "nach": "bus/3", "art": "signal", "zeile": "place/5/ziel", "ziel": 3}, {"von": "F", "nach": "bus/3", "art": "signal", "zeile": "place/6/ziel", "ziel": 3}, {"von": "G", "nach": "bus/3", "art": "signal", "zeile": "place/7/ziel", "ziel": 3}, {"von": "H", "nach": "bus/3", "art": "signal", "zeile": "place/8/ziel", "ziel": 3}, {"von": "L", "nach": "bus/3", "art": "signal", "zeile": "loops/1/ziel", "ziel": 3}, {"von": "A", "nach": "bus/4", "art": "signal", "zeile": "deck/1/ziel", "ziel": 4}, {"von": "B", "nach": "bus/4", "art": "signal", "zeile": "deck/2/ziel", "ziel": 4}, {"von": "C", "nach": "bus/4", "art": "signal", "zeile": "pad/1/ziel", "ziel": 4}, {"von": "D", "nach": "bus/4", "art": "signal", "zeile": "pad/2/ziel", "ziel": 4}, {"von": "E", "nach": "bus/4", "art": "signal", "zeile": "place/5/ziel", "ziel": 4}, {"von": "F", "nach": "bus/4", "art": "signal", "zeile": "place/6/ziel", "ziel": 4}, {"von": "G", "nach": "bus/4", "art": "signal", "zeile": "place/7/ziel", "ziel": 4}, {"von": "H", "nach": "bus/4", "art": "signal", "zeile": "place/8/ziel", "ziel": 4}, {"von": "L", "nach": "bus/4", "art": "signal", "zeile": "loops/1/ziel", "ziel": 4}, {"von": "A", "nach": "fx/1", "art": "send", "zeile": "deck/1/send/1"}, {"von": "B", "nach": "fx/1", "art": "send", "zeile": "deck/2/send/1"}, {"von": "C", "nach": "fx/1", "art": "send", "zeile": "pad/1/send/1"}, {"von": "D", "nach": "fx/1", "art": "send", "zeile": "pad/2/send/1"}, {"von": "E", "nach": "fx/1", "art": "send", "zeile": "place/5/send/1"}, {"von": "F", "nach": "fx/1", "art": "send", "zeile": "place/6/send/1"}, {"von": "G", "nach": "fx/1", "art": "send", "zeile": "place/7/send/1"}, {"von": "H", "nach": "fx/1", "art": "send", "zeile": "place/8/send/1"}, {"von": "L", "nach": "fx/1", "art": "send", "zeile": "loops/1/send/1"}, {"von": "A", "nach": "fx/2", "art": "send", "zeile": "deck/1/send/2"}, {"von": "B", "nach": "fx/2", "art": "send", "zeile": "deck/2/send/2"}, {"von": "C", "nach": "fx/2", "art": "send", "zeile": "pad/1/send/2"}, {"von": "D", "nach": "fx/2", "art": "send", "zeile": "pad/2/send/2"}, {"von": "E", "nach": "fx/2", "art": "send", "zeile": "place/5/send/2"}, {"von": "F", "nach": "fx/2", "art": "send", "zeile": "place/6/send/2"}, {"von": "G", "nach": "fx/2", "art": "send", "zeile": "place/7/send/2"}, {"von": "H", "nach": "fx/2", "art": "send", "zeile": "place/8/send/2"}, {"von": "L", "nach": "fx/2", "art": "send", "zeile": "loops/1/send/2"}, {"von": "A", "nach": "fx/3", "art": "send", "zeile": "deck/1/send/3"}, {"von": "B", "nach": "fx/3", "art": "send", "zeile": "deck/2/send/3"}, {"von": "C", "nach": "fx/3", "art": "send", "zeile": "pad/1/send/3"}, {"von": "D", "nach": "fx/3", "art": "send", "zeile": "pad/2/send/3"}, {"von": "E", "nach": "fx/3", "art": "send", "zeile": "place/5/send/3"}, {"von": "F", "nach": "fx/3", "art": "send", "zeile": "place/6/send/3"}, {"von": "G", "nach": "fx/3", "art": "send", "zeile": "place/7/send/3"}, {"von": "H", "nach": "fx/3", "art": "send", "zeile": "place/8/send/3"}, {"von": "L", "nach": "fx/3", "art": "send", "zeile": "loops/1/send/3"}, {"von": "A", "nach": "fx/4", "art": "send", "zeile": "deck/1/send/4"}, {"von": "B", "nach": "fx/4", "art": "send", "zeile": "deck/2/send/4"}, {"von": "C", "nach": "fx/4", "art": "send", "zeile": "pad/1/send/4"}, {"von": "D", "nach": "fx/4", "art": "send", "zeile": "pad/2/send/4"}, {"von": "E", "nach": "fx/4", "art": "send", "zeile": "place/5/send/4"}, {"von": "F", "nach": "fx/4", "art": "send", "zeile": "place/6/send/4"}, {"von": "G", "nach": "fx/4", "art": "send", "zeile": "place/7/send/4"}, {"von": "H", "nach": "fx/4", "art": "send", "zeile": "place/8/send/4"}, {"von": "L", "nach": "fx/4", "art": "send", "zeile": "loops/1/send/4"}, {"von": "bus/1", "nach": "fx/1", "art": "send", "zeile": "bus/1/send/1"}, {"von": "bus/2", "nach": "fx/1", "art": "send", "zeile": "bus/2/send/1"}, {"von": "bus/3", "nach": "fx/1", "art": "send", "zeile": "bus/3/send/1"}, {"von": "bus/4", "nach": "fx/1", "art": "send", "zeile": "bus/4/send/1"}, {"von": "bus/1", "nach": "fx/2", "art": "send", "zeile": "bus/1/send/2"}, {"von": "bus/2", "nach": "fx/2", "art": "send", "zeile": "bus/2/send/2"}, {"von": "bus/3", "nach": "fx/2", "art": "send", "zeile": "bus/3/send/2"}, {"von": "bus/4", "nach": "fx/2", "art": "send", "zeile": "bus/4/send/2"}, {"von": "bus/1", "nach": "fx/3", "art": "send", "zeile": "bus/1/send/3"}, {"von": "bus/2", "nach": "fx/3", "art": "send", "zeile": "bus/2/send/3"}, {"von": "bus/3", "nach": "fx/3", "art": "send", "zeile": "bus/3/send/3"}, {"von": "bus/4", "nach": "fx/3", "art": "send", "zeile": "bus/4/send/3"}, {"von": "bus/1", "nach": "fx/4", "art": "send", "zeile": "bus/1/send/4"}, {"von": "bus/2", "nach": "fx/4", "art": "send", "zeile": "bus/2/send/4"}, {"von": "bus/3", "nach": "fx/4", "art": "send", "zeile": "bus/3/send/4"}, {"von": "bus/4", "nach": "fx/4", "art": "send", "zeile": "bus/4/send/4"}, {"von": "bus/1", "nach": "master", "art": "signal"}, {"von": "bus/2", "nach": "master", "art": "signal"}, {"von": "bus/3", "nach": "master", "art": "signal"}, {"von": "bus/4", "nach": "master", "art": "signal"}, {"von": "fx/1", "nach": "master", "art": "signal"}, {"von": "fx/2", "nach": "master", "art": "signal"}, {"von": "fx/3", "nach": "master", "art": "signal"}, {"von": "fx/4", "nach": "master", "art": "signal"}, {"von": "A", "nach": "cue", "art": "signal", "zeile": "deck/1/pfl"}, {"von": "B", "nach": "cue", "art": "signal", "zeile": "deck/2/pfl"}, {"von": "C", "nach": "cue", "art": "signal", "zeile": "pad/1/pfl"}, {"von": "D", "nach": "cue", "art": "signal", "zeile": "pad/2/pfl"}, {"von": "E", "nach": "cue", "art": "signal", "zeile": "place/5/pfl"}, {"von": "F", "nach": "cue", "art": "signal", "zeile": "place/6/pfl"}, {"von": "G", "nach": "cue", "art": "signal", "zeile": "place/7/pfl"}, {"von": "H", "nach": "cue", "art": "signal", "zeile": "place/8/pfl"}, {"von": "L", "nach": "cue", "art": "signal", "zeile": "loops/1/pfl"}, {"von": "bus/1", "nach": "cue", "art": "signal", "zeile": "bus/1/pfl"}, {"von": "bus/2", "nach": "cue", "art": "signal", "zeile": "bus/2/pfl"}, {"von": "bus/3", "nach": "cue", "art": "signal", "zeile": "bus/3/pfl"}, {"von": "bus/4", "nach": "cue", "art": "signal", "zeile": "bus/4/pfl"}] as const;
 
-/** Container number 1..4 for a container path or any control path below it, else null (player N is container N). */
-export function containerVonPfad(pfad: string): 1 | 2 | 3 | 4 | null {
+/** Container number 1..9 for a container path or any control path below it, else null (player N is container N). */
+export function containerVonPfad(pfad: string): 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | null {
   for (let i = 0; i < pultContainerPfad.length; i++) {
     const p = pultContainerPfad[i];
-    if (pfad === p || (typeof pfad === 'string' && pfad.startsWith(p + '/') && pfad.length > p.length + 1)) return (i + 1) as 1 | 2 | 3 | 4;
+    if (pfad === p || (typeof pfad === 'string' && pfad.startsWith(p + '/') && pfad.length > p.length + 1)) return (i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
   }
   return null;
 }
 
-/** Mixer index (containers 0..3, buses 4..7, master 8) of a strip path or any control path below it, else null. */
+/** Mixer index (containers 0..8, buses 9..12, master 13) of a strip path or any control path below it, else null. */
 export function pultMixIndex(pfad: string): number | null {
   for (let i = 0; i < pultMixIndexListe.length; i++) {
     const p = pultMixIndexListe[i];
     if (pfad === p || (typeof pfad === 'string' && pfad.startsWith(p + '/') && pfad.length > p.length + 1)) return i;
   }
   return null;
+}
+
+// one source /2: names added in train D; the lines above keep their text
+export type PultPlaceKind = 'deck' | 'pad' | 'module' | 'loops';
+export type PultEntity = 'place' | 'player' | 'bus' | 'send' | 'stream' | 'alias_stream' | 'input_pair' | 'deck_place' | 'pad_place' | 'module_place' | 'loops_place';
+export const pultPlaces = 9;
+export const pultPlayers = 4;
+export const pultPlaceIds = ["A", "B", "C", "D", "E", "F", "G", "H", "L"] as const;
+export const pultPlaceKinds = ["deck", "deck", "pad", "pad", "module", "module", "module", "module", "loops"] as const;
+export const pultPlaceKindNames = ["deck", "pad", "module", "loops"] as const;
+export const pultFaderClosedDb = -200;
+export const pultKindFaderDefaultDb = {"loops": 0} as const;
+export const pultFixedPlaces = [9] as const;
+export const pultPlaceNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+export const pultPlayerNumbers = [1, 2, 3, 4] as const;
+export const pultDeckPlaces = [1, 2] as const;
+export const pultPadPlaces = [3, 4] as const;
+export const pultModulePlaces = [5, 6, 7, 8] as const;
+export const pultLoopsPlaces = [9] as const;
+export const pultBusNumbers = [1, 2, 3, 4] as const;
+export const pultSendNumbers = [1, 2, 3, 4] as const;
+export const pultServices = ["vorhoer", "klick", "stimme", "produktion"] as const;
+export const pultStreamNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] as const;
+export const pultStreamKind = {"1": "kit", "2": "instrument", "3": "instrument", "4": "production", "5": "bk", "6": "bk", "7": "bk", "8": "cue_only", "9": "bk", "10": "bk", "11": "reserved", "12": "reserved", "13": "reserved", "14": "reserved", "15": "reserved", "16": "reserved"} as const;
+export const pultInstrumentStreams = [2, 3, 5, 6, 7, 9, 10] as const;
+export const pultBkStreams = [5, 6, 7, 9, 10] as const;
+export const pultHostStreams = [2, 3] as const;
+export const pultStreamMidiTarget = {"5": "midi:3:1", "6": "midi:3:2", "7": "midi:3:3", "9": "midi:4:1", "10": "midi:4:2"} as const;
+export const pultStreamSendTargets = ["fx/3", "fx/4"] as const;
+export const pultStreamMidiPorts = 6;
+export const pultDevicePorts = [5, 6] as const;
+export const pultArrReturns = 8;
+export const pultStreamReturns = 8;
+export const pultInputPairs = 4;
+export const pultInputPairNumbers = [1, 2, 3, 4] as const;
+export const pultMidiInPorts = 8;
+export const pultMidiInPortNumbers = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+export const pultInternalInputs = ["erz/1", "erz/2", "erz/3", "erz/5", "erz/6", "erz/7", "pad/1", "pad/2", "deck/1", "deck/2", "place/5", "place/6", "place/7", "place/8", "loops/1"] as const;
+export const pultOutputs = [{"role": "master", "channels": 2, "first": 0}, {"role": "cue", "channels": 2, "first": 2}] as const;
+export const pultOutputChannels = 4;
+export const pultRingChannels = 4;
+export const pultEnvelopeSlots = [{"slot": 0, "kind": "place_strip", "member": 1, "name": "deck/1"}, {"slot": 1, "kind": "place_strip", "member": 2, "name": "deck/2"}, {"slot": 2, "kind": "player_tap", "member": 3, "name": "deck/3"}, {"slot": 3, "kind": "player_tap", "member": 4, "name": "deck/4"}, {"slot": 4, "kind": "stream", "member": 1, "name": "erz/1"}, {"slot": 5, "kind": "stream", "member": 2, "name": "erz/2"}, {"slot": 6, "kind": "stream", "member": 3, "name": "erz/3"}, {"slot": 7, "kind": "production_strip", "member": 4, "name": "erz/4"}, {"slot": 8, "kind": "stream", "member": 5, "name": "erz/5"}, {"slot": 9, "kind": "stream", "member": 6, "name": "erz/6"}, {"slot": 10, "kind": "stream", "member": 7, "name": "erz/7"}, {"slot": 11, "kind": "stream", "member": 9, "name": "erz/9"}, {"slot": 12, "kind": "place_strip", "member": 3, "name": "pad/1"}, {"slot": 13, "kind": "place_strip", "member": 4, "name": "pad/2"}, {"slot": 14, "kind": "master", "member": 0, "name": "master"}, {"slot": 15, "kind": "cue", "member": 0, "name": "cue"}, {"slot": 16, "kind": "extension", "member": 10, "name": "erz/10"}, {"slot": 17, "kind": "extension", "member": -5, "name": "place/5"}, {"slot": 18, "kind": "extension", "member": -6, "name": "place/6"}, {"slot": 19, "kind": "extension", "member": -7, "name": "place/7"}, {"slot": 20, "kind": "extension", "member": -8, "name": "place/8"}, {"slot": 21, "kind": "extension", "member": -9, "name": "loops/1"}] as const;
+export const pultEnvelopeMainSlots = 16;
+export const pultEnvelopeExtensionSlots = 6;
+export const pultEnvelopeSlotOfName = {"deck/1": 0, "deck/2": 1, "deck/3": 2, "deck/4": 3, "erz/1": 4, "erz/2": 5, "erz/3": 6, "erz/4": 7, "erz/5": 8, "erz/6": 9, "erz/7": 10, "erz/9": 11, "pad/1": 12, "pad/2": 13, "master": 14, "cue": 15, "erz/10": 16, "place/5": 17, "place/6": 18, "place/7": 19, "place/8": 20, "loops/1": 21} as const;
+export const pultEnvelopeBkStreamSlots = {"erz/5": 8, "erz/6": 9, "erz/7": 10, "erz/9": 11, "erz/10": 16} as const;
+export const pultRecCodes = [{"code": 1, "kind": "input_pair", "member": 1, "active": true, "name": null}, {"code": 2, "kind": "input_pair", "member": 2, "active": true, "name": null}, {"code": 3, "kind": "input_pair", "member": 3, "active": true, "name": null}, {"code": 4, "kind": "input_pair", "member": 4, "active": true, "name": null}, {"code": 11, "kind": "stream", "member": 1, "active": true, "name": "erz/1"}, {"code": 12, "kind": "stream", "member": 2, "active": true, "name": "erz/2"}, {"code": 13, "kind": "stream", "member": 3, "active": true, "name": "erz/3"}, {"code": 15, "kind": "stream", "member": 5, "active": true, "name": "erz/5"}, {"code": 16, "kind": "stream", "member": 6, "active": true, "name": "erz/6"}, {"code": 17, "kind": "stream", "member": 7, "active": true, "name": "erz/7"}, {"code": 20, "kind": "master", "member": 0, "active": false, "name": null}, {"code": 21, "kind": "place", "member": 3, "active": true, "name": "pad/1"}, {"code": 22, "kind": "place", "member": 4, "active": true, "name": "pad/2"}, {"code": 23, "kind": "place", "member": 1, "active": true, "name": "deck/1"}, {"code": 24, "kind": "place", "member": 2, "active": true, "name": "deck/2"}, {"code": 25, "kind": "place", "member": 5, "active": true, "name": "place/5"}, {"code": 26, "kind": "place", "member": 6, "active": true, "name": "place/6"}, {"code": 27, "kind": "place", "member": 7, "active": true, "name": "place/7"}, {"code": 28, "kind": "place", "member": 8, "active": true, "name": "place/8"}, {"code": 29, "kind": "place", "member": 9, "active": true, "name": "loops/1"}, {"code": 30, "kind": "midi_in", "member": 1, "active": true, "name": null}] as const;
+export const pultRecTapCodes = [11, 12, 13, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27, 28, 29] as const;
+export const pultRecInputByName = {"erz/1": 11, "erz/2": 12, "erz/3": 13, "erz/5": 15, "erz/6": 16, "erz/7": 17, "pad/1": 21, "pad/2": 22, "deck/1": 23, "deck/2": 24, "place/5": 25, "place/6": 26, "place/7": 27, "place/8": 28, "loops/1": 29} as const;
+export const pultRecCodeMax = 30;
+export const pultMasks = {"connection": {"bits": 32, "fields": [{"entity": "inputs.audio_pairs", "from": 0, "width": 4}, {"entity": "inputs.midi_in_ports", "from": 8, "width": 8}]}, "host": {"bits": 32, "fields": [{"entity": "pools.insert_hosts", "from": 0, "width": 8}]}, "player_keylock": {"bits": 8, "fields": [{"entity": "players", "from": 0, "width": 4}]}} as const;
+export const pultArrTracks = 128;
+export const pultGroups = 16;
+export const pultInsertHosts = 8;
+export const pultArrHostSlots = 2;
+export const pultMachinesPerPlace = 1;
+export const pultMachinePlaces = 8;
+export const pultMachineCells = 16;
+export const pultFencedBeatUnits = 2;
+export const pultFencedLoopDecks = 1;
+export const pultFencedLoopTracks = 8;
+export const pultFencedLoopCells = 8;
+export const pultFencedLauncherTracks = 8;
+export const pultMixPlaceFirst = 0;
+export const pultMixBusFirst = 9;
+export const pultMixMaster = 13;
+export const pultKeyTableSize = 25;
+// the page: colour of a place and of its body (CSS values), the fields of the place grid, the banks and the player band (place numbers)
+export const pultPlaceColour = ["var(--a)", "var(--b)", "var(--l1)", "var(--l2)", "var(--p5)", "var(--p6)", "var(--p7)", "var(--p8)", "var(--pl)"] as const;
+export const pultPlaceBodyColour = ["var(--a)", "var(--b)", "var(--d3)", "var(--d3)", "var(--p5)", "var(--p6)", "var(--p7)", "var(--p8)", "var(--pl)"] as const;
+export const pultPageFields = [{"side": "l", "row": 1}, {"side": "r", "row": 1}, {"side": "l", "row": 2}, {"side": "r", "row": 2}] as const;
+export const pultPageBanks = [[1, 2, 3, 4], [5, 6, 7, 8]] as const;
+export const pultPlayerBand = [9] as const;
+
+export function isPlace(n: number): boolean { return Number.isInteger(n) && n >= 1 && n <= pultPlaces; }
+export function isPlayer(n: number): boolean { return Number.isInteger(n) && n >= 1 && n <= pultPlayers; }
+export function isBus(n: number): boolean { return Number.isInteger(n) && n >= 1 && n <= pultBusse; }
+export function isSend(n: number): boolean { return Number.isInteger(n) && n >= 1 && n <= pultSends; }
+export function isStream(n: number): boolean { return Number.isInteger(n) && n >= 1 && n <= pultStroeme; }
+export function isAliasStream(n: number): boolean { return (PULT_ALIAS_STROEME as readonly number[]).includes(n); }
+export function isInputPair(n: number): boolean { return Number.isInteger(n) && n >= 1 && n <= pultInputPairs; }
+export function isMidiInPort(n: number): boolean { return Number.isInteger(n) && n >= 1 && n <= pultMidiInPorts; }
+
+// places and their players; the pad index counts the pad places from 1, 0 means "no pad place"
+export function kindOfPlace(n: number): PultPlaceKind | null { return isPlace(n) ? pultPlaceKinds[n - 1] : null; }
+export function padIndex(place: number): number {
+  let k = 0;
+  for (let i = 0; i < pultPlaceKinds.length; i++) {
+    if (pultPlaceKinds[i] !== 'pad') continue;
+    k++;
+    if (i + 1 === place) return k;
+  }
+  return 0;
+}
+export function placeOfPad(pad: number): number {
+  let k = 0;
+  for (let i = 0; i < pultPlaceKinds.length; i++) {
+    if (pultPlaceKinds[i] !== 'pad') continue;
+    k++;
+    if (k === pad) return i + 1;
+  }
+  return 0;
+}
+// a place whose type is fixed by its kind (kind loops): the place type cannot be chosen
+export function isFixedPlace(n: number): boolean { return (pultFixedPlaces as readonly number[]).includes(n); }
+export function stripOfPlace(n: number): string | null { return isPlace(n) ? pultContainerPfad[n - 1] : null; }
+// the value of <strip>/fader while the core has reported none (the core reports a row only when it leaves its default): the default of the
+// place kind of the strip; every other strip (bus, alias, unknown) starts closed
+export function pultFaderDefault(strip: string): number {
+  const i = (pultContainerPfad as readonly string[]).indexOf(strip);
+  return i < 0 ? pultFaderClosedDb : (pultKindFaderDefaultDb as Record<string, number>)[pultPlaceKinds[i]] ?? pultFaderClosedDb;
+}
+export function playerOfPlace(n: number): number | null { return isPlace(n) ? pultContainerPlayer[n - 1] : null; }
+
+// mixer order: places, then busses, then the master (0-based index, -1 / 0 when there is none)
+export function mixIndexOfPlace(n: number): number { return isPlace(n) ? pultMixPlaceFirst + n - 1 : -1; }
+export function mixIndexOfBus(n: number): number { return isBus(n) ? pultMixBusFirst + n - 1 : -1; }
+export function placeOfMixIndex(k: number): number {
+  return Number.isInteger(k) && k >= pultMixPlaceFirst && k < pultMixPlaceFirst + pultPlaces ? k - pultMixPlaceFirst + 1 : 0;
+}
+export function busOfMixIndex(k: number): number {
+  return Number.isInteger(k) && k >= pultMixBusFirst && k < pultMixBusFirst + pultBusse ? k - pultMixBusFirst + 1 : 0;
+}
+
+// the envelope ring slot of a strip name (deck/1, erz/5, master, ...), -1 when there is none
+export function envelopeSlotOf(name: string): number {
+  return Object.prototype.hasOwnProperty.call(pultEnvelopeSlotOfName, name) ? (pultEnvelopeSlotOfName as Record<string, number>)[name] : -1;
+}
+
+// path parser. A number is read with all its digits, has no leading zero and is followed by the end or by '/'.
+function pultNumberAfter(path: string, prefix: string): { n: number; rest: string } | null {
+  if (path.length <= prefix.length + 1 || !path.startsWith(prefix) || path[prefix.length] !== '/') return null;
+  let i = prefix.length + 1;
+  if (path[i] < '1' || path[i] > '9') return null;
+  let n = 0;
+  while (i < path.length && path[i] >= '0' && path[i] <= '9') {
+    n = n * 10 + (path.charCodeAt(i) - 48);
+    if (n > 1000000) return null;
+    i++;
+  }
+  if (i < path.length && path[i] !== '/') return null;
+  return { n, rest: i < path.length ? path.slice(i + 1) : '' };
+}
+function pultMemberOfTable(table: readonly string[], path: string): { member: number; rest: string } | null {
+  for (let i = 0; i < table.length; i++) {
+    const p = table[i];
+    if (path.length < p.length || !path.startsWith(p)) continue;
+    if (path.length > p.length && path[p.length] !== '/') continue;
+    return { member: i + 1, rest: path.length > p.length ? path.slice(p.length + 1) : '' };
+  }
+  return null;
+}
+function pultMemberOfNumbered(prefix: string, path: string, ok: (n: number) => boolean): { member: number; rest: string } | null {
+  const hit = pultNumberAfter(path, prefix);
+  return hit !== null && ok(hit.n) ? { member: hit.n, rest: hit.rest } : null;
+}
+// the member number of `path` for one entity and the text after the member and its '/', null when the path is none of it;
+// `<kind>_place` gives the place number of a place of that kind
+export function memberOfPath(entity: PultEntity, path: string): { member: number; rest: string } | null {
+  if (typeof path !== 'string') return null;
+  switch (entity) {
+    case 'place': return pultMemberOfTable(pultContainerPfad, path);
+    case 'bus': return pultMemberOfTable(pultBusPfad, path);
+    case 'send': return pultMemberOfTable(pultSendPfad, path);
+    case 'player': return pultMemberOfNumbered(pultPlayerPraefix, path, isPlayer);
+    case 'stream': return pultMemberOfNumbered('strom', path, isStream);
+    case 'alias_stream': return pultMemberOfNumbered('erz', path, isAliasStream);
+    case 'input_pair': return pultMemberOfNumbered('ein', path, isInputPair);
+    default: {
+      const kind = typeof entity === 'string' && entity.endsWith('_place') ? entity.slice(0, -6) : '';
+      const hit = kind === '' ? null : pultMemberOfTable(pultContainerPfad, path);
+      return hit !== null && pultPlaceKinds[hit.member - 1] === kind ? hit : null;
+    }
+  }
+}
+// tries place, bus, send, stream, alias_stream, input_pair, player in this order: deck/1/... is place 1, deck/3/... is player 3
+export function parsePath(path: string): { entity: PultEntity; member: number; rest: string } | null {
+  const order: readonly PultEntity[] = ['place', 'bus', 'send', 'stream', 'alias_stream', 'input_pair', 'player'];
+  for (const entity of order) {
+    const hit = memberOfPath(entity, path);
+    if (hit !== null) return { entity, member: hit.member, rest: hit.rest };
+  }
+  return null;
+}
+
+// regex builder: the same algorithm as number_pattern, list_pattern and entity_alternation of djk/contract/generate_pult.py
+function pultDigitSet(a: number, b: number): string {
+  if (a === b) return String(a);
+  return b === a + 1 ? '[' + a + b + ']' : '[' + a + '-' + b + ']';
+}
+function pultTensPart(firstTens: number, hi: number): string[] {
+  const tens = Math.floor(hi / 10);
+  const units = hi % 10;
+  if (units === 9) return [pultDigitSet(firstTens, tens) + '[0-9]'];
+  const out: string[] = tens > firstTens ? [pultDigitSet(firstTens, tens - 1) + '[0-9]'] : [];
+  out.push(String(tens) + pultDigitSet(0, units));
+  return out;
+}
+export function numberPattern(lo: number, hi: number): string {
+  if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < 1 || hi < lo) throw new RangeError('numberPattern: need 1 <= lo <= hi, got ' + lo + '..' + hi);
+  if (hi <= 9) return pultDigitSet(lo, hi);
+  if (lo !== 1 || hi > 999) throw new RangeError('numberPattern: ranges above 9 start at 1 and end at 999 at most, got ' + lo + '..' + hi);
+  const alt: string[] = ['[1-9]', ...pultTensPart(1, Math.min(hi, 99))];
+  const hundreds = Math.floor(hi / 100);
+  const rest = hi % 100;
+  if (hundreds > 0) {
+    if (rest === 99) {
+      alt.push(pultDigitSet(1, hundreds) + '[0-9][0-9]');
+    } else {
+      if (hundreds > 1) alt.push(pultDigitSet(1, hundreds - 1) + '[0-9][0-9]');
+      for (const x of pultTensPart(0, rest)) alt.push(String(hundreds) + x);
+    }
+  }
+  return '(' + alt.join('|') + ')';
+}
+export function listPattern(numbers: readonly number[]): string {
+  if (numbers.length === 0) throw new RangeError('listPattern: empty list');
+  if (numbers.every((n, i) => n === i + 1)) return numberPattern(1, numbers.length);
+  return '(' + numbers.join('|') + ')';
+}
+function pultEntityPaths(entity: PultEntity): string[] {
+  switch (entity) {
+    case 'place': return [...pultContainerPfad];
+    case 'player': return pultPlayerNumbers.map((n) => pultPlayerPraefix + '/' + n);
+    case 'bus': return [...pultBusPfad];
+    case 'send': return [...pultSendPfad];
+    case 'stream': return pultStreamNumbers.map((n) => 'strom/' + n);
+    case 'alias_stream': return PULT_ALIAS_STROEME.map((n) => 'erz/' + n);
+    case 'input_pair': return pultInputPairNumbers.map((n) => 'ein/' + n);
+    default: {
+      const kind = typeof entity === 'string' && entity.endsWith('_place') ? entity.slice(0, -6) : '';
+      const out = pultContainerPfad.filter((_p, i) => kind !== '' && pultPlaceKinds[i] === kind);
+      if (out.length === 0) throw new RangeError('entityAlternation: unknown entity ' + entity);
+      return out;
+    }
+  }
+}
+export function entityAlternation(entity: PultEntity): string {
+  const groups: Map<string, number[]> = new Map();
+  for (const p of pultEntityPaths(entity)) {
+    const cut = p.lastIndexOf('/');
+    const prefix = p.slice(0, cut + 1);
+    const group = groups.get(prefix);
+    if (group === undefined) groups.set(prefix, [Number(p.slice(cut + 1))]);
+    else group.push(Number(p.slice(cut + 1)));
+  }
+  return [...groups].map(([prefix, numbers]) => prefix + listPattern(numbers)).join('|');
 }

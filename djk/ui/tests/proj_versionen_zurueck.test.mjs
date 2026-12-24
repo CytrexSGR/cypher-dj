@@ -3,8 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pruefeProjekt, neuesProjekt } from '../project/model.ts';
-import { fuehreListeAus } from '../project/commands.ts';
+import { pruefeProjekt } from '../project/model.ts';
 import { Projekte, AblageFehler, normalisiere } from '../project/storage.ts';
 import { Versionen, VERSIONEN_ORDNER } from '../project/versionen.ts';
 import { wende } from '../project/patch.ts';
@@ -62,8 +61,8 @@ test('stelleWiederHer: content back except rev (greater) and wiedergabe_rev 0; t
   assert.equal(JSON.parse(vorher).name, 'neu');
   const r = a.pr.stelleWiederHer(a.slug, id, 'andreas');
   const nach = JSON.parse(fs.readFileSync(a.datei, 'utf8'));
-  const soll = JSON.parse(JSON.stringify(normalisiere(pruefeProjekt(JSON.parse(vBytes)).projekt))); soll.rev = nach.rev; soll.wiedergabe_rev = 0;   // a /1 version is lifted like lies() does
-  assert.deepEqual(nach, soll);
+  const soll = JSON.parse(JSON.stringify(normalisiere(pruefeProjekt(JSON.parse(vBytes)).projekt))); soll.rev = nach.rev; soll.wiedergabe_rev = 0;
+  assert.deepEqual(nach, soll);   // the restored file is the version as this program writes it
   assert.ok(nach.rev > revVor); assert.equal(nach.wiedergabe_rev, 0);
   const s = a.pr.versionen.liste(a.slug).find((x) => x.id === r.gesichert_als);
   assert.equal(s.name, 'before restore'); assert.equal(s.auto, false);
@@ -112,35 +111,18 @@ test('an invalid version (not JSON, fails the check, newer format) is refused: n
   }
 });
 
-// the v1 step document of commit 6bd45190 (as tests/project_seq.test.mjs builds it): a stored /2 file whose group carries seq.schema 1
-const BK = { art: 'intern', name: 'bk', graph: 'drums-909', parameter: {} };
-function rohV1() {
-  const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-  let p = neuesProjekt('v1'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
-  for (const name of ['Drums', 'Bass']) {
-    p = lauf(p, { befehl: 'spur_neu', art: 'instrument', name, geraet: BK });
-    p = lauf(p, { befehl: 'clip_neu', spur_id: p.spuren.at(-1).id, art: 'midi', start_beat: 0, laenge_beats: 64, name: 'SEQ',
-      noten: [0, 4, 8, 12].map((b) => ({ beat: b, laenge: 0.125, ton: 36, vel: 110 })) });
-  }
-  p = lauf(p, { befehl: 'gruppenspur_neu', name: 'SEQ 2', mitglieder: [p.spuren[0].id, p.spuren[1].id] });
-  const roh = kopie(p);
-  roh.format = 'cypherdj-projekt/2'; delete roh.plaetze;
-  roh.gruppen[0].seq = { schema: 1, platz: 2, aktiv: 0, saat: 2, swing: 0.1, stimmen: [], folgen: [null] };
-  return roh;
-}
-
-test('RESTORE of a version holding a raw SEQ v1 document goes through seqV1Wandeln and succeeds', (t) => {
+test('restoring a version of an old format is refused with the format sentence; the version, the project and the history stay', (t) => {
   const a = aufbau(t);
   a.pr.speichere(a.slug, specProjekt());
-  const roh = rohV1();
-  assert.equal('fehler' in pruefeProjekt(kopie(roh)), true, 'without the lift the check refuses the raw document');
+  const alt = JSON.stringify({ ...JSON.parse(fs.readFileSync(a.datei, 'utf8')), format: 'cypherdj-projekt/3' });
   fs.mkdirSync(a.ord, { recursive: true });
-  const id = '20260101T000000000Z--v1';
-  fs.writeFileSync(path.join(a.ord, `${id}.json`), JSON.stringify(roh));
-  const r = a.pr.stelleWiederHer(a.slug, id, 'andreas');
-  assert.ok(a.pr.versionen.liste(a.slug).some((x) => x.id === r.gesichert_als));
-  const nach = JSON.parse(fs.readFileSync(a.datei, 'utf8'));
-  assert.equal(nach.name, 'v1'); assert.equal(nach.gruppen[0].seq.schema, 2);
+  const id = '20260101T000000000Z--old', version = path.join(a.ord, `${id}.json`), log = path.join(path.dirname(a.datei), 'undo.jsonl');
+  fs.writeFileSync(version, alt);
+  const vorher = fs.readFileSync(a.datei), undo = fs.readFileSync(log), anzahl = a.pr.versionen.liste(a.slug).length;
+  assert.throws(() => a.pr.stelleWiederHer(a.slug, id, 'andreas'),
+    (e) => code('version_ungueltig')(e) && /"cypherdj-projekt\/3" cannot be opened, this program reads cypherdj-projekt\/4 only/.test(e.message));
+  assert.deepEqual([fs.readFileSync(a.datei), fs.readFileSync(log), fs.readFileSync(version, 'utf8')], [vorher, undo, alt]);
+  assert.equal(a.pr.versionen.liste(a.slug).length, anzahl, 'no safety version');
 });
 
 test('restore of the version equal to the current state: safety version made, no undo entry, bytes unchanged', (t) => {

@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { reglerInfo } from '../conductor/src/controls_info.ts';
-import { pultMixIndexListe } from '../contract/pult.ts';
+import { pultMixIndexListe, pultPlayerNumbers, isPlayer, entityAlternation, listPattern, numberPattern, pultBkN, playerOfPlace, pultStreamSendTargets, pultSendNumbers, PULT_ALIAS_STROEME, pultStreamReturns, pultContainerPfad, pultFaderDefault, pultFaderClosedDb } from '../contract/pult.ts';
+import { uncaptured } from './public/pult_derived.js';
 import { SLUG } from './collection.ts';
 import type { ProjOptionen } from './areas/proj/area.ts';
 import type { GeraeteOptionen } from './areas/devices/area.ts';
@@ -25,6 +26,7 @@ import { type Fassung, hatHandEins } from './deck_operation.ts';
 import { Vorhoeren } from './prelisten.ts';
 import type { MusterPlan, Fahrt } from './track.ts';
 import { MAX_SCHLEIFE_TAKTE, type Spur } from './track.ts';
+import type { MachinePlan, MachineSent } from './track_machine.ts';
 import type { AuftragStarter } from './vorbereitung_job.ts';
 import { reglerVonGraph } from './graphs.ts';
 import { startwerteVon } from './graph_startwerte.ts';
@@ -97,6 +99,7 @@ export interface ServerOptionen {
   tempo?: number;   // W28 S7: djk-start --tempo BPM (60 to 200): the tempo the kern is set to at its first contact and after every kern start of this run; wins over the stored one
   fassungenDeckel?: number;   // t_9f6d310c: bytes of unheld versions the working stock keeps (default 1 GB, working_inventory.ts FASSUNGEN_DECKEL)
   wiederOeffnenFristMs?: number;   // how long the start waits for the kern before it gives up reopening the remembered project (default 15000)
+  quittungFristMs?: number;   // tests without a core: end a receipt wait after this long while no receipt at all arrived (areas/live/controls.ts); unset in operation
   systemstartMs?: number;   // boot time of the machine in epoch ms (tests; default /proc/stat btime), see systemstartMs()
   mutationen?: string[]; log?: (zeile: Record<string, unknown>) => void;
   // Läuft der Kern im Prüfmodus (§19.0)? true/false aus der Konfig (--kern-pruefmodus an|aus), sonst unbekannt:
@@ -118,7 +121,9 @@ export interface ServerOptionen {
   rasterOrdner?: string;  // Plan Grid: Vorgabe ~/.config/cypherdj/raster
   huellen?: string;  // Ohr T5: Vorgabe /dev/shm/cypherdj[-i]/huellen
   busRing?: string;  // GET /analyse/live: audio ring, default <shmOrdner>/bus
+  scopeRing?: string;  // GET /scope/samples: the live tap ring of the core, default <shmOrdner>/scope
   wirtOrdner?: string;  // Studio S6: Ordner der Wirt-Sockets (Vorgabe /dev/shm/cypherdj[-i])
+  preparedDir?: string;   // prepared automation tracks (areas/spur/prepared.ts; default: spuren/ next to the stored session setups)
   baukastenOrdner?: string;  // Baukasten S2: Ordner der Graphen baukasten-<gruppe>.json (Vorgabe ~/.config/cypherdj[-i])
   sammlungen?: string;   // Sets: folder, default from the storage table (kind sammlungen)
   musterBibliothek?: string;   // S2b: eigene Strudel-Muster, default from the storage table (kind muster)
@@ -143,6 +148,7 @@ export interface ServerOptionen {
   samplerOrdner?: string;   // sampler A1: the cut store (Vorgabe $CYPHERDJ_SAMPLER / ~/.config/cypherdj/sampler); tests give their own
   analyse?: string;      // Slice 3a: Analyse-Ablage (Karten), Vorgabe nur im Betrieb: $CYPHERDJ_ANALYSE, sonst ~/werkstatt/cypher-dj-analyse
   einleserModul?: string;  // Mediathek T2: Python-Modul für POST /mediathek/vorbereiten (Vorgabe werkstatt.einzeln); Python selbst: `python`
+  workshopMissing?: () => boolean | Promise<boolean>;  // is preparing impossible (workshop.ts)? default: asked only when neither `python` nor `einleserModul` is given
   auftragStart?: AuftragStarter | null;  // Library plan task 11: starter of the queue command; null starts nothing (tests), undefined is the real one
   vorhoeren?: Vorhoeren;   // S7: Vorhören als Kern-Eingang (Tests: Attrappe statt Vorhörer-Prozess)
   klangBefehl?: string;  // Task 3: Programm für POST /klang (Vorgabe djk/hosts/carla/djk-klang); Tests biegen es auf ein Stub-Skript um
@@ -161,8 +167,27 @@ export const GRAPH_ABGELEHNT = [4, 6, 7, 8];   // quittung states of a refused c
 export const DROSSEL_MS: Record<string, number> = { '/uhr': 50, '/zustand/deck': 100, '/pegel': 100, '/zustand/komp': 100, '/zustand/arr': 50, '/zustand/ein': 250, '/zustand/rec': 100, '/zustand/mix': 100, '/e/ins_gr': 100, '/e/stufe_pegel': 100,
   '/zustand/spektrum': 40,   // 1.15 A7b: 25 Hz, keyed per source (kanal)
   '/zustand/mod': 40 };   // strand 6 task 1.5/1.8: 25 Hz per modulator, keyed per nr (server.ts)
+// The two dynamics reports carry peaks: inside one throttle window they are merged by peak, or every second spike of the core's 20 Hz would be lost.
+// Levels take the higher value; a gain change the stronger one with its sign (negative = lift). Every other address keeps "the last one wins".
+const higher = (a: number, b: number): number => Math.max(a, b);
+const stronger = (a: number, b: number): number => (Math.abs(a) > Math.abs(b) ? a : b);
+export const PEAK_MERGE: Record<string, Record<string, (a: number, b: number) => number>> = {
+  '/e/stufe_pegel': { ein_db: higher, aus_db: higher }, '/e/ins_gr': { gr_db: stronger } };
+/** The waiting report of a window joined with the next one: its fields, with the peak fields merged (a value that is no number does not count). */
+export function mergePeaks(rules: Record<string, (a: number, b: number) => number>, waiting: Record<string, unknown>, next: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...next };
+  for (const [field, merge] of Object.entries(rules)) {
+    const a = waiting[field], b = next[field];
+    if (typeof a === 'number' && Number.isFinite(a)) out[field] = typeof b === 'number' && Number.isFinite(b) ? merge(a, b) : a;
+  }
+  return out;
+}
 // /lage container.art: the core's code (/e/container/quelle) as the page reads it
-export const CONTAINER_ART = ['leer', 'player', 'modul'] as const;
+export const CONTAINER_ART = ['leer', 'player', 'modul', 'input'] as const;
+/** The `container` list of GET /lage from the art numbers the core reported. The core starts every place on 'player'; a place without a player plays
+ *  none, so it reads empty there (D1). */
+export const containerLage = (arten: readonly number[]): { art: (typeof CONTAINER_ART)[number] }[] =>
+  arten.map((art, i) => ({ art: CONTAINER_ART[art] === 'player' && playerOfPlace(i + 1) === null ? 'leer' : CONTAINER_ART[art] }));
 export const INS_GR_FRIST_MS = 500;   // 1.10 slice 4a: as the page's meters (MIX_FRIST_MS); the kern sends 20 Hz while a stage runs
 export const DURCHREICHEN = new Set(['/uhr', '/zustand/deck', '/pegel', '/e/regler', '/e/hand', '/e/geladen', '/e/hotcue', '/e/fx',
   '/e/fx/zuweisung', '/e/fx/routing', '/e/container/quelle', '/q', '/e/protokollfehler', '/e/halter', '/e/neustart', '/k/willkommen', '/e/ki', '/e/mitschnitt', '/e/raster',
@@ -178,6 +203,7 @@ export interface Eintrag {
   material_id: string; titel: string; camelot: string | null; quelle_bpm: number; dauer_s: number; lufs: number;
   tore_ok: boolean; basis_bpm: number; fassung: number; beats: number | null; erste_eins_quell_beat: number;
   eins_unsicher: boolean;   // tore.eins.unsicher der Fassung (2026-10-11): die Seite zeigt „downbeat?“
+  stems: boolean;           // the version carries the four deck stems
 }
 
 export function leseBestand(dir: string): Eintrag[] {
@@ -192,9 +218,10 @@ export function leseBestand(dir: string): Eintrag[] {
       const mo = path.join(dir, String(z.material_id));
       const fj = path.join(dir, String(z.material_id), 'fassungen', `${Math.round(Number(z.basis_bpm) * 1000)}_r${z.fassung}`, 'fassung.json');
       let beats: number | null = null;
-      let eins = 0, unsicher = false, bewertet = false;
+      let eins = 0, unsicher = false, bewertet = false, stems = false;
       try {
-        const j = JSON.parse(fs.readFileSync(fj, 'utf8')) as { beats?: number; erste_eins_quell_beat?: number; tore?: { eins?: { unsicher?: unknown } } };
+        const j = JSON.parse(fs.readFileSync(fj, 'utf8')) as { analyse_quelle?: string; beats?: number; erste_eins_quell_beat?: number; tore?: { eins?: { unsicher?: unknown } } };
+        stems = j.analyse_quelle === 'stems';
         beats = j.beats ?? null;
         eins = j.erste_eins_quell_beat ?? 0;
         unsicher = j.tore?.eins?.unsicher === true;
@@ -211,7 +238,7 @@ export function leseBestand(dir: string): Eintrag[] {
         material_id: String(z.material_id), titel: String(z.titel), camelot: (z.camelot as string) ?? null,
         quelle_bpm: Number(z.quelle_bpm), dauer_s: Number(z.dauer_s), lufs: Number(z.lufs), tore_ok: z.tore_ok === 1,
         basis_bpm: Number(z.basis_bpm), fassung: Number(z.fassung), beats, erste_eins_quell_beat: eins,
-        eins_unsicher: unsicher,
+        eins_unsicher: unsicher, stems,
       };
     });
   } finally { db.close(); }
@@ -224,6 +251,8 @@ export const TYPEN: Record<string, string> = {
 
 export interface SpurLauf { quelle: string; anker: number; ende: number; fahrten: Fahrt[]; timer: NodeJS.Timeout[]; offen: MusterPlan[]; gruppen: Set<string>; ids: number[]; teile: { id: number; teil: number; pfad: string }[];
   schleife?: SchleifenStand; planend?: number;
+  maschine?: MachinePlan[]; maschineFehler?: { teil: number; pfad: string; status: number; grund: string }[];   // machine moves still to do, and the refused ones
+  sent?: MachineSent[];   // launches handed to the core; a stop takes back those that still wait
   bogen?: { name: string; takte: number; plan: { takt: number; strom: number | null; text: string }[] } }   // strand 11 task 7.5: set by POST /bogen   // 1.12 S7: only for a loop track; planend = end beat of the pass the watcher is sending (MAJOR 1)
 // 1.12 S7 (M13): state of a loop track. anker_naechster = start beat of the next pass not yet sent (MINOR 5: the one name for it),
 // durchlauf = its number k, teilNr = its first part number, n = its length in bars; durchlaeufe = the last two sent passes (MINOR 6).
@@ -248,22 +277,24 @@ export function schleifeAusDatei(x: unknown): SchleifenStand | null {
 // K2: Regler, die /lage erst zeigt, wenn sie von der Vorgabe (INTERFACES §1.5) abweichen
 // Kompressor je Quellkanal (2026-10-11): in der Lage, sobald ein Feld von seiner Vorgabe abweicht
 const KOMP_VORGABE: Record<string, number> = { an: 0, schwelle: -18, ratio: 4, attack: 10, release: 120, makeup: 0, mix: 1, sc: 0 };
-export const kompAbweichend = (p: string, w: number): boolean => { const m = /^(?:deck\/[1-4]|erz\/[1-8]|pad\/[12])\/komp\/(\w+)$/.exec(p); return !!m && m[1] in KOMP_VORGABE && w !== KOMP_VORGABE[m[1]]; };
+const KOMP_PFAD = new RegExp(String.raw`^(?:${entityAlternation('player')}|erz\/${numberPattern(1, pultStreamReturns)}|${entityAlternation('place')})\/komp\/(?<feld>\w+)$`);   // the stream strips erz/1..8 of the old mixer, one per stream return
+export const kompAbweichend = (p: string, w: number): boolean => { const feld = KOMP_PFAD.exec(p)?.groups?.feld; return feld !== undefined && feld in KOMP_VORGABE && w !== KOMP_VORGABE[feld]; };
 // 1.15 A2: the 345 mix-tool controls (gate, util, mb, lim, spektrum/kanal) show in lage only once they differ from their default, like komp.
 // The default comes from the contract table (controls_info.ts, compared with the C++ table by its test); the comparison runs in float32, because
 // the core reports floats and lim/decke -0.3 is not exact there. The path set itself is PFAD (hand_operation.ts), checked before the kern is called.
 // Decks the page server opens: all four of the core (places plan 2026-11-13, decision 1: deck 4 opens like deck 3). The Ohr (hearing check)
-// covers all four as well, see hoerenAus, hoerscheinTakt and the ear reader's channel list.
-export const OFFENE_DECKS = [1, 2, 3, 4] as const;
-export function istOffenesDeck(d: unknown): d is 1 | 2 | 3 | 4 { return d === 1 || d === 2 || d === 3 || d === 4; }
-export const WERKZEUG_PFAD = /^(?:(?:deck\/[1-4]|erz\/[1-7]|pad\/[12]|bus\/[1-4])\/(?:gate|util|mb|lim)\/|spektrum\/kanal$)/;
+// covers all four as well, see hoerenAus, hoerscheinTakt and the ear reader's channel list. The list is the players of pult.json.
+export const OFFENE_DECKS = pultPlayerNumbers;
+export function istOffenesDeck(d: unknown): d is (typeof pultPlayerNumbers)[number] { return typeof d === 'number' && isPlayer(d); }
+// erz/1..7: every old stream strip but erz/8, the cue stream; no core row matches them today
+export const WERKZEUG_PFAD = new RegExp(String.raw`^(?:(?:${entityAlternation('player')}|erz\/${numberPattern(1, pultStreamReturns - 1)}|${entityAlternation('place')}|${entityAlternation('bus')})\/(?:gate|util|mb|lim)\/|spektrum\/kanal$)`);
 export const werkzeugAbweichend = (p: string, w: number): boolean => {
   if (!WERKZEUG_PFAD.test(p)) return false;
   const vorgabe = reglerInfo(p)?.vorgabe;
   return vorgabe !== undefined && Math.fround(w) !== Math.fround(vorgabe);
 };
 // S5r: graph knobs <channel>/bk/1..64 (default 0.5) show in lage only once they differ, like komp; S14: fx/3, fx/4 /bk/1..64 too; master/bk/1..64 (master insert graph)
-const BK_ZEILE = /^((?:deck\/[1-4]|erz\/(?:[1-35-7]|9|10)|pad\/[12]|fx\/[34]|master))\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/;
+export const BK_ZEILE = new RegExp(String.raw`^((?:${entityAlternation('player')}|erz\/${uncaptured(listPattern(PULT_ALIAS_STROEME))}|${uncaptured(entityAlternation('place'))}|(?:${pultStreamSendTargets.join('|')})|master))\/bk\/${numberPattern(1, pultBkN)}$`);
 /** Per graph name: the start position per knob and the knob numbers the graph has (a `regler` node); null = the graph file cannot be read. */
 export type BkVorgabe = { vorgabe: number[]; knoepfe: ReadonlySet<number> } | null;
 /** A graph knob row differs from where its graph starts it (the panel default, else the graph's `vorgabe`, 0.5 where it has none) AND belongs to a graph that sits on the channel: the core keeps
@@ -281,12 +312,21 @@ export const bkAbweichend = (p: string, w: number, geladen: Record<string, strin
 };
 // Bug t_bffc3708: every channel whose mixer a player sets, not erz/1..3 only (a level helper took the missing erz/5..7 fader for 0 dB). erz/4 belongs to
 // the production, erz/8 is cue only: both stay out. Fader, trim, eq, kill and filter always show (a closed fader is a value); a send (1..4) only off its default.
-const LAGE_KANAL = '(?:deck\\/[1-4]|pad\\/[12]|erz\\/(?:[1-35-7]|9|10))';   // M8: the alias rows of the strom tracks (streams 9 and 10 included)
+const LAGE_KANAL = `(?:${entityAlternation('player')}|${uncaptured(entityAlternation('place'))}|erz/${uncaptured(listPattern(PULT_ALIAS_STROEME))})`;   // M8: the alias rows of the strom tracks (streams 9 and 10 included)
 export const LAGE_KANALZUG = new RegExp(`^${LAGE_KANAL}\\/(?:fader|trim|eq\\/|kill\\/|filter)`);
+/** Pre-listen switches: shown while they are on, so a controller can light its CUE keys and nobody searches for a silent headphone. */
+export const LAGE_PFL = /\/pfl$/;
 /** The own colour type of a channel (<channel>/color/art, -1 = follows the global color/art): shown in lage only once it is set. */
-export const LAGE_FARBE = new RegExp(`^(?:${LAGE_KANAL}|bus\\/[1-4])\\/color\\/art$`);
-export const LAGE_SEND = new RegExp(`^${LAGE_KANAL}\\/send\\/[1-4]$`);
+export const LAGE_FARBE = new RegExp(`^(?:${LAGE_KANAL}|${entityAlternation('bus')})\\/color\\/art$`);
+export const LAGE_SEND = new RegExp(`^${LAGE_KANAL}\\/send\\/${numberPattern(1, pultSendNumbers.length)}$`);
 export const LAGE_ABWEICHEND: Record<string, number> = { 'master/kleber': 0, 'duck/tiefe': 0, 'duck/release': 200, 'fx/2/rueckweg': 0, 'color/art': 0, 'color/param': 0.5 };
+
+/** The core reports a row only when it leaves its default. When it is about to replay its remembered rows, a strip fader whose default is not
+ *  "closed" (the loop player's) stands at that default until a report says otherwise; a reported value is never overwritten. So /lage, scenes,
+ *  setups and the page get it. Without a replay (the core still knew the page server) nothing is claimed. */
+export function seedFaderDefaults(regler: Record<string, number>): void {
+  for (const k of pultContainerPfad) if (pultFaderDefault(k) > pultFaderClosedDb) regler[`${k}/fader`] ??= pultFaderDefault(k);
+}
 
 // Card t_7f487235: the memory the restore plan after a kern restart is made of (FX type of units 1/2, FX assignments 1-3, graphs with owner; the loop boxes are gone with the container core, an old file
 // that still carries them is read and the parts are ignored), kept in neustart_stand.json next to aktive_loops.json. `generation` is the kern generation it was true for, `sample` the kern's sample position of the last greeting seen (the same generation with a smaller

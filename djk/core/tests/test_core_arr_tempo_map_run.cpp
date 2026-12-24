@@ -448,7 +448,7 @@ int main() {
     PRUEF(gleich && spitze > 1e-3);
   }
   {  // (h) the frozen audio of an instrument track equals the live playback
-    const double pan = std::cos(M_PI / 4.0);   // the pan law at the centre (arr_output.cpp)
+    const double pan = 1.0;   // the pan law of the track strip at the centre (balance law: 0 dB)
     for (const double von : {0.0, 70.0, 110.0}) {
       char n1[80], n2[80];
       std::snprintf(n1, sizeof n1, "test_kern_arr_tempo_karte_lauf_h1_%d", (int)von);

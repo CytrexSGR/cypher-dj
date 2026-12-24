@@ -1,4 +1,4 @@
-// Kraken patch field task 4: the pin list (steckfeld.ts), its place in the project model (`geraet.stifte` of a Baukasten track, format /2 only),
+// Kraken patch field task 4: the pin list (steckfeld.ts), its place in the project model (`geraet.stifte` of a Baukasten track),
 // the playback translator (`stifte` on the bk track) and the playback view (a pin change is a playback change). Pure calculation: no server.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,10 +55,8 @@ test('a project with stifte loads, saves and loads equal; the empty list is kept
   assert.equal('stifte' in pruefeProjekt(mitSpur(bk())).projekt.spuren[0].geraet, false, 'absent stays absent');
 });
 
-test('refused: stifte in a /1 file, a bad entry, and stifte on a rack member', () => {
-  const alt = mitSpur(bk({ stifte: [[0, 0, 0, 0.5]] })); alt.format = 'cypherdj-projekt/1'; delete alt.gruppen; delete alt.master;
-  assert.match(pruefeFehler(alt) ?? '', /stifte/);
-  for (const roh of [[[0, 0, 0, 2]], [[0, 0, 0, 0]], [[3, 0, 0, 0.5]], 'x', [[0, 0, 0, 0.5], [0, 0, 0, 0.5]]]) {
+test('refused: a bad entry, and stifte on a rack member', () => {
+  for(const roh of [[[0, 0, 0, 2]], [[0, 0, 0, 0]], [[3, 0, 0, 0.5]], 'x', [[0, 0, 0, 0.5], [0, 0, 0, 0.5]]]) {
     assert.match(pruefeFehler(mitSpur(bk({ stifte: roh }))) ?? '', /stifte/, JSON.stringify(roh));
   }
   const rack = mitSpur({ art: 'rack', kette: 0, glieder: [{ id: 'g1', geraet: bk({ stifte: [[0, 0, 0, 0.5]] }) }] });

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { baueFrontplatte, steuerungen, parameterVon } from '../public/panel.js';
 import { surgeAdapter } from '../public/surge_adapter.js';
-import { hostAdapter, RB338_HOST_NAME, knobHostName, hostLernStand, hostLernAnfrage, hostZiel, hostSchluessel } from '../public/host_adapter.js';
+import { hostAdapter, RB338_HOST_NAME, knobHostName, hostFolge, hostLernStand, hostLernAnfrage, hostZiel, hostSchluessel } from '../public/host_adapter.js';
 import { geraetePanel } from '../devices_parameter.ts';
 
 class K {
@@ -116,4 +116,38 @@ test('app.js wiring: the three host panels get the channel and the host learn op
   assert.match(ansicht, /const lernen = g\.name === 'bk' && opt\.lernen \? opt\.lernen : null;/);
   assert.match(ansicht, /if \(lernen\) adapter\.lernPfad = \(pn\) => bkZeilenPfad\(/);
   assert.doesNotMatch(ansicht, /hostSchluessel|hostLernOpt|hostName/);
+});
+
+test('a hand move of a learned slot row (/e/hand, strom/ or erz/ path) moves the host panel control: the Surge adapter follows without sending', async () => {
+  const { fp, zelle, adapter } = surgePlatte({ an: false, wartet: null, gelernt: new Set() });
+  const gesendet = [];
+  const stumm = surgeAdapter('bass', { kanal: 'erz/2', parameter: geraetePanel({ art: 'surge' }).parameter, post: async (p, b) => { gesendet.push(b); return { ok: true, code: 200, j: {} }; } });
+  const wer = (kanal) => (kanal === 'erz/2' ? stumm : undefined);
+  const zuvor = stumm.get('a_filter1_cutoff');
+  assert.ok(hostFolge(ZIELE, 'strom/2/bk/1', 0.8, wer) === 'erz/2', 'the kern path strom/2/bk/1 resolves to the mapped row erz/2/bk/1');
+  assert.ok(stumm.get('a_filter1_cutoff') === 0.8 && zuvor !== 0.8, 'the panel reads the forwarded travel');
+  assert.ok(hostFolge(ZIELE, 'erz/2/bk/1', 1.5, wer) === 'erz/2' && stumm.get('a_filter1_cutoff') === 1, 'clamped');
+  assert.ok(hostFolge(ZIELE, 'erz/2/bk/2', 0.3, wer) === null, 'a row that is not learned (gelernt false) does not move a control');
+  assert.ok(hostFolge(ZIELE, 'erz/2/bk/7', 0.3, wer) === null, 'an unmapped row');
+  assert.ok(hostFolge(ZIELE, 'erz/2/bk/1', 'x', wer) === null, 'a non-numeric value');
+  assert.ok(hostFolge(ZIELE, 'erz/3/bk/1', 0.3, wer) === null, 'no adapter on that channel');
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(gesendet, [], 'following never posts to the host (the wirt already got the value from the weiterleitung)');
+  fp.aktualisiere();
+  assert.ok(adapter && zelle);
+});
+
+test('host adapters (RB-338, Cypher Modular): folge maps the host name back to the panel parameter', () => {
+  const post = async () => ({ ok: true, code: 200, j: {} });
+  const rb = hostAdapter({ gruppe: 'melodie', kanal: 'erz/3', hostName: (p) => RB338_HOST_NAME[p] ?? null, hostZuPanel: (n) => Object.entries(RB338_HOST_NAME).find(([, h]) => h === n)?.[0] ?? null, post });
+  assert.ok(hostFolge(ZIELE, 'strom/3/bk/1', 0.25, (k) => (k === 'erz/3' ? rb : undefined)) === 'erz/3');
+  assert.ok(rb.get('cutoff') === 0.25);
+});
+
+test('page wiring: /e/hand reaches hostFolgen, which redraws the host panel of the channel once per frame', () => {
+  const strom = fs.readFileSync(path.join(import.meta.dirname, '..', 'public', 'stream.js'), 'utf8');
+  assert.match(strom, /case '\/e\/hand': registerHand\(String\(f\.pfad \?\? ''\)\); hostFolgen\(f\.pfad, f\.wert\); break;/);
+  const g = fs.readFileSync(path.join(import.meta.dirname, '..', 'public', 'graphs_view.js'), 'utf8');
+  assert.match(g, /export function hostFolgen\(pfad, wert\)/);
+  assert.match(g, /hostListen\.get\(k\)\?\._fp\?\.aktualisiere\(\)/);
 });

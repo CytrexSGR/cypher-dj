@@ -3,7 +3,8 @@
 // Pure model, unroller and text tests, no server.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { rolleZeileAus } from '../project/machine_ausrollen.ts';
 import { BASS_PROFILE, BASS_BAHNEN, bassProfil, istBassGraph } from '../project/machine_bass_punkte.ts';
@@ -13,7 +14,7 @@ import { LOWLINE_GRAPH, RAWLINE_GRAPH } from '../project/model_types.ts';
 
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const live = () => {
-  const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  const p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
   return p;
 };
 const gruppeAn = (p, platz) => p.gruppen.find((g) => g.id === p.plaetze[platz - 1].gruppe);

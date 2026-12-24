@@ -112,15 +112,45 @@ pub fn drums_spitze_db(p: &mut Programm, noten: &[u8]) -> f64 {
 }
 
 /// Sample peak in dBFS of the chord bound: eight notes at velocity 127 held 1 s, 1 s tail; `einstimmig`: C3 alone.
-pub fn akkord_spitze_db(p: &mut Programm, einstimmig: bool) -> f64 {
+pub fn akkord_spitze_db(p: &mut Programm, einstimmig: bool) -> f64 { held_peak_db(p, einstimmig, 0, 1.0) }
+
+/// The same chord moved by `shift` semitones, its keys down for `seconds`: a sound that swells, or one that is loud in another
+/// register, passes the bound above and clips later.
+pub fn held_peak_db(p: &mut Programm, einstimmig: bool, shift: i8, seconds: f32) -> f64 {
     p.setze_takt(0.0, 2.0 / SR as f64);
-    let noten: &[u8] = if einstimmig { &[60] } else { &AKKORD };
+    let base: &[u8] = if einstimmig { &[60] } else { &AKKORD };
+    let notes: Vec<u8> = base.iter().map(|n| n.saturating_add_signed(shift)).collect();
     let (mut l, mut r) = (vec![], vec![]);
-    for n in noten { p.note_an(*n, 1.0); }
-    lauf(p, 1.0, &mut l, &mut r);
-    for n in noten { p.note_aus(*n); }
+    for n in &notes { p.note_an(*n, 1.0); }
+    lauf(p, seconds, &mut l, &mut r);
+    for n in &notes { p.note_aus(*n); }
     lauf(p, 1.0, &mut l, &mut r);
     spitze_db(&l, &r)
+}
+
+/// The typical line of the RAWLINE voice, loudness (LUFS) and peak (dBFS): sixteen steps in the low register, four accents (k25), two slides (k26), 125 BPM,
+/// gate 0.5 of a step, 0.3 s of tail. Its presets are trimmed on it: the held notes of `phrase_tonal` fall through the amplifier decay and read 7 to 14 dB low.
+pub fn rawline_linie(p: &mut Programm) -> (f64, f64) {
+    p.setze_takt(0.0, 125.0 / 60.0 / SR as f64);
+    let noten = [36u8, 36, 48, 36, 39, 36, 43, 36, 36, 48, 36, 39, 36, 41, 43, 36];
+    let (akzent, slide) = ([3usize, 7, 10, 14], [5usize, 12]);
+    let schritt = (60.0 / 125.0 / 4.0 * SR as f64).round() as usize;
+    let mut y = Vec::new();
+    for (i, &n) in noten.iter().enumerate() {
+        p.setze_regler(25, akzent.contains(&i) as u8 as f32);
+        p.setze_regler(26, slide.contains(&i) as u8 as f32);
+        p.note_an(n, 0.8);
+        for s in 0..schritt {
+            if s == schritt / 2 && !(i + 1 < noten.len() && slide.contains(&(i + 1))) { p.note_aus(n); }
+            let (l, r) = p.sample_stereo();
+            y.push(0.5 * (l + r));
+        }
+    }
+    for _ in 0..(0.3 * SR as f64) as usize {
+        let (l, r) = p.sample_stereo();
+        y.push(0.5 * (l + r));
+    }
+    (lufs_fenster(&y, &y, 0, y.len()), spitze_db(&y, &y))
 }
 
 /// target, window and bound (`lautheit.json`)
@@ -187,8 +217,10 @@ pub fn regel(d: &Value) -> Regel {
 
 /// The roster of the spec: every `geraete.json` entry with `art: bk` and family mono, poly, neuro or drums, and every recipe of
 /// `demos/recipes/MANIFEST.json` that is not an effect. (The RB-338 is no Baukasten graph; its check lives in `rb_dsp`.)
-pub fn roster() -> Vec<Eintrag> {
-    let w = wurzel_crate();
+pub fn roster() -> Vec<Eintrag> { roster_in(&wurzel_crate()) }
+
+/// The same roster of another copy of the crate's data (`w` holds `geraete.json` and `demos/`): the preset guard's copies.
+pub fn roster_in(w: &Path) -> Vec<Eintrag> {
     let lese = |p: PathBuf| -> Value { serde_json::from_str(&std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))).unwrap() };
     let mut v = vec![];
     for g in lese(w.join("geraete.json")).as_array().unwrap() {
@@ -198,7 +230,8 @@ pub fn roster() -> Vec<Eintrag> {
         let ton = EINZELTON.contains(&id.as_str()).then(|| vec![60u8]);
         let pfad = w.join("demos").join(format!("{id}.json"));
         // one voice plays C3 alone (by the graph's voice count, not by its family: mono graphs may be eight voices wide)
-        let stimmen = lese(pfad.clone())["stimmen"].as_u64();
+        // a graph file that is missing fails where it is loaded, not here: the roster is also read for other graphs (preset guard)
+        let stimmen = std::fs::read_to_string(&pfad).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|g| g["stimmen"].as_u64());
         v.push(Eintrag {
             pfad,
             familie: fam.to_string(),
@@ -253,11 +286,12 @@ pub fn presets(graph: &str) -> Vec<Preset> {
     v
 }
 
+static PROBEN: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
 /// The sample root: every file the shipped graphs read, generated (`proben`, deterministic) into a folder of its own, written once
 /// per process. Files that are not generated come from `BK_PROBEN` when it is set (linked in, nothing is copied).
 pub fn proben_wurzel() -> PathBuf {
-    static W: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-    W.get_or_init(|| {
+    PROBEN.get_or_init(|| {
         let w = std::env::temp_dir().join(format!("bk-lautheit-{}", std::process::id()));
         std::fs::create_dir_all(&w).unwrap();
         let schreibe = |n: &str, d: &[f32]| std::fs::write(w.join(n), crate::proben::bytes(d)).unwrap();
@@ -287,8 +321,10 @@ pub fn standin(id: &str) -> bool {
     !std::env::var_os("BK_PROBEN").is_some_and(|d| PathBuf::from(d).join(n).exists())
 }
 
-/// Removes the generated sample root (the tool calls it at the end).
-pub fn proben_wurzel_loeschen() { let _ = std::fs::remove_dir_all(proben_wurzel()); }
+/// Removes the generated sample root, when one was written (the tools call it at the end).
+pub fn proben_wurzel_loeschen() {
+    if let Some(w) = PROBEN.get() { let _ = std::fs::remove_dir_all(w); }
+}
 
 /// Renders the reference phrase and the bound of one entry, with a preset on top of the graph's defaults or without.
 /// `Err` carries the translator's message (a graph whose sample files are missing, for one).
@@ -317,6 +353,9 @@ pub fn messen(e: &Eintrag, preset: Option<&Preset>, wurzel: &Path) -> Result<Mes
         }
     }
 }
+
+/// The rule as it was at build time, for a program that runs without the crate folder (`preset_breed`).
+pub fn daten_regel() -> Regel { regel(&serde_json::from_str(include_str!("../lautheit.json")).expect("lautheit.json of the crate")) }
 
 /// What `lautheit.json` allows for `key` (`graph` or `graph/preset`): `(allowed |offset| in dB, allowed chord peak in dBFS)`.
 pub fn erlaubt(d: &Value, key: &str, graph: &str, r: &Regel) -> (f64, f64) {

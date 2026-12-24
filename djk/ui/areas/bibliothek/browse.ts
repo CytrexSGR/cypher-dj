@@ -2,6 +2,7 @@
 // Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import { Router } from '../../http/router.ts';
 import { KollektionSpeicher } from '../../collections/store.ts';
 import { rangVon } from '../../collections/feste.ts';
@@ -23,8 +24,11 @@ import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { leseBestand, istOffenesDeck } from '../../server_kopf.ts';
 import type { Eintrag } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
+import { STUDIO_STREAMS } from '../../public/pult_derived.js';
 import { leseAusgeblendet } from '../../ausgeblendet.ts';
 import { vorbereitungOrdnerVorgabe } from '../../paths.ts';
+import { fehlerKoerper } from '../../http/error_form.ts';
+import { WORKSHOP_MISSING } from '../../workshop_text.ts';
 
 export function mediathekSuche(this: Oberflaeche, url: URL, a: http.ServerResponse): void {
   try {
@@ -60,7 +64,7 @@ export function klaengeSuche(this: Oberflaeche, url: URL, a: http.ServerResponse
     this.json(a, 200, { treffer: [...eigene, ...m.treffer].slice(0, limit), gesamt: eigene.length + m.gesamt, gesamt_genau: true });
   } catch (e) { this.mediathekFehler(e, a); }
 }
-export function klaengeKarte(this: Oberflaeche, a: http.ServerResponse): void {
+export async function klaengeKarte(this: Oberflaeche, a: http.ServerResponse): Promise<void> {
   try {
     const loopbib = leseLoops(this.loopOrdner()).filter((l) => l.ladbar).length;
     const je: Record<string, { gesamt: number; sofort: number; werkstatt: number; nur_live: number }> = {};
@@ -68,9 +72,7 @@ export function klaengeKarte(this: Oberflaeche, a: http.ServerResponse): void {
     let packs: { pack: string; gesamt: number; nur_live: number }[] = [], stand: string | null = null;
     const fehlt = !this.mediathek.vorhanden();
     if (!fehlt) {
-      const st = this.mediathek.stand();
-      if (this.karteCache === null || this.karteCache.stand !== st) this.karteCache = { stand: st, karte: this.mediathek.karte() };
-      const k = this.karteCache.karte;
+      const k = await this.mediathek.karteImHintergrund();   // worker thread, cached per library state
       for (const t of KLANG_TYPEN) je[t] = { gesamt: k.je_typ[t].gesamt, sofort: 0, werkstatt: k.je_typ[t].werkstatt, nur_live: k.je_typ[t].nur_live };
       packs = k.packs; stand = k.mediathek_stand;
     }
@@ -160,7 +162,7 @@ export async function musterSpeichern(this: Oberflaeche, q: http.IncomingMessage
   try {
     const d = await this.koerper(q);
     const strom = Oberflaeche.strom(d.strom);
-    if (strom === null || strom > 3) return this.json(a, 400, { fehler: 'strom' });   // S18: the pattern library has roles for streams 1..3 only
+    if (strom === null || !STUDIO_STREAMS.includes(strom)) return this.json(a, 400, { fehler: 'strom' });   // S18: the pattern library has roles for streams 1..3 only
     const laufend = leseMusterStand(this.musterOrdner(strom)).text;
     const r = this.muster.speichere({ name: String(d.name ?? ''), text: laufend, rolle: (['drums', 'bass', 'melodie'] as const)[strom - 1], strom,
       von: this.quelle(), ueberschreiben: d.ueberschreiben === true });
@@ -311,8 +313,11 @@ export async function sammlungRoute(this: Oberflaeche, q: http.IncomingMessage, 
     if (q.method === 'POST' && was === '/umbenennen') { const d = await this.koerper(q); await this.wiederhole(() => this.sammlungen.benenne(slug, String(d.name ?? ''))); return this.json(a, 200, { ok: true }); }
     if (q.method === 'POST' && was === '/vorbereiten') {
       const ansicht = await this.sammlungAnsicht(slug) as { posten: { art: string; material_id: string; status: string }[] };
+      const offen = ansicht.posten.filter((p) => p.art === 'track' && p.status === 'prepare').map((p) => p.material_id);
+      const fehlt = offen.length > 0 ? await this.workshopHint() : null;
+      if (fehlt) return this.json(a, 409, fehlerKoerper(WORKSHOP_MISSING, fehlt));
       this.auftrag.fuerSet(slug);   // library plan task 11: the whole set also goes into the preparation queue (priority set), without waiting for it
-      return this.json(a, 202, { eingereiht: this.reihe(ansicht.posten.filter((p) => p.art === 'track' && p.status === 'prepare').map((p) => p.material_id)) });
+      return this.json(a, 202, { eingereiht: this.reihe(offen) });
     }
     if (q.method === 'POST' && was === '/loeschen') { this.sammlungen.loesche(slug); return this.json(a, 200, { ok: true }); }
     return this.json(a, 404, { fehler: 'nicht_gefunden' });
@@ -393,6 +398,9 @@ export async function vorbereiten(this: Oberflaeche, d: Record<string, unknown>,
     const mid = typeof d.material_id === 'string' ? d.material_id : '';
     const imBestand = bestandIds(this.opt.bestand);
     if (imBestand.has(mid)) return this.json(a, 200, { material_id: mid, status: 'vorhanden' });
+    // before the source is looked up: without a workshop no run can start, whatever the track is (a malformed id keeps its own refusal)
+    const fehlt = /^[0-9a-f]{16}$/.test(mid) ? await this.workshopHint() : null;
+    if (fehlt) return this.json(a, 409, fehlerKoerper(WORKSHOP_MISSING, fehlt));
     const q = vorbereitQuelle(this.mediathek, this.katalog, mid, imBestand);   // 400 / 404 / 409 datei_fehlt / 503 mediathek_fehlt; ohne Mediathek aus dem eigenen Katalog
     if (q.vorhanden !== undefined) return this.json(a, 200, { material_id: q.vorhanden, status: 'vorhanden' });   // anderes Objekt desselben Werks liegt schon im Bestand
     const r = this.vorbereiter.starte(mid, q.pfad, q.titel);
@@ -427,14 +435,17 @@ export async function laden(this: Oberflaeche, d: Record<string, unknown>, a: ht
     this.opt.log?.({ typ: 'kopie_abgewiesen', material_id: eintrag.material_id, fehler: code, text: (e as Error).message });
     return this.json(a, 400, { fehler: code, material_id: eintrag.material_id, text: (e as Error).message });
   }
+  // last use of the track, read by the eviction of the store (djk/vorbereitung/storage_cap.py): the longest unused goes first
+  try { fs.writeFileSync(path.join(this.opt.bestand, eintrag.material_id, 'used'), ''); } catch { /* a read-only store: the mark is optional */ }
   this.opt.log?.({ typ: 'kopie', material_id: eintrag.material_id, kopiert: kopie.kopiert, bytes: kopie.bytes, dauer_ms: kopie.dauer_ms });
   this.kiste.anlass();   // rollslip task 18: the working stock changed (a no-op while the crate file already says the same)
   const id = Number(++this.id);
   const felder = { id, quelle: this.quelle(), deck, material_id: eintrag.material_id, basis_bpm: eintrag.basis_bpm,
     fassung: eintrag.fassung, mit_stems: kopie.mit_stems };
+  this.deckStems?.merke(felder as typeof felder & { deck: number });
   this.kern.sende('/k/deck/laden', felder);
   this.gesendet++;
-  const hinweis = this.weiterTrimZurueck(deck, 'track');   // W26 E6b: the trim weiter measured on the track before
+  const hinweis = await this.weiterTrimZurueck(deck, 'track');   // W26 E6b: the trim weiter measured on the track before
   this.json(a, 200, { ok: true, gesendet: '/k/deck/laden', felder,
     kopie: { kopiert: kopie.kopiert, bytes: kopie.bytes, dauer_ms: kopie.dauer_ms }, ...(hinweis !== undefined ? { hinweise: [hinweis] } : {}) });
 }

@@ -5,8 +5,15 @@
 // `mzellen` required on, and only on, the member tracks; cell ids unique over the project (the loop deck cells share the id space).
 import { werfe } from './model_check_parts.ts';
 import {
-  LOWLINE_GRAPH, MASCHINE_SPUREN_MAX, MASCHINEN_ZELLEN, RAWLINE_GRAPH, RB_EINHEITEN, TAKT_GRAPH, istBkGeraet, istRbGeraet, type Gruppe, type Platz, type Spur,
+  LOWLINE_GRAPH, MASCHINE_SPUREN_MAX, MASCHINEN_ZELLEN, RAWLINE_GRAPH, RB_EINHEITEN, TAKT_GRAPH, istBkGeraet, istRbGeraet, istTaktGraph,
+  type Gruppe, type Platz, type Spur,
 } from './model_types.ts';
+import { pultPlaceIds } from '../../contract/pult.ts';
+
+/** The name of track `k` (from 1) of the machine on a place: the letter of the place. */
+export const maschinenSpurName = (platz: number, k: number): string => `${pultPlaceIds[platz - 1]}.${k}`;
+/** Projects saved before the letters carry `M<platz>.<k>`: those names stay valid and are not rewritten. */
+export const istMaschinenSpurName = (name: string, platz: number, k: number): boolean => name === maschinenSpurName(platz, k) || name === `M${platz}.${k}`;
 
 /** Checks the machines of a project object and registers the ids of their cells in `zellenIds`; returns the note count of all machine cells
  *  (the project check adds it to its total). */
@@ -42,12 +49,12 @@ export function pruefeMaschinen(o: Record<string, unknown>, zellenIds: Set<strin
         const stimme = roh ? RAWLINE_GRAPH : LOWLINE_GRAPH;
         if (!istBkGeraet(d) || (d as { graph?: string }).graph !== stimme)
           werfe(wo, `track ${s.id}: the device of a ${g.maschine.typ} machine is the intern bk with graph ${stimme}`);
-      } else if (!istBkGeraet(d) || (d as { graph?: string }).graph !== TAKT_GRAPH) {
-        werfe(wo, `track ${s.id}: the device of a takt16 machine is the intern bk with graph ${TAKT_GRAPH}`);
+      } else if (!istBkGeraet(d) || !istTaktGraph((d as { graph?: string }).graph)) {
+        werfe(wo, `track ${s.id}: the device of a takt16 machine is the intern bk with graph ${TAKT_GRAPH} or a sample graph tk-<cut id>`);
       }
       if (s.clips.length > 0) werfe(wo, `track ${s.id} has clips: a machine track holds cells only`);
       if (!s.mzellen) werfe(wo, `track ${s.id} has no mzellen (${MASCHINEN_ZELLEN} slots expected)`);
-      if (platz > 0 && s.name !== `M${platz}.${k + 1}`) werfe(wo, `track ${s.id}: name M${platz}.${k + 1} expected`);
+      if (platz > 0 && !istMaschinenSpurName(s.name, platz, k + 1)) werfe(wo, `track ${s.id}: name ${maschinenSpurName(platz, k + 1)} expected`);
     });
   });
   sp.forEach((s, i) => {

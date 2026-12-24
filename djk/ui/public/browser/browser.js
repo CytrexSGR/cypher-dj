@@ -137,9 +137,11 @@ export function bindeBrowser(opt = {}) {
   window.addEventListener('djk:ereignis', (e) => {
     if (e.detail?.a !== 'proj') return;
     clearTimeout(uhr);
+    const f = e.detail.f;
     uhr = setTimeout(() => {
       aktualisiere('projekt');
-      const slug = hole(letzte).projekt?.()?.slug ?? null;   // the project list only changes when another project becomes the open one
+      // an event that names the project (open, close) counts before the view, which may not have read it yet
+      const slug = f && 'slug' in f ? f.slug : hole(letzte).projekt?.()?.slug ?? null;   // the project list only changes when another project becomes the open one
       if (slug !== letzterSlug) { letzterSlug = slug; aktualisiere('projekte'); aktualisiere('presets'); }   // the save targets of PRESETS follow the open project
     }, 300);
   });

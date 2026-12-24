@@ -151,11 +151,11 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
   auto merke = [&]() {
     erz_vorher_ziel_[b.nr - 1] = ziel_eff;
   };
-  // Streams 1, 2, 3, 5, 6, 7, 9, 10 are free (F9 D-U5). Stream 4 belongs to the production (the former erz/4), 8 was the cue-only
-  // listen input, 11..16 have no consumer yet. The check replaces the former channel range.
-  const bool kanal_ok = b.nr == 1 || b.nr == 2 || b.nr == 3 || (b.nr >= 5 && b.nr <= 7) || b.nr == 9 || b.nr == 10;
+  // The alias streams of pult.json are free (F9 D-U5). The production stream (the former erz/4) belongs to the production, 8 was the
+  // cue-only listen input, 11..16 have no consumer yet. The check replaces the former channel range.
+  const bool kanal_ok = is_alias_stream(b.nr);
   const std::string strom_slot = "strom/" + std::to_string(b.nr);  // mirror slot of /e/graph
-  if (b.nr == 4) {  // D1 K1 (Spec 2.3): stream 4 (the former erz/4) belongs to the production
+  if (is_stream(b.nr) && PULT_STREAM_KIND[b.nr - 1] == PultStreamKind::production) {  // D1 K1 (Spec 2.3): stream 4 (the former erz/4) belongs to the production
     quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "reserviert");
     return true;
   }
@@ -187,7 +187,9 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
     char rest = 0;
     const bool form_ok = std::sscanf(ziel + 5, "%d:%d%c", &port, &mk, &rest) == 2 && port >= 1 &&
                          port <= ERZ_MIDI_PORTS && mk >= 1 && mk <= 16;
-    if (!quelle_ok(b.quelle) || b.nr < 1 || b.nr > ERZ_STROEME || !kanal_ok || !form_ok) {
+    // a device port (the cable to an external instrument) takes no stream: its notes would miss the lead of the device and its release for the agent
+    const bool device_port = std::find(std::begin(PULT_DEVICE_PORT), std::end(PULT_DEVICE_PORT), port) != std::end(PULT_DEVICE_PORT);
+    if (!quelle_ok(b.quelle) || b.nr < 1 || b.nr > ERZ_STROEME || !kanal_ok || !form_ok || device_port) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return true;
     }

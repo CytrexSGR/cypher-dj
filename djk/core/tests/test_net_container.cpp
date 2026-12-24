@@ -46,8 +46,18 @@ int main() {
   { cdj::osc::Schreiber s(v::k_container_quelle); s.h(2).s("andreas").i(1).i(0); g.sende(s); }
   PRUEF(hole(bef, b) && b.nr == 1 && b.an == 0);
 
+  // 1b) /k/container/input ,hsiiii: container, pair, recording offset, delay
+  { cdj::osc::Schreiber s(v::k_container_input); s.h(3).s("leitstand").i(5).i(cdj::EIN_PAARE).i(960).i(0); g.sende(s); }
+  PRUEF(hole(bef, b) && b.art == cdj::Befehl::CONTAINER_INPUT && b.id == 3 && b.nr == 5 && b.an == cdj::EIN_PAARE && b.versatz_f == 960 && b.fassung == 0 &&
+        !std::strcmp(b.quelle, "leitstand"));
+  const int zu[5][4] = {{0, 1, 0, 0}, {cdj::PULT_PLACES + 1, 1, 0, 0}, {1, cdj::EIN_PAARE + 1, 0, 0}, {1, 1, 48001, 0}, {1, 1, 0, 4801}};
+  for (int i = 0; i < 5; ++i) {
+    { cdj::osc::Schreiber s(v::k_container_input); s.h(40 + i).s("andreas").i(zu[i][0]).i(zu[i][1]).i(zu[i][2]).i(zu[i][3]); g.sende(s); }
+    abgelehnt(40 + i, "ausserhalb_bereich");
+  }
+
   // 2) out of range
-  const int werte[4][2] = {{5, 1}, {0, 1}, {1, 3}, {2, -1}};
+  const int werte[4][2] = {{cdj::PULT_PLACES + 1, 1}, {0, 1}, {1, 4}, {2, -1}};
   for (int i = 0; i < 4; ++i) {
     { cdj::osc::Schreiber s(v::k_container_quelle); s.h(10 + i).s("andreas").i(werte[i][0]).i(werte[i][1]); g.sende(s); }
     abgelehnt(10 + i, "ausserhalb_bereich");

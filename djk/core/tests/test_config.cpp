@@ -44,7 +44,7 @@ int main() {
   PRUEF(k.pruefmodus == false);
   PRUEF(k.arr_ordner.empty() && k.arr_budget_mib == 1024);   // D1 K1: Vorgaben wie §2.1
   PRUEF(k.warp_faeden == 4);                                 // 1.13 Slice 2: Vorgabe 4 Arbeitsfäden
-  PRUEF(k.graph_faeden == 2);                                // Baukasten S3b: Vorgabe 2 Fäden des Graph-Werks
+  PRUEF(k.graph_faeden == cdj::GRAPH_FAEDEN_AUTO);           // graph works: the shipped file says "auto"
   PRUEF(k.spur_pool == "an");                                // mehrkern slice 3.2: the track phases are on by default, in the shipped file too
   PRUEF(k.hall_faeden == 7 && k.hall_cpus.empty());          // multi-core work: default 7 Hall pool workers (one per return except return 1), CPUs automatic
   PRUEF(k.kanal_limiter_vorhalt_ms == 0.0);                  // 1.15 A1b, D8: default 0 = the four channel limiters are not built
@@ -124,6 +124,28 @@ int main() {
   PRUEF(cdj::lies_kern_toml_text("version = 1\ngraph_faeden = 8\n", "t").graph_faeden == 8);
   PRUEF(fehlertext("version = 1\ngraph_faeden = -1\n").find("graph_faeden") != std::string::npos);
   PRUEF(fehlertext("version = 1\ngraph_faeden = 9\n").find("graph_faeden") != std::string::npos);
+  // "auto" is the default; the settings page writes a choice as text, so "0" to "8" are read as numbers
+  PRUEF(cdj::lies_kern_toml_text("version = 1\n", "t").graph_faeden == cdj::GRAPH_FAEDEN_AUTO);
+  PRUEF(cdj::lies_kern_toml_text("version = 1\ngraph_faeden = \"auto\"\n", "t").graph_faeden == cdj::GRAPH_FAEDEN_AUTO);
+  PRUEF(cdj::lies_kern_toml_text("version = 1\ngraph_faeden = \"0\"\n", "t").graph_faeden == 0);
+  PRUEF(cdj::lies_kern_toml_text("version = 1\ngraph_faeden = \"8\"\n", "t").graph_faeden == 8);
+  for (const char* z : {"\"9\"", "\"vier\"", "\"\"", "\"04\"", "true"})
+    PRUEF(fehlertext(std::string("version = 1\ngraph_faeden = ") + z + "\n").find("graph_faeden") != std::string::npos);
+  {   // auto: the physical cores of the process's CPU affinity, at least 2, at most 4; a number wins
+    std::vector<cdj::CpuKern> topo;   // 8 cores, CPU n and n+8 are siblings
+    for (int c = 0; c < 16; ++c) topo.push_back({c, c % 8, 0});
+    const std::vector<int> studio = {0, 1, 2, 3, 8, 9, 10, 11}, three = {0, 1, 2, 8}, one = {0, 8}, six = {0, 1, 2, 3, 4, 5};
+    PRUEF(cdj::waehle_graph_faeden(-1, topo, &studio).faeden == 4);
+    PRUEF(cdj::waehle_graph_faeden(-1, topo, &three).faeden == 3);
+    PRUEF(cdj::waehle_graph_faeden(-1, topo, &one).faeden == 2);
+    PRUEF(cdj::waehle_graph_faeden(-1, topo, &six).faeden == 4);
+    PRUEF(cdj::waehle_graph_faeden(-1, topo, nullptr).faeden == 4);
+    PRUEF(cdj::waehle_graph_faeden(-1, {}, &studio).faeden == 2);   // topology unreadable
+    PRUEF(cdj::waehle_graph_faeden(-1, topo, &three).herkunft == "auto: 3 physical cores in the CPU affinity");
+    PRUEF(cdj::waehle_graph_faeden(-1, {}, nullptr).herkunft == "auto: CPU topology not readable");
+    for (const int n : {0, 1, 8}) PRUEF(cdj::waehle_graph_faeden(n, topo, &studio).faeden == n);
+    PRUEF(cdj::waehle_graph_faeden(8, topo, &studio).herkunft == "kern.toml");
+  }
 
   // mehrkern slice 3.2 task 7: spur_pool = aus | an | auto (text, default an); any other text is an error that names the key and the three values
   PRUEF(cdj::lies_kern_toml_text("version = 1\n", "t").spur_pool == "an");

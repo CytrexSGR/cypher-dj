@@ -17,6 +17,7 @@ import { fokus } from '../controller_fokus.js';
 import { maschinenFokus, spurDesPlatzes, meldeMaschine, merkeSpurId } from '../maschine/fokus_source.js';
 import { PLAETZE } from '../module_after_seq.js';
 import { clipAusZelle, zelleAusBefehlen } from './zelle_grid.js';
+import { platzWort } from '../slots.js';
 
 export const MASCHINE_TEXT = {
   titel: 'MACHINE',
@@ -61,7 +62,7 @@ export async function maschineZuDeck(slug, platz, holeJson, frage) {
   const b = r.j?.bericht ?? {};
   const n = Number.isFinite(b.zellen) ? ` (${b.zellen} cell${b.zellen === 1 ? '' : 's'})` : '';
   const rest = b.uebrige_spuren > 0 ? `; ${b.uebrige_spuren} other track${b.uebrige_spuren === 1 ? '' : 's'} stayed in the module` : '';
-  return { ok: true, text: `Machine copied onto place ${platz}${n}${rest}`, bericht: b };
+  return { ok: true, text: `Machine copied onto place ${platzWort(platz)}${n}${rest}`, bericht: b };
 }
 
 export function bindeMaschine(ctx) {
@@ -228,7 +229,7 @@ export function bindeMaschine(ctx) {
   const wahl = document.createElement('select');
   wahl.dataset.w = 'zu-deck-platz'; wahl.className = 'w-zu-seq-platz w-zu-deck-platz'; wahl.title = MASCHINE_TEXT.deckPlatz; wahl.setAttribute('aria-label',
     MASCHINE_TEXT.deckPlatz);
-  for (const n of PLAETZE) { const o = document.createElement('option'); o.value = String(n); o.textContent = `DECK ${n}`; wahl.append(o); }
+  for (const n of PLAETZE) { const o = document.createElement('option'); o.value = String(n); o.textContent = `DECK ${platzWort(n)}`; wahl.append(o); }
   const knopf = document.createElement('button');
   knopf.type = 'button'; knopf.dataset.w = 'zu-deck'; knopf.className = 'w-export tb w-zu-seq w-zu-deck'; knopf.textContent = MASCHINE_TEXT.deckKnopf;
     knopf.title = MASCHINE_TEXT.deckTitel;

@@ -14,8 +14,9 @@ import { GRUPPEN, wahlTeil, knopfVonWert, wertVonKnopf, wertText, ruheWert, chok
 
 const pfadVon = rackLernziel;
 
-/** Builds the groups into `wurzel` for the store `sp`. Returns { zeige() }: draws the values of the selected pad (a cell under the hand keeps its own). */
-export function baueKnopfGruppen(wurzel, sp) {
+/** Builds the groups into `wurzel` for the store `sp` (`schalterOrt`: where a group's switch goes instead of its group). Returns { zeige() }: draws
+ *  the values of the selected pad (a cell under the hand keeps its own). */
+export function baueKnopfGruppen(wurzel, sp, { schalterOrt = null } = {}) {
   const strom = sp.strom;
   const zellenVon = new Map();    // schluessel -> { zelle, setze, belegt, def }
   const sende = drosselProKnopf(async (x, k) => { await sp.stelleKnopf(x.note, x.def, k); });
@@ -73,7 +74,7 @@ export function baueKnopfGruppen(wurzel, sp) {
         { art: 'schalter', klein: true, wert: [], beschriftung: g.schalter.titel,
           beiWahl: () => { const an = !!s.wert().includes?.(g.schalter.schluessel); sp.stelleEin(sp.auswahl, { [g.schalter.schluessel]: an ? true : null }); } });
       halten = s;
-      inhalt.append(s.knoten);
+      (schalterOrt ?? inhalt).append(s.knoten);
     }
     if (g.wahl) {
       const baue = (max) => {

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
+import { voll } from './helpers/places.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
@@ -42,7 +43,7 @@ before(async () => {
     html,
     antworten: {
       'GET /bestand': { j: [] }, 'GET /loops': { j: [] }, 'GET /strudel': { j: { text: '', status: null, autonom: true } },
-      'GET /lage': () => ({ j: { plaetze: lagePlaetze, container: [{ art: 'leer' }, { art: 'leer' }, { art: 'leer' }, { art: 'leer' }] } }),
+      'GET /lage': () => ({ j: { plaetze: voll(lagePlaetze), container: [{ art: 'leer' }, { art: 'leer' }, { art: 'leer' }, { art: 'leer' }] } }),
     },
   });
   const El = attrappe.body.constructor;
@@ -174,6 +175,18 @@ test('a stream whose track has no generator shows "no generator" and the strip s
   zustand.regler = {};
 });
 
+// The core reports a mixer row only once it left its default, so an untouched playing stream has none: the heartbeat of its stream process
+// (`ziel` of GET /strudel) is the proof that a generator serves it.
+test('a stream whose process is alive shows no "no generator", also while its strip rows were never reported', async () => {
+  const { instanzen } = await import('../public/instanzen.js');
+  zustand.regler = {};
+  await zeige(PLATZ_C, projekt([2, 5]));
+  instanzen.get(5).server = { text: 'note("c2")', autonom: true, ziel: 'bk:5' };
+  await zeige(PLATZ_C, projekt([2, 5]), true);
+  assert.equal(q(zeile(5), '.erzeuger-hinweis').hidden, true);
+  assert.equal(q(zeile(2), '.erzeuger-hinweis').hidden, false, 'control: no heartbeat, the hint stays');
+});
+
 test('streams 9 and 10 are rows like any other: no loop box text, no pad path', async () => {
   await zeige(PLATZ_C, projekt([9, 10]));
   assert.deepEqual(ströme(), [1, 2, 3, 9, 10]);
@@ -189,11 +202,15 @@ test('streams 9 and 10 are rows like any other: no loop box text, no pad path', 
 test('the module renders identically in place 2 and place 4', async () => {
   const gestalt = (e) => (typeof e === 'string' ? e : `<${e.tagName} ${Object.entries(e.attrs).filter(([k]) => k !== 'data-platz').map(([k, v]) => `${k}=${v}`).join(' ')}>${e.children.map(gestalt).join('')}</>`);
   const p2 = [LEER, T('strudel', 'g2'), LEER, LEER], p4 = [LEER, LEER, LEER, T('strudel', 'g2')];
+  const marke = () => q(attrappe.body, '#deck-c .deckkopf .buchstabe');
+  const form = () => { const m = marke(), text = m.textContent; m.textContent = ''; const g = gestalt(q(attrappe.body, '#deck-c')); m.textContent = text; return g; };
   await zeige(p2, projekt([2, 5]));
-  const a = gestalt(q(attrappe.body, '#deck-c'));
+  assert.equal(marke().textContent, 'B');   // U3: the body names the place that holds it
+  const a = form();
   assert.equal(q(attrappe.body, '#deck-c').dataset.platz, '2');
   await zeige(p4, projekt([2, 5]));
-  const b = gestalt(q(attrappe.body, '#deck-c'));
+  assert.equal(marke().textContent, 'D');
+  const b = form();
   assert.equal(q(attrappe.body, '#deck-c').dataset.platz, '4');
   assert.equal(a, b);
 });

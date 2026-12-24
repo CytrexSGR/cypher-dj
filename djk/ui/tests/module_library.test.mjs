@@ -12,6 +12,7 @@ import os from 'node:os';
 import { baueModul, baueNeuePfade, modulAmPlatz } from '../project/live.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { neuesProjekt, MAX_SPUREN } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { liesModul, modulOrdner, setzeModulEin } from '../project/module_storage.ts';
 import { uebersetze } from '../project/playback.ts';
 import { modulZeilen, bindeModule } from '../public/module_library.js';
@@ -28,8 +29,11 @@ async function mitModul(t) {
   return { ...z, bib, id: g.modul.id, live, g };
 }
 const fehl = async (f) => { try { await f(); } catch (e) { return { code: e.code, fehler: e.fehler }; } assert.fail('no refusal'); };
+// the live container also holds the loop player: what is compared is the module, so the player and its tracks are left out
+const nummeriert = (l) => l.map((x, i) => ({ ...x, nr: i + 1 }));   // numbered as if the player had never been there
+const ohnePlayer = (p) => (!p.loopplayer ? p : { ...p, gruppen: nummeriert(p.gruppen.filter((g) => g.id !== p.loopplayer)), spuren: nummeriert(p.spuren.filter((s) => s.ausgang?.id !== p.loopplayer)) });
 const spielt = (z, p, gid) => {                                                 // what the core would play for the module group: no ids, no paths
-  const w = uebersetze(p, { nr: 1, audioOrdner: path.join(z.arbeitsordner, 'audio'), frames: () => FRAMES });
+  const w = uebersetze(ohnePlayer(p), { nr: 1, audioOrdner: path.join(z.arbeitsordner, 'audio'), frames: () => FRAMES });
   // DJ view places (decision 5, 8): a live slot group leads into the DJ channel, offline that is the master: compared as the same output
   return JSON.parse(JSON.stringify({ spuren: w.spuren, gruppen: w.gruppen ?? [] },
     (k, v) => (k === 'id' || k === 'clip_id' || k === 'datei' ? undefined : (k === 'ausgang' && v?.art === 'dj' ? { art: 'master' } : v))));
@@ -62,7 +66,7 @@ test('a module saved live and placed into a production project plays the same, a
   assert.deepEqual(spielt(z, p, g.id), vorher, 'the translator writes the same playback');
   const clip = p.spuren[0].clips[0];
   assert.ok(clip.quelle.pfad_hinweis.startsWith(z.offen().ordner), 'audio lives in the project folder');
-  assert.ok(fs.readFileSync(clip.quelle.pfad_hinweis).equals(fs.readFileSync(z.live.spuren[0].clips[0].quelle.pfad_hinweis)), 'the copy equals the loop');
+  assert.ok(fs.readFileSync(clip.quelle.pfad_hinweis).equals(fs.readFileSync(ohnePlayer(z.live).spuren[0].clips[0].quelle.pfad_hinweis)), 'the copy equals the loop');
   await z.s.umkehr('undo', { rev: p.rev }, 'andreas');
   assert.equal(z.projekt().gruppen.length, 0);
   assert.equal(z.projekt().spuren.length, 0, 'one undo takes the whole module out');
@@ -73,7 +77,7 @@ test('placing twice gives new ids and numbers every time; the stems tree (nested
   // a module with stem groups: the loop group plus two child groups, built the way the stems step does (baueModul)
   const { baueModul } = await import('../project/live.ts');
   const p0 = z.projekt();
-  const loop = p0.spuren[0].clips[0].quelle;
+  const loop = ohnePlayer(p0).spuren[0].clips[0].quelle;
   const mitStems = baueModul(structuredClone(p0), 'B', { sha256: loop.sha256, pfad: loop.pfad_hinweis, beats: 4, frames: FRAMES },
     { drums: { sha256: loop.sha256, pfad: loop.pfad_hinweis }, bass: { sha256: loop.sha256, pfad: loop.pfad_hinweis } },
     { ...(({ id: _i, ...r }) => r)(z.g.modul), von_beat: 9 }, 'andreas');
@@ -160,7 +164,7 @@ test('live container: the module takes the first free slot with group fader 0 dB
 
 test('modul_speichern: any top group is saved (minimal origin), a nested group is refused 400, and placing it back gives the same tree', async (t) => {
   const z = await mitModul(t);
-  const quelle = z.live.spuren[0].clips[0].quelle;
+  const quelle = ohnePlayer(z.live).spuren[0].clips[0].quelle;
   await z.s.neu('Production', 'andreas');
   await z.aendern([
     { befehl: 'spur_neu', art: 'audio', name: 'Hook' },
@@ -213,7 +217,7 @@ test('page: the MODULES list shows title, artist, key, date, set and a PLACE but
   const reiter = el(), tabelle = el(), suche = el(), liste = el();
   tabelle.kinder['[data-modul-suche]'] = suche; tabelle.kinder['[data-modul-liste]'] = liste;
   const rufe = [], meldungen = [];
-  const ruf = async (m, pfad, body) => { rufe.push([m, pfad, body]); return pfad.startsWith('/module') ? { code: 200, j: { module: [{ id: 'abc', titel: 'T', stems: false }] } } : { code: 200, j: { name: 'A · T' } }; };
+  const ruf = async (m, pfad, body) => { rufe.push([m, pfad, body]); return pfad.startsWith('/module') ? { code: 200, j: { module: [{ id: 'abc', titel: 'T', stems: false }] } } : { code: 200, j: { name: 'A · T', hinweis: 'the trim of place A was 9 dB' } }; };
   bindeModule({ reiter, tabelle, ruf, melde: (t) => meldungen.push(t) });
   await reiter.ereignisse.click();
   assert.deepEqual(rufe[0], ['GET', '/module', undefined]);
@@ -225,13 +229,14 @@ test('page: the MODULES list shows title, artist, key, date, set and a PLACE but
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(rufe[2], ['POST', '/modul/einsetzen', { modul_id: 'abc' }]);
   assert.match(meldungen.at(-1), /Module placed as group A · T/);
+  assert.match(meldungen.at(-1), /the trim of place A was 9 dB/, 'the GAIN hint stays in the line that reports the placing');
 });
 
 // Task 8 modules: instrument paths (bk tracks with MIDI clips, fader closed), blend 0.5 on the stem groups, a blend lane
 const HASH = 'c'.repeat(64), D = (n) => ({ sha256: n.repeat(64), pfad: `/nicht/da/${n}.wav` });
 const NOTEN = [{ beat: 0, laenge: 0.25, ton: 36, vel: 100 }, { beat: 4, laenge: 0.25, ton: 42, vel: 90 }];
 const mitPfaden = () => {
-  const p0 = neuesProjekt('live'); p0.live = true; p0.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
+  const p0 = livePlayer(undefined, 'live');
   const herkunft = { quelle_sha256: HASH, titel: 'Song', kuenstler: 'Art', fassung: '1', basis_bpm: 120, von_beat: 4, laenge_beats: 16, bpm: 120, tonart: '8A', datum: '2026-11-12' };
   let p = baueModul(p0, 'A', { ...D('e'), beats: 16, frames: 16 * 24000 }, { drums: D('1'), bass: D('2'), other: D('3') }, herkunft);
   p = baueNeuePfade(p, 'A', { drums: NOTEN, bass: NOTEN });
@@ -261,7 +266,8 @@ test('a module with instrument paths, blend 0.5 and a blend lane is saved and pl
   assert.equal(p.spuren.filter((s) => s.geraet?.name === 'bk').length, 2);
   const mach = (q) => JSON.parse(JSON.stringify(uebersetze(q, { nr: 1, audioOrdner: path.join(basis, 'a'), frames: () => 16 * 24000 }),
     (k, v) => (['id', 'clip_id', 'datei', 'nr'].includes(k) ? undefined : (k === 'ausgang' && v?.art === 'dj' ? { art: 'master' } : v))));   // DJ output = master offline (decision 8)
-  const a = mach(live), b = mach(p);
+  // the saved module has no loop player: compare the module's part of the live playback
+  const a = mach({ ...live, gruppen: live.gruppen.filter((g) => g.id !== live.loopplayer), spuren: live.spuren.filter((s) => s.ausgang?.id !== live.loopplayer) }), b = mach(p);
   const nach = (l) => [...l].map((x) => JSON.stringify(x)).sort();   // the saved file lists parents first, the live project children first
   assert.deepEqual({ s: nach(b.spuren), g: nach(b.gruppen) }, { s: nach(a.spuren), g: nach(a.gruppen) }, 'the translator writes the same playback');
   assert.ok(JSON.stringify(a).includes('"noten"'), 'the compared playback holds the MIDI notes');
@@ -304,10 +310,17 @@ test('live container: placing a module into a slot whose channel pad/N is open i
   // an occupied slot stays slot_belegt (nothing to ask about)
   assert.equal((await bib.einsetzen({ modul_id: z.id, slot: 'A' }, 'andreas').catch((x) => ({ j: { fehler: x.fehler } }))).j.fehler, 'slot_belegt');
   // the channel closes: placed
+  const reset = [];
+  z.s.gainHaken = async (alt, neu) => (neu.plaetze ?? []).flatMap((x, i) => {   // the page server's GAIN hook (weiter_trim.ts)
+    if (x.typ === 'leer' || JSON.stringify(x) === JSON.stringify(alt.plaetze?.[i])) return [];
+    reset.push(i + 1); return [{ platz: i + 1, text: 'trim back at 0' }];
+  });
   const zu = bibliothekBereich(z.ctx, z.zugang, { basis: () => z.modulOrdner, kanalOffen: () => false });
   const a = await zu.einsetzen({ modul_id: z.id, slot: 'B' }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
-  assert.equal(a.j.slot, 'B');
+  assert.deepEqual([a.j.slot, reset, a.j.hinweis], ['B', [2], 'trim back at 0'], 'the trim of the place goes to 0 with the module');
+  await zu.einsetzen({ modul_id: z.id, slot: 'B' }, 'andreas').catch(() => {});
+  assert.deepEqual(reset, [2], 'a refused placement touches no trim');
 });
 
 test('live container: placing without a slot takes the first free slot whose channel is closed (the chosen slot reaches the placement)', async (t) => {

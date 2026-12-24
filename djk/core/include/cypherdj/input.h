@@ -3,13 +3,17 @@
 // Rein Header: der Kern führt keine zusätzliche .cpp (CMakeLists.txt, explizite Quellenlisten).
 #pragma once
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 
+#include "cypherdj/filled.h"
+#include "cypherdj/pult_table.h"
+
 namespace cdj {
 
-constexpr int EIN_PAARE = 4;
-constexpr int MIDI_EIN_PORTS = 8;  // raw MIDI inputs midi_ein_1..8, each with its own learn table (mapping slot 1..8)
+constexpr int EIN_PAARE = PULT_INPUT_PAIRS;   // the external audio input pairs ein_1..n (djk/contract/pult.json inputs.audio_pairs)
+constexpr int MIDI_EIN_PORTS = PULT_MIDI_IN_PORTS;  // raw MIDI inputs midi_ein_1..n, each with its own learn table (pult.json inputs.midi_in_ports)
 constexpr float EIN_FLANKE_SCHWELLE = 0.1f;  // |linker Kanal| ab diesem Wert ist ein Ausschlag
 constexpr int EIN_FLANKE_RUHE = 64;          // so viele Samples darunter vorher: dann ist es eine Flanke
 
@@ -66,8 +70,8 @@ class EingangsBank {
   const float* l_[EIN_PAARE] = {};
   const float* r_[EIN_PAARE] = {};
   float sp_[EIN_PAARE] = {};
-  int ruhe_[EIN_PAARE] = {EIN_FLANKE_RUHE, EIN_FLANKE_RUHE, EIN_FLANKE_RUHE, EIN_FLANKE_RUHE};
-  int64_t flanke_[EIN_PAARE] = {-1, -1, -1, -1};
+  std::array<int, EIN_PAARE> ruhe_ = filled<int, EIN_PAARE>(EIN_FLANKE_RUHE);
+  std::array<int64_t, EIN_PAARE> flanke_ = filled<int64_t, EIN_PAARE>(-1);
 };
 
 }  // namespace cdj

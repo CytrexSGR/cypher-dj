@@ -1,10 +1,11 @@
-// PRESETS (browser plan 2, task 11): the real preset panel (public/presets.js) in the browser column, with PREVIEW, EXPORT and a star on every row,
+// PRESETS (browser plan 2, task 11): the real preset panel (public/presets.js) in the browser column, with PREVIEW, EXPORT and five stars on every row,
 // IMPORT PRESET, and the save form folded behind SAVE AS PRESET. Routes of the sibling plan answer 404 in older builds: that disables only the key.
 import { baueAbschnitt } from './abschnitt.js';
 import { bestaetige } from '../dock/bestaetigen.js';
 import { PresetPanel, registerId, presetId, filtere } from '../presets.js';
 import { oeffneHoerbank } from './hoerbank.js';
-import { entwurfIds } from './hoerbank_logic.js';
+import { benchIds, newDrafts } from './hoerbank_logic.js';
+import { baueZucht } from './zucht.js';
 import { FAVORITEN_SLUG } from '../usage.js';
 import { postenVonPreset } from '../collections.js';
 import { zeigeKollektionsMenue } from './kollektion_menue.js';
@@ -13,9 +14,20 @@ import { esc } from '../util.js';
 export const NICHT_DA = 'Not available in this build yet';
 const ok2 = (r) => r.status >= 200 && r.status < 300;
 
-/** The keys PREVIEW, EXPORT and the star of one row (HTML, appended to its action group). `id` is the register id; `nicht` = {vorschau, export, stern}: the route answered 404.
+export const STERNE = 5;
+/** The five stars of one row. `wert`: 1 to 5 = the rating, 0 = in the favourites without a rating, undefined = neither. A click on the star that is the rating takes it back. */
+export function sterneHtml(id, wert, nicht = {}) {
+  const i = esc(id), aus = nicht.stern ? ' disabled' : '';
+  const knopf = (n) => {
+    const titel = nicht.stern ? NICHT_DA : n === wert ? 'Remove the rating' : `Rate ${n} of ${STERNE}`;
+    return `<button type="button" class="preset-stern${n <= (wert ?? 0) ? ' an' : ''}" data-preset-aktion="stern" data-preset-id="${i}" data-preset-sterne="${n}" aria-label="${n} of ${STERNE} stars" aria-pressed="${n === wert}"${aus} title="${titel}">${n <= (wert ?? 0) ? '★' : '☆'}</button>`;
+  };
+  return `<span class="preset-sterne${wert === 0 ? ' favorit' : ''}" role="group" aria-label="${wert ? `Rating: ${wert} of ${STERNE}` : wert === 0 ? 'Favourite, not rated' : 'Not rated'}">${Array.from({ length: STERNE }, (_, k) => knopf(k + 1)).join('')}</span>`;
+}
+
+/** The keys PREVIEW and EXPORT of one row (HTML, appended to its action group). `id` is the register id; `nicht` = {vorschau, export, stern}: the route answered 404.
  *  `rendert` marks a preview that is still being made. A damaged file (e.fehler) can be neither previewed nor exported. */
-export function presetZusatzHtml(e, id, stern, nicht = {}, rendert = false) {
+export function presetZusatzHtml(e, id, nicht = {}, rendert = false) {
   const kaputt = !!e?.fehler, i = esc(id);
   const vor = nicht.vorschau ? ' disabled' : kaputt || rendert ? ' disabled' : '';
   const vorTitel = nicht.vorschau ? NICHT_DA : 'Play a short preview on the cue output';
@@ -23,9 +35,8 @@ export function presetZusatzHtml(e, id, stern, nicht = {}, rendert = false) {
   const exp = expAus
     ? `<a class="preset-export tb tb-klein" data-preset-aktion="export" data-preset-id="${i}" aria-disabled="true" disabled title="${esc(nicht.export ? NICHT_DA : 'This file is damaged')}">EXPORT</a>`
     : `<a class="preset-export tb tb-klein" data-preset-aktion="export" data-preset-id="${i}" href="/presets/export?id=${encodeURIComponent(id)}" download title="Download this preset as a file">EXPORT</a>`;
-  const st = `<button type="button" class="geraete-stern${stern ? ' an' : ''}" data-preset-aktion="stern" data-preset-id="${i}" aria-pressed="${!!stern}"${nicht.stern ? ' disabled' : ''} title="${nicht.stern ? NICHT_DA : stern ? 'Remove from favourites' : 'Mark as favourite'}">${stern ? '★' : '☆'}</button>`;
   const weg = e?.verworfen_bank ? '<span class="preset-verworfen" title="Discarded on the listening bench: hidden from the normal lists, still on disk">DISCARDED</span>' : '';
-  return `${weg}<button type="button" class="tb tb-klein" data-preset-aktion="vorschau" data-preset-id="${i}"${vor} title="${esc(vorTitel)}">${rendert ? 'Rendering…' : 'PREVIEW'}</button>${exp}${st}`;
+  return `${weg}<button type="button" class="tb tb-klein" data-preset-aktion="vorschau" data-preset-id="${i}"${vor} title="${esc(vorTitel)}">${rendert ? 'Rendering…' : 'PREVIEW'}</button>${exp}`;
 }
 
 const FEHLER = (r) => r.j?.text || `The request failed (${r.status || 'no connection'})`;
@@ -36,20 +47,23 @@ export async function vorschau(host, id) {
   if (!ok2(r) || r.j?.ok === false) { const text = FEHLER(r); host.melde(text, true); return { status: 'fehler', text }; }
   return { status: 'ok', aus_cache: r.j?.aus_cache === true };
 }
-/** The preset ids in the favourites collection. A store that never had a star has no such collection: the list says so, and the collection is not asked for
+/** The presets in the favourites collection: Map id → rating (0 = without one). A store that never had a star has no such collection: the list says so, and the collection is not asked for
  *  (its 404 showed up as a console error at every load). A list that cannot be read falls back to asking for the collection itself. */
 export async function ladeFavoritenIds(host) {
   const liste = await host.holeGet('/kollektionen');
-  if (liste.status === 200 && Array.isArray(liste.j) && !liste.j.some((k) => k?.slug === FAVORITEN_SLUG)) return new Set();
+  if (liste.status === 200 && Array.isArray(liste.j) && !liste.j.some((k) => k?.slug === FAVORITEN_SLUG)) return new Map();
   const r = await host.holeGet(`/kollektionen/${FAVORITEN_SLUG}`);
-  const ids = new Set();
-  for (const p of r.status === 200 ? (r.j?.posten ?? []) : []) if (p?.art === 'preset' && typeof p.id === 'string') ids.add(p.id);
+  const ids = new Map();
+  for (const p of r.status === 200 ? (r.j?.posten ?? []) : []) if (p?.art === 'preset' && typeof p.id === 'string') ids.set(p.id, Number.isInteger(p.sterne) ? p.sterne : 0);
   return ids;
 }
-export async function setzeStern(host, id, an) {
-  const posten = { art: 'preset', id };
-  const r = await host.holeJson(`/kollektionen/${FAVORITEN_SLUG}/posten`, an ? { hinzu: [posten] } : { weg: [posten] });
-  if (!ok2(r)) { const text = r.j?.text ?? 'The favourites could not be changed'; host.melde(text, true); return { status: r.status === 404 ? 'nicht_da' : 'fehler', text }; }
+/** Writes the rating of one preset; 0 takes the preset out of the favourites. `statt`: the id it had before a rename: that one
+ *  goes and the new one takes its place in the same request, also when it was a favourite without a rating. */
+export async function setzeSterne(host, id, wert, statt) {
+  const hinzu = wert || statt ? [{ art: 'preset', id, ...(wert ? { sterne: wert } : {}) }] : null;
+  const weg = statt ? [{ art: 'preset', id: statt }] : wert ? null : [{ art: 'preset', id }];
+  const r = await host.holeJson(`/kollektionen/${FAVORITEN_SLUG}/posten`, { ...(hinzu ? { hinzu } : {}), ...(weg ? { weg } : {}) });
+  if (!ok2(r)) { const text = r.j?.text ?? 'The rating could not be saved'; host.melde(text, true); return { status: r.status === 404 ? 'nicht_da' : 'fehler', text }; }
   return { status: 'ok' };
 }
 /** IMPORT PRESET: the file's text goes as the raw body (Content-Type application/json, nothing else). A refusal shows the server's sentence. */
@@ -81,21 +95,37 @@ function speichereBlob(blob, name) {
 }
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text !== undefined) e.textContent = text; return e; };
+const UNHEARD_STORE = 'cypherdj.bench.unheard';   // on until somebody turns it off: a round on the bench is about what has no verdict yet
+const liesUnheard = () => { try { return globalThis.localStorage?.getItem(UNHEARD_STORE) !== '0'; } catch { return true; } };
+const MERKER = { tagsOffen: false };   // the column is built anew on a change of view; the unfolded tag bar stays unfolded
 
 export function bauePresetsAbschnitt(host) {
   const a = baueAbschnitt({ id: 'presets', titel: 'PRESETS', offen: false });
-  const nicht = {}, rendert = new Set(), sterne = new Set();
+  const nicht = {}, rendert = new Set(), schreibt = new Set();
+  const sterne = new Map();   // register id → 1 to 5, 0 = a favourite without a rating
   const prod = host.presetHost ?? {};
   const wurzel = el('div', 'presets b-presets');
   let zeigeVerworfene = false;   // the list asks for the presets discarded on the listening bench too
-  const holen = async (pfad) => { const r = await host.holeGet(pfad === '/presets' && zeigeVerworfene ? '/presets?verworfen=1' : pfad); return { code: r.status, j: r.j ?? {} }; };
+  // the rating stands on the entries of the list, so the filter of the panel and LISTENING BENCH see the same rows
+  const zeichne = (liste) => { for (const e of Array.isArray(liste) ? liste : []) { const w = sterne.get(registerId(presetId(e))); if (w === undefined) delete e.sterne; else e.sterne = w; } };
+  const holen = async (pfad) => {
+    const r = await host.holeGet(pfad === '/presets' && zeigeVerworfene ? '/presets?verworfen=1' : pfad);
+    if (pfad === '/presets' && r.status === 200) zeichne(r.j);
+    return { code: r.status, j: r.j ?? {} };
+  };
   const senden = async (pfad, daten) => { const r = await host.holeJson(pfad, daten); return { code: r.status, j: r.j ?? {} }; };
   const panel = new PresetPanel(wurzel, {
-    ...prod, holen, senden, speichernFalten: true,
+    ...prod, holen, senden, speichernFalten: true, sterneFilter: true, merker: MERKER,
+    umbenannt: async (alt, neu) => {   // the rating belongs to the preset, so it follows the new id
+      const wert = sterne.get(alt);
+      if (wert === undefined || !neu || alt === neu) return;
+      if ((await setzeSterne(host, neu, wert, alt)).status === 'ok') { sterne.delete(alt); sterne.set(neu, wert); }
+    },
     bestaetige: (t) => bestaetige(t, { ok: 'OK' }), frage: (t, v) => globalThis.prompt?.(t, v) ?? null,
-    zeilenZusatz: (e, id) => { const rid = registerId(id) ?? id; return presetZusatzHtml(e, rid, sterne.has(rid), nicht, rendert.has(rid)); },
+    zeilenSterne: (e, id) => { const rid = registerId(id) ?? id; return sterneHtml(rid, sterne.get(rid), nicht); },
+    zeilenZusatz: (e, id) => { const rid = registerId(id) ?? id; return presetZusatzHtml(e, rid, nicht, rendert.has(rid)); },
   });
-  const kopf = el('div', 'b-aktionen'), datei = el('input'), importKnopf = el('button', 'b-taste tb tb-klein', 'IMPORT PRESET');
+  const kopf = el('div', 'b-aktionen b-preset-kopf'), datei = el('input'), importKnopf = el('button', 'b-taste tb tb-klein', 'IMPORT PRESET');
   datei.type = 'file'; datei.accept = '.json,application/json'; datei.hidden = true;
   importKnopf.type = 'button'; importKnopf.title = 'Add a preset file (.json) from this computer';
   importKnopf.addEventListener('click', (e) => { e.stopPropagation(); datei.value = ''; datei.click(); });
@@ -110,39 +140,46 @@ export function bauePresetsAbschnitt(host) {
   });
   kopf.append(importKnopf, datei);
 
-  // LISTENING BENCH: the list as it is filtered on the page, one preset after the other (hoerbank.js). UNHEARD leaves out what has a current verdict.
-  const bankKnopf = el('button', 'b-taste tb tb-klein', 'LISTENING BENCH'), ungehoert = el('input'), ungehoertText = el('label', 'b-wahl'), verworfene = el('input'), verworfeneText = el('label', 'b-wahl');
+  // LISTENING BENCH: one key for everything there is to hear. The list as it is filtered on the page, one preset after the other (hoerbank.js); UNHEARD leaves
+  // out what has a current verdict and puts the new drafts in front (sounds Cypher built or bred that are not in the library yet; 1 keeps one as a preset).
+  // A bench that already runs is joined as it is: the hand queued something on it.
+  const bankKnopf = el('button', 'b-taste tb tb-klein', 'LISTENING BENCH'), ungehoert = el('input'), ungehoertText = el('label', 'b-wahl'), neuZahl = el('span', '', ' unheard only'), verworfene = el('input'), verworfeneText = el('label', 'b-wahl');
   bankKnopf.type = 'button'; bankKnopf.title = 'Listen to the presets in the list below one after the other: 1 keep, 2 rework, 3 discard';
-  ungehoert.type = 'checkbox'; ungehoert.title = 'Only presets without a verdict';
-  ungehoertText.append(ungehoert, ' unheard only'); ungehoertText.title = ungehoert.title;
+  ungehoert.type = 'checkbox'; ungehoert.checked = liesUnheard();
+  ungehoert.title = 'Only sounds without your verdict: the new ones that are not in the library yet first, then the presets';
+  ungehoertText.append(ungehoert, neuZahl); ungehoertText.title = ungehoert.title;
+  ungehoert.addEventListener('change', () => { try { globalThis.localStorage?.setItem(UNHEARD_STORE, ungehoert.checked ? '1' : '0'); } catch { /* only now */ } });
   verworfene.type = 'checkbox'; verworfene.title = 'Show the presets discarded on the bench (hidden from the lists otherwise)';
   verworfeneText.append(verworfene, ' show discarded'); verworfeneText.title = verworfene.title;
-  bankKnopf.addEventListener('click', (e) => {
+  const zaehleNeu = async () => {   // how many new drafts wait, in the label of UNHEARD; an old server without the route shows no number
+    const r = await holen('/presets/hoerbank/entwuerfe'), drafts = r.code === 200 ? newDrafts(r.j) : [];
+    neuZahl.textContent = drafts.length ? ` unheard only (${drafts.length} new)` : ' unheard only';
+    return drafts;
+  };
+  const nachBank = () => { void panel.lade(); void zaehleNeu(); };
+  bankKnopf.addEventListener('click', async (e) => {
     e.stopPropagation();
-    const ids = filtere(panel.z.liste ?? [], panel.z.filter, panel.z.geraete ?? []).filter((x) => !x.fehler).map((x) => registerId(presetId(x))).filter(Boolean);
-    if (!ids.length) { host.melde('No presets in the list to listen to', true); return; }
-    oeffneHoerbank({ holen, senden }, { ids, nurUngehoert: ungehoert.checked, beiZu: () => { void panel.lade(); } });
+    if (bankKnopf.disabled) return;
+    bankKnopf.disabled = true;
+    try {
+      const passend = (liste) => filtere(liste, panel.z.filter, panel.z.geraete ?? []).filter((x) => !x.fehler);
+      const laeuft = (await holen('/presets/hoerbank/stand')).j?.aktiv === true;
+      const neu = ungehoert.checked && !laeuft ? passend(await zaehleNeu()) : [];
+      const ids = benchIds(passend(panel.z.liste ?? []).map((x) => registerId(presetId(x))).filter(Boolean), neu, ungehoert.checked);
+      if (!ids.length && !laeuft) { host.melde('No presets in the list to listen to', true); return; }
+      oeffneHoerbank({ holen, senden }, { ids, nurUngehoert: ungehoert.checked, anhaengen: laeuft, beiZu: nachBank });
+    } finally { bankKnopf.disabled = false; }
   });
   verworfene.addEventListener('change', async () => { zeigeVerworfene = verworfene.checked; await panel.lade(); });
-  // DRAFTS: sounds Cypher built on request wait on the bench before they are in the library. A bench the hand already started is joined as it is.
-  const entwurfKnopf = el('button', 'b-taste tb tb-klein', 'DRAFTS');
-  entwurfKnopf.type = 'button'; entwurfKnopf.title = 'Sounds built on request that are not in the library yet: listen, 1 keeps one as a preset';
-  entwurfKnopf.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    const r = await holen('/presets/hoerbank/entwuerfe');
-    if (r.code === 404) { entwurfKnopf.disabled = true; entwurfKnopf.title = NICHT_DA; return; }
-    const ids = entwurfIds(r.j);
-    entwurfKnopf.textContent = r.j?.anzahl ? `DRAFTS (${r.j.ungehoert ?? 0} new)` : 'DRAFTS';
-    const stand = await holen('/presets/hoerbank/stand');
-    if (!ids.length && stand.j?.aktiv !== true) { host.melde('No drafts waiting to be heard', false); return; }
-    oeffneHoerbank({ holen, senden }, { ids, anhaengen: true, beiZu: () => { void panel.lade(); } });
-  });
-  kopf.append(bankKnopf, ungehoertText, verworfeneText, entwurfKnopf);
+  const zucht = baueZucht({ holen, senden }, { melde: (t, f, s) => host.melde(t, f, s), line: () => host.meldungText?.() ?? '', oeffne: (ids) => oeffneHoerbank({ holen, senden }, { ids, beiZu: () => { nachBank(); void zucht.lade(); } }) });
+  const bank = el('div', 'b-bank');
+  bank.append(bankKnopf, ungehoertText, verworfeneText);
+  kopf.append(zucht.element, bank);
 
   async function ladeSterne() {
     const ids = await ladeFavoritenIds(host);
     sterne.clear();
-    for (const id of ids) sterne.add(id);
+    for (const [id, wert] of ids) sterne.set(id, wert);
   }
   wurzel.addEventListener('click', async (ev) => {
     const b = ev.target?.closest?.('[data-preset-aktion]');
@@ -158,8 +195,11 @@ export function bauePresetsAbschnitt(host) {
       if (x.status === 'nicht_da') nicht.vorschau = true;
       panel.zeige();
     } else {
-      const an = !sterne.has(id), x = await setzeStern(host, id, an);
-      if (x.status === 'ok') { if (an) sterne.add(id); else sterne.delete(id); } else if (x.status === 'nicht_da') nicht.stern = true;
+      if (schreibt.has(id)) return;   // one write per preset at a time, or two quick clicks could arrive in the wrong order
+      const n = Number(b.dataset.presetSterne), wert = sterne.get(id) === n ? 0 : n;
+      schreibt.add(id);
+      let x; try { x = await setzeSterne(host, id, wert); } finally { schreibt.delete(id); }
+      if (x.status === 'ok') { if (wert) sterne.set(id, wert); else sterne.delete(id); zeichne(panel.z.liste); } else if (x.status === 'nicht_da') nicht.stern = true;
       panel.zeige();
     }
   });
@@ -179,6 +219,8 @@ export function bauePresetsAbschnitt(host) {
     await ladeSterne();
     panel.aktualisiereZiele?.();
     await panel.lade();
+    await zucht.lade();
+    await zaehleNeu();
   }
   return { wurzel: a.wurzel, laden, panel };
 }

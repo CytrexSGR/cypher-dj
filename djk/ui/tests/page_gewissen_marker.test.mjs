@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
 import { STUFE, markeVon, menuePunkte, abfrageMs, fehlerSatz, ROLLEN, darfFragen, ABFRAGE_LIMIT_MS } from '../public/gewissen_marker.js';
+import { voll } from './helpers/places.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
@@ -66,7 +67,7 @@ before(async () => {
       'GET /bestand': { j: [] }, 'GET /loops': { j: [] }, 'GET /strudel': () => ({ j: { text: '', status: null, autonom: true } }),
       'GET /gewissen': () => ({ j: gewAntwort }),
       'POST /gewissen': (k) => postAntwort?.(k) ?? { j: { ok: true, aktion: k.aktion, stand: [] } },
-      'GET /lage': () => ({ j: { plaetze: lagePlaetze, container: [{ art: 'leer' }, { art: 'leer' }, { art: 'leer' }, { art: 'leer' }] } }),
+      'GET /lage': () => ({ j: { plaetze: voll(lagePlaetze), container: [{ art: 'leer' }, { art: 'leer' }, { art: 'leer' }, { art: 'leer' }] } }),
     },
   });
   globalThis.addEventListener = () => {};

@@ -8,7 +8,7 @@
 //     the player keeps advancing; a second change inside a blend continues from the weight reached
 //   4 art leer: the container input is zero and the strip sleeps after its hold time (spec R7)
 //   5 four leer: all four sleep; one blend wakes its container in the very block that applies it
-//   7 container 5 and art 3 (and 0, -1): receipt 6 ausserhalb_bereich
+//   7 container 10 and art 4 (and 0, -1): receipt 6 ausserhalb_bereich (art 3 = audio input, test_core_input.cpp)
 //   8 under the AI stop: quelle cypher gets 6 ki_gestoppt (before the range check), quelle andreas is accepted
 //   9 deck 3 plays on pad/1 (container C) while its art is player and is silent while it is modul
 //  10 a deck load closes the fader and sets the trim of the strip only while the art is player (laden_in_modul_laesst_streifen)
@@ -272,7 +272,7 @@ int main() {
   }
   {  // 7 out of range: receipt 6 ausserhalb_bereich
     arr35::Lauf x(ab.pfad, "test_kern_container_7");
-    const int werte[4][2] = {{5, 1}, {1, 3}, {0, 1}, {1, -1}};
+    const int werte[4][2] = {{cdj::PULT_PLACES + 1, 1}, {1, 4}, {0, 1}, {1, -1}};   // the first number behind the last place
     int64_t id[4];
     for (int i = 0; i < 4; ++i) id[i] = quelle(x, werte[i][0], werte[i][1]);
     bis(x, 4 * N);

@@ -196,6 +196,8 @@ export class ShoutcastQuelle extends EventEmitter implements Quelle {
     return this.socket.write(daten);
   }
 
+  ausstehend(): number { return this.socket?.writableLength ?? 0; }
+
   /** Close our end. `ende` then reports null. Safe to call more than once and before the connect finished. */
   schliesse(): void {
     const wareFertig = this.fertig;

@@ -51,7 +51,7 @@ class ArrRbSenke final : public ArrSenke {
 
   int64_t vorhalt() const noexcept override { return 0; }
   void auto_parameter(int spur, int param, float wert) noexcept override;
-  // groove machines K4: a base value of RB_PARAMETER index 0..6 (kit, live command). Kept pending and set on the instrument in the next block() of the track, after the playback's own
+  // groove machines K4: a base value of RB_PARAMETER index 0..7 (kit, live command). Kept pending and set on the instrument in the next block() of the track, after the playback's own
   // parameter values (a changed value in a new snapshot sets all of them first, so a base value sent in the block of the swap survives it).
   void geraet_wert(int spur, int param, float wert, int64_t ziel) noexcept override;
   void auto_parameter_summand(int spur, int param, float delta) noexcept override;   // 1.12 slice 5: base value (playback value, else RB default) + delta, clamped to 0..1

@@ -54,10 +54,12 @@ export function drossel(ms, sende, jetzt = () => Date.now(), plane = (f, t) => s
   };
 }
 
-/** Text of the coupling read-out: "0.50" or "0.50 → 1 in 12 bars" while a ride runs. */
+/** Text of the coupling read-out: "0.50", "0.50 → 1 in 12 bars" while a ride moves, "1.00, settling 8 bars" while it holds its target. */
 export function kopplungText(lage) {
   const k = Number(lage?.kopplung);
   const t = Number.isFinite(k) ? k.toFixed(2) : '–';
   const r = lage?.ritt;
-  return r ? `${t} \u2192 ${r.ziel} in ${r.takte_rest} bar${r.takte_rest === 1 ? '' : 's'}` : t;
+  if (!r) return t;
+  const bars = `${r.takte_rest} bar${r.takte_rest === 1 ? '' : 's'}`;
+  return k === r.ziel ? `${t}, settling ${bars}` : `${t} \u2192 ${r.ziel} in ${bars}`;
 }

@@ -341,7 +341,7 @@ int main() {
     const float pa = t.l[e0], pb = t.l[e0 + SPB];
     const double abw = 20.0 * std::log10(static_cast<double>(pb) / pa) - 20.0 * std::log10(64.0 / 127.0);
     std::printf("vel 64 against vel 127: peak %.6f / %.6f, deviation from 64/127 %.6f dB\n", pb, pa, abw);
-    PRUEF_NAH(pa, 0.70710678, 1e-6);   // the arrangement output has the centre pan law (-3 dB)
+    PRUEF_NAH(pa, 1.0, 1e-6);   // a centred track is 0 dB in the arrangement output
     PRUEF(std::fabs(abw) < 0.01);
     PRUEF(t.treffer(0, 3 * SPB).size() == 2);   // the note offs at the note ends added nothing
   }
@@ -585,7 +585,7 @@ int main() {
     const double beat2 = static_cast<double>(T + 64 - (537 + 256)) / SPB;
     t.laden(projekt(2, kb.get(), beat2));
     t.lauf(T + 3 * 256);
-    const float pan = 0.70710678f;   // centre pan law of the arrangement output
+    const float pan = 1.0f;   // centre pan law of the arrangement output
     const float alt_pegel = pan * 3.0f / 64.0f, neu_pegel = pan * 5.0f / 32.0f;
     bool davor = true, fade = true, neu_ok = true, danach = true;
     for (int64_t i = T - 2000; i < T; ++i) davor = davor && t.l[i] == alt_pegel;

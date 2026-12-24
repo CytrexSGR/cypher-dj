@@ -8,7 +8,7 @@ import sys
 
 zeilen = open(sys.argv[1], encoding="utf-8").read().split("\n")
 try:
-    start = next(i for i, z in enumerate(zeilen) if z.startswith("### 7.2 Mapping-Datei"))
+    start = next(i for i, z in enumerate(zeilen) if z.startswith("### 7.2 "))
     auf = next(i for i in range(start, len(zeilen)) if zeilen[i].strip() == "```json")
     zu = next(i for i in range(auf + 1, len(zeilen)) if zeilen[i].strip() == "```")
 except StopIteration:

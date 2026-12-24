@@ -3,6 +3,7 @@
 // spur_aendern), damit sie im Projekt und im Undo-Verlauf landet. Der Pegel kommt ohne eigenen Code: app.js zeigePegel
 // füllt jedes .meter[data-kanal="spur/<nr>"] aus /pegel (Spec 3.4: /pegel geht schon heute für jeden Kanal durch).
 import { FARBEN, zeilenFuer, naechsteFarbe } from './layout.js';
+import { pultArrTracks, numberPattern } from '../pult.js';
 import { MAX_SPUREN, MAX_GRUPPEN, MAX_KIT_GERAETE, WIRT_SLOTS } from './limits.js';
 import { MAX_RACK_GERAETE, RB_GLIED_GERAET, wirtBelegt, kitBelegt, rackBelegt } from './rack_device.js';
 import { armZustand, eingangVonWert, eingangsOptionen, MODUS_OPTIONEN, MONITOR_OPTIONEN } from './recording.js';
@@ -123,7 +124,7 @@ const ziele = (art) => Object.entries(UEBER_ZIELE).filter(([, d]) => d.art === a
 // its value then takes over again. stream.js calls spurHandEcho for every /e/regler event; a head the mouse holds is left alone.
 const handEchoHaken = new Set();
 const HAND_RUHE_MS = 800;   // after the last echo the project's value (written back by then) shows again
-const HAND_ZEILE = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/(fader|pan)$/;
+export const HAND_ZEILE = new RegExp(String.raw`^spur\/${numberPattern(1, pultArrTracks)}\/(fader|pan)$`);
 export function spurHandEcho(pfad, wert) {
   if (!HAND_ZEILE.test(String(pfad)) || !Number.isFinite(wert)) return;
   for (const h of handEchoHaken) { try { h(pfad, wert); } catch { /* one view's error stops no other */ } }

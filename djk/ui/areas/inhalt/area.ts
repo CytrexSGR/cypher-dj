@@ -11,7 +11,8 @@
 import fs from 'node:fs';
 import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
-import { json, koerper } from '../../http/transport.ts';
+import { json } from '../../http/transport.ts';
+import { leseKoerper as leseGross } from '../proj/area.ts';
 import { sucheClip } from '../../project/model.ts';
 import { InhaltAblage, InhaltFehler } from '../../inhalt/storage.ts';
 import { bereichsSicht } from '../../inhalt/area_view.ts';
@@ -77,7 +78,8 @@ export function inhaltBereich(k: BereichKontext, zugang: ProjZugang, o: InhaltOp
     json(a, r.code, r.j);
   };
   const leseKoerper = async (q: http.IncomingMessage): Promise<Record<string, unknown> | Antwort> => {
-    try { return await koerper(q); } catch { return fehl(400, 'argument_ungueltig', 'unreadable request body (no valid JSON object)'); }
+    // 1 MiB: a correction carries every beat of a long track
+    try { return await leseGross(q); } catch { return fehl(400, 'argument_ungueltig', 'unreadable request body (no valid JSON object)'); }
   };
   const istAntwort = (x: Record<string, unknown> | Antwort): x is Antwort => typeof x.code === 'number' && typeof x.j === 'object' && x.j !== null && 'fehler' in (x.j as object);
   const nurFelder = (d: Record<string, unknown>, erlaubt: readonly string[]): Antwort | null => {

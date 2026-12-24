@@ -5,12 +5,31 @@
 import { melde } from '../page_state.js';
 import { rackApi } from './rack_api.js';
 import { meldeKitGeaendert } from './rack_storage.js';
-import { PAD_ANSPIELEN_KERN, SEITE_PADS, seitenZahl, seiteVonNote, seitenZellen, zielMitKit, schnellKits, zustandSig, einstellKoerper } from './rack_model.js';
+import { PAD_ANSPIELEN_KERN, SEITE_PADS, seitenZahl, seiteVonNote, seitenZellen, ersteFreieNote, zielMitKit, schnellKits, zustandSig, einstellKoerper, padsOrt } from './rack_model.js';
 
 const FRISCH_MS = 900;       // at most one GET /rack/zustand per ~second while a view is on screen
 const BRAUCHT_MS = 2000;     // a view that has not asked for this long is off screen
+const RUHE_MS = 1000;        // a pad parameter changed this recently is an edit under way: a pad hit does not move the selection
 const MERKER = 'djk-rack-kits';
 const speicher = new Map();
+let fokusLage = null;        // where the controller pads are (GET /controller/fokus, then the `controller_fokus` events)
+let fokusGefragt = false;
+
+// an open field or a control in the hand, inside a rack view
+function inDerHand() {
+  const d = globalThis.document;
+  if (d?.querySelector?.('.rack .gegriffen, .rack-kompakt .gegriffen')) return true;
+  const a = d?.activeElement;
+  return !!a?.matches?.('input, textarea, select') && !!a.closest('.rack, .rack-kompakt');
+}
+
+// The page events of /strom (stream.js hands every one on as `djk:ereignis`): a pad hit of the core and the controller focus arrive by push, no poll.
+globalThis.window?.addEventListener?.('djk:ereignis', (e) => {
+  const { a, f } = e.detail ?? {};
+  if (a === 'rack_pad') speicher.get(f?.strom)?.schlag(f.note);
+  else if (a === 'controller_fokus') { fokusLage = f; for (const s of speicher.values()) s.neuZeichnen(); }
+  else if (a === 'stand') fokusGefragt = false;   // the event stream (re)connected: the focus may have changed meanwhile
+});
 
 const lies = () => { try { const j = JSON.parse(localStorage.getItem(MERKER) ?? '[]'); return Array.isArray(j) ? j.filter((x) => typeof x === 'string') : []; } catch { return []; } };
 const merke = (kit) => { try { localStorage.setItem(MERKER, JSON.stringify([kit, ...lies().filter((x) => x !== kit)].slice(0, 8))); } catch { /* a private window: the chips just do not remember */ } };
@@ -28,30 +47,61 @@ function neuerSpeicher(strom) {
     strom, z: null, auswahl: null, seite: 0, fehler: '', kits: null, anspielZeit: null,
     offen: 0,                   // pad edits that are not answered yet: the poll does not overwrite the values then
   };
-  let sig = '', letztes = 0, braucht = 0, imFlug = false, kitsGefragt = 0;
+  let sig = '', letztes = 0, braucht = 0, imFlug = false, kitsGefragt = 0, bearbeitet = 0;
+  // `gewollt`: the player picked a pad since the page opened (a click, an accepted controller hit, a learned pad knob). `leer`: the empty cell he picked, if the pick is one.
+  let gewollt = false, leer = null;
+  const schlagHoerer = new Set();
   // The selected pad is shared with the page server (W1-F): the learned pad knobs act on it, and a learned PAD knob moves it. `auswahlServer` is the last pad the server
   // was told or told us; a state is followed only when it names another pad and no tell of ours is under way (nor started after that poll did).
   let auswahlServer, auswahlFlug = 0, auswahlFolge = 0;
   const melden = () => { for (const f of hoerer) { try { f(s); } catch (e) { console.error(e); } } };
   s.abonniere = (f) => { hoerer.add(f); return () => hoerer.delete(f); };
 
+  s.neuZeichnen = () => melden();
+  /** `f(note)` on every pad hit of the core, before any redraw: the views light the cell. */
+  s.beiSchlag = (f) => { schlagHoerer.add(f); return () => schlagHoerer.delete(f); };
+  /** A pad hit of a controller: light it, and select it unless a value is being edited (the selection is what the knobs act on). The server is told it is a hit and
+   *  answers with the pad that is selected then (the pad of a turning learned knob stays). Only an answer that names the hit pad moves the marking and counts as a
+   *  pick, so it never jumps and back and RESAMPLE never aims at a pad nobody chose. */
+  s.schlag = (note) => {
+    if (!s.pad(note)) return;
+    for (const f of schlagHoerer) f(note);
+    if (s.offen > 0 || Date.now() - bearbeitet < RUHE_MS || inDerHand()) return;
+    const folge = (auswahlFolge += 1);
+    auswahlFlug += 1;
+    rackApi.auswahl(strom, note, { treffer: true }).then((r) => {
+      auswahlFlug -= 1;
+      // a later pick or hit decides; a pick of the learned pad knob that the answer names arrives with the state
+      if (folge !== auswahlFolge || !r.ok || r.j.note !== note || !s.pad(note)) return;
+      auswahlServer = note;
+      gewollt = true; leer = null;
+      s.auswahl = note;
+      melden();
+    });
+  };
+  s.padsOrt = () => padsOrt(fokusLage, strom);
+
   s.pad = (note) => s.z?.pads?.find((p) => p.note === note) ?? null;
   s.gewaehlt = () => s.pad(s.auswahl);
+  /** The note RESAMPLE records onto: the pad or empty cell the player picked; without a pick the first free cell, so no sounding pad is replaced unasked; with a
+   *  full kit the selected pad. */
+  s.resampleZiel = () => (gewollt ? s.auswahl : ersteFreieNote(s.z?.pads) ?? s.auswahl);
   s.seitenZahl = (pro = SEITE_PADS) => seitenZahl(s.z?.pads ?? [], pro);
   s.zellen = (pro = SEITE_PADS, seite = s.seite) => seitenZellen(s.z?.pads ?? [], seite, pro);
   s.schnell = () => schnellKits(s.z?.teile?.[0] ?? '', lies(), s.kits ?? []);
 
-  const meldeAuswahl = () => {
-    const note = s.auswahl;
-    if (note === null || note === auswahlServer) return;
+  // a picked empty cell is told as one, so the learned knobs write nothing. A click is told even when the server should hold the pad.
+  const meldeAuswahl = (klick = false) => {
+    const note = s.auswahl, leereZelle = note !== null && note === leer;
+    if ((!leereZelle && !s.pad(note)) || (!klick && note === auswahlServer)) return;
     auswahlServer = note; auswahlFlug += 1; auswahlFolge += 1;
-    rackApi.auswahl(strom, note).then(() => { auswahlFlug -= 1; });
+    rackApi.auswahl(strom, note, { leer: leereZelle }).then(() => { auswahlFlug -= 1; });
   };
   const folgeAuswahl = (z, folge) => {
     const n = z.auswahl;
     if (typeof n !== 'number' || auswahlFlug > 0 || folge !== auswahlFolge || n === auswahlServer) return;
     auswahlServer = n;
-    if (n !== s.auswahl && s.pad(n)) { s.auswahl = n; s.zeigeAuswahl(); melden(); }
+    if (n !== s.auswahl && s.pad(n)) { s.auswahl = n; gewollt = true; leer = null; s.zeigeAuswahl(); melden(); }
   };
 
   /** The state arrived: a changed one is kept, the selection and the page stay valid. */
@@ -60,10 +110,14 @@ function neuerSpeicher(strom) {
     s.fehler = '';
     if (neu === sig) return;
     sig = neu;
+    if (s.z && s.z.kit !== z.kit) { gewollt = false; leer = null; }   // another kit: the pick meant a pad of the old one
     s.z = z;
-    if (!s.pad(s.auswahl)) {
-      const erste = s.zellen()[0];
-      s.auswahl = erste?.pad?.note ?? z.pads?.[0]?.note ?? null;
+    if (leer !== null && s.pad(leer)) leer = null;   // the empty cell got a sound
+    if (!s.pad(s.auswahl) && (leer === null || s.auswahl !== leer)) {   // a load of the page: the pad the server holds (the learned knobs act on it) stays selected; without one the first pad
+      const vomServer = s.pad(z.auswahl) ? z.auswahl : null;
+      if (vomServer !== null) auswahlServer = vomServer;
+      s.auswahl = vomServer ?? s.zellen()[0]?.pad?.note ?? z.pads?.[0]?.note ?? null;
+      if (vomServer !== null) s.zeigeAuswahl();
     }
     s.seite = Math.min(s.seite, s.seitenZahl() - 1);
     meldeAuswahl();
@@ -84,6 +138,10 @@ function neuerSpeicher(strom) {
     const jetzt = Date.now();
     braucht = jetzt;
     if (jetzt - letztes > FRISCH_MS) s.hole();
+    if (strom === 1 && !fokusGefragt) {
+      fokusGefragt = true;
+      rackApi.fokus().then((r) => { if (r.ok && Array.isArray(r.j?.pads)) { fokusLage = r.j; melden(); } });
+    }
     if (!s.kits && jetzt - kitsGefragt > 10000) {
       kitsGefragt = jetzt;
       rackApi.kits().then((r) => { if (r.ok && Array.isArray(r.j?.kits)) { s.kits = r.j.kits.filter((k) => k?.quelle === 'global').map((k) => k.name); melden(); } });
@@ -91,7 +149,15 @@ function neuerSpeicher(strom) {
   };
   s.sichtbar = () => Date.now() - braucht < BRAUCHT_MS;
 
-  s.waehlePad = (note) => { if (s.auswahl === note) return; s.auswahl = note; meldeAuswahl(); melden(); };
+  /** A pick of the player: a pad, or an empty cell (the note of it) as the target of RESAMPLE. */
+  s.waehlePad = (note) => {
+    gewollt = true;
+    leer = s.pad(note) ? null : note;
+    auswahlFolge += 1;   // a click wins over a hit that is still under way
+    s.auswahl = note;
+    meldeAuswahl(true);
+    melden();
+  };
   s.waehleSeite = (n) => {
     const i = Math.max(0, Math.min(s.seitenZahl() - 1, n));
     if (i !== s.seite) { s.seite = i; melden(); }
@@ -101,10 +167,10 @@ function neuerSpeicher(strom) {
 
   // ---- sound ----------------------------------------------------------------------------------------------------------------------------------------
   /** Hear a pad: R1 through POST /kits/vorhoeren, from wave 2 through POST /rack/anspielen (PAD_ANSPIELEN_KERN). The click-to-answer time of the request is s.anspielZeit (ms). */
-  s.spiele = async (note) => {
+  s.spiele = async (note, vel = 100) => {
     if (!s.z) return;
     const t0 = performance.now();
-    const r = await (PAD_ANSPIELEN_KERN ? rackApi.anspielen(strom, note) : rackApi.vorhoeren(s.z, note));
+    const r = await (PAD_ANSPIELEN_KERN ? rackApi.anspielen(strom, note, vel) : rackApi.vorhoeren(s.z, note));
     s.anspielZeit = Math.round(performance.now() - t0);
     if (!r.ok) melde(`Pad not played: ${r.j?.text ?? r.j?.fehler ?? r.code}`, true);
   };
@@ -124,7 +190,9 @@ function neuerSpeicher(strom) {
   }
   /** POST /rack/pad_einstellen for one key of a pad (`wert` null removes it). The answer holds all parameters of the pad. */
   s.stelleEin = async (note, koerper) => {
+    if (!s.pad(note)) { melden(); return false; }   // an empty cell has no parameters: the chips fall back
     lokal(note, koerper);
+    bearbeitet = Date.now();
     s.offen += 1;
     const r = await rackApi.padEinstellen({ ...koerper, strom, note });
     s.offen -= 1;
@@ -150,7 +218,7 @@ function neuerSpeicher(strom) {
     const r = await rackApi.kitWaehlen(strom, ziel);
     if (!r.ok) { melde(`Kit not changed: ${r.j?.text ?? r.j?.fehler ?? r.code}`, true); return false; }
     merke(kit);
-    s.auswahl = null; s.seite = 0; sig = ''; letztes = 0; imFlug = false; auswahlServer = undefined;
+    s.auswahl = null; s.seite = 0; sig = ''; letztes = 0; imFlug = false; auswahlServer = undefined; gewollt = false; leer = null;
     await s.hole();
     s.zeigeAuswahl();
     melden();

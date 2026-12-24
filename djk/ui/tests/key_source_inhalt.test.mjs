@@ -10,7 +10,7 @@ import { InhaltAblage } from '../inhalt/storage.ts';
 import { InhaltZugang } from '../inhalt/access.ts';
 import { tonartVon, tonartQuelleVon, masterTonart, moduleHerkunft } from '../areas/live/deck.ts';
 import { tonartWahl, ModulTonart } from '../areas/live/key.ts';
-import { neuesProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { baueModul } from '../project/live.ts';
 
 const SHA = 'cd' + '0123456789abcdef'.repeat(3) + '0123456789abcd';
@@ -99,7 +99,7 @@ test('masterTonart and moduleHerkunft follow the store key', async () => {
 test('modul_tonart adapts to the corrected key (module 8A, store says 7A = D minor: A to D is +5 semitones)', async () => {
   await mitWelt(async (w, z) => {
     await z.schreibeKorrektur(SHA, 'tonarten', { bereich: [0, 100], eintraege: [eintrag(2, MOLL, 'D minor')], grad: 'justiert', von: 'andreas' });
-    const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
+    const p = livePlayer();
     const D = (n) => ({ sha256: n.repeat(64), pfad: `/x/${n}.wav` });
     const herkunft = { quelle_sha256: 'c'.repeat(64), titel: 'Song', kuenstler: 'Art', fassung: '1', basis_bpm: 120, von_beat: 4, laenge_beats: 16, bpm: 120, tonart: '8A', datum: '2026-11-12' };
     const proj = baueModul(p, 'A', { ...D('e'), beats: 16, frames: 16 * 24000 }, { drums: D('1'), bass: D('2'), other: D('3'), vocals: D('4') }, herkunft);

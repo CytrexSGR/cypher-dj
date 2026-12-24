@@ -1,7 +1,7 @@
 // RAWLINE fix round 1 (tasks 15-19): the step index on a 1/16t grid, the roll chain, the loop roll in a trigger lane of the text, the accent on export.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuesProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { RAWLINE_GRAPH } from '../project/model_types.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { rolleZeileAusTreffer } from '../project/machine_ausrollen.ts';
@@ -11,8 +11,7 @@ import { zelleZuMidiNoten } from '../project/machine_midi_zelle.ts';
 import { BASS_PROFILE } from '../project/machine_bass_punkte.ts';
 
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-const live = () => { const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' },
-  { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
 const rawline = { typ: 'rawline', raster: 'takt' };
 const info = (graph = RAWLINE_GRAPH) => ({ rastend: () => new Set([24, 25]), graphen: [graph] });
 const zelle = (noten, extra = {}) => ({ id: 'c1', name: 'c', farbe: 1, art: 'midi', laenge_beats: 4, noten, ...extra });

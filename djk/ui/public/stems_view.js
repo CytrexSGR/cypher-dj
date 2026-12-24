@@ -6,11 +6,13 @@
 import { $, $$, el, melde, zustand } from './page_state.js';
 import { live, holeJson, pruefeLiveSpaeter, leseModulStand } from './live_view.js';
 import { gruppeVon } from './slots.js';
+import { pultPlaceNumbers } from './pult.js';
+import { SEITE, platzKoerperFarbe } from './page_layout.js';
 import { chipGruppe } from './bedien/chip.js';
 import { stemsSteuerung, passeTonartAn, blendeAus, sichereModul, trenneNeu, setzeBlend, FADE_TAKTE, FADE_VORGABE, BLEND_TAKTE } from './stems_steuerung.js';
 
-const PLAETZE = [1, 2, 3, 4];
-const FARBE = { 1: 'var(--a)', 2: 'var(--b)', 3: 'var(--d3)', 4: 'var(--d3)' };
+const PLAETZE = pultPlaceNumbers;
+const FARBE = Object.fromEntries(pultPlaceNumbers.map((n) => [n, platzKoerperFarbe(SEITE, n)]));   // the colour of the body of each place (the pult table)
 const FADER_MIN = -60, FADER_MAX = 6;
 const knoten = new Map();
 const fadeTakte = new Map();   // place -> the bars the FADE OUT chips are on

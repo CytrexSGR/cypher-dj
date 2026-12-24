@@ -121,6 +121,229 @@
  ],
  "offen": ["bass-wobble-mod"],
  "ausnahmen": {
+  "rawline-stimme/rawline-acid-lead-x-rubber-low": {
+   "abweichung_db": 13.3,
+   "grund": "-12.3 dB from the target on the reference phrase (two held 2 s notes), chord peak -11.4 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-acid-lead-x-scream-accent": {
+   "abweichung_db": 6.2,
+   "grund": "-5.2 dB from the target on the reference phrase (two held 2 s notes), chord peak -8.6 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-acid-lead-x-scream-accent-offbeat": {
+   "abweichung_db": 6.2,
+   "grund": "-5.2 dB from the target on the reference phrase (two held 2 s notes), chord peak -8.6 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-goa-run-x-scream-accent": {
+   "abweichung_db": 11.2,
+   "grund": "-10.2 dB from the target on the reference phrase (two held 2 s notes), chord peak -7.6 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "synth-greif/pluck-stab-x-sub-anchor": {
+   "abweichung_db": 14.5,
+   "grund": "-14.4 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-greif/sub-anchor-x-octave-choir": {
+   "abweichung_db": 3.3,
+   "grund": "-3.2 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-greif/sync-edge-x-bell-keys": {
+   "abweichung_db": 3.4,
+   "grund": "-3.3 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/brass-bloom-pad": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-hydra/drawbar-organ-x-brass-stab": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-hydra/drawbar-organ-x-glass-pad": {
+   "abweichung_db": 2.1,
+   "grund": "-2.0 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/glass-pad-x-acid-fm-lead": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-hydra/glass-pad-x-acid-fm-lead-2": {
+   "abweichung_db": 3.3,
+   "grund": "-3.2 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/glass-pad-x-drawbar-organ": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-hydra/glass-pad-x-soft-pluck": {
+   "abweichung_db": 2.1,
+   "grund": "-2.0 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/index-stab-x-glass-pad": {
+   "abweichung_db": 3.0,
+   "grund": "-2.9 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/metal-texture-x-e-piano": {
+   "abweichung_db": 3.0,
+   "grund": "-2.9 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/soft-metal-pluck": {
+   "abweichung_db": 5.4,
+   "grund": "-5.3 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/soft-pluck-x-drawbar-organ": {
+   "abweichung_db": 1.9,
+   "grund": "-1.8 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/soft-pluck-x-drawbar-organ-eighths": {
+   "abweichung_db": 1.9,
+   "grund": "-1.8 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/soft-pluck-x-evolving-pad": {
+   "abweichung_db": 3.6,
+   "grund": "-3.5 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/soft-pluck-x-metal-texture": {
+   "abweichung_db": 12.4,
+   "grund": "-12.3 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/soft-pluck-x-metal-texture-ride": {
+   "abweichung_db": 12.4,
+   "grund": "-12.3 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-kraken/glass-rain-x-diode-acid": {
+   "abweichung_db": 3.5,
+   "grund": "-3.4 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-kraken/krell-x-glass-rain": {
+   "abweichung_db": 10.4,
+   "grund": "-10.3 dB from the target: the Volume knob is at its maximum (chord peak -16.8 dBFS)."
+  },
+  "synth-mono/disco-glide-lead-x-mono-house-bass": {
+   "abweichung_db": 4.4,
+   "grund": "Bred factory preset, -4.3 dB off the target, chord peak -13.4 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-mono/minimal-blip-lead-x-mono-current-deep-saw": {
+   "abweichung_db": 1.9,
+   "grund": "Bred factory preset, +1.8 dB off the target, chord peak -9.6 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-mono/minimal-blip-lead-x-mono-current-deep-saw-2": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-mono/minimal-blip-lead-x-mono-sync-lead": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-mono/mono-current-deep-saw-x-disco-glide-lead": {
+   "abweichung_db": 2.8,
+   "grund": "Bred factory preset, -2.7 dB off the target, chord peak -16.3 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-mono/mono-current-full-reso-x-garage-warp-bass": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-mono/mono-current-full-reso-x-minimal-blip-lead": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-mono/mono-current-full-reso-x-minimal-blip-lead-2": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-mono/mono-current-full-reso-x-minimal-blip-lead-3": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-mono/mono-current-full-reso-x-minimal-blip-offbeat": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-mono/sync-glide-ride": {
+   "abweichung_db": 3.6,
+   "grund": "Bred factory preset, +3.5 dB off the target, chord peak -13.0 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-mono/sync-glide-ride-cross": {
+   "abweichung_db": 3.6,
+   "grund": "Bred factory preset, +3.5 dB off the target, chord peak -13.0 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-neuro/neuro-current-deep-x-neuro-fold-scream": {
+   "abweichung_db": 2.1,
+   "grund": "Bred factory preset, +2.0 dB off the target, chord peak -12.1 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-neuro/neuro-fold-scream-x-neuro-current-drive": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-neuro/neuro-fold-scream-x-neuro-neuro-growl": {
+   "abweichung_db": 1.7,
+   "grund": "Bred factory preset, -1.6 dB off the target, chord peak -15.7 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-poly/disco-stab-x-swell-2": {
+   "abweichung_db": 1.8,
+   "akkord_dbfs": -1.9,
+   "grund": "Bred factory preset, +1.7 dB off the target, chord peak -2.0 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-poly/disco-stab-x-swell-3": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-poly/disco-stab-x-swell-3-dotted": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-poly/poly-disco-brass-stab-x-poly-disco-filter-swell": {
+   "abweichung_db": 1.6,
+   "grund": "Bred factory preset, -1.5 dB off the target, chord peak -3.8 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-poly/poly-disco-filter-swell-x-poly-house-m1-stab": {
+   "abweichung_db": 3.1,
+   "akkord_dbfs": 0.2,
+   "grund": "Bred factory preset, +3.0 dB off the target, chord peak 0.1 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-poly/poly-house-m1-stab-x-poly-disco-filter-ride": {
+   "abweichung_db": 1.5,
+   "akkord_dbfs": -1.1,
+   "grund": "Bred factory preset, +0.9 dB off the target, chord peak -1.2 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-poly/poly-house-m1-stab-x-poly-disco-filter-swell": {
+   "abweichung_db": 1.5,
+   "akkord_dbfs": -2.6,
+   "grund": "Bred factory preset, +0.1 dB off the target, chord peak -2.7 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-poly/poly-house-m1-stab-x-poly-disco-filter-swell-2": {
+   "abweichung_db": 1.5,
+   "akkord_dbfs": -1.1,
+   "grund": "Bred factory preset, +0.9 dB off the target, chord peak -1.2 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-poly/poly-house-m1-stab-x-poly-disco-filter-swell-3": {
+   "abweichung_db": 1.7,
+   "akkord_dbfs": -2.0,
+   "grund": "Bred factory preset, +1.6 dB off the target, chord peak -2.1 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-poly/stab-shifter": {
+   "abweichung_db": 3.8,
+   "grund": "Bred factory preset, -3.7 dB off the target, chord peak -7.3 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-poly/swell-brass-ride": {
+   "abweichung_db": 1.6,
+   "akkord_dbfs": -2.1,
+   "grund": "Bred factory preset, +1.5 dB off the target, chord peak -2.2 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-poly/wave-flip-stab": {
+   "abweichung_db": 4.0,
+   "grund": "Bred factory preset, -3.9 dB off the target, chord peak -7.2 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-poly/wave-flip-stab-offbeat": {
+   "abweichung_db": 4.0,
+   "grund": "Bred factory preset, -3.9 dB off the target, chord peak -7.2 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob."
+  },
+  "synth-sylphe/drift-scan-x-rhythmic-stutter": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-sylphe/vowel-swarm-x-grain-pluck": {
+   "abweichung_db": 11.5,
+   "grund": "-11.4 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
   "rawline-stimme": {
    "abweichung_db": 8.0,
    "grund": "-6.9 dB from the target on the reference phrase (-28.3 LUFS against -21.4 LUFS, measured with the voice v3 defaults, band mix 0 and density 0 equal to v2): two held notes fall through the amplifier decay (sustain 0), so a 2 s note is mostly tail; the trim is set on the typical 16-step line (tests/rawline_stimme.rs, -21.4 LUFS at the defaults); the output limiter holds the worst case at -1 dBFS"

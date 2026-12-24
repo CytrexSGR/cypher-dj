@@ -1,0 +1,674 @@
+#!/usr/bin/env python3
+"""The fence of phase 2 (one source for every console count): no new count-shaped site next to an entity word.
+
+    one_source_check.py [--root DIR]                  check: product hits against djk/tools/one_source/<area>.txt (both ways),
+                                                      site lines of djk/tools/one_source/sites/<area>.txt against the files
+                                                      (gone only), test hits against djk/tools/one_source/tests/<area>.txt (no
+                                                      new hit only); exit 0 clean, 1 findings, 2 usage or unreadable input
+    one_source_check.py --list [--tests] [--area A]   print every hit of the tree as a baseline line with the tag "?"
+    one_source_check.py --record-tests                rewrite djk/tools/one_source/tests/<area>.txt from the tree (tag "test"); it
+                                                      accepts every test hit as it stands: only the first recording (plan D3,
+                                                      task T3) and the steering instance run it
+    one_source_check.py --prune [--area A]            remove product and site lines whose hit or text is gone (never adds a line)
+    one_source_check.py --stats [--area A]            per area: pattern lines per tag kind, the not-a-count share, site lines, reasons
+    one_source_check.py --reasons [--area A]          print every (path, tag) pair of a phase3: or not-a-count: line that has no reason yet,
+                                                      as a reason line with the reason "?" (to start a reason file); exit 0
+    --area A limits the check, --list, --prune and --stats to one area. Areas: the ten of the spec and "other" (every further folder
+    below djk/).
+
+A hit is a match of one pattern family in a scanned source with its comments blanked. A baseline line is
+`<path>\t<family>\t<matched text>\t<tag>` (whitespace inside the matched text collapsed to one space); a hit needs one line, a line
+needs one hit (the lines of one file and family are compared as a multiset, so two equal hits need two equal lines).
+A reason file (djk/tools/one_source/reasons/<area>.txt, three tab fields: path, tag, reason) holds one line per (path, tag) pair of a
+phase3: or not-a-count: line of the area (pattern or site); it is enforced while REQUIRE_REASONS is True (it is).
+A site line (family "site", in djk/tools/one_source/sites/<area>.txt) names a count site that no family sees: its text is an exact code
+substring of the named file (comments blanked, whitespace collapsed). It is only ever added by hand; it fails as GONE when the text is
+no longer in the file, and nothing new is ever reported for it.
+Tags: open:<section> (a top-level key of djk/contract/pult.json; removed in phase 2), phase3:<fence> (one of FENCES),
+not-a-count:<reason> (one of REASONS); in the test baselines only "test".
+Spec: docs/superpowers/specs/2026-12-20-one-source.md, "The fence: one_source_check".
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+from collections import Counter, namedtuple
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+BASELINE_DIR = "djk/tools/one_source"
+SOURCE = "djk/contract/pult.json"
+# area name -> path prefix; the first prefix that matches wins (ui-public before ui; "other" is every further folder below djk/)
+AREAS = (("ui-public", "djk/ui/public/"), ("core", "djk/core/"), ("fallback", "djk/fallback/"), ("contract", "djk/contract/"),
+         ("ui", "djk/ui/"), ("hand", "djk/hand/"), ("conductor", "djk/conductor/"), ("bridge", "djk/hand_bruecke/"),
+         ("start", "djk/start/"), ("tools", "djk/tools/"), ("other", "djk/"))
+AREA_NAMES = tuple(a for a, _ in AREAS)
+# folders that hold no source of ours (dependencies, build output, recorded runs)
+SKIP_PARTS = frozenset({"node_modules", "third_party", "build", "ergebnisse", "laeufe", "__pycache__"})
+# the source itself, this check and its test: they name every entity on purpose; the generator is added by rule (GENERATOR_RX)
+SOURCE_SIDE = frozenset({SOURCE, "djk/tools/one_source_check.py", "djk/tools/tests/test_one_source_check.py"})
+# every module of the pult generator: generate_pult.py and erzeuge_pult_<part>.py, directly in djk/contract/
+GENERATOR_RX = re.compile(r"djk/contract/erzeuge_pult(?:_[A-Za-z0-9_]+)?\.py")
+# lines of hand files that a generator owns (they are checked by `generate_pult.py --pruefen`, not here): path -> $defs keys
+GENERATED_LINES = {"djk/contract/schemas/defs.schema.json": ("kanal", "hoer_kanal", "deck_nr", "place_nr", "place_strip", "bus_nr", "bus_path",
+                                                             "send_nr", "send_path", "input_pair_nr", "input_pair_path", "midi_in_port_nr",
+                                                             "stream_nr")}
+GENERATED_RX = re.compile(r"^\s*(?://|#|/\*|<!--)\s*(?:GENERATED by|ERZEUGT von|Generated by|Erzeugt von)\b")
+FENCES = ("loop-deck", "effect-unit", "output-stage", "static-layout", "controller-maps", "stored-formats")
+REASONS = ("four-stems", "frozen-format", "counter", "stereo", "other-meaning", "prose", "tripwire")
+TEST_TAG = "test"
+SITE = "site"
+# every (path, tag) pair of a phase3: or not-a-count: line needs a checked reason in reasons/<area>.txt; False checks only the format of a reason file
+REQUIRE_REASONS = True
+REASON_MIN = 20          # a reason shorter than this says nothing
+TIE_ROOTS = ("djk/", "docs/")   # a tripwire reason names a file of the tie below one of these, or in the CI workflow folder
+CI_DIR_RX = re.compile(r"\.[a-z]+/workflows/")   # the CI workflow folder of the git host, whatever the host is called
+
+Hit = namedtuple("Hit", "path family match line")
+
+
+# ---- which files are scanned ----------------------------------------------------------------------------------------------------
+
+def is_source_side(rel):
+    """The source, the generator (every module by rule), this check and its test: not scanned, no site lines."""
+    return rel in SOURCE_SIDE or GENERATOR_RX.fullmatch(rel) is not None
+
+
+def area_of(rel):
+    for name, prefix in AREAS:
+        if rel.startswith(prefix):
+            return name
+    return None
+
+
+def is_test(rel):
+    """Test code and test data: a tests/, test/ or check/ folder, test_*.py, *.test.*, *_test.*."""
+    p = Path(rel)
+    return (bool({"tests", "test", "check"} & set(p.parts[:-1])) or p.name.startswith("test_") or ".test." in p.name
+            or re.search(r"_test\.[A-Za-z]+$", p.name) is not None)
+
+
+_SUFFIX_LANG = {".c": "c", ".h": "c", ".cc": "c", ".cpp": "c", ".hpp": "c", ".hh": "c", ".inc": "c", ".ts": "js", ".mts": "js",
+                ".js": "js", ".mjs": "js", ".cjs": "js", ".py": "py", ".sh": "sh", ".html": "html", ".css": "css"}
+
+
+def in_scope(rel, tests=False):
+    """Path-only test (no file read): could this path be a scanned source of the product set (tests=False) or the test set?"""
+    if not area_of(rel) or SKIP_PARTS & set(Path(rel).parts) or is_source_side(rel) or is_test(rel) != tests:
+        return False
+    p = Path(rel)
+    return p.suffix in _SUFFIX_LANG or p.suffix == "" or rel.endswith(".schema.json") or (p.suffix == ".json" and "schemas" in p.parts)
+
+
+def language(rel, head):
+    """c, js, py, sh, html, css, json (schemas only) or None (not scanned). head: the first bytes of the file, for a shebang."""
+    p = Path(rel)
+    if p.suffix in _SUFFIX_LANG:
+        return _SUFFIX_LANG[p.suffix]
+    if p.suffix == ".json":
+        return "json" if (rel.endswith(".schema.json") or "schemas" in p.parts) else None
+    if p.suffix == "":
+        first = head.split("\n", 1)[0]
+        if first.startswith("#!") and re.search(r"\b(?:bash|sh)\b", first):
+            return "sh"
+        if first.startswith("#!") and "python" in first:
+            return "py"
+        if first.startswith("#!") and "node" in first:
+            return "js"
+    return None
+
+
+def is_generated(text):
+    return any(GENERATED_RX.match(line) for line in text.split("\n", 3)[:3])
+
+
+# ---- comments are blanked (replaced by spaces, newlines kept), strings stay ---------------------------------------------------
+
+def _blank(s):
+    return re.sub(r"[^\n]", " ", s)
+
+
+_C_TOK = re.compile(r"""//[^\n]*|/\*[\s\S]*?(?:\*/|\Z)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|R"([^ ()\\\n]{0,16})\([\s\S]*?\)\1"|/""")
+_JS_TOK = re.compile(r"""//[^\n]*|/\*[\s\S]*?(?:\*/|\Z)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`(?:\\[\s\S]|[^`\\])*`?|/""")
+_CSS_TOK = re.compile(r"""/\*[\s\S]*?(?:\*/|\Z)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?""")
+_JS_REGEX = re.compile(r"/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[A-Za-z]*")
+_REGEX_PREV = frozenset("(,=:[!&|?{};+-*%<>~^")
+_REGEX_KW = re.compile(r"(?:^|[^\w$])(?:return|typeof|case|in|of|delete|void|throw|new|yield|await)\s*$")
+_PY_TOK = re.compile(r"""#[^\n]*|(?<![\w])[rRbBuUfF]{0,2}(?:'''[\s\S]*?(?:'''|\Z)|\"\"\"[\s\S]*?(?:\"\"\"|\Z)|'(?:\\.|[^'\\\n])*'?|"(?:\\.|[^"\\\n])*"?)""")
+_PY_DOC = re.compile(r"""[rRbBuUfF]{0,2}(?:'''|\"\"\")""")
+_SH_TOK = re.compile(r"""(?:^|(?<=[\s;|&(]))#[^\n]*|\\.|'[^']*'?|"(?:\\.|[^"\\])*"?""", re.M)
+_HTML_COMMENT = re.compile(r"<!--[\s\S]*?(?:-->|\Z)")
+
+
+def _regex_may_start(text, i):
+    j = i - 1
+    while j >= 0 and text[j] in " \t\r\n":
+        j -= 1
+    return j < 0 or text[j] in _REGEX_PREV or bool(_REGEX_KW.search(text[max(0, j - 12):j + 1]))
+
+
+def _strip_clike(text, tok, js):
+    out, pos = [], 0
+    while True:
+        m = tok.search(text, pos)
+        if not m:
+            out.append(text[pos:])
+            return "".join(out)
+        s = m.group(0)
+        out.append(text[pos:m.start()])
+        if s == "/":   # a division, or (JS only) the start of a regex literal, which may hold // or /*
+            r = _JS_REGEX.match(text, m.start()) if js and _regex_may_start(text, m.start()) else None
+            out.append(r.group(0) if r else "/")
+            pos = r.end() if r else m.end()
+            continue
+        out.append(_blank(s) if s.startswith(("//", "/*")) else s)
+        pos = m.end()
+
+
+def _strip_py(text):
+    """# comments and docstrings (a triple-quoted string that starts its line) are blanked; other strings stay."""
+    out, pos = [], 0
+    for m in _PY_TOK.finditer(text):
+        s = m.group(0)
+        out.append(text[pos:m.start()])
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        doc = not s.startswith("#") and _PY_DOC.match(s) and text[line_start:m.start()].strip() == ""
+        out.append(_blank(s) if s.startswith("#") or doc else s)
+        pos = m.end()
+    out.append(text[pos:])
+    return "".join(out)
+
+
+def strip_comments(lang, text):
+    if lang == "c":
+        return _strip_clike(text, _C_TOK, False)
+    if lang == "js":
+        return _strip_clike(text, _JS_TOK, True)
+    if lang == "css":
+        return _strip_clike(text, _CSS_TOK, False)
+    if lang == "py":
+        return _strip_py(text)
+    if lang == "sh":
+        return _SH_TOK.sub(lambda m: _blank(m.group(0)) if m.group(0).startswith("#") else m.group(0), text)
+    if lang == "html":
+        return _HTML_COMMENT.sub(lambda m: _blank(m.group(0)), text)
+    return text
+
+
+# ---- the pattern families ---------------------------------------------------------------------------------------------------------
+
+def _word_rx(words):
+    """An entity word as a token: lower case not after a letter, Capitalised anywhere (camelCase), UPPER CASE not inside a longer upper word."""
+    w = sorted(words, key=len, reverse=True)
+    low, up, cap = "|".join(w), "|".join(x.upper() for x in w), "|".join(x[0].upper() + x[1:] for x in w)
+    return (rf"(?:(?<![A-Za-z])(?:{low})(?![a-z])|(?<![A-Za-z])(?:{up})(?![A-Za-z])|(?:{cap})(?![a-z]))"
+            r"(?!Start\b|End\b)")
+
+
+# the entity words of the spec (deck, pad, platz, place, container, bus, send, fx, ein, paar, strom, erz, return, rueck, loop, spur)
+# with their plural forms, plus player; "return" only as "returns" (the keyword is no entity)
+WORDS = ("deck", "decks", "pad", "pads", "platz", "plaetze", "place", "places", "container", "containers", "bus", "busse", "busses",
+         "send", "sends", "fx", "ein", "eingang", "eingaenge", "paar", "paare", "strom", "stroeme", "erz", "erzeuger", "returns", "rueck",
+         "rueckweg", "loop", "loops", "loopdeck", "spur", "spuren", "player", "players")
+# stereo and fade words: "ein" is also the input side of a stereo pair (ein[2]) and a fade-in (ERZ_EIN); "paar" a pair of anything
+WORDS_NO_INPUT = tuple(w for w in WORDS if not w.startswith(("ein", "paar")))
+WORDS_COUNT = tuple(w for w in WORDS if w not in ("ein", "eingang", "eingaenge", "paar", "rueck", "rueckweg", "erzeuger"))
+E = _word_rx(WORDS)
+EI = rf"(?<![\w$])[\w$]*?{E}[\w$]*"                     # an identifier that contains an entity word
+EN = rf"(?<![\w$])[\w$]*?{_word_rx(WORDS_NO_INPUT)}[\w$]*"
+ENS = rf"(?<![\w$])%s[\w$]*?{_word_rx(WORDS_NO_INPUT)}[\w$]*"
+_COUNT_SUFFIX = ("n", "nr", "max", "anzahl", "zahl", "count", "ports", "slots", "einheiten", "zellen", "kanaele")
+_SUF = "|".join([s for s in _COUNT_SUFFIX] + [s.upper() for s in _COUNT_SUFFIX] + [s[0].upper() + s[1:] for s in _COUNT_SUFFIX] + ["[0-9]+"])
+# identifier parts that give an entity word another meaning (rack members, kit pads, pixel heights, event counters, fades, ...); measured on
+# main 1bd325e3f, they are skipped in the families array_size, offset and count_def
+_STOP = (r"(?!(?i:[\w$]*?(?:glied|kit|welle|seite|kompakt|riser|controller|lanes|takes|werkbank|warp|groove|_pro_|auto|schl|name|zahl"
+         r"|gemeldet|warte|ap_|hoehe|breite|zone|beat|bpm|blende|latenz|frames|min_)))")
+_EC = _word_rx(WORDS_COUNT)
+# a count name: the entity word is followed only by count suffixes or further entity words (MAX_RETURNS, EIN_PAARE, kAnzahlSends, FX_EINHEITEN)
+ENS = ENS % _STOP
+CI = rf"(?<![\w$]){_STOP}[\w$]*?{_EC}(?:_?(?:{_SUF}|{_EC}))*_?(?![\w$])"
+NUM = r"(?:[2-9]|1[0-6])"                                 # a bare bound of a console count
+NUM_DEF = r"(?:[2-9]|1[0-9]|2[0-9]|3[0-2]|64|128|160)"   # a count value, pools included
+CMP = r"(?:<=?|>=?|===?|!==?)"
+PATH_WORD = r"(?:deck|pad|bus|fx|send|ein|erz|strom|spur|loop|rueck|platz|container|player)"
+CODE = ("c", "js", "py", "sh")
+
+# family -> ((languages, regex), ...); every family is matched line by line on the comment-blanked text
+FAMILIES = {
+    # an entity path or name with a digit class or a number alternation: deck/[1-4], deck\/[12], erz/(1|2|3|5), strom/([1-9]|1[0-6])
+    "path_class": ((CODE + ("json",), rf"{E}(?:\\?/|_|-)?(?:\[[0-9]-[0-9]\]|\[[1-9]{{2,4}}\]"
+                                      rf"|\((?:\?:)?(?:[0-9]+|\[[0-9]-[0-9]\])(?:\|[^)\n]{{1,60}})\))"),),
+    # a literal member list: two consecutive member paths (also as values of a keyed table), the place letters, numbers 1, 2(, 3, 4) next to an entity name, a range or shell loop
+    "member_list": ((CODE + ("json",), rf"(?P<q>[\"'`]){PATH_WORD}/1(?P=q)\s*,\s*(?P=q){PATH_WORD}/2(?P=q)"
+                                       rf"|(?P<k>[\"'`]){PATH_WORD}/1(?P=k)\s*,\s*[\w$]+\s*:\s*(?P=k){PATH_WORD}/2(?P=k)"
+                                       rf"|(?P<r>[\"'])A(?P=r)\s*,\s*(?P=r)B(?P=r)\s*,\s*(?P=r)C(?P=r)"
+                                       rf"|{EI}[^\n;]{{0,30}}?(?<![\w\\])[\[{{(]\s*1\s*,\s*2\s*(?:,\s*3\s*)?(?:,\s*4\s*)?[\]}})]"
+                                       rf"|\b{EI}\s+in\s+range\(\s*(?:[01]\s*,\s*)?[2-9]\s*\)"
+                                       rf"|\bfor\s+{EI}\s+in\s+1\s+2\b"),),
+    # a table keyed by one member path with a number: 'erz/1': 11, 'deck/3': 2 (REC codes, ring slots, mixer indices)
+    "member_key": ((CODE, rf"(?P<q>[\"'`]){PATH_WORD}/[0-9]{{1,2}}(?P=q)\s*:\s*-?[0-9]+"),),
+    # an entity name compared with a bare bound: b.deck > 4, deck.length === 4, 2 < platz
+    "bound": ((CODE, rf"{EI}(?!\.length\s*<\s*2(?![\w.]))(?:(?:\.|->)[\w$]+|\[[^\]\n]{{1,20}}\])*\s*{CMP}\s*{NUM}(?![\w.])|(?<![\w.]){NUM}\s*{CMP}\s*{EI}"),),
+    # an entity array with a bare size or a literal index: container_art_[4], fx_l_[2], std::array<float, 4> decks
+    "array_size": ((CODE, rf"{ENS}\s*\[\s*{NUM}\s*\]|std::array<[^<>\n]{{1,40}},\s*{NUM}\s*>\s*{EI}"),),
+    # a single-digit parse or format of a member: deck\/(\d), fx/\d, deck = p[5] - '0', '0' + k
+    "digit_parse": ((CODE, rf"{E}(?:\\?/|_)\(\\d\)(?![+*{{?])|{E}(?:\\?/|_)\\d(?![+*{{?])"
+                           rf"|{EI}[^\n;]{{0,40}}?(?:-\s*'0'|charCodeAt\([^)]*\)\s*-\s*4[89])|'0'\s*\+\s*{EI}|{EI}\s*\+\s*'0'"),),
+    # a single-digit parse of a path character without the word on the line: pfad[3] - '1', n[4] <= '4' (leading-zero tests excluded)
+    "char_digit": ((CODE, r"\[\s*\d+\s*\]\s*(?:-\s*'[0-9]'|[<>]=?\s*'[0-9]'|[=!]=\s*'[1-9]')"),),
+    # an order offset next to an entity name: pad + 2, 2 + p... only with the word (player - 2, ARR_RETURNS + 2)
+    "offset": ((CODE, rf"(?<![\w.])[234]\s*\+\s*{ENS}|{ENS}(?:\.[\w$]+)?\s*[-+]\s*[234](?![\w.])"),),
+    # place letters by arithmetic or a letter string
+    "letters": ((CODE, rf"[\"']ABCD[\"']|\b1\s*:\s*(?P<s>[\"'])A(?P=s)\s*,\s*2\s*:\s*(?P=s)B(?P=s)|{EI}[^\n;]{{0,40}}?(?:-\s*'A'|charCodeAt\([^)]*\)\s*-\s*6[45])"
+                       rf"|(?:'A'\s*\+|fromCharCode\(\s*6[45]\s*\+)[^\n;]{{0,30}}?{EI}"),),
+    # equality with one literal member path: kanal === 'erz/1'
+    "member_test": ((CODE, rf"(?:===?|!==?)\s*[\"'`]{PATH_WORD}/[1-9][\"'`]|[\"'`]{PATH_WORD}/[1-9][\"'`]\s*(?:===?|!==?)"),),
+    # a named count typed as a literal: constexpr int EIN_PAARE = 4, #define CDJ_Z_DECKS 4, const MAX_RETURNS = 8, DECKS = 4 (Python, shell)
+    "count_def": ((("c", "js"), rf"#define\s+{CI}\s+{NUM_DEF}[uU]?\b"
+                                rf"|\b(?:constexpr|const|static|readonly|let|var)\b[\w:<>, \t]*?{CI}\s*(?::\s*[\w.]+\s*)?=\s*{NUM_DEF}[uU]?(?![\w.])"),
+                  (("py", "sh"), rf"^\s*(?:export\s+|readonly\s+|local\s+)?{CI}\s*(?::\s*[\w.\[\]]+\s*)?=\s*{NUM_DEF}(?![\w.])")),
+    # schema bounds of an entity property: "deck": {"type": "integer", "minimum": 1, "maximum": 4}
+    "schema_bound": ((("json",), rf"\"{EI}\"\s*:\s*\{{[^{{}}\n]*\"(?:maximum|exclusiveMaximum|maxItems|minItems)\"\s*:\s*{NUM}\b"),),
+    # the static layout: a member number in an id, class, data-* or for attribute, a CSS selector or custom property
+    "markup": ((("html",), rf"\b(?:id|class|for|name|data-[\w-]+)=\"[^\"\n]*?{E}[-_/]?[1-4]\b|\bdata-[\w-]*{E}[\w-]*=\"[1-4A-D]\""),
+               (("css",), rf"[.#-][\w-]*?{E}[-_/]?[1-4]\b|\[data-[\w-]*{E}[\w-]*=[\"']?[1-4A-D][\"']?\]")),
+}
+# families that do not need an entity word on the line (all others are skipped quickly on a line without one)
+NEEDS_NO_WORD = frozenset({"member_list", "member_key", "char_digit", "letters", "member_test", "markup"})
+# a cheap test per family that must hold on a line before its regex runs (speed only; a gate never decides a hit)
+_GATE = {"member_list": re.compile(r"/1[\"'`]|[\"']A[\"']|1\s*,\s*2|range\(|in\s+1\s+2"), "char_digit": re.compile(r"\]\s*[-<>=!]"),
+         "letters": re.compile(r"ABCD|['\"]A['\"]|6[45]"), "member_key": re.compile(r"/[0-9]{1,2}[\"'`]\s*:"), "member_test": re.compile(r"[=!]=")}
+_COMPILED = {fam: tuple((frozenset(langs), re.compile(rx, re.M)) for langs, rx in alts) for fam, alts in FAMILIES.items()}
+_WORD = re.compile(E)
+
+
+def scan_text(rel, lang, text):
+    """Hits of one source (comments blanked first). Line numbers are for messages only; baselines never carry them."""
+    hits = []
+    keys = GENERATED_LINES.get(rel, ())
+    for no, line in enumerate(strip_comments(lang, text).split("\n"), 1):
+        if keys and any(line.startswith(f'  "{k}": ') for k in keys):
+            continue
+        has_word = _WORD.search(line) is not None
+        for fam, alts in _COMPILED.items():
+            if not has_word and fam not in NEEDS_NO_WORD:
+                continue
+            gate = _GATE.get(fam)
+            if gate and not gate.search(line):
+                continue
+            for langs, rx in alts:
+                if lang in langs:
+                    hits.extend(Hit(rel, fam, " ".join(m.group(0).split()), no) for m in rx.finditer(line))
+    return hits
+
+
+def tracked_files(root):
+    """The tracked files under djk/ (git ls-files) when root is a git work tree (a worktree has a .git file), else every file below root/djk
+    (the temp trees of the tests). A git tree whose listing fails is an error, never an empty scan."""
+    root = Path(root)
+    if (root / ".git").exists():
+        r = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "djk"], capture_output=True)
+        if r.returncode != 0:
+            raise SystemExit(f"one_source_check: git ls-files failed in {root}: {r.stderr.decode(errors='replace').strip()}")
+        return sorted(f for f in r.stdout.decode().split("\0") if f)
+    return sorted(p.relative_to(root).as_posix() for p in (root / "djk").rglob("*") if p.is_file())
+
+
+def scan_tree(root, tests=False):
+    hits = []
+    for rel in tracked_files(root):
+        if not in_scope(rel, tests):
+            continue
+        try:
+            text = (Path(root) / rel).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        lang = language(rel, text[:200])
+        if lang and not is_generated(text):
+            hits.extend(scan_text(rel, lang, text))
+    return hits
+
+
+# ---- baselines ------------------------------------------------------------------------------------------------------------------
+
+Entry = namedtuple("Entry", "path family match tag where")
+
+
+def baseline_path(root, area, tests=False):
+    return Path(root) / BASELINE_DIR / ("tests" if tests else "") / f"{area}.txt"
+
+
+def sites_path(root, area):
+    return Path(root) / BASELINE_DIR / "sites" / f"{area}.txt"
+
+
+def reasons_path(root, area):
+    return Path(root) / BASELINE_DIR / "reasons" / f"{area}.txt"
+
+
+def read_baseline(path):
+    """-> (entries, errors). A missing file is an empty baseline."""
+    entries, errors = [], []
+    if not path.exists():
+        return entries, errors
+    for no, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        where = f"{path.name}:{no}" if path.parent.name == "one_source" else f"{path.parent.name}/{path.name}:{no}"
+        if len(parts) != 4 or not all(parts):
+            errors.append(f"{where}: a line needs four tab-separated fields (path, family, match, tag)")
+            continue
+        entries.append(Entry(*parts, where))
+    return entries, errors
+
+
+# ---- site lines: a count site that no family sees, named by an exact code substring --------------------------------------------
+
+SITE_MIN = 8   # a site text shorter than this would match by accident (take the whole expression: "for (int k = 0; k < 4", not "k < 4")
+
+
+def site_scope(rel):
+    """Path-only test: may this path hold a site line? A product file of an area in any language (not a test, not prose, not the source
+    side, not a baseline, no skipped folder)."""
+    p = Path(rel)
+    return (area_of(rel) is not None and not is_test(rel) and not is_source_side(rel) and not (SKIP_PARTS & set(p.parts))
+            and p.suffix != ".md" and not rel.startswith(BASELINE_DIR + "/"))
+
+
+def normalised(text):
+    return " ".join(text.split())
+
+
+def site_text(root, rel):
+    """The named file with its comments blanked (when its language is known) and all whitespace collapsed; None when it is missing."""
+    try:
+        text = (Path(root) / rel).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    lang = language(rel, text[:200])
+    return normalised(strip_comments(lang, text) if lang else text)
+
+
+def site_findings(root, area, known):
+    """-> findings of one area's site lines: format and tag errors, and GONE for a text that is no longer in its file (multiset)."""
+    path = sites_path(root, area)
+    entries, findings = read_baseline(path)
+    need = Counter()
+    for e in entries:
+        if e.family != SITE:
+            findings.append(f"{e.where}: {BASELINE_DIR}/sites/{area}.txt holds only lines of the family {SITE}")
+            continue
+        if area_of(e.path) != area:
+            findings.append(f"{e.where}: {e.path} belongs to area {area_of(e.path)}, not {area}")
+        elif not site_scope(e.path):
+            findings.append(f"{e.where}: {e.path} cannot hold a site (a test, prose, the source side or a skipped folder)")
+        if len(normalised(e.match)) < SITE_MIN:
+            findings.append(f"{e.where}: a site text needs at least {SITE_MIN} characters (take the whole expression)")
+        err = tag_error(e.tag, known)
+        if err:
+            findings.append(f"{e.where}: {err}")
+        need[(e.path, normalised(e.match))] += 1
+    for (rel, match), n in sorted(need.items()):
+        text = site_text(root, rel)
+        have = text.count(match) if text is not None else 0
+        if n > have:
+            findings.append(f"GONE {rel}  {SITE}  {match!r}  (remove {n - have} line(s) from {BASELINE_DIR}/sites/{area}.txt in the same commit)")
+    return findings
+
+
+# ---- reasons: one line per (path, tag) pair of a phase3: or not-a-count: line --------------------------------------------------
+
+def read_reasons(path):
+    """-> (reasons, errors): reasons maps (path, tag) to the reason text. Three tab fields, none empty, no open: tag, no duplicate pair.
+    A missing file is an empty reason file."""
+    reasons, errors = {}, []
+    if not path.exists():
+        return reasons, errors
+    for no, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        where = f"reasons/{path.name}:{no}"
+        parts = line.split("\t")
+        if len(parts) != 3 or not all(p.strip() for p in parts):
+            errors.append(f"{where}: a line needs three tab-separated fields (path, tag, reason)")
+        elif parts[1].partition(":")[0] == "open":
+            errors.append(f"{where}: an open: tag needs no reason ({parts[1]})")
+        elif (parts[0], parts[1]) in reasons:
+            errors.append(f"{where}: second reason for {parts[0]} {parts[1]}")
+        else:
+            reasons[(parts[0], parts[1])] = parts[2]
+    return reasons, errors
+
+
+def reason_pairs(root, area):
+    """The (path, tag) pairs of the area's pattern and site lines that need a reason (tag kind phase3 or not-a-count)."""
+    entries = read_baseline(baseline_path(root, area))[0] + read_baseline(sites_path(root, area))[0]
+    return {(e.path, e.tag) for e in entries if e.tag.partition(":")[0] in ("phase3", "not-a-count")}
+
+
+def names_tie_file(root, reason):
+    """Does a token of the reason that starts with one of TIE_ROOTS or the CI workflow folder (surrounding punctuation stripped) name a
+    file of the tree?"""
+    for token in reason.split():
+        token = token.strip("`'\"()[],;:.")
+        if (token.startswith(TIE_ROOTS) or CI_DIR_RX.match(token)) and (Path(root) / token).is_file():
+            return True
+    return False
+
+
+def reason_findings(root, area, known):
+    """-> findings of one area's reason file: format errors always; with REQUIRE_REASONS: a pair without a reason, a reason without a
+    pair, a reason that is too short, a tripwire reason that names no file of its tie."""
+    reasons, findings = read_reasons(reasons_path(root, area))
+    if not REQUIRE_REASONS:
+        return findings
+    pairs = reason_pairs(root, area)
+    for path, tag in sorted(pairs - set(reasons)):
+        findings.append(f"REASON {path} {tag}: no reason in reasons/{area}.txt")
+    for (path, tag), reason in sorted(reasons.items()):
+        if (path, tag) not in pairs:
+            findings.append(f"STALE reason {path} {tag}: no line carries this pair")
+            continue
+        err = tag_error(tag, known)
+        if err:
+            findings.append(f"REASON {path} {tag}: {err}")
+        if len(reason.strip()) < REASON_MIN:
+            findings.append(f"REASON {path} {tag}: reason shorter than {REASON_MIN} characters")
+        if tag == "not-a-count:tripwire" and not names_tie_file(root, reason):
+            findings.append(f"REASON {path} {tag}: the reason names no existing file of the tie")
+    return findings
+
+
+def sections(root):
+    try:
+        return {k for k in json.loads((Path(root) / SOURCE).read_text(encoding="utf-8")) if k != "format"}
+    except (OSError, ValueError) as e:
+        raise SystemExit(f"one_source_check: {SOURCE} unreadable: {e}")
+
+
+def tag_error(tag, known_sections):
+    kind, _, value = tag.partition(":")
+    if kind == "open":
+        return None if value in known_sections else f"open:{value} names no section of {SOURCE}"
+    if kind == "phase3":
+        return None if value in FENCES else f"phase3:{value} is no fence ({', '.join(FENCES)})"
+    if kind == "not-a-count":
+        return None if value in REASONS else f"not-a-count:{value} is no reason ({', '.join(REASONS)})"
+    return f"unknown tag {tag!r} (open:<section>, phase3:<fence>, not-a-count:<reason>)"
+
+
+def line_of(h, tag="?"):
+    return f"{h.path}\t{h.family}\t{h.match}\t{tag}"
+
+
+def check(root, areas=AREA_NAMES):
+    """-> list of findings (empty = clean). areas: only these baselines are compared (the others are not read)."""
+    root = Path(root)
+    findings = []
+    known = sections(root)
+    for tests in (False, True):
+        hits = scan_tree(root, tests)
+        by_area = {a: Counter() for a in AREA_NAMES}
+        first_line = {}
+        for h in hits:
+            by_area[area_of(h.path)][(h.path, h.family, h.match)] += 1
+            first_line.setdefault((h.path, h.family, h.match), h.line)
+        for area in areas:
+            entries, errors = read_baseline(baseline_path(root, area, tests))
+            findings += errors
+            have = Counter()
+            for e in entries:
+                if e.family == SITE:
+                    findings.append(f"{e.where}: a site line belongs in {BASELINE_DIR}/sites/{area}.txt")
+                    continue
+                if area_of(e.path) != area:
+                    findings.append(f"{e.where}: {e.path} belongs to area {area_of(e.path)}, not {area}")
+                err = None if (tests and e.tag == TEST_TAG) else ("test baselines carry the tag test" if tests else tag_error(e.tag, known))
+                if err:
+                    findings.append(f"{e.where}: {err}")
+                have[(e.path, e.family, e.match)] += 1
+            for key, n in sorted(by_area[area].items()):
+                if n > have[key]:
+                    findings.append(f"NEW  {key[0]}:{first_line[key]}  {key[1]}  {key[2]!r}  ({n - have[key]} more than the baseline "
+                                    f"{BASELINE_DIR}/{'tests/' if tests else ''}{area}.txt allows)")
+            if not tests:
+                for key, n in sorted(have.items()):
+                    if n > by_area[area][key]:
+                        findings.append(f"GONE {key[0]}  {key[1]}  {key[2]!r}  (remove {n - by_area[area][key]} line(s) from "
+                                        f"{BASELINE_DIR}/{area}.txt in the same commit)")
+                findings += site_findings(root, area, known)
+                findings += reason_findings(root, area, known)
+    return findings
+
+
+def record_tests(root):
+    hits = scan_tree(root, tests=True)
+    for area in AREA_NAMES:
+        lines = sorted(line_of(h, TEST_TAG) for h in hits if area_of(h.path) == area)
+        p = baseline_path(root, area, tests=True)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(f"# one-source fence, test set of area {area}: no new hit (recorded by one_source_check.py --record-tests)\n"
+                     + "".join(l + "\n" for l in lines), encoding="utf-8")
+
+
+def _prune_file(p, left, key_of):
+    """Drop the lines of p whose key has no occurrence left in the Counter left (consumed in file order). -> lines removed."""
+    if not p.exists():
+        return 0
+    keep, removed = [], 0
+    for line in p.read_text(encoding="utf-8").split("\n"):
+        parts = line.split("\t")
+        if line and not line.startswith("#") and len(parts) == 4:
+            key = key_of(parts)
+            if left[key] <= 0:
+                removed += 1
+                continue
+            left[key] -= 1
+        keep.append(line)
+    p.write_text("\n".join(keep), encoding="utf-8")
+    return removed
+
+
+def _prune_reasons(root, area):
+    """Drop the reason lines whose (path, tag) pair has no pattern or site line left (comments and order stay). -> lines removed."""
+    p = reasons_path(root, area)
+    if not p.exists():
+        return 0
+    pairs = reason_pairs(root, area)
+    keep, removed = [], 0
+    for line in p.read_text(encoding="utf-8").split("\n"):
+        parts = line.split("\t")
+        if line and not line.startswith("#") and len(parts) == 3 and (parts[0], parts[1]) not in pairs:
+            removed += 1
+            continue
+        keep.append(line)
+    if removed:
+        p.write_text("\n".join(keep), encoding="utf-8")
+    return removed
+
+
+def prune(root, areas=AREA_NAMES):
+    """Remove every product line that has no hit any more, every site line whose text is gone and every reason line whose pair has no
+    line left (never adds a line, keeps comments and order). -> lines removed."""
+    hits = Counter((h.path, h.family, h.match) for h in scan_tree(root))
+    removed = 0
+    for area in areas:
+        removed += _prune_file(baseline_path(root, area), Counter(hits), lambda parts: tuple(parts[:3]))
+        p = sites_path(root, area)
+        wanted = {(e.path, normalised(e.match)) for e in read_baseline(p)[0]}
+        texts = {rel: site_text(root, rel) for rel, _ in wanted}
+        left = Counter({(rel, m): (texts[rel].count(m) if texts[rel] is not None else 0) for rel, m in wanted})
+        removed += _prune_file(p, left, lambda parts: (parts[0], normalised(parts[2])))
+        removed += _prune_reasons(root, area)
+    return removed
+
+
+def stats(root, areas=AREA_NAMES):
+    """Per area: the pattern lines by tag kind and their not-a-count share (the noise rule; phase3 is no noise), then the site lines."""
+    out = []
+    for area in areas:
+        entries, _ = read_baseline(baseline_path(root, area))
+        kinds = Counter(e.tag.partition(":")[0] for e in entries)
+        share = kinds["not-a-count"] / len(entries) if entries else 0.0
+        sites = Counter(e.tag.partition(":")[0] for e in read_baseline(sites_path(root, area))[0])
+        out.append(f"{area:10} lines {len(entries):4}  open {kinds['open']:4}  phase3 {kinds['phase3']:4}  not-a-count {kinds['not-a-count']:4}"
+                   f"  share {share:.2f}  sites {sum(sites.values()):4} (open {sites['open']}, phase3 {sites['phase3']}, "
+                   f"not-a-count {sites['not-a-count']})  reasons {len(reason_pairs(root, area) & set(read_reasons(reasons_path(root, area))[0]))}"
+                   f"/{len(reason_pairs(root, area))}")
+    return out
+
+
+def missing_reasons(root, areas=AREA_NAMES):
+    """Reason lines with the reason "?" for every needed pair that has no reason yet (to start a reason file)."""
+    out = []
+    for area in areas:
+        have = read_reasons(reasons_path(root, area))[0]
+        out += [f"{path}\t{tag}\t?" for path, tag in sorted(reason_pairs(root, area) - set(have))]
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    ap.add_argument("--root", default=str(ROOT))
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--tests", action="store_true")
+    ap.add_argument("--area", choices=AREA_NAMES)
+    ap.add_argument("--record-tests", action="store_true")
+    ap.add_argument("--prune", action="store_true")
+    ap.add_argument("--stats", action="store_true")
+    ap.add_argument("--reasons", action="store_true")
+    a = ap.parse_args(argv)
+    areas = (a.area,) if a.area else AREA_NAMES
+    if a.list:
+        for h in sorted(scan_tree(a.root, a.tests), key=lambda h: (h.path, h.family, h.match)):
+            if not a.area or area_of(h.path) == a.area:
+                print(line_of(h))
+        return 0
+    if a.record_tests:
+        record_tests(a.root)
+        return 0
+    if a.prune:
+        print(f"one_source_check: {prune(a.root, areas)} stale line(s) removed")
+        return 0
+    if a.stats:
+        print("\n".join(stats(a.root, areas)))
+        return 0
+    if a.reasons:
+        print("".join(l + "\n" for l in missing_reasons(a.root, areas)), end="")
+        return 0
+    findings = check(a.root, areas)
+    for f in findings:
+        print(f)
+    if findings:
+        print(f"one_source_check: {len(findings)} finding(s). A new count site next to an entity word needs the one-source API instead "
+              f"(djk/contract/pult.json); a removed site needs its baseline line removed. See the docstring of djk/tools/one_source_check.py.")
+        return 1
+    print("one_source_check: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

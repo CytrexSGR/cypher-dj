@@ -1,7 +1,7 @@
 // Automation Slice 1, tasks 6a and 6b (AK4, AK5, AK6, AK23): the core evaluates the fader lane of a track per sample (ADR 032).
 // Two ways of measuring, kept apart: (A) the buffer auto_buf_[track][t] and ap_[t] through ArrPruefZugang (friend of Arrangement), for everything that
 // hangs on a single sample (seam, start in the middle, jump, tempo ramp, blend steps); (B) the audio level of a constant-signal clip at the master
-// (0.5 clip value, centre pan -3 dB), where every dB value can be computed back, for the stretch in the middle of a lane, away from entry, seam and stop
+// (0.5 clip value, centre pan 0 dB), where every dB value can be computed back, for the stretch in the middle of a lane, away from entry, seam and stop
 // (the entry ramp, the seam short blend and the blend sit there).
 // Mutations: ARR_AUTO_CURSOR_ALT (seam: red), ARR_AUTO_BEAT_LINEAR (tempo ramp: red), ARR_AUTO_BLENDE_HART (stop: red),
 // ARR_AUTO_GRUND_UEBERSCHRIEBEN (base value overwritten by the lane value: red). Slice 2 task 3 (pan, field 1): ARR_AUTO_PAN_BLENDE_HART (pan stop: red).
@@ -31,7 +31,7 @@ using cdj::ArrAutoPunkt;
 using Z = cdj::ArrPruefZugang;
 
 static constexpr int64_t V = 537;
-static const double MITTE = 0.70710677;
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 
 static ArrAutoPunkt P(double beat, float wert, uint8_t form = 0) { return ArrAutoPunkt{beat, wert, form}; }
 static double lin(double db) { return db <= -120.0 ? 0.0 : std::pow(10.0, db / 20.0); }
@@ -417,8 +417,9 @@ int main() {
     PRUEF(u1 <= 0.0301);
   }
   {  // 8 slice 2: a track with lanes [pan, fader] plays the fader lane as gain, never the pan lane; a track with only a pan lane keeps its level
-     // way B as in case 1 but the level is the power sqrt(L^2 + R^2) / 0.5 (constant-power pan keeps it whatever the pan): fader 0 -> -30 dB over beats 4..20;
-     // the pan lane (0 -> -1 over the same beats) would read as a 1 dB drop if it were taken as gain
+     // way B as in case 1 but the level is the louder side / 0.5 (the balance pan keeps the near side at 0 dB whatever the pan): fader 0 -> -30 dB over beats 4..20;
+     // the pan lane (0 -> -1 over the same beats) would read as a 1 dB drop if it were taken as gain. The far (right) side carries (1 + pan) of it.
+    double rechts = 0.0;   // the right side of the last pegel() run, relative to 0.5
     const auto pegel = [&](bool mit_fader, bool pan_zuerst, int b) {
       Treiber t;
       t.k = cdj::Karte(120.0, 0);
@@ -432,18 +433,21 @@ int main() {
       t.lauf(500000);
       const int64_t s_start = t.arr.zustand(t.k, t.s).ursprung_sample;
       const int64_t sm = s_start + static_cast<int64_t>(b * SPB);
-      return db_von_pegel(std::sqrt(static_cast<double>(t.l[sm]) * t.l[sm] + static_cast<double>(t.r[sm]) * t.r[sm]), 0.5);
+      rechts = std::fabs(static_cast<double>(t.r[sm])) / 0.5;
+      return db_von_pegel(std::max(std::fabs(t.l[sm]), std::fabs(t.r[sm])), 0.5);
     };
     for (int b : {8, 12, 16, 20}) {
-      const double soll = -30.0 * (b - 4) / 16.0;
+      const double soll = -30.0 * (b - 4) / 16.0, pan = -(b - 4) / 16.0;
       PRUEF_NAH(pegel(true, true, b), soll, 0.05);    // [pan, fader]
+      PRUEF_NAH(rechts, lin(soll) * (1.0 + pan), 0.003);
       PRUEF_NAH(pegel(true, false, b), soll, 0.05);   // [fader, pan]: positive control, the order does not matter
+      PRUEF_NAH(rechts, lin(soll) * (1.0 + pan), 0.003);
     }
     for (int b : {8, 20}) PRUEF_NAH(pegel(false, true, b), 0.0, 0.01);   // only a pan lane: the level is the base value
   }
   {  // 9 slice 2 task 3 (way A, pan = field 1): the pan buffer. Lane -1 -> 1 over beats 0..16 with a loop bracket 0..16.
      // (a) hold 1: the buffer equals the exact lane value at every played sample and at the seam (1e-6); (b) hold 16: within AUTO_HALT_PAN 0.002, the seam
-     // sample exact, and far fewer value changes (the hold thins the cos/sin work of the mixer).
+     // sample exact, and far fewer value changes (the hold thins the gain work of the mixer).
     static const ArrAutoPunkt pan_lane[2] = {{0.0, -1.f, 0}, {16.0, 1.f, 0}};
     int aend[2] = {0, 0};
     for (int schritt : {1, 16}) {

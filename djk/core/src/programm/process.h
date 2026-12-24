@@ -13,6 +13,7 @@
 #include "cypherdj/edges.h"
 #include "cypherdj/core.h"
 #include "cypherdj/restart.h"
+#include "cypherdj/pult_table.h"
 #include "cypherdj/ring.h"
 #include "cypherdj/self_guard.h"
 #include "cypherdj/telemetry.h"
@@ -25,7 +26,7 @@ extern jack_client_t* g_client;
 extern cdj::Kern* g_kern;
 extern cdj::Zyklusmesser* g_messer;
 extern cdj_ring_kopf* g_ring;
-extern jack_port_t* g_aus[4];
+extern jack_port_t* g_aus[CDJ_RING_KANAELE];
 extern cdj::Betrieb* g_betrieb;  // Scheibe 18
 extern std::atomic<int> g_cb_tid;       // Scheibe 31: Faden des Callbacks, für die Seitenfehler-Zählung (M8)
 extern jack_port_t* g_notbahn_vor;  // nie gelesen, Ziel der Notbahn-Kante (--vor)
@@ -50,7 +51,7 @@ extern cdj::AllAusPlan g_allaus_plan[cdj::ERZ_MIDI_PORTS];                  // V
 extern std::atomic<uint64_t> g_allaus_gesendet[cdj::ERZ_MIDI_PORTS];   // B17: vollständig geschriebene All-Offs
 extern std::atomic<uint64_t> g_allaus_luecken[cdj::ERZ_MIDI_PORTS];    // Zyklen, in denen ein Write scheiterte
 extern uint8_t g_allaus_tab[cdj::ALLE_AUS_N][3];  // einmal in main() gefüllt, vor jack_activate
-extern jack_port_t* g_rueck[8][2];                    // Studio S5: §8 rueck_erz_1_L/R bis _8
+extern jack_port_t* g_rueck[cdj::PULT_STREAM_RETURNS][2];                    // Studio S5: §8 rueck_erz_1_L/R bis _<stream returns of pult.json>
 // D1 K2b (Spec 2.4): Wirt-Slots des Arrangements, §7.1 arr_midi_<s> hinaus, §8 arr_rueck_<s>_L/R herein, je mit All-Off-Plan
 extern jack_port_t* g_arr_midi[cdj::ARR_WIRT_SLOTS];
 extern jack_port_t* g_arr_rueck[cdj::ARR_WIRT_SLOTS][2];

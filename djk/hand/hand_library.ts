@@ -1,6 +1,6 @@
 // Moved unchanged out of hand.ts: the library, set and instrument tools of the tool table.
 import path from 'node:path';
-import { type Json, instrumenteLaden, http, deck, ab, type Werkzeug } from './hand_core.ts';
+import { type Json, instrumenteLaden, http, deck, ab, type Werkzeug, DECK_PLACE_PLAYERS, STUDIO_INSTRUMENT_STREAMS } from './hand_core.ts';
 import { autoAusText } from '../ui/auto_off_text.ts';
 
 // The poll loop of the tool `vorbereiten`, shared with `weiter` (hand_weiter.ts): POST, then GET every 2 s up to 150 s.
@@ -40,7 +40,7 @@ export const WERKZEUGE_BIBLIOTHEK: Werkzeug[] = [
       return http('GET', `/mediathek?${q}`);
     } },
   { name: 'anschluss', description: 'Which library tracks fit after the running one? Give deck (1|2) or material_id. Ranked by tempo (within ±6 % by default), genre, Camelot move (same, neighbour, parallel, diagonal both ways, boost +2, lower -2; semitone only with energie=heben and a rising energy class; opposite key never) and energy class (low ≤5, mid 6-7, high ≥8). Unknown tempo (missing or ≤ 0), unknown key or an uncertain key (from a weak source such as Traktor) does not exclude a track, it only scores low. energie: halten (default), heben, senken. Each hit has punkte, zug and gruende, plus material_id and im_bestand as in bibliothek.',
-    inputSchema: { type: 'object', properties: { deck: { type: 'integer', enum: [1, 2] }, material_id: { type: 'string', pattern: '^[0-9a-f]{16}$' },
+    inputSchema: { type: 'object', properties: { deck: { type: 'integer', enum: [...DECK_PLACE_PLAYERS] }, material_id: { type: 'string', pattern: '^[0-9a-f]{16}$' },
       energie: { type: 'string', enum: ['halten', 'heben', 'senken'] }, fenster: { type: 'number', minimum: 1, maximum: 16 }, max: { type: 'integer', minimum: 1, maximum: 50 } } },
     lauf: (p) => {
       const q = new URLSearchParams();
@@ -120,7 +120,7 @@ export const WERKZEUGE_BIBLIOTHEK: Werkzeug[] = [
       }
       const l = (await http('GET', '/lage')).j as { ki?: { gestoppt?: boolean }; studio?: { stroeme?: Json[] } };
       if (l.ki?.gestoppt) return { code: 409, j: { fehler: 'gestoppt', text: 'Stop Cypher is set' } };
-      const aus = (l.studio?.stroeme ?? []).filter((x) => (x.strom === 2 || x.strom === 3) && x.autonom === false).map((x) => x.strom);
+      const aus = (l.studio?.stroeme ?? []).filter((x) => STUDIO_INSTRUMENT_STREAMS.includes(x.strom as number) && x.autonom === false).map((x) => x.strom);
       if (aus.length) return { code: 409, j: { fehler: 'auto_aus', text: autoAusText(aus as number[]) } };
       const wahl = (n: unknown): string => (n === 'plugin' ? `plugin:${kennung}` : String(n));
       return instrumenteLaden([...(p.bass ? ['--bass', wahl(p.bass)] : []), ...(p.melodie ? ['--melodie', wahl(p.melodie)] : [])]);

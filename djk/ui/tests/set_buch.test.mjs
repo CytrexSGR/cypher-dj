@@ -141,13 +141,29 @@ test('graph: only a changed name; tempo, ansage and klang get lines; a restart o
 });
 
 test('past the cap one voll line and no more regler lines', () => {
-  const t = aufbau();
+  const t = aufbau({ zeilenMax: 1000 });
   t.tick(5000);
   t.buch.beginne('/a/s.wav');
-  for (let i = 0; i < REGLER_ZEILEN_MAX + 20; i++) t.buch.ereignis('/e/regler', { pfad: `p/${i % 50}`, wert: i + 1, halter: 'frei', beat: 100 + i });
+  for (let i = 0; i < 1020; i++) t.buch.ereignis('/e/regler', { pfad: `p/${i % 50}`, wert: i + 1, halter: 'frei', beat: 100 + i });
   t.buch.flush();
-  assert.equal(t.zeilen.filter((z) => z.art === 'regler').length, REGLER_ZEILEN_MAX);
+  assert.equal(t.zeilen.filter((z) => z.art === 'regler').length, 1000);
   assert.equal(t.zeilen.filter((z) => z.art === 'voll').length, 1);
+});
+
+test('a whole night of dense rides fits: the cap covers 12 hours, and moves past 200000 lines are still written', () => {
+  // four rows ramping all the time at the 20 Hz the core reports, for 12 hours
+  assert.ok(REGLER_ZEILEN_MAX >= 12 * 3600 * 20 * 4, `cap ${REGLER_ZEILEN_MAX}`);
+  let geschrieben = 0, letzter = '';
+  const t = aufbau({ schreibe: (_d, text) => { geschrieben += text.split('\n').length - 1; letzter = text; } });
+  t.tick(5000);
+  t.buch.beginne('/a/s.wav');
+  const n = 260_000;
+  for (let i = 0; i < n; i++) {
+    t.buch.ereignis('/e/regler', { pfad: `p/${i % 4}`, wert: i + 1, halter: 'frei', beat: 100 + i * 0.03 });
+    if (i % 1000 === 999) t.buch.flush();   // the server flushes every 250 ms: nothing piles up in memory
+  }
+  assert.equal(geschrieben, n + 1, 'head and every move are on disk');
+  assert.ok(letzter.includes(`"wert":${n}`));
 });
 
 test('beende writes the end line with the extra fields and nothing after it', () => {

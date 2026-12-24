@@ -1,4 +1,5 @@
 // Groove machines S6.6 (D7): the launch history. The pure part (machine_history.ts) and the route GET /maschine/verlauf against the stand-in core of machine_route.test.mjs.
+import { pultPlaces } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -127,10 +128,12 @@ test('start, fill and stopp are recorded; GET answers newest run first with `off
   assert.equal((await z.roh.fuelle({ platz: 1, an: 1 })).code, 200);
   const offen = z.verlauf(1);
   assert.deepEqual(offen, [{ nr: 1, start_beat: 12, eintraege: [{ muster: 1, ab_beat: 12 }, { muster: 2, ab_beat: 20 }], fill: [{ an: 1, beat: 18.3 }], offen: true }]);
+  z.uhr(20.5);   // muster 2 runs now; a stop before its beat would have replaced it
   assert.equal((await z.roh.stopp({ platz: 1 })).code, 200);
   const nach = z.verlauf(1);
   assert.equal(nach[0].offen, false);
   assert.ok(nach[0].stopp_beat >= 20);
+  z.uhr(24.5);   // the stop ran
   assert.equal((await z.roh.start({ platz: 1, muster: 1 })).code, 200);
   const zwei = z.verlauf(1);
   assert.deepEqual(zwei.map((x) => [x.nr, x.offen]), [[2, true], [1, false]], 'newest first');
@@ -142,6 +145,7 @@ test('an empty slot on every track is a stop and ends the run; other places stay
   await z.maschine();
   z.uhr(10);
   await z.roh.start({ platz: 1, muster: 1 });
+  z.uhr(12.5);
   const a = await z.roh.start({ platz: 1, muster: 9 });
   assert.deepEqual(a.j.gestartet, []);
   assert.equal(z.verlauf(1)[0].offen, false);
@@ -155,8 +159,10 @@ test('the side file is written at most once per second and at once on a stop; a 
   const roh1 = fs.readFileSync(z.datei(), 'utf8');
   assert.equal(JSON.parse(roh1).plaetze['1'][0].eintraege.length, 1);
   z.zeit(5300);
+  z.uhr(12.5);
   await z.roh.start({ platz: 1, muster: 2 });      // within the second: debounced
   assert.equal(fs.readFileSync(z.datei(), 'utf8'), roh1, 'not written yet');
+  z.uhr(16.5);
   await z.roh.stopp({ platz: 1 });                  // a stop is written at once, with everything before it
   const j = JSON.parse(fs.readFileSync(z.datei(), 'utf8'));
   assert.equal(j.plaetze['1'][0].eintraege.length, 2);
@@ -179,7 +185,7 @@ test('a broken side file starts an empty history, logged once, never a refusal',
 test('GET refuses a bad place; the side file is no project data (project.json and undo untouched)', async (t) => {
   const z = await aufbau(t);
   await z.maschine();
-  for (const u of ['http://x/maschine/verlauf', 'http://x/maschine/verlauf?platz=5']) assert.throws(() => z.bereich.verlaufLesen(new URL(u)), (e) => e.fehler === 'argument_ungueltig');
+  for (const u of ['http://x/maschine/verlauf', `http://x/maschine/verlauf?platz=${pultPlaces + 1}`]) assert.throws(() => z.bereich.verlaufLesen(new URL(u)), (e) => e.fehler === 'argument_ungueltig');
   const rev = z.projekt().rev;
   z.uhr(10);
   await z.roh.start({ platz: 1, muster: 1 });

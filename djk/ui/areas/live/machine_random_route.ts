@@ -3,7 +3,8 @@
 // the slim write answer of /maschine/noten.
 import { MASCHINEN_ZELLEN } from '../../project/model.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
-import type { NotenHost, PlatzNr, Quelle } from './machine_notes.ts';
+import type { NotenHost, Quelle } from './machine_notes.ts';
+import { platzVon } from './machine_arg.ts';
 
 const ungueltig = (text: string): never => { throw new ProjFehler(400, 'argument_ungueltig', { text }); };
 const ganz = (d: Record<string, unknown>, k: string, bis: number, von = 1): number => {
@@ -14,7 +15,7 @@ const ganz = (d: Record<string, unknown>, k: string, bis: number, von = 1): numb
 async function schreibe(d: Record<string, unknown>, host: NotenHost, quelle: Quelle, felder: string[], vorgabe: string, befehl: (id: string,
   slot: number) => Record<string, unknown>): Promise<Antwort> {
   for (const k of Object.keys(d)) if (!felder.includes(k)) throw new ProjFehler(400, 'argument_unbekannt', { detail: k });
-  const platz = ganz(d, 'platz', 4) as PlatzNr, spur = ganz(d, 'spur', MASCHINEN_ZELLEN), slot = ganz(d, 'slot', MASCHINEN_ZELLEN);
+  const platz = platzVon(d), spur = ganz(d, 'spur', MASCHINEN_ZELLEN), slot = ganz(d, 'slot', MASCHINEN_ZELLEN);
   if (d.label !== undefined && (typeof d.label !== 'string' || d.label.trim() === '' || d.label.length > 80)) ungueltig('label: text of 1 to 80 characters ' +
     'expected');
   host.ki(quelle);

@@ -252,11 +252,14 @@ export function bindeLanen(ctx) {
   };
   const geste = (t) => new LaneGeste({ lane: t.lane, zeile: t.z, beatZuX: (b) => beatZuX(st.ansicht, b), xZuBeat: (x) => xZuBeat(st.ansicht, x), raster: rasterBeats(st.raster, beatsProTakt(st.projekt?.taktart)),
     bereich: wahl.fuer(t.lane.id), zeichnen: zeichenModus.an });
+  let inLane = false;                         // the last press was in a lane row: Delete and Cut are the lane's then (audit PS-3)
   flaeche.addEventListener('pointerdown', (e) => {
     const t = laneAn(e);
-    if (!t) { if (e.button === 0) auswahl = null; return; }   // a press outside the lane rows (a clip, a ruler) ends the point selection: Delete is then the clips'
+    // a press outside the lane rows (a clip, a ruler) ends the point selection and the range: Delete is then the clips'
+    if (!t) { if (e.button === 0) { auswahl = null; inLane = false; wahl.leere(); } return; }
     if (e.button !== 0) return;
     e.stopImmediatePropagation();
+    inLane = true;
     auswahl = null;
     if (!t.lane) return;
     const schutz = laneSchutz(t.lane);
@@ -320,11 +323,23 @@ export function bindeLanen(ctx) {
   }, true);
   ueber.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && wahl.taste('Escape')) { e.stopImmediatePropagation(); return; }
-    if ((e.key !== 'Delete' && e.key !== 'Backspace') || !auswahl || !st.projekt) return;
+    const strg = e.ctrlKey || e.metaKey, taste = String(e.key).toLowerCase();
+    if (strg && taste === 'a') { inLane = false; auswahl = null; wahl.leere(); return; }   // Ctrl+A selects the clips: the keys are theirs again
+    const weg = e.key === 'Delete' || e.key === 'Backspace', schnitt = strg && taste === 'x';
+    if (!(weg || schnitt) || !(auswahl || inLane) || !st.projekt) return;
+    e.preventDefault(); e.stopImmediatePropagation();   // the lane owns the key, also when nothing can go: it must not reach the clip handling and delete the selected clips
+    if (schnitt) return;                                // lanes have no clipboard
+    if (!auswahl) {                                     // the selected range: remove its points
+      const lane = wahl.laneId === null ? null : laneMitId(st.projekt, wahl.laneId)?.lane, w = wahl.bereich;
+      if (!lane || !lane.punkte.some((q) => q.beat >= w.von && q.beat <= w.bis)) return;
+      const schutz = laneSchutz(lane);
+      if (schutz) { ctx.melde(LANEN_TEXT[schutz], true); return; }
+      ctx.aendere(LANEN_TEXT.punkte_weg_label, [bereichLoeschBefehl(lane, w)]);
+      return;
+    }
     const lane = laneMitId(st.projekt, auswahl.laneId)?.lane;
     const i = lane && !laneSchutz(lane) ? lane.punkte.findIndex((q) => q.beat === auswahl.beat) : -1;
     const b = i >= 0 ? loeschBefehl(lane, i) : null;
-    e.preventDefault(); e.stopImmediatePropagation();   // a selected point owns the key, also when it cannot go (last point, locked, gone): it must not reach the clip handling and delete the selected clips
     if (!b) { if (lane && laneSchutz(lane) === 'gesperrt') ctx.melde(LANEN_TEXT.gesperrt, true); return; }
     auswahl = null;
     ctx.aendere(LANEN_TEXT.gesten, [b]);

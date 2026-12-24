@@ -1,7 +1,7 @@
 // Loop deck channel strip KZ3: the output of a return of the live container into a DJ channel pair (ret_dj). Neighbours: test_arr_dj_kanal (groups), test_arr_returns (sends and returns).
 // Constant 0.25 per track in the centre (d = 0.25 * MITTE on the left); the track sits in group 1 (gruppe_dj = 1), so the PM carries exactly nothing of it, and sends -6.02 dB into return 1.
 // Cases: 1 return on DJ channel 3: its signal is in pair 3 and the PM carries none of it (ret_dj 0: it arrives in the PM, pair silent), 2 the offline switch (dj_master_): the return goes to the PM,
-// 3 no dj_ausgang call: the return goes to the PM, 4 loader (live flag, nr 0 and 7, art gruppe refused, two returns on one channel accepted), 5 PDC (a DJ return does not raise p_in, its PM delay is 0),
+// 3 no dj_ausgang call: the return goes to the PM, 4 loader (live flag, nr 0 and one past the last place refused, the last place accepted, art gruppe refused, two returns on one channel accepted), 5 PDC (a DJ return does not raise p_in, its PM delay is 0),
 // 6 a swap that removes the return: its fading tail lands in the pair, not in the PM, 7 no allocation over 2000 blocks.
 #include <algorithm>
 #include <cmath>
@@ -27,7 +27,7 @@ using cdj::ArrStufe;
 #define TR(x) auto x##_p = std::make_unique<Treiber>(); Treiber& x = *x##_p;
 static constexpr int64_t V = 537;
 static constexpr int KAN = cdj::Arrangement::DJ_KANAELE;
-static const double MITTE = 0.70710677;
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 static const double D = 0.25 * MITTE;
 
 struct Paare {
@@ -162,10 +162,17 @@ int main() {
     PRUEF(laden(ret(1, DJ3), true) == "+snap");
     PRUEF(laden(ret(1, DJ3), false) == "format");                                           // without the head flag
     PRUEF(laden(ret(1, "{\"art\":\"dj\",\"nr\":0}"), true) == "format");
-    PRUEF(laden(ret(1, "{\"art\":\"dj\",\"nr\":5}"), true) == "format");
+    const auto dj = [](int n) { return "{\"art\":\"dj\",\"nr\":" + std::to_string(n) + "}"; };
+    PRUEF(laden(ret(1, dj(cdj::PULT_PLACES + 1)), true) == "format");                      // one past the last DJ output
     PRUEF(laden(ret(1, "{\"art\":\"gruppe\",\"nr\":1}"), true) == "format");
     PRUEF(laden(ret(1, "{\"art\":\"master\"}"), true) == "+snap");                           // master stays
     PRUEF(laden(ret(1, "{\"art\":\"master\"}"), false) == "+snap");
+    PRUEF(laden(ret(1, dj(cdj::PULT_PLACES)), true, true) == "+snap");                    // the last place is a DJ output
+    PRUEF(behalten != nullptr && behalten->ret_dj[0] == cdj::PULT_PLACES);
+    if (behalten) {
+      cdj::gib_wiedergabe(behalten, cache);
+      behalten = nullptr;
+    }
     PRUEF(laden(ret(1, DJ3) + "," + ret(2, DJ3), true, true) == "+snap");                  // two returns on one channel
     PRUEF(behalten != nullptr);
     if (behalten) {

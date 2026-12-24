@@ -25,7 +25,7 @@ function studio({ antworten = {}, lage = {}, muster = {} } = {}) {
     const schluessel = body?.aktion ? `${methode} ${pfad} ${body.aktion}` : `${methode} ${pfad}`;
     if (pfad.startsWith('/strudel?strom=')) return { code: 200, j: { text: muster[Number(pfad.split('=')[1])] ?? '' } };
     if (pfad === '/graphen') return { code: 200, j: { geladen: lage.graphen ?? {} } };
-    if (pfad === '/loopdeck/stand') return { code: 200, j: lage.loopdeck ?? { decks: {} } };
+    if (pfad === '/loopdeck/stand') return { code: 200, j: lage.loopdeck ?? { player: null } };
     if (pfad === '/maschine/stand') return lage.maschinenKaputt ? { code: 500, j: {} } : { code: 200, j: lage.maschinen ?? {} };
     const a = antworten[schluessel] ?? antworten[`${methode} ${pfad}`];
     if (a === undefined) throw new Error(`no fake answer for ${schluessel}`);
@@ -382,11 +382,11 @@ test('without an answer of the server plan the list says it may be incomplete an
   assert.doesNotMatch(t.detail().textContent, /Nothing differs/);
 });
 
-test('a running groove machine, a loop deck or a SEQ deck makes the page ask before a load; all three nothing, no question', async () => {
+test('a running groove machine, the loop player or a SEQ deck makes the page ask before a load; all three nothing, no question', async () => {
   const zeige = { 'POST /szene zeige': { code: 200, j: { ok: true, name: 'warm', szene: SZENE } }, 'POST /szene plan': PLAN_LEER, 'POST /szene laden': LADEN_OK };
   for (const lage of [
     { maschinen: { 1: { typ: 'rb338', spuren: [], lauf: { muster: 3 } } } },
-    { loopdeck: { decks: { 1: { spuren: [{ nr: 1, name: 'L1.1', zellen: [], lauf: { zelle: 2 } }] } } } },
+    { loopdeck: { player: { tracks: [{ track: 1, name: 'L1', zellen: [], lauf: { zelle: 2 } }] } } },
     { seq: { 2: true } },
   ]) {
     const t = studio({ antworten: { ...SZENEN, ...zeige }, lage });

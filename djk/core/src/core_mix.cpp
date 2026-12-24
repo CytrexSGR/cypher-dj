@@ -16,7 +16,7 @@ void Kern::mix_zustand(int64_t n0, int n) {
   if (naechstes >= n0 + n || !mixer_) return;
   for (int k = 0; k < MIX_KANAELE; ++k) {
     if (!mixer_->gate_aktiv(k) && !mixer_->mb_aktiv(k) && !mixer_->kanal_limiter_aktiv(k)) continue;
-    const int bus = k >= MIX_QUELLEN ? k - MIX_QUELLEN : -1;
+    const int bus = bus_of_mix_index(k) - 1;   // 0-based bus index, -1 for a place strip
     Ereignis e{};
     e.art = Ereignis::MIX_ZUSTAND;
     e.sample = n0;

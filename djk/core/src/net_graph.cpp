@@ -10,6 +10,7 @@
 
 #include "cypherdj/net.h"
 #include "cypherdj/net_help.h"
+#include "cypherdj/pult_table.h"
 
 namespace cdj {
 
@@ -18,7 +19,6 @@ namespace v = cypherdj::osc;
 namespace {
 
 constexpr size_t GRAPH_WARTEND_MAX = 64;  // oldest entry is dropped beyond this
-constexpr int GRAPH_STROEME = 16;
 
 }  // namespace
 
@@ -58,12 +58,13 @@ void Netz::graph_quittung(const Ereignis& e) {
 }
 
 void Netz::graph_anwenden(const GraphWartend& w) {
+  static_assert(sizeof(graph_strom_) / sizeof(graph_strom_[0]) == PULT_STREAMS, "net.h graph_strom_: one mirror slot per stream of pult.json (strom_n)");
   std::vector<std::string> vorher;
   for (const auto& slot : v::werte::graph_platz) vorher.push_back(graph_platz_name(std::string(slot)));
   if (w.strom == 0) {  // insert slot (deck/1..4, fx/3, fx/4)
     if (w.name.empty()) graph_insert_.erase(w.kanal);
     else graph_insert_[w.kanal] = w.name;
-  } else if (w.strom >= 1 && w.strom <= GRAPH_STROEME) {  // stream: channel and the graph it carries ("" = none)
+  } else if (is_stream(w.strom)) {  // stream: channel and the graph it carries ("" = none)
     graph_strom_[w.strom - 1] = GraphStrom{w.kanal, w.name};
   }
   size_t i = 0;
@@ -77,7 +78,7 @@ void Netz::graph_anwenden(const GraphWartend& w) {
 std::string Netz::graph_platz_name(const std::string& kanal) const {
   if (kanal.compare(0, 6, "strom/") == 0) {  // the graph a stream carries ("" = none)
     const int n = std::atoi(kanal.c_str() + 6);
-    return n >= 1 && n <= GRAPH_STROEME ? graph_strom_[n - 1].name : std::string();
+    return is_stream(n) ? graph_strom_[n - 1].name : std::string();
   }
   const auto it = graph_insert_.find(kanal);
   return it == graph_insert_.end() ? std::string() : it->second;

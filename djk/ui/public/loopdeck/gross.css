@@ -1,8 +1,7 @@
-/* Loop deck pop-up (loopdeck/gross.js): an overlay above the DJ view, about 90 % of the window, at most 1600 x 1000 px, centred. */
+/* Loop deck pop-up (loopdeck/gross.js): an overlay above the DJ view, about 96 % of the window wide and 90 % high, at most 2200 x 1000 px, centred. */
 .ldg-overlay { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); }
-.ldg-panel { --farbe: var(--l1); position: relative; display: flex; flex-direction: column; width: min(90vw, 1600px); height: min(90vh, 1000px); min-height: 0; box-sizing: border-box;
+.ldg-panel { --farbe: var(--pl); position: relative; display: flex; flex-direction: column; width: min(96vw, 2200px); height: min(90vh, 1000px); min-height: 0; box-sizing: border-box;
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 40px rgba(0, 0, 0, .6); overflow: hidden; outline: none; }
-.ldg-panel[data-deck="2"] { --farbe: var(--l2); }
 .ldg-kopf { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 .ldg-kopf .band { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
 .ldg-kopf .band .bu { font-weight: 700; color: var(--farbe); }
@@ -77,7 +76,7 @@
 .ldg-spalten { justify-content: stretch; }
 .ldg-spalten .spalte-host { flex: 1 1 0; width: auto; max-width: 420px; }
 .ldg-spalten .spalte { height: 100%; grid-template-rows: 30px 40px minmax(0, 1fr) 24px 150px; }
-.ldg-spalten .spalte .zellen { grid-template-rows: repeat(8, minmax(0, 1fr)); }
+.ldg-spalten .spalte .zellen { grid-template-rows: repeat(var(--zellen), minmax(0, 1fr)); }
 .ldg-spalten .spalte .zelle { height: auto; min-height: 0; }
 .ldg-szenen { gap: 3px; padding: 82px 6px 186px; overflow: hidden; }
 .ldg-szenen .ld-szene { min-height: 0; }

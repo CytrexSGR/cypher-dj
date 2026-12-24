@@ -8,6 +8,9 @@ a track added twice keeps the better one.
 
 The exclusions are decided at insert time by a `Filter`: it reads the media library read-only (paths, reachability, length) and the root rules that
 `python -m mediathek wurzeln --json` resolves from quellen.toml; the rules are not re-implemented here. Queue file and media library are separate files.
+
+A package install has no media library: the command then reads the tracks from the catalogue djk-bibliothek built (`bibliothek_aus_katalog`).
+There are no root rules then; the endings and the length limits hold.
 """
 from __future__ import annotations
 
@@ -19,6 +22,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Callable, Iterable, NamedTuple
@@ -102,6 +106,55 @@ def jetzt() -> str:
 def oeffne_lesend(pfad) -> sqlite3.Connection:
     """Read-only: a write attempt fails. Raises sqlite3.OperationalError when the file is absent."""
     return sqlite3.connect(f"{Path(pfad).resolve().as_uri()}?mode=ro", uri=True, timeout=30)
+
+
+KATALOG_ERBAUER = "djk-bibliothek"   # bibliothek/catalog_build.py ERBAUER
+
+
+def katalog_datei(db, env=None) -> Path:
+    """The catalogue the page reads (ui/paths.ts katalogPfad): CYPHERDJ_KATALOG, else a test instance's own, else beside the library file."""
+    e = os.environ if env is None else env
+    if e.get("CYPHERDJ_KATALOG"):
+        return Path(e["CYPHERDJ_KATALOG"])
+    if e.get("CYPHERDJ_INSTANZ"):
+        return Path(f"/dev/shm/cypherdj-{e['CYPHERDJ_INSTANZ']}/bibliothek/katalog.sqlite")
+    return Path(os.path.realpath(Path(db).parent)) / "katalog.sqlite"
+
+
+def bibliothek_aus_katalog(katalog, ziel, host: str) -> bool:
+    """Writes the two media library tables that the selectors and the check read (`objekt`, `fundort`) into the new file `ziel`, from the tracks
+    of a catalogue djk-bibliothek built. A file that leads out of the scanned folders through a link gets no place: the catalogue is data, not a
+    licence to read any file (ui/vorbereit_source.ts). False when there is no such catalogue."""
+    if not Path(katalog).is_file():
+        return False
+    try:
+        con = oeffne_lesend(katalog)
+        try:
+            stand = dict(con.execute("SELECT schluessel, wert FROM stand"))
+            if stand.get("erbauer") != KATALOG_ERBAUER:
+                return False
+            zeilen = con.execute("SELECT sha, pfad, dauer_s FROM katalog WHERE typ = 'track' AND pfad IS NOT NULL").fetchall()
+        finally:
+            con.close()
+        wurzeln = [w["pfad"] for w in json.loads(stand["wurzeln"])]
+    except (sqlite3.Error, ValueError, KeyError, TypeError):
+        return False
+    echte = [Path(os.path.realpath(w)) for w in wurzeln]
+    aus = sqlite3.connect(ziel)
+    try:
+        aus.executescript("CREATE TABLE objekt(inhalt_sha256 TEXT PRIMARY KEY, dauer_s REAL);"
+                          "CREATE TABLE fundort(host TEXT, pfad TEXT, inhalt_sha256 TEXT, wurzel TEXT, erreichbar INTEGER);")
+        for sha, pfad, dauer in zeilen:
+            aus.execute("INSERT OR IGNORE INTO objekt VALUES (?, ?)", (sha, dauer))
+            da = os.path.isfile(pfad)
+            if da and not any(Path(os.path.realpath(pfad)).is_relative_to(w) for w in echte):
+                continue
+            wurzel = max((w for w in wurzeln if pfad.startswith(w.rstrip("/") + "/")), key=len, default=None)
+            aus.execute("INSERT INTO fundort VALUES (?, ?, ?, ?, ?)", (host, pfad, sha, wurzel, int(da)))
+        aus.commit()
+    finally:
+        aus.close()
+    return True
 
 
 def regeln_aus_json(text: str) -> list[Wurzel]:
@@ -665,9 +718,20 @@ def cli(argv: list[str]) -> int:
     """Exit: 0 done (one JSON line on stdout), 2 usage, 3 media library, quellen file or root rules unusable (nothing queued),
     4 unknown track, folder or set."""
     a = _parser().parse_args(argv)
+    db = a.db or str(__import__("ablage").fest("mediathek"))
+    with tempfile.TemporaryDirectory(prefix="vorbereitung-katalog-") as tmp:
+        regeln = None
+        if not Path(db).exists():
+            ersatz = Path(tmp) / "bibliothek.sqlite"
+            if bibliothek_aus_katalog(katalog_datei(db), ersatz, a.host or socket.gethostname()):
+                db, regeln = str(ersatz), []
+        return _ausfuehren(a, db, regeln)
+
+
+def _ausfuehren(a, db: str, regeln: list[Wurzel] | None) -> int:
+    """`cli` with the library file chosen; `regeln` None: the root rules of the media library are asked."""
     from quellen.file import QuellenFehler
     from . import paths as pfade
-    db = a.db or str(__import__("ablage").fest("mediathek"))
     try:
         shas, mehr = _waehle(a, db)
     except (OSError, ValueError) as e:
@@ -687,7 +751,7 @@ def cli(argv: list[str]) -> int:
     if not a.ohne_pruefung:
         try:
             oeffne_lesend(db).close()
-            pruefung = Filter(db, lade_regeln(a.quellen), host=a.host)
+            pruefung = Filter(db, lade_regeln(a.quellen) if regeln is None else regeln, host=a.host)
         except (sqlite3.Error, RegelFehler) as e:
             print(f"vorbereitung auftrag: the media library or its root rules cannot be read, nothing queued: {e}", file=sys.stderr)
             return 3

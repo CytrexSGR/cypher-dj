@@ -26,7 +26,7 @@ def groesse_im_netz(url, versuche=4):
         except Exception as e:          # HTTPError 504, Zeitueberschreitung
             letzter = repr(e)
         time.sleep(2 * (i + 1))
-    raise RuntimeError(f"Groesse nicht ermittelbar nach {versuche} Versuchen: {letzter}")
+    raise RuntimeError(f"size not available after {versuche} tries: {letzter}")
 
 
 def sha256(pfad):
@@ -44,16 +44,16 @@ def main(argv=None):
     ap.add_argument("--ziel", type=Path, default=ZIEL)
     a = ap.parse_args(argv)
     n = groesse_im_netz(URL)
-    print(f"GROESSE {n} Bytes ({n / 2**20:.1f} MiB), Grenze {a.grenze} Bytes")
+    print(f"SIZE {n} bytes ({n / 2**20:.1f} MiB), limit {a.grenze} bytes")
     if n > a.grenze:
-        print("HALT: Download ueber der Grenze, nichts geladen. Andreas fragen (G3).")
+        print("HALT: download over the limit, nothing fetched.")
         return 3
     if n != GROESSE:
-        print(f"WARNUNG: Groesse weicht vom Stand 2026-09-23 ab ({GROESSE}); sha256 entscheidet")
+        print(f"WARNING: the size differs from the one of 2026-09-23 ({GROESSE}); sha256 decides")
     if a.nur_pruefen:
         return 0
     if a.ziel.is_file() and sha256(a.ziel) == SHA256:
-        print(f"VORHANDEN {a.ziel} sha256 ok")
+        print(f"PRESENT {a.ziel} sha256 ok")
         return 0
     a.ziel.parent.mkdir(parents=True, exist_ok=True)
     teil = a.ziel.with_suffix(".teil")
@@ -65,10 +65,10 @@ def main(argv=None):
             f.write(block)
     ist = sha256(teil)
     if ist != SHA256:
-        print(f"FEHLER sha256 {ist} statt {SHA256}; {teil} bleibt zur Ansicht liegen")
+        print(f"ERROR sha256 {ist} instead of {SHA256}; {teil} is left in place")
         return 2
     teil.rename(a.ziel)
-    print(f"GELADEN {a.ziel} {a.ziel.stat().st_size} Bytes sha256 ok")
+    print(f"FETCHED {a.ziel} {a.ziel.stat().st_size} bytes sha256 ok")
     return 0
 
 

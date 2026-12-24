@@ -3,6 +3,7 @@
 
 #include "cypherdj/arr_arbeit.h"
 #include "cypherdj/arr_pdc.h"
+#include "cypherdj/pult_table.h"
 #include "cypherdj/cypher_bk_ffi.h"
 
 #include <cypherdj/dsp/denormal.h>
@@ -186,13 +187,14 @@ static bool struktureller_schluessel(const ArrSchluessel& k) {
     case ARR_SCHL_SPUR: return k.punkt == ARR_SCHL_POST && k.nr >= 1 && k.nr <= ARR_SPUREN;
     case ARR_SCHL_GRP: return k.nr >= 1 && k.nr <= ARR_GRUPPEN;
     case ARR_SCHL_RET: return k.nr >= 1 && k.nr <= ARR_RETURNS;
-    case ARR_SCHL_DECK: return k.nr >= 1 && k.nr <= 4;   // K4: the containers A..D (file name deck/1..4) and the streams 1..16
-    case ARR_SCHL_ERZ: return k.nr >= 1 && k.nr <= 16;
+    case ARR_SCHL_DECK: return is_place(k.nr);   // K4: the places of pult.json container (file name deck/1..4)
+    case ARR_SCHL_ERZ: return is_stream(k.nr);   // the streams 1..strom_n
     default: return false;
   }
 }
 
 void ArrInserts::schluessel_planen(int m) {
+  path_ran_ = true;   // AM-2: called once per block that mixes; a stage that enters from now on crosses over from the running path
   schl_maske_.leeren();
   strukt_n_ = 0;
   for (int k = 0; k < ARR_INS_SCHL; ++k) {   // strand 2 task 3.3: the komp slots, (strand 5 slice 4) the eq slots, then the host slots, (strand 13 slice 4) then the mb slots (key index k)
@@ -453,6 +455,7 @@ void ArrInserts::tausche(const ArrKette* ketten) {
     for (int v = 0; mo < 0 && v < ARR_INS_EQ; ++v) {
       if (lin_motor_[v] < 0 || (anspruch[INS_G_EQ0 + v] >= 0 && neu_lin[v])) continue;   // not an engine of a stage that is out of the new chain
       pos_[INS_G_EQ0 + v] = 0;   // the tail is cut: the main loop below frees the slot
+      lat_pos_[INS_G_EQ0 + v] = 0;
       leere(INS_G_EQ0 + v);
       lin_freigeben(v);
       mo = lin_holen();
@@ -511,12 +514,16 @@ void ArrInserts::tausche(const ArrKette* ketten) {
         trocken_leere(s);
         pos_[s] = s >= INS_G_HOST0 ? INS_BLENDE : 0;   // a host stage has no outer blend: its own entry/exit blend (ArrHostStufe) keeps the strip playing; pos_ > 0 keeps it a tail when it leaves
         besitzer_[s] = anspruch[s];
+        const bool crosses = path_ran_ && s < INS_G_HOST0 && lat_[s] > 0;   // AM-2: the path is running: from the undelayed input, once the ring and the module have filled
+        lat_pos_[s] = crosses ? 0 : INS_BLENDE;
+        lat_wait_[s] = crosses ? lat_[s] : 0;
+        wet_wait_[s] = 0;
       }
       in_kette_[s] = true;
       maske_.setze(anspruch[s]);
     } else {
       in_kette_[s] = false;
-      if (besitzer_[s] >= 0 && pos_[s] > 0) {   // leaves the chain: a tail on its former strip
+      if (besitzer_[s] >= 0 && (pos_[s] > 0 || (path_ran_ && path_delayed(s)))) {   // leaves the chain: a tail on its former strip (AM-2: also an off stage that holds the path back)
         maske_.setze(besitzer_[s]);
       } else {
         if (lief_[s]) leere(s);
@@ -548,8 +555,10 @@ void ArrInserts::ruhe() {
     besitzer_[s] = -1;
     in_kette_[s] = false;
     pos_[s] = 0;
+    lat_pos_[s] = lat_wait_[s] = wet_wait_[s] = 0;
     bk_besitz_frei(s);
   }
+  path_ran_ = false;
   for (int e = 0; e < ARR_INS_EQ; ++e) lin_freigeben(e);   // strand 13 slice 5: nothing plays, every engine is free again (the stages were cleared above)
   maske_.leeren();
   spiegel_neu();
@@ -726,7 +735,10 @@ void ArrInserts::stufe(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit
         b.blende.store(nullptr, std::memory_order_release);
       }
     }
-    if (lat) trocken_speise(s, l, r, m, l, r);
+    if (lat) {
+      trocken_speise(s, l, r, m, l, r);
+      wet_wait_[s] = lat_[s];   // AM-2: the module is cleared and answers zeros for its latency; a switch-on waits that long before the bypass blend starts
+    }
     return;
   }
   setze_dsp(s, m);
@@ -747,7 +759,8 @@ void ArrInserts::stufe(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit
   if (!fest) {
     int pos = pos_[s];
     for (int t = 0; t < m; ++t) {
-      if (pos < ziel) ++pos;
+      if (wet_wait_[s] > 0 && pos < ziel) --wet_wait_[s];
+      else if (pos < ziel) ++pos;
       else if (pos > ziel) --pos;
       const float w = pos == INS_BLENDE ? 1.0f : static_cast<float>(pos) * (1.0f / static_cast<float>(INS_BLENDE));
       l[t] = dry_l[t] + w * (l[t] - dry_l[t]);
@@ -800,6 +813,33 @@ void ArrInserts::stufe(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit
   }
 }
 
+// AM-2: see arr_inserts.h. The crossing is a convex mix of the undelayed input and the output of stufe(); a stage that goes out ends on the input, so freeing it changes nothing.
+void ArrInserts::stage_crossed(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit& a) {
+  const int to = in_kette_[s] ? INS_BLENDE : 0;
+  if (s >= INS_G_HOST0 || lat_[s] <= 0 || (lat_pos_[s] == INS_BLENDE && to == INS_BLENDE)) {
+    stufe(s, ziel_an, l, r, m, a);
+    return;
+  }
+  for (int t = 0; t < m; ++t) {   // a non-finite input stays out of the mix (stufe() silences its block and counts it)
+    a.direct_l[t] = std::isfinite(l[t]) ? l[t] : 0.0f;
+    a.direct_r[t] = std::isfinite(r[t]) ? r[t] : 0.0f;
+  }
+  stufe(s, ziel_an, l, r, m, a);
+  int pos = lat_pos_[s];
+  int wait = to == INS_BLENDE ? lat_wait_[s] : 0;   // only the way in waits
+  for (int t = 0; t < m; ++t) {
+    if (wait > 0) --wait;
+    else if (pos < to) ++pos;
+    else if (pos > to) --pos;
+    if (pos == INS_BLENDE) continue;
+    const float w = static_cast<float>(pos) * (1.0f / static_cast<float>(INS_BLENDE));
+    l[t] = a.direct_l[t] + w * (l[t] - a.direct_l[t]);
+    r[t] = a.direct_r[t] + w * (r[t] - a.direct_r[t]);
+  }
+  lat_pos_[s] = pos;
+  lat_wait_[s] = wait;
+}
+
 void ArrInserts::schweige(int streifen) {
   schweige_bahn(streifen, *arbeit0_);
   nach_join(arbeit0_.get(), 1);
@@ -813,6 +853,8 @@ void ArrInserts::schweige_bahn(int streifen, ArrArbeit& a) {
     if (lief_[s]) leere(s);
     trocken_leere(s);
     pos_[s] = s >= INS_G_HOST0 && in_kette_[s] ? INS_BLENDE : 0;   // when the signal comes back the stage fades in again; a host stage has no outer blend (its entry blend is armed by trocken_leere), pos_ > 0 keeps its exit tail
+    lat_pos_[s] = INS_BLENDE;   // AM-2: no signal, nothing to cross from
+    lat_wait_[s] = wet_wait_[s] = 0;
     if (!in_kette_[s]) {   // a tail has nothing left to fade
       eigen.loesche(s);
       a.slot_frei.setze(s);
@@ -831,19 +873,24 @@ void ArrInserts::kette(int streifen, const ArrKette* k, float* l, float* r, int 
 
 void ArrInserts::kette_bahn(int streifen, const ArrKette* k, float* l, float* r, int m, ArrArbeit& a) {
   ArrSlotMaske eigen = slot_eigen_[streifen];
+  const bool tapped = scope_ && scope_->stages();   // live tap: the block in front of and behind a tapped stage
   if (k)
     for (int j = 0; j < k->n && j < ARR_KETTE; ++j) {
       const ArrStufe& x = k->st[j];
       const int g = ins_global(x.art, x.slot);
       if (g < 0 || !eigen.test(g)) continue;
-      stufe(g, x.an && eff(g, 0, m) >= 0.5f, l, r, m, a);
+      if (tapped) scope_->capture_stage(g, SCOPE_PRE, l, r, m);
+      stage_crossed(g, x.an && eff(g, 0, m) >= 0.5f, l, r, m, a);
+      if (tapped) scope_->capture_stage(g, SCOPE_POST, l, r, m);
     }
   bool noch = false;
   const ArrSlotMaske eigen_kopie = eigen;   // the tail walk reads the bits as the chain pass left them (it writes none); the walk clears only the bit it is on
   eigen_kopie.je_bit([&](int s) {
     if (!in_kette_[s]) {   // a tail: the stage left the chain and fades out on its strip
-      stufe(s, false, l, r, m, a);
-      if (pos_[s] == 0) {
+      if (tapped) scope_->capture_stage(s, SCOPE_PRE, l, r, m);
+      stage_crossed(s, false, l, r, m, a);
+      if (tapped) scope_->capture_stage(s, SCOPE_POST, l, r, m);
+      if (pos_[s] == 0 && !path_delayed(s)) {
         if (lief_[s]) leere(s);
         eigen.loesche(s);   // own mirror bit now; the shared owner entry is cleared by nach_join
         a.slot_frei.setze(s);

@@ -1,8 +1,8 @@
 // The REC button and the loop list of the LOOPS tab.
-import { LOOPDECKS } from './curves.js';
 import { Kopf } from './wave.js';
 // the LOOPS tab loads into a loop deck cell
-import { ladeInDeck, sorgeFuerStand } from './loopdeck/view.js';
+import { sorgeFuerStand } from './loopdeck/view.js';
+import { baueZielKnoepfe, zeichneZielKnoepfe } from './loopdeck/target_knoepfe.js';
 import { quelleZiehbar } from './loopdeck/drag.js';
 import { $, $$, melde, zustand } from './page_state.js';
 import { filtere, zeigeReiterInfo } from './seitenrahmen.js';
@@ -125,6 +125,26 @@ function strudelKnopf(name) {
   return b;
 }
 
+// The row selection of the LOOPS list: a click, or the arrow keys; Enter on the selected row = LOAD (the library's own keys are in seitenrahmen.js).
+function waehleZeile(tr) {
+  for (const x of $$('#loopliste tr.gewaehlt')) x.classList.remove('gewaehlt');
+  tr?.classList.add('gewaehlt');
+  tr?.scrollIntoView?.({ block: 'nearest' });
+}
+// Returns true when the key was used. `zeilen` are the visible rows of the list.
+export function loopListeTaste(e) {
+  const reiter = document.querySelector('[data-tabelle="loops"]');
+  if (!reiter || reiter.hidden || e.ctrlKey || e.metaKey || e.altKey) return false;
+  const zeilen = $$('#loopliste tr').filter((r) => !r.hidden);
+  const i = zeilen.findIndex((r) => r.classList.contains('gewaehlt'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!zeilen.length) return false;
+    waehleZeile(zeilen[Math.max(0, Math.min(zeilen.length - 1, i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)))]);
+    return true;
+  }
+  if (e.key === 'Enter' && i >= 0 && !e.target?.closest?.('button')) { zeilen[i].querySelector('button.in-box')?.click(); return true; }
+  return false;
+}
 export async function ladeLoops() {
   zustand.loopliste = await (await fetch('/loops')).json();
   const tb = $('#loopliste');
@@ -133,12 +153,12 @@ export async function ladeLoops() {
     const tr = document.createElement('tr');
     if (l.ladbar === false) { tr.classList.add('defekt'); tr.title = `Cannot be loaded: ${l.grund}`; }
     else quelleZiehbar(tr, { loop: l.name });   // drop on a loop deck cell loads it there (the source form of the loop library)
-    for (const [t, k] of [[l.name, 'titelzelle'], [taktText(l.beats), 'zahl'], [quelleText(l.quelle), ''], [datumText(l.erstellt), 'zahl']]) {
+    for (const [t, k] of [[l.titel ?? l.name, 'titelzelle'],[taktText(l.beats), 'zahl'], [quelleText(l.quelle), ''], [datumText(l.erstellt), 'zahl']]) {
       const td = document.createElement('td'); td.textContent = t; td.className = k; tr.append(td);
     }
     if (l.ladbar === false) {   // Name durchgestrichen, der Grund lesbar daneben
       const z = tr.cells[0]; z.textContent = '';
-      const n = document.createElement('span'); n.className = 'name'; n.textContent = l.name;
+      const n = document.createElement('span'); n.className = 'name'; n.textContent = l.titel ?? l.name;
       const g = document.createElement('span'); g.className = 'grund'; g.textContent = l.grund;
       z.append(n, g);
     } else if (l.still) {   // loads, but the file is digital silence: say it before it lands in a cell
@@ -148,19 +168,17 @@ export async function ladeLoops() {
     }
     const td = document.createElement('td');
     td.className = 'aktion';
-    for (const n of LOOPDECKS) {
-      const b = document.createElement('button');
-      b.className = `laden tb tb-klein tb-bereich l${n}`;
-      b.textContent = `LOAD LOOP ${n}`;
-      if (l.ladbar === false) { b.disabled = true; b.title = `Cannot be loaded: ${l.grund}`; }
-      b.dataset.titel0 = b.title;
-      b.addEventListener('click', () => ladeInDeck(n, { loop: l.name }));   // the selected cell of loop deck n, else its first empty one
-      td.append(b);
-    }
+    // the same one LOAD button as in LIBRARY > BROWSE (loopdeck/target_knoepfe.js); the target line above the list names the cell it hits
+    const laden = baueZielKnoepfe({ inhalt: () => ({ loop: l.name }),
+      status: () => (l.ladbar === false ? { ok: false, titel: `Cannot be loaded: ${l.grund}` } : { ok: true, titel: '' }) });
+    td.append(laden);
     td.append(strudelKnopf(l.name));
     tr.append(td);
+    tr.addEventListener('click', () => waehleZeile(tr));
+    tr.addEventListener('dblclick', (e) => { if (!e.target?.closest?.('button')) laden.laden(); });   // a double click on the row = LOAD
     tb.append(tr);
   }
+  zeichneZielKnoepfe();
   zeigeReiterInfo();
   filtere();                                                // Review F5: Suche gilt auch nach Neuaufbau
 }

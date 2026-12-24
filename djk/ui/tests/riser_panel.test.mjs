@@ -71,7 +71,7 @@ async function bereichMitDeck(t) {
 
 test('GET /riser/stand carries the panel and the words of the current settings, also for a deck without pads', async (t) => {
   const bereich = await bereichMitDeck(t);
-  const j = (await bereich.stand({ deck: 1 }, 'andreas')).j;
+  const j = (await bereich.stand({ haelfte: 1 }, 'andreas')).j;
   assert.deepEqual(j.panel, riserPanel());
   assert.deepEqual(j.text, riserTexte(RISER_VORGABE));
   assert.equal(j.text.menge, '2.33 s', 'the default is a Pre-Verb at 0.5');

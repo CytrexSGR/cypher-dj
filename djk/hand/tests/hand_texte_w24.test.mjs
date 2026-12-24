@@ -93,7 +93,7 @@ test('T1c stille alles: with no readable project state the stop is still sent as
 test('T1c stille: the description says the transport is listed only when it ran', async (t) => {
   const { c } = await aufbau(t);
   const d = voll((await c.listTools()).tools.find((x) => x.name === 'stille'));
-  assert.match(d, /gestoppt \[\{art, nr\?\}\] \(names only what was running/);
+  assert.match(d, /gestoppt \[\{art, nr\? \| name\?\}\] \(names only what was running/);
 });
 
 test('T1d no tool text names a /dev/shm path; the files in memory sentence says what happens', async (t) => {

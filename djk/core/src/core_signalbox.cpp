@@ -4,6 +4,7 @@
 // Reihenfolge je Teilblock: Griffe der Hand mit ihrem Sample ins Stellwerk, Stellwerk-Zyklus, Verläufe in den Mixer,
 // Prüfklicks in die Eingänge, Mixer, Ausgaben. Innerhalb eines Samples ordnet das Stellwerk: Hand zuerst, dann Starts
 // in Startfolge (Sample, Plan, Nummer), dann Rückgabe an frei (signalbox.h). Keine Allokation, keine Sperre, kein I/O.
+#include <cassert>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -11,6 +12,7 @@
 #include <limits>
 
 #include "cypherdj/core.h"
+#include "cypherdj/pult_table.h"
 #include "core_signalbox_intern.h"
 #include "osc_addresses.h"  // Plan 3: Kanalliste der Beat-FX (fx_kanal) aus dem Vertrag
 
@@ -121,6 +123,7 @@ void Kern::audio(int64_t n0, int n) {
     arr_griffe_pruefen(s0, m);  // 1.12 S3 (D1): grips on spur/n/{fader,pan,mute,solo} override the lanes from their sample, before arr_->block
     ErzAusloeser ausl;
     quellen_block(s0, m, off, ausl);   // container core K3: stage 1, the source buffers (decks, streams, host returns, previewer, inputs, duck), see core_sources.cpp
+    device_hoeren(s0, m);   // ALIGN listens to the raw input
     // D1 K1 (Spec 2.2): Arrangement nach dem Erzeuger, vor Rückwegen, Prüfklicks und Mixer. Summe in den Eingang von
     // erz/4, Metronom in die Master-Summe vor dem Limiter oder in die PFL-Summe. Ein KI-Stopp beendet Cyphers wartenden Start und ihren Freeze, einen laufenden Transport nicht (E-a).
     if (sw_->ki_gestoppt()) {
@@ -205,9 +208,9 @@ void Kern::audio(int64_t n0, int n) {
       klick_seit_sample_ = e[0].sample;
       klick_seit_beat_ = e[0].beat;
     }
-    Mitschnitt* mt_fertig = nullptr;  // MVP 2 Scheibe 2: this call copies erz/1 into a running recording (container core K1: the recorder is what is left of the loop boxes)
-    mitschnitt_aufnahme_.block(karte, s0, m, quell_.strom_l, quell_.strom_r, &mt_fertig, false);   // K3 (D-V4): streams 1..3 from the stream buffers
-    if (mt_fertig) mitschnitt_melden(mt_fertig, mt_fertig->abgebrochen ? 1 : 0);  // voll: das Netz schreibt und gibt frei; abgebrochen (Scheibe 3 E4): nur frei
+    Mitschnitt* mt_fertig[MITSCHNITT_SLOTS];  // MVP 2 Scheibe 2: this call copies the stream buffers into the running stream recordings (container core K1: the recorder is what is left of the loop boxes)
+    const int n_fertig = mitschnitt_aufnahme_.block_vor(karte, s0, m, quell_.strom_l, quell_.strom_r, mt_fertig);   // K3 (D-V4): streams 1..3 from the stream buffers
+    for (int i = 0; i < n_fertig; ++i) mitschnitt_melden(mt_fertig[i], mt_fertig[i]->abgebrochen ? 1 : 0);  // voll: das Netz schreibt und gibt frei; abgebrochen (Scheibe 3 E4): nur frei
     // 1.8: Abgriff erz/1..3 (rec_tap) nach den Strömen, vor dem Mixer; Einsatz und Ende kommen aus dem Arrangement
     // S2a: the external pairs ein_1..4 of this sub-block (the JACK buffers of the cycle plus the sub-block offset); nullptr = the pair has no port
     const float* el[EIN_PAARE];
@@ -216,6 +219,7 @@ void Kern::audio(int64_t n0, int n) {
       el[k] = ein_da_[k][0] ? quell_.ein_l[k] : nullptr;
       er[k] = ein_da_[k][1] ? quell_.ein_r[k] : nullptr;
     }
+    ein_verzoegert(el, er, m);   // two instruments on one MIDI cable: the track take of the faster one waits like its place (spec 2026-12-23 I7)
     auto rec_abgriff = [&](const float* const* tl, const float* const* tr) {
       const int rst0 = aufnahme_.status();
       if (sw_->ki_gestoppt()) aufnahme_.ki_stopp(s0);
@@ -246,17 +250,27 @@ void Kern::audio(int64_t n0, int n) {
         std::memcpy(mixer_->stimme_eingang_r(), quell_.ein_r[k - 1], sizeof(float) * static_cast<size_t>(m));
       }
     }
-    mixer_->setze_mitschnitt_abgriff(mitschnitt_aufnahme_.mixer_kanal());   // kanal-export: a running container recording asks the mixer for its strip
+    {   // kanal-export: running container recordings ask the mixer for their strips (R-P1: one copy per strip and tap point, however many recordings read it)
+      uint32_t hinter = 0, vor = 0;
+      mitschnitt_aufnahme_.mixer_masken(hinter, vor);
+      mixer_->setze_mitschnitt_abgriffe(hinter, vor);
+    }
     mixer_->verarbeite(m, links_ + off, rechts_ + off, cue_l_ + off, cue_r_ + off);
     if (mitschnitt_aufnahme_.laeuft()) {   // kanal-export: container strips and the master exist only behind the mixer; the master is read as it goes to the output (behind the limiter)
-      Mitschnitt* mt_nach = nullptr;
-      const float* tl[1] = {mixer_->mitschnitt_abgriff_l()};
-      const float* tr[1] = {mixer_->mitschnitt_abgriff_r()};
-      const float* ml[1] = {links_ + off};
-      const float* mr[1] = {rechts_ + off};
-      const bool master = mitschnitt_aufnahme_.mixer_kanal() < 0;
-      mitschnitt_aufnahme_.block(karte, s0, m, master ? ml : tl, master ? mr : tr, &mt_nach, true);
-      if (mt_nach) mitschnitt_melden(mt_nach, mt_nach->abgebrochen ? 1 : 0);
+      Mitschnitt* nach_fertig[MITSCHNITT_SLOTS];
+      const int nn = mitschnitt_aufnahme_.block_nach(karte, s0, m, [&](const Mitschnitt& mt, const float*& l, const float*& r) {
+        if (mt.abgriff == MITSCHNITT_MASTER) {
+          l = links_ + off;
+          r = rechts_ + off;
+        } else {
+          int k = mt.abgriff - MITSCHNITT_CONTAINER1;
+          assert(k >= 0 && k < PULT_PLACES);
+          if (k < 0 || k >= PULT_PLACES) k = 0;   // never: start() only takes the codes of start(); the strip 0 is a silent-safe read, not a wild index
+          l = mt.vor_fader ? mixer_->mitschnitt_vor_l(k) : mixer_->mitschnitt_hinter_l(k);
+          r = mt.vor_fader ? mixer_->mitschnitt_vor_r(k) : mixer_->mitschnitt_hinter_r(k);
+        }
+      }, nach_fertig);
+      for (int i = 0; i < nn; ++i) mitschnitt_melden(nach_fertig[i], nach_fertig[i]->abgebrochen ? 1 : 0);
     }
     {  // Baukasten S3c: abgelöste Kanal-Graphen zur Freigabe in den Netz-Faden (dasselbe Ereignis wie beim Erzeuger)
       CypherBk* frei[Mixer::MIX_BK_FREI];
@@ -266,6 +280,7 @@ void Kern::audio(int64_t n0, int n) {
         }
     }
     limiter_beobachten(s0, m);
+    if (scope_.active()) scope_write(m);  // live tap: the slots of places and streams (the arrangement wrote its own in block())
     huellen_block(s0, m, cue_l_ + off, cue_r_ + off);  // Ohr (§6.2): Mess-Abgriff vor dem Fader
     decks_verlauf_ende(m);  // Scheibe 31
     ereignisse_uebernehmen();
@@ -281,6 +296,7 @@ void Kern::audio(int64_t n0, int n) {
 void Kern::huellen_block(int64_t s0, int m, const float* cue_l, const float* cue_r) {
   if (!huellen_) return;
   constexpr int HK = HUELLEN_ALLE;  // Ring hat 16 Kanäle + den Zusatz-Kanal (stream 10), der Mixer 9 Züge (Busse gehören nicht in den Ring)
+  static_assert(HUELLEN_ALLE == PULT_ENVELOPE_SLOTS_N && HUELLEN_KANAELE == PULT_ENVELOPE_MAIN_SLOTS, "pult.json ring: the slot table must match the channels of the envelope ring v1 (hulls.h)");
   const bool zusatz_an = cdj_huellen_zusatz_n(huellen_) >= CDJ_HUELLEN_ZUSATZ;   // a ring from before has no extension block: not one byte of it is written
   if (huellen_naechstes_s0_ != s0) {  // M1: Sample-Sprung (SET_NEU, Neustart) — alle 16 neu ausrichten
     for (int c = 0; c < HK; ++c) huellen_an_[c]->zuruecksetzen(s0);
@@ -292,38 +308,64 @@ void Kern::huellen_block(int64_t s0, int m, const float* cue_l, const float* cue
   HuellenWerte(&hw)[HK][kMaxFenster] = huellen_werte_;
   int n[HK];
   bool belegt[HK];
+  int beat_player[HK];
   const float* l[HK];
   const float* r[HK];
-  // K9 (D-K9): the 16 slots keep their place by today's name. 0, 1 = containers A, B (strip tap); 2, 3 = the raw buffers of players 3, 4 (deck/3, deck/4); 4..6 = streams 1..3;
-  // 7 = the production service (hidden strip); 8..10 = streams 5..7; 11 = stream 9; 12, 13 = containers C, D (pad/1, pad/2); 14 = master; 15 = cue.
-  // Stream n reads strom_l[n - 1]. Until 2026-12-01 slots 8..10 read strom_l[c - 3], i.e. streams 6..8 (measured: slot 8 carried erz/6, erz/5 was in no slot);
-  // stream 10 sits in the extension channel 16 (behind the 16-channel block, see hulls.h). The table is published as huellen_slots in kern-faehigkeiten.json, the page server reads it from there.
+  // The slots come from the generated table PULT_ENVELOPE_SLOT (pult.json ring); the stored envelope ring v1 keeps every slot where it was. Occupancy: a deck place while its player is loaded or a DJ
+  // pair is handed (ADR 038), a player tap while loaded, the extension channel only when the ring has room for it, everything else always. Stream n reads strom_l[n - 1]; stream 10 sits in the
+  // extension channel behind the 16-channel block (hulls.h); the further extension slots are places (their strip taps). The table is published as huellen_slots in kern-faehigkeiten.json, the page server reads it from there.
   for (int c = 0; c < HK; ++c) {
-    // ADR 038: a container channel is also occupied while a group of the playback leads into it (a SEQ deck on an empty deck): the ear reads it behind /hoeren
-    if (c < 2) belegt[c] = decks_->deck[c].geladen() || deck_gereicht(c);
-    else if (c < 4) belegt[c] = decks_->deck[c].geladen();
-    else if (c >= HUELLEN_KANAELE) belegt[c] = zusatz_an;   // the extension channel (stream 10): analysed only when the ring has room for it
-    else belegt[c] = true;                // streams, the production service, containers C, D, master, cue: always
-  }
-  for (int c = 0; c < HK; ++c) {
+    const PultEnvelopeSlot& slot = PULT_ENVELOPE_SLOT[c];
     const float* ql = nullptr;
     const float* qr = nullptr;
-    int bk_strom = -1;   // stream buffer index of a Baukasten stream slot (CDJ_HUELLEN_STROM_SLOTS), else -1
-#define CDJ_X_SLOT(strom, slot) if (c == (slot)) bk_strom = (strom) - 1;
-    CDJ_HUELLEN_STROM_SLOTS(CDJ_X_SLOT)
-#undef CDJ_X_SLOT
-    if (c < 2) { ql = mixer_->kanalzug(c).abgriff(0); qr = mixer_->kanalzug(c).abgriff(1); }
-    else if (c < 4) { ql = quell_.player_l[c]; qr = quell_.player_r[c]; }
-    else if (c <= 6) { ql = quell_.strom_l[c - 4]; qr = quell_.strom_r[c - 4]; }
-    else if (c == 7) { ql = mixer_->kanalzug(Mixer::PRODUKTION_ZUG).abgriff(0); qr = mixer_->kanalzug(Mixer::PRODUKTION_ZUG).abgriff(1); }
-    else if (bk_strom >= 0) { ql = quell_.strom_l[bk_strom]; qr = quell_.strom_r[bk_strom]; }   // 8..11 = streams 5, 6, 7, 9
-    else if (c <= 13) { ql = mixer_->kanalzug(c - 10).abgriff(0); qr = mixer_->kanalzug(c - 10).abgriff(1); }
-    if (ql) { l[c] = ql; r[c] = qr; }
+    bool an = true;            // streams, the production service, pad places, master, cue: always
+    int bp = PULT_NO_PLAYER;   // the player whose source beat this slot carries
+    // an extension slot of a place (member = minus its place number) is read like the strip tap of that place
+    const bool place_extension = slot.kind == PultEnvelopeSlotKind::extension && slot.member < 0;
+    const PultEnvelopeSlotKind kind = place_extension ? PultEnvelopeSlotKind::place_strip : slot.kind;
+    const int member = place_extension ? -slot.member : slot.member;
+    switch (kind) {
+      case PultEnvelopeSlotKind::place_strip: {   // the strip tap of the place; a deck place is occupied while its player is loaded or a DJ pair is handed (ADR 038)
+        const int k = mix_index_of_place(member);
+        ql = mixer_->kanalzug(k).abgriff(0);
+        qr = mixer_->kanalzug(k).abgriff(1);
+        if (kind_of_place(member) == PultPlaceKind::deck) {
+          const int p = player_of_place(member);
+          an = (p != PULT_NO_PLAYER && decks_->deck[p - 1].geladen()) || deck_gereicht(k) || input_auf_platz(member);
+          bp = p;
+        }
+        break;
+      }
+      case PultEnvelopeSlotKind::player_tap:   // the raw buffer of a player, occupied while loaded
+        ql = quell_.player_l[member - 1];
+        qr = quell_.player_r[member - 1];
+        an = decks_->deck[member - 1].geladen();
+        bp = member;
+        break;
+      case PultEnvelopeSlotKind::stream:
+      case PultEnvelopeSlotKind::extension:   // stream n reads strom_l[n - 1]
+        ql = quell_.strom_l[member - 1];
+        qr = quell_.strom_r[member - 1];
+        break;
+      case PultEnvelopeSlotKind::production_strip:
+        ql = mixer_->kanalzug(Mixer::PRODUKTION_ZUG).abgriff(0);
+        qr = mixer_->kanalzug(Mixer::PRODUKTION_ZUG).abgriff(1);
+        break;
+      case PultEnvelopeSlotKind::master:
+        ql = mixer_->master_summe_l();
+        qr = mixer_->master_summe_r();
+        break;
+      case PultEnvelopeSlotKind::cue:
+        ql = cue_l;
+        qr = cue_r;
+        break;
+    }
+    if (c >= HUELLEN_KANAELE) an = zusatz_an;   // the extension channel(s): analysed only when the ring has room for them
+    belegt[c] = an;
+    beat_player[c] = an ? bp : PULT_NO_PLAYER;
+    l[c] = ql;
+    r[c] = qr;
   }
-  l[14] = mixer_->master_summe_l();
-  r[14] = mixer_->master_summe_r();
-  l[15] = cue_l;
-  r[15] = cue_r;
   for (int c = 0; c < HK; ++c) {
     if (belegt[c]) n[c] = huellen_an_[c]->verarbeite(l[c], r[c], m, hw[c], kMaxFenster);
     else {
@@ -332,10 +374,11 @@ void Kern::huellen_block(int64_t s0, int m, const float* cue_l, const float* cue
     }
   }
   const Karte& karte = plan_.karte();
-  const int fenster = n[14];  // master ist immer belegt, bestimmt die Fenster
+  const int master_slot = envelope_slot_of_master();
+  const int fenster = n[master_slot];  // the master is always occupied and sets the windows
   for (int i = 0; i < fenster; ++i) {
     const uint64_t r_idx = cdj_lade(&huellen_->w);
-    const int64_t sample = s0 + hw[14][i].ende_offset;
+    const int64_t sample = s0 + hw[master_slot][i].ende_offset;
     const double beat = karte.beat_at((double)sample);
     for (int c = 0; c < HK; ++c) {
       if (c >= HUELLEN_KANAELE && !zusatz_an) continue;
@@ -345,7 +388,7 @@ void Kern::huellen_block(int64_t s0, int m, const float* cue_l, const float* cue
       satz->beat = beat;
       satz->reserve[0] = satz->reserve[1] = 0.0f;
       if (belegt[c] && i < n[c]) {
-        satz->quell_beat = (c < 4 && decks_->deck[c].geladen()) ? decks_->deck[c].quell_beat_bei(sample) : std::numeric_limits<double>::quiet_NaN();
+        satz->quell_beat = (beat_player[c] != PULT_NO_PLAYER && decks_->deck[beat_player[c] - 1].geladen()) ? decks_->deck[beat_player[c] - 1].quell_beat_bei(sample) : std::numeric_limits<double>::quiet_NaN();
         std::memcpy(satz->band, hw[c][i].band, sizeof(satz->band));
         satz->k_leistung = hw[c][i].k_leistung;
         satz->spitze = hw[c][i].spitze;

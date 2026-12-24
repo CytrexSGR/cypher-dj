@@ -14,6 +14,8 @@
 #include <cmath>
 #include <cstdint>
 
+#include "cypherdj/pult_table.h"
+
 namespace cdj {
 
 constexpr int STIMME_VORSCHAU_MAX = 9600;   // 200 ms at 48 kHz
@@ -41,7 +43,7 @@ class StimmDucker {
     a_ab_ = 1.0f - std::exp(-1.0f / tau_a);
     a_auf_ = 1.0f - std::exp(-1.0f / std::max(1.0f, e_.release_ms * 48.0f));
   }
-  bool an() const noexcept { return e_.eingang >= 1 && e_.eingang <= 4; }
+  bool an() const noexcept { return is_input_pair(e_.eingang); }
   int eingang() const noexcept { return e_.eingang; }
   float gain() const noexcept { return g_; }
 

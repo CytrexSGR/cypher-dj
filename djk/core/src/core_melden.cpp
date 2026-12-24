@@ -11,6 +11,7 @@
 #include <limits>
 
 #include "cypherdj/core.h"
+#include "cypherdj/pult_table.h"
 #include "core_signalbox_intern.h"
 #include "osc_addresses.h"  // Plan 3: Kanalliste der Beat-FX (fx_kanal) aus dem Vertrag
 
@@ -31,6 +32,29 @@ void spur_pegel_name(int i, char* aus) {
   aus[k] = '\0';
 }
 
+namespace {
+// /pegel names of the input pairs, "ein/<k>" for k = 1..PULT_INPUT_PAIRS, built at compile time: the callback copies a name, it never formats one
+constexpr int INPUT_PAIR_NAME_MAX = 16;
+struct InputPairNames {
+  char name[PULT_INPUT_PAIRS][INPUT_PAIR_NAME_MAX];
+};
+constexpr InputPairNames input_pair_names() {
+  InputPairNames t{};
+  for (int k = 1; k <= PULT_INPUT_PAIRS; ++k) {
+    char* z = t.name[k - 1];
+    z[0] = 'e'; z[1] = 'i'; z[2] = 'n'; z[3] = '/';
+    char digits[INPUT_PAIR_NAME_MAX] = {};
+    int nd = 0;
+    for (int v = k; v > 0; v /= 10) digits[nd++] = static_cast<char>('0' + v % 10);
+    for (int i = 0; i < nd; ++i) z[4 + i] = digits[nd - 1 - i];
+    z[4 + nd] = '\0';
+  }
+  return t;
+}
+constexpr InputPairNames INPUT_PAIR_NAMES = input_pair_names();
+static_assert(EIN_PAARE == PULT_INPUT_PAIRS, "the level names follow pult.json inputs.audio_pairs");
+}  // namespace
+
 // §5.6 /pegel, 20 Hz (im Zyklus, der ein Vielfaches von 2 400 Samples enthält): je geladenem Deck, master und cue die
 // Abtast-Spitze seit der letzten Meldung in dB (−200 unter −200). Echtspitze, LUFS und Bänder misst erst 43: −200.
 void Kern::pegel_melden(int64_t n0, int n) {
@@ -48,9 +72,23 @@ void Kern::pegel_melden(int64_t n0, int n) {
   };
   // ADR 038: a deck channel reports while a track is loaded OR a group of the playback leads into it (a SEQ deck on an empty deck). deck_gereicht(d) is the answer of the last sub-block of this
   // cycle (dj_kanal_aktiv before block(), the held tail of a cleared group included); pegel_melden runs in the same callback right after audio(), so it is a plain member read of the audio thread.
-  for (int d = 0; d < MIX_QUELLEN; ++d) {   // K9: the four containers; the strips pad/1, pad/2 (containers C, D) report always, as before
-    if (d >= 2 || decks_->deck[d].geladen() || deck_gereicht(d)) melden(Mixer::kanal_name(d), d);
+  for (int d = 0; d < MIX_QUELLEN; ++d) {   // K9: the places; a pad place reports always, a deck place while its player is loaded or a DJ pair is handed (ADR 038)
+    const int place = place_of_mix_index(d);
+    const int player = player_of_place(place);
+    const bool meldet = kind_of_place(place) == PultPlaceKind::pad || (player != PULT_NO_PLAYER && decks_->deck[player - 1].geladen()) || deck_gereicht(d) || input_auf_platz(place);
+    if (meldet) melden(Mixer::kanal_name(d), d);
     else mixer_->spitze_lesen(d);
+  }
+  for (int s = 0; s < ERZ_STROEME; ++s) {   // §5.5h /e/graph_late: blocks a stream stayed silent since the last report because its graph was not computed in time
+    const uint32_t total = erz_->bk_silent(s + 1);
+    if (total == graph_late_reported_[s]) continue;
+    Ereignis e{};
+    e.art = Ereignis::GRAPH_LATE;
+    e.sample = n0;
+    e.deck = s + 1;
+    e.status = static_cast<int32_t>(total - graph_late_reported_[s]);
+    graph_late_reported_[s] = total;
+    melde(e);
   }
   for (int s = 0; s < QP_STROEME; ++s) {   // K4 (F9): strom/<n> for every stream that is set, from its buffer (peak since the last report, -200 for none); no literal channel list
     const float sp = strom_spitze_[s];
@@ -228,7 +266,8 @@ void Kern::pegel_melden(int64_t n0, int n) {
     Ereignis e{};
     e.art = Ereignis::PEGEL;
     e.sample = n0;
-    e.pfad[0] = 'e'; e.pfad[1] = 'i'; e.pfad[2] = 'n'; e.pfad[3] = '/'; e.pfad[4] = static_cast<char>('0' + k); e.pfad[5] = '\0';
+    const char* name = INPUT_PAIR_NAMES.name[k - 1];
+    for (size_t i = 0; i + 1 < sizeof e.pfad && name[i]; ++i) e.pfad[i] = name[i];   // copied, not formatted: cost in the callback
     e.pegel[0] = sp > 1e-10f ? 20.0f * std::log10(sp) : -200.0f;
     for (int i = 1; i < 7; ++i) e.pegel[i] = -200.0f;
     melde(e);

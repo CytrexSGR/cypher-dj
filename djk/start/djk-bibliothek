@@ -19,13 +19,8 @@ if [ -f "$UMG" ]; then
   set -a; . "$UMG"; set +a
   [ -z "$_gesetzt" ] || eval "$_gesetzt"
 fi
-PY=${CYPHERDJ_PYTHON:-}
-if [ -z "$PY" ]; then
-  for k in "$DJK/werkstatt/.venv/bin/python" "$DJK/../.venv/bin/python"; do
-    [ -x "$k" ] && { PY=$k; break; }
-  done
-fi
-PY=${PY:-python3}
+. "$DJK/start/orte.sh"
+PY=$(orte_python)
 # No cd: relative folders of "dazu" are resolved against the caller's directory. PYTHONSAFEPATH keeps that directory
 # out of the module path (Python 3.11+).
 PYTHONPATH="$DJK${PYTHONPATH:+:$PYTHONPATH}" PYTHONSAFEPATH=1 exec nice -n 10 "$PY" -m bibliothek "$@"

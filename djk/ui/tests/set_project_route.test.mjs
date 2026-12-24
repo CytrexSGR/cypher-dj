@@ -5,16 +5,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Projekte } from '../project/storage.ts';
-import { neuesProjekt } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
+import { livePlayer } from './support/project.mjs';
 import { pruefeProjekt } from '../project/model_check_project.ts';
 import { setProjekt } from '../areas/mitschnitt/set_project_route.ts';
 import { ProjFehler } from '../areas/proj/session_helpers.ts';
 
 const leer4 = () => [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
 function liveProjekt() {
-  const p = neuesProjekt('live'); p.live = true; p.plaetze = leer4();
-  return fuehreListeAus(p, [{ befehl: 'platz_setzen', platz: 3, typ: 'strudel' }, { befehl: 'strom_spur_neu', strom: 5 }]).projekt;
+  return fuehreListeAus(livePlayer(leer4(), 'live'), [{ befehl: 'platz_setzen', platz: 3, typ: 'strudel' }, { befehl: 'strom_spur_neu', strom: 5 }]).projekt;
 }
 const rep = JSON.stringify;
 function aufbau({ mitLive = true, journal = true, ende = true } = {}) {
@@ -50,6 +49,22 @@ test('the newest journal becomes a project that passes the model check and keeps
   assert.ok(fs.existsSync(path.join(t.o.projektOrdner(r.j.slug), 'set.jsonl')));
   const zwei = await setProjekt(t.o, { datei: 'set1.wav' });
   assert.notEqual(zwei.j.name, r.j.name, 'a second conversion gets a free name');
+});
+
+// The journal of a whole night is over a gigabyte: more than one string can be, and a copy that blocks would stop the page server for seconds.
+test('the journal is read line by line and copied without blocking the server', async (t) => {
+  const a = aufbau();
+  const lies = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', (datei, ...rest) => {
+    if (String(datei).endsWith('.set.jsonl')) throw new RangeError('Cannot create a string longer than 0x1fffffe8 characters');
+    return lies(datei, ...rest);
+  });
+  t.mock.method(fs, 'copyFileSync', (von) => { throw new Error(`blocking copy of ${von}`); });
+  const r = await setProjekt(a.o, {});
+  assert.equal(r.code, 200, rep(r.j));
+  const kopie = path.join(a.o.projektOrdner(r.j.slug), 'set.jsonl');
+  assert.ok(fs.existsSync(kopie), 'the journal is beside the project');
+  assert.equal(fs.statSync(kopie).size, fs.statSync(`${a.stamm}.set.jsonl`).size);
 });
 
 test('refusals: running recording, no journal, broken journal, bad arguments', async () => {
@@ -93,4 +108,16 @@ test('more than 64 different pattern texts: all of them are read, none is lost t
   assert.equal(r.code, 200, rep(r.j));
   assert.ok(!r.j.hinweise.some((h) => /could not be evaluated/.test(h)), rep(r.j.hinweise));
   assert.ok(gefragt.size >= N);
+});
+
+// a recording of an older build whose saved copy of the live container was never converted
+test('a saved copy of the live container in an old format is refused with the format sentence; it stays and no project is made', async () => {
+  const t = aufbau();
+  const drei = rep({ ...liveProjekt(), format: 'cypherdj-projekt/3' });
+  fs.writeFileSync(`${t.stamm}.set.live.json`, drei);
+  const vorher = fs.readdirSync(t.projekte.wurzelPfad).sort();
+  await assert.rejects(() => setProjekt(t.o, {}), (e) => e instanceof ProjFehler && e.code === 409 && e.grund === 'projekt_ungueltig'
+    && /"cypherdj-projekt\/3" cannot be opened, this program reads cypherdj-projekt\/4 only/.test(e.extra.detail));
+  assert.equal(fs.readFileSync(`${t.stamm}.set.live.json`, 'utf8'), drei);
+  assert.deepEqual(fs.readdirSync(t.projekte.wurzelPfad).sort(), vorher);
 });

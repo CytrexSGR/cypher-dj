@@ -5,7 +5,7 @@ import { stz } from './browse_table.js';
 import { $$, el, melde, postJson } from './page_state.js';
 // ---------- Vorhören (S7): Leertaste spielt/stoppt das gewählte Element über den Cue des Kerns (Kopfhörer), nie auf dem Master ----------
 let vorhoerUhr = null;
-const VORHOER_TEXT = { kein_kopfhoerer: 'Headphones not connected — plug in the FiiO (cue output has no link). Nothing plays on the speakers.',
+const VORHOER_TEXT = { kein_kopfhoerer: 'No headphones are connected: choose them under SETTINGS, Audio, Headphones, then restart the studio. Nothing plays on the speakers.',
   nur_live: 'Ableton Live only (encrypted) — cannot be previewed here', datei_fehlt: 'File not found (drive unplugged?)',
   kern_ohne_vorhoerkanal: 'Preview needs the updated audio engine (restart pending) — nothing was played' };
 export const hoerId = (t) => t.sha ?? t.material_id;                  // Listen-Zeilen tragen bei Tracks nur material_id (Review S7 m3)

@@ -1,10 +1,11 @@
 // Broadcast page store. READ ONLY: one EventSource('/strom') plus GET polls; nothing is ever written to the server.
 // Scenes only read the object `z` (shape fixed in the plan contract). `onEreignis(fn)` hands every regie/ansage event to the director.
-const STROEME = [1, 2, 3, 5, 6, 7, 9, 10];   // the stream table of the studio (GET /strudel?strom=n answers 400 for any other)
+const STROEME = [...KANAELE_STROEME];   // the stream table of the studio (GET /strudel?strom=n answers 400 for any other)
 const MAX_LETZTE = 50;
 const STROM_KANAL = Object.fromEntries(STROEME.map((n) => [n, stromKanal(n)]));
-import { stromKanal } from '../kanaele.js';
+import { stromKanal, STROEME as KANAELE_STROEME } from '../kanaele.js';
 import { leseMusterText, panelNamen } from './szenen/machine_grid.js';
+import { pegelParsen } from '../spectrum.js';
 
 // Names that look like a file, a path or a slug never reach the screen.
 export function sauber(t, max = 40) {
@@ -16,8 +17,10 @@ export function sauber(t, max = 40) {
 
 export function leererZustand() {
   return { uhr: { bpm: 0, beat: 0, takt: 0, taktart: [4, 4] }, pegel: {}, spektrum: null, stroeme: {}, maschinen: {}, knopfNamen: {}, regler: {},
-    rec: null, ansage: null, letzte: [], loopdecks: {}, probe: false };
+    rec: null, ansage: null, letzte: [], player: null, probe: false };
 }
+
+const spektrumAus = (z) => Number(z.regler['spektrum/kanal']?.wert ?? NaN) === 0;   // the spectrum source was reported as off
 
 // One incoming event into the store. Pure apart from `z`; returns true when the event is one for the director.
 export function uebernimm(z, a, f, jetzt = Date.now()) {
@@ -39,12 +42,17 @@ export function uebernimm(z, a, f, jetzt = Date.now()) {
       return false;
     }
     case '/pegel': z.pegel = f; return false;
-    case '/zustand/spektrum':
-      if (Array.isArray(f.baender) && f.baender.length) z.spektrum = Float32Array.from(f.baender.slice(0, 29), (v) => (z.probe ? Number(v) : Number(v) / 10));   // the kern sends 0.1 dB
+    case '/zustand/spektrum': {   // the core sends pegel (29 integers, 0.1 dB, comma separated); the probe events carry an array `baender` in dB
+      if (spektrumAus(z)) return false;   // a frame still under way after the source was switched off
+      const db = pegelParsen(f.pegel);
+      if (db) z.spektrum = Float32Array.from(db);
+      else if (Array.isArray(f.baender) && f.baender.length) z.spektrum = Float32Array.from(f.baender.slice(0, 29), (v) => (z.probe ? Number(v) : Number(v) / 10));
       return false;
+    }
     case '/zustand/rec': z.rec = f; return false;
     case '/e/regler':
       if (typeof f.pfad === 'string') z.regler[f.pfad] = { wert: f.wert, halter: f.halter ?? null, beat: f.beat ?? null };
+      if (spektrumAus(z)) z.spektrum = null;   // source 0: the core sends no more frames, the last one would stand frozen
       return f.halter === 'andreas';   // a human hand on a control is news for the director (scene regler); Cypher's moves come as regie
     case 'maschine':   // a live knob event {platz, spur, werte}: merged at once; anything else asks the caller to read the stand again
       if (f.platz !== undefined && f.spur !== undefined && f.werte && z.maschinen[f.platz]) {
@@ -53,8 +61,8 @@ export function uebernimm(z, a, f, jetzt = Date.now()) {
         return false;
       }
       return false;
-    case 'loopdeck': {   // {deck, spur, lauf}: replaces the run state of one track
-      const d = z.loopdecks[f.deck], sp = d?.spuren?.[Number(f.spur) - 1];
+    case 'loopdeck': {   // {track, lauf}: replaces the run state of one track
+      const sp = z.player?.tracks?.[Number(f.track) - 1];
       if (sp) sp.lauf = f.lauf ?? { zelle: null };
       return false;
     }
@@ -126,7 +134,7 @@ export function erzeugeZustand(opt = {}) {
   const melde = (e) => { for (const h of hoerer) { try { h(e); } catch (x) { console.error('sende listener:', x); } } };
   const ein = (a, f) => { if (uebernimm(z, a, f)) melde({ a, f: a === 'regie' ? z.letzte[0] : f }); if (probe) return;
     if (a === 'maschine' && !f?.werte) holeMaschinen();
-    if (a === 'proj' || (a === 'regie' && f?.art === 'loop')) holeLoopdecks();
+    if (a === 'proj' || (a === 'regie' && f?.art === 'loop')) holePlayer();
     if (a === 'regie' && f?.art === 'maschine') holeMaschinen(); };
 
   let maschLaeuft = false;
@@ -159,8 +167,8 @@ export function erzeugeZustand(opt = {}) {
     const r = await fetch(`/graphen/panel?name=${encodeURIComponent(name)}`, { cache: 'no-store' });
     return r.ok ? r.json() : null;
   });
-  async function holeLoopdecks() {
-    try { const r = await fetch('/loopdeck/stand', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); z.loopdecks = j?.decks ?? {}; } } catch { /* keep */ }
+  async function holePlayer() {
+    try { const r = await fetch('/loopdeck/stand', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); z.player = j?.player ?? null; } } catch { /* keep */ }
   }
   async function holeStroeme() {
     await Promise.all(STROEME.map(async (n) => {
@@ -179,7 +187,7 @@ export function erzeugeZustand(opt = {}) {
       if (d.a === 'ansage' && Date.now() - beginn < 2000 && Date.now() - Number(d.f?.zeit ?? 0) > 15000) return;
       ein(d.a, d.f);
     };
-    holeMaschinen(); holeStroeme(); holeLoopdecks();
+    holeMaschinen(); holeStroeme(); holePlayer();
     pollT = setInterval(() => { if (!document.hidden) { holeStroeme(); holeMaschinen(); } }, 2000);
   }
   async function startProbe() {

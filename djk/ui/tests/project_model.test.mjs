@@ -1,4 +1,4 @@
-// D1 S2-Kern, Modell: project.json cypherdj-projekt/1 (Spec 3.3), Prüfung, Erzeugung, IDs. Reine Funktionen, keine Datei.
+// D1 S2-Kern, Modell: project.json (Spec 3.3), Prüfung, Erzeugung, IDs. Reine Funktionen, keine Datei.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { neuesProjekt, pruefeProjekt, neueId, neueNotenId, wiedergabeSicht, kanonisch, FORMAT, MAX_SPUREN } from '../project/model.ts';
@@ -6,7 +6,7 @@ import { specProjekt, kopie, SHA_A } from './support/project.mjs';
 
 test('neuesProjekt: gültig, leer, Vorgaben nach Spec (Tempo, 4/4, Loop, Metronom aus/master)', () => {
   const p = neuesProjekt('First Track');
-  assert.equal(p.format, FORMAT); assert.equal(p.format, 'cypherdj-projekt/3');   // container core M1: /3 (places, strudel); /1 and /2 are lifted on load
+  assert.equal(p.format, FORMAT); assert.equal(p.format, 'cypherdj-projekt/4');
   assert.equal(p.name, 'First Track'); assert.equal(p.rev, 0); assert.equal(p.wiedergabe_rev, 0);
   assert.deepEqual(p.taktart, [4, 4]); assert.deepEqual(p.spuren, []);
   assert.equal(p.metronom.an, false); assert.equal(p.metronom.ziel, 'master');
@@ -22,7 +22,7 @@ test('das Beispiel aus Spec 3.3 ist ein gültiges Projekt (Negativ-Kontrolle: di
 });
 
 const ABLEHNUNGEN = [
-  ['format falsch', (p) => { p.format = 'cypherdj-projekt/4'; }, /format/],   // /3 is the current format, /4 does not exist
+  ['format falsch', (p) => { p.format = 'cypherdj-projekt/5'; }, /format/],   // /4 is the current format, /5 does not exist
   ['name leer', (p) => { p.name = ''; }, /name/],
   ['name zu lang', (p) => { p.name = 'x'.repeat(81); }, /name/],
   ['rev negativ', (p) => { p.rev = -1; }, /rev/],

@@ -144,7 +144,7 @@ def test_page_buttons_step_the_program_and_unknown_presses_are_named():
     assert lc3.programm_schritt(bytes([0xB0, 107, 127])) == 1
     assert lc3.programm_schritt(bytes([0xB0, 107, 0])) is None      # the release
     assert lc3.programm_schritt(bytes([0xBF, 13, 64])) is None      # an encoder
-    assert lc3.unbekannter_druck(bytes([0xB0, 103, 127])) == (1, 103)
+    assert lc3.unbekannter_druck(bytes([0xB0, 104, 127])) == (1, 104)
     assert lc3.unbekannter_druck(bytes([0xB0, 37, 127])) is None    # a numbered button
     assert lc3.unbekannter_druck(bytes([0xB0, 106, 127])) is None
     assert lc3.unbekannter_druck(bytes([0x90, 12, 127])) is None

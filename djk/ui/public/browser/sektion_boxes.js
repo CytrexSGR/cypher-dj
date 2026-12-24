@@ -4,10 +4,11 @@
 import { baueAbschnitt, holeAbschnitt } from './abschnitt.js';
 import { zeigeKollektionsMenue } from './kollektion_menue.js';
 import { containerName, pfadVonPlatz } from '../kanaele.js';
+import { WAHL_PLAETZE } from '../slots.js';
 
 const FEHLER = (r) => r.j?.text || `The request failed (${r.status || 'no connection'})`;
 /** The four load keys: place number and letter (the letter of the place's container). */
-export const LADE_PLAETZE = [1, 2, 3, 4].map((platz) => ({ platz, text: `LOAD ${containerName(pfadVonPlatz(platz))}` }));
+export const LADE_PLAETZE = WAHL_PLAETZE.map((platz) => ({ platz, text: `LOAD ${containerName(pfadVonPlatz(platz))}` }));
 
 export function boxenZeilen(a) {
   return (Array.isArray(a?.boxen) ? a.boxen : []).filter((b) => typeof b?.slug === 'string' && typeof b?.name === 'string').map((b) => ({

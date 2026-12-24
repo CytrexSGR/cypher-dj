@@ -8,7 +8,7 @@ import path from 'node:path';
 import { liveAufbau } from './support/live_module.mjs';
 import { alsAntwort } from '../areas/proj/area.ts';
 import { SeqBereich } from '../areas/live/seq.ts';
-import { neuesProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { seqFolgen, seqGruppe } from '../project/seq.ts';
 import { baueModul } from '../project/live.ts';
@@ -17,17 +17,19 @@ import { leseFolgeText, folgeBefehle, schreibeFolgeText, laengeTextTakt } from '
 const INFO_KIT = { art: 'kit', regler: [], klaenge: [{ ton: 36, name: 'kick' }, { ton: 38, name: 'snare' }, { ton: 42, name: 'hat' }] };
 const info = () => INFO_KIT;
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-const mitTakt = (n) => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }]; return lauf(p, { befehl: 'taktart_setzen', taktart: [n, 4] }); };
+const mitTakt = (n) => lauf(livePlayer(), { befehl: 'taktart_setzen', taktart: [n, 4] });
+// the first track that is not one of the loop player's (the pattern of the deck)
+const erste = (p) => p.spuren.find((s) => p.loopplayer === undefined || s.ausgang?.id !== p.loopplayer);
 const deck = (n) => lauf(mitTakt(n), { befehl: 'seq_anlegen', platz: 2 });
 const kit = { art: 'intern', name: 'kit', kit: '909' };
-const clipVon = (p, L) => { const s = p.spuren[0]; return lauf(lauf(p, { befehl: 'clip_loeschen', clip_id: s.clips[0].id }),
+const clipVon = (p, L) => { const s = erste(p);return lauf(lauf(p, { befehl: 'clip_loeschen', clip_id: s.clips[0].id }),
   { befehl: 'clip_neu', spur_id: s.id, art: 'midi', start_beat: 0, laenge_beats: L, name: 'c' }); };
 
 test('3/4 project: a new pattern clip gets laenge_beats 48; 4/4 and 12/4: 64 and 192', () => {
   for (const [n, soll] of [[3, 48], [4, 64], [12, 192]]) {
     const p0 = deck(n);
     const p = lauf(p0, { befehl: 'seq_folge_neu', gruppe_id: seqGruppe(p0, 2).id, name: 'P', geraet: kit });
-    assert.equal(p.spuren[0].clips[0].laenge_beats, soll, `${n}/4`);
+    assert.equal(erste(p).clips[0].laenge_beats, soll, `${n}/4`);
   }
 });
 
@@ -73,9 +75,9 @@ test('seq_text round trip in 3/4: a text with bar units plans, applies and reads
   assert.ok(Array.isArray(folgen), JSON.stringify(folgen));
   const b = folgeBefehle(p0, gid, folgen, { stumm: false, geraetInfo: info });
   const p1 = lauf(p0, ...b);
-  assert.equal(p1.spuren[0].clips[0].laenge_beats, 48);
-  assert.equal(p1.spuren[0].clips[0].loop_beats, 6);
-  const s = p1.spuren[0];
+  assert.equal(erste(p1).clips[0].laenge_beats, 48);
+  assert.equal(erste(p1).clips[0].loop_beats, 6);
+  const s = erste(p1);
   const zurueck = schreibeFolgeText(s, s.clips[0], info(), 3);
   assert.match(zurueck, /^folge drums {2}kit:909 {2}2bar\n/);
   assert.match(zurueck, /je 1bar/);

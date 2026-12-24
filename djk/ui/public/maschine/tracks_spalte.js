@@ -5,6 +5,7 @@
 // baueSpurenSpalte(slot, { sende, platz, melde?, stand() -> MEintrag | null, gewaehlt() -> 1..n, waehle(nr) }) -> { zeichne(), schliesse() }.
 import { el } from '../page_state.js';
 import { baueKanal } from './channel.js';
+import { pultPlaceIds } from '../pult.js';
 import { ketteText } from './chain_key.js';
 
 // true when `knoten` is `von` or sits below it
@@ -24,12 +25,14 @@ export function baueSpurenSpalte(slot, opt) {
     z.setAttribute('role', 'button'); z.setAttribute('aria-pressed', 'false');
     const name = el('span', 'ma-spur-name', `T${nr}`), lauf = el('span', 'ma-spur-lauf', '·'), kette = el('span', 'ma-spur-kette', '');
     const streifenSlot = el('div', 'ma-spur-streifen');
-    z.append(name, lauf, streifenSlot, kette);
+    const klang = el('span', 'ma-spur-klang', '');   // the sample of a TAKT track; hidden for every other track
+    klang.hidden = true;
+    z.append(name, klang, lauf, streifenSlot, kette);
     z.addEventListener('click', (e) => { if (!unter(e.target, streifenSlot)) opt.waehle(nr); });
     const streifen = baueKanal(streifenSlot, { sende, platz, ziel: nr, kompakt: true, kopf: null, melde: opt.melde,
       stand: () => opt.stand()?.kanal?.[String(nr)] ?? null });
     wurzel.append(z);
-    return { nr, wurzel: z, name, lauf, kette, streifen };
+    return { nr, wurzel: z, name, klang, lauf, kette, streifen };
   }
 
   function zeichne() {
@@ -41,7 +44,8 @@ export function baueSpurenSpalte(slot, opt) {
     const gewaehlt = opt.gewaehlt();
     for (const z of zeilen) {
       const s = spuren[z.nr - 1];
-      z.name.title = s?.name || `M${platz}.${z.nr}`;
+      z.name.title = s?.name || `${pultPlaceIds[platz - 1]}.${z.nr}`;
+      z.klang.textContent = s?.sample ?? ''; z.klang.title = s?.sample ?? ''; z.klang.hidden = !s?.sample;
       const l = s?.lauf ?? e?.lauf ?? null;
       z.lauf.textContent = l?.muster ? String(l.muster) : '·';
       z.lauf.classList.toggle('wartend', l?.wartend?.muster != null);

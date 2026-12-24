@@ -1,0 +1,133 @@
+{
+ "format": "cypherdj-projekt/4",
+ "gruppen": [],
+ "loop": {
+  "an": false,
+  "bis_beat": 32,
+  "von_beat": 0
+ },
+ "master": {
+  "fader_db": 0
+ },
+ "metronom": {
+  "an": false,
+  "pegel_db": -12,
+  "ziel": "master"
+ },
+ "modulatoren": [
+  {
+   "art": "lfo",
+   "form": "dreieck",
+   "glatt_ms": 20,
+   "id": "m1",
+   "name": "Slow wobble",
+   "nr": 1,
+   "takt": 4,
+   "ziele": [
+    {
+     "strang_id": "s2",
+     "tiefe": -6,
+     "ziel": "fader"
+    },
+    {
+     "strang_id": "s2",
+     "tiefe": 0.5,
+     "ziel": "pan"
+    }
+   ]
+  },
+  {
+   "abfall_ms": 150,
+   "angriff_ms": 5,
+   "art": "folger",
+   "glatt_ms": 10,
+   "id": "m2",
+   "name": "Duck",
+   "nr": 2,
+   "quelle": "s1",
+   "ziele": [
+    {
+     "strang_id": "s2",
+     "tiefe": -12,
+     "ziel": "fader"
+    }
+   ]
+  }
+ ],
+ "naechste_id": {
+  "clip": 1,
+  "gruppe": 1,
+  "spur": 1
+ },
+ "naechste_noten_id": 1,
+ "name": "Golden modulators",
+ "rev": 0,
+ "spuren": [
+  {
+   "art": "audio",
+   "clips": [
+    {
+     "art": "audio",
+     "dekodiert": "fertig",
+     "fade_aus_beats": 0,
+     "fade_ein_beats": 0,
+     "gain_db": 0,
+     "id": "c1",
+     "laenge_beats": 8,
+     "name": "Loop",
+     "offset_s": 0,
+     "quelle": {
+      "pfad_hinweis": "sample.wav",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+     },
+     "start_beat": 0
+    }
+   ],
+   "fader_db": 0,
+   "farbe": "#3b8de0",
+   "id": "s1",
+   "mute": false,
+   "name": "Source",
+   "nr": 1,
+   "pan": 0,
+   "solo": false,
+   "von": "andreas"
+  },
+  {
+   "art": "audio",
+   "clips": [
+    {
+     "art": "audio",
+     "dekodiert": "fertig",
+     "fade_aus_beats": 0,
+     "fade_ein_beats": 0,
+     "gain_db": 0,
+     "id": "c2",
+     "laenge_beats": 8,
+     "name": "Pad",
+     "offset_s": 0,
+     "quelle": {
+      "pfad_hinweis": "pad.wav",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "start_beat": 0
+    }
+   ],
+   "fader_db": 0,
+   "farbe": "#3b8de0",
+   "id": "s2",
+   "mute": false,
+   "name": "Target",
+   "nr": 2,
+   "pan": 0,
+   "solo": false,
+   "von": "andreas"
+  }
+ ],
+ "taktart": [
+  4,
+  4
+ ],
+ "tempo_bpm": 126,
+ "wiedergabe_rev": 0
+}

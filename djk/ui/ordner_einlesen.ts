@@ -1,6 +1,8 @@
 // Scan job for one root of quellen.toml (library plan task 2). `OrdnerEinlesen` runs the media library scan of that root through the
 // `KatalogJob` child (`scanneWurzel`), reads the reachable track shas under the root before and after (media library, read-only), and hands the new
 // ones to the preparation queue with priority `ordner`. The media library is only ever written by the cypher-mediathek command line, never here.
+// Without a media library checkout (a package install) the studio's own builder is the library (`eigen`): it builds the catalogue of all source
+// folders, and the tracks of the root are read from that catalogue.
 // One scan at a time per instance: the same root joins the running one, another root is refused (409 `ordner_scan_laeuft`).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -18,6 +20,8 @@ export interface EinleseStand {
   ohne_datei: number;
   /** A short reason for `fehler`, or a note next to `fertig` (queue or catalogue step failed after a good scan). At most 160 characters. */
   grund?: string;
+  /** New tracks, but preparing is not set up yet: the sentence that names the command (`cypher-dj workshop`). */
+  hinweis?: string;
   /** How many tracks the queue took (0: none new, or the hand-off failed). Excluded and unreachable ones are rows too: they are counted here. */
   auftrag: number;
   /** Of those, the tracks that will never run: under a root's `ohne` list, an unknown ending, shorter than 90 s or longer than 20 min. */
@@ -41,8 +45,12 @@ export interface OrdnerEinlesenOptionen {
   db: () => string;
   /** The host name the library stores for this machine's files (default: this machine). */
   host?: () => string;
+  /** Set when there is no media library checkout: the studio's own build (`KatalogJob.baue`) and the catalogue it writes. `db` is not read then. */
+  eigen?: { bauen: () => Promise<{ rc: number; grund?: string }>; katalog: () => string };
   /** The queue seam: takes the new shas (priority `ordner`), answers how many it queued. */
   auftrag: (shas: string[]) => Promise<AuftragErgebnis>;
+  /** The sentence to add while preparing is not set up, else null (workshop.ts). The tracks are listed and queued as before. */
+  hint?: () => Promise<string | null>;
   /** Wall-clock limit of each of the two mediathek commands (default 15 min). */
   fristMs?: number;
   log?: (e: object) => void;
@@ -85,13 +93,17 @@ export class OrdnerEinlesen {
   private fehler(grund: string): void { this.s = { ...this.s, phase: 'fehler', grund: kurz(grund) }; }
 
   private async lauf(pfad: string): Promise<void> {
-    const vorher = this.lies(pfad, true);
-    const r = await this.o.job.scanneWurzel(pfad, this.o.fristMs, (p) => { this.s = { ...this.s, phase: p }; });
+    const eigen = this.o.eigen;
+    const lies = (leerOk: boolean) => (eigen ? this.liesKatalog(eigen.katalog(), pfad, leerOk) : this.lies(pfad, leerOk));
+    const vorher = lies(true);
+    const r: { rc: number; grund?: string; hinweis?: string; ausgabe?: string } = eigen
+      ? await eigen.bauen()
+      : await this.o.job.scanneWurzel(pfad, this.o.fristMs, (p) => { this.s = { ...this.s, phase: p }; });
     if (r.rc !== 0) return this.fehler(r.grund ?? 'the scan failed');
     let nachher: { da: Set<string>; weg: Set<string> };
-    try { nachher = this.lies(pfad, false); } catch (e) { return this.fehler(`the media library cannot be read: ${(e as Error).message}`); }
+    try { nachher = lies(false); } catch (e) { return this.fehler(`the ${eigen ? 'catalogue' : 'media library'} cannot be read: ${(e as Error).message}`); }
     const neu = [...nachher.da].filter((x) => !vorher.da.has(x));
-    const offline = this.offline(r.ausgabe, pfad);
+    const offline = !eigen && this.offline(r.ausgabe ?? '', pfad);
     if (offline) { this.s = { ...this.s, phase: 'fehler', grund: 'root_offline', neu: 0, gesamt: nachher.da.size, ohne_datei: nachher.weg.size }; return; }
     let auftrag = 0, ausgeschlossen = 0;
     let grund = r.hinweis ? `catalogue: ${r.hinweis}` : undefined;
@@ -104,8 +116,9 @@ export class OrdnerEinlesen {
         try { this.o.log?.({ typ: 'ordner_einlesen_auftrag_fehler', name: this.s.name, neu: neu.length, grund }); } catch { /* a log is a courtesy */ }
       }
     }
+    const hinweis = neu.length > 0 ? await this.o.hint?.() : null;
     this.s = { ...this.s, phase: 'fertig', neu: neu.length, gesamt: nachher.da.size, ohne_datei: nachher.weg.size, auftrag, ausgeschlossen,
-      ...(grund ? { grund: kurz(grund) } : {}) };
+      ...(grund ? { grund: kurz(grund) } : {}), ...(hinweis ? { hinweis } : {}) };
   }
 
   /** Whether the scan's summary line (JSON, last line of stdout) names this root as offline. */
@@ -114,6 +127,19 @@ export class OrdnerEinlesen {
       const liste = (JSON.parse(ausgabe) as { offline_wurzeln?: unknown[] }).offline_wurzeln;
       return Array.isArray(liste) && liste.includes(pfad);
     } catch { return false; }
+  }
+
+  /** The track shas the own catalogue holds below the root (the builder leaves out what is not there, so `weg` stays empty). */
+  private liesKatalog(datei: string, pfad: string, leerOk: boolean): { da: Set<string>; weg: Set<string> } {
+    const da = new Set<string>(), weg = new Set<string>();
+    const wurzel = pfad.replace(/(?<=.)\/+$/, ''), davor = wurzel.endsWith('/') ? wurzel : `${wurzel}/`;
+    let db: DatabaseSync | null = null;
+    try {
+      db = new DatabaseSync(datei, { readOnly: true });
+      const st = db.prepare(`SELECT sha FROM katalog WHERE typ = 'track' AND (ordner = ? OR substr(ordner, 1, length(?)) = ?)`);
+      for (const z of st.all(wurzel, davor, davor) as { sha: string }[]) da.add(z.sha);
+    } catch (e) { if (!leerOk) throw e; } finally { db?.close(); }
+    return { da, weg };
   }
 
   /** The track shas of one root: `da` has a reachable file under the root, `weg` only files that are not reachable. Opened read-only; `leerOk`: an absent or

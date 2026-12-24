@@ -53,7 +53,7 @@ export const MUTANTEN: Mutante[] = [
   { regel: 'P19', test: PL, datei: R, alt: "if (/\\/kill\\/(tief|mitte|hoch)$/.test(pfad)) return nach === 1;", neu: "if (/\\/kill\\/(tief|mitte|hoch)$/.test(pfad)) return false;",
     was: 'Kill an zählt nicht als leiser' },
   { regel: 'P20', test: PL, datei: A, alt: EVERY, neu: "return plan.teile.every((t) => t.art === 'regler' && true", was: 'Kanäle außerhalb der KI-Spur zählen mit' },
-  { regel: 'P21', test: PL, datei: R, alt: "if (/\\/(fader|send\\/[1-4])$/.test(pfad)", neu: "if (/\\/(fader|send\\/[1-4]|eq\\/(tief|mitte|hoch))$/.test(pfad)",
+  { regel: 'P21', test: PL, datei: R, alt: "if (LEISER_PFAD.test(pfad)", neu: "if ((LEISER_PFAD.test(pfad) || /\\/eq\\/(tief|mitte|hoch)$/.test(pfad))",
     was: 'EQ nach unten zählt als leiser' },
   { regel: 'P22', test: PL, datei: R, alt: 'return nach < von;', neu: 'return nach <= von;', was: 'gleich laut zählt als leiser' },
   { regel: 'P23', test: PL, datei: R, alt: 'return nach === 1;', neu: 'return nach === 0 || nach === 1;', was: 'Kill aus zählt als leiser' },

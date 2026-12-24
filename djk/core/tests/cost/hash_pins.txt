@@ -9,17 +9,28 @@
 # Re-measured 2026-12-15 (isolator bypass, f1531d6f7 and 50381c15f: a channel strip at neutral EQ and kill passes its signal unrotated instead of through the LR8 all-pass). Only the out hash of every
 # lane moved; pm (the production master tap) is unchanged. Ryzen: measured here, all six pins came out again as the old values with the bypass switched off. i9-13900HX: the values
 # CI run 614 printed (all failing variants agree per lane; the rack and bk lanes equal the Ryzen bits as before, the arr32ins lane differs per CPU).
+# Re-measured 2026-12-23 (ADR 053: arrangement tracks use the balance pan law, a centred track passes at 0 dB instead of -3 dB). Ryzen: measured here; all six pins came out again as
+# the old values with the old pan rule put back into the merged core, so nothing else moved a bit. i9-13900HX: the values CI run 838 printed (rack lanes equal the Ryzen bits as before,
+# the bk lanes are taken over from Ryzen for the same reason).
+# Re-measured 2026-12-23, lane arr32ins only (f63e547a5: a stage with latency that is switched on in a running mix waits until its module has filled, then blends in; the lane
+# switches its stages on after the start). Ryzen: measured here; both arr32ins pins came out again as the old values with that commit reverted, so nothing else moved a bit, and the rack
+# and bk lanes kept theirs. i9-13900HX: the values CI run 859 printed (the Ryzen values of that commit and of the release state are equal).
 host ryzen-7800x3d 7800X3D
 host i9-13900hx i9-13900HX
-pin ryzen-7800x3d arr32ins 256 bf20778560ccb9f8 aa7df1c34474045c
-pin ryzen-7800x3d arr32ins 128 dcd2897b6d432a17 ca87cba1c2c1b345
-pin ryzen-7800x3d arr32rack 256 28d849f1e562e2eb 07fb6612fb8dce13
-pin ryzen-7800x3d arr32rack 128 b360c01d2ef7847f 9300306e52c6c0b3
-pin ryzen-7800x3d arr32bk 256 f7e3217c2bc57a07 d1b9403397751937
-pin ryzen-7800x3d arr32bk 128 9df7f59b3b13d08f 8441d6d5ce6fc7e3
-pin i9-13900hx arr32ins 256 7c5a7e0914b85ef0 7d46e211ac8753d6
-pin i9-13900hx arr32ins 128 300eaf14dd955db6 1779ccb9c013e792
-pin i9-13900hx arr32rack 256 28d849f1e562e2eb 07fb6612fb8dce13
-pin i9-13900hx arr32rack 128 b360c01d2ef7847f 9300306e52c6c0b3
-pin i9-13900hx arr32bk 256 f7e3217c2bc57a07 d1b9403397751937
-pin i9-13900hx arr32bk 128 9df7f59b3b13d08f 8441d6d5ce6fc7e3
+pin ryzen-7800x3d arr32ins 256 cad707ea185e7157 2e4e7c38b1ca5eb6
+pin ryzen-7800x3d arr32ins 128 51d6128462e0b041 e548d7f5f4ef5397
+pin ryzen-7800x3d arr32rack 256 80680477d028c5db c345f04481e91347
+pin ryzen-7800x3d arr32rack 128 c8ee78a3f65c5e53 bcd9f1b1c258103f
+pin ryzen-7800x3d arr32bk 256 6789f7dba03f604b 123053eb898d8e47
+pin ryzen-7800x3d arr32bk 128 785ec87a54459d07 4b4a980184421b73
+pin i9-13900hx arr32ins 256 38956a81d67945f9 335584468bb2a102
+pin i9-13900hx arr32ins 128 975d8dbbe578f118 411de4a0a158cee2
+pin i9-13900hx arr32rack 256 80680477d028c5db c345f04481e91347
+pin i9-13900hx arr32rack 128 c8ee78a3f65c5e53 bcd9f1b1c258103f
+pin i9-13900hx arr32bk 256 6789f7dba03f604b 123053eb898d8e47
+pin i9-13900hx arr32bk 128 785ec87a54459d07 4b4a980184421b73
+# One-source net (spec 2026-12-20-one-source), lane live4 of kern_cost_live (tests/cost/cost_live.cpp): pm is the digest of the level reports and the
+# envelope ring records, out the master out. Measure: KOSTEN_HASH=1 kern_cost_live 3000 live4. Ryzen: measured on the workstation from the train D fork point;
+# i9-13900HX: the value the train D gate run printed.
+pin ryzen-7800x3d live4 256 449b815677906573 050808a5ec90bd92
+pin i9-13900hx live4 256 449b815677906573 050808a5ec90bd92

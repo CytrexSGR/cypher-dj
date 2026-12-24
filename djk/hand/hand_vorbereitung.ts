@@ -147,7 +147,7 @@ export const WERKZEUGE_VORBEREITUNG: Werkzeug[] = [
     } },
   { name: 'vorbereitung',
     description: 'Preparation of the tracks of the media library: analysis, bar one, key, loudness, chords, waveforms, '
-      + 'run by a queue at night while the studio is silent '
+      + 'run by a queue while the computer is on and the studio is silent '
       + '(the run works only after the studio has been silent for 10 minutes: while music plays it waits). '
       + 'aktion stand: ONE short line, for example "412 of 6 418 prepared tonight, 3 errors, paused: music" '
       + '(zeile; also laeuft, pause, auftrag = queue counts offen | laeuft | fertig | fehler | ohne_datei | ausgeschlossen | ohne_takt (no beat found, not an error) | gesamt, '
@@ -155,7 +155,7 @@ export const WERKZEUGE_VORBEREITUNG: Werkzeug[] = [
       + 'aktion start {jobs?}: starts a run now (jobs 1 to 3); a run that is active is joined, not started twice; '
       + 'while music plays the answer says pause_grund musik. '
       + 'aktion stopp: stops the run (a stop of a stopped run is fine). '
-      + 'aktion pause {an?}: sets the pause file (an true, the default: also stops a running run and keeps tonight\'s run away) or removes it (an false). '
+      + 'aktion pause {an?}: sets the pause file (an true, the default: also stops a running run and keeps new ones away) or removes it (an false). '
       + 'aktion auftrag {material_ids, prioritaet?}: puts tracks (16 hex characters each, as stoebern lists them) into the queue; '
       + 'prioritaet jetzt (default) | ordner | set | zuletzt | bestand, best first; a track queued twice keeps the better priority; '
       + 'neu true also puts tracks whose preparation failed back into the queue with fresh attempts (without it a failed track stays failed). '

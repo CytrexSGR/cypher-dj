@@ -51,6 +51,35 @@ test('without the variable, and with a value that is no whole number of at least
   }
 });
 
+// The server option quittungFristMs (a test server with no core behind it, tests/support/echter_server.mjs): how long a wait goes on while NO receipt at all
+// has arrived, whatever its own limit is.
+const MIT_FRIST = (uhr = null) => ({ quittungen: new Map(), kern: { uhr }, opt: { quittungFristMs: 60 } });
+
+test('option quittungFristMs: with no receipt the wait ends there, with or without a core clock and also for the 400 ms default', async () => {
+  await mitKappe(undefined, async () => {
+    for (const [wo, o, args] of [['default wait', MIT_FRIST(), []], ['ab_beat, no clock', MIT_FRIST(), [8]], ['ab_beat, frozen clock', MIT_FRIST({ beat: 0 }), [8, true]],
+      ['maxMs 4000', MIT_FRIST(), [undefined, false, 4000]]]) {
+      const { r, ms } = await dauer(() => warteQuittung.call(o, 7, ...args));
+      assert.equal(r, null, wo);
+      assert.ok(ms >= 55 && ms < 350, `${wo}: waited ${ms} ms`);
+    }
+  });
+});
+
+test('option quittungFristMs: once any receipt arrived the wait keeps its own limits; a maxMs above 4 s is never cut', async () => {
+  await mitKappe(undefined, async () => {
+    const o = MIT_FRIST();
+    o.quittungen.set(8, [{ id: 8, status: 1, grund: '' }]);   // accepted: the core is there, the end status may take as long as it takes
+    const p = warteQuittung.call(o, 8, 8);
+    const nach = await Promise.race([p.then(() => 'fertig'), new Promise((r) => setTimeout(() => r('wartet'), 600))]);
+    assert.equal(nach, 'wartet', 'ended within 600 ms although the command was accepted');
+    o.quittungen.get(8).push({ id: 8, status: 3, grund: '' });
+    assert.equal((await p).status, 3);
+    const { ms } = await dauer(() => warteQuittung.call(MIT_FRIST(), 9, undefined, false, 4300));
+    assert.ok(ms >= 4200, `waited ${ms} ms, the maxMs of 4300 ms was cut`);
+  });
+});
+
 test('with a core clock (a stand-in core exists) the bound stays 4 s: such a core answers on its beat, that wait is not shortened', async () => {
   await mitKappe('250', async () => {
     const o = { quittungen: new Map(), kern: { uhr: { beat: 0 } } };

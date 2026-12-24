@@ -100,12 +100,14 @@ void Arrangement::mischen_returns(const MischLage& L) {
     // written over the input buffer, then the chain runs in place, and the strip loop below reads the result. A return without a chain (or tail) takes
     // no pass and keeps its output bit-equal to the build before this slice. The wet/dry weight ag advances here on a copy; the loop below advances the real one.
     bool vorgemischt = false;
-    float* kpl[ARR_INS_SCHL];   // structural keys of this return (slice 5 U2a): pre = the Hall blend before the chain, post = after fader, fades and presence; mostly none
-    float* kpr[ARR_INS_SCHL];
-    float* kql[ARR_INS_SCHL];
-    float* kqr[ARR_INS_SCHL];
-    const int nkp = ins_.ziele(ARR_SCHL_RET, ARR_SCHL_PRE, r + 1, kpl, kpr);
-    const int nkq = ins_.ziele(ARR_SCHL_RET, ARR_SCHL_POST, r + 1, kql, kqr);
+    float* kpl[ARR_INS_SCHL + SCOPE_SLOTS];   // structural keys of this return (slice 5 U2a): pre = the Hall blend before the chain, post = after fader, fades and presence; mostly none
+    float* kpr[ARR_INS_SCHL + SCOPE_SLOTS];
+    float* kql[ARR_INS_SCHL + SCOPE_SLOTS];
+    float* kqr[ARR_INS_SCHL + SCOPE_SLOTS];
+    const int nip = ins_.ziele(ARR_SCHL_RET, ARR_SCHL_PRE, r + 1, kpl, kpr);
+    const int niq = ins_.ziele(ARR_SCHL_RET, ARR_SCHL_POST, r + 1, kql, kqr);
+    const int nkp = nip + (scope_on() ? scope_->targets(CDJ_SCOPE_RETURN, r + 1, SCOPE_PRE, kpl + nip, kpr + nip) : 0);   // plus the live tap
+    const int nkq = niq + (scope_on() ? scope_->targets(CDJ_SCOPE_RETURN, r + 1, SCOPE_POST, kql + niq, kqr + niq) : 0);
     const float gz = nur_schl_ && nur_ziel_aus_[s] ? 0.0f : 1.0f;   // 1.10 T9: render-only key mask (live: 1.0f)
     const bool abg_pre = abg_ziel(2, 0) && abg_->nr == r + 1, abg_post = abg_ziel(2, 1) && abg_->nr == r + 1;   // 1.10 slice 7: the taps of this return
     if (ins_.hat(ARR_KETTE_RET0 + r)) {
@@ -188,8 +190,8 @@ void Arrangement::mischen_returns(const MischLage& L) {
       }
       sp = std::max(sp, std::max(std::fabs(l), std::fabs(rr)));
     }
-    if (nkp) ins_.fertig(ARR_SCHL_RET, ARR_SCHL_PRE, r + 1, m);
-    if (nkq) ins_.fertig(ARR_SCHL_RET, ARR_SCHL_POST, r + 1, m);
+    if (nip) ins_.fertig(ARR_SCHL_RET, ARR_SCHL_PRE, r + 1, m);
+    if (niq) ins_.fertig(ARR_SCHL_RET, ARR_SCHL_POST, r + 1, m);
     if ((abg_pre && !vorgemischt) || abg_post) abg_ernte(abg_l_, abg_r_, m);
     if (ret_sep) {
       pdc_.verzoegere(PDC_PM_RET0 + r, d_ret, rpm_l, rpm_r, m);

@@ -1,4 +1,4 @@
-// Riser-Sampler storage: the layout of the pads on a loop deck, and the sidecar `<live project>/riser/riser.json` that remembers what each pad was cut from and
+// Riser-Sampler storage: the layout of the pads on a half of the loop player (four tracks; `deck` 1|2 of the sidecar is that half), and the sidecar `<live project>/riser/riser.json` that remembers what each pad was cut from and
 // with which settings. The project format does not change; the cells themselves are ordinary loop deck cells.
 //   pad p (1..16): the word is a one-shot cell of track 1 (p 1..8) or 2 (p 9..16), row ((p - 1) mod 8) + 1; its riser is the cell of the same row two tracks to the right
 import crypto from 'node:crypto';

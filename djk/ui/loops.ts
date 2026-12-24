@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { LOOP_BEATS_KERN } from './project/taktart_live.ts';
 
-export interface LoopEintrag { name: string; beats: number; quelle: string; erstellt: string; ladbar: boolean; grund: string; still: boolean }
+export interface LoopEintrag { name: string; titel?: string; beats: number; quelle: string; erstellt: string; ladbar: boolean; grund: string; still: boolean }
 
 // A loop whose loop.f32 is digital silence (every sample below 1e-6) still loads, but plays nothing: 14 of 73 loops of the
 // studio library were silent on 2026-11-22 (takes of a stream that rec does not capture). Cached by path, size and mtime,
@@ -59,7 +59,7 @@ export function leseLoops(dir: string): LoopEintrag[] {
       const beats = j.beats !== undefined ? j.beats as number : [1, 2, 4, 8].includes(j.takte as number) ? 4 * (j.takte as number) : 0;
       if (j.schema !== 1 || !LOOP_BEATS_KERN.includes(beats)) continue;
       const grund = loopGrund(dir, name, j, beats);
-      aus.push({ name, beats, quelle: String(j.quelle ?? ''), erstellt: String(j.erstellt ?? ''), ladbar: grund === '', grund,
+      aus.push({ name, ...(typeof j.titel === 'string' && j.titel !== '' ? { titel: j.titel } : {}), beats, quelle: String(j.quelle ?? ''), erstellt: String(j.erstellt ?? ''), ladbar: grund === '', grund,
         still: grund === '' && istStill(path.join(dir, name, 'loop.f32')) });
     } catch { /* unlesbar: nicht in der Liste */ }
   }
@@ -67,7 +67,7 @@ export function leseLoops(dir: string): LoopEintrag[] {
 }
 
 // Live places task 10: one ladbar loop with what the module needs from loop.json (null = not in the library or not loadable). `datei` is loop.f32.
-export interface LoopQuelle { name: string; beats: number; frames: number; datei: string; versatz_frames: number; quelle: string; herkunft: Record<string, unknown> | null }
+export interface LoopQuelle { name: string; titel?: string; beats: number;frames: number; datei: string; versatz_frames: number; quelle: string; herkunft: Record<string, unknown> | null }
 export function leseLoopQuelle(dir: string, name: string): LoopQuelle | null {
   if (!LOOP_NAME.test(name)) return null;
   const e = leseLoops(dir).find((l) => l.name === name);
@@ -76,10 +76,28 @@ export function leseLoopQuelle(dir: string, name: string): LoopQuelle | null {
     const j = JSON.parse(fs.readFileSync(path.join(dir, name, 'loop.json'), 'utf8')) as Record<string, unknown>;
     const v = leseLoopVersatz(dir, name);
     const h = j.herkunft;
-    return { name, beats: e.beats, frames: e.beats * 22500, datei: path.join(dir, name, 'loop.f32'), versatz_frames: v?.versatz ?? 0, quelle: String(j.quelle ?? ''),
+    return { name, ...(e.titel ? { titel: e.titel } : {}), beats: e.beats, frames: e.beats * 22500,datei: path.join(dir, name, 'loop.f32'), versatz_frames: v?.versatz ?? 0, quelle: String(j.quelle ?? ''),
       herkunft: h !== null && typeof h === 'object' && !Array.isArray(h) ? h as Record<string, unknown> : null };
   } catch { return null; }
 }
+
+// The name a person reads for a new recording (`E SEQ 4 beats`): stored beside the technical name, which stays the key. A name that is taken
+// (another loop of the library or one of `taken`) gets a running number. Returns the stored title, or null when the loop is not there.
+export function setzeLoopTitel(dir: string, name: string, base: string, taken: readonly string[] = []): string | null {
+  if (!LOOP_NAME.test(name)) return null;
+  const file = path.join(dir, name, 'loop.json');
+  try {
+    const j = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
+    const used = new Set([...taken, ...leseLoops(dir).filter((l) => l.name !== name).map((l) => l.titel ?? '')]);
+    let titel = base;
+    for (let n = 2; used.has(titel); n++) titel = `${base} ${n}`;
+    fs.writeFileSync(`${file}.neu`, JSON.stringify({ ...j, titel }));
+    fs.renameSync(`${file}.neu`, file);
+    return titel;
+  } catch { return null; }
+}
+/** The title of a take: where it was taken from and how long it is. */
+export const takeTitle = (source: string, beats: number): string => `${source} ${beats} beat${beats === 1 ? '' : 's'}`;
 
 // Plan Grid (D6): Versatz des Rasters im Loop, aus und in loop.json (übrige Felder bleiben, atomar).
 export function leseLoopVersatz(dir: string, name: string): { versatz: number; frames: number } | null {

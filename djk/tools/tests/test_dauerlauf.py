@@ -342,3 +342,70 @@ def test_antwort_ok(code, j, ok):
 def test_ports_follow_the_instance_letter():
     assert D.seiten_port("h") == 55300 and D.kern_port("h") == 55100
     assert D.seiten_port("a") == 48300 and D.kern_port("a") == 48100
+
+
+# --- console source: places and streams of the soak driver ---------------------------------------------------
+sys.path.append(os.path.join(AUS, "..", "..", "contract"))
+import pult_table as pult  # noqa: E402
+
+
+class _StopFake:
+    """A stop flag whose wait never fires; `is_set` turns True once `fertig()` says so."""
+
+    def __init__(self, fertig=lambda: False):
+        self.fertig = fertig
+
+    def wait(self, s=None):
+        return False
+
+    def is_set(self):
+        return self.fertig()
+
+
+def _setup_calls(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_http(url, methode, pfad, koerper=None, timeout=10):
+        calls.append((pfad, koerper))
+        return 200, {"ok": True}
+
+    monkeypatch.setattr(D, "http", fake_http)
+    t = D.Treiber("http://x", lambda ok, name="sonst": None, _StopFake(), vst3=str(tmp_path / "missing.vst3"))
+    t.aufbau()
+    return calls
+
+
+def test_setup_posts_the_streams_of_the_patterns_and_opens_every_place_fader(monkeypatch, tmp_path):
+    calls = _setup_calls(monkeypatch, tmp_path)
+    assert [k["strom"] for p, k in calls if p == "/strudel"] == list(D.MUSTER)
+    assert [k["pfad"] for p, k in calls if p == "/regler"] == \
+        [f"erz/{s}/fader" for s in D.MUSTER] + [f"{s}/fader" for s in pult.PLACE_STRIPS]
+
+
+def test_setup_follows_the_place_strips_of_the_source(monkeypatch, tmp_path):
+    monkeypatch.setattr(pult, "PLACE_STRIPS", ["probe/1", "probe/2"])
+    calls = _setup_calls(monkeypatch, tmp_path)
+    assert [k["pfad"] for p, k in calls if p == "/regler"][-2:] == ["probe/1/fader", "probe/2/fader"]
+
+
+def test_pattern_worker_cycles_through_the_streams_of_the_patterns(monkeypatch):
+    monkeypatch.setattr(D, "MUSTER", {1: ["a1", "b1"], 5: ["a5", "b5"]})
+    posts = []
+
+    def fake_http(url, methode, pfad, koerper=None, timeout=10):
+        if pfad == "/strudel":
+            posts.append((koerper["strom"], koerper["text"]))
+        return 200, {"ok": True}
+
+    monkeypatch.setattr(D, "http", fake_http)
+    t = D.Treiber("http://x", lambda ok, name="sonst": None, _StopFake(lambda: len(posts) >= 4))
+    t._muster()
+    assert posts == [(1, "b1"), (5, "b5"), (1, "a1"), (5, "a5")]
+
+
+def test_soak_patterns_cover_exactly_the_strudel_generator_streams_of_the_source():
+    generator_streams = {n for n, kind in pult.STREAM_KINDS.items() if kind in ("kit", "instrument")}
+    assert set(D.MUSTER) == generator_streams, (
+        "dauerlauf.MUSTER needs one pattern pair per Strudel generator stream of djk/contract/pult.json "
+        "(streams of kind kit or instrument): add or drop a pattern")
+    assert generator_streams <= set(pult.ALIAS_STREAMS)

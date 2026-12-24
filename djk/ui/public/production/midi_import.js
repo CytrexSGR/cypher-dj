@@ -4,6 +4,8 @@
 // the chosen parts. The planning, the instruments and the one-step history entry all live on the server: this is the same command the hand tool
 // proj_midi_import calls. Pure parts first (tested without a browser), then the binding.
 
+import { zaehlText } from '../format_text.js';
+
 export const MIDI_DATEI_MAX = 8 * 1024 * 1024;   // as the server: bigger files are refused there, the page saves the upload
 
 // reasons of the MIDI import (the server texts in http/reasons.ts are for the hand; these are for the person)
@@ -51,7 +53,7 @@ export function vorschauModell(antwort, offen) {
   const unmapped = (b.hinweise ?? []).some((h) => h.code === 'midi_tempowechsel');   // the planner says so where it did not build a tempo map
   const tempo = t.quelle_bpm === null || t.quelle_bpm === undefined ? 'no tempo in the file'
     : t.gesetzt_bpm === null ? `${rund(t.quelle_bpm)} BPM in the file (project tempo kept)` : `${rund(t.quelle_bpm)} BPM (taken over)`;
-  const kopf = [`${d.spuren_mit_noten} of ${d.midi_spuren} MIDI tracks have notes`, `${d.noten} notes`, `${dauer(d.dauer_s)}`, tempo,
+  const kopf = [`${d.spuren_mit_noten} of ${zaehlText(d.midi_spuren, 'MIDI track')} ${d.spuren_mit_noten === 1 ? 'has notes' : 'have notes'}`, zaehlText(d.noten, 'note'), `${dauer(d.dauer_s)}`, tempo,
     ...tempoKarteKopf(t, unmapped),
     ...(k.abweichend ? [`time signature ${k.quelle[0]}/${k.quelle[1]} in the file, the project is ${(k.projekt ?? [4, 4])[0]}/${(k.projekt ?? [4, 4])[1]}`]
       : k.quelle && (k.projekt ?? [4, 4])[0] !== 4 ? [`time signature ${k.quelle[0]}/${k.quelle[1]} (the project takes it)`] : [])];
@@ -59,7 +61,7 @@ export function vorschauModell(antwort, offen) {
     schluessel: x.schluessel, name: x.name, noten: x.noten, schlagzeug: !!x.schlagzeug,
     klang: x.stumm && !x.geraet ? 'no sound' : x.geraet_text ?? (x.geraet ? 'instrument' : 'no sound'),
     stumm: !!x.stumm, mono: x.polyphonie > 1 && x.geraet?.name === 'rb338',
-    text: `${x.name} · ${x.noten} notes · ${x.stumm && !x.geraet ? 'no sound' : x.geraet_text ?? 'no sound'}`,
+    text: `${x.name} · ${zaehlText(x.noten, 'note')} · ${x.stumm && !x.geraet ? 'no sound' : x.geraet_text ?? 'no sound'}`,
   }));
   const hinweise = (b.hinweise ?? []).map((h) => h.text);
   if (!offen) hinweise.unshift('No project is open: open or create one to import');

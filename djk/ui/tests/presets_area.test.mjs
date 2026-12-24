@@ -13,6 +13,7 @@ import { json, postAbgewiesen } from '../http/transport.ts';
 import { presetsBereich, istPresetPfad, beschreibungsFilter, katalog } from '../presets/area.ts';
 import { liesRegister, schreibeRegister, bauen } from '../presets/register.ts';
 import { PresetSpeicher } from '../presets/store.ts';
+import { HoerbankUrteile } from '../presets/hoerbank_urteile.ts';
 
 const FIX = path.join(import.meta.dirname, 'fixtures', 'presets');
 const ACID = { art: 'bass', unterart: 'acid', charakter: ['dirty', 'aggressive'], genre: ['acid', 'techno'], einsatz: ['drop'], energie: 4, text: 'Squelchy acid line for the tests.' };
@@ -95,10 +96,20 @@ test('save, list, search, read, overwrite, rename, delete over HTTP', async (t) 
   assert.deepEqual(s.log.map((z) => z.typ), ['preset_gespeichert', 'preset_gespeichert', 'preset_umbenannt', 'preset_geloescht']);
 });
 
+test('rename takes the listening bench verdict along', async (t) => {
+  const s = await stapel(t);
+  assert.equal((await post(s.url, '/presets', { name: 'Old Acid', geraet: 'rb338', werte: { cutoff: 100 }, beschreibung: ACID })).code, 201);
+  const urteile = new HoerbankUrteile(s.nutzer);
+  urteile.setze('nutzer:rb338/old-acid', 'a'.repeat(64), 'verwerfen', 'noisy');
+  assert.equal((await post(s.url, '/presets/nutzer/rb338/old-acid/umbenennen', { name: 'New Acid' })).code, 200);
+  assert.deepEqual([urteile.roh('nutzer:rb338/new-acid')?.urteil, urteile.roh('nutzer:rb338/new-acid')?.notiz], ['verwerfen', 'noisy']);
+  assert.equal(urteile.roh('nutzer:rb338/old-acid'), null, 'no orphan stays under the old id');
+});
+
 test('device catalogue for the page', async (t) => {
   const s = await stapel(t);
   const g = (await hole(s.url, '/presets/geraete')).j;
-  assert.deepEqual(g.map((x) => x.id), ['eq', 'komp', 'hall', 'saett', 'rb338', 'baukasten', 'gate', 'utility', 'multiband', 'kanal-limiter']);
+  assert.deepEqual(g.map((x) => x.id), ['eq', 'komp', 'hall', 'saett', 'rb338', 'baukasten', 'surge', 'gate', 'utility', 'multiband', 'kanal-limiter']);
   assert.deepEqual(g.find((x) => x.id === 'komp').parameter[0], { name: 'thresh', titel: 'Threshold', def: { art: 'zahl', min: -60, max: 0, einheit: 'dB' } });
 });
 

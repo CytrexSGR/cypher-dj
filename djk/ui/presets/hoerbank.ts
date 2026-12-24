@@ -1,6 +1,7 @@
 // Hoerbank: the listening bench. The server owns one queue of presets (set by ids, by a search filter or "unheard only"), plays the current one
 // as a looping genre phrase on the chosen output, renders the next ones ahead of time and stores the verdicts (hoerbank_urteile.ts).
 // Everything the page does goes through this class, so the page, the HTTP routes and the hand tool see the same state.
+// An effect preset plays as one of two sides of its preview (effect_preview.ts): through the effect, or dry; dry() switches the running loop.
 //
 // Rendering is serialised here (one job at a time, by priority: the current preset, then the following ones, then the previous one) on a
 // preview service of its own, so a click in the library never replaces a Hoerbank render and the reverse (the library service keeps only one
@@ -10,9 +11,11 @@ import { VorhoerFehler } from '../prelisten.ts';
 import type { Ausgang, AusgangName } from '../hoerbank_output.ts';
 import { PresetFehler, type Filter, type Herkunft } from './model.ts';
 import type { EntwurfLager } from './hoerbank_entwuerfe.ts';
+import type { OutputMemory } from './bench_output.ts';
 import type { PresetSpeicher } from './store.ts';
 import { PresetVorhoerFehler, type VorhoerErgebnis } from './prelisten.ts';
-import { klangHash, istUrteil, type HoerbankUrteile, type Urteil, type UrteilEintrag } from './hoerbank_urteile.ts';
+import { regionOf } from './effect_preview.ts';
+import { klangHash, istUrteil, type HoerbankUrteile, type Urteil } from './hoerbank_urteile.ts';
 
 export class HoerbankFehler extends Error {
   readonly code: number; readonly grund: string; readonly text: string;
@@ -20,8 +23,8 @@ export class HoerbankFehler extends Error {
 }
 export const HOERBANK_TEXTE: Readonly<Record<string, string>> = {
   master_belegt: 'the studio master is carrying a live set: switch to headphones or stop the set first',
-  kein_ausgang: 'no output is available: connect headphones, or start the studio through djk-start for the speakers',
-  kein_kopfhoerer: 'no headphones are connected to the preview output; connect them and try again',
+  kein_ausgang: 'no output is available: for headphones choose them under SETTINGS, Audio, Headphones, then restart the studio; the speakers need a studio started through djk-start',
+  kein_kopfhoerer: 'no headphones are connected; choose them under SETTINGS, Audio, Headphones, then restart the studio',
   kein_lautsprecher: 'this studio has no master output known to the listening bench (it was not started by djk-start)',
   ausgang_unbekannt: 'output must be kopfhoerer or lautsprecher',
   keine_sitzung: 'the listening bench is not running: start it first',
@@ -29,12 +32,15 @@ export const HOERBANK_TEXTE: Readonly<Record<string, string>> = {
   ids_ungueltig: 'ids must be a list of preset ids <werk|nutzer|entwurf>:<device>/<slug>',
   urteil_ungueltig: 'urteil must be behalten, ueberarbeiten or verwerfen',
   preset_gewechselt: 'the bench moved to another preset meanwhile: the verdict was not stored, rate the one that is showing now',
+  preset_geaendert: 'this preset changed since you heard it: the verdict was not stored, listen to the new sound and rate that',
   index_ungueltig: 'index is outside the queue',
+  no_effect: 'this preset has no dry side: dry and wet exist for effects only',
 };
 
 export interface BankRenderer {
   vorhoer(id: string, opt: { bank: boolean }): Promise<VorhoerErgebnis>;
   pruefe(id: string): void;
+  audible?(device: string): boolean;     // false: no preset of this device can be heard on its own, so a queue leaves them out
 }
 export interface HoerbankOptionen {
   speicher: PresetSpeicher; urteile: HoerbankUrteile; renderer: BankRenderer;
@@ -43,12 +49,13 @@ export interface HoerbankOptionen {
   klingt: () => boolean;                 // the master carries a live set (musikKlingt of the wirt)
   voraus?: number;                       // previews rendered ahead of the current one (default 3)
   wache_ms?: number;                     // how often a running speaker preview checks for a live set (default 500)
+  memory?: OutputMemory;                 // the output chosen last (bench_output.ts); absent = every session starts automatic
   log?: (z: Record<string, unknown>) => void;
 }
 export interface StartAuftrag { ids?: string[]; filter?: Filter; nur_ungehoert?: boolean; ausgang?: string }
 
 interface Posten { id: string; herkunft: Herkunft | 'entwurf'; geraet: string; slug: string }
-type Fertig = { ok: VorhoerErgebnis } | { fehler: string };
+type Fertig = ({ ok: VorhoerErgebnis } | { fehler: string }) & { klang: string | null };   // klang: the sound this render was made of
 const WARTESCHLANGE_VOR = 3, WARTESCHLANGE_FENSTER = 15;   // places listed before the current one, and in all
 const ID = /^(werk|nutzer|entwurf):([a-z0-9-]+)\/(.+)$/;
 const postenVon = (id: string): Posten | null => { const m = ID.exec(id); return m ? { id, herkunft: m[1] as Posten['herkunft'], geraet: m[2], slug: m[3] } : null; };
@@ -60,16 +67,19 @@ export class Hoerbank {
   private aktiv = false;
   private wunsch = false;                         // the listener wants sound (start, play); stop sets it false
   private spielt = false;
-  private gewaehlt: AusgangName | null = null;   // null: automatic (headphones when connected, else speakers)
+  private gewaehlt: AusgangName | null = null;   // chosen in this session; null: automatic (see automatic())
   private auf: AusgangName | null = null;         // the output that carries the current preview
   private grund: string | null = null;            // why nothing plays although it is wanted (master_belegt, kein_ausgang, ...)
   private uebersprungen: { id: string; grund: string }[] = [];
   private fertigeListe = false;
   private nr = 0;                                 // newest play request; an older one that returns late does nothing
   private fertig = new Map<string, Fertig>();
-  private warten = new Map<string, ((f: Fertig) => void)[]>();
+  private warten = new Map<string, ((f: Fertig | null) => void)[]>();   // null: a newer request took over
   private rendert: string | null = null;
   private wache: NodeJS.Timeout | null = null;
+  private dryId: string | null = null;            // the effect preset the listener hears dry; any other preset starts through its effect
+  private playingId: string | null = null;        // the preset whose preview the output carries (the old one keeps looping while the next renders)
+  private gehoert = new Map<string, string | null>();   // preset id -> the sound it was last heard with: a verdict counts only for that one
 
   constructor(o: HoerbankOptionen) { this.o = o; }
 
@@ -86,10 +96,9 @@ export class Hoerbank {
   private klang(p: Posten): string | null {
     try { return klangHash(this.lies(p)); } catch { return null; }
   }
-  private aktuellesUrteil(p: Posten): UrteilEintrag | null { const k = this.klang(p); return k === null ? null : this.o.urteile.aktuell(p.id, k); }
 
   /** The ids a start would queue, in list order. Unknown ids are returned apart, never silently dropped. */
-  private auswahl(a: StartAuftrag): { postenListe: Posten[]; unbekannt: string[] } {
+  private auswahl(a: StartAuftrag): { postenListe: Posten[]; unbekannt: string[]; rated: number; silent: number } {
     let ids: string[];
     if (a.ids !== undefined) {
       if (!Array.isArray(a.ids) || a.ids.some((x) => typeof x !== 'string' || postenVon(x) === null)) throw new HoerbankFehler(400, 'ids_ungueltig', HOERBANK_TEXTE.ids_ungueltig);
@@ -99,25 +108,30 @@ export class Hoerbank {
       ids = this.o.speicher.liste(a.filter ?? {}).filter((e) => e.fehler === undefined).map((e) => `${e.herkunft}:${e.geraet}/${e.slug}`);
     }
     const postenListe: Posten[] = [], unbekannt: string[] = [];
+    let rated = 0, silent = 0;
     for (const id of ids) {
       const p = postenVon(id) as Posten;
       const k = this.klang(p);
       if (k === null) { unbekannt.push(id); continue; }
-      if (a.nur_ungehoert === true && this.o.urteile.aktuell(id, k) !== null) continue;
+      if (a.nur_ungehoert === true && this.o.urteile.aktuell(id, k) !== null) { rated++; continue; }
+      if (this.o.renderer.audible?.(p.geraet) === false) { silent++; continue; }
       postenListe.push(p);
     }
-    return { postenListe, unbekannt };
+    return { postenListe, unbekannt, rated, silent };
   }
 
   async start(a: StartAuftrag): Promise<Record<string, unknown>> {
     const ziel = this.waehleAusgangsname(a.ausgang);   // validates the name and the guard before anything changes
-    const { postenListe, unbekannt } = this.auswahl(a);
-    if (postenListe.length === 0) throw new HoerbankFehler(404, 'leere_liste', HOERBANK_TEXTE.leere_liste);
+    const { postenListe, unbekannt, rated, silent } = this.auswahl(a);
+    if (postenListe.length === 0) {
+      const why = [rated ? 'nothing new to hear: every sound of this list has your verdict' : '', silent ? `${silent} of this list cannot be heard on their own (Cypher Hall)` : ''].filter(Boolean).join('; ');
+      throw new HoerbankFehler(404, 'leere_liste', why || HOERBANK_TEXTE.leere_liste);
+    }
     await this.stoppeAusgaenge();
-    this.nr++;
+    this.ueberhole();
     this.liste = postenListe; this.index = 0; this.aktiv = true; this.fertigeListe = false;
     this.uebersprungen = unbekannt.map((id) => ({ id, grund: 'preset_unbekannt' }));
-    this.fertig.clear(); this.warten.clear(); this.grund = null;
+    this.fertig.clear(); this.gehoert.clear(); this.grund = null; this.dryId = null;
     this.gewaehlt = ziel.explizit ? ziel.name : null;
     this.wunsch = true;
     this.log({ aktion: 'start', anzahl: postenListe.length, ausgang: this.gewaehlt ?? 'auto' });
@@ -138,11 +152,15 @@ export class Hoerbank {
   private ausgang(n: AusgangName): Ausgang { return (n === 'kopfhoerer' ? this.o.kopfhoerer : this.o.lautsprecher) as Ausgang; }
   private async kopfhoererDa(): Promise<boolean> { try { return (await this.o.kopfhoerer.stand()).kopfhoerer; } catch { return false; } }
 
-  /** The output a preview goes to now: the chosen one, else headphones when connected, else speakers. */
-  private async ermittle(): Promise<AusgangName | null> {
-    if (this.gewaehlt) return this.gewaehlt;
-    if (await this.kopfhoererDa()) return 'kopfhoerer';
-    return this.o.lautsprecher ? 'lautsprecher' : null;
+  /** The output a preview goes to now: the chosen one, else the automatic one. */
+  private async ermittle(): Promise<AusgangName | null> { return this.gewaehlt ?? this.automatic(await this.kopfhoererDa()); }
+
+  /** Without a choice in this session: the speakers when they were chosen last (unless a live set runs through them and headphones are there), else
+   *  headphones when connected, else speakers. "Connected" only means that the interface has a cue pair, not that somebody wears headphones. */
+  private automatic(headphones: boolean): AusgangName | null {
+    const speakers = this.o.lautsprecher !== null;
+    if (speakers && this.o.memory?.read() === 'lautsprecher' && !(headphones && this.o.klingt())) return 'lautsprecher';
+    return headphones ? 'kopfhoerer' : speakers ? 'lautsprecher' : null;
   }
 
   private async stoppeAusgaenge(): Promise<void> {
@@ -162,7 +180,7 @@ export class Hoerbank {
   private async pruefeMaster(): Promise<void> {
     if (this.auf !== 'lautsprecher' || !this.spielt) return;
     if (!this.o.klingt()) return;
-    this.nr++;
+    this.ueberhole();
     this.grund = 'master_belegt'; this.wunsch = false;
     await this.stoppeAusgaenge();
     this.log({ aktion: 'stopp', grund: 'master_belegt' });
@@ -170,8 +188,22 @@ export class Hoerbank {
 
   // ---- rendering -----------------------------------------------------------------------------------------------------------------
 
+  // the render of a preset, unless its sound changed since (overwritten while the bench is open)
+  private gerendert(p: Posten, klang: string | null = this.klang(p)): Fertig | undefined {
+    const f = this.fertig.get(p.id);
+    return f !== undefined && f.klang === klang ? f : undefined;
+  }
+
+  // Every new request (and a stop or end) takes over: whoever still waits for a render is answered now. The page holds no more than a few open
+  // requests, so none may stay unanswered.
+  private ueberhole(): number {
+    for (const liste of this.warten.values()) for (const w of liste) w(null);
+    this.warten.clear();
+    return ++this.nr;
+  }
+
   // what to render next: the current preset, the following ones, then the previous one; skips what is done or already refused
-  private naechsterRender(): string | null {
+  private naechsterRender(): Posten | null {
     if (!this.aktiv) return null;
     const voraus = this.o.voraus ?? 3;
     const kandidaten: number[] = [];
@@ -179,21 +211,25 @@ export class Hoerbank {
     kandidaten.push(this.index - 1);
     for (const i of kandidaten) {
       const p = this.liste[i];
-      if (p && !this.fertig.has(p.id)) return p.id;
+      if (p && !this.gerendert(p)) return p;
     }
     return null;
   }
 
   private pumpe(): void {
     if (this.rendert !== null) return;
-    const id = this.naechsterRender();
-    if (id === null) return;
+    const p = this.naechsterRender();
+    if (p === null) return;
+    const id = p.id, klang = this.klang(p);
     this.rendert = id;
-    const erledigt = (f: Fertig): void => {
-      this.fertig.set(id, f);
+    const erledigt = (r: { ok: VorhoerErgebnis } | { fehler: string }): void => {
+      const f: Fertig = { ...r, klang };
       this.rendert = null;
-      for (const w of this.warten.get(id) ?? []) w(f);
-      this.warten.delete(id);
+      if (this.klang(p) === klang) {   // overwritten while it rendered: those waiting get the render that follows, never the old sound
+        this.fertig.set(id, f);
+        for (const w of this.warten.get(id) ?? []) w(f);
+        this.warten.delete(id);
+      }
       this.pumpe();
     };
     try { this.o.renderer.pruefe(id); } catch (e) { return erledigt({ fehler: e instanceof PresetVorhoerFehler ? e.grund : 'preset_unlesbar' }); }
@@ -204,10 +240,10 @@ export class Hoerbank {
     });
   }
 
-  private bereit(id: string): Promise<Fertig> {
-    const f = this.fertig.get(id);
+  private bereit(p: Posten): Promise<Fertig | null> {
+    const f = this.gerendert(p);
     if (f) return Promise.resolve(f);
-    return new Promise((ok) => { const w = this.warten.get(id) ?? []; w.push(ok); this.warten.set(id, w); this.pumpe(); });
+    return new Promise((ok) => { const w = this.warten.get(p.id) ?? []; w.push(ok); this.warten.set(p.id, w); this.pumpe(); });
   }
 
   // ---- playing -------------------------------------------------------------------------------------------------------------------
@@ -216,11 +252,12 @@ export class Hoerbank {
 
   /** Plays the current preset (skipping those that cannot be rendered). Never throws for a refusal of the output: the reason goes into the state. */
   private async spieleAktuell(): Promise<void> {
-    const nr = ++this.nr;
+    const nr = this.ueberhole();
     this.pumpe();
     if (!this.wunsch) { await this.stoppeAusgaenge(); return; }
     for (;;) {
       const p = this.aktuellPosten();
+      if (p && p.id !== this.dryId) this.dryId = null;
       if (!p) { await this.stoppeAusgaenge(); return; }
       const ziel = await this.ermittle();
       if (nr !== this.nr) return;
@@ -228,8 +265,8 @@ export class Hoerbank {
       if (ziel === 'lautsprecher' && this.o.klingt()) { this.grund = 'master_belegt'; this.wunsch = false; await this.stoppeAusgaenge(); this.log({ aktion: 'verweigert', grund: 'master_belegt' }); return; }
       const aus = this.ausgang(ziel);
       const klick = aus.neuerKlick();
-      const f = await this.bereit(p.id);
-      if (nr !== this.nr) return;
+      const f = await this.bereit(p);
+      if (f === null || nr !== this.nr) return;
       if ('fehler' in f) {
         this.uebersprungen.push({ id: p.id, grund: f.fehler });
         if (this.index >= this.liste.length - 1) { this.index = this.liste.length; this.fertigeListe = true; this.aktiv = true; await this.stoppeAusgaenge(); return; }
@@ -239,11 +276,14 @@ export class Hoerbank {
       // the other output falls silent first: one preview at a time
       const andere: AusgangName = ziel === 'kopfhoerer' ? 'lautsprecher' : 'kopfhoerer';
       try { this.o.lautsprecher && this.ausgang(andere).stoppe(); } catch { /* not started */ }
-      const e: Element = { pfad: f.ok.datei, typ: 'loop', sha: f.ok.schluessel, bpm: f.ok.bpm ?? null };
+      const fx = f.ok.effect, dry = this.dryId === p.id;
+      const e: Element = { pfad: f.ok.datei, typ: 'loop', sha: f.ok.schluessel, bpm: f.ok.bpm ?? null, ...(fx ? { section: regionOf(fx, dry) } : {}) };
       try {
         await aus.spiele(e, klick);
+        this.gehoert.set(p.id, f.klang);
         if (nr !== this.nr) return;
-        this.auf = ziel; this.spielt = true; this.grund = null;
+        this.auf = ziel; this.spielt = true; this.grund = null; this.playingId = p.id;
+        if (fx && dry !== (this.dryId === p.id)) aus.switchSection(regionOf(fx, this.dryId === p.id));   // the side was switched while this one loaded
         if (ziel === 'lautsprecher') this.startWache(); else this.stopWache();
       } catch (x) {
         if (x instanceof VorhoerFehler && x.fehler === 'ueberholt') return;
@@ -265,12 +305,28 @@ export class Hoerbank {
   }
   async stopp(): Promise<Record<string, unknown>> {
     this.verlangeSitzung();
-    this.nr++; this.wunsch = false;
+    this.ueberhole(); this.wunsch = false;
     await this.stoppeAusgaenge();
     return this.stand();
   }
   /** Space: play when silent, stop when playing. */
   async umschalten(): Promise<Record<string, unknown>> { return this.spielt ? this.stopp() : this.spiele(); }
+
+  /** Effects only: hear the current preset dry or through the effect (no argument: the other side). A running loop switches in place, at the same
+   *  spot and level; while the preview is still rendering nothing happens. */
+  async dry(dry?: boolean): Promise<Record<string, unknown>> {
+    this.verlangeSitzung();
+    const p = this.aktuellPosten();
+    if (!p) throw new HoerbankFehler(409, 'leere_liste', 'there is no current preset: the end of the queue is reached');
+    const f = this.gerendert(p);
+    if (!f) return this.stand();
+    const fx = 'ok' in f ? f.ok.effect : undefined;
+    if (!fx) throw new HoerbankFehler(409, 'no_effect', HOERBANK_TEXTE.no_effect);
+    const next = dry ?? this.dryId !== p.id;
+    this.dryId = next ? p.id : null;
+    if (this.spielt && this.auf && this.playingId === p.id) this.ausgang(this.auf).switchSection(regionOf(fx, next));
+    return this.stand();
+  }
 
   async gehe(index: number, spielen?: boolean): Promise<Record<string, unknown>> {
     this.verlangeSitzung();
@@ -283,7 +339,7 @@ export class Hoerbank {
   }
   async weiter(): Promise<Record<string, unknown>> {
     this.verlangeSitzung();
-    if (this.index >= this.liste.length - 1) { this.nr++; this.index = this.liste.length; this.fertigeListe = true; await this.stoppeAusgaenge(); return this.stand(); }
+    if (this.index >= this.liste.length - 1) { this.ueberhole(); this.index = this.liste.length; this.fertigeListe = true; await this.stoppeAusgaenge(); return this.stand(); }
     return this.gehe(this.index + 1);
   }
   async zurueck(): Promise<Record<string, unknown>> {
@@ -295,6 +351,7 @@ export class Hoerbank {
     this.verlangeSitzung();
     const z = this.waehleAusgangsname(name);
     this.gewaehlt = z.explizit ? z.name : null;
+    try { this.o.memory?.write(this.gewaehlt); } catch (e) { this.log({ aktion: 'output_not_remembered', grund: (e as Error).message }); }
     this.grund = null;
     this.wunsch = true;   // choosing an output is a wish to hear the preview there
     await this.stoppeAusgaenge();
@@ -311,6 +368,12 @@ export class Hoerbank {
     if (id !== undefined && id !== p.id) throw new HoerbankFehler(409, 'preset_gewechselt', HOERBANK_TEXTE.preset_gewechselt);   // the page rated a card that is already one key behind
     const k = this.klang(p);
     if (k === null) throw new HoerbankFehler(404, 'preset_unbekannt', 'the preset is gone');
+    const gehoert = this.gehoert.get(p.id);
+    if (gehoert !== undefined && gehoert !== k) {   // overwritten since it was heard: play the new sound instead of rating it unheard
+      this.wunsch = true; this.grund = null;
+      await this.spieleAktuell();
+      throw new HoerbankFehler(409, 'preset_geaendert', HOERBANK_TEXTE.preset_geaendert);
+    }
     this.o.urteile.setze(p.id, k, urteil as Urteil, notiz);
     this.log({ aktion: 'urteil', id: p.id, urteil, notiz: notiz !== '' });
     this.wunsch = true; this.grund = null;
@@ -326,18 +389,21 @@ export class Hoerbank {
     const lager = this.o.entwuerfe;
     if (!lager) return null;
     const g = lager.speicher.lies('nutzer', p.geraet, p.slug);
-    const eingabe = { geraet: g.geraet, graph: g.graph, werte: g.werte, stifte: g.stifte, modulation: g.modulation, beschreibung: g.beschreibung, tags: g.tags, notiz: g.notiz };
+    const eingabe = { geraet: g.geraet, graph: g.graph, werte: g.werte, stifte: g.stifte, modulation: g.modulation, zustand: g.zustand, beschreibung: g.beschreibung, tags: g.tags, notiz: g.notiz };
+    const daten = g.zustand ? lager.speicher.zustandVon('nutzer', g) : undefined;   // D30: the state that was heard moves with the preset
     let r: ReturnType<PresetSpeicher['speichere']> | null = null;
     for (let i = 1; r === null; i++) {
-      try { r = this.o.speicher.speichere({ ...eingabe, name: i === 1 ? g.name : `${g.name} ${i}` }, { quelle: 'cypher' }); }
+      try { r = this.o.speicher.speichere({ ...eingabe, name: i === 1 ? g.name : `${g.name} ${i}` }, { quelle: 'cypher', daten }); }
       catch (e) { if (!(e instanceof PresetFehler) || e.fehler !== 'name_vergeben' || i >= 50) throw e; }
     }
     const nach = `nutzer:${p.geraet}/${r.slug}`;
     this.o.urteile.setze(nach, klang, 'behalten', notiz);
-    try { lager.speicher.loesche(p.geraet, p.slug, 'cypher'); } catch { /* the draft file is gone already */ }
+    // moved by the listener's own verdict, so the author mark of the file does not matter; a draft that stayed would be offered again
+    try { lager.speicher.loesche(p.geraet, p.slug); } catch (e) { this.log({ aktion: 'draft_not_removed', id: p.id, grund: (e as Error).message }); }
     this.o.urteile.loesche(p.id);
     const f = this.fertig.get(p.id);
     if (f) { this.fertig.set(nach, f); this.fertig.delete(p.id); }
+    this.gehoert.set(nach, klang); this.gehoert.delete(p.id);
     const i = this.liste.findIndex((x) => x.id === p.id);
     if (i >= 0) this.liste[i] = { id: nach, herkunft: 'nutzer', geraet: p.geraet, slug: r.slug };
     this.log({ aktion: 'befoerdert', von: p.id, nach });
@@ -369,7 +435,7 @@ export class Hoerbank {
     return this.stand();
   }
   private async weiterNachUrteil(): Promise<Record<string, unknown>> {
-    if (this.index >= this.liste.length - 1) { this.nr++; this.index = this.liste.length; this.fertigeListe = true; await this.stoppeAusgaenge(); return this.stand(); }
+    if (this.index >= this.liste.length - 1) { this.ueberhole(); this.index = this.liste.length; this.fertigeListe = true; await this.stoppeAusgaenge(); return this.stand(); }
     this.index++; this.fertigeListe = false;
     await this.spieleAktuell();
     return this.stand();
@@ -388,7 +454,7 @@ export class Hoerbank {
   }
 
   async ende(): Promise<Record<string, unknown>> {
-    this.nr++; this.aktiv = false; this.wunsch = false; this.liste = []; this.index = 0; this.fertig.clear(); this.warten.clear(); this.fertigeListe = false;
+    this.ueberhole(); this.aktiv = false; this.wunsch = false; this.liste = []; this.index = 0; this.fertig.clear(); this.gehoert.clear(); this.fertigeListe = false;
     await this.stoppeAusgaenge();
     try { await this.o.kopfhoerer.ende(); } catch { /* not started */ }
     return this.stand();
@@ -403,28 +469,33 @@ export class Hoerbank {
     const kopfhoerer = await this.kopfhoererDa();
     if (this.auf === 'kopfhoerer' && this.spielt && !kopfhoerer) { this.spielt = false; this.auf = null; this.wunsch = false; this.grund = 'kein_kopfhoerer'; }   // the previewer stopped itself when the headphones went
     const lautsprecher = this.o.lautsprecher !== null;
-    const vorgabe: AusgangName | null = kopfhoerer ? 'kopfhoerer' : lautsprecher ? 'lautsprecher' : null;
-    const basis = { aktiv: this.aktiv, spielt: this.spielt, ausgang: this.auf ?? this.gewaehlt ?? vorgabe, ausgang_gewaehlt: this.gewaehlt, kopfhoerer_da: kopfhoerer, lautsprecher_da: lautsprecher,
+    const basis = { aktiv: this.aktiv, spielt: this.spielt, ausgang: this.auf ?? this.gewaehlt ?? this.automatic(kopfhoerer), ausgang_gewaehlt: this.gewaehlt, kopfhoerer_da: kopfhoerer, lautsprecher_da: lautsprecher,
       master_belegt: lautsprecher ? this.o.klingt() : false, grund: this.grund };
     if (!this.aktiv) return basis;
     const p = this.aktuellPosten();
     let bewertet = 0;
     const zaehl: Record<string, number> = { behalten: 0, ueberarbeiten: 0, verwerfen: 0 };
     const urteilVon: (string | null)[] = [];   // the verdict of each place (null: none or an old one), in queue order
-    for (const x of this.liste) { const u = this.aktuellesUrteil(x); urteilVon.push(u ? u.urteil : null); if (u) { bewertet++; zaehl[u.urteil]++; } }
+    let vorrat = 0;   // rendered previews ahead of the current place
+    for (const [i, x] of this.liste.entries()) {
+      const k = this.klang(x), u = k === null ? null : this.o.urteile.aktuell(x.id, k);
+      urteilVon.push(u ? u.urteil : null); if (u) { bewertet++; zaehl[u.urteil]++; }
+      const f = i > this.index ? this.gerendert(x, k) : undefined;
+      if (f && 'ok' in f) vorrat++;
+    }
     let aktuell: Record<string, unknown> | null = null;
     if (p) {
       try {
         const g = this.lies(p);
         const b = g.beschreibung, k = klangHash(g);
         const u = this.o.urteile.roh(p.id);
-        const f = this.fertig.get(p.id);
+        const f = this.gerendert(p, k);
         aktuell = { id: p.id, name: g.name, geraet: p.geraet, herkunft: p.herkunft, art: b.art, unterart: b.unterart, genre: [...b.genre], charakter: [...b.charakter], text: b.text,
           urteil: u === null ? null : { urteil: u.urteil, notiz: u.notiz, wann: u.wann, aktuell: u.klang_hash === k },
-          bereit: f !== undefined && 'ok' in f, ...(f && 'ok' in f ? { bpm: f.ok.bpm ?? null, takte: f.ok.takte ?? null, phrase_genre: f.ok.genre ?? null, lufs_i: f.ok.lufs_i ?? null, true_peak_dbtp: f.ok.true_peak_dbtp ?? null } : {}) };
+          bereit: f !== undefined && 'ok' in f, ...(f && 'ok' in f ? { bpm: f.ok.bpm ?? null, takte: f.ok.takte ?? null, phrase_genre: f.ok.genre ?? null, lufs_i: f.ok.lufs_i ?? null, true_peak_dbtp: f.ok.true_peak_dbtp ?? null } : {}),
+          ...(f && 'ok' in f && f.ok.effect ? { effect: { dry: this.dryId === p.id, material: f.ok.effect.title, vs_dry_lu: f.ok.effect.vs_dry_lu, vs_dry_peak_db: f.ok.effect.vs_dry_peak_db } } : {}) };
       } catch { aktuell = { id: p.id, name: p.slug, fehler: 'preset_unlesbar' }; }
     }
-    const vorrat = this.liste.filter((x, i) => i > this.index && this.fertig.get(x.id) && 'ok' in (this.fertig.get(x.id) as Fertig)).length;
     // a window of the queue around the current place for the page's jump list (a click sends `gehe`): a few places before, the rest ahead
     const von = Math.max(0, Math.min(this.index, this.liste.length - 1) - WARTESCHLANGE_VOR), bis = Math.min(this.liste.length, von + WARTESCHLANGE_FENSTER);
     const warteschlange = this.liste.slice(von, bis).map((x, i) => ({ index: von + i, id: x.id, name: x.slug, urteil: urteilVon[von + i] }));

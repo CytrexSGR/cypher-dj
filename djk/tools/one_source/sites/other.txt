@@ -1,0 +1,144 @@
+# one-source fence, site lines of area other (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB site TAB <exact code text, comments blanked, whitespace collapsed> TAB <tag>; written by hand from the survey rows (plan D3).
+# A site whose text is gone fails (GONE): remove the line in the same commit (--prune --area other), or re-add it with the new text.
+djk/config/controller/apc20.json	site	"kanal": 3, "nr": 53}, "ziel": "deck/3/play"	phase3:controller-maps
+djk/config/controller/apc20.json	site	"kanal": 4, "nr": 53}, "ziel": "deck/4/play"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"name": "deck1_loop", "nachricht": {"typ": "note", "kanal": 1, "nr": 57}	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"name": "deck2_loop", "nachricht": {"typ": "note", "kanal": 2, "nr": 57}	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"name": "deck3_loop", "nachricht": {"typ": "note", "kanal": 3, "nr": 57}	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"name": "deck4_loop", "nachricht": {"typ": "note", "kanal": 4, "nr": 57}	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "cc", "kanal": 1, "nr": 7}, "ziel": "deck/1/fader"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "cc", "kanal": 2, "nr": 7}, "ziel": "deck/2/fader"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "cc", "kanal": 3, "nr": 7}, "ziel": "pad/1/fader"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "cc", "kanal": 4, "nr": 7}, "ziel": "pad/2/fader"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 1, "nr": 49}, "ziel": "deck/1/pfl"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 1, "nr": 50}, "ziel": "deck/1/kill/tief"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 1, "nr": 53}, "ziel": "deck/1/play"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 1, "nr": 54}, "ziel": "deck/1/cue"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 1, "nr": 55}, "ziel": "deck/1/hotcue/1"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 1, "nr": 56}, "ziel": "deck/1/hotcue/2"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 1, "nr": 57}, "ziel": "deck/1/loop"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 2, "nr": 49}, "ziel": "deck/2/pfl"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 2, "nr": 50}, "ziel": "deck/2/kill/tief"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 2, "nr": 53}, "ziel": "deck/2/play"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 2, "nr": 54}, "ziel": "deck/2/cue"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 2, "nr": 55}, "ziel": "deck/2/hotcue/1"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 2, "nr": 56}, "ziel": "deck/2/hotcue/2"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 2, "nr": 57}, "ziel": "deck/2/loop"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 3, "nr": 49}, "ziel": "pad/1/pfl"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 3, "nr": 50}, "ziel": "pad/1/kill/tief"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 3, "nr": 54}, "ziel": "deck/3/cue"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 3, "nr": 55}, "ziel": "deck/3/hotcue/1"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 3, "nr": 56}, "ziel": "deck/3/hotcue/2"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 3, "nr": 57}, "ziel": "deck/3/loop"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 4, "nr": 49}, "ziel": "pad/2/pfl"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 4, "nr": 50}, "ziel": "pad/2/kill/tief"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 4, "nr": 54}, "ziel": "deck/4/cue"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 4, "nr": 55}, "ziel": "deck/4/hotcue/1"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 4, "nr": 56}, "ziel": "deck/4/hotcue/2"	phase3:controller-maps
+djk/config/controller/apc20.json	site	{"typ": "note", "kanal": 4, "nr": 57}, "ziel": "deck/4/loop"	phase3:controller-maps
+djk/config/controller/lernen-lpd8-remix.json	site	"quelle_port":"midi_ein_1"	phase3:controller-maps
+djk/config/controller/lernen-lpd8-remix.json	site	"ziel": "fx/3/bk/1"	phase3:controller-maps
+djk/config/controller/pult.json	site	"kanal": 13, "nr": 10}, "ziel": "deck/1/play"	phase3:controller-maps
+djk/config/controller/pult.json	site	"kanal": 13, "nr": 11}, "ziel": "deck/1/cue"	phase3:controller-maps
+djk/config/controller/pult.json	site	"kanal": 13, "nr": 24}, "ziel": "deck/1/stem/drums"	phase3:controller-maps
+djk/config/controller/pult.json	site	"kanal": 13, "nr": 62}, "ziel": "deck/1/play"	phase3:controller-maps
+djk/config/controller/pult.json	site	"kanal": 14, "nr": 10}, "ziel": "deck/2/play"	phase3:controller-maps
+djk/config/controller/pult.json	site	"kanal": 14, "nr": 11}, "ziel": "deck/2/cue"	phase3:controller-maps
+djk/config/controller/pult.json	site	"kanal": 14, "nr": 62}, "ziel": "deck/2/play"	phase3:controller-maps
+djk/config/controller/pult.json	site	"kanal": 14, "nr": 24}, "ziel": "deck/2/stem/drums"	phase3:controller-maps
+djk/config/controller/pult.json	site	"kanal": 3, "nr": 53}, "ziel": "deck/3/play"	phase3:controller-maps
+djk/config/controller/pult.json	site	"kanal": 4, "nr": 53}, "ziel": "deck/4/play"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"name": "deck1_loop", "nachricht": {"typ": "note", "kanal": 1, "nr": 57}	phase3:controller-maps
+djk/config/controller/pult.json	site	{"name": "deck2_loop", "nachricht": {"typ": "note", "kanal": 2, "nr": 57}	phase3:controller-maps
+djk/config/controller/pult.json	site	{"name": "deck3_loop", "nachricht": {"typ": "note", "kanal": 3, "nr": 57}	phase3:controller-maps
+djk/config/controller/pult.json	site	{"name": "deck4_loop", "nachricht": {"typ": "note", "kanal": 4, "nr": 57}	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 1, "nr": 7}, "ziel": "deck/1/fader"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 10, "nr": 1}, "ziel": "deck/2/trim"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 10, "nr": 2}, "ziel": "deck/2/eq/hoch"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 10, "nr": 3}, "ziel": "deck/2/eq/mitte"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 10, "nr": 4}, "ziel": "deck/2/eq/tief"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 10, "nr": 5}, "ziel": "deck/2/filter"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 10, "nr": 7}, "ziel": "deck/2/fader"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 11, "nr": 1}, "ziel": "pad/1/trim"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 11, "nr": 2}, "ziel": "pad/1/eq/hoch"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 11, "nr": 3}, "ziel": "pad/1/eq/mitte"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 11, "nr": 4}, "ziel": "pad/1/eq/tief"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 11, "nr": 5}, "ziel": "pad/1/filter"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 11, "nr": 7}, "ziel": "pad/1/fader"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 12, "nr": 1}, "ziel": "pad/2/trim"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 12, "nr": 2}, "ziel": "pad/2/eq/hoch"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 12, "nr": 3}, "ziel": "pad/2/eq/mitte"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 12, "nr": 4}, "ziel": "pad/2/eq/tief"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 12, "nr": 5}, "ziel": "pad/2/filter"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 12, "nr": 7}, "ziel": "pad/2/fader"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 13, "nr": 25}, "ziel": "deck/1/stem/bass"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 13, "nr": 26}, "ziel": "deck/1/stem/other"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 13, "nr": 27}, "ziel": "deck/1/stem/vocals"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 14, "nr": 22}, "ziel": "fx/2/rueckweg"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 14, "nr": 25}, "ziel": "deck/2/stem/bass"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 14, "nr": 26}, "ziel": "deck/2/stem/other"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 14, "nr": 27}, "ziel": "deck/2/stem/vocals"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 2, "nr": 7}, "ziel": "deck/2/fader"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 3, "nr": 7}, "ziel": "pad/1/fader"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 4, "nr": 7}, "ziel": "pad/2/fader"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 9, "nr": 1}, "ziel": "deck/1/trim"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 9, "nr": 2}, "ziel": "deck/1/eq/hoch"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 9, "nr": 3}, "ziel": "deck/1/eq/mitte"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 9, "nr": 4}, "ziel": "deck/1/eq/tief"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 9, "nr": 5}, "ziel": "deck/1/filter"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "cc", "kanal": 9, "nr": 7}, "ziel": "deck/1/fader"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 1, "nr": 49}, "ziel": "deck/1/pfl"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 1, "nr": 50}, "ziel": "deck/1/kill/tief"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 1, "nr": 53}, "ziel": "deck/1/play"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 1, "nr": 54}, "ziel": "deck/1/cue"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 10, "nr": 1}, "ziel": "deck/2/pfl"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 11, "nr": 1}, "ziel": "pad/1/pfl"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 12, "nr": 1}, "ziel": "pad/2/pfl"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 2, "nr": 49}, "ziel": "deck/2/pfl"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 2, "nr": 50}, "ziel": "deck/2/kill/tief"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 2, "nr": 53}, "ziel": "deck/2/play"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 2, "nr": 54}, "ziel": "deck/2/cue"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 3, "nr": 49}, "ziel": "pad/1/pfl"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 3, "nr": 50}, "ziel": "pad/1/kill/tief"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 3, "nr": 54}, "ziel": "deck/3/cue"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 4, "nr": 49}, "ziel": "pad/2/pfl"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 4, "nr": 50}, "ziel": "pad/2/kill/tief"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 4, "nr": 54}, "ziel": "deck/4/cue"	phase3:controller-maps
+djk/config/controller/pult.json	site	{"typ": "note", "kanal": 9, "nr": 1}, "ziel": "deck/1/pfl"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"name":"deck1_frist","nachricht":{"typ":"note","kanal":1,"nr":64}	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"name":"deck1_halter_andreas","nachricht":{"typ":"note","kanal":1,"nr":60}	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"name":"deck1_loop","nachricht":{"typ":"note","kanal":1,"nr":65}	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"name":"deck1_roll","nachricht":{"typ":"note","kanal":1,"nr":66}	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"name":"deck2_frist","nachricht":{"typ":"note","kanal":2,"nr":64}	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"name":"deck2_halter_andreas","nachricht":{"typ":"note","kanal":2,"nr":60}	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"name":"deck2_loop","nachricht":{"typ":"note","kanal":2,"nr":65}	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"name":"deck2_roll","nachricht":{"typ":"note","kanal":2,"nr":66}	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"cc","kanal":1,"nr":20},"ziel":"deck/1/eq/tief"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"cc","kanal":1,"nr":21},"ziel":"deck/1/filter"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"cc","kanal":1,"nr":22},"ziel":"deck/1/nudge"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"cc","kanal":1,"nr":23},"ziel":"deck/1/loop_laenge"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"cc","kanal":1,"nr":7},"ziel":"deck/1/fader"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"cc","kanal":2,"nr":20},"ziel":"deck/2/eq/tief"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"cc","kanal":2,"nr":7},"ziel":"deck/2/fader"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":1,"nr":36},"ziel":"deck/1/kill/tief"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":1,"nr":37},"ziel":"deck/1/pfl"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":1,"nr":38},"ziel":"deck/1/fader"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":1,"nr":40},"ziel":"deck/1/hotcue/1"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":1,"nr":41},"ziel":"deck/1/hotcue/2"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":1,"nr":42},"ziel":"deck/1/hotcue/3"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":1,"nr":43},"ziel":"deck/1/hotcue/4"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":1,"nr":44},"ziel":"deck/1/play"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":1,"nr":45},"ziel":"deck/1/cue"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":1,"nr":46},"ziel":"deck/1/loop"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":1,"nr":47},"ziel":"deck/1/tap"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":1,"nr":48},"ziel":"deck/1/laden"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":2,"nr":36},"ziel":"deck/2/kill/tief"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":2,"nr":37},"ziel":"deck/2/pfl"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":2,"nr":40},"ziel":"deck/2/hotcue/1"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":2,"nr":41},"ziel":"deck/2/hotcue/2"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":2,"nr":42},"ziel":"deck/2/hotcue/3"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":2,"nr":43},"ziel":"deck/2/hotcue/4"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":2,"nr":44},"ziel":"deck/2/play"	phase3:controller-maps
+djk/config/controller/softcontroller.json	site	{"typ":"note","kanal":2,"nr":48},"ziel":"deck/2/laden"	phase3:controller-maps
+djk/generator/djk-muster	site	[--strom N: 1 2 3 5 6 7 9 10]	not-a-count:prose

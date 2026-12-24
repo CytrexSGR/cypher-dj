@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { rolleZeileAus, pruefeMaschinenZeile } from '../project/machine_ausrollen.ts';
 import { leseMaschinenText } from '../project/machine_text.ts';
-import { neuesProjekt, pruefeProjekt, MASCHINEN_ZELLEN } from '../project/model.ts';
+import { pruefeProjekt, MASCHINEN_ZELLEN } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { liveAufbau } from './support/live_module.mjs';
 import { maschinenBereich } from '../areas/live/machine.ts';
 import { alsAntwort } from '../areas/proj/area.ts';
@@ -52,19 +53,20 @@ test('n/8 and a:b on different notes of one cell play independently', () => {
   assert.deepEqual(aus.map((t) => t.includes(38)), [true, false, true, false, true, false, true, false]);
 });
 
+// a live container with a hand-built machine beside the loop player (which has group 1 and the tracks 1 to 8); `f` gets the machine's track
 const mut = (f) => {
-  const p = neuesProjekt('m'); p.live = true;
-  p.plaetze = [{ typ: 'maschine', gruppe: 'g1' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
-  p.gruppen = [{ id: 'g1', nr: 1, name: 'MASCHINE 1', farbe: '#8a8f98', fader_db: 0, pan: 0, mute: false, solo: false, gefaltet: false,
-    maschine: { typ: 'rb338', raster: 'takt' } }];
-  p.spuren = [{ id: 's1', nr: 1, name: 'M1.1', farbe: '#336699', art: 'instrument', geraet: { art: 'intern', name: 'rb338', parameter: {} }, fader_db: 0,
-    pan: 0, mute: false, solo: false, clips: [], ausgang: { art: 'gruppe', id: 'g1' }, mzellen: Array.from({ length: MASCHINEN_ZELLEN }, () => null) }];
-  f(p);
+  const p = livePlayer([{ typ: 'maschine', gruppe: 'g2' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }], 'm');
+  p.gruppen.push({ id: 'g2', nr: 2, name: 'MASCHINE 1', farbe: '#8a8f98', fader_db: 0, pan: 0, mute: false, solo: false, gefaltet: false,
+    maschine: { typ: 'rb338', raster: 'takt' } });
+  p.spuren.push({ id: 's9', nr: 9, name: 'M1.1', farbe: '#336699', art: 'instrument', geraet: { art: 'intern', name: 'rb338', parameter: {} }, fader_db: 0,
+    pan: 0, mute: false, solo: false, clips: [], ausgang: { art: 'gruppe', id: 'g2' }, mzellen: Array.from({ length: MASCHINEN_ZELLEN }, () => null) });
+  p.naechste_id = { ...p.naechste_id, spur: 10, gruppe: 3 };
+  f(p.spuren.at(-1));
   const u = pruefeProjekt(JSON.parse(JSON.stringify(p)));
   return 'fehler' in u ? (typeof u.fehler === 'string' ? u.fehler : JSON.stringify(u.fehler)) : null;
 };
-const mitBed = (bed) => mut((p) => {
-  p.spuren[0].mzellen[0] = { id: 'z1', name: 'A01', farbe: 1, art: 'midi', laenge_beats: 4, noten: [note(0, 36, { bed })] };
+const mitBed = (bed) => mut((spur) => {
+  spur.mzellen[0] ={ id: 'z1', name: 'A01', farbe: 1, art: 'midi', laenge_beats: 4, noten: [note(0, 36, { bed })] };
 });
 
 test('model check: 1/8..7/8 are accepted; 0/8, 8/8, 9/8, !3/8, 3/16 and 1/8 with spaces are refused naming the condition', () => {

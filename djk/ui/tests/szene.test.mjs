@@ -90,6 +90,8 @@ test('szene: save, change two patterns, a fader and the Surge patch, laden resto
   assert.deepEqual(stroeme.map((f) => [f.ziel, f.muster]), [['strom:2', 'note("c2")'], ['strom:3', 'note("e3")']]);
   const teil = s.log.find((z) => z.typ === 'an_kern' && z.adresse === '/k/teil' && z.felder?.plan === 'spur:szene-a' && z.felder?.pfad === 'deck/1/fader');
   assert.ok(teil, JSON.stringify(s.log.filter((z) => z.adresse === '/k/teil')));
+  // a value of a scene is a state: a part that reaches the core after the anchor (a slow or busy machine) is made up for, never dropped as zu_spaet
+  assert.deepEqual([...new Set(s.log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/teil' && z.felder?.plan === 'spur:szene-a').map((z) => z.felder.politik))], [1]);
   assert.equal(teil.felder.nach, -10);
   const setze = zeilen.filter((z) => z.befehl === 'setze');
   assert.equal(setze.length, 1, JSON.stringify(zeilen));

@@ -1,5 +1,6 @@
 // Groove machines S2: the command family (build, place, clear, change, cells) and the place type in platz_setzen.
 // takt16 counts 16 bk tracks against MAX_BK_SPUREN (32 since groove machines K5): two fit, a third or any takt16 on top of too many bk tracks is refused.
+import { pultPlaces } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,9 +9,13 @@ import { neuesProjekt, pruefeProjekt, MAX_BK_SPUREN } from '../project/model.ts'
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { Verlauf, aendere, rueckgaengig } from '../project/history.ts';
 import { MASCHINE_LABEL } from '../project/commands_machine.ts';
-import { tmpOrdner } from './support/project.mjs';
+import { normalisiere } from '../project/storage.ts';
+import { tmpOrdner, livePlayer } from './support/project.mjs';
 
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
+// what the machine commands made: everything but the loop player and its tracks
+const gruppenOhneSpieler = (p) => p.gruppen.filter((g) => g.id !== p.loopplayer);
+const spurenOhneSpieler = (p) => p.spuren.filter((s) => s.ausgang?.id !== p.loopplayer);
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const fehler = (p, ...b) => { try { fuehreListeAus(p, b); } catch (e) { assert.ok(e instanceof BefehlFehler, String(e)); return e;
   } return assert.fail(`${b.map((x) => x.befehl)} was not refused`); };
@@ -34,21 +39,31 @@ const gruppeVon = (p) => p.gruppen.find((g) => g.maschine);
 const spuren = (p) => p.spuren.filter((s) => s.ausgang?.id === gruppeVon(p).id);
 const Z = (extra = {}) => ({ name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, noten: [{ beat: 0, laenge: 0.5, ton: 36, vel: 100 }], ...extra });
 
-test('maschine_neu rb338: group MACHINE n, two instrument tracks Mn.1 and Mn.2 with 16 empty slots, marker takt; one undo step', (t) => {
+test('maschine_neu rb338: group MACHINE n, two instrument tracks <letter>.1 and .2 with 16 empty slots, marker takt; one undo step', (t) => {
   const { nachher: p } = mitUndo(t, live(), { befehl: 'maschine_neu', platz: 3, typ: 'rb338' });
   const g = gruppeVon(p);
-  assert.deepEqual([g.name, g.maschine, g.ausgang], ['MACHINE 3', { typ: 'rb338', raster: 'takt' }, undefined]);
+  assert.deepEqual([g.name, g.maschine, g.ausgang], ['MACHINE C', { typ: 'rb338', raster: 'takt' }, undefined]);
   assert.deepEqual(p.plaetze[2], { typ: 'maschine', gruppe: g.id });
   const s = spuren(p);
-  assert.deepEqual(s.map((x) => [x.name, x.art, x.geraet.name]), [['M3.1', 'instrument', 'rb338'], ['M3.2', 'instrument', 'rb338']]);
+  assert.deepEqual(s.map((x) => [x.name, x.art, x.geraet.name]), [['C.1', 'instrument', 'rb338'], ['C.2', 'instrument', 'rb338']]);
   assert.ok(s.every((x) => x.mzellen.length === 16 && x.mzellen.every((z) => z === null)));
+});
+
+test('new machine tracks are named by the letter of the place; a stored M<place>.<k> name stays valid and is not rewritten', () => {
+  const p = maschine(3);
+  assert.deepEqual(spuren(p).map((x) => x.name), ['C.1', 'C.2']);
+  const alt = kopie(p);
+  spuren(alt).forEach((s, k) => { s.name = `M3.${k + 1}`; });
+  valide(alt);
+  const zurueck = lauf(parken(alt, 3), { befehl: 'platz_setzen', platz: 3, typ: 'maschine', gruppe_id: gruppeVon(alt).id });
+  assert.deepEqual(spuren(zurueck).map((x) => x.name), ['M3.1', 'M3.2'], 'back on its own place: the stored names stay');
 });
 
 test('rb338 machine is created with two units', () => {
   const p = maschine(2, 'rb338');
   const s = spuren(p);
   assert.equal(s.length, 2);
-  assert.deepEqual(s.map((x) => x.name), ['M2.1', 'M2.2']);
+  assert.deepEqual(s.map((x) => x.name), ['B.1', 'B.2']);
   assert.ok(s.every((x) => x.geraet.art === 'intern' && x.mzellen.length === 16 && x.mzellen.every((z) => z === null)));
 });
 
@@ -62,7 +77,7 @@ test('rb338 with one track stays valid, three are refused', () => {
   assert.ok(g);
   // a third rb track in the group
   const drei = kopie(p);
-  const dritte = { ...kopie(drei.spuren[1]), id: 'extra3', nr: 3, name: 'M1.3' };
+  const dritte = { ...kopie(spuren(drei)[1]), id: 'extra3', nr: drei.spuren.length + 1, name: 'M1.3' };
   drei.spuren.push(dritte);
   const u = pruefeProjekt(drei);
   assert.ok(!('projekt' in u), 'three tracks are refused');
@@ -70,14 +85,14 @@ test('rb338 with one track stays valid, three are refused', () => {
   
 });
 
-test('maschine_neu takt16: 16 bk tracks M1.1..16 with the TAKT graph (MAX_BK_SPUREN is 32: a second one fits, a third is refused)', (t) => {
+test('maschine_neu takt16: 16 bk tracks A.1..16 with the TAKT graph (MAX_BK_SPUREN is 32: a second one fits, a third is refused)', (t) => {
   const { nachher: p } = mitUndo(t, live(), { befehl: 'maschine_neu', platz: 1, typ: 'takt16' });
   const s = spuren(p);
-  assert.deepEqual(s.map((x) => x.name), Array.from({ length: 16 }, (_, i) => `M1.${i + 1}`));
+  assert.deepEqual(s.map((x) => x.name), Array.from({ length: 16 }, (_, i) => `A.${i + 1}`));
   assert.ok(s.every((x) => x.geraet.name === 'bk' && x.geraet.graph === 'takt-stimme' && x.mzellen.length === 16));
   // 16 + 16 = MAX_BK_SPUREN: a second takt16 fits, a third exceeds it
   const zwei = lauf(p, { befehl: 'maschine_neu', platz: 2, typ: 'takt16' });
-  assert.equal(zwei.spuren.length, 2 * 16);
+  assert.equal(spurenOhneSpieler(zwei).length, 2 * 16);
   assert.equal(fehler(zwei, { befehl: 'maschine_neu', platz: 3, typ: 'takt16' }).grund, 'zu_viele_bk');
   // bk tracks beforehand: MAX_BK_SPUREN - 15 of them leave room for fewer than 16 more
   let mitBk = live();
@@ -92,7 +107,7 @@ test('maschine_neu: occupied place, bad arguments, no live project', () => {
   valide(lauf(p, { befehl: 'maschine_neu', platz: 2, typ: 'rb338' }));
   const seq = lauf(live(), { befehl: 'platz_setzen', platz: 1, typ: 'seq' });
   assert.equal(fehler(seq, { befehl: 'maschine_neu', platz: 1, typ: 'rb338' }).grund, 'platz_belegt');
-  assert.equal(fehler(live(), { befehl: 'maschine_neu', platz: 5, typ: 'rb338' }).grund, 'argument_ungueltig');
+  assert.equal(fehler(live(), { befehl: 'maschine_neu', platz: pultPlaces + 1, typ: 'rb338' }).grund, 'argument_ungueltig');
   assert.equal(fehler(live(), { befehl: 'maschine_neu', platz: 1, typ: 'x' }).grund, 'argument_ungueltig');
   assert.equal(fehler(live(), { befehl: 'maschine_neu', platz: 1, typ: 'rb338', x: 1 }).grund, 'argument_unbekannt');
   assert.equal(fehler(neuesProjekt('n'), { befehl: 'maschine_neu', platz: 1, typ: 'rb338' }).grund, 'kein_liveprojekt');
@@ -101,10 +116,10 @@ test('maschine_neu: occupied place, bad arguments, no live project', () => {
 test('maschine_leeren removes group and tracks, place back to leer; one undo step; no machine = maschine_fehlt', (t) => {
   const p = maschine(2);
   const { nachher } = mitUndo(t, p, { befehl: 'maschine_leeren', platz: 2 });
-  assert.deepEqual([nachher.gruppen ?? [], nachher.spuren, nachher.plaetze[1]], [[], [], { typ: 'leer' }]);
+  assert.deepEqual([gruppenOhneSpieler(nachher), spurenOhneSpieler(nachher), nachher.plaetze[1]], [[], [], { typ: 'leer' }]);
   assert.equal(fehler(p, { befehl: 'maschine_leeren', platz: 1 }).grund, 'maschine_fehlt');
   const t16 = maschine(1, 'takt16');
-  assert.equal(lauf(t16, { befehl: 'maschine_leeren', platz: 1 }).spuren.length, 0);
+  assert.equal(spurenOhneSpieler(lauf(t16, { befehl: 'maschine_leeren', platz: 1 })).length, 0);
 });
 
 test('maschine_aendern: raster, swing (50 never written), perform, laenge_steps; null removes; refusals; one undo step', (t) => {
@@ -164,10 +179,10 @@ test('maschine_zelle_setzen: the S1 refusals come as argument_ungueltig with the
   assert.equal(set(Z(), { slot: 17 }).grund, 'argument_ungueltig');
   assert.equal(fehler(p, { befehl: 'maschine_zelle_setzen', spur_id: 's99', slot: 1, zelle: null }).grund, 'spur_unbekannt');
   const mit = lauf(live(), { befehl: 'spur_neu', art: 'instrument' });
-  assert.equal(fehler(mit, { befehl: 'maschine_zelle_setzen', spur_id: mit.spuren[0].id, slot: 1, zelle: null }).grund, 'maschine_fehlt');
+  assert.equal(fehler(mit, { befehl: 'maschine_zelle_setzen', spur_id: mit.spuren.at(-1).id, slot: 1, zelle: null }).grund, 'maschine_fehlt');
   // bk knobs on an rb338 cell are refused too
   assert.equal(set(Z({ regler: { k1: 0.5 } })).grund, 'argument_ungueltig');
-  assert.equal(lauf(p, { befehl: 'maschine_zelle_setzen', spur_id: sid, slot: 1, zelle: Z({ regler: { cutoff: 0.5 } }) }).spuren[0].mzellen[0].regler.cutoff,
+  assert.equal(spuren(lauf(p, { befehl: 'maschine_zelle_setzen', spur_id: sid, slot: 1, zelle: Z({ regler: { cutoff: 0.5 } }) }))[0].mzellen[0].regler.cutoff,
     0.5);
 });
 
@@ -179,23 +194,23 @@ test('platz_setzen handles maschine: a parked machine comes back by gruppe_id, n
   assert.equal(gruppeVon(geparkt).id, gid);
   const { nachher } = mitUndo(t, geparkt, { befehl: 'platz_setzen', platz: 4, typ: 'maschine', gruppe_id: gid });
   assert.deepEqual(nachher.plaetze[3], { typ: 'maschine', gruppe: gid });
-  assert.deepEqual(spuren(nachher).map((s) => s.name), ['M4.1', 'M4.2']);
+  assert.deepEqual(spuren(nachher).map((s) => s.name), ['D.1', 'D.2']);
   // without gruppe_id a machine is not invented; a non-machine group and a group held by another place are refused
   assert.equal(fehler(live(), { befehl: 'platz_setzen', platz: 1, typ: 'maschine' }).grund, 'argument_ungueltig');
   const s = lauf(live(), { befehl: 'platz_setzen', platz: 2, typ: 'seq' });
-  assert.equal(fehler(s, { befehl: 'platz_setzen', platz: 1, typ: 'maschine', gruppe_id: s.gruppen[0].id }).grund, 'gruppe_unbekannt');
+  assert.equal(fehler(s, { befehl: 'platz_setzen', platz: 1, typ: 'maschine', gruppe_id: s.plaetze[1].gruppe }).grund, 'gruppe_unbekannt');
   assert.equal(fehler(p, { befehl: 'platz_setzen', platz: 2, typ: 'maschine', gruppe_id: gid }).grund, 'gruppe_vergeben');
   // a takt16 machine put back keeps its 16 names in order
   const t16 = parken(maschine(2, 'takt16'), 2);
   const zurueck = lauf(t16, { befehl: 'platz_setzen', platz: 3, typ: 'maschine', gruppe_id: gruppeVon(t16).id });
-  assert.deepEqual(spuren(zurueck).map((x) => x.name), Array.from({ length: 16 }, (_, i) => `M3.${i + 1}`));
+  assert.deepEqual(spuren(zurueck).map((x) => x.name), Array.from({ length: 16 }, (_, i) => `C.${i + 1}`));
   valide(zurueck);
 });
 
 test('every command has an undo label', () => {
   assert.deepEqual(Object.keys(MASCHINE_LABEL).sort(),
-    ['maschine_aendern', 'maschine_einheit_neu', 'maschine_leeren', 'maschine_midi_herein', 'maschine_mutiere', 'maschine_neu', 'maschine_noten_setzen',
-      'maschine_zelle_setzen', 'maschine_zufall']);
+    ['maschine_aendern', 'maschine_einheit_neu', 'maschine_klang', 'maschine_leeren', 'maschine_midi_herein', 'maschine_mutiere', 'maschine_neu',
+      'maschine_noten_setzen', 'maschine_zelle_setzen', 'maschine_zufall']);
   assert.equal(MASCHINE_LABEL.maschine_einheit_neu, 'Add unit');
   assert.equal(MASCHINE_LABEL.maschine_noten_setzen, 'Edit pattern notes');
 });
@@ -206,7 +221,7 @@ test('maschine_neu rb338 makes its strips: three off stages per strand, one owne
   valide(p);
   assert.deepEqual(p.returns.map((r) => r.name), ['DELAY 1', 'DELAY 2', 'DELAY 3', 'DELAY 4']);
   const kette = (s) => (s.inserts ?? []).map((i) => [i.art, i.an].join(':')).join(',');
-  assert.deepEqual(p.spuren.map(kette), Array(8).fill('saett:false,eq:false,komp:false'));
+  assert.deepEqual(spurenOhneSpieler(p).map(kette), Array(8).fill('saett:false,eq:false,komp:false'));
   const r = fuehreListeAus(p, [{ befehl: 'maschine_leeren', platz: 2 }]);
   valide(r.projekt);
   assert.deepEqual(r.projekt.returns.map((x) => x.name), ['DELAY 1', 'DELAY 3', 'DELAY 4']);
@@ -219,11 +234,11 @@ test('maschine_neu rb338 makes its strips: three off stages per strand, one owne
 
 test('maschine_einheit_neu adds unit 2 and refuses a third', (t) => {
   const p0 = kopie(maschine(2, 'rb338'));
-  p0.spuren = p0.spuren.filter((s) => s.name !== 'M2.2');   // the old one-unit machine
+  p0.spuren = p0.spuren.filter((s) => s.name !== 'B.2');   // the old one-unit machine
   valide(p0);
   const { nachher: p } = mitUndo(t, p0, { befehl: 'maschine_einheit_neu', platz: 2 });
   assert.deepEqual(spuren(p).map((x) => [x.name, x.geraet.art, x.mzellen.length, x.mzellen.every((z) => z === null)]),
-    [['M2.1', 'intern', 16, true], ['M2.2', 'intern', 16, true]]);
+    [['B.1', 'intern', 16, true], ['B.2', 'intern', 16, true]]);
   assert.equal(fehler(p, { befehl: 'maschine_einheit_neu', platz: 2 }).grund, 'maschine_voll');
   assert.equal(fehler(maschine(1, 'takt16'), { befehl: 'maschine_einheit_neu', platz: 1 }).grund, 'argument_ungueltig');
   assert.equal(fehler(live(), { befehl: 'maschine_einheit_neu', platz: 1 }).grund, 'maschine_fehlt');
@@ -274,12 +289,12 @@ const FREI = ['rb338', 'bk:takt-stimme', 'bk:takt-stimme'];
 test('free box with an RB-338 unit and two TAKT voices', (t) => {
   const { nachher: p } = mitUndo(t, live(), { befehl: 'maschine_neu', platz: 2, typ: 'frei', spuren: FREI });
   const g = gruppeVon(p);
-  assert.deepEqual([g.name, g.maschine], ['MACHINE 2', { typ: 'frei', raster: 'takt' }]);
+  assert.deepEqual([g.name, g.maschine], ['MACHINE B', { typ: 'frei', raster: 'takt' }]);
   assert.deepEqual(p.plaetze[1], { typ: 'maschine', gruppe: g.id });
   const s = spuren(p);
   assert.deepEqual(s.map((x) => [x.name, x.art, x.geraet.art, x.geraet.name ?? 'rb338', x.geraet.graph ?? null]),
-    [['M2.1', 'instrument', 'intern', 'rb338', null], ['M2.2', 'instrument', 'intern', 'bk', 'takt-stimme'],
-      ['M2.3', 'instrument', 'intern', 'bk', 'takt-stimme']]);
+    [['B.1', 'instrument', 'intern', 'rb338', null], ['B.2', 'instrument', 'intern', 'bk', 'takt-stimme'],
+      ['B.3', 'instrument', 'intern', 'bk', 'takt-stimme']]);
   assert.ok(s.every((x) => x.mzellen.length === 16 && x.mzellen.every((z) => z === null)));
   valide(p);
 });
@@ -299,7 +314,7 @@ test('free box refusals', () => {
   assert.equal(k.grund, 'projekt_ungueltig');
   assert.match(k.detail, satz);
   const p = kopie(frei);
-  p.spuren.find((s) => s.name === 'M1.2').geraet = { art: 'intern', name: 'kit', kit: 'x' };
+  p.spuren.find((s) => s.name === 'A.2').geraet = { art: 'intern', name: 'kit', kit: 'x' };
   assert.match(pruefeProjekt(p).fehler ?? '', satz);
   // 17 tracks in a free group: refused by the model
   const v = kopie(lauf(live(), { befehl: 'maschine_neu', platz: 1, typ: 'frei', spuren: Array.from({ length: 16 }, () => 'rb338') }));
@@ -312,7 +327,7 @@ test('free box counts its bk tracks', () => {
   const e = fehler(zwei, { befehl: 'maschine_neu', platz: 3, typ: 'frei', spuren: ['rb338', 'bk:takt-stimme'] });
   assert.equal(e.grund, 'zu_viele_bk');
   assert.match(e.detail, /1 Cypher Modular track; 32 of 32 are used/);
-  assert.match(e.detail, /32 of 32 are used \(machine MACHINE 1: 16, machine MACHINE 2: 16\)/, e.detail);   // C5: what occupies the pool
+  assert.match(e.detail, /32 of 32 are used \(machine MACHINE A: 16, machine MACHINE B: 16\)/, e.detail);   // C5: what occupies the pool
   // loose bk tracks are named by track
   let lose = live();
   for (let i = 0; i < MAX_BK_SPUREN; i++) lose = lauf(lose, { befehl: 'spur_neu', art: 'instrument', name: `b${i}`, geraet: { art: 'intern', name: 'bk', graph: 'x' } });
@@ -324,9 +339,9 @@ test('free box counts its bk tracks', () => {
 });
 
 test('stored rb338 and takt16 projects still pass', () => {
-  const alt = JSON.parse(fs.readFileSync(new URL('./fixtures/maschine_rb338_takt16_vor_frei.json', import.meta.url), 'utf8'));
-  const u = pruefeProjekt(kopie(alt));
+  const bytes = fs.readFileSync(new URL('./fixtures/maschine_rb338_takt16_vor_frei.json', import.meta.url), 'utf8');
+  const u = pruefeProjekt(JSON.parse(bytes));
   assert.ok('projekt' in u, JSON.stringify(u));
   assert.deepEqual(u.projekt.gruppen.filter((g) => g.maschine).map((g) => g.maschine.typ), ['rb338', 'takt16']);
-  assert.deepEqual(JSON.parse(JSON.stringify(u.projekt.spuren)), alt.spuren, 'the check changes nothing');
+  assert.equal(JSON.stringify(normalisiere(u.projekt), null, 1) + '\n', bytes, 'checking and saving changes nothing');
 });

@@ -9,6 +9,8 @@
 // über den §1.5-Bereich rechnet (djk/contract/mock_core/hand.mjs, Kopf). Für die Seite wählt der Server:
 // server.ts --ziel-kurve (Vorgabe kern) meldet sie in /konfig, app.js ruft setzeZielKurve (live binding).
 import { CONTAINER, STROEME, stromKanal, bkKanaele, ALIAS_SUFFIXE, playerKanal } from './kanaele.js';
+import { pultPlayerNumbers, pultArrTracks, pultGroups, pultArrReturns, pultBkN, pultStreamSendTargets, pultBusPfad, pultPlayerBand, numberPattern, entityAlternation, pultFaderDefault } from './pult.js';
+import { uncaptured } from './pult_derived.js';
 
 export let ZIEL_KURVE = 'kern';
 export const ZIEL_KURVEN = ['kern', 'attrappe_linear'];
@@ -17,21 +19,22 @@ export function setzeZielKurve(k) {
   ZIEL_KURVE = k;
 }
 
-export const DECKS = [1, 2, 3, 4];
+export const DECKS = [...pultPlayerNumbers];
 export const CONTAINER_PFADE = CONTAINER.map((c) => c.pfad);   // the four channel strips A..D (container core): deck/1, deck/2, pad/1, pad/2
-export const LOOPDECKS = [1, 2];   // the loop deck identities (LoopDeck.platz); the deck sounds on the container of the place that shows it
+// the bus strips of the player band (page_build.js): fader and PFL, only where the page has a band
+export const BAND_BUSSE = pultPlayerBand.length ? [...pultBusPfad] : [];
 export const STROM_KANAELE = STROEME.map(stromKanal);   // alias bases of the Strudel streams (the page server resolves erz/<n>/* onto the track of stream n)
 const KANALZUG = ['fader', 'trim', 'eq/hoch', 'eq/mitte', 'eq/tief', 'kill/hoch', 'kill/mitte', 'kill/tief', 'filter', 'pfl'];
 const DECK_TASTEN = ['play', 'cue'];
 const DECK_ZUWEISUNG = ['xseite'];  // Crossfader-Seite A/THRU/B, §1.5 „nur Hand“ (2026-09-27)
-export const SPUREN = Array.from({ length: 128 }, (_, i) => i + 1);   // D1 K1: Spur-Regler des Arrangements (§1.5 spur/<n>/*)
+export const SPUREN = Array.from({ length: pultArrTracks }, (_, i) => i + 1);   // D1 K1: Spur-Regler des Arrangements (§1.5 spur/<n>/*)
 const SPUR_REGLER = ['fader', 'pan', 'mute', 'solo'];
 const SPUR_ZIELE = [...SPUR_REGLER, 'filter', 'eq/tief', 'eq/mitte', 'eq/hoch', 'pfl', 'trim', 'kill/tief', 'kill/mitte', 'kill/hoch', 'fx/1', 'fx/2', 'fx/3', 'color/art'];   // loop deck K7a: spur/<n>/filter exists for tracks only, groups have no filter row; container core K7: pfl, trim and kill rows of a track
 // S5r (§1.5): graph knobs <kanal>/bk/<1..64> auf den Kanälen, die einen Baukasten-Graphen annehmen (nicht erz/4, erz/8)
 export const BK_KANAELE = bkKanaele();
-export const BK_SEND_KANAELE = ['fx/3', 'fx/4'];   // S14: graph knobs of the send returns (global controls fx/<n>/bk/1..64)
-export const GRUPPEN = Array.from({ length: 16 }, (_, i) => i + 1);   // 1.10 Slice 1: Gruppen-Regler des Arrangements (§1.5 grp/<n>/*)
-export const RETURNS = [1, 2, 3, 4, 5, 6, 7, 8];   // 1.10 Slice 3: return strips with Cypher Hall (§1.5 ret/<r>/*, spur|grp/<n>/send/<r>)
+export const BK_SEND_KANAELE = [...pultStreamSendTargets];   // S14: graph knobs of the send returns (global controls fx/<n>/bk/1..64)
+export const GRUPPEN = Array.from({ length: pultGroups }, (_, i) => i + 1);   // 1.10 Slice 1: Gruppen-Regler des Arrangements (§1.5 grp/<n>/*)
+export const RETURNS = Array.from({ length: pultArrReturns }, (_, i) => i + 1);   // 1.10 Slice 3: return strips with Cypher Hall (§1.5 ret/<r>/*, spur|grp/<n>/send/<r>)
 const RET_REGLER = ['fader', 'pan', 'mute', 'solo'];
 export const RET_HALL = ['an', 'pre', 'decay', 'groesse', 'tief', 'highcut', 'fahne'];   // ret/<r>/hall/*: normalised 0..1, `an` is a switch
 
@@ -41,6 +44,7 @@ export const ZIELE = new Set([
   ...DECKS.flatMap((n) => DECK_TASTEN.map((p) => `${playerKanal(n)}/${p}`)),   // player keys of decks 1..4 (play, cue)
   ...CONTAINER_PFADE.flatMap((k) => [...KANALZUG, ...DECK_ZUWEISUNG].map((p) => `${k}/${p}`)),   // container strips A..D, no keys
   ...STROM_KANAELE.flatMap((k) => KANALZUG.filter((p) => ALIAS_SUFFIXE.includes(p)).map((p) => `${k}/${p}`)),   // alias strips of the Strudel streams, no keys, no crossfader side
+  ...BAND_BUSSE.flatMap((k) => ['fader', 'pfl'].map((p) => `${k}/${p}`)),
   'xfader', 'master/pegel', 'master/kleber', 'cue/mix', 'cue/pegel',   // kleber (K2): Schwelle des Summen-Kompressors, nur Hand
   'master/pfl',   // MASTER CUE (2026-10-10): Master auf die PFL-Seite des Kopfhörers, nur Hand
   ...SPUREN.flatMap((n) => SPUR_ZIELE.map((p) => `spur/${n}/${p}`)),   // D1 K1: Spur-Mixer der Produktion
@@ -51,9 +55,9 @@ export const ZIELE = new Set([
   ...GRUPPEN.flatMap((n) => RETURNS.map((r) => `grp/${n}/send/${r}`)),   // ... and of a group
   ...RETURNS.flatMap((r) => RET_REGLER.map((p) => `ret/${r}/${p}`)),     // return strip: fader, balance, mute, solo
   ...RETURNS.flatMap((r) => RET_HALL.map((p) => `ret/${r}/hall/${p}`)),  // return hall: on switch and six normalised values
-  ...BK_KANAELE.flatMap((k) => Array.from({ length: 64 }, (_, i) => `${k}/bk/${i + 1}`)),   // S5r: graph knobs 1..64
-  ...BK_SEND_KANAELE.flatMap((k) => Array.from({ length: 64 }, (_, i) => `${k}/bk/${i + 1}`)),   // S14: graph knobs 1..64 of fx/3, fx/4
-  ...Array.from({ length: 64 }, (_, i) => `master/bk/${i + 1}`),   // graph knobs 1..64 of the effect graph on the DJ master sum
+  ...BK_KANAELE.flatMap((k) => Array.from({ length: pultBkN }, (_, i) => `${k}/bk/${i + 1}`)),   // S5r: graph knobs 1..64
+  ...BK_SEND_KANAELE.flatMap((k) => Array.from({ length: pultBkN }, (_, i) => `${k}/bk/${i + 1}`)),   // S14: graph knobs 1..64 of fx/3, fx/4
+  ...Array.from({ length: pultBkN }, (_, i) => `master/bk/${i + 1}`),   // graph knobs 1..64 of the effect graph on the DJ master sum
 ]);
 
 // §1.5-Bereich je Regler-Art (Einheit wie im Vertrag)
@@ -65,25 +69,34 @@ const BEREICH = {
 };
 
 const maske = (pfade) => pfade.map((k) => k.replace(/\//g, '\\/')).join('|');
-const BK_ART = new RegExp(`^(?:${maske([...BK_KANAELE, ...BK_SEND_KANAELE])})\\/bk\\/([1-9]|[1-5][0-9]|6[0-4])$`);   // S5r: linear 0..1, default 0.5
-const KANALZUG_ART = new RegExp(`^(?:deck\\/[1-4]|${maske([...CONTAINER_PFADE, ...STROM_KANAELE])})\\/(fader|trim|eq|kill|filter|pfl|xseite|play|cue)(\\/|$)`);
+const BK_ART = new RegExp(`^(?:${maske([...BK_KANAELE, ...BK_SEND_KANAELE])})\\/bk\\/${numberPattern(1, pultBkN)}$`);   // S5r: linear 0..1, default 0.5
+const KANALZUG_ART = new RegExp(`^(?:${entityAlternation('player')}|${maske([...CONTAINER_PFADE, ...STROM_KANAELE, ...BAND_BUSSE])})\\/(fader|trim|eq|kill|filter|pfl|xseite|play|cue)(\\/|$)`);
+/** The strip fader of a Strudel stream (alias erz/<n>/fader). */
+export const STROM_FADER = new RegExp(`^(?:${maske(STROM_KANAELE)})\\/fader$`);
+const KURVEN_SPUR_EQ =new RegExp(String.raw`^spur\/${uncaptured(numberPattern(1, pultArrTracks))}\/eq\/(?:tief|mitte|hoch)$`);
+const KURVEN_SPUR_FILTER = new RegExp(String.raw`^spur\/${uncaptured(numberPattern(1, pultArrTracks))}\/filter$`);
+const KURVEN_SPUR = new RegExp(String.raw`^spur\/${uncaptured(numberPattern(1, pultArrTracks))}\/(fader|pan|mute|solo)$`);
+const KURVEN_GRP = new RegExp(String.raw`^grp\/${numberPattern(1, pultGroups)}\/(fader|pan|mute|solo|cue)$`);
+const KURVEN_SEND = new RegExp(String.raw`^(?:spur\/${uncaptured(numberPattern(1, pultArrTracks))}|grp\/${numberPattern(1, pultGroups)})\/send\/${numberPattern(1, pultArrReturns)}$`);
+const KURVEN_RET = new RegExp(String.raw`^ret\/${uncaptured(numberPattern(1, pultArrReturns))}\/(fader|pan|mute|solo|hall\/(an|pre|decay|groesse|tief|highcut|fahne))$`);
 export function art(pfad) {
   if (pfad === 'xfader') return 'xfader';
   if (pfad === 'master/pegel' || pfad === 'cue/pegel') return 'pegel';
   if (pfad === 'cue/mix') return 'mix';
   if (pfad === 'master/kleber') return 'kleber';
   if (pfad === 'master/pfl') return 'pfl';
-  if (/^spur\/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/eq\/(?:tief|mitte|hoch)$/.test(pfad)) return 'eq';   // loop deck channel strip KZ1: isolator band of a track, KERN.eq applies
-  if (/^spur\/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/filter$/.test(pfad)) return 'filter';   // loop deck K7a: DJ filter of a track, -1..+1, centre neutral
-  const sp = /^spur\/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/(fader|pan|mute|solo)$/.exec(pfad);   // D1 K1
+  if (KURVEN_SPUR_EQ.test(pfad)) return 'eq';   // loop deck channel strip KZ1: isolator band of a track, KERN.eq applies
+  if (KURVEN_SPUR_FILTER.test(pfad)) return 'filter';   // loop deck K7a: DJ filter of a track, -1..+1, centre neutral
+  const sp = KURVEN_SPUR.exec(pfad);   // D1 K1
   if (sp) return sp[1] === 'fader' ? 'spur_fader' : sp[1] === 'pan' ? 'pan' : 'schalter';
-  const gp = /^grp\/([1-9]|1[0-6])\/(fader|pan|mute|solo|cue)$/.exec(pfad);   // 1.10: wie die Spur-Regler
+  const gp = KURVEN_GRP.exec(pfad);   // 1.10: wie die Spur-Regler
   if (gp) return gp[1] === 'fader' ? 'spur_fader' : gp[1] === 'pan' ? 'pan' : 'schalter';
   if (pfad === 'pm/fader') return 'spur_fader';
-  if (/^(?:spur\/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])|grp\/([1-9]|1[0-6]))\/send\/[1-8]$/.test(pfad)) return 'send';   // 1.10 Slice 3
-  const rt = /^ret\/[1-8]\/(fader|pan|mute|solo|hall\/(an|pre|decay|groesse|tief|highcut|fahne))$/.exec(pfad);   // 1.10 Slice 3
+  if (KURVEN_SEND.test(pfad)) return 'send';   // 1.10 Slice 3
+  const rt = KURVEN_RET.exec(pfad);   // 1.10 Slice 3
   if (rt) return rt[1] === 'fader' ? 'spur_fader' : rt[1] === 'pan' ? 'pan' : rt[1] === 'mute' || rt[1] === 'solo' || rt[2] === 'an' ? 'schalter' : 'hall';
   if (BK_ART.test(pfad)) return 'bk';   // S5r: linear 0..1, Vorgabe 0,5
+  if (STROM_FADER.test(pfad)) return 'spur_fader';   // the server resolves erz/<n>/fader onto the strom track fader: its curve (+6 dB) and default (0 dB)
   const m = KANALZUG_ART.exec(pfad);
   if (!m) return null;
   return m[1] === 'play' || m[1] === 'cue' ? 'taste' : m[1];
@@ -172,7 +185,7 @@ export function griffZuMidi(pfad, x) {
   return midiRoh(pfad, GRIFF[a].wert(x));
 }
 
-// Vorgaben aus §1.5 (Fader nach dem Laden −200; cue/mix −1, cue/pegel −12, master/pegel 0)
+// Vorgaben aus §1.5 (Fader nach dem Laden −200, Kanalzüge je Platz-Art: vorgabe(); cue/mix −1, cue/pegel −12, master/pegel 0)
 export const VORGABE = { fader: -200, trim: 0, eq: 0, kill: 0, filter: 0, xfader: 0, pfl: 0, mix: -1, pegel: 0, xseite: 1, kleber: 0,
   pan: 0, schalter: 0, spur_fader: 0, bk: 0.5, send: -200, hall: 0.5 };   // spur_fader: 0 dB (die Gruppe regelt erz/4); send: off
 // 1.10 Slice 3: the hall values default to different points (mapping to units: djk/core/src/arr_returns.cpp), hall/an to on
@@ -181,11 +194,12 @@ export function vorgabe(pfad) {
   if (pfad === 'cue/pegel') return -12;
   const h = /^ret\/[1-8]\/hall\/(\w+)$/.exec(pfad);
   if (h && VORGABE_HALL[h[1]] !== undefined) return VORGABE_HALL[h[1]];
+  if (art(pfad) === 'fader') return pultFaderDefault(pfad.slice(0, -'/fader'.length));   // by place kind: the loop player's strip starts open
   return VORGABE[art(pfad)];
 }
 
 export function formatiere(pfad, w) {
-  if (pfad.endsWith('/trim_auto')) return w === undefined || w === null || Number.isNaN(w) || Math.abs(w) < 0.05 ? '' : `AUTO ${w >= 0.05 ? '+' : ''}${w.toFixed(1).replace('-', '−')} dB`;   // read-only auto gain of the player branch
+  if (pfad.endsWith('/trim_auto')) return w === undefined || w === null || Number.isNaN(w) || Math.abs(w) < 0.05 ? '' : `AUTO ${w >= 0.05 ? '+' : ''}${w.toFixed(1).replace('-', '−')}`;   // read-only auto gain of the player branch in dB; the unit is in the tooltip, the label has the width of one knob
   const a = art(pfad);
   if (w === undefined || w === null || Number.isNaN(w)) return '–';
   if (a === 'kill') return w >= 0.5 ? 'KILL' : '';

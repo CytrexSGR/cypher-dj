@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { fahre } from '../sequences_fast.mjs';
 import { hoerbar, sicht } from '../level.mjs';
 import { S, ID, arbeitsbestand, sende, erwarte, wert, teil, laden, start, hoerschein, inhalt, q } from './help.mjs';
+import { pultPlaces, pultPlaceKinds, pultInputPairs } from '../../pult.ts';
 
 const gruen = (r) => assert.ok(r.ok, r.fehler.join('\n'));
 const cfg = { arbeitsbestand: arbeitsbestand() };
@@ -22,15 +23,40 @@ test('container_quelle: art 2 on container 3 is accepted 1 then 3 and /e/contain
   assert.deepEqual(meldungen(r), [[3, 2]]);
 });
 
-test('container_quelle: container 0, 5 and art -1, 3 are ausserhalb_bereich; cypher under the KI stop gets ki_gestoppt first', () => {
+const eingang = (id, q_, container, paar, versatz = 0, verzoegerung = 0) => ['/k/container/input', 'hsiiii', id, q_, container, paar, versatz, verzoegerung];
+
+test('container_input: a pair is accepted 1 then 3, art 3 is reported; the loop player place, a pair out of range and a delay above 100 ms are refused', () => {
+  const platz = pultPlaceKinds.indexOf('module') + 1;   // a module place has no file player; it takes an input too
+  const r = fahre([
+    sende(1000, eingang(1, 'andreas', platz, 2, 960)),
+    erwarte(3000, q(1, 'andreas', 1)),
+    erwarte(3000, q(1, 'andreas', 3)),
+    sende(3500, quelle(2, 'andreas', platz, 3)),
+    erwarte(5000, q(2, 'andreas', 3)),
+    erwarte(5000, ['/e/container/quelle', 'ii', platz, 3]),
+    sende(5500, eingang(3, 'andreas', pultPlaces, 1)),
+    erwarte(7000, q(3, 'andreas', 6, null, 'ausserhalb_bereich')),
+    sende(7500, quelle(4, 'andreas', pultPlaces, 3)),
+    erwarte(9000, q(4, 'andreas', 6, null, 'ausserhalb_bereich')),
+    sende(9500, eingang(5, 'andreas', 1, pultInputPairs + 1)),
+    erwarte(11000, q(5, 'andreas', 6, null, 'ausserhalb_bereich')),
+    sende(11500, eingang(6, 'andreas', 1, 1, 0, 4801)),
+    erwarte(13000, q(6, 'andreas', 6, null, 'ausserhalb_bereich')),
+  ], { cfg });
+  gruen(r);
+  assert.deepEqual(meldungen(r), [[5, 3]]);
+  assert.deepEqual(r.kern.container[platz - 1], { art: 3, paar: 2, versatz: 960 });
+});
+
+test('container_quelle: container 0, one behind the last and art -1, 4 are ausserhalb_bereich; cypher under the KI stop gets ki_gestoppt first', () => {
   const r = fahre([
     sende(1000, quelle(1, 'andreas', 0, 1)),
     erwarte(3000, q(1, 'andreas', 6, null, 'ausserhalb_bereich')),
-    sende(3500, quelle(2, 'andreas', 5, 1)),
+    sende(3500, quelle(2, 'andreas', pultPlaces + 1, 1)),
     erwarte(5000, q(2, 'andreas', 6, null, 'ausserhalb_bereich')),
     sende(5500, quelle(3, 'andreas', 1, -1)),
     erwarte(7000, q(3, 'andreas', 6, null, 'ausserhalb_bereich')),
-    sende(7500, quelle(4, 'andreas', 1, 3)),
+    sende(7500, quelle(4, 'andreas', 1, 4)),
     erwarte(9000, q(4, 'andreas', 6, null, 'ausserhalb_bereich')),
     sende(9500, ['/k/ki/stopp', 'hs', 5, 'andreas']),
     sende(12000, quelle(6, 'cypher', 9, 9)),
@@ -40,13 +66,14 @@ test('container_quelle: container 0, 5 and art -1, 3 are ausserhalb_bereich; cyp
   assert.equal(meldungen(r).length, 0, 'nothing is reported for refused commands');
 });
 
-test('container_quelle: after /k/hallo of a second subscriber four /e/container/quelle messages arrive, all art 1', () => {
+test('container_quelle: after /k/hallo of a second subscriber one /e/container/quelle message per place arrives, all art 1', () => {
   const r = fahre([
     sende(S(6), ['/k/hallo', 'sii', 'zweiter', 1, 1]),
     sende(S(8), ['/k/ki/frei', 'hs', 2, 'andreas']),
   ], { cfg });
-  assert.deepEqual(meldungen(r, 0).slice(0, 4), [[1, 1], [2, 1], [3, 1], [4, 1]], 'the first hallo of the runner');
-  assert.deepEqual(meldungen(r, S(6)), [[1, 1], [2, 1], [3, 1], [4, 1]]);
+  const alle = Array.from({ length: pultPlaces }, (_, i) => [i + 1, 1]);
+  assert.deepEqual(meldungen(r, 0).slice(0, pultPlaces), alle, 'the first hallo of the runner');
+  assert.deepEqual(meldungen(r, S(6)), alle);
 });
 
 test('container_quelle: container 2 with art 0 is not hoerbar, with art 1 only while its player runs, with art 2 always', () => {

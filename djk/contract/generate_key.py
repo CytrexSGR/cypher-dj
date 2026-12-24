@@ -5,6 +5,8 @@ Outputs (checked in, never edited by hand):
   djk/core/include/cypherdj/schluessel_regeln.inc    C++: the cell table [consumer][source][point], the DJ source list and the answer codes
   djk/ui/project/key_table.ts      TypeScript: the same tables for the project server (consumed from unit U3)
 
+The dj rules of deck and pad are written per place kind (`je_art`) and expanded to number ranges from the places of djk/contract/pult.json.
+
 Usage: python3 djk/contract/generate_key.py            writes the files
        python3 djk/contract/generate_key.py --pruefe   exit 1 if a checked-in file differs from what the contract generates
 """
@@ -14,6 +16,8 @@ import json
 import sys
 from pathlib import Path
 
+import generate_pult as erzeuge_pult  # noqa: E402
+
 HIER = Path(__file__).resolve().parent
 WURZEL = HIER.parents[1]
 VERTRAG = WURZEL / "docs" / "interfaces" / "schluessel_regeln.json"
@@ -22,6 +26,69 @@ ANTWORTEN = ["ja", "spaet", "zyklus", "quelle"]   # the code of an answer = its 
 VERBRAUCHER = ["spur", "grp", "ret", "pm"]
 PUNKTE = ["pre", "post"]
 DJ_QUELLEN = {"deck", "erz", "pad"}
+
+
+def _ranges(numbers: list[int]) -> list[list[int]]:
+    out: list[list[int]] = []
+    for n in sorted(numbers):
+        if out and n == out[-1][1] + 1:
+            out[-1][1] = n
+        else:
+            out.append([n, n])
+    return out
+
+
+def _place_numbers(source: dict, quelle: str, kinds: list[str]) -> list[int]:
+    """The numbers a place-derived rule covers: deck = the place number, pad = the pad index (only pad places have one), of every place whose
+    kind the rule names in je_art."""
+    pad = 0
+    out = []
+    for n, c in enumerate(source["container"], 1):
+        if c["kind"] == "pad":
+            pad += 1
+        if c["kind"] in kinds:
+            out.append(n if quelle == "deck" else pad)
+    return out
+
+
+def expand_dj(d: dict, source: dict) -> dict:
+    """The dj rules with the place-derived entries (deck, pad: `je_art` = the place kinds the rule holds for) written out as number ranges of the
+    places of the source. Entries with an explicit `nr` stay as they are."""
+    out = {}
+    for art in ("erlaubt", "zyklus", "quelle"):
+        rows = []
+        for e in d["dj"][art]:
+            if "je_art" not in e:
+                rows.append(e)
+                continue
+            if e["quelle"] not in ("deck", "pad") or not isinstance(e["je_art"], list):
+                raise ValueError(f"dj {art}: bad place rule {e}")
+            rows += [{**{k: v for k, v in e.items() if k != "je_art"}, "nr": r} for r in _ranges(_place_numbers(source, e["quelle"], e["je_art"]))]
+        out[art] = rows
+    return out
+
+
+def check_dj_members(d: dict, source: dict) -> None:
+    """Every place kind of the console source (djk/contract/pult.json) has exactly one DJ key rule, in exactly one answer list (deck: all kinds; pad: the pad kind only, a pad rule never names another kind), and every number
+    the rules name for deck, pad and erz exists in the source; the rules of a place follow the source by its kind."""
+    kinds = {c["kind"] for c in source["container"]}
+    for quelle, kind_set in (("deck", kinds), ("pad", kinds & {"pad"})):
+        named = [k for art in ("erlaubt", "zyklus", "quelle") for e in d["dj"][art] if e["quelle"] == quelle and "je_art" in e for k in e["je_art"]]
+        if kind_set - set(named):
+            raise ValueError(f"dj {quelle}: no rule for the place kinds {sorted(kind_set - set(named))} of the console source (djk/contract/pult.json)")
+        if quelle == "pad" and set(named) - {"pad"}:
+            raise ValueError(f"dj pad: the rules name {sorted(set(named) - {'pad'})}, a pad rule names pad kinds only (the pad index exists for pad places only)")
+        twice = sorted({k for k in named if named.count(k) > 1})
+        if twice:
+            raise ValueError(f"dj {quelle}: the place kinds {twice} are named by more than one rule, each kind needs exactly one answer")
+    explicit = [(art, e) for art in ("erlaubt", "zyklus", "quelle") for e in d["dj"][art] if e["quelle"] in ("deck", "pad") and "je_art" not in e]
+    if explicit:
+        raise ValueError(f"dj {explicit[0][1]['quelle']}: the rule must name place kinds (je_art), not numbers: {explicit[0][1]}")
+    streams = list(range(1, erzeuge_pult.range_max(source, "streams") + 1))
+    expanded = expand_dj(d, source)
+    outside = [n for art in expanded.values() for e in art if e["quelle"] == "erz" for n in range(e["nr"][0], e["nr"][1] + 1) if n not in streams]
+    if outside:
+        raise ValueError(f"dj erz: the rules name {sorted(outside)}, the console source has the streams {streams} (djk/contract/pult.json)")
 
 
 def pruefe(d: dict) -> None:
@@ -40,7 +107,7 @@ def pruefe(d: dict) -> None:
             raise ValueError(f"nur_zeile {z}: unknown source")
     for art in ("erlaubt", "zyklus", "quelle"):
         for e in d["dj"][art]:
-            if e["quelle"] not in DJ_QUELLEN or not 1 <= e["nr"][0] <= e["nr"][1]:
+            if e["quelle"] not in DJ_QUELLEN or ("je_art" not in e and not 1 <= e["nr"][0] <= e["nr"][1]):
                 raise ValueError(f"dj {art}: bad entry {e}")
     gesehen = set()
     for f in d["faelle"]:
@@ -52,6 +119,7 @@ def pruefe(d: dict) -> None:
         for s in f["stufen"]:
             if s["key"]["q"] not in VERBRAUCHER or s["key"]["punkt"] not in PUNKTE:
                 raise ValueError(f"case {f['name']}: bad key")
+    check_dj_members(d, erzeuge_pult.laden())
 
 
 def erzeuge_cpp(d: dict) -> str:
@@ -134,6 +202,7 @@ ZIELE = {
 
 def erzeuge(d: dict) -> dict[str, str]:
     pruefe(d)
+    d = {**d, "dj": expand_dj(d, erzeuge_pult.laden())}
     return {rel: f(d) for rel, f in ZIELE.items()}
 
 

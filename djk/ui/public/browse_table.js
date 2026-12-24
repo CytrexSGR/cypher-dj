@@ -1,13 +1,11 @@
 // Library table: loading, rows and the action buttons of a row.
 import { stoebernUrl, SPALTEN, zelle, aktionenFuer, loopBoxStatus } from './browse.js';
-import { $, $$, BUCHSTABE, LADE_DECKS, el, klasseLaden, melde, postJson, zustand } from './page_state.js';
+import { $, BUCHSTABE, LADE_DECKS, el, klasseLaden, melde, postJson, zustand } from './page_state.js';
 import { TYP_ART, behalteWahl, ladeListe, leereDetail, oeffneListenMenue, postenKoerper } from './browse_detail.js';
 import { zeigeReiterInfo } from './seitenrahmen.js';
 import { datumText } from './format_text.js';
-import { LOOPDECKS } from './curves.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
-import { ladeInDeck } from './loopdeck/view.js';
-import { baueSwapKnopf } from './swap_view.js';
+import { baueZielKnoepfe, zeichneZielKnoepfe } from './loopdeck/target_knoepfe.js';
 import { quelleZiehbar } from './loopdeck/drag.js';
 import { oneshotZiehbar } from './rack/rack_storage.js';
 import { instanzen } from './instanzen.js';
@@ -36,7 +34,9 @@ export async function stoebernLaden() {
   $('.st-seiten').hidden = false;
   const tb = $('#libliste');
   tb.textContent = '';
+  { const zl = $('#ziel-zeile-lib'); if (zl) zl.hidden = stz.typ !== 'loop' && stz.typ !== 'oneshot'; }   // the target line stands over the lists that have a LOAD button
   j.treffer.forEach((t, i) => tb.append(stoebernZeile(t, i)));
+  zeichneZielKnoepfe();
   const seiten = Math.max(1, Math.ceil(j.gesamt / j.limit));
   $('#st-seite').textContent = `Page ${j.seite + 1} of ${seiten.toLocaleString('en')}`;
   $('#st-zurueck').disabled = j.seite === 0; $('#st-weiter').disabled = j.seite + 1 >= seiten;
@@ -70,6 +70,7 @@ export function stoebernZeile(t, i, spalten = SPALTEN[t.typ] ?? SPALTEN[stz.typ]
   const td = document.createElement('td'); td.className = 'aktion';
   aktionsKnoepfe(td, t);
   tr.append(td);
+  tr.addEventListener('dblclick', (e) => { if (!e.target?.closest?.('button')) tr.querySelector('button.in-box')?.click(); });   // a double click on a loop row = LOAD
   return tr;
 }
 // Aktionen einer Zeile UND des Details (S5): je Typ dieselben Knöpfe, damit die Spalte nichts anbietet, was die Zeile nicht kann.
@@ -94,37 +95,15 @@ export function aktionsKnoepfe(td, t) {
     }
   }
 }
-// Loop or one-shot from the library -> L1/L2 (loop deck P3): POST /loopdeck/laden { deck, spur?, zelle?, quelle: { sha } } puts it into the selected
-// cell of that deck (the one chosen by a click on an empty cell), or into the first empty cell when none is selected. The server decodes and checks
-// it; a refusal shows its reason. While one load runs all → L buttons are off. nur_live: no button, the reason stands there.
-export let loopImportLaeuft = false;
+// Loop or one-shot from the library -> loop deck: the LOAD button (loopdeck/target_knoepfe.js, shared with LIBRARY > LOOPS) puts the row into the one target
+// cell that the target line above the list names: POST /loopdeck/laden { deck, spur, zelle, quelle: { sha } } with exactly that cell. The server decodes and checks it; a refusal shows its reason.
+// nur_live: no button, the reason stands there.
 function loopBoxKnoepfe(td, t) {
   const s = loopBoxStatus(t);
-  const sp = el('span', 'loopbox-aktion');
-  if (t.nur_live) { sp.append(el('span', 'loopbox-grund', s.grund)); td.append(sp); return; }
-  for (const n of LOOPDECKS) {
-    const b = el('button', `laden tb tb-klein tb-bereich in-box l${n}`, `→ LOOP ${n}`);
-    b.dataset.ok = s.aktiv ? '1' : '0';
-    b.disabled = !s.aktiv || loopImportLaeuft;
-    b.dataset.titel0 = s.aktiv ? `Load into the selected cell of loop deck ${n} (first empty cell when none is selected)` : s.titel;
-    b.title = b.dataset.titel0;
-    b.addEventListener('click', (e) => { e.stopPropagation(); loopInDeck(t, n); });
-    sp.append(b);
-  }
-  if (t.typ === 'loop' && s.aktiv) baueSwapKnopf(sp, t);
+  if (t.nur_live) { const sp = el('span', 'loopbox-aktion'); sp.append(el('span', 'loopbox-grund', s.grund)); td.append(sp); return; }
+  const sp = baueZielKnoepfe({ inhalt: () => ({ sha: t.sha }), status: () => ({ ok: s.aktiv, titel: s.titel }) });
   if (s.grund) sp.append(el('span', 'loopbox-grund', s.grund));
   td.append(sp);
-}
-function setzeImportSperre(an) {
-  loopImportLaeuft = an;
-  for (const b of $$('button.in-box')) b.disabled = an || b.dataset.ok !== '1';
-}
-async function loopInDeck(t, n) {
-  if (loopImportLaeuft) return;
-  setzeImportSperre(true);
-  try { await ladeInDeck(n, { sha: t.sha }); }
-  catch (e) { melde(`Loop deck: ${e.message}`, true); }
-  finally { setzeImportSperre(false); }
 }
 // STRUDEL-Zeile: ladbare Muster gehen in den Editor einer Instanz, Archiv-Muster nur in die Zwischenablage
 function strudelKnoepfe(td, t) {

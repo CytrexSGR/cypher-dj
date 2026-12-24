@@ -44,10 +44,10 @@ test('grid and feel only count for a Reverse Echo', () => {
   assert.equal(riserBeschriftung(stand({ einstellung: { ...RISER_VORGABE, art: 'echo' } })).rasterAktiv, true);
 });
 
-test('a change sends only the changed keys, with the deck', () => {
+test('a change sends only the changed keys, with the track', () => {
   const alt = { ...RISER_VORGABE };
-  assert.deepEqual(einstellenKoerper(2, alt, { ...alt, menge: 0.8 }), { deck: 2, menge: 0.8 });
-  assert.deepEqual(einstellenKoerper(1, alt, { ...alt, art: 'echo', mix: 0.2 }), { deck: 1, art: 'echo', mix: 0.2 });
+  assert.deepEqual(einstellenKoerper(2, alt, { ...alt, menge: 0.8 }), { track: 2, menge: 0.8 });
+  assert.deepEqual(einstellenKoerper(5, alt, { ...alt, art: 'echo', mix: 0.2 }), { track: 5, art: 'echo', mix: 0.2 });
   assert.equal(einstellenKoerper(1, alt, { ...alt }), null);
   assert.equal(einstellenKoerper(1, alt, { ...alt, unbekannt: 3 }), null, 'keys outside the seven settings are not sent');
 });

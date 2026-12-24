@@ -6,7 +6,7 @@ import { $, $$, el, melde, postJson, zustand } from './page_state.js';
 import { aktionsKnoepfe, stoebernLaden, stoebernZeile, stz, zeigeKopfzeile } from './browse_table.js';
 import { hoerId, vorhoerKnoepfe, vorhoeren, zeigeHoert } from './prelisten_view.js';
 import { zeigeReiterInfo } from './seitenrahmen.js';
-import { swapBeiWahl } from './swap_view.js';
+import { zaehlText } from './format_text.js';
 // ---------- Detail-Spalte (S5): Fakten, Welle, Angaben mit Quelle, Aktionen ----------
 let detailLauf = 0, welleTimer = 0, welleAbbruch = null;   // welleAbbruch: AbortController der laufenden Wellen-Anfrage (S5-Review B2)
 const brichWelleAb = () => { clearTimeout(welleTimer); welleAbbruch?.abort(); welleAbbruch = null; };
@@ -32,7 +32,6 @@ export async function zeigeDetail(i, scrollen = true) {
   const nr = ++detailLauf; brichWelleAb(); stz.detailWelle = null;   // S7: die Position wird nur in die Welle der gehörten Zeile gezeichnet                    // die alte Welle wird nicht mehr gebraucht: Anfrage abbrechen, der Server beendet ffmpeg
   Object.assign(stz, { wahl: i, wahlKey: wahlSchluessel(t) });
   markiereWahl();
-  if (scrollen) swapBeiWahl(t);   // B5: in swap mode a loop row the user lands on swaps into the playing track (not the redraw after a reload)
   if (scrollen) $$('#libliste tr')[i]?.scrollIntoView({ block: 'nearest' });
   const d = $('#st-detail'); d.textContent = '';
   d.append(el('h3', '', t.typ === 'track' ? `${t.kuenstler ?? '–'} – ${t.titel ?? '–'}${t.mix ? ` (${t.mix})` : ''}` : (t.name ?? '–')));
@@ -226,7 +225,7 @@ async function zeichneListen(nav, nr) {
         if (!sel.value) return;
         const rr = await postJson('/sammlungen/import', { liste_id: Number(sel.value), art: 'playlist' });
         if (!rr.ok) return melde(`Import: ${rr.j.fehler}`, true);
-        melde(`Imported ${rr.j.posten} tracks as a playlist`); ladeBaum();
+        melde(`Imported ${zaehlText(rr.j.posten, 'track')} as a playlist`); ladeBaum();
       });
       nav.append(sel);
     }

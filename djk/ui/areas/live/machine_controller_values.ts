@@ -4,12 +4,13 @@ import type { Projekt, Spur } from '../../project/model.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
 import { maschineAm } from './machine_am.ts';
 import type { PlatzNr } from './machine_arg.ts';
+import { pultPlaceNumbers } from '../../../contract/pult.ts';
 import type { Spiegel } from './machine_run.ts';
 import { klingenderWert, type MaschinenWerte, type WerteKarte } from './machine_values.ts';
 import { startwerteVon } from '../../graph_startwerte.ts';
 
 type Quelle = 'andreas' | 'cypher';
-const PLAETZE = [1, 2, 3, 4] as const;
+const PLAETZE = pultPlaceNumbers;
 
 export interface MaschinenWerteHost {
   projekt(): Projekt | undefined;                 // the open project

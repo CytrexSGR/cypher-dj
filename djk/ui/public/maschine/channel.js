@@ -11,6 +11,7 @@ import { el } from '../page_state.js';
 import { knopf, SEND_OPT } from '../session/strip.js';
 import { KERN, kernAusX, kernZuX } from '../curves.js';
 import { kanalWertText } from './button_value.js';
+import { markDoor } from '../face/wet_door.js';
 
 const FADER_MIN = -200, FADER_MAX = 6;   // mirrors FADER_MIN / FADER_MAX of project/model_types.ts
 const PCF_MODI = ['lp', 'bp', 'hp'];
@@ -133,6 +134,8 @@ export function baueKanal(slot, opt) {
     master ? knopfBox('delay_fb', 'FBACK', { min: 0, max: DELAY_FB_MAX, neutral: 0.4 }, (v) => ({ delay_fb: v }), (s) => s?.delay_fb, 'DELAY feedback') : null,
   ].filter(Boolean));
   wurzel.append(reihe2);
+  const delayName = reihe2.querySelector?.('[data-box="delay"] .kz-name');   // the name opens the measured repeats of the machine's DELAY return
+  if (delayName) markDoor(delayName, 'delay', 'machine', platz);
 
   let mute = null, muteJetzt = false;
   if (hat('mute')) {

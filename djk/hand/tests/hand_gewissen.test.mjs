@@ -107,6 +107,16 @@ test('the short form skips the voices that are left alone: they are neither the 
   assert.equal(gewissenFeld({ stand: [zeile(5, 'lead', 201, 603, 'gelassen'), zeile(1, 'geruest', 18, 7, 'frisch')] }), null);
 });
 
+test('closed voices are left out: of the stand (named under closed) and of the short form; a due machine is in both', async (t) => {
+  const maschine = { place: 1, patterns: [2], bars: 700, counter: 700, verdict: 'overdue', changed_by: 'start' };
+  const mit = { ...STAND, stand: [{ ...STAND.stand[0], unhoerbar: true }, ...STAND.stand.slice(1)], machines: [maschine, { ...maschine, place: 2, closed: true }] };
+  assert.deepEqual(gewissenFeld(mit), { hoechster: { place: 1, rolle: 'machine', takte_alt: 700, gewissen: 700, urteil: 'overdue' }, faellige: 3 });
+  assert.deepEqual(gewissenFeld({ stand: [], machines: [{ ...maschine, closed: true }] }), null);
+  const { c } = await aufbau(t, () => [200, mit]);
+  const j = text(await ruf(c, {}));
+  assert.deepEqual([j.stand.map((z) => z.strom), j.closed, j.machines], [[7, 3, 1], ['stream 5', 'machine place 2'], [maschine]]);
+});
+
 test('ueberblick carries gewissen only when a stream is due; without the source it is as before', () => {
   const lage = { uhr: { takt: 4891, bpm: 130 }, regler: {}, studio: { stroeme: [] }, plaetze: [] };
   const q = { lage, strudel: {}, graphen: null, graphPlaetze: null, routing: null, maschine: null, loopdeck: null, mitschnitt: null, pegel: null, kits: null, loops: null, bestand: null, presets: null, klang: null };

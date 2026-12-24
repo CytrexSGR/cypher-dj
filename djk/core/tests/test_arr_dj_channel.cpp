@@ -12,13 +12,17 @@
 // their own pair; case 14 (kernel): a group on nr 1 is measured behind the strip of deck/1 and follows its fader, and a playing deck on deck/1 plus the group give the sum of both; case 15 (kernel): a group on
 // every container plays together, each on its own strip. case 16 (kernel): /pegel carries deck/N while a group leads into it on an empty deck, and nothing otherwise. case 17 (kernel): the envelope ring (the ear
 // behind /hoeren) carries the channel deck/N while a group leads into it on an empty deck, at the measuring tap before the fader, and nothing otherwise. Case 18 (kernel, `cypherdj-arr/4` files): dj 1 sounds in
-// container A (deck/1), dj 4 in container D (pad/2), each behind its own fader only.
+// container A (deck/1), dj 4 in container D (pad/2), each behind its own fader only. Case 19: a group on the DJ output of each place without a player (E to H,
+// the loop player place L) shows its level in that place's slot of the envelope ring (the extension block) and in no other. Case 20: a recording of place E with the
+// code the table gives it carries the module of E, the code of its neighbour F carries silence.
 // Case 5 (kernel, real mixer): the channel input sums the module with a source that is already there (a test click on pad/1), and the strip acts on the module (fader).
 // Mutations (CMakeLists.txt): ARR_DJ_INS_MASTER (1, 3: the DJ group is also in the master), ARR_DJ_OFFLINE_AUS (4, 10: the switch is ignored), ARR_DJ_NACH_STRIP (5: added behind the strip).
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
@@ -26,6 +30,7 @@
 #include "arr_build.h"
 #include "arr_run.h"
 #include "cypherdj/arr_playback.h"
+#include "cypherdj/recording_thread.h"
 #include "cypherdj/hulls.h"
 #include "check.h"
 
@@ -37,7 +42,7 @@ using cdj::ArrArt;
 static constexpr int64_t V = 537;
 #define TR(n) auto n##_p = std::make_unique<Treiber>(); Treiber& n = *n##_p;
 
-static constexpr int KAN = 4;   // the DJ outputs: containers A..D = deck/1, deck/2, pad/1, pad/2 (K5)
+static constexpr int KAN = cdj::PULT_PLACES;   // the DJ outputs, one per place of pult.json
 struct Paare {   // what the DJ pairs held in each block, one sample after the other
   std::vector<float> l[KAN], r[KAN];
 };
@@ -191,7 +196,13 @@ static std::vector<float> kern_swap(const std::string& ab, int Q, size_t* swap_o
 
 
 // ---- K5: the containers A..D = deck/1, deck/2, pad/1, pad/2 ---------------------------------------------------------------------------------------------------------------------------
-static const char* const KANAL_PFAD[KAN] = {"deck/1", "deck/2", "pad/1", "pad/2"};   // the mixer channel behind DJ output nr = index + 1 (PULT_CONTAINER_PFAD)
+static constexpr const char* const (&KANAL_PFAD)[KAN] = cdj::PULT_CONTAINER_PFAD;   // the mixer channel behind DJ output nr = index + 1
+static constexpr double ZU = -200.0;   // a closed fader
+static std::vector<int> alle_plaetze() {
+  std::vector<int> v;
+  for (int c = 1; c <= KAN; ++c) v.push_back(c);
+  return v;
+}
 // a live playback with one track and one group per entry: group i + 1 leads into DJ channel kan[i] (0 = master), every clip plays the audio sha
 static std::string live_datei_n(arr35::Lauf& x, int64_t nr, const std::string& audio, int64_t frames, const std::vector<int>& kan) {
   std::string spuren, gruppen;
@@ -202,18 +213,18 @@ static std::string live_datei_n(arr35::Lauf& x, int64_t nr, const std::string& a
   }
   return "{\"format\":\"cypherdj-arr/4\",\"nr\":" + std::to_string(nr) + ",\"spuren\":[" + spuren + "],\"live\":true,\"gruppen\":[" + gruppen + "]}";
 }
-// one kernel run of 3 s: the faders of the four containers (dB, indexed like KANAL_PFAD), the groups kan (see live_datei_n), a deck playing on deck/1 (deck: its material id is in the working set); returns the master
+// one kernel run of 3 s: the faders of the containers (dB, indexed like KANAL_PFAD; a container beyond the list is closed), the groups kan (see live_datei_n), a deck playing on deck/1 (deck: its material id is in the working set); returns the master
 struct Lauf6 {
   std::vector<float> l, r;
   int pegel_n[KAN] = {};                   // /pegel events of the channel KANAL_PFAD[c] over the run
-  float pegel_max[KAN] = {-1000, -1000, -1000, -1000};   // the largest value (dB) of those events
+  float pegel_max[KAN] = {};               // the largest value (dB) of those events (-1000 until one came)
 };
-static Lauf6 kern_lauf6(const std::string& ab, const double (&fader)[KAN], const std::vector<int>& kan, bool deck = false, cdj_huellen_kopf* huellen = nullptr) {
+static Lauf6 kern_lauf6(const std::string& ab, const std::vector<double>& fader, const std::vector<int>& kan, bool deck = false, cdj_huellen_kopf* huellen = nullptr) {
   arr35::Lauf x(ab, "test_arr_dj_kanal_kern6");
   if (huellen) x.kern->verbinde_huellen(huellen);   // case 17: the envelope ring of the ear
   const int64_t FR = 400000;
   const std::string a = x.ordner.audio('a', FR, 0.25f);
-  for (int c = 0; c < KAN; ++c) x.teil((std::string(KANAL_PFAD[c]) + "/fader").c_str(), static_cast<float>(fader[c]), 0.0, 0.0, "andreas");   // a hand fader: the deck load ends running parts of every other source on deck/N/fader (Review 2026-11-19)
+  for (int c = 0; c < KAN; ++c) x.teil((std::string(KANAL_PFAD[c]) + "/fader").c_str(), static_cast<float>(c < static_cast<int>(fader.size()) ? fader[c] : ZU), 0.0, 0.0, "andreas");   // a hand fader: the deck load ends running parts of every other source on deck/N/fader (Review 2026-11-19)
   if (deck) x.k35::Lauf::laden(1, "a2a0000000000e01");   // the deck is loaded first (the loader answers within a few cycles) and starts at kern beat 2 (sample 45000)
   for (int nr : kan) modul_quelle(x, nr);
   x.lauf(4 * k35::N);   // in every run, so the group starts at the same sample with and without the deck
@@ -224,6 +235,7 @@ static Lauf6 kern_lauf6(const std::string& ab, const double (&fader)[KAN], const
   if (deck) x.k35::Lauf::start(1, 2.0);
   x.lauf(135000);
   Lauf6 e{x.l, x.r};
+  for (float& m : e.pegel_max) m = -1000.0f;
   for (const cdj::Ereignis& v : x.ev) {
     if (v.art != cdj::Ereignis::PEGEL) continue;
     for (int c = 0; c < KAN; ++c)
@@ -360,7 +372,7 @@ int main() {
     h = fnv(h, t.pml);
     h = fnv(h, t.pmr);
     std::printf("9: flat golden hash 0x%016llxULL\n", static_cast<unsigned long long>(h));
-    PRUEF(h == 0xb8fafa36680592e3ULL);   // kGolden of test_arr_without_inserts.cpp
+    PRUEF(h == 0x33712f9fc6623bd3ULL);   // kGolden of test_arr_without_inserts.cpp
     PRUEF(nullen(pt.l[0]) && nullen(pt.r[0]) && nullen(pt.l[1]) && nullen(pt.r[1]));
     TR(ref) TR(u) Paare pr, pu;
     spiele(ref, pr, snap(&a->a, &c->a, 0, 0, true, false));
@@ -454,7 +466,7 @@ int main() {
     k35::Arbeitsbestand ab("test_arr_dj_kanal_ab14");
     k35::traeger(ab.pfad, "a2a0000000000e01", "--ohne-klick --traeger 0.1");   // the deck: a 12 kHz carrier on the right, silence on the left
     const double zu = -200.0;
-    const double f0[KAN] = {0.0, zu, zu, zu}, f6[KAN] = {-6.0, zu, zu, zu}, fz[KAN] = {zu, zu, zu, zu};
+    const std::vector<double> f0 = {0.0}, f6 = {-6.0}, fz = {zu};
     const size_t w0 = 100000, w1 = 130000;
     const Lauf6 g0 = kern_lauf6(ab.pfad, f0, {1});    // the group alone, deck/1 at 0 dB
     const Lauf6 g6 = kern_lauf6(ab.pfad, f6, {1});    // the same at -6 dB
@@ -474,24 +486,23 @@ int main() {
     std::printf("14: largest difference between group plus deck and the group alone: %.3g\n", fehler);
     PRUEF(fehler < 1e-5);
   }
-  {  // 15 K5, the review focus: groups on all four containers in one playback. With only the fader of channel c open the master carries exactly what the group of c
+  {  // 15 K5, the review focus: groups on all containers in one playback. With only the fader of channel c open the master carries exactly what the group of c
      // alone gives through its strip, and with all faders closed it is silent: every group plays on its own channel and nothing reaches the production sum
     k35::Arbeitsbestand ab("test_arr_dj_kanal_ab15");
     const double zu = -200.0;
-    double fz[KAN];
-    for (double& f : fz) f = zu;
-    const Lauf6 alle_zu = kern_lauf6(ab.pfad, fz, {1, 2, 3, 4});
+    const std::vector<double> fz(KAN, zu);
+    const Lauf6 alle_zu = kern_lauf6(ab.pfad, fz, alle_plaetze());
     PRUEF(spitze(alle_zu.l, 0) < 1e-6 && spitze(alle_zu.r, 0) < 1e-6);
     for (int k = 0; k < KAN; ++k) {
-      double fk[KAN];
-      for (int j = 0; j < KAN; ++j) fk[j] = j == k ? 0.0 : zu;
-      const Lauf6 alle = kern_lauf6(ab.pfad, fk, {1, 2, 3, 4});
+      std::vector<double> fk(KAN, zu);
+      fk[k] = 0.0;
+      const Lauf6 alle = kern_lauf6(ab.pfad, fk, alle_plaetze());
       const Lauf6 allein = kern_lauf6(ab.pfad, fk, {k + 1});
-      std::printf("15: channel %s open: all four groups peak %.6f, its group alone %.6f\n", KANAL_PFAD[k], spitze(alle.l, 100000, 130000), spitze(allein.l, 100000, 130000));
+      std::printf("15: channel %s open: all groups peak %.6f, its group alone %.6f\n", KANAL_PFAD[k], spitze(alle.l, 100000, 130000), spitze(allein.l, 100000, 130000));
       PRUEF(spitze(allein.l, 100000, 130000) > 0.05);
       double d = 0.0;
       for (size_t i = 0; i < alle.l.size() && i < allein.l.size(); ++i) d = std::max(d, std::fabs(static_cast<double>(alle.l[i]) - allein.l[i]));
-      PRUEF(d < 1e-4);   // the other three groups are closed behind their faders (-200 dB), not on this channel and not on the master
+      PRUEF(d < 1e-4);   // the other groups are closed behind their faders (-200 dB), not on this channel and not on the master
     }
   }
   {  // 16 K5, level reporting: a group on nr 1 plays on deck/1 while no track is loaded; /pegel carries deck/1 with the level of the strip. Without such a group an unloaded deck reports nothing
@@ -499,7 +510,7 @@ int main() {
     k35::Arbeitsbestand ab("test_arr_dj_kanal_ab16");
     k35::traeger(ab.pfad, "a2a0000000000e01", "--ohne-klick --traeger 0.1");
     const double zu = -200.0;
-    const double f0[KAN] = {0.0, 0.0, zu, zu};   // deck/1 and deck/2 open
+    const std::vector<double> f0 = {0.0, 0.0};   // deck/1 and deck/2 open
     const Lauf6 mit = kern_lauf6(ab.pfad, f0, {1});                  // group on deck/1, no deck loaded
     const Lauf6 ohne = kern_lauf6(ab.pfad, f0, {});                  // nothing at all
     const Lauf6 geladen = kern_lauf6(ab.pfad, f0, {}, true);         // a loaded, playing deck 1 and no group
@@ -516,7 +527,7 @@ int main() {
     k35::Arbeitsbestand ab("test_arr_dj_kanal_ab17");
     k35::traeger(ab.pfad, "a2a0000000000e01", "--ohne-klick --traeger 0.1");
     const double zu = -200.0;
-    const double f0[KAN] = {zu, zu, zu, zu};   // every channel closed
+    const std::vector<double> f0(KAN, zu);   // every channel closed
     auto ring = [&](const std::vector<int>& kan, bool deck, double (&spitze_kanal)[2]) {
       auto* h = static_cast<cdj_huellen_kopf*>(std::aligned_alloc(64, CDJ_HUELLEN_BYTES));
       cdj_huellen_init(h);
@@ -540,23 +551,104 @@ int main() {
     PRUEF(ohne[0] == 0.0 && ohne[1] == 0.0);        // as before: an unbelegt deck channel stays at zero
     PRUEF(geladen[0] > 0.01 && geladen[1] == 0.0);  // a loaded deck still fills its channel, as before
   }
-  {  // 18 K5: `cypherdj-arr/4` files, the kernel. dj 1 sounds in container A (deck/1), dj 4 in container D (pad/2), each only behind its own fader; dj 5 is refused by the loader (test_arr_lader)
+  {  // 18 K5: `cypherdj-arr/4` files, the kernel. dj 1 sounds in container A (deck/1), dj 4 in container D (pad/2), each only behind its own fader; a DJ output beyond the last place is refused by the loader (test_arr_lader)
     k35::Arbeitsbestand ab("test_arr_dj_kanal_ab18");
     const double zu = -200.0;
     const size_t w0 = 100000, w1 = 130000;
-    for (int nr = 1; nr <= 4; ++nr) {
-      double f[KAN], g[KAN];
-      for (int j = 0; j < KAN; ++j) {
-        f[j] = j == nr - 1 ? 0.0 : zu;   // only the fader of the container of this DJ output open
-        g[j] = zu;
-      }
+    for (int nr = 1; nr <= KAN; ++nr) {
+      std::vector<double> f(KAN, zu), g(KAN, zu);
+      f[nr - 1] = 0.0;   // only the fader of the container of this DJ output open
       const Lauf6 offen = kern_lauf6(ab.pfad, f, {nr});
       const Lauf6 zu_ = kern_lauf6(ab.pfad, g, {nr});
-      const Lauf6 fremd = kern_lauf6(ab.pfad, f, {nr % 4 + 1});   // the module sits in another container: the open fader does not hear it
-      std::printf("18: dj %d: container %c open peak %.6f, all faders closed %.3g, the module in another container %.3g\n", nr, 'A' + nr - 1, spitze(offen.l, w0, w1), spitze(zu_.l, 0), spitze(fremd.l, 0));
+      const Lauf6 fremd = kern_lauf6(ab.pfad, f, {nr % KAN + 1});   // the module sits in another container: the open fader does not hear it
+      std::printf("18: dj %d: container %s open peak %.6f, all faders closed %.3g, the module in another container %.3g\n", nr, KANAL_PFAD[nr - 1], spitze(offen.l, w0, w1), spitze(zu_.l, 0), spitze(fremd.l, 0));
       PRUEF(spitze(offen.l, w0, w1) > 0.05);
       PRUEF(spitze(zu_.l, 0) < 1e-6 && spitze(zu_.r, 0) < 1e-6);
       PRUEF(spitze(fremd.l, 0) < 1e-6 && spitze(fremd.r, 0) < 1e-6);
+    }
+  }
+  {  // 19 the ear on the places without a player: their level sits in the extension block of the envelope ring, one slot each
+    k35::Arbeitsbestand ab("test_arr_dj_kanal_ab19");
+    const std::vector<double> fz(KAN, ZU);   // closed: the tap sits before the fader
+    int ohne_player = 0;
+    for (int nr = 1; nr <= KAN; ++nr) {
+      if (cdj::player_of_place(nr) != cdj::PULT_NO_PLAYER) continue;
+      ++ohne_player;
+      auto* h = static_cast<cdj_huellen_kopf*>(std::aligned_alloc(64, CDJ_HUELLEN_BYTES));
+      cdj_huellen_init(h);
+      kern_lauf6(ab.pfad, fz, {nr}, false, h);
+      const uint64_t w = cdj_lade(&h->w);
+      PRUEF(w > 2000);
+      for (int andere = 1; andere <= KAN; ++andere) {
+        if (cdj::player_of_place(andere) != cdj::PULT_NO_PLAYER) continue;
+        const int slot = cdj::envelope_slot_of_place(andere);
+        PRUEF(slot >= static_cast<int>(CDJ_HUELLEN_KANAELE));
+        if (slot < static_cast<int>(CDJ_HUELLEN_KANAELE)) continue;
+        double pk = 0.0;
+        for (uint64_t rr = w - 2000; rr < w; ++rr)
+          pk = std::max(pk, static_cast<double>(cdj_huellen_zusatz_ort(h, rr, static_cast<unsigned>(slot) - CDJ_HUELLEN_KANAELE)->spitze));
+        std::printf("19: group on %s: ring slot %d (%s) peak %.4f\n", KANAL_PFAD[nr - 1], slot, KANAL_PFAD[andere - 1], pk);
+        if (andere == nr) PRUEF(pk > 0.05);
+        else PRUEF(pk == 0.0);
+      }
+      std::free(h);
+    }
+    PRUEF(ohne_player == KAN - cdj::PULT_PLAYERS);
+  }
+  {  // 20 a recording of place E lands with its code: the take on that code carries the module of E, the take on the code of F is silent
+    k35::Arbeitsbestand ab("test_arr_dj_kanal_ab20");
+    const int e = cdj::PULT_PLAYERS + 1, f = e + 1;   // the first two places without a player
+    auto code_von = [](int platz) {
+      for (const cdj::PultRecCode& c : cdj::PULT_REC_CODE)
+        if (c.kind == cdj::PultRecKind::place && c.member == platz) return c.code;
+      return -1;
+    };
+    PRUEF(code_von(e) == 25 && code_von(f) == 26);
+    arr35::Lauf x(ab.pfad, "test_arr_dj_kanal_rec");
+    const std::string ordner = ab.pfad + "/rec";
+    PRUEF(std::system(("mkdir -p " + ordner).c_str()) == 0);
+    cdj::AufnahmeFaden faden(ordner);
+    const int64_t FR = 400000;
+    const std::string a = x.ordner.audio('a', FR, 0.25f);
+    modul_quelle(x, e);
+    x.lauf(4 * k35::N);
+    lade_roh(x, 1, live_datei_n(x, 1, a, FR, {e}));
+    x.lauf(x.kern->sample() + 8 * k35::N);
+    const int codes[2] = {code_von(e), code_von(f)};
+    cdj::RecSpur* ps[2];
+    for (int i = 0; i < 2; ++i) {
+      ps[i] = cdj::RecSpur::neu(4 + i, codes[i]);
+      faden.anmelden(ps[i]);
+      const int64_t ra = x.rec_spur(4 + i, 1, codes[i], ps[i]);
+      x.lauf(x.kern->sample() + 3 * k35::N);
+      PRUEF(x.quittung(ra, 3) != nullptr);
+    }
+    const int64_t r60 = x.rec_start(60, 0);
+    x.start(0.0, 0);
+    for (int i = 0; i < 700; ++i) { x.lauf(x.kern->sample() + k35::N); faden.durchgang(); }
+    PRUEF(x.quittung(r60, 2) != nullptr);
+    x.stopp(0);
+    for (int i = 0; i < 40; ++i) { x.lauf(x.kern->sample() + k35::N); faden.durchgang(); }
+    for (int i = 0; i < 20; ++i) faden.durchgang();
+    float pk[2] = {};
+    for (int i = 0; i < 2; ++i) {
+      std::ifstream in(ordner + "/aufnahme-" + std::to_string(4 + i) + "-60.f32", std::ios::binary);
+      const std::string roh((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+      PRUEF(!roh.empty());
+      for (size_t k = 0; k + 4 <= roh.size(); k += 4) {
+        float v;
+        std::memcpy(&v, roh.data() + k, 4);
+        pk[i] = std::max(pk[i], std::fabs(v));
+      }
+    }
+    std::printf("20: take of code %d peak %.4f, of code %d peak %.4f\n", codes[0], pk[0], codes[1], pk[1]);
+    PRUEF(pk[0] > 0.05f);
+    PRUEF(pk[1] == 0.0f);
+    for (int i = 0; i < 2; ++i) {
+      x.rec_spur(4 + i, 0, 0, nullptr);
+      x.lauf(x.kern->sample() + 3 * k35::N);
+      faden.abmelden(ps[i]);
+      cdj::RecSpur::frei(ps[i]);
     }
   }
   {  // 12 the swap that clears the module, at three quanta

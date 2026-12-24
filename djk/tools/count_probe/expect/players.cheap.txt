@@ -1,0 +1,15 @@
+# count probe expectation, entity players, stage cheap; recorded 2026-12-21 on 789062ec2; one name per line
+count-words:players
+pytest:test_name_list_universes.py::test_bk_strip_counts
+pytest:test_name_list_universes.py::test_hoer_kanal_refused
+pytest:test_name_list_universes.py::test_kanal_refused
+pytest:test_name_list_universes.py::test_player_alternation
+pytest:test_name_list_universes.py::test_player_count_and_one_past
+pytest:test_name_list_universes.py::test_player_paths
+pytest:test_name_list_universes.py::test_tool_channels
+pytest:test_pult_lists.py::test_derived_paths_and_suffix
+pytest:test_controls_lines_rows.py::test_row_digests_unchanged[attrappe]
+pytest:test_controls_lines_rows.py::test_row_digests_unchanged[info]
+pytest:test_schema_ties.py::test_folge_deck_is_the_player_range
+pytest:test_schema_ties.py::test_regler_pattern_follows_the_source
+schema-regler-pfad

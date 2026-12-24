@@ -1,0 +1,61 @@
+{
+ "schema": 1,
+ "name": "Nylon Guitar x Glass Harp",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "synth-golem",
+ "werte": {
+  "knob1": 0.7143,
+  "knob2": 0.5,
+  "knob3": 0.4,
+  "knob4": 0,
+  "knob5": 0.3,
+  "knob6": 0.4,
+  "knob7": 0.7,
+  "knob8": 0.15,
+  "knob9": 0.8,
+  "knob10": 0.3,
+  "knob11": 0,
+  "knob12": 0.5,
+  "knob13": 0.5,
+  "knob14": 0.5,
+  "knob15": 0.4,
+  "knob16": 1,
+  "knob17": 0.5,
+  "knob18": 0.5,
+  "knob19": 0,
+  "knob20": 0.0912,
+  "knob21": 0.8059,
+  "knob22": 0.9579,
+  "knob23": 0,
+  "knob24": 0.5,
+  "knob25": 0.1,
+  "knob26": 0.332
+ },
+ "beschreibung": {
+  "art": "pluck",
+  "unterart": "string",
+  "charakter": [
+   "warm",
+   "soft",
+   "clean"
+  ],
+  "genre": [
+   "downtempo",
+   "ambient"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Bred from Nylon Guitar and Glass Harp."
+ },
+ "tags": [
+  "synth-golem",
+  "bred"
+ ],
+ "notiz": "Bred 2026-12-22 from two kept presets; auditioned by the owner 2026-12-22 (Hoerbank).",
+ "angelegt": "2026-12-22T00:00:00.000Z",
+ "geaendert": "2026-12-22T00:00:00.000Z"
+}

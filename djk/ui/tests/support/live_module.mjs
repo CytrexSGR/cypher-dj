@@ -23,7 +23,7 @@ export function basisDatei(dir) {
   return f;
 }
 
-// `standard: true` keeps the layout a new live container gets (track, track, strudel, track); by default the four places are free, so a test that
+// `standard: true` keeps the layout a new live container gets (track, track, strudel, track); by default the places A to D are free, so a test that
 // puts a SEQ deck, a loop deck or a module in any place starts from an empty container
 export async function liveAufbau(t, { trenner = 'langsam', schritt = 0.1, speichern = true, kernDa = true, midi, standard = false } = {}) {
   const r = await aufbau(t, { mitKick: false });
@@ -32,7 +32,7 @@ export async function liveAufbau(t, { trenner = 'langsam', schritt = 0.1, speich
     const { slug } = pr.lege('Live', { live: true });
     const p = pr.lies(slug);
     p.gruppen = (p.gruppen ?? []).filter((g) => !g.strudel);
-    p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
+    p.plaetze = p.plaetze.map((x, i) => (i < 4 ? { typ: 'track' } : x));   // A to D free; the later places and the player stay
     pr.speichere(slug, p);
   }
   const dir = path.join(r.tmp, 'deckdaten');

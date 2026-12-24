@@ -16,7 +16,7 @@ using namespace arrtest;
 using cdj::ArrArt;
 
 static constexpr int64_t V = 537;
-static const double MITTE = 0.70710677;
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 
 // Schnappschuss mit Audio-Spuren 1..n (je ein Clip, 8 Beats); ziele[i] = Gruppe der Spur i+1 (0 = master)
 static cdj::ArrSnapshot* snap(const cdj::ArrAudio* a, const std::vector<int>& ziele, int64_t nr = 1) {

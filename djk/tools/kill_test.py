@@ -2,7 +2,7 @@
 """Kill test (release reliability R2): kill -9 once each on the page server, the leitstand, the core and an instrument host
 of a TEST instance, at fixed points of a production session, and prove that no acknowledged change is lost.
 
-Usage: kill_test.py --instanz a..i [--ausgabe DIR]
+Usage: kill_test.py --instanz a..i [--host arr1|bass|melodie] [--aufnahme] [--ausgabe DIR] [--summary]
 Exit:  0 all four kills passed, 1 a change was lost or a unit did not come back, 2 setup unusable.
 
 The instance must run (`djk-start --instanz <i> --strudel --instrumente`, silent sink). The script only ever acts on units
@@ -14,6 +14,20 @@ What is compared after each kill (after the unit is ready again and the project 
  (b) the knob value the core reports in GET /lage (field regler["pad/1/trim"]) against the last acknowledged value.
      Project track mixer rows (spur/<n>/...) are not part of /lage (server.ts lage() lists deck, pad and erz rows only), so a
      live strip trim is the knob that /lage can show. A knob that is not refilled is a FINDING in the report, with the numbers.
+
+The fourth kill (--host):
+ arr1 (default)  the production host of the Surge track slot 1, unit wirt-arr1. Needs Surge XT on the machine; the precheck starts it
+                 (djk-instrumente --arr1) when it is not running. Ready again = NRestarts plus one, unit active, page answering.
+ bass, melodie   a DJ instrument host that the package ships and that runs without Surge XT (`djk-start --instrumente --bass rb338
+                 --melodie baukasten`), unit wirt-bass or wirt-melodie. The instance must run it; the precheck never starts it.
+                 Ready again additionally needs a probe on that host, read before the kill (the reference) and after it:
+                 the status file names a NEW process (pid differs: instrument_host.py writes it only when ready, so the old file stays after
+                 a kill -9) that says bereit; the host answers `params` on its own socket with the same parameter names as before
+                 (the plugin is loaded again); the kern has linked its MIDI input and both audio returns again (pw-link -l), so the
+                 host can sound. The loss check (project.json, GET /proj/aktuell, core knobs) is the same as for every kill.
+                 What it does NOT prove: a signal level (nothing is measured on the sink), the plugin's runtime parameter values
+                 (a restarted VST3 host starts with the plugin defaults by design, nothing persists them), the Surge production
+                 path (freeze, export with a running arr1 host): that stays with the default variant on a machine that has Surge XT.
 """
 import argparse
 import json
@@ -45,6 +59,10 @@ IGNORIERT: tuple = ()
 PROJEKT_NAME = "kill-test"
 AUFNAHME_VOR_KILL_S = 4.0        # the page server is killed this long after REC was acknowledged (a take of 8 bars runs 16 s at 120 BPM)
 AUFNAHME_RATE = 48000            # sample rate of the core's takes
+HOSTS = ("arr1", "bass", "melodie")   # --host: the instrument host of the fourth kill
+HOST_LINKS = {"bass": ("midi_aus_1", "rueck_erz_2"), "melodie": ("midi_aus_2", "rueck_erz_3")}   # kern MIDI out and audio return, as djk-instrumente links them
+HOST_BASELINE_WAIT_S = 15.0        # the host's links may still be coming back from the core kill when the fourth kill is due
+HOST_SOCKET_WAIT_S = 3.0        # one question to the host socket
 
 
 # ---------------------------------------------------------------- pure logic
@@ -118,6 +136,7 @@ class Kill:
     name: str          # short name in the report
     einheit: str       # unit name without prefix and suffix
     nach: str          # session step whose acknowledgement the kill follows
+    probe: str = ""    # "wirt": the host probe (host_back_problems) is part of "ready again"; "": NRestarts, unit active, page answering
 
 
 KILL_PLAN = (
@@ -126,6 +145,15 @@ KILL_PLAN = (
     Kill("core", "kern", "knopf"),
     Kill("instrument host", "wirt-arr1", "knopf_antwort"),
 )
+
+def plan_for(host) -> tuple:
+    """The kill plan for --host: arr1 is KILL_PLAN unchanged; bass and melodie replace only the fourth kill by the shipped host with its probe."""
+    if host == "arr1":
+        return KILL_PLAN
+    if host not in HOSTS:
+        raise ValueError(f"host must be one of {', '.join(HOSTS)}, got {host!r}")
+    return KILL_PLAN[:3] + (Kill("instrument host", f"wirt-{host}", "knopf_antwort", probe="host"),)
+
 
 SCHRITTE = ("neu", "spur_audio", "spur_rb338", "spur_surge", "clip_midi", "noten", "clip_verschoben", "knopf", "knopf_antwort")
 
@@ -156,6 +184,7 @@ class Umgebung:
     def platte(self) -> Optional[dict]: raise NotImplementedError
     def aktuell(self) -> Optional[dict]: raise NotImplementedError
     def kern_knopf(self, pfad: str) -> Optional[float]: raise NotImplementedError   # the core's own report on /e/regler since its current generation
+    def host_state(self, einheit: str) -> dict: raise NotImplementedError   # host probe: {pid, bereit, answers, params (sorted names or None), missing_links}
     # recording part (--aufnahme)
     def laufdatei_da(self) -> bool: raise NotImplementedError          # a run file `.laufend-*.json` lies in the project's aufnahmen/
     def waise_messen(self, label: str) -> dict: raise NotImplementedError   # state of the orphan take: {label, f32_bytes, waechst, status, laufdatei_da, gerettet_saetze}
@@ -163,12 +192,98 @@ class Umgebung:
     def aufnahme_nach_oeffnen(self) -> dict: raise NotImplementedError  # {laufdatei_entfernt, take_dauer_s (None: no WAV), als_wiederhergestellt_gelistet}
 
 
-ALLE_EINHEITEN = ("kern", "notbahn", "leitstand", "oberflaeche", "wirt-arr1")
+BASE_UNITS = ("kern", "notbahn", "leitstand", "oberflaeche")
+ALLE_EINHEITEN = BASE_UNITS + ("wirt-arr1",)
 
 
-def _bereit(umg: Umgebung, k: Kill, vor: int, alt_generation: Optional[int]) -> tuple:
+def all_units(plan) -> tuple:
+    """The units whose NRestarts the report shows: the four of the instance plus the host the plan kills (wirt-arr1 only in the default plan)."""
+    return BASE_UNITS + tuple(dict.fromkeys(k.einheit for k in plan if k.einheit not in BASE_UNITS))
+
+
+# ---------------------------------------------------------------- host probe (pure parts)
+
+def read_links(text: str) -> set:
+    """`pw-link -l` -> {(output port, input port)}. A port header sits at the start of a line, its links below it as `|-> input` (for an
+    output port) or `|<- output` (for an input port); a link listed from both ends counts once."""
+    kanten, kopf = set(), None
+    for z in text.splitlines():
+        if not z.strip():
+            continue
+        if not z[0].isspace():
+            kopf = z.strip()
+            continue
+        t = z.strip()
+        if kopf is not None and t.startswith("|->"):
+            kanten.add((kopf, t[3:].strip()))
+        elif kopf is not None and t.startswith("|<-"):
+            kanten.add((t[3:].strip(), kopf))
+    return kanten
+
+
+def host_links(instanz: str, host: str) -> list:
+    """The three links a running DJ host has (djk-instrumente): kern MIDI out -> events-in, audio-out1/2 -> the kern's return L/R."""
+    if host not in HOST_LINKS:
+        raise ValueError(f"no links known for host {host!r}")
+    kern, wirt = f"cypherdj-kern-{instanz}", f"cypherdj-wirt-{host}-{instanz}"
+    midi, rueck = HOST_LINKS[host]
+    return [(f"{kern}:{midi}", f"{wirt}:events-in"), (f"{wirt}:audio-out1", f"{kern}:{rueck}_L"), (f"{wirt}:audio-out2", f"{kern}:{rueck}_R")]
+
+
+def missing_links(text: str, instanz: str, host: str) -> list:
+    """Links of the host that `pw-link -l` (text) does not show, as `output -> input`."""
+    da = read_links(text)
+    return [f"{a} -> {b}" for a, b in host_links(instanz, host) if (a, b) not in da]
+
+
+def baseline_problems(basis: dict) -> list:
+    """Why the host cannot serve as the reference of the probe (empty: it can)."""
+    g = []
+    if basis.get("pid") is None:
+        g.append("no status file with a pid")
+    if not basis.get("bereit"):
+        g.append("the status file does not say bereit")
+    if not basis.get("answers"):
+        g.append("the host socket does not answer")
+    g += [f"not linked: {k}" for k in basis.get("missing_links") or []]
+    return g
+
+
+def host_back_problems(basis: dict, jetzt: dict) -> list:
+    """What is still missing for the killed host to count as back (empty: back). `basis` was read before the kill."""
+    g = []
+    if jetzt.get("pid") is None:
+        g.append("status file missing or unreadable")
+    elif jetzt["pid"] == basis.get("pid"):
+        g.append(f"status file still names the killed process (pid {jetzt['pid']})")
+    if not jetzt.get("bereit"):
+        g.append("status file does not say bereit")
+    if not jetzt.get("answers"):
+        g.append("host socket does not answer")
+    elif basis.get("params") is not None and jetzt.get("params") != basis["params"]:
+        g.append(f"parameter list differs from before the kill ({len(basis['params'])} names before, "
+                 f"{'none' if jetzt.get('params') is None else len(jetzt['params'])} after)")
+    g += [f"not linked: {k}" for k in jetzt.get("missing_links") or []]
+    return g
+
+
+def _host_baseline(umg: Umgebung, einheit: str) -> dict:
+    """The host's state before its kill; bounded wait for its links (the core kill before may still be re-linking), then a setup error."""
+    t0 = umg.jetzt()
+    while True:
+        basis = umg.host_state(einheit)
+        gruende = baseline_problems(basis)
+        if not gruende:
+            return basis
+        if umg.jetzt() - t0 >= HOST_BASELINE_WAIT_S:
+            raise Einrichtungsfehler(f"{einheit}: not usable as the kill target after {HOST_BASELINE_WAIT_S:.0f} s ({'; '.join(gruende)})")
+        umg.schlaf(SCHRITT_S)
+
+
+def _bereit(umg: Umgebung, k: Kill, vor: int, alt_generation: Optional[int], basis: Optional[dict] = None) -> tuple:
     """Wait for readiness after a kill. Returns (ready, seconds, notes). Core: new generation on /e/neustart, cross-checked with
-    the generation of /zustand/kern, NRestarts plus one. Others: NRestarts plus one, unit active, page answering."""
+    the generation of /zustand/kern, NRestarts plus one. Others: NRestarts plus one, unit active, page answering. A kill with a probe
+    (k.probe == "host") additionally needs host_back_problems(basis, state now) to be empty."""
     t0 = umg.jetzt()
     notiz = []
     if k.einheit == "kern":
@@ -184,12 +299,17 @@ def _bereit(umg: Umgebung, k: Kill, vor: int, alt_generation: Optional[int]) -> 
             notiz.append(f"core: /e/neustart said generation {neu}, /zustand/kern says {umg.zustand_generation()}")
             return False, umg.jetzt() - t0, notiz
     ende = t0 + BEREIT_FRIST_S
+    gruende: list = []
     while True:
         r = umg.restarts(k.einheit)
         if r is not None and r >= vor + 1 and umg.aktiv(k.einheit) and umg.seite_antwortet():
-            return True, umg.jetzt() - t0, notiz
+            gruende = host_back_problems(basis, umg.host_state(k.einheit)) if k.probe == "host" else []
+            if not gruende:
+                return True, umg.jetzt() - t0, notiz
         if umg.jetzt() >= ende:
             notiz.append(f"{k.einheit}: not ready within {BEREIT_FRIST_S:.0f} s (NRestarts {vor} -> {r}, active {umg.aktiv(k.einheit)}, page answers {umg.seite_antwortet()})")
+            if gruende:
+                notiz.append(f"{k.einheit}: host probe: {'; '.join(gruende)}")
             return False, umg.jetzt() - t0, notiz
         umg.schlaf(SCHRITT_S)
 
@@ -271,6 +391,7 @@ def lauf(umg: Umgebung, plan=KILL_PLAN, schritte=SCHRITTE, aufnahme: bool = Fals
         plan = tuple(Kill(k.name, k.einheit, "aufnahme") if k.einheit == "oberflaeche" else k for k in plan)
     ack: Optional[dict] = None
     knopf_ack: dict = {}
+    einheiten = all_units(plan)
     nach = {k.nach: k for k in plan}
     try:
         for name in schritte:
@@ -286,18 +407,21 @@ def lauf(umg: Umgebung, plan=KILL_PLAN, schritte=SCHRITTE, aufnahme: bool = Fals
             k = nach.get(name)
             if k is None:
                 continue
-            vor = {u: umg.restarts(u) for u in ALLE_EINHEITEN}
+            vor = {u: umg.restarts(u) for u in einheiten}
             if vor.get(k.einheit) is None:
                 raise Einrichtungsfehler(f"{k.einheit}: NRestarts unknown before the kill")
+            host_before = _host_baseline(umg, k.einheit) if k.probe == "host" else None   # the reference of the probe, read before the kill
             alt_gen = umg.kern_generation()
             pid = umg.kill(k.einheit)
             kill_zeit = umg.jetzt()
-            bereit, sek, befund = _bereit(umg, k, vor[k.einheit], alt_gen)
+            bereit, sek, befund = _bereit(umg, k, vor[k.einheit], alt_gen, host_before)
             eintrag = {"kill": k.name, "einheit": k.einheit, "nach_schritt": name, "pid": pid, "bereit": bereit,
                        "bereit_nach_s": round(sek, 2), "restarts_vor": vor[k.einheit], "restarts_nach": umg.restarts(k.einheit),
-                       "restarts_alle_vor": vor, "restarts_alle_nach": {u: umg.restarts(u) for u in ALLE_EINHEITEN},
+                       "restarts_alle_vor": vor, "restarts_alle_nach": {u: umg.restarts(u) for u in einheiten},
                        "pfade_platte": [], "pfade_aktuell": [], "pfade_platte_vor": None, "pfade_aktuell_vor": None,
                        "knopf": None, "befund": befund, "verloren": False}
+            if host_before is not None:
+                eintrag["host_probe"] = {"before": host_before, "after": umg.host_state(k.einheit)}
             bericht["kills"].append(eintrag)
             if not bereit:
                 eintrag["verloren"] = None   # not measurable
@@ -377,6 +501,11 @@ def bericht_md(b: dict) -> str:
     for k in b["kills"]:
         z.append(f"## {k['kill']} (`{k['einheit']}`, after step `{k['nach_schritt']}`)")
         z.append(f"- killed pid {k['pid']}; ready: {'yes' if k['bereit'] else 'NO'} after {k['bereit_nach_s']} s; NRestarts {k['restarts_vor']} -> {k['restarts_nach']}")
+        if "host_probe" in k:
+            v, n = k["host_probe"]["before"], k["host_probe"]["after"]
+            z.append(f"- host probe: status file process pid {v.get('pid')} -> {n.get('pid')}, bereit {'yes' if n.get('bereit') else 'NO'}; "
+                     f"socket answers {'yes' if n.get('answers') else 'NO'}, parameter names {len(v['params']) if v.get('params') is not None else 'n/a'} before, "
+                     f"{len(n['params']) if n.get('params') is not None else 'n/a'} after; links missing: {n.get('missing_links') or 'none'}")
         z.append(f"- differing paths, project.json after reopen: {k['pfade_platte'] or 'none'}; GET /proj/aktuell after reopen: {k['pfade_aktuell'] or 'none'}")
         if k["pfade_platte_vor"] is not None:
             z.append(f"- before the reopen: project.json {k['pfade_platte_vor'] or 'none'}, GET /proj/aktuell {k['pfade_aktuell_vor'] or 'none'}")
@@ -403,6 +532,23 @@ def bericht_md(b: dict) -> str:
             z.append(f"  - {w['label']}: f32 {w['f32_bytes']} bytes, growing {'yes' if w['waechst'] else 'no'}, sidecar {w['status']}, "
                      f"run file {'present' if w['laufdatei_da'] else 'gone'}, recovered records {w['gerettet_saetze']}")
     return "\n".join(z) + "\n"
+
+
+def summary_lines(b: dict) -> list:
+    """One fixed-format line per kill, then KILL RESULT PASS or KILL RESULT FAIL <outcome>; a missing or None 'verloren' reads as lost=unknown."""
+    z = []
+    ok = True
+    for k in b["kills"]:
+        v = k.get("verloren")
+        lost = "unknown" if v is None else ("yes" if v else "no")
+        ready = bool(k.get("bereit"))
+        z.append(f"KILL {k['kill']} unit={k['einheit']} ready={'yes' if ready else 'no'} ready_s={k.get('bereit_nach_s')} lost={lost}")
+        if not ready or lost != "no":
+            ok = False
+    if b.get("befunde"):
+        ok = False
+    z.append("KILL RESULT PASS" if ok else f"KILL RESULT FAIL {b['ausgang']}")
+    return z
 
 
 def schreibe_bericht(b: dict, ordner: str) -> None:
@@ -638,6 +784,50 @@ class EchteUmgebung(Umgebung):
         v = self.beo.knopf(pfad)
         return float(v) if v is not None else None
 
+    def host_state(self, einh):
+        """Host probe of a DJ instrument host (wirt-bass, wirt-melodie): the status file instrument_host.py writes when it is ready, one `params` question
+        on the host's own socket, the links in the PipeWire graph. Everything it cannot read reads as "not there", never as an exception."""
+        g = einh[len("wirt-"):] if einh.startswith("wirt-") else einh
+        pid, bereit = None, False
+        try:
+            with open(os.path.join(self.wurzel, f"wirt-{g}.json")) as f:
+                d = json.load(f)
+            pid = d["pid"] if isinstance(d.get("pid"), int) else None
+            bereit = d.get("bereit") is True
+        except (OSError, ValueError, AttributeError):
+            pass
+        answered, params = self._host_ask(os.path.join(self.wurzel, f"wirt-{g}.sock"))
+        try:
+            text = subprocess.run(["pw-link", "-l"], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            text = ""
+        return {"pid": pid, "bereit": bereit, "answers": answered, "params": params, "missing_links": missing_links(text, self.i, g)}
+
+    @staticmethod
+    def _host_ask(sock_pfad):
+        """One line `{"befehl":"params"}` to the host (host_control.py, one JSON line in, one out). -> (answered, sorted parameter names or None).
+        A host that answers without a parameter list (a Surge host refuses `params`) has answered all the same."""
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(HOST_SOCKET_WAIT_S)
+        try:
+            s.connect(sock_pfad)
+            s.sendall(b'{"befehl":"params"}\n')
+            daten = b""
+            while not daten.endswith(b"\n") and len(daten) < (1 << 20):
+                teil = s.recv(65536)
+                if not teil:
+                    break
+                daten += teil
+            reply = json.loads(daten)
+        except (OSError, ValueError):
+            return False, None
+        finally:
+            s.close()
+        if not isinstance(reply, dict):
+            return False, None
+        p = reply.get("params")
+        return True, (sorted(p) if reply.get("ok") is True and isinstance(p, dict) else None)
+
     # session
     def _aendern(self, label, befehle):
         c, d = self.http("GET", "/proj/aktuell?nur=rev")
@@ -802,18 +992,25 @@ class EchteUmgebung(Umgebung):
         self.beo.schliessen()
 
 
-def vorpruefung(umg: EchteUmgebung) -> None:
-    """Readiness of the instance: four units active, the host unit active (started if needed), the page answers 200."""
+def vorpruefung(umg: EchteUmgebung, host: str = "arr1") -> None:
+    """Readiness of the instance: four units active, the host unit active, the page answers 200. The default host (arr1, Surge) is started if
+    needed; a shipped host (bass, melodie) must already run (djk-start --instrumente) and must be usable as the target of its probe."""
     text = umg._zustand_text()
     z = lies_zustand(text)
     for u in ("kern", "notbahn", "leitstand", "oberflaeche"):
         s = z.get(einheit(umg.i, u))
         if not s or not s[0]:
             raise Einrichtungsfehler(f"{einheit(umg.i, u)} is not active")
-    if not umg.aktiv("wirt-arr1"):  # not in djk-start --zustand
-        subprocess.run([os.path.join(umg.djk, "start", "djk-instrumente"), "--instanz", umg.i, "--arr1"], capture_output=True, text=True, timeout=120)
-        if not umg.aktiv("wirt-arr1"):
-            raise Einrichtungsfehler(f"{einheit(umg.i, 'wirt-arr1')} did not start")
+    if host == "arr1":
+        if not umg.aktiv("wirt-arr1"):  # not in djk-start --zustand
+            subprocess.run([os.path.join(umg.djk, "start", "djk-instrumente"), "--instanz", umg.i, "--arr1"], capture_output=True, text=True, timeout=120)
+            if not umg.aktiv("wirt-arr1"):
+                raise Einrichtungsfehler(f"{einheit(umg.i, 'wirt-arr1')} did not start")
+    else:
+        wirt = plan_for(host)[-1].einheit
+        if not umg.aktiv(wirt):
+            raise Einrichtungsfehler(f"{einheit(umg.i, wirt)} is not active (start the instance with djk-start --instrumente; the kill test does not start a shipped host)")
+        _host_baseline(umg, wirt)   # the host answers, says bereit and is linked: otherwise its kill would prove nothing
     if not umg.seite_antwortet():
         raise Einrichtungsfehler("the page does not answer 200")
     t0 = time.monotonic()
@@ -823,12 +1020,20 @@ def vorpruefung(umg: EchteUmgebung) -> None:
         raise Einrichtungsfehler("no core generation seen on /k/willkommen within 10 s")
 
 
-def main(argv=None) -> int:
+def parse_args(argv=None):
     ap = argparse.ArgumentParser(description="kill -9 once each on page server, leitstand, core and an instrument host of a test instance")
     ap.add_argument("--instanz", required=True)
+    ap.add_argument("--host", choices=HOSTS, default="arr1",
+                    help="the instrument host of the fourth kill: arr1 (default, the Surge production host), or bass / melodie (the DJ host the package ships, "
+                         "runs without Surge XT; the instance must have been started with djk-start --instrumente)")
     ap.add_argument("--aufnahme", action="store_true", help="also record 8 bars on an armed audio track; the page server kill falls into the recording")
     ap.add_argument("--ausgabe", default=None, help="report folder (default ~/messungen/2026-11-23-release-reliability/kill, with --aufnahme kill-aufnahme)")
-    a = ap.parse_args(argv)
+    ap.add_argument("--summary", action="store_true", help="print one KILL line per killed process and a KILL RESULT line after the report")
+    return ap.parse_args(argv)
+
+
+def main(argv=None) -> int:
+    a = parse_args(argv)
     if a.ausgabe is None:
         a.ausgabe = os.path.expanduser("~/messungen/2026-11-23-release-reliability/" + ("kill-aufnahme" if a.aufnahme else "kill"))
     djk = os.environ.get("DJK") or os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -838,8 +1043,8 @@ def main(argv=None) -> int:
         print(f"setup unusable: {ex}", file=sys.stderr)
         return 2
     try:
-        vorpruefung(umg)
-        code, bericht = lauf(umg, aufnahme=a.aufnahme)
+        vorpruefung(umg, a.host)
+        code, bericht = lauf(umg, plan=plan_for(a.host), aufnahme=a.aufnahme)
     except Einrichtungsfehler as ex:
         print(f"setup unusable: {ex}", file=sys.stderr)
         return 2
@@ -847,6 +1052,8 @@ def main(argv=None) -> int:
         umg.schliessen()
     schreibe_bericht(bericht, a.ausgabe)
     print(bericht_md(bericht))
+    if a.summary:
+        print("\n".join(summary_lines(bericht)))
     return code
 
 

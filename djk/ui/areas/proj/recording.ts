@@ -75,6 +75,7 @@ interface Platz { minFreiBytes?: number; statfs?: (ordner: string) => { bavail: 
 const NACHLAUF_MAX = 480000;                                                  // osc.json /k/rec/start nachlauf_samples
 const MIDI_EINGANG = 30;                                                      // /k/rec/spur eingang of midi_ein_1 (an instrument track, T7a)
 const midiSchluessel = (kennung: number): string => `m:${kennung}`;           // key of the one MIDI report of a run in `gemeldet` / `wartend`
+const KERN_NEUSTART = 'kern_neustart';                                        // why a run ended: the core that recorded it is gone
 const eingangVon = (s: { aufnahme?: { eingang: unknown } }): { art: string } => s.aufnahme!.eingang as { art: string };
 // Plan addendum N1: the keys follow the focus. The track in front (TastenArm, session state of the page server) counts as MIDI-armed for the core in
 // addition to the arms of the project; it is never written into the project and never part of a take (start sends the project's arms only).
@@ -106,6 +107,8 @@ export class Aufnahme {
   private readonly entferneLauf: (ordner: string, kennung: number) => void;
   private readonly tasten: TastenArm | null;      // N1: the focus arm of the keys (null: the page server has none)
   private readonly kartenZustand: () => number | undefined;   // the core's map state as the output area mirrors it (0 none, 1 aktiv, 2 uebersteuert, 3 aus)
+  // an instrument on this pair runs on the studio's clock, sent early by its lead (areas/live/instrument.ts)
+  clockedPair: (paar: number) => boolean = () => false;
   private readonly minFreiBytes: number;           // 1.8 T9 (D19, AK28): less free space than this on a folder refuses the start (kein_platz)
   private readonly statfs: (ordner: string) => { bavail: number; bsize: number };
   // 1.8 S2b (D9): ausgang_vorhalt of the last /zustand/rec. 1.8 T2: it contains the delay compensation (pdc_latenz) of the playback loaded in the
@@ -270,7 +273,9 @@ export class Aufnahme {
     const mv = Math.round(k.midi.versatz_samples ?? 0);
     if (midi.length > 0 && (!Number.isFinite(mv) || mv < 0 || mv > NACHLAUF_MAX)) throw new ProjFehler(409, 'latenz_ungueltig', { versatz_samples: mv });
     for (const s of midi) versatz.set(s.nr, mv);
-    for (const s of extern) {
+    // a clocked instrument arrives on the beat already (spec 2026-12-23 I9): no profile, no core delay
+    const clocked = extern.filter((s) => this.clockedPair((s.aufnahme!.eingang as EingangExtern).paar));
+    for (const s of extern.filter((x) => !clocked.includes(x))) {
       const l = k.eingaenge[(s.aufnahme!.eingang as EingangExtern).paar - 1].latenz;
       if (l === null) { if (!hinweise.includes('latenz_fehlt')) hinweise.push('latenz_fehlt'); }
       else if (this.quantum > 0 && l.quantum !== this.quantum && !hinweise.includes('latenz_veraltet')) hinweise.push('latenz_veraltet');
@@ -278,7 +283,7 @@ export class Aufnahme {
       if (!Number.isFinite(v) || v < 0 || v > NACHLAUF_MAX) throw new ProjFehler(409, 'latenz_ungueltig', { versatz_samples: v });
       versatz.set(s.nr, v);
     }
-    return { versatz, kompensiert: [...extern, ...midi].map((s) => s.nr), hinweise };
+    return { versatz, kompensiert: [...extern.filter((s) => !clocked.includes(s)), ...midi].map((s) => s.nr), hinweise };
   }
 
   // 1.8 T2: adds what the core delays its master (limiter, channel, PDC of the playback in force) to the profile samples of the external tracks.
@@ -512,9 +517,12 @@ export class Aufnahme {
     try {
       // the MIDI take is ONE report for all instrument tracks of the run (spur 0, art 1): wait for it once
       const audio = l.spuren.filter((s) => s.art === undefined);
-      if (l.verworfen !== null) this.loescheLaufHaken(l);   // the user's own abort: the core discarded the take, nothing to rescue
+      // the user's own abort: the core discarded the take, nothing to rescue. After a core restart the raw take is there and the run file stays.
+      if (l.verworfen !== null && l.verworfen !== KERN_NEUSTART) this.loescheLaufHaken(l);
       const antwort = l.verworfen !== null
-        ? alsAntwort(new ProjFehler(409, 'aufnahme_abgebrochen', { grund: l.verworfen }), this.ctx)
+        ? alsAntwort(new ProjFehler(409, 'aufnahme_abgebrochen', { grund: l.verworfen,
+          ...(l.verworfen === KERN_NEUSTART
+            ? { text: 'the core restarted during the recording; the raw take is recovered when the project is next opened' } : {}) }), this.ctx)
         : await this.uebernehmen(l, await Promise.all(audio.map((s) => this.warteMeldung(s.nr, l.kennung))),
           audio.length < l.spuren.length ? await this.warteSchluessel(midiSchluessel(l.kennung)) : null);
       this.letzte = { kennung: l.kennung, antwort, geliefert: false };
@@ -582,6 +590,11 @@ export class Aufnahme {
     const w = aendereStand(o.verlauf, o.projekt, neu, meta, this.zugang.haken());
     if (w.eintrag !== null) await this.zugang.uebernimm(w, meta);
     this.entscheideLaufDatei(l, ergebnis);   // B11: only after the project was saved; a throw above leaves the run file for the rescue
+    // every take is saved: its WAV in the project holds the same samples, the raw copy in the work folder (23 MB per minute) goes
+    if (ergebnis.every((e) => !e.fehler)) {
+      const roh = (nr: number): string => path.join(this.zugang.arbeitsordner(), `aufnahme-${nr}-${l.kennung}.f32`);
+      for (const s of l.spuren) if (s.art === undefined) fs.rmSync(roh(s.nr), { force: true });
+    }
     return { code: 200, j: { takes: ergebnis, rev: this.zugang.offen()?.projekt.rev ?? w.projekt.rev } };
   }
 
@@ -651,7 +664,12 @@ export class Aufnahme {
     // D13: a new core generation knows nothing of what the old one confirmed; a hello flushes what waits
     if (adresse === '/k/willkommen' || adresse === '/e/neustart') {
       const g = Number(f.generation);
-      if (this.generation !== g) { this.generation = g; this.imKern.clear(); this.kernBereinigt = false; this.arrNr = null; this.vorhalt = null; }
+      if (this.generation !== g) {
+        const neuerKern = this.generation !== null;
+        this.generation = g; this.imKern.clear(); this.kernBereinigt = false; this.arrNr = null; this.vorhalt = null;
+        const l = this.lauf;   // the new core knows nothing of the run and will never report its take
+        if (neuerKern && l && !l.abschluss) { l.verworfen = KERN_NEUSTART; void this.beende(l).catch(() => { /* the result is in letzte */ }); }
+      }
       this.planeAbgleich();
       return;
     }
@@ -699,9 +717,11 @@ const eingangCode = (e: EingangIntern | EingangExtern): number => (e.art === 'ex
 
 export function aufnahmeBereich(ctx: BereichKontext, zugang: ProjZugang,
   opt: { fristMs?: number; geraeteKonfig?: string; zustandMs?: number;
-    ladeMs?: number; tasten?: TastenArm; laufDatei?: LaufDateiOpt; kartenZustand?: () => number | undefined } & Platz = {}): Bereich & { aufnahme: Aufnahme } {
+    ladeMs?: number; tasten?: TastenArm; laufDatei?: LaufDateiOpt; kartenZustand?: () => number | undefined;
+    clockedPair?: (paar: number) => boolean } & Platz = {}): Bereich & { aufnahme: Aufnahme } {
   const a = new Aufnahme(ctx, zugang, opt.fristMs, opt.geraeteKonfig, opt.zustandMs, opt.ladeMs,
     { minFreiBytes: opt.minFreiBytes, statfs: opt.statfs }, opt.tasten ?? null, opt.laufDatei ?? {}, opt.kartenZustand);
+  if (opt.clockedPair) a.clockedPair = opt.clockedPair;
   const antworte = async (r: http.ServerResponse, f: () => Antwort | Promise<Antwort>): Promise<void> => {
     let x: Antwort;
     try { x = await f(); } catch (e) { x = alsAntwort(e, ctx); }

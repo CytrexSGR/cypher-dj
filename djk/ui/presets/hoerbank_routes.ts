@@ -1,11 +1,16 @@
 // Hoerbank routes (all below /presets/hoerbank/, registered before the presets catch-all):
 //   POST start      {ids?: string[], filter?: {...}|"a=b&c=d", nur_ungehoert?: bool, ausgang?: kopfhoerer|lautsprecher|auto}  -> the state
 //   POST spiele | stopp | umschalten | weiter | zurueck | ende                                                         -> the state
+//   POST dry        {dry?: boolean}          effects only: hear the preset dry or through the effect (without dry: the other side)    -> the state
 //   POST gehe       {index, spielen?}        POST ausgang {ausgang}        POST urteil {urteil, notiz?, id?}   (id = the preset the caller sees; another current preset refuses with preset_gewechselt)        POST notiz {notiz}
 //   POST zuruecknehmen {id}                  takes a verdict back (a discarded preset is listed again)
-//   POST entwurf    {entwuerfe: [{name, graph, werte, beschreibung, tags?, notiz?}], ausgang?}   builds drafts (a graph with knob values) and queues them on the bench
+//   POST entwurf    {entwuerfe: [{name, graph, werte, beschreibung, tags?, notiz?} | {name, geraet: 'surge', datei|patch, beschreibung, ...}], ausgang?}   builds drafts (a graph with knob values, or a Surge patch levelled into its state) and queues them on the bench
 //                   without touching the library; answers the state plus entwuerfe: {angelegt, doppelt, abgelehnt}. Only a "behalten" verdict keeps a draft.
-//   GET  entwuerfe  the drafts on disk with their verdict and whether they are queued
+//   GET  entwuerfe  the drafts on disk (rows as in GET /presets, so the page filters them alike) with their verdict and whether they are queued
+//   POST zucht      {graph, anzahl?: 1..24, saat?, ausgang?, einreihen?}   breeds new sounds from the kept presets of that instrument (zucht.ts, some 10 s to two minutes) and queues them
+//                   as drafts (einreihen false: only builds them, the page opens the bench itself); answers the state plus zucht: {graph, eltern, probiert, sauber, entwuerfe: {angelegt, doppelt, abgelehnt}}
+//                   graph "surge": the kept Surge presets, another program, under a minute (surge_breed.ts); short? says why fewer came
+//   GET  zucht      the instruments that have kept presets: {mindestens, graphen: [{graph, titel, eltern, bereit}]}
 //   GET  stand                               the state (queue position, current preset, verdict, output, reason when silent)
 //   GET  urteile?seit=&urteil=&mit_notiz=1&nur_aktuelle=1   all verdicts, compact
 // A refusal is { ok: false, grund, fehler, text } (the route contract's error shape); a success carries the state.
@@ -21,6 +26,7 @@ import { PresetVorhoerFehler } from './prelisten.ts';
 import { istUrteil, klangHash, type HoerbankUrteile } from './hoerbank_urteile.ts';
 import type { PresetSpeicher } from './store.ts';
 import type { EntwurfLager } from './hoerbank_entwuerfe.ts';
+import { ELTERN_MIN, type Zucht } from './zucht.ts';
 
 type Ctx = { log: (z: Record<string, unknown>) => void; quelle: () => 'cypher' | 'andreas' };
 const abgelehnt = (a: http.ServerResponse, code: number, grund: string, text: string): void => json(a, code, { ok: false, grund, fehler: grund, text });
@@ -39,7 +45,7 @@ export function filterAlsQuery(f: unknown): URLSearchParams {
   return s;
 }
 
-export interface HoerbankRoutenOptionen { bank: Hoerbank; urteile: HoerbankUrteile; speicher: PresetSpeicher; entwuerfe?: EntwurfLager; filterVon: (s: URLSearchParams) => Filter }
+export interface HoerbankRoutenOptionen { bank: Hoerbank; urteile: HoerbankUrteile; speicher: PresetSpeicher; entwuerfe?: EntwurfLager; zucht?: Zucht; filterVon: (s: URLSearchParams) => Filter }
 
 export function hoerbankRouten(ctx: Ctx, o: HoerbankRoutenOptionen): Route[] {
   const { bank, urteile, speicher } = o;
@@ -63,7 +69,7 @@ export function hoerbankRouten(ctx: Ctx, o: HoerbankRoutenOptionen): Route[] {
   const entwurfRouten = (lager: EntwurfLager): Route[] => [
     { ...post('/presets/hoerbank/entwurf', async (d) => {
       if (d.ausgang !== undefined && typeof d.ausgang !== 'string') throw new HoerbankFehler(400, 'ausgang_unbekannt', HOERBANK_TEXTE.ausgang_unbekannt);
-      const r = lager.nimmAuf(d.entwuerfe);
+      const r = await lager.nimm(d.entwuerfe);
       const ids = r.angelegt.map((x) => x.id);
       const stand = ids.length > 0 ? await bank.entwurfEinreihen(ids, d.ausgang as string | undefined) : await bank.stand();
       return { ...stand, entwuerfe: r };
@@ -75,11 +81,25 @@ export function hoerbankRouten(ctx: Ctx, o: HoerbankRoutenOptionen): Route[] {
           const id = `entwurf:${e.geraet}/${e.slug}`;
           let u: { urteil: string; notiz: string; wann: string } | null = null;
           try { const k = klangHash(lager.speicher.lies('nutzer', e.geraet, e.slug)); const x = urteile.aktuell(id, k); if (x) u = { urteil: x.urteil, notiz: x.notiz, wann: x.wann }; } catch { /* unreadable: no verdict */ }
-          return { id, name: e.name, graph: e.graph ?? null, art: e.beschreibung?.art ?? null, unterart: e.beschreibung?.unterart ?? null, genre: e.beschreibung?.genre ?? [],
+          return { ...e, id, name: e.name, graph: e.graph ?? null, art: e.beschreibung?.art ?? null, unterart: e.beschreibung?.unterart ?? null, genre: e.beschreibung?.genre ?? [],
             geaendert: e.geaendert, urteil: u, eingereiht: queue.has(id) };
         });
         json(a, 200, { ok: true, anzahl: zeilen.length, ungehoert: zeilen.filter((z) => z.urteil === null).length, entwuerfe: zeilen });
       } catch (e) { melde(a, e, '/presets/hoerbank/entwuerfe'); }
+    } },
+  ];
+
+  const zuchtRouten = (zucht: Zucht): Route[] => [
+    post('/presets/hoerbank/zucht', async (d) => {
+      if (d.ausgang !== undefined && typeof d.ausgang !== 'string') throw new HoerbankFehler(400, 'ausgang_unbekannt', HOERBANK_TEXTE.ausgang_unbekannt);
+      const r = await zucht.zuechte(d);
+      const ids = r.entwuerfe.angelegt.map((x) => x.id);
+      const stand = ids.length > 0 && d.einreihen !== false ? await bank.entwurfEinreihen(ids, d.ausgang as string | undefined) : await bank.stand();
+      ctx.log({ typ: 'zucht', graph: r.graph, eltern: r.eltern, probiert: r.probiert, neu: ids.length, quelle: ctx.quelle() });
+      return { ...stand, zucht: r };
+    }),
+    { methode: 'GET', pfad: '/presets/hoerbank/zucht', schutz: 'offen', handler: (_q, a) => {
+      try { json(a, 200, { ok: true, mindestens: ELTERN_MIN, graphen: zucht.liste() }); } catch (e) { melde(a, e, '/presets/hoerbank/zucht'); }
     } },
   ];
 
@@ -96,18 +116,20 @@ export function hoerbankRouten(ctx: Ctx, o: HoerbankRoutenOptionen): Route[] {
     { ...post('/presets/hoerbank/spiele', () => bank.spiele()), nurAgent: 'Altpfad: the page toggles playback with /presets/hoerbank/umschalten; spiele is the agents explicit form' },
     { ...post('/presets/hoerbank/stopp', () => bank.stopp()), nurAgent: 'Altpfad: the page toggles playback with /presets/hoerbank/umschalten; stopp is the agents explicit form' },
     post('/presets/hoerbank/umschalten', () => bank.umschalten()),
+    post('/presets/hoerbank/dry', (d) => bank.dry(typeof d.dry === 'boolean' ? d.dry : undefined)),
     post('/presets/hoerbank/weiter', () => bank.weiter()),
     post('/presets/hoerbank/zurueck', () => bank.zurueck()),
     post('/presets/hoerbank/ende', () => bank.ende()),
     post('/presets/hoerbank/gehe', (d) => bank.gehe(Number(d.index), typeof d.spielen === 'boolean' ? d.spielen : undefined)),
     post('/presets/hoerbank/ausgang', (d) => bank.ausgangWechseln(String(d.ausgang ?? ''))),
     post('/presets/hoerbank/urteil', (d) => bank.urteil(String(d.urteil ?? ''), typeof d.notiz === 'string' ? d.notiz : '', typeof d.id === 'string' ? d.id : undefined)),
-    { ...post('/presets/hoerbank/notiz', (d) => bank.notiz(typeof d.notiz === 'string' ? d.notiz : '')), nurAgent: 'Altpfad: the page saves the note together with the verdict (/presets/hoerbank/urteil)' },
+    post('/presets/hoerbank/notiz', (d) => bank.notiz(typeof d.notiz === 'string' ? d.notiz : '')),
     post('/presets/hoerbank/zuruecknehmen', async (d) => {
       if (typeof d.id !== 'string' || !BANK_ID.test(d.id)) throw new HoerbankFehler(400, 'id_ungueltig', 'not a preset id <werk|nutzer|entwurf>:<device>/<slug>');
       return { entfernt: urteile.loesche(d.id) };
     }),
     ...(o.entwuerfe ? entwurfRouten(o.entwuerfe) : []),
+    ...(o.zucht ? zuchtRouten(o.zucht) : []),
     { methode: 'GET', pfad: '/presets/hoerbank/stand', schutz: 'offen', handler: async (_q, a) => {
       try { json(a, 200, { ok: true, ...(await bank.stand()) }); } catch (e) { melde(a, e, '/presets/hoerbank/stand'); }
     } },

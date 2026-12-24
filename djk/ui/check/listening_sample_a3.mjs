@@ -58,7 +58,7 @@ const bisWahr = async (f, ms = 15000) => { for (let t = 0; t < ms; t += 50) { if
 
 // ---- measurement (same as acceptance_a3.mjs) ----
 const FEN = 48, SCHRITT = 8;
-const verstaerkung = (l, r, f) => Math.hypot(amplitude(l, f, FEN), amplitude(r, f, FEN)) / AMP;
+const verstaerkung = (l, r, f) => Math.max(amplitude(l, f, FEN), amplitude(r, f, FEN)) / AMP;   // the louder side: the fader gain whatever the pan (a balance) is
 function spurVon(l, r, von, bis) { const s = []; for (let f = von; f < bis; f += SCHRITT) s.push({ frame: f, lin: verstaerkung(l, r, f) }); return s; }
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const dbV = (x) => 20 * Math.log10(Math.max(x, 1e-12));
@@ -87,7 +87,7 @@ function beurteile(l, r, ue) {
 const BLENDE_MIN = 432, BLENDE_MAX = 528, SPRUNG_MAX = 1.15;
 function kontrollen() {
   const n = 2 * SR, i0 = 48027, g0 = 1.0, g1 = 0.16;
-  const sig = (breite) => { const l = new Float32Array(n); for (let i = 0; i < n; i++) { const t = breite === 0 ? (i < i0 ? 0 : 1) : Math.min(1, Math.max(0, (i - i0) / breite)); l[i] = AMP * (g0 + (g1 - g0) * t) * Math.cos(Math.PI / 4) * Math.sin(2 * Math.PI * FREQ * i / SR); } return l; };
+  const sig = (breite) => { const l = new Float32Array(n); for (let i = 0; i < n; i++) { const t = breite === 0 ? (i < i0 ? 0 : 1) : Math.min(1, Math.max(0, (i - i0) / breite)); l[i] = AMP * (g0 + (g1 - g0) * t) * Math.sin(2 * Math.PI * FREQ * i / SR); } return l; };   // a centred track: 0 dB on both sides
   const gefunden = (l) => { const u = uebergaenge(l, l); return u.length === 1 ? beurteile(l, l, u[0]) : null; };
   const stufe = gefunden(sig(0)), rampe = gefunden(sig(480));
   notiere('CTL1 a hard step is flagged', stufe !== null && stufe.sprung_verhaeltnis > 2 * SPRUNG_MAX, `step ratio ${stufe?.sprung_verhaeltnis?.toFixed(2)} (limit ${SPRUNG_MAX})`);

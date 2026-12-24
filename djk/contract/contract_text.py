@@ -301,7 +301,7 @@ def _vorgabe(typ: str, v: str | None):
     if v is None:
         return None
     v = v.strip("`")
-    if typ in ("str", "Pfad"):
+    if typ in ("str", "Pfad") or (typ == "int_auto" and v.startswith('"')):
         return v[1:-1] if v.startswith('"') and v.endswith('"') else v
     if typ == "bool":
         return {"true": True, "false": False}[v]

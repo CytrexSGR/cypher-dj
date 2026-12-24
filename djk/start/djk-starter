@@ -3,7 +3,10 @@
 # ($CYPHERDJ_BK_ORDNER or ~/.config/cypherdj/baukasten) and writes the generated sample files they need. Later steps (kits,
 # loops, demo project, library) hang on the same command. Never overwrites a file of the user.
 #
-#   djk-starter [--nur graphen|kits|loops|demo|bibliothek]... [--instanz a..i]
+#   djk-starter [--nur graphen|kits|loops|demo|marschbefehl|bibliothek|loopset]... [--instanz a..i]
+#
+# Without --nur every step but loopset runs: that one renders the loop set of the Marschbefehl starter and takes minutes (cypher-dj start runs it
+# in the background). `djk-starter --pending` does nothing and prints "loopset" while that set is missing.
 #
 # One line per item on stdout: "installed <what>" or "kept <what>". Steps that could not run are named on stderr.
 # Return: 0 all done, 2 usage, 4 done with skipped steps (missing tool, see stderr).
@@ -17,14 +20,9 @@ if [ -f "$UMG" ]; then
   set -a; . "$UMG"; set +a
   [ -z "$_gesetzt" ] || eval "$_gesetzt"
 fi
-# Interpreter in the order of the page server (pythonVorgabe): CYPHERDJ_PYTHON, werkstatt venv, repo venv, python3.
-PY=${CYPHERDJ_PYTHON:-}
-if [ -z "$PY" ]; then
-  for k in "$DJK/werkstatt/.venv/bin/python" "$DJK/../.venv/bin/python"; do
-    [ -x "$k" ] && { PY=$k; break; }
-  done
-fi
-PY=${PY:-python3}
+# Interpreter: orte_python (djk/start/orte.sh), the order of the page server's pythonVorgabe.
+. "$DJK/start/orte.sh"
+PY=$(orte_python)
 # Storage layout (task 14): lay out the new home folder first (a fresh install starts there). A failure is reported, the steps go
 # on with the old places. A test instance (--instanz, CYPHERDJ_INSTANZ) never touches the home folder.
 _inst=${CYPHERDJ_INSTANZ:-}

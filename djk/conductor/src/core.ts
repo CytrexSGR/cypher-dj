@@ -9,6 +9,8 @@ export type KernZustand = 'suche' | 'verbunden';
 
 export interface WaechterEinstellung { wegNs: number; suchNs: number; herzNs: number }
 export const WAECHTER: WaechterEinstellung = { wegNs: 100e6, suchNs: 50e6, herzNs: 1500e6 };
+// A watcher tick later than this means our own event loop stood still (the /uhr datagrams wait unread: timers run before the socket is polled).
+export const TAKT_KAPPE_NS = 25e6;
 
 export interface Schritt { hallo: boolean; weg: boolean }
 
@@ -22,6 +24,9 @@ export class HalloWaechter {
   constructor(e: WaechterEinstellung = WAECHTER) { this.e = e; }
 
   uhr(jetzt: number): void { this.letzteUhr = jetzt; }
+
+  // Time in which the caller could not listen is no silence of the kern.
+  taub(ns: number, jetzt: number): void { this.letzteUhr = Math.min(jetzt, this.letzteUhr + ns); }
 
   // true, wenn der Kern damit wieder da ist (Wechsel suche → verbunden)
   willkommen(jetzt: number): boolean {
@@ -82,6 +87,7 @@ export class KernAnbindung {
   private tick: NodeJS.Timeout | null = null;
   private ersterHallo = true;
   private gestoppt = false;
+  private letzterTakt = Infinity;
   // a send before starte() bound the socket would bind it implicitly to a random port, and the later bind then fails with
   // ERR_SOCKET_ALREADY_BOUND (2026-12-16: the controller focus sent its live keys during the page start). Such sends wait here and go out right after the bind.
   private gebunden = false;
@@ -132,6 +138,9 @@ export class KernAnbindung {
 
   private takt(): void {
     const jetzt = jetztNs();
+    const taub = jetzt - this.letzterTakt - Math.max(TAKT_KAPPE_NS, 2e6 * (this.opt.tickMs ?? 5));
+    if (taub > 0) this.waechter.taub(taub, jetzt);
+    this.letzterTakt = jetzt;
     const s = this.waechter.schritt(jetzt);
     if (s.weg) this.ev.zustand('suche', jetzt);
     if (s.hallo) {

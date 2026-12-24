@@ -18,6 +18,7 @@ import { maschineAmPlatz } from './commands_machine.ts';
 import { LOOP_DELAY } from './commands_loopdeck.ts';
 import { delayReturn, stufenPos, PCF_Q_MIN, PCF_Q_SPANNE, PCF_TYP, PCF_VORGABE, type StufenArt, type Strang } from './machine_channel_anlegen.ts';
 import type { BefehlsKontext } from './machine_module.ts';
+import type { PlaceNumber } from './model_types.ts';
 
 export type KanalZiel = number | 'master';   // machine track 1..n, or the machine group
 export interface KanalStand {
@@ -42,7 +43,7 @@ const ungueltig = (text: string): never => ab('argument_ungueltig', text);
 // --- reading ---------------------------------------------------------------------------------------------------------------------------------
 
 interface Lage { g: Gruppe; spuren: Spur[]; strang: Strang }
-function lageVon(p: Projekt, platz: 1 | 2 | 3 | 4, ziel: KanalZiel): Lage {
+function lageVon(p: Projekt, platz: PlaceNumber, ziel: KanalZiel): Lage {
   const g = maschineAmPlatz(p, platz);
   const spuren = p.spuren.filter((s) => s.ausgang?.id === g.id);
   if (ziel === 'master') return { g, spuren, strang: g };
@@ -52,7 +53,7 @@ function lageVon(p: Projekt, platz: 1 | 2 | 3 | 4, ziel: KanalZiel): Lage {
 const stufe = (s: Strang, art: StufenArt): Insert | undefined => (s.inserts ?? []).find((i) => i.art === art);
 const delayStufe = (r: Return | undefined): Insert | undefined => r?.inserts?.find((i) => i.art === 'bk' && i.graph === LOOP_DELAY.graph);
 
-export function kanalStand(p: Projekt, platz: 1 | 2 | 3 | 4, ziel: KanalZiel): KanalStand {
+export function kanalStand(p: Projekt, platz: PlaceNumber, ziel: KanalZiel): KanalStand {
   const { g, strang } = lageVon(p, platz, ziel);
   const r = delayReturn(p, g);
   const sd = stufe(strang, 'saett'), eq = stufe(strang, 'eq'), kp = stufe(strang, 'komp');
@@ -121,7 +122,7 @@ const diff = (ist: Record<string, number>, soll: Record<string, number>): Record
 
 // The commands of one strip write and the fields refused. Creation commands run on a copy (fuehreListeAus) to learn the new ids, then the value
 // commands are planned against that copy; both go out in ONE list.
-export function kanalPlan(p: Projekt, platz: 1 | 2 | 3 | 4, ziel: KanalZiel, a: Record<string, unknown>, ctx: BefehlsKontext): KanalPlan {
+export function kanalPlan(p: Projekt, platz: PlaceNumber, ziel: KanalZiel, a: Record<string, unknown>, ctx: BefehlsKontext): KanalPlan {
   const master = ziel === 'master';
   const v = pruefe(a, master);
   const lage = lageVon(p, platz, ziel);
@@ -194,7 +195,7 @@ export function kanalPlan(p: Projekt, platz: 1 | 2 | 3 | 4, ziel: KanalZiel, a: 
 }
 
 // The strict form: a refused DELAY is an error (the route uses kanalPlan and writes the rest).
-export function kanalBefehle(p: Projekt, platz: 1 | 2 | 3 | 4, ziel: KanalZiel, a: KanalAenderung, ctx: BefehlsKontext): Befehl[] {
+export function kanalBefehle(p: Projekt, platz: PlaceNumber, ziel: KanalZiel, a: KanalAenderung, ctx: BefehlsKontext): Befehl[] {
   const r = kanalPlan(p, platz, ziel, a as Record<string, unknown>, ctx);
   if (r.abgelehnt.length > 0) throw new BefehlFehler('routing_grenze', `all ${MAX_RETURNS} returns are used`);
   return r.befehle;

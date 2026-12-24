@@ -1,6 +1,6 @@
-// Loop deck source { von_seq: 1..4 } (spec 2026-12-04-seq-strudel-loop-export, section 3): one pass of a SEQ deck, rendered offline from a pruned copy of
+// Loop deck source { von_seq: place } (spec 2026-12-04-seq-strudel-loop-export, section 3): one pass of a SEQ deck, rendered offline from a pruned copy of
 // the open project (project/seq_export.ts) through the render library, then the SECOND of two rendered passes is written as the cell's WAV
-// `<project folder>/loops/<n>-L<deck>-seq<platz>.wav`. The open project is only read. Whatever was written before a refusal is removed here.
+// `<project folder>/loops/<n>-L<track>-seq<platz>.wav`. The open project is only read. Whatever was written before a refusal is removed here.
 import fs from 'node:fs';
 import path from 'node:path';
 import { schreibeWavAusF32Stueckweise } from '../../project/recording.ts';
@@ -18,7 +18,7 @@ export interface SeqLadeAbhaengig {
 
 const BLOCK = 48000;
 
-export async function ladeSeq(dep: SeqLadeAbhaengig, ordner: string, deck: number, platz: number, laenge: (frames: number) => void): Promise<Geladen> {
+export async function ladeSeq(dep: SeqLadeAbhaengig, ordner: string, kennung: string, platz: number, laenge: (frames: number) => void): Promise<Geladen> {
   const offen = dep.zugang.offen();
   if (!offen) throw new LadenFehler(409, 'quelle_unbekannt', 'No project is open.');
   const plan = seqExportPlan(offen.projekt, platz);
@@ -26,7 +26,7 @@ export async function ladeSeq(dep: SeqLadeAbhaengig, ordner: string, deck: numbe
   laenge(plan.frames);   // before any render: a pass over 60 s is refused here
   const arbeit = path.join(dep.zugang.arbeitsordner(), `seq-export-${dep.zugang.naechsteNummer()}`);
   const roh = path.join(arbeit, 'ausschnitt.f32');
-  const datei = `${dep.zugang.naechsteNummer()}-L${deck}-seq${platz}.wav`;
+  const datei = `${dep.zugang.naechsteNummer()}-${kennung}-seq${platz}.wav`;
   const wav = path.join(ordner, 'loops', datei);
   let geschrieben = false;
   try {

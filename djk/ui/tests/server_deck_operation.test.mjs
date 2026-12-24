@@ -226,6 +226,7 @@ test('/deck/loop/sichern: aktiver Deck-Loop wird sample-genau (mit Grid-Versatz)
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.match(r.j.name, /^a-\d{6}-2b$/);
   const j = JSON.parse(fs.readFileSync(path.join(lo, r.j.name, 'loop.json'), 'utf8'));
+  assert.deepEqual([r.j.titel, j.titel], ['A TRACK 2 beats', 'A TRACK 2 beats'], 'the answer names the loop as the list does');
   assert.deepEqual([j.schema, j.beats, j.bpm, j.frames, j.datei, j.quelle], [1, 2, 128, 45000, 'loop.f32', 'deck']);
   assert.ok((await (await fetch(`${url}/loops`)).json()).some((l) => l.name === r.j.name && l.beats === 2));
   // Inhalt = Ausschnitt der Fassung ab erster_schlag_frame + Versatz + (e + 8)·22500

@@ -297,6 +297,16 @@ test('SAVE: POST /presets/von_ziel with the track as target, a valid description
   assert.deepEqual(b.gefragt.find((x) => x[0] === '/presets/von_ziel')[1].tags, ['synth-mono']);
 });
 
+test('SAVE: the saved preset is the chosen one of the picker', async () => {
+  const a = aufbau(RB(), { panel: RB_PANEL, tabelle: RB_TABELLE, antwortVonZiel: () => ({ status: 201, j: { herkunft: 'nutzer', geraet: 'rb338', slug: 'night-acid' } }) });
+  a.ansicht.zeige(a.spur);
+  await warte();
+  const o = a.kopfOpts[0];
+  assert.equal(o.aktiv(), '');
+  await o.sichern('Night Acid');
+  assert.equal(o.aktiv(), 'nutzer:rb338/night-acid');
+});
+
 test('SAVE: a refusal is reported and the register is not refetched; an existing name asks before it overwrites', async () => {
   const a = aufbau(RB(), { panel: RB_PANEL, tabelle: RB_TABELLE, antwortVonZiel: () => ({ status: 400, j: { fehler: 'beschreibung_ungueltig', text: 'bad words' } }) });
   a.ansicht.zeige(a.spur);

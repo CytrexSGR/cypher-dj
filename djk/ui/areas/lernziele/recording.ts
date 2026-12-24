@@ -13,13 +13,14 @@
 //   klick         the continuous click on or off
 // The presses are carried out one after the other (one chain), so a double press toggles twice and never reads a state that is still changing.
 import { RASTER_IDS } from '../../project/einspiel.ts';
+import type { PlatzNr } from '../live/machine_arg.ts';
 
 export type AufnahmeAktion = 'rec' | 'rec_alle' | 'undo' | 'quant_weiter' | 'start_weiter' | 'klick';
 export const START_FOLGE: readonly string[] = ['sofort', 'loop', 'vorz'];
 
 /** What the machine area says about the unit a press acts on. */
 export interface AufnahmeEinheit {
-  platz: 1 | 2 | 3 | 4; nr: number; spur_id: string;
+  platz: PlatzNr; nr: number; spur_id: string;
   typ: string;                       // the machine type (takt16, frei, rb338, lowline, rawline ...)
   offen: boolean;                    // this unit holds an open take
   spielt: boolean;                   // a cell of this unit plays now

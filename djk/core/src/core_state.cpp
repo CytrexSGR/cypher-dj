@@ -15,6 +15,8 @@ namespace cdj {
 
 namespace sw = cypherdj::stellwerk;
 
+static_assert(CDJ_Z_REGLER >= sw::MAX_REGLER, "tripwire state-file-regler-capacity: the v7 state file stores CDJ_Z_REGLER regler values; MAX_REGLER above it would cut the table silently, step the state file first");
+
 namespace {
 
 // The rows strom/<n>/komp/* (live stream compressor): never stored, never restored, so a restart starts with every stream compressor off.
@@ -176,6 +178,20 @@ bool Kern::regler_setzen(const char* pfad, float wert) noexcept {
   arr_->setze_sofort(r, wert);
   return true;
 }
+std::vector<std::pair<std::string, float>> Kern::uebernommene_regler(const cdj_z_echtzeit& f) const {
+  std::vector<std::pair<std::string, float>> aus;
+  const sw::ReglerTabelle& tab = sw_->tabelle();
+  for (int i = 0; i < f.n_regler && i < CDJ_Z_REGLER; ++i) {
+    char pfad[49] = {0};
+    std::memcpy(pfad, f.regler[i].pfad, sizeof f.regler[i].pfad);
+    const int r = tab.suche(pfad);   // the same rows as in wiederherstellen()
+    if (r < 0 || tab.def(r).transport || !std::isfinite(f.regler[i].wert)) continue;
+    if (tab.def(r).rolle == sw::Rolle::spur_bk || strom_komp_zeile(tab.def(r).rolle)) continue;
+    aus.emplace_back(pfad, f.regler[i].wert);
+  }
+  return aus;
+}
+
 bool Kern::wiederherstellen(const cdj_z_echtzeit& f) noexcept {
   if (f.n_befehle < 0 || f.n_befehle > CDJ_Z_BEFEHLE || f.generation < 0) return false;
   if (f.n_regler < 0 || f.n_regler > CDJ_Z_REGLER) return false;
@@ -203,6 +219,7 @@ bool Kern::wiederherstellen(const cdj_z_echtzeit& f) noexcept {
     }  // Teile weiter unten; unbekannte Art (eine spätere Scheibe schrieb sie): fällt weg
   }
   if (!plan_.wiederherstellen(basis, karte, e, n)) return false;
+  plan_.storno_quelle("projekt");  // the arrangement stands after a restart: the map's ramps armed ahead of it go (a started one runs on, as at a stop)
   if (klick) {
     klick_.an();
     klick_quittung_offen_ = klick->stand == 1;

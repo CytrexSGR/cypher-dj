@@ -1,0 +1,2 @@
+# count probe expectation, entity input_pairs, stage cheap; recorded 2026-12-21 on 789062ec2; one name per line
+pytest:test_schema_ties.py::test_konfig_voice_input_is_an_input_pair

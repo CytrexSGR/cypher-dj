@@ -1,5 +1,6 @@
 // The box backup of a removed machine: every command list that takes a machine out of the live container leaves a workbench module (box) with a copy of
 // it, so a swap or a cleanup never loses patterns. The session hook is the one the server wires (areas/server/areas.ts).
+import { pultPlaces } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { liveAufbau } from './support/live_module.mjs';
@@ -65,7 +66,7 @@ test('a change that keeps the machine, and a refused change, leave no box', asyn
   const a = await z.s.aendern({ rev: z.projekt().rev, label: 'other place', befehle: [{ befehl: 'platz_setzen', platz: 2, typ: 'leer' }] }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   assert.deepEqual(hinweise(a), []);
-  const refused = async () => z.s.aendern({ rev: z.projekt().rev, label: 'refused', befehle: [{ befehl: 'platz_setzen', platz: 1, typ: 'leer' }, { befehl: 'platz_setzen', platz: 9, typ: 'leer' }] }, 'andreas');
+  const refused = async () => z.s.aendern({ rev: z.projekt().rev, label: 'refused', befehle: [{ befehl: 'platz_setzen', platz: 1, typ: 'leer' }, { befehl: 'platz_setzen', platz: pultPlaces + 1, typ: 'leer' }] }, 'andreas');
   await assert.rejects(refused, /argument_ungueltig/);
   assert.ok(z.projekt().gruppen.some((x) => x.maschine), 'the machine is still there');
   assert.deepEqual(z.bereich.boxen().j.boxen, []);

@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # cypher-dj: the one command of the package. Wraps djk-start, djk-stop and djk-starter; it replaces none of them.
 #
-#   cypher-dj start    real output on the default sink, the blocks of the autostart settings (default: Strudel, instruments, Baukasten streams)
+#   cypher-dj start    real output on the default sink, headphones from the setting or the automatic (djk-start --cue-auto), the blocks of the
+#                      autostart settings (default: Strudel, instruments, Baukasten streams)
 #   cypher-dj stop     djk-stop
 #   cypher-dj status   djk-start --zustand
-#   cypher-dj demo     open the starter project "demo" and play it
+#   cypher-dj demo     open the starter project "demo" and play it; "demo marschbefehl" plays the drum and bass set
+#   cypher-dj workshop set up what preparing your own tracks needs, once, in your own folders (workshop_setup.py)
 #   cypher-dj doctor   check the system, one line per check (djk-doctor)
 #   cypher-dj report   write a scrubbed support file in the current folder (djk-bericht)
 #   cypher-dj mcp      print the one JSON line that registers the agent tools in an MCP client
@@ -23,17 +25,20 @@ DJK="$ROOT/djk"
 . "$HIER/orte.sh"
 PORT=$(orte_port seite)   # the production page; the port rule is ports.sh
 URL="http://127.0.0.1:$PORT/"
+REST_UNIT=cypherdj-starter-rest   # renders the loop set of the Marschbefehl starter after the start
 
 hilfe() {
   cat <<'EOF'
 Usage: cypher-dj <command>
-  start    start the studio with real output on the default sink
+  start    start the studio with real output on the default sink, headphones as set on the settings page
   stop     stop the studio
   status   show what runs
-  demo     open the starter project "demo" and play it
+  demo     open the starter project "demo" and play it ("demo marschbefehl": the drum and bass set)
+  workshop set up what preparing your own tracks needs, once (--status only reports)
   doctor   check the system, one line per check (--instanz a..i for a test instance)
   report   write a scrubbed support file here (--mit-projekt, --ohne-journal, --instanz a..i)
   mcp      print the line that registers the agent tools in an MCP client
+  incidents  list frame gaps with their load picture (--since, --all, --json, --instance a..i)
   help     this text
 EOF
 }
@@ -62,6 +67,15 @@ master_gesetzt() {
   [ -f "$f" ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?CYPHERDJ_MASTER=[[:space:]]*("[^"]+|'"'"'[^'"'"']+|[^"'"'"'[:space:]#])' "$f"
 }
 
+# render_rest: the loop set of the Marschbefehl starter takes minutes to render, so it never holds up a start. Once the studio is up, a transient
+# unit that gets only idle CPU time makes it; `cypher-dj stop` ends it and the next start begins again.
+render_rest() {
+  [ "$("$HIER/djk-starter" --pending 2>/dev/null)" = loopset ] || return 0
+  systemd-run --user --quiet --collect --unit="$REST_UNIT" -p Nice=19 -p CPUSchedulingPolicy=idle -p IOSchedulingClass=idle \
+    "$HIER/djk-starter" --nur loopset 2>/dev/null || return 0
+  echo "cypher-dj: the loop set Marschbefehl is being rendered in the background; in some minutes it is in the set list of the loop player."
+}
+
 befehl_start() {
   if [ "${CYPHERDJ_UID:-$(id -u)}" = 0 ]; then
     echo "cypher-dj: do not run as root; start it as the user who will use the studio." >&2
@@ -76,33 +90,52 @@ befehl_start() {
   args=(--autostart-vorgaben)   # the blocks come from the autostart settings; unset entries count as their defaults (strudel, instruments, bk streams)
   if master_gesetzt; then
     # audio.master is set (environment or umgebung file): djk-start takes the sink from it, the wrapper names none
-    args=(--ohne-cue --ton-frei "${args[@]}")
+    args=(--cue-auto --ton-frei "${args[@]}")
   else
     sink=$(pactl get-default-sink 2>/dev/null) || sink=""
     if [ -n "$sink" ]; then
-      args=(--master "$sink:playback_F" --ohne-cue --ton-frei "${args[@]}")
+      args=(--master "$sink:playback_F" --cue-auto --ton-frei "${args[@]}")
     else
+      args=(--cue-auto "${args[@]}")
       echo "cypher-dj: no default sink found, starting with the silent sink (no sound reaches your speakers)."
     fi
   fi
   surge_da || args+=(--melodie baukasten --bass rb338)
-  exec "$HIER/djk-start" "${args[@]}"
+  # one line when preparing own tracks is not set up yet; silent otherwise, and never in the way of the start
+  if [ -f "$HIER/workshop_setup.py" ]; then python3 -I "$HIER/workshop_setup.py" --hint 2>/dev/null || true; fi
+  # A busy or slow computer can lose the audio core once while everything comes up. djk-start then rolls back (exit 5); the second try has the files in memory.
+  local rc=0
+  "$HIER/djk-start" "${args[@]}" || rc=$?
+  if [ "$rc" = 5 ]; then
+    echo "cypher-dj: the studio did not come up; trying once more ..." >&2
+    rc=0; "$HIER/djk-start" "${args[@]}" || rc=$?
+  fi
+  [ "$rc" = 0 ] || return "$rc"
+  render_rest
 }
 
+befehl_stop() {
+  systemctl --user stop "$REST_UNIT.service" 2>/dev/null
+  exec "$HIER/djk-stop"
+}
+
+# befehl_demo [marschbefehl]: the starter project by default, or the 13 minute drum and bass arrangement.
 befehl_demo() {
+  local slug=${1:-demo}
+  case "$slug" in demo|marschbefehl) ;; *) echo "cypher-dj: unknown project '$slug' (demo or marschbefehl)" >&2; return 2;; esac
   local nicht="the studio does not answer at $URL (in time); run 'cypher-dj start' first."
-  post /proj/oeffnen '{"slug":"demo"}' 30 || { echo "cypher-dj: $nicht" >&2; return 1; }
+  post /proj/oeffnen "{\"slug\":\"$slug\"}" 30 || { echo "cypher-dj: $nicht" >&2; return 1; }
   if [ "$POST_CODE" = 409 ] && printf '%s' "$POST_BODY" | grep -q '"live_laeuft"'; then
     echo "cypher-dj: a live set is playing; stop it or open the demo on the page ($URL)." >&2
     return 1
   fi
-  if [ "$POST_CODE" != 200 ]; then echo "cypher-dj: opening the demo failed (HTTP $POST_CODE): $POST_BODY" >&2; return 1; fi
+  if [ "$POST_CODE" != 200 ]; then echo "cypher-dj: opening the $slug project failed (HTTP $POST_CODE): $POST_BODY" >&2; return 1; fi
   post /proj/transport '{"aktion":"start"}' 10 || { echo "cypher-dj: $nicht" >&2; return 1; }
   if [ "$POST_CODE" != 200 ] || ! json_ok "$POST_BODY" ok; then
-    echo "cypher-dj: the demo is open but did not start (HTTP $POST_CODE): $POST_BODY" >&2
+    echo "cypher-dj: the $slug project is open but did not start (HTTP $POST_CODE): $POST_BODY" >&2
     return 1
   fi
-  echo "cypher-dj: the demo plays. Open $URL"
+  echo "cypher-dj: the $slug project plays. Open $URL"
 }
 
 befehl_mcp() {
@@ -112,12 +145,14 @@ befehl_mcp() {
 
 case "${1:-}" in
   start) befehl_start;;
-  stop) exec "$HIER/djk-stop";;
+  stop) befehl_stop;;
   status) exec "$HIER/djk-start" --zustand;;
-  demo) befehl_demo;;
+  demo) shift; befehl_demo "$@";;
+  workshop) shift; exec python3 -I "$HIER/workshop_setup.py" "$@";;
   doctor) shift; exec "$HIER/djk-doctor" "$@";;
   report) shift; exec "$HIER/djk-bericht" "$@";;
   mcp) befehl_mcp;;
+  incidents) shift; exec "$(orte_node)" "$ROOT/djk/conductor/src/incidents_cli.ts" "$@";;
   help|-h|--help) hilfe;;
   *) hilfe >&2; exit 2;;
 esac

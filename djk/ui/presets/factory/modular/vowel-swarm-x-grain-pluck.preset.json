@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "name": "Vowel Swarm x Grain Pluck",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "synth-sylphe",
+ "werte": {
+  "knob1": 0,
+  "knob2": 0,
+  "knob3": 0.05,
+  "knob4": 0,
+  "knob5": 0.4358,
+  "knob6": 0.5731,
+  "knob7": 0.7,
+  "knob8": 0.8394,
+  "knob9": 0.0625,
+  "knob10": 0.5,
+  "knob11": 0.5,
+  "knob12": 0,
+  "knob13": 0.1,
+  "knob14": 0.05,
+  "knob15": 1,
+  "knob16": 0.6,
+  "knob17": 0,
+  "knob18": 0.7297,
+  "knob19": 0.5721,
+  "knob20": 0,
+  "knob21": 0.5088,
+  "knob22": 0.4064,
+  "knob23": 0.2,
+  "knob24": 0.5,
+  "knob25": 0.6902,
+  "knob26": 0.1,
+  "knob27": 0.7,
+  "knob28": 0,
+  "knob29": 0.1195,
+  "knob30": 0
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "choir",
+  "charakter": [
+   "evolving",
+   "wide",
+   "bright"
+  ],
+  "genre": [
+   "trance",
+   "progressive"
+  ],
+  "einsatz": [
+   "build",
+   "breakdown"
+  ],
+  "energie": 3,
+  "text": "Bred from Vowel Swarm and Grain Pluck."
+ },
+ "tags": [
+  "synth-sylphe",
+  "bred"
+ ],
+ "notiz": "Bred 2026-12-22 from two kept presets; auditioned by the owner 2026-12-22 (Hoerbank).",
+ "angelegt": "2026-12-22T00:00:00.000Z",
+ "geaendert": "2026-12-22T00:00:00.000Z"
+}

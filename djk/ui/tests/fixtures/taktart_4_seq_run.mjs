@@ -6,7 +6,7 @@ import path from 'node:path';
 import { liveAufbau } from '../support/live_module.mjs';
 import { alsAntwort } from '../../areas/proj/area.ts';
 import { SeqBereich } from '../../areas/live/seq.ts';
-import { neuesProjekt } from '../../project/model.ts';
+import { livePlayer } from '../support/project.mjs';
 import { fuehreListeAus } from '../../project/commands.ts';
 import { seqFolgen, seqGruppe } from '../../project/seq.ts';
 import { leseFolgeText, folgeBefehle, schreibeFolgeText, laengeText } from '../../project/seq_text.ts';
@@ -26,21 +26,23 @@ noten hat  42   1/32  x...o...x...o...x...o...x.o.oxxX`;
 // the pure part: new deck, pattern text plan, round trip, length text, editierbar of clips of 64, 48 and 32 beats
 export function rein() {
   const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-  const p0 = lauf(Object.assign(neuesProjekt('x'), { live: true, plaetze: [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }] }), { befehl: 'seq_anlegen', platz: 2 });
+  const p0 = lauf(livePlayer(), { befehl: 'seq_anlegen', platz: 2 });
   const gid = seqGruppe(p0, 2).id;
+  const deckTracks = (p) => p.spuren.filter((s) => s.ausgang?.id === gid);   // without the tracks of the loop player
   const folgen = leseFolgeText(TEXT);
   const befehle = folgeBefehle(p0, gid, folgen, { stumm: false, geraetInfo: info });
   const p1 = lauf(p0, ...befehle);
-  const texte = p1.spuren.map((s) => schreibeFolgeText(s, s.clips[0] ?? null, info(s.geraet)));
+  const texte = deckTracks(p1).map((s) => schreibeFolgeText(s, s.clips[0] ?? null, info(s.geraet)));
   const vorgabe = lauf(p0, { befehl: 'seq_folge_neu', gruppe_id: gid, name: 'Plain', geraet: { art: 'intern', name: 'kit', kit: '909' } });
   const laengen = [0.5, 1, 2, 3, 4, 6, 8, 12, 16, 32, 48, 64].map((b) => [b, laengeText(b)]);
   const editierbar = {};
   for (const L of [64, 48, 32, 50]) {
-    const p = lauf(vorgabe, { befehl: 'clip_loeschen', clip_id: vorgabe.spuren[0].clips[0].id });
-    const q = lauf(p, { befehl: 'clip_neu', spur_id: p.spuren[0].id, art: 'midi', start_beat: 0, laenge_beats: L, name: 'c' });
+    const p = lauf(vorgabe, { befehl: 'clip_loeschen', clip_id: deckTracks(vorgabe)[0].clips[0].id });
+    const q = lauf(p, { befehl: 'clip_neu', spur_id: deckTracks(p)[0].id, art: 'midi', start_beat: 0, laenge_beats: L, name: 'c' });
     editierbar[L] = seqFolgen(q, seqGruppe(q, 2)).map((f) => f.editierbar);
   }
-  return { befehle, texte, laenge_plain: vorgabe.spuren[0].clips[0].laenge_beats, laengen, editierbar,
+  // the recording has g1 for the deck, made before a live project carried its loop player group
+  return { befehle: befehle.map((b) => (b.gruppe_id === gid ? { ...b, gruppe_id: 'g1' } : b)), texte, laenge_plain: deckTracks(vorgabe)[0].clips[0].laenge_beats, laengen, editierbar,
     fehlerText: leseFolgeText('folge x kit:909 65b'), fehlerText2: leseFolgeText('folge x kit:909 17bar') };
 }
 

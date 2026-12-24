@@ -9,7 +9,7 @@ import { starteSeite, bis } from '../check/page_mock.mjs';
 import { bauStub, vorherSkript } from '../check/deck_sequenz_stub.mjs';
 
 const CHROME = fs.existsSync('/usr/bin/google-chrome');
-const MESSEN = `(() => [...document.querySelectorAll('.maschplatz')].map((p) => {
+const MESSEN = `(() => [...document.querySelectorAll('.maschplatz')].filter((p) => p.getClientRects().length).map((p) => {   // the places on the screen (U3: not those of the other bank)
   const h = (e) => (e ? e.getBoundingClientRect().height : 0);
   const kopf = p.querySelector('.ma-kopf'), seq = p.querySelector('.ma-seq'), sz = seq.querySelector('.sz'), rolle = seq.querySelector('.ma-rolle');
   return { n: p.dataset.maschine, box: h(p), kopf: h(kopf), seq: h(seq), zelle: h(sz), rolle: h(rolle), scroll: p.scrollHeight - p.clientHeight,
@@ -46,6 +46,7 @@ for (const [breite, hoehe] of [[1920, 1080], [2560, 1440]]) {
 const ZEILEN = `(() => [...document.querySelectorAll('.maschplatz[data-maschine="2"] .ma-seq .sz-zeile')].map((z) => { const e = z.querySelector('.sz-kopf'), k = e.getBoundingClientRect(), c = z.querySelector('.sz').getBoundingClientRect(); return { k0: k.top, k1: k.bottom, c: c.height, t: e.textContent, schnitt: e.scrollHeight - e.clientHeight }; }))()`;
 test('the small laptop screen 1366 x 768 does not break: the block shrinks, the track labels do not overlap', { skip: !CHROME && 'no google-chrome' }, async (t) => {
   const { s, plaetze } = await messe(t, 1366, 768);
+  assert.equal(plaetze.length, 4, 'the four machine places of the stub show');
   for (const p of plaetze) assert.ok(p.seq > 0 && p.vorn, `place ${p.n}: the block (${p.seq} px) must lie inside the place`);
   const z = await s.w(ZEILEN);
   assert.ok(z.length >= 8, `${z.length} TAKT rows`);

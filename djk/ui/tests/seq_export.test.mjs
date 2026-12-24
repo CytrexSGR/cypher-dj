@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { seqExportPlan } from '../project/seq_export.ts';
+import { livePlayer } from './support/project.mjs';
 
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
@@ -15,16 +16,20 @@ const NOTE = { id: 'n1', beat: 0, laenge: 1, ton: 36, vel: 100 };
 
 // a live project with a SEQ deck on place 2: `kick` (bk, loop 4 beats) and `bass` (rb338, loop 6 beats)
 function deck(taktart = [4, 4], laengen = [4, 6]) {
-  let p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  let p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
   p = lauf(p, { befehl: 'seq_anlegen', platz: 2 });
-  const gid = p.gruppen[0].id;
+  const gid = p.gruppen.find((g) => g.seq).id;
   p = lauf(p, { befehl: 'seq_folge_neu', gruppe_id: gid, name: 'kick', geraet: bk }, { befehl: 'seq_folge_neu', gruppe_id: gid, name: 'bass', geraet: RB });
+  // the deck first in the arrays (group 0, its patterns first), the loop player behind it
+  p.gruppen.sort((a, b) => Number(a.id === p.loopplayer) - Number(b.id === p.loopplayer));
+  p.spuren.sort((a, b) => Number(a.ausgang?.id === p.loopplayer) - Number(b.ausgang?.id === p.loopplayer));
+  const muster = p.spuren.slice(0, laengen.length);
   p.taktart = taktart;
-  p.spuren.forEach((s, i) => { const c = s.clips[0]; c.loop_beats = laengen[i]; c.noten = [{ ...NOTE, id: `n${i}` }]; });
+  muster.forEach((s, i) => { const c = s.clips[0]; c.loop_beats = laengen[i]; c.noten = [{ ...NOTE, id: `n${i}` }]; });
   p.returns = [{ id: 'r1', nr: 1, name: 'Hall', farbe: '#ffffff', fader_db: 0, pan: 0, mute: false, solo: false, hall: HALL, gruppe: gid }];
   p.gruppen[0].sends = [{ id: 'r1', db: -6 }];
   p.gruppen[0].fader_db = -3; p.gruppen[0].pan = 0.2;
-  p.spuren.forEach((s) => { s.sends = [{ id: 'r1', db: -10 }]; });
+  muster.forEach((s) => { s.sends = [{ id: 'r1', db: -10 }]; });
   p.master.fader_db = -4;
   return p;
 }
@@ -111,7 +116,7 @@ test('a muted host pattern does not block; an active host insert on a pattern or
   assert.match(seqExportPlan(q, 2).text, /kick/);
   const g = deck(); g.gruppen[0].inserts = [host(true)];
   assert.equal(seqExportPlan(g, 2).grund, 'seq_wirt');
-  assert.match(seqExportPlan(g, 2).text, /SEQ 2/);
+  assert.match(seqExportPlan(g, 2).text, /SEQ B/);
   const aus = deck(); aus.spuren[0].inserts = [host(false)];
   assert.ok('projekt' in seqExportPlan(aus, 2));
 });

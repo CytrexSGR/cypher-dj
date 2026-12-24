@@ -14,6 +14,7 @@
 import { fuehreListeAus } from './commands.ts';
 import { istKettenZiel, MAX_BK_SPUREN, type FxEintrag, type Geraet, type Herkunft, type MidiClip, type Note, type Projekt, type Spur } from './model.ts';
 import { SEQ_BEATS, seqGruppe } from './seq.ts';
+import { isPlace, pultPlaces } from '../../contract/pult.ts';
 import { abschnitte, trackerEinstellung } from '../public/tracker/grid_model.js';
 
 export type BefehlsKontext = NonNullable<Parameters<typeof fuehreListeAus>[1]>;
@@ -117,7 +118,7 @@ export function setzeModulNachSeq(p0: Projekt, modul: Projekt, platz: number, o:
   if (!p0.live) throw new NachSeqFehler(409, 'kein_liveprojekt');
   const ab = o.abschnitt_id;
   if (ab === undefined && modul.werkbank?.schema !== 1) throw new NachSeqFehler(409, 'kein_werkbank');
-  if (!Number.isInteger(platz) || platz < 1 || platz > 4) throw new NachSeqFehler(400, 'argument_ungueltig', { text: 'platz: integer 1..4 expected' });
+  if (!isPlace(platz)) throw new NachSeqFehler(400, 'argument_ungueltig', { text: `platz: integer 1..${pultPlaces} expected` });
   const uebersprungen: { name: string; grund: string }[] = [];
   const spuren: Spur[] = [];
   for (const s of modul.spuren) {

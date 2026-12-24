@@ -94,6 +94,9 @@ the one machine of a workbench module (place 1; a second one is `platz_belegt`).
   a `platz`) with a `kette` of pattern numbers, or a `lauf` from `verlauf` for a live source. It makes one instrument track per sounding machine track in
   one undo step; chance, conditions, swing and retrigs are already rendered into notes; silent tracks are listed in the report and not created. It refuses
   the live project (`kein_produktionsprojekt`) and an empty history (`verlauf_leer`).
+- A TAKT-16 starts with a factory drum kit (track 1 kick, 3 snare, 5 and 6 hats, 7 ride; trigger notes on 60). `maschine {aktion: "kit", platz, kit}`
+  or `folder` changes all sixteen sounds, `klang {platz, spur, path | cut | step | start/end ...}` one of them, one undo step each; notes, knobs and
+  strip stay. The sounds have not been judged by ear.
 - `boxen` lists the saved boxes (every module that holds a machine); `ins_studio` saves the machine of a place as a new module.
 - A TAKT-16 and any free box with Baukasten tracks count against the limit of 32 Baukasten tracks (`zu_viele_bk`).
 

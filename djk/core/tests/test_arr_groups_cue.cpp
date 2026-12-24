@@ -24,7 +24,7 @@ using cdj::ArrInsArt;
 using cdj::ArrStufe;
 
 static constexpr int64_t V = 537;
-static const double MITTE = 0.70710677;
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 #define TR(n) auto n##_p = std::make_unique<Treiber>(); Treiber& n = *n##_p;
 
 static int reg(Treiber& t, const std::string& pfad) {

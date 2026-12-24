@@ -54,7 +54,7 @@ export function baueKopplung() {
     + '<label class="vh-kopplung-name">coupling</label>'
     + '<input type="range" class="vh-kopplung" min="0" max="1" step="0.01" value="1" aria-label="Coupling" title="0: every follower drifts by its own way, 1: they lock onto the anchors and each other">'
     + '<output class="vh-kopplung-wert">–</output>'
-    + '<span class="vh-ritt"><button type="button" class="vh-ritt-los" title="Move the coupling to the target over the chosen number of bars">RIDE</button>'
+    + '<span class="vh-ritt"><button type="button" class="vh-ritt-los" title="Move the coupling to the target over the chosen number of bars. Lock in: the knob is there after half of them, the voices settle in the rest">RIDE</button>'
     + `<select class="vh-ritt-takte" aria-label="Ride length in bars">${RITT_TAKTE.map((t) => `<option value="${t}"${t === 16 ? ' selected' : ''}>${t} bars</option>`).join('')}</select>`
     + '<select class="vh-ritt-ziel" aria-label="Ride target"><option value="1">lock in</option><option value="0">fall apart</option></select></span>'
     + '<span class="vh-fehler" role="status" hidden></span>';

@@ -100,6 +100,8 @@ export class VorhoererKlient extends EventEmitter {
   pause(): void { this.spielt = false; this.senden('/v/pause', ''); }
   springe(s: number): void { this.senden('/v/springe', 'd', s); }
   loopAus(): void { this.senden('/v/loop_aus', ''); }
+  /** Loop [a, b) from the same place inside the loop as now, crossfaded (A/B of two sections of one file). */
+  switchLoop(a: number, b: number): void { this.senden('/v/switch', 'dd', a, b); }
 
   loop(a: number, b: number): void {
     const jetzt = this.geschaetztePosition();

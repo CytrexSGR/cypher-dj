@@ -3,14 +3,9 @@ import { $, $$ } from './page_state.js';
 import { zeichne } from './controls_view.js';
 import { deckPost } from './deck_griffe.js';
 import { fxBeatsFuer, proTaktJetzt } from './bar_live.js';
+import { FX_ARTEN } from './beat_fx_model.js';
 // AUFTRAG 2026-09-28: zwei Beat-FX-Einheiten, drei Parameter je Einheit (S8-Layout). fxStand/fxZuweisung sind je
 // Einheit (Index 0 = FX1, 1 = FX2). Nur param1 wirkt im Kern (Vorgabe je Art, aus S8-Abgleich).
-const FX_ARTEN = [{ art: 1, name: 'ECHO', param1: 'FEEDBACK' }, { art: 2, name: 'FLANGER', param1: 'FEEDBACK' },
-  { art: 3, name: 'PHASER', param1: 'RESONANCE' }, { art: 4, name: 'FILTER', param1: 'Q' },
-  { art: 5, name: 'REVERB', param1: 'SIZE' }, { art: 6, name: 'DELAY', param1: 'TONE' },
-  { art: 7, name: 'PING PONG', param1: 'FEEDBACK' }, { art: 8, name: 'TRANS', param1: 'DUTY' },
-  { art: 9, name: 'ROLL', param1: '-' }, { art: 10, name: 'SLIP ROLL', param1: '-' }, { art: 11, name: 'VINYL BRAKE', param1: '-' },
-  { art: 12, name: 'SPIRAL', param1: 'FEEDBACK' }];
 let fxBeats = fxBeatsFuer(4);   // the lengths the buttons step through: they follow the project meter (time signature phase 2, setzeFxLaengen)
 export function setzeFxLaengen(n = proTaktJetzt()) { fxBeats = fxBeatsFuer(n); }
 const FX_VORGABE = { wet: 0.5, param1: 0.5, param2: 0.5, param3: 0.5 };   // RESET setzt hierauf zurück (nicht art/beats/an)
@@ -22,6 +17,12 @@ const fxZuweisung = [{}, {}, {}];   // fxZuweisung[u][kanal] = true/false; u = 2
 export const fx3Zuweisung = () => fxZuweisung[2];
 let beiZuweisung = () => {};   // FX3 unit and Remix window follow the assignment (remix_window.js)
 export function folgeZuweisung(f) { beiZuweisung = f; }
+
+/** What the picture of unit u reads at every frame: the shown values (the hand's at once, the core's after its echo), its channels and the routing. */
+export function fxState(u) {
+  const { art, beats, wet, param1, an } = fxStand[u];
+  return { art, beats, wet, param1, an, insert: fxRoutingInsert, channels: Object.keys(fxZuweisung[u]).filter((k) => fxZuweisung[u][k]) };
+}
 
 // ---------- Beat-FX (AUFTRAG 2026-09-28): zwei Einheiten (u = 0 FX1, 1 FX2), S8-Layout WET/P1/P2/P3/ON/RESET ----------
 const fxBeatText = (b) => (b === 0.25 ? '¼' : b === 0.5 ? '½' : String(b));

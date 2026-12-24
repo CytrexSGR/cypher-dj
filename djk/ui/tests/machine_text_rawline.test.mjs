@@ -9,13 +9,14 @@ import { liveAufbau } from './support/live_module.mjs';
 import { maschinenGraphen } from './support/machine_graphs.mjs';
 import { maschinenBereich } from '../areas/live/machine.ts';
 import { alsAntwort } from '../areas/proj/area.ts';
-import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { leseMaschinenText, maschinenTextBefehle, schreibeMusterText } from '../project/machine_text.ts';
 
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const live = () => {
-  const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  const p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
   return p;
 };
 const valide = (p) => { const u = pruefeProjekt(JSON.parse(JSON.stringify(p))); assert.ok('projekt' in u, JSON.stringify(u)); };

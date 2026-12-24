@@ -8,7 +8,9 @@ The tool text of each tool is the authority; this is what its answers add.
 
 - **Arcs** (`bogen`, `spur`). The probe and the start check every `strom:` move like a single stream write and answer
   hints per section (`abschnitte: [{ab_takt, hinweise}]`, at most three per section; `geprueft: true` when nothing was found);
-  the start is never refused for a hint. A `regler` on a path that a running arc or track will move again answers a hint
+  the start is never refused for a hint. A pattern that does not evaluate is refused instead (400 `muster_fehler` with
+  `index`, `strom`, `ab_takt` and the line): nothing of the track starts and nothing is stored. The sections take the
+  faders the track itself moves: a stream that stays at -30 dB or lower clashes with nothing. A `regler` on a path that a running arc or track will move again answers a hint
   that names the arc and the value its next move sets, and an arc start that touches a path of a running `regler` ramp names
   the ramp; neither refuses. The loudest-channel hint also covers a `regler` ramp and the last fader target of each
   stream in an arc. `ab: "nach:<name>"` starts an arc or track at the first bar after the end of the running one of that

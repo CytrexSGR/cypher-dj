@@ -3,8 +3,10 @@
 import { htmlText } from './effects.js';
 import { anzeigeVon } from './instrument_groups.js';
 import { geraeteknopfHtml } from './panel_kopf.js';
-import { containerName, stromVonKanal } from './kanaele.js';
+import { containerName, stromAbgriff, stromVonKanal } from './kanaele.js';
 import { reiterZiel } from './bedien/reiter_tasten.js';
+import { createScope } from './scope/view.js';
+import { createWave } from './scope/wave.js';
 
 /** Whether a learn path (<channel>/bk/<n>) belongs to channel k. */
 export const lernPfadVon = (pfad, k) => typeof pfad === 'string' && pfad.startsWith(`${k}/bk/`);
@@ -17,6 +19,14 @@ export function geraeteseiteKlasse(an, produktion) {
   return an ? (produktion ? ['geraeteseite', 'geraeteseite-produktion'] : ['geraeteseite']) : [];
 }
 
+/** The point the oscilloscope of an instrument channel listens to: the raw stream, or the strip tap of the place; null: a channel without one. */
+export function instrumentTap(k) {
+  const s = stromVonKanal(k);
+  if (s !== null) return { tap: stromAbgriff(s), label:`STREAM ${s} · THE INSTRUMENT, BEFORE THE CHANNEL STRIP` };
+  const place = containerName(k);
+  return place !== null && k.split('/').length === 2 ? { tap: k, label: `PLACE ${place} · AFTER THE CHANNEL STRIP, BEFORE THE FADER` } : null;
+}
+
 /** kanaele = instrument channels in order, gewaehlt = chosen channel, geladen = channel -> loaded graph name, hosts = channel -> host name shown while no graph is loaded (erz/2, erz/3). */
 export function instrumentReiterHtml(kanaele, gewaehlt, geladen = {}, hosts = {}, geraeteseite = false) {
   const tabs = kanaele.map((k) => {
@@ -25,7 +35,9 @@ export function instrumentReiterHtml(kanaele, gewaehlt, geladen = {}, hosts = {}
   }).join('');
   // while the device page is open the strip carries its closer: the page has an exit whatever the body shows (no plate, sliders, empty channel, host text)
   return `<div class="instrument-reiter chip-gruppe chip-reiter" role="tablist" aria-label="Instrument channels">${tabs}${geraeteseite ? geraeteknopfHtml(true) : ''}</div>`
-    + `<div class="instrument-koerper" data-kanal="${htmlText(gewaehlt)}"><div class="graphplatz" data-graphplatz="${htmlText(gewaehlt)}"></div><div class="bkliste"></div></div>`;
+    + `<div class="instrument-koerper" data-kanal="${htmlText(gewaehlt)}"><div class="graphplatz" data-graphplatz="${htmlText(gewaehlt)}"></div>`
+    // the live picture of the chosen stream, on the open device page only
+    + `${geraeteseite ? `<div class="instrument-scope" data-scope="${htmlText(gewaehlt)}"></div>` : ''}<div class="bkliste"></div></div>`;
 }
 
 /** ctx = { kanaele, graphVon, hostNameVon?(k), bindeKnobs(d, k), zeigeGraphWahl(), beiWechsel?(alt, neu), beiReiter?(k) (a click on the tab that is chosen already), beiBedienung?(k) (a knob of the panel pressed), wurzel?, dokument?, speicher? }. Returns { baue, neuBauen, aktualisiere, gewaehlt, waehle }.
@@ -36,11 +48,19 @@ export function bindeInstrumente(ctx) {
   const speicher = ctx.speicher === undefined ? (() => { try { return localStorage; } catch { return null; } })() : ctx.speicher;
   let gewaehlt = ctx.kanaele[0];
   try { const s = speicher?.getItem('djk-instrument'); if (s && ctx.kanaele.includes(s)) gewaehlt = s; } catch { /* without storage: first channel */ }
-  let gedrueckt = false, offen = false;
+  let gedrueckt = false, offen = false, scope = null, wave = null;
   const geladen = () => Object.fromEntries(ctx.kanaele.map((k) => [k, ctx.graphVon(k) ? anzeigeVon(ctx.graphVon(k)) : undefined]).filter(([, n]) => n));
   function baue() {
     wurzel.innerHTML = instrumentReiterHtml(ctx.kanaele, gewaehlt, geladen(), Object.fromEntries(ctx.kanaele.map((k) => [k, ctx.hostNameVon?.(k)]).filter(([, n]) => n)), !!ctx.geraeteseite?.());
     const d = wurzel.querySelector('.instrument-koerper');
+    scope?.destroy(); scope = null;
+    wave?.destroy(); wave = null;
+    const slot = ctx.geraeteseite?.() ? wurzel.querySelector('.instrument-scope') : null;
+    if (typeof slot?.append === 'function') {
+      const at = instrumentTap(gewaehlt);
+      if (at) wave = createWave(slot, { tap: at.tap, label: at.label, front: true });
+      scope = createScope(slot, { large: true }); scope.set(gewaehlt);
+    }
     if (d) ctx.bindeKnobs(d, gewaehlt);
     ctx.zeigeGraphWahl();
   }

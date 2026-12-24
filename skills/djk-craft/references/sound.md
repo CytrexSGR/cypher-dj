@@ -503,7 +503,7 @@ The human picks by ear.
 **When:** the human wants a distorted or "electric" sound: a guitar, a lead through an amp, anything heavy.
 
 **Play:** read the instrument's own knobs before you promise a chain. A channel holds exactly one graph, an instrument or an
-effect, never one behind the other. Effects sit on the container strips (`deck/1|2`, `pad/1|2`), on the send returns `fx/3` and
+effect, never one behind the other. Effects sit on the place strips (`deck/1|2`, `pad/1|2`, `place/5` to `place/8`, `loops/1`), on the send returns `fx/3` and
 `fx/4`, on the master sum, and as an insert on `erz/1..3`. A live strudel stream has one send (`send/2`, the hall).
 
 | Want | Graph | Knobs that matter |

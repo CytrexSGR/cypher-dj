@@ -45,6 +45,18 @@ function mitLiveWerten(h: SichernHost, bereich: string, p: Projekt, spuren: Spur
   return q;
 }
 
+// The empty workbench module a box is built in (not stored).
+function blankModule(name: string): Projekt {
+  const p = neuesProjekt(name);
+  p.werkbank = { schema: 1 }; p.loop = { an: true, von_beat: 0, bis_beat: 16 };
+  return p;
+}
+
+/** The machine on `platz` of the live container in box format, in memory (a live scene stores it). */
+export function boxVonPlatz(live: Projekt, platz: number, kontext: BefehlsKontext, quelle: Herkunft): Projekt {
+  return maschineAlsModul(blankModule('scene'), live, platz, { kontext, quelle });
+}
+
 // A NEW workbench module with a copy of the machine group `gruppeId` (placed or not) and the live tempo. The commands run on a stand-in module first, so a
 // refusal leaves no folder behind. Throws BefehlFehler (maschine_fehlt, routing_grenze, ...) and leaves nothing half made.
 export function maschineAlsBox(h: SichernHost, bereich: string, p: Projekt, gruppeId: string, name: string, quelle: Herkunft): { slug: string; name: string } {
@@ -54,9 +66,7 @@ export function maschineAlsBox(h: SichernHost, bereich: string, p: Projekt, grup
   const quell = mitLiveWerten(h, bereich, p, mitglieder(p, g));
   let platz = platzVonGruppe(quell, g.id);
   if (platz === null) { quell.plaetze = [{ typ: 'maschine', gruppe: g.id }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; platz = 1; }   // a parked machine: the copy sits on place 1
-  const attrappe = neuesProjekt(name);
-  attrappe.werkbank = { schema: 1 }; attrappe.loop = { an: true, von_beat: 0, bis_beat: 16 };
-  maschineAlsModul(attrappe, quell, platz, { kontext, quelle });
+  maschineAlsModul(blankModule(name), quell, platz, { kontext, quelle });
   const { slug, projekt: leer } = h.zugang.legeModul(name);
   try { h.zugang.speichereProjekt(slug, maschineAlsModul(leer, quell, platz, { kontext, quelle })); } catch (x) {
     // the folder was just made empty by legeModul: a failed save leaves no half module behind

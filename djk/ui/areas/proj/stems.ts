@@ -8,6 +8,7 @@ import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
 import { grundText } from '../../http/reasons.ts';
+import { WORKSHOP_MISSING } from '../../workshop_text.ts';
 import { mitFluechtig } from '../../paths.ts';
 import { aendereStand } from '../../project/state.ts';
 import { schreibeWavAusF32Stueckweise } from '../../project/recording.ts';
@@ -44,6 +45,7 @@ const lageText = (cuda: boolean | null): StemsLage => cuda === null
     : { geraet: 'cpu', cuda, frei_mb: null, modell: 'htdemucs', stems: 4, s_je_minute: STEMS_CPU_S_JE_MINUTE,
       text: `CPU, slow: about ${STEMS_CPU_S_JE_MINUTE} s per minute of audio, four stems (Drums, Bass, Other, Vocals)` };
 export interface StemsOptionen extends Partial<StemsLaufOptionen> { python: string; cwd: string; zeitlimitMs?: number;
+  missing?: () => Promise<string | null>;   // the refusal sentence while preparing is not set up (`cypher-dj workshop`): no run then
   lage?: () => Promise<{ cuda: boolean; frei_mb: number | null }>;   // Test: the device probe (default: python -m werkstatt.stems --lage)
   schreibeWav?: (quelle: string, ziel: string) => Promise<{ frames: number; sha256: string }>;   // Test: den Schreiber verlangsamen
   // Provenance (tag store): called after the stems were placed, once per stem for made_from (stem file from the source file) and once for used_in
@@ -386,6 +388,8 @@ export function stemsBereich(ctx: BereichKontext, zugang: ProjZugang, o: StemsOp
       const quelle = ctx.quelle();                                               // vor dem await (Muster recording.ts:279)
       await antworte(r, async () => {
         const d = await leseKoerper(q);
+        const fehlt = await o.missing?.();
+        if (fehlt) return { code: 409, j: { fehler: WORKSHOP_MISSING, text: fehlt } };
         await st.lage();   // the run needs to know its device (time limit, state); a failed probe is no refusal
         return st.starte(d, quelle);
       });

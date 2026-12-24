@@ -1,6 +1,7 @@
 // Plan live-module, task 1: the live container. One permanent project (slug `live`, flag `live: true`) on the project channel erz/4:
 // opening or creating it never sends an erz/4 row, its loop region is on (0..64), opening another project while its transport runs and a deck
 // plays is refused (409 live_laeuft; Andreas only with bestaetigt), and a project without the flag is written byte for byte as before.
+import { pultPlaceIds } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,6 +10,7 @@ import { sitzung, arrNr } from './support/proj_context.mjs';
 import { stapel } from './support/media_library.mjs';
 import { bis, ruf, CYPHER } from './support/proj_stack.mjs';
 import { bauFlach } from './support/flach_golden.mjs';
+import { livePlayer } from './support/project.mjs';
 import { pruefeProjekt, neuesProjekt, kanonisch } from '../project/model.ts';
 import { modulAmPlatz } from '../project/live.ts';
 import { GRUND_TEXT } from '../http/reasons.ts';
@@ -45,7 +47,7 @@ test('live container: created with live true, loop region on 0..64, never writte
   const z = sitzung(t, { arrFristMs: 30 });
   const r = await z.s.liveOeffnen('andreas');
   assert.equal(r.j.slug, 'live');
-  assert.deepEqual(r.j.slots, { A: null, B: null, C: null, D: null });
+  assert.deepEqual(r.j.slots, Object.fromEntries(pultPlaceIds.map((id) => [id, null])));
   const datei = JSON.parse(fs.readFileSync(path.join(z.wurzel, 'live', 'project.json'), 'utf8'));
   assert.equal(datei.live, true);
   assert.deepEqual(datei.loop, { an: true, von_beat: 0, bis_beat: 64 });
@@ -62,7 +64,7 @@ test('live container: opening it again while it is open does not reopen it (idem
   z.k.leere();
   const r = await z.s.liveOeffnen('cypher');
   assert.equal(r.code, 200);
-  assert.deepEqual(r.j.slots, { A: null, B: null, C: null, D: null });
+  assert.deepEqual(r.j.slots, Object.fromEntries(pultPlaceIds.map((id) => [id, null])));
   assert.equal(z.k.gesendet.length, 0, 'nothing sent');
 });
 
@@ -165,7 +167,7 @@ test('route: POST /live/oeffnen answers slug and slots; Cypher\'s open of anothe
   const { o, url } = st;
   const r = await ruf(url, 'POST', '/live/oeffnen', {}, CYPHER);
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.deepEqual(r.j, { slug: 'live', slots: { A: null, B: null, C: null, D: null } });
+  assert.deepEqual(r.j, { slug: 'live', slots: Object.fromEntries(pultPlaceIds.map((id) => [id, null])) });
   const zwei = (await ruf(url, 'POST', '/proj/neu', { name: 'Zwei' }, { ...CYPHER })).j;
   assert.equal(zwei.fehler, undefined);   // no deck, no transport: free
   assert.equal((await ruf(url, 'POST', '/live/oeffnen', {})).code, 200);
@@ -187,9 +189,8 @@ test('route: POST /live/oeffnen answers slug and slots; Cypher\'s open of anothe
 
 test('schema: Projekt.live and Gruppe.modul/blend are accepted when well formed, refused otherwise; absent fields stay absent', () => {
   const live = neuesProjekt('Live'); live.live = true;
-  assert.ok('fehler' in pruefeProjekt(live), 'a live project without its four places is refused');
-  live.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
-  assert.ok('projekt' in pruefeProjekt(live));
+  assert.ok('fehler' in pruefeProjekt(live), 'a live project without its places and its loop player is refused');
+  assert.ok('projekt' in pruefeProjekt(livePlayer()));
   assert.equal('live' in pruefeProjekt(neuesProjekt('x')).projekt, false);
   for (const v of [false, 1, 'true', null]) assert.ok('fehler' in pruefeProjekt({ ...neuesProjekt('x'), live: v }), `live ${JSON.stringify(v)}`);
   const ok = mitGruppen([gruppe('g1', 1, { modul: modul('A'), blend: 0.5 }), gruppe('g2', 2, { modul: modul('B', { set: 'Friday' }) }), gruppe('g3', 3)]);

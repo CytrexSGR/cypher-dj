@@ -28,7 +28,7 @@ def test_parts_are_disjoint_and_cover_the_glob(basis):
 
 def test_hand_pins_the_instance_files_to_part_1():
     z = at.lies_zeiten(TOOLS / "teile_zeiten.txt")
-    pins = [d for d in glob_dateien("hand") if re.search(r"instanz|INSTANZ|durchstich_", (REPO / "djk/hand" / d).read_text(errors="ignore"))]
+    pins = [d for d in glob_dateien("hand") if re.search(r"instanz|INSTANZ|durchstich_|support/mediathek\.mjs", (REPO / "djk/hand" / d).read_text(errors="ignore"))]
     assert pins and set(pins) <= set(at.teil_dateien("hand-1"))
     assert not set(pins) & set(at.teil_dateien("hand-2"))
     assert z["hand"]["tests/hand_mcp.test.mjs"] > 0

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "name": "Rueckwaerts / kurz",
+ "name": "Reverse / short",
  "geraet_typ": "instrument",
  "geraet": "baukasten",
  "graph": "fx-rueckwaerts",

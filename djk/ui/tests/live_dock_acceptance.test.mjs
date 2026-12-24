@@ -42,7 +42,7 @@ const KARTEN = `document.querySelectorAll('#live-dock [data-w="karte-live"]').le
 // The page is loaded and the tab button is there
 const BEREIT = `document.readyState === 'complete' && !!document.querySelector('[data-bereich="effekte"]')`;
 // The dock shows its seven channel cards and the one /lage round arrived: the effect chip of A (from /graphen) and the place of C (from /lage's plaetze)
-const DOCK_DA = `document.querySelectorAll('[data-w="dock-kanaele"] [data-w="karte-live"]').length === 7 && !!document.querySelector('#live-dock [data-strang="deck/1"] [data-teil="insert"]')
+const DOCK_DA = `document.querySelectorAll('[data-w="dock-kanaele"] [data-w="karte-live"]').length === 12 && !!document.querySelector('#live-dock [data-strang="deck/1"] [data-teil="insert"]')
   && /^strudel/.test(document.querySelector('#live-dock [data-strang="pad/1"] [data-w="karte-untertitel"]')?.textContent ?? '')`;
 async function seite(t, breite = 1920, hoehe = 1080) {
   const s = await starteSeite({ breite, hoehe });
@@ -87,7 +87,7 @@ async function menue(s, ziel, text, ok) {
 
 test('the tab: rows, instrument as subtitle, effect as chip, no INSERT label; what plays; meter and dB text on every channel card', { skip: !CHROME && 'no google-chrome' }, async (t) => {
   const s = await seite(t);
-  assert.equal(await s.w(`document.querySelectorAll('[data-w="dock-kanaele"] [data-w="karte-live"]').length`), 7);
+  assert.equal(await s.w(`document.querySelectorAll('[data-w="dock-kanaele"] [data-w="karte-live"]').length`), 12);
   assert.deepEqual(await s.w(`[...document.querySelectorAll('[data-w="dock-fx"] [data-w="karte-live"]')].map((e) => e.dataset.strang)`), ['fx/3', 'fx/4']);
   assert.equal(await s.w(`document.querySelectorAll('[data-w="dock-master"] [data-strang="master"]').length`), 1);
   const texte = await s.w(`[...document.querySelectorAll('#live-dock *')].filter((e) => !e.children.length && /INSERT/.test(e.textContent)).map((e) => e.textContent.trim())`);
@@ -100,7 +100,7 @@ test('the tab: rows, instrument as subtitle, effect as chip, no INSERT label; wh
   assert.deepEqual(await s.w(`(() => { const p = ${karte('deck/1')}.querySelector('[data-w="karte-plus"]'); return [p.disabled, p.title]; })()`), [true, 'This channel holds one effect: change or remove it on its chip']);
   assert.match(await s.w(`${karte('deck/1')}.querySelector('[data-w="karte-untertitel"]').textContent`), /Night Drive/, 'the deck title is the subtitle of A');
   assert.match(await s.w(`${karte('pad/1')}.querySelector('[data-w="karte-untertitel"]').textContent`), /^strudel · g-strudel$/, 'C shows its place (type and module) from plaetze');
-  for (const id of ['deck/1', 'deck/2', 'erz/1', 'erz/2', 'erz/3', 'pad/1', 'pad/2']) {
+  for (const id of ['deck/1', 'deck/2', 'erz/1', 'erz/2', 'erz/3', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1']) {
     assert.ok(await s.w(`!!${karte(id)}.querySelector('.meter.senkrecht[data-kanal="${id}"]') && !!${karte(id)}.querySelector('[data-fxpegel="${id}"]')`), `${id} meter and dB text`);
   }
   await bild(s, 'reiter');
@@ -204,5 +204,5 @@ test('MASTER: GLUE, LIMITER reading, BUS 1 window (bands fold, limiter greyed wi
   await sei(s, `document.querySelectorAll('#live-fenster [data-w="fenster"], .w-live-popover').length`, 0, 'leaving closes windows and popover');
   assert.ok(await bis(s, `!!document.querySelector('.spektrum-heim > #spektrum')`), 'the spectrum is back home');
   await s.b.klick('[data-bereich="effekte"]');
-  await sei(s, KARTEN, 10, 'coming back shows the cards at once');
+  await sei(s, KARTEN, 15, 'coming back shows the cards at once');
 });

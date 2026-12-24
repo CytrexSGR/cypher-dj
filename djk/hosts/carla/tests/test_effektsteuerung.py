@@ -235,6 +235,15 @@ def test_lade_kein_effekt_beendet_und_entfernt():
     assert st.ende == 2 and host.removed == 1
 
 
+def test_puls_that_cannot_be_written_does_not_end_the_host(tmp_path):
+    ordner = tmp_path / "noch-nicht-da"
+    host, st = steuerung(puls=str(ordner / "s.puls"))
+    st.takt(100.0)  # no OSError out of the loop
+    ordner.mkdir()
+    st.takt(101.0)
+    assert int((ordner / "s.puls").read_text()) >= 1
+
+
 def test_puls(tmp_path):
     puls = tmp_path / "s.puls"
     host, st = steuerung(puls=str(puls))

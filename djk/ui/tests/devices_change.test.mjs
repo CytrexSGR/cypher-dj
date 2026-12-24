@@ -155,7 +155,7 @@ test('Speicher: lesen ohne Datei = Standard; Schreiben atomar; defekte Datei wir
   assert.equal(grund(() => s.lies()), 'konfig_defekt/500');
   assert.equal(fs.readFileSync(s.pfad, 'utf8'), '{kaputt', 'die defekte Datei bleibt, wie sie ist');
   fs.writeFileSync(s.pfad, JSON.stringify({ ...standard(), eingaenge: standard().eingaenge.slice(0, 3) }));
-  assert.equal(grund(() => s.lies()), 'konfig_defekt/500', 'drei statt vier Eingänge ist defekt');
+  assert.deepEqual(s.lies(), standard(), 'a short list is filled up (spec 2026-12-23 I2), never a defect');
   // P4: eine von Hand bearbeitete Datei mit Freigabe ohne Gerät oder unbekanntem Profil ist defekt
   const mit = (f) => { const x = standard(); f(x); fs.writeFileSync(s.pfad, JSON.stringify(x)); return grund(() => s.lies()); };
   assert.equal(mit((x) => { x.eingaenge[0].frei_fuer_cypher = true; }), 'konfig_defekt/500', 'Freigabe ohne Audio');

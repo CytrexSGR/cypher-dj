@@ -212,7 +212,7 @@ test('the built project passes pruefeProjekt, keeps the module and does not touc
   assert.equal(p.werkbank, undefined);
   assert.deepEqual(p.spuren.map((s) => [s.id, s.name, s.fader_db, s.geraet]), m.spuren.map((s) => [s.id, s.name, s.fader_db, s.geraet]));
   assert.deepEqual([p.gruppen, p.master], [m.gruppen, m.master]);
-  assert.equal(p.format, 'cypherdj-projekt/3');
+  assert.equal(p.format, 'cypherdj-projekt/4');
 });
 
 test('a track the module lost is skipped; a module track the take never names has no clip', () => {

@@ -1,7 +1,8 @@
 // Colour type per channel: the hand notice for a global change, the accepted paths, the erz alias, the page's effective type.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuesProjekt, stromSpur } from '../project/model.ts';
+import { stromSpur } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { loeseAlias, rueckAlias } from '../stream_alias.ts';
 import { PFAD } from '../hand_operation.ts';
@@ -37,7 +38,7 @@ test('LAGE_FARBE matches the strip rows only', () => {
 });
 
 test('erz/<n>/color/art resolves to the strom track row and back', () => {
-  let p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  let p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
   p = fuehreListeAus(p, [{ befehl: 'platz_setzen', platz: 3, typ: 'strudel' }, { befehl: 'strom_spur_neu', strom: 2 }]).projekt;
   const s = stromSpur(p, 2);
   const r = loeseAlias(p, 'erz/2/color/art', () => null);

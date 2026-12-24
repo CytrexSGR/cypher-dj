@@ -11,14 +11,18 @@ export type Teil = { kit: string; ordner: string; versatz: number };
 export type RohKlang = { note: number; name: string; datei: string; frames: number } & Record<string, unknown>;
 export type RohKit = { schema: 1 | 2 | 3; klaenge: RohKlang[] } & Record<string, unknown>;
 
-/** The parts of a target (1 or 2); a malformed name is 400 `kit_name_ungueltig`, a part that is no kit of the folder 404 `kit_unbekannt`. */
-export function teileDes(ziel: string, wurzel: string): Teil[] {
+/** The parts of a target (1 or 2); a malformed name is 400 `kit_name_ungueltig`, a part that is no kit of the folder 404 `kit_unbekannt`. An extra kit
+ *  that is not there yet (the recordings kit before the first recording) is left out, unless `alle` asks for every part (a choice that names it). */
+export function teileDes(ziel: string, wurzel: string, alle = false): Teil[] {
   const namen = teileVon(ziel) ?? [ziel];
   if (namen.length > 2 || namen.some((n) => !KIT_NAME.test(n))) throw new KitFehler(400, 'kit_name_ungueltig');
-  return namen.map((kit, i) => {
+  return namen.flatMap((kit, i) => {
     const ordner = path.join(wurzel, kit);
-    if (!fs.existsSync(path.join(ordner, 'kit.json'))) throw new KitFehler(404, 'kit_unbekannt', `the kit ${kit} is not in the kit folder`);
-    return { kit, ordner, versatz: i === 0 ? 0 : ZUSATZ_NOTE };
+    if (!fs.existsSync(path.join(ordner, 'kit.json'))) {
+      if (i > 0 && !alle) return [];
+      throw new KitFehler(404, 'kit_unbekannt', `the kit ${kit} is not in the kit folder`);
+    }
+    return [{ kit, ordner, versatz: i === 0 ? 0 : ZUSATZ_NOTE }];
   });
 }
 

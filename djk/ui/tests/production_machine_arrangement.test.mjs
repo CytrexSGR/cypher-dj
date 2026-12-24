@@ -52,13 +52,13 @@ test('position: the playhead snapped to the bar, start marker as fallback; typed
 });
 
 test('into-group offers only groups with an insert prefix', () => {
-  const g = einfuegeGruppen({ gruppen: [{ id: 'g1', name: 'RB-338 Live M2' }, { id: 'g2', name: 'Drums' }, { id: 'g3', name: 'TAKT-16 Hats' }] });
+  const g = einfuegeGruppen({ gruppen: [{ id: 'g1', name: 'RB-338 Live B' }, { id: 'g2', name: 'Drums' }, { id: 'g3', name: 'TAKT-16 Hats' }] });
   assert.deepEqual(g.map((x) => x.id), ['g1', 'g3']);
   assert.deepEqual(einfuegeGruppen(null), []);
 });
 
 test('request body: exactly one of kette and lauf, group only when chosen', () => {
-  const live = { art: 'live', platz: 2, typ: 'rb338', name: 'Live M2', muster: [1] };
+  const live = { art: 'live', platz: 2, typ: 'rb338', name: 'Live B', muster: [1] };
   assert.deepEqual(arrangementKoerper({ rev: 4, quelle: live, modus: 'kette', kette: [1, 2], abBeat: 8, gruppeId: '' }),
     { rev: 4, quelle: { art: 'live', platz: 2 }, ab_beat: 8, kette: [1, 2] });
   assert.deepEqual(arrangementKoerper({ rev: 4, quelle: live, modus: 'lauf', kette: [1], lauf: 3, abBeat: 0, gruppeId: 'g1' }),
@@ -67,10 +67,10 @@ test('request body: exactly one of kette and lauf, group only when chosen', () =
 });
 
 test('report: one line plus hints (silent tracks, kit knobs, live turns)', () => {
-  const b = { gruppe_name: 'RB-338 Live M2', spuren: [{ name: 'RB1', clips: 3, verbunde: 1 }], stumm: ['T2'], beats: 24,
+  const b = { gruppe_name: 'RB-338 Live B', spuren: [{ name: 'RB1', clips: 3, verbunde: 1 }], stumm: ['T2'], beats: 24,
     hinweise: ['live knob turns are not part of the arrangement', 'RB1: decay changes across the sequence (0.42 .. 0.80); the arrangement holds 0.42'] };
   const z = berichtZeilen(b);
-  assert.equal(z.zeile, 'Group "RB-338 Live M2": 1 track, 3 clips (1 linked), 24 beats (one undo step)');
+  assert.equal(z.zeile, 'Group "RB-338 Live B": 1 track, 3 clips (1 linked), 24 beats (one undo step)');
   assert.deepEqual(z.hinweise, ['Silent tracks not created: T2', ...b.hinweise]);
   assert.match(berichtZeilen(undefined).zeile, /one undo step/);
 });
@@ -103,9 +103,9 @@ test('binder: opens with the sources, writes one POST with the chain, shows the 
     st, $: () => mk('x'), beimProjekt: [], schreiber: { leerWarten: async () => {} }, ladeAktuell() {}, fehlerText,
     melde: (t, f) => meldungen.push([t, !!f]),
     holeGet: async (w) => w === '/proj/maschinen'
-      ? { status: 200, j: { quellen: [{ art: 'live', platz: 2, typ: 'rb338', name: 'Live M2', muster: [1, 2], laeufe: 0 }] } }
+      ? { status: 200, j: { quellen: [{ art: 'live', platz: 2, typ: 'rb338', name: 'Live B', muster: [1, 2], laeufe: 0 }] } }
       : { status: 200, j: { laeufe: [] } },
-    holeJson: async (w, k) => { posts.push([w, k]); return { status: 200, j: { rev: 8, bericht: { gruppe_name: 'RB-338 Live M2', spuren: [{ name: 'RB1', clips: 2, verbunde: 1 }], stumm: [], hinweise: ['live knob turns are not part of the arrangement'], beats: 12 } } }; },
+    holeJson: async (w, k) => { posts.push([w, k]); return { status: 200, j: { rev: 8, bericht: { gruppe_name: 'RB-338 Live B', spuren: [{ name: 'RB1', clips: 2, verbunde: 1 }], stumm: [], hinweise: ['live knob turns are not part of the arrangement'], beats: 12 } } }; },
   };
   const sektion = [];
   globalThis.document.createElement = (t) => { const e = mk(t); sektion.push(e); return e; };
@@ -122,12 +122,17 @@ test('binder: opens with the sources, writes one POST with the chain, shows the 
   await sel('ma-los').listeners.click[0]();
   assert.equal(posts.length, 1);
   assert.deepEqual(posts[0], ['/proj/maschine_arrangement', { rev: 7, quelle: { art: 'live', platz: 2 }, ab_beat: 8, kette: [1, 1, 2] }]);
-  assert.equal(meldungen.at(-1)[0], 'Group "RB-338 Live M2": 1 track, 2 clips (1 linked), 12 beats (one undo step). live knob turns are not part of the arrangement');
+  assert.equal(meldungen.at(-1)[0], 'Group "RB-338 Live B": 1 track, 2 clips (1 linked), 12 beats (one undo step). live knob turns are not part of the arrangement');
   assert.equal(dialog.hidden, true);
   // a bad chain sends nothing
   await knopf.listeners.click[0]();
   sel('ma-kette').value = '1 17';
   await sel('ma-los').listeners.click[0]();
   assert.equal(posts.length, 1); assert.equal(meldungen.at(-1)[1], true);
+  // the page's message line lies behind the dialog: the dialog says it itself
+  assert.equal(sel('ma-fehler').textContent, meldungen.at(-1)[0]);
+  sel('ma-kette').value = '';
+  await sel('ma-los').listeners.click[0]();
+  assert.match(sel('ma-fehler').textContent, /^The chain is empty/);
   delete globalThis.document;
 });

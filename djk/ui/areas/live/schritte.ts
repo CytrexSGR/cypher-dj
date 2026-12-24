@@ -4,7 +4,7 @@
 //
 // Grid: 16 steps per 4/4 bar (a 16th = a quarter of a beat); a meter of n beats has 4 n steps. Steps are counted from 1.
 
-export type Onset = { pos: number; s: string | null; ton: number | null };   // pos: beats from the bar line
+export type Onset = { pos: number; s: string | null; ton: number | null; leise?: boolean };   // pos: beats from the bar line; leise: barely audible
 export type Takt = { zyklus: number; ereignisse: Onset[] };
 export type StromEingabe = {
   strom: number;
@@ -13,6 +13,8 @@ export type StromEingabe = {
   name: string;
   /** the instrument is a kick graph: every onset of the stream is a low one */
   kick?: boolean;
+  /** a sampler device in slot mode: the note numbers choose a slice and are no pitches. Low only when the device is named as a kick, bass or sub */
+  slots?: boolean;
   kandidat?: boolean;
   fader_db?: number;
   /** AUTO is off: the human holds the stream */
@@ -32,8 +34,13 @@ export type Json = Record<string, unknown>;
 export const TIEF_UNTER_MIDI = 48;
 const KICK = /^(bd|kick|kik|bassdrum)/i;
 const TIEF_TOM = /^(lt|lowtom|floortom|ft|tomlow)$/i;
-/** a fader at or below this holds a stream back (the rule of ueberblick) */
-export const FADER_ZU_DB = -60;
+/**
+ * A stream fader at or below this is closed or barely audible: the stream clashes with nothing and the counter of material age leaves it out. A sound 30 dB
+ * under the kick is masked by it, and the faders of a played session rest on one side or the other: -14 dB and above while heard, -45 dB and below when pulled.
+ */
+export const LEISE_DB = -30;
+// a slot device named like a low drum or a bass sample sounds low whatever its slot numbers are
+const TIEF_GERAET = /(^|[-_])(bass|sub)([-_]|$)/i;
 
 export type Rolle = 'kick' | 'tief' | 'normal';
 /** One voice: a kit sound of one stream, or the whole instrument of a pitched stream. */
@@ -104,15 +111,16 @@ export function baueKarte(o: { takt: number; takte: number; proTakt: number; str
         const s = e.pos * 4;
         const idx = Math.round(s);
         const auf = Math.abs(s - idx) < 1e-3 && idx >= 0 && idx < n;
-        const dieser = tiefDiese(e.s, e.ton, st.art, st.kick === true);
+        const ton = st.slots ? null : e.ton;
+        const dieser = st.slots ? { tief: st.kick === true || TIEF_GERAET.test(st.name), kick: st.kick === true } : tiefDiese(e.s, ton, st.art, st.kick === true);
         // a chord is one hit: the notes struck together are one entry, on the grid and off it (wave 31 S1)
         if (auf) { if (!bar.schritte.includes(idx + 1)) bar.schritte.push(idx + 1); } else { const stelle = `${Math.floor(s) + 1}+${bruch(s - Math.floor(s))}`; if (!bar.abseits.includes(stelle)) bar.abseits.push(stelle); }
-        if (dieser.tief) {
+        if (dieser.tief && !e.leise) {   // a barely audible hit is in the raster and in no low finding
           v.tief = true;
           if (dieser.kick) v.rolle = 'kick'; else if (v.rolle === 'normal') v.rolle = 'tief';
-          if (auf) { const alt = bar.tief.get(idx + 1); bar.tief.set(idx + 1, e.ton === null ? alt ?? null : alt === undefined || alt === null ? e.ton : Math.min(alt, e.ton)); }
+          if (auf) { const alt = bar.tief.get(idx + 1); bar.tief.set(idx + 1, ton === null ? alt ?? null : alt === undefined || alt === null ? ton : Math.min(alt, ton)); }
         } else v.nur_tief = false;
-        if (e.ton !== null) v.ton = v.ton === null ? e.ton : Math.min(v.ton, e.ton);
+        if (ton !== null) v.ton = v.ton === null ? ton : Math.min(v.ton, ton);
       }
     });
     for (const v of nachName.values()) for (const b of v.takte) b.schritte.sort((a, c) => a - c);
@@ -147,7 +155,7 @@ export function karteAntwort(karte: Karte): Json {
     const vs = nachStrom.get(si.strom) ?? [];
     stroemeAus.push({ strom: si.strom, ...(karte.jam ? { spur: si.name } : {}), ...(si.kandidat ? { kandidat: true } : {}), ...(si.ohne_klang ? { ohne_klang: true } : {}),
       ...(si.ruht ? { ruht: true } : {}),
-      ...(si.fader_db !== undefined && si.fader_db <= FADER_ZU_DB ? { fader_db: si.fader_db } : {}), ...(si.auto_aus ? { auto_aus: true } : {}),
+      ...(si.fader_db !== undefined && si.fader_db <= LEISE_DB ? { fader_db: si.fader_db } : {}), ...(si.auto_aus ? { auto_aus: true } : {}),
       stimmen: vs.map((v): Json => {
         const erste = v.takte[0];
         const j: Json = { name: v.name, schritte: erste.schritte, raster: rasterVon(erste.schritte, karte.schritte), tief: v.tief };

@@ -40,7 +40,8 @@ using cdj::ArrArt;
 namespace {
 
 // the fingerprint of R4: FNV-64 of the left and right output of the plan below, recorded on the tree BEFORE this task's change (graph G_T, an absolute lane on k1, 8 notes over 4 beats)
-constexpr uint64_t FINGERABDRUCK_OHNE_RASTET = 0x25b119b9f8983b93ull;  // re-pinned 2026-11-30: table BLEP saw (osz.rs)
+// re-pinned 2026-12-22 (ADR 053, balance pan law): old against new build, every sample is sqrt(2) times the old one (to 6e-8 of the peak)
+constexpr uint64_t FINGERABDRUCK_OHNE_RASTET = 0xe14fb97a4691ea93ull;  // before that 2026-11-30: table BLEP saw (osz.rs)
 
 struct Sinken {
   cdj::ArrRbSenke rb;

@@ -93,7 +93,14 @@ test('the slip memory belongs to the loaded version: another version on the deck
   const { o, url } = await laufendesDeck(t);
   await postJson(url, '/deck/slip', { deck: 1, an: true });
   assert.deepEqual(await get(url, '/deck/slip?deck=1'), { an: true });
+  // The stand-in keeps sending /zustand/deck for a loaded deck (about every 20 ms, also while it only stands loaded) and the server replaces
+  // stand.decks['1'] from each message: a version written into the stand would be overwritten with the old one before the GET (flaky on a loaded
+  // runner). So the stream is cut at the receive path (as stapel() does for /k/willkommen) before the version changes.
+  const empfange = o.kern.empfange.bind(o.kern);
+  o.kern.empfange = (buf) => { if (buf.includes('/zustand/deck')) return; return empfange(buf); };
   const z = o.stand.decks['1'];
   o.stand.decks['1'] = { ...z, fassung: Number(z.fassung) + 1 };
+  await new Promise((r) => setTimeout(r, 150));   // longer than the stand-in's message gap: a message that was already on its way has been dropped
+  assert.equal(Number(o.stand.decks['1'].fassung), Number(z.fassung) + 1, 'the new version stayed in the stand');
   assert.deepEqual(await get(url, '/deck/slip?deck=1'), { an: false });
 });

@@ -3,14 +3,16 @@
 // Lauf, den die Seite in dieser Sitzung beobachtet (mid → 'laeuft' | 'fehler'); schlägt den Listenstand der Status-Spalte, bis die Liste neu geladen wird.
 const live = new Map();
 export const setzeVorbereitLive = (mid, st) => { if (st) live.set(mid, st); else live.delete(mid); };
-export const statusText = (t) => STATUS[live.get(t.material_id) ?? t.status] ?? '?';
+export const statusText = (t) => STATUS[live.get(t.material_id) ?? (t.status === 'fehler' && t.grund === 'ohne_takt' ? 'ohne_takt' : t.status)] ?? '?';
 export const TYP_TEXT = { track: 'ALL TRACKS', loop: 'LOOPS', oneshot: 'SAMPLES', strudel: 'STRUDEL' };   // oben bleibt der Reiter TRACKS (vorbereitete Fassungen)
 const laenge = (s) => (s == null ? '–' : s < 10 ? `${s.toFixed(2)} s` : `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`);
 const zahl = (x) => (x == null ? '–' : String(x));
 // A loop's tempo: the fact, else the analysis' guess marked with a tilde (never in the filters, which only see the fact), else a dash.
 const tempo = (t) => (t.bpm != null ? zahl(t.bpm) : t.bpm_geschaetzt != null ? `~${Math.round(t.bpm_geschaetzt)}` : '–');
 const text = (x) => (x == null || x === '' ? '–' : x);
-const STATUS = { ready: 'READY', prepare: 'PREPARE', missing: 'MISSING', laeuft: 'PREPARING…', fehler: 'FAILED' };
+const STATUS = { ready: 'READY', prepare: 'PREPARE', missing: 'MISSING', laeuft: 'PREPARING…', fehler: 'FAILED', ohne_takt: 'NO BEAT' };
+// A track without a beat (ambient, free time) is no failure of a run: a second PREPARE gives the same, so the row says it and offers no RETRY.
+export const OHNE_TAKT_TEXT = 'NO BEAT: no steady beat found (ambient or free time), so a deck cannot take this track';
 const name = (t) => `${t.name ?? '–'}${t.nur_live ? ' · Live only' : ''}`;
 export const SPALTEN = {
   track: [
@@ -54,6 +56,7 @@ export const zelle = (spalte, t) => spalte.wert(t);
 const uhr = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 export function vorbereitText(st) {
   if (!st) return null;
+  if (st.status === 'fehler' && st.grund === 'ohne_takt') return OHNE_TAKT_TEXT;
   if (st.status === 'fehler') return `FAILED${st.name ? ` at ${st.name}` : ''}: ${st.grund ?? 'unknown'}`;
   if (st.status !== 'laeuft') return null;
   let t = st.name ? `PREPARING ${st.stufe}/${st.von} ${st.name}${typeof st.prozent === 'number' ? ` ${Math.round(st.prozent)} %` : ''}` : 'PREPARING…';
@@ -200,7 +203,7 @@ export function aktionenFuer(t) {
 const IMPORT_GRUND = {
   bpm_unbekannt: ['No BPM', 'No BPM in the catalog: the loop cannot be stretched to 128 BPM'],
   takte_unklar: ['Length unclear', 'Length is not 1, 2, 4, 8, 16 or 32 beats at the given tempo'],
-  zu_lang: ['Over 8 bars', 'Longer than 8 bars (32 beats): a loop deck cell takes no more'],
+  zu_lang: ['Over 8 bars', 'Longer than 8 bars (32 beats): a loop player cell takes no more'],
 };
 export const IMPORT_FEHLER_TEXT = { ...Object.fromEntries(Object.entries(IMPORT_GRUND).map(([k, v]) => [k, v[1]])),
   nur_live: 'Ableton Live only', unbekannt: 'this entry is not in the library catalog anymore (the catalog may have been rebuilt); search again', kein_loop: 'this is not a loop', name_vergeben: 'a loop with that name already exists', sha_ungueltig: 'invalid file id', datei_fehlt: 'file not found', import_laeuft: 'another import is running, try again in a moment',
@@ -209,7 +212,7 @@ export function loopBoxStatus(t) {
   if (t.nur_live) return { aktiv: false, grund: 'Live only', titel: 'Ableton Live only: protected, cannot be loaded here' };
   if (!t.pfad_da) return { aktiv: false, grund: null, titel: 'File not found' };
   if (t.import_grund) { const [kurz, lang] = IMPORT_GRUND[t.import_grund] ?? [t.import_grund, t.import_grund]; return { aktiv: false, grund: kurz, titel: lang }; }
-  return { aktiv: true, grund: null, titel: 'Stretch to 128 BPM and load into a loop deck' };
+  return { aktiv: true, grund: null, titel: 'Stretch to 128 BPM and load into the loop player' };
 }
 
 // Vorhören (S7-Re-Review F1): ↓ lenkt um, wenn schon etwas läuft ODER noch lädt (wartet = ID der Anfrage in der Luft)

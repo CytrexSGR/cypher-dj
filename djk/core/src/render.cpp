@@ -327,8 +327,8 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
         r = pr[i];
       } else {
         const uint64_t f = (w0 + static_cast<uint64_t>(i)) % CDJ_RING_CAP;
-        l = d[f * 4 + 0];
-        r = d[f * 4 + 1];
+        l = d[f * CDJ_RING_KANAELE + 0];
+        r = d[f * CDJ_RING_KANAELE + 1];
       }
       e.l[static_cast<size_t>(j)] = l;
       e.r[static_cast<size_t>(j)] = r;

@@ -9,9 +9,8 @@ const schlaf = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const regler = (s, pfad, wert, halter) => s.ereignis('/e/regler', { pfad, wert, halter, sample: 0n, beat: 0 });
 
 test('K2: /e/regler halter huelle on spur/1/filter: not stored, no reglerFrei; the mensch event on the same path is stored', async (t) => {
-  const z = await liveAufbau(t);   // the live container: only a loop deck track has a filter row
+  const z = await liveAufbau(t);   // the live container: only a loop player track has a filter row
   const s = z.s;
-  await z.aendern([{ befehl: 'loopdeck_neu', platz: 1 }]);
   const filter = () => s.aktuell().j.projekt.spuren.find((x) => x.nr === 1).filter ?? 0;
   const frei = [];
   const orig = s.aufAuto.reglerFrei.bind(s.aufAuto);

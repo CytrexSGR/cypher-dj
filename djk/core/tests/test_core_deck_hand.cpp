@@ -328,6 +328,80 @@ void fall_negativ(const std::string& ab, int64_t K) {
   std::printf("negativ: leeres Deck und zurückgenommener Start ohne Klick; Tempo 130 gegen Basis 128 startet\n");
 }
 
+// Play while a tempo ramp is only planned: the ramp is part of the tempo map already, the start beat is known, the deck starts phase true.
+// Only a ramp that runs at the press keeps Play without effect.
+void fall_play_rampe(const std::string& ab) {
+  struct R {
+    const char* name;
+    double ab_beat, dauer, druck_beat;
+    bool startet;
+  };
+  for (const R& r : {R{"planned for beat 200", 200.0, 1.0, 5.2, true}, R{"planned for the next bar", 8.0, 1.0, 5.2, true},
+                     R{"start beat inside the planned ramp", 6.0, 4.0, 5.2, true}, R{"ramp running", 4.0, 8.0, 6.2, false}}) {
+    Lauf x(ab, MVP);
+    bereit(x);
+    cdj::Befehl b = x.neu(cdj::Befehl::TEMPO_RAMPE, "andreas");
+    b.ab_beat = r.ab_beat;
+    b.ziel_bpm = 136.0;
+    b.dauer_beats = r.dauer;
+    x.sende(b);
+    x.zyklen(4 * SPB);
+    const int64_t s = std::llround(x.kern->karte().sample_at(r.druck_beat));
+    druck(x, s, 1, 44);
+    x.zyklen(s + 12 * SPB);
+    std::printf("play with a tempo ramp (%s): deck %s\n", r.name, x.kern->deck(1).laeuft() ? "runs" : "stands");
+    PRUEF(x.kern->deck(1).laeuft() == r.startet);
+    if (!r.startet) continue;
+    const cdj::Ereignis* e = nullptr;
+    for (const auto& z : x.ev)
+      if (z.art == cdj::Ereignis::DECK && z.deck == 1 && z.status == 2) e = &z;
+    PRUEF(e != nullptr);
+    if (e) PRUEF_NAH(e->quell_beat - e->beat, std::round(e->quell_beat - e->beat), 1e-3);
+  }
+}
+
+// The tempo map changes between the press and the waiting start: the deck still starts on the master beat the press chose, the sample follows the map.
+//   a) a ramp planned at the press is cancelled (/k/storno) before it begins
+//   b) a ramp is accepted only after the press and begins before the start beat
+void fall_play_karte_nach_druck(const std::string& ab) {
+  struct R {
+    const char* name;
+    double druck_beat, befehl_beat, rampe_ab;
+    bool storno;
+  };
+  for (const R& r : {R{"planned ramp cancelled after the press", 4.02, 4.06, 4.1, true}, R{"ramp sent after the press", 5.2, 5.4, 5.5, false}}) {
+    Lauf x(ab, MVP);
+    bereit(x);
+    cdj::Befehl ramp = x.neu(cdj::Befehl::TEMPO_RAMPE, "andreas");
+    ramp.ab_beat = r.rampe_ab;
+    ramp.ziel_bpm = 200.0;
+    ramp.dauer_beats = 1.0;
+    if (r.storno) x.sende(ramp);
+    const int64_t s = std::llround(x.kern->karte().sample_at(r.druck_beat));
+    druck(x, s, 1, 44);
+    x.zyklen(std::llround(x.kern->karte().sample_at(r.befehl_beat)));
+    PRUEF(!x.kern->deck(1).laeuft());  // the start still waits for its beat
+    if (r.storno) {
+      cdj::Befehl weg = x.neu(cdj::Befehl::STORNO, "andreas");
+      weg.ziel_id = ramp.id;
+      x.sende(weg);
+    } else {
+      x.sende(ramp);
+    }
+    x.zyklen(s + 12 * SPB);
+    PRUEF(x.quittung(ramp.id, r.storno ? 8 : 2) != nullptr);  // the map really changed after the press
+    PRUEF(x.kern->deck(1).laeuft());
+    const cdj::Ereignis* e = nullptr;
+    for (const auto& z : x.ev)
+      if (z.art == cdj::Ereignis::DECK && z.deck == 1 && z.status == 2) e = &z;
+    PRUEF(e != nullptr);
+    if (!e) continue;
+    const double versatz = e->quell_beat - e->beat;
+    std::printf("play, %s: source minus master beat %.6f\n", r.name, versatz);
+    PRUEF_NAH(versatz, std::round(versatz), 1e-3);
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -342,5 +416,7 @@ int main() {
   fall_cue(ab.pfad, K);
   fall_test_hand(ab.pfad, K);
   fall_negativ(ab.pfad, K);
+  fall_play_rampe(ab.pfad);
+  fall_play_karte_nach_druck(ab.pfad);
   PRUEF_ENDE();
 }

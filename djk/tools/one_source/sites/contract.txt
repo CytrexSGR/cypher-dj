@@ -1,0 +1,18 @@
+# one-source fence, site lines of area contract (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB site TAB <exact code text, comments blanked, whitespace collapsed> TAB <tag>; written by hand from the survey rows (plan D3).
+# A site whose text is gone fails (GONE): remove the line in the same commit (--prune --area contract), or re-add it with the new text.
+djk/contract/osc.json	site	"adresse": "/zustand/ins_host", "typen": ",iiiiiiiiiiiiiiiiiiiiiiiii"	not-a-count:tripwire
+djk/contract/osc.json	site	"notiz": "1 = A = deck/1 ... 4 = D = pad/2 (pult.json)"	not-a-count:prose
+djk/contract/osc.json	site	0 = none, 2, 3, 5, 6, 7, 9, 10 (contract/streams.ts); 1, 4 and 8 are refused with ausserhalb_bereich	not-a-count:prose
+djk/contract/osc.json	site	0 none; 1..4 external pair ein_k (slice 2); 11..13 and 15..17 stream buffers of streams 1..3 and 5..7	not-a-count:prose
+djk/contract/osc.json	site	Bitmaske: Bit k-1 = ein_k_L und ein_k_R verbunden (k 1..4), Bit 8 = midi_ein_1, Bit 9..15 = midi_ein_2..8 (I08)	not-a-count:prose
+djk/contract/osc.json	site	Kern-Sample der letzten Impuls-Flanke auf ein_1 (Messung MIDI gegen Audio)	not-a-count:prose
+djk/contract/osc.json	site	container (deck/1, deck/2, pad/1, pad/2) or stream (erz/1 to erz/16, the live stream compressor) with a running compressor	not-a-count:prose
+djk/contract/osc.json	site	container or bus (deck/1, deck/2, pad/1, pad/2, bus/<n>) on which a mix tool runs	not-a-count:prose
+djk/contract/osc.json	site	e.g. deck/1,deck/2,pad/1; Spuren nur als spur/0	not-a-count:prose
+djk/contract/osc.json	site	or komp/<channel> (the channel compressor of deck/1, deck/2, pad/1, pad/2, or komp/erz/<n>, n = 1 to 16, the live stream compressor)	not-a-count:prose
+djk/contract/osc.json	site	{"name": "h_8", "typ": "i", "einheit": "nummer", "bereich": [8, 8]}	not-a-count:tripwire
+djk/contract/check_name_lists_wz.py	site	for i in range(1, 5): if f"rack/{k}/m{i}" in aus:	not-a-count:other-meaning
+djk/contract/schemas/fassung.schema.json	site	"properties": {"nr": {"type": "integer", "minimum": 1, "maximum": 8}	not-a-count:other-meaning
+djk/contract/schemas/korrektur.schema.json	site	"nr": {"type": ["integer", "null"], "minimum": 1, "maximum": 8}	not-a-count:other-meaning
+djk/contract/schemas/plan.schema.json	site	"hotcue_nr": {"type": "integer", "minimum": 1, "maximum": 8}	not-a-count:other-meaning

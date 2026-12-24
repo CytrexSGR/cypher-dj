@@ -70,8 +70,8 @@ test('F6 Undo nimmt den schon gerechneten Stand des Servers für genau diesen Ei
 const FREEZE = { datei: 'freeze-7.f32', frames: 48000, kennung: 7, sha256: 'a'.repeat(64) };
 function projekt() {
   const note = (beat, ton) => ({ beat, laenge: 0.5, ton, vel: 90 });
-  const leer = { format: 'cypherdj-projekt/1', name: 'N', rev: 3, wiedergabe_rev: 2, tempo_bpm: 120, taktart: [4, 4],
-    loop: { an: false, von_beat: 0, bis_beat: 16 }, metronom: { an: false, pegel_db: -12, ziel: 'master' }, spuren: [] };
+  const leer = { format: 'cypherdj-projekt/4', name: 'N', rev: 3, wiedergabe_rev: 2, tempo_bpm: 120, taktart: [4, 4],
+    loop: { an: false, von_beat: 0, bis_beat: 16 }, metronom: { an: false, pegel_db: -12, ziel: 'master' }, spuren: [], gruppen: [], master: { fader_db: 0 } };
   const p = fuehreListeAus(leer, [{ befehl: 'spur_neu', art: 'instrument' }, { befehl: 'spur_neu', art: 'instrument', geraet: { art: 'wirt' } },
     { befehl: 'spur_neu', art: 'instrument' },
     { befehl: 'clip_neu', spur_id: 's1', art: 'midi', start_beat: 0, laenge_beats: 4, noten: [note(0, 36), note(1, 38), note(2, 40)] },

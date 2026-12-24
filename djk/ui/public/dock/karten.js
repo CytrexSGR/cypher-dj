@@ -11,7 +11,9 @@ import { HALL_NORM_VORGABE } from '../face/reverb.js';
 import { wertText, vorgabeK } from '../panel.js';
 import { geraetText } from '../seq_field.js';
 import { kannGeraetFenster, oeffneGeraetFenster, GERAET_FENSTER_TEXT } from '../device_open.js';
-import { neuerDrehknopf, neuerLevelFader } from './drehknopf.js';
+import { neuerDrehknopf, neuerLevelFader, neueRingSchleife } from './drehknopf.js';
+import { modAufnehmen, normModWert } from '../mod_display.js';
+import { bkModKnopf } from '../production/device_view.js';
 import { rackTeile, masterTeile, effektKachel } from './stages.js';
 import { mk, knopfEl, frontKnoepfe, MAX_FRONT, farbFeld, meterEl, aufKnopf } from './blocks.js';
 import { teilChip } from './parts.js';
@@ -28,8 +30,26 @@ import { MAX_GRUPPEN } from '../production/limits.js';
 const HALL_FRONT = [['groesse', 'Size'], ['decay', 'Decay'], ['highcut', 'High cut'], ['pre', 'Pre-delay']];
 const MASTER_FARBE = 'var(--farbe-master, #c9ccd6)';
 
-// front knobs of a panel on a card; `adapter` reads and writes like the full panel. `pfadVon(param)`: the controller row of a knob (ctl_farben.js), or null
-export function panelKnoepfe(werk, ziel, info, adapter, farbe, max, meine, pfadVon = null) {
+// The modulation arcs of the front knobs: one loop per dock, fed by the /zustand/mod events of the view (they also start it again after a hidden tab).
+const RINGE = new WeakMap();   // werk -> { schleife, gen }
+function ringeVon(werk) {
+  let r = RINGE.get(werk);
+  if (!r) {
+    r = { schleife: neueRingSchleife(), gen: -1 };
+    RINGE.set(werk, r);
+    werk.host.beimEreignis?.((a, f) => { if (modAufnehmen(a, f, globalThis.performance.now())) r.schleife.an(); });
+  }
+  if (r.gen !== werk.gen) {   // the cards were rebuilt: their knobs are new
+    r.gen = werk.gen;
+    r.schleife.leere();
+    werk.frisch.push(() => r.schleife.an());
+  }
+  return r.schleife;
+}
+
+// front knobs of a panel on a card; `adapter` reads and writes like the full panel. `pfadVon(param)`: the controller row of a knob (ctl_farben.js), or null.
+// `modVon(param)`: the modulated position of a knob (mod_display.js normModWert), for its arc
+export function panelKnoepfe(werk, ziel, info, adapter, farbe, max, meine, pfadVon = null, modVon = null) {
   if (meine !== werk.gen) return;
   for (const c of frontKnoepfe(info.panel, max)) {
     const param = c.bind.param;
@@ -42,7 +62,9 @@ export function panelKnoepfe(werk, ziel, info, adapter, farbe, max, meine, pfadV
     k.setAttribute('data-param', param);
     const pfad = pfadVon?.(param); if (pfad) k.setAttribute('data-ctl-pfad', pfad);
     werk.frisch.push(k.frisch); k.frisch(); ziel.append(k);
+    if (modVon) ringeVon(werk).nimm(k, () => modVon(param));
   }
+  if (modVon) ringeVon(werk).an();
   if (pfadVon) faerbeKarten(ziel);   // the knobs come late (the panel loads): paint them from the last learn table
 }
 export function hallKnoepfe(werk, ziel, r, farbe) {
@@ -64,7 +86,9 @@ export function stufenKnoepfe(werk, ziel, strangId, insert, farbe, meine) {
   werk.quelle.panelVon(insert.graph).then((info) => {
     const s = werk.strangVon(strangId);
     if (meine !== werk.gen || !s) return;
-    panelKnoepfe(werk, ziel, info, baueInsertAdapter(werk.host.adapterCtx, { id: s.id, name: s.name }, insert.id), farbe, MAX_STUFE, meine, (param) => stufenPfad(insert.slot, param));
+    const adapter = baueInsertAdapter(werk.host.adapterCtx, { id: s.id, name: s.name }, insert.id);
+    panelKnoepfe(werk, ziel, info, adapter, farbe, MAX_STUFE, meine, (param) => stufenPfad(insert.slot, param),
+      (param) => normModWert(werk.host.projekt(), strangId, `insert.${insert.id}.${param}`, adapter.get(param), globalThis.performance.now()));
   });
 }
 // the LEVEL fader: the master fader look on the taper of the fader, written like the fader of the strip (werkbank/tracks.js)
@@ -135,7 +159,11 @@ export function synthKarte(werk, z, spur, meine) {
   }
   e.addEventListener('click', () => host.wahl.setze(z.id));
   if (karte()) bindeKartenGesten(host, karte(), { el: e, nameEl: kopf.querySelector?.('.w-karte-name') ?? null, farbEl: b });
-  if (!audio) werk.geraetInfo(spur).then((info) => { if (info) panelKnoepfe(werk, knoepfe, info, info.adapter, z.farbe, MAX_FRONT, meine); });
+  if (!audio) werk.geraetInfo(spur).then((info) => {
+    if (!info) return;
+    panelKnoepfe(werk, knoepfe, info, info.adapter, z.farbe, MAX_FRONT, meine, null,
+      (param) => bkModKnopf(host.projekt(), spur.id, param, info.adapter.get(param) ?? 0.5, globalThis.performance.now()));
+  });
   return e;
 }
 

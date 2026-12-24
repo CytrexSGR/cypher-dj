@@ -42,6 +42,8 @@ import { Router, type Route, type Bereich } from './http/router.ts';
 import { projBereich } from './areas/proj/area.ts';
 import { KollektionSpeicher } from './collections/store.ts';
 import { ausgabeBereich } from './areas/proj/output.ts';   // Paket S3
+import type { MaschinenBereich } from './areas/live/machine.ts';
+import type { RackBereich } from './areas/rack/area.ts';
 import { aufnahmeBereich } from './areas/proj/recording.ts';   // 1.8 Slice 1
 import { stemsBereich } from './areas/proj/stems.ts';   // 1.13 Slice 6
 import { notenBereich } from './areas/proj/notes.ts';   // note editor (slice 1, B2)
@@ -57,6 +59,7 @@ import { LatenzSender } from './areas/live/latency.ts';   // rollslip task 12: t
 import { KisteSchreiber, kisteAuswahl } from './box.ts';   // rollslip task 18: kiste.json (the working stock as a list) and /k/kiste
 import { bkReglerVon } from './areas/proj/bk_controls.ts';
 import { LiveHarmonie } from './areas/live/harmonie.ts';   // strand 7 task 2.3: live harmony lane
+import { TapDesk } from './areas/live/tap.ts';   // live tap: GET /scope/samples
 import type { Dekodiert, Felder } from '../conductor/src/addresses.ts';
 import { ZIEL_KURVEN } from './public/curves.js';
 
@@ -68,6 +71,8 @@ import { sprungDelta, type Fassung, rasterErbe } from './deck_operation.ts';
 // @ts-expect-error reines .mjs ohne Typen (djk/loops)
 import { kanalOffen } from './hand_operation.ts';
 import { rueckAlias, pegelAlias } from './stream_alias.ts';
+import { LEISE_DB } from './areas/live/schritte.ts';
+import { playerPathOfPlace } from './areas/live/machine_arg.ts';
 import { Sammlungen, SammlungFehler } from './collection.ts';
 import { MusterBibliothek } from './pattern_library.ts';
 import { Katalog, KatalogFehler, katalogVorgabe, type Typ, type Zeile, type Filter } from './catalog.ts';
@@ -88,13 +93,16 @@ import { OhrLeser, K as OHR_K, Hoerscheinstelle, type Hoerschein } from './ear.t
 import { PegelPuffer } from './level_buffer.ts';
 import { leseLebt } from '../generator/src/pattern_state.mjs';
 import { ALLE_STROEME, istBkStrom, kanalVonStrom } from '../contract/streams.ts';   // S18: stream <-> channel table
-import { pultContainerPfad } from '../contract/pult.ts';
+import { pultContainerPfad, pultPlaceNumbers, playerOfPlace, stripOfPlace } from '../contract/pult.ts';
 import { findeGraph, graphenNachNeustart, INSTRUMENT_KANAELE } from './graphs.ts';   // Baukasten S12
 import { GraphenGedaechtnis, gedaechtnisDatei } from './graphs_gedaechtnis.ts';   // t_383b9499: instrument graphs and their rows survive djk-stop
+import { STUDIO_STREAMS } from './public/pult_derived.js';
 
-import { handOrdnerVon, handLogOrdnerVon, kopplungPfadVon, pythonVorgabe, STROM_MAX_BYTES, DROSSEL_MS, INS_GR_FRIST_MS, DURCHREICHEN, leseBestand, kompAbweichend, OFFENE_DECKS, istOffenesDeck, WERKZEUG_PFAD, werkzeugAbweichend, bkAbweichend, type BkVorgabe, LAGE_KANALZUG, LAGE_SEND, LAGE_FARBE, LAGE_ABWEICHEND, NEUSTART_STAND_ADRESSEN, CONTAINER_ART, type NeustartStand } from './server_kopf.ts';
+import { handOrdnerVon, handLogOrdnerVon, kopplungPfadVon, pythonVorgabe, STROM_MAX_BYTES, DROSSEL_MS, INS_GR_FRIST_MS, DURCHREICHEN, leseBestand, kompAbweichend, OFFENE_DECKS, istOffenesDeck, WERKZEUG_PFAD, werkzeugAbweichend, bkAbweichend, type BkVorgabe, LAGE_KANALZUG, LAGE_PFL, LAGE_SEND, LAGE_FARBE, LAGE_ABWEICHEND, NEUSTART_STAND_ADRESSEN, containerLage, PEAK_MERGE, mergePeaks, seedFaderDefaults, NEUSTART_FRISCH_FRAMES, type NeustartStand } from './server_kopf.ts';
 import type { ServerOptionen, Pruefmodus, SpurLauf } from './server_kopf.ts';
 import * as ST from './areas/bibliothek/browse.ts';
+import { jobPython, workshopMissing, withJobPython } from './workshop.ts';
+import { WORKSHOP_MISSING_TEXT } from './workshop_text.ts';
 import * as SL from './areas/spur/run.ts';
 import * as SW from './areas/live/schwarm.ts';
 import * as VH from './areas/live/verhalten.ts';
@@ -113,6 +121,7 @@ import * as TS from './areas/live/tempo_state.ts';
 import * as SD from './areas/live/strudel.ts';
 import { BewegungsBuch } from './areas/live/bewegung.ts';
 import type { SetBuch } from './areas/mitschnitt/set_buch.ts';
+import type { DeckStems } from './areas/live/deck_stems.ts';
 import { Gewissen } from './areas/live/gewissen.ts';
 import * as RS from './areas/live/grid.ts';
 import * as RG from './areas/live/controls.ts';
@@ -148,12 +157,15 @@ export class Oberflaeche {
   readonly letzte = new Map<string, number>();
   readonly bewegung = new BewegungsBuch(Date.now());   // standstill reading (GET /bewegung)
   setBuch: SetBuch;   // set journal of a REC MIX recording (areas/mitschnitt/set_buch.ts), made in verdrahteBereiche
+  deckStems?: DeckStems;   // the stem keys of the decks and MAKE STEMS (areas/live/deck_stems.ts)
   readonly gewissen = new Gewissen({ takt: () => { const b = Number((this.kern.uhr as unknown as { beat?: number } | null)?.beat); return Number.isFinite(b) ? Math.floor(b / this.proTakt()) + 1 : null; },
     zaehlt: (strom) => !istBkStrom(strom) || this.erzeugerLebt(strom),
-    klingt: (strom) => strom <= 3 || Boolean(this.stand.graphen_geladen[kanalVonStrom(strom) ?? '']),   // same source as tief_controls.ts: the kit and the two Surge streams always, a Baukasten stream once a graph sits on it
-    unhoerbar: (strom) => { const f = this.stand.regler[`erz/${strom}/fader`]; return typeof f === 'number' && f <= -60; } });   // counter of material age per stream (GET /gewissen), fed by the same events as the book
+    klingt: (strom) => STUDIO_STREAMS.includes(strom) || Boolean(this.stand.graphen_geladen[kanalVonStrom(strom) ?? '']),   // same source as tief_controls.ts: the kit and the two Surge streams always, a Baukasten stream once a graph sits on it
+    unhoerbar: (strom) => { const f = this.stand.regler[`erz/${strom}/fader`]; return typeof f === 'number' && f <= LEISE_DB; },
+    machineClosed: (platz) => { const f = this.stand.regler[`${playerPathOfPlace(platz)}/fader`]; return typeof f === 'number' && f <= LEISE_DB; } });   // counter of material age per stream and machine (GET /gewissen)
   readonly pegelPuffer = new PegelPuffer();   // ungedrosselt, vor der SSE-Drossel gefüttert (GET /pegel)
   readonly wartend = new Map<string, NodeJS.Timeout>();
+  private readonly waitingPeaks = new Map<string, Record<string, unknown>>();   // the merged report behind a timer of `wartend` (PEAK_MERGE addresses only)
   spektrumLetzt: { kanal: string; rahmen: number; pegel: string; zeit: number } | null = null;   // 1.15 A7b: last /zustand/spektrum frame
   insGr: Record<string, { db: number; t: number }> = {};   // 1.10 slice 4a: last /e/ins_gr reading per stage (ins/komp/<n>) for /lage, not part of the SSE start picture
   readonly stand = { regler: {} as Record<string, number>, decks: {} as Record<string, Felder>, geladen: {} as Record<string, Felder>,
@@ -192,6 +204,9 @@ export class Oberflaeche {
   readonly rasterLive: Record<string, { schluessel: string; v: number }> = {};
   static fassungSchluessel(f: Fassung): string { return `${f.material_id}|${f.basis_bpm}|${f.fassung}`; }
   liveLetzt: { w: number; t: number } | null = null;   // GET /analyse/live: ring counter and time of the previous call
+  // GET /scope/samples: the lease of the core's two tap slots; its commands are housekeeping, not commands of a client (not counted in `gesendet`)
+  readonly taps = new TapDesk({ ring: () => this.opt.scopeRing ?? path.join(shmOrdner(), 'scope'), bus: () => this.opt.busRing ?? path.join(shmOrdner(), 'bus'),
+    send: (c) => { this.kern.sende('/k/scope/tap', { id: Number(++this.id), quelle: 'leitstand', ...c }); } });
   masterPegel = new MasterPegel();   // GET /analyse/pegel: streaming master meter, advances on every read
   masterPegelW: number | null = null;   // ring counter the meter has read up to
   masterPegelLetzt: { w: number; t: number } | null = null;   // ring counter and time of first sight, for steht
@@ -204,6 +219,8 @@ export class Oberflaeche {
   readonly quellenMerk = new Map<string, { b: object; t: number; j: unknown }>();
   readonly jetzt = (): number => Date.now();
   readonly vorbereiter: Vorbereiter;
+  readonly jobPython: () => string;                      // the interpreter of a preparation, stems or content job, asked at its start
+  readonly workshopHint: () => Promise<string | null>;   // the sentence a refusal carries while preparing is not set up, else null
   readonly auftrag: VorbereitungAuftrag;   // library plan task 11: prepared tracks and sets go on into the preparation queue
   readonly abschnittLauf: AbschnittLauf;   // task 7: recomputes the sections after FIX (low priority, one child at a time)
   readonly vorhoeren: Vorhoeren;
@@ -213,6 +230,10 @@ export class Oberflaeche {
   constructor(opt: ServerOptionen) {
     this.opt = opt;
     const python = opt.python ?? pythonVorgabe();
+    // preparation, stems and content jobs look their interpreter up when they start (workshop.ts): `cypher-dj workshop` works without a restart
+    this.jobPython = opt.python !== undefined ? () => opt.python as string : () => jobPython();
+    const missing = opt.workshopMissing ?? (opt.python === undefined && opt.einleserModul === undefined ? () => workshopMissing() : () => false);
+    this.workshopHint = async () => (await missing()) ? WORKSHOP_MISSING_TEXT : null;
     this.welle = new WelleCache(opt.welleCache ?? welleCacheVorgabe(instanz()),
       python, REPO_PFADE.welleSkript, opt.log, { ffmpeg: opt.welleFfmpeg, zeitlimit: opt.welleZeitlimit });
     this.mediathek = new Mediathek(opt.mediathek ?? mediathekVorgabe());
@@ -232,14 +253,20 @@ export class Oberflaeche {
     this.auftrag = new VorbereitungAuftrag({ python, cwd: path.join(REPO, 'djk'), instanz: inst, db: () => opt.mediathek ?? mediathekVorgabe(),
       quellen: () => festerPfad('quellen'), log: opt.log, start: opt.auftragStart,
       sammlungen: opt.sammlungen ? () => opt.sammlungen as string : undefined });
-    this.vorbereiter = new Vorbereiter({ python: python,
-      cwd: REPO_PFADE.werkstatt, bestand: opt.bestand, modul: opt.einleserModul, bei: this.auftrag.nachErfolg, log: opt.log });
-    this.abschnittLauf = new AbschnittLauf({ python, cwd: REPO_PFADE.werkstatt, bestand: opt.bestand, log: opt.log });
+    this.vorbereiter = new Vorbereiter(withJobPython({ cwd: REPO_PFADE.werkstatt, bestand: opt.bestand, modul: opt.einleserModul,
+      bei: this.auftrag.nachErfolg, log: opt.log }, this.jobPython));
+    this.abschnittLauf = new AbschnittLauf(withJobPython({ cwd: REPO_PFADE.werkstatt, bestand: opt.bestand, log: opt.log }, this.jobPython));
     this.ohr = new OhrLeser(this.huellenPfad(), [OHR_K.deck1, OHR_K.deck2, OHR_K.deck3, OHR_K.deck4, OHR_K.master]);
     this.pruefmodus = this.pruefmodusAusKonfig();
-    this.kern = new KernAnbindung({ kernPort: opt.kernPort, aboPort: opt.aboPort, name: 'oberflaeche' }, {
+    // frischAnmelden: back within the core's 5 s window after a crash, the hello would count as a heartbeat and nothing would be replayed
+    this.kern = new KernAnbindung({ kernPort: opt.kernPort, aboPort: opt.aboPort, name: 'oberflaeche', frischAnmelden: true }, {
       nachricht: (d) => this.vomKern(d),
-      gesendet: (adresse, felder) => { if (adresse !== '/k/hallo') opt.log?.({ typ: 'an_kern', adresse, felder }); this.tempoGesendet(adresse, felder); },
+      gesendet: (adresse, felder) => {
+        if (adresse !== '/k/hallo') opt.log?.({ typ: 'an_kern', adresse, felder });
+        this.tempoGesendet(adresse, felder);
+        if (adresse === '/k/teil') this.proj?.sitzung.lage.wrote(String(felder.pfad));
+        this.proj?.sitzung.playMemory.sent(adresse, felder);   // a STOP ordered while a new core is restored counts
+      },
       zustand: (neu) => this.verteile({ a: 'kern', f: { zustand: neu } }),
       unlesbar: (grund) => opt.log?.({ typ: 'unlesbar', grund }),
     });
@@ -316,7 +343,7 @@ export class Oberflaeche {
     if (d.adresse === '/e/halter' && f.halter === 'mensch') this.schleifenHandgriff(String(f.pfad));   // 1.12 S7 MAJOR 3
     if (d.adresse === '/e/regler' && f.pfad === 'spektrum/kanal') this.spektrumLetzt = null;   // 1.15 A7b: a frame of the old source must not be served for the new one
     if (d.adresse === '/zustand/spektrum') this.spektrumLetzt = { kanal: String(f.kanal), rahmen: Number(f.rahmen), pegel: String(f.pegel), zeit: Date.now() };   // before the throttle
-    if (d.adresse === '/q') this.merkeQuittung(f);
+    if (d.adresse === '/q') { this.merkeQuittung(f); this.tempoQuittung(f); }
     if (d.adresse === '/e/ki') this.setzeKiGestoppt(Number(f.gestoppt) === 1);
     // Riegel 2026-09-30: /e/ki kommt nur beim Wechsel; ein neu gestarteter Server holt den Stand aus dem periodischen
     // /zustand/kern (ki_gestoppt, Scheibe 25), sonst vergäße er ein gedrücktes Stop Cypher
@@ -331,6 +358,8 @@ export class Oberflaeche {
       const n = String(f.deck), z = this.stand.decks[n];
       this.geladenSeit[n] = { vorher: z ? Oberflaeche.deckSchluessel(z) : null, bestaetigt: false };
       this.stand.geladen[n] = f;
+      this.raeumeFassungen('geladen', LB.FASSUNGEN_ENTLADEN_MS);   // a load over a loaded deck: the deck never goes empty on the way
+      this.vergissSlip(Number(f.deck));   // the core clears slip on a load
       AB.vergissKernHotcues.call(this, Number(f.deck));
     }
     if (d.adresse === '/e/hotcue') AB.merkeHotcueEreignis.call(this, f);
@@ -356,6 +385,8 @@ export class Oberflaeche {
       this.opt.log?.({ typ: 'wiederherstellung_uebersprungen', grund: 'gebremster_start', generation: f.generation });
       this.verteile({ a: 'wiederherstellung', f: { uebersprungen: true, grund: 'gebremster_start' } });
     }
+    // a core without a state has slip off: a brake start, or a studio that was just started anew (generation 0, seconds old)
+    if (gebremst || (erstkontakt && Number(f.generation) === 0 && gruss < NEUSTART_FRISCH_FRAMES)) this.vergissSlip();
     if (platte !== null && Number(f.generation) >= platte.generation) this.uebernehmeNeustartStand(platte, Number(f.generation) === platte.generation);
     // t_7f487235, review 2: a higher generation than the file's says the kern restarted while this server was down, not when. The kern's two words tell:
     // /e/neustart carries the first sample of the generation, /k/willkommen the present one. The snapshot waits for both (in either order) and is planned
@@ -376,6 +407,8 @@ export class Oberflaeche {
       bk_schlafend: Number(f.bk_schlafend ?? 0), bk_geschlafen_bloecke: Number(f.bk_geschlafen_bloecke ?? 0) };   // real boolean and mode text for /lage, nothing from the config; task 3.2: the instrument sleep (0 from a kern without it)
     if (d.adresse === '/zustand/hall_pool') this.stand.hallPool = { an: Number(f.an) === 1, faeden: Number(f.faeden), spaet: Number(f.spaet), zurueck: Number(f.zurueck) };   // mehrkern Task 5: real boolean for /lage
     if (d.adresse === '/e/kanal_limiter') this.stand.kanalLimiter = { gebaut: Number(f.gebaut) === 1, latenz_samples: Number(f.latenz_samples) };   // A5c: real boolean for the page (=== true)
+    // the core sends /e/kanal_limiter exactly when its remembered rows follow (first hello of a generation): only then does an unreported row mean "at its default"
+    if (d.adresse === '/e/kanal_limiter') seedFaderDefaults(this.stand.regler);
     if (d.adresse === '/e/fx/routing') this.stand.fxRouting = Number(f.routing) === 1 ? 'insert' : 'post_fader';
     if (neuerKern || gebremst) {   // Ohr T18: der neue Kern steht auf Post Fader; Andreas' Wahl geht erneut hin
       this.stand.fxRouting = 'post_fader';
@@ -389,6 +422,7 @@ export class Oberflaeche {
     if (neuerKern || gebremst) this.insGr = {};   // 1.10 slice 4a: a new kern starts without a stage running
     if (d.adresse === '/e/ins_gr' && typeof f.kanal === 'string' && Number.isFinite(Number(f.gr_db))) this.insGr[f.kanal] = { db: Number(f.gr_db), t: Date.now() };
     if (d.adresse === '/pegel') this.pegelPuffer.nimm({ kanal: String(f.kanal), spitze_db: Number(f.spitze_db) });   // vor der Drossel: Spitzen gehen nicht verloren
+    if (d.adresse === '/e/graph_late') this.pegelPuffer.nimmLate({ strom: Number(f.strom), blocks: Number(f.blocks) });
     // Spec D1 2.10: Haken ereignis? der Bereiche, für jedes Kern-Ereignis, nach der Zustandsführung und vor dem Durchreichen (Plan d1-s1 Task 9)
     this.router.ereignis(d.adresse, f, (bereich, e) => this.opt.log?.({ typ: 'bereich_ereignis_fehler', bereich, adresse: d.adresse, fehler: e.message }));
     if (d.adresse === '/e/taste' && f.name === 'kiste_wahl') {   // rollslip task 20: the crate line of the page (the raw key stays with the control centre)
@@ -410,20 +444,24 @@ export class Oberflaeche {
   /** Hands a core event to the pages, throttled per address and deck or channel (DROSSEL_MS). */
   private reicheDurch(adresse: string, f: Record<string, unknown>): void {
     const ms = DROSSEL_MS[adresse];
-    const n = { a: adresse, f };
-    if (!ms) { this.verteile(n); return; }
+    if (!ms) { this.verteile({ a: adresse, f }); return; }
     const schluessel = `${adresse}|${f.deck ?? f.kanal ?? (adresse === '/zustand/mod' ? f.nr : '') ?? ''}`;
     const jetzt = Date.now();
     const zuletzt = this.letzte.get(schluessel) ?? 0;
+    const alt = this.wartend.get(schluessel);
+    const merge = PEAK_MERGE[adresse], waiting = merge ? this.waitingPeaks.get(schluessel) : undefined;
+    const n = { a: adresse, f: waiting ? mergePeaks(merge, waiting, f) : f };
     if (jetzt - zuletzt >= ms) {
+      if (waiting) { clearTimeout(alt); this.wartend.delete(schluessel); this.waitingPeaks.delete(schluessel); }   // a late timer: its peaks go out now
       this.letzte.set(schluessel, jetzt);
       this.verteile(n);
       return;
     }
-    const alt = this.wartend.get(schluessel);
     if (alt) clearTimeout(alt);
+    if (merge) this.waitingPeaks.set(schluessel, n.f);
     this.wartend.set(schluessel, setTimeout(() => {
       this.wartend.delete(schluessel);
+      this.waitingPeaks.delete(schluessel);
       this.letzte.set(schluessel, Date.now());
       this.verteile(n);
     }, ms - (jetzt - zuletzt)));
@@ -462,8 +500,8 @@ export class Oberflaeche {
   // AUFTRAG 2026-09-28: zwei Beat-FX-Einheiten, drei Parameter. The CORE channels of /k/fx/zuweisung, exactly osc.json fx_kanal_12 (units 1 and 2) and
   // fx_kanal_3 (FX3: the remix insert on fx/3, never the master); a test pins the equality. A stream (erz/<n>) is no core channel: fxZuweisung writes
   // its row erz/<n>/fx/<u> instead.
-  static readonly FX_ZUWEISUNG_KANAL = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'master'];
-  static readonly FX3_ZUWEISUNG_KANAL = ['deck/1', 'deck/2', 'pad/1', 'pad/2'];
+  static readonly FX_ZUWEISUNG_KANAL = [...pultContainerPfad, 'master'];
+  static readonly FX3_ZUWEISUNG_KANAL = [...pultContainerPfad];
   kernWegInstanz: KernWeg | null = null;
   readonly einsCache = new Map<string, { eins: number; erster: number }>();
 
@@ -605,7 +643,8 @@ export class Oberflaeche {
     const decks = OFFENE_DECKS.map((n) => {
       const z = this.stand.decks[String(n)] as Record<string, unknown> | undefined;
       // an empty deck still says whether its channel is closed: the hand loads only onto a deck that reads `offen: false` (tool weiter)
-      if (!z) return { deck: n, status: 0, offen: kanalOffen(this.stand.regler, pultContainerPfad[n - 1]) };
+      const strip = stripOfPlace(pultPlaceNumbers.find((p) => playerOfPlace(p) === n) ?? 0);
+      if (!z) return { deck: n, status: 0, offen: strip !== null && kanalOffen(this.stand.regler, strip) };
       const st = this.deckStand(n), e = bestand.find((x) => x.material_id === z.material_id);
       const l = st ? this.loopVon(st) : null;
       const rel = Number(z.quell_beat) - (st?.eins ?? 0);
@@ -620,7 +659,7 @@ export class Oberflaeche {
     });
     const bkVorgabe = new Map<string, BkVorgabe>();
     const regler: Record<string, number | null> = Object.fromEntries(Object.entries(this.stand.regler)
-      .filter(([p, w]) => LAGE_KANALZUG.test(p) || /^(xfader|master\/pegel)$/.test(p) || (p in LAGE_ABWEICHEND && w !== LAGE_ABWEICHEND[p]) || (LAGE_SEND.test(p) && w !== -200) || (LAGE_FARBE.test(p) && w !== -1) || kompAbweichend(p, w) || bkAbweichend(p, w, this.stand.graphen_geladen, bkVorgabe) || werkzeugAbweichend(p, w))   // erst abweichend von der Vorgabe sichtbar (K2: Kleber, Duck, Hall-Rückweg und -Send)ar
+      .filter(([p, w]) => LAGE_KANALZUG.test(p) || (LAGE_PFL.test(p) && w >= 0.5) || /^(xfader|master\/pegel)$/.test(p) || (p in LAGE_ABWEICHEND && w !== LAGE_ABWEICHEND[p]) || (LAGE_SEND.test(p) && w !== -200) || (LAGE_FARBE.test(p) && w !== -1) || kompAbweichend(p, w) || bkAbweichend(p, w, this.stand.graphen_geladen, bkVorgabe) || werkzeugAbweichend(p, w))   // erst abweichend von der Vorgabe sichtbar (K2: Kleber, Duck, Hall-Rückweg und -Send)ar
       .map(([p, w]) => [p, p === 'master/kleber' || p === 'color/param' || p.includes('/bk/') || WERKZEUG_PFAD.test(p) ? Math.round(w * 100) / 100 : Math.round(w * 10) / 10]));
     // Keylock 3b (Prüfung MINOR 4): der Knopf steht immer da, 1 an, 0 aus, null unbekannt (noch keine Meldung vom Kern; der Kern
     // schickt sie jedem neuen Abonnenten beim ersten /k/hallo)
@@ -636,7 +675,7 @@ export class Oberflaeche {
     return { uhr: { naechster_takt: Math.floor(this.abVon('takt') / proTakt) + 1, naechste_phrase_takt: Math.floor(this.abVon('phrase') / proTakt) + 1,
       beat: Math.round(beat * 100) / 100, takt: Math.floor(beat / proTakt) + 1, schlag: Math.floor(((beat % proTakt) + proTakt) % proTakt) + 1,
       bpm: u?.bpm ?? null, ...this.link.lage() }, ...(proTakt !== 4 ? { taktart: [proTakt, 4] } : {}), ki: { gestoppt: this.kiGestoppt }, ...(this.harmonie.lesen(this.harmonieTakte()) ? { harmonie: this.harmonie.lesen(this.harmonieTakte()) } : {}), decks, regler, fx: this.stand.fx,
-      fx_routing: this.stand.fxRouting, fx_zuweisung: this.stand.fxZuweisung.map((z) => Object.keys(z).filter((k) => z[k])), plaetze: this.plaetzeLage(), container: this.proj.sitzung.lage.container.map((art) => ({ art: CONTAINER_ART[art] })), ...(Object.keys(insGr).length ? { ins_gr: insGr } : {}), ...(this.stand.kanalLimiter ? { kanal_limiter: { ...this.stand.kanalLimiter } } : {}), ...(this.stand.hallPool ? { hall_pool: { ...this.stand.hallPool } } : {}), ...(this.stand.spurPool ? { spur_pool: { ...this.stand.spurPool } } : {}), quittungen: this.cypherQuittungen.slice(-10), studio: this.studioLage(), ausgang: leseAusgang(this.opt.digitalout) };
+      fx_routing: this.stand.fxRouting, fx_zuweisung: this.stand.fxZuweisung.map((z) => Object.keys(z).filter((k) => z[k])), plaetze: this.plaetzeLage(), ...this.inputsLage(), container:containerLage(this.proj.sitzung.lage.container), ...(Object.keys(insGr).length ? { ins_gr: insGr } : {}), ...(this.stand.kanalLimiter ? { kanal_limiter: { ...this.stand.kanalLimiter } } : {}), ...(this.stand.hallPool ? { hall_pool: { ...this.stand.hallPool } } : {}), ...(this.stand.spurPool ? { spur_pool: { ...this.stand.spurPool } } : {}), quittungen: this.cypherQuittungen.slice(-10), studio: this.studioLage(), ausgang: leseAusgang(this.opt.digitalout) };
   }
 
   // Plan Hand D1: Quelle je Anfrage. Kopf x-djk-quelle: cypher → jeder Kern-Befehl dieser Anfrage (auch über await)
@@ -659,6 +698,8 @@ export class Oberflaeche {
   quellen: Quellen;   // A4
   importDienst: ImportDienst;   // browser plan 1
   katalogJob: KatalogJob;   // browser plan 1: the catalogue build as a background job
+  maschine?: MaschinenBereich;
+  rack?: RackBereich;                      // the kits of the kit streams for the stored setups (areas/spur/szene.ts)
   ausgabe: ReturnType<typeof ausgabeBereich>;   // Paket S3: Bereich proj-ausgabe (schliesst beim Stoppen, Fix-Runde R7)
   readonly router = new Router();   // Plan d1-s1 Task 9: Bereiche melden hier ihre Routen (oberflaeche zuerst, dann proj)
   meldeBereich(b: Bereich): void { this.router.melde(b); }
@@ -702,9 +743,6 @@ export class Oberflaeche {
     if (name === 'freigabe') { this.kern.sende('/k/ki/frei', { id: Number(++this.id), quelle: 'andreas' }); this.gesendet++; }
     this.json(a, 200, { ok: true, gesendet: '/test/hand', felder });
   }
-
-  // Karte: die Mediathek-Zahlen ändern sich nur nach einem Scan, darum je DB-Stand zwischengespeichert; die Loop-Bibliothek wird jedes Mal frisch gezählt.
-  karteCache: { stand: number; karte: ReturnType<Mediathek['karte']> } | null = null;
 
   kollektionLeser?: KollektionSpeicher;
 
@@ -783,7 +821,7 @@ const METHODEN = {
     'aktiveLoopsDatei', 'deckAb', 'deckHotcue', 'deckLoop', 'deckLoopAusschnitt', 'deckLoopSichern', 'deckRoll', 'deckScrub', 'deckSlip', 'deckSlipAus',
     'deckSprung', 'deckStand', 'deckStartStopp', 'deckTeil', 'hotcueOrdner', 'hotcuesAus', 'hotcuesErbeVon', 'hotcuesWieder', 'ladeAktiveLoops',
     'loopStartFrame', 'loopVon', 'masterTonart', 'merkeLoop', 'moduleHerkunft', 'rasterAus', 'rasterFassung', 'setzeAktivenLoop', 'sichereAktiveLoops',
-    'tonartQuelleVon', 'tonartVon', 'zeitRaster', 'zieheGeladenNach'
+    'tonartQuelleVon', 'tonartVon', 'vergissSlip', 'zeitRaster', 'zieheGeladenNach'
   ],
   SH: ['schussSchneiden', 'schussSpielen'],
   AB: ['abschnittLage', 'deckAbschnitteAus', 'deckCuesUebernehmen'],
@@ -797,7 +835,7 @@ const METHODEN = {
     'merkeOffenesProjekt', 'neustartStandDatei', 'offenesProjektDatei', 'planFuerPlatte', 'planNachholen', 'planWartetFuehren',
     'projektWiederOeffnen', 'sichereNeustartStand', 'sichereNeustartStandSofort', 'uebernehmeNeustartStand'
   ],
-  TS: ['ladeTempoStand', 'merkeTempo', 'tempoDatei', 'tempoGesendet', 'tempoSenden', 'tempoWort'],
+  TS: ['ladeTempoStand', 'merkeTempo', 'tempoDatei', 'tempoGesendet', 'tempoQuittung', 'tempoSenden', 'tempoWort'],
   SD: ['katalogFuerDeck', 'loopAusKatalog', 'loopAusKatalogName', 'sorgeFuerStromSpur', 'stromVonZielOffen', 'strudel', 'strudelEins'],
   RS: [
     'analyseLiveAus', 'analysePegelAus', 'deckRaster', 'deckRasterFix', 'deckRasterSet', 'einsDerFassung', 'einsZurueck', 'hoerenAus',
@@ -810,10 +848,10 @@ const METHODEN = {
     'spurAliasFehler', 'startSteht', 'warteBisAb', 'warteQuittung'
   ],
   WI: [
-    'handStand', 'klangZeuge', 'klingt', 'leseWirtMeldungen', 'wirtPlugin', 'musikLaeuft', 'nachKiWechsel', 'plaetzeLage', 'plaetzeSetzen', 'planVon', 'pruefmodusAusKonfig',
+    'handStand', 'inputsLage', 'klangZeuge', 'klingt', 'leseWirtMeldungen', 'wirtPlugin', 'musikLaeuft', 'nachKiWechsel', 'plaetzeLage', 'plaetzeSetzen', 'planVon', 'pruefmodusAusKonfig',
     'setzeHandBremse', 'setzeKiGestoppt', 'setzePruefmodus', 'spektrum', 'studioLage', 'wirtBasis', 'wirtFlugAbwarten', 'wirtSock'
   ],
-  WT: ['trimMerken', 'weiterTrimZurueck'],
+  WT: ['trimMerken', 'weiterTrimZurueck', 'gainForNewContent'],
   LW: ['datei', 'fassungAus', 'kanalFaehrt', 'kanalGeoeffnet', 'loop', 'loopKit', 'loopOrdner', 'loopRec', 'tempo', 'welleAus'],
   LB: ['nurAndreasLoopback', 'raeumeFassungen', 'routenHand', 'routenKopplung', 'starteTablet'],
   AN: ['anfrage', 'anfrageInnen', 'anschlussAus', 'griff', 'neuerAufruf', 'routenOberflaeche'],

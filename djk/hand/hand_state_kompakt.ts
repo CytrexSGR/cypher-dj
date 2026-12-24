@@ -1,9 +1,9 @@
 // proj_lage, hand side: an id filter (`spuren`) and a compact mode (`kompakt`) over the answer of GET /proj/aktuell?noten=zahl.
 // The page answer of a real project is about 50 KB (insert values, knob values of 64 parameters, pattern code); an agent that only wants the
 // mixer picture does not need any of it. Without the new arguments the answer is returned untouched (same object, byte for byte).
-import { type Json, fehlerAntwort } from './hand_core.ts';
+import { type Json, fehlerAntwort, ARR_TRACKS } from './hand_core.ts';
 
-const MAX_SPUREN = 128;
+const MAX_SPUREN = ARR_TRACKS;
 type Antwort = { code: number; j: Json };
 type Zeile = Record<string, unknown>;
 

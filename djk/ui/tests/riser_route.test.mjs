@@ -33,10 +33,10 @@ async function aufbau(t, { rendere, ruheMs = 25 } = {}) {
   fs.writeFileSync(path.join(z.zugang.arbeitsordner(), 'audio', `${SHA}.f32`), Buffer.from(wort.buffer));
   const gesendet = (adresse) => kern.gesendet.filter((g) => g.adresse === adresse);
   const spuren = () => z.projekt().spuren.filter((s) => s.zellen);
-  const ladenSofort = (extra = {}) => bereich.laden({ deck: 1, quelle: { sha: SHA }, scheiben: [{ von: 0, bis: wort.length / 2, name: 'Word' }], ...extra }, 'andreas');
+  const ladenSofort = (extra = {}) => bereich.laden({ haelfte: 1, quelle: { sha: SHA }, scheiben: [{ von: 0, bis: wort.length / 2, name: 'Word' }], ...extra }, 'andreas');
   // the answer comes at once; the riser renders behind it: the helper waits for the queue
   const laden = async (extra = {}) => { const a = await ladenSofort(extra); await bereich.leer(); return a; };
-  const stand = async (deck = 1) => (await bereich.stand({ deck }, 'andreas')).j;
+  const stand = async (haelfte = 1) => (await bereich.stand({ haelfte }, 'andreas')).j;
   return { ...z, bereich, ld, kern, ctx, gesendet, spuren, laden, ladenSofort, stand, uhr: (beat, bpm = 120) => ld.ereignis('/uhr', { beat, bpm }), zeit: (ms) => { wand = ms; } };
 }
 
@@ -58,7 +58,7 @@ test('laden: the word is a one-shot cell at once, the riser follows as a cell (3
   assert.deepEqual([st.riser, st.pad, st.name], ['bereit', 1, 'Word']);
   assert.ok(Math.abs(st.laenge_s - 2.33) < 0.01, `riser length ${st.laenge_s}`);
   const sp = z.spuren();
-  assert.equal(sp.length, 4);
+  assert.equal(sp.length, 8);
   const w = sp[0].zellen[0], r = sp[2].zellen[0];
   assert.deepEqual([w.art, r.art], ['einmal', 'einmal']);
   assert.ok(w.pfad_hinweis.startsWith('loops/') && r.pfad_hinweis.startsWith('loops/'));
@@ -73,7 +73,7 @@ test('laden: the word is a one-shot cell at once, the riser follows as a cell (3
   assert.equal(z.gesendet('/k/arr/zelle_start').length, 0, 'loading plays nothing');
 });
 
-test('laden: undo takes the riser cells back in one step and the word cells with the new deck in the next', { skip: ohneHall }, async (t) => {
+test('laden: undo takes the riser cells back in one step and the word cells in the next', { skip: ohneHall }, async (t) => {
   const z = await aufbau(t);
   assert.equal((await z.laden()).code, 200);
   assert.ok(z.spuren()[0].zellen[0] && z.spuren()[2].zellen[0]);
@@ -82,8 +82,7 @@ test('laden: undo takes the riser cells back in one step and the word cells with
   assert.ok(z.spuren()[0].zellen[0] && z.spuren()[2].zellen[0] === null, 'the riser render is one step');
   u = await z.s.umkehr('undo', { rev: z.projekt().rev }, 'andreas');
   assert.equal(u.code, 200, JSON.stringify(u.j));
-  assert.equal(z.spuren().length, 0, 'no loop deck track is left');
-  assert.equal(z.projekt().gruppen.some((g) => g.loopdeck), false, 'the deck group is gone with the cells');
+  assert.deepEqual(z.spuren().flatMap((s) => s.zellen).filter(Boolean), [], 'no cell is left, the player stays');
 });
 
 test('laden: refusals before anything is rendered or written', async (t) => {
@@ -94,14 +93,14 @@ test('laden: refusals before anything is rendered or written', async (t) => {
   assert.deepEqual(grund(await z.laden({ scheiben: [{ von: 0, bis: 1000 }, { von: 1000, bis: 99_999_999 }] })), [400, false, 'argument_ungueltig'], 'the second slice is checked too');
   assert.deepEqual(grund(await z.laden({ einstellung: { menge: 1.2 } })), [400, false, 'argument_ungueltig']);
   assert.deepEqual(grund(await z.laden({ einstellung: { haus: 1 } })), [400, false, 'argument_ungueltig']);
-  assert.deepEqual(grund(await z.laden({ deck: 3 })), [400, false, 'argument_ungueltig']);
+  assert.deepEqual(grund(await z.laden({ haelfte: 3 })), [400, false, 'argument_ungueltig']);
   assert.deepEqual(grund(await z.laden({ extra: 1 })), [400, false, 'argument_unbekannt']);
   assert.deepEqual(grund(await z.laden({ quelle: { sha: SHA, pfad: '/x' } })), [400, false, 'argument_ungueltig']);
   assert.deepEqual(grund(await z.laden({ scheiben: [{ von: 100, bis: 100 }] })), [400, false, 'argument_ungueltig']);
   assert.deepEqual(grund(await z.laden({ scheiben: [{ von: 0, bis: 99_999_999 }] })), [400, false, 'argument_ungueltig']);
   assert.deepEqual(grund(await z.laden({ quelle: { sha: 'c'.repeat(64) } })), [409, false, 'audio_fehlt']);
   z.kern.ki = true;
-  assert.deepEqual(grund(await z.bereich.laden({ deck: 1, quelle: { sha: SHA }, scheiben: [{ von: 0, bis: 1000 }] }, 'cypher')), [409, false, 'ki_gestoppt']);
+  assert.deepEqual(grund(await z.bereich.laden({ haelfte: 1, quelle: { sha: SHA }, scheiben: [{ von: 0, bis: 1000 }] }, 'cypher')), [409, false, 'ki_gestoppt']);
   assert.equal(z.spuren().length === 0 || z.spuren().every((s) => s.zellen.every((c) => c === null)), true, 'nothing was set');
 });
 
@@ -145,7 +144,7 @@ test('spielen: the full case sends the riser at W - L and the word at W, the ris
   const z = await aufbau(t);
   assert.equal((await z.laden({ einstellung: { menge: 0 } })).code, 200);   // 0.5 s = one beat at 120 bpm
   z.uhr(10.3);   // earliest 10.46 (80 ms ahead), the next bar is 12, the riser starts at 11
-  const a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  const a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   const L = leseRiser(z.zugang.offen().ordner).decks['1'].pads['1'].riser_frames / SR * 120 / 60;   // beats
   assert.equal(a.j.wort_ab, 12);
@@ -162,7 +161,7 @@ test('spielen: a riser longer than the time to the next bar enters late and repo
   const z = await aufbau(t);
   await z.laden({ einstellung: { menge: 0.5 } });   // 2.33 s = 4.66 beats
   z.uhr(10.3);   // earliest 10.46, bar 12, the riser would have started at 7.34
-  const a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  const a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   assert.equal(a.j.wort_ab, 12); assert.equal(a.j.riser, 'spaet');
   assert.ok(Math.abs(a.j.einstieg_s - (10.3 + 0.015 - a.j.riser_ab) * 0.5) < 1e-6, `${a.j.einstieg_s}`);   // now + 7.5 ms at 120 bpm, not the 80 ms lead
@@ -176,11 +175,11 @@ test('spielen: under 50 ms of riser left sends only the word', { skip: ohneHall 
   const z = await aufbau(t);
   await z.laden({ einstellung: { menge: 0.5 } });
   z.uhr(11.7);   // earliest 11.86, bar 12 is 0.14 beats = 70 ms away: still a late riser
-  let a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  let a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.deepEqual([a.j.wort_ab, a.j.riser], [12, 'spaet']);
   z.kern.gesendet.length = 0;
   z.uhr(11.78);   // earliest 11.94: 0.06 beats = 30 ms to the bar
-  a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.deepEqual([a.j.wort_ab, a.j.riser_ab, a.j.riser], [12, null, 'zu_spaet']);
   const s = z.gesendet('/k/arr/zelle_start');
   assert.equal(s.length, 1); assert.equal(s[0].felder.spur, z.spuren()[0].id);
@@ -190,32 +189,55 @@ test('spielen: a pad without a riser (short slice) plays the word alone: keiner'
   const z = await aufbau(t);
   await z.laden({ scheiben: [{ von: 0, bis: 480 }] });
   z.uhr(10.3);
-  const a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  const a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.deepEqual([a.code, a.j.riser, a.j.riser_ab, a.j.wort_ab], [200, 'keiner', null, 12]);
   assert.equal(z.gesendet('/k/arr/zelle_start').length, 1);
 });
 
-test('spielen: an empty pad, no clock and no loop deck are refused with a reason and nothing is sent', async (t) => {
+test('spielen: tracks without riser pads and no live container are refused with a reason and nothing is sent', async (t) => {
   const z = await aufbau(t);
-  const a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
-  assert.deepEqual([a.code, a.j.ok, a.j.grund], [409, false, 'kein_loopdeck']);
-  const b = await z.bereich.spielen({ deck: 2, pad: 1 }, 'andreas');
+  const a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
+  assert.deepEqual([a.code, a.j.ok, a.j.grund], [409, false, 'zelle_leer']);
+  const ohne = riserBereich(z.ctx, { ...z.zugang, offen: () => null }, { loopdeck: z.ld });
+  const b = await ohne.spielen({ track: 5, pad: 1 }, 'andreas');
   assert.deepEqual([b.code, b.j.grund], [409, 'kein_loopdeck']);
   assert.equal(z.kern.gesendet.length, 0);
+});
+
+test('a riser block is named by any of its tracks: track 6 fills the second half (tracks 5 and 7), haelfte 2 is the same block', async (t) => {
+  const z = await aufbau(t, { rendere: spion().rendere });
+  const events = [];
+  z.ctx.verteile = (e) => events.push(e);
+  const a = await z.laden({ haelfte: undefined, track: 6 });
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  const sp = z.spuren();
+  assert.deepEqual(sp.map((s) => s.zellen[0] !== null), [false, false, false, false, true, false, true, false]);
+  assert.deepEqual(Object.keys(leseRiser(z.zugang.offen().ordner).decks), ['2']);
+  assert.deepEqual([events.at(-1).a, events.at(-1).f.track, events.at(-1).f.haelfte], ['riser', 5, 2], JSON.stringify(events));
+  assert.deepEqual((await z.bereich.stand({ track: 8 })).j.pads, (await z.bereich.stand({ haelfte: 2 })).j.pads);
+  z.uhr(10.3);
+  assert.equal((await z.bereich.spielen({ track: 5, pad: 1 }, 'andreas')).code, 200);
+  assert.deepEqual([...new Set(z.gesendet('/k/arr/zelle_start').map((g) => g.felder.spur))].sort(), [sp[4].id, sp[6].id].sort());
+  const nein = await z.bereich.spielen({ track: 5, deck: 2, pad: 1 }, 'andreas');
+  assert.equal(nein.j.grund, 'argument_unbekannt');
+  // a stored learn target keeps its text: the only block with pads answers every letter
+  for (const letter of 'ACD') assert.equal(z.bereich.blockFor(letter), 5, letter);
+  await z.laden({ haelfte: 1 });
+  for (const [letter, track] of Object.entries({ A: 1, B: 5, C: 1, D: 5 })) assert.equal(z.bereich.blockFor(letter), track, `two blocks: ${letter}`);
 });
 
 test('spielen: the refusals of a loaded deck: empty pad (zelle_leer), no clock (keine_uhr), bad pad, Stop Cypher', { skip: ohneHall }, async (t) => {
   const z = await aufbau(t);
   await z.laden();
   const sendet = z.kern.gesendet.length;
-  let a = await z.bereich.spielen({ deck: 1, pad: 2 }, 'andreas');
+  let a = await z.bereich.spielen({ haelfte: 1, pad: 2 }, 'andreas');
   assert.deepEqual([a.code, a.j.ok, a.j.grund], [409, false, 'zelle_leer']);
-  a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.deepEqual([a.code, a.j.ok, a.j.grund], [409, false, 'keine_uhr']);
-  for (const pad of [0, 17, 1.5, '1']) assert.equal((await z.bereich.spielen({ deck: 1, pad }, 'andreas')).j.grund, 'argument_ungueltig');
-  assert.equal((await z.bereich.spielen({ deck: 1, pad: 1, x: 1 }, 'andreas')).j.grund, 'argument_unbekannt');
+  for (const pad of [0, 17, 1.5, '1']) assert.equal((await z.bereich.spielen({ haelfte: 1, pad }, 'andreas')).j.grund, 'argument_ungueltig');
+  assert.equal((await z.bereich.spielen({ haelfte: 1, pad: 1, x: 1 }, 'andreas')).j.grund, 'argument_unbekannt');
   z.uhr(10); z.kern.ki = true;
-  assert.equal((await z.bereich.spielen({ deck: 1, pad: 1 }, 'cypher')).j.grund, 'ki_gestoppt');
+  assert.equal((await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'cypher')).j.grund, 'ki_gestoppt');
   assert.equal(z.kern.gesendet.length, sendet, 'nothing was sent by any refusal');
 });
 
@@ -224,12 +246,12 @@ test('spielen: a refusal of the riser start by the core does not stop the word (
   await z.laden();
   z.uhr(10.3);
   z.kern.status = (g) => (g.felder.zelle === 1 && g.felder.spur === z.spuren()[2].id ? { status: 6, grund: 'nicht_geladen' } : { status: 1, grund: '' });
-  const a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  const a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   assert.deepEqual([a.j.riser, a.j.riser_grund], ['abgelehnt', 'nicht_geladen']);
   assert.equal(z.gesendet('/k/arr/zelle_start').length, 2, 'the word was sent too');
   z.kern.status = (g) => (g.felder.spur === z.spuren()[0].id ? { status: 6, grund: 'nicht_geladen' } : { status: 1, grund: '' });
-  const b = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  const b = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.deepEqual([b.code, b.j.ok, b.j.grund], [409, false, 'nicht_geladen'], 'a refused word is the answer');
 });
 
@@ -245,9 +267,26 @@ test('hall_render missing is the state hall_render_fehlt of the pad: the word pl
   const dir = path.join(z.zugang.offen().ordner, 'loops');
   assert.deepEqual(fs.readdirSync(dir).filter((f) => /riser/.test(f)), []);
   z.uhr(10.3);
-  const p = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  const p = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.deepEqual([p.code, p.j.riser, p.j.riser_grund, p.j.riser_ab, p.j.wort_ab], [200, 'fehler', 'hall_render_fehlt', null, 12]);
   assert.equal(z.gesendet('/k/arr/zelle_start').length, 1, 'the word alone');
+});
+
+test('deck and spur are unknown on every riser route, and GET /riser/stand answers no half for them: 400, nothing sent', async (t) => {
+  const z = await aufbau(t);
+  const calls = [['laden', { quelle: { sha: SHA }, scheiben: [{ von: 0, bis: 1000 }] }], ['einstellen', { menge: 0.5 }], ['rendern', {}], ['stand', {}], ['spielen', { pad: 1 }]];
+  for (const [route, body] of calls) for (const address of [{ deck: 1 }, { deck: 2, pad: 1 }, { spur: 1 }, { track: 1, deck: 1 }]) {
+    const a = await z.bereich[route]({ ...body, ...address }, 'andreas');
+    assert.deepEqual([a.code, a.j.grund], [400, 'argument_unbekannt'], `${route} ${JSON.stringify(address)}`);
+    assert.match(a.j.text, /Unknown argument: (deck|spur)/);
+  }
+  const get = z.bereich.routen().find((r) => r.methode === 'GET' && r.pfad === '/riser/stand');
+  for (const query of ['?deck=1', '?spur=1']) {
+    const res = { code: 0, text: '', writeHead(c) { this.code = c; }, end(s) { this.text = s; } };
+    await get.handler({ headers: {} }, res, new URL(`http://x/riser/stand${query}`));
+    assert.deepEqual([res.code, JSON.parse(res.text).grund], [400, 'argument_ungueltig'], query);
+  }
+  assert.equal(z.kern.gesendet.length, 0);
 });
 
 // ---- plan task 5: sixteen pads, settings and the background render with cache (the render is a spy: a short tone whose length follows the amount) ----
@@ -277,7 +316,7 @@ test('laden: sixteen slices become the word cells (1..2, 1..8) at once and the r
   assert.equal(a.code, 200, JSON.stringify(a.j));
   assert.deepEqual(a.j.pads.map((p) => [p.pad, p.name, p.frames, p.riser]), Array.from({ length: 16 }, (_, i) => [i + 1, `W${i + 1}`, 1000, 'rendert']));
   assert.equal(z.projekt().rev, rev0 + 1, 'load: one command');
-  assert.equal(z.spuren().length, 4);
+  assert.equal(z.spuren().length, 8);
   for (let sp2 = 0; sp2 < 2; sp2++) for (let r = 0; r < 8; r++) assert.ok(z.spuren()[sp2].zellen[r], `word cell ${sp2 + 1},${r + 1}`);
   for (let sp2 = 2; sp2 < 4; sp2++) assert.ok(z.spuren()[sp2].zellen.every((c) => c === null), 'no riser yet');
   assert.equal((await z.stand()).rendert, 16);
@@ -296,7 +335,7 @@ test('laden: a reload of the project state reads riser.json back (a new area obj
   const z = await aufbau(t, { rendere: sp.rendere });
   await z.laden({ scheiben: scheiben(3), einstellung: { menge: 0.3, mix: 0.4 } });
   const frisch = riserBereich(z.ctx, z.zugang, { loopdeck: z.ld, ruheMs: 5, rendere: sp.rendere });
-  const st = (await frisch.stand({ deck: 1 })).j;
+  const st = (await frisch.stand({ haelfte: 1 })).j;
   assert.deepEqual([st.ok, st.einstellung.menge, st.einstellung.mix, st.pads.map((p) => [p.pad, p.riser])], [true, 0.3, 0.4, [[1, 'bereit'], [2, 'bereit'], [3, 'bereit']]]);
 });
 
@@ -307,7 +346,7 @@ test('einstellen: three changes inside the quiet time give one batch of the newe
   assert.equal(sp.aufrufe.length, 2);
   const rev0 = z.projekt().rev;
   for (const m of [0.1, 0.2, 0.9]) {
-    const a = await z.bereich.einstellen({ deck: 1, menge: m }, 'andreas');
+    const a = await z.bereich.einstellen({ haelfte: 1, menge: m }, 'andreas');
     assert.equal(a.code, 200, JSON.stringify(a.j));
     assert.equal(a.j.einstellung.menge, m);
   }
@@ -330,9 +369,9 @@ test('einstellen: a setting that was rendered before is taken from the project, 
   const z = await aufbau(t, { rendere: sp.rendere });
   await z.laden({ scheiben: scheiben(2), einstellung: { menge: 0.5 } });
   assert.equal(sp.aufrufe.length, 2);
-  await z.bereich.einstellen({ deck: 1, menge: 0.8 }, 'andreas'); await z.bereich.leer();
+  await z.bereich.einstellen({ haelfte: 1, menge: 0.8 }, 'andreas'); await z.bereich.leer();
   assert.equal(sp.aufrufe.length, 4);
-  await z.bereich.einstellen({ deck: 1, menge: 0.5 }, 'andreas'); await z.bereich.leer();
+  await z.bereich.einstellen({ haelfte: 1, menge: 0.5 }, 'andreas'); await z.bereich.leer();
   assert.equal(sp.aufrufe.length, 4, 'the first settings come out of loops/ again');
   const e = leseRiser(z.zugang.offen().ordner).decks['1'].pads['1'];
   assert.equal(e.riser_frames, 1500);
@@ -340,7 +379,7 @@ test('einstellen: a setting that was rendered before is taken from the project, 
   assert.ok(fs.existsSync(path.join(z.zugang.offen().ordner, z.spuren()[2].zellen[0].pfad_hinweis)));
   // a verb is no tempo word: another clock tempo does not render it again
   z.uhr(10, 90);
-  await z.bereich.rendern({ deck: 1 }, 'andreas'); await z.bereich.leer();
+  await z.bereich.rendern({ haelfte: 1 }, 'andreas'); await z.bereich.leer();
   assert.equal(sp.aufrufe.length, 4);
 });
 
@@ -350,10 +389,10 @@ test('einstellen: results of old settings that finish after a newer change are d
   const z = await aufbau(t, { rendere: sp.rendere, ruheMs: 5 });
   await z.laden({ scheiben: scheiben(2), einstellung: { menge: 0.5 } });
   const rev0 = z.projekt().rev;
-  await z.bereich.einstellen({ deck: 1, menge: 0.2 }, 'andreas');
+  await z.bereich.einstellen({ haelfte: 1, menge: 0.2 }, 'andreas');
   await warte(40);   // the first render of menge 0.2 is blocked
   assert.equal(sp.aufrufe.at(-1).e.menge, 0.2);
-  await z.bereich.einstellen({ deck: 1, menge: 0.7 }, 'andreas');
+  await z.bereich.einstellen({ haelfte: 1, menge: 0.7 }, 'andreas');
   tor();
   await z.bereich.leer();
   const e = leseRiser(z.zugang.offen().ordner).decks['1'];
@@ -366,16 +405,16 @@ test('einstellen: refusals with a reason, partial update keeps the other keys', 
   const sp = spion();
   const z = await aufbau(t, { rendere: sp.rendere });
   const grund = (a) => [a.code, a.j.ok, a.j.grund];
-  assert.deepEqual(grund(await z.bereich.einstellen({ deck: 1, menge: 0.5 }, 'andreas')), [409, false, 'kein_riser']);
+  assert.deepEqual(grund(await z.bereich.einstellen({ haelfte: 1, menge: 0.5 }, 'andreas')), [409, false, 'kein_riser']);
   await z.laden({ scheiben: scheiben(1), einstellung: { menge: 0.6, mix: 0.2 } });
-  assert.deepEqual(grund(await z.bereich.einstellen({ deck: 1, menge: 1.5 }, 'andreas')), [400, false, 'argument_ungueltig']);
-  assert.deepEqual(grund(await z.bereich.einstellen({ deck: 1, art: 'hall' }, 'andreas')), [400, false, 'argument_ungueltig']);
-  assert.deepEqual(grund(await z.bereich.einstellen({ deck: 1, haus: 1 }, 'andreas')), [400, false, 'argument_unbekannt']);
-  assert.deepEqual(grund(await z.bereich.einstellen({ deck: 3, menge: 0.1 }, 'andreas')), [400, false, 'argument_ungueltig']);
+  assert.deepEqual(grund(await z.bereich.einstellen({ haelfte: 1, menge: 1.5 }, 'andreas')), [400, false, 'argument_ungueltig']);
+  assert.deepEqual(grund(await z.bereich.einstellen({ haelfte: 1, art: 'hall' }, 'andreas')), [400, false, 'argument_ungueltig']);
+  assert.deepEqual(grund(await z.bereich.einstellen({ haelfte: 1, haus: 1 }, 'andreas')), [400, false, 'argument_unbekannt']);
+  assert.deepEqual(grund(await z.bereich.einstellen({ haelfte: 3, menge: 0.1 }, 'andreas')), [400, false, 'argument_ungueltig']);
   z.kern.ki = true;
-  assert.deepEqual(grund(await z.bereich.einstellen({ deck: 1, menge: 0.1 }, 'cypher')), [409, false, 'ki_gestoppt']);
+  assert.deepEqual(grund(await z.bereich.einstellen({ haelfte: 1, menge: 0.1 }, 'cypher')), [409, false, 'ki_gestoppt']);
   z.kern.ki = false;
-  const a = await z.bereich.einstellen({ deck: 1, raster: '1/8' }, 'andreas');
+  const a = await z.bereich.einstellen({ haelfte: 1, raster: '1/8' }, 'andreas');
   assert.deepEqual([a.j.einstellung.raster, a.j.einstellung.menge, a.j.einstellung.mix], ['1/8', 0.6, 0.2]);
   await z.bereich.leer();
 });
@@ -390,7 +429,7 @@ test('stand: veraltet after the clock changes its tempo for an echo deck, bereit
   assert.deepEqual(st.pads.map((p) => p.riser), ['veraltet', 'veraltet']);
   assert.ok(st.pads[0].laenge_beats > 0 && Math.abs(st.pads[0].laenge_beats - st.pads[0].laenge_s * 1.5) < 1e-9, 'the length in beats is that of the current tempo');
   const n0 = sp.aufrufe.length;
-  const a = await z.bereich.rendern({ deck: 1 }, 'andreas');
+  const a = await z.bereich.rendern({ haelfte: 1 }, 'andreas');
   assert.deepEqual([a.code, a.j.ok, a.j.rendert], [200, true, 2]);
   await z.bereich.leer();
   assert.equal(sp.aufrufe.length, n0 + 2); assert.equal(sp.aufrufe.at(-1).bpm, 90);
@@ -398,10 +437,10 @@ test('stand: veraltet after the clock changes its tempo for an echo deck, bereit
   assert.deepEqual(st.pads.map((p) => p.riser), ['bereit', 'bereit']);
   assert.equal(leseRiser(z.zugang.offen().ordner).decks['1'].pads['1'].bpm, 90);
   // the same for a verb deck: the tempo changes nothing
-  await z.bereich.einstellen({ deck: 1, art: 'verb' }, 'andreas'); await z.bereich.leer();
+  await z.bereich.einstellen({ haelfte: 1, art: 'verb' }, 'andreas'); await z.bereich.leer();
   z.uhr(10, 140);
   assert.deepEqual((await z.stand()).pads.map((p) => p.riser), ['bereit', 'bereit']);
-  assert.equal((await z.bereich.rendern({ deck: 1 }, 'andreas')).j.rendert, 0);
+  assert.equal((await z.bereich.rendern({ haelfte: 1 }, 'andreas')).j.rendert, 0);
 });
 
 test('a veraltet riser keeps playing; a press while the riser renders plays the word alone (rendert), after a failure too (fehler)', async (t) => {
@@ -411,27 +450,27 @@ test('a veraltet riser keeps playing; a press while the riser renders plays the 
   const z = await aufbau(t, { rendere: sp.rendere, ruheMs: 5 });
   await z.laden({ scheiben: scheiben(2), einstellung: { art: 'echo', menge: 0.5 } });
   z.uhr(10.3, 90);
-  let a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  let a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   assert.notEqual(a.j.riser, 'rendert'); assert.notEqual(a.j.riser, 'keiner'); assert.equal(z.gesendet('/k/arr/zelle_start').length, 2, 'the stale riser still plays with its word');
   z.kern.gesendet.length = 0;
   sperre = true;
-  await z.bereich.einstellen({ deck: 1, menge: 0.3 }, 'andreas');
+  await z.bereich.einstellen({ haelfte: 1, menge: 0.3 }, 'andreas');
   await warte(30);
-  a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.deepEqual([a.code, a.j.riser, a.j.riser_ab], [200, 'rendert', null]);
   assert.equal(z.gesendet('/k/arr/zelle_start').length, 1, 'the word alone');
   tor(); await z.bereich.leer();
   z.kern.gesendet.length = 0;
   sperre = false; kaputt = true;
-  await z.bereich.einstellen({ deck: 1, menge: 0.9 }, 'andreas'); await z.bereich.leer();
-  a = await z.bereich.spielen({ deck: 1, pad: 2 }, 'andreas');
+  await z.bereich.einstellen({ haelfte: 1, menge: 0.9 }, 'andreas'); await z.bereich.leer();
+  a = await z.bereich.spielen({ haelfte: 1, pad: 2 }, 'andreas');
   assert.deepEqual([a.code, a.j.riser, a.j.riser_grund, a.j.riser_ab], [200, 'fehler', 'hall_render_fehlt', null]);
   assert.equal(z.gesendet('/k/arr/zelle_start').length, 1);
   const st = await z.stand();
   assert.deepEqual([st.pads[1].riser, st.fehler.length], ['fehler', 2]);
   kaputt = false;   // rendern tries the failed pads again
-  assert.equal((await z.bereich.rendern({ deck: 1 }, 'andreas')).j.rendert, 2);
+  assert.equal((await z.bereich.rendern({ haelfte: 1 }, 'andreas')).j.rendert, 2);
   await z.bereich.leer();
   assert.deepEqual((await z.stand()).pads.map((p) => p.riser), ['bereit', 'bereit']);
 });
@@ -459,7 +498,7 @@ test('stand: text says in words what the settings of a loaded deck mean and foll
   const z = await aufbau(t, { rendere: sp.rendere });
   await z.laden({ scheiben: scheiben(1) });
   assert.equal((await z.stand()).text.menge, '2.33 s');
-  const a = await z.bereich.einstellen({ deck: 1, art: 'echo', raster: '1/8', gefuehl: 'triole' }, 'andreas');
+  const a = await z.bereich.einstellen({ haelfte: 1, art: 'echo', raster: '1/8', gefuehl: 'triole' }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   await z.bereich.leer();
   const st = await z.stand();
@@ -475,7 +514,7 @@ test('spielen and stand after an undo of the settings: the length and the state 
   const sp = spion();
   const z = await aufbau(t, { rendere: sp.rendere });
   await z.laden({ einstellung: { menge: 0 } });   // 1000 frames
-  await z.bereich.einstellen({ deck: 1, menge: 1 }, 'andreas'); await z.bereich.leer();   // 2000 frames, one undo step
+  await z.bereich.einstellen({ haelfte: 1, menge: 1 }, 'andreas'); await z.bereich.leer();   // 2000 frames, one undo step
   const dort = () => leseRiser(z.zugang.offen().ordner).decks['1'].pads['1'];
   assert.equal(dort().riser_frames, 2000);
   const neu = z.spuren()[2].zellen[0].sha256;
@@ -488,12 +527,12 @@ test('spielen and stand after an undo of the settings: the length and the state 
   assert.equal(st.riser, 'veraltet', 'the cell is not the riser of the sidecar');
   assert.ok(Math.abs(st.laenge_s - 1000 / SR) < 1e-9, `the length is that of the cell: ${st.laenge_s}`);
   z.uhr(10.3);
-  const a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  const a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   const L = 1000 / SR * 120 / 60;
   assert.equal(a.j.riser, 'voll'); assert.equal(a.j.wort_ab, 12);
   assert.ok(Math.abs(a.j.riser_ab - (12 - L)) < 1e-9, `the riser ends on the word: ${a.j.riser_ab} vs ${12 - L}`);
-  const r = await z.bereich.rendern({ deck: 1 }, 'andreas');   // renders the stale pad again: the cell and the sidecar agree
+  const r = await z.bereich.rendern({ haelfte: 1 }, 'andreas');   // renders the stale pad again: the cell and the sidecar agree
   assert.equal(r.j.rendert, 1);
   await z.bereich.leer();
   st = (await z.stand()).pads[0];
@@ -511,16 +550,29 @@ test('spielen and stand after an undo of the settings: the length and the state 
 test('spielen: a word cell that is no longer the word of the pad plays alone (keiner, wort_abweichend), the riser of another word is not played', async (t) => {
   const sp = spion();
   const z = await aufbau(t, { rendere: sp.rendere });
-  await z.laden();
+  await z.laden({ scheiben: [{ von: 0, bis: 1000, name: 'W1' }, { von: 2000, bis: 3000, name: 'W3' }] });   // a second pad keeps the deck a riser deck
   const r = z.spuren()[2].zellen[0];   // the riser cell stands in for any other file put on the word cell
   const w = await z.ld.schreibe([{ befehl: 'zelle_setzen', spur_id: z.spuren()[0].id, index: 1, zelle: { name: 'Other', farbe: r.farbe, art: 'einmal', sha256: r.sha256, gain_db: 0, pfad_hinweis: r.pfad_hinweis } }], 'test', 'andreas');
   assert.ok(w !== undefined);
   assert.notEqual(z.spuren()[0].zellen[0].sha256, leseRiser(z.zugang.offen().ordner).decks['1'].pads['1'].wort_sha);
   assert.equal((await z.stand()).pads[0].riser, 'keiner');
   z.uhr(10.3);
-  const a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  const a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.deepEqual([a.code, a.j.riser, a.j.riser_grund, a.j.riser_ab, a.j.wort_ab], [200, 'keiner', 'wort_abweichend', null, 12]);
   assert.equal(z.gesendet('/k/arr/zelle_start').length, 1, 'the word alone');
+});
+
+test('stand: when no word cell holds its word any more (a set loaded over the deck) the deck reports no pads, so the bar hides', async (t) => {
+  const sp = spion();
+  const z = await aufbau(t, { rendere: sp.rendere });
+  await z.laden({ scheiben: [{ von: 0, bis: 1000, name: 'W1' }, { von: 1000, bis: 2000, name: 'W2' }] });
+  assert.equal((await z.stand()).pads.length, 2);
+  const r = z.spuren()[2].zellen[0];   // any other file put on the word cells
+  const fremd = (n) => ({ name: `Other ${n}`, farbe: r.farbe, art: 'einmal', sha256: r.sha256, gain_db: 0, pfad_hinweis: r.pfad_hinweis });
+  await z.ld.schreibe([{ befehl: 'zelle_setzen', spur_id: z.spuren()[0].id, index: 1, zelle: fremd(1) }], 'test', 'andreas');
+  assert.deepEqual((await z.stand()).pads.map((p) => p.riser), ['keiner', 'bereit'], 'one replaced word cell stays a pad');
+  await z.ld.schreibe([{ befehl: 'zelle_setzen', spur_id: z.spuren()[0].id, index: 2, zelle: fremd(2) }], 'test', 'andreas');
+  assert.deepEqual((await z.stand()).pads, [], 'no word left: no pads');
 });
 
 test('spielen: a press without a riser stops the riser of the press before on the same riser track, and only while that riser is still ahead', async (t) => {
@@ -530,10 +582,10 @@ test('spielen: a press without a riser stops the riser of the press before on th
   assert.deepEqual((await z.stand()).pads.map((p) => p.riser), ['bereit', 'keiner', 'bereit']);
   const riserSpur = z.spuren()[2].id;
   z.uhr(10.3);
-  let a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  let a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.equal(a.j.riser, 'voll');
   assert.equal(z.gesendet('/k/arr/zelle_stopp').length, 0, 'nothing to stop before the first press');
-  a = await z.bereich.spielen({ deck: 1, pad: 2 }, 'andreas');   // the short slice: no riser, its word replaces the word of pad 1
+  a = await z.bereich.spielen({ haelfte: 1, pad: 2 }, 'andreas');   // the short slice: no riser, its word replaces the word of pad 1
   assert.deepEqual([a.code, a.j.riser, a.j.riser_ab, a.j.wort_ab], [200, 'keiner', null, 12]);
   const stopp = z.gesendet('/k/arr/zelle_stopp');
   assert.equal(stopp.length, 1, 'the riser of pad 1 is stopped');
@@ -541,18 +593,18 @@ test('spielen: a press without a riser stops the riser of the press before on th
   assert.ok(Math.abs(stopp[0].felder.ab_beat - 10.46) < 1e-9, `at the earliest beat: ${stopp[0].felder.ab_beat}`);
   const alle = z.kern.gesendet.filter((g) => g.adresse.startsWith('/k/arr/zelle_')).map((g) => `${g.adresse.slice(13)}:${g.felder.spur === riserSpur ? 'r' : 'w'}${g.felder.zelle ?? ''}`);
   assert.deepEqual(alle, ['start:r1', 'start:w1', 'stopp:r', 'start:w2'], 'the stop sits before the word of the second press');
-  a = await z.bereich.spielen({ deck: 1, pad: 2 }, 'andreas');   // pressed again: the riser is already stopped
+  a = await z.bereich.spielen({ haelfte: 1, pad: 2 }, 'andreas');   // pressed again: the riser is already stopped
   assert.equal(z.gesendet('/k/arr/zelle_stopp').length, 1, 'nothing more to stop');
   // two risers: the second start replaces the first one, no stop
   z.kern.gesendet.length = 0;
-  await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
-  a = await z.bereich.spielen({ deck: 1, pad: 3 }, 'andreas');
+  await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
+  a = await z.bereich.spielen({ haelfte: 1, pad: 3 }, 'andreas');
   assert.equal(a.j.riser, 'voll');
   assert.equal(z.gesendet('/k/arr/zelle_stopp').length, 0);
   // the riser of the press before has ended on its word: a later press without a riser has nothing to stop
   z.uhr(20.3);
   z.kern.gesendet.length = 0;
-  a = await z.bereich.spielen({ deck: 1, pad: 2 }, 'andreas');
+  a = await z.bereich.spielen({ haelfte: 1, pad: 2 }, 'andreas');
   assert.deepEqual([a.j.riser, a.j.wort_ab], ['keiner', 24]);
   assert.equal(z.gesendet('/k/arr/zelle_stopp').length, 0);
 });
@@ -564,11 +616,11 @@ test('spielen: a press whose riser is still rendering stops the riser of the pre
   const z = await aufbau(t, { rendere: sp.rendere, ruheMs: 5 });
   await z.laden({ scheiben: scheiben(2) });
   z.uhr(10.3);
-  await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   sperre = true;
-  await z.bereich.einstellen({ deck: 1, menge: 0.9 }, 'andreas');
+  await z.bereich.einstellen({ haelfte: 1, menge: 0.9 }, 'andreas');
   await warte(30);
-  const a = await z.bereich.spielen({ deck: 1, pad: 2 }, 'andreas');
+  const a = await z.bereich.spielen({ haelfte: 1, pad: 2 }, 'andreas');
   assert.deepEqual([a.j.riser, a.j.riser_ab], ['rendert', null]);
   assert.equal(z.gesendet('/k/arr/zelle_stopp').length, 1);
   tor(); await z.bereich.leer();
@@ -581,13 +633,13 @@ test('spielen: the core refuses the word: the riser it took is stopped, the answ
   const wortSpur = z.spuren()[0].id, riserSpur = z.spuren()[2].id;
   z.kern.status = (g) => (g.adresse === '/k/arr/zelle_start' && g.felder.spur === wortSpur ? { status: 6, grund: 'zelle_leer' } : { status: 1, grund: '' });
   z.uhr(10.3);
-  const a = await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  const a = await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.deepEqual([a.code, a.j.ok, a.j.grund], [409, false, 'zelle_leer']);
   const stopp = z.gesendet('/k/arr/zelle_stopp');
   assert.equal(stopp.length, 1, 'the accepted riser is stopped');
   assert.equal(stopp[0].felder.spur, riserSpur);
   z.kern.status = () => ({ status: 1, grund: '' });
   z.kern.gesendet.length = 0;
-  await z.bereich.spielen({ deck: 1, pad: 1 }, 'andreas');
+  await z.bereich.spielen({ haelfte: 1, pad: 1 }, 'andreas');
   assert.equal(z.gesendet('/k/arr/zelle_stopp').length, 0, 'the refused press left no riser behind that a later press without a riser would stop');
 });

@@ -16,7 +16,7 @@ using namespace arrtest;
 using cdj::ArrArt;
 
 static constexpr int64_t V = 537;
-static const double MITTE = 0.70710677;
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 
 // Everything audible on the output (aus_l/aus_r) since the last call is in t.l/t.r; this runs blocks with the monitor source set before each one.
 struct Lauf {
@@ -86,7 +86,7 @@ static void aufbau_kette(Treiber& t, const cdj::ArrAudio* a, int kette_spur, int
 
 int main() {
   auto stille = Audio::gleich(400000, 0.0f);   // the clip is silent: the output holds the monitor and nothing else
-  const double EIN_L = 0.25 * MITTE, EIN_R = 0.5 * MITTE;   // stereo, pan centre (-3 dB each side), fader 0 dB
+  const double EIN_L = 0.25 * MITTE, EIN_R = 0.5 * MITTE;   // stereo, pan centre (0 dB each side), fader 0 dB
   {  // 1: transport stopped, auto: the input is audible, L and R each (stereo mode)
     auto tp = std::make_unique<Treiber>();   // heap: seven stack Treibers overflow the 8 MiB stack under ASan (no slot reuse)
     Treiber& t = *tp;
@@ -171,7 +171,7 @@ int main() {
       Lauf x(t);
       t.arr.setze_sofort(t.tab.suche("spur/1/pan"), 0.0f);
       x.bis(4096, 0, c.modus, 2, false, c.nur_l, c.nur_r);
-      // pan centre costs -3 dB each side
+      // pan centre is 0 dB each side
       PRUEF_NAH(x.spitze(true, 1024, 4096), c.erwartet_l * MITTE, 1e-5);
       PRUEF_NAH(x.spitze(false, 1024, 4096), c.erwartet_r * MITTE, 1e-5);
     }

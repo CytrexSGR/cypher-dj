@@ -21,7 +21,7 @@ test('graph names are escaped', () => {
 });
 
 test('labels cover every instrument channel of the picker', () => {
-  for (const k of bkKanaele()) assert.match(instrumentLabel(k), /^([A-D]|I\d+)$/, k);
+  for (const k of bkKanaele()) assert.match(instrumentLabel(k), /^([A-HL]|I\d+)$/, k);
 });
 
 function fakeWurzel() {

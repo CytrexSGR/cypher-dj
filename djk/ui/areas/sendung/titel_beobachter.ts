@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pultContainerPfad } from '../../../contract/pult.ts';
+import { pultContainerPfad, pultFaderDefault } from '../../../contract/pult.ts';
 import { OFFEN_DB } from '../../hand_operation.ts';
 import { TITEL_MAX, TitelFehler, bereinigeTitel, kuerzeAufBytes, wendeVorlage } from '../../../sendung/titel.ts';
 import type { Spielstand } from './area.ts';
@@ -18,7 +18,7 @@ const CACHE_MAX = 256;
  * stays unchanged, and a test pins `kanalOffen(r, k) === (kanalPegelDb(r, k) > OFFEN_DB)`.
  */
 export function kanalPegelDb(regler: Record<string, number>, k: string): number {
-  return (regler[`${k}/trim`] ?? 0) + (regler[`${k}/trim_auto`] ?? 0) + (regler[`${k}/fader`] ?? -200);
+  return (regler[`${k}/trim`] ?? 0) + (regler[`${k}/trim_auto`] ?? 0) + (regler[`${k}/fader`] ?? pultFaderDefault(k));
 }
 
 export type TitelQuelle = 'deck' | 'manuell' | 'name';

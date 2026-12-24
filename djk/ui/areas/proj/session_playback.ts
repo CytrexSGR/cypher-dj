@@ -4,7 +4,7 @@ import { type AudioClip, HALL_FELDER, type Projekt, alleInserts } from '../../pr
 import { aendere } from '../../project/history.ts';
 import { type Quelle, type Quittung, quittungAbgelehnt, quittungOk } from './core_path.ts';
 import { ursachenVon } from './core_laedt_nicht.ts';
-import { type Soll, alleRegler, reglerZuBefehl } from './mapping.ts';
+import { type Soll, alleRegler, reglerZuBefehl, startValue } from './mapping.ts';
 import { type Wiedergabe, WiedergabeFehler, schreibeWiedergabe, uebersetze } from '../../project/playback.ts';
 import { abNachLauf } from '../../project/master_ab.ts';
 import { klingendesProjekt } from '../../project/jam_state.ts';
@@ -19,8 +19,9 @@ import type { StartLauf } from '../../project/machine_render.ts';
 // nur die mit unbekanntem Ist-Wert (für genau diese gewinnt das Projekt).
 export async function synchronisiere(this: ProjSitzung, quelle: Quelle, wiederanlauf = false): Promise<Record<string, unknown>> {
   const o = this.brauchOffen();
+  // a control the core already holds at that value is left out (mapping.ts alleRegler)
   const soll: Soll[] = wiederanlauf ? this.unbekannteSpurRegler(o.projekt)
-    : alleRegler(o.projekt, (pfad) => this.lage.reglerImKern(pfad));   // a control the core already holds at that value is left out (mapping.ts alleRegler)
+    : alleRegler(o.projekt, (pfad) => this.lage.reglerImKern(pfad, startValue));
   // A switch is a fresh start (Andreas, 2026-11-02): the hand holder of the regulators written below ends first, in the same order as the writes.
   // Not on a restart of the page server in front of a running core (wiederanlauf): there the core wins. Only Andreas's own switch breaks his hand (D9):
   // when Cypher opens or creates, nothing is sent and the core's refusal stays visible in kern.regler_fehler.
@@ -38,6 +39,16 @@ export async function synchronisiere(this: ProjSitzung, quelle: Quelle, wiederan
     loop, metronom, ki, ...(bkFehlt.length > 0 ? { bk_graph_fehlt: bkFehlt } : {}) };
 }
 
+// A core that this server has just registered at hands over its remembered controls in portions (/e/replay 1 ... 0). Until the end came, a row not seen
+// yet is not unknown to the core: an open that wrote the project's value for it would undo what the core holds (the reopen after a page server restart).
+export async function waitForReplay(this: ProjSitzung): Promise<void> {
+  for (let t0 = Date.now(); this.lage.replayRunning; await schlaf(10)) {
+    if (Date.now() - t0 < this.replayWaitMs) continue;
+    this.lage.replayRunning = false;   // the end marker was lost: do not wait for it again
+    this.ctx.log({ typ: 'proj_replay_unfinished', waited_ms: this.replayWaitMs });
+  }
+}
+
 // Spec 6.21: gleicht /zustand/arr.nr der wiedergabe_rev des Projekts, spielt der Kern genau dessen letzte Wiedergabe. Kennt der Server den
 // Kern-Stand noch nicht (Start), wartet er höchstens arrFristMs auf /zustand/arr (der Kern meldet es mindestens mit 2 Hz); danach gilt: verschieden.
 export async function istWiederanlauf(this: ProjSitzung, p: Projekt): Promise<boolean> {
@@ -47,9 +58,10 @@ export async function istWiederanlauf(this: ProjSitzung, p: Projekt): Promise<bo
 }
 
 // Spec 6.30: Spur-Regler, deren Ist-Wert der Server nicht kennt (der Kern schickt den Regler-Stand nur beim ersten Hallo einer Generation;
-// ein Server, der binnen 5 s neu startet, bekommt ihn nicht). Für genau diese gewinnt beim Wiederanlauf das Projekt.
+// ein Server, der binnen 5 s neu startet, bekommt ihn nicht). Für genau diese gewinnt beim Wiederanlauf das Projekt; a row the core never touched and
+// that the project leaves at its start value needs no write (20,000 of them held the page back for 13 to 30 s after every restart of the page server).
 export function unbekannteSpurRegler(this: ProjSitzung, p: Projekt): Soll[] {
-  return alleRegler(p).filter((r) => this.lage.reglerWert(r.pfad) === null);
+  return alleRegler(p, (pfad) => this.lage.reglerImKern(pfad, startValue)).filter((r) => this.lage.reglerWert(r.pfad) === null);
 }
 
 // Ist-Werte der Spur-Regler, die der Kern gemeldet hat, als EINE Änderung ins Projekt (Quelle andreas, undo-fähig). Unbekannte Werte

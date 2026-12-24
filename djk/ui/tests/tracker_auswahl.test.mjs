@@ -242,3 +242,16 @@ test('overlapping notes: copy takes the displayed column, paste writes it as the
   const noten = einsatz.spuren[1].clips[0].noten;
   assert.deepEqual(noten.map((n) => [n.beat, n.ton, n.spalte]), [[2, 60, undefined], [3, 64, 2]]);
 });
+
+// Audit PS-5: a note that shows in a repeated loop copy is the source note; a selection that holds only repetitions must not change it (as for one cell).
+test('a selection in a loop repetition is refused; with the first copy selected it works', () => {
+  const p = lauf(basis([clip('s1', [nt(0, 36), nt(2, 40)])]), [{ befehl: 'clip_aendern', clip_id: 'c1', loop_beats: 4 }]);
+  const wiederholung = wahl({ zeile_von: 16, zeile_bis: 31, spalten: 'spur' });
+  const meldung = 'This row lies in a repeated loop copy: edit the first copy';
+  assert.equal(ausschneiden(frieren(p), wiederholung).fehler, meldung);
+  assert.equal(transponiere(p, wiederholung, 12).fehler, meldung);
+  assert.equal(transponiere(p, { abschnitt_id: 'a1', spur_id: 's1', spalte: 0, zeile: 16 }, 12).fehler, meldung);
+  assert.equal(interpoliere(p, wahl({ zeile_von: 16, zeile_bis: 24, unterspalte: 'vol' })).fehler, meldung);
+  assert.equal(noten(an(p, ausschneiden(p, wahl({ zeile_von: 0, zeile_bis: 31, spalten: 'spur' }))), 's1').length, 0, 'the first copy is in it');
+  assert.equal(noten(an(p, transponiere(p, wahl({ zeile_von: 0, zeile_bis: 7, spalten: 'spur' }), 12)), 's1')[0].ton, 48);
+});

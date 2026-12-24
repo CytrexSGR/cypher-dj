@@ -1,9 +1,13 @@
 // Kopfloser Chrome über das DevTools-Protokoll (Scheibe 60m, Prüfung). Immer --headless=new: kein Fenster auf
 // irgendeinem Bildschirm (der chrome-devtools-MCP startet sichtbar, darum hier eigener Start). Kein Ton: --mute-audio.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
+// The browser gets a SIGTERM from the kernel when this process dies, however it dies: a test run stopped by its time limit never reaches zu() and left a
+// headless Chrome running for hours. setpriv (util-linux) sets the signal and execs, so the pid stays the browser's; without it Chrome starts as before.
+const TIED = spawnSync('setpriv', ['--pdeathsig', 'TERM', 'true']).status === 0 ? ['setpriv', '--pdeathsig', 'TERM'] : [];
 
 // sichtbar: { x, y, w, h } starts a VISIBLE window at exactly that place (no --headless, DISPLAY kept); default unchanged (headless).
 export async function starteBrowser({ breite = 1920, hoehe = 1080, sichtbar = null } = {}) {
@@ -13,7 +17,8 @@ export async function starteBrowser({ breite = 1920, hoehe = 1080, sichtbar = nu
   const fenster = sichtbar ? [`--window-position=${sichtbar.x},${sichtbar.y}`, `--window-size=${sichtbar.w},${sichtbar.h}`] : [`--window-size=${breite},${hoehe}`];
   // In the gate container (CDJCI_CONTAINER, set by tools/ci/im_container.sh) the user namespace of the container is the only sandbox: no --no-sandbox elsewhere
   const sandbox = process.env.CDJCI_CONTAINER ? ['--no-sandbox'] : [];
-  const p = spawn('google-chrome', [...sandbox, ...(sichtbar ? [] : ['--headless=new']), '--mute-audio', '--no-first-run', '--no-default-browser-check',
+  const [program, ...before] = [...TIED, 'google-chrome'];
+  const p = spawn(program, [...before, ...sandbox, ...(sichtbar ? [] : ['--headless=new']), '--mute-audio', '--no-first-run', '--no-default-browser-check',
     '--disable-gpu', `--user-data-dir=${profil}`, '--remote-debugging-port=0', ...fenster,
     '--force-device-scale-factor=1', 'about:blank'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
   const port = await new Promise((ok, fehler) => {
@@ -42,6 +47,7 @@ export async function starteBrowser({ breite = 1920, hoehe = 1080, sichtbar = nu
   await sende('Page.enable');
   if (!sichtbar) await sende('Emulation.setDeviceMetricsOverride', { width: breite, height: hoehe, deviceScaleFactor: 1, mobile: false });
   const b = {
+    pid: p.pid, profile: profil,
     konsole,
     ereignisse,   // D1 V1: rohe CDP-Ereignisse (Input.dragIntercepted für zieheDnD)
     sende,

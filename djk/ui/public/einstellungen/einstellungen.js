@@ -1,6 +1,6 @@
 // Settings page, DOM part: sections by group, one widget per typ, the pending bar. Everything it shows comes from GET /einstellungen; the model
 // (model.js) decides what a row is. A row is replaced when its state changed, never the whole page, so a field being typed in is not lost.
-import { abschnitte, antwortText, balkenText, editorZiel, feldModell, sendeWert } from './model.js';
+import { abschnitte, antwortText, balkenText, editorZiel, feldModell, headphoneChoices, sendeWert } from './model.js';
 import { waehleOrdner } from '../browser/ordner_dialog.js';
 import { baueFuehrung } from './erststart.js';
 
@@ -23,6 +23,7 @@ export function baueSeite({ doc, wurzel, api, speicher, zeit = { setze: (f, ms) 
   let liste = [];
   let ausstehend = { neustart_seite: [], neustart_studio: [] };
   let senken = null;
+  let headphones = [];
   let experte = false;
   let klingt = false;
   const zeilen = new Map();    // id -> { el, stand }
@@ -35,8 +36,13 @@ export function baueSeite({ doc, wurzel, api, speicher, zeit = { setze: (f, ms) 
     if (senken) return senken;
     const r = await api.get('/einstellungen/senken');
     senken = ok(r) ? (r.j?.senken ?? []) : [];
+    headphones = ok(r) ? (r.j?.headphones ?? []) : [];
     return senken;
   }
+
+  const audioOutput = () => liste.find((y) => y.id === 'audio.master')?.wert ?? null;
+  // what a row shows: its own state, the last refusal, and for the headphones also the audio output (its pair is not a choice)
+  const standVon = (x) => JSON.stringify([x, fehlerText.get(x.id) ?? null, x.typ === 'headphones' ? audioOutput() : null]);
 
   // ---- one row ----------------------------------------------------------------------------------------------------------------------------------
 
@@ -66,6 +72,16 @@ export function baueSeite({ doc, wurzel, api, speicher, zeit = { setze: (f, ms) 
         const s = h('select', { attr: { 'aria-label': m.titel } }, h('option', { text: 'Default output of the system', eig: { value: '' } }),
           ...alle.map((k) => h('option', { text: k.standard ? `${k.titel} (system default)` : k.titel, eig: { value: k.name } })));
         if (m.wert && !alle.some((k) => k.name === m.wert)) s.append(h('option', { text: `${m.wert} (not available now)`, eig: { value: m.wert } }));
+        s.value = m.wert ?? '';
+        s.addEventListener('change', () => setze(x, s.value === '' ? null : s.value, zeile));
+        return [s];
+      }
+      case 'headphones': {
+        const outputs = await senkenHolen();
+        const choices = headphoneChoices(headphones, outputs, audioOutput());
+        const s = h('select', { attr: { 'aria-label': m.titel } }, h('option', { text: 'Automatic (outputs 3 and 4 of the audio output, if it has them)', eig: { value: '' } }),
+          h('option', { text: 'No headphones', eig: { value: 'off' } }), ...choices.map((k) => h('option', { text: k.titel, eig: { value: k.name, disabled: k.disabled } })));
+        if (m.wert && m.wert !== 'off' && !headphones.some((k) => k.name === m.wert)) s.append(h('option', { text: `${m.wert} (not available now)`, eig: { value: m.wert } }));
         s.value = m.wert ?? '';
         s.addEventListener('change', () => setze(x, s.value === '' ? null : s.value, zeile));
         return [s];
@@ -116,7 +132,7 @@ export function baueSeite({ doc, wurzel, api, speicher, zeit = { setze: (f, ms) 
   async function ersetzeZeile(id, erzwinge = false) {
     const x = liste.find((y) => y.id === id), alt = zeilen.get(id);
     if (!x || !alt) return;
-    const stand = JSON.stringify([x, fehlerText.get(id) ?? null]);
+    const stand = standVon(x);
     if (!erzwinge && alt.stand === stand) return;
     const neu = await baueZeile(x);
     alt.el.replaceWith(neu);
@@ -136,7 +152,7 @@ export function baueSeite({ doc, wurzel, api, speicher, zeit = { setze: (f, ms) 
       const sek = h('section', { klasse: 'bereich', attr: { 'data-gruppe': s.gruppe, 'aria-label': s.titel } }, h('h2', { text: s.titel }));
       for (const x of s.eintraege) {
         const z = await baueZeile(x);
-        zeilen.set(x.id, { el: z, stand: JSON.stringify([x, fehlerText.get(x.id) ?? null]) });
+        zeilen.set(x.id, { el: z, stand: standVon(x) });
         sek.append(z);
       }
       wurzel.abschnitte.append(sek);

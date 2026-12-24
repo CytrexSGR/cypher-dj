@@ -13,6 +13,8 @@
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import { json, koerper } from '../../http/transport.ts';
 import { ALLE_STROEME } from '../../../contract/streams.ts';
+import { pultStreamKind, pultStreamNumbers } from '../../../contract/pult.ts';
+import { STREAM_HOST } from '../../stream_hosts.ts';
 
 export const NIE_AUS_TAKTE = 8;
 /** S1 (wave 28): a second change of material by the same writer within this many bars is a correction of the first, not the replacement of a running part. */
@@ -25,7 +27,20 @@ export type MaterialQuelle = 'muster' | 'graph' | 'klang' | 'seit_start' | 'gelo
 /** `unhoerbar`: the stream's fader is closed (at or below -60 dB): it still counts, but it is marked and never named as the next one to work on. */
 export interface GewissenOptionen { takt(): number | null; zaehlt?(strom: number): boolean; unhoerbar?(strom: number): boolean;
   /** W31 G2: the stream has an instrument that can sound (one without holds a pattern and plays nothing); the far overdue line never calls it. */
-  klingt?(strom: number): boolean }
+  klingt?(strom: number): boolean;
+  /** The strip of the place that holds the machine is closed: it counts on, and nothing names it. */
+  machineClosed?(place: number): boolean }
+
+// The groove machines: one voice per place. Material: the pattern each track plays (an edit of the playing cell included) and where its knobs stand.
+type Machine = { slots: (number | null)[]; edited: boolean; knobs: Map<string, number>; seit: number | null; playing: boolean; changed: 'start' | 'pattern' | 'knob' };
+/** A knob move under this (0..1) is no move. */
+export const KNOB_STEP = 0.01;
+/** A machine counts like a bass: weight 1, the thresholds of SCHWELLEN. */
+export const MACHINE_WEIGHT = 1.0;
+export type MachineRow = { place: number; patterns: number[]; bars: number; counter: number; verdict: 'fresh' | 'due' | 'rest' | 'overdue'; changed_by: 'start' | 'pattern' | 'knob'; closed?: true };
+const VERDICT: Record<string, MachineRow['verdict']> = { frisch: 'fresh', faellig: 'due', ruhen: 'rest', ueberfaellig: 'overdue' };
+const machineWork = (r: MachineRow): string => `the machine on place ${r.place} has run patterns ${r.patterns.join(', ')} for ${r.bars} bars (${r.counter})`;
+const MACHINE_TURN = 'launch another pattern or move a knob; the beat frame is not taken out';
 export interface MaterialZeile { strom: number; spielt: boolean; seit_takt: number | null; nie_aus: boolean; quelle: MaterialQuelle }
 
 interface Strom {
@@ -59,6 +74,7 @@ export class GewissenBuch {
   protected stueckLaeuft = false;
   protected stueckBeginn: number | null = null;
   protected zuletzt: number | null = null;
+  protected readonly machines = new Map<number, Machine>();
   /** The bar at which this book began to count (the page server started): everything older is a lower bound. */
   protected beginnTakt: number | null = null;
   constructor(o: GewissenOptionen) { this.o = o; }
@@ -70,8 +86,10 @@ export class GewissenBuch {
     if (this.zuletzt !== null && t < this.zuletzt) {
       for (const s of this.stroeme.values()) { if (s.seit !== null) { s.seit = t; s.pause = 0; s.lassen = null; } s.schrift = null; s.schreibt = []; s.umschreibGesagt = null; if (s.stillSeit !== null) s.stillSeit = t; s.mindestens = null; }
       if (this.stueckBeginn !== null) this.stueckBeginn = t;
+      for (const m of this.machines.values()) if (m.seit !== null) m.seit = t;
       this.beginnTakt = t;
     }
+    for (const m of this.machines.values()) if (m.playing && m.seit === null) m.seit = t;
     this.zuletzt = t;
     if (this.beginnTakt === null) this.beginnTakt = t;
     for (const s of this.stroeme.values()) {
@@ -177,6 +195,42 @@ export class GewissenBuch {
     this.frisch(s, t); s.quelle = quelle; s.mindestens = null;
   }
 
+  private machine(place: number): Machine {
+    const m = this.machines.get(place) ?? { slots: [], edited: false, knobs: new Map(), seit: null, playing: false, changed: 'start' as const };
+    this.machines.set(place, m);
+    return m;
+  }
+  /** What the tracks of a machine play now (null: a track that is stopped) and whether a playing cell was edited and waits for the end of its pass. */
+  machineRun(place: number, slots: (number | null)[], edited: boolean): void {
+    const t = this.jetzt();
+    const m = this.machine(place);
+    const playing = slots.some((s) => s !== null);
+    const other = slots.length !== m.slots.length || slots.some((s, i) => s !== m.slots[i]);
+    if (playing && !m.playing) { m.seit = t; m.changed = 'start'; }
+    else if (playing && (other || (edited && !m.edited))) { m.seit = t; m.changed = 'pattern'; }
+    m.slots = slots; m.edited = edited; m.playing = playing;
+  }
+  /** Knobs of one track were written (a hand, a ramp, a kit, a controller): a value that differs is a change of sound. */
+  machineKnobs(place: number, track: number, values: Record<string, number>): void {
+    const t = this.jetzt();
+    const m = this.machine(place);
+    for (const [key, value] of Object.entries(values)) {
+      const k = `${track}/${key}`, old = m.knobs.get(k);
+      if (old !== undefined && Math.abs(old - value) < KNOB_STEP) continue;
+      m.knobs.set(k, value);
+      if (m.playing) { m.seit = t; m.changed = 'knob'; }
+    }
+  }
+
+  /** The events of the machine area (`{a: 'maschine', f}`): the run state of a machine (`lauf`, `spuren`) and knob values written on a track (`spur`, `werte`). */
+  machineEvent(f: unknown): void {
+    const e = f as { platz?: unknown; lauf?: unknown; spuren?: { muster?: number | null; aendert?: boolean }[]; spur?: unknown; werte?: Record<string, number> };
+    if (typeof e.platz !== 'number') return;
+    if (e.werte && typeof e.spur === 'number') this.machineKnobs(e.platz, e.spur, e.werte);
+    else if (e.lauf === null) this.machineRun(e.platz, [], false);
+    else if (Array.isArray(e.spuren)) this.machineRun(e.platz, e.spuren.map((s) => s.muster ?? null), e.spuren.some((s) => s.aendert === true));
+  }
+
   /** The patterns on disk as the page server sees them now: a stream met for the first time counts from this bar (quelle seit_start); a text that
    *  differs from the last one seen was written behind the back of the book and counts as a change. */
   beobachte(liste: { strom: number; text: string }[]): void {
@@ -223,6 +277,8 @@ const ZUG: Record<Rolle, { lang: string; kurz: string }> = {
   figur: { lang: 'its turn means a new figure, not the same text again, or a block out', kurz: 'play a new figure, not the same text again, or take it out for a block' },
 };
 
+const KIT_STREAMS: readonly number[] = pultStreamNumbers.filter((n) => pultStreamKind[String(n) as keyof typeof pultStreamKind] === 'kit');
+
 /** The role a stream has until the agent sets one: from what ueberblick knows of its kind (ziel is the heartbeat target, graph the instrument graph). */
 export function standardRolle(e: { strom: number; ziel: string | null; graph: string | null }): Rolle {
   if (e.ziel?.startsWith('kit:')) return 'geruest';
@@ -235,7 +291,7 @@ export function standardRolle(e: { strom: number; ziel: string | null; graph: st
     if (/^bass-/.test(g)) return 'bass';
     return 'figur';
   }
-  return e.strom === 1 ? 'geruest' : e.strom === 2 ? 'bass' : 'figur';
+  return KIT_STREAMS.includes(e.strom) ? 'geruest' : STREAM_HOST[e.strom] === 'bass' ? 'bass' : 'figur';
 }
 
 export class GewissenFehler extends Error {
@@ -245,11 +301,14 @@ export class GewissenFehler extends Error {
   constructor(code: number, fehler: string, text: string) { super(text); this.code = code; this.fehler = fehler; this.text = text; }
 }
 export interface GewissenZeile { strom: number; rolle: Rolle; rolle_quelle: 'vermutet' | 'gesetzt'; gewicht: number; material_seit_takt: number; takte_alt: number; nie_aus: boolean; quelle: MaterialQuelle; gewissen: number; urteil: Urteil; gelassen_bis?: number; unhoerbar?: true }
-/** W31 G2: the call about a far overdue voice: the numbers and the line an answer carries. `grenze_takte`: the bars at which this voice's role becomes overdue. */
-export interface GewissenRuf { strom: number; rolle: Rolle; takte_alt: number; gewissen: number; grenze_takte: number; zeile: string }
+/** W31 G2: the call about a far overdue voice: the numbers and the line an answer carries. `grenze_takte`: the bars at which this voice's role becomes overdue.
+ *  A groove machine has `place` instead of strom. */
+export interface GewissenRuf { strom?: number; place?: number; rolle: Rolle | 'machine'; takte_alt: number; gewissen: number; grenze_takte: number; zeile: string }
 export interface GewissenStand {
   takt: number | null; quelle: 'seit_start'; zaehlt_seit_takt: number | null; faktor: number;
   schwellen: typeof SCHWELLEN; stand: GewissenZeile[]; zeile: string | null; grenzen: string;
+  /** the playing groove machines, highest first; only there when one plays */
+  machines?: MachineRow[];
 }
 
 export class Gewissen extends GewissenBuch {
@@ -273,6 +332,16 @@ export class Gewissen extends GewissenBuch {
       s.seit = t; s.pause = 0; s.quelle = 'gelobt'; s.mindestens = null;
       if (s.lassen !== null && t !== null) s.lassen.ab = t;   // a left voice stays left alone; its age restarts from 0 and stands still
     }
+    for (const m of this.machines.values()) if (m.playing) m.seit = t;
+  }
+  private machineRows(t: number | null): MachineRow[] {
+    if (t === null) return [];
+    return [...this.machines].flatMap(([place, m]) => {
+      if (!m.playing || m.seit === null) return [];
+      const bars = Math.max(0, t - m.seit), counter = Math.round(bars * MACHINE_WEIGHT * this.faktorWert);
+      return [{ place, patterns: [...new Set(m.slots.filter((s): s is number => s !== null))].sort((a, b) => a - b), bars, counter,
+        verdict: VERDICT[urteilVon(counter)]!, changed_by: m.changed, ...(this.o.machineClosed?.(place) ? { closed: true as const } : {}) }];
+    }).sort((a, b) => b.counter - a.counter || a.place - b.place);
   }
   /** The human said it is too much: this stream is at 72 at once (it grows on from there; the next change of material clears it). */
   zuViel(strom: number): void {
@@ -327,13 +396,18 @@ export class Gewissen extends GewissenBuch {
       }
       zeilen.sort((a, b) => b.gewissen - a.gewissen || a.strom - b.strom);
     }
-    return { takt: t, quelle: 'seit_start', zaehlt_seit_takt: this.beginnTakt, faktor: this.faktorWert, schwellen: SCHWELLEN, stand: zeilen, zeile: zeileVon(zeilen),
-      grenzen: 'Counts bars of the live clock from the last change of material the page server saw (a pattern whose events differ, another graph or sound patch); a fader ride, a send, an EQ move or a rewrite of the same music does not reset it (a sound ride does for a frame or bass voice). `lassen` freezes a voice on purpose. It is lost when the page server restarts and counts from then (quelle seit_start).' };
+    const machines = this.machineRows(t);
+    return { takt: t, quelle: 'seit_start', zaehlt_seit_takt: this.beginnTakt, faktor: this.faktorWert, schwellen: SCHWELLEN, stand: zeilen, zeile: zeileVon(zeilen, machines),
+      ...(machines.length > 0 ? { machines } : {}),
+      grenzen: 'Counts bars of the live clock from the last change of material the page server saw (a pattern whose events differ, another graph or sound patch; on a groove machine another pattern, an edit of the playing cell or a knob move); a fader ride, a send, an EQ move or a rewrite of the same music does not reset it (a sound ride does for a frame or bass voice). `lassen` freezes a stream on purpose. It is lost when the page server restarts and counts from then (quelle seit_start).' };
   }
 
   /** The hint of a stream write: the one OTHER stream that is overdue, the highest only; null when none is. */
   hinweis(ausser: number | null, vorschlag: (strom: number) => Rolle): string | null {
-    const z = this.stand(vorschlag).stand.find((x) => x.strom !== ausser && x.urteil === 'ueberfaellig' && !x.unhoerbar);
+    const st = this.stand(vorschlag);
+    const z = st.stand.find((x) => x.strom !== ausser && x.urteil === 'ueberfaellig' && !x.unhoerbar);
+    const m = st.machines?.find((x) => x.verdict === 'overdue' && !x.closed);
+    if (m && m.counter > (z?.gewissen ?? 0)) return `${machineWork(m)}: ${MACHINE_TURN}`;
     return z ? `stream ${z.strom} (${z.rolle}) has played the same material for ${z.takte_alt} bars (${z.gewissen}): its turn before a new colour; ${ZUG[z.rolle].kurz}` : null;
   }
 
@@ -343,6 +417,10 @@ export class Gewissen extends GewissenBuch {
   rittSchonGesagt(strom: number): boolean { return this.rittGesagt.has(strom); }
   rittVermerken(strom: number): void { this.rittGesagt.add(strom); }
 
+  private rufbar(key: number, t: number): boolean {
+    const letzter = this.gerufen.get(key);
+    return letzter === undefined || t < letzter || t - letzter >= RUF_TAKTE;   // a mark ahead of the clock is from before a restart
+  }
   /** W31 G2: the line for the answers an agent gets anyway while it plays: the highest voice that is far overdue and not called within the last RUF_TAKTE bars,
    *  never a voice left alone on purpose, behind a closed fader or without an instrument,
    *  never `ausser` (the stream just written). It marks the voice as called: asking
@@ -353,9 +431,16 @@ export class Gewissen extends GewissenBuch {
     if (t === null) return null;
     const z = st.stand.find((x) => {
       if (x.strom === ausser || x.gewissen < SEHR_UEBERFAELLIG || x.urteil === 'gelassen' || x.unhoerbar || this.o.klingt?.(x.strom) === false) return false;
-      const letzter = this.gerufen.get(x.strom);
-      return letzter === undefined || t < letzter || t - letzter >= RUF_TAKTE;   // a mark ahead of the clock is from before a restart
+      return this.rufbar(x.strom, t);
     });
+    // a machine that stood longer than the stream is called instead (its mark is kept under -place)
+    const m = st.machines?.find((x) => !x.closed && x.counter >= SEHR_UEBERFAELLIG && this.rufbar(-x.place, t));
+    if (m && m.counter > (z?.gewissen ?? 0)) {
+      this.gerufen.set(-m.place, t);
+      const grenze = Math.round(SCHWELLEN.ueberfaellig / (MACHINE_WEIGHT * this.faktorWert));
+      return { place: m.place, rolle: 'machine', takte_alt: m.bars, gewissen: m.counter, grenze_takte: grenze,
+        zeile: `${machineWork(m)}, more than twice the ${grenze} bars at which a machine is overdue: its turn is now; ${MACHINE_TURN}` };
+    }
     if (!z) return null;
     this.gerufen.set(z.strom, t);
     const grenze = Math.round(SCHWELLEN.ueberfaellig / (z.gewicht * (z.nie_aus ? NIE_AUS_FAKTOR : 1) * this.faktorWert));
@@ -365,10 +450,15 @@ export class Gewissen extends GewissenBuch {
   }
 }
 
-function zeileVon(alle: GewissenZeile[]): string | null {
-  if (alle.length === 0) return null;
+function zeileVon(alle: GewissenZeile[], machines: MachineRow[]): string | null {
+  if (alle.length === 0 && machines.length === 0) return null;
   const z = alle.filter((x) => x.urteil !== 'gelassen' && !x.unhoerbar);   // a voice left alone on purpose or behind a closed fader is not the one to work on
   const h = z[0];
+  const m = machines.find((x) => !x.closed);
+  if (m && m.counter > (h?.gewissen ?? -1)) {
+    if (m.verdict === 'fresh') return `Nothing is due: the highest counter is the machine on place ${m.place} at ${m.counter} of ${SCHWELLEN.faellig}.`;
+    return `The machine on place ${m.place} is next: ${m.bars} bars on patterns ${m.patterns.join(', ')} without a pattern change or knob move, counter ${m.counter} (${m.verdict}); ${MACHINE_TURN}.`;
+  }
   if (!h) return 'Nothing is due: every voice is left alone or behind a closed fader.';
   if (h.urteil === 'frisch') return `Nothing is due: the highest counter is stream ${h.strom} (${h.rolle}) at ${h.gewissen} of ${SCHWELLEN.faellig}.`;
   return `Stream ${h.strom} (${h.rolle}) is next: ${h.takte_alt} bars on the same material, counter ${h.gewissen} (${URTEIL_WORT[h.urteil]}); ${ZUG[h.rolle].lang}.`;

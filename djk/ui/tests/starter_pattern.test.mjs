@@ -75,7 +75,7 @@ test('every starter pattern passes the djk-muster check and every sample name re
     const k = kompiliere(text);
     assert.equal(k.fehler, undefined, `${n}: ${k.fehler}`);
     // same path the page uses: clip_aus_muster on a kit track resolves each Strudel name against the kit sounds
-    const p = specProjekt(); p.format = 'cypherdj-projekt/2'; p.gruppen = []; p.master = { fader_db: 0 };
+    const p = specProjekt();
     p.spuren.push({ id: 's4', nr: 4, name: 'Kit', farbe: '#3b8de0', art: 'instrument', geraet: { art: 'intern', name: 'kit', kit: 'starter' },
       fader_db: 0, pan: 0, mute: false, solo: false, clips: [] });
     const meldungen = [];

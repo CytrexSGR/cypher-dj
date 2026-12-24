@@ -4,6 +4,7 @@
 // Nothing here touches the project: the area keeps these runs in a side file (not project data, no undo, not exported).
 
 import type { Abschnitt } from './machine_arrangement.ts';   // one window of the arrangement (D4), defined once there
+import { pultPlaces } from '../../contract/pult.ts';
 
 export const MAX_LAEUFE = 16;
 export const MAX_STARTS = 64;
@@ -25,6 +26,19 @@ export function startEintrag(laeufe: readonly Lauf[], muster: number, ab_beat: n
   if (offen(letzter)) letzter.stopp_beat = ab_beat;
   l.push({ start_beat: ab_beat, eintraege: [{ muster, ab_beat }], fill: fillAn === 1 ? [{ an: 1, beat: ab_beat }] : [] });
   return kappe(l);
+}
+
+// The history as it stands without what still waits at `jetzt`: the core holds one launch per track, a newer one replaces it and it never runs. A
+// waiting start leaves (with its run when nothing else is in it), a waiting stop is undone (its run is open again). Without a clock nothing changes.
+export function ohneWartende(laeufe: readonly Lauf[], jetzt: number | null): Lauf[] {
+  if (jetzt === null) return [...laeufe];
+  const wartet = (beat: number): boolean => beat > jetzt + 1e-9;
+  return laeufe.flatMap((x): Lauf[] => {
+    const eintraege = x.eintraege.filter((e) => !wartet(e.ab_beat));
+    if (eintraege.length === 0) return [];
+    const { stopp_beat, ...rest } = x;
+    return [{ ...rest, eintraege, fill: x.fill.filter((f) => !wartet(f.beat)), ...(stopp_beat !== undefined && !wartet(stopp_beat) ? { stopp_beat } : {}) }];
+  });
 }
 
 // The stop at `ab_beat` ends the open run; without an open run nothing changes.
@@ -74,8 +88,10 @@ export function laufZuAbschnitten(lauf: Lauf, masterBeats: (muster: number) => n
 
 // --- the side file ----------------------------------------------------------------------------------------------------------------------------
 
-export type VerlaufDatei = { schema: 1; plaetze: Record<string, Lauf[]> };
-export const leereDatei = (): VerlaufDatei => ({ schema: 1, plaetze: { 1: [], 2: [], 3: [], 4: [] } });
+// the file holds one key per place of the console
+export type VerlaufDatei = { schema: 2; plaetze: Record<string, Lauf[]> };
+const SCHLUESSEL: readonly string[] = Array.from({ length: pultPlaces }, (_, i) => String(i + 1));
+export const leereDatei = (): VerlaufDatei => ({ schema: 2, plaetze: Object.fromEntries(SCHLUESSEL.map((k) => [k, []])) });
 
 const zahl = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 function lauf(x: unknown): Lauf | null {
@@ -97,7 +113,7 @@ export function leseDatei(roh: unknown): VerlaufDatei {
   if (roh === null || typeof roh !== 'object') return d;
   const pl = (roh as { plaetze?: unknown }).plaetze;
   if (pl === null || typeof pl !== 'object') return d;
-  for (const k of ['1', '2', '3', '4']) {
+  for (const k of SCHLUESSEL) {
     const a = (pl as Record<string, unknown>)[k];
     if (Array.isArray(a)) d.plaetze[k] = kappe(a.flatMap((x) => { const l = lauf(x); return l ? [l] : []; }));
   }

@@ -152,6 +152,8 @@ pub struct Hall {
     frueh_pegel: Glatt,
     breite: Glatt,
     spitze: spitze::Spitze,
+    /// audio has run since `neu`, `reset` or `nach_schlaf`: new reflection times then glide in instead of jumping
+    gleite: bool,
 }
 
 impl Hall {
@@ -174,6 +176,7 @@ impl Hall {
             frueh_pegel: Glatt::neu(e.frueh, fs),
             breite: Glatt::neu(e.breite, fs),
             spitze: Default::default(),
+            gleite: false,
         };
         h.anwenden(true);
         h
@@ -229,14 +232,14 @@ impl Hall {
             let pre = (e.pre_ms / 1000.0).clamp(0.0, PRE_MAX);
             let laenge = (e.groesse_ms / 1000.0).clamp(0.005, ER_MAX);
             for fr in self.frueh.iter_mut() {
-                fr.setze(fs, pre, laenge, (0.3 * e.decay_s).clamp(0.1, 1.0));
+                fr.setze(fs, pre, laenge, (0.3 * e.decay_s).clamp(0.1, 1.0), self.gleite);
             }
             for t in self.ton.iter_mut() {
                 t.setze(fs, e.lowcut_hz, e.highcut_hz);
             }
             let start = ((pre + 0.5 * laenge) * fs).round() as usize;
             for v in self.verz_fahne.iter_mut() {
-                v.verz = start;
+                v.stelle(start, self.gleite, fs);
             }
         }
     }
@@ -268,6 +271,7 @@ impl Hall {
         }
         self.alt = None;
         self.blende = 1.0;
+        self.gleite = false;
         // Glätter auf das Ziel setzen: nach einem Reset gilt die Einstellung sofort
         for g in [&mut self.mix, &mut self.frueh_pegel, &mut self.breite] {
             g.wert = g.ziel;
@@ -286,6 +290,9 @@ impl Hall {
         for f in self.fahnen[self.aktiv].iter_mut() {
             f.weiter(n);
         }
+        self.gleite = false;
+        self.frueh.iter_mut().for_each(Frueh::springe);
+        self.verz_fahne.iter_mut().for_each(Verzoegerung::springe);
     }
 
     /// Largest absolute value any memory of the reverb took in since the last call (the input rings, the frames the tail writes into
@@ -315,6 +322,7 @@ impl Hall {
 
     #[inline]
     fn nass(&mut self, l: f32, r: f32) -> (f32, f32) {
+        self.gleite = true;
         self.spitze.merke(l);
         self.spitze.merke(r);
         // Fahne: beide Fahnen hören die Summe (später Nachhall ist diffus, er kommt von überall: ein nur rechts

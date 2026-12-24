@@ -78,7 +78,7 @@ export function dockModell(p, { zuege, kurz = produktionKurz, schalter = {}, hos
     const teile = rackTeile(r), haupt = teile[0] ?? null;
     const hauptText = !haupt ? '' : haupt.teil === 'hall' ? 'Hall' : haupt.art === 'bk' ? String((r.inserts ?? []).find((i) => i.id === haupt.teil)?.graph ?? haupt.text) : haupt.text;
     return { art: 'ret', id: r.id, nr: r.nr, kurz: kurz(p, r.id), name: r.name, farbe: r.farbe ?? '', teile, haupt, hauptText,
-      von: r.loopdeck ? [`L${r.loopdeck.platz}`] : sender.filter((x) => sendWert(x.strang, r.id) > SEND_AUS_DB).map((x) => x.kurz),
+      von: r.loopdeck ? ['L'] :sender.filter((x) => sendWert(x.strang, r.id) > SEND_AUS_DB).map((x) => x.kurz),
       fader_db: r.fader_db, pan: r.pan, mute: r.mute, solo: r.solo, pre: r.pre, latenz: latenzVon(pdc, r.id) };
   });
 

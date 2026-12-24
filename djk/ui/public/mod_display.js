@@ -54,6 +54,12 @@ export function lebendWert(projekt, strangId, ziel, basis, bereich, jetzt, stand
   return v === null ? null : modWert(basis, v, bereich);
 }
 
+/** the modulated position of a 0..1 knob (a knob of a track device or of a graph stage): undefined when no modulator targets (strang_id, ziel), null while it is silent */
+export function normModWert(projekt, strangId, ziel, basis, jetzt, stand = MOD_STAND) {
+  if (!hatMod(projekt, strangId, ziel)) return undefined;
+  return Number.isFinite(basis) ? lebendWert(projekt, strangId, ziel, basis, [0, 1], jetzt, stand) : null;
+}
+
 const k01 = (k) => Math.min(1, Math.max(0, k));
 export const MARKE_START = 135, MARKE_BOGEN = 270;   // = KNOB_START, KNOB_BOGEN of panel.js
 /** the two angles (degrees) of the fp-mod arc of a knob: from the base position to the modulated one (both 0..1, clamped), sorted so that a1 >= a0 */

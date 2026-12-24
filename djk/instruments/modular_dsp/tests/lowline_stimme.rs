@@ -930,7 +930,7 @@ fn mod_retrig_startet_die_welle_mit_jeder_note_neu() {
 
 // ---- the factory presets -----------------------------------------------------------------------------------------------------------------------
 
-/// The factory presets of this voice (`djk/ui/presets/factory/modular/lowline-*.preset.json`): knob positions by number.
+/// The factory presets of this voice (`djk/ui/presets/factory/modular/lowline-*.preset.json`, the bred ones of that name too): knob positions by number.
 fn presets() -> Vec<(String, Vec<(usize, f32)>)> {
     let ordner = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/presets/factory/modular");
     let mut aus = Vec::new();
@@ -952,7 +952,8 @@ fn presets() -> Vec<(String, Vec<(usize, f32)>)> {
 #[test]
 fn die_werkspresets_laden_und_sind_nicht_stumm() {
     let liste = presets();
-    assert!((6..=8).contains(&liste.len()), "six to eight presets, found {}", liste.len());
+    let eigene = liste.iter().filter(|(n, _)| n.starts_with("lowline-stimme-")).count();
+    assert!((6..=8).contains(&eigene), "six to eight presets of the voice itself, found {eigene}");
     for (name, werte) in &liste {
         assert!(werte.iter().all(|(nr, w)| NUMMERN.contains(&(*nr as u64)) && (0.0..=1.0).contains(w)), "{name}: knob outside the table or the range");
         let y = spiele(werte, 36, 0.8, 0.3);

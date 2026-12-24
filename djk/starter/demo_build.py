@@ -249,7 +249,7 @@ def bauen() -> dict:
             s["inserts"] = inserts
         spuren.append(s)
     return {
-        "format": "cypherdj-projekt/2", "name": "Demo", "rev": 1, "wiedergabe_rev": 1, "tempo_bpm": 128, "taktart": [4, 4],
+        "format": "cypherdj-projekt/4", "name": "Demo","rev": 1, "wiedergabe_rev": 1, "tempo_bpm": 128, "taktart": [4, 4],
         "loop": {"an": True, "von_beat": 0, "bis_beat": BEATS},
         "metronom": {"an": False, "pegel_db": -12, "ziel": "master"},
         "spuren": spuren,
@@ -260,7 +260,7 @@ def bauen() -> dict:
                     {"id": "r2", "nr": 2, "name": "Echo", "farbe": "#e03b9b", "fader_db": 0, "pan": 0, "mute": False, "solo": False,
                      "hall": {**HALL, "an": False},
                      "inserts": [{"id": "i2", "art": "bk", "graph": "fx-delay-sync", "slot": 1, "an": True, "werte": ECHO_WERTE}]}],
-        "master": {"fader_db": -1},
+        "master": {"fader_db": -4},   # a centred track is 0 dB in the pan law (ADR 053): 3 dB down keeps the demo where it was measured
         "naechste_id": {"spur": len(spuren) + 1, "clip": len(spuren) + 1, "gruppe": 2, "lane": 10, "return": 3,
                         "insert": 3},
         "naechste_noten_id": zaehler,

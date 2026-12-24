@@ -355,6 +355,22 @@ test('add and edit go through one form: add posts neu true, edit loads the targe
   assert.equal(alt.ziel.name, 'lokal');
 });
 
+// Audit DJ-3: the switches on the card save at once, so Save target must not write back the switches from the moment Edit was clicked.
+test('a switch moved while the edit form is open stays moved after Save target', async () => {
+  const api = attrappeApi({ ziele: [ziel(OEFFENTLICH, { ausgewaehlt: true, agent_darf_starten: true })] });
+  const { s, wurzel } = seite({ api });
+  await s.ladeZiele();
+  await klick(rolle(wurzel.ziele, 'bearbeiten', 'radio'));
+  for (const r of ['agent', 'auswahl']) {
+    const schalter = rolle(wurzel.ziele, r, 'radio');
+    schalter.checked = false;
+    await aendere(schalter);
+  }
+  await klick(rolle(wurzel.formular, 'speichern'));
+  const gesendet = api.aufrufe.filter(([, p]) => p === '/sendung/ziel').at(-1)[2].ziel;
+  assert.deepEqual([gesendet.ausgewaehlt, gesendet.agent_darf_starten], [false, false]);
+});
+
 test('the form holds no password field and no secret ever lands in it', async () => {
   const { s, wurzel } = seite({ api: attrappeApi({ ziele: [ziel(ICE)] }) });
   await s.ladeZiele();

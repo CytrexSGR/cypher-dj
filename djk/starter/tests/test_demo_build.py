@@ -48,7 +48,7 @@ def test_file_is_what_modell_ts_writes():
 
 def test_shape():
     p = _lies()
-    assert p["format"] == "cypherdj-projekt/2" and p["name"] == "Demo"
+    assert p["format"] == "cypherdj-projekt/4" and p["name"] == "Demo"
     assert p["tempo_bpm"] == 128 and p["taktart"] == [4, 4]
     assert p["loop"] == {"an": True, "von_beat": 0, "bis_beat": 128}
     assert [s["name"] for s in p["spuren"]] == ["Drums", "Bass", "Acid", "Pad"]

@@ -89,7 +89,7 @@ export function kollektionenHtml(z) {
       + `<ul class="koll-liste">${festeZuerst(z.liste).map(zeile).join('')}</ul>`;
   }
   const zeile = (x, i) => `<li class="koll-zeile${x.fehlt ? ' fehlt' : ''}" data-koll-i="${i}" draggable="${!!x.typ}"${x.typ ? '' : ' title="Not available: remove it or bring the source back"'}>`
-    + `<span class="koll-art">${ART_TEXT[x.posten.art] ?? ''}</span><span class="koll-text">${html(x.text)}</span>`
+    + `<span class="koll-art">${ART_TEXT[x.posten.art] ?? ''}</span><span class="koll-text">${html(x.text)}</span>${x.posten.sterne ? `<span class="koll-sterne" title="Rating: ${x.posten.sterne} of 5">${'★'.repeat(x.posten.sterne)}</span>` : ''}`
     + (x.box ? LADE_PLAETZE.map((k) => `<button data-koll-aktion="box-laden" data-koll-i="${i}" data-koll-platz="${k.platz}"`
       + ` title="Copy this box onto place ${k.text.slice(5)}">${k.text}</button>`).join('') : '')
     + `<button data-koll-aktion="weg" data-koll-i="${i}" title="Remove from the collection">x</button></li>`;

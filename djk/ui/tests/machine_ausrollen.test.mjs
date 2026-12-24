@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rolleZeileAus, pruefeMaschinenZeile } from '../project/machine_ausrollen.ts';
-import { neuesProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { bjorklund, euklidMuster } from '../public/maschine/bar_euklid.js';
 
@@ -48,7 +48,7 @@ test('cell swing overrides the machine swing', () => {
 });
 
 test('swing 50 or 81 is refused, 51 and 80 are kept', () => {
-  const p0 = neuesProjekt('x'); p0.live = true; p0.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  const p0 = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
   const p1 = fuehreListeAus(p0, [{ befehl: 'maschine_neu', platz: 1, typ: 'rb338' }]).projekt;
   const sp = p1.spuren.find((s) => s.mzellen);
   const setze = (swing) => fuehreListeAus(p1, [{ befehl: 'maschine_zelle_setzen', spur_id: sp.id, slot: 1,

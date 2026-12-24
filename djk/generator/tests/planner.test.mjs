@@ -21,6 +21,25 @@ function welt() {
   return { p, bundles, fenster };
 }
 
+test('a long set of pattern changes keeps only what can still sound, and after a kern restart the current pattern plays', () => {
+  const w = welt();
+  const bd = m('s("bd*4")'), hh = m('s("hh*4")');
+  w.p.setze(bd, -Infinity);
+  for (let i = 1; i <= 200; i++) w.p.setze(i % 2 ? hh : bd, 8 * i);   // the change applies at the next bar, 8 i + 4
+  assert.ok(w.p.plan.length <= 2, `${w.p.plan.length} entries after 200 changes`);
+  // the pattern before the last change still sounds up to its bar, the new one from there on
+  w.p.setze(hh, 2000);
+  w.p.horizont = -Infinity;
+  w.bundles.length = 0;
+  w.p.takt(499);   // beats 2000 to 2008: bd up to 2004, hh from there
+  assert.deepEqual(w.fenster().flatMap((x) => x.evs.map((e) => e.note)), [0, 0, 0, 0, 1, 1, 1, 1]);
+  w.p.setze(hh, 3000);
+  w.p.vergiss();   // the kern counts from 0 again
+  w.bundles.length = 0;
+  w.p.takt(0);
+  assert.deepEqual(w.fenster().flatMap((x) => x.evs.map((e) => e.note)), Array(8).fill(1), 'the current pattern, not silence or an old one');
+});
+
 test('takt(0) schickt die Takte 2 und 3 (Beats 4 bis 12) lückenlos', () => {
   const w = welt();
   w.p.setze(m('s("bd*4")'), -Infinity);

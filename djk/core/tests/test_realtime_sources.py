@@ -51,6 +51,9 @@ ECHTZEIT = [
     "src/arr_metronom.cpp",
     "src/arr_freeze.cpp",
     "src/arr_tap.cpp",   # 1.10 slice 7: the real-time tap
+    "src/arr_scope.cpp",     # live tap: the arrangement writes its scope slots in the callback
+    "src/core_scope.cpp",    # live tap: the /k/scope/tap command and the place and stream slots
+    "include/cypherdj/scope_tap.h",
     "src/arr_host_stufe.cpp",      # plan 1.11 T4/T5: the effect-host stage and its health run in the callback
     "src/arr_host_measurement.cpp",    # plan 1.11 T5: the round-trip measurement is a state machine in the callback
     "include/cypherdj/arr_host_stufe.h",

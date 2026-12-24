@@ -5,8 +5,18 @@
 #include <cstring>
 
 #include "cypherdj/check_cue.h"
+#include "cypherdj/pult_table.h"
 
 namespace cdj {
+
+// index of the stream send target of pult.json (PULT_STREAM_SEND_TARGET: fx/3, fx/4) that `pfad` starts with, followed by '/'; -1 when none
+static int stream_send_of_path(const char* pfad) {
+  for (int s = 0; s < PULT_STREAM_SENDS; ++s) {
+    const size_t n = std::strlen(PULT_STREAM_SEND_TARGET[s]);
+    if (std::strncmp(pfad, PULT_STREAM_SEND_TARGET[s], n) == 0 && pfad[n] == '/') return s;
+  }
+  return -1;
+}
 
 Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignisring* ereignisse)
     : plan_(start_bpm), ring_(ring), befehle_(befehle), ereignisse_(ereignisse) {
@@ -22,10 +32,11 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
   erz_ = std::make_unique<Erzeuger>();  // Plan 2026-09-27: 400 KB, darum hier und nicht im Callback
   quell_mem_.reset(new float[static_cast<size_t>(QP_PUFFER) * MIX_BLOCK]());   // K3 (F2): the 112 source and send buffers, once, not in the callback
   quell_.binde(quell_mem_.get());
-  static_assert(ARR_SCHLUESSEL == QP_PLAYER + QP_STROEME && QP_STROEME == ERZ_STROEME, "the key table is the four containers and the sixteen streams");
-  for (int s = 0; s < QP_STROEME; ++s) {   // the container slots 0..QP_PLAYER - 1 start as nullptr: container_schluessel sets them per sub-block (P3 T1)
-    schl_l_[QP_PLAYER + s] = quell_.strom_l[s];
-    schl_r_[QP_PLAYER + s] = quell_.strom_r[s];
+  ein_verz_.reset(new float[static_cast<size_t>(EIN_PAARE) * 2 * EIN_VERZ_RING]());   // the delay lines of the input pairs, once
+  static_assert(ARR_SCHLUESSEL == PULT_PLACES + QP_STROEME && QP_STROEME == ERZ_STROEME, "the key table is the places, then the streams");
+  for (int s = 0; s < QP_STROEME; ++s) {   // the place slots 0..PULT_PLACES - 1 start as nullptr: container_schluessel sets them per sub-block (P3 T1)
+    schl_l_[PULT_PLACES + s] = quell_.strom_l[s];
+    schl_r_[PULT_PLACES + s] = quell_.strom_r[s];
   }
   static_assert(KERN_BK_ZEILEN * cypherdj::stellwerk::BK_REGLER_N <= INT16_MAX, "bk_ort_ packs row * BK_REGLER_N + nr - 1 into an int16 (37 * 64 + 63 = 2431 at 64 knobs)");
   static_assert(ERZ_STROEME == cypherdj::stellwerk::STROM_BK_STROEME, "one knob row per stream");
@@ -42,8 +53,8 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
         if (n >= 1 && n <= ERZ_STROEME) k = KERN_BK_STROM0 + n - 1;
       } else if (d.kanal >= 0) {
         k = Mixer::kanal_index(tab.kanal_name(d.kanal));
-      } else if (!std::strncmp(d.pfad, "fx/", 3) && (d.pfad[3] == '3' || d.pfad[3] == '4') && d.pfad[4] == '/') {
-        k = MIX_BK_SEND_ZEILE + (d.pfad[3] - '3');   // S14: fx/3/bk/<n> -> row 18, fx/4/bk/<n> -> row 19
+      } else if (const int s = stream_send_of_path(d.pfad); s >= 0) {
+        k = MIX_BK_SEND_ZEILE + s;   // S14: fx/3/bk/<n> -> row 18, fx/4/bk/<n> -> row 19 (the stream send targets in their order)
       } else if (!std::strncmp(d.pfad, "master/bk/", 10)) {
         k = MIX_BK_MASTER_ZEILE;   // master insert graph: master/bk/<n> -> row 20
       }
@@ -57,7 +68,9 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
     mixer_->setze_bk_wert(bk_wert_);
     erz_->setze_bk_wert(&bk_wert_[KERN_BK_STROM0]);
   }
-  arr_ = std::make_unique<Arrangement>(sw_->tabelle());  // D1 K1: fixed buffers (sizeof(Arrangement) grows with ARR_SPUREN (now 128): it is 10,444,992 bytes since W2-K1 (16 group automation slots, ARR_AUTO_SLOTS 136 -> 152; measured 2026-12-01 in test_arr_auto_eingriff_kern), 9,832,640 bytes at 128 tracks since strand 5 slice 4 (EQ key: INS_PARAM_MAX 86, the key arrays cover the 160 eq slots; ArrInserts 2,519,816; measured 2026-11-27), 9,811,328 since strand 5 slice 3 (insert pool 456 slots: saett 32, trans 32, bild 16; regler_ins_ int32_t; 9,433,472 before it, measured 2026-11-27), 9,144,640 bytes since strand 2 task 3.3 (structural key of the host stages, +256; 9,144,384 in strand 1 slice 6; measured 2026-11-26, -O3 -std=gnu++20 -DCYPHERDJ_BUNGEE=1); the older figures below were measured at 32 tracks: 5,502,016 bytes at 32 tracks since strand 1 slice 5 (eight effect hosts, insert pool 380 slots), 5,225,472 since slice 4 at 376 slots (5,119,360 in slice 3b at 346 slots) and table 24576 rows (4,590,912 in slice 3 at 218 slots, 4,043,584 at 64 slots; measured 2026-11-26, -O3 -std=gnu++20 -DCYPHERDJ_BUNGEE=1), 1,925,440 bytes since the 64-knob widening (1,882,176 after the 32-knob one, ArrSnapshot 94,016 -> 134,976 bytes because ARR_PARAMETER went from 32 to 64), 1,882,176 bytes since the 32-knob widening (1,857,600 before it: the device-lane cursors auto_g_/auto_gr_ grew from 8 to 32 parameters; ArrSnapshot 63,296 -> 94,016 bytes because ARR_PARAMETER went from 8 to 32), 1,358,656 bytes with 32 tracks at the time of D1 K1 (1,327,296 before 1.10 slice 4a), of which 512 KiB lane buffers and 16 KiB event ring; measured 2026-11-04 with -O2 -std=gnu++20 -DCYPHERDJ_BUNGEE=1), not in the callback
+  arr_ = std::make_unique<Arrangement>(sw_->tabelle());
+  arr_->set_scope(&scope_);   // live tap: idle until /k/scope/tap selects a point (connect_scope gives it its ring)
+  // D1 K1: fixed buffers (sizeof(Arrangement) grows with ARR_SPUREN (now 128): it is 10,444,992 bytes since W2-K1 (16 group automation slots, ARR_AUTO_SLOTS 136 -> 152; measured 2026-12-01 in test_arr_auto_eingriff_kern), 9,832,640 bytes at 128 tracks since strand 5 slice 4 (EQ key: INS_PARAM_MAX 86, the key arrays cover the 160 eq slots; ArrInserts 2,519,816; measured 2026-11-27), 9,811,328 since strand 5 slice 3 (insert pool 456 slots: saett 32, trans 32, bild 16; regler_ins_ int32_t; 9,433,472 before it, measured 2026-11-27), 9,144,640 bytes since strand 2 task 3.3 (structural key of the host stages, +256; 9,144,384 in strand 1 slice 6; measured 2026-11-26, -O3 -std=gnu++20 -DCYPHERDJ_BUNGEE=1); the older figures below were measured at 32 tracks: 5,502,016 bytes at 32 tracks since strand 1 slice 5 (eight effect hosts, insert pool 380 slots), 5,225,472 since slice 4 at 376 slots (5,119,360 in slice 3b at 346 slots) and table 24576 rows (4,590,912 in slice 3 at 218 slots, 4,043,584 at 64 slots; measured 2026-11-26, -O3 -std=gnu++20 -DCYPHERDJ_BUNGEE=1), 1,925,440 bytes since the 64-knob widening (1,882,176 after the 32-knob one, ArrSnapshot 94,016 -> 134,976 bytes because ARR_PARAMETER went from 32 to 64), 1,882,176 bytes since the 32-knob widening (1,857,600 before it: the device-lane cursors auto_g_/auto_gr_ grew from 8 to 32 parameters; ArrSnapshot 63,296 -> 94,016 bytes because ARR_PARAMETER went from 8 to 32), 1,358,656 bytes with 32 tracks at the time of D1 K1 (1,327,296 before 1.10 slice 4a), of which 512 KiB lane buffers and 16 KiB event ring; measured 2026-11-04 with -O2 -std=gnu++20 -DCYPHERDJ_BUNGEE=1), not in the callback
   arr_pickup_.arr = arr_.get();   // 1.12 S3 (D2): the Stellwerk asks the Arrangement for the lane value at the first applied hand step
   arr_pickup_.sperre = &nachreichen_sperre_;
   sw_->setze_pickup(&arr_pickup_);
@@ -141,7 +154,11 @@ void Kern::einsortieren(const Befehl& c) {
       decks_set_neu();     // Scheibe 31: wartende Deck-Befehle ebenso; geladene Decks bleiben geladen
       schuss_set_neu();    // task 16: waiting pad shots are dropped, sounding ones cut
       erz_->leeren();      // Plan 2026-09-27: Erzeuger-Ereignisse der alten Zeitachse ebenso
-      if (Mitschnitt* mt = mitschnitt_aufnahme_.leeren()) mitschnitt_melden(mt, 1);  // MVP 2 Scheibe 2: laufender Mitschnitt = abgebrochen
+      {  // MVP 2 Scheibe 2, R-P1: every running recording counts as aborted
+        Mitschnitt* weg[MITSCHNITT_SLOTS];
+        const int nw = mitschnitt_aufnahme_.leeren(weg);
+        for (int i = 0; i < nw; ++i) mitschnitt_melden(weg[i], 1);
+      }
       plan_.neu(c.bpm);
       tempo_karte_.scharf = false;  // tempo map task 2: the entries of the old axis are gone with the plan; the next cycle arms again
       tempo_karte_.zustand = 0;     // tempo map task 3: a new axis starts the map aktiv again (an override belonged to the old axis)
@@ -218,7 +235,8 @@ void Kern::einsortieren(const Befehl& c) {
       // Plan Tempo-Folge: jedes feste Tempo. Keylock Slice 4 (F3): abgelehnt nur, wenn jetzt eine Rampe läuft oder eine
       // (wartende oder laufende) Rampe vor dem Ende des Mitschnitts beginnt. Eine Rampe, die erst danach startet (auch auf
       // dem End-Beat), berührt die aufgenommenen Beats nicht; der Block in MitschnittAufnahme::block bricht ab, falls sie doch hineinreicht.
-      const double ende_beat = MitschnittAufnahme::ab_beat(beat0, mt->beats) + (double)mt->beats;
+      mt->takt = takt_beats_;  // the bar an open recording starts and ends on
+      const double ende_beat = MitschnittAufnahme::ab_beat(beat0, mt->raster()) + (double)(mt->offen ? LOOP_MAX_BEATS : mt->beats);
       bool tempo_fest = plan_.karte().k_at((double)sample_) == 0.0;
       for (int i = 0; i < plan_.eintraege(); ++i)
         if (plan_.eintrag(i).start_beat < ende_beat - 1e-9) tempo_fest = false;
@@ -240,12 +258,30 @@ void Kern::einsortieren(const Befehl& c) {
           }
       // dj_gereicht_ is read here, at the command; the window may start up to N beats later (the next multiple of the length). A hand-over change inside that gap is not followed (the offset would need to move after start()).
       if (mt->abgriff >= MITSCHNITT_CONTAINER1 && mt->abgriff < MITSCHNITT_MASTER && dj_gereicht_[mt->abgriff - MITSCHNITT_CONTAINER1]) mt->versatz = arr_->pdc_latenz();
-      if (!mitschnitt_aufnahme_.start(mt, beat0, plan_.karte())) {
+      // spec 2026-12-23 I9: what plays into an input arrives a round trip late; its recording starts that much later (/k/container/input)
+      if (mt->abgriff >= MITSCHNITT_CONTAINER1 && mt->abgriff < MITSCHNITT_MASTER && container_art_[mt->abgriff - MITSCHNITT_CONTAINER1] == CONTAINER_ART_INPUT)
+        mt->versatz = container_versatz_[mt->abgriff - MITSCHNITT_CONTAINER1];
+      const MitschnittStart st = mitschnitt_aufnahme_.start(mt, beat0, plan_.karte());
+      if (st != MitschnittStart::ok) {
         mitschnitt_melden(mt, 1);
-        quittung(c.id, c.quelle, 6, sample_, beat0, "ueberlappung");
+        quittung(c.id, c.quelle, 6, sample_, beat0, st == MitschnittStart::voll ? "ueberlappung" : "zu_lang");
         break;
       }
       quittung(c.id, c.quelle, 1, sample_, beat0);
+      break;
+    }
+    case Befehl::MITSCHNITT_ENDE: {  // R-P3 (§4.9 /k/loop/rec_ende): ends the open recording called pfad on the next bar line; the recording itself is reported by /e/mitschnitt when it is full
+      if (!std::strcmp(c.quelle, "cypher") && sw_->ki_gestoppt()) {
+        quittung(c.id, c.quelle, 6, sample_, beat0, "ki_gestoppt");
+        break;
+      }
+      Mitschnitt* beendet = mitschnitt_aufnahme_.ende(c.pfad, beat0, plan_.karte());
+      if (!beendet) {
+        quittung(c.id, c.quelle, 6, sample_, beat0, "ausserhalb_bereich");   // no open recording of that name runs (or its end is fixed already)
+        break;
+      }
+      quittung(c.id, c.quelle, 1, sample_, beat0);
+      if (beendet->abgebrochen) mitschnitt_melden(beendet, 1);   // the end came before the start: cancelled, /e/mitschnitt status 1 (no loop)
       break;
     }
     case Befehl::KLICK:
@@ -290,6 +326,7 @@ void Kern::einsortieren(const Befehl& c) {
       }
       break;
     case Befehl::TEMPO_KARTE: tempo_karte_befehl(c, beat0); break;   // tempo map task 3 (D7)
+    case Befehl::SCOPE_TAP: scope_command(c, beat0); break;          // live tap (core_scope.cpp)
     case Befehl::STORNO:
       if (plan_.storno(c.ziel_id, c.quelle)) {
         quittung(c.ziel_id, c.quelle, 8, sample_, beat0);
@@ -308,7 +345,9 @@ void Kern::einsortieren(const Befehl& c) {
     case Befehl::ARR_NOTE:   // sampler plan A1 task 7: needs the sink of the playback, so it waits behind a pending load too
     case Befehl::ARR_ZELLE_START:   // loop deck K6: the launcher reads the snapshot, so it waits behind a pending load like the rest
     case Befehl::ARR_ZELLE_STOPP:
+    case Befehl::ARR_ZELLE_VERWERFEN:   // behind the launch it takes back
     case Befehl::ARR_GERAET_WERT:   // groove machines K4: reads the machine tracks of the snapshot, so it waits behind a pending load too
+    case Befehl::ARR_GERAET_WERT_START:   // as the live value; behind the launch it belongs to, which the same queue holds
     case Befehl::ARR_STIFT:  // kraken patch field: the same wait as ARR_NOTE, behind queued arrangement commands or an open return only (a load still in the loader thread is not waited for; the generation stamp of the pin covers that, Arrangement::live_stift)
       if (!arr_befehl_wartet(c)) einsortieren_arr(c, beat0);  // D1 K1 (core_arr.cpp); wartet hinter einer Rückgabe
       break;
@@ -335,6 +374,12 @@ void Kern::einsortieren(const Befehl& c) {
     case Befehl::REC_STOPP:
       einsortieren_rec(c, beat0);   // 1.8 (core_arr_rec.cpp)
       break;
+    case Befehl::EXT_CLOCK:   // external instruments (§4.14, core_device.cpp): applied at once
+    case Befehl::EXT_RUN:
+    case Befehl::EXT_LEAD:
+    case Befehl::EXT_PROBE:
+      device_befehl(c, beat0);
+      break;
     default:
       einsortieren25(c);  // Scheibe 25: Teile, Abbruch, KI, Hand (core_commands25.cpp)
       break;
@@ -348,6 +393,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   if (n > MAX_BLOCK) n = MAX_BLOCK;
   zyklus_n_ = n;  // D1 K1: Start-Regel des Arrangements (Vorhalt 2n und ein Zyklus)
   zyklus_ns_ = mono_ns;  // mehrkern 3.2: the true start of the cycle for the time gates of phase Q (audio() adds the offset of the sub-block)
+  erz_->begin_cycle(mono_ns, n);  // time budget of the graph blocks the callback computes itself (graph_factory.h)
   keylock_uebernehmen();  // Keylock (Prüfung m5): gestellte Vorgabe übernehmen, danach kein setze_keylock_vorgabe mehr
   // Glanz 2.7 (F19): MIDI-Ströme um den Wirt-Rundweg vorziehen; vor dem Einsortieren, damit ERZ_FENSTER ihn schon kennt.
   // Wechselt das Quantum, springt der Vorhalt mit (bekannte Grenze, Plan Glanz 2.7).
@@ -372,6 +418,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   plan_.faellige(n0, n, [&](const RampeEintrag& e, int32_t st, int64_t s, double b) { quittung(e.id, e.quelle, st, s, b); });
   const Karte& karte = plan_.karte();
   clock_zyklus(karte, n0, n);   // Link and clock task 6: the MIDI clock of this cycle on the final map
+  device_zyklus(karte, n0, n);   // external instruments: the clock of each device port, and ALIGN
   const double beat0 = karte.beat_at((double)n0);
 
   // 2) Uhr je Zyklus (§5.2)
@@ -431,11 +478,11 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   float* d = cdj_ring_daten(ring_);
   for (int i = 0; i < n; ++i) {
     const uint64_t f = (w_ + (uint64_t)i) % CDJ_RING_CAP;
-    d[f * 4 + 0] = links_[i];
-    d[f * 4 + 1] = rechts_[i];
+    d[f * CDJ_RING_KANAELE + 0] = links_[i];
+    d[f * CDJ_RING_KANAELE + 1] = rechts_[i];
     // Scheibe 18: Prüfsignal hinter --pruef-cue; sonst der Cue des Mixers (Scheibe 25)
-    d[f * 4 + 2] = pruef_cue_ ? pruef_cue_wert(n0 + i) : cue_l_[i];
-    d[f * 4 + 3] = pruef_cue_ ? pruef_cue_wert(n0 + i) : cue_r_[i];
+    d[f * CDJ_RING_KANAELE + 2] = pruef_cue_ ? pruef_cue_wert(n0 + i) : cue_l_[i];
+    d[f * CDJ_RING_KANAELE + 3] = pruef_cue_ ? pruef_cue_wert(n0 + i) : cue_r_[i];
   }
   // Taktfelder aus den gemerkten Taktanfängen, nicht aus der Karte: deren vergangene Segmente sind verworfen (§1.3),
   // ein Takt, der in einer Rampe begann, ließe sich aus ihr nicht mehr rechnen (Scheibe 08, test_befehle Fall 7).
@@ -460,6 +507,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   sample_ = n0 + n;
   keylock_wecken();  // Keylock Task 2.5: Vorbereiter und Arbeits-Threads (Aufträge und Ring-Verbrauch dieses Zyklus)
   keylock_antrieb();  // Bungee S2: statt der Fäden, im Callback selbst (nur mit keylock_maschine = bungee)
+  erz_->end_cycle();  // what this cycle cost besides the graphs, for the time budget of the next one
 }
 
 void Kern::mitschnitt_melden(const Mitschnitt* mt, int32_t status) {  // MVP 2 Scheibe 2, §5.11 /e/mitschnitt
@@ -473,8 +521,8 @@ void Kern::mitschnitt_melden(const Mitschnitt* mt, int32_t status) {  // MVP 2 S
   x.zeiger = mt;
   mitschnitt_nachreichen();  // Reihenfolge: Wartendes zuerst
   if (mitschnitt_wartend_ == 0 && ereignisse_->schiebe(x)) return;
-  if (mitschnitt_wartend_ < 4) mitschnitt_wartet_[mitschnitt_wartend_++] = x;
-  else ++verloren_;  // nicht erreichbar (höchstens ein Mitschnitt zugleich), gezählt statt still
+  if (mitschnitt_wartend_ < MITSCHNITT_WARTE) mitschnitt_wartet_[mitschnitt_wartend_++] = x;
+  else ++verloren_;  // nicht erreichbar (MITSCHNITT_WARTE reicht für alle Plätze), gezählt statt still
 }
 
 void Kern::mitschnitt_nachreichen() {

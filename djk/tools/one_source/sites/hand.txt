@@ -1,0 +1,41 @@
+# one-source fence, site lines of area hand (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB site TAB <exact code text, comments blanked, whitespace collapsed> TAB <tag>; written by hand from the survey rows (plan D3).
+# A site whose text is gone fails (GONE): remove the line in the same commit (--prune --area hand), or re-add it with the new text.
+djk/hand/commands_help.ts	site	160 compressors, 160 EQs, 32 saturators, 8 limiters, 8 utilities, 16 gates (gate), 8 multibands	not-a-count:prose
+djk/hand/commands_help.ts	site	deck nr 1..4 and erz nr 1 = the DJ mixer inputs	not-a-count:prose
+djk/hand/commands_help.ts	site	paar: 1..4, modus: stereo	not-a-count:prose
+djk/hand/commands_help.ts	site	pos (0..3, at most the chain length	not-a-count:prose
+djk/hand/commands_help.ts	site	the track enters beat FX unit 1, 2 or the FX 3 bus	not-a-count:prose
+djk/hand/hand_library.ts	site	Give deck (1|2) or material_id	not-a-count:prose
+djk/hand/hand_live.ts	site	(deck = the place number 1 to 4)	not-a-count:prose
+djk/hand/hand_live.ts	site	Assign a channel to Beat FX 1 or 2	not-a-count:prose
+djk/hand/hand_live.ts	site	Beat FX unit 1 or 2: art 1-8	not-a-count:prose
+djk/hand/hand_live.ts	site	Streams 5..10 are played by one extra erze	not-a-count:prose
+djk/hand/hand_live.ts	site	art: { type: 'integer', enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }	phase3:effect-unit
+djk/hand/hand_live.ts	site	beats: { type: 'number', enum: [0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16] }	phase3:effect-unit
+djk/hand/hand_live.ts	site	einheit: { type: 'integer', enum: [1, 2, 3] }	phase3:effect-unit
+djk/hand/hand_live.ts	site	einheit: { type: 'integer', enum: [1, 2] }	phase3:effect-unit
+djk/hand/hand_live.ts	site	einheit: { type: 'integer', minimum: 1, maximum: 4 }	not-a-count:tripwire
+djk/hand/hand_live.ts	site	erz/1..4 (erz/4 = the production sum)	not-a-count:prose
+djk/hand/hand_live.ts	site	slice: { type: 'integer', minimum: 1, maximum: 8 }	phase3:loop-deck
+djk/hand/hand_live.ts	site	zeile: { type: 'integer', minimum: 1, maximum: 8 }	phase3:loop-deck
+djk/hand/hand_live.ts	site	zelle: { type: 'integer', minimum: 1, maximum: 8 }	phase3:loop-deck
+djk/hand/hand_live.ts	site	zelle: { type: 'integer', minimum: 1, maximum: 8 }	phase3:loop-deck
+djk/hand/hand_machine.ts	site	(typ frei) holds 1..16 tracks	not-a-count:prose
+djk/hand/hand_machine.ts	site	(typ takt16, 16 tracks, knobs k1..k64)	not-a-count:prose
+djk/hand/hand_machine.ts	site	(typ takt16, 16 tracks, knobs k1..k64)	not-a-count:prose
+djk/hand/hand_machine.ts	site	Each track holds 16 cells (patterns 1..16)	not-a-count:prose
+djk/hand/hand_machine.ts	site	knobs k1..k64 except k31	not-a-count:prose
+djk/hand/hand_machine.ts	site	knobs k1..k64 except k31	not-a-count:prose
+djk/hand/hand_machine.ts	site	unit 1 and unit 2, each a bass synth	not-a-count:prose
+djk/hand/hand_machine.ts	site	unit 1 and unit 2, each a bass synth	not-a-count:prose
+djk/hand/hand_mix_text.ts	site	keys 1 to 4 in the FIND MIX window	not-a-count:prose
+djk/hand/hand_proj.ts	site	deck 1..4, erz 1..4)	not-a-count:prose
+djk/hand/hand_proj_clips.ts	site	<kanal>/bk/1..64	not-a-count:prose
+djk/hand/hand_proj_clips.ts	site	per input (1 to 4, plus the MIDI input)	not-a-count:prose
+djk/hand/hand_schwarm.ts	site	(1 to 8, on 1 to 4 streams)	not-a-count:other-meaning
+djk/hand/hand_schwarm.ts	site	1 to 8 voices on 1 to 4 streams	not-a-count:other-meaning
+djk/hand/hand_schwarm.ts	site	It owns 1 to 4 streams and 1 to 8 voices	not-a-count:other-meaning
+djk/hand/hand_schwarm.ts	site	stimmen: { type: 'array', minItems: 1, maxItems: 8	not-a-count:other-meaning
+djk/hand/hand_spectrum.ts	site	a kanal from 1 to 9	not-a-count:prose
+djk/hand/hand_weiter.ts	site	(deck outside 1..4)	not-a-count:prose

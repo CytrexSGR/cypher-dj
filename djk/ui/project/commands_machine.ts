@@ -3,8 +3,8 @@
 // Playback is not touched here (the translator reads the cells). The model check runs at the end of every command list; the cell handler runs the
 // cell check itself first, so a malformed cell is refused `argument_ungueltig` with the model's text instead of `projekt_ungueltig`.
 import {
-  LOOP_RASTER_BEATS, MASCHINEN_TYPEN, MASCHINEN_ZELLEN, MAX_BK_SPUREN, RB_EINHEITEN, TAKT_GRAPH, TAKT_KICK_PARAMETER, istObjekt, neueId, neueNotenId,
-  type Geraet, type Gruppe, type MaschinenRaster, type MaschinenTyp, type MaschinenZelle, type Projekt, type Spur,
+  LOOP_RASTER_BEATS, MASCHINEN_TYPEN, MASCHINEN_ZELLEN, MAX_BK_SPUREN, RB_EINHEITEN, TAKT_GRAPH, TAKT_KICK_PARAMETER, istObjekt, istTaktGraph, neueId,
+  neueNotenId, type Geraet, type Gruppe, type MaschinenRaster, type MaschinenTyp, type MaschinenZelle, type Projekt, type Spur,
 } from './model.ts';
 import { Fehl, pruefeMaschinenZelle } from './model_check_parts.ts';
 import { ab, BefehlFehler, erlaube, idArg, PRO_BEFEHL, spurVon, zahl, type Args, type Handler, type Kontext } from './commands_helpers.ts';
@@ -15,8 +15,10 @@ import { geraetVonText } from './seq_text.ts';
 import { AKZENT_VEL, bassProfilOderLowline, gleicheBassBahnenAb, setzeAkzentBahn } from './machine_bass_punkte.ts';
 import { mutierteZelle, zufallsZelle, ZUFALL_D20, ZUFALL_MODI, type ZufallsKontext, type ZufallsModus } from './machine_random.ts';
 import { midiNotenZuZelle, MIDI_NOTEN_MAX } from './machine_midi_zelle.ts';
-import { LOWLINE_GRAPH, MASCHINE_SPUREN_MAX, RAWLINE_GRAPH } from './model_types.ts';
+import { LOWLINE_GRAPH, MASCHINE_SPUREN_MAX, RAWLINE_GRAPH, type PlaceNumber } from './model_types.ts';
+import { isPlace, pultPlaces, pultPlaceIds } from '../../contract/pult.ts';
 import { behaltenGrund } from './verwaist.ts';
+import { istMaschinenSpurName, maschinenSpurName } from './model_check_machine.ts';
 
 // What holds the Cypher Modular tracks of the pool: one entry per machine, one per track outside a machine (at most 8 named, then "...").
 function bkBelegung(p: Projekt): string {
@@ -34,20 +36,20 @@ function bkBelegung(p: Projekt): string {
 export const MASCHINE_LABEL = {
   maschine_neu: 'New machine', maschine_einheit_neu: 'Add unit', maschine_leeren: 'Clear machine', maschine_aendern: 'Change machine',
   maschine_zelle_setzen: 'Set machine cell', maschine_noten_setzen: 'Edit pattern notes', maschine_zufall: 'Random pattern', maschine_mutiere: 'Mutate pattern',
-  maschine_midi_herein: 'Pattern from MIDI',
+  maschine_midi_herein: 'Pattern from MIDI', maschine_klang: 'Sound on a drum track',
 } as const;
 
 const RASTER = [...Object.keys(LOOP_RASTER_BEATS), 'ende'] as MaschinenRaster[];
 const ZELLE_FELDER = ['id', 'name', 'farbe', 'art', 'laenge_beats', 'tempo_faktor', 'swing', 'noten', 'huellkurven', 'zeilen', 'regler', 'richtung', 'schritt'];
 
-function platzArg(a: Args): 1 | 2 | 3 | 4 {
+function platzArg(a: Args): PlaceNumber {
   const x = a.platz;
-  if (x !== 1 && x !== 2 && x !== 3 && x !== 4) return ab('argument_ungueltig', 'platz: integer 1..4 expected');
-  return x;
+  if (typeof x !== 'number' || !isPlace(x)) return ab('argument_ungueltig', `platz: integer 1..${pultPlaces} expected`);
+  return x as PlaceNumber;
 }
 // The machine group addressed by a place number: on the live container the machine on that place; in a workbench module (D2) place 1 names the
 // module's one machine and 2..4 hold none; any other project is not a machine project.
-export function maschineAmPlatz(p: Projekt, platz: 1 | 2 | 3 | 4): Gruppe {
+export function maschineAmPlatz(p: Projekt, platz: PlaceNumber): Gruppe {
   if (p.werkbank && !p.live) {
     const g = platz === 1 ? (p.gruppen ?? []).find((x) => x.maschine) : undefined;
     return g ?? ab('maschine_fehlt', `place ${platz} holds no machine`);
@@ -57,7 +59,7 @@ export function maschineAmPlatz(p: Projekt, platz: 1 | 2 | 3 | 4): Gruppe {
   const g = e && e.typ === 'maschine' ? (p.gruppen ?? []).find((x) => x.id === e.gruppe) : undefined;
   return g?.maschine ? g : ab('maschine_fehlt', `place ${platz} holds no machine`);
 }
-// the tracks of a machine in machine order: the order of p.spuren, which the track names M<platz>.<k> follow (the model checks it on a placed machine)
+// the tracks of a machine in machine order: the order of p.spuren, which the track names <letter>.<k> follow (the model checks it on a placed machine)
 const mitglieder = (p: Projekt, g: Gruppe): Spur[] => p.spuren.filter((s) => s.ausgang?.id === g.id);
 // The latched knob indices (0..63) of a machine track's graph. The server injects `ctx.rastend`; without it (tests, or a graph the lookup does not
 // know) every bk knob counts as latched here, so a write is not refused for want of information: the translator, which knows the graph, decides.
@@ -68,9 +70,9 @@ function rastendeKnoepfe(s: Spur | undefined, ctx: Kontext | undefined): Set<num
   return ctx?.rastend?.(ge.graph) ?? ALLE_KNOEPFE;
 }
 
-// Track names `M<platz>.<n>` follow the place the machine sits on (a parked machine put back on another place is renamed).
+// Track names `<letter>.<n>` follow the place the machine sits on (a parked machine put back on another place is renamed).
 export function benenneMaschine(p: Projekt, g: Gruppe, platz: number): void {
-  mitglieder(p, g).forEach((s, k) => { s.name = `M${platz}.${k + 1}`; });
+  mitglieder(p, g).forEach((s, k) => { if (!istMaschinenSpurName(s.name, platz, k + 1)) s.name = maschinenSpurName(platz, k + 1); });
 }
 
 // The devices of a free box from its track list (`rb338` or `bk:<graph>` per track, the token form of seq_text.ts): an rb338 entry is today's unit,
@@ -91,7 +93,8 @@ function freieGeraete(x: unknown): Geraet[] {
 
 // The group `MACHINE <platz>` with its tracks, empty cells and strips (machine_channel_anlegen.ts); no place is written here (the caller places it).
 // `geraete` gives the tracks of a free box (one track per device); rb338, takt16, lowline and rawline (one track) have their fixed layout.
-export function legeMaschineAn(p: Projekt, platz: 1 | 2 | 3 | 4, typ: MaschinenTyp, ctx: Kontext, geraete?: Geraet[]): Gruppe {
+// `klaenge`: the sixteen sample graphs of a new takt16 (a kit); without them every track plays the placeholder voice, track 1 set up as a kick.
+export function legeMaschineAn(p: Projekt, platz: PlaceNumber, typ: MaschinenTyp, ctx: Kontext, geraete?: Geraet[], klaenge?: string[]): Gruppe {
   const graphName = typ === 'lowline' ? LOWLINE_GRAPH : typ === 'rawline' ? RAWLINE_GRAPH : TAKT_GRAPH;
   const fest: Geraet = (typ === 'rb338' ? { art: 'intern' } : { art: 'intern', name: 'bk', graph: graphName }) as Geraet;
   const anzahl = typ === 'rb338' ? RB_EINHEITEN : typ === 'lowline' || typ === 'rawline' ? 1 : MASCHINEN_ZELLEN;
@@ -99,11 +102,12 @@ export function legeMaschineAn(p: Projekt, platz: 1 | 2 | 3 | 4, typ: MaschinenT
   const ids: string[] = [];
   for (let i = 1; i <= liste.length; i++) {
     const geraet = structuredClone(liste[i - 1]);
-    if (typ === 'takt16' && i === 1) (geraet as { parameter?: Record<string, number> }).parameter = { ...TAKT_KICK_PARAMETER };   // track 1 is the kick
-    PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name: `M${platz}.${i}`, geraet }, ctx);
+    if (klaenge) (geraet as { graph?: string }).graph = klaenge[i - 1];
+    else if (typ === 'takt16' && i === 1) (geraet as { parameter?: Record<string, number> }).parameter = { ...TAKT_KICK_PARAMETER };   // track 1 is the kick
+    PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name: maschinenSpurName(platz, i), geraet }, ctx);
     ids.push(p.spuren[p.spuren.length - 1].id);
   }
-  PRO_BEFEHL.gruppenspur_neu(p, { befehl: 'gruppenspur_neu', name: `MACHINE ${platz}`, mitglieder: ids }, ctx);
+  PRO_BEFEHL.gruppenspur_neu(p, { befehl: 'gruppenspur_neu', name: `MACHINE ${pultPlaceIds[platz - 1]}`, mitglieder: ids }, ctx);
   const g = p.gruppen![p.gruppen!.length - 1];
   g.maschine = { typ, raster: 'takt' };
   for (const id of ids) spurVon(p, id).mzellen = Array.from({ length: MASCHINEN_ZELLEN }, () => null);
@@ -121,7 +125,7 @@ export function entferneMaschinenBaum(p: Projekt, g: Gruppe, ctx: Kontext): void
 // The machine on `platz` leaves the place (a swap or a removal): its group and tracks go in the same command, so one undo step brings them back and nothing
 // is left over in the pools. Returns null when it went, else the reason it stays (a scene, a clip or a send from outside uses it): then the caller
 // parks it as before. A place that holds no machine returns null as well.
-export function ersetzeMaschine(p: Projekt, platz: 1 | 2 | 3 | 4, ctx: Kontext): string | null {
+export function ersetzeMaschine(p: Projekt, platz: PlaceNumber, ctx: Kontext): string | null {
   const e = p.plaetze?.[platz - 1];
   const g = e && e.typ === 'maschine' ? (p.gruppen ?? []).find((x) => x.id === e.gruppe) : undefined;
   if (!g) return null;
@@ -210,7 +214,7 @@ function schreibeZelle(p: Projekt, g: Gruppe, s: Spur, slot: number, neu: Maschi
 
 export const MASCHINE = {
   maschine_neu(p, a, ctx) {
-    erlaube(a, 'platz', 'typ', 'spuren');
+    erlaube(a, 'platz', 'typ', 'spuren', 'klaenge');
     const imModul = !!p.werkbank && !p.live;
     if (!imModul && (!p.live || !p.plaetze)) ab('kein_liveprojekt', 'a machine sits in the live container or in a workbench module');
     const platz = platzArg(a);
@@ -218,6 +222,9 @@ export const MASCHINE = {
     const typ = a.typ as MaschinenTyp;
     if (typ !== 'frei' && a.spuren !== undefined) ab('argument_ungueltig', 'spuren: only a free box takes a track list');
     const geraete = typ === 'frei' ? freieGeraete(a.spuren) : undefined;
+    const klaenge = a.klaenge as unknown;
+    if (klaenge !== undefined && (typ !== 'takt16' || !Array.isArray(klaenge) || klaenge.length !== MASCHINEN_ZELLEN || !klaenge.every(istTaktGraph)))
+      ab('argument_ungueltig', `klaenge: ${MASCHINEN_ZELLEN} sample graphs tk-<cut id> of a takt16 expected`);
     if (imModul) {
       if (platz !== 1) ab('maschine_fehlt', `a module holds its machine at place 1, not ${platz}`);
       if ((p.gruppen ?? []).some((x) => x.maschine)) ab('platz_belegt', 'a module holds at most one machine');
@@ -237,11 +244,30 @@ export const MASCHINE = {
       if (bk + dazu > MAX_BK_SPUREN)
         ab('zu_viele_bk', `${wer} takes ${dazu} Cypher Modular track${dazu === 1 ? '' : 's'}; ${bk} of ${MAX_BK_SPUREN} are used (${bkBelegung(p)})`);
     }
-    const g = legeMaschineAn(p, platz, typ, ctx, geraete);
+    const g = legeMaschineAn(p, platz, typ, ctx, geraete, klaenge as string[] | undefined);
     if (!imModul) p.plaetze![platz - 1] = { typ: 'maschine', gruppe: g.id };
   },
 
-  // An old one-unit rb338 machine gets its next unit: a track `M<platz>.<n+1>` with 16 empty cells in the machine group (no strip: the strips of a
+  // The sound of one TAKT track (project route POST /maschine/klang and /maschine/kit): only the graph changes; notes, knobs, pins, modulation and
+  // strip stay. Leaving the placeholder, the knob values that made a kick out of its noise go (those still at TAKT_KICK_PARAMETER): on a real
+  // sample they would turn a kick into a thud.
+  maschine_klang(p, a, ctx) {
+    erlaube(a, 'spur_id', 'graph');
+    const s = spurVon(p, idArg(a, 'spur_id'));
+    if (!s.mzellen || !(p.gruppen ?? []).some((x) => x.id === s.ausgang?.id && x.maschine)) ab('maschine_fehlt', `${s.id} is not a track of a machine`);
+    const ge = s.geraet as { art?: string; name?: string; graph?: string; parameter?: Record<string, number> } | undefined;
+    if (ge?.name !== 'bk' || !istTaktGraph(ge.graph)) ab('argument_ungueltig', `${s.id} plays no TAKT voice; a sample goes on a TAKT track`);
+    const graph = a.graph as string;
+    if (!istTaktGraph(graph)) ab('argument_ungueltig', `graph: ${TAKT_GRAPH} or a sample graph tk-<cut id> expected`);
+    if (ctx?.graphArt && ctx.graphArt(graph) !== 'instrument') ab('argument_ungueltig', `graph: unknown graph ${graph}`);
+    const parameter = { ...(ge!.parameter ?? {}) };
+    if (ge!.graph === TAKT_GRAPH && graph !== TAKT_GRAPH) {
+      for (const [k, v] of Object.entries(TAKT_KICK_PARAMETER)) if (parameter[k] === v) delete parameter[k];
+    }
+    s.geraet = { ...ge, graph, parameter } as Geraet;
+  },
+
+  // An old one-unit rb338 machine gets its next unit: a track `<letter>.<n+1>` with 16 empty cells in the machine group (no strip: the strips of a
   // machine are made by kanalAnlegen, the migration appends those commands). At RB_EINHEITEN units: maschine_voll.
   maschine_einheit_neu(p, a, ctx) {
     erlaube(a, 'platz');
@@ -250,7 +276,7 @@ export const MASCHINE = {
     if (g.maschine!.typ !== 'rb338') ab('argument_ungueltig', 'only an rb338 machine has units');
     const n = mitglieder(p, g).length;
     if (n >= RB_EINHEITEN) ab('maschine_voll', `an rb338 machine has at most ${RB_EINHEITEN} units`);
-    PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name: `M${platz}.${n + 1}`, geraet: { art: 'intern' } }, ctx);
+    PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name: maschinenSpurName(platz, n + 1), geraet: { art: 'intern' } }, ctx);
     const s = p.spuren[p.spuren.length - 1];
     PRO_BEFEHL.ziel_setzen(p, { befehl: 'ziel_setzen', strang_id: s.id, ausgang: { art: 'gruppe', id: g.id } }, ctx);
     s.mzellen = Array.from({ length: MASCHINEN_ZELLEN }, () => null);

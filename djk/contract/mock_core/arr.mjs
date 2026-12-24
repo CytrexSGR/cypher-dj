@@ -22,6 +22,7 @@ import path from 'node:path';
 // (7 ki_stopp) und ihren Freeze. Während des KI-Stopps lehnt core.mjs alle cypher-Befehle
 // ab außer /k/arr/stopp (Spec 6.27, gemeinsamer Fall djk/contract/cases/arr_ki_stopp.json).
 import { llround } from './clock.mjs';
+import { pultInsertHosts } from '../pult.ts';
 import { AUTO_ZIELE } from './contract.mjs';   // field 0..3 of the lane override (§4.11 /k/arr/auto)
 import { dauerSek } from '../../ui/public/production/tempo_map.js';
 
@@ -209,6 +210,7 @@ function zellenPunkte(K, s0, s1) {
     aus.push({ s, prio: 2, seq: 0, tu: () => {
       if (K.arr.zellenWarten.get(spur) !== w) return;   // replaced or dropped in the meantime
       K.arr.zellenWarten.delete(spur);
+      for (const [param, wert] of w.werte ?? []) K.arr.geraetWerte.set(`${spur}/${param}`, wert);
       Object.assign(zelleStand(K, spur), w.art === 'start'
         ? { zelle: w.zelle, ab_beat: w.ab_beat, versatz_beats: w.versatz_beats, wartend: -1, wartend_ab: 0 }
         : { zelle: 0, ab_beat: w.ab_beat, versatz_beats: 0, wartend: -1, wartend_ab: 0 });
@@ -272,7 +274,7 @@ const modul = {
       loop: { an: false, von: 0, bis: 0 }, metro: { an: false, pegel_db: -12, ziel: 0 },
       auto: new Set(),     // 1.12 Slice 3: overridden fields "spur/feld" (spur 1..128, feld 0..3)
       export: { ungesund: 0, luecken: 0 },   // plan 1.11 T12: the numbers the stand-in reports for /k/arr/export_lauf
-      host: { gesund: [0, 0, 0, 0, 0, 0, 0, 0] },   // plan 1.11 T5: the server's health flag per effect host (the stand-in has no edge check: health = the flag)
+      host: { gesund: new Array(pultInsertHosts).fill(0) },   // plan 1.11 T5: the server's health flag per effect host (the stand-in has no edge check: health = the flag)
       noten: [],           // sampler plan A1 task 7: the notes /k/arr/note was asked to play, [{ spur, ton, vel }] in order (the stand-in has no sink, nothing sounds)
       stifte: [],          // Kraken patch field task 1: the pins /k/arr/stift was asked to set, [{ spur, satz, zeile, spalte, wert }] in order (the stand-in has no sink, nothing sounds)
       geraetWerte: new Map(),   // groove machines: live knob values by `<track id>/<param index>` (/k/arr/geraet_wert)
@@ -486,16 +488,31 @@ const modul = {
       K.arr.geraetWerte.set(`${a.spur}/${a.param}`, a.wert);
       K.q(b, 1);
     },
+    '/k/arr/zelle_verwerfen': (K, a, b) => {
+      if (!zelleSpurOk(a.spur) || !K.arr.maschinen.has(a.spur)) return K.q(b, 6, 'spur_bereich');
+      const w = K.arr.zellenWarten.get(a.spur);
+      if (w && Math.abs(w.ab_beat - a.ab_beat) <= 1e-6) zelleAbbrechen(K, K.jetzt, (x) => x === w);
+      else if (!(a.ab_beat > K.uhr.beat(K.jetzt))) return K.q(b, 6, 'zu_spaet');
+      K.q(b, 1);
+    },
+    '/k/arr/geraet_wert_start': (K, a, b) => {   // held on the waiting start, set when it takes effect
+      if (!zelleSpurOk(a.spur) || !K.arr.maschinen.has(a.spur)) return K.q(b, 6, 'spur_bereich');
+      if (!Number.isInteger(a.param) || a.param < 0 || a.param > 63 || !Number.isFinite(a.wert) || a.wert < 0 || a.wert > 1) return K.q(b, 6, 'ausserhalb_bereich');
+      const w = K.arr.zellenWarten.get(a.spur);
+      if (!w || w.art !== 'start' || Math.abs(w.ab_beat - a.ab_beat) > 1e-6) return K.q(b, 6, 'zu_spaet');
+      (w.werte ??= new Map()).set(a.param, a.wert);
+      K.q(b, 1);
+    },
     // plan 1.11 T5 (§4.11): the server's health flag of an effect host. Answered by /e/ins_host (h, health). The stand-in has no JACK edges, so health is the flag alone.
     '/k/arr/ins_host': (K, a, b) => {
-      if (!(a.h >= 1 && a.h <= 8) || (a.gesund !== 0 && a.gesund !== 1)) return K.q(b, 6, 'ausserhalb_bereich');
+      if (!(a.h >= 1 && a.h <= pultInsertHosts) || (a.gesund !== 0 && a.gesund !== 1)) return K.q(b, 6, 'ausserhalb_bereich');
       K.arr.host.gesund[a.h - 1] = a.gesund;
       K.aus('/e/ins_host', [a.h, a.gesund]);
     },
     // plan 1.11 T5 (§4.11): the round trip of an effect host with an empty rack: refused `laeuft` while the transport is not stopped, `host_fehlt` while the host is not healthy,
     // else 2 x quantum (512, measured in T1). Answered by /e/ins_mess (h, rundweg, grund).
     '/k/arr/ins_mess': (K, a, b) => {
-      if (!(a.h >= 1 && a.h <= 8)) return K.q(b, 6, 'ausserhalb_bereich');
+      if (!(a.h >= 1 && a.h <= pultInsertHosts)) return K.q(b, 6, 'ausserhalb_bereich');
       if (K.arr.status !== 0) return K.aus('/e/ins_mess', [a.h, -1, 'laeuft']);
       if (!K.arr.host.gesund[a.h - 1]) return K.aus('/e/ins_mess', [a.h, -1, 'host_fehlt']);
       K.aus('/e/ins_mess', [a.h, 2 * N, '']);

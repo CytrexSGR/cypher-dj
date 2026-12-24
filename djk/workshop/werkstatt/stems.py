@@ -59,6 +59,13 @@ CHUNK = 588800                                                # inference.chunk_
 UEBERLAPP = 2                                                 # inference.num_overlap
 
 
+def gewichte_cpu_vorgabe():
+    """The htdemucs weights: next to the workshop code, else in the user's workshop (`cypher-dj workshop`)."""
+    from .table import ablage  # noqa: F401  (registers the storage table package)
+    from ablage import workshop
+    return workshop.weights(GEWICHTE_CPU.name, GEWICHTE_CPU)
+
+
 class GpuFehler(Exception):
     """Ends the run with grund keine_gpu or gpu_belegt; the project stays unchanged."""
     def __init__(self, grund, text):
@@ -463,7 +470,7 @@ def main(argv=None):
     ap.add_argument("--aus")
     ap.add_argument("--geraet", choices=GERAETE, default="auto")
     ap.add_argument("--gewichte", default=str(GEWICHTE))
-    ap.add_argument("--gewichte-cpu", dest="gewichte_cpu", default=str(GEWICHTE_CPU))
+    ap.add_argument("--gewichte-cpu", dest="gewichte_cpu", default=str(gewichte_cpu_vorgabe()))
     ap.add_argument("--threads", type=int, default=None, help="default STEMS_THREADS (2); 0 = CPU path only: the cores of the mask, up to 8")
     ap.add_argument("--trenner", choices=("modell", "roformer", "demucs", "identitaet", "identitaet_cpu", "identitaet_vier", "gpu_belegt",
                                           "langsam", "taub"), default="modell")

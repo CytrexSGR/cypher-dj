@@ -1,9 +1,11 @@
 # Tests of mk2_box: pad/track mapping, velocity, place, running step, pad LEDs, PAD mode of the Box. Pure, no I/O.
+import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import konsole  # noqa: E402
 import mk2_box as B  # noqa: E402
 from nidrv import Event  # noqa: E402
 
@@ -209,10 +211,11 @@ def taste(b, name, v=True):
 
 def test_step_button_toggles_the_mode_and_its_led():
     b = box(FakeNetz({"1": eintrag()}))
-    assert b.knopf_leds() == {"step": 0}
-    assert taste(b, "step") is True and b.modus == "step" and b.knopf_leds() == {"step": 127}
+    modus_leds = lambda: (b.knopf_leds()["pad_mode"], b.knopf_leds()["step"])
+    assert modus_leds() == (127, 16)
+    assert taste(b, "step") is True and b.modus == "step" and modus_leds() == (16, 127)
     assert taste(b, "step", False) is True and b.modus == "step"      # the release changes nothing
-    assert taste(b, "step") is True and b.modus == "pad" and b.knopf_leds() == {"step": 0}
+    assert taste(b, "step") is True and b.modus == "pad" and modus_leds() == (127, 16)
     taste(b, "step")
     assert taste(b, "pad_mode") is True and b.modus == "pad"
     assert taste(b, "step_left") is False                             # in PAD mode the page buttons are not the box's
@@ -403,7 +406,7 @@ def test_group_leds_dark_for_empty_dim_filled_bright_selected_full_playing():
     taste(b, "group_c")
     n.s = {**n.s, "stand": {"1": stand_mit_slots(gefuellt=(1, 3), lauf={"muster": 1, "ab_beat": 0, "wartend": None})}}
     f = b.rahmen_gruppen()
-    assert len(f) == 57 and f[0] == 0x81 and f[49:] == bytes(8)
+    assert len(f) == 57 and f[0] == 0x81
     dunkel, ein = gruppen_farbe(f, 1)                     # slot 2 is empty
     assert dunkel == (0, 0, 0) == ein
     spielt = max(gruppen_farbe(f, 0)[0])                  # slot 1 plays
@@ -427,7 +430,48 @@ def test_control_switches_to_desk_mode_where_groups_and_transport_are_the_desks(
     b.pad(pad("pad_up", 12, 0))
     assert [x[3] for x in n.noten][-1] == 0 and len(n.noten) == 2
     taste(b, "control")
-    assert b.desk is False and "control" not in b.knopf_leds() and taste(b, "group_b") is True
+    assert b.desk is False and b.knopf_leds()["control"] == 16 and taste(b, "group_b") is True
+
+
+def transport(b):
+    f = b.rahmen_gruppen(erzwingen=True)
+    return dict(zip(("restart", "step_left", "step_right", "grid", "play", "rec", "erase", "shift"), f[49:]))
+
+
+def test_transport_lamps_full_runs_dim_does_something_dark_nothing():
+    n = FakeNetz({})
+    b = box(n)
+    assert transport(b)["play"] == transport(b)["restart"] == 0          # no machine on the place
+    n = FakeNetz({"1": stand_mit_slots(gefuellt=())})
+    b = box(n)
+    assert transport(b)["play"] == 0                                      # nothing to play
+    n = FakeNetz({"1": stand_mit_slots()})
+    b = box(n)
+    t = transport(b)
+    assert (t["play"], t["restart"], t["shift"]) == (16, 16, 16)
+    assert (t["grid"], t["rec"], t["erase"]) == (0, 0, 0)                 # keys without a function
+    n.s = {**n.s, "stand": {"1": stand_mit_slots(lauf={"muster": 1, "ab_beat": 0, "wartend": None})}}
+    assert transport(b)["play"] == 127
+    taste(b, "shift")
+    assert transport(b)["shift"] == 127
+
+
+def test_page_lamps_only_where_there_is_a_page():
+    e = eintrag(n=1)
+    e["spuren"][0]["zellen"][0]["laenge_beats"] = 8                       # 32 steps: two pages
+    b = box(FakeNetz({"1": e}))
+    assert (transport(b)["step_left"], transport(b)["step_right"]) == (0, 0)   # PAD mode has no pages
+    taste(b, "step")
+    assert (transport(b)["step_left"], transport(b)["step_right"]) == (0, 16)
+    taste(b, "step_right")
+    assert (transport(b)["step_left"], transport(b)["step_right"]) == (16, 0)
+
+
+def test_the_keys_above_the_displays_are_dark_without_knob_pages_and_the_desks_on_control():
+    b = box(FakeNetz({"1": eintrag()}))                                   # a netz without knob pages
+    assert taste(b, "top_3") is True and b.knopf_leds()["top_1"] == 0      # swallowed and dark: no hidden page change
+    taste(b, "control")
+    assert taste(b, "top_3") is False and "top_1" not in b.knopf_leds()
 
 
 def test_default_pitch_is_36_for_the_bass_types_and_60_otherwise():
@@ -452,3 +496,16 @@ def test_rawline_one_track_pad_lights_and_step_toggles_through_the_route():
     b.pad(pad("pad_up", 5, 0))
     assert n.posts == [("/maschine/schritt", {"platz": 3, "spur": 1, "slot": 2, "schritt": 6})]
     assert n.noten == []
+
+
+def test_machine_place_loops_follow_the_source():
+    text = (Path(__file__).resolve().parents[1] / "mk2_box.py").read_text(encoding="utf-8")
+    loops = [z for z in text.split("\n") if z.strip() == "for n in range(1, konsole.MACHINE_PLACES + 1):"]
+    assert len(loops) == 2, "mk2_box.py ort() walks every machine place of pult.json"
+
+
+def test_ort_finds_a_machine_on_every_machine_place():
+    eintrag = {"spuren": [{"spur_id": "m"}]}
+    for platz in range(1, konsole.MACHINE_PLACES + 1):
+        assert B.ort({str(platz): eintrag}, "m", None) == platz
+        assert B.ort({str(platz): eintrag}, None, None) == platz

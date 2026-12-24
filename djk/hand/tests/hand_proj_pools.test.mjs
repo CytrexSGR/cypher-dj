@@ -25,9 +25,9 @@ test('proj_aendern tells what a full Cypher Modular pool costs and to spread dea
   assert.match(d, /spread dear graphs over strips/);
 });
 
-test('AUFRUF.md and its published copy say the 17th Cypher Modular stage is ins_voll, not the ninth', async () => {
+test('AUFRUF.md says the 17th Cypher Modular stage is ins_voll, not the ninth', async () => {
   const fs = await import('node:fs');
-  for (const f of ['../AUFRUF.md', '../../../docs/veroeffentlichung/englisch/djk/hand/AUFRUF.md']) {
+  for (const f of ['../AUFRUF.md']) {
     const t = fs.readFileSync(new URL(f, import.meta.url), 'utf8');
     const z = t.split('\n').find((l) => l.includes('The effect stage and the delay return'));
     assert.ok(z, `${f} has the paragraph`);

@@ -6,6 +6,8 @@ import queue
 import threading
 import time
 
+import konsole
+from mk2_knoepfe import Drehknoepfe
 from s8_loopdeck import PALETTE   # the 16 cell colours; Zelle.farbe is an index 0..15
 
 HOHE_PAD = 3331          # measured maximum pressure
@@ -25,7 +27,7 @@ def PAD_SPUR(i):
 
 
 def ort(stand, fokus_spur_id, alt):
-    """Place (1..4) the bridge plays on: the one listing the focus track, else `alt` if it still holds a machine, else the lowest."""
+    """Machine place (A..H as 1..8) the bridge plays on: the one listing the focus track, else `alt` if it still holds a machine, else the lowest."""
     stand = stand or {}
 
     def eintrag(n):
@@ -33,13 +35,13 @@ def ort(stand, fokus_spur_id, alt):
         return e if isinstance(e, dict) else None
 
     if fokus_spur_id is not None:
-        for n in range(1, 5):
+        for n in range(1, konsole.MACHINE_PLACES + 1):
             e = eintrag(n)
             if e and any(s.get("spur_id") == fokus_spur_id for s in e.get("spuren") or []):
                 return n
     if alt is not None and eintrag(alt):
         return alt
-    for n in range(1, 5):
+    for n in range(1, konsole.MACHINE_PLACES + 1):
         if eintrag(n):
             return n
     return None
@@ -236,7 +238,7 @@ def stopp_wartet(e):
 
 def gruppen_rahmen(e, gewaehlt, versatz=0):
     """57-byte 0x81 group report: group k = slot versatz + k + 1 (versatz 8 while SHIFT is held). Dark = empty on every track, dim = filled,
-    bright = selected, full = playing. The transport bytes 49..56 stay zero as `mk2.leds` sends them today (unmeasured)."""
+    bright = selected, full = playing. The transport bytes 49..56 are filled by `Box.rahmen_gruppen`."""
     out = bytearray(57)
     out[0] = 0x81
     gefuellt, laeuft = slots_gefuellt(e), spielt(e)
@@ -256,6 +258,11 @@ def gruppen_rahmen(e, gewaehlt, versatz=0):
         out[1 + 6 * k:4 + 6 * k] = c
         out[4 + 6 * k:7 + 6 * k] = c
     return bytes(out)
+
+
+# Bytes 49..56 of the 0x81 report, measured on the unit with a camera (2026-12-23): one brightness each, in the order of the button report.
+TRANSPORT = {"restart": 49, "step_left": 50, "step_right": 51, "grid": 52, "play": 53, "rec": 54, "erase": 55, "shift": 56}
+HELL, SCHWACH = 127, 16   # full: runs or is on; dim: a press does something; dark: nothing
 
 
 class Box:
@@ -284,6 +291,7 @@ class Box:
         self.nur_wahl = set()      # pads whose hit was a track pick (no sound)
         self.jetzt = None
         self.letzter = None
+        self.regler = Drehknoepfe(netz, log, self._sender)   # the eight knobs on the sound of the selected track
 
     def _faden_sender(self):
         q = queue.Queue()
@@ -295,14 +303,17 @@ class Box:
                     return
                 f()
 
-        threading.Thread(target=lauf, daemon=True).start()
+        self._faden = threading.Thread(target=lauf, daemon=True)
+        self._faden.start()
         self._ende_q = q.put
         return q.put
 
     def schliessen(self):
-        """Stop the own sender thread (no-op with an injected sender)."""
+        """Store open knob grips, then stop the own sender thread (nothing to stop with an injected sender)."""
+        self.regler.schliessen()
         if self._ende_q is not None:
             self._ende_q(None)
+            self._faden.join(1.0)
 
     def _post(self, pfad, body):
         def tu():
@@ -421,6 +432,11 @@ class Box:
             if ev.name == "shift":
                 self.shift = bool(ev.value)
                 return True
+            if ev.name.startswith("top_"):
+                if ev.value:
+                    self._stelle_regler()   # the pages of the track selected now, not of the last round
+                    self.regler.waehle_seite(int(ev.name[-1]) - 1)
+                return True
             if ev.name in ("play", "restart"):
                 if ev.value:
                     self._transport(ev.name)
@@ -449,10 +465,25 @@ class Box:
 
     def knopf_leds(self):
         """Button LEDs the box owns (0..127); `mk2.leds` merges them into the 0x82 report."""
-        leds = {"step": 127 if self.modus == "step" else 0}
-        if self.desk:
-            leds["control"] = 127
+        leds = {"control": HELL if self.desk else SCHWACH, "step": HELL if self.modus == "step" else SCHWACH,
+                "pad_mode": HELL if self.modus == "pad" else SCHWACH, "select": HELL if self.select else SCHWACH}
+        if not self.desk:   # the knob pages of the selected track: bright = shown, dim = there, dark = none
+            seiten, gezeigt = self.regler.seiten(), self.regler.gezeigt()
+            leds.update({f"top_{k}": (HELL if k - 1 == gezeigt else SCHWACH) if k <= seiten else 0 for k in range(1, 9)})
         return leds
+
+    def transport_leds(self, e):
+        """{button: brightness} of the transport block for the place entry `e` (dark buttons are left out)."""
+        aus = {"shift": HELL if self.shift else SCHWACH}
+        if slots_gefuellt(e):
+            aus["restart"] = SCHWACH
+            aus["play"] = HELL if spielt(e) is not None else SCHWACH
+        if self.modus == "step":
+            if self.seite > 0:
+                aus["step_left"] = SCHWACH
+            if self.seite < self._seiten() - 1:
+                aus["step_right"] = SCHWACH
+        return aus
 
     def rahmen_gruppen(self, erzwingen=False):
         """57-byte 0x81 group frame of the groove mode, None when unchanged (or `erzwingen`: always) and in desk mode."""
@@ -460,20 +491,49 @@ class Box:
             self.letzte_gruppen = None
             return None
         e = self._eintrag(self._sicht())
-        f = gruppen_rahmen(e, self.slot or 1, 8 if self.shift else 0)
+        f = bytearray(gruppen_rahmen(e, self.slot or 1, 8 if self.shift else 0))
+        for name, wert in self.transport_leds(e).items():
+            f[TRANSPORT[name]] = wert
+        f = bytes(f)
         if f == self.letzte_gruppen and not erzwingen:
             return None
         self.letzte_gruppen = f
         return f
 
+    def _knopf_ziel(self, s):
+        """(platz, track, pattern) the knobs are on: the selected track and the pattern that sounds on it, also while another one waits (a turn goes to what
+        is heard). Silent track: the pattern STEP mode shows. None without one."""
+        e = self._eintrag(s)
+        if e is None or not e.get("spuren"):
+            return None
+        n = min(self.gewaehlt, len(e["spuren"]))
+        lauf = e["spuren"][n - 1].get("lauf")
+        spielt_hier = (lauf or {}).get("muster")
+        return self.platz, n, spielt_hier if spielt_hier is not None else aktuelles_muster(lauf, self.slot)
+
+    def _stelle_regler(self, s=None):
+        s = s if s is not None else self._sicht()
+        self.regler.stelle(self._knopf_ziel(s), s.get("knoepfe"))
+
+    def dreh(self, index, delta):
+        """Knob `index` (0..7) turned by `delta` detents. False in desk mode, where the Baukasten desk owns the knobs."""
+        if self.desk:
+            return False
+        self._stelle_regler()
+        self.regler.drehen(index, delta, self.shift, self.jetzt if self.jetzt is not None else time.monotonic())
+        return True
+
     def tick(self, jetzt):
         self.jetzt = jetzt
+        self._stelle_regler()
+        self.regler.tick(jetzt)
 
     def _anzeige_sicht(self, s):
         jetzt = self.jetzt if self.jetzt is not None else time.monotonic()
         beat = self.uhr.beat(jetzt) if self.uhr is not None else None
         return {"eintrag": self._eintrag(s), "projekt": s.get("projekt"), "beat": beat, "gewaehlt": self.gewaehlt,
-                "slot": self.slot, "gehalten": self.gedrueckt, "seite": self.seite, "modus": self.modus, "platz": self.platz}
+                "slot": self.slot, "gehalten": self.gedrueckt, "seite": self.seite, "modus": self.modus, "platz": self.platz,
+                "knoepfe": self.regler.sicht()}
 
     def bild_sicht(self):
         """Snapshot for the displays (`mk2_bild.bilder`), or None in desk mode where the Baukasten desk draws them."""

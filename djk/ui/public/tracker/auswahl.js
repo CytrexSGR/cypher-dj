@@ -14,6 +14,7 @@
 // Ort (a write position, as task 4) = { abschnitt_id, spur_id, spalte, zeile, unterspalte, fxspalte? }.
 
 import { projiziere, klingStart, tonName, byteZuWert } from './grid_model.js';
+import { SCHLEIFENKOPIE } from './eingabe.js';
 
 const EPS = 1e-9;
 const rund = (x) => Math.round(x * 1e9) / 1e9;
@@ -263,8 +264,24 @@ export function einsetzen(p, ort, ablage) {
   return befehle.length === 0 ? null : { label: 'Paste', befehle };
 }
 
-// the commands that remove every note and knob point of a selection
+// A note that shows in a repeated loop copy is the source note itself: a selection that holds only repetitions of it must not change it, as for one cell
+// (audit PS-5). `gewaehlt`: [{ si, z, note }]; the refusal, or null.
+function nur_wiederholung(p, raster, gewaehlt) {
+  const alle = new Set(), quelle = new Set();
+  for (const { si, z, note } of gewaehlt) {
+    const clip = p.spuren.find((s) => s.id === raster.spuren[si].spur_id).clips.find((c) => c.id === note.clip_id);
+    const k = `${note.clip_id}|${note.id}`;
+    alle.add(k);
+    if (clip.loop_beats == null || raster.abschnitt.von_beat + z / raster.lpb - clip.start_beat < clip.loop_beats - EPS) quelle.add(k);
+  }
+  return quelle.size < alle.size ? fehler(SCHLEIFENKOPIE) : null;
+}
+const gewaehlte_noten = (raster, a) => zellen(raster, a).filter((x) => x.art === 'note' && x.zelle.note).map((x) => ({ si: x.si, z: x.z, note: x.zelle.note }));
+
+// the commands that remove every note and knob point of a selection, or { fehler }
 function loesch_befehle(p, raster, auswahl) {
+  const nein = nur_wiederholung(p, raster, gewaehlte_noten(raster, auswahl));
+  if (nein) return nein;
   const befehle = [];
   const plan = knopf_plan(p, raster);
   const proSpur = new Map();
@@ -282,6 +299,7 @@ function loesch_befehle(p, raster, auswahl) {
 export function ausschneiden(p, auswahl) {
   const raster = raster_von(p, auswahl.abschnitt_id);
   const befehle = loesch_befehle(p, raster, auswahl);
+  if (befehle.fehler) return befehle;
   if (befehle.length === 0) return null;
   return { ablage: kopiere(p, auswahl), label: 'Cut', befehle };
 }
@@ -333,6 +351,8 @@ export function interpoliere(p, auswahl) {
   const sp = rs.notenspalten[auswahl.spalte ?? 0] ?? [];
   const a = sp[z0]?.note, b = sp[z1]?.note;
   if (!a || !b || wert(a) === undefined || wert(b) === undefined) return beide;
+  const nein = nur_wiederholung(p, raster, sp.slice(z0, z1 + 1).map((zelle, i) => ({ si, z: z0 + i, note: zelle?.note })).filter((x) => x.note));
+  if (nein) return nein;
   const proClip = new Map();
   for (let z = z0 + 1; z < z1; z++) {
     const n = sp[z]?.note;
@@ -353,13 +373,16 @@ export function transponiere(p, x, d) {
   if (!Number.isInteger(d) || d === 0) return null;
   const raster = raster_von(p, x.abschnitt_id);
   const noten = new Map();                                                  // id -> { clip_id, ton }
-  if ('spur_von' in x) {
-    for (const { art, zelle } of zellen(raster, x)) if (art === 'note' && zelle.note) noten.set(zelle.note.id, zelle.note);
-  } else {
+  let gewaehlt;
+  if ('spur_von' in x) gewaehlt = gewaehlte_noten(raster, x);
+  else {
     const si = raster.spuren.findIndex((s) => s.spur_id === x.spur_id);
-    const n = raster.spuren[si]?.notenspalten[x.spalte ?? 0]?.[x.zeile]?.note;
-    if (n) noten.set(n.id, n);
+    const note = raster.spuren[si]?.notenspalten[x.spalte ?? 0]?.[x.zeile]?.note;
+    gewaehlt = note ? [{ si, z: x.zeile, note }] : [];
   }
+  const nein = nur_wiederholung(p, raster, gewaehlt);
+  if (nein) return nein;
+  for (const { note } of gewaehlt) noten.set(note.id, note);
   if (noten.size === 0) return null;
   const proClip = new Map();
   for (const n of noten.values()) {

@@ -297,6 +297,86 @@ int main() {
     x.ein_quelle[2] = nullptr;
     x.ein_quelle_r[2] = nullptr;
   }
+  // Spec 2026-12-23 I7, two instruments on one MIDI cable: the input of the faster one waits on its place, and a track armed on that pair takes the same
+  // waiting signal. Pair 1 sits on place 1 with 700 samples of delay, pair 2 on place 2 without one.
+  {
+    constexpr int DELAY = 700;
+    auto rampe1 = [](int64_t s) { return static_cast<float>(s % 1000) / 1000.0f; };
+    auto rampe2 = [](int64_t s) { return -0.25f + static_cast<float>(s % 1531) * 0.0003f; };
+    x.ein_quelle[1] = rampe1;
+    x.ein_quelle_r[1] = [&](int64_t s) { return -rampe1(s); };
+    x.ein_quelle[2] = rampe2;
+    x.ein_quelle_r[2] = [&](int64_t s) { return -rampe2(s); };
+    // the two devices: the place each one sits on (its input pair has the same number), the delay of that place, and the track armed on the pair
+    struct Geraet { int nr, delay, track; };
+    const Geraet schnell{1, DELAY, 8}, langsam{2, 0, 9};
+    const auto quelle = [&](int nr, int art) {
+      cdj::Befehl a = x.neu(cdj::Befehl::CONTAINER_QUELLE, "andreas");
+      a.nr = nr;
+      a.an = art;
+      x.sende(a);
+    };
+    cdj::RecSpur* pe[2];
+    int i_pe = 0;
+    for (const Geraet& g : {schnell, langsam}) {
+      cdj::Befehl b = x.neu(cdj::Befehl::CONTAINER_INPUT, "andreas");
+      b.nr = g.nr;
+      b.an = g.nr;
+      b.fassung = g.delay;
+      x.sende(b);
+      quelle(g.nr, cdj::Kern::CONTAINER_ART_INPUT);
+      x.lauf(x.kern->sample() + 20 * N);
+      pe[i_pe] = cdj::RecSpur::neu(g.track, g.nr);
+      faden.anmelden(pe[i_pe]);
+      const int64_t ra = x.rec_spur(g.track, 1, g.nr, pe[i_pe]);
+      x.lauf(x.kern->sample() + 3 * N);
+      PRUEF(x.quittung(ra, 3) != nullptr);
+      ++i_pe;
+    }
+    while (faden.hole_meldung(tm)) {}
+    const int64_t r80 = x.rec_start(80, 0);
+    x.start(0.0, 0);
+    for (int i = 0; i < 100; ++i) { x.lauf(x.kern->sample() + N); faden.durchgang(); }
+    PRUEF(x.quittung(r80, 2) != nullptr);
+    x.stopp(0);
+    for (int i = 0; i < 20; ++i) { x.lauf(x.kern->sample() + N); faden.durchgang(); }
+    for (int i = 0; i < 20; ++i) faden.durchgang();
+    int gemeldet = 0;
+    while (faden.hole_meldung(tm)) {
+      if (tm.kennung != 80 || (tm.spur != schnell.track && tm.spur != langsam.track)) continue;
+      ++gemeldet;
+      const std::string roh = lies(ordner + "/aufnahme-" + std::to_string(tm.spur) + "-80.f32");
+      PRUEF(static_cast<int64_t>(roh.size()) == tm.frames * 8 && tm.frames > 10000);
+      const bool wartet = tm.spur == schnell.track;
+      const int64_t spaet = wartet ? schnell.delay : langsam.delay;
+      int64_t fehl = 0;
+      for (int64_t i = 0; i < tm.frames && static_cast<size_t>(i * 8 + 8) <= roh.size(); ++i) {
+        float l, r;
+        std::memcpy(&l, roh.data() + i * 8, 4);
+        std::memcpy(&r, roh.data() + i * 8 + 4, 4);
+        const float soll = wartet ? rampe1(tm.start_s + i - spaet) : rampe2(tm.start_s + i - spaet);
+        fehl += (l != soll) + (r != -soll);
+      }
+      std::printf("rec I7: track %d: %lld of %lld samples differ from the input %lld samples late\n", tm.spur, (long long)fehl, (long long)tm.frames, (long long)spaet);
+      PRUEF(fehl == 0);
+    }
+    PRUEF(gemeldet == 2);
+    i_pe = 0;
+    for (const Geraet& g : {schnell, langsam}) {
+      const int64_t rd = x.rec_spur(g.track, 0, 0, nullptr);
+      x.lauf(x.kern->sample() + 3 * N);
+      PRUEF(x.quittung(rd, 3) != nullptr);
+      faden.abmelden(pe[i_pe]);
+      cdj::RecSpur::frei(pe[i_pe]);
+      ++i_pe;
+      quelle(g.nr, cdj::Kern::CONTAINER_ART_PLAYER);
+    }
+    x.lauf(x.kern->sample() + 20 * N);
+    x.ein_quelle[1] = nullptr;
+    x.ein_quelle_r[1] = nullptr;
+    x.ein_quelle[2] = nullptr;
+    x.ein_quelle_r[2] = nullptr;
+  }
   // 1.8 S2a.4 end to end (review minor): an external track keeps recording past a real loop seam by the tail (D10). Loop bracket 0..2 beats (45 000 samples), nachlauf 4800,
   // track 11 on ein_1. The raw file holds the pass plus exactly the tail, bit identical across the seam. Negative control: the tail is 4800, not 0 (a take that ended at
   // the seam would be shorter by the tail).

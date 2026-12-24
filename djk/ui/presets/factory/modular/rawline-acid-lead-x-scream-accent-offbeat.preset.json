@@ -1,0 +1,126 @@
+{
+ "schema": 1,
+ "name": "Rawline Acid Lead x scream accent Offbeat",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "rawline-stimme",
+ "werte": {
+  "knob1": 0,
+  "knob2": 0.1,
+  "knob3": 0.4,
+  "knob4": 0.243,
+  "knob5": 0.6,
+  "knob6": 0.3,
+  "knob7": 0.625,
+  "knob8": 0,
+  "knob9": 0.3,
+  "knob10": 0.75,
+  "knob11": 0,
+  "knob12": 1,
+  "knob13": 0,
+  "knob14": 0.3758,
+  "knob15": 1,
+  "knob16": 0.4732,
+  "knob17": 0.75,
+  "knob18": 0,
+  "knob19": 0.5,
+  "knob20": 0.5,
+  "knob21": 0,
+  "knob22": 0.5,
+  "knob23": 0.3952,
+  "knob24": 0.5,
+  "knob25": 0,
+  "knob26": 0,
+  "knob27": 0,
+  "knob28": 1,
+  "knob29": 0.25,
+  "knob30": 0.421,
+  "knob32": 0.3638,
+  "knob33": 0.8,
+  "knob34": 0.4869,
+  "knob35": 0,
+  "knob36": 0.7728,
+  "knob37": 0.3346,
+  "knob38": 0,
+  "knob39": 0.5,
+  "knob40": 0,
+  "knob41": 0,
+  "knob42": 0,
+  "knob43": 0,
+  "knob44": 0,
+  "knob45": 0,
+  "knob46": 0.5,
+  "knob47": 0,
+  "knob48": 0,
+  "knob49": 0,
+  "knob50": 0,
+  "knob51": 0,
+  "knob52": 0,
+  "knob53": 0,
+  "knob54": 0.3333,
+  "knob55": 0,
+  "knob56": 0.3333,
+  "knob57": 0.3333,
+  "knob58": 0.3333,
+  "knob59": 0.5,
+  "knob60": 0.5,
+  "knob61": 0.5,
+  "knob62": 0.4212,
+  "knob63": 0.3651,
+  "knob64": 0
+ },
+ "modulation": [
+  {
+   "quelle": "takt:1:saege",
+   "ziel": "fp_dl.cutoff",
+   "tiefe": 0.44,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:1:saege",
+   "ziel": "fp_dr.cutoff",
+   "tiefe": 0.44,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:1:saege",
+   "ziel": "fp_ll.cutoff",
+   "tiefe": 0.44,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:1:saege",
+   "ziel": "fp_lr.cutoff",
+   "tiefe": 0.44,
+   "glatt": 4
+  }
+ ],
+ "beschreibung": {
+  "art": "lead",
+  "unterart": "acid",
+  "charakter": [
+   "bright",
+   "aggressive",
+   "metallic",
+   "evolving"
+  ],
+  "genre": [
+   "acid",
+   "trance"
+  ],
+  "einsatz": [
+   "build",
+   "drop"
+  ],
+  "energie": 4,
+  "text": "Rawline Acid Lead x scream accent with a bar-locked movement (cutoff, offbeat)."
+ },
+ "tags": [
+  "rawline-stimme",
+  "bred",
+  "moving"
+ ],
+ "notiz": "Bred 2026-12-22 from two kept presets, bar-locked movement added; auditioned by the owner 2026-12-22 (Hoerbank).",
+ "angelegt": "2026-12-22T00:00:00.000Z",
+ "geaendert": "2026-12-22T00:00:00.000Z"
+}

@@ -140,14 +140,35 @@ def test_im_kind_reasons(tmp_path, monkeypatch):
         T.im_kind("f.wav", python=sys.executable, skript=_stub(tmp_path, "import time\ntime.sleep(5)\n"), timeout_s=0.3)
 
 
-def test_mik_python_from_env_with_default(monkeypatch):
+def test_mik_python_from_env_with_default(monkeypatch, tmp_path):
     monkeypatch.delenv(T.MIK_PYTHON_ENV, raising=False)
     monkeypatch.delenv("CYPHERDJ_MIK", raising=False)
+    monkeypatch.setenv("CYPHERDJ_WORKSHOP", str(tmp_path / "none"))   # no user workshop, whatever this machine has
+    monkeypatch.setattr(T, "DJK", tmp_path / "code")                  # and none next to the code
     assert T.mik_python() == str(Path.home() / "cypher-dj/cues/venv-mik/bin/python")
     monkeypatch.setenv("CYPHERDJ_MIK", "/opt/mik")            # the CI image's key environment
     assert T.mik_python() == "/opt/mik/bin/python"
     monkeypatch.setenv(T.MIK_PYTHON_ENV, "/opt/py")
     assert T.mik_python() == "/opt/py"
+
+
+def test_without_a_key_environment_the_key_child_runs_in_the_workshop(monkeypatch, tmp_path):
+    """A visitor has no ~/cypher-dj/cues/venv-mik: the workshop interpreter has Essentia, the detector then works without keyfinder."""
+    monkeypatch.delenv(T.MIK_PYTHON_ENV, raising=False)
+    monkeypatch.delenv("CYPHERDJ_MIK", raising=False)
+    monkeypatch.setattr(T, "MIK_PYTHON_STANDARD", tmp_path / "no-key-venv/bin/python")
+    monkeypatch.setattr(T, "DJK", tmp_path / "code")      # a package has no workshop next to the code either
+    ws = tmp_path / "ws"
+    (ws / "venv/bin").mkdir(parents=True)
+    (ws / "venv/bin/python").write_text("")
+    (ws / "ready").write_text("{}")
+    monkeypatch.setenv("CYPHERDJ_WORKSHOP", str(ws))
+    assert T.mik_python() == str(ws / "venv/bin/python")
+    standard = tmp_path / "key-venv/bin/python"
+    standard.parent.mkdir(parents=True)
+    standard.write_text("")
+    monkeypatch.setattr(T, "MIK_PYTHON_STANDARD", standard)
+    assert T.mik_python() == str(standard)
 
 
 def _schreibe_akkord_wav(pfad, dauer_s=6, sr=44100):

@@ -1,0 +1,16 @@
+# one-source fence, product set of area ui-public (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB <family> TAB <matched text> TAB <tag>; tags open:<section of djk/contract/pult.json>, phase3:<fence>, not-a-count:<reason>
+# A removed site removes its line in the same commit (python3 djk/tools/one_source_check.py --prune --area ui-public); a new site gets no line.
+djk/ui/public/beat_fx_view.js	array_size	fxZuweisung[2]	phase3:effect-unit
+djk/ui/public/bedien/key.css	markup	-fx3	phase3:effect-unit
+djk/ui/public/index.html	markup	id="fx-1	phase3:effect-unit
+djk/ui/public/index.html	markup	id="fx-2	phase3:effect-unit
+djk/ui/public/curves.js	member_list	'fx/1', 'fx/2'	phase3:effect-unit
+djk/ui/public/loopdeck/riser.js	count_def	const PADS = 16	phase3:loop-deck
+djk/ui/public/mischer_mitte.js	offset	fx-2	phase3:effect-unit
+djk/ui/public/production/inserts.js	count_def	const MAX_PLAETZE = 5	not-a-count:other-meaning
+djk/ui/public/register_view.js	bound	platz >= 2	not-a-count:other-meaning
+djk/ui/public/register_view.js	bound	platz >= 2	not-a-count:other-meaning
+djk/ui/public/sende/state.js	array_size	stroeme[3]	not-a-count:other-meaning
+djk/ui/public/style.css	markup	#fx-1	phase3:effect-unit
+djk/ui/public/style.css	markup	#fx-2	phase3:effect-unit

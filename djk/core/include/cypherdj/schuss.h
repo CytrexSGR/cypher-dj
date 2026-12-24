@@ -7,9 +7,11 @@
 #include <cstdint>
 #include <vector>
 
+#include "cypherdj/pult_table.h"
+
 namespace cdj {
 
-constexpr int SCHUSS_PADS = 2;                    // pad/1 and pad/2: the players 3 and 4 (quell_.player_*[2 + pad - 1])
+constexpr int SCHUSS_PADS = PULT_PAD_PLACES_N;   // the pad places (kind pad); pad q sounds in the player of place_of_pad(q) (binding)
 constexpr int SCHUSS_FADE = 240;                  // frames in which a shot fades out when a new one replaces it on its pad
 constexpr int SCHUSS_WARTE = 8;                   // shots that wait for their start sample (all pads)
 constexpr int SCHUSS_FREI_MAX = 16;               // buffers that wait for room in the event ring

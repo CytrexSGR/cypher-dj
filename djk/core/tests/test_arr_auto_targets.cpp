@@ -1,7 +1,7 @@
 // Automation slice 2, task 3: the core plays the pan, mute and solo lanes of a track (E7, E8). Way B throughout: the audio level at the master of constant
 // clips (0.5 and 0.25), where gains, fades and jumps can be computed back.
 //   1. AK27: a pan lane -1 -> 1 over beats 0..16 and a fader lane on tracks 1, 10 and 32 (same numbers; not track 9): the per-sample L/R gains equal
-//      pan_gain(Lane(beat)) within the hold tolerance (0.002 pan) at beats 4, 8, 12; the fader level within 0.05 dB.
+//      balance_gain(Lane(beat)) within the hold tolerance (0.002 pan) at beats 4, 8, 12; the fader level within 0.05 dB.
 //   2. AK7: mute lane 0 -> 1 at beat 8 (tracks 1, 10, 32): the output falls over exactly 480 samples, linear (ARR_STUMM_BLENDE), not in one sample.
 //      Mutation ARR_MUTE_HART (the existing mixer mutation): red.
 //   3. solo lane 0 -> 1 at beat 4 on the solo track (2, 10, 32) silences track 1 with the 480 fade, back at beat 8; 3a: a solo lane that holds 1 is deleted by a
@@ -31,13 +31,13 @@ using cdj::ArrAutoPunkt;
 
 static constexpr int64_t V = 537;
 static constexpr double BEAT_SAMPLES = 24000.0;   // samples per beat at 120 BPM
-static constexpr double MITTE = 0.70710678118654752;
+static constexpr double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 
 static ArrAutoPunkt P(double beat, float wert, uint8_t form = 0) { return ArrAutoPunkt{beat, wert, form}; }
-static void pan_soll(double pan, double& gl, double& gr) {
-  const double th = (std::clamp(pan, -1.0, 1.0) + 1.0) * 0.78539816339744830962;
-  gl = std::cos(th);
-  gr = std::sin(th);
+static void pan_soll(double pan, double& gl, double& gr) {   // the balance law: the far side fades linearly to 0, the near side stays 1
+  const double p = std::clamp(pan, -1.0, 1.0);
+  gl = 1.0 - std::max(0.0, p);
+  gr = 1.0 + std::min(0.0, p);
 }
 
 // Spy sink for case 7: records every auto_parameter with the start sample of its block (PruefSenke::block_s0, set by the driver).
@@ -87,7 +87,7 @@ int main() {
         pan_soll(pan, gl, gr);
         const double fader = b <= 4 ? 1.0 : std::pow(10.0, -30.0 * (b - 4) / 16.0 / 20.0);
         const int64_t sm = x.bei(b);
-        // hold tolerance 0.002 pan = at most 0.00158 in the gain, times the clip 0.5 and the fader gain
+        // within 0.0009 x fader gain: the hold of 16 samples is far inside it on this slow lane (the threshold 0.002 pan allows 0.002 in the gain)
         PRUEF_NAH(x.t.l[sm], 0.5 * fader * gl, 0.0009 * fader + 1e-6);
         PRUEF_NAH(x.t.r[sm], 0.5 * fader * gr, 0.0009 * fader + 1e-6);
       }
@@ -189,7 +189,7 @@ int main() {
     x.t.lauf(t0 + 4000);
     double groesster = 0.0;
     for (int64_t j = t0; j < t0 + 600; ++j) groesster = std::max(groesster, std::fabs(static_cast<double>(x.t.r[j]) - x.t.r[j - 1]));
-    PRUEF(groesster <= 0.5 * (0.78539816339744830962 / 480.0) * 1.1 + 1e-6);   // gr = sin((p+1) pi/4): slope at most pi/4 per pan unit
+    PRUEF(groesster <= 0.5 * (1.0 / 480.0) * 1.1 + 1e-6);   // gr = 1 + min(0, p): slope at most 1 per pan unit
     for (int k : {0, 119, 239, 359, 478}) {
       double gl, gr;
       pan_soll(-1.0 + (k + 1) / 480.0, gl, gr);
@@ -212,8 +212,8 @@ int main() {
     double groesster = 0.0;
     for (int64_t j = t0; j < t0 + 700; ++j)
       groesster = std::max({groesster, std::fabs(static_cast<double>(x.t.l[j]) - x.t.l[j - 1]), std::fabs(static_cast<double>(x.t.r[j]) - x.t.r[j - 1])});
-    std::printf("pan swap -1 -> +1: largest step per sample %.5f (hard change 0.5, blend slope %.5f)\n", groesster, 0.5 * 0.78539816339744830962 * 2.0 / 480.0);
-    PRUEF(groesster <= 0.0018);
+    std::printf("pan swap -1 -> +1: largest step per sample %.5f (hard change 0.5, blend slope %.5f)\n", groesster, 0.5 * 2.0 / 480.0);
+    PRUEF(groesster <= 0.5 * 2.0 / 480.0 * 1.1);   // pan moves 2 units over 480 samples, the gain slope is 1 per unit, clip 0.5; 10 % air
     for (int k : {0, 119, 239, 359, 478}) {
       double gl, gr;
       pan_soll(-1.0 + 2.0 * (k + 1) / 480.0, gl, gr);

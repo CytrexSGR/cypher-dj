@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "name": "FDN / raum",
+ "name": "FDN / room",
  "geraet_typ": "instrument",
  "geraet": "baukasten",
  "graph": "fx-fdn",

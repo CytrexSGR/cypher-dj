@@ -1,4 +1,4 @@
-// 1.10 Slice 1: Projektmodell /2 (gruppen, master, Spur.ausgang), Migration von /1, Sicht der Wiedergabe.
+// 1.10 Slice 1: Projektmodell (gruppen, master, Spur.ausgang), Sicht der Wiedergabe.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,23 +15,22 @@ const mitGruppe = () => {
   return p;
 };
 
-test('1.10 Modell: neues Projekt ist /2 mit leeren Gruppen und PM bei 0 dB; Gruppen-Zähler startet bei 1', () => {
+test('1.10 Modell: neues Projekt mit leeren Gruppen und PM bei 0 dB; Gruppen-Zähler startet bei 1', () => {
   const p = neuesProjekt('T');
-  assert.equal(p.format, FORMAT); assert.equal(FORMAT, 'cypherdj-projekt/3');
+  assert.equal(p.format, FORMAT); assert.equal(FORMAT, 'cypherdj-projekt/4');
   assert.deepEqual(p.gruppen, []); assert.deepEqual(p.master, { fader_db: 0 }); assert.equal(p.naechste_id.gruppe, 1);
   assert.equal(pruefeFehler(p), null);
 });
 
-test('1.10 Modell: ein /1-Projekt öffnet, wird im Speicher /2 (ohne rev-Schritt), Spuren unverändert; zweimal gehoben ändert nichts', () => {
-  const alt = specProjekt();
-  assert.equal(alt.format, 'cypherdj-projekt/1');
+test('1.10 Modell: das Beispielprojekt öffnet unverändert; zweimal geprüft ändert nichts', () => {
+  const alt = specProjekt(), vorher = kopie(alt);
   const g = pruefeProjekt(alt);
   assert.ok(g.projekt, JSON.stringify(g));
-  assert.equal(g.projekt.format, 'cypherdj-projekt/3'); assert.equal(g.projekt.rev, 17); assert.equal(g.projekt.wiedergabe_rev, 15);
+  assert.equal(g.projekt.rev, 17); assert.equal(g.projekt.wiedergabe_rev, 15);
   assert.deepEqual(g.projekt.gruppen, []); assert.deepEqual(g.projekt.master, { fader_db: 0 });
   assert.deepEqual(g.projekt.spuren.map((s) => s.id), ['s1', 's2', 's3']);
   assert.equal(kanonisch(pruefeProjekt(g.projekt).projekt), kanonisch(g.projekt), 'idempotent (A8)');
-  assert.equal(alt.format, 'cypherdj-projekt/1', 'Eingabe unberührt');
+  assert.deepEqual(alt, vorher, 'Eingabe unberührt');
 });
 
 test('1.10 Modell: Format und Pflichtfelder (Fehlerfälle und Negativ-Kontrolle)', () => {
@@ -41,18 +40,15 @@ test('1.10 Modell: Format und Pflichtfelder (Fehlerfälle und Negativ-Kontrolle)
   assert.match(pruefeFehler(ohneGruppen), /gruppen/);
   const ohneMaster = kopie(p); delete ohneMaster.master;
   assert.match(pruefeFehler(ohneMaster), /master/);
-  const alt = kopie(specProjekt()); alt.gruppen = [];
-  assert.match(pruefeFehler(alt), /gruppen/, '/1 kennt keine Gruppen');
-  const alt2 = kopie(specProjekt()); alt2.spuren[0].ausgang = { art: 'gruppe', id: 'g1' };
-  assert.match(pruefeFehler(alt2), /ausgang/, '/1 kennt kein Ziel');
-  const fremd = kopie(p); fremd.format = 'cypherdj-projekt/4';   // trägt gruppen und master: darf nicht als „unbekanntes Feld“ scheitern (Prüfung 2, C1)
-  assert.match(pruefeFehler(fremd), /^format/);
-  const fremd1 = kopie(specProjekt()); fremd1.format = 'cypherdj-projekt/4';   // /1-förmig, aber fremdes Format
-  assert.match(pruefeFehler(fremd1), /^format/);
+  // a document of another format is refused by one sentence that names it, before any other check (it may carry anything)
+  for (const format of ['cypherdj-projekt/1', 'cypherdj-projekt/2', 'cypherdj-projekt/3', 'cypherdj-projekt/5']) {
+    const fremd = kopie(p); fremd.format = format;
+    // the three formats of 1.x also name the one-time converter
+    const hint = format.endsWith('/5') ? '' : '; a project from 1.x is converted once with tools/convert-1x/convert (INSTALL.md, "Upgrading from 1.x")';
+    assert.equal(pruefeFehler(fremd), `format: "${format}" cannot be opened, this program reads cypherdj-projekt/4 only and leaves the file as it is${hint}`);
+  }
   const ohneFormat = kopie(p); delete ohneFormat.format;
   assert.match(pruefeFehler(ohneFormat), /format.*fehlt/, 'ein fehlendes Format bleibt „fehlt“');
-  const zwei = kopie(specProjekt()); zwei.format = 'cypherdj-projekt/2';   // /2 ohne gruppen und master (altes Literal aus project_model.test.mjs:25)
-  assert.match(pruefeFehler(zwei), /gruppen.*fehlt/, '/2 verlangt gruppen');
 });
 
 test('1.10 Modell: Gruppen und Ziele werden geprüft', () => {
@@ -91,20 +87,17 @@ test('1.10 Modell: Wiedergabe-Sicht trägt die Topologie nur, wenn es welche gib
   assert.equal(kanonisch(wiedergabeSicht(umbenannt)), kanonisch(wiedergabeSicht(m)), 'Name und Pegel einer Gruppe sind keine Wiedergabe');
 });
 
-// Nachzug N2 (I08): das Feld `aufnahme` einer Audio-Spur bleibt beim Heben von /1 nach /2 erhalten; die Wiedergabe-Sicht kennt es weiterhin nicht.
-test('1.10 Modell N2: ein /1-Projekt mit aufnahme wird geladen, gehoben, gespeichert und wieder geladen; aufnahme bleibt gleich', (t) => {
+// Nachzug N2 (I08): das Feld `aufnahme` einer Audio-Spur bleibt beim Laden und Speichern erhalten; die Wiedergabe-Sicht kennt es nicht.
+test('1.10 Modell N2: ein Projekt mit aufnahme wird geladen, gespeichert und wieder geladen; aufnahme bleibt gleich', (t) => {
   const aufnahme = { scharf: true, eingang: { art: 'intern', name: 'erz/1' } };
   const alt = specProjekt();
   alt.spuren[0].aufnahme = kopie(aufnahme);                               // s1 ist die Audio-Spur
-  assert.equal(alt.format, 'cypherdj-projekt/1');
   const w = tmpOrdner(t); const pr = new Projekte(w); const { slug } = pr.lege('N2');
-  fs.writeFileSync(path.join(w, slug, 'project.json'), JSON.stringify(alt));   // so liegt es von der Vorgängerfassung auf der Platte
-  const geladen = pr.lies(slug);                                           // laden + heben
-  assert.equal(geladen.format, 'cypherdj-projekt/3');
+  fs.writeFileSync(path.join(w, slug, 'project.json'), JSON.stringify(alt));   // so liegt es auf der Platte
+  const geladen = pr.lies(slug);
   assert.deepEqual(geladen.spuren[0].aufnahme, aufnahme);
   pr.speichere(slug, geladen);                                             // speichern
   const roh = JSON.parse(fs.readFileSync(path.join(w, slug, 'project.json'), 'utf8'));
-  assert.equal(roh.format, 'cypherdj-projekt/3', 'gespeichert wird /3');
   assert.deepEqual(roh.spuren[0].aufnahme, aufnahme);
   const nochmal = pr.lies(slug);                                           // wieder laden
   assert.deepEqual(nochmal.spuren[0].aufnahme, aufnahme);
@@ -169,8 +162,8 @@ test('slice 3 model: closed validation of returns and sends (error cases)', () =
   schlecht((p) => { p.returns[0].farbe = 'red'; }, /farbe/);
 });
 
-test('slice 3 migration: an existing /2 file without returns opens, saves byte-identical and renders the same view; /1 stays; returns in /1 is an error', (t) => {
-  const zwei = mitGruppe();                                   // a /2 project as written since slice 1
+test('slice 3: a file with a group and without returns opens, saves byte-identical and renders the same view', (t) => {
+  const zwei = mitGruppe();
   const w = tmpOrdner(t); const pr = new Projekte(w); const { slug } = pr.lege('M3');
   pr.speichere(slug, zwei);                                   // the file exactly as the writer produces it
   const vorher = fs.readFileSync(path.join(w, slug, 'project.json'), 'utf8');
@@ -181,11 +174,6 @@ test('slice 3 migration: an existing /2 file without returns opens, saves byte-i
   assert.equal(fs.readFileSync(path.join(w, slug, 'project.json'), 'utf8'), vorher, 'byte-identical after open and save');
   assert.equal(kanonisch(wiedergabeSicht(geladen)), kanonisch(wiedergabeSicht(zwei)));
   assert.deepEqual(Object.keys(wiedergabeSicht(geladen)).sort(), ['gruppen', 'spuren']);
-  const alt = kopie(specProjekt()); alt.returns = [ret(1)];
-  assert.match(pruefeFehler(alt), /returns.*unbekanntes Feld/, 'returns in /1');
-  const alt2 = kopie(specProjekt()); alt2.spuren[0].sends = [{ id: 'r1', db: -6 }];
-  assert.match(pruefeFehler(alt2), /sends.*unbekanntes Feld/, 'sends in /1');
-  assert.ok(pruefeProjekt(specProjekt()).projekt, '/1 opens as before');
 });
 
 test('slice 3 ids: the prefixes of neueId are pairwise different; the return counter arises with the first return and only rises', () => {

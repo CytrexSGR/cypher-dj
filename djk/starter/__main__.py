@@ -7,11 +7,24 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import storage as ablage, demo, graphs as graphen, kits, loops
+from . import storage as ablage, demo, graphs as graphen, kits, loops, bar_render as takt_render
 from .tools import WerkzeugFehlt
 
 DJK = Path(__file__).resolve().parents[1]
-STUFEN = ("graphen", "kits", "loops", "demo", "bibliothek")
+STUFEN = ("graphen", "kits", "loops", "demo", "marschbefehl", "bibliothek")   # a run without --nur
+ON_REQUEST = ("loopset",)   # takes minutes, so only with --nur: a start or the first-start guide must never wait for it
+
+
+def stufe_marschbefehl(instanz: str = "") -> int:
+    """The second starter project and its live set (marschbefehl/); imported here because it needs numpy only when asked for."""
+    from .marschbefehl import install
+    return install.stage(instanz)
+
+
+def stufe_loopset() -> int:
+    """The loop set of the Marschbefehl starter, rendered on this machine."""
+    from .marschbefehl import install
+    return install.loop_set_stage()
 
 
 def stufe_graphen() -> int:
@@ -51,6 +64,12 @@ def stufe_kits() -> int:
     for name, was in r.items():
         if was != "beschaedigt":  # the reason was printed on stderr by baue_kits
             print(f"{'installed' if was == 'neu' else 'kept'} kit {name}")
+    try:  # the sounds of a new TAKT-16; a checkout with the files renders nothing
+        for name in takt_render.ergaenze():
+            print(f"installed drum machine kit {name}")
+    except WerkzeugFehlt as e:
+        print(e.hinweis, file=sys.stderr)
+        return 4
     return 4 if "beschaedigt" in r.values() else 0
 
 
@@ -132,9 +151,12 @@ def stufe_bibliothek() -> int:
 # Fail closed (first start guide, 2026-12-14): a run for a test instance must never fall back to the owner's places. The stages that write into
 # a place the table gives each instance its own (the graph folder, the library: sources, catalog, feature cache, home) need the instance and, for the
 # library, the instance's own paths in the environment (djk/ui/paths.ts katalogUmgebung). Kits and loops are core kinds that stay shared by design
-# (the core reads the one real kit folder); loops and the demo take the instance by argument.
+# (the core reads the one real kit folder); loops and the demo take the instance by argument. The loop set of the marschbefehl starter lies in
+# a folder the table gives each instance its own: the step that writes it and the one that looks for it need the instance too.
 _INSTANZ_PFLICHT = {
     "graphen": (),
+    "marschbefehl": (),
+    "loopset": (),
     "bibliothek": ("CYPHERDJ_KATALOG", "CYPHERDJ_BIBLIOTHEK_KONFIG", "CYPHERDJ_BIBLIOTHEK_CACHE", "CYPHERDJ_HEIM"),
 }
 
@@ -148,7 +170,8 @@ def fehlende_instanz_umwelt(stufe: str, instanz: str, env=None) -> list[str]:
     return fehlt + [n for n in _INSTANZ_PFLICHT[stufe] if not env.get(n)]
 
 
-UMGESETZT = {"graphen": stufe_graphen, "kits": stufe_kits, "loops": stufe_loops, "demo": stufe_demo, "bibliothek": stufe_bibliothek}
+UMGESETZT = {"graphen": stufe_graphen, "kits": stufe_kits, "loops": stufe_loops, "demo": stufe_demo, "marschbefehl": stufe_marschbefehl,
+             "loopset": stufe_loopset, "bibliothek": stufe_bibliothek}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -160,11 +183,17 @@ def main(argv: list[str] | None = None) -> int:
         from . import kernauswahl
         return kernauswahl.main(argv[1:])
     p = argparse.ArgumentParser(prog="djk-starter", description="Install the starter pack into the user's folders.")
-    p.add_argument("--nur", action="append", choices=STUFEN, metavar="|".join(STUFEN),
-                   help="only this step (repeatable); default: all")
+    p.add_argument("--nur", action="append", choices=STUFEN + ON_REQUEST, metavar="|".join(STUFEN + ON_REQUEST),
+                   help=f"only this step (repeatable); default: all but {', '.join(ON_REQUEST)}, which takes minutes")
     p.add_argument("--instanz", default="", choices=[""] + list("abcdefghi"), metavar="a..i",
                    help="instance letter (accepted for symmetry with djk-start; the starter folders are shared; loops follow the instance)")
+    p.add_argument("--pending", action="store_true", help=f"do nothing, print which of the steps on request ({', '.join(ON_REQUEST)}) is still to be done")
     a = p.parse_args(argv)
+    if a.pending:
+        from .marschbefehl import install
+        if not fehlende_instanz_umwelt("loopset", a.instanz) and install.loop_set_missing():
+            print("loopset")
+        return 0
     stufen = a.nur or list(STUFEN)
     rc = 0
     for s in stufen:
@@ -178,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
                   "(start it from the page of the instance, or set them as djk/ui/paths.ts katalogUmgebung does)", file=sys.stderr)
             rc = max(rc, 4)
             continue
-        rc = max(rc, schritt(a.instanz) if s in ("loops", "demo") else schritt())
+        rc = max(rc, schritt(a.instanz) if s in ("loops", "demo", "marschbefehl") else schritt())
     return rc
 
 

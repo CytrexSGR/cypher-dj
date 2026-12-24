@@ -1,9 +1,9 @@
-// Scene heads of the loop deck pop-up (gross.js): one head per row of the session grid with a start key, the colour, name and tempo of the scene,
+// Scene heads of the loop player pop-up (gross.js): one head per row of the session grid with a start key, the colour, name and tempo of the scene,
 // and the row actions + SCENE, CAPTURE, DUPLICATE and DELETE at the top. BARS and the follow action are part of the scene data (the model keeps them)
-// but the engine does not act on them yet (slice S5): the head builds those two fields only with the option `mitFolge`, so no dead control is offered. A scene is a row over every column of BOTH loop decks, so
+// but the engine does not act on them yet (slice S5): the head builds those two fields only with the option `mitFolge`, so no dead control is offered. A scene is a row over every track of the player, so
 // the heads read GET /session/stand (`szenen`, the columns) and write through POST /session/szene_aendern, _neu, _fangen, _doppeln, _loeschen; the start
 // key is POST /session/szene (all starts and stops of the row at ONE grid point of the session grid, plus the scene tempo ramp).
-// The deck number key of the row (`.ld-szene`, POST /loopdeck/szene) stays: it starts the row for this deck only, on the deck grid, without tempo.
+// The row number key (`.ld-szene`, POST /loopdeck/szene) stays: it starts the row of every track on the player grid, without the scene tempo.
 //
 // Live rule (owner, 2026-11): what plays is never taken away by accident. A scene start stops the tracks whose cell in that row is empty (that is
 // what a scene is), so the key says in its title and by a mark how many playing tracks it would stop; a start that would also stop a playing track
@@ -11,7 +11,7 @@
 // cell was deleted or replaced keeps playing (an orphan); the route stops it like any other playing track, so it counts here too.
 //
 // A pure view: `senden(pfad, daten)` posts and answers the parsed JSON or null (it shows a refusal's text itself), `melde(text, fehler)` shows a text,
-// `frage(text)` is the confirmation dialog (Promise<boolean>), `nachSchreiben()` reads the stand again, `beiDeckZeile(zeile)` is the deck number key.
+// `frage(text)` is the confirmation dialog (Promise<boolean>), `nachSchreiben()` reads the stand again, `beiDeckZeile(zeile)` is the row number key.
 import { el } from '../page_state.js';
 import { FARBEN, rasterText } from './model.js';
 
@@ -36,8 +36,8 @@ export function folgeDaten(w) {
   return w === '' ? null : w;
 }
 
-// every column of the session: the loop deck columns of the places and the parked decks (the route starts and stops both decks)
-export const alleSpalten = (stand) => [...(stand?.container ?? []).flatMap((c) => c.spalten ?? []), ...(stand?.geparkt ?? []).flat()];
+// every column of the session: the tracks of the player
+export const alleSpalten = (stand) => (stand?.container ?? []).flatMap((c) => c.spalten ?? []);
 const klingt = (s) => !!s?.lauf && Number.isInteger(s.lauf.zelle) && s.lauf.zelle > 0;   // a voice sounds, its cell may be gone (orphan)
 const spieltZelle = (s) => klingt(s) && !s.lauf.verwaist;                                   // it plays a cell that still exists
 const istHalten = (z) => !!z && typeof z === 'object' && z.halten === true;
@@ -105,7 +105,7 @@ export function baueSzenen(wurzel, opt = {}) {
   for (let i = 0; i < ZEILEN; i++) {
     const zeile = i + 1;
     const k = el('div', 'sn'); k.dataset.zeile = String(zeile);
-    const deck = taste('ld-szene tb tb-klein', String(zeile), `Launch row ${zeile} of the tracks of this deck on the deck grid (the scene tempo is not used)`); deck.dataset.zeile = String(zeile);
+    const deck = taste('ld-szene tb tb-klein', String(zeile), `Launch row ${zeile} of all tracks on the player grid (the scene tempo is not used)`); deck.dataset.zeile = String(zeile);
     const start = taste('sn-start tb tb-klein tb-play', '▶', `Start scene ${zeile}`);
     const farbe = taste('sn-farbe', '', 'Scene colour: click to choose'); farbe.setAttribute('aria-label', `Scene ${zeile} colour`);
     const name = el('input', 'sn-name'); name.setAttribute('type', 'text'); name.setAttribute('maxlength', String(NAME_MAX));
@@ -236,7 +236,7 @@ export function baueSzenen(wurzel, opt = {}) {
       setzeKlasse(z.start, 'tb-stop', w.stoppen > 0);    // the master STOP role marks a start that stops sounding tracks, PLAY is every other start
       setzeKlasse(z.start, 'tb-play', w.stoppen === 0);
       setzeKlasse(z.start, 'sn-laedt', w.laedtSpielt > 0);
-      const t = `Start scene ${nr} on the grid${gridText ? ` (${gridText})` : ''}: all columns of both loop decks`
+      const t = `Start scene ${nr} on the grid${gridText ? ` (${gridText})` : ''}: all tracks of the loop player`
         + (Number.isFinite(s.bpm) ? `, tempo ramp to ${s.bpm} BPM` : '')
         + (w.stoppen ? `; stops ${mehrzahl(w.stoppen, 'playing track', 'playing tracks')} (empty cell)` : '')
         + (w.laedtSpielt ? `; ${mehrzahl(w.laedtSpielt, 'cell', 'cells')} still loading on a playing track, wait` : '');

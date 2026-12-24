@@ -1,0 +1,4 @@
+# one-source fence, reasons of area fallback: <path> TAB <tag> TAB <reason>; one line per (path, tag) of a phase3: or not-a-count: line
+# in djk/tools/one_source/fallback.txt or sites/fallback.txt. A tripwire reason names the file of its tie. Written by a reader of every site.
+djk/fallback/src/nb_edges.h	phase3:output-stage	seit[4], fehl[4] and offen[4] are the reconnect state of the four output edges (master L and R, cue L and R) of the emergency path; the four positional output ports (fenced area 3).
+djk/fallback/src/fallback.c	phase3:output-stage	NAMEN[4], aus[4], o[4], hist[k], ziel[4][256] and the loops over k < 4 and n_ziele (cue ? 4 : 2) are the four JACK output ports of the emergency path (master L and R, cue L and R) with prefix plus L or R; it mirrors the output stage of the kern (fenced area 3) and may not grow (the file is under a line limit).

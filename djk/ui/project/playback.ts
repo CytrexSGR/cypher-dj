@@ -21,7 +21,7 @@ import { istSurgeCcZiel } from './surge_cc.ts';
 import { rolleFxAus, type FxRahmen } from './fx_ausrollen.ts';
 import { geraetFx as geraetFxRegister } from '../devices_parameter.ts';
 import { rastendeKnoepfe } from '../graphs.ts';   // default device mode of `uebersetze` (a caller cannot forget it)
-import { LOOP_MAX_FRAMES, MAX_RETURNS, MASCHINEN_ZELLEN, MZ_WIEDERGABE_MAX, zellFehler, loopDeckGruppe, platzVonGruppe, strudelGruppe, istHalten,
+import { LOOP_MAX_FRAMES, MAX_RETURNS, MASCHINEN_ZELLEN, MZ_WIEDERGABE_MAX, zellFehler, loopRueckgang, platzVonGruppe, strudelGruppe, istHalten,
   MOD_ANGRIFF_VORGABE, MOD_ABFALL_VORGABE, MOD_EMPFINDLICH_VORGABE } from './model.ts';
 import { skalaMaske } from '../public/harmonie.js';
 import { tempoKopf, type WTempoKarte } from './tempo_playback.ts';
@@ -29,9 +29,10 @@ import { beatsAusSek } from './tempo_rechnung.ts';
 import { rolleZeileAus, MaschinenFehler, type Strom } from './machine_ausrollen.ts';
 import { artenVon, graphenVon } from './machine_kind.ts';
 import { startKette, type StartLauf } from './machine_render.ts';
-import type { Gruppe, GliedGeraet, Modulator, AudioClip, Clip, Insert,
+import type { Gruppe, GliedGeraet, Modulator, AudioClip, Clip, Insert, Return,
   InsertTraeger, Lane, Ziel, Projekt, Punkt, Spur, Warp, Zelle } from './model.ts';
 import type { Stift } from '../steckfeld.ts';
+import type { PlaceNumber } from './model_types.ts';
 import { fxRahmen, fxLanen, eigeneLanen, midiSchluessel, noten, type SpurFx } from './playback_fx.ts';
 import { audioKopien, fuerAusgerollteNoten } from './playback_ausrollen.ts';
 export { fxRahmen, eigeneLanen, fxEreignisse, zaehleFx, fxKollisionen } from './playback_fx.ts';
@@ -131,7 +132,7 @@ export type WGlied = { id: string; ton: [number, number]; vel: [number, number];
 // A group leads into the master or into another group (nested groups); returns always into the master
 // Container core: a top group of a live project that sits in place N leads into the DJ output N = container A..D (deck/1, deck/2, pad/1, pad/2);
 // the core refuses it elsewhere
-export type WDjNr = 1 | 2 | 3 | 4;
+export type WDjNr = PlaceNumber;
 export interface WGruppe {
   nr: number; ausgang: { art: 'master' } | { art: 'gruppe'; nr: number } | { art: 'dj'; nr: WDjNr };
   chain?: WInsert[]; rack?: WRack; chain_auto?: WKettenLane[]; auto?: WAuto[]   // auto (only /3 and /4): the fader lane of the group, points as on a track
@@ -360,7 +361,8 @@ const ZELL_SLOT_MIN_FRAMES = 192;
 
 // The S1b keys of one cell (index 2.2). Everything the loader would refuse is left out with a note instead of reaching it: one bad cell would keep the
 // whole live snapshot from loading. The model refuses these cases already; what it cannot see are the decoded length and the deck's returns.
-function zellErweiterung(p: Projekt, platz: 1 | 2 | undefined, z: Zelle, nr: number, frames: number, beats: number, modus: 0 | 2,
+function zellErweiterung(
+  p: Projekt, rueckgang: (art: 'hall' | 'delay') => Return | undefined, z: Zelle, nr: number, frames: number, beats: number, modus: 0 | 2,
   hinweis: (t: string) => void): Partial<WZelle> {
   const aus: Partial<WZelle> = {};
   const wer = `cell ${z.id} (${nr})`;
@@ -405,7 +407,7 @@ function zellErweiterung(p: Projekt, platz: 1 | 2 | undefined, z: Zelle, nr: num
       else if (h.ziel === 'filter') ziel = { art: 'feld', feld: ARR_F_FILTER };
       else {
         const art = h.ziel === 'send.hall' ? 'hall' : 'delay';
-        const r = (p.returns ?? []).find((x) => platz !== undefined && x.loopdeck?.platz === platz && x.loopdeck.art === art);
+        const r = rueckgang(art);   // by id: the return the track sends into, else the first of the kind its group owns
         ziel = r ? { art: 'feld', feld: arrFSend(r.nr - 1) } : null;
         if (!r) { hinweis(`${wer}: ${h.ziel} envelope not written (the deck has no ${art === 'hall' ? 'HALL' : 'DELAY'} return)`); continue; }
       }
@@ -423,7 +425,7 @@ function zellErweiterung(p: Projekt, platz: 1 | 2 | undefined, z: Zelle, nr: num
 function deckZellen(p: Projekt, s: Spur, o: Required<Pick<UebersetzOptionen, 'frames'>> & UebersetzOptionen): WZelle[] | undefined {
   if (s.zellen === undefined) return undefined;
   const aus: WZelle[] = [];
-  const deck = s.ausgang ? (p.gruppen ?? []).find((g) => g.id === s.ausgang!.id)?.loopdeck : undefined;
+  const deck = s.ausgang ? (p.gruppen ?? []).find((g) => g.id === s.ausgang!.id) : undefined;
   s.zellen.forEach((z, i) => {
     if (!z || istHalten(z)) return;   // a halten slot is no cell (session view)
     const frames = o.frames!(z.sha256);
@@ -434,7 +436,7 @@ function deckZellen(p: Projekt, s: Spur, o: Required<Pick<UebersetzOptionen, 'fr
     const modus: 0 | 2 = z.art === 'loop' && z.keylock !== false ? 2 : 0;
     aus.push({ index: i + 1, sha256: z.sha256, datei: path.join(o.audioOrdner, `${z.sha256}.f32`), frames,
       beats, art: z.art, gain_db: z.gain_db, modus,
-      ...zellErweiterung(p, deck?.platz, z, i + 1, frames, beats, modus, (t) => o.hinweise?.push(t)) });
+      ...zellErweiterung(p, (art) => loopRueckgang(p, deck, s, art), z, i + 1, frames, beats, modus, (t) => o.hinweise?.push(t)) });
   });
   return aus;
 }
@@ -548,23 +550,24 @@ export function spitze(p: Projekt, id: string | undefined): string | undefined {
 }
 
 /** Container number 1..4 of a top group of a live project (the place that holds it); null = parked or not a live project */
-export function containerNr(p: Projekt, g: { id: string }): 1 | 2 | 3 | 4 | null {
+export function containerNr(p: Projekt, g: { id: string }): PlaceNumber | null {
   return p.live === true ? platzVonGruppe(p, g.id) : null;
 }
 
-/** What feeds each container of a live project (F5): 0 empty, 1 the player (a track place), 2 the module of the arrangement engine (every other place type).
- *  null = no places (a production project): nothing is sent. */
-export function containerQuellen(p: Projekt): [0 | 1 | 2, 0 | 1 | 2, 0 | 1 | 2, 0 | 1 | 2] | null {
+/** What feeds each container of a live project (F5): 0 empty, 1 the player (a track place), 3 an audio input (spec 2026-12-23), 2 the module of
+ *  the arrangement engine (every other place type). null = no places (a production project): nothing is sent. */
+type PerEntry<T, V> = { -readonly [K in keyof T]: V };
+/** One source kind per place of the console: 0 empty, 1 player, 2 module, 3 input. */
+export type ContainerQuellen = PerEntry<NonNullable<Projekt['plaetze']>, 0 | 1 | 2 | 3>;
+export function containerQuellen(p: Projekt): ContainerQuellen | null {
   if (p.live !== true || !p.plaetze) return null;
-  const art = (t: string): 0 | 1 | 2 => (t === 'leer' ? 0 : t === 'track' ? 1 : 2);
-  const [a, b, c, d] = p.plaetze;
-  return [art(a.typ), art(b.typ), art(c.typ), art(d.typ)];
+  const art = (t: string): 0 | 1 | 2 | 3 => (t === 'leer' ? 0 : t === 'track' ? 1 : t === 'input' ? 3 : 2);
+  return p.plaetze.map((x) => art(x.typ)) as ContainerQuellen;
 }
 
-// The top group that owns a return of a live project: its stored owner, else the deck or the strudel module it belongs to
+// The top group that owns a return of a live project: its stored owner (a loop player return always has one), else the strudel module
 export function returnEigner(p: Projekt, r: NonNullable<Projekt['returns']>[number]): string | undefined {
   if (r.gruppe !== undefined) return r.gruppe;
-  if (r.loopdeck) return loopDeckGruppe(p, r.loopdeck.platz)?.id;
   if (r.strudel) return strudelGruppe(p)?.id;
   return undefined;
 }

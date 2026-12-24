@@ -25,7 +25,9 @@
 
 #include "cypherdj/comp.h"
 #include "cypherdj/stream_comp.h"
+#include "cypherdj/filled.h"
 #include "cypherdj/pult_table.h"
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -51,13 +53,16 @@ struct CypherBk;
 
 namespace cdj {
 
-// Container core K9: the console is four containers and four buses. Channel order is the order of pult.json: containers A..D (deck/1, deck/2, pad/1, pad/2) are 0..3, bus/1..4 are 4..7.
-constexpr int MIX_QUELLEN = PULT_CONTAINER;        // containers A..D (0..3)
-constexpr int MIX_BUSSE = PULT_BUSSE;              // bus/1..4 (4..7)
-constexpr int MIX_KANAELE = MIX_QUELLEN + MIX_BUSSE;
+// Container core K9 / one source: the mixer order is the mix_index rule of djk/contract/pult.json: the places from index 0, then the busses
+// (pult_table.h: mix_index_of_place, mix_index_of_bus, place_of_mix_index, bus_of_mix_index). Today places A..D = 0..3, bus/1..4 = 4..7.
+static_assert(PULT_PLACES < 32, "recorder tap masks (setze_mitschnitt_abgriffe) are 32 bits wide");
+constexpr int MIX_QUELLEN = PULT_PLACES;                     // the places (mixer indices 0 .. MIX_QUELLEN - 1)
+constexpr int MIX_BUSSE = PULT_BUSSE;                        // the busses (mixer indices MIX_QUELLEN .. MIX_KANAELE - 1)
+constexpr int MIX_KANAELE = PULT_MIX_BUS_FIRST + PULT_BUSSE;
 // The hidden production strip (K3, D-K5) is no console channel: it sits behind the eight channels at index MIX_KANAELE and exists in the per-strip arrays only (MIX_ZUEGE).
 constexpr int MIX_ZUEGE = MIX_KANAELE + 1;
-static_assert(PULT_CONTAINER == 4 && PULT_BUSSE == 4, "the console is four containers and four buses");
+static_assert(PULT_MIX_PLACE_FIRST == 0 && PULT_MIX_BUS_FIRST == MIX_QUELLEN && PULT_MIX_MASTER == MIX_KANAELE,
+              "pult.json mix_index: the mixer arrays hold the places from index 0, then the busses; the hidden production strip takes MIX_KANAELE");
 constexpr int MIX_BK_SEND_ZEILE = MIX_KANAELE;       // S14: knob matrix row of fx/3 (fx/4 = +1), after the 8 mixer channels
 constexpr int MIX_BK_MASTER_ZEILE = MIX_KANAELE + 2;  // knob matrix row of the master insert graph (master/bk/1..64), after fx/3 and fx/4
 constexpr int MIX_BK_ZEILEN = MIX_KANAELE + 3;       // S14: rows of the knob matrix bk_wert_ (core.h): 8 channels + fx/3 + fx/4 + master
@@ -66,7 +71,10 @@ constexpr int HALL_RUHE_MAX = 1 << 20;             // Sättigung des Stillezähl
 constexpr float KLEBER_AUS_DB = 60.0f;                   // master/kleber = 0: Schwelle des Summen-Kompressors unerreichbar hoch
 constexpr int MIX_ZIEL_BLENDE = 480;               // §1.5 <k>/ziel: 10-ms-Blende bei 48 kHz
 // Container core K3 (F3): the stream distributors the sidechain duck acts on (the former erz/2 and erz/3 strips: bass and melody), 1-based.
-constexpr int DUCK_STROEME[2] = {2, 3};
+inline constexpr const int (&DUCK_STROEME)[PULT_HOST_STREAMS_N] = PULT_HOST_STREAMS;   // the duck acts on the instrument host streams of pult.json (bass and melody)
+constexpr int mix_send_of_stream_send(int s) noexcept { return member_of_path(PultEntity::send, PULT_STREAM_SEND_TARGET[s]) - 1; }   // mixer send index (0-based) of stream send s (pult.json streams.send_targets); compile time only
+inline constexpr std::array<int, PULT_STREAM_SENDS> MIX_SEND_OF_STREAM_SEND = [] { std::array<int, PULT_STREAM_SENDS> a{}; for (int s = 0; s < PULT_STREAM_SENDS; ++s) a[s] = mix_send_of_stream_send(s); return a; }();   // the same index as a table: run-time code (audio thread) indexes it, no string work per block
+constexpr int stream_send_of_mix_send(int send) noexcept { for (int s = 0; s < PULT_STREAM_SENDS; ++s) if (MIX_SEND_OF_STREAM_SEND[s] == send) return s; return -1; }
 
 // Was ein Regler des Stellwerks im Mixer bewirkt (die Zuweisungstabelle).
 enum class MixRolle : uint8_t {
@@ -221,11 +229,19 @@ class Mixer {
   // Ein Block, 1 <= n <= MIX_BLOCK. Schreibt Master und Cue (überschreibt die Ziele).
   void verarbeite(int n, float* master_l, float* master_r, float* cue_l, float* cue_r);
 
-  // Recorder tap (Mitschnitt, kanal-export): with k in 0..3 the container strip k is copied behind its fader and its inserts, in front of the crossfader and the route, each block
-  // (a sleeping strip copies exact zeros). -1 = off. Real-time safe: an int store; the buffers are members, nothing is allocated. Set before verarbeite().
-  void setze_mitschnitt_abgriff(int k) noexcept { mt_k_ = k >= 0 && k < MIX_QUELLEN ? k : -1; }
-  const float* mitschnitt_abgriff_l() const { return mt_l_; }
-  const float* mitschnitt_abgriff_r() const { return mt_r_; }
+  // Recorder taps (Mitschnitt, kanal-export; R-P1/R-P2): the recorders ask for container strips, each strip at up to two points: behind its fader and its inserts, in front of the
+  // crossfader and the route (hinter, what /pegel reads), and behind inserts, EQ, kill and filter but in front of the fader (vor). Bit k of a mask = strip k (0..MIX_QUELLEN-1). Each requested
+  // tap is copied once per block into its own buffer, however many recordings read it (a sleeping strip copies exact zeros). Real-time safe: two int stores; the buffers are members,
+  // nothing is allocated. Set before verarbeite(); 0 = off.
+  void setze_mitschnitt_abgriffe(uint32_t hinter, uint32_t vor) noexcept {
+    const uint32_t alle = (1u << MIX_QUELLEN) - 1u;
+    mt_hinter_ = hinter & alle;
+    mt_vor_ = vor & alle;
+  }
+  const float* mitschnitt_hinter_l(int k) const { return mt_hinter_l_[k]; }
+  const float* mitschnitt_hinter_r(int k) const { return mt_hinter_r_[k]; }
+  const float* mitschnitt_vor_l(int k) const { return mt_vor_l_[k]; }
+  const float* mitschnitt_vor_r(int k) const { return mt_vor_r_[k]; }
 
   const cypherdj::dsp::Kanalzug& kanalzug(int k) const { return *kz_[k]; }
   float wert(int regler) const;   // letzter Wert eines Mixer-Reglers (nicht Kanalzug): für Tests
@@ -350,7 +366,7 @@ class Mixer {
     float w = 0.0f;
     const float* vl = nullptr;
   };
-  static constexpr bool ist_bus(int k) noexcept { return k >= MIX_QUELLEN && k < MIX_KANAELE; }   // not the hidden production strip behind the buses
+  static constexpr bool ist_bus(int k) noexcept { return bus_of_mix_index(k) != 0; }   // a bus strip, not the hidden production strip behind the busses
   Wert* wert_von(int regler);
   void kanal(int k, int n);
   void fx_kette(int fzi, float* l, float* r, int n) noexcept;   // FX1 vor FX2 seriell auf [n] Samples, in place
@@ -366,7 +382,7 @@ class Mixer {
   Wert color_art_, color_param_;   // SOUND COLOR FX: je Block in jeden Kanalzug; color_art_ is the default of the strips
   Wert color_art_k_[MIX_ZUEGE];    // own colour type per strip (<k>/color/art), -1 = use color_art_; set to -1 by the constructor (table default)
   Duck duck_;
-  Wert fx_rueck_[4];                                     // fx/1..4/rueckweg (dB); effective: index 1 (hall), 2 and 3 (send graphs, S6)
+  Wert fx_rueck_[PULT_SENDS];                                     // fx/1..4/rueckweg (dB); effective: index 1 (hall), 2 and 3 (send graphs, S6)
   std::unique_ptr<Hall> hall_;                           // Cypher Hall: im Konstruktor angelegt, nie im Callback
   // Kompressor je Quellkanal (Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-11-effekt-sektion.md): zwischen verarbeite_vor und verarbeite_nach
   static constexpr int KOMP_FELDER = 8;                  // an, schwelle, ratio, attack, release, makeup, mix, sc
@@ -413,7 +429,7 @@ class Mixer {
   bool mb_lief_[MIX_BUSSE] = {};
   int mb_pos_[MIX_BUSSE] = {};
   bool mb_auto_ = true;   // see mb_ausgleich_automatisch
-  float mb_gt_[MIX_BUSSE] = {-1.0f, -1.0f, -1.0f, -1.0f}, mb_gh_[MIX_BUSSE] = {-1.0f, -1.0f, -1.0f, -1.0f};
+  std::array<float, MIX_BUSSE> mb_gt_ = filled<float, MIX_BUSSE>(-1.0f), mb_gh_ = filled<float, MIX_BUSSE>(-1.0f);
   float mb_tr_l_[MIX_BLOCK], mb_tr_r_[MIX_BLOCK];   // the dry copy during a crossfade
   void mb_block(int k, int n, bool an, float* l, float* r);
   void util_block(int k, int n, const cypherdj::dsp::UtilityParameter& p, bool neutral);
@@ -426,7 +442,7 @@ class Mixer {
   std::unique_ptr<cypherdj::dsp::KanalLimiter> lim_[MIX_BUSSE];
   bool lim_lief_[MIX_BUSSE] = {};
   int lim_pos_[MIX_BUSSE] = {}, lim_warm_[MIX_BUSSE] = {};
-  float lim_decke_[MIX_BUSSE] = {NAN, NAN, NAN, NAN}, lim_abkl_[MIX_BUSSE] = {NAN, NAN, NAN, NAN};   // last values handed to the object
+  std::array<float, MIX_BUSSE> lim_decke_ = filled<float, MIX_BUSSE>(NAN), lim_abkl_ = filled<float, MIX_BUSSE>(NAN);   // last values handed to the object
   std::atomic<float> lim_red_[MIX_BUSSE] = {};
   float lim_ein_l_[MIX_BLOCK] = {}, lim_ein_r_[MIX_BLOCK] = {};   // the undelayed bus signal (limiter input)
   float lim_aus_l_[MIX_BLOCK] = {}, lim_aus_r_[MIX_BLOCK] = {};   // limiter output during a crossfade
@@ -470,8 +486,9 @@ class Mixer {
   float rack_aus_l_[2][MIX_BLOCK] = {}, rack_aus_r_[2][MIX_BLOCK] = {};                      // ... and after it (one strip at a time)
   bool rack_da_[MIX_QUELLEN][2] = {};
   void rack_route(int k, int n) noexcept;
-  float mt_l_[MIX_BLOCK] = {}, mt_r_[MIX_BLOCK] = {};   // recorder tap of strip mt_k_ (setze_mitschnitt_abgriff)
-  int mt_k_ = -1;
+  float mt_hinter_l_[MIX_QUELLEN][MIX_BLOCK] = {}, mt_hinter_r_[MIX_QUELLEN][MIX_BLOCK] = {};   // recorder taps behind the fader (setze_mitschnitt_abgriffe)
+  float mt_vor_l_[MIX_QUELLEN][MIX_BLOCK] = {}, mt_vor_r_[MIX_QUELLEN][MIX_BLOCK] = {};         // recorder taps in front of the fader
+  uint32_t mt_hinter_ = 0, mt_vor_ = 0;
   float ein_l_[MIX_ZUEGE][MIX_BLOCK] = {};
   float ein_r_[MIX_ZUEGE][MIX_BLOCK] = {};
   float master_ein_l_[MIX_BLOCK] = {}, master_ein_r_[MIX_BLOCK] = {};
@@ -513,10 +530,10 @@ class Mixer {
   bool fx_zuw_[FX_EINHEITEN][FX_ZIELE] = {};
   bool fx_master_zuw_[FX_EINHEITEN] = {};
   int32_t fx_art_[FX_EINHEITEN] = {};
-  double fx_beats_[FX_EINHEITEN] = {1.0, 1.0};
+  std::array<double, FX_EINHEITEN> fx_beats_ = filled<double, FX_EINHEITEN>(1.0);
   float fx_wet_[FX_EINHEITEN] = {};
-  float fx_param1_[FX_EINHEITEN] = {0.5f, 0.5f};
-  double fx_param2_[FX_EINHEITEN] = {0.5, 0.5}, fx_param3_[FX_EINHEITEN] = {0.5, 0.5};   // reserviert, ungenutzt
+  std::array<float, FX_EINHEITEN> fx_param1_ = filled<float, FX_EINHEITEN>(0.5f);
+  std::array<double, FX_EINHEITEN> fx_param2_ = filled<double, FX_EINHEITEN>(0.5), fx_param3_ = filled<double, FX_EINHEITEN>(0.5);   // reserved, unused
   bool fx_an_[FX_EINHEITEN] = {};
   double fx_beat0_ = 0.0, fx_bps_ = 128.0 / 60.0 / 48000.0;
   CypherBk* bk_[MIX_GRAPH_KANAELE] = {};

@@ -64,5 +64,31 @@ int main() {
     platz = 100;
     PRUEF(cdj::midi_zyklus(plan, 161'000'000, tab, m, 256u, w) == cdj::AllAusPlan::GESENDET);
   }
+  {  // 4 a device port: the one-byte clock events and the notes in one stream, ascending, clock first on the same sample; past the cycle falls away
+    cdj::MidiAus m;
+    m.schreibe(100, 0x90, 60, 90);
+    m.schreibe(10, 0x80, 59, 0);
+    m.schreibe(300, 0x90, 64, 90);
+    cdj::ClockAus c;
+    c.schreibe(0, cdj::CLOCK_STOPP);
+    c.schreibe(100, cdj::CLOCK_START);
+    c.schreibe(100, cdj::CLOCK_TICK);
+    c.schreibe(200, cdj::CLOCK_TICK);
+    c.schreibe(256, cdj::CLOCK_TICK);
+    cdj::AllAusPlan plan;
+    struct Geschrieben {
+      uint32_t t;
+      int len;
+      uint8_t b0;
+    };
+    std::vector<Geschrieben> aus;
+    cdj::device_port_zyklus(plan, 1000, tab, m, c, 256u, [&](uint32_t t, const uint8_t* b, int len) {
+      aus.push_back({t, len, b[0]});
+      return true;
+    });
+    const Geschrieben soll[] = {{0, 1, cdj::CLOCK_STOPP}, {10, 3, 0x80}, {100, 1, cdj::CLOCK_START}, {100, 1, cdj::CLOCK_TICK}, {100, 3, 0x90}, {200, 1, cdj::CLOCK_TICK}};
+    PRUEF(aus.size() == 6);
+    for (std::size_t i = 0; i < 6 && i < aus.size(); ++i) PRUEF(aus[i].t == soll[i].t && aus[i].len == soll[i].len && aus[i].b0 == soll[i].b0);
+  }
   PRUEF_ENDE();
 }

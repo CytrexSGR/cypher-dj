@@ -7,9 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import * as P from '../paths.ts';
 
-const FEST = ['mediathek', 'analyse', 'bibliothek_konfig', 'surge_werk', 'plugin_index', 'umgebung', 'pruefen', 'quellen', 'referenzen', 'vorbereitung'];
+const FEST = ['mediathek', 'analyse', 'bibliothek_konfig', 'surge_werk', 'surge_clap', 'plugin_index', 'umgebung', 'pruefen', 'quellen', 'referenzen', 'vorbereitung', 'workshop'];
 // Kept on the real place on purpose (reason in the inventory): core kinds (the kern reads the one real folder, djk-start passes the env), read-only machine data.
-const BLEIBT_ECHT = new Set(['kits', 'loops', 'surge_werk', 'umgebung']);
+const BLEIBT_ECHT = new Set(['kits', 'loops', 'surge_werk', 'surge_clap', 'umgebung', 'workshop']);
 
 // Values of the live studio, computed with the code before the change (fresh HOME, no env). <H> = HOME, <R> = the repo.
 const BETRIEB_ARTEN = { projekte: '<H>/cypherdj/werke/projekte', module: '<H>/cypherdj/werke/module', sampler: '<H>/cypherdj/werke/sampler',
@@ -19,8 +19,10 @@ const BETRIEB_ARTEN = { projekte: '<H>/cypherdj/werke/projekte', module: '<H>/cy
   sammlungen: '<R>/bibliothek/sets', muster: '<R>/bibliothek/muster', journal: '<H>/cypherdj/journal', importe: '<H>/cypherdj/werke/importe', mitschnitte: '<H>/cypherdj/werke/mitschnitte', inhalt: '<H>/cypherdj/inhalt', cdj: '<H>/cypherdj/werke/cdj' };
 const BETRIEB_FEST = { mediathek: '<H>/.local/share/cypherdj/mediathek/mediathek.sqlite', analyse: '<H>/werkstatt/cypher-dj-analyse',
   bibliothek_konfig: '<H>/.config/cypherdj/bibliothek.json', surge_werk: '<H>/.local/share/cypherdj/surge-daten/usr/share/surge-xt/patches_factory',
+  surge_clap: '<H>/.local/share/cypherdj/surge-daten/usr/lib/clap/Surge XT.clap',
   plugin_index: '<H>/.local/state/cypherdj/plugins/index.json', umgebung: '<H>/.config/cypherdj/umgebung.env', pruefen: '<H>/cypherdj/pruefen',
-  quellen: '<H>/cypherdj/quellen.toml', referenzen: '<H>/cypherdj/werke/referenzen', vorbereitung: '<H>/cypherdj/werke/vorbereitung' };
+  quellen: '<H>/cypherdj/quellen.toml', referenzen: '<H>/cypherdj/werke/referenzen', vorbereitung: '<H>/cypherdj/werke/vorbereitung',
+  workshop: '<H>/.local/share/cypherdj/workshop' };
 
 function mitUmgebung(h, instanz, extra, f) {
   const alt = { ...process.env };

@@ -1,7 +1,7 @@
 // Channel behaviour, task T1: the pure model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { schrittTakt, rastere, wrap, vorzeichen, neuerStrom, umhuelle, istHuelle, versatzSchritte } from '../verhalten_model.ts';
+import { schrittTakt, rastere, wrap, vorzeichen, neuerStrom, umhuelle, istHuelle, versatzSchritte, couplingOfKnob, lockCoupling, rideKnob } from '../verhalten_model.ts';
 import { zufall } from '../schwarm_model.ts';
 
 const mk = (strom, rolle, phase = 0, eigensinn = 0.6) => ({ ...neuerStrom(strom), rolle, phase, eigensinn, ...rastere(phase, 0) });
@@ -85,6 +85,113 @@ test('streams outside aktiv keep their state, the anchor stays at 0', () => {
   assert.deepEqual(n.stroeme[0], z.stroeme[0]);
   assert.equal(n.takt, 1);
   assert.equal(z.takt, 0);
+});
+
+const FOLGER = [2, 3, 5, 6, 7, 9, 10];
+/**
+ * `anzahl` followers of one eigensinn on one anchor, set on a locked groove, the knob held at `u`: 32 bars to settle, 64 bars counted, 200 seeds.
+ * Both numbers are shares of the LOOPS, not means over voice-bars (a few lively loops hide many dead ones in a mean):
+ * `springt` = some voice moves to another 16th step, `raster` = every voice stays on step 0 through all counted bars.
+ */
+function schleifen(u, eigensinn, anzahl) {
+  let springt = 0, raster = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    let z = zustand(seed, u, [mk(1, 'anker'), ...FOLGER.slice(0, anzahl).map((s) => mk(s, 'folgt', 0, eigensinn))]);
+    for (let i = 0; i < 32; i++) z = schrittTakt(z, alle(z));
+    let sprung = false, neben = false;
+    for (let i = 0; i < 64; i++) {
+      const neu = schrittTakt(z, alle(z));
+      for (let j = 1; j < neu.stroeme.length; j++) {
+        if (neu.stroeme[j].stufe !== 0) neben = true;
+        if (neu.stroeme[j].stufe !== z.stroeme[j].stufe) sprung = true;
+      }
+      z = neu;
+    }
+    if (sprung) springt++;
+    if (!neben) raster++;
+  }
+  return { springt: springt / 200, raster: raster / 200 };
+}
+const EIGENSINN = [0.3, 0.6, 1], ANZAHL = [1, 2, 4, 7];
+
+test('knob 0.5: in most loops a voice still jumps, at every eigensinn with 1 to 7 followers', () => {
+  for (const e of EIGENSINN) for (const n of ANZAHL) {
+    const { springt } = schleifen(0.5, e, n);
+    assert.ok(springt > 0.5, `eigensinn ${e}, ${n} followers: a voice jumps in only ${springt} of the loops`);
+  }
+});
+
+// Two followers are left out: in the half of the loops where their seeds let them drift opposite ways they hold each other and lock earlier.
+test('knob 0.6: the typical loop is not on the grid yet, at every eigensinn with 1, 4 and 7 followers', () => {
+  for (const e of EIGENSINN) for (const n of [1, 4, 7]) {
+    const { raster } = schleifen(0.6, e, n);
+    assert.ok(raster < 0.5, `eigensinn ${e}, ${n} followers: ${raster} of the loops sit on the grid`);
+  }
+});
+
+test('knob 0.9 and 1 lock the typical loop: at least 9 in 10 loops stay on the grid, every one of them at 1', () => {
+  for (const e of [0, ...EIGENSINN]) for (const n of ANZAHL) {
+    const fest = schleifen(0.9, e, n);
+    assert.ok(fest.raster >= 0.9, `eigensinn ${e}, ${n} followers: only ${fest.raster} of the loops on the grid at 0.9`);
+    assert.deepEqual(schleifen(1, e, n), { springt: 0, raster: 1 }, `eigensinn ${e}, ${n} followers at 1`);
+  }
+});
+
+/**
+ * A ride of `takte` bars to 1, sent in the bar that starts `takte` bars before the drop: the page server computes a step in the bar before its
+ * boundary, so step 1 sounds two bars later and the drop is ride step `takte - 1`. Returns the share of 200 loops, scattered over the beat and then
+ * 16 bars at `von`, in which some voice is still off the grid at the drop.
+ */
+function nebenAmDrop(takte, von, eigensinn, anzahl) {
+  let neben = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const r = zufall(seed, 7, 'start');
+    let z = zustand(seed, von, [mk(1, 'anker'), ...FOLGER.slice(0, anzahl).map((s) => mk(s, 'folgt', r() - 0.5, eigensinn))]);
+    for (let i = 0; i < 16; i++) z = schrittTakt(z, alle(z));
+    for (let done = 1; done < takte; done++) z = schrittTakt({ ...z, kopplung: rideKnob(von, 1, takte, done) }, alle(z));
+    if (z.stroeme.some((s) => s.stufe !== 0)) neben++;
+  }
+  return neben / 200;
+}
+
+test('a lock-in ride of 16 bars (the page default) or 32 has at most 1 in 10 loops off the grid at the drop', () => {
+  for (const takte of [16, 32]) for (const von of [0, 0.4]) for (const e of EIGENSINN) for (const n of ANZAHL) {
+    const neben = nebenAmDrop(takte, von, e, n);
+    assert.ok(neben <= 0.1, `ride ${takte} from ${von}, eigensinn ${e}, ${n} followers: ${neben} of the loops off the grid at the drop`);
+  }
+});
+
+test('ride shape: a ride into the lock (target 0.9 or more) arrives after half its bars and holds, every other ride is linear', () => {
+  const lauf = (von, ziel, takte) => Array.from({ length: takte }, (_, i) => Math.round(rideKnob(von, ziel, takte, i + 1) * 1000) / 1000);
+  assert.deepEqual(lauf(0, 1, 8), [0.25, 0.5, 0.75, 1, 1, 1, 1, 1]);
+  assert.deepEqual(lauf(0.3, 0.9, 4), [0.6, 0.9, 0.9, 0.9]);
+  assert.deepEqual(lauf(0, 1, 5), [0.333, 0.667, 1, 1, 1]);
+  assert.deepEqual(lauf(0, 1, 1), [1]);
+  assert.deepEqual(lauf(1, 0, 4), [0.75, 0.5, 0.25, 0]);
+  assert.deepEqual(lauf(0, 0.8, 4), [0.2, 0.4, 0.6, 0.8]);
+  assert.deepEqual(lauf(1, 0.9, 2), [0.95, 0.9], 'turning down is linear whatever the target');
+});
+
+test('knob to coupling, every eigensinn:0 stays 0, 1 stays 1, strictly rising, no jump, 0.9 of the travel reaches the lock coupling', () => {
+  let davor = null;
+  for (let q = 0; q <= 100; q++) {
+    const e = q / 100;
+    assert.equal(couplingOfKnob(0, e), 0);
+    assert.equal(couplingOfKnob(1, e), 1);
+    const lock = lockCoupling(e);
+    assert.ok(lock > 0.05 && lock < 0.95, `the travel degenerates at eigensinn ${e}: lock ${lock}`);
+    assert.ok(davor === null || (lock > davor && lock - davor < 0.02), `lock does not rise smoothly at eigensinn ${e}`);
+    davor = lock;
+    assert.ok(Math.abs(couplingOfKnob(0.9, e) - lock) < 1e-12);
+    assert.ok(Math.abs(couplingOfKnob(0.45, e) - lock / 2) < 1e-12);
+    let vorher = 0;
+    for (let i = 1; i <= 1000; i++) {
+      const k = couplingOfKnob(i / 1000, e);
+      assert.ok(k > vorher, `not rising at ${i / 1000}, eigensinn ${e}`);
+      assert.ok(k - vorher < 0.01, `jump of ${k - vorher} at ${i / 1000}, eigensinn ${e}`);   // slope of the last tenth at most (1 - lock) / 0.1
+      vorher = k;
+    }
+  }
 });
 
 test('umhuelle and istHuelle', () => {

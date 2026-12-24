@@ -8,9 +8,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "cypherdj/pult_zahlen.h"
+
 #define CDJ_RING_VERSION 1u
 #define CDJ_RING_RATE 48000u
-#define CDJ_RING_KANAELE 4u
+#define CDJ_RING_KANAELE CDJ_PULT_RING_CHANNELS
 #define CDJ_RING_CAP 65536u
 #define CDJ_RING_KOPF 64u
 #define CDJ_RING_BYTES ((size_t)CDJ_RING_KOPF + (size_t)CDJ_RING_CAP * CDJ_RING_KANAELE * sizeof(float))

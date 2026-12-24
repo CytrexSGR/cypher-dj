@@ -1,7 +1,8 @@
 // Plan live-module task 11 (decision 19): key distance of a module to the deck on the master, adapting (MIDI notes and stem clips), idempotent.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { baueModul, baueNeuePfade, modulAmPlatz, tonartAbstand, tonartWurzel, passeModulAn } from '../project/live.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { ModulTonart } from '../areas/live/key.ts';
@@ -11,7 +12,7 @@ const HASH = 'c'.repeat(64), D = (n) => ({ sha256: n.repeat(64), pfad: `/x/${n}.
 const herkunft = (extra = {}) => ({ quelle_sha256: HASH, titel: 'Song', kuenstler: 'Art', fassung: '1', basis_bpm: 120, von_beat: 4, laenge_beats: 16, bpm: 120,
   tonart: '8A', datum: '2026-11-12', ...extra });
 const LOOP = { ...D('e'), beats: 16, frames: 16 * 24000 };
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }]; return p; };
+const live = () => livePlayer();
 const vier = () => ({ drums: D('1'), bass: D('2'), other: D('3'), vocals: D('4') });
 const valide = (p) => assert.ok('projekt' in pruefeProjekt(JSON.parse(JSON.stringify(p))), JSON.stringify(pruefeProjekt(JSON.parse(JSON.stringify(p)))));
 // a module with stems plus a MIDI track in its tree (task 8 brings MIDI clips; every MIDI clip of the tree is moved)
@@ -141,7 +142,8 @@ test('POST /modul/tonart refusals: no deck, unknown key, empty slot, no live pro
   assert.deepEqual(await f({ slot: 'A' }), { code: 409, fehler: 'tonart_unbekannt' });
   q.m = { deck: 1, tonart: '5A' };
   assert.deepEqual(await f({ slot: 'B' }), { code: 409, fehler: 'slot_leer' });
-  assert.deepEqual(await f({ slot: 'E' }), { code: 400, fehler: 'argument_ungueltig' });
+  assert.deepEqual(await f({ slot: 'E' }), { code: 409, fehler: 'slot_leer' });
+  assert.deepEqual(await f({ slot: 'I' }), { code: 400, fehler: 'argument_ungueltig' });
   assert.deepEqual(await f({ slot: 'C' }), { code: 409, fehler: 'slot_leer' });   // C is place 3 now
   assert.deepEqual(await f({ slot: 'A', x: 1 }), { code: 400, fehler: 'argument_unbekannt' });
   assert.equal(toene(z.projekt()).length, 0);

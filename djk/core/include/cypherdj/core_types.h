@@ -7,6 +7,7 @@
 #include "cypherdj/arr_inserts.h"
 #include "cypherdj/generator.h"
 #include "cypherdj/mixer.h"
+#include "cypherdj/pult_table.h"
 #include "cypherdj/spsc_ring.h"
 
 namespace cdj {
@@ -53,10 +54,18 @@ struct Befehl {
     ARR_ZELLE_START = 61,  // loop deck K6 (§4.11 /k/arr/zelle_start): pfad = track id text (hashed with arr_id in the kern), nr = zelle (1..8 on a loop deck track, 1..16 on a machine track), ab_beat = core beat of the effect, wert_beats = versatz_beats (position inside the cell at ab_beat), id, quelle; Arrangement::launch_start (callback thread), plain values, no pointer, no allocation
     ARR_ZELLE_STOPP = 62,  // loop deck K6 (§4.11 /k/arr/zelle_stopp): pfad = track id text, ab_beat = core beat at which the track falls silent, id, quelle; Arrangement::launch_stopp
     CONTAINER_QUELLE = 63, // container core K1 (the former place-channel command, value kept): the input selection of a container (/k/container/quelle); K8 fills it, nothing handles it before
+    CONTAINER_INPUT = 80,  // audio inputs (§4.10 /k/container/input): nr = container, an = input pair (0 none), versatz_f = recording offset in samples, fassung = delay (0); applied at once in the cycle, no pointer
+    // external instruments (§4.14, spec 2026-12-23 I5): nr = device port (pult.json streams.device_ports), applied at once in the cycle, no pointer
+    EXT_CLOCK = 81,        // /k/ext/clock: an = MIDI clock on the cable
+    EXT_RUN = 82,          // /k/ext/run: an = 1 Start on the next bar one, 0 Stop
+    EXT_LEAD = 83,         // /k/ext/lead: versatz_f = samples that clock and Start leave early
+    EXT_PROBE = 84,        // /k/ext/probe (ALIGN): deck = input pair, form = 0 Start / 1 note, fassung = MIDI channel, politik = note; answered by Ereignis::EXT_PROBE
     TAKTART = 64,          // time signature phase 2 (§4.2 /k/taktart): nr = beats per bar (2..12), id, quelle; applied at once in the cycle (takt_beats_), answered 1 and 3, no pointer, no allocation
     ARR_GERAET_WERT = 65,  // groove machines K4 (§4.11 /k/arr/geraet_wert): pfad = machine track id text, nr = device parameter (rb338 index 0..6, bk knob 0..63), wert = 0..1; Arrangement::geraet_wert_live (callback thread), applied at the start of the next block as the base value of the sink; no pointer, no allocation
     HAND_STELLUNG = 66,    // lc3 value feedback (§4.3 /k/hand/stellung): pfad = regulator path, wert = physical position 0..1 of its control now; queued as a Griff of art stellung (position only), no pointer, no allocation, no quittung on success
     TEMPO_KARTE = 67,      // tempo map task 3 (§4.11 /k/arr/tempo_karte): an = 1 the playback's tempo map plays again (armed from the current project beat), an = 0 it is off; receipts 1 and 2 at once, no pointer
+    ARR_GERAET_WERT_START = 78,  // §4.11 /k/arr/geraet_wert_start: ARR_GERAET_WERT for the start of the track that waits at ab_beat; Arrangement::geraet_wert_start (callback thread)
+    ARR_ZELLE_VERWERFEN = 79,  // §4.11 /k/arr/zelle_verwerfen: pfad = machine track id text, ab_beat = the beat of the waiting launch to take back; Arrangement::launch_verwerfen (callback thread)
     ARR_NOTE = 58,         // sampler plan A1 task 7 (§4.11 /k/arr/note): nr = spur (1..128), politik = ton (0..127), fassung = vel (0..127, 0 = off); plays one note on a project track through Arrangement::live_note (callback thread, stamp = cycle start), no pointer, no allocation
     // rollslip task 0 (scaffold, no behaviour yet): roll and slip on a deck, pad shots, suggestion channel, crate list, plugin latency
     DECK_ROLL = 68,        // /k/deck/roll: deck, nr = art, wert_beats = laenge_beats (0 = release), politik, raster_beats, plan fields like DECK_LOOP
@@ -67,6 +76,8 @@ struct Befehl {
     LATENZ = 73,           // /k/latenz: pfad = target, nr = stream (-n for fx/<n>), versatz_f = samples
     LIVE_KLICK = 74,       // live capture K1 (§4.7 /k/live/klick): an = 0/1, ab_beat = the core beat, nr = takte (0 = continuous click, above 0 = the count-in); the net thread checked the ranges
     ERZ_PAD = 76,          // Rack W2-C (§4.8 /erz/pad): nr = strom (1..16), politik = note (0..255), wert = velocity (0..1); Erzeuger::pad (callback thread), plain values, no pointer, no allocation, no receipt (the message is not a bundle member)
+    MITSCHNITT_ENDE = 77,  // R-P3 (§4.9 /k/loop/rec_ende): pfad = name of the open recording; ends it on the next bar line (MitschnittAufnahme::ende), answered by a receipt
+    SCOPE_TAP = 85,        // live tap (§4.13 /k/scope/tap): nr = slot, deck = kind, fassung = nr, politik = point, form = art (stage kind); applied at once, receipts 1 and 3
     LIVE_PADS = 75,        // live capture K2 (§4.7 /k/live/pads): deck = port (1..8), fassung = kanal (1..16), nr = number of triples (0..16, 0 clears the map), liste = the triples as raw bytes ton, spur, ton_ziel; checked in the net thread, again in the kern
   };
   int32_t art;
@@ -170,7 +181,10 @@ struct Ereignis {
     INS_GR = 43,                    // 1.10 S4a (/e/ins_gr): pfad = ins/komp/<n> or ins/lim/<n> (T8: the pooled limiter stages), wert = gain reduction of the pooled stage in dB (>= 0), 20 Hz with the levels, only stages that ran in the last block; netz_loop sends it as /e/ins_gr ,sf (§5.5f)
     KISTE_LADEN = 67,               // rollslip task 0 (scaffold): the crate's load request (task 19), reported to the net thread
     SCHUSS_FREI = 68,               // rollslip task 0 (scaffold): a shot buffer or a KisteListe goes back to the net thread (zeiger), task 16 and 19
+    EXT = 70,                       // §5.15 /e/ext: deck = device port, status = clock on, fassung = run state (0 stopped, 1 waiting, 2 running), teil = lead; on every change
+    EXT_PROBE = 71,                 // §5.15 /e/ext/probe: id, deck = device port, status = samples from the event sent to the first sound (-1 none), nframes = block size
     PAD = 69,                       // live capture K2 (§5.8 /e/pad): deck = quelle (1..8), fassung = kanal, teil = ton, status = vel (0 = off), alt = spur, neu = ton_ziel, sample = cycle start + JACK offset, beat = clock beat there
+    GRAPH_LATE = 72,                // §5.5h /e/graph_late: deck = stream (1..16), status = silent blocks of its graph since the last report (not computed in time); 20 Hz, only when there were any
   };
   int32_t art;
   int32_t status;   // QUITTUNG: §5.1; KI: gestoppt 0/1
@@ -248,8 +262,8 @@ using Ereignisring = SpscRing<Ereignis, 8192>;
 // Live capture K2 (§4.7 /k/live/pads): the one check of a pad map, used by the net thread and again by the kern. liste holds n triples of raw bytes (ton, spur, ton_ziel).
 constexpr int PAD_KARTE_MAX = 16;
 // Rack W3-C: the spur of a pad map entry is a track 1..128, or PAD_SPUR_STROM + stream (129..144) for the kit of stream 1..16; a stream target takes a pad note 0..255 as ton_ziel.
-constexpr int PAD_SPUR_STROM = 128;
-constexpr int PAD_STROM_MAX = 16;
+constexpr int PAD_SPUR_STROM = PULT_ARR_TRACKS;
+constexpr int PAD_STROM_MAX = PULT_STREAMS;
 
 inline bool pad_karte_gueltig(int port, int kanal, int n, const char* liste) noexcept {
   if (port < 1 || port > 8 || kanal < 1 || kanal > 16 || n < 0 || n > PAD_KARTE_MAX) return false;

@@ -93,3 +93,9 @@ test('value text and normalisation', () => {
   assert.equal(formatWert(reglerInfo('erz/3/color/art'), -1), 'Follow');
   assert.equal(formatWert(f, NaN), '');
 });
+
+test('the key source and the analyser channel take their top from the pult table', async () => {
+  const { pultPlaceNumbers, pultMixMaster } = await import('../public/pult.js');
+  assert.deepEqual(['min', 'max'].map((k) => reglerInfo('deck/1/komp/sc', ctx)[k]), [0, pultPlaceNumbers.length]);
+  assert.deepEqual(['min', 'max'].map((k) => reglerInfo('spektrum/kanal', ctx)[k]), [0, pultMixMaster + 1]);
+});

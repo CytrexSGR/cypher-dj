@@ -20,28 +20,23 @@ const funktion = (name) => {   // body of a top-level function of app.js, up to 
 
 test('the page builds a section for every deck of DECKS (1 to 4) and a channel strip for decks 1 and 2 only', () => {
   assert.deepEqual(DECKS, [1, 2, 3, 4]);
-  for (const n of DECKS) {
-    assert.match(html, new RegExp(`<section class="deck" data-deck="${n}"`), `section ${n}`);
-    if (n <= 2) assert.match(html, new RegExp(`<div class="zug" data-deck="${n}"`), `strip ${n}`);
-    else assert.doesNotMatch(html, new RegExp(`class="zug" data-deck="${n}"`), `no strip ${n}: the main mixer has four channels (A, B, L1, L2)`);
-  }
+  // U2: index.html holds none of them, page_build.js makes one section per player of the pult table and a strip per place (data-deck only on deck places)
+  assert.doesNotMatch(html, /<section class="deck"/);
+  assert.doesNotMatch(html, /class="zug" data-/);
+  const bau = lies('page_build.js');
+  assert.match(bau, /for \(const n of pultPlayerNumbers\)/);
+  assert.match(bau, /pultPlaceKinds\[platz - 1\] === 'deck'\) z\.dataset\.deck/);
   assert.match(funktion('baueDecks'), /for \(const n of DECKS\)/);
   assert.match(funktion('baueDecks'), /\.deck\[data-deck="\$\{n\}"\]/);
   assert.match(funktion('baueDecks'), /for \(const c of CONTAINER\) baueZug\(\$\(`\.zug\[data-kanalzug="\$\{c\.pfad\}"\]`\), c\.pfad\)/, 'the strips are the container strips');
 });
 
-test('decks 3 and 4 are hidden in the old layout, decks 1 and 2 are not; the hidden rule beats the layout rules', () => {
-  for (const n of [3, 4]) {
-    assert.match(html, new RegExp(`<section class="deck" data-deck="${n}"[^>]*\\bhidden>`), `section ${n} hidden`);
-  }
-  for (const n of [1, 2]) {
-    assert.doesNotMatch(html, new RegExp(`<section class="deck" data-deck="${n}"[^>]*\\bhidden>`), `section ${n} shown`);
-    assert.doesNotMatch(html, new RegExp(`<div class="zug" data-deck="${n}"[^>]*\\bhidden>`), `strip ${n} shown`);
-  }
+test('the built deck sections start hidden until a place shows them; the hidden rule beats the layout rules', () => {
+  assert.match(lies('page_build.js'), /'data-platz-body': 'track', hidden: true/);   // ordneKnoten (slots_view.js) shows the ones a Track place holds
   assert.match(css, /\.deck\[hidden\], \.zug\[hidden\] \{ display: none !important; \}/);
-  // decks 3 and 4 have no channel strip anywhere on the page (Andreas 2026-11-15); #mischer-unten keeps the strips of containers C and D
+  // decks 3 and 4 have no channel strip anywhere on the page (Andreas 2026-11-15); #mischer-unten keeps the middle column, the strips of the pad places are built into it
   assert.doesNotMatch(html, /class="zug" data-deck="[34]"/);
-  assert.match(html, /id="mischer-unten"[\s\S]*?data-kanalzug="pad\/1"/);
+  assert.match(html, /id="mischer-unten"[\s\S]*?id="fxmitte"/);
 });
 
 test('nothing in app.js compares a deck number against 2, and DECK3 is not a special case any more', () => {
@@ -79,7 +74,7 @@ test('the export button state is computed per deck, for every button of that dec
 test('the draw loop skips hidden deck sections; the library offers LOAD for all four decks', () => {
   assert.match(app, /if \(a\.sektion\.hidden\) continue;/);
   assert.match(app, /sektion: d, lauf: new Laufansicht/);
-  assert.match(app, /const LADE_DECKS = \[1, 2, 3, 4\];/);
+  assert.match(app, /const LADE_DECKS = \[\.\.\.pultPlayerNumbers\];/);   // pultPlayerNumbers is [1, 2, 3, 4]: one_source_page_tables.test.mjs pins the value
 });
 
 test('an empty deck names how to open the library (newcomer test 2026-11-20: the hint led nowhere)', () => {
@@ -190,6 +185,22 @@ test('status 4 shows ROLL on the deck, lights the roll row and is not a running 
   sz.zustand.decks[1] = { status: 2, beats_bis_ende: 40 };
   zeigeDeck(1);
   assert.ok(!d.querySelector('[data-status]').classList.contains('roll'));
+});
+
+test('the bar counter counts the started last bar: position and total never contradict each other', async () => {
+  const { sz } = await rollSeite();
+  const { zeigeDeck } = await import('../public/deck_view.js');
+  sz.zustand.bestand = [{ material_id: 'm1', basis_bpm: 128, fassung: 'r1', titel: 'T', quelle_bpm: 128, dauer_s: 180, beats: 383, erste_eins_quell_beat: 0 }];
+  sz.deckAnsicht[1].id = 'm1|128|r1';   // its wave is loaded: this page has no canvas to draw one on
+  const d = document.querySelector('.deck[data-deck="1"]');
+  for (const k of ['titel', 'meta', 'bar', 'von', 'rest']) { const e = document.createElement('span'); e.setAttribute(`data-${k}`, ''); d.append(e); }
+  const at = (quell_beat) => {
+    sz.zustand.decks[1] = { status: 2, material_id: 'm1', basis_bpm: 128, fassung: 'r1', quell_beat, beats_bis_ende: 383 - quell_beat };
+    zeigeDeck(1);
+    return [d.querySelector('[data-bar]').textContent, d.querySelector('[data-von]').textContent];
+  };
+  assert.deepEqual(at(382), ['96.3', '/ 96']);
+  assert.deepEqual(at(384.5), ['96.3', '/ 96'], 'past the end the counter stays on the last beat');
 });
 
 // ---------- crate selection line (rollslip task 20) ----------

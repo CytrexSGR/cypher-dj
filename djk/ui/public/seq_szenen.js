@@ -8,6 +8,7 @@
 //   button#szene-sichern (.an while the next click saves, text SAVE TO… then), span.szenen-hinweis; the section has .sichern while SAVE is armed.
 //   The nodes are built once and only updated afterwards, so the focus stays where it is.
 import { $, el, melde, postJson } from './page_state.js';
+import { zaehlText } from './format_text.js';
 
 const SLOTS = 8;
 const leereListe = () => Array.from({ length: SLOTS }, () => null);
@@ -30,7 +31,7 @@ export function szenenHinweis(stand, sichern) {
   const w = stand.wartet?.slot;
   if (Number.isInteger(w) && liste[w]) return `scene ${w + 1} switches on the next bar`;
   const a = stand.aktiv;
-  if (Number.isInteger(a) && liste[a]) return `scene ${a + 1} is what plays now: ${liste[a].an} patterns on, ${liste[a].aus} muted`;
+  if (Number.isInteger(a) && liste[a]) return `scene ${a + 1} is what plays now: ${zaehlText(liste[a].an, 'pattern')} on, ${liste[a].aus} muted`;
   return 'click a number to switch to that scene on the next bar';
 }
 // Pure: the row shows while the live project holds at least one SEQ deck (a group with a seq field).
@@ -47,7 +48,7 @@ function zeichne() {
     if (!b) continue;
     b.className = `tb ${klasse}${klasse.includes('aktiv') ? ' an' : ''}${klasse.includes('wartet') ? ' wartend' : ''}`;   // the master key states: aktiv = an, wartet = wartend
     const s = stand?.szenen?.[slot];
-    b.title = s ? `Scene ${slot + 1}: ${s.an} patterns on, ${s.aus} muted. Click switches to it on the next bar` : `Scene ${slot + 1} is empty. SAVE, then ${slot + 1} stores the current M buttons here`;
+    b.title = s ? `Scene ${slot + 1}: ${zaehlText(s.an, 'pattern')} on, ${s.aus} muted. Click switches to it on the next bar` : `Scene ${slot + 1} is empty. SAVE, then ${slot + 1} stores the current M buttons here`;
     b.setAttribute('aria-pressed', String(klasse.includes('aktiv')));
     const x = w.querySelectorAll('[aria-label="clear scene"]')[slot];
     if (x) x.hidden = !s;
@@ -57,6 +58,7 @@ function zeichne() {
   w.classList.toggle('sichern', sichern);
   const h = $('.szenen-hinweis', w);
   if (h) h.textContent = szenenHinweis(stand, sichern);
+  w.title = szenenHinweis(stand, sichern);
 }
 
 // One read at a time. A call during a running read is not dropped: it sets a flag and the running read is followed by exactly one more, so the state

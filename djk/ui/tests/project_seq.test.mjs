@@ -1,62 +1,35 @@
-// SEQ deck v2, task 1: the deck marker on a live group (Gruppe.seq = {schema: 2, platz}), the view descriptor of a clip (MidiClip.seq),
-// the reader conversion of a v1 document and the helpers seqGruppe and seqFolgen.
+// SEQ deck v2, task 1: the deck marker on a live group (Gruppe.seq = {schema: 2}), the view descriptor of a clip (MidiClip.seq) and the helpers
+// seqGruppe and seqFolgen.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
-import { Projekte } from '../project/storage.ts';
-import { seqPruefung, seqSichtPruefung, seqGruppe, seqFolgen, seqV1Wandeln } from '../project/seq.ts';
-import { tmpOrdner } from './support/project.mjs';
+import { seqPruefung, seqSichtPruefung, seqGruppe, seqFolgen } from '../project/seq.ts';
+import { livePlayer } from './support/project.mjs';
 
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const LEER = () => [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
 const BK = { art: 'intern', name: 'bk', graph: 'drums-909', parameter: {} };
-
-// the v1 document, as project/seq.ts of commit 6bd45190 defined it: two voices, six lanes in the first pattern, 16 slots
-const schritte = (an = []) => Array.from({ length: 16 }, (_, i) => (an.includes(i) ? { an: true, vel: 110 } : { an: false }));
-const zeileV1 = (id, stimme, ton, an) => ({ id, stimme, name: id.toUpperCase(), ton, laenge: 16, teiler: 0.25, schritte: schritte(an) });
-const dokumentV1 = (platz, s1, s2) => ({
-  schema: 1, platz, aktiv: 0, saat: platz, swing: 0.1,
-  stimmen: [{ id: 's1', spur_id: s1, art: 'trommel', name: 'Drums' }, { id: 's2', spur_id: s2, art: 'ton', name: 'Bass' }],
-  folgen: [{ zeilen: [zeileV1('kick', 's1', 36, [0, 4, 8, 12]), zeileV1('snare', 's1', 38, [4, 12]), zeileV1('clap', 's1', 39, []),
-    zeileV1('chh', 's1', 42, [2, 6, 10, 14]), zeileV1('ohh', 's1', 46, [7]), { ...zeileV1('bass', 's2', 36, [0, 8]), stumm: true }] },
-  ...Array.from({ length: 15 }, () => null)],
-});
-// a live project with a v1 deck: two voice tracks with explicit-note clips of 64 beats (what v1 wrote), grouped under one top group
-const projektV1 = (platz = 2) => {
-  let p = neuesProjekt('v1'); p.live = true; p.plaetze = LEER();
-  for (const name of ['Drums', 'Bass']) {
-    p = lauf(p, { befehl: 'spur_neu', art: 'instrument', name, geraet: BK });
-    p = lauf(p, { befehl: 'clip_neu', spur_id: p.spuren.at(-1).id, art: 'midi', start_beat: 0, laenge_beats: 64, name: 'SEQ',
-      noten: [0, 4, 8, 12].map((b) => ({ beat: b, laenge: 0.125, ton: 36, vel: 110 })) });
-  }
-  p = lauf(p, { befehl: 'gruppenspur_neu', name: `SEQ ${platz}`, mitglieder: [p.spuren[0].id, p.spuren[1].id] });
-  const roh = kopie(p);
-  roh.format = 'cypherdj-projekt/2'; delete roh.plaetze;   // a stored /2 file: no places yet
-  roh.gruppen[0].seq = dokumentV1(platz, p.spuren[0].id, p.spuren[1].id);
-  return roh;
-};
 const fehlerVon = (p) => { const u = pruefeProjekt(kopie(p)); return 'fehler' in u ? u.fehler : null; };
 
-// a live project with one deck group and the tracks given (default: none)
+// a live project with one deck group (the last group) and the tracks given (default: none)
 const deck = (platz = 1) => {
-  let p = neuesProjekt('seq'); p.live = true; p.plaetze = LEER();
+  let p = livePlayer(LEER(), 'seq');
   p = lauf(p, { befehl: 'gruppenspur_neu', name: `SEQ ${platz}` });
-  p.gruppen[0].seq = { schema: 2 };
-  p.plaetze[platz - 1] = { typ: 'seq', gruppe: p.gruppen[0].id };
+  p.gruppen.at(-1).seq = { schema: 2 };
+  p.plaetze[platz - 1] = { typ: 'seq', gruppe: p.gruppen.at(-1).id };
   return p;
 };
+const V1 = { schema: 1, platz: 1, aktiv: 0, saat: 1, swing: 0.1, stimmen: [], folgen: Array.from({ length: 16 }, () => null) };
 
 test('schema 2 deck marker passes seqPruefung and the project check on a top group of a live project', () => {
   assert.equal(seqPruefung({ schema: 2 }), null);
   assert.equal(seqPruefung({ schema: 2, lpb: 4, ticks: 12 }), null);
   const u = pruefeProjekt(kopie(deck(3)));
   assert.ok('projekt' in u, JSON.stringify(u));
-  assert.deepEqual(u.projekt.gruppen[0].seq, { schema: 2 });
-  assert.equal(seqGruppe(u.projekt, 3)?.id, u.projekt.gruppen[0].id);
+  assert.deepEqual(u.projekt.gruppen.at(-1).seq, { schema: 2 });
+  assert.equal(seqGruppe(u.projekt, 3)?.id, u.projekt.gruppen.at(-1).id);
   assert.equal(seqGruppe(u.projekt, 1), undefined, 'a place without a deck');
 });
 
@@ -67,70 +40,31 @@ test('an extra field (also the old platz) is argument_unbekannt, limits are argu
   for (const x of [{ schema: 3 }, { schema: 2, lpb: 5 }, { schema: 2, ticks: 1.5 }, {}, null, [], 'x']) {
     assert.equal(seqPruefung(x)?.grund, 'argument_ungueltig', JSON.stringify(x));
   }
-  const v1 = seqPruefung(dokumentV1(1, 'a', 'b'));
-  assert.ok(v1 !== null, 'a v1 document is refused by the check');
-  assert.match(fehlerVon({ ...deck(), gruppen: [{ ...deck().gruppen[0], seq: dokumentV1(1, 'a', 'b') }] }) ?? '', /seq/);
+  assert.ok(seqPruefung(V1) !== null, 'a v1 document is refused by the check');
+  const p = deck();
+  p.gruppen.at(-1).seq = V1;
+  assert.match(fehlerVon(p) ?? '', /seq/);
 });
 
 test('the project check keeps its rules: live container only, one place per deck, top group, not together with a module', () => {
   const p = deck(2);
   assert.equal(fehlerVon(p), null);
-  const ohneLive = kopie(p); delete ohneLive.live; delete ohneLive.plaetze;
+  const ohneLive = lauf(neuesProjekt('n'), { befehl: 'gruppenspur_neu', name: 'SEQ 2' });
+  ohneLive.gruppen[0].seq = { schema: 2 };
   assert.match(fehlerVon(ohneLive) ?? '', /live container/);
-  let zwei = lauf(p, { befehl: 'gruppenspur_neu', name: 'zweite' });
-  zwei.gruppen[1].seq = { schema: 2 };
+  const zwei = lauf(p, { befehl: 'gruppenspur_neu', name: 'zweite' });
+  zwei.gruppen.at(-1).seq = { schema: 2 };
   assert.equal(fehlerVon(zwei), null, 'a second deck with no place is parked');
-  zwei.plaetze[2] = { typ: 'seq', gruppe: zwei.gruppen[0].id };
+  zwei.plaetze[2] = { typ: 'seq', gruppe: zwei.gruppen.at(-2).id };
   assert.match(fehlerVon(zwei) ?? '', /already sits in another place/);
-  zwei.plaetze[2] = { typ: 'seq', gruppe: zwei.gruppen[1].id };
+  zwei.plaetze[2] = { typ: 'seq', gruppe: zwei.gruppen.at(-1).id };
   assert.equal(fehlerVon(zwei), null);
   const innen = lauf(p, { befehl: 'gruppenspur_neu', name: 'aussen' });
-  innen.gruppen[0].ausgang = { art: 'gruppe', id: innen.gruppen[1].id };
+  innen.gruppen.at(-2).ausgang = { art: 'gruppe', id: innen.gruppen.at(-1).id };
   assert.match(fehlerVon(innen) ?? '', /nested|top group/);
   const mod = kopie(p);
-  mod.gruppen[0].modul = { quelle_sha256: 'c'.repeat(64), titel: 'T', fassung: 'f', basis_bpm: 120, von_beat: 0, laenge_beats: 16, bpm: 120, datum: '2026-11-14' };
+  mod.gruppen.at(-1).modul = { quelle_sha256: 'c'.repeat(64), titel: 'T', fassung: 'f', basis_bpm: 120, von_beat: 0, laenge_beats: 16, bpm: 120, datum: '2026-11-14' };
   assert.match(fehlerVon(mod) ?? '', /seq|module/);
-});
-
-test('seqV1Wandeln: a v1 group becomes {schema: 2, platz} (the lift moves the place into plaetze), clips and tracks stay byte-equal, the converted project passes the check', () => {
-  const roh = projektV1(2);
-  assert.match(fehlerVon(roh) ?? '', /seq/, 'a v1 document alone is refused');
-  const vorher = JSON.stringify({ spuren: roh.spuren, rest: { ...roh, gruppen: undefined, spuren: undefined } });
-  const gruppeVorher = JSON.stringify({ ...roh.gruppen[0], seq: undefined });
-  assert.equal(seqV1Wandeln(roh), true);
-  assert.deepEqual(roh.gruppen[0].seq, { schema: 2, platz: 2 });
-  assert.equal(JSON.stringify({ ...roh.gruppen[0], seq: undefined }), gruppeVorher);
-  assert.equal(JSON.stringify({ spuren: roh.spuren, rest: { ...roh, gruppen: undefined, spuren: undefined } }), vorher);
-  assert.equal(roh.spuren[0].clips[0].noten.length, 4);
-  assert.equal(fehlerVon(roh), null, 'a /2 file is checked as its lift');
-  assert.equal(seqV1Wandeln(roh), false, 'a second call changes nothing');
-});
-
-test('seqV1Wandeln leaves a v2 deck, a group without a deck and foreign input alone', () => {
-  const p = kopie(deck(1));
-  const vorher = JSON.stringify(p);
-  assert.equal(seqV1Wandeln(p), false);
-  assert.equal(JSON.stringify(p), vorher);
-  for (const x of [null, 5, 'x', [], {}, { gruppen: 'x' }, { gruppen: [null, 3, { seq: null }] }]) assert.equal(seqV1Wandeln(x), false, JSON.stringify(x));
-  assert.equal(seqV1Wandeln({ gruppen: [{ id: 'g', seq: { schema: 1, platz: 4 } }] }), true);
-});
-
-test('Projekte.lies converts a stored v1 project before the check, speichere writes the converted form', (t) => {
-  const w = tmpOrdner(t); const pr = new Projekte(w); const { slug } = pr.lege('Seq', { live: true });
-  const datei = path.join(w, slug, 'project.json');
-  const roh = projektV1(2);
-  const basis = pr.lies(slug);
-  roh.name = basis.name; roh.rev = basis.rev; roh.wiedergabe_rev = basis.wiedergabe_rev; roh.loop = basis.loop;
-  fs.writeFileSync(datei, JSON.stringify(roh, null, 1) + '\n');
-  assert.ok(fs.readFileSync(datei, 'utf8').includes('"stimmen"'));
-  const gelesen = pr.lies(slug);
-  assert.deepEqual(gelesen.gruppen[0].seq, { schema: 2 });
-  assert.deepEqual(gelesen.plaetze[1], { typ: 'seq', gruppe: gelesen.gruppen[0].id }, 'the v1 place became place 2');
-  assert.equal(JSON.stringify(gelesen.spuren[0].clips), JSON.stringify(roh.spuren[0].clips));
-  pr.speichere(slug, gelesen);
-  const text = fs.readFileSync(datei, 'utf8');
-  assert.ok(!text.includes('"stimmen"') && !text.includes('"folgen"'));
-  assert.deepEqual(pr.lies(slug).gruppen[0].seq, { schema: 2 });
 });
 
 // --- the view descriptor ---------------------------------------------------------------------------------------------------
@@ -224,7 +158,7 @@ test('the project check refuses a bad descriptor on a MIDI clip and accepts a go
 // --- seqFolgen -------------------------------------------------------------------------------------------------------------
 test('seqFolgen lists every track of the group in track order; editierbar follows rule D8', () => {
   let p = deck(1);
-  const g = p.gruppen[0];
+  const g = p.gruppen.at(-1);
   const mach = (name, art = 'instrument') => {
     p = lauf(p, { befehl: 'spur_neu', art, name, ...(art === 'instrument' ? { geraet: BK } : {}) });
     const id = p.spuren.at(-1).id;
@@ -239,7 +173,7 @@ test('seqFolgen lists every track of the group in track order; editierbar follow
   const kurz = mach('Kurz'); clip(kurz, 0, 32);
   const zwei = mach('Zwei'); clip(zwei, 0, 64); clip(zwei, 64, 4);
   const audio = mach('Audio', 'audio');
-  const r = seqFolgen(p, p.gruppen[0]);
+  const r = seqFolgen(p, p.gruppen.find((x) => x.id === g.id));
   assert.deepEqual(r.map((x) => x.spur.id), [gut, leer, versetzt, kurz, zwei, audio]);
   assert.ok(!r.some((x) => x.spur.id === fremd));
   assert.deepEqual(r.map((x) => x.editierbar), [true, true, false, false, false, false]);

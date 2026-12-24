@@ -6,6 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { PLUG_HOSTS, PLUG_KNOEPFE, REGLER, imBereich, kanalVon, machtLeiser, reglerInfo, SPUR_BK_SLOTS } from '../src/controls_info.ts';
 import { SCHEMA_ORDNER } from '../src/contract.ts';
+import { pultContainerPfad, pultMixIndexListe, pultPlaces } from '../../contract/pult.ts';
 import { insZeilen, zeilen } from './support/insert_source.ts';
 
 const muster = new RegExp(JSON.parse(fs.readFileSync(path.join(SCHEMA_ORDNER, 'defs.schema.json'), 'utf8'))
@@ -14,7 +15,9 @@ const muster = new RegExp(JSON.parse(fs.readFileSync(path.join(SCHEMA_ORDNER, 'd
 // Universum aller denkbaren Pfade: jede Kanal-Art mit jedem Kanalzug-Glied, dazu die Einzelregler je fx-Nummer
 function universum(): string[] {
   const kanaele = [1, 2, 3, 4].map((n) => `deck/${n}`).concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `erz/${n}`),
-    ['pad/1', 'pad/2'], [1, 2, 3, 4].map((n) => `bus/${n}`));
+    ['pad/1', 'pad/2'], [1, 2, 3, 4].map((n) => `bus/${n}`),
+    ['place/5', 'place/6', 'place/7', 'place/8', 'loops/1'],
+    ['place/4', 'place/9', 'loops/2']);   // near misses of the later places: neither the pattern nor the table takes them
   const glieder = ['fader', 'trim', 'eq/tief', 'eq/mitte', 'eq/hoch', 'kill/tief', 'kill/mitte', 'kill/hoch', 'filter',
     'send/1', 'send/2', 'send/3', 'send/4', 'ziel', 'xseite', 'pfl', 'stem/drums', 'stem/bass', 'stem/vocals', 'stem/other'];
   const u = kanaele.flatMap((k) => glieder.map((g) => `${k}/${g}`));
@@ -45,9 +48,9 @@ const MB = ['mb/an', 'mb/grenze_tief', 'mb/grenze_hoch', ...['tief', 'mitte', 'h
   ['schwelle', 'ratio', 'attack', 'release', 'knie', 'makeup', 'umgehen'].map((s) => `mb/${b}/${s}`))];
 const LIM = ['lim/an', 'lim/decke', 'lim/abklingen'];
 const WERKZEUG_SUFFIXE = [...GATE, ...UTIL, ...MB, ...LIM];
-const Q13 = ['deck/1', 'deck/2', 'pad/1', 'pad/2'];   // the four containers (the name is kept from the 13-channel era)
+const Q13: readonly string[] = pultContainerPfad;   // every place of pult.json (the name is kept from the 13-channel era)
 const B4 = ['bus/1', 'bus/2', 'bus/3', 'bus/4'];
-// The exact set of the 201 tool paths: gate on the 4 containers, utility on Q13 + B4, multiband and limiter on B4, one global row
+// The exact set of the tool paths: gate on every place, utility on Q13 + B4, multiband and limiter on B4, one global row
 function werkzeugPfade(): string[] {
   return [...Q13.flatMap((k) => GATE.map((s) => `${k}/${s}`)), ...[...Q13, ...B4].flatMap((k) => UTIL.map((s) => `${k}/${s}`)),
     ...B4.flatMap((k) => MB.map((s) => `${k}/${s}`)), ...B4.flatMap((k) => LIM.map((s) => `${k}/${s}`)), 'spektrum/kanal'];
@@ -59,10 +62,11 @@ test('Pfadmenge gleich dem Vertragsmuster regler_pfad', () => {
   assert.ok(REGLER.size >= 600, `nur ${REGLER.size} Pfade`); // Gegenprobe: die Tabelle ist nicht leer (A2: with the tool rows, 1254)
 });
 
-test('1.15 A2: the table holds exactly the 201 tool paths of section 3 (container core: gate on 4 containers, 36 + 56 + 108 + 1)', () => {
+test('1.15 A2: the table holds exactly the 281 tool paths of section 3 (gate on 9 places, 81 + 91 + 108 + 1)', () => {
   const soll = werkzeugPfade();
-  assert.equal(soll.length, 201);
-  assert.equal(new Set(soll).size, 201);
+  assert.deepEqual(Q13.slice(0, 4), ['deck/1', 'deck/2', 'pad/1', 'pad/2']);   // the strips of places A to D keep their paths and their order
+  assert.equal(soll.length, 281);   // by hand: 9 places x 9 gate + 13 strips x 7 utility + 4 busses x 27 + 1
+  assert.equal(new Set(soll).size, 281);
   const werkzeug = [...REGLER.keys()].filter((p) => !p.startsWith('ins/') && /\/(gate|util|mb|lim)\/|^spektrum\//.test(p));
   assert.deepEqual(werkzeug.sort(), [...soll].sort());
   // 909 listed rows before A2 (measured at b257b17c; the controller table has 4 more unlisted ones), + 120 insert rows ins/komp/1..12/* (slice 4a T6) + 59 ins/eq/1/* + 4 ins/saett/1/* (slice 4b T12) + 59 ins/eq/2/* (eq pool 2, 2026-11-06) + 3 ins/lim/1/* (master limiter kind; the tool-row filter below skips ins/ because bus lim rows share the segment)
@@ -83,14 +87,15 @@ test('1.15 A2: the table holds exactly the 201 tool paths of section 3 (containe
   // + 712 erz/* alias rows (8 streams x (25 suffixes + 64 bk)) + 1024 strom/1..16/bk/1..64 rows (+ 512 spur/9..16/bk/1..64 rows since 2026-11-21, the core slots 8 -> 16); pad/* (208) and bus/* (196) are unchanged
   // + 396 rows of the K7/K6 growth: spur/1..32/pfl, trim, kill/* (32 x 5 = 160), sends 5..8 of the 32 tracks (128), of the 16 groups (64) and the return strips ret/5..8 (4 x 11 = 44)
   // + 96 rows spur/1..32/fx/1..3 (loop deck lane strip K1/lane S: FX 1 2 3 assignment per track; controls_lines.ts, SPUR_FX)
-  // Note: the 201 "tool paths" of this test are the gate/util/mb/lim control rows of section 3, not the hand (MCP) tools; the hand tool count is unrelated.
+  // Note: the "tool paths" of this test are the gate/util/mb/lim control rows of section 3, not the hand (MCP) tools; the hand tool count is unrelated.
   // + 338 rows: strand 1 slice 4 (gate, multiband, limiters 2 -> 8); + 572 rows: strand 1 slice 1, 10 more compressors (10 rows each) and 8 more EQs
   // (59 rows each); + 9876 rows: strand 1 slice 3b, 138 more compressors and 144 more EQs (slice 3: 74 and 80); + 2304 rows: strand 1 slice 6.1,
   // tracks 33..128 (96 x 24); + 128 rows: strand 2 slice 2, plug/<h>/k<m> (8 x 16); + 32 rows plugi/<s>/k<m> (2 x 16, ADR 052)
   // strand 5: the 4048 of the 13-channel table held 1178 ins/ rows (the first 8 compressors and EQs, 4 saturators, ...); every ins/ row is now counted
   // by kind in one sum (INS_ZEILEN, pinned per kind above), so the base is taken without them
   const INS_ZEILEN = insZeilen();
-  assert.equal(REGLER.size, 4048 - 1178 + 512 - 432 - 688 + 224 + 712 + 1024 + 128 + 160 + 128 + 64 + 44 + 32 * 3 + 96 * 24 + 8 * 16 + 16 * 64 + INS_ZEILEN + 8 + 128 + 8 + 2 * 16 + 8 * 3);   // + 24 erz/<n>/fx/1..3 alias rows (beat FX on streams, 8 streams x 3); + 32 plugi rows (ADR 052); + 8 strip, 128 spur and 8 erz alias rows color/art (colour type per channel); + 1024 rows spur/17..32/bk/1..64 (groove machines K5, the core slots 16 -> 32)
+  // places E to H and L: 5 strips x (41 strip rows + 64 bk rows)
+  assert.equal(REGLER.size, 5 * (41 + 64) + 4048 - 1178 + 512 - 432 - 688 + 224 + 712 + 1024 + 128 + 160 + 128 + 64 + 44 + 32 * 3 + 96 * 24 + 8 * 16 + 16 * 64 + INS_ZEILEN + 8 + 128 + 8 + 2 * 16 + 8 * 3);   // + 24 erz/<n>/fx/1..3 alias rows (beat FX on streams, 8 streams x 3); + 32 plugi rows (ADR 052); + 8 strip, 128 spur and 8 erz alias rows color/art (colour type per channel); + 1024 rows spur/17..32/bk/1..64 (groove machines K5, the core slots 16 -> 32)
   for (const p of soll) assert.equal(muster.test(p), true, `schema takes ${p}`);
 });
 
@@ -102,13 +107,20 @@ function kopfZeilen(): { suffix: string; min: number; max: number; vorgabe: numb
   const von = kopf.indexOf('WERKZEUG_ZEILEN[] = {');
   const bis = kopf.indexOf('\n};', von);
   assert.ok(von > 0 && bis > von, 'WERKZEUG_ZEILEN block not found in tool_controls.h');
-  const zahl = '(-?[0-9]+(?:\\.[0-9]+)?)f?';
+  // P2: a range bound may name a generated count of the one source (contract/pult.json via contract/pult.ts), never a copied number
+  const erzeugt: Record<string, number> = { 'cdj::PULT_PLACES': pultPlaces, 'cdj::PULT_MIX_INDEX_N': pultMixIndexListe.length };
+  const wert = (t: string): number => {
+    if (!t.startsWith('cdj::')) return Number(t.replace(/f$/, ''));
+    if (!(t in erzeugt)) throw new Error(`tool_controls.h: unknown generated count ${t}`);
+    return erzeugt[t];
+  };
+  const zahl = '(-?[0-9]+(?:\\.[0-9]+)?f?|cdj::PULT_[A-Z_]+)';
   const zeile = new RegExp(`^\\{WzTool::[a-z]+, "([a-z_/]+)", ${zahl}, ${zahl}, ${zahl}, KurvenTyp::(schalter|stufen|linear), [0-9]+, (true|false), ` +
     'WzKanalart::(quellen|quellen_busse|busse|global)\\},$');
   return kopf.slice(von, bis).split('\n').slice(1).map((l) => {
     const m = zeile.exec(l.trim());
     if (!m) throw new Error(`tool_controls.h: unreadable row: ${l}`);
-    return { suffix: m[1], min: Number(m[2]), max: Number(m[3]), vorgabe: Number(m[4]), kurve: m[5], ganz: m[6] === 'true', kanalart: m[7] };
+    return { suffix: m[1], min: wert(m[2]), max: wert(m[3]), vorgabe: wert(m[4]), kurve: m[5], ganz: m[6] === 'true', kanalart: m[7] };
   });
 }
 
@@ -148,15 +160,26 @@ test('1.15 A2: tool rows are never "leiser machen" for Cypher (D16, default deny
   assert.equal(kanalVon('spektrum/kanal'), null);
   assert.equal(imBereich(reglerInfo('deck/1/gate/an')!, 1, 0), true);
   assert.equal(imBereich(reglerInfo('deck/1/gate/an')!, 1, 4), false);   // switch never as a ramp
-  assert.equal(imBereich(reglerInfo('spektrum/kanal')!, 9, 0), true);
-  assert.equal(imBereich(reglerInfo('spektrum/kanal')!, 10, 0), false);
+  // one value per mixer index (mix_index of pult.json) and 0 = off
+  assert.equal(imBereich(reglerInfo('spektrum/kanal')!, pultMixIndexListe.length, 0), true);
+  assert.equal(imBereich(reglerInfo('spektrum/kanal')!, pultMixIndexListe.length + 1, 0), false);
+  // the later places follow the same rule as A to D: opening and tools are free of it, a fader, a send or a kill makes quieter
+  for (const k of pultContainerPfad) {
+    assert.equal(machtLeiser(`${k}/gate/an`, 0, 1), false, k);
+    assert.equal(machtLeiser(`${k}/util/breite`, 100, 0), false, k);
+    assert.equal(machtLeiser(`${k}/fader`, -6, -20), true, k);
+    assert.equal(machtLeiser(`${k}/fader`, -20, -6), false, k);
+    assert.equal(machtLeiser(`${k}/send/1`, -6, -20), true, k);
+    assert.equal(machtLeiser(`${k}/kill/tief`, 0, 1), true, k);
+    assert.equal(machtLeiser(`${k}/kill/tief`, 1, 0), false, k);
+  }
   assert.equal(imBereich(reglerInfo('spektrum/kanal')!, 2.5, 0), false);   // steps are integers
   assert.equal(imBereich(reglerInfo('bus/1/mb/tief/ratio')!, 20, 3), true);
   assert.equal(imBereich(reglerInfo('bus/1/mb/tief/ratio')!, 20.5, 3), false);
 });
 
 test('S5r: <kanal>/bk/<1..64> on the containers and the alias streams, 0..1, default 0.5, everybody may', () => {
-  const mit = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'erz/1', 'erz/2', 'erz/3', 'erz/5', 'erz/6', 'erz/7', 'erz/9', 'erz/10'];
+  const mit = [...pultContainerPfad, 'erz/1', 'erz/2', 'erz/3', 'erz/5', 'erz/6', 'erz/7', 'erz/9', 'erz/10'];
   const bk = [...REGLER.keys()].filter((p) => /\/bk\/\d+$/.test(p));
   assert.equal(bk.length, (mit.length + 3) * 64 + SPUR_BK_SLOTS * 64 + 16 * 64);   // + fx/3, fx/4, master; + spur/1..32/bk/1..64 (test below); + strom/1..16/bk/1..64
   for (const k of ['deck/3', 'deck/4', 'erz/4', 'erz/8', 'bus/1']) assert.equal(REGLER.has(`${k}/bk/1`), false, k);

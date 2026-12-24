@@ -64,7 +64,7 @@ PULT = [
      "Narrow 10 dB bell at 5 kHz (bandwidth knob towards narrow); presence for leads and hats."),
 ]
 
-AUS = [("fx-eq4", EQ4, "4-Band EQ"), ("fx-eq-pult", PULT, "Pult EQ")]
+AUS = [("fx-eq4", EQ4, "4-Band EQ"), ("fx-eq-pult", PULT, "Desk EQ")]
 
 
 def knobs(graph, wert):

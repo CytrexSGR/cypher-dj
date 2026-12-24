@@ -18,6 +18,7 @@ export CYPHERDJ_DOCTOR_PORTS="tcp:$PT:test page,udp:$PU:test core"
 printf '#!/usr/bin/env bash\necho CUDA\n' > "$T/py-cuda"; printf '#!/usr/bin/env bash\necho CPU\n' > "$T/py-cpu"; printf '#!/usr/bin/env bash\necho NOTORCH\n' > "$T/py-notorch"
 chmod +x "$T/py-cuda" "$T/py-cpu" "$T/py-notorch"
 export CYPHERDJ_DOCTOR_VENV_PYTHON="$T/py-cuda"
+export XDG_RUNTIME_DIR="$T/run"   # the state file of a start (start.env) is read from here, never from a real studio
 stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$T/good/$1"; chmod +x "$T/good/$1"; }
 stub systemd-run 'printf "4194304\n95\n"'
 stub systemctl 'exit 3'
@@ -35,12 +36,12 @@ run() {  # run <extra PATH dir first> args...: cwd is an unrelated folder
   ( cd "$T/cwd" && PATH="$d:$T/base" HOME="$T/home" SYSTEMLAGE_PWJACK="$T/pw-jack" SYSTEMLAGE_FRIST=5 "$@" ) > "$T/out" 2> "$T/err"; RC=$?
 }
 
-IDS="systemd_sitzung echtzeit pactl pipewire jack senke ports platte surge carla cuda katalog version"
+IDS="systemd_sitzung echtzeit pactl pipewire jack senke ports outputs platte surge carla cuda workshop katalog controllers version"
 
 # all good: exit 0, every ID once (lines carry no ID, so count and order are checked through the text of each check)
 run "$T/good" "$DOCTOR"
 [ "$RC" = 0 ]; check $? "all good: exit 0 (rc $RC)"
-[ "$(grep -c '^\[' "$T/out")" = 13 ]; check $? "all good: 13 check lines ($(grep -c '^\[' "$T/out"))"
+[ "$(grep -c '^\[' "$T/out")" = 16 ]; check $? "all good: 16 check lines ($(grep -c '^\[' "$T/out"))"
 ! grep -q '^\[PROBLEM\]' "$T/out"; check $? "all good: no PROBLEM line"
 [ ! -s "$T/err" ]; check $? "all good: stderr empty"
 
@@ -117,6 +118,48 @@ grep -q '^\[NOTE\].*no usable GPU' "$T/out"; check $? "cuda: no GPU, no torch ->
 grep -q 'stem separation is unavailable until PyTorch is installed' "$T/out"
 check $? "cuda: no GPU, no torch -> stems unavailable until PyTorch is installed"
 
+# outputs: what pw-link shows as really connected behind the core's master and cue ports
+grep -q '^\[OK\] outputs: not checked, the studio is not running' "$T/out"; check $? "outputs: no core running -> says so"
+links() {  # links <file of extra pw-link -l lines>: a PATH folder whose pw-link -l prints it
+  mkdir -p "$T/links"; cp -P "$T/good/"* "$T/links/"; cp "$1" "$T/links/graph"
+  printf '#!/usr/bin/env bash\n[ "${1:-}" = -l ] && { while IFS= read -r l; do echo "$l"; done < %q; exit 0; }\necho x\n' "$T/links/graph" > "$T/links/pw-link"
+}
+printf '%s\n' 'card:playback_FL' '  |<- cypherdj-kern:master_L' 'cypherdj-kern:master_L' '  |-> card:playback_FL' 'cypherdj-kern:master_R' '  |-> card:playback_FR' \
+  'cypherdj-kern:cue_L' '  |-> card:playback_RL' 'cypherdj-kern:cue_R' '  |-> card:playback_RR' 'cypherdj-kern-i:master_L' '  |-> other:playback_FL' 'cypherdj-kern-i:cue_L' > "$T/g1"
+links "$T/g1"; run "$T/links" "$DOCTOR"
+grep -qx '\[OK\] outputs: master on card:playback_FL, card:playback_FR; headphones on card:playback_RL, card:playback_RR' "$T/out"; check $? "outputs: master and headphones as connected"
+run "$T/links" "$DOCTOR" --instanz i
+grep -q '^\[NOTE\] outputs: master on other:playback_FL; no headphones are connected  ->  .*SETTINGS, Audio, Headphones' "$T/out"; check $? "outputs: an instance without a cue link -> NOTE with the remedy"
+# headphones that the start knows but pw-link does not show: they are chosen already, so choosing them is no remedy
+printf '%s\n' 'cypherdj-kern:master_L' '  |-> card:playback_FL' > "$T/g3"; links "$T/g3"; mkdir -p "$T/run/cypherdj"
+printf '%s\n' "MASTER='card:playback_F'" "CUE='usb:playback_F'" > "$T/run/cypherdj/start.env"
+run "$T/links" "$DOCTOR"
+grep -q "^\[NOTE\] outputs: master on card:playback_FL; the headphones on usb:playback_FL, usb:playback_FR are not connected  ->  plug them in" "$T/out" && ! grep -q 'choose them' "$T/out"; check $? "outputs: unplugged headphones -> plug them in"
+printf '%s\n' "HP_REFUSED=1" "MASTER='card:playback_F'" "CUE=''" > "$T/run/cypherdj/start.env"
+run "$T/links" "$DOCTOR"
+grep -q '^\[NOTE\] outputs: .*the chosen headphones could not be used when the studio started  ->  .*restart the studio' "$T/out"; check $? "outputs: chosen headphones refused at the start -> plug in, restart"
+printf '%s\n' "MASTER='card:playback_F'" "CUE=''" > "$T/run/cypherdj/start.env"
+run "$T/links" "$DOCTOR"
+grep -q '^\[NOTE\] outputs: .*no headphones are connected  ->  choose them' "$T/out"; check $? "outputs: a start without headphones -> choose them"
+rm -rf "$T/run"
+printf '%s\n' 'cypherdj-kern:master_L' 'cypherdj-kern:cue_L' > "$T/g2"; links "$T/g2"; run "$T/links" "$DOCTOR"
+grep -q '^\[NOTE\] outputs: the core runs but its master is connected to nothing' "$T/out"; check $? "outputs: a core without any link -> NOTE"
+
+# the workshop (preparing own tracks): missing is a NOTE with the command, never a PROBLEM
+ECHT=$(command -v python3)
+mkdir -p "$T/nows"; printf '#!/usr/bin/env bash\nexit 1\n' > "$T/nows/python3"; chmod +x "$T/nows/python3"   # an interpreter that cannot import torch
+if [ ! -e "$HIER/../../../.venv/bin/python" ] && [ ! -e "$HIER/../../workshop/.venv/bin/python" ]; then
+  ( cd "$T/cwd" && env -u CYPHERDJ_PYTHON PATH="$T/nows:$T/good:$T/base" HOME="$T/home" CYPHERDJ_WORKSHOP="$T/no-ws" SYSTEMLAGE_PWJACK="$T/pw-jack" SYSTEMLAGE_FRIST=5 "$ECHT" -I "$DOCTOR" ) > "$T/out" 2> "$T/err"; RC=$?
+  grep -q '^\[NOTE\].*preparing your own tracks is not set up.*->  *run: cypher-dj workshop (downloads about [0-9]* MB)' "$T/out"; check $? "workshop: missing -> NOTE with the command and the size"
+  [ "$RC" = 0 ]; check $? "workshop: missing never fails the doctor (rc $RC)"
+fi
+mkdir -p "$T/ws/venv/bin"; : > "$T/ws/venv/bin/python"; : > "$T/ws/ready"
+run "$T/good" env -u CYPHERDJ_PYTHON CYPHERDJ_WORKSHOP="$T/ws" "$DOCTOR"
+grep -q '^\[OK\].*preparing your own tracks: the workshop is set up' "$T/out"; check $? "workshop: set up -> OK"
+: > "$T/own-python"
+run "$T/good" env CYPHERDJ_PYTHON="$T/own-python" CYPHERDJ_WORKSHOP="$T/no-ws" "$DOCTOR"
+grep -q '^\[OK\].*preparing your own tracks: with CYPHERDJ_PYTHON' "$T/out"; check $? "workshop: CYPHERDJ_PYTHON -> OK"
+
 # version names the project format
 grep -q '^\[OK\] cypher-dj .*project format cypherdj-projekt/[0-9]' "$T/out"; check $? "version: line carries the project format"
 
@@ -135,6 +178,49 @@ python3 -I -c 'import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); d.execute("CR
 run "$T/good" "$DOCTOR"; grep -q '^\[NOTE\].*catalog is empty' "$T/out"; check $? "catalog empty: NOTE"
 python3 -I -c 'import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); d.execute("INSERT INTO katalog VALUES (\"x\")"); d.commit()' "$KD/katalog.sqlite"
 run "$T/good" "$DOCTOR"; grep -q '^\[OK\].*catalog holds 1 entries' "$T/out"; check $? "catalog filled: OK"
+
+# controllers: a fake sysfs and device tree, so no real controller is looked at; which units run is handed in
+grep -q '^\[\(OK\|NOTE\)\] controllers: ' "$T/out"; check $? "controllers: the full run has its line"
+python3 -I - "$DOCTOR" "$T/usb" <<'PY'
+import importlib.machinery, importlib.util, os, sys
+l = importlib.machinery.SourceFileLoader("djk_doctor", sys.argv[1]); sp = importlib.util.spec_from_loader("djk_doctor", l)
+m = importlib.util.module_from_spec(sp); l.exec_module(m)
+base = sys.argv[2]
+
+def world(name, devices, units=()):
+    """devices: (vendor, product, devnum, the logged-in user may open it)"""
+    m.USB_SYS, m.USB_DEV = f"{base}/{name}/sys", f"{base}/{name}/dev"
+    os.makedirs(m.USB_SYS), os.makedirs(f"{m.USB_DEV}/003")
+    os.makedirs(f"{m.USB_SYS}/3-1:1.0")   # an interface folder: no ids
+    for i, ((vendor, product), num, access) in enumerate(devices):
+        d = f"{m.USB_SYS}/3-{i + 1}"
+        os.makedirs(d)
+        for f, w in (("idVendor", vendor), ("idProduct", product), ("busnum", "3"), ("devnum", str(num))):
+            open(f"{d}/{f}", "w").write(w + "\n")
+        if access:
+            open(f"{m.USB_DEV}/003/{num:03d}", "w").close()
+    m.laeuft = lambda unit: unit in units
+    m.zeilen.clear()
+    m.controllers()
+    assert len(m.zeilen) == 1, m.zeilen
+    return m.zeilen[0]
+
+PULT, KERN = "cypherdj-pult.service", "cypherdj-kern.service"
+S8, MK2, APC, STRANGER = ("17cc", "1370"), ("17cc", "1140"), ("09e8", "007b"), ("046d", "085b")
+st, text, fix = world("none", [(STRANGER, 2, True)])
+assert st == "OK" and "none of the known ones is plugged in" in text and not fix, (st, text, fix)
+st, text, fix = world("good", [(S8, 7, True), (APC, 8, False)], units=(PULT, KERN))
+assert st == "OK" and "Traktor Kontrol S8" in text and "Akai APC20" in text and "the bridge runs" in text, (st, text, fix)
+st, text, fix = world("noaccess", [(MK2, 9, False)], units=(PULT, KERN))
+assert st == "NOTE" and "Maschine MK2" in text and "no access" in text and "replug it, or log out and in" in fix, (st, text, fix)
+st, text, fix = world("stopped", [(S8, 7, True)])
+assert st == "OK" and "the bridge is not running" in text and not fix, (st, text, fix)
+st, text, fix = world("missing", [(APC, 8, True)], units=(KERN,))
+assert st == "NOTE" and "the bridge is not running" in text and "djk-baustein pult an" in fix, (st, text, fix)
+m.USB_SYS = f"{base}/nothing-here"; m.zeilen.clear(); m.controllers()
+assert m.zeilen[0][0] == "OK", m.zeilen
+PY
+check $? "controllers: none plugged = OK; NI without access = NOTE with the remedy; a missing bridge is a NOTE only while the studio runs"
 
 # bad argument
 run "$T/good" "$DOCTOR" --instanz zz

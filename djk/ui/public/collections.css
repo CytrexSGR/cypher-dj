@@ -12,5 +12,6 @@
 .koll-zeile.fehlt { opacity: .55; font-style: italic; }
 .koll-name, .koll-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .koll-anzahl, .koll-art, .koll-autor { font-size: 10px; color: var(--dim); }
+.koll-sterne { font-size: 10px; color: #e8c26a; }
 .koll-zeile button { font-size: 10px; padding: 0 5px; }
 .koll-leer { margin: 0; color: var(--dim); font-size: 11px; }

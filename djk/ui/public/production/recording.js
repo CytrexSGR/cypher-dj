@@ -1,5 +1,6 @@
 // 1.8 Slice 1: REC-Knopf und Aufnahmestatus (Oberfläche englisch). Reine Funktionen getestet; bindeAufnahme hängt sie an Transportleiste und Kern-Ereignisse.
 import { beatZuX, beatsProTakt } from './timeline.js';
+import { entityAlternation, numberPattern, pultInputPairs, pultRecCodes } from '../pult.js';
 export const recText = (z) => (z.status === 1 ? 'Counting in' : z.status === 2 ? 'Waiting for the start' : z.status === 3 ? `Recording${z.luecken > 0 ? ` · ${z.luecken} gaps` : ''}` : z.status === 4 ? 'Finishing' : '');
 // M2: der Kern meldet /zustand/rec mit Status 0, nachdem er 1 bis 4 gemeldet hat: der Take ist zu Ende, auch wenn niemand STOP REC gedrückt hat.
 // 1.8 T5: status 1 (count-in) counts as a run, so an aborted count-in (1 to 0) resets the button and one started elsewhere is picked up at once.
@@ -14,12 +15,16 @@ export function recKnopf({ projekt, lauf }) {
 // 1.8 S2b: the value of the input select. An internal tap keeps its name ('erz/1'), an external pair is 'ein/<paar>'. Recording modes of an external input (D14).
 export const MODUS_OPTIONEN = [{ wert: 'stereo', text: 'Stereo' }, { wert: 'links', text: 'L' }, { wert: 'rechts', text: 'R' }, { wert: 'summe', text: 'Sum' }];
 // 1.8 T8: an instrument track records the notes of midi_ein_1; its select holds exactly this one entry
-export const MIDI_EINGANG_OPTIONEN = [{ wert: 'midi/1', text: 'MIDI in' }];
-export const eingangWert = (e) => (!e ? '' : e.art === 'extern' ? `ein/${e.paar}` : e.art === 'midi' ? 'midi/1' : e.name ?? '');
+const MIDI_IN = pultRecCodes.find((c) => c.kind === 'midi_in');   // the MIDI in recording input of pult.json rec_codes
+const MIDI_IN_WERT = `midi/${MIDI_IN.member}`;
+export const MIDI_EINGANG_OPTIONEN = [{ wert: MIDI_IN_WERT, text: 'MIDI in' }];
+export const eingangWert = (e) => (!e ? '' : e.art === 'extern' ? `ein/${e.paar}` : e.art === 'midi' ? MIDI_IN_WERT : e.name ?? '');
+const EIN_WERT = new RegExp(String.raw`^ein\/(${numberPattern(1, pultInputPairs)})$`);
+const EIN_PFAD = new RegExp(String.raw`^${entityAlternation('input_pair')}$`);
 // The select value back to the eingang of spur_aendern; modus is kept when the input stays external. '' = no input.
 export function eingangVonWert(wert, modus = 'stereo') {
   if (wert === 'midi/1') return { art: 'midi' };
-  const m = /^ein\/([1-4])$/.exec(wert ?? '');
+  const m = EIN_WERT.exec(wert ?? '');
   if (m) return { art: 'extern', paar: Number(m[1]), modus: MODUS_OPTIONEN.some((o) => o.wert === modus) ? modus : 'stereo' };
   return wert ? { art: 'intern', name: wert } : null;
 }
@@ -28,7 +33,7 @@ export function eingangVonWert(wert, modus = 'stereo') {
 export function eingangsOptionen(geraete, intern, aktuell = '', spurArt = 'audio') {
   if (spurArt === 'instrument') return MIDI_EINGANG_OPTIONEN;
   const liste = (geraete?.eingaenge ?? []).filter((e) => e.audio).map((e) => ({ wert: `ein/${e.k}`, text: e.name }));
-  if (/^ein\/[1-4]$/.test(aktuell) && !liste.some((o) => o.wert === aktuell)) liste.push({ wert: aktuell, text: `Input ${aktuell.slice(4)} (no device)` });
+  if (EIN_PFAD.test(aktuell) && !liste.some((o) => o.wert === aktuell)) liste.push({ wert: aktuell, text: `Input ${aktuell.slice(4)} (no device)` });
   return [...liste, ...intern];
 }
 // 1.8 S3 (R10): monitoring of an external input, three-way. The project holds 'aus' or 'ein'; no key means 'auto' (Live's default).

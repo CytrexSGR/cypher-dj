@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe, sendeStrom } from './helpers/pages_mock.mjs';
+import { voll } from './helpers/places.mjs';
+import { typenVon } from '../public/slots.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const zelle = (n) => ({ id: `z${n}`, name: `cell ${n}`, farbe: n, laenge_beats: 4 });
@@ -33,7 +35,7 @@ before(async () => {
     html: fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'),
     antworten: {
       'GET /bestand': { j: [] }, 'GET /loops': { j: [] },
-      'GET /lage': () => ({ j: { plaetze: lagePlaetze, container: [{ art: 'modul' }, { art: 'player' }, { art: 'leer' }, { art: 'modul' }] } }),
+      'GET /lage': () => ({ j: { plaetze: voll(lagePlaetze), container: [{ art: 'modul' }, { art: 'player' }, { art: 'leer' }, { art: 'modul' }] } }),
       'GET /maschine/stand': () => { standNr++; return { j: stand }; },
       // the page reads the live project after a machine event with a new rev: answer with the project the test set (else it reads none and redraws empty)
       'GET /proj/aktuell': () => ({ j: { slug: 'live', projekt: live?.projekt ? { ...live.projekt, live: true, rev: live.rev ?? 0 } : null } }),
@@ -63,13 +65,14 @@ before(async () => {
   await warte();
 });
 
-test('every head has seven type keys and the MACHINE key with its title; place 2 shows the machine head', () => {
-  for (const p of [1, 2, 3, 4]) assert.equal(kopf(p).querySelectorAll('[data-platz-typ]').length, 7, `head ${p}`);
+test('every head has its type keys and the MACHINE key with its title; place 2 shows the machine head', () => {
+  // U3: with the loop player in its own place no other place offers LOOPS
+  for (const p of [1, 2, 3, 4]) assert.equal(kopf(p).querySelectorAll('[data-platz-typ]').length, typenVon(p).length, `head ${p}`);
   const t = taste(1, 'maschine');
   assert.equal(t.textContent, 'MACHINE');
   assert.equal(t.title, 'Show machine here');
   assert.equal(taste(2, 'maschine').classList.contains('an'), true);
-  assert.equal(kopfText(2), 'RB-338 2 · pattern 1 playing');
+  assert.equal(kopfText(2), 'RB-338 B · pattern 1 playing');
   assert.equal(kopfText(1), 'EMPTY');
 });
 
@@ -95,6 +98,12 @@ test('clicking MACHINE opens the menu (RB-338, TAKT-16, LOWLINE, the parked grou
   for (const f of [...dokTasten]) f({ key: 'Escape', target: attrappe.body });
 });
 
+test('the machine menu hangs under the right end of its head: without it the flex head centres the box, left of the key and up under the page header', () => {
+  const rule = fs.readFileSync(path.join(PUBLIC, 'maschine', 'machine.css'), 'utf8').match(/\n\.ma-wahl \{[^}]*\}/)?.[0] ?? '';
+  assert.match(rule, /top: 100%;/);
+  assert.match(rule, /right: 0;/);
+});
+
 test('RB-338 sends /maschine/neu and reads /lage; the parked entry sends /plaetze with the group', async () => {
   frisch(); taste(1, 'maschine').click();
   menue().querySelectorAll('[data-ma-typ="rb338"]')[0].click(); await warte();
@@ -118,7 +127,15 @@ test('place menu lists boxes below the types; a box posts /maschine/modul, a ref
   modulAntwort = { code: 409, j: { fehler: 'platz_belegt', text: 'place 1 is occupied' } };
   taste(1, 'maschine').click(); await warte();
   menue().querySelectorAll('[data-ma-box="acid-box"]')[0].click(); await warte();
-  assert.ok(attrappe.body.querySelectorAll('#meldung')[0].textContent.includes('place 1 is occupied'));
+  assert.ok(attrappe.body.querySelectorAll('#meldung')[0].textContent.includes('place A is occupied'));
+  modulAntwort = { j: { ok: true } };
+});
+
+test('a box that loaded without some of its drum sounds says which', async () => {
+  modulAntwort = { j: { ok: true, bericht: { missing_sounds: ['track 1: big-kick'] } } };
+  taste(1, 'maschine').click(); await warte();
+  menue().querySelectorAll('[data-ma-box="acid-box"]')[0].click(); await warte();
+  assert.ok(attrappe.body.querySelectorAll('#meldung')[0].textContent.includes('track 1: big-kick'));
   modulAntwort = { j: { ok: true } };
 });
 
@@ -190,8 +207,8 @@ test('an event with the run state relights without a request; an event with rev 
   assert.ok(musterTaste(2, 3).classList.contains('spielt'));
   assert.ok(!musterTaste(2, 1).classList.contains('spielt'));
   assert.deepEqual(attrappe.anrufe.map((a) => a.url), []);
-  assert.equal(kopfText(2), 'RB-338 2 · pattern 3 playing');
-  sendeStrom('maschine', { platz: 2, lauf: null }); assert.equal(kopfText(2), 'RB-338 2 · stopped');
+  assert.equal(kopfText(2), 'RB-338 B · pattern 3 playing');
+  sendeStrom('maschine', { platz: 2, lauf: null }); assert.equal(kopfText(2), 'RB-338 B · stopped');
   const vorher = standNr;
   sendeStrom('maschine', { platz: 2, rev: 5 }); await warte();
   assert.equal(standNr, vorher + 1);
@@ -218,7 +235,7 @@ test('a refused start shows the server text and sends nothing more', async () =>
   frisch(); musterTaste(2, 1).click(); await warte();
   assert.deepEqual(posts(), [['/maschine/start', { platz: 2, muster: 1 }]]);
   const m = attrappe.body.querySelectorAll('#meldung')[0];
-  assert.equal(m.textContent, 'no machine on place 2');
+  assert.equal(m.textContent, 'no machine on place B', 'the server counts places, the person reads letters');
   assert.equal(m.className, 'fehler');
   assert.ok(attrappe.anrufe.some((a) => a.url === '/maschine/stand'), 'reads the stand again');
   startAntwort = { code: 200, j: { ok: true } };
@@ -228,7 +245,7 @@ test('the stand of a workbench module (modul: true) shows no machine on a DJ pla
   const vorher = stand;
   stand = { 1: eintrag(), 2: eintrag(), 3: null, 4: null, modul: true };
   sendeStrom('maschine', { platz: 2, rev: 6 }); await warte();
-  assert.equal(kopfText(2), 'MACHINE 2', 'the machine of the module is not a machine of place 2');
+  assert.equal(kopfText(2), 'MACHINE B','the machine of the module is not a machine of place 2');
   assert.deepEqual(Object.keys(platz.maschinenStand()).filter((k) => platz.maschinenStand()[k]), []);
   stand = vorher;
 });
@@ -302,7 +319,7 @@ test('free box reads FREE BOX and the menu has no empty free entry', async () =>
   live.projekt = { gruppen: [{ id: 'g1', name: 'Drums', maschine: { typ: 'rb338', raster: 'takt' } },
     { id: 'g7', name: 'Mix', maschine: { typ: 'frei', raster: 'takt' } },
     { id: 'g8', name: 'Spare', maschine: { typ: 'frei', raster: 'takt' } }] };
-  assert.ok(kopfText(4).startsWith('FREE BOX 4'), kopfText(4));
+  assert.ok(kopfText(4).startsWith('FREE BOX D'), kopfText(4));
   assert.equal(einheiten(4).length, 0, 'a free box has the TAKT-16 compact frame, no unit rows');
   nurEnglisch(kopf(4)); nurEnglisch(knoten(4));
   taste(1, 'maschine').click();
@@ -322,6 +339,9 @@ test('feldLabel: T<nr> for no name, T<nr> and the default M<place>.<nr>; any oth
   assert.equal(feldLabel(undefined, 3, 2), 'T3');
   assert.equal(feldLabel({ name: 'T3' }, 3, 2), 'T3');
   assert.equal(feldLabel({ name: 'M2.3' }, 3, 2), 'T3');
+  assert.equal(feldLabel({ name: 'B.3' }, 3, 2), 'T3', 'the letter of the place is the default name too');
+  assert.equal(feldLabel({ name: 'B.3' }, 3), 'T3');
+  assert.equal(feldLabel({ name: 'C.3' }, 3, 2), 'C.3', 'another letter is the own name of the track');
   assert.equal(feldLabel({ name: 'M2.3' }, 3), 'T3', 'without a place number any M<n>.<nr> of that track is a default');
   assert.equal(feldLabel({ name: 'M2.3' }, 4, 2), 'M2.3', 'the number after the dot must be the track number');
   assert.equal(feldLabel({ name: 'M3.3' }, 3, 2), 'M3.3', 'another place number is the own name of the track');
@@ -438,7 +458,7 @@ test('no German words in the machine place and pop-up', async () => {
     sendeStrom('maschine', { platz: 2, rev: 40 }); await warte();
     for (const n of [2, 4]) {
       nurEnglisch(kopf(n)); nurEnglisch(knoten(n));
-      assert.ok(kopfText(n).startsWith(n === 2 ? 'RB-338 2' : 'TAKT-16 4'), `${name}: head ${kopfText(n)}`);
+      assert.ok(kopfText(n).startsWith(n === 2 ? 'RB-338 B' : 'TAKT-16 D'), `${name}: head ${kopfText(n)}`);
       knoten(n).querySelectorAll('button.ma-gross')[0].click(); await warte();
       assert.equal(attrappe.body.querySelectorAll('.ma-panel').length, 1, `${name}: pop-up ${n} open`);
       nurEnglisch(attrappe.body.querySelectorAll('.ma-overlay')[0]);
@@ -493,7 +513,7 @@ test('a refused machine puts the parked content back; an EMPTY place is not park
   frisch(); taste(4, 'maschine').click(); await warte();
   menue().querySelectorAll('[data-ma-typ="takt16"]')[0].click(); await warte();
   assert.deepEqual(posts(), [['/plaetze', { platz: 4, typ: 'leer' }], ['/maschine/neu', { platz: 4, typ: 'takt16' }],
-    ['/plaetze', { platz: 4, typ: 'seq', gruppe_id: 'g7' }]]);
+    ['/plaetze', { platz: 4, typ: 'seq', gruppe_id: 'g7', restore: true }]]);   // restore: no new content, the GAIN of the place stays
   assert.ok(attrappe.body.querySelectorAll('#meldung')[0].textContent.includes('16 Cypher Modular tracks'));
   attrappe.antworten['POST /maschine/neu'] = alt;
   frisch(); taste(1, 'maschine').click(); await warte();
@@ -522,7 +542,7 @@ test('a place that does not become EMPTY (not silent) gets no machine and no res
   frisch(); taste(4, 'maschine').click(); await warte();
   menue().querySelectorAll('[data-ma-typ="takt16"]')[0].click(); await warte();
   assert.deepEqual(posts(), [['/plaetze', { platz: 4, typ: 'leer' }]]);
-  assert.ok(attrappe.body.querySelectorAll('#meldung')[0].textContent.includes('place 4 is not silent'));
+  assert.ok(attrappe.body.querySelectorAll('#meldung')[0].textContent.includes('place D is not silent'));
   attrappe.antworten['POST /plaetze'] = { j: { ok: true } };
   lagePlaetze = LEER; await ansicht.holeLage(); await warte();
 });

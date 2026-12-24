@@ -1,6 +1,6 @@
 ---
 name: djk-live
-description: 'Use when a human wants to make music live with you over the running decks and streams of the cypher-dj studio (tools strudel, klang, regler, fx, maschine, loopdeck, rec): "give me drums", "now a piano", "quieter", "more reverb", "acid", "start the groove machine", "say something over it", "record that into the loop deck", "launch the next scene", "keep going on your own", "stop everything". Also when they redirect or take over while you play and then hand the controls back, and when something sounds off-beat, inaudible, stressful or on the wrong channel. A jam in a workbench module with eight tracks that may become a song belongs to djk-jam (tool jam); what to play is in djk-craft. Not for producing finished songs and not for building new studio features.'
+description: 'Use when a human wants to make music live with you over the running decks and streams of the cypher-dj studio (tools strudel, klang, regler, fx, maschine, loopdeck, rec): "give me drums", "now a piano", "quieter", "more reverb", "acid", "start the groove machine", "say something over it", "record that into the loop player", "launch the next scene", "keep going on your own", "stop everything". Also when they redirect or take over while you play and then hand the controls back, and when something sounds off-beat, inaudible, stressful or on the wrong channel. A jam in a workbench module with eight tracks that may become a song belongs to djk-jam (tool jam); what to play is in djk-craft. Not for producing finished songs and not for building new studio features.'
 ---
 
 # djk live: playing with a human
@@ -12,7 +12,7 @@ You play through the MCP server **`djk-hand`** (`djk/hand/`, registration in `dj
 shell: the page server enforces the rules below for every caller, and the hand gives every agent the same controls.
 
 **First step of every session: call `ueberblick` once, before anything else.** It reads what the studio holds right now (the eight
-streams with kind and owner, the four places, graphs, the library) and changes nothing. Do not conclude that a channel or a sound
+streams with kind and owner, the places, graphs, the library) and changes nothing. Do not conclude that a channel or a sound
 is missing before you have read it. If `fehlt` holds `route lage did not answer`, the studio is off: see the next section.
 
 **Your own notes:** read `references/own-notes.md` if it has entries; write what you learn there, not into the other files: an update keeps this file and replaces the others.
@@ -29,7 +29,7 @@ starts the blocks its autostart settings name instead (default: Strudel, instrum
 - After a start the faders are down. Stream aliases `erz/<n>` you may open yourself (`regler … nach:-6 takte:0`); a container strip of any place type you open as a ramp.
 - A test pattern loops until it is replaced: announce a steady tone first.
 
-Read `references/studio-start.md` for the compressor, the trim, the table of the four places and how each opens.
+Read `references/studio-start.md` for the compressor, the trim, the table of the places and how each opens.
 
 ## Record the set (at the start)
 
@@ -119,9 +119,9 @@ do not start neutral: pick a pairing yourself that fits the time and the last th
 | Baukasten instrument or effect | `graphen` (read) · `graph {kanal, name}` |
 | Tempo / wait | `tempo {bpm 60..200}` · `warte {takte 1..64}` or `warte {bis_takt N}` |
 | Arcs, scenes | `aufbau`, `bogen`, `spur`, `spuren`, `mischung`, `szene` (see "The routine") |
-| Silence | `stille` silences the Strudel streams (wait ~12 s, then `pegel`); `stille {alles: true}` also stops decks, groove machines, loop decks and the arrangement transport. `abbrechen` ends your running ramps and arcs and stops `klang fahre` fades |
+| Silence | `stille` silences the Strudel streams (wait ~12 s, then `pegel`); `stille {alles: true}` also ends your automation tracks and ramps and stops decks, groove machines, the loop player and the arrangement transport. `abbrechen` ends your running ramps and arcs and stops `klang fahre` fades |
 | Groove machines | `maschine {aktion, platz 1..4, ...}`: read `references/groovebox.md` before the first call |
-| Loop decks and the session grid | `loopdeck` (two decks, 4 tracks of 8 cells), `session` (one grid over both decks: scenes, cells, slices), `box`, `loop`, `loops`: read `references/loop-decks.md` before the first call |
+| The loop player and the session grid | `loopdeck` (8 tracks of 8 cells), `session` (the same grid: scenes, cells, slices), `box`, `loop`, `loops`: read `references/loop-decks.md` before the first call |
 | Record into the loop library | `rec {beats 1 · 2 · 4 · 8 · 16 · 32, name, quelle?}`: the loop lands in `loops`; `loopdeck laden {quelle: {loop: name}}` loads it, `loopdeck start` plays it |
 | Let the groove drift | `schwarm {aktion: start, fuehrer, stimmen}`: voices that flock around the human's drums, see `references/hand-tools.md` (Pattern swarm); `schwarm {aktion: stopp}` or `stille` ends it. A melody keeps `unruhe: 0` and wanders in tones only (`tonart` on the swarm, `tonweite` 2 to 3 on the voice), a bass under a kick sets `meidet_fuehrer: true` and keeps its root |
 | Let the streams lean on each other | `verhalten {aktion: setze, stroeme: [{strom, rolle: anker\|folgt\|frei}]}`, then `kopplung` and `ritt`: a layer over the patterns of the streams, switchable per stream and as a whole, see `references/hand-tools.md` (Channel behaviour); `verhalten {aktion: stopp}` or `stille` ends it and the originals play again |
@@ -203,13 +203,13 @@ Evidence behind these rules: `references/how-a-change-sounds.md`.
 **When they say:** "keep going": one change every 8 bars, announced, then `pegel`; `analyse_live` `stillstand` `still: true` means change now. "Boring": a form problem: give the running patterns a 4- or 8-bar form and start a self-running `spur` arc (8-bar blocks, next bar; check `anker_takt`). "Always the same loop": change it, never stop. "Annoying": density: a hole in the densest layer, the thinnest layer down, no new voice. "Stressful": do not escalate (tempo down, eighths, one layer less). "Acid": resonance ≤ 0.8, drive ≤ 18, cutoff ≤ +12. Loops only in their own tempo and on the phrase. Full moves: `references/complaints-and-takeover.md`.
 
 **Stop = silence immediately.** On "stop" or "stop everything": `stille {alles: true}` as the first move, nothing repaired first
-(it saves the scene `_vor_stille`), then `abbrechen`, then `pegel` about 12 s later. Read `nicht_gestoppt` in the answer.
+(it saves the scene `_vor_stille` and ends your tracks and ramps), then `pegel` about 12 s later. Read `nicht_gestoppt` in the answer.
 
 ## The routine in few calls
 
 For a longer take, build an arc instead of single moves. Always name what you play (`bezeichnung` on `strudel`, `name` on
 every layer of an arc): the name is what the human reads on the channel strip, from two metres away.
-1. `aufbau laden {name}` brings the stored session back (tempo, graphs, scene, the four container faders as 2-bar ramps).
+1. `aufbau laden {name}` brings the stored session back (tempo, graphs, scene with its groove machines, the strip faders of the places as 2-bar ramps).
 2. `bogen {..., probe: true}` checks the arc and answers the plan; fix what it names, nothing is scheduled yet.
 3. `bogen {name, takte, schichten, bruch?}` plays it (layers with `rein`/`raus` fades, one break and drop); `spuren` shows
    `bogen.naechste`, what changes in how many bars.
@@ -220,6 +220,9 @@ every layer of an arc): the name is what the human reads on the channel strip, f
    verdict per stream and bar (`sharp`, `busy`, `out of key`) and a key clash between streams.
 
 Read `references/takes-and-scenes.md` for a 32-bar arc shape, a chain of arcs, scripted takes and scenes (`szene sichern {name}`, `szene laden {name, takte}`; `szene laden _vor_laden` is the undo). Read `references/answers.md` when an answer carries a field you do not know, `references/counter.md` when a voice is "overdue" (`gewissen`).
+
+Machine launches and machine knob rides that have to land on a bar go into `spur` too, and templates are prepared before the
+set (`spur {prepare: true}`, fired with `spur {name}`): `references/groovebox.md`, "On a named bar".
 
 ## Streams 5, 6, 7, 9, 10 and the channels
 
@@ -256,9 +259,9 @@ Which strips need the ramp, the exact rates, overlapping ramps (`verschoben_auf`
 
 A restart interrupts their sound: only with their yes, at a moment they choose. A different tempo needs no restart.
 Note the faders (`lage.regler`) and tell them afterwards what they need to switch back on. Restarting only the page server costs no sound.
-After a core restart the four container channel faders (`deck/1`, `deck/2`, `pad/1`, `pad/2`) start closed at -200 dB:
+After a core restart the strip faders of the places A to H (`deck/1`, `deck/2`, `pad/1`, `pad/2`, `place/5` to `place/8`) start closed at -200 dB:
 a stream on a live place measures at its track and group but is silent at `pm` and `master` until its container fader
-is raised again (as a ramp of at least 1 bar). `aufbau laden` raises them: it opens the four faders as 2-bar ramps, whatever the place holds, and restores the graphs of the Baukasten streams; `ausgelassen` lists what it did not restore, with the reason. Graphs of the instrument streams and live knob turns survive a studio restart; save a Surge sound you built from scratch (`klang speichere`) all the same. A restart also creates a new agent key; an MCP server started before it
+is raised again (as a ramp of at least 1 bar). `aufbau laden` raises them: it opens the stored faders of the place strips as 2-bar ramps, whatever the place holds, and restores the graphs of the Baukasten streams; `ausgelassen` lists what it did not restore, with the reason. Graphs of the instrument streams and live knob turns survive a studio restart; save a Surge sound you built from scratch (`klang speichere`) all the same. A restart also creates a new agent key; an MCP server started before it
 must be reconnected.
 
 ## More

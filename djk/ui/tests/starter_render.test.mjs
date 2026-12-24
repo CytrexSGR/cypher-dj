@@ -31,7 +31,7 @@ function projekt(kit) {
     note(b + 0.5, 42);
   }
   return {
-    format: 'cypherdj-projekt/2', name: 'Proof', rev: 1, wiedergabe_rev: 1, tempo_bpm: 128, taktart: [4, 4],
+    format: 'cypherdj-projekt/4', name: 'Proof',rev: 1, wiedergabe_rev: 1, tempo_bpm: 128, taktart: [4, 4],
     loop: { an: false, von_beat: 0, bis_beat: 16 }, metronom: { an: false, pegel_db: -12, ziel: 'master' },
     gruppen: [], master: { fader_db: 0 },
     spuren: [{ id: 's1', nr: 1, name: 'Drums', farbe: '#e0563b', art: 'instrument', geraet: { art: 'intern', name: 'kit', kit },

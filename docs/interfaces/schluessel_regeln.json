@@ -42,7 +42,7 @@
   "mitglied_eigener_gruppe": "zyklus",
   "dj": {
     "erlaubt": [
-      {"quelle": "deck", "nr": [1, 4]},
+      {"quelle": "deck", "je_art": ["deck", "pad"], "grund": "what the player of that place plays is there before the arrangement block; the number is the place number"},
       {"quelle": "erz", "nr": [1, 1]}
     ],
     "zyklus": [
@@ -51,7 +51,8 @@
     "quelle": [
       {"quelle": "erz", "nr": [2, 3], "grund": "host return paths are collected after arr_->block"},
       {"quelle": "erz", "nr": [5, 8], "grund": "host return paths are collected after arr_->block"},
-      {"quelle": "pad", "nr": [1, 2], "grund": "loops_->block runs after arr_->block"}
+      {"quelle": "deck", "je_art": ["module", "loops"], "grund": "no player feeds these places: what sounds there is the output of the arrangement itself; key a track or group of it instead"},
+      {"quelle": "pad", "je_art": ["pad"], "grund": "the key of a pad place is written as deck with its place number; the number here is the pad index, only pad places have one"}
     ]
   },
   "faelle": [

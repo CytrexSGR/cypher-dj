@@ -109,6 +109,8 @@ export function bindeMaschineArrangement(ctx) {
   $('verlauf-liste').before(feld);
 
   let lauf = false, quellen = [], wahl = 0, modus = 'kette', laeufe = [];
+  let fehlerZeile = null;   // the message line of the page lies behind the dialog: a refusal stands in the dialog too
+  const nein = (text) => { if (fehlerZeile) fehlerZeile.textContent = text; ctx.melde(text, true); };
   const sperre = () => { knopf.disabled = !st.projekt || lauf; };
   ctx.beimProjekt.push(() => sperre());
 
@@ -156,7 +158,7 @@ export function bindeMaschineArrangement(ctx) {
       for (const t of bankTasten(q.muster)) {
         const b = el('button', `ma-taste-${t.nr}`, String(t.nr)); b.classList.toggle('leer', t.leer);
         b.title = t.leer ? `Pattern ${t.nr} is empty: it plays silence` : `Append pattern ${t.nr}`;
-        b.addEventListener('click', () => { const r = tasteAnhaengen(kettenFeld.value, t.nr); kettenFeld.value = r.text; if (r.fehler) ctx.melde(r.fehler, true); });
+        b.addEventListener('click', () => { const r = tasteAnhaengen(kettenFeld.value, t.nr); kettenFeld.value = r.text; fehlerZeile.textContent = ''; if (r.fehler) nein(r.fehler); });
         bank.append(b);
       }
       const zurueck = el('button', 'ma-loeschen', 'CLEAR'); zurueck.addEventListener('click', () => { kettenFeld.value = ''; });
@@ -176,32 +178,34 @@ export function bindeMaschineArrangement(ctx) {
     const neu = document.createElement('option'); neu.value = ''; neu.textContent = 'New group'; grSel.append(neu);
     for (const g of gr) { const o = document.createElement('option'); o.value = g.id; o.textContent = `Into ${g.name}`; grSel.append(o); }
     grSel.hidden = gr.length === 0;
+    fehlerZeile = el('p', 'ma-fehler'); fehlerZeile.setAttribute('role', 'alert');
     const los = el('button', 'ma-los', 'WRITE'); const weg = el('button', 'ma-weg', 'CANCEL');
     weg.addEventListener('click', schliesse);
     los.addEventListener('click', () => starte({ q, kettenFeld, laufSel, pos, grSel, los }));
-    feld.replaceChildren(kopf, quelleSel, modi, koerper, el('label', null, 'Position (beat)'), pos, grSel, los, weg);
+    feld.replaceChildren(kopf, quelleSel, modi, koerper, el('label', null, 'Position (beat)'), pos, grSel, fehlerZeile, los, weg);
     feld.hidden = false;
   }
 
   async function starte({ q, kettenFeld, laufSel, pos, grSel, los }) {
     if (lauf) return;
     const ab = positionParsen(pos.value);
-    if (ab.fehler) { ctx.melde(ab.fehler, true); return; }
+    fehlerZeile.textContent = '';
+    if (ab.fehler) { nein(ab.fehler); return; }
     let kette, nr;
     if (modus === 'kette') {
       const p = ketteParsen(kettenFeld.value);
-      if (p.fehler) { ctx.melde(p.fehler, true); return; }
+      if (p.fehler) { nein(p.fehler); return; }
       kette = p.kette;
     } else {
       nr = Number(laufSel.value);
-      if (!Number.isInteger(nr) || nr < 1) { ctx.melde(MASCHINE_ARRANGEMENT_FEHLER.verlauf_leer, true); return; }
+      if (!Number.isInteger(nr) || nr < 1) { nein(MASCHINE_ARRANGEMENT_FEHLER.verlauf_leer); return; }
     }
     lauf = true; los.disabled = true; sperre(); ctx.melde('Writing the sequence…');
     try {
       await ctx.schreiber.leerWarten();
       const slug = st.slug, rev = st.projekt?.rev;
       const r = await ctx.holeJson('/proj/maschine_arrangement', arrangementKoerper({ rev, quelle: q, modus, kette, lauf: nr, abBeat: ab.beat, gruppeId: grSel.value }));
-      if (r.status !== 200) { ctx.melde(ctx.fehlerText(r), true); if (r.status === 409 && r.j?.fehler === 'rev_veraltet') ctx.ladeAktuell(); return; }
+      if (r.status !== 200) { nein(ctx.fehlerText(r)); if (r.status === 409 && r.j?.fehler === 'rev_veraltet') ctx.ladeAktuell(); return; }
       schliesse();
       if (st.slug === slug) ctx.ladeAktuell();
       const b = berichtZeilen(r.j?.bericht);

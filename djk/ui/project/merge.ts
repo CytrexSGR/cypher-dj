@@ -6,13 +6,14 @@ import { nachkommen } from './routing_rules.ts';
 import { beatsAusSek, hatKarte, stempelKarte, type MitTempo } from './tempo_rechnung.ts';
 import { brauchtFreeze, istWirt } from './freeze.ts';
 import {
-  MAX_SPUREN, istSendZiel, SAMPLERATE, herkunft, kanonisch, spurSicht, sucheSpur, type Gruppe, type Herkunft, type Projekt, type Spur,
+  MAX_MOD_ZIELE, MAX_SPUREN, istSendZiel, SAMPLERATE, herkunft, kanonisch, spurSicht, sucheSpur, type Gruppe, type Herkunft, type ModZiel,
+  type Projekt, type Spur,
 } from './model.ts';
+import { FORM_NAME, FORM_NR, sendLanen } from './envelope_send.ts';
+import type { Punkt } from './lane.ts';
 
-// Das Pan-Gesetz der Spur (cos/sin über (pan+1)·π/4, arr_output.cpp:2, arr_mischen_track.cpp pan_gain) senkt jeden Kanal bei Pan 0 um 20·log10(√2).
-// Der Render enthält das Gesetz der Quellen schon; die neue Spur wendet es mit Pan 0 ein zweites Mal an.
-// Dieser Gain am Clip hebt das auf (P2).
-export const PAN_MITTE_DB = 20 * Math.log10(Math.SQRT2);
+// The pan of a track strip is a balance with 0 dB at the centre (core: balance_gain). The render holds the pan of the sources, the new track plays it
+// at pan 0 and fader 0, so its clip carries no gain.
 export const EPS = 1e-9;
 
 export class MergeFehler extends Error {
@@ -25,10 +26,38 @@ export interface MergePlan {
   spurIds: string[]; von: number; bis: number; ausgang: string | null; index: number; name: string; solo: boolean; ausserhalb: boolean;
   tempo: number; sicht: string;
   sends: { id: string; db: number }[];   // slice 3: the sends all sources share (the new track takes them over)
+  rides: SendRide[];                     // the send lanes all sources share (envelopes folded in), for the new track
+  sendMods: SendMod[];                   // the modulator targets on those sends all sources share
   // nested groups: the bounced group. The sources sit in it or in groups below it; the new track plays into it (`ausgang`), the groups strictly between
   // the sources and it sound in the render (see zwischenGruppen). Absent: all sources share one target, as always.
   unter?: string;
 }
+
+/** What the send of a source into one return does over time: its send lane and the send envelopes of its MIDI clips, as the playback folds them. */
+export interface SendRide { return_id: string; punkte: Punkt[]; gesperrt?: true }
+export type SendMod = { mod: string } & Omit<ModZiel, 'strang_id'>;
+
+function sendRides(p: Projekt, s: Spur): SendRide[] {
+  const retNr = new Map((p.returns ?? []).map((r) => [r.id, r.nr]));
+  return sendsSortiert(s).flatMap(({ id }): SendRide[] => {
+    const ziel = `send.${retNr.get(id)!}` as const, lane = s.automation?.find((l) => l.ziel === `send.${id}`);
+    let punkte = lane?.punkte.map((q) => ({ ...q }));
+    if (s.clips.some((c) => c.art === 'midi' && c.huellkurven?.some((h) => h.ziel === `send.${id}`))) {
+      const basis = lane ? [{ ziel, punkte: lane.punkte.map((q): [number, number, number] => [q.beat, q.wert, FORM_NR[q.form ?? 'linear']]) }] : [];
+      punkte = sendLanen(basis, s.clips, s, retNr).find((l) => l.ziel === ziel)!.punkte.map(([beat, wert, f]) => ({ beat, wert, form: FORM_NAME[f] }));
+    }
+    return punkte ? [{ return_id: id, punkte, ...(lane?.gesperrt ? { gesperrt: true as const } : {}) }] : [];
+  });
+}
+
+const sendMods = (p: Projekt, id: string): SendMod[] => (p.modulatoren ?? []).flatMap((m) => m.ziele
+  .filter((z) => z.strang_id === id && istSendZiel(z.ziel)).map(({ strang_id: _s, ...z }) => ({ mod: m.id, ...z })))
+  .sort((a, b) => (kanonisch(a) < kanonisch(b) ? -1 : 1));
+
+// The first modulator without room for the send targets of the new track. Moving a target off a source instead would take the source's modulation
+// away without a word.
+const vollerModulator = (p: Projekt, mods: SendMod[]) =>
+  (p.modulatoren ?? []).find((m) => m.ziele.length + mods.filter((x) => x.mod === m.id).length > MAX_MOD_ZIELE);
 
 // The groups strictly between the sources and the group `unter`: the chain of each source's target up to, not including, `unter`. Their fader, pan and
 // mute are part of the bounced sound (the new track plays into `unter`, which then acts once). Empty when every source plays into `unter` directly.
@@ -56,7 +85,9 @@ export function mergeSicht(p: Projekt, ids: string[], unter?: string): string {
       if (!s) return null;
       const sicht = JSON.parse(JSON.stringify(spurSicht(s))) as { clips: Record<string, unknown>[] };
       for (const c of sicht.clips) delete c.dekodiert;
-      return { sicht, fader_db: s.fader_db, pan: s.pan, mute: s.mute, solo: s.solo, ausgang: s.ausgang?.id ?? null, sends: sendsSortiert(s) };
+      const mods = sendMods(p, id);
+      return { sicht, fader_db: s.fader_db, pan: s.pan, mute: s.mute, solo: s.solo, ausgang: s.ausgang?.id ?? null, sends: sendsSortiert(s),
+        ...(mods.length ? { mods } : {}) };
     }),
   });
 }
@@ -118,13 +149,27 @@ export function mergePlan(p: Projekt, a: { spur_ids?: unknown; von_beat?: unknow
   // (the send is post fader and linear, so (sum of source * fader) * send equals the sum of the single sends only for the same send)
   const erste = JSON.stringify(sendsSortiert(spuren[0]));
   if (spuren.some((s) => JSON.stringify(sendsSortiert(s)) !== erste)) {
-    ab('merge_sends', 'the tracks have different sends; give the tracks identical sends (same returns, same levels), or none, and merge again');
+    ab('merge_sends', 'the tracks have different sends; give the tracks identical sends (same returns, same levels), or none, and merge again, '
+      + 'or bounce the tracks one by one');
+  }
+  // the rides of those sends go onto the new track; one track can hold them only when all sources do the same
+  const rides = spuren.map((s) => sendRides(p, s)), mods = spuren.map((s) => sendMods(p, s.id));
+  const klang = (i: number): string => kanonisch([rides[i].map((r) => [r.return_id, r.punkte.map((q) => [q.beat, q.wert, q.form ?? 'linear'])]), mods[i]]);
+  if (spuren.some((_, i) => klang(i) !== klang(0))) {
+    ab('merge_sends', 'the tracks ride their sends differently (send lanes, send envelopes or send modulation) and one new track cannot keep both: '
+      + 'bounce the tracks one by one (Bounce to New Track with a single track)');
+  }
+  const voll = vollerModulator(p, mods[0]);
+  if (voll) {
+    ab('merge_sends', `modulator ${voll.name ?? voll.id} is full (${MAX_MOD_ZIELE} targets), so the new track cannot get the send modulation too: `
+      + 'remove a target from it and try again');
   }
   return {
     spurIds: ids, von, bis, ausgang: [...ziele][0], index: Math.max(...spuren.map((s) => p.spuren.indexOf(s))) + 1,
     name: ((opt.praefix ?? 'Merge: ') + spuren.map((s) => s.name).join(' + ')).slice(0, 80), solo: spuren.every((s) => s.solo),
     ausserhalb: spuren.some((s) => liegtAusserhalb(s, von, bis, p)), tempo: p.tempo_bpm, sicht: mergeSicht(p, ids, opt.unter),
     sends: sendsSortiert(spuren[0]).map((x) => ({ ...x })),
+    rides: rides[0].map((r, i) => ({ ...r, ...(rides.some((x) => x[i].gesperrt) ? { gesperrt: true as const } : {}) })), sendMods: mods[0],
     ...(opt.unter !== undefined ? { unter: opt.unter } : {}),
   };
 }
@@ -149,8 +194,16 @@ export function mergeRegler(p: Projekt, ids: string[], unter?: string): Record<s
 }
 
 // Der Snapshot für den Render (P5): nur die gewählten Spuren, Gruppen bleiben; eine Wirt-Spur ohne Freeze rendert nicht.
-export function mergeWiedergabe(p: Projekt, ids: string[]): Projekt {
+export function mergeWiedergabe(p: Projekt, ids: string[], unter?: string): Projekt {
   const q = structuredClone(p);
+  // the groups the result plays through again (all but those between the sources and `unter`) lose their fader lane: a lane beats the neutral grp row of
+  // mergeRegler, so it would be baked into the file and then act on it a second time
+  const zwischen = new Set(zwischenGruppen(p, ids, unter).map((g) => g.id));
+  for (const g of q.gruppen ?? []) {
+    if (zwischen.has(g.id) || !g.automation?.some((l) => l.ziel === 'fader')) continue;
+    g.automation = g.automation.filter((l) => l.ziel !== 'fader');
+    if (g.automation.length === 0) delete g.automation;
+  }
   q.spuren = q.spuren.filter((s) => ids.includes(s.id) && !(istWirt(s) && !s.freeze));
   // the render is dry (mergeRegler writes the send rows at -200) and a send lane would win over that row in the core: the snapshot has none
   for (const s of q.spuren) {
@@ -172,9 +225,17 @@ export function baueMergeProjekt(p0: Projekt, z: MergePlan, datei: { sha256: str
   if (z.solo) p = lauf(p, { befehl: 'spur_aendern', spur_id: id, solo: true });
   p = lauf(p, { befehl: 'clip_neu', spur_id: id, art: 'audio', start_beat: z.von, laenge_beats: z.bis - z.von,
     sha256: datei.sha256, pfad_hinweis: datei.pfad, name: z.name });
-  const c = sucheSpur(p, id)!.clips[0];
-  p = lauf(p, { befehl: 'clip_aendern', clip_id: c.id, gain_db: PAN_MITTE_DB });
   for (const x of z.sends) p = lauf(p, { befehl: 'send_setzen', strang_id: id, return_id: x.id, db: x.db });   // same undo step
+  for (const r of z.rides) {
+    p = lauf(p, { befehl: 'auto_neu', spur_id: id, ziel: `send.${r.return_id}`, punkte: r.punkte });
+    if (r.gesperrt) p = lauf(p, { befehl: 'auto_aendern', lane_id: sucheSpur(p, id)!.automation!.at(-1)!.id, gesperrt: true });
+  }
+  if (z.sendMods.length) {
+    p = { ...p, modulatoren: p.modulatoren!.map((m) => {
+      const neu = z.sendMods.filter((x) => x.mod === m.id).map(({ mod: _m, ...x }) => ({ strang_id: id, ...x }));
+      return neu.length ? { ...m, ziele: [...m.ziele, ...neu] } : m;
+    }) };
+  }
   for (const q of z.spurIds) p = lauf(p, { befehl: 'spur_aendern', spur_id: q, mute: true });
   // slice 2 (E10): a muted source drops its mute and solo lanes (mute wins over solo in the kern: a mute lane would make the muted source audible next
   // to the merged audio, a solo lane would silence the other tracks); fader, pan and geraet.* stay. Locked lanes go too (merge is a deliberate command,
@@ -192,7 +253,7 @@ export function baueMergeProjekt(p0: Projekt, z: MergePlan, datei: { sha256: str
 
 // D12: null = die Quellen sind noch die vom Start; sonst der Grund
 export function pruefeMergeNochGleich(p: Projekt, z: MergePlan): 'veraltet' | 'merge_keine_spur_frei' | null {
-  if (mergeSicht(p, z.spurIds, z.unter) !== z.sicht) return 'veraltet';
+  if (mergeSicht(p, z.spurIds, z.unter) !== z.sicht || vollerModulator(p, z.sendMods)) return 'veraltet';
   if (p.spuren.length >= MAX_SPUREN) return 'merge_keine_spur_frei';
   return null;
 }

@@ -224,7 +224,7 @@ def _limiter(t, hand, z):
         if spitze > decke + 0.1:
             t.rot("limiter_haelt_decke_nicht", text=f"the peak is {spitze:.2f} dB over a ceiling of {decke} dB")
         elif spitze < decke - J3.LIM_MAX_UNTER_DECKE_DB:
-            t.rot("limiter_zu_leise", text=f"the peak is {decke - spitze:.1f} dB under the ceiling, the pan law accounts for 3 dB")
+            t.rot("limiter_zu_leise", text=f"the peak is {decke - spitze:.1f} dB under the ceiling, a centred track should reach it")
 
 
 def _pdc(t, hand, z):

@@ -1,12 +1,13 @@
 // Set to project (slice 1): the pure converter project/set_project.ts with a hand-made journal and a live container built by commands.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuesProjekt } from '../project/model.ts';
+import { MAX_BEAT, stromSpur } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { pruefeProjekt } from '../project/model_check_project.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { wendeMusterAn } from '../project/pattern_clip.ts';
 import { JAM_TAKTE, jamSchleife, schleifenErgebnis } from '../project/jam_loop.ts';
-import { leseJournal, setZuProjekt, zeitachse, SetFehler } from '../project/set_project.ts';
+import { journalLeser, leseJournal, setZuProjekt, zeitachse, SetFehler } from '../project/set_project.ts';
 import { musterZuEreignissen } from '../../generator/src/pattern_ereignisse.mjs';
 import { kompiliere } from '../../generator/src/compile.mjs';
 import { ereignisse } from '../../generator/src/window.mjs';
@@ -16,11 +17,10 @@ const leer4 = () => [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: '
 
 // a live container with the streams 1, 2 and 5 and a hall send on the track of stream 5
 function liveProjekt() {
-  const p = neuesProjekt('x'); p.live = true; p.plaetze = leer4();
-  return fuehreListeAus(p, [
+  const p = fuehreListeAus(livePlayer(leer4()), [
     { befehl: 'platz_setzen', platz: 3, typ: 'strudel' }, { befehl: 'strom_spur_neu', strom: 1 }, { befehl: 'strom_spur_neu', strom: 5 },
-    { befehl: 'strom_send', spur_id: 's2', ziel: 'hall', db: -6 },
   ]).projekt;
+  return fuehreListeAus(p, [{ befehl: 'strom_send', spur_id: stromSpur(p, 5).id, ziel: 'hall', db: -6 }]).projekt;
 }
 function evalCode(code) {
   const erg = musterZuEreignissen({ code, takte: JAM_TAKTE });
@@ -81,6 +81,78 @@ test('a recording without a head line or a bar is refused', () => {
   assert.throws(() => leseJournal('{"art":"muster"}\nnot json'), (e) => e instanceof SetFehler && e.grund === 'journal_kaputt');
   assert.throws(() => setZuProjekt({ journal: journal(kopf(), ende(17)), live: liveProjekt(), endeDatei: { s0: 0, rate: 48000, frames: 48000 } }, deps),
     (e) => e instanceof SetFehler && e.grund === 'set_zu_kurz');
+});
+
+test('reading a very long journal keeps a bounded number of control moves: the last one per control and step, every other line', () => {
+  const zug = (i, pfad) => ({ art: 'regler', beat: 16 + i / 100, pfad, wert: i, halter: 'mensch' });
+  const zeilen = [kopf(), ...Array.from({ length: 4000 }, (_, i) => zug(i, `spur/${1 + (i % 2)}/fader`)),
+    { art: 'muster', beat: 56, strom: 5, nr: 2, text: 'note("g3")', versatz: 0 }, ende(80)].map((z) => JSON.stringify(z));
+  const leser = journalLeser(500);
+  for (const z of zeilen) leser.zeile(z);
+  const j = leser.fertig();
+  const regler = j.zeilen.filter((z) => z.art === 'regler');
+  assert.ok(regler.length <= 500 && regler.length > 60, `${regler.length} moves kept`);
+  assert.deepEqual(regler.slice(-2).map((z) => z.wert), [3998, 3999], 'the last value of every control stays');
+  assert.equal(j.zeilen.at(-1).art, 'muster');
+  assert.ok(j.thinned > 0);
+  assert.ok(regler.every((z, i) => i === 0 || z.beat >= regler[i - 1].beat), 'the order stays');
+  const voll = leseJournal(zeilen.join('\n'));
+  assert.equal(voll.zeilen.length, 4001, 'a journal of normal size is read whole');
+  assert.equal(voll.gerastert, undefined);
+  const r = setZuProjekt({ journal: j, live: liveProjekt(), endeDatei: DATEI }, deps);
+  assert.ok(r.hinweise.some((h) => /very long/.test(h)), r.hinweise.join('; '));
+});
+
+test('a very long journal is thinned by value, not by time: a short kill, a mute tap and a hold survive among dense rides', () => {
+  // four faders riding all the time (a move every 0.1 beat), one of them killed for one beat; a mute held for half a beat
+  const zug = (beat, pfad, wert) => ({ art: 'regler', beat: Math.round(beat * 1e6) / 1e6, pfad, wert, halter: 'mensch' });
+  const zeilen = [];
+  for (let i = 0; i < 12000; i++) {
+    const beat = 16 + i / 10;
+    for (let k = 1; k <= 4; k++) {
+      const gekillt = k === 1 && beat >= 600 && beat < 601;
+      zeilen.push(zug(beat, `spur/${k}/fader`, gekillt ? -200 : -12 + 10 * Math.sin(i / (30 + 7 * k))));
+    }
+  }
+  zeilen.push(zug(700, 'spur/1/mute', 0), zug(700.25, 'spur/1/mute', 1), zug(700.75, 'spur/1/mute', 0));
+  zeilen.sort((a, b) => a.beat - b.beat);
+  const leser = journalLeser(6000);
+  for (const z of [kopf(), ...zeilen, ende(80)]) leser.zeile(JSON.stringify(z));
+  const j = leser.fertig();
+  const regler = j.zeilen.filter((z) => z.art === 'regler');
+  assert.ok(regler.length <= 6000, `${regler.length} moves kept of ${zeilen.length}`);
+  assert.ok(regler.some((z) => z.pfad === 'spur/1/fader' && z.wert === -200 && z.beat >= 600 && z.beat < 601), 'the kill is there');
+  assert.deepEqual(regler.filter((z) => z.pfad === 'spur/1/mute').map((z) => z.wert), [0, 1, 0], 'the mute tap is there');
+  // the promise of the hint: at every move of the night the kept value in force differs by less than the named amount
+  const abweichung = 0.3 * j.thinned;
+  assert.ok(j.thinned >= 1 && abweichung < 20, `thinned ${j.thinned}`);
+  assert.equal(j.gerastert, undefined, 'no time raster was needed');
+  const gilt = new Map(), behalten = new Set(regler.map((z) => `${z.pfad} ${z.beat}`));
+  for (const z of zeilen) {
+    if (behalten.has(`${z.pfad} ${z.beat}`)) gilt.set(z.pfad, z.wert);
+    assert.ok(Math.abs(gilt.get(z.pfad) - z.wert) < abweichung + 1e-9, `${z.pfad} at ${z.beat}: ${gilt.get(z.pfad)} for ${z.wert}`);
+  }
+  const r = setZuProjekt({ journal: j, live: liveProjekt(), endeDatei: DATEI }, deps);
+  assert.ok(r.hinweise.some((h) => /very long/.test(h) && /dB/.test(h)), r.hinweise.join('; '));
+});
+
+// A project ends at MAX_BEAT: 12 hours at 140 BPM are more than that. The set is converted as far as a project reaches, and says so.
+test('a set longer than a project can hold is converted up to the limit, with a hint, instead of not at all', () => {
+  const frames = Math.round(100800 * 60 / 128 * 48000);
+  const r = lauf([
+    { art: 'muster', beat: 32, strom: 5, nr: 2, text: 'note("g3 b3")', versatz: 0 },
+    { art: 'regler', beat: 40, pfad: 'spur/1/fader', wert: -6, halter: 'mensch' },
+    { art: 'ansage', beat: 100200, text: 'past the end' },
+    { art: 'muster', beat: 100400, strom: 5, nr: 3, text: 'note("c3")', versatz: 0 },
+    { art: 'regler', beat: 100500, pfad: 'spur/1/fader', wert: -40, halter: 'mensch' },
+  ], { eingabe: { endeDatei: { s0: 0, rate: 48000, frames } } });
+  assert.equal(r.takte, MAX_BEAT / 4);
+  assert.equal(r.projekt.loop.bis_beat, MAX_BEAT);
+  const g = pruefeProjekt(JSON.parse(JSON.stringify({ ...r.projekt, name: 'long' })));
+  assert.ok(!('fehler' in g), g.fehler);
+  assert.ok(r.abschnitte.every((a) => a.bis_takt <= MAX_BEAT / 4));
+  assert.ok(r.projekt.spuren.every((s) => s.clips.every((c) => c.start_beat + c.laenge_beats <= MAX_BEAT + 1e-6)));
+  assert.ok(r.hinweise.some((h) => /longer than a project/.test(h) && /25000 of 25200/.test(h)), r.hinweise.join('; '));
 });
 
 test('two streams and three pattern switches: clips at the right bars with notes; the result is a production project', () => {

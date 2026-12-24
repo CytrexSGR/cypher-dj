@@ -17,7 +17,7 @@ export const hostKnobName = (name) => { const m = /^Knob ([1-9]|[1-5][0-9]|6[0-4
  * uebernimm(ist) replaces the host reading with `ist` and forgets every value sent (the host knows best; the registry calls it when a face is built and when
  * the EFFECTS tab is entered, so a face and a card on one adapter agree). A send already waiting for its timer still goes out.
  * With opt.kanal (the channel, 'erz/2') the adapter has lernPfad(param) = `<kanal>/host/<host name>`, the key of host learn (POST /lernen/host {kanal, name}).
- * opt: { gruppe, kanal?, hostName(param) -> string | null, ist?, post(pfad, body) -> {ok, code, j}, melde?(text, fehler), beiAbgelehnt?(), wartMs?, timer?: {setTimeout} }.
+ * opt: { gruppe, kanal?, hostName(param), hostZuPanel?(name) (the inverse, for folge) -> string | null, ist?, post(pfad, body) -> {ok, code, j}, melde?(text, fehler), beiAbgelehnt?(), wartMs?, timer?: {setTimeout} }.
  */
 export function hostAdapter(opt) {
   const wartMs = opt.wartMs ?? 40, setze = opt.timer?.setTimeout ?? globalThis.setTimeout;
@@ -27,6 +27,8 @@ export function hostAdapter(opt) {
   return {
     ...(opt.kanal ? { lernPfad: (param) => { const n = opt.hostName(param); return n ? `${opt.kanal}/host/${n}` : undefined; } } : {}),
     uebernimm,
+    /** A hand moved the host parameter `name` through its learned slot row (host learn): remember the travel so the panel follows; nothing is sent. opt.hostZuPanel(name) -> panel param. */
+    folge(name, norm) { const param = opt.hostZuPanel?.(name); if (param && Number.isFinite(norm)) gesendet.set(param, Math.min(1, Math.max(0, norm))); },
     get: (param) => gesendet.get(param) ?? (typeof ist[param] === 'number' ? ist[param] : undefined),
     set(param, v) {
       const name = opt.hostName(param);
@@ -92,4 +94,18 @@ export function hostLernStand(ziele, wartetPfad, kanal, an) {
 export function hostLernAnfrage(schluessel, ziele, wartetPfad) {
   const z = (ziele ?? []).find((x) => hostSchluessel(x) === schluessel);
   return z && wartetPfad && wartetPfad === z.pfad ? { pfad: '/lernen', daten: { pfad: null } } : { pfad: '/lernen/host', daten: hostZiel(schluessel) };
+}
+
+/** The slot row of a host learn mapping as the page knows it: the kern reports `strom/<n>/bk/<k>`, the table says `erz/<n>/bk/<k>`. */
+export const erzSlotPfad = (pfad) => String(pfad ?? '').replace(/^strom\//, 'erz/');
+/** A /e/hand event moved a slot row: when the row has a host mapping (`ziele` of GET /lernen/host), tell the adapter of that channel's host panel the new travel
+ *  (adapterVon(kanal) -> adapter | undefined). Returns the channel whose panel has to be redrawn, else null. */
+export function hostFolge(ziele, pfad, wert, adapterVon) {
+  const p = erzSlotPfad(pfad), n = Number(wert);
+  if (!Number.isFinite(n)) return null;
+  const z = (ziele ?? []).find((x) => x.gelernt && x.pfad === p);
+  const a = z ? adapterVon(z.kanal) : undefined;
+  if (!a?.folge) return null;
+  a.folge(z.name, n);
+  return z.kanal;
 }

@@ -1,8 +1,6 @@
 # ADR 006: Keylock engine per use
 
-- **Status:** provisional; measurements M3 (real time in work threads, pull mode), M4 (ramps, small factor changes,
-  Bungee pitch scan), M19 (large stretch factors when reading in) and the listening session M18 (R3 against Bungee) are outstanding;
-  corrected after the re-check of dossier 01 (K1 to K4) on 2026-09-23
+- **Status:** accepted, built (checked against the code 2026-12-20: `djk/core/src/stretcher.cpp`, test `djk/core/tests/test_stretcher.cpp`). Was: provisional, measurements M3, M4, M19 and the listening session M18 outstanding; M4 and M19 are measured in `docs/architecture/stand/33-m04-tempo-rampen.md` and `docs/architecture/stand/07-m19-m20-offline.md`, the results of M3 and M18 are not recorded in the repo.
 - **Date:** 2026-09-23
 - **Requirements carried:** A9, A10, A12
 - **Related to:** ADR 020 (listening paths), 011 (workshop)

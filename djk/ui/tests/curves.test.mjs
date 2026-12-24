@@ -6,7 +6,7 @@ import { ZIELE, DECKS, art, GRIFF, griffZuMidi, midiRoh, wertAusMidi, formatiere
 test('Ziel-Liste: container strips A..D (11 rows each), player keys of decks 1..4, stream alias strips (10 rows each), plus xfader, master/pegel, cue/mix, cue/pegel', () => {
   // 1646 before the container core; minus deck/3 and deck/4 strips and the erz/1..3 and pad strips of the old model, plus 4 x 11 containers, 4 x 2 keys, 8 streams x 10 alias rows (132 strip rows), 14 x 64 graph knobs (896)
   // re-measured at the integration (X1), by prefix: deck 158 + pad 150 + erz 592 (8 streams x 74) + xfader 1 + master 67 + cue 2 + spur 768 (32 x (16 rows + 8 sends), the 16 rows with the FX 1 2 3 assign rows of the loop lane strip) + grp 208 + pm 1 + ret 88 + fx 128 (graph knobs of fx/3 and fx/4), measured with the container-core ZIELE table
-  assert.equal(ZIELE.size, 4595);
+  assert.equal(ZIELE.size, 4978);   // U3: + 4 module places and the loop player strip (75 rows each) + fader and PFL of the 4 busses of the band
   for (const p of ['deck/1/fader', 'deck/2/eq/tief', 'deck/1/kill/hoch', 'deck/2/play', 'deck/1/cue', 'xfader',
     'deck/1/pfl', 'deck/2/pfl', 'master/pegel', 'master/kleber', 'cue/mix', 'cue/pegel', 'erz/1/fader']) assert.ok(ZIELE.has(p), p);
 });
@@ -106,9 +106,21 @@ test('Strudel stream aliases erz/<n>: strip rows reachable, no keys, no crossfad
   for (const p of ['erz/1/fader', 'erz/1/eq/tief', 'erz/1/kill/hoch', 'erz/1/filter', 'erz/1/trim', 'erz/1/pfl', 'erz/9/fader', 'erz/10/pfl']) {
     assert.ok(ZIELE.has(p), p);
   }
-  assert.equal(art('erz/1/fader'), 'fader');
+  assert.equal(art('erz/1/fader'), 'spur_fader');
   assert.equal(art('erz/1/eq/mitte'), 'eq');
   for (const p of ['erz/1/play', 'erz/1/xseite', 'erz/4/fader', 'erz/8/fader', 'erz/11/fader']) assert.ok(!ZIELE.has(p), p);
+});
+
+// The page server resolves erz/<n>/fader onto the strom track's fader (core curve K_SPUR_FADER: max +6 dB, default 0 dB). The strip must use that
+// curve: with the deck curve an untouched stream showed closed while it sounded, and every click without a move raised the level by 6 dB.
+test('the fader of a Strudel stream is a track fader: default 0 dB, and a grip without a move keeps the level', () => {
+  const p = 'erz/2/fader';
+  assert.equal(vorgabe(p), 0);
+  assert.equal(formatiere(p, vorgabe(p)), '0.0 dB');
+  for (const db of [-30, -6, 0, 3, 6]) {
+    const u = griffZuMidi(p, GRIFF[art(p)].stellung(db));
+    assert.ok(Math.abs(wertAusMidi(p, u) - db) < 0.01, `${db} dB stays, got ${wertAusMidi(p, u)}`);
+  }
 });
 test('Containers C and D (pad/1, pad/2): strip and crossfader side reachable, no keys, other pads not', () => {
   for (const k of ['pad/1', 'pad/2']) {

@@ -45,9 +45,11 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
   const bool note = a->pfad == v::k_arr_note.pfad;   // sampler plan A1 task 7
   const bool stift = a->pfad == v::k_arr_stift.pfad;   // kraken patch field
   const bool zstart = a->pfad == v::k_arr_zelle_start.pfad, zstopp = a->pfad == v::k_arr_zelle_stopp.pfad;   // loop deck K6
-  const bool gwert = a->pfad == v::k_arr_geraet_wert.pfad;   // groove machines K4
+  const bool gstart = a->pfad == v::k_arr_geraet_wert_start.pfad;
+  const bool gwert = gstart || a->pfad == v::k_arr_geraet_wert.pfad;   // groove machines K4; the two share their first five fields
   const bool tkarte = a->pfad == v::k_arr_tempo_karte.pfad;   // tempo map task 3
-  if (!laden && !start && !stopp && !loop && !metronom && !auto_ && !arm && !note && !stift && !zstart && !zstopp && !gwert && !tkarte) return false;
+  const bool zweg = a->pfad == v::k_arr_zelle_verwerfen.pfad;
+  if (!laden && !start && !stopp && !loop && !metronom && !auto_ && !arm && !note && !stift && !zstart && !zstopp && !zweg && !gwert && !tkarte) return false;
   Befehl b{};
   b.id = m.werte[0].h;
   kopiere(b.quelle, m.werte[1].s, sizeof b.quelle);
@@ -143,6 +145,17 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.art = Befehl::ARR_GERAET_WERT;
     b.nr = m.werte[f::param].i;
     b.wert = m.werte[f::wert].f;
+    if (gstart) {
+      b.art = Befehl::ARR_GERAET_WERT_START;
+      b.ab_beat = m.werte[v::feld::k_arr_geraet_wert_start::ab_beat].d;
+    }
+  } else if (zweg) {
+    namespace f = v::feld::k_arr_zelle_verwerfen;
+    const char* spur = m.werte[f::spur].s;
+    if (spur[0] == 0 || std::strlen(spur) > 32) return ab("spur_bereich");
+    kopiere(b.pfad, spur, sizeof b.pfad);
+    b.art = Befehl::ARR_ZELLE_VERWERFEN;
+    b.ab_beat = m.werte[f::ab_beat].d;
   } else if (zstart || zstopp) {   // loop deck K6 (§4.11). Order of the refusals: ki_gestoppt (above, also for the stop), spur_bereich (track id over 32 chars). The kern checks cell, range and the track
     const char* spur = m.werte[zstart ? static_cast<size_t>(v::feld::k_arr_zelle_start::spur) : static_cast<size_t>(v::feld::k_arr_zelle_stopp::spur)].s;
     if (std::strlen(spur) > 32) return ab("spur_bereich");
@@ -280,6 +293,12 @@ bool Netz::arr_ereignis(const Ereignis& e) {
     osc::Schreiber s(v::zustand_spur_pool);
     s.i(e.spur_an).i(e.spur_modus).i(e.spur_blocks_parallel).i(e.spur_einheiten_worker).i(e.spur_einheiten_caller).i(e.spur_seriell).i(e.spur_haengt).i(e.spur_spaet).i(e.spur_zurueck).i(e.spur_abgekoppelt).i(e.spur_ausgesetzt).i(e.spur_tausch_verschoben)
         .i(e.spur_bk_schlafend).i(e.spur_bk_geschlafen_bloecke);   // task 3.2
+    an_alle(s);
+    return true;
+  }
+  if (e.art == Ereignis::GRAPH_LATE) {   // §5.5h
+    osc::Schreiber s(v::e_graph_late);
+    s.i(e.deck).i(e.status);
     an_alle(s);
     return true;
   }

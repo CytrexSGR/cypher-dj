@@ -94,13 +94,12 @@ test('every selector of the table occurs in the page sources', () => {
   }
 });
 
-test('rows without a page element are named in README and manual', () => {
-  const dateien = ['README.md', path.join('docs', 'features.md')].map((f) => path.join(REPO, 'docs', 'veroeffentlichung', 'public', f));
-  for (const f of dateien) {
-    const text = fs.readFileSync(f, 'utf8');
-    assert.ok(text.includes('experimental, may change'), `${f}: tooltip text`);
-    for (const z of LAB_ZEILEN.filter((x) => x.seite === null)) assert.ok(text.includes(z.zeile), `${path.basename(f)} lacks: ${z.zeile}`);
-  }
+test('rows without a page element are named in the feature list, and the front page says what LAB means and links to that list', () => {
+  const lies = (...f) => fs.readFileSync(path.join(REPO, 'docs', 'veroeffentlichung', 'public', ...f), 'utf8');
+  const liste = lies('docs', 'features.md'), vorn = lies('README.md');
+  for (const text of [liste, vorn]) assert.ok(text.includes('experimental, may change'), 'tooltip text');
+  assert.ok(vorn.includes('](docs/features.md#labs)'), 'README links to the Labs section');
+  for (const z of LAB_ZEILEN.filter((x) => x.seite === null)) assert.ok(liste.includes(z.zeile), `features.md lacks: ${z.zeile}`);
 });
 
 test('the LAB mark sits inside the right edge of its host and above the text line (no overflow, no scroll width)', () => {

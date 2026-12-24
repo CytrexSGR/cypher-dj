@@ -2,12 +2,13 @@
 // Scheibe 21: Annahme (Verriegelung, Autonomie, Vorschläge, Kopplung), Hörschein-Register, Tasten, Abgleich nach Neustart.
 // Aufruf: node src/conductor.ts [--konfig <pfad>] [--kern-port <n>] [--set-id JJJJ-MM-TT_hhmm]
 //                               [--ki-spur deck/1,pad/1] [--kern-konfig <kern.toml>] [--journal voll|schlank]
-//                               [--sets-ordner <dir>] [--bestand-ordner <dir>]
+//                               [--sets-ordner <dir>] [--bestand-ordner <dir>] [--studio-cpus <list>]
 // Umgebung: CYPHERDJ_INSTANZ (ROADMAP Z2), LEITSTAND_MUTATION (nur Prüfung: autonomie_aus, kopplung_aus,
 // wiederaufnahme_aus). Ohne --set-id setzt der Leitstand ein laufendes Set fort (src/resume.ts).
 // Erste Zeile auf stdout beginnt mit "leitstand:" (bereit).
 import fs from 'node:fs';
 import path from 'node:path';
+import { storeLock } from './store_lock.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -16,6 +17,8 @@ import {
   ansageFuer, ART_JE_ADRESSE, journalModus, journalWuerdig, NICHT_INS_JOURNAL, resumeLiestZeile, type JournalModus,
 } from './ereignisse.ts';
 import { Hub, RpcFehler, type Client, type Rolle } from './hub.ts';
+import { bootId, IncidentFile, incidentFilePath, readHandLogTail, stateFolderFor } from './incident_file.ts';
+import { IncidentRecorder, type LoadPicture } from './incident_recorder.ts';
 import { Journal, journalZeilen, setIdAus, type JournalZeile, type Von } from './journal.ts';
 import { KernAnbindung, type KernZustand } from './core.ts';
 import { ladeKonfig, type Laufzeit } from './config.ts';
@@ -25,6 +28,7 @@ import { mitAutonomie } from './autonomy.ts';
 import type { Hoerschein } from './listening_slips.ts';
 import { fortsetzbar, merkeAktuell } from './resume.ts';
 import { ladeKernWerte } from './core_config.ts';
+import { DEFAULT_STUDIO_CPUS, loadAverage, parseCpuList, topStudioProcesses } from './load_picture.ts';
 import type { MenschenPlan } from './plan.ts';
 import { BERICHT_FRIST_NS, TaktStrom, type Ereignis, type TaktZustand } from './bar.ts';
 import { pruefer, SCHEMA_MCP } from './contract.ts';
@@ -61,6 +65,8 @@ export interface LeitstandOptionen {
   setsOrdner?: string;    // journal folder (storage table kind journal): wins over the config key sets; djk-start passes it
   bestandOrdner?: string; // track library folder (storage table kind bestand): wins over the config key bestand; djk-start passes it
   journal?: JournalModus; // lean operating journal: wins over the config key journal; absent in both = voll (ereignisse.ts journalWuerdig)
+  studioCpus?: string;    // CPU list the incident recorder watches (djk-start passes the core's CPUs); absent = DEFAULT_STUDIO_CPUS
+  incidentFile?: string | null; // incident file: undefined = incidentFilePath(instance, env), null = recorder off
 }
 
 // Nach /k/willkommen sammelt der Leitstand /q/stand so lange, bevor er abgleicht (§4.1: willkommen, neustart und
@@ -93,6 +99,8 @@ export class Leitstand {
   // Scheibe 31: wer auf eine Kern-Quittung wartet, die nicht über einen Plan der Annahme läuft (laden, §4.4).
   // Schlüssel wie intake.ts: "<quelle>:<id>".
   private readonly wartendeQuittungen = new Map<string, { erfuellt: (f: Felder) => void; verworfen: (e: Error) => void }>();
+  private readonly recorder: IncidentRecorder | null = null; // frame gap recorder, null when switched off (incident_file.ts incidentFilePath)
+  private recorderTimer: NodeJS.Timeout | null = null;
 
   constructor(opt: LeitstandOptionen) {
     const geladen = ladeKonfig({ pfad: opt.konfigPfad, kernPort: opt.kernPort, env: opt.env });
@@ -157,12 +165,47 @@ export class Leitstand {
       schwellen: { hoerbarDb: kw.hoerbar_db, tiefOffenDb: kw.tief_offen_db }, maxStretcher: kw.max_stretcher,
       mutationen: (env.LEITSTAND_MUTATION ?? '').split(',').filter(Boolean),
     });
+    const incidentPfad = opt.incidentFile === undefined ? incidentFilePath(this.lz.instanz, env) : opt.incidentFile;
+    if (incidentPfad !== null) this.recorder = this.baueRecorder(incidentPfad, opt.studioCpus);
+  }
+
+  // The incident recorder with its real sources: the leitstand's own journal clock, /proc, the hand log and the incident file.
+  private baueRecorder(datei: string, studioCpus: string | undefined): IncidentRecorder {
+    if (studioCpus === undefined) process.stderr.write(`leitstand: no --studio-cpus, incident recorder assumes ${DEFAULT_STUDIO_CPUS}\n`);
+    let cpus: number[] = [];
+    let cpuFehler: string | undefined;
+    try { cpus = parseCpuList(studioCpus ?? DEFAULT_STUDIO_CPUS); } catch (e) { cpuFehler = `studio cpus: ${(e as Error).message}`; }
+    const ablage = new IncidentFile(datei);
+    const ordner = stateFolderFor(this.lz.instanz);
+    return new IncidentRecorder({
+      nowMs: Date.now,
+      monoNs: jetztNs,   // the journal's clock, so incident mono_ns and journal mono_ns compare
+      bootId: bootId(),
+      instance: this.lz.instanz,
+      picture: async (): Promise<LoadPicture> => {
+        const bild: LoadPicture = { load_avg: [0, 0, 0], top_studio_cpu: [] };
+        try { bild.load_avg = await loadAverage(); } catch (e) { bild.picture_error = `loadavg: ${(e as Error).message}`; }
+        if (cpuFehler !== undefined) { bild.picture_error = cpuFehler; return bild; }
+        try { bild.top_studio_cpu = await topStudioProcesses(cpus); } catch (e) { bild.picture_error = `proc: ${(e as Error).message}`; }
+        return bild;
+      },
+      handTail: () => readHandLogTail(ordner, 20),
+      write: (zeile) => {
+        ablage.append(zeile);
+        if (zeile.kind === 'gap') this.zeile('leitstand', 'incident', zeile as unknown as Record<string, unknown>, zeile.mono_ns, this.blockanfang());
+      },
+    });
   }
 
   async starte(): Promise<void> {
     this.wiederaufnehmen();
     await this.hub.starte();
     await this.kern.starte();
+    if (this.recorder) {
+      this.recorder.start();
+      this.recorderTimer = setInterval(() => void this.recorder?.tick(), 1000);
+      this.recorderTimer.unref();
+    }
   }
 
   // Leitstand-Neustart (Scheibe 21): liegt das Journal dieses Sets schon vor, übernimmt der neue Leitstand Pläne,
@@ -222,6 +265,9 @@ export class Leitstand {
   }
 
   async stoppe(): Promise<void> {
+    if (this.recorderTimer) clearInterval(this.recorderTimer);
+    this.recorderTimer = null;
+    this.recorder?.stop('sigterm');
     this.takt.stoppe();
     await this.kern.stoppe();
     await this.hub.schliesse();
@@ -280,6 +326,7 @@ export class Leitstand {
       merkeAktuell(this.lz.sets_pfad, this.journal.setId);
     }
     this.annahme.spiegel.aufnehmen(d);
+    this.recorder?.observe(d.adresse, d.felder);   // before the journal filter: /zustand/kern and /zustand/deck never reach the journal
     if (d.adresse === '/uhr') this.annahme.tick(d.felder.beat as number);
     if (NICHT_INS_JOURNAL.has(d.adresse)) return;
     const zeit = this.zeitVon(d);
@@ -362,6 +409,7 @@ export class Leitstand {
 
   private kernZustand(neu: KernZustand, t: number): void {
     if (neu === 'verbunden') this.neuVerbunden = true;   // the willkommen that caused it follows in vomKern
+    this.recorder?.coreState(neu === 'suche' ? 'gone' : 'back');
     const z = this.blockanfang();
     this.zeile('leitstand', neu === 'suche' ? 'kern_weg' : 'kern_da', { generation: this.kern.generation }, t, z);
     const takt = z ? z.takt : 1;
@@ -497,7 +545,7 @@ export class Leitstand {
 
   // §6.5: „Laden aus der Kiste nimmt die höchste Fassung zur Set-Basis, mit Stems, wenn vorhanden": höchste
   // r-Nummer unter den Fassungen mit basis_bpm = Set-Basis; mit_stems aus fassung.json analyse_quelle (§13.2).
-  private hoechsteFassung(materialId: string, basisBpm: number): { fassung: number; mitStems: 0 | 1 } | null {
+  private hoechsteFassung(materialId: string, basisBpm: number, ohneStems = false): { fassung: number; mitStems: 0 | 1 } | null {
     const dir = path.join(this.lz.bestand_pfad, materialId, 'fassungen');
     if (!fs.existsSync(dir)) return null;
     const praefix = `${Math.round(basisBpm * 1000)}_r`;
@@ -510,6 +558,7 @@ export class Leitstand {
       if (!fs.existsSync(fj)) continue;
       let j: { analyse_quelle?: string };
       try { j = JSON.parse(fs.readFileSync(fj, 'utf8')) as { analyse_quelle?: string }; } catch { continue; }
+      if (ohneStems && j.analyse_quelle === 'stems') continue;
       if (!bester || r > bester.r) bester = { r, mitStems: j.analyse_quelle === 'stems' ? 1 : 0 };
     }
     return bester ? { fassung: bester.r, mitStems: bester.mitStems } : null;
@@ -522,7 +571,13 @@ export class Leitstand {
     const teil = path.join(materialId, 'fassungen', `${Math.round(basisBpm * 1000)}_r${fassung}`);
     const quelle = path.join(this.lz.bestand_pfad, teil);
     const ziel = path.join(this.arbeitsbestandPfad, teil);
-    if (fs.existsSync(path.join(ziel, 'fassung.json'))) return;
+    // last use of the track, read by the eviction of the store (djk/vorbereitung/storage_cap.py): the longest unused goes first
+    try { fs.writeFileSync(path.join(this.lz.bestand_pfad, materialId, 'used'), ''); } catch { /* a read-only store: the mark is optional */ }
+    if (fs.existsSync(path.join(ziel, 'fassung.json'))) {
+      // loaded just now: the page server's clean-up of the working stock goes by this time and keeps a recent copy
+      try { const t = new Date(); fs.utimesSync(path.join(ziel, 'fassung.json'), t, t); } catch { /* gone or read-only: it keeps its old time */ }
+      return;
+    }
     fs.mkdirSync(path.dirname(ziel), { recursive: true });
     const tmp = `${ziel}.tmp-${process.pid}-${jetztNs()}`;
     fs.cpSync(quelle, tmp, { recursive: true });
@@ -544,13 +599,24 @@ export class Leitstand {
       throw new RpcFehler('material_fehlt',
         `laden: keine Fassung von ${materialId} zur Set-Basis ${basisBpm} BPM in ${this.lz.bestand_pfad}`);
     }
-    this.kopiereInArbeitsbestand(materialId, basisBpm, f.fassung);
-    const id = ++this.idZaehler;
-    const felder = await this.wartAufQuittung('cypher', id, () => this.kern.sende('/k/deck/laden', {
-      id, quelle: 'cypher', deck, material_id: materialId, basis_bpm: basisBpm, fassung: f.fassung, mit_stems: f.mitStems,
-    }));
+    const sende = async (v: { fassung: number; mitStems: 0 | 1 }): Promise<Felder> => {
+      const frei = await storeLock(materialId);   // the eviction of the store skips a track that is being copied
+      try { this.kopiereInArbeitsbestand(materialId, basisBpm, v.fassung); } finally { frei(); }
+      const id = ++this.idZaehler;
+      return this.wartAufQuittung('cypher', id, () => this.kern.sende('/k/deck/laden', {
+        id, quelle: 'cypher', deck, material_id: materialId, basis_bpm: basisBpm, fassung: v.fassung, mit_stems: v.mitStems,
+      }));
+    };
+    let geladen = f, felder: Felder;
+    try { felder = await sende(f); } catch (e) {
+      // a version with stems locks four times the memory: over the core's budget the newest version without stems is loaded instead
+      const ohne = f.mitStems && e instanceof RpcFehler && e.code === 'budget_speicher' ? this.hoechsteFassung(materialId, basisBpm, true) : null;
+      if (!ohne) throw e;
+      geladen = ohne;
+      felder = await sende(ohne);
+    }
     return {
-      jetzt: this.jetzt(), deck, material_id: materialId, basis_bpm: basisBpm, fassung: f.fassung, mit_stems: f.mitStems,
+      jetzt: this.jetzt(), deck, material_id: materialId, basis_bpm: basisBpm, fassung: geladen.fassung, mit_stems: geladen.mitStems,
       status: felder.status === 3 ? 'fertig' : 'gestartet',
     };
   }
@@ -592,6 +658,7 @@ async function main(): Promise<void> {
     options: {
       konfig: { type: 'string' }, 'kern-port': { type: 'string' }, 'set-id': { type: 'string' },
       'ki-spur': { type: 'string' }, 'kern-konfig': { type: 'string' }, journal: { type: 'string' }, 'sets-ordner': { type: 'string' }, 'bestand-ordner': { type: 'string' },
+      'studio-cpus': { type: 'string' },
     },
   });
   const modus = values.journal === undefined ? undefined : journalModus(values.journal, undefined);
@@ -604,6 +671,7 @@ async function main(): Promise<void> {
     setsOrdner: values['sets-ordner'],
     bestandOrdner: values['bestand-ordner'],
     journal: modus,
+    studioCpus: values['studio-cpus'],
   });
   await l.starte();
   process.stdout.write(`leitstand: ws 127.0.0.1:${l.lz.ws_port} abo ${l.lz.abo_port} kern ${l.lz.kern_port} ` +

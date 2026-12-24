@@ -40,7 +40,7 @@ bool g_waechter = false;
 namespace {
 
 constexpr int64_t V = 537;
-constexpr float PAN = 0.70710678f;   // a centred track at the PM: -3 dB
+constexpr float PAN = 1.0f;   // a centred track at the PM: 0 dB
 
 std::string lies(const std::string& pfad) {
   std::ifstream f(pfad, std::ios::binary);

@@ -13,8 +13,8 @@
 
 namespace cdj {
 
-constexpr int ARR_RACK_SENDS = 2;                  // = ERZ_SENDS: 0 = room (fx/3), 1 = delay (fx/4)
-constexpr int ARR_RACK_DJ = PULT_CONTAINER;        // = Arrangement::DJ_KANAELE (static_assert in arr_rack_send.cpp)
+constexpr int ARR_RACK_SENDS = PULT_STREAM_SENDS;                  // = ERZ_SENDS: 0 = room (fx/3), 1 = delay (fx/4)
+constexpr int ARR_RACK_DJ = PULT_PLACES;           // = Arrangement::DJ_KANAELE (static_assert `rack-send-places` in arr_rack_send.cpp)
 
 struct ArrRackSend {
   float* l[ARR_RACK_DJ][ARR_RACK_SENDS] = {};      // the pairs the core hands over (dj_rack_ausgang); null: no pair, the share is dropped

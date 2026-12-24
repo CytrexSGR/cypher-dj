@@ -6,11 +6,12 @@
 // Rules: the round follows the selected Baukasten track (a selection change starts a round, another kind of track shows a hint); while the round
 // measures the window reads GET /proj/klang/runde every 400 ms (one request in flight), otherwise every 2 s; a stale round is restarted only after
 // 800 ms without a further project event; closing the window (and leaving the page) ends the round. UI texts English.
+import { pultPlaceIds } from '../pult.js';
 const ENTPRELL_MS = 800, MISST_MS = 400, RUHE_MS = 2000;
 const FENSTER_ID = 'runde';
 const SCHRITT_KEY = 'runde.schritt', BAUWEG_KEY = 'runde.bauweg', KICK_KEY = 'runde.kick';
 const SCHRITTE = [['fein', 'subtle'], ['normal', 'clear'], ['grob', 'strong']];
-const PLAETZE = ['A', 'B', 'C', 'D'];
+const PLAETZE = [...pultPlaceIds];
 const PEGEL_ANZEIGE_DB = 0.5;
 const TEXT = {
   knopf: 'FIND SOUND', knopfTitel: 'Find a sound by trying one-knob neighbours of the selected Cypher Modular track', titel: 'FIND SOUND',

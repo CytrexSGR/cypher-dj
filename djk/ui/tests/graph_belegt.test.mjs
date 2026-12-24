@@ -25,7 +25,9 @@ async function aufbau(t, versatz) {
   const orig = s.o.kern.sende.bind(s.o.kern);
   s.o.kern.sende = (adresse, f) => {
     const r = orig(adresse, f);
-    if (adresse === '/k/teil' || LADEN.has(adresse)) setTimeout(() => { for (const st of [1, 3]) ack(s.o, f, st); }, 5);
+    // control rows are answered inside sende: an open writes some 20 000 of them in packets of 100, a timer would cost a 20 ms poll per packet
+    if (adresse === '/k/teil') for (const st of [1, 3]) ack(s.o, f, st);
+    if (LADEN.has(adresse)) setTimeout(() => { for (const st of [1, 3]) ack(s.o, f, st); }, 5);
     return r;
   };
   const lebt = () => { for (const n of [5, 6, 9, 10]) { fs.mkdirSync(`${s.muster}${n}`, { recursive: true }); schreibeLebt(`${s.muster}${n}`, { strom: n, ziel: 'x' }); } };

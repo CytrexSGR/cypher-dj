@@ -11,7 +11,6 @@ import { warteBis } from './support/proj_context.mjs';
 import { alsAntwort, sha256Datei } from '../areas/proj/output.ts';
 import { projektSchluessel } from '../check/b14_measure.mjs';
 import { BOUNCE_LANE_NAME } from '../project/bounce.ts';
-import { PAN_MITTE_DB } from '../project/merge.ts';
 import { protokollDatei, renderAufrufe } from './support/render_aufrufe.mjs';
 
 async function ruf(f) {
@@ -58,7 +57,7 @@ test('2.2 (a) each art: 200, one undo step, a WAV in bounce/ whose sha256 is the
     const clip = spur(a, r.body.spur_id).clips.find((c) => c.id === r.body.clip_id);
     assert.ok(clip, `${art}: the clip is on the answered track`);
     assert.equal(clip.quelle.sha256, await sha256Datei(r.body.datei), `${art}: sha256 of the whole file`);
-    assert.deepEqual([clip.quelle.pfad_hinweis, clip.gain_db], [r.body.datei, PAN_MITTE_DB]);
+    assert.deepEqual([clip.quelle.pfad_hinweis, clip.gain_db], [r.body.datei, 0]);
     assert.ok(r.body.datei.startsWith(bounceOrdner(a) + path.sep) && /bounce-\d+\.wav$/.test(r.body.datei), `${art}: bounce/bounce-<id>.wav`);
     assert.deepEqual(dateien(a), [path.basename(r.body.datei)], `${art}: no .teil, no regler file`);
     assert.ok(!fs.existsSync(a.protokoll.wiedergaben.at(-1).datei), `${art}: the bounce playback is deleted`);

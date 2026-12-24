@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "cypherdj/generator.h"
@@ -369,6 +370,54 @@ int main() {
     int64_t on = -1, off = -1;
     for (const auto& x : w.evs) { if (x.s == 0x90 && x.d1 == 40) on = x.sample; if (x.s == 0x80 && x.d1 == 40) off = x.sample; }
     PRUEF(on == SPB - 1000 && off == 3 * SPB - 1000);
+  }
+  // DS-1: back-to-back notes of DIFFERENT pitches (Strudel default: a note is as long as its step). The Off of the old note goes out before the On of the new one at their
+  // common sample, as in the arrangement; otherwise a mono patch with single trigger or legato never sees a gap and keeps one envelope. The output sorts stably by offset.
+  const auto lauf = [&](std::initializer_list<cdj::ErzEv> noten, int taste = -1) {
+    Welt w;
+    w.erz.setze_strom(2, nullptr);
+    w.erz.setze_midi(2, 1, 1);
+    if (taste >= 0) {
+      w.erz.tasten_ziel(2);
+      w.erz.taste(taste, 100, true, 0);
+    }
+    w.erz.fenster(fenster2(0.0, 8.0, noten), 0.0);
+    w.bis(6 * SPB);
+    std::stable_sort(w.evs.begin(), w.evs.end(), [](const Ev& a, const Ev& b) { return a.sample < b.sample; });
+    return w.evs;
+  };
+  const auto reihe = [](const std::vector<Ev>& e) {   // "+38 -36 ..." in output order
+    std::string t;
+    for (const auto& x : e) t += (x.s == 0x90 ? " +" : " -") + std::to_string(x.d1);
+    return t;
+  };
+  {  // a sixteenth bass line
+    const auto e = lauf({ev(1.0, 36, 0.8f, 0.25), ev(1.25, 38, 0.8f, 0.25), ev(1.5, 40, 0.8f, 0.25), ev(1.75, 41, 0.8f, 0.25)});
+    std::printf("ds1 line:%s\n", reihe(e).c_str());
+    PRUEF(reihe(e) == " +36 -36 +38 -38 +40 -40 +41 -41");
+    PRUEF(e.size() == 8 && e[1].sample == e[2].sample && e[2].sample == SPB + SPB / 4);
+  }
+  {  // chords: every Off of the old chord before the first On of the new one, and the new notes are not cut by each other
+    const auto e = lauf({ev(1.0, 36, 0.8f, 1.0), ev(1.0, 40, 0.8f, 1.0), ev(1.0, 43, 0.8f, 1.0), ev(2.0, 38, 0.8f, 1.0), ev(2.0, 41, 0.8f, 1.0), ev(2.0, 45, 0.8f, 1.0)});
+    std::printf("ds1 chords:%s\n", reihe(e).c_str());
+    PRUEF(reihe(e) == " +36 +40 +43 -36 -40 -43 +38 +41 +45 -38 -41 -45");
+    PRUEF(e.size() == 12 && e[9].sample == 3 * SPB);
+  }
+  {  // a slide is an overlap (clip/legato above 1): the new On still comes BEFORE the old Off
+    const auto e = lauf({ev(1.0, 36, 0.8f, 0.5), ev(1.25, 38, 0.8f, 0.25)});
+    std::printf("ds1 slide:%s\n", reihe(e).c_str());
+    PRUEF(reihe(e) == " +36 +38 -36 -38");
+  }
+  {  // the handover on the first sample of a block (the old note is still open when that block starts)
+    const double b = 23040.0 / SPB;   // sample 90 * N
+    const auto e = lauf({ev(b / 2.0, 36, 0.8f, b / 2.0), ev(b, 38, 0.8f, 0.25)});
+    PRUEF(reihe(e) == " +36 -36 +38 -38");
+    PRUEF(e.size() == 4 && e[1].sample == 23040 && e[2].sample == 23040);
+  }
+  {  // a held key keeps its pitch: the pattern's due Off of that pitch is dropped, also in front of the next On
+    const auto e = lauf({ev(1.0, 38, 0.8f, 0.25), ev(1.25, 40, 0.8f, 0.25)}, 38);
+    std::printf("ds1 key held:%s\n", reihe(e).c_str());
+    PRUEF(reihe(e) == " +38 -38 +38 +40 -40");   // key on, off-before-retrigger by the pattern note, its On, then 40; no Off of 38 while the key is down
   }
   PRUEF_ENDE();
 }

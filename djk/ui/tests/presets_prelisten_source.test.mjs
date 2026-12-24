@@ -65,6 +65,10 @@ test('the key follows the sound, not the file: name, tags, notes and times do no
   assert.equal(vorhoerSchluessel(preset({ name: 'Other', tags: ['a'], notiz: 'n', geaendert: '2027-01-01T00:00:00.000Z', angelegt: '2027-01-01T00:00:00.000Z' }), q, null), k0);
   assert.equal(vorhoerSchluessel(preset({ beschreibung: { ...preset().beschreibung, text: 'Other.' } }), q, null), k0);
   assert.notEqual(vorhoerSchluessel(preset({ werte: { cutoff: 801 } }), q, null), k0);
+  // the same knobs with another modulation list are another sound: the preview must not come out of the cache of the still one
+  const slot = (tiefe) => [{ quelle: 'takt', ziel: 'filter.cutoff', tiefe }];
+  assert.notEqual(vorhoerSchluessel(preset({ modulation: slot(0.5) }), q, null), k0);
+  assert.notEqual(vorhoerSchluessel(preset({ modulation: slot(0.5) }), q, null), vorhoerSchluessel(preset({ modulation: slot(0.2) }), q, null));
   assert.notEqual(vorhoerSchluessel(preset(), { loop: 'starter-poly-chords' }, null), k0);
   assert.notEqual(vorhoerSchluessel(preset(), q, 'a'.repeat(64)), k0);
   assert.notEqual(vorhoerSchluessel(preset(), q, 'a'.repeat(64)), vorhoerSchluessel(preset(), q, 'b'.repeat(64)));

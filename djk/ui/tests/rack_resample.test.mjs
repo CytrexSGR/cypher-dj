@@ -20,7 +20,7 @@ const sinus = (frames, stille = 0) => {
   return f;
 };
 
-async function stapel(t, { bpm = 128, stille = 0, nurStille = false, rec = 'ok', aufnahmeBpm = bpm } = {}) {
+async function stapel(t, { bpm = 128, stille = 0, nurStille = false, rec = 'ok', aufnahmeBpm = bpm, waehrend } = {}) {
   const d = tmpOrdner(t, 'rack-rs-');
   const kits = path.join(d, 'kits'), muster = path.join(d, 'muster'), loops = path.join(d, 'loops');
   for (const x of [kits, muster, loops]) fs.mkdirSync(x);
@@ -34,16 +34,18 @@ async function stapel(t, { bpm = 128, stille = 0, nurStille = false, rec = 'ok',
     proTakt: () => 4,
     bpm: () => bpm,
     pollMs: 5,
-    fristMs: () => (rec === 'nie' ? 150 : 5000),
+    fristMs: () => (rec === 'nie' && !waehrend ? 150 : 5000),
     // what loopRecStart answers: the core's receipt; the loop folder appears after a short while, as the core writes it after the bars have been played
     starte: async (a) => {
       gesehen.starts.push(a);
       if (rec === 'abgelehnt') return { code: 200, j: { ok: true, quittung: { status: 6, grund: 'ki_gestoppt' } } };
       if (rec === 'keine') return { code: 200, j: { ok: true, quittung: null } };
       if (rec === 'http') return { code: 400, j: { fehler: 'unbekannte_beats', beats: a.beats } };
+      if (rec === 'nie') setTimeout(() => waehrend?.(a, s), 20);
       if (rec === 'ok') {
         const frames = a.beats * FRAMES_JE_BEAT_128;
-        setTimeout(() => {
+        setTimeout(async () => {
+          await waehrend?.(a, s);   // something happens while the take runs
           const neu = path.join(loops, `.${a.name}.neu`);
           fs.mkdirSync(neu);
           fs.writeFileSync(path.join(neu, 'loop.f32'), Buffer.from((nurStille ? new Float32Array(frames * 2) : sinus(frames, stille)).buffer));
@@ -73,8 +75,44 @@ async function stapel(t, { bpm = 128, stille = 0, nurStille = false, rec = 'ok',
   };
   const kitJson = () => JSON.parse(fs.readFileSync(path.join(kits, 'techno', 'kit.json'), 'utf8'));
   const pad = (note) => { const k = kitJson().klaenge.find((x) => x.note === note); return k ? { ...k, roh: lies32(path.join(kits, 'techno', k.datei)) } : null; };
-  return { d, kits, loops, post, kitJson, pad, gesehen, gestoppt };
+  const s = { d, kits, muster, loops, rack, post, kitJson, pad, gesehen, gestoppt };
+  return s;
 }
+
+test('the kit is fixed when the take starts: a kit picked during the take does not get it', async (t) => {
+  const s = await stapel(t, { waehrend: (_a, x) => fs.writeFileSync(path.join(x.muster, 'kit_ziel'), 'kit:other\n') });
+  schreibeKit(path.join(s.kits, 'other'), { noten: [36], frames: 480 });
+  const other = fs.readFileSync(path.join(s.kits, 'other', 'kit.json'), 'utf8');
+  const r = await s.post({ note: 36 });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(s.pad(36).quelle, 'resample:master:1', 'the take is on the kit that played when it started');
+  assert.equal(fs.readFileSync(path.join(s.kits, 'other', 'kit.json'), 'utf8'), other, 'the other kit is untouched');
+});
+
+test('a stop of Cypher during the take also stops the write', async (t) => {
+  const s = await stapel(t, { waehrend: (_a, x) => { x.gestoppt.an = true; } });
+  s.gestoppt.quelle = 'cypher';
+  const vorher = JSON.stringify(s.kitJson());
+  const r = await s.post({ note: 36 });
+  assert.deepEqual([r.code, r.j.grund], [409, 'ki_gestoppt'], JSON.stringify(r.j));
+  assert.equal(JSON.stringify(s.kitJson()), vorher, 'nothing was written');
+});
+
+test('the core aborts the take (a tempo change) or restarts: the wait ends at once and nothing is written', async (t) => {
+  for (const melde of [(a) => ['/e/mitschnitt', { name: a.name, beats: a.beats, status: 1, ab_beat: 0 }], () => ['/e/neustart', {}]]) {
+    const s = await stapel(t, { rec: 'nie', waehrend: (a, x) => x.rack.ereignis(...melde(a)) });
+    const t0 = Date.now(), r = await s.post({ note: 40, takte: 4 });
+    assert.deepEqual([r.code, r.j.grund], [409, 'aufnahme_abgebrochen'], JSON.stringify(r.j));
+    assert.ok(Date.now() - t0 < 2000, 'not the time limit');
+    assert.equal(s.pad(40), null);
+  }
+});
+
+test('the report of another recording ends no wait', async (t) => {
+  const s = await stapel(t, { waehrend: (a, x) => { x.rack.ereignis('/e/mitschnitt', { name: 'other-take', beats: 4, status: 1, ab_beat: 0 }); x.rack.ereignis('/e/mitschnitt', { name: a.name, beats: a.beats, status: 0, ab_beat: 0 }); } });
+  const r = await s.post({ note: 40 });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+});
 
 test('a test tone at the test tempo: the pad is one bar long, +-1 sample, and holds the tone', async (t) => {
   const s = await stapel(t, { bpm: 120 });
@@ -115,9 +153,19 @@ test('at 128 BPM the loop is the take bit for bit: no stretch, the pad is the lo
   assert.deepEqual(Array.from(p.roh.subarray(2 * 100, 2 * 40000)), Array.from(soll.subarray(2 * 100, 2 * 40000)));
 });
 
-test('the pad starts on the first onset: leading silence is cut, the first frame is faded in', async (t) => {
-  const s = await stapel(t, { bpm: 128, stille: 5000 });
+test('a take keeps the silence before its first sound: it is as long as its bars and stays on the beat', async (t) => {
+  const s = await stapel(t, { bpm: 128, stille: 11250 });   // an off-beat: the first sound is an eighth late
   const r = await s.post({ note: 40 });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  const p = s.pad(40);
+  assert.equal(p.frames, 4 * FRAMES_JE_BEAT_128);
+  assert.equal(r.j.abgeschnitten_frames, 0);
+  assert.ok(p.roh.subarray(0, 2 * 11250).every((x) => x === 0) && Math.abs(p.roh[2 * 11250 + 200]) > 0, 'the sound starts where it was heard');
+});
+
+test('trim: true starts the pad on the first onset: leading silence is cut, the first frame is faded in', async (t) => {
+  const s = await stapel(t, { bpm: 128, stille: 5000 });
+  const r = await s.post({ note: 40, trim: true });
   assert.equal(r.code, 200, JSON.stringify(r.j));
   const p = s.pad(40);
   assert.equal(p.frames, 4 * FRAMES_JE_BEAT_128 - 5000, JSON.stringify(r.j));
@@ -127,11 +175,28 @@ test('the pad starts on the first onset: leading silence is cut, the first frame
   assert.equal(r.j.abgeschnitten_frames, 5000);
 });
 
-test('trim: false keeps the whole take', async (t) => {
-  const s = await stapel(t, { bpm: 128, stille: 5000 });
-  const r = await s.post({ note: 40, trim: false });
+test('a take goes onto a pad with neutral settings, so it sounds as heard; UNDO brings the old pad back with all of them; a file onto a pad keeps them', async (t) => {
+  const s = await stapel(t);
+  const datei = path.join(s.kits, 'techno', 'kit.json');
+  const j = JSON.parse(fs.readFileSync(datei, 'utf8'));
+  j.schema = 3;
+  Object.assign(j.klaenge[0], { halbton: -12, cutoff: 200, attack_ms: 500, gain: 0.25, choke: 1, halten: true, tasten: [36, 37] });
+  fs.writeFileSync(datei, JSON.stringify(j));
+  const vorher = fs.readFileSync(datei, 'utf8');
+  const r = await s.post({ note: 36 });
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.equal(s.pad(40).frames, 4 * FRAMES_JE_BEAT_128);
+  const { roh: _roh, ...pad } = s.pad(36);
+  assert.deepEqual(Object.keys(pad).sort(), ['datei', 'frames', 'name', 'note', 'quelle', 'tasten'], 'only the key range of the pad stays');
+  assert.equal(s.kitJson().schema, 2, 'the schema follows the content');
+  const q = { headers: {}, [Symbol.asyncIterator]: async function* () { yield Buffer.from('{}'); }, on() { return this; }, resume() {} };
+  const zurueck = s.rack.routen().find((x) => x.pfad === '/rack/rueckgaengig');
+  let code;
+  await zurueck.handler(Object.assign((await import('node:stream')).Readable.from(['{}']), { headers: q.headers }), { writeHead(c) { code = c; return this; }, setHeader() {}, end() {} }, new URL('http://x/rack/rueckgaengig'));
+  assert.equal(code, 200);
+  assert.equal(fs.readFileSync(datei, 'utf8'), vorher, 'the old pad with its settings');
+  // a sound put on the pad by hand or by tool keeps the settings, as documented
+  await s.rack.legePads({ strom: 1, note: 36, stuecke: [{ daten: new Float32Array(960).fill(0.2), quelle: 'datei:x' }] });
+  assert.equal(s.pad(36).halbton, -12);
 });
 
 test('a silent take is no pad: 422 aufnahme_stumm, the kit is untouched', async (t) => {

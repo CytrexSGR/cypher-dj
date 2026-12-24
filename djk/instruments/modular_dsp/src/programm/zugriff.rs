@@ -130,6 +130,13 @@ impl<const N: usize> Programm<N> {
         }
     }
 
+    /// Exact sleep (`ruhe::exakt`): the host beat moves on by `n` skipped samples with the same additions as `n` computed ones.
+    pub fn takt_weiter(&mut self, n: usize) {
+        for _ in 0..n {
+            self.beat += self.bps;
+        }
+    }
+
     /// Switches the inner peak off (false) or on (true, the default): for tests and the cost measurement; the sleep needs it on.
     pub fn setze_messen(&mut self, an: bool) {
         self.messen = an;

@@ -27,6 +27,7 @@ import { InstrumentWirte, instrumenteStart, wirtSockAnfrage, wirtStandLesen } fr
 import { Katalog, type Zeile } from '../../catalog.ts';
 import { JamLauf } from './jam.ts';
 import { KernLage } from './state.ts';
+import { inputDelay, lockedRaise, recordingOffset, type InputResolver } from '../devices/place_input.ts';
 import { KernWeg, type Quelle, type Quittung, type ReglerErgebnis, quittungAbgelehnt } from './core_path.ts';
 import { MasterAbMarke } from './master_ab_marker.ts';
 import { laneStart } from '../../project/commands.ts';
@@ -47,6 +48,7 @@ import { SurgeSpiegel } from './surge.ts';
 import type { TempoQuelle } from '../../project/warp.ts';
 import { TransientenLager } from '../../project/transients.ts';
 import type { VersionEintrag } from '../../project/versionen.ts';
+import { pultPlaces } from '../../../contract/pult.ts';
 import { type Vergleich, vergleicheVersionen } from '../../project/versionen_comparison.ts';
 import { type Wiedergabe, WiedergabeZaehler, containerQuellen, schreibeWiedergabe } from '../../project/playback.ts';
 import { analyseVorgabe } from '../../paths.ts';
@@ -67,7 +69,7 @@ import {
 } from './session_projekte.ts';
 import {
   bereiteWiedergabe, hostBelegung, hostNeuLaden, istWiederanlauf, ladeNr as ladeNrF, ladeWiedergabe, leereKiMaske, schreibeNeueWiedergabe,
-  schreibeVorhoerWiedergabe, stelleMasterAbHer, synchronisiere, uebernimmMixer, uebersetzeFuer, unbekannteSpurRegler,
+  schreibeVorhoerWiedergabe, stelleMasterAbHer, synchronisiere, uebernimmMixer, uebersetzeFuer, unbekannteSpurRegler, waitForReplay,
 } from './session_playback.ts';
 import {
   betrifftWiedergabe, deckelDekodiert, dekodiertEreignis, gleicheDekodiertAb, katalogQuelle, meldeEinsammeln, offeneShas, projektQuellPfad,
@@ -83,9 +85,11 @@ import { aktuell, bkLaden, bkLage, bkMerken, modAutoLage, verlaufListe } from '.
 import { hoereZeilen, ladeUnion, probe } from './session_mix.ts';
 import { autoLage, hoereBk, hoereMaster, neu, schreibeWiedergabeFuer, uebernimm, vollziehe, warpLage } from './session_vollzug.ts';
 import { ereignis, meldeRegler, meldeStand, nachNeustart, rueckweg, rueckwegSpeichern, wacheStart } from './session_ereignis.ts';
+import { PlayMemory } from './resume_playing.ts';
 
 export class ProjSitzung {
   readonly lage = new KernLage();
+  readonly playMemory = new PlayMemory();   // what plays, so that a core restart can start it again
   readonly arbeitsordner: string;
   readonly masterAbMarke: MasterAbMarke;   // a running master A/B: the rows it touched, read by the restart path of a project open
   readonly transientenLager: TransientenLager;     // Slice 4: Transienten je Quelle (Quellsekunden), für BEATS und proj_warp
@@ -93,7 +97,9 @@ export class ProjSitzung {
   readonly ctx: BereichKontext;
   readonly kern: KernWeg;
   // Container core M5: what this session last told the core feeds container A..D (null = not told since this server or the core started)
-  containerGesendet: (0 | 1 | 2 | null)[] = [null, null, null, null];
+  containerGesendet: (0 | 1 | 2 | 3 | null)[] = Array.from({ length: pultPlaces }, (): 0 | 1 | 2 | 3 | null => null);
+  containerInputGesendet: (string | null)[] = Array.from({ length: pultPlaces }, (): string | null => null);   // pair/offset/delay of an input place, likewise
+  inputOf: InputResolver;   // what the device name of an input place means now (areas/devices/place_input.ts)
   readonly bk: ProjBk;   // S17
   readonly projekte: Projekte;
   readonly cache: DekodierCache;
@@ -107,6 +113,7 @@ export class ProjSitzung {
   readonly analyseWarteMs: number;
   readonly analyseGescheitert = new Set<string>();   // D1: shas, deren Analyse scheiterte oder keine Karte brachte (bis zum Neustart)
   readonly arrFristMs: number;
+  readonly replayWaitMs: number;
   readonly rampeWarteMs: number;
   readonly uhrStillMs: number;
   offen: Offen | null = null;
@@ -151,9 +158,11 @@ export class ProjSitzung {
   ausgabeLauf: AusgabeLauf | null = null;   // Spec 6.34: laufender Freeze oder Export (Paket S3), GET /proj/aktuell ausgabe_lauf
 
   readonly presetLies: ProjOptionen['presetLies'];   // 1.9 (O28)
+  readonly presetSound: ProjOptionen['presetSound'];   // D30: asked for every Surge track's patch when a project opens
   readonly surge: SurgeSpiegel;                        // 1.9 U5: the Surge parameter map of the project mirrored into the hosts
   readonly pluginIndex: ProjOptionen['pluginIndex'];
   readonly kanalHaken: ProjOptionen['kanalOffen'];
+  gainHaken: ProjOptionen['gainForNewContent'];   // the GAIN of a place with a new content goes to 0 dB (page server)
   readonly inhaltPlatziert: ProjOptionen['inhaltPlatziert'];   // content model slice 1 (task 9): the page server's trigger of the analysis job
   liveFaderKette: Promise<unknown> = Promise.resolve();   // the module fader migrations run one after the other
   readonly liveFaderWartend = new Set<string>();   // module groups at -200 that wait for a closed channel and a stopped live playback
@@ -183,9 +192,12 @@ export class ProjSitzung {
     const instanz = opt.instanz ?? process.env.CYPHERDJ_INSTANZ ?? '';
     this.ctx = ctx;
     this.presetLies = opt.presetLies;
+    this.presetSound = opt.presetSound;
     this.wirtWacheMs = opt.wirtWacheMs ?? 2000;
     this.pluginIndex = opt.pluginIndex;
     this.kanalHaken = opt.kanalOffen;
+    this.inputOf = opt.inputOf ?? (() => null);
+    this.gainHaken = opt.gainForNewContent;
     this.inhaltPlatziert = opt.inhaltPlatziert;
     this.surge = new SurgeSpiegel({ ordner: opt.wirtOrdner, log: (e) => ctx.log(e), slotBereit: (slot) => this.instrumente.slotFertig(slot),
       wirtPid: (slot) => this.instrumente.pid(slot) });
@@ -240,6 +252,10 @@ export class ProjSitzung {
       ...opt.instrument?.abhaengig,
     }, opt.instrument?.zeiten);
     this.kern = new KernWeg(ctx, this.lage, { proTakt: () => takteProLive(this.offen?.projekt?.taktart), ...opt.kernWeg });
+    this.kern.locked = (pfad, wert) => {   // audio inputs: what the agent may not raise
+      const last = this.lage.reglerWert(pfad);
+      return lockedRaise(this.inputPlaces(), this.inputOf, last === null ? {} : { [pfad]: last }, pfad, wert) !== null;
+    };
     this.bk = new ProjBk(ctx, this.lage, this.kern, opt.bkFristMs ?? 5000);
     setzeStartwerteQuelle((name) => startwerteVon(name));   // where a graph starts (panel default first): a new insert stage or device takes these
     setzeVorgabenQuelle((name) => vorgabenVon(name));   // the graph's `vorgabe` list: fill and trim of the knob rows of a project use the same one
@@ -264,6 +280,7 @@ export class ProjSitzung {
         (w, status) => this.ctx.verteile({ a: 'proj', f: { clip_id: w.clip_id, analyse: status } }))
       : null;
     this.arrFristMs = opt.arrFristMs ?? 600;
+    this.replayWaitMs = opt.replayWaitMs ?? 10_000;
     this.rampeWarteMs = opt.rampeWarteMs ?? 20_000;
     this.uhrStillMs = opt.uhrStillMs ?? 1000;
     this.aufAuto = new AutoAufnahme({
@@ -499,6 +516,7 @@ export class ProjSitzung {
   }
 
   istWiederanlauf(p: Projekt): Promise<boolean> { return istWiederanlauf.call(this, p); }
+  waitForReplay(): Promise<void> { return waitForReplay.call(this); }
   unbekannteSpurRegler(p: Projekt): Soll[] { return unbekannteSpurRegler.call(this, p); }
   stelleMasterAbHer(p: Projekt, pfade: ReadonlySet<string>, quelle: Quelle): Promise<void> {
     return stelleMasterAbHer.call(this, p, pfade, quelle);
@@ -508,20 +526,52 @@ export class ProjSitzung {
   // Container core M5: /k/container/quelle for every container whose source differs from what the core was last told (`alle`: all four, the replay after a
   // core restart). Order (F5): a container that gets a module (art 2) is told AFTER the playback swap (the module exists), every other one BEFORE it (the
   // group is dropped last), so `welche` picks the half. A receipt of status 6 is a refusal and is returned; no receipt (no core) is not told, so the
-  // next call sends it again. Production projects have no places: nothing is sent.
+  // next call sends it again. Production projects have no places: nothing is sent. An input place (art 3) tells the pair first (/k/container/input), and
+  // again whenever the assignment of its device gives another pair or recording offset (inputsChanged); a device that is not set up is pair 0: the place is
+  // silent. The offset is the measured latency of the input plus the delay of the master (spec I9), 0 without a measurement.
   async sendeContainer(p: Projekt, welche: 'vor' | 'nach' | 'beide', quelle: Quelle,
     alle = false): Promise<{ container: number; art: number; status: number; grund: string }[]> {
     const soll = containerQuellen(p);
     if (!soll) return [];
+    this.lastLivePlaces = p.plaetze;
     const abgelehnt: { container: number; art: number; status: number; grund: string }[] = [];
-    for (let i = 0; i < 4; i++) {
-      if (!alle && soll[i] === this.containerGesendet[i]) continue;
+    for (let i = 0; i < soll.length; i++) {
       if (welche !== 'beide' && (soll[i] === 2) !== (welche === 'nach')) continue;
+      const place = p.plaetze![i];
+      if (place.typ === 'input') {
+        const input = this.inputOf(place.device, place.pair), pair = input?.pair ?? 0, offset = recordingOffset(input, this.lage.masterDelay);
+        const delay = inputDelay(p.plaetze!, i + 1, this.inputOf);   // two instruments on one MIDI cable: the faster one waits (spec I7)
+        const sent = `${pair}/${offset}/${delay}`;
+        if (alle || sent !== this.containerInputGesendet[i]) {
+          const q = await this.kern.containerInput(i + 1, pair, offset, delay, quelle);
+          if (quittungAbgelehnt(q)) { abgelehnt.push({ container: i + 1, art: soll[i], status: q!.status, grund: q!.grund }); continue; }
+          if (q !== null) this.containerInputGesendet[i] = sent;
+        }
+      }
+      if (!alle && soll[i] === this.containerGesendet[i]) continue;
       const q = await this.kern.containerQuelle(i + 1, soll[i], quelle);
       if (quittungAbgelehnt(q)) { abgelehnt.push({ container: i + 1, art: soll[i], status: q!.status, grund: q!.grund }); continue; }
       if (q !== null) this.containerGesendet[i] = soll[i];
     }
     return abgelehnt;
+  }
+  // The places whose strips the core plays, for the release of an input (spec 2026-12-23 I12): another project that opens sends no places,
+  // so the core keeps the inputs of the last live one.
+  private lastLivePlaces: Projekt['plaetze'];
+  inputPlaces(): Pick<Projekt, 'live' | 'plaetze'> | null {
+    const p = this.offen?.projekt;
+    if (p?.live) return p;
+    return this.lastLivePlaces ? { live: true, plaetze: this.lastLivePlaces } : null;
+  }
+  // The assignment of a device changed (renamed, moved, removed): the input places of the open live project tell the core again where they stand.
+  inputsChanged(): Promise<void> {
+    return this.seriell(async () => {
+      const o = this.offen;
+      if (!o || !o.projekt.live) return;
+      const abgelehnt = await this.sendeContainer(o.projekt, 'beide', 'andreas');
+      if (abgelehnt.length) this.ctx.log({ typ: 'proj_container_abgelehnt', abgelehnt });
+      this.ctx.verteile({ a: 'inputs', f: {} });   // the page reads /lage again: the pair of a place may have moved
+    });
   }
   ladeWiedergabe(quelle: Quelle, vorhoeren?: ReadonlyMap<string, string>): Promise<Record<string, unknown>> {
     return ladeWiedergabe.call(this, quelle, vorhoeren);
@@ -599,7 +649,7 @@ export class ProjSitzung {
   }
   pruefeRev(o: Offen, rev: unknown): void { return pruefeRev.call(this, o, rev); }
 
-  aendern(d: Koerper, quelle: Quelle, erwartet?: Offen): Promise<Antwort> { return aendern.call(this, d, quelle, erwartet); }
+  aendern(d: Koerper, quelle: Quelle, erwartet?: Offen | string): Promise<Antwort> { return aendern.call(this, d, quelle, erwartet); }
   musterVorlauf(befehle: unknown[], projekt: Projekt): Promise<void> { return musterVorlauf.call(this, befehle, projekt); }
   einsRueckweg(o: Offen, roh: unknown[], quelle: Quelle): Hinweis[] { return einsRueckweg.call(this, o, roh, quelle); }
   stromKompLiveAus(alt: Projekt, neu: Projekt): Promise<Hinweis[]> { return stromKompLiveAus.call(this, alt, neu); }
@@ -717,7 +767,11 @@ export class ProjSitzung {
   // Freeze-Kennung. Eine Kennung kommt so nie zweimal und nie gleich einer Wiedergabe-Nummer.
   naechsteNummer(): number { return this.zaehler.naechste(); }
   schreibeWiedergabeFuer(p: Projekt, behalte?: number): { nr: number; datei: string } { return schreibeWiedergabeFuer.call(this, p, behalte); }
-  uebernimm(w: Wirkung, meta: Meta): Promise<void> { return uebernimm.call(this, w, meta); }
+  uebernimm(w: Wirkung, meta: Meta): Promise<Hinweis[]> { return uebernimm.call(this, w, meta); }
+  // The places that got a new content with this change start at GAIN 0 dB; one hint per place whose GAIN was not already there
+  async gainHinweise(alt: Projekt, neu: Projekt, quelle: Quelle): Promise<Hinweis[]> {
+    return (await this.gainHaken?.(alt, neu, quelle) ?? []).map((g) => ({ index: 0, hinweis: 'gain', platz: g.platz, text: g.text }));
+  }
   meldeRegler(o: Offen, regler: ReglerErgebnis[]): void { return meldeRegler.call(this, o, regler); }
   wacheStart(): void { return wacheStart.call(this); }
   wacheStopp(): void { if (this.wirtWache) { clearInterval(this.wirtWache); this.wirtWache = null; } }

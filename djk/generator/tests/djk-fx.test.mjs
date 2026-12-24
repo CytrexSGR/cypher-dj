@@ -9,6 +9,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { kodiere, dekodiere } from '../../contract/mock_core/osc.mjs';
+import { pultContainerPfad } from '../../contract/pult.ts';
 
 const WERKZEUG = path.join(path.dirname(fileURLToPath(import.meta.url)), '../djk-fx');
 
@@ -137,4 +138,24 @@ test('djk-fx: falscher Aufruf → 2', async (t) => {
     ['--einheit', '3', 'echo', '1', '0.5', '0.5'], ['zuweisen', 'X', 'an'], ['zuweisen', 'A', 'ja'], ['A', 'echo', '1', '0.5', '0.5']]) {
     assert.equal((await lauf(['--kern-port', String(k.port), ...args], ordner())).rc, 2, args.join(' '));
   }
+});
+
+test('djk-fx zuweisen: every short name addresses the strip of its place, a strip path is taken as it is', async (t) => {
+  const k = await kern();
+  t.after(() => k.s.close());
+  // one name per place in place order; A to D keep the names they have had (the pads are L1 and L2), L is the loop player
+  const shortNames = ['A', 'B', 'L1', 'L2', 'E', 'F', 'G', 'H', 'L'];
+  assert.equal(shortNames.length, pultContainerPfad.length);
+  for (const [i, strip] of pultContainerPfad.entries()) {
+    const r = await lauf(['--kern-port', String(k.port), 'zuweisen', shortNames[i], 'an'], ordner());
+    assert.equal(r.rc, 0, r.fehler);
+    const zuw = k.empfangen.filter((m) => m.adresse === '/k/fx/zuweisung').at(-1);
+    assert.deepEqual(zuw.werte.slice(1), ['cypher', 1, strip, 1], shortNames[i]);
+  }
+  const last = pultContainerPfad.at(-1);
+  const r = await lauf(['--kern-port', String(k.port), 'zuweisen', last, 'an'], ordner());
+  assert.equal(r.rc, 0, r.fehler);
+  assert.ok(r.aus.includes(last), r.aus);
+  const usage = await lauf(['--kern-port', String(k.port), 'zuweisen', 'X', 'an'], ordner());
+  assert.ok(usage.fehler.includes(`${shortNames.join(' ')} M`), usage.fehler);
 });

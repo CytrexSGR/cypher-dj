@@ -55,6 +55,18 @@ def ioctl(fd, code, ptr):
 USBDEVFS_BULK = 0xC0185502          # _IOWR('U', 2, struct usbdevfs_bulktransfer)
 
 
+USBDEVFS_CONTROL = 0xC0185500       # _IOWR('U', 0, struct usbdevfs_ctrltransfer)
+
+
+class ControlTransfer(ctypes.Structure):
+    """struct usbdevfs_ctrltransfer { __u8 bRequestType, bRequest; __u16 wValue, wIndex, wLength; __u32 timeout; void *data; }"""
+    _fields_ = [("bRequestType", ctypes.c_ubyte), ("bRequest", ctypes.c_ubyte), ("wValue", ctypes.c_ushort),
+                ("wIndex", ctypes.c_ushort), ("wLength", ctypes.c_ushort), ("timeout", ctypes.c_uint), ("data", ctypes.c_void_p)]
+
+
+assert ctypes.sizeof(ControlTransfer) == 24
+
+
 class BulkTransfer(ctypes.Structure):
     """struct usbdevfs_bulktransfer { unsigned int ep, len, timeout; void *data; }"""
     _fields_ = [("ep", ctypes.c_uint), ("length", ctypes.c_uint),
@@ -203,6 +215,13 @@ class UsbfsTransport:
 
 
     # -- Bulk (fuer die Vendor-Screens, z. B. Traktor Kontrol S8) -----------
+    def set_feature(self, report_id, data, timeout_ms=300):
+        """Write a HID feature report (SET_REPORT, class request to the interface)."""
+        payload = bytes([report_id]) + bytes(data)
+        buf = ctypes.create_string_buffer(payload, len(payload))
+        ctrl = ControlTransfer(0x21, 0x09, (3 << 8) | report_id, self.iface, len(payload), timeout_ms, ctypes.cast(buf, ctypes.c_void_p))
+        return ioctl(self.fd, USBDEVFS_CONTROL, ctypes.byref(ctrl))
+
     def bulk_out(self, data, timeout_ms=3000, endpoint=None):
         """
         Synchroner Bulk-Transfer. `usbfs` bietet dafuer einen eigenen ioctl --

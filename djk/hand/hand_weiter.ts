@@ -1,7 +1,8 @@
 // The tool `weiter` (voice journey plan 1, spec 3): one call = one move of the set journey. It picks the next unplayed set track that fits
 // the running open deck, loads it on a free CLOSED deck, starts it on the next bar, hears 4 bars and sets the trim. It composes existing
 // routes only. Its write set is closed: /mediathek/vorbereiten, /laden, /deck/start and /regler on the trim of the chosen place (`deck/1`, `deck/2`, `pad/1`, `pad/2`).
-import { type Json, http, proTaktVon, type Werkzeug } from './hand_core.ts';
+import { type Json, http, proTaktVon, type Werkzeug, PLACE_STRIPS, PLACE_NUMBERS, DECK_PLACE_PLAYERS, PLACE_NUMBERS_TO, isPlace, kindOfPlace, playerOfPlace } from './hand_core.ts';
+import { pultPlayerNumbers } from '../contract/pult.ts';
 import { vorbereitenWarten } from './hand_library.ts';
 import { bewerte, type EnergieWunsch, type Merkmale } from '../ui/connection.ts';
 
@@ -38,21 +39,25 @@ export function bezugVon(lage: Lage, posten: Posten[]): Bezug | null {
 
 // Spec 3.3: track places only (no places info: decks 1 and 2); free = channel KNOWN closed (`offen === false`; a missing `offen` is unknown, not
 // closed) and not running. Lowest number wins.
-// W28 S8: the places 3 and 4 are the strips pad/1 and pad/2 of the pult (deck/3 and deck/4 do not exist as strips)
-export const streifenVonPlatz = (n: number): string => ['deck/1', 'deck/2', 'pad/1', 'pad/2'][n - 1];
+// W28 S8: the strip of a place comes from the table: places 3 and 4 are pad/1 and pad/2 (deck/3 and deck/4 do not exist as strips)
+export const streifenVonPlatz = (n: number): string => PLACE_STRIPS[n - 1];
 export type DeckFehler = { fehler: 'kein_freies_deck' | 'deck_nicht_frei' | 'deck_kein_track' | 'argument_ungueltig'; text: string; decks: Json[] };
 export function freiesDeck(lage: Lage, wunsch?: number): { deck: number } | DeckFehler {
   const plaetze = lage.plaetze ?? null;
-  const typ = (n: number) => (plaetze ? plaetze[n - 1]?.typ ?? 'leer' : n <= 2 ? 'track' : 'leer');
+  const typ = (n: number) => (plaetze ? plaetze[n - 1]?.typ ?? 'leer' : kindOfPlace(n) === 'deck' ? 'track' : 'leer');
   const zeile = (n: number) => (lage.decks ?? []).find((d) => d.deck === n) ?? { deck: n };
-  const frei = (n: number) => typ(n) === 'track' && zeile(n).offen === false && !laeuftDeck(zeile(n));
-  const decks = [1, 2, 3, 4].map((n) => ({ deck: n, typ: typ(n), offen: typeof zeile(n).offen === 'boolean' ? zeile(n).offen as boolean : null, laeuft: laeuftDeck(zeile(n)), titel: zeile(n).titel ?? '' }));
+  const hatPlayer = (n: number) => playerOfPlace(n) !== null;
+  const frei = (n: number) => hatPlayer(n) && typ(n) === 'track' && zeile(n).offen === false && !laeuftDeck(zeile(n));
+  const decks = pultPlayerNumbers.map((n) => ({ deck: n, typ: typ(n), offen: typeof zeile(n).offen === 'boolean' ? zeile(n).offen as boolean : null, laeuft: laeuftDeck(zeile(n)), titel: zeile(n).titel ?? '' }));
   if (wunsch !== undefined) {
-    if (!Number.isInteger(wunsch) || wunsch < 1 || wunsch > 4) {
-      return { fehler: 'argument_ungueltig', text: `deck ${wunsch}: there are only the places 1 to 4`, decks };
+    if (!isPlace(wunsch)) {
+      return { fehler: 'argument_ungueltig', text: `deck ${wunsch}: there are only the places ${PLACE_NUMBERS_TO}`, decks };
     }
     if (frei(wunsch)) return { deck: wunsch };
     // one sentence per case: no track deck there (empty or another kind of place), or a track deck that is not free
+    if (!hatPlayer(wunsch)) {
+      return { fehler: 'deck_kein_track', decks, text: `place ${wunsch} has no player and so no track deck; weiter only loads a track deck` };
+    }
     if (typ(wunsch) !== 'track') {
       const art = typ(wunsch);
       return { fehler: 'deck_kein_track', decks,
@@ -64,7 +69,7 @@ export function freiesDeck(lage: Lage, wunsch?: number): { deck: number } | Deck
       || 'whether its channel is closed is not known';
     return { fehler: 'deck_nicht_frei', decks, text: `deck ${wunsch} is not free: ${grund}; weiter only loads a free closed deck` };
   }
-  const n = [1, 2, 3, 4].find(frei);
+  const n = PLACE_NUMBERS.find(frei);
   return n === undefined ? { fehler: 'kein_freies_deck', text: 'no free closed track deck', decks } : { deck: n };
 }
 
@@ -140,7 +145,7 @@ async function bewegung(p: Json): Promise<{ code: number; j: Json; roh?: string 
   letztesSet = slug;
   const posten = (sr.j.posten ?? []) as Posten[];
   let bezug = bezugVon(lage, posten);
-  if (bezug && bezug.aus === 'lage' && bezug.deck <= 2) {
+  if (bezug && bezug.aus === 'lage' && DECK_PLACE_PLAYERS.includes(bezug.deck)) {
     // the running track is not in the set: its features from the anschluss route
     const a = await http('GET', `/mediathek/anschluss?deck=${bezug.deck}&limit=1`);
     const lf = a.code < 400 ? a.j.lauf as Json | undefined : undefined;
@@ -256,7 +261,7 @@ export const WERKZEUGE_WEITER: Werkzeug[] = [
     inputSchema: { type: 'object', properties: { set: { type: 'string', description: 'slug of the set; omitted: the set of the last call, or the only set' },
       energie: { type: 'string', enum: ['halten', 'heben', 'senken'] },
       wahl: { type: 'string', description: 'a named unplayed set track: case-insensitive part of title or artist; taken even outside the tempo window' },
-      deck: { type: 'integer', enum: [1, 2, 3, 4], description: 'target deck; must be free and closed' },
+      deck: { type: 'integer', enum: [...pultPlayerNumbers], description: 'target deck; must be free and closed' },
       fenster: { type: 'number', minimum: 1, maximum: 16, description: 'tempo window in percent, default 6' } } },
     lauf },
 ];

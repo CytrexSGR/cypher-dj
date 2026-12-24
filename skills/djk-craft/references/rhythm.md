@@ -810,7 +810,7 @@ the others exact (M1, M5):
 stack(s("[hh hh] hh [hh hh] hh*2"), s("<[bd ~ ~ bd ~ ~ bd ~] [bd ~ ~ bd ~ bd ~ ~]>"), s("~ ~ ~ ~ sd ~ ~ ~"))
 ```
 
-Here the hat is a hip hop figure over a funk-like kick and snare. With loop decks or `proj_stems`, mute the hat stem and play a
+Here the hat is a hip hop figure over a funk-like kick and snare. With the loop player or `proj_stems`, mute the hat stem and play a
 pattern hat instead.
 
 **Why it works:** mixing parts from different grooves (the hat of a hip hop groove with the kick and snare of a funk rhythm)

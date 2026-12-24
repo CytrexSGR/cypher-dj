@@ -1,7 +1,7 @@
 # Journey 2: play a live set
 
-You play for half an hour: loops from the loop deck, a Strudel pattern, a SEQ pattern, scenes that change every few
-minutes, the four container faders under your hands. At the end you have the set as one audio file. The point of this
+You play for half an hour: loops from the loop player, a Strudel pattern, a SEQ pattern, scenes that change every few
+minutes, the faders of the loop player and of two containers under your hands. At the end you have the set as one audio file. The point of this
 chapter is that nothing drops out: no gap in the sound, no clipping, no audio dropout (xrun) of the engine.
 
 The tour `python3 djk/tools/tour_cli.py j2 --instanz <letter>` plays exactly this set on a test instance and measures
@@ -13,19 +13,26 @@ nothing and ends with exit code 77.
 ## 1. Open the live set
 
 If the page shows "OPEN LIVE SET", click it. The live container is the project that holds your set; it stays between
-sessions. The four containers A to D are the four places of the DJ view. [`j2.aufbau`]
+sessions. The containers A to H are the places of the DJ view; the loop player sits in a place of its own. [`j2.aufbau`]
 
 ## 2. Fill the containers
 
-Each container has a header with the buttons **EMPTY**, **TRACK**, **STRUDEL**, **SEQ**, **LOOPS**, **STEMS** and **MACHINE**; the one you
-choose decides what the container holds, and the mixer strip in the middle is named after it ("A loops", "C strudel").
-This chapter uses LOOPS, STRUDEL and SEQ; MACHINE puts an RB-338 or TAKT-16 groove machine there.
+A container has a header with type buttons such as **EMPTY**, **TRACK**, **STRUDEL**, **SEQ**, **STEMS** and **MACHINE**;
+the one you choose decides what the container holds, and the mixer strip in the middle is named after it ("C strudel").
+This chapter uses the loop player, STRUDEL and SEQ; MACHINE puts a groove machine there. The key **A - D** / **E - H**
+shows the other four places. The loop
+player is not a choice: it is always there, in a place of its own.
 
-- **Loops.** Choose **LOOPS** for container A and for container B. Each loop deck (panels **LOOP 1** and **LOOP 2**)
-  has four tracks of eight cells; the numbers 1 to 8 on the left are the rows. Open **LIBRARY**, then its tab **LOOPS**.
-  Click an empty cell to select it as the load target ("Empty: click to select it as load target (or drop a loop here)"),
-  then click **LOAD LOOP 1** (or **LOAD LOOP 2**) on a loop row, or drag the loop onto the cell. Without a selected cell the
-  loop goes into the first empty cell. A scene is one row: fill the same row on three tracks, then the next row with other loops.
+- **Loops.** The panel **LOOP PLAYER** has eight tracks (L1 to L8) of eight cells; the numbers 1 to 8 are the rows. Open
+  **LIBRARY**, then its tab **LOOPS**. Above the list a line names the one target (the track and the row of the loop player and
+  whether that cell is empty), and every loop row has one **LOAD** button. Without a chosen cell the
+  target is the first empty cell of the player. To choose another one, click an empty cell or the name of a filled cell (a
+  marker **TARGET** shows it); click it again or press Esc to let go. If the cell is filled, the line says which loop it holds
+  and that LOAD replaces it; if it plays, LOAD swaps the new loop in without a gap. A full player
+  reads **The loop player is full: click a cell to replace it**. Enter loads the selected row, and so does a double click
+  on a row. You can also drag the loop onto a cell. To take a loop out of a cell, select it and press **✕ CLEAR** in the
+  head of the player (or Delete). The **SET** button saves the whole player as a loop set and loads or clears it.
+  A scene is one row: fill the same row on three tracks, then the next row with other loops.
 - **Strudel.** Choose **STRUDEL** for container C. The streams are the tabs **DRUMS**, **BASS** and **MELODY**. Write a pattern
   into the text box of each, for example `s("bd*4, [~ hh]*4")`, and click **PLAY ⏎**.
 - **SEQ.** Choose **SEQ** for container D and click **+ pattern**. Click steps in its lanes (for example a kick on every
@@ -42,25 +49,27 @@ have a few, and the set is allowed only the same rate. [`j2.basis`]
 
 ## 4. Play
 
+REC MIX writes the whole set to a file. To keep one part instead, the REC key on a strip records that channel into a track
+of the loop player.
+
 1. Click **REC MIX** in the header. It turns into a red dot and a clock, "● REC 00:05".
-2. Raise the four container faders to about -6 dB.
-3. Start the sound: click a row number of a loop deck (it launches that row on the next bar, the grid is set by the
+2. Raise the faders of the loop player and of containers C and D to about -6 dB.
+3. Start the sound: click a row number of the loop player (it launches that row on the next bar, the grid is set by the
    buttons **1/4**, **1/2**, **1**, **BAR**, **4**), click **▶ PLAY** on the SEQ deck. There is no separate transport key
    in the DJ view.
-4. Change the scene: click another row number of the loop deck, and a number in the **SCENES** row.
+4. Change the scene: click another row number of the loop player, and a number in the **SCENES** row.
 5. Every few seconds move one fader a few dB, a different one each time.
 
 What you should hear: continuous sound with the loops changing on the beat. What should not happen: a gap longer than
 two seconds in the master (unless you planned a break), any red clip indicator, any dropout. [`j2.set`, `j2.szenen`,
 `j2.container`]
 
-If a fader will not open: a channel that plays loops opens only by your own hand, never by Cypher. Move it yourself.
-If a scene is refused, the message names the reason (for example "No loop deck on that place."): the place has no
-deck yet, put one there with **LOOPS**.
+If a scene is refused, the message names the reason (for example "No loop player: no live container is open."): open
+the live set first.
 
 To keep a state you like, click **SNAP** in the header. The tab **SNAPSHOTS** saves the live set as it is now (streams,
-graphs, controls, Beat FX, instrument patches, loops) inside the open live project; the tab **SETUPS** saves the tempo, the
-four container faders and the graphs outside any project. Type a name and press **SAVE**; **PREVIEW** shows what is
+graphs, controls, Beat FX, instrument patches, loops and the groove machines) inside the open live project; the tab **SETUPS** saves the tempo, the
+container faders and the graphs outside any project. Type a name and press **SAVE**; **PREVIEW** shows what is
 inside, **REPLACE** overwrites with the studio as it is now, **DELETE** removes it (a deleted snapshot is gone, a deleted
 setup moves to a trash folder). **LOAD** changes what plays from the next bar. While anything plays, the window first lists
 what will change (streams that start, get replaced or go silent, graphs, controls, tempo, container faders) and asks
@@ -74,7 +83,7 @@ Click the red **● REC** key (the same header key, now showing the running cloc
 `Saved: <file name> and N more files` (`and 1 more file` for two). Without a cut the file is a stereo WAV of the master from the first click to the second. [`j2.mitschnitt`]
 
 Next to the key a second key **TO PROJECT** appears. It turns the recorded set (the journal that is written beside the WAV) into a new
-project with tracks and sections, and the header line announces it: `Project "<name>": 64 bars, 128 BPM, 2 sections`
+project with tracks and sections (loops of the loop player included, as audio tracks), and the header line announces it: `Project "<name>": 64 bars, 128 BPM, 2 sections`
 (hold the mouse over it for the tracks and hints). The open project stays open. The key then reads **OPEN PROJECT** and opens the new one;
 if the live container is playing, it asks first. A recording without a journal answers "no journal" and changes nothing.
 
@@ -90,10 +99,10 @@ one first. Both answers leave your sound untouched.
 An Akai APC20 can drive scenes and faders. The tour cannot check this: it needs the device in the room. The step is
 reported as skipped, never as passed, and has to be checked by hand with the device connected. [`j2.apc20`]
 
-## 7. The loop deck pop-up: strips, slices, warp, devices
+## 7. The loop player pop-up: strips, slices, warp, devices
 
-Open the pop-up with the **⤢** button in the head of a loop deck place (a double click on the deck name does the same);
-**×** or Esc closes it. It shows the same cells as the place, plus a strip for
+Open the pop-up with the **⤢** button in the head of the loop player (a double click on its name does the same);
+**×** or Esc closes it. It shows the same cells as the player, plus a strip for
 each track (fader, mute), a column of scenes, and a bottom area with the tabs **CLIP** and **DEVICES**. The clip editor has
 a **SLICES** tab ("SLICE BY" 1/8 cuts the cell into eight parts, a pad launches one of them, the play order is yours) and a
 **WARP** tab (**KEYLOCK** ON stretches the cell to the master tempo and keeps its pitch, OFF follows the tempo as
@@ -104,7 +113,7 @@ The tour cannot click in a browser, so it drives the same routes the pop-up writ
 hear. For this it loads one synthetic cell of four beats whose eight slices are eight different steady tones, so that a
 recording of the master shows which slice played when, and removes it again at the end.
 
-- **Strips, clip gain, scene.** A strip fader at -12 dB lowers the deck channel by 12 dB (within 1.5 dB), the strip mute
+- **Strips, clip gain, scene.** A strip fader at -12 dB lowers the loop player channel by 12 dB (within 1.5 dB), the strip mute
   silences it, a clip gain of -6 dB lowers it by 6 dB, and a scene with its own tempo of 116 BPM brings the master clock to
   116. The tour also checks that the view switches to the pop-up and back and that the files with the tabs are served.
   [`j2.popup`]

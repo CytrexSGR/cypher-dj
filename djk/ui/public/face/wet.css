@@ -1,0 +1,28 @@
+/* The measured picture of an echo or a reverb tail (face/wet_picture.js): a header line with the legend and the readout, the canvas, a note. */
+.wet { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
+.wet-head { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; font-size: 10px; color: var(--dim); }
+.wet-title { font-size: 10px; font-weight: 700; letter-spacing: .18em; color: var(--text); }
+.wet-keys { display: inline-flex; gap: 10px; flex-wrap: wrap; }
+.wet-key { display: inline-flex; align-items: center; gap: 4px; }
+.wet-key::before { content: ''; width: 10px; height: 7px; border-radius: 2px; }
+.wet-key-left::before, .wet-key-mid::before { background: var(--fa, #2fd6c3); }
+.wet-key-right::before, .wet-key-lo::before { background: var(--d3, #7fb6ff); }
+.wet-key-hi::before { background: var(--warn, #ffb020); }
+.wet-echo .wet-key-in::before { height: 2px; background: var(--text); }
+.wet-tail .wet-key-in::before { height: 2px; background: var(--dim); }
+.wet-key-model::before { height: 0; border-top: 2px dashed var(--dim); border-radius: 0; }
+.wet-read { margin-left: auto; font-variant-numeric: tabular-nums; min-height: 1.3em; }
+.wet-canvas { display: block; width: 100%; height: clamp(170px, 20vh, 260px); border: 1px solid var(--line, #2a2d36); border-radius: 8px;
+  background: var(--wv-ground, #0b0c10); cursor: default; }
+.wet-note { font-size: 11px; line-height: 1.35; color: var(--dim); }
+.wet-note:empty { display: none; }
+/* where the picture sits: above the panel of a stage, above the displays of the Hall */
+.w-fenster-wet:empty, .fa-hall-gemessen:empty, .eq-wet:empty { display: none; }
+/* the Hall face carries two computed displays and six knobs below the picture: lower here, so the knobs stay in the window at 1080 lines */
+.fa-hall-gemessen .wet-canvas { height: clamp(140px, 15vh, 220px); }
+.eq-wet { margin-top: 8px; }
+/* the face of a return, opened from the name at a send (face/wet_open.js) */
+.p-face.wet-face { width: min(760px, calc(100vw - 32px)); }
+.wet-open { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.wet-open:hover, .wet-open:focus-visible { color: var(--text); text-decoration-style: solid; }
+.w-fenster-wet { width: min(640px, calc(100vw - 48px)); margin-bottom: 8px; }

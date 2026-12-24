@@ -15,6 +15,7 @@ import path from 'node:path';
 import { Transform } from 'node:stream';
 import { isDeepStrictEqual } from 'node:util';
 import { pipeline } from 'node:stream/promises';
+import { storeLock } from '../conductor/src/store_lock.ts';
 
 export type KopieCode = 'material_fehlt' | 'pruefung';
 
@@ -219,7 +220,9 @@ export function inArbeitsbestand(bestand: string, arbeitsbestand: string, materi
   const schluessel = `${arbeitsbestand}|${material_id}/${fassungsName(basis_bpm, fassung)}`;
   const da = laufend.get(schluessel);
   if (da) return da;
-  const p = kopiere(bestand, arbeitsbestand, material_id, basis_bpm, fassung).finally(() => laufend.delete(schluessel));
+  // the track's files stay in the store while they are read: the eviction of the store skips a locked track
+  const p = storeLock(material_id).then((release) => kopiere(bestand, arbeitsbestand, material_id, basis_bpm, fassung).finally(release))
+    .finally(() => laufend.delete(schluessel));
   laufend.set(schluessel, p);
   return p;
 }
@@ -261,8 +264,9 @@ export interface RaeumErgebnis { geloescht: string[]; bytes: number; behalten: n
 
 // Drops finished versions that no deck holds (`haltend`: keys of fassungsSchluessel) and that are not among the most recently loaded ones.
 // Held versions always stay (a version that carries pad shots counts as held: shots are fired without a deck). Of the others the newest (mtime of fassung.json, touched by every load) stay while held + recent fit `deckel`
-// bytes; the rest goes. A version that is being copied right now is never touched. Material folders left empty go too.
-export function raeumeFassungen(arbeitsbestand: string, haltend: ReadonlySet<string>, deckel: number = FASSUNGEN_DECKEL): RaeumErgebnis {
+// bytes; the rest goes. A version that is being copied right now is never touched, nor one copied or loaded within the last `schonMs`
+// (counts as held). Material folders left empty go too.
+export function raeumeFassungen(arbeitsbestand: string, haltend: ReadonlySet<string>, deckel: number = FASSUNGEN_DECKEL, schonMs = 0): RaeumErgebnis {
   interface V { mid: string; name: string; ordner: string; bytes: number; mtime: number; gehalten: boolean }
   const alle: V[] = [];
   let ids: string[] = [];
@@ -279,7 +283,8 @@ export function raeumeFassungen(arbeitsbestand: string, haltend: ReadonlySet<str
       const imFlug = [...laufend.keys()].some((k) => k === `${arbeitsbestand}|${mid}/${name}`);
       // a pad shot is fired without a deck and the core reads schuesse/<nr>.f32 at fire time: a version carrying shots counts as held
       const mitSchuessen = (() => { try { return fs.readdirSync(path.join(ordner, 'schuesse')).some((f) => f.endsWith('.f32')); } catch { return false; } })();
-      alle.push({ mid, name, ordner, bytes: ordnerBytes(ordner), mtime, gehalten: imFlug || mitSchuessen || haltend.has(`${mid}|${name}`) });
+      const eben = schonMs > 0 && Date.now() - mtime < schonMs;
+      alle.push({ mid, name, ordner, bytes: ordnerBytes(ordner), mtime, gehalten: imFlug || eben || mitSchuessen || haltend.has(`${mid}|${name}`) });
     }
   }
   let frei = deckel - alle.filter((v) => v.gehalten).reduce((s, v) => s + v.bytes, 0);

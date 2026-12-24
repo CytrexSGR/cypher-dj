@@ -19,7 +19,15 @@ export function abschnitte(eintraege, experte) {
   return aus;
 }
 
-const WIDGET = { ordner: 'pfad', datei: 'pfad', programm: 'pfad', ganzzahl: 'zahl', zahl: 'zahl', schalter: 'schalter', auswahl: 'auswahl', text: 'text', geheim: 'geheim', senke: 'senke' };
+const WIDGET = { ordner: 'pfad', datei: 'pfad', programm: 'pfad', ganzzahl: 'zahl', zahl: 'zahl', schalter: 'schalter', auswahl: 'auswahl', text: 'text', geheim: 'geheim', senke: 'senke', headphones: 'headphones' };
+/** The headphone choices as the page offers them. The front pair of the output the speakers play on (the chosen audio output, else the system default)
+ *  cannot be chosen: the start would refuse it. The same holds for a device the server marks as unusable. */
+export function headphoneChoices(choices, outputs, chosenOutput) {
+  const speakers = chosenOutput || outputs.find((k) => k.standard)?.name;
+  return choices.map((k) => (k.name === speakers ? { name: k.name, titel: `${k.titel} (the audio output plays here)`, disabled: true }
+    : { name: k.name, titel: k.titel, disabled: Boolean(k.unusable) }));
+}
+
 /** The widget kind of a typ: one per typ, nothing per setting. */
 export const widgetArt = (typ) => WIDGET[typ] ?? 'text';
 

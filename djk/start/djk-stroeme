@@ -22,6 +22,7 @@ I=${CYPHERDJ_INSTANZ:-}; TROCKEN=0; KERN_PORT=""; STOPP=0
 HIER=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 DJK=${DJK:-$(cd "$HIER/.." && pwd)}
 . "$HIER/orte.sh"   # node binary and Strudel folder from the code's own place (package 1.0)
+. "$HIER/pult.sh" || { echo "djk-stroeme: $HIER/pult.sh missing (generated from djk/contract/pult.json)" >&2; exit 2; }   # console counts and member lists
 while [ $# -gt 0 ]; do
   case "$1" in
     --instanz)
@@ -41,17 +42,15 @@ case "$I" in
   [a-i]) SFX="-$I";;
   *) echo "djk-stroeme: instance '$I' invalid, use a..i or empty" >&2; exit 2;;
 esac
-# The production studio runs in its own user slice cypherdj.slice, beside app.slice (Andreas 2026-12-08): the machine holds app.slice and
-# background.slice (browser, terminals, agents, tests) on the CPUs off the kern, so the studio must not sit in app.slice. A test instance
-# stays in app.slice with them.
-SLICE=(); [ -z "$I" ] && SLICE=(--slice=cypherdj.slice)
+. "$HIER/placement.sh"   # SLICE: where the transient units of this script run (production slice or off the studio CPUs)
+placement_args "$I" || exit 2
 if [ "$STOPP" = 1 ]; then
   U=cypherdj-erzeuger-bk$SFX
   systemctl --user stop "$U.service" 2>/dev/null; systemctl --user reset-failed "$U.service" 2>/dev/null
   echo "  bk streams stopped ($U)"
   exit 0
 fi
-STROEME=(5 6 7 9 10)   # = BK_STROEME of djk/contract/streams.ts
+read -r -a STROEME <<< "$PULT_BK_STREAMS"   # the Baukasten streams of pult.json (kind bk)
 P_KERN=${KERN_PORT:-$(orte_port kern "$I")}
 P=$(( $(orte_port erzeuger "$I") + 5 ))   # P_ERZ + 5: the studio's erzeuger use P_ERZ .. P_ERZ + 2, 47170 is taken by tests/test_start.sh
 U=cypherdj-erzeuger-bk$SFX

@@ -6,6 +6,7 @@ import { schrittBeats, zellenSchritte } from '../../project/machine_direction.ts
 import { MASCHINEN_ZELLEN, type Maschine } from '../../project/model.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
 import type { NotenHost, PlatzNr, Quelle } from './machine_notes.ts';
+import { platzVon } from './machine_arg.ts';
 
 export interface SchrittHost extends NotenHost {
   typ(p: Parameters<NotenHost['maschineDa']>[0], platz: PlatzNr): Maschine['typ'];
@@ -29,7 +30,7 @@ const vorgabe = (typ: Maschine['typ'], sb: number) => ({ ton: typ === 'rb338' ||
 
 export async function schrittRoute(d: Record<string, unknown>, host: SchrittHost, quelle: Quelle): Promise<Antwort> {
   for (const k of Object.keys(d)) if (!FELDER.includes(k)) throw new ProjFehler(400, 'argument_unbekannt', { detail: k });
-  const platz = ganz(d, 'platz', 4) as PlatzNr, spur = ganz(d, 'spur', MASCHINEN_ZELLEN), slot = ganz(d, 'slot', MASCHINEN_ZELLEN);
+  const platz = platzVon(d), spur = ganz(d, 'spur', MASCHINEN_ZELLEN), slot = ganz(d, 'slot', MASCHINEN_ZELLEN);
   const schritt = ganz(d, 'schritt', SCHRITT_MAX);
   if (d.an !== undefined && typeof d.an !== 'boolean') ungueltig('an: true or false expected');
   host.ki(quelle);

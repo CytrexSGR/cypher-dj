@@ -8,10 +8,11 @@
 // mixes both kinds). The write is one `maschine_zelle_setzen` or note diff (what the full view posts): one write, one undo step. A machine of a type without any
 // step model is refused `kein_rawline` (the name is kept for compatibility); a press the unit does not have (slide on a TAKT trig) is refused `art_nicht_unterstuetzt`.
 import { MASCHINEN_ZELLEN } from '../../project/model.ts';
+import { pultPlaceIds, pultPlaces } from '../../../contract/pult.ts';
 import type { Projekt } from '../../project/model.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
 import type { NotenHost, PlatzNr, Quelle } from './machine_notes.ts';
-import { nurFelder } from './machine_arg.ts';
+import { nurFelder, platzVon } from './machine_arg.ts';
 import { AufnahmeAktionen } from '../lernziele/recording.ts';
 import { modellFuer, oktWeiter, type Art, type Sicht, type SchrittModell } from './machine_schritt_modelle.ts';
 import { maschineAm } from './machine_am.ts';
@@ -56,14 +57,14 @@ export function schritteLesen(p: Projekt, host: RawlineHost, d: { platz: number;
 
 export async function schrittAendern(d: Record<string, unknown>, host: RawlineHost, quelle: Quelle): Promise<Antwort> {
   for (const k of Object.keys(d)) if (!FELDER.includes(k)) throw new ProjFehler(400, 'argument_unbekannt', { detail: k });
-  const platz = ganz(d, 'platz', 4) as PlatzNr, slot = ganz(d, 'slot', MASCHINEN_ZELLEN), spur = ganz(d, 'spur', MASCHINEN_ZELLEN, 1), schritt = ganz(d, 'schritt', 128);
+  const platz = platzVon(d), slot = ganz(d, 'slot', MASCHINEN_ZELLEN), spur = ganz(d, 'spur', MASCHINEN_ZELLEN, 1), schritt = ganz(d, 'schritt', 128);
   if (typeof d.art !== 'string' || !ARTEN.includes(d.art as Art)) return ungueltig(`art: ${ARTEN.join(', ')} expected`);
   const art = d.art as Art;
   if (art === 'ton' && !(typeof d.ton === 'number' && Number.isInteger(d.ton) && d.ton >= 0 && d.ton <= 127)) return ungueltig('ton: integer 0..127 expected');
   host.ki(quelle);
   host.brauchLive();
   let jetzt: Sicht | null = null;
-  const a = await host.schreibe(platz, quelle, `Machine ${platz}: step ${slot}.${schritt}`, (p) => {
+  const a = await host.schreibe(platz, quelle, `Machine ${pultPlaceIds[platz - 1]}: step ${slot}.${schritt}`, (p) => {
     const e = host.maschineDa(p, platz);
     if (spur > e.spuren.length) return ungueltig(`spur: this machine has ${e.spuren.length} track(s)`);
     const s = e.spuren[spur - 1], m = brauchModell(host.typ(p, platz), platz, s);
@@ -85,7 +86,7 @@ export function schritteLesenUrl(url: URL, p: Projekt, host: RawlineHost): Antwo
     if (n === undefined || !Number.isInteger(n) || n < 1 || n > bis) return ungueltig(`${k}: integer 1..${bis} expected`);
     return n;
   };
-  return schritteLesen(p, host, { platz: g('platz', 4), slot: g('slot', MASCHINEN_ZELLEN), spur: g('spur', MASCHINEN_ZELLEN, 1) });
+  return schritteLesen(p, host, { platz: g('platz', pultPlaces), slot: g('slot', MASCHINEN_ZELLEN), spur: g('spur', MASCHINEN_ZELLEN, 1) });
 }
 
 /** POST /maschine/aufnahme_taste {aktion}: a key of a hand controller acts like the learned live recorder key `aufnahme/<aktion>` (same code, same chain per area). */

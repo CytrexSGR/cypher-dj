@@ -4,12 +4,13 @@
 // Abgelaufene Hörscheine bleiben im Register, bis ihr Platz gebraucht wird: nur so kann der Kern
 // hoerschein_abgelaufen melden statt kein_hoerschein (Golden-Folge hoerschein_rand).
 
-import { SPIELKANAELE, ID_MUSTER, kanalVon, playerVonContainer, containerVonPlayer } from './contract.mjs';
+import { SPIELKANAELE, ID_MUSTER, kanalVon, playerVonContainer, containerVonPlayer, placeOfStrip } from './contract.mjs';
+import { entityAlternation } from '../pult.ts';
 import { offen, sicht } from './level.mjs';
 import { pos, zielQuellBeat } from './decks.mjs';
 
 const MAX_HOERSCHEINE = 32;
-const HOER_KANAL = /^(deck\/[1-4]|pad\/[12])$/;   // deck/<player> for the channel rules, pad/1 and pad/2 for the Schuss (I3b, C15)
+const HOER_KANAL = new RegExp(`^(?:${entityAlternation('player')}|${entityAlternation('pad_place')})$`);   // deck/<player> for the channel rules, pad/1 and pad/2 for the Schuss (I3b, C15)
 const ABSCHNITT_ZUGABE = 64;
 
 export function gueltig(K, hs, kanal, inhalt, beat) {
@@ -30,7 +31,8 @@ function i3a(K, t, s) {
   if (!/\/(fader|trim)$/.test(t.pfad)) return null;
   const k = kanalVon(t.pfad);
   if (!SPIELKANAELE.includes(k)) return null;
-  const c = playerVonContainer(k);
+  const c = placeOfStrip(k);
+  const n = playerVonContainer(k);   // the player of that place
   // container core (D-V6, nothing gets stricter): a container that carries a module (art 2) opens without a pass, as the pad channels and the stream
   // channels did (Andreas 2026-09-29, 2026-10-05); the page checks where the module content comes from
   if (K.container[c - 1].art === 2) return null;
@@ -40,10 +42,10 @@ function i3a(K, t, s) {
   if (!(nachher > K.cfg.hoerbar_db)) return null;
   const beat = K.uhr.beat(s);
   const hs = K.hs.get(t.hoerschein);
-  const deck = K.decks[c];   // art 1: the player of the container
+  const deck = K.decks[n];   // art 1: the player of the container
   // 2026-11-18 (SEQ deck): a deck channel with nothing loaded is free, like Kern signalbox/src/i3.cpp; a loaded deck keeps the lock
   if (deck && !deck.m) return null;
-  const g = gueltig(K, hs, `deck/${c}`, deck ? deck.m?.inhalt ?? '' : null, beat);
+  const g = gueltig(K, hs, `deck/${n}`, deck ? deck.m?.inhalt ?? '' : null, beat);
   if (g) return g;
   if (deck && !imAbschnitt(hs, pos(deck, beat))) return 'hoerschein_anderer_abschnitt';
   return null;

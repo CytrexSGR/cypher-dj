@@ -1,5 +1,5 @@
 // Baukasten S15 task 3: optional provenance "entstehung" on audio clips (the take of a Baukasten stream bounce).
-// Set and removed through clip_aendern, /2 only, absent in every old project (byte-identical files), never reaches the kern.
+// Set and removed through clip_aendern, absent in every project that never had it (byte-identical files), never reaches the kern.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import { Projekte, normalisiere } from '../project/storage.ts';
 import { fuehreAus, fuehreListeAus } from '../project/commands.ts';
 import { Verlauf, aendere, rueckgaengig } from '../project/history.ts';
-import { neuesProjekt, pruefeProjekt, pruefeFehler, kanonisch, ENTSTEHUNG_GRAPH, ENTSTEHUNG_CODE_MAX, FORMAT_ALT } from '../project/model.ts';
+import { neuesProjekt, pruefeProjekt, pruefeFehler, kanonisch, ENTSTEHUNG_GRAPH, ENTSTEHUNG_CODE_MAX } from '../project/model.ts';
 import { GRAPH_NAME } from '../graphs.ts';
 import { uebersetze } from '../project/playback.ts';
 import { tmpOrdner, kopie, specProjekt, SHA_A } from './support/project.mjs';
@@ -94,7 +94,7 @@ test('old projects stay byte-identical: untouched reopen equals the saved bytes;
 });
 
 test('playback is unchanged: the translation with and without entstehung is equal', () => {
-  const p = pruefeProjekt(specProjekt()).projekt;   // opened as /2; its audio clip c1 is decoded (fertig), so it really appears in the translation
+  const p = pruefeProjekt(specProjekt()).projekt;   // its audio clip c1 is decoded (fertig), so it really appears in the translation
   const wClips = (w) => w.spuren.flatMap((s) => s.clips ?? []);
   const vorher = uebersetze(p, opt);
   assert.ok(wClips(vorher).some((c) => c.id === 'c1'), 'precondition: the clip is part of the translation');
@@ -104,16 +104,6 @@ test('playback is unchanged: the translation with and without entstehung is equa
   // negative control: the comparison sees a real change (a muted clip leaves the translation)
   const stumm = fuehreAus(p, { befehl: 'clip_aendern', clip_id: 'c1', stumm: true }).projekt;
   assert.notDeepEqual(uebersetze(stumm, opt), vorher);
-});
-
-test('a /1 file with entstehung is refused as an unknown field (like warp); the same field in /2 is accepted', () => {
-  const alt = kopie(JSON.parse(kanonisch(setze(projekt()))));
-  alt.format = FORMAT_ALT; delete alt.gruppen; delete alt.master; delete alt.returns;
-  assert.match(pruefeFehler(alt) ?? '', /entstehung.*unbekanntes Feld/);
-  const neu = JSON.parse(kanonisch(setze(projekt())));
-  assert.equal(pruefeFehler(neu), null);
-  const ohne = JSON.parse(kanonisch(projekt())); ohne.format = FORMAT_ALT; delete ohne.gruppen; delete ohne.master; delete ohne.returns;
-  assert.equal(pruefeFehler(ohne), null, 'negative control: the /1 form of the same project without the field is valid');
 });
 
 test('clip_duplizieren and clip_teilen keep entstehung on every resulting clip', () => {

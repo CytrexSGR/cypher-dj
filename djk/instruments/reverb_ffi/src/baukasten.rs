@@ -11,6 +11,9 @@ use std::ffi::{c_char, CStr};
 use std::os::unix::ffi::OsStrExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
+mod sleep;
+pub use sleep::{cypher_bk_allow_sleep, cypher_bk_slept};
+
 /// Ereignisse bis zum nächsten Block (wie RB_MAX_EREIGNISSE). Mehr meldet `-1` und zählt `verloren`.
 pub const BK_MAX_EREIGNISSE: usize = 256;
 
@@ -89,6 +92,10 @@ pub struct CypherBk {
     mod_ziel: f32,
     mod_gleit: u32,
     mod_rest: u32,
+    /// exact sleep of a graph at rest (sleep.rs)
+    sleep: sleep::Sleep,
+    /// reset by `cypher_bk_zuruecksetzen` and not computed since: nothing sounds, so a knob takes its value at once (a drum reads its knobs at the hit)
+    frisch: bool,
 }
 
 /// Reglerzeit wie im Plugin (`modular/src/lib.rs`: „20 ms geglättet“)
@@ -118,6 +125,9 @@ impl CypherBk {
     /// Target and applied value of knob `i` (0-based) jump to `w` at once.
     #[inline]
     fn setze_sofort(&mut self, i: usize, w: f32) {
+        if self.ist[i] != w {
+            self.sleep.disturb();
+        }
         self.ziel[i] = w;
         self.ist[i] = w;
         je_breite!(mut self.p, p => p.setze_regler(i + 1, w));
@@ -125,6 +135,7 @@ impl CypherBk {
 
     /// Bend, level and mod wheel back to neutral (0 semitones, factor 1, wheel 0), glides stopped.
     fn bend_pegel_neutral(&mut self) {
+        self.sleep.disturb(); // also the reset paths (`alle_aus`, `zuruecksetzen`, panic) end here
         self.mod_w = 0.0;
         self.mod_rest = 0;
         je_breite!(mut self.p, p => p.setze_mod(0.0));
@@ -224,6 +235,7 @@ impl CypherBk {
     }
 
     fn block(&mut self, ein: Option<(&[f32], &[f32])>, l: &mut [f32], r: &mut [f32]) {
+        self.frisch = false;
         let n = l.len();
         // stabil nach (Versatz, Rang) sortieren, Einfügen ohne Allokation
         for i in 1..self.n_warte {
@@ -344,6 +356,8 @@ pub extern "C" fn cypher_bk_neu_wurzel(json: *const c_char, fs: f64, wurzel: *co
             mod_ziel: 0.0,
             mod_gleit: 0,
             mod_rest: 0,
+            sleep: catch_unwind(|| text.to_str().ok().map(|s| sleep::Sleep::new(s, fs as f32))).ok().flatten().unwrap_or_default(),
+            frisch: false,
         })),
         Ok(Err(e)) => {
             schreibe_fehler(fehler, fehler_laenge, &e);
@@ -406,7 +420,7 @@ pub extern "C" fn cypher_bk_regler(h: *mut CypherBk, nr: u32, wert: f32) -> i32 
     if !wert.is_nan() {
         let i = nr as usize - 1;
         let w = wert.clamp(0.0, 1.0);
-        if (bk.rastet >> i) & 1 == 1 {
+        if (bk.rastet >> i) & 1 == 1 || bk.frisch {
             bk.setze_sofort(i, w);
         } else {
             bk.ziel[i] = w;
@@ -515,11 +529,7 @@ pub extern "C" fn cypher_bk_regler_sofort(h: *mut CypherBk, nr: u32, wert: f32) 
         return -1;
     }
     if !wert.is_nan() {
-        let i = nr as usize - 1;
-        let w = wert.clamp(0.0, 1.0);
-        bk.ziel[i] = w;
-        bk.ist[i] = w;
-        je_breite!(mut bk.p, p => p.setze_regler(nr as usize, w));
+        bk.setze_sofort(nr as usize - 1, wert.clamp(0.0, 1.0));
     }
     0
 }
@@ -547,6 +557,7 @@ fn stift_setzen(h: *mut CypherBk, satz: u32, zeile: u32, spalte: u32, wert: f32,
         return -1;
     }
     let (s, z, c) = (satz as usize, zeile as usize, spalte as usize);
+    bk.sleep.disturb();
     let ok = je_breite!(mut bk.p, p => if sofort { p.stift_sofort(s, z, c, wert) } else { p.stift_setzen(s, z, c, wert) });
     if ok { 0 } else { -2 }
 }
@@ -557,6 +568,7 @@ fn stift_setzen(h: *mut CypherBk, satz: u32, zeile: u32, spalte: u32, wert: f32,
 pub extern "C" fn cypher_bk_stifte_grund(h: *mut CypherBk, vorgabe: u32, sofort: u32) -> i32 {
     // SAFETY: wie cypher_bk_note_an
     let Some(bk) = (unsafe { h.as_mut() }) else { return -1 };
+    bk.sleep.disturb();
     if je_breite!(mut bk.p, p => p.stifte_grund(vorgabe != 0, sofort != 0)) { 0 } else { -2 }
 }
 
@@ -580,6 +592,7 @@ pub extern "C" fn cypher_bk_zuruecksetzen(h: *mut CypherBk) {
     }
     bk.bend_pegel_neutral();
     bk.n_warte = 0;
+    bk.frisch = true;
 }
 
 /// Rechnet `n` Samples Stereo in `aus_l`/`aus_r` (überschreibt). h null: Stille, Rückgabe 0. Panic: Stille,
@@ -597,7 +610,7 @@ pub extern "C" fn cypher_bk_block(h: *mut CypherBk, aus_l: *mut f32, aus_r: *mut
         r.fill(0.0);
         return 0;
     };
-    if catch_unwind(AssertUnwindSafe(|| bk.block(None, &mut *l, &mut *r))).is_ok() {
+    if catch_unwind(AssertUnwindSafe(|| bk.run_block(None, &mut *l, &mut *r))).is_ok() {
         return 0;
     }
     je_breite!(mut bk.p, p => p.zuruecksetzen());
@@ -626,7 +639,7 @@ pub extern "C" fn cypher_bk_effekt(h: *mut CypherBk, ein_l: *const f32, ein_r: *
         r.fill(0.0);
         return 0;
     };
-    if catch_unwind(AssertUnwindSafe(|| bk.block(Some((el, er)), &mut *l, &mut *r))).is_ok() {
+    if catch_unwind(AssertUnwindSafe(|| bk.run_block(Some((el, er)), &mut *l, &mut *r))).is_ok() {
         return 0;
     }
     je_breite!(mut bk.p, p => p.zuruecksetzen());
@@ -679,7 +692,7 @@ pub extern "C" fn cypher_bk_ruhe(h: *const CypherBk) -> u64 {
 #[no_mangle]
 pub extern "C" fn cypher_bk_innere_spitze(h: *mut CypherBk) -> f32 {
     // SAFETY: wie cypher_bk_note_an
-    unsafe { h.as_mut() }.map_or(0.0, |b| je_breite!(mut b.p, p => p.innere_spitze()))
+    unsafe { h.as_mut() }.map_or(0.0, |b| b.take_inner_peak())
 }
 
 /// The graph slept `samples` samples (the host skipped its blocks): call before the block that wakes it. Moves the free-running phases
@@ -689,6 +702,13 @@ pub extern "C" fn cypher_bk_innere_spitze(h: *mut CypherBk) -> f32 {
 pub extern "C" fn cypher_bk_schlaf_vorbei(h: *mut CypherBk, samples: u64) {
     // SAFETY: wie cypher_bk_note_an
     if let Some(b) = unsafe { h.as_mut() } {
+        b.sleep.disturb();
+        // a knob turned while no block ran has only its target: apply it, a twin that kept running has long arrived
+        for i in 0..REGLER {
+            if b.ist[i] != b.ziel[i] {
+                b.setze_sofort(i, b.ziel[i]);
+            }
+        }
         je_breite!(mut b.p, p => p.schlaf_vorbei(samples));
     }
 }

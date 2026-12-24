@@ -1,7 +1,7 @@
 // Wave 26 V2: the findings on the step map (areas/live/schritte_befunde.ts): low hits together, a voice without a hole, dense layers above the low end.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { baueKarte, karteAntwort } from '../areas/live/schritte.ts';
+import { baueKarte, karteAntwort, LEISE_DB } from '../areas/live/schritte.ts';
 import { befundeVon, befundAntwort, befundHinweise, SCHWELLEN } from '../areas/live/schritte_befunde.ts';
 
 const on = (pos, s = null, ton = null) => ({ pos, s, ton });
@@ -62,14 +62,71 @@ test('tief_auf_tief: two kick-like kit sounds of one stream are no clash; a kick
   assert.deepEqual(befundeVon(zwei).tief_auf_tief, [{ schritt: 1, wer: ['strom 6 kick-808', 'strom 2 g1 49 Hz'] }]);
 });
 
-test('tief_auf_tief: a closed fader or AUTO held by the human still counts, and the entry says so', () => {
-  const b = befundeVon(fall({ bass: { fader_db: -70, auto_aus: true } }));
-  assert.equal(b.tief_auf_tief.length, 2, 'still found');
-  assert.deepEqual(b.tief_auf_tief[0].gehalten, ['strom 2: fader at -70 dB', 'strom 2: AUTO held by the human']);
-  assert.equal(b.tief_auf_tief[1].gehalten, undefined, 'the conga is not held');
-  const h = befundHinweise(b, 3);
-  assert.match(h[0], /stream 2 is held \(fader at -70 dB, AUTO held by the human\): it clashes the moment it sounds/);
-  assert.doesNotMatch(h[1], /held/);
+test('tief_auf_tief: AUTO held by the human still counts (it sounds), and the entry says so', () => {
+  const b = befundeVon(fall({ bass: { auto_aus: true } }));
+  assert.equal(b.tief_auf_tief.length, 2);
+  assert.deepEqual(b.tief_auf_tief[0].gehalten, ['strom 2: AUTO held by the human']);
+  assert.match(befundHinweise(b, 3)[0], /stream 2 is held \(AUTO held by the human\)/);
+});
+
+// ---- a closed or barely audible channel clashes with nothing (live session: faders rested at -45 dB or at -14 dB and above) --------------------------
+test('tief_auf_tief: a quiet stream (-30 dB or lower) is in no clash, the open one still warns: both on one map', () => {
+  assert.equal(LEISE_DB, -30);
+  for (const fader_db of [-30, -45, -200]) {
+    const b = befundeVon(fall({ bass: { fader_db } }));
+    assert.deepEqual(b.tief_auf_tief.map((e) => e.schritt), [13], `${fader_db} dB: the bass is out, the conga on the kick stays`);
+    assert.doesNotMatch(befundHinweise(b, 3).join(' '), /stream 2/);
+  }
+  assert.deepEqual(befundeVon(fall({ bass: { fader_db: -29 } })).tief_auf_tief.map((e) => e.schritt), [5, 13], 'above the line it counts');
+});
+
+test('tief_auf_tief: the stream that is asked about (or a candidate) counts even while it is quiet, and the hint says it is held', () => {
+  const b = befundeVon(fall({ bass: { fader_db: -45 } }), { strom: 2 });
+  assert.deepEqual(b.tief_auf_tief.map((e) => e.schritt), [5], 'it is being prepared to be opened');
+  assert.deepEqual(b.tief_auf_tief[0].gehalten, ['strom 2: fader at -45 dB']);
+  assert.match(befundHinweise(b, 3)[0], /stream 2 is held \(fader at -45 dB\): it clashes the moment it sounds/);
+  assert.equal(befundeVon(fall({ bass: { fader_db: -45, kandidat: true } })).tief_auf_tief.length, 2, 'a candidate counts');
+  // another stream asks: the quiet bass is no partner of the kick or the conga
+  assert.deepEqual(befundeVon(fall({ bass: { fader_db: -45 } }), { strom: 1 }).tief_auf_tief.map((e) => e.schritt), [13]);
+});
+
+test('tief_auf_tief: openOnly (the sections of a track, whose fader moves are known) drops every quiet stream, the asked one too', () => {
+  const k = fall({ bass: { fader_db: -45, kandidat: true } });
+  assert.deepEqual(befundeVon(k, { strom: 2 }, { openOnly: true }).tief_auf_tief, []);
+  assert.deepEqual(befundeVon(k, { strom: 1 }, { openOnly: true }).tief_auf_tief.map((e) => e.schritt), [13]);
+});
+
+test('tief_auf_tief: a kit hit written at -30 dB or lower (a ghost kick that only drives the ducker) clashes with nothing', () => {
+  const geist = [0, 1, 2, 3].map((p) => ({ ...on(p, 'bd'), leise: true }));
+  const k = karte([{ strom: 1, art: 'kit', name: 'strom 1', takte: [takt(...geist)] }, { strom: 10, art: 'instrument', name: 'kick-synth', kick: true, takte: [takt(on(0, null, 42))] }]);
+  assert.deepEqual(befundeVon(k).tief_auf_tief, []);
+  assert.deepEqual(k.stimmen.find((v) => v.name === 'bd').takte[0].schritte, [1, 5, 9, 13], 'the hits stay in the map');
+  const halb = karte([{ strom: 1, art: 'kit', name: 'strom 1', takte: [takt({ ...on(0, 'bd'), leise: true }, on(1, 'bd'))] }, { strom: 10, art: 'instrument', name: 'kick-synth', kick: true, takte: [takt(on(0, null, 42), on(1, null, 42))] }]);
+  assert.deepEqual(befundeVon(halb).tief_auf_tief.map((e) => e.schritt), [5], 'the loud hit of the same sound still clashes');
+});
+
+// ---- a sampler device in slot mode: the note numbers are slot numbers, not pitches ------------------------------------------------------------------
+test('a slot device: its note numbers are no pitches (no "eb-1 10 Hz"), and a real clash next to it still warns', () => {
+  const slots = takt(on(0, null, 11), on(1, null, 14));
+  const k = karte([
+    { strom: 1, art: 'kit', name: 'strom 1', takte: [takt(on(0, 'bd'), on(1, 'bd'))] },
+    { strom: 2, art: 'instrument', name: 'surge-bass', takte: [takt(on(1, null, 31))] },
+    { strom: 6, art: 'instrument', name: 'smp-stab-3090', slots: true, takte: [slots] }]);
+  const b = befundeVon(k);
+  assert.deepEqual(b.tief_auf_tief, [{ schritt: 5, wer: ['strom 1 bd', 'strom 2 g1 49 Hz'] }]);
+  const stab = karteAntwort(k).stroeme.find((s) => s.stimmen.some((v) => v.name === 'smp-stab-3090')).stimmen[0];
+  assert.deepEqual([stab.schritte, stab.tief, stab.ton, stab.hz], [[1, 5], false, undefined, undefined]);
+});
+
+test('a slot device with a kick, bass or sub sample (by its name) still clashes on the kick, without a pitch', () => {
+  for (const name of ['smp-kick-38f7', 'smp-bass-05dd', 'smp-sub-1']) {
+    const k = karte([
+      { strom: 1, art: 'kit', name: 'strom 1', takte: [takt(on(0, 'bd'))] },
+      { strom: 6, art: 'instrument', name, slots: true, ...(name.includes('kick') ? { kick: true } : {}), takte: [takt(on(0, null, 11))] }]);
+    assert.deepEqual(befundeVon(k).tief_auf_tief, [{ schritt: 1, wer: ['strom 1 bd', `strom 6 ${name}`] }], name);
+  }
+  const vox = karte([{ strom: 1, art: 'kit', name: 'strom 1', takte: [takt(on(0, 'bd'))] }, { strom: 6, art: 'instrument', name: 'smp-subtle-vox', slots: true, takte: [takt(on(0, null, 3))] }]);
+  assert.deepEqual(befundeVon(vox).tief_auf_tief, []);
 });
 
 test('tief_auf_tief: a stream without an instrument cannot sound, so it clashes with nothing', () => {

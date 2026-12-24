@@ -84,6 +84,19 @@ test('end to end: open with a left run file, list, PLACE at another project temp
   assert.equal((nach.spuren[0].takes ?? []).flatMap((l) => l.clips).length, 0);
 });
 
+// the raw take (23 MB per minute) goes once the recovered take is saved in the project; a later take under the same file name is not touched
+test('PLACE removes the raw take of the placed track, and only when it still holds the same samples', async (t) => {
+  const a = await aufbau(t, { spuren: 2 });
+  const eins = hinterlasse(a, { kennung: 8 }), zwei = hinterlasse(a, { kennung: 9, spurIdx: 1 });
+  await oeffneNeu(a);
+  const roh = (kennung, i) => path.join(a.arr, `aufnahme-${a.spuren[i].nr}-${kennung}.f32`);
+  fs.writeFileSync(roh(9, 1), Buffer.alloc(800, 1));   // reused by another recording meanwhile
+  assert.equal((await ruf(a.url, 'POST', PLATZ, { datei: eins })).code, 200);
+  assert.equal((await ruf(a.url, 'POST', PLATZ, { datei: zwei })).code, 200);
+  assert.equal(fs.existsSync(roh(8, 0)), false, 'the raw copy of the placed take is gone');
+  assert.equal(fs.existsSync(roh(9, 1)), true, 'other content stays');
+});
+
 test('Review focus: the track was deleted after the open: veraltet_spur (ok:false, grund, text), project rev unchanged, the record stays listed', async (t) => {
   const a = await aufbau(t, { spuren: 2 });
   const datei = hinterlasse(a, { kennung: 5, spurIdx: 1 });

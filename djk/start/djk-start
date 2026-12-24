@@ -3,8 +3,10 @@
 # Notbahn (daneben), Leitstand und Oberfläche als transiente User-Units (systemd-run, nie enable) in dieser
 # Reihenfolge mit Wartebedingungen und zeigt URL und Zustand. djk-stop räumt alles ab, auch die Produktions-Wirte arr1 und arr2
 # (djk-instrumente --arr1, --arr2); liegt einer noch von einem früheren Lauf, meldet djk-start belegt (Rückgabe 4).
+# The studio start (not a test instance) also brings up the controller bridge, unit cypherdj-pult (controller.sh), and gives a studio without a
+# desk mapping the shipped one. CYPHERDJ_AUTOSTART_PULT=0 (or a disabled installed unit) leaves the bridge off.
 #
-# Aufruf: djk-start [--master PRÄFIX] [--cue PRÄFIX | --ohne-cue] [--ton-frei] [--strudel [--strudel-kit NAME] [--strudel-kit2 NAME] [--strudel-kit3 NAME] [--instrumente [--melodie surge|fluegel|baukasten] [--bass surge|rb338]]] [--arr1] [--arr2] [--bk-stroeme] [--autostart-vorgaben] [--instanz a..i]
+# Aufruf: djk-start [--master PRÄFIX] [--cue PRÄFIX | --ohne-cue | --cue-auto] [--ton-frei] [--strudel [--strudel-kit NAME] [--strudel-kit2 NAME] [--strudel-kit3 NAME] [--instrumente [--melodie surge|fluegel|baukasten] [--bass surge|rb338]]] [--arr1] [--arr2] [--bk-stroeme] [--autostart-vorgaben] [--instanz a..i]
 #   CYPHERDJ_KATALOG=<absoluter Pfad>  (Umgebung, keine Option) andere katalog.sqlite für die Oberfläche der Prüfinstanz; ohne: neben der Mediathek.
 #   CYPHERDJ_ECHTE_GERAETE=1  (Umgebung, keine Option) a test instance may connect the real MIDI controllers of the desk (APC20, Launch Control 3, LPD8 ...) for a controller
 #                   test. Without it a test instance lists them as present, not connected, wires none to the kern and refuses to put one on a place.
@@ -56,6 +58,15 @@
 #                   Paar am Kopfhörer liegt, ist nicht gemessen. Ohne Kernumbau ist Pro Audio nicht anschließbar;
 #                   djk-start rät nichts, es meldet bei fehlenden Ports die tatsächlich vorhandenen.
 #                   Vor --ton-frei: djk-ausgang (liest nur) zeigt, wer schon an der Senke hängt.
+#   --cue-auto      (the cypher-dj wrapper passes it; excludes --cue and --ohne-cue) The headphones come from the setting CYPHERDJ_CUE (registry audio.cue):
+#                   unset = automatic, "off" = none, <sink> = its front pair, <sink>:rear = its rear pair (outputs 3 and 4). Automatic: the rear pair of the
+#                   master's card when it has one (channels rear-left, rear-right, as four channel DJ controllers), else none; never on the silent sink.
+#                   It never stops the start: a headphone target that is not there (unplugged), that cannot be a sink, that is the master's own pair, or a real
+#                   sink without --ton-frei gives one warning line and a start without headphones. The same holds for a device name with " \ $ % @ ; and
+#                   for a second device with the same name as another output (two identical adapters: the core links by device name, target.py).
+#                   Headphone links that do not come up after the start of the core give a warning too. The summary says where they go or where to
+#                   choose them.
+#                   A start without --cue-auto does not read CYPHERDJ_CUE.
 #   --ton-frei      Riegel auf: ein Ziel, das nicht mit den eigenen stummen Präfixen beginnt (cypher_stumm:,
 #                   cypher_stumm-<i>:, cypherdj-pruef-), wird nur damit verbunden (echter Ausgang, nur nach Andreas'
 #                   Freigabe). Ohne: Abbruch mit Rückgabe 3.
@@ -95,7 +106,9 @@ DJK=${DJK:-$(cd "$HIER/.." && pwd)}
 VORL=$HIER/templates
 . "$HIER/orte.sh"   # node binary, Strudel folder and VST3 folders from the code's own place (package 1.0)
 . "$HIER/generator.sh"   # erzeuger_starten: the Strudel generator start, shared with djk-baustein
+. "$HIER/controller.sh"   # controller_bring_up: the controller bridge, shared with djk-stop and djk-baustein
 . "$HIER/autostart.sh"   # autostart_aufloesen: the CYPHERDJ_AUTOSTART_* settings
+. "$HIER/pult.sh" || { echo "djk-start: $HIER/pult.sh missing (generated from djk/contract/pult.json)" >&2; exit 2; }   # console counts and member lists
 NODE=$(orte_node)
 # Persönliche Pfade (Musik, Mediathek, Samples ...): Vorlage djk/config/umgebung.env.beispiel, Datei außerhalb des Repos.
 # Schon gesetzte CYPHERDJ_*-Variablen des Aufrufers gewinnen gegen die Datei (Tests, Prüfinstanzen).
@@ -107,11 +120,11 @@ for ((_k = 0; _k < ${#_av[@]}; _k++)); do [ "${_av[_k]}" = --instanz ] && I_VOR=
 ABLAGE_PY() { PYTHONPATH="$DJK${PYTHONPATH:+:$PYTHONPATH}" PYTHONSAFEPATH=1 CYPHERDJ_INSTANZ=$I_VOR python3 -m ablage "$@"; }
 # --- instance umgebung file (plan 2026-12-14 task 5) ---
 # A test instance keeps its own umgebung.env, ~/.config/cypherdj/instanz-<i>/umgebung.env, created once from the owner's file without the store variables,
-# CYPHERDJ_MASTER and CYPHERDJ_AUTOSTART_* (it never plays on the owner's speakers or starts the owner's blocks) and then kept across starts; it is read as is,
+# CYPHERDJ_MASTER, CYPHERDJ_CUE and CYPHERDJ_AUTOSTART_* (it never plays on the owner's speakers or headphones or starts the owner's blocks) and then kept across starts; it is read as is,
 # never filtered again. The owner (no instance) reads $UMG exactly as before. Creating the file is a separate step (umg_instanz_anlegen), run for a real start only.
 UMG_OWNER=$UMG; UMG_STORE=""; UMG_NEU=""; UMG_BENUTZT=$UMG
-umg_namen() {   # the names a test instance does not take from the owner's file (store variables, master, autostart)
-  printf '%s\n' $UMG_STORE CYPHERDJ_MASTER; compgen -v CYPHERDJ_AUTOSTART_ || :
+umg_namen() {   # the names a test instance does not take from the owner's file (store variables, master, headphones, autostart)
+  printf '%s\n' $UMG_STORE CYPHERDJ_MASTER CYPHERDJ_CUE; compgen -v CYPHERDJ_AUTOSTART_ || :
 }
 umg_filtern() {   # $1 = owner file: its lines without those names (comments and other lines stay)
   local _re; _re=$(umg_namen | paste -sd'|')
@@ -170,7 +183,7 @@ ABLAGE_AUS=$(ABLAGE_PY shell) \
 eval "$ABLAGE_AUS"
 
 START_ARGS=("$@")   # the argument list as given: start.env keeps it for the settings page (start_stand_schreiben)
-I=${CYPHERDJ_INSTANZ:-}; MASTER=""; CUE=""; OHNE_CUE=0; TON_FREI=0; STRUDEL=0; INSTR=0; ARR1=0; ARR2=0; KIT=techno; KIT2=battery; KIT3=battery; KIT_G=0; KIT2_G=0; KIT3_G=0; MELODIE=surge; BASS=""; BK_STROEME=0; AUTOSTART_VORGABEN=0; AUTOSTART_INSTR_AUS=0; ERNEUERN=0; KERN_KONFIG=""; LS_KONFIG=""; KIT_ORDNER=""; PRUEF=1
+I=${CYPHERDJ_INSTANZ:-}; MASTER=""; CUE=""; OHNE_CUE=0; CUE_AUTO=0; TON_FREI=0; STRUDEL=0; INSTR=0; ARR1=0; ARR2=0; KIT=techno; KIT2=battery; KIT3=battery; KIT_G=0; KIT2_G=0; KIT3_G=0; MELODIE=surge; BASS=""; BK_STROEME=0; AUTOSTART_VORGABEN=0; AUTOSTART_INSTR_AUS=0; ERNEUERN=0; KERN_KONFIG=""; LS_KONFIG=""; KIT_ORDNER=""; PRUEF=1
 MODUS=start; VORLAGEN_NACH=""; JOURNAL=""; TEMPO=""
 # Option mit Wert: fehlt er (letztes Argument) oder ist er selbst eine Option, Abbruch 2. Nur --instanz darf leer sein.
 wert() {
@@ -183,7 +196,7 @@ while [ $# -gt 0 ]; do
     --master|--cue|--strudel-kit|--strudel-kit2|--strudel-kit3|--melodie|--bass|--instanz|--kern-konfig|--leitstand-konfig|--kit-ordner|--vorlagen-nach|--journal|--tempo) wert "$1" $# "${2-}";;
   esac
   case "$1" in
-    --master) MASTER=$2; shift 2;; --cue) CUE=$2; shift 2;; --ohne-cue) OHNE_CUE=1; shift;; --strudel) STRUDEL=1; shift;; --instrumente) INSTR=1; shift;; --arr1) ARR1=1; shift;; --arr2) ARR2=1; shift;; --bk-stroeme) BK_STROEME=1; shift;; --autostart-vorgaben) AUTOSTART_VORGABEN=1; shift;; --geraete-erneuern) ERNEUERN=1; shift;; --melodie) MELODIE=$2; shift 2;; --bass) BASS=$2; shift 2;; --strudel-kit) KIT=$2; KIT_G=1; shift 2;; --strudel-kit2) KIT2=$2; KIT2_G=1; shift 2;; --strudel-kit3) KIT3=$2; KIT3_G=1; shift 2;;
+    --master) MASTER=$2; shift 2;; --cue) CUE=$2; shift 2;; --ohne-cue) OHNE_CUE=1; shift;; --cue-auto) CUE_AUTO=1; shift;; --strudel) STRUDEL=1; shift;; --instrumente) INSTR=1; shift;; --arr1) ARR1=1; shift;; --arr2) ARR2=1; shift;; --bk-stroeme) BK_STROEME=1; shift;; --autostart-vorgaben) AUTOSTART_VORGABEN=1; shift;; --geraete-erneuern) ERNEUERN=1; shift;; --melodie) MELODIE=$2; shift 2;; --bass) BASS=$2; shift 2;; --strudel-kit) KIT=$2; KIT_G=1; shift 2;; --strudel-kit2) KIT2=$2; KIT2_G=1; shift 2;; --strudel-kit3) KIT3=$2; KIT3_G=1; shift 2;;
     --ton-frei) TON_FREI=1; shift;; --instanz) I=$2; shift 2;;
     --kern-konfig) KERN_KONFIG=$(realpath -m -- "$2") || { echo "djk-start: --kern-konfig $2: file not found" >&2; exit 2; }; shift 2;;
     --leitstand-konfig) LS_KONFIG=$(realpath -m -- "$2") || { echo "djk-start: --leitstand-konfig $2: file not found" >&2; exit 2; }; shift 2;;
@@ -232,22 +245,21 @@ esac
 V=$(orte_instanz_versatz "$I")
 
 U_KERN=cypherdj-kern$SFX; U_NB=cypherdj-notbahn$SFX; U_LS=cypherdj-leitstand$SFX; U_OF=cypherdj-oberflaeche$SFX
-# The production studio runs in its own user slice cypherdj.slice, beside app.slice (Andreas 2026-12-08): the machine holds app.slice and
-# background.slice (browser, terminals, agents, tests) on the CPUs off the kern, so the studio must not sit in app.slice. A test instance
-# stays in app.slice with them.
-SLICE=(); [ -z "$I" ] && SLICE=(--slice=cypherdj.slice)
+. "$HIER/placement.sh"   # SLICE: where the transient units of this script run (production slice or off the studio CPUs)
+placement_args "$I" || exit 2
 UNITS=("$U_KERN" "$U_NB" "$U_LS" "$U_OF")
 KERN_CLIENT=cypherdj-kern$SFX; NB_CLIENT=cypherdj-notbahn$SFX
 STUMM=cypher_stumm$SFX
 RUN=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/cypherdj$SFX
 STATE=$RUN/start.env
 [ "$OHNE_CUE" = 1 ] && [ -n "$CUE" ] && { echo "djk-start: --cue and --ohne-cue exclude each other (see --help)" >&2; exit 2; }
+[ "$CUE_AUTO" = 1 ] && { [ "$OHNE_CUE" = 1 ] || [ -n "$CUE" ]; } && { echo "djk-start: --cue-auto and --cue or --ohne-cue exclude each other (see --help)" >&2; exit 2; }
 # Audio output setting (registry audio.master, CYPHERDJ_MASTER = a sink name): --master > the setting > the silent sink. The value cypher_stumm is this instance's silent sink.
 if [ -z "$MASTER" ] && [ -n "${CYPHERDJ_MASTER:-}" ]; then
   if [ "$CYPHERDJ_MASTER" = cypher_stumm ]; then MASTER=$STUMM:playback_F; else MASTER=$CYPHERDJ_MASTER:playback_F; fi
 fi
 [ -z "$MASTER" ] && MASTER=$STUMM:playback_F
-if [ "$OHNE_CUE" = 1 ]; then CUE=""; elif [ -z "$CUE" ] && [ "$MASTER" = "$STUMM:playback_F" ]; then CUE=$STUMM:playback_R; fi
+if [ "$OHNE_CUE" = 1 ] || [ "$CUE_AUTO" = 1 ]; then CUE=""; elif [ -z "$CUE" ] && [ "$MASTER" = "$STUMM:playback_F" ]; then CUE=$STUMM:playback_R; fi   # --cue-auto: below, after the master is resolved
 
 # Ports aus den Konfigurationen (sonst Vorgaben §2.1), Instanz-Versatz wie Kern, Leitstand und Oberfläche.
 # Geprüft, bevor ein Wert in Bash-Arithmetik oder eine Befehlszeile gerät: Ports ganzzahlig im Bereich des Kerns
@@ -309,6 +321,11 @@ zustand() {
   done
   echo "  output   master ${MASTER}L + ${MASTER}R${CUE:+, cue ${CUE}L + ${CUE}R}$([ "$TON_FREI" = 1 ] && echo '  (REAL OUTPUT, --ton-frei)')"
   [ -n "${KERN_MASTER:-}" ] && [ "$KERN_MASTER" != "$MASTER" ] && echo "  kern     names under pw-jack: master ${KERN_MASTER}L/R${KERN_CUE:+, cue ${KERN_CUE}L/R}"
+  if [ "${CUE_AUTO:-0}" = 1 ]; then
+    if [ -n "$CUE" ]; then echo "  headphones ${CUE}L + ${CUE}R$([ "${HP_UNLINKED:-0}" = 1 ] && echo '  (not connected at the start: cypher-dj doctor shows what is connected now)')"
+    elif [ "${HP_REFUSED:-0}" = 1 ]; then echo "  headphones none: the chosen ones could not be used (see the warning of the start); plug them in or choose others on the settings page under Headphones, then restart the studio"
+    else echo "  headphones none: choose them on the settings page under Headphones, then restart the studio"; fi
+  fi
   echo "  ports    kern udp $P_KERN, leitstand ws $P_WS, page $P_OF"
   echo "  kern     $([ "$PRUEF" = 1 ] && echo 'page control on (--pruefmodus: the page reaches the kern)' || echo 'page control off (without --pruefmodus: the page does not reach the kern)')"
   echo "  material $ARBEITSBESTAND"
@@ -355,6 +372,26 @@ aufloesen() {  # $1 Ziel -> "<node-form>\t<kern-form>"
 R=$(aufloesen "$MASTER") || exit 2; MASTER=${R%%$'\t'*}; KMASTER=${R#*$'\t'}
 KCUE=""; if [ -n "$CUE" ]; then R=$(aufloesen "$CUE") || exit 2; CUE=${R%%$'\t'*}; KCUE=${R#*$'\t'}; fi
 riegel "$KMASTER" ${KCUE:+"$KCUE"}
+# Headphones of --cue-auto (header). Nothing here stops the start: what cannot be used gives one warning and no headphones. Whether the ports of the
+# target are there is checked in step 4, after the master's card has them.
+HP_REFUSED=0
+headphones_off() { echo "djk-start: warning: headphones: $1; starting without headphones" >&2; CUE=""; KCUE=""; [ -z "${CYPHERDJ_CUE:-}" ] || HP_REFUSED=1; }
+if [ "$CUE_AUTO" = 1 ]; then
+  case "${CYPHERDJ_CUE:-}" in
+    off) ;;
+    "") if [ "$MASTER" != "$STUMM:playback_F" ] && [ "${MASTER##*:}" = playback_F ]; then CUE=${MASTER%:*}:playback_R; KCUE=${KMASTER%:*}:playback_R; fi;;
+    *) case "$CYPHERDJ_CUE" in *:rear) HP_SINK=${CYPHERDJ_CUE%:rear}; HP_PORT=playback_R;; *) HP_SINK=$CYPHERDJ_CUE; HP_PORT=playback_F;; esac
+       if [ "$HP_SINK" = cypher_stumm ]; then headphones_off "the silent sink reaches nobody"
+       elif [[ "$HP_SINK" == *:* ]]; then headphones_off "'$CYPHERDJ_CUE' is not a usable sink name"
+       elif ! R=$(python3 "$HIER/target.py" "$HP_SINK:$HP_PORT" --headphones-beside "${MASTER%:*}" 2>&1); then
+         headphones_off "the setting CYPHERDJ_CUE=$CYPHERDJ_CUE cannot be used: ${R##*target.py: }"
+       else
+         R=${R##*$'\n'}; CUE=${R%%$'\t'*}; KCUE=${R#*$'\t'}
+         if [ "$CUE" = "$MASTER" ]; then headphones_off "'$CYPHERDJ_CUE' is the pair the master plays on"
+         elif ! riegel_ok "${CUE}L" || ! riegel_ok "${KCUE}L"; then headphones_off "${CUE}L is a real output and the start has no --ton-frei"; fi
+       fi;;
+  esac
+fi
 # Namen mit Leerzeichen gehören in Anführungszeichen (unit.py zerlegt @CUE_ARG@ mit shlex, systemd liest sie so).
 q() { case "$1" in *[!A-Za-z0-9._:/+=,-]*) printf '"%s"' "$1";; *) printf '%s' "$1";; esac; }
 CUE_ARG=""; [ -n "$KCUE" ] && CUE_ARG="--cue $(q "$KCUE")"
@@ -435,6 +472,7 @@ fi
 KERNE_AUS=$(python3 "$HIER/cores.py" --sysfs "${CYPHERDJ_SYSFS_CPU:-/sys/devices/system/cpu}" --n "${CYPHERDJ_KERN_KERNE:-4}" \
   --kern-cpus "${CYPHERDJ_KERN_CPUS:-}" --stems-cpus "${CYPHERDJ_STEMS_CPUS:-}" ${KERNE_INST[@]+"${KERNE_INST[@]}"}) || exit 2
 KERN_CPUS=$(sed -n 's/^KERN_CPUS=//p' <<<"$KERNE_AUS"); STEMS_CPUS=$(sed -n 's/^STEMS_CPUS=//p' <<<"$KERNE_AUS"); KERN_KERNE=$(sed -n 's/^KERN_KERNE=//p' <<<"$KERNE_AUS")
+LS_ARGS="$LS_ARGS --studio-cpus $(q "$KERN_CPUS")"
 [[ "$KERN_CPUS" =~ ^[0-9][0-9\ ,-]*$ && "$STEMS_CPUS" =~ ^[0-9][0-9,-]*$ ]] || { echo "djk-start: CPU lists '$KERN_CPUS' / '$STEMS_CPUS' malformed. Nothing started." >&2; exit 2; }
 if [ "$KERN_KERNE" = - ]; then KERN_TXT="kern process CYPHERDJ_KERN_CPUS"; else KERN_TXT="kern process $KERN_KERNE physical cores"; fi
 if [ -n "$I" ]; then
@@ -672,18 +710,36 @@ fi
 MODID=""
 # The list is read first and searched afterwards: `pw-link -i | grep -q` under pipefail returns 141 (SIGPIPE) when grep leaves at its first match
 # while pw-link is still writing, and an existing port is reported missing (ledger D33).
-ports_da() { local liste; liste=$(pw-link -i 2>/dev/null); grep -qx "${1}L" <<<"$liste" && grep -qx "${1}R" <<<"$liste"; }
+ports_da() { local liste; liste=$(pw-link -i 2>/dev/null); grep -qxF -- "${1}L" <<<"$liste" && grep -qxF -- "${1}R" <<<"$liste"; }
 if ! ports_da "$MASTER" && [ "$MASTER" = "$STUMM:playback_F" ]; then
-  MODID=$(pactl load-module module-null-sink sink_name="$STUMM" channels=4 \
+  MODID=$(pactl load-module module-null-sink sink_name="$STUMM" channels="$PULT_RING_CHANNELS" \
     channel_map=front-left,front-right,rear-left,rear-right sink_properties=node.description="$STUMM") \
     || { echo "djk-start: could not create silent sink $STUMM" >&2; exit 2; }
-  for _ in $(seq 1 50); do ports_da "$CUE" && ports_da "$MASTER" && break; sleep 0.1; done
+  for _ in $(seq 1 50); do { [ -z "$CUE" ] || ports_da "$CUE"; } && ports_da "$MASTER" && break; sleep 0.1; done
 fi
-for z in "$MASTER" ${CUE:+"$CUE"}; do
+# >>> capture profile
+# Audio inputs (spec 2026-12-23): the card of the master gets its capture profile before the core starts. Only the studio itself (no instance),
+# only while no cypherdj core runs; profiles.py leaves a playing output alone and takes the switch back if the output changes its name.
+core_on_this_sound_server() {   # a test instance with a sound server of its own (tools/tour/private_sound.py) does not count: nothing done here reaches it
+  local u l
+  while read -r u _; do
+    l=${u#cypherdj-kern}; l=${l%.service}; l=${l#-}
+    if [ -n "$l" ] && [ -n "$(systemctl --user list-units --state=active --plain --no-legend "djk-private-sound-$l-*.service" 2>/dev/null)" ]; then continue; fi
+    return 0
+  done < <(systemctl --user list-units --state=active --plain --no-legend 'cypherdj-kern*.service' 2>/dev/null)
+  return 1
+}
+if [ -z "$I" ] && [[ "${MASTER%:*}" == alsa_output.* ]] && ! core_on_this_sound_server; then
+  python3 "$HIER/profiles.py" --capture --senke "${MASTER%:*}" >&2 || true
+fi
+# <<< capture profile
+ZIELE=("$MASTER"); [ -n "$CUE" ] && [ "$CUE_AUTO" != 1 ] && ZIELE+=("$CUE")   # the headphones of --cue-auto are optional (below)
+for z in "${ZIELE[@]}"; do
   # A real ALSA output can lose its card profile (2026-11-19, after a reboot: iec958-stereo gone, card on AC3 5.1).
   # profiles.py sets the profile back; it may restart the audio server only while no cypherdj kern is running.
   if ! ports_da "$z" && [[ "${z%:*}" == alsa_output.* ]]; then
-    NEU=""; systemctl --user list-units --state=active --plain --no-legend 'cypherdj-kern*.service' 2>/dev/null | grep -q . || NEU=--neustart-erlaubt
+    # The same when the card was switched off and on: the session manager may give the output a second name (name.2, seen 2026-12-23) until it is restarted.
+    NEU=""; core_on_this_sound_server || NEU=--neustart-erlaubt
     python3 "$HIER/profiles.py" --senke "${z%:*}" $NEU >&2 || true
     for _ in $(seq 1 30); do ports_da "$z" && break; sleep 0.1; done
   fi
@@ -697,6 +753,14 @@ for z in "$MASTER" ${CUE:+"$CUE"}; do
     exit 2
   fi
 done
+if [ "$CUE_AUTO" = 1 ]; then
+  if [ -n "$CUE" ] && ! ports_da "$CUE"; then
+    # the automatic says nothing: a card without a rear pair is the normal case, the summary names it
+    if [ -n "${CYPHERDJ_CUE:-}" ]; then headphones_off "${CUE}L/R not found (pw-link -i)"; else CUE=""; KCUE=""; fi
+  fi
+  CUE_ARG=""; [ -n "$KCUE" ] && CUE_ARG="--cue $(q "$KCUE")"
+  VARS+=(--var "CUE_ARG=$CUE_ARG")   # the later --var wins over the one of the first list
+fi
 MIDI=$(pw-link -o 2>/dev/null | grep -ci 'midi' || true)
 
 # >>> start state (plan 2026-12-14 task 5, review round)
@@ -739,7 +803,11 @@ mkdir -p "$ARBEITSBESTAND" "$RUN" || { echo "djk-start: cannot create $ARBEITSBE
 # (vor den Wirten); ohne --instrumente bleibt sie leer.
 KANTEN_DATEI="/dev/shm/cypherdj$SFX/kanten"
 mkdir -p "/dev/shm/cypherdj$SFX" && : > "$KANTEN_DATEI" || { echo "djk-start: cannot create $KANTEN_DATEI" >&2; [ -n "$MODID" ] && pactl unload-module "$MODID"; exit 2; }
-{ echo "MODID=$MODID"; echo "MASTER='$MASTER'"; echo "CUE='$CUE'"; echo "KERN_MASTER='$KMASTER'"; echo "KERN_CUE='$KCUE'"; echo "TON_FREI=$TON_FREI"; echo "PRUEF=$PRUEF"; echo "GESTARTET='$(date -Is)'"; } > "$STATE"
+# The desk mapping of a studio that has none, before the core starts (it reads the mapping once) and before the start state copies kern.toml.
+# A kern configuration named with --kern-konfig is the caller's and is left alone.
+[ -n "$KERN_KONFIG" ] || controller_seed_mapping "$I" || :
+_q="'\\''"   # a quote inside the single quoted values of the state file (a device name may carry an apostrophe)
+{ echo "MODID=$MODID"; [ "$CUE_AUTO" = 1 ] && echo "CUE_AUTO=1"; [ "${HP_REFUSED:-0}" = 1 ] && echo "HP_REFUSED=1"; echo "MASTER='${MASTER//\'/$_q}'"; echo "CUE='${CUE//\'/$_q}'"; echo "KERN_MASTER='${KMASTER//\'/$_q}'"; echo "KERN_CUE='${KCUE//\'/$_q}'"; echo "TON_FREI=$TON_FREI"; echo "PRUEF=$PRUEF"; echo "GESTARTET='$(date -Is)'"; } > "$STATE"
 start_stand_schreiben
 
 abbruch() {
@@ -757,6 +825,7 @@ tot() {
   return 1
 }
 warte() {  # $1 Sekunden, $2 Unit, Rest: Bedingung. Bricht früh ab, sobald die Unit tot ist.
+  # The limits are for a slow computer at its first start (cold disk, two cores): waiting ends with the condition or with a dead unit, so they cost nothing.
   local s=$1 u=$2; shift 2
   local n=$(( s * 10 )) k
   for k in $(seq 1 "$n"); do
@@ -775,14 +844,15 @@ starte() {  # $1 Unit, $2 Unit-Datei, $3 Drop-in (oder leer)
   mapfile -t args < <(python3 "$HIER/unit.py" --unit "$2" ${3:+--dropin "$3"} --djk "$DJK" ${UMG_UNIT:+--umgebungsdatei "$UMG_UNIT"} "${VARS[@]}") \
     || abbruch "cannot build unit $1" ""
   [ ${#args[@]} -gt 2 ] || abbruch "cannot build unit $1" ""
-  systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$1" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} ${KIT_ORDNER:+--setenv=CYPHERDJ_KIT_ORDNER=$KIT_ORDNER} ${I:+--setenv=CYPHERDJ_BK_ORDNER=$ABLAGE_GERAETE} ${ECHTE_G:+--setenv=CYPHERDJ_ECHTE_GERAETE=1} "${args[@]}" 2>&1 \
+  local place=("${SLICE[@]}"); [ "$1" = "$U_KERN" ] && place=("${KERN_SLICE[@]}")
+  systemd-run --user --quiet --collect "${place[@]}" --unit="$1" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} ${KIT_ORDNER:+--setenv=CYPHERDJ_KIT_ORDNER=$KIT_ORDNER} ${I:+--setenv=CYPHERDJ_BK_ORDNER=$ABLAGE_GERAETE} ${ECHTE_G:+--setenv=CYPHERDJ_ECHTE_GERAETE=1} "${args[@]}" 2>&1 \
     | sed 's/^/    /' >&2
   [ "${PIPESTATUS[0]}" = 0 ] || abbruch "unit $1 failed to start" "$1"
 }
 aktiv() { [ "$(systemctl --user is-active "$1.service" 2>/dev/null)" = active ]; }
 lauscht() { [ -n "$(ss -Hln"$1" "sport = :$2" 2>/dev/null)" ]; }
 jack_port() { pw-link -o | grep -qx "$1"; }
-verbunden() { pw-link -l | grep -A8 -x "$1" | grep -q -- "|-> *$2"; }
+verbunden() { pw-link -l | grep -A8 -xF -- "$1" | grep -qF -- "|-> $2"; }
 
 T0=$(date '+%Y-%m-%d %H:%M:%S')
 echo "djk-start: cypherdj$SFX, load $(cut -d' ' -f1-3 /proc/loadavg)"
@@ -803,7 +873,7 @@ DO_STATUS=$RUN/digitalout.json; U_DW=cypherdj-digitalwache$SFX
 rm -f "$DO_STATUS"
 systemctl --user stop "$U_DW.service" 2>/dev/null; systemctl --user reset-failed "$U_DW.service" 2>/dev/null   # Rest eines Laufs ohne djk-stop
 DW_PCI=${CYPHERDJ_DIGITALWACHE_PCI:-}
-if [ -z "$DW_PCI" ] && [ "$TON_FREI" = 1 ]; then DW_PCI=$(python3 "$HIER/digital_watch.py" --pci-aus "${MASTER%%:*}") || DW_PCI=""; fi
+if [ -z "$DW_PCI" ] && [ "$TON_FREI" = 1 ]; then DW_PCI=$(python3 "$HIER/digital_watch.py" --pci-aus "${MASTER%:*}") || DW_PCI=""; fi
 if [ -n "$DW_PCI" ]; then
   systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U_DW" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} \
     -p Restart=always -p RestartSec=1 -p RestartPreventExitStatus=2 \
@@ -818,23 +888,38 @@ if [ -n "$DW_PCI" ]; then
 fi
 # Kern: Type=notify, systemd-run kehrt erst nach READY=1 zurück; dann Befehls-Port, Ausgänge am Ziel.
 starte "$U_KERN" "$DJK/units/cypherdj-kern.service" "$VORL/cypherdj-kern.service.d/betrieb.conf"
-warte 5 "$U_KERN" aktiv "$U_KERN" || abbruch "$(w "kern not active")" "$U_KERN"
-warte 5 "$U_KERN" lauscht u "$P_KERN" || abbruch "$(w "kern does not listen on udp $P_KERN")" "$U_KERN"
-warte 5 "$U_KERN" verbunden "$KERN_CLIENT:master_L" "${MASTER}L" || abbruch "$(w "kern master_L not connected to ${MASTER}L")" "$U_KERN"
+warte 15 "$U_KERN" aktiv "$U_KERN" || abbruch "$(w "kern not active")" "$U_KERN"
+warte 15 "$U_KERN" lauscht u "$P_KERN" || abbruch "$(w "kern does not listen on udp $P_KERN")" "$U_KERN"
+warte 15 "$U_KERN" verbunden "$KERN_CLIENT:master_L" "${MASTER}L" || abbruch "$(w "kern master_L not connected to ${MASTER}L")" "$U_KERN"
 # Final-Review Paket 2 MINOR-4: der Kern bricht bei einem gescheiterten Start-Verbinden nicht mehr ab (er holt es nach);
 # deshalb hier jede Ausgangskante prüfen, nicht nur master_L.
-for kz in "master_R ${MASTER}R" ${CUE:+"cue_L ${CUE}L" "cue_R ${CUE}R"}; do
-  warte 5 "$U_KERN" verbunden "$KERN_CLIENT:${kz%% *}" "${kz#* }" || abbruch "$(w "kern ${kz%% *} not connected to ${kz#* }")" "$U_KERN"
+# The headphone links of an explicit --cue are required like the master's. Those of --cue-auto are not: a warning, never a stopped studio.
+CUE_PFLICHT=$CUE; [ "$CUE_AUTO" = 1 ] && CUE_PFLICHT=""
+HP_UNLINKED=0
+headphone_links() {  # $1 unit, $2 JACK client
+  [ "$CUE_AUTO" = 1 ] && [ -n "$CUE" ] && [ "$HP_UNLINKED" = 0 ] || return 0
+  local s
+  for s in L R; do
+    warte 5 "$1" verbunden "$2:cue_$s" "${CUE}$s" && continue
+    [ -z "$TOT" ] || abbruch "$(w "$2 cue_$s not connected to ${CUE}$s")" "$1"
+    echo "djk-start: warning: headphones: $2 cue_$s is not connected to ${CUE}$s; the studio runs without this link" >&2
+    HP_UNLINKED=1; return 0
+  done
+}
+for kz in "master_R ${MASTER}R" ${CUE_PFLICHT:+"cue_L ${CUE}L" "cue_R ${CUE}R"}; do
+  warte 15 "$U_KERN" verbunden "$KERN_CLIENT:${kz%% *}" "${kz#* }" || abbruch "$(w "kern ${kz%% *} not connected to ${kz#* }")" "$U_KERN"
 done
+headphone_links "$U_KERN" "$KERN_CLIENT"
 echo "  kern       ready   (udp $P_KERN, master -> ${MASTER}L/R)"
 # Notbahn daneben: Ports da, Kante vor -> notbahn_vor des Kerns verbunden (sie rechnet zuerst), Ausgänge am Ziel.
 starte "$U_NB" "$DJK/units/cypherdj-notbahn.service" "$VORL/cypherdj-notbahn.service.d/betrieb.conf"
-warte 5 "$U_NB" jack_port "$NB_CLIENT:master_L" || abbruch "$(w "notbahn ports missing")" "$U_NB"
-warte 5 "$U_NB" verbunden "$NB_CLIENT:vor" "$KERN_CLIENT:notbahn_vor" || abbruch "$(w "notbahn edge to kern not connected")" "$U_NB"
-warte 5 "$U_NB" verbunden "$NB_CLIENT:master_L" "${MASTER}L" || abbruch "$(w "notbahn master_L not connected to ${MASTER}L")" "$U_NB"
-for kz in "master_R ${MASTER}R" ${CUE:+"cue_L ${CUE}L" "cue_R ${CUE}R"}; do
-  warte 5 "$U_NB" verbunden "$NB_CLIENT:${kz%% *}" "${kz#* }" || abbruch "$(w "notbahn ${kz%% *} not connected to ${kz#* }")" "$U_NB"
+warte 15 "$U_NB" jack_port "$NB_CLIENT:master_L" || abbruch "$(w "notbahn ports missing")" "$U_NB"
+warte 15 "$U_NB" verbunden "$NB_CLIENT:vor" "$KERN_CLIENT:notbahn_vor" || abbruch "$(w "notbahn edge to kern not connected")" "$U_NB"
+warte 15 "$U_NB" verbunden "$NB_CLIENT:master_L" "${MASTER}L" || abbruch "$(w "notbahn master_L not connected to ${MASTER}L")" "$U_NB"
+for kz in "master_R ${MASTER}R" ${CUE_PFLICHT:+"cue_L ${CUE}L" "cue_R ${CUE}R"}; do
+  warte 15 "$U_NB" verbunden "$NB_CLIENT:${kz%% *}" "${kz#* }" || abbruch "$(w "notbahn ${kz%% *} not connected to ${kz#* }")" "$U_NB"
 done
+headphone_links "$U_NB" "$NB_CLIENT"
 aktiv "$U_KERN" || abbruch "kern died while notbahn started" "$U_KERN"
 echo "  notbahn    ready   (beside, edge vor -> $KERN_CLIENT:notbahn_vor)"
 starte "$U_LS" "$DJK/units/cypherdj-leitstand.service" "$VORL/cypherdj-leitstand.service.d/betrieb.conf"
@@ -842,8 +927,8 @@ starte "$U_LS" "$DJK/units/cypherdj-leitstand.service" "$VORL/cypherdj-leitstand
 warte 30 "$U_LS" lauscht t "$P_WS" || abbruch "$(w "leitstand does not listen on tcp $P_WS")" "$U_LS"
 echo "  leitstand  ready   (ws $P_WS)"
 starte "$U_OF" "$VORL/cypherdj-oberflaeche.service" ""
-warte 10 "$U_OF" lauscht t "$P_OF" || abbruch "$(w "page does not listen on tcp $P_OF")" "$U_OF"
-C=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$URL")
+warte 40 "$U_OF" lauscht t "$P_OF" || abbruch "$(w "page does not listen on tcp $P_OF")" "$U_OF"
+C=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$URL")
 [ "$C" = 200 ] || abbruch "page answers $C instead of 200" "$U_OF"
 echo "  page       ready   ($URL)"
 echo "  loops $LOOPS"
@@ -867,6 +952,8 @@ if [ -x "$DJK/link/build/cypherdj-link" ]; then
 else
   echo "  link       not built (djk/link/build/cypherdj-link missing): LINK shows as not running"
 fi
+# The controller bridge (after the page: its LEDs and displays follow the page server). Studio only; not in UNITS: the studio never depends on it.
+controller_bring_up "$I"
 if [ "$STRUDEL" = 1 ]; then  # Plan 2026-09-27 + Studio S1: drei Strudel-Erzeuger (Drums, Bass, Melodie), je Unit, Port, Ordner
   for s in 1 2 3; do erzeuger_starten "$s"; done   # the body lives in generator.sh, shared with djk-baustein
   echo "  strudel    ready   (drums kit $KIT+rec$SFX, bass kit $KIT2, melody kit $KIT3; pattern: djk/generator/djk-muster${I:+ --instanz $I} [--strom 2|3] --text '<pattern>')"

@@ -43,17 +43,17 @@
   },
   "werte": {
     "quelle": {"abschnitt": "1.4", "liste": ["andreas", "cypher", "leitstand", "erzeuger", "werkstatt", "pruefstand"]},
-    "mitschnitt_abgriff": {"abschnitt": "4.9", "liste": ["strom1", "strom_summe", "container/1", "container/2", "container/3", "container/4", "master"]},
+    "mitschnitt_abgriff": {"abschnitt": "4.9", "liste": ["strom1", "strom_summe", "container/1", "container/2", "container/3", "container/4", "container/5", "container/6", "container/7", "container/8", "container/9", "container/1/vor_fader", "container/2/vor_fader", "container/3/vor_fader", "container/4/vor_fader", "container/5/vor_fader", "container/6/vor_fader", "container/7/vor_fader", "container/8/vor_fader", "container/9/vor_fader", "master"], "template": ["strom1", "strom_summe", "container/<place>", "container/<place>/vor_fader", "master"]},
     "politik": {"abschnitt": "4", "codes": {"0": "musik", "1": "zustand", "2": "raster", "3": "takt"}},
     "politik_teil": {"abschnitt": "4.3", "codes": {"0": "musik", "1": "zustand"}},
     "form": {"abschnitt": "4.3", "codes": {"0": "linear", "1": "s_kurve"}},
     "raster_beats": {"abschnitt": "4.4", "zahlen": [0.25, 1, 4, 16, 32]},
     "fx_beats": {"abschnitt": "4.10", "zahlen": [0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16]},
-    "fx_kanal": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "master"], "notiz": "union of fx_kanal_12 and fx_kanal_3; which channel a unit takes is in the two lists below"},
-    "fx_kanal_12": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "master"], "notiz": "channels of Beat FX units 1 and 2"},
-    "fx_kanal_3": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2"], "notiz": "channels of unit 3 (insert on fx/3): the four containers, never master"},
-    "graph_kanal": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "fx/3", "fx/4", "master"]},
-    "graph_platz": {"abschnitt": "5.12", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "fx/3", "fx/4", "master", "strom/2", "strom/3", "strom/5", "strom/6", "strom/7", "strom/9", "strom/10"]},
+    "fx_kanal": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "master"], "template": ["<place_strip>", "master"], "notiz": "union of fx_kanal_12 and fx_kanal_3; which channel a unit takes is in the two lists below"},
+    "fx_kanal_12": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "master"], "template": ["<place_strip>", "master"], "notiz": "channels of Beat FX units 1 and 2"},
+    "fx_kanal_3": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1"], "template": ["<place_strip>"], "notiz": "channels of unit 3 (insert on fx/3): the four containers, never master"},
+    "graph_kanal": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "fx/3", "fx/4", "master"], "template": ["<place_strip>", "fx/3", "fx/4", "master"]},
+    "graph_platz": {"abschnitt": "5.12", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "fx/3", "fx/4", "master", "strom/2", "strom/3", "strom/5", "strom/6", "strom/7", "strom/9", "strom/10"], "template": ["<place_strip>", "fx/3", "fx/4", "master", "strom/<instrument_stream>"]},
     "roll_art": {"abschnitt": "4.4", "codes": {"0": "band_schatten", "1": "puffer_keylock"}},
     "auto_ziel": {"abschnitt": "4.11", "liste": ["fader", "pan", "mute", "solo"]},
     "urteil": {"abschnitt": "4.5", "liste": ["ok"]},
@@ -68,7 +68,7 @@
     "invariante_art": {"abschnitt": "5.9", "liste": ["sub_doppelt", "master_leer", "hoerschein"]},
     "protokollfehler_grund": {"abschnitt": "16.2", "liste": ["unbekannte_adresse", "falsche_typen", "protokoll"]},
     "nb_zustand": {"abschnitt": "5.10", "codes": {"0": "durchreichen", "1": "schleife", "2": "ausgeblendet", "3": "rueckgabe"}},
-    "gruende": {"abschnitt": "16.2", "liste": ["zu_spaet", "regler_beim_menschen", "regler_verplant", "ueberlappung", "nur_hand", "nur_rampe", "unbekannter_regler", "unbekanntes_deck", "ausserhalb_bereich", "kein_hoerschein", "hoerschein_anderer_kanal", "hoerschein_anderer_inhalt", "hoerschein_anderes_tempo", "hoerschein_abgelaufen", "hoerschein_anderer_abschnitt", "ziel_ungehoert", "keine_stems", "hoerschein_nicht_sync", "hoerschein_pegel", "invariante_sub_doppelt", "invariante_master_leer", "deck_beruehrt", "deck_hoerbar", "deck_laeuft", "nicht_geladen", "material_fehlt", "pruefung", "budget_speicher", "budget_stretcher", "karte_voll", "tempo_rampe", "tempo_karte", "ki_gestoppt", "rechner_fehlt", "kein_stretcher", "autonomie", "form", "hand", "abbruch", "ki_stopp", "unbekannte_adresse", "falsche_typen", "protokoll", "grenze_sub", "neustart", "datei_fehlt", "format", "audio_fehlt", "zu_gross", "spur_bereich", "reserviert", "kein_eingang", "aufnahme_laeuft", "zu_viele_scharf", "eingang_fehlt", "kein_platz", "warp_maschine_fehlt", "nur_andreas", "auto_ziel_unbekannt", "laeuft", "host_fehlt", "kein_rueckweg", "belegt", "schreiber_ueberlauf", "zelle_leer", "live_ohne_container", "dj_doppelt", "send_ausser_modul", "zellen_ungueltig", "latenz"]}
+    "gruende": {"abschnitt": "16.2", "liste": ["zu_spaet", "regler_beim_menschen", "regler_verplant", "ueberlappung", "nur_hand", "nur_rampe", "unbekannter_regler", "unbekanntes_deck", "ausserhalb_bereich", "kein_hoerschein", "hoerschein_anderer_kanal", "hoerschein_anderer_inhalt", "hoerschein_anderes_tempo", "hoerschein_abgelaufen", "hoerschein_anderer_abschnitt", "ziel_ungehoert", "keine_stems", "hoerschein_nicht_sync", "hoerschein_pegel", "invariante_sub_doppelt", "invariante_master_leer", "deck_beruehrt", "deck_hoerbar", "deck_laeuft", "nicht_geladen", "material_fehlt", "pruefung", "budget_speicher", "budget_stretcher", "karte_voll", "tempo_rampe", "tempo_karte", "ki_gestoppt", "rechner_fehlt", "kein_stretcher", "autonomie", "form", "hand", "abbruch", "ki_stopp", "unbekannte_adresse", "falsche_typen", "protokoll", "grenze_sub", "neustart", "datei_fehlt", "format", "audio_fehlt", "zu_gross", "spur_bereich", "reserviert", "kein_eingang", "aufnahme_laeuft", "zu_viele_scharf", "eingang_fehlt", "kein_platz", "warp_maschine_fehlt", "nur_andreas", "auto_ziel_unbekannt", "laeuft", "host_fehlt", "kein_rueckweg", "belegt", "schreiber_ueberlauf", "zelle_leer", "live_ohne_container", "dj_doppelt", "send_ausser_modul", "zellen_ungueltig", "latenz", "zu_lang"]}
   },
   "adressen": [
     {"adresse": "/k/hallo", "typen": ",sii", "abschnitt": "4.1", "richtung": "an_kern", "felder": [
@@ -123,7 +123,7 @@
     {"adresse": "/k/deck/laden", "typen": ",hsisdii", "abschnitt": "4.4", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "material_id", "typ": "s", "einheit": "text", "notiz": "16 Hex-Zeichen (§1.4)"},
       {"name": "basis_bpm", "typ": "d", "einheit": "bpm"},
       {"name": "fassung", "typ": "i", "einheit": "nummer", "bereich": [1, null]},
@@ -131,14 +131,14 @@
     {"adresse": "/k/deck/entladen", "typen": ",hsi", "abschnitt": "4.4", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]}]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"}]},
     {"adresse": "/k/deck/start", "typen": ",hssssiddi", "abschnitt": "4.4", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "plan", "typ": "s", "einheit": "text"},
       {"name": "gruppe", "typ": "s", "einheit": "text"},
       {"name": "hoerschein", "typ": "s", "einheit": "text", "notiz": "leer, hs_id oder annahme:<vorschlag_id>"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat"},
       {"name": "quell_beat", "typ": "d", "einheit": "quell_beat"},
       {"name": "politik", "typ": "i", "einheit": "code", "werte": "politik"}]},
@@ -148,7 +148,7 @@
       {"name": "plan", "typ": "s", "einheit": "text"},
       {"name": "gruppe", "typ": "s", "einheit": "text"},
       {"name": "hoerschein", "typ": "s", "einheit": "text"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat"},
       {"name": "politik", "typ": "i", "einheit": "code", "werte": "politik"}]},
     {"adresse": "/k/deck/loop", "typen": ",hssssiddid", "abschnitt": "4.4", "richtung": "an_kern", "felder": [
@@ -157,7 +157,7 @@
       {"name": "plan", "typ": "s", "einheit": "text"},
       {"name": "gruppe", "typ": "s", "einheit": "text"},
       {"name": "hoerschein", "typ": "s", "einheit": "text"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat"},
       {"name": "laenge_beats", "typ": "d", "einheit": "beats", "bereich": [0, 128], "notiz": "1/32 bis 128; 0 = Loop aus"},
       {"name": "politik", "typ": "i", "einheit": "code", "werte": "politik"},
@@ -168,7 +168,7 @@
       {"name": "plan", "typ": "s", "einheit": "text"},
       {"name": "gruppe", "typ": "s", "einheit": "text"},
       {"name": "hoerschein", "typ": "s", "einheit": "text"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat"},
       {"name": "start_beat", "typ": "d", "einheit": "beat", "notiz": "Quell-Beat des Loop-Starts, der bleibt; endlich, im Material"},
       {"name": "laenge_beats", "typ": "d", "einheit": "beats", "bereich": [0.03125, 128], "notiz": "1/32 bis 128; keine 0 (Aus ist /k/deck/loop)"},
@@ -180,7 +180,7 @@
       {"name": "plan", "typ": "s", "einheit": "text"},
       {"name": "gruppe", "typ": "s", "einheit": "text"},
       {"name": "hoerschein", "typ": "s", "einheit": "text"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat"},
       {"name": "laenge_beats", "typ": "d", "einheit": "beats", "bereich": [0, null], "notiz": "0 = aus"},
       {"name": "art", "typ": "i", "einheit": "code", "werte": "roll_art"},
@@ -192,7 +192,7 @@
       {"name": "plan", "typ": "s", "einheit": "text"},
       {"name": "gruppe", "typ": "s", "einheit": "text"},
       {"name": "hoerschein", "typ": "s", "einheit": "text"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat"},
       {"name": "delta_beats", "typ": "d", "einheit": "beats"},
       {"name": "politik", "typ": "i", "einheit": "code", "werte": "politik"},
@@ -203,7 +203,7 @@
       {"name": "plan", "typ": "s", "einheit": "text"},
       {"name": "gruppe", "typ": "s", "einheit": "text"},
       {"name": "hoerschein", "typ": "s", "einheit": "text"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat"},
       {"name": "nr", "typ": "i", "einheit": "nummer", "bereich": [1, 8]},
       {"name": "politik", "typ": "i", "einheit": "code", "werte": "politik"},
@@ -211,19 +211,19 @@
     {"adresse": "/k/deck/hotcue_setzen", "typen": ",hsiid", "abschnitt": "4.4", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "nr", "typ": "i", "einheit": "nummer", "bereich": [1, 8]},
       {"name": "quell_beat", "typ": "d", "einheit": "quell_beat", "notiz": "NaN = löschen"}]},
     {"adresse": "/k/deck/scrub", "typen": ",hsiid", "abschnitt": "4.4", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "phase", "typ": "i", "einheit": "code", "bereich": [0, 2], "notiz": "0 Hand los, 1 Griff, 2 Zug"},
       {"name": "delta_beats", "typ": "d", "einheit": "beats", "notiz": "Strecke der Hand seit dem Griff in Quell-Beats"}]},
     {"adresse": "/k/deck/raster", "typen": ",hsisdii", "abschnitt": "4.4", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "material_id", "typ": "s", "einheit": "text"},
       {"name": "basis_bpm", "typ": "d", "einheit": "bpm"},
       {"name": "fassung", "typ": "i", "einheit": "nummer"},
@@ -231,12 +231,12 @@
     {"adresse": "/k/deck/slip", "typen": ",hsii", "abschnitt": "4.4", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "an", "typ": "i", "einheit": "schalter"}]},
     {"adresse": "/k/deck/basis_tausch", "typen": ",hsidid", "abschnitt": "4.4", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "basis_bpm", "typ": "d", "einheit": "bpm"},
       {"name": "fassung", "typ": "i", "einheit": "nummer", "bereich": [1, null]},
       {"name": "ab_beat", "typ": "d", "einheit": "beat"}]},
@@ -265,7 +265,7 @@
       {"name": "material_id", "typ": "s", "einheit": "text"},
       {"name": "fassung", "typ": "i", "einheit": "nummer", "bereich": [1, null]},
       {"name": "schuss_nr", "typ": "i", "einheit": "nummer"},
-      {"name": "pad", "typ": "i", "einheit": "nummer", "bereich": [1, 2]},
+      {"name": "pad", "typ": "i", "einheit": "nummer", "bereich": [1, 2], "entity": "places.pad"},
       {"name": "pegel_db", "typ": "f", "einheit": "db"},
       {"name": "politik", "typ": "i", "einheit": "code", "werte": "politik"}]},
     {"adresse": "/k/hand/frei", "typen": ",hss", "abschnitt": "4.3", "richtung": "an_kern", "felder": [
@@ -314,7 +314,7 @@
     {"adresse": "/k/live/tasten", "typen": ",hsi", "abschnitt": "4.7", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [0, 10], "notiz": "the instrument stream that plays the keys of all midi_ein places: 0 = none, 2, 3, 5, 6, 7, 9, 10 (contract/streams.ts); 1, 4 and 8 are refused with ausserhalb_bereich"}]},
+      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [0, 10], "entity": "streams.alias", "notiz": "the instrument stream that plays the keys of all midi_ein places: 0 = none, 2, 3, 5, 6, 7, 9, 10 (contract/streams.ts); 1, 4 and 8 are refused with ausserhalb_bereich"}]},
     {"adresse": "/k/live/klick", "typen": ",hsidi", "abschnitt": "4.7", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
@@ -324,7 +324,7 @@
     {"adresse": "/k/live/pads", "typen": ",hsii", "abschnitt": "4.7", "richtung": "an_kern", "schwanz": {"typen": "iii", "notiz": "0 to 16 triples (ton, spur, ton_ziel): input note 0..127; spur 1..128 = a project track with note 0..127 played on it, spur 129..144 = the kit of stream 1..16 (spur - 128) with the pad note 0..255 of its kit played as a pad hit (rack W3-C; the off plays nothing); an empty tail clears the map of (port, kanal)"}, "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "port", "typ": "i", "einheit": "code", "bereich": [1, 8], "notiz": "1..8 midi_ein_1..8 (port + 1, like /e/note quelle)"},
+      {"name": "port", "typ": "i", "einheit": "code", "bereich": [1, 8], "entity": "inputs.midi_in_ports", "notiz": "1..8 midi_ein_1..8 (port + 1, like /e/note quelle)"},
       {"name": "kanal", "typ": "i", "einheit": "nummer", "bereich": [1, 16]}]},
     {"adresse": "/k/latenz", "typen": ",hssi", "abschnitt": "4.7", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
@@ -334,10 +334,10 @@
     {"adresse": "/erz/strom", "typen": ",hsis", "abschnitt": "4.8", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16]},
+      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16], "entity": "streams"},
       {"name": "ziel", "typ": "s", "einheit": "text", "notiz": "midi:<p>:<c> (port 1 to 4, channel 1 to 16), kit:<name> (ADR 024) or bk:<name> (Baukasten instrument graph; empty name removes it); pad:<n> is gone"}]},
     {"adresse": "/erz/fenster", "typen": ",iiiiddh", "abschnitt": "4.8", "richtung": "an_kern", "felder": [
-      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16]},
+      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16], "entity": "streams"},
       {"name": "sendung", "typ": "i", "einheit": "anzahl", "notiz": "monoton"},
       {"name": "modus", "typ": "i", "einheit": "code", "werte": "erz_modus"},
       {"name": "kappe", "typ": "i", "einheit": "schalter", "notiz": "1 = the notes of the stream that still sound at ab_beat end there (stille); 0 = they ring to their own end. Was reserve (always 0): an old kern ignores it"},
@@ -345,7 +345,7 @@
       {"name": "bis_beat", "typ": "d", "einheit": "beat"},
       {"name": "t_send_us", "typ": "h", "einheit": "us"}]},
     {"adresse": "/erz/ev", "typen": ",iiiiddf", "abschnitt": "4.8", "richtung": "an_kern", "schwanz": {"typen": "if", "werte": "erz_parameter", "notiz": "optional, 0 bis n Paare (nr, wert) nach den festen Feldern, nur Werte ungleich Vorgabe; unbekannte nr ueberliest der Kern"}, "felder": [
-      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16]},
+      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16], "entity": "streams"},
       {"name": "muster", "typ": "i", "einheit": "nummer"},
       {"name": "ev_id", "typ": "i", "einheit": "nummer"},
       {"name": "note", "typ": "i", "einheit": "note", "bereich": [0, 255]},
@@ -353,25 +353,29 @@
       {"name": "dauer_beats", "typ": "d", "einheit": "beats"},
       {"name": "velocity", "typ": "f", "einheit": "anteil", "bereich": [0, 1]}]},
     {"adresse": "/erz/cc", "typen": ",iiidf", "abschnitt": "4.8", "richtung": "an_kern", "felder": [
-      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16]},
+      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16], "entity": "streams"},
       {"name": "ev_id", "typ": "i", "einheit": "nummer"},
       {"name": "cc", "typ": "i", "einheit": "nummer"},
       {"name": "beat", "typ": "d", "einheit": "beat"},
       {"name": "wert", "typ": "f", "einheit": "anteil", "bereich": [0, 1]}]},
     {"adresse": "/erz/pad", "typen": ",iif", "abschnitt": "4.8", "richtung": "an_kern", "felder": [
-      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16]},
+      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16], "entity": "streams"},
       {"name": "note", "typ": "i", "einheit": "note", "bereich": [0, 255], "notiz": "the pad of the kit of the stream; from 128 on the additional kit <b> of kit:<a>+<b>, as in /erz/ev"},
       {"name": "velocity", "typ": "f", "einheit": "anteil", "bereich": [0, 1]}]},
     {"adresse": "/k/loop/rec", "typen": ",hsiss", "abschnitt": "4.9", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "beats", "typ": "i", "einheit": "beats", "notiz": "1 to 12, 14, 16, 18, 20, 22, 24, 28 or 32 (time signature phase 2; until then 1, 2, 4, 8, 16 or 32); the list does not depend on the meter, the page offers the useful ones"},
+      {"name": "beats", "typ": "i", "einheit": "beats", "notiz": "0 (open length, R-P3: starts on the next bar line, ends on the bar line after /k/loop/rec_ende, at the latest after 64 beats) or 1 to 12, 14, 16, 18, 20, 22, 24, 28, 32, 40, 48, 56 or 64 (time signature phase 2; until then 1, 2, 4, 8, 16 or 32); the list does not depend on the meter, the page offers the useful ones. A recording longer than 60 s at the running tempo is refused with zu_lang"},
       {"name": "name", "typ": "s", "einheit": "text"},
-      {"name": "abgriff", "typ": "s", "einheit": "text", "werte": "mitschnitt_abgriff", "notiz": "strom1: stream buffer 1 before trim; strom_summe: sum of stream buffers 1+2+3 before trim; container/1..4: the strip of container n before the crossfader (A..D); master: the master after the limiter, with the playback delay compensation"}]},
+      {"name": "abgriff", "typ": "s", "einheit": "text", "werte": "mitschnitt_abgriff", "notiz": "strom1: stream buffer 1 before trim; strom_summe: sum of stream buffers 1+2+3 before trim; container/<place>: the strip of that place behind its fader and before the crossfader (the places of mitschnitt_abgriff); container/<place>/vor_fader (R-P2): the same strip behind inserts, EQ, kill and filter but in front of its fader, so a faded-out place records what it plays; master: the master after the limiter, with the playback delay compensation"}]},
+    {"adresse": "/k/loop/rec_ende", "typen": ",hss", "abschnitt": "4.9", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "name", "typ": "s", "einheit": "text", "notiz": "the name of a running open recording (beats 0 in /k/loop/rec); it ends on the next bar line after this command, at a length the loop format takes (a whole number of bars, the next valid one up); receipt 6 ausserhalb_bereich when no open recording of that name runs"}]},
     {"adresse": "/k/fx", "typen": ",hsiidddddi", "abschnitt": "4.10", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "einheit", "typ": "i", "einheit": "nummer", "bereich": [1, 2]},
+      {"name": "einheit", "typ": "i", "einheit": "nummer", "bereich": [1, 2], "entity": "fenced.beat_units"},
       {"name": "art", "typ": "i", "einheit": "code", "bereich": [1, 12]},
       {"name": "beats", "typ": "d", "einheit": "beats", "werte": "fx_beats"},
       {"name": "wet", "typ": "d", "einheit": "anteil", "bereich": [0, 1]},
@@ -392,9 +396,39 @@
     {"adresse": "/k/container/quelle", "typen": ",hsii", "abschnitt": "4.10", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "container", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "notiz": "1 = A = deck/1 ... 4 = D = pad/2 (pult.json)"},
-      {"name": "art", "typ": "i", "einheit": "code", "bereich": [0, 2], "notiz": "0 empty, 1 player (source buffer of player N), 2 modul (DJ output N of the arrangement engine)"}]},
-    {"adresse": "/k/kanal/graph", "typen": ",hsss", "abschnitt": "4.10", "richtung": "an_kern", "felder": [
+      {"name": "container", "typ": "i", "einheit": "nummer", "bereich": [1, 9], "entity": "places", "notiz": "1 = A = deck/1 ... 4 = D = pad/2 (pult.json)"},
+      {"name": "art", "typ": "i", "einheit": "code", "bereich": [0, 3], "notiz": "0 empty, 1 player (source buffer of player N), 2 modul (DJ output N of the arrangement engine), 3 input (the audio input pair set with /k/container/input)"}]},
+    {"adresse": "/k/container/input", "typen": ",hsiiii", "abschnitt": "4.10", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "container", "typ": "i", "einheit": "nummer", "bereich": [1, 9], "entity": "places", "notiz": "a place without the loop player (pult.json)"},
+      {"name": "paar", "typ": "i", "einheit": "nummer", "bereich": [0, 4], "entity": "inputs.audio_pairs", "notiz": "input pair ein_<paar>; 0 = no device, the place is silent"},
+      {"name": "versatz", "typ": "i", "einheit": "samples", "bereich": [0, 48000], "notiz": "a loop recording of this place starts that many samples later (round trip of the input)"},
+      {"name": "verzoegerung", "typ": "i", "einheit": "samples", "bereich": [0, 4800], "notiz": "delay of the input: the faster of two devices on one MIDI cable waits for the slower one (at most 100 ms)"}]},
+    {"adresse": "/k/ext/clock", "typen": ",hsii", "abschnitt": "4.14", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "port", "typ": "i", "einheit": "nummer", "bereich": [1, 6], "entity": "streams.midi_ports", "notiz": "a device port of pult.json streams.device_ports (midi_aus_<port>)"},
+      {"name": "an", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "MIDI clock on the cable; turning it on or off sends Stop"}]},
+    {"adresse": "/k/ext/run", "typen": ",hsii", "abschnitt": "4.14", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "port", "typ": "i", "einheit": "nummer", "bereich": [1, 6], "entity": "streams.midi_ports"},
+      {"name": "an", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "1: Start on the next bar one (the clock must be on); 0: Stop"}]},
+    {"adresse": "/k/ext/lead", "typen": ",hsii", "abschnitt": "4.14", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "port", "typ": "i", "einheit": "nummer", "bereich": [1, 6], "entity": "streams.midi_ports"},
+      {"name": "samples", "typ": "i", "einheit": "samples", "bereich": [0, 24000], "notiz": "how much earlier clock and Start leave than the beat they belong to"}]},
+    {"adresse": "/k/ext/probe", "typen": ",hsiiiii", "abschnitt": "4.14", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "port", "typ": "i", "einheit": "nummer", "bereich": [1, 6], "entity": "streams.midi_ports"},
+      {"name": "paar", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "inputs.audio_pairs", "notiz": "the input pair the device's sound comes back on"},
+      {"name": "art", "typ": "i", "einheit": "code", "bereich": [0, 1], "notiz": "0 MIDI Start before the next clock, Stop afterwards; 1 a test note"},
+      {"name": "kanal", "typ": "i", "einheit": "nummer", "bereich": [1, 16]},
+      {"name": "ton", "typ": "i", "einheit": "nummer", "bereich": [0, 127]}]},
+    {"adresse": "/k/kanal/graph","typen": ",hsss", "abschnitt": "4.10", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "kanal", "typ": "s", "einheit": "pfad", "werte": "graph_kanal"},
@@ -439,7 +473,7 @@
     {"adresse": "/k/arr/freeze", "typen": ",hsiddi", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128]},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": "pools.arr_tracks"},
       {"name": "von_beat", "typ": "d", "einheit": "beat", "bereich": [0.0, null]},
       {"name": "bis_beat", "typ": "d", "einheit": "beat"},
       {"name": "kennung", "typ": "i", "einheit": "nummer", "bereich": [0, null], "notiz": "Datei <arr_ordner>/freeze-<spur>-<kennung>.f32 (Paket K3)"}]},
@@ -447,7 +481,7 @@
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "art", "typ": "i", "einheit": "code", "bereich": [0, 3], "notiz": "strip kind: 0 track, 1 group, 2 return, 3 production master"},
-      {"name": "nr", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "notiz": "1 to 128 track, 1 to 16 group, 1 to 8 return, 1 for the master (checked per kind)"},
+      {"name": "nr", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": ["pools.arr_tracks", "pools.groups", "returns.arrangement"], "notiz": "1 to 128 track, 1 to 16 group, 1 to 8 return, 1 for the master (checked per kind)"},
       {"name": "punkt", "typ": "i", "einheit": "code", "bereich": [0, 1], "notiz": "0 pre (strip input, before its chain), 1 post (what the strip sends on to its target)"},
       {"name": "von_beat", "typ": "d", "einheit": "beat", "bereich": [0.0, null]},
       {"name": "bis_beat", "typ": "d", "einheit": "beat", "notiz": "bis - von at least 1 and at most 256 (zu_gross above)"},
@@ -461,34 +495,42 @@
     {"adresse": "/k/arr/ins_host", "typen": ",hsii", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "h", "typ": "i", "einheit": "nummer", "bereich": [1, 8], "notiz": "effect host h = pool ins/host/h = playback slot h - 1"},
+      {"name": "h", "typ": "i", "einheit": "nummer", "bereich": [1, 8], "entity": "pools.insert_hosts", "notiz": "effect host h = pool ins/host/h = playback slot h - 1"},
       {"name": "gesund", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "the server's health flag of the host (its heartbeat file is fresh); the stage plays the return only while this AND the core's own edge check say 1; 0 after core start"}]},
     {"adresse": "/k/arr/ins_mess", "typen": ",hsi", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "h", "typ": "i", "einheit": "nummer", "bereich": [1, 8], "notiz": "measure the round trip of this effect host (transport stopped, host healthy, rack empty); the answer is /e/ins_mess"}]},
+      {"name": "h", "typ": "i", "einheit": "nummer", "bereich": [1, 8], "entity": "pools.insert_hosts", "notiz": "measure the round trip of this effect host (transport stopped, host healthy, rack empty); the answer is /e/ins_mess"}]},
+    {"adresse": "/k/scope/tap", "typen": ",hsiiiii", "abschnitt": "4.13", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "slot", "typ": "i", "einheit": "nummer", "bereich": [0, 1], "notiz": "one of the two slots of the scope ring (section 6.6)"},
+      {"name": "kind", "typ": "i", "einheit": "code", "bereich": [0, 7], "notiz": "0 off, 1 place, 2 stream, 3 arrangement track, 4 group, 5 return, 6 production master, 7 insert stage"},
+      {"name": "nr", "typ": "i", "einheit": "nummer", "bereich": [0, null], "notiz": "checked per kind: 0 for off, the number of the place, stream, track, group or return, 1 for the production master, the pool slot of the stage"},
+      {"name": "point", "typ": "i", "einheit": "code", "bereich": [0, 1], "notiz": "0 pre (for a stage: in front of it), 1 post (behind it); 0 for off, place and stream"},
+      {"name": "art", "typ": "i", "einheit": "code", "bereich": [0, 11], "notiz": "kind 7: the stage kind 1 komp, 2 eq, 3 saett, 4 lim, 5 host, 6 utility, 7 bk, 8 gate, 9 mb, 10 trans, 11 bild; else 0"}]},
     {"adresse": "/k/arr/auto", "typen": ",hsisi", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [0, 128], "notiz": "1 to 128 one track, 0 = all tracks (only with an 1, ziel is then still checked but ignored)"},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [0, 128], "entity": "pools.arr_tracks", "notiz": "1 to 128 one track, 0 = all tracks (only with an 1, ziel is then still checked but ignored)"},
       {"name": "ziel", "typ": "s", "einheit": "text", "werte": "auto_ziel"},
       {"name": "an", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "1 = the lane plays (re-enable), 0 = the hand overrides the lane; an 0 never from cypher (nur_andreas), never with spur 0 (format)"}]},
     {"adresse": "/k/arr/arm", "typen": ",hsiii", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [0, 128], "notiz": "1 to 128 one track, 0 = all tracks (only with an 0: disarms everything)"},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [0, 128], "entity": "pools.arr_tracks", "notiz": "1 to 128 one track, 0 = all tracks (only with an 0: disarms everything)"},
       {"name": "an", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "1 = the track is armed for automation recording, 0 = disarmed. Separate from the audio arm (/k/rec/spur). Only from andreas, any other source gets nur_andreas"},
       {"name": "modus", "typ": "i", "einheit": "code", "bereich": [0, 2], "notiz": "0 touch, 1 latch, 2 write. Kept with the arm; the core reports points the same way in every mode, the server writes the take"}]},
     {"adresse": "/k/arr/note", "typen": ",hsiii", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "notiz": "the project track (its nr) that plays the note"},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": "pools.arr_tracks", "notiz": "the project track (its nr) that plays the note"},
       {"name": "ton", "typ": "i", "einheit": "note", "bereich": [0, 127], "notiz": "MIDI note number; a sampler cut plays slice i on note i"},
       {"name": "vel", "typ": "i", "einheit": "code", "bereich": [0, 127], "notiz": "velocity; 0 is the off of that note"}]},
     {"adresse": "/k/arr/stift", "typen": ",hsiiiif", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "notiz": "the project track (its nr) whose matrix block gets the pin"},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": "pools.arr_tracks", "notiz": "the project track (its nr) whose matrix block gets the pin"},
       {"name": "satz", "typ": "i", "einheit": "code", "bereich": [0, 1], "notiz": "pin set: 0 = A, 1 = B"},
       {"name": "zeile", "typ": "i", "einheit": "nummer", "bereich": [0, 15], "notiz": "matrix row = source"},
       {"name": "spalte", "typ": "i", "einheit": "nummer", "bereich": [0, 15], "notiz": "matrix column = destination"},
@@ -497,7 +539,7 @@
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "spur", "typ": "s", "einheit": "text", "notiz": "project track id of a loop deck track (playback key id), max 32 chars"},
-      {"name": "zelle", "typ": "i", "einheit": "nummer", "bereich": [1, 16], "notiz": "cell index on that track: 1..8 on a loop deck track, 1..16 on a machine track"},
+      {"name": "zelle", "typ": "i", "einheit": "nummer", "bereich": [1, 16], "entity": ["fenced.loop_cells", "machines.cells"], "notiz": "cell index on that track: 1..8 on a loop deck track, 1..16 on a machine track"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat", "notiz": "core beat at which the cell takes effect"},
       {"name": "versatz_beats", "typ": "d", "einheit": "beat", "notiz": "position inside the cell at ab_beat, 0 <= v < beats"}]},
     {"adresse": "/k/arr/zelle_stopp", "typen": ",hssd", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
@@ -505,18 +547,30 @@
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "spur", "typ": "s", "einheit": "text", "notiz": "project track id of a loop deck track"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat", "notiz": "core beat at which the track falls silent (ARR_NAHT fade)"}]},
+    {"adresse": "/k/arr/zelle_verwerfen", "typen": ",hssd", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "spur", "typ": "s", "einheit": "text", "notiz": "project track id of a machine track"},
+      {"name": "ab_beat", "typ": "d", "einheit": "beat", "notiz": "ab_beat of the waiting zelle_start or zelle_stopp to take back"}]},
     {"adresse": "/k/arr/geraet_wert", "typen": ",hssif", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "spur", "typ": "s", "einheit": "text", "notiz": "project track id of a machine track, max 32 chars"},
       {"name": "param", "typ": "i", "einheit": "nummer", "bereich": [0, 63], "notiz": "device parameter index on that track: the RB_PARAMETER index on an rb338 track, k<n> minus 1 on a takt16, lowline or rawline track"},
       {"name": "wert", "typ": "f", "einheit": "faktor", "bereich": [0, 1], "notiz": "live value, applied at once; no project write, no undo step, no event"}]},
+    {"adresse": "/k/arr/geraet_wert_start", "typen": ",hssifd", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "spur", "typ": "s", "einheit": "text", "notiz": "project track id of a machine track, max 32 chars"},
+      {"name": "param", "typ": "i", "einheit": "nummer", "bereich": [0, 63], "notiz": "device parameter index, as /k/arr/geraet_wert"},
+      {"name": "wert", "typ": "f", "einheit": "faktor", "bereich": [0, 1], "notiz": "value of the start that waits: applied after its kit, before its first note"},
+      {"name": "ab_beat", "typ": "d", "einheit": "beat", "notiz": "ab_beat of the waiting /k/arr/zelle_start the value belongs to"}]},
     {"adresse": "/k/rec/spur", "typen": ",hsiiiii", "abschnitt": "4.12", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128]},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": "pools.arr_tracks"},
       {"name": "scharf", "typ": "i", "einheit": "schalter", "bereich": [0, 1]},
-      {"name": "eingang", "typ": "i", "einheit": "code", "bereich": [0, 30], "notiz": "0 none; 1..4 external pair ein_k (slice 2); 11..13 and 15..17 stream buffers of streams 1..3 and 5..7 (taps before any strip); 21 and 22 container inputs C and D (before the strip); 23 and 24 container inputs A and B (before the strip); 20 master before the fader (later); 30 midi_ein_1 on instrument tracks (slice 5, armed since T7a: a bit per track, not a tap, it does not count against the audio arm limit); 14 and 18 stay refused. 1..4 are taps since slice 2; until its slice 20 is refused eingang_fehlt"},
+      {"name": "eingang", "typ": "i", "einheit": "code", "bereich": [0, 30], "entity": "rec_codes", "notiz": "0 none; 1..4 external pair ein_k (slice 2); 11..13 and 15..17 stream buffers of streams 1..3 and 5..7 (taps before any strip); 21 and 22 container inputs C and D (before the strip); 23 and 24 container inputs A and B (before the strip); 20 master before the fader (later); 30 midi_ein_1 on instrument tracks (slice 5, armed since T7a: a bit per track, not a tap, it does not count against the audio arm limit); 14 and 18 stay refused. 1..4 are taps since slice 2; until its slice 20 is refused eingang_fehlt"},
       {"name": "modus", "typ": "i", "einheit": "code", "bereich": [0, 3], "notiz": "0 stereo, 1 links, 2 rechts, 3 summe; only for 1..4 (slice 2); a value other than 0 on an internal code (11..13, 15..17, 21..24) is refused ausserhalb_bereich"},
       {"name": "monitor", "typ": "i", "einheit": "code", "bereich": [0, 2], "notiz": "0 aus, 1 auto, 2 ein; only external inputs sound (slice 3); accepted and ignored for the others"}]},
     {"adresse": "/k/rec/start", "typen": ",hsiiii", "abschnitt": "4.12", "richtung": "an_kern", "felder": [
@@ -530,7 +584,7 @@
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"}]},
     {"adresse": "/erz/quittung", "typen": ",iiiiiii", "abschnitt": "4.8", "richtung": "vom_kern", "felder": [
-      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16]},
+      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16], "entity": "streams"},
       {"name": "sendung", "typ": "i", "einheit": "anzahl"},
       {"name": "verworfen", "typ": "i", "einheit": "anzahl"},
       {"name": "verworfen_anderes_muster", "typ": "i", "einheit": "anzahl"},
@@ -577,7 +631,7 @@
       {"name": "ki_gestoppt", "typ": "i", "einheit": "schalter"},
       {"name": "ereignisse_verloren", "typ": "h", "einheit": "anzahl", "notiz": "Ereignisse des Kerns, die keinen Platz im Ereignisring fanden (Quittungen, Rückgaben wie ARR_ALT), seit Kern-Start (D1 K1)"}]},
     {"adresse": "/zustand/deck", "typen": ",iisdidddfiifii", "abschnitt": "5.5", "richtung": "vom_kern", "felder": [
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "status", "typ": "i", "einheit": "code", "werte": "deck_status"},
       {"name": "material_id", "typ": "s", "einheit": "text"},
       {"name": "basis_bpm", "typ": "d", "einheit": "bpm"},
@@ -608,6 +662,9 @@
       {"name": "kanal", "typ": "s", "einheit": "pfad", "notiz": "pooled insert stage: ins/komp/<n> (n = 1 to 160), ins/lim/<n> (n = 1 to 8), ins/gate/<n> (n = 1 to 16), ins/mb/<n> (n = 1 to 8), or komp/<channel> (the channel compressor of deck/1, deck/2, pad/1, pad/2, or komp/erz/<n>, n = 1 to 16, the live stream compressor)"},
       {"name": "ein_db", "typ": "f", "einheit": "db", "notiz": "peak of max(|l|, |r|) at the input of the stage since the last report, dBFS; -200 for silence"},
       {"name": "aus_db", "typ": "f", "einheit": "db", "notiz": "the same at the output of the stage (after its bypass blend); -200 for silence"}]},
+    {"adresse": "/e/graph_late", "typen": ",ii", "abschnitt": "5.5h", "richtung": "vom_kern", "felder": [
+      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16], "entity": "streams"},
+      {"name": "blocks", "typ": "i", "einheit": "anzahl", "notiz": "blocks since the last report in which the Baukasten graph of the stream stayed silent because it was not computed in time; 20 Hz with the levels, only when there were any"}]},
     {"adresse": "/zustand/spektrum", "typen": ",sis", "abschnitt": "5.5e", "richtung": "vom_kern", "felder": [
       {"name": "kanal", "typ": "s", "einheit": "pfad", "notiz": "selected source of the spectrum (mixer channel or master); sent by the net thread at 25 Hz, only while spektrum/kanal > 0"},
       {"name": "rahmen", "typ": "i", "einheit": "nummer", "notiz": "laufende Nummer des Rahmens seit der letzten Quellenwahl"},
@@ -638,35 +695,35 @@
       {"name": "sample", "typ": "h", "einheit": "sample"},
       {"name": "beat", "typ": "d", "einheit": "beat"}]},
     {"adresse": "/e/note", "typen": ",iiihd", "abschnitt": "5.8", "richtung": "vom_kern", "felder": [
-      {"name": "quelle", "typ": "i", "einheit": "code", "bereich": [1, 8], "notiz": "1..8 midi_ein_1..8 (port + 1)"},
+      {"name": "quelle", "typ": "i", "einheit": "code", "bereich": [1, 8], "entity": "inputs.midi_in_ports", "notiz": "1..8 midi_ein_1..8 (port + 1)"},
       {"name": "ton", "typ": "i", "einheit": "zahl", "bereich": [0, 127]},
       {"name": "vel", "typ": "i", "einheit": "zahl", "bereich": [0, 127], "notiz": "0 = note off (a 0x80 is sent as 0)"},
       {"name": "sample", "typ": "h", "einheit": "sample"},
       {"name": "beat", "typ": "d", "einheit": "beat"}]},
     {"adresse": "/e/pad", "typen": ",iiiiiihd", "abschnitt": "5.8", "richtung": "vom_kern", "felder": [
-      {"name": "quelle", "typ": "i", "einheit": "code", "bereich": [1, 8], "notiz": "1..8 midi_ein_1..8 (port + 1)"},
+      {"name": "quelle", "typ": "i", "einheit": "code", "bereich": [1, 8], "entity": "inputs.midi_in_ports", "notiz": "1..8 midi_ein_1..8 (port + 1)"},
       {"name": "kanal", "typ": "i", "einheit": "nummer", "bereich": [1, 16]},
       {"name": "ton", "typ": "i", "einheit": "zahl", "bereich": [0, 127], "notiz": "the note of the pad as played"},
       {"name": "vel", "typ": "i", "einheit": "zahl", "bereich": [0, 127], "notiz": "0 = note off"},
-      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "notiz": "the project track the hit went to"},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": "pools.arr_tracks", "notiz": "the project track the hit went to"},
       {"name": "ton_ziel", "typ": "i", "einheit": "zahl", "bereich": [0, 127], "notiz": "the note played on that track; for an off the one its on used"},
       {"name": "sample", "typ": "h", "einheit": "sample"},
       {"name": "beat", "typ": "d", "einheit": "beat"}]},
     {"adresse": "/e/seitenziel", "typen": ",siihd", "abschnitt": "5.8", "richtung": "vom_kern", "felder": [
       {"name": "ziel", "typ": "s", "einheit": "pfad", "notiz": "the target text of the learned entry exactly as in the mapping file (at most 47 characters)"},
       {"name": "wert", "typ": "i", "einheit": "zahl", "notiz": "art taste: 1 press, 0 release"},
-      {"name": "quelle", "typ": "i", "einheit": "code", "bereich": [0, 8], "notiz": "0 hand_in (slot 0), 1..8 midi_ein_1..8"},
+      {"name": "quelle", "typ": "i", "einheit": "code", "bereich": [0, 8], "entity": "inputs.midi_in_ports", "notiz": "0 hand_in (slot 0), 1..8 midi_ein_1..8"},
       {"name": "sample", "typ": "h", "einheit": "sample"},
       {"name": "beat", "typ": "d", "einheit": "beat"}]},
     {"adresse": "/e/gelernt", "typen": ",hiiiii", "abschnitt": "5.8", "richtung": "vom_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung", "notiz": "id of the /k/lernen that armed the capture"},
-      {"name": "quelle", "typ": "i", "einheit": "code", "bereich": [0, 8], "notiz": "0 hand_in, 1..8 midi_ein_1..8"},
+      {"name": "quelle", "typ": "i", "einheit": "code", "bereich": [0, 8], "entity": "inputs.midi_in_ports", "notiz": "0 hand_in, 1..8 midi_ein_1..8"},
       {"name": "kanal", "typ": "i", "einheit": "nummer", "bereich": [1, 16]},
       {"name": "nr", "typ": "i", "einheit": "zahl", "bereich": [0, 127], "notiz": "controller number of the CC"},
       {"name": "wert", "typ": "i", "einheit": "zahl", "bereich": [0, 127]},
       {"name": "belegt", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "1: the base mapping (slot 0) already uses this CC"}]},
     {"adresse": "/e/geladen", "typen": ",isdiih", "abschnitt": "5.9", "richtung": "vom_kern", "felder": [
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "material_id", "typ": "s", "einheit": "text"},
       {"name": "basis_bpm", "typ": "d", "einheit": "bpm"},
       {"name": "fassung", "typ": "i", "einheit": "nummer"},
@@ -684,14 +741,14 @@
       {"name": "sample", "typ": "h", "einheit": "sample"},
       {"name": "beat", "typ": "d", "einheit": "beat"}]},
     {"adresse": "/e/rueckfall", "typen": ",iidddh", "abschnitt": "5.9", "richtung": "vom_kern", "felder": [
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "an", "typ": "i", "einheit": "schalter"},
       {"name": "quell_beat_start", "typ": "d", "einheit": "quell_beat"},
       {"name": "laenge_beats", "typ": "d", "einheit": "beats"},
       {"name": "beat", "typ": "d", "einheit": "beat"},
       {"name": "sample", "typ": "h", "einheit": "sample"}]},
     {"adresse": "/e/frist", "typen": ",iddh", "abschnitt": "5.9", "richtung": "vom_kern", "felder": [
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "beats_bis_ende", "typ": "d", "einheit": "beats", "notiz": "gemeldet bei 128, 64, 32, 16"},
       {"name": "beat", "typ": "d", "einheit": "beat"},
       {"name": "sample", "typ": "h", "einheit": "sample"}]},
@@ -704,13 +761,13 @@
       {"name": "neu", "typ": "i", "einheit": "samples"},
       {"name": "sample", "typ": "h", "einheit": "sample"}]},
     {"adresse": "/e/raster", "typen": ",isdfh", "abschnitt": "5.9", "richtung": "vom_kern", "felder": [
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "material_id", "typ": "s", "einheit": "text"},
       {"name": "quell_beat", "typ": "d", "einheit": "quell_beat"},
       {"name": "versatz_ms", "typ": "f", "einheit": "ms", "notiz": "Nudge oder Tap; NaN bei Takt-Eins von Hand (§7.3)"},
       {"name": "sample", "typ": "h", "einheit": "sample"}]},
     {"adresse": "/e/hotcue", "typen": ",isidh", "abschnitt": "5.9", "richtung": "vom_kern", "felder": [
-      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
+      {"name": "deck", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "players"},
       {"name": "material_id", "typ": "s", "einheit": "text"},
       {"name": "nr", "typ": "i", "einheit": "nummer", "bereich": [1, 8]},
       {"name": "quell_beat", "typ": "d", "einheit": "quell_beat"},
@@ -740,7 +797,7 @@
       {"name": "generation_gesehen", "typ": "i", "einheit": "anzahl"},
       {"name": "w", "typ": "h", "einheit": "frames", "notiz": "Schreibzähler des Rings"}]},
     {"adresse": "/e/fx", "typen": ",iidddddi", "abschnitt": "5.12", "richtung": "vom_kern", "felder": [
-      {"name": "einheit", "typ": "i", "einheit": "nummer", "bereich": [1, 2]},
+      {"name": "einheit", "typ": "i", "einheit": "nummer", "bereich": [1, 2], "entity": "fenced.beat_units"},
       {"name": "art", "typ": "i", "einheit": "code", "bereich": [0, 12]},
       {"name": "beats", "typ": "d", "einheit": "beats"},
       {"name": "wet", "typ": "d", "einheit": "anteil"},
@@ -755,12 +812,25 @@
     {"adresse": "/e/kanal_limiter", "typen": ",ii", "abschnitt": "5.12", "richtung": "vom_kern", "felder": [
       {"name": "gebaut", "typ": "i", "einheit": "schalter"},
       {"name": "latenz_samples", "typ": "i", "einheit": "samples"}]},
-    {"adresse": "/e/fx/routing", "typen": ",i", "abschnitt": "5.12", "richtung": "vom_kern", "felder": [
+    {"adresse": "/e/replay", "typen": ",ii", "abschnitt": "5.12", "richtung": "vom_kern", "felder": [
+      {"name": "running", "typ": "i", "einheit": "schalter"},
+      {"name": "rows", "typ": "i", "einheit": "anzahl"}]},
+    {"adresse": "/e/fx/routing","typen": ",i", "abschnitt": "5.12", "richtung": "vom_kern", "felder": [
       {"name": "routing", "typ": "i", "einheit": "code", "bereich": [0, 1]}]},
     {"adresse": "/e/container/quelle", "typen": ",ii", "abschnitt": "5.12", "richtung": "vom_kern", "felder": [
-      {"name": "container", "typ": "i", "einheit": "nummer", "bereich": [1, 4]},
-      {"name": "art", "typ": "i", "einheit": "code", "bereich": [0, 2]}]},
-    {"adresse": "/e/graph", "typen": ",ss", "abschnitt": "5.12", "richtung": "vom_kern", "felder": [
+      {"name": "container", "typ": "i", "einheit": "nummer", "bereich": [1, 9], "entity": "places"},
+      {"name": "art", "typ": "i", "einheit": "code", "bereich": [0, 3]}]},
+    {"adresse": "/e/ext", "typen": ",iiii", "abschnitt": "5.15", "richtung": "vom_kern", "felder": [
+      {"name": "port", "typ": "i", "einheit": "nummer", "bereich": [1, 6], "entity": "streams.midi_ports"},
+      {"name": "uhr", "typ": "i", "einheit": "schalter", "bereich": [0, 1]},
+      {"name": "lauf", "typ": "i", "einheit": "code", "bereich": [0, 2], "notiz": "0 stopped, 1 waiting for the next bar one, 2 running"},
+      {"name": "lead", "typ": "i", "einheit": "samples", "bereich": [0, 24000]}]},
+    {"adresse": "/e/ext/probe", "typen": ",hiii", "abschnitt": "5.15", "richtung": "vom_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "port", "typ": "i", "einheit": "nummer", "bereich": [1, 6], "entity": "streams.midi_ports"},
+      {"name": "samples", "typ": "i", "einheit": "samples", "bereich": [-1, 24000], "notiz": "from the event sent to the first sound at the input, -1 nothing heard within 500 ms"},
+      {"name": "quantum", "typ": "i", "einheit": "samples", "notiz": "the block size of the measurement"}]},
+    {"adresse": "/e/graph","typen": ",ss", "abschnitt": "5.12", "richtung": "vom_kern", "felder": [
       {"name": "kanal", "typ": "s", "einheit": "pfad", "werte": "graph_platz"},
       {"name": "name", "typ": "s", "einheit": "text", "notiz": "graph file name without .json, empty = no graph on this slot"}]},
     {"adresse": "/zustand/arr", "typen": ",iiidhdif", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
@@ -773,7 +843,7 @@
       {"name": "metronom_an", "typ": "i", "einheit": "schalter", "bereich": [0, 1]},
       {"name": "limiter_db", "typ": "f", "einheit": "db", "bereich": [-200, 0], "notiz": "Absenkung des Set-Limiters, ≤ 0; hält 0,5 s nach dem letzten Eingriff über 0,1 dB (1.10, E2)"}]},
     {"adresse": "/zustand/arr/midi", "typen": ",iiiii", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
-      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "notiz": "track slot of the loaded playback whose MIDI stage this is (strand 7)"},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": "pools.arr_tracks", "notiz": "track slot of the loaded playback whose MIDI stage this is (strand 7)"},
       {"name": "gehalten", "typ": "i", "einheit": "anzahl", "notiz": "distinct input pitches the stage holds now"},
       {"name": "ein", "typ": "i", "einheit": "anzahl", "notiz": "input note ons taken in since this playback was loaded (wraps at 2^32)"},
       {"name": "aus", "typ": "i", "einheit": "anzahl", "notiz": "output note ons sent since this playback was loaded (a step skipped by chance does not count; wraps at 2^32)"},
@@ -791,11 +861,11 @@
       {"name": "wert", "typ": "f", "einheit": "faktor", "bereich": [-1, 1], "notiz": "modulator output before depth at the last sample of the previous block; 25 Hz per modulator, playing or stopped, none without modulators"}]},
     {"adresse": "/zustand/zelle", "typen": ",siiddid", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
       {"name": "spur", "typ": "s", "einheit": "text", "notiz": "project track id"},
-      {"name": "zelle", "typ": "i", "einheit": "nummer", "bereich": [0, 16], "notiz": "playing cell, 0 = silent (1..8 on a loop deck track, 1..16 on a machine track)"},
+      {"name": "zelle", "typ": "i", "einheit": "nummer", "bereich": [0, 16], "entity": ["fenced.loop_cells", "machines.cells"], "notiz": "playing cell, 0 = silent (1..8 on a loop deck track, 1..16 on a machine track)"},
       {"name": "verwaist", "typ": "i", "einheit": "code", "bereich": [0, 1], "notiz": "1: the voice plays audio that is no longer the cell's audio in the loaded snapshot (E7)"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat", "notiz": "core beat of the playing launch"},
       {"name": "versatz_beats", "typ": "d", "einheit": "beat"},
-      {"name": "wartend", "typ": "i", "einheit": "nummer", "bereich": [-1, 16], "notiz": "-1 nothing pending, 0 a pending stop, 1..8 a pending start (1..16 on a machine track)"},
+      {"name": "wartend", "typ": "i", "einheit": "nummer", "bereich": [-1, 16], "entity": ["fenced.loop_cells", "machines.cells"], "notiz": "-1 nothing pending, 0 a pending stop, 1..8 a pending start (1..16 on a machine track)"},
       {"name": "wartend_ab", "typ": "d", "einheit": "beat", "notiz": "core beat of the pending launch, 0 when none"}]},
     {"adresse": "/zustand/ins_host", "typen": ",iiiiiiiiiiiiiiiiiiiiiiiii", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
       {"name": "h_1", "typ": "i", "einheit": "nummer", "bereich": [1, 1]},
@@ -859,7 +929,7 @@
       {"name": "quantum", "typ": "i", "einheit": "samples", "notiz": "cycle size of the audio callback, 0 before the first cycle"},
       {"name": "rec_midi_scharf", "typ": "i", "einheit": "anzahl", "notiz": "tracks armed on midi_ein_1 (eingang 30, 1.8 T7a); scharf counts the audio arms only. A run with only MIDI armed is a run (status 2, 3, 0 without any audio take)"}]},
     {"adresse": "/e/aufnahme", "typen": ",iiihhii", "abschnitt": "5.14", "richtung": "vom_kern", "felder": [
-      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [0, 128], "notiz": "0 for a MIDI take (one per run, slice 5)"},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [0, 128], "entity": "pools.arr_tracks", "notiz": "0 for a MIDI take (one per run, slice 5)"},
       {"name": "kennung", "typ": "i", "einheit": "nummer"},
       {"name": "status", "typ": "i", "einheit": "code", "bereich": [0, 3], "notiz": "0 ok, 1 mit Lücken, 2 abgebrochen (reserviert: der Kern sendet es in Slice 1 nie; ein Abbruch beim Kern-Ende schreibt nur die Begleitdatei), 3 kein_platz (Platte voll, das bis dahin Geschriebene bleibt)"},
       {"name": "frames", "typ": "h", "einheit": "frames"},
@@ -867,13 +937,13 @@
       {"name": "luecken", "typ": "i", "einheit": "anzahl", "notiz": "Sprungstellen in der Datei, mit Stille gefüllt"},
       {"name": "art", "typ": "i", "einheit": "code", "bereich": [0, 1], "notiz": "0 audio, 1 midi"}]},
     {"adresse": "/e/freeze", "typen": ",iiih", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
-      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128]},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": "pools.arr_tracks"},
       {"name": "kennung", "typ": "i", "einheit": "nummer"},
       {"name": "status", "typ": "i", "einheit": "code", "bereich": [0, 2], "notiz": "0 fertig, 1 abgebrochen, 2 Datei nicht geschrieben oder schon vorhanden (Paket K3)"},
       {"name": "frames", "typ": "h", "einheit": "frames"}]},
     {"adresse": "/e/abgriff", "typen": ",iiiih", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
       {"name": "art", "typ": "i", "einheit": "code", "bereich": [0, 3]},
-      {"name": "nr", "typ": "i", "einheit": "nummer", "bereich": [1, 128]},
+      {"name": "nr", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": ["pools.arr_tracks", "pools.groups", "returns.arrangement"]},
       {"name": "kennung", "typ": "i", "einheit": "nummer"},
       {"name": "status", "typ": "i", "einheit": "code", "bereich": [0, 2], "notiz": "0 done, 1 aborted, 2 file not written or already there (slice 7)"},
       {"name": "frames", "typ": "h", "einheit": "frames"}]},
@@ -884,14 +954,14 @@
       {"name": "ungesund", "typ": "i", "einheit": "anzahl", "notiz": "blocks in which an active host stage was on the dry path"},
       {"name": "grund", "typ": "s", "einheit": "text", "werte": "gruende", "notiz": "empty when the file is complete; else belegt, nicht_geladen, ki_gestoppt, tempo_rampe, zu_gross, abbruch, ki_stopp, schreiber_ueberlauf, datei_fehlt, kein_platz, zu_spaet: no file is left"}]},
     {"adresse": "/e/ins_host", "typen": ",ii", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
-      {"name": "h", "typ": "i", "einheit": "nummer", "bereich": [1, 8]},
+      {"name": "h", "typ": "i", "einheit": "nummer", "bereich": [1, 8], "entity": "pools.insert_hosts"},
       {"name": "gesund", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "the health of the stage after the command: edge check AND the server's flag"}]},
     {"adresse": "/e/ins_mess", "typen": ",iis", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
-      {"name": "h", "typ": "i", "einheit": "nummer", "bereich": [1, 8]},
+      {"name": "h", "typ": "i", "einheit": "nummer", "bereich": [1, 8], "entity": "pools.insert_hosts"},
       {"name": "rundweg", "typ": "i", "einheit": "frames", "bereich": [-1, 16383], "notiz": "round trip in samples (impulse to the first return sample above 0.05), -1 when there is none"},
       {"name": "grund", "typ": "s", "einheit": "text", "werte": "gruende", "notiz": "empty when rundweg is a number; else laeuft (transport not stopped), host_fehlt (host not healthy), kein_rueckweg (no return within 16384 samples)"}]},
     {"adresse": "/e/auto", "typen": ",isi", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
-      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128]},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": "pools.arr_tracks"},
       {"name": "ziel", "typ": "s", "einheit": "text", "werte": "auto_ziel"},
       {"name": "zustand", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "1 = overridden (the hand plays), 0 = the lane plays (re-enabled, or the lane is gone). Polarity differs from /k/arr/auto an. Sent on every change; after the core lost events it re-reports every field of a lane and every field reported as 1"}]},
     {"adresse": "/e/auto_punkt", "typen": ",sdf", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
@@ -900,7 +970,7 @@
       {"name": "wert", "typ": "f", "einheit": "regler", "notiz": "the hand value (fader dB, pan -1..1, mute and solo 0/1) at that same sample, so beat and value belong together. Order at a transport stop: a point still held is sent in the block AFTER the one that acknowledged the stop, so it arrives after the stopped /zustand/arr and the server must accept it (measured: stopped state first, point second). A disarm drops the held point"}]},
     {"adresse": "/e/mitschnitt", "typen": ",siid", "abschnitt": "5.11", "richtung": "vom_kern", "felder": [
       {"name": "name", "typ": "s", "einheit": "text"},
-      {"name": "beats", "typ": "i", "einheit": "beats", "notiz": "1 to 12, 14, 16, 18, 20, 22, 24, 28 or 32 (time signature phase 2; until then 1, 2, 4, 8, 16 or 32); the list does not depend on the meter, the page offers the useful ones"},
+      {"name": "beats", "typ": "i", "einheit": "beats", "notiz": "the beats the recording got: 1 to 12, 14, 16, 18, 20, 22, 24, 28, 32, 40, 48, 56 or 64 (time signature phase 2; until then 1, 2, 4, 8, 16 or 32); for an open recording (beats 0 in /k/loop/rec) the whole bars it ran until /k/loop/rec_ende or 64"},
       {"name": "status", "typ": "i", "einheit": "code", "bereich": [0, 1]},
       {"name": "ab_beat", "typ": "d", "einheit": "beat"}]},
     {"adresse": "/test/hand", "typen": ",sfh", "abschnitt": "19.0", "richtung": "an_kern", "nur_pruefmodus": true, "ausnahme_konfig": "hand_osc", "felder": [

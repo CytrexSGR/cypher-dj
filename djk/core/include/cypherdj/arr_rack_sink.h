@@ -25,6 +25,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 
 #include "cypherdj/arr_arbeit.h"
 #include "cypherdj/arr_playback.h"
@@ -110,6 +111,16 @@ class ArrRackSenke final : public ArrSenke {
   bool abgaenge_faellig_() const noexcept;   // a snapshot generation abgaenge() has not run for yet
   bool sauber_(const ArrSnapshot* snap) const noexcept;   // no record and no queued event of any track names a member slot that is not a current member of that track
   bool aktuell_in(const ArrSpur* sp, const Rec& x) const noexcept;   // does a member of the track's snapshot entry have the identity of the record?
+  // AM-3: members of a rack with graphs of different latency are aligned here (the track counts the largest one, arr_instrument_latenz). One ring per member slot, fed in every block of a
+  // member, so that a swap can change the delay and cross over (ArrPdc::kanal). A delay of 0 without a fade leaves the signal untouched.
+  struct Align {
+    int spur = -1;       // the track that fed the slot last
+    int64_t end = -1;    // the first sample after that block: a gap or another track starts without history
+    int delay = 0, old = 0, fade = 0, valid = 0;
+    uint32_t wp = 0;
+  };
+  // delays l, r (the member's block) by `delay` samples in place; leaving: the member's last block keeps its delay and ramps to 0, so nothing of it stays behind
+  void align_(int spur, int slot, int delay, bool leaving, int64_t s0, int m, float* l, float* r, float* tmp) noexcept;
 
   const Arrangement& arr_;
   ArrSenke* intern_;
@@ -123,6 +134,9 @@ class ArrRackSenke final : public ArrSenke {
   bool gain_ueber_da_[ARR_SPUREN][ARR_RACK_GLIEDER] = {};
   float sl_[ARR_BLOCK] = {};
   float sr_[ARR_BLOCK] = {};
+  Align align_st_[ARR_GLIED_PLAETZE];
+  std::unique_ptr<float[]> align_ring_ = std::make_unique<float[]>(static_cast<size_t>(2) * ARR_GLIED_PLAETZE * ARR_PDC_RING);   // built with the sink, never in the callback
+  float align_tmp_[ARR_BLOCK] = {};   // the scratch of block(); a lane takes its own (ArrArbeit::pdc_tmp)
 };
 
 }  // namespace cdj

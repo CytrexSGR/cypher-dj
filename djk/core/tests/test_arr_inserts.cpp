@@ -151,7 +151,7 @@ int main() {
       const double d0 = lauf(pre, 0.0f, true, 0.0f, 100000)->pml[99000] - lauf(pre, 0.0f, false, 0.0f, 100000)->pml[99000];
       const double d_inf = lauf(pre, -200.0f, true, 0.0f, 100000)->pml[99000];   // the direct path is zero at -inf: all that is left is the return
       std::printf("3: %s share at fader 0 = %.6f, at fader -inf = %.6g\n", pre ? "pre" : "post", d0, d_inf);
-      PRUEF_NAH(d0, pre ? 0.25 : ref, 1e-6);   // pre: the chain output without pan (0.25), post: after the pan law (-3 dB)
+      PRUEF_NAH(d0, pre ? 0.25 : ref, 1e-6);   // pre: the chain output without fader and pan (0.25), post: behind the track strip
       if (pre) {
         PRUEF(d_inf > 0.1);
         PRUEF_NAH(db(d_inf / d0), 0.0, 0.01);   // within 0.01 dB

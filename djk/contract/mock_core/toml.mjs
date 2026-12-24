@@ -15,7 +15,7 @@ export function leseToml(text, erlaubt, datei = 'kern.toml') {
     else if (roh === 'true' || roh === 'false') v = roh === 'true';
     else if (/^[-+]?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(roh)) v = Number(roh);
     else throw new Error(`${datei} Zeile ${i + 1}: Wert ${roh} nicht lesbar`);
-    if (typeof v !== typeof erlaubt[k]) throw new Error(`${datei}: ${k} hat Typ ${typeof v}, erwartet ${typeof erlaubt[k]}`);
+    if (typeof v !== typeof erlaubt[k] && !(erlaubt[k] === 'auto' && typeof v === 'number')) throw new Error(`${datei}: ${k} hat Typ ${typeof v}, erwartet ${typeof erlaubt[k]}`);
     cfg[k] = v;
   });
   if (cfg.version !== undefined && cfg.version !== 1) throw new Error(`${datei}: version ${cfg.version}, erwartet 1`);

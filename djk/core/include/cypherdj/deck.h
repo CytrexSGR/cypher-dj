@@ -22,6 +22,7 @@
 #include "cypherdj/fade.h"
 #include "cypherdj/stretcher.h"
 #include "cypherdj/loader.h"
+#include "cypherdj/pult_table.h"
 #include "cypherdj/stretch_source.h"
 #include "cypherdj/clock.h"
 
@@ -31,7 +32,7 @@ constexpr int DECK_BLENDE = 128;       // §4.4: 128-Frame-Blende beim Start auf
 constexpr int DECK_STOPP_RAMPE = 480;  // §4.4: Stopp mit 10-ms-Rampe
 constexpr int DECK_START_EIN = 48;     // F10 (Audit 2026-10-01): Einblende beim Start aus dem Stand, 1 ms. Gehört 2026-10-06 (O1), Andreas: „passt alles“
 static_assert(DECK_START_EIN > 0, "F10: 0 heißt Fund verworfen, nicht Festschreiben (Plan Welle 2, Task 2.3.8)");
-constexpr int DECKS = 4;
+constexpr int DECKS = PULT_PLAYERS;   // the file players 1..DECKS (djk/contract/pult.json players.count)
 constexpr int DECK_TAUSCH_BLENDE = 960;  // Welle 3 (§4.4 basis_tausch): 20-ms-Blende beim Fassungstausch
 // Keylock: die Konstanten des Lesers (stretch_source.h, Herkunft dort), hier unter den Namen des Decks
 constexpr int DECK_KEYLOCK_BLENDE = STRECK_BLENDE;

@@ -1,5 +1,6 @@
-// Loop deck view state (plan loop deck P2): pure functions, no DOM. The page server's GET /loopdeck/stand and the SSE event
-// { a: 'loopdeck', f: { deck, spur, lauf } } become what the view draws; the play position comes from the page's beat clock.
+// Loop player view state (plan loop deck P2, plan L-P5): pure functions, no DOM. The `player` of the page server's GET /loopdeck/stand and the SSE event
+// { a: 'loopdeck', f: { track, lauf } } become what the view draws; the play position comes from the page's beat clock.
+import { pultFencedLoopCells, pultFencedLoopTracks } from '../pult.js';
 
 // Cell colours, index 0..15 (the Traktor Kontrol S8 bridge uses the same table).
 export const FARBEN = ['#ff4030', '#ff8020', '#ffbe20', '#e6e628', '#96e628', '#32dc46', '#1edc8c', '#1edcdc',
@@ -10,7 +11,9 @@ export const farbeVon = (i) => FARBEN[Number.isInteger(i) && i >= 0 && i < FARBE
 export const RASTER = [['1/4', '1/4'], ['1/2', '1/2'], ['1', '1'], ['takt', 'BAR'], ['4takte', '4']];
 export const rasterText = (r) => RASTER.find(([w]) => w === r)?.[1] ?? String(r ?? '');
 
-export const SPUREN = 4, ZELLEN = 8, SR = 48000;
+export const SPUREN = pultFencedLoopTracks, ZELLEN = pultFencedLoopCells, SR = 48000;
+// The colour of a track: its entry of the cell colour table, by number (every second one, so neighbours differ well).
+export const spurFarbe = (track) => FARBEN[((track - 1) * 2) % FARBEN.length];
 export const leerLauf = () => ({ zelle: null, verwaist: false, ab_beat: 0, versatz_beats: 0, wartend: null, zuletzt: null });
 
 // The clock: the last known core beat and tempo with the local time they arrived. Extrapolates between events.
@@ -52,10 +55,10 @@ export function zellZustand(spur, i) {
   return 'voll';
 }
 
-// What one deck shows. `deck` is the Deck of the stand or null (the empty grid, a deck that does not exist yet).
-export function deckAnsicht(deck, nr) {
+// What the player shows. `player` is GET /loopdeck/stand's `player`, or null (no live project: the empty grid).
+export function playerAnsicht(player) {
   const spuren = Array.from({ length: SPUREN }, (_, k) => {
-    const s = deck?.spuren?.[k] ?? { nr: k + 1, name: `L${nr}.${k + 1}`, fader_db: 0, mute: false, filter: 0, zellen: [], lauf: leerLauf() };
+    const s = player?.tracks?.[k] ?? { name: `L${k + 1}`, fader_db: 0, mute: false, filter: 0, zellen: [], lauf: leerLauf() };
     const lauf = s.lauf ?? leerLauf();
     const zellen = Array.from({ length: ZELLEN }, (_, i) => {
       const z = s.zellen?.[i] ?? null;
@@ -65,17 +68,18 @@ export function deckAnsicht(deck, nr) {
     const spielt = !!lauf.zelle;
     const z = spielt && !lauf.verwaist ? s.zellen?.[lauf.zelle - 1] ?? null : null;
     return {
-      nr: s.nr ?? k + 1, name: s.name, faderDb: s.fader_db ?? 0, mute: !!s.mute, filter: s.filter ?? 0, zellen, lauf,
+      // the track number 1..SPUREN (never the project track number `nr` of the stand)
+      nr: k + 1, name: s.name, faderDb: s.fader_db ?? 0, mute: !!s.mute, filter: s.filter ?? 0, zellen, lauf,
       spielt, verwaist: spielt && !!lauf.verwaist, stoppWartet: !!lauf.wartend && lauf.wartend.zelle === null,
-      titel: z ? z.name : (spielt && lauf.verwaist ? 'playing (cell replaced)' : ''), sha: z?.sha256 ?? null, spielZelle: z,
+      titel: z ? z.name : (spielt ? (lauf.verwaist ? 'playing (cell replaced)' : 'playing (cell cleared)') : ''), sha: z?.sha256 ?? null, spielZelle: z,
     };
   });
-  return { deck: nr, name: `LOOP ${nr}`, da: !!deck, raster: deck?.raster ?? '1', spuren };
+  return { da: !!player, raster: player?.raster ?? '1', spuren };
 }
 
-// SSE { deck, spur, lauf }: replaces the run state of one track, returns true when the stand held that track.
-export function laufEreignis(stand, f) {
-  const s = stand?.decks?.[String(f?.deck)]?.spuren?.[Number(f?.spur) - 1];
+// SSE { track, lauf }: replaces the run state of one track, returns true when the player held that track.
+export function laufEreignis(player, f) {
+  const s = player?.tracks?.[Number(f?.track) - 1];
   if (!s || !f.lauf) return false;
   const l = { ...leerLauf(), ...f.lauf };
   l.zelle = l.zelle || null;   // 0 = silent in the core state
@@ -84,13 +88,32 @@ export function laufEreignis(stand, f) {
   return true;
 }
 
-// B5: the track a hot swap from the library hits. `ziele` = the selected cell per deck ({spur, zelle} or none), `letztes` = the deck selected last.
-// The selected cell of a playing track wins (the deck selected last first); else the one track that plays in both decks; else null (the caller asks).
-// A track whose stop is pending does not count: the server refuses a swap there (spur_still).
-export function tauschZiel(decks, ziele, letztes) {
-  const spielt = (nr, s) => { const l = decks?.[nr]?.spuren?.[s - 1]?.lauf; return !!l?.zelle && !(l.wartend && l.wartend.zelle === null); };
-  for (const nr of letztes === 2 ? [2, 1] : [1, 2]) { const z = ziele?.[nr]; if (z && spielt(nr, z.spur)) return { deck: nr, spur: z.spur }; }
-  const alle = [];
-  for (const nr of [1, 2]) for (let s = 1; s <= SPUREN; s++) if (spielt(nr, s)) alle.push({ deck: nr, spur: s });
-  return alle.length === 1 ? alle[0] : null;
+// ---------- the one load target (LIBRARY > LOOPS and LIBRARY > BROWSE) ----------
+// One target for every loop row: a cell of the loop player. A target is named the same way everywhere, in words: "loop player, track t, row r".
+export const zielLang = (z) => `loop player, track ${z.track}, row ${z.zelle}`;
+// A track plays a cell when its run state says so and no stop is pending (the server refuses a swap on a track whose stop waits: spur_still).
+const spieltZelle = (spur, nr) => { const l = spur?.lauf; return !!l && l.zelle === nr && !l.verwaist && !(l.wartend && l.wartend.zelle === null); };
+
+// What LOAD does right now and what the target line says. `player`: the stand's player or null; `wahl`: the cell the owner clicked ({ track, zelle }) or null.
+// Without a chosen cell the target is the first empty cell of the player (by track, then row). The result always names one cell; LOAD sends it explicitly.
+// art: 'laden' (empty cell) | 'ersetzen' (occupied: replaces, one undo step) | 'tausch' (occupied and playing: gapless swap) | 'voll' (no target, LOAD off).
+export function ladeZiel(player, wahl) {
+  const zelleAn = (s, r) => player?.tracks?.[s - 1]?.zellen?.[r - 1] ?? null;
+  let track = null, zelle = null;
+  if (wahl && wahl.track >= 1 && wahl.track <= SPUREN && wahl.zelle >= 1 && wahl.zelle <= ZELLEN) { track = wahl.track; zelle = wahl.zelle; }
+  else {
+    for (let s = 1; s <= SPUREN && track === null; s++) for (let r = 1; r <= ZELLEN; r++) if (!zelleAn(s, r)) { track = s; zelle = r; break; }
+  }
+  if (track === null) return { art: 'voll', track: null, zelle: null, aus: true, text: 'The loop player is full: click a cell to replace it' };
+  const z = { track, zelle, aus: false };
+  const inhalt = zelleAn(track, zelle);
+  const kopf = `Target: ${zielLang(z)}`;
+  if (!inhalt) return { ...z, art: 'laden', text: `${kopf}: empty` };
+  if (spieltZelle(player.tracks[track - 1], zelle)) return { ...z, art: 'tausch', name: inhalt.name ?? '', text: `${kopf}: playing, LOAD swaps in without a gap` };
+  return { ...z, art: 'ersetzen', name: inhalt.name ?? '', text: `${kopf}: holds "${inhalt.name ?? ''}", LOAD replaces it` };
+}
+// The confirmation after LOAD, by what it did.
+export function ladeMeldung(art, z) {
+  const wo = zielLang(z);
+  return art === 'tausch' ? `Swapped into ${wo}` : art === 'ersetzen' ? `Replaced ${wo}` : `Loaded into ${wo}`;
 }

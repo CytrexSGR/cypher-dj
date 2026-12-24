@@ -12,7 +12,7 @@ import { uebersetze } from '../project/playback.ts';
 import { specProjekt } from './support/project.mjs';
 
 const hier = path.dirname(fileURLToPath(import.meta.url));
-const zwei = () => { const p = specProjekt(); p.format = 'cypherdj-projekt/2'; p.gruppen = []; p.master = { fader_db: 0 }; return p; };
+const zwei = () => specProjekt();
 const kit = (name) => ({ art: 'intern', name: 'kit', kit: name });
 const bk = (graph = 'g_a') => ({ art: 'intern', name: 'bk', graph, parameter: {} });
 const rackG = (glieder, kette = 0) => ({ art: 'rack', glieder, kette });
@@ -34,7 +34,7 @@ test('T1 (a) a rack track of two kit members round-trips through pruefeProjekt a
   assert.equal(spurSicht(s).geraet.art, 'rack');
 });
 
-test('T1 (b) refusals: nested rack, member count, ids, zones, gain, chain, surge member, /1 file', () => {
+test('T1 (b) refusals: nested rack, member count, ids, zones, gain, chain, surge member', () => {
   const m = (x = {}) => ({ id: 'g1', geraet: kit('kit_rack'), ...x });
   const faelle = [
     ['nested rack', rackG([m({ geraet: rackG([m()]) })])],
@@ -52,9 +52,6 @@ test('T1 (b) refusals: nested rack, member count, ids, zones, gain, chain, surge
   ];
   for (const [was, g] of faelle) { const f = pruefeFehler(mitSpur(g)); assert.ok(f !== null, `${was} must be refused`); }
   assert.match(pruefeFehler(mitSpur(rackG([m({ geraet: { art: 'wirt', name: 'surge', slot: 1, parameter: { a: 1 } } })]))) ?? '', /surge member parameters are not mirrored/);
-  // (d) a /1 file with a rack track
-  const alt = specProjekt(); alt.spuren[1].geraet = zweiKit();
-  assert.match(pruefeFehler(alt) ?? '', /cypherdj-projekt\/3/);
   // the valid edges pass
   assert.equal(pruefeFehler(mitSpur(rackG([m({ ton: [0, 127], vel: [1, 127], kette: [0, 127], gain_db: -60 }), m({ id: 'g4', gain_db: 12 })], 127))), null);
 });

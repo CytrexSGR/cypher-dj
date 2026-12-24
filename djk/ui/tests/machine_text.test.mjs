@@ -56,7 +56,7 @@ test('rb338 text addresses unit 2', async (t) => {
   const a = await z.bereich.text({ platz: 2, text: 'muster 1  1bar\nspur 2  1bar\nnoten bass 1/16 c1 . d1 .\n' });
   assert.equal(a.code, 200, JSON.stringify(a.j));
   const spuren = z.projekt().spuren.filter((x) => x.mzellen).sort((x, y) => x.nr - y.nr);
-  assert.deepEqual(spuren.map((x) => x.name), ['M2.1', 'M2.2']);
+  assert.deepEqual(spuren.map((x) => x.name), ['B.1', 'B.2']);
   assert.equal(spuren[0].mzellen[0], null, 'unit 1 stays unchanged');
   assert.equal(spuren[1].mzellen[0].noten.length, 2, 'cell 1 of unit 2 holds the notes');
   const b = await z.bereich.text({ platz: 2, text: 'muster 1  1bar\nspur 3  1bar\nnoten bass 1/16 c1 . d1 .\n' });
@@ -188,6 +188,23 @@ test('error lines name line and cell; nothing is written when one line is wrong 
   assert.equal((await z.bereich.text({ platz: 1, text: 'muster 1', extra: 1 })).j.fehler, 'argument_unbekannt');
   assert.equal(z.bereich.lesen(1, 17).j.fehler, 'argument_ungueltig');
   assert.equal(z.bereich.lesen(3, 1).j.fehler, 'maschine_fehlt');
+});
+
+test('a write says what it wrote in short: patterns, tracks, the number of notes, and warnings only about what needs attention', async (t) => {
+  const z = await aufbau(t);
+  await z.bereich.neu({ platz: 1, typ: 'takt16' });
+  const a = await z.bereich.text({ platz: 1, text: 'muster 2\nspur 3\nnoten a 36 1/16 x...x...\nspur 1\nnoten a 38 1/16 ..x.\nmuster 1\nspur 1\nnoten a 36 1/16 ....\n' });
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  assert.deepEqual([a.j.patterns, a.j.tracks, a.j.notes], [[1, 2], [1, 3], 3]);
+  assert.deepEqual(a.j.warnings, ['pattern 1 track 1 is written without a note']);
+  const b = await z.bereich.text({ platz: 1, text: 'muster 2\nspur 1\nnoten a 38 1/16 x...\n' });
+  assert.deepEqual([b.j.patterns, b.j.tracks, b.j.notes, b.j.warnings], [[2], [1], 1, []]);
+  // a write onto the pattern a track plays is heard from the next pass only: said once per track
+  const id = z.projekt().spuren.filter((s) => s.mzellen).sort((x, y) => x.nr - y.nr)[0].id;
+  z.roh.ereignis('/uhr', { beat: 8, bpm: 120 });
+  z.roh.ereignis('/zustand/zelle', { spur: id, zelle: 2, ab_beat: 4, wartend: -1, wartend_ab: 0, verwaist: 0 });
+  const c = await z.bereich.text({ platz: 1, text: 'muster 2\nspur 1\nnoten a 38 1/16 ..x.\n' });
+  assert.deepEqual(c.j.warnings, ['track 1 plays pattern 2 now: the change is heard from its next pass']);
 });
 
 test('a text with several patterns and tracks is ONE undo step; the pattern of a lock lane on an rb338 is refused', async (t) => {

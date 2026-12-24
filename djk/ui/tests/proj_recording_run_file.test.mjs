@@ -81,6 +81,8 @@ test('STOP and a normal hand-over of every track removes the run file', async (t
   assert.ok(await warteBis(() => e.a.lage().j.lauf === null, 1000), 'the run ended');
   assert.equal(e.a.lage().j.letzte.takes[0].fehler, undefined, 'the take was placed');
   assert.deepEqual(e.lauefe(), []);
+  assert.ok(fs.existsSync(e.a.lage().j.letzte.takes[0].datei), 'the WAV in the project holds the take');
+  assert.equal(fs.existsSync(path.join(e.arr, `aufnahme-${e.nr}-${r.j.kennung}.f32`)), false, 'the raw copy in the work folder is gone');
 });
 
 test('a run the core discards (aufnahme_abgebrochen) removes the run file', async (t) => {
@@ -91,6 +93,19 @@ test('a run the core discards (aufnahme_abgebrochen) removes the run file', asyn
   e.kern('/q', { id: e.k.an('/k/rec/start')[0].id, status: 7, grund: 'abbruch' });
   assert.ok(await warteBis(() => e.a.lage().j.lauf === null, 1000));
   assert.deepEqual(e.lauefe(), []);
+});
+
+// A new core never reports the take of the old one: the run has to end at once, not hold the recording lock until someone stops and waits 30 s
+test('a core restart during the recording ends the run at once and keeps the run file for the rescue', async (t) => {
+  const e = await bereit(t, { rec: [angenommen, angenommen] });
+  e.kern('/e/neustart', { generation: 1 });
+  const r = await ergebnis(e.a.start({ von_beat: 0 }, 'andreas'));
+  assert.equal(r.code, 200);
+  e.kern('/e/neustart', { generation: 2 });
+  assert.ok(await warteBis(() => e.a.lage().j.lauf === null, 30), 'ended without waiting for a report');
+  assert.equal(e.lauefe().length, 1, 'the raw take is still to be rescued');
+  const nach = await ergebnis(e.a.stopp('andreas'));
+  assert.deepEqual([nach.code, nach.j.fehler, nach.j.grund], [409, 'aufnahme_abgebrochen', 'kern_neustart']);
 });
 
 test('uebernehmen throwing (uebernimm rejects) leaves the run file', async (t) => {

@@ -18,7 +18,7 @@ async function oeffneStrom(t) {
   return { i: innen(o), treffer, lage };
 }
 
-test('Strom: /e/stufe_pegel is passed on per stage with the contract field names; inside 100 ms one stage is condensed to the last message', async (t) => {
+test('Strom: /e/stufe_pegel is passed on per stage with the contract field names; inside 100 ms one stage is condensed to one message', async (t) => {
   const { i, treffer } = await oeffneStrom(t);
   i.vomKern('/e/stufe_pegel', { kanal: 'ins/komp/1', ein_db: -12, aus_db: -15.2 });
   i.vomKern('/e/stufe_pegel', { kanal: 'ins/lim/2', ein_db: -3, aus_db: -6 });
@@ -33,7 +33,7 @@ test('Strom: /e/stufe_pegel is passed on per stage with the contract field names
   for (let n = 0; n < 50 && treffer('/e/stufe_pegel').filter((x) => x.f.kanal === 'ins/komp/1').length < 2; n++) await warte(20);
   const s1 = treffer('/e/stufe_pegel').filter((x) => x.f.kanal === 'ins/komp/1');
   assert.equal(s1.length, 2, 'then exactly one condensed message');
-  assert.equal(s1[1].f.ein_db, -9, 'the last one counts');
+  assert.equal(s1[1].f.ein_db, -9, 'the peak counts');
 });
 
 test('lage does not carry the stage levels (a meter, no state)', async (t) => {

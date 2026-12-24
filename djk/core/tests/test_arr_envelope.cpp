@@ -2,7 +2,7 @@
 // The clip carries a table gain_hk (copy-local beats -> dB, -200..0, on top of the clip gain); the voice holds an AutoLane cursor on it, takes the clip beat
 // of every sample from the per-sample project beat wp_ (the same one the warp path uses), converts to a gain with db_lin only when the value moved by more
 // than AUTO_HALT_DB, and glides over ARR_NAHT when a snapshot swap changes only the table. The tail copy of a swapped-out voice carries the envelope.
-// Measuring: (A) the level at the master of a constant-source clip (0.5, centre pan -3 dB), every dB value can be computed back; (B) the held factor of the
+// Measuring: (A) the level at the master of a constant-source clip (0.5, centre pan 0 dB), every dB value can be computed back; (B) the held factor of the
 // voice through ArrPruefZugang with one-sample blocks around the loop wrap (first sample after the wrap = hk(0), within 1e-6 linear).
 // U8b (T8.3): the same checks through the warp paths. art 0 plain, art 1 RE-PITCH (identity map: clip beat b reads frame b * 24000), art 2 BEATS (units of one beat);
 // the three read the clip beat from the per-sample project beat (RE-PITCH) or the map (BEATS) and apply the same table. The werk voices (COMPLEX, TONES) are in
@@ -35,7 +35,7 @@ using cdj::ArrAutoPunkt;
 using Z = cdj::ArrPruefZugang;
 
 static constexpr int64_t V = 537;
-static const double MITTE = 0.70710677;   // centre pan, -3 dB
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 
 static ArrAutoPunkt P(double beat, float wert, uint8_t form = 0) { return ArrAutoPunkt{beat, wert, form}; }
 static double lin(double db) { return db <= -120.0 ? 0.0 : std::pow(10.0, db / 20.0); }

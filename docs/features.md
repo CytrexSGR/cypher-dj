@@ -7,7 +7,7 @@ listed in [Labs](#labs) at the end of this page.
 ## What it does
 
 **Play**
-- Up to four decks with a beat grid, eight hot cues, loops, beat jump and quantized jumps (1/4 beat to 4 bars)
+- Up to four track decks (places A to D) with a beat grid, eight hot cues, loops, beat jump and quantized jumps (1/4 beat to 4 bars)
 - 3-band EQ with kill, filter, channel faders, crossfader, master and headphone cue
 - Beat FX on any channel or the master, timed in beats: echo, flanger, phaser, filter, reverb, delay,
   ping pong, trans, roll, slip roll, vinyl brake and spiral
@@ -16,36 +16,51 @@ listed in [Labs](#labs) at the end of this page.
 - A compressor on every source channel (threshold, ratio, attack, release, makeup and a parallel mix; the knee is fixed
   at 6 dB) with presets and an external sidechain, for example the kick ducking the bass
 - A reverb send into Cypher Hall, our own spectral reverb (see below)
-- Mix tools in the channel strip: a noise gate on the four place strips (the Strudel streams have none) and a utility (balance,
+- Mix tools in the channel strip: a noise gate on the place strips (the Strudel streams have none) and a utility (balance,
   width, bass mono, DC block, channel swap, phase switches) on the source channels, a three-band multiband compressor on each of the four group buses (automatic make-up per band, so
   compressing a band does not make the mix quieter), an optional look-ahead limiter per bus (off until
   `kanal_limiter_vorhalt_ms` is set in `kern.toml`) and a spectrum analyser of 29 bands, three per octave, for one
   channel or the master
-- A DJ view with four places: each place is empty or shows a track deck, the Strudel channels, a loop deck, a SEQ deck, the stems of a
-  module (a fader and a mute per stem) or a groove machine (an RB-338 or a TAKT-16, see below),
-  switched only while that channel is silent (fader closed, no headphone cue); track place N is deck N. The layout is
-  kept per browser. A track place folds to a mini view (position, overview, loop lengths, transport) and leaves its
-  height to the other place of its column
-- The four faders belong to the four places, not to what a place shows: place 1 is strip A, place 2 is B, place 3 is C,
-  place 4 is D (the S8 and the APC20 keep their fixed assignment). Whatever stands in a place, a track, a SEQ deck, the
-  Strudel sum or a loop deck, sounds through the fader of that place.
-- The main mixer has four channel strips, A to D, around a middle column with the master, the
-  headphones, beat FX 1 and 2 and COLOR. The Strudel channels have their strips inside the Strudel place, next to a
-  SOUND column that picks the instrument of bass and melody (Surge XT or any Cypher Modular instrument) and shows its
-  first four knobs; OPEN shows the full panel of that instrument in its own window
-- Two loop decks, LOOP 1 and LOOP 2, each with four tracks of eight cells. A cell holds an audio loop or a one-shot; a
-  click launches it on the next point of the launch grid (1/4 beat to four bars) and the cell that was playing on that
-  track ends on the same point. Scene buttons start a whole row, a running loop can be re-entered at one of eight slices,
-  and loop sets store a whole deck. Loops come from the library, from a module or stem, from the running loop of a track
-  deck (its EXPORT button) or from any mixer channel or the master: every mixer strip and the master have a row `→L 1 2 3 4`
-  that records the channel into a loop deck track as a new cell. A SEQ deck has a row `LOOP →` with a target button and the keys 1 to 4 that renders the patterns
-  that play into a cell of that loop track. One pass is as long as the least common
-  multiple of the pattern lengths and the bar; more than 60 seconds, a deck with no pattern that plays and a pattern on a hosted
-  instrument (Surge XT, a plugin) are refused, because the export renders a reduced copy of the project offline. Each deck plays into the channel of the place that shows it and is refused where that
-  channel is open, also for the agent, so nothing new starts audibly under your hands
+- A DJ view with eight places, A to H, and the loop player, each named by its letter. The key `A - D` / `E - H` shows one half of
+  the places; a chip per hidden place shows what it holds and its level. A place is empty or shows the Strudel channels (one place
+  only), a SEQ deck or a groove machine (see below); places A to D can also show a track deck or the stems of a module (a fader
+  and a mute per stem). The type is switched only while that channel is silent (fader closed, no headphone cue). A track
+  place folds to a mini view (position, overview, loop lengths, transport) and leaves its height to the other place of its column
+- A fader belongs to its place, not to what the place shows: whatever stands in a place, a track, a SEQ deck, a groove machine or
+  the Strudel sum, sounds through the fader of that place; the loop player has a strip of its own. New content on a place starts at
+  GAIN 0 dB
+- The main mixer has the strips of the four places shown around a middle column with the master, the headphones, beat FX 1 and 2
+  and COLOR. The Strudel channels have their strips inside the Strudel place, next to a SOUND column that picks the instrument of
+  bass and melody (Surge XT or any Cypher Modular instrument) and shows its first four knobs; OPEN shows the full panel of that
+  instrument in its own window
+- **Stems on a track deck**: a track with stems has DRUMS, BASS, VOCALS and OTHER keys on the deck (click mutes or opens), a SOLO
+  and a level slider each; a track without stems has MAKE STEMS, which separates it while the deck keeps playing
+- The loop player: eight tracks of eight cells, always there, beside the places; the controls address a track by its number 1 to 8,
+  or one half of the player (tracks 1 to 4 or 5 to 8). A cell holds an audio loop or a one-shot; a click launches it on the next
+  point of the launch grid (1/4 beat to four bars) and the cell that was playing on that track ends on the same point. Scene buttons
+  start a whole row, a running loop can be re-entered at one of eight slices, and loop sets store the whole player, with the mixer
+  of its tracks. Loops come from the library, from a module or stem, from the running loop of a track deck (its EXPORT button), from
+  a SEQ deck or from a recording
+- **Record from any strip** (LAB): every place strip, the loop player strip and the master have a REC key with a target track (`→L1`
+  to `→L8`, chosen from a menu) and PRE or POST for the tap before or behind the fader. REC starts on the next grid point into the
+  first free cell of that track and records 1, 2, 4, 8 or 16 bars, or with OPEN until the second press
+- **Audio inputs as decks**: a turntable, a synthesizer, a guitar or a microphone on your sound card sits on any place A to H like a
+  track. INPUT on the place head lists the devices you set up, by name; the strip, its effects, the master and the loop recording
+  work as with any deck, and the body shows the level or `not connected`. New device asks what it is, listens to every free input of
+  the card and picks the one you make a sound on; a microphone brings the gate of its channel with it. On a Traktor Kontrol S8 the
+  inputs carry the letter from its back, and a switch in the wrong position (PH or LN) is named. The agent can only put an input on
+  a place, cue it or record it after you released that device; it can always turn it down. Tried with a drum machine on a line input,
+  not yet with a turntable
+- **External instruments in time**: a drum machine or a synthesizer with a MIDI cable runs on the studio's clock while it sits on a
+  place. RUN starts it on the next bar one and stops it. ALIGN measures how late its sound comes back (put a hit on step 1 of the
+  pattern) and the studio then sends that much early; the value can be nudged by hand in milliseconds. A recording of such an
+  instrument is moved by the same delay, once. Tried with a Korg Electribe SX, which came back 22 ms late and now lands on the beat
+- A SEQ deck has a row `LOOP →` with a target button (`→L1` to `→L8`) and EXPORT, which renders the patterns that play into a cell
+  of that track. One pass is as long as the least common multiple of the pattern lengths and the bar; more than 60 seconds, a deck
+  with no pattern that plays and a pattern on a hosted instrument (Surge XT, a plugin) are refused, because the export renders a
+  reduced copy of the project offline. The loop player plays into its own strip
 - A channel strip per loop track, opened with STRIP: three-band EQ with kill, a COLOR knob, a HALL and a DLY (delay) send that
-  stay inside the deck's channel, the keys 1 2 3 for Beat FX 1, Beat FX 2 and FX 3, and one effect slot (for example Remix or Crunch); a Traktor Kontrol S8 side can run its loop deck with
-  pads, faders, dials and scene buttons
+  stay inside the player's channel, the keys 1 2 3 for Beat FX 1, Beat FX 2 and FX 3, and one effect slot (for example Remix or Crunch)
 - Cypher Remix as FX3: a beat-synchronous remix station (build-up and break-down effects, a three-band isolator, a
   pad with roll and drum voices, a release lever) in its own window. Key 3 on a channel strip sends that channel
   through it, key 3 on the master sends all of them; the agent drives the same knobs
@@ -79,14 +94,14 @@ listed in [Labs](#labs) at the end of this page.
   at a test instance: the MASTER, RB-338, Cypher Modular and Surge XT cards and the delete dialog of a card. The other modules were tested
   only. The live dock has no undo, and the card of the FDN effect shows four of its six knobs (no MIX)
 - Real instruments: Surge XT hosted in Carla, played by the patterns
-- One clock: decks, loop decks, patterns and effects are scheduled on the same sample counter in the core
+- One clock: decks, the loop player, patterns and effects are scheduled on the same sample counter in the core
 - Multi-core audio: the real-time core keeps its one sample clock but no longer does everything on one thread. A DJ
   channel strip whose input is silent and whose effects are idle skips its DSP, with bit-equal output. In an
   arrangement the return Halls 2 to 8 are computed on up to seven worker threads, each pinned to its own physical core
   (`hall_faeden` and `hall_cpus` in `kern.toml`); a Hall that is not ready at its deadline is computed in the callback
   instead, and after repeated late blocks the pool switches itself off with the same sound and tries again after a back-off. `djk-start` gives the core
   four physical cores by default (`CYPHERDJ_KERN_KERNE`) and the remaining ones to stem separation
-- Live master tempo from 60 to 200 BPM, ramped over a bar: the decks and the loop decks (key-locked,
+- Live master tempo from 60 to 200 BPM, ramped over a bar: the decks and the loop player (key-locked,
   pitch kept), the pattern channels and recordings follow it
 - Ableton Link (the `LINK` button in the top bar): every Link program on the network plays at the studio's tempo with its
   bar one on the studio's bar one. The studio leads: a tempo change made in another Link program is overwritten and never
@@ -96,23 +111,48 @@ listed in [Labs](#labs) at the end of this page.
   (a tempo ramp is followed); switching on starts a connected device on the next bar one, switching off stops it. The port
   is connected to a device with the audio server's patchbay, for example `pw-link`
 
+**See the sound**
+- An oscilloscope with afterglow and a stereo picture on the instrument page, on the instrument panel of a production track and in
+  every groove machine (in the large view and behind the WAVE key of the DJ view), with the measured samples of the running sound
+- The measured spectrum behind the channel EQ, before and after the insert EQ, and behind the filter curve of a synth panel
+- Saturator and clipper show the measured input running on their curve, with the waveform before and after
+- Beat FX show the repeats, gates and sweeps they compute, on the beat grid, over the measured level of the channel
+- Compressor, limiter and multiband show the peaks and the gain reduction of the last 8 seconds
+- Two points can be heard at once; a picture that waits says which two are live and takes over on a click. A kick or another struck
+  sound stands on its attack until the next one and carries no note. The agent reads the same numbers with `oszilloskop` (argument `tap`)
+
+![A clipper with the measured input on its curve and the waveform before and after](screens/live-clipper.png)
+
+**Breed presets**
+- BREED in the PRESETS section makes new presets from the ones you kept on the listening bench: for a Cypher Modular instrument,
+  a drum kit, an effect (Cypher EQ, Comp, Saturation and the effect graphs; Cypher Hall has no preview and is left out) and Surge XT
+- With eight or more kept presets two are crossed. An effect with fewer is varied from one of them, and the page, the draft and the
+  agent say so. A child that is broken or too close to a sound that exists is left out
+- The children go on the listening bench as drafts; only your key 1 puts one into the library. On the bench an effect plays on a
+  material that fits it, and **D** switches between dry and through the effect without stopping the loop
+- A rating of one to five stars on every preset, with a filter
+- BREED of Surge XT presets needs Surge XT as a CLAP plugin (see [INSTALL.md](../INSTALL.md#6-instruments-optional))
+
+![The listening bench with a bred draft](screens/preset-breeding.png)
+
 **Prepare**
+- Set up once with `cypher-dj workshop` (about 450 MB to download, 1.3 GB of disk, no root, no GPU). It reads MP3, FLAC, WAV,
+  AIFF, M4A and OGG; a 5 minute track takes about 90 s on a desktop CPU and about 150 MB of disk
 - A workshop that reads a track once: loudness, key, tempo map and beat grid, then renders it to the set
   tempo so it is ready to play. The grid is snapped to the kick transients where they can be measured
   cleanly. On the two tracks checked against Ableton Live's warp markers (both measured against the same detected
   kick onsets), the median offset is about 1 ms. The spread from beat to beat is larger, and tracks that cannot be
   measured cleanly keep the raw grid
-- A cue tool: a 3-band waveform of the whole track, hot cues set from the keyboard
-- Import of grid and cues from a Traktor collection
+- Hot cues, bar one and a corrected grid are set on the deck and stay with the track
 - A library with sets that can be prepared ahead of time
-- The library sits at the bottom of the DJ view. The arrow button or the key L folds it open or shut; the big browser (the expand button or the key G) shows the table with the LOAD A, B, 3 and 4 buttons that put a track on a deck
+- The library sits at the bottom of the DJ view. The arrow button or the key L folds it open or shut; the big browser (the expand button or the key G) shows the table with the LOAD A, B, C and D buttons that put a track on a deck
 - The BROWSER button (or the key B) opens a drawer with eight sections: THIS PROJECT, PROJECTS, LIBRARY, INSTRUMENTS AND EFFECTS, PRESETS,
   KITS, BOXES and COLLECTIONS. Files dropped on it are imported; a dropped folder is refused, ADD FOLDER takes a folder
 - A media library browser for tracks, loops and one-shot samples: folder tree, full-text search, filters
   for key (with harmonic neighbours), BPM and energy, a waveform per item, headphone preview, and loops
-  straight into a loop deck cell
+  straight into a loop player cell
 - Loop previews start on the next bar line of the running master clock, so you hear a loop in time before you load it
-- A swap button on every loop row replaces the audio of the loop that plays in a loop deck track, without a gap, and the new loop continues in the same place of the bar; the swap mode keeps it going while you step through the list with the arrow keys
+- A swap button on every loop row replaces the audio of the loop that plays in a loop player track, without a gap, and the new loop continues in the same place of the bar; the swap mode keeps it going while you step through the list with the arrow keys
   ![The library panel with the LIBRARY HEALTH report: groups of duplicate files and the counts of versions, broken files, missing details and excluded items](screens/library-health.png)
 - Key and energy analysis for the whole library, with BPM filled in where it was missing
 
@@ -133,8 +173,8 @@ listed in [Labs](#labs) at the end of this page.
 - **Edit tools**: an EDIT toolbar and a context menu split, glue, duplicate, copy, cut, paste and delete audio and MIDI
   clips, with the usual shortcuts (Ctrl+E, Ctrl+J, Ctrl+D, Ctrl+C, Ctrl+X, Ctrl+V, Del); paste also lands on another
   track
-- **Warp**: an audio clip follows the project tempo. The warp markers come from the workshop's beat grid, a Traktor
-  grid or the library BPM, and can be set, moved and deleted by hand in a sample editor (double or halve the tempo, set
+- **Warp**: an audio clip follows the project tempo. The warp markers come from the workshop's beat grid or the
+  library BPM, and can be set, moved and deleted by hand in a sample editor (double or halve the tempo, set
   bar one here, warp from here, take the project tempo from the clip). Four modes: RE-PITCH (varispeed), COMPLEX and
   TONES (time-stretched with Bungee, pitch kept) and BEATS (slices at the grid or at the transients). Transpose from
   -12 to +24 semitones and detune by ±50 cents work in the COMPLEX and TONES modes only. TARGET decides where the grid beat falls on
@@ -236,7 +276,7 @@ listed in [Labs](#labs) at the end of this page.
   hand edits unless asked to
 - **Merge and bounce**: merge two or more tracks into one new audio track, or bounce a track in place, to a new track
   or as a copy to paste, by an offline render of the same core. Tracks with insert stages are refused
-- **Presets**: a browser for presets of our own devices (512 factory presets, your own, collections) with names from
+- **Presets**: a browser for presets of our own devices (596 factory presets, your own, collections) with names from
   a closed vocabulary; drag one onto a track, a stage or a strip
 - Tempo, loop range and metronome; the time signature of the project (2/4 to 12/4: bar counter, beat dots, ramps over bars and pattern starts count in that meter, and so do the metronome accent, the count-in, the arrangement quantize, loop REC lengths and the conductor's plans); per track volume, pan, mute, solo and a meter
 - **Tempo map**: a project can carry a tempo map of steps and ramps at chosen beats (at most 31 entries, 60 to 200 BPM), set on a
@@ -282,19 +322,33 @@ listed in [Labs](#labs) at the end of this page.
 
 ![PRODUCTION view: a song split into stems, with the warp editor](screens/production-warp-stems.png)
 
+**Out of the studio**
+- REC MIX in the top bar writes the master mix to a WAV file, with a journal of the set beside it.
+  TO PROJECT turns a finished recording into a production project: stream patterns become MIDI clips, faders, sends and knobs
+  become automation. Stream EQ and filter, effect and deck events and tempo changes are not carried over; the answer names them
+- The BROADCAST page sends the master to Icecast and Shoutcast servers as MP3, AAC or Opus, with the title of the running deck, the
+  listener count, reconnects and a history. A card controls OBS next to it: stream, recording and scene. The agent may start a
+  broadcast only where you switched that on. Tested against a real Icecast server for two hours
+- The CDJ page writes a USB stick for CDJ players: playlists, cue and memory points, beat grid, waveforms, cover art and the audio
+  files. A plan shows what the next export adds, changes and removes before anything is written, and a stick written by other
+  software is never touched. Up to 2500 tracks per stick. Two independent readers agree with what we write; it has not been tried in
+  a real player
+- Finished tracks leave as delivery files with tags and cover art, see the export under Produce
+
 **Measure before it is loud**
 - A native headphone previewer, separate from the browser, which only draws
 - The core measures every deck behind its closed fader: band energy, loudness, and overlap in the
   sub-bass with what is already playing
-- A rule in the core: the agent may not open a deck that has not been measured first. The human may.
+- Listening first is a habit, not a lock: the skill `djk-live` tells the agent to pre-listen and to open a strip as a ramp. The
+  studio itself forces a ramp only for a raise of more than 6 dB on the master, a bus fader or a loop player, stem or machine channel
 
 **Let an agent play along**
 - "The hand": an [MCP](https://modelcontextprotocol.io) server with tools to load, cue, loop, set EQ and
   effects, write patterns and play instruments
-- Some controls stay human-only: the headphone level, the deck transport, the AUTO switch, releasing Stop Cypher,
+- Some controls stay human-only: the headphone level, the AUTO switch, releasing Stop Cypher,
   proposals, MIDI learn, pairing and the plugin scan. Every other mixer control (crossfader, master, bus faders, effect
-  routing) may be turned by the agent; a raise of the master, a bus fader or a loops or stems container fader by more
-  than 6 dB has to be a ramp of at least one bar
+  routing) may be turned by the agent; a raise of the master, a bus fader or a loop player, stem or machine channel by
+  more than 6 dB has to be a ramp of at least one bar
 - Any move by hand overrides the agent, and a stop control halts it
 - Pattern swarm (`schwarm`): up to eight voices on one to four streams drift around a leader stream, usually the human's drums. Every
   few bars each voice makes at most one small move by three rules: do not strike where others strike, keep the distance to the leader
@@ -303,15 +357,20 @@ listed in [Labs](#labs) at the end of this page.
   `stille` or a stop control ends it. The rhythm wanders; with `tonart` and a voice `tonweite` the tones wander too, independent of the rhythm (a melody keeps `unruhe: 0` and wanders in tones only, a bass keeps its root on the first hit)
 - Channel behaviour (`verhalten`): a layer over the Strudel streams. Each stream gets a role (`anker`, `folgt`, `frei`, `aus`), and one knob, `kopplung`, says how tightly the followers lock to the anchors (the kick stream); a ride moves the knob over 1 to 64 bars, to lock in over an intro or fall apart over an outro. The pattern of a stream stays the base and comes back when the stream or the whole layer is switched off (a switch per stream and a main switch, settings kept). The unrest stays on the 16th grid, never free shifts. Page, hand tool and learned controller knobs drive it; `stille` and a stop control end it
 - Live scenes (`szene`): a snapshot of the live sound (patterns with their phase, stream labels, controls, graphs, FX,
-  Surge states, running loop tracks) that comes back from the next bar, with the state before saved as `_vor_laden` so a
-  restore can be undone. Stored setups (`aufbau`) add the tempo, the four container faders and the graphs of the Cypher
-  Modular streams, live outside any project and rebuild the studio over 2 bars, also after a core restart
+  Surge states, running loop tracks and the groove machines with their patterns, what runs, their knobs and strips) that comes back
+  from the next bar, with the state before saved as `_vor_laden` so a restore can be undone. What already lies and runs as saved
+  keeps running, patterns change on the next downbeat, and a sounding place never gets another machine. Stored setups (`aufbau`)
+  add the tempo, the container faders and the graphs of the Cypher Modular streams, live outside any project and rebuild the studio
+  over 2 bars, also after a core restart
 - A live harmony lane (`harmonie`): one repeating chord sequence such as `Am7 Dm7 G7 Cmaj7` that the Strudel streams follow.
   In a pattern, `.harm(octave)` plays scale degrees of the lane key and `.akkordton(octave)` the tones of the lane chord, so
   bass, pad and melody stay in one key. A change is one call and every stream lands on the same downbeat; the studio status
   counts the planned notes that lie outside the lane per stream
-- Timed moves and arcs: a `spur` switches patterns of any pattern stream at a bar, and Strudel patterns fade with
-  `.rein(n)` and `.raus(n)`. `bogen` compiles layers with entry and exit bars, fades and one break and drop into one such
+- Timed moves and arcs: a `spur` switches patterns of any pattern stream at a bar, launches groove machine patterns and turns
+  machine knobs at a named bar, and Strudel patterns fade with `.rein(n)` and `.raus(n)`. A move can be prepared (`prepare: true`),
+  checked and stored under a name, and fired later by that name, also after a restart of the page server. A second launch that
+  replaces a waiting one says which, and `stille {alles: true}` also ends the agent's running moves. A pattern that does not evaluate
+  is refused before anything starts, with the line. `bogen` compiles layers with entry and exit bars, fades and one break and drop into one such
   track, and `warte` can wait until a track is a number of bars before its end
 - `mischung` listens to the master for a few bars and compares it with a rough curve for a genre (techno, house, deep house,
   dub, techstep, minimal). `stimme` turns phrase WAV files into a sliced voice loop on a channel. Every stream can carry a
@@ -325,14 +384,15 @@ listed in [Labs](#labs) at the end of this page.
   to measure a track's tempo, grid and phase and cut it into loops and one-shots that close cleanly. A third,
   [`skills/djk-production/`](../skills/djk-production/SKILL.md), is the working loop for building a track in the arrangement: read,
   change with one command list, play, measure, correct. A fourth, [`skills/djk-craft/`](../skills/djk-craft/SKILL.md), is the
-  musical craft: 184 cards for eighteen genres, drums and percussion, bass, chords and melody, hypnotic sequences,
+  musical craft: 248 cards for nineteen genres, drums and percussion, bass, chords and melody, hypnotic sequences,
   arrangement, motion over minutes, sound and mix. The Strudel patterns among them play in a jam track as written (all
   of them are checked by `djk/tools/craft/check_cards.mjs` with the same evaluator a jam track uses). A fifth,
   [`skills/djk-jam/`](../skills/djk-jam/SKILL.md), teaches how to make music with a human in a workbench module of up to eight
   tracks, so that the result can become a song. A sixth, [`skills/djk-measure/`](../skills/djk-measure/SKILL.md), tells the agent
   which measuring tool answers which question before it says how something sounds. A seventh,
   [`skills/djk-set/`](../skills/djk-set/SKILL.md), covers the work around a set: the media library and its care, preparing tracks,
-  USB sticks for CDJ players and broadcasting the master. Copy a folder into the
+  USB sticks for CDJ players and broadcasting the master. An eighth, [`skills/djk-release/`](../skills/djk-release/SKILL.md), hands
+  a finished track out: loudness, delivery files, tags and cover. Copy a folder into the
   skills folder of Claude Code (`.claude/skills` in your home directory) to use it
 - A ready profile for [Hermes Agent](../hermes/README.md), `music`: the studio skills, a short operating manual for the model and
   the studio's MCP server in one install command. It has no shell and no file access; the studio is its whole workplace. The
@@ -385,16 +445,25 @@ Cypher Comp and Cypher Saturation also ship as VST3 plugins (built with nih-plug
   envelopes, LFOs, chorus, reverb, delay, dynamics, free feedback paths and, among others, wavetable, FM, granular,
   modal resonator, string, sampler, filter, sample-and-hold, multi-stage envelope, wavefolder, drum kit and remix blocks; 81 block types in all) with up to 64 knobs that the human or the agent
   can turn; a knob can have a start value and a centre value of its own. It plays on the melody and bass channels, on extra pattern streams and on production instrument tracks, and it
-  runs as an effect on DJ channels, the DJ master, the loop deck channels and send returns. Example patches: a Juno-style pad, a sync lead, a wobble bass, FM bells, a plucked string. See [docs/cypher-modular.md](cypher-modular.md)
+  runs as an effect on DJ channels, the DJ master, the loop player channel and send returns. Example patches: a Juno-style pad, a sync lead, a wobble bass, FM bells, a plucked string. See [docs/cypher-modular.md](cypher-modular.md)
 - **RB-338**: a 303-style bass voice with cutoff, resonance, envelope, decay, accent and slide, playable
   from the bass pattern channel instead of Surge XT
-- **Groove machines (the MACHINE place)**: a DJ place can be a groove machine. An RB-338 machine holds one or two RB-338 units. A
+- **Groove machines (the MACHINE place)**: every DJ place can be a groove machine, of one of five types: RB-338, TAKT-16, LOWLINE,
+  RAWLINE and a free box. An RB-338 machine holds one or two RB-338 units. A
   TAKT-16 has 16 tracks with one sample voice each (the TAKT voice: one-shot, grid and slice mode, bit reducer, overdrive, six filter
   types), a step face with 16 step boxes, a bank of 16 patterns per track, a strip per track (MIX, PAN, DELAY send, MUTE) and a master
-  column. A free box mixes RB-338 and TAKT-16 tracks. `REC`, `ODUB` (overdub), `REPL` (replace) and `UNDO PASS` record and undo a
+  column. A new TAKT-16 starts with a kit of sixteen drum sounds; three factory kits (Techno, Hard techno, Dub and drum and bass) are
+  rendered from the studio's own instruments. The SAMPLE bar of the selected track shows the name and the wave of its sound: the arrows
+  step to the previous or next sound of the same folder, kit role or cut while the pattern runs, the two edges of the wave trim the
+  start and the end (the source file is not changed), LOAD KIT fills all sixteen tracks from a factory kit or from a drum folder sorted
+  by file names, and UNDO LOAD takes the last load back. A sample from the browser or a drum rack pad can be dragged onto a track's row
+  of the machine on the DJ view (ALL shows all sixteen rows), a sampler cut onto a track of the machine in the STUDIO; the track rows of
+  the large view name the sample each track plays. Notes, knobs and mixer strip of a track stay when its sound changes; the other tracks play on. The
+  public repository holds no audio files, `djk-starter` renders the kits there. Tested with test files and a silent setup; the sounds
+  have not been judged by ear. A free box mixes units and tracks of the machines. `REC`, `ODUB` (overdub), `REPL` (replace) and `UNDO PASS` record and undo a
   take of the pattern; `CHAIN`, `COPY` and `CLEAR` work on patterns. The keys of a MIDI keyboard can play the selected track and
   record into it; the track they drive carries a `KEYS` badge. `SAVE BOX` keeps a whole box as a module, and saved boxes list in the
-  browser section BOXES and load onto a place (`LOAD A` to `LOAD D`). In PRODUCTION `+ MACHINE` writes what a machine plays into the
+  browser section BOXES and load onto a place. In PRODUCTION `+ MACHINE` writes what a machine plays into the
   arrangement. A module that contains a groove machine renders offline when the machine plays an RB-338 or a Cypher Modular graph: the export, the stems, the loudness parts and FIND SOUND carry it
   (the running pattern or chain, otherwise pattern 1). A machine that plays another device is still refused by FIND SOUND (`maschine_nicht_offline`). Seen at a test instance
   and in the running studio: the TAKT-16 housing with its steps, PLAY and the track level, the free box, and the 16 step tiles with
@@ -424,40 +493,41 @@ Cypher Comp and Cypher Saturation also ship as VST3 plugins (built with nih-plug
   band split; the mids are folded and driven into a moving vowel filter, the sub stays clean and mono. 24 knobs, six
   factory presets (electro growl, neuro stab, wide reese, acid squelch, overdriven rock, clean sub grit)
 - **Kraken** (`synth-kraken`): a semi-modular synth with four voices: two oscillators, ring modulation, four switchable filters, a
-  wavefolder and low-pass gate, two function generators, two LFOs and a chaos source, and a 16 by 16 patch field. Fourteen factory
+  wavefolder and low-pass gate, two function generators, two LFOs and a chaos source, and a 16 by 16 patch field. 17 factory
   presets; the details are in [Cypher Modular](cypher-modular.md)
 - **Greif** (`synth-greif`): a hybrid wavetable synth. Three wavetable oscillators with their own spectra, phase
   modulation between them, warp, an octave stack, a chaos modulator, a frequency shifter and a clean sub. 63 knobs,
-  eight voices, twelve factory presets
+  eight voices, 15 factory presets
 - **Greif 2** (`synth-greif2`): Greif with tables built for a strong Position (basic to buzz, formant growl, hard sync),
-  phase modulation off at the start, the same twelve presets for an A/B. Since 18 November it is no longer offered in the
+  phase modulation off at the start, twelve presets of its own for an A/B. Since 18 November it is no longer offered in the
   instrument pickers (it counts as a duplicate of Greif); its sounds stay in the sound list and apply it
 - **Hydra** (`synth-hydra`): a six-operator FM synth with eight voices, built on the `fm` block: the 32 classic DX7 routings next to
   our 16, a global feedback knob, a decay, sustain and release envelope on every operator, a fixed frequency on operators 1 to 5 and
-  feedback on operators 1 to 4 (each as a knob), a stereo stage and seven modulation slots. Sixteen factory presets. Operator waveforms and
+  feedback on operators 1 to 4 (each as a knob), a stereo stage and seven modulation slots. 31 factory presets. Operator waveforms and
   key scaling exist in the `fm` block but only as graph values: there is no knob for them and no preset uses them. It is a flagship: the instrument pickers list the
-  Flagship group first. Measured and tested; heard by Andreas on 2026-12-06
+  Flagship group first. Measured and tested; heard by the founder on 2026-12-06
 - **Sylphe** (`synth-sylphe`): a granular instrument with eight voices that plays its grains from a sample file (the starter sample is
   a short orchestral hit), the vowel wavetable or noise. A file moved up is read from a lower-resolution copy, so it does not alias.
-  Window shape, a jitter per axis, a grain budget, and an output stage that removes DC and keeps the bass below 150 Hz mono. Ten
-  factory presets. It reads a file of the sample folder; there is no live input. Measured and tested; heard by Andreas on 2026-12-06
+  Window shape, a jitter per axis, a grain budget, and an output stage that removes DC and keeps the bass below 150 Hz mono. Twelve
+  factory presets. It reads a file of the sample folder; there is no live input. Measured and tested; heard by the founder on 2026-12-06
 - **Phoenix** (`synth-phoenix`): resynthesis. A sound that was analysed into partials plays on the keys, frozen at one moment or
   running as recorded, with a tilt and a spread of the overtones, a morph from one sound to a second and a noise part per voice.
   Sixteen knobs, five presets and four factory sounds made from our own instruments; the starter installs them. The PHOENIX button on
   the cut strip of the STUDIO workbench builds a device of the same kind from a cut of your own. Levels were measured; the shipped sounds
-  were heard by Andreas on 2026-12-06 (the frozen sound was retuned and darkened afterwards), a sound you analyse yourself is not judged
+  were heard by the founder on 2026-12-06 (the frozen sound was retuned and darkened afterwards), a sound you analyse yourself is not judged
 - **Golem** (`synth-golem`): a physical-modelling instrument with twelve voices. One selector picks the object (guitar string, harp string, bar, marimba,
   tuned bell, glass, membrane, plate), a second picks how it is excited (struck or plucked, bowed or blown), and a coupled body rings along. Size,
   inharmonicity, hardness, strike position, noise, decay and damping shape the object. A pluck is built like a real one: a pick with a hardness and a
   position, a 1/f force so the fundamental is never thin, and for the strings a guitar or harp body. The bow and the breath are filtered saw and noise
-  into a linear resonator, not a friction or reed model. Fifteen factory presets (three guitars, a harp, bars, bells, bowls, a pipe). It is a flagship.
-  Measured and tested; the fifteen presets were played and kept by the owner in the listening bench 2026-12-16.
+  into a linear resonator, not a friction or reed model. 25 factory presets. It is a flagship.
+  Measured and tested; the first fifteen (three guitars, a harp, bars, bells, bowls, a pipe) were played and kept by the owner in the
+  listening bench 2026-12-16.
 - **Drums 909 and Drums 808**: two complete drum machines in one graph each. One MIDI channel plays the whole kit, the
   note picks the drum, the knobs tune the kit, and one bus (drive and a DJ filter) closes it
 - **Filterbox**: an effect graph with six filter models (ladder, diode, comb, vowel and others), three modulation
   sources (LFO, sample and hold, envelope follower) and a dry/wet mix
-- **Cypher EQ 4 and Cypher EQ Pult**: two equalisers on the `eq` block. EQ 4 has four bands (bell, shelves, notch, high-pass or
-  low-pass with 12 to 48 dB per octave) and twelve knobs; EQ Pult has a low boost and cut, a high boost and a high cut. Frequency,
+- **Cypher EQ 4 and Cypher Desk EQ**: two equalisers on the `eq` block. EQ 4 has four bands (bell, shelves, notch, high-pass or
+  low-pass with 12 to 48 dB per octave) and twelve knobs; Desk EQ has a low boost and cut, a high boost and a high cut. Frequency,
   gain and Q can be modulated. Four presets each, no added latency
 - **Cypher MicroPitch, Harmonizer and Shimmer**: three effects on the real-time pitch shifter block `tonhoehe`, three presets each. The
   shifter adds latency: MicroPitch delays its dry path by the same amount, while in Harmonizer and Shimmer the dry part of the Mix is not delayed and the latency sits on the shifted voice (Shimmer: inside the loop only)
@@ -468,7 +538,7 @@ Cypher Comp and Cypher Saturation also ship as VST3 plugins (built with nih-plug
   the tremolo doubles as an auto-pan; sixteen factory presets
 - **Thirty more effect devices** for Cypher Modular (equalisers and utilities, modulation, channel strips and delays, pitch
   and reverbs), three presets each, built from the existing blocks; the list is in [Cypher Modular](cypher-modular.md). Built and
-  measured; seven of them (Nine Rooms, Shimmer Hall, Diatonic Eight, Rotor, Triple Chorus, Torn Hall, Taps) were heard by Andreas on
+  measured; seven of them (Nine Rooms, Shimmer Hall, Diatonic Eight, Rotor, Triple Chorus, Torn Hall, Taps) were heard by the founder on
   2026-12-06, the other 23 played and kept in the listening bench 2026-12-16 (three presets each)
 
 ## More in the box
@@ -480,7 +550,8 @@ The lists above are the headline. Also in there:
   plates a preset picker and a save button in the header. Devices without a hand-made panel get an automatic one. Plates also sit on
   instrument tracks and Cypher Modular insert stages in PRODUCTION, and automatically on host plugins. A Surge XT quick
   panel (50 parameters) has a button that opens the real Surge window
-- **Device page**: the plate of an instrument enlarged over the page, with a live spectrum of the channel
+- **Device page**: the plate of an instrument enlarged over the page, with an oscilloscope and stereo picture of its sound and the
+  measured spectrum behind the filter curve
 - **Tablet**: the device page as a touch view with large knobs and faders on a tablet in your home network. It is off
   until switched on in a config file, each tablet is paired with a link that works for two minutes, paired devices expire
   30 days after last use, and a tablet cannot start or stop playback, change projects or evaluate code
@@ -577,13 +648,15 @@ The lists above are the headline. Also in there:
 - **Effects section**: one strip per channel showing what plays and how much the compressor pulls, an
   expanded view with every control, a MASTER tab in signal order (insert effect, glue compressor, limiter with a gain reduction
   meter), and automation per loop for compressor, filter, hall send and EQ
-- **Resampling**: REC records the drums, or the sum of the Strudel streams (drums, bass, melody), before the faders and effects into
+- **Resampling**: a drum rack pad can record the master or a place onto itself (1, 2 or 4 bars). In the Strudel place, REC records the drums, or the sum of the Strudel streams (drums, bass, melody), before the faders and effects into
   the loop library (1 to 32 beats, starting on the beat); REC MIX writes the master mix to a WAV file instead. Cut a
-  running deck loop sample-exact into a loop deck cell, or turn a recorded loop into a Strudel sound
+  running deck loop sample-exact into a loop player cell, or turn a recorded loop into a Strudel sound
   (`s("rec0")`) that the drum channel can play right away
 - **Sounds**: browse, load and save Surge XT patches for the bass and melody channels
 - **Mixer details**: per-channel trim, a glue compressor on the master, effect routing post-fader or
   insert, a headphone cue/master blend, level meters per channel
+- **Headphones**: on a sound card set to four output channels (Analog Surround 4.0), `cypher-dj start` puts them on
+  outputs 3 and 4 by itself; any other output is chosen under SETTINGS, Audio, Headphones (also in the first-start guide)
 - **Grid by hand**: nudge a track's grid, set bar one on the real downbeat, and keep it for that track
 - **Cue pads** as jump cues or loop cues, quantized to the grid
 - **Track structure on the deck**: a prepared track shows where its intro ends, where the breaks and drops are and where the outro
@@ -601,27 +674,29 @@ The lists above are the headline. Also in there:
 - **Extra pattern streams**: five more channels (erz/5 to erz/7, erz/9 and erz/10) can each carry a Cypher
   Modular graph, started with `djk-start --strudel --bk-stroeme` (`cypher-dj start` does it by default, see the autostart settings); they can be recorded onto production tracks. The
   graph knobs can be learned onto a MIDI controller, and a project remembers which graph sits on which channel
+- **Under load**: when the device graphs cost more than one audio block allows, only the graphs that do not fit fall silent,
+  fading out and back without a click, and the level readout names the stream
 - **The agent's side**: 158 tools in the MCP server. Besides playing it can measure a deck behind its
   closed fader, read the levels of the last seconds, wait on the master clock for a number of bars, run
   automation tracks and ramps over bars, and cancel everything it started. `maschine` plays and edits the groove machines, and `weiter` makes one move of a prepared set by voice: it picks the next unplayed set track that fits the running deck, loads it on a free closed deck, starts it on the next bar, listens for four bars and sets the trim. The MCP tools have no proposal call: a plan
   is offered as a proposal through the conductor (`djk-spiel plan`), and the human accepts or rejects it with one key.
   Every agent call carries a key with a level (read, write, full) and is rate limited per key; the person can stop all agent
   writes with one button (the page then shows AGENTS STOPPED), destructive calls are refused while music plays, and every call is
-  logged and listed in the AGENT LOG of the page. See [reference](reference.md#agent-over-mcp).
-- **Cue tool**: key and BPM filters with a harmonic-mix option (±1 on the Camelot wheel), named cues,
-  4-, 8- and 16-bar loops, quantize, and taking over existing Traktor cues
+  logged (`GET /hand/log`). See [reference](reference.md#agent-over-mcp).
 
 ## Hardware controllers
 
-Three ways in. The first two need no configuration of the device itself beyond plugging it in.
+Three ways in.
 
-- **Fixed desks.** A small bridge program binds three devices to fixed layouts. The Akai APC20 is the console for the four DJ
-  channels and the master, and while the main window shows PRODUCTION it is the project mixer (below). The Traktor Kontrol S8
-  works the DJ view: two screens with a scrolling waveform, hot cue marks, a whole-track overview and the Strudel, loop and SEQ
-  views, hot cue pads, loop and browse encoders, touch strips (tempo bend while playing, scratch when stopped, SHIFT seeks in
-  whole beats), and PLAY and LOOP lights that follow the deck. The Maschine MK2 plays the focused groove machine: its 16 pads are
+- **Fixed desks.** A small bridge program binds three devices to fixed layouts. The Akai APC20 is the console for the DJ
+  channels and the master, and while the main window shows PRODUCTION it is the project mixer (below). The Traktor Kontrol S8 has
+  a new layout in 2.0.0, **built against test doubles and not yet tried on the controller**: the eight places on the keys around
+  the two screens, four track decks, stem faders and mutes, a beat effect unit per side, recording, groove machines and SEQ decks on
+  the pads, a library on the screens, and mixer controls that pick up without a jump. `pult_bridge.py --probe-s8` (bridge stopped)
+  records which key and which lamp is which on your unit. The Maschine MK2 plays the focused groove machine: its 16 pads are
   the tracks, STEP mode toggles the 16 steps of the selected track, and the displays show the box type, the place, the mode, the
-  track names and the 16 step boxes with the running step inverted. CONTROL switches to the desk for Cypher Modular knobs: group
+  track names and the 16 step boxes with the running step inverted. Its eight knobs turn the eight parameters of the selected track,
+  with the name and value over each, and the eight keys above the displays pick the knob page (not yet tried on the device). CONTROL switches to the desk for Cypher Modular knobs: group
   buttons choose a channel, the top buttons a page of eight knobs, the encoders turn them, and the displays show the knob names
   and values.
 - **Controller places.** Any class-compliant MIDI controller can be learned. There are eight places, each with its own learn
@@ -722,10 +797,20 @@ mostly against a silent test sink. Not benchmarks.
   deck event (start, jump, hotcue) a bridge of about 0.1 s plays in varispeed until the stretcher takes over.
   A deck started by hand does not start while a tempo change is pending or ramping: from the moment the tempo
   changes until the end of its one-bar ramp, which begins on the next downbeat.
-- Linux with PipeWire (JACK API) only, tested on Ubuntu 24.04 and 26.04 (the package smoke test runs on both, on a silent sink). A release
-  candidate of the package also played the demo for 15 minutes through the built-in sound card of a laptop (speakers muted, nobody
+- **Traktor Kontrol S8 and Maschine MK2:** the S8 layout of 2.0.0 was built against test doubles. Its screens, lamps, line inputs and MIDI sockets
+  were checked on the unit; its keys, knobs and pads have not been played by a person yet, and neither has the MK2.
+- **Breeding presets:** the 84 bred factory presets were heard on the bench and kept one by one. The breeding of effects is newer: measured, and what
+  its drafts sound like is for the listener to judge.
+- **The live pictures** show at most two points at once.
+- **Other DJ programs:** there is no import from Traktor, Serato or rekordbox; grids, cues and playlists made there do not come along. The CDJ page writes
+  sticks for players and only reads a stick that rekordbox made. Timecode vinyl and CDs do not work, and a CDJ or XDJ does not control the studio.
+- **Hardware synthesizers and drum machines** get clock, start and stop from the studio, but no notes and no program changes.
+- **Data of 1.x** has to be converted once ([INSTALL.md](../INSTALL.md#upgrading-from-1x)); controller assignments learned onto the
+  two loop decks of 1.x are not converted.
+- Linux with PipeWire (JACK API) only; the package is built for Ubuntu 24.04 and 26.04. A release
+  candidate of an earlier package played the demo for 15 minutes through the built-in sound card of a laptop (speakers muted, nobody
   listened): no dropout reported by the studio, two counted by PipeWire at the card, no comparison run without cypher-dj. Pro-Audio device
-  profiles cannot be used as outputs yet.
+  profiles cannot be used as outputs or headphones yet (their ports are numbered, the core needs a left and right pair).
 - The headphone path has been checked for signal and level on one USB DAC; its latency and unplugging and
   replugging a device have not been measured.
 - Bar one (the downbeat) is decided by a vote: where the track becomes audible, where the kick comes back after a break, the first kick, and the beat
@@ -743,7 +828,7 @@ mostly against a silent test sink. Not benchmarks.
   home-network address only when switched on, and every request except the one-time pairing link needs a pairing cookie.
 - Agent keys separate agents from each other, not from other programs of the same user: any program of that user can
   read the key file or act as the person at the machine.
-- The measurement rule covers decks; the pattern channels are deliberately exempt.
+- The optional measurement rule covers decks only.
 - Stem separation is fast only on an NVIDIA GPU with CUDA and about 4.5 GB of free video memory (six stems); without a GPU it runs on the CPU
   with four stems, about 30 s per minute of audio and about 1.6 GB plus 0.2 GB of free main memory per minute of audio, and a busy GPU is never replaced by the CPU on its own (the menu offers it). Up to 600 s of source per run. The weights of the model are downloaded from their
   Hugging Face repository (checked by sha256), which does not state a license for them: see
@@ -800,11 +885,11 @@ mostly against a silent test sink. Not benchmarks.
 - Many moving parts: Rubber Band, JACK/PipeWire, ffmpeg, Node.js 22.18+, Python, and optionally
   Strudel, Carla and Surge XT. See [INSTALL.md](../INSTALL.md).
 - The library search reads a catalog that you build yourself from your own folders with `djk-bibliothek dazu <folder>` and `djk-bibliothek bauen`. See [INSTALL.md](../INSTALL.md#10-your-own-folders-optional).
-- Code comments are in German. The architecture docs and ADRs are written in German and published here as English translations; the export refuses to publish a translation whose German source has changed since. Field names and code words in the docs stay German (`regler`, `warp_setzen`). The interface is in English.
+- Parts of the code comments are in German, and so are field names and code words of the interfaces (`regler`, `warp_setzen`). The docs and the interface are in English.
 
 ## Journeys
 
-Six chapters walk through the features that make up 1.0. Each one is also run as an automated tour against the software, so the chapter and the program are held against each other.
+Six chapters walk through the core of the studio. Each one also has a tour script that walks its steps against a running test instance.
 
 - [Journey 0: bring your own sounds](journeys/j0-own-sounds.md): from a folder of samples to a kick you hear in a drum track
 - [Journey 1: DJ](journeys/j1-dj.md): two files to a recorded mix
@@ -815,7 +900,7 @@ Six chapters walk through the features that make up 1.0. Each one is also run as
 
 ## Labs
 
-Some features are built but not yet proven, or are not offered as a finished part of 1.0. They are marked **LAB** (tooltip: "experimental, may change") wherever the page has a control for them. They can change or be removed without notice. The journeys (see [the six journeys](journeys/j0-own-sounds.md)) check the core of 1.0. What was added after they were written is part of 1.0 too and is listed here with how it is covered: LINK and CLOCK, the tempo map, the TAKT-16 and RB-338 groove machines, the large Strudel view, the track structure on the deck with CUES and the thirty effect devices of December, and the tracker view with its keyboard entry, FX column and instruments shelf (not the import of MOD files, which stays a lab). No journey drives them. Each is covered by its own tests, and by the measurements in the section [Measured](#measured) where that section names one. They are labs only where the page marks them **LAB**.
+Some features are built but not yet proven, or are not offered as a finished part of the studio. They are marked **LAB** (tooltip: "experimental, may change") wherever the page has a control for them. They can change or be removed without notice. The journeys (see [the six journeys](journeys/j0-own-sounds.md)) walk through the core. What was added after they were written is part of it too and is listed here with how it is covered: LINK and CLOCK, the tempo map, the TAKT-16 and RB-338 groove machines, the large Strudel view, the track structure on the deck with CUES and the thirty effect devices of December, the tracker view with its keyboard entry, FX column and instruments shelf (not the import of MOD files, which stays a lab), and with 2.0.0 the eight places and the loop player, stems on a track deck, the live pictures, breeding presets, scenes with groove machines and prepared moves. No journey drives them. Each is covered by its own tests, and by the measurements in the section [Measured](#measured) where that section names one. They are labs only where the page marks them **LAB**.
 
 Features with a control in the page:
 
@@ -823,7 +908,7 @@ Features with a control in the page:
 - Collections (named lists of samples, presets, devices)
 - FX unit 3: the remix graph as insert on any channel
 - Take a running deck loop into a loop cell
-- Record a mixer channel or the master into a loop deck track
+- Record a mixer channel or the master into a loop player track
 - Loop sets (saved arrangements of cells)
 - Strudel pattern library
 - Export a deck loop as a live module, stems follow in the background
@@ -834,7 +919,7 @@ Features with a control in the page:
 - Mix variant round (FIND MIX): up to three candidate changes of the mix, heard against the current mix
 - Jam in STUDIO: Strudel text on a track, rest, scenes, jam log, song draft from a take or a scene order
 - Remix device (graph on the FX 3 insert)
-- Traktor S8 (HID, displays, LEDs, loop deck mode) (its row in the CONTROLLERS list)
+- Traktor S8 (HID, displays, LEDs, loop player mode) (its row in the CONTROLLERS list)
 - Akai LPD8 (its row in the CONTROLLERS list)
 - Novation Launch Control 3 (its row in the CONTROLLERS list)
 - Maschine MK2 through the `cypherdj-pult` bridge (its row in the CONTROLLERS list)

@@ -10,9 +10,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { nimmSperre, SperreBelegt } from '../lock.ts';
 import { ablageOrdner, instanz, type AblageOptionen } from '../paths.ts';
-import { FESTE, ZULETZT_MAX, ZULETZT_SLUG, istFest } from './feste.ts';
+import { FAVORITEN_SLUG, FESTE, ZULETZT_MAX, ZULETZT_SLUG, istFest } from './feste.ts';
 import {
-  DATEI_MAX, KollektionFehler, MAX_KOLLEKTIONEN, MAX_POSTEN, SCHEMA, postenListe, postenSchluessel, pruefeDatei, pruefeName, pruefeSlug, slugVon,
+  DATEI_MAX, KollektionFehler, MAX_FAVORITEN, MAX_KOLLEKTIONEN, MAX_POSTEN, SCHEMA, postenListe, postenSchluessel, pruefeDatei, pruefeName, pruefeSlug, slugVon,
   type Kollektion, type Posten,
 } from './model.ts';
 
@@ -23,6 +23,8 @@ export interface KollektionOptionen { ordner?: string; jetzt?: () => Date; nachT
 export interface ListenEintrag { slug: string; name: string; anzahl: number; autor?: 'cypher'; geaendert: string | null; fehler?: string }
 
 export const cypherDarfNicht = (quelle: Quelle, alt: Kollektion | null): boolean => quelle === 'cypher' && !(alt !== null && alt.autor === 'cypher');
+const maxPosten = (slug: unknown): number => (slug === FAVORITEN_SLUG ? MAX_FAVORITEN : MAX_POSTEN);
+const sterneVon = (p: Posten): number | undefined => (p.art === 'preset' ? p.sterne : undefined);
 const ENDUNG = /^([a-z0-9][a-z0-9-]{0,47})\.json$/;
 
 export class KollektionSpeicher {
@@ -63,7 +65,7 @@ export class KollektionSpeicher {
     if (st.size > DATEI_MAX) throw new KollektionFehler(409, 'zu_gross');
     let j: unknown;
     try { j = JSON.parse(fs.readFileSync(p, 'utf8')); } catch { throw new KollektionFehler(409, 'json_kaputt'); }
-    return pruefeDatei(j);
+    return pruefeDatei(j, maxPosten(slug));
   }
 
   // the file for a rights check: null when it exists but cannot be read (409), so it counts as unmarked
@@ -82,7 +84,9 @@ export class KollektionSpeicher {
     });
   }
 
-  // hinzu: appended in order, an item already there (or twice in hinzu) is ignored; weg: removed when present.
+  // hinzu: appended in order, an item already there (or twice in hinzu) keeps its place; a rating (sterne) in hinzu replaces the one it has, an item
+  // without one leaves it alone (adding a rated preset to its collection again must not lose the rating). weg: removed when present, before hinzu.
+  // The ratings are Andreas': Cypher may not write sterne into a collection that is not hers.
   // erwartet: the geaendert stamp the caller last saw (409 veraltet when the file changed since).
   aendere(slug: unknown, o: { hinzu?: unknown; weg?: unknown; erwartet?: unknown }, quelle: Quelle): { anzahl: number; geaendert: string } {
     const p = this.pfad(slug);
@@ -97,17 +101,21 @@ export class KollektionSpeicher {
         this.legeAn(p, { schema: SCHEMA, name: fest.name, angelegt: jetzt, geaendert: jetzt, posten: [] });
       }
       if (weg.length && cypherDarfNicht(quelle, this.liesFuerRechte(slug as string))) throw new KollektionFehler(403, 'nur_andreas_kollektion');
+      if (hinzu.some((x) => sterneVon(x) !== undefined) && cypherDarfNicht(quelle, this.liesFuerRechte(slug as string))) throw new KollektionFehler(403, 'nur_andreas_sterne');
       const k = this.lies(slug);
       if (o.erwartet !== undefined && o.erwartet !== k.geaendert) throw new KollektionFehler(409, 'veraltet');
       const raus = new Set(weg.map(postenSchluessel));
       const posten: Posten[] = k.posten.filter((x) => !raus.has(postenSchluessel(x)));
-      const da = new Set(posten.map(postenSchluessel));
-      for (const x of hinzu) { const s = postenSchluessel(x); if (!da.has(s)) { da.add(s); posten.push(x); } }
-      if (posten.length > MAX_POSTEN) throw new KollektionFehler(409, 'zu_viele');
+      const da = new Map(posten.map((x, i) => [postenSchluessel(x), i]));
+      for (const x of hinzu) {
+        const s = postenSchluessel(x), i = da.get(s);
+        if (i === undefined) { da.set(s, posten.length); posten.push(x); } else if (sterneVon(x) !== undefined) posten[i] = x;
+      }
+      if (posten.length > maxPosten(slug)) throw new KollektionFehler(409, 'zu_viele');
       if (slug === ZULETZT_SLUG && posten.length > ZULETZT_MAX) posten.splice(0, posten.length - ZULETZT_MAX);   // oldest first out, the newest is last
       // nothing changed (every added item was already there, nothing to remove): no write, the stamp stays, so a no-op by Cypher never
       // touches Andreas' file and never makes his open page stale
-      if (posten.length === k.posten.length && posten.every((x, i) => postenSchluessel(x) === postenSchluessel(k.posten[i]))) {
+      if (posten.length === k.posten.length && posten.every((x, i) => postenSchluessel(x) === postenSchluessel(k.posten[i]) && sterneVon(x) === sterneVon(k.posten[i]))) {
         return { anzahl: posten.length, geaendert: k.geaendert };
       }
       const neu: Kollektion = { ...k, geaendert: this.zeit(), posten };

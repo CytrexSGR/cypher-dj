@@ -2,24 +2,25 @@
 // Check: python3 djk/contract/generate_pult.py --pruefen
 // The suffix tables hold the suffixes below one strip WITHOUT the bk/<k> token (that family is PULT_BK_N wide).
 #pragma once
+#include <string_view>
 
 namespace cdj {
 
-inline constexpr int PULT_CONTAINER = 4;
+inline constexpr int PULT_CONTAINER = 9;
 inline constexpr int PULT_BUSSE = 4;
 inline constexpr int PULT_SENDS = 4;
 inline constexpr int PULT_BK_N = 64;
 inline constexpr int PULT_STROEME = 16;
 inline constexpr const char* PULT_PLAYER_PRAEFIX = "deck";
 
-inline constexpr const char* PULT_CONTAINER_PFAD[4] = {"deck/1", "deck/2", "pad/1", "pad/2"};
-inline constexpr int PULT_CONTAINER_PLAYER[4] = {1, 2, 3, 4};
+inline constexpr const char* PULT_CONTAINER_PFAD[9] = {"deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1"};
+inline constexpr int PULT_CONTAINER_PLAYER[9] = {1, 2, 3, 4, 0, 0, 0, 0, 0};
 inline constexpr const char* PULT_BUS_PFAD[4] = {"bus/1", "bus/2", "bus/3", "bus/4"};
 inline constexpr const char* PULT_SEND_PFAD[4] = {"fx/1", "fx/2", "fx/3", "fx/4"};
 inline constexpr int PULT_ALIAS_STROEME_N = 8;
 inline constexpr int PULT_ALIAS_STROEME[PULT_ALIAS_STROEME_N] = {1, 2, 3, 5, 6, 7, 9, 10};
-inline constexpr int PULT_MIX_INDEX_N = 9;
-inline constexpr const char* PULT_MIX_INDEX[PULT_MIX_INDEX_N] = {"deck/1", "deck/2", "pad/1", "pad/2", "bus/1", "bus/2", "bus/3", "bus/4", "master"};
+inline constexpr int PULT_MIX_INDEX_N = 14;
+inline constexpr const char* PULT_MIX_INDEX[PULT_MIX_INDEX_N] = {"deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "bus/1", "bus/2", "bus/3", "bus/4", "master"};
 
 inline constexpr int PULT_ZUG_N = 41;
 inline constexpr const char* PULT_ZUG_SUFFIX[PULT_ZUG_N] = {
@@ -128,5 +129,302 @@ inline constexpr const char* PULT_PLAYER_SUFFIX[PULT_PLAYER_N] = {
     "stem/other",
     "transport",
 };
+
+// one source /2: names added in train D; the lines above keep their text
+inline constexpr int PULT_PLACES = PULT_CONTAINER;
+inline constexpr int PULT_PLAYERS = 4;
+inline constexpr int PULT_NO_PLAYER = 0;
+inline constexpr int PULT_STREAMS = PULT_STROEME;
+inline constexpr int PULT_ARR_RETURNS = 8;
+inline constexpr int PULT_STREAM_RETURNS = 8;
+inline constexpr int PULT_INPUT_PAIRS = 4;
+inline constexpr int PULT_MIDI_IN_PORTS = 8;
+inline constexpr int PULT_ARR_TRACKS = 128;
+inline constexpr int PULT_GROUPS = 16;
+inline constexpr int PULT_INSERT_HOSTS = 8;
+inline constexpr int PULT_ARR_HOST_SLOTS = 2;
+inline constexpr int PULT_MACHINES_PER_PLACE = 1;
+inline constexpr int PULT_MACHINE_PLACES = 8;
+inline constexpr int PULT_MACHINE_CELLS = 16;
+inline constexpr int PULT_FENCED_BEAT_UNITS = 2;
+inline constexpr int PULT_FENCED_LOOP_DECKS = 1;
+inline constexpr int PULT_FENCED_LOOP_TRACKS = 8;
+inline constexpr int PULT_FENCED_LOOP_CELLS = 8;
+inline constexpr int PULT_FENCED_LAUNCHER_TRACKS = 8;
+inline constexpr int PULT_KEY_TABLE_SIZE = 25;
+inline constexpr int PULT_MIX_PLACE_FIRST = 0;
+inline constexpr int PULT_MIX_BUS_FIRST = 9;
+inline constexpr int PULT_MIX_MASTER = 13;
+
+enum class PultPlaceKind : int { none = 0, deck = 1, pad = 2, module = 3, loops = 4 };
+inline constexpr PultPlaceKind PULT_PLACE_KIND[PULT_PLACES] = {PultPlaceKind::deck, PultPlaceKind::deck, PultPlaceKind::pad, PultPlaceKind::pad, PultPlaceKind::module, PultPlaceKind::module, PultPlaceKind::module, PultPlaceKind::module, PultPlaceKind::loops};
+inline constexpr float PULT_FADER_CLOSED_DB = -200.0f;
+inline constexpr float PULT_KIND_FADER_DEFAULT_DB[5] = {PULT_FADER_CLOSED_DB, -200.0f, -200.0f, -200.0f, 0.0f};
+inline constexpr const char* PULT_PLACE_ID[PULT_PLACES] = {"A", "B", "C", "D", "E", "F", "G", "H", "L"};
+inline constexpr int PULT_PLACE_NUMBERS[PULT_PLACES] = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+inline constexpr int PULT_PLAYER_NUMBERS[PULT_PLAYERS] = {1, 2, 3, 4};
+inline constexpr int PULT_DECK_PLACES_N = 2;
+inline constexpr int PULT_DECK_PLACES[PULT_DECK_PLACES_N] = {1, 2};
+inline constexpr int PULT_PAD_PLACES_N = 2;
+inline constexpr int PULT_PAD_PLACES[PULT_PAD_PLACES_N] = {3, 4};
+inline constexpr int PULT_MODULE_PLACES_N = 4;
+inline constexpr int PULT_MODULE_PLACES[PULT_MODULE_PLACES_N] = {5, 6, 7, 8};
+inline constexpr int PULT_LOOPS_PLACES_N = 1;
+inline constexpr int PULT_LOOPS_PLACES[PULT_LOOPS_PLACES_N] = {9};
+inline constexpr int PULT_FIXED_PLACES_N = 1;
+inline constexpr int PULT_FIXED_PLACES[PULT_FIXED_PLACES_N] = {9};
+
+enum class PultStreamKind : int { kit = 1, instrument = 2, bk = 3, production = 4, cue_only = 5, reserved = 6 };
+inline constexpr PultStreamKind PULT_STREAM_KIND[PULT_STREAMS] = {PultStreamKind::kit, PultStreamKind::instrument, PultStreamKind::instrument, PultStreamKind::production, PultStreamKind::bk, PultStreamKind::bk, PultStreamKind::bk, PultStreamKind::cue_only, PultStreamKind::bk, PultStreamKind::bk, PultStreamKind::reserved, PultStreamKind::reserved, PultStreamKind::reserved, PultStreamKind::reserved, PultStreamKind::reserved, PultStreamKind::reserved};
+inline constexpr int PULT_INSTRUMENT_STREAMS_N = 7;
+inline constexpr int PULT_INSTRUMENT_STREAMS[PULT_INSTRUMENT_STREAMS_N] = {2, 3, 5, 6, 7, 9, 10};
+inline constexpr int PULT_BK_STREAMS_N = 5;
+inline constexpr int PULT_BK_STREAMS[PULT_BK_STREAMS_N] = {5, 6, 7, 9, 10};
+inline constexpr int PULT_HOST_STREAMS_N = 2;
+inline constexpr int PULT_HOST_STREAMS[PULT_HOST_STREAMS_N] = {2, 3};
+inline constexpr int PULT_STREAM_SENDS = 2;
+inline constexpr const char* PULT_STREAM_SEND_TARGET[PULT_STREAM_SENDS] = {"fx/3", "fx/4"};
+inline constexpr int PULT_STREAM_MIDI_PORTS = 6;
+inline constexpr int PULT_DEVICE_PORTS_N = 2;
+inline constexpr int PULT_DEVICE_PORT[PULT_DEVICE_PORTS_N] = {5, 6};
+inline constexpr const char* PULT_STREAM_MIDI_TARGET[PULT_STREAMS] = {nullptr, nullptr, nullptr, nullptr, "midi:3:1", "midi:3:2", "midi:3:3", nullptr, "midi:4:1", "midi:4:2", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+
+inline constexpr int PULT_OUTPUTS = 2;
+inline constexpr const char* PULT_OUTPUT_ROLE[PULT_OUTPUTS] = {"master", "cue"};
+inline constexpr int PULT_OUTPUT_CHANNELS[PULT_OUTPUTS] = {2, 2};
+inline constexpr int PULT_OUTPUT_FIRST[PULT_OUTPUTS] = {0, 2};
+inline constexpr int PULT_RING_CHANNELS = 4;
+
+enum class PultEnvelopeSlotKind : int { place_strip = 1, player_tap = 2, production_strip = 3, stream = 4, extension = 5, master = 6, cue = 7 };
+struct PultEnvelopeSlot { PultEnvelopeSlotKind kind; int member; const char* name; };
+inline constexpr int PULT_ENVELOPE_SLOTS_N = 22;
+inline constexpr int PULT_ENVELOPE_MAIN_SLOTS = 16;
+inline constexpr int PULT_ENVELOPE_EXTENSION_SLOTS = 6;
+inline constexpr PultEnvelopeSlot PULT_ENVELOPE_SLOT[PULT_ENVELOPE_SLOTS_N] = {
+    {PultEnvelopeSlotKind::place_strip, 1, "deck/1"},
+    {PultEnvelopeSlotKind::place_strip, 2, "deck/2"},
+    {PultEnvelopeSlotKind::player_tap, 3, "deck/3"},
+    {PultEnvelopeSlotKind::player_tap, 4, "deck/4"},
+    {PultEnvelopeSlotKind::stream, 1, "erz/1"},
+    {PultEnvelopeSlotKind::stream, 2, "erz/2"},
+    {PultEnvelopeSlotKind::stream, 3, "erz/3"},
+    {PultEnvelopeSlotKind::production_strip, 4, "erz/4"},
+    {PultEnvelopeSlotKind::stream, 5, "erz/5"},
+    {PultEnvelopeSlotKind::stream, 6, "erz/6"},
+    {PultEnvelopeSlotKind::stream, 7, "erz/7"},
+    {PultEnvelopeSlotKind::stream, 9, "erz/9"},
+    {PultEnvelopeSlotKind::place_strip, 3, "pad/1"},
+    {PultEnvelopeSlotKind::place_strip, 4, "pad/2"},
+    {PultEnvelopeSlotKind::master, 0, "master"},
+    {PultEnvelopeSlotKind::cue, 0, "cue"},
+    {PultEnvelopeSlotKind::extension, 10, "erz/10"},
+    {PultEnvelopeSlotKind::extension, -5, "place/5"},
+    {PultEnvelopeSlotKind::extension, -6, "place/6"},
+    {PultEnvelopeSlotKind::extension, -7, "place/7"},
+    {PultEnvelopeSlotKind::extension, -8, "place/8"},
+    {PultEnvelopeSlotKind::extension, -9, "loops/1"},
+};
+
+enum class PultRecKind : int { input_pair = 1, stream = 2, master = 3, place = 4, midi_in = 5 };
+struct PultRecCode { int code; PultRecKind kind; int member; bool active; };
+inline constexpr int PULT_REC_CODES_N = 21;
+inline constexpr PultRecCode PULT_REC_CODE[PULT_REC_CODES_N] = {
+    {1, PultRecKind::input_pair, 1, true},
+    {2, PultRecKind::input_pair, 2, true},
+    {3, PultRecKind::input_pair, 3, true},
+    {4, PultRecKind::input_pair, 4, true},
+    {11, PultRecKind::stream, 1, true},
+    {12, PultRecKind::stream, 2, true},
+    {13, PultRecKind::stream, 3, true},
+    {15, PultRecKind::stream, 5, true},
+    {16, PultRecKind::stream, 6, true},
+    {17, PultRecKind::stream, 7, true},
+    {20, PultRecKind::master, 0, false},
+    {21, PultRecKind::place, 3, true},
+    {22, PultRecKind::place, 4, true},
+    {23, PultRecKind::place, 1, true},
+    {24, PultRecKind::place, 2, true},
+    {25, PultRecKind::place, 5, true},
+    {26, PultRecKind::place, 6, true},
+    {27, PultRecKind::place, 7, true},
+    {28, PultRecKind::place, 8, true},
+    {29, PultRecKind::place, 9, true},
+    {30, PultRecKind::midi_in, 1, true},
+};
+inline constexpr int PULT_REC_CODE_MAX = 30;
+// the number of external input codes (kind input_pair); the other codes are taps or inactive
+inline constexpr int PULT_REC_EXTERNAL = 4;
+inline constexpr int PULT_REC_TAPS = 15;
+inline constexpr int PULT_REC_TAP_CODE[PULT_REC_TAPS] = {11, 12, 13, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27, 28, 29};
+// stream: the stream buffer n (1-based); not stream: the mixer input n (0-based mixer index) of the place
+struct PultRecTap { bool stream; int n; };
+inline constexpr PultRecTap PULT_REC_TAP_SOURCE[PULT_REC_TAPS] = {{true, 1}, {true, 2}, {true, 3}, {true, 5}, {true, 6}, {true, 7}, {false, 2}, {false, 3}, {false, 0}, {false, 1}, {false, 4}, {false, 5}, {false, 6}, {false, 7}, {false, 8}};
+
+inline constexpr int PULT_MASK_CONNECTION_BITS = 32;
+inline constexpr int PULT_MASK_CONNECTION_AUDIO_PAIRS_FROM = 0;
+inline constexpr int PULT_MASK_CONNECTION_AUDIO_PAIRS_WIDTH = 4;
+static_assert(PULT_MASK_CONNECTION_AUDIO_PAIRS_FROM + PULT_MASK_CONNECTION_AUDIO_PAIRS_WIDTH <= PULT_MASK_CONNECTION_BITS, "pult.json masks.connection: inputs.audio_pairs does not fit the word");
+inline constexpr int PULT_MASK_CONNECTION_MIDI_IN_PORTS_FROM = 8;
+inline constexpr int PULT_MASK_CONNECTION_MIDI_IN_PORTS_WIDTH = 8;
+static_assert(PULT_MASK_CONNECTION_MIDI_IN_PORTS_FROM + PULT_MASK_CONNECTION_MIDI_IN_PORTS_WIDTH <= PULT_MASK_CONNECTION_BITS, "pult.json masks.connection: inputs.midi_in_ports does not fit the word");
+inline constexpr int PULT_MASK_HOST_BITS = 32;
+inline constexpr int PULT_MASK_HOST_INSERT_HOSTS_FROM = 0;
+inline constexpr int PULT_MASK_HOST_INSERT_HOSTS_WIDTH = 8;
+static_assert(PULT_MASK_HOST_INSERT_HOSTS_FROM + PULT_MASK_HOST_INSERT_HOSTS_WIDTH <= PULT_MASK_HOST_BITS, "pult.json masks.host: pools.insert_hosts does not fit the word");
+inline constexpr int PULT_MASK_PLAYER_KEYLOCK_BITS = 8;
+inline constexpr int PULT_MASK_PLAYER_KEYLOCK_PLAYERS_FROM = 0;
+inline constexpr int PULT_MASK_PLAYER_KEYLOCK_PLAYERS_WIDTH = 4;
+static_assert(PULT_MASK_PLAYER_KEYLOCK_PLAYERS_FROM + PULT_MASK_PLAYER_KEYLOCK_PLAYERS_WIDTH <= PULT_MASK_PLAYER_KEYLOCK_BITS, "pult.json masks.player_keylock: players does not fit the word");
+static_assert(PULT_MASK_CONNECTION_AUDIO_PAIRS_FROM + PULT_MASK_CONNECTION_AUDIO_PAIRS_WIDTH <= PULT_MASK_CONNECTION_MIDI_IN_PORTS_FROM || PULT_MASK_CONNECTION_MIDI_IN_PORTS_FROM + PULT_MASK_CONNECTION_MIDI_IN_PORTS_WIDTH <= PULT_MASK_CONNECTION_AUDIO_PAIRS_FROM, "pult.json masks.connection: inputs.audio_pairs and inputs.midi_in_ports overlap");
+
+inline constexpr bool is_place(int n) noexcept { return n >= 1 && n <= PULT_PLACES; }
+inline constexpr bool is_player(int n) noexcept { return n >= 1 && n <= PULT_PLAYERS; }
+inline constexpr bool is_bus(int n) noexcept { return n >= 1 && n <= PULT_BUSSE; }
+inline constexpr bool is_send(int n) noexcept { return n >= 1 && n <= PULT_SENDS; }
+inline constexpr bool is_stream(int n) noexcept { return n >= 1 && n <= PULT_STREAMS; }
+inline constexpr bool is_alias_stream(int n) noexcept {
+    for (int i = 0; i < PULT_ALIAS_STROEME_N; ++i)
+        if (PULT_ALIAS_STROEME[i] == n) return true;
+    return false;
+}
+inline constexpr bool is_input_pair(int n) noexcept { return n >= 1 && n <= PULT_INPUT_PAIRS; }
+inline constexpr bool is_midi_in_port(int n) noexcept { return n >= 1 && n <= PULT_MIDI_IN_PORTS; }
+
+// places and their players; the pad index counts the pad places from 1, 0 means "no pad place"
+inline constexpr PultPlaceKind kind_of_place(int n) noexcept { return is_place(n) ? PULT_PLACE_KIND[n - 1] : PultPlaceKind::none; }
+inline constexpr int pad_index(int place) noexcept {
+    int k = 0;
+    for (int i = 0; i < PULT_PLACES; ++i) {
+        if (PULT_PLACE_KIND[i] != PultPlaceKind::pad) continue;
+        ++k;
+        if (i + 1 == place) return k;
+    }
+    return 0;
+}
+inline constexpr int place_of_pad(int pad) noexcept {
+    int k = 0;
+    for (int i = 0; i < PULT_PLACES; ++i) {
+        if (PULT_PLACE_KIND[i] != PultPlaceKind::pad) continue;
+        ++k;
+        if (k == pad) return i + 1;
+    }
+    return 0;
+}
+// a place whose type is fixed by its kind (kind loops): the place type cannot be chosen
+inline constexpr bool is_fixed_place(int n) noexcept {
+    for (int i = 0; i < PULT_FIXED_PLACES_N; ++i)
+        if (PULT_FIXED_PLACES[i] == n) return true;
+    return false;
+}
+inline constexpr const char* strip_of_place(int n) noexcept { return is_place(n) ? PULT_CONTAINER_PFAD[n - 1] : nullptr; }
+inline constexpr int player_of_place(int n) noexcept { return is_place(n) ? PULT_CONTAINER_PLAYER[n - 1] : PULT_NO_PLAYER; }
+
+// mixer order: places, then busses, then the master (0-based index, -1 / 0 when there is none)
+inline constexpr int mix_index_of_place(int n) noexcept { return is_place(n) ? PULT_MIX_PLACE_FIRST + n - 1 : -1; }
+inline constexpr int mix_index_of_bus(int n) noexcept { return is_bus(n) ? PULT_MIX_BUS_FIRST + n - 1 : -1; }
+inline constexpr int place_of_mix_index(int k) noexcept {
+    return (k >= PULT_MIX_PLACE_FIRST && k < PULT_MIX_PLACE_FIRST + PULT_PLACES) ? k - PULT_MIX_PLACE_FIRST + 1 : 0;
+}
+inline constexpr int bus_of_mix_index(int k) noexcept {
+    return (k >= PULT_MIX_BUS_FIRST && k < PULT_MIX_BUS_FIRST + PULT_BUSSE) ? k - PULT_MIX_BUS_FIRST + 1 : 0;
+}
+
+// envelope ring slots; -1 when there is no slot (`any` takes the first slot of the kind whatever its member)
+inline constexpr int pult_envelope_find(PultEnvelopeSlotKind kind, int member, bool any = false) noexcept {
+    for (int i = 0; i < PULT_ENVELOPE_SLOTS_N; ++i)
+        if (PULT_ENVELOPE_SLOT[i].kind == kind && (any || PULT_ENVELOPE_SLOT[i].member == member)) return i;
+    return -1;
+}
+inline constexpr int envelope_slot_of_place(int place) noexcept {
+    const int slot = pult_envelope_find(PultEnvelopeSlotKind::place_strip, place);
+    return slot >= 0 ? slot : pult_envelope_find(PultEnvelopeSlotKind::extension, -place);
+}
+inline constexpr int envelope_slot_of_player_tap(int player) noexcept { return pult_envelope_find(PultEnvelopeSlotKind::player_tap, player); }
+// a stream strip, the extension slot of a stream or the production strip (its stream number): the slot whose name is erz/<stream>
+inline constexpr int envelope_slot_of_stream(int stream) noexcept {
+    const int slot = pult_envelope_find(PultEnvelopeSlotKind::stream, stream);
+    if (slot >= 0) return slot;
+    const int extension = pult_envelope_find(PultEnvelopeSlotKind::extension, stream);
+    return extension >= 0 ? extension : pult_envelope_find(PultEnvelopeSlotKind::production_strip, stream);
+}
+inline constexpr int envelope_slot_of_production() noexcept { return pult_envelope_find(PultEnvelopeSlotKind::production_strip, 0, true); }
+inline constexpr int envelope_slot_of_master() noexcept { return pult_envelope_find(PultEnvelopeSlotKind::master, 0, true); }
+inline constexpr int envelope_slot_of_cue() noexcept { return pult_envelope_find(PultEnvelopeSlotKind::cue, 0, true); }
+
+// REC codes: the index of a tap code in PULT_REC_TAP_CODE, and whether a code is an external audio input pair
+inline constexpr int rec_tap_slot(int code) noexcept {
+    for (int i = 0; i < PULT_REC_TAPS; ++i)
+        if (PULT_REC_TAP_CODE[i] == code) return i;
+    return -1;
+}
+inline constexpr bool rec_is_external(int code) noexcept {
+    for (int i = 0; i < PULT_REC_CODES_N; ++i)
+        if (PULT_REC_CODE[i].code == code && PULT_REC_CODE[i].kind == PultRecKind::input_pair) return true;
+    return false;
+}
+
+// path parser. A number is read with all its digits, has no leading zero and is followed by the end or by '/'.
+enum class PultEntity : int { none = 0, place = 1, player = 2, bus = 3, send = 4, stream = 5, alias_stream = 6, input_pair = 7 };
+struct PultPath {
+    PultEntity entity;
+    int member;
+    std::string_view rest;
+};
+inline constexpr int pult_number_after(std::string_view path, std::string_view prefix, std::string_view* rest) noexcept {
+    if (path.size() <= prefix.size() + 1 || path.substr(0, prefix.size()) != prefix || path[prefix.size()] != '/') return 0;
+    std::string_view::size_type i = prefix.size() + 1;
+    if (path[i] < '1' || path[i] > '9') return 0;
+    int n = 0;
+    while (i < path.size() && path[i] >= '0' && path[i] <= '9') {
+        n = n * 10 + (path[i] - '0');
+        if (n > 1000000) return 0;
+        ++i;
+    }
+    if (i < path.size() && path[i] != '/') return 0;
+    if (rest != nullptr) *rest = i < path.size() ? path.substr(i + 1) : std::string_view();
+    return n;
+}
+inline constexpr int pult_member_of_table(const char* const* table, int count, std::string_view path, std::string_view* rest) noexcept {
+    for (int i = 0; i < count; ++i) {
+        const std::string_view p(table[i]);
+        if (path.size() < p.size() || path.substr(0, p.size()) != p) continue;
+        if (path.size() > p.size() && path[p.size()] != '/') continue;
+        if (rest != nullptr) *rest = path.size() > p.size() ? path.substr(p.size() + 1) : std::string_view();
+        return i + 1;
+    }
+    return 0;
+}
+// the member number of `path` for one entity (0 when the path is none of it); `rest` gets the text after the member and its '/'
+inline constexpr int member_of_path(PultEntity e, std::string_view path, std::string_view* rest = nullptr) noexcept {
+    std::string_view prefix;
+    switch (e) {
+        case PultEntity::place: return pult_member_of_table(PULT_CONTAINER_PFAD, PULT_PLACES, path, rest);
+        case PultEntity::bus: return pult_member_of_table(PULT_BUS_PFAD, PULT_BUSSE, path, rest);
+        case PultEntity::send: return pult_member_of_table(PULT_SEND_PFAD, PULT_SENDS, path, rest);
+        case PultEntity::player: prefix = PULT_PLAYER_PRAEFIX; break;
+        case PultEntity::stream: prefix = "strom"; break;
+        case PultEntity::alias_stream: prefix = "erz"; break;
+        case PultEntity::input_pair: prefix = "ein"; break;
+        case PultEntity::none: return 0;
+    }
+    std::string_view r;
+    const int n = pult_number_after(path, prefix, &r);
+    const bool ok = (e == PultEntity::player && is_player(n)) || (e == PultEntity::stream && is_stream(n)) ||
+                    (e == PultEntity::alias_stream && is_alias_stream(n)) || (e == PultEntity::input_pair && is_input_pair(n));
+    if (!ok) return 0;
+    if (rest != nullptr) *rest = r;
+    return n;
+}
+// tries place, bus, send, stream, alias_stream, input_pair, player in this order: deck/1/... is place 1, deck/3/... is player 3
+inline constexpr PultPath parse_path(std::string_view path) noexcept {
+    constexpr PultEntity order[7] = {PultEntity::place, PultEntity::bus, PultEntity::send, PultEntity::stream, PultEntity::alias_stream,
+                                     PultEntity::input_pair, PultEntity::player};
+    for (const PultEntity e : order) {
+        std::string_view rest;
+        const int n = member_of_path(e, path, &rest);
+        if (n != 0) return PultPath{e, n, rest};
+    }
+    return PultPath{PultEntity::none, 0, std::string_view()};
+}
 
 }  // namespace cdj

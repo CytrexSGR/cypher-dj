@@ -161,8 +161,8 @@ const leiheMit = (start = 0) => {
 };
 
 test('spectrum source index of the four container channels (pult.json wire order)', () => {
-  assert.equal(INSTRUMENTE.length, 4);
-  assert.deepEqual(INSTRUMENTE.map(spektrumIndex), [1, 2, 3, 4]);
+  assert.equal(INSTRUMENTE.length, 9);
+  assert.deepEqual(INSTRUMENTE.map(spektrumIndex), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.equal(spektrumIndex('nope'), 0);
 });
 
@@ -197,8 +197,8 @@ test('page load with the key present: restored once when the row still shows an 
   assert.equal(a.st.getItem('djk-spektrum-vorher'), null);
   a.l.beiStand(1);
   assert.equal(a.gesendet.length, 1, 'only once');
-  const b = leiheMit(9); b.st.setItem('djk-spektrum-vorher', '0');   // somebody picked the master sum meanwhile: not ours to undo
-  b.l.beiStand(9);
+  const b = leiheMit(14); b.st.setItem('djk-spektrum-vorher', '0');   // somebody picked the master sum meanwhile: not ours to undo
+  b.l.beiStand(14);   // 14: the master sum behind nine strips and four busses
   assert.deepEqual(b.gesendet, []);
   assert.equal(b.st.getItem('djk-spektrum-vorher'), null);
 });
@@ -214,10 +214,13 @@ test('without browser storage the old value is kept in memory', () => {
 
 test('app.js: setzeGeraeteseite is the one place that opens and closes the lease; the tab switch and the first state snapshot use it too', () => {
   const f = funktion('setzeGeraeteseite');
-  assert.match(f, /spektrumLeihe\.oeffnen\(instrumenteAnsicht\.gewaehlt\(\)\)/);
+  assert.match(f, /folgeGeraeteSpektrum\(true\)/);
   assert.match(f, /spektrumLeihe\.schliessen\(\)/);
   assert.ok(f.indexOf('schliessen') > 0 && /an !== war/.test(f), 'transitions only: a resize call keeps the source');
-  assert.match(app, /beiWechsel: \(alt, neu\) => \{[^}]*lernAbbrechenFuer\(alt\)[^}]*istGeraeteseite\(\)[^}]*spektrumLeihe\.oeffnen\(neu\)/);
+  assert.match(app, /beiWechsel: \(alt, neu\) => \{[^}]*lernAbbrechenFuer\(alt\)[^}]*folgeGeraeteSpektrum\(true\)/);
+  const folge = funktion('folgeGeraeteSpektrum');
+  assert.match(folge, /if \(!geraeteseiteAn\) return/);
+  assert.match(folge, /spektrumLeihe\.oeffnen\(ziel\)[\s\S]*spektrumLeihe\.schliessen\(\)/);
   assert.match(app, /spektrumLeihe\.beiStand\(f\.regler\['spektrum\/kanal'\]\)/);
   assert.equal((app.match(/spektrumLeihe\.(oeffnen|schliessen)\(/g) ?? []).length, 3, 'no other code touches the row spektrum/kanal for the device page');
 });

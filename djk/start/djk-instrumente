@@ -66,6 +66,7 @@ export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTI
 HIER=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 DJK=${DJK:-$(cd "$HIER/.." && pwd)}
 . "$HIER/orte.sh"   # VST3 folders from the code's own place (package 1.0)
+. "$HIER/pult.sh" || { echo "djk-instrumente: $HIER/pult.sh missing (generated from djk/contract/pult.json)" >&2; exit 2; }   # console counts and member lists
 # validates a plugin:<format>:<path>#<uid> spec ($1); $2 names the option in messages; exits 2 when it is not loadable
 pruefe_plugin() {
   PSPEC=${1#plugin:}; PFMT=${PSPEC%%:*}; PREST=${PSPEC#*:}
@@ -134,10 +135,6 @@ BAUKASTEN_VST3=$(orte_bundle baukasten.vst3); BAUKASTEN_VST3=${BAUKASTEN_VST3:-$
 if [ "$MELODIE" = baukasten ] && [ ! -d "$BAUKASTEN_VST3" ]; then echo "djk-instrumente: baukasten missing (djk/instruments/install.sh baukasten)" >&2; exit 2; fi
 FLUEGEL_SFZ="$HOME/.config/cypherdj/instrumente/grand/grand.sfz"
 case "$I" in "") SFX="";; [a-i]) SFX="-$I";; *) echo "djk-instrumente: instance '$I' invalid, use a..i or empty" >&2; exit 2;; esac
-# The production studio runs in its own user slice cypherdj.slice, beside app.slice (Andreas 2026-12-08): the machine holds app.slice and
-# background.slice (browser, terminals, agents, tests) on the CPUs off the kern, so the studio must not sit in app.slice. A test instance
-# stays in app.slice with them.
-SLICE=(); [ -z "$I" ] && SLICE=(--slice=cypherdj.slice)
 KERN_CLIENT=cypherdj-kern$SFX
 KANTEN_DATEI="${DJK_SHM_BASIS:-/dev/shm}/cypherdj$SFX/kanten"   # DJK_SHM_BASIS: tests point it at a temp folder (as djk-stop does)
 aktiv() { [ "$(systemctl --user is-active "$1.service" 2>/dev/null)" = active ]; }
@@ -147,6 +144,8 @@ if [ "$STOPP" = 1 ]; then
   [ ${#POS[@]} -le 1 ] || { echo "djk-instrumente: stopp: unexpected argument '${POS[1]}'" >&2; exit 2; }
   [ -z "$MELODIE$BASS" ] && [ "$ARR1$ARR2$NUR_WIRTE" = 000 ] || { echo "djk-instrumente: stopp takes no other option" >&2; exit 2; }
   case "${POS[0]:-}" in "") GR="bass melodie";; arr1|arr2) GR=${POS[0]};; *) echo "djk-instrumente: stopp: '${POS[0]}' must be arr1 or arr2 (or nothing for bass and melodie)" >&2; exit 2;; esac
+  . "$HIER/placement.sh"   # after the refusals above: a refused stopp asks systemd nothing
+  placement_args "$I" || exit 2
   for g in $GR; do
     U="cypherdj-wirt-$g$SFX"
     systemctl --user stop "$U.service" 2>/dev/null; systemctl --user reset-failed "$U.service" 2>/dev/null
@@ -180,6 +179,8 @@ if [ "$STOPP" = 1 ]; then
   fi
   exit 0
 fi
+. "$HIER/placement.sh"   # SLICE: where the transient units of this script run (production slice or off the studio CPUs)
+placement_args "$I" || exit 2
 aktiv "cypherdj-kern$SFX" || { echo "djk-instrumente: kern cypherdj-kern$SFX is not running (start the studio with djk-start${I:+ --instanz $I} --strudel)" >&2; exit 2; }
 # Die DJ-Instrumente hängen an den MIDI-Strömen des Kerns; die Produktions-Slots nicht (ihre Ports prüft die Kanten-Schleife)
 if [ "$ARR1$ARR2" = 00 ]; then
@@ -197,10 +198,13 @@ SD="$HOME/.local/share/cypherdj/surge-daten/usr/share/surge-xt"; mkdir -p "$HOME
 GRUPPEN="bass:midi_aus_1:rueck_erz_2 melodie:midi_aus_2:rueck_erz_3"
 if [ "$ARR1$ARR2" != 00 ]; then
   GRUPPEN=""; ARR_GRUPPEN=""
-  [ "$ARR1" = 1 ] && { GRUPPEN="arr1:arr_midi_1:arr_rueck_1"; ARR_GRUPPEN="arr1"; }
-  [ "$ARR2" = 1 ] && { GRUPPEN="$GRUPPEN arr2:arr_midi_2:arr_rueck_2"; ARR_GRUPPEN="$ARR_GRUPPEN arr2"; }
+  for n in $(seq 1 "$PULT_ARR_HOST_SLOTS"); do   # production host slot n: host arr<n>, kern ports arr_midi_<n> -> arr_rueck_<n> (pult.json pools.arr_host_slots)
+    selected="ARR$n"
+    [ "${!selected:-0}" = 1 ] && { GRUPPEN="$GRUPPEN arr$n:arr_midi_$n:arr_rueck_$n"; ARR_GRUPPEN="$ARR_GRUPPEN arr$n"; }
+  done
+  GRUPPEN=${GRUPPEN# }; ARR_GRUPPEN=${ARR_GRUPPEN# }
 fi
-ist_arr() { [ "$1" = arr1 ] || [ "$1" = arr2 ]; }
+ist_arr() { case "${1:-}" in arr[1-9]|arr[1-9][0-9]) [ "${1#arr}" -le "$PULT_ARR_HOST_SLOTS" ];; *) return 1;; esac; }
 ARR_KERN_FEHLT=""   # production groups whose kern-side ports are missing (list of group names)
 # $1 -o (Ausgänge) oder -i (Eingänge). The list is read first and searched afterwards: under pipefail, `pw-link | grep -q` returns 141 (SIGPIPE) when
 # grep leaves at the first match while pw-link is still writing, and a port that exists is reported missing (ledger D33; 1.9 U3 acceptance run 1).

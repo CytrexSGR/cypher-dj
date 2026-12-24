@@ -210,23 +210,49 @@ export function baueFrontplatte(host, opt) {
       if (text !== null) zelle.setAttribute('title', text); else zelle.removeAttribute('title');
     }
   };
-  // strand 6 task 2.2: `opt.modKnopf(nr)` returns the modulated position 0..1 of a knob, null while the modulator is silent, undefined when none targets the knob.
-  // The fp-mod arcs are redrawn by a frame loop that runs only while some knob is targeted (and the tab is visible).
-  const modKnoepfe = [];        // [{ nr, pfad, wert }]
-  const modSchleife = opt.modKnopf ? neueSchleife(() => {
+  // strand 6 task 2.2: `opt.modKnopf(nr)` returns the modulated position 0..1 of a parameter, null while the modulator is silent, undefined when none targets it.
+  // Knob arcs (fp-mod), fader markers (fp-mod-marke) and the second curve of the drawn displays (fp-kurve-mod) come from one frame loop. It runs only while some
+  // parameter is targeted (and the tab is visible), draws at most 30 pictures a second, only while the plate is shown, and only what changed.
+  const modKnoepfe = [];        // [{ nr, pfad, d }]
+  const modMarken = [];         // [{ nr, marke, m }]: the faders
+  const modBilder = [];         // [{ nrs, zeichne(werte | null), stand }]: the drawn displays (panel_bauer.js)
+  const MOD_BILD_MS = 1000 / 30 - 1;   // -1: two frames of a 60 Hz screen are a picture
+  let modGezeichnet = -Infinity, platte = null;
+  const modZiele = () => Object.keys(k).some((n) => opt.modKnopf(n) !== undefined);
+  const modSchritt = (t) => {
+    if (t - modGezeichnet < MOD_BILD_MS) return true;
+    const live = {};
     let ziele = false;
-    for (const m of modKnoepfe) {
-      const mk = opt.modKnopf(m.nr);
-      if (mk === undefined) { m.pfad.setAttribute('d', ''); continue; }
+    for (const n of Object.keys(k)) {
+      const v = opt.modKnopf(n);
+      if (v === undefined) continue;
       ziele = true;
-      if (mk === null) { m.pfad.setAttribute('d', ''); continue; }
-      const [a0, a1] = markenWinkel(k[m.nr], mk);
-      m.pfad.setAttribute('d', bogenPfad(32, 32, 29, a0, a1));
+      if (v !== null) live[n] = klemme01(v);
+    }
+    if (ziele && platte?.offsetParent === null) return true;   // not shown: nothing is drawn (the last pass without a target always clears)
+    modGezeichnet = t;
+    for (const m of modKnoepfe) {
+      const d = live[m.nr] === undefined ? '' : bogenPfad(32, 32, 29, ...markenWinkel(k[m.nr], live[m.nr]));
+      if (d !== m.d) { m.d = d; m.pfad.setAttribute('d', d); }
+    }
+    for (const m of modMarken) {
+      const w = live[m.nr] === undefined ? '' : live[m.nr].toFixed(3);
+      if (w === m.m) continue;
+      m.m = w; m.marke.hidden = w === '';
+      if (w !== '') m.marke.style.setProperty('--m', w);
+    }
+    const werte = { ...k, ...live };
+    for (const b of modBilder) {
+      const stand = b.nrs.some((n) => live[n] !== undefined) ? b.nrs.map((n) => werte[n]?.toFixed(3)).join() : '';
+      if (stand === b.stand) continue;
+      b.stand = stand;
+      b.zeichne(stand === '' ? null : werte);
     }
     return ziele;
-  }, { rahmen: opt.rahmen, abbrechen: opt.rahmenAbbrechen, sichtbar: opt.sichtbar, jetzt: opt.jetzt }) : null;
+  };
+  const modSchleife = opt.modKnopf ? neueSchleife(modSchritt, { rahmen: opt.rahmen, abbrechen: opt.rahmenAbbrechen, sichtbar: opt.sichtbar, jetzt: opt.jetzt }) : null;
   const zeige = () => {
-    if (modSchleife && modKnoepfe.some((m) => opt.modKnopf(m.nr) !== undefined)) modSchleife.an();
+    if (modSchleife && modZiele()) modSchleife.an();
     for (const f of zeiger) f();
     zeigeWirkung();
     for (const z of sperrZellen) { const an = z.nrs.some(gesperrtP); z.zelle.classList.toggle('fp-gesperrt', an); z.zelle.setAttribute('aria-disabled', String(an)); }
@@ -257,7 +283,7 @@ export function baueFrontplatte(host, opt) {
   const hostBewegt = (e) => { if (ruhend.has(e.pointerId)) ruhend.set(e.pointerId, jetzt()); };   // a finger that still moves is alive
   const hostHoch = (e) => { ruhend.delete(e.pointerId); };   // up, cancel, lost capture
   const alleVergessen = () => { ruhend.clear(); };            // tab hidden, window blurred: the ends of these touches may never arrive
-  const fensterAus = () => { if (d.hidden) ruhend.clear(); };
+  const fensterAus = () => { if (d.hidden) ruhend.clear(); else if (modSchleife && modZiele()) modSchleife.an(); };   // the loop stopped with the hidden tab
   const fenster = d.defaultView ?? d;
   host.addEventListener?.('pointerdown', hostRunter);
   host.addEventListener?.('pointermove', hostBewegt);
@@ -407,9 +433,10 @@ export function baueFrontplatte(host, opt) {
   const K_B = 160, K_H = 56, K_RAND = 3;   // viewBox of a drawing and the padding around its curve
   const pfadVon = (p) => p.map(([x, y], i) => `${i ? 'L' : 'M'}${(x + K_RAND).toFixed(1)} ${(y + K_RAND).toFixed(1)}`).join('');
   /** Real value of a display input: a number is a fixed stage; a control id is read like its knob readout (device parameter table, else the graph's range). */
-  const echterWert = (ref, rolle) => {
+  const nrVon = (ref) => { const q = alle.find((x) => x.id === ref); return q ? parameterVon(q)[0] : undefined; };
+  const echterWert = (ref, rolle, werte = k) => {
     if (typeof ref === 'number') return ref;
-    const q = alle.find((x) => x.id === ref), nr = q ? parameterVon(q)[0] : undefined, kk = nr === undefined ? 0.5 : k[nr];
+    const q = alle.find((x) => x.id === ref), nr = nrVon(ref), kk = nr === undefined ? 0.5 : werte[nr];
     const b = bereichVon(regler, nr);
     let w;
     if (parameter?.[nr]) w = anzeigeWert(parameter[nr], kk);
@@ -431,6 +458,13 @@ export function baueFrontplatte(host, opt) {
     zelle.append(svg);
     return { svg, linie, flaeche };
   };
+  // The second curve of a display, over the set one: `refs` = the control ids it is drawn from, pfad(werte) = the path data for those positions.
+  const modKurve = (svg, refs, pfad) => {
+    if (!modSchleife) return;
+    const linie = el('path', 'fp-kurve-mod', undefined, true);
+    svg.append(linie);
+    modBilder.push({ nrs: refs.map(nrVon).filter((n) => n !== undefined), stand: '', zeichne: (w) => linie.setAttribute('d', w ? pfad(w) : '') });
+  };
   const aufraeumen = [];       // what zerstoere() lets go of (a running wheel gesture of the patch field)
   const alleSeiteId = (panel.pages ?? []).find((p) => p.all === true && opt.breit)?.id ?? null;   // the page that shows every section (only in a wide host)
   let seite;                   // the page in front (id)
@@ -438,13 +472,13 @@ export function baueFrontplatte(host, opt) {
   let matrixKabel = null;      // set by the matrix control: (aufbau) => void, called once the plate stands; kabelSeite() follows the page
   let kabelSeite = () => {};
   const bauer = bauerBauen({   // the control builders live in panel_bauer.js; what they assign here goes through the setters
-    d, opt, host, regler, adapter, parameter, k, alle, zeiger, el, jetzt, lernAn, modKnoepfe, modSchleife, zeige, gesperrtP, setze, fertig, halte, besetzt, fein, fremder, tippErkennung, ziehbar, beschrifte, glyphe, aria, lernHaken, skala, K_B, K_H, K_RAND, pfadVon, echterWert, kurve, aufraeumen, alleSeiteId, zellenVonId, titelVon, namenVon, parameterVon, SKALA_STRICHE, bogenPfad, KNOB_START, KNOB_BOGEN, knobWinkel, punkt, wertText, vorgabeK, schalterAn, STEHEN_MS, REGLER_FEIN, TIPP_PX, vorgabeXY, tastenSchritt, HEBEL_GRENZEN, hebelWeg, hebelBereich, WIE_BEI_REGLERN, feldZone, STIFT_N, stiftWert, stiftSatz, stiftGroesse, STIFT_ZIEH_PX, stiftRunde, STIFT_KLICK, STIFT_RAD, RAD_MS, KABEL_FARBEN,
+    d, opt, host, regler, adapter, parameter, k, alle, zeiger, el, jetzt, lernAn, modKnoepfe, modMarken, modKurve, modSchleife, zeige, gesperrtP, setze, fertig, halte, besetzt, fein, fremder, tippErkennung, ziehbar, beschrifte, glyphe, aria, lernHaken, skala, K_B, K_H, K_RAND, pfadVon, echterWert, kurve, aufraeumen, alleSeiteId, zellenVonId, titelVon, namenVon, parameterVon, SKALA_STRICHE, bogenPfad, KNOB_START, KNOB_BOGEN, knobWinkel, punkt, wertText, vorgabeK, schalterAn, STEHEN_MS, REGLER_FEIN, TIPP_PX, vorgabeXY, tastenSchritt, HEBEL_GRENZEN, hebelWeg, hebelBereich, WIE_BEI_REGLERN, feldZone, STIFT_N, stiftWert, stiftSatz, stiftGroesse, STIFT_ZIEH_PX, stiftRunde, STIFT_KLICK, STIFT_RAD, RAD_MS, KABEL_FARBEN,
     seite: () => seite, setzeMatrixKabel: (f) => { matrixKabel = f; }, setzeKabelSeite: (f) => { kabelSeite = f; }, kabelSeite: () => kabelSeite(),
     kabelSchluessel: `cdj.panel.kabel.${panel.geraet?.graph ?? panel.title ?? ''}`,   // localStorage key of the CABLES toggle, one per device
   });
 
   host.replaceChildren();
-  const platte = el('div', 'frontplatte');
+  platte = el('div', 'frontplatte');
   if (AKZENTE.includes(panel.akzent)) platte.dataset.akzent = panel.akzent;   // whitelist: the colour comes from panel.css tokens, never from the file
   const kopf = el('div', 'fp-kopf');
   kopf.append(el('b', 'fp-titel', panel.title ?? panel.geraet?.graph ?? ''));

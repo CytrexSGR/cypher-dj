@@ -1,6 +1,9 @@
 // Scheibe 11, Task 4: Regler-Tabelle gegen INTERFACES §1.5 und Standard-Kurven gegen §7.2.
 #include <cstdio>
 #include <cstring>
+#include <iterator>
+#include <string>
+#include <vector>
 
 #include "check.h"
 #include "cypherdj/signalbox/controls.h"
@@ -8,6 +11,7 @@
 #include "cypherdj/signalbox/types.h"
 #include "cypherdj/signalbox/insert_zahlen.h"
 #include "cypherdj/signalbox/tool_controls.h"
+#include "cypherdj/pult_table.h"
 
 using namespace cypherdj::stellwerk;
 namespace iz = cypherdj::insert_zahlen;
@@ -20,7 +24,7 @@ constexpr int GRUPPEN_CUE_ZEILEN = GRP_REGLER_GRUPPEN_ALLE;   // live modules ta
 constexpr int SPUR_BK_ZEILEN = SPUR_BK_SLOTS_VORN * SPUR_BK_KNOEPFE;   // production plan task 8: spur/<slot>/bk/<k> at the very end (behind master/bk/*), 16 x 64 (slots 17..32 are appended at the very end of the table, SPUR_BK_HINTEN)
 // groove machines K5: spur/17..32/bk/1..64, 16 x 64, the very last block (behind maschine/4/fill)
 constexpr int CLOCK_ZEILEN = 1;   // Link and clock task 6: the row `clock`, the very last row of the table (behind spur/32/bk/64)
-constexpr int FARBE_KANAL_ZEILEN = 8;   // colour type per channel: <k>/color/art for the four containers and the four buses, behind clock
+constexpr int FARBE_KANAL_ZEILEN = cdj::PULT_PLACES + cdj::PULT_BUSSE;   // colour type per channel: <k>/color/art for every place strip and the four buses, behind clock
 constexpr int FARBE_SPUR_ZEILEN = 128;   // colour type per arrangement track: spur/1..128/color/art, the very last rows
 constexpr int FARBE_ZEILEN = FARBE_KANAL_ZEILEN + FARBE_SPUR_ZEILEN;
 constexpr int PLUGI_ZEILEN = REGLER_PLUGI_HOSTS * REGLER_PLUG_KNOEPFE;   // ADR 052: plugi/<s>/k<m>, 2 instrument hosts x 16 knobs, the very last block (behind spur/128/color/art)
@@ -42,7 +46,18 @@ constexpr int SPUR_ZEILEN_HINTEN = SPUR_ZEILEN_K7 + SPUR_FX_ZEILEN + SPUR_ZEILEN
 // The insert block (ins/komp/1/an up to the last ins/bild row) is laid out from docs/interfaces/insert_module.json:
 // iz::<KIND>_START is the offset of a kind inside the block, iz::ZEILEN_GESAMT its size (insert_zahlen.h, generated).
 // The tests below only pin where the block starts (VOR_INS) and the layout inside one instance.
-constexpr int VOR_INS = 810;   // rows in front of ins/komp/1/an: the tool block (a pin: it moves only when a row is added in front of the inserts)
+// The absolute pins below were recorded with four containers. Every further place strip adds its rows at fixed spots:
+// 24 strip rows in front of the arrangement tracks, 8 bk/1..8 behind them, 16 mix tool rows, 56 bk/9..64 behind the inserts, 1 color/art behind clock.
+constexpr int PLAETZE_BEIM_PIN = 4, MASCHINEN_BEIM_PIN = 4;   // what the console had when the pins were recorded: frozen
+constexpr int RET_MIT_GRAPH = 2;                 // fx/3 and fx/4 carry graph knobs like a place strip
+constexpr int MEHR = cdj::PULT_PLACES - PLAETZE_BEIM_PIN;
+constexpr int VORN = 24 * MEHR;                  // shift of the rows behind the strip rows
+constexpr int VORN_BK = VORN + 8 * MEHR;         // shift behind the bk/1..8 rows
+constexpr int VORN_WERKZEUG = VORN_BK + 16 * MEHR;   // shift behind the mix tool block
+constexpr int BK_BREIT = (cdj::PULT_PLACES + RET_MIT_GRAPH) * 56;      // bk/9..64 of every place strip, fx/3 and fx/4
+constexpr int BK_BIS_32 = (cdj::PULT_PLACES + RET_MIT_GRAPH) * 24;     // bk/9..32 of the same channels
+constexpr int BK_BREIT_MEHR = 56 * MEHR;
+constexpr int VOR_INS = 810 + VORN_WERKZEUG;   // rows in front of ins/komp/1/an: the tool block (a pin: it moves only when a row is added in front of the inserts)
 constexpr int NACH_INS = VOR_INS + iz::ZEILEN_GESAMT;   // index of the first row behind the insert block (deck/1/bk/9 since the container core)
 constexpr int MASTER_BK_ZEILEN = BK_REGLER_N;   // master insert graph: master/bk/1..64 at the very end (behind grp/<n>/cue)
 const ReglerTabelle& tab() {
@@ -69,15 +84,15 @@ FALL(zahl_der_regler_und_kanaele) {
   // 1.10 slice 4b T12: plus the eq rows (59 per instance, 1 instance) and the saett rows (4 per instance, 1 instance): 1378 + 63 = 1441.
   // The pool sizes are the measured ones (T11): a change of either is a decision with a new measurement, and this pin goes red first.
   // 2026-11-06: the eq pool has 2 instances (Andreas' decision of 2026-11-05, lane measured quiet): 59 more rows.
-  PRUEFE_GLEICH(tab().anzahl(), 357 + 4 * 8 + 204 + 2 * 8 + WERKZEUG_REGLER + iz::ZEILEN_GESAMT + 6 * 56 + GRUPPEN_NEU_ZEILEN + GRUPPEN_CUE_ZEILEN + MASTER_BK_ZEILEN + SPUR_BK_ZEILEN + SPUR_FILTER_ZEILEN + SPUR_EQ_ZEILEN + STROM_BK_ZEILEN + RETURNS_ACHT_ZEILEN + SPUR_ZEILEN_HINTEN);   // + the 48 rack rows (slice 4c), + the 3 ins/lim rows per limiter, + the 4 ins/host rows (plan 1.11), + the 5 ins/utility rows per instance (arr-fx)
+  PRUEFE_GLEICH(tab().anzahl(), 357 + 4 * 8 + VORN_BK + 204 + 2 * 8 + WERKZEUG_REGLER + iz::ZEILEN_GESAMT + BK_BREIT + GRUPPEN_NEU_ZEILEN + GRUPPEN_CUE_ZEILEN + MASTER_BK_ZEILEN + SPUR_BK_ZEILEN + SPUR_FILTER_ZEILEN + SPUR_EQ_ZEILEN + STROM_BK_ZEILEN + RETURNS_ACHT_ZEILEN + SPUR_ZEILEN_HINTEN);   // + the 48 rack rows (slice 4c), + the 3 ins/lim rows per limiter, + the 4 ins/host rows (plan 1.11), + the 5 ins/utility rows per instance (arr-fx)
   // 1.10 slice 4c T15: plus the 48 rack macro rows rack/<1..12>/m1..m4: 1500 + 48 = 1548.
   // Master limiter: plus the 3 rows ins/lim/1/{an,decke,abklingen}: 1548 + 3 = 1551.
   // Plan 1.11 T4: plus the 4 rows ins/host/1..4/an: 1551 + 4 = 1555.
   // arr-fx slice 1: plus the utility kind, 8 instances x 5 rows (an, breite, mono_unter, gain, balance), appended last: 1555 + 40 = 1595.
   // arr-fx slice 2: the pools grow to 8 EQs (+6 x 59), 4 saturators (+3 x 4) and 2 limiters (+3): 1595 + 354 + 12 + 3 = 1964; rack, lim, host and utility rows move up.
   // arr-bk slice 3: plus the bk kind, 8 instances x 9 rows (an, k1..k8), appended last: 1964 + 72 = 2036 (2608 since strand 1 slice 1, 8068 since slice 3) of the ceiling 4096.
-  PRUEFE_GLEICH(tab().anzahl(), 609 + 201 + iz::ZEILEN_GESAMT + 6 * 56 + GRUPPEN_NEU_ZEILEN + GRUPPEN_CUE_ZEILEN + MASTER_BK_ZEILEN + SPUR_BK_ZEILEN + SPUR_FILTER_ZEILEN + SPUR_EQ_ZEILEN + STROM_BK_ZEILEN + RETURNS_ACHT_ZEILEN + SPUR_ZEILEN_HINTEN);
-  PRUEFE_GLEICH(tab().anzahl(), NACH_INS + 336 + GRUPPEN_NEU_ZEILEN + GRUPPEN_CUE_ZEILEN + MASTER_BK_ZEILEN + SPUR_BK_ZEILEN + SPUR_FILTER_ZEILEN + SPUR_EQ_ZEILEN + STROM_BK_ZEILEN + RETURNS_ACHT_ZEILEN + SPUR_ZEILEN_HINTEN);   // nested groups task 1: + 64 rows of groups 9..16 at the end; 64-knob widening: 2564 + 8 x 32 (ins/bk/<n>/k33..k64) + 14 x 32 (<kanal>/bk/33..64 of 12 channels, fx/3, fx/4) of the ceiling 4096
+  PRUEFE_GLEICH(tab().anzahl(), 609 + 201 + VORN_WERKZEUG + iz::ZEILEN_GESAMT + BK_BREIT + GRUPPEN_NEU_ZEILEN + GRUPPEN_CUE_ZEILEN + MASTER_BK_ZEILEN + SPUR_BK_ZEILEN + SPUR_FILTER_ZEILEN + SPUR_EQ_ZEILEN + STROM_BK_ZEILEN + RETURNS_ACHT_ZEILEN + SPUR_ZEILEN_HINTEN);
+  PRUEFE_GLEICH(tab().anzahl(), NACH_INS + BK_BREIT + GRUPPEN_NEU_ZEILEN + GRUPPEN_CUE_ZEILEN + MASTER_BK_ZEILEN + SPUR_BK_ZEILEN + SPUR_FILTER_ZEILEN + SPUR_EQ_ZEILEN + STROM_BK_ZEILEN + RETURNS_ACHT_ZEILEN + SPUR_ZEILEN_HINTEN);   // nested groups task 1: + 64 rows of groups 9..16 at the end; 64-knob widening: 2564 + 8 x 32 (ins/bk/<n>/k33..k64) + 14 x 32 (<kanal>/bk/33..64 of 12 channels, fx/3, fx/4) of the ceiling 4096
   // the contract (INTERFACES 1.5) says indices 1258 to 1377: the table counts the 4 deck/<n>/transport rows, the dump of stellwerk_regler_liste does not (1374 lines)
   PRUEFE_GLEICH(tab().suche("ins/komp/1/an"), VOR_INS);
   PRUEFE_GLEICH(tab().suche("ins/komp/100/an"), VOR_INS + 99 * iz::KOMP_ZEILEN_JE);
@@ -190,16 +205,16 @@ FALL(zahl_der_regler_und_kanaele) {
   PRUEFE(tab().suche("ins/host/0/an") < 0);
   PRUEFE(tab().suche("ins/host/1/decke") < 0);   // one row per instance
   PRUEFE(tab().anzahl() < cypherdj::stellwerk::MAX_REGLER);
-  PRUEFE_GLEICH(tab().kanaele(), 10);
+  PRUEFE_GLEICH(tab().kanaele(), 10 + MEHR);
   PRUEFE_GLEICH(tab().kanal_suche("deck/1"), 0);
-  PRUEFE_GLEICH(tab().kanal_suche("bus/4"), 7);
-  PRUEFE_GLEICH(tab().kanal_suche("cue"), 9);
+  PRUEFE_GLEICH(tab().kanal_suche("bus/4"), 7 + MEHR);
+  PRUEFE_GLEICH(tab().kanal_suche("cue"), 9 + MEHR);
   PRUEFE_GLEICH(tab().kanal_suche("deck/5"), -1);
 }
 
 FALL(spur_regler_global_mit_vorgaben) {
   // D1 K1 (Spec 2.3, E3: 32 Slots): spur/1..32 je fader, pan, mute, solo an Kanal −1, keine neuen Kanäle, alle dürfen
-  PRUEFE_GLEICH(tab().kanaele(), 10);
+  PRUEFE_GLEICH(tab().kanaele(), 10 + MEHR);
   for (int n = 1; n <= SPUR_REGLER_SPUREN; n++) {
     char p[32];
     std::snprintf(p, sizeof p, "spur/%d/fader", n);
@@ -371,7 +386,7 @@ FALL(spur_nr_liest_mehrstellige_nummern) {
 
 FALL(gruppen_regler_und_pm_global_mit_vorgaben) {
   // 1.10 Slice 1: grp/1..8 je fader, pan, mute, solo an Kanal −1, alle dürfen, Werte und Rampen wie spur/*; pm/fader −200..+6, Vorgabe 0
-  PRUEFE_GLEICH(tab().kanaele(), 10);   // keine neuen Kanäle
+  PRUEFE_GLEICH(tab().kanaele(), 10 + MEHR);   // keine neuen Kanäle
   for (int n = 1; n <= GRP_REGLER_GRUPPEN; n++) {
     char p[32];
     std::snprintf(p, sizeof p, "grp/%d/fader", n);
@@ -393,10 +408,10 @@ FALL(gruppen_regler_und_pm_global_mit_vorgaben) {
 
 FALL(neue_regler_stehen_hinter_spur_32_ohne_index_verschiebung) {
   // spur/32/solo war der letzte Eintrag (index 323 since container core K9); die neuen Regler hängen dahinter, kein bestehender Index wandert
-  PRUEFE_GLEICH(tab().suche("spur/32/solo"), 323);
-  PRUEFE_GLEICH(tab().suche("grp/1/fader"), 324);
-  PRUEFE_GLEICH(tab().suche("grp/8/solo"), 355);
-  PRUEFE_GLEICH(tab().suche("pm/fader"), 356);
+  PRUEFE_GLEICH(tab().suche("spur/32/solo"), 323 + VORN);
+  PRUEFE_GLEICH(tab().suche("grp/1/fader"), 324 + VORN);
+  PRUEFE_GLEICH(tab().suche("grp/8/solo"), 355 + VORN);
+  PRUEFE_GLEICH(tab().suche("pm/fader"), 356 + VORN);
   PRUEFE_GLEICH(tab().suche("deck/1/fader"), 0);
 }
 
@@ -416,7 +431,7 @@ FALL(grp_nr_liest_nummern) {
 
 FALL(send_und_return_regler_global_mit_vorgaben) {
   // 1.10 Slice 3 (Spec 5.3): spur/<n>/send/<r> 32x4, grp/<n>/send/<r> 8x4, ret/<r>/{fader,pan,mute,solo} 4x4, ret/<r>/hall/* 4x7 = 204
-  PRUEFE_GLEICH(tab().kanaele(), 10);   // keine neuen Kanäle
+  PRUEFE_GLEICH(tab().kanaele(), 10 + MEHR);   // keine neuen Kanäle
   int gezaehlt = 0;
   for (int r = 1; r <= RET_REGLER_RETURNS_ALT; r++) {
     char p[40];
@@ -465,23 +480,23 @@ FALL(send_und_return_regler_global_mit_vorgaben) {
 
 FALL(send_und_return_regler_stehen_hinter_dem_bk_block_ohne_index_verschiebung) {
   // kein bestehender Index wandert: pm/fader 356, bk block 357..388, the 204 new rows from 389 (container core K9: 4 channels)
-  PRUEFE_GLEICH(tab().suche("pm/fader"), 356);
+  PRUEFE_GLEICH(tab().suche("pm/fader"), 356 + VORN);
   PRUEFE_GLEICH(tab().suche("deck/1/fader"), 0);
-  PRUEFE_GLEICH(tab().suche("pad/2/bk/8"), 388);
-  PRUEFE_GLEICH(tab().suche("spur/1/send/1"), 389);
+  PRUEFE_GLEICH(tab().suche("pad/2/bk/8"), 388 + VORN);
+  PRUEFE_GLEICH(tab().suche("spur/1/send/1"), 389 + VORN_BK);
   int kleinster = tab().anzahl();
   for (int r = 0; r < tab().anzahl(); r++) {
     const Rolle x = tab().def(r).rolle;
     if (x >= Rolle::snd_spur) kleinster = r < kleinster ? r : kleinster;
   }
-  PRUEFE_GLEICH(kleinster, 389);
+  PRUEFE_GLEICH(kleinster, 389 + VORN_BK);
   // S14: the 16 send-return knobs fx/3|4/bk/<n> are the tail (593..608) and have the role bk_regler (before snd_spur), so the
   // 204 controls of slice 3 are still exactly the roles from snd_spur on
   int ab_snd = 0;
   for (int r = 0; r < tab().anzahl(); r++)
     if (tab().def(r).rolle >= Rolle::snd_spur && tab().def(r).rolle <= Rolle::ret_hall_fahne) ab_snd++;
   PRUEFE_GLEICH(ab_snd, 204 + RET_REGLER_RETURNS_ALT * GRP_REGLER_GRUPPEN_NEU + RETURNS_ACHT_ZEILEN + (SPUR_REGLER_SPUREN - SPUR_REGLER_SPUREN_ALT) * RET_REGLER_RETURNS);   // nested groups task 1: + the sends of groups 9..16 (32), appended at the table end
-  PRUEFE_GLEICH(tab().suche("fx/4/bk/8") - 593 + 1, 16);   // A1b: the tail of the old table is fx/4/bk/8 (608), the mix-tool block follows
+  PRUEFE_GLEICH(tab().suche("fx/4/bk/8") - (593 + VORN_BK) + 1, 16);   // A1b: the tail of the old table is fx/4/bk/8 (608), the mix-tool block follows
 }
 
 FALL(ret_nr_und_send_nr_lesen_nummern) {
@@ -509,7 +524,6 @@ FALL(ret_nr_und_send_nr_lesen_nummern) {
 // 1.15 A1b: the 201 mix-tool rows (container core K9: 4 containers). The expectation below is written out here, NOT read from tool_controls.h (a test that
 // derives its expectation from the table under test cannot see a wrong table). Source: docs/architecture/INTERFACES.md section 1.5.
 namespace {
-const char* const Q4[] = {"deck/1", "deck/2", "pad/1", "pad/2"};   // the four containers (container core K9)
 const char* const B4[] = {"bus/1", "bus/2", "bus/3", "bus/4"};
 enum Art { NUR_QUELLEN, QUELLEN_UND_BUSSE, NUR_BUSSE, GLOBAL };
 struct Z {
@@ -528,7 +542,7 @@ const Z ZEILEN[] = {
     {"gate/attack", 0.1f, 500, 1, false, false, NUR_QUELLEN},
     {"gate/hold", 0, 2000, 20, false, false, NUR_QUELLEN},
     {"gate/release", 1, 5000, 100, false, false, NUR_QUELLEN},
-    {"gate/sc", 0, 4, 0, true, false, NUR_QUELLEN},
+    {"gate/sc", 0, (float)cdj::PULT_PLACES, 0, true, false, NUR_QUELLEN},
     {"util/balance", -1, 1, 0, false, false, QUELLEN_UND_BUSSE},
     {"util/breite", 0, 200, 100, false, false, QUELLEN_UND_BUSSE},
     {"util/bassmono", 0, 500, 0, false, false, QUELLEN_UND_BUSSE},
@@ -563,7 +577,7 @@ const Z ZEILEN[] = {
     {"lim/an", 0, 1, 0, true, true, NUR_BUSSE},
     {"lim/decke", -60, 0, -0.3f, false, false, NUR_BUSSE},
     {"lim/abklingen", 1, 2000, 80, false, false, NUR_BUSSE},
-    {"spektrum/kanal", 0, 9, 0, true, false, GLOBAL},
+    {"spektrum/kanal", 0, (float)(cdj::PULT_PLACES + cdj::PULT_BUSSE + 1), 0, true, false, GLOBAL},
 };
 
 // calls f(path, row) for every one of the 201 expected paths
@@ -576,7 +590,7 @@ void je_erwarteter_pfad(F f) {
       continue;
     }
     if (z.art != NUR_BUSSE)
-      for (const char* k : Q4) { std::snprintf(p, sizeof p, "%s/%s", k, z.suffix); f(p, z); }
+      for (const char* k : cdj::PULT_CONTAINER_PFAD) { std::snprintf(p, sizeof p, "%s/%s", k, z.suffix); f(p, z); }
     if (z.art != NUR_QUELLEN)
       for (const char* k : B4) { std::snprintf(p, sizeof p, "%s/%s", k, z.suffix); f(p, z); }
   }
@@ -594,24 +608,24 @@ FALL(werkzeug_zeilen_201_und_ihre_zaehlung) {
     else if (!std::strncmp(z.suffix, "lim/", 4)) lim++;
     else spektrum++;
   });
-  PRUEFE_GLEICH(gate, 36);
-  PRUEFE_GLEICH(util, 56);
+  PRUEFE_GLEICH(gate, 9 * cdj::PULT_PLACES);
+  PRUEFE_GLEICH(util, 7 * (cdj::PULT_PLACES + cdj::PULT_BUSSE));
   PRUEFE_GLEICH(mb, 96);
   PRUEFE_GLEICH(lim, 12);
   PRUEFE_GLEICH(spektrum, 1);
-  PRUEFE_GLEICH(gesamt, 201);
-  PRUEFE_GLEICH(WERKZEUG_REGLER, 201);
-  PRUEFE_GLEICH(tab().anzahl(), NACH_INS + 6 * 56 + GRUPPEN_NEU_ZEILEN + GRUPPEN_CUE_ZEILEN + MASTER_BK_ZEILEN + SPUR_BK_ZEILEN + SPUR_FILTER_ZEILEN + SPUR_EQ_ZEILEN + STROM_BK_ZEILEN + RETURNS_ACHT_ZEILEN + SPUR_ZEILEN_HINTEN);   // arr-bk: + 8 x 9 bk rows;   // 1.10 slice 4a/4b/4c + limiter + arr-fx: the 706 insert rows (120 komp, 8 x 59 eq, 4 x 4 saett, 48 rack, 2 x 3 lim, 4 host, 8 x 5 utility) follow the tool block
+  PRUEFE_GLEICH(gesamt, 201 + 16 * MEHR);
+  PRUEFE_GLEICH(WERKZEUG_REGLER, 201 + 16 * MEHR);
+  PRUEFE_GLEICH(tab().anzahl(), NACH_INS + BK_BREIT + GRUPPEN_NEU_ZEILEN + GRUPPEN_CUE_ZEILEN + MASTER_BK_ZEILEN + SPUR_BK_ZEILEN + SPUR_FILTER_ZEILEN + SPUR_EQ_ZEILEN + STROM_BK_ZEILEN + RETURNS_ACHT_ZEILEN + SPUR_ZEILEN_HINTEN);   // arr-bk: + 8 x 9 bk rows;   // 1.10 slice 4a/4b/4c + limiter + arr-fx: the 706 insert rows (120 komp, 8 x 59 eq, 4 x 4 saett, 48 rack, 2 x 3 lim, 4 host, 8 x 5 utility) follow the tool block
   // and the table holds no other row of this kind: the count by role is 201 as well
   int rollen = 0;
   for (int r = 0; r < tab().anzahl(); r++)
     rollen += tab().def(r).rolle == Rolle::werkzeug || tab().def(r).rolle == Rolle::spektrum_kanal;
-  PRUEFE_GLEICH(rollen, 201);
+  PRUEFE_GLEICH(rollen, 201 + 16 * MEHR);
 }
 
 FALL(werkzeug_zeilen_hinter_dem_bk_block_zusammenhaengend) {
   const int ende_alt = tab().suche("fx/4/bk/8");
-  PRUEFE_GLEICH(ende_alt, 608);
+  PRUEFE_GLEICH(ende_alt, 608 + VORN_BK);
   PRUEFE(tab().suche("deck/1/gate/an") > ende_alt);
   int kleinster = tab().anzahl(), groesster = -1, n = 0;
   for (int r = 0; r < tab().anzahl(); r++) {
@@ -622,13 +636,13 @@ FALL(werkzeug_zeilen_hinter_dem_bk_block_zusammenhaengend) {
     n++;
   }
   PRUEFE_GLEICH(kleinster, ende_alt + 1);   // no row of the block has an index below 609
-  PRUEFE_GLEICH(kleinster, 609);
+  PRUEFE_GLEICH(kleinster, 609 + VORN_BK);
   PRUEFE_GLEICH(groesster - kleinster + 1, n);   // contiguous
-  PRUEFE_GLEICH(groesster, 809);
+  PRUEFE_GLEICH(groesster, 809 + VORN_WERKZEUG);
   // every old pin survives
-  PRUEFE_GLEICH(tab().suche("pm/fader"), 356);
-  PRUEFE_GLEICH(tab().suche("pad/2/bk/8"), 388);
-  PRUEFE_GLEICH(tab().suche("spur/1/send/1"), 389);
+  PRUEFE_GLEICH(tab().suche("pm/fader"), 356 + VORN);
+  PRUEFE_GLEICH(tab().suche("pad/2/bk/8"), 388 + VORN);
+  PRUEFE_GLEICH(tab().suche("spur/1/send/1"), 389 + VORN_BK);
   PRUEFE_GLEICH(tab().suche("deck/1/fader"), 0);
   // the new roles are appended after the last old one: no role number moves
   PRUEFE(Rolle::werkzeug > Rolle::ret_hall_fahne && Rolle::spektrum_kanal > Rolle::werkzeug);
@@ -675,7 +689,8 @@ FALL(werkzeug_negativkontrollen) {
 FALL(bk_regler_nur_fuer_kanaele_mit_graph) {
   // S5r K2: <kanal>/bk/<1..64> gibt es genau für Kanäle, auf denen der Kern einen Baukasten-Graphen annimmt: deck/1..4
   // Container core K9: the four containers deck/1, deck/2, pad/1, pad/2 and the master insert graph. Not bus/*, cue.
-  const char* mit[] = {"deck/1", "deck/2", "pad/1", "pad/2", "master"};   // master: the master insert graph (master/bk/1..64)
+  std::vector<const char*> mit(std::begin(cdj::PULT_CONTAINER_PFAD), std::end(cdj::PULT_CONTAINER_PFAD));
+  mit.push_back("master");   // master: the master insert graph (master/bk/1..64)
   for (int k = 0; k < tab().kanaele(); k++) {
     bool soll = false;
     for (const char* m : mit) soll = soll || !std::strcmp(m, tab().kanal_name(k));
@@ -703,14 +718,14 @@ FALL(bk_regler_nur_fuer_kanaele_mit_graph) {
   // D3: alle hinter pm/fader, kein bestehender Index wandert
   for (int r = 0; r < tab().anzahl(); r++)
     if (tab().def(r).rolle == Rolle::bk_regler) PRUEFE(r > tab().suche("pm/fader"));
-  PRUEFE_GLEICH(tab().suche("pm/fader"), 356);
+  PRUEFE_GLEICH(tab().suche("pm/fader"), 356 + VORN);
   PRUEFE_GLEICH(tab().suche("deck/1/fader"), 0);
 }
 
 FALL(fx_send_bk_regler_global_hinter_dem_ret_block) {
   // S14: eight graph knobs per send return fx/3, fx/4, global (channel -1) like fx/<n>/rueckweg, appended behind the ret block
   const ReglerDef& ref = d("deck/1/bk/1");
-  int index = 593;
+  int index = 593 + VORN_BK;
   for (const char* fx : {"fx/3", "fx/4"}) {
     for (int nr = 1; nr <= 8; nr++) {
       char p[40];
@@ -725,7 +740,7 @@ FALL(fx_send_bk_regler_global_hinter_dem_ret_block) {
       PRUEFE(x.kurve.typ == KurvenTyp::linear);
     }
   }
-  PRUEFE_GLEICH(index, 609);
+  PRUEFE_GLEICH(index, 609 + VORN_BK);
   // negative controls: other send buses and the channel namespace stay free, the n form is checked
   for (const char* p : {"fx/1/bk/1", "fx/2/bk/1", "fx/5/bk/1", "fx/3/bk/0", "fx/3/bk/65", "fx/3/bk/01", "fx/3/bk/100", "fx/3/bk", "fx/4/bk/65", "fx/0/bk/1"})
     PRUEFE_GLEICH(tab().suche(p), -1);
@@ -758,8 +773,8 @@ FALL(container_zeilen_wie_vorher) {
   PRUEFE_GLEICH(tab().suche("deck/3/fader"), -1);
   PRUEFE_GLEICH(tab().suche("deck/4/pfl"), -1);
   // strand 1 slice 3b: + 9876 rows of the 160 + 160 pools (5460 for 96 + 96 in slice 3); 16 bk slots x 64 knobs (was 8: 4576)
-  PRUEFE_GLEICH(tab().anzahl(), NACH_INS + 3052 + SPUR_FX_ZEILEN + SPUR_ZEILEN_NEU + PLUG_ZEILEN + STROM_KOMP_ZEILEN + MASCHINE_ZEILEN + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));
-  PRUEFE_GLEICH(std::strcmp(tab().def(609 + 200).pfad, "spektrum/kanal"), 0);
+  PRUEFE_GLEICH(tab().anzahl(), NACH_INS + 3052 + BK_BREIT_MEHR + SPUR_FX_ZEILEN + SPUR_ZEILEN_NEU + PLUG_ZEILEN + STROM_KOMP_ZEILEN + MASCHINE_ZEILEN + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));
+  PRUEFE_GLEICH(std::strcmp(tab().def(609 + VORN_BK + WERKZEUG_REGLER - 1).pfad, "spektrum/kanal"), 0);
   PRUEFE_GLEICH(std::strcmp(tab().def(VOR_INS).pfad, "ins/komp/1/an"), 0);   // the insert block starts right behind the tool block
   PRUEFE_GLEICH(std::strcmp(tab().def(VOR_INS + iz::KOMP_ZEILEN - 1).pfad, "ins/komp/160/auto"), 0);
 }
@@ -769,28 +784,28 @@ FALL(container_zeilen_wie_vorher) {
 // the send returns), the rows 9..32 moved by 256 (2228 -> 2484) because the insert block before them grew to 65 rows per stage; the restart state is keyed by path, so nothing reads them by index; two-digit numbers are their own rows and never alias bk/1..bk/8.
 FALL(bk_regler_9_bis_64_haengen_am_tabellenende) {
   const int n = tab().anzahl();
-  PRUEFE_GLEICH(n, NACH_INS + 336 + GRUPPEN_NEU_ZEILEN + GRUPPEN_CUE_ZEILEN + MASTER_BK_ZEILEN + SPUR_BK_ZEILEN + SPUR_FILTER_ZEILEN + SPUR_EQ_ZEILEN + STROM_BK_ZEILEN + RETURNS_ACHT_ZEILEN + SPUR_ZEILEN_HINTEN);
+  PRUEFE_GLEICH(n, NACH_INS + BK_BREIT + GRUPPEN_NEU_ZEILEN + GRUPPEN_CUE_ZEILEN + MASTER_BK_ZEILEN + SPUR_BK_ZEILEN + SPUR_FILTER_ZEILEN + SPUR_EQ_ZEILEN + STROM_BK_ZEILEN + RETURNS_ACHT_ZEILEN + SPUR_ZEILEN_HINTEN);
   PRUEFE(n < cypherdj::stellwerk::MAX_REGLER);
   PRUEFE_GLEICH(cypherdj::stellwerk::BK_REGLER_N, 64);
   // strand 1 slice 3b: the ceiling is 24576 (16384 since task 3.1) and the pools 160 + 160 take 9876 more rows than in slice 1: reserve 8944 (5168 in slice
   // 3); live override for all 16 bk slots: 1024 spur/<slot>/bk/<k> rows (512 with 8 slots: 4576; 3924 of 4096 before the table moved to 8192), 428 with 32
   // knobs; production plan task 8: 256 rows, 684 before ("Regler 3412 von 4096, Reserve 684"); "Regler 3412 von 4096, Reserve 684" (master insert graph: 64
   // master/bk rows; 748 and 3348 before) (live modules task 6: 16 grp/<n>/cue rows; 764 before, 3268 and 828 before nested groups task 1)
-  PRUEFE_GLEICH(cypherdj::stellwerk::MAX_REGLER - n, 26624 - NACH_INS - 3052 - SPUR_FX_ZEILEN - SPUR_ZEILEN_NEU - PLUG_ZEILEN - STROM_KOMP_ZEILEN - MASCHINE_ZEILEN - SPUR_BK_HINTEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));   // live stream compressor: reserve 810 (938 before)
+  PRUEFE_GLEICH(cypherdj::stellwerk::MAX_REGLER - n, 26624 - NACH_INS - 3052 - BK_BREIT_MEHR - SPUR_FX_ZEILEN - SPUR_ZEILEN_NEU - PLUG_ZEILEN - STROM_KOMP_ZEILEN - MASCHINE_ZEILEN - SPUR_BK_HINTEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));   // live stream compressor: reserve 810 (938 before)
   // rows 9..32: 4 channels x 24 knobs, then fx/3 and fx/4 x 24, at 2036..2179
   PRUEFE_GLEICH(tab().suche("deck/1/bk/9"), NACH_INS);
   PRUEFE_GLEICH(tab().suche("deck/1/bk/32"), NACH_INS + 23);
   PRUEFE_GLEICH(tab().suche("deck/2/bk/9"), NACH_INS + 24);
   PRUEFE_GLEICH(tab().suche("pad/2/bk/32"), NACH_INS + 4 * 24 - 1);
-  PRUEFE_GLEICH(tab().suche("fx/3/bk/9"), NACH_INS + 4 * 24);
-  PRUEFE_GLEICH(tab().suche("fx/4/bk/32"), NACH_INS + 143);
+  PRUEFE_GLEICH(tab().suche("fx/3/bk/9"), NACH_INS + cdj::PULT_PLACES * 24);
+  PRUEFE_GLEICH(tab().suche("fx/4/bk/32"), NACH_INS + BK_BIS_32 - 1);
   // rows 33..64: the same order, behind them: 4 channels x 32 knobs, then fx/3 and fx/4 x 32
-  PRUEFE_GLEICH(tab().suche("deck/1/bk/33"), NACH_INS + 144);
-  PRUEFE_GLEICH(tab().suche("deck/1/bk/64"), NACH_INS + 144 + 31);
-  PRUEFE_GLEICH(tab().suche("deck/2/bk/33"), NACH_INS + 144 + 32);
-  PRUEFE_GLEICH(tab().suche("pad/2/bk/64"), NACH_INS + 336 - 2 * 32 - 1);
-  PRUEFE_GLEICH(tab().suche("fx/3/bk/33"), NACH_INS + 336 - 2 * 32);
-  PRUEFE_GLEICH(tab().suche("fx/4/bk/64"), NACH_INS + 336 - 1);
+  PRUEFE_GLEICH(tab().suche("deck/1/bk/33"), NACH_INS + BK_BIS_32);
+  PRUEFE_GLEICH(tab().suche("deck/1/bk/64"), NACH_INS + BK_BIS_32 + 31);
+  PRUEFE_GLEICH(tab().suche("deck/2/bk/33"), NACH_INS + BK_BIS_32 + 32);
+  PRUEFE_GLEICH(tab().suche("pad/2/bk/64"), NACH_INS + BK_BIS_32 + 4 * 32 - 1);
+  PRUEFE_GLEICH(tab().suche("fx/3/bk/33"), NACH_INS + BK_BREIT - 2 * 32);
+  PRUEFE_GLEICH(tab().suche("fx/4/bk/64"), NACH_INS + BK_BREIT - 1);
   // master insert graph: master/bk/1..64 are the very last rows (behind grp/16/cue), global, everybody may (not nur_hand)
   PRUEFE_GLEICH(tab().suche("master/bk/1"), tab().anzahl() - STROM_BK_ZEILEN - RETURNS_ACHT_ZEILEN - SPUR_ZEILEN_HINTEN - 64 - SPUR_BK_ZEILEN - SPUR_FILTER_ZEILEN - SPUR_EQ_ZEILEN);   // production plan task 8: the 1024 spur/<slot>/bk/<k> rows follow them
   PRUEFE_GLEICH(tab().suche("master/bk/64"), tab().anzahl() - STROM_BK_ZEILEN - RETURNS_ACHT_ZEILEN - SPUR_ZEILEN_HINTEN - 1 - SPUR_BK_ZEILEN - SPUR_FILTER_ZEILEN - SPUR_EQ_ZEILEN);
@@ -809,10 +824,10 @@ FALL(bk_regler_9_bis_64_haengen_am_tabellenende) {
     PRUEFE(x.schalt_samples == 0 && !x.nur_hand && !x.db && !x.keine_rampe && !x.ganzzahlig && !x.transport);
   }
   // the old rows did not move
-  PRUEFE_GLEICH(tab().suche("deck/1/bk/1"), 357);
-  PRUEFE_GLEICH(tab().suche("pad/2/bk/8"), 388);
-  PRUEFE_GLEICH(tab().suche("fx/3/bk/1"), 593);
-  PRUEFE_GLEICH(tab().suche("fx/4/bk/8"), 608);
+  PRUEFE_GLEICH(tab().suche("deck/1/bk/1"), 357 + VORN);
+  PRUEFE_GLEICH(tab().suche("pad/2/bk/8"), 388 + VORN);
+  PRUEFE_GLEICH(tab().suche("fx/3/bk/1"), 593 + VORN_BK);
+  PRUEFE_GLEICH(tab().suche("fx/4/bk/8"), 608 + VORN_BK);
   // the insert rows come first, the new rows behind them
   PRUEFE(tab().suche("ins/bk/8/k64") >= 0 && tab().suche("ins/bk/8/k64") < tab().suche("deck/1/bk/9"));
   // definition of a two-digit row: role bk_regler, 0..1, default 0.5, ramp 0, linear, channel set like bk/1
@@ -827,10 +842,10 @@ FALL(bk_regler_9_bis_64_haengen_am_tabellenende) {
   PRUEFE_GLEICH(d("pad/1/bk/50").kanal, tab().kanal_suche("pad/1"));
   PRUEFE_GLEICH(d("fx/3/bk/10").kanal, -1);
   PRUEFE_GLEICH(d("fx/4/bk/64").kanal, -1);
-  // 7 x 64 rows of the role in all (4 channels, fx/3, fx/4, master)
+  // 64 rows of the role for every place strip, fx/3, fx/4 and master
   int bk = 0;
   for (int r = 0; r < n; r++) bk += tab().def(r).rolle == Rolle::bk_regler;
-  PRUEFE_GLEICH(bk, 7 * 64);
+  PRUEFE_GLEICH(bk, (cdj::PULT_PLACES + RET_MIT_GRAPH + 1) * 64);
   // the channel set is unchanged: deck/3, deck/4, bus/1 have no two-digit row either; the number forms are checked (no 0, no leading zero, no 65, no three digits)
   for (const char* p : {"deck/3/bk/9", "deck/4/bk/9", "bus/1/bk/9", "deck/3/bk/33", "deck/4/bk/64", "deck/1/bk/65", "deck/1/bk/0", "deck/1/bk/033", "deck/1/bk/09", "deck/1/bk/640",
                         "deck/1/bk/100", "fx/1/bk/9", "fx/5/bk/9", "fx/3/bk/65", "fx/4/bk/033", "ins/bk/1/k65", "ins/bk/1/k033", "ins/bk/1/k640"})
@@ -879,9 +894,9 @@ FALL(spur_filter_zeilen_haengen_hinter_spur_bk) {
 FALL(spur_eq_zeilen_haengen_hinter_spur_filter) {
   PRUEFE_GLEICH(SPUR_EQ_N, 32);
   const int n = tab().anzahl() - STROM_BK_ZEILEN - RETURNS_ACHT_ZEILEN - SPUR_ZEILEN_HINTEN;   // the strom/<n>/bk/<k> rows follow (container core K2)
-  PRUEFE_GLEICH(n, NACH_INS + 1632);   // strand 1 slice 3: + 5460 pool rows;   // 3156 with 8 bk slots (512 rows fewer)
+  PRUEFE_GLEICH(n, NACH_INS + 1632 + BK_BREIT_MEHR);   // strand 1 slice 3: + 5460 pool rows;   // 3156 with 8 bk slots (512 rows fewer)
   // the ceiling is 24576 rows since strand 1 slice 3b (16384 since task 3.1), the pools 160 + 160 take 9876 of them (5460 for 96 + 96)
-  PRUEFE_GLEICH(cypherdj::stellwerk::MAX_REGLER - tab().anzahl(), 26624 - NACH_INS - 3052 - SPUR_FX_ZEILEN - SPUR_ZEILEN_NEU - PLUG_ZEILEN - STROM_KOMP_ZEILEN - MASCHINE_ZEILEN - SPUR_BK_HINTEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));   // live stream compressor: reserve 810 (938 before)
+  PRUEFE_GLEICH(cypherdj::stellwerk::MAX_REGLER - tab().anzahl(), 26624 - NACH_INS - 3052 - BK_BREIT_MEHR - SPUR_FX_ZEILEN - SPUR_ZEILEN_NEU - PLUG_ZEILEN - STROM_KOMP_ZEILEN - MASCHINE_ZEILEN - SPUR_BK_HINTEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));   // live stream compressor: reserve 810 (938 before)
   PRUEFE_GLEICH(tab().suche("spur/1/eq/tief"), tab().suche("spur/32/filter") + 1);   // the first sits right after the last filter row
   PRUEFE_GLEICH(tab().suche("spur/1/eq/tief"), n - SPUR_EQ_ZEILEN);
   PRUEFE_GLEICH(tab().suche("spur/1/eq/mitte"), n - SPUR_EQ_ZEILEN + 1);
@@ -904,13 +919,13 @@ FALL(spur_eq_zeilen_haengen_hinter_spur_filter) {
 FALL(gruppen_9_bis_16_haengen_am_tabellenende) {
   PRUEFE_GLEICH(GRUPPEN_NEU_ZEILEN, 64);
   PRUEFE_GLEICH(GRP_REGLER_GRUPPEN_ALLE, 16);
-  PRUEFE_GLEICH(tab().suche("grp/9/fader"), NACH_INS + 336);
-  PRUEFE_GLEICH(tab().suche("grp/16/solo"), NACH_INS + 336 + 31);
-  PRUEFE_GLEICH(tab().suche("grp/9/send/1"), NACH_INS + 368);
-  PRUEFE_GLEICH(tab().suche("grp/16/send/1"), NACH_INS + 375);
-  PRUEFE_GLEICH(tab().suche("grp/16/send/4"), NACH_INS + 399);
-  PRUEFE(tab().suche("grp/8/send/4") < NACH_INS + 336 && tab().suche("grp/1/fader") == 324);   // the old group rows keep their place
-  PRUEFE_GLEICH(std::strcmp(tab().def(NACH_INS + 335).pfad, "fx/4/bk/64"), 0);   // the last old row
+  PRUEFE_GLEICH(tab().suche("grp/9/fader"), NACH_INS + BK_BREIT);
+  PRUEFE_GLEICH(tab().suche("grp/16/solo"), NACH_INS + BK_BREIT + 31);
+  PRUEFE_GLEICH(tab().suche("grp/9/send/1"), NACH_INS + BK_BREIT + 32);
+  PRUEFE_GLEICH(tab().suche("grp/16/send/1"), NACH_INS + BK_BREIT + 39);
+  PRUEFE_GLEICH(tab().suche("grp/16/send/4"), NACH_INS + BK_BREIT + 63);
+  PRUEFE(tab().suche("grp/8/send/4") < NACH_INS + BK_BREIT && tab().suche("grp/1/fader") == 324 + VORN);   // the old group rows keep their place
+  PRUEFE_GLEICH(std::strcmp(tab().def(NACH_INS + BK_BREIT - 1).pfad, "fx/4/bk/64"), 0);   // the last old row
   for (int n = 9; n <= 16; n++) {
     char p[32];
     std::snprintf(p, sizeof p, "grp/%d/fader", n);
@@ -1035,7 +1050,7 @@ FALL(spur_zeilen_33_bis_128) {
 // the core. Values as ins/bk/<n>/k<m> (linear 0..1, no ramp, everybody may), default 0.
 FALL(plug_zeilen_am_tabellenende) {
   PRUEFE_GLEICH(PLUG_ZEILEN, 128);
-  PRUEFE_GLEICH(tab().anzahl(), NACH_INS + 3052 + SPUR_FX_ZEILEN + SPUR_ZEILEN_NEU + PLUG_ZEILEN + STROM_KOMP_ZEILEN + MASCHINE_ZEILEN + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));
+  PRUEFE_GLEICH(tab().anzahl(), NACH_INS + 3052 + BK_BREIT_MEHR + SPUR_FX_ZEILEN + SPUR_ZEILEN_NEU + PLUG_ZEILEN + STROM_KOMP_ZEILEN + MASCHINE_ZEILEN + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));
   const int ende = tab().anzahl() - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - SPUR_BK_HINTEN - MASCHINE_ZEILEN - STROM_KOMP_ZEILEN;   // the live stream compressor rows follow the plug rows
   PRUEFE_GLEICH(tab().suche("plug/1/k1"), ende - PLUG_ZEILEN);
   PRUEFE_GLEICH(tab().suche("spur/128/fx/3"), ende - PLUG_ZEILEN - 1);   // plug/1/k1 sits right behind the previous last row
@@ -1092,14 +1107,14 @@ FALL(spur_bk_slots_17_bis_32_am_tabellenende) {
   PRUEFE_GLEICH(tab().suche("spur/17/bk/64"), ende - SPUR_BK_HINTEN + 63);
   PRUEFE_GLEICH(tab().suche("spur/18/bk/1"), ende - SPUR_BK_HINTEN + 64);
   PRUEFE_GLEICH(tab().suche("spur/32/bk/64"), ende - 1);
-  PRUEFE_GLEICH(tab().suche("maschine/4/fill"), ende - SPUR_BK_HINTEN - 1);
+  PRUEFE_GLEICH(tab().suche(("maschine/" + std::to_string(MASCHINE_PLAETZE) + "/fill").c_str()), ende - SPUR_BK_HINTEN - 1);
   // nothing in front moved: spur/1/filter still follows spur/16/bk/64 directly and keeps its distance from the end of the old table
   PRUEFE_GLEICH(tab().suche("spur/1/filter"), tab().suche("spur/16/bk/64") + 1);
   PRUEFE_GLEICH(tab().suche("spur/1/filter"), tab().suche("spur/1/bk/1") + 16 * 64);
-  PRUEFE_GLEICH(tab().suche("spur/1/filter"), SPUR_1_FILTER_INDEX_VOR_K5);   // the new rows moved nothing
-  PRUEFE_GLEICH(tab().suche("spur/1/bk/1"), SPUR_1_BK_1_INDEX_VOR_K5);
-  PRUEFE_GLEICH(tab().suche("maschine/1/fill"), MASCHINE_1_FILL_INDEX_VOR_K5);
-  PRUEFE_GLEICH(tab().anzahl(), REGLER_N_VOR_K5 + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));
+  PRUEFE_GLEICH(tab().suche("spur/1/filter"), SPUR_1_FILTER_INDEX_VOR_K5 + VORN_WERKZEUG + BK_BREIT_MEHR);   // the new rows moved nothing
+  PRUEFE_GLEICH(tab().suche("spur/1/bk/1"), SPUR_1_BK_1_INDEX_VOR_K5 + VORN_WERKZEUG + BK_BREIT_MEHR);
+  PRUEFE_GLEICH(tab().suche("maschine/1/fill"), MASCHINE_1_FILL_INDEX_VOR_K5 + VORN_WERKZEUG + BK_BREIT_MEHR);
+  PRUEFE_GLEICH(tab().anzahl(), REGLER_N_VOR_K5 + VORN_WERKZEUG + BK_BREIT_MEHR + (cdj::PULT_MACHINE_PLACES - MASCHINEN_BEIM_PIN) + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));
   for (int slot = 17; slot <= 32; slot++) {
     char p[32];
     std::snprintf(p, sizeof p, "spur/%d/bk/7", slot);
@@ -1108,12 +1123,13 @@ FALL(spur_bk_slots_17_bis_32_am_tabellenende) {
   }
 }
 
-// Colour type per channel: <k>/color/art, the very last rows (behind clock, no index moves), one per strip (four containers, four buses), channel of the strip, -1 = follow the global
+// Colour type per channel: <k>/color/art, the very last rows (behind clock, no index moves), one per strip (every place strip, then the four buses), channel of the strip, -1 = follow the global
 // color/art (default), 0..5 own type, a whole-step switch without a ramp, everybody may write.
 FALL(color_art_je_kanal_zeilen_am_tabellenende) {
-  const char* const strips[8] = {"deck/1", "deck/2", "pad/1", "pad/2", "bus/1", "bus/2", "bus/3", "bus/4"};
+  std::vector<const char*> strips(std::begin(cdj::PULT_CONTAINER_PFAD), std::end(cdj::PULT_CONTAINER_PFAD));
+  strips.insert(strips.end(), std::begin(cdj::PULT_BUS_PFAD), std::end(cdj::PULT_BUS_PFAD));
   PRUEFE_GLEICH(tab().suche("clock"), tab().anzahl() - PLUGI_ZEILEN - 1 - FARBE_ZEILEN);
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < (int)strips.size(); i++) {
     char p[32];
     std::snprintf(p, sizeof p, "%s/color/art", strips[i]);
     PRUEFE_GLEICH(tab().suche(p), tab().anzahl() - PLUGI_ZEILEN - FARBE_ZEILEN + i);
@@ -1157,15 +1173,16 @@ FALL(clock_schalter_am_tabellenende) {
   for (const char* p : {"deck/1/clock", "clock/1", "master/clock"}) PRUEFE_GLEICH(tab().suche(p), -1);
 }
 
-// Groove machines K4: maschine/<platz>/fill, platz = 1..4, the very last block (behind strom/16/komp/sc): global switch rows, default off, everybody may write, no ramp.
+// Groove machines K4: maschine/<platz>/fill, platz = 1..the machine places of the table, the very last block (behind strom/16/komp/sc): global switch rows, default off, everybody may write, no ramp.
 FALL(maschine_fill_zeilen_am_tabellenende) {
-  PRUEFE_GLEICH(MASCHINE_PLAETZE, 4);
+  PRUEFE_GLEICH(MASCHINE_PLAETZE, cdj::PULT_MACHINE_PLACES);
   const int ende = tab().anzahl() - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - SPUR_BK_HINTEN;   // the bk rows of slots 17..32 follow
   PRUEFE_GLEICH(tab().suche("maschine/1/fill"), ende - MASCHINE_ZEILEN);
-  PRUEFE_GLEICH(tab().suche("maschine/4/fill"), ende - 1);
+  const std::string letzter = "maschine/" + std::to_string(MASCHINE_PLAETZE) + "/fill", danach = "maschine/" + std::to_string(MASCHINE_PLAETZE + 1) + "/fill";
+  PRUEFE_GLEICH(tab().suche(letzter.c_str()), ende - 1);
   PRUEFE_GLEICH(tab().suche("strom/16/komp/sc"), ende - MASCHINE_ZEILEN - 1);
-  for (const char* p : {"maschine/0/fill", "maschine/5/fill", "maschine/1/fuell", "maschine/1"}) PRUEFE_GLEICH(tab().suche(p), -1);
-  for (int platz = 1; platz <= 4; platz++) {
+  for (const char* p : {"maschine/0/fill", danach.c_str(), "maschine/1/fuell", "maschine/1"}) PRUEFE_GLEICH(tab().suche(p), -1);
+  for (int platz = 1; platz <= MASCHINE_PLAETZE; platz++) {
     char p[32];
     std::snprintf(p, sizeof p, "maschine/%d/fill", platz);
     const ReglerDef& x = d(p);
@@ -1200,4 +1217,42 @@ FALL(strom_komp_zeilen_am_tabellenende) {
       PRUEFE(x.keine_rampe == c.keine_rampe && x.ganzzahlig == c.ganzzahlig && x.kurve.typ == c.kurve.typ);
       PRUEFE(f == 7 ? x.max == 16.0f : x.max == c.max);
     }
+}
+
+// P2 (places): the tool channels and the machine rows are derived from the generated table, not typed beside it.
+static_assert(&WERKZEUG_QUELLEN[0] == &cdj::PULT_CONTAINER_PFAD[0] && WERKZEUG_N_QUELLEN == cdj::PULT_PLACES, "the tool channels are the place strips of pult.json themselves");
+static_assert(MASCHINE_PLAETZE == cdj::PULT_MACHINE_PLACES, "the machine rows follow the machine places of pult.json");
+constexpr int KANAELE_NACH_STRIPS = 2;   // master and cue
+static_assert(cdj::PULT_PLACES + cdj::PULT_BUSSE + KANAELE_NACH_STRIPS <= MAX_KANAELE, "the channel capacity holds the strips, master and cue");
+
+FALL(tool_rows_and_machine_rows_follow_the_places) {
+  // every place strip carries the tool rows of the channels `quellen`, in the order of the table
+  int letzte = -1;
+  for (const char* strip : cdj::PULT_CONTAINER_PFAD) {
+    char gate[40], sc[40];
+    std::snprintf(gate, sizeof gate, "%s/gate/an", strip);
+    std::snprintf(sc, sizeof sc, "%s/komp/sc", strip);
+    const int r = tab().suche(gate);
+    PRUEFE(r > letzte);
+    letzte = r;
+    PRUEFE_GLEICH(d(sc).max, static_cast<float>(cdj::PULT_PLACES));
+    PRUEFE(tab().kanal_suche(strip) >= 0);
+  }
+  PRUEFE_GLEICH(d("spektrum/kanal").max, static_cast<float>(cdj::PULT_MIX_INDEX_N));
+  // one fill row per machine place, none beyond, and none for a fixed place
+  for (int platz = 1; platz <= MASCHINE_PLAETZE; platz++) {
+    char p[40];
+    std::snprintf(p, sizeof p, "maschine/%d/fill", platz);
+    PRUEFE(tab().suche(p) >= 0);
+  }
+  char dahinter[40];
+  std::snprintf(dahinter, sizeof dahinter, "maschine/%d/fill", MASCHINE_PLAETZE + 1);
+  PRUEFE_GLEICH(tab().suche(dahinter), -1);
+  for (int n = 0; n < cdj::PULT_FIXED_PLACES_N; n++) {
+    char p[40];
+    std::snprintf(p, sizeof p, "maschine/%d/fill", cdj::PULT_FIXED_PLACES[n]);
+    PRUEFE_GLEICH(tab().suche(p), -1);
+  }
+  // the table holds the channels of the strips, master and cue and no more
+  PRUEFE_GLEICH(tab().kanaele(), cdj::PULT_PLACES + cdj::PULT_BUSSE + KANAELE_NACH_STRIPS);
 }

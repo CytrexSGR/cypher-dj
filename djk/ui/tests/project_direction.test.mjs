@@ -142,7 +142,7 @@ test('T4.2 AK-O2: an unknown word, a bad staerke and a device without a table ar
   lehntAb(() => fuehreListeAus(p, [{ befehl: 'geraet_richtung', spur_id: 'gibt-es-nicht', wort: 'dark' }]), 'spur_unbekannt');
   lehntAb(() => fuehreListeAus(p, [{ befehl: 'geraet_richtung', spur_id: 's1', wort: 'dark' }]), 'richtung_unbekannt');   // audio track
   lehntAb(() => fuehreListeAus(p, [{ befehl: 'geraet_richtung', spur_id: 's3', wort: 'deep' }]), 'richtung_unbekannt');   // Surge has a table since U5, but no word 'deep' (project_direction_surge.test.mjs)
-  const bk = specProjekt(); bk.format = 'cypherdj-projekt/2'; bk.gruppen = []; bk.master = { fader_db: 0 };
+  const bk = specProjekt();
   bk.spuren[1].geraet = { art: 'intern', name: 'bk', graph: 'g', parameter: {} };
   lehntAb(() => fuehreListeAus(bk, [{ befehl: 'geraet_richtung', spur_id: 's2', wort: 'dark' }]), 'richtung_unbekannt');
   assert.equal(kanonisch(p), vorher);

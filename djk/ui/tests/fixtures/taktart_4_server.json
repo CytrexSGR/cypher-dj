@@ -211,6 +211,7 @@
     }
    ],
    "regler": {
+    "loops/1/fader": 0,
     "master/pegel": -3,
     "keylock": 1,
     "clock": 0
@@ -238,6 +239,21 @@
     },
     {
      "art": "player"
+    },
+    {
+     "art": "leer"
+    },
+    {
+     "art": "leer"
+    },
+    {
+     "art": "leer"
+    },
+    {
+     "art": "leer"
+    },
+    {
+     "art": "leer"
     }
    ],
    "kanal_limiter": {
@@ -614,6 +630,7 @@
     }
    ],
    "regler": {
+    "loops/1/fader": 0,
     "master/pegel": -3,
     "keylock": 1,
     "clock": 0
@@ -641,6 +658,21 @@
     },
     {
      "art": "player"
+    },
+    {
+     "art": "leer"
+    },
+    {
+     "art": "leer"
+    },
+    {
+     "art": "leer"
+    },
+    {
+     "art": "leer"
+    },
+    {
+     "art": "leer"
     }
    ],
    "kanal_limiter": {

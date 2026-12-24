@@ -42,6 +42,8 @@ std::vector<Kante> filtere_kanten(const std::vector<Kante>& kanten, const std::s
 // I08: Eingangs-Kanten-Datei <shm>/eingaenge-kanten (vom Seiten-Server atomar geschrieben). Zeile QUELLE<TAB>PORT, PORT = ein_<k>_L|R (k 1..4)
 // oder midi_ein_1, OHNE Kern-Präfix; der Kern setzt sein Präfix davor. Quellen mit Kern-Präfix fallen weg (Kern nie mit sich selbst), ebenso die Ports jedes
 // Kern-Clients, auch einer anderen Instanz (cypherdj-kern, cypherdj-kern-<i>; instance.h cdj_name): sonst liefe eine Kern-zu-Kern-Schleife über die Instanzen.
+// External instruments (spec 2026-12-23 I5): the other way round, `midi_aus_<p>` TAB DESTINATION for a device port p of pult.json wires the core's output to a MIDI
+// destination; no other output of the core, and never a core port as destination.
 std::vector<Kante> lies_eingangs_kanten(const std::string& text, const std::string& kern_praefix);
 
 // I08 Review-Nachzug (MAJOR 2): Kanten, die in `alt` standen und im Soll nicht mehr vorkommen (andere Quelle gewählt, Zuordnung gelöscht,

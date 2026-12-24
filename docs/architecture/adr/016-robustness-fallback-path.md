@@ -1,6 +1,6 @@
 # ADR 016: Robustness, Notbahn (fallback path), watchdog, chaos test bench
 
-- **Status:** provisional; M2 measured, Notbahn alongside (addendum 2026-09-25); M11 (watchdog policy) and M10 (quiet machine) pending
+- **Status:** partly built (checked against the code 2026-12-20). Built and tested: the watchdog signal on progress (`djk/units/cypherdj-kern.service`, test `djk/core/tests/test_watchdog.cpp`) and the Notbahn seam (M2, `docs/architecture/stand/06-m02-notbahn-naht.md`). Not proven: the restart policy of decision 1 (M11 open, `docs/architecture/stand/18-kern-neustart.md`; the unit file notes that `RestartSteps` and `RestartMaxDelaySec` have no effect at `RestartSec=0`). M10 (quiet machine) is not recorded in the repo.
 - **Date:** 2026-09-23
 - **Requirements carried:** A1, A3, A20
 - **Related to:** ADR 001, 003, 015

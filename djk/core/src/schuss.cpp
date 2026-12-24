@@ -1,5 +1,5 @@
-// Pad shots in the callback (rollslip task 16, spec 3.7). A shot is a short stereo piece of a version that sounds into the player source of pad/1
-// or pad/2 (the players 3 and 4) from a start sample. The net thread has read the file; the command carries the buffer. Here: the checks (range,
+// Pad shots in the callback (rollslip task 16, spec 3.7). A shot is a short stereo piece of a version that sounds into the player source of its pad place
+// (the player bound to place_of_pad(pad)) from a start sample. The net thread has read the file; the command carries the buffer. Here: the checks (range,
 // late, tempo), the start at the exact sample inside the block, the I3b check for Cypher on an open pad, the 240-frame fade when a new shot
 // replaces a sounding one, the receipts, and the way the buffer goes back to the net thread. No allocation, no lock, no disk.
 #include <algorithm>
@@ -109,7 +109,7 @@ void Kern::schuss_einsortieren(const Befehl& c) {
     frei_merken(w, puffer);
   };
   if (!puffer || puffer->frames() < 1 || puffer->frames() > SCHUSS_MAX_FRAMES) return ab("material_fehlt");
-  if (c.deck < 1 || c.deck > SCHUSS_PADS || (c.politik != 0 && c.politik != 1) || !(c.wert >= SCHUSS_DB_MIN && c.wert <= SCHUSS_DB_MAX) ||
+  if (c.deck < 1 || c.deck > SCHUSS_PADS || player_of_place(place_of_pad(c.deck)) == PULT_NO_PLAYER || (c.politik != 0 && c.politik != 1) || !(c.wert >= SCHUSS_DB_MIN && c.wert <= SCHUSS_DB_MAX) ||
       c.fassung < 1 || c.nr < 1 || !std::isfinite(c.ab_beat))
     return ab("ausserhalb_bereich");
   if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) return ab("ki_gestoppt");
@@ -173,8 +173,10 @@ void Kern::schuss_set_neu() {
 void Kern::schuesse_block(int64_t s0, int m) noexcept {
   SchussWerk& w = schuss_;
   for (int p = 0; p < SCHUSS_PADS; ++p) {
-    float* l = quell_.player_l[2 + p];
-    float* r = quell_.player_r[2 + p];
+    const int player = player_of_place(place_of_pad(p + 1));   // binding: the player of this pad place (refused at intake when there is none)
+    if (player == PULT_NO_PLAYER) continue;
+    float* l = quell_.player_l[player - 1];
+    float* r = quell_.player_r[player - 1];
     SchussStimme& st = w.stimme[p];
     auto fertig = [&](const SchussStimme::Fertig* f, int n) {
       for (int i = 0; i < n; ++i) {
@@ -203,7 +205,7 @@ void Kern::schuesse_block(int64_t s0, int m) noexcept {
       inhalt.fassung = a.fassung;
       inhalt.schuss_nr = a.schuss_nr;
       // I3b: every source but Andreas on an open pad needs a licence that names this very shot; a closed pad is the pre-listen
-      if (!ist_andreas(a.lage.quelle) && deck_offen(p + 3) && pruefer_i3_ && !pruefer_i3_->schuss_erlaubt(uhr_, p + 1, inhalt, start)) {
+      if (!ist_andreas(a.lage.quelle) && deck_offen(player) && pruefer_i3_ && !pruefer_i3_->schuss_erlaubt(uhr_, p + 1, inhalt, start)) {
         quittung(a.lage.id, a.lage.quelle, 6, start, beat, "kein_hoerschein");
         frei_merken(w, a.lage.puffer);
         continue;

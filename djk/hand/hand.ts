@@ -13,7 +13,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { SkillsExtension, type SkillFiles } from '@modelcontextprotocol/server/ext/skills';
 import { nodeSkillFiles } from '@modelcontextprotocol/server/ext/skills/node';
 import { ALLE_STROEME } from '../contract/streams.ts';
-import { SEITE, FEHL_STATUS, type Json, AUFRUF, AUFRUF_PRAEFIX, unbekanntesFeld, kappeText, type Werkzeug } from './hand_core.ts';
+import { SEITE, FEHL_STATUS, type Json, AUFRUF, AUFRUF_PRAEFIX, unbekanntesFeld, kappeText, type Werkzeug, LETTERS_TO, STRIPS_LIST, PLACES_WORD_CAP, orList, lettersOfKind, FREE_LETTERS_TO, PLAYER_PLACE_LETTERS } from './hand_core.ts';
 import { WERKZEUGE_LIVE } from './hand_live.ts';
 import { WERKZEUGE_BIBLIOTHEK } from './hand_library.ts';
 import { WERKZEUGE_WEITER } from './hand_weiter.ts';
@@ -36,7 +36,7 @@ import { WERKZEUGE_SENDUNG } from './hand_sendung.ts';
 import { WERKZEUGE_EINSTELLUNGEN } from './hand_einstellungen.ts';
 import { WERKZEUGE_CDJ } from './hand_cdj.ts';
 import { WERKZEUGE_VORBEREITUNG } from './hand_vorbereitung.ts';
-import { WERKZEUGE_OHR } from './hand_ear.ts';
+import { WERKZEUGE_OHR, OHR } from './hand_ear.ts';
 import { WERKZEUGE_HOERBANK } from './hand_hoerbank.ts';
 import { WERKZEUGE_RACK } from './hand_rack.ts';
 
@@ -114,17 +114,23 @@ try {
 } catch (e) { console.error(`djk-hand: no skills (${(e as Error).message})`); }
 
 // Wave 25: sent at initialize (Claude Code shows it; Hermes reads only the capabilities of the initialize answer, so the tool texts of ueberblick, lage and studio carry the same first step), so a new session knows what it plays with before the human says a word. Plain facts and the one first step; the tool texts
-// carry the rest. The fixed numbers are the stream table of contract/streams.ts and the four places of the live container.
+// carry the rest. The fixed numbers are the stream table of contract/streams.ts and the places of the live container.
 const INSTRUCTIONS = [
   'djk-hand is the hand of the cypher-dj studio: you play, mix and produce through these tools.',
   `First step of every session: call ueberblick once, before anything else. It reads what the studio holds right now and changes nothing.`,
-  `The studio has ${ALLE_STROEME.length} Strudel streams (${ALLE_STROEME.join(', ')}), no ninth: when the streams are full, merge two parts into one stream or use the SEQ deck and the loop decks.`,
-  'Four DJ places A to D (strips deck/1, deck/2, pad/1, pad/2) hold a track, the Strudel module, a SEQ deck, loop decks, stems or a groove machine; a stream sounds through the place that plays it.',
+  `The studio has ${ALLE_STROEME.length} Strudel streams (${ALLE_STROEME.join(', ')}), no ninth: when the streams are full, merge two parts into one stream or use the SEQ deck and the loop player.`,
+  PLACES_WORD_CAP + ' DJ places ' + LETTERS_TO + ' (strips ' + STRIPS_LIST + '). ' + FREE_LETTERS_TO + ' hold the Strudel module, a SEQ deck or a groove machine, ' + orList(PLAYER_PLACE_LETTERS, ' and ') + ' also a track or stems; a stream sounds through its place. ' + orList(lettersOfKind('loops'), ' and ') + ' is the loop player (tools loopdeck and session): loops on the core beat.',
   'Before you write to a stream, read studio: AUTO off means the human holds it and your write is refused. After a write, check pegel: a channel that is not listed is silent.',
   skille !== undefined
     ? 'Skills come with this server: djk-live (play over streams and decks), djk-jam (a jam that becomes a song), djk-production, djk-craft (what to play), djk-measure (before you say how it sounds), djk-set (library, stick, broadcast), djk-release (hand a finished track out); load the one that fits.'
     : 'Skills djk-live, djk-jam, djk-production, djk-craft, djk-measure, djk-set and djk-release tell how to play; this server could not load them, so use them from your own skill folder if you have them.',
 ].join(' ');
+
+// A session that ends without `ohr stopp` (stdin closed, or a signal) must not leave the ear's own recording running: the recorder is a unit of its own
+// and would write on until the disk is nearly full.
+const ohrBeenden = (): Promise<unknown> => OHR.stopp().catch(() => undefined);
+process.stdin.once('end', () => void ohrBeenden());
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(signal, () => void ohrBeenden().finally(() => process.exit(0)));
 
 // serveStdio picks the era from the opening exchange: 2026-07-28 (server/discover) or 2025 (initialize), one instance per connection
 serveStdio(() => {

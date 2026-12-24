@@ -4,9 +4,10 @@
 // then ends the round. The window has no start button: Cypher starts the round and the event `mix_runde` opens the window. Shapes: project/mix_runde_vertrag.ts.
 // Rules: while the round measures the window reads GET /proj/mix/runde every 400 ms (one request in flight), otherwise every 2 s; closing the window ends the
 // round. UI texts English.
+import { pultPlaceIds } from '../pult.js';
 const MISST_MS = 400, RUHE_MS = 2000;
 const FENSTER_ID = 'mix';
-const PLAETZE = ['A', 'B', 'C', 'D'];
+const PLAETZE = [...pultPlaceIds];
 const PEGEL_ANZEIGE_DB = 0.5;
 const TEXT = {
   knopf: 'FIND MIX', knopfTitel: 'Compare mix moves that Cypher offers, listen to them and pick one', titel: 'FIND MIX',

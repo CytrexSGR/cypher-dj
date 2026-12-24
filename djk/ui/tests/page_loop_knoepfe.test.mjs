@@ -13,12 +13,12 @@ const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
 
 test('the page buttons use the new verbs and no old box route', () => {
   assert.doesNotMatch(app, /loopAktion\(\{ aktion: 'laden'/);
-  assert.match(app, /ladeInDeck\(n, \{ loop: l\.name \}\)/);   // the LOOPS tab loads into a loop deck cell (fix round), no slot route
-  // the library's → L1 / → L2 (loop deck P3) load through /loopdeck/laden with the deck's selected cell, not through the old import route
-  assert.match(app, /await ladeInDeck\(n, \{ sha: t\.sha \}\)/);
-  assert.match(app, /b\.disabled = !s\.aktiv \|\| loopImportLaeuft;/);
+  assert.match(app, /baueZielKnoepfe\(\{ inhalt: \(\) => \(\{ loop: l\.name \}\)/);   // the LOOPS tab loads into a loop deck cell through the shared target buttons, no slot route
+  // the library's LOAD keys load through /loopdeck/laden with the selected cell of the loop player, not through the old import route
+  assert.match(app, /inhalt: \(\) => \(\{ sha: t\.sha \}\)/);
+  assert.match(app, /ladeInPlayer\(q, ziel, z\.art\)/);
   assert.doesNotMatch(app, /\/loops\/aus-katalog/);
-  assert.match(app, /'\/loopdeck\/laden', z \? \{ deck: nr, spur: z\.spur, zelle: z\.zelle, quelle \} : \{ deck: nr, quelle \}/);
+  assert.match(app, /'\/loopdeck\/laden', z \? \{ track: z\.track, zelle: z\.zelle, quelle \} : \{ quelle \}/);
   assert.doesNotMatch(html, /data-nachspur/);   // the 1-4 row of the track deck is gone: the mixer strips export
 });
 

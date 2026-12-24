@@ -20,8 +20,8 @@ before(async () => {
   await pause(40);
 });
 
-test('A7b the view is built: 10 sources in the select, off selected, nothing sent', () => {
-  assert.equal(wahl().children.length, 10);
+test('A7b the view is built: 15 sources in the select, off selected, nothing sent', () => {
+  assert.equal(wahl().children.length, 15);
   assert.equal(wahl().value, '0');
   assert.equal(info(), 'Pick a source to see its spectrum');
   assert.deepEqual(attrappe.anrufe.filter((a) => a.url === '/regler'), [], 'building sends no /regler');
@@ -58,8 +58,8 @@ test('A7b the echo of the kern moves the select without sending; a new source fo
 });
 
 test('A7b the state snapshot sets the selector; selector 0 shows the hint', () => {
-  sendeStrom('stand', { regler: { 'spektrum/kanal': 9 }, decks: {}, geladen: {}, loops: {}, fx: [null, null], fxZuweisung: [{}, {}] });
-  assert.equal(wahl().value, '9');
+  sendeStrom('stand', { regler: { 'spektrum/kanal': 14 }, decks: {}, geladen: {}, loops: {}, fx: [null, null], fxZuweisung: [{}, {}] });
+  assert.equal(wahl().value, '14');
   assert.equal(info(), 'MASTER: no reading');
   sendeStrom('/e/regler', { pfad: 'spektrum/kanal', wert: 0 });
   assert.equal(info(), 'Pick a source to see its spectrum');

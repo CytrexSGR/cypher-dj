@@ -1,0 +1,84 @@
+# one-source fence, test set of area hand: no new hit (recorded by one_source_check.py --record-tests)
+djk/hand/tests/hand_antworten_kompakt.test.mjs	member_list	platz: 1 }, kette: [1, 2]	test
+djk/hand/tests/hand_container.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/hand/tests/hand_container.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/hand/tests/hand_deck.test.mjs	member_list	pad.enum, [1, 2]	test
+djk/hand/tests/hand_sound_runde.test.mjs	member_list	'A', 'B', 'C'	test
+djk/hand/tests/hand_live_c.test.mjs	bound	stroeme.length >= 3	test
+djk/hand/tests/hand_live_places.test.mjs	member_list	'A', 'B', 'C'	test
+djk/hand/tests/hand_live_places.test.mjs	member_list	'container/1', 'container/2'	test
+djk/hand/tests/hand_live_places.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/hand/tests/hand_live_places.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/hand/tests/hand_mcp.test.mjs	member_list	'A', 'B', 'C'	test
+djk/hand/tests/hand_mcp.test.mjs	member_list	'container/1', 'container/2'	test
+djk/hand/tests/hand_mcp.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/hand/tests/hand_mcp.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/hand/tests/hand_mcp.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/hand/tests/hand_mcp.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/hand/tests/hand_mcp.test.mjs	member_list	deck.enum, [1, 2, 3, 4]	test
+djk/hand/tests/hand_mcp.test.mjs	member_list	platz.enum, [1, 2, 3, 4]	test
+djk/hand/tests/hand_mcp.test.mjs	member_list	stroeme.map((x) => x.strom), [1, 2, 3]	test
+djk/hand/tests/hand_mcp.test.mjs	member_list	strom), [1, 2, 3]	test
+djk/hand/tests/hand_mcp.test.mjs	offset	loop-2	test
+djk/hand/tests/hand_mcp.test.mjs	offset	loop-2	test
+djk/hand/tests/hand_mcp.test.mjs	offset	loop-2	test
+djk/hand/tests/hand_mcp.test.mjs	offset	loop-2	test
+djk/hand/tests/hand_mcp.test.mjs	offset	loop-2	test
+djk/hand/tests/hand_mcp.test.mjs	path_class	deck\/[1-4]	test
+djk/hand/tests/hand_places.test.mjs	member_list	'A', 'B', 'C'	test
+djk/hand/tests/hand_places.test.mjs	member_list	'A', 'B', 'C'	test
+djk/hand/tests/hand_places.test.mjs	member_list	'bus/1', 'bus/2'	test
+djk/hand/tests/hand_places.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/hand/tests/hand_places.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/hand/tests/hand_places.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/hand/tests/hand_places.test.mjs	member_list	'fx/1', 'fx/2'	test
+djk/hand/tests/hand_places.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/hand/tests/hand_places.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/hand/tests/hand_places.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/hand/tests/hand_places.test.mjs	member_list	BUS_NUMBERS], [1, 2, 3, 4]	test
+djk/hand/tests/hand_places.test.mjs	member_list	DECK_PLACE_PLAYERS], [1, 2]	test
+djk/hand/tests/hand_places.test.mjs	member_list	PAD_NUMBERS], [1, 2]	test
+djk/hand/tests/hand_places.test.mjs	member_list	PLACE_NUMBERS], [1, 2, 3, 4]	test
+djk/hand/tests/hand_places.test.mjs	member_list	PLAYER_NUMBERS], [1, 2, 3, 4]	test
+djk/hand/tests/hand_places.test.mjs	member_list	SEND_NUMBERS], [1, 2, 3, 4]	test
+djk/hand/tests/hand_plugin_live.test.mjs	member_list	stroeme = [1, 2, 3]	test
+djk/hand/tests/hand_proj_state_kompakt.test.mjs	array_size	spuren[2]	test
+djk/hand/tests/hand_proj_places.test.mjs	member_list	'A', 'B', 'C'	test
+djk/hand/tests/hand_proj_places.test.mjs	member_list	'A', 'B', 'C'	test
+djk/hand/tests/hand_rack.test.mjs	path_class	pads[36]	test
+djk/hand/tests/hand_rack.test.mjs	path_class	pads[36]	test
+djk/hand/tests/hand_rack.test.mjs	path_class	pads[42]	test
+djk/hand/tests/hand_rack.test.mjs	path_class	pads[42]	test
+djk/hand/tests/hand_rack.test.mjs	path_class	pads[42]	test
+djk/hand/tests/hand_rack.test.mjs	path_class	pads[42]	test
+djk/hand/tests/hand_signal_master_still.test.mjs	member_key	'spur/2': -10	test
+djk/hand/tests/hand_signal_master_still.test.mjs	member_key	'strom/1': -10	test
+djk/hand/tests/hand_signal_master_still.test.mjs	member_key	'strom/1': -20	test
+djk/hand/tests/hand_signal_master_still.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/hand/tests/hand_signal_master_still.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/hand/tests/hand_signal_ring.test.mjs	bound	stroeme['erz/5'].takte.length === 3	test
+djk/hand/tests/hand_voice.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/hand/tests/hand_stream_record.test.mjs	array_size	stroeme[2]	test
+djk/hand/tests/hand_tool_places.test.mjs	member_list	"deck/1","deck/2"	test
+djk/hand/tests/hand_tool_places.test.mjs	member_list	"pad/1","pad/2"	test
+djk/hand/tests/hand_tool_places.test.mjs	member_list	'A', 'B', 'C'	test
+djk/hand/tests/hand_tool_places.test.mjs	member_list	'A', 'B', 'C'	test
+djk/hand/tests/hand_tool_places.test.mjs	member_list	deck, { type: 'integer', enum: [1, 2]	test
+djk/hand/tests/hand_tool_places.test.mjs	member_list	pad, { type: 'integer', enum: [1, 2]	test
+djk/hand/tests/hand_ueberblick.test.mjs	bound	strom <= 3	test
+djk/hand/tests/hand_ueberblick.test.mjs	bound	strom === 10	test
+djk/hand/tests/hand_ueberblick.test.mjs	bound	strom === 10	test
+djk/hand/tests/hand_ueberblick.test.mjs	bound	strom === 3	test
+djk/hand/tests/hand_ueberblick.test.mjs	bound	strom === 5	test
+djk/hand/tests/hand_ueberblick.test.mjs	bound	strom === 5	test
+djk/hand/tests/hand_ueberblick.test.mjs	bound	strom === 7	test
+djk/hand/tests/hand_ueberblick_streifen.test.mjs	array_size	plaetze[2]	test
+djk/hand/tests/hand_weiter.test.mjs	member_list	decks = [1, 2, 3, 4]	test
+djk/hand/tests/hand_weiter.test.mjs	path_class	deck\/[12]	test
+djk/hand/tests/hand_weiter.test.mjs	path_class	pad\/[12]	test
+djk/hand/tests/mischung_bar.test.mjs	member_list	'deck/1', 'erz/2'	test
+djk/hand/tests/mischung_bar.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/hand/tests/mischung_bar.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/hand/tests/mischung_bar.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/hand/tests/mischung_bar.test.mjs	member_list	strom: [1, 2, 3]	test
+djk/hand/tests/mischung_bar.test.mjs	member_list	stromKanaele([1, 2, 3]	test

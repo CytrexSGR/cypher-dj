@@ -5,13 +5,14 @@ import { BefehlFehler } from '../../project/commands_helpers.ts';
 import { musterBefehle, type MusterAuftrag } from '../../project/machine_pattern.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
 import type { NotenHost, PlatzNr, Quelle } from './machine_notes.ts';
+import { isPlaceNumber, PLACE_EXPECTED } from './machine_arg.ts';
 
 const FELDER = ['platz', 'aktion', 'muster', 'nach', 'spur', 'nach_spur'];
 
 export async function musterRoute(d: Record<string, unknown>, host: NotenHost, quelle: Quelle): Promise<Antwort> {
   for (const k of Object.keys(d)) if (!FELDER.includes(k)) throw new ProjFehler(400, 'argument_unbekannt', { detail: k });
   const platz = d.platz;
-  if (platz !== 1 && platz !== 2 && platz !== 3 && platz !== 4) throw new ProjFehler(400, 'argument_ungueltig', { text: 'platz: integer 1..4 expected' });
+  if (!isPlaceNumber(platz)) throw new ProjFehler(400, 'argument_ungueltig', { text: PLACE_EXPECTED });
   if (d.aktion !== 'kopieren' && d.aktion !== 'leeren') throw new ProjFehler(400, 'argument_ungueltig', { text: "aktion: 'kopieren' or 'leeren' expected" });
   const a = d as unknown as MusterAuftrag;
   host.ki(quelle);

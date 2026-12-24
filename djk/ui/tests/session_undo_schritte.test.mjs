@@ -17,7 +17,6 @@ async function aufbau(t) {
   const ctx = { ...z.ctx, sende() { return ++kern.id; }, async warteQuittung() { return { status: 1, grund: '' }; }, kiGestoppt: () => false, quelle: () => 'andreas', verteile: () => {} };
   const ld = loopdeckBereich(ctx, z.zugang, { jetzt: () => 5000, frames });
   const bereich = sessionBereich(ctx, z.zugang, ld, { frames, audio: (sha) => (sha === SHA ? audio : null), ladenGesperrt: () => false });
-  await z.aendern([{ befehl: 'loopdeck_neu', platz: 1 }]);
   const spuren = z.projekt().spuren.filter((x) => x.zellen);
   const ohneBeats = (({ beats, ...r }) => r)(Z({ art: 'einmal' }));
   await z.aendern([{ befehl: 'zelle_setzen', spur_id: spuren[0].id, index: 1, zelle: Z() }, { befehl: 'zelle_setzen', spur_id: spuren[1].id, index: 1, zelle: ohneBeats }]);
@@ -76,8 +75,8 @@ test('two concurrent /loopdeck/zelle writes are both applied as well', async (t)
   const z = await aufbau(t);
   const rev = z.projekt().rev;
   const [a, b] = await Promise.all([
-    z.ld.zelle({ deck: 1, spur: 1, zelle: 1, name: 'One' }, 'andreas'),
-    z.ld.zelle({ deck: 1, spur: 1, zelle: 1, farbe: 5 }, 'andreas'),
+    z.ld.zelle({ track: 1, zelle: 1, name: 'One' }, 'andreas'),
+    z.ld.zelle({ track: 1, zelle: 1, farbe: 5 }, 'andreas'),
   ]);
   assert.deepEqual([a.code, b.code], [200, 200], JSON.stringify([a.j, b.j]));
   assert.equal(z.projekt().rev, rev + 2);

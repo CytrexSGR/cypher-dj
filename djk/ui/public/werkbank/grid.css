@@ -67,6 +67,7 @@
 #werkbank .w-o.sichtbar.von { border-top: 2px solid var(--warn); }
 #werkbank .w-o.sichtbar.bis { border-bottom: 2px solid var(--warn); }
 #werkbank .w-o.hat::after { content: ""; position: absolute; right: 2px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: var(--spurfarbe, var(--d3)); }
+#werkbank .w-tonzeilen { grid-column: 2; }   /* with FOLD there is no octave bar: the rows stay in the column of the steps, not in the bar's 22px */
 #werkbank .w-tonzeilen .w-lane { margin-bottom: 1px; grid-template-columns: calc(var(--lnbreit) - 28px) minmax(0, 1fr); }
 #werkbank .w-ln-taste { font-size: 9px; padding: 0 6px; border-radius: 2px; }
 #werkbank .w-ln-taste.weiss { background: #e9ecf3; color: #111; }

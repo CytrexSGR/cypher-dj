@@ -102,7 +102,7 @@ int main() {
   auto klicks = Audio::klicks(400000, 22500);           // one-sample clicks on every beat (128 BPM = 22500 samples)
   auto laut = Audio::sinus(400000, 500.0, 0.5f);        // a loud continuous key
 
-  // where the clicks land: a run with the kick track alone (the click is 1.0 on both channels, -3 dB after the pan law)
+  // where the clicks land: a run with the kick track alone (the click is 1.0 on both channels, 0 dB at centre pan)
   std::vector<int64_t> klick_s;
   {
     Bau b(1);
@@ -441,7 +441,22 @@ int main() {
       const auto pro_nummer = [&](const char* gruppe, const char* erwartet) {
         for (const json& e : dj.at(gruppe)) {
           const std::string q = e.at("quelle").get<std::string>();
-          for (int nr = e.at("nr")[0].get<int>(); nr <= e.at("nr")[1].get<int>(); ++nr)
+          // a place rule (deck, pad) names place kinds (`je_art`) and no numbers: it holds for the places of the console source, the pad rule for the pad places
+          const bool je_art = e.contains("je_art");
+          std::vector<int> nummern;
+          if (!je_art) {
+            for (int nr = e.at("nr")[0].get<int>(); nr <= e.at("nr")[1].get<int>(); ++nr) nummern.push_back(nr);
+          } else {   // the places of the named kinds: by place number for deck, by pad index for pad
+            static const char* const KIND[] = {"", "deck", "pad", "module", "loops"};   // by PultPlaceKind, none first
+            int pad = 0;
+            for (int n = 1; n <= cdj::PULT_PLACES; ++n) {
+              const std::string art = KIND[static_cast<int>(cdj::PULT_PLACE_KIND[n - 1])];
+              if (art == "pad") ++pad;
+              for (const json& k : e.at("je_art"))
+                if (k.get<std::string>() == art) nummern.push_back(q == "deck" ? n : pad);
+            }
+          }
+          for (const int nr : nummern)
             for (int vi = 0; vi < 4; ++vi) {   // every consumer kind: a DJ input is there before the arrangement block for all of them
               Fall f;
               f.spuren = {{1, 0}};
@@ -456,7 +471,7 @@ int main() {
       pro_nummer("erlaubt", "ja");
       pro_nummer("zyklus", "zyklus");
       pro_nummer("quelle", "quelle");
-      for (const auto& [q, nr] : std::vector<std::pair<std::string, int>>{{"deck", 5}, {"deck", 0}, {"erz", 9}, {"pad", 3}}) {   // not in the list at all
+      for (const auto& [q, nr] : std::vector<std::pair<std::string, int>>{{"deck", cdj::PULT_PLACES + 1}, {"deck", 0}, {"erz", 9}, {"pad", cdj::PULT_PAD_PLACES_N + 1}}) {   // not in the list at all
         Fall f;
         f.spuren = {{1, 0}};
         f.stufen.push_back({"spur/1", json{{"q", q}, {"nr", nr}}});
@@ -464,7 +479,7 @@ int main() {
         ++dj_geprueft;
       }
       {   // K4 (D-V3): the stream distributors 1..16 are keys under the name strom; erz/1 stays the old name of stream 1
-        for (int nr = 1; nr <= 16; ++nr)
+        for (int nr = 1; nr <= cdj::PULT_STREAMS; ++nr)
           for (int vi = 0; vi < 4; ++vi) {
             Fall f;
             f.spuren = {{1, 0}};
@@ -474,7 +489,7 @@ int main() {
             pruefe_fall("dj strom/" + std::to_string(nr) + " on " + wer[vi], f, "ja");
             ++dj_geprueft;
           }
-        for (int nr : {0, 17}) {
+        for (int nr : {0, cdj::PULT_STREAMS + 1}) {
           Fall f;
           f.spuren = {{1, 0}};
           f.stufen.push_back({"spur/1", json{{"q", "strom"}, {"nr", nr}}});
@@ -818,7 +833,7 @@ int main() {
     const ArrSchluessel k_deck = schl(cdj::ARR_SCHL_DECK, 1, cdj::ARR_SCHL_POST), k_erz = schl(cdj::ARR_SCHL_ERZ, 1, cdj::ARR_SCHL_POST);
     const Ausgabe ref = fahre(projekt(k_deck), vor_schl(0.0f));                                  // silent key: nobody hands a signal
     const Ausgabe deck = fahre(projekt(k_deck), vor_schl(0.0f), 0, 0);
-    const Ausgabe erz = fahre(projekt(k_erz), vor_schl(0.0f), 0, 4);
+    const Ausgabe erz = fahre(projekt(k_erz), vor_schl(0.0f), 0, cdj::PULT_PLACES);   // erz/1 is the first stream: the key table index after the places
     const Ausgabe zeile = fahre(projekt(ArrSchluessel{}), vor_schl(2.0f));
     const Ausgabe deck_spaeter = fahre(projekt(k_deck), vor_schl(0.0f), 0, 0, 1);
     const Ausgabe deck_zwei = fahre(projekt(schl(cdj::ARR_SCHL_DECK, 2, cdj::ARR_SCHL_POST)), vor_schl(0.0f), 0, 0);   // another deck: silent key (negative control)
@@ -837,8 +852,8 @@ int main() {
     PRUEF(o_spaeter == o_zeile + 1);   // the instrument sees one sample
   }
 
-  {  // 16b K4 (D-V3): the key table is containers A..D (index 0..3) and the stream buffers 1..16 (index 4..19). strom/9 follows stream 9 (index 12) and only that; deck/2 follows container B (index 1);
-     // erz/1 is stream 1 (index 4). The runs are bit-identical to the row key run, like the DJ keys of case 16.
+  {  // 16b K4 (D-V3): the key table is the places (index 0..PULT_PLACES - 1) and then the stream buffers 1..PULT_STREAMS. strom/9 follows stream 9 (index PULT_PLACES + 8) and only that; deck/2 follows container B (index 1);
+     // erz/1 is stream 1 (index PULT_PLACES). The runs are bit-identical to the row key run, like the DJ keys of case 16.
     const auto projekt = [&](ArrSchluessel key) {
       Bau b(1);
       b.spur(1, ArrArt::audio).clip(1, "c1", 0.0, 8.0, &bass->a);
@@ -846,14 +861,14 @@ int main() {
       b.spur(2, ArrArt::audio).clip(2, "c2", 0.0, 8.0, &klicks->a);
       return b.fertig();
     };
-    static_assert(cdj::ARR_SCHLUESSEL == 4 + 16, "containers A..D plus the 16 streams");
+    static_assert(cdj::ARR_SCHLUESSEL == cdj::PULT_PLACES + cdj::PULT_STREAMS, "tripwire key-table: the arrangement key table is the places of pult.json, then its streams; a file stores the key as a name and a number (deck/<place number>, strom/<stream number>), never as a table index, so the table may grow with the source");
     const Ausgabe zeile = fahre(projekt(ArrSchluessel{}), vor_schl(2.0f));
-    const Ausgabe strom9 = fahre(projekt(schl(cdj::ARR_SCHL_ERZ, 9, cdj::ARR_SCHL_POST)), vor_schl(0.0f), 0, 12);
+    const Ausgabe strom9 = fahre(projekt(schl(cdj::ARR_SCHL_ERZ, 9, cdj::ARR_SCHL_POST)), vor_schl(0.0f), 0, cdj::PULT_PLACES + 8);   // stream 9
     const Ausgabe strom16 = fahre(projekt(schl(cdj::ARR_SCHL_ERZ, 16, cdj::ARR_SCHL_POST)), vor_schl(0.0f), 0, cdj::ARR_SCHLUESSEL - 1);
-    const Ausgabe strom9_falsch = fahre(projekt(schl(cdj::ARR_SCHL_ERZ, 9, cdj::ARR_SCHL_POST)), vor_schl(0.0f), 0, 4);   // the click sits on stream 1: silent key
+    const Ausgabe strom9_falsch = fahre(projekt(schl(cdj::ARR_SCHL_ERZ, 9, cdj::ARR_SCHL_POST)), vor_schl(0.0f), 0, cdj::PULT_PLACES);   // the click sits on stream 1: silent key
     const Ausgabe deck_b = fahre(projekt(schl(cdj::ARR_SCHL_DECK, 2, cdj::ARR_SCHL_POST)), vor_schl(0.0f), 0, 1);
     const Ausgabe deck_b_falsch = fahre(projekt(schl(cdj::ARR_SCHL_DECK, 2, cdj::ARR_SCHL_POST)), vor_schl(0.0f), 0, 0);   // the click sits on container A
-    const Ausgabe erz1 = fahre(projekt(schl(cdj::ARR_SCHL_ERZ, 1, cdj::ARR_SCHL_POST)), vor_schl(0.0f), 0, 4);
+    const Ausgabe erz1 = fahre(projekt(schl(cdj::ARR_SCHL_ERZ, 1, cdj::ARR_SCHL_POST)), vor_schl(0.0f), 0, cdj::PULT_PLACES);
     const auto gleich = [&](const Ausgabe& x) { return x.pml.size() == zeile.pml.size() && std::memcmp(x.pml.data(), zeile.pml.data(), sizeof(float) * x.pml.size()) == 0; };
     std::printf("16b: reduction strom/9 %.2f dB, strom/16 %.2f dB, deck/2 %.2f dB, erz/1 %.2f dB; wrong source: strom/9 on stream 1 %.2f dB, deck/2 on container A %.2f dB\n", strom9.gr, strom16.gr, deck_b.gr, erz1.gr,
                 strom9_falsch.gr, deck_b_falsch.gr);
@@ -1127,6 +1142,50 @@ int main() {
     PRUEF(gleich_komp && gleich_lr);  // track 2's post samples, as a compressor keyed by the same source receives them
     PRUEF(ohne.verzug == 0 && mit.verzug == LAT_S);
     PRUEF(verschoben);
+  }
+
+  {  // 24 host_schluessel_instrument_spur (AM-1): the same host key on an INSTRUMENT track, whose sink is lane capable, so its trim and chain may run inside its track unit, which is before
+     // mischen() captures the post of the key source. The key port must carry the source's post like the key buffer of a compressor on an audio track.
+    Bau b(1);
+    b.spur(1, ArrArt::intern);
+    b.kette(1, {ArrStufe{ArrInsArt::host, 0, true, post_von(2)}});
+    b.spur(2, ArrArt::audio).clip(2, "c2", 0.0, 8.0, &laut->a);
+    b.spur(3, ArrArt::audio).clip(3, "c3", 0.0, 8.0, &bass->a);
+    b.kette(3, {ArrStufe{ArrInsArt::komp, 0, true, post_von(2)}});
+    struct Instrument : PruefSenke {   // as the sink of a loaded device: lane capable, a constant tone on the bus
+      bool parallel_faehig(int) const noexcept override { return true; }
+      void block(int, int64_t, int m, float* l, float* r) noexcept override {
+        for (int i = 0; i < m; ++i) { l[i] += 0.25f; r[i] += 0.25f; }
+      }
+    } instrument;
+    auto tp = std::make_unique<Treiber>();
+    Treiber& t = *tp;
+    t.arr.setze_senke_intern(&instrument);
+    std::vector<float> send_l(cdj::ARR_BLOCK), send_r(cdj::ARR_BLOCK), ret(cdj::ARR_BLOCK, 0.0f), key_l(cdj::ARR_BLOCK), key_r(cdj::ARR_BLOCK), port, komp;
+    bool erster = true;
+    const auto sammeln = [&]() {
+      port.insert(port.end(), key_l.begin(), key_l.begin() + t.n);
+      const float* kp = t.arr.inserts().schluessel_puffer(0, false);
+      komp.insert(komp.end(), kp, kp + t.n);
+    };
+    t.vor_block = [&](int64_t) {
+      if (!erster) sammeln();
+      erster = false;
+      std::fill(key_l.begin(), key_l.end(), 0.0f);
+      t.arr.host_stufe().setze_zeiger(1, send_l.data(), send_r.data(), ret.data(), ret.data(), key_l.data(), key_r.data());
+      t.arr.host_stufe().setze_gesund(1, true);
+    };
+    t.laden(b.fertig());
+    t.arr.start(0.0, 2, false, 0, V, 256, t.k);
+    t.lauf(120000);
+    sammeln();
+    float spitze = 0.0f;
+    for (float v : port) spitze = std::max(spitze, std::fabs(v));
+    const bool gleich = port == komp;
+    std::printf("24: host key on an instrument track: key port peak %.3f; equal to the key buffer of a compressor on an audio track: %s\n", spitze, gleich ? "yes" : "no");
+    PRUEF(t.arr.inserts().host_strukturell(1));
+    PRUEF(spitze > 0.4f);
+    PRUEF(gleich);
   }
 
   PRUEF_ENDE();

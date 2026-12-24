@@ -88,6 +88,7 @@ export class KatalogJob {
   private zeigeVersion = 0;
   private zeigeUnterwegs: { version: number; p: Promise<Zeige | null> } | null = null;
   private fertigWarten: Array<() => void> = [];
+  private bauWarten: Array<(r: { rc: number; grund?: string }) => void> = [];   // baue(): told by the next build that starts
 
   constructor(o: KatalogJobOptionen) { this.o = o; }
 
@@ -113,6 +114,14 @@ export class KatalogJob {
     this.laeuft = true;
     void this.lauf();
     return { laeuft: true };
+  }
+
+  /** A build that starts after this call (a running one may have read the source list before), and its result. */
+  baue(): Promise<{ rc: number; grund?: string }> {
+    if (this.zu) return Promise.resolve({ rc: -1, grund: 'the build job is closed' });
+    const p = new Promise<{ rc: number; grund?: string }>((ok) => { this.bauWarten.push(ok); });
+    if (this.laeuft) this.nachlauf = true; else this.starte();
+    return p;
   }
 
   /** Scans one root of quellen.toml (library plan task 2): `scan --nur <root path>` of the media library, then `katalog --wenn-alt`, as the one child at
@@ -156,8 +165,10 @@ export class KatalogJob {
     try {
       do {
         this.nachlauf = false;
+        const warten = this.bauWarten.splice(0);
         const rc = await this.bau();
         this.letzterOk = rc === 0;
+        for (const w of warten) w({ rc, ...(this.letzter?.grund ? { grund: this.letzter.grund } : {}) });
         // analysis phase (task 8): only after a build that succeeded; when it found values, exactly one more build carries them into the
         // catalogue, and no analysis follows that one (the tried marker would make it find nothing anyway)
         if (rc === 0 && !this.zu && (await this.analyse()) > 0 && !this.zu) this.letzterOk = (await this.bau()) === 0;
@@ -166,6 +177,7 @@ export class KatalogJob {
       this.phase = 'ruht';
       this.laeuft = false;
       this.zeigeCache = null;
+      for (const w of this.bauWarten.splice(0)) w({ rc: -1, grund: 'the build job is closed' });
       this.laufEnde();
       for (const w of this.fertigWarten.splice(0)) w();
     }

@@ -41,7 +41,8 @@ struct KernKonfig {
   // 1.13 Slice 2 (ADR 031 Teil 2): Arbeitsfäden des Warp-Werks (COMPLEX, TONES), 1 bis 8; sie laufen unter den Keylock-Fäden (JACK − 6)
   int warp_faeden = 4;
   // Baukasten S3b: Arbeitsfäden der Baukasten-Graphen (ein Block Vorlauf), 0 bis 8; 0 rechnet im Callback. SCHED_FIFO JACK − 7
-  int graph_faeden = 2;
+  // GRAPH_FAEDEN_AUTO ("auto" in kern.toml, the default): chosen at start by waehle_graph_faeden()
+  int graph_faeden = -1;
   // 1.15 A1b (mix tools): the channel limiter on bus/1..4 is built once and cannot change afterwards (vorhalt and true peak set the
   // latency). D8: 0 (default) = the four limiters are not built, latency 0, the lim/* rows exist but do nothing (the "not built" behaviour
   // itself is A5b: setze_kanal_limiter); 0.1 to 20 builds them with this lookahead. True peak off = sample peaks, on adds 12 samples.
@@ -104,6 +105,15 @@ struct CpuKern {
 };
 // Reads cpu<N>/topology/core_id and physical_package_id below `wurzel`, sorted by cpu; a CPU without readable files is left out. An unreadable tree gives {}.
 std::vector<CpuKern> lies_cpu_topologie(const std::string& wurzel = "/sys/devices/system/cpu");
+
+// The worker threads of the graph works and where the number comes from (for the start line). A number from kern.toml wins;
+// "auto" takes the physical cores of the CPUs the process may run on (`erlaubt`, nullptr = all), at least 2 and at most 4.
+constexpr int GRAPH_FAEDEN_AUTO = -1;
+struct GraphFaedenWahl {
+  int faeden = 2;
+  std::string herkunft;
+};
+GraphFaedenWahl waehle_graph_faeden(int konfiguriert, const std::vector<CpuKern>& topologie, const std::vector<int>* erlaubt);
 
 struct HallCpuWahl {
   std::vector<int> cpus;       // one CPU per worker, ascending; fewer than `gewollt` when there are not enough free physical cores

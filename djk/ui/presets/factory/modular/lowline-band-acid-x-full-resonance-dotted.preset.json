@@ -1,0 +1,75 @@
+{
+ "schema": 1,
+ "name": "Lowline Band Acid x Full Resonance Dotted",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "lowline-stimme",
+ "werte": {
+  "knob1": 0,
+  "knob2": 0,
+  "knob3": 0,
+  "knob4": 0,
+  "knob5": 0,
+  "knob6": 0.15,
+  "knob7": 0,
+  "knob8": 0.5,
+  "knob9": 0.4,
+  "knob10": 0.92,
+  "knob11": 0.1,
+  "knob12": 0,
+  "knob13": 0.3481,
+  "knob14": 0,
+  "knob15": 0,
+  "knob16": 0,
+  "knob17": 0,
+  "knob18": 0,
+  "knob19": 0,
+  "knob20": 0,
+  "knob21": 0.3333,
+  "knob23": 0.3339,
+  "knob24": 0.5,
+  "knob25": 0.5,
+  "knob26": 0,
+  "knob27": 0,
+  "knob28": 0.5,
+  "knob29": 0.5,
+  "knob30": 0.5,
+  "knob31": 0
+ },
+ "modulation": [
+  {
+   "quelle": "takt:0.75:saege",
+   "ziel": "fl_f.pos",
+   "tiefe": -0.18,
+   "glatt": 4
+  }
+ ],
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "acid",
+  "charakter": [
+   "aggressive",
+   "tight",
+   "thin",
+   "evolving"
+  ],
+  "genre": [
+   "acid",
+   "techno"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 4,
+  "text": "Lowline Band Acid x Full Resonance with a bar-locked movement (cutoff, dotted)."
+ },
+ "tags": [
+  "lowline-stimme",
+  "bred",
+  "moving"
+ ],
+ "notiz": "Bred 2026-12-22 from two kept presets, bar-locked movement added; auditioned by the owner 2026-12-22 (Hoerbank).",
+ "angelegt": "2026-12-22T00:00:00.000Z",
+ "geaendert": "2026-12-22T00:00:00.000Z"
+}

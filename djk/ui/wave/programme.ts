@@ -2,7 +2,8 @@
 //   rubberband  time-stretch and pitch-shift (R3 engine), reads and writes a WAV file
 //   hall_render the hall of the studio (djk/instruments/reverb_dsp, src/bin/hall_render.rs), raw f32 stereo on stdin and stdout
 //   graph_render an effect graph over raw f32 stereo (djk/instruments/modular_dsp, src/bin/graph_render.rs), used by the riser sampler
-// Both run at the lowest priority (`nice -n 19`) with a time limit; a missing program is refused `<name>_fehlt` (503) with the way to get it.
+//   preset_breed crosses kept presets of an instrument graph (same crate, src/bin/preset_breed.rs), JSON on stdin and stdout, used by presets/zucht.ts
+// All run at the lowest priority (`nice -n 19`) with a time limit; a missing program is refused `<name>_fehlt` (503) with the way to get it.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -27,6 +28,13 @@ export function graphRenderPfad(): string {
   const kandidaten = [path.join(os.homedir(), '.local', 'lib', 'cypherdj', 'bin', 'graph_render'), path.join(REPO, 'djk', 'instruments', 'target', 'release', 'graph_render')];
   return kandidaten.find((k) => fs.existsSync(k)) ?? kandidaten[0];
 }
+/** The preset_breed binary: CYPHERDJ_PRESET_BREED, else the installed one (djk/instruments/install.sh preset_breed), else the cargo build of the checkout. */
+export function presetBreedPfad(): string {
+  const env = process.env.CYPHERDJ_PRESET_BREED;
+  if (env) return env;
+  const kandidaten = [path.join(os.homedir(), '.local', 'lib', 'cypherdj', 'bin', 'preset_breed'), path.join(REPO, 'djk', 'instruments', 'target', 'release', 'preset_breed')];
+  return kandidaten.find((k) => fs.existsSync(k)) ?? kandidaten[0];
+}
 export const rubberbandPfad = (): string => process.env.CYPHERDJ_RUBBERBAND ?? 'rubberband';
 
 /** Runs `nice -n 19 <programm> <args>`; `stdin` goes in, stdout comes back. A start error ENOENT is `<name>_fehlt` (503). Non-zero exit or the time limit: `programm_fehler` (500). */
@@ -46,6 +54,7 @@ export function lasse(name: string, programm: string, args: string[], stdin?: Bu
         nein(new WaveFehler(503, `${name}_fehlt`, `${name} is not installed at ${programm}`
           + (name === 'hall_render' ? ' (build it: djk/instruments/install.sh hall_render, or set CYPHERDJ_HALL_RENDER)'
             : name === 'graph_render' ? ' (build it: djk/instruments/install.sh graph_render, or set CYPHERDJ_GRAPH_RENDER)'
+            : name === 'preset_breed' ? ' (build it: djk/instruments/install.sh preset_breed, or set CYPHERDJ_PRESET_BREED)'
             : ' (install the rubberband package, or set CYPHERDJ_RUBBERBAND)')));
       } else if (code !== 0) nein(new WaveFehler(500, 'programm_fehler', `${name} ended with code ${code}: ${text.slice(0, 300)}`));
       else ok(Buffer.concat(aus));

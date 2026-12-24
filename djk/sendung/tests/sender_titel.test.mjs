@@ -97,6 +97,9 @@ function baue(t, ziele, { geheim, vorTitel = null, abgriffArgs, takt = TAKT } = 
 }
 
 const live = (b, name) => bis(() => b.stand()?.ziele[name]?.zustand === 'live', `${name} live`);
+// The title call is over once the state shows the title. The server having the request is not enough: the sender still waits for the answer, and a
+// `nachLive` that meets this call in flight adds nothing.
+const angekommen = (b, titel) => bis(() => b.stand().ziele.lokal.titel === titel, `the title ${titel} answered`);
 
 test('a title in titel.json goes to the live target with the right call and shows in the state', async (t) => {
   const f = await fake(t);
@@ -237,7 +240,7 @@ test('nachLive sends the last title again once, also inside the throttle window'
   await b.s.start();
   await live(b, 'lokal');
   b.schreibeTitel('Der Titel');
-  await bis(() => f.titel.length === 1, 'sent');
+  await angekommen(b, 'Der Titel');
   b.s.nachLive('lokal');
   await bis(() => f.titel.length === 2, 'sent again after the new connect');
   assert.equal(f.titel[1].song, 'Der Titel');
@@ -251,7 +254,7 @@ test('nachLive keeps one update per target in flight: three immediate calls make
   await b.s.start();
   await live(b, 'lokal');
   b.schreibeTitel('X');
-  await bis(() => f.titel.length === 1, 'sent');
+  await angekommen(b, 'X');
   for (let i = 0; i < 3; i++) b.s.nachLive('lokal');
   await bis(() => f.titel.length >= 2, 'a resend');
   await warte(ABSTAND + 4 * TAKT);

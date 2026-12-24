@@ -3,8 +3,8 @@
 
 A base suite (mock_core, hand, py-contract, py-tools) becomes `<base>-1..n`: alles.sh runs the parts side by side, every part runs its own files.
 The assignment is greedy on measured seconds (tools/teile_zeiten.txt: `<base> <seconds> <file>`, longest first onto the lightest part, a tie goes to
-the lower part number, an unknown file counts 5 s). hand: a file that mentions a test instance letter (`instanz|INSTANZ|durchstich_`) is pinned to
-part 1, which alles.sh runs under the instance lock g; part 2 needs no lock. A part without a file is never started.
+the lower part number, an unknown file counts 5 s). hand: a file that mentions a test instance letter or the page server stack (PIN below) is pinned
+to part 1, which alles.sh runs under the instance lock g; part 2 needs no lock. A part without a file is never started.
 A unit is a file relative to the suite folder, or (only if the table lists them) a pytest node id `tests/test_x.py::Class` that replaces its file.
 
   alles_parts.py --namen                         all part names, in the order of alles.sh ALLE
@@ -35,7 +35,8 @@ TEILE = {
 }
 REIHENFOLGE = ("py-tools", "mock_core", "py-contract", "hand")   # their order in alles.sh ALLE
 UNBEKANNT = 5.0
-PIN = re.compile(r"instanz|INSTANZ|durchstich_")
+# media_library.mjs takes the lock of the test instance when it is imported: a file that names only it needs part 1 too (CI 868: hand_stimme_seite in part 2 beside part 1)
+PIN = re.compile(r"instanz|INSTANZ|durchstich_|support/mediathek\.mjs")
 ART = {"mock_core": "node", "hand": "node", "py-contract": "pytest", "py-tools": "pytest"}
 
 

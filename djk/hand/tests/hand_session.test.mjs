@@ -57,7 +57,7 @@ test('session: every aktion hits its route with its fields only and the cypher h
   assert.deepEqual(w.inputSchema.properties.aktion.enum, [...new Set(FAELLE.map((f) => f[0].aktion))]);
   assert.deepEqual(w.inputSchema.properties.raster.enum, ['1/4', '1/2', '1', 'takt', '4takte']);
   for (const wort of ['kein_projekt', 'zelle_leer', 'spur_unbekannt', 'keine_uhr', 'zelle_laedt', 'zeilen_voll', 'ki_gestoppt', 'beschaeftigt', 'argument_ungueltig',
-    'loopdeck szene', 'session szene', 'launches one deck', 'across all columns', 'neue_zelle', 'zum_sampler', 'nur_keylock', 'zellen_ungueltig', 'einmal_zu_lang']) assert.ok(voll(w).includes(wort), `description names ${wort}`);
+    'loopdeck szene', 'session szene', 'launches a row of the tracks', 'across all columns', 'neue_zelle', 'zum_sampler', 'nur_keylock', 'zellen_ungueltig', 'einmal_zu_lang']) assert.ok(voll(w).includes(wort), `description names ${wort}`);
   // the model stores `blende: true` only and `transponieren` as an integer of at most 24 semitones: the schema says so
   assert.deepEqual(w.inputSchema.properties.blende.enum, [true, null]);
   assert.deepEqual([w.inputSchema.properties.transponieren.type, w.inputSchema.properties.transponieren.minimum, w.inputSchema.properties.transponieren.maximum], [['integer', 'null'], -24, 24]);

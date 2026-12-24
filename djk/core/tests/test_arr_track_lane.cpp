@@ -92,7 +92,7 @@ static cdj::ArrSnapshot* snap_dj(const cdj::ArrAudio* a) {
   return s;
 }
 
-static constexpr int KAN = 4;
+static constexpr int KAN = cdj::PULT_PLACES;   // one DJ output per place of pult.json
 struct Paare {   // the DJ pair 1 and the fx/3 pair 1 (what the kernel hands before every block)
   std::vector<float> l, r, fl, fr;
 };

@@ -297,8 +297,8 @@ test('V1 Attrappe: /zustand/arr trägt genau die Felder aus Spec 3.1, nr trägt 
   const s = lies(at.url);
   try {
     await warte(100);
-    const saat = { format: 'cypherdj-projekt/1', name: 'Arr', rev: 1, wiedergabe_rev: 7, tempo_bpm: 120, taktart: [4, 4],
-      loop: { an: false, von_beat: 0, bis_beat: 32 }, metronom: { an: false, pegel_db: -12, ziel: 'master' }, spuren: [] };
+    const saat = { format: 'cypherdj-projekt/4', name: 'Arr', rev: 1, wiedergabe_rev: 7, tempo_bpm: 120, taktart: [4, 4],
+      loop: { an: false, von_beat: 0, bis_beat: 32 }, metronom: { an: false, pegel_db: -12, ziel: 'master' }, spuren: [], gruppen: [], master: { fader_db: 0 } };
     await post(at.url, '/attrappe/saat', { projekt: saat });
     for (let i = 0; i < 30 && !s.n.some((x) => x.a === '/zustand/arr'); i++) await warte(50);
     const m = s.n.find((x) => x.a === '/zustand/arr');

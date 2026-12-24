@@ -4,8 +4,9 @@
 import type { Projekt } from '../../project/model.ts';
 import { maschineAm } from './machine_am.ts';
 import type { PlatzNr } from './machine_notes.ts';
+import { pultPlaceNumbers } from '../../../contract/pult.ts';
 
-const PLAETZE = [1, 2, 3, 4] as const;
+const PLAETZE = pultPlaceNumbers;
 export interface AufnahmeEinheitSicht {
   platz: PlatzNr; nr: number; spur_id: string; typ: string; offen: boolean; maschineOffen: boolean;
   spielt: boolean;                   // a cell of this unit plays now (LOOP and PRE need one)

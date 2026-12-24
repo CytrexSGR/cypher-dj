@@ -10,15 +10,18 @@ Series brake (`Serie`): N tracks in a row that fail in the same stage for the sa
 (`ist_dateibefund`: the reason codes of `pruefen.py`, and for the other stages the reasons `pflege.ist_kaputt` reads as a broken file), mean the cause
 lies in the runner or its environment, not in the tracks. Findings about files neither count nor break a series; a track that comes through breaks it.
 `run.py` acts on both: it stops, gives the rows back to `offen` (behind all others, so the next run works past them) and ends with its own exit code.
-A series seen a second time under the same fingerprint, stage and reason (`serie_bekannt`, kept in `serien.json` of the state folder) is no longer a
-reason to stop when the reason can lie in the track (a time limit, memory, a crash of the child): then the tracks are booked as failed and the night goes
-on. A reason that lies in the runner (`LAEUFER_GRUENDE`, e.g. the incident's `kein_ergebnis`) stops every time and books nothing.
+The series is remembered with the time of that first halt (`serien.json` of the state folder, keyed by fingerprint, stage and reason). The timer starts
+the runner again a few minutes later, so for `SERIE_FRIST_S` after the first halt one such failure is enough to stop again: nothing is booked and the
+queue is not used up. Only later is a second series booked as failed tracks and the run goes on, and only when the reason can lie in the track (a time
+limit, memory, a crash of the child). A reason that lies in the runner (`LAEUFER_GRUENDE`, e.g. the incident's `kein_ergebnis`) stops every time and
+books nothing. A stage that gets through ends the memory of its series (`serie_vergessen`).
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 DJK = Path(__file__).resolve().parents[1]
@@ -26,6 +29,7 @@ DJK = Path(__file__).resolve().parents[1]
 SERIE_VORGABE = 20          # tracks in a row that fail alike before the run stops (`--serie N`, 0 switches the brake off)
 SERIEN_DATEI = "serien.json"   # in the state folder: the series that stopped a run, with the code fingerprint it ran under
 SERIEN_GEMERKT = 16         # series kept in that file
+SERIE_FRIST_S = 12 * 3600   # this long after its first halt a remembered series is not booked as failed tracks: every run stops again
 SERIE_MERKEN = 8            # fingerprints a restarted runner remembers (so a pull back and forth cannot make a loop)
 
 # sources outside the package whose constants are stage versions the runner compares (`stufen._erzeuger`)
@@ -85,16 +89,36 @@ def _serien_lesen(ordner: Path) -> list[dict]:
     return [z for z in d if isinstance(z, dict)] if isinstance(d, list) else []
 
 
-def serie_bekannt(ordner: Path, code: str, stufe: str, art: str) -> bool:
-    """True when a series of this stage and reason stopped a run under this fingerprint before. A file that cannot be read says no (stop, never book)."""
-    return any((z.get("code"), z.get("stufe"), z.get("grund")) == (code, stufe, art) for z in _serien_lesen(ordner))
+def serie_bekannt(ordner: Path, code: str, stufe: str, art: str) -> dict | None:
+    """The remembered series of this stage and reason under this fingerprint (`zeit` of its first halt, `zahl` of tracks), else None. A file that
+    cannot be read says None (stop, never book)."""
+    return next((z for z in _serien_lesen(ordner) if (z.get("code"), z.get("stufe"), z.get("grund")) == (code, stufe, art)), None)
 
 
-def serie_merken(ordner: Path, code: str, stufe: str, art: str, zeit: str) -> None:
-    """Notes a series that stopped a run. A file that cannot be written is no reason to stop the stop."""
-    if serie_bekannt(ordner, code, stufe, art):
-        return
-    liste = (_serien_lesen(ordner) + [{"code": code, "stufe": stufe, "grund": art, "zeit": zeit}])[-SERIEN_GEMERKT:]
+def serie_alt(satz: dict) -> bool:
+    """True when the first halt of the remembered series lies at least `SERIE_FRIST_S` back. A time that cannot be read counts as young."""
+    try:
+        return (datetime.now(timezone.utc) - datetime.fromisoformat(satz["zeit"])).total_seconds() >= SERIE_FRIST_S
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def serie_merken(ordner: Path, code: str, stufe: str, art: str, zeit: str, zahl: int) -> None:
+    """Notes a series that stopped a run; one already noted keeps its first time. A file that cannot be written is no reason to stop the stop."""
+    if serie_bekannt(ordner, code, stufe, art) is None:
+        neu = {"code": code, "stufe": stufe, "grund": art, "zeit": zeit, "zahl": zahl}
+        _serien_schreiben(ordner, (_serien_lesen(ordner) + [neu])[-SERIEN_GEMERKT:])
+
+
+def serie_vergessen(ordner: Path, stufe: str) -> None:
+    """Stage `stufe` got through: the series that stopped runs there are over."""
+    liste = _serien_lesen(ordner)
+    rest = [z for z in liste if z.get("stufe") != stufe]
+    if len(rest) != len(liste):
+        _serien_schreiben(ordner, rest)
+
+
+def _serien_schreiben(ordner: Path, liste: list[dict]) -> None:
     ziel = Path(ordner) / SERIEN_DATEI
     tmp = ziel.with_name(f"{ziel.name}.{os.getpid()}.tmp")
     try:
@@ -106,20 +130,21 @@ def serie_merken(ordner: Path, code: str, stufe: str, art: str, zeit: str) -> No
 
 class Serie:
     """Counts failed tracks in the order they were booked. `fehler` answers the shas of the series when it reaches `n` (and starts counting again),
-    else None; `erfolg` (a track came through) ends a series. Not thread-safe: the runner calls it under its lock."""
+    else None; `sofort` (a remembered series whose reason is still there) needs only this one. `erfolg` (a track came through) ends a series.
+    Not thread-safe: the runner calls it under its lock."""
 
     def __init__(self, n: int):
         self.n = int(n)
         self._schluessel: tuple[str, str] | None = None
         self._shas: list[str] = []
 
-    def fehler(self, sha: str, stufe: str, art: str, grund: str = "") -> list[str] | None:
+    def fehler(self, sha: str, stufe: str, art: str, grund: str = "", sofort: bool = False) -> list[str] | None:
         if self.n <= 0 or ist_dateibefund(art, stufe, grund):
             return None
         if self._schluessel != (stufe, art):
             self._schluessel, self._shas = (stufe, art), []
         self._shas.append(sha)
-        if len(self._shas) < self.n:
+        if len(self._shas) < self.n and not sofort:
             return None
         aus, self._shas = self._shas, []
         return aus

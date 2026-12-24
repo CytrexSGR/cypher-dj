@@ -132,7 +132,7 @@ static void lader_faelle() {
 #define TR(x) auto x##_p = std::make_unique<Treiber>(); Treiber& x = *x##_p;
 static constexpr int64_t V = 537;
 static constexpr double SPB_D = 22500.0;   // samples per beat at 128 BPM
-static const double MITTE = 0.70710677;
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 static double db_von(double x) { return 20.0 * std::log10(x); }
 
 static int reg(Treiber& t, const char* pfad) {
@@ -223,8 +223,10 @@ static uint64_t szenario_ohne_ret_lane(const cdj::ArrAudio* a, bool mit_tausch) 
   return hash_aus(t);
 }
 // taken from the build of kern2 @ b4b58a3b0 (before this task's core change), see the commit message
-static constexpr uint64_t HASH_OHNE_LANE_VOR = 0x4cdc9e97b50983c3ULL;
-static constexpr uint64_t HASH_OHNE_LANE_VOR_TAUSCH = 0xdc32d991f3473b83ULL;
+// Re-pinned 2026-12-22 (ADR 053, balance pan law on tracks). Old against new build: without the track pan lane every output sample is sqrt(2) times the old one
+// (to 4e-6 of the peak), nothing else moved.
+static constexpr uint64_t HASH_OHNE_LANE_VOR = 0xa3e07d61b568a38bULL;
+static constexpr uint64_t HASH_OHNE_LANE_VOR_TAUSCH = 0xca8b22dafb209ab3ULL;
 
 static void kern_faelle() {
   auto a = Audio::gleich(600000, 0.25f);

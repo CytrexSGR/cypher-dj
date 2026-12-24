@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
 import { BASS_BAHNEN } from '../project/machine_bass_punkte.ts';
 import { passSchritte as tsPass, reihenfolge as tsReihe } from '../project/machine_direction.ts';
+import { voll } from './helpers/places.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(HIER, '..', 'public');
@@ -62,7 +63,7 @@ before(async () => {
     html: fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'),
     antworten: {
       'GET /bestand': { j: [] }, 'GET /loops': { j: [] },
-      'GET /lage': () => ({ j: { plaetze: [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'leer' }],
+      'GET /lage': () => ({ j: { plaetze: voll([{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'leer' }]),
         container: [{ art: 'modul' }, { art: 'player' }, { art: 'leer' }, { art: 'modul' }] } }),
       'GET /maschine/stand': () => ({ j: { 2: { gruppe_id: 'g1', typ: 'lowline', raster: 'takt', swing: 0, perform: false, laenge_steps: 16, fill: 0,
         lauf: { muster: null, ab_beat: 0, wartend: null, durchlauf: 0 }, spuren: [{ spur_id: 's1', name: 'M2.1', zellen: [] }] } } }),

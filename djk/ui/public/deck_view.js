@@ -1,9 +1,10 @@
 // Deck sections: building, library load, waveforms, status line, level meters.
 import { DECKS } from './curves.js';
+import { zaehlText } from './format_text.js';
 import { CONTAINER, playerKanal } from './kanaele.js';
 import { Laufansicht, Uebersicht, Kopf, SR, leseWelle, ersteVolleEins } from './wave.js';
 import { einsHinweis, EINS_HINWEIS_TEXT, KOPIE_TEXT, variText, keylockStand, kisteText } from './messages.js';
-import { $, $$, BUCHSTABE, LADE_DECKS, deckAnsicht, klasseLaden, melde, zustand } from './page_state.js';
+import { $, $$, BUCHSTABE, LADE_DECKS, deckAnsicht, klasseLaden, ladeFarbe, ladeWort, melde, zustand } from './page_state.js';
 import { bindeDeckBedienung, holeHotcues, holeLoop, holeRaster, holeSlip, loopAktiv } from './deck_griffe.js';
 import { filtere, zeigeReiterInfo } from './seitenrahmen.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
@@ -11,6 +12,7 @@ import { zeigeExport } from './live_view.js';
 import { proTaktJetzt, zeigeSchlagPunkte } from './bar_live.js';
 import { pegelAnteil, setzeBalken } from './bedien/meter.js';
 import { bindeAnschluss } from './anschluss/connection_view.js';
+import { buildStemRow, setStemHooks, showStemRow } from './deck_stems.js';
 import { ANSCHLUSS_DECKS } from './anschluss/connection_model.js';
 const STATUS_TEXT = ['LOADED', 'LOADED', 'PLAYING', 'LOOP', 'ROLL', 'FALLBACK'];
 
@@ -25,16 +27,17 @@ export function baueDecks() {
       if (deckAnsicht[n].zieh) return;   // Review E9 F10: während des Ziehens nicht zoomen, sonst ändert sich die Sprungweite
       const l = deckAnsicht[n].lauf;
       l.takte = Math.min(64, Math.max(2, e.deltaY > 0 ? l.takte * 2 : l.takte / 2));
-      $('[data-lauf]', d).title = `${l.takte} bars · mouse wheel zooms`;
+      $('[data-lauf]', d).title = `${zaehlText(l.takte, 'bar')} · mouse wheel zooms`;
     }, { passive: false });
     bindeDeckBedienung(n, d);   // Plan E9
+    buildStemRow(n, d);   // the four stems of the track, or MAKE STEMS
     $('.buchstabe', d).textContent = BUCHSTABE[n];
-    $('.nr', d).textContent = n;
     $('[data-kanal]', d).dataset.kanal = playerKanal(n);
     bindeAnschlussAmDeck(n, d);
     for (const t of $$('[data-taste]', d)) { t.dataset.pfad = `${playerKanal(n)}/${t.dataset.taste}`; t.disabled = true; }
   }
   for (const c of CONTAINER) baueZug($(`.zug[data-kanalzug="${c.pfad}"]`), c.pfad);   // the four container strips A..D, one per place
+  setStemHooks({ load: laden, reload: ladeBestand });
 }
 // NEXT TRACK key of a deck: only deck 1 and 2 can be ranked (the server knows their loaded track), the other decks drop key and window
 function bindeAnschlussAmDeck(n, d) {
@@ -94,7 +97,7 @@ export async function ladeBestand() {
     for (const n of LADE_DECKS) {
       const b = document.createElement('button');
       b.className = `laden tb tb-klein tb-bereich ${klasseLaden(n)}`;
-      b.textContent = `LOAD ${BUCHSTABE[n]}`;
+      b.textContent = `LOAD ${ladeWort(n)}`; b.style.setProperty('--farbe', ladeFarbe(n));
       b.dataset.deck = n;
       b.addEventListener('click', () => laden(n, e));
       td.append(b);
@@ -163,6 +166,7 @@ export function zeigeDeck(n) {
   for (const t of $$('.bedienreihe button', d)) t.disabled = status === 0;   // Plan E9
   const la = loopAktiv(z);
   zeigeExport(n);
+  showStemRow(n);
   $('[data-loopan]', d)?.classList.toggle('an', la);
   if (deckAnsicht[n] && deckAnsicht[n].loopWar !== la) { deckAnsicht[n].loopWar = la; if (la) holeLoop(n); else deckAnsicht[n].loop = null; }
   $('.taste.play', d).classList.toggle('an', status >= 2);
@@ -188,14 +192,14 @@ export function zeigeDeck(n) {
   if (hEl) { hEl.hidden = !hinweis; hEl.textContent = hinweis ?? ''; hEl.title = EINS_HINWEIS_TEXT; }
   const r = deckAnsicht[n]?.raster;   // Zählung ab der ersten vollen Eins im Track, nicht erst ab dem analysierten Stück
   const eins = r ? ersteVolleEins(eg?.erste_eins_quell_beat ?? r.eins ?? 0, r.ersterSchlagFrame, r.framesProBeat) : (eg?.erste_eins_quell_beat ?? 0);
-  const gesamt = eg?.beats ? Math.floor((eg.beats - eins) / 4) : null;
+  const gesamt = eg?.beats ? Math.ceil((eg.beats - eins) / 4) : null;   // the started last bar counts, as the position does
   if (!z) { $('[data-bar]', d).textContent = '1.1'; $('[data-von]', d).textContent = gesamt ? `/ ${gesamt}` : ''; return; }
-  const rel = z.quell_beat - eins;
+  const rel = eg?.beats ? Math.min(z.quell_beat - eins, eg.beats - eins - 1) : z.quell_beat - eins;   // past the end: the last beat
   const bar = Math.floor(rel / 4) + 1;
   const schlag = Math.floor(((rel % 4) + 4) % 4) + 1;
   $('[data-bar]', d).textContent = rel < 0 ? '–' : `${bar}.${schlag}`;
   $('[data-von]', d).textContent = gesamt ? `/ ${gesamt}` : '';
-  $('[data-rest]', d).textContent = Number.isFinite(z.beats_bis_ende) ? `${Math.max(0, Math.floor(z.beats_bis_ende / 4))} bars` : 'loop';
+  $('[data-rest]', d).textContent = Number.isFinite(z.beats_bis_ende) ? zaehlText(Math.max(0, Math.floor(z.beats_bis_ende / 4)), 'bar') : 'loop';
   for (const tr of $$('#liste tr')) tr.classList.toggle(`auf-${n}`, tr.dataset.material === id);
 }
 

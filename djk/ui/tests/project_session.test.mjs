@@ -4,19 +4,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { neuesProjekt, pruefeProjekt, istHalten, loopDeckGruppe, sessionRaster, sessionSzenen, alleZellen, kanonisch, TEMPO_MIN, TEMPO_MAX } from '../project/model.ts';
+import { neuesProjekt, pruefeProjekt, istHalten, sessionRaster, sessionSzenen, alleZellen, kanonisch, TEMPO_MIN, TEMPO_MAX } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { uebersetze } from '../project/playback.ts';
 import { Projekte } from '../project/storage.ts';
+import { livePlayer } from './support/project.mjs';
 
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 const SHA = 'a'.repeat(64);
 const zelle = (id, extra = {}) => ({ id, name: 'Loop', farbe: 3, art: 'loop', sha256: SHA, beats: 4, bpm: 120, gain_db: 0, ...extra });
-const live = () => {
-  let p = neuesProjekt('sess'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
-  p = fuehreListeAus(p, [{ befehl: 'loopdeck_neu', platz: 1 }]).projekt;
-  return fuehreListeAus(p, [{ befehl: 'loopdeck_neu', platz: 2 }]).projekt;
-};
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'sess');
 const szenen = () => Array.from({ length: 8 }, (_, i) => ({ id: `sz${i + 1}`, name: '', farbe: 0 }));
 const mitSession = (f) => { const p = kopie(live()); p.session = { raster: 'takt', szenen: szenen() }; f?.(p); return p; };
 const fehler = (p) => { const u = pruefeProjekt(kopie(p)); return 'fehler' in u ? u.fehler : null; };
@@ -31,7 +28,7 @@ test('session on a live project validates; raster must be a LoopRaster', () => {
 test('session on a production project is refused', () => {
   const p = neuesProjekt('prod'); p.session = { raster: 'takt', szenen: szenen() };
   assert.match(fehler(p), /session/);
-  const q = mitSession(); delete q.live; delete q.plaetze; delete q.gruppen; q.gruppen = []; q.spuren = [];
+  const q = mitSession(); delete q.live; delete q.plaetze; delete q.loopplayer; q.gruppen = []; q.spuren = [];
   assert.match(fehler(q), /session/);
 });
 
@@ -100,16 +97,13 @@ test("a cell raster must be a LoopRaster; 'ende' is refused in S1", () => {
   }
 });
 
-test('without a session block sessionRaster reads the raster of the first loop deck that has one', () => {
-  const p = live();   // two decks, no session block
+test('without a session block sessionRaster reads the raster of the loop player', () => {
+  const p = live();   // no session block
   assert.equal(p.session, undefined);
   assert.equal(sessionRaster(p), 'takt');
-  const alt = JSON.parse(JSON.stringify(p));
-  for (const n of [1, 2]) loopDeckGruppe(alt, n).loopdeck.raster = '1';
-  assert.equal(sessionRaster(alt), '1', 'an old project whose decks are on grid 1: SESSION and the DJ place launch on the same grid');
-  const nur2 = JSON.parse(JSON.stringify(p));
-  loopDeckGruppe(nur2, 2).loopdeck.raster = '1/2';
-  assert.equal(sessionRaster(nur2), 'takt', 'the first deck decides');
+  const alt = kopie(p);
+  alt.gruppen[0].loopdeck.raster = '1';
+  assert.equal(sessionRaster(alt), '1', 'SESSION and the DJ place launch on the same grid');
   alt.session = { raster: '4takte', szenen: sessionSzenen(alt) };
   assert.equal(sessionRaster(alt), '4takte', 'the session block wins');
 });
@@ -137,8 +131,7 @@ test('a project written with session and halten slots round-trips through save a
     const ps = new Projekte(d);
     const { slug } = ps.lege('rt', { live: true });
     let p = ps.lies(slug);
-    p = fuehreListeAus(p, [{ befehl: 'loopdeck_neu', platz: 1 }]).projekt;
-    p = kopie(p);
+    p = kopie(p);   // the loop player is in every new live project
     p.session = { raster: '1/2', szenen: szenen() };
     p.session.szenen[1] = { id: 'sz2', name: 'Break', farbe: 7, bpm: 130, takte: 8, folge: { sprung: 3 } };
     const sp = p.spuren;

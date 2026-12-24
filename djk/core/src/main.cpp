@@ -59,9 +59,11 @@
 #include "cypherdj/warp_factory.h"
 #include "cypherdj/loader.h"
 #include "cypherdj/midi_output.h"
+#include "cypherdj/midi_port_name.h"
 #include "cypherdj/net.h"
 #include "cypherdj/latch.h"
 #include "cypherdj/restart.h"
+#include "cypherdj/pult_table.h"
 #include "cypherdj/ring.h"
 #include "cypherdj/self_guard.h"
 #include "cypherdj/telemetry.h"
@@ -136,7 +138,7 @@ int main(int argc, char** argv) {
   }
 
   // Riegel vor allem anderen (INTERFACES §8): ohne Freigabe weder Ring noch JACK-Client
-  char ziel[4][256];
+  char ziel[CDJ_RING_KANAELE][256];
   const int n_ziele = master ? (cue ? 4 : 2) : 0;
   for (int k = 0; k < n_ziele; ++k) {
     std::snprintf(ziel[k], sizeof ziel[k], "%s%s", k < 2 ? master : cue, k % 2 ? "R" : "L");
@@ -302,9 +304,21 @@ int main(int argc, char** argv) {
   }
   // Baukasten S3b: das Graph-Werk. Plätze und Fäden entstehen hier, vor jack_activate und mlockall; die Priorität setzt
   // gr_prio, sobald der JACK-Faden seine kennt (ohne Echtzeit-Recht rechnet das Werk synchron im Callback, D10).
-  std::unique_ptr<cdj::GraphWerk> graph_werk = cdj::graph_werk_neu({konf.graph_faeden});
+  // graph_faeden "auto": by the physical cores of the CPUs this process may use (the unit's CPUAffinity, djk-start KERN_CPUS)
+  std::vector<int> graph_cpus;
+  {
+    cpu_set_t cs;
+    CPU_ZERO(&cs);
+    if (sched_getaffinity(0, sizeof cs, &cs) == 0)
+      for (int c = 0; c < CPU_SETSIZE; ++c)
+        if (CPU_ISSET(c, &cs)) graph_cpus.push_back(c);
+  }
+  const cdj::GraphFaedenWahl graph_wahl =
+      cdj::waehle_graph_faeden(konf.graph_faeden, cdj::lies_cpu_topologie(), graph_cpus.empty() ? nullptr : &graph_cpus);
+  std::unique_ptr<cdj::GraphWerk> graph_werk = cdj::graph_werk_neu({graph_wahl.faeden});
   g_kern->setze_graph_werk(graph_werk.get());
-  std::fprintf(stderr, "Graph-Werk: %d Fäden, %d Plätze, ein Block Vorlauf\n", graph_werk->faeden(), cdj::GW_PLAETZE);
+  std::fprintf(stderr, "Graph-Werk: %d Fäden, %d Plätze, ein Block Vorlauf (threads %d from %s)\n", graph_werk->faeden(), cdj::GW_PLAETZE,
+               graph_wahl.faeden, graph_wahl.herkunft.c_str());
   // mehrkern Task 4/5: the Halls of the arrangement's return strips on a HallPool (reverb_pool.h). Threads are created here, before jack_activate and mlockall; the
   // priority is set by hall_prio once the JACK thread knows its own. kern.toml hall_faeden (0 = no pool) and hall_cpus (empty: distinct physical cores, the first
   // core stays free, see waehle_hall_cpus). The deadline is 25 % of the real sub-block of mischen(): min(JACK buffer, MIX_BLOCK) samples at 48 kHz. The pool is
@@ -411,6 +425,7 @@ int main(int argc, char** argv) {
   static cdj::SpektrumSender spektrum_sender(g_kern->mixer());   // 1.15 A7b: analysis side of the spectrum path, ticked by the 2 ms loop of the net thread (static: outlives the net thread)
   netz.verbinde_spektrum(&spektrum_sender);
   g_kern->verbinde_huellen(huellen);  // Ohr (§6.2), vor mlockall
+  g_kern->connect_scope(open_scope_ring(inst));   // live tap (§6.6), before mlockall; without it /k/scope/tap is refused
   g_kern->setze_deck_konfig((float)konf.ziel_lufs, (float)konf.hoerbar_db);
   g_kern->setze_pruefmodus(pruefmodus);  // Scheibe 25, B7: vor dem Lesen des Neustart-Zustands
   g_kern->setze_filter_guete(konf.filter_guete);  // Scheibe 25: kern.toml filter_guete (A27 Weg a)
@@ -597,6 +612,18 @@ int main(int argc, char** argv) {
     if (g_ws) cdj::karenz_zuruecknehmen(&g_ws->scharf_ab, m);
   };
   cdj::ZielUebergaenge ziel_uebergaenge;  // Fixup m2
+  // The server's name of the port a mapping names, empty while it has none. PipeWire 1.0 calls a bridged ALSA port otherwise than 1.6
+  // does (midi_port_name.h): when the name itself is not there, the bridge ports are searched.
+  auto midi_port = [](const char* want, unsigned long direction) -> std::string {
+    if (jack_port_by_name(g_client, want)) return want;
+    std::string found;
+    if (const char** ports = jack_get_ports(g_client, "^Midi-Bridge:", nullptr, direction)) {
+      for (int i = 0; ports[i] && found.empty(); ++i)
+        if (cdj::midi_port_is(want, ports[i])) found = ports[i];
+      jack_free(ports);
+    }
+    return found;
+  };
   // Paket 2 Slice 1 (F05): Ausgänge g_aus[k] -> ziel[k] stehen im Betrieb nicht nur beim Start. Ziel-Liste ist die vom
   // Riegel beim Start geprüfte (riegel_erlaubt); es kommen keine neuen Ziele dazu.
   std::vector<cdj::Kante> soll_aus;
@@ -740,6 +767,7 @@ int main(int argc, char** argv) {
       for (int p = 0; p < cdj::ERZ_MIDI_PORTS; ++p) {  // F06/B10: PipeWire baut asynchron um, deshalb 150 ms und 500 ms später
         if (!g_midi_aus[p] || k.quelle != jack_port_name(g_midi_aus[p])) continue;
         g_allaus_plan[p].setze(mono_ns());
+        g_kern->device_neu_verbunden(p + 1);   // a device port: a (new) cable gets a Stop when nothing is meant to run
       }
       for (int s = 0; s < cdj::ARR_WIRT_SLOTS; ++s) {  // D1 K2b: dasselbe für die Wirt-Slots des Arrangements
         if (!g_arr_midi[s] || k.quelle != jack_port_name(g_arr_midi[s])) continue;
@@ -751,38 +779,40 @@ int main(int argc, char** argv) {
     {  // plan 1.11 T5 (D7): the core's own source of effect-host health, once per supervision period and after the connect pass: a host client that vanished, a port that is gone or an edge that
        // cannot be held clears the bit within 500 ms. No I/O, no JACK call beyond the two lookups above; the server's flag is the other source (/k/arr/ins_host).
       const uint32_t maske = cdj::host_kanten_gesund(soll_alle, kern_praefix, ist_jack);
-      for (int h = 1; h <= cdj::ARR_INS_HOST; ++h) g_kern->setze_host_kante(h, (maske >> (h - 1)) & 1u);
+      for (int h = 1; h <= cdj::ARR_INS_HOST; ++h) g_kern->setze_host_kante(h, (maske >> (cdj::PULT_MASK_HOST_INSERT_HOSTS_FROM + h - 1)) & 1u);
     }
   };
   auto verbinde = [&]() {
     verbinde_ausgaenge();
-    uint32_t maske = 0;  // I08: was ist verbunden (Bit k-1: ein_k beide Kanäle, Bit 8..15: midi_ein_1..8)
+    static_assert(cdj::EIN_PAARE <= cdj::PULT_MASK_CONNECTION_AUDIO_PAIRS_WIDTH && cdj::MIDI_EIN_PORTS <= cdj::PULT_MASK_CONNECTION_MIDI_IN_PORTS_WIDTH, "pult.json masks.connection: /zustand/ein carries one bit per input pair and per MIDI in port");
+    uint32_t maske = 0;  // I08: what is connected (the layout of pult.json masks.connection: input pairs, then MIDI in ports)
     for (int k = 0; k < cdj::EIN_PAARE; ++k)
-      if (g_ein[k][0] && g_ein[k][1] && jack_port_connected(g_ein[k][0]) > 0 && jack_port_connected(g_ein[k][1]) > 0) maske |= 1u << k;
+      if (g_ein[k][0] && g_ein[k][1] && jack_port_connected(g_ein[k][0]) > 0 && jack_port_connected(g_ein[k][1]) > 0) maske |= 1u << (cdj::PULT_MASK_CONNECTION_AUDIO_PAIRS_FROM + k);
     for (int p = 0; p < cdj::MIDI_EIN_PORTS; ++p)
-      if (g_midi_ein[p] && jack_port_connected(g_midi_ein[p]) > 0) maske |= 1u << (8 + p);
+      if (g_midi_ein[p] && jack_port_connected(g_midi_ein[p]) > 0) maske |= 1u << (cdj::PULT_MASK_CONNECTION_MIDI_IN_PORTS_FROM + p);
     g_kern->ein_verbunden(maske);
-    if (g_hand_led && hand_ziel[0] && jack_port_by_name(g_client, hand_ziel) &&
-        !jack_port_connected_to(g_hand_led, hand_ziel)) {  // slice 35 B3: LEDs to the device; a new connection resends every LED
+    const std::string led = g_hand_led && hand_ziel[0] ? midi_port(hand_ziel, JackPortIsInput) : std::string();
+    if (!led.empty() && !jack_port_connected_to(g_hand_led, led.c_str())) {  // slice 35 B3: LEDs to the device; a new connection resends every LED
       const cdj::KarenzMarke kl = karenz();
-      if (jack_connect(g_client, jack_port_name(g_hand_led), hand_ziel) != 0) {
+      if (jack_connect(g_client, jack_port_name(g_hand_led), led.c_str()) != 0) {
         karenz_zurueck(kl);
       } else {
         g_kern->led_neu_verbunden();
-        std::fprintf(stderr, "Hand: %s -> %s verbunden (LEDs)\n", jack_port_name(g_hand_led), hand_ziel);
+        std::fprintf(stderr, "Hand: %s -> %s verbunden (LEDs)\n", jack_port_name(g_hand_led), led.c_str());
       }
     }
     if (!g_hand_in || !hand_quelle[0]) return;
-    if (!jack_port_by_name(g_client, hand_quelle)) return;
-    if (jack_port_connected_to(g_hand_in, hand_quelle)) return;
+    const std::string quelle = midi_port(hand_quelle, JackPortIsOutput);
+    if (quelle.empty()) return;
+    if (jack_port_connected_to(g_hand_in, quelle.c_str())) return;
     const cdj::KarenzMarke km = karenz();
-    if (jack_connect(g_client, hand_quelle, jack_port_name(g_hand_in)) != 0) {
+    if (jack_connect(g_client, quelle.c_str(), jack_port_name(g_hand_in)) != 0) {
       karenz_zurueck(km);
       return;
     }
     g_kern->hand_neu_verbunden();
     ++neuverbindungen;
-    std::fprintf(stderr, "Hand: %s -> %s verbunden (mono_ns %lld, Verbindung %llu)\n", hand_quelle,
+    std::fprintf(stderr, "Hand: %s -> %s verbunden (mono_ns %lld, Verbindung %llu)\n", quelle.c_str(),
                  jack_port_name(g_hand_in), (long long)mono_ns(), (unsigned long long)neuverbindungen);
   };
   verbinde();

@@ -4,6 +4,7 @@
 // sp-rpt, sp-fx, zahlen, audio, module, speichern, zu-dj-platz (the SEQ place of TO DJ, wired by zu_dj.js), zu-dj, plus name (the project name). ctx.beimZeichnen refreshes the values and the pressed states.
 import { trackerEinstellung, LPB_WERTE } from './grid_model.js';
 import { PLAETZE } from '../module_after_seq.js';
+import { platzWort } from '../slots.js';
 
 export const KOPF_TEXT = {
   play: 'Play from the start of the section (Space); Enter plays from the cursor row',
@@ -69,7 +70,7 @@ export function bindeKopf(ctx) {
   const ziel = el('span', 't-gruppe t-rechts');
   const djPlatz = el('select', 't-eingabe', 'zu-dj-platz');
   djPlatz.setAttribute('title', KOPF_TEXT.zuDjPlatz); djPlatz.setAttribute('aria-label', KOPF_TEXT.zuDjPlatz); djPlatz.disabled = true;
-  for (const n of PLAETZE) { const o = document.createElement('option'); o.setAttribute('value', String(n)); o.textContent = `SEQ ${n}`; djPlatz.append(o); }
+  for (const n of PLAETZE) { const o = document.createElement('option'); o.setAttribute('value', String(n)); o.textContent = `SEQ ${platzWort(n)}`; djPlatz.append(o); }
   ziel.append(knopf('module', 'MODULES', KOPF_TEXT.module, { aus: true }), knopf('speichern', 'SAVE MODULE', KOPF_TEXT.speichern, { aus: true }), djPlatz, knopf('zu-dj', 'TO DJ', KOPF_TEXT.zuDj, { aus: true }));
   // compact width folds the rarely used keys (class t-selten) behind the ⋯ key; wide, the key is hidden and everything shows (tracker.css)
   for (const e of [follow, spalten, zahlen, audio, ticksFeld]) e.classList.add('t-selten');

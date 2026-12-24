@@ -4,6 +4,8 @@
 // VOR der ersten Änderung des Pakets auf main aufgenommen (Aufruf mit --schreibe). Jede spätere Änderung an der Stimmen-Schleife,
 // die den ungewarpten Weg berührt, macht den Test rot.
 // Aufruf: test_arr_warp_unveraendert [--schreibe]
+// Line 1 re-recorded 2026-12-22 (ADR 053, balance pan law on tracks): old against new build, L and R are sqrt(2) times the old samples (to 2e-7 of the peak); the four
+// metronome buffers are identical, line 2 is unchanged.
 #include <cmath>
 #include <cstdio>
 #include <cstring>

@@ -13,7 +13,7 @@ import { Vorhoeren, type VorhoerOptionen } from './prelisten.ts';
 
 export type AusgangName = 'kopfhoerer' | 'lautsprecher';
 /** What the Hoerbank needs of an output; the Vorhoeren class is one. */
-export type Ausgang = Pick<Vorhoeren, 'neuerKlick' | 'spiele' | 'stoppe' | 'stand' | 'ende'>;
+export type Ausgang = Pick<Vorhoeren, 'neuerKlick' | 'spiele' | 'stoppe' | 'stand' | 'ende' | 'switchSection'>;
 export const LAUTSPRECHER_NAME = 'cypherdj-vorhoerer-hb';
 export const LAUTSPRECHER_PORT_ABSTAND = 6;   // the headphone previewer uses +5
 

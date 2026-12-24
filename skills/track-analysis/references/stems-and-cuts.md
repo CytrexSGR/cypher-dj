@@ -1,6 +1,6 @@
 # Stems, cuts, and where a cut part goes
 
-Read this before you separate stems, cut with `sampler`, `wave` or `vox`, or put a cut part into a loop deck. Every tool
+Read this before you separate stems, cut with `sampler`, `wave` or `vox`, or put a cut part into the loop player. Every tool
 name, field and refusal below is the one the tool schema or its description gives today.
 
 ## 1. Stems: `proj_stems`
@@ -84,7 +84,7 @@ An octave is a factor of 2 in speed. Read these places in this order and say wha
    the pitch goes with it: a loop whose own tempo is half the project's plays an octave high. `complex` and `tones` keep
    the pitch, but `transpose_st` (12 = an octave) and `detune_ct` move it (factor 2^(transpose_st/12 + detune_ct/1200)).
    `tempo.mittel_bpm` is the tempo the warp holds for the source; one recorded at half or double the real one would do it.
-2. **A deck or loop deck in the live set:** `lage`, then `regler.keylock` (1 on, 0 off, null unknown) and `decks[].hoerweg`
+2. **A deck or the loop player in the live set:** `lage`, then `regler.keylock` (1 on, 0 off, null unknown) and `decks[].hoerweg`
    (1 the pitch is held, 0 varispeed, null unknown). With keylock 0, or a deck at `hoerweg` 0, the pitch follows the tempo
    (128 to 132 is +0.5 semitones). With keylock on these are still varispeed, as the `tempo` tool says: a deck in a loop, a
    core started without keylock, and about 0.1 s after each deck event. `regler keylock` is one switch for all sources
@@ -160,18 +160,18 @@ ranges are `{von, bis}` in frames at 48 kHz. `lies` is read-only; the other acti
 
 ## 6. Where a cut part goes
 
-The `sampler` writes into **no loop deck cell**. A cut part becomes a drum kit, a break track, a tone or a
+The `sampler` writes into **no loop player cell**. A cut part becomes a drum kit, a break track, a tone or a
 sampler instrument by the routes in djk-production, `references/sampler.md` ("Pick the route"): `kit`, `kit_spur`,
 `bk_spur`, `ton`, `kits aus_dateien` and the instrument routes are production work, not part of this skill. What belongs
-here is the way into a loop deck:
+here is the way into the loop player:
 
 | You want | Call | Note |
 |---|---|---|
-| a cell of a loop deck | `loopdeck {aktion: laden, deck, spur?, zelle?, quelle}` | `quelle` is exactly one of `{loop: name}` (a library loop), `{sha}` (a library file: `import_datei` first), `{modul: id, stem?}`, `{von_deck: 1..4}` (a deck track) or `{von_seq: 1..4}` (the SEQ deck of that place, rendered once) |
-| the running deck loop in a loop deck cell | `loop_nach_box {deck, box}` | first empty cell of loop deck 1 or 2 |
+| a cell of the loop player | `loopdeck {aktion: laden, track?, zelle?, quelle}` | `quelle` is exactly one of `{loop: name}` (a library loop), `{sha}` (a library file: `import_datei` first), `{modul: id, stem?}`, `{von_deck: 1..4}` (a deck track) or `{von_seq: 1..4}` (the SEQ deck of that place, rendered once) |
+| the running deck loop in a cell of the loop player | `loop_nach_box {deck, track?}` | first empty cell of the player or of that track |
 | a played result as a loop | `rec {beats, name, quelle?}` | into the library at 128 BPM |
 | a library loop as a Strudel sound | `loop_klang {name}` | `rec0`, `rec1` ... in the drums kit; it reloads the kit and may cut sounding voices |
-| the slices of a loop deck cell as a kit | `session {aktion: zum_sampler, spur_id, zelle}` | after `session scheiben {spur_id, zelle, teilung}` cut the cell; `neue_zelle` renders the cell with its edits into a new one |
+| the slices of a loop player cell as a kit | `session {aktion: zum_sampler, spur_id, zelle}` | after `session scheiben {spur_id, zelle, teilung}` cut the cell; `neue_zelle` renders the cell with its edits into a new one |
 
 - Refusals of `loopdeck laden` to read: `zu_lang` (over 60 s), `audio_budget` (512 MiB of distinct audio), `zelle_laedt`,
   `deck_voll`, `seq_leer`, `seq_wirt`, `seq_still` (the SEQ render is silent), `quelle_unbekannt`. `loopdeck stopp` is a

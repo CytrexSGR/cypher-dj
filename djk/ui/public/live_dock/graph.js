@@ -8,6 +8,7 @@ import { waehleGraph, zeigeGraphWahl, graphenGeladen, graphenInfo } from '../gra
 import { bindeBkKnobs } from '../learn_view.js';
 import { fokus, istSynthKanal, neueKanalQuelle } from '../controller_fokus.js';
 import { wechselQuellen, effektWahl } from './model.js';
+import { channelWetPicture } from '../face/wet_stage.js';
 
 const unten = (anker) => { const r = anker?.getBoundingClientRect?.() ?? { left: 0, bottom: 0 }; return [r.left, r.bottom]; };
 /** Whether the channel plays an instrument now: a stream of the page, or a strip with an instrument graph loaded (an effect graph on a strip is no synth). */
@@ -55,13 +56,27 @@ function slotFenster(ctx, kanal, art) {
       const liste = document.createElement('div');
       liste.className = 'bkliste';
       zeile.append(platz, liste);
-      koerper.append(zeile);
+      // an echo or reverb graph on a channel shows what comes out of it; CHANGE can turn it into another one while the window is open
+      const wetHost = document.createElement('div');
+      wetHost.className = 'w-fenster-wet';
+      let wet = null, wetGraph = null;
+      const zeigeWet = () => {
+        const g = art === 'live-fx' ? graphenGeladen[kanal] || '' : '';
+        if (g === wetGraph) return;
+        wetGraph = g;
+        wet?.destroy();
+        wet = channelWetPicture(wetHost, { kanal, graph: g });
+      };
+      koerper.append(wetHost, zeile);
+      zeigeWet();
       bindeBkKnobs(zeile, kanal);
       // an instrument window: a knob of its panel in your hand makes the instrument the synth in front (an effect window does not)
       if (art === 'live-inst') zeile.addEventListener('pointerdown', () => meldeFenster(ctx, kanal), true);
       zeigeGraphWahl();
       return {
+        zerstoere: () => wet?.destroy(),
         aktualisiere: () => {
+          zeigeWet();
           zeile.querySelector('.bkliste')?._fp?.aktualisiere?.();
           // the window title follows the loaded name (the frame holds the body and the title bar)
           const t = koerper.parentElement?.querySelector?.('[data-w="fenster-titel"]');

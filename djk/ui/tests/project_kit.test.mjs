@@ -11,13 +11,12 @@ import { specProjekt, kopie, SHA_A, SHA_B } from './support/project.mjs';
 const AUDIO = '/arbeit/arr/audio';
 const opt = (extra = {}) => ({ nr: 1, audioOrdner: AUDIO, frames: (sha) => (sha === SHA_A || sha === SHA_B ? 24000 : null), ...extra });
 const kit = (name = 'kit_zwei') => ({ art: 'intern', name: 'kit', kit: name });
-// the spec project is a /1 file; kit devices exist from /2 on, so the carrier is lifted to /2 first
-const zwei = () => { const p = specProjekt(); p.format = 'cypherdj-projekt/2'; p.gruppen = []; p.master = { fader_db: 0 }; return p; };
+const zwei = () => specProjekt();
 const mitKit = (g, p = zwei()) => { p.spuren[1].geraet = g; return p; };
 const lehntAb = (fn, grund) => assert.throws(fn, (e) => e instanceof BefehlFehler && e.grund === grund, `expected ${grund}`);
 const kitSpur = (i) => ({ id: `k${i}`, nr: i, name: `k${i}`, farbe: '#3b8de0', art: 'instrument', geraet: kit(), fader_db: 0, pan: 0, mute: false, solo: false, clips: [] });
 
-test('T2.1 model: an instrument track with a kit device is valid in /2', () => {
+test('T2.1 model: an instrument track with a kit device is valid', () => {
   const r = pruefeProjekt(mitKit(kit('kit_zwei')));
   assert.ok('projekt' in r, JSON.stringify(r));
   assert.deepEqual(r.projekt.spuren[1].geraet, kit('kit_zwei'));
@@ -25,7 +24,7 @@ test('T2.1 model: an instrument track with a kit device is valid in /2', () => {
   assert.equal(KIT_NAME.source, BK_GRAPH_NAME.source, 'same name rule as the bk graph (and the kern kit_name_ok)');
 });
 
-test('T2.1 model: refusals (name, extra fields, freeze, device parameter, /1 file, nine kit devices)', () => {
+test('T2.1 model: refusals (name, extra fields, freeze, device parameter, nine kit devices)', () => {
   const faelle = [
     ['kit missing', (() => { const x = kit(); delete x.kit; return x; })(), /kit/],
     ['capital letters', kit('Kit'), /kit/],
@@ -42,9 +41,6 @@ test('T2.1 model: refusals (name, extra fields, freeze, device parameter, /1 fil
   }
   const mitFreeze = mitKit(kit()); mitFreeze.spuren[1].freeze = null;
   assert.notEqual(pruefeFehler(mitFreeze), null, 'freeze on a kit track');
-  const alt = specProjekt(); alt.spuren[1].geraet = kit();   // still format /1
-  const f1 = pruefeFehler(alt);
-  assert.ok(f1 !== null && /cypherdj-projekt\/3/.test(f1), `/1 refuses the kit device: ${f1}`);
   assert.equal(MAX_KIT_GERAETE, 8);
   const p = zwei(); p.spuren = [];
   for (let i = 1; i <= 9; i += 1) {

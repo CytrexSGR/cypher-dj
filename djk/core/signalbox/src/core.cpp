@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "formula.h"
+#include "cypherdj/pult_table.h"
 #include "cypherdj/signalbox/signalbox.h"
 
 namespace cypherdj::stellwerk {
@@ -48,7 +49,8 @@ void Stellwerk::setze_direkt(int r, float wert) {
 }
 
 void Stellwerk::stems_geladen(int deck, bool ja) {
-  if (deck >= 1 && deck <= 4) stems_[deck] = ja;
+  static_assert(cdj::PULT_PLAYERS < static_cast<int>(sizeof(stems_) / sizeof(stems_[0])), "signalbox.h stems_: one slot per player of pult.json, index 1..n");
+  if (cdj::is_player(deck)) stems_[deck] = ja;
 }
 
 void Stellwerk::stellung_vergessen() {

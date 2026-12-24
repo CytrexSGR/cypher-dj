@@ -56,6 +56,7 @@ struct Welt {
   bool schlaf = false;
   int bn = N;          // Blockgröße (Fall 2b: 128, kleiner als ERZ_AUSKLANG)
   bool takt = false;   // Fall 3: 1 ms aktiv warten statt schlafen (der Wächter zählt Schlafen, nicht Rechnen)
+  int cut = 0;         // case 1b: every cycle after the first is computed in two parts, cut here
   explicit Welt(int faeden) {
     for (int k = 0; k < cdj::MIX_KANAELE; ++k) { l[k] = &pl[k * N]; r[k] = &pr[k * N]; }
     if (faeden >= 0) {
@@ -68,7 +69,16 @@ struct Welt {
     while (s < ende) {
       std::fill(pl.begin(), pl.end(), 0.0f);
       std::fill(pr.begin(), pr.end(), 0.0f);
-      erz.block(karte, s, bn, l, r, nullptr, s);
+      if (cut > 0 && s > 0) {   // the first block computes the new graph without a time budget, then the cycles are announced
+        erz.begin_cycle(0, bn);
+        float *l2[cdj::MIX_KANAELE], *r2[cdj::MIX_KANAELE];
+        for (int k = 0; k < cdj::MIX_KANAELE; ++k) { l2[k] = l[k] + cut; r2[k] = r[k] + cut; }
+        erz.block(karte, s, cut, l, r, nullptr, s);
+        erz.block(karte, s + cut, bn - cut, l2, r2, nullptr, s);
+        erz.end_cycle();
+      } else {
+        erz.block(karte, s, bn, l, r, nullptr, s);
+      }
       erz2.insert(erz2.end(), l[ERZ2], l[ERZ2] + bn);
       erz2r.insert(erz2r.end(), r[ERZ2], r[ERZ2] + bn);
       erz3.insert(erz3.end(), l[ERZ3], l[ERZ3] + bn);
@@ -109,8 +119,9 @@ cdj::ErzEv ev(double beat, int note, float vel, double dauer) {
 // Szenario 1: Noten am Sample (auch mitten im Block), Off nach dauer, eine Note doppelt (aus vor an), Hüllkurven-Graph auf
 // Strom 2, dazu ein Kit-Strom 3 auf demselben Kanal wie der Graph. Ton 49 schlägt bei Beat 0.5 wieder an, während sein
 // erster Anschlag (Beat 0.37, dauer 0.5, Off bei 0.87) noch klingt: der Zweig "Note klingt noch" in bk_noten.
-std::vector<float> szenario(int faeden, const cdj::Kit& kit, std::vector<float>* rechts) {
+std::vector<float> szenario(int faeden, const cdj::Kit& kit, std::vector<float>* rechts, int cut = 0) {
   Welt w(faeden);
+  w.cut = cut;
   w.erz.setze_bk(2, neu(GA));
   w.erz.setze_strom(3, &kit);
   w.erz.fenster(fenster(2, {ev(0.0, 45, 0.8f, 1.0), ev(0.37, 49, 0.6f, 0.5), ev(0.5, 49, 0.8f, 0.5), ev(1.0, 52, 0.9f, 0.25), ev(1.1, 45, 0.7f, 2.0),
@@ -232,6 +243,16 @@ int main() {
     PRUEF(spitze > 0.1f);   // Positivprobe: das Szenario klingt
     PRUEF(gleich_b);
     PRUEF(gleich_c);
+    for (const int cut : {1, 100, 255}) {   // 1b) blocks cut in two: the block computed ahead is shared by the parts, bit for bit
+      std::vector<float> r3;
+      const std::vector<float> d = szenario(0, kit, &r3, cut);   // no threads: the parts are shared the same way, on every machine
+      // while the graph plays; after that the graph is taken off, which happens in the last part of a cycle (a later ramp)
+      const size_t played = 6 * SPB;
+      const bool same = a.size() == d.size() && a.size() >= played && std::memcmp(a.data(), d.data(), played * sizeof(float)) == 0 &&
+                        std::memcmp(r0.data(), r3.data(), played * sizeof(float)) == 0;
+      std::printf("MESS cut at %d: %s over %zu samples\n", cut, same ? "identical" : "DIFFERENT", played);
+      PRUEF(same);
+    }
   }
   for (int faeden : {0, 2}) {  // 2) Wechsel G1 -> G2 im Block T = 2
     Welt w(faeden);

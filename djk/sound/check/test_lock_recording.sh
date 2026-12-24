@@ -3,7 +3,7 @@
 # im PATH, der jede echte Aufnahme sichtbar macht). Rückgabe 0 = alle Fälle wie erwartet. Fasst keine Instanz an.
 # Lauf 2 (Gegenprobe) läuft mit CYPHERDJ_INSTANZ=f in der Umgebung. SCHLEUSE=<pfad> prüft eine Mutante.
 set -uo pipefail
-DJK=$(cd "$(dirname "$0")/../.." && pwd); PY=$DJK/werkstatt/.venv/bin/python
+DJK=$(cd "$(dirname "$0")/../.." && pwd); . "$DJK/start/orte.sh"; PY=$(orte_python)
 SCHLEUSE=${SCHLEUSE:-$DJK/sound/djk-schleuse}
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir "$T/bin"; export PY STUBLOG=$T/stub.log

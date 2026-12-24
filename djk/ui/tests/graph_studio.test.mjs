@@ -1,5 +1,6 @@
 // Wave 4 (D5): the pure derivations of the studio graph (graph_studio.ts): pult, modul, block. No server; projects are built by hand,
 // the block level reads a real Baukasten graph of the repo (djk/instruments/modular_dsp/demos/recipes/bass-fm.json).
+import { pultPlaceIds } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -13,7 +14,7 @@ const gruppe = (id, name, o = {}) => ({ id, nr: 1, name, farbe: '#fff', fader_db
 const spur = (id, nr, name, o = {}) => strang({ id, nr, name, art: 'instrument', ...o });
 const ret = (id, nr, name, o = {}) => ({ id, nr, name, farbe: '#fff', fader_db: 0, pan: 0, mute: false, solo: false, hall: {}, ...o });
 const bkInsert = (id, slot, graph) => ({ id, art: 'bk', slot, an: true, werte: {}, graph });
-const projekt = (o) => ({ format: 'cypherdj-projekt/2', name: 'p', rev: 1, live: true, spuren: [], gruppen: [], returns: [], master: { fader_db: 0 },
+const projekt = (o) => ({ format: 'cypherdj-projekt/4',name: 'p', rev: 1, live: true, spuren: [], gruppen: [], returns: [], master: { fader_db: 0 },
   plaetze: [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], ...o });
 const knoten = (a, id) => a.knoten.find((k) => k.id === id);
 const hat = (a, von, nach, art) => a.kanten.some((k) => k.von === von && k.nach === nach && k.art === art);
@@ -23,7 +24,7 @@ test('pult: nodes A..D, buses, sends, master, cue; module names from plaetze', (
   const p = projekt({ gruppen: [gruppe('g1', 'SEQ 1', { seq: {} })], plaetze: [{ typ: 'track' }, { typ: 'seq', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'leer' }] });
   const a = studioPult(p, {});
   assert.equal(a.ebene, 'pult');
-  assert.deepEqual(a.knoten.map((k) => k.id), ['A', 'B', 'C', 'D', 'bus/1', 'bus/2', 'bus/3', 'bus/4', 'fx/1', 'fx/2', 'fx/3', 'fx/4', 'master', 'cue']);
+  assert.deepEqual(a.knoten.map((k) => k.id), [...pultPlaceIds, 'bus/1', 'bus/2', 'bus/3', 'bus/4', 'fx/1', 'fx/2', 'fx/3', 'fx/4', 'master', 'cue']);
   assert.deepEqual([knoten(a, 'A').name, knoten(a, 'B').name, knoten(a, 'C').name], ['track', 'seq SEQ 1', 'empty']);
   assert.deepEqual(knoten(a, 'B').platz_ids, ['deck/2']);
   assert.deepEqual(knoten(a, 'fx/3').platz_ids, ['fx/3']);
@@ -101,7 +102,7 @@ test('modul: strudel module with strom tracks (slots strom/<n>), returns and sen
 
 test('modul: loop module, nested group, empty strudel module', () => {
   const p = projekt({
-    gruppen: [gruppe('g2', 'LOOP 1', { loopdeck: { platz: 1, raster: 'takt' } }), gruppe('g3', 'Sub', { ausgang: { art: 'gruppe', id: 'g2' } }), gruppe('g4', 'STRUDEL', { strudel: {} })],
+    gruppen: [gruppe('g2', 'LOOP 1', { loopdeck: { raster: 'takt' } }), gruppe('g3', 'Sub', { ausgang: { art: 'gruppe', id: 'g2' } }), gruppe('g4', 'STRUDEL', { strudel: {} })],
     spuren: [spur('l1', 1, 'L1.1', { art: 'audio', ausgang: { art: 'gruppe', id: 'g2' } }), spur('l2', 2, 'L1.2', { art: 'audio', ausgang: { art: 'gruppe', id: 'g3' } })],
     plaetze: [{ typ: 'loops', gruppe: 'g2' }, { typ: 'leer' }, { typ: 'strudel', gruppe: 'g4' }, { typ: 'leer' }],
   });

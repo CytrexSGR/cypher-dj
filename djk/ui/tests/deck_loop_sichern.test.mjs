@@ -8,7 +8,9 @@ const { sichernText, sichereDeckLoop, sichernTaste, zeigeSichern } = await impor
 const fertig = () => new Promise((ok) => setImmediate(ok));
 
 test('sichernText: the saved name on success, plain words per refusal, the reason of a write failure', () => {
-  assert.equal(sichernText({ status: 200, j: { ok: true, name: 'a-120000-4b' } }), 'Loop saved to the library as “a-120000-4b”');
+  assert.equal(sichernText({ status: 200, j: { ok: true, name: 'a-120000-4b', titel: 'A TRACK 4 beats' } }), 'Loop saved to the library as “A TRACK 4 beats”',
+    'the name the LOOPS list shows, not the technical one');
+  assert.equal(sichernText({ status: 200, j: { ok: true, name: 'a-120000-4b', titel: null } }), 'Loop saved to the library as “a-120000-4b”', 'no title written');
   assert.match(sichernText({ status: 409, j: { fehler: 'kein_loop' } }), /No loop is running/);
   assert.match(sichernText({ status: 409, j: { fehler: 'kein_kernstand' } }), /load a track first/);
   assert.match(sichernText({ status: 500, j: { fehler: 'schreiben', text: 'disk full' } }), /could not be written: disk full/);

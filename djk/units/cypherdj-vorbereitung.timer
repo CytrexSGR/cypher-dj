@@ -1,0 +1,11 @@
+# Starts the preparation run two minutes after login and again five minutes after each run has ended (cypherdj-vorbereitung.service).
+[Unit]
+Description=cypherdj preparation run, while the computer is on
+
+[Timer]
+OnStartupSec=2min
+OnUnitInactiveSec=5min
+Unit=cypherdj-vorbereitung.service
+
+[Install]
+WantedBy=timers.target

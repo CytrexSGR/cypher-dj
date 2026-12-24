@@ -2,7 +2,8 @@
 // Pure model, unroller and command tests; no server.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { rolleZeileAus, rolleZeileAusTreffer, masterBeats, pruefeMaschinenZeile } from '../project/machine_ausrollen.ts';
 import { RICHTUNGEN, passSchritte, reihenfolge } from '../project/machine_direction.ts';
@@ -146,7 +147,7 @@ test('masterBeats, passLaenge and einheitPass follow pp and pp2 (the running lig
 });
 
 const live = () => {
-  const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  const p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
   return p;
 };
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;

@@ -7,19 +7,20 @@ import { fuehreListeAus } from '../project/commands.ts';
 import { Verlauf, aendere, rueckgaengig } from '../project/history.ts';
 import { maschinenMigration, MIGRATION_LABEL } from '../project/machine_migration.ts';
 import { kanalAnlegenBefehle } from '../project/machine_channel_anlegen.ts';
-import { tmpOrdner } from './support/project.mjs';
+import { tmpOrdner, livePlayer } from './support/project.mjs';
 import { sitzung } from './support/proj_context.mjs';
 import { maschinenGraphen } from './support/machine_graphs.mjs';
 
 const kopie = (x) => JSON.parse(JSON.stringify(x));
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
 const gruppe = (p, platz) => p.gruppen.find((g) => g.id === p.plaetze[platz - 1].gruppe);
 const einheiten = (p, g) => p.spuren.filter((s) => s.ausgang?.id === g.id);
 // the machine as an older version made it: one unit, no strips, no DELAY return, German name
 function alt(platz, name = `MASCHINE ${platz}`, typ = 'rb338') {
   const p = kopie(fuehreListeAus(live(), [{ befehl: 'maschine_neu', platz, typ }]).projekt);
   const g = gruppe(p, platz);
-  if (typ === 'rb338') p.spuren = p.spuren.filter((s) => s.name !== `M${platz}.2`);
+  if (typ === 'rb338') p.spuren = p.spuren.filter((s) => !s.name.endsWith('.2'));
+  p.spuren.filter((s) => s.mzellen).forEach((s, k) => { s.name = `M${platz}.${k + 1}`; });   // the track names of that time
   for (const x of [...p.spuren, ...p.gruppen]) delete x.inserts;
   delete p.returns;
   g.name = name;
@@ -40,10 +41,10 @@ test('old container gets two units, the strips and an English group name', (t) =
   const r = aendere(v, p, liste, { quelle: 'andreas', label: MIGRATION_LABEL });
   const n = r.projekt, g = gruppe(n, 3);
   assert.ok('projekt' in pruefeProjekt(kopie(n)), 'the migrated project is valid');
-  assert.deepEqual(einheiten(n, g).map((s) => s.name), ['M3.1', 'M3.2']);
+  assert.deepEqual(einheiten(n, g).map((s) => s.name), ['M3.1', 'C.2'], 'the stored name stays, the new unit is named by the letter');
   assert.deepEqual(einheiten(n, g)[0].mzellen[0], einheiten(p, gruppe(p, 3))[0].mzellen[0], 'the cells of unit 1 are unchanged');
   assert.ok(einheiten(n, g)[1].mzellen.every((z) => z === null));
-  assert.equal(g.name, 'MACHINE 3');
+  assert.equal(g.name, 'MACHINE C');
   assert.deepEqual(kanalAnlegenBefehle(n, g, undefined, 3), [], 'the machine is complete: no structural write is left');
   assert.deepEqual(maschinenMigration(n), [], 'a second run finds nothing');
   const u = rueckgaengig(v, n, { quelle: 'andreas' });
@@ -70,14 +71,18 @@ test('nothing to do', () => {
 test('a one-unit machine with strips only gets the unit; a two-unit machine without strips only gets the strips; takt16 gets only the name', () => {
   const eins = fuehreListeAus(live(), [{ befehl: 'maschine_neu', platz: 1, typ: 'rb338' }]).projekt;
   const e = kopie(eins);
-  e.spuren = e.spuren.filter((s) => s.name !== 'M1.2');
+  e.spuren = e.spuren.filter((s) => s.name !== 'A.2');
   assert.deepEqual(maschinenMigration(e).map((b) => b.befehl), ['maschine_einheit_neu', 'insert_setzen', 'insert_an', 'insert_setzen', 'insert_an',
     'insert_setzen', 'insert_an']);
   const ohne = kopie(eins);
   for (const x of [...ohne.spuren, ...ohne.gruppen]) delete x.inserts;
   delete ohne.returns;
   assert.ok(maschinenMigration(ohne).every((b) => ['insert_setzen', 'insert_an', 'return_neu'].includes(b.befehl)));
-  assert.deepEqual(maschinenMigration(alt(4, 'MASCHINE 4', 'takt16')).map((b) => [b.befehl, b.name]), [['gruppenspur_aendern', 'MACHINE 4']]);
+  assert.deepEqual(maschinenMigration(alt(4, 'MASCHINE 4', 'takt16')).map((b) => [b.befehl, b.name]), [['gruppenspur_aendern', 'MACHINE D']]);
+  assert.deepEqual(maschinenMigration(alt(4, 'MACHINE 4', 'takt16')).map((b) => [b.befehl, b.name]), [['gruppenspur_aendern', 'MACHINE D']], 'a numbered English name too');
+  const seq = fuehreListeAus(live(), [{ befehl: 'seq_anlegen', platz: 2 }]).projekt;
+  seq.gruppen.find((g) => g.seq).name = 'SEQ 2';
+  assert.deepEqual(maschinenMigration(seq).map((b) => [b.befehl, b.name]), [['gruppenspur_aendern', 'SEQ B']], 'a numbered SEQ deck');
   const zwei = fuehreListeAus(alt(1), [{ befehl: 'maschine_einheit_neu', platz: 1 }]).projekt;
   assert.equal(fuehreListeAus(zwei, maschinenMigration(zwei)).projekt.returns.length, 1);
 });
@@ -105,8 +110,8 @@ test('opening the live container migrates the old machine as one undo step; a se
   const r = await z.s.liveOeffnen('andreas');
   assert.equal(r.code, 200, JSON.stringify(r.j));
   const p = z.s.aktuell().j.projekt, g = gruppe(p, 1);
-  assert.deepEqual(einheiten(p, g).map((s) => s.name), ['M1.1', 'M1.2']);
-  assert.equal(g.name, 'MACHINE 1');
+  assert.deepEqual(einheiten(p, g).map((s) => s.name), ['A.1', 'A.2']);
+  assert.equal(g.name, 'MACHINE A');
   assert.deepEqual(kanalAnlegenBefehle(p, g, undefined, 1), []);
   assert.equal(r.j.projekt.rev, p.rev, 'the answer carries the migrated project');
   const rev = p.rev;

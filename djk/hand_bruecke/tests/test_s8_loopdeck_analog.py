@@ -8,9 +8,17 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import loopdeck_page as loopdeck_seite  # noqa: E402
+import s8_deckkeys  # noqa: E402
+import s8_desk  # noqa: E402
+import s8_fx  # noqa: E402
+import s8_library  # noqa: E402
+import s8_places  # noqa: E402
+import konsole  # noqa: E402
 import s8_map as K  # noqa: E402
 import s8_loopdeck as L  # noqa: E402
-from test_s8_loopdeck import FakeDeck, bericht, druecke, stand_deck  # noqa: E402
+import s8_view as s8_sicht  # noqa: E402
+import s8_takeover as s8_uebernahme  # noqa: E402
+from test_s8_loopdeck import player, FakeDeck, bericht, druecke, stand_deck  # noqa: E402
 
 
 # -- value laws -------------------------------------------------------------------------------------------------------
@@ -74,13 +82,13 @@ def test_drossel_controls_are_independent():
 # -- mutes ------------------------------------------------------------------------------------------------------------
 
 def test_mute_befehl_toggles_from_the_stand_and_remembers_the_request():
-    deck = stand_deck()
+    sicht, deck = L.LoopSicht(1), stand_deck()
     deck["spuren"][1]["mute"] = True
     anst = {}
-    assert L.mute_befehl(1, 1, deck, anst) == ("/loopdeck/spur", {"deck": 1, "spur": 1, "mute": True})
-    assert L.mute_befehl(1, 1, deck, anst) == ("/loopdeck/spur", {"deck": 1, "spur": 1, "mute": False})  # twice before a poll
-    assert L.mute_befehl(1, 2, deck, anst) == ("/loopdeck/spur", {"deck": 1, "spur": 2, "mute": False})  # stand says muted
-    assert L.mute_befehl(1, 3, None, anst) is None
+    assert L.mute_befehl(sicht, 1, deck, anst) == ("/loopdeck/spur", {"track": 5, "mute": True})
+    assert L.mute_befehl(sicht, 1, deck, anst) == ("/loopdeck/spur", {"track": 5, "mute": False})  # twice before a poll
+    assert L.mute_befehl(sicht, 2, deck, anst) == ("/loopdeck/spur", {"track": 6, "mute": False})  # stand says muted
+    assert L.mute_befehl(sicht, 3, None, anst) is None
 
 
 # -- wiring in the bridge ---------------------------------------------------------------------------------------------
@@ -107,35 +115,45 @@ class Pult:
         import pult_bridge as pult_bruecke
         b = self.b = pult_bruecke.Bruecke.__new__(pult_bruecke.Bruecke)
         self.t = 0.0
-        self.gesendet, self.alt, self.enc_alt, self.enc_rest = {}, None, {}, {}
+        self.alt, self.enc_alt, self.enc_rest = None, {}, {}
         self.posts = []
         b.monitor = False
         b.deck = FakeDeck()
+        b.loops = {1: L.LoopSicht(0), 2: L.LoopSicht(1)}
         b.loopdeck = loopdeck_seite.LoopdeckSeite(lambda *a: None, {}, anfrage=lambda p, body=None, **k: self.posts.append((p, body)),
-                                                  starte=False)
-        b.loops = {1: L.LoopSicht(), 2: L.LoopSicht()}
-        b.loop_groesse = {1: 4, 2: 4}
-        b.stand = {"ansicht": {1: "deck", 2: "deck"}, "loop_groesse": b.loop_groesse}
+                                                  starte=False, sichten=b.loops)
+        b.loop_groesse = {d: 4 for d in range(1, konsole.PLAYERS + 1)}
+        b.gesendet, b.zeilen = {}, pult_bruecke.pult_zeilen()
+        self.gesendet = b.gesendet
+        b.sicht = {1: s8_sicht.Side(1), 2: s8_sicht.Side(2)}
+        b.rolls = {}
+        b.stand = {"ansicht": {1: "deck", 2: "deck"}, "loop_groesse": b.loop_groesse, "sicht": b.sicht}
         b.tasten = K.tasten()
         b.analog = K.analog()
         b.encoder = K.encoder()
-        b.analog_loops, b.analog_v7, b.abholung, b.midi_zuletzt, b.rueck = set(), {}, {}, {}, {}
+        b.analog_loops, b.analog_v7, b.abholung = set(), {}, {}
         b.jetzt = lambda: self.t
+        b.keys = s8_deckkeys.DeskKeys()
+        b.desk = s8_desk.Desk(b.stand, lambda *a: None, anfrage=lambda *a, **k: {}, thread=False)
+        b.library = s8_library.Library(lambda *a: None, anfrage=lambda *a, **k: {}, start=lambda fn: None)
+        b.places, b.fills = s8_places.Places(lambda *a: None, anfrage=lambda *a, **k: {}, thread=False), {}
+        b.fx, b.tempo_nibble = s8_fx.Fx(lambda *a: None, anfrage=lambda *a, **k: {}, thread=False), None
+        b.uebernahme = s8_uebernahme.Uebernahme()
         b.midi = []
         b.senden = b.midi.append
 
     def deck(self, seite=1, **spur):
         """A loop deck for side `seite`; `spur` = {nr: {field: value}} model values of the tracks."""
-        d = stand_deck()
+        if self.b.loopdeck.player is None:
+            self.b.loopdeck.player = player()
+        d = self.b.loopdeck.deck(seite)
         for nr, felder in spur.items():
             d["spuren"][nr - 1].update(felder)
-        self.b.loopdeck.decks[seite] = d
         return d
 
     def melde(self, dt=0.01, **v7):
         self.t += dt
-        self.alt = self.b.s8_analog(analog_bericht(**{k: roh(v) for k, v in v7.items()}), self.alt, self.gesendet, self.enc_alt,
-                                    self.enc_rest)
+        self.alt = self.b.s8_analog(analog_bericht(**{k: roh(v) for k, v in v7.items()}), self.alt, self.enc_alt, self.enc_rest)
 
     def tick(self):
         self.t += 0.05
@@ -161,7 +179,7 @@ def test_fader_does_not_jump_to_the_physical_position(pult):
         pult.melde(left_fader_1=v)
         assert pult.tick() == []
     pult.melde(left_fader_1=127)                       # reached 0 dB: picked up
-    assert pult.tick() == [("/loopdeck/spur", {"deck": 1, "spur": 1, "fader_db": pytest.approx(0.0)})]
+    assert pult.tick() == [("/loopdeck/spur", {"track": 1, "fader_db": pytest.approx(0.0)})]
     assert pult.midi_reihen(13) == []
 
 
@@ -172,9 +190,9 @@ def test_fader_crossing_the_model_value_picks_up_and_then_follows(pult):
     pult.melde(left_fader_2=50)
     assert pult.tick() == []
     pult.melde(left_fader_2=30)                        # crossed 40 downwards
-    assert pult.tick() == [("/loopdeck/spur", {"deck": 1, "spur": 2, "fader_db": pytest.approx(L.fader_db(30))})]
+    assert pult.tick() == [("/loopdeck/spur", {"track": 2, "fader_db": pytest.approx(L.fader_db(30))})]
     pult.melde(left_fader_2=90)                        # after the pickup it follows, up as well
-    assert pult.tick() == [("/loopdeck/spur", {"deck": 1, "spur": 2, "fader_db": pytest.approx(L.fader_db(90))})]
+    assert pult.tick() == [("/loopdeck/spur", {"track": 2, "fader_db": pytest.approx(L.fader_db(90))})]
 
 
 def test_knob_soft_takeover_on_the_filter(pult):
@@ -185,7 +203,7 @@ def test_knob_soft_takeover_on_the_filter(pult):
     pult.melde(right_fx_dial_3=90)
     assert pult.tick() == []
     pult.melde(right_fx_dial_3=100)
-    assert pult.tick() == [("/loopdeck/spur", {"deck": 2, "spur": 3, "filter": pytest.approx(L.filter_wert(100))})]
+    assert pult.tick() == [("/loopdeck/spur", {"track": 7, "filter": pytest.approx(L.filter_wert(100))})]
     assert pult.midi_reihen(14) == []
 
 
@@ -194,7 +212,7 @@ def test_control_at_the_model_value_posts_at_once(pult):
     pult.deck()                                        # filter 0: the knob sits in its detent
     pult.melde(left_fx_dial_1=64)
     pult.melde(left_fx_dial_1=66)
-    assert pult.tick() == [("/loopdeck/spur", {"deck": 1, "spur": 1, "filter": 0.0})]
+    assert pult.tick() == [("/loopdeck/spur", {"track": 1, "filter": 0.0})]
 
 
 def test_nothing_is_posted_without_a_loop_deck(pult):
@@ -227,7 +245,7 @@ def test_pickup_is_lost_when_the_track_behind_the_control_changes(pult):
     pult.melde(left_fader_1=100)
     assert pult.tick() == []
     pult.melde(left_fader_1=127)                       # reaches the model value again: picked up again
-    assert pult.tick() == [("/loopdeck/spur", {"deck": 1, "spur": 1, "fader_db": pytest.approx(0.0)})]
+    assert pult.tick() == [("/loopdeck/spur", {"track": 1, "fader_db": pytest.approx(0.0)})]
 
 
 def test_pickup_is_lost_when_the_model_changes_elsewhere_while_the_control_rests(pult):
@@ -267,6 +285,7 @@ def test_marker_for_controls_that_are_not_picked_up(pult):
 
 
 def test_same_move_in_deck_view_sends_midi_and_no_post(pult):
+    pult.melde()                                       # the first report only says where the controls stand
     pult.melde(left_fader_2=127)
     assert bytes([0xB0 | 12, 25, 127]) in pult.b.midi
     assert pult.tick() == []
@@ -275,6 +294,7 @@ def test_same_move_in_deck_view_sends_midi_and_no_post(pult):
 def test_other_side_and_other_rows_stay_midi_while_one_side_shows_loops(pult):
     pult.b.stand["ansicht"][1] = "loops"
     pult.deck()
+    pult.melde()                                       # the first report only says where the controls stand
     pult.melde(right_fader_1=127, mixer_fader_a=127)
     assert bytes([0xB0 | 13, 24, 127]) in pult.b.midi
     assert bytes([0xB0 | 8, 7, 127]) in pult.b.midi
@@ -291,65 +311,44 @@ def test_throttle_keeps_the_last_value_between_ticks(pult):
     seite.tick(10.001)
     pult.posts.clear()
     seite.leeren()
-    assert pult.posts == [("/loopdeck/spur", {"deck": 1, "spur": 1, "fader_db": pytest.approx(L.fader_db(80))})]
+    assert pult.posts == [("/loopdeck/spur", {"track": 1, "fader_db": pytest.approx(L.fader_db(80))})]
 
 
-def test_leaving_sends_no_midi_and_holds_the_moved_controls_back(pult):
+def told(pult):
+    """The positions the bridge told the core, per call: [{path: 7-bit value}]."""
+    return [dict(c[1][0]) for c in pult.b.deck.calls if c[0] == "stellung"]
+
+
+def test_leaving_sends_no_midi_and_tells_the_core_where_the_controls_stand(pult):
     b = pult.b
+    pult.melde()                                       # the first report only says where the controls stand
     pult.melde(left_fader_1=50, left_fader_2=70)       # deck view: forwarded, the deck has 50 and 70
-    assert bytes([0xB0 | 12, 24, 50]) in b.midi
     b.midi.clear()
     b.stand["ansicht"][1] = "loops"
     pult.deck()
-    pult.melde(left_fader_1=100, left_fader_2=70)      # fader 1 moved, fader 2 not
+    pult.melde(left_fader_1=100, left_fader_2=70, left_fx_dial_4=30)
     assert pult.midi_reihen(13) == []
     b.ansicht_setzen(1, "deck")
-    assert pult.midi_reihen(13) == []                  # nothing on leaving
-    pult.melde(left_fader_1=90, left_fader_2=70)
-    assert pult.midi_reihen(13) == []                  # fader 1 still above the remembered 50: held back
-    assert pult.gesendet["left_fader_1"] == 50         # gesendet still says what the deck really has
-    pult.melde(left_fader_1=40, left_fader_2=70)       # crossed 50
-    assert pult.midi_reihen(13) == [bytes([0xB0 | 12, 24, 40])]
-    assert pult.gesendet["left_fader_1"] == 40
-    pult.melde(left_fader_1=45, left_fader_2=71)       # follows; fader 2 (never moved in the loops view) forwards at once
-    assert bytes([0xB0 | 12, 24, 45]) in b.midi and bytes([0xB0 | 12, 25, 71]) in b.midi
+    rows = told(pult)[-1]
+    assert rows["deck/1/stem/drums"] == 100 and rows["deck/1/stem/bass"] == 70 and rows["color/param"] == 30
+    pult.melde(left_fader_1=100, left_fader_2=70, left_fx_dial_4=30)
+    assert pult.midi_reihen(13) == [], "nothing until a control moves"
+    pult.melde(left_fader_1=101, left_fader_2=70, left_fx_dial_4=30)
+    assert pult.midi_reihen(13) == [bytes([0xB0 | 12, 24, 101])], "then it follows the finger from where the core was told"
 
 
-def test_leaving_and_returning_to_the_remembered_value_is_not_swallowed(pult):
-    b = pult.b
-    pult.melde(left_fader_1=50)
-    b.stand["ansicht"][1] = "loops"
-    pult.deck()
-    pult.melde(left_fader_1=100)
-    b.ansicht_setzen(1, "deck")
-    b.midi.clear()
-    pult.melde(left_fader_1=50)                        # exactly the remembered value: reached, equals gesendet: nothing to say
-    assert pult.midi_reihen(13) == [] and "left_fader_1" not in b.rueck
-    pult.melde(left_fader_1=55)
-    assert pult.midi_reihen(13) == [bytes([0xB0 | 12, 24, 55])]
-
-
-def test_a_control_forwards_at_once_when_nothing_was_forwarded_before(pult):
+def test_the_positions_go_to_the_deck_the_side_has_now(pult):
     b = pult.b
     b.stand["ansicht"][1] = "loops"
     pult.deck()
-    pult.melde(left_fader_4=80)
+    pult.melde(left_fader_1=80)
+    b.sicht[1].show(3)
     b.ansicht_setzen(1, "deck")
-    pult.melde(left_fader_4=81)
-    assert bytes([0xB0 | 12, 27, 81]) in pult.midi_reihen(13)
-
-
-def test_entering_the_loops_view_again_drops_the_hold(pult):
-    b = pult.b
-    pult.melde(left_fader_1=50)
-    b.stand["ansicht"][1] = "loops"
-    pult.deck()
-    pult.melde(left_fader_1=100)
-    b.ansicht_setzen(1, "deck")
-    assert "left_fader_1" in b.rueck
-    b.ansicht_setzen(1, "loops")
-    pult.melde(left_fader_1=100)
-    assert "left_fader_1" not in b.rueck and b.midi_zuletzt["left_fader_1"] == 50
+    assert told(pult)[-1]["deck/3/stem/drums"] == 80 and "deck/1/stem/drums" not in told(pult)[-1]
+    pult.melde(left_fader_1=80)
+    assert [m for m in b.midi if m[0] == 0xB0 | 12] == []
+    pult.melde(left_fader_1=81)
+    assert [m for m in b.midi if m[0] == 0xB0 | 12] == [bytes([0xB0 | 12, 28, 81])]
 
 
 def test_leaving_one_side_keeps_the_marks_of_the_other(pult):
@@ -363,7 +362,7 @@ def test_leaving_one_side_keeps_the_marks_of_the_other(pult):
     assert "left_fader_1" not in b.analog_loops and "left_fader_1" not in b.abholung
     assert "right_fader_1" in b.analog_loops and "right_fader_1" in b.abholung
     pult.melde(left_fader_1=10, right_fader_1=127)
-    assert pult.tick() == [("/loopdeck/spur", {"deck": 2, "spur": 1, "fader_db": pytest.approx(0.0)})]
+    assert pult.tick() == [("/loopdeck/spur", {"track": 5, "fader_db": pytest.approx(0.0)})]
 
 
 def test_changing_between_other_views_sends_nothing(pult):
@@ -383,7 +382,7 @@ def seite(**k):
             raise r
         return r if r is not None else {"ok": True}
     s = loopdeck_seite.LoopdeckSeite(lambda *a: logs.append(a), {}, anfrage=anfrage, starte=False)
-    s.decks = {1: stand_deck(), 2: stand_deck()}
+    s.player = player()
     return s, posts, logs
 
 
@@ -395,8 +394,8 @@ def test_queue_merges_control_values_per_key():
     s.regeln(1, 2, "filter", 0.5)
     s.tick(20.0)
     s.leeren()
-    assert [(p, b) for p, b, _ in posts] == [("/loopdeck/spur", {"deck": 1, "spur": 1, "fader_db": -3.0}),
-                                             ("/loopdeck/spur", {"deck": 1, "spur": 2, "filter": 0.5})]
+    assert [(p, b) for p, b, _ in posts] == [("/loopdeck/spur", {"track": 1, "fader_db": -3.0}),
+                                             ("/loopdeck/spur", {"track": 2, "filter": 0.5})]
 
 
 def test_queue_merges_a_value_queued_before_it_was_sent():
@@ -413,21 +412,25 @@ def test_pad_posts_are_never_merged_and_go_ahead_of_control_values():
     s, posts, _ = seite()
     s.regeln(1, 1, "fader_db", -1.0)
     s.tick(10.0)
-    s.senden("/loopdeck/start", {"deck": 1, "spur": 1, "zelle": 1})
-    s.senden("/loopdeck/start", {"deck": 1, "spur": 1, "zelle": 1})
-    s.senden("/loopdeck/szene", {"deck": 1, "zeile": 1})
+    s.senden("/loopdeck/start", {"track": 1, "zelle": 1})
+    s.senden("/loopdeck/start", {"track": 1, "zelle": 1})
+    s.senden("/loopdeck/szene", {"haelfte": 1, "zeile": 1})
     s.leeren()
     assert [p for p, _, _ in posts] == ["/loopdeck/start", "/loopdeck/start", "/loopdeck/szene", "/loopdeck/spur"]
 
 
-def test_control_values_need_a_deck_for_that_side():
+def test_control_values_need_a_player():
     s, posts, _ = seite()
-    s.decks[1] = None
+    s.player = None
     s.regeln(1, 1, "fader_db", -1.0)
-    s.regeln(2, 1, "fader_db", -1.0)
     s.tick(10.0)
     s.leeren()
-    assert [b["deck"] for _, b, _ in posts] == [2]
+    assert posts == []
+    s.player = player()
+    s.regeln(2, 5, "fader_db", -1.0)
+    s.tick(11.0)
+    s.leeren()
+    assert [b["track"] for _, b, _ in posts] == [5]
 
 
 @pytest.mark.parametrize("grund", ["projekt_offen", "kein_loopdeck"])
@@ -436,7 +439,7 @@ def test_a_poll_answered_with_no_deck_blocks_control_values(grund):
         def read(self):
             return ('{"ok": false, "grund": "%s"}' % grund).encode()
     s, posts, logs = seite(antwort=Fehler())
-    assert s.holen() is False and s.decks == {1: None, 2: None}
+    assert s.holen() is False and s.player is None
     s.regeln(1, 1, "fader_db", -1.0)
     s.tick(10.0)
     posts.clear()
@@ -449,27 +452,27 @@ def test_errors_are_logged_once_per_reason_and_five_seconds(monkeypatch):
     uhr = [100.0]
     monkeypatch.setattr(loopdeck_seite.time, "monotonic", lambda: uhr[0])
     for _ in range(5):
-        s._melde("/loopdeck/start", {"deck": 1})
+        s._melde("/loopdeck/start", {"track": 1})
     assert len(logs) == 1
     uhr[0] += 5.1
-    s._melde("/loopdeck/start", {"deck": 1})
+    s._melde("/loopdeck/start", {"track": 1})
     assert len(logs) == 2
 
 
 def test_new_server_answers_are_not_errors():
-    s, posts, logs = seite(antwort={"ok": True, "gestartet": [1], "abgelehnt": [{"spur": 2, "grund": "zelle_laedt"}]})
-    s.senden("/loopdeck/szene", {"deck": 1, "zeile": 1})
+    s, posts, logs = seite(antwort={"ok": True, "gestartet": [1], "abgelehnt": [{"track": 2,"grund": "zelle_laedt"}]})
+    s.senden("/loopdeck/szene", {"haelfte": 1, "zeile": 1})
     s.leeren()
     assert logs == []
     s2, _, logs2 = seite(antwort={"ok": False, "grund": "zelle_laedt", "text": "loading"})
-    s2._melde("/loopdeck/start", {"deck": 1})
+    s2._melde("/loopdeck/start", {"track": 1})
     assert len(logs2) == 1                              # a refusal is logged like the others, not raised
 
 
 def test_capture_gets_ten_seconds_and_is_not_retried():
     s, posts, _ = seite(antwort=OSError("timed out"))
-    s.senden("/loopdeck/laden", {"deck": 1, "quelle": {"von_deck": 1}})
-    s.senden("/loopdeck/start", {"deck": 1, "spur": 1, "zelle": 1})
+    s.senden("/loopdeck/laden", {"haelfte": 1, "quelle": {"von_deck": 1}})
+    s.senden("/loopdeck/start", {"track": 1, "zelle": 1})
     s.leeren()
     laden = [kw for p, _, kw in posts if p == "/loopdeck/laden"]
     assert laden == [{"timeout": 10.0}]
@@ -477,21 +480,21 @@ def test_capture_gets_ten_seconds_and_is_not_retried():
 
 
 def test_optimistic_mute_and_grid_survive_a_poll_while_their_post_is_queued():
-    s, posts, _ = seite(antwort={"ok": True, "decks": {"1": stand_deck()}, "beat": 4, "bpm": 120})
-    s.mute[(1, 2)] = True
-    s.raster[1] = "takt"
-    s.senden("/loopdeck/spur", {"deck": 1, "spur": 2, "mute": True})
-    s.senden("/loopdeck/raster", {"deck": 1, "raster": "takt"})
+    s, posts, _ = seite(antwort={"ok": True, "player": player(), "beat": 4, "bpm": 120})
+    s.mute[2] = True
+    s.raster = "takt"
+    s.senden("/loopdeck/spur", {"track": 2, "mute": True})
+    s.senden("/loopdeck/raster", {"raster": "takt"})
     assert s.holen()
-    assert s.mute == {(1, 2): True} and s.raster == {1: "takt"}     # posts still queued
+    assert s.mute == {2: True} and s.raster == "takt"     # posts still queued
     s.leeren()
     assert s.holen()
-    assert s.mute == {} and s.raster == {}                          # answered: the next poll brings the real state
+    assert s.mute == {} and s.raster is None                        # answered: the next poll brings the real state
 
 
 def test_optimistic_values_without_a_post_are_cleared_by_the_next_poll():
-    s, _, _ = seite(antwort={"ok": True, "decks": {}, "beat": 0, "bpm": 120})
-    s.mute[(1, 1)] = True
+    s, _, _ = seite(antwort={"ok": True, "player": player(), "beat": 0, "bpm": 120})
+    s.mute[1] = True
     assert s.holen()
     assert s.mute == {}
 
@@ -510,15 +513,15 @@ def test_on_buttons_toggle_mutes_in_loops_view(pult):
     druecke_taste(b, "left_on_1")
     druecke_taste(b, "left_on_3")
     b.loopdeck.leeren()
-    assert pult.posts == [("/loopdeck/spur", {"deck": 1, "spur": 1, "mute": True}),
-                          ("/loopdeck/spur", {"deck": 1, "spur": 3, "mute": False})]
-    assert b.midi == [] and b.loopdeck.mute == {(1, 1): True, (1, 3): False}
+    assert pult.posts == [("/loopdeck/spur", {"track": 1, "mute": True}),
+                          ("/loopdeck/spur", {"track": 3, "mute": False})]
+    assert b.midi == [] and b.loopdeck.mute == {1: True, 3: False}
 
 
-def test_on_buttons_are_midi_in_deck_view(pult):
+def test_on_buttons_mute_the_stem_over_midi_in_deck_view(pult):
     druecke_taste(pult.b, "left_on_2")
     pult.b.loopdeck.leeren()
-    assert pult.posts == [] and pult.b.midi
+    assert pult.posts == [] and pult.b.midi == [bytes([0xBC, 25, 127]), bytes([0xBC, 25, 0])]
 
 
 # -- Abholung per layer (CZ1) -----------------------------------------------------------------------------------------
@@ -579,9 +582,9 @@ def druecke_mit_shift(b, seite, name):
     b.s8_tasten(leer, alt)
 
 
-def spur_posts(posts, spur, deck=None):
-    """The posts of track `spur` (of side `deck`) without fader values (unreported controls of the fake report sit at 0)."""
-    return [(p, b) for p, b in posts if b["spur"] == spur and "fader_db" not in b and deck in (None, b["deck"])]
+def spur_posts(posts, track):
+    """The posts of player track `track` without fader values (unreported controls of the fake report sit at 0)."""
+    return [(p, b) for p, b in posts if b["track"] == track and "fader_db" not in b]
 
 
 def streifen_deck(pult, seite=1, k=None):
@@ -592,6 +595,11 @@ def streifen_deck(pult, seite=1, k=None):
     for nr, felder in (k or {}).items():
         d["spuren"][nr - 1].update(felder)
     return d
+
+
+def streifen_player(pult):
+    streifen_deck(pult)
+    return pult.b.loopdeck.player
 
 
 def test_fx_buttons_pick_the_layer(pult):
@@ -606,9 +614,9 @@ def test_fx_buttons_pick_the_layer(pult):
     assert not [m for m in b.midi if m[1] in (31, 32, 33, 34)]       # nothing of the fx buttons went out as MIDI
 
 
-def test_fx_buttons_are_midi_outside_the_loops_view(pult):
+def test_fx_buttons_are_no_layers_and_no_midi_outside_the_loops_view(pult):
     druecke(pult.b, "left_fx_2")
-    assert pult.b.loops[1].schicht == "filter" and pult.b.midi
+    assert pult.b.loops[1].schicht == "filter" and not pult.b.midi
 
 
 def test_layer_lo_knob_posts_eq_db_after_pickup(pult):
@@ -619,7 +627,7 @@ def test_layer_lo_knob_posts_eq_db_after_pickup(pult):
     pult.melde(left_fx_dial_2=60)
     assert spur_posts(pult.tick(), 2) == []             # not picked up (model -10 dB is about v7 38)
     pult.melde(left_fx_dial_2=30)
-    assert spur_posts(pult.tick(), 2) == [("/loopdeck/spur", {"deck": 1, "spur": 2, "eq": {"tief": pytest.approx(L.eq_db(30))}})]
+    assert spur_posts(pult.tick(), 2) == [("/loopdeck/spur", {"track": 2, "eq": {"tief": pytest.approx(L.eq_db(30))}})]
     assert pult.midi_reihen(13) == []
 
 
@@ -629,7 +637,7 @@ def test_layer_hall_knob_posts_send(pult):
     druecke_mit_shift(pult.b, "right", "right_fx_1")    # layer HALL
     pult.melde(right_fx_dial_4=0)                       # model -200 = knob at 0: picked up at once
     pult.melde(right_fx_dial_4=90)
-    assert spur_posts(pult.tick(), 4) == [("/loopdeck/spur", {"deck": 2, "spur": 4, "send": {"hall": pytest.approx(L.send_db(90))}})]
+    assert spur_posts(pult.tick(), 8) == [("/loopdeck/spur", {"track": 8, "send": {"hall": pytest.approx(L.send_db(90))}})]
 
 
 def test_layer_switch_drops_the_knob_pickups_of_that_side_only(pult):
@@ -644,9 +652,9 @@ def test_layer_switch_drops_the_knob_pickups_of_that_side_only(pult):
     assert "left_fx_dial_1" not in b.abholung and "right_fx_dial_1" in b.abholung and "left_fader_1" in b.abholung
     pult.melde(left_fx_dial_1=100)                      # model 0 dB (v7 64): 100 is on one side, no pickup yet
     assert b.abholung["left_fx_dial_1"].feld == "eq:mitte" and not b.abholung["left_fx_dial_1"].abgeholt
-    assert spur_posts(pult.tick(), 1, 1) == []
+    assert spur_posts(pult.tick(), 1) == []
     pult.melde(left_fx_dial_1=60)
-    assert spur_posts(pult.tick(), 1, 1) == [("/loopdeck/spur", {"deck": 1, "spur": 1, "eq": {"mitte": pytest.approx(L.eq_db(60))}})]
+    assert spur_posts(pult.tick(), 1) == [("/loopdeck/spur", {"track": 1, "eq": {"mitte": pytest.approx(L.eq_db(60))}})]
 
 
 def test_stale_pickup_of_another_layer_is_replaced_in_loops_regler(pult):
@@ -671,10 +679,10 @@ def test_shift_on_posts_kill_filter_reset_and_send_off(pult):
     druecke_mit_shift(b, "left", "left_fx_1")           # layer HALL
     druecke_mit_shift(b, "left", "left_on_4")
     b.loopdeck.leeren()
-    assert pult.posts == [("/loopdeck/spur", {"deck": 1, "spur": 3, "kill": {"hoch": True}}),
-                          ("/loopdeck/spur", {"deck": 1, "spur": 1, "kill": {"hoch": False}}),
-                          ("/loopdeck/spur", {"deck": 1, "spur": 2, "filter": 0}),
-                          ("/loopdeck/spur", {"deck": 1, "spur": 4, "send": {"hall": -200}})]
+    assert pult.posts == [("/loopdeck/spur", {"track": 3, "kill": {"hoch": True}}),
+                          ("/loopdeck/spur", {"track": 1, "kill": {"hoch": False}}),
+                          ("/loopdeck/spur", {"track": 2, "filter": 0}),
+                          ("/loopdeck/spur", {"track": 4, "send": {"hall": -200}})]
     assert b.loops[1].schicht == "hall" and [m[1] for m in b.midi if m[0] == 0x9C] == [13] * 5   # only the SHIFT button itself
     assert b.loopdeck.mute == {}                         # SHIFT + on is not a mute
 
@@ -686,7 +694,7 @@ def test_on_without_shift_still_mutes_in_every_layer(pult):
     druecke(b, "left_fx_3")
     druecke(b, "left_on_2")
     b.loopdeck.leeren()
-    assert pult.posts == [("/loopdeck/spur", {"deck": 1, "spur": 2, "mute": True})]
+    assert pult.posts == [("/loopdeck/spur", {"track": 2, "mute": True})]
 
 
 def test_shift_on_in_slice_mode_keeps_the_focus_use(pult):
@@ -719,7 +727,7 @@ def test_queue_merges_eq_and_send_values_per_key():
     bodies = [b for _, b, _ in posts]
     merged = {}
     for b in bodies:
-        assert b["deck"] == 1 and b["spur"] == 1
+        assert b["track"] == 1
         for k in ("eq", "send"):
             merged.setdefault(k, {}).update(b.get(k, {}))
     assert merged == {"eq": {"tief": -4.0, "mitte": 2.0}, "send": {"hall": -9.0}}
@@ -734,7 +742,7 @@ def test_queue_keeps_two_layers_of_one_track_when_moved_fast():
     s.leeren()
     seen = {}
     for _, b, _ in posts:
-        seen.update({k: v for k, v in b.items() if k not in ("deck", "spur")})
+        seen.update({k: v for k, v in b.items() if k != "track"})
     assert seen == {"eq": {"hoch": 1.0}, "filter": 0.5}
 
 
@@ -746,13 +754,13 @@ def test_two_kill_presses_before_a_poll_toggle_back(pult):
     druecke_mit_shift(b, "left", "left_on_1")
     druecke_mit_shift(b, "left", "left_on_1")
     b.loopdeck.leeren()
-    assert pult.posts == [("/loopdeck/spur", {"deck": 1, "spur": 1, "kill": {"mitte": True}}),
-                          ("/loopdeck/spur", {"deck": 1, "spur": 1, "kill": {"mitte": False}})]
+    assert pult.posts == [("/loopdeck/spur", {"track": 1, "kill": {"mitte": True}}),
+                          ("/loopdeck/spur", {"track": 1, "kill": {"mitte": False}})]
 
 
 def test_the_pending_kill_is_cleared_by_the_poll_after_the_answer(pult):
     b = pult.b
-    b.loopdeck.anfrage = lambda p, body=None, **k: ({"ok": True, "decks": {"1": streifen_deck(pult), "2": None}}
+    b.loopdeck.anfrage = lambda p, body=None, **k: ({"ok": True, "player": streifen_player(pult)}
                                                     if p == "/loopdeck/stand" else pult.posts.append((p, body)) or {"ok": True})
     b.stand["ansicht"][1] = "loops"
     streifen_deck(pult)

@@ -14,7 +14,7 @@ import { alsAntwort, exportSicht } from '../areas/proj/output.ts';
 import { starteWirtProzess, schreibeWirtStatus } from './support/instrument_host_process.mjs';
 import { specProjekt } from './support/project.mjs';
 
-const zwei = () => { const p = specProjekt(); p.format = 'cypherdj-projekt/2'; p.gruppen = []; p.master = { fader_db: 0 }; p.spuren = []; return p; };
+const zwei = () => { const p = specProjekt(); p.spuren = []; return p; };
 const rb = (parameter = {}) => ({ art: 'intern', name: 'rb338', parameter });
 const surge = (slot) => ({ art: 'wirt', name: 'surge', ...(slot ? { slot } : {}) });
 const rackG = (glieder) => ({ art: 'rack', glieder, kette: 0 });

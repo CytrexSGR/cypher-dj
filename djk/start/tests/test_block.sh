@@ -7,7 +7,8 @@
 #   B1 strudel aus stops cypherdj-erzeuger, -erzeuger2, -erzeuger3 of the instance (and nothing of the studio)
 #   B2 strudel an issues the same systemd-run lines as the generator function of djk-start (golden strings of test_kit_wahl K3, instance h); --trocken prints the same
 #   B3 strudel an with a running bass host puts erzeuger2/3 on midi (--ziel), a running generator is left alone
-#   B4 pult an/aus -> systemctl --user start|stop cypherdj-pult.service; refused for a test instance
+#   B4 pult an/aus with an installed unit -> systemctl --user start|stop cypherdj-pult.service; refused for a test instance (the transient unit of a
+#      machine without one: test_controllers.sh C8)
 #   B5 bk_stroeme and instrumente and arr1 call djk-stroeme / djk-instrumente (an with the kern port, aus with stopp); instrumente an needs strudel
 #   B6 refusals: unknown id, bad verb, the studio under KEIN_BETRIEB; nothing was called
 #   B7 djk-stroeme stopp and djk-instrumente stopp (kanten lines of that host only; erzeuger2/3 back on the kit; arr1 leaves the generators alone)
@@ -26,7 +27,7 @@ pruef() { if [ "$1" = 0 ]; then echo "OK   $2"; OK=$((OK + 1)); else echo "FEHL 
 
 # layout: $T/djk/{start,ablage,config,generator} like the package; start holds copies, so the stubs can stand beside them
 PK="$T/djk/start"; mkdir -p "$PK" "$T/home" "$T/run" "$T/shm" "$T/stub"
-for f in djk-baustein djk-stroeme djk-instrumente generator.sh autostart.sh orte.sh ports.sh kit_choice.sh; do cp "$START/$f" "$PK/$f"; done
+for f in djk-baustein djk-stroeme djk-instrumente generator.sh controller.sh autostart.sh orte.sh ports.sh pult.sh kit_choice.sh placement.sh; do cp "$START/$f" "$PK/$f"; done
 ln -s "$DJK/ablage" "$T/djk/ablage"; ln -s "$DJK/config" "$T/djk/config"
 LOG="$T/log"; AKTIV="$T/aktiv"; EXECS="$T/execs"; mkdir -p "$AKTIV" "$EXECS"
 cat > "$T/stub/systemctl" <<STUB
@@ -35,6 +36,7 @@ echo "systemctl \$*" >> "$LOG"
 shift   # --user
 case "\$1" in
   is-active) if [ -e "$AKTIV/\$2" ]; then echo active; else echo inactive; exit 3; fi;;
+  start) touch "$AKTIV/\$2";;
   stop) [ -n "\${STUB_STOP_RC:-}" ] && exit "\$STUB_STOP_RC"; rm -f "$AKTIV/\$2";;
   show) [ -f "$EXECS/\${@: -1}" ] && cat "$EXECS/\${@: -1}";;
 esac
@@ -125,10 +127,13 @@ rm -f "$AKTIV"/cypherdj-erzeuger*; touch "$AKTIV"/cypherdj-erzeuger{,2,3}-h.serv
 baustein pult an --instanz ""
 [ "$RC" = 2 ]; pruef $? "B4 the studio under KEIN_BETRIEB is refused (rc $RC)"
 ENV2=(env -i PATH="$T/stub:$PATH" HOME="$T/home" XDG_RUNTIME_DIR="$T/run")
+echo "$T/home/.config/systemd/user/cypherdj-pult.service" > "$EXECS/cypherdj-pult.service"   # the stub answers `show` with it: an installed unit
+taten() { grep -v -e '^systemctl --user is-active' -e '^systemctl --user show' "$LOG"; }
 : > "$LOG"; "${ENV2[@]}" "$PK/djk-baustein" pult an > "$T/out" 2>&1; RC=$?
-[ "$RC" = 0 ] && [ "$(cat "$LOG")" = "systemctl --user start cypherdj-pult.service" ]; pruef $? "B4 pult an -> systemctl --user start cypherdj-pult.service (stub, rc $RC)"
+[ "$RC" = 0 ] && [ "$(taten)" = "systemctl --user start cypherdj-pult.service" ]; pruef $? "B4 pult an -> systemctl --user start cypherdj-pult.service (stub, rc $RC: $(taten | tr '\n' ';'))"
 : > "$LOG"; "${ENV2[@]}" "$PK/djk-baustein" pult aus > "$T/out" 2>&1; RC=$?
-[ "$RC" = 0 ] && [ "$(cat "$LOG")" = "systemctl --user stop cypherdj-pult.service" ]; pruef $? "B4 pult aus -> systemctl --user stop cypherdj-pult.service"
+[ "$RC" = 0 ] && [ "$(taten)" = "systemctl --user stop cypherdj-pult.service" ]; pruef $? "B4 pult aus -> systemctl --user stop cypherdj-pult.service"
+rm -f "$EXECS/cypherdj-pult.service"
 baustein --instanz h pult an
 [ "$RC" = 2 ] && [ ! -s "$LOG" ]; pruef $? "B4 pult on a test instance is refused"
 
@@ -162,7 +167,7 @@ baustein --instanz z strudel an;   [ "$RC" = 2 ]; pruef $? "B6 bad instance -> 2
 baustein;                          [ "$RC" = 2 ]; pruef $? "B6 no arguments -> 2"
 
 # B7 the stop verbs of the real scripts
-PKE="$T/echt"; mkdir -p "$PKE"; for f in djk-stroeme djk-instrumente orte.sh ports.sh; do cp "$START/$f" "$PKE/$f"; done
+PKE="$T/echt"; mkdir -p "$PKE"; for f in djk-stroeme djk-instrumente orte.sh ports.sh pult.sh placement.sh; do cp "$START/$f" "$PKE/$f"; done
 ENV3=(env -i PATH="$T/stub:$PATH" HOME="$T/home" XDG_RUNTIME_DIR="$T/run" DJK_SHM_BASIS="$T/shm")
 : > "$LOG"; touch "$AKTIV/cypherdj-erzeuger-bk-h.service"
 "${ENV3[@]}" "$PKE/djk-stroeme" --instanz h stopp > "$T/out" 2>&1; RC=$?
@@ -236,7 +241,7 @@ for s in djk-start djk-stop djk-starter; do printf '#!/usr/bin/env bash\necho "%
 printf '#!/usr/bin/env bash\necho alsa_output.test\n' > "$T/wr/stubbin/pactl"; chmod +x "$T/wr/stubbin/pactl"
 mkdir -p "$T/wr/home/.local/lib/cypherdj/lv2/Surge XT.lv2"; : > "$T/wr/home/.local/lib/cypherdj/lv2/Surge XT.lv2/manifest.ttl"
 : > "$LOG"; PATH="$T/wr/stubbin:$PATH" HOME="$T/wr/home" CYPHERDJ_UID=1000 STUB_ZUSTAND_RC=1 "$RT/djk/start/cypher-dj" start > "$T/out" 2>&1
-grep -qx 'djk-start --master alsa_output.test:playback_F --ohne-cue --ton-frei --autostart-vorgaben' "$LOG" && ! grep -q -- '--strudel\|--instrumente\|--bk-stroeme' <(grep '^djk-start --master' "$LOG")
+grep -qx 'djk-start --master alsa_output.test:playback_F --cue-auto --ton-frei --autostart-vorgaben' "$LOG" && ! grep -q -- '--strudel\|--instrumente\|--bk-stroeme' <(grep '^djk-start --master' "$LOG")
 pruef $? "B10 cypher-dj start passes --autostart-vorgaben and none of --strudel/--instrumente/--bk-stroeme"
 
 echo "ERGEBNIS $OK OK, $FEHL FEHL"

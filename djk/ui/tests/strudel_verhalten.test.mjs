@@ -73,6 +73,9 @@ test('basisFuer and kopplungText', () => {
   assert.equal(basisFuer(l, 7), null);
   assert.equal(kopplungText(LAGE([], { kopplung: 0.5 })), '0.50');
   assert.equal(kopplungText(LAGE([], { ritt: { ziel: 1, takte_rest: 12 } })), '0.50 \u2192 1 in 12 bars');
+  // a lock-in ride holds its target while the voices find the grid: no "1.00 → 1"
+  assert.equal(kopplungText(LAGE([], { kopplung: 1, ritt: { ziel: 1, takte_rest: 8 } })), '1.00, settling 8 bars');
+  assert.equal(kopplungText(LAGE([], { kopplung: 1, ritt: { ziel: 1, takte_rest: 1 } })), '1.00, settling 1 bar');
 });
 
 test('drossel: first value at once, a burst sends the last value once after the window', async () => {

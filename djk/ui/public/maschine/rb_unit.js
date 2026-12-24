@@ -247,7 +247,7 @@ export function baueRbEinheit(slot, ctx, nr) {
   // `opt.verlauf === false`: no pattern edit of the hand (a knob, UNDO / REDO itself): the cell before it is not kept
   function schreibeZelle(zelle, opt = {}) {
     const s = mSlot();
-    const merke = opt.verlauf === false ? null : verlauf.merke(vKey(s), zelleJetzt() ?? null);
+    const merke = opt.verlauf === false ? null : verlauf.merke(vKey(s), zelleJetzt() ?? null, zelle);
     if (!lokal || lokal.slot !== s) lokal = { slot: s, basis: projektZelle(), zelle };
     lokal.zelle = zelle;
     offen++; zelleFlug++;
@@ -270,9 +270,10 @@ export function baueRbEinheit(slot, ctx, nr) {
     const alt = zelleJetzt();
     if (!alt || !projektZelle() || zelleFlug > 0) return schreibeZelle(alt ? zelleAusSchritten(schritte, alt) : neueZelle(schritte));
     const s = mSlot();
-    verlauf.merke(vKey(s), alt);   // a note diff: the cell before it is kept for UNDO
+    const neu = zelleAusSchritten(schritte, alt);
+    verlauf.merke(vKey(s), alt, neu);   // a note diff: the cell before it is kept for UNDO
     if (!lokal || lokal.slot !== s) { lokal = { slot: s, basis: projektZelle(), zelle: alt }; noten.vergiss(); }
-    lokal.zelle = zelleAusSchritten(schritte, alt);
+    lokal.zelle = neu;
     zeichne();
     return sendeNoten();
   }

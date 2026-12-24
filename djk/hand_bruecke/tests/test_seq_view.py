@@ -1,7 +1,6 @@
-# Tests of seq_sicht (S8 SEQ screen model): pattern choice, cell window, playhead per pattern length.
+# Tests of seq_sicht (S8 SEQ screen model): one row per pattern, its cell window, the playhead per pattern length, the pages.
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -18,7 +17,7 @@ def zeile(name="kick", zellen=KICK, teiler=0.25, art="noten"):
 
 
 def folge(name="Drums", laenge=4, zeilen=None, stumm=False, editierbar=True):
-    return {"name": name, "stumm": stumm, "editierbar": editierbar, "laenge_beats": laenge,
+    return {"spur_id": name.lower(), "name": name, "stumm": stumm, "editierbar": editierbar, "laenge_beats": laenge,
             "zeilen": [zeile()] if zeilen is None else zeilen}
 
 
@@ -27,59 +26,70 @@ def platz(*folgen):
 
 
 def test_empty_place():
-    assert seq_sicht(None, 0.0) == {"leer": True, "kopf": "", "zeilen": []}
-    assert seq_sicht({"folgen": []}, 0.0)["leer"] is True
+    for empty in (None, {"folgen": []}):
+        s = seq_sicht(empty, 0.0)
+        assert s["leer"] is True and s["zeilen"] == [] and (s["anzahl"], s["seiten"]) == (0, 1)
+
+
+def test_every_pattern_is_one_row_with_its_number_and_mute():
+    s = seq_sicht(platz(folge("Kick"), folge("Hat", zeilen=[zeile(zellen="..x...x...x...x.")], stumm=True)), None)
+    assert [(r["nr"], r["name"], r["zellen"], r["stumm"], r["spur_id"]) for r in s["zeilen"]] == [
+        (1, "Kick", KICK, False, "kick"), (2, "Hat", "..x...x...x...x.", True, "hat")]
+    assert (s["leer"], s["anzahl"], s["seiten"], s["seite"]) == (False, 2, 1, 0)
+
+
+def test_the_notes_of_a_pattern_share_its_row():
+    rows = [zeile("c3", "x.......o......."), zeile("d3", "....X...x.......")]
+    assert seq_sicht(platz(folge(zeilen=rows)), None)["zeilen"][0]["zellen"] == "x...X...x......."
+
+
+def test_a_row_on_another_grid_lands_on_the_cell_of_its_time():
+    rows = [zeile("kick"), zeile("hat", ".x.x.x.x", teiler=0.5)]
+    assert seq_sicht(platz(folge(zeilen=rows)), None)["zeilen"][0]["zellen"] == "x.x.x.x.x.x.x.x."
 
 
 def test_one_pattern_wraps_at_its_length():
     for beat in (1.30, 5.30):
-        s = seq_sicht(platz(folge()), beat)
-        assert s["leer"] is False
-        assert s["kopf"] == "Drums  1/1"
-        assert s["zeilen"][0]["kopf_index"] == 5
-        assert s["zeilen"][0]["zellen"] == KICK
+        z = seq_sicht(platz(folge()), beat)["zeilen"][0]
+        assert z["kopf_index"] == 5
+        assert z["zellen"] == KICK
 
 
 def test_32_cells_page_with_the_playhead():
     cells = "x..." * 8
-    s = seq_sicht(platz(folge(laenge=8, zeilen=[zeile(zellen=cells)])), 5.0)
-    z = s["zeilen"][0]
+    z = seq_sicht(platz(folge(laenge=8, zeilen=[zeile(zellen=cells)])), 5.0)["zeilen"][0]
     assert z["zellen"] == cells[16:32]
     assert z["kopf_index"] == 4
 
 
 def test_12_cells_wrap_at_12():
-    cells = "x..." * 3
-    z = seq_sicht(platz(folge(laenge=3, zeilen=[zeile(zellen=cells)])), 3.1)["zeilen"][0]
-    assert z["zellen"] == cells + "    "
+    z = seq_sicht(platz(folge(laenge=3, zeilen=[zeile(zellen="x..." * 3)])), 3.1)["zeilen"][0]
+    assert z["zellen"] == "x..." * 3 + "    "
     assert z["kopf_index"] == 0
 
 
-def test_rows_keep_their_own_playhead():
-    zl = [zeile("kick"), zeile("hat", "x.x.x.x.", teiler=0.5)]
-    z = seq_sicht(platz(folge(zeilen=zl)), 1.3)["zeilen"]
-    assert [r["kopf_index"] for r in z] == [5, 2]
-
-
-def test_first_audible_pattern_is_chosen():
-    s = seq_sicht(platz(folge("A", stumm=True), folge("B")), 0.0)
-    assert s["kopf"] == "B  2/2"
-    s = seq_sicht(platz(folge("A", editierbar=False), folge("B", editierbar=False)), 0.0)
-    assert s["leer"] is True
+def test_each_pattern_keeps_its_own_playhead():
+    s = seq_sicht(platz(folge("a"), folge("b", laenge=3, zeilen=[zeile(zellen="x..." * 3)])), 4.5)
+    assert [r["kopf_index"] for r in s["zeilen"]] == [2, 6]
 
 
 def test_no_beat_gives_no_playhead():
     assert seq_sicht(platz(folge()), None)["zeilen"][0]["kopf_index"] is None
 
 
-def test_only_note_rows_and_at_most_eight():
-    zl = [zeile(f"r{i}") for i in range(10)] + [zeile("curve", None, art="werte")]
-    z = seq_sicht(platz(folge(zeilen=zl)), 0.0)["zeilen"]
-    assert len(z) == 8
-    assert all(r["name"] != "curve" for r in z)
+def test_only_note_rows_count():
+    zl = [zeile("kick", "x..............."), zeile("curve", None, art="werte")]
+    assert seq_sicht(platz(folge(zeilen=zl)), 0.0)["zeilen"][0]["zellen"] == "x..............."
 
 
-def test_seq_bild_with_an_empty_place_does_not_raise():
-    from s8_display import seq_bild
-    st = SimpleNamespace(seq_platz=lambda n: None, projekt_beat=lambda b: None)
-    assert seq_bild(st, 1, 120.0).shape == (272, 480, 3)
+def test_a_pattern_without_a_step_grid_keeps_its_row():
+    s = seq_sicht(platz(folge(editierbar=False, zeilen=[]), folge("B", laenge=0)), 1.0)
+    assert [(r["name"], r["zellen"], r["kopf_index"]) for r in s["zeilen"]] == [("Drums", " " * 16, None), ("B", " " * 16, None)]
+
+
+def test_more_than_eight_patterns_take_pages():
+    many = platz(*(folge(f"p{n}") for n in range(1, 12)))
+    first, second, past = seq_sicht(many, None), seq_sicht(many, None, 1), seq_sicht(many, None, 7)
+    assert [r["nr"] for r in first["zeilen"]] == list(range(1, 9))
+    assert [r["nr"] for r in second["zeilen"]] == [9, 10, 11] == [r["nr"] for r in past["zeilen"]]
+    assert (second["seite"], second["seiten"], past["seite"]) == (1, 2, 1)

@@ -11,6 +11,7 @@ import { KitFehler, kitSchemaVon, pruefeKlangParameter, pruefeTasten, type Verwa
 import { SCHEMA3_SCHLUESSEL } from './kit_schema3.ts';
 import { brauchtKeineFassung, friereEin } from './kit_rendition.ts';
 import { merkeSchritt, verwirfLetzten } from './kit_history.ts';
+import { inReihe } from './kit_reihe.ts';
 import { leseKit } from '../areas/proj/kits.ts';
 import { kitsOrdnerVon } from './kit_storage.ts';
 import { kitSchreibGrund } from '../sampler/bk_schutz.ts';
@@ -37,18 +38,23 @@ function finde(name: string, o: VerwaltungsOpt): { ordner: string; wurzel: strin
   throw new KitFehler(404, 'kit_unbekannt');
 }
 
-export async function stelleKlangEin(d: KlangEin, o: VerwaltungsOpt): Promise<KlangErgebnis> {
+/** `ohneSchritt`: the edit leaves no undo step of its own (a later value of one knob movement belongs to the step of its first value). */
+export async function stelleKlangEin(d: KlangEin, o: VerwaltungsOpt, ohneSchritt = false): Promise<KlangErgebnis> {
   if (typeof d.name !== 'string' || !KIT_NAME.test(d.name)) throw new KitFehler(400, 'kit_name_ungueltig');
   if (!Number.isInteger(d.pad) || d.pad < 0 || d.pad > 127) throw bad('pad must be a note number from 0 to 127');
   if (![...FELDER, ...SCHEMA3_SCHLUESSEL].some((f) => (d as Record<string, unknown>)[f] !== undefined)) {
     throw bad(`give at least one of ${FELDER.join(', ')} or a schema 3 key (null removes a field)`);
   }
+  const fund = finde(d.name, o);
+  return inReihe(fund.ordner, () => aendereKlang(d, o, fund, ohneSchritt));
+}
+
+async function aendereKlang(d: KlangEin, o: VerwaltungsOpt, fund: { ordner: string; wurzel: string }, ohneSchritt: boolean): Promise<KlangErgebnis> {
   const num = (v: unknown, f: string): number | null | undefined => {
     if (v === undefined || v === null) return v as null | undefined;
     if (typeof v !== 'number' || !Number.isFinite(v)) throw bad(`${f} must be a number`);
     return v;
   };
-  const fund = finde(d.name, o);
   { const g = kitSchreibGrund(fund.wurzel); if (g !== null) throw new KitFehler(409, 'kit_ordner_fehlt', g); }
   const lies0 = JSON.parse(fs.readFileSync(path.join(fund.ordner, 'kit.json'), 'utf8')) as { klaenge?: { note: number }[] };
   if (!(lies0.klaenge ?? []).some((k) => k.note === d.pad)) throw new KitFehler(404, 'pad_unbekannt');
@@ -89,6 +95,7 @@ export async function stelleKlangEin(d: KlangEin, o: VerwaltungsOpt): Promise<Kl
     const fassung = await friereEin(d.name, fund, o);   // a version a saved project names is frozen first; the edit lands on the kit itself
     merkeSchritt(ziel.ordner); gemerkt = true;
     schreibeAtomar(jDatei, rueck, { endung: 'tmp', schema: 'zufall', mkdir: false, aufraeumen: true });
+    if (ohneSchritt) verwirfLetzten(ziel.ordner);
     return { name, kopie: false, fassung, pad: d.pad, schema: j.schema as 1 | 2 | 3, klang: kl };
   } catch (e) {
     if (gemerkt) verwirfLetzten(ziel.ordner);

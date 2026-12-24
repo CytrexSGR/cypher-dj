@@ -10,18 +10,24 @@ import type { Stift } from '../steckfeld.ts';
 import type { ModSlot } from '../modulation_slots.ts';
 import type { TrackerMarke } from './tracker.ts';
 import type { WerkbankMarke } from './werkbank.ts';
+import { istObjekt, zahl, ganz, sortiert, kanonisch } from './values.ts';
+export { istObjekt, zahl, ganz, sortiert, kanonisch };
 import type { Bearbeitung } from '../wave/model.ts';
+import {
+  pultPlaces, pultPlaceNumbers, pultInputPairNumbers, pultArrTracks, pultGroups, pultArrReturns, pultStroeme, pultFencedLoopTracks,
+} from '../../contract/pult.ts';
 
 export type { Punkt, LaneForm } from './lane.ts';
 
-export const FORMAT = 'cypherdj-projekt/3';   // container core: places (plaetze), strudel group, strom tracks, Return.gruppe
-export const FORMAT_ALT2 = 'cypherdj-projekt/2';   // lifted in memory to /3 by pruefeProjekt (hebeAufDrei), no rev step
-export const FORMAT_ALT = 'cypherdj-projekt/1';   // 1.10 (P3): /1 öffnet weiter und wird beim Laden im Speicher zu /2
-export const MAX_SPUREN = 128;         // gleich public/production/limits.js, geprüft von tests/limits.test.mjs
-export const MAX_GRUPPEN = 16;         // 1.10 (F1: eigene Plätze neben den 128 Spuren), 16 since nested groups; gleich limits.js
+// The one stored format: the places of the console, the loop player (Projekt.loopplayer), the strudel group, strom tracks. A file of another
+// format is refused and left as it is (model_check_project.ts formatFehler).
+export const FORMAT = 'cypherdj-projekt/4';
+export const MAX_SPUREN = pultArrTracks;         // gleich public/production/limits.js, geprüft von tests/limits.test.mjs
+export const MAX_GRUPPEN = pultGroups;         // 1.10 (F1: eigene Plätze neben den 128 Spuren), 16 since nested groups; gleich limits.js
 // 1.10 slice 3: returns (own strips next to the 16 groups); equal to public/production/limits.js, checked by tests/limits.test.mjs
-export const MAX_RETURNS = 8;   // equal to public/production/limits.js, checked by tests/limits.test.mjs
-export const PLAETZE = 4, MAX_STROEME = 16;
+export const MAX_RETURNS = pultArrReturns;   // equal to public/production/limits.js, checked by tests/limits.test.mjs
+export const PLAETZE = pultPlaces, MAX_STROEME = pultStroeme;
+/** Place, input pair. */ export type PlaceNumber = (typeof pultPlaceNumbers)[number]; export type InputPairNumber = (typeof pultInputPairNumbers)[number];
 // 1.10 slice 4: insert chain per strip (track, group, return, master). The pool sizes equal the generated contract (insert_key.ts),
 // pinned by tests/projekt_inserts.test.mjs. `komp` (4a), `eq`, `saett` and `lim` (4b) and `utility` (arr-fx) are accepted
 // (INSERT_ARTEN_AKTIV); the sizes of eq and
@@ -235,7 +241,7 @@ export interface ZielBereich { min: number; max: number; nurSprung: boolean }
 // 1.8 S0: external pairs (audio tracks, slice 2), midi_ein_1 (instrument tracks, slice 5) and the monitor setting. `monitor` absent means auto (Live's default,
 // D11); only 'aus' and 'ein' are ever written. The kern ignores it for internal sources.
 export type EingangIntern = { art: 'intern'; name: (typeof INTERNE_EINGAENGE)[number] };
-export type EingangExtern = { art: 'extern'; paar: 1 | 2 | 3 | 4; modus: 'stereo' | 'links' | 'rechts' | 'summe' };
+export type EingangExtern = { art: 'extern'; paar: InputPairNumber; modus: 'stereo' | 'links' | 'rechts' | 'summe' };
 export type EingangMidi = { art: 'midi' };
 export const EXTERN_MODI = ['stereo', 'links', 'rechts', 'summe'] as const;
 export interface SpurAufnahme { scharf: boolean; eingang: EingangIntern | EingangExtern | EingangMidi | null; monitor?: 'aus' | 'ein' }
@@ -501,8 +507,8 @@ export interface Gruppe {
   // SEQ deck (spec 2026-11-14-seq-deck-design, project/seq.ts): the step document of a top group of the live container; absent on every other group,
   // never written then. Not playback: playback.ts does not read it. A group has this or `modul`, never both.
   seq?: SeqDeck;
-  // loop deck (index 1.1, plan loop-deck M1): a top group of the live container that holds 4 audio tracks with 8 cells each; absent on every
-  // other group, never written then. A group has this, `modul` or `seq`, never two of them.
+  // loop player: the one top group of the live container that holds the player's audio tracks with 8 cells each; absent on every other group,
+  // never written then. A group has this, `modul` or `seq`, never two of them.
   loopdeck?: LoopDeck;
   // strudel module (container core): the one top group of the live container whose members are `strom` tracks (one per stream); `{}` is the whole
   // marker. A group has this, `seq`, `loopdeck` or `modul`, never two of them.
@@ -522,7 +528,8 @@ export const MASCHINE_SPUREN_MAX = 16;     // tracks of a free box at most
 export type MaschinenRaster = LoopRaster | 'ende';
 export interface Maschine { typ: MaschinenTyp; raster: MaschinenRaster; swing?: number; perform?: true; laenge_steps?: number }
 export const RB_EINHEITEN = 2;             // 303 units (member tracks) of an rb338 machine: the box has two
-export const TAKT_GRAPH = 'takt-stimme';   // the graph of every takt16 track; S1 does not check that the graph exists
+export const TAKT_GRAPH = 'takt-stimme';   // the placeholder voice of a takt16 track; a loaded sample plays `tk-<cut id>` (sampler/bar.ts)
+export const istTaktGraph = (graph: unknown): boolean => typeof graph === 'string' && (graph === TAKT_GRAPH || /^tk-[a-z0-9][a-z0-9-]{0,27}$/.test(graph));
 // Knob preset of track 1 of a takt16 machine, the kick (note 36). Every track plays the same graph with the placeholder noise sample, so the plain voice has no
 // kick: a resonant low-pass (k9, k10) swept down by the filter envelope (k12, k16), amp decay k20 without sustain, post overdrive (k28, k29), tune k3,
 // base k13, level k7, volume k23.
@@ -554,12 +561,13 @@ export interface MaschinenZelle {
   /** step rate in cell beats: 1/8 = 0.5, 1/32 = 0.125, 1/16t = 1/6; absent = 1/16 = 0.25 (never stored, machine_direction.ts) */
   schritt?: 0.5 | 0.125 | 0.16666666666666666;
 }
-// Loop deck (two decks, 4 tracks of 8 cells each). Grid = the quantum a cell start waits for, in beats (LOOP_RASTER_BEATS).
+// Loop player: one group, its tracks come from the console source, 8 cells each. Grid = the quantum a cell start waits for, in beats (LOOP_RASTER_BEATS).
 export type LoopRaster = '1/4' | '1/2' | '1' | 'takt' | '4takte';
 export const LOOP_RASTER_BEATS: Readonly<Record<LoopRaster, number>> = { '1/4': 0.25, '1/2': 0.5, '1': 1, takt: 4, '4takte': 16 };
-export const LOOP_ZELLEN = 8, LOOP_SPUREN = 4, LOOP_FARBEN = 16, LOOP_MAX_FRAMES = 2_880_000;
-// platz = the deck identity (LOOP 1, LOOP 2). The container the deck sounds in is `Projekt.plaetze` (typ 'loops'), a deck no place holds is parked.
-export interface LoopDeck { platz: 1 | 2; raster: LoopRaster }
+export const LOOP_PLAYER_TRACKS = pultFencedLoopTracks;
+export const LOOP_ZELLEN = 8, LOOP_FARBEN = 16, LOOP_MAX_FRAMES = 2_880_000;
+// The marker of the loop player group. It sits in the place of kind loops (`Projekt.plaetze`).
+export interface LoopDeck { raster: LoopRaster }
 export interface Zelle {
   id: string; name: string; farbe: number; art: 'loop' | 'einmal'; sha256: string;
   beats?: number; bpm?: number; gain_db: number; pfad_hinweis?: string;
@@ -772,14 +780,14 @@ export const insertParamIndex = (art: InsertPoolArt, name: string): number => IN
 export interface Return {
   id: string; nr: number; name: string; farbe: string; fader_db: number; pan: number; mute: boolean; solo: boolean; hall: ReturnHall;
   pre?: true; inserts?: Insert[]; rack?: Rack; automation?: Lane[];
-  loopdeck?: ReturnLoopdeck;   // the HALL or DELAY return of a loop deck; only in a project with live: true, unique per (platz, art)
+  loopdeck?: ReturnLoopdeck;   // the HALL or DELAY return of the loop player; only in a project with live: true, unique per art
   strudel?: ReturnStrudel;     // the HALL or DELAY return of the strudel module; only with a strudel group, unique per art
   gruppe?: string;             // owner top group (D-M3); required for every return of a live project, absent otherwise
 }
 export interface ReturnStrudel { art: 'hall' | 'delay' }
-// A return that belongs to a loop deck place and sounds inside that deck's DJ channel (the translator writes the DJ output for it)
-export interface ReturnLoopdeck { platz: 1 | 2; art: 'hall' | 'delay' }
-export const LOOP_SEND_MAX = 0;   // the send range of a loop deck track is -200..0 dB
+// A return that belongs to the loop player and sounds inside its DJ channel (the translator writes the DJ output for it).
+export interface ReturnLoopdeck { art: 'hall' | 'delay' }
+export const LOOP_SEND_MAX = 0;   // the send range of a loop player track is -200..0 dB
 export interface Master { fader_db: number; inserts?: Insert[]; rack?: Rack; automation?: Lane[] }
 export interface Spur {
   id: string; von?: Herkunft; gruppe?: string; nr: number; name: string; farbe: string; art: 'audio' | 'instrument' | 'strom';
@@ -857,37 +865,41 @@ export interface Projekt {
   naechste_noten_id?: number;
   loop: { an: boolean; von_beat: number; bis_beat: number };
   metronom: { an: boolean; pegel_db: number; ziel: 'master' | 'cue' };
-  aufnahme?: ProjektAufnahme;   // 1.8 S0 (D17): only in /2, written after the first aufnahme_setzen
+  aufnahme?: ProjektAufnahme;   // 1.8 S0 (D17): written after the first aufnahme_setzen
   spuren: Spur[];
-  gruppen: Gruppe[]; master: Master;   // 1.10 (P3): ab /2 Pflicht
-  // 1.10 slice 3: only in /2 and only with at least one return (absent otherwise: projects without returns stay byte-identical)
+  gruppen: Gruppe[]; master: Master;
+  // 1.10 slice 3: only with at least one return (absent otherwise: projects without returns stay byte-identical)
   returns?: Return[];
-  plaetze?: [Platz, Platz, Platz, Platz];   // live project: what sits in containers A..D; required iff live, absent otherwise
-  baukasten?: BkKanal[];   // S17: sound snapshot (project/modular.ts), only in /2, absent when empty
+  plaetze?: Platz[];       // live project: what sits in the containers, one entry per place of the table; required iff live, absent otherwise
+  loopplayer?: string;     // live project: the id of the top group that is the loop player (its eight tracks); required iff live, absent otherwise
+  baukasten?: BkKanal[];   // S17: sound snapshot (project/modular.ts), absent when empty
   live?: true;             // the live container (plan live-module): the one project that runs during a DJ set; never written when absent
-  tracker?: TrackerMarke;   // tracker view marker (project/tracker.ts): only in /2, never together with live or werkbank; never written when absent
-  werkbank?: WerkbankMarke;   // loop workbench module (project/werkbank.ts): only in /2, never together with live; never written when absent
-  // production harmony lane (plan strand 7, 5.1): only in /2, never empty, absent without a lane;
-  // playback reads it only for tracks whose stage follows the project
+  tracker?: TrackerMarke;   // tracker view marker (project/tracker.ts): never together with live or werkbank; never written when absent
+  werkbank?: WerkbankMarke;   // loop workbench module (project/werkbank.ts): never together with live; never written when absent
+  // production harmony lane (plan strand 7, 5.1): never empty, absent without a lane; playback reads it only for tracks whose stage follows the project
   harmonie?: Harmonie;
-  tonart?: Tonart;          // key of the project (public/harmonie.js): the note editors mark and fold by it; only in /2, absent without a key
-  abgabe_meta?: AbgabeMeta;   // release metadata for the tags of delivery files (project/abgabe.ts): only in /2, never empty, absent when no field is set
+  tonart?: Tonart;          // key of the project (public/harmonie.js): the note editors mark and fold by it; absent without a key
+  abgabe_meta?: AbgabeMeta;   // release metadata for the tags of delivery files (project/abgabe.ts): never empty, absent when no field is set
   session?: SessionEinstellung;   // session view: global grid and the 8 scenes; only in a live project, written with the first session command
-  tempo_karte?: TempoPunkt[];   // tempo map (tempo_map_model.ts): format /3, never empty, not in the live container; beat 0 plays `tempo_bpm`
-  marker?: Marker[];        // arrangement markers (project/marker.ts): current format /3, not in the live container, never empty; no part of the playback
-  // arrangement comments (project/kommentar.ts): optional (older projects have none), not in the live container, never empty; no part of the playback
+  tempo_karte?: TempoPunkt[];   // tempo map (tempo_map_model.ts): never empty, not in the live container; beat 0 plays `tempo_bpm`
+  marker?: Marker[];        // arrangement markers (project/marker.ts): not in the live container, never empty; no part of the playback
+  // arrangement comments (project/kommentar.ts): not in the live container, never empty; no part of the playback
   kommentare?: Kommentar[];
-  szenen?: (Szene | null)[];   // SEQ scenes (project/commands_szenen.ts): exactly SZENEN_SLOTS entries when present, absent until the first save; only in /2
-  /** drum rack (kit_stream.ts): stream number to the base kit it played when saved; only in /2 and later, never empty, absent without an entry */
+  szenen?: (Szene | null)[];   // SEQ scenes (project/commands_szenen.ts): exactly SZENEN_SLOTS entries when present, absent until the first save
+  /** drum rack (kit_stream.ts): stream number to the base kit it played when saved; never empty, absent without an entry */
   strom_kits?: Record<string, string>;
-  modulatoren?: Modulator[];   // strand 6: project-level modulators (commands_auto.ts mod_*), current format /3 only, never empty
+  modulatoren?: Modulator[];   // strand 6: project-level modulators (commands_auto.ts mod_*), never empty
 }
 
 // A SEQ scene: the pattern tracks (ids) that are ON and those that are OFF at the moment of saving. A pattern in neither list is left alone by a launch.
 // What sits in a container of the live console. `gruppe` names the top group of the matching kind (strudel, seq, loopdeck, modul).
-export type PlatzTyp = 'leer' | 'track' | 'strudel' | 'seq' | 'loops' | 'stems' | 'maschine';
-export type Platz = { typ: 'leer' } | { typ: 'track' } | { typ: 'strudel' | 'seq' | 'loops' | 'stems' | 'maschine'; gruppe: string };
-export const PLATZ_TYPEN: readonly PlatzTyp[] = ['leer', 'track', 'strudel', 'seq', 'loops', 'stems', 'maschine'];
+// `input`: an audio input heard on the place (spec 2026-12-23). `device` is the name of an input assignment (geraete.json), `pair` the input pair it was
+// on when the place was set: a hint that picks between two entries of one name, never a substitute for the name.
+export type PlatzTyp = 'leer' | 'track' | 'strudel' | 'seq' | 'loops' | 'stems' | 'maschine' | 'input';
+export type Platz = { typ: 'leer' } | { typ: 'track' } | { typ: 'strudel' | 'seq' | 'loops' | 'stems' | 'maschine'; gruppe: string }
+  | { typ: 'input'; device: string; pair?: number };
+export const PLATZ_TYPEN: readonly PlatzTyp[] = ['leer', 'track', 'strudel', 'seq', 'loops', 'stems', 'maschine', 'input'];
+export const DEVICE_NAME_MAX = 40;   // the same bound as a name in geraete.json
 export type Szene = { an: string[]; aus: string[] };
 export const SZENEN_SLOTS = 8;
 
@@ -968,21 +980,6 @@ export const RB_VORGABE_NORM: Readonly<Record<'lautstaerke' | 'cutoff' | 'resona
 export const KENNUNG_MAX = 2 ** 31 - 1;                 // /k/arr/freeze trägt die Kennung als int32
 export const LOOP_MIN = 1 / 16;                         // Spec 6.17: kürzester Clip-Loop
 
-export const istObjekt = (x: unknown): x is Record<string, unknown> => x !== null && typeof x === 'object' && !Array.isArray(x);
-export const zahl = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
-export const ganz = (x: unknown): x is number => Number.isInteger(x);
-
-// Zahlen wie JSON.stringify (-0 → 0, 1.0 → 1) und Schlüssel tief sortiert (Spec A8). Array-Reihenfolge bleibt.
-export function sortiert<T>(x: T): T {
-  if (Array.isArray(x)) return x.map(sortiert) as unknown as T;
-  if (x !== null && typeof x === 'object') {
-    const o: Record<string, unknown> = {};
-    for (const k of Object.keys(x as object).sort()) o[k] = sortiert((x as Record<string, unknown>)[k]);
-    return o as T;
-  }
-  return (typeof x === 'number' && Object.is(x, -0) ? 0 : x) as T;
-}
-export const kanonisch = (x: unknown): string => JSON.stringify(sortiert(x));
 
 export function neuesProjekt(name: string): Projekt {
   return {

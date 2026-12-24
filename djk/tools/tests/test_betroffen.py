@@ -25,9 +25,33 @@ def test_one_escalating_file_wins_over_others():
     assert g
 
 
-def test_rust_source_selects_instruments():
-    g, suites, dateien, _ = plan("djk/instruments/modular_dsp/src/lib.rs")
+def test_a_library_crate_source_selects_core_and_instruments():
+    """Every core test links libhall_ffi.a, so a source of a crate compiled into it selects core (and hand, render tests) besides instruments."""
+    for rel in ("djk/instruments/eq_dsp/src/lib.rs", "djk/instruments/modular_dsp/src/programm/schritt/rawline.rs"):
+        g, suites, dateien, _ = plan(rel)
+        assert not g, rel
+        assert {"instruments", "core", "hand"} <= suites, rel
+        render = {str(t.relative_to(b.DJK / "ui")) for t in b.render_tests()}
+        assert render and render <= set().union(*dateien.values()), rel
+
+
+def test_a_crate_outside_the_library_selects_only_instruments():
+    g, suites, dateien, _ = plan("djk/instruments/rb338/src/lib.rs")
     assert not g and suites == {"instruments"} and not dateien
+
+
+def test_a_library_crate_file_outside_src_selects_only_instruments():
+    for rel in ("djk/instruments/modular_dsp/tests/allpass.rs", "djk/instruments/eq_dsp/tests/alt/band.rs"):
+        g, suites, dateien, _ = plan(rel)
+        assert not g and suites == {"instruments"} and not dateien, rel
+
+
+def test_the_workspace_manifest_and_a_library_manifest_select_core():
+    for rel in ("djk/instruments/Cargo.toml", "djk/instruments/eq_dsp/Cargo.toml"):
+        g, suites, _, _ = plan(rel)
+        assert not g and {"instruments", "core"} <= suites, rel
+    g, suites, _, _ = plan("djk/instruments/rb338/Cargo.toml")
+    assert not g and suites == {"instruments"}
 
 
 def test_core_source_selects_core():
@@ -109,7 +133,7 @@ def test_paths_outside_every_suite_escalate_unless_they_are_on_the_allow_list():
                 "djk/tools/betroffen.py", "djk/tools/alles_report.py", "djk/tools/skips_decke.txt", "Makefile", "something.bin"):
         g, suites, dateien, nichts = plan(rel)
         assert g and not nichts, rel
-    for rel in ("docs/zz_note_no_test_names_this.md", "zz_other_note.md", ".gitignore", "LICENSE"):
+    for rel in ("docs/zz_note_no_test_names_this.md", "zz_other_note.md", ".gitignore", ".ignore", "LICENSE"):
         g, suites, dateien, nichts = plan(rel)
         assert not g and not suites and not dateien and nichts == [rel], rel
 
@@ -427,6 +451,16 @@ def test_a_data_file_no_area_owns_selects_the_code_that_names_it_and_escalates_o
     assert g
 
 
+def test_a_data_file_of_a_python_area_and_a_helper_program_of_the_page_tests_do_not_run_the_whole_gate():
+    # run 855: these two paths alone made a quick run a full one
+    g, suites, dateien, _ = plan("djk/hand_bruecke/s8_leds.json")
+    assert not g, g
+    assert any(f.endswith("test_s8_probe.py") for f in gewaehlt(dateien)) or "py-hand_bruecke" in suites
+    g, suites, dateien, _ = plan("djk/ui/tests/support/sendung_mock_sender.mjs")
+    assert not g, g
+    assert any("sendung" in f and f.endswith(".test.mjs") for f in gewaehlt(dateien))
+
+
 def test_a_change_under_the_dsp_selects_core_dsp_next_to_the_core_suites():
     # the DSP tests exist only in the standalone build: the core suite builds the library but never runs them
     for rel in ("djk/core/dsp/src/gate.cpp", "djk/core/dsp/tests/test_gate.cpp", "djk/core/dsp/include/cypherdj/dsp/gate.h", "djk/core/dsp/CMakeLists.txt"):
@@ -446,7 +480,8 @@ def test_a_change_in_link_previewer_or_fallback_selects_that_suite_and_nothing_w
     for ordner in ("link", "previewer", "fallback"):
         for rel in (f"djk/{ordner}/src/x.cpp", f"djk/{ordner}/tests/y.c", f"djk/{ordner}/CMakeLists.txt"):
             g, suites, dateien, _ = plan(rel)
-            assert not g and suites == {ordner} and not dateien, rel
+            fence = rel.endswith(".cpp")   # a product source of fallback (area fallback), link or previewer (area other) is scanned by the fence
+            assert not g and suites == {ordner} and dateien == ({"py-tools": {"tests/test_one_source_check.py"}} if fence else {}), rel
     g, suites, dateien, _ = plan("djk/link/tests/test_channel.py")
     assert not g and suites == {"link"} and not dateien
     # what is not a source or a test of the program keeps its old rule: measurement runs and the remote tool are no suite's input
@@ -701,7 +736,7 @@ def test_a_cdj_source_that_a_test_imports_selects_the_cdj_suite_files_without_es
     _cdj_repo(tmp_path, monkeypatch)
     g, suites, dateien, nichts = plan("djk/cdj/source.ts")
     assert not g and suites == {"typen"} and not nichts      # the page's tsc reads this .ts file, too
-    assert dateien == {"cdj": {"tests/source.test.mjs"}}
+    assert dateien == {"cdj": {"tests/source.test.mjs"}, "py-tools": {"tests/test_one_source_check.py"}}   # djk/cdj is area other
 
 
 def test_a_changed_cdj_test_selects_itself(tmp_path, monkeypatch):
@@ -717,7 +752,8 @@ def test_a_cdj_python_helper_selects_the_whole_cdj_suite_and_is_no_py_suite_and_
     for rel in ("djk/cdj/werkzeuge/zeitbasis_helfer.py", "djk/cdj/tests/orakel/orakel_helfer.py"):
         g, suites, dateien, nichts = plan(rel)
         assert not g, (rel, g)
-        assert suites == {"cdj"} and not dateien and not nichts, (rel, suites, dateien, nichts)
+        fence = {} if "/tests/" in rel else {"py-tools": {"tests/test_one_source_check.py"}}   # a cdj product source is scanned (area other)
+        assert suites == {"cdj"} and dateien == fence and not nichts, (rel, suites, dateien, nichts)
 
 
 def test_the_py_exception_of_bereich_still_holds_for_other_node_packages():
@@ -732,7 +768,8 @@ def test_the_vorbereitung_package_is_a_py_suite_and_no_escalation():
     for rel, nur_es in (("djk/vorbereitung/paths.py", False), ("djk/vorbereitung/tests/test_paths.py", True)):
         g, suites, dateien, nichts = plan(rel)
         assert not g and not suites and not nichts, (rel, g, suites, nichts)
-        assert set(dateien) == {"py-vorbereitung"}, (rel, dateien)
+        assert set(dateien) == ({"py-vorbereitung"} if nur_es else {"py-vorbereitung", "py-tools"}), (rel, dateien)   # paths.py: area other
+        assert nur_es or dateien["py-tools"] == {"tests/test_one_source_check.py"}, (rel, dateien)
         if nur_es:
             assert dateien["py-vorbereitung"] == {"tests/test_paths.py"}, (rel, dateien)
         else:
@@ -770,7 +807,7 @@ def test_the_type_check_does_not_run_for_what_tsc_cannot_see():
 
 def test_a_change_of_the_type_check_command_runs_the_type_check_and_its_own_test():
     g, suites, dateien, _ = plan("djk/tools/types.mjs")
-    assert not g and suites == {"typen"} and dateien == {"tools-node": {"tests/types.test.mjs"}}
+    assert not g and suites == {"typen"} and dateien == {"tools-node": {"tests/types.test.mjs"}, "py-tools": {"tests/test_one_source_check.py"}}
 
 
 def test_the_type_check_is_part_of_the_gate_and_an_escalation_runs_it():
@@ -784,10 +821,14 @@ def test_the_type_check_is_part_of_the_gate_and_an_escalation_runs_it():
 def test_settings_registry_files_select_the_gate_tests_and_do_not_escalate():
     # the registry, its schema, the baseline, the generated files and the Pins hook are read by the settings gate test only
     for rel in ("djk/config/einstellungen.json", "djk/config/einstellungen.schema.json", "djk/config/maschinenpfade_bestand.txt",
-                "djk/config/umgebung.env.beispiel", "docs/veroeffentlichung/public/SETTINGS.md", "djk/tools/pins_follow_up.sh", "djk/config/bausteine.json"):
+                "djk/config/umgebung.env.beispiel", "docs/veroeffentlichung/public/SETTINGS.md", "djk/config/bausteine.json"):
         g, suites, dateien, nichts = plan(rel)
         assert not g and not suites and not nichts, rel
-        assert dateien == {"py-tools": {"tests/test_einstellungen_pruefen.py"}}, rel
+        fence = {"tests/test_one_source_check.py"} if rel.endswith(".schema.json") else set()   # a JSON schema below djk/ is scanned (area other)
+        assert dateien == {"py-tools": {"tests/test_einstellungen_pruefen.py"} | fence}, rel
+    g, suites, dateien, nichts = plan("djk/tools/pins_follow_up.sh")
+    assert not g and not suites and not nichts
+    assert dateien == {"py-tools": {"tests/test_einstellungen_pruefen.py", "tests/test_pins_follow_up.py", "tests/test_one_source_check.py"}}
     g, suites, dateien, _ = plan("djk/tools/einstellungen_pruefen.py")
     assert not g and "tests/test_einstellungen_pruefen.py" in dateien["py-tools"] and set(dateien) == {"py-tools"}
 
@@ -805,3 +846,156 @@ def test_settings_page_folders_select_the_page_suite():
     for rel in ("djk/ui/einstellungen/register.ts", "djk/ui/areas/einstellungen/area.ts"):
         g, suites, dateien, _ = plan(rel)
         assert not g and "ui-seite" in dateien, rel
+
+
+LIBRARY_CRATES = {"reverb_ffi", "reverb_dsp", "comp_dsp", "rb_dsp", "modular_dsp", "sat_dsp", "eq_dsp", "labor_dsp", "remix_dsp"}
+
+
+def test_hall_ffi_crates_follow_the_cargo_path_dependencies():
+    crates = b.hall_ffi_crates()
+    assert crates == LIBRARY_CRATES
+    assert "rb338" not in crates   # a dev-dependency of reverb_ffi only
+
+
+def test_hall_ffi_crates_are_read_from_the_manifests(tmp_path, monkeypatch):
+    inst = tmp_path / "djk/instruments"
+    for name, body in {
+        "reverb_ffi": '[dependencies]\na = { path = "../a" }\nx = { workspace = true }\n[dev-dependencies]\nc = { path = "../c" }\n',
+        "a": '[dependencies]\nb = { path = "../b" }\n',
+        "b": "",
+        "c": "",
+    }.items():
+        (inst / name).mkdir(parents=True)
+        (inst / name / "Cargo.toml").write_text('[package]\nname = "' + name + '"\n' + body)
+    monkeypatch.setattr(b, "REPO", tmp_path)
+    b._hall_ffi_cache.clear()
+    try:
+        assert b.hall_ffi_crates() == {"reverb_ffi", "a", "b"}
+    finally:
+        b._hall_ffi_cache.clear()
+
+
+def test_a_broken_manifest_fails_loudly(tmp_path, monkeypatch):
+    (tmp_path / "djk/instruments/reverb_ffi").mkdir(parents=True)
+    (tmp_path / "djk/instruments/reverb_ffi/Cargo.toml").write_text("[dependencies\n")
+    monkeypatch.setattr(b, "REPO", tmp_path)
+    b._hall_ffi_cache.clear()
+    try:
+        with pytest.raises(Exception):
+            b.hall_ffi_crates()
+    finally:
+        b._hall_ffi_cache.clear()
+
+
+def test_hall_ffi_input_paths():
+    for rel in ("djk/instruments/eq_dsp/src/lib.rs", "djk/instruments/modular_dsp/src/programm/schritt/rawline.rs",
+                "djk/instruments/reverb_ffi/Cargo.toml", "djk/instruments/Cargo.toml"):
+        assert b.hall_ffi_input(rel), rel
+    for rel in ("djk/instruments/rb338/src/lib.rs", "djk/instruments/modular_dsp/tests/allpass.rs",
+                "djk/instruments/modular_dsp/demos/a.json", "djk/instruments/xtask/src/main.rs",
+                "djk/instruments/eq_dsp/examples/x.rs", "djk/instruments/rb338/Cargo.toml", "djk/core/src/mixer.cpp"):
+        assert not b.hall_ffi_input(rel), rel
+
+
+def test_pult_source_feeds_every_generated_target():
+    out = b.vertrag_zeile("djk/contract/pult.json")[1]
+    for rel in ("djk/core/include/cypherdj/pult_zahlen.h", "djk/contract/pult_table.py", "djk/start/pult.sh",
+                "djk/contract/schemas/defs.schema.json", "djk/contract/osc.json", "djk/contract/osc_addresses.h"):
+        assert rel in out, rel
+    assert b.vertrag_zeile("djk/contract/generate_pult.py")[1] == out
+
+
+def test_pult_generator_modules_share_the_row_of_the_entry_point():
+    entry = b.vertrag_zeile("djk/contract/generate_pult.py")
+    for part in ("source", "tables", "cpp", "py", "ts", "schema_osc", "probe"):
+        assert b.vertrag_zeile(f"djk/contract/erzeuge_pult_{part}.py") == entry, part
+    assert b.vertrag_zeile("djk/contract/generate_osc.py") != entry
+
+
+def test_pult_source_selects_contract_mock_and_readers_of_the_targets():
+    g, suites, _, _ = plan("djk/contract/pult.json")
+    assert not g and {"py-contract", "mock_core"} <= suites
+
+
+# ---- one source D3 T13: the fence runs on every product change it scans
+
+def test_a_scanned_product_source_runs_the_one_source_fence():
+    for rel in ("djk/core/src/anchor.cpp", "djk/start/djk-start", "djk/tools/types.mjs", "djk/contract/streams.ts", "djk/ui/server_kopf.ts",
+                "djk/generator/djk-fx", "djk/link/src/x.cpp"):
+        g, suites, dateien, _ = plan(rel)
+        assert not g and "tests/test_one_source_check.py" in dateien.get("py-tools", set()), rel
+
+
+def test_a_test_file_or_a_file_outside_the_areas_does_not_run_the_fence():
+    for rel in ("djk/hand/tests/audit_wait_langsam.test.mjs", "djk/instruments/rb338/src/lib.rs", "docs/readme.md", "djk/ui/tsconfig.json"):
+        _, _, dateien, _ = plan(rel)
+        assert "tests/test_one_source_check.py" not in dateien.get("py-tools", set()), rel
+
+
+def test_a_fence_baseline_runs_only_the_fence_test_and_does_not_escalate():
+    for rel in ("djk/tools/one_source/core.txt", "djk/tools/one_source/tests/ui.txt", "djk/tools/one_source/sites/core.txt",
+                "djk/tools/one_source/other.txt"):
+        g, suites, dateien, nichts = plan(rel)
+        assert not g and not suites and not nichts, rel
+        assert dateien == {"py-tools": {"tests/test_one_source_check.py"}}, rel
+
+
+# ---- one source, closing: the reason files, the count probe and the count-word check are selected per change
+
+def test_a_fence_reason_file_runs_only_the_fence_test_and_does_not_escalate():
+    for rel in ("djk/tools/one_source/reasons/core.txt", "djk/tools/one_source/reasons/ui-public.txt"):
+        g, suites, dateien, nichts = plan(rel)
+        assert not g and not suites and not nichts, rel
+        assert dateien == {"py-tools": {"tests/test_one_source_check.py"}}, rel
+
+
+def test_a_count_probe_file_runs_the_count_probe_test_and_does_not_escalate():
+    for rel in ("djk/tools/count_probe.py", "djk/tools/count_probe/tripwires.json", "djk/tools/count_probe/expect/places.cheap.txt",
+                "djk/tools/count_probe/expect/streams.core.txt"):
+        g, suites, dateien, nichts = plan(rel)
+        assert not g and not suites and not nichts, rel
+        assert "tests/test_count_probe.py" in dateien.get("py-tools", set()), rel
+
+
+def test_a_count_word_check_file_runs_the_count_word_test_and_does_not_escalate():
+    for rel in ("djk/tools/count_words_check.py", "djk/tools/count_words/baseline.txt"):
+        g, suites, dateien, nichts = plan(rel)
+        assert not g and not suites and not nichts, rel
+        assert "tests/test_count_words_check.py" in dateien.get("py-tools", set()), rel
+
+
+def test_a_document_of_the_count_word_set_runs_the_count_word_test():
+    for rel in ("MAP.md", "djk/hand/AUFRUF.md", "docs/architecture/INTERFACES.md", "docs/veroeffentlichung/public/README.md",
+                "docs/veroeffentlichung/public/docs/features.md", "docs/veroeffentlichung/public/skills/live.md"):
+        g, suites, dateien, nichts = plan(rel)
+        assert not g, rel
+        assert "tests/test_count_words_check.py" in dateien.get("py-tools", set()), rel
+        assert rel not in nichts, rel
+
+
+def test_a_document_outside_the_count_word_set_does_not_run_the_count_word_test():
+    for rel in ("docs/readme.md", "docs/superpowers/specs/2026-12-20-one-source.md", "djk/tools/count_probe/README.md"):
+        _, _, dateien, _ = plan(rel)
+        assert "tests/test_count_words_check.py" not in dateien.get("py-tools", set()), rel
+
+
+def test_a_protected_preset_or_the_list_runs_the_render_guard_and_the_page_check(monkeypatch, tmp_path):
+    preset = "djk/ui/presets/factory/modular/bass-acid-acid.preset.json"
+    for device, slug in (("baukasten", "bass-acid-acid"), ("rb338", "bright-open")):
+        (tmp_path / device).mkdir()
+        (tmp_path / device / f"{slug}.json").write_text("{}\n")
+    (tmp_path / ".gitkeep").write_text("")
+    assert b.protected_presets(tmp_path) == {preset, "djk/ui/presets/factory/rb338/bright-open.preset.json"}
+    monkeypatch.setattr(b, "protected_presets", lambda: {preset})
+    entry = "djk/ui/presets/protected/baukasten/bass-acid-acid.json"
+    for rel in (preset, entry, "djk/ui/presets/protected/.gitkeep"):
+        g, suites, dateien, _ = plan(rel)
+        assert not g and "instruments" in suites and "tests/presets_protected.test.mjs" in dateien["ui-seite"], rel
+    # an entry alone does not pull in the page tests that merely have the word "protected" or the preset's name in them
+    assert set(plan(entry)[2]) == {"ui-seite"} and plan(entry)[2]["ui-seite"] == {"tests/presets_protected.test.mjs"}
+    assert "instruments" not in plan("djk/ui/presets/factory/modular/bass-analog-analog.preset.json")[1]
+    # graphs, panels and the device register reach the guard as they are: its suite, or the whole gate
+    for rel in ("djk/instruments/modular_dsp/demos/synth-mono.json", "djk/instruments/modular_dsp/demos/recipes/bass-acid.json",
+                "djk/instruments/modular_dsp/paneele/synth-mono.json", "djk/instruments/modular_dsp/geraete.json"):
+        g, suites, _, _ = plan(rel)
+        assert g or "instruments" in suites, rel

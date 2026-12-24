@@ -1202,7 +1202,9 @@ void fall11_karte_lage() {
                     f11::gname[g], kname[karte], static_cast<long long>(X - s_ev), n, ohne, max_abs, spitze, flam, hoechst,
                     static_cast<unsigned long long>(t.arr.warp_kein_platz()), static_cast<unsigned long long>(t.arr.warp_spaet()));
         PRUEF(ohne == 0 && max_abs <= 24.0);   // jeder Klick im Raster der neuen Karte
-        PRUEF(spitze < 0.4);                    // ein Klick, nicht zwei übereinander (vorher Clip-Grenze, Rampe ab jetzt: 0,657)
+        // one click, not two on top of each other. The limit and the older double reading moved with the balance pan law (ADR 053): a centred track passes at 0 dB,
+        // so both are sqrt(2) times the values taken behind the equal power pan (0.4 and 0.657).
+        PRUEF(spitze < 0.4 * std::sqrt(2.0));
         PRUEF(flam < 1.1);                      // R1: vorher (r3) an der Clip-Grenze bei 2 047 Samples 1,519 (auf 100) und 1,330 (auf 60), nachher 0,945 und 0,886
         PRUEF(t.arr.warp_kein_platz() == 0 && t.arr.warp_spaet() == 0);
         t.werk->stoppe();

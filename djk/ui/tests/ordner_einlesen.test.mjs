@@ -345,3 +345,13 @@ test('the real chain: scan, then the real queue command; the 30 s file is a row 
       { pfad: 'a.mp3', prioritaet: 1, zustand: 'offen', grund: null }, { pfad: 'b.mp3', prioritaet: 1, zustand: 'offen', grund: null },
       { pfad: 'c.mp3', prioritaet: 1, zustand: 'offen', grund: null }, { pfad: 'kurz.mp3', prioritaet: 1, zustand: 'ausgeschlossen', grund: 'laenge' }]);
   });
+
+test('while preparing is not set up, the folder is read and listed as before and the state carries the sentence that names the command', async (t) => {
+  const s = stapel(t);
+  s.plan({ rows: [{ sha: sha(1), pfad: '/m/Musik/a.mp3', wurzel: '/m/Musik', typ: 'track' }] });
+  const e = s.mach({ hint: async () => 'run  cypher-dj workshop  once' });
+  await e.starte('musik');
+  const st = await s.fertig(e);
+  assert.equal(st.phase, 'fertig');
+  assert.deepEqual([st.neu, st.auftrag, st.hinweis], [1, 1, 'run  cypher-dj workshop  once']);
+});

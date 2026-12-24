@@ -53,12 +53,12 @@ export function bibliothekBereich(ctx: BereichKontext, zugang: ProjZugang, o: Bi
         slot, ...(o.jetzt ? { jetzt: o.jetzt } : {}) });
       const meta = { quelle, label: `Place module ${j.herkunft?.titel ?? j.gruppen[0].name}`.slice(0, 80) };
       const w = aendereStand(offen.verlauf, offen.projekt, r.projekt, meta, zugang.haken());
-      await zugang.uebernimm(w, meta);
+      const hinweis = (await zugang.uebernimm(w, meta))?.[0]?.text as string | undefined;   // the GAIN of the place
       const jetzt = zugang.offen()!.projekt;
       const g = jetzt.gruppen.find((x) => x.id === r.gruppeId)!;
       const slotNeu = platzVonModul(jetzt, r.gruppeId);
       return { code: 200, j: { gruppe_id: r.gruppeId, name: g.name, ...(slotNeu ? { slot: slotNeu } : {}), rev: jetzt.rev,
-        spuren: j.spuren.length, gruppen: j.gruppen.length, ...(r.audio_fehlt.length ? { audio_fehlt: r.audio_fehlt } : {}) } };
+        spuren: j.spuren.length, gruppen: j.gruppen.length, ...(r.audio_fehlt.length ? { audio_fehlt: r.audio_fehlt } : {}), ...(hinweis ? { hinweis } : {}) } };
     } catch (e) {
       if (e instanceof EinsetzFehler) throw new ProjFehler(e.code, e.fehler, e.extra);
       if (e instanceof StandFehler) throw new ProjFehler(409, e.grund, { text: e.text, detail: e.detail });

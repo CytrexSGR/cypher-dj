@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "name": "Short Envelope x Low Drone 2",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "lowline-stimme",
+ "werte": {
+  "knob1": 0,
+  "knob2": 0,
+  "knob3": 0,
+  "knob4": 0.6,
+  "knob5": 0,
+  "knob6": 1,
+  "knob7": 0,
+  "knob8": 0.75,
+  "knob9": 0.25,
+  "knob10": 0.35,
+  "knob11": 0.0483,
+  "knob12": 0,
+  "knob13": 0.3481,
+  "knob14": 0.3,
+  "knob15": 0,
+  "knob16": 0,
+  "knob17": 0,
+  "knob18": 0,
+  "knob19": 0,
+  "knob20": 0,
+  "knob21": 0.3333,
+  "knob23": 0.5119,
+  "knob24": 0.5,
+  "knob25": 0,
+  "knob26": 0,
+  "knob27": 0,
+  "knob28": 0.5,
+  "knob29": 0.5,
+  "knob30": 0.5,
+  "knob31": 0
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "sub",
+  "charakter": [
+   "deep",
+   "dark",
+   "evolving"
+  ],
+  "genre": [
+   "ambient",
+   "downtempo"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Bred from Short Envelope and Low Drone."
+ },
+ "tags": [
+  "lowline-stimme",
+  "bred"
+ ],
+ "notiz": "Bred 2026-12-22 from two kept presets; auditioned by the owner 2026-12-22 (Hoerbank).",
+ "angelegt": "2026-12-22T00:00:00.000Z",
+ "geaendert": "2026-12-22T00:00:00.000Z"
+}

@@ -2,7 +2,16 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { kanonisch } from '../../project/model.ts';
+import { kanonisch, neuesProjekt } from '../../project/model.ts';
+import { legeSpielerProjekt } from '../../project/commands_loopdeck.ts';
+import '../../project/commands.ts';   // fills the command table that legeSpielerProjekt uses
+
+/** A live container for a test: the given places first (else four track places), then the loop player in its fixed place. */
+export function livePlayer(plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }], name = 'x') {
+  const p = neuesProjekt(name); p.live = true; p.plaetze = plaetze;
+  legeSpielerProjekt(p, { quelle: 'andreas' });
+  return p;
+}
 
 export const SHA_A = 'a'.repeat(64);
 export const SHA_B = 'b'.repeat(64);
@@ -16,7 +25,7 @@ export const tmpOrdner = (t, praefix = 'djk-proj-') => {
 // das Beispiel aus Spec 3.3 (Fassung 2), die Hex-Platzhalter durch echte Länge ersetzt
 export function specProjekt() {
   return {
-    format: 'cypherdj-projekt/1', name: 'First Track', rev: 17, wiedergabe_rev: 15, tempo_bpm: 124, taktart: [4, 4],
+    format: 'cypherdj-projekt/4', name: 'First Track', rev: 17, wiedergabe_rev: 15, tempo_bpm: 124, taktart: [4, 4],
     loop: { an: true, von_beat: 0, bis_beat: 32 },
     metronom: { an: false, pegel_db: -12, ziel: 'master' },
     spuren: [
@@ -31,6 +40,7 @@ export function specProjekt() {
       { id: 's3', nr: 3, name: 'Lead', farbe: '#9b59d0', art: 'instrument', geraet: { art: 'wirt', name: 'surge', slot: 1 },
         freeze: null, fader_db: 0, pan: 0, mute: false, solo: false, clips: [] },
     ],
+    gruppen: [], master: { fader_db: 0 },
   };
 }
 
@@ -50,11 +60,9 @@ export const ohneAbgeleitetes = (x) => kanonisch(JSON.parse(JSON.stringify(x, (k
 // Das Projekt, wie es nach dem Laden aussieht: eine Spur ohne von gilt als andreas (Spec 6.22), fehlende Zähler setzt das Laden (Spec 6.35).
 // Die Zähler als feste Erwartung (Fix5 K6), nicht mit setzeFehlendeZaehler gerechnet, der geprüften Funktion. Vorgabe: specProjekt() trägt
 // s1 bis s3, c1 und c2, die Note n1, also naechste_id {spur: 4, clip: 3, gruppe: 1} und naechste_noten_id 2. Wer ein anderes Projekt prüft, gibt seine mit.
-// 1.10 (P3), container core: loading lifts /1 to /3 (gruppen [], master 0 dB, group counter 1); the expectation carries it as a literal, not computed from model.ts.
 export const SPEC_ZAEHLER = { naechste_id: { spur: 4, clip: 3, gruppe: 1 }, naechste_noten_id: 2 };
 export const mitVon = (p, zaehler = SPEC_ZAEHLER) => {
   const q = kopie(p);
-  if (q.format === 'cypherdj-projekt/1') { q.format = 'cypherdj-projekt/3'; q.gruppen = []; q.master = { fader_db: 0 }; }
   for (const s of q.spuren) s.von ??= 'andreas';
   return { ...q, ...kopie(zaehler) };
 };

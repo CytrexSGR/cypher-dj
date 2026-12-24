@@ -1,0 +1,15 @@
+# one-source fence, site lines of area fallback (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB site TAB <exact code text, comments blanked, whitespace collapsed> TAB <tag>; written by hand from the survey rows (plan D3).
+# A site whose text is gone fails (GONE): remove the line in the same commit (--prune --area fallback), or re-add it with the new text.
+djk/fallback/src/nb_edges.h	site	static int offen[4];	phase3:output-stage
+djk/fallback/src/nb_edges.h	site	static int64_t seit[4], fehl[4];	phase3:output-stage
+djk/fallback/src/fallback.c	site	char ziel[4][256];	phase3:output-stage
+djk/fallback/src/fallback.c	site	const int n_ziele = cue ? 4 : 2;	phase3:output-stage
+djk/fallback/src/fallback.c	site	float* o[4];	phase3:output-stage
+djk/fallback/src/fallback.c	site	for (int k = 0; k < 4; k++) aus[k] = jack_port_register(cl, NAMEN[k],	phase3:output-stage
+djk/fallback/src/fallback.c	site	for (int k = 0; k < 4; k++) o[k][i] = g * hist[k][q];	phase3:output-stage
+djk/fallback/src/fallback.c	site	for (int k = 0; k < 4; k++) o[k][i] = hist[k][(rpos + i) % VERLAUF];	phase3:output-stage
+djk/fallback/src/fallback.c	site	for (int k = 0; k < 4; k++) snprintf(ziel[k], sizeof ziel[k], "%s%s", k < 2 ? master : (cue ? cue : ""), k % 2 ? "R" : "L");	phase3:output-stage
+djk/fallback/src/fallback.c	site	for (int k = 0; k < 4; k++) { o[k] = jack_port_get_buffer(aus[k], nf);	phase3:output-stage
+djk/fallback/src/fallback.c	site	static const char* NAMEN[4] = {"master_L", "master_R", "cue_L", "cue_R"};	phase3:output-stage
+djk/fallback/src/fallback.c	site	static jack_port_t *aus[4], *kante;	phase3:output-stage

@@ -26,7 +26,7 @@ cross a tempo change, with one exception: audio that was frozen, resampled, boun
 carries a stamp of the map over its range and stays valid while the map under it stays (see the section Tempo map).
 
 - **Where the markers come from**: in this order, the workshop's analysis of the track (beat grid snapped to the kick),
-  a Traktor grid, the bar count of a loop, the library BPM. A long track without an analysis is warped from the best
+  the bar count of a loop, the library BPM. A long track without an analysis is warped from the best
   source at once and refined when the analysis arrives, as long as the clip is not playing.
 - **By hand**: the sample editor shows the clip's waveform with its markers and, in grey, the detected transients.
   Double click adds or deletes a marker, dragging moves it (with Shift its beat). Further: double or halve the tempo,
@@ -78,7 +78,7 @@ Tempo map. An entry is a step or a ramp at a chosen beat: 60 to 200 BPM, at most
 
 ## Stems
 
-Stem separation is labs: it is not part of the 1.0 promise, it is fast only with an NVIDIA GPU and it can change. See [features](features.md), "Labs".
+Stem separation is labs: it is not part of the proven core, it is fast only with an NVIDIA GPU and it can change. See [features](features.md), "Labs".
 
 Right click an audio clip, Separate Stems. With a GPU, BS-RoFormer (the BS-RoFormer-SW model) splits the clip's source range
 into drums, bass, other, vocals, guitar and piano. Drums, bass, other and vocals are always placed. Guitar and piano
@@ -248,7 +248,7 @@ only. Instrument tracks have take lanes too: a MIDI recording in replace mode ke
 (a note held across the loop end is cut there), the track gets the last complete pass, and comping and auditioning work as on
 audio tracks, without seam fades. Stream tracks have no take lanes.
 
-Takes and comping are part of 1.0: the tour step `j3.take` records two takes and proves the comp in the exported audio, slice 1 was heard by the owner on 2026-11-04; the comp proof in the exported audio is a tour step. Bounce, merge and resample are part of 1.0 as well.
+Takes and comping are part of the core: the tour step `j3.take` records two takes and proves the comp in the exported audio, slice 1 was heard by the owner on 2026-11-04; the comp proof in the exported audio is a tour step. Bounce, merge and resample are part of 1.0 as well.
 
 Merge Tracks renders two or more tracks into one new audio track. Bounce Track in Place replaces a track's clips with its
 rendered audio and keeps the old ones in a lane named Before bounce; Bounce to New Track puts the render on a new track;
@@ -265,10 +265,22 @@ undo step. The button is disabled until a project is open. The dialog was tested
 
 ## Presets
 
-A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 497 factory presets,
+A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 596 factory presets,
 your own, and collections of samples, presets and devices. The Hall presets cannot be applied yet: applying one is refused, because the Hall of a return is another device. Presets are described with words from one closed vocabulary,
 and the agent can search them by those words. Drag a preset onto a track, a stage or a strip row, or save the current
-state of a target as a new preset.
+state of a target as a new preset. Every preset can be rated with one to five stars, and the list filters by rating.
+
+The listening bench plays the presets of a list one after the other and takes a verdict with one key (1 keep, 2 rework, 3 discard).
+An effect preset plays on a material that fits it (a groove, a bass line, chords, a kick, a vowel lead or a sub line), and D switches
+between the material dry and through the effect while the loop keeps running. Both sides are equally loud, and the card says how much
+louder or quieter the preset is by itself. The Hall has no preview.
+
+BREED in the PRESETS section makes new drafts for the bench from the presets you kept, for instruments, drum kits, Surge XT and
+effects (marked FX). Surge XT presets need Surge XT as a CLAP plugin ([INSTALL](../INSTALL.md#6-instruments-optional)).
+An effect with eight or more kept presets is bred by crossing two of them. With fewer, one kept preset is varied: a few controls
+move, the rest stays. A variation is no cross, and the draft says which preset it comes from. Every effect child is measured
+against the dry signal on a kick, a sub line, a groove, chords and a quiet take, and dropped when it cannot be heard, jumps in
+level, takes the low end away, builds up, rings on for more than eight seconds or clips.
 
 ![The listening bench: one preset at a time with its tags and description, KEEP, REWORK and DISCARD, and the list of the other presets of the round](screens/listening-bench.png)
 
@@ -280,13 +292,13 @@ the shelf): by grid, or at the hits found in the audio. The track starts with on
 Reorder, repeat, shorten and reverse the hits in the SLICE grid, and pitch single steps in its PITCH lane. Moving a marker
 changes what a slice sounds like and leaves the notes alone; adding or removing a marker renumbers the notes of the open
 module in one undo step. Selected slices can become a drum kit for a drum track (a Strudel text can play it) or a tone for
-a note track. The generated track starts at 0 dB; its pan law leaves it about 3 dB below the loop.
+a note track. The generated track starts at 0 dB and plays at the level of the loop.
 
 The PHOENIX button on the cut strip of the STUDIO workbench analyses the whole cut into partials and builds a Phoenix instrument from it
 (a device of Cypher Modular, see [Cypher Modular](cypher-modular.md#instruments-built-from-the-blocks)). The strip shows the root
 frequency the analysis found (or that the cut has no clear pitch), the length and the number of partials; PUT ON A TRACK then adds an
 instrument track with the new device. A cut of a catalogue file cannot be analysed yet, and the analysis refuses while the store of
-Phoenix files is full or another analysis is running. Levels of the shipped sounds were measured and the sounds were heard by Andreas on 2026-12-06; a sound
+Phoenix files is full or another analysis is running. Levels of the shipped sounds were measured and the sounds were heard by the founder on 2026-12-06; a sound
 you analyse yourself is not judged.
 
 ## Arrangement, piano roll, export
@@ -402,7 +414,7 @@ Limits:
 ## Tracker
 
 The TRACKER view, the fourth one in the header, shows the open production project as tracker rows: one column per
-instrument track, one cell per note, the song list as the arrangement. The tracker view is part of 1.0; only IMPORT MOD is a lab (see [features](features.md), "Labs"). It is not a separate document. What you write
+instrument track, one cell per note, the song list as the arrangement. The tracker view is part of the core; only IMPORT MOD is a lab (see [features](features.md), "Labs"). It is not a separate document. What you write
 there is in PRODUCTION at once, and the other way round.
 
 - **Keyboard entry.** Click the grid, switch EDIT on (click EDIT or press Escape) and type notes on the two key rows

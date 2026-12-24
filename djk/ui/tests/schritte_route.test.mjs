@@ -113,6 +113,31 @@ test('a stream with a pattern that plays nothing and no pattern at all are left 
   assert.equal(r.j.gesamt.einsaetze_je_takt, 0);
 });
 
+test('a sampler device in slot mode: the numbers of a pattern are slots, no pitch is read from them', T, async (t) => {
+  const s = await live(t, 'sr9', 38);
+  const smp = (datei, noten_wahl) => JSON.stringify({ format: 'baukasten/2', knoten: [{ id: 'note', art: 'note' }, { id: 'smp', art: 'sampler', datei, noten_wahl }] });
+  fs.writeFileSync(path.join(process.env.CYPHERDJ_BK_ORDNER, 'smp-stab.json'), smp('smp-stab.f32', 1));
+  fs.writeFileSync(path.join(process.env.CYPHERDJ_BK_ORDNER, 'ton-stab.json'), smp('ton-stab.f32', 0));   // a tone device plays the pitch it is given
+  s.o.setzeGraphenGeladen({ 'erz/6': 'smp-stab', 'erz/9': 'ton-stab' });
+  await schreibe(s, 1, 's("bd*4")');
+  await schreibe(s, 6, 'note("11 14")');
+  await schreibe(s, 9, 'note("c2 ~ ~ ~")');
+  const r = await s.post('/schritte', {});
+  const von = (n) => r.j.stroeme.find((x) => x.strom === n).stimmen[0];
+  assert.deepEqual([von(6).tief, von(6).ton, von(6).hz], [false, undefined, undefined]);
+  assert.deepEqual([von(9).tief, von(9).ton], [true, 'c2']);
+  assert.deepEqual(r.j.tief_auf_tief, [{ schritt: 1, wer: ['strom 1 bd', 'strom 9 c2 65 Hz'] }]);
+});
+
+test('a kit hit at velocity x gain of -30 dB or lower is no low hit; a louder one is', T, async (t) => {
+  const s = await live(t, 'sr10', 39);
+  await schreibe(s, 2, BASS);
+  for (const [text, clashes] of [['s("bd*4").velocity(0.01)', 0], ['s("bd*4").velocity(0.1).gain(0.3)', 0], ['s("bd*4").velocity(0.3)', 1]]) {
+    const r = await s.post('/schritte', { kandidat: { strom: 1, muster: text } });
+    assert.equal((r.j.tief_auf_tief ?? []).length, clashes, `${text}: ${JSON.stringify(r.j.tief_auf_tief)}`);
+  }
+});
+
 test('a Baukasten stream without an instrument is in the map and says it cannot sound', T, async (t) => {
   const s = await live(t, 'sr7', 36);
   await schreibe(s, 6, 'note("c3*4")');

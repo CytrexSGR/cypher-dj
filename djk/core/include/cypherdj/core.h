@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cypherdj/deck_factory.h"
@@ -37,6 +38,7 @@
 #include "cypherdj/arr_stream_sink.h"
 #include "cypherdj/arr_instrument_host_sink.h"
 #include "cypherdj/generator.h"
+#include "cypherdj/filled.h"
 #include "cypherdj/hulls.h"
 #include "cypherdj/capture.h"
 #include "cypherdj/hand_in.h"
@@ -48,6 +50,7 @@
 #include "cypherdj/ring.h"
 #include "cypherdj/box.h"
 #include "cypherdj/schuss.h"
+#include "cypherdj/scope_tap.h"
 #include "cypherdj/spsc_ring.h"
 #include "cypherdj/signalbox/i3.h"
 #include "cypherdj/signalbox/signalbox.h"
@@ -101,6 +104,8 @@ class Kern {
   // wiederherstellen() übernimmt ein Fach in einen frisch angelegten Kern, Generation + 1. Beide echtzeitfest.
   // Scheibe 25: dazu Regler mit Wert und Halter, Planteile mit Stand, KI-Stopp, KI-Spur und Prüfklicks je Kanal.
   void abbild(cdj_z_echtzeit& f) const noexcept;
+  // The rows wiederherstellen() sets from the state, with their values (not the callback: it allocates). The state holds every row that is not at its start value.
+  std::vector<std::pair<std::string, float>> uebernommene_regler(const cdj_z_echtzeit& f) const;
   bool wiederherstellen(const cdj_z_echtzeit& f) noexcept;
   // Erster Zyklus einer fortgesetzten Generation, vor zyklus(): Kern-Sample auf den Anker setzen und /e/neustart als
   // erstes Ereignis dieser Generation melden (§4.1).
@@ -217,6 +222,8 @@ class Kern {
   void verbinde_lader(LaderRinge* r) noexcept { lader_ = r; }
   // Ohr (§6.2): Hüllkurven-Ring am Mess-Abgriff (vor dem Fader). nullptr (Vorgabe): kein Schreiber, kein Fehler.
   void verbinde_huellen(cdj_huellen_kopf* h) noexcept { huellen_ = h; }
+  // Live tap (INTERFACES 6.6, scope_tap.h): the ring the selected points are written to; before the start. nullptr (default): /k/scope/tap is refused.
+  void connect_scope(cdj_scope_head* h) noexcept { scope_.attach(h); }
   void setze_deck_konfig(float ziel_lufs, float hoerbar_db) noexcept { ziel_lufs_ = ziel_lufs; hoerbar_db_ = hoerbar_db; }
   // Ohr T14 (§17 I3a, kern.toml hoerschein_pflicht, Vorgabe an): schaltet den Prüfer im Stellwerk. Nicht im Callback.
   void hoerschein_pflicht(bool an) noexcept { pruefer_i3_->schalte(an); }
@@ -293,12 +300,16 @@ class Kern {
   void hand_midi(const uint8_t* daten, size_t groesse, uint32_t versatz) noexcept;
   // Studio S5: MIDI der Erzeuger-Ströme dieses Zyklus je Port (1..ERZ_MIDI_PORTS), gültig bis zum nächsten zyklus().
   const MidiAus& midi_aus(int port) const { return midi_aus_[std::clamp(port, 1, ERZ_MIDI_PORTS) - 1]; }
-  int fx_latenz(int n) const { return n >= 1 && n <= 4 ? fx_latenz_[n - 1] : 0; }   // rollslip task 11: the latency declared for effect host n (n = 1..4)
+  int fx_latenz(int n) const { return is_send(n) ? fx_latenz_[n - 1] : 0; }   // rollslip task 11: the latency declared for send bus n (n = 1..PULT_SENDS)
   const ClockAus& clock_aus() const { return clock_aus_; }   // Link and clock task 6: the one-byte MIDI clock events of the last cycle (port `clock`)
-  // Studio S5: Rückweg eines Wirts auf erz/<erz> (1..8) für den NÄCHSTEN zyklus(); nullptr = keiner. Der Aufrufer
+  // External instruments (core_device.cpp, spec 2026-12-23 I5): the clock, Start and Stop bytes of a device port (pult.json streams.device_ports) in the last cycle,
+  // nullptr for any other port. Its notes are in midi_aus(port).
+  const ClockAus* device_aus(int port) const noexcept;
+  void device_neu_verbunden(int port) noexcept;   // any thread: the cable of the port was (re)connected
+  // Studio S5: Rückweg eines Wirts auf erz/<erz> (1..PULT_STREAM_RETURNS) für den NÄCHSTEN zyklus(); nullptr = keiner. Der Aufrufer
   // (main.cpp) setzt ihn vor jedem zyklus() mit den JACK-Puffern dieses Zyklus; n Samples ab Index 0 werden gelesen.
   void rueck(int erz, const float* l, const float* r) noexcept {
-    if (erz >= 1 && erz <= 8) { rueck_l_[erz - 1] = l; rueck_r_[erz - 1] = r; }
+    if (erz >= 1 && erz <= PULT_STREAM_RETURNS) { rueck_l_[erz - 1] = l; rueck_r_[erz - 1] = r; }
   }
   // Plan 1.11 T3/T4: effect-host ports h = 1..ARR_INS_HOST. ins_rueck: return arr_insret_<h>_L/R for the NEXT zyklus() (like rueck(), n samples from index 0);
   // ins_aus: the writable send buffers arr_ins_<h>_L/R of this cycle (main.cpp has zeroed them). One source of truth: main.cpp registers all 16 ports or none, so every
@@ -332,11 +343,12 @@ class Kern {
   void ein(int paar, const float* l, const float* r) noexcept { ein_bank_.zeiger(paar, l, r); }
   // Container core K3 (F2): the source buffers of the sub-block that ran last (tests read them after zyklus(); valid until the next sub-block clears them).
   const Quellpuffer& quellpuffer() const noexcept { return quell_; }
-  // Container core K8: the input art of container c (0..3 = A..D): CONTAINER_ART_*; the blend weights (0..CONTAINER_BLENDE) of its two sources. Audio thread / tests only.
-  static constexpr int CONTAINER_ART_LEER = 0, CONTAINER_ART_PLAYER = 1, CONTAINER_ART_MODUL = 2;
+  // Container core K8: the input art of container c (0..3 = A..D): CONTAINER_ART_*; the blend weights (0..CONTAINER_BLENDE) of its sources. Audio thread / tests only.
+  static constexpr int CONTAINER_ART_LEER = 0, CONTAINER_ART_PLAYER = 1, CONTAINER_ART_MODUL = 2, CONTAINER_ART_INPUT = 3;
   int container_art(int c) const noexcept { return container_art_[c]; }
   int container_gewicht_player(int c) const noexcept { return container_gp_[c]; }
   int container_gewicht_modul(int c) const noexcept { return container_gm_[c]; }
+  int container_gewicht_input(int c) const noexcept { return container_gi_[c]; }
   // Voice channel (voice.h, kern.toml stimme_*): before the first cycle, not in the callback.
   void stimme_einstellen(const StimmEinstellung& e) { mixer_->stimme_einstellen(e); }
   // I08: roher MIDI-Eingang midi_ein_1..8 (port 0-based, 0..MIDI_EIN_PORTS-1), je Ereignis mit JACK-Versatz; aufzurufen im Callback vor dem zyklus(). Das Ereignis wird erst in
@@ -421,6 +433,10 @@ class Kern {
   void klick_befehl(const Befehl& c, double beat0);
   void audio(int64_t n0, int n);
   void huellen_block(int64_t s0, int m, const float* cue_l, const float* cue_r);  // Ohr (§6.2)
+  // Live tap (core_scope.cpp): /k/scope/tap, and the slots of places and streams at the end of a sub-block (the arrangement writes its own)
+  void scope_command(const Befehl& c, double beat0);
+  void scope_write(int m);
+  ScopeTap scope_;
   void pegel_melden(int64_t n0, int n);
   void ereignisse_uebernehmen();
   void teile_nachreichen();
@@ -490,6 +506,34 @@ class Kern {
   ClockAus clock_aus_;
   int16_t clock_regler_ = -1;
   void clock_zyklus(const Karte& k, int64_t n0, int n) noexcept;
+  // External instruments (core_device.cpp): one clock per device port, and at most one ALIGN probe at a time. Callback thread only, no allocation.
+  struct DevicePort {
+    DeviceClock clock;
+    ClockAus aus;
+    int64_t lead = 0;
+    bool cypher = false;   // Cypher asked for the run: Stop Cypher stops it
+    int gemeldet_an = -1, gemeldet_lauf = -1;
+    int64_t gemeldet_lead = -1;
+  };
+  struct DeviceProbe {
+    enum State : int { idle, before, armed, listening };   // before: listening to the noise floor; armed: waiting for the clock's Start
+    State state = idle;
+    int64_t id = 0;
+    int d = 0;   // index of the device port
+    int paar = 1, art = 0, kanal = 1, ton = 60;
+    char quelle[48] = {};
+    int64_t ab = 0;   // end of `before`, then the sample the event left at
+    float ruhe = 0.0f, schwelle = 0.0f;
+  };
+  DevicePort dev_[PULT_DEVICE_PORTS_N];
+  DeviceProbe probe_;
+  int64_t probe_note_aus_ = -1;   // the sample from which the note off of a note probe is due, -1 none
+  int probe_note_port_ = 0, probe_note_kanal_ = 0, probe_note_ton_ = 0;
+  std::atomic<uint32_t> dev_neu_{0};   // bit d: the cable of device port d was (re)connected
+  void device_befehl(const Befehl& c, double beat0);
+  void device_zyklus(const Karte& k, int64_t n0, int n) noexcept;
+  void device_hoeren(int64_t s0, int m) noexcept;   // the probe: the input of this sub-block
+  void probe_fertig(int samples) noexcept;
   void midi_zustand(int64_t n0, int n);   // strand 7 task 3.3: /zustand/arr/midi (§5.13) per track with an active MIDI stage at 2 Hz
   bool midi_gemeldet_[ARR_SPUREN] = {};   // the track was reported with a stage: when the stage goes away one report with zeros follows
   // loop deck K6: receipts of the launcher need the source of the command, which the launcher does not keep; a small table id -> quelle, filled at the acceptance, freed by the receipt 3, 5 or 7
@@ -514,6 +558,7 @@ class Kern {
   uint64_t spur_test_aufschlag_ = 0;              // TESTS ONLY: added to the four running counters before they are packed to 31 bits
   HallPool* hall_pool_ = nullptr;         // not owned; set before the first cycle, cleared after the callback stopped
   int32_t hall_gemeldet_[4] = {-1, -1, -1, -1};
+  uint32_t graph_late_reported_[PULT_STREAMS] = {};   // Erzeuger::bk_silent per stream, as last sent (/e/graph_late)
   void limiter_beobachten(int64_t s0, int m);   // 1.10 Slice 2: liest die Absenkung des Set-Limiters nach jedem Mischer-Block
   static constexpr float LIMITER_LAMPE_DB = -0.1f;
   static constexpr int64_t LIMITER_HALTE = 24000;
@@ -570,7 +615,7 @@ class Kern {
   void arr_export_quittungen(const Karte& k);
   int64_t arr_export_id_ = 0;
   char arr_export_quelle_[48] = {};
-  bool dj_laeuft() const noexcept;   // Deck oder Erzeuger-Strom läuft (Spec 2.2: dann Quant 2)
+  bool dj_laeuft() const noexcept;   // a deck, loop deck cell, groove machine or generator stream runs (spec 2.2: then quant 2)
   std::unique_ptr<Arrangement> arr_;
   // Baukasten S5r: die Werte der Graph-Regler <kanal>/bk/1..64, Zeile = Mixer-Kanal. bk_ort_[regler] = zeile * 64 + nr - 1
   // oder -1; einmal im Ctor gebaut, im Callback nur Indexzugriff. Mixer und Erzeuger lesen bk_wert_ über einen Zeiger.
@@ -637,7 +682,7 @@ class Kern {
   // ReglerTabelle (§1.5 fest verdrahtet, dieselbe wie jeder Lauf baut), damit sie vor sw_ existieren kann.
   class DeckModellImpl : public cypherdj::stellwerk::DeckModell {
    public:
-    DeckModellImpl(const std::unique_ptr<DeckWerk>& decks, const int* art) : decks_(decks), art_(art) {}
+    DeckModellImpl(const std::unique_ptr<DeckWerk>& decks, const std::array<int, PULT_PLACES>& art) : decks_(decks), art_(art.data()) {}
     bool inhalt(int kanal, cypherdj::stellwerk::Inhalt& aus) const override;
     int player(int kanal) const override;   // K8: the player whose track sounds on this container strip (art player), else 0
     double quell_beat_bei(int kanal, int64_t sample) const override;
@@ -646,7 +691,7 @@ class Kern {
     bool deck_nr_von_kanal(int kanal, int& deck_nr) const;
     cypherdj::stellwerk::ReglerTabelle tab_;
     const std::unique_ptr<DeckWerk>& decks_;
-    const int* art_;   // the four container arts of the kern (container_art_)
+    const int* art_;   // the input selection per place of the kern (container_art_)
   };
   Tempoplan plan_;
   TempoKarteStand tempo_karte_;   // tempo map task 2: what the per-cycle arming of the playback head key `tempo_karte` remembers (arr_tempo_map.h)
@@ -665,8 +710,9 @@ class Kern {
   uint64_t verloren_ = 0;
   // MVP 2 Scheibe 3 (E4, Review Scheibe 2 Fund 1): /e/mitschnitt ist die einzige Fertigmeldung und trägt den Puffer.
   // Passt es nicht in den Ring, wartet es hier und wird am Anfang jedes Zyklus zuerst versucht. Mehr als ein
-  // Mitschnitt läuft nie (ueberlappung), 4 Plätze reichen für fertig + abgebrochen + Reserve.
-  Ereignis mitschnitt_wartet_[4]{};
+  // Mitschnitt je Platz (R-P1: bis MITSCHNITT_SLOTS zugleich), je Platz höchstens ein Ereignis (fertig oder abgebrochen) plus abgelehnte Befehle: 4 je Platz reichen mit Reserve.
+  static constexpr int MITSCHNITT_WARTE = 4 * MITSCHNITT_SLOTS;
+  Ereignis mitschnitt_wartet_[MITSCHNITT_WARTE]{};
   int mitschnitt_wartend_ = 0;
   void mitschnitt_nachreichen();
   int64_t takt_letzt_ = -1, takt_vorletzt_ = -1;  // Sample des zuletzt begonnenen Takts (-1: noch keiner in dieser Zeitachse), des Takts davor
@@ -700,8 +746,8 @@ class Kern {
   std::unique_ptr<ArrWirtSenke> arr_wirt_[ARR_WIRT_SLOTS];  // D1 K2b: Wirt-Slots 1..2, im Konstruktor angelegt
   int64_t zyklus_n0_ = 0;
   int64_t rueck_unendlich_ = 0;  // Audit F01: nicht endliche Samples am Wirt-Rückweg (verworfen)
-  const float* rueck_l_[8] = {};
-  const float* rueck_r_[8] = {};
+  const float* rueck_l_[PULT_STREAM_RETURNS] = {};
+  const float* rueck_r_[PULT_STREAM_RETURNS] = {};
   const float* ins_rueck_[ARR_INS_HOST][2] = {};   // plan 1.11 T3
   float* ins_aus_[ARR_INS_HOST][2] = {};
   float* ins_key_[ARR_INS_HOST][2] = {};   // strand 2 task 3.3
@@ -715,10 +761,31 @@ class Kern {
   // stream index, its knob rows are KERN_BK_STROM0 + stream - 1 (K2). The streams feed the arrangement, the recorder and the pegel; the container inputs come from the players and modules (core_container.cpp).
   std::unique_ptr<float[]> quell_mem_;
   Quellpuffer quell_;
-  // K8: input selection per container (A..D). The weights count samples 0..CONTAINER_BLENDE and step one per sample toward their target (art), so a change blends linearly over 480 samples and a change inside a blend continues from the weight reached.
-  int container_art_[4] = {CONTAINER_ART_PLAYER, CONTAINER_ART_PLAYER, CONTAINER_ART_PLAYER, CONTAINER_ART_PLAYER};
-  int container_gp_[4] = {CONTAINER_BLENDE, CONTAINER_BLENDE, CONTAINER_BLENDE, CONTAINER_BLENDE};
-  int container_gm_[4] = {};
+  // K8: input selection per place (container A..D today). The weights count samples 0..CONTAINER_BLENDE and step one per sample toward their target (art), so a change blends linearly over 480 samples and a change inside a blend continues from the weight reached.
+  std::array<int, PULT_PLACES> container_art_ = filled<int, PULT_PLACES>(CONTAINER_ART_PLAYER);
+  std::array<int, PULT_PLACES> container_gp_ = filled<int, PULT_PLACES>(CONTAINER_BLENDE);
+  int container_gm_[PULT_PLACES] = {};
+  // Audio inputs (spec 2026-12-23 I1): the weight of the input branch, the pair it hears now, the pair /k/container/input asked for (1..EIN_PAARE, 0 = none) and the
+  // recording offset. A pair change waits until the weight of the old pair reached zero.
+  int container_gi_[PULT_PLACES] = {};
+  int container_paar_[PULT_PLACES] = {};
+  int container_paar_soll_[PULT_PLACES] = {};
+  int container_versatz_[PULT_PLACES] = {};
+  // Spec I7, two devices on one cable: the input of the faster one waits. One line per input pair, written every sub-block; a place reads it `verz` samples late. A
+  // change of the delay blends out and in like a change of the pair.
+  static constexpr int EIN_VERZ_MAX = 4800;                          // 100 ms
+  static constexpr int EIN_VERZ_RING = EIN_VERZ_MAX + MIX_BLOCK;
+  std::unique_ptr<float[]> ein_verz_;                                // EIN_PAARE x 2 x EIN_VERZ_RING
+  int ein_verz_pos_ = 0;                                             // write position of this sub-block
+  int container_verz_[PULT_PLACES] = {};
+  int container_verz_soll_[PULT_PLACES] = {};
+  float ein_alt_l_[MIX_BLOCK] = {}, ein_alt_r_[MIX_BLOCK] = {};     // scratch of input_fuellen
+  void ein_verz_schreiben(int m) noexcept;
+  void ein_verz_lesen(int paar, int seite, int ab, int m, float* aus) const noexcept;   // m samples of the line of pair `paar` (0-based), from ring position `ab`
+  // Spec I7 on a track record: an armed pair that waits on its place reaches the recorder just as late (el/er are redirected to ein_spur_).
+  void ein_verzoegert(const float** el, const float** er, int m) noexcept;
+  float ein_spur_[EIN_PAARE][2][MIX_BLOCK] = {};
+  void input_fuellen(int c, int m, float* l, float* r) noexcept;   // the input branch of container c, added into its strip input (core_container.cpp)
   void container_fuellen(int m) noexcept;   // stage 3 helper (core_container.cpp): the container inputs of this sub-block into the mixer inputs, after Arrangement::block and before the test clicks
   void container_schluessel(int m) noexcept;   // P3 T1: the DJ keys 0..3 just before Arrangement::dj_schluessel: player buffer (art player), nullptr (modul, leer), in a blend a weighted copy in schl_cont_*
   // K8 review F-B: container c (0-based) went back to art player. A track in its player then meets the strip like a fresh load on an open channel: the fader is closed
@@ -749,7 +816,7 @@ private:
   TeilSchatten schatten_;
   HandSchlange hand_;
   int ki_stufe_ = 0;
-  int fx_latenz_[4] = {0, 0, 0, 0};   // rollslip task 11 (/k/latenz fx/<n>): latency declared for effect host n, stored without effect
+  int fx_latenz_[PULT_SENDS] = {};   // rollslip task 11 (/k/latenz fx/<n>): latency declared for send bus n, stored without effect
   int16_t vorschlag_pfl_ = -1;   // rollslip task 7 (/k/vorschlag_kanal): row of the PFL switch the hear-Cypher key toggles, -1 none
   // Slice 35 B3: LED state. led_gesendet_[i] = last state sent for LED i of the mapping (-1: nothing sent yet)
   std::atomic<bool> led_neu_{true};
@@ -786,6 +853,8 @@ private:
       if (dj_kanal_[c] == d && dj_gereicht_[c]) return true;
     return false;
   }
+  // Spec 2026-12-23: the strip of place n (1-based) hears an audio input, or its blend still runs out. Such a strip reports its level like a loaded one.
+  bool input_auf_platz(int n) const noexcept { return n >= 1 && n <= PULT_PLACES && (container_art_[n - 1] == CONTAINER_ART_INPUT || container_gi_[n - 1] > 0); }
   bool dj_gereicht_[Arrangement::DJ_KANAELE] = {};      // the pair of channel c was zeroed and handed to Arrangement::dj_ausgang() in this sub-block (the add after the loop boxes uses the same answer)
   float links_[MAX_BLOCK];
   float rechts_[MAX_BLOCK];

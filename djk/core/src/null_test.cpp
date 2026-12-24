@@ -7,6 +7,8 @@
 #include <cstring>
 #include <map>
 
+#include "cypherdj/pult_table.h"
+
 namespace cdj {
 
 namespace sw = cypherdj::stellwerk;
@@ -88,7 +90,9 @@ std::vector<std::string> null_vorbedingungen(const cdj_z_echtzeit& f, const sw::
       std::snprintf(t, sizeof t, "deck/%d geladen (%.23s)", d + 1, f.decks[d].material_id);
       v.push_back(t);
     }
-  for (const char* p : {"pad/1/fader", "pad/2/fader"}) {
+  for (int pl : PULT_PAD_PLACES) {
+    char p[40];
+    std::snprintf(p, sizeof p, "%s/fader", strip_of_place(pl));
     const int r = tab.suche(p);
     if (r >= 0 && ist(r) > -200.0f) {
       std::snprintf(t, sizeof t, "%s = %.2f dB statt -200", p, ist(r));

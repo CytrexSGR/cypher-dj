@@ -1,4 +1,4 @@
-// Session view area (session view M6): the launch grid across the columns of both loop decks, the scenes as rows. It reads the open LIVE project
+// Session view area (session view M6): the launch grid across the columns of the loop player (one per track), the scenes as rows. It reads the open LIVE project
 // (it never opens or creates the live container: SESSION shows what is open, D1) and talks to the core through the loop deck area's helpers.
 //   GET  /session/stand                         -> SessionStand (session_state.ts); 409 kein_projekt when no live project is open
 //   POST /session/start {spur_id, zelle, raster?}   -> {ok, ab_beat}; grid: raster of the request, else the cell's, else the session grid
@@ -9,7 +9,7 @@
 //   POST /session/scheiben {spur_id, zelle, teilung}   -> {ok, grenzen}; teilung '1/16' | '1/8' | 'takt' | 'transienten'; stores the cell's scheiben
 //                                                  (identity folge) as one zelle_aendern; an empty or hold slot is zelle_leer
 //   POST /session/neue_zelle {spur_id, zelle}  -> {ok, spur_id, zelle, trocken: true}; renders one turn of the cell (slot order, reverse, gain, fades; not the
-//                                                  transpose or the track's devices) into a new cell: the first empty cell of that column, then of the deck
+//                                                  transpose or the track's devices) into a new cell: the first empty cell of that column, then of the player
 //   POST /session/zum_sampler {spur_id, zelle}  -> {ok, kit}; the cell's played slots (source seconds of slot folge[k]) become the sounds of a new kit;
 //                                                  a cell without scheiben is scheiben_ungueltig
 //   POST /session/vorhoeren {spur_id, zelle, slot}  -> {ok}; played slot `slot` (1-based) as the cell plays it, on the previewer
@@ -52,7 +52,7 @@ export interface SessionOptionen {
 
 const TEXTE: Record<string, string> = {
   kein_projekt: 'No live project is open.', beschaeftigt: 'A freeze is running; tempo changes wait until it is done.',
-  spur_unbekannt: 'No session column with that id.', zelle_leer: 'That cell is empty.', zelle_laedt: 'That cell is still loading.', deck_voll: 'No empty cell in that deck.', audio_budget: 'The distinct audio of the live project would exceed 512 MiB.', zeilen_voll: 'All 8 rows are in use; 16 rows come with the next slice.',
+  spur_unbekannt: 'No session column with that id.', zelle_leer: 'That cell is empty.', zelle_laedt: 'That cell is still loading.', deck_voll: 'No empty cell in the loop player.', audio_budget: 'The distinct audio of the live project would exceed 512 MiB.', zeilen_voll: 'All 8 rows are in use; 16 rows come with the next slice.',
   einmal_zu_lang: 'That one-shot is longer than 64 beats at its tempo: set its beats and bpm by hand, or cut it shorter.',
 };
 const ZELLE_AENDERN_FELDER = ['transponieren', 'rueckwaerts', 'blende', 'scheiben', 'keylock', 'raster', 'name', 'farbe', 'gain_db', 'beats', 'bpm'] as const;
@@ -227,10 +227,9 @@ export class SessionBereich {
     });
   }
 
-  // the cell a rendered copy goes to: the first empty cell of the column, then of the deck by track and row (as a load without target); null = the deck is full
+  // the cell a rendered copy goes to: the first empty cell of the column, then of the player by track and row (as a load without target); null = the player is full
   private freieZelle(p: Projekt, spur: Spur): { spur: Spur; zelle: number } | null {
-    const deck = this.ld.spalten(p).find((x) => x.spur.id === spur.id)!.deck;
-    const spuren = [spur, ...this.ld.spalten(p).filter((x) => x.deck === deck && x.spur.id !== spur.id).map((x) => x.spur)];
+    const spuren = [spur, ...this.ld.spalten(p).filter((x) => x.spur.id !== spur.id).map((x) => x.spur)];
     for (const sp of spuren) for (let i = 1; i <= LOOP_ZELLEN; i++) if (!sp.zellen?.[i - 1]) return { spur: sp, zelle: i };
     return null;
   }
@@ -254,7 +253,7 @@ export class SessionBereich {
       if (this.ld.audioBytes(p, { sha256, frames }) > AUDIO_BUDGET_BYTES) throw new LoopFehler(409, 'audio_budget', TEXTE.audio_budget);
       const ordner = this.zugang.offen()!.ordner;
       const name = `${z.name.slice(0, 58)} edit`.trim();
-      const datei = `${this.zugang.naechsteNummer()}-L${sp.deck}-${name.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'cell'}.wav`;
+      const datei = `${this.zugang.naechsteNummer()}-L${sp.track}-${name.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'cell'}.wav`;
       const abs = path.join(ordner, 'loops', datei);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
       fs.writeFileSync(abs, wav, { flag: 'wx' });

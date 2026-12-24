@@ -15,6 +15,8 @@ import { ALLE_STROEME } from '../contract/streams.ts';   // container core U7: t
 import { aehnlicheNamen } from '../ui/project/aehnlich.ts';
 import { PORT_BASIS, PORT_SCHRITT } from '../contract/ports.ts';
 import { RANG } from '../ui/http/hand_klassen.ts';   // strand 9: the level order the server enforces, one table
+import { PLAYER_NUMBERS } from './hand_places.ts';
+export * from './hand_places.ts';   // one source F3: the console lists for every tool file that imports the kern
 
 export const { values: arg } = parseArgs({ options: { seite: { type: 'string', default: `http://127.0.0.1:${PORT_BASIS.seite}` } } });
 export const SEITE = arg.seite as string;
@@ -186,8 +188,8 @@ export function httpLang(name: Lang, pfad: string, daten: Json): Promise<{ code:
 }
 
 export const zahl = (beschreibung: string, extra: Json = {}) => ({ type: 'number', description: beschreibung, ...extra });
-export const deck12 = { type: 'integer', enum: [1, 2, 3, 4], description: 'Deck 1 = A, 2 = B, 3 and 4 = the further decks (the hearing check knows all four)' };
-export const deck = { type: 'integer', enum: [1, 2, 3, 4], description: 'Deck 1 = A, 2 = B, 3 and 4 = the further decks (deck 3 also serves loop work)' };
+export const deck12 = { type: 'integer', enum: [...PLAYER_NUMBERS], description: 'Deck 1 = A, 2 = B, 3 and 4 = the further decks (the hearing check knows all four)' };
+export const deck = { type: 'integer', enum: [...PLAYER_NUMBERS], description: 'Deck 1 = A, 2 = B, 3 and 4 = the further decks (deck 3 also serves loop work)' };
 export const ab = { type: 'string', enum: ['jetzt', 'schlag', 'takt', 'phrase'], description: 'start on the master clock: now, next beat, next bar (default), next phrase (8 bars)' };
 export const raster = { type: 'number', enum: [0, 0.25, 1, 4, 16], description: 'snap in beats (0 = none, 4 = bar)' };
 
@@ -196,7 +198,7 @@ export const raster = { type: 'number', enum: [0, 0.25, 1, 4, 16], description: 
 export const SUCHE = frageSchema(ladeVokabular());
 export const isObj = (x: unknown): x is Json => x !== null && typeof x === 'object' && !Array.isArray(x);
 export const definiert = (p: Json, ...felder: string[]): Json => Object.fromEntries(felder.filter((k) => p[k] !== undefined).map((k) => [k, p[k]]));
-export const PRESET_ZIEL = { type: 'object', description: 'where the values go: {art: "spur", spur_id} (rb338 or bk track), {art: "insert", insert_id} (an existing stage), {art: "insert_neu", strang_id} (a new stage at the end of the chain of a track, group, return or master), {art: "kanal", kanal} (a kern source channel such as deck/1, erz/2, pad/1: the channel compressor and the mix tools)', additionalProperties: true };
+export const PRESET_ZIEL = { type: 'object', description: 'where the values go: {art: "spur", spur_id} (rb338, bk or Surge track), {art: "insert", insert_id} (an existing stage), {art: "insert_neu", strang_id} (a new stage at the end of the chain of a track, group, return or master), {art: "kanal", kanal} (a kern source channel such as deck/1, erz/2, pad/1: the channel compressor and the mix tools)', additionalProperties: true };
 
 export const WARTE_FRIST_MAX_MS = 15 * 60_000;   // `warte bis spur_ende`: the longest total wait
 // Beats per bar from the answer of GET /lage (`taktart: [n, 4]` appears only when it is not 4); 4 when absent

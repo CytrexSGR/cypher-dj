@@ -1,6 +1,6 @@
 """Hoerprobe-Server: Proben server-seitig ueber die Master-Senke vorhoeren, Kandidaten auswaehlen.
 
-Aufruf: werkstatt/.venv/bin/python -m sound.listening_sample --proben <ordner> [--port 8811] [--senke ...]
+Aufruf: workshop/.venv/bin/python -m sound.listening_sample --proben <ordner> [--port 8811] [--senke ...]
 Nur 127.0.0.1. Pfade kommen ausschliesslich aus index.json, nie aus dem Request.
 """
 import argparse

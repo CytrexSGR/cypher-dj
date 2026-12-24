@@ -1,69 +1,95 @@
 # Screenshots
 
-Taken on the development machine with demo content: the factory sample packs and projects and patterns made for the
-pictures. The folder tree of a library is scrolled away or collapsed.
+Taken on a silent test instance with its own demo content: tracks, loops, machine patterns and Strudel lines made for the
+pictures.
 
-![DJ view with four places around one mixer: a track deck, the SEQ deck SEQ 2, the Strudel place and the LOOP 1 deck, with the scene row under the header](screens/dj-view.png)
+![Overview: a collage of views](screens/overview.png)
 
-![The LOOP 1 place: four tracks of eight cells, launch grid, STOP ALL, and the channel strip row of each track opened with STRIP](screens/loop-deck.png)
+## Play
 
-![SEQ deck in its large view: a kit pattern and three Cypher Modular patterns with pitch and curve lanes; empty lanes hidden, PLAY per deck](screens/seq-deck.png)
+![DJ view: a track deck with stem keys, TAKT-16, the Strudel channels and a SEQ deck as four of the eight places around one mixer, the loop player with eight tracks below](screens/dj-view.png)
 
-![TRACKER view: the open project as tracker rows, with the song order and the instrument list](screens/tracker.png)
+![The loop player large: eight tracks with their cells and a channel strip each, named scenes, and the clip editor with the waveform](screens/loop-player.png)
+
+![The stem keys of a track deck: DRUMS, BASS, VOCALS and OTHER with a solo and a level each](screens/deck-stems.png)
+
+![Recording: REC on a strip waits for its start and the menu of the eight tracks of the loop player is open](screens/record-everywhere.png)
+
+![Beat FX picture: the repeats the echo computes, over the measured level of the channel](screens/beat-fx.png)
+
+![Channel EQ picture: the EQ curve over the live spectrum of the channel](screens/live-eq.png)
+
+![SEQ deck in its large view: a kit pattern and two Cypher Modular patterns with pitch, value and curve lanes, PLAY per deck](screens/seq-deck.png)
+
+![The large Strudel view: four streams side by side, each with its pattern and who wrote it, its drum rack or instrument, and the step map below](screens/strudel-large.png)
+
+![The drum rack of a Strudel stream: sixteen pads, the waveform of the selected sound and RESAMPLE with its target cell](screens/drum-rack.png)
+
+![SNAP popover: a saved snapshot and the sentence that names the groove machines it holds](screens/snap-popover.png)
 
 ![Cypher Remix, the beat-synchronous remix station on FX3: scene, isolate, release, the touch pad and the source switches](screens/remix.png)
 
-![STUDIO, the loop workbench: a drum pattern whose rows have their own length, swing and direction, four tracks with send knobs, and the dock with one card per instrument and per effect](screens/studio-workbench.png)
+![EFFECTS drawer of the DJ view with the compressor face open: its curve, meters and the last 8 seconds of peaks and gain reduction](screens/effects.png)
 
-![PRODUCTION view: four stems under the muted original, the warp editor in COMPLEX mode](screens/production-warp-stems.png)
+![Media library, LOOPS tab: loops with a LOAD button for the target cell of the loop player and a button into Strudel](screens/library-browser.png)
+
+## Groove machines
+
+![TAKT-16 with its 16 tracks, the pattern steps, the voice of the selected track and the oscilloscope](screens/machine-takt16.png)
+
+![RB-338 machine with two units, their step patterns and the oscilloscope](screens/machine-rb338.png)
+
+![LOWLINE bass machine: the step grid with its lanes and the oscilloscope](screens/machine-lowline.png)
+
+![RAWLINE groove machine: voice panel, step face with accent and slide lanes, and the oscilloscope](screens/machine-rawline.png)
+
+## Produce
 
 ![PRODUCTION view: an arrangement with MIDI clips and one clip open in the piano roll](screens/production-view.png)
 
-![A Cypher Modular instrument on a DJ channel: its front panel with the mixer knobs in the INSTRUMENTS drawer](screens/instrument-knobs.png)
-
-![Device page of Mono Synth, MAIN tab: oscillators, mixer with sub and clean sub, filter with response curve, tuning, envelopes, LFO, voice and amp](screens/device-page-mono-synth.png)
-
-![Device page of Mono Synth, MOD tab: modulation envelope, second LFO with sync and target, velocity and the chaos LFO](screens/device-page-mono-synth-mod.png)
-
-![Device page of Poly Synth: oscillator, second oscillator, unison, filter, envelopes, LFO, chorus, voice and tuning](screens/device-page-poly-synth.png)
-
-![Device window of a synth track driven by a Launch Control 3: the controller strip names every knob and button of the page in its section colour, the knobs on the panel carry their number](screens/device-window.png)
+![PRODUCTION view: four stems under the muted original, the warp editor in COMPLEX mode](screens/production-warp-stems.png)
 
 ![PRODUCTION track heads: the track the controllers drive is framed and marked CTL](screens/production-controllers.png)
 
-![Controllers window: every device with its state and FOLLOW, the learn bar and the list of all mapped controls](screens/controllers-window.png)
+![TRACKER view: the open project as tracker rows, with the song order and the instrument list](screens/tracker.png)
 
-![Media library, LOOPS tab: factory loops found by a search word, each with LOAD LOOP 1, LOAD LOOP 2 and a button into Strudel](screens/library-browser.png)
+![STUDIO, the loop workbench: a drum pattern on the step grid, two tracks and the dock with one card per instrument](screens/studio-view.png)
 
-![EFFECTS drawer of the DJ view: a card per channel with its gate and compressor, the effect returns FX3 and FX4, and the MASTER card](screens/effects.png)
-
-![Cue tool: whole-track overview, 3-band waveform and eight cue pads](screens/cue-tool.png)
-
-![A Traktor Kontrol S8 screen as cypher-dj draws it: deck A with tempo, key, bar and loop size, the scrolling waveform, the whole-track overview, eight hot cue keys and the three Strudel channels](screens/s8-screen.png)
-
-![The two Maschine MK2 displays as cypher-dj draws them: channel and instrument, eight knob names with their values](screens/maschine-mk2-displays.png)
-
-![The two Maschine MK2 displays in groove mode: box type, place, mode and the track names on the left, the 16 step boxes of the selected track with the running step inverted on the right](screens/maschine-mk2-groove.png)
-
-![The drum rack of Strudel stream 1: kit picker, pad pages, sixteen pads with the selected sound's waveform, and the sound of the pad (source, filter, drive, amp)](screens/drum-rack.png)
-
-![RAWLINE groove machine: voice panel with filter, envelope, tone, echo and modulation knobs, the step face with accent and slide lanes, and the machine strip with the master](screens/machine-rawline.png)
-
-![LOWLINE bass machine: the 16-cell step grid with its six step lanes, the voice knobs, and the bass strip and master](screens/machine-lowline.png)
-
-![TAKT-16 housing with the play-in bar (REC, ODUB, REPL), 16 track strips, the pattern overview, the step boxes and the voice panel of the selected track](screens/machine-takt16.png)
-
-![RB-338 machine with two units, each with its knobs, step row and strip, and the master column](screens/machine-rb338.png)
+![STUDIO note workbench: a bass line as Strudel text and on the note grid](screens/studio-workbench.png)
 
 ![WAVE tab of an audio clip in PRODUCTION: the waveform with a selection](screens/wave-editor-mini.png)
 
 ![Wave Editor page: a recording with eight hand markers, eight named slices and the slice list](screens/wave-editor-extended.png)
 
-![Listening bench: one preset at a time with its tags and description, KEEP, REWORK and DISCARD, and the list of the other presets of the round](screens/listening-bench.png)
+## Sounds
 
-![SNAP popover of the top bar: the tab SNAPSHOTS with the name field, SAVE and a saved snapshot with PREVIEW, LOAD, REPLACE and DELETE](screens/snap-popover.png)
+![A Cypher Modular instrument on a stream in the INSTRUMENTS drawer, with the oscilloscope of its sound](screens/instrument-knobs.png)
+
+![Device page of Mono Synth, MAIN tab: oscillators, mixer, filter with its response curve over the measured spectrum, envelopes, LFO, voice and amp, and the oscilloscope](screens/device-page-mono-synth.png)
+
+![Device page of Mono Synth, MOD tab: modulation envelope, second LFO with sync and target, velocity and the chaos LFO](screens/device-page-mono-synth-mod.png)
+
+![Device page of Poly Synth: oscillator, second oscillator, unison, filter, envelopes and the oscilloscope](screens/device-page-poly-synth.png)
+
+![Device window of a synth track with its oscilloscope](screens/device-window.png)
+
+![A clipper with the measured input running on its curve and the waveform before and after](screens/live-clipper.png)
+
+![The preset browser with BREED and a draft bred from two kept presets on the listening bench](screens/preset-breeding.png)
+
+![Listening bench: an effect preset through the effect or dry, KEEP, REWORK and DISCARD, and the other presets of the round](screens/listening-bench.png)
 
 ![Instrument picker: a search field, the TYPE and ROLE switch and the list of instruments and graphs in groups](screens/instrument-picker.png)
+
+## Library, controllers and settings
+
+![Controllers window: every device with its state, the learn bar and the list of all mapped controls](screens/controllers-window.png)
+
+![Screens of a Traktor Kontrol S8 with deck A and deck B, the loop player and a groove machine, and the displays of a Maschine MK2 with steps and knobs, as cypher-dj draws them](screens/controllers-screens.png)
+
+![The two Maschine MK2 displays as cypher-dj draws them: channel and instrument, eight knob names with their values](screens/maschine-mk2-displays.png)
+
+![The two Maschine MK2 displays in STEP mode: machine, place, mode and tracks on the left, the 16 steps of the selected track with the running step inverted on the right, and name and value over each of the eight knobs](screens/maschine-mk2-groove.png)
 
 ![SETTINGS page: where the studio keeps its things and how it runs, in sections](screens/settings-page.png)
 

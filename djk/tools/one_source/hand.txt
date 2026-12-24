@@ -1,0 +1,16 @@
+# one-source fence, product set of area hand (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB <family> TAB <matched text> TAB <tag>; tags open:<section of djk/contract/pult.json>, phase3:<fence>, not-a-count:<reason>
+# A removed site removes its line in the same commit (python3 djk/tools/one_source_check.py --prune --area hand); a new site gets no line.
+djk/hand/commands_help.ts	bound	audio_ein >= 4	not-a-count:prose
+djk/hand/hand_areas.ts	digit_parse	fx\/\d	not-a-count:tripwire
+djk/hand/hand_areas.ts	digit_parse	fx\/\d	phase3:effect-unit
+djk/hand/hand_areas.ts	digit_parse	fx\/\d	phase3:effect-unit
+djk/hand/hand_areas.ts	digit_parse	send\/\d	not-a-count:tripwire
+djk/hand/hand_jam.ts	count_def	const MAX_SPUREN = 8	not-a-count:other-meaning
+djk/hand/hand_live.ts	member_list	erz/N, so [1, 2, 3]	not-a-count:prose
+djk/hand/hand_live.ts	member_list	erz/N: [1, 2, 3]	not-a-count:prose
+djk/hand/hand_proj.ts	member_list	'A', 'B', 'C'	not-a-count:other-meaning
+djk/hand/hand_proj.ts	member_list	'A', 'B', 'C'	not-a-count:other-meaning
+djk/hand/hand_proj.ts	member_list	'A', 'B', 'C'	not-a-count:other-meaning
+djk/hand/hand_proj.ts	member_list	'A', 'B', 'C'	not-a-count:other-meaning
+djk/hand/hand_proj_clips.ts	bound	audio_ein >= 4	not-a-count:prose

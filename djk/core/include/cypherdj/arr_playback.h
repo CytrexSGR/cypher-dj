@@ -22,6 +22,7 @@
 #include "cypherdj/store_account.h"
 #include "cypherdj/signalbox/controls.h"   // BK_REGLER_N: the knob count of a Baukasten graph (header-only constants)
 #include "cypherdj/midi_stufe.h"    // strand 7: ArrMidiParam (header-only struct; midi_stufe.cpp is not needed by the loader)
+#include "cypherdj/pult_table.h"   // one source: PULT_KEY_TABLE_SIZE, PULT_PLACES, PULT_STREAMS (generated)
 #include "cypherdj/warp_mapping.h"
 #include "cypherdj/zell_map.h"      // session view S1b K2: ZellKarte and the limits of a cell (slots, envelopes, points)
 
@@ -29,7 +30,7 @@ struct CypherBk;   // cypher_bk_ffi.h (global, extern "C" functions): a Baukaste
 
 namespace cdj {
 
-constexpr int ARR_SPUREN = 128;          // track slots spur/1..128 (strand 1 slice 6; 32 before, Spec 2.3, E3); = SPUR_REGLER_SPUREN (static_assert)
+constexpr int ARR_SPUREN = PULT_ARR_TRACKS;          // track slots spur/1..128 (strand 1 slice 6; 32 before, Spec 2.3, E3); = SPUR_REGLER_SPUREN (static_assert)
 constexpr int ARR_CLIPS_MAX = 4096;     // je Wiedergabe (Spec 3.2)
 constexpr int ARR_NOTEN_MAX = 65536;    // je Wiedergabe (Spec 3.2)
 constexpr int ARR_FX_PUNKTE_MAX = 65536;   // tracker task 16: bend and pegel events of all bk tracks together, per playback; = MAX_FX_PUNKTE in model.ts (pinned by tests/project_bk_device.test.mjs)
@@ -42,7 +43,7 @@ constexpr int ARR_WIRT_SLOTS = 2;       // arr_midi_<s>, s = 1..2 (Spec 2.4)
 constexpr int ARR_GRUPPEN = 16;
 // 1.10 Slice 3: return strips ret/1..8 (4 until container core K6; own places next to the tracks and 16 groups); = RET_REGLER_RETURNS (static_assert in
 // arr_returns.cpp)
-constexpr int ARR_RETURNS = 8;
+constexpr int ARR_RETURNS = PULT_ARR_RETURNS;
 constexpr int ARR_KETTE = 5;            // 1.10 slice 4a: stages per insert chain (4 until the dress rehearsal 2: EQ, comp, sat, util, lim need five)
 constexpr int ARR_KETTE_PM = ARR_SPUREN + ARR_GRUPPEN;     // chain index of the PM (= ARR_PM, static_assert in arrangement.h)
 constexpr int ARR_KETTE_RET0 = ARR_KETTE_PM + 1;           // chain index of return 1 (= ARR_RET0)
@@ -474,8 +475,10 @@ constexpr uint8_t ARR_SCHL_RET = 3;    // slice 5 U2a: return `nr` 1..ARR_RETURN
 constexpr uint8_t ARR_SCHL_PM = 4;     // slice 5 U2a: only to be refused (sidechain_zyklus): every strip feeds the PM
 constexpr uint8_t ARR_SCHL_DECK = 5;   // slice 5 U2b: the container `nr` 1..4 = A..D (file name deck/<nr>; live only: a render has no deck signal, plan E7); a DJ source has no pre and post, the point is stored as post
 constexpr uint8_t ARR_SCHL_ERZ = 6;    // K4 (D-V3): the stream distributor `nr` 1..16 (file names strom/<nr>, and erz/1 as the old name of stream 1); the stream buffer after the host return and the duck
-// Key table of the kernel hand-over (Arrangement::dj_schluessel): index 0..3 = containers A..D, index 4..19 = the stream buffers 1..16.
-constexpr int ARR_SCHLUESSEL = 4 + 16;
+// Key table of the kernel hand-over (Arrangement::dj_schluessel): index 0..PULT_PLACES - 1 = the places (containers A..D today), then the
+// stream buffers 1..PULT_STREAMS.
+constexpr int ARR_SCHLUESSEL = PULT_KEY_TABLE_SIZE;
+static_assert(PULT_KEY_TABLE_SIZE == PULT_PLACES + PULT_STREAMS, "pult.json: the key table is the places, then the streams");
 constexpr uint8_t ARR_SCHL_PRE = 0;
 constexpr uint8_t ARR_SCHL_POST = 1;
 struct ArrSchluessel {

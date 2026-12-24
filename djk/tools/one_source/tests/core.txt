@@ -1,0 +1,421 @@
+# one-source fence, test set of area core: no new hit (recorded by one_source_check.py --record-tests)
+djk/core/dsp/tests/test_hardening_channel_strip.cpp	array_size	send_l[2]	test
+djk/core/dsp/tests/test_seam.cpp	bound	kAnzahlSends == 4	test
+djk/core/signalbox/tests/controls_against_contract.py	member_list	'deck/1', 'deck/2'	test
+djk/core/signalbox/tests/controls_against_contract.py	member_list	'pad/1', 'pad/2'	test
+djk/core/signalbox/tests/controls_against_contract.py	member_list	FX_N = {'rueckkopplung': (1, 2)	test
+djk/core/signalbox/tests/controls_against_contract.py	member_list	rueckweg': (1, 2, 3, 4)	test
+djk/core/signalbox/tests/controls_against_contract.py	path_class	bus/[1-4]	test
+djk/core/signalbox/tests/controls_against_contract.py	path_class	bus/[1-4]	test
+djk/core/signalbox/tests/controls_against_contract.py	path_class	bus/[1-4]	test
+djk/core/signalbox/tests/controls_against_contract.py	path_class	deck/[12]	test
+djk/core/signalbox/tests/controls_against_contract.py	path_class	deck/[12]	test
+djk/core/signalbox/tests/controls_against_contract.py	path_class	pad/[12]	test
+djk/core/signalbox/tests/controls_against_contract.py	path_class	pad/[12]	test
+djk/core/signalbox/tests/test_controls.cpp	bound	platz <= 4	test
+djk/core/signalbox/tests/test_controls.cpp	member_list	"bus/1", "bus/2"	test
+djk/core/signalbox/tests/test_controls.cpp	member_list	"bus/1", "bus/2"	test
+djk/core/signalbox/tests/test_controls.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/signalbox/tests/test_controls.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/signalbox/tests/test_controls.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/signalbox/tests/test_controls.cpp	member_list	"fx/1", "fx/2"	test
+djk/core/signalbox/tests/test_controls.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/signalbox/tests/test_controls.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/signalbox/tests/test_controls.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/signalbox/tests/test_controls.cpp	offset	4 + RET_REGLER_RETURNS_ALT	test
+djk/core/signalbox/tests/test_controls.cpp	offset	SPUR_EQ_ZEILEN + 2	test
+djk/core/signalbox/tests/test_controls.cpp	offset	SPUR_EQ_ZEILEN + 3	test
+djk/core/tests/binding_probe/test_binding_probe.cpp	bound	PLAYERS == 4	test
+djk/core/tests/cost/cost_live.cpp	bound	decks_running != 4	test
+djk/core/tests/cost/cost_live.cpp	member_list	"bus/1", "bus/2"	test
+djk/core/tests/cost/cost_live.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/cost/cost_live.cpp	member_list	"ein/1", "ein/2"	test
+djk/core/tests/cost/cost_live.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/cost/cost_stretch.cpp	char_digit	[7] - '0'	test
+djk/core/tests/cost/cost_stretch.cpp	char_digit	[7] <= '8'	test
+djk/core/tests/cost/cost_stretch.cpp	char_digit	[7] >= '1'	test
+djk/core/tests/cost/cost25.cpp	member_list	"bus/1", "bus/2"	test
+djk/core/tests/cost/cost25.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/cost/cost25.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/cost/cost_ins.cpp	char_digit	[4] - '0'	test
+djk/core/tests/cost/cost_rec.cpp	bound	spur <= 3	test
+djk/core/tests/cost/cost_rec.cpp	bound	spur == 2	test
+djk/core/tests/cost/cost_rec.cpp	count_def	const int spur = 4	test
+djk/core/tests/deck/test_target_run.py	member_list	decks_laufend": [1, 2, 3, 4]	test
+djk/core/tests/deck/test_target_run.py	member_test	== "deck/1"	test
+djk/core/tests/deck/target_run.py	member_list	decks_laufend") == [1, 2, 3, 4]	test
+djk/core/tests/core35.h	array_size	erz_puf_l[8]	test
+djk/core/tests/core35.h	array_size	erz_puf_r[8]	test
+djk/core/tests/core35.h	array_size	erz_quelle[8]	test
+djk/core/tests/target/kosten25_sender.py	member_list	"bus/1", "bus/2"	test
+djk/core/tests/target/kosten25_sender.py	member_list	"deck/1", "deck/2"	test
+djk/core/tests/target/kosten25_sender.py	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_arr_auto_group.cpp	bound	spur[0].n_auto == 2	test
+djk/core/tests/test_arr_auto_chain.cpp	offset	ARR_SPUREN + 3	test
+djk/core/tests/test_arr_auto_loader.cpp	bound	spur[0].auto_lanes[0].n == 2	test
+djk/core/tests/test_arr_auto_loader.cpp	bound	spur[0].clips[0].hk_n == 3	test
+djk/core/tests/test_arr_auto_loader.cpp	bound	spur[0].clips[0].hk_n == 3	test
+djk/core/tests/test_arr_auto_loader.cpp	bound	spur[0].n_auto == 14	test
+djk/core/tests/test_arr_auto_loader.cpp	bound	spur[0].n_auto == 14	test
+djk/core/tests/test_arr_auto_loader.cpp	bound	spur[0].n_auto == 2	test
+djk/core/tests/test_arr_auto_loader.cpp	bound	spur[0].n_auto == 6	test
+djk/core/tests/test_arr_auto_loader.cpp	bound	spur[0].n_auto == 6	test
+djk/core/tests/test_arr_auto_loader.cpp	bound	spur[0].n_auto == 8	test
+djk/core/tests/test_arr_auto_loader.cpp	bound	spur[0].n_auto == 8	test
+djk/core/tests/test_arr_auto_loader.cpp	bound	spur[0].n_clips == 2	test
+djk/core/tests/test_arr_auto_loader.cpp	bound	spur[1].clips[0].hk_n == 2	test
+djk/core/tests/test_arr_auto_loader_send.cpp	bound	ARR_AUTO_SEND == 5	test
+djk/core/tests/test_arr_auto_loader_send.cpp	bound	spur[0].n_auto == 9	test
+djk/core/tests/test_arr_auto_loader_send.cpp	bound	spur[0].n_auto == 9	test
+djk/core/tests/test_arr_auto_lane.cpp	bound	mute_paare > 10	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_bk_loader.cpp	array_size	spur[3]	test
+djk/core/tests/test_arr_bk_controls.cpp	array_size	spur[6]	test
+djk/core/tests/test_arr_bk_controls.cpp	bound	spur == 8	test
+djk/core/tests/test_arr_bk_controls.cpp	bound	spur == 8	test
+djk/core/tests/test_arr_dj_channel.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_arr_dj_channel.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_arr_freeze_file.cpp	char_digit	[0] == '1'	test
+djk/core/tests/test_arr_host_stufe.cpp	array_size	send[2]	test
+djk/core/tests/test_arr_host_stufe.cpp	array_size	send[2]	test
+djk/core/tests/test_arr_host_stufe.cpp	array_size	send[3]	test
+djk/core/tests/test_arr_host_stufe.cpp	array_size	send[3]	test
+djk/core/tests/test_arr_host_stufe.cpp	array_size	send[4]	test
+djk/core/tests/test_arr_inserts.cpp	array_size	KOMP_PLATZ[12]	test
+djk/core/tests/test_arr_inserts.cpp	path_class	PLATZ[12]	test
+djk/core/tests/test_arr_kit_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_kit_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_kit_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_kit_loader.cpp	array_size	spur[4]	test
+djk/core/tests/test_arr_kit_loader.cpp	array_size	spur[4]	test
+djk/core/tests/test_arr_kit_loader.cpp	array_size	spur[5]	test
+djk/core/tests/test_arr_kit_loader.cpp	array_size	spur[5]	test
+djk/core/tests/test_arr_live_invariants.cpp	array_size	spur[8]	test
+djk/core/tests/test_arr_live_invariants.cpp	bound	spur[1].nr == 2	test
+djk/core/tests/test_arr_live_invariants.cpp	bound	spur[8].nr == 9	test
+djk/core/tests/test_arr_midi_load.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_load.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_load.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_load.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_load.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_load.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_load.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_load.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_load.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_load.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_load.cpp	array_size	spur[3]	test
+djk/core/tests/test_arr_midi_load.cpp	array_size	spur[3]	test
+djk/core/tests/test_arr_midi_stufe.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_stufe.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_stufe.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_stufe.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_stufe.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_midi_stufe.cpp	bound	spur == 2	test
+djk/core/tests/test_arr_midi_stufe.cpp	bound	spur == 3	test
+djk/core/tests/test_arr_mixer.cpp	char_digit	[5] - '1'	test
+djk/core/tests/test_arr_mixer.cpp	path_class	ein[256]	test
+djk/core/tests/test_arr_mlauncher_kit.cpp	bound	spur < 4	test
+djk/core/tests/test_arr_mlauncher_kit.cpp	bound	spur < 4	test
+djk/core/tests/test_arr_mlauncher_kit.cpp	bound	spur < 4	test
+djk/core/tests/test_arr_mod_folger.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_mod_folger.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_mod_targets.cpp	bound	deck == 3	test
+djk/core/tests/test_arr_mzellen_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_mzellen_loader.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_rack_path.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_rack_path.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_rack_path.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_rack_path.cpp	offset	3 + spur	test
+djk/core/tests/test_arr_rack_path.cpp	offset	3 + spur	test
+djk/core/tests/test_arr_rack_send_track.cpp	count_def	static constexpr int STROM = 5	test
+djk/core/tests/test_arr_rack_playback.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_rack_playback.cpp	bound	spur[0].n_glieder == 4	test
+djk/core/tests/test_arr_rack_playback.cpp	bound	spur[r].n_glieder == 4	test
+djk/core/tests/test_arr_rack_playback.cpp	offset	ARR_SPUREN + 2	test
+djk/core/tests/test_arr_rb_sink_auto.cpp	bound	spur == 10	test
+djk/core/tests/test_arr_returns_acht.cpp	bound	ARR_RETURNS == 8	test
+djk/core/tests/test_arr_key.cpp	array_size	spur_ordnung[2]	test
+djk/core/tests/test_arr_key.cpp	bound	spur_ordnung[2] == 2	test
+djk/core/tests/test_arr_key.cpp	bound	spur_ordnung[i] == 4	test
+djk/core/tests/test_arr_key.cpp	member_list	returns = {1, 2}	test
+djk/core/tests/test_arr_track_path.cpp	array_size	BK_SPUR[2]	test
+djk/core/tests/test_arr_track_path.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_track_path.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_track_path.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_track_path.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_track_path.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_track_path.cpp	offset	3 + spur	test
+djk/core/tests/test_arr_track_eq_field.cpp	bound	ARR_F_SEND4 == 13	test
+djk/core/tests/test_arr_track_eq_field.cpp	offset	ARR_F_FX0 + 2	test
+djk/core/tests/test_arr_stream_fx.cpp	count_def	static constexpr int STROM = 5	test
+djk/core/tests/test_arr_stream_sink.cpp	array_size	erz_quelle[4]	test
+djk/core/tests/test_arr_stream_sink.cpp	bound	strom == 5	test
+djk/core/tests/test_arr_swap_path.cpp	offset	3 + spur	test
+djk/core/tests/test_arr_warp_loader.cpp	bound	loop == 2	test
+djk/core/tests/test_arr_warp_null.cpp	member_list	spur : {1, 2, 3}	test
+djk/core/tests/test_arr_warp_null.cpp	member_list	spur : {1, 2}	test
+djk/core/tests/test_arr_warp_null.cpp	member_list	spur : {1, 2}	test
+djk/core/tests/test_arr_playback.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_playback.cpp	array_size	spur[2]	test
+djk/core/tests/test_arr_playback.cpp	array_size	spur[4]	test
+djk/core/tests/test_arr_playback.cpp	array_size	spur[4]	test
+djk/core/tests/test_arr_playback.cpp	array_size	spur[4]	test
+djk/core/tests/test_arr_playback.cpp	array_size	spur[7]	test
+djk/core/tests/test_arr_playback.cpp	bound	spur[0].ausgang == 2	test
+djk/core/tests/test_arr_playback.cpp	bound	spur[0].ausgang == 2	test
+djk/core/tests/test_arr_playback.cpp	bound	spur[0].clips[0].warp->n == 2	test
+djk/core/tests/test_arr_playback.cpp	bound	spur[0].n_clips == 2	test
+djk/core/tests/test_arr_playback.cpp	bound	spur[1].n_noten == 2	test
+djk/core/tests/test_arr_playback.cpp	bound	spur[31].ausgang == 8	test
+djk/core/tests/test_arr_playback.cpp	bound	spur[4].slot == 2	test
+djk/core/tests/test_arr_playback.cpp	path_class	spur[127]	test
+djk/core/tests/test_arr_playback.cpp	path_class	spur[127]	test
+djk/core/tests/test_arr_playback.cpp	path_class	spur[127]	test
+djk/core/tests/test_arr_playback.cpp	path_class	spur[31]	test
+djk/core/tests/test_recording_thread.cpp	bound	spur == 4	test
+djk/core/tests/test_recording_ring.cpp	bound	eingang == 11	test
+djk/core/tests/test_recording_ring.cpp	bound	spur == 3	test
+djk/core/tests/test_closing_mixer.cpp	array_size	fx_l_[2]	test
+djk/core/tests/test_closing_mixer.cpp	array_size	fx_r_[2]	test
+djk/core/tests/test_closing_mixer.cpp	bound	DUCK_STROEME[0] == 2	test
+djk/core/tests/test_closing_mixer.cpp	bound	DUCK_STROEME[1] == 3	test
+djk/core/tests/test_closing_mixer.cpp	bound	MIX_SEND_OF_STREAM_SEND[0] == 2	test
+djk/core/tests/test_closing_values.cpp	bound	ARR_FX_POOL == 16	test
+djk/core/tests/test_closing_values.cpp	bound	ARR_FX_STROM_SLOTS == 8	test
+djk/core/tests/test_closing_values.cpp	bound	ARR_RACK_SENDS == 2	test
+djk/core/tests/test_closing_values.cpp	bound	CDJ_Z_DECKS == 4	test
+djk/core/tests/test_closing_values.cpp	bound	ERZ_MIDI_PORTS == 6	test
+djk/core/tests/test_closing_values.cpp	bound	ERZ_SENDS == 2	test
+djk/core/tests/test_closing_values.cpp	bound	ERZ_STROEME == 16	test
+djk/core/tests/test_closing_values.cpp	bound	PAD_STROM_MAX == 16	test
+djk/core/tests/test_deck_planned.cpp	char_digit	[0] == '1'	test
+djk/core/tests/test_deck_planned.cpp	char_digit	[0] == '2'	test
+djk/core/tests/test_deck_keylock.cpp	offset	DECK_KEYLOCK_EINSCHWING + 2	test
+djk/core/tests/test_defaults_digest.cpp	member_list	"bus/1", "bus/2"	test
+djk/core/tests/test_defaults_digest.cpp	member_list	"bus/1", "bus/2"	test
+djk/core/tests/test_defaults_digest.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_defaults_digest.cpp	member_list	"ein/1", "ein/2"	test
+djk/core/tests/test_defaults_digest.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_defaults_digest.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_dj_places_null.cpp	array_size	PLACE[4]	test
+djk/core/tests/test_dj_places_null.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_dj_places_null.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_dj_places_null.cpp	offset	2 + pad	test
+djk/core/tests/test_dj_places_null.cpp	offset	2 + pad	test
+djk/core/tests/test_generator.cpp	offset	ERZ_AUSKLANG + 2	test
+djk/core/tests/test_generator.cpp	offset	ERZ_AUSKLANG + 2	test
+djk/core/tests/test_generator_rack.cpp	offset	ERZ_FENSTER_EV - 4	test
+djk/core/tests/test_generator_rack.cpp	offset	ERZ_STIMMEN + 3	test
+djk/core/tests/test_generator_rack.cpp	offset	ERZ_STIMMEN + 3	test
+djk/core/tests/test_generator_rack.cpp	offset	ERZ_STIMMEN + 4	test
+djk/core/tests/test_generator_rack_sends.cpp	array_size	bus_l[2]	test
+djk/core/tests/test_generator_rack_sends.cpp	array_size	send_l[2]	test
+djk/core/tests/test_generator_rack_sends.cpp	array_size	send_r[2]	test
+djk/core/tests/test_reverb_pool.cpp	array_size	konto_spur[3]	test
+djk/core/tests/test_core_arr_alloc.cpp	array_size	erz_quelle[4]	test
+djk/core/tests/test_core_arr_freeze_alloc.cpp	bound	rueck == 8	test
+djk/core/tests/test_core_arr_host.cpp	array_size	rueck_l[4]	test
+djk/core/tests/test_core_arr_host.cpp	array_size	rueck_r[4]	test
+djk/core/tests/test_core_container.cpp	bound	deck == 3	test
+djk/core/tests/test_core_container.cpp	bound	loops < 2	test
+djk/core/tests/test_core_container.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_core_container.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_core_container_alloc.cpp	array_size	erz_quelle[4]	test
+djk/core/tests/test_core_deck.cpp	bound	deck == 2	test
+djk/core/tests/test_core_deck_restart.cpp	array_size	decks[2]	test
+djk/core/tests/test_core_deck_restart.cpp	bound	decks[0].status == 2	test
+djk/core/tests/test_core_deck_restart.cpp	bound	n_decks == 4	test
+djk/core/tests/test_core_deck_roll_hand.cpp	bound	im_loop->status == 3	test
+djk/core/tests/test_core_three_streams.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_core_three_streams.cpp	member_list	"strom/1", "strom/2"	test
+djk/core/tests/test_core_in.cpp	bound	ein_midi_sample == 10	test
+djk/core/tests/test_core_envelope_slots.cpp	array_size	erz_quelle[2]	test
+djk/core/tests/test_core_envelope_slots.cpp	array_size	erz_quelle[4]	test
+djk/core/tests/test_core_envelope_slots.cpp	array_size	erz_quelle[5]	test
+djk/core/tests/test_core_envelope_slots.cpp	array_size	erz_quelle[6]	test
+djk/core/tests/test_core_generator.cpp	bound	erz_zahl[2] == 2	test
+djk/core/tests/test_core_fx.cpp	bound	deck == 3	test
+djk/core/tests/test_core_hand_free.cpp	char_digit	[5] == '2'	test
+djk/core/tests/test_core_hulls.cpp	array_size	erz_quelle[4]	test
+djk/core/tests/test_core_hulls.cpp	array_size	erz_quelle[5]	test
+djk/core/tests/test_core_hulls.cpp	array_size	erz_quelle[6]	test
+djk/core/tests/test_core_hulls.cpp	array_size	strom_l[8]	test
+djk/core/tests/test_core_hulls.cpp	array_size	strom_l[9]	test
+djk/core/tests/test_core_i3.cpp	bound	deck <= 2	test
+djk/core/tests/test_core_i3.cpp	offset	deck - 2	test
+djk/core/tests/test_core_keylock_bungee.cpp	offset	DECK_KEYLOCK_EINSCHWING + 2	test
+djk/core/tests/test_core_keylock_threads.cpp	bound	deck1_unterlauf == 2	test
+djk/core/tests/test_core_learn.cpp	bound	deck == 2	test
+djk/core/tests/test_core_learn.cpp	bound	deck == 8	test
+djk/core/tests/test_core_loop_drift.cpp	offset	s_loop + 4	test
+djk/core/tests/test_core_capture.cpp	offset	MITSCHNITT_CONTAINER1 + 2	test
+djk/core/tests/test_core_capture.cpp	offset	MITSCHNITT_CONTAINER1 + 2	test
+djk/core/tests/test_core_capture.cpp	offset	MITSCHNITT_CONTAINER1 + 2	test
+djk/core/tests/test_core_capture.cpp	offset	MITSCHNITT_CONTAINER1 + 2	test
+djk/core/tests/test_core_mixer.cpp	bound	deck == 2	test
+djk/core/tests/test_core_note_ereignis.cpp	bound	deck == 2	test
+djk/core/tests/test_core_pad_map.cpp	array_size	pad[2]	test
+djk/core/tests/test_core_pad_map.cpp	array_size	pad[2]	test
+djk/core/tests/test_core_pad_map.cpp	array_size	pad[2]	test
+djk/core/tests/test_core_pad_map.cpp	array_size	pad[2]	test
+djk/core/tests/test_core_pad_map.cpp	array_size	pad[5]	test
+djk/core/tests/test_core_pad_map.cpp	array_size	pad[5]	test
+djk/core/tests/test_core_pad_map.cpp	array_size	pad[5]	test
+djk/core/tests/test_core_pad_map.cpp	bound	pad[0].fassung == 10	test
+djk/core/tests/test_core_pad_map.cpp	bound	pad[2].alt == 2	test
+djk/core/tests/test_core_level.cpp	member_list	"erz/1", "erz/2"	test
+djk/core/tests/test_core_level_stream.cpp	array_size	strom_l[4]	test
+djk/core/tests/test_core_level_stream.cpp	array_size	strom_r[4]	test
+djk/core/tests/test_core_level_stream.cpp	member_test	== "strom/5"	test
+djk/core/tests/test_core_sources.cpp	array_size	player_s[4]	test
+djk/core/tests/test_core_sources.cpp	array_size	rueck_l[7]	test
+djk/core/tests/test_core_sources.cpp	array_size	strom_s[3]	test
+djk/core/tests/test_core_sources.cpp	array_size	strom_s[4]	test
+djk/core/tests/test_core_sources.cpp	array_size	strom_s[7]	test
+djk/core/tests/test_core_rack_send.cpp	array_size	bus[2]	test
+djk/core/tests/test_core_rec.cpp	array_size	erz_quelle[5]	test
+djk/core/tests/test_core_rec.cpp	array_size	spuren[3]	test
+djk/core/tests/test_core_rec.cpp	array_size	spuren[4]	test
+djk/core/tests/test_core_rec.cpp	bound	eingang == 11	test
+djk/core/tests/test_core_rec.cpp	bound	spur != 11	test
+djk/core/tests/test_core_rec.cpp	bound	spur != 13	test
+djk/core/tests/test_core_rec.cpp	bound	spur != 3	test
+djk/core/tests/test_core_rec.cpp	bound	spur != 3	test
+djk/core/tests/test_core_rec.cpp	bound	spur < 4	test
+djk/core/tests/test_core_rec.cpp	bound	spur < 8	test
+djk/core/tests/test_core_rec.cpp	bound	spur == 3	test
+djk/core/tests/test_core_rec.cpp	bound	spur == 3	test
+djk/core/tests/test_core_rec.cpp	bound	spur > 10	test
+djk/core/tests/test_core_rec.cpp	bound	spur > 7	test
+djk/core/tests/test_core_rec_alloc.cpp	array_size	spuren[8]	test
+djk/core/tests/test_core_rec_container.cpp	array_size	spuren[4]	test
+djk/core/tests/test_core_rec_container.cpp	bound	spur < 4	test
+djk/core/tests/test_core_rec_container.cpp	bound	spur > 7	test
+djk/core/tests/test_core_rueck_erz4.cpp	array_size	strom_l[3]	test
+djk/core/tests/test_core_rueck_erz4.cpp	array_size	strom_r[3]	test
+djk/core/tests/test_core_schuss.cpp	bound	deck == 2	test
+djk/core/tests/test_core_stages_order.cpp	array_size	erz_quelle[4]	test
+djk/core/tests/test_midi_stufe.cpp	bound	spur == 3	test
+djk/core/tests/test_midi_stufe.cpp	bound	spur == 5	test
+djk/core/tests/test_mixer.cpp	offset	SPUR_FILTER_N + 3	test
+djk/core/tests/test_mixer.cpp	offset	SPUR_REGLER_SPUREN_ALT + 3	test
+djk/core/tests/test_mixer.cpp	offset	SPUR_REGLER_SPUREN_ALT + 4	test
+djk/core/tests/test_mixer_duck.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_mixer_fx3.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_mixer_fx3.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_mixer_fx3.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_mixer_reverb.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_mixer_channel_limiter.cpp	bound	bus < 4	test
+djk/core/tests/test_mixer_channel_limiter.cpp	bound	bus <= 4	test
+djk/core/tests/test_mixer_channel_limiter.cpp	bound	bus <= 4	test
+djk/core/tests/test_mixer_channel_limiter.cpp	bound	bus <= 4	test
+djk/core/tests/test_mixer_channel_limiter.cpp	bound	send < 2	test
+djk/core/tests/test_mixer_channel_limiter.cpp	member_list	bus : {1, 2, 3, 4}	test
+djk/core/tests/test_mixer_channel_limiter.cpp	member_list	bus : {1, 2, 3, 4}	test
+djk/core/tests/test_mixer_channel_limiter.cpp	member_list	bus : {1, 2, 3, 4}	test
+djk/core/tests/test_mixer_latency_account.cpp	offset	BUS1 + 3	test
+djk/core/tests/test_mixer_net_digest.cpp	array_size	bus_fader[4]	test
+djk/core/tests/test_mixer_net_digest.cpp	array_size	bus_side[4]	test
+djk/core/tests/test_mixer_net_digest.cpp	array_size	fx_peak[3]	test
+djk/core/tests/test_mixer_net_digest.cpp	member_list	"bus/1", "bus/2"	test
+djk/core/tests/test_mixer_net_digest.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_mixer_net_digest.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_mixer_net_digest.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_mixer_net_digest.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_mixer_net_digest.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_mixer_net_digest.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_mixer_net_digest.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_mixer_net_digest.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_mixer_spectrum.cpp	bound	rahmen_erz2_tick == 2	test
+djk/core/tests/test_mixer_spectrum.cpp	member_test	== "bus/1"	test
+djk/core/tests/test_mixer_spectrum.cpp	member_test	== "deck/2"	test
+djk/core/tests/test_mixer_spectrum.cpp	member_test	== "deck/2"	test
+djk/core/tests/test_mixer_spectrum.cpp	member_test	== "deck/2"	test
+djk/core/tests/test_mixer_spectrum.cpp	member_test	== "deck/2"	test
+djk/core/tests/test_mixer_spectrum.cpp	member_test	== "deck/2"	test
+djk/core/tests/test_mixer_spectrum.cpp	member_test	== "deck/2"	test
+djk/core/tests/test_mixer_spectrum.cpp	member_test	== "pad/1"	test
+djk/core/tests/test_mixer_spectrum.cpp	member_test	== "pad/1"	test
+djk/core/tests/test_mixer_spectrum.cpp	member_test	== "pad/1"	test
+djk/core/tests/test_mixer_spectrum.cpp	member_test	== "pad/2"	test
+djk/core/tests/test_seam25.cpp	path_class	ein[256]	test
+djk/core/tests/test_net_arr_freeze.cpp	bound	spur == 2	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 2	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 2	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 2	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 2	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 2	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 2	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 2	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 2	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 2	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 2	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 2	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 3	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 3	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 3	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 4	test
+djk/core/tests/test_net_deck.cpp	bound	deck == 4	test
+djk/core/tests/test_net_erz.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_net_erz.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_net_erz.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_net_erz.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_net_live_einspielen.cpp	bound	deck == 3	test
+djk/core/tests/test_net_live_einspielen.cpp	bound	deck == 8	test
+djk/core/tests/test_net_midi_state.cpp	bound	deck == 2	test
+djk/core/tests/test_net_midi_state.cpp	bound	deck == 2	test
+djk/core/tests/test_net_midi_state.cpp	bound	deck == 2	test
+djk/core/tests/test_net_capture.cpp	offset	MITSCHNITT_CONTAINER1 + 2	test
+djk/core/tests/test_net_capture.cpp	offset	MITSCHNITT_CONTAINER1 + 3	test
+djk/core/tests/test_net_rec_input.cpp	bound	deck == 11	test
+djk/core/tests/test_net_rec_input.cpp	bound	deck == 2	test
+djk/core/tests/test_net_rec_input.cpp	bound	eingang == 11	test
+djk/core/tests/test_net_rec_input.cpp	bound	eingang == 2	test
+djk/core/tests/test_net_rec_input.cpp	bound	spur == 3	test
+djk/core/tests/test_player_place_parsers.cpp	bound	deck == 2	test
+djk/core/tests/test_player_place_parsers.cpp	bound	deck == 3	test
+djk/core/tests/test_player_place_parsers.cpp	bound	deck == 4	test
+djk/core/tests/test_quellpuffer.cpp	array_size	strom_l[4]	test
+djk/core/tests/test_quellpuffer.cpp	array_size	strom_l[4]	test
+djk/core/tests/test_track_state.cpp	bound	spur_modus == 2	test
+djk/core/tests/test_track_state.cpp	bound	spur_modus == 2	test
+djk/core/tests/test_track_state.cpp	bound	spur_modus == 2	test
+djk/core/tests/test_track_state.cpp	bound	spur_modus == 2	test
+djk/core/tests/test_track_state.cpp	bound	spur_modus == 2	test
+djk/core/tests/test_track_state.cpp	bound	spur_modus == 2	test
+djk/core/tests/test_track_state.cpp	bound	spur_spaet == 10	test
+djk/core/tests/test_track_state.cpp	bound	spur_spaet == 5	test
+djk/core/tests/test_track_state.cpp	bound	spur_spaet == 5	test
+djk/core/tests/test_track_state.cpp	bound	spur_spaet == 5	test
+djk/core/tests/test_track_state.cpp	bound	spur_spaet == 5	test
+djk/core/tests/test_track_state.cpp	bound	spur_spaet == 5	test
+djk/core/tests/test_track_state.cpp	bound	spur_zurueck == 5	test
+djk/core/tests/test_warp_factory.cpp	array_size	plaetze[7]	test
+djk/core/tests/test_warp_factory.cpp	array_size	plaetze[7]	test
+djk/core/tests/test_state_v7_image.cpp	array_size	kExpectedDecks[4]	test
+djk/core/tests/test_state_v7_image.cpp	array_size	kExpectedDecks[4]	test
+djk/core/tests/test_state_v7_image.cpp	array_size	kPlaces[4]	test
+djk/core/tests/test_state_v7_image.cpp	bound	kExpectedDecks[d - 1].status == 2	test
+djk/core/tests/test_state_v7_image.cpp	member_list	"bus/1", "bus/2"	test
+djk/core/tests/test_state_v7_image.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_state_v7_image.cpp	member_list	"deck/1", "deck/2"	test
+djk/core/tests/test_state_v7_image.cpp	member_list	"pad/1", "pad/2"	test
+djk/core/tests/test_state_v7_image.cpp	member_list	"pad/1", "pad/2"	test

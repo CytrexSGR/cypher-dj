@@ -10,7 +10,7 @@ using cdj::ArrArt;
 
 static constexpr int64_t V = 537;
 static constexpr int LEAD = 640;   // = SZENEN_BLENDE_SAMPLES of the page server
-static const double VOLL = 0.5 * 0.70710677;
+static const double VOLL = 0.5;    // the clip value: the track strip at centre pan is 0 dB (balance law, ADR 053)
 
 // Blocks of 256 start at 99840 + 256 k; the bar (the one) is the block start 101888. The unmute step lies `vorlauf_samples` before it, at its own sample.
 static double pegel_an_der_eins(int vorlauf_samples, int nach) {
@@ -41,6 +41,7 @@ int main() {
     const double p = pegel_an_der_eins(LEAD, 0);
     std::printf("mit Vorlauf: Pegel auf der Eins %.4f\n", p);
     PRUEF(p >= 0.9);
+    PRUEF(p <= 1.001);   // not above full: a reference below the real full level would quietly lower the 90 % above
   }
   {   // 2: control, the old way: step ON the bar (block start): four samples after it the entering pattern is nearly silent
     const double p = pegel_an_der_eins(0, 4);

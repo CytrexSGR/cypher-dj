@@ -41,7 +41,7 @@ export type SchwarmLauf = {
   modell: SchwarmZustand; takte: Takte; fuehrer: number; ankerBeat: number; naechsteGrenze: number;
   verpasst: number; geschrieben: Record<number, string>; losgelassen: Record<number, 'fremd_geschrieben'>; pausiert: Record<number, 'auto_aus'>;
   verlauf: Schnappschuss[];
-  fuehrerRaster: boolean[] | null; zurueckZu: number | null; wiederholen: { strom: number; text: string }[] | null;
+  fuehrerRaster: boolean[] | null; zurueckZu: number | null; wiederholen: { strom: number; text: string; gelesen: string }[] | null;
   laeuftSchritt: boolean; timer: ReturnType<typeof setInterval> | null;
   /** just restored from the file: the first tick with a clock skips the boundaries that passed meanwhile (not persisted) */
   nachLaden?: boolean;
@@ -147,18 +147,23 @@ async function liesUmwelt(o: Oberflaeche, l: SchwarmLauf, grenze: number): Promi
 
 // ---------- the group write ----------
 
-type Schreibe = { ok: true; ab_beat: number; verpasst: { strom: number; text: string }[]; gelandet: number[] } | SchreibFehler;
+// `gelesen`: the stream's pattern when the step looked at it; a stream that got another one meanwhile (a PLAY) is not written (`ueberholt`)
+type Auftrag = { strom: number; text: string; gelesen: string };
+type Schreibe = { ok: true; ab_beat: number; verpasst: Auftrag[]; gelandet: number[]; ueberholt: number[] } | SchreibFehler;
 type SchreibFehler = { ok: false; code: number; j: Record<string, unknown> };
 // The page builds without strictNullChecks, where `if (w.ok) ... else` does not narrow the else branch: this guard does.
 const istFehler = (w: Schreibe): w is SchreibFehler => w.ok === false;
-async function schreibeGruppe(o: Oberflaeche, liste: { strom: number; text: string }[]): Promise<Schreibe> {
+async function schreibeGruppe(o: Oberflaeche, liste: Auftrag[]): Promise<Schreibe> {
   const fang: Fang = o.innenAntwort();
-  await o.qs.run('cypher', () => strudelGruppe.call(o, { muster: liste.map((x) => ({ strom: x.strom, text: x.text })) }, fang as unknown as http.ServerResponse));
+  await o.qs.run('cypher', () => strudelGruppe.call(o, { muster: liste.map((x) => ({ strom: x.strom, text: x.text })) }, fang as unknown as http.ServerResponse,
+    new Map(liste.map((x) => [x.strom, x.gelesen]))));
   const j = fang.j();
   if (fang.code !== 200) return { ok: false, code: fang.code, j };
   const stroeme = Array.isArray(j.stroeme) ? j.stroeme as Record<string, unknown>[] : [];
-  const verpasst = liste.filter((x) => stroeme.find((s) => s.strom === x.strom)?.verpasst !== undefined || !stroeme.some((s) => s.strom === x.strom));
-  return { ok: true, ab_beat: Number(j.ab_beat), verpasst, gelandet: liste.filter((x) => !verpasst.includes(x)).map((x) => x.strom) };
+  const stand = (strom: number): unknown => { const s = stroeme.find((x) => x.strom === strom); return s ? s.verpasst : 'keine_antwort'; };
+  const ueberholt = liste.filter((x) => stand(x.strom) === 'ueberschrieben').map((x) => x.strom);
+  const verpasst = liste.filter((x) => stand(x.strom) !== undefined && !ueberholt.includes(x.strom));
+  return { ok: true, ab_beat: Number(j.ab_beat), verpasst, gelandet: liste.filter((x) => stand(x.strom) === undefined).map((x) => x.strom), ueberholt };
 }
 
 // ---------- one generation ----------
@@ -173,10 +178,12 @@ async function schrittAusfuehren(o: Oberflaeche, l: SchwarmLauf): Promise<void> 
   if (umwelt) l.fuehrerRaster = umwelt.fuehrer;
   const fremd = umwelt ? umwelt.fremd : new Array<number>(16).fill(0);
   // AUTO per owned stream: off pauses its voices, on again resumes; a foreign write lets the stream go
+  const gelesen: Record<number, string> = {};
   for (const s of eigene(l)) {
     if (l.losgelassen[s]) continue;
     const ordner = o.musterOrdner(s);
     const stand = leseMusterStand(ordner);
+    gelesen[s] = stand.text;
     if (stand.autonom === false) l.pausiert[s] = 'auto_aus'; else delete l.pausiert[s];
     if (l.geschrieben[s] !== undefined && stand.text.trim() !== l.geschrieben[s].trim()) l.losgelassen[s] = 'fremd_geschrieben';
   }
@@ -197,11 +204,11 @@ async function schrittAusfuehren(o: Oberflaeche, l: SchwarmLauf): Promise<void> 
     l.modell = schritt(l.modell, u);
   }
   // render the streams that are neither paused nor let go; write the ones whose text changed
-  const noetig: { strom: number; text: string }[] = [];
+  const noetig: Auftrag[] = [];
   for (const s of frei) {
     if (l.pausiert[s]) continue;
     const text = renderStrom(l.modell, s, fuehrer);
-    if (l.geschrieben[s] === undefined || l.geschrieben[s].trim() !== text.trim()) noetig.push({ strom: s, text });
+    if (l.geschrieben[s] === undefined || l.geschrieben[s].trim() !== text.trim()) noetig.push({ strom: s, text, gelesen: gelesen[s] });
   }
   let abBeat: number | null = null;
   if (noetig.length > 0) {
@@ -209,7 +216,8 @@ async function schrittAusfuehren(o: Oberflaeche, l: SchwarmLauf): Promise<void> 
     if (o.schwarm !== l) return;
     if (w.ok) {
       abBeat = w.ab_beat;
-      for (const x of noetig) if (w.gelandet.includes(x.strom)) l.geschrieben[x.strom] = x.text;
+      // an overtaken stream counts as written: the next step finds the other pattern there and lets the stream go
+      for (const x of noetig) if (w.gelandet.includes(x.strom) || w.ueberholt.includes(x.strom)) l.geschrieben[x.strom] = x.text;
       if (w.verpasst.length > 0) { l.verpasst += w.verpasst.length; l.wiederholen = w.verpasst; }
       else if (abBeat > grenze) l.verpasst += 1;   // landed, but a bar late
     } else if (istFehler(w)) {
@@ -234,7 +242,7 @@ async function wiederholeVerpasstes(o: Oberflaeche, l: SchwarmLauf): Promise<voi
   if (liste.length === 0) return;
   const w = await schreibeGruppe(o, liste);
   if (o.schwarm !== l) return;
-  if (w.ok) for (const x of liste) if (w.gelandet.includes(x.strom)) l.geschrieben[x.strom] = x.text;
+  if (w.ok) for (const x of liste) if (w.gelandet.includes(x.strom) || w.ueberholt.includes(x.strom)) l.geschrieben[x.strom] = x.text;
   o.opt.log?.({ typ: 'schwarm_wiederholt', streams: liste.map((x) => x.strom), ok: w.ok });
   o.schwarmSichern();
 }
@@ -345,11 +353,11 @@ async function start(o: Oberflaeche, d: Record<string, unknown>, a: http.ServerR
     const umwelt = await liesUmwelt(o, lauf, Math.floor(o.abVon('takt') / o.proTakt()) * o.proTakt()).catch(() => null);
     if (umwelt) lauf.fuehrerRaster = umwelt.fuehrer;
     // generation 1 is the home patterns (the model has taken no step yet)
-    const noetig = stroeme.map((s) => ({ strom: s, text: renderStrom(modell, s, lauf.fuehrerRaster) }));
+    const noetig = stroeme.map((s) => ({ strom: s, text: renderStrom(modell, s, lauf.fuehrerRaster), gelesen: leseMusterStand(o.musterOrdner(s)).text }));
     const w = await schreibeGruppe(o, noetig);
     if (o.schwarm !== lauf) return refuse(o, a, 409, 'kein_schwarm', 'the swarm was stopped while it started');
     if (istFehler(w)) { frei(); return o.json(a, w.code, w.j); }
-    for (const x of noetig) if (w.gelandet.includes(x.strom)) lauf.geschrieben[x.strom] = x.text;
+    for (const x of noetig) if (w.gelandet.includes(x.strom) || w.ueberholt.includes(x.strom)) lauf.geschrieben[x.strom] = x.text;
     if (w.verpasst.length > 0) { lauf.verpasst += w.verpasst.length; lauf.wiederholen = w.verpasst; }
     lauf.ankerBeat = w.ab_beat;
     lauf.naechsteGrenze = w.ab_beat + lauf.takte * o.proTakt();

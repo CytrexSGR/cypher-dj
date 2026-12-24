@@ -116,17 +116,26 @@ set(HALL_FFI_LIB ${HALL_FFI_TARGET_DIR}/release/libhall_ffi.a)
 # D1 K2a: dazu die RB-338 (rb_dsp, cypher_rb_* in reverb_ffi/src/rb.rs); ohne rb_dsp hier baute eine Änderung dort nicht neu.
 # Baukasten S3a: dazu baukasten_dsp mit saett_dsp und eq_dsp (cypher_bk_* in reverb_ffi/src/baukasten.rs).
 # Labor: baukasten_dsp carries the labor block, so labor_dsp belongs to the sources of the library too.
-file(GLOB HALL_FFI_QUELLEN CONFIGURE_DEPENDS ${HALL_FFI_DIR}/reverb_ffi/src/*.rs ${HALL_FFI_DIR}/reverb_dsp/src/*.rs
-     ${HALL_FFI_DIR}/comp_dsp/src/*.rs ${HALL_FFI_DIR}/rb_dsp/src/*.rs ${HALL_FFI_DIR}/reverb_ffi/Cargo.toml
-     ${HALL_FFI_DIR}/modular_dsp/src/*.rs ${HALL_FFI_DIR}/sat_dsp/src/*.rs ${HALL_FFI_DIR}/eq_dsp/src/*.rs
-     ${HALL_FFI_DIR}/reverb_dsp/Cargo.toml ${HALL_FFI_DIR}/comp_dsp/Cargo.toml ${HALL_FFI_DIR}/rb_dsp/Cargo.toml
-     ${HALL_FFI_DIR}/modular_dsp/Cargo.toml ${HALL_FFI_DIR}/sat_dsp/Cargo.toml ${HALL_FFI_DIR}/eq_dsp/Cargo.toml
-     ${HALL_FFI_DIR}/labor_dsp/src/*.rs ${HALL_FFI_DIR}/labor_dsp/Cargo.toml
-     ${HALL_FFI_DIR}/remix_dsp/src/*.rs ${HALL_FFI_DIR}/remix_dsp/Cargo.toml)
+# Every .rs below src/ of the nine crates (nested folders too) and every manifest is an input of the cargo rule; test_reverb_ffi_sources.py checks it.
+file(GLOB_RECURSE HALL_FFI_QUELLEN CONFIGURE_DEPENDS
+     ${HALL_FFI_DIR}/reverb_ffi/src/*.rs ${HALL_FFI_DIR}/reverb_dsp/src/*.rs ${HALL_FFI_DIR}/comp_dsp/src/*.rs
+     ${HALL_FFI_DIR}/rb_dsp/src/*.rs ${HALL_FFI_DIR}/modular_dsp/src/*.rs ${HALL_FFI_DIR}/sat_dsp/src/*.rs
+     ${HALL_FFI_DIR}/eq_dsp/src/*.rs ${HALL_FFI_DIR}/labor_dsp/src/*.rs ${HALL_FFI_DIR}/remix_dsp/src/*.rs)
+file(GLOB HALL_FFI_MANIFESTS CONFIGURE_DEPENDS ${HALL_FFI_DIR}/Cargo.toml ${HALL_FFI_DIR}/Cargo.lock
+     ${HALL_FFI_DIR}/reverb_ffi/Cargo.toml ${HALL_FFI_DIR}/reverb_dsp/Cargo.toml ${HALL_FFI_DIR}/comp_dsp/Cargo.toml
+     ${HALL_FFI_DIR}/rb_dsp/Cargo.toml ${HALL_FFI_DIR}/modular_dsp/Cargo.toml ${HALL_FFI_DIR}/sat_dsp/Cargo.toml
+     ${HALL_FFI_DIR}/eq_dsp/Cargo.toml ${HALL_FFI_DIR}/labor_dsp/Cargo.toml ${HALL_FFI_DIR}/remix_dsp/Cargo.toml)
+list(APPEND HALL_FFI_QUELLEN ${HALL_FFI_MANIFESTS})
 # touch danach: cargo schreibt die .a nicht neu, wenn sich nur die mtime einer Quelle ändert (gemessen 2026-10-15 an
 # rb_dsp/Cargo.toml); ohne touch liefe die Regel dann bei jedem Bau erneut.
+# Between checkouts the library is shared by djk/tools/cargo_cache.py (key: the content of every input; anything it cannot vouch for runs cargo).
+set(HALL_FFI_CARGO ${CARGO})
+find_program(CDJ_PYTHON3 python3)
+if(CDJ_PYTHON3 AND EXISTS ${DJK}/tools/cargo_cache.py)
+  set(HALL_FFI_CARGO ${CDJ_PYTHON3} ${DJK}/tools/cargo_cache.py ${CARGO})
+endif()
 add_custom_command(OUTPUT ${HALL_FFI_LIB}
-  COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${HALL_FFI_TARGET_DIR} ${CARGO} build --release --quiet -p hall_ffi --manifest-path ${HALL_FFI_DIR}/Cargo.toml
+  COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${HALL_FFI_TARGET_DIR} ${HALL_FFI_CARGO} build --release --quiet -p hall_ffi --manifest-path ${HALL_FFI_DIR}/Cargo.toml
   COMMAND ${CMAKE_COMMAND} -E touch ${HALL_FFI_LIB}
   DEPENDS ${HALL_FFI_QUELLEN} COMMENT "cargo: hall_ffi" VERBATIM)
 add_custom_target(cypherdj_hall_ffi_bau DEPENDS ${HALL_FFI_LIB})
@@ -179,6 +188,7 @@ file(GLOB KERN_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_*.
 list(REMOVE_ITEM KERN_TESTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_mixer.cpp)
 # Baukasten S3b Task 2: die Attrappe definiert cypher_bk_* selbst und darf hall_ffi nicht linken (eigenes Ziel weiter unten).
 list(REMOVE_ITEM KERN_TESTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_generator_bk_factory_mock.cpp)
+list(REMOVE_ITEM KERN_TESTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_generator_graph_load.cpp)   # same: stub graphs with a cost on a virtual clock
 if(NOT CYPHERDJ_BUNGEE)
   list(FILTER KERN_TESTS EXCLUDE REGEX "test_([a-z_]*bungee|warp_factory)")  # Tests der Bungee-Maschine und des Warp-Werks bauen nur mit CYPHERDJ_BUNGEE
 endif()
@@ -262,6 +272,7 @@ set(ARR_QUELLEN src/arrangement.cpp src/arr_voices.cpp src/arr_output.cpp src/ar
     src/arr_mischen_track.cpp src/arr_mischen_groups.cpp src/arr_mischen_returns.cpp # Z-plan W2-K2: the phases of mischen() (moved out of arr_output.cpp)
     src/arr_freeze.cpp  # Paket K3: Freeze
     src/arr_tap.cpp # 1.10 slice 7: the real-time tap of any strip
+    src/arr_scope.cpp   # live tap: the arrangement's end of the scope ring (scope_tap.h)
     src/arr_export_run.cpp # plan 1.11 T12: the real-time export run of the production master (the writer thread is arr_export_writer.cpp, in the library only)
     src/arr_auto.cpp    # Automation Slice 1: fader lane per sample, blend (ADR 032)
     src/arr_mod.cpp     # strand 6: project modulators (LFO offsets on fader, pan, device knobs)
@@ -293,7 +304,11 @@ foreach(t test_graph_factory)
   endif()
 endforeach()
 function(test_bk_attrappe name schalter)
-  kern_mut_exe(${name} QUELLEN tests/test_generator_bk_factory_mock.cpp src/generator.cpp src/generator_cc.cpp src/generator_kit.cpp src/kit.cpp src/clock.cpp src/graph_factory.cpp
+  set(test_source tests/test_generator_bk_factory_mock.cpp)
+  if(ARGC GREATER 2)
+    set(test_source ${ARGV2})
+  endif()
+  kern_mut_exe(${name} QUELLEN ${test_source} src/generator.cpp src/generator_cc.cpp src/generator_kit.cpp src/kit.cpp src/clock.cpp src/graph_factory.cpp
                SCHALTER ${schalter}
                INCLUDES include tests ${DJK}/contract   # nur Köpfe (mixer.h), nichts gelinkt
                  $<TARGET_PROPERTY:cypherdj::dsp,INTERFACE_INCLUDE_DIRECTORIES> $<TARGET_PROPERTY:cypherdj_dsp_messer,INTERFACE_INCLUDE_DIRECTORIES>
@@ -312,6 +327,7 @@ function(test_bk_attrappe name schalter)
   endif()
 endfunction()
 test_bk_attrappe(test_generator_bk_factory_mock "")
+test_bk_attrappe(test_generator_graph_load "" tests/test_generator_graph_load.cpp)   # virtual time: independent of the machine's load
 
 # Scheibe 18, Messgerät der Abschuss-Serien (tests/restart/): JACK-Aufnehmer mit vier Kanälen am Ziel. Liegt in einem
 # Unterordner, den das Einsammeln der Tests oben nicht erfasst.
@@ -334,6 +350,12 @@ endif()
 if(TARGET test_render_production_bit_exact)
   target_compile_definitions(test_render_production_bit_exact PRIVATE CYPHERDJ_RUSTC_VERSION="${GOLDEN_RUSTC_VERSION}")
 endif()
+# One-source net (spec 2026-12-20-one-source, "The net comes first"): the mixer and defaults digests carry the toolchain guard of the console oracle.
+foreach(t test_mixer_net_digest test_defaults_digest)
+  if(TARGET ${t})
+    target_compile_definitions(${t} PRIVATE CYPHERDJ_RUSTC_VERSION="${GOLDEN_RUSTC_VERSION}")
+  endif()
+endforeach()
 # Scheibe 25: test_mixer am Mixer ohne Limiter (siehe oben beim Einsammeln der Tests); kein WILL_FAIL.
 add_executable(test_mixer tests/test_mixer.cpp ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 target_include_directories(test_mixer PRIVATE include tests)
@@ -380,6 +402,7 @@ if(NOT DEFINED Python3_EXECUTABLE)
   endif()
 endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/binding_probe.cmake)   # one-source binding probe (needs Python3 and the libraries above)
 add_test(NAME test_klick_fassung COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/deck/test_click_rendition.py)
 # Keylock Task 4.1: target_run.py darf nicht blind bestehen (stille Aufnahme, abgewiesener Befehl), ohne JACK.
 add_test(NAME test_ziel_lauf COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/deck/test_target_run.py)
@@ -409,6 +432,29 @@ add_executable(kern_kosten_scrub tests/cost/cost_scrub.cpp)
 target_link_libraries(kern_kosten_scrub PRIVATE cypherdj_kernbib)
 target_compile_definitions(kern_kosten_scrub PRIVATE CYPHERDJ_DJK="${DJK}")
 target_compile_definitions(kern_kosten31 PRIVATE CYPHERDJ_DJK="${DJK}")
+# F10 cost lane: strips, stretching players and the target picture in the core cycle without JACK (driven by djk/tools/cost_lane.py, no timing assertion).
+# The probes check function only: `500 target` must pass, `500 stretch8` with keylock left off (COST_STRETCH_KEYLOCK_OFF) must fail its self-check.
+add_executable(kern_cost_stretch tests/cost/cost_stretch.cpp)
+target_link_libraries(kern_cost_stretch PRIVATE cypherdj_kernbib)
+target_compile_definitions(kern_cost_stretch PRIVATE CYPHERDJ_DJK="${DJK}")
+if(CYPHERDJ_BUNGEE)   # both probes need the Bungee stretchers
+  add_test(NAME kern_cost_stretch_probe COMMAND kern_cost_stretch 500 target)
+  add_test(NAME kern_cost_stretch_probe_off COMMAND ${CMAKE_COMMAND} -E env COST_STRETCH_KEYLOCK_OFF=1 $<TARGET_FILE:kern_cost_stretch> 500 stretch8)
+  set_tests_properties(kern_cost_stretch_probe_off PROPERTIES WILL_FAIL TRUE)
+endif()
+# One-source net (spec 2026-12-20-one-source): the live mixer path with all four places playing, pad shots, input pair 1, level reports and the envelope ring
+# (tests/cost/cost_live.cpp). The probe checks function, the hash entries pin the bits per host (hash_pins.txt, lane live4), the budget entry runs in the quiet stage.
+add_executable(kern_cost_live tests/cost/cost_live.cpp)
+target_link_libraries(kern_cost_live PRIVATE cypherdj_kernbib)
+target_compile_definitions(kern_cost_live PRIVATE CYPHERDJ_DJK="${DJK}")
+add_test(NAME kern_cost_live_probe COMMAND kern_cost_live 500 live4)
+add_test(NAME kern_cost_live_hash COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:kern_cost_live> -DLANE=live4 -DBLOCK=256 "-DENVV=" "-DNACH="
+         -DKONTROLLE=0 -DKEIN_ABWURF=0 -DABWURF=0 -DPINS=${CMAKE_CURRENT_SOURCE_DIR}/tests/cost/hash_pins.txt -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cost/hash_pruefen.cmake)
+add_test(NAME kern_cost_live_hash_kontrolle COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:kern_cost_live> -DLANE=live4 -DBLOCK=256 "-DENVV=COST_LIVE_NO_SHOTS=1" "-DNACH="
+         -DKONTROLLE=1 -DKEIN_ABWURF=0 -DABWURF=0 -DPINS=${CMAKE_CURRENT_SOURCE_DIR}/tests/cost/hash_pins.txt -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cost/hash_pruefen.cmake)
+add_test(NAME kern_cost_live_budget COMMAND ${CMAKE_COMMAND} -E env COST_LIVE_BUDGET_US=2667 $<TARGET_FILE:kern_cost_live> 3000 live4)
+set_tests_properties(kern_cost_live_hash kern_cost_live_hash_kontrolle PROPERTIES TIMEOUT 300)
+set_tests_properties(kern_cost_live_budget PROPERTIES LABELS ruhig TIMEOUT 300)   # half the period of a 256 block (5333 us): a gross regression, in the quiet stage
 # Strudel machine plan W0-3: baseline of the stream kit player (time per 128-sample block with 0/8/16/32 voices at rate 1 and rate != 1; reload of techno+rec
 # through lade_kits). Not a test (no add_test, not in the quick gate, not matched by the tests/test_*.cpp glob); run by hand, the numbers go into ~/messungen.
 add_executable(bank_generator_voices tests/bank_generator_voices.cpp)
@@ -434,7 +480,6 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../contract/check_name_lists.py)
   add_test(NAME namenslisten_gegen_vertrag
            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../contract/check_name_lists.py"
                    --wurzel "${CMAKE_CURRENT_SOURCE_DIR}/../..")
-  set_tests_properties(namenslisten_gegen_vertrag PROPERTIES SKIP_RETURN_CODE 77)   # public repo: English contract only
 endif()
 
 # 1.10 slice 4a T1: the generated insert files equal what docs/interfaces/insert_module.json produces, and its ranges equal
@@ -732,6 +777,10 @@ target_compile_options(cypherdj-mitschnitt PRIVATE -Wall -Wextra)
 add_executable(cypherdj-nulltest src/tools/null_test_main.cpp)
 target_link_libraries(cypherdj-nulltest PRIVATE cypherdj_kernbib)
 target_compile_options(cypherdj-nulltest PRIVATE -Wall -Wextra)
+# Start probe of the count probe (djk/tools/count_probe.py, stage core): builds the control table and one mixer, no network. Not in ctest.
+add_executable(count_probe_start src/tools/count_probe_start.cpp)
+target_link_libraries(count_probe_start PRIVATE cypherdj_kernbib)
+target_compile_options(count_probe_start PRIVATE -Wall -Wextra)
 # Measuring tool of the production export null test (1.10 slice 2 task 23, stand flank 8): runs a render WAV through a fresh erz/4
 # isolator at unity gains in blocks of 256; `acceptance_r1.mjs --teil 2` and `acceptance_r3.mjs` take it as `--iso-ref` (default: next to the build)
 add_executable(iso_ref src/tools/iso_ref.cpp)
@@ -748,6 +797,9 @@ target_link_libraries(kern_freeze_schreiben PRIVATE cypherdj_kernbib)
 # I08 Task 6: Prüf-Client Impuls + Note im selben Frame (Messung der MIDI-Zeitstempel gegen Audio)
 add_executable(cypherdj-pruef-ein check/in_check.cpp)
 target_link_libraries(cypherdj-pruef-ein PRIVATE PkgConfig::JACK)
+# fake instrument (external instruments): clicks a set delay after MIDI clock beats and notes, for sync and ALIGN end to end
+add_executable(cypherdj-pruef-inst check/inst_check.cpp)
+target_link_libraries(cypherdj-pruef-inst PRIVATE PkgConfig::JACK)
 
 # I08 Task 14: Messclient cypherdj-latenz (Software-Schleife und Kabelschleife; Auswertung in check/latency_stat.h)
 add_executable(cypherdj-latenz check/latency.cpp)
@@ -837,7 +889,8 @@ foreach(t test_deck_planned test_warp_factory_arr test_deck_keylock test_core_ke
 endforeach()
 # Tests that assert real-time budgets or worker counts (a largest gap under 10 ms, a 99.9 % quantile under 1 ms, the number of parallel blocks) and
 # take 3 to 85 s: they failed in the full gate when the other suites loaded the machine (alles run 2026-11-23, passed alone). They carry the label `ruhig`;
-# alles.sh runs them as the last stage (core-ruhig), when nothing else of the gate is running.
+# alles.sh runs them in the quiet stage (core-ruhig): one 8-CPU container beside the quiet page packages, ctest -j CORE_RUHIG_J (default 2), not alone.
+# test_mixer_spectrum (F4, 2026-12-20): its S7 timing ran in the loaded pool whenever the 1-minute host load lagged behind; flaky in runs 627, 632, 642, 693, 712, 724.
 # Added after two more full runs (2026-11-24, each passed alone): test_generator_bk_factory and test_generator_key (late blocks of the worker pool), test_net_arr_freeze_clock
 # (largest gap while freezing under 2x normal), kosten_arr_hash_bk_spur and _128 (the spur pool must run 49xx of 5000 blocks in parallel; the hash itself matches the pin),
 # test_generator_bk_factory_mock (hit its 60 s timeout in the loaded stage; a worker-pool stand-in that spins), test_setmitschnitt_probe (failed once in the live CI run on
@@ -846,7 +899,7 @@ endforeach()
 foreach(t test_deck_geplant_pruef_platz test_deck_geplant_pruef_platz_reihum test_deck_geplant_pruef_fenster test_deck_geplant_pruef_fenster_reihum
          test_stretcher test_stretcher_bungee test_arr_track_pool test_arr_launcher_warp test_net_arr_tap test_net_arr_swap_clock
          test_generator_bk_factory test_net_arr_freeze_clock test_generator_key kosten_arr_hash_bk_spur kosten_arr_hash_bk_spur_128 test_generator_bk_factory_mock
-         test_setmitschnitt_probe test_generator_bk_bar)
+         test_setmitschnitt_probe test_generator_bk_bar test_mixer_spectrum)
   if(TEST ${t})
     set_tests_properties(${t} PROPERTIES LABELS ruhig)
   endif()

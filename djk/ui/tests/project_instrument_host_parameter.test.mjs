@@ -1,5 +1,5 @@
 // Package 1.9 U5 (O28 on Surge), T5.1: the sparse parameter map of a Surge device (`WirtGeraet.parameter`), spec E7.
-// Model: names [a-z][a-z0-9_]{0,47}, at most 32 entries, finite numbers, /2 files only, never written when absent.
+// Model: names [a-z][a-z0-9_]{0,47}, at most 32 entries, finite numbers, never written when absent.
 // Command layer: the range of a name comes from the context (`surgeBereich`, fed from hosts/carla/surge_bereiche.json by the server).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,7 +37,7 @@ test('T5.1 model: an absent map is never written (the saved device is exactly ar
   assert.deepEqual(r.projekt.spuren[0].geraet, SURGE, 'a command that does not touch the device does not add a map');
 });
 
-test('T5.1 model: refusals (bad name, too many entries, non-finite value, wrong type, /1 file)', () => {
+test('T5.1 model: refusals (bad name, too many entries, non-finite value, wrong type)', () => {
   const schlecht = (parameter) => pruefeFehler(mitSurge(parameter));
   assert.match(schlecht({ 'A_Filter': 1 }), /parameter/);
   assert.match(schlecht({ '1abc': 1 }), /parameter/);
@@ -51,10 +51,6 @@ test('T5.1 model: refusals (bad name, too many entries, non-finite value, wrong 
   const genau = Object.fromEntries(Array.from({ length: SURGE_PARAMETER_MAX }, (_, i) => [`p_${i}`, i]));
   assert.equal(schlecht(genau), null);
   assert.equal(schlecht({ ['a'.repeat(48)]: 1 }), null);
-  // a /1 file may not carry the map (new fields are /2 only, spec E14)
-  const alt = JSON.parse(kanonisch(mitSurge({ a_filter1_cutoff: 1 })));
-  alt.format = 'cypherdj-projekt/1';
-  assert.ok('fehler' in pruefeProjekt(alt), 'the /1 file with a Surge map is refused');
 });
 
 test('T5.1 command: spur_neu and spur_aendern take a map; with the context a name outside surge_bereiche.json and a value outside its range are refused', () => {

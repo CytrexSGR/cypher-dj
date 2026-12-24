@@ -2,7 +2,7 @@
 // refuse that matters to the service (shape, vocabulary, duplicate ids). Cross-tree rules (names against code) stay in the Python gate.
 import fs from 'node:fs';
 
-export type Typ = 'ordner' | 'datei' | 'programm' | 'ganzzahl' | 'zahl' | 'schalter' | 'auswahl' | 'text' | 'geheim' | 'senke';
+export type Typ = 'ordner' | 'datei' | 'programm' | 'ganzzahl' | 'zahl' | 'schalter' | 'auswahl' | 'text' | 'geheim' | 'senke' | 'headphones';
 export type Speicher =
   | { art: 'env'; name: string }
   | { art: 'env_muster'; muster: string }
@@ -29,7 +29,7 @@ export interface Eintrag {
 }
 
 const GRUPPEN = ['orte', 'bibliothek', 'audio', 'leistung', 'programme', 'controller', 'sendung', 'zugriff', 'bausteine', 'entwicklung'];
-const TYPEN = ['ordner', 'datei', 'programm', 'ganzzahl', 'zahl', 'schalter', 'auswahl', 'text', 'geheim', 'senke'];
+const TYPEN = ['ordner', 'datei', 'programm', 'ganzzahl', 'zahl', 'schalter', 'auswahl', 'text', 'geheim', 'senke', 'headphones'];
 const LESER = ['seite', 'start', 'kern', 'werkzeug'];
 const WIRKUNG = ['sofort', 'neustart_seite', 'neustart_studio'];
 const SICHT = ['nutzer', 'experte', 'intern'];

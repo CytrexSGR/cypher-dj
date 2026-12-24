@@ -11,7 +11,7 @@ const JETZT = new Date(2026, 11, 8, 20, 0);
 const um = (tag, h, min = 0) => new Date(2026, 11, tag, h, min).toISOString();   // a local time: the line shows local clock times
 const auftrag = (o = {}) => ({ offen: 6000, laeuft: 0, fertig: 4210, fehler: 0, ohne_datei: 5, ausgeschlossen: 40, gesamt: 10255, ...o });
 const stand = (o = {}) => ({
-  ok: true, laeuft: false, einheit: null, lauf: null, auftrag: auftrag(), pause: false, ruhe: null, timer: { geplant: true, naechster: um(9, 1) }, ...o,
+  ok: true, laeuft: false, einheit: null, lauf: null, auftrag: auftrag(), pause: false, ruhe: null, timer: { geplant: true }, ...o,
 });
 const lauf = (o = {}) => ({ laeuft: true, nacht: true, aktuell: [{ sha: SHA, titel: 'Song A', stufe: 'inhalt', seit: um(9, 1) }], tempo_s_je_track: 72, ...o });
 const aktiv = (o = {}, l = {}) => stand({ laeuft: true, einheit: 'cypherdj-vorbereitung-nacht', lauf: lauf(l), ...o });
@@ -26,7 +26,7 @@ test('zeilenText: tracks without a beat are named apart, stay out of the base an
   assert.equal(t.fortschritt, 'Prepared 4,210 of 10,210 · 12 without a beat');
   assert.equal(zeilenText(stand({ auftrag: auftrag({ ohne_takt: 0 }) })).fortschritt, 'Prepared 4,210 of 10,210');
   const n = zeilenText(stand({ lauf: { laeuft: false, aktuell: [], letzte_nacht: { fertig: 1214, fehler: 0, ohne_takt: 9 } } }));
-  assert.equal(n.letzte, 'Last night: 1,214 prepared, 0 failed, 9 without a beat');
+  assert.equal(n.letzte, 'Last run: 1,214 prepared, 0 failed, 9 without a beat');
   assert.equal(n.fehler, 0);
 });
 
@@ -65,17 +65,16 @@ test('zeilenText: waiting for music, the pause switch, the idle line with the ne
   assert.equal(zeilenText(aktiv({}, { pause_grund: 'cdj' })).status, 'Waiting: a CDJ export is running');
   const still = zeilenText(stand(), JETZT);
   assert.equal(still.modus, 'bereit');
-  assert.equal(still.status, 'Next run 01:00');
-  assert.equal(zeilenText(stand({ timer: { geplant: false, naechster: null } }), JETZT).status, 'No night run planned');
-  const spaeter = zeilenText(stand({ timer: { geplant: true, naechster: um(11, 1, 30) } }), JETZT);
-  assert.equal(spaeter.status, 'Next run 2026-12-11 01:30');
+  assert.equal(still.status, 'Runs while the computer is on');
+  assert.equal(zeilenText(stand({ timer: { geplant: false } })).status, 'The automatic run is not installed');
+  assert.equal(zeilenText(aktiv({}, { pause_grund: 'messung' })).status, 'Waiting: a measurement or test core is running');
   const pause = zeilenText(stand({ pause: true }));
   assert.equal(pause.modus, 'pause');
   assert.equal(pause.status, 'Paused: no run starts until you resume');
   const nacht = zeilenText(stand({ lauf: { laeuft: false, letzte_nacht: { fertig: 1214, fehler: 3, nacht: true, dauer_s: 25000 }, aktuell: [] } }));
-  assert.equal(nacht.letzte, 'Last night: 1,214 prepared, 3 failed');
+  assert.equal(nacht.letzte, 'Last run: 1,214 prepared, 3 failed');
   assert.equal(nacht.fehler, 3);
-  assert.equal(zeilenText(stand({ lauf: { laeuft: false, letzte_nacht: { fertig: 1, fehler: 0 } } })).letzte, 'Last night: 1 prepared, 0 failed');
+  assert.equal(zeilenText(stand({ lauf: { laeuft: false, letzte_nacht: { fertig: 1, fehler: 0 } } })).letzte, 'Last run: 1 prepared, 0 failed');
   assert.equal(zeilenText(aktiv({}, { letzte_nacht: { fertig: 9, fehler: 1 } })).letzte, null);   // not while a run is active
   assert.equal(zeilenText(stand()).letzte, null);
 });
@@ -90,7 +89,7 @@ test('zeilenText: the morning detail names the duration, the wait for music and 
   assert.equal(n({ dauer_s: 'x', pausiert_s: -5, gruende: { a: 'x', b: 0, c: 1 } }).zusatz, 'failed: 1 c');
   assert.equal(n({ gruende: { a: 5, b: 4, c: 3, d: 2 } }).zusatz, 'failed: 5 a, 4 b, 3 c');
   assert.equal(zeilenText(aktiv({}, { letzte_nacht: { fertig: 9, fehler: 1, dauer_s: 600 } })).zusatz, null);   // not while a run is active
-  assert.equal(n({ dauer_s: 600 }).letzte, 'Last night: 1,214 prepared, 3 failed', 'the first line stays as it is');
+  assert.equal(n({ dauer_s: 600 }).letzte, 'Last run: 1,214 prepared, 3 failed', 'the first line stays as it is');
 });
 
 test('zeilenText: a run that the safeguards stopped says so while no run is active (series of failures, changed code)', () => {
@@ -116,7 +115,7 @@ test('the line draws the stop of the safeguards as its own row and keeps the mor
   const zeile = nach(v.wurzel, 'b-vorb-halt');
   assert.ok(zeile, 'the row is there');
   assert.match(finde(zeile, (e) => e.className === 'b-vorb-letzte').textContent, /^Stopped: 20 tracks in a row failed in check/);
-  assert.equal(finde(v.wurzel, (e) => e.textContent === 'Last night: 3 prepared, 0 failed') !== undefined, true);
+  assert.equal(finde(v.wurzel, (e) => e.textContent === 'Last run: 3 prepared, 0 failed') !== undefined, true);
 }));
 
 function wirt(zustaende, extra = {}) {
@@ -144,7 +143,7 @@ test('the line shows the texts of the state and posts the right routes', mitDom(
   const v = baueVorbereitungZeile(w, { ohneDom: true, jetzt: () => JETZT, plane: () => 0 });
   await v.lade();
   assert.equal(nach(v.wurzel, 'b-vorb-fortschritt').textContent, 'Prepared 4,210 of 10,210');
-  assert.equal(nach(v.wurzel, 'b-vorb-status').textContent, 'Next run 01:00');
+  assert.equal(nach(v.wurzel, 'b-vorb-status').textContent, 'Runs while the computer is on');
   assert.equal(v.wurzel.hidden, false);
   assert.equal(taste(v.wurzel, 'STOP'), undefined);
   await klick(taste(v.wurzel, 'PREPARE NOW'));
@@ -155,14 +154,35 @@ test('the line shows the texts of the state and posts the right routes', mitDom(
   assert.equal(taste(v.wurzel, 'PREPARE NOW'), undefined);
   await klick(taste(v.wurzel, 'STOP'));
   assert.deepEqual(w.posts.pop(), ['/vorbereitung/stopp', {}]);
-  await klick(taste(v.wurzel, 'PAUSE TONIGHT'));
+  await klick(taste(v.wurzel, 'PAUSE'));
   assert.deepEqual(w.posts.pop(), ['/vorbereitung/pause', { an: true }]);
   z = stand({ pause: true });
   await v.lade();
-  assert.equal(taste(v.wurzel, 'PAUSE TONIGHT'), undefined);
+  assert.equal(taste(v.wurzel, 'PAUSE'), undefined);
   await klick(taste(v.wurzel, 'RESUME'));
   assert.deepEqual(w.posts.pop(), ['/vorbereitung/pause', { an: false }]);
   assert.equal(taste(v.wurzel, 'PREPARE NOW'), undefined, 'no start while the pause file is set');
+}));
+
+test('STOP says that the automatic run starts again by itself and that PAUSE holds it, on the button and after the click', mitDom(async () => {
+  const stopp = async (z, extra) => {
+    const w = wirt(() => ok(z), extra);
+    const v = baueVorbereitungZeile(w, { ohneDom: true, plane: () => 0 });
+    await v.lade();
+    const titel = taste(v.wurzel, 'STOP').title;
+    await klick(taste(v.wurzel, 'STOP'));
+    return { titel, meldungen: w.meldungen };
+  };
+  const an = await stopp(aktiv());
+  assert.match(an.titel, /starts again by itself.*PAUSE/);
+  assert.equal(an.meldungen.length, 1);
+  assert.match(an.meldungen[0][0], /starts again by itself.*PAUSE/);
+  assert.equal(an.meldungen[0][1], false);
+  const ohne = await stopp({ ...aktiv(), timer: { geplant: false } });
+  assert.doesNotMatch(ohne.titel, /by itself/, 'without an installed automatic run nothing starts again');
+  assert.deepEqual(ohne.meldungen, []);
+  const nein = await stopp(aktiv(), { post: async () => ({ status: 403, j: { ok: false, text: 'not from here' } }) });
+  assert.deepEqual(nein.meldungen, [['not from here', true]]);
 }));
 
 test('the button reads the state again after the post; a refusal shows its text and keeps the line', mitDom(async () => {
@@ -174,7 +194,7 @@ test('the button reads the state again after the post; a refusal shows its text 
   await klick(taste(v.wurzel, 'PREPARE NOW'));
   assert.deepEqual(w.meldungen.pop(), ['this device may not start a run', true]);
   assert.ok(w.gets.length > vorher, 'the state was read again');
-  assert.equal(nach(v.wurzel, 'b-vorb-status').textContent, 'Next run 01:00');
+  assert.equal(nach(v.wurzel, 'b-vorb-status').textContent, 'Runs while the computer is on');
   const w2 = wirt(() => ok(z), { post: async () => ({ status: 0, j: null }) });
   const v2 = baueVorbereitungZeile(w2, { ohneDom: true, jetzt: () => JETZT, plane: () => 0 });
   await v2.lade();
@@ -239,7 +259,7 @@ test('last night: SHOW lists the failed tracks as text; a title is never markup'
   const w = wirt(() => ok(z), { fehler });
   const v = baueVorbereitungZeile(w, { ohneDom: true, jetzt: () => JETZT, plane: () => 0 });
   await v.lade();
-  assert.equal(nach(v.wurzel, 'b-vorb-letzte').textContent, 'Last night: 1,214 prepared, 3 failed');
+  assert.equal(nach(v.wurzel, 'b-vorb-letzte').textContent, 'Last run: 1,214 prepared, 3 failed');
   assert.equal(nach(v.wurzel, 'b-vorb-fehler'), undefined);
   const zeige = taste(v.wurzel, 'SHOW');
   await klick(zeige);

@@ -11,9 +11,11 @@ import { kanalArtVon, kernGeraetAnfragen, kernGeraetWerte } from '../public/pres
 import { FX_KANAELE, FX_INDEX } from '../public/live_kanaele.js';
 import { CONTAINER, STROEME, fxIndex, stromKanal } from '../public/kanaele.js';
 import { REGLER } from '../../conductor/src/controls_info.ts';
+import { pultPlaces, pultMixIndexListe } from '../public/pult.js';
 import { GRAPH_KANAL_ART, BK_KNOB_KANAELE, BK_KNOB_MIT_GRAPH, GRAPH_HOST_KANAELE } from '../public/effects.js';
 import { SC_KICK, kennlinie, kennlinienPfad, KOMP_PRESETS, fxInhaltText } from '../public/effects.js';
 import { knobListe, KNOB_GRUPPE, htmlText, bkKnobListe, bkKnobNummern, bkLernNummern, knopfErsatzName, graphWahlOptionen, graphWahlHtml, instrumentWahlHtml, instrumentKnopfText, instrumentQuellen, hostName, GRAPH_KATEGORIEN, lernKnopfHtml, lernStand } from '../public/effects.js';
+import { pultContainerPfad } from '../public/pult.js';
 
 test('Cypher Modular S2 knobListe: alle gemeldeten Knobs bleiben bedienbar (benannt oder nicht), Namen aus dem Graphen, ohne Namen „Param n“, nie „Knob n“; Surge ohne Knobs → leer', () => {
   const l = knobListe({ Volume: 0.75, 'Knob 1': 0.25, 'Knob 2': 1.5, 'Knob 8': 0 }, { 'Knob 1': 'Cutoff' });
@@ -183,7 +185,9 @@ test('S14 app.js wiring (text check): the knobs of every .sendzeile row are boun
   assert.ok(!/fixed at 0\.5/.test(app));
   const rumpf = (name) => { const i = app.indexOf(`function ${name}(`); assert.ok(i >= 0, name); return app.slice(i, app.indexOf('\n}\n', i)); };
   for (const f of ['holeGraphen', 'setzeGraphenGeladen']) assert.ok(rumpf(f).includes('baueSendKnobs();'), `${f} binds the send knobs`);
-  assert.ok(/if \(\/\^fx\\\/\[34\]\\\/bk\\\/\/\.test\(f\.pfad\)\) zeigeSendKnobs\(\);/.test(app), '/e/regler refreshes the send knobs');
+  // the expression is built from the send targets of pult.js (^(?:fx/3|fx/4)/bk/); tests/one_source_page_paths.test.mjs proves it equal to the old literal
+  assert.ok(/if \(SEND_KNOB_ECHO\.test\(f\.pfad\)\) zeigeSendKnobs\(\);/.test(app), '/e/regler refreshes the send knobs');
+  assert.ok(/const SEND_KNOB_ECHO = new RegExp\(String\.raw`\^\(\?:\$\{pultStreamSendTargets\.join\('\|'\)\}\)\\\/bk\\\/`\);/.test(app), 'the send knob echo follows the send targets');
 });
 
 // ---- S19: learn button and badge on the graph knobs ----
@@ -342,19 +346,21 @@ test('S18 bkKnobListe: erz/6 and pad/2 name their knobs from the loaded graph; e
 });
 
 test('container core: the strip list of the FX page is the four containers, and their wire index follows the table (streams have no strip)', () => {
-  assert.deepEqual(FX_KANAELE.map(([k]) => k), ['deck/1', 'deck/2', 'pad/1', 'pad/2']);
-  assert.deepEqual(FX_KANAELE.map(([, n]) => n), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(FX_KANAELE.map(([k]) => k), pultContainerPfad);
+  assert.deepEqual(FX_KANAELE.map(([, n]) => n), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'L']);
   assert.deepEqual(FX_KANAELE, CONTAINER.map((c) => [c.pfad, c.id]));
-  assert.deepEqual(FX_INDEX, { 'deck/1': 0, 'deck/2': 1, 'pad/1': 2, 'pad/2': 3 });
+  assert.deepEqual(FX_INDEX, Object.fromEntries(['deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1'].map((k, i) => [k, i])));
   for (const [k] of FX_KANAELE) assert.equal(FX_INDEX[k], fxIndex(k), k);
   for (const s of [...INSTRUMENT_STROEME, 1]) assert.ok(!FX_KANAELE.some(([k]) => k === kanalVonStrom(s)), `stream ${s} has no strip of its own`);
 });
 
 // ---- A8: Gate and Utility strips on the FX page, and kern device presets ---------------------------------------------------------
 const APP = liesApp();
+const KOPF_ERZEUGT = { 'cdj::PULT_PLACES': pultPlaces, 'cdj::PULT_MIX_INDEX_N': pultMixIndexListe.length };   // generated counts the header rows may name (P2)
+const kopfWert = (s) => (s.startsWith('cdj::') ? KOPF_ERZEUGT[s] : Number(s.replace(/f$/, '')));
 const KOPF_ZEILEN = [...readFileSync(new URL('../../core/signalbox/include/cypherdj/signalbox/tool_controls.h', import.meta.url), 'utf8')
-  .matchAll(/^\s*\{WzTool::(\w+), "([a-z_/]+)", (-?[\d.]+)f?, (-?[\d.]+)f?, (-?[\d.]+)f?, KurvenTyp::(\w+), \d+, (true|false), WzKanalart::(\w+)\},$/gm)]
-  .map((m) => ({ tool: m[1], suffix: m[2], min: Number(m[3]), max: Number(m[4]), vorgabe: Number(m[5]), kurve: m[6], ganz: m[7] === 'true', kanalart: m[8] }));
+  .matchAll(/^\s*\{WzTool::(\w+), "([a-z_/]+)", (-?[\d.]+f?|cdj::PULT_[A-Z_]+), (-?[\d.]+f?|cdj::PULT_[A-Z_]+), (-?[\d.]+f?|cdj::PULT_[A-Z_]+), KurvenTyp::(\w+), \d+, (true|false), WzKanalart::(\w+)\},$/gm)]
+  .map((m) => ({ tool: m[1], suffix: m[2], min: kopfWert(m[3]), max: kopfWert(m[4]), vorgabe: kopfWert(m[5]), kurve: m[6], ganz: m[7] === 'true', kanalart: m[8] }));
 const FX_KAN = FX_KANAELE;   // container core: one strip per container
 
 test('A8 the strip fields carry the ranges and defaults of the header, and every strip field is a row for source channels', () => {
@@ -373,7 +379,7 @@ test('A8 the strip fields carry the ranges and defaults of the header, and every
 });
 
 test('A8 the Gate and Utility markup for each of the FX_KANAELE channels: controller rows only, nothing sent while building', () => {
-  assert.equal(FX_KAN.length, 4, 'the container state: four containers');
+  assert.equal(FX_KAN.length, 9, 'the container state: eight places and the loop player');
   const gesendet = [];
   const echt = globalThis.fetch;
   globalThis.fetch = async (...a) => { gesendet.push(a); return { status: 200, json: async () => ({}) }; };
@@ -427,6 +433,7 @@ test('A8 a strip control sends /regler with ab "jetzt" like the compressor, a sw
 test('A8 channel kind of a path and the kern device preset: one /regler per field, switches as 0/1, a wrong channel kind is refused', () => {
   assert.deepEqual(['deck/1', 'erz/4', 'erz/7', 'pad/2', 'bus/3', 'master', 'fx/3', 'erz/8', 'erz/9', 'erz/11', 'bus/5'].map(kanalArtVon),
     ['quelle', 'quelle', 'quelle', 'quelle', 'bus', null, null, null, 'quelle', null, null], 'erz/8 is cue only and has no tool rows (D2); erz/9 is a container source (container core K6)');
+  for (const { pfad } of CONTAINER) assert.equal(kanalArtVon(pfad), 'quelle', `${pfad}: every strip is a source channel`);
   const gate = GERAETE.find((g) => g.id === 'gate'), util = GERAETE.find((g) => g.id === 'utility');
   const mb = GERAETE.find((g) => g.id === 'multiband'), lim = GERAETE.find((g) => g.id === 'kanal-limiter');
   const r = kernGeraetAnfragen(gate, { an: true, schwelle: -35, sc: 5 }, 'erz/1');
@@ -536,7 +543,7 @@ test('A8b meters: reductions >= 0, negative clamped to 0, non-finite ignored, ot
 
 test('A6 gate meters: GATE_KANAELE equals the four containers, reductions >= 0, non-finite ignored, 500 ms expiry, the next expiry is reported', () => {
   assert.deepEqual(GATE_KANAELE, CONTAINER.map((c) => c.pfad), 'GATE_KANAELE equals the four containers');
-  assert.equal(GATE_KANAELE.length, 4);
+  assert.equal(GATE_KANAELE.length, 9);
   assert.ok(!GATE_KANAELE.some((k) => k.startsWith('bus/') || k.startsWith('erz/')), 'no gate on a bus or a stream alias');
   const stand = {};
   assert.equal(gateAufnehmen(stand, { kanal: 'deck/2', gate_db: 12.5 }, 1000), true);

@@ -4,7 +4,8 @@
 // lowline cases here pin that. Also the default gate of a text note (50 % like RW_GATE).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { BASS_PROFILE } from '../project/machine_bass_punkte.ts';
 import { leseMaschinenText, maschinenTextBefehle, schreibeMusterText } from '../project/machine_text.ts';
@@ -15,7 +16,7 @@ import { RW_GATE, schritteAusZelle, zelleAusSchritten, setzeSchritt, schrittLeer
 const RAW = BASS_PROFILE['rawline-stimme'], LOW = BASS_PROFILE['lowline-stimme'];
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const live = () => {
-  const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  const p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
   return p;
 };
 const maschine = (typ) => lauf(live(), { befehl: 'maschine_neu', platz: 1, typ });

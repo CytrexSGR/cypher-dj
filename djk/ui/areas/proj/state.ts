@@ -7,6 +7,8 @@ import type { Projekt, Modulator } from '../../project/model.ts';
 import { sucheStrang, zielBereichVon, sendZielVon, zerlegeKettenZiel, istSendZiel } from '../../project/model.ts';
 import { modVersatz, modWert } from '../../project/mod_formula.ts';
 import { KernLeben } from '../live/core_leben.ts';
+import { pultPlaces, isPlace } from '../../../contract/pult.ts';
+import { STUDIO_STREAMS } from '../../public/pult_derived.js';
 
 export interface ArrZustand {
   nr: number; status: number; loop_an: number; projekt_beat: number; ursprung_sample: number; start_beat: number; metronom_an: number;
@@ -21,7 +23,7 @@ export type ZielLage = ZielEingang;
 // strand 7 task 3.3: what the core reports of one MIDI stage (/zustand/arr/midi): held input pitches and the counters since the playback was loaded
 export interface MidiZaehler { gehalten: number; ein: number; aus: number; verloren: number }
 
-const ERZ_STROEME = ['erz/1', 'erz/2', 'erz/3'];  // Studio-Ströme 1 bis 3 (Strudel), Spec 2.2 „Studio-Strom“
+const ERZ_STROEME = STUDIO_STREAMS.map((n) => `erz/${n}`);  // the studio streams (kind kit or instrument, pult.json), Spec 2.2 „Studio-Strom“
 const PROJEKT_KANAL = /^(?:(?:spur|grp)\/\d+|pm)$/;   // the level channels of the open project, all after their fader
 const KLINGT_AB_DB = -60, KLINGT_FRIST_MS = 2000;
 
@@ -30,13 +32,19 @@ export class KernLage {
   arr: ArrZustand | null = null;
   private tempoKarte: TempoKarteLage | undefined;   // the last /zustand/arr/tempo_karte, kept over every /zustand/arr (which replaces `arr`)
   generation: number | null = null;
+  masterDelay: number | null = null;   // /zustand/rec ausgang_vorhalt: the samples the core delays its master; null until it said (audio inputs, spec I9)
   private readonly leben = new KernLeben();   // generation 0 again (no continuation) sends no /e/neustart: see core_leben.ts
-  // What feeds container A..D as the core reported it (/e/container/quelle: 0 empty, 1 player, 2 module). A new core starts with every container on its player.
-  container: (0 | 1 | 2)[] = [1, 1, 1, 1];
+  // What feeds container A..D as the core reported it (/e/container/quelle: 0 empty, 1 player, 2 module, 3 input). A new core starts every one on its player.
+  container: (0 | 1 | 2 | 3)[] = Array.from({ length: pultPlaces }, (): 0 | 1 | 2 | 3 => 1);
   // SEQ scenes: core beat minus project beat from one same-block pair. The core emits /uhr and then /zustand/arr in one cycle (core.cpp), so a
   // /zustand/arr pairs with the newest /uhr that arrived since the previous /zustand/arr; without a fresh /uhr it forms no pair.
   private paarBeat: number | null = null;
   private offset: number | null = null;
+  replayRunning = false;   // /e/replay: the core is still handing over its remembered controls
+  // The end of the replay names the number of rows the core remembers. When the page holds as many it has lost none, and every other row was never touched:
+  // it stands at its start value. A row the page has written since is no longer untouched, whatever became of its report.
+  replayComplete = false;
+  private readonly written = new Set<string>();
   private readonly decks = new Map<number, number>();
   private readonly regler = new Map<string, number>();
   private readonly huellenZeilen = new Set<string>();   // rows whose last report was the mirror of a cell envelope (halter huelle): the value is not the knob's
@@ -47,14 +55,21 @@ export class KernLage {
   private klingtMs = -Infinity;
 
   // Liefert neustart: true bei /e/neustart mit neuer Generation (wie server.ts vomKern: „neuerKern“)
-  nimm(adresse: string, f: Record<string, unknown>): { neustart: boolean } {
+  // kalt: true when a hello shows another core life without a state (no /e/neustart will follow: its sample counter fell, or the generation is smaller)
+  nimm(adresse: string, f: Record<string, unknown>): { neustart: boolean; kalt?: boolean } {
     switch (adresse) {
       case '/uhr': this.uhr = { beat: Number(f.beat), bpm: Number(f.bpm) }; this.paarBeat = this.uhr.beat; break;
       case '/zustand/deck': this.decks.set(Number(f.deck), Number(f.status)); break;
+      case '/zustand/rec': if (Number.isFinite(Number(f.ausgang_vorhalt))) this.masterDelay = Number(f.ausgang_vorhalt); break;
       case '/zustand/mod': if (Number.isFinite(Number(f.nr)) && Number.isFinite(Number(f.wert))) this.mod.set(Number(f.nr), Number(f.wert)); break;
       case '/e/regler':
         this.regler.set(String(f.pfad), Number(f.wert));
         if (f.halter === 'huelle') this.huellenZeilen.add(String(f.pfad)); else this.huellenZeilen.delete(String(f.pfad));
+        break;
+      case '/e/replay':
+        this.replayRunning = Number(f.running) === 1;
+        // keylock comes with the hello
+        this.replayComplete = !this.replayRunning && Number(f.rows) === this.regler.size - (this.regler.has('keylock') ? 1 : 0);
         break;
       case '/pegel': if (PROJEKT_KANAL.test(String(f.kanal)) && Number(f.spitze_db) > KLINGT_AB_DB) this.klingtMs = this.jetzt(); break;
       case '/zustand/arr/midi': {
@@ -78,7 +93,7 @@ export class KernLage {
       case '/zustand/ins_host': this.insHost = insHostListe(f); break;   // plan 1.11: per effect host the core's health and last round trip
       case '/e/container/quelle': {
         const c = Number(f.container), art = Number(f.art);
-        if (Number.isInteger(c) && c >= 1 && c <= 4 && (art === 0 || art === 1 || art === 2)) this.container[c - 1] = art;
+        if (isPlace(c) && (art === 0 || art === 1 || art === 2 || art === 3)) this.container[c - 1] = art;
         break;
       }
       case '/k/willkommen': {
@@ -88,6 +103,7 @@ export class KernLage {
         this.generation = g;
         const lebenNeu = this.leben.willkommen(f);   // a core without continuation (generation 0 again) sends no /e/neustart: its sample counter falls
         if ((alt !== null && g !== alt) || lebenNeu) this.vergiss();
+        if (lebenNeu || (alt !== null && g < alt)) return { neustart: false, kalt: true };
         break;
       }
       case '/e/neustart': {
@@ -106,7 +122,9 @@ export class KernLage {
   private vergiss(): void {
     this.decks.clear(); this.regler.clear(); this.huellenZeilen.clear(); this.mod.clear(); this.midi.clear();
     this.arr = null; this.tempoKarte = undefined; this.insHost = null; this.offset = null; this.paarBeat = null;
-    this.container = [1, 1, 1, 1];
+    this.replayRunning = false; this.replayComplete = false; this.written.clear();
+    this.masterDelay = null;
+    this.container = Array.from({ length: pultPlaces }, (): 0 | 1 | 2 | 3 => 1);
   }
 
   // SEQ scenes: what szenenZielBeat needs; null until a pair is known (or after a new core). The loop ends are project data, the caller passes them.
@@ -121,7 +139,12 @@ export class KernLage {
   reglerWert(pfad: string): number | null { return this.regler.get(pfad) ?? null; }
   // The value the core holds in the knob of a row, as far as the page knows it: the last report, null while the core reported none or the last report was
   // the mirror of an envelope (that value is what the envelope applies, not what the knob holds). A project open leaves out the rows this says are equal.
-  reglerImKern(pfad: string): number | null { return this.huellenZeilen.has(pfad) ? null : this.reglerWert(pfad); }
+  // `startWert`: what the row stands at in a core that nobody has told anything (mapping.ts startValue); it answers for a row the core never touched.
+  reglerImKern(pfad: string, startWert?: (pfad: string) => number | null): number | null {
+    if (this.huellenZeilen.has(pfad)) return null;
+    return this.reglerWert(pfad) ?? (this.replayComplete && !this.written.has(pfad) ? startWert?.(pfad) ?? null : null);
+  }
+  wrote(pfad: string): void { this.written.add(pfad); }   // the page sends /k/teil for this row (server.ts, every message to the core)
   midiZaehler(spur: number): MidiZaehler | null { return this.midi.get(spur) ?? null; }   // null while the core has reported none for this track
   deckLaeuft(): boolean { for (const s of this.decks.values()) if (s >= 2) return true; return false; }
   // The open project sounded within the last two seconds (a pattern with rests longer than that reads as silent: the guard is a help, not a lock).

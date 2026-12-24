@@ -281,25 +281,6 @@ test('MIDI noten_aendern on an audio clip is refused as before', () => {
   assert.equal(clip(e.projekt, 'c2').noten.length, 1);
 });
 
-test('a project with audio_noten in a format that does not allow it (/1) is refused with a message naming audio_noten', () => {
-  const alt = specProjekt();                       // format /1
-  alt.spuren[0].clips[0].audio_noten = lies('audio_noten_gut');
-  const f = pruefeFehler(alt);
-  assert.ok(f, 'refused');
-  assert.match(f, /audio_noten/);
-  assert.match(f, /unbekanntes Feld|unknown field/);
-  assert.ok('fehler' in pruefeProjekt(alt));
-  // the same field in /2 and /3 is accepted (like warp)
-  for (const format of ['cypherdj-projekt/2', 'cypherdj-projekt/3']) {
-    const q = specProjekt();
-    q.format = format;
-    if (format.endsWith('/3')) Object.assign(q, { gruppen: [], master: { fader_db: 0 }, naechste_id: { spur: 4, clip: 3, gruppe: 1 } });
-    q.spuren[0].clips[0].audio_noten = lies('audio_noten_gut');
-    const r = pruefeProjekt(kopie(q));
-    assert.ok(r.projekt || !/audio_noten/.test(r.fehler), `${format}: ${r.fehler}`);
-  }
-});
-
 // ---- slice 2, task T3: time fields (a, e, zeit_um, mit_nachbarn) ----------------------------------------------------------------
 // aufbau(): t1 0.5..1.0, t2 1.0..1.5 (touches t1, has ton 64.5), t3 2.0..2.6 (gap of 0.5 s to t2)
 const zeit = (p, b) => fuehreAus(p, { befehl: 'audio_noten_aendern', clip_id: 'c1', ...b }).projekt;

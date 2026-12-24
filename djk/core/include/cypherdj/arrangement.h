@@ -27,6 +27,7 @@
 #include "cypherdj/arr_sperr_sink.h"   // real-time headroom task 2.2: the gate of a silent track
 #include "cypherdj/arr_types.h"   // W2-K1: the sink interface, freeze, tap, state and launcher types
 #include "cypherdj/arr_playback.h"
+#include "cypherdj/filled.h"
 #include "cypherdj/midi_stufe.h"
 #include "cypherdj/pult_table.h"
 #include <cypherdj/beatfx.h>
@@ -262,11 +263,18 @@ class Arrangement {
   void launch_alles_aus(int64_t s, bool sofort);             // every voice fades over ARR_NAHT from s (sofort: ends at s), pending launches dropped (receipt 7), holds released
   void launch_ki_stopp();                                    // drops the pending launches that came from cypher (receipt 7)
   uint64_t launch_meldungen_verloren() const { return lm_verloren_; }
-  void test_mfill_setzen(int platz, float w) noexcept { if (platz >= 1 && platz <= 4) { mfill_w_[platz] = w; mfill_vl_[platz] = nullptr; } }   // tests only: the row maschine/<platz>/fill without a table
+  void test_mfill_setzen(int platz, float w) noexcept { if (platz >= 1 && platz <= PULT_MACHINE_PLACES) { mfill_w_[platz] = w; mfill_vl_[platz] = nullptr; } }   // tests only: the row maschine/<platz>/fill without a table
   // Groove machines K4 (addendum L): a live base value for device parameter `param` of the machine track with this id (rb338 0..6, bk 0..63). Recorded now, handed to the sink's geraet_wert at the start of
   // the next mlaunch_block (like a launch), also with the transport stopped. Refusals: nicht_geladen (nothing loaded), spur_bereich (no machine track with that id, or no room), ausserhalb_bereich (param
   // outside the device's range, value outside 0..1 or not finite). Callback thread, no allocation, no lock.
   LaunchGrund geraet_wert_live(uint64_t kennung, int param, float wert);
+  // The same value for the start of that track that waits at `ab_beat`: held, not heard before, and set after the kit of that start (it wins over it; older live values of knobs the kit carries are void as
+  // ever). From then on it is a live value. A silent track also takes it at once (inaudible; its smoothers are there by the first note). A new start or swap of the device
+  // drops it. Extra refusal: zu_spaet (no start waits at that beat). Callback thread, no allocation.
+  LaunchGrund geraet_wert_start(uint64_t kennung, int param, float wert, double ab_beat);
+  // Takes back the launch (start or stop) of a machine track that waits for `ab_beat`: receipt 7 for it, the track plays on as if it had never been sent. ok also when
+  // nothing waits for that beat and it lies ahead of `beat_jetzt` (nothing of it can run); zu_spaet when it has run; spur_bereich for no machine track. Callback thread.
+  LaunchGrund launch_verwerfen(uint64_t kennung, double ab_beat, double beat_jetzt);
   uint32_t launch_aenderung() const { return launch_aend_; }   // increments on every state change
   int warp_stimmen() const;          // Paket 1.13: davon gewarpt (nur Prüfung und Kosten)
   int werk_stimmen() const;          // Paket 1.13 Slice 2: davon im Warp-Werk (COMPLEX, TONES), eine auslaufende mitgezählt
@@ -356,6 +364,9 @@ class Arrangement {
   void abgriff_abbrechen(int64_t s, const Karte& k);   // /k/set/neu: like freeze_abbrechen
   int64_t hole_abgriff_gestartet() { const int64_t v = abg_gestartet_bei_; abg_gestartet_bei_ = -1; return v; }
   ArrAbgriff* hole_abgriff_fertig() { ArrAbgriff* f = abg_fertig_; abg_fertig_ = nullptr; return f; }
+  // ---- live tap (scope_tap.h, arr_scope.cpp): the points inside the arrangement. The tap belongs to the caller (the kern) and outlives this object;
+  // block() writes every arrangement slot of it (zeros and "gone" for a point that does not exist). nullptr: no tap. Callback thread.
+  void set_scope(ScopeTap* t) { scope_ = t; ins_.set_scope(t); }
   // ---- plan 1.11 T12 (arr_export_run.cpp): the real-time export of the production master, the third sibling of the freeze (untouched). Called in the callback at the block start s.
   // false with grund: nicht_geladen, belegt (transport, freeze, tap or another export runs or waits to be collected), ausserhalb_bereich, zu_gross (more than 3600 s). The job is NOT
   // touched on a refusal (the caller tells the writer). Afterwards the job belongs to the writer thread as soon as the run ended (ArrExportLauf::phase): the core keeps only copies.
@@ -507,6 +518,12 @@ class Arrangement {
   void abg_ende(int64_t s, int32_t status);
   void abg_blockende(int m);   // end of mischen(): silence for an idle strip, then the end of the run when the window is complete
   bool abg_ziel(int art, int punkt) const { return abg_ && abg_->art == art && abg_->punkt == punkt; }
+  // live tap (arr_scope.cpp): scope_track_pre() takes the input of a tapped track whose chain does not run in a track unit; scope_finish() ends the block
+  bool scope_on() const { return scope_ && scope_->arrangement(); }
+  void scope_track_pre(int m);
+  void scope_finish(int m);
+  bool scope_present(const ScopePoint& p) const;
+  ScopeTap* scope_ = nullptr;
   // plan 1.11 T12 (arr_export_run.cpp): export_block() runs in block() next to abgriff_block (sets exp_s0_), export_blockende() at the end of mischen() after the PM post point
   void export_block(int64_t s0, int m);
   void export_blockende(int m);
@@ -561,8 +578,8 @@ class Arrangement {
   MSpur ms_[ARR_MLAUNCH_SPUREN];
   // K4: the control row maschine/<platz>/fill. regler_mfill_[row] = place 1..4, 0: none (regler_binden). setze_sofort sets mfill_w_, verlauf hands the course of the block in mfill_vl_; mlaunch_block latches
   // the last sample of the course (the fill switch is read once per block, like a hand switch) and drops the pointer (it is good for one block).
-  float mfill_w_[5] = {};
-  const float* mfill_vl_[5] = {};
+  float mfill_w_[PULT_MACHINE_PLACES + 1] = {};
+  const float* mfill_vl_[PULT_MACHINE_PLACES + 1] = {};
   int8_t regler_mfill_[cypherdj::stellwerk::MAX_REGLER];
   // Colour type per track: the row spur/<n>/color/art (-1 = follow the global art col_art_, 0..5 own). regler_colspur_[row] = track index 0..127, -1: none (regler_binden). setze_sofort sets col_eigen_,
   // verlauf hands a course whose last sample the track's filter stage takes once per block (mischen_spur), like mfill_vl_. Plain stores, callback thread, no allocation.
@@ -574,7 +591,7 @@ class Arrangement {
   /// Tests only: the row spur/<spur+1>/color/art without a table.
   void test_color_eigen_setzen(int spur, float w) noexcept { if (spur >= 0 && spur < ARR_SPUREN) { col_eigen_[spur] = w; col_eigen_vl_[spur] = nullptr; } }
  private:
-  float mfill(int platz) const noexcept { return platz >= 1 && platz <= 4 ? mfill_w_[platz] : 0.0f; }
+  float mfill(int platz) const noexcept { return platz >= 1 && platz <= PULT_MACHINE_PLACES ? mfill_w_[platz] : 0.0f; }
   struct MLive { uint64_t kennung = 0; int param = 0; float wert = 0.0f; };   // a live base value recorded by geraet_wert_live, applied at the next block start
   static constexpr int MLIVE_MAX = 64;
   MLive mlive_[MLIVE_MAX];
@@ -654,7 +671,7 @@ class Arrangement {
   double send_p_ende_ = 0.0;                           // project beat of the last running sample of the last running block (a start or a jump back breaks the ramp)
   float auto_zuletzt_[ARR_AUTO_SLOTS][AUTO_FELDER] = {};   // last value written to auto_buf_ (dB for the fader, pan units for pan)
   bool auto_war_[ARR_AUTO_SLOTS][AUTO_FELDER] = {};        // the field wrote auto_buf_ in the last block
-  // Step hold (task 8 fallback): the lane value is taken over for up to auto_schritt_ samples, so the mixer computes the gain (std::pow, cos/sin) only when the
+  // Step hold (task 8 fallback): the lane value is taken over for up to auto_schritt_ samples, so the mixer computes the gain (std::pow, the balance) only when the
   // value changes. A step larger than AUTO_HALT_DB (fader) or AUTO_HALT_PAN (pan) is taken at once. Mute and solo are not held (0/1 jumps). Live and render run the same function.
   int auto_schritt_ = 16;                          // samples per hold (1: every sample); set_auto_schritt is a test seam
   int auto_halt_n_[ARR_AUTO_SLOTS][AUTO_FELDER] = {};      // samples the held value still stays
@@ -728,9 +745,9 @@ class Arrangement {
   int8_t fx_slot_[ARR_SPUREN];
   uint64_t fx_slot_kennung_[ARR_FX_POOL] = {};
   int fx_art_[ARR_FX_EINHEITEN] = {};
-  double fx_beats_[ARR_FX_EINHEITEN] = {1.0, 1.0};
+  std::array<double, ARR_FX_EINHEITEN> fx_beats_ = filled<double, ARR_FX_EINHEITEN>(1.0);
   float fx_wet_[ARR_FX_EINHEITEN] = {};
-  float fx_p1_[ARR_FX_EINHEITEN] = {0.5f, 0.5f};
+  std::array<float, ARR_FX_EINHEITEN> fx_p1_ = filled<float, ARR_FX_EINHEITEN>(0.5f);
   bool fx_an_[ARR_FX_EINHEITEN] = {};
   bool fx_auf_[ARR_FX_EINHEITEN][ARR_FX_POOL] = {};   // the instance input of the slot is open (spur/<n>/fx/<u> switched on), as Mixer::fx_zuw_
   double fx_beat0_ = 0.0, fx_bps_ = 128.0 / 60.0 / 48000.0;

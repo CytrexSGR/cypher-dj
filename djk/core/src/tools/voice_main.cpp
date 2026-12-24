@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "cypherdj/instance.h"
+#include "cypherdj/pult_table.h"
 
 namespace {
 
@@ -140,7 +141,7 @@ int main(int argc, char** argv) {
     else eingang = -1;
   }
   const char* inst = cdj_instanz();
-  if (eingang < 1 || eingang > 4 || cdj_instanz_k(inst) < 0) {
+  if (!cdj::is_input_pair(eingang) || cdj_instanz_k(inst) < 0) {
     std::fprintf(stderr, "usage: cypherdj-stimme --eingang <1..4> [--ohne-verbinden]   (CYPHERDJ_INSTANZ empty or a..i)\n");
     return 2;
   }

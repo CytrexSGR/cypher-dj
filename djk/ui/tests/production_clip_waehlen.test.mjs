@@ -58,6 +58,31 @@ function seiteMitAuswahl(start) {
   return { ctx, setze, start: start && (() => setze(start)) };
 }
 
+// Two quick presses of DUPLICATE CLIP: the second one duplicates the first copy. With the selection of the press both copies landed on the same bar.
+test('two quick duplicates lie one behind the other', async (t) => {
+  t.after(installiereDom());
+  const clip = (id, start) => ({ id, start_beat: start, laenge_beats: 4 });
+  const mit = (...clips) => ({ spuren: [{ id: 'sp', clips }], gruppen: [] });
+  const { ctx, setze } = seiteMitAuswahl();
+  setze(mit(clip('c1', 0)));
+  ctx.setzeAuswahl(['c1']);
+  const gesendet = [];
+  let kette = Promise.resolve();   // like the writer of the page: one change after the other, computed when it is its turn
+  ctx.aendereAus = (rechne) => {
+    const lauf = kette.then(async () => {
+      const a = rechne(ctx.st.projekt);
+      await new Promise((r) => setTimeout(r, 10));
+      for (const b of a.befehle) { gesendet.push(b.ziel_beat); setze(mit(...ctx.st.projekt.spuren[0].clips, clip(`c${gesendet.length + 1}`, b.ziel_beat))); }
+      return true;
+    });
+    kette = lauf.then(() => undefined);
+    return lauf;
+  };
+  ctx.clipAktion('duplizieren'); ctx.clipAktion('duplizieren');
+  for (let i = 0; i < 100 && gesendet.length < 2; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(gesendet, [4, 8]);
+});
+
 test('with the real selection: unfold, the new project arrives, then the clip is selected and the detail area is told (the piano roll opens from there)', async (t) => {
   t.after(installiereDom());
   const geladen = gruppenProjekt(true, true), entfaltet = gruppenProjekt(false, false);

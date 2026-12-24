@@ -1,9 +1,10 @@
 // Event stream handling: /strom dispatch, announcements, Cypher state, control desk socket.
 import { DECKS, setzeZielKurve } from './curves.js';
+import { pultStreamSendTargets } from './pult.js';
 import { mixAufnehmen, gateAufnehmen } from './effects.js';
 import { kanalKennung, istKanalZustand } from './live_module.js';   // live modules task 4
 import { cypherStand, handAnzeige } from './messages.js';
-import { loopdeckEreignis } from './loopdeck/view.js';
+import { playerEreignis } from './loopdeck/view.js';
 import { maschineEreignis } from './maschine/platz.js';
 import { live, liveEreignis, liveOffen, merkeArr, pruefeLiveSpaeter, zeichneLive } from './live_view.js';
 import { produktion, werkbank, tracker } from './seitenrahmen.js';
@@ -12,7 +13,7 @@ import { busMix, gateMix, zeigeBusMesser, zeigeGateMesser, zeigeMasterLimiter, z
 import { zeigeKeylock, zeigeLink, zeigeClock } from './tempo_view.js';
 import { GRUND_TEXT, eintragVon, zeigeDeck, zeigeKiste, zeigePegel, zeigeSchlag } from './deck_view.js';
 import { fxRoutingVomKern, fxVomKern, fxZuweisungVomKern, setzeFxLaengen } from './beat_fx_view.js';
-import { bkMarkeSpaeter, holeBkSpaeter, setzeGraphenGeladen } from './graphs_view.js';
+import { bkMarkeSpaeter, holeBkSpaeter, hostFolgen, setzeGraphenGeladen } from './graphs_view.js';
 import { lernEreignis, zeigeSendKnobs, holeLernen } from './learn_view.js';
 import { registerHand, registerFokus, registerProjekt } from './register_view.js';
 import { fokus } from './controller_fokus.js';
@@ -23,8 +24,9 @@ import { zeigeCtlMarke } from './ctl_track_marker.js';
 import { zeigeApcBank } from './apc_bank_marker.js';
 import { spurHandEcho } from './production/track_heads.js';
 import { zeilenEcho } from './production/device_view.js';
-import { baueRecLaengen, ladeLoops, recAktiv, recEnde, setzeLetzterBeat, taktText, uhrKopf, zeigeRec } from './loop_rec_view.js';
-import { zeigeWert } from './controls_view.js';
+import { baueRecLaengen, ladeLoops, recAktiv, recEnde, setzeLetzterBeat, uhrKopf, zeigeRec } from './loop_rec_view.js';
+import { loopNotice } from './loop_notice.js';
+import { griffeAufVorgabe, zeigeWert } from './controls_view.js';
 import { zeigeColor } from './color_view.js';
 import { remixFp } from './remix_window.js';
 import { kompPegelAufnehmen } from './face/comp.js';
@@ -34,7 +36,10 @@ import { instrumenteAnsicht } from './effects_bindung.js';
 import { proTaktJetzt, setzeProTakt, takteProLive, zaehlerVon } from './bar_live.js';
 import { zeichneSeq } from './seq_view.js';
 import { holeLage } from './slots_view.js';
+import { nimmEinMaske } from './input_view.js';
 import { zeigeVerhalten } from './strudel_verhalten.js';
+
+const SEND_KNOB_ECHO = new RegExp(String.raw`^(?:${pultStreamSendTargets.join('|')})\/bk\/`);
 
 // Demo overlay: the line "what Cypher is doing now" (POST /ansage). It stays while the text is new and fades after a
 // reading time (4 s plus 60 ms per character); an empty line (f null) hides it at once.
@@ -67,6 +72,16 @@ async function holeTaktart() {
   try { uebernimmTaktart(takteProLive((await (await fetch('/lage')).json()).taktart)); } catch { /* the counter stays as it was */ }
 }
 
+// A core that came up without continuation reports only what changes from its defaults: what the page still holds of the old core is not true any more.
+function vergissRegler() {
+  const alt = Object.keys(zustand.regler);
+  for (const p of alt) delete zustand.regler[p];
+  for (const p of alt) zeigeWert(p);
+  griffeAufVorgabe();   // zeigeWert moves a handle only for a reported value
+  zeigeWerkzeug(); zeigeKeylock(); zeigeClock(); zeigeColor();
+  for (const a of spektrumAnsichten) a.setzeQuelle(0);
+}
+
 export function strom() {
   const q = new EventSource('/strom');
   const kernLeben = new KernLeben();
@@ -79,7 +94,7 @@ export function strom() {
     try { geraetFensterEreignis(a, f); } catch (e) { console.error('Device window:', e); }   // the #geraet window mode (no-op elsewhere)
     try { zielFensterEreignis(a, f); } catch (e) { console.error('Stage window:', e); }   // the #geraet=ins:/ret:/grp:/master window mode (no-op elsewhere)
     try { maschineEreignis(a, f); } catch (e) { console.error('Machine view:', e); }   // machine places: maschine, proj, stand, /uhr
-    try { loopdeckEreignis(a, f); } catch (e) { console.error('Loop deck view:', e); }   // loop deck P2: proj, loopdeck, /uhr
+    try { playerEreignis(a, f); } catch (e) { console.error('Loop player view:', e); }   // loop deck P2: proj, loopdeck, /uhr
     if (a === '/zustand/arr') { merkeArr(f); zeigeMasterLimiter(f); }   // the transport clock of the live container; the MASTER tab's LIMITER meter reads limiter_db
     switch (a) {
       case 'stand':
@@ -106,12 +121,15 @@ export function strom() {
       case 'taktart': uebernimmTaktart(f.proTakt); break;   // studio-taktart: the open project's meter changed (only sent when it is not 4/4 or leaves it)
       case 'hand': handLage = handAnzeige(f); zeigeCypher(); break;   // agent stop switch of the page server
       case 'ansage': zeigeAnsage(f); break;   // demo overlay (POST /ansage)
+      case 'notice': melde(f.text); break;   // a line of the page server for the message line (the GAIN hint of a place)
       case 'graphen': setzeGraphenGeladen(f.geladen); break;   // S12
       case 'lernen': lernEreignis(f); break;   // S19
       case 'controller_fokus': fokus.vomServer(f); registerFokus(f); zeigeCtlMarke(f); holeLernen(); break;   // the follow assignments moved with the focus: the LED colours of the Strudel knobs follow (ctl_farben_stream.js)
       case 'pult': zeigeApcBank(f); break;   // the APC20 bank in PRODUCTION (areas/controller/pult_production.ts)   // the synth in front or what a controller place applied changed (page server, body of GET /controller/fokus)
-      case '/e/hand': registerHand(String(f.pfad ?? '')); break;   // a controller moved a control: the Controllers window marks its row
-      case 'proj': registerProjekt(f); holeBkSpaeter(); liveEreignis(a, f); holeLage(); break;   // S17: the project changed or was opened; live modules task 4: the panel follows
+      case '/e/hand': registerHand(String(f.pfad ?? '')); hostFolgen(f.pfad, f.wert); break;   // a controller moved a control: the Controllers window marks its row
+      case 'proj': registerProjekt(f); holeBkSpaeter(); liveEreignis(a, f); holeLage(); if (f.sound_notice) melde(f.sound_notice, true, true); break;   // S17: the project changed or was opened; live modules task 4: the panel follows
+      case 'inputs': holeLage(); break;   // audio inputs: a device was assigned elsewhere, the pair of a place may have moved
+      case '/zustand/ein': nimmEinMaske(f.verbunden); break;   // audio inputs: which pairs the core has linked ("not connected")
       case 'modul': liveEreignis(a, f); break;   // live modules task 4: slot state of the module export (separation)
       case 'session': liveEreignis(a, f); break;   // loop deck pop-up: the state of one column changed ({spur_id, lauf})
       case 'maschine': liveEreignis(a, f); break;   // machine write ({platz, rev}): read the project when its revision differs
@@ -138,9 +156,9 @@ export function strom() {
         if (f.pfad === 'keylock') { zeigeKeylock(); DECKS.forEach(zeigeDeck); }   // Keylock 3: Taste und VARI
         if (f.pfad === 'clock') zeigeClock();   // CLOCK: the core's report moves the button
         if (f.pfad === 'color/param' || f.pfad.endsWith('color/art')) zeigeColor();
-        if (f.pfad === 'spektrum/kanal') for (const a of spektrumAnsichten) a.setzeQuelle(f.wert);   // A7b
+        if (f.pfad === 'spektrum/kanal') { spektrumLeihe.beiEcho(f.wert); for (const a of spektrumAnsichten) a.setzeQuelle(f.wert); }   // A7b
         { const m = /^(.+?\/\d)\/(?:gate|util|mb|lim)\/[\w/]+$/.exec(f.pfad); if (m) zeigeWerkzeug(m[1]); }   // A8, A8b (bus multiband and limiter)
-        if (/^fx\/[34]\/bk\//.test(f.pfad)) zeigeSendKnobs();   // S14: the send-return knobs follow the echo (also a move by Cypher)
+        if (SEND_KNOB_ECHO.test(f.pfad)) zeigeSendKnobs();   // S14: the send-return knobs follow the echo (also a move by Cypher)
         if (/^master\/bk\//.test(f.pfad)) zeigeSendKnobs();   // the knobs of the master insert (MASTER tab, same row type) follow it too
         { const m = /^(.+)\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/.exec(f.pfad); if (m && instrumenteSichtbar() && m[1] === instrumenteAnsicht.gewaehlt()) instrumenteAnsicht.aktualisiere(); }   // ... and the panel in INSTRUMENTS
         if (f.halter === 'mensch') spurHandEcho(f.pfad, f.wert);   // a hand moved a track fader or pan: the PRODUCTION heads show it at once
@@ -182,6 +200,10 @@ export function strom() {
         if (deckAnsicht[f.deck]) zeigeDeck(f.deck);
         break;
       }
+      case 'stems_fallback':   // the core refused the stems for memory: the server loads the original, the refusal of the first try says nothing
+        zustand.eigeneLaden.delete(f.id);
+        melde(`Deck ${BUCHSTABE[f.deck]}: not enough memory for the stems, loading the original`);
+        break;
       case '/q': {
         const eig = zustand.eigeneLaden.get(f.id);
         if (eig && f.status === 6) melde(`Load to deck ${BUCHSTABE[eig.deck]} refused: ${GRUND_TEXT[f.grund] ?? f.grund}`, true);
@@ -190,12 +212,17 @@ export function strom() {
       case '/pegel': zeigePegel(f.kanal, f.spitze_db); break;
       case '/e/mitschnitt':
         if (f.name === recAktiv) recEnde(f.status === 0);  // ein fremder REC (Cypher) beendet den eigenen nicht
-        melde(f.status === 0 ? `Loop “${f.name}” recorded (${taktText(f.beats, proTaktJetzt())})`
-          : `Recording “${f.name}” failed`, f.status !== 0);
+        { const n = loopNotice(f, proTaktJetzt()); if (n) melde(n.text, n.error); }
         if (!$('[data-tabelle="loops"]').hidden) ladeLoops();
         break;
-      case '/e/neustart': recEnde(); break;  // REC: Puffer starb mit dem Kern
-      case '/k/willkommen': if (kernLeben.willkommen(f)) recEnde(); break;  // generation 0 again sends no /e/neustart: the sample counter falls, the REC buffer died as well
+      case '/e/neustart': recEnde(); spektrumLeihe.beiNeuemKern(); break;  // REC: Puffer starb mit dem Kern
+      case '/k/willkommen':   // generation 0 again sends no /e/neustart: the sample counter falls, the REC buffer died as well
+        if (kernLeben.willkommen(f)) {
+          recEnde();
+          if (Number(f.generation) === 0) vergissRegler();   // no continuation: the new core stands at its defaults
+          spektrumLeihe.beiNeuemKern();
+        }
+        break;
       case '/e/protokollfehler': melde(`Core rejected ${f.adresse}: ${f.grund}`, true); break;
       default: break;
     }
@@ -273,5 +300,5 @@ export async function leitstand() {
     };
     ws.onclose = () => { cypherLage = { ...cypherLage, vorschlag: null }; zeigeCypher(); leitstandDa = false; taktVomLeitstand = false; seq = 0; $('#v-leitstand').classList.remove('an'); setTimeout(verbinde, 2000); };
   };
-  verbinde();
+  if (k.leitstand_ws) verbinde();   // without an address (no control centre behind this page) there is nothing to connect to
 }

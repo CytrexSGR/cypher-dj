@@ -6,8 +6,8 @@ After the set four steps drive the loop deck pop-up and the clip editor (`popup=
 scene with a tempo), j2.scheiben (8 slices of a synthetic cell, a slice launch and a slice order heard in a recording), j2.warp (the cell on the
 bar grid at another master tempo, keylock on and off, transpose) and j2.geraete (a device added on the DEVICES tab changes the sound).
 
-The set: loop deck cells from the starter loops (decks 1 and 2, three tracks, two rows), three Strudel streams, one SEQ pattern, a scene
-change every 2 minutes, the four container faders moved on a fixed script. `--kurz` runs 2 minutes with a scene every 20 s.
+The set: loop deck cells from the starter loops (both halves of the loop player, three tracks each, two rows), three Strudel streams, one SEQ pattern, a scene
+change every 2 minutes, the faders of the places that play (loop player, C, D) moved on a fixed script. `--kurz` runs 2 minutes with a scene every 20 s.
 `j2.set` is green when the core's xrun delta stays within the idle baseline scaled to the phase length, the master never stays silent
 for more than 2 s outside planned breaks, and never clips. The set recording (`/mitschnitt/*`) covers the whole phase.
 """
@@ -16,15 +16,19 @@ import math
 import re
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 from tour import runner as laeufer
 import dauerlauf
 
+sys.path.append(str(Path(__file__).resolve().parents[2] / "contract"))
+import pult_table as pult_tabelle  # noqa: E402  (generated from djk/contract/pult.json)
+
 from .j2_popup import (  # noqa: F401  (re-exported: the tests use them as j2.<name>)
     RATE, SCHEIBEN_LOOP, SCHEIBEN_BEATS, SCHEIBEN_N, SCHEIBEN_FRAMES, _SCHEIBE_FRAMES, _ZYKLUS_HZ, SCHEIBEN_HZ, SCHEIBEN_GRENZEN,
-    SCHEIBEN_PEGEL, TEST_DECK, TEST_SPUR, TEST_ZELLE, FADER_AUS_DB, MASTER_BPM, WARP_BPM, SZENE_BPM, HOERBAR_DB, STUMM_FENSTER_S,
+    SCHEIBEN_PEGEL, TEST_TRACK, TEST_ZELLE, FADER_AUS_DB, MASTER_BPM, WARP_BPM, SZENE_BPM, HOERBAR_DB, STUMM_FENSTER_S,
     scheiben_signal, loop_schreiben, ton_spur, scheiben_laeufe, hoerstuecke, folge_von, periode_s, tonhoehe_verhaeltnis, lauflaenge_s, klirr_db,
     _Mitschnitt, _loesche, _deck_db, _master_bpm, _tempo, _spur_zeile, _zelle_zeile, _ruhe, _warte_still, _test_zelle, _zelle_start,
     _zelle_stopp, _zelle_felder, _scheiben_setzen, _ziel, _popup, _stueck_spielen, _scheiben, WARP_VARIANTEN, _warp, _insert_id, _aendern,
@@ -34,23 +38,29 @@ from .j2_popup import (  # noqa: F401  (re-exported: the tests use them as j2.<n
 STUFEN = ["graphen", "kits", "loops"]                       # never bibliothek (empty library), no demo project: the set builds its own
 OPTIONEN = ["--strudel", "--instrumente", "--bk-stroeme", "--journal", "schlank"]
 
-DECKS = (1, 2)
-SPUREN = (1, 2, 3)                                          # tracks of a deck that get a cell in both rows
-SEQ_PLATZ = 4                                               # container D (A and B hold the loop decks, C the Strudel streams)
-CONTAINER = ("deck/1/fader", "deck/2/fader", "pad/1/fader", "pad/2/fader")      # containers A to D
+HALVES = (1, 2)                                             # the two halves of the loop player
+SPUREN = (1, 2, 3)                                          # tracks of a half that get a cell in both rows
+HALF_TRACKS = pult_tabelle.FENCED_LOOP_TRACKS // len(HALVES)
+TRACKS = tuple((h - 1) * HALF_TRACKS + s for h in HALVES for s in SPUREN)   # the player tracks the set fills
+PLACE_OF_ID = dict(zip(pult_tabelle.PLACE_IDS, pult_tabelle.PLACE_NUMBERS))   # place id -> place number
+SEQ_PLATZ = PLACE_OF_ID["D"]   # container D (C plays the Strudel streams, the loop player has its own place)
+STRUDEL_PLACE = PLACE_OF_ID["C"]   # container C plays the Strudel streams
+LOOP_STRIP = pult_tabelle.strip_of_place(pult_tabelle.LOOPS_PLACES[0])   # the strip the loop player sounds on
+SET_STRIPS = (LOOP_STRIP, pult_tabelle.strip_of_place(STRUDEL_PLACE), pult_tabelle.strip_of_place(SEQ_PLATZ))   # the places the set plays on
+CONTAINER = tuple(f"{s}/fader" for s in SET_STRIPS)   # their faders, the loop player first
 FADER_START_DB = -6
 # The fixed fader script, -6 to -18 dB. A master peak of -1.127 dBFS is the master limiter's ceiling (limiter_dbtp -1.0 dBTP; its own header,
 # core/dsp/meters/include/cypherdj/dsp/master_limiter.h:10-11, measures that ceiling as -1.126 dBTP), not clipping: the master cannot reach 0 dBFS,
 # and it stayed at -1.127 dB when every fader went down by 2 dB. `j2.set` still fails on 0 dBFS, which would mean a broken limiter.
 FADER_DB = (-6, -18, -9, -15, -6, -12)
-STROEME = (1, 2, 3)
-KANAELE_SET = ("deck/1", "deck/2", "pad/1", "pad/2", "strom/1", "strom/2", "strom/3")   # container A to D and the Strudel streams in /pegel
 FEHLCODES = {0, 400, 404, 409, 500, 502, 503}               # answers the steps judge themselves, so the runner does not also mark the set red
 STROM_MUSTER = {                                            # the Strudel patterns of the dauerlauf driver, two variants per stream
     1: ['s("bd*4, [~ hh]*4")', 's("bd*4, hh*8")'],
     2: ['note("c2 [~ eb2] g2 [c2 bb1]").s("sawtooth")', 'note("c2 c2 [g1 bb1] c2").s("sawtooth")'],
     3: ['note("c4 [eb4 g4] ~ bb4")', 'note("g4 [bb4 c5] ~ eb4")'],
 }
+STROEME = tuple(STROM_MUSTER)   # the Strudel streams of the set: the streams that have a pattern
+KANAELE_SET = SET_STRIPS + tuple(f"strom/{n}" for n in STROEME)   # the strips and the Strudel streams of the set in /pegel
 SEQ_TEXT = ("folge drums  kit:starter  1bar\n"
             "noten kick 36  1/16  x...x...x...x...\n"
             "noten hat 42  1/16  ..x...x...x...x.\n")
@@ -130,11 +140,11 @@ def _seq_aufbauen(t):
 def _zellen_laden(t, loops):
     """Row 1 and row 2 of both decks: three tracks, a different starter loop per cell."""
     n = len(loops)
-    for deck in DECKS:
-        for spur in SPUREN:
-            for zelle in (1, 2):
-                name = loops[(spur - 1 + (zelle - 1) + (deck - 1)) % n]
-                _muss(t, "POST", "/loopdeck/laden", {"deck": deck, "spur": spur, "zelle": zelle, "quelle": {"loop": name}})
+    for track in TRACKS:
+        half, spur = divmod(track - 1, HALF_TRACKS)
+        for zelle in (1, 2):
+            name = loops[(spur + (zelle - 1) + half) % n]
+            _muss(t, "POST", "/loopdeck/laden", {"track": track, "zelle": zelle, "quelle": {"loop": name}})
 
 
 def _fader(t, z, pfad, db):
@@ -181,11 +191,11 @@ class _Satz:
 
 
 def _szene(t, z, k, jetzt):
-    """Scene k: row 1 or 2 on both decks, SEQ scene slot 0 or 1, one Strudel stream switches variant. Returns the pending check and the stream posted."""
+    """Scene k: row 1 or 2 of the loop player, SEQ scene slot 0 or 1, one Strudel stream switches variant. Returns the pending check and the stream posted."""
     zeile = 1 + k % 2
     slot = k % 2
     strom = k % 3 + 1
-    anfragen = [("POST", "/loopdeck/szene", {"deck": d, "zeile": zeile}) for d in DECKS]
+    anfragen = [("POST", "/loopdeck/szene", {"zeile": zeile})]   # a scene of the player is its whole row
     anfragen.append(("POST", "/seq/szene", {"slot": slot, "aktion": "starten"}))
     anfragen.append(("POST", "/strudel", {"strom": strom, "text": STROM_MUSTER[strom][(k // 3 + 1) % 2]}))
     fehl = False
@@ -198,20 +208,18 @@ def _szene(t, z, k, jetzt):
 
 
 def _szenen_lesen(t):
-    """The scene state of the page: per deck the cell each track plays, and the active SEQ scene."""
+    """The scene state of the page: per track of the set the cell it plays, and the active SEQ scene."""
     lt = t.ruf("GET", "/loopdeck/stand", erwartet=FEHLCODES)
     sq = t.ruf("GET", "/seq/szenen", erwartet=FEHLCODES)
-    zellen = {}
-    decks = (lt.j or {}).get("decks") if isinstance(lt.j, dict) else None
-    for d in DECKS:
-        deck = (decks or {}).get(str(d)) if isinstance(decks, dict) else None
-        spuren = (deck or {}).get("spuren") or []
-        zellen[d] = [((s.get("lauf") or {}).get("zelle") if isinstance(s, dict) else None) for s in spuren[:len(SPUREN)]]
+    player = (lt.j or {}).get("player") if isinstance(lt.j, dict) else None
+    tracks = (player or {}).get("tracks") or []
+    zellen = {n: ((tracks[n - 1].get("lauf") or {}).get("zelle") if n <= len(tracks) and isinstance(tracks[n - 1], dict) else None)
+              for n in TRACKS}
     return zellen, (sq.j or {}).get("aktiv") if isinstance(sq.j, dict) else None
 
 
 def _szene_stimmt(pruef, zellen, aktiv):
-    return all(len(zellen[d]) == len(SPUREN) and all(c == pruef["zeile"] for c in zellen[d]) for d in DECKS) and aktiv == pruef["slot"]
+    return all(c == pruef["zeile"] for c in zellen.values()) and aktiv == pruef["slot"]
 
 
 def _set_phase(t, z, p, xrun):
@@ -279,7 +287,9 @@ def _set_phase(t, z, p, xrun):
         db = dauerlauf.master_db(a.j) if a.code == 200 else None
         proben += 1
         kanaele = (a.j.get("kanaele") or {}) if isinstance(a.j, dict) else {}
-        erwartet = {"deck/1": loops_ab, "deck/2": loops_ab, "pad/2": seq_ab, "pad/1": min(strom_ab.values()) if len(strom_ab) == len(STROEME) else None}
+        erwartet = {LOOP_STRIP: loops_ab}
+        erwartet[pult_tabelle.strip_of_place(SEQ_PLATZ)] = seq_ab
+        erwartet[pult_tabelle.strip_of_place(STRUDEL_PLACE)] = min(strom_ab.values()) if len(strom_ab) == len(STROEME) else None
         for n in STROEME:
             erwartet[f"strom/{n}"] = strom_ab.get(n)
         for kanal in KANAELE_SET:

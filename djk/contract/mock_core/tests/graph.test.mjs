@@ -6,10 +6,12 @@ import fs from 'node:fs';
 import { fahre } from '../sequences_fast.mjs';
 import { arbeitsbestand, sende, erwarte, q } from './help.mjs';
 import { SLOTS } from '../graph.mjs';
+import { pultPlaces } from '../../pult.ts';
 
 const gruen = (r) => assert.ok(r.ok, r.fehler.join('\n'));
 const cfg = { arbeitsbestand: arbeitsbestand() };
 const osc = JSON.parse(fs.readFileSync(new URL('../../osc.json', import.meta.url).pathname, 'utf8'));
+const SENDS_MIT_GRAPH = 2;   // fx/3 and fx/4
 const frage = (id, quelle) => ['/k/graph/frage', 'hs', id, quelle];
 
 test('graph: /k/graph/frage from andreas answers one /e/graph per slot, all empty, then quittung 1 and 3', () => {
@@ -20,7 +22,7 @@ test('graph: /k/graph/frage from andreas answers one /e/graph per slot, all empt
   ], { cfg });
   gruen(r);
   const g = r.log.filter((m) => m.adresse === '/e/graph');
-  assert.equal(g.length, 14);   // 4 containers, fx/3, fx/4, master, 7 instrument streams
+  assert.equal(g.length, pultPlaces + SENDS_MIT_GRAPH + 1 + 7);   // the place strips, fx/3, fx/4, master, 7 instrument streams
   assert.deepEqual(g.map((m) => m.werte[0]), osc.werte.graph_platz.liste);
   assert.ok(g.every((m) => m.werte[1] === ''));
 });
@@ -36,7 +38,7 @@ test('graph: a bad quelle gets 6 ausserhalb_bereich and no /e/graph', () => {
 
 test('graph: the slot list equals osc.json graph_platz', () => {
   assert.deepEqual(SLOTS, osc.werte.graph_platz.liste);
-  assert.equal(SLOTS.length, 14);
+  assert.equal(SLOTS.length, pultPlaces + SENDS_MIT_GRAPH + 1 + 7);
 });
 
 // D4 latency rule of /k/kanal/graph (mirrors core net_erz.cpp): the channel inserts take an effect graph with up to 128 samples of latency (uncompensated),

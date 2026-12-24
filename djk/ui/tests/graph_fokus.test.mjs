@@ -51,6 +51,16 @@ test("waehleGraph: after the load the window focus keeps this synth ('graph' is 
   assert.deepEqual(gesendet, [{ kanal: 'erz/7' }], 'an older source (strudel, instrumente) does not pull the focus back');
 });
 
+test('waehleGraph: the first instrument of a stream shows no error about panel defaults (no graph is loaded yet; the load itself sets the defaults)', async () => {
+  graphenInfo.graphen.push({ name: 'synth-y', art: 'instrument', regler_namen: {} });
+  attrappe.antworten['GET /graphen/panel'] = { j: { panel: { sections: [{ id: 's', controls: [{ type: 'knob', bind: { param: '1' }, default: 0.3 }] }] }, regler: {} } };
+  attrappe.antworten['POST /regler'] = { code: 409, j: { fehler: 'kein_graph', text: 'no graph is loaded on stream 8' } };
+  antwort({ quittung: true });
+  attrappe.anrufe.length = 0;
+  await waehleGraph('erz/8', 'synth-y');
+  assert.deepEqual(attrappe.anrufe.filter((a) => a.methode === 'POST').map((a) => a.url), ['/regler', '/graph'], 'the defaults were sent and refused, the graph was loaded');
+  assert.doesNotMatch(document.querySelector('#meldung').textContent, /Panel defaults/);
+});
 function fakeWurzel() {
   const ls = {};
   return { innerHTML: '', querySelector() { return { id: 'k' }; }, addEventListener(t, f) { (ls[t] ??= []).push(f); }, ls };

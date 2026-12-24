@@ -5,9 +5,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
+#include "cypherdj/pult_table.h"
+
 namespace cdj {
+
+static_assert(cypherdj::dsp::kAnzahlSends == PULT_SENDS, "pult.json sends: dsp channel_strip.h kAnzahlSends and the Regler enum send_1..send_N follow by hand");
 
 // K9: the channel names are the paths of pult.json: containers first, then the buses.
 int Mixer::kanal_index(const char* name) {
@@ -104,7 +110,14 @@ Mixer::Mixer(const sw::ReglerTabelle& tab) : tab_(tab), n_regler_(tab.anzahl()) 
           break;
         case sw::Rolle::fx_rueckweg:   // "fx/<n>/rueckweg"
           z.rolle = MixRolle::fx_rueckweg;
-          z.fx = static_cast<int8_t>(std::min(3, std::max(0, d.pfad[3] - '1')));   // Pfad fx/<1..4>/rueckweg
+          {   // fx/<n>/rueckweg: n is a send of pult.json sends; a row that names no send is an inconsistent table (no silent clamp)
+            const int s = member_of_path(PultEntity::send, d.pfad);
+            if (s == 0) {
+              std::fprintf(stderr, "mixer: %s names no send of pult.json sends\n", d.pfad);
+              std::abort();
+            }
+            z.fx = static_cast<int8_t>(s - 1);
+          }
           break;
         default: z = (d.rolle >= sw::Rolle::strom_komp_an && d.rolle <= sw::Rolle::strom_komp_sc) ? strom_komp_zuweisung(d.pfad, static_cast<int>(d.rolle) - static_cast<int>(sw::Rolle::strom_komp_an)) : MixZuweisung{MixRolle::spaeter}; break;   // strom/<n>/komp/*; fx/notenwert, fx/rueckkopplung (Scheibe 47) stay later
       }

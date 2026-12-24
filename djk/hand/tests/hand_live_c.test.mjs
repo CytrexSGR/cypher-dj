@@ -76,7 +76,7 @@ test('C1 regler: a single move is exactly as before', async (t) => {
 const STAND = {
   '/lage': [200, { decks: [{ deck: 1, status: 2 }, { deck: 2, status: 0 }, { deck: 3, status: 3 }, { deck: 4, status: 1 }], regler: { 'master/pegel': -6 } }],
   '/maschine/stand': [200, { 1: null, 2: { spuren: [{ lauf: { muster: 3 } }, { lauf: { muster: null } }], lauf: { muster: 3 } }, 3: { spuren: [{ lauf: { muster: null } }], lauf: { muster: null } }, 4: null }],
-  '/loopdeck/stand': [200, { decks: { 1: { spuren: [{ lauf: { zelle: 2 } }, { lauf: { zelle: null } }] }, 2: null } }],
+  '/loopdeck/stand': [200, { player: { tracks: [{ lauf: { zelle: null } }, { lauf: { zelle: 2 } }] } }],
 };
 const stilleStub = (extra = {}) => (m, u, k) => {
   if (extra[u]) return extra[u];
@@ -92,8 +92,8 @@ test('C3 stille alles: stops running decks, machines, loop decks and the transpo
   assert.equal(r.fehler, false, JSON.stringify(r.j));
   assert.ok(r.j.stroeme.length >= 3, 'the strudel silence stays');
   const stopps = gesehen.filter((g) => g.methode === 'POST' && /stopp|transport/.test(g.pfad)).map((g) => `${g.pfad} ${JSON.stringify(g.koerper)}`).sort();
-  assert.deepEqual(stopps, ['/deck/stopp {"deck":1}', '/deck/stopp {"deck":3}', '/loopdeck/stopp {"deck":1}', '/maschine/stopp {"platz":2}', '/proj/transport {"aktion":"stopp"}'].sort());
-  assert.deepEqual(r.j.gestoppt.map((x) => x.art + (x.nr ?? '')).sort(), ['deck1', 'deck3', 'loopdeck1', 'maschine2', 'transport']);
+  assert.deepEqual(stopps, ['/deck/stopp {"deck":1}', '/deck/stopp {"deck":3}', '/loopdeck/stopp {}', '/maschine/stopp {"platz":2}', '/proj/transport {"aktion":"stopp"}'].sort());
+  assert.deepEqual(r.j.gestoppt.map((x) => x.art + (x.nr ?? '')).sort(), ['deck1', 'deck3', 'loopdeck', 'maschine2', 'transport']);
   assert.equal(r.j.master_pegel, -6);
 });
 
@@ -111,7 +111,38 @@ test('C3 stille without alles stays as before: only the strudel streams, no othe
   const r = await rufe(c, 'stille', {});
   assert.equal(r.fehler, false, JSON.stringify(r.j));
   assert.equal(r.j.gestoppt, undefined);
-  assert.equal(gesehen.some((g) => /\/(deck|loopdeck|maschine)\/stopp|\/proj\/transport/.test(g.pfad)), false);
+  assert.equal(gesehen.some((g) => /\/(deck|loopdeck|maschine)\/stopp|\/proj\/transport|\/abbruch/.test(g.pfad)), false);
+});
+
+test('C3 stille alles ends my automation tracks before anything is silenced, so none starts a machine again', async (t) => {
+  const { c, gesehen } = await aufbau(t, stilleStub({ '/spur': [200, [{ name: 'drop', quelle: 'cypher' }, { name: 'his', quelle: 'andreas' }]] }));
+  const r = await rufe(c, 'stille', { alles: true });
+  assert.equal(r.fehler, false, JSON.stringify(r.j));
+  const posts = gesehen.filter((g) => g.methode === 'POST').map((g) => g.pfad);
+  assert.ok(posts.includes('/abbruch'), posts.join(' '));
+  assert.ok(posts.indexOf('/szene') < posts.indexOf('/abbruch'), 'the snapshot first');
+  assert.ok(posts.indexOf('/abbruch') < posts.indexOf('/strudel'), 'no pattern of a track writes over the silence');
+  assert.ok(posts.indexOf('/abbruch') < posts.indexOf('/maschine/stopp'));
+  assert.deepEqual(r.j.gestoppt.filter((x) => x.art === 'spur'), [{ art: 'spur', name: 'drop' }], 'the track of the human stays and is not claimed');
+});
+
+test('C3 stille alles also stops a machine that only waits for its start', async (t) => {
+  const wartet = { muster: null, ab_beat: 0, wartend: { muster: 1, ab_beat: 32 } };
+  const steht = { muster: null, ab_beat: 0, wartend: null };
+  const { c, gesehen } = await aufbau(t, stilleStub({ '/maschine/stand': [200, { 1: { spuren: [{ lauf: wartet }, { lauf: steht }] }, 2: { spuren: [{ lauf: steht }] } }] }));
+  const r = await rufe(c, 'stille', { alles: true });
+  assert.deepEqual(gesehen.filter((g) => g.pfad === '/maschine/stopp').map((g) => g.koerper)[0], { platz: 1 });
+  assert.ok(r.j.gestoppt.some((x) => x.art === 'maschine' && x.nr === 1), JSON.stringify(r.j.gestoppt));
+  const posts = gesehen.filter((g) => g.methode === 'POST').map((g) => g.pfad);
+  assert.ok(posts.indexOf('/maschine/stopp') < posts.indexOf('/strudel'), `the waiting start goes before the slow part: ${posts.join(' ')}`);
+});
+
+test('C3 stille alles leaves a running track of the human alone and names it under nicht_gestoppt', async (t) => {
+  const { c, gesehen } = await aufbau(t, stilleStub({ '/spur': [200, [{ name: 'drop', quelle: 'cypher' }, { name: 'his', quelle: 'andreas' }]] }));
+  const r = await rufe(c, 'stille', { alles: true });
+  assert.equal(r.fehler, false, JSON.stringify(r.j));
+  assert.deepEqual(r.j.nicht_gestoppt.filter((x) => x.art === 'spur'), [{ art: 'spur', name: 'his', grund: 'nur_andreas' }]);
+  assert.equal(gesehen.some((g) => g.pfad === '/spur/stopp'), false);
 });
 
 // stille over a stream with AUTO off: the answer names the stream, says that it plays on and which strip can be closed

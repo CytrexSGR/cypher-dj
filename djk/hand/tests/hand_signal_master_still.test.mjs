@@ -19,9 +19,9 @@ test('master silent, grp/3 loud: the sentence names the group and the strip of t
     'the master is silent but grp/3 carries level: a container fader is closed (read lage pad/1/fader)');
 });
 
-test('every strip has its name: place A deck/1, B deck/2, C pad/1, D pad/2', () => {
-  for (const [i, strip] of ['deck/1', 'deck/2', 'pad/1', 'pad/2'].entries()) {
-    const p = { plaetze: [0, 1, 2, 3].map((k) => (k === i ? { typ: 'strudel', gruppe: 'g' } : { typ: 'leer' })), gruppen: [{ id: 'g', nr: 7 }] };
+test('every strip has its name: place A deck/1 to H place/8 and L loops/1', () => {
+  for (const [i, strip] of ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1'].entries()) {
+    const p = { plaetze: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => (k === i ? { typ: 'strudel', gruppe: 'g' } : { typ: 'leer' })), gruppen: [{ id: 'g', nr: 7 }] };
     assert.match(masterStillSatz(kan({ master: -200, 'grp/7': -20 }), p), new RegExp(`\\(read lage ${strip}/fader\\)$`));
   }
 });
@@ -33,9 +33,9 @@ test('several loud groups are all named, a group that is not in a place is named
   assert.match(s, /grp\/1 sits in no container/);
 });
 
-test('no project to resolve the place: the four strips are named instead of a guess', () => {
+test('no project to resolve the place: every strip is named instead of a guess', () => {
   assert.equal(masterStillSatz(kan({ master: -200, 'grp/3': -14 }), null),
-    'the master is silent but grp/3 carries level: a container fader is closed (read lage deck/1, deck/2, pad/1 or pad/2 fader)');
+    'the master is silent but grp/3 carries level: a container fader is closed (read lage deck/1, deck/2, pad/1, pad/2, place/5, place/6, place/7, place/8 or loops/1 fader)');
 });
 
 test('nothing to say: the master sounds, no group carries level, a silent group, or no master reading', () => {

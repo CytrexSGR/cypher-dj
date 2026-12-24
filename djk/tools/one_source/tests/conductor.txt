@@ -1,0 +1,22 @@
+# one-source fence, test set of area conductor: no new hit (recorded by one_source_check.py --record-tests)
+djk/conductor/tests/one_source_hub.test.ts	member_list	'deck/1', 'deck/2'	test
+djk/conductor/tests/one_source_hub.test.ts	member_list	'deck/1', 'deck/2'	test
+djk/conductor/tests/one_source_hub.test.ts	path_class	deck/[1-4]	test
+djk/conductor/tests/one_source_hub.test.ts	path_class	deck/[12]	test
+djk/conductor/tests/one_source_hub.test.ts	path_class	deck\/[1-4]	test
+djk/conductor/tests/one_source_hub.test.ts	path_class	deck\/[12]	test
+djk/conductor/tests/one_source_hub.test.ts	path_class	erz/(1|2|3|5|6|7|9|10)	test
+djk/conductor/tests/one_source_hub.test.ts	path_class	erz\/(1|2|3|5|6|7|9|10)	test
+djk/conductor/tests/one_source_hub.test.ts	path_class	pad/[12]	test
+djk/conductor/tests/one_source_hub.test.ts	path_class	pad\/[12]	test
+djk/conductor/tests/one_source_hub.test.ts	path_class	send\/[1-4]	test
+djk/conductor/tests/one_source_hub.test.ts	path_class	send\/[1-4]	test
+djk/conductor/tests/allow_list.test.ts	member_list	'erz/1', 'deck/2'	test
+djk/conductor/tests/controls_info.test.ts	member_list	'bus/1', 'bus/2'	test
+djk/conductor/tests/controls_info.test.ts	member_list	'deck/1', 'deck/2'	test
+djk/conductor/tests/controls_info.test.ts	member_list	'deck/1', 'deck/2'	test
+djk/conductor/tests/controls_info.test.ts	member_list	'erz/1', 'erz/2'	test
+djk/conductor/tests/controls_info.test.ts	member_list	'pad/1', 'pad/2'	test
+djk/conductor/tests/controls_info.test.ts	member_list	'pad/1', 'pad/2'	test
+djk/conductor/tests/controls_info.test.ts	member_list	'pad/1', 'pad/2'	test
+djk/conductor/tests/controls_info.test.ts	member_list	'send/1', 'send/2'	test

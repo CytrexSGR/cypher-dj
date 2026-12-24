@@ -1,0 +1,14 @@
+# count probe expectation, entity busses, stage cheap; recorded 2026-12-21 on 789062ec2; one name per line
+count-words:busses
+name-lists
+pytest:test_name_list_universes.py::test_bk_strip_counts
+pytest:test_name_list_universes.py::test_hoer_kanal_refused
+pytest:test_name_list_universes.py::test_kanal_refused
+pytest:test_name_list_universes.py::test_one_past_follows_the_source
+pytest:test_name_list_universes.py::test_sc_ranges
+pytest:test_name_list_universes.py::test_tool_channels
+pytest:test_controls_lines_rows.py::test_row_digests_unchanged[attrappe]
+pytest:test_controls_lines_rows.py::test_row_digests_unchanged[info]
+pytest:test_schema_ties.py::test_regler_pattern_follows_the_source
+pytest:test_schema_ties.py::test_regler_pattern_tie_is_loud
+schema-regler-pfad

@@ -122,7 +122,8 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 /* Arrangement: Ecke | Lineal, darunter Köpfe | Spurfläche in EINEM senkrecht scrollenden Körper */
 .p-arr { display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: 16px 16px auto 28px minmax(0, 1fr) var(--sb-dicke, 16px); min-height: 0;
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; position: relative; }
-.p-ecke { grid-row: 1 / 5; display: flex; gap: 2px; align-items: center; padding: 0 3px; border-right: 1px solid var(--line); }
+.p-ecke { grid-row: 1 / 5; display: flex; flex-wrap: wrap; align-content: center; gap: 2px; align-items: center; padding: 0 3px; border-right: 1px solid var(--line); }
+.p-ecke .tb { white-space: nowrap; }   /* keys that do not fit go to a second row instead of breaking their word ("MACHIN") */
 .p-ecke .tb { --tb-hoehe: 18px; padding: 0 2px; font-size: 9px; letter-spacing: 0; }   /* six keys in the 264 px corner: size only, the look is the key master */
 .p-tempo-leiste { grid-column: 2; grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; height: 16px; overflow: hidden; background: var(--panel2); border-bottom: 1px solid var(--line); }
 .p-tempo-flaeche { position: relative; min-width: 0; overflow: hidden; }
@@ -246,7 +247,9 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 .p-ausgabe.laeuft { padding-right: 4px; }   /* the empty label of the idle group still costs one flex gap; the floating one costs none, so the group keeps its width */
 .p-ausgabe-text.laeuft { position: absolute; top: calc(100% + 1px); left: 0; z-index: 6; pointer-events: none; padding: 1px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
 /* 1.10 Slice 2: eine Warnung (CLIPPING, ABOVE SET LIMITER CEILING) wird nie mit Auslassung gekürzt; die Zeile bricht lieber in die nächste Reihe der Leiste um */
-.p-ausgabe-text.warnung { max-width: none; }
+.p-ausgabe-text.warnung { max-width: none; white-space: normal; overflow: visible; }
+/* the export group wraps inside the bar: warning, path and SHOW FOLDER stay in the window (they were pushed out to the right) */
+.p-transport > .p-gruppe.p-ausgabe { flex: 0 1 auto; flex-wrap: wrap; min-width: 0; max-width: 100%; }
 
 /* Paket 1.18, E-c: Varianten-Tasten A, B, C … je Gruppe in der Transportleiste */
 .p-varianten[hidden] { display: none; }
@@ -263,6 +266,8 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 .p-gstatus { color: var(--dim); }
 .p-glatenz, .p-ghinweis { color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-gzeile select, .p-gzeile input { font-size: 11px; }
+.p-gquelle { display: flex; gap: 4px; min-width: 0; }   /* device profile and, on a card with several pairs, its sockets */
+.p-gquelle select { flex: 1 1 0; min-width: 0; }
 .p-gzeile .meter { height: 6px; }
 .p-geraete [data-p="geraete-liste"] { max-height: 30vh; overflow: auto; }
 
@@ -531,6 +536,10 @@ body.produktion.bereich-instrumente #kollektionen { display: none !important; }
 #produktion .p-dock .w-dock-zeile.p-zu > :not(.w-dock-etikett) { display: none; }
 #produktion .p-dock .w-dock-zeile.p-zu > .w-dock-etikett { border-right: 0; justify-content: flex-start; padding: 2px 6px; }
 body.produktion #produktion:has(> .p-detail.p-zu) { --detail: auto; }
+/* no clip selected: CLIP is one line, the arrangement takes its height */
+body.produktion #produktion:has(> .p-detail > .p-detail-leer:not([hidden])) { --detail: auto; }
+/* rows that do not fit (groups, returns, open INPUTS, a clip) scroll: nothing lies below the window out of reach */
+body.produktion #produktion { overflow-y: auto; overflow-x: hidden; }
 .p-ins-popover.p-geraet-plugin { position: fixed; z-index: 1000; right: 16px; bottom: 16px; left: auto; margin: 0; display: block; width: min(760px, calc(100vw - 32px)); max-height: 70vh; overflow: auto; }
 .p-geraet-zu { float: right; margin-left: 6px; }
 
@@ -721,6 +730,8 @@ dialog.p-export .b-dialog button.b-dialog-zeile { padding: 4px 8px; border: 0; b
 .p-ma { position: absolute; right: 10px; top: 44px; z-index: 21; width: min(480px, calc(100vw - 20px)); max-height: 70vh; overflow: auto; padding: 8px 10px;
   display: flex; flex-direction: column; gap: 6px; background: var(--panel, #1b1b1b); border: 1px solid var(--line); border-radius: 4px; font-size: 12px; }
 .p-ma[hidden], .p-ma select[hidden] { display: none; }
+.p-ma [data-p="ma-fehler"] { margin: 0; color: var(--warn, #e0a040); }
+.p-ma [data-p="ma-fehler"]:empty { display: none; }
 .p-ma [data-p="ma-bank"] { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
 .p-ma [data-p="ma-bank"] button.leer { opacity: .4; }
 .p-ma [data-p="ma-modi"] { display: flex; gap: 4px; }

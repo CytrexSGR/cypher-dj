@@ -114,6 +114,4 @@ test('file check: invalid variations are refused', () => {
     Array.from({ length: 9 }, (_, i) => ({ name: `n${i}`, werte: [0, 0, 0, 0] }))]) {
     assert.ok(mit(v).fehler, JSON.stringify(v).slice(0, 60));
   }
-  const alt = JSON.parse(json(p)); alt.format = 'cypherdj-projekt/1';
-  assert.ok(pruefeProjekt(alt).fehler, '/1 files refuse racks and so variations');
 });

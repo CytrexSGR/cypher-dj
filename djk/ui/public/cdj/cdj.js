@@ -3,6 +3,8 @@
 // stand-in; the boot code at the end binds it to the real page. Heavy work (plan, export) never happens here: the page asks the area, which starts the units.
 // A refusal is shown with the English text the area sends. UI texts English.
 
+import { zaehlText } from '../format_text.js';
+
 // ---- pure helpers -------------------------------------------------------------------------------------------------------------------------
 
 const EINHEITEN = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
@@ -451,7 +453,7 @@ export function baueSeite({ doc, wurzel, api, bestaetige, zeit = globalThis, jet
     const teile = [kopf];
     if (lauf.laeuft) {
       teile.push(h('p', { klasse: 'dreher', rolle: 'lauf-status',
-        text: lauf.zeilen.length ? `Running: ${lauf.zeilen.length} tracks in this run` : 'A run is active on this stick' }));
+        text: lauf.zeilen.length ? `Running: ${zaehlText(lauf.zeilen.length, 'track')} in this run` : 'A run is active on this stick' }));
     }
     if (lauf.zeilen.length) {
       const sichtbar = lauf.zeilen.slice(0, ZEILEN_MAX);
@@ -485,7 +487,7 @@ export function baueSeite({ doc, wurzel, api, bestaetige, zeit = globalThis, jet
         h('ul', { klasse: 'zeilen' }, ...b.abgelehnt.slice(0, ZEILEN_MAX).map((a) => h('li', {},
           h('span', { klasse: 'titel', text: a.posten ?? a.sha.slice(0, 12) }), h('span', { klasse: 'warum', text: a.text ?? a.grund }))))) : null,
       (b.ungeprueft_zeitbasis ?? []).length ? h('p', { klasse: 'warum', rolle: 'bericht-zeitbasis',
-        text: `${b.ungeprueft_zeitbasis.length} files with an unverified time base: `
+        text: `${zaehlText(b.ungeprueft_zeitbasis.length, 'file')} with an unverified time base: `
           + HINWEIS_TEXT.zeitbasis_ungeprueft.replace('informational: ', '') }) : null,
       (b.listen ?? []).length ? h('p', { klasse: 'klein', rolle: 'bericht-listen',
         text: `Playlists written: ${b.listen.map((l) => `${l.name} (${l.tracks})`).join(', ')}` }) : null);
@@ -534,7 +536,7 @@ export function baueSeite({ doc, wurzel, api, bestaetige, zeit = globalThis, jet
       inh.listen.length ? h('div', {}, h('h3', { text: 'Playlists' }), h('ul', { klasse: 'listen' }, ...listenKnoten(inh.listen, 0, 0, titel))) : null,
       h('h3', { text: `Tracks (${inh.tracks.length})` }), tabelle,
       inh.tracks.length > ZEILEN_MAX ? h('p', { klasse: 'klein', text: `... and ${inh.tracks.length - ZEILEN_MAX} more` }) : null,
-      waisen ? h('p', { klasse: 'warnung', rolle: 'waisen', text: `${waisen} files on the stick belong to no track of the database` }) : null);
+      waisen ? h('p', { klasse: 'warnung', rolle: 'waisen', text: `${zaehlText(waisen, 'file')} on the stick ${waisen === 1 ? 'belongs' : 'belong'} to no track of the database` }) : null);
   }
 
   // ---- the detail ----------------------------------------------------------------------------------------------------------------------

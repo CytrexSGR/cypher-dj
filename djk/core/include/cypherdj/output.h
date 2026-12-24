@@ -21,7 +21,7 @@ static inline void cdj_ausgang(const float* daten, uint64_t w0, int n, float* co
     const float* f = daten + ((w0 + (uint64_t)i) % CDJ_RING_CAP) * CDJ_RING_KANAELE;
     float g = 1.0f;
     if (*eingeblendet < CDJ_EINBLENDE) { g = (float)*eingeblendet / (float)CDJ_EINBLENDE; ++*eingeblendet; }
-    for (int k = 0; k < 4; ++k) aus[k][i] = g * cdj_riegel_wert(f[k]);
+    for (int k = 0; k < (int)CDJ_RING_KANAELE; ++k) aus[k][i] = g * cdj_riegel_wert(f[k]);
   }
 }
 

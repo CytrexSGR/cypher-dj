@@ -3,7 +3,7 @@
 // resolves the old paths onto the track rows (`spur/<nr>/...`), the stream rows (`strom/<n>/bk/<k>`) or the project inserts of the track.
 import type { Projekt, Spur } from './project/model.ts';
 import { platzVonGruppe, stromSpur, strudelGruppe } from './project/model.ts';
-import { PULT_ALIAS_SUFFIXE } from '../contract/pult.ts';
+import { PULT_ALIAS_SUFFIXE, pultStroeme, pultArrTracks, pultArrReturns, pultBkN, pultSendNumbers, entityAlternation, numberPattern } from '../contract/pult.ts';
 
 export type AliasFehlerCode = 'kein_liveprojekt' | 'kein_strudel_modul' | 'keine_strom_spur' | 'kein_alias_ziel' | 'kein_modul_send' | 'keine_komp_stufe' | 'kein_graph';
 export type AliasErgebnis =
@@ -17,9 +17,14 @@ export const ALIAS_SUFFIXE: readonly string[] = PULT_ALIAS_SUFFIXE;
 /** The core has the rows spur/<nr>/pfl, trim and kill/* since K7, so the three suffixes resolve onto them (R4). */
 export const ALIAS_ZEILEN_K = true;
 /** The rows of a strom track that take direct writes and ramps (the carve-out of `ueber_projekt`, D-M1). Whether the track is a strom track is a project question: istStromZeile. */
-export const STROM_LIVE_ZEILEN = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/(fader|pan|mute|solo|filter|color\/art|pfl|trim|eq\/(tief|mitte|hoch)|kill\/(tief|mitte|hoch)|send\/[1-8]|fx\/[123]|bk\/([1-9]|[1-5][0-9]|6[0-4]))$/;
+export const STROM_LIVE_ZEILEN = new RegExp(String.raw`^spur\/${numberPattern(1, pultArrTracks)}\/(fader|pan|mute|solo|filter|color\/art|pfl|trim|eq\/(tief|mitte|hoch)|kill\/(tief|mitte|hoch)|send\/${numberPattern(1, pultArrReturns)}|fx\/[123]|bk\/${numberPattern(1, pultBkN)})$`);
 
-const ALIAS = /^erz\/([1-9]|1[0-6])\/(.+)$/;
+export const ALIAS = new RegExp(String.raw`^erz\/${numberPattern(1, pultStroeme)}\/(.+)$`);
+export const STROM_SEND = new RegExp(String.raw`^send\/(${numberPattern(1, pultSendNumbers.length)})$`);
+export const PEGEL_SPUR = new RegExp(String.raw`^spur\/${numberPattern(1, pultArrTracks)}$`);
+export const RUECK_SPUR = new RegExp(String.raw`^spur\/${numberPattern(1, pultArrTracks)}\/(.+)$`);
+export const STROM_BK = new RegExp(String.raw`^${entityAlternation('stream')}\/bk\/${numberPattern(1, pultBkN)}$`);
+export const STROM_KOMP = new RegExp(String.raw`^${entityAlternation('stream')}\/(komp\/\w+)$`);
 const BAND = /^(tief|mitte|hoch)$/;
 const ZEILE_DIREKT = /^(fader|pan|mute|solo|filter|color\/art|eq\/(tief|mitte|hoch)|fx\/[123])$/;
 const KOMP = /^komp\/(an|schwelle|ratio|attack|release|makeup|mix|sc)$/;
@@ -46,7 +51,7 @@ export function loeseAlias(p: Projekt | null, pfad: string, graphKind: (kanal: s
   if (!spur) return fehler('keine_strom_spur', `stream ${n} has no strom track in the strudel module`);
   const zeile = (zielPfad: string): AliasErgebnis => ({ art: 'zeile', pfad: zielPfad, strom: n, spur_id: spur.id });
   if (ZEILE_DIREKT.test(suffix) || suffix === 'pfl' || suffix === 'trim' || /^kill\/(tief|mitte|hoch)$/.test(suffix)) return zeile(`spur/${spur.nr}/${suffix}`);
-  const send = /^send\/([1-4])$/.exec(suffix);
+  const send = STROM_SEND.exec(suffix);
   if (send) {
     if (send[1] === '3' || send[1] === '4') return fehler('kein_modul_send', `send ${send[1]} reached an effect return that a strom track cannot reach: a strom track sends into the hall and delay of its module only`);
     const art = send[1] === '1' ? 'hall' : 'delay';
@@ -79,13 +84,13 @@ const stromSpurNr = (p: Projekt, nr: number): Spur | undefined => p.spuren.find(
  *  are bound to erz/<n>, the core reports the track (Andreas 2026-12-18: no level in the channels of the large view). null: not a strom track. */
 export function pegelAlias(p: Projekt | null, kanal: string): string | null {
   if (!p || !p.live) return null;
-  const m = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])$/.exec(kanal);
+  const m = PEGEL_SPUR.exec(kanal);
   const s = m ? stromSpurNr(p, Number(m[1])) : null;
   return s && s.strom !== undefined ? `erz/${s.strom}` : null;
 }
 export function rueckAlias(p: Projekt | null, pfad: string): string | null {
   if (!p || !p.live) return null;
-  const sm = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/(.+)$/.exec(pfad);
+  const sm = RUECK_SPUR.exec(pfad);
   if (sm) {
     const s = stromSpurNr(p, Number(sm[1]));
     if (!s || s.strom === undefined) return null;
@@ -101,11 +106,11 @@ export function rueckAlias(p: Projekt | null, pfad: string): string | null {
     }
     return null;
   }
-  const bm = /^strom\/([1-9]|1[0-6])\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/.exec(pfad);
+  const bm = STROM_BK.exec(pfad);
   if (bm) return `erz/${bm[1]}/bk/${bm[2]}`;
   // the live compressor row of a stream: erz/<n>/komp/* resolves to it while the track has no komp insert (else the insert owns the key), so its echo
   // goes back under that key (2026-12-18: the compressor face of a stream showed nothing)
-  const km = /^strom\/([1-9]|1[0-6])\/(komp\/\w+)$/.exec(pfad);
+  const km = STROM_KOMP.exec(pfad);
   if (km) {
     const s = stromSpur(p, Number(km[1]));
     return s && KOMP.test(km[2]) && !(s.inserts ?? []).some((i) => i.art === 'komp') ? `erz/${km[1]}/${km[2]}` : null;

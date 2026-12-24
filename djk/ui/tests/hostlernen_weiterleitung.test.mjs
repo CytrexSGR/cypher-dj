@@ -128,3 +128,22 @@ test('a burst on the strom row and on the erz row of the same slot shares one co
   x.w.ereignis(...hand('erz/2/bk/1', 0.9));
   assert.equal(x.befehle.length, 1);
 });
+
+test('a full 0..1 row sweep on the REAL a_osc1_param0 / a_osc1_param1 entries covers the whole display range (no clamping, no tiny steps)', async () => {
+  const { parameterTabelle } = await import('../devices_parameter.ts');
+  const tab = new Map(parameterTabelle({ art: 'surge' }).map((p) => [p.name, p]));
+  for (const [name, lo, hi] of [['a_osc1_param0', -1, 1], ['a_osc1_param1', 0, 1]]) {
+    const p = tab.get(name);
+    assert.ok(p, `${name} is in surge_bereiche.json`);
+    const befehle = [];
+    const host = { art: () => 'lv2', setzeRegler: async () => true, ruf: async (g, b) => { befehle.push(b); return { ok: true }; } };
+    const w = new Weiterleitung({ host: () => host, ziele: () => ({ 'erz/2/bk/1': { gruppe: 'bass', art: 'surge', name } }), geladen: () => ({}), surgeParameter: (n) => tab.get(n), log: () => {} });
+    for (let cc = 0; cc <= 127; cc++) { w.ereignis('/e/hand', { pfad: 'erz/2/bk/1', wert: cc / 127 }); await still(); }
+    const bis = befehle.map((b) => b.bis);
+    assert.equal(bis.length, 128);
+    assert.equal(Math.min(...bis), lo);
+    assert.equal(Math.max(...bis), hi);
+    assert.ok(befehle.every((b) => 'von' in b && b.befehl === 'fahre'), 'von is always sent with fahre');
+    assert.ok(Math.max(...bis.slice(1).map((v, i) => Math.abs(v - bis[i]))) < (hi - lo) / 100, 'steps stay small and even');
+  }
+});

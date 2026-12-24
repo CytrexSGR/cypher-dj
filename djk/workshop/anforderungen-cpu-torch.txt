@@ -1,0 +1,4 @@
+# `cypher-dj workshop`: PyTorch built for the CPU, from https://download.pytorch.org/whl/cpu (the index is given by the command).
+# The same release as the workshop's CUDA setup (anforderungen-torch.txt). Installed with --no-deps.
+torch==2.10.0
+torchaudio==2.10.0

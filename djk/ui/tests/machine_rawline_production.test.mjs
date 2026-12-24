@@ -8,6 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { ketteZuAbschnitten, maschineZuArrangement } from '../project/machine_arrangement.ts';
 import { midiTeile } from '../project/export_midi.ts';
@@ -16,7 +17,7 @@ import { uebersetze } from '../project/playback.ts';
 const RASTEND = [24, 25];
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const live = () => {
-  const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  const p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
   return p;
 };
 const sprung = (werte) => werte.map((wert, i) => ({ beat: i, wert, form: 'sprung' }));
@@ -39,7 +40,7 @@ function ins_arrangement(typ) {
   const zelle = { name: 'A', farbe: 1, art: 'midi', laenge_beats: 4, noten, huellkurven: huell };
   p = lauf(p, { befehl: 'maschine_zelle_setzen', spur_id: sp[0].id, slot: 1, zelle });
   const g2 = p.gruppen.find((x) => x.maschine);
-  const q = { maschine: g2.maschine, spuren: p.spuren.filter((s) => s.ausgang?.id === g2.id), name: 'Live M1' };
+  const q = { maschine: g2.maschine, spuren: p.spuren.filter((s) => s.ausgang?.id === g2.id), name: 'Live A' };
   const r = maschineZuArrangement(neuesProjekt('arr'), q, ketteZuAbschnitten(q.maschine, q.spuren, [1]), { rastend: () => new Set(RASTEND) });
   return fuehreListeAus(neuesProjekt('arr'), r.befehle).projekt;
 }

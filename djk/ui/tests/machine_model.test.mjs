@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import {
   neuesProjekt, pruefeProjekt, PLATZ_TYPEN, TAKT_GRAPH, MASCHINEN_ZELLEN, MZ_LISTE_MAX, MZ_STROM_MAX, MZ_SCHLEIFE_MAX, MZ_WIEDERGABE_MAX,
 } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { GRUND_TEXT } from '../http/reasons.ts';
+import { pultMachineCells } from '../../contract/pult.ts';
 
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 const fehler = (p) => { const u = pruefeProjekt(kopie(p)); return 'fehler' in u ? (typeof u.fehler === 'string' ? u.fehler : JSON.stringify(u.fehler)) : null; };
@@ -19,15 +21,20 @@ const BK = () => ({ art: 'intern', name: 'bk', graph: TAKT_GRAPH, parameter: {} 
 const zelle = (id, extra = {}) => ({ id, name: 'A01', farbe: 1, art: 'midi', laenge_beats: 4, noten: [], ...extra });
 const note = (id, extra = {}) => ({ id, beat: 0, laenge: 0.25, ton: 36, vel: 100, ...extra });
 
-// a live project with one machine of `typ` in place 1
+// a live project with one machine of `typ` in place 1, built by hand in front of the loop player; the player is moved to ids and numbers of its own
+// (group g9, tracks s21 to s28), so that the machine has group g1 and the tracks from s1
 const maschine = (typ = 'rb338') => {
-  const p = neuesProjekt('m'); p.live = true;
-  p.plaetze = [{ typ: 'maschine', gruppe: 'g1' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
-  p.gruppen = [{ id: 'g1', nr: 1, name: 'MASCHINE 1', farbe: '#8a8f98', fader_db: 0, pan: 0, mute: false, solo: false, gefaltet: false,
-    maschine: { typ, raster: 'takt' } }];
-  p.spuren = typ === 'rb338'
+  const p = livePlayer([{ typ: 'maschine', gruppe: 'g1' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }], 'm');
+  Object.assign(p.gruppen[0], { id: 'g9', nr: 9 });
+  p.loopplayer = 'g9';
+  p.plaetze.find((x) => x.typ === 'loops').gruppe = 'g9';
+  p.spuren.forEach((s, i) => { Object.assign(s, { id: `s${21 + i}`, nr: 21 + i }); s.ausgang.id = 'g9'; });
+  p.naechste_id = { ...p.naechste_id, spur: 29, gruppe: 10 };
+  p.gruppen.unshift({ id: 'g1', nr: 1, name: 'MASCHINE 1', farbe: '#8a8f98', fader_db: 0, pan: 0, mute: false, solo: false, gefaltet: false,
+    maschine: { typ, raster: 'takt' } });
+  p.spuren.unshift(...(typ === 'rb338'
     ? [spur('s1', 1, 'M1.1', RB(), 'g1')]
-    : Array.from({ length: 16 }, (_, i) => spur(`s${i + 1}`, i + 1, `M1.${i + 1}`, BK(), 'g1'));
+    : Array.from({ length: 16 }, (_, i) => spur(`s${i + 1}`, i + 1, `M1.${i + 1}`, BK(), 'g1'))));
   return p;
 };
 const mut = (typ, f) => { const p = maschine(typ); f(p); return fehler(p); };
@@ -43,7 +50,7 @@ test('a valid rb338 and takt16 machine pass, with cells', () => {
     });
     assert.equal(fehler(p), null);
   }
-  assert.ok(PLATZ_TYPEN.at(-1) === 'maschine');
+  assert.ok(PLATZ_TYPEN.includes('maschine'));
 });
 
 test('group rules: type, grid, swing, perform, laenge_steps', () => {
@@ -61,7 +68,7 @@ test('group rules: type, grid, swing, perform, laenge_steps', () => {
 
 test('a machine excludes seq, loopdeck, modul and strudel (and vice versa)', () => {
   assert.match(mut('rb338', (p) => { p.gruppen[0].seq = { schema: 2, platz: 1 }; }), /not several|not both/);
-  assert.match(mut('rb338', (p) => { p.gruppen[0].loopdeck = { platz: 1, raster: 'takt' }; }), /not several/);
+  assert.match(mut('rb338', (p) => { p.gruppen[0].loopdeck = { raster: 'takt' }; }), /not several/);
   assert.match(mut('rb338', (p) => { p.gruppen[0].strudel = {}; }), /not several/);
   assert.match(mut('rb338', (p) => { p.gruppen[0].modul = { x: 1 }; }), /./);
   assert.match(mut('rb338', (p) => { p.gruppen[0].ausgang = { art: 'gruppe', id: 'g1' }; }), /./);
@@ -78,12 +85,12 @@ test('fixed layout: member count, instrument, device, graph, names, mzellen', ()
   assert.match(mut('rb338', (p) => {
     p.spuren.push(spur('s2', 2, 'M1.2', RB(), 'g1'), spur('s3', 3, 'M1.3', RB(), 'g1'));
   }), /1 or 2 member tracks/);
-  assert.match(mut('takt16', (p) => { p.spuren.pop(); }), /exactly 16 member/);
+  assert.match(mut('takt16', (p) => { p.spuren.splice(15, 1); }), /exactly 16 member/);   // the last machine track; the player's follow
   assert.match(mut('rb338', (p) => { p.spuren[0].geraet = BK(); }), /rb338/);
   assert.match(mut('takt16', (p) => { p.spuren[3].geraet = RB(); }), /takt-stimme/);
   assert.match(mut('takt16', (p) => { p.spuren[3].geraet.graph = 'andere'; }), /takt-stimme/);
-  assert.match(mut('rb338', (p) => { p.spuren[0].name = 'Bass'; }), /name M1\.1/);
-  assert.match(mut('takt16', (p) => { p.spuren[2].name = 'M1.9'; }), /name M1\.3/);
+  assert.match(mut('rb338', (p) => { p.spuren[0].name = 'Bass'; }), /name A\.1/);
+  assert.match(mut('takt16', (p) => { p.spuren[2].name = 'M1.9'; }), /name A\.3/);
   assert.match(mut('rb338', (p) => { delete p.spuren[0].mzellen; }), /no mzellen/);
   assert.match(mut('rb338', (p) => { p.spuren[0].mzellen.pop(); }), /16 entries/);
   assert.match(mut('rb338', (p) => { p.spuren[0].clips = [{ id: 'c1', art: 'midi', name: 'c', start_beat: 0, laenge_beats: 4, noten: [] }]; }), /holds cells only/);
@@ -93,7 +100,7 @@ test('fixed layout: member count, instrument, device, graph, names, mzellen', ()
 test('mzellen only on a track of a machine group', () => {
   const p = maschine('rb338');
   p.spuren.push({ ...kopie(p.spuren[0]), id: 's9', nr: 9, name: 'frei' });
-  delete p.spuren[1].ausgang;
+  delete p.spuren.at(-1).ausgang;
   assert.match(fehler(p), /only on a track of a machine group/);
 });
 
@@ -174,5 +181,11 @@ test('the MZ_* constants equal ARR_MZ_* of the core header', () => {
   assert.equal(MZ_STROM_MAX, kern('ARR_MZ_STROM_MAX'));
   assert.equal(MZ_SCHLEIFE_MAX, kern('ARR_MZ_SCHLEIFE_MAX'));
   assert.equal(MZ_WIEDERGABE_MAX, kern('ARR_MZ_WIEDERGABE_MAX'));
-  assert.equal(MASCHINEN_ZELLEN, kern('ARR_MZELLEN'));
+  assert.ok(Number.isFinite(kern('ARR_MZ_LISTE_MAX')), 'reader blind: arr_mz_limits.h not parsed');
+});
+
+test('ARR_MZELLEN of the core header is the machine cell count of the source', () => {
+  const h = readFileSync(new URL('../../core/include/cypherdj/arr_mz_limits.h', import.meta.url), 'utf8');
+  if (/constexpr int ARR_MZELLEN = PULT_MACHINE_CELLS;/.test(h)) assert.equal(MASCHINEN_ZELLEN, pultMachineCells);
+  else assert.equal(MASCHINEN_ZELLEN, Number(/constexpr int ARR_MZELLEN\s*=\s*(\d+);/.exec(h)?.[1]));
 });

@@ -8,22 +8,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
+import { PLAYER_HTML, ruhe, player, standVon } from './helpers/player_fixture.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const HTML = '<body><div id="meldung"></div><section id="platz-loops"><div class="loopdeck" data-deck="1"></div></section><section id="platz-loops2"><div class="loopdeck" data-deck="2"></div></section></body>';
-const ruhe = async () => { for (let i = 0; i < 20; i++) await new Promise((ok) => setImmediate(ok)); };
+const HTML = `<body><div id="meldung"></div>${PLAYER_HTML}</body>`;
 const lauf0 = () => ({ zelle: null, verwaist: false, ab_beat: 0, versatz_beats: 0, wartend: null, zuletzt: null });
 const zelle = (n, frames = 1000) => ({ id: `z${n}`, name: `cell ${n}`, farbe: n, art: 'loop', sha256: `sha${n}`, beats: 8, bpm: 128, gain_db: 0, frames });
 // rows 1 and 3 are filled in every column
 const zellen = (frames = 1000) => [zelle(1, frames), null, zelle(3, frames), null, null, null, null, null];
-const sSpalte = (nr, deck = 1, extra = {}) => ({ spur_id: `s${deck}${nr}`, kurz: `C${nr}`, name: `Loop ${deck}.${nr}`, art: 'audio', deck, spur: nr, zellen: zellen(), lauf: lauf0(), ...extra });
+// columns are named by the pair (half, place in the half), as the rows below use them: '13' is track 3, '22' is track 6
+const sSpalte = (nr, half = 1, extra = {}) => ({ spur_id: `s${half}${nr}`, kurz: `L${(half - 1) * 4 + nr}`, name: `Loop ${(half - 1) * 4 + nr}`, art: 'audio', track: (half - 1) * 4 + nr, zellen: zellen(), lauf: lauf0(), ...extra });
 const szenen = (extra = {}) => Array.from({ length: 8 }, (_, i) => ({ id: `sz${i + 1}`, name: '', farbe: 0, ...(extra[i] ?? {}) }));
 const sStand = (opt = {}) => ({ raster: 'takt', szenen: szenen(opt.szenen), beat: 17.5, bpm: 128,
-  container: [
-    { buchstabe: 'A', typ: 'loops', name: 'Loop deck 1', spalten: [1, 2, 3, 4].map((n) => sSpalte(n, 1, opt.spalte?.[`1${n}`] ?? {})) },
-    { buchstabe: 'B', typ: 'loops', name: 'Loop deck 2', spalten: [1, 2].map((n) => sSpalte(n, 2, opt.spalte?.[`2${n}`] ?? {})) },
-  ], geparkt: [] });
-const ldStand = () => ({ decks: { 1: { gruppe_id: 'g1', platz: 1, raster: 'takt', spuren: [1, 2, 3, 4].map((nr) => ({ spur_id: `s1${nr}`, nr, name: `L1.${nr}`, fader_db: 0, mute: false, filter: 0, zellen: zellen(), lauf: lauf0() })) }, 2: null }, beat: 16, bpm: 120 });
+  container: [{ buchstabe: 'L', typ: 'loops', name: 'Loop player', spalten: [
+    ...[1, 2, 3, 4].map((n) => sSpalte(n, 1, opt.spalte?.[`1${n}`] ?? {})), ...[1, 2].map((n) => sSpalte(n, 2, opt.spalte?.[`2${n}`] ?? {})),
+  ] }] });
+const ldStand = () => standVon(player(() => ({ zellen: zellen() }), { raster: 'takt' }));
 const spielt = (zelleNr) => ({ ...lauf0(), zelle: zelleNr, ab_beat: 16 });
 
 const posts = (url) => attrappe.anrufe.filter((c) => c.url === url && c.methode === 'POST');
@@ -48,12 +48,12 @@ async function start(zustand = { stand: sStand() }, extra = {}) {
   const place = await import('../public/loopdeck/view.js');
   const gm = await import('../public/loopdeck/gross.js');
   place.zuruecksetzen();
-  place.zeigeLoopdecks();
+  place.zeigeLoopPlayer();
   await ruhe();
   const dok = zaehlDokument();
   const gross = gm.bindeLoopdeckGross({ dokument: dok, aendere: async () => true, spurAendern() {}, projekt: () => null, holeJson: async () => ({ status: 0, j: null }), beatVon: () => null });
-  place.setzeGrossHaken((nr, anker) => gross.oeffne(nr, anker));
-  document.querySelector('.loopdeck[data-deck="1"] .ld-gross').click();
+  place.setzeGrossHaken((anker) => gross.oeffne(anker));
+  document.querySelector('.loopdeck[data-player] .ld-gross').click();
   await ruhe();
   return { a, place, gross, dok, zustand };
 }
@@ -126,7 +126,7 @@ test('the scene column has a head per row with the number key, start key, colour
   await start({ stand: st });
   const w = document.body.querySelector('.ldg-overlay');
   assert.equal(w.querySelectorAll('.ldg-szenen .sn').length, 8);
-  assert.equal(w.querySelectorAll('.ldg-szenen .ld-szene').length, 8, 'the deck number keys stay');
+  assert.equal(w.querySelectorAll('.ldg-szenen .ld-szene').length, 8, 'the row number keys stay');
   const z = zeile(3);
   assert.equal(z.querySelector('.sn-name').value, 'Drop');
   assert.equal(z.querySelector('.sn-bpm').value, '126.5');
@@ -231,14 +231,14 @@ test('a scene start posts /session/szene with the row only (grid and tempo ramp 
   await start();
   taste(3, '.sn-start').click(); await ruhe();
   assert.deepEqual(posts('/session/szene').at(-1).koerper, { zeile: 3 });
-  assert.equal(posts('/loopdeck/szene').length, 0, 'the deck key was not used');
+  assert.equal(posts('/loopdeck/szene').length, 0, 'the row number key was not used');
   assert.equal(zeile(3).classList.contains('sn-gewaehlt'), false);
 });
 
-test('the deck number key keeps posting /loopdeck/szene for this deck only', async () => {
+test('the row number key keeps posting /loopdeck/szene: the row of all tracks, no scene tempo', async () => {
   await start();
   taste(5, '.ld-szene').click(); await ruhe();
-  assert.deepEqual(posts('/loopdeck/szene').at(-1).koerper, { deck: 1, zeile: 5 });
+  assert.deepEqual(posts('/loopdeck/szene').at(-1).koerper, { zeile: 5 });
   assert.equal(posts('/session/szene').length, 0);
 });
 
@@ -382,7 +382,7 @@ test('DELETE asks first: CANCEL sends nothing, DELETE posts szene_loeschen and c
   kopfTaste('[data-aktion="loeschen"]').click(); await ruhe();
   const text = document.body.querySelector('.w-frage-text').textContent;
   assert.match(text, /Delete scene 3 "Drop"/);
-  assert.match(text, /6 cells/, 'it names how many cells leave with it (six columns of two decks, each with a cell in row 3)');
+  assert.match(text, /6 cells/, 'it names how many cells leave with it (six columns, each with a cell in row 3)');
   frageKnopf('nein').click(); await ruhe();
   assert.equal(posts('/session/szene_loeschen').length, 0);
   kopfTaste('[data-aktion="loeschen"]').click(); await ruhe();

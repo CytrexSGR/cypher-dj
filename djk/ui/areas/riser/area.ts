@@ -1,21 +1,23 @@
-// Riser-Sampler area: a loop deck in riser layout plays voice slices as pads; the riser of a pad is rendered from its word and starts exactly its length
+// Riser-Sampler area: a half of the loop player (four tracks) in riser layout plays voice slices as pads; the riser of a pad is rendered from its word and starts exactly its length
 // before the quantised word (spec docs/superpowers/specs/2026-12-19-riser-sampler.md, interface text docs/architecture/INTERFACES.md section 20.50).
-//   POST /riser/laden {deck: 1|2, quelle: {clip_id | pfad | sha}, scheiben: [{von, bis, name?}] (1..16, pad = index + 1), einstellung?}
+// The block is addressed as {track} (any of its tracks: 1..4 are the first half, 5..8 the second) or as {haelfte: 1|2}; `deck` is refused. Every route
+// below takes `haelfte` where it shows {track}.
+//   POST /riser/laden {track, quelle: {clip_id | pfad | sha}, scheiben: [{von, bis, name?}] (1..16, pad = index + 1), einstellung?}
 //        -> {ok, pads: [{pad, name, frames, riser: 'rendert' | 'keiner'}]} at once; each slice (frames of the source) becomes the word cell of its pad, a
 //        one-shot cell, in ONE command list (one undo step); the settings go to `riser/riser.json` of the live project. The risers render behind the answer
 //        (RiserWarteschlange) and land as the one-shot cells two tracks to the right in ONE more command list (label `riser render`).
-//   POST /riser/einstellen {deck, ...settings}  partial update of the settings, every pad is rendered again (400 ms after the last change)
-//   POST /riser/rendern {deck}                  renders the stale and the failed pads again (a tempo change makes tempo-bound risers `veraltet`)
-//   GET  /riser/stand?deck=                     -> {ok, einstellung, panel, text, farbe, pads: [{pad, name, riser, laenge_s, laenge_beats}],
+//   POST /riser/einstellen {track, ...settings}  partial update of the settings, every pad is rendered again (400 ms after the last change)
+//   POST /riser/rendern {track}                 renders the stale and the failed pads again (a tempo change makes tempo-bound risers `veraltet`)
+//   GET  /riser/stand?track=                    -> {ok, einstellung, panel, text, farbe, pads: [{pad, name, riser, laenge_s, laenge_beats}],
 //                                                 rendert, fehler: [{pad, grund}]}
 //        `panel` is the described riser panel (riser/panel.json, schema vox_riser), `text` the words of each setting
 //        ("2.33 s", "8 × 1/16", option labels), `farbe` the RGB 0..127 colour of the box family (the page paints the RISER bar with it)
-//   POST /riser/spielen {deck, pad: 1..16}
+//   POST /riser/spielen {track, pad: 1..16}
 //        -> {ok, wort_ab, riser_ab, riser: 'voll' | 'spaet' | 'zu_spaet' | 'keiner' | 'abgelehnt' | 'rendert' | 'fehler', einstieg_s, riser_grund?}
 // Refusals are {ok: false, grund, text} as in the loop deck area: 409 for a state (kein_loopdeck, kein_riser, zelle_leer, keine_uhr, ki_gestoppt),
 // 400 for a malformed request. A missing render program (`hall_render_fehlt`, `graph_render_fehlt`) is the state `fehler` of the pads in the answer of
 // `stand`, never a refusal of `laden`. Nothing here talks to the core except the two cell starts of a press, and those go through the
-// loop deck area (`spurStartenAb`), so the core, the receipts and the refusals are the loop deck's.
+// loop player area (`spurStartenAb`), so the core, the receipts and the refusals are the player's.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,17 +27,19 @@ import { json } from '../../http/transport.ts';
 import { alsAntwort, leseKoerper, type ProjZugang } from '../proj/area.ts';
 import { ProjFehler } from '../proj/session.ts';
 import { fuehreListeAus } from '../../project/commands.ts';
-import { normierePlatz, slotPlatz } from '../../project/live.ts';
+import { normierePlatz } from '../../project/live.ts';
 import { LOOPDECK_LABEL } from '../../project/commands_loopdeck.ts';
 import { wavKopf } from '../../project/recording.ts';
 import { ImportFehler, erlaubteWurzeln, loeseAuf, type Wurzel } from '../../importe.ts';
 import {
-  sucheClip, loopDeckGruppe, loopDeckSpuren, platzVonGruppe, istHalten, LOOP_FARBEN, LOOP_MAX_FRAMES, LOOP_RASTER_BEATS, type Projekt, type Spur,
+  sucheClip, istHalten, LOOP_FARBEN, LOOP_MAX_FRAMES, LOOP_RASTER_BEATS, type Projekt, type Spur,
 } from '../../project/model.ts';
 import { dekodiereDateiAsync } from '../../sampler/file.ts';
 import { leseWavStereo } from '../../wave/programme.ts';
 import { EDIT_MAX_FRAMES, SR, WaveFehler } from '../../wave/model.ts';
 import { ladeAudioSha } from '../../wave/render.ts';
+import { HALF_TRACKS, halfOf, halfTracks } from '../live/loop_address.ts';
+import { playerOf } from '../live/loop_view.ts';
 import { AUDIO_BUDGET_BYTES, LoopFehler, loopdeckBereichVon, type LoopdeckBereich } from '../live/loopdeck.ts';
 import { KeineUhrFehler } from '../live/loopdeck_bar.ts';
 import { RISER_MIN_FRAMES, RISER_SCHLUESSEL, RISER_SR, RISER_VORGABE, RiserFehler, pruefeEinstellung, type RiserEinstellung } from '../../riser/model.ts';
@@ -64,10 +68,10 @@ export interface RiserOptionen {
 }
 
 const TEXTE: Record<string, string> = {
-  kein_loopdeck: 'No loop deck on that place.', zelle_leer: 'That pad is empty.', keine_uhr: 'No core clock yet.', ki_gestoppt: 'Stop Cypher is on.',
+  kein_loopdeck: 'No loop player: no live container is open.', zelle_leer: 'That pad is empty.', keine_uhr: 'No core clock yet.', ki_gestoppt: 'Stop Cypher is on.',
   argument_ungueltig: 'Invalid argument.', argument_unbekannt: 'Unknown argument.', zu_lang: 'A cell holds at most 60 s of audio.',
   audio_budget: 'The distinct audio of the live project would exceed 512 MiB.', riser_defekt: 'The riser file of the project is damaged.',
-  kein_riser: 'That deck holds no riser pads: load voice slices with POST /riser/laden first.',
+  kein_riser: 'Those tracks hold no riser pads: load voice slices with POST /riser/laden first.',
 };
 const ungueltig = (text: string): never => { throw new RiserFehler(400, 'argument_ungueltig', text); };
 function nurFelder(d: Koerper, erlaubt: readonly string[]): void {
@@ -84,6 +88,14 @@ const riserZellenwert = (x: { sha256: string; hinweis: string }, name: string, s
   name, farbe: ((spur - 1) * 4 + (zelle - 1)) % LOOP_FARBEN, art: 'einmal', sha256: x.sha256, gain_db: 0, pfad_hinweis: x.hinweis,
 });
 
+/** The first track of a half of the player (the block of a key of `decks` in the sidecar). */
+const firstTrack = (half: number): number => (half - 1) * HALF_TRACKS + 1;
+/** The group and the four tracks of a half, or null without the player. */
+function blockOf(p: Projekt, half: 1 | 2): { group: NonNullable<ReturnType<typeof playerOf>>['group']; tracks: Spur[] } | null {
+  const x = playerOf(p);
+  return x ? { group: x.group, tracks: halfTracks(half).map((n) => x.tracks[n - 1]) } : null;
+}
+
 export class RiserBereich {
   readonly name = 'riser';
   private readonly ctx: BereichKontext;
@@ -98,13 +110,13 @@ export class RiserBereich {
       vorhanden: (schluessel, b) => this.cacheDatei(schluessel, b),
       schreibe: (schluessel, daten, b) => this.schreibeCache(schluessel, daten, b),
       uebernehmen: (_deck, ergebnisse, b) => this.uebernehmen(ergebnisse, b),
-      geaendert: (_deck, stand, b) => this.ctx.verteile({ a: 'riser', f: { deck: b.platz, rendert: stand.rendert } }),
+      geaendert: (_deck, stand, b) => this.ctx.verteile({ a: 'riser', f: { track: firstTrack(b.platz), haelfte: b.platz, rendert: stand.rendert } }),
     }, { ruheMs: o.ruheMs });
   }
 
   private get deckBereich(): LoopdeckBereich {
     const b = this.o.loopdeck ?? loopdeckBereichVon(this.zugang);
-    if (!b) throw new Error('riser: the loop deck area must be melded first');
+    if (!b) throw new Error('riser: the loop player area must be melded first');
     return b;
   }
 
@@ -157,9 +169,9 @@ export class RiserBereich {
 
   /** The render jobs of `pads` of a deck: a pad whose word cell is empty or no longer the word of the sidecar, or a slice under 20 ms, has none. */
   private auftraege(o: Offen, platz: 1 | 2, de: RiserDeck, pads: PadNr[], bpm: number): RiserAuftrag[] {
-    const g = loopDeckGruppe(o.projekt, platz);
-    if (!g) return [];
-    const spuren = loopDeckSpuren(o.projekt, g), aus: RiserAuftrag[] = [];
+    const block = blockOf(o.projekt, platz);
+    if (!block) return [];
+    const spuren = block.tracks, aus: RiserAuftrag[] = [];
     for (const pad of pads) {
       const e = de.pads[String(pad)], wz = padZelle(pad), z = spuren[wz.spur - 1]?.zellen?.[wz.zelle - 1];
       if (!e || e.bis - e.von < RISER_MIN_FRAMES || !z || istHalten(z) || !z.pfad_hinweis || z.sha256 !== e.wort_sha) continue;
@@ -187,10 +199,10 @@ export class RiserBereich {
 
   /** The state of every pad of a deck that still has its word: bereit, rendert, veraltet (bpm-bound at another tempo, other settings, or a riser cell
    *  that is not the riser of the sidecar), keiner, fehler. `frames` is the length of the riser that is in the cell. */
-  private padLagen(o: Offen, platz: 1 | 2, de: RiserDeck): { pad: PadNr; e: PadEintrag; lage: string; frames: number | null }[] {
-    const g = loopDeckGruppe(o.projekt, platz), bpm = this.tempoJetzt(o), key = this.deckSchluessel(o, platz);
-    const spuren = g ? loopDeckSpuren(o.projekt, g) : [], anTempo = de.einstellung.art === 'echo' || de.einstellung.bewegung;
-    const aus: { pad: PadNr; e: PadEintrag; lage: string; frames: number | null }[] = [];
+  private padLagen(o: Offen, platz: 1 | 2, de: RiserDeck): { pad: PadNr; e: PadEintrag; lage: string; frames: number | null; wortPasst: boolean }[] {
+    const bpm = this.tempoJetzt(o), key = this.deckSchluessel(o, platz);
+    const spuren = blockOf(o.projekt, platz)?.tracks ?? [], anTempo = de.einstellung.art === 'echo' || de.einstellung.bewegung;
+    const aus: { pad: PadNr; e: PadEintrag; lage: string; frames: number | null; wortPasst: boolean }[] = [];
     for (const pad of Object.keys(de.pads).map(Number).sort((a, b) => a - b)) {
       const e = de.pads[String(pad)], wz = padZelle(pad);
       if (!spuren[wz.spur - 1]?.zellen?.[wz.zelle - 1]) continue;   // the word is gone (undo, cleared): the pad is no pad
@@ -201,7 +213,7 @@ export class RiserBereich {
       else if (!z.passt || e.schluessel !== riserSchluessel(e.wort_sha, de.einstellung, eigenes)
         || (anTempo && Math.abs(eigenes - bpm) > 0.005)) lage = 'veraltet';
       else lage = e.riser_sha ? 'bereit' : 'keiner';
-      aus.push({ pad, e, lage, frames: z.wortPasst ? z.frames : null });
+      aus.push({ pad, e, lage, frames: z.wortPasst ? z.frames : null, wortPasst: z.wortPasst });
     }
     return aus;
   }
@@ -234,14 +246,14 @@ export class RiserBereich {
     if (!o || o.ordner !== b.ordner || !o.projekt.live) {
       throw new LoopFehler(409, 'projekt_gewechselt', 'The live container changed while the risers were rendered.');
     }
-    const g = loopDeckGruppe(o.projekt, b.platz), vorher = leseRiser(o.ordner), de = vorher.decks[String(b.platz)];
-    if (!g?.loopdeck || !de) throw new LoopFehler(409, 'kein_loopdeck', TEXTE.kein_loopdeck);
+    const block = blockOf(o.projekt, b.platz), vorher = leseRiser(o.ordner), de = vorher.decks[String(b.platz)];
+    if (!block || !de) throw new LoopFehler(409, 'kein_loopdeck', TEXTE.kein_loopdeck);
     // a result counts only when the pad still holds that word and the settings of the sidecar are still those it was rendered for
     const gut = ergebnisse.filter((r) => {
       const e = de.pads[String(r.pad)];
       return e !== undefined && e.wort_sha === r.wortSha && riserSchluessel(e.wort_sha, de.einstellung, r.bpm) === r.schluessel;
     });
-    const spuren = loopDeckSpuren(o.projekt, g), befehle: unknown[] = [], neue: { sha256: string; frames: number }[] = [];
+    const spuren = block.tracks, befehle: unknown[] = [], neue: { sha256: string; frames: number }[] = [];
     for (const r of gut) {
       const rz = riserZelle(r.pad), jetzt = spuren[rz.spur - 1].zellen?.[rz.zelle - 1];
       if (r.riser === null ? !jetzt : jetzt && !istHalten(jetzt) && jetzt.sha256 === r.riser.sha256) continue;   // the cell is as it should be
@@ -266,19 +278,19 @@ export class RiserBereich {
     schreibeRiser(o.ordner, datei);
   }
 
-  /** The loop deck (1 or 2) on the place A..D (or 1..4) that holds riser pads, null when the place has none:
-   *  the learn targets `modul/<X>/riser/...` find their deck here. */
-  deckAmPlatz(platz: string): 1 | 2 | null {
-    const slot = normierePlatz(platz), o = this.zugang.offen();
-    if (!slot || !o) return null;
+  /**
+   * The first track of the riser block a learn target `modul/<A-D>/riser/...` means, null when no block holds riser pads. The stored targets keep their
+   * text: their letter named the place that held the loop deck, and since the loop player no deck sits on a place. One block with pads answers every
+   * letter; with two, A and C mean the first half, B and D the second (decks were placed C first, then D).
+   */
+  blockFor(letter: string): number | null {
+    const slot = normierePlatz(letter), o = this.zugang.offen();
+    if (!slot || !o || !playerOf(o.projekt)) return null;
     let datei: RiserDatei;
-    try { datei = leseRiser(o.ordner); } catch { return null; }   // a damaged sidecar: no riser deck, the learn target does nothing
-    for (const deck of [1, 2] as const) {
-      const g = loopDeckGruppe(o.projekt, deck);
-      const belegt = Object.keys(datei.decks[String(deck)]?.pads ?? {}).length > 0;
-      if (g?.loopdeck && platzVonGruppe(o.projekt, g.id) === slotPlatz(slot) && belegt) return deck;
-    }
-    return null;
+    try { datei = leseRiser(o.ordner); } catch { return null; }   // a damaged sidecar: no riser block, the learn target does nothing
+    const mit = ([1, 2] as const).filter((half) => Object.keys(datei.decks[String(half)]?.pads ?? {}).length > 0);
+    if (mit.length === 0) return null;
+    return firstTrack(mit.length === 1 ? mit[0] : slot === 'A' || slot === 'C' ? 1 : 2);
   }
 
   /** Resolves when no riser render is waiting or running (the tests and the hand tool wait on it). */
@@ -288,10 +300,10 @@ export class RiserBereich {
 
   laden(d: Koerper, quelle: Quelle): Promise<Antwort> { return this.antwort(() => this.ladenSicher(d, quelle)); }
   private async ladenSicher(d: Koerper, quelle: Quelle): Promise<Antwort> {
-    nurFelder(d, ['deck', 'quelle', 'scheiben', 'einstellung']);
+    nurFelder(d, ['track', 'haelfte', 'quelle', 'scheiben', 'einstellung']);
     const ld = this.deckBereich;
     ld.riegel(quelle);
-    const platz = ganz(d, 'deck', 1, 2) as 1 | 2;
+    const platz = halfOf(d);
     if (d.einstellung !== undefined && (d.einstellung === null || typeof d.einstellung !== 'object' || Array.isArray(d.einstellung))) {
       ungueltig('einstellung: an object expected');
     }
@@ -336,13 +348,9 @@ export class RiserBereich {
         throw new LoopFehler(409, 'projekt_gewechselt', 'The live container changed while the words were written.');
       }
       const befehle: unknown[] = [];
-      let p: Projekt = o.projekt, label: string = LOOPDECK_LABEL.zelle_setzen;
-      if (!loopDeckGruppe(p, platz)) {   // a missing deck is created in the same undo step (the ids of the new tracks come from a trial run)
-        befehle.push({ befehl: 'loopdeck_neu', platz });
-        p = this.probe(p, befehle, quelle);
-        label = LOOPDECK_LABEL.loopdeck_neu;
-      }
-      const spuren = loopDeckSpuren(p, loopDeckGruppe(p, platz)!);
+      const block = blockOf(o.projekt, platz);
+      if (!block) throw new LoopFehler(409, 'kein_loopdeck', TEXTE.kein_loopdeck);
+      const spuren = block.tracks;
       const leere = (spur: number, zelle: number): void => {   // a cell that holds something is emptied (the riser of an old word, the pads of an old load)
         if (spuren[spur - 1].zellen?.[zelle - 1]) befehle.push({ befehl: 'zelle_setzen', spur_id: spuren[spur - 1].id, index: zelle, zelle: null });
       };
@@ -360,7 +368,7 @@ export class RiserBereich {
       if (ld.audioBytes(nach, dateien.map((x) => ({ sha256: x.sha256, frames: x.frames }))) > AUDIO_BUDGET_BYTES) {
         throw new LoopFehler(409, 'audio_budget', TEXTE.audio_budget);
       }
-      await ld.schreibe(befehle, label, quelle);
+      await ld.schreibe(befehle, LOOPDECK_LABEL.zelle_setzen, quelle);
       const datei = leseRiser(vorher.ordner);
       const pads: { [pad: string]: PadEintrag } = {};
       for (const w of woerter) pads[String(w.pad)] = { name: w.name, quelle_sha: q.sha256, von: w.von, bis: w.bis, wort_sha: w.sha256 };
@@ -385,12 +393,13 @@ export class RiserBereich {
 
   einstellen(d: Koerper, quelle: Quelle): Promise<Antwort> { return this.antwort(() => this.einstellenSicher(d, quelle)); }
   private async einstellenSicher(d: Koerper, quelle: Quelle): Promise<Antwort> {
-    nurFelder(d, ['deck', ...RISER_SCHLUESSEL]);
+    nurFelder(d, ['track', 'haelfte', ...RISER_SCHLUESSEL]);
     this.deckBereich.riegel(quelle);
-    const platz = ganz(d, 'deck', 1, 2) as 1 | 2;
+    const platz = halfOf(d);
     const { o, datei, de } = this.riserDeck(platz);
     const teil: Koerper = { ...d };
-    delete teil.deck;
+    delete teil.haelfte;
+    delete teil.track;
     de.einstellung = pruefeEinstellung({ ...de.einstellung, ...teil });
     schreibeRiser(o.ordner, datei);
     // every pad is rendered again for the new settings, behind the quiet time; what an older setting rendered before comes out of loops/ again
@@ -402,9 +411,9 @@ export class RiserBereich {
 
   rendern(d: Koerper, quelle: Quelle): Promise<Antwort> { return this.antwort(() => this.rendernSicher(d, quelle)); }
   private async rendernSicher(d: Koerper, quelle: Quelle): Promise<Antwort> {
-    nurFelder(d, ['deck']);
+    nurFelder(d, ['track', 'haelfte']);
     this.deckBereich.riegel(quelle);
-    const platz = ganz(d, 'deck', 1, 2) as 1 | 2;
+    const platz = halfOf(d);
     const { o, de } = this.riserDeck(platz), key = this.deckSchluessel(o, platz);
     // the stale pads, the failed ones and those still waiting (a new batch replaces the old one)
     const pads = this.padLagen(o, platz, de).filter((x) => x.lage === 'veraltet' || x.lage === 'fehler' || x.lage === 'rendert').map((x) => x.pad);
@@ -415,14 +424,17 @@ export class RiserBereich {
 
   stand(d: Koerper): Promise<Antwort> { return this.antwort(async () => this.standSicher(d)); }
   private standSicher(d: Koerper): Antwort {
-    nurFelder(d, ['deck']);
-    const platz = ganz(d, 'deck', 1, 2) as 1 | 2;
+    nurFelder(d, ['track', 'haelfte']);
+    const platz = halfOf(d);
     const o = this.zugang.offen(), de = o ? leseRiser(o.ordner).decks[String(platz)] : undefined;
     const farbe = schemaIndex()?.families.vox_riser?.colour ?? null;   // the colour of the box family: the page paints the bar title with it
     const beschreibung = (e: RiserEinstellung) => ({ panel: riserPanel(), text: riserTexte(e), farbe });
     if (!o || !de) return { code: 200, j: { ok: true, einstellung: RISER_VORGABE, ...beschreibung(RISER_VORGABE), pads: [], rendert: 0, fehler: [] } };
     const bpm = this.tempoJetzt(o), q = this.queue.stand(this.deckSchluessel(o, platz));
-    const pads = this.padLagen(o, platz, de).map(({ pad, e, lage, frames }) => {
+    // A set loaded over the deck (or every word cell replaced by hand) leaves cells that are none of our words: then the deck holds no riser pads any more
+    // and the page hides the bar. One replaced word cell among the others stays a pad ('keiner', plays alone).
+    const lagen = this.padLagen(o, platz, de), keinWort = !lagen.some((x) => x.wortPasst);
+    const pads = (keinWort ? [] : lagen).map(({ pad, e, lage, frames }) => {
       const laenge_s = frames === null ? null : frames / RISER_SR;
       return { pad, name: e.name, riser: lage, laenge_s, laenge_beats: laenge_s === null ? null : laenge_s * bpm / 60 };
     });
@@ -433,14 +445,14 @@ export class RiserBereich {
 
   spielen(d: Koerper, quelle: Quelle): Promise<Antwort> { return this.antwort(() => this.spielenSicher(d, quelle)); }
   private async spielenSicher(d: Koerper, quelle: Quelle): Promise<Antwort> {
-    nurFelder(d, ['deck', 'pad']);
+    nurFelder(d, ['track', 'haelfte', 'pad']);
     const ld = this.deckBereich;
     ld.riegel(quelle);
-    const platz = ganz(d, 'deck', 1, 2) as 1 | 2, pad = ganz(d, 'pad', 1, RISER_PADS);
+    const platz = halfOf(d), pad = ganz(d, 'pad', 1, RISER_PADS);
     const o = this.zugang.offen();
-    const g = o ? loopDeckGruppe(o.projekt, platz) : null;
-    if (!o || !g?.loopdeck) throw new LoopFehler(409, 'kein_loopdeck', TEXTE.kein_loopdeck);
-    const spuren: Spur[] = loopDeckSpuren(o.projekt, g);
+    const block = o ? blockOf(o.projekt, platz) : null;
+    if (!o || !block) throw new LoopFehler(409, 'kein_loopdeck', TEXTE.kein_loopdeck);
+    const spuren: Spur[] = block.tracks;
     const wz = padZelle(pad), rz = riserZelle(pad);
     const wortSpur = spuren[wz.spur - 1], riserSpur = spuren[rz.spur - 1];
     const wz0 = wortSpur?.zellen?.[wz.zelle - 1];
@@ -467,7 +479,7 @@ export class RiserBereich {
     }
     let plan;
     try {
-      plan = riserZeitplan({ uhr: uhr!, jetztMs, rasterBeats: LOOP_RASTER_BEATS[g.loopdeck.raster], riserFrames: sperre ? null : riserFrames });
+      plan = riserZeitplan({ uhr: uhr!, jetztMs, rasterBeats: LOOP_RASTER_BEATS[block.group.loopdeck!.raster], riserFrames: sperre ? null : riserFrames });
     } catch (e) {
       if (e instanceof KeineUhrFehler) throw new LoopFehler(409, 'keine_uhr', TEXTE.keine_uhr);
       throw e;
@@ -526,7 +538,8 @@ export class RiserBereich {
       { ...post('/riser/rendern', (d, q) => this.rendern(d, q)),
         nurAgent: 'Absicht: renders stale pads again for the agent after a tempo change; a setting changed in the RISER bar queues the render itself' },
       { methode: 'GET', pfad: '/riser/stand', schutz: 'offen', handler: async (_q, r, url) => {
-        const x = await this.stand({ deck: Number(url.searchParams.get('deck')) });
+        const d = Object.fromEntries(['track', 'haelfte'].flatMap((k) => (url.searchParams.has(k) ? [[k, Number(url.searchParams.get(k))]] : [])));
+        const x = await this.stand(d);
         json(r, x.code, x.j);
       } },
     ];

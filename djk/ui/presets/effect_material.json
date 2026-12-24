@@ -1,0 +1,26 @@
+{
+  "_purpose": "What runs through an effect on the listening bench (effect_preview.ts): 16 beats at 128 bpm. Either a starter loop (djk/starter/loops.json) or a factory instrument preset playing the notes [beat, note, length in beats], brought to lufs. 'instead' names the starter material that stands in when the preset or its graph is not installed. Levels and phrases are those the effect measurements were calibrated on (2026-12-22).",
+  "groove": { "title": "909 groove", "starter": "starter-909-groove" },
+  "bass": { "title": "neuro bass line", "starter": "starter-neuro-bass" },
+  "pad": { "title": "chords", "starter": "starter-poly-chords" },
+  "kick": {
+    "title": "kick on every beat", "preset": "drums-909-berlin-techno", "lufs": -11.2, "instead": "groove",
+    "notes": [
+      [0, 36, 0.25], [1, 36, 0.25], [2, 36, 0.25], [3, 36, 0.25], [4, 36, 0.25], [5, 36, 0.25], [6, 36, 0.25], [7, 36, 0.25],
+      [8, 36, 0.25], [9, 36, 0.25], [10, 36, 0.25], [11, 36, 0.25], [12, 36, 0.25], [13, 36, 0.25], [14, 36, 0.25], [15, 36, 0.25]
+    ]
+  },
+  "lead": {
+    "title": "vowel lead phrase", "preset": "synth-greif-vowel-lead", "lufs": -20.1, "instead": "pad",
+    "notes": [
+      [0, 69, 1.5], [2, 72, 0.75], [3, 71, 0.5], [4, 69, 1], [6, 76, 1.5], [8, 74, 0.4], [8.5, 72, 0.4], [9, 69, 2], [12, 64, 1], [13.5, 69, 1.5]
+    ]
+  },
+  "sub": {
+    "title": "sub bass line", "preset": "synth-neuro-sub-only", "lufs": -20.1, "instead": "bass",
+    "notes": [
+      [0, 29, 0.65], [0.75, 29, 0.65], [1.5, 33, 0.65], [2.5, 31, 0.65], [4, 26, 0.65], [4.75, 29, 0.65], [6, 36, 0.65], [7, 29, 0.65],
+      [8, 29, 0.65], [8.75, 29, 0.65], [9.5, 33, 0.65], [10.5, 31, 0.65], [12, 26, 0.65], [12.75, 29, 0.65], [14, 38, 0.65], [15, 29, 0.65]
+    ]
+  }
+}

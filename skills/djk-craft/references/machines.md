@@ -1,7 +1,7 @@
 # Machines and full streams: the groove boxes as a sound source, and what to do when the eight streams are taken
 
 The musical side of the groove machines (RB-338, TAKT-16, LOWLINE, RAWLINE) and of the places that hold more than a Strudel
-stream: the SEQ deck, the loop decks, the session rows. The operation (placing a machine, launching, undo, strips, MIDI,
+stream: the SEQ deck, the loop player, the session rows. The operation (placing a machine, launching, undo, strips, MIDI,
 factory boxes) is in `djk-live`, `references/groovebox.md`; a machine inside the arrangement is `djk-production`,
 `references/sound-and-machines.md`.
 
@@ -61,9 +61,9 @@ cell read back with `maschine text` is the one you wrote.
    `stack` on one stream; two parts with different sounds do not merge.
 3. **A ride is a lane, not a stream.** A filter move over a section is a curve on a knob of a part that already plays
    (`motion.md` M20); the SEQ deck (`seq`) holds a pattern as an instrument track with its own curve lanes, on a free place.
-4. **A finished part is a loop.** A texture, a riser, a break loop goes into a cell of a loop deck (`loopdeck`: two decks of four tracks
-   with eight cells each; `rec` records a stream into one, `loopdeck laden {quelle: {von_seq: n}}` renders a SEQ deck into one).
-   The session rows (`session`, rows 1 to 8 over all loop-deck columns) start a whole row at once: that is the shape of a
+4. **A finished part is a loop.** A texture, a riser, a break loop goes into a cell of the loop player (`loopdeck`: eight tracks
+   of eight cells; `rec` records a stream into one, `loopdeck laden {quelle: {von_seq: n}}` renders a SEQ deck into one).
+   The session rows (`session`, rows 1 to 8 over all loop player columns) start a whole row at once: that is the shape of a
    section change, a break or a drop.
 5. **Keep the part that must move on a stream.** A loop does not vary: the bass and the riff stay on streams (rule 6, `motion.md`);
    texture and one-shots go to the decks.

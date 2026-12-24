@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { neuesProjekt, pruefeProjekt, MAX_BK_SPUREN, MASCHINEN_TYPEN } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { RAWLINE_GRAPH } from '../project/model_types.ts';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { pruefeMaschinenZeile } from '../project/machine_ausrollen.ts';
@@ -24,7 +25,7 @@ const note = (beat, laenge, ton) => ({ id: `n${beat}`, beat, laenge, ton, vel: 1
 
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const live = () => {
-  const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  const p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
   return p;
 };
 const valide = (p) => { const u = pruefeProjekt(JSON.parse(JSON.stringify(p))); assert.ok('projekt' in u, JSON.stringify(u)); };
@@ -34,15 +35,15 @@ const gruppeAn = (p, platz) => p.gruppen.find((g) => g.id === p.plaetze[platz - 
 const spurenVon = (p, g) => p.spuren.filter((s) => s.ausgang?.id === g.id);
 const bkSpuren = (p) => p.spuren.filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk').length;
 
-test('maschine_neu rawline on place 2: group MACHINE 2, one track M2.1 with the voice graph, kind bass, 16 empty cells', () => {
+test('maschine_neu rawline on place 2: group MACHINE B, one track B.1 with the voice graph, kind bass, 16 empty cells', () => {
   const p = lauf(live(), { befehl: 'maschine_neu', platz: 2, typ: 'rawline' });
   valide(p);
   const g = gruppeAn(p, 2);
-  assert.equal(g.name, 'MACHINE 2');
+  assert.equal(g.name, 'MACHINE B');
   assert.deepEqual(g.maschine, { typ: 'rawline', raster: 'takt' });
   const sp = spurenVon(p, g);
   assert.equal(sp.length, 1);
-  assert.equal(sp[0].name, 'M2.1');
+  assert.equal(sp[0].name, 'B.1');
   assert.deepEqual([sp[0].geraet.art, sp[0].geraet.name, sp[0].geraet.graph], ['intern', 'bk', 'rawline-stimme']);
   assert.equal(RAWLINE_GRAPH, 'rawline-stimme');
   assert.equal(spurArt(sp[0]), 'bass');
@@ -102,18 +103,18 @@ test('without graph info the machine type decides: a rawline track refuses a k17
 test('model check: a rawline machine has exactly one member track with the voice graph', () => {
   const p0 = lauf(live(), { befehl: 'maschine_neu', platz: 1, typ: 'rawline' });
   assert.equal(fehler(p0), null);
-  const mut = (f) => { const p = JSON.parse(JSON.stringify(p0)); f(p); return fehler(p); };
-  assert.match(mut((p) => { p.spuren[0].geraet.graph = 'lowline-stimme'; }), /rawline-stimme/);
-  assert.match(mut((p) => { p.spuren[0].geraet = { art: 'intern', name: 'rb338', parameter: {} }; }), /rawline-stimme/);
-  assert.match(mut((p) => { p.gruppen[0].maschine.typ = 'x'; }), /'rb338', 'takt16', 'lowline', 'rawline' or 'frei' expected/);
-  assert.match(mut((p) => {
-    const s = JSON.parse(JSON.stringify(p.spuren[0])); s.id = 's9'; s.nr = 9; s.name = 'M1.2'; s.mzellen[0] = null; p.spuren.push(s);
+  const mut = (f) => { const p = JSON.parse(JSON.stringify(p0)); f(p, p.spuren.find((s) => s.mzellen), p.gruppen.find((g) => g.maschine)); return fehler(p); };
+  assert.match(mut((p, unit) => { unit.geraet.graph = 'lowline-stimme'; }), /rawline-stimme/);
+  assert.match(mut((p, unit) => { unit.geraet = { art: 'intern', name: 'rb338', parameter: {} }; }), /rawline-stimme/);
+  assert.match(mut((p, unit, machine) => { machine.maschine.typ = 'x'; }), /'rb338', 'takt16', 'lowline', 'rawline' or 'frei' expected/);
+  assert.match(mut((p, unit) => {
+    const s = JSON.parse(JSON.stringify(unit)); s.id = 's20'; s.nr = 20; s.name = 'M1.2'; s.mzellen[0] = null; p.spuren.push(s);
   }), /exactly 1 member track/);
 });
 
 test('a lowline machine still refuses the rawline graph (and the reverse)', () => {
   const p0 = lauf(live(), { befehl: 'maschine_neu', platz: 1, typ: 'lowline' });
-  const p = JSON.parse(JSON.stringify(p0)); p.spuren[0].geraet.graph = 'rawline-stimme';
+  const p = JSON.parse(JSON.stringify(p0)); p.spuren.find((s) => s.mzellen).geraet.graph = 'rawline-stimme';
   assert.match(fehler(p), /lowline-stimme/);
 });
 
@@ -139,7 +140,7 @@ test('arrangement word, and TO DECK / TO STUDIO keep the type', () => {
   assert.equal(bericht.zellen, 1);
   const g = gruppeAn(projekt, 2);
   assert.equal(g.maschine.typ, 'rawline');
-  assert.deepEqual(spurenVon(projekt, g).map((x) => [x.name, x.geraet.graph]), [['M2.1', 'rawline-stimme']]);
+  assert.deepEqual(spurenVon(projekt, g).map((x) => [x.name, x.geraet.graph]), [['B.1', 'rawline-stimme']]);
   const zurueck = maschineAlsModul(Object.assign(neuesProjekt('leer'), { werkbank: { schema: 1 } }), projekt, 2);
   valide(zurueck);
   assert.equal(zurueck.gruppen.find((x) => x.maschine).maschine.typ, 'rawline');

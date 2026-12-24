@@ -2,6 +2,7 @@
 // face slot of the machine type. It shares the page state of the place (edit pattern, selected track) and its write chain with the compact frame, and
 // reads the same stand and events. The nodes are built per open; closing removes them, the key listener and the hook of the place (nothing outlives it).
 import { el, melde as meldeStandard } from '../page_state.js';
+import { pultPlaceIds } from '../pult.js';
 import { containerName, pfadVonPlatz } from '../kanaele.js';
 import { fokus } from '../controller_fokus.js';
 import { spurDesPlatzes, meldeMaschine, merkeSpurId } from './fokus_source.js';
@@ -9,14 +10,15 @@ import { maschineAnsicht, TYP_WORT } from './model.js';
 import { baueRahmen } from './frame.js';
 import { neuerMusterVerlauf, verlaufSchluessel } from './pattern_history.js';
 import { baueRbFace } from './rb338.js';
+import { SEITE, platzFarbe } from '../page_layout.js';
 import { baueTaktGehaeuse } from './bar_gehaeuse.js';
 import { baueLowlineGehaeuse } from './lowline_gehaeuse.js';
 import { baueRawlineGehaeuse } from './rawline_gehaeuse.js';
 import { ladeMaschinen, maschinenStand, maschinenSeite, maschinenSende, maschinenAenderung, maschinenBeat, maschinenBpm,
   setzeMaschineGrossPlatz } from './platz.js';
 
-// the colour of the strip of each place (the master design of the step cells reads `--farbe`)
-const PLATZ_FARBE = { 1: 'var(--a)', 2: 'var(--b)', 3: 'var(--l1)', 4: 'var(--l2)' };
+// the colour of the strip of each place (the master design of the step cells reads `--farbe`): the pult table says it
+const platzFarbeVon = (platz) => platzFarbe(SEITE, platz) ?? 'var(--a)';
 const taste = (klasse, text, titel) => { const b = el('button', klasse, text); b.setAttribute('type', 'button'); if (titel) b.title = titel; return b; };
 const tippFeld = (t) => { const tag = String(t?.tagName ?? '').toUpperCase(); return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
   || t?.isContentEditable === true; };
@@ -48,8 +50,8 @@ export function bindeMaschineGross(opt = {}) {
     let zu = false, face = null, faceTyp = null;
     const wurzel = el('div', 'ma-overlay');
     const panel = el('div', 'ma-panel');
-    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', `Machine ${platz}`);
-    panel.dataset.maschine = String(platz); panel.style.setProperty('--farbe', PLATZ_FARBE[platz] ?? 'var(--a)'); panel.tabIndex = -1; panel.setAttribute('tabindex', '-1');
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', `Machine ${pultPlaceIds[platz - 1] ?? platz}`);
+    panel.dataset.maschine = String(platz); panel.style.setProperty('--farbe', platzFarbeVon(platz)); panel.style.setProperty('--platz-farbe', platzFarbeVon(platz)); panel.tabIndex = -1; panel.setAttribute('tabindex', '-1');
     const zuTaste = taste('ma-zu', '×', 'Close (Esc)'); zuTaste.setAttribute('aria-label', 'Close');
     zuTaste.addEventListener('click', () => schliesse());
     const rahmenWurzel = el('div', 'ma-rahmen');
@@ -102,7 +104,7 @@ export function bindeMaschineGross(opt = {}) {
     // the track the pop-up shows is the controller focus: on open, on a touch of the face and on a track key of the frame
     const meldeSpur = (nr = null) => meldeMaschine(fokus, platz, spurDesPlatzes(maschinenStand(), platz, seite, nr));
     const rahmen = baueRahmen(rahmenWurzel, platz, { kompakt: false, sende: maschinenSende(platz), seite, beiAenderung: () => maschinenAenderung(platz),
-      merkeMuster, fokus: meldeSpur });
+      merkeMuster, fokus: meldeSpur, scopeChannel: pfadVonPlatz(platz) });
     // a touch anywhere on the frame (head, pattern keys, face) reports the chosen track; a unit of an RB-338, a unit row and a track key report their own track
     // (rb_unit.js, frame.js), so the capture leaves them alone
     rahmenWurzel.addEventListener('pointerdown', (e) => { if (e?.target?.closest?.('.rb-einheit, .ma-einheit, .ma-spuren')) return; meldeSpur(rahmen.spur()); }, true);

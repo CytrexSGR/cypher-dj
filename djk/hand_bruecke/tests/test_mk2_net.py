@@ -119,6 +119,35 @@ def test_post_returns_json_and_raises_on_failure():
         pass
 
 
+def test_lage_reads_the_wished_knob_page_at_once_then_at_its_pace():
+    s = Server()
+    s.antworten["/maschine/knoepfe"] = {"seiten": 2, "knoepfe": []}
+    n = mk2_netz.Netz(s.basis, log=lambda *a: None)
+    try:
+        lage = mk2_netz.Lage(n)
+        gelesen = lambda: [g[0] for g in s.gets if g[0].startswith("/maschine/knoepfe")]   # noqa: E731
+        lage.schritt(10.0)
+        assert gelesen() == [] and lage.sicht()["knoepfe"] is None          # nothing wished
+        lage.knopf_wunsch((2, 3, 1, 0))
+        lage.schritt(10.01)
+        assert gelesen() == ["/maschine/knoepfe?platz=2&spur=3&slot=1&seite=0"]
+        key, antwort, zeit = lage.sicht()["knoepfe"]
+        assert key == (2, 3, 1, 0) and antwort["seiten"] == 2 and zeit == 10.01
+        lage.schritt(10.1)
+        assert len(gelesen()) == 1                                          # every 0.25 s
+        lage.knopf_wunsch((2, 3, 1, 0), True)
+        lage.schritt(10.11)
+        assert len(gelesen()) == 2                                          # faster while a knob turns
+        lage.knopf_wunsch((2, 3, 1, 1), True)
+        lage.schritt(10.12)
+        assert gelesen()[-1].endswith("seite=1")                            # another page: at once
+        s.zu()
+        lage.schritt(11.0)
+        assert lage.sicht()["knoepfe"][1] is None                           # no knobs rather than old ones
+    finally:
+        n.schliessen()
+
+
 def test_uhr_extrapolates_and_goes_stale():
     u = mk2_netz.Uhr()
     assert u.beat(100.0) is None

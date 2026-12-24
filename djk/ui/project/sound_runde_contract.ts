@@ -16,6 +16,7 @@
 // (loudness exponent 0.05 to 1.2, floor 40 to 80 dB) fixes it; the owner heard the bass with the kick, which masks part of what the bass alone shows.
 // Per knob the order is right (normal below coarse). A knob that stays under the target of the level at its range end but reaches ZIELE.fein is a range-end
 // place (Platz.anschlag), see auffuellen in sound_runde.ts. Test: tests/klang_runde_hoerbar.test.mjs.
+import { pultPlaceIds } from '../../contract/pult.ts';
 export const ZIELE = { fein: 1.2, normal: 2.9, grob: 4.6 } as const;
 export type Schritt = keyof typeof ZIELE;
 export const STUFEN_NAME: Record<Schritt, 'subtle' | 'clear' | 'strong'> = { fein: 'subtle', normal: 'clear', grob: 'strong' };
@@ -51,7 +52,7 @@ export const AUSGLEICH_MAX_DB = 12, AUSGLEICH_MIN_DB = 0.2;
  *  COMPARE would play it unequally loud without a word. The round tries a narrower step of the knob first. */
 export const AUSGLEICH_REST_DB = 1;
 
-export const PLAETZE = ['A', 'B', 'C', 'D'] as const;
+export const PLAETZE = pultPlaceIds;
 export type PlatzName = typeof PLAETZE[number];
 export const istPlatz = (x: unknown): x is PlatzName => typeof x === 'string' && (PLAETZE as readonly string[]).includes(x);
 

@@ -12,7 +12,9 @@
 using namespace arrtest;
 using cdj::ArrArt;
 
-static constexpr uint64_t kGolden = 0xb8fafa36680592e3ULL;
+// Re-pinned 2026-12-22, the stated reason: ADR 053, balance pan law on tracks. Old against new build with every track at one pan p (0, +-0.4, +-0.8) and the Hall
+// off: each channel moved by exactly balance(p) over the old equal power gain (to 4e-7 of the peak), nothing else moved.
+static constexpr uint64_t kGolden = 0x33712f9fc6623bd3ULL;
 
 static uint64_t fnv(uint64_t h, const std::vector<float>& v) {
   const unsigned char* p = reinterpret_cast<const unsigned char*>(v.data());

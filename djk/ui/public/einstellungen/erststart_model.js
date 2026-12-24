@@ -7,14 +7,16 @@ export const willkommen = (s) => (s.schritt === 'musik' ? 'Welcome to cypher-dj.
 
 /** The first state. `heim` is the resolved home folder of this instance (shown, kept unless changed). */
 export const neu = ({ testinstanz = false, heim = '' } = {}) => ({
-  schritt: 'musik', musik: null, senke: null, heimStandard: heim, heimWert: heim, heimGeaendert: false, testinstanz, fehler: null,
+  schritt: 'musik', musik: null, senke: null, headphones: '', heimStandard: heim, heimWert: heim, heimGeaendert: false, testinstanz, fehler: null,
 });
 
 export function setzeMusik(s, pfad) {
   if (typeof pfad !== 'string' || !pfad.startsWith('/')) return { ...s, musik: null, fehler: 'musik_fehlt' };
   return { ...s, musik: pfad, fehler: null };
 }
-export const setzeSenke = (s, name) => ({ ...s, senke: name || null, fehler: null });
+// the headphones cannot stay on the pair the speakers now play on: back to automatic
+export const setzeSenke = (s, name) => ({ ...s, senke: name || null, headphones: s.headphones === name ? '' : s.headphones, fehler: null });
+export const setzeHeadphones = (s, value) => ({ ...s, headphones: value || '', fehler: null });   // '' = automatic (nothing is written)
 export const setzeHeim = (s, pfad) => ({ ...s, heimWert: pfad, heimGeaendert: pfad !== s.heimStandard && pfad !== '', fehler: null });
 
 /** One step on, when the step is complete; else the same step with the reason in `fehler`. */
@@ -44,6 +46,7 @@ export function schreibPlan(s, vorhandeneNamen = []) {
   const plan = [];
   if (s.musik) plan.push({ art: 'quelle', name: quellenName(s.musik, vorhandeneNamen), pfad: s.musik, quellenart: 'track' });
   if (s.senke) plan.push({ art: 'einstellung', id: 'audio.master', wert: s.senke });
+  if (s.headphones) plan.push({ art: 'einstellung', id: 'audio.cue', wert: s.headphones });
   if (s.heimGeaendert) plan.push({ art: 'einstellung', id: 'orte.heim', wert: s.heimWert });
   return plan;
 }

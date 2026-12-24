@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { maschineInsLive, maschineAlsModul } from '../project/machine_module.ts';
 import { kanalStand, kanalBefehle } from '../project/machine_channel.ts';
@@ -16,23 +17,23 @@ const gruppeVon = (p) => p.gruppen?.find((g) => g.maschine);
 const spuren = (p) => p.spuren.filter((s) => s.ausgang?.id === gruppeVon(p).id);
 const Z = (extra = {}) => ({ name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, noten: [{ beat: 0, laenge: 0.5, ton: 36, vel: 100 }], ...extra });
 
-test('rb338 machine in a module: group, two tracks M1.1 and M1.2, no place, model passes', () => {
+test('rb338 machine in a module: group, two tracks A.1 and A.2, no place, model passes', () => {
   const p = lauf(modul(), { befehl: 'maschine_neu', platz: 1, typ: 'rb338' });
   valide(p);
   assert.equal(p.plaetze, undefined);
-  assert.deepEqual(spuren(p).map((s) => s.name), ['M1.1', 'M1.2']);
+  assert.deepEqual(spuren(p).map((s) => s.name), ['A.1', 'A.2']);
   assert.ok(spuren(p)[0].mzellen.length === 16);
 });
 
-test('takt16 machine in a module: 16 tracks M1.1..16, model passes', () => {
+test('takt16 machine in a module: 16 tracks A.1..16, model passes', () => {
   const p = lauf(modul(), { befehl: 'maschine_neu', platz: 1, typ: 'takt16' });
   valide(p);
-  assert.deepEqual(spuren(p).map((s) => s.name), Array.from({ length: 16 }, (_, i) => `M1.${i + 1}`));
+  assert.deepEqual(spuren(p).map((s) => s.name), Array.from({ length: 16 }, (_, i) => `A.${i + 1}`));
 });
 
 test('a wrongly named track in a module machine is refused by the model', () => {
   const p = kopie(lauf(modul(), { befehl: 'maschine_neu', platz: 1, typ: 'takt16' }));
-  p.spuren.find((s) => s.name === 'M1.3').name = 'M2.3';
+  p.spuren.find((s) => s.name === 'A.3').name = 'B.3';
   assert.ok('fehler' in pruefeProjekt(p) || !('projekt' in pruefeProjekt(p)));
 });
 
@@ -41,7 +42,7 @@ test('a second machine in a module is refused: platz_belegt for the command, mod
   assert.equal(fehler(p, { befehl: 'maschine_neu', platz: 1, typ: 'rb338' }).grund, 'platz_belegt');
   const zwei = kopie(p);
   const g2 = { ...kopie(gruppeVon(p)), id: 'g_zwei', nr: 2, name: 'MACHINE 2' };
-  const s2 = { ...kopie(spuren(p)[0]), id: 's_zwei', nr: 99, name: 'M1.1', ausgang: { art: 'gruppe', id: 'g_zwei' } };
+  const s2 = { ...kopie(spuren(p)[0]), id: 's_zwei', nr: 99, name: 'A.1', ausgang: { art: 'gruppe', id: 'g_zwei' } };
   s2.mzellen = s2.mzellen.map(() => null);
   zwei.gruppen.push(g2); zwei.spuren.push(s2);
   const u = pruefeProjekt(zwei);
@@ -92,7 +93,7 @@ test('reasons kein_produktionsprojekt (409) and verlauf_leer exist', async () =>
 });
 
 // --- Groovebox plan 1 task 9: a box copy carries the strips ---------------------------------------------------------------------------------
-const live = () => { const p = neuesProjekt('live'); p.live = true; p.plaetze = Array.from({ length: 4 }, () => ({ typ: 'leer' })); return p; };
+const live = () => livePlayer(Array.from({ length: 4 }, () => ({ typ: 'leer' })), 'live');
 const strip = (p, platz, ziel, a) => lauf(p, ...kanalBefehle(p, platz, ziel, a, { quelle: 'andreas' }));
 const zelle = { name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, noten: [{ beat: 0, laenge: 0.5, ton: 36, vel: 100 }] };
 const stufen = (s) => (s.inserts ?? []).filter((i) => i.art === 'saett' && i.an);
@@ -118,7 +119,7 @@ test('one-unit box loads as two units', () => {
   m = lauf(m, { befehl: 'maschine_zelle_setzen', spur_id: spuren(m)[0].id, slot: 1, zelle: Z() });
   m = kopie(m);
   const g = gruppeVon(m);
-  m.spuren = m.spuren.filter((s) => s.name !== 'M1.2');
+  m.spuren = m.spuren.filter((s) => s.name !== 'A.2');
   for (const x of [...m.spuren, ...m.gruppen]) delete x.inserts;
   delete m.returns;
   const { projekt } = maschineInsLive(live(), m, 4);
@@ -139,7 +140,7 @@ test('box copy into a module carries the delay; back to a place the return is ow
   const rs = modulP.returns.filter((r) => r.name === 'DELAY');
   assert.equal(rs.length, 1);
   assert.equal(rs[0].gruppe, undefined, 'no owner in a module');
-  const einheit1 = modulP.spuren.find((s) => s.name === 'M1.1');
+  const einheit1 = modulP.spuren.find((s) => s.name === 'A.1');
   assert.deepEqual(einheit1.sends.map((x) => [x.id, x.db]), [[rs[0].id, -6]]);
   assert.equal(rs[0].fader_db, -12);
   const zurueck = maschineInsLive(live(), modulP, 3).projekt;
@@ -164,7 +165,7 @@ test('box copy keeps a free layout', () => {
   assert.equal(g.maschine.typ, 'frei');
   const u = projekt.spuren.filter((s) => s.ausgang?.id === g.id);
   assert.deepEqual(u.map((s) => [s.name, s.geraet.name ?? 'rb338', s.geraet.graph ?? null]),
-    [['M4.1', 'rb338', null], ['M4.2', 'bk', 'takt-stimme'], ['M4.3', 'bk', 'takt-stimme']]);
+    [['D.1', 'rb338', null], ['D.2', 'bk', 'takt-stimme'], ['D.3', 'bk', 'takt-stimme']]);
   assert.deepEqual(u[1].mzellen[2].noten.map((n) => [n.beat, n.ton]), [[1, 60]]);
   assert.ok(u[0].mzellen.every((z) => z === null) && u[2].mzellen.every((z) => z === null));
 });

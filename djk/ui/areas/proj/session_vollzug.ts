@@ -16,7 +16,7 @@ import { teileReglerLive, teileStummStart } from '../../project/controls_order.t
 import { trackerVorlageBefehle, trackerVorlageVon, trackerVorlagenListe } from '../../project/tracker.ts';
 import { vorlageBefehle, vorlageVon, vorlagenListe } from '../../project/werkbank.ts';
 import {
-  AUTO_PUNKTE_VORGABE, type Antwort, MARKER_VORGABE, type Offen, ProjFehler, TRANSIENTEN_VORGABE, gegenprobe, huellkurveAnsicht,
+  AUTO_PUNKTE_VORGABE, type Antwort, type Hinweis, MARKER_VORGABE, type Offen, ProjFehler, TRANSIENTEN_VORGABE, gegenprobe, huellkurveAnsicht,
   laneAnsicht, neueQuelle, tempoUebersicht,
 } from './session_helpers.ts';
 import { ladeNr } from './session_playback.ts';
@@ -212,9 +212,9 @@ export async function hoereMaster(this: ProjSitzung, zeilen: readonly { pfad: st
 // Was /proj/aendern nach aendere() tut, für einen Schreiber außerhalb (S3): Stand synchron setzen, dann nachziehen. Die Freeze-Sperre lehnt hier
 // nichts ab (der Stand ist schon gesetzt), aber sie gilt für das Senden (Spec 6.32): unmittelbar vor Laden und Loop wird sie geprüft wie in holeNach;
 // gesperrt (auch die eigene des Aufrufers oder die des nächsten Freeze) bleibt beides am Offen gemerkt und folgt nach der letzten Freigabe.
-export function uebernimm(this: ProjSitzung, w: Wirkung, meta: Meta): Promise<void> {
+export function uebernimm(this: ProjSitzung, w: Wirkung, meta: Meta): Promise<Hinweis[]> {
   const o = this.brauchOffen();
-  if (!w.eintrag) return Promise.resolve();
+  if (!w.eintrag) return Promise.resolve([]);
   const alt = o.projekt, neu = w.projekt, quelle = meta.quelle;
   neu.wiedergabe_rev = alt.wiedergabe_rev;
   o.projekt = neu;                                                     // synchron, vor dem ersten await
@@ -222,7 +222,8 @@ export function uebernimm(this: ProjSitzung, w: Wirkung, meta: Meta): Promise<vo
   this.instrumente.abgleich(neu);
   void this.surge.gleiche(neu);
   return this.seriell(async () => {
-    if (this.offen !== o) return;                                      // inzwischen geschlossen
+    if (this.offen !== o) return [];                                   // inzwischen geschlossen
+    const gain = await this.gainHinweise(alt, neu, quelle);            // before the content sounds
     // Live container: rows that make something louder wait for the core's receipt of the playback load (project/controls_order.ts)
     const dekodiert = neu.live ? this.betrifftWiedergabe(neu, this.gleicheDekodiertAb(neu, false)) : false;
     const teilen = neu.live === true && (w.betrifft_wiedergabe || dekodiert);
@@ -250,6 +251,7 @@ export function uebernimm(this: ProjSitzung, w: Wirkung, meta: Meta): Promise<vo
     if (kanonisch(alt.loop) !== kanonisch(neu.loop)) await this.loopOderMerke(o, quelle);
     if (kanonisch(alt.metronom) !== kanonisch(neu.metronom)) await this.kern.metronom(neu, quelle);
     this.ctx.verteile({ a: 'proj', f: { slug: o.slug, rev: neu.rev, label: w.eintrag.label, quelle } });
+    return gain;
   });
 }
 

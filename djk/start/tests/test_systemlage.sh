@@ -7,7 +7,7 @@
 #   S2 rtprio 0: echtzeit PROBLEM, the fix names `usermod -aG pipewire`; low memlock: the same
 #   S3 no pactl: pactl PROBLEM, senke still present, exit 0
 #   S4 no systemd-run: systemd_sitzung PROBLEM, echtzeit is NOTE "not checked", never OK
-#   S5 pw-link fails: pipewire PROBLEM
+#   S5 pw-link fails: pipewire PROBLEM; a version whose sound server crashes when a controller comes back: NOTE
 #   S6 systemd-run hangs beyond SYSTEMLAGE_FRIST=1: back within 3 s with systemd_sitzung PROBLEM
 #   S7 pw-jack missing: jack PROBLEM; no default sink: senke NOTE
 #   D1..D4 djk-start function: echtzeit PROBLEM warns and continues; pipewire and pactl PROBLEM return 2 with the old sentences;
@@ -39,6 +39,7 @@ STUB
 cat > "$STUBS/pw-link" <<'STUB'
 #!/usr/bin/env bash
 [ "${STUB_PWLINK_FEHLER:-0}" = 1 ] && exit 1
+[ "${1:-}" = --version ] && printf 'pw-link\nCompiled with libpipewire %s\nLinked with libpipewire %s\n' "${STUB_PWV-1.6.10}" "${STUB_PWV-1.6.10}"
 exit 0
 STUB
 cat > "$T/pw-jack" <<'STUB'
@@ -93,6 +94,9 @@ OUT=$(lage STUB_PWLINK_FEHLER=1)
 [ "$(status "$OUT" pipewire)" = PROBLEM ]; check $? "S5 pw-link fails: pipewire PROBLEM"
 OUT=$(OHNE=pw-link lage)
 [ "$(status "$OUT" pipewire)" = PROBLEM ]; check $? "S5 no pw-link: pipewire PROBLEM"
+for v in 1.0.5 1.6.4 1.6.10 ""; do OUT=$(lage STUB_PWV="$v"); [ "$(status "$OUT" pipewire)" = OK ]; check $? "S5 PipeWire '$v': OK"; done
+OUT=$(lage STUB_PWV=1.6.2); RC=$?
+[ "$(status "$OUT" pipewire)" = NOTE ] && grep -q 'unplugged' <<<"$(zeile "$OUT" pipewire)" && [ "$RC" = 0 ]; check $? "S5 PipeWire 1.6.2: a NOTE that a controller stays plugged in"
 
 # S6
 T0=$SECONDS

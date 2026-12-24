@@ -29,7 +29,7 @@ def test_pruefe_projekt_accepts_the_file():
 def test_shape_follows_the_plan():
     """The 32-bar demo (card t_f24db11f): four tracks, two returns (Hall, Echo), one group; the arrangement itself is pinned in test_demo_build.py."""
     p = _lies()
-    assert p["format"] == "cypherdj-projekt/2" and p["name"] == "Demo"
+    assert p["format"] == "cypherdj-projekt/4" and p["name"] == "Demo"
     assert p["tempo_bpm"] == 128 and p["taktart"] == [4, 4]
     assert p["loop"] == {"an": True, "von_beat": 0, "bis_beat": 128}
     assert [s["name"] for s in p["spuren"]] == ["Drums", "Bass", "Acid", "Pad"]

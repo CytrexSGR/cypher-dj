@@ -99,6 +99,7 @@ test('Öffnen sendet nichts; Laden und Griff kommen am Kern an; falsches Ziel 40
   const kopie = log.find((z) => z.typ === 'kopie');
   assert.equal(kopie?.kopiert, true);
   assert.equal(l.j.kopie.kopiert, true);
+  assert.ok(fs.existsSync(path.join(BESTAND, nightshift, 'used')), 'a load marks the track as used (read by the eviction of the store)');
 
   assert.equal((await postJson(url, '/griff', { pfad: 'deck/1/fader', u: 0.5 })).code, 200); // Stellung
   assert.equal((await postJson(url, '/griff', { pfad: 'deck/1/fader', u: 1 })).code, 200);
@@ -454,6 +455,15 @@ test('Color FX: color/art und color/param setzen, Art mit Politik 1, Lage nur ab
   const l2 = await (await fetch(`${url}/lage`)).json();
   for (const p of ['color/art', 'color/param']) assert.ok(!(p in l2.regler), `zurück: ${p} weg`);
   s.zu();
+});
+
+test('a stem key of the owner is carried out late instead of dropped (politik 1); a ramp and Cypher keep politik 0', async (t) => {
+  const { url } = await stapel(t);
+  await warte(100);
+  const politik = async (body, kopf) => (await postJson(url, '/regler', body, kopf)).j.felder.politik;
+  assert.equal(await politik({ pfad: 'deck/1/stem/vocals', nach: -200, ab: 'jetzt' }), 1);
+  assert.equal(await politik({ pfad: 'deck/1/stem/vocals', nach: 0, ab: 'jetzt' }, CYPHER), 0);
+  assert.equal(await politik({ pfad: 'deck/1/stem/vocals', nach: 0, takte: 1 }), 0);
 });
 
 // K2 Review: /lage zeigt duck/tiefe, duck/release, fx/2/rueckweg und <kanal>/send/2, wenn sie von der Vorgabe abweichen

@@ -9,7 +9,7 @@ import { grundCode } from '../areas/proj/mapping.ts';
 import { GRUND_TEXT } from '../http/reasons.ts';
 import { specProjekt } from './support/project.mjs';
 
-const zwei = () => { const p = specProjekt(); p.format = 'cypherdj-projekt/2'; p.gruppen = []; p.master = { fader_db: 0 }; return p; };
+const zwei = () => specProjekt();
 const kit = (name) => ({ art: 'intern', name: 'kit', kit: name });
 const rb = (parameter = {}) => ({ art: 'intern', name: 'rb338', parameter });
 const spurMit = (i, geraet) => ({ id: `r${i}`, nr: i, name: `Rack ${i}`, farbe: '#3b8de0', art: 'instrument', ...(geraet ? { geraet } : {}),

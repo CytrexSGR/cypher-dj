@@ -18,9 +18,9 @@
 #          has such files runs those files (with its own selection) instead of the whole suite; betroffen.py checks that they still exist, else the suite runs whole.
 # --schmal  with --betroffen: the narrow page test selection for sources below djk/ui/areas (betroffen.py --schmal; the quick job of a branch). The folder gets an empty
 #          file `schmal` when the selection was narrowed, so CI records the run as basis=delta (the full job on main then runs the wide selection itself).
-# --jobs   size of the job pool (default: nproc). Suites run concurrently; every suite has a weight (the processes it keeps
-#          busy: core CORE_W 6, instruments 8, the page suite UI_W 4, shards and others 1) and a new suite starts when its weight still fits.
-#          --jobs 1 runs one suite at a time, like the old gate.
+# --jobs   size of the job pool (default: nproc). Suites run concurrently; every suite has a weight (the processes it keeps busy: core CORE_W =
+#          CORE_J 8, instruments 8, ui-seite UI_W = TEST_J 8, core-dsp 4, shards 0, others 1); the pool fills first-fit: a suite starts as soon as its
+#          weight fits, in list order. --jobs 1 runs one suite at a time, like the old gate.
 # --ohne-ruhig  the pool and the flaky rerun without the quiet stage (core-ruhig, ui-ruhig, generator-ruhig): CI runs that stage afterwards in parallel containers.
 # --paket N[/M]  only package N of M of the quiet stage (M defaults to $RUHIG_PAKETE, 4). Packages 1..M: the quiet page test files (djk/ui/tests/ruhig.txt) split
 #          over M packages by their measured seconds (tools/alles_verteilen.py, suites ui-ruhig-1..M); package M+1 (the core package): core-ruhig and generator-ruhig, then its share of the page files too (ui-ruhig-M+1). Combines
@@ -70,13 +70,11 @@ INTERN=""
 # The serial page tests run in 12 shards, one per test instance letter a..h and j..m (letters are namespaces: port block, /dev/shm folder, lock file; the stack test takes
 # the reserved letter i, CYPHERDJ_STAPEL_INSTANZ=i). tools/alles_verteilen.py splits djk/ui/tests/serial.txt over them. `--nur ui-seriell` runs all of them.
 UI_SHARDS="ui-seriell-a ui-seriell-b ui-seriell-c ui-seriell-d ui-seriell-e ui-seriell-f ui-seriell-g ui-seriell-h ui-seriell-j ui-seriell-k ui-seriell-l ui-seriell-m"
-# Slowest first: the pool starts suites in this order, so the long ones begin at once and the short ones fill the gaps. Strictly in this order: a suite that does not fit
-# yet holds back everything behind it.
-# Order = start order by the seconds of CI 252 to 254 (all suites beside each other): instruments 520-525, py-workshop 504-510, py-contract-1 481-484 (one file, test_namenslisten),
-# core 477-479, hand 447-477, ui-seite 465-475, then the parts of py-tools, py-key_energy and the short ones. Before (CI 254) ui-seite (weight 8) stood behind the 13 suites of
-# weight 1 and did not fit: it started 115 s late and py-workshop, queued behind it, 121 s late; py-workshop ended the pool at 631 s while instruments ended at 525 s. Now
-# the pool of 32 slots takes instruments 8, core 8, ui-seite 8 and the long weight-1 suites first (simulated with the measured seconds: the pool ends at 525 s, the end of instruments).
-ALLE="instruments py-workshop py-contract-1 core hand-1 hand-2 ui-seite $UI_SHARDS py-tools-1 py-tools-2 py-tools-3 py-key_energy py-contract-2 \
+# Start order for the 16 runner threads (CPUs 0-15 since the core split of 2026-12-12), filled first-fit by run_pool: the two weight-8 suites instruments and
+# ui-seite take the 16 slots at once and the shards (weight 0) start beside them. Measured in CI 734 with the old strict order: core started at 778 s, ui-seite
+# and the shards at 1191 s, pool 1799 s. Simulated for this order with first-fit: 1386 s (734) and 1336 s (743), a lower bound without the locks;
+# py-workshop (about 760 s, weight 1) starts when ui-seite ends and is the critical path.
+ALLE="instruments ui-seite py-workshop py-contract-1 core hand-1 hand-2 $UI_SHARDS py-tools-1 py-tools-2 py-tools-3 py-key_energy py-contract-2 \
 py-sound start-sh generator conductor typen py-carla mock_core-1 mock_core-2 mock_core-3 py-starter cues cdj sendung core-hand core-dsp link previewer \
 fallback py-bibliothek py-generator tools-node py-start loops py-testbench player_cli py-loops py-quellen py-vorbereitung py-structure_suggestion py-ablage \
 py-inhalt py-hand_bruecke py-third_party core-ruhig ui-ruhig generator-ruhig"
@@ -196,8 +194,9 @@ suite_befehl() {
       # The gate's tests in parallel (ctest
       # respects RESOURCE_LOCK), without the slow stage (label langsam) and without the PipeWire-bound tests (label pipewire), which come last under the shared lock.
       echo "ctest|cmake '$D/core/build' > /dev/null; t0=\$(date +%s); ninja -k 0 -j$BAU_J -C '$D/core/build'; b=\$?; t1=\$(date +%s); ctest --test-dir '$D/core/build' -j$CORE_J --timeout 300 --output-on-failure -LE 'langsam|pipewire|ruhig'; c=\$?; flock '$PW_SCHLOSS' ctest --test-dir '$D/core/build' --timeout 300 --output-on-failure -L pipewire; c2=\$?; t2=\$(date +%s); echo \"alles: core build \$(( t1 - t0 )) s, ctest \$(( t2 - t1 )) s\"; [ \$c = 0 ] && c=\$c2; [ \$b = 0 ] && exit \$c; exit 1" ;;
+    # the quiet core package runs beside the quiet page packages: CORE_RUHIG_J (default 2) instead of CORE_J; alles_verteilen.py KERN_RUHIG_S carries its seconds (F4, 2026-12-20)
     core-ruhig)
-      echo "ctest|cmake '$D/core/build' > /dev/null; ninja -k 0 -j$BAU_J -C '$D/core/build'; b=\$?; ctest --test-dir '$D/core/build' -j$CORE_J --timeout 600 --output-on-failure -L ruhig; c=\$?; [ \$b = 0 ] && exit \$c; exit 1" ;;
+      echo "ctest|cmake '$D/core/build' > /dev/null; ninja -k 0 -j$BAU_J -C '$D/core/build'; b=\$?; ctest --test-dir '$D/core/build' -j${CORE_RUHIG_J:-2} --timeout 600 --output-on-failure -L ruhig; c=\$?; [ \$b = 0 ] && exit \$c; exit 1" ;;
     core-langsam)
       echo "ctest|cmake '$D/core/build' > /dev/null; ninja -k 0 -j$BAU_J -C '$D/core/build'; b=\$?; ctest --test-dir '$D/core/build' -j$CORE_J --output-on-failure -L langsam; c=\$?; [ \$b = 0 ] && exit \$c; exit 1" ;;
     # the standalone hand build (djk/core/hand, HAND_TESTS=ON) in a build folder of its own, removed afterwards
@@ -257,6 +256,34 @@ gewicht() {
     ui-seriell-?) echo "$SHARD_W" ;;
     *) echo 1 ;;
   esac
+}
+
+# Job pool, first-fit: every time a suite ends, the waiting suites are scanned in list order and each one whose weight still fits into --jobs
+# starts (a suite heavier than the pool counts as the whole pool, so it runs alone). The fill used to be strict: a suite that did not fit held
+# back every suite behind it. On 16 slots that kept ui-seite and the twelve shards waiting 1191 s behind core (CI 734, pool 1799 s).
+run_pool() {
+  local s w done_pid used=0
+  local -a waiting=() rest=()
+  local -A weight_of=()
+  for s in "$@"; do ist_nach "$s" || waiting+=("$s"); done
+  while [ "${#waiting[@]}" -gt 0 ]; do
+    rest=()
+    for s in "${waiting[@]}"; do
+      w=$(gewicht "$s"); [ "$w" -le "$JOBS" ] || w=$JOBS
+      if [ "$used" -eq 0 ] || [ $((used + w)) -le "$JOBS" ]; then
+        ( lauf_eine "$s" ) &
+        weight_of[$!]=$w; used=$((used + w))
+      else
+        rest+=("$s")
+      fi
+    done
+    waiting=("${rest[@]}")
+    [ "${#waiting[@]}" -gt 0 ] || break
+    done_pid=""; wait -n -p done_pid || true
+    # no pid (wait -n -p leaves the variable unset): no child was left to wait for, so nothing runs and the next round must start a suite (never spin)
+    if [ -n "${done_pid:-}" ]; then used=$((used - ${weight_of[$done_pid]:-0})); unset "weight_of[$done_pid]"; else used=0; fi
+  done
+  wait
 }
 
 # run one suite: log, meta
@@ -380,25 +407,20 @@ if [ -n "$PAKET" ] || [ "$OHNE_RUHIG" = 1 ]; then
   fi
 fi
 
+# A run started by a test of a run (tests/test_alles_pool.py) must not hold the suite that starts it: each level would start the next one until the runner is
+# out of memory (full run 818, 2026-12-22).
+if [ -n "${CYPHERDJ_GATE_RUNNING:-}" ]; then
+  case " $WAHL " in *" py-tools"*) echo "alles: this run was started inside a run and would start the tool tests again (selection:$WAHL): refused" >&2; exit 2 ;; esac
+fi
+export CYPHERDJ_GATE_RUNNING=1
+
 mkdir -p "$ZIEL" || exit 2
 rm -rf "$ZIEL/rerun"; rm -f "$ZIEL"/*.meta "$ZIEL"/*.log "$ZIEL"/SUMMARY.md "$ZIEL"/flaky.txt
 export BETR ZIEL REPO PW_SCHLOSS CYPHERDJ_PYTHON="${CYPHERDJ_PYTHON:-}"
 ARGS=(--repo "$REPO" --ziel "$ZIEL")
 NICHT=()
-# bounded job pool: start the next suite when its weight still fits into --jobs (a suite heavier than the pool runs alone)
-declare -A GEW=()
-benutzt=0
-for s in $WAHL; do
-  ist_nach "$s" && continue
-  w=$(gewicht "$s"); [ "$w" -le "$JOBS" ] || w=$JOBS
-  while [ "$benutzt" -gt 0 ] && [ $((benutzt + w)) -gt "$JOBS" ]; do
-    fertig=""; wait -n -p fertig || true
-    [ -n "$fertig" ] && benutzt=$((benutzt - ${GEW[$fertig]:-0}))
-  done
-  ( lauf_eine "$s" ) &
-  GEW[$!]=$w; benutzt=$((benutzt + w))
-done
-wait
+# the job pool (run_pool above), then the quiet stage one suite after the other
+run_pool $WAHL
 for s in $WAHL; do ist_nach "$s" && ( lauf_eine "$s" ); done
 # Flaky retry: the units that failed (alles_report.py --rerun-plan names them) run once more, one after the other, on the idle machine: ctest by test name,
 # pytest and node by test file, cargo by test name in its binary. A unit that passes is reported as flaky, one that fails again stays red. More than 30 failed

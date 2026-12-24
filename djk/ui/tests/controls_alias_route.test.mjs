@@ -188,6 +188,23 @@ test('a hand grip on erz/<n>/<suffix> reaches the core as the strom row spur/<nr
   assert.equal(handGriffe(s).length, n0, 'nothing for the core');
 });
 
+// A stream tab can be open before its stream has a strom track (never played, or the place was switched to another type and back): the grip creates it,
+// like the alias write of POST /regler (R9), instead of answering "Rejected: erz/3/fader (keine_strom_spur)".
+test('a hand grip on a stream without a strom track creates the track and moves its fader', async (t) => {
+  const s = await aufbau(t, 9);
+  assert.ok(!stromSpur(s.projekt(), 3));
+  let fertig = false, quittiert = 0;
+  const p = s.post('/griff', { pfad: 'erz/3/fader', u: 0.5 });
+  void p.then(() => { fertig = true; });
+  for (let i = 0; i < 1500 && !fertig; i++) {
+    while (teile(s).length > quittiert) { ack(s.o, teile(s)[quittiert].felder); quittiert++; }
+    await warte(20);
+  }
+  const r = await p;
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(handGriffe(s).at(-1).felder.pfad, `spur/${stromSpur(s.projekt(), 3).nr}/fader`);
+});
+
 // The page reads the rows of a Strudel row under the stream's name (zustand.regler['erz/<n>/...'], the meters under 'erz/<n>'); the core reports the
 // strom rows. Both go out to the page under both names (2026-12-18: graph knobs of the bass snapped back to the middle, the strip meters stayed dark).
 test('a core echo of a strom row and the level of a strom track go to the page under the stream name too', async (t) => {

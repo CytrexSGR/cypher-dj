@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rolleZeileAus, pruefeMaschinenZeile } from '../project/machine_ausrollen.ts';
-import { neuesProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { maschinenStroeme } from '../project/playback.ts';
 import { maschinenTextBefehle, schreibeMusterText } from '../project/machine_text.ts';
@@ -96,7 +96,7 @@ test('F10: chance draws follow the content (machine, track, slot, beat, pitch, p
 });
 
 // ---- commands ----
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
 const Z = (extra = {}, nExtra = {}) => ({ name: 'c', farbe: 0, art: 'midi', laenge_beats: 4, noten: [{ beat: 0, laenge: 0.25, ton: 60, vel: 100, ...nExtra }], ...extra });
 const maschine = () => {
   let p = fuehreListeAus(live(), [{ befehl: 'maschine_neu', platz: 1, typ: 'takt16' }]).projekt;
@@ -137,11 +137,11 @@ test('F9: track order is the order of p.spuren (the order the names M<platz>.<k>
   p = fuehreListeAus(p, [{ befehl: 'spur_verschieben', spur_id: sp[0], index: p.spuren.length - 1 }]).projekt;
   p = fuehreListeAus(p, [{ befehl: 'platz_setzen', platz: 1, typ: 'maschine', gruppe_id: g.id }]).projekt;
   const namen = p.spuren.filter((s) => s.ausgang?.id === g.id).map((s) => s.id);
-  assert.equal(namen[0], sp[1], 'the track named M1.1 is now the former second one');
+  assert.equal(namen[0], sp[1], 'the track named A.1 is now the former second one');
   // unroller: track 1 has no track below it, so its nei note is silent in pass 1
   const st = maschinenStroeme(p, g, () => null).get(sp[1])[0];
   assert.equal(st.einlauf.n.filter((e) => e[3] === 1).length, 0);
-  // text: `spur 1` writes the track named M1.1
+  // text: `spur 1` writes the track named A.1
   const r = maschinenTextBefehle(p, 1, 'muster 2  1bar\nspur 1\nnoten b  1/16  c1\n');
   assert.ok(Array.isArray(r), JSON.stringify(r));
   assert.equal(r[0].spur_id, sp[1]);

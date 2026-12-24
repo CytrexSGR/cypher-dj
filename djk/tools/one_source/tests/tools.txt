@@ -1,0 +1,11 @@
+# one-source fence, test set of area tools: no new hit (recorded by one_source_check.py --record-tests)
+djk/tools/tests/test_alles_pool.py	member_list	"A", "B", "C"	test
+djk/tools/tests/test_count_probe.py	bound	places == 4	test
+djk/tools/tests/test_count_probe.py	path_class	deck/[1-5]	test
+djk/tools/tests/test_tour_journeys.py	member_list	"deck/1", "deck/2"	test
+djk/tools/tests/test_tour_journeys.py	member_list	"pad/1", "pad/2"	test
+djk/tools/tests/test_tour_journeys.py	member_list	"pad/1", "pad/2"	test
+djk/tools/tests/test_tour_journeys.py	member_list	"strom/1", "strom/2"	test
+djk/tools/tests/test_tour_journeys.py	member_test	== "deck/1"	test
+djk/tools/tests/test_tour_journeys.py	member_test	== "pad/2"	test
+djk/tools/tests/test_tour_journeys.py	member_test	== "strom/1"	test

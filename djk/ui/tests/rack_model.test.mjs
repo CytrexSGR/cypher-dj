@@ -266,6 +266,26 @@ test('the state signature changes with pads, names, params, the kit and the undo
   assert.notEqual(M.zustandSig({ ...z, rueckgaengig: 1 }), a);
 });
 
+test('S1: where the pads of a controller are, from the answer of GET /controller/fokus (stream 1 only; unknown without an answer)', () => {
+  const lage = (pads, seite = 'rack-16-1') => ({ fokus: { kanal: 'erz/1', seite }, pads });
+  assert.equal(M.padsOrt(lage([{ platz: 1, art: 'strom' }]), 1), 'hier');
+  assert.equal(M.padsOrt(lage([{ platz: 1, art: 'drums' }], null), 1), 'weg');
+  assert.equal(M.padsOrt(lage([{ platz: 1, art: null, grund: 'kein_kit' }]), 1), 'weg', 'the rack is in front but the map is empty');
+  assert.equal(M.padsOrt(lage([]), 1), 'ohne', 'the rack is in front and no controller has pads');
+  assert.equal(M.padsOrt(lage([], null), 1), 'weg');
+  assert.equal(M.padsOrt(null, 1), null);
+  assert.equal(M.padsOrt(lage([{ platz: 1, art: 'strom' }]), 2), null, 'the pads only ever play the rack of stream 1');
+});
+
+test('S2: the velocity of a click comes from the height in the pad: the top is hardest, the middle 100, the bottom soft', () => {
+  assert.equal(M.anschlagAusHoehe(0, 36), 127);
+  assert.equal(M.anschlagAusHoehe(18, 36), 100);
+  assert.equal(M.anschlagAusHoehe(36, 36), 40);
+  assert.equal(M.anschlagAusHoehe(-3, 36), 127, 'outside is clamped');
+  assert.equal(M.anschlagAusHoehe(99, 36), 40);
+  assert.equal(M.anschlagAusHoehe(5, 0), 100, 'no height (keyboard, hidden): 100');
+});
+
 test('the quick list of kits: the current one first, then the last used, no doubles, at most 5', () => {
   assert.deepEqual(M.schnellKits('techno', ['battery', 'techno', 'rec'], ['a', 'b', 'c', 'd']), ['techno', 'battery', 'rec', 'a', 'b']);
   assert.deepEqual(M.schnellKits('x', [], ['x']), ['x']);

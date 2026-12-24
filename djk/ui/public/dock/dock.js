@@ -37,8 +37,8 @@
 //   masterSpalte?           true: the MASTER card stands in a column of its own at the right edge of the dock, outside the rows (PRODUCTION); false (default):
 //                           it ends the EFFECTS row (STUDIO, unchanged markup). The column is div[data-w="dock-master"], the rows sit in div.w-dock-reihen.
 //   einzel?                 'ret:<id>' | 'grp:<id>' | 'master' (dock/target.js text): the dock draws exactly that one strip card, no rows, no + cards (the strip window, target_window.js)
-//   alleReturns?            true: the EFFECTS row lists every return of the project, the HALL and DELAY returns of the loop decks too (SESSION); the send
-//                           knobs stay with the returns every track may send into. A deck return is labelled FROM L<deck>.
+//   alleReturns?            true: the EFFECTS row lists every return of the project, the HALL and DELAY returns of the loop player too (SESSION); the send
+//                           knobs stay with the returns every track may send into. A return of the loop player is labelled FROM L.
 //   spurKnoepfe?(spurId) -> [{ param, name, titel, vorgabe, lies() -> 0..1, setze(k), text(k), ende? }]   front knobs of an AUDIO track card, which has no device panel
 //   masterHaken?(karteEl)   called with the MASTER card after it was built (SESSION puts the master strip of the page into it)
 //   schalter: { gruppen, sends, mischer, stufenFenster }   switches of the later stages; all false by default

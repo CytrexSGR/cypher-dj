@@ -65,7 +65,7 @@ int main() {
   }
   {  // 2 (AK18, Kern-Teil): heißes Material
     arr35::Lauf x(ab.pfad, "pm2");
-    const std::string a = x.ordner.audio('e', 200000, 1.5f);   // pro Spur in der Mitte 1,5 · 0,7071 = 1,06
+    const std::string a = x.ordner.audio('e', 200000, 1.5f);   // 1.5 per side at the PM: centre pan is 0 dB
     x.lauf(10 * N);
     x.laden(5, "{\"nr\":1,\"art\":\"audio\",\"clips\":[" + x.ordner.clip("c1", 0.0, 4.0, a, 200000) + "]}");
     x.lauf(12 * N);

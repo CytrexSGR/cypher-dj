@@ -5,10 +5,12 @@
 // plays. A group the user renamed keeps its name. A machine that is complete and named in English gives an empty list.
 import { PRO_BEFEHL, type Kontext } from './commands_helpers.ts';
 import { RB_EINHEITEN, type Projekt } from './model.ts';
+import { pultPlaceIds } from '../../contract/pult.ts';
 import { kanalAnlegenBefehle, type Befehl } from './machine_channel_anlegen.ts';
 
 export const MIGRATION_LABEL = 'Machines: two RB-338 units';
-const ALTER_NAME = /^MASCHINE (\d+)$/;
+// automatic names that count the place: the old German one and the numbered English ones; a group on a place is named by its letter
+const ALTER_NAME = /^(MASCHINE|MACHINE|SEQ) [1-9]$/;
 
 export function maschinenMigration(p: Projekt): Befehl[] {
   if (!p.live || !p.plaetze) return [];
@@ -18,12 +20,13 @@ export function maschinenMigration(p: Projekt): Befehl[] {
   const tu = (b: Befehl): void => { out.push(b); PRO_BEFEHL[b.befehl as string](arbeit, b, ctx); };
   arbeit.plaetze!.forEach((e, i) => {
     const platz = i + 1;
-    const g = e.typ === 'maschine' ? (arbeit.gruppen ?? []).find((x) => x.id === e.gruppe && x.maschine) : undefined;
+    if (e.typ !== 'maschine' && e.typ !== 'seq') return;
+    const g = (arbeit.gruppen ?? []).find((x) => x.id === e.gruppe && (e.typ === 'seq' ? x.seq : x.maschine));
     if (!g) return;
-    const rb = g.maschine!.typ === 'rb338';
+    const rb = g.maschine?.typ === 'rb338';
     if (rb && arbeit.spuren.filter((s) => s.ausgang?.id === g.id).length < RB_EINHEITEN) tu({ befehl: 'maschine_einheit_neu', platz });
-    const n = ALTER_NAME.exec(g.name)?.[1];
-    if (n !== undefined) tu({ befehl: 'gruppenspur_aendern', gruppe_id: g.id, name: `MACHINE ${n}` });
+    const alt = ALTER_NAME.exec(g.name)?.[1];
+    if (alt !== undefined) tu({ befehl: 'gruppenspur_aendern', gruppe_id: g.id, name: `${alt === 'SEQ' ? 'SEQ' : 'MACHINE'} ${pultPlaceIds[platz - 1]}` });
     if (rb) for (const b of kanalAnlegenBefehle(arbeit, g, ctx, platz)) tu(b);
   });
   return out;

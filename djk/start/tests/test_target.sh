@@ -49,6 +49,9 @@ json.dump([knoten(57, sys.argv[2], sys.argv[3]),
            knoten(63, "alsa_output.pci-0000_01_00.1.hdmi-stereo-extra1", "HDA NVidia Digital Stereo (HDMI 2)"),
            knoten(70, "alsa_output.usb-A.analog-stereo", "Gleiches Geraet"),
            knoten(71, "alsa_output.usb-B.analog-stereo", "Gleiches Geraet"),
+           knoten(72, "alsa_output.pci-0000_01_00.1.hdmi-stereo", "HDA NVidia Digital Stereo (HDMI) [Q27X]"),
+           knoten(73, "bluez_output.00_11.1", "Anna's Buds: left & right"),
+           knoten(74, "alsa_output.usb-C.analog-stereo", "Cash $HOME Phones"),
            {"id": 90, "type": "PipeWire:Interface:Node",
             "info": {"props": {"node.name": "Firefox", "node.description": "Firefox", "media.class": "Stream/Output/Audio"}}}],
           open(sys.argv[1], "w"))
@@ -66,8 +69,16 @@ for f in "cypher_stumm" 'a"b:playback_F' 'a$(x):playback_F' "Gleiches Geraet:pla
   "$START/target.py" "$f" >"$O/z1.txt" 2>&1; R=$?
   [ "$R" = 2 ] && ! grep -q Traceback "$O/z1.txt"; pruef $? "Z1 Fehlerfall $f: rc $R: $(head -c 100 "$O/z1.txt")"
 done
-"$START/target.py" "alsa_output.usb-A.analog-stereo:playback_F" >/dev/null 2>&1; R=$?
-pruef $([ "$R" = 0 ]; echo $?) "Z1 Negativ-Kontrolle: mehrdeutige Beschreibung, aber eindeutiger node.name -> 0 ($R)"
+ist=$("$START/target.py" "alsa_output.usb-A.analog-stereo:playback_F" 2>"$O/z1.txt"); R=$?
+[ "$R" = 0 ] && [ "$ist" = "alsa_output.usb-A.analog-stereo:playback_F"$'\t'"Gleiches Geraet:playback_F" ] && grep -q "note: .*usb-B.* same device name" "$O/z1.txt"
+pruef $? "Z1 Negativ-Kontrolle: mehrdeutige Beschreibung, aber eindeutiger node.name -> 0 ($R) mit Hinweis auf stderr"
+# the names real outputs have: a monitor on HDMI carries its own name in brackets, a pair of earphones the name of its owner
+for f in "alsa_output.pci-0000_01_00.1.hdmi-stereo|HDA NVidia Digital Stereo (HDMI) [Q27X]" "bluez_output.00_11.1|Anna's Buds: left & right"; do
+  ist=$("$START/target.py" "${f%%|*}:playback_F" 2>"$O/z1.txt"); R=$?
+  [ "$R" = 0 ] && [ "$ist" = "${f%%|*}:playback_F"$'\t'"${f#*|}:playback_F" ] && [ ! -s "$O/z1.txt" ]; pruef $? "Z1 device name '${f#*|}' is passed on: rc $R: $ist"
+done
+"$START/target.py" "alsa_output.usb-C.analog-stereo:playback_F" >"$O/z1.txt" 2>&1; R=$?
+[ "$R" = 2 ] && grep -q "choose another output" "$O/z1.txt"; pruef $? "Z1 a dollar sign in the device name: rc $R with what to do: $(head -c 100 "$O/z1.txt")"
 
 # Z2 unit.py
 UN="$START/../units/cypherdj-kern.service"; DI="$START/templates/cypherdj-kern.service.d/betrieb.conf"

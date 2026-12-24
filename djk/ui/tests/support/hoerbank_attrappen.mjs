@@ -8,6 +8,7 @@ import { PresetVorhoerFehler } from '../../presets/prelisten.ts';
 import { HoerbankUrteile } from '../../presets/hoerbank_urteile.ts';
 import { Hoerbank } from '../../presets/hoerbank.ts';
 import { EntwurfLager } from '../../presets/hoerbank_entwuerfe.ts';
+import { benchOutputFile } from '../../presets/bench_output.ts';
 
 export const WARTE = (ms) => new Promise((r) => setTimeout(r, ms));
 const B = (art, genre, text) => ({ art, unterart: art === 'bass' ? 'acid' : 'mono', charakter: ['warm'], genre, einsatz: ['drop'], energie: 3, text });
@@ -24,6 +25,7 @@ export function rendererAttrappe(o = {}) {
   const aufrufe = [];
   return {
     aufrufe,
+    audible: (device) => !o.silent?.includes(device),
     pruefe: (id) => { if (o.verweigert?.includes(id)) throw new PresetVorhoerFehler(422, 'vorhoeren_nicht_moeglich', 'no'); },
     vorhoer: async (id, opt) => {
       aufrufe.push(id);
@@ -58,9 +60,10 @@ export function bankAufbau(t, o = {}) {
   const live = { an: o.klingt ?? false };
   const logs = [];
   const lager = o.entwuerfe ? new EntwurfLager({ speicher: s.speicher, pruefe: (id) => renderer.pruefe(id), graphenOrdner: DEMO_GRAPHEN }) : undefined;
-  const bank = new Hoerbank({ speicher: s.speicher, urteile, renderer, entwuerfe: lager, kopfhoerer: kopf, lautsprecher: laut, klingt: () => live.an, wache_ms: 20, log: (z) => logs.push(z), voraus: o.voraus });
+  const memory = o.memory ? benchOutputFile(s.speicher.nutzer) : undefined;
+  const bank = new Hoerbank({ memory, speicher: s.speicher, urteile, renderer, entwuerfe: lager, kopfhoerer: kopf, lautsprecher: laut, klingt: () => live.an, wache_ms: 20, log: (z) => logs.push(z), voraus: o.voraus });
   t.after(async () => { await bank.ende(); });
-  return { ...s, urteile, renderer, kopf, laut, live, bank, logs, lager };
+  return { ...s, urteile, renderer, kopf, laut, live, bank, logs, lager, memory };
 }
 
 /** A draft as the hand or the page sends it: a Baukasten graph with knob values and a description. */

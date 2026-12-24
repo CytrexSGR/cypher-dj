@@ -1,0 +1,17 @@
+/* The picture of a Beat FX unit (beat_fx_picture.js). */
+.p-face.bfx-face { width: min(820px, calc(100vw - 32px)); }
+.bfx { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.bfx-top { display: flex; align-items: center; gap: 14px; }
+.bfx-head { margin-right: auto; font-size: 15px; letter-spacing: .08em; color: var(--fa, var(--text)); }
+.bfx-key { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--dim); }
+.bfx-key::before { content: ''; width: 10px; height: 10px; border-radius: 2px; }
+.bfx-key-computed::before { background: var(--fa, var(--text)); }
+.bfx-key-measured::before { background: var(--dim); opacity: .42; }
+.bfx-canvas { display: block; width: 100%; height: 260px; border-radius: 6px; }
+.bfx-wet:empty { display: none; }
+/* with the measured picture above it the computed one is the second look: lower */
+.bfx-wet:not(:empty) ~ .bfx-canvas { height: 180px; }
+.bfx-text, .bfx-measured { font-size: 12px; line-height: 1.4; color: var(--dim); min-height: 1.4em; }
+.bfx-text { color: var(--text); }
+.bfx-open { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.bfx-open:hover, .bfx-open:focus-visible { color: var(--text); text-decoration-style: solid; }

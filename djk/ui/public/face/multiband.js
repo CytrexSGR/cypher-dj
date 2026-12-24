@@ -8,6 +8,7 @@
 import { MB_KOPF_PARAMETER, MB_BAND_PARAMETER, MB_UP_PARAMETER, MB_BAENDER, MB_BAND_NAMEN } from '../production/inserts.js';
 import { baueAnzeige, baueMeter, ziehbar } from './display.js';
 import { baueReglerPlatte } from './frame.js';
+import { buildHistory, collect, createHistory } from './history.js';
 import { klemme } from '../util.js';
 
 export const MB_ACHSEN = { x: { min: 20, max: 20000, log: true }, y: { min: -60, max: 0 } };
@@ -75,8 +76,14 @@ export function baueMultibandFace(host, quelle) {
   const d = host.ownerDocument ?? globalThis.document;
   const mk = (tag, klasse) => { const e = d.createElement(tag); e.setAttribute('class', klasse); return e; };
   const wurzel = mk('div', 'fa-mb'), streifen = mk('div', 'fa-mb-streifen'), spalten = mk('div', 'fa-mb-baender');
-  wurzel.append(streifen, spalten);
+  // the strip with its crossover knobs on the left, the peak history beside it (below it where the face is narrow)
+  const top = mk('div', 'fa-mb-top'), left = mk('div', 'fa-mb-left'), historyHost = mk('div', 'fa-mb-history');
+  left.append(streifen);
+  top.append(left, historyHost);
+  wurzel.append(top, spalten);
   host.append(wurzel);
+  const history = quelle.readings ? createHistory() : null;
+  const historyView = history ? buildHistory(historyHost, { bands: true, width: 380, mainHeight: 110, laneHeight: 34 }) : null;
   const jetzt = () => globalThis.performance?.now?.() ?? Date.now();
   const lokal = new Map();
   const wert = (n) => {
@@ -192,7 +199,10 @@ export function baueMultibandFace(host, quelle) {
   zeichne(); zeigeGr(jetzt());
   return {
     aktualisiere() { for (const p of platten) p.aktualisiere(); zeichne(); zeigeGr(jetzt()); },
-    live(zeit = jetzt()) { return zeigeGr(zeit); },
-    zerstoere() { for (const p of platten) p.zerstoere(); wurzel.remove?.(); },
+    live(zeit = jetzt()) {
+      if (historyView) { collect(history, quelle.readings(zeit), zeit); historyView.draw(history, zeit); }
+      return zeigeGr(zeit);
+    },
+    zerstoere() { historyView?.destroy();for (const p of platten) p.zerstoere(); wurzel.remove?.(); },
   };
 }

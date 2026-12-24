@@ -30,6 +30,7 @@
     "text",
     "doc",
     "presets",
+    "archetypen",
     "hand"
    ]
   }
@@ -58,7 +59,8 @@
    "nicht_fuer": [],
    "quelle": [
     "text",
-    "doc"
+    "doc",
+    "archetypen"
    ]
   }
  },
@@ -86,7 +88,8 @@
    "nicht_fuer": [],
    "quelle": [
     "text",
-    "doc"
+    "doc",
+    "archetypen"
    ]
   }
  },
@@ -112,12 +115,16 @@
      "trance",
      "acid"
     ],
-    "brauchbar": []
+    "brauchbar": [
+     "tech_house",
+     "progressive"
+    ]
    },
    "nicht_fuer": [],
    "quelle": [
     "text",
-    "doc"
+    "doc",
+    "archetypen"
    ]
   }
  },
@@ -156,7 +163,8 @@
      "breaks",
      "ambient",
      "disco",
-     "techno"
+     "techno",
+     "tech_house"
     ]
    },
    "nicht_fuer": [
@@ -169,7 +177,8 @@
    "quelle": [
     "text",
     "doc",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -211,7 +220,8 @@
      "house",
      "deep_house",
      "disco",
-     "electro"
+     "electro",
+     "tech_house"
     ]
    },
    "nicht_fuer": [
@@ -224,7 +234,8 @@
    "quelle": [
     "text",
     "doc",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -408,7 +419,8 @@
    "nicht_fuer": [],
    "quelle": [
     "text",
-    "doc"
+    "doc",
+    "archetypen"
    ]
   }
  },
@@ -426,6 +438,7 @@
    "genre": {
     "stark": [],
     "brauchbar": [
+     "dnb",
      "electro",
      "disco"
     ]
@@ -440,6 +453,7 @@
    "quelle": [
     "text",
     "doc",
+    "archetypen",
     "hand"
    ]
   }
@@ -488,7 +502,9 @@
    ],
    "genre": {
     "stark": [],
-    "brauchbar": []
+    "brauchbar": [
+     "ambient"
+    ]
    },
    "nicht_fuer": [
     "bass.acid",
@@ -500,6 +516,7 @@
    "quelle": [
     "text",
     "doc",
+    "archetypen",
     "hand"
    ]
   }
@@ -520,9 +537,10 @@
     "stark": [],
     "brauchbar": [
      "trance",
+     "progressive",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [
@@ -552,7 +570,9 @@
    ],
    "genre": {
     "stark": [],
-    "brauchbar": []
+    "brauchbar": [
+     "ambient"
+    ]
    },
    "nicht_fuer": [
     "bass.acid",
@@ -563,7 +583,8 @@
    ],
    "quelle": [
     "text",
-    "doc"
+    "doc",
+    "archetypen"
    ]
   }
  },
@@ -637,9 +658,10 @@
     "stark": [],
     "brauchbar": [
      "trance",
+     "progressive",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [],
@@ -669,9 +691,10 @@
     "stark": [],
     "brauchbar": [
      "trance",
+     "progressive",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [],
@@ -700,9 +723,10 @@
      "deep_house",
      "ambient",
      "trance",
+     "progressive",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [],
@@ -732,9 +756,10 @@
      "deep_house",
      "downtempo",
      "trance",
+     "progressive",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [],
@@ -764,9 +789,10 @@
      "ambient",
      "deep_house",
      "trance",
+     "progressive",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [],
@@ -795,9 +821,10 @@
      "ambient",
      "deep_house",
      "trance",
+     "progressive",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [],
@@ -876,7 +903,8 @@
    "quelle": [
     "text",
     "doc",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -948,7 +976,9 @@
    ],
    "genre": {
     "stark": [],
-    "brauchbar": []
+    "brauchbar": [
+     "tech_house"
+    ]
    },
    "nicht_fuer": [
     "bass.*",
@@ -959,7 +989,8 @@
    ],
    "quelle": [
     "text",
-    "doc"
+    "doc",
+    "archetypen"
    ]
   }
  },
@@ -1077,7 +1108,8 @@
    "nicht_fuer": [],
    "quelle": [
     "text",
-    "doc"
+    "doc",
+    "archetypen"
    ]
   }
  },
@@ -1428,7 +1460,9 @@
    ],
    "genre": {
     "stark": [],
-    "brauchbar": []
+    "brauchbar": [
+     "house"
+    ]
    },
    "nicht_fuer": [
     "lead.*",
@@ -1439,6 +1473,7 @@
    "quelle": [
     "text",
     "doc",
+    "archetypen",
     "hand"
    ]
   }
@@ -1536,9 +1571,10 @@
     "stark": [],
     "brauchbar": [
      "trance",
+     "progressive",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [],
@@ -1580,15 +1616,16 @@
      "deep_house"
     ],
     "brauchbar": [
-     "progressive",
      "minimal",
+     "idm",
+     "progressive",
      "techno",
      "electro",
-     "idm",
+     "house",
      "trance",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [
@@ -1615,21 +1652,21 @@
   "eignung": {
    "arten": [
     "lead",
-    "pad",
     "bass",
-    "keys",
+    "pad",
     "pluck",
+    "keys",
     "fx"
    ],
    "kann": [
     "bass.sub",
     "pad.analog",
     "fx.texture",
+    "pluck.stab",
     "keys.bell",
     "pad.atmosphere",
     "lead.poly",
     "pad.choir",
-    "pluck.stab",
     "lead.sync",
     "bass.analog",
     "lead.mono"
@@ -1637,22 +1674,22 @@
    "genre": {
     "stark": [
      "ambient",
-     "progressive",
+     "techno",
      "downtempo",
-     "techno"
+     "progressive"
     ],
     "brauchbar": [
+     "house",
+     "tech_house",
+     "deep_house",
      "trance",
      "dubstep",
      "dnb",
-     "house",
-     "tech_house",
      "idm",
-     "deep_house",
      "electro",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [
@@ -1711,9 +1748,9 @@
      "idm",
      "deep_house",
      "electro",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [
@@ -1754,7 +1791,9 @@
    ],
    "genre": {
     "stark": [],
-    "brauchbar": []
+    "brauchbar": [
+     "tech_house"
+    ]
    },
    "nicht_fuer": [
     "bass.*",
@@ -1765,7 +1804,8 @@
    ],
    "quelle": [
     "text",
-    "doc"
+    "doc",
+    "archetypen"
    ]
   }
  },
@@ -1783,9 +1823,9 @@
     "keys",
     "pluck",
     "pad",
+    "lead",
     "bass",
-    "percussion",
-    "lead"
+    "percussion"
    ],
    "kann": [
     "lead.poly",
@@ -1795,31 +1835,33 @@
     "pluck.stab",
     "pluck.synth",
     "percussion.metallic",
+    "pad.atmosphere",
     "keys.organ",
     "keys.electric_piano",
-    "pad.atmosphere",
     "bass.fm",
     "bass.sub"
    ],
    "genre": {
     "stark": [
-     "techno",
      "house",
-     "ambient",
-     "tech_house"
+     "tech_house",
+     "techno"
     ],
     "brauchbar": [
-     "acid",
+     "ambient",
+     "progressive",
      "disco",
      "deep_house",
+     "acid",
      "downtempo",
-     "progressive",
      "dubstep",
      "electro",
      "idm",
+     "minimal",
      "trance",
-     "garage",
-     "hardstyle"
+     "dnb",
+     "hardstyle",
+     "garage"
     ]
    },
    "nicht_fuer": [
@@ -1854,8 +1896,8 @@
     "bass",
     "pad",
     "keys",
-    "pluck",
-    "fx"
+    "fx",
+    "pluck"
    ],
    "kann": [
     "pad.analog",
@@ -1863,8 +1905,8 @@
     "pluck.synth",
     "fx.noise",
     "fx.texture",
-    "bass.fm",
     "bass.acid",
+    "bass.fm",
     "pad.drone",
     "bass.sub",
     "lead.mono",
@@ -1879,16 +1921,16 @@
      "techno"
     ],
     "brauchbar": [
+     "acid",
      "downtempo",
      "breaks",
      "dubstep",
-     "acid",
      "minimal",
      "trance",
      "house",
      "progressive",
-     "garage",
-     "hardstyle"
+     "hardstyle",
+     "garage"
     ]
    },
    "nicht_fuer": [
@@ -1923,11 +1965,11 @@
     "lead.sync",
     "bass.sub",
     "bass.acid",
-    "bass.reese",
     "bass.analog",
+    "lead.mono",
+    "bass.reese",
     "bass.fm",
     "bass.pluck",
-    "lead.mono",
     "bass.rolling"
    ],
    "genre": {
@@ -1936,19 +1978,21 @@
      "house",
      "trance",
      "dnb",
-     "acid"
+     "acid",
+     "deep_house"
     ],
     "brauchbar": [
-     "deep_house",
+     "minimal",
+     "tech_house",
      "ambient",
      "downtempo",
      "electro",
      "idm",
-     "tech_house",
+     "garage",
+     "disco",
      "dubstep",
      "progressive",
-     "hardstyle",
-     "minimal"
+     "hardstyle"
     ]
    },
    "nicht_fuer": [
@@ -1959,6 +2003,7 @@
     "text",
     "doc",
     "presets",
+    "archetypen",
     "hand"
    ]
   }
@@ -2017,6 +2062,7 @@
     "text",
     "doc",
     "presets",
+    "archetypen",
     "hand"
    ]
   }
@@ -2033,8 +2079,8 @@
   "eignung": {
    "arten": [
     "pad",
-    "lead",
-    "pluck"
+    "pluck",
+    "lead"
    ],
    "kann": [
     "lead.supersaw",
@@ -2052,14 +2098,14 @@
      "trance",
      "dnb",
      "acid",
-     "deep_house",
-     "ambient",
-     "progressive"
+     "disco",
+     "deep_house"
     ],
     "brauchbar": [
-     "disco",
      "techno",
+     "ambient",
      "garage",
+     "progressive",
      "electro",
      "hardstyle"
     ]
@@ -2148,13 +2194,13 @@
     "stark": [
      "ambient",
      "progressive",
+     "techno",
      "downtempo"
     ],
     "brauchbar": [
+     "tech_house",
      "idm",
      "house",
-     "techno",
-     "tech_house",
      "trance",
      "hardstyle"
     ]
@@ -2200,9 +2246,10 @@
      "downtempo",
      "deep_house",
      "trance",
+     "progressive",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [],
@@ -2242,7 +2289,8 @@
    "quelle": [
     "text",
     "doc",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -2270,9 +2318,9 @@
     "brauchbar": [
      "progressive",
      "ambient",
+     "hardstyle",
      "disco",
-     "garage",
-     "hardstyle"
+     "garage"
     ]
    },
    "nicht_fuer": [],
@@ -2317,6 +2365,7 @@
     "text",
     "doc",
     "presets",
+    "archetypen",
     "hand"
    ]
   }
@@ -2345,14 +2394,16 @@
      "tech_house",
      "dnb",
      "dubstep",
-     "techno"
+     "techno",
+     "deep_house"
     ]
    },
    "nicht_fuer": [],
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -2383,7 +2434,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -2414,7 +2466,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -2480,7 +2533,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -2509,7 +2563,8 @@
    "quelle": [
     "name",
     "text",
-    "doc"
+    "doc",
+    "archetypen"
    ]
   }
  },
@@ -2532,14 +2587,16 @@
      "idm",
      "house",
      "deep_house",
-     "disco"
+     "disco",
+     "electro"
     ]
    },
    "nicht_fuer": [],
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -2563,14 +2620,16 @@
      "progressive"
     ],
     "brauchbar": [
-     "techno"
+     "techno",
+     "tech_house"
     ]
    },
    "nicht_fuer": [],
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -2594,7 +2653,10 @@
      "progressive",
      "tech_house",
      "garage",
-     "trance"
+     "house",
+     "minimal",
+     "trance",
+     "disco"
     ]
    },
    "nicht_fuer": [],
@@ -2729,7 +2791,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -2948,8 +3011,8 @@
      "house",
      "disco",
      "trance",
-     "garage",
-     "hardstyle"
+     "hardstyle",
+     "garage"
     ]
    },
    "nicht_fuer": [],
@@ -3015,7 +3078,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3045,7 +3109,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3072,7 +3137,8 @@
     ],
     "brauchbar": [
      "downtempo",
-     "garage"
+     "garage",
+     "dnb"
     ]
    },
    "nicht_fuer": [],
@@ -3106,7 +3172,8 @@
     ],
     "brauchbar": [
      "downtempo",
-     "ambient"
+     "ambient",
+     "tech_house"
     ]
    },
    "nicht_fuer": [],
@@ -3171,8 +3238,8 @@
      "trance",
      "deep_house",
      "progressive",
-     "disco",
-     "hardstyle"
+     "hardstyle",
+     "disco"
     ]
    },
    "nicht_fuer": [],
@@ -3246,6 +3313,7 @@
      "downtempo",
      "progressive",
      "trance",
+     "minimal",
      "hardstyle"
     ]
    },
@@ -3348,8 +3416,8 @@
      "breaks",
      "tech_house",
      "techno",
-     "disco",
-     "hardstyle"
+     "hardstyle",
+     "disco"
     ]
    },
    "nicht_fuer": [],
@@ -3377,7 +3445,8 @@
     "brauchbar": [
      "techno",
      "house",
-     "trance"
+     "trance",
+     "tech_house"
     ]
    },
    "nicht_fuer": [
@@ -3390,7 +3459,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3423,7 +3493,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3443,7 +3514,8 @@
     "brauchbar": [
      "house",
      "techno",
-     "disco"
+     "disco",
+     "tech_house"
     ]
    },
    "nicht_fuer": [
@@ -3456,7 +3528,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3476,7 +3549,8 @@
     "brauchbar": [
      "techno",
      "house",
-     "dnb"
+     "dnb",
+     "tech_house"
     ]
    },
    "nicht_fuer": [
@@ -3489,7 +3563,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3598,7 +3673,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3624,7 +3700,8 @@
      "ambient",
      "idm",
      "deep_house",
-     "disco"
+     "disco",
+     "tech_house"
     ]
    },
    "nicht_fuer": [
@@ -3637,7 +3714,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3679,7 +3757,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3705,7 +3784,8 @@
      "tech_house",
      "disco",
      "electro",
-     "breaks"
+     "breaks",
+     "minimal"
     ]
    },
    "nicht_fuer": [
@@ -3718,7 +3798,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3903,7 +3984,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3978,7 +4060,9 @@
      "idm"
     ],
     "brauchbar": [
+     "minimal",
      "trance",
+     "progressive",
      "hardstyle"
     ]
    },
@@ -4022,7 +4106,8 @@
    "quelle": [
     "text",
     "doc",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -4096,7 +4181,8 @@
    "quelle": [
     "text",
     "doc",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -4135,7 +4221,8 @@
    "quelle": [
     "text",
     "doc",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -4171,7 +4258,9 @@
    "quelle": [
     "text",
     "doc",
-    "presets"
+    "presets",
+    "archetypen",
+    "hand"
    ]
   }
  },
@@ -4199,8 +4288,8 @@
      "downtempo",
      "techno",
      "trance",
-     "disco",
-     "hardstyle"
+     "hardstyle",
+     "disco"
     ]
    },
    "nicht_fuer": [
@@ -4215,7 +4304,8 @@
     "text",
     "doc",
     "presets",
-    "archetypen"
+    "archetypen",
+    "hand"
    ]
   }
  },
@@ -4309,31 +4399,33 @@
    "kann": [
     "bass.sub",
     "bass.acid",
-    "bass.fm",
     "bass.reese",
     "bass.analog",
-    "bass.pluck"
+    "bass.pluck",
+    "bass.fm"
    ],
    "genre": {
     "stark": [
      "techno",
-     "acid",
-     "deep_house",
-     "house"
+     "acid"
     ],
     "brauchbar": [
-     "electro",
-     "idm",
      "ambient",
      "downtempo",
-     "tech_house"
+     "deep_house",
+     "house",
+     "tech_house",
+     "electro",
+     "idm",
+     "dnb"
     ]
    },
    "nicht_fuer": [],
    "quelle": [
     "text",
     "doc",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -4357,25 +4449,27 @@
    "genre": {
     "stark": [
      "acid",
-     "techno",
      "trance",
-     "tech_house",
-     "deep_house",
-     "house"
+     "techno"
     ],
     "brauchbar": [
      "electro",
+     "tech_house",
      "downtempo",
+     "deep_house",
      "dubstep",
+     "house",
      "hardstyle",
-     "progressive"
+     "progressive",
+     "dnb"
     ]
    },
    "nicht_fuer": [],
    "quelle": [
     "text",
     "doc",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },

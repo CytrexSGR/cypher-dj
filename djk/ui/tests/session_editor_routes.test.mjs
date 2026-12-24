@@ -18,7 +18,6 @@ async function aufbau(t) {
     async warteQuittung() { return { status: 1, grund: '' }; }, kiGestoppt: () => kern.ki, quelle: () => 'andreas', verteile: () => {} };
   const ld = loopdeckBereich(ctx, z.zugang, { jetzt: () => 5000, frames });
   const bereich = sessionBereich(ctx, z.zugang, ld, { frames, ladenGesperrt: () => false });
-  await z.aendern([{ befehl: 'loopdeck_neu', platz: 1 }]);
   const spuren = z.projekt().spuren.filter((x) => x.zellen);
   await z.aendern([{ befehl: 'zelle_setzen', spur_id: spuren[0].id, index: 1, zelle: Z() }, { befehl: 'zelle_setzen', spur_id: spuren[1].id, index: 1, zelle: Z({ art: 'einmal' }) }]);
   const zelle = (n, i = 1) => z.projekt().spuren.find((x) => x.id === spuren[n].id).zellen[i - 1];

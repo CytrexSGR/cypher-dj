@@ -345,5 +345,15 @@
    "dubstep",
    "techno"
   ]
+ },
+ "vcsl-harpsichord": {
+  "ohne_genre": [
+   "house"
+  ]
+ },
+ "vcsl-pipe-organ": {
+  "ohne_genre": [
+   "tech_house"
+  ]
  }
 }

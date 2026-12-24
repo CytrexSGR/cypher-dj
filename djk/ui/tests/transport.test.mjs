@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
-import { fremdePost, postAbgewiesen, json, koerper, quelleAusKopf } from '../http/transport.ts';
+import { fremdePost, postAbgewiesen, json, koerper, BODY_MAX, quelleAusKopf } from '../http/transport.ts';
 
 const PORT = 50300;
 const anfrage = (headers = {}, body = '') => Object.assign(Readable.from(body === '' ? [] : [Buffer.from(body)]), { headers });
@@ -44,12 +44,14 @@ test('json: Content-Type mit charset, no-store, Text ist JSON.stringify', () => 
   assert.deepEqual([a.code, a.kopf, a.text], [201, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, '{"b":1,"a":[null]}']);
 });
 
-test('koerper: leer ist {}, nur Objekte, höchstens 32768 Zeichen', async () => {
+test('koerper: an empty body is {}, only objects, at most BODY_MAX characters', async () => {
   assert.deepEqual(await koerper(anfrage({}, '')), {});
   assert.deepEqual(await koerper(anfrage({}, '{"x":1}')), { x: 1 });
   await assert.rejects(koerper(anfrage({}, '[1]')), { message: 'kein Objekt' });
   await assert.rejects(koerper(anfrage({}, 'null')), { message: 'kein Objekt' });
-  await assert.rejects(koerper(anfrage({}, `{"x":"${'a'.repeat(32800)}"}`)), { message: 'zu groß' });
+  const large = 'a'.repeat(40_000);
+  assert.deepEqual(await koerper(anfrage({}, `{"x":"${large}"}`)), { x: large }, 'a long list or text is an honest request');
+  await assert.rejects(koerper(anfrage({}, `{"x":"${'a'.repeat(BODY_MAX)}"}`)), { message: 'zu groß' });
   await assert.rejects(koerper(anfrage({}, '{kaputt')), SyntaxError);
 });
 

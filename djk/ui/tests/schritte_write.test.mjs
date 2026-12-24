@@ -69,6 +69,29 @@ test('a stream that cannot sound the pattern gets the hint of wave 25 and no map
   assert.match(h[0], /^stream 6 has no instrument: nothing will sound\./);
 });
 
+// Strudel survives an error while a pattern is queried: it logs it and plays nothing. Such a write is refused, not answered with ok and a hint.
+test('a pattern that fails only when queried is refused by the single write, the group write and the dry run, and nothing is written', T, async (t) => {
+  const s = await live(t, 'ss7', 46);
+  await hinweise(s, 1, 's("bd*4")');
+  s.o.kern.uhr = { beat: 16, bpm: 128, mono_ns: 0 };   // the group write picks a bar
+  const datei = path.join(s.muster, 'strom1.js');
+  const vorher = fs.readFileSync(datei, 'utf8');
+  const faelle = [['s("bd").fmap(v => v.x.y)', /^Line 1: .*reading 'y'/], ['s("<bd sd>").when("<0 1>", x => x.nichtda())', /^Line 1: .*nichtda is not a function/],
+    ['stack(\n  s("bd*4"),\n  note("c2").fmap(v => v.x.y)\n)', /^Line 3: /], ['n("0 2").scale("nope:zzz")', /^Line 1: .*[Ss]cale/]];
+  for (const [text, muster] of faelle) {
+    for (const r of [await s.post('/strudel', { strom: 1, text }), await s.post('/strudel', { strom: 1, text, pruefen: true }),
+      await s.post('/strudel/gruppe', { muster: [{ strom: 1, text }] })]) {
+      assert.equal(r.code, 400, JSON.stringify([text, r.j]));
+      assert.match(r.j.fehler, muster, text);
+    }
+    assert.equal(fs.readFileSync(datei, 'utf8'), vorher, `${text}: nothing written`);
+  }
+  // what Strudel skips and plays anyway stays a write with a hint
+  const r = await s.post('/strudel', { strom: 1, text: 's("bd*4").add("<0 3>")' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.match(r.j.hinweise[0], /^Strudel: \[warn\]/);
+});
+
 test('the internal write of a track (abBeat) carries no map hint', T, async (t) => {
   const s = await live(t, 'ss6', 45);
   await hinweise(s, 1, 's("bd*4")');

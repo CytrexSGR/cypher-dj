@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "name": "Hard techno",
+  "licence": "CC0-1.0",
+  "sounds": [
+    {
+      "role": "kick",
+      "file": "kick.flac",
+      "name": "Kick hard"
+    },
+    {
+      "role": "kick2",
+      "file": "kick2.flac",
+      "name": "Kick driven G"
+    },
+    {
+      "role": "snare",
+      "file": "snare.flac",
+      "name": "Snare hard"
+    },
+    {
+      "role": "clap",
+      "file": "clap.flac",
+      "name": "Clap hard"
+    },
+    {
+      "role": "closed_hat",
+      "file": "closed-hat.flac",
+      "name": "Closed hat"
+    },
+    {
+      "role": "open_hat",
+      "file": "open-hat.flac",
+      "name": "Open hat"
+    },
+    {
+      "role": "ride",
+      "file": "ride.flac",
+      "name": "Ride hard"
+    },
+    {
+      "role": "crash",
+      "file": "crash.flac",
+      "name": "Crash"
+    },
+    {
+      "role": "tom_low",
+      "file": "tom-low.flac",
+      "name": "Tom low"
+    },
+    {
+      "role": "tom_high",
+      "file": "tom-high.flac",
+      "name": "Tom high"
+    },
+    {
+      "role": "perc1",
+      "file": "perc1.flac",
+      "name": "Metal perc"
+    },
+    {
+      "role": "perc2",
+      "file": "perc2.flac",
+      "name": "Clave"
+    },
+    {
+      "role": "rim",
+      "file": "rim.flac",
+      "name": "Rim hard"
+    },
+    {
+      "role": "bass",
+      "file": "bass.flac",
+      "name": "Growl G"
+    },
+    {
+      "role": "stab",
+      "file": "stab.flac",
+      "name": "Stab G min"
+    },
+    {
+      "role": "fx",
+      "file": "fx.flac",
+      "name": "Zap"
+    }
+  ]
+}

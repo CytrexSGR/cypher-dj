@@ -1,0 +1,45 @@
+# one-source fence, site lines of area ui (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB site TAB <exact code text, comments blanked, whitespace collapsed> TAB <tag>; written by hand from the survey rows (plan D3).
+# A site whose text is gone fails (GONE): remove the line in the same commit (--prune --area ui), or re-add it with the new text.
+djk/ui/areas/controller/vorn_lines.ts	site	(nr.length > 0 ? nr : [1, 2, 3, 4]).slice(0, STREIFEN_KNOEPFE)	not-a-count:other-meaning
+djk/ui/areas/devices/store.ts	site	export const CONTROLLER_PLAETZE = 8;	not-a-count:tripwire
+djk/ui/areas/lernziele/riser.ts	site	/^modul\/([A-D])\/riser\/(?:pad	phase3:loop-deck
+djk/ui/areas/lernziele/riser.ts	site	RISER_PRAEFIX = /^modul\/[A-D]\/riser\//	phase3:loop-deck
+djk/ui/areas/lernziele/riser.ts	site	slot: 'A' | 'B' | 'C' | 'D'; pad: number | null	phase3:loop-deck
+djk/ui/areas/live/export.ts	site	slot: a place 1..4 or 'A'..'D'	not-a-count:prose
+djk/ui/areas/live/export.ts	site	slot: a place 1..4 or 'A'..'D'	not-a-count:prose
+djk/ui/areas/live/graph_fx.ts	site	(einheit === 3 ? Oberflaeche.FX3_ZUWEISUNG_KANAL : Oberflaeche.FX_ZUWEISUNG_KANAL)	phase3:effect-unit
+djk/ui/areas/live/graph_fx.ts	site	export function fxVon(this: Oberflaeche, einheit: 1 | 2 | 3,	phase3:effect-unit
+djk/ui/areas/live/graph_fx.ts	site	for (const einheit of [1, 2] as const) {	phase3:effect-unit
+djk/ui/areas/live/graph_fx.ts	site	if (d.einheit !== 1 && d.einheit !== 2 && d.einheit !== 3)	phase3:effect-unit
+djk/ui/areas/live/graph_fx.ts	site	if (d.einheit !== 1 && d.einheit !== 2) return this.json(a, 400, { fehler: 'einheit' });	phase3:effect-unit
+djk/ui/areas/live/graph_fx.ts	site	this.fxVon(d.einheit as 1 | 2 | 3, this.quelle()	phase3:effect-unit
+djk/ui/areas/live/graph_fx.ts	site	this.fxVon(d.einheit as 1 | 2, this.quelle()	phase3:effect-unit
+djk/ui/areas/live/loopdeck.ts	site	All 16 Cypher Modular effect stages are in use.	not-a-count:prose
+djk/ui/areas/live/loopdeck.ts	site	slice = ganz(d, 'slice', 1, 8)	phase3:loop-deck
+djk/ui/areas/live/restart.ts	site	const fx: { einheit: 1 | 2; felder: Felder; zuweisung: string[]; besitzer: string }[] = [];	phase3:effect-unit
+djk/ui/areas/live/restart.ts	site	for (const e of [1, 2] as const) { const f = this.stand.fx[e - 1];	phase3:effect-unit
+djk/ui/areas/proj/session_playback.ts	site	[1, 2, 3, 4].map((r) => `${st}/send/${r}`)	not-a-count:other-meaning
+djk/ui/areas/riser/area.ts	site	((spur - 1) * 4 + (zelle - 1)) % LOOP_FARBEN	phase3:loop-deck
+djk/ui/areas/riser/area.ts	site	private auftraege(o: Offen, platz: 1 | 2, de: RiserDeck	phase3:loop-deck
+djk/ui/areas/riser/area.ts	site	private bezug(o: Offen, platz: 1 | 2, quelle: Quelle)	phase3:loop-deck
+djk/ui/areas/riser/area.ts	site	private padLagen(o: Offen, platz: 1 | 2, de: RiserDeck)	phase3:loop-deck
+djk/ui/areas/riser/area.ts	site	type Bezug = { ordner: string; platz: 1 | 2; quelle: Quelle }	phase3:loop-deck
+djk/ui/areas/server/anfrage.ts	site	k === 'einheit' && ganz(v, 1, 4)	not-a-count:tripwire
+djk/ui/areas/server/anfrage.ts	site	ziel: an object with strom 1..16, kanal, platz 1..4, spur 1..128, pfad or einheit 1..4	not-a-count:prose
+djk/ui/areas/spur/szene.ts	site	for (let i = 0; i < 2; i++) { const soll = einheiten[i] ?? null	phase3:effect-unit
+djk/ui/areas/spur/szene.ts	site	for (let i = 0; i < 3; i++) { const soll = zu[i] ?? {}, ist = this.stand.fxZuweisung[i] ?? {};	phase3:effect-unit
+djk/ui/project/model_check_project.ts	site	++zaehl.stems > 2	not-a-count:other-meaning
+djk/ui/project/model_check_project.ts	site	++zaehl.strudel > 1	not-a-count:other-meaning
+djk/ui/project/model_types.ts	site	`rack.m${1 | 2 | 3 | 4}`	not-a-count:other-meaning
+djk/ui/project/model_types.ts	site	export const GLIED_ID = /^g[1-4]$/;	not-a-count:other-meaning
+djk/ui/riser/storage.ts	site	/^[12]$/.test(k)	phase3:loop-deck
+djk/ui/riser/storage.ts	site	Math.ceil(pad / 8) as 1 | 2, zelle: ((pad - 1) % 8) + 1	phase3:loop-deck
+djk/ui/riser/storage.ts	site	export const RISER_PADS = 16;	phase3:loop-deck
+djk/ui/riser/storage.ts	site	{ spur: 1 | 2; zelle: number }	phase3:loop-deck
+djk/ui/riser/storage.ts	site	{ spur: 3 | 4; zelle: number }	phase3:loop-deck
+djk/ui/server.ts	site	fx: [null, null] as (Felder | null)[], fxZuweisung: [{}, {}, {}] as Record<string, boolean>[]	phase3:effect-unit
+djk/ui/server.ts	site	fx: { einheit: 1 | 2; felder: Felder;	phase3:effect-unit
+djk/ui/server.ts	site	if (e === 1 || e === 2 || e === 3) this.stand.fxZuweisung[e - 1]	phase3:effect-unit
+djk/ui/server.ts	site	if (e === 1 || e === 2) { this.stand.fx[e - 1] = f;	phase3:effect-unit
+djk/ui/server.ts	site	this.stand.fx = [null, null]; this.stand.fxZuweisung = [{}, {}, {}];	phase3:effect-unit

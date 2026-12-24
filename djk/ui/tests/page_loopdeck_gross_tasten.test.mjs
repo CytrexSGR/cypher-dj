@@ -14,10 +14,10 @@ const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
 const ruhe = async () => { for (let i = 0; i < 20; i++) await new Promise((ok) => setImmediate(ok)); };
 const lauf0 = () => ({ zelle: null, verwaist: false, ab_beat: 0, versatz_beats: 0, wartend: null, zuletzt: null });
 const zelle = (n) => ({ id: `z${n}`, name: `cell ${n}`, farbe: n, art: 'loop', sha256: `sha${n}`, beats: 8, frames: 1000 });
-const spalte = (n) => ({ spur_id: `a${n}`, kurz: `C${n}`, name: `Loop 1.${n}`, art: 'audio', deck: 1, spur: n, zellen: [zelle(1), null, null, null, null, null, null, null], lauf: lauf0() });
-const sStand = () => ({ raster: 'takt', szenen: Array.from({ length: 8 }, () => ({})), beat: 1, bpm: 128, geparkt: [],
-  container: [{ buchstabe: 'A', typ: 'loops', name: 'Loop deck 1', spalten: [1, 2, 3, 4].map(spalte) }] });
-const platzStand = () => ({ decks: { 1: { gruppe_id: 'g1', platz: 1, raster: 'takt', spuren: [] }, 2: null }, beat: 1, bpm: 128 });
+const spalte = (n) => ({ spur_id: `a${n}`, kurz: `L${n}`, name: `Loop ${n}`, art: 'audio', track: n, zellen: [zelle(1), null, null, null, null, null, null, null], lauf: lauf0() });
+const sStand = () => ({ raster: 'takt', szenen: Array.from({ length: 8 }, () => ({})), beat: 1, bpm: 128,
+  container: [{ buchstabe: 'L', typ: 'loops', name: 'Loop player', spalten: [1, 2, 3, 4, 5, 6, 7, 8].map(spalte) }] });
+const platzStand = () => ({ player: { group_id: 'g1', place: 9, raster: 'takt', tracks: [] }, beat: 1, bpm: 128 });
 
 const doc = { keydown: [] }, win = { capture: [], bubble: [] };
 let platz;
@@ -42,7 +42,7 @@ function taste(key, target = document.body) {
   return e;
 }
 const sicht = () => document.body.querySelectorAll('.ldg-overlay').length;
-const offne = async () => { platz.zuruecksetzen(); platz.zeigeLoopdecks(); await ruhe(); document.querySelector('.loopdeck[data-deck="1"] .ld-gross').click(); await ruhe(); };
+const offne = async () => { platz.zuruecksetzen(); platz.zeigeLoopPlayer(); await ruhe(); document.querySelector('.loopdeck[data-player] .ld-gross').click(); await ruhe(); };
 const speicherLib = () => globalThis.localStorage.getItem('djk-lib');
 
 test('control: outside the pop-up Esc folds the library (the listener under test is the real one)', () => {
@@ -55,7 +55,7 @@ test('control: outside the pop-up Esc folds the library (the listener under test
 
 test('Esc in the pop-up closes it and leaves the library as it was; focus returns to the button', async () => {
   await offne();
-  const knopf = document.querySelector('.loopdeck[data-deck="1"] .ld-gross');
+  const knopf = document.querySelector('.loopdeck[data-player] .ld-gross');
   const vorher = speicherLib();
   assert.equal(sicht(), 1);
   const e = taste('Escape');
@@ -98,18 +98,20 @@ async function eigenes(extra = {}) {
   return { gross, dok, liste, beiOffen, tasten };
 }
 
-test('a build that throws on a deck change leaves no node, no listener, reports closed and rethrows', async () => {
-  const { gross, liste, beiOffen } = await eigenes({ raster: (nr) => { if (nr === 2) throw new Error('boom'); return 'takt'; } });
+test('a build that throws leaves no node, no listener, reports closed and rethrows', async () => {
+  let kaputt = false;
+  const { gross, liste, beiOffen } = await eigenes({ raster: () => { if (kaputt) throw new Error('boom'); return 'takt'; } });
   const win0 = win.capture.length;
-  gross.oeffne(1, null); await ruhe();
+  gross.oeffne(null); await ruhe();
   assert.equal(gross.istOffen(), true); assert.deepEqual(beiOffen, [true]);
-  assert.throws(() => gross.oeffne(2, null), /boom/);
+  gross.schliesse(); kaputt = true;
+  assert.throws(() => gross.oeffne(null), /boom/);
   assert.equal(gross.istOffen(), false);
   assert.equal(beiOffen.at(-1), false, 'the page is told: closed');
   assert.equal(liste.size, 0, 'no key listener left');
   assert.equal(win.capture.length, win0, 'no window listener left');
   assert.equal(document.body.querySelectorAll('.ldg-overlay').filter((n) => n.parent === document.body).length, 0, 'no node left');
-  gross.oeffne(1, null); await ruhe();   // and a later open works
+  kaputt = false; gross.oeffne(null); await ruhe();   // and a later open works
   assert.equal(gross.istOffen(), true);
   gross.schliesse();
   assert.equal(win.capture.length, win0);
@@ -117,7 +119,7 @@ test('a build that throws on a deck change leaves no node, no listener, reports 
 
 test('with a dock popover open the first Esc closes only the popover, the second closes the pop-up', async () => {
   const { gross, liste } = await eigenes();
-  gross.oeffne(1, null); await ruhe();
+  gross.oeffne(null); await ruhe();
   const pop = document.createElement('div'); pop.className = 'p-ins-schwebend'; document.body.append(pop);
   // insert_popover.js: window capture, registered after the pop-up opened; it closes itself on Escape and does not stop the event
   const popoverZu = (e) => { if (e.key === 'Escape') pop.remove(); };

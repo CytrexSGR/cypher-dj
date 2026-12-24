@@ -1,6 +1,7 @@
 // Wave 22 lane C: helpers of the live hand that hand_live.ts calls (several regler moves in one call, the full stop of stille, warte until a bar).
 import { vorabLauteste, nachLauteste } from './hand_klingt.ts';
-import { type Json, http, AUFRUF, lageForm, proTaktVon, FEHL_STATUS, WARTE_FRIST_MAX_MS } from './hand_core.ts';
+import { bricheAlleRampen } from './hand_machine.ts';
+import { type Json, http, AUFRUF, lageForm, proTaktVon, FEHL_STATUS, WARTE_FRIST_MAX_MS, PLACE_STRIPS, STUDIO_STREAMS } from './hand_core.ts';
 
 const isObj = (x: unknown): x is Json => x !== null && typeof x === 'object' && !Array.isArray(x);
 const ungueltig = (text: string) => ({ code: 400, j: { fehler: 'argument_ungueltig', text } });
@@ -46,7 +47,39 @@ export async function reglerGriffe(p: Json): Promise<{ code: number; j: Json }> 
   return { code: Math.max(...schlecht.map((g) => (g.code as number) >= 400 ? g.code as number : 409)), j: { ...j, detail: { griffe }, fehler: 'teilweise', text: `${schlecht.length} of ${griffe.length} moves refused: ${schlecht.map(grund).join('; ')}` } };
 }
 
-// stille {alles: true}: after the strudel silence, stop what the hand may stop (running track decks, groove machines, loop decks, the transport that
+// stille {alles: true}, before the first silence: my automation tracks end (abbrechen), else one starts a machine or writes a pattern again.
+// Answers the tracks that ran, as entries of gestoppt, or why they could not be ended. A track of the human runs on and is named under nicht_gestoppt:
+// it may start a machine or write a pattern again.
+export async function spurenBeenden(): Promise<{ gestoppt: Json[]; nicht_gestoppt: Json[] }> {
+  let spuren: Json[] = [];
+  try {
+    const r = await http('GET', '/spur');
+    if (r.code === 200 && Array.isArray(r.j)) spuren = r.j as Json[];
+  } catch { /* the abort below says whether they ended */ }
+  const namen = (cypher: boolean): Json[] => spuren.filter((s) => (s.quelle === 'cypher') === cypher).map((s) => ({ art: 'spur', name: s.name }));
+  const seine = namen(false).map((s) => ({ ...s, grund: 'nur_andreas' }));
+  bricheAlleRampen();   // the machine ramps of this hand are not tracks of the server
+  const r = await http('POST', '/abbruch', {}).catch((e: Error) => ({ code: 0, j: { fehler: e.message } as Json }));
+  const wartend = await wartendeStarts();   // now, not behind the streams: such a start can lie a beat ahead
+  return r.code === 200 ? { gestoppt: [...namen(true), ...wartend.gestoppt], nicht_gestoppt: [...seine, ...wartend.nicht_gestoppt] }
+    : { gestoppt: wartend.gestoppt, nicht_gestoppt: [{ art: 'spur', grund: String(r.j.fehler ?? `http ${r.code}`) }, ...seine, ...wartend.nicht_gestoppt] };
+}
+
+// machines that play nothing yet but wait for a start: the stop takes the place of that start (the core holds one launch per track)
+async function wartendeStarts(): Promise<{ gestoppt: Json[]; nicht_gestoppt: Json[] }> {
+  const gestoppt: Json[] = [], nicht_gestoppt: Json[] = [];
+  const stand = await http('GET', '/maschine/stand').then((r) => (r.code === 200 ? r.j : null), () => null);
+  await Promise.all(Object.entries(stand ?? {}).map(async ([platz, e]) => {
+    const spuren = (e as { spuren?: { lauf?: { muster?: number | null; wartend?: { muster: number | null } | null } }[] } | null)?.spuren ?? [];
+    if (spuren.some((s) => s.lauf?.muster != null) || !spuren.some((s) => s.lauf?.wartend?.muster != null)) return;
+    const r = await http('POST', '/maschine/stopp', { platz: Number(platz) }).catch((x: Error) => ({ code: 0, j: { fehler: x.message } as Json }));
+    if (r.code < 400 && r.code > 0) gestoppt.push({ art: 'maschine', nr: Number(platz) });
+    else nicht_gestoppt.push({ art: 'maschine', nr: Number(platz), grund: String(r.j.fehler ?? `http ${r.code}`) });
+  }));
+  return { gestoppt, nicht_gestoppt };
+}
+
+// stille {alles: true}: after the strudel silence, stop what the hand may stop (running track decks, groove machines, the loop player, the transport that
 // plays SEQ decks and jam tracks) and report the master level. A transport the person started is refused by the page: that goes to nicht_gestoppt.
 export async function stilleAlles(): Promise<{ gestoppt: Json[]; nicht_gestoppt: Json[]; master_pegel: unknown }> {
   const lies = async (pfad: string): Promise<Json | null> => { try { const r = await http('GET', pfad); return r.code === 200 ? r.j : null; } catch { return null; } };
@@ -54,13 +87,13 @@ export async function stilleAlles(): Promise<{ gestoppt: Json[]; nicht_gestoppt:
   const ziele: { art: string; nr?: number; pfad: string; koerper: Json }[] = [];
   for (const d of (Array.isArray(lage?.decks) ? lage.decks : []) as Json[]) if (Number(d.status) >= 2) ziele.push({ art: 'deck', nr: Number(d.deck), pfad: '/deck/stopp', koerper: { deck: Number(d.deck) } });
   for (const [platz, e] of Object.entries(maschinen ?? {})) {
-    const spielt = (e as { spuren?: { lauf?: { muster?: number | null } }[] } | null)?.spuren?.some((s) => s.lauf?.muster != null);
+    // a start that only waits counts: the core holds one launch per track, so the stop takes its place
+    const spielt = (e as { spuren?: { lauf?: { muster?: number | null; wartend?: { muster: number | null } | null } }[] } | null)?.spuren
+      ?.some((s) => s.lauf?.muster != null || s.lauf?.wartend?.muster != null);
     if (spielt) ziele.push({ art: 'maschine', nr: Number(platz), pfad: '/maschine/stopp', koerper: { platz: Number(platz) } });
   }
-  for (const [deck, e] of Object.entries((loopdecks?.decks ?? {}) as Json)) {
-    const spielt = (e as { spuren?: { lauf?: { zelle?: number | null } }[] } | null)?.spuren?.some((s) => s.lauf?.zelle != null);
-    if (spielt) ziele.push({ art: 'loopdeck', nr: Number(deck), pfad: '/loopdeck/stopp', koerper: { deck: Number(deck) } });
-  }
+  const spielt = ((loopdecks?.player as { tracks?: { lauf?: { zelle?: number | null } }[] } | null | undefined)?.tracks ?? []).some((s) => s.lauf?.zelle != null);
+  if (spielt) ziele.push({ art: 'loopdeck', pfad: '/loopdeck/stopp', koerper: {} });   // no address: every track of the player
   // The project transport is listed under gestoppt only when it ran: kern.status of GET /proj/aktuell?noten=zahl (the narrow ?nur=rev view carries no kern) is 0 stopped, 1 waiting for its downbeat, 2 playing.
   // A stopped transport gets no stop (it would answer ok and read like a stop). A state that cannot be read (no project, no core pair yet) keeps the stop,
   // as before: the page answers kein_projekt then, which is no failure.
@@ -81,17 +114,16 @@ export async function stilleAlles(): Promise<{ gestoppt: Json[]; nicht_gestoppt:
 // stille over a stream whose AUTO is off: the page refuses the write (auto_aus) and the pattern of that stream plays on. The answer must say which
 // stream that is, whether it still plays a pattern, and what is left to the agent: the container strip that carries the Strudel module can be closed
 // (the three studio streams 1..3 run through it; a Baukasten stream has no such strip), and only the human gives the stream back.
-const CONTAINER_STREIFEN = ['deck/1', 'deck/2', 'pad/1', 'pad/2'];
 export async function stilleGesperrt(stroeme: number[]): Promise<{ gesperrt: Json[]; text: string }> {
   let lage: Json | null = null;
   try { const r = await http('GET', '/lage'); lage = r.code === 200 ? r.j : null; } catch { /* the answer then says what it does not know */ }
   const kurz = new Map<number, string>();
   for (const s of ((lage?.studio as { stroeme?: Json[] } | undefined)?.stroeme ?? [])) if (typeof s.text_kurz === 'string') kurz.set(Number(s.strom), s.text_kurz);
-  const streifen = (Array.isArray(lage?.plaetze) ? lage.plaetze as (Json | null)[] : []).flatMap((pl, i) => (pl?.typ === 'strudel' && CONTAINER_STREIFEN[i] ? [CONTAINER_STREIFEN[i]] : []));
+  const streifen = (Array.isArray(lage?.plaetze) ? lage.plaetze as (Json | null)[] : []).flatMap((pl, i) => (pl?.typ === 'strudel' && PLACE_STRIPS[i] ? [PLACE_STRIPS[i]] : []));
   const gesperrt = stroeme.map((strom) => {
     const muster = kurz.get(strom) ?? null;
     const spielt = muster === null ? null : !['', 'silence'].includes(muster.trim());
-    return { strom, muster, spielt, ...(strom <= 3 && streifen.length ? { streifen } : {}) };
+    return { strom, muster, spielt, ...(STUDIO_STREAMS.includes(strom) && streifen.length ? { streifen } : {}) };
   });
   const laut = gesperrt.filter((g) => g.spielt !== false);
   const wo = (l: Json[]) => `stream${l.length === 1 ? '' : 's'} ${l.map((g) => String(g.strom)).join(', ')}`;
@@ -106,8 +138,9 @@ export async function stilleGesperrt(stroeme: number[]): Promise<{ gesperrt: Jso
 
 // The answer of stille: the streams, the snapshot, with alles what was stopped, and for streams with AUTO off what stilleGesperrt found.
 // A refused stream makes the call an error, and the error form of the hand keeps only fehler, text and detail: what the agent needs goes there.
-export async function stilleAntwort(code: number, stroeme: Json[], sicherung: Json | string, fehler: string[], alles: boolean): Promise<{ code: number; j: Json }> {
-  const mehr = alles ? await stilleAlles() : {};
+export async function stilleAntwort(code: number, stroeme: Json[], sicherung: Json | string, fehler: string[], spuren: Awaited<ReturnType<typeof spurenBeenden>> | null): Promise<{ code: number; j: Json }> {
+  const rest = spuren ? await stilleAlles() : null;
+  const mehr = spuren && rest ? { ...rest, gestoppt: [...spuren.gestoppt, ...rest.gestoppt], nicht_gestoppt: [...spuren.nicht_gestoppt, ...rest.nicht_gestoppt] } : {};
   const zu = stroeme.filter((s) => s.fehler === 'auto_aus').map((s) => s.strom as number);
   const sperre = zu.length ? await stilleGesperrt(zu) : null;
   const detail = fehler.length ? { detail: { ...(sperre ? { gesperrt: sperre.gesperrt } : {}), ...mehr } } : {};

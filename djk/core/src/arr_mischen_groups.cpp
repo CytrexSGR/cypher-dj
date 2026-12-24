@@ -53,6 +53,7 @@ void Arrangement::mischen_gruppen(const MischLage& L, [[maybe_unused]] float* au
     for (int k = k0; k < k1; ++k) {
       const int g = L.g_ordnung(k);
       if (benutzt[g]) ins_.kopiere(ARR_SCHL_GRP, ARR_SCHL_PRE, g + 1, grp_l_[g], grp_r_[g], m);
+      if (benutzt[g] && scope_on()) scope_->capture_point(CDJ_SCOPE_GROUP, g + 1, SCOPE_PRE, grp_l_[g], grp_r_[g], m);   // live tap, group pre
     }
     for (int k = k0; k < k1; ++k) {
       const int g = L.g_ordnung(k);
@@ -129,9 +130,10 @@ void Arrangement::mischen_gruppen(const MischLage& L, [[maybe_unused]] float* au
       const float* ganc = zg > 0 ? gsend[zg - 1] : nullptr;
       MischSend sd[ARR_RETURNS];
       const int n_sends = sends_bereiten(L, s, sd, snap_ ? L.top_dj(g + 1) : 0);
-      float* kpl[ARR_INS_SCHL];   // structural post keys of this group (slice 5 U2a): the key buffers of the stages listening to it, mostly none
-      float* kpr[ARR_INS_SCHL];
+      float* kpl[ARR_INS_SCHL + SCOPE_SLOTS];   // structural post keys of this group (slice 5 U2a): the key buffers of the stages listening to it, mostly none
+      float* kpr[ARR_INS_SCHL + SCOPE_SLOTS];
       const int nk = ins_.ziele(ARR_SCHL_GRP, ARR_SCHL_POST, g + 1, kpl, kpr);
+      const int nc = nk + (scope_on() ? scope_->targets(CDJ_SCOPE_GROUP, g + 1, SCOPE_POST, kpl + nk, kpr + nk) : 0);   // plus the live tap
       // 1.10 T9, T10: render-only key mask and dry-out (live: both 1.0f). The dry-out zeroes a group only when it goes to the master, as it does a track (zg == 0)
       const float gz = nur_schl_ && (nur_ziel_aus_[s] || (trocken_aus_ && zg == 0)) ? 0.0f : 1.0f, gs = nur_schl_ && nur_sends_aus_[s] ? 0.0f : 1.0f;
       const bool abg_post = abg_ziel(1, 1) && abg_->nr == g + 1;   // 1.10 slice 7: the tap of this group's post
@@ -158,7 +160,7 @@ void Arrangement::mischen_gruppen(const MischLage& L, [[maybe_unused]] float* au
           abg_l_[t] = l;
           abg_r_[t] = r;
         }
-        for (int q = 0; q < nk; ++q) {   // the capture point of the group post: what the group sends on to its target after its fader, balance and mute/solo fade
+        for (int q = 0; q < nc; ++q) {   // the capture point of the group post: what the group sends on to its target after its fader, balance and mute/solo fade
           kpl[q][t] = l;
           kpr[q][t] = r;
         }

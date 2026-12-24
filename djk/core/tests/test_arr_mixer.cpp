@@ -1,4 +1,4 @@
-// D1 K1 Slice 5: Spur-Mixer des Moduls Arrangement (Spec D1 2.3, A6). Fader, Pan −3 dB, Mute und Solo mit 10-ms-Blende,
+// D1 K1 Slice 5: Spur-Mixer des Moduls Arrangement (Spec D1 2.3, A6). Fader, balance pan (0 dB at the centre), Mute und Solo mit 10-ms-Blende,
 // Spitze nach dem Fader, Verlauf je Sample. Gleichwert 0,5 auf Spur 1 (und Spur 2), Start ab Takt (90 000).
 // Mutationen: ARR_MUTE_HART (Fall 3), ARR_PAN_LINEAR (Fall 2) machen den Test rot.
 #include <cstdlib>
@@ -12,7 +12,7 @@ using namespace arrtest;
 using cdj::ArrArt;
 
 static constexpr int64_t V = 537;
-static const double MITTE = 0.70710677;
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 
 static void aufbau(Treiber& t, const cdj::ArrAudio* a, bool zwei = false) {
   Bau b;
@@ -40,7 +40,7 @@ int main() {
     PRUEF_NAH(t.l[100000], 0.25 * MITTE, 1e-5);
     PRUEF_NAH(t.arr.wert(0, 0), -6.0206, 1e-6);
   }
-  {  // 2: Pan: Mitte −3 dB je Seite, ganz rechts L 0 und R voll, ganz links umgekehrt
+  {  // 2: Pan: centre 0 dB on both sides, hard right L 0 and R full, hard left the other way round
     Treiber t;
     aufbau(t, &a->a);
     PRUEF_NAH(t.l[99000], 0.5 * MITTE, 1e-6);
@@ -132,6 +132,8 @@ int main() {
      // 8 belegte Spuren, Solo-Verläufe auf Spur 2, 5 und 7 (Spur 7: Stufe genau 0,5, die Schwelle),
      // Fader- und Pan-Verlauf auf Spur 1 und 4. Ab Block 4 hat Spur 3 festes Solo neben den Verläufen
      // (Verlauf und fest gemischt), ab Block 8 gibt es keinen Verlauf mehr (nur festes Solo auf 3 und 6).
+     // The reference was re-recorded 2026-12-22 (ADR 053, balance pan law on tracks): old against new build without the two pan courses, every sample is sqrt(2)
+     // times the old one (to 2e-7 of the peak); with them the factor lies between 1 and sqrt(2), as the law says.
      // Zehn Blöcke zu 256. Vergleich per memcmp mit tests/data/arr_mixer_solo_ref.bin (L dann R, rohe Floats),
      // erzeugt mit dem ALTEN Code (ERZEUGE_REF=1; der Lauf scheitert dann absichtlich).
      // Die Referenz gilt nur für x86-64 ohne FMA-Kontraktion: mit FMA (-march=x86-64-v3 oder native) rechnet

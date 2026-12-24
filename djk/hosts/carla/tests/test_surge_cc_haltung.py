@@ -214,6 +214,17 @@ def test_a_running_ramp_overrides_a_cc_until_it_ends_then_the_cc_stands(tmp_path
 
 # ---- finding 12: the Aktiv-Klang backup holds the last non-CC value ----
 
+def test_a_backup_that_cannot_be_written_does_not_end_the_host_and_the_next_one_is_written(tmp_path):
+    ordner = tmp_path / "noch-nicht-da"  # stands for a full or unwritable disk: open() raises OSError
+    h, s = steuerung(tmp_path, aktiv=ordner / "klang-bass.fxp")
+    s.bearbeite({"befehl": "fahre", "name": CUTOFF, "bis": 12.0, "dauer": 0}, 100.0)
+    s.takt(100.0 + SICHERN_NACH)  # instrument_host.py calls takt unprotected: it must not raise
+    ordner.mkdir()
+    s.bearbeite({"befehl": "fahre", "name": CUTOFF, "bis": 9.0, "dauer": 0}, 101.0)
+    s.takt(101.0 + SICHERN_NACH)
+    assert cutoff_in(ordner / "klang-bass.fxp") == pytest.approx(9.0, abs=1e-3)
+
+
 def test_the_aktiv_klang_keeps_the_last_fahre_value_not_a_momentary_cc_value(tmp_path):
     h, s = steuerung(tmp_path, aktiv=tmp_path / "klang-bass.fxp")
     s.bearbeite({"befehl": "fahre", "name": CUTOFF, "bis": 12.0, "dauer": 0}, 100.0)

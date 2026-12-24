@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fuehreListeAus } from '../project/commands.ts';
 import { neuesProjekt, pruefeFehler, MAX_SPUREN, sucheSpur } from '../project/model.ts';
-import { mergeRegler, mergeWiedergabe, PAN_MITTE_DB } from '../project/merge.ts';
+import { mergeRegler, mergeWiedergabe } from '../project/merge.ts';
 import { bouncePlan, bounceRegler, bounceWiedergabe, baueBounceProjekt, pruefeBounceNochGleich, BOUNCE_LANE_NAME } from '../project/bounce.ts';
 
 const SHA = 'c'.repeat(64), NEU = 'd'.repeat(64);
@@ -53,6 +53,45 @@ test('1b.1 bounceRegler: an_ort is mergeRegler with the track at fader 0, pan 0,
   assert.deepEqual(bounceRegler(q, e), mergeRegler(q, ['s1', 's3']));
 });
 
+const FAHRT = [{ beat: 0, wert: -12 }, { beat: 16, wert: -12 }];
+const gruppenLanen = (w) => Object.fromEntries(w.gruppen.map((g) => [g.id, (g.automation ?? []).map((l) => l.ziel)]));
+// s2 with the same send as s1, so that the two can bounce to one new track
+const gleicheSends = () => lauf(projekt(), [{ befehl: 'send_setzen', strang_id: 's2', return_id: 'r1', db: -6 }]);
+
+test('the render snapshot drops the fader lanes of the groups the result plays through again (merge, to a new track, in place, paste)', () => {
+  const p = lauf(gleicheSends(), [{ befehl: 'auto_neu', strang_id: 'g1', ziel: 'fader', punkte: FAHRT }]), vorher = structuredClone(p);
+  assert.deepEqual(gruppenLanen(mergeWiedergabe(p, ['s1', 's2'])), { g1: [] }, 'merge: the new track plays into g1, its ride acts there once');
+  for (const d of [{ art: 'neue_spur', spur_ids: ['s1'] }, { art: 'neue_spur', gruppe_id: 'g1' }, AN_ORT,
+    { art: 'einfuegen', spur_ids: ['s1'], von_beat: 0, bis_beat: 8, ziel_spur_id: 's4', ziel_beat: 16 }]) {
+    assert.deepEqual(gruppenLanen(bounceWiedergabe(p, bouncePlan(p, d, 'andreas'))), { g1: [] }, JSON.stringify(d));
+  }
+  assert.deepEqual(p, vorher, 'input not mutated');
+});
+
+test('a group bounce keeps the fader lanes of the groups between the sources and the bounced group, and only those', () => {
+  const p = lauf(gleicheSends(), [{ befehl: 'send_setzen', strang_id: 's3', return_id: 'r1', db: -6 }, { befehl: 'gruppenspur_neu', name: 'Outer', mitglieder: ['s3'] },
+    { befehl: 'ziel_setzen', strang_id: 'g1', ausgang: { art: 'gruppe', id: 'g2' } },
+    { befehl: 'auto_neu', strang_id: 'g1', ziel: 'fader', punkte: FAHRT }, { befehl: 'auto_neu', strang_id: 'g2', ziel: 'fader', punkte: FAHRT }]);
+  const w = bounceWiedergabe(p, bouncePlan(p, { art: 'neue_spur', gruppe_id: 'g2' }, 'andreas'));
+  assert.deepEqual(gruppenLanen(w), { g1: ['fader'], g2: [] });
+});
+
+test('in place renders before the mixer: a blend lane of the stem group and a fader or pan modulator of the track stay out', () => {
+  let p = lauf(projekt(), [{ befehl: 'spur_neu', art: 'instrument', name: 'New' }]);
+  const neu = p.spuren.at(-1).id;
+  p = lauf(p, [{ befehl: 'ziel_setzen', strang_id: neu, ausgang: { art: 'gruppe', id: 'g1' } },
+    { befehl: 'auto_neu', strang_id: 'g1', ziel: 'blend:g1', punkte: [{ beat: 0, wert: 0.5 }, { beat: 16, wert: 0.5 }] },
+    { befehl: 'mod_neu', art: 'lfo', ziele: [{ strang_id: 's1', ziel: 'fader', tiefe: 6 }, { strang_id: 's2', ziel: 'fader', tiefe: 3 }] },
+    { befehl: 'mod_neu', art: 'lfo', ziele: [{ strang_id: 's1', ziel: 'pan', tiefe: 0.5 }] }]);
+  const vorher = structuredClone(p);
+  const w = bounceWiedergabe(p, bouncePlan(p, AN_ORT, 'andreas'));
+  assert.deepEqual(gruppenLanen(w), { g1: [] });
+  assert.deepEqual((w.modulatoren ?? []).map((m) => m.ziele.map((z) => z.strang_id)), [['s2']], 'what stays live on s1 is not baked');
+  assert.deepEqual(p, vorher);
+  const n = bounceWiedergabe(p, bouncePlan(p, { art: 'neue_spur', spur_ids: ['s1'] }, 'andreas'));
+  assert.deepEqual([gruppenLanen(n), n.modulatoren.length], [{ g1: ['blend:g1'] }, 2], 'post-fader bakes both: the new track has neither');
+});
+
 test('1b.1 bounceWiedergabe: only the sources; an_ort drops the lanes of the source in the copy, the input stays as it was', () => {
   const p = projekt(), vorher = structuredClone(p);
   const w = bounceWiedergabe(p, bouncePlan(p, AN_ORT, 'andreas'));
@@ -64,7 +103,7 @@ test('1b.1 bounceWiedergabe: only the sources; an_ort drops the lanes of the sou
   assert.equal(n.spuren[0].automation.length, 1);
 });
 
-test('1b.2 baueBounceProjekt an_ort (R7): one main clip over the hull with +3.0103 dB, the old clips deep-equal in a new lane, the rest unchanged', () => {
+test('1b.2 baueBounceProjekt an_ort (R7): one main clip over the hull at 0 dB, the old clips deep-equal in a new lane, the rest unchanged', () => {
   const p = projekt(), z = bouncePlan(p, AN_ORT, 'andreas');
   const r = baueBounceProjekt(p, z, DATEI);
   assert.equal(pruefeFehler(r.projekt), null);
@@ -74,8 +113,7 @@ test('1b.2 baueBounceProjekt an_ort (R7): one main clip over the hull with +3.01
   assert.deepEqual([c.id, r.clipId, r.spurId], [r.clipId, c.id, 's1']);
   assert.deepEqual([c.art, c.start_beat, c.laenge_beats, c.quelle.sha256, c.quelle.pfad_hinweis, c.name],
     ['audio', 0, 16, NEU, DATEI.pfad, 'Bounce: Kick']);
-  assert.equal(c.gain_db, PAN_MITTE_DB);
-  assert.ok(Math.abs(c.gain_db - 3.0103) < 1e-4);
+  assert.equal(c.gain_db, 0);
   assert.deepEqual([c.offset_s, c.fade_ein_beats, c.fade_aus_beats, c.loop_beats ?? null], [0, 0, 0, null]);
   assert.equal(b.takes.length, 2, 'appended after the existing lane');
   assert.deepEqual(b.takes[0], a.takes[0], 'the other take lanes are deep-equal');
@@ -104,7 +142,7 @@ test('1b.2 baueBounceProjekt neue_spur with one source (R8): new track below the
   assert.deepEqual(r.projekt.spuren.map((s) => s.id), ['s1', r.spurId, 's2', 's3', 's4']);
   const n = spur(r.projekt, r.spurId);
   assert.deepEqual([n.name, n.ausgang, n.sends, n.clips.length, n.clips[0].id, n.clips[0].gain_db, n.clips[0].start_beat, n.clips[0].laenge_beats],
-    ['Bounce: Kick', { art: 'gruppe', id: 'g1' }, [{ id: 'r1', db: -6 }], 1, r.clipId, PAN_MITTE_DB, 0, 16]);
+    ['Bounce: Kick', { art: 'gruppe', id: 'g1' }, [{ id: 'r1', db: -6 }], 1, r.clipId, 0, 0, 16]);
   assert.equal(spur(r.projekt, 's1').mute, true);
   assert.deepEqual([r.label, r.lanesVerworfen, r.takeId], ['Bounce Kick', 0, undefined]);
 });
@@ -150,7 +188,7 @@ test('1b.3 baueBounceProjekt einfuegen (R9, D6): the target is cut by the clip_t
   assert.deepEqual([rechts.start_beat, rechts.gain_db, rechts.fade_ein_beats, rechts.fade_aus_beats, rechts.offset_s],
     [12, alt3.gain_db, 0, Math.min(alt3.fade_aus_beats, 2), Math.round((alt3.offset_s + 2 * 60 / p.tempo_bpm) * 1e9) / 1e9], 'right part of [10,14)');
   assert.ok(!nach.clips.some((c) => c.id === z2 || c.id === z3), '[6,10) and the inner part of [10,14) are gone');
-  assert.deepEqual([neu.id, neu.gain_db, neu.quelle.sha256, neu.name, neu.laenge_beats], [r.clipId, PAN_MITTE_DB, NEU, 'Bounce: Kick + Lead', 8]);
+  assert.deepEqual([neu.id, neu.gain_db, neu.quelle.sha256, neu.name, neu.laenge_beats], [r.clipId, 0, NEU, 'Bounce: Kick + Lead', 8]);
   assert.deepEqual(nach.takes, vor.takes, 'take lanes of the target unchanged');
   for (const id of ['s1', 's2', 's3']) assert.deepEqual(spur(r.projekt, id), spur(p, id), `source ${id} unchanged`);
   assert.deepEqual([r.spurId, r.label, r.takeId, r.lanesVerworfen], ['s4', 'Paste bounced audio to Ziel', undefined, undefined]);
@@ -165,12 +203,13 @@ test('1b.3 negative control: paste over [6,10) exactly cuts nothing; [0,6) and [
   assert.deepEqual(nach.clips.map((c) => [c.start_beat, c.laenge_beats]), [[0, 6], [6, 4], [10, 4]]);
   assert.deepEqual(nach.clips[0], vor.clips.find((c) => c.id === z1));
   assert.deepEqual(nach.clips[2], vor.clips.find((c) => c.id === z3));
+  assert.equal(nach.clips[1].gain_db, 0, 'the pasted clip carries no gain: a centred track is 0 dB (ADR 053)');
 });
 
 test('1b.3 paste onto an empty target and beyond its clips: one clip at ziel_beat', () => {
   const p = projekt();
   const r = baueBounceProjekt(p, bouncePlan(p, { ...EIN, ziel_beat: 32 }, 'andreas'), DATEI);
-  assert.deepEqual(spur(r.projekt, 's4').clips.map((c) => [c.start_beat, c.laenge_beats, c.gain_db]), [[32, 8, PAN_MITTE_DB]]);
+  assert.deepEqual(spur(r.projekt, 's4').clips.map((c) => [c.start_beat, c.laenge_beats, c.gain_db]), [[32, 8, 0]]);
   assert.equal(spur(r.projekt, 's4').takes, undefined, 'no take lane appears on the target');
 });
 

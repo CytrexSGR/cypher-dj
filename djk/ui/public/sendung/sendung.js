@@ -232,8 +232,10 @@ export function baueSeite({ doc, wurzel, api, speicher, jetzt }) {
   function liesFormular() {
     const w = {};
     for (const [n, e] of Object.entries(felder)) w[n] = e.type === 'checkbox' ? e.checked === true : String(e.value ?? '');
-    w.ausgewaehlt = bearbeite?.ausgewaehlt === true;     // the two owner switches live in the list, an edit keeps them as stored
-    w.agent_darf_starten = bearbeite?.agent_darf_starten === true;
+    // the two owner switches live in the list and save at once: an edit keeps them as stored NOW, not as they were at the click on Edit (audit DJ-3)
+    const gespeichert = bearbeite && (ziele.find((z) => z.name === bearbeite.name) ?? bearbeite);
+    w.ausgewaehlt = gespeichert?.ausgewaehlt === true;
+    w.agent_darf_starten = gespeichert?.agent_darf_starten === true;
     return formularZuZiel(w);
   }
   async function speichereFormular() {

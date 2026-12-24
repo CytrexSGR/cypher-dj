@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { maschinenGraphen } from './support/machine_graphs.mjs';
-import { neuesProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { musterBefehle } from '../project/machine_pattern.ts';
 
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
 const spuren = (p) => { const g = p.gruppen.find((x) => x.maschine); return p.spuren.filter((s) => s.ausgang?.id === g.id); };
 const Z = (extra = {}) => ({ name: 'A01', farbe: 3, art: 'midi', laenge_beats: 8, tempo_faktor: 2, swing: 60, regler: { cutoff: 0.4 },
   noten: [{ beat: 0, laenge: 0.5, ton: 36, vel: 100 }, { beat: 1, laenge: 0.5, ton: 38, vel: 127 }],

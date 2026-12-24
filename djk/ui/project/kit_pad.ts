@@ -10,6 +10,7 @@ import { KIT_NAME } from './model.ts';
 import { KitFehler, braucheFreienPlatz, kitsOrdnerVon, type VerwaltungsOpt } from './kit_storage.ts';
 import { brauchtKeineFassung, friereEin } from './kit_rendition.ts';
 import { merkeSchritt, parkeDatei, verwirfLetzten } from './kit_history.ts';
+import { inReihe } from './kit_reihe.ts';
 import { leseKit } from '../areas/proj/kits.ts';
 import { kitSchreibGrund } from '../sampler/bk_schutz.ts';
 
@@ -76,6 +77,14 @@ export async function bearbeitePad(d: PadEdit, o: VerwaltungsOpt): Promise<PadEr
     throw bad('give at least one of start_ms, ende_ms, ausblenden_ms, gain_db');
   }
   const fund = finde(d.name, o);
+  return inReihe(fund.ordner, () => schneideImKit(d, o, fund, { start, ende, aus, gainDb }));
+}
+
+type Schnitt = { start: number | undefined; ende: number | undefined; aus: number | undefined; gainDb: number | undefined };
+
+type Fund = { ordner: string; wurzel: string };
+
+async function schneideImKit(d: PadEdit, o: VerwaltungsOpt, fund: Fund, { start, ende, aus, gainDb }: Schnitt): Promise<PadErgebnis> {
   { const g = kitSchreibGrund(fund.wurzel); if (g !== null) throw new KitFehler(409, 'kit_ordner_fehlt', g); }
   const klang0 = (JSON.parse(fs.readFileSync(path.join(fund.ordner, 'kit.json'), 'utf8')) as { klaenge?: { note: number }[] }).klaenge ?? [];
   if (!klang0.some((k) => k.note === d.pad)) throw new KitFehler(404, 'pad_unbekannt');

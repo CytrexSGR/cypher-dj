@@ -85,11 +85,24 @@ def test_single_log_file_is_accepted_and_the_header_is_a_comment(tmp_path):
     assert out.read_text().startswith("# ")
 
 
+def test_complete_adds_new_serial_files_strikes_gone_ones_and_leaves_the_rest_alone(tmp_path, capsys):
+    tests, _ = baue(tmp_path, [])
+    table = tmp_path / "z.txt"
+    table.write_text("# head line\n\n7.5 b.test.mjs\n3.0 old.test.mjs\n")
+    args = ["--tests", str(tests), "--out", str(table)]
+    assert sz.main([*args, "--check"]) == 1
+    assert "missing: a.test.mjs" in (out := capsys.readouterr().out) and "old.test.mjs" in out
+    assert table.read_text().startswith("# head line\n\n7.5 b.test.mjs\n3.0 old"), "--check writes nothing"
+    assert sz.main([*args, "--complete"]) == 0
+    assert table.read_text() == "# head line\n\n7.5 b.test.mjs\n5.0 a.test.mjs\n5.0 c.test.mjs\n"
+    assert sz.main([*args, "--check"]) == 0
+
+
 def test_the_committed_table_covers_every_serial_file_and_balances_the_shards():
     tests = av.TESTS
     serial = av.ohne_ruhig(av.lies_serial(tests / "serial.txt"), tests / "ruhig.txt")
     z = av.lies_zeiten(tests / "serial_zeiten.txt")
-    assert [f for f in serial if f not in z] == []
+    assert [f for f in serial if f not in z] == [], "[pin] run djk/tools/pins_follow_up.sh (serial_times_off_run.py --complete)"
     v = av.verteile(serial, z, av.SHARD_BUCHSTABEN, av.lies_fest(tests / "serial_instanz.txt"))
     summen = av.shard_summen(v, z).values()
     assert max(summen) / min(summen) <= 1.25

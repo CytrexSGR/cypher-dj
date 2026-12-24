@@ -26,6 +26,7 @@
 #include "cypherdj/arr_maske.h"
 #include "cypherdj/arr_pdc.h"
 #include "cypherdj/arr_playback.h"
+#include "cypherdj/pult_table.h"
 
 namespace cdj {
 
@@ -50,7 +51,7 @@ inline uint8_t arr_schluessel_urteil(const ArrSnapshot& s, int streifen, const A
   else { v = 2; nr = streifen - ARR_KETTE_RET0 + 1; }
   const int q = static_cast<int>(k.quelle) - 1;
   if (k.quelle == ARR_SCHL_DECK) return arr_schluessel_dj_urteil("deck", k.nr);   // slice 5 U2b: a DJ input is there before the arrangement block, for every consumer
-  if (k.quelle == ARR_SCHL_ERZ) return k.nr >= 1 && k.nr <= ARR_SCHLUESSEL - 4 ? SCHL_JA : SCHL_QUELLE;   // K4 (D-V3): the stream distributors 1..16 (the loader has already refused the old erz/2..8 names)
+  if (k.quelle == ARR_SCHL_ERZ) return is_stream(k.nr) ? SCHL_JA : SCHL_QUELLE;   // K4 (D-V3): the stream distributors of pult.json (the loader has already refused the old erz/2..8 names)
   if (q < 0 || q > 3 || k.punkt > 1) return SCHL_QUELLE;
   uint8_t a = SCHL_ZELLEN[v][q][k.punkt];
   if (v == q && v != 3 && k.nr == nr) a = SCHL_ZYKLUS;                                  // its own strip: the key depends on the consumer
@@ -138,7 +139,7 @@ inline bool arr_schluessel_rechnen(ArrSnapshot& s, std::string* meldung = nullpt
 // Arrival (samples after the raw input of a track) of the input of the strip `streifen` (tracks 0..127, groups 128..143, PM 144, returns 145..152) in front
 // of its chain.
 inline int arr_schluessel_streifen_ankunft(const ArrSnapshot& s, int streifen) {
-  if (streifen < ARR_SPUREN) return s.spur[streifen].bk_latenz;   // a track: the latency of its instrument graph (0 for every other device)
+  if (streifen < ARR_SPUREN) return arr_instrument_latenz(s, streifen);   // a track: the latency of its instrument graph or rack (0 for every other device)
   if (streifen < ARR_KETTE_PM) return s.pdc.ein_g[streifen - ARR_SPUREN];   // a group: its sum waits for the direct tracks and the child outputs (ein(g), arr_pdc.h)
   if (streifen == ARR_KETTE_PM) return s.pdc.p_in;
   return s.pdc.in_r;
@@ -156,7 +157,7 @@ inline int arr_schluessel_quelle_ankunft(const ArrSnapshot& s, const ArrSchluess
   switch (k.quelle) {
     case ARR_SCHL_SPUR:
       if (k.punkt == ARR_SCHL_POST) return s.pdc.t_trk;
-      return k.nr >= 1 && k.nr <= ARR_SPUREN ? s.spur[k.nr - 1].bk_latenz : 0;   // pre: the track's instrument output, delayed by its graph latency
+      return k.nr >= 1 && k.nr <= ARR_SPUREN ? arr_instrument_latenz(s, k.nr - 1) : 0;   // pre: the track's instrument output, delayed by its graph latency
     case ARR_SCHL_GRP:
       if (k.nr < 1 || k.nr > ARR_GRUPPEN) return k.punkt == ARR_SCHL_PRE ? s.pdc.t_trk : s.pdc.t_g;
       return k.punkt == ARR_SCHL_PRE ? s.pdc.ein_g[k.nr - 1] : s.pdc.ank_g[k.nr - 1];

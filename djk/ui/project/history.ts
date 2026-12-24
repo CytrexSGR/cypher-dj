@@ -26,6 +26,7 @@ export interface VerlaufOptionen {
   jetzt?: () => number; zusammenfassenMs?: number; zeitgeber?: boolean;
   beiFehler?: (e: Error) => void;                 // Schreibfehler im Timer-Flush (sonst: Meldung auf stderr)
   beiSchliesse?: () => void;                      // einmal beim ersten schliesse(), z. B. Sperre freigeben (storage.ts)
+  nurLesen?: boolean;                             // read the log without tidying a cut last line
 }
 export interface Meta { quelle: Quelle; label: string }
 export interface Wirkung { projekt: Projekt; eintrag: Eintrag | null; betrifft_wiedergabe: boolean; regler_aenderungen: ReglerAenderung[] }
@@ -99,7 +100,8 @@ export class Verlauf {
     if (rest.length > 0) {
       let heil = true;
       try { JSON.parse(rest.toString('utf8')); } catch { heil = false; }
-      if (heil) fs.appendFileSync(datei, '\n'); else { fs.truncateSync(datei, ende + 1); buf = buf.subarray(0, ende + 1); }
+      if (!heil) { if (!o.nurLesen) fs.truncateSync(datei, ende + 1); buf = buf.subarray(0, ende + 1); }
+      else if (!o.nurLesen) fs.appendFileSync(datei, '\n');
     }
     const zeilen = buf.toString('utf8').split('\n').filter((z, i, a) => !(i === a.length - 1 && z === ''));
     let letzte = 0;

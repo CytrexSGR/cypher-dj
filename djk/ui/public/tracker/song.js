@@ -14,6 +14,7 @@ export const SONG_TEXT = {
   leer: 'NEW: an empty pattern as long as the section', eigen: 'UNIQUE: make the clip independent of its pattern',
   frageLoeschen: (n) => `Delete section ${n} with the clips inside it?`,
   zeilenFalsch: 'ROWS needs a whole number of rows, 1 or more',
+  zuLang: (name) => `"${name}" runs beyond this section and would change everywhere: split it at the section borders in PRODUCTION first`,
 };
 
 const EPS = 1e-9;
@@ -133,7 +134,9 @@ export function bindeSong(ctx) {
     if (!a || !spur) return;
     ctx.waehleAbschnitt(a.id);
     const deckend = deckendeClip(spur, a);
-    menuZiel = { spur_id: spur.id, clip_id: deckend?.id ?? null, abschnitt: { von_beat: a.von_beat, laenge_beats: a.laenge_beats } };
+    // NEW and a pattern pick act on the whole clip: not allowed (with this name) when it reaches past the section
+    const zuLang = deckend && (deckend.start_beat < a.von_beat - EPS || deckend.start_beat + deckend.laenge_beats > a.von_beat + a.laenge_beats + EPS) ? deckend.name : null;
+    menuZiel = { spur_id: spur.id, clip_id: deckend?.id ?? null, zuLang, abschnitt: { von_beat: a.von_beat, laenge_beats: a.laenge_beats } };
     menue.innerHTML = '';
     const kopfZeile = el('div', 't-titel', null, `PATTERN ${spur.name}`);
     menue.appendChild(kopfZeile);
@@ -157,6 +160,7 @@ export function bindeSong(ctx) {
     if (!b || b.disabled || !ziel) return;
     const t = b.getAttribute('data-t');
     schliesse();
+    if (ziel.zuLang !== null && t !== 'song-eigen') { ctx.melde(SONG_TEXT.zuLang(ziel.zuLang), true); return; }
     if (t === 'song-muster') await ctx.aendere('Link pattern', [{ befehl: 'clip_verknuepfen', clip_id: ziel.clip_id, mit: b.getAttribute('data-clip') }]);
     else if (t === 'song-eigen') await ctx.aendere('Make pattern unique', [{ befehl: 'clip_entknuepfen', clip_id: ziel.clip_id }]);
     else if (t === 'song-leer') {

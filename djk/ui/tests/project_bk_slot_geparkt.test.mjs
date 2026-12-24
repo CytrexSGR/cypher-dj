@@ -6,9 +6,10 @@ import assert from 'node:assert/strict';
 import { uebersetze } from '../project/playback.ts';
 import { neuesProjekt, bkSlot, bkLive } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
+import { livePlayer } from './support/project.mjs';
 
 const opt = { nr: 1, audioOrdner: '/arbeit/arr/audio' };
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const istBk = (s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk';
 // the slot the core derives: the running number among the bk tracks of the playback, in the order of the playback (ascending nr)

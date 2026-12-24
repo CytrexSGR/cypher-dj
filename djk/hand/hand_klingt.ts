@@ -1,10 +1,20 @@
 // Wave 26 lane KLINGT: answers that say what was measured. `pegel` in a silent studio (N3), the level of a stream after a pattern write (N1) and the
 // loudest-channel hint after a fader raise (N2). All of it is built from routes the page server already has (/pegel, /lage, /graphen, /proj/aktuell).
-import { type Json, http, isObj, proTaktVon } from './hand_core.ts';
+import { type Json, http, isObj, proTaktVon, PLACE_STRIPS, PLACE_LETTERS, PLACES } from './hand_core.ts';
 import { masterStillZu, ringZusatz } from './hand_signal.ts';
 import { streifenZuHinweis } from './hand_ueberblick.ts';
 
 export const STILL_DB = -90;   // a channel at or below this reads as silence (the line pegel nur_hoerbar draws)
+
+// The sentence for streams whose Baukasten graph was not computed in time (graph_late_blocks of a strom/<n> channel), or null.
+export function graphLateText(kanaele: Json, sek: number): string | null {
+  const late = Object.entries(kanaele)
+    .map(([k, v]) => [k, Number((v as { graph_late_blocks?: number } | null)?.graph_late_blocks ?? 0)] as const)
+    .filter(([, n]) => n > 0);
+  if (late.length === 0) return null;
+  return `graph overload: ${late.map(([k, n]) => `${k} was silent for ${n} audio blocks`).join(', ')} in the last ${String(sek)} s because its graph was not computed in time `
+    + '(too many or too heavy instrument graphs at once; the mix itself keeps running). Put a lighter graph on a stream or take a graph off (tool graph).';
+}
 
 // pegel: the page server's answer, with nur_hoerbar the silent channels dropped. A studio where nothing plays must not read like a dead one:
 // still true, how many channels exist, and one sentence. A level route that reports no channel at all is a different case (no data, not a silent studio).
@@ -12,7 +22,9 @@ export async function pegelAntwort(p: Json): Promise<{ code: number; j: Json }> 
   const sek = p.sek ?? 3;
   const r = await http('GET', `/pegel?sek=${sek}`);
   const k = r.j.kanaele;
-  const satz = r.code === 200 && isObj(k) ? await masterStillZu(k) : null;   // W28 S4: a silent master over a loud group
+  const master = r.code === 200 && isObj(k) ? await masterStillZu(k) : null;   // W28 S4: a silent master over a loud group
+  const late = r.code === 200 && isObj(k) ? graphLateText(k, Number(sek)) : null;
+  const satz = [master, late].filter((x) => x !== null).join(' ') || null;
   if (satz !== null && p.nur_hoerbar !== true) return { code: r.code, j: { ...r.j, text: satz } };
   if (p.nur_hoerbar !== true || r.code !== 200 || !isObj(k)) return r;
   const alle = Object.entries(k);
@@ -21,7 +33,7 @@ export async function pegelAntwort(p: Json): Promise<{ code: number; j: Json }> 
   if (alle.length === 0) {
     return { code: r.code, j: { ...j, keine_daten: true, text: `no channel has reported a level in the last ${String(sek)} s: this is not a silent studio, the level route has no data. Check lage (is the core running, is the clock moving?) before you trust it` } };
   }
-  if (hoerbar.length === 0) return { code: r.code, j: { ...j, still: true, text: `all ${alle.length} channels are silent: the studio runs, nothing plays` } };
+  if (hoerbar.length === 0) return { code: r.code, j: { ...j, still: true, text: `all ${alle.length} channels are silent: the studio runs, nothing plays` + (late !== null ? `. ${late}` : '') } };
   return { code: r.code, j };
 }
 
@@ -129,7 +141,6 @@ async function stilleGrund(strom: number, code: string, lage: Json, spur: number
 
 // W31 G6 follow-up: the master is silent and the strip of the place that holds the stream is closed: the level read on the stream is not heard. One plain
 // sentence with the wording of `ueberblick` (streifenZuHinweis). The place is found from the stream's track: its group, up the nesting, to a place that holds it.
-const STREIFEN = ['deck/1', 'deck/2', 'pad/1', 'pad/2'], BUCHSTABE = ['A', 'B', 'C', 'D'];
 export function streifenZuSatz(strom: number, pegel: Json, lage: Json, projekt: Json | null): string | null {
   const master = isObj(pegel.master) && zahl(pegel.master.max_db) ? pegel.master.max_db : null;
   if (master === null || master > STILL_DB || projekt === null || !Array.isArray(projekt.plaetze) || !isObj(lage.regler)) return null;
@@ -138,10 +149,10 @@ export function streifenZuSatz(strom: number, pegel: Json, lage: Json, projekt: 
   let id: unknown = isObj(spur) && isObj(spur.ausgang) && spur.ausgang.art === 'gruppe' ? spur.ausgang.id : undefined;
   for (let n = 0; n < 8 && typeof id === 'string'; n++) {
     const i = projekt.plaetze.findIndex((x) => isObj(x) && x.gruppe === id);
-    if (i >= 0 && i < 4) {
-      const db = lage.regler[`${STREIFEN[i]}/fader`];
+    if (i >= 0 && i < PLACES) {
+      const db = lage.regler[`${PLACE_STRIPS[i]}/fader`];
       const typ = String((projekt.plaetze[i] as Json).typ);
-      return zahl(db) && db <= FADER_ZU_DB ? `the master is silent, so this level is not heard: ${streifenZuHinweis(BUCHSTABE[i], STREIFEN[i], typ, db)}` : null;
+      return zahl(db) && db <= FADER_ZU_DB ? `the master is silent, so this level is not heard: ${streifenZuHinweis(PLACE_LETTERS[i], PLACE_STRIPS[i], typ, db)}` : null;
     }
     const g = gruppen.find((x) => x.id === id);
     id = g !== undefined && isObj(g.ausgang) ? g.ausgang.id : undefined;

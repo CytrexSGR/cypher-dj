@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 // commands.ts first: it is the entry of the module graph (routing_rules.ts imports it back, so entering through commands_helpers.ts would hit the registry before it exists)
 import { PRO_BEFEHL, BEFEHL_NAMEN, fuehreAus } from '../project/commands.ts';
+import { livePlayer } from './support/project.mjs';
 import { SPUR } from '../project/commands_track.ts';
 import { CLIP } from '../project/commands_clip.ts';
 import { GRUPPE } from '../project/commands_group.ts';
@@ -73,12 +74,12 @@ const NAMEN_ABSCHNITTE = ['abschnitt_duplizieren', 'abschnitt_laenge', 'abschnit
 const NAMEN_VERBUND = ['clip_entknuepfen', 'clip_verknuepfen'];
 // the effect command (family TRACKER, task 12)
 const NAMEN_FX = ['fx_setzen'];
-// the loop deck commands (family LOOPDECK): 5 deck commands (neu, leeren, aendern, send, effekt) and 3 cell commands (setzen, aendern, bewegen)
-const NAMEN_LOOPDECK = ['loopdeck_aendern', 'loopdeck_effekt', 'loopdeck_leeren', 'loopdeck_neu', 'loopdeck_send', 'zelle_aendern', 'zelle_bewegen', 'zelle_setzen'];
+// the loop player commands (family LOOPDECK): 4 player commands (leeren, aendern, send, effekt) and 3 cell commands (setzen, aendern, bewegen)
+const NAMEN_LOOPDECK = ['loopdeck_aendern', 'loopdeck_effekt', 'loopdeck_leeren', 'loopdeck_send', 'zelle_aendern', 'zelle_bewegen', 'zelle_setzen'];
 // the container commands (family CONTAINER): the places and the strudel module
 const NAMEN_CONTAINER = ['platz_setzen', 'strom_send', 'strom_spur_neu', 'verwaist_raeumen'];
 // the groove machine commands (family MASCHINE)
-const NAMEN_MASCHINE = ['maschine_aendern', 'maschine_einheit_neu', 'maschine_leeren', 'maschine_midi_herein', 'maschine_mutiere', 'maschine_neu',
+const NAMEN_MASCHINE = ['maschine_aendern', 'maschine_einheit_neu', 'maschine_klang', 'maschine_leeren', 'maschine_midi_herein', 'maschine_mutiere', 'maschine_neu',
   'maschine_noten_setzen', 'maschine_zelle_setzen', 'maschine_zufall'];
 // the session view commands (family SESSION): the launch grid, the hold slot and the scene rows (szene_loeschen stays in SZENEN and takes slot or zeile)
 const NAMEN_SESSION = ['session_aendern', 'szene_aendern', 'szene_doppeln', 'szene_fangen', 'szene_neu', 'zelle_halten', 'zelle_huelle'];
@@ -114,7 +115,7 @@ const NAMEN_WAVE = ['clip_aus_bereich', 'clip_bearbeiten'];
 const NAMEN_ALLE = [...NAMEN_MAIN, ...NAMEN_SZENEN, ...NAMEN_TRACKER, ...NAMEN_ABSCHNITTE, ...NAMEN_VERBUND, ...NAMEN_FX, ...NAMEN_LOOPDECK,
   ...NAMEN_CONTAINER, ...NAMEN_MASCHINE, ...NAMEN_SESSION, ...NAMEN_STECKFELD, ...NAMEN_AUDIO_NOTEN, ...NAMEN_ABGABE, ...NAMEN_ROLLE, ...NAMEN_AUSLAGERN, ...NAMEN_MARKER, ...NAMEN_TEMPO_KARTE, ...NAMEN_PLUGIN, ...NAMEN_MIDI, ...NAMEN_HARMONIE, ...NAMEN_MOD, ...NAMEN_JAM, ...NAMEN_KOMMENTAR, ...NAMEN_SCHEIBEN, ...NAMEN_WAVE];
 
-test('PRO_BEFEHL holds the 82 commands of the table before the split plus the 3 scene commands, the tracker command, the 8 time and section commands the 2 linked-clip commands and the effect command, the 8 loop deck commands, the 4 container commands, the 7 session commands, the 4 note editor commands, the release metadata command, the 2 piano roll tool commands and the 2 marker commands', () => {
+test('PRO_BEFEHL holds the 82 commands of the table before the split plus the 3 scene commands, the tracker command, the 8 time and section commands the 2 linked-clip commands and the effect command, the 7 loop player commands, the 4 container commands, the 7 session commands, the 4 note editor commands, the release metadata command, the 2 piano roll tool commands and the 2 marker commands', () => {
   assert.equal(NAMEN_MAIN.length, ZAHLEN.befehle_main, pinText('NAMEN_MAIN length differs from tests/zaehlstaende.json'));
   assert.equal(NAMEN_ALLE.length, ZAHLEN.befehle_gesamt,
     pinText('NAMEN_ALLE length differs from tests/zaehlstaende.json'));   // + the plugin knob command, + audio_noten_raster, + the MIDI stage command, + the harmony lane command, + the 3 modulator commands
@@ -134,9 +135,9 @@ test('every command is defined in exactly one family table; BEFEHL_NAMEN is the 
 
 test('handlers reach each other across families through the registry: seq_folge_neu (GRUPPE) creates its track (SPUR) and clip (CLIP)', () => {
   assert.ok(Object.hasOwn(GRUPPE, 'seq_folge_neu') && Object.hasOwn(SPUR, 'spur_neu') && Object.hasOwn(CLIP, 'clip_neu'));
-  const p0 = neuesProjekt('x'); p0.live = true; p0.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
+  const p0 = livePlayer();
   const p1 = fuehreAus(p0, { befehl: 'seq_anlegen', platz: 2 }).projekt;
-  const g = p1.gruppen[0];
+  const g = p1.gruppen.at(-1);
   const geraet = { art: 'intern', name: 'bk', graph: 'synth-mono', parameter: {} };
   const p2 = fuehreAus(p1, { befehl: 'seq_folge_neu', gruppe_id: g.id, name: 'Bass', geraet }).projekt;
   const spur = p2.spuren.find((s) => s.name === 'Bass');

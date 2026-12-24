@@ -12,6 +12,7 @@ import { festerPfad } from './paths.ts';
 import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
+import { Worker } from 'node:worker_threads';
 import { bewerte, type EnergieWunsch, type Merkmale } from './connection.ts';
 
 // Umgebung: CYPHERDJ_MEDIATHEK (sqlite, optional). Ungesetzt zeigt die Vorgabe auf eine Datei, die es
@@ -67,6 +68,8 @@ const enthaelt = (spalte: string, text: string): { sql: string; par: string[] } 
   return { sql: `(${spalte} LIKE ? ESCAPE '\\' AND klein(${spalte}) LIKE ? ESCAPE '\\')`, par: [grob, maskiere(q)] };
 };
 const zahl = (s: string | undefined): number | null => { const n = Number(s); return s !== undefined && s !== '' && Number.isFinite(n) ? n : null; };
+// a file without a title tag is named after itself: the list, the deck head and NEXT TRACK would otherwise say nothing
+const fileTitle = (paths: string[] | null | undefined): string | null => (paths?.length ? path.basename(paths[0], path.extname(paths[0])) : null);
 
 export function parseBpm(roh: string): [number, number] {
   const m = /^\s*(\d+(?:[.,]\d+)?)\s*(?:-\s*(\d+(?:[.,]\d+)?))?\s*$/.exec(roh);
@@ -95,6 +98,8 @@ export interface PostenFelder {
   dauer_s: number | null; pfad_da: boolean; bestand_mid: string | null;
   typ: string | null;   // track | loop | oneshot | … (Art-Prüfung der Listen, wenn der Katalog fehlt)
 }
+
+export type Karte = ReturnType<Mediathek['karte']>;
 
 export class Mediathek {
   private readonly pfad: string; private readonly host: string;
@@ -183,7 +188,7 @@ export class Mediathek {
         const f = this.werkFelder(shas.flatMap((s) => werteJe.get(s) ?? []), rang);
         const bestandMid = shas.map((s) => s.slice(0, 16)).find((x) => bestand.has(x)) ?? null;
         const pfadDa = bestandMid !== null || (fund.get(o.sha) ?? []).some((p) => fs.existsSync(p));
-        aus.set(m, { titel: f.titel ?? null, kuenstler: f.kuenstler ?? null, mix: f.mix ?? null, bpm: zahl(f.bpm), camelot: f.camelot ?? null, energie: zahl(f.energie),
+        aus.set(m, { titel: f.titel ?? fileTitle(fund.get(o.sha)), kuenstler: f.kuenstler ?? null, mix: f.mix ?? null, bpm: zahl(f.bpm), camelot: f.camelot ?? null, energie: zahl(f.energie),
           genre: f.genre ?? null, dauer_s: o.dauer_s, pfad_da: pfadDa, bestand_mid: bestandMid, typ: f.typ ?? null });
       }
       return aus;
@@ -270,7 +275,7 @@ export class Mediathek {
     vorbereitung: (mid: string) => string | null): Treffer {
     const fa = this.waehleFassung(objs, fund, bestand);
     const mid = fa.obj ? fa.obj.sha.slice(0, 16) : null;
-    return { werk_id: werk, titel: f.titel ?? null, kuenstler: f.kuenstler ?? null, mix: f.mix ?? null, bpm: zahl(f.bpm), camelot: f.camelot ?? null, energie: zahl(f.energie),
+    return { werk_id: werk, titel: f.titel ?? fileTitle(fa.pfad !== null ? [fa.pfad] : fa.obj && fund.get(fa.obj.sha)), kuenstler: f.kuenstler ?? null, mix: f.mix ?? null, bpm: zahl(f.bpm), camelot: f.camelot ?? null, energie: zahl(f.energie),
       genre: f.genre ?? null, dauer_s: fa.obj?.dauer_s ?? null, material_id: mid, pfad_da: fa.da, im_bestand: mid !== null && bestand.has(mid),
       vorbereitung: mid !== null ? vorbereitung(mid) : null };
   }
@@ -452,10 +457,45 @@ export class Mediathek {
     } finally { db.close(); }
   }
 
-  /** Änderungsmarke für den Zwischenspeicher der Karte: mtime der DB und ihrer WAL-Datei (der Scan schreibt über WAL). */
+  private karteFertig: { stand: number; karte: Karte } | null = null;
+  private karteLauf: { stand: number; karte: Promise<Karte> } | null = null;
+  private karteDanach: Promise<Karte> | null = null;
+
+  /** karte() for the page server: computed in a worker thread (its two aggregations over the whole library would stop the event
+   *  loop for seconds) and cached per stand(). One run at a time: a caller that sees a newer state than the running one waits for
+   *  one more run and never gets the older numbers. */
+  karteImHintergrund(): Promise<Karte> {
+    const stand = this.stand();
+    if (this.karteFertig?.stand === stand) return Promise.resolve(this.karteFertig.karte);
+    if (this.karteLauf?.stand === stand) return this.karteLauf.karte;
+    if (this.karteDanach) return this.karteDanach;
+    if (this.karteLauf) {
+      const weiter = (): Promise<Karte> => { this.karteDanach = null; return this.karteImHintergrund(); };
+      return (this.karteDanach = this.karteLauf.karte.then(weiter, weiter));
+    }
+    const karte = this.karteImFaden().then((k) => { this.karteFertig = { stand, karte: k }; return k; }).finally(() => { this.karteLauf = null; });
+    this.karteLauf = { stand, karte };
+    return karte;
+  }
+
+  private karteImFaden(): Promise<Karte> {
+    if (!this.vorhanden()) return Promise.reject(new MediathekFehler(503, 'mediathek_fehlt'));
+    return new Promise((ok, nein) => {
+      const w = new Worker(new URL('./media_library_map_worker.ts', import.meta.url), { workerData: { pfad: this.pfad, host: this.host } });
+      w.once('message', ok);
+      w.once('error', nein);
+      w.once('exit', (c) => nein(new Error(`the sound map worker ended with code ${c} without an answer`)));
+    });
+  }
+
+  /** Change mark for the caches of the sound map and the track facets: mtime of the database and of its -wal (a writer writes
+   *  through the WAL). An empty -wal holds no change: the read-only open of a checkpointed library creates one, so counting it
+   *  would discard the cache with its own first read. */
   stand(): number {
     let m = 0;
-    for (const f of [this.pfad, `${this.pfad}-wal`]) { try { m = Math.max(m, fs.statSync(f).mtimeMs); } catch { /* fehlt */ } }
+    for (const f of [this.pfad, `${this.pfad}-wal`]) {
+      try { const s = fs.statSync(f); if (f === this.pfad || s.size > 0) m = Math.max(m, s.mtimeMs); } catch { /* fehlt */ }
+    }
     return m;
   }
 
@@ -638,11 +678,12 @@ export class Vorbereiter {
     zeit.unref();
     kind.once('error', () => ende({ status: 'fehler', grund: 'start' }));
     kind.once('close', (rc) => {
-      // Vertrag des Einlesers: die letzte JSON-Zeile auf stdout {"status": neu|vorhanden|analysiert|fehler, "material_id", "grund"?}
+      // Vertrag des Einlesers: die letzte JSON-Zeile auf stdout {"status": neu|vorhanden|analysiert|ohne_takt|fehler, "material_id", "grund"?}
       const zeilen = aus.split('\n').map((z) => z.trim()).filter(Boolean);
       let j: { status?: unknown; grund?: unknown } | null = null;
       try { j = JSON.parse(zeilen[zeilen.length - 1] ?? '') as typeof j; } catch { j = null; }
       if (j && (j.status === 'neu' || j.status === 'vorhanden' || j.status === 'analysiert')) return ende({ status: j.status });
+      if (j && j.status === 'ohne_takt') return ende({ status: 'fehler', grund: 'ohne_takt' });   // no beat in the track: the page says so
       const grund = j && j.status === 'fehler' && typeof j.grund === 'string' ? j.grund
         : rc === 0 ? 'keine_antwort' : `exit_${rc}`;
       if (!j) this.o.log?.({ typ: 'vorbereiten_stderr', material_id: mid, rc, stderr: fehl.slice(-500) });

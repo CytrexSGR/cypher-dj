@@ -78,12 +78,12 @@ export function baueChipWahl({ vokabular, gewaehlt = () => [], beiWahl, frei = t
   return { wurzel: w, zeichne: () => zeichne(null), feld };
 }
 
-// Hides the rows of a section whose text does not contain the typed words (client side, immediately). Rows without a .b-text are not list rows.
+// Hides the rows of a section whose text does not contain the typed words (client side, immediately). A .b-zeile without a .b-text is not a list row;
+// the preset panel draws its own rows (.preset-zeile).
 export function filtereZeilen(wurzel, text) {
   const woerter = String(text ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-  for (const zeile of wurzel.querySelectorAll('.b-zeile')) {
-    const t = zeile.querySelector(':scope > .b-text');
-    if (!t) continue;
+  for (const zeile of wurzel.querySelectorAll('.b-zeile, .preset-zeile')) {
+    if (!zeile.classList.contains('preset-zeile') && !zeile.querySelector(':scope > .b-text')) continue;
     const an = woerter.length === 0 || woerter.every((x) => zeile.textContent.toLowerCase().includes(x));
     zeile.classList.toggle('b-gefiltert', !an);
   }

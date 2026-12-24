@@ -1,0 +1,213 @@
+# Prose counts of the console, tied to djk/contract/pult.json by djk/tools/count_words_check.py.
+# <path> TAB <matched text, blanks collapsed> TAB <key>; the key names the pult_tabelle value the phrase must equal, or none:<reason>.
+# Record a new hit with: python3 djk/tools/count_words_check.py --list, then give it its key. Sorted by path, text, key.
+djk/hand/AUFRUF.md	1 is place	none:an index, code or value named by the next word, not a count
+djk/hand/AUFRUF.md	2 if a deck	none:an index, code or value named by the next word, not a count
+djk/hand/AUFRUF.md	2 place	none:an index, code or value named by the next word, not a count
+djk/hand/AUFRUF.md	3 and stream	none:an index, code or value named by the next word, not a count
+djk/hand/AUFRUF.md	4 behave like deck	none:an index, code or value named by the next word, not a count
+djk/hand/AUFRUF.md	4 streams	none:stream limit of the swarm tool, no console count
+djk/hand/AUFRUF.md	four decks	players
+djk/hand/AUFRUF.md	one line per place	none:a single one, not a console count
+djk/hand/AUFRUF.md	one onto a place	none:a single one, not a console count
+djk/hand/AUFRUF.md	one place	none:a single one, not a console count
+djk/hand/AUFRUF.md	one place	none:a single one, not a console count
+djk/hand/AUFRUF.md	one range and places	none:a single one, not a console count
+djk/hand/AUFRUF.md	three clearest as places	none:a place of a round or the English word, not a console place
+djk/hand/AUFRUF.md	three clearest as places	none:a place of a round or the English word, not a console place
+djk/hand/AUFRUF.md	three places	none:a place of a round or the English word, not a console place
+djk/hand/AUFRUF.md	three places	none:a place of a round or the English word, not a console place
+djk/hand/AUFRUF.md	two other streams	none:two of the streams or decks of a sentence, not a console count
+djk/hand/AUFRUF.md	two places	none:a place of a round or the English word, not a console place
+djk/hand/commands_help.ts	one place	none:a single one, not a console count
+djk/hand/hand.ts	one stream	none:a single one, not a console count
+djk/hand/hand_hoerbank.ts	one keeps its place	none:a single one, not a console count
+djk/hand/hand_core.ts	three studio streams	none:streams 1 to 3 of the studio, no key for this subset
+djk/hand/hand_live.ts	3 of the stream	none:an index, code or value named by the next word, not a count
+djk/hand/hand_live.ts	3 sends	none:an index, code or value named by the next word, not a count
+djk/hand/hand_live.ts	one exported deck	none:a single one, not a console count
+djk/hand/hand_live.ts	one place	none:a single one, not a console count
+djk/hand/hand_live.ts	one place	none:a single one, not a console count
+djk/hand/hand_live.ts	one stream	none:a single one, not a console count
+djk/hand/hand_live.ts	one stream	none:a single one, not a console count
+djk/hand/hand_live.ts	three studio streams	none:streams 1 to 3 of the studio, no key for this subset
+djk/hand/hand_live.ts	two other streams	none:two of the streams or decks of a sentence, not a console count
+djk/hand/hand_live_c.ts	three studio streams	none:streams 1 to 3 of the studio, no key for this subset
+djk/hand/hand_machine.ts	one onto a place	none:a single one, not a console count
+djk/hand/hand_mix_text.ts	one per place	none:a single one, not a console count
+djk/hand/hand_proj.ts	one deck	none:a single one, not a console count
+djk/hand/hand_proj.ts	one frozen stream	none:a single one, not a console count
+djk/hand/hand_proj.ts	one stream	none:a single one, not a console count
+djk/hand/hand_proj.ts	three clearest as places	none:a place of a round or the English word, not a console place
+djk/hand/hand_proj.ts	three clearest as places	none:a place of a round or the English word, not a console place
+djk/hand/hand_schwarm.ts	4 streams	none:stream limit of the swarm tool, no console count
+djk/hand/hand_schwarm.ts	4 streams	none:stream limit of the swarm tool, no console count
+djk/hand/hand_schwarm.ts	4 streams	none:stream limit of the swarm tool, no console count
+djk/hand/hand_schwarm.ts	one pattern per stream	none:a single one, not a console count
+djk/hand/hand_ueberblick.ts	eight streams	alias_streams
+djk/hand/hand_ueberblick.ts	one stream	none:a single one, not a console count
+djk/hand/hand_ueberblick.ts	one stream	none:a single one, not a console count
+djk/hand/hand_verhalten.ts	one stream	none:a single one, not a console count
+djk/hand/mischung.ts	two streams	none:two of the streams or decks of a sentence, not a console count
+djk/hand/mischung.ts	two streams	none:two of the streams or decks of a sentence, not a console count
+djk/hand/mischung.ts	two streams	none:two of the streams or decks of a sentence, not a console count
+djk/hand/mischung_grid.ts	one stream	none:a single one, not a console count
+docs/architecture/INTERFACES.md	1 bd and stream	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	1 bd and stream	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	1 bd and stream	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	1 is stream	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	1 player	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	1 sits on place	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	10 are ordinary streams	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	16 streams	streams
+docs/architecture/INTERFACES.md	2 if a deck	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	2 if a deck	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	2 on place	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	2 return	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	3 deck	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	3 return	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	4 returns	none:return pool limit of a machine or loop deck, no key
+docs/architecture/INTERFACES.md	5 while a deck	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	8 returns	arr_returns
+docs/architecture/INTERFACES.md	8 returns	arr_returns
+docs/architecture/INTERFACES.md	8 returns	arr_returns
+docs/architecture/INTERFACES.md	8 returns	arr_returns
+docs/architecture/INTERFACES.md	9 carried streams	none:an index, code or value named by the next word, not a count
+docs/architecture/INTERFACES.md	eight knobs per return	none:knobs per return, the count is knobs
+docs/architecture/INTERFACES.md	eight returns	arr_returns
+docs/architecture/INTERFACES.md	eight returns	arr_returns
+docs/architecture/INTERFACES.md	eight send	arr_returns
+docs/architecture/INTERFACES.md	eight streams	alias_streams
+docs/architecture/INTERFACES.md	four decks	players
+docs/architecture/INTERFACES.md	four group buses	busses
+docs/architecture/INTERFACES.md	four sends	sends
+docs/architecture/INTERFACES.md	one a full send	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one counter per stream	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one in force sends	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one in place	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one instance per return	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one line per stream	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one merged stream	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one of its returns	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one per return	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one per return	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one place	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one place	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one place	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one place	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one place	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one place	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one place	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one reads its streams	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one refusal sends	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one return	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one send	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one stream	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one stream	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one stream	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one stream	none:a single one, not a console count
+docs/architecture/INTERFACES.md	one stream	none:a single one, not a console count
+docs/architecture/INTERFACES.md	three places	none:a place of a round or the English word, not a console place
+docs/architecture/INTERFACES.md	three places	none:a place of a round or the English word, not a console place
+docs/architecture/INTERFACES.md	two Surge streams	host_streams
+docs/architecture/INTERFACES.md	two kinds of stream	none:two of the streams or decks of a sentence, not a console count
+docs/architecture/INTERFACES.md	two other streams	none:two of the streams or decks of a sentence, not a console count
+docs/architecture/INTERFACES.md	two places	none:a place of a round or the English word, not a console place
+docs/architecture/INTERFACES.md	two stream	none:two of the streams or decks of a sentence, not a console count
+docs/veroeffentlichung/public/README.md	8 streams	alias_streams
+docs/veroeffentlichung/public/README.md	Four Strudel streams	none:caption of a screenshot, four streams on view
+docs/veroeffentlichung/public/README.md	four track decks	players
+docs/veroeffentlichung/public/docs/cypher-modular.md	five extra pattern streams	bk_streams
+docs/veroeffentlichung/public/docs/cypher-modular.md	one of two send	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/features.md	8 returns	arr_returns
+docs/veroeffentlichung/public/docs/features.md	eight places	midi_in_ports
+docs/veroeffentlichung/public/docs/features.md	eight returns	arr_returns
+docs/veroeffentlichung/public/docs/features.md	four group buses	busses
+docs/veroeffentlichung/public/docs/features.md	one column per stream	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/features.md	one place	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/features.md	one send	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/features.md	one send	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/features.md	one to four streams	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/features.md	two devices that send	none:two of the streams or decks of a sentence, not a console count
+docs/veroeffentlichung/public/docs/features.md	four track decks	players
+docs/veroeffentlichung/public/docs/features.md	four places	none:the four places of one half of A to H shown at once
+docs/veroeffentlichung/public/docs/features.md	eight places	none:the places A to H; pult.json counts nine places with the loop player one
+docs/veroeffentlichung/public/docs/features.md	eight places	none:the places A to H; pult.json counts nine places with the loop player one
+docs/veroeffentlichung/public/docs/features.md	four track decks	players
+docs/veroeffentlichung/public/docs/features.md	one place	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/features.md	two loop decks	none:the loop decks of release 1.x, a historic statement
+docs/veroeffentlichung/public/docs/features.md	eight places	none:the places A to H; pult.json counts nine places with the loop player one
+docs/veroeffentlichung/public/docs/first-steps.md	one column per stream	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/first-steps.md	one deck	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/first-steps.md	two decks	none:two of the streams or decks of a sentence, not a console count
+docs/veroeffentlichung/public/docs/first-steps.md	one for each place	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/first-steps.md	two decks	none:two of the streams or decks of a sentence, not a console count
+docs/veroeffentlichung/public/docs/gallery.md	eight places	none:the places A to H; pult.json counts nine places with the loop player one
+docs/veroeffentlichung/public/docs/gallery.md	four streams	none:caption of a screenshot, four streams on view
+docs/veroeffentlichung/public/docs/journeys/j1-dj.md	16 bars bring deck	none:an index, code or value named by the next word, not a count
+docs/veroeffentlichung/public/docs/journeys/j1-dj.md	two decks	none:two of the streams or decks of a sentence, not a console count
+docs/veroeffentlichung/public/docs/journeys/j2-live-set.md	four places	none:the four places of one half of A to H shown at once
+docs/veroeffentlichung/public/docs/journeys/j3-production.md	one send	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/production.md	8 returns	arr_returns
+docs/veroeffentlichung/public/docs/production.md	one send	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/reference.md	Four track decks	players
+docs/veroeffentlichung/public/docs/reference.md	one send	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/reference.md	one send	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/reference.md	three streams	none:streams 1 to 3 of the studio, no key for this subset
+docs/veroeffentlichung/public/docs/reference.md	Eight places	none:the places A to H; pult.json counts nine places with the loop player one
+docs/veroeffentlichung/public/docs/reference.md	one place	none:a single one, not a console count
+docs/veroeffentlichung/public/docs/reference.md	four places	none:the four places of one half of A to H shown at once
+docs/veroeffentlichung/public/skills/djk-craft/SKILL.md	eight streams	alias_streams
+docs/veroeffentlichung/public/skills/djk-craft/SKILL.md	one gesture a player	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/SKILL.md	one stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/references/bass.md	one stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/references/genres.md	five places	none:a place of a round or the English word, not a console place
+docs/veroeffentlichung/public/skills/djk-craft/references/genres.md	two streams	none:two of the streams or decks of a sentence, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/references/machines.md	One stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/references/machines.md	eight streams	alias_streams
+docs/veroeffentlichung/public/skills/djk-craft/references/machines.md	eight streams	alias_streams
+docs/veroeffentlichung/public/skills/djk-craft/references/machines.md	one stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/references/mix.md	Three places	none:a place of a round or the English word, not a console place
+docs/veroeffentlichung/public/skills/djk-craft/references/mix.md	Two returns	none:mix advice on a number of returns, not the console count
+docs/veroeffentlichung/public/skills/djk-craft/references/mix.md	one hall return	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/references/motion.md	one place	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/references/motion.md	two mbira players	none:players of an instrument, not a console player
+docs/veroeffentlichung/public/skills/djk-craft/references/rhythm.md	one place	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/references/rhythm.md	one player	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/references/sequences.md	Two players	none:players of an instrument, not a console player
+docs/veroeffentlichung/public/skills/djk-craft/references/sound.md	one send	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/references/sound.md	one stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/references/sound.md	one stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-craft/references/sound.md	two players	none:players of an instrument, not a console player
+docs/veroeffentlichung/public/skills/djk-live/SKILL.md	eight streams	alias_streams
+docs/veroeffentlichung/public/skills/djk-live/SKILL.md	one place	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/counter.md	one counter per stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/ears.md	Two players	none:players of an instrument, not a console player
+docs/veroeffentlichung/public/skills/djk-live/references/hand-tools.md	one place	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/how-a-change-sounds.md	two things trade places	none:a place of a round or the English word, not a console place
+docs/veroeffentlichung/public/skills/djk-live/references/loop-decks.md	3 sends	none:an index, code or value named by the next word, not a count
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	11 in place	none:an index, code or value named by the next word, not a count
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	Eight streams	alias_streams
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	ONE stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	ONE stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	ONE stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	One stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	eight streams	alias_streams
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	four different stream	none:two of the streams or decks of a sentence, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	one Strudel stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	one section per stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	one stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	one stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	one stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-live/references/studio-gotchas.md	two streams	host_streams
+docs/veroeffentlichung/public/skills/djk-live/references/takes-and-scenes.md	one stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-measure/SKILL.md	one Baukasten stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-measure/SKILL.md	one line per stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-measure/SKILL.md	two streams	none:two of the streams or decks of a sentence, not a console count
+docs/veroeffentlichung/public/skills/djk-measure/references/meters.md	3 on places	none:a place of a round or the English word, not a console place
+docs/veroeffentlichung/public/skills/djk-measure/references/meters.md	one frozen stream	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-production/references/mix-and-master.md	8 returns	arr_returns
+docs/veroeffentlichung/public/skills/djk-production/references/mix-and-master.md	one per fed return	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-production/references/mix-and-master.md	two Surge host places	none:arrangement host slots, no key for them in the list
+docs/veroeffentlichung/public/skills/djk-production/references/sound-and-machines.md	one place	none:a single one, not a console count
+docs/veroeffentlichung/public/skills/djk-production/references/sound-and-machines.md	two Surge host places	none:arrangement host slots, no key for them in the list

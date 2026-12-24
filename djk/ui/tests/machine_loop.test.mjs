@@ -2,7 +2,8 @@
 // refused combinations, the text token L2..L16 and its round trip. Pure model tests, no server.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { RAWLINE_GRAPH } from '../project/model_types.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { rolleZeileAus, rolleZeileAusTreffer } from '../project/machine_ausrollen.ts';
@@ -19,8 +20,7 @@ const treffer = (m, z, i = info()) => rolleZeileAusTreffer(m, [z], i).spuren[0].
 const nah = (a, b, was = '') => assert.ok(Math.abs(a - b) < 1e-9, `${was} ${a} vs ${b}`);
 const zeiten = (t) => t.map((h) => h.beat);
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-const live = () => { const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' },
-  { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
 const valide = (p) => { const u = pruefeProjekt(JSON.parse(JSON.stringify(p))); assert.ok('projekt' in u, JSON.stringify(u)); };
 const gruppeAn = (p, platz) => p.gruppen.find((g) => g.id === p.plaetze[platz - 1].gruppe);
 const spurenVon = (p, g) => p.spuren.filter((s) => s.ausgang?.id === g.id);

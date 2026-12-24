@@ -94,6 +94,7 @@ test('a refusal of the page comes back as ok false, grund, text', async (t) => {
 
 test('AUFRUF.md has a row for each of the two tools', () => {
   const t = fs.readFileSync(path.resolve(HIER, '..', 'AUFRUF.md'), 'utf8');
-  assert.match(t, /^\| `tags \{aktion/m);
-  assert.match(t, /^\| `verwandt \{item\}`/m);
+  // the rows are generated from the tool objects (class and parameters), so the pin is the row, its class and the field the tool takes
+  assert.match(t, /^\| `tags` \| schreiben \(per aktion\) \| `aktion`, `item\?`, /m);
+  assert.match(t, /^\| `verwandt` \| lesen \| `item` \| /m);
 });

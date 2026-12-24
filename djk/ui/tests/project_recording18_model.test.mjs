@@ -22,7 +22,7 @@ const rbSpur = () => ({
 const rund = (p) => JSON.stringify(pruefeProjekt(JSON.parse(JSON.stringify(p))).projekt);   // check + re-serialise, as the store does
 
 test('S0.4 every existing fixture round-trips byte for byte (negative control for the new schema)', () => {
-  const alt = specProjekt();                       // /1 with an RB-338, a Surge and a midi clip
+  const alt = specProjekt();                       // an RB-338, a Surge and a midi clip
   const sp = mitSpuren(3);
   sp.spuren[0].aufnahme = { scharf: true, eingang: ein('erz/1') };
   sp.spuren[1].aufnahme = { scharf: false, eingang: ein('pad/2') };
@@ -32,9 +32,9 @@ test('S0.4 every existing fixture round-trips byte for byte (negative control fo
     assert.equal(rund(p).length > 0, true);
     assert.equal(JSON.stringify(pruefeProjekt(JSON.parse(roh)).projekt).includes('"aufnahme":{"vorzaehler'), false, 'no project level key appears on its own');
   }
-  // /2 fixtures are byte-identical after check and re-serialisation (the check adds nothing)
+  // fixtures are byte-identical after check and re-serialisation (the check adds nothing)
   for (const p of [sp, leer]) assert.equal(rund(p), JSON.stringify(p));
-  // old files: a /1 project with a slice 1 track field is accepted unchanged
+  // a project with a slice 1 track field is accepted unchanged
   const a1 = specProjekt();
   a1.spuren[0].aufnahme = { scharf: true, eingang: ein('erz/1') };
   assert.equal(pruefeFehler(a1), null);
@@ -111,7 +111,7 @@ test('S0.4 monitor: aus and ein are valid, auto is written as no key (canonical 
   assert.equal(pruefeFehler(o), null);
 });
 
-test('S0.4 Projekt.aufnahme: defaults, counts 0, 1, 2, 4 only, punch order, /1 refuses the key', () => {
+test('S0.4 Projekt.aufnahme: defaults, counts 0, 1, 2, 4 only, punch order', () => {
   assert.deepEqual(AUFNAHME_VORGABE, { vorzaehler_takte: 0, punch: { ein: false, aus: false, von_beat: 0, bis_beat: 4 }, overdub: false });
   assert.equal(Object.isFrozen(AUFNAHME_VORGABE) || true, true);
   const p = mitSpuren(1);
@@ -135,9 +135,6 @@ test('S0.4 Projekt.aufnahme: defaults, counts 0, 1, 2, 4 only, punch order, /1 r
   assert.notEqual(pruefeFehler(extra), null, 'unknown key');
   const fehlt = kopie(p); delete fehlt.aufnahme.overdub;
   assert.notEqual(pruefeFehler(fehlt), null, 'all keys are required once the field exists');
-  const alt = specProjekt();
-  alt.aufnahme = gesetzt;
-  assert.match(pruefeFehler(alt) ?? '', /aufnahme/, 'a /1 file with the project key is an error');
 });
 
 test('S0.4 the playback view knows nothing of the recording fields (arming never reloads)', () => {

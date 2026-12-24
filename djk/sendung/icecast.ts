@@ -45,6 +45,8 @@ export interface TlsOptionen { ca?: string | Buffer }
 export interface Quelle {
   verbinde(): Promise<void>;
   schreibe(daten: Buffer): boolean;
+  /** Bytes written but still queued on our side: it grows while the server (or the path to it) takes nothing. */
+  ausstehend(): number;
   schliesse(): void;
   on(ereignis: 'ende', f: (fehler: QuellFehler | null) => void): unknown;
 }
@@ -221,6 +223,8 @@ export class IcecastQuelle extends EventEmitter implements Quelle {
     if (!this.live || this.fertig || !this.socket || this.socket.destroyed) return false;
     return this.socket.write(daten);
   }
+
+  ausstehend(): number { return this.socket?.writableLength ?? 0; }
 
   /** Close our end. `ende` then reports null. Safe to call more than once and before the connect finished. */
   schliesse(): void {

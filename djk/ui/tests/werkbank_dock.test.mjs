@@ -183,7 +183,7 @@ test('+ LOAD EFFECT offers every effect graph and writes return_neu; + INSTRUMEN
   w.zeige(); await ruhe();
   const menue = menues();
   $w('fx-laden').dispatch('click'); await ruhe();
-  assert.ok(menue.punkte.some((x) => x.text === 'fx-remix'), 'the self-built effects too');
+  assert.ok(menue.punkte.some((x) => x.text === 'Remix'), 'the self-built effects too');
   attrappe.antworten['POST /proj/aendern'] = { j: { rev: 4, projekt: modul({ rev: 4 }) } };
   await menue.punkte.find((x) => x.text === 'Hall').aktion(); await ruhe();
   assert.deepEqual(letzter().befehle, [{ befehl: 'return_neu', name: 'Hall' }]);

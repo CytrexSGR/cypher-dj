@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { neuesProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { planeAnwendung } from '../presets/apply.ts';
 import { PresetFehler } from '../presets/model.ts';
@@ -95,13 +96,14 @@ test('graph_fehlt (404, the instrument is not installed) for an unknown graph an
 });
 
 test('the latency rule of the SEQ picker is mirrored: a graph with latency is refused graph_latenz on a SEQ pattern track, fine on an ordinary track', () => {
-  let p = neuesProjekt('S'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
+  let p = livePlayer(undefined, 'S');
   const lauf = (b) => { p = fuehreListeAus(p, b, { quelle: 'andreas' }).projekt; };
   lauf([{ befehl: 'seq_anlegen', platz: 2 }]);
-  lauf([{ befehl: 'seq_folge_neu', gruppe_id: p.gruppen[0].id, name: 'Bass', geraet: { art: 'intern', name: 'bk', graph: 'alt', parameter: {} } }]);
+  const seq = p.gruppen.find((g) => g.seq);
+  lauf([{ befehl: 'seq_folge_neu', gruppe_id: seq.id, name: 'Bass', geraet: { art: 'intern', name: 'bk', graph: 'alt', parameter: {} } }]);
   lauf([{ befehl: 'spur_neu', art: 'instrument', name: 'Pad', geraet: { art: 'intern', name: 'bk', graph: 'alt', parameter: {} } }]);
-  const [pattern, frei] = p.spuren;
-  assert.equal(pattern.ausgang.id, p.gruppen[0].id, 'fixture: the first track plays into the SEQ group');
+  const [pattern, frei] = p.spuren.filter((s) => s.ausgang?.id !== p.loopplayer);
+  assert.equal(pattern.ausgang.id, seq.id, 'fixture: the first track plays into the SEQ group');
   const lat = { ...PRESET, graph: 'neu-lat' };
   assert.equal(fehler(() => planeAnwendung(lat, { art: 'spur', spur_id: pattern.id }, p, undefined, MIT), 'graph_latenz').code, 409);
   assert.equal(planeAnwendung(lat, { art: 'spur', spur_id: frei.id }, p, undefined, MIT).befehle[0].geraet.graph, 'neu-lat');
@@ -214,13 +216,14 @@ test('POST /presets/anwenden: graph_laden on a channel gives the graph first; gr
 
 test('POST /presets/anwenden: a latency graph on a SEQ pattern track is refused graph_latenz (409) through the route', async (t) => {
   const s = await stapel(t);
-  let p = neuesProjekt('S'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
+  let p = livePlayer(undefined, 'S');
   const lauf = (b) => { p = fuehreListeAus(p, b, { quelle: 'andreas' }).projekt; };
   lauf([{ befehl: 'seq_anlegen', platz: 2 }]);
-  lauf([{ befehl: 'seq_folge_neu', gruppe_id: p.gruppen[0].id, name: 'Bass', geraet: { art: 'intern', name: 'bk', graph: 'alt', parameter: {} } }]);
+  lauf([{ befehl: 'seq_folge_neu', gruppe_id: p.gruppen.find((g) => g.seq).id, name: 'Bass', geraet: { art: 'intern', name: 'bk', graph: 'alt', parameter: {} } }]);
   s.z.projekt = p;
   await speichere(s, 'neu-lat', 'Latenz Sound');
-  const r = await ruf(s.url, 'POST', '/presets/anwenden', { id: 'nutzer:baukasten/latenz-sound', ziel: { art: 'spur', spur_id: p.spuren[0].id }, graph_laden: true });
+  const pattern = p.spuren.find((x) => x.ausgang?.id !== p.loopplayer);
+  const r = await ruf(s.url, 'POST', '/presets/anwenden', { id: 'nutzer:baukasten/latenz-sound', ziel: { art: 'spur', spur_id: pattern.id }, graph_laden: true });
   assert.deepEqual([r.code, r.j.fehler, typeof r.j.text], [409, 'graph_latenz', 'string']);
   assert.match(r.j.text, /SEQ/);
 });

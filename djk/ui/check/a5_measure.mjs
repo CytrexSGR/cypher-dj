@@ -4,10 +4,10 @@
 import { SR } from './a1_measure.mjs';
 import { amplituden } from './a2_measure.mjs';
 
-// Gain of the track in dB against the reference amplitude `ref`: sqrt(L^2 + R^2) of the amplitudes at `freq` in the window of n frames centred on `mitte`.
-// The pan law is constant power, so sqrt(L^2 + R^2) is the fader gain whatever the pan is.
+// Gain of the track in dB against the reference amplitude `ref`: the larger of the L and R amplitudes at `freq` in the window of n frames centred on `mitte`.
+// The pan law is a balance (the near side stays at 0 dB), so for a source with L = R the louder side is the fader gain whatever the pan is.
 export function pegelDb(l, r, mitte, n, ref, freq) {
-  const a = Math.hypot(amplituden(l, mitte, n, [freq])[0], amplituden(r, mitte, n, [freq])[0]);
+  const a = Math.max(amplituden(l, mitte, n, [freq])[0], amplituden(r, mitte, n, [freq])[0]);
   return 20 * Math.log10(Math.max(a, 1e-12) / ref);
 }
 

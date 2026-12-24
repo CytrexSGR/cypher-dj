@@ -46,6 +46,7 @@ First word to groove card:
 | rave, trance | G9 |
 | deep house | G10 |
 | house | G11 |
+| tech house | G19 |
 | filter house, French house | G12 |
 | reggae, dub, roots | G13 |
 | drum and bass | G14 |

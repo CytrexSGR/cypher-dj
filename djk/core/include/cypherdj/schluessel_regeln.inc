@@ -30,5 +30,6 @@ inline constexpr SchlDj SCHL_DJ[] = {
     {"erz", 4, 4, SCHL_ZYKLUS},
     {"erz", 2, 3, SCHL_QUELLE},
     {"erz", 5, 8, SCHL_QUELLE},
+    {"deck", 5, 9, SCHL_QUELLE},
     {"pad", 1, 2, SCHL_QUELLE},
 };

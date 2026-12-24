@@ -3,13 +3,13 @@
 //   GET  /maschine/stand        {"1": null | {gruppe_id, typ, raster, swing, perform, laenge_steps,
 //                               spuren: [{spur_id, name, zellen: [16 x null | cell summary], lauf, werte}], lauf, fill}, ... "4"}
 //   POST /maschine/neu {platz, typ, spuren?}   POST /maschine/leeren {platz}
-//   POST /maschine/start {platz, muster: 1..16, raster?, spur?} -> {ok, ab_beat, gestartet, gestoppt}
+//   POST /maschine/start {platz, muster: 1..16, raster?, spur?} -> {ok, ab_beat, gestartet, gestoppt, replaced?} (machine_launch.ts, as /stopp)
 //        a filled slot starts, an empty one stops, all at ONE ab_beat; with `spur` only that machine track is launched (a unit of an RB-338)
 //        or `kette: [1..16 x 1..16]` instead of `muster`: a chain (machine_chain.ts) advanced on the pattern end; the stand shows `kette` and
 //        `spuren[i].kette` ({muster, pos}), the event {platz, kette: {maschine, spuren}} (plus fehler, text when a queued launch was refused)
 //   POST /maschine/stopp {platz, raster?, spur?}          -> {ok, ab_beat}
 //   POST /maschine/fill {platz, an: 0 | 1}                -> {ok}   writes the row `maschine/<platz>/fill` (the core reads it, nothing is stored in the model)
-//   POST /maschine/live {platz, spur: 1..16, param, wert: 0..1} -> {ok}   a live knob write: /k/arr/geraet_wert, no project write, no undo step;
+//   POST /maschine/live {platz, spur: 1..16, param, wert: 0..1, rampe?} -> {ok, rampe?}   a live knob write: /k/arr/geraet_wert, no project write, no undo step (rampe: machine_values.ts);
 //        the value goes to the live map (machine_values.ts), the stand shows it as `werte` and the event {platz, spur, werte} carries it
 //   SLIM ANSWERS: /zelle, /noten, /muster, /text, /aufnahme_zurueck and /aufnahme_nachquant answer {ok, rev, gruppe_id, zellen: [{spur, slot, zelle}]} (the cells this write changed),
 //        not the project; the other writes keep `projekt`
@@ -34,8 +34,9 @@
 //        `kanal: {'1': KanalStand, ..., master: KanalStand}`
 //   GET  /maschine/vorn   POST /maschine/aufnahme_taste {aktion}   GET /maschine/schritte_lesen?platz=&slot=&spur=   POST /maschine/schritt_aendern {platz, slot, schritt, art, ton?, spur?}
 //        the routes of the hand controller bridges (Launchkey, Launchpad), machine_rawline_hand.ts; INTERFACES 20.42
+//   GET  /maschine/knoepfe   POST /maschine/knopf: the eight knobs of a hand controller with displays (machine_knoepfe.ts)
 //   POST /maschine/text {platz, text}
-//        patterns as text (machine_text.ts); one write, one undo step, all or nothing; answers like the other writes
+//        patterns as text (machine_text.ts); one write, one undo step, all or nothing; answers like the other writes, plus {patterns, tracks, notes, warnings}
 //   GET  /maschine/text?platz=&muster=                    -> {text}   the pattern (row) `muster` as text
 //   POST /maschine/modul {slug, platz}
 //        TO DECK (S6.7, D3): copies the machine of a workbench module onto an empty or `track` place of the live container; one undo step;
@@ -52,6 +53,7 @@
 //        FACTORY BOXES (RAWLINE task 27b): one workbench module per factory preset of that machine voice ("RAWLINE acid mid", ...): the machine at place 1,
 //        the preset's knob values on its track and its patterns in the cells 1..n (machine_werkboxen.ts); idempotent by slug, a module that is there is
 //        never written again; {angelegt: [{slug, name}], vorhanden: [{slug, name}]}
+//   POST /maschine/klang, POST /maschine/kit, GET /maschine/klang, GET /maschine/kits: the samples of a TAKT-16 (machine_sound_route.ts)
 //   GET  /maschine/verlauf?platz=1..4
 //        -> {laeufe: [{nr, start_beat, eintraege, fill, stopp_beat?, offen}]}   the launch history of the place, newest run first
 //        (S6.6, D7: recorded on every accepted machine-wide start/stopp/fill, live container only; side file maschine_verlauf.json in the project
@@ -67,39 +69,42 @@
 // live map; a new core generation clears it. The event {a: 'maschine', f: {platz, spur, werte: {key: value}}} (<= 1 per track per 50 ms, last value always).
 // Launch targets: the grid points of the loop deck (loopZielBeat); the raster `ende` is the end of the running pass of the machine, or with `spur` of
 // that unit (see `ziel`).
-import fs from 'node:fs';
 import type http from 'node:http';
 import type { BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
 import { alsAntwort, leseKoerper, type ProjZugang } from '../proj/area.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
 import {
-  MASCHINEN_ZELLEN, neuesProjekt, RB_PARAMETER, type MaschinenRaster, type MaschinenZelle, type Projekt, type Spur,
+  MASCHINEN_ZELLEN, type MaschinenRaster, type MaschinenZelle, type Projekt, type Spur,
 } from '../../project/model.ts';
 import { TYP_WORT } from '../../project/machine_arrangement.ts';
 import { artenVon } from '../../project/machine_kind.ts';
 import type { StartLauf } from '../../project/machine_render.ts';
 import { maschineInsLive, type BefehlsKontext } from '../../project/machine_module.ts';
-import { maschineAlsBox, sichereEntfernte, verwirfBoxen, type SichernHost } from './machine_sichern.ts';
+import { boxVonPlatz, maschineAlsBox, sichereEntfernte, verwirfBoxen, type SichernHost } from './machine_sichern.ts';
 import type { Hinweis } from '../proj/session_helpers.ts';
 import { aendereStand, StandFehler } from '../../project/state.ts';
 import { BefehlFehler } from '../../project/commands.ts';
-import { findeGraph } from '../../graphs.ts';
+import { findeGraph, graphDateiFehlt } from '../../graphs.ts';
 import { kitDa, kitKlaenge } from '../proj/kits.ts';
 import { rastend } from '../proj/session_helpers.ts';
-import { fillEintrag, startEintrag, stoppEintrag } from '../../project/machine_history.ts';
+import { fillEintrag, ohneWartende, startEintrag } from '../../project/machine_history.ts';
+import { Launches, type LaunchIntern, type Pending, type Replaced } from './machine_launch.ts';
+import type { MachinePlan } from '../../track_machine.ts';
+import { RB_VORGABE_NORM7 } from '../../project/rb_mapping.ts';
 import { VerlaufSpeicher } from './machine_history_store.ts';
 import { aufnahmeEinheitVon, type AufnahmeEinheitSicht } from './machine_recording_unit.ts';
-import { maschinenTextBefehle, schreibeMusterText } from '../../project/machine_text.ts';
 import { kanalAusgelassen } from '../../project/machine_channel_anlegen.ts';
 import { kanalPlan, kanalStand, type KanalStand, type KanalZiel } from '../../project/machine_channel.ts';
+import { keepIfHeld } from '../../project/level_held.ts';
 import { KeineUhrFehler, loopBeatJetzt, type UhrStand } from './loopdeck_bar.ts';
 import { aendertBis, laufSpur, leerLauf, zielBeat, type MLauf, type Spiegel } from './machine_run.ts';
 import { MaschinenAufnahme, type AufStand, type StartArt } from './machine_recording.ts';
 import { KERN_RATE, type EinspielEinstellung } from '../../project/einspiel.ts';
 import { einheitPass, maschineAm, passLaenge, zellSicht, type ZellenSicht } from './machine_am.ts';
 import { ketteArg, MaschinenKetten, type KettenStand } from './machine_chain.ts';
-import { ersetzenArg, ganz, nurFelder, platzVon, rasterArg, ungueltig, type PlatzNr } from './machine_arg.ts';
+import { ersetzenArg, ganz, knopfIndex, nurFelder, platzVon, playerPathOfPlace, rasterArg, ungueltig, type PlatzNr } from './machine_arg.ts';
+import { playerOfPlace, pultPlaceNumbers, pultPlaceIds } from '../../../contract/pult.ts';
 import { schrittRoute } from './machine_schritt.ts';
 import { pruefeSpurBefehl } from './machine_device_bleibt.ts';
 import { aufnahmeRoute, nachquantRoute, noteRoute, notenRoute, quantRoute, zurueckRoute, type AufnahmeHost, type NotenHost } from './machine_notes.ts';
@@ -109,21 +114,24 @@ import { mutiereRoute, zufallRoute } from './machine_random_route.ts';
 import { midiHereinRoute, midiHinausRoute, type MidiHost } from './machine_midi_route.ts';
 import { LIVE_BEREICH, WerteEreignisse, WerteKarte } from './machine_values.ts';
 import { maschinenWerteFuer } from './machine_controller_values.ts';
-import { WERKBOX_TYPEN, werkBoxen, werkBoxProjekt, type WerkboxTyp } from './machine_werkboxen.ts';
-import { projektSlug } from '../../project/storage.ts';
+import { boxenListe, legeWerkBoxen } from './machine_boxes.ts';
+import { textLesen, textRoute } from './machine_text_route.ts';
+import { kitRoute, kitsLesen, klangLesen, klangRoute, neueKlaenge, type KlangHost } from './machine_sound_route.ts';
+import { soundName, type KlangOrdner } from '../../sampler/bar_sound.ts';
 import { KernLeben } from './core_leben.ts';
 import { AufnahmeAktionen } from '../lernziele/recording.ts';
 import { aufnahmeTasteRoute, schrittAendern, schritteLesenUrl, vornSicht, type RawlineHost } from './machine_rawline_hand.ts';
 import { SchrittTasten } from './machine_schritt_tasten.ts';
+import { knopfRouten, pruefeTrackKey } from './machine_knoepfe.ts';
 
 type Quelle = 'andreas' | 'cypher';
 export type { MLauf };
 export type MEintrag = { gruppe_id: string; typ: string; raster: MaschinenRaster; swing: number; perform: boolean; laenge_steps: number | null;
-  spuren: { spur_id: string; name: string; klang: string | null; zellen: ZellenSicht[]; lauf: MLauf; werte: Record<string, number>; aufnahme: AufStand | null; letzter_take: boolean; einspiel: { quant: EinspielEinstellung; start: StartArt; klick: boolean };
+  spuren: { spur_id: string; name: string; klang: string | null; sample?: string; zellen: ZellenSicht[]; lauf: MLauf; werte: Record<string, number>; aufnahme: AufStand | null; letzter_take: boolean; einspiel: { quant: EinspielEinstellung; start: StartArt; klick: boolean };
     kette: KettenStand | null }[];
   lauf: MLauf; fill: 0 | 1; schritt_tasten: boolean; kette: KettenStand | null;
   kanal: Record<string, KanalStand> };   // the mixer strips: '1'..'n' per unit and 'master' (machine_channel.ts)
-export type MStand = Record<'1' | '2' | '3' | '4', MEintrag | null> & { modul?: true };   // `modul: true` when the open project is a workbench module (D2)
+export type MStand = Record<`${PlatzNr}`, MEintrag | null> & { modul?: true };   // `modul: true` when the open project is a workbench module (D2)
 export interface MaschinenOptionen {
   jetzt?(): number;                       // wall clock in ms for the /uhr extrapolation; absent = Date.now (tests pass their own)
   deckLaeuft?(platz: number): boolean;    // does deck N play (server.ts); absent = no deck plays
@@ -133,14 +141,20 @@ export interface MaschinenOptionen {
   tastenSpur?(): string | null;           // the track that holds the controller focus (task 6); absent = controller notes are not recorded
   beiAufnahme?(): void;                   // the set of tracks with an open take changed (S5: the controller area holds the keys and the pad map while one runs)
   geraeteVersatz?(): number;              // midi.versatz_samples of the keyboard device (samples, 0 = none); absent = 0
+  planned?(platz: number, einheiten: number[], bis: number, quelle: Quelle): Replaced[];   // launches that automation tracks still hold (areas/spur/machine_moves.ts)
+  beiHand?(platz: number, einheit: number, param: string): void;   // a knob write that is not an automation track's own
   startwerte?(graph: string): number[] | null;   // where a graph starts its knobs (index 0 = knob 1); absent = graph_startwerte.ts (panel default, graph value, 0.5)
   werkOrdner?: string;                    // the factory preset folder POST /maschine/werkboxen reads; absent = presets/factory
+  knopfPresets?: string;                  // the user's controller presets GET /maschine/knoepfe reads (machine_knoepfe.ts); absent = the instance's
   boxGrenze?: number;                     // how many "(removed)" backup boxes may exist (machine_sichern.ts); absent = MAX_ENTFERNT_BOXEN
+  // drum sounds (machine_sound_route.ts): the sampler's cut store, the sources of a sound, the factory kits and the kit a new TAKT-16 starts with
+  samplerOrdner?(): string | undefined; loopOrdner?(): string | undefined; modulOrdner?(): string | undefined; kitOrdner?(): string | undefined;
+  katalogPfad?(sha: string): string | null; erlaubt?: KlangOrdner['erlaubt']; werkKits?: string; standardKit?: string | null;
 }
 
-const PLAETZE = [1, 2, 3, 4] as const;
+const PLAETZE = pultPlaceNumbers;
 const BEFEHLE_MAX = 2000;
-const KANAL_FELDER = ['platz', 'ziel', 'fader_db', 'pan', 'mute', 'dist', 'pcf', 'komp', 'delay', 'delay_fb'];
+const KANAL_FELDER = ['platz', 'ziel', 'fader_db', 'if_fader_db', 'pan', 'mute', 'dist', 'pcf', 'komp', 'delay', 'delay_fb'];
 // the fields a command of POST /maschine/befehle may carry (plus `befehl`); anything else is argument_unbekannt
 const FELDER: Record<string, readonly string[]> = {
   maschine_aendern: ['platz', 'raster', 'swing', 'perform', 'laenge_steps'],
@@ -193,7 +207,7 @@ export class MaschinenBereich {
     beiOffen: () => this.o.beiAufnahme?.(),
     log: (o) => this.ctx.log(o) });
   // pattern chains (machine_chain.ts); fed by every mirror change and every /uhr
-  private readonly ketten = new MaschinenKetten({
+  readonly ketten = new MaschinenKetten({
     sende: (a, f) => this.ctx.sende(a, f), quittung: (id) => this.quittung(id), spiegel: (id) => this.spiegel.get(id),
     spuren: (pl) => maschineAm(this.zugang.offen()?.projekt, pl)?.spuren
       .map((s) => ({ id: s.id, gefuellt: (m: number) => (s.mzellen?.[m - 1] ?? null) !== null })) ?? [],
@@ -204,10 +218,7 @@ export class MaschinenBereich {
     },
     beatJetzt: () => this.beatJetzt(), uhrBpm: () => this.uhr?.bpm ?? null, log: (o) => this.ctx.log(o),
     verteile: (f) => this.ctx.verteile({ a: 'maschine', f }),
-    kit: (pl, nr, m) => {
-      const e = maschineAm(this.zugang.offen()?.projekt, pl), s = e?.spuren[nr - 1], regler = s?.mzellen?.[m - 1]?.regler;
-      if (e && s && regler && !e.m.perform) this.nimmWerte(this.bereichJetzt(), pl, s, nr, regler);
-    },
+    kit: (pl, nr, m, ab) => this.launches.kitAbStart(pl, nr, m, ab),
     verlauf: (pl, m, ab) => this.verlauf.merke(pl, (l) => startEintrag(l, m, ab, this.fill.get(pl) === 1 ? 1 : 0)) });
   private readonly werte = new WerteKarte();                                       // live knob values per track (what this area sent)
   private readonly werteEv = new WerteEreignisse((f) => this.ctx.verteile({ a: 'maschine', f }), () => this.jetzt());
@@ -258,7 +269,7 @@ export class MaschinenBereich {
 
   private vergiss(): void {
     this.verlauf.neuerKern();
-    this.spiegel.clear(); this.fill.clear(); this.uhr = null; this.vorhalt = null; this.aendert.clear(); this.aufn.vergiss(); this.ketten.vergiss();
+    this.spiegel.clear(); this.launches.vergiss(); this.fill.clear(); this.uhr = null; this.vorhalt = null; this.aendert.clear(); this.aufn.vergiss(); this.ketten.vergiss();
     this.werte.loesche(); this.werteEv.vergiss();
     const p = this.zugang.offen()?.projekt;
     for (const platz of PLAETZE) {
@@ -277,6 +288,7 @@ export class MaschinenBereich {
       verwaist: Number(f.verwaist) };
     const alt = this.spiegel.get(id);
     this.spiegel.set(id, neu);
+    this.launches.spiegelNeu(id, alt?.wartend !== neu.wartend || alt?.wartend_ab !== neu.wartend_ab);
     this.aendertAbbau();                                              // another slot or a passed seam ends the mark of this track
     this.aufn.tick();                                                 // a track that left its slot flushes its take
     this.ketten.spiegelGeaendert(platz);                              // a chain whose run started queues the next one
@@ -367,16 +379,23 @@ export class MaschinenBereich {
     const laeufe = this.spurLaeufe(p, platz), ks = this.ketten.stand(platz);
     return { gruppe_id: e.g.id, typ: e.m.typ, raster: e.m.raster, swing: e.m.swing ?? 50, perform: e.m.perform === true, laenge_steps: e.m.laenge_steps ?? null,
       spuren: e.spuren.map((s, i) => ({ spur_id: s.id, name: s.name, klang: s.geraet?.art === 'intern' && s.geraet.name === 'bk' ? s.geraet.graph ?? null : null, lauf: laeufe[i], werte: this.werte.lies(slug, s, artenVon(e.m, [s])[0] === 'rb'),
+        ...this.probe(s),
         aufnahme: this.aufn.stand(s.id), letzter_take: this.aufn.letzterTake(s.id), einspiel: this.aufn.einspiel(s.id), kette: ks.spuren[i] ?? null,
         zellen: Array.from({ length: MASCHINEN_ZELLEN }, (_, k) => zellSicht(s.mzellen?.[k] ?? null)) })),
       lauf: this.laufVon(p, platz), fill: this.fill.get(platz) ?? 0, schritt_tasten: this.stasten.an, kette: ks.maschine,
       kanal: Object.fromEntries([...e.spuren.map((_, i) => String(i + 1)), 'master'].map((k) => [k, kanalStand(p, platz, k === 'master' ? k : Number(k))])) };
   }
 
+  // the name of the sample a TAKT track plays; absent for every other track
+  private probe(s: Spur): { sample?: string } {
+    const n = soundName(s.geraet?.art === 'intern' && s.geraet.name === 'bk' ? s.geraet.graph : null, { sampler: this.o.samplerOrdner?.() });
+    return n === null ? {} : { sample: n };
+  }
+
   stand(): Antwort {
     const p = this.zugang.offen()?.projekt;
     const j = {} as MStand;
-    for (const n of PLAETZE) j[String(n) as '1' | '2' | '3' | '4'] = p ? this.eintrag(p, n, this.bereichJetzt()) : null;
+    for (const n of PLAETZE) j[String(n) as `${PlatzNr}`] = p ? this.eintrag(p, n, this.bereichJetzt()) : null;
     if (p?.werkbank && !p.live) j.modul = true;
     return { code: 200, j };
   }
@@ -463,65 +482,40 @@ export class MaschinenBereich {
     return { p, platz, e };
   }
 
-  // `spur` (1..member count): a unit launch, only that machine track gets its message; the answer lists only that track. Unit launches are NOT recorded in
-  // the launch history (machine-wide launches are).
-  private spurArg(d: Record<string, unknown>, e: NonNullable<ReturnType<typeof maschineAm>>): number | undefined {
-    if (d.spur === undefined) return undefined;
-    const n = ganz(d, 'spur', 1, 16);
-    if (n > e.spuren.length) ungueltig(`spur ${n}: this machine has ${e.spuren.length} tracks`);
-    return n;
-  }
+  // the launches and what waits on the tracks (machine_launch.ts); `intern` = a launch of an automation track at its own beat
+  readonly launches: Launches = new Launches({
+    projekt: () => this.zugang.offen()?.projekt, brauche: (d, q) => this.brauche(d, q), ziel: (p, pl, r, sp) => this.ziel(p, pl, r, sp),
+    ketten: this.ketten, merke: (...a) => this.verlauf.merke(...a), fill: (pl) => this.fill.get(pl) ?? 0, sende: (a, f) => this.ctx.sende(a, f),
+    alle: (ids, marken) => this.alle(ids, marken), bereich: () => this.bereichJetzt(), kit: (b, pl, sp, nr, regler) => this.nimmWerte(b, pl, sp, nr, regler),
+    spiegel: (id) => this.spiegel.get(id), beatJetzt: () => this.beatJetzt(), proTakt: () => takteProLive(this.zugang.offen()?.projekt?.taktart),
+    planned: (pl, e, bis, q) => this.o.planned?.(pl, e, bis, q) ?? [] });
+  start(d: Record<string, unknown>, quelle: Quelle, intern?: LaunchIntern): Promise<Antwort> { return this.launches.start(d, quelle, intern); }
+  stopp(d: Record<string, unknown>, quelle: Quelle, intern?: LaunchIntern): Promise<Antwort> { return this.launches.stopp(d, quelle, intern); }
+  pendingLaunches(platz: number): Pending[] { return this.launches.pending(platz); }
+  units(platz: number): number[] { return maschineAm(this.zugang.offen()?.projekt, platz as PlatzNr)?.spuren.map((_, i) => i + 1) ?? []; }
+  beatNow(): number | null { return this.beatJetzt(); }
 
-  async start(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
-    nurFelder(d, ['platz', 'muster', 'kette', 'raster', 'spur']);
-    if ((d.muster === undefined) === (d.kette === undefined)) ungueltig('muster or kette: exactly one of them expected');
-    const muster0 = d.muster === undefined ? 0 : ganz(d, 'muster', 1, MASCHINEN_ZELLEN);
-    const raster = d.raster === undefined ? undefined : rasterArg(d.raster);
-    const { p, platz, e } = this.brauche(d, quelle), bereich = this.bereichJetzt();
-    const spur = this.spurArg(d, e);
-    const kette = d.kette === undefined ? null
-      : ketteArg(d.kette, MASCHINEN_ZELLEN, (m) => e.spuren.some((s, i) => (spur === undefined || i + 1 === spur) && (s.mzellen?.[m - 1] ?? null) !== null));
-    const muster = kette ? kette[0] : muster0;
-    this.ketten.beende(platz, spur === undefined ? 'alle' : [spur]);   // a manual launch ends the chains it touches, before it sends
-    const ab = this.ziel(p, platz, raster ?? e.m.raster, spur);
-    // one message per machine track (or the one unit), all with the same ab_beat: a filled slot starts, an empty one stops (C2)
-    const alle = e.spuren.map((s, i) => ({ s, nr: i + 1 })).filter((x) => spur === undefined || x.nr === spur);
-    const nr = alle.map((x) => x.nr);
-    const fuellt = new Map(alle.map((x) => [x.nr, (x.s.mzellen?.[muster - 1] ?? null) !== null]));
-    const ids = alle.map((x) => (fuellt.get(x.nr)
-      ? this.ctx.sende('/k/arr/zelle_start', { quelle, spur: x.s.id, zelle: muster, ab_beat: ab, versatz_beats: 0 })
-      : this.ctx.sende('/k/arr/zelle_stopp', { quelle, spur: x.s.id, ab_beat: ab })));
-    const r = await this.alle(ids, nr);
-    const gut = new Set(r.ok);
-    const j = { ok: true, ab_beat: ab, gestartet: nr.filter((n) => fuellt.get(n) && gut.has(n)), gestoppt: nr.filter((n) => !fuellt.get(n) && gut.has(n)),
-      ...(r.abgelehnt.length ? { abgelehnt: r.abgelehnt.map((x) => ({ spur: x.spur, grund: x.grund })) } : {}) };
-    if (!e.m.perform) {   // the core applies the kit of a started cell; the map takes it now (the stand may be one grid point early)
-      for (const x of alle) {
-        const regler = fuellt.get(x.nr) && gut.has(x.nr) ? x.s.mzellen?.[muster - 1]?.regler : undefined;
-        if (regler) this.nimmWerte(bereich, platz, x.s, x.nr, regler);
-      }
+  /** Whether the machine can do a planned move of an automation track; throws the refusal, answers a hint for a launch nobody will hear. */
+  checkMove(m: MachinePlan, quelle: Quelle): string | undefined {
+    const { platz, e } = this.brauche({ platz: m.platz }, quelle);
+    if (m.art === 'start') {
+      const cells = e.spuren.flatMap((s) => s.mzellen?.[m.muster - 1] ?? []);
+      if (m.muster > 0 && !cells.length) ungueltig(`maschine/${platz}/muster: pattern ${m.muster} is empty`);
+      return m.muster > 0 && cells.every((z) => !z.noten.length) ? `maschine/${platz}/muster: pattern ${m.muster} has no notes in any unit, the machine will be silent` : undefined;
     }
-    if (kette && r.abgelehnt.length === 0) this.ketten.starte(platz, spur ?? 'maschine', kette, ab, quelle);
-    if (spur !== undefined) return { code: 200, j };
-    // history: a launch that reached a track starts or joins a run; an accepted stop (an empty slot on every track) ends it
-    if (j.gestartet.length > 0) this.verlauf.merke(platz, (l) => startEintrag(l, muster, ab, this.fill.get(platz) === 1 ? 1 : 0));
-    else if (j.gestoppt.length > 0) this.verlauf.merke(platz, (l) => stoppEintrag(l, ab), true);
-    return { code: 200, j };
+    const s = e.spuren[m.einheit - 1];
+    if (!s) return ungueltig(`spur ${m.einheit}: this machine has ${e.spuren.length} tracks`);
+    knopfIndex(e.m, s, m.param);
+    return undefined;
   }
 
-  async stopp(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
-    nurFelder(d, ['platz', 'raster', 'spur']);
-    const raster = d.raster === undefined ? undefined : rasterArg(d.raster);
-    const { p, platz, e } = this.brauche(d, quelle);
-    const spur = this.spurArg(d, e);
-    const ab = this.ziel(p, platz, raster ?? e.m.raster, spur);
-    this.ketten.beende(platz, spur === undefined ? 'alle' : [spur]);
-    const alle = e.spuren.map((s, i) => ({ s, nr: i + 1 })).filter((x) => spur === undefined || x.nr === spur);
-    const ids = alle.map((x) => this.ctx.sende('/k/arr/zelle_stopp', { quelle, spur: x.s.id, ab_beat: ab }));
-    const r = await this.alle(ids, alle.map((x) => x.nr));
-    if (r.ok.length > 0 && spur === undefined) this.verlauf.merke(platz, (l) => stoppEintrag(l, ab), true);
-    const abgelehnt = r.abgelehnt.map((x) => ({ spur: x.spur, grund: x.grund }));
-    return { code: 200, j: { ok: true, ab_beat: ab, ...(abgelehnt.length ? { abgelehnt } : {}) } };
+  /** Drops the launches that still wait from the history: another one replaced them, they never run. */
+  forgetWaiting(platz: PlatzNr): void { this.verlauf.merke(platz, (l) => ohneWartende(l, this.beatJetzt())); }
+
+  /** The value a knob sounds at now (where a knob move without `von` begins). */
+  knopfJetzt(platz: number, einheit: number, param: string): number | undefined {
+    const s = maschineAm(this.zugang.offen()?.projekt, platz as PlatzNr)?.spuren[einheit - 1];
+    return s ? this.zugang.maschinenWerte?.klingenderWert(s.id, param) ?? (RB_VORGABE_NORM7 as Record<string, number>)[param] : undefined;
   }
 
   // FILL: the row maschine/<platz>/fill is a switch, no ramp, everybody may write; ab_beat 0 with politik 1 = "late means at once"
@@ -543,21 +537,21 @@ export class MaschinenBereich {
   // LIVE KNOB: param is an RB_PARAMETER name on an RB-338 track and k<n> (n 1..64) on a Cypher Modular track (the kind of the track, not of the machine);
   // the core gets the parameter index (RB_PARAMETER index or n - 1).
   // No project write, no undo step, no event; the next write on the same knob simply replaces the value.
-  async live(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
-    nurFelder(d, ['platz', 'spur', 'param', 'wert']);
+  async live(d: Record<string, unknown>, quelle: Quelle, vonSpur = false, abStart?: number): Promise<Antwort> {   // abStart: the value of a waiting start
+    nurFelder(d, ['platz', 'spur', 'param', 'wert', 'track_key', 'rampe']);
     const nr = ganz(d, 'spur', 1, 16);
     if (typeof d.wert !== 'number' || !Number.isFinite(d.wert) || d.wert < 0 || d.wert > 1) ungueltig('wert: number 0..1 expected');
     const wert = d.wert as number;
     const { platz, e } = this.brauche(d, quelle), bereich = this.bereichJetzt();
     const s = e.spuren[nr - 1];
     if (!s) return ungueltig(`spur ${nr}: this machine has ${e.spuren.length} tracks`);
-    const rb = artenVon(e.m, [s])[0] === 'rb', km = typeof d.param === 'string' ? /^k([1-9][0-9]?)$/.exec(d.param) : null;
-    const param = rb ? (typeof d.param === 'string' ? RB_PARAMETER.indexOf(d.param) : -1) : km ? Number(km[1]) - 1 : -1;
-    if (rb && param < 0) ungueltig(`param: one of ${RB_PARAMETER.join(' ')} expected on ${e.m.typ === 'frei' ? 'an RB-338 unit' : 'an rb338 machine'}`);
-    if (!rb && (param < 0 || param > 63)) ungueltig(`param: k1..k64 expected on ${e.m.typ === 'frei' ? 'a Cypher Modular track' : `a ${e.m.typ} machine`}`);
-    await this.quittung(this.ctx.sende('/k/arr/geraet_wert', { quelle, spur: s.id, param, wert }));
-    this.nimmWerte(bereich, platz, s, nr, { [d.param as string]: wert });
-    return { code: 200, j: { ok: true } };
+    pruefeTrackKey(d.track_key, bereich, s);
+    const param = knopfIndex(e.m, s, d.param), rampe = this.werte.rampe(bereich, s, d.param as string, d.rampe);
+    if (rampe === null) return { code: 409, j: { fehler: 'knopf_gedreht', text: `${String(d.param)} was turned since this ramp started: the ramp leaves it to that hand` } };
+    if (!vonSpur) this.o.beiHand?.(platz, nr, d.param as string);   // before the send: a running move of a track must not overtake it
+    await this.quittung(this.ctx.sende(abStart === undefined ? '/k/arr/geraet_wert' : '/k/arr/geraet_wert_start', { quelle, spur: s.id, param, wert, ...(abStart === undefined ? {} : { ab_beat: abStart }) }));
+    if (abStart === undefined || !this.launches.startValue(s.id, abStart, d.param as string, wert)) this.nimmWerte(bereich, platz, s, nr, { [d.param as string]: wert });
+    return { code: 200, j: { ok: true, ...(d.rampe === undefined ? {} : { rampe }) } };
   }
 
   // an accepted live value or kit: into the map (against the device value of the track as it is now) and out as an event
@@ -577,18 +571,20 @@ export class MaschinenBereich {
     this.ki(quelle);
     const imModul = !this.brauchLive().projekt.live;
     // the session gates of a new container on a place (as POST /seq/anlegen): a playing deck or an open channel of that place; a module has no places
-    if (!imModul && this.o.deckLaeuft?.(platz)) {
-      throw new ProjFehler(409, 'deck_laeuft', { platz, text: `deck ${platz} is playing; stop it before a machine is created on its channel` });
+    const deck = playerOfPlace(platz), kanal = playerPathOfPlace(platz);
+    if (!imModul && deck !== null && this.o.deckLaeuft?.(deck)) {
+      throw new ProjFehler(409, 'deck_laeuft', { platz, text: `deck ${deck} is playing; stop it before a machine is created on its channel` });
     }
-    const kanal = `deck/${platz}`;
-    if (!imModul && this.o.kanalOffen?.(kanal)) {
+    if (!imModul && kanal !== null && this.o.kanalOffen?.(kanal)) {
       throw new ProjFehler(409, 'kanal_offen',
         { platz, kanal, text: `the channel ${kanal} of place ${platz} is open; close it before a machine is created there` });
     }
-    const a = await this.schreibe(platz, quelle, `Machine ${platz}: new ${String(d.typ)}`,
+    // a new TAKT-16 starts with the sounds of the standard kit, cut before the write: the machine and its sounds are one undo step
+    const klaenge = d.typ === 'takt16' && this.o.standardKit ? await neueKlaenge(this.o.standardKit, this.klangHost().ordner(), (x) => this.ctx.log(x)) : undefined;
+    const a = await this.schreibe(platz, quelle, `Machine ${pultPlaceIds[platz - 1]}: new ${String(d.typ)}`,
       // ersetzen: the swap is ONE undo step; a module has no places, so its machine is cleared with maschine_leeren (platz_setzen is live-only)
       (p) => [...(ersetzen && maschineAm(p, platz) ? [imModul ? { befehl: 'maschine_leeren', platz } : { befehl: 'platz_setzen', platz, typ: 'leer' }] : []),
-        { befehl: 'maschine_neu', platz, typ: d.typ, spuren: d.spuren }]);
+        { befehl: 'maschine_neu', platz, typ: d.typ, spuren: d.spuren, ...(klaenge ? { klaenge } : {}) }]);
     // a full pool never stops the machine: what did not fit (a stage, the DELAY return) is listed, the strip makes it on demand
     const neu = (a.j as { projekt?: Projekt }).projekt, m = maschineAm(neu, platz);
     if (a.code === 200 && d.typ === 'rb338' && neu && m) {
@@ -603,7 +599,7 @@ export class MaschinenBereich {
     const platz = platzVon(d);
     this.ki(quelle);
     this.brauchLive();
-    return this.schreibe(platz, quelle, `Machine ${platz}: clear`, () => [{ befehl: 'maschine_leeren', platz }]);
+    return this.schreibe(platz, quelle, `Machine ${pultPlaceIds[platz - 1]}: clear`, () => [{ befehl: 'maschine_leeren', platz }]);
   }
 
   async raster(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
@@ -612,7 +608,7 @@ export class MaschinenBereich {
     const raster = rasterArg(d.raster);
     this.ki(quelle);
     this.brauchLive();
-    return this.schreibe(platz, quelle, `Machine ${platz}: grid ${raster}`, () => [{ befehl: 'maschine_aendern', platz, raster }]);
+    return this.schreibe(platz, quelle, `Machine ${pultPlaceIds[platz - 1]}: grid ${raster}`, () => [{ befehl: 'maschine_aendern', platz, raster }]);
   }
 
   async zelle(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
@@ -622,7 +618,7 @@ export class MaschinenBereich {
     if (d.zelle === undefined) ungueltig('zelle: a cell object or null expected');
     this.ki(quelle);
     this.brauchLive();
-    return this.schreibe(platz, quelle, `Machine ${platz}: cell ${spur}.${slot}`, (p) => {
+    return this.schreibe(platz, quelle, `Machine ${pultPlaceIds[platz - 1]}: cell ${spur}.${slot}`, (p) => {
       const e = this.maschineDa(p, platz);
       if (spur > e.spuren.length) return ungueltig(`spur: this machine has ${e.spuren.length} track(s)`);
       return [{ befehl: 'maschine_zelle_setzen', spur_id: e.spuren[spur - 1].id, slot, zelle: d.zelle }];
@@ -682,7 +678,7 @@ export class MaschinenBereich {
     if (d.label !== undefined && typeof d.label !== 'string') ungueltig('label: text expected');
     this.ki(quelle);
     this.brauchLive();
-    const label = (d.label as string | undefined) ?? `Machine ${platz}: edit`;
+    const label = (d.label as string | undefined) ?? `Machine ${pultPlaceIds[platz - 1]}: edit`;
     return this.schreibe(platz, quelle, label, (p) => this.pruefeBefehle(platz, this.maschineDa(p, platz), d.befehle as unknown[]));
   }
 
@@ -718,43 +714,21 @@ export class MaschinenBereich {
     const felder = Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'platz' && k !== 'ziel'));
     this.ki(quelle);
     this.brauchLive();
-    let abgelehnt: string[] = [];
-    const a = await this.schreibe(platz, quelle, `Machine ${platz}: ${ziel === 'master' ? 'master' : `unit ${ziel}`} strip`, (p) => {
+    let extra: Record<string, unknown> = {};   // what was not written: `abgelehnt` (no free return), `moved` (the level of `if_fader_db`)
+    const a = await this.schreibe(platz, quelle, `Machine ${pultPlaceIds[platz - 1]}: ${ziel === 'master' ? 'master' : `unit ${ziel}`} strip`, (p) => {
       this.maschineDa(p, platz);
-      const r = kanalPlan(p, platz, ziel, felder, this.kontext());
-      abgelehnt = r.abgelehnt;
+      const { rest, moved } = keepIfHeld(felder, kanalStand(p, platz, ziel).fader_db);
+      const r = moved && Object.keys(rest).length === 0 ? { befehle: [], abgelehnt: [] } : kanalPlan(p, platz, ziel, rest, this.kontext());
+      extra = { ...(r.abgelehnt.length > 0 ? { abgelehnt: r.abgelehnt } : {}), ...(moved ? { moved } : {}) };
       return r.befehle;
     });
-    return a.code === 200 && abgelehnt.length > 0 ? { code: 200, j: { ...(a.j as object), abgelehnt } } : a;
+    return a.code === 200 ? { code: 200, j: { ...(a.j as object), ...extra } } : a;
   }
 
   // --- text notation (task S7) ----------------------------------------------------------------------------------------------------------------
 
-  async text(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
-    nurFelder(d, ['platz', 'text']);
-    const platz = platzVon(d);
-    if (typeof d.text !== 'string' || d.text.trim() === '') ungueltig('text: the notation of one or more patterns expected');
-    const text = d.text as string;
-    this.ki(quelle);
-    this.brauchLive();
-    return this.schreibe(platz, quelle, `Machine ${platz}: text`, (p) => {
-      this.maschineDa(p, platz);
-      const r = maschinenTextBefehle(p, platz, text);
-      if (!Array.isArray(r)) throw new ProjFehler(r.grund === 'maschine_fehlt' ? 409 : 400, r.grund, { text: r.text });
-      return r;
-    }, true);
-  }
-
-  // read: no gate but the machine itself (like GET /seq/text)
-  textLesen(url: URL): Antwort {
-    const platzS = url.searchParams.get('platz'), musterS = url.searchParams.get('muster');
-    const platz = Number(platzS), muster = Number(musterS);
-    if (platzS === null || ![1, 2, 3, 4].includes(platz)) ungueltig('platz: integer 1..4 expected');
-    if (musterS === null || !Number.isInteger(muster) || muster < 1 || muster > MASCHINEN_ZELLEN) ungueltig(`muster: integer 1..${MASCHINEN_ZELLEN} expected`);
-    const p = this.brauchLive().projekt;
-    this.maschineDa(p, platz as PlatzNr);
-    return { code: 200, j: { text: schreibeMusterText(p, platz, muster) } };
-  }
+  text(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> { return textRoute(d, this.notenHost(), (id) => this.spiegel.get(id)?.zelle, quelle); }
+  textLesen(url: URL): Antwort { return textLesen(url, { brauchLive: () => this.brauchLive(), maschineDa: (p, pl) => this.maschineDa(p, pl) }); }
 
   // --- to deck, to studio (S6.7, D3) ---------------------------------------------------------------------------------------------------------
 
@@ -773,28 +747,39 @@ export class MaschinenBereich {
     const slug = d.slug as string;
     this.ki(quelle);
     this.brauchContainer();
-    const lauf = this.kette.then(async (): Promise<Antwort> => {
-      const o = this.brauchContainer();
+    return this.einsetzen(platz, quelle, ersetzen, () => {
       const modul = this.zugang.liesProjekt(slug);
       if (!modul.werkbank || modul.live) ungueltig('slug: the slug of a workbench module expected');
-      if (this.o.deckLaeuft?.(platz)) {
-        throw new ProjFehler(409, 'deck_laeuft', { platz, text: `deck ${platz} is playing; stop it before a machine is created on its channel` });
+      const deck = playerOfPlace(platz), kanal = playerPathOfPlace(platz);
+      if (deck !== null && this.o.deckLaeuft?.(deck)) {
+        throw new ProjFehler(409, 'deck_laeuft', { platz, text: `deck ${deck} is playing; stop it before a machine is created on its channel` });
       }
-      const kanal = `deck/${platz}`;
-      if (this.o.kanalOffen?.(kanal)) {
+      if (kanal !== null && this.o.kanalOffen?.(kanal)) {
         throw new ProjFehler(409, 'kanal_offen',
-        { platz, kanal, text: `the channel ${kanal} of place ${platz} is open; close it before a machine is created there` });
+          { platz, kanal, text: `the channel ${kanal} of place ${platz} is open; close it before a machine is created there` });
       }
+      return modul;
+    });
+  }
+
+  /** The machine of the module `lies` answers, copied onto `platz` of the live container: one undo step in the write chain. `lies` runs when the turn
+   *  comes and holds the caller's gates (a live scene restore has its own, see areas/spur/scene_machines.ts). `ersetzen`: the machine there goes. */
+  einsetzen(platz: PlatzNr, quelle: Quelle, ersetzen: boolean, lies: () => Projekt): Promise<Antwort> {
+    const lauf = this.kette.then(async (): Promise<Antwort> => {
+      const o = this.brauchContainer();
+      const modul = lies();
       try {
         const frei = ersetzen && maschineAm(o.projekt, platz) !== undefined;   // ersetzen: the machine of the place goes in the same undo step
-        const r = maschineInsLive(o.projekt, modul, platz, { kontext: this.kontext(), quelle, ...(frei ? { vorher: [{ befehl: 'platz_setzen', platz, typ: 'leer' }] } : {}) });
+        const kontext = { ...this.kontext(), graphDatei: graphDateiFehlt };   // a drum sound that is not here becomes the placeholder
+        const r = maschineInsLive(o.projekt, modul, platz, { kontext, quelle, ...(frei ? { vorher: [{ befehl: 'platz_setzen', platz, typ: 'leer' }] } : {}) });
         if (frei) this.sichereEntfernte(o.projekt, r.projekt, quelle);   // the removed machine keeps its patterns in a box, as every other removal
-        const meta = { quelle, label: `Machine ${platz}: from module ${modul.name}`.slice(0, 80) };
+        const meta = { quelle, label: `Machine ${pultPlaceIds[platz - 1]}: from module ${modul.name}`.slice(0, 80) };
         const w = aendereStand(o.verlauf, o.projekt, r.projekt, meta, this.zugang.haken());
-        await this.zugang.uebernimm(w, meta);
+        const gain = await this.zugang.uebernimm(w, meta) ?? [];   // the GAIN of the place
         const jetzt = this.brauchContainer();
         this.ctx.verteile({ a: 'maschine', f: { platz, rev: jetzt.projekt.rev } });
-        return { code: 200, j: { ok: true, rev: jetzt.projekt.rev, projekt: jetzt.projekt, gruppe_id: r.bericht.gruppe_id, bericht: r.bericht } };
+        return { code: 200, j: { ok: true, rev: jetzt.projekt.rev, projekt: jetzt.projekt, gruppe_id: r.bericht.gruppe_id, bericht: r.bericht,
+          ...(gain.length ? { hinweise: gain } : {}) } };
       } catch (e) {
         // routing_grenze: the detail is the specific English sentence (which machine and unit, how many are free); it is also the text a person reads
         if (e instanceof BefehlFehler) throw new ProjFehler(409, e.grund, { detail: e.detail, ...(e.grund === 'routing_grenze' ? { text: e.detail } : {}) });
@@ -805,6 +790,9 @@ export class MaschinenBereich {
     this.kette = lauf.catch(() => undefined);
     return lauf;
   }
+
+  /** The machine on `platz` of the live container as a box, in memory (live scenes). */
+  box(platz: PlatzNr, quelle: Quelle): Projekt { return boxVonPlatz(this.brauchContainer().projekt, platz, this.kontext(), quelle); }
 
   // TO STUDIO: a NEW workbench module with a copy of the placed machine and the live tempo; the place is not touched and plays on. The module is not opened.
   // The commands run on a stand-in module first, so a refusal leaves no folder behind (machine_sichern.ts).
@@ -817,7 +805,7 @@ export class MaschinenBereich {
     this.ki(quelle);
     const p = this.brauchContainer().projekt;
     const e = this.maschineDa(p, platz);
-    const name = typeof d.name === 'string' ? d.name.trim() : `Machine ${platz} ${TYP_WORT[e.m.typ] ?? e.m.typ}`;
+    const name = typeof d.name === 'string' ? d.name.trim() : `Machine ${pultPlaceIds[platz - 1]} ${TYP_WORT[e.m.typ] ?? e.m.typ}`;
     try {
       const r = maschineAlsBox(this.sichernHost(), this.zugang.offen()!.slug, p, e.g.id, name, quelle);   // a copy: the knobs as they stand now, also those only turned live
       return { code: 200, j: { ok: true, slug: r.slug, name: r.name } };
@@ -837,51 +825,21 @@ export class MaschinenBereich {
   }
   verwirfBoxen(hinweise: Hinweis[]): void { verwirfBoxen(this.sichernHost(), hinweise); }
 
-  // BOXES: the workbench modules that hold a machine (a module that cannot be read is left out), newest first
-  boxen(): Antwort {
-    const boxen: { slug: string; name: string; typ: string; einheiten: number; geaendert: string }[] = [];
-    for (const e of this.zugang.projektListe()) {
-      if (e.fehler !== undefined || !e.werkbank) continue;
-      let m: ReturnType<typeof maschineAm> = null;
-      try { m = maschineAm(this.zugang.liesProjekt(e.slug), 1); } catch { /* an unreadable module is not a box */ }
-      if (m) boxen.push({ slug: e.slug, name: e.name, typ: m.m.typ, einheiten: m.spuren.length, geaendert: e.geaendert });
-    }
-    boxen.sort((a, b) => (a.geaendert < b.geaendert ? 1 : a.geaendert > b.geaendert ? -1 : 0));
-    return { code: 200, j: { boxen } };
+  boxen(): Antwort { return boxenListe(this.zugang); }   // machine_boxes.ts
+  werkboxen(d: Record<string, unknown>, quelle: Quelle): Antwort {
+    return legeWerkBoxen(d, { zugang: this.zugang, kontext: () => this.kontext(), ki: (q) => this.ki(q), werkOrdner: this.o.werkOrdner }, quelle);
   }
 
-  // FACTORY BOXES (RAWLINE task 27b): one workbench module per factory preset of `typ`, sound and patterns together. Idempotent by slug: a module under
-  // the slug of a box is NEVER written again (the user may have changed it); a box that was removed is made again. Every box is built on a stand-in
-  // first, so a refusal leaves no folder behind. Answer {angelegt: [{slug, name}], vorhanden: [{slug, name}]}.
-  werkboxen(d: Record<string, unknown>, quelle: Quelle): Antwort {
-    nurFelder(d, ['typ']);
-    if (!(WERKBOX_TYPEN as readonly unknown[]).includes(d.typ)) ungueltig(`typ: one of ${WERKBOX_TYPEN.join(' ')} expected`);
-    const typ = d.typ as WerkboxTyp;
-    this.ki(quelle);
-    const kontext = this.kontext();
-    const da = new Set(this.zugang.projektListe().map((e) => e.slug));
-    const angelegt: { slug: string; name: string }[] = [], vorhanden: { slug: string; name: string }[] = [];
-    try {
-      for (const box of werkBoxen(typ, this.o.werkOrdner)) {
-        const slug = projektSlug(box.name);
-        if (da.has(slug)) { vorhanden.push({ slug, name: box.name }); continue; }
-        const attrappe = neuesProjekt(box.name);
-        attrappe.werkbank = { schema: 1 }; attrappe.loop = { an: true, von_beat: 0, bis_beat: 16 };
-        werkBoxProjekt(attrappe, typ, box, { ...kontext, quelle });
-        const neu = this.zugang.legeModul(box.name);
-        try { this.zugang.speichereProjekt(neu.slug, werkBoxProjekt(neu.projekt, typ, box, { ...kontext, quelle })); } catch (x) {
-          try { fs.rmSync(this.zugang.projektOrdner(neu.slug), { recursive: true, force: true }); } catch { /* the original failure is the one to report */ }
-          throw x;
-        }
-        da.add(neu.slug);
-        angelegt.push({ slug: neu.slug, name: box.name });
-      }
-    } catch (x) {
-      if (x instanceof BefehlFehler) throw new ProjFehler(409, x.grund, { detail: x.detail });
-      throw x;
-    }
-    return { code: 200, j: { angelegt, vorhanden } };
+  // --- drum sounds (machine_sound_route.ts) ----------------------------------------------------------------------------------------------------
+
+  private klangHost(): KlangHost {
+    const o = this.o;
+    return { ...this.notenHost(), maschineDa: (p, pl) => this.maschineDa(p, pl), brauchLive: () => this.brauchLive(), ordner: () => ({ sampler: o.samplerOrdner?.(),
+      loops: o.loopOrdner?.(), module: o.modulOrdner?.(), katalogPfad: o.katalogPfad, erlaubt: o.erlaubt, werk: o.werkKits, kits: o.kitOrdner?.() }) };
   }
+  klang(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> { return klangRoute(d, this.klangHost(), quelle); }
+  kit(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> { return kitRoute(d, this.klangHost(), quelle); }
+  klangLesen(url: URL): Antwort { return klangLesen(url, this.klangHost()); }
 
   // --- shared ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -981,11 +939,17 @@ export class MaschinenBereich {
       post('/maschine/schritt_tasten', (d) => this.stasten.schreiben(d)),
       post('/maschine/befehle', (d, q) => this.befehle(d, q)),
       post('/maschine/live', (d, q) => this.live(d, q)),
+      ...knopfRouten({ ...this.notenHost(), maschineDa: (p, pl) => this.maschineDa(p, pl), brauchLive: () => this.brauchLive(), werte: this.werte,
+        bereich: () => this.bereichJetzt(), zelle: (id) => this.spiegel.get(id)?.zelle ?? 0, presetOrdner: this.o.knopfPresets }, post, antworte),
       post('/maschine/kanal', (d, q) => this.kanal(d, q)),
       post('/maschine/text', (d, q) => this.text(d, q)),
       post('/maschine/modul', (d, q) => this.modul(d, q)),
       post('/maschine/ins_studio', (d, q) => this.insStudio(d, q)),
       post('/maschine/werkboxen', (d, q) => this.werkboxen(d, q)),
+      post('/maschine/klang', (d, q) => this.klang(d, q)),
+      post('/maschine/kit', (d, q) => this.kit(d, q)),
+      { methode: 'GET', pfad: '/maschine/klang', schutz: 'offen', handler: async (_q, r, url) => antworte(r, () => this.klangLesen(url)) },
+      { methode: 'GET', pfad: '/maschine/kits', schutz: 'offen', handler: async (_q, r) => antworte(r, () => kitsLesen(this.o.werkKits)) },
       { methode: 'GET', pfad: '/maschine/boxen', schutz: 'offen', handler: async (_q, r) => antworte(r, () => this.boxen()) },
       { methode: 'GET', pfad: '/maschine/verlauf', schutz: 'offen', handler: async (_q, r, url) => antworte(r, () => this.verlaufLesen(url)) },
       { methode: 'GET', pfad: '/maschine/text', schutz: 'offen', handler: async (_q, r, url) => antworte(r, () => this.textLesen(url)) },

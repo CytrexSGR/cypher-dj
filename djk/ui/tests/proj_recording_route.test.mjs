@@ -28,7 +28,7 @@ async function projektScharf(url, name) {
   return { id: p.spuren[0].id, nr: p.spuren[0].nr, bpm, rev: b.j.rev ?? (await ruf(url, 'GET', '/proj/aktuell')).j.projekt.rev };
 }
 
-test('Aufnahme: ein ganzer Take durch die Attrappe, WAV bitgleich zur Rohdatei, ein Clip, ein Undo-Schritt, Dateien bleiben', async (t) => {
+test('recording: a whole take through the stand-in: the WAV holds every recorded sample, one clip, one undo step, the WAV stays and the raw copy goes', async (t) => {
   const d = tmp(t);
   const arr = path.join(d, 'arr');
   const { url, log, o } = await stapel(t, { proj: { arbeitsordner: arr } });
@@ -45,12 +45,16 @@ test('Aufnahme: ein ganzer Take durch die Attrappe, WAV bitgleich zur Rohdatei, 
   assert.ok(take.frames > 0 && !take.fehler, JSON.stringify(take));
   assert.equal((await ruf(url, 'GET', '/proj/aufnahme')).j.lauf, null);
   const rohPfad = path.join(arr, `aufnahme-${nr}-${kennung}.f32`);
-  const roh = fs.readFileSync(rohPfad), wav = fs.readFileSync(take.datei);
-  assert.equal(wav.length, 58 + roh.length);
-  assert.deepEqual(wav.subarray(58), roh, 'die Daten der WAV sind die Rohdatei, Byte für Byte');
+  const wav = fs.readFileSync(take.datei);
+  assert.equal(wav.length, 58 + take.frames * 8);
   const begleit = JSON.parse(fs.readFileSync(rohPfad.replace(/\.f32$/, '.json'), 'utf8'));
-  assert.equal(roh.readFloatLE(0), Math.fround((begleit.start_sample % 1000) / 1000), 'das Prüfmuster der Attrappe beginnt am Einsatz-Sample');
-  assert.equal(roh.readFloatLE(4), -roh.readFloatLE(0));
+  // the stand-in records a pattern that counts with the sample clock, right = -left: every frame of the WAV is known
+  let falsch = 0;
+  for (let i = 0; i < take.frames; i++) {
+    const soll = Math.fround(((begleit.start_sample + i) % 1000) / 1000);
+    if (wav.readFloatLE(58 + i * 8) !== soll || wav.readFloatLE(62 + i * 8) + soll !== 0) falsch++;
+  }
+  assert.equal(falsch, 0, `${falsch} of ${take.frames} frames differ from what was recorded`);
   const p = (await ruf(url, 'GET', '/proj/aktuell')).j.projekt;
   assert.equal(p.spuren[0].clips.length, 1);
   const c = p.spuren[0].clips[0];
@@ -72,7 +76,8 @@ test('Aufnahme: ein ganzer Take durch die Attrappe, WAV bitgleich zur Rohdatei, 
   const u = await ruf(url, 'POST', '/proj/undo', { rev: p.rev });
   assert.equal(u.code, 200, JSON.stringify(u.j));
   assert.equal((await ruf(url, 'GET', '/proj/aktuell')).j.projekt.spuren[0].clips.length, 0, 'ein Undo nimmt den Clip');
-  assert.ok(fs.existsSync(take.datei) && fs.existsSync(rohPfad), 'die Dateien bleiben (Takes gehen nie verloren)');
+  assert.ok(fs.existsSync(take.datei), 'the take stays on disk after undo (a take is never lost)');
+  assert.equal(fs.existsSync(rohPfad), false, 'the raw copy went once the WAV was saved in the project');
 });
 
 test('Aufnahme mit Loop-Klammer: der Take endet am ersten Loop-Ende ohne Stopp, ein Clip von höchstens einer Klammerlänge (Review Teil B, MAJOR 1)', async (t) => {

@@ -33,7 +33,7 @@ def alles(*args, env=None, **kw):
 
 def test_paket_listing_names_the_suites_of_each_package():
     assert [alles("--paket", f"{n}/4", "--liste").stdout.split() for n in range(1, 6)] == [
-        ["ui-ruhig-1"], ["ui-ruhig-2"], ["ui-ruhig-3"], ["ui-ruhig-4"], ["core-ruhig", "generator-ruhig", "ui-ruhig-5"]]   # package 5 = the core package: it takes page files too
+        ["ui-ruhig-1"], ["ui-ruhig-2"], ["ui-ruhig-3"], ["ui-ruhig-4"], ["core-ruhig", "generator-ruhig"]]   # package 5 = the core package: at 4 page packages its own KERN_RUHIG_S (250 s) is longer than a page package, so it takes no page file (F4, 2026-12-20)
     assert [alles("--paket", f"{n}/2", "--liste").stdout.split() for n in range(1, 4)] == [["ui-ruhig-1"], ["ui-ruhig-2"], ["core-ruhig", "generator-ruhig", "ui-ruhig-3"]]
 
 
@@ -41,7 +41,7 @@ def test_the_package_count_is_one_variable_and_defaults_to_four():
     e = {**os.environ, "RUHIG_PAKETE": "2"}
     assert alles("--paket", "3", "--liste", env=e).stdout.split() == ["core-ruhig", "generator-ruhig", "ui-ruhig-3"]
     e.pop("RUHIG_PAKETE")
-    assert alles("--paket", "5", "--liste", env=e).stdout.split() == ["core-ruhig", "generator-ruhig", "ui-ruhig-5"]
+    assert alles("--paket", "5", "--liste", env=e).stdout.split() == ["core-ruhig", "generator-ruhig"]
     assert alles("--paket", "6", "--liste", env=e).returncode == 2
 
 
@@ -225,7 +225,7 @@ def test_ci_yml_runs_the_quiet_stage_as_its_own_step_after_the_pool():
         assert "ruhig_pakete.sh" in q and re.search(r"RUHIG_PAKETE:\s*2\b", q) and "always()" in q
         assert "Summary" in steps[i + 2].splitlines()[0]
     # the slow stage has no quiet stage and stays as it was
-    assert all("--ohne-ruhig" not in s for s in jobs["slow"] + jobs["nightly"])
+    assert all("--ohne-ruhig" not in s for s in jobs["slow"] + jobs["full-run"] if "--langsam" in s)
 
 
 def podman_args(tmp_path, **env):

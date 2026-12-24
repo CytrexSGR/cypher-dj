@@ -170,7 +170,7 @@ export class Modulexport {
     const meta = { quelle, label: `Module ${slot} ${herkunft.titel}`.slice(0, 80) };
     const wirkung = aendereStand(o.verlauf, o.projekt, neu, meta, this.zugang.haken());
     markiere();
-    await this.zugang.uebernimm(wirkung, meta);
+    const hinweis = (await this.zugang.uebernimm(wirkung, meta))?.[0]?.text as string | undefined;   // the GAIN of the place
     const jetzt = this.zugang.offen()!;
     const gruppeId = modulAmPlatz(jetzt.projekt, slot)!;
     const slotNeu = slot;
@@ -181,7 +181,7 @@ export class Modulexport {
       }
     }
     void this.trenne(slotNeu, gruppeId, quelle);                               // in the background: decoding, then the child process
-    return { code: 200, j: { slot: slotNeu, gruppe_id: gruppeId, laenge_beats: loop.beats, frames: loop.frames, rev: jetzt.projekt.rev, stand: this.stand()[slotNeu] } };
+    return { code: 200, j: { slot: slotNeu, gruppe_id: gruppeId, laenge_beats: loop.beats, frames: loop.frames, rev: jetzt.projekt.rev, stand: this.stand()[slotNeu], ...(hinweis ? { hinweis } : {}) } };
   }
 
   // POST /modul/loop {name, slot?}: a loop of the loop library becomes a module (DJ view places task 10, spec 7). Same rules as the deck export: the
@@ -354,11 +354,11 @@ export function liveBereich(ctx: BereichKontext, zugang: ProjZugang, stems: Stem
     json(r, x.code, x.j);
   };
   const routen = (): Route[] => [
-    { methode: 'POST', pfad: '/modul/export', schutz: 'fremdePost', nurAgent: 'Altpfad: the loop deck loads the same source through /loopdeck/laden (von_deck); kept for the agent', handler: async (q, r) => {
+    { methode: 'POST', pfad: '/modul/export', schutz: 'fremdePost', nurAgent: 'Altpfad: the loop player loads the same source through /loopdeck/laden (von_deck); kept for the agent', handler: async (q, r) => {
       const quelle = ctx.quelle();                                             // before the await (pattern recording.ts:279)
       await antworte(r, async () => m.exportiere(await leseKoerper(q), quelle));
     } },
-    { methode: 'POST', pfad: '/modul/loop', schutz: 'fremdePost', nurAgent: 'Altpfad: the loop deck loads the same source through /loopdeck/laden (von_deck); kept for the agent', handler: async (q, r) => {
+    { methode: 'POST', pfad: '/modul/loop', schutz: 'fremdePost', nurAgent: 'Altpfad: the loop player loads the same source through /loopdeck/laden (von_deck); kept for the agent', handler: async (q, r) => {
       const quelle = ctx.quelle();
       await antworte(r, async () => m.ladeLoop(await leseKoerper(q), quelle));
     } },

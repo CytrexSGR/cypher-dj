@@ -18,6 +18,16 @@ export function zelleNachVerlauf(ziel, jetzt, neueZelle) {
   return z;
 }
 
+// The notes of a cell as comparable words (the ids are the server's, the order does not count).
+const notenWorte = (z) => (z?.noten ?? []).map((n) => `${Math.round(n.beat * 1e4)}/${n.ton}/${Math.round(n.laenge * 1e4)}/${n.vel}`);
+/** True when the cell holds a note that neither the edit of entry `e` wrote nor the cell before it had: someone else (a recording, an agent) wrote since, and
+ *  writing the old cell would delete that (audit G2). Unknown (false) for an edit the server made. */
+function fremdBeschrieben(jetzt, e) {
+  if (!e.nachher) return false;
+  const bekannt = new Set([...notenWorte(e.zelle), ...notenWorte(e.nachher)]);
+  return notenWorte(jetzt).some((w) => !bekannt.has(w));
+}
+
 /**
  * `einzeln`: only the cell chosen last (`waehle`) keeps its history, every other is dropped (RAWLINE: its history ends with a pattern change).
  * Without it each cell keeps its own (TAKT-16: the overview edits other tracks than the selected one).
@@ -33,10 +43,22 @@ export function neuerMusterVerlauf({ max = VERLAUF_MAX, einzeln = false } = {}) 
     if (karte.size > KARTE_MAX) karte.delete(karte.keys().next().value);
     return s;
   }
+  // one step from `von` to `nach` (UNDO: rueck -> vor, REDO: vor -> rueck); a cell written by someone else since ends the history of the cell
+  function schritt(k, jetzt, neueZelle, von, nach) {
+    const s = karte.get(k);
+    if (!s?.[von].length) return null;
+    const e = s[von].pop();
+    if (fremdBeschrieben(jetzt, e)) { s.rueck.length = 0; s.vor.length = 0; melde(); return null; }
+    const z = zelleNachVerlauf(e.zelle, jetzt, neueZelle);
+    s[nach].push({ zelle: jetzt ?? null, nachher: z });
+    melde();
+    return z;
+  }
   return {
-    /** The cell as it is BEFORE an edit. Returns the entry (give it to `verwirf` when the write is refused). */
-    merke(k, zelle) {
-      const s = stapel(k), e = { zelle: zelle ?? null };
+    /** The cell as it is BEFORE an edit, and `nachher` as the edit writes it (absent for an edit of the server). Returns the entry (give it to `verwirf` when
+     *  the write is refused). */
+    merke(k, zelle, nachher) {
+      const s = stapel(k), e = { zelle: zelle ?? null, nachher };
       s.rueck.push(e); s.vor.length = 0;
       if (s.rueck.length > max) s.rueck.shift();
       melde();
@@ -48,23 +70,9 @@ export function neuerMusterVerlauf({ max = VERLAUF_MAX, einzeln = false } = {}) 
       if (i >= 0) { s.rueck.splice(i, 1); melde(); }
     },
     /** UNDO: the cell to write (the pattern before the last edit, the knobs of `jetzt`), or null when there is nothing to take back. */
-    zurueck(k, jetzt, neueZelle) {
-      const s = karte.get(k);
-      if (!s?.rueck.length) return null;
-      const e = s.rueck.pop();
-      s.vor.push({ zelle: jetzt ?? null });
-      melde();
-      return zelleNachVerlauf(e.zelle, jetzt, neueZelle);
-    },
+    zurueck(k, jetzt, neueZelle) { return schritt(k, jetzt, neueZelle, 'rueck', 'vor'); },
     /** REDO: the cell to write, or null. */
-    vor(k, jetzt, neueZelle) {
-      const s = karte.get(k);
-      if (!s?.vor.length) return null;
-      const e = s.vor.pop();
-      s.rueck.push({ zelle: jetzt ?? null });
-      melde();
-      return zelleNachVerlauf(e.zelle, jetzt, neueZelle);
-    },
+    vor(k, jetzt, neueZelle) { return schritt(k, jetzt, neueZelle, 'vor', 'rueck'); },
     kannZurueck: (k) => (karte.get(k)?.rueck.length ?? 0) > 0,
     kannVor: (k) => (karte.get(k)?.vor.length ?? 0) > 0,
     /** Forgets the history of one cell. */
@@ -84,7 +92,7 @@ export function bindeVerlauf(verlauf, o) {
   return {
     /** A hand edit: keeps the cell as it is, then writes `neu` (a refused write takes the step back out). */
     schreibe(neu) {
-      const k = o.schluessel(), e = verlauf.merke(k, o.zelle() ?? null), r = o.schreibe(neu);
+      const k = o.schluessel(), e = verlauf.merke(k, o.zelle() ?? null, neu), r = o.schreibe(neu);
       const zurueck = () => { verlauf.verwirf(k, e); o.neuZeichnen?.(); };   // refused: no step, the buttons follow
       if (typeof r?.then === 'function') r.then((a) => { if (a && !a.ok) zurueck(); }, zurueck);
       return r;

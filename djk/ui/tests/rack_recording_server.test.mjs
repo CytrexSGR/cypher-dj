@@ -39,3 +39,35 @@ test('pad hits of /e/pad (spur 129) become the rack-take block of stream 1 throu
   assert.deepEqual(schritte(36), [0, 4]);
   assert.deepEqual(schritte(38), [8]);
 });
+
+test('S2: REC takes a click of the player (POST /rack/anspielen) and never a call of Cypher', T, async (t) => {
+  const { o, url, post, muster } = await echterServer(t, 'ra2', 13);
+  schreibeKit(path.join(o.opt.kits, 'techno'), { noten: [36, 38], frames: 480 });
+  fs.writeFileSync(path.join(muster, 'kit_ziel'), 'kit:techno\n');
+  const offen = async () => (await (await fetch(`${url}/rack/aufnahme?strom=1`)).json()).offen;
+  innen(o).vomKern('/uhr', { beat: 0, bpm: 120 });
+  assert.equal((await post('/rack/aufnahme', { aktion: 'start', takte: 4 })).code, 200);
+  assert.equal((await post('/rack/anspielen', { note: 36 }, { 'x-djk-quelle': 'cypher' })).code, 200);
+  assert.equal(await offen(), 0, 'what Cypher plays is not recorded');
+  assert.equal((await post('/rack/anspielen', { note: 38, vel: 64.4 })).code, 200);
+  assert.equal(await offen(), 1, 'the click of the player is one hit of the take');
+});
+
+test('S1: a pad hit of the core reaches the page at once, as `rack_pad` on /strom', T, async (t) => {
+  const { o, url } = await echterServer(t, 'ra3', 14);
+  const abbruch = new AbortController();
+  t.after(() => abbruch.abort());
+  const r = await fetch(`${url}/strom`, { signal: abbruch.signal });
+  const leser = r.body.getReader(), dekoder = new TextDecoder();
+  let text = '';
+  const i = innen(o);
+  await leser.read();   // the start frame: the stream is registered
+  i.vomKern('/e/pad', { quelle: 4, kanal: 10, ton: 44, vel: 101, spur: 129, ton_ziel: 38, sample: 0n, beat: 1.5 });
+  i.vomKern('/e/pad', { quelle: 4, kanal: 10, ton: 44, vel: 0, spur: 129, ton_ziel: 38, sample: 0n, beat: 1.7 });   // note off: not a hit
+  i.vomKern('/e/pad', { quelle: 4, kanal: 10, ton: 44, vel: 90, spur: 3, ton_ziel: 38, sample: 0n, beat: 1.8 });   // a project track: not a rack pad
+  const frist = setTimeout(() => abbruch.abort(), 4000);
+  while (!text.includes('rack_pad')) text += dekoder.decode((await leser.read()).value);
+  clearTimeout(frist);
+  const zeilen = text.split('\n\n').filter((z) => z.includes('"rack_pad"')).map((z) => JSON.parse(z.slice(z.indexOf('data: ') + 6)));
+  assert.deepEqual(zeilen, [{ a: 'rack_pad', f: { strom: 1, note: 38, vel: 101 } }]);
+});

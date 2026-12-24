@@ -34,6 +34,7 @@
 #include "arr_run.h"
 #include "cypherdj/arr_export_run.h"
 #include "cypherdj/clock.h"
+#include "cypherdj/state.h"
 
 bool g_waechter = false;
 
@@ -441,6 +442,28 @@ int main() {
     PRUEF(std::fabs(bpm_vor - 140.0) < 1e-6);
     PRUEF(std::fabs(bpm_nach - 128.0) < 1e-6);
     PRUEF(plan.projekt_abgelehnt() == 0);
+  }
+  {  // (l) kern restart while a playback with a map plays: the arrangement stands afterwards, so the ramps armed ahead of it must not play
+    Aufbau a("test_kern_arr_tempo_karte_l", "{\"basis_bpm\":128,\"punkte\":[[32,140,1],[64,100,1]]}");
+    double urs = 0.0;
+    PRUEF(a.starte(2, &urs));
+    a.bis(std::llround(a.karte().sample_at(urs + 8.0)));
+    PRUEF(a.karte().bpm_at(a.karte().sample_at(urs + 40.0)) == 140.0);   // positive control: armed ahead
+    auto f = std::make_unique<cdj_z_echtzeit>();
+    std::memset(f.get(), 0, sizeof *f);
+    a.x->kern->abbild(*f);
+    f->anker_sample = a.x->kern->sample() - N;
+    f->quantum = N;
+    arr35::Lauf b(a.ab.pfad, "test_kern_arr_tempo_karte_l2");
+    PRUEF(b.kern->wiederherstellen(*f));
+    b.kern->fortsetzen(a.x->kern->sample() + 8 * N);
+    double weitest = 0.0;
+    while (b.kern->karte().beat_at(static_cast<double>(b.kern->sample())) < urs + 80.0) {
+      b.zyklen(b.kern->sample() + N);
+      weitest = std::max(weitest, std::fabs(b.kern->karte().bpm_at(static_cast<double>(b.kern->sample())) - 128.0));
+    }
+    std::printf("l: after the restart the tempo leaves 128 BPM by at most %.6f up to beat 80\n", weitest);
+    PRUEF(weitest < 1e-9);
   }
   PRUEF_ENDE();
 }

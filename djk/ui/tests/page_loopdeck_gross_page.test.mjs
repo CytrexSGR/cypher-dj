@@ -53,24 +53,24 @@ test('the scene sequencer, the Strudel editors and the record head stay home: no
 const tick = () => new Promise((r) => setTimeout(r, 5));
 const lauf0 = () => ({ zelle: null, verwaist: false, ab_beat: 0, versatz_beats: 0, wartend: null, zuletzt: null });
 const zelle = (n) => ({ id: `z${n}`, name: `cell ${n}`, farbe: n, art: 'loop', sha256: `sha${n}`, beats: 8, frames: 1000 });
-const spalteV = (id, deck, spur, extra = {}) => ({ spur_id: id, kurz: `C${spur}`, name: `Loop ${deck}.${spur}`, art: 'audio', deck, spur,
+const spalteV = (id, track, extra = {}) => ({ spur_id: id, kurz: `L${track}`, name: `Loop ${track}`, art: 'audio', track, nr: track + 20,
   zellen: [zelle(1), zelle(2), zelle(3), null, null, null, null, null], lauf: lauf0(), ...extra });
-const vier = (deck, pre) => [1, 2, 3, 4].map((n) => spalteV(`${pre}${n}`, deck, n));
+const acht = () => ['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4'].map((id, i) => spalteV(id, i + 1));   // tracks 1 to 8
 const standV = (extra = {}) => ({ raster: '1', szenen: Array.from({ length: 8 }, () => ({})), beat: 17.5, bpm: 128,
-  container: [{ buchstabe: 'A', typ: 'loops', name: 'Loop deck 1', spalten: vier(1, 'a') }, { buchstabe: 'B', typ: 'loops', name: 'Loop deck 2', spalten: vier(2, 'b') }], geparkt: [], ...extra });
-const platzStand = () => ({ decks: { 1: { gruppe_id: 'g1', platz: 1, raster: '1', spuren: [] }, 2: { gruppe_id: 'g2', platz: 2, raster: '1', spuren: [] } }, beat: 17.5, bpm: 128 });
+  container: [{ buchstabe: 'L', typ: 'loops', name: 'Loop player', spalten: acht() }], ...extra });
+const platzStand = () => ({ player: { group_id: 'g1', place: 9, raster: '1', tracks: [] }, beat: 17.5, bpm: 128 });
 const setzeStand = (st, code = 200) => { attrappe.antworten['GET /session/stand'] = () => ({ code, j: st }); };
 const stands = () => attrappe.anrufe.filter((c) => c.url === '/session/stand').length;
 const posts = (url) => attrappe.anrufe.filter((c) => c.url === url && c.methode === 'POST');
 const text = (e) => e.textContent;
 const ruhe = async () => { for (let i = 0; i < 20; i++) await new Promise((ok) => setImmediate(ok)); };
-const oeffneSession = async (st = standV(), nr = 1) => {
+const oeffneSession = async (st = standV()) => {
   for (const z of attrappe.body.querySelectorAll('.ldg-zu')) z.click();
   setzeStand(st);
   attrappe.antworten['GET /loopdeck/stand'] = () => ({ j: platzStand() });
-  platz.zuruecksetzen(); platz.zeigeLoopdecks();
+  platz.zuruecksetzen(); platz.zeigeLoopPlayer();
   await ruhe();
-  attrappe.body.querySelector(`.loopdeck[data-deck="${nr}"] .ld-gross`).click();
+  attrappe.body.querySelector('.loopdeck[data-player] .ld-gross').click();
   await ruhe(); await tick();
 };
 const session = () => attrappe.body.querySelector('.ldg-panel');
@@ -107,25 +107,25 @@ test('V4 every column carries a lane strip: meter, long fader, knobs HI MID LOW 
 });
 
 test('V4 each control sends its field and nothing else', async () => {
-  await oeffneSession(undefined, 2); await ruhe();
-  const z = zug('b2');   // deck 2, track 2
+  await oeffneSession(); await ruhe();
+  const z = zug('b2');   // track 6
   const sende = async (f) => { const vor = spurPosts().length; f(); await ruhe(); assert.equal(spurPosts().length, vor + 1, 'exactly one request'); return spurPosts().at(-1).koerper; };
   const fader = z.querySelector('input.zug-fader');
-  fader.value = '-12'; assert.deepEqual(await sende(() => fader.dispatch('input')), { deck: 2, spur: 2, fader_db: -12 });
+  fader.value = '-12'; assert.deepEqual(await sende(() => fader.dispatch('input')), { track: 6, fader_db: -12 });
   const [hi, mid, low, flt, hall, dly] = z.querySelectorAll('.zug-knopf');
   let k = await sende(() => { flt.dispatch('pointerdown', { clientY: 100, pointerId: 1 }); flt.dispatch('pointermove', { clientY: 70 }); flt.dispatch('pointerup'); });
-  assert.deepEqual(Object.keys(k), ['deck', 'spur', 'filter']); assert.ok(k.filter > 0 && k.filter <= 1);
-  assert.deepEqual(await sende(() => hall.dispatch('dblclick')), { deck: 2, spur: 2, send: { hall: -200 } });
+  assert.deepEqual(Object.keys(k), ['track', 'filter']); assert.ok(k.filter > 0 && k.filter <= 1);
+  assert.deepEqual(await sende(() => hall.dispatch('dblclick')), { track: 6, send: { hall: -200 } });
   k = await sende(() => dly.dispatch('keydown', { key: 'ArrowUp' }));
   assert.deepEqual(Object.keys(k.send), ['delay']); assert.ok(k.send.delay > -200 && k.send.delay <= 0);
   k = await sende(() => mid.dispatch('keydown', { key: 'ArrowUp' }));
-  assert.deepEqual(Object.keys(k), ['deck', 'spur', 'eq']); assert.deepEqual(Object.keys(k.eq), ['mitte']); assert.ok(k.eq.mitte > 0 && k.eq.mitte <= 6);
-  assert.deepEqual(await sende(() => low.dispatch('dblclick')), { deck: 2, spur: 2, eq: { tief: 0 } });
+  assert.deepEqual(Object.keys(k), ['track', 'eq']); assert.deepEqual(Object.keys(k.eq), ['mitte']); assert.ok(k.eq.mitte > 0 && k.eq.mitte <= 6);
+  assert.deepEqual(await sende(() => low.dispatch('dblclick')), { track: 6, eq: { tief: 0 } });
   k = await sende(() => hi.dispatch('keydown', { key: 'ArrowDown' }));
   assert.deepEqual(Object.keys(k.eq), ['hoch']); assert.ok(k.eq.hoch < 0);
-  assert.deepEqual(await sende(() => z.querySelector('.zug-fx[data-einheit="3"]').click()), { deck: 2, spur: 2, fx: { 3: true } });
+  assert.deepEqual(await sende(() => z.querySelector('.zug-fx[data-einheit="3"]').click()), { track: 6, fx: { 3: true } });
   assert.ok(z.querySelector('.zug-fx[data-einheit="3"]').classList.contains('an'));
-  assert.deepEqual(await sende(() => z.querySelector('.zug-m').click()), { deck: 2, spur: 2, mute: true });
+  assert.deepEqual(await sende(() => z.querySelector('.zug-m').click()), { track: 6, mute: true });
   assert.ok(z.querySelector('.zug-m').classList.contains('an'));
 });
 
@@ -202,7 +202,7 @@ test('V4 a refused solo rolls the button back', async () => {
 });
 
 test('V4 thirty fader inputs make at most two requests (one in flight, the latest value wins) and the last value arrives last', async () => {
-  await oeffneSession(undefined, 2); await ruhe();
+  await oeffneSession(); await ruhe();
   const z = zug('b3'), fader = z.querySelector('input.zug-fader');
   const vor = spurPosts().length;
   for (let i = 1; i <= 30; i++) { fader.value = String(-i); fader.dispatch('input'); }
@@ -257,7 +257,7 @@ test('V4 values come from the stand; a knob in the hand or just turned does not 
   assert.equal(flt.getAttribute('aria-valuenow'), '-0.50');
 });
 
-test('V4 the strip is 150 px high in the full variant and the compact variant (loop deck place) keeps its own row', () => {
+test('V4 the strip is 150 px high in the full variant and the compact variant (player view) keeps its own row', () => {
   const a = lies('loopdeck/gross.css');
   assert.match(a, /\.spalte\[data-variante="voll"\] \.zug \{[^}]*height: 150px/);
   assert.doesNotMatch(lies('loopdeck/loopdeck.css'), /height: 150px/);
@@ -276,10 +276,10 @@ test('V4 a band whose kill is on shows its knob fully left; turning it sends eq 
   mid.dispatch('keydown', { key: 'ArrowUp' }); await ruhe();
   assert.equal(spurPosts().length, vor + 1);
   const k = spurPosts().at(-1).koerper;
-  assert.deepEqual(Object.keys(k), ['deck', 'spur', 'eq', 'kill']); assert.deepEqual(k.kill, { mitte: false }); assert.ok(k.eq.mitte > -200);
+  assert.deepEqual(Object.keys(k), ['track', 'eq', 'kill']); assert.deepEqual(k.kill, { mitte: false }); assert.ok(k.eq.mitte > -200);
   // the accepted state now has the kill off: the next turn sends only eq
   mid.dispatch('keydown', { key: 'ArrowUp' }); await ruhe();
-  assert.deepEqual(Object.keys(spurPosts().at(-1).koerper), ['deck', 'spur', 'eq']);
+  assert.deepEqual(Object.keys(spurPosts().at(-1).koerper), ['track', 'eq']);
   // refused: back to fully left (kill on again)
   const st2 = standV(); Object.assign(st2.container[0].spalten[0], { eq: { tief: 0, mitte: 2, hoch: 0 }, kill: { tief: true, mitte: false, hoch: false } });
   setzeStand(st2); await stoss();
@@ -314,7 +314,7 @@ test('V4 keys 1 2 3 follow the stand (absent fx = all dark), a click toggles one
   const st = standV(); st.container[0].spalten[0].fx = { 1: true, 2: false, 3: true }; setzeStand(st); await stoss();
   assert.deepEqual(an(), [true, false, true]);
   z.querySelector('.zug-fx[data-einheit="2"]').click(); await ruhe();
-  assert.deepEqual(spurPosts().at(-1).koerper, { deck: 1, spur: 1, fx: { 2: true } });
+  assert.deepEqual(spurPosts().at(-1).koerper, { track: 1, fx: { 2: true } });
   assert.deepEqual(an(), [true, true, true]);
   attrappe.antworten['POST /loopdeck/spur'] = { code: 400, j: { ok: false, grund: 'form', text: 'no way' } };
   try {
@@ -336,8 +336,8 @@ test('V8 the DEVICES tab holds the dock: one TRACKS card per column of the grid,
   try {
     const d = devPane();
     const karten = d.querySelectorAll('[data-w="karte-spur"]');
-    assert.deepEqual(karten.map((k) => k.getAttribute('data-spur-id')), ['a1', 'a2', 'a3', 'a4']);
-    assert.deepEqual(karten.slice(0, 4).map((k) => k.querySelector('.w-buchstabe').textContent), ['C1', 'C2', 'C3', 'C4']);
+    assert.deepEqual(karten.map((k) => k.getAttribute('data-spur-id')), ['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4']);
+    assert.deepEqual(karten.slice(0, 4).map((k) => k.querySelector('.w-buchstabe').textContent), ['L1', 'L2', 'L3', 'L4']);
     assert.deepEqual(d.querySelectorAll('.w-dock-etikett').map((e) => e.textContent), ['TRACKS', 'EFFECTS']);
     assert.ok(d.querySelector('[data-w="dock-fx"] [data-w="karte-master"]'), 'the MASTER card ends the EFFECTS row');
   } finally { m.live.projekt = null; }
@@ -401,42 +401,43 @@ const TQ = 'application/x-djk-loopquelle', TZ = 'application/x-djk-loopzelle';
 const zellEl = (id, n) => spalteHost(id).querySelector(`.zelle[data-zelle="${n}"]`);
 const ablegenV = async (ziel, daten) => { ziel.dispatch('drop', { dataTransfer: transferV(daten) }); await ruhe(); };
 
-test('V10 a library loop dropped on cell 5 of L2.3 posts /loopdeck/laden with deck, track, cell and the source, then reads the stand', async () => {
-  await oeffneSession(undefined, 2);
-  attrappe.antworten['POST /loopdeck/laden'] = { j: { ok: true, spur: 3, zelle: 5 } };
+test('V10 a library loop dropped on cell 5 of track 7 posts /loopdeck/laden with track, cell and the source, then reads the stand', async () => {
+  await oeffneSession();
+  attrappe.antworten['POST /loopdeck/laden'] = { j: { ok: true, track: 7, zelle: 5 } };
   const s0 = stands(), p0 = posts('/loopdeck/laden').length;
   await ablegenV(zellEl('b3', 5), { [TQ]: JSON.stringify({ loop: 'kick-1' }) });
   const neu = posts('/loopdeck/laden').slice(p0);
   assert.equal(neu.length, 1);
-  assert.deepEqual(neu[0].koerper, { deck: 2, spur: 3, zelle: 5, quelle: { loop: 'kick-1' } });
+  assert.deepEqual(neu[0].koerper, { track: 7, zelle: 5, quelle: { loop: 'kick-1' } });
   assert.ok(stands() > s0, 'the stand is read again');
 });
 
 test('V10 a cell dropped on a cell posts /loopdeck/bewegen; the same cell does nothing', async () => {
-  await oeffneSession(undefined, 2);
+  await oeffneSession();
   attrappe.antworten['POST /loopdeck/bewegen'] = { j: { ok: true } };
   const p0 = posts('/loopdeck/bewegen').length;
-  await ablegenV(zellEl('b4', 6), { [TZ]: JSON.stringify({ deck: 1, spur: 2, zelle: 1 }) });
-  assert.deepEqual(posts('/loopdeck/bewegen').slice(p0).map((c) => c.koerper), [{ von: { deck: 1, spur: 2, zelle: 1 }, nach: { deck: 2, spur: 4, zelle: 6 } }]);
-  await ablegenV(zellEl('b2', 1), { [TZ]: JSON.stringify({ deck: 2, spur: 2, zelle: 1 }) });
+  await ablegenV(zellEl('b4', 6), { [TZ]: JSON.stringify({ track: 2, zelle: 1 }) });
+  assert.deepEqual(posts('/loopdeck/bewegen').slice(p0).map((c) => c.koerper), [{ von: { track: 2, zelle: 1 }, nach: { track: 8, zelle: 6 } }]);
+  await ablegenV(zellEl('b2', 1), { [TZ]: JSON.stringify({ track: 6, zelle: 1 }) });
   assert.equal(posts('/loopdeck/bewegen').length, p0 + 1, 'the same cell posts nothing');
 });
 
-test('V10 a filled cell is a drag source with deck, track and cell; an empty cell is not', async () => {
+test('V10 a filled cell is a drag source with track and cell; an empty cell is not', async () => {
   await oeffneSession();
   assert.equal(zellEl('a2', 1).getAttribute('draggable'), 'true');
   assert.equal(zellEl('a2', 7).getAttribute('draggable'), 'false');
   const t = transferV();
   zellEl('a2', 1).dispatch('dragstart', { dataTransfer: t });
-  assert.deepEqual(JSON.parse(t.getData(TZ)), { deck: 1, spur: 2, zelle: 1 });
+  assert.deepEqual(JSON.parse(t.getData(TZ)), { track: 2, zelle: 1 });
 });
 
-test('V10 the library buttons keep the route /loopdeck/laden (→ L1 / → L2 of the module library and the → LOOP buttons of the browser table)', () => {
+test('V10 the library buttons keep the route /loopdeck/laden (→ LOOP of the module library and LOAD of the browser table)', () => {
   const rd = (f) => fs.readFileSync(path.join(PUBLIC, f), 'utf8');
-  assert.match(rd('module_library.js'), /data-modul-laden="\$\{n\}"[^]*→ L\$\{n\}/);
-  assert.match(rd('browse_table.js'), /import \{ ladeInDeck \} from '\.\/loopdeck\/ansicht\.js'/);
-  assert.match(rd('browse_table.js'), /→ LOOP \$\{n\}/);
-  assert.match(rd('loopdeck/view.js'), /export async function ladeInDeck[^]*?senden\('\/loopdeck\/laden'/);
+  assert.match(rd('module_library.js'), /data-modul-laden="1"[^]*→ LOOP/);
+  assert.match(rd('browse_table.js'), /baueZielKnoepfe/);
+  assert.match(rd('loopdeck/target_knoepfe.js'), /ladeInPlayer\(q, ziel, z\.art\)/);
+  assert.match(rd('loopdeck/target_knoepfe.js'), /'LOAD'/);
+  assert.match(rd('loopdeck/view.js'), /export async function ladeInPlayer[^]*?senden\('\/loopdeck\/laden'/);
   assert.doesNotMatch(rd('browse_table.js') + rd('module_library.js'), /session\/ansicht/);
 });
 

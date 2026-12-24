@@ -77,11 +77,15 @@ def main(argv=None):
     g.add_argument("--material")
     g.add_argument("--alle", action="store_true")
     ap.add_argument("--bestand")
+    ap.add_argument("--quelle", help="the audio file, with --material: an analysis-only material folder holds no copy of it")
     ap.add_argument("--wurzel")
     ap.add_argument("--neu", action="store_true")
     ap.add_argument("--trocken", action="store_true")
     ap.add_argument("--max", type=int)
     a = ap.parse_args(argv)
+    if a.quelle and not a.material:
+        print("--quelle names the audio of one material: it needs --material", file=sys.stderr)
+        return 2
     bestand = Path(a.bestand).expanduser() if a.bestand else standard_bestand()
     wurzel = Path(a.wurzel).expanduser() if a.wurzel else ablage.ordner()
     if _innen(wurzel, bestand):
@@ -100,7 +104,7 @@ def main(argv=None):
         mid = mo.name
         try:
             material = json.loads((mo / "material.json").read_text(encoding="utf-8"))
-            audio = _audio(mo, material)
+            audio = Path(a.quelle) if a.quelle and Path(a.quelle).is_file() else _audio(mo, material)
             if audio is None:
                 n["ohne_audio"] += 1
                 if not a.trocken:

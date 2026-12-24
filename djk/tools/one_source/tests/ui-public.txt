@@ -1,0 +1,1 @@
+# one-source fence, test set of area ui-public: no new hit (recorded by one_source_check.py --record-tests)

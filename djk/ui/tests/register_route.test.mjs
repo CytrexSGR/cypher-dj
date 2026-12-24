@@ -1,5 +1,7 @@
 // Controller register: GET /register on the real Router with a temp controller folder (never ~/.config). Broken and foreign files must be listed
 // with an error, never a 500.
+import { pultContainerPlayer } from '../../contract/pult.ts';
+import { pultPlaceIds } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -32,6 +34,9 @@ async function stapel(t, opt = {}) {
   return { url: `http://127.0.0.1:${server.address().port}`, ordner };
 }
 const hole = async (url, p) => { const r = await fetch(url + p); return { code: r.status, j: await r.json() }; };
+
+// a module sits on a place with a player only
+const MODUL_PLAETZE = pultPlaceIds.filter((_, i) => pultContainerPlayer[i] !== null);
 
 test('register: roles, order, edges, LEDs and the broken fixtures of the folder', async (t) => {
   const { url, ordner } = await stapel(t);
@@ -164,22 +169,23 @@ test('register/ziele prefix: switches and deck actions come with their art, the 
   const alle = (await hole(url, '/register/ziele?prefix=')).j;
   assert.equal(alle.ziele.filter((z) => z.art === 'aktion').length, 78);
   assert.equal(alle.ziele.filter((z) => z.art === 'aktion').map((z) => z.pfad).slice(0, 3).join(), 'deck/1/play,deck/1/cue,deck/1/hotcue/1');
-  assert.equal(alle.gesamt, REGLER.size + 72 + 8 + 6 + VERHALTEN_PFADE.length, 'every control of the table plus the 18 deck actions of four decks plus the 8 blend targets plus the 6 live recorder actions plus the behaviour targets');
+  assert.equal(alle.gesamt, REGLER.size + 72 + 2 * MODUL_PLAETZE.length + 6 + VERHALTEN_PFADE.length, 'every control of the table plus the 18 deck actions of four decks plus the two blend targets per place plus the 6 live recorder actions plus the behaviour targets');
   assert.deepEqual((await hole(url, '/register/ziele?prefix=master')).j.ziele.filter((z) => z.art === 'schalter').map((z) => z.pfad), ['master/pfl']);
   assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2/pfl')).j.ziele.map((z) => [z.pfad, z.art]), [['deck/2/pfl', 'schalter']], 'a single switch is its own prefix');
   assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2&q=cue')).j.ziele.map((z) => z.pfad), ['deck/2/cue', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `deck/2/hotcue/${n}`)], 'q still filters inside a prefix');
 });
 
-test('register/ziele prefix=modul lists the eight blend targets of Drums and Bass for places A..D, found by q too', async (t) => {
+test('register/ziele prefix=modul lists the blend targets of Drums and Bass for every place that holds a module, found by q too', async (t) => {
   const { url } = await stapel(t);
   const roh = (await hole(url, '/register/ziele?prefix=modul')).j;
-  assert.equal(roh.gesamt, 8 + VERHALTEN_PFADE.length, 'the blend targets plus the behaviour layer under modul/strudel (verhalten_learn.test.mjs)');
+  assert.equal(roh.gesamt, 2 * MODUL_PLAETZE.length + VERHALTEN_PFADE.length, 'the blend targets plus the behaviour layer under modul/strudel (verhalten_learn.test.mjs)');
   const z = { ziele: roh.ziele.filter((x) => x.einheit === 'blend') };
-  assert.deepEqual(z.ziele.map((x) => x.pfad), ['A', 'B', 'C', 'D'].flatMap((p) => ['drums', 'bass'].map((s) => `modul/${p}/blend/${s}`)));
+  assert.deepEqual(z.ziele.map((x) => x.pfad), MODUL_PLAETZE.flatMap((p) => ['drums', 'bass'].map((s) => `modul/${p}/blend/${s}`)));
   assert.deepEqual(z.ziele[0], { pfad: 'modul/A/blend/drums', einheit: 'blend', min: 0, max: 1, art: 'regler', name: 'Blend Drums, module A' });
   assert.equal(z.ziele[7].name, 'Blend Bass, module D');
+  assert.equal(z.ziele.at(-1).name, `Blend Bass, module ${MODUL_PLAETZE.at(-1)}`);
   const q = (await hole(url, '/register/ziele?q=blend')).j.ziele.filter((x) => x.pfad.startsWith('modul/'));
-  assert.equal(q.length, 8, 'the continuous list without a prefix carries them');
+  assert.equal(q.length, 2 * MODUL_PLAETZE.length, 'the continuous list without a prefix carries them');
   assert.equal((await hole(url, '/register/ziele?prefix=modul/B')).j.ziele.length, 2);
 });
 

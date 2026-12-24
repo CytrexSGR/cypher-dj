@@ -1,7 +1,8 @@
 // Controller focus: which synth is in front, told to the page server (POST /controller/fokus) so a controller place that follows can load its assignments.
-// This module owns the sending and nothing else: no DOM, no imports. Every selection source (INSTRUMENTS and the device page, the workbench, PRODUCTION, a SEQ
+// This module owns the sending and nothing else: no DOM, one import (the generated leaf pult.js). Every selection source (INSTRUMENTS and the device page, the workbench, PRODUCTION, a SEQ
 // deck) calls fokus.melde(selection, sourceId); app.js connects the real send function. The server derives graph and base itself and answers with the reason
 // when the selection has none, so a source that cannot tell whether its selection is a synth sends it anyway.
+import { PULT_ALIAS_STROEME, pultStreamKind, pultContainerPfad } from './pult.js';
 
 const KANAL = /^[a-z]+\/\d+$/;   // a live channel path: erz/5, pad/1 (a project track id is s3 and the like)
 
@@ -34,12 +35,13 @@ export function waehleQuelle(quellen, zuletzt) {
 }
 
 /** Whether a live channel carries a synth that a controller can follow: the instrument streams erz/2, 3, 5, 6, 7, 9, 10 (erz/1 is the sample kit, erz/4 the production, erz/8 unused),
- *  and a deck/N or pad/N strip while a graph is loaded on it (`geladen` = channel -> graph name, as the page holds it). The stream numbers are bound to contract/streams.ts by the test. */
-export const SYNTH_STROEME = [2, 3, 5, 6, 7, 9, 10];
+ *  and a strip of the console (every place, the loop player) while a graph is loaded on it (`geladen` = channel -> graph name, as the page holds it). The stream numbers are bound to contract/streams.ts by the test. */
+export const SYNTH_STROEME = PULT_ALIAS_STROEME.filter((n) => ['instrument', 'bk'].includes(pultStreamKind[n]));
 export function istSynthKanal(kanal, geladen = {}) {
-  const m = /^(erz|deck|pad)\/(\d+)$/.exec(typeof kanal === 'string' ? kanal.trim() : '');
-  if (!m) return false;
-  return m[1] === 'erz' ? SYNTH_STROEME.includes(Number(m[2])) : !!geladen?.[kanal.trim()];
+  const k = typeof kanal === 'string' ? kanal.trim() : '';
+  const strom = /^erz\/(\d+)$/.exec(k);
+  if (strom) return SYNTH_STROEME.includes(Number(strom[1]));
+  return pultContainerPfad.includes(k) && !!geladen?.[k];
 }
 
 /** The source 'strudel': the voice of the SOUND column touched last, as long as its element is shown (offsetParent !== null: a hidden place shows nothing).

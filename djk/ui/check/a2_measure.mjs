@@ -3,10 +3,10 @@
 // (solo, isolation), the pan law, the stereo onset, the spectral centroid and a monotony check.
 import { SR } from './a1_measure.mjs';
 
-// Pan law of the core (kern arr_mischen_track.cpp pan_gain): constant power, theta = (pan + 1) * pi / 4, left = cos, right = sin
+// Pan law of the core (balance_gain, core/src/arr_mischen_intern.h): a balance, both sides 1 at the centre, the far side falls linearly to 0, the near side stays 1
 export function panGesetz(pan) {
-  const p = Math.min(1, Math.max(-1, pan)), th = (p + 1) * Math.PI / 4;
-  return { l: Math.cos(th), r: Math.sin(th) };
+  const p = Math.min(1, Math.max(-1, pan));
+  return { l: 1 - Math.max(0, p), r: 1 + Math.min(0, p) };
 }
 // A linear pan law; only for the calibration of the instrument
 export function panLinear(pan) {

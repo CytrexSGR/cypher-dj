@@ -8,6 +8,7 @@
 #include "cypherdj/rendition.h"
 #include "cypherdj/net.h"
 #include "cypherdj/net_help.h"
+#include "cypherdj/pult_table.h"
 
 namespace cdj {
 
@@ -36,7 +37,7 @@ bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.fassung = m.werte[f::fassung].i;
     b.mit_stems = m.werte[f::mit_stems].i;
     if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
-    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    if (!is_player(b.deck)) return ab("unbekanntes_deck");
     if (!material_id_gueltig(m.werte[f::material_id].s) || !(b.bpm > 0.0 && b.bpm < 1000.0) || b.fassung < 1 ||
         (b.mit_stems != 0 && b.mit_stems != 1))
       return ab("ausserhalb_bereich");
@@ -44,7 +45,7 @@ bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.art = Befehl::DECK_ENTLADEN;
     b.deck = m.werte[v::feld::k_deck_entladen::deck].i;
     if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
-    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    if (!is_player(b.deck)) return ab("unbekanntes_deck");
   } else if (a->pfad == v::k_deck_start.pfad || a->pfad == v::k_deck_stopp.pfad) {
     const bool start = a->pfad == v::k_deck_start.pfad;
     namespace f = v::feld::k_deck_start;  // plan, gruppe, hoerschein, deck, ab_beat an denselben Stellen wie stopp
@@ -64,7 +65,7 @@ bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
       b.takt = 1;
     }
     if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
-    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    if (!is_player(b.deck)) return ab("unbekanntes_deck");
     // §16.1: start und stopp kennen Politik 0 und 1 (2 braucht raster_beats, das diese Adressen nicht tragen)
     if (!std::isfinite(b.ab_beat) || !std::isfinite(b.quell_beat) || (b.politik != 0 && b.politik != 1))
       return ab("ausserhalb_bereich");
@@ -89,7 +90,7 @@ bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.politik = m.werte[f::politik].i;
     b.raster_beats = m.werte[f::raster_beats].d;
     if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
-    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    if (!is_player(b.deck)) return ab("unbekanntes_deck");
     bool raster_ok = false;  // §4.4: raster_beats aus der Wertliste des Vertrags (seit Plan E9 mit 16)
     for (double r : v::werte::raster_beats) raster_ok = raster_ok || b.raster_beats == r;
     if (!std::isfinite(b.ab_beat) || b.politik < 0 || b.politik > 2 || (b.politik == 2 && !raster_ok) ||
@@ -109,7 +110,7 @@ bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.politik = m.werte[f::politik].i;
     b.raster_beats = m.werte[f::raster_beats].d;
     if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
-    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    if (!is_player(b.deck)) return ab("unbekanntes_deck");
     bool raster_ok = false;
     for (double r : v::werte::raster_beats) raster_ok = raster_ok || b.raster_beats == r;
     if (!std::isfinite(b.ab_beat) || b.politik < 0 || b.politik > 2 || (b.politik == 2 && !raster_ok) ||
@@ -122,7 +123,7 @@ bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.deck = m.werte[f::deck].i;
     b.an = m.werte[f::an].i;
     if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
-    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    if (!is_player(b.deck)) return ab("unbekanntes_deck");
     if (b.an != 0 && b.an != 1) return ab("ausserhalb_bereich");
   } else if (a->pfad == v::k_deck_loop_laenge.pfad) {  // §4.4: Loop mit festem Start (Länge ändern, Start bleibt)
     namespace f = v::feld::k_deck_loop_laenge;
@@ -137,7 +138,7 @@ bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.politik = m.werte[f::politik].i;
     b.raster_beats = m.werte[f::raster_beats].d;
     if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
-    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    if (!is_player(b.deck)) return ab("unbekanntes_deck");
     bool raster_ok = false;
     for (double r : v::werte::raster_beats) raster_ok = raster_ok || b.raster_beats == r;
     if (!std::isfinite(b.ab_beat) || !std::isfinite(b.quell_beat) || b.politik < 0 || b.politik > 2 || (b.politik == 2 && !raster_ok) ||
@@ -150,7 +151,7 @@ bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.nr = m.werte[f::nr].i;
     b.quell_beat = m.werte[f::quell_beat].d;  // NaN löscht
     if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
-    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    if (!is_player(b.deck)) return ab("unbekanntes_deck");
     if (b.nr < 1 || b.nr > 8 || std::isinf(b.quell_beat)) return ab("ausserhalb_bereich");
   } else if (a->pfad == v::k_deck_basis_tausch.pfad) {  // Welle 3 (ADR 028, §4.4)
     namespace f = v::feld::k_deck_basis_tausch;
@@ -160,7 +161,7 @@ bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.fassung = m.werte[f::fassung].i;
     b.ab_beat = m.werte[f::ab_beat].d;
     if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
-    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    if (!is_player(b.deck)) return ab("unbekanntes_deck");
     if (!(b.bpm > 0.0 && b.bpm < 1000.0) || b.fassung < 1 || !std::isfinite(b.ab_beat)) return ab("ausserhalb_bereich");
   } else if (a->pfad == v::k_deck_scrub.pfad) {  // Hörbares Ziehen (§4.4): sofort, ohne Quittung, bis ~60 Hz
     namespace f = v::feld::k_deck_scrub;
@@ -169,7 +170,7 @@ bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.nr = m.werte[f::phase].i;
     b.wert_beats = m.werte[f::delta_beats].d;
     if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
-    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    if (!is_player(b.deck)) return ab("unbekanntes_deck");
     if (b.nr < 0 || b.nr > 2 || !(std::fabs(b.wert_beats) <= 100000.0)) return ab("ausserhalb_bereich");  // auch NaN
   } else if (a->pfad == v::k_deck_raster.pfad) {  // Plan Grid (§4.4)
     namespace f = v::feld::k_deck_raster;
@@ -180,7 +181,7 @@ bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.fassung = m.werte[f::fassung].i;
     b.versatz_f = m.werte[f::versatz_frames].i;
     if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
-    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    if (!is_player(b.deck)) return ab("unbekanntes_deck");
     if (!material_id_gueltig(m.werte[f::material_id].s) || !(b.bpm > 0.0 && b.bpm < 1000.0) || b.fassung < 1 ||
         b.versatz_f < -192000 || b.versatz_f > 192000)
       return ab("ausserhalb_bereich");

@@ -44,6 +44,8 @@ export interface DienstOptionen {
   home?: string;
   /** names of the real audio outputs `audio.master` may name (the silent sink is always allowed) */
   senken?: () => string[] | Promise<string[]>;
+  /** The values `audio.cue` accepts beside "off" (sink names and `<sink>:rear`). */
+  headphones?: () => string[] | Promise<string[]>;
 }
 
 /** `code` is the HTTP status, `grund` the reason of the answer (http/reasons.ts), `detail` the specific cause. */
@@ -74,7 +76,7 @@ const lesen = (p: string): string => { try { return fs.readFileSync(p, 'utf8'); 
 const vorgabeText = (v: Eintrag['vorgabe']): string | null => (v === null ? null : typeof v === 'boolean' ? (v ? '1' : '0') : String(v));
 const quote = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 const unquote = (s: string): string => s.replace(/'\\''/g, "'");
-const NUR_MENSCH_TYPEN = ['programm', 'geheim', 'senke'];
+const NUR_MENSCH_TYPEN = ['programm', 'geheim', 'senke', 'headphones'];
 
 /** Raw words of a `printf %q` argument list (what start.env keeps in ARGS=( ... )): split at unescaped blanks outside quotes, text kept as it is. */
 export function rohWoerter(text: string): string[] {
@@ -152,10 +154,10 @@ export class EinstellungenDienst {
     return { stop: zahl(f('stop')), start: zahl(f('start')), zeit: f('zeit') ?? '', ausgabe: rest.join('\n---\n').split('\n').filter((z) => z !== '') };
   }
 
-  private umwelt(env: Map<string, string>, senken: string[]): Umwelt {
+  private umwelt(env: Map<string, string>, senken: string[], headphones: string[] = []): Umwelt {
     const home = this.home();
     const heim = this.o.seitenUmwelt.CYPHERDJ_HEIM ?? env.get('CYPHERDJ_HEIM') ?? path.join(home, 'cypherdj');
-    return { home, heim, konfig: path.dirname(this.o.umgebungsDatei), senken };
+    return { home, heim, konfig: path.dirname(this.o.umgebungsDatei), senken, headphones };
   }
 
   private sichtVon(e: Eintrag, z: Zustand): EinstellungSicht {
@@ -197,7 +199,7 @@ export class EinstellungenDienst {
     const quelle: EinstellungSicht['quelle'] = s.art === 'systemd_enable' ? (datei === '1' ? 'datei' : 'vorgabe') : gesperrt ? 'umgebung' : datei !== undefined ? 'datei' : 'vorgabe';
     const wert = s.art === 'systemd_enable' ? (datei ?? null) : gesperrt ? (umgebungsWert ?? datei ?? vorgabeText(e.vorgabe)) : (datei ?? umgebungsWert ?? vorgabeText(e.vorgabe));
     let fehler: string | null = unitFehler;
-    if (wert !== null && wert !== undefined && e.typ !== 'senke' && e.typ !== 'geheim' && (s.art === 'env' || s.art === 'toml')) {
+    if (wert !== null && wert !== undefined && e.typ !== 'senke' && e.typ !== 'headphones' && e.typ !== 'geheim' && (s.art === 'env' || s.art === 'toml')) {
       const r = pruefeWert(e, wert, this.umwelt(z.env, []));
       if (r.ok === false) fehler = r.detail;
     }
@@ -271,7 +273,8 @@ export class EinstellungenDienst {
     let wert: string | null = null;
     if (roh !== null) {
       const senken = e.typ === 'senke' && this.o.senken ? await this.o.senken() : [];
-      const r = pruefeWert(e, roh, this.umwelt(z.env, senken));
+      const headphones = e.typ === 'headphones' && this.o.headphones ? await this.o.headphones() : [];
+      const r = pruefeWert(e, roh, this.umwelt(z.env, senken, headphones));
       if (r.ok === false) throw new EinstellungFehler(400, r.grund, r.detail);
       wert = r.wert;
     }
@@ -362,6 +365,18 @@ export class EinstellungenDienst {
       // Choosing a real output on the page is the explicit consent djk-start asks for (spec section 6); without it djk-start refuses with 3.
       const gewaehlt = this.liste().find((x) => x.id === 'audio.master')?.wert;
       if (gewaehlt && gewaehlt !== 'cypher_stumm' && !woerter.includes('--ton-frei')) woerter.push('--ton-frei');
+    }
+    if (a.neustart_studio.includes('audio.cue')) {
+      // the headphones chosen on the page replace what the arguments said: --cue-auto reads the setting (or takes the automatic)
+      const neu: string[] = [];
+      for (let i = 0; i < woerter.length; i++) {
+        if (woerter[i] === '--cue') { i++; continue; }
+        if (woerter[i].startsWith('--cue=') || woerter[i] === '--ohne-cue' || woerter[i] === '--cue-auto') continue;
+        neu.push(woerter[i]);
+      }
+      woerter = [...neu, '--cue-auto'];
+      const gewaehlt = this.liste().find((x) => x.id === 'audio.cue')?.wert;
+      if (gewaehlt && gewaehlt !== 'off' && !woerter.includes('--ton-frei')) woerter.push('--ton-frei');   // a real output, as for audio.master
     }
     // the start may have chosen its instance through the environment only: the arguments alone would restart the main studio
     if (this.o.instanz && !woerter.some((w) => w === '--instanz' || w.startsWith('--instanz='))) woerter.push('--instanz', this.o.instanz);

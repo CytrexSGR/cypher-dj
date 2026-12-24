@@ -6,7 +6,6 @@ import { fuehreListeAus } from '../project/commands.ts';
 import { neuesProjekt } from '../project/model.ts';
 import { unterschied, wende } from '../project/patch.ts';
 import { bouncePlan, baueBounceProjekt } from '../project/bounce.ts';
-import { PAN_MITTE_DB } from '../project/merge.ts';
 import { projektSchluessel, klickOnsets, port, nullDifferenz, nullOk, NULL_TOR_DB, versatz } from '../check/b14_measure.mjs';
 import * as w7 from '../check/w7_measure.mjs';
 
@@ -52,7 +51,7 @@ test('5a.3 projektSchluessel: raised id counters do not count; the bounce-shaped
   assert.equal(projektSchluessel(z), projektSchluessel(p));
   // in place: the clip moves to a lane "Before bounce", a new main clip; then undo through the patch of project/patch.ts
   const nach = baueBounceProjekt(p, bouncePlan(p, { art: 'an_ort', spur_id: 's1' }, 'andreas'), { sha256: 'd'.repeat(64), pfad: '/x/bounce/bounce-1.wav' }).projekt;
-  assert.equal(nach.spuren[0].clips[0].gain_db, PAN_MITTE_DB);
+  assert.equal(nach.spuren[0].clips[0].gain_db, 0);
   const zurueck = wende(structuredClone(nach), unterschied(nach, p));
   assert.notDeepEqual(zurueck.naechste_id, p.naechste_id, 'the counters stay raised after undo (in no patch)');
   assert.equal(projektSchluessel(zurueck), projektSchluessel(p), 'undo gives the state before by the key');
@@ -78,7 +77,7 @@ test('5a.3 NK1 on synthetic arrays: B equal passes, B shifted by one sample and 
   assert.ok(nullOk(nullDifferenz(a, Float32Array.from(a))), 'N0: the same export twice');
   const versetzt = new Float32Array(a.length); versetzt.set(a.subarray(0, a.length - 1), 1);
   assert.ok(!nullOk(nullDifferenz(a, versetzt)), 'one sample shift');
-  const g = 10 ** (-PAN_MITTE_DB / 20);
+  const g = Math.SQRT1_2;   // a level error of 3.01 dB
   const r = nullDifferenz(a, a.map((v) => v * g));
   assert.ok(!nullOk(r) && r.spitze_db > NULL_TOR_DB, `-3.0103 dB: ${r.spitze_db}`);
 });

@@ -118,6 +118,27 @@ static int haupt() {
       PRUEF_NAH(laut, 0.0, 0.01);
     }
   }
+  // (G3b) gate/sc keys from the place of the loop player too (its container input)
+  {
+    constexpr int SPIELER = cdj::PULT_PLACES - 1;
+    Lauf ref, g;
+    for (Lauf* l : {&ref, &g}) l->setze(SPIELER, "fader", -200.0f);
+    gate_ein(g, PAD1, -40.0f, -60.0f, 20.0f);
+    g.setze(PAD1, "gate/sc", static_cast<float>(cdj::PULT_PLACES));
+    double still = 0.0, laut = 0.0;
+    for (int blk = 0; blk < 120; ++blk) {
+      for (Lauf* l : {&ref, &g}) {
+        l->sinus(PAD1, 1000.0, 0.1, 0.1);
+        l->sinus(SPIELER, 100.0, blk < 60 ? 0.0 : 0.1, blk < 60 ? 0.0 : 0.1);
+        l->verarbeite();
+      }
+      if (blk == 59) still = rms_db(ref.m->master_summe_l(), N) - rms_db(g.m->master_summe_l(), N);
+      if (blk == 119) laut = rms_db(ref.m->master_summe_l(), N) - rms_db(g.m->master_summe_l(), N);
+    }
+    std::printf("G3b: attenuation of pad/1 with the loop player silent %.2f dB, with it loud %.3f dB\n", still, laut);
+    PRUEF_NAH(still, 60.0, 0.1);
+    PRUEF_NAH(laut, 0.0, 0.01);
+  }
   // (G4) PFL hears the gate
   {
     Lauf aus, an;

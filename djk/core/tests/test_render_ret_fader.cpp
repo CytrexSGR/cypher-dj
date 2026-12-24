@@ -157,7 +157,9 @@ uint64_t hash_von(const cdj::RenderErgebnis& r) {
 // the pinned output of case 4, taken with the code before the return slots (see the commit message).
 // Re-pinned 2026-12-15 for the isolator bypass at neutral EQ (f1531d6f7, 50381c15f): the strips no longer rotate the signal through the LR8 all-pass, so the
 // bits moved (peak 0.575 -> 0.466). The previous value 0x97c674a6c8c8a8f6 came out again with the bypass switched off, so nothing else moved.
-constexpr uint64_t HASH_RENDER_OHNE_RET_LANE_VOR = 0x114a20d6163a5e68ULL;
+// Re-pinned 2026-12-22 (ADR 053, balance pan law on tracks): old against new build with return 1 fed post, both channels are sqrt(2) times the old ones (to 3e-6 of
+// the peak); the pre send of the scene does not pass the pan and stays as it was.
+constexpr uint64_t HASH_RENDER_OHNE_RET_LANE_VOR = 0x564bf4d7d2774b29ULL;
 
 }  // namespace
 

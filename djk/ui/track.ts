@@ -4,6 +4,8 @@
 import net from 'node:net';
 import { PFAD, OFFEN_DB, oeffnet } from './hand_operation.ts';
 import { ALLE_STROEME, stromVonKanal } from '../contract/streams.ts';   // S18: the shared stream <-> channel table
+import { entityAlternation } from '../contract/pult.ts';
+import { MACHINE_TARGET, checkMachineMove, planMachineMove, type MachinePlan } from './track_machine.ts';
 
 export const SPUR_NAME = /^[a-z0-9_-]{1,32}$/;
 export const WIRT_ZIEL = /^wirt:(bass|melodie)\/([a-z][a-z0-9_]*)$/;
@@ -20,8 +22,9 @@ export interface WirtPlan { gruppe: string; name: string; ab_beat: number; dauer
 export interface MusterPlan { strom: number; text: string; ab_beat: number; versatz?: number; bezeichnung?: string }   // versatz: phase offset in cycles (live scene restore, 5.1)
 // A set of discrete Surge parameters (not in `fahrbar`): the host reloads its state at ab_beat; sets of one host at one beat travel together
 export interface SetzPlan { gruppe: string; ab_beat: number; werte: Record<string, number> }
-export interface Geplant { teile: TeilPlan[]; wirt: WirtPlan[]; muster: MusterPlan[]; ende_beat: number; setzen?: SetzPlan[] }
+export interface Geplant { teile: TeilPlan[]; wirt: WirtPlan[]; muster: MusterPlan[]; ende_beat: number; setzen?: SetzPlan[]; maschine?: MachinePlan[] }
 
+export const SPUR_STROM = new RegExp(String.raw`^${entityAlternation('stream')}\/(?:komp|bk)\/`);   // the direct core rows of a stream: its live compressor and its graph knobs
 // Stream whose AUTO switch holds a target: the channel strips erz/<n>/* and pad/<n>/* through the shared table (erz/1..3, 5..7 =
 // streams 1..3, 5..7; pad/1, pad/2 = streams 9, 10; erz/4 and erz/8 are no stream), wirt:bass (stream 2), wirt:melodie (stream 3),
 // strom:<n> (every stream of ALLE_STROEME); otherwise null. `erz/<n>/...` is the alias form the page server resolves onto the strom tracks (stream_alias.ts); this reader works on that
@@ -31,7 +34,7 @@ export function stromVonZiel(ziel: string): number | null {
   if (e) return stromVonKanal(e[1]);
   const w = WIRT_ZIEL.exec(ziel);
   if (w) return w[1] === 'bass' ? 2 : 3;
-  const d = /^strom\/([1-9]|1[0-6])\/(?:komp|bk)\//.exec(ziel);   // the direct core rows of a stream: its live compressor and its graph knobs
+  const d = SPUR_STROM.exec(ziel);
   if (d) return Number(d[1]);
   const s = STROM_ZIEL.exec(ziel);
   return s ? Number(s[1]) : null;
@@ -68,7 +71,11 @@ export function pruefeSpur(x: unknown, fahrbar: Set<string>): { spur: Spur } | {
     if (!Number.isInteger(f.ab_takt) || f.ab_takt < 1 || f.ab_takt > MAX_TAKT) return { fehler: `${wo}.ab_takt: integer 1..${MAX_TAKT}` };
     const strom = STROM_ZIEL.exec(f.ziel), wirt = WIRT_ZIEL.exec(f.ziel);
     let takte = 0;
-    if (strom) {
+    if (MACHINE_TARGET.test(f.ziel)) {
+      const fehler = n !== undefined ? 'no machine entries in a loop' : checkMachineMove(f);
+      if (fehler) return { fehler: `${wo}: ${fehler}` };
+      takte = f.takte ?? 0;
+    } else if (strom) {
       if (typeof f.muster !== 'string' || !f.muster.trim()) return { fehler: `${wo}.muster: pattern text expected` };
       if (f.takte !== undefined || f.nach !== undefined) return { fehler: `${wo}: a pattern entry has no takte/nach` };
       if (f.bezeichnung !== undefined && !(typeof f.bezeichnung === 'string' && f.bezeichnung.length >= 1 && f.bezeichnung.length <= 60 && !/[\u0000-\u001f\u007f]/.test(f.bezeichnung))) return { fehler: `${wo}.bezeichnung: string of 1..60 characters, no control characters` };
@@ -123,11 +130,12 @@ export function faelligeMuster(muster: MusterPlan[], beat: number): MusterPlan[]
 // fahrbar (optional): the continuous Surge parameters; a wirt target outside it is a discrete set and goes into g.setzen
 export function plane(spur: Spur, ankerBeat: number, proTakt = 4, fahrbar?: Set<string>): Geplant {
   const g: Geplant = { teile: [], wirt: [], muster: [], ende_beat: ankerBeat, ...(fahrbar ? { setzen: [] } : {}) };
-  for (const f of spur.fahrten) {
+  for (const [teil, f] of spur.fahrten.entries()) {
     const ab = ankerBeat + proTakt * (f.ab_takt - 1), dauer = proTakt * (f.takte ?? 0);
     g.ende_beat = Math.max(g.ende_beat, ab + dauer);
     const strom = STROM_ZIEL.exec(f.ziel), wirt = WIRT_ZIEL.exec(f.ziel);
-    if (strom) g.muster.push({ strom: Number(strom[1]), text: f.muster as string, ab_beat: ab, ...(f.bezeichnung !== undefined ? { bezeichnung: f.bezeichnung } : {}) });
+    if (MACHINE_TARGET.test(f.ziel)) (g.maschine ??= []).push(planMachineMove(f, teil, ab, dauer));
+    else if (strom) g.muster.push({ strom: Number(strom[1]), text: f.muster as string, ab_beat: ab, ...(f.bezeichnung !== undefined ? { bezeichnung: f.bezeichnung } : {}) });
     else if (wirt && fahrbar && !fahrbar.has(wirt[2])) {
       const z = g.setzen!.find((x) => x.gruppe === wirt[1] && x.ab_beat === ab);
       if (z) z.werte[wirt[2]] = f.nach as number; else g.setzen!.push({ gruppe: wirt[1], ab_beat: ab, werte: { [wirt[2]]: f.nach as number } });
@@ -136,7 +144,7 @@ export function plane(spur: Spur, ankerBeat: number, proTakt = 4, fahrbar?: Set<
     else g.teile.push({ pfad: f.ziel, ab_beat: ab, dauer_beats: dauer, nach: f.nach as number, form: f.form === 'linear' ? 0 : 1, politik: politikVon(f.ziel, f.nach as number) });
   }
   const frueh = (x: { ab_beat: number }, y: { ab_beat: number }) => x.ab_beat - y.ab_beat;
-  g.teile.sort(frueh); g.wirt.sort(frueh); g.setzen?.sort(frueh); g.muster.sort(frueh);
+  g.teile.sort(frueh); g.wirt.sort(frueh); g.setzen?.sort(frueh); g.muster.sort(frueh); g.maschine?.sort(frueh);
   return g;
 }
 

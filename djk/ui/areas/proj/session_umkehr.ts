@@ -8,12 +8,22 @@ import type { Stift } from '../../steckfeld.ts';
 import type { StiftAenderung } from '../../project/commands_helpers.ts';
 import { type Antwort, type Koerper, type Offen, ProjFehler } from './session_helpers.ts';
 import type { ProjSitzung } from './session.ts';
+import { lockedPlacement } from '../devices/place_input.ts';
 
 export function umkehr(this: ProjSitzung, art: 'undo' | 'redo', d: Koerper, quelle: Quelle): Promise<Antwort> {
   return this.seriell(async () => {
     const o = this.brauchOffen();
     this.riegel(quelle);
     this.pruefeRev(o, d.rev);
+    // audio inputs (spec I12): the agent's undo or redo brings no input back that was not released. Here and not in umkehrVollzug: the roll-back of a
+    // refused change goes through that and must restore whatever stood before.
+    if (quelle === 'cypher') {
+      const ziel = art === 'undo' ? o.verlauf.naechstesUndo() : o.verlauf.naechstesRedo();
+      let nach: Projekt | null = null;
+      try { nach = wende(o.projekt, art === 'undo' ? ziel.zurueck : ziel.vor); } catch { /* umkehrVollzug refuses the patch with its reason */ }
+      const platz = nach ? lockedPlacement(o.projekt, nach, this.inputOf) : null;
+      if (platz !== null) throw new ProjFehler(409, 'eingang_nicht_frei', { platz });
+    }
     return this.umkehrVollzug(o, art, quelle);
   });
 }

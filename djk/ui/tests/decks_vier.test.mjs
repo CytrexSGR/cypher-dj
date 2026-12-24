@@ -75,7 +75,7 @@ async function stapel(t, mutationen = [], { bestand = BESTAND, vorher, kernPruef
   // running), and since task 8 also /k/arr/arm spur 0 an 0 (plan automation-slice3 line 38: a core that kept running is disarmed). Wait for those
   // two commands and count from there, so that the tests' "0 commands" still mean: nothing happened because of the test.
   for (let i = 0; i < 100 && o.gesendet < 2; i++) await warte(20);
-  const start = log.filter((z) => z.typ === 'an_kern' && z.adresse !== '/k/graph/frage').map((z) => z.adresse).sort();
+  const start = log.filter((z) => z.typ === 'an_kern' && z.adresse !== '/k/graph/frage' && z.adresse !== '/k/tschuess').map((z) => z.adresse).sort();   // tschuess: part of the greeting
   assert.deepEqual(start, ['/k/arr/arm', '/k/arr/auto'], 'the start sends exactly the release and the disarm command');
   assert.equal(o.gesendet, 2, 'the start sends exactly the release and the disarm command');
   o.gesendet = 0;

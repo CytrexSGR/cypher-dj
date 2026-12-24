@@ -140,6 +140,7 @@ class Mk2Pult:
         self.neu_zeichnen = threading.Event()
         self.alt_bild = [None, None]
         self.knoepfe = {}          # button LEDs of the box as last sent
+        self.regler_bild = None    # the knob page of the box as last seen (names and values on the displays)
 
     # -- state from the page server -----------------------------------------------------------------------------
     def stand_holen(self):
@@ -195,7 +196,10 @@ class Mk2Pult:
             elif ev.name.startswith("top_"):
                 self.seite = int(ev.name[-1]) - 1
                 self.neu_zeichnen.set()
-        elif ev.kind == "encoder":
+        elif ev.kind == "encoder" and self.box is not None and not self.box.desk:   # groove mode: the knobs drive the selected track
+            self.box.dreh(ev.index, ev.value)
+            self.neu_zeichnen.set()
+        elif ev.kind == "encoder":   # the desk, with its own picture
             kanal = PLAETZE[self.platz][0]
             nr = self.seite * 8 + ev.index + 1
             pfad = f"{kanal}/bk/{nr}"
@@ -310,6 +314,11 @@ class Mk2Pult:
                     g = self.box.rahmen_gruppen()
                     if g is not None:
                         self.usb.senden(g)
+                regler = getattr(self.box, "regler", None)
+                bild = regler.sicht() if regler is not None else None
+                if bild != self.regler_bild:   # a value or page moved from elsewhere: draw it
+                    self.regler_bild = bild
+                    self.neu_zeichnen.set()
             except Exception as e:
                 self.log("MK2: box error", e)
             stop.wait(0.03)

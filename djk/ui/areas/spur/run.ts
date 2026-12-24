@@ -12,6 +12,7 @@ import { FEHL_STATUS } from '../../hand_operation.ts';
 import { istStromZeile } from '../../stream_alias.ts';
 import { pruefeSpur, plane, beatZuMono, wirtRuf, faelligeMuster, SPUR_NAME, STROM_ZIEL, MAX_TAKT, type MusterPlan, type Fahrt } from '../../track.ts';
 import { planeDurchlauf, type Spur } from '../../track.ts';
+import type { MachinePlan } from '../../track_machine.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { ALLE_STROEME, istBkStrom } from '../../../contract/streams.ts';
 import { ueberProjekt, ueberProjektText, KLANG_GRUPPEN, schleifeAusDatei } from '../../server_kopf.ts';
@@ -20,11 +21,17 @@ import type { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
 import { ankerAbstand, bogenPegelziele, liegenGeblieben, spurPfade } from './liegen.ts';
 import { bogenPruefen } from './bogen_hints.ts';
+import { pruefeAlle } from '../live/strudel_group.ts';
 import { startRampenHinweise } from '../live/path_hints.ts';
+import { lockedRaise } from '../devices/place_input.ts';
 import { bogenHoechsterHinweise } from '../live/hoechster_fader.ts';
 import { filterRittFahrten } from '../live/filter_ritt.ts';
 import { schreibeAtomar } from '../../atomar.ts';
 import { warteSchritt } from '../live/verhalten.ts';
+import { alsAntwort } from '../proj/area.ts';
+import { machineFromFile, machineLeft, machineTakeBack, machineTick, machineTimer, startReplaced } from './machine_moves.ts';
+import type { Replaced } from '../live/machine_launch.ts';
+import { preparedPost } from './prepared.ts';
 
 const NACH_AB = /^nach:([a-z0-9_-]{1,32})$/;
 
@@ -33,7 +40,7 @@ const NACH_AB = /^nach:([a-z0-9_-]{1,32})$/;
 export function spurenSichern(this: Oberflaeche): void {
   const datei = path.join(this.wirtBasis(), 'spuren.json');
   const daten = [...this.spuren].map(([name, l]) => ({ name, quelle: l.quelle, anker: l.anker, ende: l.ende, fahrten: l.fahrten, gruppen: [...l.gruppen],
-    ids: l.ids, teile: l.teile, muster: l.offen, ...(l.schleife ? { schleife: l.schleife } : {}), ...(l.bogen ? { bogen: l.bogen } : {}) }));
+    ids: l.ids, teile: l.teile, muster: l.offen, ...(l.maschine?.length ? { maschine: l.maschine } : {}), ...(l.schleife ? { schleife: l.schleife } : {}), ...(l.bogen ? { bogen: l.bogen } : {}) }));
   try {
     schreibeAtomar(datei, JSON.stringify(daten), { endung: 'neu' });
   } catch (e) { this.opt.log?.({ typ: 'spuren_sichern_fehler', fehler: (e as Error).message }); }
@@ -52,8 +59,11 @@ export function spurenLaden(this: Oberflaeche): void {
     if (schleife) lauf.schleife = schleife;
     const bg = x.bogen as SpurLauf['bogen'] | undefined;
     if (bg && typeof bg.name === 'string' && Number.isFinite(bg.takte) && Array.isArray(bg.plan)) lauf.bogen = bg;
+    const maschine = machineFromFile(x.maschine);
+    if (maschine.length) lauf.maschine = maschine;
     this.spuren.set(x.name, lauf);
     if (lauf.offen.length) this.musterTimer(x.name, lauf);
+    if (lauf.maschine) machineTimer.call(this, x.name, lauf);
     if (lauf.schleife) this.schleifenWaechter(x.name, lauf);
   }
   if (this.spuren.size) this.opt.log?.({ typ: 'spuren_geladen', anzahl: this.spuren.size });
@@ -61,8 +71,12 @@ export function spurenLaden(this: Oberflaeche): void {
 // POST /spur {spur, ab?='takt'} (Studio S6): Anker = nächste Takt- bzw. Phrasen-Eins ('phrase+1' W26: the phrase bar after the next one); Kanalzug-Fahrten als /k/teil mit
 // Plan spur:<name> (ein Handgriff bricht sie im Kern ab, /spur/stopp über /k/abbruch). D8 gilt für Cyphers Spur ganz.
 // intern.versatz (live scene restore only): phase offset per stream for the strom: moves of this track
+// intern.state (scene restore): its values are a state (§16.1 zustand), a part that reaches the core after the anchor is made up for, not dropped
 // intern.ohnePruefung (scene restore): skip the W28 B1 check (its child processes take seconds, the scene anchor is at most a bar ahead)
-export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, intern: { versatz?: Record<number, number>; bogen?: SpurLauf['bogen']; ohnePruefung?: boolean } = {}): Promise<void> {
+// intern.vorbereiten (prepared.ts): the probe of a track that is only stored; a running track of that name does not refuse it, and AUTO is asked when it plays
+// intern.musterGeprueft (prepared.ts): a stored track fired by name; its patterns were evaluated when it was prepared, and a start must not wait for that again
+export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, intern: { versatz?: Record<number, number>; bogen?: SpurLauf['bogen']; ohnePruefung?: boolean; vorbereiten?: boolean; musterGeprueft?: boolean; state?: boolean } = {}): Promise<void> {
+  if (d.prepare !== undefined || d.start !== undefined || d.discard !== undefined) return preparedPost.call(this, d, a);
   const ab = d.ab ?? 'takt';
   const nachName = typeof ab === 'string' ? NACH_AB.exec(ab)?.[1] : undefined;   // W28 B4: ab "nach:<name>" starts at the first bar after the end of the running arc or track of that name
   if (ab !== 'takt' && ab !== 'phrase' && ab !== 'phrase+1' && nachName === undefined) {
@@ -86,11 +100,21 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
   const aliasFehler = this.spurAliasFehler(r.spur.fahrten);
   if (aliasFehler) return this.json(a, 409, aliasFehler);
   this.spurenAufraeumen();
-  const quelle = this.quelle(), name = r.spur.name;
+  const quelle = this.quelle(), name = r.spur.name;   // read before the first await
+  // every pattern is evaluated before anything of the track is sent or stored: a broken one would be refused at its bar, in silence. Before the anchor is
+  // picked, so the check never eats into it. Not for a scene restore (ohnePruefung: its patterns were playing)
+  if (!intern.ohnePruefung && !intern.musterGeprueft) {
+    const kaputt = await spurMusterFehler.call(this, r.spur.fahrten);
+    if (kaputt) return this.json(a, 400, kaputt);
+  }
   if (quelle === 'cypher' && this.kiGestoppt) return this.json(a, 409, { fehler: 'ki_gestoppt' });
-  if (this.spuren.has(name)) return this.json(a, 409, { fehler: 'laeuft', text: `track ${name} is running; stop it first` });
+  // audio inputs (spec 2026-12-23 I12): no move of an agent's track raises an input the human did not release
+  const eingang = quelle !== 'cypher' ? -1 : r.spur.fahrten.findIndex((f) => [f.von, f.nach].some((w) => typeof w === 'number'
+    && lockedRaise(this.proj.sitzung.inputPlaces(), this.proj.sitzung.inputOf, this.stand.regler, f.ziel, w) !== null));
+  if (eingang >= 0) return this.json(a, 409, { fehler: 'eingang_nicht_frei', ziel: r.spur.fahrten[eingang].ziel, index: eingang, text: GRUND_TEXT.eingang_nicht_frei });
+  if (this.spuren.has(name) && !intern.vorbereiten) return this.json(a, 409, { fehler: 'laeuft', text: `track ${name} is running; stop it first` });
   await this.wirtFlugAbwarten(name);   // the previous run's late fahre/halte first, then this run's fahre
-  if (this.spuren.has(name)) return this.json(a, 409, { fehler: 'laeuft', text: `track ${name} is running; stop it first` });
+  if (this.spuren.has(name) && !intern.vorbereiten) return this.json(a, 409, { fehler: 'laeuft', text: `track ${name} is running; stop it first` });
   const u = this.kern.uhr as unknown as { beat: number; bpm: number; mono_ns: number } | null;
   if (!u) return this.json(a, 409, { fehler: 'keine_uhr' });
   const fruehest = this.abVon('takt'), proTaktA = this.proTakt();
@@ -115,13 +139,24 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
   }
   const schleife = r.spur.schleife_takte !== undefined;   // 1.12 S7: pass 0 of a loop; its end is the start of pass 1
   const g = schleife ? planeDurchlauf(r.spur, anker, 0, 0, this.proTakt()) : plane(r.spur, anker, this.proTakt(), this.fahrbar);
+  const stumm = new Set<string>();   // what the machine can do but nobody will hear
+  for (const m of g.maschine ?? []) {   // the machine has to be there and able before anything of the track is sent
+    try {
+      if (!this.maschine) return this.json(a, 409, { fehler: 'maschine_fehlt', text: 'no groove machines on this server' });
+      const hint = this.maschine.checkMove(m, quelle === 'cypher' ? 'cypher' : 'andreas');
+      if (hint) stumm.add(hint);
+    } catch (e) {
+      const x = alsAntwort(e, this.bereichKontext());
+      return this.json(a, x.code, { ...(x.j as object), index: m.teil, ziel: r.spur.fahrten[m.teil].ziel });
+    }
+  }
   // task 7.5: the spur of an arc ends with the arc, also when the last layer has no bis_takt (warte bis: spur_ende)
   if (intern.bogen) g.ende_beat = Math.max(g.ende_beat, anker + proTaktA * intern.bogen.takte);
   if (quelle === 'cypher') {
     const rampe = r.spur.fahrten.findIndex((f) => typeof f.nach === 'number' && this.rampePflicht(f.ziel, f.nach, f.takte ?? 0, f.von));
     if (rampe >= 0) return this.json(a, 409, { fehler: 'nur_rampe', ziel: r.spur.fahrten[rampe].ziel, index: rampe, text: GRUND_TEXT.nur_rampe });
     // F4: AUTO aus auf einem Strom heißt, Andreas hält ihn; Cyphers Spur darf ihn nicht berühren (Kern, Wirt, Muster)
-    for (const f of r.spur.fahrten) {
+    for (const f of intern.vorbereiten ? [] : r.spur.fahrten) {
       const st = this.stromVonZielOffen(f.ziel);
       if (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: st, ziel: f.ziel, text: autoAusText(st) });
     }
@@ -129,14 +164,16 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
   }
   const abstand = ankerAbstand(anker, u.beat, proTaktA, r.spur.fahrten.length ? Math.min(...r.spur.fahrten.map((f) => f.ab_takt)) : 1);   // W25 F3
   if (nachName !== undefined) delete abstand.hinweise;   // chaining puts the anchor at the end of the running arc on purpose: no "anchor sooner" advice
-  const hinw = [...(abstand.hinweise ?? []), ...startRampenHinweise.call(this, r.spur.fahrten, anker, intern.bogen ? 'arc' : 'track'),
+  const hinw = [...stumm, ...(abstand.hinweise ?? []), ...startRampenHinweise.call(this, r.spur.fahrten, anker, intern.bogen ? 'arc' : 'track'),
     ...bogenHoechsterHinweise.call(this, r.spur.fahrten),   // W28 B2: a running regler ramp on a path this start moves; B3: a stream fader that ends as the highest
     ...(quelle === 'cypher' ? await filterRittFahrten.call(this, r.spur.fahrten).catch(() => []) : [])];   // W31 G4: a filter ride on a sub
   const hinweisFeld = hinw.length > 0 ? { hinweise: hinw } : {};
   if (probe) {
     const pruefung = intern.ohnePruefung ? {} : await bogenPruefen.call(this, r.spur.fahrten);   // W28 B1: per section the hints single stream writes give
     return this.json(a, 200, { ok: true, probe: true, anker_beat: anker, anker_takt: Math.floor(anker / proTaktA) + 1, ...abstand, ende_beat: g.ende_beat,
-      muster: g.muster.map((m) => ({ strom: m.strom, ab_takt_absolut: Math.floor(m.ab_beat / proTaktA) + 1 })), ...pruefung, ...hinweisFeld });
+      muster: g.muster.map((m) => ({ strom: m.strom, ab_takt_absolut: Math.floor(m.ab_beat / proTaktA) + 1 })), ...maschinenFeld.call(this, name, g.maschine, quelle, true),
+      ...(g.maschine ? { machine_starts: g.maschine.flatMap((m) => (m.art === 'start' ? [{ platz: m.platz, muster: m.muster || null, takt: Math.floor(m.ab_beat / proTaktA) + 1 }] : [])) } : {}),
+      ...pruefung, ...hinweisFeld });
   }
   const offen = g.muster.map((m) => (intern.versatz?.[m.strom] ? { ...m, versatz: intern.versatz[m.strom] } : m));
   const lauf: SpurLauf = { quelle, anker, ende: g.ende_beat, fahrten: r.spur.fahrten, timer: [], offen, gruppen: new Set(), ids: [], teile: [] };
@@ -197,7 +234,7 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
     const kernPfad = this.kernPfadVon(t.pfad);
     if (kernPfad === null) { this.opt.log?.({ typ: 'spur_ziel_aufgeloest_nicht', name, pfad: t.pfad }); continue; }   // the strom track is gone since the start
     const felder = { id: Number(++this.id), quelle, plan: `spur:${name}`, teil: i, pfad: kernPfad, ab_beat: t.ab_beat,
-      dauer_beats: t.dauer_beats, nach: t.nach, form: t.form, politik: t.politik, gruppe: '', hoerschein: '' };
+      dauer_beats: t.dauer_beats, nach: t.nach, form: t.form, politik: intern.state ? 1 : t.politik, gruppe: '', hoerschein: '' };
     this.kern.sende('/k/teil', felder);
     this.gesendet++;
     lauf.ids.push(felder.id);
@@ -205,12 +242,37 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
   }
   if (lauf.offen.length) this.musterTimer(name, lauf);
   if (lauf.schleife) this.schleifenWaechter(name, lauf);
+  const maschine = maschinenFeld.call(this, name, g.maschine, quelle, false);
+  if (g.maschine) {
+    lauf.maschine = g.maschine;
+    machineTimer.call(this, name, lauf);
+    await machineTick.call(this, name, lauf);   // what is due at once goes out before the answer
+  }
   this.spurenSichern();
   this.opt.log?.({ typ: 'spur', name, quelle, anker, teile: g.teile.length, wirt: g.wirt.length, muster: g.muster.length });
   const quittung = lauf.ids.length ? await this.warteQuittung(lauf.ids[0], g.teile[0].ab_beat) : null;
   const pruefung = intern.ohnePruefung ? {} : await bogenPruefen.call(this, r.spur.fahrten);   // W28 B1: after the start is under way, so the check never delays a move; never a refusal
   this.json(a, 200, { ok: true, name, anker_beat: anker, anker_takt: Math.floor(anker / this.proTakt()) + 1, ...abstand, ende_beat: g.ende_beat,
-    teile: g.teile.length, wirt: g.wirt.length, muster: g.muster.length, quittung, abgelehnt: this.spurAbgelehnt(lauf), ...pruefung, ...hinweisFeld });
+    teile: g.teile.length, wirt: g.wirt.length, muster: g.muster.length, ...maschine, quittung, abgelehnt: this.spurAbgelehnt(lauf), ...pruefung, ...hinweisFeld });
+}
+// The first pattern move of a track that does not evaluate, as the refusal of the whole track; null when all do.
+async function spurMusterFehler(this: Oberflaeche, fahrten: readonly Fahrt[]): Promise<Record<string, unknown> | null> {
+  const moves = fahrten.flatMap((f, index) => {
+    const st = STROM_ZIEL.exec(f.ziel);
+    return st ? [{ index, strom: Number(st[1]), ziel: f.ziel, ab_takt: f.ab_takt, text: f.muster as string }] : [];
+  });
+  if (!moves.length) return null;
+  const pr = await pruefeAlle.call(this, moves.map((m) => ({ strom: m.strom, text: m.text, bezeichnung: null })));
+  if (!('code' in pr)) return null;
+  const m = moves[pr.eintrag ?? -1] ?? moves.find((x) => x.strom === pr.j.strom);
+  const wo = m ? `fahrten[${m.index}] (${m.ziel}, bar ${m.ab_takt}): ` : '';
+  return { fehler: 'muster_fehler', ...(m ? { index: m.index, strom: m.strom, ziel: m.ziel, ab_takt: m.ab_takt } : {}), text: `${wo}${String(pr.j.fehler)}; nothing of the track was started` };
+}
+// the answer fields of the machine moves of a start: how many, and which waiting launches its own replace (dry: nothing is taken out of other tracks)
+function maschinenFeld(this: Oberflaeche, name: string, moves: MachinePlan[] | undefined, quelle: string, trocken: boolean): { machine_moves?: number; replaced?: unknown[] } {
+  if (!moves) return {};
+  const replaced = startReplaced.call(this, name, moves, quelle, trocken);
+  return { machine_moves: moves.length, ...(replaced.length > 0 ? { replaced } : {}) };
 }
 // Strand 11 slice 5 (5.2): POST /szene, live scenes (files in <project folder>/szenen/, not the launcher scenes of project.json `szenen`).
 // aktion sichern | ersetzen | laden | liste | zeige | loeschen. laden saves _vor_laden first, loads differing graphs at once, then runs ONE
@@ -236,9 +298,10 @@ export async function spurStopp(this: Oberflaeche, d: Record<string, unknown>, a
   const lauf = this.spuren.get(name);
   if (!lauf) return this.json(a, 404, { fehler: 'keine_spur', name });
   if (this.quelle() === 'cypher' && lauf.quelle !== 'cypher') return this.json(a, 403, { fehler: 'nur_andreas', text: 'this track is the human\'s' });
-  const liegen = liegenGeblieben.call(this, spurPfade(lauf));   // W25 F2: a stop keeps the values where the moves were
+  const liegen = [...liegenGeblieben.call(this, spurPfade(lauf)), ...machineLeft.call(this, lauf)];   // W25 F2: a stop keeps the values where the moves were
   const { felder, wirt } = await this.spurAbbrechen(name, lauf, this.quelle());
-  this.json(a, 200, { ok: true, name, felder, wirt, ...(liegen.length ? { liegen_geblieben: liegen } : {}) });
+  const taken = await machineTakeBack.call(this, name, lauf);
+  this.json(a, 200, { ok: true, name, felder, wirt, ...(liegen.length ? { liegen_geblieben: liegen } : {}), ...(taken.length ? { taken_back: taken } : {}) });
 }
 // POST /spur/aendern {name, spur} (1.12 S7, S8 plan "Festlegungen"): the new line of a running loop, checked like POST /spur (schleife_takte
 // required, it may change), waits as naechste and applies from the next pass not yet sent; a later change replaces a waiting one. Only the
@@ -322,14 +385,18 @@ export async function spurAbbrechen(this: Oberflaeche, name: string, lauf: SpurL
   return { felder, wirt };
 }
 // Alle Spuren mit Quelle cypher beenden (Cyphers /abbruch und Stop Cypher); Andreas' Spuren bleiben
-export async function cypherSpurenAbbrechen(this: Oberflaeche): Promise<void> {
+export async function cypherSpurenAbbrechen(this: Oberflaeche): Promise<Replaced[]> {
   await warteSchritt(this.verhalten);
   await this.verhaltenStopp('abbruch', true);   // the behaviour layer: /abbruch and Stop Cypher end it and write the bases back (under the base writer's source, so Stop Cypher does not refuse it)
   await this.schwarmStopp('abbruch');   // the pattern swarm is Cypher's too: /abbruch and Stop Cypher end it (its streams keep their last pattern)
   this.spurenAufraeumen();
-  await Promise.all([...this.spuren].filter(([, l]) => l.quelle === 'cypher').map(([name, l]) => this.spurAbbrechen(name, l, 'cypher')));
+  const taken = await Promise.all([...this.spuren].filter(([, l]) => l.quelle === 'cypher').map(async ([name, l]) => {
+    await this.spurAbbrechen(name, l, 'cypher');
+    return machineTakeBack.call(this, name, l);
+  }));
   // Task 3: Cyphers Klang-Fahrten (POST /klang fahre) tragen die Spur klang-<gruppe> und stehen in keiner Tabelle; ein fehlender Wirt ist kein Fehler
   await Promise.all(KLANG_GRUPPEN.map((g) => wirtRuf(this.wirtSock(g), { befehl: 'halte', spur: `klang-${g}` }, 1000)));
+  return taken.flat();
 }
 // Spuren, deren Ende + 1 Beat im Kern-Beat vorbei ist, fallen aus der Tabelle (Kern-Beat statt Wanduhr: ein
 // Tempowechsel darf eine noch laufende Spur nicht verwaisen lassen)
@@ -337,7 +404,7 @@ export function spurenAufraeumen(this: Oberflaeche): void {
   const beat = (this.kern.uhr as unknown as { beat: number } | null)?.beat;
   if (beat === undefined) return;
   let weg = false;
-  for (const [name, l] of this.spuren) if (!l.schleife && l.ende + 1 < beat) { for (const t of l.timer) clearTimeout(t); this.spuren.delete(name); weg = true; }
+  for (const [name, l] of this.spuren) if (!l.schleife && !l.maschine?.length && l.ende + 1 < beat) { for (const t of l.timer) clearTimeout(t); this.spuren.delete(name); weg = true; }
   if (weg) this.spurenSichern();
 }
 export function spurListe(this: Oberflaeche): Record<string, unknown>[] {
@@ -347,10 +414,11 @@ export function spurListe(this: Oberflaeche): Record<string, unknown>[] {
 }
 // Teile der Spur, deren letzte Kern-Quittung ein Fehlstatus ist (GET /spur und Antwort von POST /spur)
 export function spurAbgelehnt(this: Oberflaeche, l: SpurLauf): { teil: number; pfad: string; status: number; grund: string }[] {
-  return l.teile.flatMap((t) => {
+  const kern = l.teile.flatMap((t) => {
     const y = this.quittungen.get(t.id)?.at(-1);
     return y && FEHL_STATUS.has(Number(y.status)) ? [{ teil: t.teil, pfad: t.pfad, status: Number(y.status), grund: String(y.grund ?? '') }] : [];
   });
+  return [...kern, ...(l.maschineFehler ?? [])];
 }
 // Task 7.5: where the arc stands and what changes next, from the core beat (the page has no arc logic). takt_im_bogen 0 = not started yet.
 export function bogenInfo(this: Oberflaeche, l: SpurLauf): Record<string, unknown> {
@@ -376,6 +444,8 @@ export async function bogenStart(this: Oberflaeche, d: Record<string, unknown>, 
   const ziele = bogenPegelziele.call(this, k.spur.fahrten);   // W26 N4: read BEFORE the start, spurStart waits for the core clock and the first move would already have changed the fader value
   await this.spurStart(rein, fang as unknown as http.ServerResponse, { bogen: { name: k.spur.name, takte: (bogen as { takte: number }).takte, plan: k.plan } });
   const j = fang.j();
+  // a pattern refusal counts its line in the compiled text (an arc wraps each layer): that text comes with it
+  if (j.fehler === 'muster_fehler' && typeof j.index === 'number') return this.json(a, fang.code, { ...j, muster: k.spur.fahrten[j.index]?.muster });
   if (fang.code !== 200) return this.json(a, fang.code, j);
   const hinweise = [...(Array.isArray(j.hinweise) ? j.hinweise : []), ...(ziele.hinweise ?? [])];
   this.json(a, 200, { ...j, kompiliert: k.spur, plan: k.plan, ...(ziele.pegelziele ? { pegelziele: ziele.pegelziele } : {}), ...(hinweise.length > 0 ? { hinweise } : {}) });

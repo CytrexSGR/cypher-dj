@@ -1,7 +1,8 @@
 // I08: Zuordnung, Freigabe und Latenz als reine Übergänge Konfig -> Konfig. F3 (Andreas 2026-10-22): externe Eingänge nur nach Einzelfreigabe durch Andreas.
 import { profil } from './profile.ts';
-import type { Erkennung } from './pwdump.ts';
-import { CONTROLLER_PLAETZE, ENCODER_FAKTOR_MAX, ENCODER_FAKTOR_MIN, GeraeteFehler, MIDI_VERSATZ_MAX, encoderFaktorGueltig, portName, type Konfig, type Latenz } from './store.ts';
+import { capturePairs, type Erkennung } from './pwdump.ts';
+import { CONTROLLER_PLAETZE, ENCODER_FAKTOR_MAX, ENCODER_FAKTOR_MIN, GeraeteFehler, LEAD_MAX, MIDI_VERSATZ_MAX, encoderFaktorGueltig, portName, type Konfig, type Latenz, type Lead } from './store.ts';
+import { pultDevicePorts } from '../../../contract/pult.ts';
 
 export type Quelle = 'andreas' | 'cypher';
 const ungueltig = (t: string): never => { throw new GeraeteFehler('argument_ungueltig', 400, t); };
@@ -26,10 +27,12 @@ export function setzeEingang(alt: Konfig, quelle: Quelle, d: Record<string, unkn
   if (d.knoten !== undefined && (!('profil' in d) || d.profil === null)) ungueltig('knoten: only together with a profile');
   if (d.knoten !== undefined && !portName(d.knoten)) ungueltig('knoten: a node name (no tab, no line break)');
   if (d.knoten !== undefined && d.ports !== undefined) ungueltig('knoten: not together with ports (explicit ports already name the device)');
+  if (d.pair !== undefined && (!('profil' in d) || d.profil === null)) ungueltig('pair: only together with a profile');
+  if (d.pair !== undefined && d.ports !== undefined) ungueltig('pair: not together with ports');
   if ('profil' in d) {
     nurAndreas(quelle);
     if (d.profil === null) {
-      e.profil = null; e.audio = null; e.frei_fuer_cypher = false; e.latenz = null;
+      e.profil = null; e.audio = null; e.frei_fuer_cypher = false; e.latenz = null; delete e.kind; delete e.midi_out; delete e.lead;
     } else {
       const p = profil(d.profil);
       if (!p) throw new GeraeteFehler('profil_unbekannt', 400, `profile ${String(d.profil)}`);
@@ -38,14 +41,19 @@ export function setzeEingang(alt: Konfig, quelle: Quelle, d: Record<string, unkn
       // ein Knoten ohne Ports lässt sich nicht verbinden; T5a: `knoten` wählt unter mehreren passenden Knoten einen bestimmten, sonst der erste
       const q = erk.audio.find((x) => p.audio!.passt(x) && x.ports.length > 0 && (d.knoten === undefined || x.knoten === d.knoten));
       if (!q && !eigene) throw new GeraeteFehler('geraet_nicht_da', 409, `${p.name} is not connected (or give ports explicitly)`);
+      // a card with several capture pairs: `pair` (from 1) picks one, the first without it
+      const pairs = q ? capturePairs(q.ports) : [];
+      if (d.pair !== undefined && !eigene && (!Number.isInteger(d.pair) || (d.pair as number) < 1 || (d.pair as number) > pairs.length)) {
+        ungueltig(`pair: 1 to ${pairs.length}, the capture pairs of this device`);
+      }
       // Knoten und Ports stammen immer vom selben Gerät: ausdrückliche Ports bestimmen auch den Knoten
-      const neu = eigene ? { knoten: eigene[0].split(':')[0], ports: eigene } : { knoten: q!.knoten, ports: q!.ports.slice(0, 2) };
+      const neu = eigene ? { knoten: eigene[0].split(':')[0], ports: eigene } : { knoten: q!.knoten, ports: pairs[((d.pair as number | undefined) ?? 1) - 1] };
       // eine Freigabe gilt für Eingang und Gerät: dieselben Ports am selben Knoten, sonst fällt sie zurück
       const gleich = e.profil === p.id && e.audio !== null && e.audio.knoten === neu.knoten
         && e.audio.ports.length === neu.ports.length && e.audio.ports.every((x, i) => x === neu.ports[i]);
       e.profil = p.id;
       e.audio = neu;
-      if (!gleich) { e.frei_fuer_cypher = false; e.latenz = null; }   // Freigabe und Latenzprofil gehören zum Gerät (Spec 4.4)
+      if (!gleich) { e.frei_fuer_cypher = false; e.latenz = null; delete e.midi_out; delete e.lead; }   // Freigabe und Latenzprofil gehören zum Gerät (Spec 4.4)
     }
   }
   if (d.frei_fuer_cypher !== undefined) {
@@ -147,6 +155,41 @@ export function setzeController(alt: Konfig, quelle: Quelle, d: Record<string, u
   // the follow flag belongs to the place (as midi.folgen does for place 1): another port on the place keeps it
   k.controller = [...liste.filter((c) => c.platz !== platz), { platz, port, ...(name !== undefined ? { name } : {}), ...(alt1?.folgen ? { folgen: true } : {}), ...(selbe?.encoder_faktor !== undefined ? { encoder_faktor: selbe.encoder_faktor } : {}) }].sort((a, b) => a.platz - b.platz);
   return k;
+}
+
+// External instruments (spec 2026-12-23 I2, I5): the MIDI cable of an input's instrument, {k, to, channel?}; to null takes it off. A cable that another instrument
+// already uses (MIDI Thru) gives the same device port; otherwise the device keeps its port, or takes the first free one. The lead was measured over one cable: another
+// cable is measured again, another channel is not.
+export function setzeMidiOut(alt: Konfig, quelle: Quelle, d: Record<string, unknown>): Konfig {
+  nurAndreas(quelle);
+  if (!Number.isInteger(d.k) || (d.k as number) < 1 || (d.k as number) > alt.eingaenge.length) ungueltig(`k: 1 to ${alt.eingaenge.length}`);
+  const k = structuredClone(alt);
+  const e = k.eingaenge[(d.k as number) - 1];
+  if (d.to === null) { delete e.midi_out; delete e.lead; return k; }
+  if (!portName(d.to)) ungueltig('to: the MIDI port the cable is on (no tab, no line break), or null');
+  const to = d.to as string;
+  if (d.channel !== undefined && (!Number.isInteger(d.channel) || (d.channel as number) < 1 || (d.channel as number) > 16)) ungueltig('channel: 1 to 16');
+  if (!e.audio) throw new GeraeteFehler('eingang_leer', 409, 'there is no device on this input');
+  const others = k.eingaenge.filter((x) => x !== e && x.midi_out);
+  const used = new Set(others.map((x) => x.midi_out!.port));
+  const own = e.midi_out && !used.has(e.midi_out.port) ? e.midi_out.port : undefined;
+  const port = others.find((x) => x.midi_out!.to === to)?.midi_out!.port ?? own ?? pultDevicePorts.find((p) => !used.has(p));
+  if (port === undefined) throw new GeraeteFehler('midi_port_taken', 409);
+  if (e.midi_out?.to !== to) delete e.lead;
+  e.midi_out = { to, channel: (d.channel as number | undefined) ?? e.midi_out?.channel ?? 1, port };
+  return k;
+}
+
+/** The lead of the instrument on input `k`, measured by ALIGN or typed in; null forgets it. Only the owner (spec I12). */
+export function setzeLead(alt: Konfig, quelle: Quelle, k: number, lead: Lead | null): Konfig {
+  nurAndreas(quelle);
+  const neu = structuredClone(alt);
+  const e = neu.eingaenge[k - 1];
+  if (!e?.midi_out) ungueltig('this input has no instrument with a MIDI cable');
+  if (lead === null) { delete e.lead; return neu; }
+  if (!Number.isInteger(lead.samples) || lead.samples < 0 || lead.samples > LEAD_MAX) ungueltig(`lead: 0 to ${LEAD_MAX} samples`);
+  e.lead = lead;
+  return neu;
 }
 
 // Task 12 benutzt es; hier steht die Form, damit alle Übergänge an einem Ort liegen.

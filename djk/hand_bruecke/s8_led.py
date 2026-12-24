@@ -48,43 +48,40 @@ def probe_offsets(spec):
 # -- deck state on the LEDs --------------------------------------------------------------------------------------------
 
 FARBE = {0x80: (0, 190, 220), 0x81: (240, 150, 30)}  # left = deck A, right = deck B (as on the screens)
-SEITE = {0x80: "links", 0x81: "rechts"}
+PAD_BYTES = 25                                       # bytes 1..24 of a deck report are the eight pads
+MIXER_REPORT = 0x82
 
 
 def lade_karte(pfad):
-    """Read s8_leds.json: byte offsets of the deck button LEDs per side and the two brightness values."""
+    """Read s8_leds.json: {"version": 2, "hell", "gedimmt", "deck": {key name: [byte offsets]}, "mixer": {name: [offsets]}}. The
+    offsets of a deck section count the same in reports 0x80 and 0x81. A key the card does not name stays dark."""
     with open(pfad, encoding="utf-8") as f:
         k = json.load(f)
-    if not isinstance(k, dict) or k.get("version") != 1:
+    if not isinstance(k, dict) or k.get("version") != 2:
         raise ValueError(f"{pfad}: unsupported version")
-    for key in ("hell", "gedimmt", "links", "rechts"):
+    for key in ("hell", "gedimmt", "deck", "mixer"):
         if key not in k:
             raise ValueError(f"{pfad}: missing key {key!r}")
-    for seite in ("links", "rechts"):
-        if not isinstance(k[seite], dict) or "play" not in k[seite] or "loop" not in k[seite]:
-            raise ValueError(f"{pfad}: side {seite!r} needs play and loop")
+    for section, first, report in (("deck", PAD_BYTES, 0x80), ("mixer", 1, MIXER_REPORT)):
+        for name, offsets in k[section].items():
+            if not all(isinstance(o, int) and first <= o < LED_BERICHT_LAENGE[report] for o in offsets):
+                raise ValueError(f"{pfad}: {section} {name!r} has an offset outside the report")
     return k
 
 
-def tasten_zustand(deck, karte):
-    """Brightness of PLAY and LOOP for one entry of /lage decks[] (None = unknown: both dim). CUE stays unlit."""
-    hell, gedimmt = karte["hell"], karte["gedimmt"]
-    if not deck:
-        return {"play": gedimmt, "loop": gedimmt}
-    try:
-        laeuft = int(deck.get("status") or 0) >= 2
-    except (TypeError, ValueError):
-        laeuft = False
-    return {"play": hell if laeuft else gedimmt, "loop": hell if deck.get("loop") else gedimmt}
+def _keys(frame, levels, karte, section):
+    """Bright (True), dim (False) or dark (None, or not named) for every key the card knows."""
+    for name, offsets in karte[section].items():
+        level = levels.get(name)
+        value = 0 if level is None else karte["hell" if level else "gedimmt"]
+        for o in offsets:
+            frame[o] = value
 
 
-def rahmen_fuer_seite(bericht, deck, gesetzt, lage, karte, pad_farben=None, freeze=False):
-    """One full 119-byte LED report of a deck section: pads 1..8 (bytes 1..24) and, with a card, the button bytes.
-    `pad_farben` (8 RGB triples, from s8_loopdeck.led_farben in the loops view) replaces the hot cue pad colours.
-
-    `freeze` lights the FREEZE LED (slice mode) when the card names its offsets under "freeze"; without that key nothing is lit.
-
-    A report carries every LED of the section, so pads and buttons always go out together."""
+def deck_report(bericht, gesetzt, pad_farben, levels, karte):
+    """One full 119-byte LED report of a deck section: pads 1..8 and, with a card, the keys of `levels`. `pad_farben` (8 RGB
+    triples, from s8_lights.pad_colours) replaces the hot cue colours. A report carries every LED of the section, so pads and keys
+    always go out together."""
     frame = bytearray(LED_BERICHT_LAENGE[bericht])
     frame[0] = bericht
     for p in range(8):
@@ -94,15 +91,15 @@ def rahmen_fuer_seite(bericht, deck, gesetzt, lage, karte, pad_farben=None, free
         hell = 1.0 if (p + 1) in gesetzt else 0.06
         frame[1 + 3 * p:4 + 3 * p] = bytes(int(c * hell) for c in FARBE[bericht])
     if karte is not None:
-        decks = (lage or {}).get("decks") or []
-        eintrag = next((d for d in decks if isinstance(d, dict) and d.get("deck") == deck), None)
-        z = tasten_zustand(eintrag, karte)
-        seite = karte[SEITE[bericht]]
-        frame[seite["play"]] = z["play"]
-        for o in seite["loop"]:
-            frame[o] = z["loop"]
-        for o in seite.get("freeze", []):
-            frame[o] = karte["hell"] if freeze else karte["gedimmt"]
+        _keys(frame, levels, karte, "deck")
+    return bytes(frame)
+
+
+def mixer_report(levels, karte):
+    """The LED report of the mixer section (0x82)."""
+    frame = bytearray(LED_BERICHT_LAENGE[MIXER_REPORT])
+    frame[0] = MIXER_REPORT
+    _keys(frame, levels, karte, "mixer")
     return bytes(frame)
 
 

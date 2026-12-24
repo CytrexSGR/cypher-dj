@@ -21,8 +21,9 @@ void Mixer::setze_kanal_graph(int k, CypherBk* g) noexcept {
 }
 
 void Mixer::setze_send_graph(int s, CypherBk* g) noexcept {
-  if (s < 2 || s >= 2 + MIX_SENDS_GRAPH) { bk_zur_freigabe(g); return; }
-  const int i = s - 2;
+  static_assert(MIX_SENDS_GRAPH == PULT_STREAM_SENDS, "tripwire stream-send-graph: the send graph slots are one per stream send of pult.json; a change of streams.send_targets must resize MIX_SENDS_GRAPH and the arrays that use it");
+  const int i = stream_send_of_mix_send(s);
+  if (i < 0 || i >= MIX_SENDS_GRAPH) { bk_zur_freigabe(g); return; }
   graph_platz_setze({send_bk_[i], send_bk_alt_[i], send_blende_[i]}, g);
 }
 
@@ -138,7 +139,7 @@ bool Mixer::send_belegt(int s) const noexcept {
       if (fx3_zuw_[k] || fx3_gew_[k] > 0.0f || fx3_rest_[k] > 0) return true;
   }
   for (int k = 0; k < MIX_ZUEGE; ++k)   // the post-fader send 3 / 4 of any strip
-    if (kz_[k] && kz_[k]->send_offen(s + 2)) return true;
+    if (kz_[k] && kz_[k]->send_offen(MIX_SEND_OF_STREAM_SEND[s])) return true;
   return false;
 }
 
@@ -150,7 +151,7 @@ void Mixer::send_rueckweg(int s, int n) noexcept {
     rueck_zu_[s] = false;
     return;
   }
-  int bus = s + 2;
+  int bus = MIX_SEND_OF_STREAM_SEND[s];
   const int in_bus = bus;
   const int zeile = MIX_BK_SEND_ZEILE + s;         // S14: fx/3 -> row 18 (fx/3/bk/*), fx/4 -> row 19 (fx/4/bk/*)
   // activity of this block: a graph change or open blend, a sample on the bus, a knob that moved

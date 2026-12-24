@@ -1,6 +1,8 @@
 # Werkstatt, Scheibe 05. torch, numpy, scipy kommen aus dem System (--system-site-packages).
 beat_this==1.1.0
-essentia==2.1b6.dev1389
+# dev1389 has no wheel for Python 3.14 (Ubuntu 26.04); dev1438 is the first one that has.
+essentia==2.1b6.dev1389; python_version < "3.14"
+essentia==2.1b6.dev1438; python_version >= "3.14"
 soundfile==0.14.0
 soxr==1.1.0
 einops==0.8.2

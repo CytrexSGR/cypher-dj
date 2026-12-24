@@ -1,0 +1,326 @@
+{
+ "_zweck": "The one hand-kept genre source: per genre of the vocabulary (vokabular.json) the sound types it needs and where that comes from. No graph, preset or kit lists here: djk/tools/genre_cards.py computes them (genre_stock.json and the sections in the djk-craft genre cards) and djk/tools/eignung_build.py reads the archetypes for the graph suitability profile. Per sound: from = a djk-craft card (G6, R10), a recipe card (recipe:bass.acid), a key of sources, or judgement; archetypes = names of the sounds that characterise the genre (only these count for graph suitability). cards: the first one carries the generated section. After a change run python3 djk/tools/eignung_build.py and python3 djk/tools/genre_cards.py.",
+ "sources": {
+  "research-2026-12-16": "genre archetype research for techno, trance, disco, garage and hardstyle, checked adversarially",
+  "research-2026-12-22": "tech house research: two production books, web practice notes, measurements of library tracks and two reference stems; not judged by ear",
+  "judgement": "own judgement, no card or book behind it yet; waits for the ear"
+ },
+ "roles": {
+  "kick": ["drums.kick"],
+  "clap": ["drums.clap", "drums.snare"],
+  "hats": ["drums.hihat", "drums.cymbal"],
+  "percussion": ["percussion.shaker", "percussion.rim", "percussion.conga", "percussion.tom", "percussion.metallic", "percussion.loop"],
+  "kit": ["drums.kit"],
+  "bass": ["bass.rolling", "bass.pluck", "bass.sub", "bass.analog", "bass.acid", "bass.reese", "bass.fm", "bass.wobble"],
+  "chords": ["pluck.stab", "keys.chord", "keys.organ", "keys.electric_piano", "keys.piano"],
+  "lead": ["lead.mono", "lead.poly", "lead.supersaw", "lead.acid", "lead.sync", "lead.fm", "lead.arp", "pluck.synth", "pluck.string", "pluck.mallet", "keys.mallet", "keys.bell"],
+  "pad": ["pad.analog", "pad.strings", "pad.choir", "pad.atmosphere", "pad.granular", "pad.drone"],
+  "fx": ["fx.riser", "fx.downlifter", "fx.impact", "fx.noise", "fx.texture"],
+  "vocal": ["fx.vocal"]
+ },
+ "genres": {
+  "techno": {
+   "label": "techno",
+   "cards": ["G6", "G1", "G3", "G5", "G7"],
+   "mix": {"target": "techno", "own": true},
+   "sounds": {
+    "drums.kick": {"from": "G6"},
+    "drums.clap": {"from": "G1"},
+    "drums.hihat": {"from": "G6"},
+    "drums.cymbal": {"from": "G5"},
+    "percussion.rim": {"from": "G6"},
+    "percussion.metallic": {"from": "G7"},
+    "percussion.tom": {"from": "G7"},
+    "bass.rolling": {"from": "G1"},
+    "bass.sub": {"from": "G3"},
+    "pluck.stab": {"from": "research-2026-12-16", "archetypes": ["Dub chord stab (Basic Channel)", "Hypnotic minimal stab (bandpass chirp)", "Rave chord stab (sampled-chord style)"]},
+    "keys.chord": {"from": "research-2026-12-16", "archetypes": ["Vintage detuned-interval stab (Detroit/house core chord)"]},
+    "lead.mono": {"from": "G1"},
+    "lead.poly": {"from": "research-2026-12-16", "archetypes": ["Hoover stab (Juno 'What the...')"]},
+    "pad.strings": {"from": "research-2026-12-16", "archetypes": ["Detroit string-machine ensemble"]},
+    "pad.atmosphere": {"from": "research-2026-12-16", "archetypes": ["Dark wash (slow filtered pad, Dark City / Celestial Wash type)"]},
+    "pad.drone": {"from": "G7"},
+    "fx.noise": {"from": "G3"},
+    "fx.texture": {"from": "G7"}
+   }
+  },
+  "house": {
+   "label": "house",
+   "cards": ["G11", "G12"],
+   "mix": {"target": "house", "own": true},
+   "sounds": {
+    "drums.kick": {"from": "G11"},
+    "drums.clap": {"from": "G11"},
+    "drums.hihat": {"from": "G11"},
+    "percussion.shaker": {"from": "G11"},
+    "bass.pluck": {"from": "G11", "archetypes": ["Funky, walking pentatonic bass"]},
+    "keys.piano": {"from": "G11", "archetypes": ["Piano riff that rests more than it plays"]},
+    "keys.chord": {"from": "G12"},
+    "pluck.stab": {"from": "G11", "archetypes": ["Stab riff over the bass"]},
+    "lead.mono": {"from": "G11"}
+   }
+  },
+  "deep_house": {
+   "label": "deep house",
+   "cards": ["G10"],
+   "mix": {"target": "deep_house", "own": true},
+   "sounds": {
+    "drums.kick": {"from": "G10"},
+    "drums.clap": {"from": "G10"},
+    "drums.hihat": {"from": "G10"},
+    "percussion.rim": {"from": "G10"},
+    "percussion.shaker": {"from": "G10"},
+    "bass.sub": {"from": "G10", "archetypes": ["Soft round bass on the chord roots"]},
+    "pluck.stab": {"from": "G10", "archetypes": ["Short seventh-chord stab off the kick"]},
+    "keys.chord": {"from": "G10", "archetypes": ["Warm minor seventh chord loop"]},
+    "keys.organ": {"from": "G10"},
+    "keys.electric_piano": {"from": "judgement"},
+    "pad.analog": {"from": "G10"}
+   }
+  },
+  "tech_house": {
+   "label": "tech house",
+   "cards": ["G19"],
+   "mix": {"target": "house", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "research-2026-12-22", "archetypes": ["Short 909-type kick tuned to the key"]},
+    "drums.clap": {"from": "research-2026-12-22", "archetypes": ["Clap on 2 and 4 with a short room"]},
+    "drums.snare": {"from": "research-2026-12-22"},
+    "drums.hihat": {"from": "research-2026-12-22", "archetypes": ["Open hat on the offbeat over quiet sixteenths"]},
+    "drums.cymbal": {"from": "research-2026-12-22"},
+    "percussion.shaker": {"from": "research-2026-12-22", "archetypes": ["Sixteenth shaker with stepped velocity"]},
+    "percussion.rim": {"from": "research-2026-12-22", "archetypes": ["Short rim or clave accent"]},
+    "percussion.conga": {"from": "research-2026-12-22", "archetypes": ["Syncopated conga or bongo, the latin colour"]},
+    "percussion.tom": {"from": "research-2026-12-22"},
+    "percussion.metallic": {"from": "research-2026-12-22"},
+    "drums.kit": {"from": "research-2026-12-22"},
+    "bass.rolling": {"from": "research-2026-12-22", "archetypes": ["Rolling syncopated mid bass, ducked by the kick"]},
+    "bass.pluck": {"from": "research-2026-12-22", "archetypes": ["Short mid bass figure on the offbeats"]},
+    "bass.sub": {"from": "research-2026-12-22"},
+    "pluck.stab": {"from": "research-2026-12-22", "archetypes": ["Dry chord stab on offbeats and pushes"]},
+    "keys.chord": {"from": "research-2026-12-22"},
+    "keys.organ": {"from": "research-2026-12-22", "archetypes": ["House organ chord hit"]},
+    "lead.mono": {"from": "research-2026-12-22"},
+    "pluck.synth": {"from": "research-2026-12-22"},
+    "lead.acid": {"from": "research-2026-12-22"},
+    "fx.riser": {"from": "research-2026-12-22"},
+    "fx.noise": {"from": "research-2026-12-22"},
+    "fx.impact": {"from": "research-2026-12-22"},
+    "fx.downlifter": {"from": "research-2026-12-22"},
+    "fx.texture": {"from": "research-2026-12-22"},
+    "fx.vocal": {"from": "research-2026-12-22", "archetypes": ["Short vocal chop played as rhythm"]}
+   }
+  },
+  "minimal": {
+   "label": "minimal",
+   "cards": ["G2"],
+   "mix": {"target": "minimal", "own": true},
+   "sounds": {
+    "drums.kick": {"from": "G2"},
+    "drums.hihat": {"from": "G2"},
+    "drums.clap": {"from": "G2"},
+    "percussion.rim": {"from": "G2", "archetypes": ["Dry click and rim figure"]},
+    "percussion.metallic": {"from": "G2", "archetypes": ["Small blip percussion"]},
+    "bass.pluck": {"from": "G2", "archetypes": ["Very short bass figure of one or two notes"]},
+    "pluck.synth": {"from": "G2", "archetypes": ["One blip or click figure"]}
+   }
+  },
+  "trance": {
+   "label": "trance",
+   "cards": ["G9"],
+   "mix": {"target": "techno", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "G9"},
+    "drums.snare": {"from": "G9"},
+    "drums.hihat": {"from": "G9"},
+    "bass.pluck": {"from": "research-2026-12-16", "archetypes": ["Trance offbeat 8th bass (digital pluck)"]},
+    "keys.chord": {"from": "research-2026-12-16", "archetypes": ["Gated pad / gated chords (Xpander style)"]},
+    "lead.supersaw": {"from": "research-2026-12-16", "archetypes": ["Uplifting supersaw lead (hands in the air)"]},
+    "lead.poly": {"from": "research-2026-12-16", "archetypes": ["Euphoric pulse/noise lead (Snoman four-osc)"]},
+    "lead.arp": {"from": "G9"},
+    "pluck.synth": {"from": "research-2026-12-16", "archetypes": ["Trance pluck (saw + sine/triangle) and sync pluck"]},
+    "pad.strings": {"from": "research-2026-12-16", "archetypes": ["Supersaw chord bed (breakdown / lift)"]},
+    "pad.analog": {"from": "research-2026-12-16", "archetypes": ["Warm analog rise-and-fall pad"]}
+   }
+  },
+  "progressive": {
+   "label": "progressive",
+   "cards": ["G8"],
+   "mix": {"target": "techno", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "G8"},
+    "drums.clap": {"from": "G8"},
+    "drums.hihat": {"from": "G8"},
+    "bass.rolling": {"from": "G8", "archetypes": ["Rolling bass on the chord roots"]},
+    "keys.chord": {"from": "G8"},
+    "lead.arp": {"from": "G8"},
+    "pluck.synth": {"from": "G8", "archetypes": ["Plucked arpeggio"]},
+    "pad.analog": {"from": "G8", "archetypes": ["Chord pad with a long filter build"]}
+   }
+  },
+  "ambient": {
+   "label": "ambient",
+   "cards": ["G15"],
+   "mix": {"target": "deep_house", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "G15"},
+    "bass.sub": {"from": "G15", "archetypes": ["Dry sub drone on the root"]},
+    "pad.drone": {"from": "G15", "archetypes": ["Held drone on root and fifth"]},
+    "pad.atmosphere": {"from": "G15", "archetypes": ["Slow chord pad, a chord per four bars"]},
+    "pad.granular": {"from": "G15"},
+    "lead.mono": {"from": "G15"},
+    "keys.bell": {"from": "judgement"},
+    "fx.texture": {"from": "G15", "archetypes": ["Wind, grains and shimmer tails"]},
+    "fx.noise": {"from": "G15"}
+   }
+  },
+  "dnb": {
+   "label": "drum and bass",
+   "cards": ["G14", "G18"],
+   "mix": {"target": "techstep", "own": true},
+   "sounds": {
+    "drums.kick": {"from": "G14"},
+    "drums.snare": {"from": "G14", "archetypes": ["Two-step snare with ghost notes"]},
+    "drums.hihat": {"from": "G14"},
+    "drums.cymbal": {"from": "G14"},
+    "percussion.tom": {"from": "G14"},
+    "percussion.shaker": {"from": "G18"},
+    "bass.reese": {"from": "G14", "archetypes": ["Reese in long notes"]},
+    "bass.sub": {"from": "G18", "archetypes": ["Rolling sine sub"]},
+    "pluck.stab": {"from": "G14"},
+    "keys.electric_piano": {"from": "G18", "archetypes": ["Rhodes-like minor ninth chords"]},
+    "keys.mallet": {"from": "G18"},
+    "pluck.synth": {"from": "G18"},
+    "pad.atmosphere": {"from": "G18"}
+   }
+  },
+  "dubstep": {
+   "label": "dubstep",
+   "cards": [],
+   "mix": {"target": "techstep", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "G14"},
+    "drums.snare": {"from": "G14"},
+    "drums.hihat": {"from": "judgement"},
+    "bass.wobble": {"from": "recipe:bass.wobble", "archetypes": ["Tempo-synced wobble bass"]},
+    "bass.sub": {"from": "recipe:bass.wobble", "archetypes": ["Clean sine sub under the wobble"]}
+   }
+  },
+  "electro": {
+   "label": "electro",
+   "cards": [],
+   "mix": {"target": "techno", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "judgement"},
+    "drums.snare": {"from": "judgement"},
+    "drums.hihat": {"from": "judgement"},
+    "bass.analog": {"from": "M20", "archetypes": ["Step-filtered synth bass"]},
+    "bass.acid": {"from": "M20"},
+    "lead.mono": {"from": "judgement"}
+   }
+  },
+  "downtempo": {
+   "label": "downtempo",
+   "cards": [],
+   "mix": {"target": "deep_house", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "judgement"},
+    "drums.snare": {"from": "judgement"},
+    "drums.hihat": {"from": "judgement"},
+    "percussion.shaker": {"from": "judgement"},
+    "bass.sub": {"from": "judgement"},
+    "keys.electric_piano": {"from": "judgement"},
+    "keys.mallet": {"from": "judgement"},
+    "pad.atmosphere": {"from": "judgement"}
+   }
+  },
+  "breaks": {
+   "label": "breaks",
+   "cards": [],
+   "mix": {"target": "techno", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "R10"},
+    "drums.snare": {"from": "R10"},
+    "drums.hihat": {"from": "R10"},
+    "percussion.loop": {"from": "R28", "archetypes": ["Chopped break loop"]},
+    "bass.sub": {"from": "judgement"},
+    "bass.reese": {"from": "judgement"}
+   }
+  },
+  "hardstyle": {
+   "label": "hardstyle",
+   "cards": [],
+   "mix": {"target": "techno", "own": false},
+   "no_word": ["Rawstyle screech lead (research-2026-12-16; the vocabulary has no lead.screech)"],
+   "sounds": {
+    "drums.kick": {"from": "judgement"},
+    "lead.supersaw": {"from": "research-2026-12-16", "archetypes": ["Euphoric supersaw drop lead"]},
+    "keys.chord": {"from": "research-2026-12-16", "archetypes": ["Supersaw chord stack under the melody"]},
+    "pluck.stab": {"from": "research-2026-12-16", "archetypes": ["Gated supersaw stab"]},
+    "pluck.synth": {"from": "research-2026-12-16", "archetypes": ["Euphoric break pluck melody"]},
+    "pluck.mallet": {"from": "research-2026-12-16", "archetypes": ["Arpeggiated bell pluck"]},
+    "pad.analog": {"from": "research-2026-12-16", "archetypes": ["Break chord pad (detuned saw)"]}
+   }
+  },
+  "acid": {
+   "label": "acid",
+   "cards": ["G4"],
+   "mix": {"target": "techno", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "G4"},
+    "drums.clap": {"from": "G4"},
+    "drums.hihat": {"from": "G4"},
+    "bass.acid": {"from": "G4", "archetypes": ["303 line with accents"]},
+    "lead.acid": {"from": "recipe:lead.acid", "archetypes": ["Acid lead"]}
+   }
+  },
+  "disco": {
+   "label": "disco",
+   "cards": [],
+   "mix": {"target": "house", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "G12"},
+    "drums.clap": {"from": "G12"},
+    "drums.hihat": {"from": "G12"},
+    "bass.pluck": {"from": "B5", "archetypes": ["Octave and walking disco bass"]},
+    "keys.chord": {"from": "research-2026-12-16", "archetypes": ["Disco funk chord stab (poly)"]},
+    "pluck.stab": {"from": "research-2026-12-16", "archetypes": ["Oberheim/Prophet synth brass stab"]},
+    "pluck.string": {"from": "research-2026-12-16", "archetypes": ["Poly pizzicato / plucked strings"]},
+    "pad.strings": {"from": "research-2026-12-16", "archetypes": ["Solina string ensemble carpet", "PWM string section 16/8/4 layers"]},
+    "pad.analog": {"from": "research-2026-12-16", "archetypes": ["Swirling filter-disco pad", "Juno/Oberheim warm string pad (brass-to-pad)"]}
+   }
+  },
+  "garage": {
+   "label": "garage",
+   "cards": [],
+   "mix": {"target": "house", "own": false},
+   "no_word": ["Sine organ bass stab (research-2026-12-16; the vocabulary has no bass.organ)", "Garage triple-wave lead (research-2026-12-16; the vocabulary has no lead.garage)"],
+   "sounds": {
+    "drums.kick": {"from": "R10"},
+    "drums.snare": {"from": "R10"},
+    "drums.hihat": {"from": "R10"},
+    "bass.pluck": {"from": "research-2026-12-16", "archetypes": ["Sweeping niche bass (poly bass voice)"]},
+    "keys.organ": {"from": "research-2026-12-16", "archetypes": ["Garage m9 organ stab"]},
+    "keys.electric_piano": {"from": "research-2026-12-16", "archetypes": ["Rhodes-style swung chord"]},
+    "pluck.stab": {"from": "research-2026-12-16", "archetypes": ["Saw stab m7/m9 short"]},
+    "keys.chord": {"from": "research-2026-12-16", "archetypes": ["Thin pulse chord bed"]},
+    "pad.analog": {"from": "research-2026-12-16", "archetypes": ["Warm detuned garage pad"]},
+    "pluck.string": {"from": "research-2026-12-16", "archetypes": ["Pitched staccato string stab"]},
+    "keys.bell": {"from": "research-2026-12-16", "archetypes": ["Bright bell pluck motif"]}
+   }
+  },
+  "idm": {
+   "label": "IDM",
+   "cards": [],
+   "mix": {"target": "techno", "own": false},
+   "sounds": {
+    "percussion.metallic": {"from": "judgement"},
+    "drums.kit": {"from": "judgement"},
+    "bass.fm": {"from": "judgement"},
+    "lead.fm": {"from": "judgement"},
+    "pad.granular": {"from": "judgement"},
+    "fx.texture": {"from": "judgement"}
+   }
+  }
+ }
+}

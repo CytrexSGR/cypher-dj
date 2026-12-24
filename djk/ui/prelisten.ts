@@ -43,7 +43,7 @@ export function kantenZeilen(i: string): string[] {
 
 interface Klient {
   starte(): Promise<void>; laden(p: string): void; play(): void; playUm(monoNs: number): void; pause(): void; springe(s: number): void; loop(a: number, b: number): void; loopAus(): void;
-  geschaetztePosition(): number | null; spielt: boolean;
+  geschaetztePosition(): number | null; spielt: boolean; switchLoop(a: number, b: number): void;
   on(e: string, f: (...a: unknown[]) => void): unknown; once(e: string, f: (...a: unknown[]) => void): unknown; off(e: string, f: (...a: unknown[]) => void): unknown; removeAllListeners(e: string): unknown;
 }
 /** B5: the CLOCK_MONOTONIC ns of the next bar line on the core clock line (/uhr, section 5.2: beat and mono_ns at a block start, extrapolated at the
@@ -59,7 +59,9 @@ export function taktZiel(u: { beat: number; bpm: number; mono_ns: number | bigin
   const ns = Math.round(mono + ((ziel - beat) * 60 / bpm) * 1e9);
   return ns - jetztNs > 9.5e9 ? null : ns;
 }
-export interface Element { pfad: string; typ: 'track' | 'loop' | 'oneshot'; sha: string; bpm?: number | null }
+/** A part of a file in seconds. A loop element with one plays that part only; switchSection moves the running loop to another part of the same length. */
+export interface Section { from_s: number; to_s: number }
+export interface Element { pfad: string; typ: 'track' | 'loop' | 'oneshot'; sha: string; bpm?: number | null; section?: Section }
 
 export function vorhoeerKlientVorgabe(repo: string, i: string, log?: (z: Record<string, unknown>) => void): Klient {
   return new VorhoererKlient({ bin: path.join(repo, 'djk', 'previewer', 'build', 'cypherdj-vorhoerer'), ausgang: `${nameMit('cypherdj-kern', i)}:rueck_erz_8_`,
@@ -79,6 +81,8 @@ export class Vorhoeren {
   private nr = 0;                 // Anfrage-Nummer: eine neuere Anfrage (oder stopp) überholt jede ältere (B1)
   private lade: Promise<void> = Promise.resolve();   // der Vorhörer lädt eine Datei zur Zeit: Anfragen stellen sich hinten an
   private laeuft = false;   // eigene Wahrheit über „spielt": der Klient meldet bei Loops kurz vor B fälschlich ended (m5)
+  private noSwitch = false;   // a previewer built before /v/switch: move by loop and jump instead
+  private lastSwitch: { from: Section; to: Section } | null = null;   // the last switch sent, for that fallback
   private readonly o: VorhoerOptionen;
   constructor(o: VorhoerOptionen) { this.o = o; }
 
@@ -119,8 +123,15 @@ export class Vorhoeren {
       const pfad = (x as { pfad?: string }).pfad;
       if (this.k === k && this.el && pfad !== this.el.pfad && pfad !== this.erwartet) { this.el = null; this.laeuft = false; }   // Review R1: auch nach stopp (erwartet null): der Vorhörer hält jetzt diese Datei bei 0
     });
+    k.on('fehler', (t) => {                            // the previewer refused the switch (built before it knew /v/switch): do it the old way
+      if (this.k !== k || !String(t).includes('/v/switch') || !this.lastSwitch) return;
+      this.noSwitch = true;
+      this.switchByJump(k, this.lastSwitch.from, this.lastSwitch.to);
+      this.lastSwitch = null;
+    });
     k.on('beendet', () => {                            // B2: der Vorhörer-Prozess ist tot (kill, Absturz): nächste Anfrage startet neu
       if (this.k !== k) return;
+      this.noSwitch = false;
       this.k = null; this.start = null; this.el = null; this.laeuft = false;
       void (k as unknown as { stoppe?: () => Promise<void> }).stoppe?.()?.catch?.(() => {});
     });
@@ -174,7 +185,9 @@ export class Vorhoeren {
       }).finally(() => { this.erwartet = null; });
       if (nr !== this.nr) throw ueberholt();             // während des Ladens kam eine neuere Anfrage (oder stopp): nichts spielen
       this.el = { ...e, dauer_s: g.dauer_s };
-      if (e.typ === 'loop') k.loop(0, g.dauer_s);
+      this.lastSwitch = null;
+      if (e.typ === 'loop' && e.section) { k.loop(e.section.from_s, e.section.to_s); k.springe(e.section.from_s); }
+      else if (e.typ === 'loop') k.loop(0, g.dauer_s);
       else { k.loopAus(); if (e.typ === 'track') k.springe(Math.round(g.dauer_s * 0.25 * 1000) / 1000); }
       const zns = ziel ? ziel() : null;
       if (zns === null) k.play(); else k.playUm(zns);
@@ -189,6 +202,23 @@ export class Vorhoeren {
     const s = k.geschaetztePosition() ?? 0;
     const schritt = e.bpm ? (8 * 4 * 60) / e.bpm : 15;   // 8 Takte à 4 Schläge, sonst 15 s
     k.springe(Math.round(Math.max(0, Math.min(e.dauer_s - 1, s + richtung * schritt)) * 1000) / 1000);
+  }
+
+  /** Moves the running loop of a sectioned file to another section of the same length, at the same place of the loop, without a click
+   *  (the previewer crossfades). Nothing happens for a file that was not loaded with a section. */
+  switchSection(to: Section): void {
+    const k = this.k, e = this.el;
+    if (!k || !e?.section) return;
+    const from = e.section;
+    this.el = { ...e, section: to };
+    if (this.noSwitch) return this.switchByJump(k, from, to);
+    this.lastSwitch = { from, to };
+    k.switchLoop(to.from_s, to.to_s);
+  }
+  private switchByJump(k: Klient, from: Section, to: Section): void {
+    const length = from.to_s - from.from_s, at = (((k.geschaetztePosition() ?? from.from_s) - from.from_s) % length + length) % length;
+    k.loop(to.from_s, to.to_s);
+    k.springe(Math.round((to.from_s + at) * 1000) / 1000);
   }
 
   stoppe(): void { this.nr++; this.abbruch?.(); this.laeuft = false; this.k?.pause(); }   // nr++: eine ladende Anfrage soll danach nicht doch noch spielen

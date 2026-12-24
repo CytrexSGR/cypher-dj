@@ -30,7 +30,8 @@ export function aktuell(this: ProjSitzung, ansicht: 'voll' | 'noten_zahl' | 'rev
   // the page (full view) learns the overridden fields from here after a reload (D8); only present when something is overridden
   const ueber = ansicht === 'voll' ? this.uebersteuertListe(o.projekt) : [];
   const mods = ansicht === 'noten_zahl' ? modulatorenLage(o.projekt, this.lage) : undefined;   // proj_lage lists the modulators in readable form (strand 6)
-  return { code: 200, j: { slug: o.slug, projekt, kern, ...lauf, ...(mods ? { modulatoren: mods } : {}), ...(an.length ? { analyse: an } : {}),
+  return { code: 200, j: { slug: o.slug, projekt, kern, ...lauf, ...(mods ? { modulatoren: mods } : {}),
+    ...(an.length ? { analyse: an } : {}),
     ...(o.vorhoeren.size ? { vorhoeren: Object.fromEntries(o.vorhoeren) } : {}),
     // plugins: the T7 name; hosts: the name the plan, the page and proj_lage use
     ...(this.hosts.lage().length ? { plugins: this.hosts.lage(), hosts: this.hosts.lage() } : {}),

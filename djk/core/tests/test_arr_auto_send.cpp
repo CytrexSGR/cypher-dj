@@ -43,7 +43,7 @@ using cdj::LaunchGrund;
 static constexpr int64_t V = 537;
 static int NB = 250;                              // block size: 24000 samples per beat / 250 = 96 blocks per beat (the block size cases below set it and put it back)
 static constexpr double BEAT = 24000.0;
-static const double MITTE = 0.70710677;
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 static const double D = 0.25 * MITTE;             // the direct level of the track on the left channel
 
 static ArrAutoPunkt P(double beat, float wert, uint8_t form = 0) { return ArrAutoPunkt{beat, wert, form}; }
@@ -234,7 +234,7 @@ int main() {
       double schritt = 0.0;
       for (int64_t i = t_swap - 5; i < t_swap + 6 * NB; ++i) schritt = std::max(schritt, std::fabs(nass_lin(m, ref, i + 1) - nass_lin(m, ref, i)));
       std::printf("6: lane -> knob, largest step %.3g (a jump would be %.3g)\n", schritt, D * 0.5);
-      PRUEF(schritt < 5e-4);
+      PRUEF(schritt < 2.83e-3 * D);   // the ramp of one block is D * 0.5 / NB per sample, with 1.4 times air
       PRUEF(nass_lin(m, ref, t_swap + NB - 1) > 0.5 * D * 0.5 && nass_lin(m, ref, t_swap) < 0.02 * D);   // it ramps over the first block
     }
     {  // no lane -> lane -200: silent within one block, no step
@@ -251,7 +251,7 @@ int main() {
         if (d > schritt) schritt = d, wo = i - t_swap;
       }
       std::printf("6: knob -> lane, largest step %.3g at swap%+lld\n", schritt, static_cast<long long>(wo));
-      PRUEF(schritt < 5e-4);
+      PRUEF(schritt < 2.83e-3 * D);
     }
     {  // lane -20 dB -> lane -40 dB: the new lane rules after one block
       TR(m)
@@ -311,9 +311,13 @@ int main() {
     for (int nb : groessen) {
       const int alt = NB;
       NB = nb;
+      // track 3.01 dB down in both runs (nass is relative, so nothing measured moves): at -60 dB one sample of the ramp is about one float step of a
+      // direct level of 0.25, and the rise from naht to naht + 1 would round away
       TR(lref)
+      setze(lref, "spur/1/fader", -3.0103f);
       spiele(lref, snap(&a->a, {}), -200.0f, 9 * 24000, true);
       TR(m)
+      setze(m, "spur/1/fader", -3.0103f);
       spiele(m, snap(&a->a, {P(0.0, -60.0f), P(4.0, 0.0f)}), -6.0206f, 9 * 24000, true);
       const int64_t naht = m.arr.letzte_naht();
       const int64_t blk_ende = (naht / nb + 1) * nb;   // the block holding the seam ends here

@@ -25,6 +25,9 @@ began, times `faktor`. `urteil`: `frisch` below 24, `faellig` from 24, `ruhen` f
 - **Lowering is not resting.** A part at -20 dB still counts. What "its turn" means depends on the role: a lead or a texture
   rests, so take it out completely for a block and bring it back; a kick or a bass is not taken out, change its filter,
   its figure or its role instead.
+- **The groove machines are voices too.** A playing machine is listed under `machines` (`{place, patterns, bars, counter,
+  verdict, changed_by}`, weight 1). Another pattern, an edit of the playing cell or a knob move starts its count over.
+- **Closed is out.** A stream or machine with its fader at -30 dB or lower is named under `closed` and is never due.
 - **The role is a guess** from what sits on the stream (`rolle_quelle: "vermutet"`); set it with `gewissen {aktion: "rolle",
   strom, rolle}`. **The weights are starting values:** at a fast tempo many bars pass in minutes (one session had a texture
   "due to rest" after 89 bars), so scale all weights with `gewissen {aktion: "faktor", wert}` (0.25 to 4).

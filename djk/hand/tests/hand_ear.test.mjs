@@ -348,6 +348,30 @@ test('stopp then start while a request is in flight leaves one timer chain and t
   await ohr.stopp();
 });
 
+test('a set recorded over the ear recording: the ear deletes its own files (seen or not), keeps listening on the set and never stops it', async () => {
+  for (const mitTick of [true, false]) {
+    const { ohr, log, opt } = bau();
+    const d = tmp(), set = path.join(d, 'set.wav');
+    let stand = { laeuft: false, dateien: [] };
+    const o2 = new Ohr({ ...ohr.d, loescheDatei: (f) => fs.rmSync(f, { force: true }), studio: { ...ohr.d.studio, mitschnittStand: async () => stand,
+      mitschnittStart: async (n) => {
+        for (const x of [`${n}-01.wav`, `${n}-02.wav`, `${n}.segmente.json`, `${n}.wav.log`]) fs.writeFileSync(path.join(d, x), 'x');
+        stand = { laeuft: true, dateien: [path.join(d, `${n}-01.wav`)] };
+        return { ok: true, datei: path.join(d, `${n}.wav`) };
+      } } });
+    await o2.start(opt);
+    schreibeWav(set, 10, { offen: true });
+    stand = { laeuft: true, dateien: [set] };   // the ear recording made way
+    if (mitTick) {
+      assert.ok((await o2.tick())?.antwort, 'keeps listening');
+      assert.deepEqual(fs.readdirSync(d), ['set.wav'], 'own files are gone at once');
+    }
+    await o2.stopp();
+    assert.equal(log.gestoppt, 0);
+    assert.deepEqual(fs.readdirSync(d), ['set.wav']);
+  }
+});
+
 test('an own recording keeps enough closed files for the window', async () => {
   const { ohr, log, opt, datei } = bau();
   const fs = ['01', '02', '03', '04', '05', '06'].map((n) => datei.replace('live', `ohr-x-${n}`));

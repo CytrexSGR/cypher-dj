@@ -1,5 +1,6 @@
 // The hand tool `riser` (riser sampler, spec and plan 2026-12-19-riser-sampler): play voice slices as pads whose swell ends on the word, and place the
 // same swell in the arrangement. Each action is the route of the same name (routes /riser/*, areas/riser/area.ts; `clip` is POST /wave/riser).
+import { PLAYER_TRACKS, HALF_TRACKS } from '../ui/areas/live/loop_address.ts';
 import { type Json, http, isObj, type Werkzeug, fehlerAntwort } from './hand_core.ts';
 
 const AKTIONEN = ['laden', 'einstellen', 'stand', 'spielen', 'rendern', 'clip'] as const;
@@ -13,19 +14,19 @@ const mitText = (r: { code: number; j: Json }): { code: number; j: Json; text?: 
 const bereichOk = (b: unknown): boolean => isObj(b) && Number.isInteger(b.von) && Number.isInteger(b.bis) && (b.von as number) >= 0 && (b.bis as number) > (b.von as number);
 
 export const WERKZEUGE_RISER: Werkzeug[] = [
-  { name: 'riser', description: 'RISER: voice slices as pads of a loop deck, each with a swell that ends exactly on the word. '
-      + 'Layout: pads 1 to 16 are the cells of tracks 1 and 2 of a loop deck (deck 1 or 2), the riser of a pad is the cell two tracks to the right in the same row. '
+  { name: 'riser', description: 'RISER: voice slices as pads of the loop player, each with a swell that ends exactly on the word. '
+      + 'Layout: a riser block is a half of the player (tracks 1 to ' + HALF_TRACKS + ' or the other half, named by any of its tracks as track); pads 1 to 16 are the cells of its first two tracks, the riser of a pad is the cell two tracks to the right in the same row. '
       + 'Two kinds with ONE knob each, menge 0..1: Pre-Verb (art verb) is the first part of the slice reversed through the hall and reversed back, s = 0.5 + 4.5 * menge^1.3 seconds (0.25 is 1.24 s, 0.5 is 2.33 s, 1 is 5.0 s); '
       + 'Reverse Echo (art echo) is round(2 + 12 * menge) repeats on a grid (raster 1/2 to 1/64, gefuehl gerade, punktiert or triole) that get quieter away from the word. '
       + 'charakter voll, eng (a band that opens towards the word) or breit (chorus), bewegung = tremolo (Pre-Verb) or ping-pong (Reverse Echo), mix 0..1 is the riser level. '
       + 'A press waits for the next grid point W (at least 80 ms ahead), plays the word at W and starts the riser at W minus its length; when that start has passed, the riser enters mid-way at the matching offset (einstieg_s) and still ends on W, and under 50 ms of riser is left out. '
-      + 'aktion: laden {deck, quelle {clip_id | pfad | sha}, scheiben [{von, bis, name?}] (1..16, pad = index + 1), einstellung?} | einstellen {deck, art?, menge?, charakter?, bewegung?, raster?, gefuehl?, mix?} (every pad renders again, one undo step) | '
-      + 'stand {deck} (settings, text, pads with their riser state bereit, rendert, veraltet, keiner or fehler) | spielen {deck, pad} (answers riser voll, spaet, zu_spaet, keiner, rendert, fehler or abgelehnt) | rendern {deck} | '
+      + 'aktion: laden {track, quelle {clip_id | pfad | sha}, scheiben [{von, bis, name?}] (1..16, pad = index + 1), einstellung?} | einstellen {track, art?, menge?, charakter?, bewegung?, raster?, gefuehl?, mix?} (every pad renders again, one undo step) | '
+      + 'stand {track} (settings, text, pads with their riser state bereit, rendert, veraltet, keiner or fehler) | spielen {track, pad} (answers riser voll, spaet, zu_spaet, keiner, rendert, fehler or abgelehnt) | rendern {track} | '
       + 'clip {rev, clip_id | pfad, bereich {von, bis}, wort_beat, einstellung?, spur_id?, name?} (a riser CLIP in the arrangement that ends on wort_beat, one undo step; refused kein_platz_vorne, ueberlappung, bereich_zu_kurz). '
       + 'Refused: keine_uhr, kein_loopdeck, zelle_leer, kein_riser, hall_render_fehlt, graph_render_fehlt, rev_veraltet, ki_gestoppt.',
     inputSchema: { type: 'object', required: ['aktion'], properties: {
       aktion: { type: 'string', enum: [...AKTIONEN] },
-      deck: { type: 'integer', enum: [1, 2], description: 'laden, einstellen, stand, spielen, rendern: the loop deck (1 = A, 2 = B)' },
+      track: { type: 'integer', minimum: 1, maximum: PLAYER_TRACKS, description: 'laden, einstellen, stand, spielen, rendern: a track of the riser block' },
       quelle: { type: 'object', description: 'laden: {clip_id} or {pfad} or {sha}, the audio the slices come from' },
       scheiben: { type: 'array', minItems: 1, maxItems: 16, items: { type: 'object', required: ['von', 'bis'], properties: { von: { type: 'integer', minimum: 0 }, bis: { type: 'integer', minimum: 1 }, name: { type: 'string' } } },
         description: 'laden: the words as frame ranges at 48 kHz; the first is pad 1' },
@@ -58,8 +59,9 @@ export const WERKZEUGE_RISER: Werkzeug[] = [
         if (typeof p.wort_beat !== 'number' || !Number.isFinite(p.wort_beat) || p.wort_beat < 0) return nein('wort_beat must be the beat of the word (0 or more)');
         return mitText(await http('POST', ROUTE.clip, koerper));
       }
-      if (p.deck !== 1 && p.deck !== 2) return nein('deck must be 1 or 2');
-      if (aktion === 'stand') return mitText(await http('GET', `/riser/stand?deck=${p.deck}`));
+      if (p.deck !== undefined) return nein(`there is no deck argument: name a track of the riser block with track (1..${PLAYER_TRACKS})`);
+      if (!(Number.isInteger(p.track) && (p.track as number) >= 1 && (p.track as number) <= PLAYER_TRACKS)) return nein(`track must be a whole number from 1 to ${PLAYER_TRACKS}`);
+      if (aktion === 'stand') return mitText(await http('GET', `/riser/stand?track=${p.track as number}`));
       if (aktion === 'spielen' && !(Number.isInteger(p.pad) && (p.pad as number) >= 1 && (p.pad as number) <= 16)) return nein('pad must be a whole number from 1 to 16');
       if (aktion === 'laden' && (!Array.isArray(p.scheiben) || p.scheiben.length === 0)) return nein('scheiben must be a list of 1 to 16 ranges {von, bis, name?}');
       return mitText(await http('POST', ROUTE[aktion], koerper));

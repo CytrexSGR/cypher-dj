@@ -23,7 +23,7 @@ jack_client_t* g_client = nullptr;
 cdj::Kern* g_kern = nullptr;
 cdj::Zyklusmesser* g_messer = nullptr;
 cdj_ring_kopf* g_ring = nullptr;
-jack_port_t* g_aus[4];
+jack_port_t* g_aus[CDJ_RING_KANAELE];
 static uint64_t g_eingeblendet = 0;  // nur im Callback
 cdj::Betrieb* g_betrieb = nullptr;  // Scheibe 18
 std::atomic<int> g_cb_tid{0};       // Scheibe 31: Faden des Callbacks, für die Seitenfehler-Zählung (M8)
@@ -51,7 +51,7 @@ cdj::AllAusPlan g_allaus_plan[cdj::ERZ_MIDI_PORTS];                  // Verbinde
 std::atomic<uint64_t> g_allaus_gesendet[cdj::ERZ_MIDI_PORTS] = {};   // B17: vollständig geschriebene All-Offs
 std::atomic<uint64_t> g_allaus_luecken[cdj::ERZ_MIDI_PORTS] = {};    // Zyklen, in denen ein Write scheiterte
 uint8_t g_allaus_tab[cdj::ALLE_AUS_N][3];  // einmal in main() gefüllt, vor jack_activate
-jack_port_t* g_rueck[8][2] = {};                    // Studio S5: §8 rueck_erz_1_L/R bis _8
+jack_port_t* g_rueck[cdj::PULT_STREAM_RETURNS][2] = {};                    // Studio S5: §8 rueck_erz_1_L/R bis _<stream returns of pult.json>
 // D1 K2b (Spec 2.4): Wirt-Slots des Arrangements, §7.1 arr_midi_<s> hinaus, §8 arr_rueck_<s>_L/R herein, je mit All-Off-Plan
 jack_port_t* g_arr_midi[cdj::ARR_WIRT_SLOTS] = {};
 jack_port_t* g_arr_rueck[cdj::ARR_WIRT_SLOTS][2] = {};
@@ -142,7 +142,7 @@ int process(jack_nframes_t n, void*) {
   for (int k = 0; k < cdj::EIN_PAARE; ++k)  // I08: Audio-Eingänge dieses Zyklus
     g_kern->ein(k + 1, g_ein[k][0] ? (const float*)jack_port_get_buffer(g_ein[k][0], n) : nullptr,
                 g_ein[k][1] ? (const float*)jack_port_get_buffer(g_ein[k][1], n) : nullptr);
-  for (int e = 0; e < 8; ++e)  // Studio S5: Rückwege dieses Zyklus; unverbunden liefert JACK Nullen
+  for (int e = 0; e < cdj::PULT_STREAM_RETURNS; ++e)  // Studio S5: Rückwege dieses Zyklus; unverbunden liefert JACK Nullen
     g_kern->rueck(e + 1, g_rueck[e][0] ? (const float*)jack_port_get_buffer(g_rueck[e][0], n) : nullptr,
                   g_rueck[e][1] ? (const float*)jack_port_get_buffer(g_rueck[e][1], n) : nullptr);
   for (int s = 0; s < cdj::ARR_WIRT_SLOTS; ++s)  // D1 K2b: Rückwege der Wirt-Slots in die Spur, die den Slot spielt
@@ -175,6 +175,13 @@ int process(jack_nframes_t n, void*) {
     if (!g_midi_aus[p]) continue;
     void* mb = jack_port_get_buffer(g_midi_aus[p], n);
     jack_midi_clear_buffer(mb);
+    if (const cdj::ClockAus* uhr = g_kern->device_aus(p + 1)) {   // a device port: its clock bytes and notes in one ascending stream
+      const auto r = cdj::device_port_zyklus(g_allaus_plan[p], (int64_t)cu * 1000, g_allaus_tab, g_kern->midi_aus(p + 1), *uhr, n,
+                                             [&](uint32_t t, const uint8_t* b, int len) { return jack_midi_event_write(mb, t, b, static_cast<size_t>(len)) == 0; });
+      if (r == cdj::AllAusPlan::GESENDET) g_allaus_gesendet[p].fetch_add(1, std::memory_order_relaxed);
+      else if (r == cdj::AllAusPlan::PUFFER_VOLL) g_allaus_luecken[p].fetch_add(1, std::memory_order_relaxed);
+      continue;
+    }
     {  // F06: All-Off vor den regulären Ereignissen bei t=0 (Plan und Fortsetzung bei vollem Puffer: edges.h)
       const auto r = g_allaus_plan[p].zyklus((int64_t)cu * 1000, [&](int i) { return jack_midi_event_write(mb, 0, g_allaus_tab[i], 3) == 0; });
       if (r == cdj::AllAusPlan::GESENDET) g_allaus_gesendet[p].fetch_add(1, std::memory_order_relaxed);
@@ -203,8 +210,8 @@ int process(jack_nframes_t n, void*) {
   g_arr_rb_verloren.store(g_kern->arr_rb().verloren(), std::memory_order_relaxed);
   g_arr_rb_abgelehnt.store(g_kern->arr_rb().parameter_abgelehnt(), std::memory_order_relaxed);
   if (g_kern->neue_zeitachse()) g_messer->neue_generation();
-  float* aus[4];
-  for (int k = 0; k < 4; ++k) aus[k] = (float*)jack_port_get_buffer(g_aus[k], n);
+  float* aus[CDJ_RING_KANAELE];
+  for (int k = 0; k < (int)CDJ_RING_KANAELE; ++k) aus[k] = (float*)jack_port_get_buffer(g_aus[k], n);
   cdj_ausgang(cdj_ring_daten(g_ring), cdj_lade(&g_ring->w) - n, (int)n, aus, &g_eingeblendet);  // Block dieses Zyklus
   g_betrieb->zyklus_ende(cf, (int64_t)cu * 1000, n, *g_kern);  // 18: Anker, Karte, Befehle ins Echtzeit-Fach
   if (g_ws) __atomic_store_n(&g_ws->zaehler, cdj_lade(&g_ring->w), __ATOMIC_RELEASE);  // 18: Lebenszeichen an den Wächter

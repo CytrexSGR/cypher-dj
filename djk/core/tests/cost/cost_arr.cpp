@@ -155,6 +155,7 @@
 #include "cypherdj/reverb_pool.h"
 #include "cypherdj/core.h"
 #include "cypherdj/warp_factory.h"
+#include "stretch_load.h"
 
 namespace cdj {
 struct ArrPruefZugang {   // friend of Arrangement: voices that play a clip with a gain envelope, and of those the ones whose held factor has left 1.0 (the envelope really runs)
@@ -272,61 +273,6 @@ namespace {
 
 constexpr int64_t WARP_FPB125 = 23040;   // Frames je Beat einer 125-BPM-Quelle
 
-// Das Band einer nachgebildeten Keylock-Quelle: ein Ton, Basis 128
-struct LastQuelle : cdj::DehnerQuelle {
-  float hz;
-  explicit LastQuelle(float h) : hz(h) {}
-  void band(int64_t ab, int n, float* l, float* r) const noexcept override {
-    for (int i = 0; i < n; ++i) l[i] = r[i] = 0.2f * std::sin(6.2831853f * hz * static_cast<float>((ab + i) % 480000) / 48000.0f);
-  }
-  double basis_bpm() const noexcept override { return 128.0; }
-};
-
-struct Last {   // sechs Bungee-Dehner wie 4 Decks und 2 Boxen
-  std::vector<std::unique_ptr<cdj::DehnerBasis>> d;
-  std::vector<LastQuelle> q;
-  std::vector<float> l, r;
-  int64_t s = 0;
-  Last() : l(static_cast<size_t>(kosten_block())), r(static_cast<size_t>(kosten_block())) {
-    for (int i = 0; i < 6; ++i) q.emplace_back(180.0f + 40.0f * static_cast<float>(i));
-  }
-  bool baue(const cdj::Karte& k, int64_t s_h) {
-    cdj::DehnerOptionen o;
-    o.maschine = cdj::DehnerMaschine::Bungee;
-    o.bungee_fein = false;
-    for (int i = 0; i < 6; ++i) {
-      d.push_back(cdj::dehner_neu(i + 1, o));
-      if (!d.back()) return false;
-    }
-    s = s_h;
-    for (int i = 0; i < 6; ++i) {
-      cdj::AnsatzAuftrag a;
-      a.quelle = &q[static_cast<size_t>(i)];
-      a.s_h = s_h;
-      a.anker = {k.beat_at(static_cast<double>(s_h)), 0.0};
-      a.karte = k;
-      a.generation = 1;
-      d[static_cast<size_t>(i)]->ansetzen(a);
-      cdj::KartenStand ks;
-      ks.karte = k;
-      ks.anker = a.anker;
-      ks.generation = 1;
-      d[static_cast<size_t>(i)]->karte_veroeffentlichen(ks);
-      d[static_cast<size_t>(i)]->ring().setze_epoche(d[static_cast<size_t>(i)]->epoche());
-    }
-    return true;
-  }
-  // ein Zyklus: füllen und kosten_block() Frames aus jedem Ring nehmen (wie der Callback einer Quelle); false: ein Ring war leer
-  bool zyklus() {
-    bool ok = true;
-    for (auto& x : d) {
-      x->fuelle_synchron();
-      if (s >= 0 && x->ring().lies_bis(s, kosten_block(), l.data(), r.data()) != kosten_block()) ok = false;
-    }
-    s += kosten_block();
-    return ok;
-  }
-};
 
 void bericht_zeile(const char* lage, const char* was, std::vector<double>& us) {
   std::sort(us.begin(), us.end());
@@ -415,10 +361,10 @@ int warp_lage(const char* lage, int n, bool tor, const std::string& ordner, cdj:
                  tor ? ", das Tor von AK31 gilt so nicht (rc 2)" : "");
     if (tor) prio_falsch = true;
   }
-  Last last;
+  cdj_cost::StretchLoad last(6, kosten_block());
   int rc = prio_falsch ? 2 : 0;
   for (int i = 0; i < 6; ++i) l.zyklus();   // Laden, Einsatz (mit Werk 2 048 Samples später) und erste Stimmen
-  if (!last.baue(l.kern->karte(), l.kern->sample() + 8192)) {
+  if (!last.setup(l.kern->karte(), l.kern->sample() + 8192)) {
     std::fprintf(stderr, "kosten_arr: %s: keine Bungee-Dehner für die Last (ohne Bungee gebaut)\n", lage);
     return 2;
   }
@@ -442,7 +388,7 @@ int warp_lage(const char* lage, int n, bool tor, const std::string& ordner, cdj:
     const int64_t t0 = jetzt_ns();
     l.kern->zyklus(kosten_block(), t0);
     const int64_t t1 = jetzt_ns();
-    const bool ok = last.zyklus();
+    const bool ok = last.cycle();
     const int64_t t2 = jetzt_ns();
     cdj::Ereignis ev;
     while (l.ere->hole(ev)) {

@@ -30,7 +30,7 @@ const antwortenVoll = (m, u, k) => {
   if (u === '/graph/plaetze') return [200, { plaetze: [{ id: 'strom/5', graph: 'synth-mono' }, { id: 'strom/10', graph: 'fx-federhall' }, { id: 'fx/3', graph: null }, { id: 'fx/4', graph: null }, { id: 'master', graph: null }] }];
   if (u === '/proj/routing') return [200, { slug: 'live', straenge: [] }];
   if (u === '/maschine/stand') return [200, { 1: { typ: 'rb338', spuren: [] }, 2: null, 3: null, 4: null }];
-  if (u === '/loopdeck/stand') return [200, { decks: { 1: null, 2: { platz: 2, ausgang_platz: 4, spuren: [{ zellen: [{}, {}, null, null, null, null, null, null] }, { zellen: [{}, null, null, null, null, null, null, null] }] } }, beat: 12, bpm: 124 }];
+  if (u === '/loopdeck/stand') return [200, { player: { place: 9, tracks: [[{}, {}, null], [{}, null, null]].map((zellen, i) => ({ track: i + 1, zellen })) }, beat: 12, bpm: 124 }];
   if (u === '/mitschnitt/stand') return [200, { laeuft: false }];
   if (u.startsWith('/pegel')) return [200, pegelVoll()];
   if (u === '/kits') return [200, { kits: [{ name: 'battery' }, { name: 'tr808' }] }];
@@ -96,7 +96,7 @@ test('U1 ueberblick: a full studio reads as eight streams with kind, owner and s
   assert.equal(s(5).trim_db, undefined, 'a trim of 0 is not worth a field');
   assert.deepEqual(j.plaetze, [{ platz: 'A', streifen: 'deck/1', typ: 'maschine', inhalt: 'rb338', fader_db: 0, signal: true }, { platz: 'B', streifen: 'deck/2', typ: 'seq', signal: false }, { platz: 'C', streifen: 'pad/1', typ: 'strudel', trim_db: 8, signal: false }, { platz: 'D', streifen: 'pad/2', typ: 'loops', signal: false }]);
   assert.deepEqual(j.maschinen, [{ platz: 'A', typ: 'rb338', signal: true }]);
-  assert.deepEqual(j.loopdecks, [{ deck: 2, platz: 'D', zellen: 3, von: 32, signal: false }]);
+  assert.deepEqual([j.loopplayer.platz, j.loopplayer.tracks, j.loopplayer.zellen, j.loopplayer.von], ['L', 2, 3, 6]);
   assert.deepEqual(j.graphen, { belegt: { 'strom/5': 'synth-mono', 'strom/10': 'fx-federhall' }, frei: 3, werkzeug: 'graph_plaetze' });
   assert.deepEqual(j.effekte.farb_effekt, { art: 2, name: 'DUB ECHO', alle: ['FILTER', 'SPACE', 'DUB ECHO', 'SWEEP', 'NOISE', 'CRUSH'], eigen: { 'pad/2': 'NOISE' } }, 'the chosen Colour FX is read, not a constant; a channel with an own type is listed, one at -1 (follows) is not');
   assert.deepEqual(j.effekte.sendet, { 'strom/5': [3] });
@@ -144,14 +144,14 @@ test('U3 ueberblick: a place list of null (no live project) and no project are a
     if (u === '/lage') { const l = volleLage(); l.plaetze = null; return [200, l]; }
     if (u === '/proj/routing') return [200, { slug: null }];
     if (u === '/maschine/stand') return [200, { 1: null, 2: null, 3: null, 4: null }];
-    if (u === '/loopdeck/stand') return [200, { decks: { 1: null, 2: null }, beat: null, bpm: null }];
+    if (u === '/loopdeck/stand') return [200, { player: null, decks: { 1: null, 2: null }, beat: null, bpm: null }];
     return antwortenVoll(m, u, k);
   });
   const r = await rufe(c, 'ueberblick');
   assert.equal(r.j.plaetze, undefined);
   assert.equal(r.j.projekt, undefined);
   assert.equal(r.j.maschinen, undefined);
-  assert.equal(r.j.loopdecks, undefined);
+  assert.equal(r.j.loopplayer, undefined);
   assert.match(r.j.plaetze_hinweis, /live project/);
 });
 
@@ -201,7 +201,8 @@ test('U8 instructions: the initialize answer tells a new session to call ueberbl
   assert.match(i, /first/i);
   assert.match(i, /1, 2, 3, 5, 6, 7, 9, 10/, 'the eight streams');
   assert.match(i, /no ninth/);
-  assert.match(i, /A to D/, 'the four places');
+  assert.match(i, /A to L/, 'the places');
+  assert.match(i, /L is the loop player/, 'the loop player place');
   assert.match(i, /studio/, 'names the studio tool for patterns');
   for (const k of ['djk-live', 'djk-jam', 'djk-production', 'djk-craft', 'djk-measure', 'djk-set', 'djk-release']) assert.match(i, new RegExp(k), `names the skill ${k}`);
   assert.ok(i.length <= 1200, `short enough to be read: ${i.length}`);

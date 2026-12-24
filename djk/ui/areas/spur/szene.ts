@@ -7,15 +7,28 @@ import { GRUND_TEXT } from '../../http/reasons.ts';
 import { PFAD, containerFrei } from '../../hand_operation.ts';
 import { istStromZeile } from '../../stream_alias.ts';
 import { beatZuMono, wirtRuf, stromVonZiel, MAX_TEILE, type Fahrt } from '../../track.ts';
-import { SZENE_NAME, SZENE_MAX_TAKTE, AUTO_ROTIERT, istAutomatisch, reglerFuerSzene, schreibeSzene, schreibeAutomatisch, allesStill, leseSzene, szeneDa, loescheSzene, listeSzenen, planeLaden, planeGraphen, klingt, type Szene, type SzeneKlang, type SzeneSpur } from '../../szene.ts';
+import { SZENE_NAME, SZENE_MAX_TAKTE, AUTO_ROTIERT, istAutomatisch, reglerFuerSzene, mischpultStand, schreibeSzene, schreibeAutomatisch, allesStill, leseSzene, szeneDa, loescheSzene, listeSzenen, planeLaden, planeGraphen, klingt, type Szene, type SzeneKlang, type SzeneSpur } from '../../szene.ts';
+import { loeseAlias } from '../../stream_alias.ts';
 import { AUFBAU_NAME, aufbauBlock, aufbauWarnung, aufbauDa, schreibeAufbau, leseAufbau, listeAufbauten, loescheAufbau, aufbauZumLaden, type Aufbau } from '../../setup.ts';
 import { aufbauOrdnerVorgabe } from '../../paths.ts';
 import { reglerInfo } from '../../../conductor/src/controls_info.ts';
 import { leseMusterStand, leseVersatz } from '../../../generator/src/pattern_state.mjs';
 import { ALLE_STROEME, istBkStrom, stromVonKanal } from '../../../contract/streams.ts';
+import { stripOfPlace } from '../../../contract/pult.ts';
+import { lockedRaise } from '../devices/place_input.ts';
+import { machinesSentence, machinesShown, anyRunning, sameSound } from '../../scene_machines.ts';
+import { machineSnapshot, machinePlanned, machineBuild, machineMovesAt, machineStart, atAnchor, keepsStrip, tracksHolding, type MachineStep, type MachineRefusal } from './scene_machines.ts';
 import { ueberProjekt, KLANG_GRUPPEN } from '../../server_kopf.ts';
 import type { SpurLauf } from '../../server_kopf.ts';
 import type { Oberflaeche } from '../../server.ts';
+
+// The mixer rows including the ones the core never reported (szene.ts mischpultStand). Without a core clock the server has heard nothing: nothing is filled in.
+// gespeichert: the load plan passes the rows of the snapshot it is about to restore.
+function mischStand(this: Oberflaeche, regler: Record<string, number> = this.stand.regler, gespeichert?: Record<string, number>): Record<string, number> {
+  if (!this.kern.uhr) return regler;
+  const projekt = this.proj.zugang.offen()?.projekt ?? null;
+  return mischpultStand(regler, ueberProjekt, (p) => { const a = loeseAlias(projekt, p, () => null); return a.art === 'zeile' ? a.pfad : null; }, gespeichert);
+}
 
 export async function szeneSammeln(this: Oberflaeche): Promise<Szene> {
   const u = this.kern.uhr as unknown as { beat: number; bpm: number } | null;
@@ -40,9 +53,10 @@ export async function szeneSammeln(this: Oberflaeche): Promise<Szene> {
   const spuren: SzeneSpur[] = [...this.spuren].filter(([, l]) => l.quelle === 'cypher' && l.schleife)
     .map(([name, l]) => ({ name, fahrten: l.fahrten, schleife_takte: (l.schleife as { n: number }).n }));
   const lage = this.lage();
-  return { v: 1, geschrieben: new Date().toISOString(), takt: Math.floor((u?.beat ?? 0) / proTakt) + 1, bpm: u?.bpm ?? null, muster,
+  const machines = machineSnapshot.call(this);
+  return { ...(machines ? { machines } : {}), v: 1, geschrieben: new Date().toISOString(), takt: Math.floor((u?.beat ?? 0) / proTakt) + 1, bpm: u?.bpm ?? null, muster,
     ...(Object.keys(versatz).length ? { versatz } : {}), ...(Object.keys(anker).length ? { anker } : {}), ...(Object.keys(bezeichnung).length ? { bezeichnung } : {}),
-    regler: reglerFuerSzene(this.stand.regler, ueberProjekt), graphen: Object.fromEntries(Object.entries(this.stand.graphen_geladen).filter(([, n]) => !!n)),
+    regler: reglerFuerSzene(mischStand.call(this), ueberProjekt), graphen: Object.fromEntries(Object.entries(this.stand.graphen_geladen).filter(([, n]) => !!n)),
     fx: structuredClone(this.stand.fx), fx_zuweisung: structuredClone(this.stand.fxZuweisung), fx_routing: this.stand.fxRouting, klang, spuren,
     info: { plaetze: lage.plaetze ?? null, decks: lage.decks ?? null } };
 }
@@ -59,13 +73,18 @@ export async function szene(this: Oberflaeche, d: Record<string, unknown>, a: ht
   if (typeof name !== 'string' || !SZENE_NAME.test(name)) return this.json(a, 400, { fehler: 'name', text: 'name must match [a-z0-9_-]{1,32}' });
   if (aktion === 'sichern' || aktion === 'ersetzen') {
     if (aktion === 'sichern' && !istAutomatisch(name) && szeneDa(ordner, name)) return this.json(a, 409, { fehler: 'szene_vorhanden', name, text: GRUND_TEXT.szene_vorhanden });
-    const s = await this.szeneSammeln();
-    // A3: a silence over silence would replace the sound to come back to; automatic names keep three generations
-    if (name === '_vor_stille' && allesStill(s)) return this.json(a, 200, { ok: true, name, geschrieben: false, grund: 'schon_still' });
+    let s = await this.szeneSammeln();
+    // A3: a silence over silence would replace the sound to come back to; automatic names keep three generations. A running machine is sound too:
+    // the kept picture stays only while machines, their knobs and the controls are as they were in it. Once any of that changed, something else
+    // sounded since, and the picture is what sounds now (without the streams of then; the older one moves to -1).
+    if (name === '_vor_stille' && allesStill(s)) {
+      const alt = leseSzene(ordner, name);
+      if (!anyRunning(s.machines) || (alt && sameSound({ ...alt, regler: mischStand.call(this, alt.regler) }, s))) return this.json(a, 200, { ok: true, name, geschrieben: false, grund: 'schon_still' });
+    }
     if (AUTO_ROTIERT.includes(name)) schreibeAutomatisch(ordner, name, s); else schreibeSzene(ordner, name, s);
     this.opt.log?.({ typ: 'szene_sichern', name, quelle: this.quelle(), takt: s.takt });
     return this.json(a, 200, { ok: true, name, takt: s.takt, muster: Object.keys(s.muster).map(Number), regler: Object.keys(s.regler).length,
-      graphen: Object.keys(s.graphen), klang: Object.keys(s.klang), spuren: s.spuren.map((x) => x.name) });
+      graphen: Object.keys(s.graphen), klang: Object.keys(s.klang), spuren: s.spuren.map((x) => x.name), ...(s.machines ? { machines_text: machinesSentence(s.machines) } : {}) });
   }
   const s = leseSzene(ordner, name);
   if (!s) return this.json(a, 404, { fehler: 'szene_unbekannt', name, text: GRUND_TEXT.szene_unbekannt });
@@ -74,7 +93,7 @@ export async function szene(this: Oberflaeche, d: Record<string, unknown>, a: ht
       const { patch_b64, ...rest } = k ?? { art: '' };
       return [g, { ...rest, ...(typeof patch_b64 === 'string' ? { patch_bytes: Buffer.from(patch_b64, 'base64').length } : {}) }];
     }));
-    return this.json(a, 200, { ok: true, name, szene: { ...s, klang } });
+    return this.json(a, 200, { ok: true, name, szene: { ...s, klang, ...(s.machines ? { machines: machinesShown(s.machines) } : {}) } });
   }
   if (aktion === 'plan') {   // read only: the streams a load would send again, and why
     if (!this.kern.uhr) return this.json(a, 409, { fehler: 'keine_uhr' });
@@ -160,11 +179,12 @@ export type StromGrund = 'start' | 'text' | 'blende' | 'phase' | 'bezeichnung' |
 // stream out as there). Nothing is written, nothing is saved. The page lists these rows before it asks; a load a moment later may anchor one bar later.
 // Reasons: start (the stream is silent now), text (another pattern), blende (the same pattern, its fades move on), phase (the same pattern, another
 // phase offset), bezeichnung (only the label), still (the stream plays now, the snapshot has none).
-export function szenePlan(this: Oberflaeche, s: Szene, takte: number): { anker_takt: number; muster: { strom: number; art: StromGrund }[]; ausgelassen: { ziel: string; grund: string }[] } {
+export function szenePlan(this: Oberflaeche, s: Szene, takte: number): { anker_takt: number; muster: { strom: number; art: StromGrund }[]; regler: string[]; ausgelassen: { ziel: string; grund: string }[]; machines?: MachineStep[] } {
   const ankerTakt = this.szeneAnkerTakt();
   const jetzt = stromStand.call(this);
-  const plan = planeLaden(s, { ...jetzt, regler: this.stand.regler, graphen: this.stand.graphen_geladen }, takte, () => false, ankerTakt);
-  const muster: { strom: number; art: StromGrund }[] = [], ausgelassen: { ziel: string; grund: string }[] = [];
+  const plan = planeLaden(s, { ...jetzt, regler: mischStand.call(this, this.stand.regler, s.regler), graphen: this.stand.graphen_geladen }, takte, () => false, ankerTakt);
+  const machines = s.machines ? machinePlanned.call(this, s.machines, this.proTakt() * (ankerTakt - 1)) : null;
+  const muster: { strom: number; art: StromGrund }[] = [], ausgelassen: { ziel: string; grund: string }[] = (machines?.refused ?? []).map(machineLeftOut);
   for (const m of plan.muster) {
     if (istBkStrom(m.strom) && !this.erzeugerLebt(m.strom)) { if (m.text !== 'silence') ausgelassen.push({ ziel: `strom:${m.strom}`, grund: 'strom_ohne_erzeuger' }); continue; }
     if (!leseMusterStand(this.musterOrdner(m.strom)).autonom) { ausgelassen.push({ ziel: `strom:${m.strom}`, grund: 'auto_aus' }); continue; }
@@ -177,8 +197,9 @@ export function szenePlan(this: Oberflaeche, s: Szene, takte: number): { anker_t
     else art = 'bezeichnung';
     muster.push({ strom: m.strom, art });
   }
-  return { anker_takt: ankerTakt, muster, ausgelassen };
+  return { anker_takt: ankerTakt, muster, regler: plan.regler.map((f) => f.ziel), ausgelassen, ...(machines ? { machines: machines.steps } : {}) };
 }
+const machineLeftOut = (r: MachineRefusal): { ziel: string; grund: string; text: string } => ({ ziel: `maschine/${r.platz}`, grund: r.grund, text: r.text });
 // A4 order: save _vor_laden; load differing graphs (vorgaben false: the knob values come from the scene); stop a running szene-<name>; THEN read the
 // state fresh, choose the anchor and plan patterns and controls from that state; start the track (one retry on anker_vorbei); Surge setze and FX at the
 // same anchor, each after a fresh Stop Cypher check.
@@ -197,11 +218,21 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
   const alt = this.spuren.get(spurName);
   if (alt && alt.quelle === 'cypher') await this.spurAbbrechen(spurName, alt, 'cypher');   // a restore of the same scene still running
   if (this.kiGestoppt) return this.json(a, 409, { fehler: 'ki_gestoppt', graphen, ausgelassen });
+  // machines next: cells are written and missing machines put on their places now, launched at the anchor. A place that is refused or left alone
+  // keeps its strip and its machine rows as they are.
+  const geraete = s.machines ? await machineBuild.call(this, s.machines) : [];
+  if (this.kiGestoppt) return this.json(a, 409, { fehler: 'ki_gestoppt', graphen, ausgelassen });
+  const gesperrt = geraete.flatMap((d) => (keepsStrip(d) ? [`${stripOfPlace(d.platz)}/`, `maschine/${d.platz}/`] : []));
+  // the strips of the restored machines: a closed one has to open, or the machine plays into nothing
+  const zuOeffnen = geraete.flatMap((d) => (keepsStrip(d) ? [] : ['fader', 'trim'].map((f) => `${stripOfPlace(d.platz)}/${f}`)));
+  // a new content starts at GAIN 0 dB, which the server may not have read back yet: the stored trim of such a place is always sent
+  const neueTrims = geraete.filter((d) => d.action === 'placed' || d.action === 'replaced').map((d) => `${stripOfPlace(d.platz)}/trim`);
   const proTakt = this.proTakt();
   // the plan from the state as it is now (the graph loads may have taken seconds)
   const planen = (ankerTakt: number) => {
     const { muster: jetztMuster, versatz: jetztVersatz, bezeichnung: jetztBez } = stromStand.call(this);
-    const plan = planeLaden(s, { muster: jetztMuster, regler: this.stand.regler, graphen: this.stand.graphen_geladen, versatz: jetztVersatz, bezeichnung: jetztBez }, takte,
+    const jetztRegler = Object.fromEntries(Object.entries<number>(mischStand.call(this, this.stand.regler, s.regler)).filter(([p]) => !neueTrims.includes(p)));
+    const plan = planeLaden(s, { muster: jetztMuster, regler: jetztRegler, graphen: this.stand.graphen_geladen, versatz: jetztVersatz, bezeichnung: jetztBez }, takte,
       (p) => { const e = reglerInfo(p)?.einheit; return e === 'schalter' || e === 'stufe'; }, ankerTakt);
     const anker = proTakt * (ankerTakt - 1), weg: { ziel: string; grund: string }[] = [];
     // every move checked on its own with Cypher's rules; a refused one is listed and left out
@@ -215,12 +246,17 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
     }
     let teile = 0;
     for (const f of plan.regler) {
+      if (gesperrt.some((k) => f.ziel.startsWith(k))) continue;
       const nach = f.nach as number;
+      // with takte 0 the ramp rule would refuse to open it: one bar instead of leaving it out
+      if (zuOeffnen.includes(f.ziel) && this.rampePflicht(f.ziel, nach, f.takte ?? 0)) f.takte = 1;
       const grund = !PFAD.test(f.ziel) ? 'pfad'
         : reglerInfo(f.ziel)?.nurHand ? 'nur_hand'
         : ueberProjekt(f.ziel) && !istStromZeile(this.proj.zugang.offen()?.projekt ?? null, f.ziel) ? 'ueber_projekt'
         : (this.spurAliasFehler([f])?.fehler as string | undefined)
           ?? (((st) => (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom ? 'auto_aus' : null))(this.stromVonZielOffen(f.ziel)))
+          // the raise of an unreleased audio input: the track start refuses the whole track for one such move, so it is left out here
+          ?? (lockedRaise(this.proj.sitzung.inputPlaces(), this.proj.sitzung.inputOf, this.stand.regler, f.ziel, nach) !== null ? 'eingang_nicht_frei' : null)
           ?? (this.rampePflicht(f.ziel, nach, f.takte ?? 0) ? 'nur_rampe' : null)
           ?? (teile >= MAX_TEILE ? 'zu_viele' : null);
       if (grund) { weg.push({ ziel: f.ziel, grund }); continue; }
@@ -234,11 +270,11 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
   let lauf: SpurLauf | undefined;
   if (p.fahrten.length) {
     let fang = this.innenAntwort();
-    await this.spurStart({ spur: { name: spurName, fahrten: p.fahrten }, anker_takt: p.ankerTakt }, fang as unknown as http.ServerResponse, { versatz: p.versatz, ohnePruefung: true });
+    await this.spurStart({ spur: { name: spurName, fahrten: p.fahrten }, anker_takt: p.ankerTakt }, fang as unknown as http.ServerResponse, { versatz: p.versatz, ohnePruefung: true, state: true });
     if (fang.code === 409 && fang.j().fehler === 'anker_vorbei') {   // the clock moved past the anchor while the track started: once more, fresh
       p = planen(this.szeneAnkerTakt());
       fang = this.innenAntwort();
-      await this.spurStart({ spur: { name: spurName, fahrten: p.fahrten }, anker_takt: p.ankerTakt }, fang as unknown as http.ServerResponse, { versatz: p.versatz, ohnePruefung: true });
+      await this.spurStart({ spur: { name: spurName, fahrten: p.fahrten }, anker_takt: p.ankerTakt }, fang as unknown as http.ServerResponse, { versatz: p.versatz, ohnePruefung: true, state: true });
     }
     const j = fang.j();
     if (fang.code !== 200) {
@@ -272,21 +308,20 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
     if (lauf && this.spuren.get(spurName) === lauf) { lauf.gruppen.add(g); this.spurenSichern(); }
     klang.push(g);
   }
+  // machine launches, knobs and strips at the anchor, planned from the state as it is now
+  const maschinen = s.machines ? machineMovesAt.call(this, geraete, anker, takte) : null;
+  const replaced = maschinen && lauf ? await machineStart.call(this, spurName, lauf, maschinen, anker) : [];
+  // a track of that name that is not this restore's (the human's) keeps the launches from going out: say so
+  if (!lauf && maschinen && (maschinen.moves.length || maschinen.strips.length)) ausgelassen.push({ ziel: 'maschine', grund: 'laeuft' });
+  ausgelassen.push(...(maschinen?.refused ?? []).map(machineLeftOut));
   // B7: the FX at the anchor: a timer on the core beat like the pattern timer; Stop Cypher is checked again when it fires
   const fx = await this.szeneFxLaden(s, ausgelassen, true);
   if (fx.length && lauf) {
-    const meiner = lauf;
-    const zeit = setInterval(() => {
-      if (this.spuren.has(spurName) && this.spuren.get(spurName) !== meiner) { clearInterval(zeit); return; }
-      const beat = (this.kern.uhr as unknown as { beat: number } | null)?.beat;
-      if (beat === undefined || beat < anker) return;
-      clearInterval(zeit);
+    atAnchor.call(this, spurName, lauf, anker, () => {
       if (this.kiGestoppt) { this.opt.log?.({ typ: 'szene_fx', name, fx: [], ausgelassen: [{ ziel: 'fx', grund: 'ki_gestoppt' }] }); return; }
       const weg: { ziel: string; grund: string }[] = [];
       void this.qs.run('cypher', () => this.szeneFxLaden(s, weg)).then((fertig) => this.opt.log?.({ typ: 'szene_fx', name, fx: fertig, ausgelassen: weg }));
-    }, 50);
-    zeit.unref();
-    meiner.timer.push(zeit);
+    });
   }
   // B5: Cypher loops that run now but are not in the scene stop (never Andreas'); then the stored Cypher loops, by name, from the same bar
   const namen = new Set((s.spuren ?? []).map((x) => x.name));
@@ -299,7 +334,9 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
   }
   this.opt.log?.({ typ: 'szene_laden', name, anker_takt: ankerTakt, muster: p.muster, regler: p.regler.length, graphen, fx, klang, ausgelassen: ausgelassen.length });
   this.bewegung.vermerkeSzene();   // a scene load counts as a change for the standstill reading
-  this.json(a, 200, { ok: true, name, anker_takt: ankerTakt, muster: p.muster, regler: p.regler, graphen, fx, fx_ab_takt: fx.length ? ankerTakt : null, klang, ausgelassen });
+  const hinweise = maschinen ? tracksHolding.call(this, spurName, maschinen.steps) : [];
+  this.json(a, 200, { ok: true, name, anker_takt: ankerTakt, muster: p.muster, regler: p.regler, graphen, fx, fx_ab_takt: fx.length ? ankerTakt : null, klang, ausgelassen,
+    ...(maschinen ? { machines: maschinen.steps } : {}), ...(replaced.length ? { replaced } : {}), ...(hinweise.length ? { hinweise } : {}) });
 }
 // Strand 11 slice 7 (7a): POST /aufbau, stored session setups outside any project (setup.ts; folder aufbauOrdnerVorgabe, file mode 0600).
 // aktion sichern | ersetzen | laden | liste | zeige | loeschen. sichern takes the running studio: szeneSammeln + the four container faders + tempo +
@@ -321,11 +358,12 @@ export async function aufbau(this: Oberflaeche, d: Record<string, unknown>, a: h
     if (aktion === 'sichern' && aufbauDa(ordner, name)) return this.json(a, 409, { fehler: 'aufbau_vorhanden', name, text: GRUND_TEXT.aufbau_vorhanden });
     const szene = await this.szeneSammeln();
     const block = aufbauBlock(this.stand.regler, (this.kern.uhr as unknown as { bpm: number } | null)?.bpm, this.stand.graphen_geladen,
-      (k) => { const st = stromVonKanal(k); return st !== null && istBkStrom(st); });
+      (k) => { const st = stromVonKanal(k); return st !== null && istBkStrom(st); }, this.rack?.kits());
     schreibeAufbau(ordner, name, { v: 1, geschrieben: new Date().toISOString(), aufbau: block, szene });
     this.opt.log?.({ typ: 'aufbau_sichern', name, quelle: this.quelle() });
     const warnung = aufbauWarnung(this.stand.regler);
-    return this.json(a, 200, { ok: true, name, bpm: block.bpm, kanaele: block.kanaele, graphen: block.graphen, muster: Object.keys(szene.muster).map(Number), ...(warnung.length ? { warnung } : {}) });
+    return this.json(a, 200, { ok: true, name, bpm: block.bpm, kanaele: block.kanaele, graphen: block.graphen, ...(block.kits ? { kits: block.kits } : {}), muster: Object.keys(szene.muster).map(Number), ...(warnung.length ? { warnung } : {}),
+      ...(szene.machines ? { machines_text: machinesSentence(szene.machines) } : {}) });
   }
   const auf = leseAufbau(ordner, name);
   if (!auf) return this.json(a, 404, { fehler: 'aufbau_unbekannt', name, text: GRUND_TEXT.aufbau_unbekannt });
@@ -334,7 +372,7 @@ export async function aufbau(this: Oberflaeche, d: Record<string, unknown>, a: h
       const { patch_b64, ...rest } = k ?? { art: '' };
       return [g, { ...rest, ...(typeof patch_b64 === 'string' ? { patch_bytes: Buffer.from(patch_b64, 'base64').length } : {}) }];
     }));
-    return this.json(a, 200, { ok: true, name, aufbau: { ...auf, szene: { ...auf.szene, klang } } });
+    return this.json(a, 200, { ok: true, name, aufbau: { ...auf, szene: { ...auf.szene, klang, ...(auf.szene.machines ? { machines: machinesShown(auf.szene.machines) } : {}) } } });
   }
   if (aktion === 'plan') {   // read only: the streams a load would send again (the scene part of the setup, as aufbauLaden runs it), and why
     if (!this.kern.uhr) return this.json(a, 409, { fehler: 'keine_uhr' });
@@ -349,6 +387,23 @@ export async function aufbau(this: Oberflaeche, d: Record<string, unknown>, a: h
   // own question (as /live/oeffnen and /proj/oeffnen do). The restore itself always runs under Cypher's rules (AUTO, Stop Cypher, ramps).
   const vonSeite = this.quelle() !== 'cypher';
   await this.qs.run('cypher', () => this.aufbauLaden(name, auf, a, vonSeite ? { bestaetigt: d.bestaetigt === true } : undefined));
+}
+/** Puts the stored kits onto their streams; answers the ones it changed and adds the others to `left`. */
+async function setupKits(this: Oberflaeche, stored: Record<string, string>, left: { ziel: string; grund: string }[]): Promise<Record<string, string>> {
+  const now = this.rack?.kits() ?? {}, changed: Record<string, string> = {};
+  for (const [st, kit] of Object.entries(stored)) {
+    if (now[st] === kit || now[st]?.split('+')[0] === kit) continue;   // a bare name leaves the extra kit (the recordings) in place
+    const refuse = (grund: string): void => { left.push({ ziel: `kit:${st}`, grund }); };
+    if (now[st] === undefined) { refuse('no_kit_stream'); continue; }
+    if (!leseMusterStand(this.musterOrdner(Number(st))).autonom) { refuse('auto_aus'); continue; }
+    const base = kit.split('+')[0];
+    for (const k of base === kit ? [kit] : [kit, base]) {   // an extra kit that is gone does not keep the base kit away
+      try { changed[st] = (await this.rack!.waehleKit(Number(st), k)).kit; break; } catch (e) {
+        if (k === kit) refuse((e as { grund?: string }).grund ?? 'kit_unbekannt');
+      }
+    }
+  }
+  return changed;
 }
 export async function aufbauLaden(this: Oberflaeche, name: string, auf: Aufbau, a: http.ServerResponse, seite?: { bestaetigt: boolean }): Promise<void> {
   if (this.kiGestoppt) return this.json(a, 409, { fehler: 'ki_gestoppt', text: GRUND_TEXT.ki_gestoppt });
@@ -374,15 +429,20 @@ export async function aufbauLaden(this: Oberflaeche, name: string, auf: Aufbau, 
   }
   // 2b. Cypher's running arcs and scene restores (`szene-*`) stop before the restore: they would write their patterns over it (Cypher's tracks only)
   for (const [n, l] of [...this.spuren]) if (l.quelle === 'cypher' && (l.bogen || n.startsWith('szene-'))) await this.spurAbbrechen(n, l, 'cypher');
+  // 2c. the drum kits before the patterns that name their sounds: under the rules of the patterns (AUTO off leaves the stream alone), a kit that is gone is named
+  const kits = await setupKits.call(this, auf.aufbau.kits ?? {}, ausgelassen);
   // 3. the scene restore of slice 5 (graphs first, then one track szene-<name> from the anchor), every continuous row a 2-bar ramp
   const { szene, kanaele } = aufbauZumLaden(auf);
   const sz = this.innenAntwort();
   await this.szeneLaden(name, szene, 2, offen.ordner, sz as unknown as http.ServerResponse);
   const sj = sz.j();
   if (sz.code !== 200) return this.json(a, sz.code, { ...sj, schritt: 'szene', live_geoeffnet, bpm, ausgelassen: [...ausgelassen, ...((sj.ausgelassen as typeof ausgelassen | undefined) ?? [])] });
-  // 4. the container faders as 2-bar ramps from the next bar through the control path (its Cypher rules: AUTO, hearing check of a track place)
-  const geschickt = await Promise.all(kanaele.map(async (k) => {
-    if (this.stand.regler[k.pfad] === k.nach) return { kanal: k.kanal, nach: k.nach, takte: 0, unveraendert: true };
+  // 4. the container faders as 2-bar ramps from the next bar through the control path (its Cypher rules: AUTO, hearing check of a track place).
+  //    A place whose machine was refused or left alone keeps its strip.
+  const gehalten = ((sj.machines as MachineStep[] | undefined) ?? []).filter(keepsStrip).map((m) => stripOfPlace(m.platz));
+  const geschickt = await Promise.all(kanaele.filter((k) => !gehalten.includes(k.kanal)).map(async (k) => {
+    // already there: nothing is sent; a strip the block does not name (the scene's filled-in default) is then not listed either
+    if (Math.fround(mischStand.call(this)[k.pfad]) === Math.fround(k.nach)) return k.kanal in auf.aufbau.kanaele ? { kanal: k.kanal, nach: k.nach, takte: 0, unveraendert: true } : null;
     const r = this.innenAntwort();
     await this.regler({ pfad: k.pfad, nach: k.nach, takte: 2, ab: 'takt' }, r as unknown as http.ServerResponse);
     const j = r.j();
@@ -390,6 +450,6 @@ export async function aufbauLaden(this: Oberflaeche, name: string, auf: Aufbau, 
     return { kanal: k.kanal, nach: k.nach, takte: 2, ab_beat: (j.felder as { ab_beat?: number } | undefined)?.ab_beat ?? null };
   }));
   this.opt.log?.({ typ: 'aufbau_laden', name, live_geoeffnet, bpm, kanaele: geschickt.filter((x) => x).length, ausgelassen: ausgelassen.length });
-  this.json(a, 200, { ...sj, ok: true, name, live_geoeffnet, bpm, kanaele: geschickt.filter((x) => x !== null),
+  this.json(a, 200, { ...sj, ok: true, name, live_geoeffnet, bpm, ...(Object.keys(kits).length ? { kits } : {}), kanaele: geschickt.filter((x) => x !== null),
     ausgelassen: [...((sj.ausgelassen as typeof ausgelassen | undefined) ?? []), ...ausgelassen] });
 }

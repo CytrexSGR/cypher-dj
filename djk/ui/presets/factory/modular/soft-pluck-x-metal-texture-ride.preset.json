@@ -1,0 +1,170 @@
+{
+ "schema": 1,
+ "name": "Soft Pluck x Metal Texture Ride",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "synth-hydra",
+ "werte": {
+  "knob1": 0.4255,
+  "knob2": 0,
+  "knob3": 0.55,
+  "knob4": 0.8962,
+  "knob5": 0.5,
+  "knob6": 0,
+  "knob7": 0.3333,
+  "knob8": 0.5,
+  "knob9": 0,
+  "knob10": 0.8,
+  "knob11": 0,
+  "knob12": 0.466,
+  "knob13": 0,
+  "knob14": 0.3242,
+  "knob15": 0.3333,
+  "knob16": 0.5,
+  "knob17": 0,
+  "knob18": 0.5,
+  "knob19": 0,
+  "knob20": 0.8257,
+  "knob21": 0.5,
+  "knob22": 0.6947,
+  "knob23": 0.5,
+  "knob24": 0.5,
+  "knob25": 0,
+  "knob26": 0.45,
+  "knob27": 0,
+  "knob28": 0.392,
+  "knob29": 0,
+  "knob30": 0.6947,
+  "knob31": 0.5975,
+  "knob32": 0.5,
+  "knob33": 0,
+  "knob34": 0.4,
+  "knob35": 0,
+  "knob36": 0.2007,
+  "knob37": 0,
+  "knob38": 0.6947,
+  "knob39": 0.3333,
+  "knob40": 0.5,
+  "knob41": 0,
+  "knob42": 0,
+  "knob43": 0.3,
+  "knob44": 0.8257,
+  "knob45": 0.5,
+  "knob46": 0.6947,
+  "knob47": 0.8012,
+  "knob48": 0.2,
+  "knob49": 0.4,
+  "knob50": 0.4,
+  "knob51": 0.8,
+  "knob52": 0.4337,
+  "knob53": 0.15,
+  "knob54": 0.6947,
+  "knob55": 0.8363,
+  "knob56": 0.3,
+  "knob57": 0.5,
+  "knob58": 0,
+  "knob59": 0.4358,
+  "knob60": 0.4,
+  "knob61": 0.7686,
+  "knob62": 0.5,
+  "knob63": 0.08,
+  "knob64": 0.3894
+ },
+ "modulation": [
+  {
+   "quelle": "note.velocity",
+   "ziel": "fm.index",
+   "tiefe": 0.4,
+   "via": "regler:k5",
+   "via_tiefe": 1,
+   "glatt": 5
+  },
+  {
+   "quelle": "menv.aus",
+   "ziel": "fm.index",
+   "tiefe": 0.5,
+   "via": "regler:k43",
+   "via_tiefe": 1,
+   "glatt": 2
+  },
+  {
+   "quelle": "lfo2.aus",
+   "ziel": "fm.o3_fein",
+   "tiefe": 0.4,
+   "via": "regler:k48",
+   "via_tiefe": 1,
+   "glatt": 20
+  },
+  {
+   "quelle": "lfo2.aus",
+   "ziel": "fm.o5_fein",
+   "tiefe": -0.4,
+   "via": "regler:k48",
+   "via_tiefe": 1,
+   "glatt": 20
+  },
+  {
+   "quelle": "lfo.aus",
+   "ziel": "fm.rueck",
+   "tiefe": 0.6,
+   "polaritaet": "unipolar",
+   "via": "regler:k62",
+   "via_tiefe": 1,
+   "glatt": 5
+  },
+  {
+   "quelle": "menv.aus",
+   "ziel": "fm.rueck",
+   "tiefe": 0.4,
+   "via": "regler:k43",
+   "via_tiefe": 1,
+   "glatt": 2
+  },
+  {
+   "quelle": "note.hz",
+   "ziel": "fm.index",
+   "tiefe": -0.3,
+   "glatt": 5
+  },
+  {
+   "quelle": "takt:8:dreieck",
+   "ziel": "fm.index",
+   "tiefe": 0.816,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:0.5:saege",
+   "ziel": "fm.index",
+   "tiefe": -0.34,
+   "glatt": 4
+  }
+ ],
+ "beschreibung": {
+  "art": "pluck",
+  "unterart": "synth",
+  "charakter": [
+   "soft",
+   "clean",
+   "tight",
+   "evolving"
+  ],
+  "genre": [
+   "house",
+   "tech_house"
+  ],
+  "einsatz": [
+   "intro",
+   "drop"
+  ],
+  "energie": 3,
+  "text": "Soft Pluck x Metal Texture with a bar-locked movement (index, ride)."
+ },
+ "tags": [
+  "synth-hydra",
+  "bred",
+  "moving"
+ ],
+ "notiz": "Bred 2026-12-22 from two kept presets, bar-locked movement added; auditioned by the owner 2026-12-22 (Hoerbank).",
+ "angelegt": "2026-12-22T00:00:00.000Z",
+ "geaendert": "2026-12-22T00:00:00.000Z"
+}

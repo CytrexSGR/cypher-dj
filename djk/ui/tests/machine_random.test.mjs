@@ -4,17 +4,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
-import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { pruefeProjekt } from '../project/model.ts';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { Verlauf, aendere, rueckgaengig } from '../project/history.ts';
 import { MASCHINE_LABEL } from '../project/commands_machine.ts';
 import { ZUFALL_D20, ZUFALL_MODI, MOLL_PENTATONIK, zufallsMuster, prng } from '../project/machine_random.ts';
 import { rolleZeileAusTreffer } from '../project/machine_ausrollen.ts';
-import { tmpOrdner } from './support/project.mjs';
+import { tmpOrdner, livePlayer } from './support/project.mjs';
 
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-const live = () => { const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' },
-  { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
 const neu = (typ = 'rawline') => lauf(live(), { befehl: 'maschine_neu', platz: 1, typ });
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 const valide = (p) => { const u = pruefeProjekt(kopie(p)); assert.ok('projekt' in u, JSON.stringify(u)); };

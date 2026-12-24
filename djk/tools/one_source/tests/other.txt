@@ -1,0 +1,12 @@
+# one-source fence, test set of area other: no new hit (recorded by one_source_check.py --record-tests)
+djk/cdj/tests/anlz_wave.test.mjs	member_list	einKanal([1, 2, 3, 4]	test
+djk/cdj/tests/anlz_wave.test.mjs	member_list	einKanal([1, 2, 3]	test
+djk/generator/tests/generator_bk.test.mjs	bound	strom !== 6	test
+djk/generator/tests/generator_bk.test.mjs	bound	strom === 5	test
+djk/generator/tests/generator_bk.test.mjs	bound	strom === 6	test
+djk/generator/tests/generator_bk.test.mjs	bound	strom === 6	test
+djk/generator/tests/fields.test.mjs	offset	ERZ_PARAMETER.regler + 2	test
+djk/generator/tests/fields.test.mjs	offset	ERZ_PARAMETER.regler + 4	test
+djk/hosts/carla/tests/test_djk_instruments.py	member_list	arr_rueck_{n}_{k}" for n in (1, 2)	test
+djk/hosts/carla/tests/test_djk_instruments.py	member_list	arr_rueck_{n}_{k}" for n in (1, 2)	test
+djk/workshop/tests/test_kick_rang.py	letters	"ABCD"	test

@@ -75,6 +75,27 @@ export function notenImBereich(clips: readonly MidiClip[], von: number, bis: num
 export const notenGleich = (x: readonly AbsNote[], y: readonly AbsNote[]): boolean =>
   x.length === y.length && x.every((a, i) => a.every((v, k) => Math.abs(v - y[i][k]) <= TAKE_KOPIE_EPS));
 
+// Clip fields klingtMidiGleich does not compare directly: identity and labels, the span (the take clip covers a whole pass) and the notes (compared
+// over the span of the main clip). Every other field (envelopes, effect commands, row settings, resting, loop, and whatever MidiClip gets later) counts.
+const MIDI_ZEIT_FELDER: ReadonlySet<string> = new Set(['id', 'name', 'start_beat', 'laenge_beats', 'noten', 'naechste_noten_id']);
+// the notes with an onset in [von, bis) as they are stored, at their absolute beat: id and length aside, every field (chance, wdh, versatz, column ...)
+function notenFelderImBereich(c: MidiClip, von: number, bis: number): string[] {
+  return c.noten.map(({ id: _id, laenge: _l, beat, ...rest }) => ({ abs: Math.round((c.start_beat + beat) * 1e6) / 1e6, rest }))
+    .filter((n) => n.abs >= von - TAKE_KOPIE_EPS && n.abs < bis - TAKE_KOPIE_EPS)
+    .map((n) => JSON.stringify([n.abs, Object.entries(n.rest).sort(([a], [b]) => (a < b ? -1 : 1))])).sort();
+}
+// A MIDI main clip that the replace path may drop: a copy of the take clip that carries nothing of its own. Envelope points, effect commands and loop
+// passes count from the clip start, so a clip that has any of them must also cover the same span as the take clip.
+export function klingtMidiGleich(main: MidiClip, take: MidiClip): boolean {
+  if (!istMidiTakeKopie(main, take)) return false;
+  const rest = (c: MidiClip): Record<string, unknown> => Object.fromEntries(Object.entries(c).filter(([k]) => !MIDI_ZEIT_FELDER.has(k)));
+  if (!isDeepStrictEqual(rest(main), rest(take))) return false;
+  if ((main.huellkurven || main.fx || main.loop_beats != null)
+    && (Math.abs(main.start_beat - take.start_beat) > TAKE_KOPIE_EPS || Math.abs(main.laenge_beats - take.laenge_beats) > TAKE_KOPIE_EPS)) return false;
+  const von = main.start_beat, bis = main.start_beat + main.laenge_beats;
+  return isDeepStrictEqual(notenFelderImBereich(main, von, bis), notenFelderImBereich(take, von, bis));
+}
+
 // True when the main clip holds, over its own span, the same absolute notes the take holds there (beat, ton, vel, laenge; lengths cut at the
 // end of the main clip). Used for the page highlight; ids, names and envelopes are not compared.
 export function istMidiTakeKopie(main: MidiClip, take: MidiClip): boolean {

@@ -12,7 +12,8 @@ It is derived, not typed:
   2. the category, principle, tags and one-line text of kategorien.json,
   3. the sentences of the device document (docs/presets/devices/GERAET-<graph>.md: "What it is", "What it is for", "Typical uses"),
   4. the factory presets that run on the graph (djk/ui/presets/factory/modular: art, unterart and genre of each one: evidence by existence),
-  5. the genre archetypes (genre_archetypen.json: which sub-types a genre needs) for the usable-in-genre axis,
+  5. the genre archetypes of the genre source (djk/ui/presets/genres.json: the sounds of a genre that carry `archetypes`) for the
+     usable-in-genre axis,
   6. the hand table eignung_hand.json, which wins over everything: corrections, `nicht_fuer` and anything the sentences cannot say.
 
 `quelle` lists which of these sources spoke for the entry (name, text, doc, presets, archetypen, hand). The ear later overrides the rule: a
@@ -37,7 +38,7 @@ KATEGORIEN = os.path.join(MOD, "kategorien.json")
 GERAETE = os.path.join(MOD, "geraete.json")
 HAND = os.path.join(MOD, "eignung_hand.json")
 OHNE_GRAPH = os.path.join(MOD, "eignung_ohne_graph.json")
-ARCHETYPEN = os.path.join(MOD, "genre_archetypen.json")
+GENRES = os.path.join(REPO, "djk", "ui", "presets", "genres.json")
 VOKABULAR = os.path.join(REPO, "djk", "ui", "presets", "vokabular.json")
 WERK = os.path.join(REPO, "djk", "ui", "presets", "factory", "modular")
 
@@ -157,12 +158,10 @@ def rezept_paar(name: str, voc: dict) -> str | None:
 
 def archetyp_genres(paare: list[str], voc: dict) -> dict[str, list[str]]:
     """genre -> the pairs of `paare` that its archetypes need"""
-    a = lade(ARCHETYPEN)["genre"]
+    a = lade(GENRES)["genres"]
     aus: dict[str, list[str]] = {}
-    for g, tabelle in a.items():
-        if g not in voc["genre"]:
-            continue
-        treffer = [p for p in tabelle if p in paare]
+    for g, e in a.items():
+        treffer = [p for p, v in e["sounds"].items() if v.get("archetypes") and p in paare]
         # one shared pair only counts for a focused graph; a broad graph matches every genre through a generic pair
         if len(treffer) >= 2 or (treffer and len(paare) <= 2):
             aus[g] = treffer
@@ -302,6 +301,13 @@ def baue() -> tuple[dict, list[str]]:
     for name, e in lade(OHNE_GRAPH).items():
         if not name.startswith("_"):
             fehler += pruefe_profil(name, e, voc)
+    for g, e in lade(GENRES)["genres"].items():
+        if g not in voc["genre"]:
+            fehler.append(f"genres.json: {g!r} is not a vocabulary genre")
+        for p in e["sounds"]:
+            art, _, un = p.partition(".")
+            if un not in voc["familien"].get(art, []):
+                fehler.append(f"genres.json: {g}: {p!r} is not an art.unterart of the vocabulary")
     neu = {}
     for name, k in kat.items():
         doku = os.path.join(REPO, geraete.get(name, {}).get("doku", "")) if name in geraete else ""

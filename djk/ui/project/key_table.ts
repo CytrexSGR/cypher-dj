@@ -51,5 +51,6 @@ export const SCHLUESSEL_DJ: readonly { readonly quelle: string; readonly von: nu
   { quelle: 'erz', von: 4, bis: 4, antwort: 'zyklus' },
   { quelle: 'erz', von: 2, bis: 3, antwort: 'quelle' },
   { quelle: 'erz', von: 5, bis: 8, antwort: 'quelle' },
+  { quelle: 'deck', von: 5, bis: 9, antwort: 'quelle' },
   { quelle: 'pad', von: 1, bis: 2, antwort: 'quelle' },
 ];

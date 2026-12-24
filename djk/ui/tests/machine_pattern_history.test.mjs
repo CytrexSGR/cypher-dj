@@ -65,6 +65,43 @@ test('the knobs of the cell stay as the hand left them', () => {
   assert.equal('regler' in zelleNachVerlauf(z(1, { regler: { 1: 1 } }), z(2), leer), false, 'no knobs now, none after');
 });
 
+// Audit G2: UNDO writes the whole cell, so it must not run when a recording or an agent has added notes since the hand edit.
+const ton = (beat, hoehe) => ({ id: `n${beat}-${hoehe}`, beat, ton: hoehe, laenge: 0.125, vel: 100 });
+const zelleMit = (...noten) => ({ laenge_beats: 4, noten });
+
+test('notes someone else added after a hand edit: UNDO and REDO refuse and the stale history goes', () => {
+  const v = neuerMusterVerlauf(), vorher = zelleMit(ton(0, 36)), nachher = zelleMit(ton(0, 36), ton(1, 43));
+  v.merke('a', vorher, nachher);
+  const eingespielt = zelleMit(...nachher.noten, ton(2, 50));
+  assert.equal(v.zurueck('a', eingespielt, leer), null);
+  assert.equal(v.kannZurueck('a'), false);
+  v.merke('a', vorher, nachher);
+  assert.equal(v.zurueck('a', nachher, leer).noten.length, 1);
+  assert.equal(v.vor('a', zelleMit(...vorher.noten, ton(2, 50)), leer), null);
+  assert.equal(v.kannVor('a'), false);
+});
+
+test('without foreign notes UNDO / REDO run: ids and order do not count, a server edit stays undoable', () => {
+  const v = neuerMusterVerlauf(), vorher = zelleMit(ton(0, 36)), nachher = zelleMit(ton(0, 36), ton(1, 43));
+  v.merke('a', vorher, nachher);
+  v.merke('a', nachher);   // an edit of the server (RANDOM, COPY): its result is not known to the page
+  assert.equal(v.zurueck('a', zelleMit(ton(3, 60)), leer).noten.length, 2);
+  const vomServer = zelleMit({ ...ton(1, 43), id: 'n9' }, ton(0, 36));
+  assert.equal(v.zurueck('a', vomServer, leer).noten.length, 1);
+  assert.equal(v.vor('a', vorher, leer).noten.length, 2);
+  assert.equal(v.zurueck('a', nachher, leer).noten.length, 1);
+});
+
+test('bindeVerlauf hands the written cell to the history', () => {
+  let zelle = zelleMit(ton(0, 36));
+  const geschrieben = [];
+  const h = bindeVerlauf(neuerMusterVerlauf(), { schluessel: () => 'a', zelle: () => zelle, neueZelle: leer, schreibe: (n) => { geschrieben.push(n); zelle = n; } });
+  h.schreibe(zelleMit(ton(0, 36), ton(1, 43)));
+  zelle = zelleMit(...zelle.noten, ton(2, 50));
+  h.zurueck();
+  assert.equal(geschrieben.length, 1, 'UNDO writes nothing over the foreign note');
+});
+
 test('verwirf takes the entry of a refused write back out', () => {
   const v = neuerMusterVerlauf(), k = 'a';
   v.merke(k, z(1)); const e = v.merke(k, z(2));

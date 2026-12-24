@@ -113,14 +113,14 @@ def test_pruefinstanz_gleiche_antworten_wie_ts(tmp_path):
     env = _ohne_cypherdj()
     env.update(HOME=str(tmp_path), CYPHERDJ_INSTANZ="e")
     js = ("import * as P from './paths.ts'; const o={}; for (const a of P.ablageArten()) o[a]=P.ablageOrdner(a);"
-          " for (const n of ['mediathek','analyse','bibliothek_konfig','surge_werk','plugin_index','umgebung','pruefen','quellen','referenzen','vorbereitung']) o[n]=P.festerPfad(n);"
+          " for (const n of ['mediathek','analyse','bibliothek_konfig','surge_werk','surge_clap','plugin_index','umgebung','pruefen','quellen','referenzen','vorbereitung','workshop']) o[n]=P.festerPfad(n);"
           " console.log(JSON.stringify(o));")
     r = subprocess.run(["node", "--input-type=module", "-e", js], cwd=REPO / "djk" / "ui", env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     py = {a: str(ablage.ordner(a, env)) for a in ablage.arten()}
     py.update({n: str(ablage.fest(n, env)) for n in ablage.fest_namen()})
     assert json.loads(r.stdout) == py
-    stay = {"kits", "loops", "surge_werk", "umgebung"}
+    stay = {"kits", "loops", "surge_werk", "surge_clap", "umgebung", "workshop"}
     for k, v in py.items():
         if k not in stay:
             assert v.startswith("/dev/shm/cypherdj-e/"), (k, v)

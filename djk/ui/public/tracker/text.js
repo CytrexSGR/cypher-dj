@@ -49,6 +49,7 @@ export function bindeText(ctx) {
   kopf.append(gruppe);
 
   let offen = false, marke = 0, beschaeftigt = false, geaendert = false, geladenFuer = null;
+  let gelesen = null;   // {text, rev} of the last read: APPLY names this rev, so the server sees what others wrote since (audit PS-2)
   const sag = (t, fehler = false) => { meldung.textContent = t; meldung.classList.toggle('fehler', fehler); };
   const zeige = () => { auf.disabled = !st.projekt || st.abschnitt_id === null; for (const b of [lesen, kopieren, anwenden]) b.disabled = beschaeftigt || !st.projekt; };
 
@@ -59,7 +60,7 @@ export function bindeText(ctx) {
     const r = await ctx.holeGet(textPfad(id));
     if (m !== marke || !offen) return false;
     if (r.status !== 200 || typeof r.j?.text !== 'string') { sag(textFehler(r, ctx.antwortText), true); return false; }
-    feld.value = r.j.text; geaendert = false; geladenFuer = id;
+    feld.value = r.j.text; geaendert = false; geladenFuer = id; gelesen = { text: r.j.text, rev: r.j.rev ?? st.projekt.rev };
     return true;
   }
   function schliesse() { if (!offen) return; offen = false; marke++; fenster.hidden = true; auf.setAttribute('aria-expanded', 'false'); auf.classList.remove('an'); }
@@ -80,16 +81,23 @@ export function bindeText(ctx) {
     beschaeftigt = true; zeige();
     try {
       const slug = st.slug;
-      const r = await ctx.holeJson('/tracker/text', { text: feld.value, rev: st.projekt.rev });
+      let rev = gelesen?.rev ?? st.projekt.rev;
+      // the project moved on since the read: if the section still reads the same, nothing under the typed text changed and the write is safe
+      if (rev !== st.projekt.rev && geladenFuer !== null) {
+        const n = await ctx.holeGet(textPfad(geladenFuer));
+        if (n.status === 200 && n.j?.text === gelesen.text) rev = n.j.rev;
+      }
+      const r = await ctx.holeJson('/tracker/text', { text: feld.value, rev });
       if (r.status !== 200) { sag(textFehler(r, ctx.antwortText), true); return; }
+      if (r.j?.rev !== undefined) gelesen = { text: gelesen?.text, rev: r.j.rev };
       if (r.j?.projekt && slug === st.slug) ctx.uebernimm(slug, r.j.projekt); else if (!r.j?.ohne_aenderung) ctx.ladeAktuell();
       geaendert = false;
       sag(anwendenText(r.j));
     } finally { beschaeftigt = false; zeige(); }
   });
   ctx.beiAussen([fenster, auf], () => offen, schliesse);
-  // another section selected: the window follows, unless the typed text would be lost
-  ctx.beimZeichnen.push(() => { zeige(); if (offen && !beschaeftigt && !geaendert && st.abschnitt_id !== geladenFuer) lese(); });
-  ctx.beimProjekt.push((p, wechsel) => { if (!p) schliesse(); else if (wechsel) { marke++; geaendert = false; geladenFuer = null; feld.value = ''; sag(''); } zeige(); });
+  // another section selected or the project changed: the window follows, unless the typed text would be lost
+  ctx.beimZeichnen.push(() => { zeige(); if (offen && !beschaeftigt && !geaendert && (st.abschnitt_id !== geladenFuer || (gelesen && gelesen.rev !== st.projekt?.rev))) lese(); });
+  ctx.beimProjekt.push((p, wechsel) => { if (!p) schliesse(); else if (wechsel) { marke++; geaendert = false; geladenFuer = null; gelesen = null; feld.value = ''; sag(''); } zeige(); });
   fenster.hidden = true;
 }

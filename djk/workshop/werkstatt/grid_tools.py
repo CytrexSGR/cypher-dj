@@ -3,6 +3,8 @@ Pruefmittel, ARCHITECTURE §8.2). Beide bekommen fertig dekodierte Mono-Signale.
 from pathlib import Path
 import numpy as np
 
+from .table import ablage  # noqa: F401  (registers the storage table package)
+
 SR_BEAT_THIS = 22050
 SR_ESSENTIA = 44100
 GEWICHTE = Path(__file__).resolve().parent.parent / "gewichte" / "beat_this-final0.ckpt"
@@ -10,12 +12,19 @@ GEWICHTE = Path(__file__).resolve().parent.parent / "gewichte" / "beat_this-fina
 _modelle = {}
 
 
-def beat_this(x, gewichte=GEWICHTE, geraet="cpu"):
+def gewichte_vorgabe():
+    """The beat model: next to the workshop code, else in the user's workshop (`cypher-dj workshop`)."""
+    from ablage import workshop
+    return workshop.weights(GEWICHTE.name, GEWICHTE)
+
+
+def beat_this(x, gewichte=None, geraet="cpu"):
     """(schlaege_s, downbeats_s) aus Mono-Signal bei 22 050 Hz. Fehlt die Gewichtsdatei, bricht
     das ab: beat_this wuerde sonst still aus dem Netz nachladen (inference.py `load_checkpoint`)."""
-    gewichte = Path(gewichte)
+    gewichte = gewichte_vorgabe() if gewichte is None else Path(gewichte)
     if not gewichte.is_file():
-        raise FileNotFoundError(f"Gewichte fehlen: {gewichte} (erst: python -m werkstatt.weights)")
+        raise FileNotFoundError(f"beat model weights are missing: {gewichte} (run once: cypher-dj workshop; in a source checkout: "
+                                "python -m werkstatt.weights)")
     from beat_this.inference import Audio2Beats
     schluessel = (str(gewichte), geraet)
     if schluessel not in _modelle:

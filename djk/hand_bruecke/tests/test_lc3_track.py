@@ -1,4 +1,4 @@
-# Tests of lc3 Track left/right (S7): the CCs are not measured yet (TRACK_CC None: nothing happens), then a press steps the ring of synths on the page server and the
+# Tests of lc3 Track left/right (S7): a press steps the ring of synths on the page server and the
 # display names the synth for a moment. The device is a fake ALSA client that is fed MIDI like the real one would deliver it.
 import json
 import sys
@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import lc3  # noqa: E402
 
-LINKS, RECHTS = 102, 103   # stand-ins: the real CCs are measured on the unit (journalctl --user -u cypherdj-pult), see lc3.TRACK_CC
+LINKS, RECHTS = lc3.TRACK_CC or (103, 102)
 LERNEN = {"controller": [{"platz": 2, "port": "Midi-Bridge:LC3 1: DAW In (capture)", "name": "LC3 1"}], "zuordnungen": []}
 FOKUS = {"plaetze": [{"platz": 2, "programm": {"nr": 1, "von": 4, "name": "OSCILLATORS · MIXER"}}]}
 ANTWORT = {"ok": True, "gewechselt": True, "nr": 2, "von": 5, "name": "Track 3", "graph": "synth-poly"}
@@ -28,8 +28,14 @@ def texte(nachrichten):
     return [n[len(kopf) + 1:-1].decode() for n in nachrichten if n[:len(kopf)] == kopf]
 
 
-def test_not_measured_means_nothing(monkeypatch):
-    assert lc3.TRACK_CC is None, "the CCs are measured on the unit first; until then the buttons do nothing"
+def test_the_track_buttons_as_seen_on_the_unit():
+    assert lc3.TRACK_CC == (103, 102), "lamp 103 is the left Track button, 102 the right one"
+    assert lc3.track_schritt(cc(103)) == -1 and lc3.track_schritt(cc(102)) == 1
+    assert lc3.unbekannter_druck(cc(103)) is None
+
+
+def test_without_ccs_the_buttons_do_nothing(monkeypatch):
+    monkeypatch.setattr(lc3, "TRACK_CC", None)
     assert lc3.track_ccs() == {}
     assert lc3.track_schritt(cc(LINKS)) is None and lc3.track_schritt(cc(RECHTS)) is None
     assert lc3.unbekannter_druck(cc(LINKS)) == (1, LINKS), "an unknown press is still logged: that is the measurement"

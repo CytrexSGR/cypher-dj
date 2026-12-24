@@ -87,13 +87,49 @@ test('a spur with strom: moves is checked the same way; a spur without patterns 
   assert.ok(!('abschnitte' in q.j) && !('geprueft' in q.j), JSON.stringify(q.j));
 });
 
-test('a pattern that does not evaluate is named with its stream and section', T, async (t) => {
+// The session's case: `"<...>".slow(2)` came back ok with a hint and the write at its bar was then refused. A track with such a pattern is not started.
+test('a track with a pattern that does not evaluate is refused with the move, the bar and the place of the error; nothing is sent or stored', T, async (t) => {
   const s = await aufbau(t, 55);
-  const r = await s.post('/bogen', { name: 'kaputt', takte: 8, schichten: [{ strom: 1, muster: KICK, ab_takt: 1 }, { strom: 2, muster: 'note("c3"', ab_takt: 3 }], probe: true }, CYPHER);
-  assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.equal(r.j.abschnitte[0].ab_takt, 3);
-  assert.match(r.j.abschnitte[0].hinweise[0], /stream 2/);
-  assert.match(r.j.abschnitte[0].hinweise[0], /does not evaluate/);
+  const gesendet = () => s.log.filter((z) => z.typ === 'an_kern' && z.adresse !== '/k/hallo').length;
+  const vorher = gesendet();
+  const fahrten = [{ ziel: 'bus/1/fader', ab_takt: 1, nach: -6 }, { ziel: 'strom:1', ab_takt: 1, muster: KICK }, { ziel: 'strom:2', ab_takt: 9, muster: '"<[c2 ~] [c2 ~]>".slow(2)' }];
+  for (const extra of [{ probe: true }, {}, { prepare: true }]) {
+    const r = await s.post('/spur', { spur: { name: 'kaputt', fahrten }, ...extra }, CYPHER);
+    assert.equal(r.code, 400, JSON.stringify([extra, r.j]));
+    assert.deepEqual([r.j.fehler, r.j.index, r.j.strom, r.j.ab_takt], ['muster_fehler', 2, 2, 9]);
+    assert.match(r.j.text, /^fahrten\[2\] \(strom:2, bar 9\): Line 1: .*slow is not a function; nothing of the track was started$/);
+  }
+  assert.equal(gesendet(), vorher, 'no core command');
+  assert.deepEqual(await (await fetch(`${s.url}/spur`)).json(), [], 'no track runs');
+  assert.deepEqual((await (await fetch(`${s.url}/spur?prepared`)).json()), [], 'none is stored');
+  // an error that only shows when the pattern is queried: Strudel logs it and plays nothing; the place is the line of the pattern
+  const spaet = 'stack(\n  s("bd*4"),\n  note("c2").fmap(v => v.x.y)\n)';
+  const q = await s.post('/bogen', { name: 'spaet', takte: 8, schichten: [{ strom: 1, muster: KICK, ab_takt: 1 }, { strom: 2, muster: spaet, ab_takt: 3 }], probe: true }, CYPHER);
+  assert.equal(q.code, 400, JSON.stringify(q.j));
+  assert.deepEqual([q.j.fehler, q.j.strom, q.j.ab_takt], ['muster_fehler', 2, 3]);
+  // an arc wraps the layer: the line counts in the compiled text, which comes with the refusal
+  assert.match(q.j.text, /Line 4: .*reading 'y'/);
+  assert.match(q.j.muster.split('\n')[3], /v\.x\.y/);
+  const r = await s.post('/spur', { spur: { name: 'spaet', fahrten: [{ ziel: 'strom:2', ab_takt: 3, muster: spaet }] }, probe: true }, CYPHER);
+  assert.match(r.j.text, /Line 3: .*reading 'y'/);
+});
+
+// A closed channel clashes with nothing; what the track itself opens does.
+test('the sections take the faders of the track: a quiet stream is not named, one the track opens is', T, async (t) => {
+  const s = await aufbau(t, 57);
+  for (const [strom, text] of [[1, KICK], [2, BASS]]) assert.equal((await s.post('/strudel', { strom, text })).code, 200);   // the strom tracks of the faders
+  s.o.stand.regler['erz/2/fader'] = -45;
+  const muster = [{ ziel: 'strom:1', ab_takt: 1, muster: KICK }, { ziel: 'strom:2', ab_takt: 1, muster: BASS }];
+  const zu = await s.post('/spur', { spur: { name: 'zu', fahrten: muster }, probe: true }, CYPHER);
+  assert.equal(zu.code, 200, JSON.stringify(zu.j));
+  assert.equal(zu.j.geprueft, true, JSON.stringify(zu.j.abschnitte));
+  const auf = await s.post('/spur', { spur: { name: 'auf', fahrten: [...muster, { ziel: 'erz/2/fader', ab_takt: 9, takte: 4, nach: -3 }, { ziel: 'strom:2', ab_takt: 17, muster: BASS_FREI }, { ziel: 'erz/2/fader', ab_takt: 17, nach: -45 }] }, probe: true }, CYPHER);
+  assert.equal(auf.code, 200, JSON.stringify(auf.j));
+  assert.deepEqual(auf.j.abschnitte.map((x) => x.ab_takt), [1], `the fader opens at bar 9, inside the first section: ${JSON.stringify(auf.j.abschnitte)}`);
+  assert.match(auf.j.abschnitte[0].hinweise[0], /^Low hits together on step 5: stream 1 bd and stream 2 g1 49 Hz\./);
+  // a track that closes a stream and then writes to it: nothing clashes there
+  const ab = await s.post('/spur', { spur: { name: 'ab', fahrten: [{ ziel: 'erz/1/fader', ab_takt: 1, nach: -45 }, ...muster] }, probe: true }, CYPHER);
+  assert.equal(ab.j.geprueft, true, JSON.stringify(ab.j.abschnitte));
 });
 
 test('at most eight sections are named, then a count', T, async (t) => {

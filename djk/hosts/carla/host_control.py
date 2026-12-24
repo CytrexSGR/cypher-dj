@@ -20,6 +20,7 @@ import socket
 import sys
 import time
 
+import fade as blende
 import surge_sound as klang
 import parameter_description as pb
 
@@ -175,9 +176,10 @@ class Steuerung:
             daten = f.read()
         patch = klang.fxp_lesen(daten)
         with open(self.laden, "w") as f:
-            f.write(klang.carxs_mit_patch(self.vorlage_text, patch))
-        if not self.host.load_plugin_state(0, self.laden):
-            raise RuntimeError("load_plugin_state: " + str(self.host.get_last_error()))
+            f.write(blende.stumm(klang.carxs_mit_patch(self.vorlage_text, patch)))
+        with blende.dunkel(self.host):  # the load resets the voices: a sounding note fades out first instead of being cut
+            if not self.host.load_plugin_state(0, self.laden):
+                raise RuntimeError("load_plugin_state: " + str(self.host.get_last_error()))
         self.cc_zuordnen()
         self._basis_aus_patch(patch)
         self.ist.clear()  # der neue Klang bringt eigene Werte mit; sonst startet die nächste Fahrt am alten
@@ -471,11 +473,14 @@ class Steuerung:
             self.sichern_ab = jetzt + SICHERN_NACH
         if self.sichern_ab is not None and jetzt >= self.sichern_ab and self.aktiv:
             self.sichern_ab = None
-            daten = klang.fxp_bauen(self._aktiv_zustand(), self.name)
-            tmp = self.aktiv + ".neu"
-            with open(tmp, "wb") as f:
-                f.write(daten)
-            os.replace(tmp, self.aktiv)
+            try:  # takt läuft ungeschützt in instrument_host.py: a full or unwritable disk costs this backup, the host plays on
+                daten = klang.fxp_bauen(self._aktiv_zustand(), self.name)
+                tmp = self.aktiv + ".neu"
+                with open(tmp, "wb") as f:
+                    f.write(daten)
+                os.replace(tmp, self.aktiv)
+            except Exception as e:
+                print(f"aktiv-klang not saved ({self.aktiv}): {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
 
 class NotenSteuerung:
@@ -832,9 +837,12 @@ class EffektSteuerung:
         self.letzter_puls = jetzt
         self.zaehler += 1
         tmp = self.puls + ".neu"
-        with open(tmp, "w") as f:
-            f.write(str(self.zaehler))
-        os.replace(tmp, self.puls)
+        try:  # as with the aktiv-klang: a failed write must not end the host (a missing beat is seen by whoever reads it)
+            with open(tmp, "w") as f:
+                f.write(str(self.zaehler))
+            os.replace(tmp, self.puls)
+        except OSError as e:
+            print(f"puls not written ({self.puls}): {e}", file=sys.stderr, flush=True)
 
 
 class InstrumentSteuerung(EffektSteuerung):

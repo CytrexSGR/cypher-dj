@@ -1,7 +1,7 @@
 // Tracker time and sections (task 8): inserting and removing time on the whole project timeline, and the section commands built on it.
 // zeitEinfuegen / zeitEntfernen mutate a draft: clips and take clips, the lanes of every strip and the project loop. The section functions work on the
 // section list of the tracker marker (`abschnitte`); a project without the list gets the default list first (the one the page shows, D10).
-import { alleStraenge, neueId, MAX_BEAT, type Clip, type Lane, type MidiClip, type Projekt, type Spur } from './model.ts';
+import { alleStraenge, neueId, HARMONIE_MAX, MAX_BEAT, type Clip, type HarmonieEintrag, type Lane, type MidiClip, type Projekt, type Spur } from './model.ts';
 import { laneWert } from './lane.ts';
 import { ABSCHNITT_BEATS_MAX, ABSCHNITTE_MAX, type TrackerAbschnitt } from './tracker.ts';
 import { ab, runde9 } from './commands_helpers.ts';
@@ -49,6 +49,25 @@ function bewegeKommentare(p: Projekt, ziel: (beat: number) => number | null): vo
   if (neu.length === 0) delete p.kommentare; else p.kommentare = neu;
 }
 
+// The harmony track (`harmonie`) is a state, not a list of points: an entry holds until the next one. A time operation has to leave every clip in the
+// keys it played in before. Before the first entry a track that follows the lane plays the project key, C minor without one (playback_fx.ts
+// midiSchluessel): a stretch that moves behind an entry gets that key written out.
+const grundTon = (p: Projekt): HarmonieEintrag => ({ beat: 0, ...(p.tonart ?? { grundton: 0, skala: 'minor' }) });
+const tonBei = (l: readonly HarmonieEintrag[], x: number): HarmonieEintrag | undefined => l.filter((h) => h.beat <= x + EPS).at(-1);
+const gleicherTon = (a: HarmonieEintrag | undefined, b: HarmonieEintrag): boolean =>
+  a !== undefined && a.grundton === b.grundton && a.skala === b.skala && a.akkord === b.akkord;
+
+/** Writes the harmony track: the entries `fest` as they are and, per `kanten`, the key a stretch starts in at its new start, where it changes the key. */
+function schreibeHarmonie(p: Projekt, fest: HarmonieEintrag[], kanten: [number, HarmonieEintrag | undefined][]): void {
+  const alle = [...fest.map((h) => ({ h, kante: false })),
+    ...kanten.flatMap(([beat, h]) => (h ? [{ h: { ...h, beat }, kante: true }] : []))].sort((a, b) => a.h.beat - b.h.beat);
+  const neu: HarmonieEintrag[] = [], grund = grundTon(p);
+  for (const { h, kante } of alle) if (!(kante && gleicherTon(neu.at(-1) ?? grund, h))) neu.push(h);
+  if (neu.length === 0) neu.push(grund);   // everything plays the project key: a lane is never empty
+  if (neu.length > HARMONIE_MAX) ab('zu_gross', `at most ${HARMONIE_MAX} entries in the harmony track`);
+  p.harmonie = { eintraege: neu };
+}
+
 /** Move the tempo map entries with a time operation; a map the move would break (a ramp running into the next entry) refuses the operation. */
 function tempoBewegen(p: Projekt, ziel: (beat: number) => number | null): void {
   const f = bewegeTempoKarte(p, ziel, MAX_BEAT);
@@ -66,6 +85,12 @@ export function zeitEinfuegen(p: Projekt, beat: number, beats: number): void {
   }
   for (const { strang } of alleStraenge(p)) {
     for (const l of strang.automation ?? []) for (const q of l.punkte) if (q.beat >= beat - EPS) q.beat = runde9(q.beat + beats);
+  }
+  // the harmony track moves like the markers, but the key on beat 0 is the one the song starts in: it stays and also holds time inserted at the start
+  for (const h of p.harmonie?.eintraege ?? []) {
+    if (h.beat < beat - EPS || h.beat < EPS) continue;
+    h.beat = runde9(h.beat + beats);
+    if (h.beat > MAX_BEAT) ab('zu_gross', `an entry of the harmony track would end past beat ${MAX_BEAT}`);
   }
   const markerId = new Map((p.marker ?? []).map((m) => [m.beat, m.id]));
   bewegeMarker(p, (b) => {          // markers move like lane points: at or behind the insert point later
@@ -122,6 +147,11 @@ export function zeitEntfernen(p: Projekt, beat: number, beats: number): void {
   }
   for (const o of alleClips(p)) if (o.clip.start_beat >= e - EPS) o.clip.start_beat = runde9(o.clip.start_beat - beats);
   for (const { strang } of alleStraenge(p)) for (const l of strang.automation ?? []) entferneAusLane(l, beat, e, beats);
+  if (p.harmonie) {           // the key in effect at the end of the removed range holds from the cut on
+    const l = p.harmonie.eintraege;
+    schreibeHarmonie(p, [...l.filter((h) => h.beat < beat - EPS), ...l.filter((h) => h.beat > e + EPS).map((h) => ({ ...h, beat: runde9(h.beat - beats) }))],
+      [[beat, l.filter((h) => h.beat >= beat - EPS && h.beat <= e + EPS).at(-1)]]);
+  }
   // markers follow the lane points: [beat, end) goes (also a marker on `beat`), a marker on the end lands on `beat`, later ones move earlier
   bewegeMarker(p, (b) => (b < beat - EPS ? b : b < e - EPS ? null : runde9(b - beats)));
   tempoBewegen(p, (b) => (b < beat - EPS ? b : b < e - EPS ? null : runde9(b - beats)));   // tempo map entries the same way
@@ -224,7 +254,10 @@ export function abschnittDuplizieren(p: Projekt, id: string, als: 'verknuepft' |
   pruefeZahl(l, laenge);
   pruefeGrenzen(p, [von, bis]);
   const quellen = p.spuren.flatMap((s) => s.clips.filter((c) => innen(c, von, bis)).map((c) => ({ s, c })));
+  const ton = p.harmonie?.eintraege ?? [], start = tonBei(ton, von) ?? grundTon(p);
+  const wechsel = ton.filter((h) => h.beat > von + EPS && h.beat < bis - EPS).map((h) => ({ ...h, beat: runde9(h.beat + laenge) }));
   zeitEinfuegen(p, bis, laenge);
+  if (p.harmonie) schreibeHarmonie(p, [...p.harmonie.eintraege, ...wechsel], [[bis, start]]);   // the copy plays in the keys of its section
   for (const { s, c } of quellen) {
     const kopie = { ...structuredClone(c), id: neueId(p, 'clip'), start_beat: runde9(c.start_beat + laenge) };
     if (c.art === 'midi') {
@@ -273,6 +306,15 @@ export function abschnittVerschieben(p: Projekt, id: string, richtung: number): 
   }
   for (const m of p.marker ?? []) { const d = lage(m.beat); if (d !== null) m.beat = runde9(m.beat + d); }
   ordneMarker(p);
+  for (const c of p.kommentare ?? []) { const d = lage(c.beat); if (d !== null) c.beat = runde9(c.beat + d); }
+  p.kommentare?.sort((x, y) => x.beat - y.beat);
+  if (p.harmonie) {                                        // both stretches keep the keys they had, and what follows them keeps its key
+    const e = p.harmonie.eintraege;
+    const drin = (a: number, b: number, d: number): HarmonieEintrag[] =>
+      e.filter((h) => h.beat > a + EPS && h.beat < b - EPS).map((h) => ({ ...h, beat: runde9(h.beat + d) }));
+    schreibeHarmonie(p, [...e.filter((h) => h.beat < von - EPS || h.beat > bis + EPS), ...drin(von, mitte, lb), ...drin(mitte, bis, -la)],
+      [[von, tonBei(e, mitte) ?? grundTon(p)], [runde9(von + lb), tonBei(e, von) ?? grundTon(p)], [bis, tonBei(e, bis) ?? grundTon(p)]]);
+  }
   tempoBewegen(p, (b) => runde9(b + (lage(b) ?? 0)));      // tempo map entries move with their section
   [l[k], l[k + 1]] = [l[k + 1], l[k]];
 }

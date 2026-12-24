@@ -1,11 +1,14 @@
 // The hand tool `rack` (plan 2026-12-16 W4-C): the drum rack of the kit streams as one tool. The actions kit_waehlen, pad_setzen, pad_einstellen and
 // rueckgaengig delegate to the page routes of areas/rack/area.ts; zeige reads the grid; aehnlich and einpassen are the curation steps that need
 // measured sounds (GET /rack/messung, areas/rack/measure.ts): "a darker hat", "a kick with more punch", a replacement that sits at the level and in the key.
+// resample records the master or a place onto a pad (POST /rack/resample, areas/rack/resample.ts).
 // Curation sets ("a kit like Detroit 1993") are a routine of Cypher on these actions, not code here.
 import { langText } from './commands_help.ts';
 import { type Json, http, httpGrund, fehlerAntwort, type Werkzeug } from './hand_core.ts';
+import { pultContainerPfad } from '../contract/pult.ts';
 
-const AKTIONEN = ['zeige', 'kit_waehlen', 'pad_setzen', 'pad_einstellen', 'rueckgaengig', 'aehnlich', 'einpassen'] as const;
+const AKTIONEN = ['zeige', 'kit_waehlen', 'pad_setzen', 'pad_einstellen', 'rueckgaengig', 'aehnlich', 'einpassen', 'resample'] as const;
+const RESAMPLE_QUELLEN = ['master', ...pultContainerPfad];
 const RICHTUNGEN = ['dunkler', 'heller', 'punchiger', 'weicher', 'kuerzer', 'laenger'] as const;
 type Richtung = typeof RICHTUNGEN[number];
 
@@ -90,6 +93,13 @@ async function rueckgaengig(p: Json): Promise<Antwort> {
     if (istFehler(letzte)) return { code: letzte.code, j: { ...letzte.j, schritte_getan: i } };
   }
   return { code: 200, j: { ...letzte.j, schritte_getan: n } };
+}
+
+/** A take of the master or of a place onto a pad (POST /rack/resample); the answer comes when the take is on the pad. */
+async function resample(p: Json): Promise<Antwort> {
+  if (!ganz(p.pad, 0, 255)) return arg('resample needs pad (the note, 0 to 255)');
+  const felder = Object.fromEntries(['quelle', 'takte', 'name', 'trim'].filter((k) => p[k] !== undefined).map((k) => [k, p[k]]));
+  return httpGrund('POST', '/rack/resample', { ...nurStrom(p), note: p.pad, ...felder });
 }
 
 /** The library candidates for a pad in a direction, measured: the neighbours by sound of the pad's source first, then the search hits. */
@@ -207,7 +217,8 @@ export const WERKZEUGE_RACK: Werkzeug[] = [
   { name: 'rack', description: langText('rack',
       'The drum rack of a kit stream, and the curation of its pads by measured sound. aktion: zeige {strom?, pad?} (the grid of pads with their parameters; with pad also its measurement) | '
       + 'kit_waehlen {kit, strom?} | pad_setzen {pad, sha | pfad, name?} | pad_einstellen {pad, einstellung} | rueckgaengig {schritte?} | '
-      + 'aehnlich {pad, richtung: dunkler | heller | punchiger | weicher | kuerzer | laenger, text?, max?} (library candidates measured in that direction) | einpassen {pad, sha | pfad, nach?, tonart?} (swap a pad, match its level, tune it).',
+      + 'aehnlich {pad, richtung: dunkler | heller | punchiger | weicher | kuerzer | laenger, text?, max?} (library candidates measured in that direction) | einpassen {pad, sha | pfad, nach?, tonart?} (swap a pad, match its level, tune it) | '
+      + 'resample {pad, quelle?, takte?: 1 | 2 | 4, name?, trim?} (record the master or a place onto a pad).',
       'The drum rack of a kit stream (strom 1 to 3; the default is 1): the kit it plays, its pads by MIDI note (pad = the note, 0 to 255, 128 and up is the extra kit of a kit like techno+rec), and curation by numbers instead of by ear. '
     + 'The rack edits the kit in place; every pad_setzen and every pad_einstellen is one undo step, a kit that a saved project names is frozen first. All edits are refused while Cypher is stopped (ki_gestoppt). '
     + 'zeige {strom?, pad?}: {kit, teile, schema, pads [{note, name: bank, variante, params}], unbekannt (pattern names no pad answers to), rueckgaengig (steps left)}; with pad also messung {pad, quelle, sekunden, spitze_db, lufs_kurz, zentroid_hz, crest_30ms_db, abkling_ms} of that pad as it plays now. '
@@ -223,6 +234,8 @@ export const WERKZEUGE_RACK: Werkzeug[] = [
     + 'A tonal pad (kick, toms, sub, tonal percussion; noise sounds are never tuned) is also tuned: tonart (a note name like a, cs, bb, or a pitch class 0..11; default projekt = the key of the open project; aus = no tuning) puts its pitch on the tonic or fifth within 3 semitones by halbton. '
     + 'Answers {pad, ersetzt (measurement of the old pad), neu (measurement now), gain, halbton?, stimmung {tonika, halbton, ziel, f0, grund?}, abweichung_db {spitze, lautheit}, begrenzt? (the gain hit its limit 4), rueckgaengig_schritte (1 or 2: use rueckgaengig to restore the old pad), hinweis?}. '
     + 'A refused swap changes nothing; an empty pad is not replaced (pad_unbekannt: pad_setzen it). '
+    + 'resample {pad, quelle?, takte?, name?, trim?}: records takte bars (1, 2 or 4, default 1) of quelle (default master; else the strip of a place behind its fader, one of the enum) through the loop recorder and puts them on the pad, also an empty one. 1 bar starts on the next bar line; 2 or 4 bars: from the start of the next 2- or 4-bar block (counted from beat 0). The call answers when the take is done, so it takes up to two takes of time. '
+    + 'The take lands in the kit the stream played when it started. It goes on with neutral pad settings, so it sounds as heard (halbton, filters, attack, gain, choke of the old sound do not carry over; a key range tasten stays). At another tempo than 128 BPM the take is stretched back to the length of the bars at its tempo; the silence at its start stays, so it is on the beat (trim true cuts the silence before the first onset). One undo step brings the old sound back with its settings. Answers {note, name, fassung, frames, takte, quelle, bpm, abgeschnitten_frames}; refusals: aufnahme_abgelehnt, aufnahme_keine_quittung, aufnahme_zeitueberschreitung, aufnahme_abgebrochen (the core gave the take up: tempo change or restart), ki_gestoppt (also a stop during the take), aufnahme_unlesbar, aufnahme_stumm (the source was silent, no pad written), aufnahme_nicht_verfuegbar. '
     + 'The measurement counts the pad\'s window, halbton and gain and the kit level, nothing else: Filters and envelopes are not modelled, so a pad with cutoff, lpenv or decay may still sound at another level; check with pegel or hoeren. '
     + 'Descriptors: spitze_db = sample peak; lufs_kurz = ungated K-weighted loudness of the first 400 ms; zentroid_hz = spectral centroid from the onset (8192 samples); crest_30ms_db = peak over RMS of the first 30 ms; abkling_ms = time from the envelope peak to 30 dB below; a silent sound has null descriptors. '
     + 'Curation recipe: a kit like Detroit 1993 = klaenge for each bank, aehnlich/einpassen per pad, then one hoeren pass; measure first, say what you changed in numbers.'),
@@ -230,10 +243,13 @@ export const WERKZEUGE_RACK: Werkzeug[] = [
       aktion: { type: 'string', enum: [...AKTIONEN] },
       strom: { type: 'integer', minimum: 1, maximum: 3, description: 'the kit stream (default 1)' },
       pad: { type: 'integer', minimum: 0, maximum: 255, description: 'the note of the pad (128 and up: the extra kit)' },
+      quelle: { type: 'string', enum: RESAMPLE_QUELLEN, description: 'resample: what is recorded (default master)' },
+      takte: { type: 'integer', enum: [1, 2, 4], description: 'resample: the length in bars (default 1)' },
+      trim: { type: 'boolean', description: 'resample: cut the silence before the first onset (default false: the take stays on the beat)' },
       kit: { type: 'string', description: 'kit_waehlen: a kit name, or base+extra' },
       sha: { type: 'string', description: 'pad_setzen, einpassen: the library sound (sha from klaenge or aehnlich)' },
       pfad: { type: 'string', description: 'pad_setzen, einpassen: an audio file (absolute path in the allowed folders)' },
-      name: { type: 'string', description: 'pad_setzen: the bank name of the pad (default: the old pad\'s)' },
+      name: { type: 'string', description: 'pad_setzen, resample: the bank name of the pad (default: the old pad\'s)' },
       einstellung: { type: 'object', additionalProperties: true, description: 'pad_einstellen: {key: value}, null removes a key' },
       schritte: { type: 'integer', minimum: 1, maximum: 50, description: 'rueckgaengig: how many edits (default 1)' },
       richtung: { type: 'string', enum: [...RICHTUNGEN], description: 'aehnlich: dunkler (lower centroid), heller, punchiger (higher crest in 30 ms), weicher, kuerzer (shorter decay), laenger' },
@@ -252,6 +268,7 @@ export const WERKZEUGE_RACK: Werkzeug[] = [
         case 'rueckgaengig': return rueckgaengig(p);
         case 'aehnlich': return aehnlich(p);
         case 'einpassen': return einpassen(p);
+        case 'resample': return resample(p);
         default: return fehlerAntwort(400, 'aktion_unbekannt', `aktion must be one of ${AKTIONEN.join(', ')}`);
       }
     } },

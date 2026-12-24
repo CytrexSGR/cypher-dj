@@ -9,7 +9,8 @@ import { K, TEST_INSTANZ, starteOberflaeche } from './instance.mjs';
 
 export const hol = (u, o = {}) => fetch(u, { ...o, headers: { connection: 'close', ...(o.headers ?? {}) } });
 
-export async function echterServer(t, praefix = 'es', versatz = 0) {
+// geraete: options of the devices area a test sets itself (detected cards, a listener double, the devices file)
+export async function echterServer(t, praefix = 'es', versatz = 0, geraete = {}) {
   const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), `${praefix}-${p}-`));
   const bkOrdner = tmp('graphen');
   fs.mkdirSync(path.join(bkOrdner, 'samples'));
@@ -25,7 +26,9 @@ export async function echterServer(t, praefix = 'es', versatz = 0) {
     rasterOrdner: tmp('raster'), huellen, wirtOrdner: tmp('wirt'), sammlungen: tmp('sets'), musterBibliothek: tmp('mb'), musterSets: tmp('ms'),
     mediathek: path.join(tmp('med'), 'nix.sqlite'), katalog: path.join(tmp('kat'), 'nix.sqlite'), digitalout: path.join(tmp('do'), 'nix'),
     proj: { wurzel: path.join(tmp('proj'), 'projekte'), arbeitsordner: path.join(tmp('arr'), 'arr') },
-    kernPruefmodus: true, geraete: { konfigPfad: path.join(tmp('ger'), 'geraete.json'), kantenPfad: path.join(tmp('ger'), 'kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }) },
+    // No core is behind this server: a wait for a receipt that never comes would take 400 ms to 4 s each (one live open alone 8 s). A test's stand-in core
+    // answers within milliseconds (setTimeout 5 ms or a 20 ms loop); a test that needs the operation's waits deletes s.o.opt.quittungFristMs.
+    kernPruefmodus: true, quittungFristMs: 40, geraete: { konfigPfad: path.join(tmp('ger'), 'geraete.json'), kantenPfad: path.join(tmp('ger'), 'kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }), ...geraete },
     log: (z) => log.push(z) });
   await starteOberflaeche(o);
   t.after(async () => {

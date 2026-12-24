@@ -104,6 +104,18 @@ def test_protokollfehler_mit_absicht(tmp_path, port_frei):
     assert rc2 == 1
 
 
+def test_strip_fader_default_by_place_kind():
+    """An unreported channel fader reads as the default of its place kind (pult.json strip_fader_default_db): the loop strip open, all else closed."""
+    import generate_pult as erzeuge_pult
+    d = erzeuge_pult.laden()
+    kinds = {c["pfad"]: c["kind"] for c in d["container"]}
+    assert "loops" in kinds.values()
+    for strip, kind in kinds.items():
+        assert al.VORGABE[f"{strip}/fader"] == (0.0 if kind == "loops" else -200.0), strip
+    for bus in d["busse"]:
+        assert al.VORGABE[f"{bus}/fader"] == -200.0, bus
+
+
 def test_kennungen_nach_osc_json():
     felder = al.lade_feldnamen(Path(al.__file__).resolve().parent / "osc.json")
     assert al.mit_basis(["/k/storno", ",hsh", 3, Q, 2], felder, 100) == ["/k/storno", ",hsh", 103, Q, 102]

@@ -49,15 +49,13 @@ test('command refusals name the field', () => {
   lehntAb(p, { befehl: 'harmonie_setzen', eintraege: LANE, y: 1 }, 'argument_unbekannt');
 });
 
-test('model: round trip through load and save; /1 refuses the field', () => {
+test('model: round trip through load and save', () => {
   const q = setze(projekt(), LANE);
   const r = pruefeProjekt(JSON.parse(JSON.stringify(normalisiere(q))));
   assert.ok('projekt' in r, JSON.stringify(r));
   assert.deepEqual(r.projekt.harmonie, { eintraege: LANE });
   assert.equal(harmonieFehler({ eintraege: LANE }), null);
   assert.match(harmonieFehler({ eintraege: [] }), /not empty/);
-  const alt = JSON.parse(JSON.stringify(normalisiere(q))); alt.format = 'cypherdj-projekt/1';
-  assert.ok(!('projekt' in pruefeProjekt(alt)));
 });
 
 test('playback: no head key without a track that follows the project scale; no key at all without a lane', () => {

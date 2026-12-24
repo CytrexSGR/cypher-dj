@@ -17,6 +17,8 @@
 #include "cypherdj/signalbox/insert_zahlen.h"
 #include "check.h"
 
+static constexpr int RET_MIT_GRAPH = 2;   // fx/3 and fx/4 carry graph knobs like a place strip
+
 namespace sw = cypherdj::stellwerk;
 namespace iz = cypherdj::insert_zahlen;
 namespace dsp = cypherdj::dsp;
@@ -43,14 +45,15 @@ struct Pruefling {
 int main() {
   // 1. Tabelle
   {
+    constexpr int STREIFEN = cdj::PULT_PLACES + cdj::PULT_BUSSE;
     Pruefling p;
     int n[32] = {};   // MixRolle has 19 values; [16] was read out of bounds (found by UBSan with -fno-sanitize-recover)
     for (int r = 0; r < p.tab.anzahl(); ++r) ++n[static_cast<int>(p.m->zuweisung(r).rolle)];
     std::printf("Regler %d: ohne %d, spaeter %d, kanalzug %d, ziel %d, xseite %d, pfl %d, global %d\n", p.tab.anzahl(),
                 n[0], n[1], n[2], n[3], n[4], n[5], n[6] + n[7] + n[8] + n[9] + n[10]);
-    PRUEF(n[static_cast<int>(cdj::MixRolle::kanalzug)] == 8 * dsp::kAnzahlRegler);   // K9: 8 channels (4 containers, 4 buses) x 13 knobs
-    PRUEF(n[static_cast<int>(cdj::MixRolle::ziel)] == 4);                            // the containers have one, the buses do not
-    PRUEF(n[static_cast<int>(cdj::MixRolle::xseite)] == 8 && n[static_cast<int>(cdj::MixRolle::pfl)] == 8);
+    PRUEF(n[static_cast<int>(cdj::MixRolle::kanalzug)] == STREIFEN * dsp::kAnzahlRegler);   // K9: every place and bus strip x 13 knobs
+    PRUEF(n[static_cast<int>(cdj::MixRolle::ziel)] == cdj::PULT_PLACES);              // the containers have one, the buses do not
+    PRUEF(n[static_cast<int>(cdj::MixRolle::xseite)] == STREIFEN && n[static_cast<int>(cdj::MixRolle::pfl)] == STREIFEN);
     PRUEF(n[static_cast<int>(cdj::MixRolle::ohne)] == 4);                            // deck/<n>/transport
     for (int g = static_cast<int>(cdj::MixRolle::xfader); g <= static_cast<int>(cdj::MixRolle::cue_split); ++g)
       PRUEF(n[g] == 1);
@@ -67,9 +70,9 @@ int main() {
     // strand 1 slices 1, 3 and 3b: the komp and eq rows follow the pool sizes (10 per compressor, 12 since strand 13 slice 1 (glue, auto), 59 per EQ, 85 since strand 5 slice 2; saett 6 rows since strand 5 slice 1, 7 since strand 13 slice 2; 160 + 160 since slice 3b), so they are written from the constants
     // slice 6.1: + 24 rows for tracks 33..128 (the in-place blocks count
     // SPUR_REGLER_SPUREN_ALT tracks, slice 6.3)
-    PRUEF(n[static_cast<int>(cdj::MixRolle::spaeter)] == 16 + 4 + 1 + 4 * sw::SPUR_REGLER_SPUREN_ALT + 4 * sw::GRP_REGLER_GRUPPEN_ALLE + 1 + 4 * 8 +
+    PRUEF(n[static_cast<int>(cdj::MixRolle::spaeter)] == 16 + 4 + 1 + 4 * sw::SPUR_REGLER_SPUREN_ALT + 4 * sw::GRP_REGLER_GRUPPEN_ALLE + 1 + cdj::PULT_PLACES * 8 +   // bk/1..8 of every place strip
           204 + 4 * sw::GRP_REGLER_GRUPPEN_NEU + 2 * 8 + iz::ZEILEN_GESAMT +   // every insert row, from insert_module.json
-           6 * 56 + sw::GRP_REGLER_GRUPPEN_ALLE +
+           (cdj::PULT_PLACES + RET_MIT_GRAPH) * 56 + sw::GRP_REGLER_GRUPPEN_ALLE +
           sw::BK_REGLER_N + sw::SPUR_BK_SLOTS * sw::SPUR_BK_KNOEPFE + sw::SPUR_FILTER_N + 3 * sw::SPUR_EQ_N +
           sw::STROM_BK_STROEME * sw::BK_REGLER_N + 5 * sw::SPUR_REGLER_SPUREN_ALT + 3 * sw::SPUR_REGLER_SPUREN_ALT +
           (sw::RET_REGLER_RETURNS - sw::RET_REGLER_RETURNS_ALT) * (sw::SPUR_REGLER_SPUREN_ALT + sw::GRP_REGLER_GRUPPEN_ALLE + 11) +
@@ -86,14 +89,17 @@ int main() {
       const cdj::MixZuweisung& z = p.m->zuweisung(r);
       if (z.rolle != cdj::MixRolle::kanalzug || z.kanal == cdj::Mixer::PRODUKTION_ZUG) continue;   // K3: the hidden production strip ignores the table
       const float w = p.m->kanalzug(z.kanal).wert(z.regler);
-      if (w != p.tab.def(r).vorgabe || dsp::info(z.regler).vorgabe != p.tab.def(r).vorgabe) {
+      // The fader of the loop player is the one row whose default comes from the kind of its place (pult.json: open, 0 dB), not from the strip.
+      const bool offen = std::strcmp(p.tab.def(r).pfad, "loops/1/fader") == 0;
+      if (offen) PRUEF(p.tab.def(r).vorgabe == 0.0f);
+      if (w != p.tab.def(r).vorgabe || (!offen && dsp::info(z.regler).vorgabe != p.tab.def(r).vorgabe)) {
         std::printf("Vorgabe weicht ab: %s Stellwerk %g, dsp %g\n", p.tab.def(r).pfad, p.tab.def(r).vorgabe,
                     dsp::info(z.regler).vorgabe);
         ++abweichend;
       }
     }
     PRUEF(abweichend == 0);
-    PRUEF(cdj::Mixer::kanal_index("deck/2") == 1 && cdj::Mixer::kanal_index("bus/1") == 4);
+    PRUEF(cdj::Mixer::kanal_index("deck/2") == 1 && cdj::Mixer::kanal_index("bus/1") == cdj::PULT_PLACES);
     PRUEF(cdj::Mixer::kanal_index("master") == -1 && cdj::Mixer::kanal_index("deck/5") == -1);
     PRUEF(p.m->zuweisung(p.r("deck/2/eq/tief")).rolle == cdj::MixRolle::kanalzug &&
           p.m->zuweisung(p.r("deck/2/eq/tief")).kanal == 1 &&
@@ -104,18 +110,32 @@ int main() {
   for (float& v : x) v = rauschen(z);
 
   // 2. Negativ-Kontrolle: Vorgaben (alle Fader −200, PFL aus, cue/mix −1) → Master und Cue exakt 0
+  const int loops_zug = cdj::Mixer::kanal_index("loops/1");
+  PRUEF(loops_zug >= 0);
   {
     Pruefling p;
     for (int b = 0; b < 4; ++b) {
-      // Der Produktionszug (versteckt, fest neutral, 0 dB) ist keine Vorgabe-Stille: er bleibt unbeschickt.
+      // Der Produktionszug (versteckt, fest neutral, 0 dB) ist keine Vorgabe-Stille: er bleibt unbeschickt. The strip of the loop player is open by
+      // default (0 dB, contract pult.json): it is not fed here either, the next block shows that it is the one strip that sounds without a move.
       for (int k = 0; k < cdj::MIX_KANAELE; ++k) {
-        if (k == cdj::Mixer::PRODUKTION_ZUG) continue;
+        if (k == cdj::Mixer::PRODUKTION_ZUG || k == loops_zug) continue;
         std::memcpy(p.m->eingang_l(k), x, sizeof x);
         std::memcpy(p.m->eingang_r(k), x, sizeof x);
       }
       p.m->verarbeite(256, p.ml, p.mr, p.cl, p.cr);
       for (int i = 0; i < 256; ++i) PRUEF(p.ml[i] == 0.0f && p.mr[i] == 0.0f && p.cl[i] == 0.0f && p.cr[i] == 0.0f);
     }
+  }
+  {
+    Pruefling p;
+    double e = 0.0;
+    for (int b = 0; b < 4; ++b) {
+      std::memcpy(p.m->eingang_l(loops_zug), x, sizeof x);
+      std::memcpy(p.m->eingang_r(loops_zug), x, sizeof x);
+      p.m->verarbeite(256, p.ml, p.mr, p.cl, p.cr);
+      for (int i = 0; i < 256; ++i) { e += p.ml[i] * p.ml[i]; PRUEF(p.cl[i] == 0.0f && p.cr[i] == 0.0f); }
+    }
+    PRUEF(e > 1.0);
   }
 
   // 3. Weg: deck/2 direkt, pad/1 über bus/1, Crossfader

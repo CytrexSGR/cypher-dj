@@ -130,6 +130,63 @@
   "sicht": "experte"
  },
  {
+  "id": "bibliothek.storage_cap_gb",
+  "gruppe": "bibliothek",
+  "titel": "Track store limit (GB)",
+  "hilfe": "Most space the analysed track store may take; used by `python3 -m vorbereitung storage`.",
+  "typ": "zahl",
+  "vorgabe": 80,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_STORAGE_CAP_GB"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 0
+  }
+ },
+ {
+  "id": "bibliothek.storage_min_free_gb",
+  "gruppe": "bibliothek",
+  "titel": "Free space to keep (GB)",
+  "hilfe": "Space that stays free on the disk of the track store.",
+  "typ": "zahl",
+  "vorgabe": 40,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_STORAGE_MIN_FREE_GB"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 0
+  }
+ },
+ {
+  "id": "bibliothek.storage_eviction",
+  "gruppe": "bibliothek",
+  "titel": "Make room in the track store",
+  "hilfe": "Off: only a report. On: `python3 -m vorbereitung storage --apply` removes whole tracks that can be computed again, the longest unused first.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_STORAGE_EVICTION"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
   "id": "orte.muster",
   "gruppe": "orte",
   "titel": "Patterns folder",
@@ -467,6 +524,23 @@
   "sicht": "experte"
  },
  {
+  "id": "programme.surge_clap",
+  "gruppe": "programme",
+  "titel": "Surge XT CLAP plugin",
+  "hilfe": "The Surge XT CLAP file the listening bench and the previews render Surge presets with, offline.",
+  "typ": "datei",
+  "vorgabe": "{HOME}/.local/share/cypherdj/surge-daten/usr/lib/clap/Surge XT.clap",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_SURGE_CLAP"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
   "id": "programme.plugin_index",
   "gruppe": "programme",
   "titel": "Plugin index file",
@@ -755,6 +829,46 @@
   "sicht": "experte"
  },
  {
+  "id": "programme.workshop",
+  "gruppe": "programme",
+  "titel": "Workshop folder",
+  "hilfe": "Where `cypher-dj workshop` puts the Python environment and the model weights for preparing your own tracks.",
+  "typ": "ordner",
+  "vorgabe": "{HOME}/.local/share/cypherdj/workshop",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_WORKSHOP"
+  },
+  "leser": [
+   "seite",
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "wirkung_grund": "the interpreter is looked up when a preparation job starts",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.workshop_cache",
+  "gruppe": "programme",
+  "titel": "Workshop download cache",
+  "hilfe": "A folder that keeps the wheels and models `cypher-dj workshop` downloads, so the next setup does not fetch them again (the release check on the build machine).",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_WORKSHOP_CACHE"
+  },
+  "leser": [
+   "seite",
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "wirkung_grund": "only `cypher-dj workshop` reads it, each time it runs",
+  "sicht": "experte"
+ },
+ {
   "id": "programme.ffmpeg",
   "gruppe": "programme",
   "titel": "ffmpeg program",
@@ -849,6 +963,23 @@
   "speicher": {
    "art": "env",
    "name": "CYPHERDJ_GRAPH_RENDER"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.preset_breed",
+  "gruppe": "programme",
+  "titel": "preset_breed program",
+  "hilfe": "The program that crosses kept presets for the BREED key; without it the installed one is used, else the cargo build of the checkout.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_PRESET_BREED"
   },
   "leser": [
    "seite"
@@ -1191,6 +1322,23 @@
   "speicher": {
    "art": "env",
    "name": "CYPHERDJ_MASTER"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "audio.cue",
+  "gruppe": "audio",
+  "titel": "Headphones",
+  "hilfe": "Where you pre-listen (PFL, library preview). Without a value, cypher-dj start takes outputs 3 and 4 of the audio output when it has them, else there are no headphones. off = none, a sink name = its outputs 1 and 2, <sink>:rear = its outputs 3 and 4. A direct djk-start reads it only with --cue-auto.",
+  "typ": "headphones",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_CUE"
   },
   "leser": [
    "start"
@@ -1559,7 +1707,7 @@
   "id": "controller.kern_controller_geraet",
   "gruppe": "controller",
   "titel": "Controller mapping",
-  "hilfe": "Name of the controller mapping file (controller/<name>.json) the core loads; empty means no controller.",
+  "hilfe": "Name of the controller mapping file (controller/<name>.json) the core loads; empty means no controller. A studio with no desk mapping of its own gets pult at its first start.",
   "typ": "text",
   "vorgabe": null,
   "speicher": {
@@ -1907,9 +2055,9 @@
   "id": "leistung.kern_graph_faeden",
   "gruppe": "leistung",
   "titel": "Device graph threads",
-  "hilfe": "Worker threads that compute the device graphs one block ahead, 0 to 8; 0 computes in the callback.",
-  "typ": "ganzzahl",
-  "vorgabe": 2,
+  "hilfe": "Worker threads that compute the device graphs one block ahead. auto takes the physical CPU cores of the core process, 2 to 4; 0 computes in the callback.",
+  "typ": "auswahl",
+  "vorgabe": "auto",
   "speicher": {
    "art": "toml",
    "datei": "kern.toml",
@@ -1921,8 +2069,18 @@
   "wirkung": "neustart_studio",
   "sicht": "experte",
   "grenzen": {
-   "min": 0,
-   "max": 8
+   "werte": [
+    "auto",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8"
+   ]
   }
  },
  {
@@ -2368,6 +2526,23 @@
   "sicht": "nutzer"
  },
  {
+  "id": "bausteine.autostart_pult_studio",
+  "gruppe": "bausteine",
+  "titel": "Start Controller bridge with the studio",
+  "hilfe": "Whether djk-start brings up the controller bridge when the studio starts; unset means on. Off leaves it down until djk-baustein pult an.",
+  "typ": "schalter",
+  "vorgabe": true,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_AUTOSTART_PULT"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer"
+ },
+ {
   "id": "bausteine.autostart_muster",
   "gruppe": "bausteine",
   "titel": "Autostart switches",
@@ -2638,6 +2813,23 @@
   "speicher": {
    "art": "env",
    "name": "CYPHERDJ_ECHTZEIT_LOCK2"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.gate_running",
+  "gruppe": "entwicklung",
+  "titel": "Test run in progress",
+  "hilfe": "Set by the test runner for its suites: a run started inside a run refuses the tool tests, so that a run cannot start itself again.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_GATE_RUNNING"
   },
   "leser": [
    "werkzeug"
@@ -3132,6 +3324,23 @@
   "sicht": "intern"
  },
  {
+  "id": "entwicklung.seq_node",
+  "gruppe": "entwicklung",
+  "titel": "Sequencer node",
+  "hilfe": "Test hook: the file the studio start looks at to see whether the ALSA sequencer can be opened.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_SEQ_NODE"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
   "id": "entwicklung.studio_cpus",
   "gruppe": "entwicklung",
   "titel": "Studio CPU list",
@@ -3146,6 +3355,57 @@
    "start"
   ],
   "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.studio_cpus_systemctl",
+  "gruppe": "entwicklung",
+  "titel": "systemctl for the CPU layout",
+  "hilfe": "Test hook: the systemctl command that studio_cpus.sh calls (default systemctl).",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "STUDIO_CPUS_SYSTEMCTL"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.incident_file",
+  "gruppe": "entwicklung",
+  "titel": "Incident record file",
+  "hilfe": "Path of the incident record the hub writes, or off to switch the recorder off (default: incidents.jsonl in the state folder).",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_INCIDENT_FILE"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.corpus",
+  "gruppe": "entwicklung",
+  "titel": "Project corpus folder",
+  "hilfe": "Folder with the frozen snapshot of real projects that corpus_check.mjs reads (no default; the check needs it).",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_CORPUS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
   "sicht": "intern"
  },
  {
@@ -3180,6 +3440,25 @@
    "werkzeug"
   ],
   "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.slot",
+  "gruppe": "entwicklung",
+  "titel": "Slot of the test instance holder",
+  "hilfe": "Token of the slot a test instance is held with (tools/tour/slots.py sets it). Every unit of a test instance carries it, so the holder later stops only its own units.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_SLOT"
+  },
+  "leser": [
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "wirkung_grund": "read by the start of a test instance; the studio never sees it",
   "sicht": "intern"
  },
  {
@@ -3333,23 +3612,6 @@
    "werkzeug"
   ],
   "wirkung": "sofort",
-  "sicht": "intern"
- },
- {
-  "id": "entwicklung.vorbereitung_einheiten",
-  "gruppe": "entwicklung",
-  "titel": "Preparation units on a test instance",
-  "hilfe": "Set to 1 to allow planned preparation units on a test instance.",
-  "typ": "schalter",
-  "vorgabe": false,
-  "speicher": {
-   "art": "env",
-   "name": "CYPHERDJ_VORBEREITUNG_EINHEITEN"
-  },
-  "leser": [
-   "seite"
-  ],
-  "wirkung": "neustart_seite",
   "sicht": "intern"
  },
  {
@@ -3771,6 +4033,23 @@
   "speicher": {
    "art": "bau",
    "name": "CYPHERDJ_TSAN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.binding_probe",
+  "gruppe": "entwicklung",
+  "titel": "Build the binding probe",
+  "hilfe": "CMake option: builds and tests the core a second time against a permuted place binding (default on; the normal build is not rebuilt).",
+  "typ": "schalter",
+  "vorgabe": true,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_BINDING_PROBE"
   },
   "leser": [
    "werkzeug"
@@ -4671,6 +4950,42 @@
   "sicht": "intern"
  },
  {
+  "id": "entwicklung.cdj_ci_ccache_volume",
+  "gruppe": "entwicklung",
+  "titel": "CI ccache volume",
+  "hilfe": "ccache volume of the gate container; the count probe uses its own volume so the gate's cache stays warm.",
+  "typ": "text",
+  "vorgabe": "cdjci-ccache",
+  "speicher": {
+   "art": "env",
+   "name": "CDJ_CI_CCACHE_VOLUME"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern",
+  "neu": true
+ },
+ {
+  "id": "entwicklung.cdjci_container",
+  "gruppe": "entwicklung",
+  "titel": "CI container run",
+  "hilfe": "Set to 1 by the test container: cargo_cache.py leaves cargo alone there, nothing it stores would outlive the container.",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CDJCI_CONTAINER"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern",
+  "neu": true
+ },
+ {
   "id": "entwicklung.cdjci_repo_fixed",
   "gruppe": "entwicklung",
   "titel": "CI fixed checkout path",
@@ -4731,6 +5046,23 @@
   "speicher": {
    "art": "env",
    "name": "CORE_J"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.core_ruhig_j",
+  "gruppe": "entwicklung",
+  "titel": "Gate quiet core ctest jobs",
+  "hilfe": "ctest -j of the quiet core package in the gate; it runs beside the quiet page packages.",
+  "typ": "ganzzahl",
+  "vorgabe": 2,
+  "speicher": {
+   "art": "env",
+   "name": "CORE_RUHIG_J"
   },
   "leser": [
    "werkzeug"

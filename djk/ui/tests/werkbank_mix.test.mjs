@@ -2,6 +2,8 @@
 // (The MIX view itself is gone: its cards are tested in werkbank_dock.test.mjs.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { installiere } from './helpers/pages_mock.mjs';
 import { MAX_RETURNS } from '../public/production/limits.js';
 
@@ -34,7 +36,9 @@ test('helpers: strips by track number, the send taper, the rack menu and the sta
   const m = fxMenue(modul({ returns: [] }), GRAPHEN);
   assert.deepEqual(m.find((e) => e.text === 'Hall').befehl, { befehl: 'return_neu', name: 'Hall' });
   assert.deepEqual(m.find((e) => e.text === 'Echo (tempo delay)').befehl, { befehl: 'return_neu', name: 'Echo', effekt: { graph: 'fx-delay-sync' } });
-  assert.deepEqual(m.find((e) => e.text === 'fx-remix').befehl, { befehl: 'return_neu', name: 'Remix', effekt: { graph: 'fx-remix' } });
+  assert.deepEqual(m.find((e) => e.text === 'Remix').befehl, { befehl: 'return_neu', name: 'Remix', effekt: { graph: 'fx-remix' } }, 'the menu names it, not the graph file');
+  const deutsch = fxMenue(modul({ returns: [] }), [{ name: 'fx-feder-physik', art: 'effekt' }, { name: 'fx-eq-kerb', art: 'effekt' }]);
+  assert.deepEqual(deutsch.filter((e) => !e.gruppe).map((e) => e.text), ['Hall', 'Spring (physical)', 'Notch EQ']);
   assert.equal(m.some((e) => e.text === 'Phaser'), false, 'a quick entry whose graph is not installed is not offered');
   assert.equal(m.some((e) => e.text === 'bass-banddrive'), false, 'instruments are not effects');
   const voll = fxMenue(modul({ returns: Array.from({ length: MAX_RETURNS }, (_, i) => ({ id: `r${i + 1}`, nr: i + 1 })) }), GRAPHEN);
@@ -62,4 +66,20 @@ test('the rotary knob: drag and wheel call setze, ende comes at pointer up and (
   const klein = neuerDrehknopf({ w: 'y', name: 'N', titel: 'Send A to Echo', lies: () => 0, setze() {}, text: () => 'off', klein: true, nummer: 2 });
   assert.equal(klein.querySelector('.w-dreh-rad').textContent, '2');
   klein.frisch(); assert.equal(klein.title, 'Send A to Echo: off');
+});
+
+// The words of the German graph file names and preset names; none of them belongs on an English page.
+const GERMAN = /\b(achtel|breite|weit|fahrt|klassik|folger|sprech|kamm|metall|roehre|takt|wahl|kammer|platte|raum|schrei|kerb|pult|feder|federtank|rueckwaerts|kurz|kristall|schwarz|kennlinie|kompressor|umkehr|rollen|zerr|zerrstufe|werkbank|kanalzug|polaritaet|zeitausgleich|bandecho)\b/i;
+
+test('the effect menu and the factory presets are English for every graph the studio ships', () => {
+  const dir = path.join(import.meta.dirname, '..', '..', 'instruments', 'modular_dsp', 'demos');
+  const graphs = [dir, path.join(dir, 'recipes')].flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.json') && f !== 'MANIFEST.json')
+    .filter((f) => JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')).knoten?.some((k) => k?.art === 'eingang'))
+    .map((f) => ({ name: f.slice(0, -5), art: 'effekt' })));
+  assert.ok(graphs.length > 20, 'the effect graphs were found');
+  const menu = fxMenue(modul({ returns: [] }), graphs).filter((e) => !e.gruppe).map((e) => e.text);
+  assert.deepEqual(menu.filter((t) => GERMAN.test(t)), []);
+  const register = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'presets', 'register.json'), 'utf8'));
+  const names = (Array.isArray(register) ? register : register.eintraege).map((e) => e.name);
+  assert.deepEqual(names.filter((n) => GERMAN.test(n)), []);
 });

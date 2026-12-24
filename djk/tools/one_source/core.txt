@@ -1,0 +1,46 @@
+# one-source fence, product set of area core (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB <family> TAB <matched text> TAB <tag>; tags open:<section of djk/contract/pult.json>, phase3:<fence>, not-a-count:<reason>
+# A removed site removes its line in the same commit (python3 djk/tools/one_source_check.py --prune --area core); a new site gets no line.
+djk/core/hand/include/hand/seam_signalbox.h	count_def	static constexpr int PLAETZE = 8	not-a-count:other-meaning
+djk/core/hand/src/mapping.cpp	char_digit	[0] - '0'	not-a-count:other-meaning
+djk/core/hand/src/mapping.cpp	char_digit	[0] < '1'	not-a-count:other-meaning
+djk/core/hand/src/mapping.cpp	char_digit	[0] > '8'	not-a-count:other-meaning
+djk/core/include/cypherdj/arr_auto_slot.h	offset	ARR_SPUREN + 3	not-a-count:other-meaning
+djk/core/include/cypherdj/arr_konst.h	count_def	constexpr int ARR_F_FX0 = 21	phase3:effect-unit
+djk/core/include/cypherdj/arr_konst.h	count_def	constexpr int ARR_F_SEND0 = 4	not-a-count:other-meaning
+djk/core/include/cypherdj/arr_konst.h	count_def	constexpr int ARR_F_SEND4 = 13	not-a-count:other-meaning
+djk/core/include/cypherdj/arr_konst.h	offset	ARR_F_FX0 + 2	phase3:effect-unit
+djk/core/include/cypherdj/arr_mz_limits.h	count_def	constexpr int ARR_MLAUNCH_SPUREN = 64	not-a-count:other-meaning
+djk/core/include/cypherdj/arr_types.h	count_def	constexpr int ARR_FX_EINHEITEN = 2	phase3:effect-unit
+djk/core/include/cypherdj/arr_types.h	count_def	constexpr int ARR_LAUNCH_SPUREN = 8	phase3:loop-deck
+djk/core/include/cypherdj/arr_playback.h	offset	ARR_RETURNS + 2	not-a-count:other-meaning
+djk/core/include/cypherdj/arr_playback.h	offset	ARR_RETURNS + 2	not-a-count:other-meaning
+djk/core/include/cypherdj/deck.h	bound	2 <= RUECK	not-a-count:other-meaning
+djk/core/include/cypherdj/deck.h	offset	n_rueck_ + 2	not-a-count:other-meaning
+djk/core/include/cypherdj/core.h	path_class	spur_[128]	not-a-count:other-meaning
+djk/core/include/cypherdj/mixer.h	count_def	static constexpr int FX_EINHEITEN = 2	phase3:effect-unit
+djk/core/include/cypherdj/state.h	count_def	#define CDJ_Z_DECKS 4	not-a-count:tripwire
+djk/core/include/cypherdj/state.h	path_class	spur[128]	not-a-count:other-meaning
+djk/core/noten/src/detector.cpp	count_def	const size_t pad = 21	not-a-count:other-meaning
+djk/core/signalbox/include/cypherdj/signalbox/controls.h	count_def	constexpr int RET_REGLER_RETURNS = 8	not-a-count:tripwire
+djk/core/signalbox/include/cypherdj/signalbox/controls.h	count_def	constexpr int SPUR_REGLER_SPUREN = 128	not-a-count:tripwire
+djk/core/signalbox/include/cypherdj/signalbox/controls.h	count_def	constexpr int STROM_BK_STROEME = 16	not-a-count:tripwire
+djk/core/signalbox/include/cypherdj/signalbox/tool_controls.h	member_list	"bus/1", "bus/2"	not-a-count:tripwire
+djk/core/src/arr_bindung.cpp	char_digit	[1] - '1'	not-a-count:other-meaning
+djk/core/src/arr_bindung.cpp	char_digit	[1] < '1'	not-a-count:other-meaning
+djk/core/src/arr_bindung.cpp	char_digit	[1] > '0'	not-a-count:other-meaning
+djk/core/src/arr_bindung.cpp	offset	ARR_F_FX0 + 2	phase3:effect-unit
+djk/core/src/arr_mischen_track.cpp	offset	ARR_F_FX0 + 2	phase3:effect-unit
+djk/core/src/arr_voices.cpp	bound	loop != 2	not-a-count:other-meaning
+djk/core/src/core_deck.cpp	bound	n_rueck_warte < 8	not-a-count:other-meaning
+djk/core/src/core_deck.cpp	bound	n_rueck_warte < 8	not-a-count:other-meaning
+djk/core/src/core_deck.cpp	bound	n_rueck_warte < 8	not-a-count:other-meaning
+djk/core/src/box.cpp	char_digit	[0] <= '9'	not-a-count:other-meaning
+djk/core/src/box.cpp	char_digit	[0] >= '1'	not-a-count:other-meaning
+djk/core/src/mixer.cpp	array_size	fx_l_[2]	phase3:effect-unit
+djk/core/src/mixer.cpp	array_size	fx_l_[2]	phase3:effect-unit
+djk/core/src/mixer.cpp	array_size	fx_r_[2]	phase3:effect-unit
+djk/core/src/mixer.cpp	array_size	fx_r_[2]	phase3:effect-unit
+djk/core/src/net_loop.cpp	bound	deck == 3	phase3:effect-unit
+djk/core/src/net_loop.cpp	bound	deck > 2	phase3:effect-unit
+djk/core/src/net_loop.cpp	bound	deck > 3	phase3:effect-unit

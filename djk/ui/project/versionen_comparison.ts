@@ -5,6 +5,7 @@
 // master with only the fields that changed), marker?, weiteres? (other top level fields), mehr? (the count behind every cut list).
 // A field is present only when it says something. A normal project stays under VERGLEICH_BYTES: lists are cut with a count in `mehr`.
 import type { Clip, Geraet, Insert, Projekt, Send } from './model.ts';
+import { zaehlText } from '../public/format_text.js';
 import { tonartText } from '../public/harmonie.js';
 import { type Op, unterschied } from './patch.ts';
 
@@ -152,7 +153,7 @@ function kopfBericht(alt: Projekt, neu: Projekt, aus: Vergleich, posten: Posten[
   const la = endeBeats(alt) / alt.taktart[0], ln = endeBeats(neu) / neu.taktart[0];
   if (Math.abs(la - ln) > 1e-9) {
     aus.laenge_takte = { alt: rund(la), neu: rund(ln) };
-    posten.push({ punkte: 5, text: `arrangement ${rund(la)} to ${rund(ln)} bars` });
+    posten.push({ punkte: 5, text: `arrangement ${rund(la)} to ${zaehlText(rund(ln), 'bar')}` });
   }
 }
 
@@ -196,14 +197,14 @@ function strangAenderung(alt: Projekt, neu: Projekt, id: string, a: { art: strin
     const wegL = la.filter((l) => !ln.some((x) => x.id === l.id)).map((l) => l.ziel);
     if (neuL.length || wegL.length) {
       e.automation = neuWeg(neuL, wegL, grenze, `${id}.automation`, mehr);
-      posten.push({ punkte: 2, text: `${name} automation ${neuL.length} lanes added, ${wegL.length} removed` });
+      posten.push({ punkte: 2, text: `${name} automation ${zaehlText(neuL.length, 'lane')} added, ${wegL.length} removed` });
     } else e.automation_punkte_geaendert = true;
   }
   const sp = alt.spuren.find((s) => s.id === id), sq = neu.spuren.find((s) => s.id === id);
   if (sp && sq && f.has('geraet')) {
     const ga = geraetText(sp.geraet), gn = geraetText(sq.geraet), k = ga === gn ? knoepfeUnterschied(sp.geraet, sq.geraet) : 0;
     e.geraet = { alt: ga, neu: gn, ...(k ? { parameter_geaendert: k } : {}) };
-    posten.push({ punkte: 5, text: ga === gn ? `${name} sound changed (${k} knobs)` : `${name} device ${ga} to ${gn}` });
+    posten.push({ punkte: 5, text: ga === gn ? `${name} sound changed (${zaehlText(k, 'knob')})` : `${name} device ${ga} to ${gn}` });
   }
   if (sp && sq && f.has('clips')) {
     const c = clipsBericht(sp.clips, sq.clips, grenze, `${id}.clips`, mehr);
@@ -241,9 +242,9 @@ function clipsBericht(a: readonly Clip[], n: readonly Clip[], grenze: number, fe
   if (bewegt.length) bericht.verschoben = kappe(bewegt, grenze, `${feld}.verschoben`, mehr);
   if (geaendert.length) bericht.geaendert = kappe(geaendert, grenze, `${feld}.geaendert`, mehr);
   const posten: Posten[] = [];
-  if (neuL.length) posten.push({ punkte: 3 * neuL.length, text: `${neuL.length} clips added` });
-  if (wegL.length) posten.push({ punkte: 3 * wegL.length, text: `${wegL.length} clips removed` });
-  if (bewegt.length) posten.push({ punkte: 2 * bewegt.length, text: `${bewegt.length} clips moved` });
-  if (geaendert.length) posten.push({ punkte: 2 * geaendert.length, text: `${geaendert.length} clips changed` });
+  if (neuL.length) posten.push({ punkte: 3 * neuL.length, text: `${zaehlText(neuL.length, 'clip')} added` });
+  if (wegL.length) posten.push({ punkte: 3 * wegL.length, text: `${zaehlText(wegL.length, 'clip')} removed` });
+  if (bewegt.length) posten.push({ punkte: 2 * bewegt.length, text: `${zaehlText(bewegt.length, 'clip')} moved` });
+  if (geaendert.length) posten.push({ punkte: 2 * geaendert.length, text: `${zaehlText(geaendert.length, 'clip')} changed` });
   return { bericht, posten };
 }

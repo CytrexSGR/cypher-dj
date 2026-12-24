@@ -2,7 +2,7 @@
 # Durchstich Loop-Boxen (Plan MVP 2 Task 11) an Instanz i, stumme Senke, kein Ton. Rückgabe 0 = OK.
 set -uo pipefail
 DJK=$(cd "$(dirname "$0")/../.." && pwd)
-PY=$DJK/werkstatt/.venv/bin/python
+. "$DJK/start/orte.sh"; PY=$(orte_python)
 I=i; SFX=-i; V=9000
 KP=$((47100 + V))
 O=$(mktemp -d "${TMPDIR:-/tmp}/loop-durchstich-XXXX")

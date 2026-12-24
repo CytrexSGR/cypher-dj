@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
-  PULT_ALIAS_STROEME, pultAliasSuffixe, pultBkN, pultBusPfad, pultContainerPfad, pultReglerBus, pultReglerPlayer, pultReglerZug, pultStroeme,
+  PULT_ALIAS_STROEME, pultAliasSuffixe, pultBkN, pultBusPfad, pultContainerPfad, pultMixIndexListe, pultReglerBus, pultReglerPlayer, pultReglerZug, pultStroeme,
 } from '../../contract/pult.ts';
 import { BK_KANAELE, REGLER, kanalVon, machtLeiser, reglerInfo } from '../src/controls_info.ts';
 import { BASS } from '../src/coupling.ts';
@@ -15,7 +15,7 @@ import { SCHEMA_ORDNER } from '../src/contract.ts';
 const muster = new RegExp(JSON.parse(fs.readFileSync(path.join(SCHEMA_ORDNER, 'defs.schema.json'), 'utf8')).$defs.regler_pfad.pattern);
 const bk = (k: string) => Array.from({ length: pultBkN }, (_, i) => `${k}/bk/${i + 1}`);
 
-test('the four containers carry exactly the strip rows of pult regler.zug; deck/3, deck/4 and erz/8 carry none', () => {
+test('the places carry exactly the strip rows of pult regler.zug; deck/3, deck/4 and erz/8 carry none', () => {
   for (const c of pultContainerPfad) {
     for (const s of pultReglerZug) {
       if (s === 'bk/<k>') continue;
@@ -30,9 +30,11 @@ test('the four containers carry exactly the strip rows of pult regler.zug; deck/
   }
   assert.equal(REGLER.has('deck/3/fader'), false);
   assert.equal(REGLER.has('pad/3/fader'), false);
-  assert.deepEqual([reglerInfo('deck/1/komp/sc')!.min, reglerInfo('deck/1/komp/sc')!.max], [0, 4]);
-  assert.deepEqual([reglerInfo('pad/2/gate/sc')!.min, reglerInfo('pad/2/gate/sc')!.max], [0, 4]);
-  assert.deepEqual([reglerInfo('spektrum/kanal')!.min, reglerInfo('spektrum/kanal')!.max], [0, 9]);
+  // a sidechain key is 0 (own signal) or one of the places; the analyser source is 0 (off) or one of the mixer indices
+  assert.deepEqual([reglerInfo('deck/1/komp/sc')!.min, reglerInfo('deck/1/komp/sc')!.max], [0, pultContainerPfad.length]);
+  assert.deepEqual([reglerInfo('pad/2/gate/sc')!.min, reglerInfo('pad/2/gate/sc')!.max], [0, pultContainerPfad.length]);
+  assert.deepEqual([reglerInfo('spektrum/kanal')!.min, reglerInfo('spektrum/kanal')!.max], [0, pultMixIndexListe.length]);
+  assert.deepEqual([pultContainerPfad.length, pultMixIndexListe.length], [9, 14]);
 });
 
 test('the buses carry the rows of pult regler.bus, no compressor, gate or target row', () => {

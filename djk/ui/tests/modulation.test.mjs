@@ -36,6 +36,27 @@ test('als writes a copy and leaves the original; an existing name is refused', (
   assert.equal(schreibeModulation('g', [SLOT], 'g2', d).code, 409);
 });
 
+test('a graph the studio ships (device register, recipes) is changed only as a copy: the next start would put the shipped file back', () => {
+  const d = ordner();
+  for (const name of ['drums-909', 'bass-sub']) {   // one of the device register (geraete.json), one recipe
+    fs.writeFileSync(path.join(d, `${name}.json`), JSON.stringify({ ...GRAPH, name }));
+    for (const slots of [[SLOT], []]) {
+      const r = schreibeModulation(name, slots, undefined, d);
+      assert.deepEqual([r.code, r.j.fehler], [409, 'werks_graph'], JSON.stringify(r.j));
+      assert.match(r.j.text, /als/);
+    }
+    assert.equal(schreibeModulation('g', [SLOT], name, d).code, 409, 'als cannot name it either');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(d, `${name}.json`), 'utf8')).modulation, undefined);
+    const k = schreibeModulation(name, [SLOT], `my-${name}`, d);
+    assert.equal(k.code, 200, JSON.stringify(k.j));
+    // the copy is the user's own: changed in place like any other graph
+    assert.equal(schreibeModulation(`my-${name}`, [], undefined, d).code, 200);
+  }
+  // a shipped name that is not in the folder stays free for a copy to be refused by the same rule
+  const x = schreibeModulation('g', [SLOT], 'drums-808', d);
+  assert.deepEqual([x.code, x.j.fehler], [409, 'werks_graph'], JSON.stringify(x.j));
+});
+
 test('an empty list removes the modulation', () => {
   const d = ordner();
   schreibeModulation('g', [SLOT], undefined, d);

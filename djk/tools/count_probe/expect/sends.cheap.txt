@@ -1,0 +1,12 @@
+# count probe expectation, entity sends, stage cheap; recorded 2026-12-21 on 789062ec2; one name per line
+attrappe-send-rows
+count-words:sends
+name-lists
+pytest:test_name_list_universes.py::test_bk_send_refused
+pytest:test_name_list_universes.py::test_vorgabe_suffix_send_rows_are_tied
+pytest:test_controls_lines_rows.py::test_row_digests_unchanged[attrappe]
+pytest:test_controls_lines_rows.py::test_row_digests_unchanged[info]
+pytest:test_schema_ties.py::test_regler_pattern_follows_the_source
+pytest:test_schema_ties.py::test_regler_pattern_tie_is_loud
+regler-zeilen-zug
+schema-regler-pfad

@@ -12,8 +12,10 @@ import { baueKopf, spurBeschreibung, tagVonGraph } from '../panel_kopf.js';
 import { parameterNachName } from '../panel_display.js';
 import { wendePresetAn } from './preset_apply.js';
 import { surgeAnzeige, surgeNorm } from '../surge_adapter.js';
-import { hatMod, lebendWert, modAnzeigeAnschluss } from '../mod_display.js';
+import { modAnzeigeAnschluss, normModWert } from '../mod_display.js';
 import { bindeModulation } from './modulation_view.js';
+import { createWave } from '../scope/wave.js';
+import { pageTapFeed } from '../scope/tap_feed.js';   // null without a browser that can tell what is visible: no picture then
 
 export const BK_LIVE_MAX = 64;   // knobs k1..k64 have a core row spur/<slot>/bk/<k> (SPUR_BK_KNOEPFE; 32 until 2026-11-16); a page file cannot import the .ts, tests/production_device_view.test.mjs pins it
 export const BK_LIVE_SLOTS = 32; // every bk track has those rows (SPUR_BK_SLOTS = ARR_BK_MAX = 32 since groove machines K5, 16 since 2026-11-21, 8 before); = BK_LIVE_SLOTS of project/model.ts, pinned by the same test
@@ -67,14 +69,12 @@ export function bkZeilenPfad(spuren, spurId, param, projekt) {
   return slot === null || slot > BK_LIVE_SLOTS ? null : `spur/${slot}/bk/${m[1]}`;
 }
 
-/** strand 6 task 2.2: the modulated position 0..1 of a Baukasten knob `k<n>` (target `geraet.k<n>` of the track, range 0..1): undefined when no modulator targets it (no ring),
- *  null while the modulator is silent, else base + the summed offset clamped once. `basis` = the stored position of the knob, `jetzt` in ms (performance.now). */
+/** strand 6 task 2.2: the modulated position 0..1 of a device knob, a Baukasten `k<n>` or one of the four RB-338 parameters (target `geraet.<param>` of the track, range 0..1):
+ *  undefined when no modulator targets it (no ring), null while the modulator is silent, else base + the summed offset clamped once. `basis` = the stored position of
+ *  the knob, `jetzt` in ms (performance.now). */
 export function bkModKnopf(projekt, spurId, param, basis, jetzt) {
-  if (!/^k([1-9][0-9]?)$/.test(param ?? '')) return undefined;
-  const ziel = `geraet.${param}`;
-  if (!hatMod(projekt, spurId, ziel)) return undefined;
-  if (!Number.isFinite(basis)) return null;
-  return lebendWert(projekt, spurId, ziel, basis, [0, 1], jetzt);
+  if (!/^(k[1-9][0-9]?|cutoff|resonanz|env_mod|lautstaerke)$/.test(param ?? '')) return undefined;
+  return normModWert(projekt, spurId, `geraet.${param}`, basis, jetzt);
 }
 const modVerdrahtet = new WeakSet();   // the contexts whose event feed already fills MOD_STAND
 
@@ -345,7 +345,7 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
     if (!jetzt?.fp || !jetzt.adapter || !/^spur\/\d+\/bk\/\d+$/.test(pfad)) return;
     if (/^spur\/(\d+)\//.exec(pfad)?.[1] === String(bkSlotNr(ctx.st?.projekt?.spuren, jetzt.spurId, ctx.st?.projekt))) jetzt.fp.aktualisiere();
   };
-  const weg = () => { zaehler++; abmelden?.(); abmelden = null; jetzt?.mod?.zerstoere(); jetzt?.fp?.zerstoere(); jetzt = null; wurzel.replaceChildren(); };
+  const weg = () => { zaehler++; abmelden?.(); abmelden = null; jetzt?.mod?.zerstoere(); jetzt?.wave?.destroy(); jetzt?.fp?.zerstoere(); jetzt = null; wurzel.replaceChildren(); };
   const holeRegister = async () => {
     try { const r = await ctx.holeGet('/presets/register'); if (r?.status === 200) register = r.j?.register ?? register; } catch { /* the header keeps the old list */ }
   };
@@ -386,6 +386,7 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
         r = await ctx.holeJson('/presets/von_ziel', { ...body, ueberschreiben: true });
       }
       if (r.status !== 200 && r.status !== 201) return { ok: false, text: `Not saved: ${r.j?.text ?? r.j?.fehler ?? `HTTP ${r.status}`}` };
+      if (r.j?.slug) zuletzt.set(spur.id, `${r.j.herkunft}:${r.j.geraet}/${r.j.slug}`);   // the picker shows what was just saved
       await holeRegister();
       kopfHandle?.neu();
       return { ok: true, text: `Preset "${name}" saved` };
@@ -409,10 +410,15 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
     };
     jetzt.adapter = adapter;
     const jetztMs = () => globalThis.performance?.now?.() ?? Date.now();
-    jetzt.fp = baueFrontplatte(wurzel, { panel: j.panel, steckfeld: j.steckfeld,
-      ...(g.name === 'bk' ? { modKnopf: (pn) => bkModKnopf(ctx.st?.projekt, spur.id, pn, adapter.get(pn) ?? 0.5, jetztMs()) } : {}), regler: reglerBereiche(j.parameter), parameter: g.name === 'bk' ? undefined : parameterNachName(j.parameter), adapter, dokument: d, kopf: istSurge(g) ? undefined : kopf, breit: opt.breit === true,
+    // what the instrument itself sounds like, in front of trim and inserts: its waveform above the panel, its spectrum behind a filter curve
+    const heard = Number.isInteger(spur.nr) ? `spur/${spur.nr}:pre` : null;
+    jetzt.wave?.destroy();
+    jetzt.wave = heard && pageTapFeed() ? createWave(wurzel,{ tap: heard, label: `${spur.name} · THE INSTRUMENT, BEFORE TRIM AND INSERTS`, size: opt.breit === true ? 'large' : 'compact', front: true }) : null;
+    jetzt.fp = baueFrontplatte(wurzel, { panel: j.panel, steckfeld: j.steckfeld, ...(heard ? { spektrum: { tap: heard } } : {}),
+...(!istSurge(g) ? { modKnopf: (pn) => bkModKnopf(ctx.st?.projekt, spur.id, pn, adapter.get(pn) ?? 0.5, jetztMs()) } : {}), regler: reglerBereiche(j.parameter), parameter: g.name === 'bk' ? undefined : parameterNachName(j.parameter), adapter, dokument: d, kopf: istSurge(g) ? undefined : kopf, breit: opt.breit === true,
       ...(lernen ? { lernen: lernen.stand(), beiLernen: (pfad) => lernen.lerne(pfad), beiVergessen: (pfad) => lernen.vergiss(pfad) } : {}),
       ...(typeof opt.beiSeite === 'function' ? { beiSeite: (id) => opt.beiSeite(spur.id, id) } : {}) });
+    if (jetzt.wave) wurzel.prepend?.(jetzt.wave.node);   // the panel build empties its host: the picture goes back to the top
     jetzt.kopfNeu = () => kopfHandle?.neu();   // Surge has no preset header
     // modulation view (modulation_view.js): the MOD button, the table, the badges and rings on the knobs; Baukasten tracks only. The sources and targets come from the
     // graph (GET /graphen/modulation_katalog), the factory list from GET /graphen/modulation; without them the panel stays as it was.

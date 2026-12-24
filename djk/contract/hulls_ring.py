@@ -8,17 +8,26 @@ Datensatz r von Kanal c bei 64 + ((r % cap)·16 + c)·64. Little Endian.
 import mmap
 import os
 import pathlib
+import sys
 
 import numpy as np
 
+_CONTRACT_DIR = str(pathlib.Path(__file__).resolve().parent)
+if _CONTRACT_DIR not in sys.path:
+    sys.path.insert(0, _CONTRACT_DIR)
+import pult_table as pult_tabelle  # noqa: E402
+
 MAGIC = b"CDJH"
-VERSION, RATE_HZ, N_KANAELE, CAP = 1, 1000, 16, 16384
+VERSION, RATE_HZ, CAP = 1, 1000, 16384
+N_KANAELE = pult_tabelle.ENVELOPE_MAIN_SLOTS   # header channels: the ring slots without the extension slot
 KOPF = 64
 SATZ = np.dtype([("sample", "<i8"), ("beat", "<f8"), ("quell_beat", "<f8"), ("band", "<f4", (6,)),
                  ("k_leistung", "<f4"), ("spitze", "<f4"), ("reserve", "<f4", (2,))])
 assert SATZ.itemsize == 64
 GROESSE = KOPF + CAP * N_KANAELE * SATZ.itemsize
-KANAELE = [f"deck/{i}" for i in range(1, 5)] + [f"erz/{i}" for i in range(1, 9)] + ["pad/1", "pad/2", "master", "cue"]
+# Slot names 0..15 of the envelope ring, from the generated slot table (djk/contract/pult.json "ring"; the running core is the source:
+# slot 7 is the production strip erz/4, slot 11 stream 9; stream 10 sits in the extension slot 16 behind these 16).
+KANAELE = [s["name"] for s in pult_tabelle.ENVELOPE_SLOTS[:N_KANAELE]]
 VERWERF_ABSTAND = 1024   # Leser verwerfen Datensätze älter als w − cap + 1024
 
 

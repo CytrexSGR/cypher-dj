@@ -54,6 +54,15 @@ test('midi clips, instruments, kits and presets', (t) => {
   assert.deepEqual(s.presets, ['werk:rb338/acid', 'nutzer:bk/p', 'werk:komp/glue']);
 });
 
+test('a drum track on a sample is listed by the name of the sample, not by its graph', (t) => {
+  const p = specProjekt();
+  const [, bass, lead] = p.spuren;
+  bass.geraet = { art: 'intern', name: 'bk', graph: 'tk-noise-perc-d99f8032', parameter: {} };
+  lead.geraet = { art: 'intern', name: 'bk', graph: 'tk-gone-00000000', parameter: {} };
+  const s = sicht(p, tmpOrdner(t), { klangName: (g) => (g === 'tk-noise-perc-d99f8032' ? 'Noise perc' : null) });
+  assert.deepEqual(s.instrumente.map((i) => i.geraet), ['TAKT · Noise perc', 'bk:tk-gone-00000000']);
+});
+
 test('takes: files of aufnahmen/ with their track, recovered ones once and flagged, dot files skipped', (t) => {
   const d = tmpOrdner(t), p = specProjekt();
   fs.mkdirSync(path.join(d, 'aufnahmen'));

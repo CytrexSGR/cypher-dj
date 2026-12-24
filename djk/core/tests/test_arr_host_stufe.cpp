@@ -386,15 +386,15 @@ static void latenzwechsel_faelle() {
       PRUEF(w.nach < 2.0 * w.plain);
       PRUEF(w.nullen <= 3);     // no gap of silence (a sine crosses zero between two samples, it does not rest on it)
       PRUEF(w.gesamt == std::max(f.b, 0));
-      PRUEF(w.spitze > 0.2 && w.spitze < 0.22);   // 0.3 x the centre law 0.7071: the sine goes on at its level
+      PRUEF(w.spitze > 0.283 && w.spitze < 0.311);   // 0.3 x the centre law 1 (the window is the one of 0.2..0.22 x sqrt 2): the sine goes on at its level
     }
   }
   // fix round 2: a stage on a RETURN chain (the places PM_GRP and PM_RET of the other paths change), and a stage newly added on the strip of the sine itself and on the PM chain
   struct Fall2 { const char* name; Wo wo; Sig sig; int a, b; double peak; };
-  const Fall2 faelle2[] = {{"RET1 sine GRP1 none -> 752", H_RET1, S_GRP1, -1, 752, 0.2121}, {"RET1 sine GRP1 752 -> none", H_RET1, S_GRP1, 752, -1, 0.2121},
+  const Fall2 faelle2[] = {{"RET1 sine GRP1 none -> 752", H_RET1, S_GRP1, -1, 752, 0.3}, {"RET1 sine GRP1 752 -> none", H_RET1, S_GRP1, 752, -1, 0.3},
                            {"RET1 sine RET2 none -> 752", H_RET1, S_RET2, -1, 752, 0.3}, {"RET1 sine RET2 752 -> none", H_RET1, S_RET2, 752, -1, 0.3},
-                           {"strip itself none -> 752", H_EIGENE, S_DIREKT, -1, 752, 0.2121}, {"strip itself 752 -> none", H_EIGENE, S_DIREKT, 752, -1, 0.2121},
-                           {"PM chain none -> 752", H_PM, S_DIREKT, -1, 752, 0.2121}, {"PM chain 752 -> none", H_PM, S_DIREKT, 752, -1, 0.2121}};
+                           {"strip itself none -> 752", H_EIGENE, S_DIREKT, -1, 752, 0.3}, {"strip itself 752 -> none", H_EIGENE, S_DIREKT, 752, -1, 0.3},
+                           {"PM chain none -> 752", H_PM, S_DIREKT, -1, 752, 0.3}, {"PM chain 752 -> none", H_PM, S_DIREKT, 752, -1, 0.3}};
   for (const int n : {128, 256}) {
     for (const Fall2& f : faelle2) {
       const Wechsel w = latenzwechsel(n, f.a, f.b, f.wo, f.sig);

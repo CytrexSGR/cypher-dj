@@ -34,7 +34,7 @@ static const char* NAMEN[4] = {"master_L", "master_R", "cue_L", "cue_R"};
 static jack_client_t* cl;
 static jack_port_t *aus[4], *kante;
 static cdj_ring_kopf* ring;
-static float hist[4][VERLAUF];
+static float hist[CDJ_RING_KANAELE][VERLAUF];
 static int daneben, zustand, gesehen, bewegt, rueck_rest, stand, kante_ok; /* zustand: 0 wacht, 1 Schleife, 2 aus, 3 Rückgabe */
 static uint64_t w_alt, rpos, anf[ANF], h, a_vor, t_letzt, p_anf, p_ende, f_anf, f_ende;
 static int n_anf, pass;
@@ -93,7 +93,7 @@ static int process(jack_nframes_t nf, void* arg) {
     if (!rpos) rpos = w - nf;
     const float* d = cdj_ring_daten_c(r);
     for (uint64_t f = (w - w_alt > CDJ_RING_CAP ? w - CDJ_RING_CAP : w_alt); f < w; f++)
-      for (int k = 0; k < 4; k++) hist[k][f % VERLAUF] = sauber(d[(f % CDJ_RING_CAP) * CDJ_RING_KANAELE + k]);
+      for (int k = 0; k < (int)CDJ_RING_KANAELE; k++) hist[k][f % VERLAUF] = sauber(d[(f % CDJ_RING_CAP) * CDJ_RING_KANAELE + k]);
     const uint64_t ta = cdj_lade(&r->takt_anfang_w);
     if (n_anf == 0 || anf[(n_anf - 1) % ANF] != ta) anf[n_anf++ % ANF] = ta;
     stand = 0;

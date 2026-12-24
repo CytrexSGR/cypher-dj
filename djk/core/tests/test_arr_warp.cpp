@@ -29,7 +29,7 @@ using cdj::ArrArt;
 static constexpr int64_t V = 537;
 static constexpr int64_t EINSATZ = V + 256;       // Start sofort bei Sample 0: Einsatz bei 793
 static constexpr int64_t FPB = 23040;             // Quell-Frames je Beat der 125-BPM-Quellen: 48 000 · 60 / 125
-static const double MITTE = 0.70710677;           // Pan Mitte (Gesetz −3 dB)
+static const double MITTE = 1.0;                  // centre pan of the track strip: 0 dB (balance law)
 
 namespace {
 

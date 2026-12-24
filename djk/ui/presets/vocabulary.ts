@@ -60,6 +60,11 @@ export function kanonisch(x: unknown): string {
   return JSON.stringify(x);
 }
 export const sha256 = (s: string): string => createHash('sha256').update(s).digest('hex');
+/** The sound of a preset as one hash: what decides how it sounds, nothing else. The one recipe of the register (`klang`), the ratings of the listening bench
+ *  and the key of the preview cache (2026-12-22: the cache had a copy without the modulation and played the still preview for a moved sound). */
+export const klangVon = (p: { geraet: string; werte: unknown; graph?: string; stifte?: unknown; modulation?: unknown; zustand?: unknown }): string =>
+  sha256(kanonisch({ geraet: p.geraet, werte: p.werte, ...(p.graph ? { graph: p.graph } : {}), ...(p.stifte ? { stifte: p.stifte } : {}), ...(p.modulation ? { modulation: p.modulation } : {}),
+    ...(p.zustand ? { zustand: p.zustand } : {}) }));
 export const inhaltPruefsumme = (inhalt: unknown): string => sha256(kanonisch(inhalt)).slice(0, 16);
 
 // Structural checks of the vocabulary itself: words well-formed and unique, kinds unique across families, opposites known

@@ -326,6 +326,7 @@ void Arrangement::mischen(int m, float* aus_l, float* aus_r) {
   if (abg_ziel(3, 0)
   )
     abg_ernte(pm_l_, pm_r_, m);   // 1.10 slice 7: tap, PM pre = the sum of tracks, groups and returns in front of the PM chain
+  if (scope_on()) scope_->capture_point(CDJ_SCOPE_PM, 1, SCOPE_PRE, pm_l_, pm_r_, m);   // live tap, PM pre
   if (ins_.hat(ARR_KETTE_PM)) ins_.kette(ARR_KETTE_PM, snap_ ? &snap_->kette[ARR_KETTE_PM] : nullptr, pm_l_, pm_r_, m);
   {
     const Wert& pf = w_[ARR_PM][0];
@@ -344,6 +345,7 @@ void Arrangement::mischen(int m, float* aus_l, float* aus_r) {
     spitze_[ARR_PM] = sp;
   }
   if (abg_ziel(3, 1)) abg_ernte(pm_l_, pm_r_, m);   // 1.10 slice 7: tap, PM post = the export tap (after chain and PM fader)
+  if (scope_on()) scope_->capture_point(CDJ_SCOPE_PM, 1, SCOPE_POST, pm_l_, pm_r_, m);   // live tap, PM post
   if (abg_) abg_blockende(m);
   if (exp_) export_blockende(m);   // plan 1.11 T12: the export run takes the PM post point (the same buffers the tap reads)
 }

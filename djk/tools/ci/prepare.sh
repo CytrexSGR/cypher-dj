@@ -26,6 +26,10 @@ if command -v cargo > /dev/null; then
   (cd "${CDJCI_REPO_FIXED:-$REPO}/djk/instruments" && cargo build --release -q -p baukasten_dsp --bin graph_render) > djk/core/build/vorbereiten-graph.log 2>&1 \
     || { tail -20 djk/core/build/vorbereiten-graph.log; exit 1; }
   echo "vorbereiten: graph_render built"
+  # preset_breed, the program behind the BREED key of the preset browser: without it its render test skips
+  (cd "${CDJCI_REPO_FIXED:-$REPO}/djk/instruments" && cargo build --release -q -p baukasten_dsp --bin preset_breed) > djk/core/build/vorbereiten-breed.log 2>&1 \
+    || { tail -20 djk/core/build/vorbereiten-breed.log; exit 1; }
+  echo "vorbereiten: preset_breed built"
 fi
 # node_modules is reinstalled when it is missing or when the lockfile it was installed from has changed (a reused workdir keeps old packages).
 for p in conductor contract hand; do

@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "cypherdj/pult_table.h"
+
 namespace cypherdj::stellwerk {
 
 namespace {
@@ -14,11 +16,7 @@ bool text_gleich(const char* a, const char* b, std::size_t n) {
   return std::strncmp(a, b, n) == 0;
 }
 
-bool ist_deck_kanal(const char* kanal_name) { return kanal_name && std::strncmp(kanal_name, "deck/", 5) == 0; }
-
 bool ist_erzeuger_kanal(const char* kanal_name) { return kanal_name && std::strncmp(kanal_name, "erz/", 4) == 0; }
-
-bool ist_pad_kanal(const char* kanal_name) { return kanal_name && std::strncmp(kanal_name, "pad/", 4) == 0; }
 
 bool ist_bus_kanal(const char* kanal_name) { return kanal_name && std::strncmp(kanal_name, "bus/", 4) == 0; }
 
@@ -115,11 +113,8 @@ Grund PrueferI3::vor_teilstart(const Sicht& s, const TeilSicht& t) {
   const int pl = deck_.player(d.kanal);
   Inhalt akt{};
   const bool hat_inhalt = pl > 0 && deck_.inhalt(d.kanal, akt);
-  if (pl == 0 && ist_deck_kanal(kanal_name)) return Grund::kein;   // a deck strip without a player (K8: art modul or leer)
+  if (pl == 0 && cdj::member_of_path(cdj::PultEntity::place, kanal_name ? kanal_name : "") != 0) return Grund::kein;   // a place strip without a player (K8: art modul or leer), whatever its kind
   if (pl > 0 && !hat_inhalt) return Grund::kein;                   // a player strip with nothing loaded
-  // Andreas 2026-10-05: pad/* wie erz/*; die Herkunftsprüfung (eigener Mitschnitt) liegt in der Seite. Seit K8 gilt das für die Streifen ohne Player;
-  // trägt ein pad/<n> Streifen einen Player (Container C, D mit art player), gilt wie für jedes Deck der Hörschein.
-  if (pl == 0 && ist_pad_kanal(kanal_name)) return Grund::kein;
 
   if (!t.hoerschein || !t.hoerschein[0]) return Grund::kein_hoerschein;
   const Schein* sch = reg_.finde(t.hoerschein);
@@ -150,8 +145,9 @@ Grund PrueferI3::vor_teilstart(const Sicht& s, const TeilSicht& t) {
 bool PrueferI3::schuss_erlaubt(const Uhr& uhr, int pad, const Inhalt& inhalt, int64_t start_sample) const {
   if (!an_) return true;   // off: nothing is checked (Rev. 2, Review B3)
   char pad_name[24], spieler_name[24];
-  std::snprintf(pad_name, sizeof pad_name, "pad/%d", pad);
-  std::snprintf(spieler_name, sizeof spieler_name, "deck/%d", pad + 2);
+  const int place = cdj::place_of_pad(pad);   // binding: the strip and the player of this pad place
+  std::snprintf(pad_name, sizeof pad_name, "%s", place != 0 ? cdj::strip_of_place(place) : "");
+  std::snprintf(spieler_name, sizeof spieler_name, "%s/%d", cdj::PULT_PLAYER_PRAEFIX, cdj::player_of_place(place));
   const double bpm = uhr.bpm(start_sample), beat = uhr.beat(start_sample);
   for (int i = 0; i < HoerscheinRegister::MAX; i++) {
     const Schein* sch = reg_.platz(i);

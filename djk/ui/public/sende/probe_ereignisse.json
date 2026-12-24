@@ -1016,7 +1016,7 @@
    "a": "/zustand/rec",
    "f": {
     "laeuft": true,
-    "ziel": "loopdeck/4/1/1",
+    "ziel": "loopplayer/1/1",
     "takte": 4,
     "ab_beat": 28
    }

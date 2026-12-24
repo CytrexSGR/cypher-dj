@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { uebersetze, WiedergabeFehler } from '../project/playback.ts';
-import { pruefeProjekt, neuesProjekt, MAX_AUTO_PUNKTE } from '../project/model.ts';
+import { pruefeProjekt, MAX_AUTO_PUNKTE } from '../project/model.ts';
 import { fuehreAus, fuehreListeAus } from '../project/commands.ts';
-import { specProjekt, kopie, SHA_A } from './support/project.mjs';
+import { specProjekt, kopie, livePlayer, SHA_A } from './support/project.mjs';
 
 const opt = (extra = {}) => ({ nr: 1, audioOrdner: '/arbeit/arr/audio', frames: (sha) => (sha === SHA_A ? 2_000_000 : null), ...extra });
 const mitGruppen = () => {
@@ -50,12 +50,14 @@ test('wiedergabe_ohne_grp_lane_bytegleich: without a group lane the file is /2, 
 });
 
 test('wiedergabe_grp_lane_live_bleibt_4: a live project stays /4 and carries the lane at the group', () => {
-  let p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
-  p = fuehreListeAus(p, [{ befehl: 'platz_setzen', platz: 4, typ: 'loops' }]).projekt;
-  const gid = p.gruppen[0].id;
+  let p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
+  p = fuehreListeAus(p, [{ befehl: 'platz_setzen', platz: 4, typ: 'seq' }]).projekt;
+  const gid = p.gruppen.find((g) => g.seq).id;
+  p = fuehreListeAus(p, [{ befehl: 'seq_folge_neu', gruppe_id: gid, name: 'Drums', geraet: { art: 'intern', name: 'bk', graph: 'drums-909', parameter: {} } }]).projekt;
   const mit = fuehreAus(p, { befehl: 'auto_neu', strang_id: gid, ziel: 'fader', punkte: [{ beat: 0, wert: -200 }, { beat: 8, wert: 0 }] }).projekt;
   const w = uebersetze(pruefeProjekt(JSON.parse(JSON.stringify(mit))).projekt, { nr: 1, audioOrdner: '/arbeit/arr/audio', frames: () => null });
   assert.equal(w.format, 'cypherdj-arr/4');
-  assert.deepEqual(w.gruppen[0].auto, [{ ziel: 'fader', punkte: [[0, -200, 0], [8, 0, 0]] }]);
-  assert.deepEqual(w.gruppen[0].ausgang, { art: 'dj', nr: 4 });
+  const deck = w.gruppen.find((g) => g.ausgang?.nr === 4);   // the SEQ deck; the loop player's group is in the playback too
+  assert.deepEqual(deck.auto, [{ ziel: 'fader', punkte: [[0, -200, 0], [8, 0, 0]] }]);
+  assert.deepEqual(deck.ausgang, { art: 'dj', nr: 4 });
 });

@@ -71,7 +71,7 @@ export function baueTaktUebersicht(slot, ctx, opt) {
       for (const k of ['chance', 'bed', 'retrig']) if (v[k] !== undefined) felder[k] = v[k];
       neu = setzeTrig(z, i, felder, { ton: v.ton, vel: v.vel, laenge: v.laenge });
     }
-    const merke = verlauf.merke(verlaufSchluessel(ctx.platz, nr, sl, ctx.stand?.()?.gruppe_id), zelleVon(nr));   // the cell as it is now (null: nothing there yet)
+    const merke = verlauf.merke(verlaufSchluessel(ctx.platz, nr, sl, ctx.stand?.()?.gruppe_id), zelleVon(nr), neu);   // the cell as it is now (null: nothing there yet)
     lokal.set(nr, { slot: sl, basis: projektZelle(nr), zelle: neu });
     offen++;
     zeichne();
@@ -103,12 +103,12 @@ export function baueTaktUebersicht(slot, ctx, opt) {
     fenster = fensterVon({ bereich, laenge: L, lauf: lichtFenster(), fest, sb });
     const spalten = spaltenFuer({ n: fenster.n, breite: breite || 900, kopf: KOPF_PX, sb });
     const spannen = sp.map((_, i) => spanneVon(i + 1, sb));
-    const key = [sp.map((s, i) => s.name ?? i).join(','), fenster.ab, fenster.n, spalten, bereich, sb, spannen.join('')].join('/');
+    const key = [sp.map((s, i) => `${s.name ?? i}:${s.sample ?? ''}`).join(','), fenster.ab, fenster.n, spalten, bereich, sb, spannen.join('')].join('/');
     if (gitter && key === gitterKey) return;
     gitter?.schliesse();
     gitterKey = key;
     gitter = baueGitter(gitterSlot, {
-      zeilen: sp.map((s, i) => ({ kopf: `T${i + 1}`, titel: s.name || `Track ${i + 1}`, beiKopf: () => opt.waehle(i + 1), spanne: spannen[i], sb: schrittBeats(zelleVon(i + 1)) })),
+      zeilen: sp.map((s, i) => ({ kopf: `T${i + 1}`, titel: s.sample || s.name || `Track ${i + 1}`, beiKopf: () => opt.waehle(i + 1), spanne: spannen[i], sb: schrittBeats(zelleVon(i + 1)) })),
       fenster, spalten, sb, dicht: sp.length > 16, beiZelle: (zi, s) => schalte(zi + 1, s),
     });
   }

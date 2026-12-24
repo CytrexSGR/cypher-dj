@@ -30,7 +30,7 @@ const ZEILEN = [
     enthaelt('strudel_module.js', 'class="spurbaender"', 'bindeSpurbandZeile');
     enthaelt('track_tape_view.js', 'export function bindeSpurbandZeile', 'export function bindeSpurbaender');
   }],
-  ['strips', 'strips C and D (pad/1, pad/2) and A and B (deck/1, deck/2)', () => enthaelt('index.html', 'data-kanalzug="pad/1"', 'data-kanalzug="pad/2"', 'data-kanalzug="deck/1"', 'data-kanalzug="deck/2"', 'id="mischer-unten"')],
+  ['strips', 'strips C and D (pad/1, pad/2) and A and B (deck/1, deck/2)', () => { enthaelt('page_build.js', "'data-kanalzug'", 'pultContainerPfad'); enthaelt('index.html', 'id="mischer-unten"'); }],
   ['master-meter', 'master level meter', () => enthaelt('index.html', 'data-kanal="master"')],
   ['band-poll', 'the poll and playhead of the track bands', () => enthaelt('track_tape_view.js', 'export function setzeBandSichtbar')],
   ['master-db', 'the master level number', () => enthaelt('index.html', 'data-pegelzahl="master"')],
@@ -39,7 +39,7 @@ const ZEILEN = [
   ['seq-scenes', 'SEQ scene keys stay in the header', () => assert.match(lies('index.html'), /<header id="kopf">[\s\S]*id="seq-szenen"[\s\S]*<\/header>/)],
   ['header', 'view buttons, PAIR TABLET, PHONES, DJ FX toggle, Cypher keys, connection dots', () => enthaelt('index.html', 'id="kopplung-knopf"', 'class="kopfmix"', 'id="fx"', 'id="t-stopp"', 'id="v-kern"', 'class="uhr"')],
   ['bottom', 'library, effects dock, instruments, presets, controllers', () => enthaelt('index.html', 'id="bestand"', 'id="live-dock"', 'id="instrumente"', 'id="register"')],
-  ['decks', 'track decks, loop deck places, stems places', () => enthaelt('index.html', 'id="platz-loops"', 'id="platz-loops2"', 'data-platz-body="track"')],
+  ['decks', 'track decks, the loop player, stems places', () => { enthaelt('page_build.js', "'data-player': '1'", "'data-platz-body': 'track'"); }],
 ];
 
 for (const [id, was, pruefe] of ZEILEN) test(`inventory ${id} (${was}): still in the code`, pruefe);

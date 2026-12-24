@@ -6,6 +6,9 @@ import path from 'node:path';
 import { type Route, type Bereich } from '../../http/router.ts';
 import type { Felder } from '../../../conductor/src/addresses.ts';
 import { LOOP_NAME } from '../../loops.ts';
+import { GRUND_TEXT } from '../../http/reasons.ts';
+import { lockedTap } from '../devices/place_input.ts';
+import { pultPlaceNumbers } from '../../../contract/pult.ts';
 import { WelleFehler, loopQuelle, schnittQuelle, fassungQuelle, dateiQuelle } from '../../wave_cache.ts';
 import { OEFFENTLICH, instanz, kitsOrdnerVorgabe, zusatzKit, loopOrdnerVorgabe } from '../../paths.ts';
 import { tempoRampe } from '../../tempo_ramp.ts';
@@ -51,7 +54,7 @@ export async function tempo(this: Oberflaeche, d: Record<string, unknown>, a: ht
   }
   this.json(a, 200, { ok: true, gesendet: '/k/tempo/rampe', felder, quittung });
 }
-export const MITSCHNITT_ABGRIFFE = ['strom1', 'strom_summe', 'container/1', 'container/2', 'container/3', 'container/4', 'master'];
+export const MITSCHNITT_ABGRIFFE = ['strom1', 'strom_summe', ...pultPlaceNumbers.map((n) => `container/${n}`), 'master'];
 // MVP 2 Scheibe 2/3 (§4.9 /k/loop/rec): REC auf C. beats: 1, 2, 4, 8, 16 oder 32 in 4/4, sonst dazu 1 und 1, 2, 4, 8 Takte des Projekt-Taktmaßes (loopRecErlaubt); Name nur syntaktisch geprüft (ob er schon
 // vergeben ist, weiß erst der Kern nach der Aufnahme: /e/mitschnitt Status 1).
 // Plan djk-hand-mcp-studio (Review): die Antwort wartet auf die Kern-Quittung (wie /regler), damit Status 6 (Stop Cypher ki_gestoppt,
@@ -75,6 +78,10 @@ export async function loopRecStart(o: Oberflaeche, d: Record<string, unknown>): 
   } else if (d.summe !== undefined) {
     if (d.summe === true || d.summe === 1) abgriff = 'strom_summe';
     else if (d.summe !== false && d.summe !== 0) return { code: 400, j: { fehler: 'unbekannte_summe', summe: d.summe } };
+  }
+  // audio inputs (spec 2026-12-23 I12): the agent records an input only when the human released its device
+  if (o.quelle() === 'cypher' && lockedTap(o.proj.sitzung.inputPlaces(), o.proj.sitzung.inputOf, abgriff) !== null) {
+    return { code: 409, j: { fehler: 'eingang_nicht_frei', text: GRUND_TEXT.eingang_nicht_frei } };
   }
   const felder: Felder = { id: Number(++o.id), quelle: o.quelle(), beats: beats as number, name, abgriff };
   o.kern.sende('/k/loop/rec', felder);

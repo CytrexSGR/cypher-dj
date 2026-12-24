@@ -97,14 +97,14 @@ test('ausgelassenText: what a load left out, with the reason in words', () => {
 
 test('spielt: a deck from status 2 and a stream with a pattern count, silence and empty text do not', () => {
   assert.deepEqual(spielt({ decks: { 1: { status: 1 }, 2: { status: 2 } }, muster: { 1: 'silence', 2: '  ', 3: 's("bd*4")' } }),
-    { decks: [2], stroeme: [3], maschinen: [], loopdecks: [], seq: [], an: true });
-  assert.deepEqual(spielt({ decks: { 1: { status: 0 } }, muster: { 1: 'silence;', 5: '' } }), { decks: [], stroeme: [], maschinen: [], loopdecks: [], seq: [], an: false });
+    { decks: [2], stroeme: [3], maschinen: [], loopTracks: [], seq: [], an: true });
+  assert.deepEqual(spielt({ decks: { 1: { status: 0 } }, muster: { 1: 'silence;', 5: '' } }), { decks: [], stroeme: [], maschinen: [], loopTracks: [], seq: [], an: false });
   assert.equal(spielt({}).an, false);
 });
 
 // the answers of GET /maschine/stand and GET /loopdeck/stand as the page reads them (the run state is `lauf`)
 const MASCHINE = (lauf, spuren = []) => ({ typ: 'rb338', spuren, lauf });
-const LOOPDECK = (...zellen) => ({ spuren: zellen.map((zelle, i) => ({ nr: i + 1, name: `L1.${i + 1}`, zellen: [], lauf: { zelle } })) });
+const PLAYER = (...zellen) => ({ tracks: zellen.map((zelle, i) => ({ track: i + 1, name: `L${i + 1}`, zellen: [], lauf: { zelle } })) });
 
 test('spielt: a running groove machine counts (its own pattern or a track of it), a stopped or only waiting one does not', () => {
   assert.deepEqual(spielt({ maschinen: { 1: MASCHINE({ muster: 3 }), 2: MASCHINE({ muster: null }), 3: null, 4: MASCHINE({ muster: null, wartend: { muster: 2 } }) } }).maschinen, [1]);
@@ -115,15 +115,15 @@ test('spielt: a running groove machine counts (its own pattern or a track of it)
   assert.equal(spielt({ maschinen: null }).an, false);
 });
 
-test('spielt: a loop deck with a track that plays a cell counts; silent tracks and a missing deck do not', () => {
-  assert.deepEqual(spielt({ loopdeck: { decks: { 1: LOOPDECK(0, 0, 2, 0), 2: LOOPDECK(0, 0, 0, 0) } } }).loopdecks, [1]);
-  assert.deepEqual(spielt({ loopdeck: { decks: { 1: null, 2: LOOPDECK(null, 4) } } }).loopdecks, [2]);
-  assert.equal(spielt({ loopdeck: { decks: { 1: null, 2: null } } }).an, false);
+test('spielt: the loop player counts while a track plays a cell; silent tracks and a missing player do not', () => {
+  assert.deepEqual(spielt({ loopdeck: { player: PLAYER(0, 0, 2, 0, 0, 0, 0, 0) } }).loopTracks, [3]);
+  assert.deepEqual(spielt({ loopdeck: { player: PLAYER(null, 4, null, null, null, null, null, 1) } }).loopTracks, [2, 8]);
+  assert.equal(spielt({ loopdeck: { player: null } }).an, false);
   assert.equal(spielt({ loopdeck: null }).an, false);
 });
 
 test('spielt: a SEQ place counts only while the page says its deck plays; the instrument patches add nothing of their own', () => {
-  assert.deepEqual(spielt({ seq: { 1: true, 3: false } }), { decks: [], stroeme: [], maschinen: [], loopdecks: [], seq: [1], an: true });
+  assert.deepEqual(spielt({ seq: { 1: true, 3: false } }), { decks: [], stroeme: [], maschinen: [], loopTracks: [], seq: [1], an: true });
   assert.equal(spielt({ seq: {} }).an, false);
   assert.equal(spielt({ muster: { 2: 'silence' }, seq: { 1: false } }).an, false);
 });
@@ -189,6 +189,12 @@ test('aenderungen: graphs that change, load or go; controls as one line with the
   assert.doesNotMatch(r.titel, /pfl|kill/);
 });
 
+test('aenderungen: a plan that names its control rows counts those, not the rows the page never heard of (a snapshot holds the whole mixer)', () => {
+  const szene = { muster: {}, regler: { 'deck/1/filter': 0, 'deck/1/eq/tief': 0, 'bus/1/eq/hoch': 0 }, graphen: {}, fx: [null, null], fx_zuweisung: [], klang: {}, spuren: [] };
+  const a = aenderungen({ szene }, { ...JETZT, regler: { 'deck/1/filter': -0.9 } }, { muster: [], regler: ['deck/1/filter'], ausgelassen: [] });
+  assert.deepEqual(a.zeilen.map((z) => [z.art, z.text, z.titel]), [['regler', '1 control moves', 'deck/1/filter: -0.9 → 0']]);
+});
+
 test('aenderungen: with the server plan and nothing in it, the list is empty and exact', () => {
   const szene = { muster: { 1: 'silence' }, regler: { 'a/b': 1 }, graphen: {}, fx: [null, null], fx_zuweisung: [{}, {}, {}], klang: {}, spuren: [] };
   const a = aenderungen({ szene }, { ...JETZT, regler: { 'a/b': 1 } }, { muster: [], ausgelassen: [] });
@@ -245,6 +251,19 @@ test('gesichertText: the answer of a save as one sentence; a setup names the str
   assert.deepEqual(b.warnungen, ['Container C is closed (-90 dB or lower) and was not stored']);
 });
 
+test('machines: the preview, the list before a load, the left-out line and the save answer name them', () => {
+  const machines = { 1: { typ: 'rb338', cells: 4, units: [{ muster: 2, werte: {} }, { muster: null, werte: {} }] }, 5: null };
+  assert.deepEqual(inhaltZeilen('szene', { ok: true, name: 'a', szene: { muster: {}, machines } }).zeilen.map((z) => z.text),
+    ['Machine A: RB-338, pattern 2 / stopped, 4 cells', 'Machine E: not stored']);
+  const plan = { muster: [], ausgelassen: [{ ziel: 'maschine/2', grund: 'platz_offen' }], machines: [
+    { platz: 1, action: 'kept' }, { platz: 2, action: 'refused' }, { platz: 3, action: 'replaced', launch: [{ muster: 1 }] },
+    { platz: 4, action: 'updated', knobs: 2 }] };
+  assert.deepEqual(aenderungen({ szene: { machines } }, JETZT, plan).zeilen.map((z) => z.text),
+    ['Left out: Machine B: its channel is open and it sounds', 'Machine C: another machine is put there, launches', 'Machine D: patterns set back, 2 knobs move']);
+  assert.equal(ausgelassenText({ ziel: 'maschine/4', grund: 'deck_laeuft' }), 'Machine D: a deck plays there');
+  assert.equal(gesichertText('szene', { ok: true, name: 'a', takt: 3, muster: [], machines_text: 'Holds no machine.' }).text, 'Saved "a" at bar 3. Holds no machine.');
+});
+
 test('inhaltZeilen of a snapshot: the head line, the sounding streams (full text in the title), graphs, counts', () => {
   const szene = { takt: 12, bpm: 126, geschrieben: new Date(2026, 11, 16, 9, 5).toISOString(),
     muster: { 1: 's("bd*4").bank("RolandTR909")', 2: 'silence', 5: `note("c2 e2")\n.s("saw")` }, graphen: { 'erz/2': 'saw' },
@@ -272,7 +291,7 @@ test('snapLage: the SEQ places that play, the page controls and whether the live
   const deckSpielt = (p, n, laeuft) => { gerufen.push([n, laeuft]); return n === 2 && laeuft; };
   const l = snapLage({ zustand: { regler: { a: 1 }, decks: { 1: { status: 2 } }, bpm: 126 }, projekt: { live: {} }, laeuft: true, deckSpielt });
   assert.deepEqual(l, { regler: { a: 1 }, decks: { 1: { status: 2 } }, bpm: 126, liveOffen: true, seq: { 2: true } });
-  assert.deepEqual(gerufen.map((g) => g[0]), [1, 2, 3, 4]);
+  assert.deepEqual(gerufen.map((g) => g[0]), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   const k = snapLage({ zustand: { regler: {}, decks: {} }, projekt: null, laeuft: false, deckSpielt });
   assert.deepEqual(k, { regler: {}, decks: {}, bpm: null, liveOffen: false, seq: {} });
 });

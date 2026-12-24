@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
 import { karteFrageJetzt, takteMsVon, musterZeichen, karteModell } from '../public/schritte_map_logic.js';
+import { voll } from './helpers/places.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
@@ -87,7 +88,7 @@ before(async () => {
     antworten: {
       'GET /bestand': { j: [] }, 'GET /loops': { j: [] }, 'GET /strudel': () => ({ j: { text: 's("bd")', status: null, autonom: true } }),
       'GET /schritte': () => ({ j: schritteAntwort }), 'GET /gewissen': () => ({ j: { stand: [] } }),
-      'GET /lage': () => ({ j: { plaetze: lagePlaetze, container: [{ art: 'leer' }, { art: 'leer' }, { art: 'leer' }, { art: 'leer' }] } }),
+      'GET /lage': () => ({ j: { plaetze: voll(lagePlaetze), container: [{ art: 'leer' }, { art: 'leer' }, { art: 'leer' }, { art: 'leer' }] } }),
     },
   });
   globalThis.addEventListener = () => {};

@@ -1,6 +1,9 @@
 # verdict_upgrade.py RESULT_DIR OLD_VERSION NEW_VERSION: judges the "K key=value" lines of guest.log, writes upgrade.json, prints the verdict.
-import json, sys, re
+import json, subprocess, sys, re
 res, oldv, version = sys.argv[1:4]
+# the same rule as gast_upgrade.sh, decided here from the versions and not from what the guest reports: a run that skipped the steps is red
+def dpkg(a, op, b): return subprocess.run(["dpkg", "--compare-versions", a, op, b]).returncode == 0
+convert_1x = dpkg(oldv, "lt", "2.0~") and dpkg(version, "ge", "2.0~")
 kv = {}
 for line in open(f"{res}/guest.log", errors="replace"):
     m = re.match(r"K (\w+)=(.*)$", line.rstrip("\n"))
@@ -26,6 +29,19 @@ checks = [
     ("user journal since the upgrade: no error from a cypherdj unit", num("journal_unit_errors") == 0),
     ("cypher-dj stop rc 0", kv.get("stop_rc") == "0"),
 ]
+if convert_1x:
+    at = [n for n, _ in checks].index("nothing in /opt/cypher-dj owned by a user") + 1
+    checks[at:at] = [
+        ("1.x data: the studio refuses the unconverted project and demo with a sentence naming tools/convert-1x/convert and leaves their files as they are", kv.get("convert_refused") == "1"),
+        ("1.x data: convert-1x --dry-run exits 0, names the project and changes no file", kv.get("convert_dry_run") == "1"),
+        ("1.x data: convert-1x exits 0, every changed file is in the backup ~/cypherdj-1x-backup with its old content, no file of an old format is left", kv.get("convert_run") == "1"),
+        ("1.x data: the backup is unchanged after the new version has run", kv.get("convert_backup_kept") == "1"),
+    ]
+    at = next(i for i, (n, _) in enumerate(checks) if n.startswith("project model of upgrade-probe"))
+    checks[at:at + 1] = [
+        ("project model of upgrade-probe is what convert-1x converts from a copy of the old folder, apart from wiedergabe_rev", kv.get("project_model_equal") == "1"),
+        ("tracks, clips and source hashes of upgrade-probe are those of before the upgrade", kv.get("project_fields_kept") == "1"),
+    ]
 out = {"old": oldv, "new": version, "checks": [{"name": n, "pass": bool(p)} for n, p in checks], "values": kv, "pass": all(p for _, p in checks)}
 json.dump(out, open(f"{res}/upgrade.json", "w"), indent=2)
 for n, p in checks: print(("PASS  " if p else "FAIL  ") + n)

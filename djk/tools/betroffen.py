@@ -16,11 +16,16 @@ every test that starts a program built from djk/core, and the tests of the code 
 selects what reads it (table VERTRAG). Exception: a change to a test list (serial.txt, serial_zeiten.txt,
 serial_instanz.txt, ruhig.txt of the page or generator tests) that only adds or removes entries runs the test files those entries name, in their new
 place; a changed comment line costs nothing; a line that cannot be read as an entry escalates as before. A changed core source (.cpp, .c, a test script) runs the core suite whole, plus every page test that starts
-cypherdj-render (found by grep) and the hand suite; a changed .rs or Cargo.toml runs the instruments suite whole, a changed file under djk/start
+cypherdj-render (found by grep) and the hand suite; a changed .rs or Cargo.toml runs the instruments suite whole; when it is an input of libhall_ffi.a (a .rs under src/ or the Cargo.toml of a
+crate that reverb_ffi reaches through its Cargo path dependencies, or the workspace manifest djk/instruments/Cargo.toml) it also selects the
+core suite like a core source does (core-ruhig, hand and the cypherdj-render page tests follow), because every core test links that library;
+a changed file under djk/start
 runs the start-sh suite (and py-start for .py). Node and pytest suites run the test files that are changed, that name the changed source, or that
 reach it through their imports (transitively, also across packages: a mock_core change selects the page tests that import it).
 A changed path that no suite and no test covers escalates to the whole gate. NICHTS is only for an allow list of proven irrelevant paths
 (.gitignore, licences, a deleted test file; documentation and *.md select the tests that name them, and nothing if no test does).
+A product source that djk/tools/one_source_check.py scans also selects that check's real-tree test (py-tools); a change to its baselines
+djk/tools/one_source/** selects only that test.
 A git error, an unknown --gegen ref or a missing merge base with origin/main ends with exit 2 and no plan.
 Entry points (all modes): a source that no test names or imports (djk/hand/hand_proj_clips.ts: the hand tests start hand.ts as a program and hand.ts
 imports the tool tables) no longer escalates when a source that imports it is named by path in a test (`'hand.ts'`): those tests run. A source that
@@ -40,11 +45,15 @@ Exit 0; 2 usage or git error.
 import argparse
 import ast
 import fnmatch
+import os
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 import alles_verteilen
+import count_words_check
+import one_source_check
 import fast as schnell
 
 DJK = schnell.DJK
@@ -59,6 +68,40 @@ PY_SUITES = {"tools", "workshop", "contract", "carla", "bibliothek", "sound", "s
 EINSTELLUNGEN_PFADE = ("djk/config/einstellungen.json", "djk/config/einstellungen.schema.json", "djk/config/maschinenpfade_bestand.txt",
                        "djk/config/umgebung.env.beispiel", "docs/veroeffentlichung/public/SETTINGS.md", "djk/tools/pins_follow_up.sh", "djk/config/bausteine.json")
 EINSTELLUNGEN_TEST = "djk/tools/tests/test_einstellungen_pruefen.py"
+# the pins script is tested by running it in a stub tree; a change to it selects that test next to the settings gate test
+PINS_SCRIPT = "djk/tools/pins_follow_up.sh"
+PINS_TEST = "djk/tools/tests/test_pins_follow_up.py"
+# The one-source fence (djk/tools/one_source_check.py, phase 2 of the week of 2026-12-20): a change to a product source it scans runs its real-tree
+# test, so a new count site next to an entity word is seen by the quick run and not only by the whole gate; a change to one of its baselines
+# (djk/tools/one_source/**: patterns, sites, tests) runs that test instead of escalating. A changed test file does not select it: the test
+# baselines only refuse new hits, and the pre-push hook and the whole gate run the check.
+ONE_SOURCE_TEST = "djk/tools/tests/test_one_source_check.py"
+ONE_SOURCE_BASELINES = "djk/tools/one_source/"   # also the reason files djk/tools/one_source/reasons/*.txt (the fence reads them)
+# The count probe (djk/tools/count_probe.py with its tripwire registry and expectations under djk/tools/count_probe/) and the count-word check
+# (djk/tools/count_words_check.py, its baseline under djk/tools/count_words/, and the documents it scans: its DOC_RX) have a test each. No test names
+# the data files, so a change to one selects that test instead of escalating; a document of the count-word set selects its test, because a new
+# count phrase in prose is seen by the quick run and not only by the whole gate.
+COUNT_PROBE_FILE = "djk/tools/count_probe.py"
+COUNT_PROBE_DIR = "djk/tools/count_probe/"
+COUNT_PROBE_TEST = "djk/tools/tests/test_count_probe.py"
+COUNT_WORDS_FILE = "djk/tools/count_words_check.py"
+COUNT_WORDS_DIR = "djk/tools/count_words/"
+COUNT_WORDS_TEST = "djk/tools/tests/test_count_words_check.py"
+# Protected presets (djk/ui/presets/DECISIONS.md): their sound is rendered and compared by a test of the Rust workspace, which no
+# name or import search can see. A change of the list (one file per preset) or of a listed preset file runs the suite instruments and
+# the page check of the list (graphs, panels and the device register already select that suite or the whole gate).
+PROTECTED_LIST = "djk/ui/presets/protected/"
+PROTECTED_PAGE_TEST = "djk/ui/tests/presets_protected.test.mjs"
+PRESET_FOLDERS = {"baukasten": "modular", "rb338": "rb338"}
+
+
+def protected_presets(liste=None):
+    """Repo-relative preset files that have an entry `<device>/<slug>.json` in the protected list."""
+    liste = liste or REPO / PROTECTED_LIST
+    return {f"djk/ui/presets/factory/{PRESET_FOLDERS[f.parent.name]}/{f.stem}.preset.json"
+            for f in liste.glob("*/*.json") if f.parent.name in PRESET_FOLDERS}
+
+
 # The settings gate also scans shipped code for environment names and unit names (rules 3 to 7: test_echter_baum_gruen runs it over the real tree), so a
 # change to the start scripts or their templates selects that test next to the start-sh suite (they stay selected; only the gate test is added).
 EINSTELLUNGEN_QUELLEN = ("djk/start/",)
@@ -87,6 +130,56 @@ RENDER_RX = re.compile(r"cypherdj-render|CYPHERDJ_RENDER|cypherdj-noten|CYPHERDJ
 # environment variables that point to them. A CMake or header change reaches all of them; a .cpp change keeps the narrower RENDER_RX above.
 KERN_PROGRAMM_RX = re.compile(r"cypherdj-(kern|render|noten|mitschnitt|setmitschnitt|pruef-ein|stimme|zustand|nulltest|latenz|aufnehmer4|abgriff)"
                               r"|CYPHERDJ_(KERN|RENDER|NOTEN|ABGRIFF)")
+# The static library libhall_ffi.a (djk/core/CMakeLists.txt builds `cargo build -p hall_ffi`) is the crate below, plus every crate it reaches through Cargo path dependencies.
+HALL_FFI_ROOT = "djk/instruments/reverb_ffi"
+INSTRUMENTS_DIR = "djk/instruments"
+_hall_ffi_cache = {}
+
+
+def hall_ffi_crates():
+    """Folder names directly under djk/instruments of every crate compiled into libhall_ffi.a: HALL_FFI_ROOT plus everything it reaches, transitively,
+    through dependency entries with a `path` in [dependencies] and [target.<cfg>.dependencies] of the Cargo manifests. [dev-dependencies] and
+    [build-dependencies] do not count (they are not linked into the static library); entries without `path` are skipped. A missing or unparsable manifest
+    raises (OSError, tomllib.TOMLDecodeError) and a path dependency outside djk/instruments raises ValueError: the gate fails loudly, it never selects
+    less. Cached per REPO. -> frozenset of folder names."""
+    if REPO not in _hall_ffi_cache:
+        inst = REPO / INSTRUMENTS_DIR
+        todo = [REPO / HALL_FFI_ROOT]
+        found = set()
+        while todo:
+            folder = todo.pop()
+            if folder.name in found:
+                continue
+            found.add(folder.name)
+            manifest = folder / "Cargo.toml"
+            data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+            tables = [data.get("dependencies", {})]
+            tables += [t.get("dependencies", {}) for t in data.get("target", {}).values()]
+            for table in tables:
+                for name, entry in table.items():
+                    if not isinstance(entry, dict) or "path" not in entry:
+                        continue
+                    target = Path(os.path.normpath(folder / entry["path"]))
+                    if target.parent != Path(os.path.normpath(inst)):
+                        raise ValueError(f"{manifest}: path dependency {name} = {entry['path']!r} is not a folder directly under {INSTRUMENTS_DIR}")
+                    todo.append(target)
+        _hall_ffi_cache[REPO] = frozenset(found)
+    return _hall_ffi_cache[REPO]
+
+
+def hall_ffi_input(rel):
+    """True when the repo-relative path is an input of libhall_ffi.a: the workspace manifest djk/instruments/Cargo.toml, the Cargo.toml of a crate of
+    hall_ffi_crates(), or a .rs file below that crate's src/ (nested folders too). Everything else under djk/instruments (plugin shells, xtask, crate
+    tests/, examples/, demos/, paneele/) is not compiled into the library. Paths outside djk/instruments return False without reading a manifest."""
+    prefix = INSTRUMENTS_DIR + "/"
+    if not rel.startswith(prefix):
+        return False
+    parts = rel[len(prefix):].split("/")
+    if parts == ["Cargo.toml"]:
+        return True
+    if len(parts) < 2 or parts[0] not in hall_ffi_crates():
+        return False
+    return parts[1:] == ["Cargo.toml"] or (parts[1] == "src" and len(parts) > 2 and parts[-1].endswith(".rs"))
 # The type check (suite typen: djk/tools/types.mjs, tsc on djk/ui/tsconfig.json against djk/ui/typen_basis.json). It runs when a .ts/.js/.mjs file of djk/ui or djk/hand
 # changes, or the tsconfig or the base (those two select only this suite). Test files that are no .ts do not count: tsc does not read a .js or .mjs (allowJs is off), so
 # only a .ts test can change its result. djk/cdj and djk/sendung hold the .ts files the page imports (../cdj/source.ts, ../sendung/target.ts), which tsc reads, too.
@@ -124,7 +217,10 @@ PC, MC = "py-contract", "mock_core"
 _INSERT_OUT = ["djk/core/signalbox/src/insert_zeilen.inc", "djk/ui/project/insert_key.ts", "djk/conductor/src/insert_controls.ts",
                "djk/contract/mock_core/insert_controls.mjs", "djk/core/signalbox/include/cypherdj/signalbox/insert_zahlen.h",
                "djk/core/src/arr_ins_bindung.inc", "djk/core/include/cypherdj/ins_param.inc"]
-_PULT_OUT = ["djk/contract/pult.ts", "djk/ui/public/pult.js", "djk/core/include/cypherdj/pult_table.h"]
+# pult.json feeds its own targets, the generated lines of defs.schema.json and the entity ranges of osc.json (and through it osc_adressen.*)
+_PULT_OUT = ["djk/contract/pult.ts", "djk/ui/public/pult.js", "djk/core/include/cypherdj/pult_table.h",
+             "djk/core/include/cypherdj/pult_zahlen.h", "djk/contract/pult_table.py", "djk/start/pult.sh",
+             "djk/contract/schemas/defs.schema.json", "djk/contract/osc.json", "djk/contract/osc_addresses.h", "djk/contract/osc_addresses.ts"]
 _OSC_OUT = ["djk/contract/osc_addresses.h", "djk/contract/osc_addresses.ts"]
 _SCHLUESSEL_OUT = ["djk/core/include/cypherdj/schluessel_regeln.inc", "djk/ui/project/key_table.ts"]
 _PORTS_OUT = ["djk/contract/ports.ts", "djk/contract/ports.py", "djk/start/ports.sh"]
@@ -148,7 +244,7 @@ VERTRAG = [
     ("djk/contract/warp_referenz*.json", {PC}, [], None),
     ("djk/contract/zell_karte_referenz.json", {PC}, [], None),
     ("djk/contract/generate_osc.py", {PC, "link"}, _OSC_OUT, None),
-    ("djk/contract/generate_pult.py", {PC}, _PULT_OUT, None),
+    ("djk/contract/erzeuge_pult*.py", {PC}, _PULT_OUT, ["generate_pult.py"]),   # the entry point and its erzeuge_pult_<part>.py modules
     ("djk/contract/generate_insert.py", {PC, MC}, _INSERT_OUT, None),
     ("djk/contract/generate_key.py", {PC}, _SCHLUESSEL_OUT, None),
     ("djk/contract/generate_ports.py", {PC}, _PORTS_OUT, None),
@@ -289,7 +385,8 @@ def kern_programm_tests():
 def harmlos(rel, geloescht):
     """True for a changed path that is proven irrelevant for every test (an explicit allow list, nothing is guessed)."""
     n = Path(rel).name
-    if n in (".gitignore", ".gitattributes") or n.startswith(("LICENSE", "LICENCE", "NOTICE")):
+    # .ignore is read by rg, fd and agent search tools only; git, the build and CI do not read it (its own header says so)
+    if n in (".gitignore", ".gitattributes", ".ignore") or n.startswith(("LICENSE", "LICENCE", "NOTICE")):
         return True
     return bool(geloescht and schnell.ist_test(Path(rel)))
 
@@ -387,6 +484,12 @@ def py_hilfe_suite(rel):
     return "cdj" if rel.startswith("djk/cdj/") and rel.endswith(".py") else None
 
 
+def py_area_data(rel):
+    """True for a data file of an area whose suite is python (djk/<area>/x.json beside its modules): the modules and tests that name it decide what runs."""
+    t = rel.split("/")
+    return len(t) >= 3 and t[0] == "djk" and t[1] in PY_SUITES and t[1] != "contract" and rel.endswith((".json", ".toml", ".csv", ".txt")) and (REPO / rel).exists()
+
+
 def _einstieg_rx(name):
     return re.compile(r"""[/'"`]""" + re.escape(name) + r"""['"`]""")
 
@@ -402,13 +505,24 @@ def einstieg_tests(rel, importeure_fn=None):
     return [t for t in schnell.node_tests_aller_pakete() if (txt := t.read_text(errors="ignore")) and any(rx.search(txt) for rx in rxs)]
 
 
+def starter_tests(rel, basis_fn=schnell.auswahl_voll):
+    """Node tests of a test helper program nobody imports because another helper starts it by path (sendung_mock_sender.mjs, named by
+    sendung_attrappen.mjs): the tests of the helpers that name it. [] for a file outside a tests folder."""
+    if "/tests/" not in rel:
+        return []
+    leser = [p for p in namen_leser([Path(rel).name], {rel}) if "/tests/" in p]
+    node = basis_fn(leser)[0] if leser else {}
+    return [t for ts in node.values() for t in ts]
+
+
 def auswahl_einstieg(dateien, basis_fn=schnell.auswahl_voll, importeure_fn=None):
-    """Like schnell.auswahl_voll, but a gap in a node area is closed through the entry points that import the source (einstieg_tests) before it escalates."""
+    """Like schnell.auswahl_voll, but a gap in a node area is closed through the entry points that import the source (einstieg_tests), or for a helper
+    program of the tests through the helpers that start it (starter_tests), before it escalates."""
     node, py, kern, luecken = basis_fn(dateien)
     rest = []
     for rel in luecken:
         b = schnell.bereich(rel)
-        ts = einstieg_tests(rel, importeure_fn) if b and b[0] == "node" else []
+        ts = (einstieg_tests(rel, importeure_fn) or starter_tests(rel, basis_fn)) if b and b[0] == "node" else []
         for t in ts:
             w = schnell.wurzel_von(t)
             if w:
@@ -613,6 +727,11 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
     alle_pfade = set(dateien)
     dateien = [r for r in dateien if r not in vertrag]
     abgeleitet, worte, extra_node, extra_py = [], [], {}, {}
+    if alle_pfade & protected_presets() or any(r.startswith(PROTECTED_LIST) for r in alle_pfade):
+        suites.add("instruments")
+        extra_node.setdefault(schnell.DJK / "ui", set()).add(REPO / PROTECTED_PAGE_TEST)
+        # an entry is named like its preset: a search for that name would pull in unrelated page tests
+        dateien = [r for r in dateien if not r.startswith(PROTECTED_LIST)]
     for rel in vertrag:
         sz, erzeugt, suchen = vertrag_zeile(rel)
         suites |= sz
@@ -640,22 +759,42 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
             suites.add("core")      # a core source, test script or CMake file names it (ctest reads contract files by path)
     for rel in [r for r in dateien if r in EINSTELLUNGEN_PFADE]:
         extra_py.setdefault(schnell.DJK / "tools", set()).add(REPO / EINSTELLUNGEN_TEST)
+        if rel == PINS_SCRIPT:
+            extra_py.setdefault(schnell.DJK / "tools", set()).add(REPO / PINS_TEST)
         dateien.remove(rel)
     if any(r.startswith(EINSTELLUNGEN_QUELLEN) and not r.endswith(".md") and (REPO / r).exists() for r in dateien):
         extra_py.setdefault(schnell.DJK / "tools", set()).add(REPO / EINSTELLUNGEN_TEST)
+    for rel in [r for r in dateien if r.startswith(ONE_SOURCE_BASELINES)]:
+        extra_py.setdefault(schnell.DJK / "tools", set()).add(REPO / ONE_SOURCE_TEST)
+        dateien.remove(rel)
+    if any(one_source_check.in_scope(r) for r in alle_pfade):
+        extra_py.setdefault(schnell.DJK / "tools", set()).add(REPO / ONE_SOURCE_TEST)
+    for rel in [r for r in dateien if r.startswith(COUNT_PROBE_DIR)]:
+        extra_py.setdefault(schnell.DJK / "tools", set()).add(REPO / COUNT_PROBE_TEST)
+        dateien.remove(rel)
+    if COUNT_PROBE_FILE in alle_pfade:
+        extra_py.setdefault(schnell.DJK / "tools", set()).add(REPO / COUNT_PROBE_TEST)
+    for rel in [r for r in dateien if r.startswith(COUNT_WORDS_DIR)]:
+        extra_py.setdefault(schnell.DJK / "tools", set()).add(REPO / COUNT_WORDS_TEST)
+        dateien.remove(rel)
+    zaehlwort_dokumente = {r for r in alle_pfade if count_words_check.DOC_RX.fullmatch(r)}
+    if COUNT_WORDS_FILE in alle_pfade or zaehlwort_dokumente:
+        extra_py.setdefault(schnell.DJK / "tools", set()).add(REPO / COUNT_WORDS_TEST)
     doku_node = {}
     for rel in list(dateien):
         if doku(rel):
             ts = doku_tests(rel)
             for t in ts:
                 doku_node.setdefault(schnell.wurzel_von(t), set()).add(t)
-            if not ts:
+            if not ts and rel not in zaehlwort_dokumente:
                 nichts.append(rel)
             dateien = [d for d in dateien if d != rel]
     for rel in dateien:
         s = suite_von(rel)
         if s:
             suites.add(s)
+            if hall_ffi_input(rel):
+                suites.add("core")    # every core test links libhall_ffi.a through cypherdj_kernbib; core-ruhig follows in alles.sh
             if rel.startswith(("djk/core/hand/", "djk/core/signalbox/")):
                 suites.add("core-hand")   # the standalone hand build (cmake -S djk/core/hand) compiles both folders on its own
             if rel.startswith("djk/core/dsp/"):
@@ -666,7 +805,8 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
             if harmlos(rel, not (REPO / rel).exists()):
                 nichts.append(rel)
             else:
-                leser = namen_leser([Path(rel).name], alle_pfade) if rel.startswith("djk/tests/") else []    # only the gate's own data folder; config and core inputs keep escalating
+                # only the gate's own data folder and the data files of an area with python tests (hand_bruecke/s8_leds.json); config and core inputs keep escalating
+                leser = namen_leser([Path(rel).name], alle_pfade) if rel.startswith("djk/tests/") or py_area_data(rel) else []
                 if leser:
                     abgeleitet += leser     # a data file no area owns: the code that names it decides which tests run
                 else:

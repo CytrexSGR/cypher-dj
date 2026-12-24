@@ -1,5 +1,6 @@
 // SEQ deck v2, task 3: the /seq routes and the gates of a SEQ deck. SeqBereich is driven like live_leeren.test.mjs drives ModulLeeren (the methods behind the
 // routes); the live container is the real proj session of support/live_module.mjs, the deck state is a double, the instrument description is injected.
+import { pultPlaces, pultPlaceNumbers } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -51,6 +52,9 @@ async function aufbau(t) {
 }
 const bk = 'bk:bassmusik';
 
+// the tracks a test made: the tracks of the loop player are in every live project
+const eigene = (z) => z.projekt().spuren.filter((s) => s.ausgang?.id !== z.projekt().loopplayer);
+
 test('anlegen, folge, befehle, text, leeren: every write is one undo step and one event, answers {rev, projekt, gruppe_id}, the state shows patterns with their text', async (t) => {
   const z = await aufbau(t);
   const a = await z.seq.anlege({ platz: 2 }, 'andreas');
@@ -58,6 +62,7 @@ test('anlegen, folge, befehle, text, leeren: every write is one undo step and on
   assert.equal(a.j.gruppe_id, z.gid());
   assert.equal(a.j.rev, z.projekt().rev);
   assert.equal(a.j.projekt.rev, a.j.rev, 'the page needs the project that was written');
+  assert.equal(z.offen().verlauf.liste().at(-1).label, 'SEQ B: create', 'the undo list names the place by its letter');
   assert.deepEqual(z.ereignisse().map((e) => e.f), [{ platz: 2, rev: a.j.rev }]);
   const n0 = z.schritte();
   const f = await z.seq.folge({ platz: 2, name: 'Drums', geraet: 'kit:909', loop_beats: 4 }, 'andreas');
@@ -88,7 +93,7 @@ test('anlegen, folge, befehle, text, leeren: every write is one undo step and on
   assert.equal(l.code, 200, JSON.stringify(l.j));
   assert.equal(l.j.gruppe_id, a.j.gruppe_id, 'the cleared group is named');
   assert.equal(seqGruppe(z.projekt(), 2), undefined);
-  assert.equal(z.projekt().spuren.length, 0);
+  assert.equal(eigene(z).length, 0);
   assert.equal(z.seq.stand().j['2'], null);
   // the same text again changes nothing and says so
   await z.seq.anlege({ platz: 2 }, 'andreas');
@@ -171,7 +176,7 @@ test('befehle: only the listed commands on tracks and clips of the deck; a clip 
     if (grund) assert.deepEqual([e.code, e.fehler], [400, grund], `${name}: ${e.text}`);
     assert.equal(z.projekt().rev, rev, `${name}: the first command of the list was not written either`);
   }
-  for (const d of [{ platz: 2 }, { platz: 2, befehle: [] }, { platz: 2, befehle: 'x' }, { platz: 2, befehle: [{}], extra: 1 }, { platz: 9, befehle: [{}] }]) {
+  for (const d of [{ platz: 2 }, { platz: 2, befehle: [] }, { platz: 2, befehle: 'x' }, { platz: 2, befehle: [{}], extra: 1 }, { platz: pultPlaces + 1, befehle: [{}] }]) {
     const e = await z.fehl(() => z.seq.befehle(d, 'andreas'));
     assert.equal(e.code, 400, JSON.stringify(d));
   }
@@ -180,6 +185,27 @@ test('befehle: only the listed commands on tracks and clips of the deck; a clip 
     { befehl: 'clip_aendern', clip_id: clip.id, loop_beats: 2 }, { befehl: 'noten_neu', clip_id: clip.id, noten: neu }] }, 'andreas');
   assert.equal(ok.code, 200, JSON.stringify(ok.j));
   assert.deepEqual([z.spur('Kit').mute, z.spur('Kit').clips[0].loop_beats], [true, 2]);
+});
+
+test('spur_aendern with if_fader_db writes the level only while the track still holds it; the rest lands and the held level is named', async (t) => {
+  const z = await aufbau(t);
+  await z.seq.anlege({ platz: 2 }, 'andreas');
+  await z.seq.folge({ platz: 2, name: 'Drums', geraet: 'kit:909' }, 'andreas');
+  const id = z.spur('Drums').id;
+  const held = () => z.spur('Drums');
+  const write = (c) => z.seq.befehle({ platz: 2, befehle: [{ befehl: 'spur_aendern', spur_id: id, ...c }] }, 'andreas');
+  assert.equal((await write({ fader_db: -12, if_fader_db: held().fader_db })).code, 200);
+  assert.equal(held().fader_db, -12);
+  // a write that is still in progress when the next one arrives: the second one is judged when its turn comes, not when it was sent
+  const [page, desk] = await Promise.all([write({ fader_db: -30 }), write({ fader_db: -6, if_fader_db: -12 })]);
+  assert.equal(held().fader_db, -30);
+  assert.deepEqual([desk.code, desk.j.moved, desk.j.ohne_aenderung, desk.j.rev], [200, { [id]: { fader_db: -30 } }, true, page.j.rev]);
+  const both = await write({ fader_db: -6, mute: true, if_fader_db: -12 });
+  assert.deepEqual([held().fader_db, held().mute, both.j.moved], [-30, true, { [id]: { fader_db: -30 } }]);
+  assert.equal((await z.fehl(() => write({ mute: false, if_fader_db: -30 }))).fehler, 'argument_ungueltig');
+  assert.equal((await z.fehl(() => write({ fader_db: -6, if_fader_db: 'x' }))).fehler, 'argument_ungueltig');
+  const elsewhere = () => z.seq.befehle({ platz: 2, befehle: [{ befehl: 'spur_loeschen', spur_id: id, if_fader_db: -30 }] }, 'andreas');
+  assert.equal((await z.fehl(elsewhere)).fehler, 'argument_unbekannt');
 });
 
 test('befehle: a noten_neu whose note is already there (same clip, beat to 1e-6, pitch) is dropped, the rest of the command stays; a list that is only doubles writes nothing', async (t) => {
@@ -289,7 +315,7 @@ test('text: refused as a whole before the first write; a new pattern with a bad 
   }
   assert.equal(z.projekt().rev, rev);
   assert.equal(z.ereignisse().length, ereignisse, 'no event for a refusal');
-  assert.deepEqual(z.projekt().spuren.map((s) => s.name), ['Old']);
+  assert.deepEqual(eigene(z).map((s) => s.name), ['Old']);
   const u = await z.fehl(() => z.seq.text({ platz: 1, text: 'folge Old kit:909 1bar\nnoten kick 36 1/16 x...x...x...x...', x: 1 }, 'andreas'));
   assert.deepEqual([u.code, u.fehler], [400, 'argument_unbekannt']);
   const k = await z.fehl(() => z.seq.text({ platz: 1, text: 'folge K kit:909 1bar\nwerte k3 1/4 .1 . . .' }, 'andreas'));
@@ -324,7 +350,7 @@ test('the gates: seq_fehlt without a deck, seq_belegt, kein_liveprojekt, ki_gest
     const e = await z.fehl(f);
     assert.deepEqual([e.code, e.fehler], [409, 'kein_liveprojekt']);
   }
-  assert.deepEqual(z.seq.stand().j, { 1: null, 2: null, 3: null, 4: null });
+  assert.deepEqual(z.seq.stand().j, Object.fromEntries(pultPlaceNumbers.map((n) => [n, null])));
   const g = await z.fehl(() => z.seq.geraet('s1'));
   assert.deepEqual([g.code, g.fehler], [409, 'kein_projekt'], 'the instrument info needs an open project, not a live one');
 });
@@ -480,7 +506,7 @@ test('modul: a fresh deck, one undo step that takes the whole deck out again; th
   assert.equal(z.seq.stand().j['2'].folgen[0].editierbar, true);
   await z.s.umkehr('undo', { rev: z.projekt().rev }, 'andreas');
   assert.equal(seqGruppe(z.projekt(), 2), undefined, 'the whole deck is gone');
-  assert.equal(z.projekt().spuren.length, 0);
+  assert.equal(eigene(z).length, 0);
   assert.ok(z.projekt().rev >= rev0);
 });
 
@@ -517,8 +543,10 @@ test('modul: the rules of seq_anlegen hold for a fresh deck; refusals write noth
   assert.deepEqual([e.code, e.fehler], [404, 'unbekannt']);
   e = await z.fehl(() => z.seq.modul({ slug: nichtModul, platz: 3 }, 'andreas'));
   assert.deepEqual([e.code, e.fehler], [409, 'kein_werkbank']);
-  e = await z.fehl(() => z.seq.modul({ slug: m.slug, platz: 9 }, 'andreas'));
+  e = await z.fehl(() => z.seq.modul({ slug: m.slug, platz: pultPlaces + 1 }, 'andreas'));
   assert.deepEqual([e.code, e.fehler], [400, 'argument_ungueltig']);
+  e = await z.fehl(() => z.seq.modul({ slug: m.slug, platz: pultPlaces }, 'andreas'));
+  assert.deepEqual([e.code, e.fehler], [409, 'platz_belegt'], 'the place of the loop player takes no module');
   e = await z.fehl(() => z.seq.modul({ slug: m.slug, platz: 3, x: 1 }, 'andreas'));
   assert.deepEqual([e.code, e.fehler], [400, 'argument_unbekannt']);
   assert.equal(z.projekt().rev, rev, 'nothing was written');

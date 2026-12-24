@@ -55,7 +55,7 @@ export function neueHostKarten(opt) {
       const info = await opt.holeRb338();
       if (!info) return null;
       const j = await lies(gruppe);
-      const adapter = hostAdapter({ ...adapterOpt(kanal, gruppe), hostName: (p) => RB338_HOST_NAME[p] ?? null, ist: istVonHost(j?.params, rb338HostZuPanel) });
+      const adapter = hostAdapter({ ...adapterOpt(kanal, gruppe), hostName: (p) => RB338_HOST_NAME[p] ?? null, hostZuPanel: rb338HostZuPanel, ist: istVonHost(j?.params, rb338HostZuPanel) });
       return { name: 'RB-338', panel: info.panel, parameter: Object.fromEntries(info.parameter.map((p) => [p.name, p])), adapter,
         neuLesen: async () => { const x = await lies(gruppe); if (x) adapter.uebernimm(istVonHost(x.params, rb338HostZuPanel)); } };
     }
@@ -66,7 +66,7 @@ export function neueHostKarten(opt) {
       const gp = graph ? await opt.holePanel(graph) : null;
       const panel = gp?.panel ?? baukastenAutoPanel(j.params, j.namen);
       if (!panel) return null;
-      const adapter = hostAdapter({ ...adapterOpt(kanal, gruppe), hostName: knobHostName, ist: istVonHost(j.params, hostKnobName) });
+      const adapter = hostAdapter({ ...adapterOpt(kanal, gruppe), hostName: knobHostName, hostZuPanel: hostKnobName, ist: istVonHost(j.params, hostKnobName) });
       return { name: graph ?? 'Cypher Modular', panel, regler: gp?.regler, adapter,
         neuLesen: async () => { const x = await lies(gruppe); if (x) adapter.uebernimm(istVonHost(x.params, hostKnobName)); } };
     }

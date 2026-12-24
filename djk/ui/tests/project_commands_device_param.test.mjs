@@ -138,7 +138,6 @@ test('refusals: spur_unbekannt, geraet_falsch (RB-338), argument_ungueltig, argu
   lehntAb(p, setze('s7', 'k65', 0.5), 'argument_unbekannt');
   lehntAb(p, setze('s7', 'cutoff', 0.5), 'argument_unbekannt');
   lehntAb(p, { ...setze('s7', 'k5', 0.5), extra: 1 }, 'argument_unbekannt');
-  Object.assign(p, { format: 'cypherdj-projekt/2', gruppen: [], master: { fader_db: 0 } });   // lanes exist from format 2
   const mitLane = fuehreListeAus(p, [{ befehl: 'auto_neu', spur_id: 's7', ziel: 'geraet.k5' }]).projekt;
   const r = fuehreListeAus(mitLane, [setze('s7', 'k5', 0.7)]);
   assert.equal(r.hinweise?.[0]?.hinweis, 'lane_treibt');

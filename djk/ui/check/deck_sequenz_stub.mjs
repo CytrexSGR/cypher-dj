@@ -1,4 +1,5 @@
 // Stub data for four machine places (one of each type) as a fetch override script for the DJ page: the real-Chrome check of the compact deck sequence (height budget, gestures).
+import { voll } from '../tests/helpers/places.mjs';
 const nt = (beat, ton, vel = 100, laenge = 0.125) => ({ id: `n${Math.round(beat * 100)}-${ton}`, beat, ton, vel, laenge });
 const taktNoten = (schritte, ton, vel = 100) => schritte.map((i) => nt(i * 0.25, ton, vel, 0.25));
 const zelle1 = (noten, extra = {}) => ({ name: 'P1', farbe: 0, art: 'midi', laenge_beats: 4, noten, ...extra });
@@ -24,7 +25,7 @@ export function bauStub() {
     3: ein('gC', 'lowline', [sp('c0', 'LOW')]),
     4: ein('gD', 'rawline', [sp('d0', 'RAW')]),
   };
-  const lage = { plaetze: [{ typ: 'maschine', gruppe: 'gA' }, { typ: 'maschine', gruppe: 'gB' }, { typ: 'maschine', gruppe: 'gC' }, { typ: 'maschine', gruppe: 'gD' }],
+  const lage = { plaetze: voll([{ typ: 'maschine', gruppe: 'gA' }, { typ: 'maschine', gruppe: 'gB' }, { typ: 'maschine', gruppe: 'gC' }, { typ: 'maschine', gruppe: 'gD' }]),
     container: [{ art: 'modul' }, { art: 'modul' }, { art: 'modul' }, { art: 'modul' }], decks: [], studio: { stroeme: [] } };
   const projekt = { gruppen, spuren, live: true, rev: 1, name: 'stub' };
   return { stand, lage, projekt };

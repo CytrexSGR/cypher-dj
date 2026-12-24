@@ -20,6 +20,7 @@ import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import { json, koerper } from '../../http/transport.ts';
 import { fehlerKoerper } from '../../http/error_form.ts';
 import { RACK_ROUTEN } from '../rack/contract.ts';
+import { STUDIO_STREAMS } from '../../public/pult_derived.js';
 import {
   EINSPIEL_VORGABE, KERN_RATE, einzaehlStart, einzaehlZahl, latenzBeats, latenzSamples, naechsterDurchlauf, VEL_ARTEN, type EinspielEinstellung, type RohEreignis, type VelArt,
 } from '../../project/einspiel.ts';
@@ -186,14 +187,23 @@ export class RackAufnahme {
   // ---- what the core reports -------------------------------------------------------------------------------------------------------------
 
   /** One pad hit of a stream. True when it was taken (an armed stream, past the start gate, a pad that is a hit). */
-  treffer(t: PadTreffer): boolean {
+  treffer(t: PadTreffer, geraet = true): boolean {
     const x = this.s.get(t.strom);
     if (!x || !x.an) return false;
     const l = this.latenz();
-    const gehoert = l ? t.beat - latenzBeats(latenzSamples(l.vorhalt_samples, l.versatz_samples), l.rate, l.bpm) : t.beat;
+    const gehoert = l ? t.beat - latenzBeats(latenzSamples(l.vorhalt_samples, geraet ? l.versatz_samples : 0), l.rate, l.bpm) : t.beat;
     if (x.ab !== null && gehoert < x.ab - 1e-6) return false;   // before the start: played, not recorded
     if (x.pend.length >= PEND_MAX) return false;
     x.pend.push({ beat: gehoert, ton: t.ton, vel: t.vel });
+    return true;
+  }
+
+  /** A click of the player on a pad of the page: the core does not report it as /e/pad, so it enters here with the clock of now. What was heard is late by the output
+   *  path as for a controller, the offset of a controller device does not apply. */
+  klick(strom: number, ton: number, vel: number): boolean {
+    const beat = this.beatJetzt();
+    if (beat === null || !this.treffer({ strom, ton, vel, beat }, false)) return false;
+    this.h.log({ ereignis: 'rack_klick', strom, ton, beat, ms: this.jetztMs() });
     return true;
   }
 
@@ -350,7 +360,7 @@ export interface RackAufnahmeBereich extends Bereich { aufn: RackAufnahme }
 
 /** The /rack/aufnahme routes and the hook that feeds the recorder from the core's events. */
 export function rackAufnahmeBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGestoppt'>, host: Omit<RackAufHost, 'log'> & { log?: RackAufHost['log'] }, opt: { stroeme?: readonly number[] } = {}): RackAufnahmeBereich {
-  const stroeme = opt.stroeme ?? [1, 2, 3];
+  const stroeme = opt.stroeme ?? [...STUDIO_STREAMS];
   const aufn = new RackAufnahme({ ...host, log: host.log ?? ((o) => ctx.log(o)) });
   const stromVon = (v: unknown): number => {
     const s = v === undefined || v === null || v === '' ? 1 : typeof v === 'string' ? Number(v) : v;

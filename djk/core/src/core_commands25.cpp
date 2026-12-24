@@ -11,6 +11,7 @@
 #include <limits>
 
 #include "cypherdj/core.h"
+#include "cypherdj/pult_table.h"
 #include "core_signalbox_intern.h"
 #include "osc_addresses.h"  // Plan 3: Kanalliste der Beat-FX (fx_kanal) aus dem Vertrag
 
@@ -42,6 +43,13 @@ int teile_lesen(const char* liste, int32_t* nrs, int max) {
     }
   }
   return n > 0 ? n : -2;
+}
+
+// the instrument streams of pult.json (0 = no target is checked by the caller); the same rule as net.cpp /k/live/tasten
+constexpr bool instrument_stream(int n) noexcept {
+  for (int i = 0; i < PULT_INSTRUMENT_STREAMS_N; ++i)
+    if (PULT_INSTRUMENT_STREAMS[i] == n) return true;
+  return false;
 }
 
 }  // namespace
@@ -116,9 +124,9 @@ void Kern::einsortieren25(const Befehl& c) {
       CypherBk* g = static_cast<CypherBk*>(const_cast<void*>(c.zeiger));
       // S6: the send returns fx/3, fx/4 take graphs too. The mapping to the mixer's bus index (2, 3) sits here, before
       // Mixer::kanal_index (which returns -1 for fx/3).
-      int send = -1;
-      if (std::strcmp(c.pfad, "fx/3") == 0) send = 2;
-      else if (std::strcmp(c.pfad, "fx/4") == 0) send = 3;
+      int send = -1;   // the stream send targets of pult.json (fx/3, fx/4) take graphs; send = their mixer index, send number - 1
+      for (int s = 0; s < PULT_STREAM_SENDS; ++s)
+        if (std::strcmp(c.pfad, PULT_STREAM_SEND_TARGET[s]) == 0) send = MIX_SEND_OF_STREAM_SEND[s];
       const bool master = std::strcmp(c.pfad, "master") == 0;   // master insert graph (own slot, not a mixer channel)
       if (q == sw::Quelle::cypher && sw_->ki_gestoppt()) {  // §4.7 Stopp-Taste, Muster MITSCHNITT
         bk_zurueck(g, sample_);
@@ -172,7 +180,8 @@ void Kern::einsortieren25(const Befehl& c) {
         quittung(c.id, c.quelle, 6, sample_, beat0, "ki_gestoppt");
         break;
       }
-      if (c.nr < 1 || c.nr > PULT_CONTAINER || c.an < CONTAINER_ART_LEER || c.an > CONTAINER_ART_MODUL) {
+      if (c.nr < 1 || c.nr > PULT_CONTAINER || c.an < CONTAINER_ART_LEER || c.an > CONTAINER_ART_INPUT ||
+          (c.an == CONTAINER_ART_INPUT && kind_of_place(c.nr) == PultPlaceKind::loops)) {   // the loop player place takes no input
         quittung(c.id, c.quelle, 6, sample_, beat0, "ausserhalb_bereich");
         break;
       }
@@ -188,6 +197,23 @@ void Kern::einsortieren25(const Befehl& c) {
       x.deck = c.nr;
       x.status = c.an;
       melde(x);
+      quittung(c.id, c.quelle, 3, sample_, beat0);
+      break;
+    }
+    case Befehl::CONTAINER_INPUT: {  // §4.10 /k/container/input (spec 2026-12-23 I1): nr = container, an = input pair (0 none), versatz_f = recording offset, fassung = delay
+      if (q == sw::Quelle::cypher && sw_->ki_gestoppt()) {
+        quittung(c.id, c.quelle, 6, sample_, beat0, "ki_gestoppt");
+        break;
+      }
+      if (c.nr < 1 || c.nr > PULT_CONTAINER || kind_of_place(c.nr) == PultPlaceKind::loops || c.an < 0 || c.an > EIN_PAARE || c.versatz_f < 0 || c.versatz_f > 48000 ||
+          c.fassung < 0 || c.fassung > EIN_VERZ_MAX) {
+        quittung(c.id, c.quelle, 6, sample_, beat0, "ausserhalb_bereich");
+        break;
+      }
+      container_paar_soll_[c.nr - 1] = c.an;   // input_fuellen ramps the old pair out first
+      container_verz_soll_[c.nr - 1] = c.fassung;
+      container_versatz_[c.nr - 1] = static_cast<int>(c.versatz_f);
+      quittung(c.id, c.quelle, 1, sample_, beat0);
       quittung(c.id, c.quelle, 3, sample_, beat0);
       break;
     }
@@ -276,8 +302,9 @@ void Kern::einsortieren25(const Befehl& c) {
       break;
     }
     case Befehl::LATENZ:  // rollslip task 11 (§4.7 /k/latenz): the net thread checked target and range; nr = stream (> 0) or -n for fx/<n>
+      static_assert(sizeof fx_latenz_ / sizeof fx_latenz_[0] == PULT_SENDS, "core.h fx_latenz_: one latency per send of pult.json sends");
       if (c.nr > 0) erz_->setze_latenz(c.nr, static_cast<int>(c.versatz_f));
-      else if (c.nr >= -4 && c.nr <= -1) fx_latenz_[-c.nr - 1] = static_cast<int>(c.versatz_f);
+      else if (c.nr <= -1 && c.nr >= -PULT_SENDS) fx_latenz_[-c.nr - 1] = static_cast<int>(c.versatz_f);   // -n for fx/<n>, n a send of pult.json
       quittung(c.id, c.quelle, 1, sample_, beat0);
       quittung(c.id, c.quelle, 2, sample_, beat0);
       quittung(c.id, c.quelle, 3, sample_, beat0);
@@ -327,7 +354,7 @@ void Kern::einsortieren25(const Befehl& c) {
         quittung(c.id, c.quelle, 6, sample_, beat0, "ki_gestoppt");
         break;
       }
-      if (!(c.nr == 0 || (c.nr >= 2 && c.nr <= 10 && c.nr != 4 && c.nr != 8))) {
+      if (!(c.nr == 0 || instrument_stream(c.nr))) {
         quittung(c.id, c.quelle, 6, sample_, beat0, "ausserhalb_bereich");
         break;
       }

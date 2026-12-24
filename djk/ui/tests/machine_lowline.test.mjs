@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { neuesProjekt, pruefeProjekt, MAX_BK_SPUREN, MASCHINEN_TYPEN } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { LOWLINE_GRAPH } from '../project/model_types.ts';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { rolleZeileAus, rolleZeileAusTreffer, pruefeMaschinenZeile } from '../project/machine_ausrollen.ts';
@@ -25,7 +26,7 @@ const liste = (m, z, i = info()) => rolleZeileAus(m, [z], i).strom[0].einlauf.n;
 
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const live = () => {
-  const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  const p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
   return p;
 };
 const valide = (p) => { const u = pruefeProjekt(JSON.parse(JSON.stringify(p))); assert.ok('projekt' in u, JSON.stringify(u)); };
@@ -35,15 +36,15 @@ const gruppeAn = (p, platz) => p.gruppen.find((g) => g.id === p.plaetze[platz - 
 const spurenVon = (p, g) => p.spuren.filter((s) => s.ausgang?.id === g.id);
 const bkSpuren = (p) => p.spuren.filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk').length;
 
-test('maschine_neu lowline on place 2: group MACHINE 2, one track M2.1 with the voice graph, kind bass, 16 empty cells', () => {
+test('maschine_neu lowline on place 2: group MACHINE B, one track B.1 with the voice graph, kind bass, 16 empty cells', () => {
   const p = lauf(live(), { befehl: 'maschine_neu', platz: 2, typ: 'lowline' });
   valide(p);
   const g = gruppeAn(p, 2);
-  assert.equal(g.name, 'MACHINE 2');
+  assert.equal(g.name, 'MACHINE B');
   assert.deepEqual(g.maschine, { typ: 'lowline', raster: 'takt' });
   const sp = spurenVon(p, g);
   assert.equal(sp.length, 1);
-  assert.equal(sp[0].name, 'M2.1');
+  assert.equal(sp[0].name, 'B.1');
   assert.equal(sp[0].geraet.art, 'intern');
   assert.equal(sp[0].geraet.name, 'bk');
   assert.equal(sp[0].geraet.graph, 'lowline-stimme');
@@ -170,12 +171,12 @@ test('a held drone note on a bass track keeps its lock lanes on k25..k30 and is 
 test('model check: a lowline machine has exactly one member track with the voice graph', () => {
   const p0 = lauf(live(), { befehl: 'maschine_neu', platz: 1, typ: 'lowline' });
   assert.equal(fehler(p0), null);
-  const mut = (f) => { const p = JSON.parse(JSON.stringify(p0)); f(p); return fehler(p); };
-  assert.match(mut((p) => { p.spuren[0].geraet.graph = 'takt-stimme'; }), /lowline-stimme/);
-  assert.match(mut((p) => { p.spuren[0].geraet = { art: 'intern', name: 'rb338', parameter: {} }; }), /lowline-stimme/);
-  assert.match(mut((p) => { p.gruppen[0].maschine.typ = 'x'; }), /'rb338', 'takt16', 'lowline', 'rawline' or 'frei' expected/);
-  assert.match(mut((p) => {
-    const s = JSON.parse(JSON.stringify(p.spuren[0])); s.id = 's9'; s.nr = 9; s.name = 'M1.2'; s.mzellen[0] = null; p.spuren.push(s);
+  const mut = (f) => { const p = JSON.parse(JSON.stringify(p0)); f(p, p.spuren.find((s) => s.mzellen), p.gruppen.find((g) => g.maschine)); return fehler(p); };
+  assert.match(mut((p, unit) => { unit.geraet.graph = 'takt-stimme'; }), /lowline-stimme/);
+  assert.match(mut((p, unit) => { unit.geraet = { art: 'intern', name: 'rb338', parameter: {} }; }), /lowline-stimme/);
+  assert.match(mut((p, unit, machine) => { machine.maschine.typ = 'x'; }), /'rb338', 'takt16', 'lowline', 'rawline' or 'frei' expected/);
+  assert.match(mut((p, unit) => {
+    const s = JSON.parse(JSON.stringify(unit)); s.id = 's20'; s.nr = 20; s.name = 'M1.2'; s.mzellen[0] = null; p.spuren.push(s);
   }), /exactly 1 member track/);
 });
 
@@ -208,7 +209,7 @@ test('arrangement: the group word, lock curves on the bass track, and the window
     zelle: { name: 'A', farbe: 1, art: 'midi', laenge_beats: 4, ...lane,
       noten: [{ beat: 0, laenge: 0.5, ton: 36, vel: 100 }, { beat: 2, laenge: 0.5, ton: 38, vel: 100 }] } });
   const g = gruppeAn(p, 1);
-  const q = { maschine: g.maschine, spuren: spurenVon(p, g), name: 'Live M1' };
+  const q = { maschine: g.maschine, spuren: spurenVon(p, g), name: 'Live A' };
   const r = maschineZuArrangement(neuesProjekt('arr'), q, ketteZuAbschnitten(q.maschine, q.spuren, [1]), { rastend: () => new Set(LATCHED) });
   const ziel = fuehreListeAus(neuesProjekt('arr'), r.befehle).projekt;
   const clip = ziel.spuren.find((s) => s.name === 'T1').clips[0];
@@ -229,7 +230,7 @@ test('TO DECK and TO STUDIO copy a lowline machine with its cells', () => {
   assert.equal(bericht.zellen, 1);
   const g = gruppeAn(projekt, 2);
   assert.equal(g.maschine.typ, 'lowline');
-  assert.deepEqual(spurenVon(projekt, g).map((x) => [x.name, x.geraet.graph]), [['M2.1', 'lowline-stimme']]);
+  assert.deepEqual(spurenVon(projekt, g).map((x) => [x.name, x.geraet.graph]), [['B.1', 'lowline-stimme']]);
   const zurueck = maschineAlsModul(Object.assign(neuesProjekt('leer'), { werkbank: { schema: 1 } }), projekt, 2);
   valide(zurueck);
   assert.equal(zurueck.gruppen.find((x) => x.maschine).maschine.typ, 'lowline');

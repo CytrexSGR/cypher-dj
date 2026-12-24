@@ -81,8 +81,9 @@ def test_quiet_packages_are_balanced_by_the_measured_seconds():
     for m in (2, 3, 4, 5):
         summen = [sum(z.get(f.removeprefix("tests/"), av.UNBEKANNT_S) for f in p) for p in ruhig_pakete(m)]
         summen[m] += av.KERN_RUHIG_S   # the core package carries core-ruhig and generator-ruhig first
-        # one file (server_track_run.test.mjs, about 150 s) is longer than the rest together: it bounds the longest package, the others share the rest evenly
-        assert max(summen) <= max(max(z[f] for f in av.lies_ruhig(f"{TESTS}/ruhig.txt")), sum(summen) / (m + 1) + 30), (m, summen)
+        # one file (server_track_run.test.mjs, about 150 s) is longer than the rest together: it bounds the longest package, the others share the rest evenly;
+        # the core package cannot be shorter than its own load (KERN_RUHIG_S: core-ruhig at CORE_RUHIG_J and generator-ruhig), so that load bounds it too (F4, 2026-12-20)
+        assert max(summen) <= max(max(z[f] for f in av.lies_ruhig(f"{TESTS}/ruhig.txt")), av.KERN_RUHIG_S, sum(summen) / (m + 1) + 30), (m, summen)
         rest = sorted(summen)[:-1]
         assert max(rest) - min(rest) <= 30, (m, summen)
 
@@ -108,7 +109,7 @@ def test_the_core_package_starts_loaded_and_takes_files_only_when_the_others_are
 
 def test_shard_g_starts_with_the_seconds_of_hand_1_and_ends_with_the_other_shards():
     # alles.sh: hand-1 and shard g take turns on instance g, so g's own files are shorter by what hand-1 needs (VORLAST)
-    assert av.VORLAST == {"f": 700.0, "g": 700.0}   # f is py-carla's letter (alles.sh CYPHERDJ_TEST_INSTANZ=f), g is hand-1's
+    assert av.VORLAST == {"f": 1000.0, "g": 1000.0}   # f is py-carla's letter (alles.sh CYPHERDJ_TEST_INSTANZ=f), g is hand-1's
     v = av.verteile(["a", "b", "c", "d"], {"a": 100.0, "b": 100.0, "c": 100.0, "d": 100.0}, ["f", "g"], vorlast={"g": 150.0})
     assert v == {"f": ["a", "b", "d"], "g": ["c"]}   # g already carries 150 s: it gets one file of 100 s, f three
 

@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { kompiliere } from './compile.mjs';
+import { queryError } from './pattern_ereignisse.mjs';
 import { atomar } from './pattern_state.mjs';
 
 export { leseMusterStand, leseVersatz, schreibeStatus, setzeAutonom, autonomAn } from './pattern_state.mjs';
@@ -25,6 +26,8 @@ export function schreibeMuster(ordner, text, von, zeit = Date.now(), darf = () =
   if (bezeichnung !== null && !(typeof bezeichnung === 'string' && bezeichnung.length >= 1 && bezeichnung.length <= 60)) return { fehler: 'bezeichnung must be a string of 1..60 characters' };
   const r = kompiliere(text);
   if (r.fehler) return { fehler: r.fehler };
+  const spaet = queryError(r.muster, text);   // an error Strudel only logs when the pattern is queried: not a write with a hint
+  if (spaet) return { fehler: spaet };
   if (!darf()) return { abgewiesen: true };
   fs.mkdirSync(ordner, { recursive: true });
   const gehalten = gehaltenBeiStille(ordner, text);

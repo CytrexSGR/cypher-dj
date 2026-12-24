@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "cypherdj/reverb_pool.h"
+#include "cypherdj/pult_table.h"
 
 namespace cdj {
 
@@ -667,6 +668,7 @@ void Arrangement::spur_einheit_ausfuehren(int spur, const ArrSnapshot* sn, int64
     std::memset(r, 0, sizeof(float) * static_cast<size_t>(m));
   }
   if (ArrSenke* se = senke_roh(sn, spur)) se->block_bahn(spur, s0, m, l, r, a);
+  if (mit_kette && scope_on()) scope_->capture_point(CDJ_SCOPE_TRACK, spur + 1, SCOPE_PRE, l, r, m);   // live tap: the input, in front of trim and chain
   if (mit_kette && kp) {   // strand 12 B2: trim and chain of the track on this lane, in the order mischen() uses (trim, then the chain); the shared effects go through `a`
     trim_wert_anwenden(trim, m, l, r);
     ins_.kette_bahn(spur, kp, l, r, m, a);
@@ -785,8 +787,13 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
     for (int i = 0; i < ARR_SCHLUESSEL; ++i) dj_l_[i] = dj_r_[i] = nullptr;         // slice 5 U2b: the pointers of dj_schluessel() are good for one block
     for (int i = 0; i < DJ_KANAELE; ++i) dj_aus_l_[i] = dj_aus_r_[i] = dj_fx3_l_[i] = dj_fx3_r_[i] = nullptr;           // DJ view places: the pairs of dj_ausgang() likewise
     rack_.zeiger_loeschen();
+    if (scope_on()) {   // live tap: nothing is loaded, the arrangement points are gone and the ring goes on in silence
+      scope_->begin_block();
+      scope_finish(m);
+    }
     return;
   }
+  if (scope_on()) scope_->begin_block();   // live tap: in front of phase Q, a track unit may capture
   if (spur_pool_) {   // mehrkern slice 3.1: once per block with work, after the quiet path (the lateness window counts blocks that did pool work); phases Q and H share this block clock
     const uint32_t eingesammelt = spur_pool_->block_anfang();   // task 2.2: collects every decoupled worker whose late job ended
     spur_einsammeln(eingesammelt & spur_abgek_, s0);
@@ -851,12 +858,14 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
   ins_.setze_bk_sonderlauf(sonderlauf());   // a freeze, tap or export run computes every Baukasten stage in every block (no stage sleep), as the offline render does
   // 1.10 slice 5 U2b (E6, E7): the key sources of this block (containers A..D, streams 1..16) go into the key buffers of the stages that listen to them. They are there before any strip runs, for every consumer. A nullptr
   // input captures nothing: the buffer keeps the zero schluessel_planen() wrote, so a deck that stopped gives a silent key, never the samples of the block before.
-  for (int i = 0; i < ARR_SCHLUESSEL; ++i)   // K4: i 0..3 containers A..D, i 4..19 streams 1..16
-    if (dj_l_[i] && dj_r_[i]) ins_.kopiere(i < 4 ? ARR_SCHL_DECK : ARR_SCHL_ERZ, ARR_SCHL_POST, i < 4 ? i + 1 : i - 3, dj_l_[i], dj_r_[i], m);
+  static_assert(ARR_SCHLUESSEL == PULT_PLACES + PULT_STREAMS, "pult.json: the key table is the places, then the streams");
+  for (int i = 0; i < ARR_SCHLUESSEL; ++i)   // K4: the places of pult.json first (DJ inputs), then the streams
+    if (dj_l_[i] && dj_r_[i]) ins_.kopiere(i < PULT_PLACES ? ARR_SCHL_DECK : ARR_SCHL_ERZ, ARR_SCHL_POST, i < PULT_PLACES ? i + 1 : i - PULT_PLACES + 1, dj_l_[i], dj_r_[i], m);
   spur_quelle(s0, m);
   n_weg_ = 0;
   freeze_abgriff(s0, m);   // Paket K3: Spur-Signal vor dem Fader
   abgriff_block(s0, m);    // 1.10 slice 7: block start for mischen() and the tap of a track pre
+  if (scope_on()) scope_track_pre(m);   // live tap: the input of a tapped track, in front of trim and chain
   export_block(s0, m);     // plan 1.11 T12: block start for the export run (the capture sits at the end of mischen())
   monitor_planen(k, s0, m);   // 1.8 S3 (R10): which external inputs sound; mischen() adds them after the chain and the PDC delay of their track (T1), the freeze tap above never sees them
   auto_block(s0, m);       // Automation Slice 1: the lane (or its blend) replaces the fader course of a track for this block
@@ -876,6 +885,7 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
   for (int i = 0; i < ARR_SCHLUESSEL; ++i) dj_l_[i] = dj_r_[i] = nullptr;   // slice 5 U2b: the pointers of dj_schluessel() are good for one block; the next block without a call has a silent DJ key
   for (int i = 0; i < DJ_KANAELE; ++i) dj_aus_l_[i] = dj_aus_r_[i] = dj_fx3_l_[i] = dj_fx3_r_[i] = nullptr;     // DJ view places: the pairs of dj_ausgang() are good for one block; a block without a call sends a DJ group to the master
   rack_.zeiger_loeschen();   // W2-G: likewise the stream send pairs
+  if (scope_on()) scope_finish(m);   // live tap: every arrangement slot gets this block (or silence)
   verlaeufe_nachfuehren(m);
   auto_ueber_abschluss(s0 + m);   // 1.12 S3: an override change inside this block has passed
   if (werk_) werk_->takt(s0 + m);   // Slice 2: Stand des Callbacks an das Warp-Werk (synchron: es füllt die Ringe jetzt)

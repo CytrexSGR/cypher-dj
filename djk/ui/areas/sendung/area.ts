@@ -9,7 +9,7 @@
 //   POST /sendung/geheimnis {ziel?, art, wert}   -> { ok, art, ziel?, gesetzt, seit }   art quelle | admin (with ziel) | obs (without)   page
 //   POST /sendung/geheimnis/loeschen {ziel?, art} -> { ok }                                                                             page
 //   POST /sendung/start {ziele?, aufnahme?} -> { ok, ziele, seit, aufnahme?, aufnahme_fehler? }  no list: the targets marked `ausgewaehlt`  page, agent (gated)
-//   POST /sendung/stopp {ziel?}          -> { ok, aufnahme?, aufnahme_fehler? }  one target or the whole broadcast; never gated        page, agent
+//   POST /sendung/stopp {ziel?}          -> { ok, aufnahme?, aufnahme_fehler? }  one target or all, the last one is a full stop; never gated        page, agent
 //   GET  /sendung/stand                  -> SendungStand | { laeuft: false, beendet? }                                                    open
 //   GET  /sendung/verlauf                -> { eintraege: VerlaufEintrag[] }   newest first; an orphan (sender killed) is closed first     open
 //   POST /sendung/ziel/test {name}       -> { ok: true } | the server's reason   one second of silence, gated like start        page, agent (gated)
@@ -64,7 +64,7 @@ import { einheitName, ffmpegProgramm } from '../../../sendung/paths_sendung.ts';
 import { pruefeProfilZahl } from '../../../sendung/profile.ts';
 import { schwaerze } from '../../../sendung/schwaerze.ts';
 import { Verlauf } from '../../../sendung/history.ts';
-import { liesStand } from '../../../sendung/state.ts';
+import { istAktiv, liesStand } from '../../../sendung/state.ts';
 import type { SendungStand } from '../../../sendung/state.ts';
 import { ZIEL_NAME, ZielAblage, ZielFehler, istLoopback, pruefeZiel } from '../../../sendung/target.ts';
 import type { Ziel } from '../../../sendung/target.ts';
@@ -561,20 +561,24 @@ export function sendungBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt:
           const name = kennt(d.ziel).name;
           const namen = startNamen();
           if (!namen.includes(name)) throw new RouteFehler('sendung_laeuft_nicht');
-          let frueher: unknown[] = [];
-          try {
-            const alt = (JSON.parse(fs.readFileSync(steuerPfad(), 'utf8')) as { stopp_ziele?: unknown }).stopp_ziele;
-            if (Array.isArray(alt)) frueher = alt;
-          } catch { /* none yet */ }
-          schreibeAtomar(steuerPfad(), { stopp_ziele: [...new Set([...frueher.filter((n) => typeof n === 'string'), name])] });
-          await warteBis(async () => !(await laeufer.aktiv(einheit)) || liesStand(standPfad())?.ziele[name]?.zustand === 'idle', stoppWarteMs);
-          // the target is no longer part of the run: it can be edited or deleted while the others go on
-          try {
-            const start = JSON.parse(fs.readFileSync(startPfad(), 'utf8')) as object;
-            schreibeAtomar(startPfad(), { ...start, ziele: namen.filter((n) => n !== name) });
-          } catch { /* a run without a start file */ }
-          ctx.log({ typ: 'sendung_stopp_ziel', ziel: name });
-          return;
+          // the last target that still sends ends the sender, so it takes the full stop below: the answer waits for the unit, and recording and history are closed
+          const st = liesStand(standPfad());
+          if (namen.some((n) => n !== name && istAktiv(st?.ziele[n]?.zustand ?? 'connecting'))) {
+            let frueher: unknown[] = [];
+            try {
+              const alt = (JSON.parse(fs.readFileSync(steuerPfad(), 'utf8')) as { stopp_ziele?: unknown }).stopp_ziele;
+              if (Array.isArray(alt)) frueher = alt;
+            } catch { /* none yet */ }
+            schreibeAtomar(steuerPfad(), { stopp_ziele: [...new Set([...frueher.filter((n) => typeof n === 'string'), name])] });
+            await warteBis(async () => !(await laeufer.aktiv(einheit)) || liesStand(standPfad())?.ziele[name]?.zustand === 'idle', stoppWarteMs);
+            // the target is no longer part of the run: it can be edited or deleted while the others go on
+            try {
+              const start = JSON.parse(fs.readFileSync(startPfad(), 'utf8')) as object;
+              schreibeAtomar(startPfad(), { ...start, ziele: namen.filter((n) => n !== name) });
+            } catch { /* a run without a start file */ }
+            ctx.log({ typ: 'sendung_stopp_ziel', ziel: name });
+            return;
+          }
         }
         schreibeAtomar(steuerPfad(), { stopp: true });
         if (!(await warteBis(async () => !(await laeufer.aktiv(einheit)), stoppWarteMs))) await laeufer.stopp(einheit);

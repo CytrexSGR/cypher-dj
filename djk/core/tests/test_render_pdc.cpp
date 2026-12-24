@@ -127,7 +127,7 @@ int main() {
       }
       std::ofstream(o.pfad + "/audio/" + sha + ".f32", std::ios::binary).write(reinterpret_cast<const char*>(d.data()), static_cast<std::streamsize>(d.size() * sizeof(float)));
     }
-    // one audio clip with +12 dB gain: 0.5 * 3.98 = 1.99, centre pan law -3 dB -> the PM sum peaks at about +3 dBFS (a sine at +9 dB measured -0.03 dBFS, so the pan law is in)
+    // one audio clip with +12 dB gain: 0.5 * 3.98 = 1.99, centre pan is 0 dB -> the PM sum peaks at about +6 dBFS, well over the limiter ceiling
     const std::string clip = o.clip("c1", 0.0, 16.0, sha, 400000, 0, 12.0);
     auto projekt = [&](bool mit) {
       const std::string pm = mit ? std::string(",\"pm\":{\"chain\":[") + ST("lim", 1) + "]}" : "";

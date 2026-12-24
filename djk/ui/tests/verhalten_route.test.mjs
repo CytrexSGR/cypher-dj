@@ -207,6 +207,25 @@ test('refusals name what would have worked; the swarm and the layer exclude each
   assert.deepEqual([r.code, r.j.fehler, r.j.strom], [409, 'strom_hat_verhalten', 5], JSON.stringify(r.j));
 });
 
+test('a lock-in ride has the knob at its target after half its bars, holds it to the end and pushes the countdown every bar', T, async (t) => {
+  const s = await aufbau(t, 'vh9', 49);
+  const pushes = [];
+  const verteile = s.o.verteile.bind(s.o);
+  s.o.verteile = (x) => { if (x?.a === 'verhalten') pushes.push(x.f); return verteile(x); };
+  // an anchor never moves: during the hold nothing but the countdown changes
+  assert.equal((await s.setze({ stroeme: [{ strom: 5, rolle: 'anker' }], kopplung: 0, seed: 7, an: true })).code, 200);
+  assert.equal((await s.post('/verhalten', { aktion: 'ritt', ziel: 1, takte: 4 }, CYPHER)).code, 200);
+  pushes.length = 0;
+  const gesehen = [];
+  for (let i = 0; i < 4; i++) {
+    await s.takt();
+    const l = await s.lage();
+    gesehen.push([l.kopplung, l.ritt?.takte_rest ?? null]);
+  }
+  assert.deepEqual(gesehen, [[0.5, 3], [1, 2], [1, 1], [1, null]]);
+  assert.deepEqual(pushes.map((p) => [p.kopplung, p.ritt?.takte_rest ?? null]), gesehen, 'one push per bar step of the ride');
+});
+
 test('ride: kopplung moves per bar to the target and the ride ends; the page is pushed; a knob target acts', T, async (t) => {
   const s = await aufbau(t, 'vh8', 48);
   const pushes = [];

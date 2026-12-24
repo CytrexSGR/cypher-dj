@@ -1,8 +1,7 @@
-// Projektmodell D1 (Spec docs/masterplan/D1-SPEC.md 3.3): project.json im Format cypherdj-projekt/2 (/1 wird beim Laden gehoben, 1.10 P3).
+// Projektmodell D1 (Spec docs/masterplan/D1-SPEC.md 3.3): project.json in the one stored format FORMAT (cypherdj-projekt/4).
 // Typen, Prüfung, Erzeugung, IDs.
 // Reine Funktionen, keine Datei, kein Server. Die Prüfung ist geschlossen: ein unbekanntes Feld ist ein Fehler (Tippfehler sollen
-// auffallen, die Version des Formats ist festgelegt; Erweiterungen bekommen die nächste Nummer).
-// Paket 1.13: Audio-Clips dürfen in /2 einen Warp tragen (ein weiteres optionales Feld, keine neue Nummer); in /1 ist warp ein unbekanntes Feld.
+// auffallen, die Version des Formats ist festgelegt; Erweiterungen bekommen die nächste Nummer). A file of another format is refused.
 // The model was cut into sibling modules (modell_typen: types and constants, modell_ids: ids and lookups, modell_pruefe_teile and
 // modell_pruefe_projekt: the closed check, modell_sicht: playback view, modell_modulator: modulators). This file only re-exports them,
 // so every importer keeps its path.
@@ -13,10 +12,10 @@ export {
   MZ_STROM_MAX, MZ_TEMPO_FAKTOREN, MZ_WIEDERGABE_MAX, TAKT_GRAPH, TAKT_KICK_PARAMETER, AUTO_FORMEN, AUTO_ZIELE, BEATS_LOOP, BEATS_RASTER, BEATS_VORGABE,
     BK_GRAPH_NAME,
   BK_KNOPF_VORGABE, BK_LIVE_SLOTS, BK_PARAMETER, BK_ZIELE, DEKODIERT, DETUNE_MAX, ENTSTEHUNG_CODE_MAX, ENTSTEHUNG_GRAPH, EQ_BAENDER,
-  EQ_MAX, EQ_MIN, EXTERN_MODI, FADER_MAX, FADER_MIN, FORMAT, FORMAT_ALT, FORMAT_ALT2, FX_CODES, FX_MAX_EINTRAEGE, FX_NUMMERN, GAIN_MAX,
+  EQ_MAX, EQ_MIN, EXTERN_MODI, FADER_MAX, FADER_MIN, FORMAT, FX_CODES, FX_MAX_EINTRAEGE, FX_NUMMERN, GAIN_MAX,
   GAIN_MIN, GERAET_PRAEFIX, GESAMT_CT_MAX, GESAMT_CT_MIN, GLIED_GAIN_MAX, GLIED_GAIN_MIN, GLIED_ID, GLIED_PARAM_BK0, GLIED_PARAM_BK33,
   GLIED_PARAM_BK9, GLIED_PARAM_GAIN_DB, GLIED_RB_MAKRO_PARAMETER, GRUPPE_MAX, HALL_FELDER, HALL_VORGABE, HARMONIE_MAX, INSERT_ARTEN_AKTIV,
-  INSERT_WERT_NAMEN, KENNUNG_MAX, KIT_NAME, LOOP_FARBEN, LOOP_MAX_FRAMES, LOOP_MIN, LOOP_RASTER_BEATS, LOOP_SEND_MAX, LOOP_SPUREN,
+  INSERT_WERT_NAMEN, KENNUNG_MAX, KIT_NAME, LOOP_FARBEN, LOOP_MAX_FRAMES, LOOP_MIN, LOOP_RASTER_BEATS, LOOP_SEND_MAX, LOOP_PLAYER_TRACKS,
   LOOP_ZELLEN, MAKRO_NAME_MAX, MAX_ARM_AUDIO, MAX_AUTO_PUNKTE, MAX_BEAT, MAX_BK_SPUREN, MAX_CLIPS, MAX_FX_PUNKTE, MAX_GLIEDER,
   MAX_GLIED_PLAETZE, MAX_GRUPPEN, MAX_HOST, MAX_INS, MAX_INSERTS_PRO_STRANG, MAX_INS_BILD, MAX_INS_BK, MAX_INS_EQ, MAX_INS_GATE,
   MAX_INS_KOMP, MAX_INS_LIM, MAX_INS_MB, MAX_INS_SAETT, MAX_INS_TRANS, MAX_INS_UTIL, MAX_KETTEN_LANEN, MAX_KIT_GERAETE, MAX_LANES_PRO_SPUR,
@@ -30,7 +29,7 @@ export {
   TAKTART_ZAEHLER_MIN, TEMPO_MAX, TEMPO_MIN, TRANSPOSE_MAX, TRANSPOSE_MIN, VARIATION_NAME_MAX, VERBUND_ID, VORZAEHLER_WERTE, WARP_MODI,
   WARP_QUELLEN, WARP_ZIELE, WIRT_SLOTS, ZELL_HUELLEN_MAX, ZELL_PUNKTE_MAX, ZELL_SCHEIBEN_MAX, ZELL_SLOT_MIN, ZELL_TEILUNGEN, ZELL_TRANSPONIEREN_MAX,
   ZELL_ZIELE, ZELL_ZIEL_BEREICH, ZIEL_BEREICH, aufnahmeVon, bkLive, bkSlot, bkSpuren, gruppeGeparkt, eqZeilenWert, fxPruefung, fxZeilenWert, gliedMakroParam,
-  glieder, herkunft, insertParamIndex, insertVorgabe, insertWertNamen, insertWertParameter, istBkGeraet, istGeraetZiel, istGliedZiel,
+  glieder, herkunft, insertParamIndex, insertVorgabe, insertWertNamen, insertWertParameter, istBkGeraet, istGeraetZiel, istGliedZiel, istTaktGraph,
   istHalten, istInsertZiel, istObjekt, istPatchName, istRack, istRbGeraet, kanonisch, makroFaehig, modTiefeBereich, musterPruefung,
   neuesProjekt, passtGeraetZiel, pitchFaktor, RB_EINHEITEN, sortiert, taktartOk, wirtSlots, zellFehler,
 } from './model_types.ts';
@@ -49,7 +48,7 @@ export {
 } from './model_types.ts';
 export {
   alleInserts, alleRacks, alleStraenge, alleZellen, entferneLeereTakes, ersterFreierPlatz, geparkteGruppen, hoechste, insertZeilen,
-  loopDeckGruppe, loopDeckSpuren, makroVon, neueId, neueNotenId, notenNummer, notenZaehler, platzVonGruppe, rackSicht, rackZeilen,
+  loopDeckSpuren, loopRueckgang, makroVon, neueId, neueNotenId, notenNummer, notenZaehler, platzVonGruppe, rackSicht, rackZeilen,
   sessionRaster, sessionSzenen, setzeFehlendeZaehler, stromSpur, strudelGruppe, sucheClip, sucheGruppe, sucheSpur, sucheStrang,
   sucheTakeClip, uebernimmNotenZaehler,
 } from './model_ids.ts';
@@ -62,7 +61,7 @@ export {
 } from './model_check_parts.ts';
 export { type StrangArt } from './model_check_parts.ts';
 export {
-  harmonieFehler, hebeAufDrei, midiStufeFehler, pruefeFehler, pruefeMidiStufe, pruefeModulFehler, pruefeProjekt,
+  formatFehler, harmonieFehler, midiStufeFehler, pruefeFehler, pruefeMidiStufe, pruefeModulFehler, pruefeProjekt,
 } from './model_check_project.ts';
 export { kettenSicht, spurSicht, wiedergabeSicht } from './model_view.ts';
 export { modulatorPruefung, modulatorenBereinigen, modulatorenPruefung, neuerModulator } from './model_modulator.ts';

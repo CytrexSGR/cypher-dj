@@ -4,6 +4,7 @@
 import { ab } from './commands_helpers.ts';
 import { maschineAmPlatz } from './commands_machine.ts';
 import { MASCHINEN_ZELLEN, type MaschinenZelle, type Projekt } from './model.ts';
+import type { PlaceNumber } from './model_types.ts';
 
 export interface MusterAuftrag { aktion: 'kopieren' | 'leeren'; muster: number; nach?: number; spur?: number; nach_spur?: number }
 
@@ -18,7 +19,7 @@ function kopie(z: MaschinenZelle, nach: number): Record<string, unknown> {
   return { ...rest, name: `P${nach}`, farbe: nach - 1 };
 }
 
-export function musterBefehle(p: Projekt, platz: 1 | 2 | 3 | 4, a: MusterAuftrag): Record<string, unknown>[] {
+export function musterBefehle(p: Projekt, platz: PlaceNumber, a: MusterAuftrag): Record<string, unknown>[] {
   const g = maschineAmPlatz(p, platz);
   const einheiten = p.spuren.filter((s) => s.ausgang?.id === g.id);
   const muster = ganz(a.muster, 'muster', MASCHINEN_ZELLEN);

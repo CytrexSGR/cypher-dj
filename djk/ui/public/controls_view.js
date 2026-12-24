@@ -1,5 +1,5 @@
 // Control handles (neuerRegler), their display from the core state, and the send queue (sende, pumpe).
-import { art, GRIFF, vorgabe, griffZuMidi, formatiere } from './curves.js';
+import { art, GRIFF, vorgabe, griffZuMidi, formatiere, STROM_FADER } from './curves.js';
 import { veredleKnopf, zeichneKnopf } from './bedien/button.js';   // master knob
 import { zeichneFader } from './bedien/fader.js';   // master fader
 import { $, $$, melde, zeigePruefmodus, zustand } from './page_state.js';
@@ -49,6 +49,7 @@ function neuerRegler(el) {
   const weg = () => (el.classList.contains('knopf') ? 220 : el.classList.contains('waagrecht') ? $('.bahn', el).clientWidth : $('.bahn', el).clientHeight);
   let start = null;
   const setze = (x) => {
+    r.ueberholt = false;
     r.x = Math.max(0, Math.min(1, x));
     r.zeige();
     sende(pfad, griffZuMidi(pfad, r.x));
@@ -74,7 +75,8 @@ function neuerRegler(el) {
     r.gegriffen = false;
     el.classList.remove('gegriffen');
     if (el.hasPointerCapture?.(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    r.x = GRIFF[a].stellung(zustand.regler[pfad] ?? GRIFF[a].wert(r.x)); // Stellung auf den Kern-Wert
+    r.x = GRIFF[a].stellung(zustand.regler[pfad] ?? (r.ueberholt ? vorgabe(pfad) : GRIFF[a].wert(r.x))); // Stellung auf den Kern-Wert
+    r.ueberholt = false;
     r.zeige();
   };
   el.addEventListener('pointerup', los);
@@ -85,7 +87,7 @@ function neuerRegler(el) {
     setze(r.x + (e.deltaY < 0 ? 0.02 : -0.02));
   }, { passive: false });
   el.addEventListener('dblclick', () => {               // zurück auf die Vorgabe (Fader und Pegel bleiben: kein Ruck nach oben)
-    if (a === 'fader' || a === 'pegel') return;
+    if (a === 'fader' || a === 'pegel' || STROM_FADER.test(pfad)) return;
     sende(pfad, griffZuMidi(pfad, r.x), true);
     setze(GRIFF[a].stellung(vorgabe(pfad)));
   });
@@ -100,6 +102,14 @@ export function zeichne(r) {
     if (teile) zeichneKnopf(teile, x, r.mitte ?? null);
   } else zeichneFader(el, x);
   el.setAttribute('aria-valuenow', x.toFixed(3));
+}
+
+// A core without continuation stands at its defaults: the handles go there with the numbers. A held one stays in the hand.
+export function griffeAufVorgabe() {
+  for (const r of regler.values()) {
+    if (r.gegriffen) { r.ueberholt = true; continue; }   // let go without a move: it goes to the default then
+    r.x = GRIFF[r.a].stellung(vorgabe(r.pfad)); r.zeige();
+  }
 }
 
 // Ohne Meldung vom Kern steht die Vorgabe aus §1.5 grau da (der Kern schickt beim Abonnieren keinen Stand)

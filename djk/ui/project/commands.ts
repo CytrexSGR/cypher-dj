@@ -472,7 +472,8 @@ function notenEntwurf(projekt: Projekt, befehle: unknown[]): Projekt | null {
 
 type TransientenQuelle = (sha256: string) => number[] | null;
 // The checks every command list ends with (model validity, the core's limits after unrolling loops, warp markers); also the end of a recording.
-export function pruefeGrenzen(entwurf: Projekt, o: { transienten?: TransientenQuelle; geraetFx?: GeraetFxFn; vorher?: Projekt } = {}): void {
+export function pruefeGrenzen(entwurf: Projekt,
+  o: { transienten?: TransientenQuelle; geraetFx?: GeraetFxFn; vorher?: Projekt } = {}): void {
   const fehler = pruefeFehler(entwurf);
   if (fehler !== null) ab('projekt_ungueltig', fehler);
   const imClip = tempoImClipPruefung(entwurf, o.vorher);   // D6 and E4: an unwarped clip never overlaps a ramp unless the map under its stamp is unchanged

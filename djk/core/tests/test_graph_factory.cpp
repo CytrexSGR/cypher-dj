@@ -594,6 +594,60 @@ void fall_fadenstart_scheitert() {
   std::printf("MESS fadenstart: faeden %d nach gescheitertem Start\n", w->faeden());
 }
 
+// ---------------------------------------------------------------- Sleep: a skipped block is not measured
+constexpr int64_t SLEEP_PERIOD = 5333333;
+int64_t g_vnow = 0;
+bool g_asleep = false;
+int64_t vclock() { return g_vnow; }
+int32_t costing_block(CypherBk*, float* l, float* r, size_t n) {
+  g_vnow += g_asleep ? 100 : SLEEP_PERIOD / 2;   // half a period awake, next to nothing asleep
+  for (size_t i = 0; i < n; ++i) l[i] = r[i] = 0.0f;
+  return 0;
+}
+uint32_t slept_block(const CypherBk*) { return g_asleep ? 1u : 0u; }
+
+// Two graphs of half a period each are measured awake, then sleep for longer than GW_STALE_BLOCKS. Returns whether the callback
+// may compute both in the cycle they wake in: with the estimate remembered it may not (two halves are over the limit).
+bool both_reserved_after_sleep(GraphSlept slept) {
+  g_vnow = 1000000000;
+  g_asleep = false;
+  GraphWerkOptionen o;
+  o.faeden = 1;
+  o.stepped = true;
+  o.clock = &vclock;
+  o.rechne = &costing_block;
+  o.slept = slept;
+  auto w = graph_werk_neu(o);
+  H a, b;
+  int64_t s = 0;
+  const auto cycle = [&] {
+    g_vnow += SLEEP_PERIOD;
+    w->begin_cycle(g_vnow, SLEEP_PERIOD);
+    for (int slot = 0; slot < 2; ++slot) {
+      w->abholen(slot, s, N);
+      w->release(slot);
+    }
+    s += N;
+    PRUEF(w->auftrag(0, bk(&a), s, N));
+    PRUEF(w->auftrag(1, bk(&b), s, N));
+    for (int job; (job = w->take_job(0)) >= 0;) w->finish_job(job);
+  };
+  for (int i = 0; i < 4; ++i) cycle();
+  g_asleep = true;
+  for (int i = 0; i < 4 * GW_STALE_BLOCKS; ++i) cycle();
+  g_asleep = false;
+  g_vnow += SLEEP_PERIOD;
+  w->begin_cycle(g_vnow, SLEEP_PERIOD);
+  const bool first = w->reserve(0, bk(&a));
+  PRUEF(first);   // one of them alone always fits
+  return first && w->reserve(1, bk(&b));
+}
+
+void case_sleeping_graph_keeps_its_cost() {
+  PRUEF(!both_reserved_after_sleep(&slept_block));
+  PRUEF(both_reserved_after_sleep(nullptr));   // control: without the hook the cheap blocks wash the estimate out
+}
+
 int main(int argc, char** argv) {
   if (argc > 1 && std::strcmp(argv[1], "mikro") == 0) {
     fall_mikro(10000, true);
@@ -606,6 +660,7 @@ int main(int argc, char** argv) {
   fall_ohne_allokation();
   fall_rueckfall();
   fall_fadenstart_scheitert();
+  case_sleeping_graph_keeps_its_cost();
   fall_mikro(300, false);   // Rauchlauf, keine Schwelle
   PRUEF_ENDE();
 }

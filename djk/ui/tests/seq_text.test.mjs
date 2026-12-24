@@ -2,7 +2,7 @@
 // Every list is run through the project model (fuehreListeAus) and read back, so what the text says is what the project holds.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuesProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { seqGruppe } from '../project/seq.ts';
 import { SeqFehler, zeileNeuBefehle } from '../public/seq_logic.js';
@@ -13,7 +13,9 @@ const INFO_BK = { art: 'bk', regler: [{ nr: 1, name: 'Wave', vorgabe: 0.5 }, { n
 const INFO_KIT = { art: 'kit', regler: [], klaenge: [{ ton: 36, name: 'kick' }, { ton: 38, name: 'snare' }, { ton: 42, name: 'hat' }] };
 const INFO_RB = { art: 'rb338', regler: [{ nr: 'cutoff', name: 'Cutoff', vorgabe: 0.4 }, { nr: 'env_mod', name: 'Env Mod', vorgabe: 0.5 }], klaenge: [] };
 const geraetInfo = (g) => (g.name === 'bk' ? INFO_BK : g.name === 'kit' ? INFO_KIT : INFO_RB);
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }]; return p; };
+const live = () => livePlayer();
+// the tracks of a test without the loop player's, which every live container carries first
+const sp = (p) => p.spuren.filter((s) => p.loopplayer === undefined || s.ausgang?.id !== p.loopplayer);
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const mitDeck = (platz = 2) => lauf(live(), { befehl: 'seq_anlegen', platz });
 const gid = (p) => seqGruppe(p, 2).id;
@@ -109,13 +111,13 @@ kurve k3 punkte 0:.2 1.5:.8@s 4:.5@sprung 8:.2`);
   assert.deepEqual(plane(p, text), []);
   // a different shape on the same lane re-writes it, the descriptor keeps the new shape
   const q = schreibe(p, 'folge s\nkurve k4 rampe 0 1 je 2bar');
-  assert.equal(q.spuren[0].clips[0].huellkurven.find((h) => h.ziel === 'geraet.k4').loop_beats, 8);
-  assert.equal(q.spuren[0].clips[0].seq.zeilen.find((z) => z.ziel === 'geraet.k4').form.art, 'rampe');
+  assert.equal(sp(q)[0].clips[0].huellkurven.find((h) => h.ziel === 'geraet.k4').loop_beats, 8);
+  assert.equal(sp(q)[0].clips[0].seq.zeilen.find((z) => z.ziel === 'geraet.k4').form.art, 'rampe');
 });
 
 test('a value lane with its own length: je gives the envelope a length, the cell count follows it, and it reads back with je', () => {
   const p = schreibe(mitDeck(), `folge s bk:x 1bar\nnoten n 1/4 c1 . . .\nwerte k3 1/4 .2 . .8 . je 8b`.replace('.8 . je 8b', '.8 . . . . . je 8b').replace('.2 . .8', '.2 . .8'));
-  const hk = p.spuren[0].clips[0].huellkurven[0];
+  const hk = sp(p)[0].clips[0].huellkurven[0];
   assert.deepEqual([hk.verknuepft, hk.loop_beats], [false, 8]);
   assert.match(lies(p, 's'), /werte k3 {2}1\/4 {2}\.2 \. \.8 \. \| \. \. \. \. {2}je 2bar/);
   wirft(() => plane(p, 'folge s\nwerte k3 1/4 .2 . .8 .'), 'lane k3', '4 cells found, 8 expected');
@@ -153,9 +155,9 @@ test('an existing pattern is matched by name ignoring case; the head may leave o
   const b = plane(p0, 'folge dRUMS 1bar\nnoten kick 36 1/16 x...x...x...x...');
   assert.equal(b[0].befehl, 'noten_loeschen', 'the length comes first and takes the notes behind the new end along');
   const p1 = lauf(p0, ...b);
-  assert.equal(p1.spuren.length, 1);
-  assert.equal(p1.spuren[0].clips[0].loop_beats, 4);
-  assert.equal(p1.spuren[0].clips[0].noten.length, 4);
+  assert.equal(sp(p1).length, 1);
+  assert.equal(sp(p1)[0].clips[0].loop_beats, 4);
+  assert.equal(sp(p1)[0].clips[0].noten.length, 4);
   wirft(() => plane(p1, 'folge Drums bk:bassmusik'), 'plays kit:909', 'bk:bassmusik');
   wirft(() => plane(p1, 'folge Drums kit:909 3bar\nnoten kick 36 1/16 x...x...x...x...'), 'lane kick', '16 cells found, 48 expected');
   assert.equal(plane(p1, 'folge Drums kit:909 1bar').length, 0, 'same instrument and length: nothing to do');
@@ -163,7 +165,7 @@ test('an existing pattern is matched by name ignoring case; the head may leave o
 
 test('a pattern name with spaces is in double quotes; a name twice in one text is refused; a new pattern needs an instrument', () => {
   const p = schreibe(mitDeck(), 'folge "Big Kick" kit:909 1bar\nnoten kick 36 1/4 x x x x');
-  assert.equal(p.spuren[0].name, 'Big Kick');
+  assert.equal(sp(p)[0].name, 'Big Kick');
   assert.match(lies(p, 'Big Kick'), /^folge "Big Kick" {2}kit:909 {2}1bar/);
   assert.equal(plane(p, lies(p, 'Big Kick')).length, 0);
   assert.match(leseFolgeText('folge a kit:909 1bar\nfolge A kit:909 1bar').text, /pattern A is named twice/);
@@ -250,7 +252,7 @@ test('lengths and instruments: laengeText writes bars where it can; geraetVonTex
 
 test('an RB-338 pattern writes its knobs by id with the name as comment and reads a name with spaces in quotes', () => {
   const p = schreibe(mitDeck(), 'folge acid rb338 1bar\nnoten n 1/4 c1 . . .\nwerte cutoff 1/4 .3 . . .\nwerte "Env Mod" 1/4 .9 . . .');
-  assert.deepEqual(p.spuren[0].clips[0].huellkurven.map((h) => h.ziel).sort(), ['geraet.cutoff', 'geraet.env_mod']);
+  assert.deepEqual(sp(p)[0].clips[0].huellkurven.map((h) => h.ziel).sort(), ['geraet.cutoff', 'geraet.env_mod']);
   const text = lies(p, 'acid');
   assert.match(text, /werte env_mod {2}1\/4 {2}\.9 \. \. \. {3}; Env Mod/);
   assert.deepEqual(plane(p, text), []);
@@ -260,29 +262,29 @@ test('an RB-338 pattern writes its knobs by id with the name as comment and read
 test('the lane ids of derived lanes are the contract of the text: a kit clip made without a descriptor shows t36, a clip with an envelope shows its short target name', () => {
   let p = mitDeck();
   p = lauf(p, { befehl: 'seq_folge_neu', gruppe_id: gid(p), name: 'Raw', geraet: geraetVonText('kit:909') });
-  const clip = p.spuren[0].clips[0];
+  const clip = sp(p)[0].clips[0];
   p = lauf(p, { befehl: 'noten_neu', clip_id: clip.id, noten: [{ beat: 0, laenge: 0.1, ton: 36, vel: 100 }, { beat: 1, laenge: 0.1, ton: 38, vel: 100 }] });
   const text = lies(p, 'Raw');
   assert.match(text, /^noten t36 36 {2}1\/16 {2}x\.\.\./m);
   assert.match(text, /^noten t38 38/m);
   assert.deepEqual(plane(p, text), [], 'derived lanes stay derived: a text that says the same writes nothing');
   const q = schreibe(p, 'folge Raw\nnoten t36 36 1/16 x...x...x...x...');
-  assert.equal(q.spuren[0].clips[0].noten.filter((n) => n.ton === 36).length, 4);
+  assert.equal(sp(q)[0].clips[0].noten.filter((n) => n.ton === 36).length, 4);
   assert.match(lies(q, 'Raw'), /^noten t38 38/m, 'the lane t38 is still there with the same id');
 });
 
 test('a pattern arranged in PRODUCTION (two clips) is refused with its name; a pattern without a clip gets one with the first text', () => {
   let p = mitDeck();
   p = lauf(p, { befehl: 'seq_folge_neu', gruppe_id: gid(p), name: 'Arr', geraet: geraetVonText('kit:909') });
-  const spurId = p.spuren[0].id;
+  const spurId = sp(p)[0].id;
   const zwei = lauf(p, { befehl: 'clip_neu', spur_id: spurId, art: 'midi', name: 'Zwei', start_beat: 64, laenge_beats: 4 });
   wirft(() => plane(zwei, 'folge Arr\nnoten k 36 1/4 x...'), 'Arr', 'PRODUCTION');
-  const leer = lauf(p, { befehl: 'clip_loeschen', clip_id: p.spuren[0].clips[0].id });
-  assert.equal(leer.spuren[0].clips.length, 0);
+  const leer = lauf(p, { befehl: 'clip_loeschen', clip_id: sp(p)[0].clips[0].id });
+  assert.equal(sp(leer)[0].clips.length, 0);
   const b = plane(leer, 'folge Arr 2bar\nnoten k 36 1/4 x.x. x.x.');
   assert.equal(b[0].befehl, 'clip_neu');
   const q = lauf(leer, ...b);
-  assert.deepEqual([q.spuren[0].clips[0].loop_beats, q.spuren[0].clips[0].noten.length], [8, 4]);
+  assert.deepEqual([sp(q)[0].clips[0].loop_beats, sp(q)[0].clips[0].noten.length], [8, 4]);
 });
 
 // ---------- review fixes, round 1 ----------
@@ -404,10 +406,10 @@ test('F: `werte drive` on an existing Surge pattern is the envelope geraet.cc103
   let p = lauf(mitDeck(), { befehl: 'seq_folge_neu', gruppe_id: gid(mitDeck()), name: 'Lead', geraet: surge });
   const b = folgeBefehle(p, gid(p), parse(`folge Lead 1bar\nnoten n 1/16 c3 ${Array(15).fill('.').join(' ')}\nwerte drive 1/16 .5 . .8 ${Array(13).fill('.').join(' ')}`), { stumm: false, geraetInfo: gi });
   p = lauf(p, ...b);
-  const hk = p.spuren[0].clips[0].huellkurven.find((h) => h.ziel === 'geraet.cc103');
+  const hk = sp(p)[0].clips[0].huellkurven.find((h) => h.ziel === 'geraet.cc103');
   assert.ok(hk, 'the envelope has the target geraet.cc103');
   assert.equal(hk.punkte[0].wert, 0.5, 'stored as shown: absolute, no base');
-  const t = schreibeFolgeText(p.spuren[0], p.spuren[0].clips[0], info);
+  const t = schreibeFolgeText(sp(p)[0], sp(p)[0].clips[0], info);
   assert.match(t, /^werte cc103|^werte drive/m);
   assert.deepEqual(folgeBefehle(p, gid(p), parse(t), { stumm: false, geraetInfo: gi }), [], 'written back: nothing changes');
   wirft(() => folgeBefehle(p, gid(p), parse(`folge Lead 1bar\nwerte k3 1/16 .5`), { stumm: false, geraetInfo: gi }), 'k3');

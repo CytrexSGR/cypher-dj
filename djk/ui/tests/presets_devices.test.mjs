@@ -12,6 +12,7 @@ import { pruefeWerte, PresetFehler } from '../presets/model.ts';
 import { presetsBereich } from '../presets/area.ts';
 import { Router } from '../http/router.ts';
 import { json } from '../http/transport.ts';
+import { pultPlaces, pultMixIndexListe } from '../public/pult.js';
 
 const INSTRUMENTE = path.resolve(import.meta.dirname, '..', '..', 'instruments');
 const idsAusRust = (quelle) => [...fs.readFileSync(path.resolve(import.meta.dirname, '..', '..', '..', quelle), 'utf8').matchAll(/#\[id = "([^"]+)"\]/g)].map((m) => m[1]);
@@ -77,16 +78,21 @@ const KANAELE = { quellen: 13, quellen_busse: 17, busse: 4, global: 1 };
 
 // Strict parser of the rows of WERKZEUG_ZEILEN: one {...} per line. Any line inside the braces that is not a row throws, and a
 // header with no row at all throws, so the comparison below can never be green on an empty table.
+const ERZEUGT = { 'cdj::PULT_PLACES': pultPlaces, 'cdj::PULT_MIX_INDEX_N': pultMixIndexListe.length };
+function wert(s) {
+  if (s.startsWith('cdj::')) { if (!(s in ERZEUGT)) throw new Error(`unknown generated count ${s}`); return ERZEUGT[s]; }
+  return Number(s.replace(/f$/, ''));
+}
 function parseKopf(text) {
   const von = text.indexOf('WERKZEUG_ZEILEN[] = {'), bis = text.indexOf('\n};', von);
   if (von < 0 || bis < 0) throw new Error('WERKZEUG_ZEILEN not found in the header');
-  const zahl = '(-?\\d+(?:\\.\\d+)?)f?';
+  const zahl = '(-?\\d+(?:\\.\\d+)?f?|cdj::PULT_[A-Z_]+)';   // a literal, or a generated count of the table (P2)
   const zeile = new RegExp(`^\\s*\\{WzTool::(\\w+), "([a-z_/]+)", ${zahl}, ${zahl}, ${zahl}, KurvenTyp::(\\w+), (\\d+), (true|false), WzKanalart::(\\w+)\\},$`);
   const zeilen = [];
   for (const roh of text.slice(von, bis).split('\n').slice(1)) {
     const m = zeile.exec(roh);
     if (!m) throw new Error(`header line not understood: ${roh}`);
-    zeilen.push({ tool: m[1], suffix: m[2], min: Number(m[3]), max: Number(m[4]), vorgabe: Number(m[5]), kurve: m[6], ms: Number(m[7]), ganz: m[8] === 'true', kanalart: m[9] });
+    zeilen.push({ tool: m[1], suffix: m[2], min: wert(m[3]), max: wert(m[4]), vorgabe: wert(m[5]), kurve: m[6], ms: Number(m[7]), ganz: m[8] === 'true', kanalart: m[9] });
   }
   if (zeilen.length === 0) throw new Error('no row in the header');
   return zeilen;
@@ -143,7 +149,9 @@ test('A8 the plugin devices have no herkunft kern, and the plugin check never re
   pruefeKatalog(GERAETE, (q) => { gelesen.push(q); return idsAusRust(q); });
   assert.equal(gelesen.length, 6, 'six plugin devices');
   assert.ok(!gelesen.includes(KOPF), 'the header is not a Rust source');
-  assert.ok(GERAETE.filter((g) => g.herkunft !== 'kern').every((g) => g.quelle.endsWith('lib.rs')));
+  assert.ok(GERAETE.filter((g) => (g.herkunft ?? 'plugin') === 'plugin').every((g) => g.quelle.endsWith('lib.rs')));
+  // D30: Surge has no parameter list, its presets are states
+  assert.deepEqual(GERAETE.filter((g) => g.herkunft === 'wirt').map((g) => [g.id, g.typ, g.parameter.length]), [['surge', 'instrument', 0]]);
 });
 
 test('A8 a deliberately broken catalogue fails: a removed parameter, a range off by one, a dropped header row, a wrong channel kind', () => {
@@ -168,7 +176,8 @@ test('A8 a user preset for gate is accepted by pruefeWerte, an unknown field, a 
   fehler({ schwelle: -30, gain: 1 }, 'parameter_unbekannt');
   fehler({ schwelle: 3 }, 'wert_ungueltig');
   fehler({ an: 1 }, 'wert_ungueltig');
-  fehler({ sc: 5 }, 'wert_ungueltig');
+  assert.equal(gate.parameter.find((p) => p.name === 'sc').def.max, pultPlaces, 'the sidechain sources are the place strips');
+  fehler({ sc: pultPlaces + 1 }, 'wert_ungueltig');
   // multiband takes the band fields under their flat names
   assert.deepEqual(pruefeWerte(GERAETE.find((g) => g.id === 'multiband'), { tief_schwelle: -20, mitte_umgehen: true, grenze_hoch: 3000 }, true).verworfen, []);
 });
@@ -188,7 +197,7 @@ test('A8 GET /presets/geraete serves herkunft, kanalArten and the path of every 
   const kern = j.filter((g) => g.herkunft === 'kern');
   assert.deepEqual(kern.map((g) => [g.id, g.kanalArten]), [['gate', ['quelle']], ['utility', ['quelle', 'bus']], ['multiband', ['bus']], ['kanal-limiter', ['bus']]]);
   assert.equal(kern.find((g) => g.id === 'multiband').parameter.find((p) => p.name === 'tief_schwelle').pfad, 'mb/tief/schwelle');
-  assert.equal(j.length, 10);
+  assert.equal(j.length, 11);
   assert.ok(j.filter((g) => g.herkunft !== 'kern').every((g) => !('kanalArten' in g)), 'the plugin devices carry no kern fields');
 });
 

@@ -5,7 +5,7 @@ import { kompPresetFelder } from '../effects.js';
 import { zustand } from '../page_state.js';
 import { setzeKomp, kompWert } from '../effects_gemeinsam.js';
 import { oeffneKanalFace } from '../effects_face.js';
-import { zeichneVerlaufIn } from '../effects_bindung.js';
+import { buildHistory, channelHistory } from '../face/history.js';
 
 const nameVon = (ctx, kanal) => ctx.karte(kanal)?.name ?? kanal;
 
@@ -25,18 +25,16 @@ export async function kompAktion(ctx, kanal, punkt) {
   ctx.tick();
 }
 
-/** The gain reduction of the last 10 s of a channel in a window, redrawn on every refresh of the window layer. */
+/** The peak history of a channel compressor (face/history.js) in a window of its own, beside other windows; it draws while the window is open. */
 function verlaufFenster(ctx, kanal) {
   ctx.fenster?.oeffne({
-    id: `live:verlauf:${kanal}`, titel: 'GAIN REDUCTION', untertitel: `LAST 10 S · ${nameVon(ctx, kanal)}`, art: 'live-verlauf',
+    id: `live:verlauf:${kanal}`, titel: 'GAIN REDUCTION', untertitel: `LAST 8 S · ${nameVon(ctx, kanal)}`, art: 'live-verlauf',
     bauen(koerper) {
-      const c = document.createElement('canvas');
-      c.className = 'live-verlauf'; c.width = 480; c.height = 100;
-      c.setAttribute('aria-label', `Gain reduction of the last 10 seconds, ${nameVon(ctx, kanal)}`);
-      koerper.append(c);
-      const aktualisiere = () => zeichneVerlaufIn(c, kanal);
-      aktualisiere();
-      return { aktualisiere };
+      const view = buildHistory(koerper, { canvasClass: 'live-verlauf', line: () => ({ db: kompWert(kanal, 'schwelle', -18), label: kompWert(kanal, 'sc', 0) > 0 ? 'THR (KEY)' : 'THR' }) });
+      let frame = null;
+      const tick = (now) => { view.draw(channelHistory(kanal), now); frame = requestAnimationFrame(tick); };
+      frame = requestAnimationFrame(tick);
+      return { zerstoere: () => { cancelAnimationFrame(frame); view.destroy(); } };
     },
   });
 }

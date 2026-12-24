@@ -76,6 +76,24 @@ test('loudness: the arithmetic with a fake meter - plain gain when the peak allo
   assert.ok(Math.abs(20 * Math.log10(max) - (20 * Math.log10(0.1) + 8)) < 0.01, 'the samples were scaled by the gain');
 });
 
+test('loudness, linear only: a peaky file is turned up to the true peak ceiling and no further, never limited, and stays under the target', async (t) => {
+  const d = tmp(t), f = path.join(d, 'a.wav');
+  floatWav(f, 1, (s) => 0.5 * Math.sin(2 * Math.PI * 220 * s));
+  const messe = async () => ({ lufs_i: -26, true_peak_dbtp: -5, loudness_fehler: null });
+  const r = await normalisiereLautheit(f, { messe, linear: true, ffmpeg: ['false'] });   // a limiter run would fail here
+  assert.equal(r.begrenzt, false);
+  assert.equal(r.gain_db, 3.98);
+  assert.equal(r.true_peak_dbtp, -1.02);
+  assert.equal(r.lufs_i, -22.02);
+  const b = fs.readFileSync(f); let max = 0;
+  for (let o = 44; o + 4 <= b.length; o += 4) max = Math.max(max, Math.abs(b.readFloatLE(o)));
+  assert.ok(Math.abs(20 * Math.log10(max) - (20 * Math.log10(0.5) + 3.98)) < 0.01, 'the samples were scaled by one factor');
+  // a file that is too loud is turned down to the target, one already over the ceiling down to it
+  floatWav(f, 1, (s) => 0.5 * Math.sin(2 * Math.PI * 220 * s));
+  const laut = await normalisiereLautheit(f, { messe: async () => ({ lufs_i: -10, true_peak_dbtp: 0.5, loudness_fehler: null }), linear: true });
+  assert.deepEqual([laut.gain_db, laut.lufs_i, laut.begrenzt], [-8, -18, false]);
+});
+
 test('loudness: silence or an unmeasurable file is left alone (null)', async (t) => {
   const d = tmp(t), f = path.join(d, 'a.wav');
   floatWav(f, 1, () => 0);

@@ -399,19 +399,174 @@ def gift_stufe(d: Path, gift: set[str], grund: str, name="analyse") -> stufen.St
     return stufen.Stufe(name, "1", True, 1.0, (), fertig, befehl, 256)
 
 
+def _aelter(tmp: Path, stunden: float) -> None:
+    """Moves the remembered series back in time, as if `stunden` had passed since the first halt."""
+    p = tmp / "zustand" / sicherung.SERIEN_DATEI
+    saetze = json.loads(p.read_text())
+    damals = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=stunden)).isoformat(timespec="seconds")
+    p.write_text(json.dumps([{**z, "zeit": damals} for z in saetze]))
+
+
+def umgebung_stufe(d: Path, name="analyse") -> stufen.Stufe:
+    """A broken environment: every child fails alike while `d/kaputt` exists, else the track gets done."""
+    gut = r"import sys; open(sys.argv[1], 'w').close()"
+
+    def fertig(sha, pfad, ctx):
+        return (d / "ok" / sha).is_file()
+
+    def befehl(sha, pfad, ctx):
+        (d / "ok").mkdir(exist_ok=True)
+        if (d / "kaputt").exists():
+            return [PY, "-c", FEHL, "OSError: [Errno 28] No space left on device"]
+        return [PY, "-c", gut, str(d / "ok" / sha)]
+
+    return stufen.Stufe(name, "1", True, 1.0, (), fertig, befehl, 256)
+
+
+def _lauf_mit(tmp: Path, st: stufen.Stufe, **kw) -> int:
+    return _lauf(tmp, [st], jobs=1, serie=20, code=lambda: "gleich", **kw).laufe()
+
+
+def test_within_twelve_hours_every_further_run_stops_after_one_track_books_nothing_and_keeps_the_halt_line(tmp_path, d):
+    """The timer starts the runner again five minutes after it ended: a broken environment must not eat the queue in the second run."""
+    _posten(tmp_path, 60)
+    (d / "kaputt").write_text("")
+    st = umgebung_stufe(d)
+    assert _lauf_mit(tmp_path, st) == lauf.RC_SERIE
+    halt = _stand(tmp_path)["halt"]
+    assert halt["zahl"] == 20
+    for stunden in (0, 1, 11.9):
+        _aelter(tmp_path, stunden)
+        halt = {**halt, "zeit": json.loads((tmp_path / "zustand" / sicherung.SERIEN_DATEI).read_text())[0]["zeit"]}
+        vorher = len(_ereignisse(tmp_path, "fehler"))
+        assert _lauf_mit(tmp_path, st) == lauf.RC_SERIE
+        assert len(_ereignisse(tmp_path, "fehler")) == vorher + 1                     # one track shows the reason is still there, no more are tried
+        assert set(_zustaende(tmp_path).values()) == {"offen"} and set(_versuche(tmp_path).values()) == {0}
+        assert _stand(tmp_path)["halt"] == halt and _stand(tmp_path)["fehler"] == 0
+    assert _ereignisse(tmp_path, "serie_wiederholt") == []
+
+
+def test_twelve_hours_after_the_first_halt_the_series_is_booked_as_failures(tmp_path, d):
+    _posten(tmp_path, 45)
+    (d / "kaputt").write_text("")
+    st = umgebung_stufe(d)
+    assert _lauf_mit(tmp_path, st) == lauf.RC_SERIE
+    _aelter(tmp_path, 12.1)
+    assert _lauf_mit(tmp_path, st) == 0
+    assert set(_zustaende(tmp_path).values()) == {"fehler"} and "halt" not in _stand(tmp_path)
+    assert _ereignisse(tmp_path, "serie_wiederholt")
+
+
+def test_after_the_cause_is_fixed_the_next_run_works_normally_and_a_later_series_counts_from_the_start(tmp_path, d):
+    shas = _posten(tmp_path, 30)
+    (d / "kaputt").write_text("")
+    st = umgebung_stufe(d)
+    assert _lauf_mit(tmp_path, st) == lauf.RC_SERIE
+    (d / "kaputt").unlink()
+    assert _lauf_mit(tmp_path, st) == 0
+    assert set(_zustaende(tmp_path).values()) == {"fertig"} and "halt" not in _stand(tmp_path) and len(shas) == 30
+    assert json.loads((tmp_path / "zustand" / sicherung.SERIEN_DATEI).read_text()) == []          # the old series is forgotten ...
+    q = auftrag.Auftrag(tmp_path / "zustand" / pfade.AUFTRAG)
+    neu = [_sha(100 + i) for i in range(30)]
+    datei = tmp_path / "neu.flac"
+    datei.write_bytes(b"")
+    q.fuege_hinzu(neu, "bestand", pruefung=None)
+    with sqlite3.connect(q.pfad) as con:
+        con.execute("UPDATE posten SET pfad = ? WHERE zustand = 'offen'", (str(datei),))
+    (d / "kaputt").write_text("")
+    vorher = len(_ereignisse(tmp_path, "fehler"))
+    assert _lauf_mit(tmp_path, st) == lauf.RC_SERIE
+    assert len(_ereignisse(tmp_path, "fehler")) == vorher + 20                        # ... so a new outage halts after N again and books nothing
+    assert set(_zustaende(tmp_path)[s] for s in neu) == {"offen"}
+
+
+def test_the_halt_line_stays_through_a_run_that_does_no_track(tmp_path, d):
+    """A pause or a closed window is no sign that the cause is gone."""
+    _posten(tmp_path, 25)
+    (d / "kaputt").write_text("")
+    st = umgebung_stufe(d)
+    assert _lauf_mit(tmp_path, st) == lauf.RC_SERIE
+    halt = _stand(tmp_path)["halt"]
+    (tmp_path / "zustand" / pfade.PAUSE).write_text("")
+    assert _lauf_mit(tmp_path, st) == 0
+    assert _stand(tmp_path)["halt"] == halt
+
+
+def _setze_zustand(tmp: Path, shas, zustand: str) -> None:
+    with sqlite3.connect(tmp / "zustand" / pfade.AUFTRAG) as con:
+        con.executemany("UPDATE posten SET zustand = ? WHERE sha = ?", [(zustand, s) for s in shas])
+
+
+def test_the_halt_line_goes_when_the_files_of_its_tracks_are_gone(tmp_path, d):
+    """No stage gets through in such a run, so nothing else would ever drop the line."""
+    shas = _posten(tmp_path, 25)
+    (d / "kaputt").write_text("")
+    st = umgebung_stufe(d)
+    assert _lauf_mit(tmp_path, st) == lauf.RC_SERIE
+    _setze_zustand(tmp_path, shas[20:], "fertig")                                      # only the tracks of the series are left
+    for datei in (tmp_path / "audio").iterdir():
+        datei.unlink()
+    assert _lauf_mit(tmp_path, st) == 0
+    assert [_zustaende(tmp_path)[s] for s in shas[:20]] == ["ohne_datei"] * 20
+    assert "halt" not in _stand(tmp_path)
+
+
+def test_the_halt_line_stays_while_one_of_its_tracks_waits_and_then_goes_although_others_wait(tmp_path, d):
+    shas = _posten(tmp_path, 30)
+    (d / "kaputt").write_text("")
+    st = umgebung_stufe(d)
+    assert _lauf_mit(tmp_path, st) == lauf.RC_SERIE                                    # 20 tracks
+    assert _lauf_mit(tmp_path, st) == lauf.RC_SERIE                                    # the next run stops at one more: it belongs to the line too
+    halt = _stand(tmp_path)["halt"]
+    (tmp_path / "zustand" / pfade.PAUSE).write_text("")
+    _setze_zustand(tmp_path, shas[:20], "ausgeschlossen")
+    assert _lauf_mit(tmp_path, st) == 0
+    assert _stand(tmp_path)["halt"] == halt, "the track of the second stop still waits"
+    _setze_zustand(tmp_path, shas[20:21], "ausgeschlossen")
+    assert _lauf_mit(tmp_path, st) == 0
+    assert "halt" not in _stand(tmp_path) and _stand(tmp_path)["offen"] == 9
+    _setze_zustand(tmp_path, shas[:1], "offen")
+    assert _lauf_mit(tmp_path, st) == 0
+    assert "halt" not in _stand(tmp_path), "a line that went stays gone"
+
+
+def test_a_halt_line_written_without_its_tracks_goes_when_nothing_waits(tmp_path, d):
+    """The state file of the runner before this one."""
+    shas = _posten(tmp_path, 25)
+    (d / "kaputt").write_text("")
+    st = umgebung_stufe(d)
+    assert _lauf_mit(tmp_path, st) == lauf.RC_SERIE
+    datei = tmp_path / "zustand" / pfade.STAND
+    alt = json.loads(datei.read_text())
+    alt.pop("halt_shas", None)
+    datei.write_text(json.dumps(alt))
+    (tmp_path / "zustand" / pfade.PAUSE).write_text("")
+    _setze_zustand(tmp_path, shas[:24], "ausgeschlossen")
+    assert _lauf_mit(tmp_path, st) == 0
+    assert _stand(tmp_path)["halt"] == alt["halt"]
+    _setze_zustand(tmp_path, shas[24:], "ausgeschlossen")
+    assert _lauf_mit(tmp_path, st) == 0
+    assert "halt" not in _stand(tmp_path)
+
+
 @pytest.mark.parametrize("grund", ["zeitlimit", "speicher", "signal SIGKILL", "RuntimeError: boom"])
-def test_a_series_caused_by_the_tracks_does_not_stall_the_night_the_healthy_tracks_behind_it_get_done(tmp_path, d, grund):
-    """25 poisoned tracks at the head of the queue, 15 healthy behind. Run 1 brakes after 20 and puts them at the back; run 2 works past them."""
+def test_a_series_caused_by_the_tracks_does_not_stall_the_queue_the_healthy_tracks_behind_it_get_done(tmp_path, d, grund):
+    """25 poisoned tracks at the head of the queue, 15 healthy behind. Run 1 brakes after 20 and puts them at the back. Within 12 h a run stops at the
+    first poisoned track; later the series is booked, the healthy tracks get done and the poisoned ones end as failed."""
     shas = _posten(tmp_path, 40)
     st = gift_stufe(d, set(shas[:25]), grund)
     assert _lauf(tmp_path, [st], jobs=3, serie=20, code=lambda: "gleich").laufe() == lauf.RC_SERIE
     assert set(_zustaende(tmp_path).values()) == {"offen"}
-    assert _lauf(tmp_path, [st], jobs=1, serie=20, code=lambda: "gleich").laufe() == 0           # one worker: the order of the bookings is the queue's
+    assert _lauf_mit(tmp_path, st) == lauf.RC_SERIE                                       # one worker: the order of the bookings is the queue's
+    assert set(_zustaende(tmp_path).values()) == {"offen"}
+    _aelter(tmp_path, 13)
+    assert _lauf_mit(tmp_path, st) == lauf.RC_SERIE                                       # the healthy ones end the series: the poison behind is new
     z = _zustaende(tmp_path)
     assert [z[s] for s in shas[25:]] == ["fertig"] * 15                                   # not one healthy track waits behind the poison
-    assert [z[s] for s in shas[:25]] == ["fehler"] * 25                                  # the same series again: booked this time, the night goes on
-    wieder = _ereignisse(tmp_path, "serie_wiederholt")
-    assert len(wieder) == 1 and wieder[0]["stufe"] == "analyse" and wieder[0]["zahl"] == 20
+    _aelter(tmp_path, 13)
+    assert _lauf_mit(tmp_path, st) == 0
+    z = _zustaende(tmp_path)
+    assert [z[s] for s in shas[:25]] == ["fehler"] * 25
 
 
 def test_a_series_that_lies_in_the_runner_stops_again_and_never_books_the_tracks(tmp_path, d):

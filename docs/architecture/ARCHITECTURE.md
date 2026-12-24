@@ -1,5 +1,10 @@
 # Cypher-DJ: Architecture
 
+> **Historical.** This document records the state of 2026-09-23 and is not maintained. For current work start from `MAP.md`
+> and the contract sources it names; where this text and the code disagree, the code is right.
+> In particular the page server (`djk/ui`) sends commands to the core directly (`kern.sende('/k/...')`); the statements in §2
+> "Prozessbild" and in ADR 019 that the surface only reads and never talks to the core are outdated.
+
 *As of 2026-09-23, 03:30, synthesis of the architecture night. Basis: `00-anforderungen.md` (A1 to A26),
 dossiers 01 to 06 and 08 to 10 under `dossiers/`, the interim measurements of the workshop under
 `proben/07-werkstatt-zerleger/` (dossier 07 still missing), `tests/stretch-bench/ERGEBNIS.md`, the three
@@ -246,7 +251,7 @@ bar state via WebSocket. **Evidence:** 09 §3.3 (six guiding principles, 12 test
 - **Evidence:** choice as text 1.307 to 1.437 s, 5 of 5 valid (09 NP K7); free plan via the tool only
   after 4.5 to 8.7 s at the control room (NP K6), response deadline of the contract 4 bars (7.5 s at 128); the rule of thumb halves
   the sub compared with the optimizer (0.082 against 0.135 at limit 0.10), but in the other bands it exceeds the
-  limits (low 0.402 at limit 0,20, low-mid 0.951; "hard" low 0.355 at 0.35; 08 NP K1): therefore only the
+  limits (low 0.402 at limit 0.20, low-mid 0.951; "hard" low 0.355 at 0.35; 08 NP K1): therefore only the
   sub limit locks, the low limits warn until M20; realistic prediction error with keylock 0.038 overlap,
   0.41 LU (08 NP K2). **Unmeasured:** choice as a tool call, turn time and cost over two hours (M15).
 - **A:** A1, A7, A8, A15, A16. ADR 013, 012.
@@ -295,7 +300,7 @@ hits in the flam range; the reference offset does not see this). **Unmeasured:**
   **classified: timemap mechanics with known ground truth**, the timemap comes from the true hit times of a
   synthetic click; via the tempo map from beat_this on MiniMax songs it says nothing, M13 measures that),
   `b_strecken.log` (R3 holds 110.000 Hz, only factor 134/128; 15-s loop 0.64 to 3.21 s under load), `c_drift.log`
-  (MiniMax pulse clarity 0.03 to 0,24, 8 of 10 below 0.1; source BPM 89.905 to 180.709; drift figure 9.6 to
+  (MiniMax pulse clarity 0.03 to 0.24, 8 of 10 below 0.1; source BPM 89.905 to 180.709; drift figure 9.6 to
   183.1 ms/min (minimum corrected 2026-09-23 after dossier 07) and 906.3 ms/min at `sofa-abend`), `pip_torch.log` (torch, demucs, beat_this, Essentia installed in the venv;
   torch there only 2.5.1+cpu, beat_this and Demucs never run with real weights, measured 2026-09-23); 08 NP K5 (command line clips at
   ±1.0 even with `--ignore-clipping`, MFB up to +5.09 dBFS: −12 dB headroom), 08 NP "Was fehlt" 6 (fingerprint
@@ -372,7 +377,7 @@ the browser, 02 §3.1 E), wall clock and OSC timestamps (they play late events "
    and needs 2.67 s (02 NP N6).
 2. **Restart continues from the anchor.** The anchor `{anker_sample, anker_mono_ns, Tempo-Karte}` lies in the state
    in `/dev/shm`; the new core computes where it would be without a crash (mini core: grid after restart at most
-   0.2 samples, NP up to 0,95, 10 check c).
+   0.2 samples, NP up to 0.95, 10 check c).
 3. **Map bounded and honest.** Past segments fall away; a rejected change is reported (02 NP N4: the check map ran
    full after 15 control changes and still reported success). Andreas' tempo control is **one** hand segment that is
    overwritten each cycle; every encoder detent runs it as a ramp over 1 beat (rule 4).
@@ -599,7 +604,7 @@ Inventory under `~/cypher-dj/bestand/` and set journals under `~/cypher-dj/sets/
 | M6 | **Roll behind the keylock** versus tape roll: grid fidelity in the ramp, return congruent | comparison with 03 §4d | roll type | silent |
 | M7 | **Host decoupling** via `node.async`: crash, bridge hang, hang in the process; what a dead return path delivers; whether the heartbeat detects it; clarifies 05 §4.5 against 10 NP N3 | setup 05 check 4.5 with `PIPEWIRE_PROPS='{ node.async = true }'` | whether plugins and SunVox may be in the mix | silent |
 | M8 | **Loading during play:** load and lock 3 GiB, page faults in the callback, 4 GiB limit with unloading | loader in the core, gap count | working set size | silent |
-| M9 | **Measured 2026-11-07, passed:** BS-RoFormer replaced Demucs; back-to-back GPU stem jobs next to the core, with starts and ends inside the measured window, at 256 and at 128: no gaps, no errors in the pipewire monitor, the positive control counts under GPU load. Consequence: GPU stems allowed in the set at 256 and 128, `stems_quantum` retired. Original row: **GPU in the set:** graphics memory of the **real** chain (PyTorch Demucs 4.0.1 with real weights; research cites about 7 GB, undated) and a Demucs job on the DJ machine's GPU next to the core at 256, **start and end** (memory clock change, 10 NP K6); the earlier figure "training did not disturb" came from idle training (10 NP: 7% instead of 96%) | xrun meter, `nvidia-smi` per second; failure case job start under load, negative control GPU quiet | whether stem jobs are allowed on the GPU in the set | free GPU, Andreas' answer to question 4 |
+| M9 | **Measured 2026-11-07, passed** (report `REPORT.md` in the measurement folder `2026-11-06-stems-m9`, kept outside the repository): BS-RoFormer replaced Demucs; 26 back-to-back GPU stem jobs (about 2.95 GB VRAM, 43 s each, 13 starts and ends per window) next to the core on the K6 with 4 Halls and the Hall pool, 600 s at 256 and at 128: 0 gaps, 0 pw-top ERR; callback max 1761 of 5333 µs (256) and 928 of 2667 µs (128); the positive control counts 115 under GPU load. Consequence: GPU stems allowed in the set at 256 and 128, `stems_quantum` retired. Original row: **GPU in the set:** graphics memory of the **real** chain (PyTorch Demucs 4.0.1 with real weights; research cites about 7 GB, undated) and a Demucs job on the DJ machine's GPU next to the core at 256, **start and end** (memory clock change, 10 NP K6); the earlier figure "training did not disturb" came from idle training (10 NP: 7% instead of 96%) | xrun meter, `nvidia-smi` per second; failure case job start under load, negative control GPU quiet | whether stem jobs are allowed on the GPU in the set | free GPU, Andreas' answer to question 4 |
 | M10 | **Quiet machine:** repeat all real-time numbers of this night without foreign load | batch scripts of the proben folders | size of all reserves | quiet |
 | M11 | **Watchdog policy:** crash loop with `RestartSteps`; false watchdog death when a return path hangs | deliberately broken core | watchdog time, message "core hangs" versus "core waits" (10 NP K5) | silent |
 | M12 | **Link bridge** versus Link in the core | template `linkfilter.cpp` | where Link sits | later |
@@ -609,7 +614,7 @@ Inventory under `~/cypher-dj/bestand/` and set journals under `~/cypher-dj/sets/
 | M16 | **Stretcher on the stem sum** versus each stem: sound and effect timing of stem mute | ear tool, tone scan | stem deck form | silent, then ear |
 | M17 | **Controller on the device:** jitter, initial position, USB latency, LED return path, MIDI or HID | software sender as comparison (09 check c) | mapping, dead zone | device |
 | M18 | **Listening session** (sound, with Andreas' yes): R3 versus Bungee, rule of thumb versus optimizer (`proben/08-analyse-passung/out/uebergang/sicher_saat.wav` versus `sicher_optimiert.wav`), Notbahn loop and seam, listening-permit thresholds, feel of latency | A/B, pairwise | sound decisions | Andreas |
-| M19 | **Keylock at large stretch factors and pitch correction:** tone scan and ear tool of the workbench at factors 0,7, 0,8, 1,2, 1.4 on real MiniMax songs (offline, R3 with timemap), plus the pitch correction ±10/±35 cent on the tone scan | tools from `tests/stretch-bench`; positive control resample without keylock; negative control factor 1.0 | gate `streckfaktor`, tuning alignment automatic or suggestion only | offline, silent |
+| M19 | **Keylock at large stretch factors and pitch correction:** tone scan and ear tool of the workbench at factors 0.7, 0.8, 1.2, 1.4 on real MiniMax songs (offline, R3 with timemap), plus the pitch correction ±10/±35 cent on the tone scan | tools from `tests/stretch-bench`; positive control resample without keylock; negative control factor 1.0 | gate `streckfaktor`, tuning alignment automatic or suggestion only | offline, silent |
 | M20 | **Recheck the rule of thumb against the contract limits:** rule §14.4 (contract) with `probe_b_robust.py` on the pair Message/MFB and on two MiniMax pairs, variants "A-low lowered earlier" and "kill instead of EQ" | all six bands, with and without keylock; negative control the measured rule of thumb (low 0.402 must come back) | whether `grenze_tief` may lock, set low-band limits anew | offline |
 
 ### 9.2 Slices (the ROADMAP turns these into plans; rationale in ADR 021)

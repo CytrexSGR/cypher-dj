@@ -10,8 +10,9 @@
 // Erasable syntax only (node type stripping).
 
 import {
-  PULT_ALIAS_STROEME, pultAliasSuffixe, pultBkN, pultBusPfad, pultContainerPfad, pultContainerPlayer, pultReglerBus, pultReglerPlayer,
-  pultReglerZug, pultStroeme,
+  PULT_ALIAS_STROEME, pultAliasSuffixe, pultArrReturns, pultArrTracks, pultBkN, pultBusPfad, pultBusse, pultContainerPfad, pultFaderDefault,
+  pultContainerPlayer,pultGroups, pultInsertHosts, pultMixIndexListe, pultPlaces, pultPlayerNumbers, pultReglerBus, pultReglerPlayer,
+  pultReglerZug, pultSendNumbers, pultSendPfad, pultStroeme,
 } from './pult.ts';
 
 export type ZeilenEinheit = 'db' | 'schalter' | 'linear' | 'stufe';
@@ -23,7 +24,7 @@ export type InsZeilen = readonly (readonly [string, string, number, number, numb
 
 export const SPUR_BK_SLOTS = 32;   // 16 until groove machines K5 (slots 17..32 sit at the very end of the core table)
 export const BK_SEND_KANAELE: readonly string[] = ['fx/3', 'fx/4'];   // S14: the send returns that take a graph
-export const PLUG_HOSTS = 8;
+export const PLUG_HOSTS = pultInsertHosts;
 export const PLUG_KNOEPFE = 16;
 export const PLUGI_HOSTS = 2;   // ADR 052: the plugin instrument hosts arr1 and arr2 (WIRT_SLOTS of the project model)
 
@@ -41,19 +42,24 @@ const ZUG: Record<string, Eintrag> = {
   'eq/tief': r('db', -200, 6, 0), 'eq/mitte': r('db', -200, 6, 0), 'eq/hoch': r('db', -200, 6, 0),
   'kill/tief': SW, 'kill/mitte': SW, 'kill/hoch': SW, filter: r('linear', -1, 1, 0),
   'send/1': r('db', -200, 0, -200), 'send/2': r('db', -200, 0, -200), 'send/3': r('db', -200, 0, -200), 'send/4': r('db', -200, 0, -200),
-  xseite: r('stufe', 0, 2, 1), pfl: SW, ziel: r('stufe', 0, 4, 0),
+  xseite: r('stufe', 0, 2, 1), pfl: SW, ziel: r('stufe', 0, pultBusse, 0),
   'color/art': r('stufe', -1, 5, -1),   // own colour type of the strip, -1 = follow the global color/art
   'komp/an': SW, 'komp/schwelle': r('linear', -60, 0, -18), 'komp/ratio': r('linear', 1, 20, 4), 'komp/attack': r('linear', 0.1, 100, 10),
-  'komp/release': r('linear', 10, 1000, 120), 'komp/makeup': r('linear', 0, 24, 0), 'komp/mix': r('linear', 0, 1, 1), 'komp/sc': r('stufe', 0, 4, 0),
+  'komp/release': r('linear', 10, 1000, 120), 'komp/makeup': r('linear', 0, 24, 0), 'komp/mix': r('linear', 0, 1, 1), 'komp/sc': r('stufe', 0, pultPlaces, 0),
   pan: r('linear', -1, 1, 0), mute: SW, solo: SW,   // stream aliases only
 };
+// Decision D (tied, not generated): ZUG names one send row per send of the console source; a changed send count stops every mirror on load.
+const ZUG_SENDS = Object.keys(ZUG).filter((k) => k.startsWith('send/')).map((k) => Number(k.split('/')[1])).sort((a, b) => a - b);
+if (ZUG_SENDS.join() !== pultSendNumbers.join()) {
+  throw new Error(`controls_lines.ts ZUG: send rows ${ZUG_SENDS.join(', ')}, the console source has the sends ${pultSendNumbers.join(', ')} (djk/contract/pult.json)`);
+}
 // The global rows, no channel, everybody may (cue/pegel: hand only); clock only in the stand-in (link and clock task 8, default off)
 const GLOBAL: Satz = [
   ['xfader', r('linear', -1, 1, 0)], ['master/pegel', r('db', -200, 0, 0)], ['master/kleber', r('linear', 0, 1, 0)], ['cue/mix', r('linear', -1, 1, -1)],
   ['cue/pegel', r('db', -200, 0, -12, true)], ['cue/split', SW], ['master/pfl', SW],
   ['fx/1/notenwert', r('linear', 1 / 32, 4, 0.75)], ['fx/2/notenwert', r('linear', 1 / 32, 4, 0.75)],
   ['fx/1/rueckkopplung', r('linear', 0, 0.95, 0.5)], ['fx/2/rueckkopplung', r('linear', 0, 0.95, 0.5)],
-  ...[1, 2, 3, 4].map((n): [string, Eintrag] => [`fx/${n}/rueckweg`, r('db', -200, 0, 0)]),
+  ...pultSendPfad.map((p): [string, Eintrag] => [`${p}/rueckweg`, r('db', -200, 0, 0)]),
   ['duck/tiefe', r('db', -24, 0, 0)], ['duck/release', r('linear', 50, 600, 200)],
   ['color/art', r('stufe', 0, 5, 0)], ['color/param', r('linear', 0, 1, 0.5)], ['keylock', r('schalter', 0, 1, 1)],
 ];
@@ -79,7 +85,7 @@ const WZ_REIHEN: readonly { kanaele: readonly string[]; zeilen: readonly (readon
   { kanaele: pultContainerPfad, zeilen: [
     ['gate/an', 'schalter', 0, 1, 0], ['gate/schwelle', 'linear', -90, 0, -40], ['gate/hysterese', 'linear', 0, 24, 4],
     ['gate/ratio', 'linear', 1, 100, 100], ['gate/bereich', 'linear', -120, 0, -80], ['gate/attack', 'linear', 0.1, 500, 1],
-    ['gate/hold', 'linear', 0, 2000, 20], ['gate/release', 'linear', 1, 5000, 100], ['gate/sc', 'stufe', 0, 4, 0]] },
+    ['gate/hold', 'linear', 0, 2000, 20], ['gate/release', 'linear', 1, 5000, 100], ['gate/sc', 'stufe', 0, pultPlaces, 0]] },
   { kanaele: [...pultContainerPfad, ...pultBusPfad], zeilen: [
     ['util/balance', 'linear', -1, 1, 0], ['util/breite', 'linear', 0, 200, 100], ['util/bassmono', 'linear', 0, 500, 0],
     ['util/phase_l', 'schalter', 0, 1, 0], ['util/phase_r', 'schalter', 0, 1, 0], ['util/tausch', 'schalter', 0, 1, 0],
@@ -101,12 +107,14 @@ const BK_KANAL_CONTAINER = [...pultContainerPfad];
 
 type Block = (ziel: Ziel, ins: InsZeilen) => Iterable<Zeile>;
 const BLOECKE: Record<string, Block> = {
-  zugContainer: function* (ziel) { for (const k of pultContainerPfad) for (const s of suffixe(pultReglerZug, ziel)) yield z(`${k}/${s}`, k, ZUG[s]); },
+  // the fader default follows the place kind (pult.json strip_fader_default_db: the loop player's strip starts open)
+  zugContainer: function* (ziel) { for (const k of pultContainerPfad) for (const s of suffixe(pultReglerZug, ziel)) yield z(`${k}/${s}`, k, s === 'fader' ? { ...ZUG[s], vorgabe: pultFaderDefault(k) } : ZUG[s]); },
   zugBus: function* (ziel) { for (const k of pultBusPfad) for (const s of suffixe(pultReglerBus, ziel)) yield z(`${k}/${s}`, k, ZUG[s]); },
-  stem: function* (ziel) {   // stem rows exist for the four players; the strip rows only for the containers
-    for (const n of pultContainerPlayer) {
+  stem: function* (ziel) {   // stem rows exist for every player; the stand-in files them under the strip of the place bound to that player
+    for (const n of pultPlayerNumbers) {
+      const slot = (pultContainerPlayer as readonly (number | null)[]).indexOf(n);
       for (const s of pultReglerPlayer.filter((x) => x.startsWith('stem/'))) {
-        yield z(`deck/${n}/${s}`, ziel === 'attrappe' ? pultContainerPfad[n - 1] : `deck/${n}`, r('db', -200, 6, 0));
+        yield z(`deck/${n}/${s}`, ziel === 'attrappe' ? (slot < 0 ? null : pultContainerPfad[slot]) : `deck/${n}`, r('db', -200, 6, 0));
       }
     }
   },
@@ -119,16 +127,16 @@ const BLOECKE: Record<string, Block> = {
   },
   spur: function* (ziel) {
     const reihe = [...SPUR, ...(ziel === 'attrappe' ? [...SPUR_FX, ...SPUR_EQ] : [...SPUR_EQ, ...SPUR_FX])];
-    for (const n of bis(128)) for (const [s, e] of reihe) yield z(`spur/${n}/${s}`, null, e);
+    for (const n of bis(pultArrTracks)) for (const [s, e] of reihe) yield z(`spur/${n}/${s}`, null, e);
   },
   grp: function* () {
-    for (const n of bis(16)) for (const [s, e] of GRP) yield z(`grp/${n}/${s}`, null, e);
+    for (const n of bis(pultGroups)) for (const [s, e] of GRP) yield z(`grp/${n}/${s}`, null, e);
     yield z('pm/fader', null, r('db', -200, 6, 0));
   },
   ret: function* () {   // sends (post fader) from tracks and groups to the returns, then the return strips; default -200 = off
-    for (const x of bis(8)) {
-      for (const n of bis(128)) yield z(`spur/${n}/send/${x}`, null, r('db', -200, 6, -200));
-      for (const n of bis(16)) yield z(`grp/${n}/send/${x}`, null, r('db', -200, 6, -200));
+    for (const x of bis(pultArrReturns)) {
+      for (const n of bis(pultArrTracks)) yield z(`spur/${n}/send/${x}`, null, r('db', -200, 6, -200));
+      for (const n of bis(pultGroups)) yield z(`grp/${n}/send/${x}`, null, r('db', -200, 6, -200));
       for (const [s, e] of RET) yield z(`ret/${x}/${s}`, null, e);
     }
   },
@@ -149,7 +157,7 @@ const BLOECKE: Record<string, Block> = {
   werkzeug: function* () {
     for (const { kanaele, zeilen } of WZ_REIHEN) for (const k of kanaele) for (const [f, e, lo, hi, v] of zeilen) yield z(`${k}/${f}`, k, r(e, lo, hi, v));
   },
-  spektrum: function* () { yield z('spektrum/kanal', null, r('stufe', 0, 9, 0)); },   // 0 off, 1..9 = the mix list (containers, buses, master sum)
+  spektrum: function* () { yield z('spektrum/kanal', null, r('stufe', 0, pultMixIndexListe.length, 0)); },   // 0 off, 1..9 = the mix list (containers, buses, master sum)
   plug: function* () {   // plug/<h>/k<m>: knob m of effect host h, appended last as in the core table; 0..1, default 0
     for (const h of bis(PLUG_HOSTS)) for (const m of bis(PLUG_KNOEPFE)) yield z(`plug/${h}/k${m}`, null, r('linear', 0, 1, 0));
   },

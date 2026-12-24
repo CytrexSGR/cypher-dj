@@ -10,7 +10,7 @@ import { VORGABE_CFG } from '../core.mjs';
 import { leseToml } from '../toml.mjs';
 
 const SCHEMA = JSON.parse(fs.readFileSync(new URL('../../konfig.schema.json', import.meta.url), 'utf8')).$defs['kern.toml'];
-const TYP = { float: 'number', int: 'number', str: 'string', Pfad: 'string', bool: 'boolean' };
+const TYP = { float: 'number', int: 'number', int_auto: 'string', str: 'string', Pfad: 'string', bool: 'boolean' };
 
 test('VORGABE_CFG kennt jeden Schlüssel aus konfig.schema.json mit Typ und Vorgabe, und keinen weiteren', () => {
   const fehlt = [];
@@ -29,5 +29,6 @@ test('eine kern.toml mit jedem Schlüssel des Schemas ist lesbar, ein unbekannte
   const cfg = leseToml(voll, VORGABE_CFG);
   assert.equal(Object.keys(cfg).length, Object.keys(SCHEMA.properties).length);
   assert.equal(cfg.keylock_maschine, 'r3');
+  assert.equal(leseToml('version = 1\ngraph_faeden = 4', VORGABE_CFG).graph_faeden, 4);   // a number stays readable
   assert.throws(() => leseToml(`${voll}\ngibt_es_nicht = 1`, VORGABE_CFG), /unbekannter Schlüssel gibt_es_nicht/);
 });

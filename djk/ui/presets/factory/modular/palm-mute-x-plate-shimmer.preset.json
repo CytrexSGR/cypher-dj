@@ -1,0 +1,61 @@
+{
+ "schema": 1,
+ "name": "Palm Mute x Plate Shimmer",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "synth-golem",
+ "werte": {
+  "knob1": 0,
+  "knob2": 0.5,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 0.5,
+  "knob6": 0.35,
+  "knob7": 0.7,
+  "knob8": 0.2,
+  "knob9": 0.85,
+  "knob10": 0.3,
+  "knob11": 0,
+  "knob12": 0.5,
+  "knob13": 0.5,
+  "knob14": 0.5,
+  "knob15": 0.4,
+  "knob16": 1,
+  "knob17": 0.5,
+  "knob18": 0.5,
+  "knob19": 0,
+  "knob20": 0.7883,
+  "knob21": 0.862,
+  "knob22": 0.9579,
+  "knob23": 0,
+  "knob24": 0.9,
+  "knob25": 0.5,
+  "knob26": 0.175
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "atmosphere",
+  "charakter": [
+   "metallic",
+   "wide",
+   "evolving"
+  ],
+  "genre": [
+   "ambient",
+   "idm"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Bred from Palm Mute and Plate Shimmer."
+ },
+ "tags": [
+  "synth-golem",
+  "bred"
+ ],
+ "notiz": "Bred 2026-12-22 from two kept presets; auditioned by the owner 2026-12-22 (Hoerbank).",
+ "angelegt": "2026-12-22T00:00:00.000Z",
+ "geaendert": "2026-12-22T00:00:00.000Z"
+}

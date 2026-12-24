@@ -3,8 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fuehreListeAus } from '../project/commands.ts';
 import { neuesProjekt, MAX_SPUREN } from '../project/model.ts';
-import { mergePlan, mergeRegler, mergeWiedergabe, mergeSicht, baueMergeProjekt, pruefeMergeNochGleich, MergeFehler,
-  PAN_MITTE_DB } from '../project/merge.ts';
+import { mergePlan, mergeRegler, mergeWiedergabe, mergeSicht, baueMergeProjekt, pruefeMergeNochGleich, MergeFehler } from '../project/merge.ts';
 
 const SHA = 'c'.repeat(64);
 const lauf = (p, b, quelle = 'andreas') => fuehreListeAus(p, b, { quelle }).projekt;
@@ -93,7 +92,7 @@ test('S7 Wiedergabe-Ausschnitt (P5): nur die gewählten Spuren, Gruppen bleiben;
   assert.equal(w.gruppen.length, 1);
 });
 
-test('S7 neuer Stand (D5, D6): Spur unter der tiefsten Quelle, Ziel, ein Clip mit +3,0103 dB, Quellen stumm; Solo erbt die neue Spur', () => {
+test('S7 new state (D5, D6): the track sits under the lowest source, one clip at 0 dB, the sources are muted; the new track inherits solo', () => {
   let p = lauf(projekt('cypher'), [{ befehl: 'spur_aendern', spur_id: 's1', solo: true }, { befehl: 'spur_aendern', spur_id: 's2', solo: true }], 'cypher');
   const z = mergePlan(p, A, 'cypher');       // Fund 5: die Spuren stammen von cypher, sonst wirft merge_andreas_spur
   const { projekt: q, spurId } = baueMergeProjekt(p, z, { sha256: 'd'.repeat(64), pfad: '/x/merge/merge-7.wav' }, 'cypher');
@@ -105,7 +104,7 @@ test('S7 neuer Stand (D5, D6): Spur unter der tiefsten Quelle, Ziel, ein Clip mi
   const c = n.clips[0];
   assert.deepEqual([c.start_beat, c.laenge_beats, c.offset_s, c.quelle.sha256, c.quelle.pfad_hinweis, c.warp ?? null], [4, 8, 0, 'd'.repeat(64),
     '/x/merge/merge-7.wav', null]);
-  assert.equal(c.gain_db, PAN_MITTE_DB); assert.ok(Math.abs(PAN_MITTE_DB - 3.0102999566398) < 1e-12);
+  assert.equal(c.gain_db, 0, 'a centred track strip is 0 dB, so the render comes back at its own level');
   assert.deepEqual([q.spuren[0].mute, q.spuren[1].mute, q.spuren[3].mute], [true, true, false], 'Quellen stumm, andere unberührt');
   assert.equal(q.spuren[0].solo, true, 'Solo-Flag der Quelle bleibt');
   assert.equal(p.spuren.length, 4, 'Eingabe unverändert');

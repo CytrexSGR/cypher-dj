@@ -90,25 +90,12 @@ def test_rec_felder_18():
     assert [f["name"] for f in aufnahme["felder"]][-2:] == ["luecken", "art"]
     assert _feld("/e/aufnahme", "spur")["bereich"] == [0, 128]   # strand 1 slice 6: 128 tracks
     assert _feld("/e/aufnahme", "art")["bereich"] == [0, 1]
-# T1 (1.15 closure): the English copy of the contract has other anchors in its prose (section 19 list item, policy code
-# paragraph, key names). pruefe_osc raised StopIteration on it before.
-ENGLISCH = HIER.parents[1] / "docs" / "veroeffentlichung" / "englisch" / "docs" / "architecture" / "INTERFACES.md"
-# The public export ships no translation sources: there the contract text itself is the English edition, and the tests above
-# already read it.
-NUR_ARBEITSREPO = pytest.mark.skipif(not ENGLISCH.exists(), reason="no docs/veroeffentlichung/englisch: the export ships the English edition as the contract text itself")
 
 
-@NUR_ARBEITSREPO
-def test_englische_kopie_ist_gruen():
-    assert ENGLISCH.exists()
-    assert pruefe_osc.pruefe(ENGLISCH, OSC, False) == []
-
-
-@NUR_ARBEITSREPO
-def test_englische_kopie_mit_fehlendem_eintrag_ist_rot(tmp_path):
-    # positive control: the English path must still find a real defect, not just pass everything
+def test_contract_text_with_missing_entry_is_red(tmp_path):
+    # positive control: the contract text (English, at its own path) must still show a real defect, not just pass everything
     falsch = tmp_path / "INTERFACES.md"
-    falsch.write_text("\n".join(z for z in ENGLISCH.read_text(encoding="utf-8").split("\n")
+    falsch.write_text("\n".join(z for z in vertragstext.VERTRAG.read_text(encoding="utf-8").split("\n")
                                 if "`/test/klick ,hssi`" not in z), encoding="utf-8")
     fehler = pruefe_osc.pruefe(falsch, OSC, False)
     assert "/test/klick steht in osc.json, fehlt im Text" in fehler
@@ -135,10 +122,14 @@ def test_container_quelle_ist_im_vertrag():
     k = _adr("/k/container/quelle")
     assert k["typen"] == ",hsii" and k["richtung"] == "an_kern" and k["abschnitt"] == "4.10"
     assert [f["name"] for f in k["felder"]] == ["id", "quelle", "container", "art"]
-    assert k["felder"][2]["bereich"] == [1, 4] and k["felder"][3]["bereich"] == [0, 2]
+    assert k["felder"][2]["bereich"] == [1, 9] and k["felder"][3]["bereich"] == [0, 3]
     e = _adr("/e/container/quelle")
     assert e["typen"] == ",ii" and e["richtung"] == "vom_kern" and e["abschnitt"] == "5.12"
-    assert [f["name"] for f in e["felder"]] == ["container", "art"]
+    assert [f["name"] for f in e["felder"]] == ["container", "art"] and e["felder"][1]["bereich"] == [0, 3]
+    i = _adr("/k/container/input")
+    assert i["typen"] == ",hsiiii" and i["richtung"] == "an_kern" and i["abschnitt"] == "4.10"
+    assert [f["name"] for f in i["felder"]] == ["id", "quelle", "container", "paar", "versatz", "verzoegerung"]
+    assert [f.get("bereich") for f in i["felder"][2:]] == [[1, 9], [0, 4], [0, 48000], [0, 4800]]
     s = _adr("/erz/strom")
     assert s["typen"] == ",hsis" and "kanal" not in [f["name"] for f in s["felder"]]
     adressen = {x["adresse"] for x in _json()["adressen"]}
@@ -150,7 +141,7 @@ def test_container_quelle_ist_im_vertrag():
 
 def test_werte_listen_der_container():
     w = _json()["werte"]
-    c = ["deck/1", "deck/2", "pad/1", "pad/2"]
+    c = ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1"]
     assert w["fx_kanal_12"]["liste"] == c + ["master"]
     assert w["fx_kanal_3"]["liste"] == c
     assert w["fx_kanal"]["liste"] == c + ["master"]
@@ -166,8 +157,6 @@ def test_rec_codes_nennen_container_eingaenge():
 
 def test_text_und_json_sind_gleich():
     assert pruefe_osc.pruefe(vertragstext.VERTRAG, OSC, True) == []
-    if ENGLISCH.exists():
-        assert pruefe_osc.pruefe(ENGLISCH, OSC, False) == []
 
 
 # ---- container core V3: cypherdj-arr/4 prose and the three loader reasons
@@ -176,7 +165,7 @@ DEUTSCH = HIER.parents[1] / "docs" / "architecture" / "INTERFACES.md"
 
 
 def _texte():
-    return [DEUTSCH] + ([ENGLISCH] if ENGLISCH.exists() else [])
+    return [DEUTSCH]
 
 
 def test_neue_gruende_stehen_im_vertrag():
@@ -224,4 +213,4 @@ def test_loop_rec_abgriff():
     assert [f["name"] for f in z["felder"]] == ["id", "quelle", "beats", "name", "abgriff"]
     assert z["felder"][4]["werte"] == "mitschnitt_abgriff"
     liste = json.loads(OSC.read_text(encoding="utf-8"))["werte"]["mitschnitt_abgriff"]["liste"]
-    assert liste == ["strom1", "strom_summe", "container/1", "container/2", "container/3", "container/4", "master"]
+    assert liste == ["strom1", "strom_summe", *[f"container/{n}" for n in range(1, 10)], *[f"container/{n}/vor_fader" for n in range(1, 10)], "master"]   # nine places

@@ -34,8 +34,10 @@
 #include "check.h"
 #include "toolchain_text.h"
 
-static const uint64_t DIGEST_SET = 0x61a21e34d6d9da9bull;   // equals DIGEST_PRODUKTION since card t_dfe62705: the neutral erz/4 strip bypasses the isolator (was 0x32e8afd05d51fb35 through the all-pass)
-static const uint64_t DIGEST_PRODUKTION = 0x61a21e34d6d9da9bull;
+// Digests and sums re-recorded 2026-12-22 (ADR 053, balance pan law on tracks): old against new build with track 2 at centre pan, every sample of both taps is
+// sqrt(2) times the old one (to 3e-7 of the peak); at the pan 0.3 of this scene track 2 moves by balance(0.3) over the old equal power gain (L 1.340, R 1.173).
+static const uint64_t DIGEST_SET = 0xf797e3752b00fe02ull;   // equals DIGEST_PRODUKTION since card t_dfe62705: the neutral erz/4 strip bypasses the isolator
+static const uint64_t DIGEST_PRODUKTION = 0xf797e3752b00fe02ull;
 // the toolchain the two digests and the sums below were recorded on (rustc 1.93.1 at the time). The rustc part is left out of the compare:
 // no Rust DSP runs in this render (review 2026-12-01, checked under gdb: none of the cypher_*_block functions of the Rust library is
 // called), while the CI image installs an unpinned stable rustc.
@@ -44,8 +46,8 @@ static const char* ORAKEL_KETTE = "gcc 13.3.0 | opt=on | fma=none | std=gnu | x8
 struct Summen {
   double summe[2], betrag[2];
 };
-static const Summen SUMMEN_SET = {{0x1.5664e9ba89d18p+3, 0x1.151001caee8bcp+4}, {0x1.5cd10c276e2e5p+14, 0x1.6f50cd31be612p+14}};   // equal to the production sums, see DIGEST_SET
-static const Summen SUMMEN_PRODUKTION = {{0x1.5664e9ba89d18p+3, 0x1.151001caee8bcp+4}, {0x1.5cd10c276e2e5p+14, 0x1.6f50cd31be612p+14}};
+static const Summen SUMMEN_SET = {{0x1.cab612f3a2048p+3, 0x1.44f259df106e4p+4}, {0x1.ebc569da1bd97p+14, 0x1.f9fc8c0a8b691p+14}};   // equal to the production sums, see DIGEST_SET
+static const Summen SUMMEN_PRODUKTION = {{0x1.cab612f3a2048p+3, 0x1.44f259df106e4p+4}, {0x1.ebc569da1bd97p+14, 0x1.f9fc8c0a8b691p+14}};
 
 namespace {
 

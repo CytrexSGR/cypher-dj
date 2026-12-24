@@ -138,7 +138,7 @@ test('listening resets the old knob and sets the new one in one call, A only res
   assert.deepEqual(await h('C'), ['C', [['s1', { k1: 0.4, k2: 0.15 }, 'cypher']]], 'k1 goes back to the project value, not the basis of another place');
   assert.deepEqual(await h('A'), ['A', [['s1', { k2: 0.5 }, 'cypher']]]);
   assert.deepEqual(await h('A'), ['A', []], 'A on A has nothing to write');
-  await assert.rejects(r.hoere({ platz: 'E' }), (e) => e.grund === 'argument_ungueltig');
+  await assert.rejects(r.hoere({ platz: 'I' }), (e) => e.grund === 'argument_ungueltig');
   await assert.rejects(r.hoere({ platz: 'B', runde: 7 }), (e) => e.grund === 'runde_veraltet');
 });
 

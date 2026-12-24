@@ -91,7 +91,7 @@ int main() {
   const double kz_z2 = pegel_db(kz_l, w, ZEHN_MS) - pegel_db(kz_k, w, ZEHN_MS);
   const double kz_nk = pegel_db(kz_c, w, ZEHN_MS) - pegel_db(kz_k, w, ZEHN_MS);
   const double kz_vor = pegel_db(kz_k, w - ZEHN_MS, ZEHN_MS), kz_nach = pegel_db(kz_k, w, ZEHN_MS);
-  const double voll = 20.0 * std::log10(0.3 * 0.70710677 / std::sqrt(2.0));   // sine 0.3 at centre pan (-3 dB), RMS
+  const double voll = 20.0 * std::log10(0.3 / std::sqrt(2.0));   // sine 0.3 at centre pan (0 dB), RMS
 
   std::printf("Z2 at the arrangement output: lane minus control %.3f dB\n", arr_z2);
   std::printf("Z2 behind a neutral Kanalzug: lane minus control %.3f dB (before the isolator bypass: -0.200 through the all-pass)\n", kz_z2);

@@ -9,9 +9,10 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
+import { voll } from './helpers/places.mjs';
 import { BASS_PROFILE } from '../project/machine_bass_punkte.ts';
 import { RAWLINE_GRAPH } from '../project/model_types.ts';
-import { neuesProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { MZ_PASS_BEATS_MAX, passSchritte as tsPass, reihenfolge as tsReihe } from '../project/machine_direction.ts';
 
@@ -66,7 +67,7 @@ before(async () => {
     html: fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'),
     antworten: {
       'GET /bestand': { j: [] }, 'GET /loops': { j: [] },
-      'GET /lage': () => ({ j: { plaetze: [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'leer' }],
+      'GET /lage': () => ({ j: { plaetze: voll([{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'leer' }]),
         container: [{ art: 'modul' }, { art: 'player' }, { art: 'leer' }, { art: 'modul' }] } }),
       'GET /maschine/stand': () => ({ j: { 2: { gruppe_id: 'g1', typ: 'rawline', raster: 'takt', swing: 0, perform: false, laenge_steps: 16, fill: 0,
         lauf: { muster: null, ab_beat: 0, wartend: null, durchlauf: 0 }, spuren: [{ spur_id: 's1', name: 'M2.1', zellen: [] }] } } }),
@@ -890,7 +891,7 @@ test('the strip of the track and the master are there; the housing closes clean'
 
 // ---------- the server takes what the page writes ----------
 test('the cells the page writes pass the server check: steps with loop, accent and slide at every step rate, shortened, with a pass of every direction', () => {
-  const live = neuesProjekt('live'); live.live = true; live.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  const live = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
   const p = fuehreListeAus(live, [{ befehl: 'maschine_neu', platz: 1, typ: 'rawline' }]).projekt;
   const spurId = p.spuren.find((x) => x.mzellen).id;
   const setze = (z) => fuehreListeAus(p, [{ befehl: 'maschine_zelle_setzen', spur_id: spurId, slot: 1, zelle: z }]).projekt;

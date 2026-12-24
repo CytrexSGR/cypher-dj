@@ -14,7 +14,7 @@ import { GRUND_TEXT } from '../http/reasons.ts';
 import { SitzungAuto } from '../areas/proj/session_auto.ts';
 import { KERN_AUTO_ZIELE, istKernAutoZiel } from '../areas/proj/core_path.ts';
 import { AUFNAHME_ZIELE } from '../areas/proj/recording_auto.ts';
-import { tmpOrdner, kopie } from './support/project.mjs';
+import { tmpOrdner, kopie, livePlayer } from './support/project.mjs';
 import { lauf, ohneSendLane, OPT } from './support/send_lanes_setup.mjs';
 
 const lehntAb = (p, b, grund, text) => assert.throws(() => lauf(p, b), (e) => {
@@ -185,7 +185,7 @@ test('the point count of send lanes counts with the other lanes; a send lane sit
 });
 
 test('live project: a send lane of a placed track plays; a parked module, its track, its return and its lane are all absent and nothing throws', () => {
-  const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+  const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
   const bk = { art: 'intern', name: 'bk', graph: 'drums-909', parameter: {} };
   let p = lauf(live(), { befehl: 'seq_anlegen', platz: 1 });
   const g = p.gruppen.at(-1);

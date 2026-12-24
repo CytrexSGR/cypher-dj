@@ -8,6 +8,7 @@ import { SR, llround } from './clock.mjs';
 import { meldeRegler } from './controls.mjs';
 import { offen, sicht } from './level.mjs';
 import { containerVonPlayer } from './contract.mjs';
+import { isPlayer, pultPlayerNumbers } from '../pult.ts';
 
 const LAEUFT = new Set([2, 3, 4, 5]);
 export const laeuft = (d) => LAEUFT.has(d.status);
@@ -137,7 +138,7 @@ export function stoppeDeck(K, d, b, quelle) {
 
 const deckArt = {
   pruefeEin(K, t) {
-    if (!(t.deck >= 1 && t.deck <= 4)) return 'unbekanntes_deck';
+    if (!isPlayer(t.deck)) return 'unbekanntes_deck';
     const erlaubt = t.aktion === 'start' || t.aktion === 'stopp' || t.aktion === 'basis_tausch' ? [0, 1] : [0, 1, 2];
     if (!erlaubt.includes(t.politik)) return 'ausserhalb_bereich';
     if (t.politik === 2 && !RASTER.has(t.raster)) return 'ausserhalb_bereich';
@@ -241,11 +242,11 @@ function deckTeil(aktion, extra) {
 export default {
   name: 'decks',
   init(K) {
-    K.decks = [null, 1, 2, 3, 4].map((n) => (n ? neuesDeck(n) : null));
+    K.decks = [null, ...pultPlayerNumbers].map((n) => (n ? neuesDeck(n) : null));
   },
   befehle: {
     '/k/deck/laden': (K, a, b) => {
-      if (!(a.deck >= 1 && a.deck <= 4)) return K.q(b, 6, 'unbekanntes_deck');
+      if (!isPlayer(a.deck)) return K.q(b, 6, 'unbekanntes_deck');
       if (a.mit_stems !== 0 && a.mit_stems !== 1) return K.q(b, 6, 'ausserhalb_bereich');
       const r = lesefassung(K, a.material_id, a.basis_bpm, a.fassung, a.mit_stems);
       if (r.grund) return K.q(b, 6, r.grund);
@@ -270,7 +271,7 @@ export default {
       });
     },
     '/k/deck/entladen': (K, a, b) => {
-      if (!(a.deck >= 1 && a.deck <= 4)) return K.q(b, 6, 'unbekanntes_deck');
+      if (!isPlayer(a.deck)) return K.q(b, 6, 'unbekanntes_deck');
       K.sofort(b, (s) => {
         if (K.decks[a.deck]?.status >= 2 && offen(K, sicht(K, s), containerVonPlayer(a.deck))) return 'deck_hoerbar';  // §4.4: nur laufend und offen (2026-09-27)
         const halter = K.decks[a.deck].halterBis;
@@ -289,7 +290,7 @@ export default {
       K.einsortieren(K.teilNeu(b, { ...a, politik: 1 }, 'deck', { deck: a.deck, aktion: 'basis_tausch', basis_bpm: a.basis_bpm, fassung: a.fassung }));
     },
     '/k/deck/hotcue_setzen': (K, a, b) => {
-      if (!(a.deck >= 1 && a.deck <= 4)) return K.q(b, 6, 'unbekanntes_deck');
+      if (!isPlayer(a.deck)) return K.q(b, 6, 'unbekanntes_deck');
       if (!(a.nr >= 1 && a.nr <= 8)) return K.q(b, 6, 'ausserhalb_bereich');
       K.sofort(b, (s) => {
         const d = K.decks[a.deck];
@@ -303,7 +304,7 @@ export default {
     // Plan Grid: Raster-Versatz der geladenen Fassung (Frames). Die Attrappe rechnet in Quell-Beats; der Quell-Beat unter
     // dem Kopf bleibt (D1), darum ändert sich an anker nichts. /e/raster trägt die Änderung in ms.
     '/k/deck/raster': (K, a, b) => {
-      if (!(a.deck >= 1 && a.deck <= 4)) return K.q(b, 6, 'unbekanntes_deck');
+      if (!isPlayer(a.deck)) return K.q(b, 6, 'unbekanntes_deck');
       if (!(Number.isInteger(a.versatz_frames) && Math.abs(a.versatz_frames) <= 192000)) return K.q(b, 6, 'ausserhalb_bereich');
       K.sofort(b, (s) => {
         const d = K.decks[a.deck];
@@ -319,7 +320,7 @@ export default {
     // wie der Kern. Stehend folgt die Position der Hand (Griff + Strecke), laufend bleibt der Anker und erst das Los versetzt ihn um die
     // Strecke; ein Deck mit Loop oder ohne Material ignoriert den Zug.
     '/k/deck/scrub': (K, a, b) => {
-      if (!(a.deck >= 1 && a.deck <= 4)) return K.q(b, 6, 'unbekanntes_deck');
+      if (!isPlayer(a.deck)) return K.q(b, 6, 'unbekanntes_deck');
       if (!(a.phase >= 0 && a.phase <= 2) || !Number.isFinite(a.delta_beats)) return K.q(b, 6, 'ausserhalb_bereich');
       K.sofortQ.push(() => {
         const d = K.decks[a.deck];
@@ -334,7 +335,7 @@ export default {
       });
     },
     '/k/deck/slip': (K, a, b) => {
-      if (!(a.deck >= 1 && a.deck <= 4)) return K.q(b, 6, 'unbekanntes_deck');
+      if (!isPlayer(a.deck)) return K.q(b, 6, 'unbekanntes_deck');
       K.sofort(b, () => {
         const d = K.decks[a.deck];
         d.slip = a.an === 1;

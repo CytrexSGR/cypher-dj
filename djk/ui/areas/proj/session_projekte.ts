@@ -7,6 +7,7 @@ import { MIGRATION_LABEL, maschinenMigration } from '../../project/machine_migra
 import { kanalOffen } from '../../hand_operation.ts';
 import { pultContainerPfad } from '../../../contract/pult.ts';
 import { type Antwort, LIVE_SLUG, ProjFehler, liveSlotAntwort } from './session_helpers.ts';
+import { presetSoundNotice } from './preset_sound.ts';
 import type { ProjSitzung } from './session.ts';
 
 // Workbench shelf (A 2026-11-16): SAVE AS copies a module under a new name (the open one too: its project.json holds every change already), DELETE
@@ -84,6 +85,7 @@ export function schliessen(this: ProjSitzung, quelle: Quelle, bestaetigt = false
     await this.oeffnetGerade(() => this.schliesseOffen(quelle).then(() => ({ code: 200, j: {} })));
     for (const h of this.offenHaken) try { h(null); } catch (e) { this.ctx.log({ typ: 'proj_offen_haken_fehler', fehler: (e as Error).message }); }
     this.ctx.log({ typ: 'proj_geschlossen', slug, quelle });
+    this.ctx.verteile({ a: 'proj', f: { slug: null, label: 'Close', quelle } });   // every open page drops the closed project, its files and versions
     return { code: 200, j: { slug } };
   });
 }
@@ -233,7 +235,7 @@ export function liveOeffnenOhneTempo(this: ProjSitzung, quelle: Quelle, bestaeti
     if (this.offen?.projekt.live) return { code: 200, j: { slug: this.offen.slug, slots: liveSlotAntwort(this.offen.projekt) } };
     if (nurWennLeer && this.offen) {
       throw new ProjFehler(409, 'projekt_offen',
-        { text: 'A project is open. Open the live container first (LIVE); the loop deck never closes a project by itself.' });
+        { text: 'A project is open. Open the live container first (LIVE); the loop player never closes a project by itself.' });
     }
     this.sperreOeffnen(); this.sperreLiveLaeuft(quelle, bestaetigt); this.sperreFremderTransport(quelle);
     return this.oeffnetGerade(async () => {
@@ -251,7 +253,8 @@ export function liveOeffnenOhneTempo(this: ProjSitzung, quelle: Quelle, bestaeti
       }
       const r = await this.oeffneIntern(LIVE_SLUG, quelle);
       if (r.code !== 200) return r;
-      return { code: 200, j: { slug: LIVE_SLUG, slots: liveSlotAntwort(this.brauchOffen().projekt) } };
+      const { sound_notice } = r.j as { sound_notice?: string };
+      return { code: 200, j: { slug: LIVE_SLUG, slots: liveSlotAntwort(this.brauchOffen().projekt), ...(sound_notice ? { sound_notice } : {}) } };
     });
   });
 }
@@ -325,7 +328,10 @@ export async function oeffneIntern(this: ProjSitzung, slug: string, quelle: Quel
     .then(async (f) => ((await liveMaschinenMigration.call(this)) ? { ...f, maschinen: true } : f)) : null;
   this.meldeStand(this.offen);               // 1.8 S3 (D13): the core follows the opened project (tracks of the one before are disarmed)
   this.meldeEinsammeln(this.offen);
-  this.hosts.abgleich(projekt);              // plan 1.11 task 7: the hosts start in the background; open never waits for one
+  // before any host loads a patch: a preset sound whose library file is gone is laid back; what cannot be is said to the person
+  const soundNotice = presetSoundNotice(projekt, this.presetSound);
+  const sound = soundNotice ? { sound_notice: soundNotice } : {};
+  this.hosts.abgleich(projekt);             // plan 1.11 task 7: the hosts start in the background; open never waits for one
   this.instrumente.abgleich(projekt);        // plan 1.11 task 17: the same for the plugin instrument hosts
   this.wacheStart();
   void this.surge.gleiche(projekt, true);                       // 1.9 U5: the Surge map of the opened project goes to the hosts (all entries)
@@ -337,6 +343,7 @@ export async function oeffneIntern(this: ProjSitzung, slug: string, quelle: Quel
   const autoFrei = Promise.all([this.autoFreiMitLog(), this.armFreiMitLog()]);
   // Spec 6.21: die Wiedergabe-Nummer entscheidet, wer beim Mixer gewinnt (gleiche Nummer: Wiederanlauf, die Spur-Regler des Kerns gewinnen)
   const abMarke = this.masterAbMarke.lies();   // a master A/B the page server died in
+  await this.waitForReplay();   // before the position of the core is read and before any row is written: a row still on its way is not unknown
   const wieder = await this.istWiederanlauf(projekt);
   const abPfade = wieder && abMarke?.slug === slug ? new Set(abMarke.pfade) : null;
   if (abMarke && !abPfade) this.masterAbMarke.loesche();   // not the playback the core still plays: this open sends every row anyway
@@ -364,9 +371,9 @@ export async function oeffneIntern(this: ProjSitzung, slug: string, quelle: Quel
   }
   const offenes = this.offen;
   this.ctx.log({ typ: 'proj_offen', slug, nachgezogen: o.nachgezogen, quelle, wiederanlauf: wieder });
-  this.ctx.verteile({ a: 'proj', f: { slug, rev: offenes.projekt.rev, label: 'Open', quelle } });
+  this.ctx.verteile({ a: 'proj', f: { slug, rev: offenes.projekt.rev, label: 'Open', quelle, ...sound } });
   for (const h of this.offenHaken) try { h(slug); } catch (e) { this.ctx.log({ typ: 'proj_offen_haken_fehler', fehler: (e as Error).message }); }
-  return { code: 200, j: { slug, projekt: offenes.projekt, kern } };
+  return { code: 200, j: { slug, projekt: offenes.projekt, kern, ...sound } };
 }
 
 export async function schliesseOffen(this: ProjSitzung, quelle: Quelle): Promise<void> {

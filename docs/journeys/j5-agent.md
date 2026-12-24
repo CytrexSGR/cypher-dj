@@ -39,14 +39,14 @@ manual for the model. Choose a model with `hermes -p music setup`, then
 `--seite` is the address of the studio page. A second studio instance on another port gets its own entry with its own
 `--seite`. If the studio is not running, every tool answers that the page cannot be reached: start the studio, not the agent.
 
-The server lists 135 tools at this release (37 of them `proj_*`), and the tour below checks that it lists as many as the code has. The full list with
+The server lists 158 tools at this release (38 of them `proj_*`), and the tour below checks that it lists as many as the code has. The full list with
 every argument is `djk/hand/AUFRUF.md`.
 
 ## 2. What the agent can do
 
 Every call the agent makes carries the source `cypher`. Within that:
 
-- Read the state: at the start of a session `ueberblick` once (what there is to play with: the streams, the four places, the effects
+- Read the state: at the start of a session `ueberblick` once (what there is to play with: the streams, the places, the effects
   and the stock of sounds), then `lage` again and again (clock, tempo, decks, mixer values, Stop Cypher flag), `pegel` (levels),
   `studio`, `proj_lage`.
 - Play: load tracks into the decks, start and stop them, set loops and hot cues, move mixer controls, also as a ramp over
@@ -64,10 +64,10 @@ These limits are in the studio, not in the agent's good manners. A refused call 
 nothing changes.
 
 - It cannot press Stop Cypher. Only you can.
-- It cannot open a closed channel on its own: opening a deck fader needs a valid hearing check. You open the fader, then the
-  agent can move it.
 - It may move the master level, the bus faders and the effect routing, but it cannot jump the master, a bus fader or a
-  loops or stems container up by more than 6 dB: a raise that large has to be a ramp of at least one bar.
+  loop player, stem or machine channel up by more than 6 dB: a raise that large has to be a ramp of at least one bar.
+- A track deck, the Strudel channels and a SEQ deck it may open at once. Its skills tell it to listen first and to open with a
+  ramp; the studio does not force either there.
 - It cannot touch the headphone level, the AUTO switch, MIDI learn, pairing or the plugin scan. Those stay yours.
 - It cannot stop a transport you started; it stops only its own.
 - It cannot touch a stream while AUTO is off for it: AUTO off means you hold that stream.
@@ -112,8 +112,8 @@ at different bars, the agent starts an **automation track**: a list of moves lai
 - `spuren` lists the running tracks with their owner, targets and start and end beat.
 - `spur_stopp` stops a track by its name. The control stays at the value it had at that moment.
 
-The same limits as everywhere apply: the agent cannot open a closed channel with a track, cannot touch a stream whose AUTO is
-off, and is refused while Stop Cypher is pressed. Grabbing a control with your hand ends the move on it. Mixer values of
+The same limits as everywhere apply: a track that raises the master, a bus fader or a loop player, stem or machine channel by more
+than 6 dB in one jump is refused, the agent cannot touch a stream whose AUTO is off, and it is refused while Stop Cypher is pressed. Grabbing a control with your hand ends the move on it. Mixer values of
 project tracks are not moved by a track at all: they change only through the project. A stop for a track that does not run
 is answered with `keine_spur`.
 

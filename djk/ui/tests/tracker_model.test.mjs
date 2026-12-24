@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { neuesProjekt, pruefeFehler, pruefeProjekt } from '../project/model.ts';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { trackerPruefung, istTracker, LPB_WERTE, TICKS_MIN, TICKS_MAX, ABSCHNITTE_MAX, ABSCHNITT_BEATS_MAX, ABSCHNITT_ID, ABSCHNITT_NAME_MAX } from '../project/tracker.ts';
-import { kopie } from './support/project.mjs';
+import { kopie, livePlayer } from './support/project.mjs';
 
 const lauf = (p, ...b) => fuehreListeAus(kopie(p), b).projekt;
 const grund = (p, b) => { try { fuehreListeAus(kopie(p), [b]); return null; } catch (e) { assert.ok(e instanceof BefehlFehler, String(e)); return e.grund; } };
@@ -54,13 +54,11 @@ test('marker: every invalid case names the reason tracker', () => {
   assert.equal(trackerPruefung({ schema: 1, abschnitte: lang.slice(0, 256) }), null);
 });
 
-test('marker with live or werkbank is refused; /1 refuses the field', () => {
-  const a = neuesProjekt('x'); a.tracker = { schema: 1 }; a.live = true; a.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
+test('marker with live or werkbank is refused', () => {
+  const a = livePlayer(); a.tracker = { schema: 1 };
   assert.match(pruefeFehler(a), /tracker/);
   const b = neuesProjekt('x'); b.tracker = { schema: 1 }; b.werkbank = { schema: 1 };
   assert.match(pruefeFehler(b), /tracker/);
-  const c = JSON.parse(JSON.stringify(neuesProjekt('x'))); c.format = 'cypherdj-projekt/1'; delete c.gruppen; delete c.master; c.tracker = { schema: 1 };
-  assert.notEqual(pruefeFehler(c), null);
 });
 
 test('tracker_setzen: creates the marker, sets and removes fields', () => {

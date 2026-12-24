@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Control table of the signalbox against contract/pult.json (container core K9).
 
-The paths printed by stellwerk_regler_liste, filtered to the families deck, pad, bus and strom, plus the four
+The paths printed by stellwerk_regler_liste, filtered to the path families that the list names (the place strips, bus, strom), plus the four
 deck/<n>/transport rows (the tool leaves them out), must equal `generate_pult.py --liste` line for line (C-locale sort).
 A self test first: a table with one line removed and one line added must be found different.
 Usage: controls_against_pult.py <stellwerk_regler_liste> <generate_pult.py>
@@ -24,10 +24,11 @@ def main() -> int:
         print(__doc__)
         return 2
     roh = subprocess.run([sys.argv[1]], check=True, capture_output=True, text=True).stdout.splitlines()
-    tabelle = sorted((z.split("\t")[0] for z in roh if re.match(r"(deck|pad|bus|strom)/", z)), key=lambda s: s.encode())
+    pult = subprocess.run([sys.executable, sys.argv[2], "--liste"], check=True, capture_output=True, text=True).stdout.split()
+    familien = "|".join(sorted({p.split("/")[0] for p in pult}))
+    tabelle = [z.split("\t")[0] for z in roh if re.match(rf"({familien})/", z)]
     tabelle += [f"deck/{n}/transport" for n in range(1, 5)]
     tabelle.sort(key=lambda s: s.encode())
-    pult = subprocess.run([sys.executable, sys.argv[2], "--liste"], check=True, capture_output=True, text=True).stdout.split()
     pult.sort(key=lambda s: s.encode())
     if not tabelle or not pult:
         print("empty list")

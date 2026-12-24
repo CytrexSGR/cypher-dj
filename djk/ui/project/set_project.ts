@@ -1,14 +1,18 @@
 // Set to project (slice 1): the pure converter. The journal of a REC MIX recording (areas/mitschnitt/set_buch.ts) and the live container of the set go
 // in, a production project comes out: one track per instrument period of a stream, clips from the pattern landings, lanes from the rides, markers
 // from the sections. No files, no session, no core: the caller reads the files, evaluates the pattern texts (loopVon, strudelNoten) and writes.
+// The loop player of the set is converted by set_project_player.ts; its audio comes from the caller (`audio`).
 //
 // Time: the kern beat is the master clock. A pattern landed at kern bar K plays cycle K - versatz (the planer queries the pattern at the absolute beat
 // and applies the stream's versatz as `.late(versatz)`, djk/generator/src/window.mjs and planner.mjs), so a clip that starts at project bar t sits at
 // the phase ((B0 / taktBeats + t - 1) - versatz) mod L of its loop.
-import type { Gruppe, Projekt, Return, Spur } from './model.ts';
+import { MAX_BEAT, type Gruppe, type Projekt, type Return, type Spur } from './model.ts';
+import { TOLERANZ_FADER_DB, toleranzVon } from './simplify.ts';
 import { baueEntwurf, type StrudelNoten } from './jam_draft.ts';
 import { legeFahrtenAn } from './jam_ride_lanes.ts';
 import type { JamStand } from './jam_state.ts';
+import { pultContainerPfad } from '../../contract/pult.ts';
+import { spielerKopf, spielerRegler, spielerSzenen, spielerTeil, type SetAudio } from './set_project_player.ts';
 import type { EntwurfQuelle, EntwurfStand, Fahrt } from '../areas/proj/jam_read.ts';
 
 export const SET_ABSCHNITT_MIN_TAKTE = 4;
@@ -17,7 +21,7 @@ const AUS_DB = -200;
 const EPS = 1e-6;
 
 export type Zeile = Record<string, any>;
-export interface Journal { kopf: Zeile; zeilen: Zeile[]; ende: Zeile | null; kaputt: number }
+export interface Journal { kopf: Zeile; zeilen: Zeile[]; ende: Zeile | null; kaputt: number; thinned?: number; gerastert?: number }
 export interface EndeDatei { s0: number; rate: number; frames: number }
 export class SetFehler extends Error {
   grund: string;
@@ -27,24 +31,100 @@ export class SetFehler extends Error {
 const zahl = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const runde6 = (x: number): number => Math.round(x * 1e6) / 1e6;
 
-/** Reads the text of a `.set.jsonl`: a broken line is skipped and counted. The head is the first `kopf` line, the end the last `ende` line. */
+/** The reader keeps at most this many control moves in memory (a journal of a whole night holds millions); every other line is always kept. It is the
+ *  number a journal could hold at most before the night-long cap, so the conversion of a long set costs no more than that did. */
+export const REGLER_IM_SPEICHER = 200_000;
+
+// A very long journal is thinned by value: a move stays when it differs from the kept value in force by the tolerance of its control or more (the one
+// of the lane thinning, simplify.ts), or stands at a pause (a resting value, the start of the next move), so a short kill and a hold survive. `mal`
+// scales tolerance and pause length. A switch keeps every change, the last move of each control stays, the moves of an envelope are read by nobody.
+const RUHE_BEATS = 0.5;
+const MAL_MAX = 512;   // about 150 dB on a fader: a kill is still a change
+const istZug = (z: Zeile): boolean => z.art === 'regler' && typeof z.pfad === 'string' && zahl(z.beat) && zahl(z.wert);
+const toleranz = (pfad: string): number => {
+  if (/\/(mute|solo)$|\/kill\//.test(pfad)) return 1e-9;
+  return toleranzVon(pfad.endsWith('/pan') ? 'pan' : /\/bk\/\d+$/.test(pfad) ? 'geraet.' : 'fader');
+};
+
+function duenne(zeilen: Zeile[], mal: number, pause: WeakMap<Zeile, number>): Zeile[] {
+  const letzte = new Map<string, Zeile>(), gilt = new Map<string, number>();
+  for (const z of zeilen) if (istZug(z) && z.halter !== 'huelle') letzte.set(z.pfad, z);
+  return zeilen.filter((z) => {
+    if (!istZug(z)) return true;
+    if (z.halter === 'huelle') return false;
+    const w = gilt.get(z.pfad);
+    if (w !== undefined && letzte.get(z.pfad) !== z && (pause.get(z) ?? 0) <= RUHE_BEATS * mal && Math.abs(z.wert - w) < toleranz(z.pfad) * mal) return false;
+    gilt.set(z.pfad, z.wert);
+    return true;
+  });
+}
+
+// The fallback for a journal the value thinning cannot shrink enough (thousands of separate moves per control): the last move of each control in every
+// step of `schritt` beats
+function raster(zeilen: Zeile[], schritt: number): Zeile[] {
+  const danach = new Map<string, number>(), aus: Zeile[] = [];
+  for (let i = zeilen.length - 1; i >= 0; i--) {
+    const z = zeilen[i];
+    if (z.art === 'regler' && typeof z.pfad === 'string' && zahl(z.beat)) {
+      if (z.halter === 'huelle') continue;
+      const b = Math.floor(z.beat / schritt);
+      if (danach.get(z.pfad) === b) continue;
+      danach.set(z.pfad, b);
+    }
+    aus.push(z);
+  }
+  return aus.reverse();
+}
+
+/** Reads a `.set.jsonl` line by line: a broken line is skipped and counted. The head is the first `kopf` line, the end the last `ende` line. Past
+ *  `reglerMax` control moves they are thinned, so the memory stays bounded however long the set was: by value (`thinned`: a level differs from the one
+ *  ridden by less than `thinned` times the lane tolerance), and only if that is not enough by time (`gerastert`, in beats). */
+export function journalLeser(reglerMax = REGLER_IM_SPEICHER): { zeile(roh: string): void; fertig(): Journal } {
+  let kopf: Zeile | null = null, ende: Zeile | null = null, kaputt = 0, regler = 0, mal = 1, schritt = 0, duenn = false;
+  let zeilen: Zeile[] = [];
+  const pause = new WeakMap<Zeile, number>(), zuvor = new Map<string, Zeile>();   // per move: the longest silence of its control before or after it
+  const merkePause = (z: Zeile): void => {
+    const vor = zuvor.get(z.pfad);
+    zuvor.set(z.pfad, z);
+    if (!vor || !(z.beat - vor.beat > RUHE_BEATS)) return;
+    pause.set(vor, Math.max(pause.get(vor) ?? 0, z.beat - vor.beat));
+    pause.set(z, z.beat - vor.beat);
+  };
+  const zaehle = (): number => zeilen.reduce((n, x) => n + (x.art === 'regler' ? 1 : 0), 0);
+  return {
+    zeile(roh: string): void {
+      if (roh.trim() === '') return;
+      let z: Zeile;
+      try { z = JSON.parse(roh); } catch { kaputt++; return; }
+      if (typeof z !== 'object' || z === null || typeof z.art !== 'string') { kaputt++; return; }
+      if (z.art === 'kopf') { if (kopf === null) kopf = z; return; }
+      if (z.art === 'ende') { ende = z; return; }
+      zeilen.push(z);
+      if (istZug(z) && z.halter !== 'huelle') merkePause(z);
+      if (z.art !== 'regler' || ++regler <= reglerMax) return;
+      // thin with the tolerance reached so far; it only gets coarser when that does not free half of the room
+      duenn = true;
+      zeilen = duenne(zeilen, mal, pause);
+      for (regler = zaehle(); regler > reglerMax / 2 && schritt < 1024; regler = zaehle()) {
+        if (mal < MAL_MAX) zeilen = duenne(zeilen, mal *= 2, pause);
+        else zeilen = raster(zeilen, schritt = schritt ? schritt * 2 : 1 / 16);
+      }
+    },
+    fertig(): Journal {
+      if (kopf === null) throw new SetFehler('journal_kaputt', 'the journal has no head line');
+      if (!kopf.uhr || !zahl(kopf.uhr.beat) || !zahl(kopf.uhr.bpm) || kopf.uhr.bpm <= 0 || !zahl(kopf.uhr.sample)) {
+        throw new SetFehler('journal_kaputt', 'the head line has no usable clock');
+      }
+      // a move thinned again with a doubled tolerance adds up: less than 2 * mal times the tolerance in all
+      return { kopf, zeilen, ende, kaputt, ...(duenn ? { thinned: 2 * mal - 1 } : {}), ...(schritt ? { gerastert: schritt } : {}) };
+    },
+  };
+}
+
 export function leseJournal(text: string): Journal {
-  let kopf: Zeile | null = null, ende: Zeile | null = null, kaputt = 0;
-  const zeilen: Zeile[] = [];
-  for (const roh of text.split('\n')) {
-    if (roh.trim() === '') continue;
-    let z: Zeile;
-    try { z = JSON.parse(roh); } catch { kaputt++; continue; }
-    if (typeof z !== 'object' || z === null || typeof z.art !== 'string') { kaputt++; continue; }
-    if (z.art === 'kopf') { if (kopf === null) kopf = z; continue; }
-    if (z.art === 'ende') { ende = z; continue; }
-    zeilen.push(z);
-  }
-  if (kopf === null) throw new SetFehler('journal_kaputt', 'the journal has no head line');
-  if (!kopf.uhr || !zahl(kopf.uhr.beat) || !zahl(kopf.uhr.bpm) || kopf.uhr.bpm <= 0 || !zahl(kopf.uhr.sample)) {
-    throw new SetFehler('journal_kaputt', 'the head line has no usable clock');
-  }
-  return { kopf, zeilen, ende, kaputt };
+  const leser = journalLeser();
+  for (const roh of text.split('\n')) leser.zeile(roh);
+  return leser.fertig();
 }
 
 export interface Zeitachse { B0: number; versatz_s: number; takte: number; bpm: number; endBeat: number; hinweise: string[] }
@@ -156,7 +236,7 @@ export function ordneZeilen(zeilen: Zeile[], taktBeats: number): { zeilen: Zeile
   let hoechster = -Infinity, verworfen = 0;
   const aus: Zeile[] = [];
   for (const z of zeilen) {
-    if (zahl(z.beat)) {
+    if (zahl(z.beat) && z.art !== 'zelle') {   // a `zelle` line carries the landing beat of a launch, which may lie far back
       if (z.beat < hoechster - taktBeats) { verworfen++; continue; }
       hoechster = Math.max(hoechster, z.beat);
     }
@@ -182,6 +262,8 @@ export interface SetDeps {
   maschinen?(gebaut: Projekt,
     z: { B0: number; endBeat: number; takte: number; taktBeats: number }): { projekt: Projekt; hinweise: string[]; spuren: SpurAntwort[] };
   meldung?(spurId: string, gruende: Record<string, string>): void;
+  /** The audio of a cell of the loop player, copied into the new project. */
+  audio?: SetAudio;
 }
 export interface SpurAntwort { spur_id: string; name: string; quelle: string; clips: number }
 export interface Abschnitt { name: string; von_takt: number; bis_takt: number }
@@ -205,6 +287,12 @@ export function setZuProjekt(e: Eingabe, deps: SetDeps): SetErgebnis {
   const hinweise: string[] = [];
   const j = e.journal;
   if (j.kaputt > 0) hinweise.push(`${j.kaputt} broken journal line(s) were skipped`);
+  if (j.thinned) {
+    const db = Math.round(j.thinned * TOLERANZ_FADER_DB * 10) / 10;
+    hinweise.push(`the journal is very long: its control rides were thinned, a level may differ by up to ${db} dB from what was ridden `
+      + '(pan and knobs in proportion)'
+      + (j.gerastert ? `; only one move per control every ${j.gerastert} beat(s) was kept, so short rides can be missing` : ''));
+  }
   const geordnet = ordneZeilen(j.zeilen, taktBeats);
   if (geordnet.verworfen > 0) hinweise.push(`${geordnet.verworfen} event(s) with a beat far before their predecessor (a kern restart) were dropped`);
   const jn: Journal = { ...j, zeilen: geordnet.zeilen };
@@ -212,8 +300,15 @@ export function setZuProjekt(e: Eingabe, deps: SetDeps): SetErgebnis {
   for (const z of jn.zeilen) if (zahl(z.beat)) letzter = Math.max(letzter ?? -Infinity, z.beat);
   const zeit = zeitachse(jn.kopf, jn.ende, e.endeDatei, taktBeats, letzter);
   hinweise.push(...zeit.hinweise);
-  const { B0, takte, endBeat } = zeit;
+  const { B0 } = zeit;
+  let { takte, endBeat } = zeit;
   if (takte < 1) throw new SetFehler('set_zu_kurz', 'the recording holds no complete bar');
+  const passt = Math.floor(MAX_BEAT / taktBeats);   // a project ends at MAX_BEAT: a longer set is converted as far as one reaches
+  if (takte > passt) {
+    hinweise.push(`the set is longer than a project can hold: converted up to bar ${passt} of ${takte}; the rest stays in the recording and its journal`);
+    takte = passt;
+    endBeat = B0 + takte * taktBeats;
+  }
   const imFenster = (b: number): boolean => b > B0 - EPS && b < endBeat - EPS;
   for (const z of jn.zeilen) {
     if (z.art === 'neustart' && zahl(z.beat) && imFenster(z.beat)) hinweise.push(`the kern restarted at bar ${Math.floor((z.beat - B0) / taktBeats) + 1}`);
@@ -254,7 +349,8 @@ export function setZuProjekt(e: Eingabe, deps: SetDeps): SetErgebnis {
   // the seed project: the live copy without everything that only exists in the live container
   const p = structuredClone(live) as Projekt;
   const strudel = (p.gruppen ?? []).find((g) => g.strudel !== undefined && !g.ausgang);
-  if (!strudel) throw new SetFehler('kein_liveprojekt', 'the live project has no strudel group');
+  const spieler = spielerKopf(jn);
+  if (!strudel && !spieler) throw new SetFehler('kein_liveprojekt', 'the live project has no strudel group');
   const wert = (pfad: string | null, beat: number, vorgabe: number): number => {
     if (pfad === null) return vorgabe;
     let w: number | undefined = zahl(jn.kopf.regler?.[pfad]) ? jn.kopf.regler[pfad] : undefined;
@@ -274,16 +370,18 @@ export function setZuProjekt(e: Eingabe, deps: SetDeps): SetErgebnis {
     if (x.sends.length === 0) delete x.sends;
   };
   // the streams group stays as the home of the stream tracks, without the live marker
-  const gruppe: Gruppe = strudel;
-  delete (gruppe as { strudel?: unknown }).strudel;
-  gruppe.name = 'Streams';
-  nurRueckwege(gruppe);
+  const gruppe = strudel as Gruppe | undefined;   // absent: a set of the loop player alone, on a live project without streams
+  if (gruppe) {
+    delete (gruppe as { strudel?: unknown }).strudel;
+    gruppe.name = 'Streams';
+    nurRueckwege(gruppe);
+  }
   // the container strip that holds the streams (place A..D = deck/1, deck/2, pad/1, pad/2) scales every stream: its fader at the start of the set goes
   // onto the group
-  const platzIdx = (live.plaetze ?? []).findIndex((x) => (x as { gruppe?: string }).gruppe === gruppe.id);
-  if (platzIdx >= 0) gruppe.fader_db = wert(`${['deck/1', 'deck/2', 'pad/1', 'pad/2'][platzIdx]}/fader`, B0, gruppe.fader_db);
-  p.gruppen = [gruppe];
-  delete p.live; delete p.plaetze; delete p.session; delete p.szenen;
+  const platzIdx = gruppe ? (live.plaetze ?? []).findIndex((x) => (x as { gruppe?: string }).gruppe === gruppe.id) : -1;
+  if (gruppe && platzIdx >= 0) gruppe.fader_db = wert(`${pultContainerPfad[platzIdx]}/fader`, B0, gruppe.fader_db);
+  p.gruppen = gruppe ? [gruppe] : [];
+  delete p.live; delete p.plaetze; delete p.session; delete p.szenen; delete p.loopplayer;
   const vorlagen = new Map<number, Spur>();   // the strom track of each stream as the set had it
   for (const s of stromSpuren) vorlagen.set(s.strom as number, s);
   p.spuren = [];
@@ -368,6 +466,7 @@ export function setZuProjekt(e: Eingabe, deps: SetDeps): SetErgebnis {
 
   // sections: pattern landings, instrument changes, machine launches and announcements, at least four bars apart
   for (const b of e.maschinenStarts ?? []) if (imFenster(b)) grenzen.add(takt(b));
+  for (const b of spielerSzenen(jn)) if (imFenster(b)) grenzen.add(Math.max(1, toTakt(b)));
   const ansagen: { takt: number; text: string }[] = [];
   for (const z of jn.zeilen) {
     if (z.art === 'ansage' && zahl(z.beat) && imFenster(z.beat) && typeof z.text === 'string' && kuerze(z.text) !== '') {
@@ -388,7 +487,7 @@ export function setZuProjekt(e: Eingabe, deps: SetDeps): SetErgebnis {
 
   // rides
   const nichtUmgesetzt = new Map<string, number>();
-  const fahrten = fahrtenAus(jn, { B0, endBeat, taktBeats, stromSpuren, perioden, spurBei, wert, live, nichtUmgesetzt });
+  const fahrten = fahrtenAus(jn, { B0, endBeat, taktBeats, stromSpuren, perioden, spurBei, wert, live, nichtUmgesetzt, anderswo: spielerRegler(jn, live) });
   q.fahrten = fahrten;
   const liste = [...nichtUmgesetzt.entries()].sort((a, b) => b[1] - a[1]);
   if (liste.length > 0) {
@@ -418,6 +517,13 @@ export function setZuProjekt(e: Eingabe, deps: SetDeps): SetErgebnis {
     hinweise.push(...m.hinweise);
     alle.push(...m.spuren);
   }
+  if (spieler) {
+    const l = spielerTeil({ journal: jn, live, projekt: gebaut, B0, takte, taktBeats, bpm: zeit.bpm, wert, ...(deps.audio ? { audio: deps.audio } : {}) });
+    gebaut = l.projekt;
+    hinweise.push(...l.hinweise);
+    alle.push(...l.spuren);
+    if (gebaut.gruppen?.length === 0) delete gebaut.gruppen;
+  }
   gebaut.kommentare = [{ id: 'k1', beat: 0, text: `set recording ${e.aufnahme ?? 'unnamed'}, project beat 0 = ${zeit.versatz_s} s in the WAV`,
     zeit: new Date().toISOString(), quelle: 'cypher' }];
   return { projekt: gebaut, takte, tempo_bpm: zeit.bpm, versatz_s: zeit.versatz_s, abschnitte, spuren: alle, hinweise };
@@ -431,6 +537,8 @@ interface FahrtenKontext {
   B0: number; endBeat: number; taktBeats: number; stromSpuren: Spur[]; perioden: Map<number, Periode[]>;
   spurBei(n: number, beat: number): Spur | null; wert(pfad: string | null, beat: number,
     vorgabe: number): number; live: Projekt; nichtUmgesetzt: Map<string, number>;
+  /** Rows another part of the conversion handles. */
+  anderswo?(pfad: string): boolean;
 }
 
 /** The rides of the stream rows (plan 3.5): fader, sends and instrument knobs, split at instrument changes. Everything else is counted for the hints. */
@@ -458,6 +566,7 @@ export function fahrtenAus(j: Journal, k: FahrtenKontext): Fahrt[] {
     if (z.art !== 'regler' || typeof z.pfad !== 'string' || !zahl(z.wert) || !zahl(z.beat) || z.halter === 'huelle') continue;
     if (z.beat < k.B0 - EPS || z.beat >= k.endBeat - EPS) continue;
     const ziel = zielVon(z.pfad);
+    if (!ziel && k.anderswo?.(z.pfad)) continue;
     if (!ziel) { k.nichtUmgesetzt.set(z.pfad, (k.nichtUmgesetzt.get(z.pfad) ?? 0) + 1); continue; }
     (punkte.get(z.pfad) ?? punkte.set(z.pfad, []).get(z.pfad) as { beat: number; wert: number }[]).push({ beat: z.beat - k.B0, wert: z.wert });
   }

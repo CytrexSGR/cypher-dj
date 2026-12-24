@@ -2,13 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { neuesProjekt, pruefeProjekt, loopDeckGruppe, loopDeckSpuren, sessionSzenen, alleZellen, TEMPO_MIN, TEMPO_MAX } from '../project/model.ts';
+import { neuesProjekt, pruefeProjekt, loopDeckSpuren, sessionSzenen, alleZellen, TEMPO_MIN, TEMPO_MAX } from '../project/model.ts';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { SESSION_LABEL, loescheSzene } from '../project/commands_session.ts';
 import { Verlauf, aendere, rueckgaengig } from '../project/history.ts';
-import { tmpOrdner } from './support/project.mjs';
+import { tmpOrdner, livePlayer } from './support/project.mjs';
 
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const fehler = (p, ...b) => { try { fuehreListeAus(p, b); } catch (e) { assert.ok(e instanceof BefehlFehler, String(e)); return e; } return assert.fail(`${b.map((x) => x.befehl)} was not refused`); };
 const kopie = (x) => JSON.parse(JSON.stringify(x));
@@ -25,15 +25,15 @@ function mitUndo(t, p, ...befehle) {
   assert.equal(JSON.stringify({ ...u.projekt, rev: 0, wiedergabe_rev: 0, naechste_id: 0 }), JSON.stringify({ ...p, rev: 0, wiedergabe_rev: 0, naechste_id: 0 }), `undo of ${befehle.map((b) => b.befehl)} restores the project byte-equal`);
   return r.projekt;
 }
-// two decks, 8 tracks; the cells of rows 1..`bis` are filled on every track, named t<track>r<row>
+// the loop player, 8 tracks; the cells of rows 1..`bis` are filled on every track, named t<track>r<row>
 function voll(bis = 7) {
-  let p = lauf(lauf(live(), { befehl: 'loopdeck_neu', platz: 1 }), { befehl: 'loopdeck_neu', platz: 2 });
+  let p = live();
   const befehle = [];
   spuren(p).forEach((s, t) => { for (let r = 1; r <= bis; r++) befehle.push({ befehl: 'zelle_setzen', spur_id: s.id, index: r, zelle: { name: `t${t}r${r}`, farbe: r, art: 'loop', sha256: sha(t * 8 + r), beats: 4, bpm: 120, gain_db: -r } }); });
   p = lauf(p, ...befehle);
   return p;
 }
-const spuren = (p) => [1, 2].flatMap((n) => loopDeckSpuren(p, loopDeckGruppe(p, n)));
+const spuren = (p) => loopDeckSpuren(p, p.gruppen.find((g) => g.id === p.loopplayer));
 const zeile = (p, r) => spuren(p).map((s) => s.zellen[r - 1]);
 const namen = (p, r) => zeile(p, r).map((z) => (z ? z.name : null));
 const ohneIds = (z) => (z && z.id ? (({ id, ...rest }) => rest)(z) : z);
@@ -214,7 +214,7 @@ test('szene_aendern edits a scene; null removes bpm, takte and folge', (t) => {
     [{ zeile: 1, extra: 1 }, 'argument_unbekannt']]) assert.equal(fehler(p0, { befehl: 'szene_aendern', ...a }).grund, g, JSON.stringify(a));
 });
 
-test('the scene commands are refused on a production project and without a live deck they still move the scenes', () => {
+test('the scene commands are refused on a production project; without any cell they still move the scenes', () => {
   const prod = neuesProjekt('prod');
   for (const b of [{ befehl: 'szene_aendern', zeile: 1, name: 'x' }, { befehl: 'szene_neu', nach: 0 }, { befehl: 'szene_fangen', nach: 0, zellen: {} },
     { befehl: 'szene_doppeln', zeile: 1 }]) assert.equal(fehler(prod, b).grund, 'kein_liveprojekt', b.befehl);

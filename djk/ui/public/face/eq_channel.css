@@ -1,0 +1,22 @@
+/* The EQ and filter picture of a channel strip (face/eq_channel.js) inside the device face frame (face.css). --fa is the colour of the place. */
+
+.p-face.eq-face { width: min(860px, calc(100vw - 32px)); }
+.p-face.eq-face.eq-left { right: auto; left: 16px; }
+.eq-picture { display: flex; flex-direction: column; gap: 8px; }
+.eq-top { display: flex; align-items: center; gap: 10px; min-height: 22px; flex-wrap: wrap; }
+.eq-status { font-size: 11px; font-weight: 600; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.eq-take[hidden] { display: none; }
+.eq-legend { margin-left: auto; font-size: 10px; letter-spacing: .04em; color: var(--dim); }
+.eq-canvas { display: block; width: 100%; height: clamp(220px, 32vh, 340px); border: 1px solid var(--line); border-radius: 8px; background: var(--fa-grund); }
+.eq-read { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.eq-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 4px; border: 1px solid var(--line); border-radius: 8px; }
+.eq-label { font-size: 8.5px; font-weight: 600; letter-spacing: .18em; color: var(--dim); }
+.eq-cell b { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eq-note { font-size: 10px; color: var(--dim); }
+.eq-note:empty { display: none; }
+
+/* the opener: the letter of the strip, with a small curve sign */
+.zug .zugname.eq-open { cursor: pointer; border-radius: 4px; }
+.zug .zugname.eq-open::after { content: " ∿"; opacity: .55; }
+.zug .zugname.eq-open:hover, .zug .zugname.eq-open:focus-visible { background: color-mix(in srgb, var(--farbe) 18%, transparent); outline: none; }
+.zug .zugname.eq-open:hover::after { opacity: 1; }

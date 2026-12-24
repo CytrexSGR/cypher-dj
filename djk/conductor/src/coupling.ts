@@ -3,6 +3,7 @@
 // Ausblenden, Fader zu, Kill an und Stopp-Folgen 1 (zustand), alles andere 0 (musik).
 // Beleg für die Regel: das Beispiel §14.1 kommt ohne Gruppen hinein und mit genau seinen Gruppen und Politiken heraus
 // (tests/coupling.test.ts); 09 NP K1: 0 von 105 LLM-Plänen setzen selbst eine Gruppe.
+import { entityAlternation } from '../../contract/pult.ts';
 import { kanalVon, machtLeiser } from './controls_info.ts';
 import { geordnet, type Plan, type ReglerTeil, type Teil } from './plan.ts';
 
@@ -21,7 +22,11 @@ export function wertVor(plan: Plan, t: ReglerTeil, wert: Wert): number {
   return v;
 }
 
-export const BASS = /^((deck\/[12]|pad\/[12]|erz\/(1|2|3|5|6|7|9|10))\/(eq\/tief|kill\/tief)|deck\/[1-4]\/stem\/bass)$/;
+/** strip rows that carry the bass: EQ low and kill low of a place strip or of a stream alias */
+export const BASS_STRIP = '(' + entityAlternation('place') + '|' + entityAlternation('alias_stream') + ')/(eq/tief|kill/tief)';
+/** player rows that carry the bass: the bass stem of a player */
+export const BASS_STEM = entityAlternation('player') + '/stem/bass';
+export const BASS = new RegExp('^(' + BASS_STRIP + '|' + BASS_STEM + ')$');
 
 // Öffnet (+1) oder schließt (−1) der Teil den Bass seines Kanals (§1.6 tief_offen: Kill tief aus, EQ tief und Stem Bass
 // über tief_offen_db)? 0: weder noch.

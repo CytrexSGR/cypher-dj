@@ -248,8 +248,10 @@ uint64_t szenario_ohne_pan_lane(const cdj::ArrAudio* a, const cdj::ArrAudio* sin
   t.lauf(t.s + 20000);
   return hash_aus(t);
 }
-constexpr uint64_t HASH_OHNE_PAN_LANE_VOR = 0x5a74b4e56ab5706bULL;
-constexpr uint64_t HASH_OHNE_PAN_LANE_VOR_TAUSCH = 0x34f98c97a18028dbULL;
+// Re-pinned 2026-12-22 (ADR 053, balance pan law on tracks). Old against new build: without the track pan lane and the pre send every output sample is sqrt(2) times
+// the old one (to 2e-7 of the peak with the Hall of return 2 off; 2e-5 with it on, rounding in its feedback), nothing else moved.
+constexpr uint64_t HASH_OHNE_PAN_LANE_VOR = 0x0cf1a5da764d089bULL;
+constexpr uint64_t HASH_OHNE_PAN_LANE_VOR_TAUSCH = 0xeabed31d60900703ULL;
 
 void kern_faelle() {
   auto a = Audio::gleich(1200000, 0.25f);

@@ -29,6 +29,7 @@ export const NICHT_INS_JOURNAL = new Set([
   '/zustand/arr/midi',   // strand 7 task 3.3: MIDI stage counters, 2 Hz per track with a stage (up to 128 = 256 lines per second), a reading, no decision
   '/e/ins_gr',   // 1.10 slice 4a: gain reduction of up to 12 insert stages at 20 Hz = 240 lines per second, a meter, no decision
   '/e/stufe_pegel',   // device faces T9: input and output peak of up to 14 compressor and limiter stages plus the channel compressors at 20 Hz, a meter, no decision
+  '/e/graph_late',    // silent blocks of overloaded graph streams, up to 20 Hz per stream, a meter the page server keeps (GET /pegel)
 ]);
 
 // Jede Adresse, die dieser Leitstand liest oder schreibt; tests/addresses.test.ts prüft, dass der Vertrag
@@ -46,6 +47,7 @@ export const GENUTZT = [
   '/zustand/arr/midi',  // strand 7 task 3.3: ebenso
   '/e/ins_gr',  // 1.10 slice 4a: read only to keep it out of the journal
   '/e/stufe_pegel',  // device faces T9: ebenso
+  '/e/graph_late',  // likewise
 ];
 
 export type AnsageArt = 'vorschlag' | 'plan' | 'rueckfall' | 'warnung' | 'info';
@@ -112,6 +114,8 @@ const ZUSTAND_OHNE: Readonly<Record<string, readonly string[]>> = {
   '/zustand/spur_pool': ['blocks_parallel', 'einheiten_worker', 'einheiten_caller', 'seriell_summe', 'zurueck', 'bk_schlafend', 'bk_geschlafen_bloecke'],   // task 3.2: the instrument sleep moves with the music
   '/zustand/hall_pool': [],
   '/zustand/ins_host': [],
+  '/zustand/zelle': [],            // 2 Hz per track and on change; one line per track, see the key below
+  '/zustand/arr/tempo_karte': [],  // 2 Hz
   '/nb': ['w'],
 };
 
@@ -150,8 +154,9 @@ export function journalWuerdig(
       if (!Object.hasOwn(ZUSTAND_OHNE, typ)) return true;
       const ohne = ZUSTAND_OHNE[typ];
       const stand = JSON.stringify(Object.entries(daten).filter(([k]) => !ohne.includes(k)));
-      if (merker.get(typ) === stand) return false;
-      merker.set(typ, stand);
+      const was = typ === '/zustand/zelle' ? `${typ} ${String(daten.spur)}` : typ;   // a track is compared with its own last line
+      if (merker.get(was) === stand) return false;
+      merker.set(was, stand);
       return true;
     }
   }
@@ -163,7 +168,7 @@ export function journalWuerdig(
 // them (a /zustand/* or /nb line is never fed to the spiegel on resume, /takt is not an /e/ address).
 export const RESUME_UEBERSPRINGT: ReadonlySet<string> = new Set([
   '/k/led', '/k/hallo', '/erz/quittung', '/zustand/arr', '/zustand/warp', '/zustand/rec', '/zustand/spur_pool',
-  '/zustand/hall_pool', '/zustand/ins_host', '/nb', '/takt',
+  '/zustand/hall_pool', '/zustand/ins_host', '/zustand/zelle', '/zustand/arr/tempo_karte', '/nb', '/takt',
 ]);
 
 // Predicate on the RAW journal line (journalZeilen, third argument): false = the resume does not need the line, skip it

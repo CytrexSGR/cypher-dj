@@ -17,6 +17,7 @@
 //   i) a shadow behind the end of the material ends the deck like the normal end
 #include <new>
 
+#include "cypherdj/state.h"
 #include "core35.h"
 
 bool g_waechter = false;
@@ -309,6 +310,75 @@ int main() {
     const cdj::Ereignis* n = x.zust(1, SLauf::s_von(48.5));
     PRUEF(n && n->status == 2);
     if (n) PRUEF_NAH(n->quell_beat, 24.0 + (n->beat - 40.0), 1.5 * FRAME);
+  }
+
+  // k) section 4.4 "stop clears the shadow" holds for the controller's pause too: slip on, loop 4 at 40, play (pause) at 43, play again
+  //    at 63, loop off at 70. The pause must not be counted into the jump: same head as without slip.
+  {
+    double nach[2] = {0.0, 0.0};
+    for (int slip = 0; slip < 2; ++slip) {
+      SLauf x(ab.pfad);
+      x.laden_und_warten(1);
+      x.start(1, 16.0, 0.0);
+      x.slip(1, slip == 1);
+      x.loop(1, 40.0, 4.0);
+      x.bis(SLauf::s_von(43.0));
+      x.test_hand("deck/1/play", 127.0f, x.kern->sample());  // a press acts on the deck as it is at the press
+      x.bis(SLauf::s_von(62.0));
+      PRUEF(!x.kern->deck(1).laeuft() && x.kern->deck(1).loop_aktiv());
+      x.test_hand("deck/1/play", 127.0f, x.kern->sample());
+      x.bis(SLauf::s_von(66.0));
+      x.loop(1, 70.0, 0.0);  // sent after the pause: a press of the hand takes waiting deck parts back
+      x.bis(SLauf::s_von(73.0));
+      const cdj::Ereignis* e = x.zust(1, SLauf::s_von(71.0));
+      PRUEF(e && e->status == 2);
+      if (e) nach[slip] = e->quell_beat - e->beat;
+    }
+    std::printf("k: source minus master beat after loop off: without slip %.6f, with slip %.6f\n", nach[0], nach[1]);
+    PRUEF_NAH(nach[1], nach[0], 1.5 * FRAME);
+  }
+  // l) the same for a deck that ran out: slip on, jump +36 at 40 (shadow), the deck ends at 44, hot cue 1, play, slip off moves nothing
+  {
+    SLauf x(ab.pfad);
+    x.laden_und_warten(1);
+    x.hotcue_setzen(1, 1, 8.0);
+    x.start(1, 16.0, 0.0);
+    x.slip(1, true);
+    x.sprung(1, 40.0, 36.0);
+    x.bis(SLauf::s_von(46.0));
+    PRUEF(!x.kern->deck(1).laeuft());
+    x.hotcue(1, 46.5, 1);
+    x.bis(SLauf::s_von(47.5));
+    x.test_hand("deck/1/play", 127.0f, x.kern->sample());
+    x.bis(SLauf::s_von(52.0));
+    const cdj::Ereignis* vor = x.zust(1, SLauf::s_von(51.0));
+    PRUEF(vor && vor->status == 2);
+    const double davor = vor ? vor->quell_beat - vor->beat : 1e9;
+    x.slip(1, false);
+    x.bis(SLauf::s_von(55.0));
+    const cdj::Ereignis* e = x.zust(1, SLauf::s_von(54.0));
+    PRUEF(e && e->status == 2);
+    if (e) PRUEF_NAH(e->quell_beat - e->beat, davor, 1.5 * FRAME);
+  }
+  // m) the controller's cue clears the shadow too. Every later start clears it as well, so it is read inside the stop ramp, where the
+  //    deck still runs and the state record still carries a shadow: slip on, jump +36 at 40 (shadow), cue at 42, one cycle later
+  {
+    SLauf x(ab.pfad);
+    x.laden_und_warten(1);
+    x.start(1, 16.0, 0.0);
+    x.slip(1, true);
+    x.sprung(1, 40.0, 36.0);
+    x.bis(SLauf::s_von(42.0));
+    auto f = std::make_unique<cdj_z_echtzeit>();
+    std::memset(f.get(), 0, sizeof *f);
+    x.kern->abbild(*f);
+    PRUEF(std::isfinite(f->decks[0].schatten_quell_beat));  // control: the jump left a shadow
+    x.test_hand("deck/1/cue", 127.0f, x.kern->sample());
+    x.ein_zyklus();
+    PRUEF(x.kern->deck(1).laeuft() && x.kern->deck(1).stoppt());
+    x.kern->abbild(*f);
+    std::printf("m: shadow in the stop ramp of the cue: %f\n", f->decks[0].schatten_quell_beat);
+    PRUEF(std::isnan(f->decks[0].schatten_quell_beat));
   }
   PRUEF_ENDE();
 }

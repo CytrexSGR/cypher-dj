@@ -1,6 +1,8 @@
 // 1.10 slice 6 T2: the key choice of a compressor stage and Duck by Kick (pure: option list, grouping, request builders).
 // A choice is a string: `own`, `spur:<nr>:pre|post`, `grp:<nr>:pre|post`, `ret:<nr>:pre|post`, `deck:<nr>`, `erz:<nr>` (DJ inputs have one point, `post`).
 // The options come from the server (GET /proj/routing?optionen=<insert_id>): it answers every cell, the page copies no rule.
+import { pultPlaceIds } from '../pult.js';
+
 export const SC_EIGEN = 'Own signal';
 const TITEL = { spur: 'Tracks', grp: 'Groups', ret: 'Returns', deck: 'DJ', erz: 'DJ' };
 
@@ -19,7 +21,7 @@ function label(quelle, nr, punkt, projekt) {
   if (quelle === 'spur') return `Track ${nr} ${name(projekt?.spuren) ?? ''} (${pkt})`.replace('  ', ' ');
   if (quelle === 'grp') return `Group ${name(projekt?.gruppen) ?? nr} (${pkt})`;
   if (quelle === 'ret') return `Return ${name(projekt?.returns) ?? nr} (${pkt})`;
-  return quelle === 'deck' ? `Deck ${nr}` : `Arrangement group ${nr}`;
+  return quelle === 'deck' ? `Deck ${pultPlaceIds[nr - 1] ?? nr}` : `Arrangement group ${nr}`;
 }
 
 /** The server's options grouped for the select: [{titel, eintraege: [{label, wert, gesperrt, text?}]}]; a refused option is `gesperrt` and `text` is the

@@ -5,7 +5,7 @@
 // text is evaluated, as djk-muster reads them: `Strudel: <line>`, up to 5 per stream). The first refusal: stderr `muster_pruefen: <strom>: <sentence>`, rc 2.
 import fs from 'node:fs';
 import { kompiliere } from './src/compile.mjs';
-import { mitStrudelLog } from './src/pattern_ereignisse.mjs';
+import { mitStrudelLog, queryError } from './src/pattern_ereignisse.mjs';
 import { musterFakten } from './src/pattern_fakten.mjs';
 import { musterInhalt } from './src/pattern_inhalt.mjs';
 
@@ -18,10 +18,12 @@ try {
   process.exit(3);
 }
 const ms = {}, hinweise = {}, fakten = {}, inhalt = {};
-for (const { strom, text } of liste) {
+for (const [eintrag, { strom, text }] of liste.entries()) {
   const t0 = performance.now();
   const { wert: r, zeilen } = mitStrudelLog(() => kompiliere(text));
-  if (r.fehler) { process.stderr.write(`muster_pruefen: ${strom}: ${r.fehler}\n`); process.exit(2); }
+  const fehler = r.fehler ?? queryError(r.muster, text);
+  // the second line says which entry of the list it was: a track may hold several patterns for one stream
+  if (fehler) { process.stderr.write(`muster_pruefen: ${strom}: ${fehler}\nmuster_pruefen_entry: ${eintrag}\n`); process.exit(2); }
   hinweise[strom] = zeilen.slice(0, 5).map((z) => `Strudel: ${z.replace(/\s+/g, ' ')}`);
   const f = musterFakten(text);
   if (f) fakten[strom] = f;

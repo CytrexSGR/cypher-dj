@@ -94,6 +94,45 @@ test('READ drops what was typed and reads the section again; a refused read is t
   assert.match($t('text-meldung').textContent, /no tracker view/);
 });
 
+// Audit PS-2: APPLY has to name the rev the text was read at, or the server cannot see that someone else wrote into the section meanwhile.
+async function lies(stand) {
+  aufbau({ 'GET /tracker/text': () => ({ j: { ...stand } }), 'POST /tracker/text': { code: 409, j: { fehler: 'rev_veraltet' } } });
+  w.zeige(); await ruhe();
+  $t('text').dispatch('click'); await ruhe();
+}
+const tippe = (t) => { $t('text-feld').value = t; $t('text-feld').dispatch('input'); };
+const wendeAn = async () => { $t('text-anwenden').dispatch('click'); await ruhe(); };
+
+test('APPLY after someone else changed the section sends the rev of the read, so the server refuses', async () => {
+  const stand = { text: 'A: C-3', rev: 5 };
+  await lies(stand);
+  tippe('A: D-3');
+  stand.text = 'A: C-3 G-3'; stand.rev = 6;          // the agent adds a note
+  w.ctx.uebernimm('song', projekt(6)); await ruhe();
+  assert.equal($t('text-feld').value, 'A: D-3', 'typed text stays');
+  await wendeAn();
+  assert.deepEqual(POSTS().map((a) => a.koerper.rev), [5]);
+  assert.match($t('text-meldung').textContent, /read the section again/);
+});
+
+test('APPLY after a change that left the section text alone sends the current rev', async () => {
+  const stand = { text: 'A: C-3', rev: 5 };
+  await lies(stand);
+  tippe('A: D-3');
+  stand.rev = 6;                                     // something else in the project changed
+  w.ctx.uebernimm('song', projekt(6)); await ruhe();
+  await wendeAn();
+  assert.deepEqual(POSTS().map((a) => a.koerper.rev), [6]);
+});
+
+test('an untouched TEXT window reads again when the project changes', async () => {
+  const stand = { text: 'A: C-3', rev: 5 };
+  await lies(stand);
+  stand.text = 'A: C-3 G-3'; stand.rev = 6;
+  w.ctx.uebernimm('song', projekt(6)); await ruhe();
+  assert.equal($t('text-feld').value, 'A: C-3 G-3');
+});
+
 test('a project switch drops the old text and reads the new project (no stale text, no stale APPLY)', async () => {
   let text = 'OLD PROJECT TEXT';
   aufbau({ 'GET /tracker/text': () => ({ j: { text } }) });

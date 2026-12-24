@@ -7,12 +7,34 @@
 #   orte_vst3_pfade       newline list: ~/.local/lib/cypherdj/vst3, the elements of CYPHERDJ_VST3_PFADE (colon list, empty
 #                         elements ignored), <root>/lib/vst3 when present
 #   orte_bundle <name>    the first folder of that list holding <name> (e.g. rb338.vst3), else empty
+#   orte_python           Python interpreter: CYPHERDJ_PYTHON, <djk>/workshop/.venv, <root>/.venv, the same two of the main checkout of a git worktree (first executable), else python3
 #   orte_port, orte_instanz_versatz   the port rule of ports.sh (sourced from here)
 
 # The port rule (orte_port, orte_instanz_versatz) lives beside this file, generated from docs/interfaces/ports.json.
 . "$(dirname -- "${BASH_SOURCE[0]}")/ports.sh"
 
 orte_wurzel() { dirname -- "$DJK"; }
+
+# Python interpreter, the order of pythonVorgabe in djk/ui/server_kopf.ts (change both together). Unlike pythonVorgabe, a candidate
+# must be executable. Candidates: CYPHERDJ_PYTHON, <djk>/workshop/.venv, <root>/.venv, the same two venvs of the main checkout when
+# DJK is a git worktree (it has no untracked venv of its own), else python3. Outside git that step is skipped silently.
+orte_python() {
+  local w c common main
+  w=$(orte_wurzel)
+  local -a cand=()
+  [ -n "${CYPHERDJ_PYTHON:-}" ] && cand+=("$CYPHERDJ_PYTHON")
+  cand+=("${DJK:-}/workshop/.venv/bin/python" "$w/.venv/bin/python")
+  common=$(git -C "${DJK:-.}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+  if [ -n "$common" ]; then
+    main=$(dirname -- "$common")
+    if [ "$main" != "$w" ]; then cand+=("$main/djk/workshop/.venv/bin/python" "$main/.venv/bin/python"); fi
+  fi
+  for c in "${cand[@]}"; do
+    if [ -x "$c" ]; then printf '%s\n' "$c"; return 0; fi
+  done
+  printf '%s\n' python3
+  return 0
+}
 
 orte_node() {
   if [ -n "${CYPHERDJ_NODE:-}" ]; then printf '%s\n' "$CYPHERDJ_NODE"; return 0; fi

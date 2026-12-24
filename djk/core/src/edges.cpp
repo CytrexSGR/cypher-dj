@@ -1,8 +1,12 @@
 #include "cypherdj/edges.h"
 #include "cypherdj/input.h"
 
+#include <limits>
+
 #include "cypherdj/arr_playback.h"
 #include "cypherdj/generator.h"
+#include "cypherdj/member_number.h"
+#include "cypherdj/pult_table.h"
 
 namespace cdj {
 
@@ -47,10 +51,13 @@ static bool nr_lr(const std::string& rest) {
 static bool kern_client(const std::string& quelle);   // defined below (any core instance: cypherdj-kern, cypherdj-kern-<i>)
 
 // Rest of an effect-host port behind the prefix: <h>_L or <h>_R with h = 1..ARR_INS_HOST (plan 1.11 T3; unlike nr_lr, range checked)
-static_assert(ARR_INS_HOST <= 9, "host_lr reads one digit");
-static bool host_lr(const std::string& rest) {
-  return rest.size() == 3 && rest[0] >= '1' && rest[0] < '1' + ARR_INS_HOST && rest[1] == '_' && (rest[2] == 'L' || rest[2] == 'R');
+// the host number of "<h>_L" / "<h>_R" (an insert host of pult.json pools.insert_hosts), 0 when the text is none
+static int host_lr(const std::string& rest) {
+  const char* nach = nullptr;
+  const int h = read_member_number(rest.c_str(), ARR_INS_HOST, &nach);
+  return h != 0 && nach[0] == '_' && (nach[1] == 'L' || nach[1] == 'R') && nach[2] == '\0' ? h : 0;
 }
+static_assert(ARR_INS_HOST == PULT_INSERT_HOSTS, "pult.json pools.insert_hosts: the effect hosts of the edge file");
 
 std::vector<Kante> filtere_kanten(const std::vector<Kante>& kanten, const std::string& kern_praefix,
                                   size_t* reserviert) {
@@ -92,8 +99,10 @@ std::vector<Kante> filtere_kanten(const std::vector<Kante>& kanten, const std::s
 }
 
 static bool ein_port_name(const std::string& n) {
-  if (n.size() == 10 && n.compare(0, 9, "midi_ein_") == 0 && n[9] >= '1' && n[9] <= '0' + MIDI_EIN_PORTS) return true;   // midi_ein_1..MIDI_EIN_PORTS
-  return n.size() == 7 && n.compare(0, 4, "ein_") == 0 && n[4] >= '1' && n[4] <= '4' && n[5] == '_' && (n[6] == 'L' || n[6] == 'R');
+  const char* nach = nullptr;
+  if (n.compare(0, 9, "midi_ein_") == 0) return read_member_number(n.c_str() + 9, PULT_MIDI_IN_PORTS, &nach) != 0 && *nach == '\0';   // midi_ein_1..
+  if (n.compare(0, 4, "ein_") != 0) return false;   // ein_<pair>_<L|R>, the input pairs of pult.json inputs.audio_pairs
+  return read_member_number(n.c_str() + 4, PULT_INPUT_PAIRS, &nach) != 0 && nach[0] == '_' && (nach[1] == 'L' || nach[1] == 'R') && nach[2] == '\0';
 }
 
 // Port eines Kern-Clients irgendeiner Instanz? Client heißt cypherdj-kern oder cypherdj-kern-<i>, dahinter folgt ':' (instance.h cdj_name).
@@ -104,9 +113,20 @@ static bool kern_client(const std::string& quelle) {
   return c == ':' || c == '-';
 }
 
+// "midi_aus_<p>" with p a device port of pult.json: the one output the page server's edge file may wire to hardware
+static bool device_port_name(const std::string& n) {
+  for (int d = 0; d < PULT_DEVICE_PORTS_N; ++d)
+    if (n == "midi_aus_" + std::to_string(PULT_DEVICE_PORT[d])) return true;
+  return false;
+}
+
 std::vector<Kante> lies_eingangs_kanten(const std::string& text, const std::string& kern_praefix) {
   std::vector<Kante> aus;
   for (const Kante& k : lies_kanten(text)) {
+    if (device_port_name(k.quelle)) {   // external instruments: device port -> destination, never a port of a core instance
+      if (k.ziel.compare(0, kern_praefix.size(), kern_praefix) != 0 && !kern_client(k.ziel)) aus.push_back({kern_praefix + k.quelle, k.ziel});
+      continue;
+    }
     if (k.quelle.compare(0, kern_praefix.size(), kern_praefix) == 0 || kern_client(k.quelle)) continue;  // Riegel: nie Kern -> Kern, jede Instanz
     if (!ein_port_name(k.ziel)) continue;
     aus.push_back({k.quelle, kern_praefix + k.ziel});
@@ -172,8 +192,11 @@ std::vector<ZielEreignis> ZielUebergaenge::pruefe(const std::vector<Kante>& soll
   return ev;
 }
 
+constexpr int HOST_AUDIO_PORTS = 4;   // send L/R and return L/R of one effect host
+static_assert(ARR_INS_HOST * HOST_AUDIO_PORTS <= std::numeric_limits<uint32_t>::digits && ARR_INS_HOST <= PULT_MASK_HOST_INSERT_HOSTS_WIDTH, "pult.json pools.insert_hosts and masks.host: the port and host bits of host_kanten_gesund fit their uint32_t words");
+
 uint32_t host_kanten_gesund(const std::vector<Kante>& soll, const std::string& kern_praefix, const KantenIst& ist) {
-  uint32_t da = 0;   // bit (h - 1) * 4 + port: which of the four audio ports has an edge
+  uint32_t da = 0;   // bit (h - 1) * HOST_AUDIO_PORTS + port: which of the host audio ports has an edge
   uint32_t key = 0;  // bit (h - 1) * 2 + side: which key port arr_inskey_<h>_L/R has an edge (strand 2 task 3.3)
   uint32_t schlecht = 0;
   const std::string aus = kern_praefix + "arr_ins_", rueck = kern_praefix + "arr_insret_", schl = kern_praefix + "arr_inskey_";
@@ -184,20 +207,20 @@ uint32_t host_kanten_gesund(const std::vector<Kante>& soll, const std::string& k
       const std::string& name = pass == 1 ? k.ziel : k.quelle;   // a send and a key are the source of their edge, a return the target
       if (name.compare(0, pre.size(), pre) != 0) continue;
       const std::string rest = name.substr(pre.size());
-      if (!host_lr(rest)) continue;
-      h = rest[0] - '0';
-      port = pass * 2 + (rest[2] == 'R' ? 1 : 0);
+      h = host_lr(rest);
+      if (h == 0) continue;
+      port = pass * 2 + (rest.back() == 'R' ? 1 : 0);
     }
     if (port < 0) continue;
-    if (port < 4) da |= 1u << ((h - 1) * 4 + port);
-    else key |= 1u << ((h - 1) * 2 + port - 4);
+    if (port < HOST_AUDIO_PORTS) da |= 1u << ((h - 1) * HOST_AUDIO_PORTS + port);
+    else key |= 1u << ((h - 1) * 2 + port - HOST_AUDIO_PORTS);
     if (!ist.existiert(ist.ctx, k.quelle.c_str()) || !ist.existiert(ist.ctx, k.ziel.c_str()) || !ist.verbunden(ist.ctx, k.quelle.c_str(), k.ziel.c_str()))
       schlecht |= 1u << (h - 1);
   }
   uint32_t ok = 0;
   for (int h = 1; h <= ARR_INS_HOST; ++h) {
     const uint32_t kp = (key >> ((h - 1) * 2)) & 0x3u;   // the key is optional (a plugin with two inputs has none), but when the record has it, both sides
-    if (((da >> ((h - 1) * 4)) & 0xFu) == 0xFu && (kp == 0 || kp == 0x3u) && !(schlecht & (1u << (h - 1)))) ok |= 1u << (h - 1);
+    if (((da >> ((h - 1) * HOST_AUDIO_PORTS)) & ((1u << HOST_AUDIO_PORTS) - 1u)) == ((1u << HOST_AUDIO_PORTS) - 1u) && (kp == 0 || kp == 0x3u) && !(schlecht & (1u << (h - 1)))) ok |= 1u << (PULT_MASK_HOST_INSERT_HOSTS_FROM + h - 1);
   }
   return ok;
 }

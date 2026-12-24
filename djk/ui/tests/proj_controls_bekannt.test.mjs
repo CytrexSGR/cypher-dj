@@ -4,25 +4,36 @@
 // new, open of a project with tracks and the switch from that project to an empty one, and compares the model with the full table.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pruefKontext, sitzung } from './support/proj_context.mjs';
-import { alleRegler } from '../areas/proj/mapping.ts';
+import { arrNr, neustart, pruefKontext, sitzung, warteBis } from './support/proj_context.mjs';
+import { alleRegler, startValue } from '../areas/proj/mapping.ts';
 import { neuesProjekt } from '../project/model.ts';
 
 const f32 = Math.fround;
 
 // A core model: it holds a value per row, sets it from every /k/teil and reports it back like the real stellwerk does at the end of a part.
 // `vorbelegt`: the rows the core already holds and has told the page (the first hello of a generation replays them).
-function kernModell(t, { vorbelegt = true, opt = {} } = {}) {
+// `frisch`: a core that just started. Every row stands at its start value and it says so: a replay without rows that names 0. `verloren`: paths whose
+// report never reaches the page (the receive buffer was full); the write itself is known to the page like in server.ts, which marks every /k/teil it sends.
+function kernModell(t, { vorbelegt = true, frisch = false, verloren = [], opt = {} } = {}) {
   const k = pruefKontext();
-  const { s } = sitzung(t, opt, k);
+  const { s, wurzel } = sitzung(t, opt, k);
   const kern = new Map();
-  if (vorbelegt) for (const r of alleRegler(neuesProjekt('x'))) { kern.set(r.pfad, f32(r.wert)); s.ereignis('/e/regler', { pfad: r.pfad, wert: f32(r.wert), halter: 'frei', sample: 0n, beat: 0 }); }
+  if (vorbelegt || frisch) for (const r of alleRegler(neuesProjekt('x'))) kern.set(r.pfad, f32(r.wert));
+  if (vorbelegt) for (const [pfad, wert] of kern) melde(s, pfad, wert);
+  if (frisch) replay(s, 0);
   k.regel = (adr, f) => {
-    if (adr === '/k/teil') { kern.set(f.pfad, f32(f.nach)); s.ereignis('/e/regler', { pfad: f.pfad, wert: f32(f.nach), halter: 'frei', sample: 0n, beat: 0 }); }
+    if (adr === '/k/teil') { kern.set(f.pfad, f32(f.nach)); s.lage.wrote(f.pfad); if (!verloren.includes(f.pfad)) melde(s, f.pfad, f32(f.nach)); }
     return { status: 3, grund: '' };
   };
   const schritt = async (f) => { k.leere(); const r = await f(); return { r, gesendet: k.teile().length, pfade: new Set(k.teile().map((x) => x.felder.pfad)) }; };
-  return { k, s, kern, schritt };
+  return { k, s, kern, schritt, wurzel };
+}
+const melde = (s, pfad, wert) => s.ereignis('/e/regler', { pfad, wert, halter: 'frei', sample: 0n, beat: 0 });
+// the replay of the core: begin, the rows, end with the number of rows the core remembers (`nennt`, otherwise as many as were handed over)
+function replay(s, nennt, zeilen = []) {
+  s.ereignis('/e/replay', { running: 1, rows: nennt });
+  for (const [pfad, wert] of zeilen) melde(s, pfad, wert);
+  s.ereignis('/e/replay', { running: 0, rows: nennt });
 }
 // the rows on which the core model differs from what the project says
 const abweichungen = (kern, projekt) => alleRegler(projekt).filter((r) => kern.get(r.pfad) !== f32(r.wert)).map((r) => r.pfad);
@@ -117,4 +128,87 @@ test('R1 a hello of a new generation (no restart event first) forgets as well: t
   s.ereignis('/e/neustart', { generation: 2, sample: 0n, beat: 0 });
   const r = await schritt(() => s.neu('Leer', 'andreas'));
   assert.equal(r.gesendet, alleRegler(neuesProjekt('x')).length);
+});
+
+// A fresh core (after switching on, and after every stop and start): it reports nothing, and until 2026-12-24 every open wrote the whole table of 20,481 rows
+// to it. On a machine with the receive buffer Ubuntu sets the page lost receipts in that flood and waited for each of them: 31 s for the first open.
+test('R2 a fresh core gets only the rows the project names differently from the start values, and ends with the project', async (t) => {
+  const vor = kernModell(t);
+  await baueA(vor.s);
+  const pA = vor.s.aktuell().j.projekt;
+  const anders = alleRegler(pA).filter((r) => f32(r.wert) !== startValue(r.pfad)).map((r) => r.pfad);
+  vor.s.schliesse();
+  const { s, kern, schritt } = kernModell(t, { vorbelegt: false, frisch: true, opt: { wurzel: vor.wurzel } });
+  const auf = await schritt(() => s.oeffnen('a', 'andreas'));
+  assert.equal(auf.r.code, 200);
+  assert.deepEqual([...auf.pfade].sort(), [...anders].sort());
+  assert.ok(anders.length >= 5 && anders.length < 60, `${anders.length} rows`);
+  assert.deepEqual(abweichungen(kern, s.aktuell().j.projekt), [], 'the core holds the project');
+  const leer = await schritt(() => s.neu('B', 'andreas'));
+  assert.equal(leer.gesendet, anders.length, 'the next project puts exactly these back');
+  assert.deepEqual(abweichungen(kern, s.aktuell().j.projekt), []);
+});
+
+test('R2 the start values count only while nothing is missing: a lost row, an older core and a new core life bring the whole table back', async (t) => {
+  const alle = alleRegler(neuesProjekt('x')).length;
+  const verlust = kernModell(t, { vorbelegt: false, frisch: true });
+  replay(verlust.s, 3, [['spur/9/fader', 0], ['pad/1/fader', -6]]);   // the core names three rows, two arrived
+  assert.equal((await verlust.schritt(() => verlust.s.neu('L', 'andreas'))).gesendet, alle - 1, 'all but the one row that is known');
+  const alt = kernModell(t, { vorbelegt: false });
+  alt.s.ereignis('/e/replay', { running: 1 });
+  alt.s.ereignis('/e/replay', { running: 0 });                         // a core before the row number
+  assert.equal((await alt.schritt(() => alt.s.neu('L', 'andreas'))).gesendet, alle);
+  const neu = kernModell(t, { vorbelegt: false, frisch: true });
+  neu.s.ereignis('/k/willkommen', { generation: 1 });
+  neu.s.ereignis('/k/willkommen', { generation: 2 });                  // its replay has not come yet
+  assert.equal((await neu.schritt(() => neu.s.neu('L', 'andreas'))).gesendet, alle);
+});
+
+test('R2 the rows of the replay do not have to be rows of the table, and keylock, which the hello brings on its own, does not count', async (t) => {
+  const { s, schritt } = kernModell(t, { vorbelegt: false });
+  melde(s, 'keylock', 1);
+  replay(s, 2, [['pad/1/fader', -6], ['spur/2/pan', 0.5]]);
+  const r = await schritt(() => s.neu('L', 'andreas'));
+  assert.deepEqual([...r.pfade], ['spur/2/pan'], 'the one row the core holds away from the start value');
+});
+
+test('R2 a row the page wrote is no longer untouched: when its report is lost, the next open writes it again', async (t) => {
+  const { s, kern, schritt } = kernModell(t, { vorbelegt: false, frisch: true, verloren: ['spur/1/fader'] });
+  await baueA(s);
+  assert.equal(kern.get('spur/1/fader'), f32(-6.3));
+  const r = await schritt(() => s.neu('B', 'andreas'));
+  assert.ok(r.pfade.has('spur/1/fader'), 'unknown, not at its start value');
+  assert.deepEqual(abweichungen(kern, s.aktuell().j.projekt), []);
+});
+
+test('R2 a restarted page server in front of a running core writes nothing the core never touched and the project leaves at the start value', async (t) => {
+  const { z, nr } = neustart(t);
+  z.s.ereignis('/k/willkommen', { generation: 0 });
+  z.s.ereignis('/zustand/arr', arrNr(nr));
+  replay(z.s, 1, [['spur/1/fader', -12]]);
+  const r = await z.s.oeffnen('wa', 'andreas');
+  assert.equal(r.j.kern.wiederanlauf, true);
+  assert.equal(z.k.teile().length, 0);
+  assert.equal(r.j.projekt.spuren[0].fader_db, -12, 'the core wins the row it reported');
+});
+
+test('R2 after a core restart only what the state of the core does not hold is written, and the mutes always (a load can mute a track by itself)', async (t) => {
+  const { s, k, kern } = kernModell(t);
+  await baueA(s);
+  const p = s.aktuell().j.projekt;
+  const mutes = alleRegler(p).filter((r) => r.pfad.endsWith('/mute')).map((r) => r.pfad);
+  const neustarten = async (gen, nennt) => {
+    k.leere(); k.protokoll.length = 0;
+    s.ereignis('/e/neustart', { generation: gen, sample: 0n, beat: 0 });   // the first word of the new core to its old subscribers, then the hello and its replay
+    s.ereignis('/k/willkommen', { generation: gen });
+    const behalten = [...kern].filter(([pfad, wert]) => wert !== startValue(pfad) && pfad !== 'spur/1/pan');   // the state missed the last move of one control
+    kern.set('spur/1/pan', 0);
+    replay(s, nennt ?? behalten.length, behalten);
+    assert.ok(await warteBis(() => k.protokoll.some((l) => l.typ === 'proj_neustart'), 30000));
+    return new Set(k.teile().map((x) => x.felder.pfad));
+  };
+  s.ereignis('/k/willkommen', { generation: 1 });
+  assert.deepEqual([...await neustarten(2)].sort(), [...mutes, 'spur/1/pan'].sort());
+  assert.deepEqual(abweichungen(kern, p), []);
+  assert.equal((await neustarten(3, 99)).size, alleRegler(p).length, 'negative control: rows are missing, so the whole table goes out');
 });

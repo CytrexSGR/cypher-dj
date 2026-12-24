@@ -11,17 +11,6 @@
 
 namespace cdj {
 
-namespace {
-
-inline void pan_gain(float pan, float& gl, float& gr) {
-  const float p = std::clamp(pan, -1.0f, 1.0f);
-  const float th = (p + 1.0f) * 0.78539816339744830962f;
-  gl = std::cos(th);
-  gr = std::sin(th);
-}
-
-}  // namespace
-
 void Arrangement::mischen_spur(const MischLage& L, int i) {
   const int m = L.m;
   const bool solo_vl = L.solo_vl, solo_fest = L.solo_fest;
@@ -202,7 +191,7 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
   const Wert& so = w_[i][3];
   float lin = db_lin(fa.w), gl = 0.0f, gr = 0.0f;
   constexpr bool fader_schon = false;
-  pan_gain(pa.w, gl, gr);
+  balance_gain(pa.w, gl, gr);   // the pan law of every strip of the arrangement (tracks, groups, returns): centre 0 dB
   float sp = spitze_[i];
   float g_ms = ms_gain_[i];
   const float* bl = bus_l_[i];
@@ -270,15 +259,16 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
   }
   const bool puffer = fx_weg || fx3;   // what goes into the target is held back for the second pass after this loop
   const float* gbl = zg > 0 ? gsend[zg - 1] : nullptr;   // fade of the target group and of its ancestors: a muted group silences the sends of its members too
-  float* kpl[ARR_INS_SCHL];   // structural post keys (slice 5 U1): the key buffers of the stages listening to the post of this track, mostly none
-  float* kpr[ARR_INS_SCHL];
+  float* kpl[ARR_INS_SCHL + SCOPE_SLOTS];   // structural post keys (slice 5 U1): the key buffers of the stages listening to the post of this track, mostly none
+  float* kpr[ARR_INS_SCHL + SCOPE_SLOTS];
   const int nk = ins_.post_ziele(i, kpl, kpr);
+  const int nc = nk + (scope_on() ? scope_->targets(CDJ_SCOPE_TRACK, i + 1, SCOPE_POST, kpl + nk, kpr + nk) : 0);   // plus the live tap at the same point
   // 1.10 T9: render-only key mask. Live nur_schl_ is false: one branch per strip and block, the gains stay 1.0f (x * 1.0f is bit-equal)
   const float gz = nur_schl_ && (nur_ziel_aus_[i] || (trocken_aus_ && zg == 0)) ? 0.0f : 1.0f, gs = nur_schl_ && nur_sends_aus_[i] ? 0.0f : 1.0f;   // T10: dry-out too
   const bool abg_post = abg_ && abg_->art == 0 && abg_->punkt == 1 && abg_->nr == i + 1;   // 1.10 slice 7: the tap of this track's post, mostly none
   for (int t = 0; t < m; ++t) {
     if (!fader_schon && fa.vl && (t == 0 || fa.vl[t] != fa.vl[t - 1])) lin = db_lin(fa.vl[t]);   // the same value gives the same gain: pow only on a change
-    if (pa.vl && (t == 0 || pa.vl[t] != pa.vl[t - 1])) pan_gain(pa.vl[t], gl, gr);   // the same pan gives the same gains: cos/sin only on a change (E8)
+    if (pa.vl && (t == 0 || pa.vl[t] != pa.vl[t - 1])) balance_gain(pa.vl[t], gl, gr);   // the same pan gives the same gains: computed only on a change (E8)
     const bool solo_irgendwo = solo_vl ? solo_t_[t] : solo_fest;
     const bool stumm = (mu.vl ? mu.vl[t] : mu.w) >= 0.5f;
     const bool solo = (so.vl ? so.vl[t] : so.w) >= 0.5f;
@@ -292,7 +282,7 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
       abg_l_[t] = l;
       abg_r_[t] = r;
     }
-    for (int q = 0; q < nk; ++q) {   // the capture point of the track post: what the track sends on to its target after fader, pan and mute/solo fade
+    for (int q = 0; q < nc; ++q) {   // the capture point of the track post: what the track sends on to its target after fader, pan and mute/solo fade
       kpl[q][t] = l;
       kpr[q][t] = r;
     }

@@ -1,0 +1,18 @@
+{
+  "BK_ZEILE": {
+    "source": "^((?:deck\\/[1-4]|erz\\/(?:[1-35-7]|9|10)|pad\\/[12]|fx\\/[34]|master))\\/bk\\/([1-9]|[1-5][0-9]|6[0-4])$",
+    "flags": ""
+  },
+  "LAGE_KANALZUG": {
+    "source": "^(?:deck\\/[1-4]|pad\\/[12]|erz\\/(?:[1-35-7]|9|10))\\/(?:fader|trim|eq\\/|kill\\/|filter)",
+    "flags": ""
+  },
+  "LAGE_FARBE": {
+    "source": "^(?:(?:deck\\/[1-4]|pad\\/[12]|erz\\/(?:[1-35-7]|9|10))|bus\\/[1-4])\\/color\\/art$",
+    "flags": ""
+  },
+  "LAGE_SEND": {
+    "source": "^(?:deck\\/[1-4]|pad\\/[12]|erz\\/(?:[1-35-7]|9|10))\\/send\\/[1-4]$",
+    "flags": ""
+  }
+}

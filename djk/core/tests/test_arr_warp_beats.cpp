@@ -25,7 +25,7 @@ static constexpr int64_t V = 537;
 static constexpr int64_t EINSATZ = V + 256;   // Start sofort bei Sample 0: Einsatz bei 793
 static constexpr int64_t U = 5760;            // Quell-Frames je 1/16 der 125-BPM-Quellen
 static constexpr int64_t N = 16 * U;          // 92 160 Frames, 4 Beats
-static const double MITTE = 0.70710677;       // Pan Mitte (Gesetz −3 dB)
+static const double MITTE = 1.0;              // centre pan of the track strip: 0 dB (balance law)
 static const double PI = 3.14159265358979323846;
 
 namespace {

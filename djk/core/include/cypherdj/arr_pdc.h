@@ -97,6 +97,16 @@ inline int arr_kette_latenz(const ArrKette& k) {
   return n;
 }
 
+// The latency of the instrument of track i (0-based) in front of its chain: its graph, or for a rack (AM-3) the largest latency of its members. The rack sink delays the other members
+// up to it (ArrRackSenke), so the whole track has this one latency.
+inline int arr_instrument_latenz(const ArrSnapshot& s, int i) {
+  const ArrSpur& sp = s.spur[i];
+  int n = sp.bk_latenz;
+  if (sp.art == ArrArt::rack)
+    for (int g = 0; g < sp.n_glieder && g < ARR_RACK_GLIEDER; ++g) n = std::max(n, s.platz(sp.glied[g].platz).bk_latenz);
+  return n;
+}
+
 // Fills s.pdc from the chains and the routing of the snapshot (see the model above). Returns false when a delay would not fit a ring (the loader refuses the playback).
 inline bool arr_pdc_rechnen(ArrSnapshot& s) {
   ArrPdcTabelle t{};
@@ -108,7 +118,7 @@ inline bool arr_pdc_rechnen(ArrSnapshot& s) {
   bool grp_benutzt[ARR_GRUPPEN] = {};
   for (int i = 0; i < ARR_SPUREN; ++i) {
     if (s.spur[i].nr <= 0) continue;
-    a_spur[i] = s.spur[i].bk_latenz + arr_kette_latenz(s.kette[i]);   // an instrument graph's latency sits in front of the chain
+    a_spur[i] = arr_instrument_latenz(s, i) + arr_kette_latenz(s.kette[i]);   // an instrument graph's latency sits in front of the chain
     t_trk = std::max(t_trk, a_spur[i]);
     if (s.spur[i].ausgang > 0 && s.spur[i].ausgang <= ARR_GRUPPEN) grp_benutzt[s.spur[i].ausgang - 1] = true;
   }
@@ -238,12 +248,7 @@ class ArrPdc {
   bool kreuzt(int key, int d) const { return zuletzt_[key] + 1 == blk_ && (fr_[key] > 0 || h_[key] != std::clamp(d, 0, ARR_PDC_RING - 1)); }
   int historie(int key) const { return h_[key]; }   // test seam: the delay in force (0: none; the ring is fed anyway)
 
- private:
-  static constexpr int N = ARR_PDC_SCHLUESSEL;
-  static constexpr uint32_t MASKE = static_cast<uint32_t>(ARR_PDC_RING - 1);
-  static_assert((ARR_PDC_RING & (ARR_PDC_RING - 1)) == 0, "the rings are indexed with a mask");
-
-  // One channel: the output (into tmp, then into x) reads the ring for samples before this block and x for samples of it; only then the ring takes the input block. A tap v at block
+  // One channel (also the member alignment of the rack sink, on rings of its own): the output (into tmp, then into x) reads the ring for samples before this block and x for samples of it; only then the ring takes the input block. A tap v at block
   // sample t is the input sample t - v: in the ring when t - v < 0 and it is not older than the valid history, else 0. y[t] = A + g (B - A) while the fade runs (A the old delay ha,
   // B the new d, g rising 1/PDC_BLENDE .. 1 over the fr0 samples left), then B.
   static void kanal(float* ring, float* x, int m, int d, int ha, int fr0, int valid, uint32_t wp0, float* tmp, bool rechnen) {
@@ -270,6 +275,11 @@ class ArrPdc {
     if (erste < m) std::memcpy(ring, x + erste, sizeof(float) * static_cast<size_t>(m - erste));
     if (rechnen) std::memcpy(x, tmp, sizeof(float) * static_cast<size_t>(m));
   }
+
+ private:
+  static constexpr int N = ARR_PDC_SCHLUESSEL;
+  static constexpr uint32_t MASKE = static_cast<uint32_t>(ARR_PDC_RING - 1);
+  static_assert((ARR_PDC_RING & (ARR_PDC_RING - 1)) == 0, "the rings are indexed with a mask");
 
   // The histories are 2 x N x ARR_PDC_RING floats (3.1 MiB at 8192): preallocated once in the constructor on the heap, never in the callback. As members of the object they overflowed
   // the stack of every test (and of any caller) that holds an Arrangement by value; the per-place pointers keep the indexing as it was.

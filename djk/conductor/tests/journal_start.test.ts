@@ -69,8 +69,8 @@ test('the leitstand port is waited for 30 s (not 10 s), the comment names the me
   const kommentar = zeilen.slice(Math.max(0, i - 4), i).filter((z) => z.startsWith('#')).join(' ');
   assert.match(kommentar, /11 s/);
   assert.match(kommentar, /2 GB/);
-  // the other waits stay as they were
-  assert.match(text, /^warte 10 "\$U_OF" lauscht t "\$P_OF"/m);
+  // the page gets more: its first start on a slow computer reads every module from a cold disk
+  assert.match(text, /^warte 40 "\$U_OF" lauscht t "\$P_OF"/m);
 });
 
 // --- the evaluation refuses a lean journal ---

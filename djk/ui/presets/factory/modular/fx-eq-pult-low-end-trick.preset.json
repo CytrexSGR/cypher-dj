@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "name": "Pult EQ / Low End Trick",
+ "name": "Desk EQ / Low End Trick",
  "geraet_typ": "instrument",
  "geraet": "baukasten",
  "graph": "fx-eq-pult",

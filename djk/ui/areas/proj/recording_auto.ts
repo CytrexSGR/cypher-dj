@@ -3,6 +3,7 @@
 // gesture as D13 says, shapes what is written by the mode (D14), simplifies it (D15) and writes it in the order of D13a (D16).
 // The collector knows nothing of the core or the project store: the session gives it a `AutoWirt`.
 import { laneWert, type Punkt } from '../../project/lane.ts';
+import { pultArrTracks, numberPattern } from '../../../contract/pult.ts';
 import type { Lane, Projekt, Spur } from '../../project/model.ts';
 import { laneStart } from '../../project/commands.ts';
 import { vereinfache } from '../../project/simplify.ts';
@@ -14,7 +15,7 @@ export const AUFNAHME_ZIELE = KERN_AUTO_ZIELE;                    // the fields 
 export type AufnahmeZiel = (typeof AUFNAHME_ZIELE)[number];
 export type Modus = 0 | 1 | 2;                                    // touch, latch, write (D11)
 export const MODUS_NAMEN = ['touch', 'latch', 'write'] as const;
-const FELD_PFAD = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/(fader|pan|mute|solo)$/;
+export const FELD_PFAD = new RegExp(String.raw`^spur\/${numberPattern(1, pultArrTracks)}\/(fader|pan|mute|solo)$`);
 const NAHT_EPS = 1e-6;                                            // a fall of the project beat larger than this is a loop seam (D12, D14)
 export const MAUS_SICHERUNG_MS = 60_000;                          // D13: a mouse gesture without any end event is closed after this long
 export const STOPP_GNADE_MS = 60;                                 // D13a/D12: a held point arrives AFTER the stopped /zustand/arr (one block later)

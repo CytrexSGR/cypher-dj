@@ -12,6 +12,8 @@ test('Studio S6 T2: /spur schickt Kanalzug-Fahrten als /k/teil ab der Takt-Eins,
   const { o, url, log } = await stapel(t, [], { live: true });
   await stromSpuren(o, 1, 2, 3, 5);   // the alias paths erz/<n> need the strom tracks of the live project
   const teile = () => log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/teil');
+  // the alias erz/2 means the strom track of stream 2: its number comes after the tracks of the loop player
+  const erz2 = () => `spur/${o.proj.sitzung.aktuell().j.projekt.spuren.find((x) => x.strom === Number(spur.fahrten[0].ziel.split('/')[1])).nr}`;
   const spur = { name: 'aus-2', fahrten: [
     { ziel: 'erz/2/filter', ab_takt: 1, takte: 2, nach: -0.6 },
     { ziel: 'erz/2/fader', ab_takt: 3, takte: 1, nach: -200 },
@@ -20,7 +22,7 @@ test('Studio S6 T2: /spur schickt Kanalzug-Fahrten als /k/teil ab der Takt-Eins,
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.equal(r.j.anker_beat % 4, 0); assert.equal(r.j.teile, 2);
   assert.deepEqual(teile().slice(-2).map((z) => [z.felder.pfad, z.felder.ab_beat - r.j.anker_beat, z.felder.dauer_beats, z.felder.politik, z.felder.form, z.felder.plan, z.felder.quelle]),
-    [['spur/2/filter', 0, 8, 0, 1, 'spur:aus-2', 'cypher'], ['spur/2/fader', 8, 4, 1, 1, 'spur:aus-2', 'cypher']]);
+    [[`${erz2()}/filter`, 0, 8, 0, 1, 'spur:aus-2', 'cypher'], [`${erz2()}/fader`, 8, 4, 1, 1, 'spur:aus-2', 'cypher']]);
   assert.deepEqual((await (await fetch(`${url}/spur`)).json()).map((s) => [s.name, s.quelle, s.anker_beat]), [['aus-2', 'cypher', r.j.anker_beat]]);
   assert.equal((await postJson(url, '/spur', { spur }, CYPHER)).j.fehler, 'laeuft');
   // Stopp: /k/abbruch mit dem Plan der Spur, danach keine laufende Spur
@@ -39,7 +41,7 @@ test('Studio S6 T2: /spur schickt Kanalzug-Fahrten als /k/teil ab der Takt-Eins,
   assert.equal(y.code, 200, JSON.stringify(y.j)); assert.equal(teile().at(-1).felder.quelle, 'andreas');
   // Strudel-Kanal (Andreas 2026-09-29): Cypher darf ihn aufziehen
   const erz = await postJson(url, '/spur', { spur: { name: 'auf-2', fahrten: [{ ziel: 'erz/2/fader', ab_takt: 1, takte: 4, nach: 0 }] } }, CYPHER);
-  assert.equal(erz.code, 200, JSON.stringify(erz.j)); assert.equal(teile().at(-1).felder.pfad, 'spur/2/fader');
+  assert.equal(erz.code, 200, JSON.stringify(erz.j)); assert.equal(teile().at(-1).felder.pfad, `${erz2()}/fader`);
   assert.notEqual(erz.j.quittung?.status, 6, `Kern lehnt ab: ${JSON.stringify(erz.j.quittung)}`);   // Final-Review F6: auch die Kern-Quittung, nicht nur HTTP 200
   // Form
   assert.equal((await postJson(url, '/spur', { spur: { name: 'X', fahrten: [] } })).code, 400);

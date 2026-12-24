@@ -153,12 +153,15 @@ void Stellwerk::prozess(int64_t s0, int n) {
   } else {
     z_.zyklen_voll++;
     if (n_direkt_ > 0) {
+      // Only as many per cycle as get a course slot (the melder reports from those): a restore sets hundreds at once. The rest keeps its
+      // flag and follows in the next cycles; half of the slots stay free for ramps and the hand.
       for (int r = 0; r < tab_.anzahl(); r++) {
         if (!reg_[r].direkt) continue;
+        if (reg_[r].slot < 0 && n_aend_ >= MAX_BEWEGT / 2) continue;
         reg_[r].direkt = false;
+        n_direkt_--;
         setze_wert(r, 0, reg_[r].wert);
       }
-      n_direkt_ = 0;
     }
     int ks = 0, kh = 0, kr = 0;
     int i = 0;

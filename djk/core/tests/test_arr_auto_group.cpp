@@ -271,8 +271,10 @@ uint64_t szenario_ohne_grp_lane(const cdj::ArrAudio* a, const cdj::ArrAudio* sin
   return hash_aus(t);
 }
 // taken from the build of int-0112 @ 73c823af1 (before this task's core change), see the commit message
-constexpr uint64_t HASH_OHNE_GRP_LANE_VOR = 0x6c4e1caeabd5a5e3ULL;
-constexpr uint64_t HASH_OHNE_GRP_LANE_VOR_TAUSCH = 0x37280c036b8b01f3ULL;
+// Re-pinned 2026-12-22 (ADR 053, balance pan law on tracks). Old against new build: without the track pan lane every output sample is sqrt(2) times the old one
+// (to 7e-6 of the peak), nothing else moved; the group pan was a balance before and after.
+constexpr uint64_t HASH_OHNE_GRP_LANE_VOR = 0x6146df91a1926f73ULL;
+constexpr uint64_t HASH_OHNE_GRP_LANE_VOR_TAUSCH = 0x633365d4b350f163ULL;
 
 void kern_faelle() {
   auto a = Audio::gleich(1200000, 0.25f);
@@ -398,7 +400,7 @@ void kern_faelle() {
     }
     const double g_vor = lin_db(buf[halt - 1]), g_soll = lin_db(-6.0);
     PRUEF_NAH(g_vor, lin_db(-20.0), 1e-5);   // the lane played up to the stop
-    PRUEF(std::fabs(t.l[halt - 100]) > 0.01 && std::fabs(t.l[halt - 100]) < 0.06);   // and was heard: about 0.354 * 0.1
+    PRUEF(std::fabs(t.l[halt - 100]) > 0.01 && std::fabs(t.l[halt - 100]) < 0.06);   // and was heard: about 0.5 * 0.1
     double groesster = 0.0;
     for (int64_t x = halt; x < halt + 600; ++x) groesster = std::max(groesster, std::fabs(lin_db(buf[x]) - lin_db(buf[x - 1])));
     std::printf("e: stop blend, largest gain step %.6f (linear step %.6f)\n", groesster, (g_soll - g_vor) / 480.0);
@@ -455,7 +457,7 @@ struct Szene {
     if (!lane1.empty()) b.grp_lane(1, lane1);
     if (!lane2.empty()) b.grp_lane(2, lane2);
     t.laden(b.fertig());
-    x0 = 0.5 * 0.70710677;
+    x0 = 0.5;
   }
   void starten() { PRUEF(t.arr.start(0.0, 0, false, 0, V, 256, t.k)); }
   int64_t start_sample() { return t.arr.zustand(t.k, t.s).ursprung_sample; }

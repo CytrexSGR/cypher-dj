@@ -24,7 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type http from 'node:http';
 import type { Bereich, BereichKontext } from '../../http/router.ts';
-import { json, koerper } from '../../http/transport.ts';
+import { BODY_MAX, json, koerper } from '../../http/transport.ts';
 import { erlaubteWurzeln, type Wurzel } from '../../importe.ts';
 import { instanz, referenzOrdnerVorgabe, renderProgramm, wirtOrdnerVorgabe } from '../../paths.ts';
 import { wirtStand } from './instrument_host.ts';
@@ -889,7 +889,7 @@ export class Ausgabe {
 export async function leseKoerper(q: http.IncomingMessage): Promise<Record<string, unknown>> {
   try { return await koerper(q); } catch (e) {                         // RR2: http/transport.ts meldet deutsch, der text bleibt englisch (6.34)
     const m = (e as Error).message;
-    throw new AusgabeFehler('argument_ungueltig', m === 'zu groß' ? 'unreadable request body (larger than 32 KiB)'
+    throw new AusgabeFehler('argument_ungueltig', m === 'zu groß' ? `unreadable request body (larger than ${BODY_MAX / 1048576} MiB)`
       : m === 'kein Objekt' ? 'unreadable request body (not a JSON object)' : 'unreadable request body (no valid JSON)');
   }
 }

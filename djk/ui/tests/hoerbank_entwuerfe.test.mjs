@@ -109,6 +109,15 @@ test('behalten keeps a draft: it becomes a user preset of Cypher, its verdict fo
   assert.deepEqual(wieder.doppelt, [{ name: 'Keeper Copy', id: 'nutzer:baukasten/keeper' }], 'a kept sound is not built again');
 });
 
+test('a kept draft leaves the draft store whoever wrote its file: one without the author mark is not offered again', async (t) => {
+  const s = mit(t);
+  const r = s.lager.speicher.speichere({ ...entwurf('Unsigned'), geraet: 'baukasten' });   // as a script writes it: no autor
+  const id = `entwurf:baukasten/${r.slug}`;
+  await s.bank.entwurfEinreihen([id]);
+  assert.equal((await s.bank.urteil('behalten')).befoerdert.nach, 'nutzer:baukasten/unsigned');
+  assert.deepEqual(s.lager.liste(), []);
+});
+
 test('behalten with a taken library name numbers the preset', async (t) => {
   const s = mit(t);
   s.speicher.speichere({ ...entwurf('Taken'), geraet: 'baukasten', werte: { knob4: 0.9 } });

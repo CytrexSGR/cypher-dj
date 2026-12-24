@@ -4,6 +4,9 @@
 // ihr wartender Start und ihr Freeze enden, weitere Befehle abgelehnt; ein laufender Transport läuft weiter) und senkt keinen Fader; die KI-Kanal-Liste wird geführt (Spuren nur als spur/0, E3 P1) und senkt nichts.
 
 import { SPIELKANAELE, KANALZUG_KANAELE, LEDS } from './contract.mjs';
+import { entityAlternation, pultInstrumentStreams } from '../pult.ts';
+
+const LATENZ_ZIEL = new RegExp(`^(?:${entityAlternation('alias_stream')}|${entityAlternation('send')})$`);   // a MIDI stream of the studio or a send
 
 function kiStopp(K, s, quelle, grund) {
   for (const t of K.offeneTeile().filter((x) => x.quelle === 'cypher')) K.abbrechen(t, s, 'ki_stopp');
@@ -67,12 +70,12 @@ export default {
       K.sofort(b, () => { K.lernen = a.an === 1 ? a.id : null; return null; });
     },
     '/k/live/tasten': (K, a, b) => {  // N2: the stream that plays the keys of the midi_ein places; every source may, range check only
-      if (!(a.strom === 0 || (a.strom >= 2 && a.strom <= 10 && a.strom !== 4 && a.strom !== 8))) return K.q(b, 6, 'ausserhalb_bereich');
+      if (!(a.strom === 0 || pultInstrumentStreams.includes(a.strom))) return K.q(b, 6, 'ausserhalb_bereich');
       K.sofort(b, () => { K.tastenZiel = a.strom; return null; });
     },
     '/k/latenz': (K, a, b) => {
       // spec 3.5: the MIDI streams of the studio (1, 2, 3, 5, 6, 7, 9, 10) or an effect slot (fx/1..4), 0..48000 samples (as the core, net_ai.cpp)
-      if (!/^(erz\/(1|2|3|5|6|7|9|10)|fx\/[1-4])$/.test(a.ziel) || a.samples < 0 || a.samples > 48000) return K.q(b, 6, 'ausserhalb_bereich');
+      if (!LATENZ_ZIEL.test(a.ziel) || a.samples < 0 || a.samples > 48000) return K.q(b, 6, 'ausserhalb_bereich');
       K.sofort(b, () => { K.latenz[a.ziel] = a.samples; return null; });
     },
     '/test/klick': (K, a, b) => {

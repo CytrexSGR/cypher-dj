@@ -4,12 +4,12 @@ import { oeffneInstrumentWahl } from './instrument_choice.js';
 import { graphAblehnung } from './graph_ablehnung.js';
 import { vorgaben as panelVorgaben } from './panel.js';
 import { surgeFensterKnopf, SURGE_FENSTER, surgeFensterSenden } from './surge_adapter.js';
-import { istVonHost, rb338HostZuPanel, hostKnobName } from './host_adapter.js';
+import { istVonHost, rb338HostZuPanel, hostKnobName, hostFolge } from './host_adapter.js';
 import { standardBeschreibung, tagVonGraph, baueKopf } from './panel_kopf.js';
 import { fehlerText } from './presets.js';   // 1.16: preset browser
 import { $, $$, melde, postJson, zustand } from './page_state.js';
 import { instrumenteSichtbar, platteBauen } from './effects_gemeinsam.js';
-import { baueSendKnobs, hostLernOpt, lernModus, lernModusUmschalten, lernSchicken, lernen } from './learn_view.js';
+import { baueSendKnobs, hostLernOpt, hostLernZiele, lernModus, lernModusUmschalten, lernSchicken, lernen } from './learn_view.js';
 import { bindeKnobs } from './effects_view.js';
 import { instrumenteAnsicht, presetSenden, wendeKanalPresetAn } from './effects_bindung.js';
 import { zeigeRemix } from './remix_window.js';
@@ -244,6 +244,7 @@ async function sichereKanalPreset(kanal, graph, name, adapter) {
   for (let n = 1; n <= 64; n++) werte[`knob${n}`] = adapter.get(`k${n}`) ?? 0.5;
   const r = await presetSenden('/presets', { name, geraet: 'baukasten', graph, werte, beschreibung, tags: tagVonGraph(graph) ? [tagVonGraph(graph)] : [] });
   if (r.code !== 200 && r.code !== 201) return { ok: false, text: fehlerText(r) };
+  if (r.j?.slug) kopfPreset.set(`${kanal}|${graph}`, { id: `${r.j.herkunft}:${r.j.geraet}/${r.j.slug}`, name });   // the picker shows what was just saved
   await holeKopfRegister();
   return { ok: true, text: `Preset "${name}" saved` };
 }
@@ -269,6 +270,7 @@ export async function schickeVorgaben(kanal, werte) {
   for (const [param, nach] of Object.entries(werte)) {
     let a;
     try { a = await postJson('/regler', { pfad: bkPfad(kanal, param), nach, ab: 'jetzt' }); } catch (e) { melde(`Panel defaults not sent: ${e.message}`, true); return; }
+    if (a.j?.fehler === 'kein_graph') return;   // the first graph of a stream: no knob rows before it; POST /graph sets the graph's own defaults
     if (!a.ok) { melde(`Panel defaults refused: ${a.j?.text ?? a.j?.fehler ?? a.code}`, true); return; }
   }
 }
@@ -284,6 +286,14 @@ export const hostKarten = neueHostKarten({
   holeRb338: () => holeRb338(), holeSurge: () => holeSurge(), holePanel: (n) => holePanel(n), graphen: () => graphenInfo.graphen, melde,
   beiAbgelehnt: (k) => hostListen.get(k)?._fp?.aktualisiere(true),
 });
+const hostFolgeWartet = new Set();   // channels whose host panel redraw is queued (the hand stream is at most 20 Hz, one redraw per frame is enough)
+/** A controller moved a slot row (/e/hand): when it is a learned host mapping, the host panel control follows the value (nothing is sent to the host). */
+export function hostFolgen(pfad, wert) {
+  const k = hostFolge(hostLernZiele(), pfad, wert, (kanal) => hostKarten.eintrag(kanal)?.adapter);
+  if (!k || hostFolgeWartet.has(k)) return;
+  hostFolgeWartet.add(k);
+  (globalThis.requestAnimationFrame ?? ((f) => setTimeout(f, 16)))(() => { hostFolgeWartet.delete(k); hostListen.get(k)?._fp?.aktualisiere(); });
+}
 /** The picker button of an instrument channel was clicked: opens the shared picker under it; a choice loads the graph ('' = Off / the host). */
 export function oeffneGraphWahl(kanal, anker) {
   const r = anker?.getBoundingClientRect?.() ?? { left: 0, bottom: 0 };
@@ -389,7 +399,8 @@ export async function waehleGraph(kanal, name) {
   let r;
   const gewaehlt = graphenInfo.graphen.find((g) => g.name === name);   // its kind decides whether a strip graph is a synth in front
   if (lernen.wartet?.pfad?.startsWith(`${kanal}/bk/`)) lernSchicken('/lernen', { pfad: null });   // the knob it waited for is about to change meaning
-  if (name) { const info = await holePanel(name); if (info) await schickeVorgaben(kanal, panelVorgaben(info.panel)); }   // every graph with knobs has a panel (file or automatic)
+  // every graph with knobs has a panel (file or automatic); the graph that is loaded already keeps its knobs (audit G1)
+  if (name && name !== graphenGeladen[kanal]) { const info = await holePanel(name); if (info) await schickeVorgaben(kanal, panelVorgaben(info.panel)); }
   try { r = await postJson('/graph', { kanal, name }); } catch (e) { melde(`Page server unreachable: ${e.message}`, true); zeigeGraphWahl(true); return; }
   window.djkGesendet.push({ graph: { kanal, name }, code: r.code, antwort: r.j });
   const abgelehnt = graphAblehnung(r);

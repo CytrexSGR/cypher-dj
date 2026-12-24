@@ -1,7 +1,7 @@
 // EFFECTS area basics: channel lists, spectrum views, the device page switch, plate building.
 import { spektrumFlaeche, SpektrumLeihe, SpektrumAnsicht, SPEKTRUM_FRIST_MS } from './spectrum.js';   // 1.15 A7b: spectrum view
 import { GRAPH_KANAL_ART } from './effects.js';
-import { geraeteseiteKlasse, instrumentLabel } from './instruments_view.js';
+import { geraeteseiteKlasse, instrumentLabel, instrumentTap } from './instruments_view.js';
 import { baueFrontplatte } from './panel.js';
 import { geraeteknopfHtml } from './panel_kopf.js';
 import { $, $$, melde, zustand } from './page_state.js';
@@ -11,6 +11,9 @@ import { tabletModus } from './seitenrahmen.js';
 import { holeLernen, lernAbbrechenFuer, lernSchicken, lernen } from './learn_view.js';
 import { zeigeRegister } from './register_view.js';
 import { fokus } from './controller_fokus.js';
+import { CONTAINER, stromVonKanal } from './kanaele.js';
+import { stromPlatzKanal } from './slots.js';
+import { live } from './live_view.js';
 import { FX_KANAELE, FX_INDEX } from './live_kanaele.js';
 import { oeffneFensterRoh } from './window_open.js';
 export { FX_KANAELE, FX_INDEX };
@@ -33,22 +36,36 @@ function oeffneControllerFenster() {
 }
 // The spectrum views on the page: the EFFECTS one and, on the device page, the plate cell or the strip. All are fed by the same frames (one global source).
 export const spektrumAnsichten = new Set();
-function spektrumAnmelden(a) {
+export function spektrumAnmelden(a) {
   for (const x of spektrumAnsichten) if (x.l && x.l.isConnected === false) spektrumAnsichten.delete(x);   // views of rebuilt plates
   spektrumAnsichten.add(a);
   a.setzeQuelle(zustand.regler?.['spektrum/kanal'] ?? 0);
   spektrumNachsehen();
 }
 function spektrumAbmelden() {   // every view but the EFFECTS one: those of plates that are gone (rebuild, close)
-  for (const x of spektrumAnsichten) if (x !== spektrumAnsicht) spektrumAnsichten.delete(x);
+  for (const x of spektrumAnsichten) if (x !== spektrumAnsicht && !x.fest) spektrumAnsichten.delete(x);
 }
+/** A view on the device page: it stands for the strip that sounds the chosen channel and shows no other source. */
+function geraetAnmelden(a) { a.ziel = () => geraeteZiel; spektrumAnmelden(a); }
 function spektrumStreifen(liste) {
   const { wurzel, ansicht } = spektrumFlaeche(document);
   wurzel.classList.add('fp-spektrumstreifen');
   liste.append(wurzel);
-  spektrumAnmelden(ansicht);
+  geraetAnmelden(ansicht);
 }
-export const spektrumLeihe = new SpektrumLeihe({ speicher: (() => { try { return window.sessionStorage; } catch { return null; } })(), kanaele: Object.keys(GRAPH_KANAL_ART).filter((k) => GRAPH_KANAL_ART[k] === 'instrument'),
+// A stream has no spectrum of its own: the device page borrows the one of the strip of the place that plays it. '' while no place does.
+let geraeteZiel = '';
+/** Called when the chosen channel, the places or the live project change. `neu`: borrow again even for the same strip (opening, another tab). */
+export function folgeGeraeteSpektrum(neu = false) {
+  if (!geraeteseiteAn) return;
+  const k = instrumenteAnsicht.gewaehlt(), n = stromVonKanal(k);
+  const ziel = n === null ? k : stromPlatzKanal(zustand.plaetze, live.projekt, n) ?? '';
+  if (!neu && ziel === geraeteZiel) return;
+  geraeteZiel = ziel;
+  if (ziel) spektrumLeihe.oeffnen(ziel); else spektrumLeihe.schliessen();
+  for (const a of spektrumAnsichten) if (a.ziel) a.zeichne();
+}
+export const spektrumLeihe = new SpektrumLeihe({ speicher: (() => { try { return window.sessionStorage; } catch { return null; } })(), kanaele: [...new Set([...Object.keys(GRAPH_KANAL_ART).filter((k) => GRAPH_KANAL_ART[k] === 'instrument'), ...CONTAINER.map((c) => c.pfad), 'master'])],   // 'master': the spectrum behind a MASTER EQ
   aktuell: () => zustand.regler?.['spektrum/kanal'], sende: (p, n) => sendeWerkzeug(p, n),
   beacon: (pfad, nach) => { const body = JSON.stringify({ pfad, nach, ab: 'jetzt' }); try { if (navigator.sendBeacon('/regler', new Blob([body], { type: 'application/json' }))) return; } catch { /* fetch below */ } try { fetch('/regler', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }); } catch { /* page is gone */ } },
   neuGeladen: (() => { try { return performance.getEntriesByType('navigation')[0]?.type === 'reload'; } catch { return false; } })() });   // a duplicated tab is not a reload: it must not undo the original's lease
@@ -66,7 +83,7 @@ export function setzeGeraeteseite(an, neuBauen = true) {
     document.body.style.setProperty('--geraete-oben', `${Math.max(0, Math.round(kopf?.bottom ?? 64)) + 6}px`);
   } else document.body.style.removeProperty('--geraete-oben');
   if (an !== war) {   // transitions only (a resize call keeps the source); the spectrum row is borrowed while the page is open and restored on every way out
-    if (an) spektrumLeihe.oeffnen(instrumenteAnsicht.gewaehlt()); else { spektrumLeihe.schliessen(); spektrumAbmelden(); }
+    if (an) folgeGeraeteSpektrum(true); else { spektrumLeihe.schliessen(); spektrumAbmelden(); }
   }
   if (neuBauen && an !== war && instrumenteSichtbar()) instrumenteAnsicht.neuBauen();   // the plate is rebuilt wide (an) or narrow (closed); same host
 }
@@ -77,7 +94,8 @@ export function platteBauen(liste, opt) {
   const breit = breitFuer(liste);
   spektrumAbmelden();   // the views of the plates this build replaces
   let spektren = 0;
-  const fp = baueFrontplatte(liste, { ...opt, breit, ...(breit ? { beiSpektrum: (a) => { spektren++; spektrumAnmelden(a); } } : {}) });
+  const heard = breit ? instrumentTap(liste.closest('.instrument-koerper')?.dataset.kanal) : null;   // its measured spectrum lies behind the filter curve
+  const fp = baueFrontplatte(liste, { ...opt, breit, ...(breit ? { beiSpektrum: (a) => { spektren++; geraetAnmelden(a); } } : {}), ...(heard ? { spektrum: { tap: heard.tap } } : {}) });
   if (breit && !spektren) spektrumStreifen(liste);   // a panel without a spektrum control: the channel spectrum in a strip under the plate
   if (liste.closest('#instrumente') && !istGeraeteseite()) liste.querySelector('.fp-kopf')?.insertAdjacentHTML('beforeend', geraeteknopfHtml(false));   // opens; the closer sits in the tab strip
   return fp;
@@ -136,7 +154,9 @@ export async function setzeKomp(pfad, nach) {
   } catch (e) { melde(`Page server unreachable: ${e.message}`, true); }
 }
 // 1.15 A7b: the spectrum view in the EFFECTS panel. The selector is the kern's row spektrum/kanal (echo /e/regler, state snapshot); frames come as /zustand/spektrum.
-const spektrumAnsicht = new SpektrumAnsicht({ leinwand: $('#spektrum-leinwand'), wahl: $('#spektrum-quelle'), info: $('#spektrum-info'), sende: sendeWerkzeug });
+/** A source picked by hand (the selector of the SPECTRUM window, a card's SPECTRUM entry): the lease of the open pictures keeps it. */
+export function waehleSpektrum(wert) { spektrumLeihe.nutzerWahl(wert); return sendeWerkzeug('spektrum/kanal', wert); }
+const spektrumAnsicht = new SpektrumAnsicht({ leinwand: $('#spektrum-leinwand'), wahl: $('#spektrum-quelle'), info: $('#spektrum-info'), sende: (_pfad, wert) => waehleSpektrum(wert) });
 spektrumAnsichten.add(spektrumAnsicht);
 let spektrumTimer = null;
 export function spektrumNachsehen() {   // after the last frame the plot must go empty by itself (no event arrives then)

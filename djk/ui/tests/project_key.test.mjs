@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { fuehreAus, fuehreListeAus, BefehlFehler, DUCK_DURCH_KICK_WERTE } from '../project/commands.ts';
 import { neuesProjekt, pruefeProjekt, kanonisch, wiedergabeSicht, alleInserts, insertVorgabe } from '../project/model.ts';
 import { INSERT_ARTEN } from '../project/insert_key.ts';
-import { SCHLUESSEL_GRUND, SCHLUESSEL_ZELLEN } from '../project/key_table.ts';
+import { SCHLUESSEL_DJ, SCHLUESSEL_GRUND, SCHLUESSEL_ZELLEN } from '../project/key_table.ts';
+import { pultPlaces, pultPlaceNumbers, pultContainerPlayer } from '../../contract/pult.ts';
 import { schluesselErlaubt, pruefeSchluessel } from '../project/routing_rules.ts';
 import { uebersetze } from '../project/playback.ts';
 import { Verlauf, aendere, rueckgaengig } from '../project/history.ts';
@@ -76,13 +77,26 @@ test('model: key validation (closed fields, one key per stage, never {spur, pre}
   kaputt((i) => { i.key = { quelle: 'grp', nr: 5, punkt: 'post' }; });           // no group 5
   kaputt((i) => { i.key = { quelle: 'ret', nr: 3, punkt: 'post' }; });           // no return 3
   kaputt((i) => { i.key = { quelle: 'erz', nr: 2, punkt: 'post' }; });           // erz/2 is not on the DJ list
-  kaputt((i) => { i.key = { quelle: 'deck', nr: 5, punkt: 'post' }; });
+  kaputt((i) => { i.key = { quelle: 'deck', nr: pultPlaces + 1, punkt: 'post' }; });
   kaputt((i) => { i.key = { quelle: 'deck', nr: 1, punkt: 'pre' }; });           // a DJ input has the point post only
   kaputt((i) => { i.art = 'saett'; i.werte = insertVorgabe('saett'); });         // only a compressor and an EQ have a key (EQ since strand 5 slice 4)
   // negative control: the legal forms pass
   for (const key of [{ quelle: 'grp', nr: 1, punkt: 'pre' }, { quelle: 'grp', nr: 2, punkt: 'post' }, { quelle: 'ret', nr: 2, punkt: 'post' },
     { quelle: 'deck', nr: 4, punkt: 'post' }, { quelle: 'erz', nr: 1, punkt: 'post' }, { quelle: 'spur', nr: 4, punkt: 'post' }]) {
     assert.equal(mutiere((i) => { i.key = key; }).fehler, undefined, JSON.stringify(key));
+  }
+});
+
+// A deck key is what the player of that place plays. A place without a player (the module places, the loop player's) has nothing a stage of the
+// arrangement could hear: what sounds there is the arrangement's own output, so the key would be silent.
+test('a deck key of a place without a player is refused with its reason', () => {
+  const p = mitAllem();
+  for (const nr of pultPlaceNumbers) {
+    const a = schluesselErlaubt(p, 's1', { quelle: 'deck', nr, punkt: 'post' });
+    if (pultContainerPlayer[nr - 1] !== null) { assert.equal(a, null, `deck/${nr}`); continue; }
+    assert.equal(a?.grund, 'sidechain_quelle', `deck/${nr}`);
+    assert.match(a.text, /has no player/, a.text);
+    lehntAb(p, { befehl: 'insert_setzen', strang_id: 's1', pos: 0, art: 'komp', key: { quelle: 'deck', nr } }, 'sidechain_quelle');
   }
 });
 
@@ -107,15 +121,17 @@ test('zellen_aus_vertrag_ts: every cell of the table (consumer x source x point)
   }
   assert.equal(gezaehlt, REGELN.verbraucher.length * REGELN.quellen.length * REGELN.punkte.length);
   assert.equal(gezaehlt, 32, 'positive control: the table has 32 cells and each was run');
-  // the DJ list: every entry of the data file
-  for (const e of REGELN.dj.erlaubt) for (let n = e.nr[0]; n <= e.nr[1]; n++) assert.equal(schluesselErlaubt(p, 's1', { quelle: e.quelle, nr: n, punkt: 'post' }), null, `${e.quelle}/${n}`);
-  for (const [liste, grund] of [[REGELN.dj.zyklus, 'sidechain_zyklus'], [REGELN.dj.quelle, 'sidechain_quelle']]) {
-    for (const e of liste) for (let n = e.nr[0]; n <= e.nr[1]; n++) {
+  // the DJ list: every entry of the data file, the place rules (deck, pad: per place kind, `je_art`) as the generator wrote them out
+  const djListe = (antwort) => SCHLUESSEL_DJ.filter((e) => e.antwort === antwort);
+  for (const e of djListe('ja')) for (let n = e.von; n <= e.bis; n++) assert.equal(schluesselErlaubt(p, 's1', { quelle: e.quelle, nr: n, punkt: 'post' }), null, `${e.quelle}/${n}`);
+  for (const [antwort, grund] of [['zyklus', 'sidechain_zyklus'], ['quelle', 'sidechain_quelle']]) {
+    for (const e of djListe(antwort)) for (let n = e.von; n <= e.bis; n++) {
       for (const strang of ['s1', 'g1', 'r1', 'master']) assert.equal(schluesselErlaubt(p, strang, { quelle: e.quelle, nr: n, punkt: 'post' })?.grund, grund, `${strang} ${e.quelle}/${n}`);
     }
   }
+  assert.equal(SCHLUESSEL_DJ.filter((e) => e.quelle === 'deck').reduce((n, e) => n + e.bis - e.von + 1, 0), pultPlaces, 'every place has its deck key rule');
   // not listed at all: quelle
-  assert.equal(schluesselErlaubt(p, 's1', { quelle: 'deck', nr: 5, punkt: 'post' })?.grund, 'sidechain_quelle');
+  assert.equal(schluesselErlaubt(p, 's1', { quelle: 'deck', nr: pultPlaces + 1, punkt: 'post' })?.grund, 'sidechain_quelle');
   assert.equal(schluesselErlaubt(p, 's1', { quelle: 'erz', nr: 9, punkt: 'post' })?.grund, 'sidechain_quelle');
 });
 
@@ -216,7 +232,7 @@ test('commands: every kind of refusal has a case with the named reason; allowed 
   lehntAb(p, { befehl: 'insert_setzen', strang_id: 'master', pos: 0, art: 'komp', key: { quelle: 'pm', punkt: 'post' } }, 'sidechain_zyklus');
   lehntAb(p, { befehl: 'insert_setzen', strang_id: 's1', pos: 0, art: 'komp', key: { quelle: 'erz', nr: 4 } }, 'sidechain_zyklus');
   // sidechain_quelle: the DJ inputs computed after the production mixer
-  for (const [quelle, nr] of [['erz', 2], ['erz', 3], ['erz', 5], ['erz', 8], ['pad', 1], ['pad', 2], ['erz', 9], ['deck', 5]]) {
+  for (const [quelle, nr] of [['erz', 2], ['erz', 3], ['erz', 5], ['erz', 8], ['pad', 1], ['pad', 2], ['erz', 9], ['deck', pultPlaces + 1]]) {
     lehntAb(p, { befehl: 'insert_setzen', strang_id: 's1', pos: 0, art: 'komp', key: { quelle, nr } }, 'sidechain_quelle');
   }
   // the refusal leaves nothing behind

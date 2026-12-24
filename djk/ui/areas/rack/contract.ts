@@ -106,17 +106,19 @@ export interface PadEinstellenAntwort { ok: true; note: RackNote; params: PadPar
 export interface RueckgaengigAnfrage { strom?: RackStrom }
 export interface RueckgaengigAntwort { ok: true; verbleibend: number }
 
-/** POST /rack/auswahl: the pad the learned knobs act on (W1-F). The rack view posts every pick; 404 `pad_unbekannt` when the kit has no such note. No edit, so the AI stop does not hold it. */
-export interface AuswahlAnfrage { strom?: RackStrom; note: RackNote }
+/** POST /rack/auswahl: the pad the learned knobs act on (W1-F). The rack view posts every pick; 404 `pad_unbekannt` when the kit has no such note. No edit, so the AI stop does not hold it.
+ *  `treffer`: the pick is a pad hit of a controller. While a learned knob moves, the pad of the knob stays; the answer names the pad that is selected then.
+ *  `leer`: the pick is an empty cell (any note of a stream with a kit). No pad is selected then (`auswahl` is null) and the learned knobs write nothing. */
+export interface AuswahlAnfrage { strom?: RackStrom; note: RackNote; treffer?: boolean; leer?: boolean }
 export interface AuswahlAntwort { ok: true; note: RackNote }
 
 /** POST /rack/anspielen: a hit through the core (`/erz/pad`; the core part is W2-C). */
 export interface AnspielenAnfrage { strom?: RackStrom; note: RackNote; vel?: number }
 export interface AnspielenAntwort { ok: true }
 
-/** POST /rack/resample (W4-B): the master or a deck strip for 1, 2 or 4 bars, recorded by the loop recorder and put on a pad. At another tempo than 128 BPM the take is stretched back
- *  to one bar at its own tempo, then the silence before the first onset is cut (`trim: false` keeps it). */
-export type ResampleQuelle = 'master' | 'deck/1' | 'deck/2' | 'pad/1' | 'pad/2';
+/** POST /rack/resample (W4-B): the master or a place strip for 1, 2 or 4 bars, recorded by the loop recorder and put on a pad with neutral pad settings. At another tempo than 128 BPM
+ *  the take is stretched back to its bars at its own tempo. The silence before the first onset stays (`trim: true` cuts it). */
+export type ResampleQuelle = 'master' | (typeof import('../../../contract/pult.ts').pultContainerPfad)[number];   // an inline type import: this file has no import statement (rack_contract.test.mjs)
 export type ResampleTakte = 1 | 2 | 4;
 export interface ResampleAnfrage { strom?: RackStrom; note: RackNote; quelle?: ResampleQuelle; takte?: ResampleTakte; name?: string; trim?: boolean }
 export interface ResampleAntwort {
@@ -124,7 +126,7 @@ export interface ResampleAntwort {
   frames: number;                // the length of the pad
   takte: ResampleTakte; quelle: ResampleQuelle;
   bpm: number;                   // the tempo of the take (128 when the loop was stored as recorded)
-  abgeschnitten_frames: number;  // the silence cut before the first onset
+  abgeschnitten_frames: number;  // the silence cut before the first onset (0 without `trim: true`)
 }
 
 /** POST /rack/pad_aus_schnitt (W4-B): slices of a workbench cut onto consecutive pads from `note` (the "to rack pad" target of the cut dialog). */
@@ -136,7 +138,7 @@ export interface WelleAntwort { ok: true; name: string; note: RackNote; n: numbe
 
 /** The reasons of a refusal (`grund` of `{ ok: false, grund, text, fehler }`) that only the rack routes answer with. */
 export type RackGrund = 'kit_unbekannt' | 'kit_voll' | 'pad_unbekannt' | 'parameter_unbekannt' | 'ausserhalb_bereich' | 'nichts_rueckgaengig' | 'quelle_unlesbar'
-  | 'aufnahme_nicht_verfuegbar' | 'aufnahme_abgelehnt' | 'aufnahme_keine_quittung' | 'aufnahme_zeitueberschreitung' | 'aufnahme_unlesbar' | 'aufnahme_stumm';
+  | 'aufnahme_nicht_verfuegbar' | 'aufnahme_abgelehnt' | 'aufnahme_keine_quittung' | 'aufnahme_zeitueberschreitung' | 'aufnahme_abgebrochen' | 'aufnahme_unlesbar' | 'aufnahme_stumm';
 
 /** The routes of the rack. The table is data: the server registers from it and the UI mock answers by it, so a route cannot exist on one side only. */
 export const RACK_ROUTEN = {

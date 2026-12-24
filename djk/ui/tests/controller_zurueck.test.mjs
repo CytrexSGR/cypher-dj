@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ReglerZurueck, laneTreibt, rackLaneTreibt } from '../areas/controller/zurueck.ts';
 import { BK_LIVE_SLOTS } from '../project/model.ts';
+import { REV_JETZT } from '../areas/proj/session.ts';
 
 const bk = (id, nr, extra = {}) => ({ id, nr, geraet: { art: 'intern', name: 'bk', graph: 'x', parameter: {} }, clips: [], ...extra });
 const projekt = (spuren, rev = 7) => ({ rev, spuren });
@@ -11,9 +12,10 @@ function bau(p, ruheMs = 25) {
   let offen = p === null ? null : { slug: 'a', projekt: p };
   const haken = { beiFrei: null };
   const ctx = { sende: (a, f) => { gesendet.push({ a, f }); return gesendet.length; }, warteQuittung: async () => { haken.beiFrei?.(); return { status: 3, grund: '' }; }, log: (z) => log.push(z) };
-  const zugang = { offen: () => offen, aendern: async (d, q) => { aendern.push({ d, q }); if (zugang.wirf) throw new Error('rev_veraltet'); return { code: 200, j: {} }; } };
+  const slugs = [];
+  const zugang = { offen: () => offen, aendern: async (d, q, slug) => { aendern.push({ d, q }); slugs.push(slug); if (zugang.wirf) throw new Error('rev_veraltet'); return { code: 200, j: {} }; } };
   const z = new ReglerZurueck(ctx, zugang, ruheMs);
-  return { z, gesendet, log, aendern, zugang, haken, setze: (n, slug = 'a') => { offen = n === null ? null : { slug, projekt: n }; } };
+  return { z, gesendet, log, aendern, slugs, zugang, haken, setze: (n, slug = 'a') => { offen = n === null ? null : { slug, projekt: n }; } };
 }
 const ev = (pfad, wert, halter = 'mensch') => ({ pfad, wert, halter });
 const warte = (ms = 120) => new Promise((r) => setTimeout(r, ms));
@@ -27,7 +29,27 @@ test('a controller grip on spur/3/bk/2 becomes ONE geraet_param_setzen for the t
   await warte();
   assert.deepEqual(x.gesendet, [{ a: '/k/hand/frei', f: { quelle: 'andreas', pfade: 'spur/3/bk/2' } }]);
   assert.equal(x.aendern.length, 1);
-  assert.deepEqual(x.aendern[0], { d: { rev: 7, label: 'Controller', befehle: [{ befehl: 'geraet_param_setzen', spur_id: 's9', param: 'k2', wert: 0.75 }] }, q: 'andreas' });
+  assert.deepEqual(x.aendern[0], { d: { rev: REV_JETZT, label: 'Controller', befehle: [{ befehl: 'geraet_param_setzen', spur_id: 's9', param: 'k2', wert: 0.75 }] }, q: 'andreas' });
+});
+
+// The session applies changes one after the other and refuses a stale rev: a rev read before the write's turn loses the knob
+test('a write-back that waits behind another project change still lands', async () => {
+  const x = bau(projekt([bk('s1', 1)]));
+  let rev = 7, kette = Promise.resolve();
+  const geschrieben = [];
+  x.zugang.aendern = (d) => {
+    const lauf = kette.then(async () => {
+      if (d.rev !== REV_JETZT && d.rev !== rev) throw new Error('rev_veraltet');
+      rev++; geschrieben.push(d.befehle[0].param);
+      return { code: 200, j: {} };
+    });
+    kette = lauf.catch(() => {});
+    return lauf;
+  };
+  x.z.ereignis(ev('spur/1/bk/1', 0.9)); x.z.ereignis(ev('spur/1/bk/2', 0.1));   // both read rev 7
+  await warte();
+  assert.deepEqual(geschrieben.sort(), ['k1', 'k2']);
+  assert.deepEqual(x.log, []);
 });
 
 test('two knobs give two commands; a knob that moves again after the rest gives a second one', async () => {
@@ -151,7 +173,8 @@ test('rack macro: three controller grips on rack/2/m1 give ONE rack_makro with t
   assert.equal(x.z.wartet('rack/2/m1'), true);
   await warte();
   assert.deepEqual(x.gesendet, [{ a: '/k/hand/frei', f: { quelle: 'andreas', pfade: 'rack/2/m1' } }]);
-  assert.deepEqual(x.aendern, [{ d: { rev: 7, label: 'Controller', befehle: [{ befehl: 'rack_makro', strang_id: 's2', nr: 1, wert: 0.8 }] }, q: 'andreas' }]);
+  assert.deepEqual(x.aendern, [{ d: { rev: REV_JETZT, label: 'Controller', befehle: [{ befehl: 'rack_makro', strang_id: 's2', nr: 1, wert: 0.8 }] }, q: 'andreas' }]);
+  assert.deepEqual(x.slugs, ['a'], 'the write names the project the knob was read in');
 });
 
 test('rack macro: holder andreas, a lane on the macro, a slot without a rack and the project value write nothing; bk rows still write', async () => {

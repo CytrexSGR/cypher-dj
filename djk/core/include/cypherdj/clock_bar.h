@@ -34,6 +34,30 @@ struct ClockTakt {   // callback thread only
   void zyklus(const Karte& k, int64_t n0, int n, bool an, bool neue_achse, ClockAus& aus) noexcept;
 };
 
+// The clock of one device port (spec 2026-12-23 I5, I6): the MIDI cable to hardware instruments. Unlike ClockTakt, ticks and transport are separate: ticks run while a
+// device of the cable sits on a place, Start and Stop follow the user. Everything leaves `lead` samples before the beat it belongs to, so that the device's sound, which
+// comes back that late, lands on the beat. No tick is ever written twice or left out (a device counts them from Start): after a lead change the ones that are due come at
+// once. Callback thread only, no allocation.
+struct DeviceClock {
+  enum State : int { stopped = 0, waiting = 1, running = 2 };
+  void clock(bool on) noexcept;   // ticks on or off; either way a Stop goes out (a device may run from before), off also drops the run
+  void run(bool on) noexcept;     // true: Start before the tick of the next bar one (only with the clock on); false: Stop now
+  void reconnected() noexcept { if (state_ == stopped) stop_due_ = true; }   // a (new) cable: a device that is not meant to run is told so
+  // Start before the next tick that is on time, whatever its place in the bar (ALIGN); false when the clock is off or the transport is not stopped.
+  bool probe() noexcept;
+  void probe_end() noexcept;      // Stop, the probe is over
+  // One cycle [n0, n0 + n) with the lead in samples; `new_axis`: the time axis jumped (/k/set/neu): Stop, the run is dropped. Returns the offset of a probe Start in
+  // this cycle, -1 without one.
+  int zyklus(const Karte& k, int64_t n0, int n, int64_t lead, int beats_per_bar, bool new_axis, ClockAus& out) noexcept;
+  bool on() const noexcept { return on_; }
+  int state() const noexcept { return state_; }
+
+ private:
+  bool on_ = false, ticking_ = false, stop_due_ = false, probe_ = false;
+  int state_ = stopped;
+  int64_t next_ = 0;   // next tick index, tick k lies on beat k / 24
+};
+
 // Writes the events in order, only t < n, one byte each; w(t, byte) is the port write.
 template <class Schreib>
 void clock_ausgeben(const ClockAus& a, uint32_t n, Schreib&& w) {

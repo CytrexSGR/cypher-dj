@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Projekte, AblageFehler } from '../project/storage.ts';
 import { startzeit } from '../lock.ts';
+import { fuehreListeAus } from '../project/commands.ts';
 
 const wurzel = () => fs.mkdtempSync(path.join(os.tmpdir(), 'djk-kopie-'));
 
@@ -55,4 +56,36 @@ test('kopiere: the copy does not keep the source wiedergabe_rev', () => {
   assert.equal(r.projekt.wiedergabe_rev, 0, 'the copy would be taken for a restart of the source playback');
   assert.equal(pr.lies(r.slug).wiedergabe_rev, 0);
   assert.equal(pr.lies(slug).wiedergabe_rev, 10, 'the source keeps its number');
+});
+
+// SAVE AS copies the folder: a hint into the source folder has to name the copy's own file, or the copy plays (and loses) the original's.
+test('kopiere: audio hints into the source folder point at the files of the copy, hints outside stay', () => {
+  const w = wurzel(), pr = new Projekte(w);
+  const { slug, projekt } = pr.lege('Alpha');
+  const eigen = path.join(w, slug, 'aufnahmen', 'take-1-1.wav'), fremd = path.join(w, 'outside.wav');
+  fs.mkdirSync(path.dirname(eigen)); fs.writeFileSync(eigen, 'a'); fs.writeFileSync(fremd, 'b');
+  let p = fuehreListeAus(projekt, [{ befehl: 'spur_neu', art: 'audio' }], { quelle: 'andreas' }).projekt;
+  [eigen, fremd].forEach((hinweis, i) => {
+    p = fuehreListeAus(p, [{ befehl: 'clip_neu', spur_id: p.spuren[0].id, art: 'audio', start_beat: i * 4, laenge_beats: 4, sha256: `${i}`.repeat(64),
+      pfad_hinweis: hinweis }], { quelle: 'andreas' }).projekt;
+  });
+  pr.speichere(slug, p);
+  const r = pr.kopiere(slug, 'Alpha v2');
+  const hinweise = (s) => pr.lies(s).spuren[0].clips.map((c) => c.quelle.pfad_hinweis);
+  assert.deepEqual(hinweise(r.slug), [path.join(w, r.slug, 'aufnahmen', 'take-1-1.wav'), fremd]);
+  assert.deepEqual(hinweise(slug), [eigen, fremd], 'the source keeps its hints');
+});
+
+test('kopiere: the original of an edited clip points at the file of the copy too', () => {
+  const w = wurzel(), pr = new Projekte(w);
+  const { slug, projekt } = pr.lege('Alpha');
+  const original = path.join(w, slug, 'aufnahmen', 'take-1-1.wav');
+  fs.mkdirSync(path.dirname(original)); fs.writeFileSync(original, 'a');
+  let p = fuehreListeAus(projekt, [{ befehl: 'spur_neu', art: 'audio' }], { quelle: 'andreas' }).projekt;
+  p = fuehreListeAus(p, [{ befehl: 'clip_neu', spur_id: p.spuren[0].id, art: 'audio', start_beat: 0, laenge_beats: 4, sha256: '1'.repeat(64),
+    pfad_hinweis: original }], { quelle: 'andreas' }).projekt;
+  p.spuren[0].clips[0].bearbeitung = { schema: 1, version: 1, original: { ...p.spuren[0].clips[0].quelle }, ops: [{ op: 'umkehren' }] };
+  pr.speichere(slug, p);
+  const r = pr.kopiere(slug, 'Alpha v2');
+  assert.equal(pr.lies(r.slug).spuren[0].clips[0].bearbeitung.original.pfad_hinweis, path.join(w, r.slug, 'aufnahmen', 'take-1-1.wav'));
 });

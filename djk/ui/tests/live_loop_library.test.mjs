@@ -1,5 +1,6 @@
 // DJ view places task 10: POST /modul/loop {name, slot?}: a loop of the loop library becomes a module of the live container. Same set-up as
 // live_export.test.mjs (real proj session, real stems child with the test separators); the loop library is a temp folder.
+import { pultPlaces } from '../../contract/pult.ts';
 import baseTest from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -93,7 +94,7 @@ test('slot 1, 2, A and B all work and mean the same', async (t) => {
   const z = await aufbauLoop(t);
   schreibeLoop(z.lib, 'l', 1);
   assert.equal((await z.fehl(() => z.laden({ name: 'l', slot: 'X' }))).fehler, 'slot_ungueltig');
-  assert.equal((await z.fehl(() => z.laden({ name: 'l', slot: 5 }))).fehler, 'slot_ungueltig');
+  assert.equal((await z.fehl(() => z.laden({ name: 'l', slot: pultPlaces + 1 }))).fehler, 'slot_ungueltig');
   assert.equal((await z.fehl(() => z.laden({ name: 'l', slot: 3 }))).fehler, 'slot_belegt', 'place 3 holds the Strudel module of the default layout');
   assert.equal((await z.laden({ name: 'l' })).j.slot, 'D', 'no slot: the first free place in the order 3, 4, 1, 2');
 });

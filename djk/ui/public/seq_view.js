@@ -31,6 +31,9 @@ import { oeffneInstrumentWahl } from './instrument_choice.js';
 import { proTaktJetzt } from './bar_live.js';
 import { baueBereichWahl } from './maschine/area_choice.js';
 import { fokus } from './controller_fokus.js';
+import { pultPlaceNumbers } from './pult.js';
+import { platzWort } from './slots.js';
+import { SEITE, platzKoerperFarbe } from './page_layout.js';
 import { baueSeqExport } from './seq_export.js';
 import { kannGeraetFenster, oeffneGeraetFenster, GERAET_FENSTER_TEXT } from './device_open.js';
 import {
@@ -42,8 +45,8 @@ import {
   deckSpielt, deckSpielSchritt, msBisTakt,
 } from './seq_field.js';
 
-const PLAETZE = [1, 2, 3, 4];
-const FARBE = { 1: 'var(--a)', 2: 'var(--b)', 3: 'var(--d3)', 4: 'var(--d3)' };   // the colour of the deck strip the sequencer plays on
+const PLAETZE = pultPlaceNumbers;
+const FARBE = Object.fromEntries(pultPlaceNumbers.map((n) => [n, platzKoerperFarbe(SEITE, n)]));   // the colour of the deck strip the sequencer plays on
 const FOLGEN_FARBEN = ['var(--b)', 'var(--a)', 'var(--c)', 'var(--d3)', 'var(--c3)', 'var(--kill)', 'var(--gut)', 'var(--warn)'];   // one per pattern, cycled
 const KOPF_BREITE = 230;   // px: the lane head column (style.css --sq-kopf)
 const KURVE_HOEHE = 44;    // px
@@ -169,7 +172,7 @@ async function deckSpiel(n, b) {
   const laeuft = arrLaeuft(performance.now());
   const an = !deckSpielt(live.projekt, n, laeuft);
   const schritt = deckSpielSchritt(live.projekt, n, an, laeuft);
-  const label = `SEQ ${n}: ${an ? 'play' : 'stop'}`;
+  const label = `SEQ ${platzWort(n)}: ${an ? 'play' : 'stop'}`;
   b.disabled = true;
   try {
     if (schritt.befehle.length && laeuft) {   // joins or leaves a running transport: on the next bar
@@ -234,7 +237,7 @@ function bauePlatz(n) {
   k.dataset.platzBody = 'seq';
   k.hidden = true;
   k.style.setProperty('--farbe', FARBE[n]);
-  k.setAttribute('aria-label', `SEQ ${n}`);
+  k.setAttribute('aria-label', `SEQ ${platzWort(n)}`);
   k._wahl = 'all';
   const kopf = el('div', 'deckkopf');
   const rechts = el('div', 'sq-rechts');
@@ -266,7 +269,7 @@ function bauePlatz(n) {
   menue.hidden = true; menue.setAttribute('role', 'menu');
   menue.append(modul, leeren, leerAus, alleZu, sprung);
   rechts.append(spiel, neu, bereich.knoten, gross, mehr, menue);
-  kopf.append(el('span', 'buchstabe', BUCHSTABE[n]), el('span', 'decktitel', `SEQ ${n}`), el('span', 'sq-zahl'), el('span', 'sq-baukasten'), el('span', 'sq-stand'), rechts);
+  kopf.append(el('span', 'buchstabe', BUCHSTABE[n]), el('span', 'decktitel', `SEQ ${platzWort(n)}`), el('span', 'sq-zahl'), el('span', 'sq-baukasten'), el('span', 'sq-stand'), rechts);
   const leer = el('div', 'sq-leer');
   const anlegen = el('button', 'sq-anlegen', 'CREATE');
   anlegen.type = 'button'; anlegen.dataset.seqAnlegen = '';
@@ -551,7 +554,7 @@ function bindePlatz(k, n, feld, anlegen, leeren, neu, sprung, modul) {
   });
   leeren.addEventListener('click', async () => {
     const namen = deckAnsicht(live.projekt, n).folgen.map((f) => f.name);
-    if (!(await bestaetige(`Remove the sequencer of place ${n}? Its patterns are removed${namen.length ? `: ${namen.join(', ')}` : ''}.`, { ok: 'REMOVE' }))) return;
+    if (!(await bestaetige(`Remove the sequencer of place ${platzWort(n)}?Its patterns are removed${namen.length ? `: ${namen.join(', ')}` : ''}.`, { ok: 'REMOVE' }))) return;
     schreibe((p) => leereDeck(n, p, holeJsonFrist));
   });
   // LOAD MODULE: the Workbench modules (GET /proj/liste, entries with werkbank: true) in a menu; the pick loads it into this place (POST /seq/modul)

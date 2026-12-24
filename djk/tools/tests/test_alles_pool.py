@@ -26,39 +26,47 @@ def test_suite_set_is_unchanged():
     assert {re.sub(r"^(mock_core|py-contract|py-tools|hand)-\d$", r"\1", x) for x in l} == erwartet   # the long suites are listed as parts (alles_parts.py)
 
 
-# measured seconds of CI 254 (all suites beside each other; parts of py-tools, hand and mock_core as the table of teile_zeiten.txt predicts), short suites rounded
-SEKUNDEN = {"instruments": 525, "py-workshop": 510, "py-contract-1": 484, "core": 479, "hand-1": 462, "hand-2": 462, "ui-seite": 465, "py-tools-1": 295, "py-tools-2": 295,
-            "py-tools-3": 295, "py-key_energy": 122, "py-contract-2": 108, "py-sound": 91, "start-sh": 91, "generator": 82, "conductor": 78, "py-carla": 75, "mock_core-1": 67,
-            "mock_core-2": 67, "mock_core-3": 67, "py-starter": 64, "cues": 52, "core-hand": 32,
-            "core-dsp": 70, "link": 30, "previewer": 2, "fallback": 2, "py-bibliothek": 31, "py-generator": 31, "tools-node": 29, "py-start": 16}
+# measured seconds of CI 734 (whole gate, 2026-12-20, 16 slots, strict pool); a shard without a value takes 400 s, any other suite 5 s
+SEKUNDEN = {"instruments": 818, "py-workshop": 778, "ui-seite": 608, "ui-seriell-l": 596, "ui-seriell-d": 594, "ui-seriell-c": 578, "ui-seriell-e": 568,
+            "ui-seriell-m": 542, "ui-seriell-j": 527, "ui-seriell-a": 517, "ui-seriell-b": 512, "ui-seriell-k": 503, "ui-seriell-h": 452, "core": 413,
+            "hand-2": 400, "py-tools-1": 365, "hand-1": 359, "py-tools-3": 273, "py-tools-2": 271, "cdj": 220, "sendung": 213, "py-contract-1": 199,
+            "py-starter": 185, "generator": 112, "start-sh": 92, "core-dsp": 73, "py-carla": 63, "py-sound": 61, "cues": 57, "conductor": 52,
+            "py-vorbereitung": 50, "mock_core-2": 39, "py-contract-2": 39, "tools-node": 39, "mock_core-3": 34, "py-key_energy": 34, "mock_core-1": 25,
+            "link": 23, "py-generator": 19, "typen": 19, "py-inhalt": 18, "py-bibliothek": 17, "py-hand_bruecke": 16, "core-hand": 12, "py-start": 12,
+            "loops": 9, "player_cli": 6, "py-testbench": 6, "previewer": 2, "py-loops": 2, "py-quellen": 2, "fallback": 1, "py-ablage": 1,
+            "py-structure_suggestion": 1, "py-third_party": 1}
 
 
-def _pool(reihenfolge, sekunden, jobs=32):
-    """The strict in-order pool of alles.sh (a suite starts when its weight fits; a shard weighs 0): -> (start per suite, end of the pool)."""
+def _pool(reihenfolge, sekunden, jobs=16):
+    """The first-fit pool of alles.sh run_pool (a shard weighs 0): -> (start per suite, end of the pool)."""
     import heapq
     gew = {"core": 8, "instruments": 8, "ui-seite": 8, "core-dsp": 4}
-    t, belegt, lauf, start = 0, 0, [], {}
-    for s in reihenfolge:
-        w = 0 if s.startswith("ui-seriell-") else gew.get(s, 1)
-        while belegt > 0 and belegt + w > jobs:
+    t, belegt, lauf, start, waiting = 0, 0, [], {}, list(reihenfolge)
+    while waiting or lauf:
+        for s in list(waiting):
+            w = min(jobs, 0 if s.startswith("ui-seriell-") else gew.get(s, 1))
+            if belegt == 0 or belegt + w <= jobs:
+                start[s] = t
+                heapq.heappush(lauf, (t + sekunden.get(s, 400 if s.startswith("ui-seriell-") else 5), s, w))
+                belegt += w
+                waiting.remove(s)
+        if lauf:
             e, _, x = heapq.heappop(lauf)
             t, belegt = max(t, e), belegt - x
-        start[s] = t
-        heapq.heappush(lauf, (t + sekunden.get(s, 400 if s.startswith("ui-seriell-") else 5), s, w))
-        belegt += w
-    return start, max(e for e, _, _ in lauf)
+    return start, t
 
 
-def test_long_suites_start_at_once_and_the_pool_ends_with_the_longest_suite():
-    l = [x for x in liste() if x not in ("core-ruhig", "ui-ruhig", "generator-ruhig", "ui-seriell-g")]
+def test_heavy_suites_start_at_once_and_the_pool_fits_16_slots():
+    l = [x for x in liste() if x not in ("core-ruhig", "ui-ruhig", "generator-ruhig", "ui-seriell-f", "ui-seriell-g")]   # f and g had no files in CI 734
     start, ende = _pool(l, SEKUNDEN)
-    # CI 254: ui-seite (weight 8) stood behind 13 suites of weight 1, did not fit and started at 115 s, py-workshop behind it at 121 s: the pool ended at 631 s, not at the
-    # 525 s of instruments. Every suite of 400 s or more must start at once, so the longest one sets the end.
-    for s, sek in SEKUNDEN.items():
-        if sek >= 400:
+    assert start["instruments"] == 0 and start["ui-seite"] == 0
+    for s in l:
+        if s.startswith("ui-seriell-"):
             assert start[s] == 0, (s, start[s])
-    assert ende <= 535, ende
-    assert [l.index(f"ui-seriell-{c}") for c in "abcdefhjklm"] == sorted(l.index(f"ui-seriell-{c}") for c in "abcdefhjklm")
+    # CI 734: strict order on 16 slots, ui-seite and the shards started at 1191 s, pool 1799 s; the model is a lower bound (no locks)
+    assert ende <= 1400, ende
+    letters = [c for c in "abcdehjklm" if f"ui-seriell-{c}" in l]
+    assert [l.index(f"ui-seriell-{c}") for c in letters] == sorted(l.index(f"ui-seriell-{c}") for c in letters)
     assert liste()[-3:] == ["core-ruhig", "ui-ruhig", "generator-ruhig"]   # the quiet stage keeps its order
 
 
@@ -244,6 +252,7 @@ def _alles_auch(tmp_path, dateien_text, auch):
     ziel = tmp_path / "ziel"
     env = {k: v for k, v in os.environ.items() if k not in ("BETR", "ZIEL", "REPO", "PW_SCHLOSS")}
     env["PATH"] = f"{node.parent}:{env['PATH']}"
+    env["CYPHERDJ_GATE_RUNNING"] = "1"   # an untracked file no suite covers escalates to every suite: refused here instead of starting the whole gate from one test
     r = subprocess.run(["bash", str(SKRIPT), "--betroffen", "HEAD", "--auch", auch, "--auch-dateien", str(f), "--ohne-ruhig", "--ziel", str(ziel)],
                        capture_output=True, text=True, env=env, timeout=100)
     return r, ziel
@@ -270,6 +279,24 @@ def test_auch_with_a_stale_file_runs_the_whole_suite(tmp_path):
     r, ziel = _alles_auch(tmp_path, "hand\ttests/gibt_es_nicht.test.mjs\n", "hand")
     assert r.returncode == 0, r.stdout + r.stderr
     assert _teile_log(ziel, "hand").count(".test.mjs") > 5 and len(list(ziel.glob("hand-[0-9].log"))) == 2 and "AUCHDATEIEN" not in (ziel / "betroffen.txt").read_text()
+
+
+def test_a_run_inside_a_run_never_starts_the_tool_tests_again(tmp_path):
+    # full run 818, 2026-12-22: the untracked folder .ci-stages/ made --betroffen HEAD of the two tests above escalate to the whole gate, which holds these
+    # tests: every level started the next one until the runner was out of memory (load 640)
+    ziel = tmp_path / "ziel"
+    env = {**{k: v for k, v in os.environ.items() if k not in ("BETR", "ZIEL", "REPO", "PW_SCHLOSS")}, "CYPHERDJ_GATE_RUNNING": "1"}
+    # an empty pytest stand-in: without the guard this call would only start and end the suite
+    r = subprocess.run(["bash", str(SKRIPT), "--nur", "py-tools-1", "--ziel", str(ziel)], capture_output=True, text=True, timeout=20,
+                       env={**env, "CYPHERDJ_PYTHON": "/bin/true"})
+    assert r.returncode == 2 and "inside a run" in r.stderr, r.stdout + r.stderr
+    assert not list(ziel.glob("*.log")), "no suite started"
+
+
+def test_the_working_folders_of_the_ci_jobs_are_ignored():
+    repo = SKRIPT.parents[2]
+    for name in (".ci-ergebnis/x", ".ci-ergebnis-slow/x", ".ci-stages/x"):
+        assert subprocess.run(["git", "check-ignore", "-q", name], cwd=repo).returncode == 0, f"{name} would count as a changed file (--betroffen escalates)"
 
 
 def _standalone(wo, suite, ninja_rc=0, ctest_rc=0):
@@ -333,3 +360,106 @@ def test_rerun_leaves_the_ctest_units_of_the_standalone_suites_alone(tmp_path):
         skript += f"lauf_nochmal {n} ctest\n"
     r = subprocess.run(["bash", "-c", skript], capture_output=True, text=True, timeout=30)
     assert "RAN" not in r.stdout and not list((tmp_path / "rerun").glob("*.meta"))
+
+
+def _run_pool(order, weights, seconds, jobs, tmp_path):
+    """Run the real run_pool() of alles.sh with stand-ins for gewicht, ist_nach and lauf_eine; -> rows (start, end, suite, weight)."""
+    func_src = re.search(r"^run_pool\(\) \{.*?^\}", QUELLE, re.S | re.M).group(0)
+    log = tmp_path / "pool.txt"
+    weight_cases = " ".join(f"{s}) echo {w} ;;" for s, w in weights.items())
+    sleep_cases = " ".join(f"{s}) sleep {d} ;;" for s, d in seconds.items())
+    script = f"""set -u
+JOBS={jobs}
+gewicht() {{ case "$1" in {weight_cases} *) echo 1 ;; esac; }}
+ist_nach() {{ case "$1" in *-ruhig) return 0 ;; esac; return 1; }}
+lauf_eine() {{ local a; a=$(date +%s.%N); case "$1" in {sleep_cases} *) sleep 0.2 ;; esac; echo "$a $(date +%s.%N) $1" >> '{log}'; }}
+{func_src}
+run_pool {" ".join(order)}
+"""
+    subprocess.run(["bash", "-c", script], check=True, timeout=60)
+    if not log.exists():
+        return []
+    return [(float(a), float(e), s, weights.get(s, 1)) for a, e, s in (z.split() for z in log.read_text().splitlines())]
+
+
+def _by_suite(rows):
+    return {s: (a, e) for a, e, s, _ in rows}
+
+
+def test_pool_starts_a_fitting_suite_behind_one_that_does_not_fit(tmp_path):
+    rows = _run_pool(["A", "B", "C"], {"A": 4, "B": 4, "C": 1}, {"A": 1.2, "B": 0.3, "C": 0.3}, 5, tmp_path)
+    t = _by_suite(rows)
+    assert t["C"][0] < t["A"][1]      # strict order would start C only after B
+    assert t["B"][0] >= t["A"][1]
+
+
+def test_pool_never_exceeds_jobs(tmp_path):
+    weights = dict(zip((f"s{i}" for i in range(1, 9)), (3, 1, 2, 1, 1, 2, 1, 3)))
+    seconds = dict(zip(weights, (0.2, 0.5, 0.3, 0.4, 0.2, 0.5, 0.3, 0.2)))
+    rows = _run_pool(list(weights), weights, seconds, 4, tmp_path)
+    assert sorted(s for _, _, s, _ in rows) == sorted(weights)
+    events = []
+    for a, e, _, w in rows:
+        events += [(a, 1, w), (e, 0, -w)]       # at the same time an end is processed before a start
+    used = 0
+    for _, _, delta in sorted(events):
+        used += delta
+        assert used <= 4
+
+
+def test_a_suite_heavier_than_the_pool_runs_alone(tmp_path):
+    rows = _run_pool(["S", "H", "T"], {"S": 1, "H": 8, "T": 1}, {"S": 0.3, "H": 0.3, "T": 0.3}, 4, tmp_path)
+    t = _by_suite(rows)
+    assert set(t) == {"S", "H", "T"}
+    for other in ("S", "T"):
+        assert t["H"][1] <= t[other][0] or t[other][1] <= t["H"][0]
+
+
+def test_jobs_1_runs_one_suite_at_a_time_in_list_order(tmp_path):
+    order = ["a", "b", "c", "d"]
+    rows = _run_pool(order, {}, {s: 0.1 for s in order}, 1, tmp_path)
+    rows.sort()
+    assert [s for _, _, s, _ in rows] == order
+    for (_, e1, _, _), (a2, _, _, _) in zip(rows, rows[1:]):
+        assert e1 <= a2
+
+
+def test_weight_zero_suites_neither_block_nor_count(tmp_path):
+    rows = _run_pool(["z1", "z2", "H"], {"z1": 0, "z2": 0, "H": 2}, {"z1": 0.6, "z2": 0.6, "H": 0.2}, 2, tmp_path)
+    t = _by_suite(rows)
+    assert t["H"][0] < t["z1"][1]
+
+
+def test_quiet_suites_are_not_started_by_the_pool(tmp_path):
+    rows = _run_pool(["A", "core-ruhig", "B"], {}, {}, 4, tmp_path)
+    assert sorted(s for _, _, s, _ in rows) == ["A", "B"]
+
+
+def test_an_empty_or_quiet_only_selection_returns(tmp_path):
+    (tmp_path / "x").mkdir()
+    (tmp_path / "y").mkdir()
+    assert _run_pool([], {}, {}, 4, tmp_path / "x") == []
+    assert _run_pool(["ui-ruhig"], {}, {}, 4, tmp_path / "y") == []
+
+
+def test_the_pool_is_called_once_before_the_quiet_stage():
+    lines = [z for z in QUELLE.splitlines() if z.strip()]
+    idx = [i for i, z in enumerate(lines) if z == "run_pool $WAHL"]
+    assert len(idx) == 1
+    assert lines[idx[0] + 1] == 'for s in $WAHL; do ist_nach "$s" && ( lauf_eine "$s" ); done'
+    assert "benutzt=" not in QUELLE and 'while [ "$benutzt"' not in QUELLE
+
+
+def test_usage_text_names_the_real_weights_and_stays_in_the_printed_lines():
+    usage_head = "".join(QUELLE.splitlines(keepends=True)[1:36])   # lines 2-36: what usage() prints
+    assert "first-fit" in usage_head
+    assert "CORE_W 6" not in usage_head
+    assert "UI_W 4" not in usage_head
+    assert "--jobs 1 runs one suite at a time" in usage_head
+    assert "Failures listed in djk/tools/quarantaene.txt" in usage_head
+
+
+def test_core_ruhig_runs_with_its_own_concurrency():
+    # the quiet core package runs beside the page packages (ruhig_pakete.sh); 8 at once made it the loaded pool again (F4, 2026-12-20)
+    zeile = re.search(r"^\s*core-ruhig\)\n\s*(echo .*)$", QUELLE, re.M).group(1)
+    assert "-j${CORE_RUHIG_J:-2}" in zeile and "-j$CORE_J" not in zeile

@@ -66,9 +66,8 @@ def test_erzeugte_dateien_tragen_codes_und_adresse():
     assert "'/erz/pad': { typen: ',iif'" in ts and "'/erz/pad': [strom: number, note: number, velocity: number];" in ts
 
 
-def test_vertragstext_und_englische_kopie_nennen_beides():
-    for pfad in (REPO / "docs/architecture/INTERFACES.md",
-                 REPO / "docs/veroeffentlichung/englisch/docs/architecture/INTERFACES.md"):
+def test_contract_text_names_kit_sound_codes():
+    for pfad in (REPO / "docs/architecture/INTERFACES.md",):
         text = pfad.read_text(encoding="utf-8")
         assert "**Kit sound codes 80 to 107" in text, pfad
         text_codes = text.split("**Kit sound codes 80 to 107", 1)[1].split("*Combining.*", 1)[0]

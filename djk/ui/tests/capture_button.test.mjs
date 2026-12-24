@@ -37,7 +37,7 @@ test('idle: the key says REC MIX and the first stand poll leaves it so', async (
   await a.fertig();
   assert.equal(a.knopf.textContent, RUHE_TEXT);
   assert.equal(a.knopf.classList.contains('laeuft'), false);
-  assert.equal(a.timer.intervalle.size, 0, 'no polling while idle');
+  assert.equal(a.timer.intervalle.size, 1, 'one timer: once a second while recording, every fifth second while idle');
 });
 
 test('start: the key shows a red dot and the elapsed time from stand, polled once a second while running', async () => {
@@ -55,6 +55,33 @@ test('start: the key shows a red dot and the elapsed time from stand, polled onc
   a.taktTick(); await a.fertig();
   assert.equal(a.knopf.textContent, '● REC 12:34');
   assert.match(a.knopf.title, /\/x\/set\.wav/);
+});
+
+// Audit DJ-4: the recording can be started by an agent, so the idle key has to look too.
+test('a recording someone else started shows within a few seconds; a hidden tab does not ask', async () => {
+  let laeuft = false, abgefragt = 0;
+  const a = aufbau({ 'GET /mitschnitt/stand': () => { abgefragt++; return { code: 200, j: laeuft ? { laeuft: true, sekunden: 7, datei: '/x/agent.wav' } : { laeuft: false } }; } });
+  await a.fertig();
+  laeuft = true;
+  a.setzeSichtbar(false);
+  for (let i = 0; i < 10; i++) a.taktTick();
+  await a.fertig();
+  assert.equal(abgefragt, 1, 'hidden: no request');
+  a.setzeSichtbar(true);
+  for (let i = 0; i < 5; i++) a.taktTick();
+  await a.fertig();
+  assert.equal(a.knopf.textContent, '● REC 00:07');
+});
+
+test('an idle answer that was asked before the own start does not take the recording off the key', async () => {
+  let loese = null;
+  const a = aufbau({ 'GET /mitschnitt/stand': () => (loese ? new Promise((ok) => { loese = ok; }) : STAND_AUS), 'POST /mitschnitt/start': { code: 200, j: { ok: true, datei: '/x/set.wav' } } });
+  await a.fertig();
+  loese = () => {};
+  for (let i = 0; i < 5; i++) a.taktTick();
+  await a.k.klick();
+  loese(STAND_AUS); await a.fertig();
+  assert.equal(a.knopf.textContent, '● REC 00:00');
 });
 
 test('a hidden tab does not poll', async () => {
@@ -84,7 +111,7 @@ test('stop: one line "Saved: <file name>" with the full path in the title for 10
   assert.equal(a.knopf.textContent, 'Saved: set-1.wav');
   assert.equal(a.knopf.title, '/home/x/werke/mitschnitte/set-1.wav');
   assert.equal(a.knopf.classList.contains('laeuft'), false);
-  assert.equal(a.timer.intervalle.size, 0, 'polling stopped');
+  assert.equal(a.timer.intervalle.size, 1);
   const t = [...a.timer.timeouts.values()];
   assert.equal(t.length, 1);
   assert.equal(t[0].ms, 10000);
@@ -280,6 +307,27 @@ test('TO PROJECT: the offer survives a page reload; a project already made comes
   await c.projektKnopf.ereignisse.click[0]();
   assert.deepEqual(c.geoeffnet, ['set-set-1']);
   assert.equal(speicher.lies(), null);
+});
+
+test('the recording of the ear is not shown as REC: the key says EAR, keeps the offer of the last set, and a click starts a real recording', async () => {
+  const speicher = neuerSpeicher();
+  speicher.schreib({ datei: 'alt.wav', slug: null });
+  let datei = `${O}ohr-20261223150000.wav`, sekunden = 65;
+  const a = aufbau({
+    'GET /mitschnitt/stand': () => ({ code: 200, j: { laeuft: true, sekunden, datei } }),
+    'POST /mitschnitt/start': () => { datei = `${O}set-2.wav`; sekunden = 0; return { code: 200, j: { ok: true, datei } }; },
+  }, { speicher });
+  await a.fertig();
+  assert.equal(a.knopf.textContent, 'EAR 01:05');
+  assert.equal(a.knopf.classList.contains('an'), false, 'not the record colour');
+  assert.equal(a.knopf.classList.contains('laeuft'), false);
+  assert.match(a.knopf.title, /not a recording of your set/i);
+  assert.equal(a.projektKnopf.hidden, false, 'the offer of the last set stays');
+  a.aufrufe.length = 0;
+  await a.k.klick();
+  assert.deepEqual(a.aufrufe, ['POST /mitschnitt/start'], 'no stop: the page server lets the ear recording make way');
+  assert.equal(a.knopf.textContent, '● REC 00:00');
+  assert.equal(a.projektKnopf.hidden, true);
 });
 
 test('TO PROJECT: a stored offer is dropped when a recording runs (the page was reloaded during a new one)', async () => {

@@ -54,7 +54,7 @@ export tap with display).
    recommendation does not hold." The form of the cross-check (sample-wise equality) is thereby refuted; the main instance
    decided that the recommendation stays: the hall hears the PM through an allpass, equal in magnitude, and production
    deliberately gets no DJ channel strip (`docs/masterplan/D1-SPEC.md` 2.3). AK17 therefore compares against
-   `cypherdj::dsp::Isolator` (gains 1,0, fresh from the start of the run or render) over the tap (core test −240 dBFS, live
+   `cypherdj::dsp::Isolator` (gains 1.0, fresh from the start of the run or render) over the tap (core test −240 dBFS, live
    −758.990 dBFS); if the isolator state is not fresh, only a magnitude comparison remains (peak and integrated loudness to
    0.05 dB).
 5. **Formats: project `/2` with migration, playback `/2` only with routing (since package 1.13 also for a warped clip, ADR 031).**

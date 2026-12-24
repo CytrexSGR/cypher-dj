@@ -28,6 +28,8 @@ import { mitFluechtig } from '../../paths.ts';
 import { beatBeiSample as beatBeiSampleUhr } from '../../../conductor/src/time.ts';
 
 export const MITSCHNITT_NAME = /^[a-z0-9_-]{1,40}$/;
+/** The file of a recording the ear started for itself (hand/hand_ear.ts, name ohr-<yyyymmddhhmmss>); the REC key knows the same pattern. */
+export const OHR_DATEI = /^ohr-\d{14}(-\d+)?\.wav$/;
 export const NAME_TEXT = 'a recording name has 1 to 40 characters from a-z, 0-9, _ and -';
 export const SEGMENT_STANDARD_MIN = 60;
 export const SEGMENT_MIN_TEXT = 'segment_min is the length of one recording file in minutes: a number from 1 to 180 (default 60)';
@@ -174,6 +176,22 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
   let kette: Promise<unknown> = Promise.resolve();
   const seriell = <T>(f: () => Promise<T>): Promise<T> => { const n = kette.then(f, f); kette = n.catch(() => undefined); return n; };
 
+  /** Ends the running recording: the stop file first, the unit if it stays; answers its end file (null: the recorder wrote none). */
+  const halte = async (z: Zustand): Promise<{ frames?: unknown; ok?: unknown; ereignisse?: unknown } | null> => {
+    const stoppDatei = z.datei.replace(/\.wav$/, '.stopp');
+    fs.writeFileSync(stoppDatei, '');
+    const bis = Date.now() + stoppWarteMs;
+    let aktiv = true;
+    while (Date.now() < bis) { aktiv = await laeufer.aktiv(z.unit); if (!aktiv) break; await schlaf(Math.min(50, Math.max(1, bis - Date.now()))); }
+    if (aktiv) await laeufer.stopp(z.unit);
+    fs.rmSync(stoppDatei, { force: true });
+    loescheZustand();
+    let ende: { frames?: unknown; ok?: unknown; ereignisse?: unknown } | null = null;
+    try { ende = JSON.parse(fs.readFileSync(`${z.datei}.json`, 'utf8')); } catch { /* the recorder wrote no end file */ }
+    meldeHaken('beiStopp', () => opt.beiStopp?.(z.datei));
+    return ende;
+  };
+
   const startRoute: Route['handler'] = async (q, a) => {
     let body: Record<string, unknown>;
     try { body = await koerper(q); } catch { return fehler(a, 400, 'json'); }
@@ -183,6 +201,9 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
     if (seg !== undefined && (typeof seg !== 'number' || !Number.isFinite(seg) || seg < 1 || seg > 180)) return fehler(a, 400, 'argument_ungueltig', { text: SEGMENT_MIN_TEXT });
     await seriell(async () => {
       try {
+        // the recording of the ear (tool ohr) is nobody's set: a real start ends it and takes the recorder (the ear listens on, on the new one)
+        const vorher = await laufend();
+        if (vorher && OHR_DATEI.test(path.basename(vorher.datei)) && !(typeof roh === 'string' && OHR_DATEI.test(`${roh}.wav`))) await halte(vorher);
         // the unit of a demo recording counts too: no state file of ours, but the same unit name is taken
         if (await laufend() || await laeufer.aktiv(unit)) return fehler(a, 409, 'mitschnitt_laeuft');
         if (!kernDa()) return fehler(a, 503, 'kern_fehlt');
@@ -236,17 +257,7 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
       try {
         const z = await laufend();
         if (!z) return fehler(a, 409, 'kein_mitschnitt');
-        const stoppDatei = z.datei.replace(/\.wav$/, '.stopp');
-        fs.writeFileSync(stoppDatei, '');
-        const bis = Date.now() + stoppWarteMs;
-        let aktiv = true;
-        while (Date.now() < bis) { aktiv = await laeufer.aktiv(z.unit); if (!aktiv) break; await schlaf(Math.min(50, Math.max(1, bis - Date.now()))); }
-        if (aktiv) await laeufer.stopp(z.unit);
-        fs.rmSync(stoppDatei, { force: true });
-        loescheZustand();
-        let ende: { frames?: unknown; ok?: unknown; ereignisse?: unknown } | null = null;
-        try { ende = JSON.parse(fs.readFileSync(`${z.datei}.json`, 'utf8')); } catch { /* the recorder wrote no end file */ }
-        meldeHaken('beiStopp', () => opt.beiStopp?.(z.datei));
+        const ende = await halte(z);
         if (!ende || ende.ok === false || typeof ende.frames !== 'number') {
           return fehler(a, 500, 'mitschnitt_fehler', { detail: letzteZeile(`${z.datei}.log`) || 'the recorder wrote no end file' });
         }

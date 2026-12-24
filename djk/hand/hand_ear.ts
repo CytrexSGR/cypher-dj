@@ -144,7 +144,7 @@ export interface Studio {
   ansage(): Promise<string | null>;
   ansageSetzen(text: string): Promise<void>;
   mitschnittStand(): Promise<{ laeuft: boolean; dateien: string[] } | null>;
-  mitschnittStart(name: string): Promise<{ ok: boolean; text?: string }>;
+  mitschnittStart(name: string): Promise<{ ok: boolean; text?: string; datei?: string }>;
   mitschnittStopp(): Promise<void>;
 }
 
@@ -162,7 +162,7 @@ export const echtesStudio: Studio = {
   },
   async mitschnittStart(name) {
     const r = await http('POST', '/mitschnitt/start', { name, segment_min: 1 }, false, AbortSignal.timeout(STUDIO_FRIST_MS)).catch((e: Error) => ({ code: 0, j: { text: e.message } as Json }));
-    return { ok: r.code === 200, ...(r.code === 200 ? {} : { text: String(r.j.text ?? r.j.fehler ?? `http ${r.code}`) }) };
+    return { ok: r.code === 200, ...(r.code === 200 ? (typeof r.j.datei === 'string' ? { datei: r.j.datei } : {}) : { text: String(r.j.text ?? r.j.fehler ?? `http ${r.code}`) }) };
   },
   async mitschnittStopp() { await http('POST', '/mitschnitt/stopp', {}, false, AbortSignal.timeout(STUDIO_FRIST_MS)).catch(() => null); },
 };
@@ -236,6 +236,7 @@ export class Ohr {
   private imFlug = false; private timer: unknown = null; private nr = 0; private fehlerFolge = 0;
   private lageAlt: Json | null = null; private letzteAnsage: string | null = null; private spiegel: string | null = null;
   private eigeneAufnahme: string | null = null;   // name of the recording this listener started (and removes again)
+  private eigenerOrdner: string | null = null;    // where its files are: they are found there even after somebody else's recording took the recorder
   private geschlossen = new Set<string>();
   private gen = 0;                 // counts start and stopp: a timer of an older session does nothing
   readonly d: OhrAbhaengig;
@@ -255,7 +256,7 @@ export class Ohr {
       const name = `ohr-${new Date(this.d.jetzt()).toISOString().slice(0, 19).replace(/[-:T]/g, '')}`;
       const r = await this.d.studio.mitschnittStart(name);
       if (!r.ok) return { ok: false, fehler: 'mitschnitt_start', text: `the studio recorder did not start: ${r.text ?? 'unknown'}` };
-      this.eigeneAufnahme = name; mitschnitt = 'eigener';
+      this.eigeneAufnahme = name; this.eigenerOrdner = r.datei ? path.dirname(r.datei) : null; mitschnitt = 'eigener';
     }
     this.laeuft = true; this.gen++;
     this.plane(mitschnitt === 'vorhanden' ? 1000 : Math.min(opt.fensterS, opt.intervallS) * 1000);   // an own recording needs a window of audio first
@@ -287,6 +288,12 @@ export class Ohr {
     // only the files of this listener's own recording: the WAV files and what the recorder writes beside them
     const weg = new Set<string>();
     for (const f of dateien) if (path.basename(f).startsWith(name)) { weg.add(f); weg.add(`${f}.json`); weg.add(`${f}.log`); weg.add(path.join(path.dirname(f), `${name}.segmente.json`)); weg.add(path.join(path.dirname(f), `${name}.wav.json`)); weg.add(path.join(path.dirname(f), `${name}.wav.log`)); weg.add(`${f}.start.json`); weg.add(path.join(path.dirname(f), `${name}.wav.start.json`)); }
+    // the stand no longer names them once another recording runs: the folder does
+    if (this.eigenerOrdner !== null) {
+      let namen: string[] = [];
+      try { namen = fs.readdirSync(this.eigenerOrdner); } catch { /* folder gone */ }
+      for (const n of namen) if (n.startsWith(`${name}.`) || n.startsWith(`${name}-`)) weg.add(path.join(this.eigenerOrdner, n));
+    }
     for (const f of weg) { try { this.d.loescheDatei(f); } catch { /* gone already */ } }
     this.geschlossen.clear();
   }
@@ -314,6 +321,8 @@ export class Ohr {
       }
       const stand = await this.d.studio.mitschnittStand();
       if (stand === null || !stand.laeuft || stand.dateien.length === 0) { await this.beendeMitGrund('mitschnitt_fehlt', 'the studio recording is gone'); return null; }
+      // a set recorded over this listener's own recording (the REC key, rec start): its files go, the listening goes on on the new one
+      if (this.eigeneAufnahme !== null && !stand.dateien.some((f) => path.basename(f).startsWith(this.eigeneAufnahme!))) await this.raeumeAufnahme();
       this.raeumeGeschlossene(stand.dateien);
       const schnitt = this.d.schneide(stand.dateien, opt.fensterS);
       if (schnitt === null || schnitt.sekunden < Math.min(5, opt.fensterS)) { this.uebersprungen++; return null; }   // not enough recorded yet
@@ -396,7 +405,7 @@ export const WERKZEUGE_OHR: Werkzeug[] = [
   { name: 'ohr',
     description: 'Astra listens live: a background listener cuts the last fenster_s seconds of the studio master every intervall_s seconds (at the next phrase boundary when it is within 10 s), asks the audio model Astra a short question with context (the last announcement as the section, bar and tempo, what changed since the last window) and stores the answer in a timeline. Values outside the ranges are clamped. Costs money: estimated 0.15 USD per minute of audio (real requests cost about 0.02). '
       + 'aktion start {intervall_s?: 20 to 600, default 60; fenster_s?: 10 to 180, default 60; budget_usd?: 0.2 to 10, default 3, the cap for the whole session of this hand (spent money counts across start and stopp); frage?: your own question instead of the standard one; spiegeln?: true shows the first line of every answer as an announcement line "Astra: ..." on the studio page; phrase?: false turns the phrase alignment off}. '
-      + 'It reuses the studio recording when one runs (REC MIX); if none runs it starts its own (ohr-<time>, files of 1 minute, only the last fenster_s / 60 + 1 are kept, removed again at stopp; stopp ends a recording only while it is still this one). Answers {ok, mitschnitt: vorhanden | eigener}. '
+      + 'It reuses the studio recording when one runs (REC MIX); if none runs it starts its own (ohr-<time>, removed again at stopp; the page shows it as EAR, not REC; a real recording start takes the recorder from it and the ear listens on that one). Answers {ok, mitschnitt: vorhanden | eigener}. '
       + 'aktion lesen {seit?} (the default) answers {laeuft, beendet_wegen?, letzte_nr, eintraege: [{nr, zeit, takt, fenster_s, kontext, antwort | fehler, kosten_usd, kosten_quelle: openrouter | schaetzung, dauer_s}], anfragen, uebersprungen, ausgegeben_usd, budget_usd}; seit = the letzte_nr of your last read returns only the newer entries. '
       + 'aktion stopp ends the listener (and its own recording). Never more than one request in flight; a silent window is not sent; the listener ends by itself with beendet_wegen budget_erreicht (the next request would pass the cap), fehler_serie (3 failures in a row) or mitschnitt_fehlt. '
       + 'Astra\'s answer is a heard starting value, not a verdict: measure (pegel, spektrum) before you say how it sounds, change one element at the next phrase, and the human\'s ear decides.',

@@ -2,9 +2,10 @@
 // sound card of a kit stream. It is as high as the strip beside it (the band keeps its height): one row with the kit menu and the page keys, then eight pads in two rows.
 // The state is the store of the stream (rack_store.js), the same one the large view draws. The card hides itself for a stream that is no kit.
 import { el } from '../page_state.js';
+import { zaehlText } from '../format_text.js';
 import { rackSpeicher } from './rack_store.js';
 import { KOMPAKT_PADS } from './rack_model.js';
-import { zeichneGitter, bindeGitter, zeichneKitMenue, baueKitMenue } from './rack.js';
+import { zeichneGitter, bindeGitter, zeichneKitMenue, baueKitMenue, baueHier } from './rack.js';
 import { bindeRackFokus } from './rack_fokus.js';
 
 /** The strip of stream `strom` (hidden until `auffrische(true)`): { wurzel, auffrische(kit) }. */
@@ -23,7 +24,8 @@ export function baueRackKompakt(strom) {
   const gitter = el('div', 'rack-kgitter');
   gitter.setAttribute('role', 'group'); gitter.setAttribute('aria-label', 'Pads');
   const kopf = el('div', 'rack-kkopf');
-  kopf.append(zurueck, menue, vor);
+  const hier = baueHier(sp, () => w, 'tb tb-klein rack-khier', true);
+  kopf.append(zurueck, menue, vor, hier.knoten);
   w.append(kopf, gitter);
   let seite = 0;
   const gehe = (d) => { seite = Math.max(0, Math.min(sp.seitenZahl(KOMPAKT_PADS) - 1, seite + d)); zeichne(); };
@@ -34,10 +36,11 @@ export function baueRackKompakt(strom) {
   function zeichne() {
     seite = Math.min(seite, sp.seitenZahl(KOMPAKT_PADS) - 1);
     zeichneKitMenue(menue, sp);
+    hier.zeige();
     zeichneGitter(gitter, sp, KOMPAKT_PADS, seite, true);
     zurueck.disabled = seite === 0;
     vor.disabled = seite >= sp.seitenZahl(KOMPAKT_PADS) - 1;
-    menue.title = sp.z ? `Kit ${sp.z.kit}: ${sp.z.pads.length} pads, page ${seite + 1} of ${sp.seitenZahl(KOMPAKT_PADS)}` : 'The rack does not answer';
+    menue.title = sp.z ? `Kit ${sp.z.kit}: ${zaehlText(sp.z.pads.length, 'pad')}, page ${seite + 1} of ${sp.seitenZahl(KOMPAKT_PADS)}` : 'The rack does not answer';
     rf.pruefe();
   }
   sp.abonniere(() => { if (w.isConnected && !w.hidden) zeichne(); });

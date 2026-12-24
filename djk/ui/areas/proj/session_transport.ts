@@ -88,7 +88,7 @@ export function transport(this: ProjSitzung, d: Koerper, quelle: Quelle): Promis
 
 // Andreas 2026-12-01: the project transport does not start the loop module. The core has one start for the whole playback (no group argument), so the
 // start holds the module back: every loop module group (a top group in a `stems` place of the live container) that is not muted gets its mute, as one
-// history step before /k/arr/start. The module starts on its own command, the unmute of its group (a mixer row, no start). SEQ decks, loop decks and
+// history step before /k/arr/start. The module starts on its own command, the unmute of its group (a mixer row, no start). SEQ decks, the loop player and
 // tracks are not touched. A group that is muted already costs no step. Not covered: the hardware start key, which goes to the core without the session.
 // Returns the groups muted here. A refusal of the core (409 kern_lehnt_ab, the project was set back) stops the start: the module must not sound.
 async function haeltModuleZurueck(this: ProjSitzung, quelle: Quelle): Promise<string[]> {

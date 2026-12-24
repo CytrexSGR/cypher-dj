@@ -11,6 +11,7 @@ import { KIT_NAME } from './model.ts';
 import { KIT_MAX_BYTES, KitFehler, braucheFreienPlatz, kitsOrdnerVon, type VerwaltungsOpt } from './kit_storage.ts';
 import { brauchtKeineFassung, friereEin } from './kit_rendition.ts';
 import { merkeSchritt, verwirfLetzten } from './kit_history.ts';
+import { inReihe } from './kit_reihe.ts';
 import { kitSchreibGrund } from '../sampler/bk_schutz.ts';
 import { GRUPPE_NOTEN_MAX, freieNotenReihe, klangDaten, varianteVon } from '../sampler/kit.ts';
 import {
@@ -85,7 +86,10 @@ function wachseGruppen(j: RohKit, neu: RohKlang[]): unknown[] | null {
 }
 
 /** Writes `geladen` (with their `banken`) onto the free notes of the kit as one undo step. The kit is read again here, so a change since `plane` is seen. */
-async function schreibeAnhang(p: Plan, geladen: Geladen[], banken: string[], quelle: string,
+const schreibeAnhang = (p: Plan, geladen: Geladen[], banken: string[], quelle: string,
+  o: AnhangOpt): Promise<{ noten: number[]; pads: number; fassung: string | null }> => inReihe(p.ordner, () => haengeImKit(p, geladen, banken, quelle, o));
+
+async function haengeImKit(p: Plan, geladen: Geladen[], banken: string[], quelle: string,
   o: AnhangOpt): Promise<{ noten: number[]; pads: number; fassung: string | null }> {
   const jDatei = path.join(p.ordner, 'kit.json');
   const text = fs.readFileSync(jDatei, 'utf8');

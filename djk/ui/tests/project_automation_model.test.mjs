@@ -13,13 +13,9 @@ const lane = (id = 'a1', punkte = [{ beat: 0, wert: 0 }, { beat: 16, wert: -30 }
 const projekt = (spuren) => { const p = neuesProjekt('T'); p.spuren = spuren; return p; };
 const mitLane = (l = lane()) => projekt([spur(1, { automation: [l] })]);
 
-test('S1 T1.1 gültige Lane wird angenommen; in /1 ist automation ein unbekanntes Feld', () => {
+test('S1 T1.1 a valid lane is accepted', () => {
   assert.equal(pruefeFehler(mitLane()), null);
-  const alt = specProjekt();
-  assert.equal(pruefeFehler(alt), null, 'Negativ-Kontrolle: /1 ohne Lane ist gültig');
-  alt.spuren[0].automation = [lane()];
-  const f = pruefeFehler(alt);
-  assert.match(f ?? '', /automation.*unbekanntes Feld/, f);
+  assert.equal(pruefeFehler(specProjekt()), null, 'negative control: valid without a lane');
 });
 
 test('S1 T1.2 jede Ablehnung einzeln, jeweils aus dem gültigen Fall durch genau ein geändertes Feld', () => {

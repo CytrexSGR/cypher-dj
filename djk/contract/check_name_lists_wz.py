@@ -6,6 +6,7 @@ import json
 import re
 
 import generate_pult as erzeuge_pult
+import name_list_universes as nlu
 from check_name_lists import (  # noqa: E402
     ParserFehler,
     Quelle,
@@ -14,15 +15,27 @@ from check_name_lists import (  # noqa: E402
     _index,
     _pfad_und_schema,
     _pult,
+    pfad_regex,
     _such,
 )
 
 
 # ---------------------------------------------------------------- 1.15 A2: mix-tool controls (345 rows, plan A v2 section 3)
 _WZ_KOPF = "djk/core/signalbox/include/cypherdj/signalbox/tool_controls.h"
-_WZ_ZEILE = re.compile(r'^\{WzTool::[a-z]+, "([a-z_/]+)", (-?[0-9.]+)f?, (-?[0-9.]+)f?, (-?[0-9.]+)f?, KurvenTyp::(?:schalter|stufen|linear), '
+_WZ_ZAHL = r"(-?[0-9.]+|cdj::PULT_[A-Z_]+)"   # a literal, or a generated count of the table (P2: the ranges of the source selectors follow the source)
+_WZ_ZEILE = re.compile(r'^\{WzTool::[a-z]+, "([a-z_/]+)", ' + _WZ_ZAHL + "f?, " + _WZ_ZAHL + "f?, " + _WZ_ZAHL + r'f?, KurvenTyp::(?:schalter|stufen|linear), '
                        r'[0-9]+, (?:true|false), WzKanalart::(quellen|quellen_busse|busse|global)\},$')
 _WZ_FILTER_JS = "(p)=>(!p.startsWith('ins/')&&/\\/(gate|util|mb|lim)\\//.test(p))||p.startsWith('spektrum/')"   # ins/lim/... is an insert row, not a mix tool
+
+
+def wz_zahl(text: str, d: dict) -> float:
+    """A number of a row of tool_controls.h or controls.cpp: a literal, or the generated count it names (an unknown name is a ParserFehler)."""
+    if text.startswith("cdj::"):
+        zaehler = {"cdj::PULT_PLACES": lambda: erzeuge_pult.range_max(d, "places"), "cdj::PULT_MIX_INDEX_N": lambda: len(d["mix_index"])}
+        if text not in zaehler:
+            raise ParserFehler(f"{_WZ_KOPF}: Zahl {text} ist kein bekannter Zähler des Parsers")
+        return float(zaehler[text]())
+    return float(text)
 
 
 def _wz_kopf(q: Quelle) -> dict[str, tuple[float, float, float]]:
@@ -31,8 +44,12 @@ def _wz_kopf(q: Quelle) -> dict[str, tuple[float, float, float]]:
     kopf = q.lies(_WZ_KOPF)
     von = _index(kopf, "WERKZEUG_ZEILEN[] = {", _WZ_KOPF)
     bis = _index(kopf, "\n};", _WZ_KOPF, von)
+    d = _pult(q)
     kanaele = {}
     for name in ("QUELLEN", "BUSSE"):
+        if name == "QUELLEN" and re.search(r"WERKZEUG_QUELLEN\)\[cdj::PULT_PLACES\] = cdj::PULT_CONTAINER_PFAD;", kopf):   # P2: the list is the generated table
+            kanaele[name] = list(_container_pfade(d))
+            continue
         m = _such(r"WERKZEUG_" + name + r"\[\] = \{([^}]*)\}", kopf, _WZ_KOPF + " " + name)
         kanaele[name] = re.findall(r'"([a-z]+/\d+)"', m.group(1))
         if not kanaele[name]:
@@ -50,7 +67,7 @@ def _wz_kopf(q: Quelle) -> dict[str, tuple[float, float, float]]:
         m = _WZ_ZEILE.match(zeile)
         if not m:
             raise ParserFehler(f"{_WZ_KOPF}: Zeile nicht lesbar: {zeile!r}")
-        werte = (float(m.group(2)), float(m.group(3)), float(m.group(4)))
+        werte = (wz_zahl(m.group(2), d), wz_zahl(m.group(3), d), wz_zahl(m.group(4), d))
         art = m.group(5)
         ks = {"quellen": kanaele["QUELLEN"], "quellen_busse": kanaele["QUELLEN"] + kanaele["BUSSE"], "busse": kanaele["BUSSE"],
               "global": [""]}[art]
@@ -69,7 +86,7 @@ def _wz_vertrag(q: Quelle) -> list[str]:
     containers of pult.json, 'buses' = bus/1..4, '<b>' over 'b = tief, mitte, hoch'). A tool row it cannot read is a ParserFehler."""
     d = _pult(q)
     spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
+    teil = spec[_index(spec, "### 1.5 Channels and control paths", "§1.5"):_index(spec, "### 1.6", "§1.5")]
     aus: list[str] = []
     for zeile in teil.split("\n"):
         if not re.match(r"^\| `(<k>/(gate|util)/|bus/<n>/(mb|lim)/|spektrum/)", zeile):
@@ -124,13 +141,12 @@ def werkzeug_regler_listen(q: Quelle) -> dict[str, list[str]]:
     return {WZ_R01: sorted(_wz_kopf(q)), "R02 INTERFACES §1.5": sorted(_wz_vertrag(q)), "R03 Attrappe REGLER": sorted(_wz_node(q))}
 
 
-def _wz_universum(soll: list[str]) -> list[str]:
+def _wz_universum(soll: list[str], d: dict) -> list[str]:
     """Every tool suffix on every channel number around the real ones (deck/0..5, erz/0..10, pad/0..3, bus/0..5), the families' unknown
     siblings, and the global row with a suffix: whatever a pattern accepts out of this and is not in the expected set is too wide."""
     suffixe = sorted({p.split("/", 2)[2] for p in soll if p != "spektrum/kanal"})
     fremd = ["gate/zz", "util/zz", "util/gain_db", "mb/zz", "mb/solo", "mb/tief/solo", "mb/zz/ratio", "lim/zz", "lim/vorhalt_ms", "lim/echtspitze"]
-    kanaele = ([f"deck/{n}" for n in range(0, 6)] + [f"erz/{n}" for n in range(0, 11)] + [f"pad/{n}" for n in range(0, 4)]
-               + [f"bus/{n}" for n in range(0, 6)])
+    kanaele = nlu.tool_channels(d)
     u = {f"{k}/{x}" for k in kanaele for x in suffixe + fremd}
     u |= {"spektrum", "spektrum/kanal/1", "spektrum/zz", "deck/1/spektrum/kanal", "master/gate/an", "fx/1/util/dc"}
     return sorted(u - set(soll))
@@ -154,7 +170,7 @@ def _pruefe_werkzeug_regler(q: Quelle, befunde: list[str]) -> None:
             befunde.append(f"Werkzeug-Regler: R06 hand_bedienung.PFAD lehnt {name} ab")
         if not re.fullmatch(schema, name):
             befunde.append(f"Werkzeug-Regler: R07 defs.schema.json regler_pfad lehnt {name} ab")
-    for falsch in _wz_universum(soll):   # Gegenprobe: kein Muster zu weit
+    for falsch in _wz_universum(soll, _pult(q)):   # Gegenprobe: kein Muster zu weit
         if pfad.search(falsch):
             befunde.append(f"Werkzeug-Regler: R06 hand_bedienung.PFAD nimmt {falsch} an")
         if re.fullmatch(schema, falsch):
@@ -162,40 +178,58 @@ def _pruefe_werkzeug_regler(q: Quelle, befunde: list[str]) -> None:
 
 
 # ---------------------------------------------------------------- D-V3: the source selectors komp/sc, gate/sc and spektrum/kanal
-SC_BEREICH = {"komp/sc": (0, 4), "gate/sc": (0, 4), "spektrum/kanal": (0, 9)}   # 0 own signal (spektrum: off), then containers A..D; spektrum 5..8 buses, 9 master
+# the ranges come from name_list_universes.sc_ranges: 0 own signal (spektrum: off), then the places; spektrum: then the buses and the master
 
 
-def _sc_zeile(zeile: str, ort: str, lo: float, hi: float, befunde: list[str]) -> None:
-    slo, shi = SC_BEREICH[zeile]
+def _sc_zeile(zeile: str, ort: str, lo: float, hi: float, befunde: list[str], bereich: dict[str, tuple[int, int]]) -> None:
+    slo, shi = bereich[zeile]
     if (lo, hi) != (slo, shi):
         befunde.append(f"sc-Bereich: {ort} {zeile} {lo:g}..{hi:g}, expected {slo:g}..{shi:g} (D-V3)")
 
 
+def _abgeleitet(zeile: str, ort: str, text: str, befunde: list[str]) -> None:
+    """The upper end of a source selector names the generated count (cdj::PULT_*), never a number: a literal equal to today's count passes the value
+    check above and would go stale silently when pult.json grows (one source, P2)."""
+    if not text.startswith("cdj::PULT_"):
+        befunde.append(f"sc-Bereich: {ort} {zeile} upper end {text!r} is a literal, derive it from the generated place table (cdj::PULT_PLACES or cdj::PULT_MIX_INDEX_N)")
+
+
 def _pruefe_sc_bereiche(q: Quelle, befunde: list[str]) -> None:
     d = _pult(q)
+    bereich = nlu.sc_ranges(d)
     k1 = _container_pfade(d)[0]
     kopf = _wz_kopf(q)
     for zeile in ("gate/sc", "spektrum/kanal"):   # the header carries the tool rows
         pfad = zeile if zeile == "spektrum/kanal" else f"{k1}/{zeile}"
         if pfad not in kopf:
             raise ParserFehler(f"tool_controls.h: Zeile {pfad} nicht gelesen, Parser blind oder Quelle umgebaut")
-        _sc_zeile(zeile, WZ_R01, kopf[pfad][0], kopf[pfad][1], befunde)
+        _sc_zeile(zeile, WZ_R01, kopf[pfad][0], kopf[pfad][1], befunde, bereich)
+        zeilen_text = [z for z in q.lies(_WZ_KOPF).split("\n") if f'"{zeile}",' in z]
+        mz = re.search(r'"' + re.escape(zeile) + r'", ' + _WZ_ZAHL + r"f?, (" + _WZ_ZAHL + r")f?,", zeilen_text[0]) if len(zeilen_text) == 1 else None
+        if not mz:
+            raise ParserFehler(f"tool_controls.h: Zeile {zeile} nicht genau einmal lesbar, Parser blind oder Quelle umgebaut")
+        _abgeleitet(zeile, WZ_R01, mz.group(2), befunde)
     cpp = q.lies("djk/core/signalbox/src/controls.cpp")
-    m = _such(r"Rolle::komp_sc, (-?\d+), (-?\d+), -?\d+, [^;]*stufen\((-?\d+), (-?\d+)\)", cpp, "controls.cpp komp/sc row")
-    _sc_zeile("komp/sc", "R01 Kern controls.cpp", float(m.group(1)), float(m.group(2)), befunde)
+    zahl = r"(-?\d+|cdj::PULT_[A-Z_]+)"
+    m = _such(r"Rolle::komp_sc, " + zahl + ", " + zahl + r", -?\d+, [^;]*stufen\(" + zahl + ", " + zahl + r"\)", cpp, "controls.cpp komp/sc row")
+    _sc_zeile("komp/sc", "R01 Kern controls.cpp", wz_zahl(m.group(1), d), wz_zahl(m.group(2), d), befunde, bereich)
+    _abgeleitet("komp/sc", "R01 Kern controls.cpp", m.group(2), befunde)
+    _abgeleitet("komp/sc", "R01 Kern controls.cpp curve", m.group(4), befunde)
     if (m.group(3), m.group(4)) != (m.group(1), m.group(2)):
         befunde.append(f"sc-Bereich: R01 Kern controls.cpp komp/sc row: range {m.group(1)}..{m.group(2)} but curve stufen({m.group(3)}, {m.group(4)})")
     spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
+    teil = spec[_index(spec, "### 1.5 Channels and control paths", "§1.5"):_index(spec, "### 1.6", "§1.5")]
     for zeile, anfang in (("komp/sc", "| `<k>/komp/sc` |"), ("gate/sc", "| `<k>/gate/sc` |"), ("spektrum/kanal", "| `spektrum/kanal` |")):
         treffer = [z for z in teil.split("\n") if z.startswith(anfang)]
         if len(treffer) != 1:
             raise ParserFehler(f"INTERFACES §1.5: Zeile {anfang!r} {len(treffer)}x gefunden, Parser blind oder Quelle umgebaut")
         zellen = [c.strip() for c in treffer[0].strip().strip("|").split("|")]
-        r = re.fullmatch(r"(\d+) (?:bis|to) (\d+)", zellen[2]) if len(zellen) == 6 else None
+        r = re.fullmatch(r"(\d+) (?:bis|to) (\d+|`places`|`strips`)", zellen[2]) if len(zellen) == 6 else None
         if not r:
             raise ParserFehler(f"INTERFACES §1.5: Bereich der Zeile {zeile} nicht lesbar: {treffer[0][:90]!r}")
-        _sc_zeile(zeile, "R02 INTERFACES §1.5", float(r.group(1)), float(r.group(2)), befunde)
+        # P2: the row may name its upper end by the source (`places`: the place strips; `strips`: places, busses and master as mix_index lists them)
+        oben = {"`places`": erzeuge_pult.range_max(d, "places"), "`strips`": len(d["mix_index"])}.get(r.group(2))
+        _sc_zeile(zeile, "R02 INTERFACES §1.5", float(r.group(1)), float(r.group(2) if oben is None else oben), befunde, bereich)
     aus = q.node_json(
         "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
         f"const z=['{k1}/komp/sc','{k1}/gate/sc','spektrum/kanal'];"
@@ -204,7 +238,7 @@ def _pruefe_sc_bereiche(q: Quelle, befunde: list[str]) -> None:
         if werte is None:
             befunde.append(f"sc-Bereich: R03 Attrappe REGLER {zeile} fehlt")
         else:
-            _sc_zeile(zeile, "R03 Attrappe REGLER", werte[0], werte[1], befunde)
+            _sc_zeile(zeile, "R03 Attrappe REGLER", werte[0], werte[1], befunde, bereich)
 
 
 # ---------------------------------------------------------------- 1.10 Slice 4a/4b: insert controls ins/komp|eq|saett|lim/<n>/* (T6, T12)
@@ -272,7 +306,7 @@ def _ins_vertrag(q: Quelle) -> dict[str, tuple[float, float, float]]:
     """The rows `ins/komp/<n>/<name>` of INTERFACES section 1.5 expanded over n = 1 to N (N read from the sentence under the table)
     -> (min, max, default). A row it cannot read is a ParserFehler."""
     spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
+    teil = spec[_index(spec, "### 1.5 Channels and control paths", "§1.5"):_index(spec, "### 1.6", "§1.5")]
     n = {art: int(_such(r"`ins/" + art + r"/<n>/\*` \(n = 1 to (\d+);", teil, f"INTERFACES §1.5 ins/{art}/<n>/*").group(1))
          for art in ("komp", "eq", "saett", "lim", "host", "utility", "bk", "gate", "mb", "trans", "bild")}
     racks = int(_such(r"`rack/<k>/m<n>` \(k = 1 to (\d+);", teil, "INTERFACES §1.5 rack/<k>/m<n>").group(1))
@@ -363,8 +397,7 @@ def _pruefe_insert_regler(q: Quelle, befunde: list[str]) -> None:
             for p in sorted(set(kern) & set(ist)):
                 if any(abs(a - b) > 1e-6 for a, b in zip(ist[p], kern[p])):
                     befunde.append(f"Insert-Regler: {name} Bereich oder Vorgabe von {p} ist {list(ist[p])}, insert_zeilen.inc sagt {list(kern[p])}")
-    pfad = re.compile(_such(r"export const PFAD = /(.*)/;", q.lies("djk/ui/hand_operation.ts"),
-                            "hand_operation.ts").group(1).replace("\\/", "/"))
+    pfad = pfad_regex(q)
     try:
         schema = json.loads(q.lies("djk/contract/schemas/defs.schema.json"))["$defs"]["regler_pfad"]["pattern"]
     except (ValueError, KeyError) as fehler:

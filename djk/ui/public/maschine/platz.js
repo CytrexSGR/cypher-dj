@@ -7,11 +7,14 @@ import { containerName, pfadVonPlatz } from '../kanaele.js';
 import { neueUhr, uhrMelde, beatJetzt } from '../loopdeck/model.js';
 import { maschineAnsicht, laufEreignis, werteEreignis, aufnahmeEreignis, einspielEreignis, schrittTastenEreignis, ketteEreignis, TYP_WORT } from './model.js';
 import { baueRahmen } from './frame.js';
+import { bindeKlangAblage } from './bar_sound.js';
 import { neuerSchreiber, neuerLiveSender } from './write.js';
 import { fokus } from '../controller_fokus.js';
+import { pultPlaceNumbers } from '../pult.js';
+import { platzWort } from '../slots.js';
 import { maschinenFokus, spurDesPlatzes, meldeMaschine, registriereMaschinenQuelle, merkeSpurNr } from './fokus_source.js';
 
-const PLAETZE = [1, 2, 3, 4];
+const PLAETZE = pultPlaceNumbers;
 const knoten = new Map();   // platz -> {wurzel, rahmen, schreiber, seite}
 const stand = {};           // "1".."4" -> machine entry | null
 const uhr = neueUhr();
@@ -65,7 +68,8 @@ export function maschinenAenderung(platz) { zeichnePlatz(platz); try { grossPlat
 
 // ---------- drawing ----------
 const sichtbar = (k) => !k.wurzel.hidden;
-const gruppenName = (n) => live.projekt?.gruppen?.find((g) => g.id === stand[String(n)]?.gruppe_id)?.name ?? '';
+// the name of the machine's group beside its type; an automatic one ('MACHINE A', older 'MACHINE 1') only repeats the place and is left out
+const gruppenName = (n) => (live.projekt?.gruppen?.find((g) => g.id === stand[String(n)]?.gruppe_id)?.name ?? '').replace(/^(MACHINE|MASCHINE) [1-9A-Z]$/, '');
 function zeichnePlatz(n) {
   const k = knoten.get(n);
   if (k) k.rahmen.zeichne(maschineAnsicht(stand[String(n)] ?? null, n), { buchstabe: containerName(pfadVonPlatz(n)) ?? '', gruppe: gruppenName(n) });
@@ -78,9 +82,9 @@ export function zeichneMaschinen() {
 /** Head text of a machine place: `RB-338 2 · pattern 3 playing`, `· stopped`, `· empty`; `MACHINE 2` while no machine is known. */
 export function maschinenKopf(platz) {
   const a = maschineAnsicht(stand[String(platz)] ?? null, platz);
-  if (!a.da) return `MACHINE ${platz}`;
+  if (!a.da) return `MACHINE ${platzWort(platz)}`;
   const voll = a.muster.some((m) => m.zustand !== 'leer');
-  return `${a.wort} ${platz} · ${a.spielt ? `pattern ${a.spielt} playing` : voll ? 'stopped' : 'empty'}`;
+  return `${a.wort} ${platzWort(platz)} · ${a.spielt ? `pattern ${a.spielt} playing` : voll ? 'stopped' : 'empty'}`;
 }
 
 // ---------- building ----------
@@ -89,7 +93,7 @@ function baue(n) {
   wurzel.dataset.maschine = String(n);
   wurzel.dataset.platzBody = 'maschine';
   wurzel.hidden = true;
-  wurzel.setAttribute('aria-label', `Machine ${n}`);
+  wurzel.setAttribute('aria-label', `Machine ${platzWort(n)}`);
   const schreiber = neuerSchreiber({ melde, nachher: async (ok) => { if (!ok) pruefeLiveSpaeter(0); await ladeMaschinen(); } });
   const seite = { gewaehlt: null, spur: 1 };
   // touching the machine makes the chosen track of the place the controller focus; a unit row of an RB-338 and a row of the sequence window report their
@@ -99,8 +103,11 @@ function baue(n) {
   maschinenFokus.anmelden(n, { stand: () => stand[String(n)] ?? null, sichtbar: () => !wurzel.hidden });
   wurzel.addEventListener('pointerdown', (e) => { if (e?.target?.closest?.('.ma-einheit, .sz-zeile')) return; meldeSpur(); }, true);
   const rahmen = baueRahmen(wurzel, n, { sende: (pfad, daten) => schreiber.sende(pfad, daten), seite, beiAenderung: () => maschinenAenderung(n),
-    live: sendeLive, stand: () => stand[String(n)] ?? null, melde, fokus: meldeSpur,
+    live: sendeLive, stand: () => stand[String(n)] ?? null, melde, fokus: meldeSpur, scopeChannel: pfadVonPlatz(n),
     projekt: () => live.projekt ?? null, beat: () => maschinenBeat() });
+  // here the browser, the drum rack and the cuts are beside the machine: a sound dropped on a row of its window loads that track
+  bindeKlangAblage(wurzel, { gewaehlt: () => seite.spur, gilt: () => ['takt16', 'frei'].includes(stand[String(n)]?.typ),
+    laden: (spur, felder) => schreiber.sende('/maschine/klang', { platz: n, spur, ...felder }) });
   $('#pult').append(wurzel);
   knoten.set(n, { wurzel, rahmen, schreiber, seite });
 }
@@ -200,6 +207,8 @@ export function oeffneWahl(anker, platz, nachher, freimachen) {
       if (!f.ok) return;   // the place could not be parked; freimachen said why
       const r = await sende(pfad, f.ersetzen ? { ...daten, ersetzen: true } : daten);   // ersetzen: the server swaps the machine of the place in one undo step
       if (!r.ok && f.zurueck) await f.zurueck();
+      const fehlt = r.ok ? r.j?.bericht?.missing_sounds : null;   // a box whose drum sounds are not on this computer
+      if (fehlt?.length) melde(`Sound not found for ${fehlt.join(', ')}: the placeholder noise plays there`, true);
       if (r.ok || f.zurueck) await nachher?.();
     });
     menue.append(b);

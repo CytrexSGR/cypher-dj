@@ -3,6 +3,7 @@
 // baueRawlineSpurFeld(slot, { sende(pfad, daten), platz, stand() -> MEintrag | null, melde? }) -> { zeichne(ansicht), schliesse() }.
 import { el } from '../page_state.js';
 import { baueKanal } from './channel.js';
+import { pultPlaceIds } from '../pult.js';
 
 export function baueRawlineSpurFeld(slot, opt) {
   const { sende, platz } = opt;
@@ -29,7 +30,7 @@ export function baueRawlineSpurFeld(slot, opt) {
     const s = a.spuren[0], stumm = !!a.kanal?.['1']?.mute, spielt = s?.spielt ? Number(s.spielt) : 0;
     kachel.classList.toggle('an', spielt > 0); kachel.classList.toggle('stumm', stumm);
     kachel.setAttribute('aria-pressed', String(stumm));
-    kachel.title = `${s?.name || `M${platz}.1`}${stumm ? ' (muted)' : ''}`;
+    kachel.title = `${s?.name || `${pultPlaceIds[platz - 1]}.1`}${stumm ? ' (muted)' : ''}`;
     muster.textContent = spielt > 0 ? `P${spielt}` : '·';
     streifen.zeichne(a.kanal?.['1'] ?? null);
   }

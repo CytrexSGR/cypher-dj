@@ -48,6 +48,16 @@ test('the prefix test fails on broken prefix rules (deliberately broken implemen
   assert.throws(() => pruefePrefix((p) => p === '/kollektionen' || p.startsWith('/kollektionen/') || p.startsWith('/sammlungen')), assert.AssertionError);
 });
 
+// 500 samples are the named limit of one collection; their request is longer than the 32768 characters of the small body reader
+test('500 items in one request', async (t) => {
+  const s = await stapel(t);
+  await ruf(s.url, 'POST', '/kollektionen', { name: 'Big' });
+  const hinzu = Array.from({ length: 500 }, (_, i) => ({ art: 'sample', sha: i.toString(16).padStart(64, '0') }));
+  assert.ok(JSON.stringify({ hinzu }).length > 32768);
+  const h = await ruf(s.url, 'POST', '/kollektionen/big/posten', { hinzu });
+  assert.deepEqual([h.code, h.j.anzahl], [200, 500], JSON.stringify(h.j).slice(0, 200));
+});
+
 test('create, add mixed items, read, remove, rename, delete over HTTP (AK-B16-7)', async (t) => {
   const s = await stapel(t);
   const neu = await ruf(s.url, 'POST', '/kollektionen', { name: 'Dark Stuff' });

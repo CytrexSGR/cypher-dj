@@ -9,6 +9,7 @@ import {
 import { LPB_VORGABE, TICKS_VORGABE } from '../public/tracker/grid_model.js';
 import { LPB_WERTE, TICKS_MAX, TICKS_MIN } from './tracker.ts';
 import { MAX_WERKBANK_SPUREN } from './werkbank.ts';
+import { isPlace, pultPlaces, pultPlaceIds, playerOfPlace } from '../../contract/pult.ts';
 import { SEQ_BEATS, seqRegion } from './seq.ts';
 import { nachkommen, pruefeAlleSchluessel, vorfahren } from './routing_rules.ts';
 import {
@@ -72,7 +73,7 @@ function setzeDeckRaster(p: Projekt, g: Gruppe, x: unknown): void {
 
 // The empty SEQ deck group `SEQ <n>` (no place is written here: the caller places it). `n` only names the group.
 export function legeSeqGruppeAn(p: Projekt, n: number, ctx: Kontext): Gruppe {
-  PRO_BEFEHL.gruppenspur_neu(p, { befehl: 'gruppenspur_neu', name: `SEQ ${n}` }, ctx);
+  PRO_BEFEHL.gruppenspur_neu(p, { befehl: 'gruppenspur_neu', name: `SEQ ${pultPlaceIds[n - 1] ?? n}` }, ctx);
   const g = p.gruppen![p.gruppen!.length - 1];
   g.seq = { schema: 2 };
   return g;
@@ -223,7 +224,7 @@ export const GRUPPE = {
     erlaube(a, 'platz');
     if (!p.live || !p.plaetze) ab('kein_liveprojekt', 'a SEQ deck sits in the live container');
     const platz = a.platz;
-    if (platz !== 1 && platz !== 2 && platz !== 3 && platz !== 4) ab('argument_ungueltig', 'platz: integer 1..4 expected');
+    if (typeof platz !== 'number' || !isPlace(platz)) ab('argument_ungueltig', `platz: integer 1..${pultPlaces} expected`);
     const typ = p.plaetze?.[(platz as number) - 1]?.typ;
     if (typ === 'seq') ab('seq_belegt', `place ${platz} already holds a SEQ deck`);
     if (typ === 'strudel' || typ === 'loops' || typ === 'stems') ab('platz_belegt', `place ${platz} already holds ${typ}`);
@@ -296,8 +297,10 @@ export const GRUPPE = {
     const gl = (p.gruppen ??= []);
     const g = gruppeVon(p, idArg(a, 'gruppe_id'));
     for (const s of [...p.spuren, ...gl]) if (s.ausgang?.id === g.id) { if (g.ausgang) s.ausgang = { art: 'gruppe', id: g.ausgang.id }; else delete s.ausgang; }
-    // a real removal (unlike parking): the place that held the group becomes a track place, and the returns it owned go with it
-    if (p.plaetze) p.plaetze = p.plaetze.map((e) => ('gruppe' in e && e.gruppe === g.id ? { typ: 'track' } : e)) as typeof p.plaetze;
+    // a real removal (unlike parking): the place that held the group becomes a track place (empty where the place has no player, D1),
+    // and the returns it owned go with it
+    const statt = (i: number): 'leer' | 'track' => (playerOfPlace(i + 1) === null ? 'leer' : 'track');
+    if (p.plaetze) p.plaetze = p.plaetze.map((e, i) => ('gruppe' in e && e.gruppe === g.id ? { typ: statt(i) } : e)) as typeof p.plaetze;
     for (const r of (p.returns ?? []).filter((x) => x.gruppe === g.id)) PRO_BEFEHL.return_loeschen(p, { befehl: 'return_loeschen', return_id: r.id }, ctx);
     gl.splice(gl.indexOf(g), 1);
     modulatorenBereinigen(p);   // strand 6: a modulator target on the group's strip goes with it

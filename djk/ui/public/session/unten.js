@@ -1,4 +1,4 @@
-// Bottom area of the loop deck pop-up (loopdeck/gross.js): the tabs CLIP | DEVICES. CLIP mounts the properties and the clip editor of the selected cell;
+// Bottom area of the loop player pop-up (loopdeck/gross.js): the tabs CLIP | DEVICES. CLIP mounts the properties and the clip editor of the selected cell;
 // DEVICES is mounted by the pop-up through `koerper('DEVICES')` (the shared dock). The tab is remembered per viewer (localStorage); a stored name
 // this build does not know (the old STRUDEL and SCENES tabs of the SESSION view) reads as CLIP.
 import { baueEditor } from './editor.js';

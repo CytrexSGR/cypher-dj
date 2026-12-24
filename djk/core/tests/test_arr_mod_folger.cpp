@@ -37,7 +37,7 @@ using Z = cdj::ArrPruefZugang;
 
 namespace {
 constexpr int64_t V = 537;
-constexpr double MITTE = 0.70710677;
+constexpr double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 constexpr int64_t BURST = 4800;
 constexpr int N = 256;
 

@@ -216,6 +216,24 @@ test('NEW in the menu: one list that deletes the covering clip and creates an em
   assert.equal(server.projekt.spuren[1].clips[0].laenge_beats, 16);
 });
 
+// Audit PS-1: the cell shows the covering clip, which may run across the whole song. NEW and a pattern pick act on the whole clip, so they must not
+// run when it reaches past the section.
+for (const wahl of ['song-leer', 'song-muster']) {
+  test(`${wahl} on a clip that runs beyond the section changes nothing and says why`, async () => {
+    await aufbau(lauf(basis(), [{ befehl: 'clip_neu', spur_id: 's2', art: 'midi', name: 'Lang', start_beat: 0, laenge_beats: 32 },
+      { befehl: 'clip_neu', spur_id: 's2', art: 'midi', name: 'Other', start_beat: 32, laenge_beats: 16 }]));
+    const vorher = server.projekt.spuren[1].clips;
+    for (const abschnitt of ['a1', 'a2']) {
+      zellen(abschnitt)[1].dispatch('dblclick'); await ruhe();
+      await klick(wurzel.querySelectorAll(`[data-t="${wahl}"]`)[0]);
+      assert.equal(AENDERN().length, 0, abschnitt);
+      assert.ok($t('meldung').classList.contains('fehler'));
+      assert.equal($t('meldung').textContent, S.SONG_TEXT.zuLang('Lang'));
+    }
+    assert.deepEqual(server.projekt.spuren[1].clips, vorher);
+  });
+}
+
 test('a refusal of a pattern command is shown with the refusal text', async () => {
   zellen('a2')[0].dispatch('dblclick'); await ruhe();
   const eintrag = wurzel.querySelectorAll('[data-t="song-muster"]')[0];

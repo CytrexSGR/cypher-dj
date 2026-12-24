@@ -67,7 +67,7 @@ export function pultBereich(ctx: BereichKontext, opt: { zugang?: ZurueckZugang; 
     routen: () => [
       { methode: 'GET', pfad: '/controller/pult', schutz: 'offen', handler: (_q: http.IncomingMessage, a: http.ServerResponse) => json(a, 200, lage()) },
       post('/controller/ansicht', (d, a) => {
-        if (typeof d.ansicht !== 'string' || !ANSICHT.test(d.ansicht)) { fehler(a, 400, 'argument_ungueltig', 'ansicht: dj, studio (the loop deck pop-up is open, the APC20 grid launches cells), produktion, werkbank, tracker or graph'); return; }
+        if (typeof d.ansicht !== 'string' || !ANSICHT.test(d.ansicht)) { fehler(a, 400, 'argument_ungueltig', 'ansicht: dj, studio (the loop player pop-up is open, the APC20 grid launches cells), produktion, werkbank, tracker or graph'); return; }
         const neu = d.ansicht !== ansicht;
         ansicht = d.ansicht;
         if (neu) melde();

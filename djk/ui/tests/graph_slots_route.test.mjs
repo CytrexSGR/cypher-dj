@@ -1,5 +1,7 @@
 // Wave 4 lane A (D2): GET /graph/plaetze and POST /graph/platz {id, name|null}. Real in-process page server, the core is a log that acknowledges every
 // message (pattern of graph_container.test.mjs). POST /graph/platz delegates to the existing load paths and answers with their errors.
+import { pultContainerPfad } from '../../contract/pult.ts';
+const KONSOLE = [...pultContainerPfad, 'fx/3', 'fx/4', 'master'];
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,7 +32,9 @@ async function aufbau(t, versatz, { spuren = [] } = {}) {
   const orig = s.o.kern.sende.bind(s.o.kern);
   s.o.kern.sende = (adresse, f) => {
     const r = orig(adresse, f);
-    if (adresse === '/k/teil' || LADEN.has(adresse)) setTimeout(() => { for (const st of [1, 3]) ack(s.o, f, st); }, 5);
+    // control rows are answered inside sende: an open writes some 20 000 of them in packets of 100, a timer would cost a 20 ms poll per packet
+    if (adresse === '/k/teil') for (const st of [1, 3]) ack(s.o, f, st);
+    if (LADEN.has(adresse)) setTimeout(() => { for (const st of [1, 3]) ack(s.o, f, st); }, 5);
     return r;
   };
   s.lebt = () => { for (const n of [5, 6, 9, 10]) { fs.mkdirSync(`${s.muster}${n}`, { recursive: true }); schreibeLebt(`${s.muster}${n}`, { strom: n, ziel: 'x' }); } };
@@ -54,10 +58,10 @@ test('GET /graph/plaetze lists the console and stream slots; ?ebene filters; a b
   const s = await aufbau(t, 1);
   const r = await s.plaetze();
   assert.equal(r.code, 200);
-  assert.deepEqual(r.j.plaetze.map((p) => p.id), ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'fx/3', 'fx/4', 'master',
+  assert.deepEqual(r.j.plaetze.map((p) => p.id), [...KONSOLE,
     'strom/1', 'strom/2', 'strom/3', 'strom/5', 'strom/6', 'strom/7', 'strom/9', 'strom/10']);
   const pult = await s.plaetze('?ebene=pult');
-  assert.deepEqual(pult.j.plaetze.map((p) => p.id), ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'fx/3', 'fx/4', 'master']);
+  assert.deepEqual(pult.j.plaetze.map((p) => p.id), KONSOLE);
   const modul = await s.plaetze('?ebene=modul');
   assert.ok(modul.j.plaetze.every((p) => p.ebene === 'modul') && modul.j.plaetze.length === 8);
   assert.equal((await s.plaetze('?ebene=block')).code, 400);

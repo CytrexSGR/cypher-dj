@@ -1,0 +1,24 @@
+# one-source fence, site lines of area bridge (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB site TAB <exact code text, comments blanked, whitespace collapsed> TAB <tag>; written by hand from the survey rows (plan D3).
+# A site whose text is gone fails (GONE): remove the line in the same commit (--prune --area bridge), or re-add it with the new text.
+djk/hand_bruecke/assignment.py	site	'abcdefgh'[i]	phase3:controller-maps
+djk/hand_bruecke/assignment.py	site	EIGEN_NOTEN = (*s8_loopdeck.PAD_NOTEN, 15, 19, s8_deckkeys.NOTE_SYNC, *s8_deckkeys.NOTES_UNDER_SCREEN, *s8_sicht.NOTE_DISPLAY,	phase3:controller-maps
+djk/hand_bruecke/assignment.py	site	for d, seite in ((1, "left"), (2, "right")):	phase3:controller-maps
+djk/hand_bruecke/assignment.py	site	for n in range(1, 17):	phase3:controller-maps
+djk/hand_bruecke/assignment.py	site	for n in range(1, 9):	phase3:controller-maps
+djk/hand_bruecke/assignment.py	site	for n in range(1, 9):	phase3:controller-maps
+djk/hand_bruecke/assignment.py	site	for p in range(1, 9):	phase3:controller-maps
+djk/hand_bruecke/assignment.py	site	if kanal not in (13, 14):	phase3:controller-maps
+djk/hand_bruecke/lc3.py	site	FARBEN = {"deck": 41, "fx": 21, "erz": 13, "pad": 13}	phase3:controller-maps
+djk/hand_bruecke/mk2.py	site	PLAETZE = [ ("erz/2", "BASS", (255, 60, 0)), ("erz/3", "MELODY", (255, 180, 0)), ("erz/5", "I5", (120, 255, 0)), ("erz/6", "I6", (0, 255, 120)), ("erz/7", "I7", (0, 180, 255)), ("pad/1", "C", (60, 60, 255)), ("pad/2", "D", (180, 0, 255)), ("fx/3", "REMIX", (0, 230, 200)), ]	phase3:controller-maps
+djk/hand_bruecke/mk2_box.py	site	for k in range(8):	phase3:controller-maps
+djk/hand_bruecke/pult_bridge.py	site	"ansicht": {1: "deck", 2: "deck"}	phase3:controller-maps
+djk/hand_bruecke/pult_bridge.py	site	d = kanal - 12	phase3:controller-maps
+djk/hand_bruecke/pult_bridge.py	site	for d, b, sh in ((1, 1, 0), (2, 2, 0)):	phase3:controller-maps
+djk/hand_bruecke/pult_bridge.py	site	for d, b, sh in ((1, 1, 4), (2, 2, 4)):	phase3:controller-maps
+djk/hand_bruecke/s8_map.py	site	MIX = {"a": 9, "b": 10, "c": 11, "d": 12}	phase3:controller-maps
+djk/hand_bruecke/s8_map.py	site	SEITE = {"left": 13, "right": 14}	phase3:controller-maps
+djk/hand_bruecke/s8_map.py	site	enumerate((("left", 13), ("right", 14)))	phase3:controller-maps
+djk/hand_bruecke/s8_map.py	site	for j, ch in enumerate("abcd"):	phase3:controller-maps
+djk/hand_bruecke/s8_map.py	site	for k in range(4):	phase3:controller-maps
+djk/hand_bruecke/s8_loopdeck.py	site	SCHICHTEN = ("filter", "tief", "mitte", "hoch", "hall", "delay")	not-a-count:other-meaning

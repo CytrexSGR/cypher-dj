@@ -1,52 +1,35 @@
-// Paket 1.13 Warp, Slice 1: Warp im Projektformat /2 von 1.10 (AK1 Server) und Prüfung des Warps (AK2). Ein /1-Projekt öffnet als /2 ohne Warp;
-// in einer /1-Datei ist ein warp ein unbekanntes Feld; jede Regelverletzung hat ihren Grund (der Grund, den der Befehl später meldet) und ihre
-// Positivkontrolle (der gültige Warp geht durch). Routing (1.10) und Warp stehen im selben /2 nebeneinander.
+// Package 1.13 warp, slice 1: warp in the project format (AK1 server) and the check of a warp (AK2). A project without warp opens without one;
+// every rule violation has its reason (the one the command reports) and its positive control (the valid warp passes). Routing (1.10) and warp
+// sit side by side in one project.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FORMAT, FORMAT_ALT, MAX_MARKER, TRANSPOSE_MAX, neuesProjekt, pruefeFehler, pruefeProjekt, warpPruefung } from '../project/model.ts';
+import { MAX_MARKER, TRANSPOSE_MAX, pruefeFehler, pruefeProjekt, warpPruefung } from '../project/model.ts';
 import { specProjekt, kopie } from './support/project.mjs';
 
 const gut = () => ({ an: true, modus: 'repitch', marker: [[0, 0], [3.84, 8]], versatz_beats: 0, quelle: 'takte', transpose_st: 0, detune_ct: 0 });
-// specProjekt() ist /1; als /2 braucht es gruppen und master (1.10)
-const mitWarp = (w, format = FORMAT) => {
-  const p = kopie(specProjekt()); p.format = format; p.spuren[0].clips[0].warp = w;
-  if (format === FORMAT) { p.gruppen = []; p.master = { fader_db: 0 }; }
-  return p;
-};
+const mitWarp = (w) => { const p = kopie(specProjekt()); p.spuren[0].clips[0].warp = w; return p; };
 
-test('Format: neue Projekte sind /2, /1 bleibt lesbar und öffnet als /2 ohne ein Warp-Feld', () => {
-  assert.equal(FORMAT, 'cypherdj-projekt/3'); assert.equal(FORMAT_ALT, 'cypherdj-projekt/1');   // die Nummern von 1.10, Warp ändert sie nicht
-  assert.equal(neuesProjekt('x').format, FORMAT);
-  const alt = specProjekt();
-  assert.equal(alt.format, FORMAT_ALT);
-  assert.equal(pruefeFehler(alt), null, 'die /1-Datei ist gültig');
-  const r = pruefeProjekt(alt);
-  assert.equal(r.projekt.format, FORMAT, 'geöffnet ist es /3');
+test('a project without warp opens without a warp field (no auto warp on open)', () => {
+  const r = pruefeProjekt(specProjekt());
   const audio = r.projekt.spuren.flatMap((s) => s.clips).filter((c) => c.art === 'audio');
-  assert.ok(audio.length > 0, 'die Vorlage hat Audio-Clips (sonst prüfte die Schleife nichts)');
-  for (const c of audio) assert.equal(c.warp, undefined, `Clip ${c.id}: kein Warp beim Öffnen`);
-  assert.equal(JSON.stringify(r.projekt).includes('warp'), false, 'und trägt von sich aus kein Warp-Feld (kein Auto-Warp beim Öffnen)');
-  assert.equal(alt.format, FORMAT_ALT, 'die Eingabe bleibt unberührt');
+  assert.ok(audio.length > 0, 'the template has audio clips (else the loop checks nothing)');
+  for (const c of audio) assert.equal(c.warp, undefined, `clip ${c.id}: no warp on open`);
+  assert.equal(JSON.stringify(r.projekt).includes('warp'), false);
 });
 
-test('Warp in /1 ist ein unbekanntes Feld (auch null), in /2 gültig; warp null = ohne', () => {
-  assert.match(pruefeFehler(mitWarp(gut(), FORMAT_ALT)), /warp.*unbekanntes Feld/);
-  assert.match(pruefeFehler(mitWarp(null, FORMAT_ALT)) ?? '', /warp.*unbekanntes Feld/, 'N4-6: auch warp null ist in /1 ein unbekanntes Feld');
+test('warp on a clip is valid; warp null = without', () => {
   assert.equal(pruefeFehler(mitWarp(gut())), null);
   assert.equal(pruefeFehler(mitWarp(null)), null);
   assert.equal(pruefeProjekt(mitWarp(gut())).projekt.spuren[0].clips[0].warp.marker[1][1], 8, 'der Warp übersteht das Öffnen');
 });
 
-test('Routing (1.10) und Warp im selben /2-Projekt; die Hebung von /1 bringt gruppen und master, aber keinen Warp', () => {
+test('routing (1.10) and warp in one project', () => {
   const p = mitWarp(gut());
   p.gruppen = [{ id: 'g1', nr: 1, name: 'Bus', farbe: '#3b8de0', fader_db: 0, pan: 0, mute: false, solo: false, gefaltet: false }];
   p.spuren[0].ausgang = { art: 'gruppe', id: 'g1' };
-  assert.equal(pruefeFehler(p), null, 'beides zusammen ist gültig');
+  assert.equal(pruefeFehler(p), null, 'both together are valid');
   const q = pruefeProjekt(p).projekt;
   assert.equal(q.spuren[0].ausgang.id, 'g1'); assert.equal(q.spuren[0].clips[0].warp.an, true);
-  const h = pruefeProjekt(specProjekt()).projekt;
-  assert.deepEqual(h.gruppen, []); assert.deepEqual(h.master, { fader_db: 0 });
-  assert.equal(JSON.stringify(h).includes('warp'), false);
 });
 
 const viele = (n) => Array.from({ length: n }, (_, i) => [i * 0.5, i * 0.5 * 2]);   // 120 BPM je Segment

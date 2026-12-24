@@ -9,7 +9,7 @@ export type ZellenSicht = {
   id: string; name: string; farbe: number; laenge_beats: number; tempo_faktor?: number; richtung?: Richtung; schritt?: number;
 } | null;
 
-// the machine group that sits on a place, with its tracks in machine order (the order of p.spuren, which the names M<platz>.<k> follow); null when the
+// the machine group that sits on a place, with its tracks in machine order (the order of p.spuren, which the names <letter>.<k> follow); null when the
 // place holds no machine
 export function maschineAm(p: Projekt | undefined, platz: PlatzNr): { g: Gruppe; m: Maschine; spuren: Spur[] } | null {
   // a workbench module (D2) holds its one machine as place 1, on no place

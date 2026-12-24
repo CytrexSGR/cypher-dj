@@ -7,7 +7,7 @@
 //        --bau <kernel build folder> [--ausgabe <folder>] [--nur Z1,Z3]
 // Material: a steady sine (440 Hz, amplitude 0.3, identical in both channels) on an audio track, or RB-338 notes. The level of the track is then a pure function
 // of fader, pan and the envelopes. Every level comes from the master recording of the core (cypherdj-mitschnitt, sample accurate): the gain in dB is
-// sqrt(L^2 + R^2) of the 440 Hz amplitudes against the track amplitude (constant power pan law, check/a5_measure.mjs pegelDb, calibrated in
+// the larger of the L and R 440 Hz amplitudes against the track amplitude (balance pan law, check/a5_measure.mjs pegelDb, calibrated in
 // tests/check_a5_measure.test.mjs). The line a value is compared with is computed by the same pure functions the server and the page use (laneWert, hkWert).
 // Criteria (plan docs/b1-plaene/PLAN-1.12-slices4-5-7.md, U11 T11.2, spec AK18 to AK21 and AK24):
 //   Z1  AK18 gain envelope -12 -> 0 dB over a 16-beat clip: the output follows the line within 0.05 dB at five beats (2, 5, 8, 11, 14); with clip loop 8 every loop

@@ -31,7 +31,8 @@ async function stapel(t) {
     rasterOrdner: tmp('sdf-raster-'), huellen, wirtOrdner: tmp('sdf-wirt-'), sammlungen: tmp('sdf-sets-'), musterBibliothek: tmp('sdf-mb-'), musterSets: tmp('sdf-ms-'),
     mediathek: path.join(tmp('sdf-med-'), 'nix.sqlite'), katalog: path.join(tmp('sdf-kat-'), 'nix.sqlite'), digitalout: path.join(tmp('sdf-do-'), 'nix'),
     proj: { wurzel: path.join(tmp('sdf-proj-'), 'projekte'), arbeitsordner: path.join(tmp('sdf-arr-'), 'arr') },   // own project folder: the live container of the instance stays untouched
-    kernPruefmodus: true, geraete: { konfigPfad: path.join(tmp('sdf-ger-'), 'geraete.json'), kantenPfad: path.join(tmp('sdf-ger-'), 'kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }) },
+    // no core: the test's own receipts come within a 20 ms poll, everything it leaves unanswered ends after this instead of after 4 s
+    kernPruefmodus: true, quittungFristMs: 40, geraete: { konfigPfad: path.join(tmp('sdf-ger-'), 'geraete.json'), kantenPfad: path.join(tmp('sdf-ger-'), 'kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }) },
     log: (z) => log.push(z) });
   await starteOberflaeche(o);
   t.after(async () => {

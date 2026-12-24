@@ -21,10 +21,12 @@ import { MASCHINEN_ZELLEN, type Gruppe, type Maschine, type Projekt, type Spur }
 import { ProjFehler, type Antwort } from './session.ts';
 import type { ProjZugang } from './area.ts';
 import { LIVE_SLUG, rastend } from './session_helpers.ts';
+import { isPlaceNumber, PLACE_EXPECTED, type PlatzNr } from '../live/machine_arg.ts';
+import { pultPlaceIds, pultPlaceNumbers } from '../../../contract/pult.ts';
 
 type Quelle = 'andreas' | 'cypher';
-type Platz = 1 | 2 | 3 | 4;
-const PLAETZE = [1, 2, 3, 4] as const;
+type Platz = PlatzNr;
+const PLAETZE = pultPlaceNumbers;
 const VERLAUF_DATEI = 'maschine_verlauf.json';
 
 export type MaschinenQuelleEintrag =
@@ -60,7 +62,7 @@ export function maschinenQuellen(zugang: ProjZugang): { quellen: MaschinenQuelle
     const v = verlaufDatei(zugang);
     for (const platz of PLAETZE) {
       const e = maschineVon(live, platz);
-      if (e) quellen.push({ art: 'live', platz, typ: e.m.typ, name: `Live M${platz}`, muster: musterMit(e.spuren),
+      if (e) quellen.push({ art: 'live', platz, typ: e.m.typ, name: `Live ${pultPlaceIds[platz - 1]}`, muster: musterMit(e.spuren),
         laeufe: (v.plaetze[String(platz)] ?? []).length });
     }
   }
@@ -79,7 +81,7 @@ function quelleLesen(zugang: ProjZugang, q: unknown): { maschine: Maschine; spur
   if (q.art === 'live') {
     nurFelder(q, ['art', 'platz']);
     const platz = q.platz;
-    if (platz !== 1 && platz !== 2 && platz !== 3 && platz !== 4) return ungueltig('quelle.platz: integer 1..4 expected');
+    if (!isPlaceNumber(platz)) return ungueltig(`quelle.${PLACE_EXPECTED}`);
     const p = liesOderNull(zugang, LIVE_SLUG);
     const e = p?.live ? maschineVon(p, platz) : null;
     if (!e) throw new ProjFehler(409, 'maschine_fehlt', { platz, text: `place ${platz} holds no machine` });
@@ -90,7 +92,7 @@ function quelleLesen(zugang: ProjZugang, q: unknown): { maschine: Maschine; spur
       if (!g || Object.keys(live).length === 0) return s;
       return { ...s, geraet: { ...g, parameter: { ...(g.parameter ?? {}), ...live } } } as Spur;
     });
-    return { maschine: e.m, spuren, name: `Live M${platz}`, platz };
+    return { maschine: e.m, spuren, name: `Live ${pultPlaceIds[platz - 1]}`, platz };
   }
   if (q.art === 'modul') {
     nurFelder(q, ['art', 'slug']);

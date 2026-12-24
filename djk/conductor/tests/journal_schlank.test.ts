@@ -126,6 +126,17 @@ test('mode schlank: status lines only when the data differ from the last journal
   assert.equal(w('schlank', 'notbahn', '/nb', nb({ zustand: 1 }), m2), true);
 });
 
+test('mode schlank: /zustand/zelle is compared per track and /zustand/arr/tempo_karte with its last line, a 2 Hz repeat is not journaled', () => {
+  const m = leer();
+  const z = (spur: string, zelle = 0) => ({ spur, zelle, verwaist: 0, ab_beat: 0, versatz_beats: 0, wartend: -1, wartend_ab: 0 });
+  const zelle = (spur: string, nr?: number) => w('schlank', 'kern', '/zustand/zelle', z(spur, nr), m);
+  assert.deepEqual([zelle('s1'), zelle('s2'), zelle('s1'), zelle('s2')], [true, true, false, false]);
+  assert.deepEqual([zelle('s1', 3), zelle('s2'), zelle('s1', 3), zelle('s1')], [true, false, false, true]);
+  const karte = (zustand: number) => w('schlank', 'kern', '/zustand/arr/tempo_karte', { zustand }, m);
+  assert.deepEqual([karte(0), karte(0), karte(1), karte(1), karte(0)], [true, false, true, false, true]);
+  for (const typ of ['/zustand/zelle', '/zustand/arr/tempo_karte']) assert.ok(RESUME_UEBERSPRINGT.has(typ), `the resume skips ${typ}`);
+});
+
 test('mode schlank: everything else is journaled', () => {
   const m = leer();
   for (const [von, typ] of [['kern', '/e/luecke'], ['kern', '/e/regler'], ['kern', '/takt'], ['kern', '/e/protokollfehler'], ['leitstand', 'plan_eingereicht'],
@@ -185,8 +196,8 @@ test('resumeLiestZeile matches the typ field only, not a text inside daten', () 
   assert.equal(resumeLiestZeile(`${kopf}"typ":"/e/neustart","daten":{"generation":3}}`), true);
   assert.equal(resumeLiestZeile('not json'), true);                       // what we cannot place stays parsed
   for (const t of RESUME_UEBERSPRINGT) assert.equal(resumeLiestZeile(`${kopf}"typ":"${t}","daten":{}}`), false, t);
-  assert.deepEqual([...RESUME_UEBERSPRINGT].sort(), ['/erz/quittung', '/k/hallo', '/k/led', '/nb', '/takt', '/zustand/arr', '/zustand/hall_pool',
-    '/zustand/ins_host', '/zustand/rec', '/zustand/spur_pool', '/zustand/warp']);
+  assert.deepEqual([...RESUME_UEBERSPRINGT].sort(), ['/erz/quittung', '/k/hallo', '/k/led', '/nb', '/takt', '/zustand/arr', '/zustand/arr/tempo_karte',
+    '/zustand/hall_pool', '/zustand/ins_host', '/zustand/rec', '/zustand/spur_pool', '/zustand/warp', '/zustand/zelle']);
 });
 
 test('the resume with the raw predicate equals the resume without it on a journal that holds every skipped type', () => {

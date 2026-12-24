@@ -60,3 +60,29 @@ test('belegeTestInstanz: zweiter Prozess auf demselben Buchstaben scheitert laut
   assert.equal(danach.status, 0, `verwaiste Sperre wird übernommen: ${danach.stderr}`);
   assert.equal(danach.stdout.trim(), 'belegt');
 });
+
+// tools/tour/slots.py holds the lock of its letter with its token: page tests under that hold run, one at a time; all others are refused.
+test('belegeTestInstanz under the slot that holds the letter: one page test runs, a second one and a stranger are refused', async () => {
+  const fs = await import('node:fs');
+  const { spawn, spawnSync } = await import('node:child_process');
+  const { TEST_INSTANZ, SPERRDATEI } = await import('./support/instance.mjs');
+  const { startzeit } = await import('../lock.ts');
+  const code = (warten) => `import(${JSON.stringify(hilfe)}).then((m) => { m.belegeTestInstanz(); console.log('belegt'); ${warten ? 'setTimeout(() => {}, 60000);' : ''} })`;
+  const env = { ...process.env, CYPHERDJ_TEST_INSTANZ: TEST_INSTANZ, CYPHERDJ_SLOT: 'abc123' };
+  const fremd = { ...env }; delete fremd.CYPHERDJ_SLOT;
+  const sperre = JSON.stringify({ pid: process.pid, start: startzeit(process.pid), slot: 'abc123' });
+  fs.writeFileSync(SPERRDATEI, sperre, { flag: 'wx' });
+  let halter;
+  try {
+    assert.notEqual(spawnSync(process.execPath, ['-e', code(false)], { env: fremd, encoding: 'utf8' }).status, 0, 'without the token the letter is taken');
+    halter = spawn(process.execPath, ['-e', code(true)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    await new Promise((ok, f) => { halter.stdout.once('data', ok); halter.once('exit', (c) => f(new Error(`the page test under the slot: rc ${c}`))); });
+    const zweiter = spawnSync(process.execPath, ['-e', code(false)], { env, encoding: 'utf8' });
+    assert.notEqual(zweiter.status, 0, 'two page tests under one slot still exclude each other');
+    assert.equal(fs.readFileSync(SPERRDATEI, 'utf8'), sperre, 'the slot keeps its lock');
+  } finally {
+    if (halter && halter.exitCode === null) { const weg = new Promise((r) => halter.once('exit', r)); halter.kill('SIGKILL'); await weg; }
+    fs.rmSync(SPERRDATEI, { force: true });
+    fs.rmSync(`${SPERRDATEI}.slot`, { force: true });
+  }
+});

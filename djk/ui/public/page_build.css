@@ -1,0 +1,120 @@
+/* The parts of the DJ page that page_build.js adds when the pult table asks for them: the bank row with the chips of the places that are not shown, and the
+   player band under the crossfader with its bus strips. With one bank and no loops place nothing here matches. */
+.bankzeile { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; min-height: 26px; padding: 0 4px; }
+.bankzeile > label, .bankandere > label { font-size: 10px; font-weight: 800; letter-spacing: .14em; color: var(--dim); }
+.bankzeile .chip { font-weight: 800; letter-spacing: .08em; }
+.bankandere { display: flex; align-items: center; gap: 6px; margin-left: 14px; }
+.bankchip { display: flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); cursor: pointer; }
+.bankchip:hover { border-color: var(--farbe); }
+.bankchip.dim { opacity: .5; }
+.bankchip b { color: var(--bg); background: var(--farbe); border-radius: 4px; padding: 0 5px; font-size: 12px; }
+.bankchip .meter { width: 38px; height: 6px; }
+:root { --band-hoehe: 372px; }
+.playerband { grid-row: calc(7 + var(--versatz, 0)); grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) var(--zug) 280px; grid-template-rows: minmax(0, 1fr); gap: 6px; min-height: 0; }
+#loop-player { min-width: 0; overflow: hidden; }
+.busband { display: flex; gap: 3px; min-width: 0; min-height: 0; }
+body:not(.studio) #pult .playerband .zug { height: 100%; max-height: var(--band-hoehe); overflow: hidden; }
+body:not(.studio) #pult .zug.bus { flex: 1 1 0; min-width: 0; --farbe: var(--farbe-master, #c9ccd6); display: grid; grid-template-columns: 1fr 8px;
+  grid-template-rows: auto auto minmax(20px, 1fr) auto; column-gap: 2px; row-gap: 3px; padding: 4px 3px 6px; }
+.zug.bus .zugname { grid-column: 1 / -1; font-size: 9px; }
+body:not(.studio) #pult .zug.bus .pfl { grid-row: 2; grid-column: 1 / -1; height: 22px; font-size: 9px; padding: 0; }
+body:not(.studio) #pult .zug.bus .regler.senkrecht { grid-row: 3; grid-column: 1; max-height: none; }
+body:not(.studio) #pult .zug.bus .meter.senkrecht { grid-row: 3; grid-column: 2; max-height: none; }
+body:not(.studio) #pult .zug.bus .faderwert { grid-row: 4; grid-column: 1 / -1; font-size: 9px; }
+body.lib-gross:not(.studio) #pult :is(.bankzeile, .playerband) { display: none; }
+
+/* Short place grid (page_build.js sets .band-flach on #pult): the band gives its height away first. The strip of the loops place lies flat (the knobs in one
+   row, the fader beside them), the field rows keep the height their strips need, and only when even that does not fit the grid scrolls down. */
+@media (min-width: 1900px) {
+  body:not(.studio) #pult.band-flach { --band-basis: 142px; --band-hoehe: var(--band-basis); --feld-min: 305px; overflow-x: hidden; overflow-y: auto; }
+  /* a riser bar in the player takes its height from the scrolling page, not from the cells: folded, open, one open in each half */
+  body:not(.studio) #pult.band-flach:has(.rs-leiste:not([hidden])) { --band-hoehe: calc(var(--band-basis) + 32px); }
+  body:not(.studio) #pult.band-flach:has(.rs-leiste:not([hidden], .zu)) { --band-hoehe: calc(var(--band-basis) + 104px); }
+  body:not(.studio) #pult.band-flach:has(.rs-leiste:not([hidden], .zu) ~ .rs-leiste:not([hidden], .zu)) { --band-hoehe: calc(var(--band-basis) + 208px); }
+  /* The loop player stays on the screen with the library open: the dock takes what the places and the player leave (at least 140 px). */
+  body:not(.studio, .werkbank, .produktion, .tracker, .graph, .lib-gross) { --lib: clamp(140px, calc(100vh - 1100px), 30vh); }
+  /* The record control takes two rows where the old export keys took one: the fader gives the difference. */
+  body:not(.studio) #pult.band-flach > :is(#mischer, #mischer-unten) > .zug { grid-template-rows: auto repeat(3, auto) minmax(42px, 1fr) auto auto auto auto; }
+  /* The strips have no room for a third line here: while a recording waits or runs the status line lies over PRE / POST. */
+  body:not(.studio) #pult.band-flach .zug:not(.bus) .recctl .tb, body:not(.studio) #pult.band-flach .mitte .recctl .tb { --tb-hoehe: 18px; height: 18px; }
+  body:not(.studio) #pult.band-flach > :is(#mischer, #mischer-unten) .recctl [data-rec-tap="vor_fader"] { grid-area: 2 / 1; }
+  body:not(.studio) #pult.band-flach > :is(#mischer, #mischer-unten) .recctl [data-rec-tap="hinter_fader"] { grid-area: 2 / 2; }
+  body:not(.studio) #pult.band-flach > :is(#mischer, #mischer-unten) .recctl .rec-status { grid-area: 2 / 1 / 3 / 3; z-index: 1; height: 18px; line-height: 18px; background: var(--panel); }
+  body:not(.studio) #pult.band-flach > :is(#mischer, #mischer-unten) .recctl .rec-status:empty { display: none; }
+  body:not(.studio) #pult.band-flach .playerband { grid-template-columns: minmax(0, 1fr) max-content 280px; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) { grid-template-columns: repeat(5, 46px) 36px 8px; grid-template-rows: 11px 49px 20px 20px 20px;
+    align-content: start; column-gap: 3px; row-gap: 2px; padding: 3px 6px 4px; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) :is(.knopfzeile:nth-child(n)) { grid-row: 2; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .knopfzeile:nth-child(1) { grid-column: 1; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .knopfzeile:nth-child(2) { grid-column: 2; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .knopfzeile:nth-child(3) { grid-column: 3; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .knopfzeile:nth-child(4) { grid-column: 4; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .knopfzeile:nth-child(5) { grid-column: 5; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .pfl { grid-row: 3; grid-column: 1; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .fxzuweisung { grid-row: 3; grid-column: 2 / span 2; align-self: stretch; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .xzuweisung { grid-row: 3; grid-column: 4 / span 2; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .recctl { grid-row: 4 / span 2; grid-column: 1 / span 5; align-self: start; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .regler.senkrecht { grid-row: 2 / span 3; grid-column: 6; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .meter.senkrecht { grid-row: 2 / span 3; grid-column: 7; }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .faderwert { grid-row: 5; grid-column: 6 / span 2; }
+  body:not(.studio) #pult.band-flach .zug.bus { row-gap: 2px; padding-bottom: 3px; }
+}
+
+/* A high screen: the player takes all eight rows of cells. */
+@media (min-width: 1900px) and (min-height: 1250px) {
+  body:not(.studio) #pult.band-flach { --band-basis: 208px; }
+}
+/* A 1080 screen with the library open: the strips give up a little knob size (30 px, the width of the hit area stays) so the player fits under them. */
+@media (min-width: 1900px) and (max-height: 1099px) {
+  body:not(.studio, .lib-zu) #pult.band-flach { --feld-min: 292px; }
+  body:not(.studio, .lib-zu) #pult.band-flach .xfader { height: 32px; min-height: 0; padding-top: 0; padding-bottom: 0; align-self: start; }
+  body:not(.studio, .lib-zu) #pult.band-flach .xfader .regler.waagrecht { height: 28px; }
+  /* the sequence window of a machine place keeps to half of the lower place */
+  body:not(.studio, .lib-zu) #pult .ma-seq .sz-raster { grid-auto-rows: 12px; }
+  body:not(.studio, .lib-zu) #pult.band-flach > :is(#mischer, #mischer-unten) > .zug .knopfzeile { grid-template-columns: 30px; grid-template-rows: 11px 30px; }
+  body:not(.studio, .lib-zu) #pult.band-flach > :is(#mischer, #mischer-unten) > .zug .knopfzeile > .knopf { width: 30px; height: 30px; }
+  /* the FX column beside them has the same height: its knobs shrink too, so FX3 stays in view */
+  body:not(.studio, .lib-zu) #pult.band-flach .fxmitte .fxeinheit .summe.klein .knopf,
+  body:not(.studio, .lib-zu) #pult.band-flach .fxmitte .colorfx .colorknopf { width: 28px; height: 28px; }
+}
+@media (min-width: 2300px) {
+  body:not(.studio, .werkbank, .produktion, .tracker, .graph, .lib-gross) { --lib: clamp(140px, calc(100vh - 1060px), 30vh); }   /* the header is one row here */
+}
+
+/* The header of the DJ view on a wide desk (draft C):one row with the scene keys, STOP CYPHER, AGENT LOG and the lamps. Gaps and key padding give the room. */
+@media (min-width: 2300px) {
+  body:not(.werkbank, .produktion, .tracker, .graph) #kopf { column-gap: 6px; padding-left: 6px; padding-right: 6px; }
+  body:not(.werkbank, .produktion, .tracker, .graph) #kopf :is(button, .tb, .chip) { padding-left: 6px; padding-right: 6px; letter-spacing: .03em; min-width: 0; }
+  body:not(.werkbank, .produktion, .tracker, .graph) #kopf .uhr { gap: 6px; padding-left: 6px; padding-right: 6px; }
+  body:not(.werkbank, .produktion, .tracker, .graph) #kopf .uhr .feld { gap: 4px; }
+  body:not(.werkbank, .produktion, .tracker, .graph) #kopf > #seq-szenen { gap: 2px; padding-left: 6px; padding-right: 6px; }
+  body:not(.werkbank, .produktion, .tracker, .graph) #kopf > #seq-szenen button { min-width: 24px; }
+  body:not(.werkbank, .produktion, .tracker, .graph) #kopf > :is(.cypher, .verbindungen) { gap: 3px; }
+  body:not(.werkbank, .produktion, .tracker, .graph) #kopf .punkt { padding-left: 20px; padding-right: 8px; letter-spacing: .04em; }
+}
+
+/* The body of an empty place (draft C): the row stays, a dashed box says what the keys of the head offer. */
+.platzleer { display: flex; min-height: 0; border: 1px solid var(--line); border-top: 2px solid var(--farbe); border-radius: 8px; background: var(--panel); padding: 8px 14px; overflow: hidden; }
+.platzleer-rahmen { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 0; overflow: hidden; border: 1px dashed var(--line); border-radius: 6px; color: var(--dim); font-size: 12px; text-align: center; }
+.platzleer[hidden], body.studio .platzleer { display: none; }
+
+/* Narrow screen (below the 1900 px break of draft C): the DJ view scrolls down instead of squeezing. The fields keep a fixed height, the bus strips take
+   a row of their own under the band, and the type keys of a head fold to the active one with a menu of the others. */
+.platzwahl-auf { display: none; }
+@media (max-width: 1899px) {
+  html:has(> body:not(.werkbank, .produktion, .tracker, .graph, .lib-gross)) { height: auto; overflow-y: auto; }
+  body:not(.werkbank, .produktion, .tracker, .graph, .lib-gross) { height: auto; min-height: 100%; overflow: visible; --lib: 240px;
+    grid-template-rows: var(--kopf) auto var(--lib); }
+  body.lib-zu:not(.werkbank, .produktion, .tracker, .graph, .lib-gross) { grid-template-rows: var(--kopf) auto var(--lib-zu); }
+  body:not(.studio) #pult { --feld-min: 400px; --feld-max: 400px; --band-hoehe: 548px; }
+  body:not(.studio) #pult .playerband { grid-template-columns: minmax(0, 1fr) var(--zug); grid-template-rows: 372px 170px; }
+  body:not(.studio) #pult .playerband > .zug { height: 372px; }
+  .busband { grid-column: 1 / -1; }
+  body:not(.studio) #pult .deck:not(.mini) > .meta { white-space: normal; overflow: visible; }   /* the track line wraps instead of being cut */
+  .platzkopf { position: relative; }
+  .platzwahl-auf { display: inline-flex; }
+  .platzwahl:not(.offen) .chip[data-platz-typ]:not(.an) { display: none; }
+  .platzwahl.offen { position: absolute; right: 0; top: 0; z-index: 30; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .6); }
+}

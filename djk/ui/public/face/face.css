@@ -10,6 +10,7 @@
   --fa-gitter: #242730;                  /* display grid */
   --fa-anker: #3a3e4a;                  /* anchor lines of the Hall face */
   --fa-punkt: #fff;                      /* the operating point NOW */
+  --fa-nach: var(--ak-rot, #e0524a);     /* the measured sound behind a stage */
 }
 
 /* ---- the frame (face/frame.js) */
@@ -115,6 +116,7 @@
 .p-face[data-face^="hall:"] { width: min(900px, calc(100vw - 32px)); }
 .p-hall-face { font-size: 9px; font-weight: 700; letter-spacing: .08em; padding: 1px 5px; border-radius: 4px; margin-left: 6px; }
 .fa-hall { display: flex; flex-direction: column; gap: 10px; }
+.w-fenster .fa-hall { --fa: var(--a); }   /* a window has no face frame that sets the face colour: without it the 1 kHz line and the T60 curve are not drawn */
 .fa-hall-oben { display: flex; gap: 12px; align-items: flex-start; }
 .fa-hall-zelle { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .fa-hall-titel { font-size: 9px; font-weight: 700; letter-spacing: .16em; color: var(--dim); }
@@ -143,6 +145,10 @@ text.fa-hall-t0 { fill: var(--ak-blau); } text.fa-hall-t1 { fill: var(--fa); } t
 circle.fa-hall-anker { stroke: var(--fa-grund); stroke-width: 1.5; }
 circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa); } circle.fa-hall-t2 { fill: var(--ak-orange); }
 .fa-hall-skala-r { fill: var(--ak-gelb); fill-opacity: .8; }
+.fa-hall-level-line { fill: none; stroke: var(--text); stroke-width: 1; stroke-opacity: .55; stroke-dasharray: 6 3; }   /* the measured peak of the return */
+circle.fa-hall-level-dot { fill: var(--text); stroke: var(--fa-grund); stroke-width: 1.5; filter: drop-shadow(0 0 4px var(--text)); }
+.fa-hall-level-text { fill: var(--text); }
+.fa-hall-level-off { display: none; }
 .fa-hall.fa-aus .fa-hall-t60, .fa-hall.fa-aus .fa-hall-l0, .fa-hall.fa-aus .fa-hall-l1, .fa-hall.fa-aus .fa-hall-l2 { stroke: var(--fa-aus); filter: none; opacity: .6; }
 /* ---- the saturator face (face/sat.js) and the limiter face (face/limiter.js) */
 .fa-saett, .fa-lim { display: flex; flex-direction: column; gap: 12px; }
@@ -188,6 +194,9 @@ circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa);
 .fa-eq-reiter { flex-wrap: wrap; }   /* narrow face: the LINEAR switch drops under the tabs instead of sitting on them */
 .fa-eq-linear { min-width: 40px; letter-spacing: .08em; }   /* the master switch chip */
 .fa-eq-linear[hidden], .fa-eq-linear-zeile[hidden] { display: none; }
+.fa-eq-spectrum { fill: color-mix(in srgb, var(--ak-tuerkis) 26%, transparent); stroke: var(--ak-tuerkis); stroke-width: 1.2; stroke-opacity: .85; stroke-linejoin: round; pointer-events: none; }
+.fa-eq-spectrum-pre { fill: none; stroke: var(--text); stroke-width: 1; stroke-opacity: .45; stroke-linejoin: round; pointer-events: none; }
+.fa-eq-spectrum-note { pointer-events: none; }
 .fa-eq-linear-zeile { font-size: 10px; letter-spacing: .04em; color: var(--dim); text-align: center; }
 .fa-eq-dyn-gesperrt { opacity: .4; pointer-events: none; }   /* LINEAR: a static EQ, the dynamic bands are off */
 .fa-eq-platten { display: flex; gap: 14px; align-items: flex-start; justify-content: center; }
@@ -224,6 +233,18 @@ circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa);
 
 /* the title bar buttons of a device face (production/insert_face.js) */
 .p-face-knopf.fa-gesperrt { opacity: .45; }   /* the KEY button of a LINEAR EQ */
+/* the live side of the saturator: the curve on the left, the waveform before and after the stage on the right */
+.p-face:has(.fa-saett-waves) { width: min(820px, calc(100vw - 32px)); }
+.fa-saett-oben { display: flex; gap: 12px; align-items: stretch; justify-content: center; }
+.fa-saett-oben .fa-saett-kurve { flex: 0 0 340px; max-width: 340px; }
+.fa-saett-waves { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+.fa-saett-waves .wv { --wv-h: 150px; }
+.fa-wave-in .wv { --wv: var(--dim); }
+.fa-wave-out .wv { --wv: var(--fa-nach); }
+.fa-signal { fill: none; stroke: var(--text); stroke-width: 6; stroke-linecap: round; stroke-opacity: .3; pointer-events: none; }
+.fa-signal-cross { fill: none; stroke: var(--text); stroke-width: 1; stroke-opacity: .5; stroke-dasharray: 3 3; pointer-events: none; }
+.fa-signal-now { fill: none; stroke: var(--text); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+  filter: drop-shadow(0 0 6px var(--text)); }
 .fa-saett-kopf { display: flex; align-items: center; gap: 10px; }
 .fa-saett-titel { flex: 1 1 auto; }
 .fa-saett-klipp { font-variant-numeric: tabular-nums; opacity: .85; }
@@ -251,7 +272,8 @@ circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa);
 .fa-mb-griff { fill: var(--fa); cursor: ew-resize; touch-action: none; }
 .fa-mb-baender { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .fa-mb-band { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-.fa-mb-gr { height: 48px; display: flex; }
+.fa-mb-gr { height: 52px; display: flex; }
+.fa-mb-gr .fa-meter-bahn { min-height: 0; }   /* the 60 px minimum of a meter pushed the bar and its number into the knob labels below */
 .fa-mb-gr-stufe { opacity: .45; }
 .fa-mb-gr-zwei { gap: 4px; }
 .fa-mb-gr-zwei .fa-meter:last-child { --fa: var(--ak-tuerkis); }   /* the lift bar of an upward band */

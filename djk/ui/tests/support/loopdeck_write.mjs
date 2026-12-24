@@ -63,7 +63,6 @@ export async function ldAufbau(t, { deck = false, frames = {}, katalogLoop, cont
     katalogLoop: (sha) => o.katalogLoop(sha, loops), deckLoop: () => (o.deck.fehler ? o.deck : { ...o.deck, ...(o.deckFrames ? { frames: o.deckFrames } : {}) }),
     // echt: the session's own open (as the server wires it: only when no project is open), else a stand-in that just marks the container as open
     liveOeffnen: echt ? (q) => { o.geoeffnet++; return z.s.liveOeffnen(q, false, true); } : async () => { o.geoeffnet++; o.offen = true; return { code: 200, j: {} }; } });
-  if (deck) await z.aendern([{ befehl: 'loopdeck_neu', platz: 1, raster: 'takt' }]);
   const ordner = () => z.zugang.offen().ordner;
   const wavs = () => { try { return fs.readdirSync(path.join(ordner(), 'loops')); } catch { return []; } };
   const spuren = () => z.projekt().spuren.filter((s) => s.zellen);

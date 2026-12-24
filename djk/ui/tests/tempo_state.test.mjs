@@ -41,7 +41,10 @@ function umgebung(t) {
 const wort = (o, adresse, generation, sample) => o.vomKern({ adresse, felder: { generation, sample } });
 const kernStart = (o, generation, dauer = FRISCH) => { wort(o, '/e/neustart', generation, 1000); wort(o, '/k/willkommen', generation, 1000 + dauer); };
 const rampen = (gesendet) => gesendet.filter((s) => s.adresse === '/k/tempo/rampe');
-const merke = (o, bpm) => o.tempoGesendet('/k/tempo/rampe', { id: 1, quelle: 'andreas', ab_beat: 8, ziel_bpm: bpm, dauer_beats: 4 });
+const frischStart = (o) => wort(o, '/k/willkommen', 0, FRISCH);   // a kern without a state: generation 0, only /k/willkommen
+const sende = (o, bpm, id = 1) => o.tempoGesendet('/k/tempo/rampe', { id, quelle: 'andreas', ab_beat: 8, ziel_bpm: bpm, dauer_beats: 4 });
+const quittiere = (o, status, id = 1) => o.vomKern({ adresse: '/q', felder: { id, quelle: 'andreas', status, grund: status === 6 ? 'ueberlappung' : '' } });
+const merke = (o, bpm) => { sende(o, bpm); quittiere(o, 1); };
 
 test('the file reads only exactly what this server writes: version 1 and a tempo from 60 to 200', () => {
   assert.equal(leseTempoStand(JSON.stringify({ v: 1, bpm: 132.5 })), 132.5);
@@ -67,25 +70,37 @@ test('a studio restart: the kern that has just started gets the tempo again, onc
   const u = umgebung(t);
   merke(u.neu().o, 134);
   const { o, gesendet, log } = u.neu();
-  kernStart(o, 3);
+  frischStart(o);
   const r = rampen(gesendet);
   assert.equal(r.length, 1, JSON.stringify(gesendet));
   assert.equal(r[0].felder.ziel_bpm, 134);
   assert.equal(r[0].felder.quelle, 'andreas');
   assert.ok(log.some((z) => z.typ === 'tempo_wieder' && z.bpm === 134 && z.grund === 'gespeichert'), JSON.stringify(log.filter((z) => /tempo/.test(String(z.typ)))));
-  wort(o, '/k/willkommen', 3, 99999);
-  wort(o, '/e/neustart', 3, 1000);
+  wort(o, '/k/willkommen', 0, 99999);
   assert.equal(rampen(gesendet).length, 1, 'a later hello of the same kern sends nothing');
 });
 
-test('the order of the two words of the kern does not matter', (t) => {
+test('a kern that continued with its state keeps its own tempo, whichever of its two words comes first', (t) => {
   const u = umgebung(t);
   merke(u.neu().o, 141);
-  const { o, gesendet } = u.neu();
-  wort(o, '/k/willkommen', 3, 1000 + FRISCH);
-  assert.equal(rampen(gesendet).length, 0, 'one word alone does not tell how long the kern runs');
-  wort(o, '/e/neustart', 3, 1000);
-  assert.deepEqual(rampen(gesendet).map((s) => s.felder.ziel_bpm), [141]);
+  const a = u.neu();
+  kernStart(a.o, 3);
+  const b = u.neu();
+  wort(b.o, '/k/willkommen', 3, 1000 + FRISCH);
+  wort(b.o, '/e/neustart', 3, 1000);
+  assert.deepEqual([rampen(a.gesendet), rampen(b.gesendet)], [[], []]);
+});
+
+test('only a tempo the core accepted is kept: a refused ramp leaves the one the studio runs at', (t) => {
+  const u = umgebung(t);
+  const { o } = u.neu();
+  sende(o, 136, 7);
+  assert.equal(fs.existsSync(u.datei), false, 'sent is not accepted');
+  quittiere(o, 1, 7);
+  sende(o, 138, 8);   // a second ramp in the same bar
+  quittiere(o, 6, 8);
+  o.vomKern({ adresse: '/q', felder: { id: 8, quelle: 'cypher', status: 1, grund: '' } });   // another source's receipt with the same id
+  assert.equal(JSON.parse(fs.readFileSync(u.datei, 'utf8')).bpm, 136);
 });
 
 test('a kern that has run for a while keeps its own tempo: a restart of the page alone sends nothing', (t) => {
@@ -96,14 +111,13 @@ test('a kern that has run for a while keeps its own tempo: a restart of the page
   assert.deepEqual(rampen(gesendet), []);
 });
 
-test('a kern that restarts while the page runs gets the tempo the page last sent, not the one of the file', (t) => {
+test('a kern that restarts with its state while the page runs keeps its own tempo, the page sends nothing over it', (t) => {
   const u = umgebung(t);
   const { o, gesendet } = u.neu();
   kernStart(o, 1);
-  assert.deepEqual(rampen(gesendet), [], 'nothing stored: the kern keeps its own start tempo');
   merke(o, 150);
   kernStart(o, 2);
-  assert.deepEqual(rampen(gesendet).map((s) => s.felder.ziel_bpm), [150]);
+  assert.deepEqual(rampen(gesendet), []);
 });
 
 test('the same kern generation greeting again sends nothing', (t) => {
@@ -119,13 +133,13 @@ test('a tempo given on the command line wins over the stored one for a fresh ker
   const u = umgebung(t);
   merke(u.neu().o, 134);
   const { o, gesendet, log } = u.neu({ tempo: 140 });
-  kernStart(o, 3);
+  frischStart(o);
   assert.deepEqual(rampen(gesendet).map((s) => s.felder.ziel_bpm), [140]);
   assert.ok(log.some((z) => z.typ === 'tempo_wieder' && z.bpm === 140 && z.grund === 'befehlszeile'));
   merke(o, 140);   // the recorder stands in for kern.sende, which in the server reports every command to tempoGesendet
   assert.equal(JSON.parse(fs.readFileSync(u.datei, 'utf8')).bpm, 140);
   kernStart(o, 4);
-  assert.deepEqual(rampen(gesendet).map((s) => s.felder.ziel_bpm), [140, 140], 'a later kern restart of this run takes the tempo of the run');
+  assert.deepEqual(rampen(gesendet).map((s) => s.felder.ziel_bpm), [140], 'a kern that continues later has its tempo back by itself');
 });
 
 test('a page restart alone (kern has run for a while) does not force the command line tempo on the running studio, nor overwrite the kept tempo', (t) => {
@@ -144,7 +158,7 @@ test('a project that is open or waits to be reopened does not stop the tempo: it
   merke(u.neu().o, 134);
   fs.writeFileSync(path.join(u.hotcues, 'offenes_projekt.json'), JSON.stringify({ v: 1, slug: 'mein-track' }));
   const { o, gesendet } = u.neu();
-  kernStart(o, 3);
+  frischStart(o);
   assert.deepEqual(rampen(gesendet).map((s) => s.felder.ziel_bpm), [134]);
 });
 
@@ -181,6 +195,7 @@ test('a brake start (smaller generation, no continuation) restores nothing', (t)
   const u = umgebung(t);
   merke(u.neu().o, 134);
   const { o, gesendet } = u.neu();
+  frischStart(o);
   kernStart(o, 5);
   assert.equal(rampen(gesendet).length, 1);
   wort(o, '/k/willkommen', 0, 1000 + FRISCH);   // the brake start says only /k/willkommen, with generation 0

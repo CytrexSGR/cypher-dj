@@ -4,6 +4,7 @@
 
 import { REGLER, kanalVon } from './contract.mjs';
 import { llround } from './clock.mjs';
+import { memberOfPath } from '../pult.ts';
 
 const STUMM = -200;
 const STUMM_GRENZE = -120;
@@ -91,8 +92,9 @@ export const reglerArt = {
     const r = K.r.get(t.pfad);
     if (r.halter === 'mensch') return 'regler_beim_menschen';
     if (t.quelle === 'cypher' && K.ki?.gestoppt) return 'ki_gestoppt';
-    if (/^deck\/[1-4]\/stem\//.test(t.pfad)) {
-      const d = K.decks?.[Number(t.pfad[5])];
+    const stem = memberOfPath('player', t.pfad);
+    if (stem && stem.rest.startsWith('stem/')) {
+      const d = K.decks?.[stem.member];
       if (!d || d.status === 0 || !d.m?.mit_stems) return 'keine_stems';
     }
     return K.pruefeI3?.(t, s) ?? null;

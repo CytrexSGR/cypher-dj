@@ -7,7 +7,8 @@ import { alleZellen, KIT_NAME, pruefeProjekt, type Projekt } from './model.ts';
 import { KitFehler, braucheFreienPlatz, installiereKitOrdner, kitsOrdnerVon, pruefeKitOrdner } from './kit_storage.ts';
 import { kitNamenImProjekt, schreibeKitBezuegeKarte } from './kit_bezug.ts';
 import { findeKopie } from './source_path.ts';
-import { seqV1Wandeln } from './seq.ts';
+import { installSounds, packSounds, SOUNDS_IN_ZIP } from '../sampler/bar_carry.ts';
+import type { KlangOrdner } from '../sampler/bar_sound.ts';
 import { AblageFehler, type Projekte } from './storage.ts';
 import { VERSIONEN_ORDNER } from './versionen.ts';
 import { ZipFehler, entpacke, packe, zipGroesse, type ZipBericht } from './zipwerk.ts';
@@ -50,19 +51,35 @@ function ordnerBytes(ordner: string): number {
   return n;
 }
 
-/** The audio references of a project (clips of all tracks and takes, then loop cells): the objects themselves, so a caller can rewrite the hint in place. */
-const audioQuellen = (p: Projekt): { sha: string; setze: (h: string) => void; hinweis: string }[] => [
-  ...[...alleAudioClips(p)].map((c) => ({ sha: c.quelle.sha256, hinweis: c.quelle.pfad_hinweis, setze: (h: string) => { c.quelle.pfad_hinweis = h; } })),
-  ...[...alleZellen(p)].map((z) => ({ sha: z.sha256, hinweis: z.pfad_hinweis ?? '', setze: (h: string) => { if (h === '' &&
-    z.pfad_hinweis === undefined) return; z.pfad_hinweis = h; } })),
+type Quelle = { sha: string; setze: (h: string) => void; hinweis: string };
+/** The audio references of a project (clips of all tracks and takes, their edit originals, then loop cells): the objects themselves, so a caller can
+ *  rewrite the hint in place. A loop cell never gets an empty hint (the model check refuses it): the field goes. */
+const audioQuellen = (p: Projekt): Quelle[] => [
+  ...[...alleAudioClips(p)].flatMap((c) => [c.quelle, ...(c.bearbeitung ? [c.bearbeitung.original] : [])])
+    .map((q) => ({ sha: q.sha256, hinweis: q.pfad_hinweis, setze: (h: string) => { q.pfad_hinweis = h; } })),
+  ...[...alleZellen(p)].map((z) => ({ sha: z.sha256, hinweis: z.pfad_hinweis ?? '',
+    setze: (h: string) => { if (h === '') delete z.pfad_hinweis; else z.pfad_hinweis = h; } })),
 ];
 
-/** Sets every hint to the project-local copy by sha (`audio/<file>`), or drops it when the project holds no copy: an absolute path of this machine never
- *  travels, and a foreign zip cannot point a clip at any file of the importing machine. Returns whether anything changed. */
-export function schreibeHinweiseNeu(projekt: Projekt, kopien: ReadonlyMap<string, string>): boolean {
+/** The project-relative form of a hint that names a file inside the project folder (a take, a stem, a bounce, a loop cell file), else null. Dot folders
+ *  and `.teil` files do not travel in the zip. */
+function imProjekt(ordner: string, hinweis: string): string | null {
+  if (hinweis === '' || hinweis.split(/[\\/]/).includes('..')) return null;
+  const wurzel = echt(ordner), p = path.isAbsolute(hinweis) ? hinweis : path.join(wurzel, hinweis);
+  let datei: string;
+  try { if (!fs.statSync(p).isFile()) return null; datei = fs.realpathSync(p); } catch { return null; }
+  if (!drin(wurzel, datei)) return null;
+  const rel = path.relative(wurzel, datei).split(path.sep).join('/');
+  return rel.split('/').some((t) => t.startsWith('.')) || rel.endsWith('.teil') ? null : rel;
+}
+
+/** Sets every hint to the project-local copy by sha (`audio/<file>`), else to what `eigen` says (the relative path of an own file), else drops it: an
+ *  absolute path of this machine never travels, and a foreign zip cannot point a clip at any file of the importing machine.
+ *  Returns whether anything changed. */
+export function schreibeHinweiseNeu(projekt: Projekt, kopien: ReadonlyMap<string, string>, eigen: (sha: string, hinweis: string) => string | null): boolean {
   let geaendert = false;
   for (const q of audioQuellen(projekt)) {
-    const neu = kopien.get(q.sha) ?? '';
+    const neu = kopien.get(q.sha) ?? eigen(q.sha, q.hinweis) ?? '';
     if (neu !== q.hinweis) { q.setze(neu); geaendert = true; }
   }
   return geaendert;
@@ -96,6 +113,40 @@ async function pruefeAudioSha(projekt: Projekt, ordner: string): Promise<void> {
   }
 }
 
+/** The relative hints of an unpacked zip that may stay: an own file with exactly the named content (the decode cache is keyed by sha). Keys `<sha> <hint>`. */
+async function eigeneDateien(projekt: Projekt, ordner: string): Promise<Set<string>> {
+  const gut = new Set<string>(), shas = new Map<string, string>();
+  for (const { sha, hinweis } of audioQuellen(projekt)) {
+    if (path.isAbsolute(hinweis) || imProjekt(ordner, hinweis) !== hinweis) continue;
+    let ist = shas.get(hinweis);
+    if (ist === undefined) shas.set(hinweis, ist = await dateiSha(path.join(ordner, hinweis)));
+    if (ist === sha) gut.add(`${sha} ${hinweis}`);
+  }
+  return gut;
+}
+
+const TON_DATEI = /\.(wav|flac|aiff?|mp3|ogg|opus|m4a|f32)$/i;
+/** The audio files of the project's own folders, relative: no dot entries, not the kits, not the collected copies. */
+function tonDateien(ordner: string, rel = ''): string[] {
+  return fs.readdirSync(path.join(ordner, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((e) => {
+    if (e.name.startsWith('.') || (rel === '' && (e.name === 'kits' || e.name === 'audio'))) return [];
+    const r = rel === '' ? e.name : `${rel}/${e.name}`;
+    return e.isDirectory() ? tonDateien(ordner, r) : e.isFile() && TON_DATEI.test(e.name) ? [r] : [];
+  });
+}
+
+/** Zips exported before 2026-12-23 carry no hint for any own file although the file is inside: it is found again by its content. sha -> relative path. */
+async function nachInhalt(projekt: Projekt, ordner: string): Promise<Map<string, string>> {
+  const gesucht = new Set(audioQuellen(projekt).filter((q) => q.hinweis === '' && findeKopie(ordner, q.sha) === null).map((q) => q.sha));
+  const gefunden = new Map<string, string>();
+  for (const rel of gesucht.size > 0 ? tonDateien(ordner) : []) {
+    const sha = await dateiSha(path.join(ordner, rel));
+    if (gesucht.has(sha)) gefunden.set(sha, rel);
+    if (gefunden.size === gesucht.size) break;
+  }
+  return gefunden;
+}
+
 /** `audio/<file>` of the collected copy of every sha the project names (those without a copy are absent from the map). */
 function kopienVon(projekt: Projekt, ordner: string): Map<string, string> {
   const m = new Map<string, string>();
@@ -112,8 +163,10 @@ const zipText = (grund: string, was: 'export' | 'import'): string => (grund === 
     : `the zip was refused: ${grund}`);
 
 /** Zips the project folder (new file `zip`). Every kit the project names travels: the project's own `kits/<name>/` first, else the one of the kit folder
- *  (409 kit_fehlt naming the kits found nowhere). Absolute audio hints are rewritten to `audio/<copy>` in the zip's project.json. */
-export async function exportiereProjekt(a: { ordner: string; zip: string; kitsOrdner?: string; frei?: (o: string) => number }): Promise<ZipBericht> {
+ *  (409 kit_fehlt naming the kits found nowhere). In the zip's project.json the audio hints become `audio/<copy>` or the relative path of an own file.
+ *  The drum sounds its tracks play travel as `drum-sounds/` (sampler/bar_carry.ts). */
+export async function exportiereProjekt(a: { ordner: string; zip: string; kitsOrdner?: string; sounds?: KlangOrdner; frei?: (o: string) => number }):
+Promise<ZipBericht> {
   const ordner = fs.realpathSync(a.ordner);
   let projekt: Projekt;
   try { projekt = JSON.parse(fs.readFileSync(path.join(ordner, 'project.json'), 'utf8')) as Projekt; }
@@ -134,9 +187,11 @@ export async function exportiereProjekt(a: { ordner: string; zip: string; kitsOr
     `the project uses ${fehlt.length === 1 ? 'a kit' : 'kits'} that cannot be found: ${fehlt.join(', ')}`, fehlt.join(','));
   braucheFreienPlatz(path.dirname(a.zip), ordnerBytes(ordner) + kitBytes, a.frei);
   const ersatz = path.join(path.dirname(a.zip), `.projekt-${crypto.randomBytes(5).toString('hex')}.json`);
+  const klaenge = path.join(path.dirname(a.zip), `.projekt-${crypto.randomBytes(5).toString('hex')}.sounds`);
   try {
+    if (packSounds(JSON.stringify(projekt), klaenge, a.sounds) > 0) dazu.push([SOUNDS_IN_ZIP, klaenge]);
     const ersetze: Record<string, string> = {};
-    if (schreibeHinweiseNeu(projekt, kopienVon(projekt, ordner))) {
+    if (schreibeHinweiseNeu(projekt, kopienVon(projekt, ordner), (_sha, h) => imProjekt(ordner, h))) {
       fs.writeFileSync(ersatz, JSON.stringify(projekt, null, 1) + '\n');
       ersetze['project.json'] = ersatz;
     }
@@ -148,7 +203,7 @@ export async function exportiereProjekt(a: { ordner: string; zip: string; kitsOr
         e.grund);
     }
     throw e;
-  } finally { fs.rmSync(ersatz, { force: true }); }
+  } finally { fs.rmSync(ersatz, { force: true }); fs.rmSync(klaenge, { recursive: true, force: true }); }
 }
 
 /** English text for a failure of the project check (its messages are German in model.ts); the original stays in `detail`. */
@@ -156,6 +211,17 @@ function projektFehlerText(f: string): { text: string; detail?: string } {
   const e = f.replace(/unbekanntes Feld/g, 'unknown field');
   return /[äöüÄÖÜß]|\b(erwartet|muss|fehlt|ungültig|ungueltig|zu viele|nicht)\b/.test(e) ? { text: 'project.json did not pass the project checks',
     detail: f } : { text: e, ...(e !== f ? { detail: f } : {}) };
+}
+
+/** Zips exported before 2026-12-23 carry `pfad_hinweis: ""` in loop cells, which the model check refuses: the empty field goes. */
+function ohneLeereZellHinweise(datei: string, roh: unknown): void {
+  type Spuren = { spuren?: ({ zellen?: ({ pfad_hinweis?: unknown } | null)[] } | null)[] };
+  const spuren = (roh as Spuren | null)?.spuren;
+  let geaendert = false;
+  for (const s of Array.isArray(spuren) ? spuren : []) {
+    for (const z of Array.isArray(s?.zellen) ? s.zellen : []) if (z && z.pfad_hinweis === '') { delete z.pfad_hinweis; geaendert = true; }
+  }
+  if (geaendert) fs.writeFileSync(datei, JSON.stringify(roh, null, 1) + '\n');   // nimmAuf reads the file again
 }
 
 /** Removes the leftovers of a crashed export or import (`.import-*`, `.einspielen-*`, `.export-*`) older than `maxAlterMs` under the projects root. */
@@ -180,7 +246,8 @@ const zufall = (): string => crypto.randomBytes(5).toString('hex');
 export type ImportBericht = { slug: string; kits_umbenannt: { alt: string; neu: string }[] };
 
 /** Imports a project zip as a new project (never opens it). Every refusal before the kits are installed writes nothing. */
-export async function importiereProjektZip(zip: string, o: { projekte: Projekte; kitsOrdner?: string; frei?: (o: string) => number }): Promise<ImportBericht> {
+export async function importiereProjektZip(zip: string, o: { projekte: Projekte; kitsOrdner?: string; sounds?: KlangOrdner; frei?: (o: string) => number }):
+Promise<ImportBericht> {
   const wurzel = o.projekte.wurzelPfad;
   const kitOpt = o.kitsOrdner !== undefined ? { kitsOrdner: o.kitsOrdner } : undefined;
   const ent = path.join(wurzel, `.import-${zufall()}`);
@@ -199,11 +266,13 @@ export async function importiereProjektZip(zip: string, o: { projekte: Projekte;
     if (!fs.existsSync(pj)) throw new KitFehler(400, 'projekt_json_fehlt');
     let roh: unknown;
     try { roh = JSON.parse(fs.readFileSync(pj, 'utf8')); } catch { throw new KitFehler(409, 'projekt_ungueltig', 'project.json is not readable JSON'); }
-    seqV1Wandeln(roh);
+    ohneLeereZellHinweise(pj, roh);
     const pr = pruefeProjekt(roh);
     if ('fehler' in pr) { const f = projektFehlerText(pr.fehler); throw new KitFehler(409, 'projekt_ungueltig', f.text, f.detail); }
     await pruefeAudioSha(pr.projekt, ent);
     const kopien = kopienVon(pr.projekt, ent);
+    const eigene = await eigeneDateien(pr.projekt, ent);
+    const wiedergefunden = await nachInhalt(pr.projekt, ent);
     // (4) the project's own kits: every valid-named folder must be a good kit; folders with other names (.alt-*, Bad Name) are never installed
     const kitsDir = path.join(ent, 'kits');
     const kits: string[] = [];
@@ -234,10 +303,13 @@ export async function importiereProjektZip(zip: string, o: { projekte: Projekte;
         if (fs.existsSync(path.join(kitsDir, u.neu))) fs.rmSync(u.tmp, { recursive: true, force: true });   // the same kit is already there
         else fs.renameSync(u.tmp, path.join(kitsDir, u.neu));
       }
+      // the drum sounds go into this computer's folders, not into the project
+      installSounds(path.join(ent, SOUNDS_IN_ZIP), o.sounds);
+      fs.rmSync(path.join(ent, SOUNDS_IN_ZIP), { recursive: true, force: true });
       // (6) take the project in under a new slug, references rewritten in one pass, audio hints point at the local copies, frozen files (cache) do not travel
       const r = o.projekte.nimmAuf(ent, (p) => {
         schreibeKitBezuegeKarte(p, karte);
-        schreibeHinweiseNeu(p, kopien);
+        schreibeHinweiseNeu(p, kopien, (sha, h) => (h === '' ? wiedergefunden.get(sha) ?? null : eigene.has(`${sha} ${h}`) ? h : null));
         for (const s of p.spuren) if (s.freeze !== undefined && s.freeze !== null && typeof s.freeze === 'object') s.freeze = null;
         return p;
       });

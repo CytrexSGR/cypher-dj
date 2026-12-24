@@ -4,13 +4,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PresetSpeicher } from '../presets/store.ts';
 import { planeAnwendung } from '../presets/apply.ts';
-import { neuesProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { tmpOrdner } from './support/project.mjs';
 import { presetArt, presetZeilen, sollWerte, geaendert, planZuBefehle, speicherKoerper, knopfName } from '../public/maschine/preset_choice_model.js';
 
 const werk = new PresetSpeicher({ nutzer: '/nonexistent-preset-wahl' });
 const liste = werk.liste();
+// the factory presets of a voice are the hand-made ones (<graph>-<name>) plus the bred ones, whose names do not start with the graph
+const vonGraph = (graph) => liste.filter((e) => e.graph === graph).map((e) => `werk:baukasten/${e.slug}`).sort();
+const eigene = (z, graph) => z.filter((x) => x.id.startsWith(`werk:baukasten/${graph}-`));
 const bk = (graph, extra = {}) => ({ id: 's1', geraet: { art: 'intern', name: 'bk', graph, parameter: {} }, ...extra });
 
 test('the list rows carry the graph of a voice preset', () => {
@@ -19,11 +22,12 @@ test('the list rows carry the graph of a voice preset', () => {
   assert.equal(liste.find((e) => e.geraet === 'rb338').graph, undefined);
 });
 
-test('filter per voice: LOWLINE sees its 8, RAWLINE its 8, no mixing; TAKT has none; RB-338 sees the RB-338 presets', () => {
+test('filter per voice: LOWLINE and RAWLINE each see all of their own, no mixing; TAKT has none; RB-338 sees the RB-338 presets', () => {
   const ll = presetZeilen(liste, bk('lowline-stimme')), rw = presetZeilen(liste, bk('rawline-stimme')), rb = presetZeilen(liste, { geraet: { art: 'intern', name: 'rb338' } });
-  assert.equal(ll.length, 8);
-  assert.ok(ll.every((z) => z.id.startsWith('werk:baukasten/lowline-stimme-')));
-  assert.ok(rw.length >= 8 && rw.every((z) => z.id.startsWith('werk:baukasten/rawline-stimme-')));
+  assert.equal(eigene(ll, 'lowline-stimme').length, 8);
+  assert.ok(eigene(rw, 'rawline-stimme').length >= 8);
+  assert.deepEqual(ll.map((z) => z.id).sort(), vonGraph('lowline-stimme'));
+  assert.deepEqual(rw.map((z) => z.id).sort(), vonGraph('rawline-stimme'));
   assert.deepEqual(presetZeilen(liste, bk('takt-stimme')), []);
   assert.equal(rb.length, werk.liste({ geraet: 'rb338' }).length);
   assert.ok(rb.every((z) => z.id.startsWith('werk:rb338/')));
@@ -35,13 +39,13 @@ test('user presets of the voice follow the factory ones and are marked by their 
   const mit = [...liste, { herkunft: 'nutzer', geraet: 'baukasten', graph: 'lowline-stimme', slug: 'mein-bass', name: 'Aaa Mine', tags: [] },
     { herkunft: 'nutzer', geraet: 'baukasten', graph: 'rawline-stimme', slug: 'fremd', name: 'Other voice', tags: [] }, { herkunft: 'nutzer', geraet: 'baukasten', slug: 'kaputt', name: 'x', fehler: 'preset_ungueltig' }];
   const z = presetZeilen(mit, bk('lowline-stimme'));
-  assert.equal(z.length, 9);
+  assert.equal(z.length, vonGraph('lowline-stimme').length + 1);
   assert.equal(z.at(-1).id, 'nutzer:baukasten/mein-bass');
   assert.equal(z[0].herkunft, 'werk');
 });
 
 function lowlineProjekt() {
-  const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  const p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
   const q = fuehreListeAus(p, [{ befehl: 'maschine_neu', platz: 1, typ: 'lowline' }]).projekt;
   const s = q.spuren.find((x) => x.geraet?.name === 'bk');
   return { q, s };

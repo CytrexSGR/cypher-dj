@@ -20,7 +20,7 @@ export interface KettenHost {
   pass(platz: PlatzNr, scope: Scope, muster: number): number | null;          // one pass of that pattern in core beats
   beatJetzt(): number | null;
   uhrBpm(): number | null;
-  kit(platz: PlatzNr, nr: number, muster: number): void;                      // the kit rule of start for a launched cell
+  kit(platz: PlatzNr, nr: number, muster: number, ab_beat: number): void;     // the kit rule of start for a launched cell
   verteile(f: Record<string, unknown>): void;
   log(o: Record<string, unknown>): void;
   verlauf(platz: PlatzNr, muster: number, ab_beat: number): void;             // machine-wide launches are recorded in the launch history
@@ -56,7 +56,7 @@ export function ketteArg(roh: unknown, max: number, gefuellt: (muster: number) =
   return roh as number[];
 }
 
-interface Kette {
+export interface Kette {
   platz: PlatzNr; scope: Scope; gruppe: string | null; quelle: Quelle; kette: number[];
   runs: { muster: number; durchlaeufe: number; pos: number }[];
   gesehen: number;                          // index of the run seen playing last; -1 before the first one
@@ -105,6 +105,29 @@ export class MaschinenKetten {
   }
 
   private ende(k: Kette): void { k.zu = true; this.ketten.delete(this.schluessel(k.platz, k.scope)); }
+
+  /** The chains a launch of these units would end, as they are now (for a launch that may be taken back). */
+  merke(platz: PlatzNr, spuren: number[] | 'alle'): Kette[] {
+    return [...this.ketten.values()].filter((k) => k.platz === platz && (spuren === 'alle' || k.scope === 'maschine' || spuren.includes(k.scope)))
+      .map((k) => ({ ...k }));
+  }
+
+  /** Chains of a launch that was taken back go on. The next run such a chain had queued left the core with that launch: it is sent again. */
+  setzeFort(alte: readonly Kette[]): void {
+    for (const alt of alte) {
+      const key = this.schluessel(alt.platz, alt.scope);
+      if (this.ketten.has(key) || this.h.gruppe(alt.platz) !== alt.gruppe) continue;
+      const k: Kette = { ...alt, flug: false, zu: false };
+      this.ketten.set(key, k);
+      this.melde(k.platz);
+      if (k.gesehen === k.erwartet.idx) { this.pruefe(k); continue; }
+      const lauf = k.runs[k.erwartet.idx], jetzt = this.h.beatJetzt(), pass = this.h.pass(k.platz, k.scope, lauf.muster);
+      let ab = k.erwartet.ab;
+      if (jetzt !== null && pass !== null && pass > 0 && ab <= jetzt) ab += Math.ceil((jetzt - ab) / pass + EPS) * pass;
+      k.erwartet = { idx: k.erwartet.idx, ab }; k.flug = true;
+      void this.starteLauf(k, this.zielSpuren(k), lauf.muster, ab);
+    }
+  }
 
   // the machine of a place was cleared or replaced: its chains end
   behalte(): void {
@@ -165,7 +188,7 @@ export class MaschinenKetten {
       this.melde(k.platz, { fehler: 'kette_abgelehnt', text: 'the chain stopped: the core refused its next launch' });
       return;
     }
-    ziel.forEach((s) => { if (s.gefuellt(muster)) this.h.kit(k.platz, s.nr, muster); });
+    ziel.forEach((s) => { if (s.gefuellt(muster)) this.h.kit(k.platz, s.nr, muster, ab); });
     if (k.scope === 'maschine') this.h.verlauf(k.platz, muster, ab);
     this.pruefe(k);
   }

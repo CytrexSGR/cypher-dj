@@ -1,9 +1,11 @@
 #include "cypherdj/config.h"
+#include "cypherdj/pult_table.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <set>
 #include <utility>
 #include <filesystem>
 #include <fstream>
@@ -25,7 +27,7 @@ const KonfigSchluessel KERN_SCHLUESSEL[31] = {
     {"keylock_maschine", "str"},
     {"arr_ordner", "Pfad"},          {"arr_budget_mib", "int"},     // D1 K1
     {"warp_faeden", "int"},                                         // 1.13 Slice 2
-    {"graph_faeden", "int"},                                        // Baukasten S3b
+    {"graph_faeden", "int_auto"},                                   // Baukasten S3b: int or "auto"
     {"kanal_limiter_vorhalt_ms", "float"}, {"kanal_limiter_echtspitze", "bool"},   // 1.15 A1b
     {"hall_faeden", "int"}, {"hall_cpus", "str"},                  // mehrkern Task 5
     {"spur_pool", "str"},                                          // mehrkern slice 3.2 task 7
@@ -143,8 +145,17 @@ KernKonfig lies_kern_toml_text(std::string_view text, const std::string& quelle,
       k.arr_budget_mib = als_ganzzahl(wert, s, quelle);
     } else if (s == "warp_faeden") {  // 1.13 Slice 2 (ADR 031 Teil 2)
       k.warp_faeden = als_ganzzahl(wert, s, quelle);
-    } else if (s == "graph_faeden") {  // Baukasten S3b
-      k.graph_faeden = als_ganzzahl(wert, s, quelle);
+    } else if (s == "graph_faeden") {  // Baukasten S3b: 0 to 8 or "auto"; the settings page writes its choice as text
+      if (auto v = wert.as_string()) {
+        const std::string t = v->get();
+        if (t == "auto") k.graph_faeden = GRAPH_FAEDEN_AUTO;
+        else if (const size_t at = std::string_view("012345678").find(t); t.size() == 1 && at != std::string_view::npos)
+          k.graph_faeden = static_cast<int>(at);
+        else fehler(quelle, "key 'graph_faeden' must be \"auto\" or a number from 0 to 8");
+      } else {
+        k.graph_faeden = als_ganzzahl(wert, s, quelle);
+        if (k.graph_faeden < 0 || k.graph_faeden > 8) fehler(quelle, "key 'graph_faeden' must be \"auto\" or a number from 0 to 8");
+      }
     } else if (s == "kanal_limiter_vorhalt_ms") {  // 1.15 A1b
       k.kanal_limiter_vorhalt_ms = als_zahl(wert, s, quelle);
     } else if (s == "kanal_limiter_echtspitze") {  // 1.15 A1b
@@ -181,9 +192,8 @@ KernKonfig lies_kern_toml_text(std::string_view text, const std::string& quelle,
     fehler(quelle, "Schlüssel 'arr_budget_mib' muss zwischen 1 und speicher_budget_mib liegen (D1 2.1)");
   if (!k.arr_ordner.empty() && k.arr_ordner[0] != '/') fehler(quelle, "Schlüssel 'arr_ordner' muss ein absoluter Pfad sein");
   if (k.warp_faeden < 1 || k.warp_faeden > 8) fehler(quelle, "Schlüssel 'warp_faeden' muss zwischen 1 und 8 liegen (1.13 Slice 2)");
-  if (k.graph_faeden < 0 || k.graph_faeden > 8) fehler(quelle, "Schlüssel 'graph_faeden' muss zwischen 0 und 8 liegen (Baukasten S3b)");
   if (k.hall_faeden < 0 || k.hall_faeden > 7) fehler(quelle, "key 'hall_faeden' must be between 0 and 7");
-  if (k.stimme_eingang < 0 || k.stimme_eingang > 4) fehler(quelle, "key 'stimme_eingang' must be between 0 and 4");
+  if (k.stimme_eingang < 0 || k.stimme_eingang > PULT_INPUT_PAIRS) fehler(quelle, "key 'stimme_eingang' must be between 0 and " + std::to_string(PULT_INPUT_PAIRS));
   if (!(k.stimme_duck_db >= -40.0 && k.stimme_duck_db <= 0.0)) fehler(quelle, "key 'stimme_duck_db' must be between -40 and 0");
   if (!(k.stimme_pegel_db >= -40.0 && k.stimme_pegel_db <= 12.0)) fehler(quelle, "key 'stimme_pegel_db' must be between -40 and 12");
   if (!k.hall_cpus.empty()) {   // an unusable list is an error at load time, not when the workers pin themselves
@@ -321,6 +331,16 @@ std::vector<CpuKern> lies_cpu_topologie(const std::string& wurzel) {
   }
   std::sort(r.begin(), r.end(), [](const CpuKern& a, const CpuKern& b) { return a.cpu < b.cpu; });
   return r;
+}
+
+GraphFaedenWahl waehle_graph_faeden(int konfiguriert, const std::vector<CpuKern>& topologie, const std::vector<int>* erlaubt) {
+  if (konfiguriert != GRAPH_FAEDEN_AUTO) return {konfiguriert, "kern.toml"};
+  std::set<std::pair<int, int>> kerne;   // (package, core_id)
+  for (const CpuKern& c : topologie)
+    if (!erlaubt || std::find(erlaubt->begin(), erlaubt->end(), c.cpu) != erlaubt->end()) kerne.insert({c.package, c.core_id});
+  if (kerne.empty()) return {2, "auto: CPU topology not readable"};
+  const int n = static_cast<int>(kerne.size());
+  return {std::clamp(n, 2, 4), "auto: " + std::to_string(n) + " physical cores in the CPU affinity"};
 }
 
 HallCpuWahl waehle_hall_cpus(const std::vector<CpuKern>& topologie, int faeden, const std::vector<int>* erlaubt) {

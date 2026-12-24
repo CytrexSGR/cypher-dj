@@ -6,7 +6,7 @@ import path from 'node:path';
 import { uebersetze, schreibeWiedergabe, WiedergabeFehler, zaehleWarpMarker } from '../project/playback.ts';
 import { fuehreAus, fuehreListeAus } from '../project/commands.ts';
 import { MAX_SPUREN, pruefeProjekt, neuesProjekt } from '../project/model.ts';
-import { tmpOrdner, specProjekt, kopie, SHA_A, SHA_B } from './support/project.mjs';
+import { tmpOrdner, specProjekt, kopie, livePlayer, SHA_A, SHA_B } from './support/project.mjs';
 
 const AUDIO = '/arbeit/arr/audio';
 const opt = (extra = {}) => ({ nr: 1, audioOrdner: AUDIO, frames: (sha) => (sha === SHA_A || sha === SHA_B ? 24000 : null), ...extra });
@@ -280,16 +280,16 @@ test('DJ output: a production project with a module group is written byte for by
 });
 
 test('DJ output: a validated live project with a SEQ deck in place 2 translates to dj 2 as /4 (the model of the deck marker, not a stub)', () => {
-  let p = neuesProjekt('seq'); p.live = true;
-  p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  let p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'seq');
   p = fuehreListeAus(p, [{ befehl: 'seq_anlegen', platz: 2 }]).projekt;
-  p = fuehreListeAus(p, [{ befehl: 'seq_folge_neu', gruppe_id: p.gruppen[0].id, name: 'Drums', geraet: { art: 'intern', name: 'bk', graph: 'drums-909', parameter: {} } }]).projekt;
-  assert.deepEqual(p.gruppen[0].seq, { schema: 2 });
-  assert.deepEqual(p.plaetze[1], { typ: 'seq', gruppe: p.gruppen[0].id });
+  const seq = p.plaetze[1].gruppe, gruppe = () => p.gruppen.find((g) => g.id === seq);
+  p = fuehreListeAus(p, [{ befehl: 'seq_folge_neu', gruppe_id: seq, name: 'Drums', geraet: { art: 'intern', name: 'bk', graph: 'drums-909', parameter: {} } }]).projekt;
+  assert.deepEqual(gruppe().seq, { schema: 2 });
+  assert.deepEqual(p.plaetze[1], { typ: 'seq', gruppe: seq });
   const u = pruefeProjekt(kopie(p));
   assert.ok('projekt' in u, JSON.stringify(u));
   const w = uebersetze(u.projekt, opt());
   assert.equal(w.format, 'cypherdj-arr/4');
   assert.equal(w.live, true);
-  assert.deepEqual(w.gruppen.map((x) => x.ausgang), [{ art: 'dj', nr: 2 }]);
+  assert.deepEqual(w.gruppen.find((x) => x.nr === gruppe().nr).ausgang, { art: 'dj', nr: 2 });
 });

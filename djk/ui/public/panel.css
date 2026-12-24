@@ -41,6 +41,10 @@
 .fp-knopf { width: 56px; height: 56px; border-radius: 50%; cursor: ns-resize; }
 .frontplatte svg { display: block; width: 100%; height: 100%; max-width: none; background: none; border: 0; border-radius: 0; }
 .fp-mod { fill: none; stroke: var(--warn, #f0a030); stroke-width: 2.5; stroke-linecap: round; pointer-events: none; }   /* strand 6 task 2.2: base to modulated value, radius 29 */
+/* a modulated fader: a line at the modulated position across the groove (same travel as the cap); a modulated dock knob: the arc outside the value arc */
+.fp-mod-marke { position: absolute; left: 0; right: 0; height: 2px; bottom: calc(var(--m, 0) * (100% - 14px) + 6px); background: var(--warn, #f0a030); border-radius: 1px; pointer-events: none; z-index: 1; }
+.fp-zelle.waagrecht .fp-mod-marke { top: 0; bottom: 0; right: auto; width: 2px; height: auto; left: calc(var(--m, 0) * (100% - 14px) + 6px); }
+.knopf .w-mod { fill: none; stroke: var(--warn, #f0a030); stroke-width: 2.5; stroke-linecap: round; pointer-events: none; }
 .fp-knopf:focus-visible, .fp-bahn:focus-visible, .fp-xy:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
 
 /* fader */

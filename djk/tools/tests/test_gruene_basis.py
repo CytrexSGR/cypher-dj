@@ -161,8 +161,11 @@ def test_nur_die_neuesten_50_rot_marker(tmp_path):
 def test_rot_marker_gefunden_und_suites_durchgereicht(tmp_path):
     repo, c = fixture(tmp_path)
     g, r = tmp_path / "gruen", tmp_path / "rot"
-    sichere(tmp_path, g, c["b2"], "merge", c["m2"], summary=rot_summary("py-tools", "core"), rot=r)
+    sichere(tmp_path, g, c["b2"], "delta", c["b1"], summary=rot_summary("py-tools", "core"), rot=r)
     assert lauf(repo, g, rot=r) == f"{c['b2']} rot core,py-tools"
+    # a red run that covered the whole change of the branch (a train/<name> run): what it found plus what comes after is the whole gate again
+    sichere(tmp_path, g, c["b2"], "merge", c["m2"], summary=rot_summary("py-tools", "core"), rot=r)
+    assert lauf(repo, g, rot=r) == f"{c['b2']} rotmerge core,py-tools"
     # the sichere_ergebnis output is what gruene_basis reads: the same sha with a green marker too counts as green
     (g / c["b2"]).parent.mkdir(exist_ok=True)
     (g / c["b2"]).write_text("1\nbasis=delta\n")
@@ -205,7 +208,7 @@ def test_aenderung_am_gate_seit_rot_eskaliert_test_aenderung_nicht(tmp_path):
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "gate+hand")
     out = lauf(repo, tmp_path / "g", rot=r)
-    assert out == f"{c['b1']} rot py-tools"
+    assert out == f"{c['b1']} rotmerge py-tools"
     ref = out.split()[0]
     geaendert = [f for f in git(repo, "diff", "--name-only", ref).split() if f.startswith("djk/")]   # (the fixture's own b2, b3 files name no suite)
     assert betroffen.plane(geaendert)[0]   # the gate changed since the red run: the whole gate

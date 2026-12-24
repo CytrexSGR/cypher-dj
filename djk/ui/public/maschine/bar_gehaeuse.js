@@ -28,6 +28,7 @@ import { neuerMusterVerlauf, verlaufTasten } from './pattern_history.js';
 import { baueAufnahmeLeiste, pruefZelle } from './recording_leiste.js';
 import { bkSpuren } from '../bk_slot.js';
 import { bauePresetWahl } from './preset_choice.js';
+import { baueKlangLeiste, bindeKlangAblage } from './bar_sound.js';
 
 /** The learn path of a track without the knob, "spur/<slot>/bk/" (bk_slot.js: the playback's bk tracks); '' where the core does not list the track. */
 function lernBasis(projekt, spurId) {
@@ -143,6 +144,10 @@ export function baueTaktGehaeuse(slot, ctx) {
       : baueTaktFace(mitteBox, { ...ctx, verlauf, editMuster: mSlot, rec: () => (aufn() ? eingabe : null) });
     mitteArt = art; mitteNr = nr;
   }
+  // the SAMPLE bar of the selected track (bar_sound.js) stands between the overview and the face; sounds dropped on a track land there too
+  const klang = baueKlangLeiste({ platz: ctx.platz, nr: () => ctx.spur(), sende: ctx.sende, melde: ctx.melde, graph: () => stand()?.spuren?.[ctx.spur() - 1]?.klang ?? null });
+  mitte.prepend(klang.knoten);
+  bindeKlangAblage(wurzel, { gewaehlt: () => ctx.spur(), laden: (spur, felder) => klang.lade(spur, felder) });
   // overview of ALL tracks x the chosen range above the detail editor: a click on a cell sets a trig, a click on a name selects the track
   const uebersichtSlot = el('div', 'tg-uebersicht');
   mitte.prepend(uebersichtSlot);
@@ -208,6 +213,7 @@ export function baueTaktGehaeuse(slot, ctx) {
     startTaste.disabled = (ans?.muster?.[be - 1]?.zustand ?? 'leer') === 'leer';
     kette.zeichne(); kopie.zeichne();
     spalte.zeichne();
+    klang.zeichne();
     uebersicht.zeichne();
     face.zeichne?.();
     streifen.zeichne(stand()?.kanal?.[String(nr)] ?? null);
@@ -217,6 +223,7 @@ export function baueTaktGehaeuse(slot, ctx) {
     if (zu) return;
     zu = true;
     abmelden(); eingabe.aus(); leiste.schliesse(); presetWahl.schliesse(); face?.schliesse?.(); uebersicht.schliesse(); spalte.schliesse(); streifen?.schliesse(); master.schliesse();
+    klang.schliesse();
     wurzel.remove();
   }
   return { zeichne, schliesse, gehalten: () => face?.gehalten?.() ?? false };

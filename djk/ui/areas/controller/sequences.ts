@@ -42,6 +42,7 @@ import { ControllerPresets, SEITE, slugVon, type InstrumentEintrag, type Preset 
 import { liveMasterZeilen, pluginSpurZeilen, spurStreifenZeilen, zeilenVonZiel, type ZielZeilen } from './vorn_lines.ts';
 import { PluginSeitenSpeicher, pluginSeiten, type PluginZugang } from './plugin_pages.ts';
 import { parseZiel } from '../../public/dock/target.js';
+import { KIT_STREAMS } from '../../public/pult_derived.js';
 import { setzePluginStellen } from '../learn/plugin_stellen.ts';
 import { ladePanel } from '../../graphs.ts';
 import { wertVon } from '../learn/value.ts';
@@ -49,6 +50,7 @@ import { ReglerZurueck, laneTreibt, spurDerZeile, type ZurueckZugang } from './z
 import { tastenSenke, type TastenArm } from './tasten.ts';
 import { SPUR_ID, kanalGueltig, liesFokus, projektGebunden, schreibFokus, zielGueltig, type FokusEingabe, type FokusStand } from './fokus_store.ts';
 import { sendeLiveTasten, stromVonKanal } from './tasten_live.ts';
+import { kernLebenMelder } from '../live/core_leben.ts';
 import { gleicherEintrag, istSynth, liesRing, ringDatei, ringMit, ringSchritt, schreibRing, type RingEintrag, type SynthEingabe } from './fokus_ring.ts';
 
 export interface FolgenOptionen {
@@ -78,6 +80,8 @@ interface Fokus {
   rack_strom?: number;
 }
 type Eingabe = FokusEingabe | null;
+/** Whether the channel is the stream of kind kit (pult.json): its page is the rack, not a synth. */
+const istKitStrom = (kanal: string): boolean => KIT_STREAMS.some((n) => kanal === `erz/${n}`);
 /** Where the MIDI keys go (N1): a project track (the focus arm), a live channel (N2) or nowhere, with the reason. */
 export type TastenGrund = 'kein_fokus' | 'kein_instrument' | 'keine_senke' | 'kein_ziel' | 'kern_alt';
 interface TastenZiel { ziel: { spur_id: string } | { kanal: string } | null; grund?: TastenGrund }
@@ -177,6 +181,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   const padOhne = new Map<number, { sig: string; n: number; bis: number }>();
   const PAD_OHNE_MAX = 3, PAD_OHNE_PAUSE_MS = 30_000;
   const padLage = new Map<number, { kanal: number; art: NonNullable<PadKarte['art']> | null; anzahl: number; grund?: PadGrund; geprueft: boolean }>();
+  const neuesKernLeben = kernLebenMelder();
   let liveKanal: string | null = null;   // the channel the live-key target was last set to (N2); null: not set
   let liveFehl: { kanal: string; grund: 'kern_alt' } | null = null;   // the core refused that channel: not tried again until the focus or the core changes
   const angewandt = new Map<number, { sig: string; preset: string | null; programm?: { nr: number; von: number; name: string }; gewollt?: Neu[] }>();   // gewollt: every row the last pass meant to write (C2)
@@ -278,7 +283,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
         vorn = liveMasterZeilen(graph, (g) => ladePanel(g)?.panel ?? null);
         return { kanal: e.kanal, ziel_name: vorn.name, zeilen: vorn.zeilen, basis: vorn.basis, graph: vorn.schluessel };
       }
-      if (e.kanal === 'erz/1' && seiteVonRack(seite) !== null) return { kanal: e.kanal, graph, basis: null, grund: 'kein_bk', rack_strom: 1 };   // the page of the rack, not of a synth
+      if (istKitStrom(e.kanal) && seiteVonRack(seite) !== null) return { kanal: e.kanal, graph, basis: null, grund: 'kein_bk', rack_strom: Number(e.kanal.slice(4)) };   // the page of the rack, not of a synth
       if (!BK_KANAELE.includes(e.kanal) && !BK_SEND_KANAELE.includes(e.kanal)) return { kanal: e.kanal, graph, basis: null, grund: 'kein_bk' };
       return graph === null ? { kanal: e.kanal, graph, basis: null, grund: 'kein_graph' } : { kanal: e.kanal, graph, basis: `${e.kanal}/bk/` };
     }
@@ -474,7 +479,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     const kitMerk = new Map<string, readonly number[] | null>();   // one disk read per kit and pass
     const kitNoten = opt.kitNoten ? (kit: string) => { if (!kitMerk.has(kit)) kitMerk.set(kit, opt.kitNoten!(kit)); return kitMerk.get(kit)!; } : undefined;
     // W3-C: the focus on the rack of stream 1 (the page told its page, pads_stream.ts) gives the pads the kit of the stream, unless a held take or a track holds them
-    const rackOrt = spurId === null && eingabe !== null && 'kanal' in eingabe && eingabe.kanal === 'erz/1' ? seiteVonRack(seite) : null;
+    const rackOrt = spurId === null && eingabe !== null && 'kanal' in eingabe && istKitStrom(eingabe.kanal) ? seiteVonRack(seite) : null;
     let rackNoten: readonly number[] | null = null;
     if (rackOrt !== null) { try { rackNoten = opt.rackNoten?.(1) ?? null; } catch { /* no kit known */ } }
     const jetzt = new Map<number, { kanal: number; schwanz: number[]; sig: string; lage: ReturnType<typeof padLage.get> }>();
@@ -975,7 +980,10 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
         if (typeof felder.pfad === 'string' && typeof felder.wert === 'number' && STUFEN_ZEILE.test(felder.pfad)) zeilenIst.set(felder.pfad, felder.wert);   // the row's value, whoever moved it
         zurueck?.ereignis(felder);
       }
-      if (adresse === '/k/willkommen' || adresse === '/e/neustart') { liveKanal = null; liveFehl = null; zeilenIst.clear(); padStand.clear(); padOhne.clear(); void durchlauf(); }   // a new core generation starts with no live-key target (N2)
+      if (adresse === '/k/willkommen' || adresse === '/e/neustart') {
+        if (neuesKernLeben(adresse, felder)) { liveKanal = null; liveFehl = null; zeilenIst.clear(); padStand.clear(); padOhne.clear(); }   // a new core starts with no live-key target (N2)
+        void durchlauf();   // on every greeting: sends only what is missing (a paused pad map is asked again when its time has come)
+      }
     },
   };
 }

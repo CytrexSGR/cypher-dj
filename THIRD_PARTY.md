@@ -72,6 +72,19 @@ this repository.
 
 libshout (LGPL-2.0) is read as a reference for the Shoutcast v1 source handshake only; no code of it is copied or linked.
 
+## Fetched by `cypher-dj workshop` (not included)
+
+The command that sets up preparing your own tracks downloads these into your own folders; nothing of it is in the package.
+
+| Component | License | Fetched from |
+|---|---|---|
+| PyTorch 2.10.0, torchaudio 2.10.0 (CPU builds) | BSD-3-Clause | download.pytorch.org |
+| beat_this 1.1.0, Essentia, soundfile 0.14.0, soxr 1.1.0, rotary-embedding-torch 0.9.1, einops 0.8.2, NumPy, SciPy, jsonschema, referencing | as listed above (NumPy and SciPy: BSD-3-Clause) | pypi.org, versions in `djk/workshop/anforderungen.txt` and `anforderungen-cpu.txt` |
+| filelock, typing_extensions, setuptools, sympy, mpmath, networkx, Jinja2, MarkupSafe, fsspec, cffi, pycparser, six, PyYAML, attrs, jsonschema-specifications, rpds-py | permissive or PSF licenses, see each package | pypi.org, pinned in `anforderungen-cpu.txt` |
+| Demucs 4.0.1 and its runtime packages | see "Stem separation" below | pypi.org, `anforderungen-stems-cpu.txt` |
+| The beat model (`beat_this-final0.ckpt`, 81 MB) | the beat_this project is MIT licensed; a separate licence for the weights is not stated here, check their terms before commercial use | the authors' server (cloud.cp.jku.at), checked by sha256 |
+| The stem model for the CPU (`htdemucs-955717e8.th`, 84 MB) | see "Stem separation" below | dl.fbaipublicfiles.com, checked by sha256 |
+
 ## Stem separation (PRODUCTION, optional; GPU, or CPU without one)
 
 | Component | License | Note |
@@ -91,8 +104,15 @@ libshout (LGPL-2.0) is read as a reference for the Shoutcast v1 source handshake
 
 ## Not included, on purpose
 
-No music, no samples, no stems and no recordings of other people's tracks are part of this repository.
+No music, no samples, no stems and no recordings of other people are part of this repository.
 Bring your own audio. Sample-kit paths are configured on your machine (`djk/config/umgebung.env.beispiel`).
+
+The one set that comes with the program, "Marschbefehl", was made for it: its drums and breaks are computed, its voice is a
+synthetic one designed from a text description, with no recording of a person behind it. Its sound files
+(`djk/starter/marschbefehl/sounds/`) are part of this repository like its code.
+
+The three drum kits of the TAKT-16 (`djk/starter/takt/`) are rendered from this repository's own instruments and presets by
+`djk/starter/bar_render.py`; no recording and no sample from elsewhere is in them.
 
 ## Sounds you generate
 

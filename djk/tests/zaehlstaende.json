@@ -3,8 +3,8 @@
  "befehle_gesamt": 158,
  "befehle_main": 82,
  "hand_werkzeuge": 158,
- "routen_tabelle": 529,
+ "routen_tabelle": 548,
  "routen_probe": 258,
- "routen_nur_agent": 55,
+ "routen_nur_agent": 56,
  "ui_luecken": 37
 }

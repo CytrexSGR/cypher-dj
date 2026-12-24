@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { alleAudioClips } from '../../project/commands.ts';
 import { alleZellen, glieder, type Geraet, type Projekt, type Spur } from '../../project/model.ts';
+import { soundName } from '../../sampler/bar_sound.ts';
 
 export type Zeit = { datei: string; zeit: string };
 export interface DateienSicht {
@@ -29,10 +30,11 @@ export function listeOrdnerDateien(ordner: string, unter: string): Zeit[] {
   return aus.sort((a, b) => b.ms - a.ms || (a.datei < b.datei ? -1 : 1)).map((x) => ({ datei: x.datei, zeit: new Date(x.ms).toISOString() }));
 }
 
-// the device of a track as one word: rb338, surge, bk:<graph>, kit:<name>, else the name (a plugin shows its own name)
-function geraetText(g: Geraet): string {
+// the device of a track as one word: rb338, surge, bk:<graph>, kit:<name>, else the name (a plugin shows its own name). A drum track on a sample shows
+// the sample: its graph name `tk-<cut id>` says nothing to a person
+function geraetText(g: Geraet, klangName: (graph: string) => string | null): string {
   if (g.art === 'rack') return 'rack';
-  if (g.name === 'bk') return `bk:${g.graph}`;
+  if (g.name === 'bk') { const n = klangName(g.graph); return n === null ? `bk:${g.graph}` : `TAKT · ${n}`; }
   if (g.name === 'kit') return `kit:${g.kit}`;
   if (g.art === 'wirt' && g.name === 'plugin') return g.plugin?.name ?? 'plugin';
   return g.name;
@@ -58,8 +60,9 @@ function takesVon(ordner: string, p: Projekt, gerettet: readonly GeretteterTake[
 }
 
 export function dateienSicht(a: { projekt: Projekt; ordner: string; gerettet: readonly GeretteterTake[];
-  quellPfad: (sha: string, hinweis: string) => string | null; katalogName: (sha: string) => string | null }): DateienSicht {
-  const p = a.projekt;
+  quellPfad: (sha: string, hinweis: string) => string | null; katalogName: (sha: string) => string | null;
+  klangName?: (graph: string) => string | null }): DateienSicht {
+  const p = a.projekt, klangName = a.klangName ?? soundName;
   // audio: clips of the main lanes and take lanes, then loop deck cells, merged by sha in the order they are met
   const quellen = new Map<string, { hinweis: string; clipName: string; clips: number }>();
   const merke = (sha: string, hinweis: string, name: string): void => {
@@ -82,7 +85,7 @@ export function dateienSicht(a: { projekt: Projekt; ordner: string; gerettet: re
   const kits: string[] = [], presets: string[] = [];
   for (const s of p.spuren) {
     for (const c of s.clips) if (c.art === 'midi') midi.push({ clip_id: c.id, spur_id: s.id, name: c.name });
-    if (s.geraet) instrumente.push({ spur_id: s.id, spur_name: s.name, geraet: geraetText(s.geraet) });
+    if (s.geraet) instrumente.push({ spur_id: s.id, spur_name: s.name, geraet: geraetText(s.geraet, klangName) });
     for (const g of geraeteDerSpur(s)) {
       if (g.art === 'intern' && g.name === 'kit') sammle(kits, g.kit);
       if (g.art === 'intern' && g.name !== 'kit') sammle(presets, g.preset);

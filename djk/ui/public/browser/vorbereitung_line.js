@@ -1,5 +1,5 @@
-// LIBRARY section, preparation line (library plan task 15): how many tracks are prepared, what the run does now, STOP / PAUSE TONIGHT / PREPARE NOW,
-// the next start, and the result of last night. It reads GET /vorbereitung/stand: every 2 s while a run is active (also one that waits for silence),
+// LIBRARY section, preparation line (library plan task 15): how many tracks are prepared, what the run does now, STOP / PAUSE / PREPARE NOW,
+// whether it runs on its own, and the result of the last run. It reads GET /vorbereitung/stand: every 2 s while a run is active (also one that waits for silence),
 // every 30 s otherwise, and stops when the line leaves the document. Rows are built with DOM calls and textContent only (a title is a file name).
 // Nothing moves except what the state says: the bar is the share of prepared tracks, there is no animation of its own.
 import { baueFlegePanel } from './pflege_panel.js';
@@ -15,20 +15,10 @@ const STUFE_TEXT = {
 const GRUND_TEXT = {
   zeitlimit: 'time limit', haengt: 'hung', speicher: 'out of memory', format: 'format not supported', datei_fehlt: 'file missing', kein_ergebnis: 'no result',
 };
-const WARTE_TEXT = { musik: 'music is playing', kern: 'music is playing', cdj: 'a CDJ export is running', pause: 'paused' };
+const WARTE_TEXT = { musik: 'music is playing', kern: 'music is playing', cdj: 'a CDJ export is running', messung: 'a measurement or test core is running', pause: 'paused' };
+const WIEDER = 'the automatic run starts again by itself within minutes; PAUSE holds it';   // said at STOP, only while that run is installed
 const nat = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 const stufeText = (s) => STUFE_TEXT[s] ?? String(s ?? '');
-const pad = (n) => String(n).padStart(2, '0');
-const uhr = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-
-// the next timer start: a clock time within a day, else date and time (local time)
-function naechsterStart(iso, jetzt) {
-  const d = new Date(iso);
-  if (!iso || Number.isNaN(d.getTime())) return null;
-  const diff = d.getTime() - jetzt.getTime();
-  return diff >= 0 && diff < 24 * 3600 * 1000 ? uhr(d) : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${uhr(d)}`;
-}
-
 const dauerText = (sek) => { const min = Math.round(sek / 60); return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`; };
 
 // the detail line of the morning summary: how long the night took, how long it waited for music, the kinds of failure. Every part is optional (an
@@ -56,7 +46,7 @@ function haltText(h) {
 }
 
 // the texts of one state object (the answer of GET /vorbereitung/stand); pure
-export function zeilenText(s, jetzt = new Date()) {
+export function zeilenText(s) {
   const a = s.auftrag ?? {};
   // the base is what can run: prepared, waiting, running or failed; excluded and unreachable rows never run
   const fertig = nat(a.fertig);
@@ -79,14 +69,13 @@ export function zeilenText(s, jetzt = new Date()) {
     status = teile.join(' · ');
   } else {
     modus = 'bereit';
-    const wann = s.timer?.naechster ? naechsterStart(s.timer.naechster, jetzt) : null;
-    status = wann ? `Next run ${wann}` : 'No night run planned';
+    status = s.timer?.geplant ? 'Runs while the computer is on' : 'The automatic run is not installed';
   }
   const nacht = lauf.letzte_nacht;
   const hatNacht = !laeuft && nacht && typeof nacht === 'object';
   return {
     fortschritt, balken, modus, status, aktiv: laeuft,
-    letzte: hatNacht ? `Last night: ${zahl(nat(nacht.fertig))} prepared, ${zahl(nat(nacht.fehler))} failed${nat(nacht.ohne_takt) > 0 ? `, ${zahl(nat(nacht.ohne_takt))} without a beat` : ''}` : null,
+    letzte: hatNacht ? `Last run: ${zahl(nat(nacht.fertig))} prepared, ${zahl(nat(nacht.fehler))} failed${nat(nacht.ohne_takt) > 0 ? `, ${zahl(nat(nacht.ohne_takt))} without a beat` : ''}` : null,
     fehler: hatNacht ? nat(nacht.fehler) : 0,
     zusatz: hatNacht ? nachtZusatz(nacht) : null,
     halt: laeuft ? null : haltText(lauf.halt),
@@ -107,20 +96,20 @@ const taste = (text, titel, fn) => {
 };
 
 // the line; `lade()` reads the state once, draws it and plans the next read. opt: ohneDom (tests without a document), plane / abbrechen (timer seam),
-// jetzt (clock seam), nachAusblenden (the track list loads again after the health panel hid or showed tracks)
+// nachAusblenden (the track list loads again after the health panel hid or showed tracks)
 export function baueVorbereitungZeile(host, opt = {}) {
   const plane = opt.plane ?? ((fn, ms) => setTimeout(fn, ms));
   const abbrechen = opt.abbrechen ?? ((h) => clearTimeout(h));
-  const jetzt = opt.jetzt ?? (() => new Date());
   const wurzel = el('div', 'b-bib-vorbereitung');
   wurzel.setAttribute('role', 'status');
   wurzel.hidden = true;
   let timer = null, z = null, fehlerOffen = false, fehlerZeilen = null;
   const pflege = baueFlegePanel(host, { ohneDom: opt.ohneDom, nachAenderung: opt.nachAusblenden });
 
-  const nachPost = async (url, body) => {
+  const nachPost = async (url, body, danach) => {
     const r = await host.holeJson(url, body);
     if (!ok2(r) || r.j?.ok === false) host.melde(r.j?.text || `The request failed (${r.status || 'no connection'})`, true);
+    else if (danach) host.melde(danach, false);
     await lade();
   };
   async function ladeFehler() {
@@ -152,7 +141,7 @@ export function baueVorbereitungZeile(host, opt = {}) {
   }
 
   function zeichne() {
-    const t = zeilenText(z, jetzt());
+    const t = zeilenText(z);
     const kinder = [];
     const kopf = el('div', 'b-vorb-kopf');
     kopf.append(el('span', 'b-vorb-fortschritt', t.fortschritt));
@@ -163,11 +152,15 @@ export function baueVorbereitungZeile(host, opt = {}) {
     kinder.push(kopf, balken);
     const zeile = el('div', 'b-vorb-zeile');
     zeile.append(el('span', 'b-vorb-status', t.status));
-    const knopf = (text, titel, url, body) => zeile.append(taste(text, titel, () => nachPost(url, body)));
-    if (t.modus === 'laeuft' || t.modus === 'wartet') knopf('STOP', 'Stop the run now; the tracks in flight go back to the queue', '/vorbereitung/stopp', {});
+    const knopf = (text, titel, url, body, danach) => zeile.append(taste(text, titel, () => nachPost(url, body, danach)));
+    if (t.modus === 'laeuft' || t.modus === 'wartet') {
+      const wieder = z.timer?.geplant === true;
+      knopf('STOP', `Stop the run now; the tracks in flight go back to the queue${wieder ? `. Then ${WIEDER}` : ''}`,
+        '/vorbereitung/stopp', {}, wieder ? `Run stopped: ${WIEDER}` : undefined);
+    }
     if (t.modus === 'bereit') knopf('PREPARE NOW', 'Start a run now; it works only while the studio is silent', '/vorbereitung/start', { jetzt: true });
-    if (t.modus === 'pause') knopf('RESUME', 'Lift the pause: the night run may start again', '/vorbereitung/pause', { an: false });
-    else knopf('PAUSE TONIGHT', 'No run starts, and a running one stops, until you resume', '/vorbereitung/pause', { an: true });
+    if (t.modus === 'pause') knopf('RESUME', 'Lift the pause: runs may start again', '/vorbereitung/pause', { an: false });
+    else knopf('PAUSE', 'No run starts, and a running one stops, until you resume', '/vorbereitung/pause', { an: true });
     zeile.append(taste('LIBRARY HEALTH', 'Duplicates, versions, broken and unreachable files, missing details', () => pflege.schalte()));
     kinder.push(zeile, pflege.wurzel);
     if (t.halt) {

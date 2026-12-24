@@ -1,5 +1,5 @@
 // Loop deck effect slot of one lane (strip row of loopdeck/view.js): a menu with the effect graphs the loop deck can use ("NO FX" removes the
-// effect) and an on/off key (bypass). Routes: GET /loopdeck/effekte (the list), POST /loopdeck/effekt {deck, spur, graph} or {deck, spur, an}.
+// effect) and an on/off key (bypass). Routes: GET /loopdeck/effekte (the list), POST /loopdeck/effekt {track, graph} or {track, an}.
 // The slot itself is `effekt: { id, graph, an } | null` of the lane in GET /loopdeck/stand. This module owns the list and the two controls; the
 // requests and the stand stay with view.js (the `haken` it passes in).
 import { el } from '../page_state.js';

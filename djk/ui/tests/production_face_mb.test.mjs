@@ -89,6 +89,11 @@ test('multiband face opens from the stage chip, lies inside the window, has the 
     }
     assert.equal(await s.w(`document.querySelector('.p-face [data-id="c-b2-b2_schwelle"] .fp-wert').textContent`), '-24.0 dB');
     assert.equal(await zaehle(s, `${FACE} [data-id*="-u1_"]`), 3, 'the upward controls of band 1');
+    // the reduction bars with their numbers stay above the knob labels of their band
+    assert.deepEqual(await s.w(`[...document.querySelectorAll('.p-face .fa-mb-band')].map((c) => {
+      const under = Math.max(...[...c.querySelectorAll('.fa-mb-gr *')].map((e) => e.getBoundingClientRect().bottom));
+      return Math.round(Math.min(0, c.querySelector('.fa-mb-platte .fp-name').getBoundingClientRect().top - under));
+    })`), [0, 0, 0], `${b}x${h}: bars over THRESHOLD/RATIO`);
     assert.equal(await s.w(`[...document.querySelectorAll('.p-face .p-face-knopf')].some((e) => e.textContent === 'KEY')`), true, 'the key menu button');
     assert.equal((await aend(s)).length, vorher, 'opening writes nothing');
   }

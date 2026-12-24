@@ -35,7 +35,7 @@ test('abschnitte: a group that holds only expert entries shows only with the swi
 });
 
 test('widgetArt: one widget kind per typ', () => {
-  const erwartet = { ordner: 'pfad', datei: 'pfad', programm: 'pfad', ganzzahl: 'zahl', zahl: 'zahl', schalter: 'schalter', auswahl: 'auswahl', text: 'text', geheim: 'geheim', senke: 'senke' };
+  const erwartet = { ordner: 'pfad', datei: 'pfad', programm: 'pfad', ganzzahl: 'zahl', zahl: 'zahl', schalter: 'schalter', auswahl: 'auswahl', text: 'text', geheim: 'geheim', senke: 'senke', headphones: 'headphones' };
   for (const [typ, art] of Object.entries(erwartet)) assert.equal(widgetArt(typ), art, typ);
 });
 

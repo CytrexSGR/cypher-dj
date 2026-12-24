@@ -4,6 +4,8 @@
 // previous source; the stored frame is dropped when the selector changes.
 // Mutants (run, each red): entry out of DROSSEL_MS (S1 burst); key without the source (S1 two sources); GET without the source check (S6 late frame);
 // no drop of the stored frame on a selector change (S6 X -> 0 -> X: only this test sees it, the source check cannot).
+import { pultMixMaster } from '../../contract/pult.ts';
+const MASTER_WAHL = pultMixMaster + 1;   // the selector counts from 1: the containers, the busses, the master sum last
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stapel, warte } from './support/media_library.mjs';
@@ -66,9 +68,9 @@ test('S6 GET /spektrum: the last frame, or {leer:true}', async (t) => {
   assert.equal(r.rahmen, 1);
   assert.equal(r.pegel, '-300,-310,-320');
   assert.ok(r.alter_ms >= 0 && r.alter_ms < 1000);
-  i.vomKern('/e/regler', { pfad: 'spektrum/kanal', wert: 9, halter: 'frei', sample: 0, beat: 0 });
+  i.vomKern('/e/regler', { pfad: 'spektrum/kanal', wert: MASTER_WAHL, halter: 'frei', sample: 0, beat: 0 });
   i.vomKern('/zustand/spektrum', rahmen('master', 2));
-  assert.equal((await lies()).kanal, 'master', 'selector 9 is master');
+  assert.equal((await lies()).kanal, 'master', 'the last selector value is master');
   i.vomKern('/e/regler', { pfad: 'spektrum/kanal', wert: 0, halter: 'frei', sample: 0, beat: 0 });
   assert.equal((await lies()).leer, true, 'back to 0: empty again');
 });
@@ -103,16 +105,16 @@ test('U1 GET /spektrum: leer:true names the reason and the selector values', asy
   assert.equal(a.leer, true);
   assert.equal(a.grund, 'aus', 'nothing chosen since the start: the analyser is off');
   assert.match(a.text, /spektrum\/kanal/, 'the text names the selector');
-  assert.match(a.text, /9 = master sum/, 'and the value for the master');
+  assert.match(a.text, new RegExp(`${MASTER_WAHL} = master sum`), 'and the value for the master');
   assert.match(a.text, /silent/, 'and says a silent master is not the reason');
   i.vomKern('/e/regler', { pfad: 'spektrum/kanal', wert: 0, halter: 'frei', sample: 0, beat: 0 });
   assert.equal((await lies()).grund, 'aus', 'selector 0 chosen explicitly: off');
-  i.vomKern('/e/regler', { pfad: 'spektrum/kanal', wert: 9, halter: 'frei', sample: 0, beat: 0 });
+  i.vomKern('/e/regler', { pfad: 'spektrum/kanal', wert: MASTER_WAHL, halter: 'frei', sample: 0, beat: 0 });
   const w = await lies();   // chosen, first frame not there yet
   assert.equal(w.leer, true);
   assert.equal(w.grund, 'wartet', 'a source is chosen: the window refills');
   assert.match(w.text, /master/, 'names the chosen source');
-  assert.doesNotMatch(w.text, /9 = master sum/, 'no instruction to set it again');
+  assert.doesNotMatch(w.text, /= master sum/, 'no instruction to set it again');
   i.vomKern('/zustand/spektrum', rahmen('bus/1', 3));   // a late frame of another source
   assert.equal((await lies()).grund, 'wartet', 'a late frame of the previous source is waiting, not off');
   i.vomKern('/zustand/spektrum', rahmen('master', 1));
@@ -121,11 +123,11 @@ test('U1 GET /spektrum: leer:true names the reason and the selector values', asy
   assert.ok(!('grund' in r) && !('text' in r), 'a frame carries no reason');
 });
 
-test('W31 G1 GET /spektrum with the analyser off: the text names the one call (spektrum with kanal 9)', async (t) => {
+test('W31 G1 GET /spektrum with the analyser off: the text names the one call (spektrum with the kanal of the master)', async (t) => {
   const { lies } = await oeffneStrom(t);
   const r = await lies();
   assert.equal(r.leer, true);
   assert.equal(r.grund, 'aus');
-  assert.match(r.text, /spektrum with kanal 9/);
+  assert.match(r.text, new RegExp(`spektrum with kanal ${MASTER_WAHL} `));
   assert.match(r.text, /regler/, 'and the control it moves');
 });

@@ -3,6 +3,8 @@
 import { fuehreListeAus } from './commands.ts';
 import { SAMPLERATE, blendPfad, type Herkunft, type Projekt, type Spur, type Warp } from './model.ts';
 import { STEMS, type Stem } from './stems.ts';
+import type { PlaceNumber } from './model_types.ts';
+import { pultPlaceIds, isPlace } from '../../contract/pult.ts';
 import { liveBeats, takteProLive } from './taktart_live.ts';
 import { TROMMEL_KARTEN } from './trommel_map.ts';
 
@@ -13,9 +15,9 @@ export function modulGruppen(p: Projekt): string[] {
 
 // A module is addressed by its place: the container letter A..D is place 1..4 (the wire name stays `slot`). Nothing is derived from the order of the
 // modules; a place holds a module exactly when `plaetze[place - 1]` is `stems`.
-export type Slot = 'A' | 'B' | 'C' | 'D';
-export const SLOTS: readonly Slot[] = ['A', 'B', 'C', 'D'];
-export const slotPlatz = (s: Slot): 1 | 2 | 3 | 4 => (SLOTS.indexOf(s) + 1) as 1 | 2 | 3 | 4;
+export type Slot = (typeof pultPlaceIds)[number];
+export const SLOTS: readonly Slot[] = pultPlaceIds;
+export const slotPlatz = (s: Slot): PlaceNumber => (SLOTS.indexOf(s) + 1) as PlaceNumber;
 export const platzSlot = (platz: number): Slot => SLOTS[platz - 1];
 
 // The group of the module that sits in the place of `slot`, or undefined (empty place, or a place of another type)
@@ -32,9 +34,9 @@ export function platzVonModul(p: Projekt, gruppeId: string): Slot | undefined {
 
 // A place argument: 1..4 (number or string) or the container letter A..D; anything else is undefined
 export function normierePlatz(v: unknown): Slot | undefined {
-  if (typeof v === 'string' && /^[A-D]$/.test(v)) return v as Slot;
-  const n = typeof v === 'number' ? v : typeof v === 'string' && /^[1-4]$/.test(v) ? Number(v) : NaN;
-  return Number.isInteger(n) && n >= 1 && n <= 4 ? SLOTS[n - 1] : undefined;
+  if (typeof v === 'string' && (pultPlaceIds as readonly string[]).includes(v)) return v as Slot;
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^[1-9][0-9]*$/.test(v) ? Number(v) : NaN;
+  return isPlace(n) ? SLOTS[n - 1] : undefined;
 }
 
 export const LIVE_LOOP_BEATS = 64;                                   // the live loop region in 4/4: 16 bars

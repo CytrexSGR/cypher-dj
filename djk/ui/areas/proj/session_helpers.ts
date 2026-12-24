@@ -2,6 +2,7 @@ import {
   ARP_RATEN, type AudioClip, type Clip, type Lane, type MidiStufe, type Projekt, type Warp, alleInserts, alleZellen,
 } from '../../project/model.ts';
 import type { ImportRegister } from './import_register.ts';
+import type { InputResolver } from '../devices/place_input.ts';
 import type { AnalyseStarter } from './analysis.ts';
 import type { AutoOptionen } from './recording_auto.ts';
 import type { Einsammler } from '../../project/einsammeln.ts';
@@ -11,7 +12,7 @@ import { type Huellkurve, hkWert } from '../../project/envelope.ts';
 import type { InstrumentAbhaengig, InstrumentZeiten } from '../../plugins/instrumentwirte.ts';
 import type { MidiZaehler } from './state.ts';
 import { type PluginEintrag, type PresetInhalt, alleAudioClips } from '../../project/commands.ts';
-import { type ReglerErgebnis, quittungAbgelehnt } from './core_path.ts';
+import { type Quelle, type ReglerErgebnis, quittungAbgelehnt } from './core_path.ts';
 import { SLOTS, type Slot, modulAmPlatz } from '../../project/live.ts';
 import type { Soll } from './mapping.ts';
 import type { Verlauf } from '../../project/history.ts';
@@ -37,6 +38,9 @@ export class ProjFehler extends Error {
 export interface Antwort { code: number; j: unknown }
 export interface ProjOptionen {
   kanalOffen?: (kanal: string) => boolean;   // DJ view places: the server's view of an open channel pad/N, a planned or running ramp counts (server.ts)
+  // Called after every forward change (not undo, redo or an open): the places that got a new content start at GAIN 0 dB (server.ts, weiter_trim.ts)
+  gainForNewContent?: (alt: Projekt, neu: Projekt, quelle: Quelle) => Promise<{ platz: number; text: string }[]>;
+  inputOf?: InputResolver;     // audio inputs: what the device name of an input place means now (areas/devices/place_input.ts); absent = none is set up
   instanz?: string;            // Vorgabe CYPHERDJ_INSTANZ
   samplerOrdner?: () => string | undefined;   // sample folder (roots file), read at each call: IMPORT MOD reads a module given as <root>/<rel> from there
   wurzel?: string;             // Projektordner-Wurzel (Vorgabe projektWurzelVorgabe(instanz))
@@ -57,11 +61,14 @@ export interface ProjOptionen {
   ffmpeg?: string[]; ffprobe?: string[]; vorsatz?: string[];   // Dekodier-Cache (Tests)
   kernWeg?: { paket?: number; bisEnde?: boolean };   // test seam (slice 3): packet size and end-status waiting of the controls on open
   arrFristMs?: number;         // P2: so lange wartet oeffne auf /zustand/arr, wenn der Server den Kern-Stand noch nicht kennt (Vorgabe 600 ms)
+  replayWaitMs?: number;       // longest wait of an open for the end of the core's row replay, /e/replay 0 (default 10 s)
   rampeWarteMs?: number;       // höchstens so lange wartet ein Transport-Start auf das Ende der Tempo-Rampe (Vorgabe 20 s)
   bkFristMs?: number;          // S17: cap of the sound snapshot restore on open and after a kern restart (default 5000 ms)
   autoAufnahme?: AutoOptionen;   // 1.12 slice 3 test seam: gesture rest, mouse safety net, grace after a stop
   // 1.9 (O28): reads a preset by id for preset_anwenden (server.ts passes the preset store); absent = the command refuses
   presetLies?: (id: string) => PresetInhalt | null;
+  // D30: lays the library file of a preset sound back (presets/surge_state.ts restoreKlang): false = no store holds it, null = no preset sound
+  presetSound?: (patch: string) => boolean | null;
   // plan 1.11 task 7: the host manager. `abhaengig` replaces parts of the real dependencies (djk-insert, the host socket,
   // the core calls), `zeiten` the time scale
   pluginIndex?: (id: string) => PluginEintrag | null;   // plan 1.11 T10: the plugin index (insert_setzen with plugin_id)

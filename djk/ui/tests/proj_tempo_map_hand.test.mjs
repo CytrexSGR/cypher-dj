@@ -92,7 +92,6 @@ test('the live scene: a tempo ramp the core refuses with tempo_karte carries the
     kiGestoppt: () => false, quelle: () => 'andreas', verteile() {} };
   const ld = loopdeckBereich(ctx, z.zugang, { jetzt: () => 5000, frames: () => 96000 });
   const bereich = sessionBereich(ctx, z.zugang, ld, { frames: () => 96000, ladenGesperrt: () => false });
-  await z.aendern([{ befehl: 'loopdeck_neu', platz: 1 }]);
   const s = z.projekt().spuren.filter((x) => x.zellen);
   await z.aendern([{ befehl: 'zelle_setzen', spur_id: s[0].id, index: 1, zelle: { name: 'c', farbe: 3, art: 'loop', sha256: 'a'.repeat(64), beats: 4, bpm: 120, gain_db: 0 } }]);
   ld.ereignis('/uhr', { beat: 10.3, bpm: 120 });

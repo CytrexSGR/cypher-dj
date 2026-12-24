@@ -12,8 +12,9 @@ A test instance (--instanz) keeps off the studio: without an explicit kern list 
 Its stems CPUs (without an explicit --stems-cpus) are all online CPUs minus the studio CPUs minus its kern CPUs; if that is empty (an explicit kern list that takes every CPU off the studio, as on the 16-CPU dev box) they share the instance's OWN kern CPUs and a note says so: a test instance never puts its whisper or stems runs on the studio CPUs (the studio is playing there, and a delegated cpuset may not even allow them: taskset failed with it, 2026-12-12).
 An explicit kern list that overlaps the studio CPUs is an error unless --teilen (CYPHERDJ_KERN_CPUS_TEILEN=1).
 
-Call: cores.py [--sysfs DIR] [--n 4] [--kern-cpus LIST] [--stems-cpus LIST] [--instanz] [--meide LIST] [--teilen]
+Call: cores.py [--sysfs DIR] [--n 4] [--kern-cpus LIST] [--stems-cpus LIST] [--instanz] [--meide LIST] [--teilen] [--free]
 Output (stdout, three lines): KERN_CPUS=<ranges, space separated, for CPUAffinity>  STEMS_CPUS=<ranges, comma separated>  KERN_KERNE=<n or ->
+With --free: one line FREE_CPUS=<ranges, space separated>, the online CPUs outside the studio set (--meide, empty: the production plan's kern CPUs); return 3 and a note when none is left.
 Errors: return code 2, message on stderr. Notes (clamping, overlap): stderr, return code 0."""
 from __future__ import annotations
 
@@ -146,14 +147,40 @@ def plane(n: int, kern_cpus: str = "", stems_cpus: str = "", sysfs: str = SYSFS,
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--sysfs", default=SYSFS)
-    ap.add_argument("--n", default=str(VORGABE_N))
-    ap.add_argument("--kern-cpus", default="")
-    ap.add_argument("--stems-cpus", default="")
+    ap.add_argument("--n", default=None)
+    ap.add_argument("--kern-cpus", default=None)
+    ap.add_argument("--stems-cpus", default=None)
     ap.add_argument("--instanz", action="store_true", help="test instance: keep off the studio CPUs")
     ap.add_argument("--meide", default="", help="studio CPUs a test instance avoids (empty: the production plan)")
     ap.add_argument("--teilen", action="store_true", help="allow an explicit kern list that overlaps the studio CPUs")
+    ap.add_argument("--free", action="store_true", help="print the online CPUs outside the studio set (--meide) and nothing else")
     a = ap.parse_args(argv)
+    if a.free and (a.n is not None or a.kern_cpus is not None or a.stems_cpus is not None or a.instanz or a.teilen):
+        print("cores.py: --free takes only --sysfs and --meide", file=sys.stderr)
+        return 2
+    if a.n is None:
+        a.n = str(VORGABE_N)
+    if a.kern_cpus is None:
+        a.kern_cpus = ""
+    if a.stems_cpus is None:
+        a.stems_cpus = ""
     try:
+        if a.free:
+            try:
+                studio = liste_lesen(a.meide)
+            except ValueError as e:
+                raise ValueError(f"--meide: {e}") from None
+            aktiv = online(a.sysfs)
+            if not aktiv:
+                raise ValueError(f"no online CPUs under {a.sysfs}")
+            if not studio:
+                studio = plane(VORGABE_N, sysfs=a.sysfs)[0]
+            frei = aktiv - studio
+            if not frei:
+                print(f"cores.py: note: no online CPU outside the studio CPUs {bereiche(studio, ',')}", file=sys.stderr)
+                return 3
+            print(f"FREE_CPUS={bereiche(frei, ' ')}")
+            return 0
         if not re.fullmatch(r"\d+", a.n):
             raise ValueError(f"CYPHERDJ_KERN_KERNE must be a whole number, is '{a.n}'")
         try:

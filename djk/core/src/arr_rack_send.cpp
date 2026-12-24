@@ -7,7 +7,7 @@
 
 namespace cdj {
 
-static_assert(ARR_RACK_DJ == Arrangement::DJ_KANAELE, "ArrRackSend holds one pair per DJ channel");
+static_assert(ARR_RACK_DJ == Arrangement::DJ_KANAELE && ARR_RACK_DJ == PULT_PLACES, "tripwire rack-send-places: ArrRackSend holds one pair per DJ channel, and a DJ channel is a place of pult.json");
 
 void Arrangement::dj_rack_ausgang(float* const (&l)[ARR_RACK_DJ][2], float* const (&r)[ARR_RACK_DJ][2]) noexcept {
   for (int k = 0; k < DJ_KANAELE; ++k)

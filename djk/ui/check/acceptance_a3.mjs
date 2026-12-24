@@ -6,8 +6,9 @@
 //   cmake -S djk/fallback -B <b>/notbahn -G Ninja && ninja -C <b>/notbahn -j8
 //   flock "$CYPHERDJ_ECHTZEIT_SCHLOSS" node djk/ui/check/acceptance_a3.mjs --bau <b>/kern --bau-notbahn <b>/notbahn [--ausgabe <folder>] [--instanz e]
 // djk-start expects the binaries at $DJK/core/build and $DJK/fallback/build: when those do not exist the script links them to the build folders and removes the links at the end.
-// Material: one steady sine (440 Hz, amplitude 0.3, identical in both channels) on track s1. The level of s1 is then a pure function of fader and pan. The pan law is constant
-// power, so sqrt(L^2 + R^2) of the 440 Hz amplitudes is the fader gain whatever the pan is; the blend of the fader is measured on that (a1_messen amplitude, 48-frame windows).
+// Material: one steady sine (440 Hz, amplitude 0.3, identical in both channels) on track s1. The level of s1 is then a pure function of fader and pan. The pan law is a
+// balance (the near side stays at 0 dB), so the larger of the L and R 440 Hz amplitudes is the fader gain whatever the pan is; the blend of the fader is measured on that
+// (a1_messen amplitude, 48-frame windows).
 // Steps (S1 .. S14, numbering of the plan's acceptance list; where the code made a step different the line says so):
 //   S1  contract check check_osc.py is GRUEN
 //   S2  instance e up: silent sink, test mode, core answers
@@ -127,7 +128,7 @@ const hatListe = (l, spur, ziel) => l.some((e) => e.spur_id === spur && e.ziel =
 
 // ---- measurement ----
 const FEN = 48, SCHRITT = 8;
-const verstaerkung = (l, r, f) => Math.hypot(amplitude(l, f, FEN), amplitude(r, f, FEN)) / AMP;   // sqrt(L^2 + R^2) / 0.3: the fader gain whatever the pan is
+const verstaerkung = (l, r, f) => Math.max(amplitude(l, f, FEN), amplitude(r, f, FEN)) / AMP;   // the louder side / 0.3: the fader gain whatever the pan is
 function spurVon(l, r, von, bis) { const s = []; for (let f = von; f < bis; f += SCHRITT) s.push({ frame: f, lin: verstaerkung(l, r, f) }); return s; }
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const dbV = (x) => 20 * Math.log10(Math.max(x, 1e-12));
@@ -166,7 +167,7 @@ function kontrollen() {
     const l = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const t = breite === 0 ? (i < i0 ? 0 : 1) : Math.min(1, Math.max(0, (i - i0) / breite));
-      l[i] = AMP * (g0 + (g1 - g0) * t) * Math.cos(Math.PI / 4) * Math.sin(2 * Math.PI * FREQ * i / SR);
+      l[i] = AMP * (g0 + (g1 - g0) * t) * Math.sin(2 * Math.PI * FREQ * i / SR);   // a centred track: 0 dB on both sides
     }
     return l;
   };

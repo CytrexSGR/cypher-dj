@@ -3,15 +3,28 @@
 import { type Json, http, fehlerAntwort, type Werkzeug } from './hand_core.ts';
 import { langText } from './commands_help.ts';
 
-/** The short form of the counter for `ueberblick` and `analyse_live`: the highest voice and how many are due; null while no stream is due (or the route did not answer). */
+/** The short form of the counter for `ueberblick` and `analyse_live`: the highest voice (stream or groove machine) and how many are due; null while none is due. */
 export function gewissenFeld(antwort: unknown): Json | null {
-  const stand = (antwort as { stand?: unknown } | null)?.stand;
-  if (!Array.isArray(stand)) return null;
-  const zeilen = stand.filter((z): z is Json => z !== null && typeof z === 'object' && z.urteil !== 'gelassen');   // a voice that is left alone on purpose is not due
-  const h = zeilen[0];
-  const faellige = zeilen.filter((z) => z.urteil !== 'frisch').length;
-  if (h === undefined || faellige === 0) return null;
-  return { hoechster: { strom: h.strom, rolle: h.rolle, takte_alt: h.takte_alt, gewissen: h.gewissen, urteil: h.urteil }, faellige };
+  const j = antwort as { stand?: unknown; machines?: unknown } | null;
+  if (!Array.isArray(j?.stand)) return null;
+  const liste = (x: unknown): Json[] => (Array.isArray(x) ? x.filter((z): z is Json => z !== null && typeof z === 'object') : []);
+  const stroeme = liste(j.stand).filter((z) => z.urteil !== 'gelassen' && z.unhoerbar !== true);   // left alone on purpose or behind a closed fader: not due
+  const maschinen = liste(j.machines).filter((m) => m.closed !== true);
+  const faellige = stroeme.filter((z) => z.urteil !== 'frisch').length + maschinen.filter((m) => m.verdict !== 'fresh').length;
+  if (faellige === 0) return null;
+  const s = stroeme[0], m = maschinen[0];
+  if (m !== undefined && Number(m.counter) > Number(s?.gewissen ?? -1)) return { hoechster: { place: m.place, rolle: 'machine', takte_alt: m.bars, gewissen: m.counter, urteil: m.verdict }, faellige };
+  return { hoechster: { strom: s!.strom, rolle: s!.rolle, takte_alt: s!.takte_alt, gewissen: s!.gewissen, urteil: s!.urteil }, faellige };
+}
+
+// What the tool answers for `stand`: closed voices are not listed, only named (the page keeps them, dimmed).
+function ohneGeschlossene(j: Json): Json {
+  const stand = Array.isArray(j.stand) ? (j.stand as Json[]) : [], machines = Array.isArray(j.machines) ? (j.machines as Json[]) : [];
+  const closed = [...stand.filter((z) => z.unhoerbar === true).map((z) => `stream ${z.strom}`), ...machines.filter((m) => m.closed === true).map((m) => `machine place ${m.place}`)];
+  if (closed.length === 0) return j;
+  const offen = machines.filter((m) => m.closed !== true);
+  const { machines: _m, ...rest } = j;
+  return { ...rest, stand: stand.filter((z) => z.unhoerbar !== true), ...(offen.length > 0 ? { machines: offen } : {}), closed };
 }
 
 /** W31 G2: the line of a far overdue voice for the answers that come anyway: `warte` calls this after it waited and adds the line to `hinweise` of its answer.
@@ -33,10 +46,12 @@ const ROLLEN = ['geruest', 'textur', 'perkussion', 'bass', 'figur', 'lead'] as c
 
 export const WERKZEUGE_GEWISSEN: Werkzeug[] = [
   { name: 'gewissen', description: langText('gewissen',
-      'The counter per voice: how long has each playing stream held the SAME material? Read it when you decide what to change next; it names the one voice that is due. aktion: stand | rolle | gelobt | zu_viel | faktor | lassen.',
+      'The counter per voice: how long has each playing stream and groove machine held the SAME material? Read it when you decide what to change next; it names the one voice that is due. aktion: stand | rolle | gelobt | zu_viel | faktor | lassen.',
       'The counter per voice: how long has each playing stream held the SAME material? Read it when you decide what to change next; it names the one voice that is due. '
     + 'aktion stand (the default, reads GET /gewissen) answers {takt, quelle: "seit_start", zaehlt_seit_takt, faktor, schwellen: {faellig: 24, ruhen: 48, ueberfaellig: 72}, '
-    + 'stand: [{strom, rolle, rolle_quelle (vermutet until you set it | gesetzt), gewicht, material_seit_takt, takte_alt, nie_aus, quelle (muster | graph | klang | seit_start | gelobt), gewissen, urteil, gelassen_bis (only while left alone), unhoerbar (true only while the stream fader is closed, at or below -60 dB: it counts on, but zeile and the write hint never name it)}] sorted by gewissen downwards, zeile, grenzen}. '
+    + 'stand: [{strom, rolle, rolle_quelle (vermutet until you set it | gesetzt), gewicht, material_seit_takt, takte_alt, nie_aus, quelle (muster | graph | klang | seit_start | gelobt), gewissen, urteil, gelassen_bis (only while left alone)}] sorted by gewissen downwards, '
+    + 'machines: [{place, patterns, bars, counter, verdict (fresh | due | rest | overdue), changed_by (start | pattern | knob)}] for the playing groove machines (weight 1; another pattern, an edit of the playing cell or a knob move restarts the count), '
+    + 'closed: ["stream 5", "machine place 2"] (fader at or below -30 dB: not listed and never named), zeile, grenzen}. '
     + 'gewissen = takte_alt x gewicht x 1.5 when nie_aus (the stream has not been silent for 8 bars since the piece began) x faktor. urteil: frisch below 24, faellig from 24, ruhen from 48, ueberfaellig from 72, gelassen while you left the voice alone (see lassen). '
     + 'Weights by role: geruest 0.4 (kick, the beat frame), textur 0.6 (shaker, pad), perkussion 0.8 (conga, rim, hats), bass 1.0, figur 1.5 (ostinato), lead 3.0 (melody, hook). '
     + 'zeile names the voice to work on next and what its turn means: a kick or a bass is not taken out (change its filter, figure or role), a lead or a texture rests (take it out completely for a block). Work on the highest first, one voice at a time. '
@@ -57,7 +72,7 @@ export const WERKZEUGE_GEWISSEN: Werkzeug[] = [
     lauf: async (p) => {
       const aktion = p.aktion === undefined ? 'stand' : p.aktion;
       if (typeof aktion !== 'string' || !(AKTIONEN as readonly string[]).includes(aktion)) return fehlerAntwort(400, 'argument_ungueltig', `aktion: one of ${AKTIONEN.join(', ')}`);
-      if (aktion === 'stand') return http('GET', '/gewissen');
+      if (aktion === 'stand') { const r = await http('GET', '/gewissen'); return r.code === 200 ? { ...r, j: ohneGeschlossene(r.j) } : r; }
       const d: Json = { aktion };
       for (const k of ['strom', 'rolle', 'wert', 'takte'] as const) if (p[k] !== undefined) d[k] = p[k];
       return http('POST', '/gewissen', d);

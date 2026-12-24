@@ -2,7 +2,8 @@
 // puts tracks into its queue and writes the one fact the runner cannot know: whether the studio sounds.
 //   GET  /vorbereitung/stand   -> { ok, laeuft, verwaist?, lauf (stand.json or null),
 //                                   auftrag {offen, laeuft, fertig, fehler, ohne_datei, ausgeschlossen, ohne_takt, gesamt},   // ohne_takt: no beat found, not an error
-//                                   pause, ruhe {klingt, seit, grund?} | null, timer {geplant, naechster (ISO or null)}, bereit? }       open
+//                                   pause, ruhe {klingt, seit, grund?} | null, timer {geplant}, bereit? }       open
+//        `timer.geplant`: the installed timer `cypherdj-vorbereitung[-<i>].timer` is active (the run then works while the computer is on)
 //        `?sha=<sha or 16 character id>[,...]` (also repeated, up to 200) adds `bereit`: per asked track that the queue or the readiness index knows,
 //        { stufen {name: version}, vollstaendig, kaputt, zustand (queue state or null) }, keyed by what was asked. The library browser filters
 //        "prepared" (vollstaendig) and "needs attention" (kaputt, or zustand fehler) with it. The index is the table `bereit` of the queue file.
@@ -10,7 +11,7 @@
 //        starts the unit `cypherdj-vorbereitung-jetzt[-<i>]` at once. A start while a run is active joins it (200, nothing is started twice). While music plays
 //        the answer is 200 with pause_grund 'musik': the runner starts and waits at its own gate (silence for 10 minutes).
 //        With the pause file set nothing starts
-//        (pause_grund 'pause'). `jetzt: false` only arms the night timer.
+//        (pause_grund 'pause'). `jetzt: false` starts nothing and answers the state of the timer.
 //   POST /vorbereitung/stopp   -> { ok, gestoppt }  (a stop of a stopped run is 200)                                                       page
 //   POST /vorbereitung/pause   {an: bool} -> { ok, pause, gestoppt }  sets or removes the pause file; `an` also stops a running run         page
 //   POST /vorbereitung/auftrag {material_ids: string[], prioritaet?, neu?} -> the answer of the queue command (default priority `jetzt`;
@@ -29,24 +30,24 @@
 //        row is touched; a catalog row (a work) goes only when every one of its files is hidden (djk/ui/ausgeblendet.ts, catalog.ts).
 // ruhe.json (state folder, written every 5 s, also on a test instance): { klingt, seit, stand, grund? }, epoch seconds. `klingt` is the union of decision 4 of
 // the plan: an open deck plays, a studio stream has an open fader, the arrangement plays or counts in, or the master peak was above -70 dBFS within the last
-// 10 s. The master level also covers the streams without an open fader test, jam tracks, the groove machine, loop decks and previews. A master level that
+// 10 s. The master level also covers the streams without an open fader test, jam tracks, the groove machine, the loop player and previews. A master level that
 // cannot be read (no record, or the ring stopped advancing) counts as music: fail closed. `seit` is the time `klingt` last changed; the runner wants it
 // quiet for 10 minutes (djk/vorbereitung/quiet.py).
-// The night timer is a transient systemd timer that does not survive a reboot: the area arms it at start and checks every 10 minutes (python -m
-// vorbereitung.unit planen, idempotent). Only the live studio does that by default; a test instance never arms a timer unless the caller says so.
+// The run that works on its own is an installed user service with a timer (python -m vorbereitung service install); the page arms no timer.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
-import { json, koerper } from '../../http/transport.ts';
+import { json } from '../../http/transport.ts';
+import { leseKoerper } from '../proj/area.ts';
 import { fehlerKoerper } from '../../http/error_form.ts';
 import { grundText } from '../../http/reasons.ts';
+import { WORKSHOP_MISSING } from '../../workshop_text.ts';
 import { leseAusgeblendet, aendereAusgeblendet } from '../../ausgeblendet.ts';
 
 export const RUHE_TAKT_MS = 5000;
-export const PLAN_TAKT_MS = 10 * 60 * 1000;
 export const MASTER_GRENZE_DB = -70;
 const MASTER_FENSTER = 10_000;      // records of the envelope ring at 1 kHz: the last 10 s
 const MASTER_STILL_MS = 3000;       // a ring without a new record for this long is not written to
@@ -79,8 +80,6 @@ export interface VorbereitungEinheiten {
   aktiv(einheit: string): Promise<boolean>;
   stopp(einheit: string): Promise<void>;
   timerAktiv(): Promise<boolean>;
-  naechster(): Promise<string | null>;
-  planen(): Promise<PlanAntwort>;
   jetzt(jobs?: number): Promise<PlanAntwort>;
 }
 
@@ -89,7 +88,9 @@ const suffix = (instanz: string): string => {
   if (!INSTANZ.test(instanz)) throw new Error(`bad instance name: ${instanz}`);
   return `-${instanz}`;
 };
-export const laeuferEinheit = (art: 'nacht' | 'jetzt', instanz: string): string => `cypherdj-vorbereitung-${art}${suffix(instanz)}`;
+/** The installed runner (`dienst`) or the transient one of "start now" (`jetzt`). */
+export const laeuferEinheit = (art: 'dienst' | 'jetzt', instanz: string): string =>
+  `cypherdj-vorbereitung${art === 'jetzt' ? '-jetzt' : ''}${suffix(instanz)}`;
 
 function letzteJsonZeile(aus: string): Record<string, unknown> | null {
   const z = aus.split('\n').map((x) => x.trim()).filter(Boolean).pop();
@@ -107,12 +108,12 @@ export function ohneOrdner(text: string): string {
     .replace(/(?<=^|[\s(=:])(?:\/[^\s'"]+)+/g, (m) => path.basename(m));
 }
 
-/** The real unit seam: `systemctl --user` for the questions, `python -m vorbereitung.unit` for arming and starting (it builds the unit arguments). */
+/** The real unit seam: `systemctl --user` for the questions, `python -m vorbereitung.unit` for starting (it builds the unit arguments). */
 export function systemdEinheiten(o: { instanz: string; python: string; cwd: string; lauf?: Laufer }): VorbereitungEinheiten {
   const lauf = o.lauf ?? standardLaufer;
-  const erlaubt = new Set([laeuferEinheit('nacht', o.instanz), laeuferEinheit('jetzt', o.instanz)]);
+  const erlaubt = new Set([laeuferEinheit('dienst', o.instanz), laeuferEinheit('jetzt', o.instanz)]);
   const pruefe = (e: string): string => { if (!erlaubt.has(e)) throw new Error(`unit name not allowed here: ${e}`); return `${e}.service`; };
-  const timer = `${laeuferEinheit('nacht', o.instanz)}.timer`;
+  const timer = `${laeuferEinheit('dienst', o.instanz)}.timer`;
   const python = (args: string[]): Promise<LaufErgebnis> =>
     lauf(o.python, ['-m', 'vorbereitung.unit', ...args], { ...process.env, CYPHERDJ_INSTANZ: o.instanz }, 60_000, o.cwd);
   const antwort = (r: LaufErgebnis): PlanAntwort => {
@@ -124,12 +125,6 @@ export function systemdEinheiten(o: { instanz: string; python: string; cwd: stri
     async aktiv(e) { return (await lauf('systemctl', ['--user', 'is-active', '--quiet', pruefe(e)])).code === 0; },
     async stopp(e) { await lauf('systemctl', ['--user', 'stop', pruefe(e)], undefined, 40_000); },   // the runner takes up to 15 s to end its children
     async timerAktiv() { return (await lauf('systemctl', ['--user', 'is-active', '--quiet', timer])).code === 0; },
-    async naechster() {
-      const r = await lauf('systemctl', ['--user', 'show', timer, '-p', 'NextElapseUSecRealtime', '--value']);
-      const m = r.code === 0 ? /(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)/.exec(r.aus) : null;   // "Wed 2026-12-09 01:00:00 CET", local time
-      return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])).toISOString() : null;
-    },
-    async planen() { return antwort(await python(['planen'])); },
     async jetzt(jobs) { return antwort(await python(['jetzt', ...(jobs !== undefined ? ['--jobs', String(jobs)] : [])])); },
   };
 }
@@ -228,15 +223,15 @@ export interface VorbereitungOptionen {
   klingt: KlingtQuellen;
   einheiten: VorbereitungEinheiten;
   auftrag: AuftragRufer;
+  /** The sentence of the refusal while preparing is not set up (`cypher-dj workshop`), else null; then no run is started. */
+  missing?: () => Promise<string | null>;
   /** The care report (library health panel). Without it GET /vorbereitung/pflege answers 503. */
   pflege?: PflegeRufer;
   /** How long a successful report is kept (default 60 s; 0 = ask every time). */
   pflegeCacheMs?: number;
   /** Which copies (material ids) of a duplicate group leave the track list when hidden (Katalog.ausblendbar); without it no `wirkt` marks. */
   ausblendbar?: (kopien: readonly string[], schonAus: readonly string[]) => string[];
-  /** Arm the night timer at start and every 10 minutes. Default: only the live studio (instanz ''). */
-  planen?: boolean;
-  takt?: { ruheMs?: number; planenMs?: number };
+  takt?: { ruheMs?: number };
   /** How long the answer about the units may be reused (default 0: ask every time). */
   cacheMs?: number;
   jetzt?: () => number;
@@ -250,8 +245,6 @@ export interface VorbereitungBereich extends Bereich {
   stoppe(): void;
   /** One round of the flag writer (the timer calls it every 5 s). */
   tick(): Promise<void>;
-  /** One check of the night timer: arm it when it does not exist. */
-  pruefePlan(): Promise<PlanAntwort>;
 }
 
 const pidVorhanden = (pid: number): boolean => {
@@ -261,11 +254,10 @@ const zeilenZahl = (n: unknown): number => (typeof n === 'number' && Number.isFi
 
 export function vorbereitungBereich(ctx: Pick<BereichKontext, 'log'>, opt: VorbereitungOptionen): VorbereitungBereich {
   const instanz = opt.instanz ?? '';
-  const nacht = laeuferEinheit('nacht', instanz), jetztEinheit = laeuferEinheit('jetzt', instanz);
+  const dienst = laeuferEinheit('dienst', instanz), jetztEinheit = laeuferEinheit('jetzt', instanz);
   const uhr = opt.jetzt ?? ((): number => Date.now());
   const pidLebt = opt.pidLebt ?? pidVorhanden;
-  const planenAn = opt.planen ?? instanz === '';
-  const ruheMs = opt.takt?.ruheMs ?? RUHE_TAKT_MS, planMs = opt.takt?.planenMs ?? PLAN_TAKT_MS;
+  const ruheMs = opt.takt?.ruheMs ?? RUHE_TAKT_MS;
   const datei = (n: string): string => path.join(opt.ordner(), n);
 
   // ---- the flag ------------------------------------------------------------------------------------------------------------------------------
@@ -312,14 +304,13 @@ export function vorbereitungBereich(ctx: Pick<BereichKontext, 'log'>, opt: Vorbe
   };
 
   // ---- units, state file, queue --------------------------------------------------------------------------------------------------------------
-  let zwischen: { bis: number; w: { nachtAktiv: boolean; jetztAktiv: boolean; geplant: boolean; naechster: string | null } } | null = null;
+  let zwischen: { bis: number; w: { dienstAktiv: boolean; jetztAktiv: boolean; geplant: boolean } } | null = null;
   const einheitenStand = async (): Promise<NonNullable<typeof zwischen>['w']> => {
     const t = Date.now();
     if (zwischen && t < zwischen.bis) return zwischen.w;
-    const [nachtAktiv, jetztAktiv, geplant, naechster] = await Promise.all([opt.einheiten.aktiv(nacht), opt.einheiten.aktiv(jetztEinheit),
-      opt.einheiten.timerAktiv(),
-      opt.einheiten.naechster()]);
-    const w = { nachtAktiv, jetztAktiv, geplant, naechster };
+    const [dienstAktiv, jetztAktiv, geplant] = await Promise.all([opt.einheiten.aktiv(dienst), opt.einheiten.aktiv(jetztEinheit),
+      opt.einheiten.timerAktiv()]);
+    const w = { dienstAktiv, jetztAktiv, geplant };
     if ((opt.cacheMs ?? 0) > 0) zwischen = { bis: t + (opt.cacheMs ?? 0), w };
     return w;
   };
@@ -380,14 +371,14 @@ export function vorbereitungBereich(ctx: Pick<BereichKontext, 'log'>, opt: Vorbe
     json(a, code, { ...fehlerKoerper(g, extra.text ?? grundText(g)), ...(extra.detail ? { detail: extra.detail } : {}) });
   };
   const body = async (q: http.IncomingMessage, a: http.ServerResponse): Promise<Record<string, unknown> | null> => {
-    try { return await koerper(q); } catch { fehler(a, 400, 'json'); return null; }
+    try { return await leseKoerper(q); } catch { fehler(a, 400, 'json'); return null; }   // 1 MiB: AUFTRAG_MAX ids do not fit the small reader
   };
   let kette: Promise<unknown> = Promise.resolve();   // start, stop and pause run one after the other: two clicks cannot start two units
   const seriell = <T>(f: () => Promise<T>): Promise<T> => { const n = kette.then(f, f); kette = n.catch(() => undefined); return n; };
   const pauseDa = (): boolean => fs.existsSync(datei('pause'));
   const stoppeAlle = async (): Promise<number> => {
     let n = 0;
-    for (const e of [nacht, jetztEinheit]) if (await opt.einheiten.aktiv(e)) { await opt.einheiten.stopp(e); n++; }
+    for (const e of [dienst, jetztEinheit]) if (await opt.einheiten.aktiv(e)) { await opt.einheiten.stopp(e); n++; }
     vergiss();
     return n;
   };
@@ -402,13 +393,13 @@ export function vorbereitungBereich(ctx: Pick<BereichKontext, 'log'>, opt: Vorbe
       const lauf = liesStand();
       const e = await einheitenStand();
       const pid = typeof lauf?.pid === 'number' ? lauf.pid : null;
-      const einheitAktiv = e.nachtAktiv || e.jetztAktiv;
+      const einheitAktiv = e.dienstAktiv || e.jetztAktiv;
       const dateiSagtLaeuft = lauf?.laeuft === true;
       const prozessDa = dateiSagtLaeuft && pid !== null && pidLebt(pid);
       json(a, 200, {
         ok: true, laeuft: einheitAktiv || prozessDa, ...(dateiSagtLaeuft && !einheitAktiv && !prozessDa ? { verwaist: true } : {}),
-        einheit: e.jetztAktiv ? jetztEinheit : e.nachtAktiv ? nacht : null, lauf, auftrag: zaehle(), pause: pauseDa(),
-        ruhe: klingt === null ? null : { klingt, seit, ...(grund ? { grund } : {}) }, timer: { geplant: e.geplant, naechster: e.naechster },
+        einheit: e.jetztAktiv ? jetztEinheit : e.dienstAktiv ? dienst : null, lauf, auftrag: zaehle(), pause: pauseDa(),
+        ruhe: klingt === null ? null : { klingt, seit, ...(grund ? { grund } : {}) }, timer: { geplant: e.geplant },
         ...(gefragt.length > 0 ? { bereit: bereitVon(gefragt) } : {}),
       });
     } catch (x) { fehler(a, 500, 'vorbereitung_fehler', { detail: (x as Error).message }); }
@@ -423,15 +414,13 @@ export function vorbereitungBereich(ctx: Pick<BereichKontext, 'log'>, opt: Vorbe
     }
     await seriell(async () => {
       try {
-        if (b.jetzt === false) {
-          const p = await opt.einheiten.planen();
-          if (p.zustand === 'fehler') return fehler(a, 500, 'vorbereitung_fehler', { detail: String(p.grund ?? '') });
-          return json(a, 200, { ok: true, gestartet: false, geplant: p.zustand });
-        }
-        const e = { nacht: await opt.einheiten.aktiv(nacht), jetzt: await opt.einheiten.aktiv(jetztEinheit) };
+        if (b.jetzt === false) return json(a, 200, { ok: true, gestartet: false, geplant: await opt.einheiten.timerAktiv() });
+        const fehlt = await opt.missing?.();
+        if (fehlt) return fehler(a, 409, WORKSHOP_MISSING, { text: fehlt });
+        const e = { dienst: await opt.einheiten.aktiv(dienst), jetzt: await opt.einheiten.aktiv(jetztEinheit) };
         const musik = musikJetzt();
         const luft = pauseDa() ? { pause_grund: 'pause' } : musik ? { pause_grund: 'musik', hinweis: grundText('vorbereitung_musik') } : {};
-        if (e.nacht || e.jetzt) {
+        if (e.dienst || e.jetzt) {
           return json(a, 200, { ok: true, gestartet: false, beigetreten: true, laeuft: true, ...luft, hinweis: grundText('vorbereitung_laeuft') });
         }
         if (pauseDa()) return json(a, 200, { ok: true, gestartet: false, laeuft: false, ...luft });
@@ -565,23 +554,9 @@ export function vorbereitungBereich(ctx: Pick<BereichKontext, 'log'>, opt: Vorbe
   };
 
   // ---- timers --------------------------------------------------------------------------------------------------------------------------------
-  const pruefePlan = async (): Promise<PlanAntwort> => {
-    if (!planenAn) return { zustand: 'aus' };
-    try {
-      if (await opt.einheiten.timerAktiv()) return { zustand: 'vorhanden' };
-      const p = await opt.einheiten.planen();
-      if (p.zustand === 'fehler') ctx.log({ typ: 'vorbereitung_planen_fehler', grund: String(p.grund ?? '') });
-      vergiss();
-      return p;
-    } catch (x) {
-      ctx.log({ typ: 'vorbereitung_planen_fehler', grund: (x as Error).message });
-      return { zustand: 'fehler', grund: (x as Error).message };
-    }
-  };
-  let ruheTimer: NodeJS.Timeout | null = null, planTimer: NodeJS.Timeout | null = null;
+  let ruheTimer: NodeJS.Timeout | null = null;
   const stoppe = (): void => {
     if (ruheTimer) { clearInterval(ruheTimer); ruheTimer = null; }
-    if (planTimer) { clearInterval(planTimer); planTimer = null; }
   };
   const lebt = (): boolean => { if (opt.lebt && !opt.lebt()) { stoppe(); return false; } return true; };
   const start = async (): Promise<void> => {
@@ -589,10 +564,6 @@ export function vorbereitungBereich(ctx: Pick<BereichKontext, 'log'>, opt: Vorbe
     ruheTimer = setInterval(() => { if (lebt()) void tick(); }, ruheMs);
     ruheTimer.unref();
     await tick();
-    if (!planenAn) return;
-    planTimer = setInterval(() => { if (lebt()) void pruefePlan(); }, planMs);
-    planTimer.unref();
-    await pruefePlan();
   };
 
   const routen = (): Route[] => [
@@ -605,5 +576,5 @@ export function vorbereitungBereich(ctx: Pick<BereichKontext, 'log'>, opt: Vorbe
     { methode: 'POST', pfad: '/vorbereitung/auftrag', schutz: 'fremdePost', handler: auftragRoute },
     { methode: 'POST', pfad: '/vorbereitung/ausblenden', schutz: 'fremdePost', handler: ausblendenRoute },
   ];
-  return { name: 'vorbereitung', routen, start, stoppe, tick, pruefePlan };
+  return { name: 'vorbereitung', routen, start, stoppe, tick };
 }

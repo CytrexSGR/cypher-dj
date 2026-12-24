@@ -2,7 +2,7 @@
 // Eine Sicht liefert Reglerwerte und Deck-Laufzustand; die Frist-Vorhersage benutzt dieselben Funktionen mit einer
 // Sicht auf den geplanten Zustand.
 
-import { SPIELKANAELE, playerVonContainer } from './contract.mjs';
+import { SPIELKANAELE, playerVonContainer, placeOfStrip } from './contract.mjs';
 import { wertBei } from './controls.mjs';
 
 const LAEUFT = new Set([2, 3, 4, 5]);
@@ -42,19 +42,20 @@ export function effektiv(v, k) {
 
 export function hoerbar(K, v, k) {
   if (!(effektiv(v, k) > K.cfg.hoerbar_db)) return false;
-  const c = playerVonContainer(k);
+  const c = placeOfStrip(k);
   if (!c) return true;
   const art = v.art(c);                       // container core: 0 empty (never hörbar), 2 module (hörbar), 1 player (while it runs)
   if (art === 0) return false;
-  return art === 2 ? true : v.deckLaeuft(c);
+  return art === 2 ? true : v.deckLaeuft(playerVonContainer(k));
 }
 
 export function tiefOffen(K, v, k) {
   if (!hoerbar(K, v, k)) return false;
   if (v.wert(`${k}/kill/tief`) !== 0) return false;
   if (!(v.wert(`${k}/eq/tief`) > K.cfg.tief_offen_db)) return false;
-  const c = playerVonContainer(k);
-  if (c && v.art(c) === 1 && v.mitStems(c) && !(v.wert(`deck/${c}/stem/bass`) > K.cfg.tief_offen_db)) return false;
+  const c = placeOfStrip(k);
+  const n = playerVonContainer(k);
+  if (c && v.art(c) === 1 && v.mitStems(n) && !(v.wert(`deck/${n}/stem/bass`) > K.cfg.tief_offen_db)) return false;
   return true;
 }
 

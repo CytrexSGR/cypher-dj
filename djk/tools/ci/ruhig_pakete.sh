@@ -10,7 +10,7 @@
 # (<ziel> itself holds the pool's results: alles.sh --ohne-ruhig) with alles_report.py into <ziel>/SUMMARY.md. Exit: the report's (0 green, 1 red,
 # 3 skipped for load); 1 as well when a container ended with a code the report does not explain.
 # The package count drops to 2 with RUHIG_PAKETE=2 when the quiet tests turn out flaky in parallel.
-#   RUHIG_PAKETE (4; the CI workflow sets 6: 6 x RUHIG_CPUS 4 + 8 for the core package = 32 of the runner's 32 cores), RUHIG_CPUS (4: page packages), RUHIG_CPUS_KERN (8: the core package, its ctest runs 8 at a time), RUHIG_MEMORY (8g per container),
+#   RUHIG_PAKETE (4; the CI workflow sets 6: 6 x RUHIG_CPUS 4 + 8 for the core package = 32 of the runner's 32 cores), RUHIG_CPUS (4: page packages), RUHIG_CPUS_KERN (8: the core package; its ctest runs CORE_RUHIG_J, default 2, at a time: alles.sh core-ruhig), RUHIG_MEMORY (8g per container),
 #   RUHIG_CONTAINER (the command that runs a command in a container, default im_container.sh next to this script; a stub in the tests).
 set -u
 HIER=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

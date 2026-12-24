@@ -10,16 +10,29 @@
 .rack-kitmenue { min-width: 84px; max-width: 140px; }
 .rack-kopf .rack-seiten { flex-wrap: wrap; }
 .rack-undo { margin-left: auto; }
+/* the pads-here mark never makes the head wrap (a second line would push the pads and the knobs down): it takes what is left, and the title makes room for it */
+.rack-kopf .rack-hier { flex: 1 1 0; min-width: 0; max-width: 140px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; }
+.rack-kopf .rack-hier:not(.an) { text-transform: none; letter-spacing: 0; font-size: 10px; }
+.rack-kopf:has(.rack-hier:not([hidden])) > .rack-titel { display: none; }
 
 .rack-mitte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
-.rack-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; min-width: 0; }
+.rack-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; min-width: 0; align-content: start; }
 .rack-grid > .pad { width: 100%; }
 .rack-detail { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.rack-padname { font-size: 12px; font-weight: 700; min-height: 1.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rack-padkopf { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }   /* the name, then HOLD of this pad */
+.rack-padname { flex: 1 1 0; min-width: 0; font-size: 12px; font-weight: 700; min-height: 1.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rack-welle { display: block; width: 100%; height: 56px; border-radius: 3px; background: color-mix(in srgb, var(--farbe) 6%, transparent); }
+/* resample onto the selected pad (rack_resample.js): source, bars and the key, the line under them says what it does */
+.rack-resample { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.rack-rs-los { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* a long kit name is cut inside the key, its tooltip carries it whole */
+.rack-rs-quelle { min-width: 84px; max-width: 120px; }
+.rack-rs-einheit { font-size: 11px; color: var(--dim); }
+.rack-rs-stand { flex: 1 0 100%; height: 14px; line-height: 14px; font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* always there, one line: a message moves nothing */
 @container rack (min-width: 400px) {
   .rack-mitte { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
-  .rack-welle { height: 96px; }
+  /* the column beside the pads is exactly as high as the grid: it adds nothing to the rack, the waveform takes what name and resample row leave */
+  .rack-detail { contain: size; }
+  .rack-welle { flex: 1 1 0; height: 0; min-height: 24px; }
 }
 
 .rack-knoepfe { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 14px; min-width: 0; }

@@ -13,6 +13,7 @@ import { nimmSperre, SperreBelegt } from '../lock.ts';
 import { ablageOrdner, instanz, type AblageOptionen } from '../paths.ts';
 import { GERAET_IDS } from './devices.ts';
 import { klangHash } from './hoerbank_urteile.ts';
+import { istSurgeFxp, legeZustandAb, zustandPfad, zustandSha, SURGE_GERAET } from './surge_state.ts';
 import { ladeVokabular, kanonisch, sha256, type Vokabular } from './vocabulary.ts';
 import {
   DATEI_MAX, DATEINAME, ENDUNG, ISO, SCHEMA, SLUG, PresetFehler, pruefeDatei, pruefeEingabe, pruefeGeraet, pruefeHerkunft, pruefeName, pruefeSlug, slugVon, passt,
@@ -35,6 +36,8 @@ export type Quelle = 'andreas' | 'cypher';
 
 // 1.16 T1.4 (F4/F13): Cypher may overwrite, rename or delete an existing preset only when the file is readable AND marked as hers.
 // An unreadable file (alt null after a 409 from lies) counts as unmarked, so it stays Andreas' to replace or delete.
+const istDatei = (p: string): boolean => { try { return fs.lstatSync(p).isFile(); } catch { return false; } };
+
 export const cypherDarfNicht = (quelle: Quelle, alt: Gelesen | null): boolean => quelle === 'cypher' && !(alt !== null && alt.autor === 'cypher');
 
 export class PresetSpeicher {
@@ -58,8 +61,13 @@ export class PresetSpeicher {
     return path.join(basis, h === 'werk' ? werkOrdner(g) : g, `${s}${ENDUNG}`);
   }
 
+  // A preset Cypher built here and that later ships with the studio is in both folders: the user's file (it carries his verdict) is listed, the factory
+  // copy of the same graph with the same name or the same sound is not. A list of the factory presets alone, or one asked with `alle` (the register,
+  // whose check compares every factory file), shows it.
   liste(f: Filter = {}): (Eintrag & { notiz: string })[] {
     const aus: (Eintrag & { notiz: string })[] = [];
+    const eigene = new Set<string>();
+    const kennungen = (p: Preset, klang: string): string[] => [`${p.graph}\n${p.name.toLowerCase()}`, klang];
     for (const herkunft of ['nutzer', 'werk'] as const) {
       if (f.herkunft && f.herkunft !== herkunft) continue;
       for (const geraet of GERAET_IDS) {
@@ -74,7 +82,12 @@ export class PresetSpeicher {
           const slug = m[1];
           try {
             const p = this.lies(herkunft, geraet, slug);
-            const weg = this.verborgen?.(`${herkunft}:${geraet}/${slug}`, klangHash(p)) ?? false;
+            const klang = klangHash(p);
+            if (geraet === 'baukasten' && !f.herkunft && !f.alle) {
+              if (herkunft === 'nutzer') { if (p.autor === 'cypher') kennungen(p, klang).forEach((k) => eigene.add(k)); }
+              else if (kennungen(p, klang).some((k) => eigene.has(k))) continue;
+            }
+            const weg = this.verborgen?.(`${herkunft}:${geraet}/${slug}`, klang) ?? false;
             if (weg && !f.verworfene) continue;
             aus.push({ herkunft, geraet, geraet_typ: p.geraet_typ, slug, name: p.name, ...(p.graph ? { graph: p.graph } : {}), tags: p.tags, geaendert: p.geaendert,
               beschreibung: p.beschreibung, familie: this.vok.familieVon.get(p.beschreibung.art) ?? null, notiz: p.notiz, ...(p.autor ? { autor: p.autor } : {}),
@@ -92,6 +105,13 @@ export class PresetSpeicher {
   }
 
   lies(herkunft: Herkunft, geraet: string, slug: string): Gelesen {
+    const gelesen = this.liesDatei(herkunft, geraet, slug);
+    if (gelesen.zustand && !istDatei(zustandPfad(this.wurzel(herkunft), gelesen.zustand.sha256))) throw new PresetFehler(409, 'zustand_fehlt');
+    return gelesen;
+  }
+
+  // the preset file alone, whatever became of its state
+  private liesDatei(herkunft: Herkunft, geraet: string, slug: string): Gelesen {
     const p = this.pfad(herkunft, geraet, slug);
     let st: fs.Stats;
     try { st = fs.lstatSync(p); } catch { throw new PresetFehler(404, 'unbekannt'); }
@@ -99,15 +119,46 @@ export class PresetSpeicher {
     if (st.size > DATEI_MAX) throw new PresetFehler(409, 'zu_gross');
     let j: unknown;
     try { j = JSON.parse(fs.readFileSync(p, 'utf8')); } catch { throw new PresetFehler(409, 'json_kaputt'); }
-    return { ...pruefeDatei(j, geraet, this.vok), herkunft, slug, hash: sha256(kanonisch(j)) };
+    const preset = pruefeDatei(j, geraet, this.vok);
+    return { ...preset, herkunft, slug, hash: sha256(kanonisch(j)) };
+  }
+
+  private wurzel(herkunft: Herkunft): string { return herkunft === 'werk' ? this.werk : this.nutzer; }
+
+  /** The bytes of a preset's Surge state (D30), checked against its hash: what is returned is exactly what the preset names. */
+  zustandVon(herkunft: Herkunft, preset: Pick<Preset, 'zustand'>): Buffer {
+    if (!preset.zustand) throw new PresetFehler(409, 'zustand_fehlt');
+    let daten: Buffer;
+    try { daten = fs.readFileSync(zustandPfad(this.wurzel(herkunft), preset.zustand.sha256)); } catch { throw new PresetFehler(409, 'zustand_fehlt'); }
+    if (zustandSha(daten) !== preset.zustand.sha256 || !istSurgeFxp(daten)) throw new PresetFehler(409, 'zustand_ungueltig');
+    return daten;
+  }
+
+  // A state handed in (daten) is checked and named by its hash; without one the named state must already lie in this store or with the factory presets
+  private mitZustand(e: NeuEingabe, daten: Buffer | undefined): NeuEingabe {
+    if (daten === undefined) return e;
+    if (e.geraet !== SURGE_GERAET) throw new PresetFehler(400, 'zustand_verboten');
+    if (!istSurgeFxp(daten)) throw new PresetFehler(400, 'zustand_ungueltig');
+    return { ...e, zustand: { sha256: zustandSha(daten) } };
+  }
+  // inside the lock, before the preset file: a preset never names a state that is not there
+  private sichereZustand(sha: string, daten: Buffer | undefined): void {
+    if (daten) { legeZustandAb(this.nutzer, daten); return; }
+    for (const herkunft of ['nutzer', 'werk'] as const) {
+      let vorhanden: Buffer;
+      try { vorhanden = this.zustandVon(herkunft, { zustand: { sha256: sha } }); } catch { continue; }
+      legeZustandAb(this.nutzer, vorhanden);
+      return;
+    }
+    throw new PresetFehler(400, 'zustand_fehlt');
   }
 
   // Save a new user preset. ueberschreiben: replace an existing preset of the same slug (keeps angelegt); erwartet: the geaendert
   // stamp the caller last saw, refused with 409 veraltet when the file changed since (another tab, another process).
   // quelle (1.16 F4/F13): a save by Cypher carries autor 'cypher'; a save by Andreas never does (his overwrite removes the mark).
-  speichere(e: NeuEingabe, o: { ueberschreiben?: boolean; erwartet?: string; quelle?: Quelle } = {}): { slug: string; neu: boolean; preset: Preset } {
+  speichere(e: NeuEingabe, o: { ueberschreiben?: boolean; erwartet?: string; quelle?: Quelle; daten?: Buffer } = {}): { slug: string; neu: boolean; preset: Preset } {
     const quelle = o.quelle ?? 'andreas';
-    const roh = pruefeEingabe(e, this.vok);
+    const roh = pruefeEingabe(this.mitZustand(e, o.daten), this.vok);
     const slug = slugVon(roh.name);
     const p = this.pfad('nutzer', roh.geraet, slug);
     return this.mitSperre(roh.geraet, () => {
@@ -121,6 +172,7 @@ export class PresetSpeicher {
       }
       if (o.erwartet !== undefined && (alt?.geaendert ?? null) !== o.erwartet) throw new PresetFehler(409, 'veraltet');
       const preset: Preset = { ...roh, ...(quelle === 'cypher' ? { autor: 'cypher' as const } : {}), angelegt: alt?.angelegt ?? jetzt, geaendert: jetzt };
+      if (preset.zustand) this.sichereZustand(preset.zustand.sha256, o.daten);
       if (da) this.schreibe(p, preset); else this.legeAn(p, preset);
       return { slug, neu: !da, preset };
     });
@@ -136,9 +188,17 @@ export class PresetSpeicher {
     const o = j as Record<string, unknown>;
     if (o.schema !== SCHEMA) throw schema(`schema ${JSON.stringify(o.schema ?? null).slice(0, 20)}; this page reads schema ${SCHEMA}`);
     let roh: ReturnType<typeof pruefeEingabe>, slug: string, p: string;
+    // D30: the export of a Surge preset carries its state ({sha256, daten: base64}); the bytes must be exactly the named ones
+    const z = o.zustand as { sha256?: unknown; daten?: unknown } | undefined;
+    let daten: Buffer | undefined;
+    if (o.geraet === SURGE_GERAET) {
+      if (typeof z?.daten !== 'string') throw schema('a Surge preset file carries its state (zustand.daten); this one has none');
+      daten = Buffer.from(z.daten, 'base64');
+      if (!istSurgeFxp(daten) || zustandSha(daten) !== z.sha256) throw schema('the Surge state in the file is damaged or does not match its hash');
+    }
     try {
       roh = pruefeEingabe({ name: o.name, geraet: o.geraet, geraet_typ: o.geraet_typ, graph: o.graph, werte: o.werte, stifte: o.stifte, modulation: o.modulation,
-        beschreibung: o.beschreibung, tags: o.tags, notiz: o.notiz }, this.vok);
+        zustand: daten ? { sha256: z!.sha256 } : o.zustand, beschreibung: o.beschreibung, tags: o.tags, notiz: o.notiz }, this.vok);
       // the slug never carries a separator, but a file whose name already reads like a path is refused on import (the store itself would accept it)
       if (/[/\\]|\.\./.test(roh.name)) throw new PresetFehler(400, 'name_ungueltig');
       slug = slugVon(roh.name);
@@ -155,11 +215,18 @@ export class PresetSpeicher {
       const preset: Preset = { ...roh, angelegt: stempel ? (o.angelegt as string) : jetzt, geaendert: stempel ? (o.geaendert as string) : jetzt };
       const id = `nutzer:${geraet}/${slug}`;
       if (fs.existsSync(p)) {
-        let gleich = false;
-        try { gleich = this.lies('nutzer', geraet, slug).hash === sha256(kanonisch(preset)); } catch (x) { if (!(x instanceof PresetFehler)) throw x; }
-        if (gleich) return { id, slug, schon_da: true };
+        let da: Gelesen | null = null;
+        try { da = this.liesDatei('nutzer', geraet, slug); } catch (x) { if (!(x instanceof PresetFehler)) throw x; }
+        // the preset is there and names the state the file brings, but its state file is gone or damaged: put it back
+        if (da && daten && da.zustand?.sha256 === preset.zustand?.sha256) {
+          let heil = true;
+          try { this.zustandVon('nutzer', da); } catch (x) { if (!(x instanceof PresetFehler)) throw x; heil = false; }
+          if (!heil) { legeZustandAb(this.nutzer, daten); return { id, slug, schon_da: true }; }
+        }
+        if (da?.hash === sha256(kanonisch(preset))) return { id, slug, schon_da: true };
         throw new PresetFehler(409, 'name_vergeben');
       }
+      if (preset.zustand) this.sichereZustand(preset.zustand.sha256, daten);
       this.legeAn(p, preset);   // EEXIST (a race) → name_vergeben
       return { id, slug, schon_da: false };
     });

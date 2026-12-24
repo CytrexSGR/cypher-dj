@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { leseMaschinenText, maschinenTextBefehle, schreibeMusterText } from '../project/machine_text.ts';
 import { ketteZuAbschnitten, fensterNoten } from '../project/machine_arrangement.ts';
@@ -20,8 +21,7 @@ import { schritteAusZelle, zelleAusSchritten } from '../public/maschine/rb_schri
 const ALLE = new Set(Array.from({ length: 64 }, (_, i) => i));   // every knob counts as latched
 const GOLDEN = new URL('./golden/maschine_geschwister.json', import.meta.url);
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-const live = () => { const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' },
-  { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
 /** the same data without ids (they are generated) and with sorted keys, so that the file does not depend on the order of construction */
 const rein = (x) => {
   if (Array.isArray(x)) return x.map(rein);

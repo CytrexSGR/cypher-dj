@@ -172,5 +172,33 @@ int main() {
       PRUEF_NAH(unter, vor, 0.2);   // Gegenprobe: ohne Schlüssel kein Pumpen
     }
   }
+  // (f) The key of komp/sc is the INPUT of the place sc: there for a module place and for the loop player's place too (the container input, player or
+  // module, is filled before the mixer runs). pad/1 ducks under the kick of each of them.
+  for (int sc : {5, cdj::PULT_PLACES}) {   // the first module place and the place of the loop player
+    Lauf a;
+    const std::string quelle = cdj::PULT_CONTAINER_PFAD[sc - 1];
+    a.setze((quelle + "/fader").c_str(), -200.0f);
+    a.setze("pad/1/komp/an", 1.0f);
+    a.setze("pad/1/komp/schwelle", -30.0f);
+    a.setze("pad/1/komp/ratio", 8.0f);
+    a.setze("pad/1/komp/attack", 1.0f);
+    a.setze("pad/1/komp/release", 150.0f);
+    a.setze("pad/1/komp/sc", static_cast<float>(sc));
+    std::vector<float> m;
+    long t = 0;
+    for (int k = 0; k < 400; ++k) {
+      for (int i = 0; i < N; ++i, ++t) {
+        const float kick = (t % 24000) < 2400 ? 0.9f * static_cast<float>(std::sin(2.0 * PI * 60.0 * t / 48000.0)) : 0.0f;
+        const float ton = 0.05f * static_cast<float>(std::sin(2.0 * PI * 1000.0 * t / 48000.0));
+        a.m->eingang_l(sc - 1)[i] = a.m->eingang_r(sc - 1)[i] = kick;
+        a.m->eingang_l(2)[i] = a.m->eingang_r(2)[i] = ton;
+      }
+      a.m->verarbeite(N, a.ml, a.mr, a.cl, a.cr);
+      m.insert(m.end(), a.m->master_summe_l(), a.m->master_summe_l() + N);
+    }
+    const double unter = spitze_db(m.data() + 72000 + 960, 960), vor = spitze_db(m.data() + 72000 + 24000 - 1920, 960);
+    std::printf("sc %d (%s): under the kick %.2f dBFS, before the next %.2f dBFS\n", sc, quelle.c_str(), unter, vor);
+    PRUEF(unter < vor - 6.0);
+  }
   PRUEF_ENDE();
 }

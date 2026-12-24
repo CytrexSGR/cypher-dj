@@ -6,7 +6,7 @@ come from the page; POST /mitschnitt/projekt turns them into a project; the proj
 Everything the comparison needs lands in the output folder (`probe/` by default): the recording, its journal, the export, the project and
 `meta.json`. `set_comparison.py` measures that folder. `--kurz` plays 24 bars for a smoke run.
 
-  python3 -m tour.set_project --ausgabe <folder> [--kurz] [--instanz g]
+  python3 -m tour.set_project --ausgabe <folder> [--kurz] [--instanz g]      without --instanz: the next free slot (tour/slots.py)
 """
 import argparse
 import json
@@ -133,9 +133,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--ausgabe", default="probe")
     ap.add_argument("--kurz", action="store_true")
-    ap.add_argument("--instanz", default="g")
+    ap.add_argument("--instanz")
     a = ap.parse_args(argv)
-    laeufer.ERLAUBT = "bcdefg"              # the proof runs on g (the plan's letter); the tours' own letters stay as they are
+    laeufer.ERLAUBT = "bcdefg"              # --instanz g (the plan's letter) stays allowed; the tours' own letters stay as they are
     aus = Path(a.ausgabe)
     aus.mkdir(parents=True, exist_ok=True)
     takte, skript = plan(a.kurz)

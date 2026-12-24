@@ -10,8 +10,8 @@ keine Fassung; Arbeitsordner a-<mid>.
 stdout: am Ende GENAU EINE JSON-Zeile {"status": "neu"|"vorhanden"|"analysiert"|"ohne_takt"|"fehler", "material_id": "<16 hex>"|"",
 "grund": "..."} (grund only with fehler and ohne_takt). Alles andere, auch Ausgaben von Bibliotheken und Kindprozessen, geht auf
 stderr. Endcode 0 bei neu/vorhanden/analysiert, 3 for ohne_takt (no detectable beat, e.g. ambient: the file is fine), 1 for fehler. Gründe: format, datei_fehlt, sonst '<Ausnahmetyp>: <Kurztext>'.
-Keine Sperre: zwei gleichzeitige Laeufe fuer dieselbe Datei zerstoeren sich (.arbeit/e-<mid>); die Seite startet
-je material_id hoechstens einen."""
+One lock per track (`djk/ablage/track_lock.py`): a second run for the same file waits for the first, so the page and the preparation
+runner never work on the same track at once."""
 import argparse
 import json
 import os
@@ -23,6 +23,9 @@ from .inventory import sha256_datei, standard_ablage, standard_bestand
 from .chain import einlesen
 from .map import OhneTakt
 from .run_inventory import ENDUNGEN
+from .table import ablage as _tabelle  # noqa: F401  (registers the storage table package)
+
+from ablage.track_lock import track_lock
 
 BASIS_BPM = 128.0
 RC_OHNE_TAKT = 3   # exit code of a track without a detectable beat (the runner reads the reason line, not this)
@@ -48,12 +51,14 @@ def _lauf(quelle, bestand, titel, nur_analyse=False, abschnitte=True, faeden=FAE
         import torch
         torch.set_num_threads(faeden)
         extra = {} if abschnitte else {"abschnitte": False}   # without the switch the call stays exactly as it was
-        if nur_analyse:   # Ablage statt Bestand, nichts rendern, eigener Arbeitsordner (der Nachtlauf nutzt e-<mid> derselben Ablage)
-            e = einlesen(quelle, bestand, basis_bpm=BASIS_BPM, titel=titel, melde=fortschritt.melder(), vorab=None, nur_analyse=True,
-                         auftrag_id="a-" + sha256_datei(quelle)[:16], **extra)
-        else:
-            e = einlesen(quelle, bestand, basis_bpm=BASIS_BPM, titel=titel, melde=fortschritt.melder(),
-                         vorab=standard_ablage(), nur_analyse=False, auftrag_id=None, **extra)   # liegt die Nachtanalyse vor, wird nur noch gerendert
+        mid = sha256_datei(quelle)[:16]
+        with track_lock(mid):   # page and preparation runner never compute one track at the same time: the second waits
+            if nur_analyse:   # Ablage statt Bestand, nichts rendern, eigener Arbeitsordner (der Nachtlauf nutzt e-<mid> derselben Ablage)
+                e = einlesen(quelle, bestand, basis_bpm=BASIS_BPM, titel=titel, melde=fortschritt.melder(), vorab=None, nur_analyse=True,
+                             auftrag_id="a-" + mid, **extra)
+            else:
+                e = einlesen(quelle, bestand, basis_bpm=BASIS_BPM, titel=titel, melde=fortschritt.melder(),
+                             vorab=standard_ablage(), nur_analyse=False, auftrag_id=None, **extra)   # with a stored analysis only the render is left
         return {"status": e["status"], "material_id": e["material_id"]}
     except OhneTakt as ex:       # not a failure of the file: the night runner books it as "ohne Takt" (it reads this line)
         grund = " ".join(str(ex).split())[:160]

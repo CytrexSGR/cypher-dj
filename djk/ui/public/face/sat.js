@@ -5,6 +5,7 @@
 import { SAETT_PARAMETER } from '../production/inserts.js';
 import { baueAnzeige } from './display.js';
 import { baueReglerPlatte } from './frame.js';
+import { createWave, sharedHeight } from '../scope/wave.js';
 
 export const SAETT_ACHSEN = { x: { min: -1, max: 1 }, y: { min: -1.25, max: 1.25 } };
 
@@ -54,9 +55,45 @@ const LOKAL_MS = 800;   // a value the hand just set is shown for this long, bef
 /** The clip readout text: "clip 3.2 dB", or "clip -" without a fresh reading. */
 export const klippText = (gr) => (typeof gr === 'number' && Number.isFinite(gr) ? `clip ${gr.toFixed(1)} dB` : 'clip -');
 
+const SIGNAL_MS = 1000 / 30;   // at most 30 pictures a second
+const DOT_STEP = 3;            // every third sample of the input window is a dot on the curve
+const SWEEP = 11;              // samples the wandering point moves per picture: the 512 of a window in about a second and a half
+
+/** The measured input of the stage on its drawn curve: the samples of the tap in front of it as dots, and one point that wanders through them in
+ *  their order, with its input and output read off the two axes. The input values are measured, their height is read from the curve. `ds` is the
+ *  curve's display, `curve()` the current settings. */
+function signalOnCurve(ds, curve) {
+  const dots = ds.pfad('fa-signal', []), cross = ds.pfad('fa-signal-cross', []), now = ds.pfad('fa-signal-now', []);
+  let samples = null, at = 0, last = null;
+  const where = (x) => { const c = Math.max(-1, Math.min(1, x)); return [ds.px(c).toFixed(1), ds.py(saettAusgang(c, curve())).toFixed(1)]; };
+  const spot = (x) => where(x).join();
+  const clear = () => { for (const p of [dots, cross, now]) p.setAttribute('d', ''); };
+  return {
+    take(snap) {
+      samples = snap.state === 'live' && !snap.silent && snap.scope ? snap.scope.l : null;
+      if (!samples) clear();
+    },
+    step(time) {
+      if (!samples || (last !== null && time - last < SIGNAL_MS - 1)) return false;
+      last = time;
+      let d = '';
+      for (let i = 0; i < samples.length; i += DOT_STEP) d += `M${spot(samples[i])}h0.01`;
+      dots.setAttribute('d', d);
+      at = (at + SWEEP) % samples.length;
+      let trail = `M${spot(samples[at])}`;
+      for (let i = 1; i <= SWEEP; i++) trail += `L${spot(samples[(at + i) % samples.length])}`;
+      const [x, y] = where(samples[(at + SWEEP) % samples.length]);
+      now.setAttribute('d', `${trail}M${x},${y}h0.01`);
+      cross.setAttribute('d', `M${x},${ds.innen.y1}L${x},${y}L${ds.innen.x0},${y}`);
+      return true;
+    },
+  };
+}
+
 /** The saturator face into `host`: the title and the CURVE selector, the curve display and the knobs (drive, output, mix, ceiling).
- *  quelle = {parameter, get(name), set(name, v), ende?(), gesperrt?(name), gr?(jetzt), an: {get(), set(b)}}; gr is the stage's clip amount in dB (or null).
- *  Returns {aktualisiere(), live(jetzt), zerstoere()}; live is one frame: true when the readout changed. */
+ *  quelle = {parameter, get(name), set(name, v), ende?(), gesperrt?(name), gr?(jetzt), an: {get(), set(b)}, taps?: {slot}, feed?}; gr is the stage's
+ *  clip amount in dB (or null). With `taps` the face listens in front of and behind the stage: the two waveforms, and the input running on the curve.
+ *  Returns {aktualisiere(), live(jetzt), zerstoere()}; live is one frame: true when the readout or the running point changed. */
 export function baueSaettFace(host, quelle) {
   const d = host.ownerDocument ?? globalThis.document;
   const mk = (tag, klasse) => { const e = d.createElement(tag); e.setAttribute('class', klasse); return e; };
@@ -65,7 +102,10 @@ export function baueSaettFace(host, quelle) {
   wahlEl.setAttribute('class', 'fa-saett-wahl'); wahlEl.setAttribute('aria-label', 'Curve');
   SAETT_KURVEN.forEach((n, k) => { const o = d.createElement('option'); o.value = String(k); o.textContent = n; wahlEl.append(o); });
   kopf.append(titelEl, wahlEl, klippEl);
-  wurzel.append(kopf, kurve, platteHost);
+  const oben = mk('div', 'fa-saett-oben'), waves = quelle.taps ? mk('div', 'fa-saett-waves') : null;
+  oben.append(kurve);
+  if (waves) oben.append(waves);
+  wurzel.append(kopf, oben, platteHost);
   host.append(wurzel);
   const jetzt = () => globalThis.performance?.now?.() ?? Date.now();
   const lokal = new Map();
@@ -84,6 +124,14 @@ export function baueSaettFace(host, quelle) {
   ds.text('fa-unterschrift', -0.96, 1.16, 'STATIC CURVE (steady input)', 'start');
   ds.pfad('fa-diagonale', [[-1, -1], [1, 1]]);
   const kurvePfad = ds.pfad('fa-kurve', []);
+  const signal = quelle.taps ? signalOnCurve(ds, () => einstellung()) : null;
+  const heights = sharedHeight();   // before and after at one full height: what the stage does to the level is seen
+  const scopes = waves ? [['in', 'BEFORE', 'fa-wave-in'], ['out', 'AFTER', 'fa-wave-out']].map(([at, label, cls]) => {
+    const box = mk('div', cls);
+    waves.append(box);
+    return createWave(box, { tap: `ins/saett/${quelle.taps.slot}:${at}`, label, size: 'compact', front: true, stereo: false, heights,
+      onSnap: at === 'in' ? (s) => signal.take(s) : null, ...(quelle.feed === undefined ? {} : { feed: quelle.feed }) });
+  }) : [];
   const zeichne = () => {
     const e = einstellung();
     bauePlatte();
@@ -142,7 +190,7 @@ export function baueSaettFace(host, quelle) {
   zeichne(); dimme(); zeigeKlipp(jetzt());
   return {
     aktualisiere() { bauePlatte(); platte.aktualisiere(); zeichne(); dimme(); zeigeKlipp(jetzt()); },
-    live(zeit = jetzt()) { dimme(); return zeigeKlipp(zeit); },
-    zerstoere() { platte.zerstoere(); wurzel.remove?.(); },
+    live(zeit = jetzt()) { dimme(); const read = zeigeKlipp(zeit), ran = signal?.step(zeit) ?? false; return read || ran; },
+    zerstoere() { for (const s of scopes) s.destroy(); platte.zerstoere(); wurzel.remove?.(); },
   };
 }

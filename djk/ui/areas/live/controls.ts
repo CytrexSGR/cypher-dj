@@ -19,12 +19,13 @@ import { type Spur } from '../../track.ts';
 import { seqGruppe } from '../../project/seq.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { ALLE_STROEME } from '../../../contract/streams.ts';
-import { PULT_ALIAS_STROEME, pultContainerPfad } from '../../../contract/pult.ts';
+import { PULT_ALIAS_STROEME, pultContainerPfad, pultPlaceNumbers, playerOfPlace, pultPlayerPraefix } from '../../../contract/pult.ts';
 import { findeGraph } from '../../graphs.ts';
-import { ueberProjekt, ueberProjektText, OFFENE_DECKS } from '../../server_kopf.ts';
+import { ueberProjekt, ueberProjektText } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
 import { reglerBewegtHinweise, farbeGlobalHinweis } from './path_hints.ts';
+import { lockedRaise } from '../devices/place_input.ts';
 import { filterRittHinweis, knopfVonPfad } from './filter_ritt.ts';
 import { faderStromVon, hoechsterFaderHinweise, spielendeStroeme } from './hoechster_fader.ts';
 
@@ -64,22 +65,27 @@ const GNADE_MS = 1500;
 // maxMs: longer wait without abBeat for slow loads (S12: sampler graphs)
 // ersteGenuegt (loop deck, M4 fix): the first receipt of any status ends the wait (status 1, accepted and pending, is an answer); maxMs is then only
 // the upper bound for no receipt at all
+// opt.quittungFristMs (unset in operation; test servers with no core behind them): while NO receipt at all has arrived the wait ends after that long, with or
+// without a core clock. A stand-in core answers within it; once any receipt is there the limits above apply unchanged, and a maxMs above 4 s is never cut.
 export async function warteQuittung(this: Oberflaeche, id: number, abBeat?: number, bisEnde = false, maxMs?: number, ersteGenuegt = false): Promise<{ status: number; grund: string } | null> {
   const t0 = Date.now();
   let tReif = 0;   // wall time at which the core clock first passed abBeat + 1/4 beat
   const kappe = this.kern.uhr == null ? quittungKappeMs() : 4000;   // only where no core clock ever came: a stand-in core answers on its beat, that wait stays whole
   maxMs = maxMsBegrenzt(maxMs, kappe);
+  const frist = (maxMs ?? 0) <= 4000 ? this.opt?.quittungFristMs : undefined;
   for (;;) {
     const l = this.quittungen.get(id);
     const x = l?.find((q) => (ersteGenuegt ? true : bisEnde ? Number(q.status) > 2 : Number(q.status) !== 1));
     if (x) return { status: Number(x.status), grund: String(x.grund ?? '') };
+    if (frist !== undefined && !l && Date.now() - t0 >= frist) return null;
     const beat = (this.kern.uhr as unknown as { beat: number } | null)?.beat ?? 0;
     const beatReif = abBeat !== undefined && beat >= abBeat + 0.25;
     if (beatReif && tReif === 0) tReif = Date.now();
     // The clock reaches ab + 1/4 beat in wall time only when its ticks arrive in time. Under load a core (or its stand-in) delivers a burst of ticks first and
     // answers the command after them: the clock is past the window although no end status came yet (CI 248/250: the refusal of a held fader missed by 60 ms).
-    // For the end status (bisEnde) the window therefore only counts as over GNADE_MS after the clock passed it; a healthy core has answered before.
-    const gnade = bisEnde && beatReif && Date.now() - tReif < GNADE_MS;
+    // For the end status (bisEnde), and while no receipt at all has come, the window therefore only counts as over GNADE_MS after the clock passed it;
+    // a healthy core has answered before.
+    const gnade = (bisEnde || l === undefined) && beatReif && Date.now() - tReif < GNADE_MS;
     const faellig = abBeat === undefined ? Date.now() - t0 >= (maxMs ?? 400) : beatReif && !gnade;   // S12: maxMs for slow loads (sampler graphs)
     if (faellig || Date.now() - t0 >= Math.max(kappe, maxMs ?? 0)) {
       const y = l?.at(-1);
@@ -162,6 +168,11 @@ export function rampePflicht(this: Oberflaeche, pfad: string, nach: number, takt
   // unknown level (right after a page restart): treat it as quiet, so a set above -20 dB still needs a ramp
   return typeof jetzt === 'number' ? nach - jetzt > 6 : nach > -20;
 }
+// Policy 1 of /k/teil: carried out at once when it arrives after its beat, instead of being dropped as too late. For switches, and for a press of the
+// owner on a stem key (measured: 2 of 200 presses were dropped as zu_spaet, the click was lost).
+const spaetAusfuehren = (pfad: string, takte: number, quelle: string): boolean => pfad === 'keylock' || pfad === 'clock' || /(^|\/)color\/art$/.test(pfad)
+  || (takte === 0 && /\/(komp|gate)\/an$/.test(pfad))
+  || (takte === 0 && quelle === 'andreas' && pfad.includes('/stem/'));   // only the player rows have stems
 export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, werkzeug: string | null = null): Promise<void> {
   const pfad = d.pfad, nach = d.nach, takte = d.takte ?? 0, ab = d.ab ?? 'takt', form = d.form ?? 's';
   if (typeof pfad !== 'string' || !PFAD.test(pfad)) return this.json(a, 400, { fehler: 'pfad' });
@@ -193,6 +204,10 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
   if (alias.art === 'insert') return await this.aliasInsert(alias, pfad, nach, takte, a);
   const kernPfad = alias.art === 'zeile' ? alias.pfad : pfad;
   const kernWert = nach;
+  // audio inputs (spec 2026-12-23 I12): an input the human did not release is never opened or cued by the agent; turning it down is free
+  if (this.quelle() === 'cypher' && lockedRaise(this.proj.sitzung.inputPlaces(), this.proj.sitzung.inputOf, this.stand.regler, kernPfad, kernWert) !== null) {
+    return this.json(a, 409, { fehler: 'eingang_nicht_frei', pfad, text: GRUND_TEXT.eingang_nicht_frei });
+  }
   let hoerscheinId = '';
   const platz = this.quelle() === 'cypher' ? containerVonPfad(pfad) : null;
   if (platz !== null && oeffnet(this.stand.regler, pfad, kernWert)) {
@@ -201,7 +216,7 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
     if (riegel === 'frei' && typ === 'seq') this.opt.log?.({ typ: 'seq_frei', pfad });
     if (riegel !== 'frei') {
       // Ohr T10: a track container needs a valid hearing check of the player with its number (key deck/<N>, §4.5)
-      const kanal = `deck/${platz}`;
+      const kanal = `${pultPlayerPraefix}/${playerOfPlace(platz)}`;   // the hearing key of the place's player (pult.json binding)
       const st = this.deckStand(platz);
       const inhalt = st ? `${st.f.material_id}/${Math.round(st.f.basis_bpm * 1000)}_r${st.f.fassung}` : '';
       const beat = this.kern.uhr?.beat ?? 0;
@@ -235,7 +250,7 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
   }
   // Keylock 3b (NITPICK): der Knopf mit Politik 1 (zu spät -> sofort ausgeführt, Quittung 5 statt 4 zu_spaet)
   const felder = { id, quelle: this.quelle(), plan: this.planVon(), teil: 0, pfad: kernPfad, ab_beat: abBeat,
-    dauer_beats: takte * proTakt, nach: kernWert, form: form === 's' ? 1 : 0, politik: pfad === 'keylock' || pfad === 'clock' || /(^|\/)color\/art$/.test(pfad) ? 1 : 0, gruppe: '', hoerschein: hoerscheinId };
+    dauer_beats: takte * proTakt, nach: kernWert, form: form === 's' ? 1 : 0, politik: spaetAusfuehren(pfad, takte, this.quelle()) ? 1 : 0, gruppe: '', hoerschein: hoerscheinId };
   this.kern.sende('/k/teil', felder);
   this.gesendet++;
   // W25 F1: where the path stands when the ramp starts, as far as the page server knows (the value the core last reported). Not for a ramp that waits behind
@@ -298,8 +313,8 @@ export function spurAliasFehler(this: Oberflaeche, fahrten: { ziel: string }[]):
 // (same expressions as /hoeren)
 export function seqPlaetzeOffen(this: Oberflaeche): { seq: Set<number>; geladen: Set<number> } {
   const op = this.proj.zugang.offen();
-  const seq = new Set<number>(op?.projekt.live ? OFFENE_DECKS.filter((n) => seqGruppe(op.projekt, n) !== undefined) : []);
-  const geladen = new Set<number>(OFFENE_DECKS.filter((n) => this.deckStand(n) !== null));
+  const seq = new Set<number>(op?.projekt.live ? pultPlaceNumbers.filter((n) => seqGruppe(op.projekt, n) !== undefined) : []);
+  const geladen = new Set<number>(pultPlaceNumbers.filter((n) => { const pl = playerOfPlace(n); return pl !== null && this.deckStand(pl) !== null; }));
   return { seq, geladen };
 }
 export function merkeNachgeladen(this: Oberflaeche, z: Record<string, unknown>): void {
@@ -340,5 +355,7 @@ export function seqDeckAufraeumen(this: Oberflaeche, n: number, quelle: string, 
 export function seqRampeLaeuft(this: Oberflaeche, n: number): boolean {
   if (!this.seqPlaetzeOffen().seq.has(n)) return false;
   const beat = this.kern.uhr?.beat ?? 0;
-  return [`deck/${n}/fader`, `deck/${n}/trim`].some((pfad) => (this.fahrtEnde.get(pfad) ?? []).some((e) => e.ab + e.dauer >= beat));
+  const deck = playerOfPlace(n);
+  if (deck === null) return false;
+  return [`${pultPlayerPraefix}/${deck}/fader`, `${pultPlayerPraefix}/${deck}/trim`].some((pfad) => (this.fahrtEnde.get(pfad) ?? []).some((e) => e.ab + e.dauer >= beat));
 }

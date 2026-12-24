@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { pultContainerPfad } from '../../contract/pult.ts';
+import { pultContainerPfad, pultModulePlaces } from '../../contract/pult.ts';
 import { reglerInfo } from '../../conductor/src/controls_info.ts';
 
 const ORDNER = path.join(import.meta.dirname, '..', '..', 'config', 'controller');
@@ -23,10 +23,9 @@ test('every ziel of the four maps is a known target (and the check itself reject
   assert.deepEqual(unbekannt, []);
 });
 
-test('the erz targets of the maps are only erz/1, erz/2, erz/3 with fader or pfl', () => {
-  const erz = KARTEN.flatMap((n) => ziele(n).filter((z) => z.startsWith('erz/')));
-  assert.ok(erz.length > 0);
-  for (const z of erz) assert.match(z, /^erz\/[123]\/(fader|pfl)$/, z);
+test('no map moves a stream: columns 5 to 8 of the APC20 are the places E to H (eight places, D11)', () => {
+  assert.deepEqual(KARTEN.flatMap((n) => ziele(n).filter((z) => z.startsWith('erz/'))), []);
+  for (const n of ['apc20.json', 'pult.json']) for (const p of pultModulePlaces) for (const r of ['fader', 'pfl', 'kill/tief']) assert.ok(ziele(n).includes(`place/${p}/${r}`), `${n}: place/${p}/${r}`);
 });
 
 test('no map names erz/4, erz/5..8, a strip row of deck/3 or deck/4, or a pad as a loop box', () => {
@@ -36,13 +35,12 @@ test('no map names erz/4, erz/5..8, a strip row of deck/3 or deck/4, or a pad as
   assert.deepEqual(alle.filter((z) => /^(pad\/[12]\/(loop|loops|loopbox)|loopbox)/.test(z)), []);
 });
 
-test('the maps address four containers by their contract paths', () => {
-  const benutzt = new Set(KARTEN.flatMap((n) => ziele(n)).map((z) => /^((deck|pad)\/[0-9]+)\/(fader|trim|eq|kill|filter|pfl)/.exec(z)?.[1]).filter(Boolean));
-  for (const k of benutzt) assert.ok(pultContainerPfad.includes(k), `${k} is not a container`);
-  for (const k of pultContainerPfad) assert.ok(benutzt.has(k), `${k} unused by the maps`);
+test('the maps address every place strip and the loop player (S8 dials) by its contract path', () => {
+  const benutzt = new Set(KARTEN.flatMap((n) => ziele(n)).map((z) => /^((deck|pad|place|loops)\/[0-9]+)\/(fader|trim|eq|kill|filter|pfl)/.exec(z)?.[1]).filter(Boolean));
+  assert.deepEqual([...benutzt].sort(), [...pultContainerPfad].sort());
 });
 
 test('the number of entries per map is pinned so a silent edit shows', () => {
   assert.deepEqual(Object.fromEntries(KARTEN.map((n) => [n, lade(n).length])),
-    { 'apc20.json': 39, 'pult.json': 462, 'softcontroller.json': 44, 'lernen-lpd8-remix.json': 8 });
+    { 'apc20.json': 45, 'pult.json': 503, 'softcontroller.json': 44, 'lernen-lpd8-remix.json': 8 });
 });

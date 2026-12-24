@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { registerElement as el, mitDokument } from './support/dom_mock.mjs';
+import { pultContainerPfad } from '../public/pult.js';
 import { registerZeilen, baueRegister, baueLernen, baueGeraete, namenVon, kacheln, kachelSicht, kachelZaehler, zielZeilen, modulZaehler, zielLabel, falteModule, baueKacheln, baueWaehler, baueZiele, baueWahl, geraeteZeilen } from '../public/register_view.js';
 
 const daten = {
@@ -261,6 +262,7 @@ test('zielLabel: a knob name wins, a graph knob without one is "Param n", other 
   assert.deepEqual(['deck/1/eq/tief', 'deck/1/komp/schwelle', 'deck/1/send/2', 'fx/1/rueckkopplung', 'master/pegel', 'xfader', 'erz/5/bk/12', 'spur/3/fader'].map((p) => zielLabel(p)),
     ['EQ low', 'Comp threshold', 'Send 2', 'Feedback', 'Level', 'Crossfader', 'Param 12', 'Fader']);
   assert.equal(zielLabel('erz/5/bk/12', 'Cutoff'), 'Cutoff');
+  for (const k of pultContainerPfad) assert.equal(zielLabel(`${k}/komp/schwelle`), 'Comp threshold', `${k}: the strip path is not part of the label`);
 });
 test('geraeteZeilen: a place with a layout shows how many of its controls are free, the DAW port is noted', () => {
   const register = { katalog: [{ id: 'lc3', name: 'Novation Launch Control 3', weg: 'lernen', midi: 'LC3', da: true, rueckweg: '', rueckweg_port: 'DAW', hinweis: '', regler: LC3 },

@@ -14,22 +14,22 @@ const loopJs = lies('loopdeck', 'view.js');
 /** all `@media (max-width: 1500px) { ... }` blocks of a stylesheet, joined (each block ends at the first line that is just `}`) */
 const schmal = (css) => { const t = [...css.matchAll(/@media \(max-width: 1500px\) \{\n([\s\S]*?)\n\}/g)].map((m) => m[1]); assert.ok(t.length, 'narrow block'); return t.join('\n'); };
 
-test('M1: loop deck rows scroll with a VISIBLE scrollbar and a cut hint; below 1500 px the rows keep their base size (22 px) and scroll with the cut hint', () => {
+test('M1: loop player rows scroll with a VISIBLE scrollbar and a cut hint; below 1500 px the rows keep their base size (14 px) and scroll with the cut hint', () => {
   // the track columns keep the visible scrollbar; only the scene column hides its own (review item 1, see the scene key test)
   assert.doesNotMatch(loopCss, /\.zellen[^{]*\{[^}]*scrollbar-width: none/);
   assert.match(loopCss, /\.ld-spur \.zellen::-webkit-scrollbar, \.ld-szenenzeilen::-webkit-scrollbar \{ width: 4px; \}/);
   assert.match(loopCss, /\.ld-rumpf\.ld-schnitt \.zellen, \.ld-rumpf\.ld-schnitt \.ld-szenenzeilen \{ mask-image: linear-gradient/);
   // review decision: no row compaction below 1500 px (a mis-click in a live set is worse than scrolling)
   assert.doesNotMatch(schmal(loopCss), /grid-template-rows|minmax\(14px/);
-  assert.match(loopCss, /\.ld-spur \.zellen, \.ld-szenenzeilen \{ display: grid; grid-template-rows: repeat\(8, minmax\(22px, 1fr\)\);/);
+  assert.match(loopCss, /\.ld-spur \.zellen, \.ld-szenenzeilen \{ display: grid; grid-template-rows: repeat\(var\(--zellen\), minmax\(14px, 1fr\)\);/);
   assert.match(loopJs, /classList\.toggle\('ld-schnitt'/);
-  assert.match(loopJs, /new ResizeObserver\(markiereSchnitt\)/);
+  assert.match(loopJs, /new ResizeObserver\(\(\) => \{ markiereSchnitt\(\); zeigeSpielende\(\); \}\)/);   // the playing rows stay in view as the player shrinks
 });
 
-test('M2: below 1500 px the loop cell leaves room for the name (2 px gaps, go key stays 22 px, 2 px track padding)', () => {
+test('M2: below 1500 px the loop cell leaves room for the name (2 px gaps, narrower keys, 2 px track padding)', () => {
   const c = schmal(loopCss);
   assert.match(c, /\.ld-spur \.zelle \{ gap: 2px; padding-right: 2px; \}/);
-  assert.doesNotMatch(c, /\.go \{ flex-basis/);   // the go key keeps its 22 px
+  assert.match(c, /\.ld-spur \.zelle \.go \{ flex-basis: 16px; \}/);   // eight tracks: the go key gives 6 px to the name
   assert.match(c, /\.ld-spur \{ padding-left: 2px; padding-right: 2px; \}/);
 });
 

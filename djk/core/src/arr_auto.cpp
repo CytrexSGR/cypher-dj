@@ -24,7 +24,7 @@ namespace cdj {
 
 namespace {
 constexpr int64_t KEIN = INT64_MIN;
-constexpr float AUTO_HALT_PAN = 0.002f;   // the same for pan, in pan units (d gain / d pan <= pi/4, so at most 0.0016 in the gain)
+constexpr float AUTO_HALT_PAN = 0.002f;   // the same for pan, in pan units (balance law: d gain / d pan <= 1, so at most 0.002 in the gain)
 inline float lin_db_(float g) { return 20.0f * std::log10(std::max(g, 1e-10f)); }                // clamps at -200 dB
 // The target constants are the field numbers of the mixer (Wert fields 0..3); feld_lane and the buffers rely on it.
 static_assert(ARR_AUTO_FADER == 0 && ARR_AUTO_PAN == 1 && ARR_AUTO_MUTE == 2 && ARR_AUTO_SOLO == 3, "lane target = mixer field");

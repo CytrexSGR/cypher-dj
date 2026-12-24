@@ -45,6 +45,14 @@
 //! as a whole, see `prozess`). The loop design runs only when pitch, decay or damping change; while only the pitch
 //! moves (vibrato, glide, within 2 %) the loss pole is kept and only delay, allpass and gain follow (`nachfuehren`),
 //! every 8th sample while it moves; when it holds, the next design is exact again.
+//!
+//! **Work per block.** A design can take 40 bisection steps, and a host knob glides for about 0.2 s, moving decay or
+//! damping in every sample. Two rules bound that: a voice that never had a trigger or an input is exactly 0 and does no
+//! work at all; decay and damping that keep moving are designed again only every `KNOB_STEP` samples. A single change
+//! (and a second one right behind it, `KNOB_BURST`) is designed at once, a trigger always.
+//! The second rule is audible to a measurement: with still knobs the output is bit-identical to a design per change, but
+//! while a knob glides or jumps it is not (2026-12-22: the difference is 33 to 73 dB below the signal and stays in the
+//! string until the note has died away). Nobody has listened to it.
 
 /// Lowest pitch; lower `hz` is clamped (the delay line is sized for it at translation).
 pub const MIN_HZ: f64 = 20.0;
@@ -135,6 +143,12 @@ impl Schleife {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Loop designs run by this thread, the unit the work-per-block tests count.
+    static DESIGNS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// Values of one design that do not depend on the loss pole.
 struct Vorbereitung {
     f0: f64,
@@ -150,7 +164,9 @@ struct Vorbereitung {
 
 impl Vorbereitung {
     fn neu(f0: f64, sr: f64, t60: f64, daempfung: f64) -> Vorbereitung {
-        let f0 = if f0.is_finite() { f0.clamp(MIN_HZ, MAX_HZ_ANTEIL * sr) } else { MIN_HZ };
+        #[cfg(test)]
+        DESIGNS.with(|c| c.set(c.get() + 1));
+        let f0= if f0.is_finite() { f0.clamp(MIN_HZ, MAX_HZ_ANTEIL * sr) } else { MIN_HZ };
         let t60 = if t60.is_finite() { t60.clamp(AUSKLANG_MIN as f64, AUSKLANG_MAX as f64) } else { 2.0 };
         let daempfung = if daempfung.is_finite() { daempfung.clamp(0.0, 1.0) } else { 0.5 };
         let w = std::f64::consts::TAU * f0 / sr;
@@ -253,6 +269,10 @@ const RAND: f64 = 1.01;
 pub const NACHFUEHREN: f64 = 0.02;
 /// While the pitch moves, `Stimme` follows it every this many samples (0.17 ms at 48 kHz).
 pub const NACHFUEHR_TAKT: u32 = 8;
+/// While decay or damping keep moving, `Stimme` designs again only every this many samples (0.67 ms at 48 kHz).
+pub const KNOB_STEP: u32 = 32;
+/// Changes of decay or damping that are designed at once after a quiet stretch (a step and its return, as a gate gives).
+pub const KNOB_BURST: u32 = 2;
 
 /// The design for a new pitch with the loss pole `a` of an earlier design (same decay and damping): only `N`, `eta`
 /// and `b0` change. `None` when `a` does not meet the limits at this pitch; then a full `entwurf` is needed. This is the
@@ -355,6 +375,10 @@ pub struct Stimme {
     f0_entwurf: f32,
     /// samples to wait before the pitch is followed again
     warte: u32,
+    /// samples saved up for designs after a change of decay or damping (each costs `KNOB_STEP`)
+    credit: u32,
+    /// no trigger and no input since the last reset: every state of the loop is 0
+    silent: bool,
     /// loss filter output, allpass input and output of the last sample; DC blocker input and output (excitation)
     lz: f64,
     dx: f64,
@@ -393,6 +417,8 @@ impl Stimme {
             alt: (f32::NAN, f32::NAN, f32::NAN),
             f0_entwurf: f32::NAN,
             warte: 0,
+            credit: 0,
+            silent: true,
             lz: 0.0,
             dx: 0.0,
             dy: 0.0,
@@ -421,6 +447,8 @@ impl Stimme {
         self.alt = (f32::NAN, f32::NAN, f32::NAN);
         self.f0_entwurf = f32::NAN;
         self.warte = 0;
+        self.credit = KNOB_BURST * KNOB_STEP;
+        self.silent = true;
         self.lz = 0.0;
         self.dx = 0.0;
         self.dy = 0.0;
@@ -516,17 +544,29 @@ impl Stimme {
     /// One sample.
     #[inline]
     pub fn prozess(&mut self, e: &Einstellung, sr: f32, x: Eingabe) -> f32 {
-        let f0 = endlich(x.hz, 0.0).clamp(MIN_HZ as f32, MAX_HZ_ANTEIL as f32 * sr);
+        // a string nothing ever excited gives exactly 0 whatever its loop is: no design until something arrives
+        if self.silent {
+            if x.trig <= 0.5 && endlich(x.x, 0.0).abs() < NULL {
+                return 0.0;
+            }
+            self.silent = false;
+        }
+        self.credit = (self.credit + 1).min(KNOB_BURST * KNOB_STEP);
+        let f0= endlich(x.hz, 0.0).clamp(MIN_HZ as f32, MAX_HZ_ANTEIL as f32 * sr);
         let t60 = endlich(x.ausklang, 2.0).clamp(AUSKLANG_MIN, AUSKLANG_MAX);
         let daempfung = endlich(x.daempfung, 0.5).clamp(0.0, 1.0);
         if (f0, t60, daempfung) != self.alt {
             // only the pitch moved, and not far from the last full design: keep its loss pole (vibrato, glide), and follow
             // the pitch every NACHFUEHR_TAKT samples while it moves; once it holds, the next design is exact again
-            let nur_tonhoehe = t60 == self.alt.1 && daempfung == self.alt.2 && ((f0 / self.f0_entwurf) as f64 - 1.0).abs() < NACHFUEHREN;
+            let knob = t60 != self.alt.1 || daempfung != self.alt.2;
+            let nur_tonhoehe = !knob && ((f0 / self.f0_entwurf) as f64 - 1.0).abs() < NACHFUEHREN;
             if nur_tonhoehe && self.warte > 0 {
                 self.warte -= 1;
-            } else {
-                let s = if nur_tonhoehe { nachfuehren(f0 as f64, sr as f64, t60 as f64, daempfung as f64, self.s.a) } else { None };
+            } else if !knob || x.trig > 0.5 || self.credit >= KNOB_STEP {
+                if knob {
+                    self.credit = self.credit.saturating_sub(KNOB_STEP);
+                }
+                let s= if nur_tonhoehe { nachfuehren(f0 as f64, sr as f64, t60 as f64, daempfung as f64, self.s.a) } else { None };
                 self.s = s.unwrap_or_else(|| {
                     self.f0_entwurf = f0;
                     entwurf(f0 as f64, sr as f64, t60 as f64, daempfung as f64)
@@ -670,6 +710,99 @@ mod tests {
 
     fn eingabe(hz: f32, trig: f32) -> Eingabe {
         Eingabe { x: 0.0, hz, trig, vel: 1.0, ausklang: 0.1, daempfung: 0.5, hell: 0.5, lage: 0.13, koerper_mix: 1.0 }
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // Work per block: a loop design is the expensive step (up to 40 bisection steps), so these tests count designs, not time.
+
+    const SR: f32 = 48_000.0;
+
+    /// Loop designs run while `f` runs (this thread only).
+    fn designs(f: impl FnOnce()) -> u32 {
+        let before = DESIGNS.with(|c| c.get());
+        f();
+        DESIGNS.with(|c| c.get()) - before
+    }
+
+    /// Sample `i` of decay and damping knobs that move in every sample (what a gliding host knob does).
+    fn gliding(hz: f32, i: usize) -> Eingabe {
+        let t = i as f32 / 16_384.0;
+        Eingabe { ausklang: 2.0 + 4.0 * t, daempfung: 0.5 + 0.4 * t, ..eingabe(hz, 0.0) }
+    }
+
+    fn held(hz: f32, ausklang: f32, trig: f32) -> Eingabe { Eingabe { ausklang, ..eingabe(hz, trig) } }
+
+    fn exact(hz: f32, ausklang: f32, daempfung: f32) -> Schleife { entwurf(hz.max(MIN_HZ as f32) as f64, SR as f64, ausklang as f64, daempfung as f64) }
+
+    #[test]
+    fn a_voice_that_was_never_excited_designs_nothing_while_the_knobs_glide() {
+        let e = Einstellung::neu(1, 1, 0, SR);
+        let mut v = Stimme::neu(0, &e, SR);
+        let mut peak = 0.0f32;
+        let n = designs(|| (0..4096).for_each(|i| peak = peak.max(v.prozess(&e, SR, gliding(0.0, i)).abs())));
+        assert_eq!((n, peak), (0, 0.0), "designs and peak of a voice that never had an input");
+    }
+
+    #[test]
+    fn a_gliding_knob_is_designed_at_control_rate() {
+        let e = Einstellung::neu(1, 1, 0, SR);
+        let mut v = Stimme::neu(0, &e, SR);
+        v.prozess(&e, SR, Eingabe { trig: 1.0, ..gliding(110.0, 0) });
+        let samples = 4096;
+        let n = designs(|| (1..=samples).for_each(|i| { v.prozess(&e, SR, gliding(110.0, i)); }));
+        assert!(n <= samples as u32 / 32 + 2, "{n} designs in {samples} samples of a gliding knob");
+    }
+
+    #[test]
+    fn a_single_knob_step_and_its_return_are_designed_at_once() {
+        // a gate that drops for one sample moves a decay that follows it: both steps count, not 32 samples later
+        let e = Einstellung::neu(1, 1, 0, SR);
+        let mut v = Stimme::neu(0, &e, SR);
+        v.prozess(&e, SR, held(110.0, 2.0, 1.0));
+        (0..1000).for_each(|_| { v.prozess(&e, SR, held(110.0, 2.0, 0.0)); });
+        v.prozess(&e, SR, held(110.0, 0.3, 0.0));
+        assert_eq!(v.schleife(), exact(110.0, 0.3, 0.5));
+        v.prozess(&e, SR, held(110.0, 2.0, 0.0));
+        assert_eq!(v.schleife(), exact(110.0, 2.0, 0.5));
+    }
+
+    #[test]
+    fn the_design_is_exact_once_a_glide_stops_and_a_trigger_never_waits() {
+        let e = Einstellung::neu(1, 1, 0, SR);
+        let mut v = Stimme::neu(0, &e, SR);
+        v.prozess(&e, SR, Eingabe { trig: 1.0, ..gliding(110.0, 0) });
+        (1..=1000).for_each(|i| { v.prozess(&e, SR, gliding(110.0, i)); });
+        let struck = Eingabe { trig: 1.0, ..gliding(220.0, 1001) };
+        v.prozess(&e, SR, struck);
+        assert_eq!(v.schleife(), exact(220.0, struck.ausklang, struck.daempfung), "trigger during a glide");
+        (1002..=2000).for_each(|i| { v.prozess(&e, SR, gliding(220.0, i)); });
+        let end = gliding(220.0, 2000);
+        (0..32).for_each(|_| { v.prozess(&e, SR, end); });
+        assert_eq!(v.schleife(), exact(220.0, end.ausklang, end.daempfung), "32 samples after the glide");
+    }
+
+    #[test]
+    fn a_voice_that_waited_in_silence_sounds_like_a_new_one() {
+        for (koerper, hz) in [(0, 0.0), (1, 0.0), (3, 55.0)] {
+            let e = Einstellung::neu(0, koerper, 7, SR);
+            let (mut waited, mut new) = (Stimme::neu(0, &e, SR), Stimme::neu(0, &e, SR));
+            (0..3000).for_each(|i| { waited.prozess(&e, SR, gliding(hz, i)); });
+            let sound = |v: &mut Stimme| -> Vec<u32> {
+                (0..2000).map(|i| v.prozess(&e, SR, held(110.0, 1.5, if i == 0 { 1.0 } else { 0.0 })).to_bits()).collect()
+            };
+            let (a, b) = (sound(&mut waited), sound(&mut new));
+            assert!(a.iter().any(|x| f32::from_bits(*x).abs() > 1e-3), "positive control: the strike sounds");
+            assert!(a == b, "body {koerper}, hz {hz}: differs from sample {:?}", a.iter().zip(&b).position(|(x, y)| x != y));
+        }
+    }
+
+    #[test]
+    fn a_voice_excited_from_outside_only_is_not_silent() {
+        let e = Einstellung::neu(3, 0, 0, SR);
+        let mut v = Stimme::neu(0, &e, SR);
+        let mut peak = 0.0f32;
+        (0..4800).for_each(|i| peak = peak.max(v.prozess(&e, SR, Eingabe { x: if i % 37 == 0 { 0.5 } else { 0.0 }, ..eingabe(0.0, 0.0) }).abs()));
+        assert!(peak > 0.1, "peak {peak}");
     }
 
     #[test]

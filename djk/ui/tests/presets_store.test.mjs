@@ -491,3 +491,21 @@ test('description family: a baukasten preset may describe an effect graph (effec
   assert.throws(() => s.speichere({ name: 'Wrong', geraet: 'komp', werte: KOMP, beschreibung: BESCHR.instrument }), fehlerIst(400, 'beschreibung_ungueltig'));
   assert.throws(() => s.speichere({ name: 'Wrong Too', geraet: 'rb338', werte: { cutoff: 200 }, beschreibung: delay }), fehlerIst(400, 'beschreibung_ungueltig'));
 });
+
+test('a preset Cypher built here that also ships as a factory preset is listed once, as the user\'s file; the factory list and the full list keep it', (t) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'presets-z-'));
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const text = { art: 'bass', unterart: 'acid', charakter: ['warm'], genre: ['techno'], einsatz: ['drop'], energie: 3, text: 'A test sound of the list rule.' };
+  const s = new PresetSpeicher({ nutzer: path.join(d, 'nutzer'), werk: path.join(d, 'werk') });
+  const lege = (name, wert, quelle, graph = 'amiga') => s.speichere({ name, geraet: 'baukasten', graph, werte: { knob1: wert }, beschreibung: text }, { quelle });
+  const werk = (name, wert, graph = 'amiga') => { const q = new PresetSpeicher({ nutzer: path.join(d, 'bau'), werk: path.join(d, 'leer') });
+    const r = q.speichere({ name, geraet: 'baukasten', graph, werte: { knob1: wert }, beschreibung: text }, { ueberschreiben: true });
+    fs.mkdirSync(path.join(d, 'werk', 'modular'), { recursive: true }); fs.renameSync(q.pfad('nutzer', 'baukasten', r.slug), path.join(d, 'werk', 'modular', `${r.slug}.preset.json`)); };
+  lege('Same Name', 0.4998, 'cypher'); werk('Same Name', 0.5);              // the shipped file has a cleaned value
+  lege('Old Name', 0.2, 'cypher'); werk('New Name', 0.2);                   // the shipped file has a better name
+  lege('Mine', 0.7, 'andreas'); werk('Mine', 0.7);                          // a preset of the human never hides a factory preset
+  lege('Other Graph', 0.9, 'cypher'); werk('Other Graph', 0.9, 'labor');
+  const namen = (f) => s.liste(f).map((e) => `${e.herkunft}:${e.name}`).sort();
+  assert.deepEqual(namen(), ['nutzer:Mine', 'nutzer:Old Name', 'nutzer:Other Graph', 'nutzer:Same Name', 'werk:Mine', 'werk:Other Graph']);
+  assert.equal(namen({ herkunft: 'werk' }).length, 4); assert.equal(namen({ alle: true }).length, 8);
+});

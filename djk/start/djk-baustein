@@ -6,7 +6,8 @@
 #          bk_stroeme   the one generator process of the Baukasten streams 5, 6, 7, 9, 10 (djk-stroeme)
 #          instrumente  the bass and melody instrument hosts (djk-instrumente); needs strudel running
 #          arr1, arr2   the production hosts of the arrangement (djk-instrumente --arr1, --arr2)
-#          pult         the controller bridge, unit cypherdj-pult.service (the studio only, no test instance)
+#          pult         the controller bridge, unit cypherdj-pult.service (the studio only, no test instance): the installed unit when there is
+#                       one, else a transient unit, as djk-start makes it (controller.sh)
 #   --instanz  instance (default CYPHERDJ_INSTANZ, empty = the studio)
 #   --trocken  print the commands instead of running them (test seam); starts and stops nothing
 # The settings of the studio's start are read from its start.env (kit names, kit folder, kern configuration) and its umgebung file, so a block
@@ -21,6 +22,7 @@ HIER=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 DJK=${DJK:-$(cd "$HIER/.." && pwd)}
 . "$HIER/orte.sh"
 . "$HIER/generator.sh"
+. "$HIER/controller.sh"
 while [ $# -gt 0 ]; do
   case "$1" in
     --instanz)
@@ -50,8 +52,13 @@ fuehre() { if [ "$TROCKEN" = 1 ]; then echo "$*"; else "$@"; fi; }
 
 # --- pult: one unit ---
 if [ "$ID" = pult ]; then
-  if [ "$AKTION" = an ]; then fuehre systemctl --user start cypherdj-pult.service || fehler "pult did not start"
-  else fuehre systemctl --user stop cypherdj-pult.service || fehler "pult did not stop"; fi
+  if [ "$AKTION" = an ]; then
+    . "$HIER/placement.sh"; placement_args "" || exit 2
+    DRY=(); [ "$TROCKEN" = 1 ] && DRY=(--dry-run)
+    controller_start "${DRY[@]}" || fehler "pult did not start (journalctl --user -u cypherdj-pult)"
+  else
+    fuehre systemctl --user stop "$CONTROLLER_UNIT" || fehler "pult did not stop"
+  fi
   echo "  pult $AKTION"; exit 0
 fi
 
@@ -107,7 +114,8 @@ case "$ID" in
     KIT3=$(kit_wahl "$KITS" "$KIT3_G" "$KIT3") || exit 5
     # the generators of a studio whose instrument hosts run play into them (djk-start --instrumente does the same)
     aktiv "cypherdj-wirt-bass$SFX" && INSTR=1
-    SLICE=(); [ -z "$I" ] && SLICE=(--slice=cypherdj.slice)
+    . "$HIER/placement.sh"   # SLICE: where the transient units of this script run (production slice or off the studio CPUs)
+    placement_args "$I" || exit 2
     STRUDEL_ORDNER=$(orte_strudel) || exit 2
     NODE=$(orte_node)
     PAKETE_ENV=(--setenv=STRUDEL_PAKETE="${STRUDEL_PAKETE:-$STRUDEL_ORDNER/packages}")

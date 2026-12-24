@@ -2,7 +2,9 @@
 // „leiser machen“ im Sinn der Autonomie-Positivliste (§10 Stufe 1: Fader oder Send nach unten, Kill an).
 // Die Pfadmenge gleicht tests/controls_info.test.ts mit dem Muster regler_pfad aus djk/contract/schemas/defs.schema.json ab.
 
-import { PULT_ALIAS_STROEME, pultBkN, pultBusPfad, pultContainerPfad } from '../../contract/pult.ts';
+import {
+  PULT_ALIAS_STROEME, listPattern, pultBkN, pultBusPfad, pultContainerPfad, pultPlayerNumbers, pultPlayerPraefix, pultSendNumbers,
+} from '../../contract/pult.ts';
 import { reglerZeilen } from '../../contract/controls_lines.ts';
 import { INSERT_REGLER_ZEILEN } from './insert_controls.ts';
 
@@ -20,7 +22,7 @@ export interface ReglerInfo {
 }
 
 /** The player decks: stem rows exist for deck/1..4 (players), the strip rows only for the containers deck/1, deck/2, pad/1, pad/2. */
-export const DECKS = ['deck/1', 'deck/2', 'deck/3', 'deck/4'] as const;
+export const DECKS: readonly string[] = pultPlayerNumbers.map((n) => pultPlayerPraefix + '/' + n);
 export const BUSSE: readonly string[] = pultBusPfad;
 /** The four containers (strips A..D) in the order of the contract. */
 export const CONTAINER: readonly string[] = pultContainerPfad;
@@ -41,8 +43,9 @@ export const REGLER: ReadonlyMap<string, ReglerInfo> = tabelle;
 
 export function reglerInfo(pfad: string): ReglerInfo | null { return REGLER.get(pfad) ?? null; }
 export function kanalVon(pfad: string): string | null { return REGLER.get(pfad)?.kanal ?? null; }
+const DECK_KANAL = new RegExp('^' + pultPlayerPraefix + '/(' + listPattern(pultPlayerNumbers) + ')$');
 export function deckNrVon(kanal: string | null): number | null {
-  const m = kanal ? /^deck\/([1-4])$/.exec(kanal) : null;
+  const m = kanal ? DECK_KANAL.exec(kanal) : null;
   return m ? Number(m[1]) : null;
 }
 
@@ -56,9 +59,11 @@ export function imBereich(info: ReglerInfo, nach: number, dauer: number): boolea
 
 // §10 Stufe 1: „Fader oder Send nach unten, Kill an“. von = Wert des Reglers unmittelbar vor dem Teil. „Nach unten“ heißt
 // streng leiser: gleich laut ist kein Leisermachen (Scheibe 21, Positivliste P22; vorher ging gleich laut direkt).
+/** fader or send of a strip: the rows whose move down makes things quieter (§10 stage 1) */
+export const LEISER_PFAD = new RegExp('/(fader|send/' + listPattern(pultSendNumbers) + ')$');
 export function machtLeiser(pfad: string, von: number, nach: number): boolean {
   if (/\/kill\/(tief|mitte|hoch)$/.test(pfad)) return nach === 1;
-  if (/\/(fader|send\/[1-4])$/.test(pfad) && kanalVon(pfad) !== null) return nach < von;
+  if (LEISER_PFAD.test(pfad) && kanalVon(pfad) !== null) return nach < von;
   return false;
 }
 

@@ -6,30 +6,36 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PLATZ_TYPEN, zugKopf } from '../public/slots.js';
+import { zugKopf, typenVon } from '../public/slots.js';
+import { pultPlaceNumbers } from '../public/pult.js';
+import { installiere } from './helpers/pages_mock.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const lies = (n) => fs.readFileSync(path.join(PUBLIC, n), 'utf8');
 const app = liesApp(), html = lies('index.html'), css = lies('style.css');
 const funktion = (name) => { const a = app.indexOf(`function ${name}(`); assert.ok(a >= 0, name); return app.slice(a, app.indexOf('\n}\n', a) + 3); };
 
-test('four place heads with a type switch each: seven buttons in the order of PLATZ_TYPEN, no Loops2 node', () => {
-  for (const n of [1, 2, 3, 4]) assert.match(html, new RegExp(`class="platzkopf" data-platz-kopf="${n}"`), `head ${n}`);
-  for (const typ of PLATZ_TYPEN) assert.equal((html.match(new RegExp(`data-platz-typ="${typ}"`, 'g')) ?? []).length, 4, typ);
-  assert.equal((html.match(/data-platz-typ="/g) ?? []).length, 28);
-  const kopf = html.slice(html.indexOf('data-platz-kopf="1"'), html.indexOf('data-platz-kopf="2"'));
-  assert.deepEqual([...kopf.matchAll(/data-platz-typ="(\w+)"/g)].map((m) => m[1]), [...PLATZ_TYPEN]);
-  assert.equal((html.match(/data-platz-typ="(remix|loops2)"/g) ?? []).length, 0, 'Remix is an effect with its own window, a second loop deck is a second loops entry');
+test('one head per place with its type switch: the buttons in the order of PLATZ_TYPEN, no node of a loop deck place', () => {
+  // U2: the heads are built from the pult table (page_build.js), none are in index.html
+  assert.doesNotMatch(html, /data-platz-kopf|data-platz-typ/);
+  installiere({ html });
+  for (const n of pultPlaceNumbers) {
+    const kopf = document.querySelector(`.platzkopf[data-platz-kopf="${n}"]`);
+    assert.ok(kopf, `head ${n}`);
+    assert.deepEqual([...kopf.querySelectorAll('[data-platz-typ]')].map((b) => b.attrs['data-platz-typ']), typenVon(n), `the keys of head ${n}`);
+  }
+  assert.equal(document.querySelectorAll('[data-platz-typ]').length, pultPlaceNumbers.reduce((s, n) => s + typenVon(n).length, 0));
+  assert.equal(document.querySelectorAll('[data-platz-typ="remix"], [data-platz-typ="loops2"]').length, 0, 'Remix is an effect with its own window, a second loop deck is a second loops entry');
   assert.match(html, /data-remix-oeffnen/);
   assert.match(html, /<section id="platz-remix"[^>]*>[\s\S]*?class="remix-ziele"[\s\S]*?class="remix-feld"/);
-  assert.match(html, /<section id="platz-loops"[^>]*>\s*<div class="loopdeck" data-deck="1"><\/div>/);
-  assert.match(html, /<section id="platz-loops2"[^>]*>\s*<div class="loopdeck" data-deck="2"><\/div>/);
+  assert.doesNotMatch(html, /id="platz-loops2?"/, 'the two loop deck places are gone');
+  assert.equal(document.querySelectorAll('#loop-player .loopdeck[data-player="1"]').length, 1, 'the one loop player sits in the player band');
 });
 
 test('the CSS gives the four cells by data-platz, beats the id rules, and leaves the Studio view alone', () => {
-  for (const n of [1, 2, 3, 4]) assert.match(css, new RegExp(`body:not\\(\\.studio\\) #pult > \\[data-platz="${n}"\\] \\{ grid-area: p${n}; \\}`));
-  assert.match(css, /body:not\(\.studio\) #pult \{[^}]*"h1 mo h2" "p1 mo p2" "h3 mu h4" "p3 mu p4"/);
-  assert.match(css, /body:not\(\.studio\) \.platz-aus \{ display: none !important; \}/);
+  // U2: the places sit in the side columns of the page model (platz_mini.js ordneSpalten), no cell per data-platz in the CSS any more
+  assert.doesNotMatch(css, /\[data-platz="\d"\] \{ grid-area/);
+  assert.match(css, /body:not\(\.studio\) \.platz-aus, \.bank-aus \{ display: none !important; \}/);
   assert.doesNotMatch(css, /body\.studio \.platzkopf/);
   assert.doesNotMatch(css, /body\.live-offen #pult/);
   assert.doesNotMatch(css, /body\.studio #pult/, 'no view hides the desk any more (the SESSION view with the id studio is gone)');
@@ -43,9 +49,9 @@ test('applying lage.plaetze only changes attributes of the existing nodes (no re
 });
 
 test('a Track place N plays deck N: the node of place N is the section of deck N and nothing offers a deck choice', () => {
-  assert.match(app, /track: \(n\) => \$\(`\.deck\[data-deck="\$\{n\}"\]`\),/);
+  assert.match(app, /track: \(n\) => \$\(`\.deck\[data-deck="\$\{playerVon\(n\)\}"\]`\),/);
   assert.doesNotMatch(html, /data-platz-deck|deckwahl/);
-  assert.match(funktion('kopfText'), /zustand\.decks\[platz\]/);
+  assert.match(funktion('kopfText'), /zustand\.decks\[n\]/);
 });
 
 test('a switch asks the silence rule first, a refusal keeps the head and saves nothing', () => {

@@ -28,6 +28,7 @@ void Erzeuger::bk_takt(CypherBk* bk, const Karte& k, int64_t s) noexcept {
 
 void Erzeuger::bk_zur_freigabe(CypherBk* bk) {
   if (!bk) return;
+  if (werk_) werk_->forget(bk);
   if (n_bk_frei_ < ERZ_BK_FREI) bk_frei_[n_bk_frei_++] = bk;
   else ++bk_stand_.voll;  // darf nicht vorkommen (je Block geleert); lieber verlieren als im Callback freigeben
 }
@@ -39,6 +40,8 @@ void Erzeuger::bk_regler_melden(CypherBk* bk, int strom) {
   if (!bk_wert_ || !bk || strom < 0 || strom >= ERZ_STROEME) return;
   int zeile = strom;   // container core K2: the row of a stream is its own index (strom/<n>/bk/<k> -> row n - 1)
   Strom& s = st_[strom];
+  bool moved = false;
+  float told[cypherdj::stellwerk::BK_REGLER_N];
   for (int nr = 1; nr <= cypherdj::stellwerk::BK_REGLER_N; ++nr) {
     float w = bk_wert_[zeile][nr - 1];
     const uint64_t bit = uint64_t{1} << (nr - 1);
@@ -46,8 +49,13 @@ void Erzeuger::bk_regler_melden(CypherBk* bk, int strom) {
       if (w == s.halt_sw[nr - 1]) w = s.halt_wert[nr - 1];
       else s.halt_maske &= ~bit;
     }
+    moved |= w != s.told[nr - 1];
+    told[nr - 1] = w;
     cypher_bk_regler(bk, static_cast<uint32_t>(nr), w);
   }
+  // A graph parked as dearer than a block may be cheap again with other knob values: it does not wait for the next retry.
+  // Until the werk has taken note, the change stays open.
+  if (moved && (!werk_ || werk_->retry(strom))) std::memcpy(s.told, told, sizeof told);
 }
 
 // Instrument controls of one pattern event that plays a note, at the event's sample, before its note. Hold rule (D1): the pattern owns
@@ -150,7 +158,24 @@ void Erzeuger::bk_addiere(const float* q_l, const float* q_r, int strom, int n, 
   }
 }
 
-void Erzeuger::noten_aus(Strom& s, int64_t bis, MidiAus* midi, int64_t n0, int64_t zyklus_n0, OffsWahl wahl) {
+// bk_addiere for a block of the werk (bk_declick.h): untouched unless a block of this slot was missing.
+void Erzeuger::bk_play(int slot, const float* q_l, const float* q_r, int n, float* const* ein_l, float* const* ein_r,
+                       int ausblende_ab, int ausblende_n) {
+  BkFade& f = bk_fade_[slot];
+  f.fade_in(q_l, q_r, n, bk_l_, bk_r_);
+  bk_addiere(q_l, q_r, slot % ERZ_STROEME, n, ein_l, ein_r, ausblende_ab, ausblende_n);
+  float g = 1.0f;   // of a ring-out, at the last sample
+  if (ausblende_n > 0) g = std::max(0.0f, 1.0f - static_cast<float>(ausblende_ab + n) / ausblende_n);
+  f.played(g * BkFade::clean(q_l[n - 1]), g * BkFade::clean(q_r[n - 1]), n);
+}
+
+// The fade-outs that run, into their streams.
+void Erzeuger::bk_tails(int n, float* const* ein_l, float* const* ein_r) {
+  for (int slot = 0; slot < ERZ_STROEME + ERZ_STROEME; ++slot)
+    bk_fade_[slot].render_tail(ein_l[slot % ERZ_STROEME], ein_r[slot % ERZ_STROEME], n);
+}
+
+void Erzeuger::noten_aus(Strom& s,int64_t bis, MidiAus* midi, int64_t n0, int64_t zyklus_n0, OffsWahl wahl) {
   int w = 0;
   for (int i = 0; i < s.n_offen; ++i) {
     const Strom::Offen& o = s.offen[i];
@@ -356,6 +381,10 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
                      int64_t zyklus_n0, ErzAusloeser* ausl, ErzSend* snd) {
   if (ausl) ausl->n = 0;
   snd_ = snd;   // W2-G
+  const int64_t behind = zyklus_n0 + cycle_frames_ - (n0 + n);
+  const bool part = cycle_frames_ <= MIX_BLOCK && n < cycle_frames_ && behind >= 0 && behind <= cycle_frames_ - n;
+  rest_ = part ? static_cast<int>(behind) : 0;
+  ahead_ = !part ? n : rest_ == 0 ? cycle_frames_ : 0;
   for (Ausklang& a : ak_) {  // F16/F11: zuerst die Ausklänge; ein in diesem Block belegter beginnt im nächsten
     if (a.pos >= a.n) continue;
     float* l = ein_l[a.strom];
@@ -399,6 +428,8 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
     }
     for (Stimme& v : sti_) spiele(v, 0, n, ein_l, ein_r);  // was schon klingt: der ganze Block
   }
+  int graphen[ERZ_STROEME];   // graph streams of the werk
+  int n_graphen = 0;
   for (int si = 0; si < ERZ_STROEME; ++si) {
     Strom& s = st_[si];
     if (s.taste_zu) tasten_midi_zu(s, midi, n0, zyklus_n0);   // Task N2: keys held on a MIDI place the stream has left (also while it is a graph stream now)
@@ -408,7 +439,7 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
     cc_block(s, k, n0, n, midi, zyklus_n0);   // Rollslip Task 9: CCs due in this block, before the notes of the same sample
     if (werk_ && s.bk) {  // Baukasten S3b: Graph-Strom mit Werk, die Ereignisse entnimmt bk_noten fensterweise (Review F2 N6)
       if (midi) noten_aus(s, n0 + n, midi, n0, zyklus_n0, OffsWahl::OHNE_GRAPH);  // offene MIDI-Noten eines früheren MIDI-Stroms
-      bk_vorlauf(s, si, k, n0, n, ein_l, ein_r);
+      graphen[n_graphen++] = si;   // after the loop, in one ordered pass (bk_vorlauf_alle)
       continue;
     }
     const int64_t vor = vorhalt(s);  // Glanz 2.7 (F19): Wirt-Rundweg vorhalten, plus the declared latency of the host (task 11)
@@ -457,6 +488,8 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
         // reached the stream only now, or the note is in the first quantum of the window) it goes out now, as early as possible: at max(smp - n, n0),
         // never before the cycle start, so with less than a quantum of lead it is still ahead of the note but not a full quantum.
         if (!e.ctl_vorab) ctl_midi(e, m, std::max(smp - n, n0) - zyklus_n0, ch);
+        // every Off of this stream that is due at or before this On goes out first (the output sorts stably by offset): a mono patch needs the gap of back-to-back notes
+        noten_aus(s, std::max(smp, n0) + 1, midi, n0, zyklus_n0, OffsWahl::OHNE_GRAPH);
         bool abgeloest = false;
         for (int i = 0; i < s.n_offen; ++i)  // dieselbe Note klingt noch: erst aus, sonst beendet ihr Off die neue
           if (s.offen[i].note == note && s.offen[i].port == s.midi_port && s.offen[i].kanal == ch) {
@@ -515,6 +548,8 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
       bk_addiere(bk_l_, bk_r_, si, n, ein_l, ein_r, 0, 0);
     }
   }
+  if (n_graphen > 0) bk_vorlauf_alle(graphen, n_graphen, k, n0, n, ein_l, ein_r);
+  if (werk_) bk_tails(n, ein_l, ein_r);
   {  // Rack W2-C: a pad hit that was due and found no kit stream (the stream changed its place after the hit was queued) is dropped
     int w = 0;
     for (int i = 0; i < n_pad_; ++i)
@@ -570,53 +605,122 @@ void Erzeuger::bk_noten(Strom& s, const Karte& k, int64_t von, int64_t bis) {
 void Erzeuger::bk_ausklang_werk(int a, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r) {
   BkAus& x = bk_aus_[a];
   const int p = ERZ_STROEME + a;
-  const Abholung h = werk_->abholen(p, n0, n);
-  if (h == Abholung::VERSPAETET) { ++bk_stand_.verspaetet; return; }  // Stille, der Faden besitzt den Graphen noch
-  if (h != Abholung::GUELTIG) { bk_takt(x.bk, k, n0); werk_->anlauf(p, x.bk, n); }   // verworfen oder leer: selbst rechnen (wave 26 C1: with the tempo of this block)
-  bk_addiere(werk_->l(p), werk_->r(p), x.strom, n, ein_l, ein_r, x.pos, ERZ_AUSKLANG);
+  const bool darf = !x.late && werk_->waits_for_callback(p, n0, n, rest_) && werk_->reserve(p, x.bk);
+  const Abholung h = werk_->abholen(p, n0, n, rest_);
+  const auto end = [&] {   // the ring-out is over; a block of which more parts were to come frees its slot
+    werk_->release(p);
+    bk_zur_freigabe(x.bk);
+    x = BkAus{};
+  };
+  if (h == Abholung::VERSPAETET) {
+    ++bk_stand_.verspaetet;
+    bk_fade_[p].missing();
+    if (werk_->cancel(p)) end();   // no thread has started it: the ring-out ends here
+    else x.late = true;   // Stille, der Faden besitzt den Graphen noch
+    return;
+  }
+  if (x.late) { end(); return; }   // it was silent already: released without another block
+  if (h != Abholung::GUELTIG) {   // verworfen oder leer: selbst rechnen, if the callback has the time, else the ring-out ends here
+    if (!darf) { bk_fade_[p].missing(); end(); return; }
+    bk_takt(x.bk, k, n0);   // wave 26 C1: with the tempo of this block
+    werk_->anlauf(p, x.bk, n);
+  }
+  bk_play(p, werk_->l(p), werk_->r(p), n, ein_l, ein_r, x.pos, ERZ_AUSKLANG);
   x.pos += n;
-  if (x.pos >= ERZ_AUSKLANG) { bk_zur_freigabe(x.bk); x = BkAus{}; return; }
+  if (x.pos >= ERZ_AUSKLANG) { end(); return; }
+  if (ahead_ == 0) return;
   bk_takt(x.bk, k, n0 + n);   // wave 26 C1: the thread computes the next block, the handle is still ours until auftrag
-  werk_->auftrag(p, x.bk, n0 + n, n);
+  werk_->auftrag(p, x.bk, n0 + n, ahead_);
+}
+
+// All graph streams of the werk, the one that has been silent most lately first. A stream without a finished block (first
+// block of a new graph, or a thread was late) asks for the callback's time in that order. Those the callback computes come
+// last, so no thread waits for the callback for the jobs of the others; the jobs of the others wake the threads together, so
+// they choose among all of them. No allocation.
+void Erzeuger::bk_vorlauf_alle(int* stroeme, int anzahl, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r) {
+  for (int i = 1; i < anzahl; ++i) {   // stable insertion sort, the most owed first
+    const int si = stroeme[i];
+    int j = i;
+    for (; j > 0 && werk_->owed(stroeme[j - 1]) < werk_->owed(si); --j) stroeme[j] = stroeme[j - 1];
+    stroeme[j] = si;
+  }
+  bool darf[ERZ_STROEME];
+  for (int i = 0; i < anzahl; ++i)
+    darf[i] = werk_->waits_for_callback(stroeme[i], n0, n, rest_) && werk_->reserve(stroeme[i], st_[stroeme[i]].bk);
+  werk_->hold_jobs();
+  for (const bool rechnet : {false, true}) {
+    if (rechnet) werk_->post_jobs();
+    for (int i = 0; i < anzahl; ++i)
+      if (darf[i] == rechnet) bk_vorlauf(st_[stroeme[i]], stroeme[i], k, n0, n, ein_l, ein_r, rechnet);
+  }
 }
 
 // Baukasten S3b: Graph-Strom mit Werk, Platz a (D1, D4, D5). Abholen, was ein Faden für diesen Block gerechnet hat (sonst
-// selbst rechnen), dann ggf. wechseln, dann Noten für den nächsten Block und Auftrag.
-void Erzeuger::bk_vorlauf(Strom& s, int a, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r) {
-  const Abholung h = werk_->abholen(a, n0, n);
-  if (h == Abholung::VERSPAETET) {  // D4: Stille, Platz bleibt beim Faden, Noten bleiben liegen, kein Auftrag
+// selbst rechnen, if darf), dann ggf. wechseln, dann Noten für den nächsten Block und Auftrag.
+void Erzeuger::bk_vorlauf(Strom& s, int a, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r, bool darf) {
+  Abholung h = werk_->abholen(a, n0, n, rest_);
+  // A graph that is leaving need not be computed any more: a job no thread has started is taken back, the swap does not wait.
+  if (h == Abholung::VERSPAETET && s.bk_neu_gesetzt && ahead_ > 0 && werk_->cancel(a)) h = Abholung::VERWORFEN;
+  if (h == Abholung::VERSPAETET) {  // D4: Stille, Noten bleiben liegen
     ++bk_stand_.verspaetet;
+    ++bk_silent_[a];
+    bk_fade_[a].missing();
+    // A job no thread has started was for a block that is over now: hand it out again for the next one, so that what a
+    // thread computes is heard. Its notes are in the handle already, those of this window stay queued. A job a thread has
+    // started stays with the thread; so does a waiting one while parts of the cycle follow, which may still compute it.
+    if (ahead_ > 0 && werk_->cancel(a)) {
+      bk_regler_melden(s.bk, a);
+      bk_takt(s.bk, k, n0 + n);
+      werk_->auftrag(a, s.bk, n0 + n, ahead_);
+    }
     return;
   }
   // S5r K12: ab hier ist der Platz a frei (VERSPAETET kehrte oben zurück), vor anlauf, bk_noten und auftrag
   bk_regler_melden(s.bk, a);
   // D6: wechseln, wenn ein neuer wartet und der Ausklang-Platz frei ist (der aktive ist es nach dem Abholen)
-  const bool wechsle = s.bk_neu_gesetzt && !bk_aus_[a].bk && werk_->frei(ERZ_STROEME + a);
-  if (h != Abholung::GUELTIG) {  // D5 Anlauf: dieses Fenster selbst; wartet ein Wechsel, bekommt der alte keine Noten (m11)
+  const bool wechsle = s.bk_neu_gesetzt && ahead_ > 0 && !bk_aus_[a].bk && werk_->frei(ERZ_STROEME + a);   // in the last part of a cycle
+  bool da = h == Abholung::GUELTIG;
+  if (!da && darf) {  // D5 Anlauf: dieses Fenster selbst; wartet ein Wechsel, bekommt der alte keine Noten (m11)
     if (!s.bk_neu_gesetzt) bk_noten(s, k, n0, n0 + n);
     bk_takt(s.bk, k, n0);   // wave 26 C1: the block the callback computes itself
     werk_->anlauf(a, s.bk, n);
+    da = true;
   }
-  const int rampe = n;
-  bk_addiere(werk_->l(a), werk_->r(a), a, n, ein_l, ein_r, 0, wechsle ? ERZ_AUSKLANG : 0);
+  // No time for it: silent, the notes of this window go to the start of the next job. An empty slot is a graph that has just
+  // been loaded and is not counted.
+  if (!da && h != Abholung::LEER) ++bk_silent_[a];
+  if (!da && (h != Abholung::LEER || bk_fade_[a].sounding())) bk_fade_[a].missing();
+  const int rampe = da ? n : ERZ_AUSKLANG;   // a graph that is silent already needs no ramp
+  if (da) bk_play(a, werk_->l(a), werk_->r(a), n, ein_l, ein_r, 0, wechsle ? ERZ_AUSKLANG : 0);
   if (wechsle) {  // der alte klingt im Ausklang-Platz weiter, seine offenen Noten verfallen (wie S3a)
     int w = 0;
     for (int i = 0; i < s.n_offen; ++i) if (s.offen[i].port != 0) s.offen[w++] = s.offen[i];
     s.n_offen = w;
-    if (rampe >= ERZ_AUSKLANG) bk_zur_freigabe(s.bk);
+    if (rampe >= ERZ_AUSKLANG) {
+      bk_zur_freigabe(s.bk);
+      BkFade& f = bk_fade_[a];   // the old graph is done (a fade-out that runs goes on); the new one starts as itself
+      f.last_l = f.last_r = 0.0f;
+      f.in = ERZ_DECLICK;
+      f.muted = false;
+    }
     else {
+      bk_fade_[ERZ_STROEME + a] = bk_fade_[a];   // the declick state leaves with the graph
+      bk_fade_[a] = BkFade{};
       bk_aus_[a] = BkAus{s.bk, a, rampe};
-      bk_takt(s.bk, k, n0 + n);   // wave 26 C1
-      werk_->auftrag(ERZ_STROEME + a, s.bk, n0 + n, n);
+      if (ahead_ > 0) {
+        bk_takt(s.bk, k, n0 + n);   // wave 26 C1
+        werk_->auftrag(ERZ_STROEME + a, s.bk, n0 + n, ahead_);
+      }
     }
     bk_wechsel(s, s.bk_neu);
     if (!s.bk) return;  // Graph ab: der Strom spielt ab dem nächsten Block Kit oder MIDI
     bk_regler_melden(s.bk, a);  // S5r D5: der neue Graph bekommt die Werte, bevor er Noten und Auftrag bekommt
   }
   if (s.bk_neu_gesetzt) return;  // ein Wechsel wartet (Ausklang-Platz besetzt): keine Noten an den alten (m11)
-  bk_noten(s, k, n0 + n, n0 + 2 * n);
+  if (ahead_ == 0) return;   // the rest of this cycle comes first
+  bk_noten(s, k, n0 + n, n0 + n + ahead_);
   bk_takt(s.bk, k, n0 + n);   // wave 26 C1: the beat of the first sample of the lead block
-  werk_->auftrag(a, s.bk, n0 + n, n);
+  werk_->auftrag(a, s.bk, n0 + n, ahead_);
 }
 
 // Task N2: the keys held on the old graph instance of s go with it (the instance rings out and is released, as the pattern notes of it do).

@@ -13,6 +13,7 @@ import { PFAD } from '../../hand_operation.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { istBkStrom, kanalVonStrom, stromVonKanal } from '../../../contract/streams.ts';
 import { baueGraphPlaetze, parsePlatzId, type GraphPlatz } from '../../graph_slots.ts';
+import { KIT_STREAMS } from '../../public/pult_derived.js';
 import { kanalBelegung, stromEffekt } from '../../graph_belegt.ts';   // Wave 4: graph slots as data
 import { startwerteVon } from '../../graph_startwerte.ts';
 import { findeGraph, reglerVonGraph, GRAPH_NAME, GRAPH_KANAELE, INSTRUMENT_KANAELE, EFFEKT_KANAELE } from '../../graphs.ts';
@@ -98,7 +99,7 @@ export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>,
   const instrument = neuG ? neuG.art === 'instrument' : jetzt !== '' ? istInstrument(jetzt)
     : stromKanal !== null ? INSTRUMENT_KANAELE.includes(kanal) : !EFFEKT_KANAELE.includes(kanal);
   const erz = instrument && INSTRUMENT_KANAELE.includes(kanal);
-  if (instrument && kanal === 'erz/1') return { code: 400, j: { fehler: 'kein_midi_strom', text: 'stream 1 runs a drum kit: its notes are kit indices, an instrument graph would get them as MIDI notes' } };
+  if (instrument && KIT_STREAMS.some((n) => kanal === `erz/${n}`)) return { code: 400, j: { fehler: 'kein_midi_strom', text: `stream ${KIT_STREAMS[0]} runs a drum kit: its notes are kit indices, an instrument graph would get them as MIDI notes` } };
   if (instrument && /^pad\//.test(kanal)) return { code: 400, j: { fehler: 'ausserhalb_bereich', text: `${kanal} is a container strip: instrument graphs run on the stream channels erz/<n>` } };
   if (neuG && !(instrument ? INSTRUMENT_KANAELE : EFFEKT_KANAELE).includes(kanal)) return { code: 400, j: { fehler: 'falsche_art', art: neuG.art } };
   // one graph per channel: an effect does not go onto a channel whose stream plays an instrument graph, nor the other way round (on erz/<n> the effect side is the bk insert)

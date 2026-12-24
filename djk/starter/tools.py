@@ -1,7 +1,8 @@
-"""Tool lookup for the starter: the Rust examples of baukasten_dsp, built once per process."""
+"""Tool lookup for the starter: node, and the Rust examples of baukasten_dsp, built once per process."""
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -17,6 +18,12 @@ class WerkzeugFehlt(Exception):
         super().__init__(hinweis)
         self.werkzeug = werkzeug
         self.hinweis = hinweis
+
+
+def node() -> str:
+    """The node binary, the order of orte_node (djk/start/orte.sh): CYPHERDJ_NODE, the one the package brings (it is on no PATH), the system's."""
+    own = DJK.parent / "node" / "bin" / "node"
+    return os.environ.get("CYPHERDJ_NODE") or (str(own) if os.access(own, os.X_OK) else shutil.which("node") or "/usr/bin/node")
 
 
 _GEBAUT: set[str] = set()  # crates whose examples were built in this process

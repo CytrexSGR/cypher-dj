@@ -21,8 +21,9 @@ int main() {
   Lauf l;
   cdj::SpektrumSender snd(*l.m);
   // sine frequencies per channel, each in a different band of the upper half (bands 11 .. 28: 315 Hz .. 16 kHz; low bands of a partly filled window are not
-  // a clean test of the peak); selector 9 (master) is the sum of all of them and is not checked for a peak
-  auto band_von = [](int sel) { return sel >= 1 && sel <= 8 ? sel + 10 : -1; };   // band index of channel sel-1
+  // a clean test of the peak); the selector behind the last bus strip (master) is the sum of all of them and is not checked for a peak
+  constexpr int STREIFEN = cdj::PULT_PLACES + cdj::PULT_BUSSE;   // selectors 1..STREIFEN name the strips
+  auto band_von = [](int sel) { return sel >= 1 && sel <= STREIFEN ? sel + 10 : -1; };   // band index of channel sel-1
   double f[cdj::MIX_KANAELE];
   for (int k = 0; k < cdj::MIX_KANAELE; ++k) f[k] = 1000.0 * std::pow(2.0, (band_von(k + 1) - 16) / 3.0);
   std::atomic<bool> fertig{false};
@@ -37,7 +38,7 @@ int main() {
       for (int k = 0; k < cdj::MIX_KANAELE; ++k)
         l.sinus(k, f[k], 0.3, 0.3, n);
       if (--bis_wechsel == 0) {
-        const int sel = static_cast<int>(rnd() % 10);
+        const int sel = static_cast<int>(rnd() % (STREIFEN + 2));
         l.setze("spektrum/kanal", static_cast<float>(sel));
         bis_wechsel = 1 + static_cast<int>(rnd() % 4);
         wechsel.fetch_add(1, std::memory_order_relaxed);
@@ -50,7 +51,7 @@ int main() {
   });
 
   long gueltig = 0, falsch = 0, ticks = 0, leer = 0;
-  long falsch_je[10] = {};
+  long falsch_je[STREIFEN + 2] = {};
   int64_t jetzt = 0;
   uint32_t zuletzt = 0, gesehen = 0;
   std::thread netz([&] {
@@ -75,7 +76,7 @@ int main() {
           if (*s == ',') ++s;
         }
         int sel = -1;
-        for (int q = 1; q <= 8; ++q)
+        for (int q = 1; q <= STREIFEN; ++q)
           if (r.kanal == cdj::Mixer::kanal_name(q - 1)) sel = q;
         if (n != 29) { ++falsch; continue; }
         if (sel < 0) {   // the master: all channels at once, only the shape of the string is checked
@@ -92,10 +93,10 @@ int main() {
   netz.join();
   std::printf("stress: %ld switches, %ld ticks (%ld without a frame), %ld valid frames, %ld wrong frames, generation %u, changes seen by the net thread %u\n",
               wechsel.load(), ticks, leer, gueltig, falsch, l.m->spek_generation(), gesehen);
-  for (int q = 0; q < 10; ++q) if (falsch_je[q]) std::printf("  wrong frames tagged selector %d: %ld\n", q, falsch_je[q]);
+  for (int q = 0; q < STREIFEN + 2; ++q) if (falsch_je[q]) std::printf("  wrong frames tagged selector %d: %ld\n", q, falsch_je[q]);
   PRUEF(falsch == 0);
   PRUEF(gueltig > 0);                                          // positive control: the check saw frames
-  // seqlock: two generation steps per change (odd while written, even after); a write of the same value is no change (1 in 10, so about 90 % of the writes count; the bound takes 80 %)
+  // seqlock: two generation steps per change (odd while written, even after); a write of the same value is no change (1 in STREIFEN + 2, so about 90 % of the writes count; the bound takes 80 %)
   PRUEF(l.m->spek_generation() >= static_cast<uint32_t>(SWITCHES) / 10u * 8u * 2u);
   PRUEF(l.m->spek_generation() <= static_cast<uint32_t>(SWITCHES) * 2u);
   PRUEF((l.m->spek_generation() & 1u) == 0);

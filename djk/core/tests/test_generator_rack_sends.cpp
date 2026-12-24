@@ -17,7 +17,7 @@
 //  G8  alloc trap: 100 blocks with both shares marked allocate, lock and sleep zero times (not available under ASan/TSan: reported as skipped)
 //  S1..S6 (strip half) live in test_arr_rack_send_track.cpp (it needs the arrangement harness, which does not link with the allocation trap of this file):
 //        S1 track fader -6 dB: share = send x dry factor, x0.5012 (the factor of the dry stream in the same block, same variable)
-//        S2 pan centre: x0.70711 per channel (the pan law of the strip), exactly the dry's
+//        S2 pan centre: x1 per channel (the pan law of the strip), exactly the dry's
 //        S3 mute: the share fades to exactly 0 over ARR_STUMM_BLENDE = 480 samples, as the dry; solo of another track: same
 //        S4 group fader -6 dB and a muted group: the share carries the product of the enclosing groups' fader and fade (as the fx/3 diversion)
 //        S5 a track whose stream has no send flag: nothing is written, the DJ pair and the diversion are bit-identical to a build without the feature

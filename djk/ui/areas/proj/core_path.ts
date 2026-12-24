@@ -47,6 +47,7 @@ export class KernWeg {
   private readonly paket: number;
   private readonly bisEnde: boolean;
   private readonly proTakt: () => number;
+  locked: ((pfad: string, wert: number) => boolean) | null = null;   // audio inputs: true when the agent may not set this strip row to this value
   // paket / bisEnde: test seams for the negative controls (packet size unlimited, waiting only for the first status)
   constructor(ctx: BereichKontext, lage: KernLage, o: { paket?: number; bisEnde?: boolean; proTakt?: () => number } = {}) {
     this.ctx = ctx; this.lage = lage; this.paket = o.paket ?? REGLER_PAKET; this.bisEnde = o.bisEnde ?? true;
@@ -64,12 +65,16 @@ export class KernWeg {
   // Abbruch (die späteren Pakete werden NICHT gesendet): ein Paket mit einer Ablehnung (Status 4, 6, 7, 8: der Kern ist voll oder lehnt ab) oder ein
   // Paket, in dem kein einziger Regler eine Quittung bekam (kein Kern). Heilung: das nächste Öffnen setzt alle Regler neu.
   async setzeReglerPakete(liste: readonly Soll[], quelle: Quelle): Promise<{ ergebnis: ReglerErgebnis[]; nicht_gesendet: number }> {
-    const ergebnis: ReglerErgebnis[] = [];
+    // audio inputs (spec I12): a restore or a scene of the agent does not raise an input that was not released; those rows are answered as refused
+    const zu = quelle === 'cypher' && this.locked ? liste.filter((r) => this.locked!(r.pfad, r.wert)) : [];
+    if (zu.length) liste = liste.filter((r) => !zu.includes(r));
+    const nein = { status: 6, grund: 'eingang_nicht_frei', text: 'this input is not released for Cypher' } as Quittung;
+    const ergebnis: ReglerErgebnis[] = zu.map((r) => ({ pfad: r.pfad, wert: r.wert, quittung: nein, ok: false }));
     for (let von = 0; von < liste.length; von += this.paket) {
       const teil = await this.teile(liste.slice(von, von + this.paket), abBeatVon(this.beat(), this.bpm(), 'jetzt'), quelle);
       ergebnis.push(...teil);
       if (teil.some((r) => quittungAbgelehnt(r.quittung)) || teil.every((r) => r.quittung === null)) {
-        return { ergebnis, nicht_gesendet: liste.length - ergebnis.length };
+        return { ergebnis, nicht_gesendet: liste.length + zu.length - ergebnis.length };
       }
     }
     return { ergebnis, nicht_gesendet: 0 };
@@ -132,7 +137,13 @@ export class KernWeg {
     const maxMs = Math.max(0, (abBeat - this.beat()) * 60000 / this.bpm()) + 2000;
     return this.ctx.warteQuittung(id, undefined, false, maxMs);
   }
-  // Container core (§4.10): what feeds container 1..4 (A..D): art 0 empty, 1 player, 2 module. The receipt is final at once (status 6 = refused).
+  // Audio inputs (§4.10): the input pair a container plays while its art is 3; 0 = no device. versatz: how many samples later a loop recording of the place
+  // starts (spec I9). verzoegerung: the input is heard this much later, so two instruments on one MIDI cable land together (spec I7).
+  async containerInput(container: number, paar: number, versatz: number, verzoegerung: number, quelle: Quelle): Promise<Quittung> {
+    const id = this.ctx.sende('/k/container/input', { quelle, container, paar, versatz, verzoegerung });
+    return this.ctx.warteQuittung(id);
+  }
+  // Container core (§4.10): what feeds container 1..4 (A..D): art 0 empty, 1 player, 2 module, 3 input. The receipt is final at once (status 6 = refused).
   async containerQuelle(container: number, art: number, quelle: Quelle): Promise<Quittung> {
     const id = this.ctx.sende('/k/container/quelle', { quelle, container, art });
     return this.ctx.warteQuittung(id);

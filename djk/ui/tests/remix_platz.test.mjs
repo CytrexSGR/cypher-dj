@@ -14,7 +14,7 @@ test('the target is read off the core state: master, a deck, or none', () => {
 
 test('the target choice lists MASTER, A..D, OFF, marks the current one and names a foreign graph', () => {
   const w = zielWahl({ 'pad/1': 'fx-remix', master: 'fx-chorus' });
-  assert.deepEqual(w.map((x) => x.name), ['MASTER', 'A', 'B', 'C', 'D', 'OFF']);
+  assert.deepEqual(w.map((x) => x.name), ['MASTER', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'L', 'OFF']);
   assert.deepEqual(w.filter((x) => x.aktuell).map((x) => x.name), ['C']);
   assert.equal(w[0].fremd, 'fx-chorus');
   assert.equal(w[1].fremd, '');
@@ -51,7 +51,7 @@ test('another graph on the target is never overwritten silently: a second click 
 });
 
 test('the four containers are targets; a graph there is taken off before the device goes on', () => {
-  assert.deepEqual(zielWahl({}).map((w) => w.name), ['MASTER', 'A', 'B', 'C', 'D', 'OFF']);
+  assert.deepEqual(zielWahl({}).map((w) => w.name), ['MASTER', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'L', 'OFF']);
   assert.equal(aktuellesZiel({ 'pad/1': 'fx-remix' }), 'pad/1');
   assert.deepEqual(zielKlick({}, 'deck/1'), { art: 'schritte', schritte: [{ kanal: 'deck/1', name: 'fx-remix' }] });
   assert.deepEqual(zielKlick({ 'pad/2': 'juno-pad' }, 'pad/2'), { art: 'bestaetigen', ziel: 'pad/2', name: 'juno-pad' });

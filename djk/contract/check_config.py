@@ -20,7 +20,7 @@ HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER))
 import contract_text as vertragstext  # noqa: E402
 
-JSON_TYP = {"float": "number", "int": "integer", "str": "string", "Pfad": "string", "bool": "boolean"}
+JSON_TYP = {"float": "number", "int": "integer", "str": "string", "Pfad": "string", "bool": "boolean", "int_auto": ["integer", "string"]}
 
 
 def als_toml(werte: dict) -> str:

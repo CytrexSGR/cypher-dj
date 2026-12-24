@@ -1,9 +1,10 @@
 // The findings on the step map (wave 26 V2), each with its numbers and a decision, never a refusal:
-//   tief_auf_tief  steps where two low voices strike together (a bass on the kick; some styles do it on purpose, so the hint says what is the case);
+//   tief_auf_tief  steps where two low voices strike together (a bass on the kick; some styles do it on purpose, so the hint says what is the case). A stream
+//                  whose fader is at or below LEISE_DB takes no part, except the one asked about or a candidate: that one is being prepared to be opened;
 //   ohne_loch      a voice that strikes every step of the bar, in every bar of the map;
 //   oben_dicht     the voices above the low end strike more than SCHWELLEN.oben_je_takt times per bar together, or SCHWELLEN.oben_je_schritt of them on one step.
 // Pure: the input is the map of schritte.ts. A stream without an instrument (ohne_klang) cannot sound, so it takes part in no finding (wave 25 says it cannot).
-import { FADER_ZU_DB, hzVon, tonName, type Karte, type Stimme } from './schritte.ts';
+import { LEISE_DB, hzVon, tonName, type Karte, type Stimme } from './schritte.ts';
 
 /**
  * The two limits of oben_dicht. They come from ONE session (the third playing session of 2026-12-04: the human got tired of sixteen hats per bar with four more
@@ -67,10 +68,13 @@ function zuerstDuennen(karte: Karte, stimmen: Stimme[], nur: { strom: number } |
 
 /**
  * The findings of a map. `nur.strom` keeps the findings that stream takes part in (the write of a pattern names only its own).
+ * `openOnly`: the faders of the map are the whole story (a section of a track): a quiet stream takes part in no low clash, the asked one and candidates neither.
  */
-export function befundeVon(karte: Karte, nur?: { strom: number }): Befunde {
+export function befundeVon(karte: Karte, nur?: { strom: number }, opt: { openOnly?: boolean } = {}): Befunde {
   const stumm = new Set(karte.stroeme.filter((s) => s.ohne_klang || s.ruht).map((s) => s.strom));
-  const haelt = (nr: number): { fader?: number; auto: boolean } => { const s = karte.stroeme.find((x) => x.strom === nr); return { ...(s?.fader_db !== undefined && s.fader_db <= FADER_ZU_DB ? { fader: s.fader_db } : {}), auto: s?.auto_aus === true }; };
+  const leise = (s: { fader_db?: number } | undefined): boolean => s?.fader_db !== undefined && s.fader_db <= LEISE_DB;
+  const quiet = new Set(karte.stroeme.filter((s) => leise(s) && (opt.openOnly === true || (s.strom !== nur?.strom && !s.kandidat))).map((s) => s.strom));
+  const haelt = (nr: number): { fader?: number; auto: boolean } => { const s = karte.stroeme.find((x) => x.strom === nr); return { ...(leise(s) ? { fader: s!.fader_db } : {}), auto: s?.auto_aus === true }; };
   const hoerbar = karte.stimmen.filter((v) => !stumm.has(v.strom));
   // how a stream or a jam track is named in the findings: "strom 3" (hints say "stream 3"), a track as the module names it: track 2 "Bass"
   const nenne = (nr: number): string => (karte.jam ? `track ${nr} "${karte.stroeme.find((x) => x.strom === nr)?.name ?? nr}"` : `strom ${nr}`);
@@ -83,7 +87,7 @@ export function befundeVon(karte: Karte, nur?: { strom: number }): Befunde {
   const nachSchlussel = new Map<string, { schritt: number; stimmen: Stimme[]; wer: string[]; takte: number[] }>();
   for (let k = 0; k < karte.takte; k++) {
     for (let s = 1; s <= karte.schritte; s++) {
-      const tief = hoerbar.filter((v) => v.tief && v.takte[k].tief.has(s));
+      const tief = hoerbar.filter((v) => v.tief && !quiet.has(v.strom) && v.takte[k].tief.has(s));
       const dabei = tief.filter((v) => tief.some((w) => w !== v && stoesst(v, w))).sort(kickZuerst);
       if (dabei.length < 2) continue;
       const namen = dabei.map((v) => etikett(v, s, k, wer, nenne));

@@ -120,14 +120,14 @@ export const SPUR = {
     if (a.farbe !== undefined && (typeof a.farbe !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(a.farbe))) ab('argument_ungueltig', 'farbe: #rrggbb expected');
     const fader = zahl(a, 'fader_db', FADER_MIN, FADER_MAX, { opt: true }), pan = zahl(a, 'pan', -1, 1, { opt: true });
     const filter = zahl(a, 'filter', -1, 1, { opt: true });
-    if (filter !== undefined && s.zellen === undefined) ab('argument_ungueltig', 'filter: only for a track of a loop deck');
+    if (filter !== undefined && s.zellen === undefined) ab('argument_ungueltig', 'filter: only for a track of the loop player');
     // EQ and kill of a loop deck track: validated here, merged per band below (nothing is written when anything is refused)
     const eq = a.eq === undefined ? undefined : eqArg(a.eq), kill = a.kill === undefined ? undefined : killArg(a.kill);
-    if (eq !== undefined && s.zellen === undefined) ab('argument_ungueltig', 'eq: only for a track of a loop deck');
-    if (kill !== undefined && s.zellen === undefined) ab('argument_ungueltig', 'kill: only for a track of a loop deck');
+    if (eq !== undefined && s.zellen === undefined) ab('argument_ungueltig', 'eq: only for a track of the loop player');
+    if (kill !== undefined && s.zellen === undefined) ab('argument_ungueltig', 'kill: only for a track of the loop player');
     const fx = a.fx === undefined ? undefined : fxArg(a.fx);
     // a stream has beat FX 1..3 too (core pool slot)
-    if (fx !== undefined && s.zellen === undefined && s.art !== 'strom') ab('argument_ungueltig', 'fx: only for a track of a loop deck or a strom track');
+    if (fx !== undefined && s.zellen === undefined && s.art !== 'strom') ab('argument_ungueltig', 'fx: only for a track of the loop player or a strom track');
     const mute = flagge(a, 'mute', true), solo = flagge(a, 'solo', true);
     // role offset: ms of the notes off the grid, -50..50 (0 or null removes it); only the notes of an instrument track move
     const versatz = a.versatz_ms === null ? 0 : zahl(a, 'versatz_ms', -50, 50, { opt: true });
@@ -191,7 +191,7 @@ export const SPUR = {
     erlaube(a, 'spur_id', 'name');
     const s = spurVon(p, idArg(a, 'spur_id'));
     if (s.art === 'strom') ab('take_nur_audio', s.id);   // D10: audio and instrument tracks have take lanes
-    if (s.zellen !== undefined) ab('argument_ungueltig', `${s.id} is a loop deck track: it holds cells, not take lanes`);
+    if (s.zellen !== undefined) ab('argument_ungueltig', `${s.id} is a loop player track: it holds cells, not take lanes`);
     if ((s.takes ?? []).length >= MAX_TAKES_PRO_SPUR) ab('takes_voll', `at most ${MAX_TAKES_PRO_SPUR} take lanes per track`);
     const nummer = (s.takes ?? []).filter((t) => t.art === undefined).length + 1;   // the Original lane does not count
     const name = a.name === undefined ? `Take ${nummer}` : takeName(a.name);

@@ -1,6 +1,7 @@
 // djk-hand maschine (groove machines S8 and L1): every aktion hits its route with the right body and the cypher header, against a fake page server;
 // `live` sends one knob write, or with takte a stepped ramp (at most 30 values per second) that the next write on the same knob cancels.
 import { projAendernVoll, voll } from './support/proj_change_full.mjs';
+import { pultMachinePlaces } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -79,6 +80,17 @@ const FAELLE = [
   [{ aktion: 'midi_hinaus', platz: 1, spur: 1, slot: 2 }, 'POST', '/maschine/midi_hinaus', { platz: 1, spur: 1, slot: 2 }],
   [{ aktion: 'midi_herein', platz: 1, spur: 1, slot: 3, datei: 'm1-1-2-a01.mid', name: 'From file' }, 'POST', '/maschine/midi_herein',
     { platz: 1, spur: 1, slot: 3, datei: 'm1-1-2-a01.mid', name: 'From file' }],
+  // TAKT-16 sounds: a source loads it, step and start/end change it, without them the track is read; kit fills all tracks or lists the factory kits
+  [{ aktion: 'klang', platz: 1, spur: 3, path: '/music/kick.wav' }, 'POST', '/maschine/klang', { platz: 1, spur: 3, path: '/music/kick.wav' }],
+  [{ aktion: 'klang', platz: 1, spur: 3, step: -1 }, 'POST', '/maschine/klang', { platz: 1, spur: 3, step: -1 }],
+  [{ aktion: 'klang', platz: 1, spur: 3, start: 0.1, end: 0.5 }, 'POST', '/maschine/klang', { platz: 1, spur: 3, start: 0.1, end: 0.5 }],
+  [{ aktion: 'klang', platz: 1, spur: 3, cut: 'amen', slice: 2 }, 'POST', '/maschine/klang', { platz: 1, spur: 3, cut: 'amen', slice: 2 }],
+  [{ aktion: 'klang', platz: 1, spur: 2, pad: { kit: 'club', note: 36 } }, 'POST', '/maschine/klang', { platz: 1, spur: 2, pad: { kit: 'club', note: 36 } }],
+  [{ aktion: 'klang', platz: 1, spur: 4, from: 3 }, 'POST', '/maschine/klang', { platz: 1, spur: 4, from: 3 }],
+  [{ aktion: 'klang', platz: 1, spur: 3 }, 'GET', '/maschine/klang?platz=1&spur=3', null],
+  [{ aktion: 'kit', platz: 1, kit: 'hard' }, 'POST', '/maschine/kit', { platz: 1, kit: 'hard' }],
+  [{ aktion: 'kit', platz: 1, folder: '/music/drums' }, 'POST', '/maschine/kit', { platz: 1, folder: '/music/drums' }],
+  [{ aktion: 'kit' }, 'GET', '/maschine/kits', null],
 ];
 
 test('start with kette posts it', async (t) => {
@@ -143,7 +155,7 @@ test('maschine: every aktion hits its route with the right body and the cypher h
   assert.deepEqual(w.inputSchema.properties.aktion.enum, [...new Set(FAELLE.map((f) => f[0].aktion))]);
   const e = w.inputSchema.properties;
   assert.deepEqual(e.raster.enum, ['1/4', '1/2', '1', 'takt', '4takte', 'ende']);
-  assert.deepEqual([e.platz.minimum, e.platz.maximum, e.muster.maximum, e.spur.maximum, e.slot.maximum], [1, 4, 16, 16, 16]);
+  assert.deepEqual([e.platz.minimum, e.platz.maximum, e.muster.maximum, e.spur.maximum, e.slot.maximum], [1, pultMachinePlaces, 16, 16, 16]);
   assert.deepEqual([e.wert.minimum, e.wert.maximum, e.takte.maximum], [0, 1, 64]);
   for (const wort of ['rb338', 'takt16', 'next pass', 'maschine_fehlt', 'zu_viele_durchlaeufe', 'zu_viele_ereignisse', 'ki_gestoppt', 'kanal_offen',
     'deck_laeuft', 'vel 127', 'slide', 'one undo step', 'euklid', 'retrig', 'lock lane', '30 values per second']) {
@@ -228,6 +240,28 @@ test('maschine live: a ramp without von starts from the stand value, else from t
   assert.equal(JSON.parse(e.content[0].text).rampe.von, 0.2);
 });
 
+for (const [wie, name, args] of [['abbrechen', 'abbrechen', {}], ['stille alles', 'stille', { alles: true }]]) {
+  test(`maschine live: ${wie} stops the ramps of this hand`, async (t) => {
+    const { c, gesehen } = await aufbau(t);
+    assert.ok(!(await c.callTool({ name: 'maschine', arguments: { aktion: 'live', platz: 1, spur: 1, param: 'cutoff', wert: 1, takte: 64, von: 0 } })).isError);
+    await warte(300);
+    assert.ok(live(gesehen).length > 1, 'the ramp runs');
+    await c.callTool({ name, arguments: args });
+    const n = live(gesehen).length;
+    await warte(500);
+    assert.ok(live(gesehen).length <= n, `no step after ${wie}: ${live(gesehen).length - n} more`);
+  });
+}
+
+test('maschine live: the steps of a ramp carry the number the first answer named, so the page server can end it', async (t) => {
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/maschine/live' ? [200, { ok: true, rampe: 7 }] : null));
+  assert.ok(!(await c.callTool({ name: 'maschine', arguments: { aktion: 'live', platz: 1, spur: 1, param: 'cutoff', wert: 1, takte: 1, von: 0 } })).isError);
+  await warte(600);
+  const k = live(gesehen).map((x) => x.koerper.rampe);
+  assert.equal(k[0], 0);
+  assert.ok(k.length > 2 && k.slice(1).every((x) => x === 7), JSON.stringify(k));
+});
+
 test('maschine live: a refused step ends the ramp', async (t) => {
   let nein = false;
   const { c, gesehen } = await aufbau(t, (m, u) => (u === '/maschine/live' && nein ? [409, { fehler: 'ki_gestoppt', text: 'stopped' }] : null));
@@ -250,7 +284,7 @@ test('maschine live: an invalid request is refused before it cancels a running r
   await warte(150);
   const n = live(gesehen).length;
   for (const bad of [{ wert: 5 }, { wert: -0.1 }, { wert: 0.5, takte: 0 }, { wert: 7, takte: 2, von: 0 }, { wert: 0.5, param: 'k65' },
-    { wert: 0.5, param: 'nonsense' }, { wert: 0.5, spur: 17 }, { wert: 0.5, platz: 5 }]) {
+    { wert: 0.5, param: 'nonsense' }, { wert: 0.5, spur: 17 }, { wert: 0.5, platz: pultMachinePlaces + 1 }]) {
     const r = await ruf(bad);
     assert.equal(r.isError, true, JSON.stringify(bad));
   }
@@ -352,6 +386,21 @@ test('lowline: neu takes the type, the schema lists it, and the text with the ba
   const s = await c.callTool({ name: 'maschine', arguments: { aktion: 'text', platz: 3, text } });
   assert.ok(!s.isError, JSON.stringify(s.content));
   assert.deepEqual(gesehen.at(-1), { methode: 'POST', pfad: '/maschine/text', quelle: 'cypher', koerper: { platz: 3, text } });
+});
+
+test('text: a write answers in short; voll: true adds the written patterns as text', async (t) => {
+  const zellen = [{ spur: 1, slot: 2, zelle: { name: 'A02', noten: [{ beat: 0, ton: 36, vel: 100, laenge: 0.2 }] } }];
+  const antwort = { ok: true, rev: 7, gruppe_id: 'g1', zellen, patterns: [2, 3], tracks: [1], notes: 1, warnings: [] };
+  const { c, gesehen } = await aufbau(t, (m, u) => (m === 'POST' && u === '/maschine/text' ? [200, antwort]
+    : u.startsWith('/maschine/text?') ? [200, { text: `muster ${/muster=(\d+)/.exec(u)[1]}  1bar\n` }] : null));
+  const kurz = await c.callTool({ name: 'maschine', arguments: { aktion: 'text', platz: 1, text: 'muster 2\nspur 1\nnoten a 1/16 c1\n' } });
+  const { zellen: _z, ...ohne } = antwort;
+  assert.deepEqual(JSON.parse(kurz.content[0].text), ohne);
+  const ganz = JSON.parse((await c.callTool({ name: 'maschine', arguments: { aktion: 'text', platz: 1, text: 'muster 2\n', voll: true } })).content[0].text);
+  assert.equal(ganz.text, 'muster 2  1bar\nmuster 3  1bar\n');
+  assert.equal(ganz.zellen, undefined);
+  assert.deepEqual(gesehen.slice(-2).map((g) => g.pfad), ['/maschine/text?platz=1&muster=2', '/maschine/text?platz=1&muster=3']);
+  assert.match((await c.listTools()).tools.find((x) => x.name === 'maschine').inputSchema.properties.voll.description, /text/);
 });
 
 test('lowline: proj_aendern names the type in maschine_neu', async (t) => {

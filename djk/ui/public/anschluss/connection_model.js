@@ -1,5 +1,6 @@
 // NEXT TRACK at a deck (UI gap: GET /mediathek/anschluss): the model of the suggestion list, pure (no DOM, no fetch). The server ranks the library tracks that fit
 // after the track on a deck by tempo, genre, Camelot move and energy; this file builds the request, turns the answer into rows with plain words, and names a refusal.
+import { pultDeckPlaces, playerOfPlace } from '../pult.js';
 
 /** The energy wishes of the server (energie=) with the words of the keys. */
 export const ENERGIEN = Object.freeze([
@@ -8,8 +9,8 @@ export const ENERGIEN = Object.freeze([
   { wert: 'senken', text: 'LOWER', titel: 'Lower the energy level: the next track should be one step lower' },
 ]);
 export const LIMIT = 8;
-/** Decks the server can rank for (it knows the loaded track of deck 1 and 2 only). */
-export const ANSCHLUSS_DECKS = Object.freeze([1, 2]);
+/** Decks the server can rank for: the players of the deck places (pult.json kinds; it knows their loaded tracks only). */
+export const ANSCHLUSS_DECKS = Object.freeze(pultDeckPlaces.map(playerOfPlace));
 /** The deck a suggestion is loaded to: the other one of the pair. */
 export const ZIEL_DECK = Object.freeze({ 1: 2, 2: 1 });
 

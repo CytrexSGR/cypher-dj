@@ -3,8 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { KOMP_PRESETS, SC_KICK, kickSchluessel, kompPresetFelder, KOMP_SCHLUESSEL } from '../public/effects.js';
+import { KOMP_PRESETS, SC_KICK, kickSchluessel, kompPresetFelder, KOMP_SCHLUESSEL, WERK_FELDER } from '../public/effects.js';
 import { REGLER } from '../../conductor/src/controls_info.ts';
+import { pultPlaces } from '../public/pult.js';
 import { fuehreAus, BefehlFehler } from '../project/commands.ts';
 import { neuesProjekt, pruefeProjekt, kanonisch, insertZeilen } from '../project/model.ts';
 import { chipMenuePunkte } from '../public/dock/parts.js';
@@ -14,16 +15,24 @@ import { eqDynHinweisSichtbar, hatSchluessel } from '../public/production/insert
 const T = (typ) => ({ typ });
 const LEER = T('leer'), STRUDEL = T('strudel'), TRACK = T('track');
 
-test('the contract range of komp/sc and gate/sc is 0..4', () => {
-  assert.deepEqual([REGLER.get('deck/1/komp/sc').min, REGLER.get('deck/1/komp/sc').max], [0, 4]);
-  assert.deepEqual([REGLER.get('deck/1/gate/sc').min, REGLER.get('deck/1/gate/sc').max], [0, 4]);
+test('the contract range of komp/sc and gate/sc is 0..places', () => {
+  assert.deepEqual([REGLER.get('deck/1/komp/sc').min, REGLER.get('deck/1/komp/sc').max], [0, pultPlaces]);
+  assert.deepEqual([REGLER.get('deck/1/gate/sc').min, REGLER.get('deck/1/gate/sc').max], [0, pultPlaces]);
 });
 
-test('no preset key and no key menu entry leaves 0..4, and the gate key regler of the page takes 0..4', () => {
-  for (const [n, p] of Object.entries(KOMP_PRESETS)) assert.ok(p.sc === SC_KICK || (Number.isInteger(p.sc) && p.sc >= 0 && p.sc <= 4), `${n}: sc ${p.sc}`);
-  for (const [w] of KOMP_SCHLUESSEL) assert.ok(w >= 0 && w <= 4, `menu key ${w}`);
+// A fixed pin next to the derived bound: the derivation reads pult.json, so it cannot catch a change of pult.json itself. For today's table of
+// nine places (A to H and L) the key range is exactly 0..9. A change of the table re-pins it on purpose.
+test('the key range of the nine-place table is pinned to 0..9', () => {
+  assert.deepEqual([REGLER.get('deck/1/komp/sc').max, REGLER.get('deck/1/gate/sc').max], [9, 9]);
+  assert.equal(KOMP_SCHLUESSEL.length, 10);
+});
+
+test('no preset key and no key menu entry leaves 0..places, and the gate key regler of the page takes 0..places', () => {
+  for (const [n, p] of Object.entries(KOMP_PRESETS)) assert.ok(p.sc === SC_KICK || (Number.isInteger(p.sc) && p.sc >= 0 && p.sc <= pultPlaces), `${n}: sc ${p.sc}`);
+  for (const [w] of KOMP_SCHLUESSEL) assert.ok(w >= 0 && w <= pultPlaces, `menu key ${w}`);
   const q = fs.readFileSync(new URL('../public/effects.js', import.meta.url), 'utf8');
-  assert.match(q, /'gate\/sc': \{ min: 0, max: 4,/);
+  assert.match(q, /'gate\/sc': \{ min: 0, max: pultPlaces,/);
+  assert.equal(WERK_FELDER['gate/sc'].max, pultPlaces);
   assert.doesNotMatch(q, /sc: 5|max: 14/);
 });
 
@@ -47,7 +56,7 @@ test('applying the preset writes a key that is valid for the channel: never abov
   for (const k of ['deck/1', 'deck/2', 'pad/1', 'pad/2']) for (let i = 0; i < 4; i++) {
     const p = [LEER, LEER, LEER, LEER]; p[i] = STRUDEL;
     const sc = felder('Kick Sidechain', p, k).sc;
-    assert.ok(Number.isInteger(sc) && sc >= 0 && sc <= 4, `${k} with strudel at ${i + 1}: ${sc}`);
+    assert.ok(Number.isInteger(sc) && sc >= 0 && sc <= pultPlaces, `${k} with strudel at ${i + 1}: ${sc}`);
   }
 });
 

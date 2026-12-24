@@ -17,10 +17,12 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 
 #include <cypherdj/dsp/values.h>
 
 #include "cypherdj/core.h"
+#include "cypherdj/pult_table.h"
 
 namespace cdj {
 
@@ -41,6 +43,8 @@ void kopiere(char* ziel, const char* quelle, size_t n) {
 bool ist_cypher(const char* q) { return !std::strcmp(q, "cypher"); }
 
 }  // namespace
+
+static_assert(DECKS == PULT_MASK_PLAYER_KEYLOCK_PLAYERS_WIDTH && PULT_MASK_PLAYER_KEYLOCK_BITS <= std::numeric_limits<uint8_t>::digits, "pult.json masks.player_keylock: knopf_offen (deck_factory.h, uint8_t) holds one bit per player");
 
 // §5.9: nach jedem neuen Lesekopf (start, Plan E9: sprung, hotcue) gelten nur die Schwellen als vorbei, die der Rest
 // schon unterschreitet; die übrigen werden gemeldet, wenn sie fallen (Plan-Review E9 Befund 3).
@@ -88,7 +92,7 @@ void Kern::decks_anlegen() {
       }
     }
   }
-  for (int b = 0; b < 4; ++b) {
+  for (int b = 0; b < PULT_BUSSE; ++b) {
     w.bus_fader[b] = such("bus/%d/%s", b + 1, "fader");
     w.bus_xseite[b] = such("bus/%d/%s", b + 1, "xseite");
   }
@@ -169,7 +173,7 @@ float Kern::effektiv_db(int d) const noexcept {
   if (dsp::ist_stumm(p)) return dsp::kStummDb;
   const int ziel = static_cast<int>(std::lround(wert(r.ziel, 0.0f)));
   int seite;
-  if (ziel >= 1 && ziel <= 4) {
+  if (is_bus(ziel)) {
     p += wert(w.bus_fader[ziel - 1], 0.0f);
     seite = static_cast<int>(std::lround(wert(w.bus_xseite[ziel - 1], 1.0f)));
   } else {
@@ -790,6 +794,8 @@ void Kern::deck_ausfuehren(DeckAktion& a, int64_t s) {
 void Kern::decks_block(int64_t s0, int m) {
   DeckWerk& w = *decks_;
   const Karte& k = plan_.karte();
+  for (DeckAktion& a : w.aktion)  // a hand start waiting for its master beat: a storno or a new ramp moves its sample, not its beat
+    if (a.belegt && a.am_beat) a.ziel_sample = std::llround(k.sample_at(a.ab_beat));
   for (int d = 0; d < DECKS; ++d) {
     Deck& dk = w.deck[d];
     float* l = quell_.player_l[d];   // K8: the player buffer (stage 1); container_fuellen hands it to the container whose player this is
@@ -809,7 +815,7 @@ void Kern::decks_block(int64_t s0, int m) {
           sn = s;
         }
       }
-      if (w.knopf_offen & (1u << d)) {  // Keylock Task 3: der Regler keylock am Sample, vor einem späteren Befehl
+      if (w.knopf_offen & (1u << (PULT_MASK_PLAYER_KEYLOCK_PLAYERS_FROM + d))) {  // Keylock Task 3: der Regler keylock am Sample, vor einem späteren Befehl
         const int64_t ks = std::max(w.knopf_s, s0 + off);
         if (ks < s0 + m && (!nx || ks <= sn)) {
           const int bis = static_cast<int>(ks - s0);
@@ -818,7 +824,7 @@ void Kern::decks_block(int64_t s0, int m) {
             off = bis;
           }
           dk.keylock(ks, w.knopf);
-          w.knopf_offen = static_cast<uint8_t>(w.knopf_offen & ~(1u << d));
+          w.knopf_offen = static_cast<uint8_t>(w.knopf_offen & ~(1u << (PULT_MASK_PLAYER_KEYLOCK_PLAYERS_FROM + d)));
           continue;
         }
       }
@@ -867,7 +873,7 @@ void Kern::keylock_verlauf(int regler, const float* verlauf, int64_t s0, int m) 
   while (j < m - 1 && (verlauf[j] >= 0.5f) != ende) ++j;
   w.knopf = ende;
   w.knopf_s = s0 + j;
-  w.knopf_offen = static_cast<uint8_t>((1u << DECKS) - 1u);
+  w.knopf_offen = static_cast<uint8_t>(((1u << PULT_MASK_PLAYER_KEYLOCK_PLAYERS_WIDTH) - 1u) << PULT_MASK_PLAYER_KEYLOCK_PLAYERS_FROM);
 }
 
 bool Kern::keylock_knopf() const noexcept { return decks_->knopf; }

@@ -1,61 +1,60 @@
-// Loop deck view (plan loop deck P2): draws loop deck 1 and 2 into the containers `.loopdeck[data-deck]` of the places `loops` and `loops2`.
-// State comes from GET /loopdeck/stand (read when a container shows, on every 'proj' event and after an own change) and from the SSE event
-// { a: 'loopdeck', f: { deck, spur, lauf } } (run state of one track). The nodes are built once and only updated afterwards, so focus and
-// drags survive a redraw. Per deck: head row (name, grid, STOP ALL, set menu, create button), scene column, four track columns.
+// Loop player view (plan loop deck P2, changed over to the one player by plan L-P5): draws the player with its tracks into `.loopdeck[data-player]` of the
+// player band. State comes from GET /loopdeck/stand (`player`; read when the view shows, on every 'proj' event and after an own change) and from the SSE
+// event { a: 'loopdeck', f: { track, lauf } } (run state of one track). The nodes are built once and only updated afterwards, so focus and drags survive a
+// redraw. Head row (name, grid, record lengths, STOP ALL, CLEAR, set menu, STRIP, large view), one column per track, the scene column at the right.
 import { $$, el, melde } from '../page_state.js';
+import { pultPlaceIds } from '../pult.js';
 import { bestaetige } from '../dock/bestaetigen.js';
 import { leereWellen, starteTakt } from '../session/waves.js';
 import { baueSpalte } from '../session/spalte.js';
 import { KERN, kernAusX, kernZuX } from '../curves.js';
 import { knopf, EQ_OPT, SEND_OPT, EQ_BAENDER, FX_EINHEITEN } from '../session/strip.js';
+import { markDoor } from '../face/wet_door.js';
 import { zeigeColorName } from '../color_kinds.js';
 import { baueMenue } from './menue.js';
 import { baueSetMenue } from './sets.js';
 import { schreibeZelle } from './drag.js';
 import { baueEffektFach, ladeEffekte, zuruecksetzenEffekte } from './effect.js';
-import { PADS, baueRiserLeiste } from './riser.js';
-import { RASTER, SPUREN, ZELLEN, beatJetzt, deckAnsicht, laufEreignis, neueUhr, tauschZiel, uhrMelde } from './model.js';
+import { HAELFTE, PADS, baueRiserLeiste } from './riser.js';
+import { drawRecordLengths } from '../record_lengths.js';
+import { RASTER, SPUREN, ZELLEN, beatJetzt, playerAnsicht, laufEreignis, ladeMeldung, ladeZiel, neueUhr, spurFarbe, uhrMelde, zielLang } from './model.js';
 
 const jetzt = () => performance.now();
-const stand = { decks: { 1: null, 2: null }, geladen: false };
+const stand = { player: null, geladen: false };
 const uhr = neueUhr();
-const ansichten = new Map();   // deck number -> { wurzel, kopf, szenen, spuren: [...], ziel: {spur, zelle} | null, neuVersucht }
-let letztesDeck = null;       // the deck whose load target was selected last (export target when none is selected)
-let exportDeck = null;        // the deck chosen with the toggle of the track decks' export row; null = follow the selection
-const hoerer = new Set();     // called after every change of the stand or of the export target (the export row redraws itself)
+let ansicht = null;           // the built view: { wurzel, spuren: [...], ziel: { track, zelle } | null, ... }
+const hoerer = new Set();     // called after every change of the stand or of the load target (the export keys redraw themselves)
 let ladend = false, nochmal = false, veraltet = false, schleifeAb = null;   // schleifeAb: unsubscribes from the shared animation loop (waves.js)
-let standAngefragt = false;    // the stand was asked for once (the export row asks when no loop place does)
-const exportLaeuft = new Set();   // track decks with an export request in flight
-
+let standAngefragt = false;    // the stand was asked for once (an export key asks when the player view does not show)
+const exportLaeuft = new Set();   // sources with an export request in flight
 // The live container belongs to live_view.js (which imports this module): it registers how to read "is it open" and how to open it (with its own
 // confirmation). Without it (tests of this view alone) the container counts as closed and opening fails.
 const haken = { liveOffen: () => false, oeffneLive: async () => ({ ok: false }), frage: (t) => bestaetige(t, { ok: 'OK' }) };
 export function setzeLiveHaken(h) { Object.assign(haken, h); }
-// The large view of a deck (gross.js, the pop-up) registers how to open it: the head button and a double click on the deck name call it.
+// The large view of the player (gross.js, the pop-up) registers how to open it: the head button and a double click on the name call it.
 let grossHaken = null;
 export function setzeGrossHaken(f) { grossHaken = typeof f === 'function' ? f : null; }
-const GROSS_TITEL = 'Open the loop deck large: cells, strips and the clip editor';
+const GROSS_TITEL = 'Open the loop player large: cells, strips and the clip editor';
 // Reasons the page words itself when the server sends none (the server's `text` wins).
-const GRUND_TEXTE = { zelle_laedt: 'That cell is still loading.', nichts_gespielt: 'Nothing played on that track yet.', kein_platz: 'No room for another effect stage or return.', graph_unbekannt: 'That effect cannot be used on a loop deck track.', nur_loop: 'A one-shot has no slices to jump to.' };
+const GRUND_TEXTE = { zelle_laedt: 'That cell is still loading.', nichts_gespielt: 'Nothing played on that track yet.', kein_platz: 'No room for another effect stage or return.', graph_unbekannt: 'That effect cannot be used on a loop player track.', nur_loop: 'A one-shot has no slices to jump to.' };
 export const FRAGE_PROJEKT = 'Opening the live container closes the open project. Continue?';
 
 // ---------- requests ----------
 // Every write of this view goes through here. `projekt_offen` (a project other than the live container is open, the server never closes one by
 // itself): ask once; on Yes open the live container the page's usual way and repeat the call once; on No nothing more happens.
-// `ohneFrage`: the automatic create never asks.
-async function senden(weg, daten, { ohneFrage = false, wiederholt = false } = {}) {
+async function senden(weg, daten, { wiederholt = false, leise = [] } = {}) {
   try {
     const r = await fetch(weg, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(daten) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 409 && j.grund === 'projekt_offen' && !wiederholt) {
-      if (ohneFrage || !(await haken.frage(FRAGE_PROJEKT))) return { ok: false, j, abgelehnt: true };
+      if (!(await haken.frage(FRAGE_PROJEKT))) return { ok: false, j, abgelehnt: true };
       const o = await haken.oeffneLive();
       if (!o?.ok) return { ok: false, j, abgelehnt: true };
       return senden(weg, daten, { wiederholt: true });
     }
-    if (!r.ok || j.ok === false) { melde(`Loop deck: ${j.text ?? GRUND_TEXTE[j.grund] ?? j.grund ?? `refused (${r.status})`}`, true); return { ok: false, j }; }
+    if (!r.ok || j.ok === false) { if (leise.includes(j.grund)) return { ok: false, j }; melde(`Loop player: ${j.text ?? GRUND_TEXTE[j.grund] ?? j.grund ?? `refused (${r.status})`}`, true); return { ok: false, j }; }
     return { ok: true, j };
-  } catch (e) { melde(`Loop deck: page server unreachable: ${e.message}`, true); return { ok: false, j: {} }; }
+  } catch (e) { melde(`Loop player: page server unreachable: ${e.message}`, true); return { ok: false, j: {} }; }
 }
 // Continuous controls (slider, knob): one request in flight per control, the latest value follows it.
 const fluege = new Map();
@@ -83,14 +82,13 @@ export async function ladeStand() {
         const r = await fetch('/loopdeck/stand');
         if (r.ok) {
           const j = await r.json();
-          stand.decks = { 1: j.decks?.['1'] ?? null, 2: j.decks?.['2'] ?? null }; stand.geladen = true;
+          stand.player = j.player ?? null; stand.geladen = true;
           uhrMelde(uhr, zahl(j.beat), zahl(j.bpm), jetzt());
         }
       } catch { /* the next event or redraw reads again */ }
       zeichneAlle();
-      anlegenFallsNoetig();
       meldeExport();
-      for (const [nr, a] of ansichten) if (stand.decks[nr]) a.riser.aktualisiere();   // the RISER bar shows when the deck holds riser pads
+      if (stand.player) for (const r of ansicht?.riser ?? []) r.aktualisiere();   // a RISER bar shows when its tracks hold riser pads
     } while (nochmal);
   } finally { ladend = false; }
 }
@@ -100,149 +98,161 @@ export async function ladeStand() {
 export const STRIP_VORGABE = false;   // collapsed by default: measured at 1920 x 1080 with the dock open, the place is 765 x 302 px and each of the 8 cell rows
                                       // is 17 px; a 28 px strip would push them under the 14 px minimum. The STRIP toggle shows it. Flip here if the place grows.
 const COLOR_TITEL = 'COLOR: the effect chosen at the main mixer (FILTER: low-pass left, high-pass right); centre is dry (double click: centre)';
-const stripSchluessel = (nr) => `loopdeck.strip.${nr}`;
-function leseStrip(nr) {
-  try { const w = globalThis.localStorage?.getItem(stripSchluessel(nr)); if (w === '1') return true; if (w === '0') return false; } catch { /* storage blocked: the default */ }
+const STRIP_SCHLUESSEL = 'loopplayer.strip';
+function leseStrip() {
+  try { const w = globalThis.localStorage?.getItem(STRIP_SCHLUESSEL); if (w === '1') return true; if (w === '0') return false; } catch { /* storage blocked: the default */ }
   return STRIP_VORGABE;
 }
-function schreibeStrip(nr, an) { try { globalThis.localStorage?.setItem(stripSchluessel(nr), an ? '1' : '0'); } catch { /* storage blocked: not remembered */ } }
+function schreibeStrip(an) { try { globalThis.localStorage?.setItem(STRIP_SCHLUESSEL, an ? '1' : '0'); } catch { /* storage blocked: not remembered */ } }
+const spurStand = (s) => stand.player?.tracks?.[s] ?? null;
 
-function baueStrip(nr, s) {
+function baueStrip(s) {
   const strip = el('div', 'ld-strip'), baender = {}, sends = {};
   const einheit = (klasse, k, text) => { const e = el('div', `ld-einheit ${klasse}`); const n = el('span', 'ld-sendname', text); e.append(k.knoten, n); strip.append(e); return n; };
   for (const [band, text] of EQ_BAENDER) {
     const k = knopf(0, (db) => {
-      const sp = stand.decks[nr]?.spuren?.[s];
+      const sp = spurStand(s);
       const loese = !!sp?.kill?.[band];   // a killed band shows its knob fully left; turning it takes the kill off in the same request
       if (sp) { sp.eq = { ...(sp.eq ?? {}), [band]: db }; if (loese) sp.kill = { ...sp.kill, [band]: false }; }
-      schickeLetzten(`eq/${nr}/${s}/${band}`, '/loopdeck/spur', { deck: nr, spur: s + 1, eq: { [band]: db }, ...(loese ? { kill: { [band]: false } } : {}) });
+      schickeLetzten(`eq/${s}/${band}`, '/loopdeck/spur', { track: s + 1, eq: { [band]: db }, ...(loese ? { kill: { [band]: false } } : {}) });
     }, { ...EQ_OPT, klasse: 'knopf ld-mini', label: `${text} EQ`, titel: `${text}: band gain in dB, fully left is off (double click: 0 dB)` });
     einheit('ld-band-einheit', k, text); baender[band] = { knopf: k };
   }
-  // COLOR is the lane's `filter` (-1..+1, centre = dry); its label names the art chosen at the main mixer
+  // COLOR is the track's `filter` (-1..+1, centre = dry); its label names the art chosen at the main mixer
   const color = knopf(0, (v) => {
-    const sp = stand.decks[nr]?.spuren?.[s]; if (sp) sp.filter = v;
-    schickeLetzten(`filter/${nr}/${s}`, '/loopdeck/spur', { deck: nr, spur: s + 1, filter: v });
+    const sp = spurStand(s); if (sp) sp.filter = v;
+    schickeLetzten(`filter/${s}`, '/loopdeck/spur', { track: s + 1, filter: v });
   }, { klasse: 'knopf ld-mini', label: 'COLOR', titel: COLOR_TITEL });
   const colorName = einheit('ld-color', color, 'COLOR'); colorName.dataset.colorname = '1'; zeigeColorName(colorName);
   for (const [art, text] of [['hall', 'HALL'], ['delay', 'DLY']]) {
     const k = knopf(-200, (db) => {
-      const sp = stand.decks[nr]?.spuren?.[s]; if (sp) sp.send = { ...(sp.send ?? {}), [art]: db };
-      schickeLetzten(`send/${nr}/${s}/${art}`, '/loopdeck/spur', { deck: nr, spur: s + 1, send: { [art]: db } });
+      const sp = spurStand(s); if (sp) sp.send = { ...(sp.send ?? {}), [art]: db };
+      schickeLetzten(`send/${s}/${art}`, '/loopdeck/spur', { track: s + 1, send: { [art]: db } });
     }, { ...SEND_OPT, klasse: 'knopf ld-mini', label: `${text} send`, titel: `${text} send in dB (double click: off)` });
-    einheit('ld-send', k, text).parentElement.dataset.send = art; sends[art] = k;
+    const sendName = einheit('ld-send', k, text); markDoor(sendName, art, 'loopdeck'); sendName.parentElement.dataset.send = art; sends[art] = k;
   }
-  // keys 1 2 3: Beat FX 1, Beat FX 2 and FX3 (Remix) of this lane, lit = assigned (the look of the 1 2 3 keys of a mixer channel)
+  // keys 1 2 3: Beat FX 1, Beat FX 2 and FX3 (Remix) of this track, lit = assigned (the look of the 1 2 3 keys of a mixer channel)
   const fxTasten = {}, fxReihe = el('div', 'ld-fxreihe');
   for (const u of FX_EINHEITEN) {
     const b = el('button', 'ld-fxtaste tb tb-klein tb-fx', u); b.type = 'button'; b.dataset.einheit = u; b.setAttribute('aria-pressed', 'false');
-    b.title = `Assign this lane to ${u === '3' ? 'FX3 (Remix)' : `Beat FX ${u}`}`;
+    b.title = `Assign this track to ${u === '3' ? 'FX3 (Remix)' : `Beat FX ${u}`}`;
     b.addEventListener('click', () => {
-      const sp = stand.decks[nr]?.spuren?.[s];
+      const sp = spurStand(s);
       const alt = !!sp?.fx?.[u], neu = !alt;
       if (sp) sp.fx = { ...(sp.fx ?? {}), [u]: neu };
-      zeichneDeck(nr);
-      senden('/loopdeck/spur', { deck: nr, spur: s + 1, fx: { [u]: neu } }).then((r) => {
-        if (!r.ok && sp && !!sp.fx?.[u] === neu) { sp.fx = { ...sp.fx, [u]: alt }; zeichneDeck(nr); }
+      zeichneSpieler();
+      senden('/loopdeck/spur', { track: s + 1, fx: { [u]: neu } }).then((r) => {
+        if (!r.ok && sp && !!sp.fx?.[u] === neu) { sp.fx = { ...sp.fx, [u]: alt }; zeichneSpieler(); }
       });
     });
     fxReihe.append(b); fxTasten[u] = b;
   }
   strip.append(fxReihe);
-  // the effect slot of the lane (second line of the strip row): menu and on/off key, see effect.js
+  // the effect slot of the track (second line of the strip row): menu and on/off key, see effect.js
   const effekt = baueEffektFach({
-    effekt: () => stand.decks[nr]?.spuren?.[s]?.effekt ?? null,
-    setze: (slot) => { const sp = stand.decks[nr]?.spuren?.[s]; if (sp) sp.effekt = slot; zeichneDeck(nr); },
-    sende: (daten) => senden('/loopdeck/effekt', { deck: nr, spur: s + 1, ...daten }),
+    effekt: () => spurStand(s)?.effekt ?? null,
+    setze: (slot) => { const sp = spurStand(s); if (sp) sp.effekt = slot; zeichneSpieler(); },
+    sende: (daten) => senden('/loopdeck/effekt', { track: s + 1, ...daten }),
   });
   strip.append(effekt.knoten);
   return { strip, baender, sends, color, colorName, fxTasten, effekt };
 }
 
-function baueSpur(nr, s) {
+function baueSpur(s) {
   const spur = el('div', 'ld-spur');
+  spur.style.setProperty('--farbe', spurFarbe(s + 1));
   // the column and cell component (session/spalte.js, shared with the pop-up), compact: head, now-playing strip, eight cells, stop; the strip row goes into its zug-slot
   const spalte = baueSpalte(spur, {
     variante: 'kompakt',
-    beiStart: (zelle) => klickZelle(nr, s, zelle),   // a filled cell launches
-    beiWahl: (zelle) => klickZelle(nr, s, zelle),    // an empty one is selected as load target
-    beiStopp: () => senden('/loopdeck/stopp', { deck: nr, spur: s + 1 }),
-    beiAblegen: (zelle, inhalt) => ablegen(nr, s + 1, zelle, inhalt),
-    beiWelleKlick: (anteil) => klickWelle(nr, s, anteil),
-    beiMenue: (zelle, anker) => oeffneZellmenue(nr, s, zelle, anker),
-    beiZiehen: (zelle, e) => schreibeZelle(e, { deck: nr, spur: s + 1, zelle }),
+    beiStart: (zelle) => klickZelle(s, zelle),   // a filled cell launches
+    beiWahl: (zelle) => klickZelle(s, zelle, true),    // the name of a filled cell or an empty cell is selected as load target (a second click lets go)
+    beiStopp: () => senden('/loopdeck/stopp', { track: s + 1 }),
+    beiAblegen: (zelle, inhalt) => ablegen(s + 1, zelle, inhalt),
+    beiWelleKlick: (anteil) => klickWelle(s, anteil),
+    beiMenue: (zelle, anker) => oeffneZellmenue(s, zelle, anker),
+    beiZiehen: (zelle, e) => schreibeZelle(e, { track: s + 1, zelle }),
   });
   const fuss = el('div', 'ld-fuss');
   const mute = el('button', 'ld-mute tb tb-mute tb-klein', 'M'); mute.type = 'button'; mute.title = 'Mute'; mute.setAttribute('aria-pressed', 'false');
   const fader = el('input', 'live-regler ld-fader'); fader.type = 'range'; fader.setAttribute('type', 'range'); fader.min = '-60'; fader.max = '6'; fader.step = '0.5'; fader.value = '0'; fader.title = 'Track volume (dB)';
   mute.addEventListener('click', () => {
-    const sp = stand.decks[nr]?.spuren?.[s];
+    const sp = spurStand(s);
     const alt = sp?.mute ?? false, neu = !alt;
     if (sp) sp.mute = neu;
-    zeichneDeck(nr);
-    senden('/loopdeck/spur', { deck: nr, spur: s + 1, mute: neu }).then((r) => { if (!r.ok && sp && sp.mute === neu) { sp.mute = alt; zeichneDeck(nr); } });
+    zeichneSpieler();
+    senden('/loopdeck/spur', { track: s + 1, mute: neu }).then((r) => { if (!r.ok && sp && sp.mute === neu) { sp.mute = alt; zeichneSpieler(); } });
   });
   fader.addEventListener('input', () => {
-    const v = Number(fader.value), sp = stand.decks[nr]?.spuren?.[s];
+    const v = Number(fader.value), sp = spurStand(s);
     if (sp) sp.fader_db = v;
-    schickeLetzten(`fader/${nr}/${s}`, '/loopdeck/spur', { deck: nr, spur: s + 1, fader_db: v });
+    schickeLetzten(`fader/${s}`, '/loopdeck/spur', { track: s + 1, fader_db: v });
   });
   fuss.append(mute, fader);   // COLOR lives in the STRIP row only
-  const kz = baueStrip(nr, s);
+  const kz = baueStrip(s);
   spur.querySelector('.zug-slot').append(kz.strip);
   spur.append(fuss);
   return { spur, spalte, mute, fader, strip: kz };
 }
 
-function baueDeck(wurzel, nr) {
+function bauePlayer(wurzel) {
   wurzel.classList.add('loopdeck-bau');
   const kopf = el('div', 'ld-kopfzeile');
-  const name = el('span', 'ld-deckname', `LOOP ${nr}`);
+  const name = el('span', 'ld-deckname', 'LOOP PLAYER');
   const raster = el('span', 'ld-raster'); raster.setAttribute('role', 'group'); raster.setAttribute('aria-label', 'Launch grid');
   const rasterKnoepfe = RASTER.map(([wert, text]) => {
     const b = el('button', 'ld-r tb tb-klein', text); b.type = 'button'; b.dataset.raster = wert; b.title = `Launch on the next grid point: ${text}`;
     b.addEventListener('click', () => {
-      const d = stand.decks[nr], alt = d?.raster;
-      if (d) { d.raster = wert; zeichneDeck(nr); }
-      senden('/loopdeck/raster', { deck: nr, raster: wert }).then((r) => { if (!r.ok && d && d.raster === wert) { d.raster = alt; zeichneDeck(nr); } });
+      const d = stand.player, alt = d?.raster;
+      if (d) { d.raster = wert; zeichneSpieler(); }
+      senden('/loopdeck/raster', { raster: wert }).then((r) => { if (!r.ok && d && d.raster === wert) { d.raster = alt; zeichneSpieler(); } });
     });
     raster.append(b); return b;
   });
-  const stopAlle = el('button', 'ld-stopall tb tb-stop', 'STOP ALL'); stopAlle.type = 'button';
-  stopAlle.addEventListener('click', () => senden('/loopdeck/stopp', { deck: nr }));
+  const stopAlle = el('button', 'ld-stopall tb tb-stop', 'STOP ALL'); stopAlle.type = 'button'; stopAlle.title = 'Stop every track on the next grid point';
+  stopAlle.addEventListener('click', () => senden('/loopdeck/stopp', {}));
   const set = el('button', 'ld-set tb', 'SET'); set.type = 'button'; set.title = 'Set menu'; set.setAttribute('aria-haspopup', 'true');
   const menue = el('div', 'ld-setmenu'); menue.hidden = true;
   const schliesseSet = () => { menue.hidden = true; set.classList.remove('an'); };
   const setMenue = baueSetMenue(menue, {
     schliesse: schliesseSet, frage: (t) => haken.frage(t), liste: holeSets,
-    speichern: (name) => speichereSet(nr, name), laden: (name) => ladeSet(nr, name), leeren: () => leereDeck(nr),
+    belegt: () => (stand.player?.tracks ?? []).flatMap((t, i) => (t.zellen?.some(Boolean) ? [i + 1] : [])),
+    speichern: (n) => speichereSet(n), laden: (n) => ladeSet(n), leeren: () => leerePlayer(),
   });
   set.addEventListener('click', () => { menue.hidden = !menue.hidden; set.classList.toggle('an', !menue.hidden); if (!menue.hidden) setMenue.zuruecksetzen(); });
-  const neu = el('button', 'ld-neu tb', 'CREATE DECK'); neu.type = 'button'; neu.hidden = true; neu.title = 'Create this loop deck in the live container';
-  neu.addEventListener('click', () => anlegen(nr));
-  const hinweis = el('span', 'ld-hinweis', 'The live container is not open: CREATE DECK opens it.'); hinweis.hidden = true;
-  const stripTaste = el('button', 'ld-strip-taste tb', 'STRIP'); stripTaste.type = 'button'; stripTaste.title = 'Show or hide the lane strip row (EQ, COLOR, sends, FX 1 2 3)';
+  // without an open live project: one line and the way to open it, nothing else
+  const zu = el('div', 'ld-zu'); zu.hidden = true;
+  const hinweis = el('span', 'ld-hinweis', 'The live set is not open: the loop player needs it.');
+  const oeffnen = el('button', 'ld-oeffnen tb', 'OPEN LIVE SET'); oeffnen.type = 'button';
+  oeffnen.addEventListener('click', async () => { const o = await haken.oeffneLive(); if (o?.ok) await ladeStand(); });
+  zu.append(hinweis, oeffnen);
+  const stripTaste = el('button', 'ld-strip-taste tb', 'STRIP'); stripTaste.type = 'button'; stripTaste.title = 'Show or hide the track strip row (EQ, COLOR, sends, FX 1 2 3)';
   const setzeStrip = (an) => { wurzel.classList.toggle('mit-strip', an); stripTaste.classList.toggle('an', an); stripTaste.setAttribute('aria-pressed', String(an)); };
-  setzeStrip(leseStrip(nr));
-  stripTaste.addEventListener('click', () => { const an = !wurzel.classList.contains('mit-strip'); setzeStrip(an); schreibeStrip(nr, an); });
+  setzeStrip(leseStrip());
+  stripTaste.addEventListener('click', () => { const an = !wurzel.classList.contains('mit-strip'); setzeStrip(an); schreibeStrip(an); });
+  const leeren = el('button', 'ld-clear tb tb-gefahr', '✕ CLEAR'); leeren.type = 'button'; leeren.disabled = true;
+  leeren.title = 'Select a filled cell (click its name), then clear it. Delete or Backspace does the same.';
+  leeren.addEventListener('click', () => loescheZelle());
   const gross = el('button', 'ld-gross tb', '⤢'); gross.type = 'button'; gross.title = GROSS_TITEL;
-  gross.addEventListener('click', () => grossHaken?.(nr, gross));
-  name.addEventListener('dblclick', () => grossHaken?.(nr, gross));
+  gross.addEventListener('click', () => grossHaken?.(gross));
+  name.addEventListener('dblclick', () => grossHaken?.(gross));
   name.title = GROSS_TITEL;
-  kopf.append(name, raster, hinweis, stopAlle, set, stripTaste, neu, gross);
+  const laengen = el('span', 'ld-laengen'); laengen.dataset.recLengths = '1';
+  kopf.append(name, raster, laengen, stopAlle, leeren, set, stripTaste, gross);
   const rumpf = el('div', 'ld-rumpf');
   // the scene column has the row template of a track (head, strip, cell rows, stop, [strip row], foot): its buttons sit exactly beside the cell rows
   const szenen = el('div', 'ld-szenen'), szenenZeilen = el('div', 'ld-szenenzeilen');
+  szenenZeilen.style.setProperty('--zellen', String(ZELLEN));   // the same row template as the cells beside it
   for (let z = 1; z <= ZELLEN; z++) {
     const b = el('button', 'ld-szene tb tb-klein', String(z)); b.type = 'button'; b.dataset.zeile = String(z); b.title = `Launch row ${z} of all tracks`;
-    b.addEventListener('click', () => senden('/loopdeck/szene', { deck: nr, zeile: z }));
+    b.addEventListener('click', () => senden('/loopdeck/szene', { zeile: z }));
     szenenZeilen.append(b);
   }
-  szenen.append(el('span', 'ld-szenenluecke'), el('span', 'ld-szenenluecke'), szenenZeilen, el('span', 'ld-szenenluecke'), el('span', 'ld-szenenluecke ld-szenenstrip'), el('span', 'ld-szenenluecke'));
+  szenen.append(el('span', 'ld-szenenluecke ld-szenenkopf', 'SCENE'), el('span', 'ld-szenenluecke ld-szenenwelle'), szenenZeilen, el('span', 'ld-szenenluecke'), el('span', 'ld-szenenluecke ld-szenenstrip'), el('span', 'ld-szenenluecke ld-szenenfuss'));
   const spurenKnoten = el('div', 'ld-spuren');
-  const spuren = Array.from({ length: SPUREN }, (_, s) => { const x = baueSpur(nr, s); spurenKnoten.append(x.spur); return x; });
-  rumpf.append(szenen, spurenKnoten);
-  // cells are at least 20 px high: when the deck is lower, the rows scroll (all tracks and the scene column together) instead of lying under STOP
+  spurenKnoten.style.setProperty('--spuren', String(SPUREN));
+  const spuren = Array.from({ length: SPUREN }, (_, s) => { const x = baueSpur(s); spurenKnoten.append(x.spur); return x; });
+  rumpf.append(spurenKnoten, szenen);
+  // cells have a smallest height: when the player is lower, the rows scroll (all tracks and the scene column together) instead of lying under STOP
   let gleiche = false;
   rumpf.addEventListener('scroll', (e) => {
     if (gleiche || !(e.target instanceof Element) || !e.target.matches('.zellen, .ld-szenenzeilen')) return;
@@ -251,63 +261,69 @@ function baueDeck(wurzel, nr) {
     gleiche = false;
     markiereSchnitt();
   }, true);
-  // cut hint (UI check M1): `ld-schnitt` on the body of the deck while rows lie below the visible area; the CSS fades the lower edge of the rows
+  // cut hint (UI check M1): `ld-schnitt` on the body while rows lie below the visible area; the CSS fades the lower edge of the rows
   const markiereSchnitt = () => {
     const z = rumpf.querySelector('.zellen');
     rumpf.classList.toggle('ld-schnitt', !!z && z.scrollHeight > z.clientHeight + 2 && z.scrollTop + z.clientHeight < z.scrollHeight - 2);
   };
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(markiereSchnitt).observe(rumpf);
-  const zellmenue = baueMenue((koerper) => { const m = zellmenue.ctx; if (m) zelleAendern(nr, m, koerper); });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { markiereSchnitt(); zeigeSpielende(); }).observe(rumpf);
+  const zellmenue = baueMenue((koerper) => { const m = zellmenue.ctx; if (m) zelleAendern(m, koerper); });
   zellmenue.ctx = null;
-  // the RISER bar (riser.js): the word cell of pad p is row ((p - 1) mod 8) + 1 of track ceil(p / 8); the bar marks it with the state of its riser
-  const riser = baueRiserLeiste(nr, { senden, zelle: (pad) => (pad >= 1 && pad <= PADS ? spuren[Math.ceil(pad / 8) - 1]?.spur.querySelector(`.zelle[data-zelle="${((pad - 1) % 8) + 1}"]`) ?? null : null) });
-  wurzel.append(kopf, menue, riser.knoten, rumpf, zellmenue.knoten);
-  return { wurzel, name, rasterKnoepfe, neu, hinweis, menue, zellmenue, spuren, riser, ziel: null, neuVersucht: false };
+  // one RISER bar per half of the player (riser.js): the word cell of pad p is row ((p - 1) mod 8) + 1 of track ceil(p / 8) of the half
+  const riser = Array.from({ length: SPUREN / HAELFTE }, (_, h) => {
+    const erste = h * HAELFTE + 1;
+    return baueRiserLeiste(erste, { senden, zelle: (pad) => (pad >= 1 && pad <= PADS
+      ? spuren[erste - 1 + Math.ceil(pad / ZELLEN) - 1]?.spur.querySelector(`.zelle[data-zelle="${((pad - 1) % ZELLEN) + 1}"]`) ?? null : null) });
+  });
+  wurzel.append(kopf, menue, ...riser.map((r) => r.knoten), zu, rumpf, zellmenue.knoten);
+  drawRecordLengths();
+  return { wurzel, name, rasterKnoepfe, zu, leeren, menue, zellmenue, spuren, riser, rumpf, ziel: null, zielLeer: true, gezeigt: '' };
 }
 
 // ---------- actions ----------
 // A click in the strip jumps the track to the slice under the pointer (the playing cell, else the last one that played; the server decides).
 // A one-shot has no slices: nothing is posted. Without any cell known the server answers nichts_gespielt, which the page shows.
-function klickWelle(nr, s, anteil) {
-  const sp = stand.decks[nr]?.spuren?.[s];
+function klickWelle(s, anteil) {
+  const sp = spurStand(s);
   const n = sp?.lauf?.zelle ?? sp?.lauf?.zuletzt ?? null;
   if (n !== null && sp?.zellen?.[n - 1]?.art === 'einmal') return;
   const slice = Math.min(8, Math.max(1, Math.floor(anteil * 8) + 1));
-  senden('/loopdeck/sprung', { deck: nr, spur: s + 1, slice });
+  senden('/loopdeck/sprung', { track: s + 1, slice });
 }
-function klickZelle(nr, s, zelle) {
-  const d = stand.decks[nr], sp = d?.spuren?.[s];
-  if (sp?.zellen?.[zelle - 1]) { senden('/loopdeck/start', { deck: nr, spur: s + 1, zelle }); return; }
-  const a = ansichten.get(nr);
+function klickZelle(s, zelle, waehlen = false) {
+  const sp = spurStand(s), belegt = !!sp?.zellen?.[zelle - 1];
+  if (belegt && !waehlen) { senden('/loopdeck/start', { track: s + 1, zelle }); return; }
+  const a = ansicht;
   if (!a) return;
-  a.ziel = { spur: s + 1, zelle }; letztesDeck = nr; exportDeck = null;   // one load target per deck; a new selection overrides the toggle
-  zeichneDeck(nr);
+  if (a.ziel && a.ziel.track === s + 1 && a.ziel.zelle === zelle) a.ziel = null;   // the selected cell clicked again: let go
+  else { a.ziel = { track: s + 1, zelle }; a.zielLeer = !belegt; }   // ONE load target in all: an occupied cell too (LOAD then replaces it, or swaps when it plays)
+  zeichneSpieler();
   meldeExport();
 }
-// Drop on a cell: a library row / module entry loads into it, a cell of any deck moves into it. The target changes only after the server said ok
+// Drop on a cell: a library row / module entry loads into it, a cell of any track moves into it. The target changes only after the server said ok
 // (the stand is read again); a drop on the cell the drag started from does nothing and posts nothing.
 let ablageLaeuft = false;
-async function ablegen(nr, spur, zelle, inhalt) {
+async function ablegen(track, zelle, inhalt) {
   if (ablageLaeuft) return;
   if (inhalt.art === 'zelle') {
     const von = inhalt.von;
-    if (von.deck === nr && von.spur === spur && von.zelle === zelle) return;
+    if (von.track === track && von.zelle === zelle) return;
     ablageLaeuft = true;
     try {
-      const r = await senden('/loopdeck/bewegen', { von, nach: { deck: nr, spur, zelle } });
+      const r = await senden('/loopdeck/bewegen', { von, nach: { track, zelle } });
       if (!r.ok) return;
-      melde(`Moved to LOOP ${nr}, track ${spur}, cell ${zelle}`);
+      melde(`Moved to ${zielLang({ track, zelle })}`);
       await ladeStand();
     } finally { ablageLaeuft = false; }
     return;
   }
   ablageLaeuft = true;
-  try { await ladeInZelle(nr, spur, zelle, inhalt.quelle); } finally { ablageLaeuft = false; }
+  try { await ladeInZelle(track, zelle, inhalt.quelle); } finally { ablageLaeuft = false; }
 }
-async function ladeInZelle(nr, spur, zelle, quelle) {
-  const r = await senden('/loopdeck/laden', { deck: nr, spur, zelle, quelle });
+async function ladeInZelle(track, zelle, quelle) {
+  const r = await senden('/loopdeck/laden', { track, zelle, quelle });
   if (!r.ok) return false;
-  melde(`Loaded into LOOP ${nr}, track ${r.j.spur ?? spur}, cell ${r.j.zelle ?? zelle}`);
+  melde(`Loaded into ${zielLang({ track: r.j.track ?? track, zelle: r.j.zelle ?? zelle })}`);
   await ladeStand();
   return true;
 }
@@ -321,131 +337,149 @@ async function holeSets() {
     return Array.isArray(j.sets) ? j.sets : null;
   } catch { return null; }
 }
-async function speichereSet(nr, name) {
-  const r = await senden('/loopset/speichern', { deck: nr, name });
-  if (r.ok) melde(`Set "${name}" saved from LOOP ${nr}`);
+async function speichereSet(name) {
+  const r = await senden('/loopset/speichern', { name });
+  if (r.ok) melde(`Set "${name}" saved from the loop player`);
   return r.ok;
 }
-async function ladeSet(nr, name) {
-  const r = await senden('/loopset/laden', { deck: nr, name });
+async function ladeSet(name) {
+  const r = await senden('/loopset/laden', { name });
   if (!r.ok) return false;
-  melde(`Set "${name}" loaded into LOOP ${nr}`);
+  // tracks that sound keep their mixer (the server's `mixer_kept`): said in one short line
+  const behalten = Array.isArray(r.j.mixer_kept) && r.j.mixer_kept.length ? `. Track${r.j.mixer_kept.length > 1 ? 's' : ''} ${r.j.mixer_kept.join(', ')} kept the mixer (playing)` : '';
+  melde(`Set "${name}" loaded into the loop player${behalten}`);
   await ladeStand();
   return true;
 }
-async function leereDeck(nr) {
-  const r = await senden('/loopdeck/leeren', { deck: nr });
+async function leerePlayer() {
+  const r = await senden('/loopdeck/leeren', {});
   if (!r.ok) return false;
-  melde(`LOOP ${nr} cleared`);
+  melde('Loop player cleared');
   await ladeStand();
   return true;
 }
 
-// The launch grid of a deck as the place has it (the large view shows the same value); null before the stand is read.
-export const deckRaster = (nr) => stand.decks[nr]?.raster ?? null;
-export const zielVon = (nr) => ansichten.get(nr)?.ziel ?? null;
-// The export row of the track decks (P5) and the library buttons share this one target: the deck of the toggle, else the deck that holds the
-// selected cell, else the only loop deck there is, else deck 1; plus the selected cell when it lies in that deck.
-const deckDa = (nr) => !!stand.decks[nr];
-export const loopdeckAnzahl = () => (deckDa(1) ? 1 : 0) + (deckDa(2) ? 1 : 0);
-export function exportZiel() {
-  let nr = exportDeck ?? letztesDeck;
-  if (nr === null || !deckDa(nr)) nr = deckDa(1) === deckDa(2) ? 1 : deckDa(2) ? 2 : 1;
-  const z = zielVon(nr);
-  return z ? { deck: nr, spur: z.spur, zelle: z.zelle } : { deck: nr, spur: null, zelle: null };
-}
-export function setzeExportDeck(nr) { exportDeck = nr === 2 ? 2 : 1; meldeExport(); }
-export function wechsleExportDeck() { setzeExportDeck(exportZiel().deck === 1 ? 2 : 1); }
+// The launch grid of the player (the large view shows the same value); null before the stand is read.
+export const playerRaster = () => stand.player?.raster ?? null;
+// The chosen target cell ({ track, zelle }) or null: the one cell the owner clicked in the player.
+export const zielWahl = () => (ansicht?.ziel ? { ...ansicht.ziel } : null);
+// The export keys and the library buttons share this one target: the selected cell, else nothing (the server takes the first empty cell).
+export const exportZiel = () => zielWahl() ?? { track: null, zelle: null };
 export function beiExportAenderung(f) { hoerer.add(f); }
 function meldeExport() { for (const f of hoerer) f(); }
-// Library buttons -> L1 / L2: load `quelle` ({ sha } ...) into the selected cell of deck nr, or let the server pick the first empty one.
-export async function ladeInDeck(nr, quelle) {
-  const z = zielVon(nr);
-  const r = await senden('/loopdeck/laden', z ? { deck: nr, spur: z.spur, zelle: z.zelle, quelle } : { deck: nr, quelle });
+// Click again or Esc: let go of the target (the first empty cell of the player is the target again).
+export function loeseZiel() {
+  if (!ansicht?.ziel) return false;
+  ansicht.ziel = null; zeichneSpieler(); meldeExport();
+  return true;
+}
+// What the one target is right now, and what LOAD does there (model.js ladeZiel): from the stand as the page holds it.
+export const aktuellesZiel = () => ladeZiel(stand.player, zielWahl());
+export function escTaste(e) {
+  if (e.key !== 'Escape' || e.defaultPrevented || inFeld(e) || !zielWahl()) return false;
+  loeseZiel(); e.stopPropagation?.();   // the first Esc only lets go of the target (a second one closes the drawer)
+  return true;
+}
+if (typeof document !== 'undefined') document.addEventListener?.('keydown', escTaste, true);
+// Loads `quelle` ({ sha } | { loop } ...) into the cell `ziel` ({ track, zelle }); always sent, so the target line says what happens.
+// Without `ziel` (the MODULES tab): the selected cell, else the server picks the first empty one.
+export async function ladeInPlayer(quelle, ziel = null, art = 'laden') {
+  const z = ziel ?? zielWahl();
+  const r = await senden('/loopdeck/laden', z ? { track: z.track, zelle: z.zelle, quelle } : { quelle });
   if (!r.ok) return false;
-  const a = ansichten.get(nr); if (a) a.ziel = null;
-  melde(`Loaded into LOOP ${nr}, track ${r.j.spur ?? '?'}, cell ${r.j.zelle ?? '?'}`);
+  if (ansicht) ansicht.ziel = null;
+  melde(ladeMeldung(art, { track: z?.track ?? r.j.track ?? '?', zelle: z?.zelle ?? r.j.zelle ?? '?' }));
   await ladeStand();
   return true;
 }
 
-// B5 hot swap: the track a swap from the library hits (selected cell of a playing track, else the only playing track), and the swap itself.
-// POST /loopdeck/tausch loads `quelle` into the cell that plays and restarts it on the grid at the phase the old audio has, without a gap.
-export async function tauschZielJetzt() { await ladeStand(); return tauschZiel(stand.decks, { 1: zielVon(1), 2: zielVon(2) }, letztesDeck); }
+// Hot swap from the library: POST /loopdeck/tausch loads `quelle` into the cell that plays and restarts it on the grid at the phase the old audio has,
+// without a gap. Returns true (done), false (refused, the reason is on the page) or 'still' (nothing plays there any more: say nothing, the caller replaces).
 export async function tauscheSpur(ziel, quelle) {
-  const r = await senden('/loopdeck/tausch', { deck: ziel.deck, spur: ziel.spur, quelle });
-  if (!r.ok) return false;
+  const r = await senden('/loopdeck/tausch', { track: ziel.track, quelle }, { leise: ['spur_still'] });
+  if (!r.ok) return r.j?.grund === 'spur_still' ? 'still' : false;
   await ladeStand();
   return true;
 }
+// The stand as the page holds it (null: no live project or not read yet) and whether it was read at all.
+export const standPlayer = () => stand.player;
+export const standGeladen = () => stand.geladen;
 
-// EXPORT / LOOP -> 1..4 of track deck `von`: the running loop goes into loop deck track `spur` (cell: the selected one when it lies in that track,
-// else the first empty one) or, without `spur`, into the first empty cell of the target deck. The server opens or creates the live container.
+// EXPORT of track deck `von`: the running loop goes into the first empty cell of the player. The server opens or creates
+// the live container. `track` (the SEQ head's target key): into that track (cell: the selected one when it lies there, else the first empty one).
 export const exportBusy = (von) => exportLaeuft.has(von);
-// The stand is read once for the export row even when no loop place shows (the L1/L2 toggle and the target need it).
+// The stand is read once for the export keys even when the player view does not show (the target needs it).
 export function sorgeFuerStand() { if (!standAngefragt) ladeStand(); }
-export async function exportiereVonDeck(von, spur = null) {
-  return schickeExport(von, { von_deck: von }, spur, () => 'Loop exported');
+export async function exportiereVonDeck(von, track = null) {
+  return schickeExport(von, { von_deck: von }, track, () => 'Loop exported');
 }
-// SEQ place -> loop deck: the same request with the deck rendered offline as the source (POST /loopdeck/laden { quelle: { von_seq } }).
+// SEQ place -> loop player: the same request with the deck rendered offline as the source (POST /loopdeck/laden { quelle: { von_seq } }).
 // The busy key is `seq<platz>`, apart from the track deck numbers.
-export async function exportiereVonSeq(platz, spur = null) {
-  return schickeExport(`seq${platz}`, { von_seq: platz }, spur, () => `SEQ ${'ABCD'[platz - 1] ?? platz} exported`);
+export async function exportiereVonSeq(platz, track = null) {
+  return schickeExport(`seq${platz}`, { von_seq: platz }, track, () => `SEQ ${pultPlaceIds[platz - 1] ?? platz} exported`);
 }
-async function schickeExport(schluessel, quelle, spur, wort) {
+async function schickeExport(schluessel, quelle, track, wort) {
   if (exportLaeuft.has(schluessel)) return false;   // one request per source: a double click does not fill two cells
   exportLaeuft.add(schluessel); meldeExport();
-  try { return await sendeExport(quelle, spur, wort); } finally { exportLaeuft.delete(schluessel); meldeExport(); }
+  try { return await sendeExport(quelle, track, wort); } finally { exportLaeuft.delete(schluessel); meldeExport(); }
 }
-async function sendeExport(quelle, spur, wort) {
+async function sendeExport(quelle, track, wort) {
   const ziel = exportZiel();
-  const koerper = { deck: ziel.deck, quelle };
-  if (spur !== null) { koerper.spur = spur; if (ziel.spur === spur) koerper.zelle = ziel.zelle; }
+  const koerper = { quelle };
+  if (track !== null) { koerper.track = track; if (ziel.track === track) koerper.zelle = ziel.zelle; }
   const r = await senden('/loopdeck/laden', koerper);
   if (!r.ok) return false;
-  const a = ansichten.get(ziel.deck); if (a) a.ziel = null;
+  if (ansicht) ansicht.ziel = null;
   // `hinweis` is the server's warning that the cell is not the plain loop asked for (a capped SEQ render): it is shown with the confirmation, in the error
   // style so it is not mistaken for a clean export.
   const hinweis = typeof r.j.hinweis === 'string' && r.j.hinweis ? `. ${r.j.hinweis}` : '';
-  melde(`${wort()} to LOOP ${ziel.deck} track ${r.j.spur ?? '?'}, cell ${r.j.zelle ?? '?'}${hinweis}`, hinweis !== '');
+  melde(`${wort()} to loop player, track ${r.j.track ?? koerper.track ?? '?'}, row ${r.j.zelle ?? '?'}${hinweis}`, hinweis !== '');
   await ladeStand();
   return true;
 }
 
+// ---------- clearing a cell ----------
+// Takes the loop out of the selected cell (the cell menu's Clear: { leeren: true }, one undo step). The selection stays on the now empty
+// cell, so the next load goes there. A cell that plays is cleared like any other: the server leaves the run as it is and the track shows
+// "playing (cell cleared)" until it is stopped or another cell starts.
+const zielZelle = () => { const z = ansicht?.ziel; return z ? stand.player?.tracks?.[z.track - 1]?.zellen?.[z.zelle - 1] ?? null : null; };
+export async function loescheZelle() {
+  const z = ansicht?.ziel ? { ...ansicht.ziel } : null;
+  if (!z || !zielZelle()) return false;
+  const r = await senden('/loopdeck/zelle', { track: z.track, zelle: z.zelle, leeren: true });
+  if (!r.ok) return false;
+  ansicht.zielLeer = true;
+  melde(`Cleared ${zielLang(z)}`);
+  await ladeStand();
+  return true;
+}
+// Delete or Backspace clears the selected cell (not while the focus is in a field, and only while the person sees that selection: audit DJ-2). The listener
+// sits on the document: another view hides the player by CSS (no offsetParent), and the large pop-up lies over it with a selection of its own.
+const zielSichtbar = () => !!ansicht && sichtbar(ansicht.wurzel) && ansicht.wurzel.offsetParent !== null && !document.body?.querySelector?.('.ldg-overlay');
+const inFeld = (e) => { const t = e?.target; const n = String(t?.tagName ?? '').toLowerCase(); return n === 'input' || n === 'textarea' || n === 'select' || t?.isContentEditable === true; };
+export function loescheTaste(e) {
+  if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || inFeld(e) || !zielZelle() || !zielSichtbar()) return false;
+  e.preventDefault?.();
+  loescheZelle();
+  return true;
+}
+if (typeof document !== 'undefined') document.addEventListener?.('keydown', loescheTaste);
+
 // ---------- cell menu ----------
-function oeffneZellmenue(nr, s, zelle, anker) {
-  const a = ansichten.get(nr), z = stand.decks[nr]?.spuren?.[s]?.zellen?.[zelle - 1];
+function oeffneZellmenue(s, zelle, anker) {
+  const a = ansicht, z = spurStand(s)?.zellen?.[zelle - 1];
   if (!a || !z) return;   // an empty cell has no menu
-  a.zellmenue.ctx = { spur: s + 1, zelle };
+  a.zellmenue.ctx = { track: s + 1, zelle };
   a.zellmenue.oeffne(z, anker);
 }
-async function zelleAendern(nr, ctx, koerper) {
-  const r = await senden('/loopdeck/zelle', { deck: nr, spur: ctx.spur, zelle: ctx.zelle, ...koerper });
+async function zelleAendern(ctx, koerper) {
+  const r = await senden('/loopdeck/zelle', { track: ctx.track, zelle: ctx.zelle, ...koerper });
   if (r.ok) await ladeStand();
 }
-if (typeof document !== 'undefined') {   // a click outside closes the open menus
+if (typeof document !== 'undefined') {   // a click outside closes the open menu
   document.addEventListener?.('pointerdown', (e) => {
-    for (const a of ansichten.values()) if (a.zellmenue.istOffen() && !a.zellmenue.knoten.contains(e.target)) a.zellmenue.schliesse();
+    if (ansicht?.zellmenue.istOffen() && !ansicht.zellmenue.knoten.contains(e.target)) ansicht.zellmenue.schliesse();
   });
-}
-
-// Asks the server which project is open right now (awaited, not the page's cached live.projekt: a `proj` event reads the stand before pruefeLive has
-// run, and creating a deck while another project is open is answered 409 projekt_offen). Anything but the live set, or no answer: false.
-async function liveJetztOffen() {
-  try { return (await (await fetch('/proj/aktuell?nur=rev')).json()).slug === 'live'; } catch { return false; }
-}
-async function anlegen(nr, automatisch = false) {
-  if (automatisch && !(await liveJetztOffen())) { const a = ansichten.get(nr); if (a) a.neuVersucht = false; return; }   // the try is not used up: the live set may open later
-  const r = await senden('/loopdeck/neu', { deck: nr }, { ohneFrage: automatisch });
-  if (r.ok) await ladeStand();
-}
-// A deck that does not exist yet is created once when its place shows (spec 7), but only while the live container is already open: creating
-// opens it, which closes a production project. Otherwise the head shows CREATE DECK and a hint; the button asks first (senden).
-function anlegenFallsNoetig() {
-  if (!stand.geladen || !haken.liveOffen()) return;
-  for (const [nr, a] of ansichten) {
-    if (stand.decks[nr] === null && !a.neuVersucht && sichtbar(a.wurzel)) { a.neuVersucht = true; anlegen(nr, true); }
-  }
 }
 
 // ---------- drawing ----------
@@ -453,22 +487,27 @@ function sichtbar(w) {
   for (let e = w; e; e = e.parentElement) if (e.hidden || e.classList?.contains('platz-aus')) return false;
   return true;
 }
-export function zeichneDeck(nr) {
-  const a = ansichten.get(nr);
+export function zeichneSpieler() {
+  const a = ansicht;
   if (!a) return;
-  const v = deckAnsicht(stand.decks[nr], nr);
-  if (a.ziel && stand.decks[nr]?.spuren?.[a.ziel.spur - 1]?.zellen?.[a.ziel.zelle - 1]) a.ziel = null;   // the target got filled meanwhile
-  if (a.zellmenue.istOffen() && !stand.decks[nr]?.spuren?.[a.zellmenue.ctx.spur - 1]?.zellen?.[a.zellmenue.ctx.zelle - 1]) a.zellmenue.schliesse();
-  a.neu.hidden = v.da || !stand.geladen;
-  a.hinweis.hidden = a.neu.hidden || haken.liveOffen();
-  a.wurzel.classList.toggle('leer', !v.da);
+  const v = playerAnsicht(stand.player);
+  const belegt = (z) => !!stand.player?.tracks?.[z.track - 1]?.zellen?.[z.zelle - 1];
+  if (a.ziel && a.zielLeer && belegt(a.ziel)) a.ziel = null;   // an empty target got filled meanwhile (by someone else): not selected any more
+  if (a.ziel && !stand.player) a.ziel = null;
+  { const f = zielZelle();
+    a.leeren.disabled = !f;
+    a.leeren.title = f ? `Clear ${zielLang(a.ziel)} ("${f.name ?? ''}"); undo restores it. Delete or Backspace does the same.` : 'Select a filled cell (click its name), then clear it. Delete or Backspace does the same.'; }
+  if (a.zellmenue.istOffen() && !belegt(a.zellmenue.ctx)) a.zellmenue.schliesse();
+  const zu = stand.geladen && !v.da;   // no open live project: the band shows one line and OPEN LIVE SET
+  a.zu.hidden = !zu;
+  a.wurzel.classList.toggle('leer', zu);
   for (const b of a.rasterKnoepfe) { const an = b.dataset.raster === v.raster; b.classList.toggle('an', an); b.setAttribute('aria-pressed', String(an)); }
   v.spuren.forEach((s, k) => {
     const x = a.spuren[k];
     x.spur.className = `ld-spur${s.spielt ? ' spielt' : ''}${s.verwaist ? ' verwaist' : ''}${s.mute ? ' stumm' : ''}`;
     x.mute.classList.toggle('an', s.mute); x.mute.setAttribute('aria-pressed', String(s.mute));
     if (document.activeElement !== x.fader) x.fader.value = String(s.faderDb);
-    const roh = stand.decks[nr]?.spuren?.[k];
+    const roh = spurStand(k);
     for (const art of ['hall', 'delay']) if (!x.strip.sends[art].gegriffen()) x.strip.sends[art].setze(Number(roh?.send?.[art] ?? -200));
     if (!x.strip.color.gegriffen()) x.strip.color.setze(s.filter);
     zeigeColorName(x.strip.colorName);
@@ -478,23 +517,32 @@ export function zeichneDeck(nr) {
     }
     x.strip.effekt.zeichne(roh?.effekt ?? null);
     for (const u of FX_EINHEITEN) { const t = x.strip.fxTasten[u], an = !!roh?.fx?.[u]; t.classList.toggle('an', an); t.setAttribute('aria-pressed', String(an)); }
-    x.spalte.zeichne({ kurz: s.name, name: s.titel, zellen: roh?.zellen ?? [], lauf: s.lauf }, a.ziel && a.ziel.spur === s.nr ? a.ziel.zelle : null, uhr.bpm);
+    x.spalte.zeichne({ kurz: `L${k + 1}`, name: s.titel, zellen: roh?.zellen ?? [], lauf: s.lauf }, a.ziel && a.ziel.track === k + 1 ? a.ziel.zelle : null, uhr.bpm);
   });
   zeichnePositionen(jetzt());
   starteSchleife();
+  zeigeSpielende();
 }
-function zeigeHinweis(nr) { const a = ansichten.get(nr); if (a) a.hinweis.hidden = a.neu.hidden || haken.liveOffen(); }
-export function zeichneAlle() { for (const nr of ansichten.keys()) zeichneDeck(nr); }
+export const zeichneAlle = () => zeichneSpieler();
+// What plays is not scrolled away: when the set of playing and waiting rows changes while rows are cut off, the rows scroll to the first of them.
+function zeigeSpielende() {
+  const a = ansicht;
+  const liste = a?.rumpf.querySelector('.zellen');
+  if (!liste || !(liste.scrollHeight > liste.clientHeight + 2)) return;
+  const zeilen = [...new Set(playerAnsicht(stand.player).spuren.flatMap((s) => s.zellen.filter((z) => z.zustand === 'spielt' || z.zustand === 'wartend').map((z) => z.nr)))].sort((x, y) => x - y);
+  if (!zeilen.length) return;
+  const hoehe = liste.scrollHeight / ZELLEN, oben = liste.scrollTop, unten = oben + liste.clientHeight;
+  if ((zeilen[0] - 1) * hoehe >= oben - 1 && zeilen[zeilen.length - 1] * hoehe <= unten + 1) return;
+  const ziel = Math.round((zeilen[0] - 1) * hoehe);
+  for (const z of a.rumpf.querySelectorAll('.zellen, .ld-szenenzeilen')) z.scrollTop = ziel;
+}
 
 // Play position of every playing track (the head over the waveform and the progress edge of the lit cell).
 export function zeichnePositionen(t) {
   const beat = beatJetzt(uhr, t);
-  for (const [nr, a] of ansichten) {
-    const v = deckAnsicht(stand.decks[nr], nr);
-    v.spuren.forEach((_, k) => a.spuren[k].spalte.position(beat, uhr.bpm));
-  }
+  for (const x of ansicht?.spuren ?? []) x.spalte.position(beat, uhr.bpm);
 }
-function istAktiv() { return [...ansichten.keys()].some((nr) => deckAnsicht(stand.decks[nr], nr).spuren.some((s) => s.spielt)); }
+const istAktiv = () => !!ansicht && playerAnsicht(stand.player).spuren.some((s) => s.spielt);
 function starteSchleife() {
   if (schleifeAb || !istAktiv()) return;
   schleifeAb = starteTakt(() => {
@@ -505,28 +553,28 @@ function starteSchleife() {
 
 // ---------- entry points ----------
 // Called with every redraw of the places (live_view.js zeichneLive and slots_view.js wendePlaetzeAn): builds the nodes once,
-// reads the stand when a container shows for the first time or a 'proj' event came while none was shown.
-export function zeigeLoopdecks() {
-  for (const w of $$('.loopdeck[data-deck]')) {
-    const nr = Number(w.dataset.deck);
-    if (!ansichten.has(nr) && (nr === 1 || nr === 2)) { ansichten.set(nr, baueDeck(w, nr)); zeichneDeck(nr); }
+// reads the stand when the view shows for the first time or a 'proj' event came while it was not shown.
+export function zeigeLoopPlayer() {
+  if (!ansicht) {
+    const w = $$('.loopdeck[data-player]')[0];
+    if (w) { ansicht = bauePlayer(w); zeichneSpieler(); }
   }
-  const zeigt = [...ansichten.values()].some((a) => sichtbar(a.wurzel));
-  if (zeigt) ladeEffekte({ einmal: true });   // once: the list of effect graphs for the lane menus (read again when a menu opens)
+  const zeigt = !!ansicht && sichtbar(ansicht.wurzel);
+  if (zeigt) ladeEffekte({ einmal: true });   // once: the list of effect graphs for the track menus (read again when a menu opens)
   if (zeigt && (!stand.geladen || veraltet)) { veraltet = false; ladeStand(); }
-  else { for (const nr of ansichten.keys()) zeigeHinweis(nr); anlegenFallsNoetig(); }
 }
 // The page's event stream (stream.js): the run state of one track, the project, the beat clock.
-export function loopdeckEreignis(a, f) {
+export function playerEreignis(a, f) {
   if (a === '/uhr') { uhrMelde(uhr, zahl(f.beat), zahl(f.bpm), jetzt()); return; }
-  if (a === 'riser') { ansichten.get(Number(f?.deck))?.riser.ereignis(f); return; }   // a render state of the riser pads changed
-  if (a === 'loopdeck') { if (laufEreignis({ decks: stand.decks }, f)) zeichneDeck(Number(f.deck)); return; }
+  if (a === 'riser') { for (const r of ansicht?.riser ?? []) r.ereignis(f); return; }   // a render state of the riser pads changed
+  if (a === 'loopdeck') { if (laufEreignis(stand.player, f)) { zeichneSpieler(); meldeExport(); } return; }   // the loop row buttons name the playing cell
   if (a === 'proj' || a === 'stand') {   // 'stand': the stream (re)connected, run states may have changed unseen
-    if ([...ansichten.values()].some((x) => sichtbar(x.wurzel))) ladeStand(); else veraltet = true;
+    if (hoerer.size > 0 || (ansicht && sichtbar(ansicht.wurzel))) ladeStand();   // library rows (hoerer) name the target from this stand too
+    else veraltet = true;
   }
 }
 // For tests: forget everything built and read so far.
 export function zuruecksetzen() {
-  zuruecksetzenEffekte(); ansichten.clear(); letztesDeck = null; exportDeck = null; stand.decks = { 1: null, 2: null }; stand.geladen = false; leereWellen(); fluege.clear();
+  zuruecksetzenEffekte(); ansicht = null; stand.player = null; stand.geladen = false; leereWellen(); fluege.clear();
   ladend = false; nochmal = false; veraltet = false; schleifeAb?.(); schleifeAb = null; standAngefragt = false; exportLaeuft.clear(); Object.assign(uhr, neueUhr());
 }

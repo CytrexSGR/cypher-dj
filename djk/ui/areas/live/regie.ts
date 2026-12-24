@@ -10,7 +10,9 @@
 //    kind), never a slug, a file name, a path or a project name
 //  - art 'sonst' carries no payload at all (no label, no target)
 
+import { PLAYER_TRACKS, HALVES, HALF_TRACKS, halfOfTrack } from './loop_address.ts';
 import { RAWLINE_KNOPF_NAMEN } from './rawline_knopfnamen.ts';
+import { containerVonPfad, memberOfPath, pultBusPfad, pultContainerPfad, pultContainerPlayer, pultMachinePlaces, pultPlaceIds, pultPlaceKinds } from '../../../contract/pult.ts';
 export type RegieArt = 'muster' | 'regler' | 'maschine' | 'fx' | 'loop' | 'szene' | 'spur' | 'graph' | 'klang' | 'tempo' | 'auto' | 'sonst';
 export interface RegieZiel { strom?: number; kanal?: string; platz?: number; spur?: number; pfad?: string; einheit?: number }
 export interface RegieEreignis {
@@ -75,11 +77,20 @@ export function reglerName(pfad: string): string {
   return 'Control';
 }
 function artVonPfad(pfad: string): 'fx' | 'regler' { return /^fx\/|^color\/|\/color\/|\/fx\/\d$/.test(pfad) ? 'fx' : 'regler'; }
+// the place a control path belongs to: a strip of the console table, or a player row (deck/3 is the player of place C)
+function platzVonRegler(pfad: string): number | null {
+  const spieler = memberOfPath('player', pfad);
+  return containerVonPfad(pfad) ?? (spieler ? (pultContainerPlayer as readonly (number | null)[]).indexOf(spieler.member) + 1 : null);
+}
+/** a place as the page names it: by its letter, the loop player by its name */
+const platzName = (n: number): string => (pultPlaceKinds[n - 1] === 'loops' ? 'Loop player' : `Deck ${pultPlaceIds[n - 1]}`);
 function zielVonPfad(pfad: string): RegieZiel {
   const z: RegieZiel = { pfad };
+  const platz = platzVonRegler(pfad), bus = memberOfPath('bus', pfad);
   let m: RegExpExecArray | null;
-  if ((m = /^(?:erz|strom)\/(\d+)\//.exec(pfad))) { z.strom = Number(m[1]); z.kanal = `erz/${m[1]}`; }
-  else if ((m = /^(deck|pad|bus)\/(\d)\//.exec(pfad))) { z.kanal = `${m[1]}/${m[2]}`; if (m[1] === 'deck') z.platz = Number(m[2]); else if (m[1] === 'pad') z.platz = 2 + Number(m[2]); }
+  if (platz !== null) { z.kanal = pultContainerPfad[platz - 1]; z.platz = platz; }
+  else if ((m = /^(?:erz|strom)\/(\d+)\//.exec(pfad))) { z.strom = Number(m[1]); z.kanal = `erz/${m[1]}`; }
+  else if (bus) z.kanal = pultBusPfad[bus.member - 1];
   else if ((m = /^spur\/(\d+)\//.exec(pfad))) z.spur = Number(m[1]);
   else if ((m = /^fx\/(\d)\//.exec(pfad))) z.einheit = Number(m[1]);
   return z;
@@ -87,9 +98,11 @@ function zielVonPfad(pfad: string): RegieZiel {
 function wer(pfad: string, w: RegieWissen): string {
   let m: RegExpExecArray | null;
   if ((m = /^(?:erz|strom)\/(\d+)\//.exec(pfad))) return w.stromName(Number(m[1])) ?? `Stream ${m[1]}`;
-  if ((m = /^deck\/(\d)\//.exec(pfad))) return `Deck ${m[1]}`;
-  if ((m = /^pad\/(\d)\//.exec(pfad))) return `Pad ${m[1]}`;
-  if ((m = /^bus\/(\d)\//.exec(pfad))) return `Bus ${m[1]}`;
+  if ((m = /^deck\/(\d+)\//.exec(pfad))) return `Deck ${m[1]}`;
+  if ((m = /^pad\/(\d+)\//.exec(pfad))) return `Pad ${m[1]}`;
+  if ((m = /^bus\/(\d+)\//.exec(pfad))) return `Bus ${m[1]}`;
+  const ort = memberOfPath('place', pfad);   // the places without an older label: by their letter
+  if (ort?.rest) return platzName(ort.member);
   if ((m = /^spur\/(\d+)\//.exec(pfad))) return `Track ${m[1]}`;
   if ((m = /^grp\/(\d+)\//.exec(pfad))) return `Group ${m[1]}`;
   if ((m = /^ret\/(\d)\//.exec(pfad))) return `Return ${m[1]}`;
@@ -136,9 +149,9 @@ const TABELLE: Eintrag[] = [
   } },
   { test: vor('/maschine'), bau: (e, w) => {
     const verb = e.pfad.slice('/maschine/'.length), d = e.koerper ?? {};
-    const platz = ganzIn(d.platz, 1, 4), spur = ganzIn(d.spur, 1, 16);
+    const platz = ganzIn(d.platz, 1, pultMachinePlaces), spur = ganzIn(d.spur, 1, 16);
     const typ = platz !== undefined ? w.maschinenName(platz) : null;
-    const wo = platz !== undefined ? `Machine ${platz}${typ ? ` (${typ})` : ''}` : 'Machine';
+    const wo = platz !== undefined ? `Machine ${pultPlaceIds[platz - 1]}${typ ? ` (${typ})` : ''}` : 'Machine';
     const tat = MASCHINE_TAT[verb] ?? 'edit';
     const o: Omit<RegieEreignis, 't' | 'quelle'> = { art: 'maschine', ziel: { ...(platz !== undefined ? { platz } : {}), ...(spur !== undefined ? { spur } : {}) }, label: `${wo}: ${tat}` };
     const ab = abBeatVon(e.antwort);
@@ -171,9 +184,12 @@ const TABELLE: Eintrag[] = [
   { test: exakt('/fx/routing'), bau: () => ({ art: 'fx', ziel: {}, label: 'Beat FX: routing' }) },
   { test: vor('/loopdeck'), bau: (e) => {
     const verb = e.pfad.slice('/loopdeck/'.length), d = e.koerper ?? {};
-    const deck = ganzIn(d.deck, 1, 2), spur = ganzIn(d.spur, 1, 8);
-    const o: Omit<RegieEreignis, 't' | 'quelle'> = { art: 'loop', ziel: { ...(deck !== undefined ? { einheit: deck } : {}), ...(spur !== undefined ? { spur } : {}) },
-      label: `Loop deck${deck !== undefined ? ` ${deck}` : ''}: ${LOOPDECK_TAT[verb] ?? 'edit'}` };
+    // the event places a track of the loop player by its half (`einheit`) and its lane inside the half (`spur`)
+    const track = ganzIn(d.track, 1, PLAYER_TRACKS);
+    const half = track === undefined ? ganzIn(d.haelfte, 1, HALVES) : halfOfTrack(track), lane = track === undefined ? undefined : (track - 1) % HALF_TRACKS + 1;
+    const name = track !== undefined ? `Loop player track ${track}` : `Loop player${half !== undefined ? ` tracks ${(half - 1) * HALF_TRACKS + 1} to ${half * HALF_TRACKS}` : ''}`;
+    const o: Omit<RegieEreignis, 't' | 'quelle'> = { art: 'loop', ziel: { ...(half !== undefined ? { einheit: half } : {}), ...(lane !== undefined ? { spur: lane } : {}) },
+      label: `${name}: ${LOOPDECK_TAT[verb] ?? 'edit'}` };
     const ab = abBeatVon(e.antwort);
     if (ab !== undefined) o.ab_beat = ab;
     return o;
@@ -188,6 +204,7 @@ const TABELLE: Eintrag[] = [
     label: e.pfad === '/szene' ? 'Scene change' : 'Build-up' }) },
   { test: exakt('/spur', '/spur/aendern', '/spur/stopp', '/bogen'), bau: (e) => {
     const d = e.koerper ?? {};
+    if (d.prepare === true || d.discard !== undefined) return null;   // stored for later: nothing plays
     const sp = (typeof d.spur === 'object' && d.spur !== null ? d.spur : {}) as { fahrten?: unknown };
     const fahrten = Array.isArray(sp.fahrten) ? sp.fahrten : [];
     let takte: number | undefined;
@@ -198,7 +215,8 @@ const TABELLE: Eintrag[] = [
     return { art: 'spur', ziel: {}, ...(takte !== undefined && takte > 0 ? { takte } : {}), ...(ab !== undefined ? { ab_beat: ab } : {}), label };
   } },
   { test: exakt('/graph', '/graph/platz', '/graphen/modulation', '/presets/anwenden'), bau: (e, w) => {
-    const d = e.koerper ?? {}, kanal = typeof d.kanal === 'string' && /^(erz|strom|deck|pad|bus)\/\d{1,2}$/.test(d.kanal) ? d.kanal : undefined;
+    const d = e.koerper ?? {}, k = typeof d.kanal === 'string' ? d.kanal : '';
+    const kanal = /^(erz|strom|deck|bus)\/\d{1,2}$/.test(k) || (pultContainerPfad as readonly string[]).includes(k) ? k : undefined;
     const strom = kanal && /^(erz|strom)\//.test(kanal) ? Number(kanal.split('/')[1]) : undefined;
     const wo = strom !== undefined ? (w.stromName(strom) ?? `Stream ${strom}`) : 'Instrument';
     return { art: 'graph', ziel: { ...(kanal ? { kanal: strom !== undefined ? `erz/${strom}` : kanal } : {}), ...(strom !== undefined ? { strom } : {}) },

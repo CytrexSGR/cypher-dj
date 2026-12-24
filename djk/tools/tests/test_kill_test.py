@@ -403,3 +403,341 @@ def test_plain_run_without_flag_has_no_recording_fields():
     assert ("schritt", "aufnahme") not in f.log
     assert not any(e[0] in ("aufnahme_beenden", "laufdatei_da", "aufnahme_nach_oeffnen", "waise_messen") for e in f.log)
     assert "Recording part" not in kt.bericht_md(bericht)
+
+
+# ---------------------------------------------------------------- summary lines
+
+def test_summary_lines_one_per_kill_and_pass():
+    rep = {"kills": [{"kill": "page server", "einheit": "oberflaeche", "bereit": True, "bereit_nach_s": 1.69, "verloren": False},
+                     {"kill": "core", "einheit": "kern", "bereit": True, "bereit_nach_s": 0.44, "verloren": False}],
+           "verloren": False, "befunde": [], "ausgang": "no acknowledged change lost"}
+    assert kt.summary_lines(rep) == ["KILL page server unit=oberflaeche ready=yes ready_s=1.69 lost=no",
+                                     "KILL core unit=kern ready=yes ready_s=0.44 lost=no", "KILL RESULT PASS"]
+
+
+def test_summary_lines_fail_on_lost_unknown_or_finding():
+    base = {"kill": "core", "einheit": "kern", "bereit": True, "bereit_nach_s": 0.44, "verloren": False}
+    unknown = {"kills": [dict(base, verloren=None)], "verloren": None, "befunde": [], "ausgang": "x"}
+    assert kt.summary_lines(unknown) == ["KILL core unit=kern ready=yes ready_s=0.44 lost=unknown", "KILL RESULT FAIL x"]
+    finding = {"kills": [base], "verloren": False, "befunde": ["late"], "ausgang": "y"}
+    assert kt.summary_lines(finding)[-1] == "KILL RESULT FAIL y"
+    not_ready = {"kills": [dict(base, bereit=False)], "verloren": False, "befunde": [], "ausgang": "z"}
+    assert kt.summary_lines(not_ready) == ["KILL core unit=kern ready=no ready_s=0.44 lost=no", "KILL RESULT FAIL z"]
+
+
+# ---------------------------------------------------------------- the instrument host to kill (--host)
+
+def test_plan_for_the_default_host_is_the_unchanged_kill_plan():
+    assert kt.plan_for("arr1") == kt.KILL_PLAN
+    assert kt.KILL_PLAN[-1].einheit == "wirt-arr1" and kt.KILL_PLAN[-1].probe == ""
+
+
+def test_plan_for_a_shipped_host_replaces_only_the_fourth_kill():
+    for host in ("bass", "melodie"):
+        plan = kt.plan_for(host)
+        assert [k.einheit for k in plan] == ["oberflaeche", "leitstand", "kern", f"wirt-{host}"]
+        assert plan[:3] == kt.KILL_PLAN[:3]
+        assert plan[3].name == "instrument host" and plan[3].nach == "knopf_antwort" and plan[3].probe == "host"
+        assert kt.einheit("a", plan[3].einheit) == f"cypherdj-wirt-{host}-a"
+    for schlecht in ("surge", "arr2", "", "bass-a", None):
+        with pytest.raises(ValueError):
+            kt.plan_for(schlecht)
+
+
+def test_units_observed_follow_the_plan():
+    assert kt.all_units(kt.KILL_PLAN) == kt.ALLE_EINHEITEN == ("kern", "notbahn", "leitstand", "oberflaeche", "wirt-arr1")
+    assert kt.all_units(kt.plan_for("bass")) == ("kern", "notbahn", "leitstand", "oberflaeche", "wirt-bass")
+
+
+def test_option_host_defaults_to_arr1_and_takes_only_known_hosts(capsys):
+    assert kt.parse_args(["--instanz", "a"]).host == "arr1"
+    assert kt.parse_args(["--instanz", "a", "--host", "bass", "--summary"]).host == "bass"
+    assert kt.parse_args(["--instanz", "a", "--host", "melodie"]).host == "melodie"
+    for schlecht in (["--host", "surge"], ["--host"], ["--host", "wirt-bass"]):
+        with pytest.raises(SystemExit) as e:
+            kt.parse_args(["--instanz", "a", *schlecht])
+        assert e.value.code == 2
+    capsys.readouterr()
+
+
+PW_LINK = ("cypherdj-kern-a:midi_aus_1\n"
+           "  |-> cypherdj-wirt-bass-a:events-in\n"
+           "cypherdj-kern-a:midi_aus_2\n"
+           "cypherdj-wirt-bass-a:events-in\n"
+           "  |<- cypherdj-kern-a:midi_aus_1\n"
+           "cypherdj-wirt-bass-a:audio-out1\n"
+           "  |-> cypherdj-kern-a:rueck_erz_2_L\n"
+           "cypherdj-wirt-bass-a:audio-out2\n"
+           "  |-> cypherdj-kern-a:rueck_erz_2_R\n"
+           "Midi Through:Midi Through Port-0\n")
+
+
+def test_read_links_reads_both_directions_of_pw_link_l():
+    k = kt.read_links(PW_LINK)
+    assert ("cypherdj-kern-a:midi_aus_1", "cypherdj-wirt-bass-a:events-in") in k
+    assert ("cypherdj-wirt-bass-a:audio-out2", "cypherdj-kern-a:rueck_erz_2_R") in k
+    assert len(k) == 3   # the MIDI edge is listed from both of its ends and counts once
+    assert kt.read_links("") == set()
+
+
+def test_host_links_names_the_three_edges_of_the_host_group():
+    assert kt.host_links("a", "bass") == [("cypherdj-kern-a:midi_aus_1", "cypherdj-wirt-bass-a:events-in"),
+                                           ("cypherdj-wirt-bass-a:audio-out1", "cypherdj-kern-a:rueck_erz_2_L"),
+                                           ("cypherdj-wirt-bass-a:audio-out2", "cypherdj-kern-a:rueck_erz_2_R")]
+    assert kt.host_links("c", "melodie")[0] == ("cypherdj-kern-c:midi_aus_2", "cypherdj-wirt-melodie-c:events-in")
+    assert kt.host_links("c", "melodie")[2][1] == "cypherdj-kern-c:rueck_erz_3_R"
+    with pytest.raises(ValueError):
+        kt.host_links("a", "arr1")
+
+
+def test_missing_links_lists_what_pw_link_does_not_show():
+    assert kt.missing_links(PW_LINK, "a", "bass") == []
+    ohne = PW_LINK.replace("  |-> cypherdj-kern-a:rueck_erz_2_R\n", "")
+    assert kt.missing_links(ohne, "a", "bass") == ["cypherdj-wirt-bass-a:audio-out2 -> cypherdj-kern-a:rueck_erz_2_R"]
+    assert len(kt.missing_links("", "a", "bass")) == 3
+
+
+GUT = {"pid": 200, "bereit": True, "answers": True, "params": ["cutoff", "res"], "missing_links": []}
+BASIS = dict(GUT, pid=100)
+
+
+def test_host_back_problems_is_empty_only_when_every_part_of_the_probe_holds():
+    assert kt.host_back_problems(BASIS, GUT) == []
+    assert any("pid 100" in g for g in kt.host_back_problems(BASIS, dict(GUT, pid=100)))                     # stale status file of the killed process
+    assert any("status file" in g for g in kt.host_back_problems(BASIS, dict(GUT, pid=None)))
+    assert any("bereit" in g for g in kt.host_back_problems(BASIS, dict(GUT, bereit=False)))
+    assert any("socket" in g for g in kt.host_back_problems(BASIS, dict(GUT, answers=False, params=None)))
+    assert any("parameter" in g for g in kt.host_back_problems(BASIS, dict(GUT, params=["cutoff"])))
+    assert any("rueck_erz_2_R" in g for g in kt.host_back_problems(BASIS, dict(GUT, missing_links=["w:audio-out2 -> cypherdj-kern-a:rueck_erz_2_R"])))
+    # a host that answers without a parameter list before (not a VST3 host) is judged on the answer alone
+    assert kt.host_back_problems(dict(BASIS, params=None), dict(GUT, params=None)) == []
+
+
+def test_baseline_problems_names_why_the_host_cannot_be_killed_meaningfully():
+    assert kt.baseline_problems(BASIS) == []
+    assert kt.baseline_problems(dict(BASIS, pid=None))
+    assert kt.baseline_problems(dict(BASIS, bereit=False))
+    assert kt.baseline_problems(dict(BASIS, answers=False))
+    assert any("rueck_erz_2_L" in g for g in kt.baseline_problems(dict(BASIS, missing_links=["x -> y:rueck_erz_2_L"])))
+
+
+class FakeWirt(Fake):
+    """Fake instance whose fourth kill hits a shipped host (wirt-bass): the status file of the killed process stays for `stale_s`
+    after the kill (as on the real machine: instrument_host.py writes it only when the new process is ready)."""
+    HOST = "wirt-bass"
+
+    def __init__(self, uhr, stale_s=0.0, answers=True, params_after=("cutoff", "res"), missing_links_after=(), bad_baseline=False, stale_pid_only=False, **kw):
+        super().__init__(uhr, **kw)
+        self.neustarts[self.HOST] = 0
+        self.stale_s = stale_s
+        self.answers = answers
+        self.params_after = list(params_after)
+        self.missing_links_after = list(missing_links_after)
+        self.bad_baseline = bad_baseline
+        self.stale_pid_only = stale_pid_only   # during stale_s everything looks fine except that the status file still names the killed process
+        self.host_kill_zeit = None
+
+    def kill(self, einheit):
+        if einheit == self.HOST:
+            self.host_kill_zeit = self.uhr.jetzt()
+        return super().kill(einheit)
+
+    def host_state(self, einheit):
+        self.log.append(("host_state", einheit))
+        assert einheit == self.HOST
+        if self.host_kill_zeit is None:
+            return dict(BASIS, answers=not self.bad_baseline, params=None if self.bad_baseline else ["cutoff", "res"])
+        if self.uhr.jetzt() - self.host_kill_zeit < self.stale_s:
+            if self.stale_pid_only:
+                return dict(BASIS)
+            return {"pid": 100, "bereit": True, "answers": False, "params": None, "missing_links": ["not linked"]}
+        return {"pid": 200, "bereit": True, "answers": self.answers, "params": self.params_after if self.answers else None,
+                "missing_links": self.missing_links_after}
+
+
+PLAN_BASS = kt.plan_for("bass")
+
+
+def test_host_variant_kills_the_shipped_host_after_the_second_knob_and_never_the_surge_host():
+    f = FakeWirt(Uhr())
+    code, bericht = kt.lauf(f, plan=PLAN_BASS)
+    assert code == 0, bericht
+    kills = [e for e in f.log if e[0] == "kill"]
+    assert kills == [("kill", "oberflaeche"), ("kill", "leitstand"), ("kill", "kern"), ("kill", "wirt-bass")]
+    ereignisse = [e for e in f.log if e[0] in ("schritt", "kill")]
+    assert ereignisse[ereignisse.index(("kill", "wirt-bass")) - 1] == ("schritt", "knopf_antwort")
+    assert [k["einheit"] for k in bericht["kills"]] == ["oberflaeche", "leitstand", "kern", "wirt-bass"]
+    assert set(bericht["kills"][3]["restarts_alle_vor"]) == {"kern", "notbahn", "leitstand", "oberflaeche", "wirt-bass"}
+    # the surge track stays in the project the other kills compare against: the project is the same in both variants
+    assert ("schritt", "spur_surge") in f.log
+
+
+def test_host_variant_reads_the_host_before_the_kill_and_only_for_the_host_kill():
+    f = FakeWirt(Uhr())
+    kt.lauf(f, plan=PLAN_BASS)
+    i_kill = f.log.index(("kill", "wirt-bass"))
+    assert ("host_state", "wirt-bass") in f.log[:i_kill]            # the state before the kill is the reference of the probe
+    assert ("host_state", "wirt-bass") in f.log[i_kill:]
+    assert not [e for e in f.log[:f.log.index(("kill", "kern"))] if e[0] == "host_state"]
+
+
+def test_default_path_never_asks_the_probe():
+    f = FakeWirt(Uhr())
+    f.neustarts["wirt-arr1"] = 0
+    code, bericht = kt.lauf(f)
+    assert code == 0 and not [e for e in f.log if e[0] == "host_state"]
+    assert "host_probe" not in bericht["kills"][3] and bericht["kills"][3]["einheit"] == "wirt-arr1"
+
+
+def test_host_variant_summary_has_four_lines_with_the_host_unit():
+    code, bericht = kt.lauf(FakeWirt(Uhr()), plan=PLAN_BASS)
+    z = kt.summary_lines(bericht)
+    assert len(z) == 5 and z[-1] == "KILL RESULT PASS"
+    assert z[3].startswith("KILL instrument host unit=wirt-bass ready=yes ready_s=") and z[3].endswith("lost=no")
+
+
+def test_host_probe_waits_for_the_new_process_not_for_the_stale_status_file():
+    f = FakeWirt(Uhr(), stale_s=6.0)
+    code, bericht = kt.lauf(f, plan=PLAN_BASS)
+    assert code == 0, bericht
+    assert bericht["kills"][3]["bereit_nach_s"] >= 6.0
+    assert bericht["kills"][3]["host_probe"]["after"]["pid"] == 200
+
+
+def test_host_probe_does_not_accept_a_status_file_that_only_differs_by_the_old_pid():
+    code, bericht = kt.lauf(FakeWirt(Uhr(), stale_s=6.0, stale_pid_only=True), plan=PLAN_BASS)
+    assert code == 0 and bericht["kills"][3]["bereit_nach_s"] >= 6.0
+    code, bericht = kt.lauf(FakeWirt(Uhr(), stale_s=9999.0, stale_pid_only=True), plan=PLAN_BASS)   # never replaced: not ready, the finding names the pid
+    assert code == 1 and any("still names the killed process" in b for b in bericht["kills"][3]["befund"])
+
+
+def test_host_that_never_answers_again_fails_with_the_reason():
+    code, bericht = kt.lauf(FakeWirt(Uhr(), answers=False), plan=PLAN_BASS)
+    assert code == 1
+    k = bericht["kills"][3]
+    assert k["bereit"] is False and any("socket" in b for b in k["befund"])
+    z = kt.summary_lines(bericht)
+    assert z[3].startswith("KILL instrument host unit=wirt-bass ready=no") and z[-1].startswith("KILL RESULT FAIL")
+
+
+def test_host_that_comes_back_without_its_links_or_with_fewer_parameters_fails():
+    code, bericht = kt.lauf(FakeWirt(Uhr(), missing_links_after=["cypherdj-kern-a:midi_aus_1 -> cypherdj-wirt-bass-a:events-in"]), plan=PLAN_BASS)
+    assert code == 1 and any("midi_aus_1" in b for b in bericht["kills"][3]["befund"])
+    code, bericht = kt.lauf(FakeWirt(Uhr(), params_after=("cutoff",)), plan=PLAN_BASS)
+    assert code == 1 and any("parameter" in b for b in bericht["kills"][3]["befund"])
+
+
+def test_lost_project_change_after_the_host_kill_still_fails_the_run():
+    code, bericht = kt.lauf(FakeWirt(Uhr(), verlust=("wirt-bass", "letzter")), plan=PLAN_BASS)
+    assert code == 1 and bericht["kills"][3]["verloren"] is True and bericht["kills"][3]["pfade_platte"] == ["letzter"]
+
+
+def test_host_that_is_not_usable_before_the_kill_is_a_setup_problem_and_is_not_killed():
+    f = FakeWirt(Uhr(), bad_baseline=True)
+    code, bericht = kt.lauf(f, plan=PLAN_BASS)
+    assert code == 2 and ("kill", "wirt-bass") not in f.log
+    assert "wirt-bass" in bericht["ausgang"] and len(bericht["kills"]) == 3
+
+
+def test_report_names_what_the_host_probe_saw():
+    code, bericht = kt.lauf(FakeWirt(Uhr()), plan=PLAN_BASS)
+    md = kt.bericht_md(bericht)
+    assert "host probe" in md and "pid 100 -> 200" in md
+
+
+# ---------------------------------------------------------------- precheck of the instance for a shipped host
+
+class StubUmg:
+    """The part of EchteUmgebung that vorpruefung() reads."""
+    i = "a"
+    djk = "/nonexistent"
+
+    def __init__(self, wirt_aktiv, basis=BASIS):
+        self.uhr = Uhr()
+        self.wirt_aktiv = wirt_aktiv
+        self.basis = basis
+
+    def _zustand_text(self):
+        return "".join(f"  cypherdj-{u}-a  active  pid 5  restarts 0\n" for u in ("kern", "notbahn", "leitstand", "oberflaeche"))
+
+    def aktiv(self, einheit):
+        return self.wirt_aktiv.get(einheit, False)
+
+    def seite_antwortet(self): return True
+    def kern_generation(self): return 5
+    def schlaf(self, s): self.uhr.schlaf(s)
+    def jetzt(self): return self.uhr.jetzt()
+    def host_state(self, einheit): return self.basis
+
+
+def test_precheck_for_a_shipped_host_never_starts_the_surge_host(monkeypatch):
+    def nie(*a, **k):
+        raise AssertionError("the precheck must not start anything for a shipped host")
+    monkeypatch.setattr(kt.subprocess, "run", nie)
+    kt.vorpruefung(StubUmg({"wirt-bass": True}), "bass")
+
+
+def test_precheck_for_a_shipped_host_refuses_a_host_that_is_not_running_or_not_usable(monkeypatch):
+    monkeypatch.setattr(kt.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("nothing may be started")))
+    with pytest.raises(kt.Einrichtungsfehler, match="cypherdj-wirt-bass-a is not active"):
+        kt.vorpruefung(StubUmg({}), "bass")
+    with pytest.raises(kt.Einrichtungsfehler, match="wirt-bass"):
+        kt.vorpruefung(StubUmg({"wirt-bass": True}, basis=dict(BASIS, answers=False)), "bass")
+
+
+def test_precheck_for_the_default_host_still_starts_the_surge_host_when_needed(monkeypatch):
+    umg = StubUmg({})
+    aufrufe = []
+
+    def run(cmd, **k):
+        aufrufe.append(cmd)
+        umg.wirt_aktiv["wirt-arr1"] = True
+        return None
+    monkeypatch.setattr(kt.subprocess, "run", run)
+    kt.vorpruefung(umg)
+    assert len(aufrufe) == 1 and aufrufe[0][-1] == "--arr1" and "--instanz" in aufrufe[0]
+
+
+# ---------------------------------------------------------------- the host socket question (real unix socket, fake host)
+
+def _host_server(pfad, antwort_bytes):
+    """A one-shot fake host: reads one line, answers `antwort_bytes`, closes (as Zeilenserver does). Returns the received line holder."""
+    import socket
+    import threading
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(pfad)
+    srv.listen(1)
+    erhalten = []
+
+    def lauf():
+        c, _ = srv.accept()
+        erhalten.append(c.recv(4096))
+        c.sendall(antwort_bytes)
+        c.close()
+        srv.close()
+    t = threading.Thread(target=lauf, daemon=True)
+    t.start()
+    return erhalten, t
+
+
+def test_host_ask_sends_the_params_line_and_reads_the_sorted_names(tmp_path):
+    sock = str(tmp_path / "w.sock")
+    erhalten, t = _host_server(sock, b'{"ok": true, "params": {"res": 0.1, "cutoff": 0.5}}\n')
+    assert kt.EchteUmgebung._host_ask(sock) == (True, ["cutoff", "res"])
+    t.join(2)
+    assert erhalten == [b'{"befehl":"params"}\n']
+
+
+def test_host_ask_counts_a_refusal_as_an_answer_without_names(tmp_path):
+    sock = str(tmp_path / "w.sock")
+    _, t = _host_server(sock, b'{"ok": false, "fehler": "params: unknown"}\n')
+    assert kt.EchteUmgebung._host_ask(sock) == (True, None)
+    t.join(2)
+
+
+def test_host_ask_without_a_host_or_with_garbage_is_no_answer(tmp_path):
+    assert kt.EchteUmgebung._host_ask(str(tmp_path / "gone.sock")) == (False, None)
+    sock = str(tmp_path / "w.sock")
+    _, t = _host_server(sock, b"not json\n")
+    assert kt.EchteUmgebung._host_ask(sock) == (False, None)
+    t.join(2)

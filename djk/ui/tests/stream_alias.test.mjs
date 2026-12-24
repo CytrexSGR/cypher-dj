@@ -3,13 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { neuesProjekt, stromSpur, strudelGruppe } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
+import { livePlayer } from './support/project.mjs';
 import { loeseAlias, rueckAlias, istStromZeile, ALIAS_SUFFIXE, ALIAS_ZEILEN_K, STROM_LIVE_ZEILEN } from '../stream_alias.ts';
 import { PFAD } from '../hand_operation.ts';
 import { PULT_ALIAS_SUFFIXE } from '../../contract/pult.ts';
 
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const leer4 = () => [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = leer4(); return p; };
+const live = () => livePlayer(leer4());
 const keinGraph = () => null;
 // strudel group at place 3, strom tracks 2 and 5, hall and delay returns (stream 2 sends into both), a komp insert on stream 2, a bk insert on stream 5
 function fixture() {
@@ -144,7 +145,7 @@ test('rueckAlias is the inverse of loeseAlias for every row class', () => {
 
 test('rueckAlias is null for everything that is no row of a strom track', () => {
   const p = fixture();
-  for (const x of ['spur/9/fader', 'grp/1/fader', 'deck/1/fader', 'ret/1/fader', 'erz/2/fader', 'spur/x/fader', 'ins/komp/9/an']) assert.equal(rueckAlias(p, x), null, x);
+  for (const x of ['spur/1/fader', 'grp/1/fader','deck/1/fader', 'ret/1/fader', 'erz/2/fader', 'spur/x/fader', 'ins/komp/9/an']) assert.equal(rueckAlias(p, x), null, x);
   assert.equal(rueckAlias(null, `spur/1/fader`), null);
   const ohneSend = lauf(live(), { befehl: 'platz_setzen', platz: 3, typ: 'strudel' }, { befehl: 'strom_spur_neu', strom: 2 });
   assert.equal(rueckAlias(ohneSend, `spur/${nr(ohneSend, 2)}/send/1`), null, 'send/1 of the track is no hall or delay return');

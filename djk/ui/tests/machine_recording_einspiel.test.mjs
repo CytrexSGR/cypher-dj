@@ -406,7 +406,7 @@ test('QUANT LETZTE quantises the take again from its raw notes and is one undo s
   assert.equal(z.noten().length, 3, 'the kick stays, no duplicates');
   const liste = await z.eintraege();
   assert.equal(liste.length, vor + 1, 'one write');
-  assert.equal(liste.at(-1).label, 'Machine 1: requantise recorded take');
+  assert.equal(liste.at(-1).label, 'Machine A: requantise recorded take');
   assert.equal(z.stand().aufnahme.schritte, 1, 'the passes of the take are one level now');
   // again with the same setting: nothing to write
   const b = await z.bereich.aufnahmeNachquant({ platz: 1, spur: 1 }, 'andreas');

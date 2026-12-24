@@ -150,10 +150,12 @@ test('masterLevelSchreiben: PRODUCTION uses label and key of the old master pane
 
 test('deck returns (loopdeck) stay out of the PRODUCTION cards and sends; returnListe can bring them back', () => {
   const p = projekt();
-  p.returns.push({ id: 'r3', nr: 3, name: 'L1 HALL', farbe: '#00ffaa', fader_db: 0, pan: 0, mute: false, solo: false, hall: { an: true }, inserts: [], loopdeck: { platz: 1, art: 'hall' } });
+  p.returns.push({ id: 'r3', nr: 3, name: 'L1 HALL', farbe: '#00ffaa', fader_db: 0, pan: 0, mute: false, solo: false, hall: { an: true }, inserts: [], loopdeck: { art: 'hall' } });
   const m = dockModell(p, prodHost(p));
   assert.deepEqual(m.effekte.map((r) => r.id), ['r1', 'r2']);   // one FX card per plain return, none for the deck return
   assert.deepEqual(m.spuren[0].sends.map((s) => s.return_id), ['r1', 'r2']);   // and no send target
   assert.deepEqual(returnListe(p).map((r) => r.id), ['r1', 'r2']);
   assert.deepEqual(returnListe(p, { mitLoopdeck: true }).map((r) => r.id), ['r1', 'r2', 'r3']);
+  const alle = dockModell(p, { ...prodHost(p), alleReturns: true }).effekte.find((r) => r.id === 'r3');
+  assert.deepEqual(alle.von, ['L'], 'a return of the loop player says L, there is one player');
 });

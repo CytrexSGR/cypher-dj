@@ -7,11 +7,14 @@
 // Nested array (EQ bands, #[nested(array, group = "Band")]): nih-plug appends _1.._N to the IDs of the inner struct.
 // Enums are stored by the #[name = "..."] text of the variant (the text the host shows), see DECISIONS.md, open question F3.
 
+// Third kind (D30): a foreign instrument whose preset is a whole host state, not a list of parameters: Surge XT (herkunft 'wirt', no parameters; the
+// preset names a state file, surge_state.ts).
 // Second kind of device (A8, ENTSCHEIDUNGEN D22): the mix tools of the kern. They have no plugin and no #[id]; their parameters are
 // rows of the controller table (djk/core/signalbox/include/cypherdj/signalbox/tool_controls.h, one `{...}` row per line), set
 // per channel through POST /regler <channel>/<pfad>. `pfad` is the table suffix, `kanalArten` the channel kinds that carry the rows.
 import { BK_REGLER_ZAHL } from '../project/modular.ts';
-export type GeraetHerkunft = 'plugin' | 'kern';
+import { pultPlaces } from '../../contract/pult.ts';
+export type GeraetHerkunft = 'plugin' | 'kern' | 'wirt';
 export type KanalArt = 'quelle' | 'bus';
 export type GeraetTyp = 'effekt' | 'instrument';
 export type ParamArt =
@@ -118,10 +121,11 @@ export const GERAETE: readonly GeraetDef[] = [
     zahl('lautstaerke', 'Volume', GAIN_MIN, 1, 'gain'),
     ...Array.from({ length: BK_REGLER_ZAHL }, (_, i) => zahl(`knob${i + 1}`, `Knob ${i + 1}`, 0, 1)),
   ] },
+  { id: 'surge', typ: 'instrument', titel: 'Surge XT', quelle: 'djk/hosts/carla/surge_render.py', herkunft: 'wirt', parameter: [] },
   kern('gate', 'Channel Gate', ['quelle'], [
     ks('gate/an', 'On'), kz('gate/schwelle', 'Threshold', -90, 0, 'dB'), kz('gate/hysterese', 'Hysteresis', 0, 24, 'dB'),
     kz('gate/ratio', 'Ratio', 1, 100), kz('gate/bereich', 'Range', -120, 0, 'dB'), kz('gate/attack', 'Attack', 0.1, 500, 'ms'),
-    kz('gate/hold', 'Hold', 0, 2000, 'ms'), kz('gate/release', 'Release', 1, 5000, 'ms'), kst('gate/sc', 'Sidechain source', 0, 4),
+    kz('gate/hold', 'Hold', 0, 2000, 'ms'), kz('gate/release', 'Release', 1, 5000, 'ms'), kst('gate/sc', 'Sidechain source', 0, pultPlaces),
   ]),
   kern('utility', 'Channel Utility', ['quelle', 'bus'], [
     kz('util/balance', 'Balance', -1, 1), kz('util/breite', 'Width', 0, 200, '%'), kz('util/bassmono', 'Bass Mono', 0, 500, 'Hz'),

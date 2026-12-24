@@ -245,7 +245,7 @@ test('AK-S4-17 (1.12 slice 6): insert and rack targets are lane targets now (rea
   assert.equal(GRUND_TEXT.lane_ziel_spaeter, undefined, 'the reason text is gone with the reason');
 });
 
-test('model validation is closed: unknown field, duplicate slot or id, range, 6 stages, bad pre, /1 project', () => {
+test('model validation is closed: unknown field, duplicate slot or id, range, 6 stages, bad pre', () => {
   const base = setze(setze(mitAllem(), 's1'), 's2');
   const fehler = (mut) => { const x = structuredClone(base); mut(x); return pruefeProjekt(x).fehler; };
   assert.equal(pruefeProjekt(base).fehler, undefined);
@@ -264,7 +264,6 @@ test('model validation is closed: unknown field, duplicate slot or id, range, 6 
   assert.match(fehler((x) => {
     x.spuren[0].inserts = [1, 2, 3, 4, 5, 6].map((n) => ({ id: `z${n}`, art: 'komp', slot: n + 2, an: true, werte: { ...DEF } }));
   }), /höchstens 5/);
-  assert.match(fehler((x) => { x.format = 'cypherdj-projekt/1'; delete x.gruppen; delete x.master; delete x.returns; delete x.naechste_id.return; delete x.spuren[1].inserts; }), /inserts/);
 });
 
 test('wiedergabe_traegt_kette: the request holds chain (art, slot, an) per strip and pre per return; /2 is chosen', () => {

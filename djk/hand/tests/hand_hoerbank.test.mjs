@@ -88,6 +88,15 @@ test('hoerbank_urteile reads the verdicts compactly, filtered', async (t) => {
   assert.equal(falsch.isError, true);
 });
 
+test('entwurf takes drafts of the plugin effects: values are numbers, choices and switches, no graph', async (t) => {
+  const { c } = await stapel(t);
+  const beschreibung = { art: 'eq', unterart: 'tilt', charakter: ['warm'], genre: ['techno'], einsatz: ['drop'], energie: 3, text: 'An EQ draft by hand.' };
+  const a = lies(await c.callTool({ name: 'hoerbank', arguments: { aktion: 'entwurf', entwuerfe: [{ name: 'Hand Tilt', geraet: 'eq', werte: { on_2: true, type_2: 'Bell', gain_2: 3 }, beschreibung }] } }));
+  assert.equal(a.ok, true, JSON.stringify(a)); assert.deepEqual(a.entwuerfe.angelegt, [{ id: 'entwurf:eq/hand-tilt', name: 'Hand Tilt' }]);
+  const b = (await c.listTools()).tools.find((x) => x.name === 'hoerbank');
+  assert.deepEqual(b.inputSchema.properties.entwuerfe.items.properties.geraet.enum, ['baukasten', 'surge', 'eq', 'komp', 'saett']);
+});
+
 test('entwurf builds drafts and queues them; entwuerfe lists them; a verdict of keep promotes one; refusals carry a reason', async (t) => {
   const { c, url } = await stapel(t);
   const a = lies(await c.callTool({ name: 'hoerbank', arguments: { aktion: 'entwurf', entwuerfe: [entwurf('Hand Draft'), { ...entwurf('Hand Bad'), graph: 'nope' }] } }));

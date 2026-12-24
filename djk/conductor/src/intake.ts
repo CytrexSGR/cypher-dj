@@ -16,6 +16,7 @@ import { pruefer } from './contract.ts';
 import { pruefe, type Grund } from './interlock.ts';
 import { taktVonBeat } from './time.ts';
 import { VorschlagRegister, type Vorschlag } from './suggestions.ts';
+import { pultPlayerNumbers, pultPlayerPraefix } from '../../contract/pult.ts';
 
 export interface Umgebung {
   sende(adresse: string, felder: Felder): void;                                     // an den Kern
@@ -533,8 +534,8 @@ export class Annahme {
   }
 
   private hoerscheinLeds(beat: number): void {
-    for (const n of [1, 2, 3, 4]) {
-      const hs = this.hoerscheine.alle().filter((h) => h.kanal === `deck/${n}` && beat <= h.gueltig_bis_beat);
+    for (const n of pultPlayerNumbers) {
+      const hs = this.hoerscheine.alle().filter((h) => h.kanal === pultPlayerPraefix + '/' + n && beat <= h.gueltig_bis_beat);
       const ok = hs.some((h) => h.urteil === 'ok');
       this.setzeLed(`deck${n}_hoerschein_ok`, ok ? 1 : 0);
       this.setzeLed(`deck${n}_hoerschein_rot`, !ok && hs.length > 0 ? 1 : 0);

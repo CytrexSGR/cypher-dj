@@ -209,10 +209,10 @@ export const FEHLER_TEXT = {
   abbruch: 'The stem separation was cancelled',
   zu_spaet: 'The stems are already placed: use undo to remove them',
   kein_kernstand: 'The core has not reported its state yet: try again in a moment',
-  nur_andreas: 'Only Andreas may do this',
+  nur_andreas: 'Only you may do this, not Cypher',
   auto_ziel_unbekannt: 'The lane field is none of fader, pan, mute, solo',
   auto_abgelehnt: 'The core refused the lane override',
-  nur_andreas_spur: 'This track belongs to Andreas: Cypher may not separate it',
+  nur_andreas_spur: 'This track is yours: Cypher may not separate it',
   kein_auftrag: 'No stem separation with this id is running',
   mehrere_clips: 'Exactly one audio clip must lie in the range',
   zu_viele_spuren: 'Separating stems needs four free tracks',
@@ -223,10 +223,10 @@ export const FEHLER_TEXT = {
   ab_nicht_an: 'A/B is not on: press A/B first',
   merge_gruppen: 'The tracks feed different groups: merge or bounce tracks of one group',
   merge_teil_solo: 'Some of the tracks are solo: solo all of them or none',
-  merge_sends: 'The tracks have different sends: give them identical sends or none',
+  merge_sends: 'Different sends or send rides (bounce the tracks one by one or make the sends identical), or a full send modulator (remove a target)',
   merge_inserts: 'A track has an insert chain: remove the inserts and merge or bounce again',
   merge_freeze_noetig: 'A Surge track has unfrozen notes: freeze it first',
-  merge_andreas_spur: 'This track belongs to Andreas: Cypher may not merge or bounce it',
+  merge_andreas_spur: 'This track is yours: Cypher may not merge or bounce it',
   merge_keine_spur_frei: 'Merging or bouncing needs one free track',
   resample_leer: 'That strip is silent in the range (muted or empty): nothing was resampled',
   resample_fehler: 'Resampling failed in the core: nothing was saved',
@@ -276,12 +276,15 @@ export const FEHLER_TEXT = {
   mod_voll: 'The project already has 16 modulators: delete one first', mod_unbekannt: 'That modulator no longer exists',   // strand 6
   sidechain_spaet: 'That key source is computed after this stage: tracks can listen to tracks and DJ inputs, groups also to the pre of other groups',
   sidechain_zyklus: 'That key would depend on the stage itself: its own strip, its own group, the master, or two tracks keying each other',
-  sidechain_quelle: 'That key source is not available in the arrangement (erz/2, erz/3, erz/5 to erz/8 and pad/1, pad/2 come after the mixer)',
+  sidechain_quelle: 'That key source is not available in the arrangement (erz/2, erz/3, erz/5 to erz/8 and pad/1, pad/2 come after the mixer; a place without a player has no deck key: key the loop player track)',
   linear_voll: 'All 16 linear-phase EQ engines of the render are in use: switch another stage back to minimum phase first',
   pdc_zu_lang: 'The linear-phase latency of the render would be too long for the delay compensation: switch a linear stage off first',
   kette_voll: 'The insert chain of that strip is full (five stages at most)', ins_voll: 'All stages of that kind are in use (160 compressors, 160 EQs, 32 saturators, eight limiters, eight utilities, 16 gates, eight multibands, 32 transient shapers, 16 imagers and 16 Cypher Modular effects at most)',
-  kein_loopdeck: 'That group or track does not belong to a loop deck', platz_belegt: 'That place already holds a loop deck, strudel or module, or both loop decks are already shown',
-  zelle_leer: 'That loop deck cell is empty', modul_nicht_umwandelbar: 'That module cannot become a loop deck cell; it is left untouched',
+  kein_loopdeck: 'That group or track does not belong to the loop player', platz_belegt: 'That place already holds the loop player, strudel or a module',
+  platz_kein_player: 'That place has no player: a track, a module or a shot there would be silent',
+  platz_fest: 'The loop player has its own fixed place: that place takes no other type, and no other place takes the loop player',
+  gruppe_vergeben: 'That module already sits in another place',
+  zelle_leer: 'That loop player cell is empty', modul_nicht_umwandelbar: 'That module cannot become a loop player cell; it is left untouched',
   zelle_voll: 'That slot holds a cell: empty it first', zeilen_voll: 'All 8 rows are in use; 16 rows come with the next slice',
   huelle_ungueltig: 'That envelope is not valid: a known target, at most 4 envelopes per cell, at most 64 points, beats rising inside the cell, values inside the range of the target',
   host_grenze: 'All eight plugin hosts are in use: remove a plugin stage before adding another', host_fehlt: 'The plugin host is not running or not ready yet',
@@ -503,9 +506,9 @@ export function bindeProduktion({ post, bpm, stoebern, bibliothek = null, preset
   window.djkProd = st;            // für die Browserprobe (lesen)
   window.djkProdBild = [];        // Zeichendauer je Bild in ms, Ring 600
   let meldeUhr = 0;
-  function melde(text, fehler = false) {
+  function melde(text, fehler = false, stays = false) {
     const m = $('meldung'); m.textContent = text; m.title = text; m.classList.toggle('fehler', fehler);   // title: the full text where the line cuts it off
-    clearTimeout(meldeUhr); meldeUhr = setTimeout(() => { m.textContent = ''; }, 6000);
+    clearTimeout(meldeUhr); if (stays !== 'stays') meldeUhr = setTimeout(() => { m.textContent = ''; }, 6000);
   }
   // Server weg: die dauerhafte Anzeige OFFLINE bleibt, bis der Strom wieder verbunden ist und neu geladen wurde (die Meldung
   // daneben verschwindet nach 6 s, die Ansicht zeigt weiter den alten Stand)
@@ -641,7 +644,7 @@ export function bindeProduktion({ post, bpm, stoebern, bibliothek = null, preset
   setzeProjekt(null, null);
   // The jump of the SEQ place: unfolds the group of the clip and selects it once the project is loaded (clip_waehlen.js). Called after zeige().
   const waehleClip = neuerClipWaehler({ st, geladen: () => nachlader.fertig(), aendere: (l, b) => ctx.aendere(l, b), setzeAuswahl: (ids) => ctx.setzeAuswahl(ids), melde });
-  registriereHost('produktion', { holeGet, holeJson, melde, projekt: () => (st.projekt ? { slug: st.slug, projekt: st.projekt } : null),
+  registriereHost('produktion', { holeGet, holeJson, melde, meldungText: () => $('meldung').textContent, projekt: () => (st.projekt ? { slug: st.slug, projekt: st.projekt } : null),
     waehleSpur: (id) => ctx.waehleSpur?.(id), waehleClip, antwortText,
     aendere: (l, b) => ctx.aendere(l, b), fuegePluginEin: (n) => ctx.fuegePluginEin?.(n), spurWahl: () => st.spurWahl ?? new Set(), presetHost: ctx.presetHost,
     neu: (name) => neuOeffne('/proj/neu', { name }), oeffne: (slug) => neuOeffne('/proj/oeffnen', { slug }),

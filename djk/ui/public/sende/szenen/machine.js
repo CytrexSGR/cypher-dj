@@ -2,6 +2,7 @@
 // knobs; TAKT-16 / free box = one row per track; LOWLINE = one row plus accent and slide lanes. The knob that moves is drawn large with an animated
 // value ring. One canvas, redrawn per frame by the page loop (<= 30 fps); colours come from the page's CSS variables, nothing else is read or written.
 // Reads: zustand.maschinen[platz] (see machine_grid.js for the fields), zustand.uhr {bpm, beat}.
+import { isPlace } from '../../pult.js';
 import { bewegterKnopf, kopfText, knoepfeVon, knopfName, rampeRest, rampenWert, rasterVon, TYP_WORT } from './machine_grid.js';
 
 const W = 1920, H = 880;
@@ -22,7 +23,7 @@ const klemme = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 const platzVon = (f) => {
   const p = f?.ziel?.platz ?? f?.platz;
-  return Number.isInteger(p) && p >= 1 && p <= 4 ? p : null;
+  return isPlace(p) ? p : null;
 };
 const eventF = (e) => (e && typeof e === 'object' ? (e.f && typeof e.f === 'object' ? e.f : e) : null);
 

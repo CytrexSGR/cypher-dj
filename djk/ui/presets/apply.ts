@@ -3,7 +3,9 @@
 // existing routes, so undo, source, locks and refusals stay where they are:
 //   {weg: 'proj', befehle, label, uebersprungen, hinweise?}   → one POST /proj/aendern (one undo step)
 //   {weg: 'regler', anfragen: [{pfad, nach}], uebersprungen}  → one POST /regler per request (kern channel compressor D9, mix tools D22)
+//   {weg: 'klang', gruppe, name, uebersprungen}               → one POST /klang {gruppe, aktion: 'lade', name} (a Surge preset on the bass or melody instrument, D30)
 // Every parameter that cannot be carried is named in `uebersprungen`, never dropped silently. Pure: no file, no server.
+// A Surge preset is its state: the route puts the state file into the Surge library first and passes that name in as `klang`.
 import { alleInserts, INSERT_ARTEN_AKTIV, INSERT_WERT_NAMEN, sucheSpur, sucheStrang, type Projekt } from '../project/model.ts';
 import { INSERT_ARTEN } from '../project/insert_key.ts';
 import { RB_PARAMETER, BK_PARAMETER } from '../project/model.ts';
@@ -16,14 +18,16 @@ import { type Stift } from '../steckfeld.ts';
 import type { ModSlot } from '../modulation_slots.ts';
 import { BK_REGLER_ZAHL } from '../project/modular.ts';
 import { INSTRUMENT_STROEME, kanalVonStrom } from '../../contract/streams.ts';
+import { entityAlternation, pultStreamKind, pultStreamNumbers } from '../../contract/pult.ts';
 
 // The channels a Baukasten instrument graph can be loaded on (the instrument streams of the contract)
 const INSTRUMENT_KANAELE: readonly string[] = INSTRUMENT_STROEME.map((s) => kanalVonStrom(s));
 
 export type Ziel = { art: 'spur'; spur_id: string } | { art: 'insert'; insert_id: string } | { art: 'insert_neu'; strang_id: string } | { art: 'kanal'; kanal: string };
-export interface AnzuwendenPreset { id: string; name: string; geraet: string; graph?: string; werte: Record<string, Wert>; stifte?: Stift[]; modulation?: ModSlot[] }
+export interface AnzuwendenPreset { id: string; name: string; geraet: string; graph?: string; werte: Record<string, Wert>; stifte?: Stift[]; modulation?: ModSlot[]; klang?: string }
 export type Plan =
   | { weg: 'proj'; befehle: Record<string, unknown>[]; label: string; uebersprungen: string[]; hinweise?: string[] }
+  | { weg: 'klang'; gruppe: 'bass' | 'melodie'; name: string; uebersprungen: string[] }
   | { weg: 'regler'; graph?: { kanal: string; name: string }; anfragen: { pfad: string; nach: number }[]; uebersprungen: string[] };
 // DECISIONS.md D28: a sound may load its instrument. `graphLaden` is the caller's yes (POST /presets/anwenden graph_laden: true); without it every
 // refusal below stays what it was. `graphGibt` says what the graph folder holds under a name, `graphLatenz` how many samples that graph delays its signal
@@ -39,8 +43,11 @@ const INSERT_GERAETE = ['komp', 'eq', 'saett'] as const;
 // (page copy: public/presets.js KERN_KOMP, pinned equal by tests/presets_apply_route.test.mjs)
 export const KERN_KOMP: Readonly<Record<string, string>> = { thresh: 'schwelle', ratio: 'ratio', attack: 'attack', release: 'release', makeup: 'makeup', mix: 'mix' };
 // Channel kinds as the page names them (public/presets.js kanalArtVon)
+const SOUND_STREAMS = pultStreamNumbers.filter((n) => ['kit', 'instrument', 'production', 'bk'].includes(pultStreamKind[String(n) as keyof typeof pultStreamKind]));   // every stream that sounds through a source channel
+const QUELLE_KANAL = new RegExp(String.raw`^(${entityAlternation('player')}|erz\/(?:${SOUND_STREAMS.join('|')})|${entityAlternation('place')})$`);
+const BUS_KANAL = new RegExp(String.raw`^${entityAlternation('bus')}$`);
 export const kanalArtVon = (kanal: string): 'quelle' | 'bus' | null =>
-  (/^(deck\/[1-4]|erz\/([1-7]|9|10)|pad\/[12])$/.test(kanal) ? 'quelle' : /^bus\/[1-4]$/.test(kanal) ? 'bus' : null);
+  (QUELLE_KANAL.test(kanal) ? 'quelle' : BUS_KANAL.test(kanal) ? 'bus' : null);
 
 const zahlVon = (p: { def: GeraetDef['parameter'][number]['def'] } | undefined, w: Wert): number =>
   (typeof w === 'boolean' ? (w ? 1 : 0) : typeof w === 'string' ? (p?.def.art === 'auswahl' ? p.def.werte.indexOf(w) : Number.NaN) : w);
@@ -68,6 +75,7 @@ export function planeAnwendung(preset: AnzuwendenPreset, ziel: Ziel, projekt: Pr
   if (g.id === 'hall') throw new PresetFehler(409, 'kein_ziel');
   const z = ziel as Record<string, unknown>;
   const label = `Preset ${preset.name}`;
+  if (g.id === 'surge') return surgePlan(preset, z, projekt, label);
   if (z?.art === 'kanal') return kanalPlan(preset, g, String(z.kanal ?? ''), geladenerGraph, opt);
   if (z?.art !== 'spur' && z?.art !== 'insert' && z?.art !== 'insert_neu') throw new PresetFehler(404, 'ziel_unbekannt');
   if (!projekt) throw new PresetFehler(409, 'kein_projekt');
@@ -131,6 +139,46 @@ export function planeAnwendung(preset: AnzuwendenPreset, ziel: Ziel, projekt: Pr
   if (!(INSERT_ARTEN_AKTIV as readonly string[]).includes(art)) throw new PresetFehler(409, 'art_nicht_aktiv');
   const { werte, uebersprungen } = insertWerteAusPreset(art, preset.werte);
   return { weg: 'proj', befehle: [{ befehl: 'insert_setzen', strang_id: z.strang_id, pos: (strang.inserts ?? []).length, art, werte, preset: preset.id }], label, uebersprungen };
+}
+
+// The DJ instruments that are Surge hosts: the channel and the group name of POST /klang
+const SURGE_KANAELE: Readonly<Record<string, 'bass' | 'melodie'>> = { 'erz/2': 'bass', 'erz/3': 'melodie' };
+
+// D30: onto a Surge track the state replaces the patch and the track's parameter map is cleared (it belonged to the old sound); onto the bass
+// or melody instrument the same file is loaded with klang lade (the host fades, hosts/carla/fade.py).
+function surgePlan(preset: AnzuwendenPreset, z: Record<string, unknown>, projekt: Projekt | null, label: string): Plan {
+  if (!preset.klang) throw new PresetFehler(409, 'zustand_fehlt');
+  if (z?.art === 'kanal') {
+    const gruppe = SURGE_KANAELE[String(z.kanal ?? '')];
+    if (!gruppe) throw new PresetFehler(409, 'surge_kanal');
+    return { weg: 'klang', gruppe, name: preset.klang, uebersprungen: [] };
+  }
+  if (z?.art === 'insert' || z?.art === 'insert_neu') throw new PresetFehler(409, 'geraet_passt_nicht');
+  if (z?.art !== 'spur') throw new PresetFehler(404, 'ziel_unbekannt');
+  if (!projekt) throw new PresetFehler(409, 'kein_projekt');
+  const s = typeof z.spur_id === 'string' ? sucheSpur(projekt, z.spur_id) : undefined;
+  if (!s) throw new PresetFehler(404, 'ziel_unbekannt');
+  const alt = s.geraet;
+  if (alt?.art !== 'wirt' || alt.name !== 'surge') throw new PresetFehler(409, 'geraet_passt_nicht');
+  const geregelt = Object.keys(alt.parameter ?? {}).length > 0;
+  const hinweise = [...(geregelt ? ['regler_zurueckgesetzt'] : []), ...(s.freeze && (geregelt || alt.patch !== preset.klang) ? ['freeze_geht'] : [])];
+  return { weg: 'proj', befehle: [{ befehl: 'spur_aendern', spur_id: s.id, geraet: { art: 'wirt', name: 'surge', slot: alt.slot, patch: preset.klang } }], label, uebersprungen: [],
+    ...(hinweise.length ? { hinweise } : {}) };
+}
+
+/** The Surge host whose running state SAVE CURRENT would take, by target: a Surge track (its slot) or the bass or melody instrument.
+ *  null: the target is no Surge host (werteVonZiel reads it). geladen: the graph loaded on a channel, which then plays instead of Surge. */
+export function surgeWirtVon(ziel: Ziel, projekt: Projekt | null, geladen: (kanal: string) => string | undefined): string | null {
+  const z = ziel as Record<string, unknown>;
+  if (z?.art === 'kanal') {
+    const gruppe = SURGE_KANAELE[String(z.kanal ?? '')];
+    if (!gruppe) return null;
+    if (geladen(String(z.kanal))) throw new PresetFehler(409, 'kein_surge');
+    return gruppe;
+  }
+  if (z?.art !== 'spur' || !projekt || typeof z.spur_id !== 'string') return null;
+  const g = sucheSpur(projekt, z.spur_id)?.geraet;
+  return g?.art === 'wirt' && g.name === 'surge' ? `arr${g.slot}` : null;
 }
 
 // The preset's graph must be an installed INSTRUMENT graph before it may be loaded on a track or channel (an unknown name and an effect graph both count as missing).

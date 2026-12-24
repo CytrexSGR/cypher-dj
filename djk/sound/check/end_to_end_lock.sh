@@ -7,7 +7,7 @@
 # Instanz: CYPHERDJ_INSTANZ oder f (Vorgabe). Ports aus der Instanz abgeleitet wie djk-start: V = 1000 * (Buchstabe - 'a' + 1).
 set -uo pipefail
 DJK=$(cd "$(dirname "$0")/../.." && pwd)
-PY=$DJK/werkstatt/.venv/bin/python
+. "$DJK/start/orte.sh"; PY=$(orte_python)
 I=${CYPHERDJ_INSTANZ:-f}
 case "$I" in [a-i]) ;; *) echo "Instanz '$I' ungültig" >&2; exit 2;; esac
 V=$(( 1000 * ($(printf '%d' "'$I") - 96) ))   # f -> 6000, Kern-UDP 47100+V = 53100 (gemessen in djk-start-Ausgabe)

@@ -174,3 +174,14 @@ def test_neu_rendern_schreibt_abschnitte_neu(quelle, tmp_path):  # noqa: F811
     korrektur_anhaengen(b / mid, zeile(ab_quell_beat=8.0, bis_quell_beat=16.0, versatz_ms=5.0))
     kette.korrigieren(mid, b)
     assert zugang.lies(sha, "abschnitte", "erkannt")["erzeuger"]["name"] == "werkstatt.abschnitte"
+
+
+def test_a_material_without_a_copy_of_the_audio_takes_the_source_file(spur, tmp_path, capsys):
+    """An analysis-only material folder holds no copy of the audio: the preparation run hands the source file with --quelle."""
+    b, w = tmp_path / "ablage", tmp_path / "wurzel"
+    mid = "c" * 16
+    lege_material(b, mid, SHA, spur, mit_audio=False)
+    _, _, wav = spur
+    assert la.main(["--material", mid, "--quelle", str(wav), "--bestand", str(b), "--wurzel", str(w)]) == 0
+    assert zeilen_aus(capsys)[0] == {"material_id": mid, "status": "ok", "abschnitte": 3}
+    assert la.main(["--alle", "--quelle", str(wav), "--bestand", str(b), "--wurzel", str(w)]) == 2

@@ -23,7 +23,7 @@ test('loading takes old-style Remix inserts off first, then loads fx/3', () => {
 });
 
 test('the channels offered are the four container strips', () => {
-  assert.deepEqual(kanaele(), ['deck/1', 'deck/2', 'pad/1', 'pad/2']);
+  assert.deepEqual(kanaele(), ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1']);
 });
 
 test('the FX3 unit names the channels on 3 in mixer order', () => {

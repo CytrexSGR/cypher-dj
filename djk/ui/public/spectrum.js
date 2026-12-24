@@ -123,11 +123,15 @@ export class SpektrumAnsicht {
   frisch() { return this.db !== null && this.jetzt() - this.t <= SPEKTRUM_FRIST_MS; }
   // redraws; with no fresh reading the plot is empty and the info says why. Called by every frame and by a timer that notices the end of a stream.
   zeichne() {
-    const sicht = this.quelle > 0 && this.frisch();
+    // `ziel` (device page): the channel this view stands for, '' while nothing sounds the stream; no other source is shown in its place
+    const soll = this.ziel ? spektrumIndex(this.ziel()) : null;
+    const sicht = this.quelle > 0 && this.frisch() && (soll === null || soll === this.quelle);
     this.gezeichnet = sicht ? balken(this.db, this.l?.width || 600, (this.l?.height || 160) - SPEKTRUM_LABELBAND) : [];
     if (this.info) {
-      if (this.quelle === 0) this.info.textContent = 'Pick a source to see its spectrum';
-      else if (!sicht) this.info.textContent = `${quellenText(this.quelle)}: no reading`;
+      if (soll === 0) this.info.textContent = 'This stream is not on any place right now';
+      else if (soll !== null && this.quelle > 0 && this.quelle !== soll) this.info.textContent = `The spectrum source is on ${quellenText(this.quelle)}, not on this channel`;
+      else if (this.quelle === 0 && soll === null) this.info.textContent = 'Pick a source to see its spectrum';
+      else if (!sicht) this.info.textContent = `${quellenText(soll ?? this.quelle)}: no reading`;
       else {
         const p = spitzenBand(this.db);
         this.info.textContent = this.db[p] <= SPEKTRUM_STILLE_DB ? `${quellenText(this.quelle)}: no signal · frame ${this.rahmen}`
@@ -167,14 +171,16 @@ export const SPEKTRUM_VORHER = 'djk-spektrum-vorher';   // sessionStorage: the v
 /** The selector value of a channel name ('pad/1' -> 3); 0 (off) for a name that is no source. */
 export function spektrumIndex(kanal) { const i = SPEKTRUM_QUELLEN.indexOf(kanal); return i > 0 ? i : 0; }
 
-/** Borrows the row spektrum/kanal while the device page is open. speicher: sessionStorage (may throw or be absent), kanaele: the instrument channel names,
- *  aktuell(): the row's value as the page knows it, sende(pfad, wert): writes the row, beacon(pfad, wert): the same for a page that is going away (sendBeacon),
- *  id: this page life (the stored key reads "id|old value", so a duplicated tab, which inherits sessionStorage, can tell it is not the holder),
- *  neuGeladen: this page life started by a reload (a duplicated tab does not). Every close path of the page goes through schliessen(). */
+/** Borrows the row spektrum/kanal while something on the page shows one channel's spectrum (one lease per page). speicher: sessionStorage (may throw or be
+ *  absent), kanaele: the channel names a lease may point at, aktuell(): the row's value as the page knows it, sende(pfad, wert): writes the row,
+ *  beacon(pfad, wert): the same for a page that is going away (sendBeacon), id: this page life (the stored key reads "id|old value", so a duplicated tab,
+ *  which inherits sessionStorage, can tell it is not the holder), neuGeladen: this page life started by a reload (a duplicated tab does not).
+ *  Holders: 'seite' (the device page) keeps its channel selected; 'picture' (the EQ picture) does not fight: once somebody else moved the row (`genommen`,
+ *  learnt from the echo) it is not set again and not restored, until the holder asks for it again. Every close path goes through schliessen(). */
 export class SpektrumLeihe {
   constructor({ speicher, kanaele, aktuell, sende, beacon, id = Math.random().toString(36).slice(2), neuGeladen = true }) {
     Object.assign(this, { sp: speicher, kanaele, aktuell, sende, beacon, id, neuGeladen });
-    this.offen = false; this.speicherLos = null; this.index = 0;
+    this.offen = false; this.speicherLos = null; this.index = 0; this.halter = new Map(); this.genommen = false; this.erwartet = null;
   }
   lies() {
     let t = null;
@@ -186,36 +192,69 @@ export class SpektrumLeihe {
   }
   merke(v) { this.speicherLos = `${this.id}|${v}`; try { this.sp?.setItem(SPEKTRUM_VORHER, this.speicherLos); } catch { /* memory only */ } }
   vergiss() { this.speicherLos = null; try { this.sp?.removeItem(SPEKTRUM_VORHER); } catch { /* memory only */ } }
-  /** The device page is open for `kanal` (also a switch to another channel): select it; the first old value stays stored. */
-  oeffnen(kanal) {
+  /** The user picked the row's value by hand (SPECTRUM window): that is what stays, an older value is not put back over it. */
+  nutzerWahl(wert) {
+    this.erwartet = Number(wert);
+    if (this.offen) this.merke(this.erwartet);
+  }
+  /** `wer` wants `kanal` (also a switch to another channel): select it; the first old value stays stored. */
+  oeffnen(kanal, wer = 'seite') {
     const i = spektrumIndex(kanal);
     if (!i) return;
-    if (!this.offen) { const alt = Number(this.aktuell?.() ?? 0); this.merke(Number.isFinite(alt) ? alt : 0); this.offen = true; }
-    this.index = i;
+    if (!this.offen) { const alt = Number(this.erwartet ?? this.aktuell?.() ?? 0); this.merke(Number.isFinite(alt) ? alt : 0); this.offen = true; }
+    this.halter.delete(wer); this.halter.set(wer, i);
+    this.index = i; this.genommen = false; this.erwartet = null;
     return this.sende('spektrum/kanal', i);
   }
-  /** The page closes: put the first value back. Only when this page life opened it (a key of an earlier life is beimLaden's). */
-  schliessen() {
-    if (!this.offen) return;
-    this.offen = false; this.index = 0;
+  /** `wer` closes: another holder gets its channel back, the last one puts the first value back, unless somebody else took the row meanwhile.
+   *  Only when this page life opened it (a key of an earlier life is beimLaden's). */
+  schliessen(wer = 'seite') {
+    if (!this.offen || !this.halter.delete(wer)) return;
+    if (this.halter.size) {
+      const i = [...this.halter.values()].at(-1);
+      if (i === this.index) return;
+      this.index = i;
+      if (!this.genommen) return this.sende('spektrum/kanal', i);
+      return;
+    }
+    const k = this.loese();
+    if (k !== null) { this.erwartet = k; return this.sende('spektrum/kanal', k); }
+  }
+  /** Ends the lease; the value to put back, or null (not ours, or somebody else holds the row now). */
+  loese() {
+    const genommen = this.genommen;
+    this.offen = false; this.index = 0; this.halter.clear(); this.genommen = false;
     const k = this.lies();
     this.vergiss();
-    if (k && k.id === this.id) return this.sende('spektrum/kanal', k.v);
+    return !genommen && k && k.id === this.id ? k.v : null;
   }
   /** pagehide (tab closed, reload, navigation): the page cannot await anything, so the restore goes out as a beacon. */
   seiteVerlassen() {
     if (!this.offen) return;
-    this.offen = false; this.index = 0;
-    const k = this.lies();
-    this.vergiss();
-    if (k && k.id === this.id) (this.beacon ?? this.sende)('spektrum/kanal', k.v);
+    const k = this.loese();
+    if (k !== null) (this.beacon ?? this.sende)('spektrum/kanal', k);
   }
-  /** Every state snapshot (page load, reconnect, core restart). Held lease: the row must still point at the open channel, else set it again.
-   *  No lease: a key of an earlier page life of this tab (a reload whose beacon was lost) is restored when the row still shows an instrument channel,
-   *  else only cleared; a key of a foreign id in a tab that was not reloaded (a duplicate) is left alone. */
+  /** A new core (restart): its selector may stand at 0 and it reports only changes, so what the page holds is asked for again (not a row somebody else took). */
+  beiNeuemKern() {
+    this.erwartet = null;
+    if (this.offen && !this.genommen && this.index) return this.sende('spektrum/kanal', this.index);
+  }
+  /** The core's report of the row (/e/regler). */
+  beiEcho(wert) {
+    this.erwartet = null;
+    if (this.offen) this.genommen = Number(wert) !== this.index;
+  }
+  /** Every state snapshot (page load, reconnect, core restart). Held by the device page: the row must still point at its channel, else set it again; a
+   *  picture only notes who holds it. No lease: a key of an earlier page life of this tab (a reload whose beacon was lost) is restored when the row still
+   *  shows one of our channels, else only cleared; a key of a foreign id in a tab that was not reloaded (a duplicate) is left alone. */
   beiStand(wert) {
     const w = Number(wert);
-    if (this.offen) { if (this.index && w !== this.index) return this.sende('spektrum/kanal', this.index); return; }
+    this.erwartet = null;
+    if (this.offen) {
+      if ([...this.halter.keys()].at(-1) !== 'seite') { this.genommen = w !== this.index; return; }
+      if (this.index && w !== this.index) return this.sende('spektrum/kanal', this.index);
+      return;
+    }
     const k = this.lies();
     if (!k || !this.neuGeladen) return;
     this.vergiss();

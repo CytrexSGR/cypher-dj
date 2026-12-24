@@ -1,0 +1,20 @@
+# cypherdj-vorbereitung: the preparation run (analysis queue). It works while the computer is on, one track at a time at the lowest priority, waits at
+# its silence gate while any studio core plays or a measurement runs, and ends when the queue is empty (the timer starts it again).
+# Template: `python3 -m vorbereitung service install` fills the placeholders from the live checkout it is run in.
+[Unit]
+Description=cypherdj preparation run (analysis queue)
+
+[Service]
+Type=exec
+Slice=cypherdj-vorbereitung.slice
+WorkingDirectory=@DJK@
+Environment="PATH=@PATH@"
+EnvironmentFile=-%h/.config/cypherdj/umgebung.env
+ExecStart=@PYTHON@ -m vorbereitung lauf --jobs 1
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+MemoryMax=2G
+MemorySwapMax=0
+TimeoutStopSec=15
+SuccessExitStatus=3

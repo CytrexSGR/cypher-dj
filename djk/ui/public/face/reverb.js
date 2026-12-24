@@ -1,11 +1,13 @@
 // Device faces: the Hall of a return. The maths of the two drawn displays (pure, pinned to hall_dsp by the golden table
-// djk/instruments/reverb_dsp/tests/data/hall_kurven.csv) and the builder of the face: display A (the decay envelope over time), display B (decay time and wet
-// tone over frequency) and the six knobs the return has. Only what the DSP has is drawn: t60_kurve and fahnen_pegel of hall_dsp, the pre-delay and the start
-// of the tail as times. There is no impulse response here and none is invented.
+// djk/instruments/reverb_dsp/tests/data/hall_kurven.csv) and the builder of the face: the measured tail (face/wet_picture.js, from the sample tap
+// behind the Hall), display A (the decay envelope over time), display B (decay time and wet tone over frequency) and the six knobs the return has.
+// The two displays draw only what the DSP has: t60_kurve and fahnen_pegel of hall_dsp, the pre-delay and the start of the tail as times. There is
+// no impulse response here and none is invented.
 import { HALL_TABELLE, hallEinheit } from '../production/routing.js';
 import { entskaliere } from '../panel_skala.js';
 import { baueAnzeige } from './display.js';
 import { baueReglerPlatte } from './frame.js';
+import { createWetPicture } from './wet_picture.js';
 
 /** The six Hall fields of a return, in the order of the knobs: [field, label]. */
 export const HALL_KNOEPFE = [['pre', 'Pre-delay'], ['groesse', 'Size'], ['decay', 'Decay'], ['tief', 'Low decay'], ['highcut', 'High cut'], ['fahne', 'Level']];
@@ -80,9 +82,14 @@ const zahl3 = (v) => String(Number(v.toPrecision(3)));
 const fText = (f) => (f >= 1000 ? `${f / 1000}k` : String(f));
 const sek = (s) => (s >= 10 ? s.toFixed(0) : s.toFixed(s >= 1 ? 1 : 2));
 
-/** The Hall face into `host`: display A (decay over time) and display B (decay and tone over frequency) above the six knobs. quelle = {get(field) -> norm 0..1,
- *  set(field, norm) -> promise of the write (true = confirmed), an: {get(), set(b)}, ende?()}. There is nothing live to show (the DSP sends no reading), so the face
- *  has no frame function. Returns {aktualisiere(), zerstoere()}. */
+/** The T60 of the three bands of the measured picture, from the anchors of the decay curve. */
+export const hallBandT60 = (e) => ({ lo: hallT60(e, HALL_ANKER[0]), mid: hallT60(e, HALL_ANKER[1]), hi: hallT60(e, HALL_ANKER[2]) });
+
+/** The Hall face into `host`: the measured tail, display A (decay over time) and display B (decay and tone over frequency) above the six knobs.
+ *  quelle = {get(field) -> norm 0..1, set(field, norm) -> promise of the write (true = confirmed), an: {get(), set(b)}, ende?(),
+ *  level?(fn) -> end: fn(peak of the return in dB | null), tap?() -> the point of the live tap behind this Hall (without it there is no measured
+ *  picture)}. The face has no frame function: the measured picture draws as the tap delivers, the peak as its events come.
+ *  Returns {aktualisiere(), zerstoere()}. */
 export function baueHallFace(host, quelle) {
   const d = host.ownerDocument ?? globalThis.document;
   const mk = (tag, klasse, text) => { const e = d.createElement(tag); e.setAttribute('class', klasse); if (text !== undefined) e.textContent = text; return e; };
@@ -99,12 +106,19 @@ export function baueHallFace(host, quelle) {
   for (const [klasse, text] of [['fa-hall-schl-t60', 'DECAY TIME T60'], ['fa-hall-schl-ton', 'WET TONE (dashed, right scale)']]) legendeB.append(mk('span', klasse, text));
   zelleB.append(kopfB, rumpfB, legendeB);
   oben.append(zelleA, zelleB);
-  wurzel.append(oben, platteHost, mk('div', 'fa-hall-fest', HALL_FEST_TEXT));
+  const gemessen = mk('div', 'fa-hall-gemessen');
+  wurzel.append(gemessen, oben, platteHost, mk('div', 'fa-hall-fest', HALL_FEST_TEXT));
   host.append(wurzel);
 
   const lokal = new Map();   // field -> {v}: the value of a write that is in flight (the project shows only the answer of the server)
   const norm = (feld) => lokal.get(feld)?.v ?? quelle.get(feld);
   const einstellung = () => hallEinstellung(Object.fromEntries(HALL_KNOEPFE.map(([feld]) => [feld, norm(feld)])));
+  const bild = quelle.tap ? createWetPicture(gemessen, {
+    mode: 'tail', title: 'MEASURED TAIL', out: () => quelle.tap(),
+    quiet: () => (quelle.an?.get() === false ? 'HALL IS OFF · THE RETURN PASSES ITS INPUT DRY' : null),
+    model: () => ({ t60: hallBandT60(einstellung()) }),
+    note: 'The wet sound behind the Hall, in front of the stages and the fader of the return.',
+  }) : null;
 
   // ---- display A: the time axis follows the decay, so the display is rebuilt when its rounded end changes
   let a = null;
@@ -114,8 +128,22 @@ export function baueHallFace(host, quelle) {
       titelX: 'TIME s', titelY: 'LEVEL dB', formatX: zahl3, label: 'Decay envelope of the Hall tail over time', formatY: (v) => String(v).replace('-', '−') });
     a = { ds, ende, frueh: ds.pfad('fa-hall-frueh', [[0, 0], [0, 0]], { flaeche: true }), pre: ds.pfad('fa-hall-pre', []), preLinie: ds.linieV('fa-hall-prelinie', 0),
       start: ds.linieV('fa-hall-start', 0), linien: HALL_ANKER.map((f, i) => ds.pfad(`fa-hall-l${i}`, [])),
-      legende: HALL_ANKER.map((f, i) => ds.text(`fa-hall-text fa-hall-t${i}`, ende, -4 - 5.5 * i, '', 'end')) };
+      legende: HALL_ANKER.map((f, i) => ds.text(`fa-hall-text fa-hall-t${i}`, ende, -4 - 5.5 * i, '', 'end')),
+      levelLine: ds.pfad('fa-hall-level-line', []), levelDot: ds.punkt('fa-hall-level-dot', 0, 0, 5), levelText: ds.text('fa-hall-text fa-hall-level-text', ende, DB_MIN + 3, '', 'end') };
     return a;
+  };
+  // the measured peak of the return: a level line over the whole display and a dot where the 1 kHz decay line passes that level. The place along the time axis
+  // says where on the envelope that level is, not when it was measured.
+  let level = null;
+  const zeichneLevel = (e) => {
+    const shown = typeof level === 'number' && level > DB_MIN;
+    for (const el of [a.levelLine, a.levelDot]) el.classList.toggle('fa-hall-level-off', !shown);
+    a.levelText.textContent = shown ? `RETURN PEAK ${level.toFixed(1)} dB (measured)` : '';
+    if (!shown) return;
+    const z = hallZeit(e), y = Math.min(0, level);
+    a.ds.setzePfad(a.levelLine, [[0, y], [a.ende, y]]);
+    a.levelDot.setAttribute('cx', a.ds.px(z.fahneStartS + (y / DB_MIN) * z.linien[1].t60).toFixed(1));
+    a.levelDot.setAttribute('cy', a.ds.py(y).toFixed(1));
   };
   const zeichneA = (e) => {
     const z = hallZeit(e), ende = hallZeitEnde(z);
@@ -131,6 +159,7 @@ export function baueHallFace(host, quelle) {
     markeEr.textContent = `EARLY (24 taps) ${ms(e.pre_ms)} to ${ms(e.pre_ms + e.groesse_ms)} ms`;
     markeFahne.textContent = `TAIL from ${ms(e.pre_ms + e.groesse_ms / 2)} ms`;
     z.linien.forEach((l, i) => { a.legende[i].textContent = `${fText(l.f)}Hz  ${sek(l.t60)} s`; });
+    zeichneLevel(e);
   };
 
   // ---- display B: decay time over frequency (log axis on the left) and the wet tone (dB axis on the right)
@@ -179,8 +208,16 @@ export function baueHallFace(host, quelle) {
   let gedimmt = null;
   const dimme = () => { const aus = quelle.an ? quelle.an.get() === false : false; if (aus !== gedimmt) { gedimmt = aus; wurzel.classList.toggle('fa-aus', aus); } };
   zeichne(); dimme();
+  // the value is always taken over, also a null while the tab is in the background (no more reports then); only the drawing waits until it is visible
+  const zeigeLevel = () => { if (!d.hidden) zeichneLevel(einstellung()); };
+  const endLevel = quelle.level?.((db) => {
+    if (db === level) return;
+    level = db;
+    zeigeLevel();
+  });
+  d.addEventListener?.('visibilitychange', zeigeLevel);
   return {
-    aktualisiere() { platte.aktualisiere(); zeichne(); dimme(); },
-    zerstoere() { lokal.clear(); platte.zerstoere(); wurzel.remove?.(); },
+    aktualisiere() { platte.aktualisiere(); zeichne(); dimme(); bild?.refresh(); },
+    zerstoere() { endLevel?.(); d.removeEventListener?.('visibilitychange', zeigeLevel); lokal.clear(); bild?.destroy(); platte.zerstoere(); wurzel.remove?.(); },
   };
 }

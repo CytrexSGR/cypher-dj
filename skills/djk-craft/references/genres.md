@@ -7,6 +7,11 @@ layer per drum, so each layer keeps its own velocities. The drum blocks and the 
 marker in bar 4 and a fill or phrase-end change in bar 8, so a scene that holds them already moves; **Keep it moving** says what
 to add by hand between scenes. Details of each technique live in the other files; the last line of each card says which.
 
+**What the studio has:** graphs, presets, kits, mix target and gaps per genre are in `studio-stock.md` (generated; each card
+names its section). With your own presets, installed kits and listening verdicts: `presets_suchen {genre: ["<genre>"], by_role: true}`.
+
+Studio stock (generated): no card yet for "dubstep", "electro", "downtempo", "breaks", "hardstyle", "disco", "garage", "IDM": take the groove from the nearest card and the sounds from their sections of `studio-stock.md`.
+
 ## G1: Detroit techno
 
 **When:** the request is "Detroit", "soulful techno", "classic techno" or a machine-funk feel with strings and a human groove.
@@ -62,6 +67,8 @@ groove that nods, not one that marches.
 
 More: `rhythm.md` for hat accents and swing, `harmony.md` for 7th chords and stabs, `bass.md` for the bass line.
 
+Studio stock (generated): section "techno" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
+
 ## G2: Minimal techno
 
 **When:** "minimal", "clicky", "sparse", "less is more", or a track that should run for a long time on very few parts.
@@ -114,6 +121,8 @@ More: `rhythm.md` for interlocking percussion, `sequences.md` for the figure, `m
 stay transient (flowing styles such as funky and French house let them run together). The techno book goes as far as a noise gate
 on every percussion channel, each set so a hit ends before the next one starts. Write the gap into the note length (`clip`
 below the step) before you reach for a gate. Source: Snoman 2025, house rhythms; techno ancillary instruments.
+
+Studio stock (generated): section "minimal" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
 ## G3: Dub techno
 
@@ -173,6 +182,8 @@ likely to be there to the end, and new material is added to what plays instead o
 density. Plan the track as a density curve (`arrangement.md` A16) and read the "break by muting the kick" above as one dip in it,
 not as a new section. Source: DeSantis 2015, dub techno form.
 
+Studio stock (generated): section "techno" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
+
 ## G4: Acid
 
 **When:** "acid", "303", "squelch", "a line that bends and talks".
@@ -230,6 +241,8 @@ sounds the same, the velocities are flat.
 
 More: `sequences.md` for the repeating figure, `sound.md` for cutoff, resonance and distortion, `rhythm.md` for the frame.
 
+Studio stock (generated): section "acid" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
+
 ## G5: Hard techno and hardgroove
 
 **When:** "hard", "driving", "peak time", "rumble", or a pushing groove with swung 16ths.
@@ -284,6 +297,8 @@ the rumble: it must start after the kick hit, not on top.
 **Pitfall:** loud everywhere. Without a gap between the sections the drop has nothing to land on.
 
 More: `bass.md` for kick and rumble, `rhythm.md` for swing and fills, `arrangement.md` for the build and the drop.
+
+Studio stock (generated): section "techno" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
 ## G6: Hypnotic and raw techno
 
@@ -350,6 +365,8 @@ More: `sequences.md` for the figure and its variations, `rhythm.md` for three ag
   bars, odd counts on purpose, so the changes never land on the downbeat of the four-bar structure (`motion.md` M37).
   Source: Snoman 2025, techno hi-hats.
 
+Studio stock (generated): section "techno" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
+
 ## G7: Industrial techno
 
 **When:** "industrial", "dark", "metal", "machine", "factory", a heavy low drone with hard hits.
@@ -404,6 +421,8 @@ and the sub is not louder than the kick. Listen for a floor you can feel, not a 
 **Pitfall:** every layer distorted. Leave one dry part, otherwise nothing is hard against anything.
 
 More: `sound.md` for distortion and noise, `bass.md` for drone and kick, `mix.md` for levels.
+
+Studio stock (generated): section "techno" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
 ## G8: Melodic and progressive techno
 
@@ -460,6 +479,8 @@ sits under the chord and does not fight it.
 
 More: `harmony.md` for progressions and arpeggios, `bass.md` for roots, `arrangement.md` for long builds and breaks.
 
+Studio stock (generated): section "progressive" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
+
 ## G9: Rave and trance-leaning techno
 
 **When:** "rave", "euphoric", "trance", "big riff", "hands up", with a build and a drop that lifts.
@@ -515,6 +536,8 @@ step. Listen: the drop has to feel like a release.
 **Pitfall:** a drop without a break. If the energy does not fall first, the peak has nothing to rise from.
 
 More: `arrangement.md` for builds and drops, `sequences.md` for arpeggios, `harmony.md` for the lift chord.
+
+Studio stock (generated): section "trance" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
 ## G10: Deep house
 
@@ -575,6 +598,8 @@ level and `korrelation` positive. Listen: tap the beat; the stab should land bet
 anything else, then move the hit off the kick.
 
 More: `harmony.md` for stabs and 7th chords, `rhythm.md` for swing and syncopation, `bass.md` for the bass on the roots.
+
+Studio stock (generated): section "deep house" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
 ## G11: House
 
@@ -645,6 +670,8 @@ More: `bass.md` for walking and funky bass, `harmony.md` for progressions, `rhyt
 - Deep house is the darker side: deep bass lines under atmospheric jazzy chords. Tech house leans to techno: intricate beats and sub
   basses with house stabs.
 
+Studio stock (generated): section "house" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
+
 ## G12: Filter house (French house)
 
 **When:** "filter house", "French house", "disco loop", "sweep", "pumping", a loop that opens and closes.
@@ -700,6 +727,8 @@ Listen: the pump should be audible but not make the loop vanish.
 **Pitfall:** sweeping all the time. A filter that always moves is a filter nobody hears.
 
 More: `mix.md` for the sidechain pump, `sound.md` for the filter, `arrangement.md` for sweeps as sections.
+
+Studio stock (generated): section "house" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
 ## G13: Dub reggae and roots reggae
 
@@ -936,6 +965,8 @@ More: `bass.md` B15 for long notes under fast drums, `rhythm.md` R3 for the hat 
   bend. A sine sub with instant attack sits under it. Wavetable basses are also common: two wavetables mixed, with an envelope or LFO on
   the table position, the filter and the pitch (K23 for the instrument).
 
+Studio stock (generated): section "drum and bass" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
+
 ## G15: Ambient and drone
 
 **When:** "ambient", "drone", "pad piece", "meditative", "space", "no beat", "something to float on", a break that should stretch
@@ -1068,6 +1099,8 @@ drone is up to eight bars later.
 More: `harmony.md` H8 (common tones), H9 (few chords) and H11 (a pad under the track), `sound.md` K7 (pads) and K23 (the reverbs
 and grain instruments), `motion.md` M4, M13 and M15 for rides and taking away, `mix.md` X9 for the reverb on sends,
 `arrangement.md` A6 and A20.
+
+Studio stock (generated): section "ambient" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
 ## G16: Hip hop (boom bap and trap)
 
@@ -1492,3 +1525,106 @@ stream too, so the pad holds the chord. Pad and Rhodes are two parts on two stre
 names come from the factory register; how they sound in this key is not heard.
 
 More: `harmony.md` H20 for four- and five-note chords that rotate, `bass.md` B15 for long notes under fast drums and B16 for kick and bass on separate steps, `rhythm.md` R3 for the hat ladder and R10 and R11 for broken kicks and fills, `sound.md` K25 for graph choices, `arrangement.md` A7 and A22.
+
+Studio stock (generated): section "drum and bass" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
+
+## G19: Tech house
+
+**When:** "tech house", "groovy but driving", "rolling", "latin tech", or a house request that should sit closer to techno: a
+bass figure with swagger, a loud open hat on the offbeat, short percussion, little harmony.
+
+- Tempo: usually 122 to 128 BPM, most often 126.
+- Key: minor, almost always; few notes. The card is in G minor, root G1.
+- Tonal centre: the bass figure with the kick. The stab colours it and may stay away for long stretches.
+- Elements: a short tuned kick, clap on 2 and 4, open hat on the offbeat, quiet 16th hats, a rim or clave accent, conga or
+  bongo, shaker, a syncopated mid bass, a dry chord or organ stab, and often a short vocal chop as the hook.
+
+**Play:**
+
+```strudel
+// kit
+// bars: 8
+// kick on the beat, clap on 2 and 4, open hat on the offbeat with quiet sixteenths under it, rim on steps 7 and 14
+stack(
+  s("<bd*4!7 [bd bd bd ~]>"),
+  s("<[~ cp ~ cp]!3 [~ cp ~ [cp cp]] [~ cp ~ cp]!3 [~ cp [~ cp] [cp cp cp cp]]>").velocity(0.7),
+  s("[~ oh]*4").velocity(0.75),
+  s("hh*16").velocity("[0.2 0.16 0.38 0.16]*4").swingBy(0.1, 8),
+  s("~ ~ ~ ~ ~ ~ rim ~ ~ ~ ~ ~ ~ rim ~ ~").velocity(0.3).swingBy(0.1, 8)
+)
+```
+
+```strudel
+// key: G:minor
+// bars: 8
+// the bass: onsets on steps 2, 4, 7, 10, 12 and 15, never on a kick; steps 12 and 15 louder; every note at its full length
+n("<[~ 0 ~ 0@2 ~ 0@2 ~ 0@2 2@2 ~ 2 ~]!3 [~ 0 ~ 0@2 ~ 0@2 ~ 0@2 2@2 ~ 4 ~] [~ 0 ~ 0@2 ~ 0@2 ~ 0@2 2@2 ~ 2 ~]!3 [~ 0 ~ 0@2 ~ 0@2 ~ 0@2 3@2 2 4 ~]>").scale("G1:minor").velocity("[0.6@11 1@2 0.6 1 0.6]").clip(0.95).swingBy(0.1, 8)
+```
+
+```strudel
+// key: G:minor
+// bars: 8
+// the stab: the offbeats of beats 1 and 3, in bar 8 with two pushes; one chord change in bar 7
+note("<[g3,bb3,d4,f4]!6 [c4,eb4,g4,bb4] [g3,bb3,d4,f4]>").struct("<[~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ ~ ~]!7 [~ ~ x ~ ~ ~ ~ x ~ ~ x ~ ~ x ~ ~]>").clip(0.8).velocity(0.6)
+```
+
+```strudel
+// key: G:minor
+// bars: 8
+// conga or bongo on an instrument track with a conga graph, steps 4, 10 and 12, the twelfth as a ghost.
+// Turn its knob 5 "Key follow" to 1: every factory preset has 0, and then both notes sound the same.
+n("<[~ ~ ~ 0 ~ ~ ~ ~ ~ 4 ~ 0 ~ ~ ~ ~]!3 [~ ~ ~ 0 ~ ~ ~ ~ ~ 4 ~ 0 ~ ~ 4 4] [~ ~ ~ 0 ~ ~ ~ ~ ~ 4 ~ 0 ~ ~ ~ ~]!3 [~ ~ ~ 0 ~ ~ ~ ~ ~ 4 ~ 0 ~ 4 4 4]>").scale("G3:minor").velocity("[0.8@11 0.35@2 0.8@3]").clip(0.6).swingBy(0.1, 8)
+```
+
+**Why it works:** the offbeat open hat is the loudest position in the top of the spectrum, and the 16ths under it sit far
+lower (in 150 library tracks the in-between 16ths had a median of 14 dB below the offbeat): many parts, each quiet, so the bar
+is dense without being busy. The kick stays on the beat and the bass starts only between the kicks, so the onsets take turns.
+The notes themselves overlap: they are deliberately longer than in the book figure (sixteenths there), so those from steps 4
+and 12 run over the kicks of beats 2 and 4. Duck the bass from the kick (`mix.md` X7: `regler duck/tiefe` on a stream,
+`duck_durch_kick` in the arrangement; a jam module has no duck, so shorten those two notes there if the low end blurs). Steps
+12 and 15 are louder and pull into the next beat. The stab answers on the offbeat and then leaves room. Every percussion hit
+ends before the next one; the bass notes keep their length, which is where the swagger comes from.
+
+**Vary:**
+
+- Rolling: keep the root, add the fifth and the octave, 16ths on the steps between the kicks (`bass.md` B3), more ducking.
+- Minimal and deep-tech: take the stab out, shorten the parts, let one filter move over 16 or 32 bars.
+- Latin: the conga and rim to the front with a second pitch (needs `Key follow`, see the conga block) and a hole, the bass on
+  one note following the conga.
+- Peak time with a vocal hook: one short vocal chop played as a rhythm instrument, repeated and pitched, cut below the low
+  mids; cut it from a recording with `sampler` (skill `djk-production`), then a riser into the drop.
+- Swing: kick straight. The blocks carry 55 percent on hats, rim, conga and bass as `.swingBy(0.1, 8)` (0 is straight, 0.24
+  is 62 percent; the textbook 60 to 70 is the upper edge). Swing a clip with `noten_quantisieren {clip_id, raster: "1/16",
+  swing: 55, noten_ids: [...]}` only when its pattern has none (`rhythm.md` R20, R21).
+
+**Keep it moving:**
+
+- Every 4 to 8 bars: the written clap fill, the kick gap and the bass turn in bar 8; move one conga hit by a step.
+- Every 16 to 32 bars: a layer in or out with `jam {spur, stumm}`, one at a time: a shaker on its own track
+  (`note("g4*16").velocity("[0.15 0.45]*8").swingBy(0.1, 8)`), the stab, the conga.
+- Long ride: the bass filter or its drive in small steps with `geraet_param_setzen`; a send to a delay on the last stab of
+  every eight bars. See `motion.md`.
+
+**Build and break:** three or four sections, one or two breaks of 16 bars, a change every 8 to 16 bars. Start with kick,
+offbeat hat and rim for 16 bars; let the bass in high-passed first and open it later; bring clap, conga and stab in one by
+one, not all at bar 17. In a break take kick and bass out, keep noise or percussion with a filter opening, and bring the new
+part there; before the drop a fill of one bar.
+
+**Check:** `jam {}` shows `periode_takte: 8`. Read the bass onsets in the text: none on steps 1, 5, 9, 13. `mischung` with
+`ziel` `house` is only the nearest curve: tech house reads clearly under in `sub` and over in `luft` against it (the measured
+library curve: about 9 dB and 5 dB), so do not correct toward it. Kick against bass, each on its own stream:
+`mischung {strom: [<kick>, <bass>], vergleich: true}`; two reference tracks had the kick band 6.6 and 4.0 dB over the bass
+band. Mono below 120 Hz is a library figure that `mischung` does not check (`korrelation` is broadband). Loudness for a
+finished track: about -9 to -7 LUFS integrated. Listen: does the body move before the melody is noticed?
+
+**Pitfall:** notes cut too short and a line made by rule: the first tech house bass built in this studio was turned down as
+mechanical until real lengths, syncopation and small timing shifts came in. A held sub root under a moving mid bass sounded out
+of tune. And too much at once from bar 17: stagger the entries.
+
+Source: The Secrets of House Music Production (2015), Snoman, Dance Music Manual (percussion short, house arrangement),
+practice notes and measurements of library tracks and two reference tracks (2026-12-22); the patterns are not judged by ear yet.
+
+More: `bass.md` B3 and B16 for rolling bass and kick and bass on separate steps, `rhythm.md` R18 to R22 for the late
+backbeat, note length and swing, `arrangement.md` A21 and A22.
+
+Studio stock (generated): section "tech house" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).

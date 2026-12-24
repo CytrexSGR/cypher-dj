@@ -66,4 +66,77 @@ void ClockTakt::zyklus(const Karte& k, int64_t n0, int n, bool an, bool neue_ach
   }
 }
 
+void DeviceClock::clock(bool on) noexcept {
+  if (on == on_) return;
+  on_ = on;
+  stop_due_ = true;
+  if (!on) {
+    state_ = stopped;
+    probe_ = false;
+  }
+}
+
+void DeviceClock::run(bool on) noexcept {
+  if (on) {
+    if (on_ && state_ == stopped && !probe_) state_ = waiting;
+    return;
+  }
+  state_ = stopped;
+  stop_due_ = true;
+}
+
+bool DeviceClock::probe() noexcept {
+  if (!on_ || state_ != stopped || probe_) return false;
+  probe_ = true;
+  return true;
+}
+
+void DeviceClock::probe_end() noexcept {
+  probe_ = false;
+  stop_due_ = true;
+}
+
+int DeviceClock::zyklus(const Karte& k, int64_t n0, int n, int64_t lead, int beats_per_bar, bool new_axis, ClockAus& out) noexcept {
+  if (new_axis && ticking_) {   // a device never runs on a clock that jumped, and is not started again without a press
+    stop_due_ = true;
+    state_ = stopped;
+    probe_ = false;
+    ticking_ = false;
+  }
+  if (stop_due_) {
+    out.schreibe(0, CLOCK_STOPP);
+    stop_due_ = false;
+  }
+  if (!on_) {
+    ticking_ = false;
+    return -1;
+  }
+  const int64_t from = n0 + lead;   // the window in device time: what is sent now sounds `lead` later
+  if (!ticking_) {
+    next_ = static_cast<int64_t>(std::ceil(24.0 * k.beat_at(static_cast<double>(from) - 0.5)));
+    if (next_ < 0) next_ = 0;
+    ticking_ = true;
+  }
+  const int64_t bar = 24 * static_cast<int64_t>(beats_per_bar > 0 ? beats_per_bar : 4);
+  int probe_at = -1;
+  while (out.n + 2 <= CLOCK_EV_MAX) {   // what does not fit goes in the next cycle: the count stays
+    const int64_t s = std::llround(k.sample_at(static_cast<double>(next_) / 24.0));
+    if (s >= from + n) break;
+    const uint32_t t = static_cast<uint32_t>(s > from ? s - from : 0);
+    if (s >= from) {   // Start only before a tick that is on time
+      if (probe_ && state_ == stopped) {
+        out.schreibe(t, CLOCK_START);
+        probe_at = static_cast<int>(t);
+        probe_ = false;
+      } else if (state_ == waiting && next_ % bar == 0) {
+        out.schreibe(t, CLOCK_START);
+        state_ = running;
+      }
+    }
+    out.schreibe(t, CLOCK_TICK);
+    ++next_;
+  }
+  return probe_at;
+}
+
 }  // namespace cdj

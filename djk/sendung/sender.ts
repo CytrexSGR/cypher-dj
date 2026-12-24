@@ -57,6 +57,8 @@ export interface SenderOptionen {
   statusMs?: number;
   /** Window of the measured bitrate (default 10 seconds); tests shorten it. */
   bitrateFensterMs?: number;
+  /** A connection with more than this much audio queued on our side is given up and made anew (default 10 seconds); tests shorten it. */
+  stauSekunden?: number;
 }
 
 /** A refusal at start (before any process or socket exists) or a reason the sender ended with. */
@@ -92,6 +94,8 @@ const STILLE_RATE = 48000;
 const STILLE_MAX_BLOECKE = 50;
 /** The encoded bytes a target holds back while it has no connection: two seconds, by the profile's bitrate. */
 const PUFFER_SEKUNDEN = 2;
+/** A server that takes nothing for this much audio (the network gone without a reset) counts as lost: TCP alone gives up only after many minutes. */
+const STAU_SEKUNDEN = 10;
 /** Status poll of a live target (listeners) and the window of the measured bitrate. */
 const STATUS_MS = 15_000;
 const BITRATE_FENSTER_MS = 10_000;
@@ -126,7 +130,7 @@ export class Rueckweg {
 }
 
 /**
- * The measured bitrate of a target: encoded bytes handed to its connection over a sliding window, in kbit/s. The clock is passed in, so a test runs it
+ * The measured bitrate of a target: encoded bytes that left its connection's queue over a sliding window, in kbit/s. The clock is passed in, so a test runs it
  * with fake time. Until the window has filled, the elapsed time counts instead of the full window; under one second there is no reading.
  */
 export class Bitrate {
@@ -219,6 +223,9 @@ interface ZielIntern {
   stabilGemeldet: boolean;
   puffer: AusgangsPuffer;
   bitrate: Bitrate;
+  /** Audio bytes written to the current connection, and how many of them the bitrate has counted as gone. */
+  geschrieben: number;
+  abgeflossen: number;
   /** When the status was asked last (0: at the next tick) and whether an answer is still on its way. */
   statusLetzterMs: number;
   statusFlug: boolean;
@@ -327,7 +334,7 @@ export class Sender extends EventEmitter {
         titelAngeboten: null, titelOffen: null, titelVersuche: 0, titelLetzterMs: 0,
         warLive: false, rueck: new Rueckweg(this.o.rueckStufen, this.o.zufall), timer: null, verlustMs: null, liveSeitMs: 0, stabilGemeldet: false,
         puffer: new AusgangsPuffer(Math.round(((z.profil.kbit * 1000) / 8) * PUFFER_SEKUNDEN)),
-        bitrate: new Bitrate(this.o.bitrateFensterMs), statusLetzterMs: 0, statusFlug: false,
+        bitrate: new Bitrate(this.o.bitrateFensterMs), geschrieben: 0, abgeflossen: 0, statusLetzterMs: 0, statusFlug: false,
       });
     }
     this.liesTitel();                                 // before the encoders: an Ogg Opus encoder carries the title of the start as its static title
@@ -379,9 +386,31 @@ export class Sender extends EventEmitter {
   private anZiele(schluessel: string, buf: Buffer): void {
     for (const z of this.ziele.values()) {
       if (z.profil !== schluessel) continue;
-      if (z.quelle !== null && this.verbunden(z)) { z.quelle.schreibe(buf); z.bitrate.zaehle(buf.length, this.jetzt()); }
+      if (z.quelle !== null && this.verbunden(z)) this.sende(z, z.quelle, buf);
       else if (istAktiv(z.stand.zustand)) z.puffer.schiebe(buf);       // no connection yet or any more: at most two seconds are held for it
     }
+  }
+
+  private sende(z: ZielIntern, q: Quelle, buf: Buffer): void {
+    q.schreibe(buf);
+    z.geschrieben += buf.length;
+    const stau = q.ausstehend();
+    const weg = z.geschrieben - stau;                                  // only what left our queue counts as sent
+    z.bitrate.zaehle(Math.max(0, weg - z.abgeflossen), this.jetzt());
+    z.abgeflossen = Math.max(z.abgeflossen, weg);
+    if (stau <= z.ziel.profil.kbit * 125 * (this.o.stauSekunden ?? STAU_SEKUNDEN)) return;
+    z.quelle = null;                                                   // first: its own close is then no second loss
+    q.schliesse();
+    this.verloren(z, new QuellFehler('quelle_nicht_erreichbar', 'the server takes no data'));
+  }
+
+  /** A live connection is gone: counted as a dropout, then retried or given up. */
+  private verloren(z: ZielIntern, f: QuellFehler): void {
+    z.quelle = null;
+    z.stand.abbrueche += 1;
+    z.stand.abbruch_zeiten = [...z.stand.abbruch_zeiten, new Date(this.jetzt()).toISOString()].slice(-ABBRUCH_ZEITEN_MAX);
+    z.verlustMs = this.jetzt();
+    this.nachFehler(z, f);
   }
 
   /**
@@ -547,16 +576,13 @@ export class Sender extends EventEmitter {
     z.quelle = q;
     q.on('ende', (f: QuellFehler | null) => {
       if (z.quelle !== q || f === null) return;       // our own close, or a target that was stopped meanwhile
-      z.quelle = null;
-      z.stand.abbrueche += 1;
-      z.stand.abbruch_zeiten = [...z.stand.abbruch_zeiten, new Date(this.jetzt()).toISOString()].slice(-ABBRUCH_ZEITEN_MAX);
-      z.verlustMs = this.jetzt();
-      this.nachFehler(z, f);
+      this.verloren(z, f);
     });
     q.verbinde().then(() => {
       if (z.quelle !== q || this.beendet !== null) return;
       const rest = z.puffer.nimm();                    // what the encoder made meanwhile (at most two seconds) goes out first
       if (rest.length > 0) q.schreibe(rest);
+      z.geschrieben = z.abgeflossen = rest.length;    // the bitrate counts the live stream, not the held part
       z.warLive = true;
       z.verlustMs = null;
       z.liveSeitMs = this.jetzt();

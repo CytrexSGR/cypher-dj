@@ -1,8 +1,8 @@
 // Strudel machine W2-G (ADR 024, Sends), the whole way inside the kernel: a kit stream hit with `room` / `delay` (Erzeuger send buffers) -> the `strom` track strip of the arrangement -> the DJ pair of its
 // group -> the module weight of the container -> the container strip (trim, fader, crossfader weight) -> the send bus input of fx/3 (room) or fx/4 (delay). Container C (pad/1) holds the module.
 // Cases:
-//  K1 graph on fx/3, hit with room 0.5 (kit constant 0.8): the fx/3 bus input peaks at 0.8 x 0.5 x 0.70711 (pan centre) = 0.2828, the fx/4 bus input stays exactly 0
-//  K2 graph on fx/4, hit with delay 0.25: the fx/4 bus input peaks at 0.1414, fx/3 exactly 0
+//  K1 graph on fx/3, hit with room 0.5 (kit constant 0.8): the fx/3 bus input peaks at 0.8 x 0.5 x 1 (pan centre) = 0.4, the fx/4 bus input stays exactly 0
+//  K2 graph on fx/4, hit with delay 0.25: the fx/4 bus input peaks at 0.2, fx/3 exactly 0
 //  K3 no graph on the buses: nothing arrives anywhere (the buses are silent), and the master (the dry) is bit-identical to the same run without any send level
 //  K5 a SILENT graph on fx/3 (input unconnected to its output) with room 0.5: the send arrives at the bus input, and the master (the dry stream) stays bit-identical to the run without sends,
 //     so the dry balance changes by 0 dB (the plan's acceptance: at most 0.1 dB)
@@ -32,7 +32,7 @@ struct KernPruefZugang {   // friend of Kern (tests only, declared in core.h): t
 }  // namespace cdj
 
 static constexpr double SPB = 22500.0;   // samples per beat at 128 bpm
-static constexpr float MITTE = 0.70710678f;
+static constexpr float MITTE = 1.0f;   // the track strip at centre pan: 0 dB (balance law)
 static const char* DURCH =
     R"({"format":"baukasten/2","name":"durch","stimmen":1,"knoten":[{"id":"e","art":"eingang"},{"id":"o","art":"ausgang"}],"kanten":[{"von":"e.l","nach":"o.l"},{"von":"e.r","nach":"o.r"}]})";
 static const char* STUMM =
@@ -52,9 +52,11 @@ static cdj::KitKlangParam kp_aus(float room, float delay) {
   return p;
 }
 
-static Lauf1 fahre(const std::string& ab, const char* name, float room, float delay, bool graph3, bool graph4, float fader_db, const char* graph3_json = DURCH) {
+static Lauf1 fahre(const std::string& ab, const char* name, float room, float delay, bool graph3, bool graph4, float fader_db, const char* graph3_json = DURCH,
+                   float track_db = 0.0f) {
   arr35::Lauf x(ab, name);
   x.teil("pad/1/fader", fader_db, 0.0, 0.0);
+  if (track_db != 0.0f) x.teil("spur/1/fader", track_db, 0.0, 0.0);
   {
     cdj::Befehl b = x.neu(cdj::Befehl::CONTAINER_QUELLE, "andreas");
     b.nr = 3;
@@ -135,11 +137,13 @@ int main() {
   PRUEF(spitze(c.bus[0]) == 0.0f && spitze(c.bus[1]) == 0.0f);
   PRUEF(spitze(c.master) > 0.3f);   // the dry hit is heard
   PRUEF(c.master.size() == d.master.size() && std::memcmp(c.master.data(), d.master.data(), c.master.size() * sizeof(float)) == 0);
-  // K4
-  Lauf1 e6 = fahre(ab, "test_kern_rack_send_k4", 0.5f, 0.0f, true, false, -6.0f);
-  std::printf("K4: container fader -6 dB: fx/3 input peak %.4f vs %.4f x %.4f, master %.4f vs %.4f x %.4f\n", spitze(e6.bus[0]), db6, spitze(a.bus[0]), spitze(e6.master), db6, spitze(a.master));
-  PRUEF(std::fabs(spitze(e6.bus[0]) / spitze(a.bus[0]) - db6) < 3e-3f);
-  PRUEF(std::fabs(spitze(e6.master) / spitze(a.master) - db6) < 3e-3f);
+  // K4: both runs with the track 6 dB down, so that dry plus return (0.8 + 0.4 at fader 0) stays under the master limiter and the master scales linearly
+  Lauf1 a4 = fahre(ab, "test_kern_rack_send_k4a", 0.5f, 0.0f, true, false, 0.0f, DURCH, -6.0206f);
+  Lauf1 e6 = fahre(ab, "test_kern_rack_send_k4", 0.5f, 0.0f, true, false, -6.0f, DURCH, -6.0206f);
+  std::printf("K4: container fader -6 dB: fx/3 input peak %.4f vs %.4f x %.4f, master %.4f vs %.4f x %.4f\n", spitze(e6.bus[0]), db6, spitze(a4.bus[0]), spitze(e6.master), db6, spitze(a4.master));
+  PRUEF(spitze(a4.bus[0]) > 0.15f);
+  PRUEF(std::fabs(spitze(e6.bus[0]) / spitze(a4.bus[0]) - db6) < 3e-3f);
+  PRUEF(std::fabs(spitze(e6.master) / spitze(a4.master) - db6) < 3e-3f);
   // K5
   Lauf1 g = fahre(ab, "test_kern_rack_send_k5", 0.5f, 0.0f, true, false, 0.0f, STUMM);
   const bool gleich = g.master.size() == d.master.size() && std::memcmp(g.master.data(), d.master.data(), g.master.size() * sizeof(float)) == 0;

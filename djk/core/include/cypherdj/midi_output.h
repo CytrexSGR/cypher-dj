@@ -8,10 +8,31 @@
 #include <cstdint>
 #include <utility>
 
+#include "cypherdj/clock_bar.h"
 #include "cypherdj/generator.h"
 #include "cypherdj/edges.h"
 
 namespace cdj {
+
+// One cycle of a device port (external instruments, spec 2026-12-23 I5): the all-off plan first, then the one-byte clock events (`uhr`, ascending) and the notes (`m`,
+// sorted stably here) merged by offset, the clock first on the same sample; only offsets < n. schreibe(t, bytes, length) writes and says whether it fitted.
+template <class Schreibe>
+AllAusPlan::Ergebnis device_port_zyklus(AllAusPlan& plan, int64_t jetzt_ns, const uint8_t (*allaus)[3], const MidiAus& m, const ClockAus& uhr, uint32_t n,
+                                        Schreibe&& schreibe) {
+  const AllAusPlan::Ergebnis r = plan.zyklus(jetzt_ns, [&](int i) { return schreibe(0u, allaus[i], 3); });
+  int idx[ERZ_MIDI_EV];
+  for (int i = 0; i < m.n; ++i) idx[i] = i;
+  for (int i = 1; i < m.n; ++i)
+    for (int j = i; j > 0 && m.ev[idx[j]].t < m.ev[idx[j - 1]].t; --j) std::swap(idx[j], idx[j - 1]);
+  int c = 0;
+  for (int i = 0; i <= m.n; ++i) {
+    const uint32_t bis = i < m.n ? m.ev[idx[i]].t : n;
+    for (; c < uhr.n && uhr.ev[c].t <= bis; ++c)
+      if (uhr.ev[c].t < n) schreibe(uhr.ev[c].t, &uhr.ev[c].b, 1);
+    if (i < m.n && m.ev[idx[i]].t < n) schreibe(m.ev[idx[i]].t, m.ev[idx[i]].b, 3);
+  }
+  return r;
+}
 
 template <class Schreibe>
 AllAusPlan::Ergebnis midi_zyklus(AllAusPlan& plan, int64_t jetzt_ns, const uint8_t (*allaus)[3], const MidiAus& m,

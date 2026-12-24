@@ -11,11 +11,12 @@ import { seqSichtPruefung } from './seq.ts';
 import { kartenStempelFehler } from './karten_stempel.ts';
 import { bearbeitungPruefung } from '../wave/core.ts';
 import { stiftFehler } from '../steckfeld.ts';
+import { INSTRUMENT_KIND_STREAMS } from '../public/pult_derived.js';
 import { modulationFehler } from '../modulation_slots.ts';
 import { type InsertTraeger, makroVon } from './model_ids.ts';
 import {
   AUTO_FORMEN, AUTO_ZIELE, BED_BRUCH, BED_FORMEN, BEATS_LOOP, BEATS_RASTER, BK_GRAPH_NAME, BK_PARAMETER, type BlendZiel, type Clip, DEKODIERT, DETUNE_MAX,
-  type DekodiertZustand, ENTSTEHUNG_CODE_MAX, ENTSTEHUNG_GRAPH, FADER_MAX, FADER_MIN, FARBE, FORMAT, FORMAT_ALT2, GAIN_MAX, GAIN_MIN,
+  type DekodiertZustand, ENTSTEHUNG_CODE_MAX, ENTSTEHUNG_GRAPH, FADER_MAX, FADER_MIN, FARBE, GAIN_MAX, GAIN_MIN,
   GESAMT_CT_MAX, GESAMT_CT_MIN, GLIED_GAIN_MAX, GLIED_GAIN_MIN, GLIED_ID, type Geraet, HALL_FELDER, ID, INSERT_ARTEN_AKTIV, type Insert,
   type InsertPoolArt, KENNUNG_MAX, KIT_NAME, type KettenZiel, LOOP_MIN, type Lane, MAKRO_NAME_MAX, MAX_BEAT, MAX_GLIEDER, MAX_GRUPPEN,
   MAX_INS, MAX_INSERTS_PRO_STRANG, MAX_LANES_PRO_SPUR, MAX_LANE_PUNKTE, MAX_LATENZ_EXTRA, MAX_MAKROS, MAX_MARKER, MAX_RACK, MAX_RETURNS,
@@ -65,7 +66,8 @@ export function entstehungPruefung(x: unknown): { grund: string; text: string } 
   for (const k of Object.keys(x)) if (!pflicht.includes(k)) return ab('argument_unbekannt', `entstehung.${k}`);
   for (const k of pflicht) if (!(k in x)) return ab('argument_ungueltig', `entstehung.${k}: missing`);
   if (x.art !== 'strom') return ab('argument_ungueltig', "entstehung.art: 'strom' expected");
-  if (x.strom !== 2 && x.strom !== 3) return ab('argument_ungueltig', 'entstehung.strom: 2 or 3 expected');
+  if (!INSTRUMENT_KIND_STREAMS.includes(x.strom as number))
+    return ab('argument_ungueltig', `entstehung.strom: ${INSTRUMENT_KIND_STREAMS.join(' or ')} expected`);
   if (typeof x.graph !== 'string' || !ENTSTEHUNG_GRAPH.test(x.graph)) {
     return ab('argument_ungueltig', 'entstehung.graph: graph name expected (a-z 0-9 _ -, 1..32)');
   }
@@ -357,9 +359,8 @@ function pruefeZone(x: unknown, wo: string, min: number, max: number): void {
   zahlIn(lo, `${wo}[0]`, min, max, true); zahlIn(hi, `${wo}[1]`, min, max, true);
   if ((lo as number) > (hi as number)) werfe(wo, `lo <= hi expected (${lo} > ${hi})`);
 }
-function pruefeRackGeraet(g: unknown, wo: string, neu2: boolean): RackGeraet {
+function pruefeRackGeraet(g: unknown, wo: string): RackGeraet {
   const r = felder(g, wo, ['art', 'glieder', 'kette']);
-  if (!neu2) werfe(`${wo}.art`, `rack devices exist only from ${FORMAT} on`);
   zahlIn(r.kette, `${wo}.kette`, 0, 127, true);
   if (!Array.isArray(r.glieder) || r.glieder.length < 1 || r.glieder.length > MAX_GLIEDER) werfe(`${wo}.glieder`, `1..${MAX_GLIEDER} members expected`);
   const ids = new Set<string>();
@@ -375,7 +376,7 @@ function pruefeRackGeraet(g: unknown, wo: string, neu2: boolean): RackGeraet {
     }
     if (istObjekt(m.geraet) && m.geraet.art === 'wirt' && m.geraet.name === 'plugin') werfe(`${w}.geraet`, 'a plugin instrument is no rack member');
     if (istObjekt(m.geraet) && m.geraet.art === 'wirt' && 'patch' in m.geraet) werfe(`${w}.geraet.patch`, 'a surge member does not take a patch in 1.9');
-    pruefeGeraet(m.geraet, `${w}.geraet`, neu2, true);
+    pruefeGeraet(m.geraet, `${w}.geraet`, true);
     if ('ton' in m) pruefeZone(m.ton, `${w}.ton`, 0, 127);
     if ('vel' in m) pruefeZone(m.vel, `${w}.vel`, 1, 127);
     if ('kette' in m) pruefeZone(m.kette, `${w}.kette`, 0, 127);
@@ -383,37 +384,33 @@ function pruefeRackGeraet(g: unknown, wo: string, neu2: boolean): RackGeraet {
   });
   return r as unknown as RackGeraet;
 }
-// plan 1.11 task 17: the device of a plugin instrument track (format /2 only, like the other devices that came after /1)
-function pruefePluginGeraet(g: Record<string, unknown>, wo: string, neu2: boolean): Geraet {
-  if (!neu2) werfe(`${wo}.name`, `unbekanntes Feld (Plugin-Instrumente gibt es erst ab ${FORMAT})`);
+// plan 1.11 task 17: the device of a plugin instrument track
+function pruefePluginGeraet(g: Record<string, unknown>, wo: string): Geraet {
   const o = felder(g, wo, ['art', 'name', 'slot', 'plugin', 'zustand']);
   zahlIn(o.slot, `${wo}.slot`, 1, WIRT_SLOTS, true);
   pruefeHostPlugin(o.plugin, `${wo}.plugin`);
   if (typeof o.zustand !== 'string' || !/^plugins\/s[0-9]+\.carxs$/.test(o.zustand)) werfe(`${wo}.zustand`, 'plugins/<track id>.carxs expected');
   return o as unknown as Geraet;
 }
-export function pruefeGeraet(g: unknown, wo: string, neu2: boolean, imGlied = false): Geraet {
+export function pruefeGeraet(g: unknown, wo: string, imGlied = false): Geraet {
   if (!istObjekt(g)) return werfe(wo, 'Objekt erwartet');
-  if (g.art === 'rack') return pruefeRackGeraet(g, wo, neu2);
+  if (g.art === 'rack') return pruefeRackGeraet(g, wo);
   if (g.art === 'intern') {
-    if (g.name === 'kit') {                                                    // 1.9 (L25): /2 only, like takes and warp
+    if (g.name === 'kit') {                                                    // 1.9 (L25)
       const k = felder(g, wo, ['art', 'name', 'kit']);
-      if (!neu2) werfe(`${wo}.name`, `kit devices exist only from ${FORMAT} on`);
       if (typeof k.kit !== 'string' || !KIT_NAME.test(k.kit)) werfe(`${wo}.kit`, 'kit name expected ([a-z0-9_-], 1..32 characters)');
       return k as unknown as Geraet;
     }
     if (g.name === 'bk') {                                                     // Baukasten S20
       const b = felder(g, wo, ['art', 'name', 'graph', 'parameter'], ['preset', 'stifte', 'modulation']);
       if ('preset' in b) presetIdIn(b.preset, `${wo}.preset`);
-      if ('stifte' in b) {   // Kraken patch field: /2 only, a track device only (a rack member plays the graph defaults)
-        if (!neu2) werfe(`${wo}.stifte`, `unbekanntes Feld (Steckfeld-Stifte gibt es erst ab ${FORMAT})`);
+      if ('stifte' in b) {   // Kraken patch field: a track device only (a rack member plays the graph defaults)
         if (imGlied) werfe(`${wo}.stifte`, 'pins are not stored on a rack member (it plays the graph default pins)');
         const f = stiftFehler(b.stifte);
         if (f !== null) werfe(`${wo}.stifte`, f);
       }
-      // the track's own modulation matrix: /2 only, a track device only; the shape here, the graph's blocks at the command and the engine at the load
+      // the track's own modulation matrix: a track device only; the shape here, the graph's blocks at the command and the engine at the load
       if ('modulation' in b) {
-        if (!neu2) werfe(`${wo}.modulation`, `unbekanntes Feld (eigene Modulation gibt es erst ab ${FORMAT})`);
         if (imGlied) werfe(`${wo}.modulation`, 'a rack member plays the graph as it is, only a track carries its own modulation');
         const f = modulationFehler(b.modulation, null);
         if (f !== null) werfe(`${wo}.modulation`, f);
@@ -437,16 +434,14 @@ export function pruefeGeraet(g: unknown, wo: string, neu2: boolean, imGlied = fa
     return o as unknown as Geraet;
   }
   if (g.art === 'wirt') {
-    if (istObjekt(g) && g.name === 'plugin') return pruefePluginGeraet(g, wo, neu2);
+    if (istObjekt(g) && g.name === 'plugin') return pruefePluginGeraet(g, wo);
     const o = felder(g, wo, ['art', 'name', 'slot'], ['parameter', 'patch']);
     if (o.name !== 'surge') werfe(`${wo}.name`, 'surge erwartet');
     zahlIn(o.slot, `${wo}.slot`, 1, WIRT_SLOTS, true);
-    if ('patch' in o) {                                                        // optional like parameter: the format stays /2, a /1 file never carries it
-      if (!neu2) werfe(`${wo}.patch`, `unbekanntes Feld (Surge-Patch gibt es erst ab ${FORMAT})`);
+    if ('patch' in o) {                                                        // optional like parameter
       if (!istPatchName(o.patch)) werfe(`${wo}.patch`, 'library name of a Surge patch expected');
     }
-    if ('parameter' in o) {                                                    // 1.9 U5: /2 only, like takes, warp and kit devices
-      if (!neu2) werfe(`${wo}.parameter`, `unbekanntes Feld (Surge-Parameter gibt es erst ab ${FORMAT})`);
+    if ('parameter' in o) {                                                    // 1.9 U5
       if (!istObjekt(o.parameter) || Array.isArray(o.parameter)) werfe(`${wo}.parameter`, 'Objekt erwartet');
       const eintraege = Object.entries(o.parameter as Record<string, unknown>);
       if (eintraege.length > SURGE_PARAMETER_MAX) werfe(`${wo}.parameter`, `at most ${SURGE_PARAMETER_MAX} entries`);
@@ -478,14 +473,13 @@ function pruefeLoop(o: Record<string, unknown>, wo: string): void {
   }
 }
 
-// 1.12 slice 5 (D7): clip envelopes, /2 only; spur (when known) for the RB-338 rule of geraet.* envelopes
-function pruefeHuellkurven(o: Record<string, unknown>, wo: string, warpErlaubt: boolean, spur: { art: string; geraet?: unknown } | null): void {
+// 1.12 slice 5 (D7): clip envelopes; spur (when known) for the RB-338 rule of geraet.* envelopes
+function pruefeHuellkurven(o: Record<string, unknown>, wo: string, spur: { art: string; geraet?: unknown } | null): void {
   if (!('huellkurven' in o)) return;
-  if (!warpErlaubt) werfe(`${wo}.huellkurven`, `unknown field (huellkurven exist only from ${FORMAT} on)`);
   const f = huellkurvenPruefung(o.huellkurven, o as { art: string; laenge_beats: number }, spur);
   if (f) werfe(`${wo}.huellkurven`, f.text);
 }
-export function pruefeClip(c: unknown, wo: string, spurArt: string, warpErlaubt: boolean, spur: { art: string; geraet?: unknown } | null = null): Clip {
+export function pruefeClip(c: unknown, wo: string, spurArt: string, spur: { art: string; geraet?: unknown } | null = null): Clip {
   if (!istObjekt(c)) return werfe(wo, 'Objekt erwartet');
   if (c.art !== (spurArt === 'audio' ? 'audio' : 'midi')) werfe(`${wo}.art`, `passt nicht zur ${spurArt}-Spur`);
   const basis = ['id', 'art', 'name', 'start_beat', 'laenge_beats'];
@@ -505,56 +499,44 @@ export function pruefeClip(c: unknown, wo: string, spurArt: string, warpErlaubt:
     if (ein + aus > (o.laenge_beats as number) + 1e-9) werfe(`${wo}.fade`, 'Ein- plus Ausblende länger als der Clip');
     pruefeLoop(o, wo);
     if (o.stumm !== undefined && typeof o.stumm !== 'boolean') werfe(`${wo}.stumm`, 'true oder false erwartet');
-    if ('warp' in o) {                                          // in /1 ist jedes warp-Feld unbekannt, auch null (N4-6)
-      if (!warpErlaubt) werfe(`${wo}.warp`, `unbekanntes Feld (Warp gibt es erst ab ${FORMAT})`);
+    if ('warp' in o) {
       const f = o.warp === null ? null : warpPruefung(o.warp);
       if (f) werfe(`${wo}.warp`, f.text);
     }
-    if ('entstehung' in o) {                                    // S15: like warp, /2 only
-      if (!warpErlaubt) werfe(`${wo}.entstehung`, `unbekanntes Feld (entstehung gibt es erst ab ${FORMAT})`);
+    if ('entstehung' in o) {                                    // S15
       const f = entstehungPruefung(o.entstehung);
       if (f) werfe(`${wo}.entstehung`, f.text);
     }
-    if ('audio_noten' in o) {                                   // note editor: like entstehung, /2 and /3 only (an older build refuses it as an unknown field)
-      if (!warpErlaubt) werfe(`${wo}.audio_noten`, `unbekanntes Feld (audio_noten gibt es erst ab ${FORMAT_ALT2})`);
+    if ('audio_noten' in o) {                                   // note editor
       const f = audioNotenPruefung(o.audio_noten);
       if (f) werfe(`${wo}.audio_noten`, f.text);
     }
-    if ('karten_stempel' in o) {                                // tempo map 2: like entstehung, /2 and later only; never null
-      if (!warpErlaubt) werfe(`${wo}.karten_stempel`, `unbekanntes Feld (karten_stempel gibt es erst ab ${FORMAT_ALT2})`);
+    if ('karten_stempel' in o) {                                // tempo map 2; never null
       const f = kartenStempelFehler(o.karten_stempel, o.laenge_beats as number);
       if (f) werfe(`${wo}.karten_stempel`, f);
     }
-    if ('bearbeitung' in o) {                                   // wave edit core: like karten_stempel, /2 and later only; never null
-      if (!warpErlaubt) werfe(`${wo}.bearbeitung`, `unknown field (bearbeitung exists only from ${FORMAT_ALT2} on)`);
+    if ('bearbeitung' in o) {                                   // wave edit core; never null
       const f = bearbeitungPruefung(o.bearbeitung, (o.warp as { an?: boolean } | null | undefined)?.an === true);
       if (f) werfe(`${wo}.bearbeitung`, f);
     }
-    pruefeHuellkurven(o, wo, warpErlaubt, spur);
+    pruefeHuellkurven(o, wo, spur);
     return o as unknown as Clip;
   }
   const o = felder(c, wo, [...basis, 'noten'], ['loop_beats', 'naechste_noten_id', 'huellkurven', 'muster', 'seq', 'zeilen', 'verbund', 'fx', 'ruht']);
-  if ('verbund' in o) {                                         // tracker patterns: /2 only, like seq
-    if (!warpErlaubt) werfe(`${wo}.verbund`, `unknown field (verbund exists only from ${FORMAT} on)`);
+  if ('verbund' in o) {                                         // tracker patterns
     if (typeof o.verbund !== 'string' || !VERBUND_ID.test(o.verbund)) werfe(`${wo}.verbund`, 'v<1..9 digits> expected');
   }
-  if ('fx' in o) {                                              // tracker effect commands: /2 only, like verbund
-    if (!warpErlaubt) werfe(`${wo}.fx`, `unknown field (fx exists only from ${FORMAT} on)`);
+  if ('fx' in o) {                                              // tracker effect commands
     const f = fxPruefung(o.fx);
     if (f) werfe(`${wo}.fx`, f.text);
   }
   if ('zeilen' in o) pruefeZeilen(o.zeilen, `${wo}.zeilen`, null, typeof o.laenge_beats === 'number' ? o.laenge_beats : 0);
-  if ('seq' in o) {                                             // SEQ view descriptor: like muster, /2 only
-    if (!warpErlaubt) werfe(`${wo}.seq`, `unknown field (seq exists only from ${FORMAT} on)`);
+  if ('seq' in o) {                                             // SEQ view descriptor
     const f = seqSichtPruefung(o.seq);
     if (f) werfe(`${wo}.seq`, f.text);
   }
-  if ('ruht' in o) {                                            // jam rest: like muster, /2 only, true only
-    if (!warpErlaubt) werfe(`${wo}.ruht`, `unknown field (ruht exists only from ${FORMAT} on)`);
-    if (o.ruht !== true) werfe(`${wo}.ruht`, 'true or absent expected');
-  }
-  if ('muster' in o) {                                          // strudel-clip: like huellkurven, /2 only
-    if (!warpErlaubt) werfe(`${wo}.muster`, `unknown field (muster exists only from ${FORMAT} on)`);
+  if ('ruht' in o && o.ruht !== true) werfe(`${wo}.ruht`, 'true or absent expected');   // jam rest
+  if ('muster' in o) {                                          // strudel-clip
     const f = musterPruefung(o.muster);
     if (f) werfe(`${wo}.muster`, f.text);
   }
@@ -571,14 +553,13 @@ export function pruefeClip(c: unknown, wo: string, spurArt: string, warpErlaubt:
     if (ids.has(note.id)) werfe(`${wo}.noten[${i}].id`, `doppelt (${note.id})`);
     ids.add(note.id);
   });
-  pruefeHuellkurven(o, wo, warpErlaubt, spur);
+  pruefeHuellkurven(o, wo, spur);
   return o as unknown as MidiClip;
 }
 
-// 1.10 slice 3: sends of a track or group (only /2): a non-empty list, one entry per return, db > -200 up to +6, the id syntax checked here and the
+// 1.10 slice 3: sends of a track or group: a non-empty list, one entry per return, db > -200 up to +6, the id syntax checked here and the
 // reference to an existing return in pruefeAlles
-export function pruefeSends(x: unknown, wo: string, erlaubt: boolean): Send[] {
-  if (!erlaubt) return werfe(wo, `unbekanntes Feld (Sends gibt es erst ab ${FORMAT})`);
+export function pruefeSends(x: unknown, wo: string): Send[] {
   if (!Array.isArray(x) || x.length < 1) return werfe(wo, 'nicht leere Liste erwartet (fehlt bei keinem Send)');
   if (x.length > MAX_RETURNS) werfe(wo, `höchstens ${MAX_RETURNS} Sends`);
   const ids = new Set<string>();
@@ -658,10 +639,9 @@ function pruefePluginRegler(x: unknown, wo: string): void {
   });
 }
 
-// 1.10 slice 4: the chain of a strip (only /2): a non-empty list of at most MAX_INSERTS_PRO_STRANG stages with closed fields. Uniqueness of IDs and
+// 1.10 slice 4: the chain of a strip: a non-empty list of at most MAX_INSERTS_PRO_STRANG stages with closed fields. Uniqueness of IDs and
 // slots over the whole project is checked in pruefeAlles.
-export function pruefeInserts(x: unknown, wo: string, erlaubt: boolean): Insert[] {
-  if (!erlaubt) return werfe(wo, `unbekanntes Feld (Inserts gibt es erst ab ${FORMAT})`);
+export function pruefeInserts(x: unknown, wo: string): Insert[] {
   if (!Array.isArray(x) || x.length < 1) return werfe(wo, 'nicht leere Liste erwartet (fehlt bei keiner Stufe)');
   if (x.length > MAX_INSERTS_PRO_STRANG) werfe(wo, `höchstens ${MAX_INSERTS_PRO_STRANG} Stufen`);
   x.forEach((ix, i) => {
@@ -748,16 +728,15 @@ export function pruefeReturn(g: unknown, wo: string): Return {
   if ('strudel' in o) {
     const l = felder(o.strudel, `${wo}.strudel`, ['art']);
     if (l.art !== 'hall' && l.art !== 'delay') werfe(`${wo}.strudel.art`, 'hall or delay expected');
-    if ('loopdeck' in o) werfe(`${wo}.strudel`, 'a return belongs to a loop deck or to the strudel module, not both');
+    if ('loopdeck' in o) werfe(`${wo}.strudel`, 'a return belongs to the loop player or to the strudel module, not both');
   }
   if ('gruppe' in o && (typeof o.gruppe !== 'string' || !ID.test(o.gruppe))) werfe(`${wo}.gruppe`, 'ID expected');
   if ('loopdeck' in o) {
-    const l = felder(o.loopdeck, `${wo}.loopdeck`, ['platz', 'art']);
-    if (l.platz !== 1 && l.platz !== 2) werfe(`${wo}.loopdeck.platz`, '1 or 2 expected');
+    const l = felder(o.loopdeck, `${wo}.loopdeck`, ['art']);
     if (l.art !== 'hall' && l.art !== 'delay') werfe(`${wo}.loopdeck.art`, 'hall or delay expected');
   }
   if ('pre' in o && o.pre !== true) werfe(`${wo}.pre`, 'true erwartet (fehlt bei post)');
-  if ('inserts' in o) pruefeInserts(o.inserts, `${wo}.inserts`, true);   // returns exist only in /2
+  if ('inserts' in o) pruefeInserts(o.inserts, `${wo}.inserts`);
   if ('rack' in o) pruefeRack(o.rack, `${wo}.rack`);
   // after the chain and rack checks: it looks them up
   if ('automation' in o) pruefeLanen(o.automation, wo, o as { inserts?: Insert[]; rack?: Rack }, undefined, 'return');
@@ -773,13 +752,13 @@ export function pruefeReturn(g: unknown, wo: string): Return {
   return o as unknown as Return;
 }
 
-export function pruefeTake(t: unknown, wo: string, warpErlaubt: boolean, spurArt = 'audio'): Take {
+export function pruefeTake(t: unknown, wo: string, spurArt = 'audio'): Take {
   const o = felder(t, wo, ['id', 'name', 'clips'], ['art']);
   if (typeof o.id !== 'string' || !TAKE_ID.test(o.id)) werfe(`${wo}.id`, 't<n> expected');
   text(o.name, `${wo}.name`, TAKE_NAME_MAX);
   if ('art' in o && o.art !== 'original') werfe(`${wo}.art`, "'original' expected");
   if (!Array.isArray(o.clips)) werfe(`${wo}.clips`, 'list expected');
-  (o.clips as unknown[]).forEach((c, i) => pruefeClip(c, `${wo}.clips[${i}]`, spurArt, warpErlaubt));
+  (o.clips as unknown[]).forEach((c, i) => pruefeClip(c, `${wo}.clips[${i}]`, spurArt));
   return o as unknown as Take;
 }
 

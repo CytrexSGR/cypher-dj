@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import { KernAnbindung } from '../conductor/src/core.ts';
 import { PORT_BASIS } from '../contract/ports.ts';
+import { pultDeckPlaces, pultPadPlaces, playerOfPlace } from '../contract/pult.ts';
 
 const arg = (n, v) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg('port', 0));
@@ -23,7 +24,7 @@ if (!PORT || PORT === PORT_BASIS.seite) {
 }
 const OUT = arg('out', ''), TAG = arg('tag', 'lauf'), SEK = Number(arg('sekunden', 60));
 const ZELLEN = arg('zellen', 'a,b,c').split(',');
-const DECKS = [[1, '08171164c669381d', 97], [3, '9fe420361439e5cb', 0]];   // track decks of the earlier runs (material id, source beat)
+const DECKS = [[playerOfPlace(pultDeckPlaces[0]), '08171164c669381d', 97], [playerOfPlace(pultPadPlaces[0]), '9fe420361439e5cb', 0]];   // the track players of the earlier runs (player of the first deck place and of the first pad place), material id, source beat
 if (!OUT) { console.error('--out DIR is required'); process.exit(2); }
 fs.mkdirSync(OUT, { recursive: true });
 const BASIS = `http://127.0.0.1:${PORT}`, KERN = PORT - 200;
@@ -99,7 +100,7 @@ try {
   }
 } finally {
   for (const platz of [2, 4]) await ruf('POST', '/regler', { pfad: `deck/${platz}/fader`, nach: -200, takte: 0, ab: 'jetzt' });
-  await ruf('POST', '/deck/stopp', { deck: 1 }); await ruf('POST', '/deck/stopp', { deck: 3 });
+  for (const [deck] of DECKS) await ruf('POST', '/deck/stopp', { deck });
   erg.ende = new Date().toISOString();
   fs.writeFileSync(`${OUT}/${TAG}.json`, JSON.stringify(erg, null, 1));
   process.exit(0);

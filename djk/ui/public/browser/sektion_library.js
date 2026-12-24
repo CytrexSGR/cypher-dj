@@ -13,6 +13,7 @@ import { baueVorbereitungZeile, BEREIT_FILTER, filtereBereit } from './vorbereit
 
 const PHASE_WORT = { scan: 'Scanning', merkmale: 'Reading audio features', schreiben: 'Writing the catalogue', analyse: 'Analysing loops' };
 const zahl = (n) => Number(n).toLocaleString('en-US');
+const dateien = (n) => `${zahl(n)} file${Number(n) === 1 ? '' : 's'}`;
 const ok2 = (r) => r.status >= 200 && r.status < 300;
 export const NICHT_DA = 'Not available in this build yet';
 
@@ -23,8 +24,8 @@ export function standText(s) {
   let zeile, balken = null;
   if (lauf) {
     if (typeof s.gesamt === 'number' && s.gesamt > 0) { balken = Math.min(1, Math.max(0, s.fertig / s.gesamt)); zeile = `${wort}, ${zahl(s.fertig)} of ${zahl(s.gesamt)}`; }
-    else zeile = `${wort}, ${zahl(s.fertig ?? 0)} files so far`;
-  } else if (s.letzter_bau) zeile = `${zahl(s.letzter_bau.dateien)} files, last build ${String(s.letzter_bau.zeit).slice(0, 16).replace('T', ' ')}`;
+    else zeile = `${wort}, ${dateien(s.fertig ?? 0)} so far`;
+  } else if (s.letzter_bau) zeile = `${dateien(s.letzter_bau.dateien)}, last build ${String(s.letzter_bau.zeit).slice(0, 16).replace('T', ' ')}`;
   else zeile = s.leer ? 'No files in the library yet' : 'No build yet';
   let hinweis = null;
   if (!lauf) {
@@ -100,7 +101,8 @@ const nTracks = (n) => `${zahl(n)} new track${n === 1 ? '' : 's'}`;
 // the line under the buttons while and after a folder of tracks is read (EinleseStand of GET /quellen/einlesen)
 export function einleseZeile(s) {
   if (!s || s.phase === 'ruht') return '';
-  if (s.phase === 'scan') return s.gesamt > 0 ? `Reading ${zahl(s.gesamt)} files ...` : 'Reading files ...';
+  if (s.phase === 'fertig' && s.hinweis) return `${einleseZeile({ ...s, hinweis: undefined })}. ${s.hinweis}`;
+  if (s.phase === 'scan') return s.gesamt > 0 ? `Reading ${dateien(s.gesamt)} ...` : 'Reading files ...';
   if (s.phase === 'katalog') return 'Updating the catalogue ...';
   if (s.phase === 'fehler') return FEHLER_TEXT[s.grund] ?? `Reading the folder failed${s.grund ? `: ${s.grund}` : ''}`;
   const weg = s.ohne_datei > 0 ? `, ${zahl(s.ohne_datei)} file${s.ohne_datei === 1 ? '' : 's'} not reachable` : '';
@@ -231,7 +233,7 @@ export function bauZeile(z, host, opt = {}) {
 }
 
 const TABS = [['track', 'TRACKS'], ['loop', 'LOOPS'], ['oneshot', 'ONE-SHOTS'], ['midi', 'MIDI'], ['strudel', 'PATTERNS']];
-const KATALOG_TEXT = 'No library catalog found. To build one from your own folders: djk/start/djk-bibliothek dazu <folder>, then bauen';
+const KATALOG_TEXT = 'The library has no catalogue yet: add a folder';
 let uebersprungen = false;   // SKIP of the first-start card: until the next reload only
 
 export function baueBibliothekAbschnitt(host, dienste = {}) {
@@ -356,7 +358,7 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
 
   async function ladeListe() {
     const mein = ++nr;
-    liste.textContent = '';
+    liste.textContent = ''; liste.scrollTop = 0;   // a new list starts at its first row, also when the answer comes before the next layout
     if (z.tab === 'midi') {
       const r = await lesen(midiUrl(z.text));
       if (mein !== nr) return;
@@ -380,7 +382,7 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
     if (mein !== nr) return;
     if (!ok2(r)) {
       const g = r.j?.grund ?? r.j?.fehler;
-      liste.append(el('div', 'b-zeile b-leer', g === 'katalog_fehlt' ? (hatRoute() ? 'The library has no catalogue yet: add a folder' : KATALOG_TEXT) : (r.j?.text ?? `The library list failed (${r.status || 'no connection'})`)));
+      liste.append(el('div', 'b-zeile b-leer', g === 'katalog_fehlt' ? KATALOG_TEXT :(r.j?.text ?? `The library list failed (${r.status || 'no connection'})`)));
       return;
     }
     z.gesamt = r.j.gesamt ?? 0;
@@ -406,7 +408,7 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
     const treffer = (r.treffer ?? []).filter((t) => String(t.item).startsWith('datei:'));
     z.gesamt = treffer.length;
     if (treffer.length === 0) { liste.append(el('div', 'b-zeile b-leer', 'No file has all of these tags')); return; }
-    liste.append(el('div', 'b-zeile b-leer', `${zahl(treffer.length)} files with ${z.tags.join(', ')}`));
+    liste.append(el('div', 'b-zeile b-leer', `${dateien(treffer.length)} with ${z.tags.join(', ')}`));
     const platz = [];
     for (const t of treffer.slice(0, 200)) {
       const sha = String(t.item).slice(6);
@@ -455,7 +457,7 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
       const wahl = baueChipWahl({ vokabular: dienste.vokabular, beiWahl: async (tag) => {
         const items = [...gewaehlt.keys()].map((sh) => `datei:${sh}`);
         const x = await setzeTagsBatch(host, items, [tag], an);
-        host.melde(x.ok ? `${an ? 'Tagged' : 'Untagged'} ${zahl(x.geaendert ?? items.length)} files with ${tag}` : x.text, !x.ok);
+        host.melde(x.ok ? `${an ? 'Tagged' : 'Untagged'} ${dateien(x.geaendert ?? items.length)} with ${tag}` : x.text, !x.ok);
       } });
       wahlLeiste.append(wahl.wurzel);
     });

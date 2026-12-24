@@ -4,6 +4,7 @@
 import { LIM_PARAMETER } from '../production/inserts.js';
 import { baueAnzeige, baueMeter, baueSpitzenBalken } from './display.js';
 import { baueReglerPlatte } from './frame.js';
+import { buildHistory, collect, createHistory } from './history.js';
 
 export const LIM_ACHSEN = { x: { min: -60, max: 6 }, y: { min: -60, max: 6 } };
 /** Fixed settings of the limiter stage: core/include/cypherdj/ins_lim.h (look-ahead 1.5 ms, latency 86 samples at 48 kHz = 74 + 12 of the true-peak interpolator). */
@@ -48,8 +49,11 @@ export function baueLimiterFace(host, quelle) {
   titelGr.textContent = 'GR';
   meterPlatz.append(titelGr);
   oben.append(kurve, pegelHost, meterPlatz);
-  wurzel.append(oben, fest, platteHost);
+  const historyHost = mk('div', 'fa-lim-history');
+  wurzel.append(oben, fest, historyHost, platteHost);
   host.append(wurzel);
+  const history = quelle.readings ? createHistory() : null;
+  const historyView = history ? buildHistory(historyHost, { mainHeight: 128, line: () => ({ db: decke(), label: 'CEILING' }) }) : null;
   const balken = baueSpitzenBalken(pegelHost, { artikel: 'the limiter' });
   const meter = baueMeter(meterPlatz, { min: 0, max: 12, label: 'Gain reduction of the limiter', einheit: 'dB' });
   const jetzt = () => globalThis.performance?.now?.() ?? Date.now();
@@ -120,7 +124,10 @@ export function baueLimiterFace(host, quelle) {
   return {
     meterPlatz,
     aktualisiere() { platte.aktualisiere(); zeichne(); zeigeGr(jetzt()); },
-    live(jetztZeit = jetzt()) { return zeigeGr(jetztZeit); },
-    zerstoere() { meter.zerstoere(); balken.zerstoere(); platte.zerstoere(); wurzel.remove?.(); },
+    live(jetztZeit = jetzt()) {
+      if (historyView) { collect(history, quelle.readings(jetztZeit), jetztZeit); historyView.draw(history, jetztZeit); }
+      return zeigeGr(jetztZeit);
+    },
+    zerstoere() { historyView?.destroy(); meter.zerstoere();balken.zerstoere(); platte.zerstoere(); wurzel.remove?.(); },
   };
 }

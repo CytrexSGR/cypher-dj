@@ -10,6 +10,7 @@ import { baueKompFace, kompParameterTabelle } from '../face/comp.js';
 import { baueSaettFace, saettParameterTabelle } from '../face/sat.js';
 import { baueLimiterFace, limParameterTabelle } from '../face/limiter.js';
 import { baueEqFace } from '../face/eq.js';
+import { openStageSpectrum } from '../face/stage_spectrum.js';
 import { baueTransientFace, transParameterTabelle } from '../face/transient.js';
 import { baueImagerFace, bildParameterTabelle } from '../face/imager.js';
 import { baueMultibandFace, mbParameterTabelle, mbParameterListe } from '../face/multiband.js';
@@ -88,6 +89,9 @@ export function insertQuelleKomp(ctx, strang, insert, grStand = () => ({}), pege
     gr: (zeit) => { const { insert: i } = jetzt(); return i ? insGrLesung(grStand(), i.slot, zeit) : null; },
     // T9: the input and output peak of the stage ({ein, aus} in dBFS), the same store and 500 ms rule
     pegel: (zeit) => { const { insert: i } = jetzt(); return i ? insPegelLesung(pegelStand(), `ins/komp/${i.slot}`, zeit) : null; },
+    // the peak history (face/history.js): the stored readings with their arrival times; the slot names the source
+    readings: () => { const { insert: i } = jetzt(); return i ? { key: i.slot, pegel: pegelStand()[`ins/komp/${i.slot}`], gr: grStand()[i.slot] } : null; },
+    keyed: () => { const { insert: i } = jetzt(); return !!i && schluesselWert(i) !== 'own'; },
   };
 }
 
@@ -109,6 +113,7 @@ export function insertQuelleGeraet(ctx, strang, insert, liste, tabelle, grStand 
     // T8: the limiter's gain reduction (/e/ins_gr `ins/lim/<n>`, the same store and 500 ms rule as the compressor's); the other kinds have none
     ...(insert.art === 'saett' ? {   // strand 5: the clip amount of the stage (/e/ins_gr `ins/saett/<n>`: how far it goes over its ceiling), same store and 500 ms rule
       gr: (zeit) => { const { insert: i } = jetzt(); return i ? insGrLesungArt(grStand(), 'saett', i.slot, zeit) : null; },
+      taps: { slot: insert.slot },   // the face listens in front of and behind this stage
     } : {}),
     ...(insert.art === 'trans' ? {   // strand 5 slice 3: the largest gain change of the shaper (/e/ins_gr `ins/trans/<n>`), same store and 500 ms rule
       gr: (zeit) => { const { insert: i } = jetzt(); return i ? insGrLesungArt(grStand(), 'trans', i.slot, zeit) : null; },
@@ -116,6 +121,14 @@ export function insertQuelleGeraet(ctx, strang, insert, liste, tabelle, grStand 
     ...(insert.art === 'mb' ? {   // strand 13 slice 3: the deepest band (/e/ins_gr `ins/mb/<n>`); the per-band readings `mb<n>/b<m>` of slice 4 come from the same store and 500 ms rule
       gr: (zeit) => { const { insert: i } = jetzt(); return i ? insGrLesungArt(grStand(), 'mb', i.slot, zeit) : null; },
       grBand: (m, zeit) => { const { insert: i } = jetzt(); return i ? insGrLesung(grStand(), `mb${i.slot}/b${m}`, zeit) : null; },
+    } : {}),
+    ...(insert.art === 'lim' || insert.art === 'mb' ? {   // the peak history (face/history.js)
+      readings: () => {
+        const { insert: i } = jetzt();
+        if (!i) return null;
+        const gr = grStand();
+        return { key: i.slot, pegel: pegelStand()[`ins/${insert.art}/${i.slot}`], gr: gr[`${insert.art}${i.slot}`], ...(insert.art === 'mb' ? { bands: [1, 2, 3].map((m) => gr[`mb${i.slot}/b${m}`]) } : {}) };
+      },
     } : {}),
     ...(insert.art === 'lim' ? {
       gr: (zeit) => { const { insert: i } = jetzt(); return i ? insGrLesungArt(grStand(), 'lim', i.slot, zeit) : null; },
@@ -256,6 +269,7 @@ export function bindeInsertFace(ctx, grStand, pegelStand = () => ({})) {
       bauen: (inhalt, steuer) => {
         const key = kopfKnoepfe(ctx, steuer, strang.id, insert.id, () => schliesseFace());
         quelle.beiLinear = (an) => keyLinear(key, an);
+        quelle.spectrum = openStageSpectrum(insert.slot, { el: inhalt });   // what goes into the stage and what comes out, behind the curve; the face closes it
         bau = baueEqFace(inhalt, quelle); return bau;
       },
       live: (zeit) => bau?.live(zeit) ?? false,   // the frame loop runs while this face is open: the dynamic readout

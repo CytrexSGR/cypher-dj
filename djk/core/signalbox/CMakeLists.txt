@@ -53,6 +53,7 @@ endfunction()
 
 add_library(cypherdj_stellwerk STATIC ${QUELLEN})
 target_include_directories(cypherdj_stellwerk PUBLIC include)
+target_include_directories(cypherdj_stellwerk PUBLIC ${D}/../include)   # one source: controls.h and tool_controls.h take their place counts from the generated cypherdj/pult_table.h, so every includer needs it
 stellwerk_ziel(cypherdj_stellwerk)
 add_library(cypherdj::stellwerk ALIAS cypherdj_stellwerk)
 
@@ -69,6 +70,7 @@ endif()
 
 add_library(cypherdj_stellwerk_leer STATIC ${QUELLEN_LEER})
 target_include_directories(cypherdj_stellwerk_leer PUBLIC include)
+target_include_directories(cypherdj_stellwerk_leer PUBLIC ${D}/../include)   # same reason as above: controls.h includes the generated cypherdj/pult_table.h
 stellwerk_ziel(cypherdj_stellwerk_leer)
 
 enable_testing()

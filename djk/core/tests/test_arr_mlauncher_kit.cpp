@@ -316,6 +316,88 @@ int main() {
     x.t.lauf(x.t.s + 256);
     PRUEF(text(x.rec.log, vor2) == "g3=0.10 g4=0.20");   // after the relaunch no live value is left to send
   }
+  {  // 3b: a value sent for the start that waits (geraet_wert_start) wins over the kit of that start, is in the sink before the first note and is not heard earlier
+    for (const bool spielt : {false, true}) {
+      Rig x;
+      auto* s = bau_strom(2.0, nur({an(0.0, 60), aus(0.5, 60)}), {nur({an(0.0, 60), aus(0.5, 60)})}, {{2, 0.7f}});
+      x.t.laden(bauen(s));
+      if (spielt) {
+        PRUEF(x.t.arr.launch_start(ID, 1, 0.0, 0.0, 1, false) == LaunchGrund::ok);
+        x.bis(1.0);
+      }
+      PRUEF(x.t.arr.launch_start(ID, 1, 4.0, 0.0, 2, false) == LaunchGrund::ok);
+      PRUEF(x.t.arr.geraet_wert_live(ID, 2, 0.3f) == LaunchGrund::ok);   // an older hand turn: void at the start, as ever
+      x.t.lauf(x.t.s + 256);
+      PRUEF(x.t.arr.geraet_wert_start(ID, 2, 0.1f, 4.0) == LaunchGrund::ok);
+      const size_t vor = x.rec.log.size();
+      x.bis(3.9);
+      std::string frueh;
+      for (size_t i = vor; i < x.rec.log.size(); ++i)
+        if (x.rec.log[i].art == 'g') frueh += text({x.rec.log[i]});
+      // a playing unit hears nothing of it before the start; a silent one gets it ahead, so its smoothers have arrived when the first note comes
+      PRUEF(frueh == (spielt ? "" : "g2=0.10"));
+      const size_t davor = x.rec.log.size();
+      x.bis(4.3);
+      PRUEF(text(x.rec.log, davor) == "g2=0.70 g2=0.10 n60");
+      auto* s2 = bau_strom(2.0, nur({an(0.0, 60), aus(0.5, 60)}), {nur({an(0.0, 60), aus(0.5, 60)})}, {{2, 0.7f}});
+      const size_t nach = x.rec.log.size();
+      x.t.laden(bauen(s2));
+      x.t.lauf(x.t.s + 256);
+      PRUEF(text(x.rec.log, nach) == "g2=0.70 g2=0.10");   // it is the live value of the track from then on
+    }
+  }
+  {  // 3c: refusals, and a value dies with the start it was sent for
+    Rig x;
+    PRUEF(x.t.arr.geraet_wert_start(ID, 2, 0.1f, 4.0) == LaunchGrund::nicht_geladen);
+    auto* s = bau_strom(2.0, nur({an(0.0, 60), aus(0.5, 60)}), {nur({an(0.0, 60), aus(0.5, 60)})}, {{2, 0.7f}});
+    x.t.laden(bauen(s));
+    PRUEF(x.t.arr.geraet_wert_start(ID, 2, 0.1f, 4.0) == LaunchGrund::zu_spaet);   // nothing waits
+    PRUEF(x.t.arr.launch_start(ID, 1, 4.0, 0.0, 1, false) == LaunchGrund::ok);
+    PRUEF(x.t.arr.geraet_wert_start(ID, 2, 0.1f, 8.0) == LaunchGrund::zu_spaet);   // another beat
+    PRUEF(x.t.arr.geraet_wert_start(ID, 8, 0.1f, 4.0) == LaunchGrund::ausserhalb_bereich);
+    PRUEF(x.t.arr.geraet_wert_start(cdj::arr_id("nope"), 2, 0.1f, 4.0) == LaunchGrund::spur_bereich);
+    PRUEF(x.t.arr.geraet_wert_start(ID, 2, 0.1f, 4.0) == LaunchGrund::ok);
+    PRUEF(x.t.arr.launch_start(ID, 1, 6.0, 0.0, 2, false) == LaunchGrund::ok);   // replaced: the value of the first start goes with it
+    x.bis(6.3);
+    PRUEF(text(x.rec.von(0)) == "g2=0.10 g2=0.70 n60");   // 0.10 = what the silent track took at once; the second start has its kit only
+    PRUEF(x.t.arr.launch_stopp(ID, 8.0, 3, false) == LaunchGrund::ok);
+    PRUEF(x.t.arr.geraet_wert_start(ID, 2, 0.1f, 8.0) == LaunchGrund::zu_spaet);   // a waiting stop takes no value
+  }
+  {  // 3d: discarding a waiting start or stop (verwerfen): the track goes on as if it had never been sent
+    for (const bool stopp : {false, true}) {
+      Rig x;
+      auto* s = bau_strom(2.0, nur({an(0.0, 60), aus(0.5, 60)}), {nur({an(0.0, 62), aus(0.5, 62)}), nur({an(0.0, 64), aus(0.5, 64)})}, {{2, 0.7f}});
+      x.t.laden(bauen(s));
+      PRUEF(x.t.arr.launch_start(ID, 1, 0.0, 0.0, 1, false) == LaunchGrund::ok);
+      x.bis(1.0);
+      cdj::LaunchMeldung m[8];
+      x.t.arr.launch_meldungen(m, 8);
+      PRUEF((stopp ? x.t.arr.launch_stopp(ID, 4.0, 7, false) : x.t.arr.launch_start(ID, 1, 4.0, 0.0, 7, false)) == LaunchGrund::ok);
+      PRUEF(x.t.arr.launch_verwerfen(ID, 6.0, 1.0) == LaunchGrund::ok);   // no launch waits for 6 and none of it can have run: nothing to do
+      PRUEF(x.t.arr.launch_meldungen(m, 8) == 0);
+      PRUEF(x.t.arr.launch_verwerfen(ID, 4.0, 1.0) == LaunchGrund::ok);
+      PRUEF(x.t.arr.launch_meldungen(m, 8) == 1 && m[0].id == 7 && m[0].status == 7);
+      const size_t vor = x.rec.log.size();
+      x.bis(6.3);
+      PRUEF(text(x.rec.log, vor) == "n62 o62 n64 o64 n62");   // pass 1, 2, 3 go on: no restart at beat 4, no kit again
+    }
+  }
+  {  // 3e: too late, and unknown tracks
+    Rig x;
+    auto* s = bau_strom(2.0, nur({an(0.0, 60), aus(0.5, 60)}), {nur({an(0.0, 60), aus(0.5, 60)})});
+    x.t.laden(bauen(s));
+    PRUEF(x.t.arr.launch_verwerfen(cdj::arr_id("nope"), 4.0, 1.0) == LaunchGrund::spur_bereich);
+    PRUEF(x.t.arr.launch_start(ID, 1, 2.0, 0.0, 1, false) == LaunchGrund::ok);
+    x.bis(2.5);
+    PRUEF(x.t.arr.launch_verwerfen(ID, 2.0, 2.5) == LaunchGrund::zu_spaet);   // it has run
+    x.bis(3.0);
+    PRUEF(x.t.arr.launch_start(ID, 1, 8.0, 0.0, 2, false) == LaunchGrund::ok);
+    PRUEF(x.t.arr.geraet_wert_start(ID, 2, 0.1f, 8.0) == LaunchGrund::ok);
+    PRUEF(x.t.arr.launch_verwerfen(ID, 8.0, 3.0) == LaunchGrund::ok);
+    const size_t vor = x.rec.log.size();
+    x.bis(9.0);
+    PRUEF(text(x.rec.log, vor).find('g') == std::string::npos);   // its value went with it
+  }
   {  // 4: the transport does not touch a machine track
     Rig x;
     auto* s = bau_strom(4.0, nur({an(0.0, 60), aus(3.5, 60)}), {nur({an(0.0, 60), aus(3.5, 60)})});
@@ -348,7 +430,8 @@ int main() {
     x.t.laden(bauen(s));
     const int r = x.t.tab.suche("maschine/1/fill");
     PRUEF(r >= 0);
-    PRUEF(x.t.tab.suche("maschine/4/fill") >= 0 && x.t.tab.suche("maschine/5/fill") < 0);
+    const auto fill_zeile = [&](int platz) { return x.t.tab.suche(("maschine/" + std::to_string(platz) + "/fill").c_str()); };
+    PRUEF(fill_zeile(cdj::PULT_MACHINE_PLACES) >= 0 && fill_zeile(cdj::PULT_MACHINE_PLACES + 1) < 0);   // every machine place of pult.json, not the loop player
     PRUEF(x.t.tab.def(r).vorgabe == 0.0f);
     PRUEF(x.t.arr.launch_start(ID, 1, 0.0, 0.0, 1, false) == LaunchGrund::ok);
     x.bis(1.0);

@@ -23,8 +23,11 @@ compares with is `sicherung.START`, taken when the package was imported, before 
 adds up the pieces: the counters travel in `CYPHERDJ_LAUF_VORHER`. And when `--serie N` (default 20) tracks in a row fail in the same stage for the same
 reason and the reason is no finding about the file (`sicherung.ist_dateibefund`), the run stops with `RC_SERIE`: those N rows go back to `offen` with
 fresh attempts, behind all other rows (`Auftrag.zuruecksetzen_fehler`), the readiness index and the journal reading forget their broken mark, the journal
-says `serienfehler` with every sha, `stand.json` carries `halt`. The same series under the same fingerprint a second time is booked as failed and the run
-goes on (`serie_wiederholt`), unless the reason lies in the runner (`kein_ergebnis`, a missing tool): that stops every time.
+says `serienfehler` with every sha, `stand.json` carries `halt`. For 12 hours after that first halt every further run stops again at the first track that
+fails that way, books nothing and keeps the halt line; after that a series under the same fingerprint is booked as failed and the run goes on
+(`serie_wiederholt`), unless the reason lies in the runner (`kein_ergebnis`, a missing tool): that stops every time. A stage that gets through ends
+the memory of its series and the halt line of an earlier run; a run that does no track keeps that line as long
+as one of its tracks still waits.
 
 `--einmal SHA` runs one queued track at priority `jetzt` and answers one JSON line; it does not ask the silence gate (somebody asked for exactly this
 track: the page's PREPARE does not ask either), but it does honour the pause file. While a runner holds the lock it only raises the track's priority.
@@ -125,7 +128,7 @@ def eigene_einheit() -> str | None:
         letzter = Path("/proc/self/cgroup").read_text().strip().splitlines()[-1].rsplit("/", 1)[-1]
     except (OSError, IndexError):
         return None
-    return letzter if letzter.startswith("cypherdj-vorbereitung-") and letzter.endswith(".service") else None
+    return letzter if re.fullmatch(r"cypherdj-vorbereitung(-[a-z][a-z0-9]*)*\.service", letzter) else None
 
 
 def _iso(t: datetime | None) -> str | None:
@@ -213,7 +216,12 @@ class Lauf:
         self._ohne_takt_n = 0
         self._gruende: dict[str, int] = {}           # failed tracks of this run by kind of reason
         self._stufenlog: list[dict] = []
-        self._letzte_nacht = self._alte_nacht()
+        alt = self._alter_stand()
+        self._letzte_nacht = alt.get("letzte_nacht")
+        halt = alt.get("halt")
+        self._alter_halt = halt if isinstance(halt, dict) and halt.get("art") == "serienfehler" else None    # until that stage gets through again
+        shas = alt.get("halt_shas")                  # the tracks of the halt line: it also goes once none of them waits any more
+        self._halt_shas: set[str] = {s for s in shas if isinstance(s, str)} if self._alter_halt and isinstance(shas, list) else set()
         self._index_liste = tuple(index_liste) if index_liste is not None else stufen.STUFEN
         self._index: pflege.Index | None = None
         self._index_an = bool(index)
@@ -228,11 +236,12 @@ class Lauf:
 
     # -- files ---------------------------------------------------------------------------------------------------------------------------------
 
-    def _alte_nacht(self):
+    def _alter_stand(self) -> dict:
         try:
-            return json.loads((self.ordner / pfade.STAND).read_text(encoding="utf-8")).get("letzte_nacht")
-        except (OSError, ValueError, AttributeError):
-            return None
+            d = json.loads((self.ordner / pfade.STAND).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return d if isinstance(d, dict) else {}
 
     def _journal(self, **zeile) -> None:
         zeile = {"zeit": _utc_jetzt(), **zeile}
@@ -260,10 +269,23 @@ class Lauf:
                 stand["halt"] = {"art": "serienfehler", **self._serie_info}
             elif self.code_neu:
                 stand["halt"] = {"art": "code_geaendert", "zeit": _utc_jetzt()}
+            elif self._alter_halt:
+                if self._halt_wartet(z):
+                    stand["halt"] = self._alter_halt
+                else:                                # its tracks left the queue (excluded, file gone): the line goes for good
+                    self._alter_halt = None
+            if self._halt_shas and stand.get("halt", {}).get("art") == "serienfehler":
+                stand["halt_shas"] = sorted(self._halt_shas)
         ziel = self.ordner / pfade.STAND
         tmp = ziel.with_name(f"{ziel.name}.{os.getpid()}.tmp")
         tmp.write_text(json.dumps(stand, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, ziel)
+
+    def _halt_wartet(self, zahlen: dict[str, int]) -> bool:
+        """True while a track of the halt line still waits. A line written without its tracks stays while any track waits."""
+        if not self._halt_shas:
+            return zahlen["offen"] + zahlen["laeuft"] > 0
+        return any((r := self.q.zeile(s)) is not None and r.zustand in ("offen", "laeuft") for s in self._halt_shas)
 
     def _index_aktualisieren(self, sha: str, pfad: str, kaputt: bool | None = None) -> None:
         """The row of the readiness index for this track, read from the stores now. `kaputt` True or False sets the broken mark, None keeps it. The index
@@ -411,6 +433,7 @@ class Lauf:
             self._journal(sha=p.sha, stufe=s.name, versuch=versuch, status=status, grund="" if ok else _kurz(grund), s=round(e.sekunden, 2), rc=e.rc)
             self._stufenlog.append({"stufe": s.name, "status": status, "grund": "" if ok else _kurz(grund), "s": round(e.sekunden, 2)})
             if ok:
+                self._grund_weg(s.name)
                 return "ok", ""
             if ende:
                 return "abgebrochen", ""
@@ -482,6 +505,7 @@ class Lauf:
                 with self._m:
                     self._fertig_n += 1
                     self._serie.erfolg()
+                    self._grund_weg("")             # a series of raising stores has no stage
                 self._journal(ereignis="fertig", sha=sha)
                 self._frei(sha)
             else:
@@ -502,19 +526,36 @@ class Lauf:
         art = grund_art(grund)
         self._gruende[art] = self._gruende.get(art, 0) + 1
 
+    def _grund_weg(self, stufe: str) -> None:
+        """Stage `stufe` got through: a series remembered there is over, and with it the halt line of an earlier run."""
+        with self._m:
+            sicherung.serie_vergessen(self.ordner, stufe)
+            if self._alter_halt and self._alter_halt.get("stufe") == stufe:
+                self._alter_halt = None
+
     def _serie_pruefen(self, sha: str, stufe: str, grund: str) -> None:
         """A failure was booked: when it completes a series, the run stops (children end, rows in flight go back) and ends with `RC_SERIE`, and the N
         rows go back to `offen` with fresh attempts behind all others, with their broken mark taken from the index and the journal reading. They were
-        not the tracks' failures: they leave the counts of the night too. A series of a reason that can lie in the track, seen before under this
-        fingerprint, is booked as it is and the run goes on: the same head of the queue must not stop every night."""
+        not the tracks' failures: they leave the counts of the night too. A remembered series needs one failure only, and the halt line stays as it
+        was. Once it is old (`sicherung.serie_alt`), a series of a reason that can lie in the track is booked as it is and the run goes on: the same
+        head of the queue must not stop every run for good."""
         art = grund_art(grund)
         with self._m:
-            reihe = self._serie.fehler(sha, stufe, art, grund)
+            satz = sicherung.serie_bekannt(self.ordner, self.code_start, stufe, art)
+            wiederholt = satz is not None and not sicherung.ist_laeufer_grund(art) and sicherung.serie_alt(satz)
+            sofort = satz is not None and not wiederholt and not self._einmal
+            reihe = self._serie.fehler(sha, stufe, art, grund, sofort)
+            if wiederholt:                  # these failures stay booked: "back in the queue" is no longer true
+                self._alter_halt = None
             if reihe is None or self._serie_info is not None:
                 return
-            wiederholt = not sicherung.ist_laeufer_grund(art) and sicherung.serie_bekannt(self.ordner, self.code_start, stufe, art)
             if not wiederholt:
-                self._serie_info = {"stufe": stufe, "grund": art, "zahl": len(reihe), "zeit": _utc_jetzt()}
+                erste, alt = satz or {}, self._alter_halt or {}
+                if (alt.get("stufe"), alt.get("grund")) != (stufe, art):
+                    self._halt_shas = set(reihe)
+                elif self._halt_shas:                # a line without its tracks stays without them: the earlier ones are unknown
+                    self._halt_shas |= set(reihe)
+                self._serie_info = {"stufe": stufe, "grund": art, "zahl": erste.get("zahl") or len(reihe), "zeit": erste.get("zeit") or _utc_jetzt()}
                 self._fehler_n = max(0, self._fehler_n - len(reihe))
                 self._gruende[art] = self._gruende.get(art, 0) - len(reihe)
                 if self._gruende[art] <= 0:
@@ -523,7 +564,7 @@ class Lauf:
         if wiederholt:
             self._journal(ereignis="serie_wiederholt", stufe=stufe, grund=art, zahl=len(reihe), shas=reihe[:3])
             return
-        sicherung.serie_merken(self.ordner, self.code_start, stufe, art, self._serie_info["zeit"])
+        sicherung.serie_merken(self.ordner, self.code_start, stufe, art, self._serie_info["zeit"], self._serie_info["zahl"])
         self.q.zuruecksetzen_fehler(reihe)
         for s in reihe:
             z = self.q.zeile(s)

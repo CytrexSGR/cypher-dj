@@ -29,12 +29,13 @@ function kontext(p, ort) {
 }
 
 const kopieEnde = (cl) => cl.start_beat + (cl.loop_beats ?? cl.laenge_beats);
+export const SCHLEIFENKOPIE = 'This row lies in a repeated loop copy: edit the first copy';
 
 // the first MIDI clip of the track whose time covers a beat; { clip } or { fehler }
 function clipUeber(spur, abs) {
   const clip = spur.clips.find((c) => c.art === 'midi' && c.start_beat <= abs + EPS && abs < c.start_beat + c.laenge_beats - EPS);
   if (!clip) return null;
-  if (clip.loop_beats != null && abs - clip.start_beat >= clip.loop_beats - EPS) return fehler('This row lies in a repeated loop copy: edit the first copy');
+  if (clip.loop_beats != null && abs - clip.start_beat >= clip.loop_beats - EPS) return fehler(SCHLEIFENKOPIE);
   return clip;
 }
 

@@ -41,6 +41,20 @@ def test_a_moll_dreiklang_wird_8A():
     assert t.tonart_signal(_dreiklang(A_MOLL))["camelot"] == "8A"
 
 
+def test_without_libkeyfinder_a_major_key_is_named(monkeypatch, tmp_path):
+    # the package does not bring libKeyFinder: the three Essentia votes decide, else no track of a visitor would ever be major
+    monkeypatch.setattr(t, "KF_CLI", tmp_path / "missing")
+    r = t.tonart_signal(_dreiklang(C_DUR))
+    assert r["camelot"] == "8B" and r["stimmen"]["kf"] is None
+    assert t.tonart_signal(_dreiklang(A_MOLL))["camelot"] == "8A"
+    assert t.tonart_signal(_dreiklang(C_DUR), dur_schwelle=None)["camelot"] == "5A"
+    g = (0, False)
+    votes = {"edma": g, "edmm": (0, True), "bgate": g, "braw": g, "kf": None}
+    regel = lambda v, s: t.entscheide(v, s, t.DUR_SCHWELLE_OHNE_KF, t.DUR_STIMMEN_OFFEN)[1]
+    assert regel(votes, 0.80) is False and regel(votes, 0.79) is True             # strong enough, or minor
+    assert regel(votes | {"braw": (0, True)}, 0.95) is True                       # one vote against it: minor
+
+
 def test_ohne_dur_weg_wird_c_dur_zu_c_moll():
     # Gegenprobe zur Dur-Ausnahme: abgeschaltet fällt C-Dur auf die gleichnamige Molltonart (5A)
     assert t.tonart_signal(_dreiklang(C_DUR), dur_schwelle=None)["camelot"] == "5A"
@@ -96,3 +110,10 @@ def test_modi_am_dreiklang():
     assert t.tonart_signal(_dreiklang(A_MOLL), modus="offen")["camelot"] == "8A"
     with pytest.raises(ValueError):
         t.tonart_signal(x, modus="quatsch")
+
+
+def test_without_keyfinder_c_major_stays_8B(monkeypatch, tmp_path):
+    """The package has no libKeyFinder (2026-12-24: every major track came out as its parallel minor there)."""
+    monkeypatch.setattr(t, "KF_CLI", tmp_path / "no-keyfinder-stdin")
+    assert t.tonart_signal(_dreiklang(C_DUR))["camelot"] == "8B"
+    assert t.tonart_signal(_dreiklang(A_MOLL))["camelot"] == "8A"

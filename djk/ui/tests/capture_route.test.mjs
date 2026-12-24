@@ -360,3 +360,20 @@ test('a start sidecar left over from an earlier recording is removed before the 
   assert.ok(!('s0' in a.j), 'the double writes no sidecar, so the old s0 must not leak into the answer');
   await s.post('/mitschnitt/stopp');
 });
+
+test('a recording of the ear (ohr-<time>) makes way for a real one; a second ear start and a recording of the human are never taken over', async (t) => {
+  const gestoppt = [];
+  const s = await stapel(t, { haken: { beiStopp: (d) => gestoppt.push(path.basename(d)) } });
+  assert.equal((await s.post('/mitschnitt/start', { name: 'ohr-20261223150000', segment_min: 1 })).code, 200);
+  const zweites = await s.post('/mitschnitt/start', { name: 'ohr-20261223150100' });
+  assert.deepEqual([zweites.code, zweites.j.grund], [409, 'mitschnitt_laeuft']);
+  const set = await s.post('/mitschnitt/start', {});
+  assert.equal(set.code, 200, JSON.stringify(set.j));
+  assert.equal(path.basename(set.j.datei), '2026-11-23_14-05-09.wav');
+  assert.equal((await s.stand()).j.datei, set.j.datei);
+  assert.equal(s.laeufer.gestartet.length, 2);
+  assert.deepEqual(gestoppt, ['ohr-20261223150000.wav'], 'the ear recording ended like a stopped one');
+  const nochmal = await s.post('/mitschnitt/start', {});
+  assert.deepEqual([nochmal.code, nochmal.j.grund], [409, 'mitschnitt_laeuft']);
+  await s.post('/mitschnitt/stopp');
+});

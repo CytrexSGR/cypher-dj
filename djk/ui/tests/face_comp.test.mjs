@@ -129,6 +129,7 @@ test('face/comp.js: the real builder through the frame: the reading goes into th
 
 // ---- T9: input and output level bars and the operating point NOW
 import { kompPegelAufnehmen } from '../public/face/comp.js';
+import { pultContainerPfad, pultStreamNumbers } from '../public/pult.js';
 
 test('face/comp.js kompPegelAufnehmen: only komp/<channel> with finite levels is taken, everything else is refused', () => {
   const s = {};
@@ -138,6 +139,15 @@ test('face/comp.js kompPegelAufnehmen: only komp/<channel> with finite levels is
   for (const f of [{ kanal: 'ins/komp/1', ein_db: -12, aus_db: -15 }, { kanal: 'komp/bus/1', ein_db: -12, aus_db: -15 }, { kanal: 'komp/erz/1', ein_db: NaN, aus_db: -15 },
     { kanal: 'komp/erz/2', ein_db: '1', aus_db: -15 }, { kanal: 'komp/erz/2', ein_db: -12 }, null]) assert.equal(kompPegelAufnehmen(s, f, 1000), false, JSON.stringify(f));
   assert.equal(s['erz/2'], undefined);
+});
+
+test('face/comp.js kompPegelAufnehmen: every strip the core reports is taken: each place of the console table, the loop player and each stream', () => {
+  for (const k of [...pultContainerPfad, ...pultStreamNumbers.map((n) => `erz/${n}`)]) {
+    const s = {};
+    assert.equal(kompPegelAufnehmen(s, { kanal: `komp/${k}`, ein_db: -10, aus_db: -14 }, 1000), true, k);
+    assert.deepEqual(s[k], { ein: -10, aus: -14, t: 1000 }, k);
+  }
+  for (const k of ['komp/place/99', 'komp/loops/2', 'komp/master', 'komp/erz/99']) assert.equal(kompPegelAufnehmen({}, { kanal: k, ein_db: -10, aus_db: -14 }, 1000), false, k);
 });
 
 test('face/comp.js: the level bars and the NOW dot follow the readings; -200 and a bypassed stage show dashes and hide the dot; the dot sits at (input, output)', () => {

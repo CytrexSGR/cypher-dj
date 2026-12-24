@@ -1,4 +1,5 @@
 # Tests of mk2.Mk2Pult with an injected transport and a stub box: no USB device, no page server, no hardware.
+import json
 import struct
 import sys
 import threading
@@ -27,7 +28,7 @@ class FakeUsb:
 class StubBox:
     def __init__(self, taste_antwort=False, frames=()):
         self.pads, self.tasten, self.antwort = [], [], taste_antwort
-        self.frames, self.ticks = list(frames), 0
+        self.frames, self.ticks, self.desk = list(frames), 0, False
 
     def pad(self, ev):
         self.pads.append((ev.kind, ev.index, ev.value))
@@ -50,6 +51,10 @@ class StubBox:
 
     def bild_sicht(self):
         return None
+
+    def dreh(self, index, delta):
+        self.gedreht = getattr(self, "gedreht", []) + [(index, delta)]
+        return True
 
 
 def pad_bericht(index, druck):
@@ -114,6 +119,17 @@ def test_box_frame_is_sent_once_and_owns_the_pads(monkeypatch):
     assert p.box.ticks >= 1
     # with a box, leds() sends its own groups and top buttons but no 0x80 pad report of its own
     assert [r[0] for r in usb.gesendet if len(r) == 49 and r[0] == 0x80] == [0x80]  # only the box frame
+
+
+def test_a_knob_goes_to_the_box_in_groove_mode_and_to_the_desk_on_control(monkeypatch):
+    box = StubBox()
+    p = pult(monkeypatch, FakeUsb([]), box)
+    ev = mk2.N.Event("encoder", index=2, value=1)
+    p.ereignis(ev)
+    assert box.gedreht == [(2, 1)] and p.offen == {}          # groove mode: never a desk knob
+    box.desk = True
+    p.ereignis(ev)
+    assert box.gedreht == [(2, 1)] and list(p.offen) == ["erz/2/bk/3"]
 
 
 def test_without_box_leds_sends_three_reports_as_before(monkeypatch):
@@ -273,3 +289,13 @@ def test_without_box_zeichnen_draws_the_desk_as_before(monkeypatch):
     p = pult(monkeypatch, usb)
     p.zeichnen()
     assert len([r for r in usb.gesendet if r[0] in (0xE0, 0xE1)]) == 16
+
+
+def test_mk2_plaetze_paths_are_valid_targets():
+    pult_json = json.loads((Path(__file__).resolve().parents[2] / "contract" / "pult.json").read_text())
+    pfade = {c["pfad"] for c in pult_json["container"]}
+    instrumente = {f"erz/{n}" for n in pult_json["alias_stroeme"] if n != 1}
+    for kanal, _, _ in mk2.PLAETZE:
+        assert kanal in pfade or kanal in instrumente or kanal == "fx/3", kanal
+    assert [k for k, _, _ in mk2.PLAETZE if k.startswith("pad/")] == ["pad/1", "pad/2"]
+    assert [kurz for k, kurz, _ in mk2.PLAETZE if k.startswith("pad/")] == ["C", "D"]

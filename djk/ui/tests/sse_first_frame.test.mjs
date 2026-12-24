@@ -14,7 +14,8 @@ async function bis(s, pruef, ms = 30000) { for (let t = 0; t < ms && !pruef(); t
 test('SSE Anfangsbild: erstes Ereignis stand mit genau den Schlüsseln decks, fx, fxRouting, fxZuweisung, geladen, graphen_geladen, hallPool, kanalLimiter, kern, link, pruefmodus, regler, spurPool', async (t) => {
   const { url } = await stapel(t);
   const s = sse(url); t.after(s.zu);
-  const e = await s.anfangsbild();
+  // a stand-in starved for over 100 ms is rightly 'suche' for that moment: ask until the picture shows the connected core
+  const e = await s.anfangsbild({ waechter: (b) => b.f.kern === 'verbunden' });
   assert.ok(e, 'kein Ereignis auf /strom');
   assert.equal(e.a, 'stand');
   assert.deepEqual(Object.keys(e.f).sort(), ['decks', 'fx', 'fxRouting', 'fxZuweisung', 'geladen', 'graphen_geladen', 'hallPool', 'kanalLimiter', 'kern', 'link', 'pruefmodus', 'regler', 'spurPool']);

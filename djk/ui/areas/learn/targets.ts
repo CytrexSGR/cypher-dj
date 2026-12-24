@@ -10,6 +10,7 @@
 // ends it; slip: a press toggles); hotcue/1..8, loop, sprung_plus and sprung_minus are reported by the kern as /e/seitenziel and carried out by the
 // page server (areas/lernziele) as Andreas' hand. They join AKTIONEN here. Roll lengths are the four hold keys of the deck page (1/4, 1/2, 1, 2).
 import { reglerInfo } from '../../../conductor/src/controls_info.ts';
+import { pultPlaceIds, pultPlayerNumbers, pultContainerPlayer } from '../../../contract/pult.ts';
 import { PFAD } from '../../hand_operation.ts';
 import { STEMS } from '../../project/stems.ts';
 import { ueberProjekt } from '../../server_kopf.ts';
@@ -29,10 +30,12 @@ export const AKTIONEN: readonly { name: string; text: string }[] = [
   ...[0.25, 0.5, 1, 2].map((b) => ({ name: `roll/${b}`, text: `Roll ${b === 0.25 ? '1/4' : b === 0.5 ? '1/2' : b}` })), { name: 'slip', text: 'Slip' },
 ];
 /** deck/1/play, deck/1/cue, deck/1/hotcue/1 ... deck/2/play ... in this order. */
-export const AKTIONS_PFADE: readonly string[] = [1, 2, 3, 4].flatMap((d) => AKTIONEN.map((a) => `deck/${d}/${a.name}`));
+export const AKTIONS_PFADE: readonly string[] = pultPlayerNumbers.flatMap((d) => AKTIONEN.map((a) => `deck/${d}/${a.name}`));
 const AKTIONS_MENGE = new Set(AKTIONS_PFADE);
+// A module sits on a place with a player only (D1), so only those places have something to blend
+const MODUL_PLAETZE: readonly string[] = pultPlaceIds.filter((_, i) => pultContainerPlayer[i] !== null);
 /** Blend of one stem of the module on a place (A..D), a continuous target the page server owns: the kern reports the CC as /e/seitenziel (areas/lernziele). */
-export const BLEND = new RegExp(`^modul/([A-D])/blend/(${STEMS.join('|')})$`);
+export const BLEND = new RegExp(`^modul/(${MODUL_PLAETZE.join('|')})/blend/(${STEMS.join('|')})$`);
 /** What a person reads for a blend target ("Blend Drums, module A"), or null for any other path. */
 export function blendName(p: string): string | null {
   const m = BLEND.exec(p);
@@ -40,7 +43,7 @@ export function blendName(p: string): string | null {
 }
 /** The stems that can blend today (a new instrument path exists for them), see areas/live/blend.ts. */
 export const BLEND_STEMS: readonly string[] = ['drums', 'bass'];
-export const BLEND_PFADE: readonly string[] = ['A', 'B', 'C', 'D'].flatMap((o) => BLEND_STEMS.map((s) => `modul/${o}/blend/${s}`));
+export const BLEND_PFADE: readonly string[] = MODUL_PLAETZE.flatMap((o) => BLEND_STEMS.map((s) => `modul/${o}/blend/${s}`));
 /** The controls of the live recorder of a machine, in the order the learn picker lists them. The names are the closed list the kern loader takes (mapping.cpp). */
 export const AUFNAHME_AKTIONEN: readonly { name: string; text: string }[] = [
   { name: 'rec', text: 'Record: arm or end the take' },

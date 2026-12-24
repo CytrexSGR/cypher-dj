@@ -1,0 +1,37 @@
+# one-source fence, site lines of area tools (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB site TAB <exact code text, comments blanked, whitespace collapsed> TAB <tag>; written by hand from the survey rows (plan D3).
+# A site whose text is gone fails (GONE): remove the line in the same commit (--prune --area tools), or re-add it with the new text.
+djk/tools/softcontroller/keyboard.h	site	{'0', "deck/2/hotcue/4", true, 2, 43, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'1', "deck/1/hotcue/1", true, 1, 40, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'2', "deck/1/hotcue/2", true, 1, 41, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'3', "deck/1/hotcue/3", true, 1, 42, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'4', "deck/1/hotcue/4", true, 1, 43, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'7', "deck/2/hotcue/1", true, 2, 40, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'8', "deck/2/hotcue/2", true, 2, 41, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'9', "deck/2/hotcue/3", true, 2, 42, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'K', "deck/1/fader", true, 1, 38, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'a', "deck/1/fader", false, 1, 7, Wirkung::absolut_minus, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'b', "deck/1/loop", true, 1, 46, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'c', "deck/1/play", true, 1, 44, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'d', "deck/1/filter", false, 1, 21, Wirkung::absolut_minus, 64}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'e', "deck/1/filter", false, 1, 21, Wirkung::absolut_plus, 64}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'f', "deck/1/nudge", false, 1, 22, Wirkung::zweier_minus, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'g', "deck/1/nudge", false, 1, 22, Wirkung::zweier_plus, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'h', "deck/1/loop_laenge", false, 1, 23, Wirkung::zweier_minus, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'i', "deck/2/eq/tief", false, 2, 20, Wirkung::versatz_plus, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'j', "deck/1/loop_laenge", false, 1, 23, Wirkung::zweier_plus, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'k', "deck/2/eq/tief", false, 2, 20, Wirkung::versatz_minus, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'l', "deck/2/fader", false, 2, 7, Wirkung::absolut_minus, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'m', "deck/2/kill/tief", true, 2, 36, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'n', "deck/2/play", true, 2, 44, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'o', "deck/2/fader", false, 2, 7, Wirkung::absolut_plus, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'p', "deck/2/pfl", true, 2, 37, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'q', "deck/1/fader", false, 1, 7, Wirkung::absolut_plus, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'r', "deck/1/laden", true, 1, 48, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'s', "deck/1/eq/tief", false, 1, 20, Wirkung::zweier_minus, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'t', "deck/1/tap", true, 1, 47, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'u', "deck/2/laden", true, 2, 48, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'v', "deck/1/cue", true, 1, 45, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'w', "deck/1/eq/tief", false, 1, 20, Wirkung::zweier_plus, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'x', "deck/1/pfl", true, 1, 37, Wirkung::druecken, 0}	phase3:controller-maps
+djk/tools/softcontroller/keyboard.h	site	{'z', "deck/1/kill/tief", true, 1, 36, Wirkung::druecken, 0}	phase3:controller-maps

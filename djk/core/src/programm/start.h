@@ -6,6 +6,7 @@
 #include "cypherdj/arr_loader.h"
 #include "cypherdj/hulls.h"
 #include "cypherdj/ring.h"
+#include "cypherdj/scope_ring.h"
 
 namespace programm {
 
@@ -20,6 +21,10 @@ cdj_ring_kopf* oeffne_ring(const char* inst);
 cdj_huellen_kopf* oeffne_huellen(const char* inst);
 // The same for a ring file at `pfad` (oeffne_huellen names the file of the instance); a file of the size from before the extension block is grown.
 cdj_huellen_kopf* oeffne_huellen_pfad(const char* pfad);
+
+// Creates (or reuses) the live tap ring of the instance (INTERFACES 6.6); nullptr with a message otherwise. Not essential: the kern runs
+// without it and refuses /k/scope/tap.
+cdj_scope_head* open_scope_ring(const char* inst);
 
 // Scheibe 31: Seitenfehler eines Fadens dieses Prozesses (Felder 10 und 12 von /proc/self/task/<tid>/stat).
 bool seitenfehler(int tid, long long& minflt, long long& majflt);

@@ -361,6 +361,23 @@ int main() {
     PRUEF_NAH(cw("pad/1/fader"), 0.0, 1e-3);
   }
 
+  // Phase 3 (P1 Task 4): a place without a player (PULT_CONTAINER_PLAYER 0, kind module or loops) is free for the hearing license exactly like a pad
+  // place holding a module, even with the default input selection `player`: cypher opens its fader without a pass. Vacuous while every place has a player: it bites only once places without a player exist (P8).
+  // The strip of such a place is already freed in signalbox/src/i3.cpp (pl == 0, before inhalt()/quell_beat_bei()), so no change in core_deck.cpp is needed.
+  {
+    Lauf c;
+    c.zyklen(10 * 256);
+    c.kern->hoerschein_pflicht(true);
+    for (int p = 0; p < cdj::PULT_PLACES; ++p) {
+      if (cdj::PULT_CONTAINER_PLAYER[p] > 0) continue;
+      const std::string pfad = std::string(cdj::PULT_CONTAINER_PFAD[p]) + "/fader";
+      const double jetzt = static_cast<double>(c.kern->sample()) / static_cast<double>(SPB);
+      const int64_t t = c.teil(pfad.c_str(), 0.0f, jetzt + 2.0, "cypher", "", 0, "");
+      c.zyklen(c.kern->sample() + static_cast<int64_t>(4.0 * static_cast<double>(SPB)));   // zyklen runs UNTIL a sample, not for that many
+      PRUEF(c.quittung(t, 2));
+    }
+  }
+
   std::printf("test_kern_i3: alle Fälle wie erwartet (a kein_hoerschein, b gestartet, c andreas gestartet, "
               "d wieder kein_hoerschein, Negativ-Kontrolle gestartet)\n");
   PRUEF_ENDE();   // the file used to end with "return 0": failed checks were silent

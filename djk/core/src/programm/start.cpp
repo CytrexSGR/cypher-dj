@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -72,35 +73,45 @@ cdj_ring_kopf* oeffne_ring(const char* inst) {
 
 // Legt den Hüllkurven-Ring an (§6.2) oder öffnet einen vorhandenen gültigen; nullptr mit Meldung sonst. Ohr ist nicht
 // lebenswichtig: ein Fehlschlag ist kein Abbruch des Kerns, der Kern läuft dann ohne Hüllkurven-Ring weiter.
-// Wave 28 K4: a ring file of the size from before the extension block (header and 16 channels only) is grown in place: the first 16 channels are not
-// touched, so a page server that has it mapped keeps reading the same bytes; the header flag n_zusatz is set last, after the new bytes exist (zero).
+// The file holds the main block plus the extension block of CDJ_HUELLEN_ZUSATZ channels. A shorter file of the main block plus k whole extension
+// channels (k = 0: the ring from before the extension) with a valid header is grown in place: the main block is not changed, so a reader of the 16
+// channels keeps reading the same bytes; when the extension count of the header differs, the whole extension block is cleared (the stride changed); the header field n_zusatz (reserve[0]) is set last, after the new bytes exist (zero). The same field is set
+// on a full-size file that does not carry it yet (a grow that stopped half way). Any other size is refused and the file is left as it is.
 cdj_huellen_kopf* oeffne_huellen_pfad(const char* pfad) {
   int fd = open(pfad, O_RDWR | O_CREAT, 0600);
   if (fd < 0) { std::perror(pfad); return nullptr; }
   struct stat st;
   fstat(fd, &st);
   const bool neu = st.st_size == 0;
-  const bool vorher = st.st_size == (off_t)CDJ_HUELLEN_BYTES_HAUPT;   // the ring of before the extension
-  if ((neu || vorher) && ftruncate(fd, (off_t)CDJ_HUELLEN_BYTES) != 0) { std::perror("ftruncate"); close(fd); return nullptr; }
-  if (!neu && !vorher && st.st_size != (off_t)CDJ_HUELLEN_BYTES) {
+  constexpr off_t haupt = (off_t)CDJ_HUELLEN_BYTES_HAUPT, voll = (off_t)CDJ_HUELLEN_BYTES, kanal = (off_t)CDJ_HUELLEN_CAP * 64;
+  const bool kurz = st.st_size >= haupt && st.st_size < voll && (st.st_size - haupt) % kanal == 0;
+  if (!neu && !kurz && st.st_size != voll) {
     std::fprintf(stderr, "%s hat %lld Bytes statt %zu: kein Hüllkurven-Ring der Version 1\n", pfad,
                  (long long)st.st_size, CDJ_HUELLEN_BYTES);
     close(fd);
     return nullptr;
   }
+  if (!neu) {   // the header is checked before the file is touched: a foreign file of a fitting size stays as it is
+    cdj_huellen_kopf kopf;
+    if (pread(fd, &kopf, sizeof kopf, 0) != (ssize_t)sizeof kopf || !cdj_huellen_gueltig(&kopf)) {
+      std::fprintf(stderr, "%s: Kopf ungültig (Magic, Version, Rate, Kanäle oder Kapazität)\n", pfad);
+      close(fd);
+      return nullptr;
+    }
+  }
+  if ((neu || kurz) && ftruncate(fd, voll) != 0) { std::perror("ftruncate"); close(fd); return nullptr; }
   void* p = mmap(nullptr, CDJ_HUELLEN_BYTES, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
   close(fd);
   if (p == MAP_FAILED) { std::perror("mmap"); return nullptr; }
   auto* h = (cdj_huellen_kopf*)p;
   if (neu) {
     cdj_huellen_init(h);
-  } else if (!cdj_huellen_gueltig(h)) {
-    std::fprintf(stderr, "%s: Kopf ungültig (Magic, Version, Rate, Kanäle oder Kapazität)\n", pfad);
-    munmap(p, CDJ_HUELLEN_BYTES);
-    return nullptr;
-  } else if (vorher) {
+  } else if (h->reserve[0] != CDJ_HUELLEN_ZUSATZ) {
+    std::fprintf(stderr, "envelope ring %s grown from %u to %u extension channels\n", pfad, h->reserve[0], CDJ_HUELLEN_ZUSATZ);
+    // the stride of the extension block changes: its old records would read as other channels, so the whole block is cleared. The main block stays.
+    std::memset((char*)p + CDJ_HUELLEN_BYTES_HAUPT, 0, CDJ_HUELLEN_BYTES - CDJ_HUELLEN_BYTES_HAUPT);
+    std::atomic_thread_fence(std::memory_order_release);   // the new length and the cleared block exist before the header names the count
     h->reserve[0] = CDJ_HUELLEN_ZUSATZ;
-    std::fprintf(stderr, "Hüllkurven-Ring %s um den Zusatz-Kanal (stream 10) erweitert\n", pfad);
   }
   if (mlock(p, CDJ_HUELLEN_BYTES) != 0) std::perror("mlock Hüllkurven-Ring");
   std::fprintf(stderr, "Hüllkurven-Ring %s %s, w=%llu\n", pfad, neu ? "angelegt" : "fortgesetzt",
@@ -114,6 +125,29 @@ cdj_huellen_kopf* oeffne_huellen(const char* inst) {
   if (mkdir(ordner, 0700) != 0 && errno != EEXIST) { std::perror(ordner); return nullptr; }
   std::snprintf(pfad, sizeof pfad, "%s/huellen", ordner);
   return oeffne_huellen_pfad(pfad);
+}
+
+// Live tap ring (INTERFACES 6.6). It holds no history worth keeping: a file of another size or header is made anew; a valid one is reused (its
+// write counters go on, so a reader sees no jump back). The pages are faulted in and locked here, never in the callback.
+cdj_scope_head* open_scope_ring(const char* inst) {
+  char ordner[128], pfad[160];
+  cdj_shm_ordner(ordner, sizeof ordner, inst);
+  if (mkdir(ordner, 0700) != 0 && errno != EEXIST) { std::perror(ordner); return nullptr; }
+  std::snprintf(pfad, sizeof pfad, "%s/scope", ordner);
+  int fd = open(pfad, O_RDWR | O_CREAT, 0600);
+  if (fd < 0) { std::perror(pfad); return nullptr; }
+  struct stat st;
+  fstat(fd, &st);
+  const bool fits = st.st_size == (off_t)CDJ_SCOPE_BYTES;
+  if (!fits && ftruncate(fd, (off_t)CDJ_SCOPE_BYTES) != 0) { std::perror("ftruncate"); close(fd); return nullptr; }
+  void* p = mmap(nullptr, CDJ_SCOPE_BYTES, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+  close(fd);
+  if (p == MAP_FAILED) { std::perror("mmap"); return nullptr; }
+  auto* h = (cdj_scope_head*)p;
+  if (!fits || !cdj_scope_valid(h)) cdj_scope_init(h);
+  if (mlock(p, CDJ_SCOPE_BYTES) != 0) std::perror("mlock scope ring");
+  std::fprintf(stderr, "Scope ring %s\n", pfad);
+  return h;
 }
 
 // Scheibe 31: Seitenfehler eines Fadens dieses Prozesses (Felder 10 und 12 von /proc/self/task/<tid>/stat).
@@ -197,7 +231,7 @@ void registriere_ports(cdj::ArrLader& arr_lader) {
   }
   g_clock = jack_port_register(g_client, "clock", JACK_DEFAULT_MIDI_TYPE, JackPortIsOutput, 0);   // Link and clock task 6: MIDI clock out
   if (!g_clock) std::fprintf(stderr, "Port clock not created: kern without MIDI clock output\n");
-  for (int e = 0; e < 8; ++e)
+  for (int e = 0; e < cdj::PULT_STREAM_RETURNS; ++e)
     for (int s = 0; s < 2; ++s) {
       char name[32];
       std::snprintf(name, sizeof name, "rueck_erz_%d_%c", e + 1, s ? 'R' : 'L');

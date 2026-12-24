@@ -9,7 +9,8 @@
 // A refusal is {fehler, text}, plus the offending item for posten_ungueltig.
 import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../http/router.ts';
-import { json, koerper } from '../http/transport.ts';
+import { json } from '../http/transport.ts';
+import { leseKoerper } from '../areas/proj/area.ts';
 import { KollektionFehler } from './model.ts';
 import { KollektionSpeicher, type KollektionOptionen } from './store.ts';
 
@@ -37,7 +38,7 @@ export function kollektionenBereich(ctx: Ctx, opt: KollektionBereichOptionen = {
   };
   const lesen = async (q: http.IncomingMessage): Promise<Record<string, unknown>> => {
     let d: unknown;
-    try { d = await koerper(q); } catch { throw new KollektionFehler(400, 'koerper_ungueltig'); }
+    try { d = await leseKoerper(q); } catch { throw new KollektionFehler(400, 'koerper_ungueltig'); }   // 1 MiB: 500 items do not fit the small reader
     if (d === null || typeof d !== 'object' || Array.isArray(d)) throw new KollektionFehler(400, 'koerper_ungueltig');
     return d as Record<string, unknown>;
   };

@@ -53,7 +53,7 @@ ArrMzStrom* lese_mstrom(const json& sj, const std::string& wz, bool bk, int64_t*
     for (size_t i = 0; i < k.size(); ++i) {
       const std::string w = "regler[" + std::to_string(i) + "]";
       if (!k[i].is_array() || k[i].size() != 2) ung(w + " is not a pair [parameter, value]");
-      ganz_in(k[i][0], w + " parameter", 0, bk ? 63 : 6);
+      ganz_in(k[i][0], w + " parameter", 0, bk ? 63 : 7);   // rb338: the RB_PARAMETER order up to tune
       const double v = zahl_in(k[i][1], w + " value");
       if (v < 0.0 || v > 1.0) ung(w + " value outside 0 to 1");
       ++n_kit;
@@ -367,7 +367,7 @@ void lese_kette(const json& o, const std::string& wo, ArrKette& k, bool* slot_be
       if (dj) {
         const int64_t kn = ganz(kj, "nr", wk);
         if (strom) {
-          if (kn < 1 || kn > ARR_SCHLUESSEL - 4) format(wk + "nr außerhalb 1 bis " + std::to_string(ARR_SCHLUESSEL - 4) + " (strom)");
+          if (kn < 1 || kn > PULT_STREAMS) format(wk + "nr außerhalb 1 bis " + std::to_string(PULT_STREAMS) + " (strom)");
         } else if (const uint8_t ant = arr_schluessel_dj_urteil(q, kn); ant != SCHL_JA) {   // erz/2..8, pad/1..2: not available in the block; erz/4: the arrangement's own output
           format(wk + q + "/" + std::to_string(kn) + " cannot be a key (" + SCHL_GRUND[ant] + ")");
         }

@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { uebersetze } from '../project/playback.ts';
-import { pruefeProjekt, neuesProjekt } from '../project/model.ts';
+import { pruefeProjekt } from '../project/model.ts';
 import { fuehreAus, fuehreListeAus } from '../project/commands.ts';
-import { specProjekt, kopie, SHA_A } from './support/project.mjs';
+import { specProjekt, kopie, livePlayer, SHA_A } from './support/project.mjs';
 
 const opt = () => ({ nr: 1, audioOrdner: '/arbeit/arr/audio', frames: (sha) => (sha === SHA_A ? 2_000_000 : null) });
 const basis = () => fuehreAus(pruefeProjekt(kopie(specProjekt())).projekt, { befehl: 'return_neu', name: 'Hall' }).projekt;
@@ -33,8 +33,8 @@ test('a modulator on r1 pan gives { ret: 1, ziel: pan } and /3', () => {
 });
 
 test('a live project with a return pan lane stays /4', () => {
-  let p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
-  p = fuehreListeAus(p, [{ befehl: 'platz_setzen', platz: 4, typ: 'loops' }, { befehl: 'return_neu', name: 'Hall' }]).projekt;
+  let p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
+  p = fuehreListeAus(p, [{ befehl: 'return_neu', name: 'Hall', gruppe_id: p.loopplayer }]).projekt;
   const w = uebersetze(pruefeProjekt(JSON.parse(JSON.stringify(lane(p, 'pan')))).projekt, { nr: 1, audioOrdner: '/arbeit/arr/audio', frames: () => null });
   assert.equal(w.format, 'cypherdj-arr/4');
   assert.equal(w.returns[0].auto[0].ziel, 'pan');

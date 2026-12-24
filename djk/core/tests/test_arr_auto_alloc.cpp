@@ -12,6 +12,8 @@
 #include "cypherdj/signalbox/controls.h"
 #include "alloc_intercept.h"   // last: replaces malloc and relatives
 
+static constexpr int PLAETZE_BEIM_PIN = 4;   // the console when the absolute row counts below were recorded: frozen
+
 bool g_waechter = false;
 
 namespace iz = cypherdj::insert_zahlen;
@@ -163,7 +165,7 @@ int main() {
   PRUEF(im_zyklus == 0);
 // Table size = the 3958 rows outside the insert block (a pin: it moves only when a row outside the inserts is added) + the insert block
 // from docs/interfaces/insert_module.json (iz::ZEILEN_GESAMT, generated: no row count of an insert stage is typed here) + the trailing track and plug rows.
-  PRUEF(tab->anzahl() == 3958 + iz::ZEILEN_GESAMT +
+  PRUEF(tab->anzahl() == 3958 + 105 * (cdj::PULT_PLACES - PLAETZE_BEIM_PIN) + iz::ZEILEN_GESAMT +
         (cypherdj::stellwerk::SPUR_REGLER_SPUREN - cypherdj::stellwerk::SPUR_REGLER_SPUREN_ALT) * 24 +
         cypherdj::stellwerk::REGLER_PLUG_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE + cypherdj::stellwerk::REGLER_PLUGI_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE + cypherdj::stellwerk::STROM_BK_STROEME * cypherdj::stellwerk::STROM_KOMP_FELDER + cypherdj::stellwerk::MASCHINE_PLAETZE +
         (cypherdj::stellwerk::SPUR_BK_SLOTS - cypherdj::stellwerk::SPUR_BK_SLOTS_VORN) * 64 +

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
+import { voll } from './helpers/places.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const E1 = { material_id: 'm1', titel: 'Own Song', camelot: '8A', quelle_bpm: 128, basis_bpm: 128, fassung: 1, dauer_s: 200, lufs: -14, tore_ok: true, beats: 400, erste_eins_quell_beat: 0 };
@@ -36,7 +37,7 @@ before(async () => {
     speicher: { 'djk-set': 's1' },
     antworten: {
       'GET /bestand': { j: [E1] }, 'GET /loops': { j: [] },
-      'GET /lage': () => ({ j: lage ? { plaetze: lage } : {} }),
+      'GET /lage': () => ({ j: lage ? { plaetze: voll(lage) } : {} }),
       'GET /sammlungen': { j: [{ slug: 's1', name: 'S1' }] },
       'GET /sammlungen/s1': { j: { posten: [POSTEN], uebersicht: { tracks: 1, dauer_s: 200, bpm: null, camelot: {}, status: {}, genre: {} } } },
     },
@@ -58,7 +59,7 @@ const setze = async (plaetze) => { lage = plaetze; await ansicht.holeLage(); };
 const T = { typ: 'track' }, L = { typ: 'leer' };
 
 test('hinweisTrack names the place to switch', () => {
-  assert.equal(ansicht.hinweisTrack(3), 'LOAD is off: switch place 3 to TRACK');
+  assert.equal(ansicht.hinweisTrack(3), 'LOAD is off: switch place C to TRACK');
 });
 
 test('a lage without plaetze disables all four LOAD buttons at every site, with the hint', async () => {

@@ -18,11 +18,12 @@ A raise by more than 6 dB without a ramp of at least 1 bar is refused on: `maste
 
 ## The hearing pass (off by default)
 
-`kein_hoerschein` (opening a closed deck without a valid hearing pass from `hoeren`) and `ziel_ungehoert` no longer come in the default setup. They return only when the owner has switched that rule on (a setting you cannot read); if one comes in an answer, call `hoeren {deck}`, and at a verdict of `zu_laut` or `zu_leise` correct `deck/<n>/trim` by the measured `pegel_diff_db` and listen again. `hoeren` stays useful without it: a pre-listen, a trim suggestion and a sync reading. Loading into a loop deck cell (`box laden`, `loop_nach_box`, `loopdeck laden`) never had a hearing rule.
+`kein_hoerschein` (opening a closed deck without a valid hearing pass from `hoeren`) and `ziel_ungehoert` no longer come in the default setup. They return only when the owner has switched that rule on (a setting you cannot read); if one comes in an answer, call `hoeren {deck}`, and at a verdict of `zu_laut` or `zu_leise` correct `deck/<n>/trim` by the measured `pegel_diff_db` and listen again. `hoeren` stays useful without it: a pre-listen, a trim suggestion and a sync reading. Loading into a loop player cell (`box laden`, `loop_nach_box`, `loopdeck laden`) never had a hearing rule.
 
 - **HTTP 200 means nothing:** read `quittung.status` (6 = rejected) and `grund`.
 - A new ramp that overlaps your own open ramp on the same path is queued behind it (`verschoben_auf` in the reply); a
   rejection exactly at the start beat then shows only in `lage` (`quittungen`).
+- A machine knob ramp by hand (`maschine live {takte}`) starts at once; to begin on a bar use a `spur` move `maschine/<place>/<unit>/<param>`.
 - `ab: takt` starts at the NEXT downbeat: a 4-bar ride from bar 41 ends on bar 49.
 - A ramp has a shape: `form: "s"` (the default: an S-curve in dB, slow at both ends) or `"linear"`. A ramp to −120 dB or
   lower runs toward −60 dB and is set silent only at its end (read in the code, not heard): the last stretch of a

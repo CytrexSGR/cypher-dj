@@ -9,11 +9,11 @@ import { beatsAusSek, hatKarte } from './tempo_rechnung.ts';
 import { nachkommen } from './routing_rules.ts';
 import { brauchtFreeze } from './freeze.ts';
 import {
-  MAX_BEAT, MAX_SPUREN, MAX_TAKES_PRO_SPUR, herkunft, kanonisch, neueId, spurSicht, sucheSpur, type AudioClip, type Clip, type Herkunft, type Projekt,
-  type Spur,
+  MAX_BEAT, MAX_SPUREN, MAX_TAKES_PRO_SPUR, herkunft, istBlendZiel, kanonisch, neueId, spurSicht, sucheSpur, type AudioClip, type Clip, type Herkunft,
+  type Projekt, type Spur,
 } from './model.ts';
 import {
-  EPS, MergeFehler, PAN_MITTE_DB, baueMergeProjekt, mergePlan, mergeRegler, mergeSicht, mergeWiedergabe, pruefeMergeNochGleich, type MergePlan,
+  EPS, MergeFehler, baueMergeProjekt, mergePlan,mergeRegler, mergeSicht, mergeWiedergabe, pruefeMergeNochGleich, type MergePlan,
 } from './merge.ts';
 
 export type BounceArt = 'an_ort' | 'neue_spur' | 'einfuegen';
@@ -174,10 +174,22 @@ export function bounceRegler(p: Projekt, z: BouncePlan): Record<string, number> 
   return r;
 }
 
-// R5: the render snapshot holds only the sources; for an_ort the source track's lanes go (an audio track only carries mixer lanes, which stay live)
+// R5: the render snapshot holds only the sources. For an_ort everything that stays live on the track goes (it would act twice): its lanes (an audio
+// track only carries mixer lanes), the blend lane of its stem group and the fader and pan modulation of the track
 export function bounceWiedergabe(p: Projekt, z: BouncePlan): Projekt {
-  const q = mergeWiedergabe(p, z.spurIds);
-  if (z.art === 'an_ort') for (const s of q.spuren) delete s.automation;
+  const q = mergeWiedergabe(p, z.spurIds, z.merge?.unter);
+  if (z.art !== 'an_ort') return q;
+  for (const s of q.spuren) delete s.automation;
+  for (const g of q.gruppen ?? []) {
+    if (!g.automation?.some((l) => istBlendZiel(l.ziel))) continue;
+    g.automation = g.automation.filter((l) => !istBlendZiel(l.ziel));
+    if (g.automation.length === 0) delete g.automation;
+  }
+  if (q.modulatoren) {
+    const rest = q.modulatoren.map((m) => ({ ...m, ziele: m.ziele.filter((x) => x.strang_id !== z.spurIds[0] || (x.ziel !== 'fader' && x.ziel !== 'pan')) }))
+      .filter((m) => m.ziele.length > 0);
+    if (rest.length > 0) q.modulatoren = rest; else delete q.modulatoren;
+  }
   return q;
 }
 
@@ -216,7 +228,6 @@ export function baueBounceProjekt(p0: Projekt, z: BouncePlan, datei: { sha256: s
   let q = fuehreListeAus(p, [{ befehl: 'clip_neu', spur_id: spurId, art: 'audio', start_beat: von, laenge_beats: laenge, sha256: datei.sha256,
     pfad_hinweis: datei.pfad, name: z.name }], { quelle: z.quelle, ...stempeln }).projekt;
   const neu = sucheSpur(q, spurId)!.clips.find((c) => !vorher.has(c.id))!;
-  q = fuehreListeAus(q, [{ befehl: 'clip_aendern', clip_id: neu.id, gain_db: PAN_MITTE_DB }], { quelle: z.quelle }).projekt;
   const t = sucheSpur(q, spurId)!;
   const i = t.clips.findIndex((c) => c.id === neu.id);
   const [c] = t.clips.splice(i, 1);                                                  // keep the main lane in start order

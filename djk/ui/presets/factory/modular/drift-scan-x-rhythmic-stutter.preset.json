@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "name": "Drift Scan x Rhythmic Stutter",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "synth-sylphe",
+ "werte": {
+  "knob1": 0,
+  "knob2": 0,
+  "knob3": 0.1,
+  "knob4": 0.5,
+  "knob5": 0.518,
+  "knob6": 0.6021,
+  "knob7": 0.15,
+  "knob8": 0.3646,
+  "knob9": 0.0625,
+  "knob10": 0.5,
+  "knob11": 0.5,
+  "knob12": 0,
+  "knob13": 0,
+  "knob14": 0,
+  "knob15": 0.6,
+  "knob16": 0.5,
+  "knob17": 0.5,
+  "knob18": 0.7035,
+  "knob19": 0.482,
+  "knob20": 0.35,
+  "knob21": 0.3445,
+  "knob22": 0.5473,
+  "knob23": 0.2,
+  "knob24": 0.65,
+  "knob25": 0.8363,
+  "knob26": 0.1,
+  "knob27": 0.6,
+  "knob28": 0,
+  "knob29": 0.5349,
+  "knob30": 0
+ },
+ "beschreibung": {
+  "art": "pluck",
+  "unterart": "synth",
+  "charakter": [
+   "tight",
+   "punchy",
+   "bright"
+  ],
+  "genre": [
+   "techno",
+   "tech_house"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 4,
+  "text": "Bred from Drift Scan and Rhythmic Stutter."
+ },
+ "tags": [
+  "synth-sylphe",
+  "bred"
+ ],
+ "notiz": "Bred 2026-12-22 from two kept presets; auditioned by the owner 2026-12-22 (Hoerbank).",
+ "angelegt": "2026-12-22T00:00:00.000Z",
+ "geaendert": "2026-12-22T00:00:00.000Z"
+}

@@ -22,9 +22,7 @@ const WERKZEUG = path.resolve(import.meta.dirname, '..', '..', 'starter', 'rende
 const RENDER = process.env.CYPHERDJ_RENDER;
 const SONDE = process.env.SAMPLER_PROBE_LOOP;
 const LAG_MAX = 512;
-// The mixer pans a stereo track at the centre with a constant-power law: 0.7071 on both sides, exactly -3.0103 dB (measured: the device without
-// filter and crush renders at correlation 1.0000 and -3.01 dB). The level comparison takes it out; the raw difference is printed too.
-const PAN_MITTE_DB = 20 * Math.log10(Math.SQRT1_2);
+// The mixer passes a stereo track at the centre unchanged (balance pan law, ADR 053): the device without filter and crush renders at the level of the cut.
 const RAMPE = 480;   // frames at the end of a slice that the release and the end fade may shape: 10 ms
 
 const tmp = (t) => {
@@ -108,13 +106,12 @@ function rendereSchnitt(dir, d, s, huellkurven) {
 }
 const schnittAudio = (d, s) => new Float32Array(fs.readFileSync(path.join(d.bk, 'samples', `smp-${s.id}.f32`)).buffer.slice(0));
 
-// Compares the render with the cut (best lag, level without the pan law, worst slice) and prints the line the measurement tables are made of.
+// Compares the render with the cut (best lag, level, worst slice) and prints the line the measurement tables are made of.
 function messeSchnitt(s, x, y, z, titel) {
   assert.ok(rmsDb(x) > -80, 'the source loop is silent: nothing to compare');
   const { k, l } = besterLag(x, y);
-  const roh = rmsDb(y) - rmsDb(x);
-  const dB = roh - PAN_MITTE_DB;
-  // largest per-slice relative difference (render without the pan law) outside the last RAMPE frames of every slice, at the best lag
+  const dB = rmsDb(y) - rmsDb(x);
+  // largest per-slice relative difference (render against cut) outside the last RAMPE frames of every slice, at the best lag
   let schlecht = { i: -1, rel: 0 };
   for (let i = 0; i < s.grenzen.length - 1; i++) {
     const von = s.grenzen[i], bis = Math.max(von + 1, s.grenzen[i + 1] - RAMPE);
@@ -122,13 +119,13 @@ function messeSchnitt(s, x, y, z, titel) {
     for (let f = von; f < bis; f++) {
       const q = f + l;
       if (q < 0 || q >= s.frames) continue;
-      for (let c = 0; c < 2; c++) { const a = x[2 * f + c], b = y[2 * q + c] / Math.SQRT1_2; diff += (a - b) * (a - b); ref += a * a; }
+      for (let c = 0; c < 2; c++) { const a = x[2 * f + c], b = y[2 * q + c]; diff += (a - b) * (a - b); ref += a * a; }
     }
     const rel = ref > 0 ? Math.sqrt(diff / ref) : 0;
     if (rel > schlecht.rel) schlecht = { i, rel };
   }
   console.log(`# loop ${titel}: slices ${s.grenzen.length - 1}, frames ${s.frames}, lag ${l} frames, correlation ${k.toFixed(5)}, `
-    + `level ${rmsDb(x).toFixed(2)} dB (cut) ${rmsDb(y).toFixed(2)} dB (render) diff ${roh.toFixed(2)} dB raw, ${dB.toFixed(2)} dB without the centre pan law, worst slice ${schlecht.i + 1} relative error ${schlecht.rel.toFixed(4)}, render peak ${z.spitze_db} dB`);
+    + `level ${rmsDb(x).toFixed(2)} dB (cut) ${rmsDb(y).toFixed(2)} dB (render) diff ${dB.toFixed(2)} dB, worst slice ${schlecht.i + 1} relative error ${schlecht.rel.toFixed(4)}, render peak ${z.spitze_db} dB`);
   return { k, l, dB };
 }
 

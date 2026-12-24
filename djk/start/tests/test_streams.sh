@@ -5,12 +5,15 @@
 #   P1 instance f: unit, setenv, PartOf, RestartPreventExitStatus, abo port 53165, kern port 53100, streams, name,
 #      five --allow-fs-write folders, --allow-fs-read of the djk tree
 #   P2 without --instanz: unit cypherdj-erzeuger-bk, port 47165, kern port 47100 (negative control: no -f suffix), in the studio's own slice
-#      cypherdj.slice; a test instance (P1) gets no --slice and stays in app.slice
+#      cypherdj.slice; a test instance gets no --slice and stays in app.slice, with CPUAffinity off the studio CPUs when a
+#      studio is loaded (P8)
 #   P3 --trocken starts nothing and touches nothing (no folder is created)
 #   P4 djk-start --bk-stroeme without --strudel exits 2 before any unit starts
 #   P5 djk-start --help exits 0 and names --bk-stroeme; djk-stroeme --help exits 0
 #   P6 bad instance and unknown option exit 2
 #   P7 djk-stroeme stopp (stub systemctl on PATH, nothing real): stops and resets cypherdj-erzeuger-bk of the instance, starts nothing, touches no other unit
+#   P8 instance with a known studio set gets -p CPUAffinity off it
+#   P9 no CPU off the studio: runs unpinned with a note
 set -uo pipefail
 HIER=$(cd "$(dirname "$0")" && pwd)
 START=$(cd "$HIER/.." && pwd)
@@ -26,7 +29,7 @@ nicht() { # $1 label, $2 text, $3 fixed string that must NOT be in it
 }
 
 # P1
-A=$("$START/djk-stroeme" --instanz f --trocken 2>&1); RC=$?
+A=$(CYPHERDJ_STUDIO_CPUS="" "$START/djk-stroeme" --instanz f --trocken 2>&1); RC=$?
 [ "$RC" = 0 ] && ok "P1 exit 0" || fehl "P1 exit $RC: $A"
 [ "$(wc -l <<<"$A")" = 1 ] && ok "P1 exactly one line" || fehl "P1 not one line: $A"
 for s in "systemd-run" "--unit=cypherdj-erzeuger-bk-f" "--setenv=CYPHERDJ_INSTANZ=f" "-p PartOf=cypherdj.target" \
@@ -36,6 +39,7 @@ for s in "systemd-run" "--unit=cypherdj-erzeuger-bk-f" "--setenv=CYPHERDJ_INSTAN
 done
 for n in 5 6 7 9 10; do hat "P1" "$A" "--allow-fs-write=/dev/shm/cypherdj-f/erzeuger$n"; done
 nicht "P1" "$A" "--slice="
+nicht "P1" "$A" "CPUAffinity"
 N=$(grep -o -- '--allow-fs-write=' <<<"$A" | wc -l)
 [ "$N" = 5 ] && ok "P1 exactly five --allow-fs-write" || fehl "P1 $N --allow-fs-write instead of 5"
 
@@ -62,12 +66,12 @@ case "$LEER" in [a-i]) ;; *) LEER="" ;; esac
 
 # P3: --trocken creates nothing
 if [ -z "$LEER" ]; then echo "SKIP P3 no free test instance (busy: /dev/shm/cypherdj-<i>)"; else
-  "$START/djk-stroeme" --instanz "$LEER" --trocken >/dev/null 2>&1
+  CYPHERDJ_STUDIO_CPUS="" "$START/djk-stroeme" --instanz "$LEER" --trocken >/dev/null 2>&1
   [ ! -e "/dev/shm/cypherdj-$LEER" ] && ok "P3 --trocken created no folder" || fehl "P3 --trocken created /dev/shm/cypherdj-$LEER (left in place)"
 fi
 
 # P4: needs --strudel (exit before any unit starts: the usage check comes right after option parsing)
-C=$("$START/djk-start" --bk-stroeme --instanz "${LEER:-h}" 2>&1); RC=$?
+C=$(CYPHERDJ_STUDIO_CPUS="" "$START/djk-start" --bk-stroeme --instanz "${LEER:-h}" 2>&1); RC=$?
 [ "$RC" = 2 ] && ok "P4 --bk-stroeme without --strudel exits 2" || fehl "P4 exit $RC: $C"
 hat "P4" "$C" "--bk-stroeme needs --strudel"
 if [ -z "$LEER" ]; then echo "SKIP P4 nothing-created check: no free test instance"; else
@@ -92,12 +96,25 @@ SD=$(mktemp -d "${TMPDIR:-/tmp}/djk-stroeme-stopp.XXXX"); trap 'rm -rf "$SD"' EX
 printf '#!/usr/bin/env bash\necho "systemctl $*" >> "%s/log"\n' "$SD" > "$SD/systemctl"
 printf '#!/usr/bin/env bash\necho "systemd-run $*" >> "%s/log"\n' "$SD" > "$SD/systemd-run"
 chmod +x "$SD/systemctl" "$SD/systemd-run"; : > "$SD/log"
-PATH="$SD:$PATH" "$START/djk-stroeme" --instanz f stopp > "$SD/out" 2>&1; RC=$?
+PATH="$SD:$PATH" CYPHERDJ_STUDIO_CPUS="" "$START/djk-stroeme" --instanz f stopp > "$SD/out" 2>&1; RC=$?
 [ "$RC" = 0 ] && ok "P7 stopp exits 0" || fehl "P7 stopp exit $RC"
 [ "$(cat "$SD/log")" = "$(printf 'systemctl --user stop cypherdj-erzeuger-bk-f.service\nsystemctl --user reset-failed cypherdj-erzeuger-bk-f.service')" ] \
   && ok "P7 stopp stops and resets exactly cypherdj-erzeuger-bk-f, starts nothing" || fehl "P7 stopp calls: $(cat "$SD/log")"
 : > "$SD/log"; PATH="$SD:$PATH" env -u CYPHERDJ_INSTANZ "$START/djk-stroeme" stopp > "$SD/out" 2>&1
 grep -q 'stop cypherdj-erzeuger-bk.service' "$SD/log" && ! grep -q 'bk-f' "$SD/log" && ok "P7 stopp without --instanz is the studio's unit (stub only)" || fehl "P7 studio unit: $(cat "$SD/log")"
+
+# P8/P9: placement of a test instance. A 16-CPU sysfs tree in a throw-away folder; the studio set comes from the seam, so no unit is queried.
+SYS="$SD/sys"
+for c in $(seq 0 15); do mkdir -p "$SYS/cpu$c/topology"; echo $((c % 8)) > "$SYS/cpu$c/topology/core_id"; echo 0 > "$SYS/cpu$c/topology/physical_package_id"; done
+echo 0-15 > "$SYS/online"
+D=$(CYPHERDJ_STUDIO_CPUS="0-3 8-11" CYPHERDJ_SYSFS_CPU="$SYS" "$START/djk-stroeme" --instanz f --trocken 2>&1); RC=$?
+[ "$RC" = 0 ] && ok "P8 exit 0" || fehl "P8 exit $RC: $D"
+hat "P8" "$D" "-p CPUAffinity=4-7 12-15"
+nicht "P8" "$D" "--slice="
+E=$(CYPHERDJ_STUDIO_CPUS="0-15" CYPHERDJ_SYSFS_CPU="$SYS" "$START/djk-stroeme" --instanz f --trocken 2>&1); RC=$?
+[ "$RC" = 0 ] && ok "P9 exit 0" || fehl "P9 exit $RC: $E"
+nicht "P9" "$E" "CPUAffinity"
+nicht "P9" "$E" "--slice="
 
 [ "$FEHL" = 0 ] && echo "ALL OK" || echo "FAILED"
 exit "$FEHL"

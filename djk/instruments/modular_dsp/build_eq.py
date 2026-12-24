@@ -101,7 +101,7 @@ def pult():
         {"id": "cut", "title": "HIGH CUT", "cols": 2, "controls": [
             knob("cf", "Freq", 7, "hz"), knob("hc", "Cut", 8, "db", default=0)]},
     ]
-    return graph("fx-eq-pult", namen, kn, kanten), panel("fx-eq-pult", "Cypher EQ Pult", [["low", "high", "cut"]], sek)
+    return graph("fx-eq-pult", namen, kn, kanten), panel("fx-eq-pult", "Cypher Desk EQ", [["low", "high", "cut"]], sek)
 
 
 GERAETE = {"fx-eq4": eq4, "fx-eq-pult": pult}

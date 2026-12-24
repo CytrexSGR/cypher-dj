@@ -6,7 +6,11 @@
 # `cypher-dj demo` with the master peak over a fixed window after the transport runs (above -30 dBFS), tour.sh through the write paths
 # of the agent tools, `find /opt/cypher-dj -newer <stamp>` (nothing), sounds on the null sink measured with parec (Strudel, RB-338,
 # Baukasten bass-acid: peak above -40 dBFS, silence after stop), journal without EACCES/EROFS, `cypher-dj mcp` plus mcp_probe.mjs
-# (tool count), `cypher-dj stop`.
+# (tool count), `cypher-dj stop`. Headphones: on the stereo sink no cue link and the start says so; a second start with a four channel null sink
+# as default output links cue_L and cue_R to its rear pair. Controllers (none plugged in): the udev rule file, Depends, the bridge's modules and fonts load, the bridge
+# runs after `cypher-dj start` (the tester is in the audio group for the ALSA sequencer, having no seat) and is gone after `cypher-dj stop`.
+# Marschbefehl (the drum and bass set of the package): `cypher-dj demo marschbefehl` plays, a session setup brings its drum kit and sounds, the
+# loop set renders in the background with idle CPU time (one column begun is enough here, all of it takes minutes) until `cypher-dj stop`.
 # The VM boot block is vmlib.sh, the guest side is gast_smoke.sh (+ gast_lib.sh), the verdict is verdict_smoke.py. tour.sh and mcp_probe.mjs
 # come from PAKET (default: docs/veroeffentlichung/paket of this checkout).
 # Environment: SMOKE_RELEASE (noble|resolute), CDJ_CI_DIR (default ~/cypherdj-ci), PAKET, VM_CPUS (8), VM_MEM (16G), SSH_PORT (2223), KEEP=1 (leave the VM running).

@@ -17,7 +17,7 @@ export const SESSION_LABEL = {
 const imLive = (p: Projekt): void => { if (!p.live) ab('kein_liveprojekt', 'the session settings belong to the live container'); };
 function deckSpur(p: Projekt, id: string): Spur & { zellen: ZellSlot[] } {
   const s = spurVon(p, id);
-  return s.zellen !== undefined ? (s as Spur & { zellen: ZellSlot[] }) : ab('kein_loopdeck', `${id} is not a track of a loop deck`);
+  return s.zellen !== undefined ? (s as Spur & { zellen: ZellSlot[] }) : ab('kein_loopdeck', `${id} is not a track of the loop player`);
 }
 
 

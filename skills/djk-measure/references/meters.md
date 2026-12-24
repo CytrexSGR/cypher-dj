@@ -11,7 +11,7 @@ refusal and limit, and wins over this file where they differ.
 ### pegel
 - **Measures:** sample peak per channel after its fader, over the last `sek` seconds (1..10, default 3).
 - **Channels:** `strom/<n>` (a stream's own output, before the fader), `spur/<k>`, `grp/<k>` (after the fader),
-  `pad/1..2`, `deck/1..2` (the container strips), `ret/<k>`, `pm` (production master), `master`, `cue`.
+  `deck/1..2`, `pad/1..2`, `place/5..8`, `loops/1` (the strips of the places A to H and the loop player L), `ret/<k>`, `pm` (production master), `master`, `cue`.
 - **Answer:** `kanaele{<name>: {n, max_db, median_db}}`; `-200` = silence; `nur_hoerbar: true` drops channels at or
   below -90 dB.
   With `nur_hoerbar` and nothing audible the answer is `{"kanaele": {}}`; where it has `still: true` and `kanaele_gesamt`, the
@@ -63,7 +63,7 @@ refusal and limit, and wins over this file where they differ.
   `urteil`, `gruende`.
 - **Cost:** bars. Wait the `takte` window out, and start the deck with `deck_start` first. Fewer than 90 percent of the
   expected 1 ms records in the window answer `zu_wenig_gehoert` (409, with `saetze` and `erwartet`); `kein_kernstand` (409)
-  = the place holds no track and no SEQ deck. A place with a groove machine, loop deck, stems or the Strudel module cannot
+  = the place holds no track and no SEQ deck. A place with a groove machine, stems or the Strudel module, and the loop player, cannot
   be heard with `hoeren`: read `pegel deck/N` (or `pad/N`) and `spektrum {kanal: 1..4}`.
 - **SEQ place:** a place that carries a SEQ deck (`deck` = the place number 1..4) is heard the same way: no `deck_start`,
   the project transport (`proj_transport start`) must run and the pattern must not be muted.

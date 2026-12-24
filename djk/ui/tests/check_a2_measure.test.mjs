@@ -7,16 +7,20 @@ import { panGesetz, panLinear, amplituden, amplitudeF, dbVon, einsatzStereo, kan
 const sinus = (n, f, amp = 0.3) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin(2 * Math.PI * f * i / SR));
 const summe = (a, b) => a.map((x, i) => x + b[i]);
 
-test('pan law: constant power, -3.01 dB in the middle, hard left and right', () => {
-  assert.ok(Math.abs(panGesetz(0).l - Math.SQRT1_2) < 1e-12 && Math.abs(panGesetz(0).r - Math.SQRT1_2) < 1e-12);
+test('pan law: balance, 0 dB in the middle, the far side fades to silence, the near side stays', () => {
+  assert.ok(Math.abs(panGesetz(0).l - 1) < 1e-12 && Math.abs(panGesetz(0).r - 1) < 1e-12);
   assert.ok(Math.abs(panGesetz(-1).l - 1) < 1e-12 && Math.abs(panGesetz(-1).r) < 1e-12);
   assert.ok(Math.abs(panGesetz(1).r - 1) < 1e-12 && Math.abs(panGesetz(1).l) < 1e-12);
-  for (const p of [-0.5, 0.3, 0.9]) assert.ok(Math.abs(panGesetz(p).l ** 2 + panGesetz(p).r ** 2 - 1) < 1e-12);
+  for (const p of [-0.5, 0.3, 0.9]) {
+    assert.ok(Math.abs(Math.max(panGesetz(p).l, panGesetz(p).r) - 1) < 1e-12, `near side at ${p}`);
+    assert.ok(Math.abs(Math.min(panGesetz(p).l, panGesetz(p).r) - (1 - Math.abs(p))) < 1e-12, `far side at ${p}`);
+  }
 });
 
-test('pan law against the linear law (negative control): 3 dB apart in the middle, so a mutated core cannot pass 0.1 dB', () => {
+test('pan law against the linear law (negative control): 6 dB apart in the middle, so a mutated core cannot pass 0.1 dB', () => {
   const d = dbVon(panGesetz(0).l, panLinear(0).l);
-  assert.ok(Math.abs(d - 3.01) < 0.01, String(d));
+  assert.ok(Math.abs(d - 6.02) < 0.01, String(d));
+  assert.ok(Math.abs(dbVon(panGesetz(0).l, Math.cos(Math.PI / 4)) - 3.01) < 0.01, 'and 3 dB apart from a constant power law');
 });
 
 test('amplituden: two sines at once are separated exactly; a missing sine reads as nothing', () => {

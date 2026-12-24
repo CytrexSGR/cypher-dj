@@ -18,7 +18,7 @@ test('rows: name, unit count; the keys are LOAD A..D', () => {
   assert.deepEqual(boxenZeilen(BOXEN).map((z) => [z.slug, z.text]), [['acid', 'Acid box, 2 units']]);
   assert.deepEqual(boxenZeilen({ boxen: [{ slug: 'x', name: 'X', typ: 'rb338', einheiten: 1 }] }).map((z) => z.text), ['X, 1 unit']);
   assert.deepEqual(boxenZeilen(null), []);
-  assert.deepEqual(LADE_PLAETZE.map((p) => p.text), ['LOAD A', 'LOAD B', 'LOAD C', 'LOAD D']);
+  assert.deepEqual(LADE_PLAETZE.map((p) => p.text), ['LOAD A', 'LOAD B', 'LOAD C', 'LOAD D', 'LOAD E', 'LOAD F', 'LOAD G', 'LOAD H']   /* U3: a box goes to any place but the loop player's */);
 });
 
 test('LOAD C posts the place; a 409 answer shows its text', async () => {
@@ -59,8 +59,8 @@ test('an open collection renders LOAD A..D on a box row only; a missing box has 
     { posten: { art: 'box', slug: 'acid' }, text: 'Acid box, 2 units', typ: null, nutzlast: null, fehlt: false, box: { slug: 'acid', name: 'Acid box' } },
     { posten: { art: 'box', slug: 'gone' }, text: 'gone (missing)', typ: null, nutzlast: null, fehlt: true }];
   const h = kollektionenHtml({ liste: [], offen: { slug: 'k', name: 'K', geaendert: 'g', zeilen } });
-  for (const l of ['A', 'B', 'C', 'D']) assert.match(h, new RegExp(`>LOAD ${l}<`));
-  assert.equal((h.match(/data-koll-aktion="box-laden"/g) ?? []).length, 4);
+  for (const l of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']) assert.match(h, new RegExp(`>LOAD ${l}<`));
+  assert.equal((h.match(/data-koll-aktion="box-laden"/g) ?? []).length, 8);
   assert.equal((h.match(/data-koll-aktion="weg"/g) ?? []).length, 2);
   assert.match(h, /<span class="koll-art">Box<\/span>/);
 });

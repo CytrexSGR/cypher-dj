@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import re
 
+import name_list_universes as nlu
 from check_name_lists import (  # noqa: E402
     ParserFehler,
     Quelle,
     _db,
     _diff,
+    pfad_regex,
     _index,
+    _pult,
     _such,
 )
 
@@ -28,7 +31,7 @@ def routing_regler_listen(q: Quelle) -> tuple[int, dict[str, list[str]]]:
     if '"pm/fader"' not in cpp:
         raise ParserFehler("controls.cpp: kein Pfad pm/fader, Parser blind oder Quelle umgebaut")
     spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
+    teil = spec[_index(spec, "### 1.5 Channels and control paths", "§1.5"):_index(spec, "### 1.6", "§1.5")]
     zeilen = re.findall(r"^\| `grp/<n>/([a-z_]+)` \|", teil, re.M)
     if not zeilen or not re.search(r"^\| `pm/fader` \|", teil, re.M):
         raise ParserFehler("INTERFACES §1.5: keine Zeile grp/<n>/… oder pm/fader, Parser blind oder Quelle umgebaut")
@@ -47,8 +50,8 @@ def routing_fader_bereiche(q: Quelle) -> dict[str, tuple[float, float, float]]:
     cpp = q.lies("djk/core/signalbox/src/controls.cpp")
     m = _such(r'neu\("pm/fader", -1, Rolle::pm_fader, (-?[\d.]+)f?, (-?[\d.]+)f?, (-?[\d.]+)f?,', cpp, "controls.cpp pm_fader")
     spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
-    z = _such(r"^\| `pm/fader` \| dB \| (\S+) bis (\S+) \| (\S+) \|", teil, "INTERFACES §1.5 pm/fader", re.M)
+    teil = spec[_index(spec, "### 1.5 Channels and control paths", "§1.5"):_index(spec, "### 1.6", "§1.5")]
+    z = _such(r"^\| `pm/fader` \| dB \| (\S+) (?:bis|to) (\S+) \| (\S+) \|", teil, "INTERFACES §1.5 pm/fader", re.M)
     aus = q.node_json(
         "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
         "const k=await import('file://@@/djk/ui/public/curves.js');"
@@ -68,8 +71,7 @@ def _pruefe_routing_regler(q: Quelle, befunde: list[str]) -> None:
     for name, ist in listen.items():
         if name != "R01 Kern controls.cpp":
             _diff(befunde, "Routing-Regler=Kern", soll, ist, name)
-    pfad = re.compile(_such(r"export const PFAD = /(.*)/;", q.lies("djk/ui/hand_operation.ts"),
-                            "hand_operation.ts").group(1).replace("\\/", "/"))
+    pfad = pfad_regex(q)
     try:
         schema = json.loads(q.lies("djk/contract/schemas/defs.schema.json"))["$defs"]["regler_pfad"]["pattern"]
     except (ValueError, KeyError) as fehler:
@@ -129,7 +131,7 @@ def return_regler_listen(q: Quelle) -> tuple[dict[str, list[str]], dict[str, dic
     """Pfade und Wertebereiche je Fundort. Nur im Arbeitsbaum (node)."""
     kern, kbereich = _kern_return_regler(q)
     spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
+    teil = spec[_index(spec, "### 1.5 Channels and control paths", "§1.5"):_index(spec, "### 1.6", "§1.5")]
     zeilen = re.findall(r"^\| `ret/<r>/([a-z_/]+)`", teil, re.M)
     if not zeilen:
         raise ParserFehler("INTERFACES §1.5: keine Zeile ret/<r>/…, Parser blind oder Quelle umgebaut")
@@ -182,8 +184,7 @@ def _pruefe_return_regler(q: Quelle, befunde: list[str]) -> None:
                 erwartet = (-200.0, 6.0, erwartet[2])   # the grip travel of a dB control starts silent
             if any(w is None or abs(w - e) > 1e-3 for w, e in zip(wert, erwartet)):
                 befunde.append(f"Return-Bereich=Kern: {name} {pfad} (min, max, vorgabe) {wert} statt {erwartet}")
-    pfad_re = re.compile(_such(r"export const PFAD = /(.*)/;", q.lies("djk/ui/hand_operation.ts"),
-                               "hand_operation.ts").group(1).replace("\\/", "/"))
+    pfad_re = pfad_regex(q)
     try:
         schema = json.loads(q.lies("djk/contract/schemas/defs.schema.json"))["$defs"]["regler_pfad"]["pattern"]
     except (ValueError, KeyError) as fehler:
@@ -193,8 +194,7 @@ def _pruefe_return_regler(q: Quelle, befunde: list[str]) -> None:
             befunde.append(f"Return-Regler: R06 hand_bedienung.PFAD lehnt {name} ab")
         if not re.fullmatch(schema, name):
             befunde.append(f"Return-Regler: R07 defs.schema.json regler_pfad lehnt {name} ab")
-    for falsch in ("spur/129/send/1", "spur/1/send/9", "spur/1/send/0", "grp/17/send/1", "ret/9/fader", "ret/0/fader", "ret/1/hall/mix",
-                   "ret/1/send/1", "ret/1/trim"):   # Gegenprobe: kein Muster zu weit
+    for falsch in nlu.return_refused(_pult(q)):   # Gegenprobe: kein Muster zu weit
         if pfad_re.search(falsch):
             befunde.append(f"Return-Regler: R06 hand_bedienung.PFAD nimmt {falsch} an")
         if re.fullmatch(schema, falsch):

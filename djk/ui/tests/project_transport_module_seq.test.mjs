@@ -5,7 +5,8 @@
 // Only module groups are touched: the SEQ decks, loop decks and tracks of the container play and mute as before.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { uebersetze } from '../project/playback.ts';
 import { baueModul, modulAmPlatz } from '../project/live.ts';
@@ -19,7 +20,7 @@ const herkunft = () => ({ quelle_sha256: 'c'.repeat(64), titel: 'Song', kuenstle
 const opt = () => ({ nr: 1, audioOrdner: '/arbeit/arr/audio', frames: () => null });
 
 function container() {
-  const p0 = neuesProjekt('x'); p0.live = true; p0.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
+  const p0 = livePlayer();
   let p = baueModul(p0, 'B', LOOP, {}, herkunft());   // a loop module on Loop 2
   p = lauf(p, { befehl: 'seq_anlegen', platz: 1 });   // a SEQ deck on place 1
   const g = seqGruppe(p, 1);

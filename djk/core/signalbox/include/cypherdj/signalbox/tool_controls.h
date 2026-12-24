@@ -3,7 +3,7 @@
 // (gate.h, utility.h, multiband.h, channel_limiter.h). The Stellwerk loops in controls.cpp create the rows from it, the Mixer
 // (mixer_setup.cpp) maps them from it (matched on the path after the channel). One row per line, so a script can parse it.
 //
-// Channel sets: gate on the four containers (deck/1, deck/2, pad/1, pad/2), utility on those plus bus/1..4 (8), multiband and channel
+// Channel sets: gate on the place strips (pult.json), utility on those plus bus/1..4 (8), multiband and channel
 // limiter on bus/1..4, spectrum one global row.
 // Not exposed on purpose: utility gain_db (trim and fader exist), per-band solo (monitoring tool), limiter vorhalt_ms and
 // echtspitze (fixed after construction, kern.toml kanal_limiter_vorhalt_ms / kanal_limiter_echtspitze).
@@ -11,6 +11,7 @@
 #pragma once
 #include <cstdint>
 
+#include "cypherdj/pult_table.h"
 #include "cypherdj/signalbox/controls.h"
 
 namespace cypherdj::stellwerk {
@@ -30,8 +31,8 @@ struct WerkzeugZeile {
   WzKanalart kanalart;
 };
 
-// K9: the tools sit on the four containers A..D (pult.json), not on source channels.
-inline constexpr const char* WERKZEUG_QUELLEN[] = {"deck/1", "deck/2", "pad/1", "pad/2"};
+// K9: the tools sit on the place strips of pult.json (in its order), not on source channels. The list is the generated table itself.
+inline constexpr const char* const (&WERKZEUG_QUELLEN)[cdj::PULT_PLACES] = cdj::PULT_CONTAINER_PFAD;
 inline constexpr const char* WERKZEUG_BUSSE[] = {"bus/1", "bus/2", "bus/3", "bus/4"};
 inline constexpr int WERKZEUG_N_QUELLEN = sizeof WERKZEUG_QUELLEN / sizeof WERKZEUG_QUELLEN[0];
 inline constexpr int WERKZEUG_N_BUSSE = sizeof WERKZEUG_BUSSE / sizeof WERKZEUG_BUSSE[0];
@@ -46,7 +47,7 @@ inline constexpr WerkzeugZeile WERKZEUG_ZEILEN[] = {
     {WzTool::gate, "gate/attack", 0.1f, 500, 1, KurvenTyp::linear, 10, false, WzKanalart::quellen},
     {WzTool::gate, "gate/hold", 0, 2000, 20, KurvenTyp::linear, 10, false, WzKanalart::quellen},
     {WzTool::gate, "gate/release", 1, 5000, 100, KurvenTyp::linear, 10, false, WzKanalart::quellen},
-    {WzTool::gate, "gate/sc", 0, 4, 0, KurvenTyp::stufen, 0, true, WzKanalart::quellen},
+    {WzTool::gate, "gate/sc", 0, cdj::PULT_PLACES, 0, KurvenTyp::stufen, 0, true, WzKanalart::quellen},
     {WzTool::utility, "util/balance", -1, 1, 0, KurvenTyp::linear, 10, false, WzKanalart::quellen_busse},
     {WzTool::utility, "util/breite", 0, 200, 100, KurvenTyp::linear, 10, false, WzKanalart::quellen_busse},
     {WzTool::utility, "util/bassmono", 0, 500, 0, KurvenTyp::linear, 10, false, WzKanalart::quellen_busse},
@@ -81,7 +82,7 @@ inline constexpr WerkzeugZeile WERKZEUG_ZEILEN[] = {
     {WzTool::limiter, "lim/an", 0, 1, 0, KurvenTyp::schalter, 0, true, WzKanalart::busse},
     {WzTool::limiter, "lim/decke", -60, 0, -0.3f, KurvenTyp::linear, 10, false, WzKanalart::busse},
     {WzTool::limiter, "lim/abklingen", 1, 2000, 80, KurvenTyp::linear, 10, false, WzKanalart::busse},
-    {WzTool::spektrum, "spektrum/kanal", 0, 9, 0, KurvenTyp::stufen, 0, true, WzKanalart::global},
+    {WzTool::spektrum, "spektrum/kanal", 0, cdj::PULT_MIX_INDEX_N, 0, KurvenTyp::stufen, 0, true, WzKanalart::global},
 };
 inline constexpr int WERKZEUG_N_ZEILEN = sizeof WERKZEUG_ZEILEN / sizeof WERKZEUG_ZEILEN[0];
 

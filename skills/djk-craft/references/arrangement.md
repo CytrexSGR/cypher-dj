@@ -694,19 +694,42 @@ ending belongs to the track, the loudness to the master chain: write the first, 
 **When:** an intro should come together, an outro should come apart, or a long loop needs life without a new part.
 
 **Play:** put the anchors (the kick stream) and the followers (hats, rims, percussion) under `verhalten` and let the one knob `kopplung` carry the
-form. Lock in over the intro: start with `kopplung` low and `ritt ziel 1` over 16 bars; the groove tightens bar by bar and the drop lands on a grid
-that has just clicked into place. Fall apart over the outro: `ritt ziel 0` over 16 bars; the followers loosen and drift while the kick holds the
-beat. Hats, rims and percussion follow, the kick anchors; bass and melodies stay `aus` or `folgt` at a high `kopplung`, because a one-bar melody
-that drifts through the half beat jumps by a whole beat. The unrest stays on the 16th grid, never free shifts: free shifts up to half a beat sounded
-like a mistake, whole 16th steps were liked.
+form. Lock in over the intro: set `kopplung` to 0, and 16 bars before the drop send `ritt {ziel: 1, takte: 16}`. A ride up to 0.9 or more has
+the knob at its target after half its bars and holds it while the voices find the grid. The groove tightens bar by bar, in the typical run the
+last voice is home somewhere from bar 10 to 12 of the 16, and the drop lands on a grid that has just clicked into place (computed: every voice on
+the grid at the drop in more than 9 of 10 runs). Shorter rides are often too short: with 8 bars sent 8 before the drop somebody is still a step
+off there in 2 to 4 of 10 runs. Fall apart over the outro: `ritt ziel 0` over 16 bars; the followers loosen and drift while the kick holds the
+beat. Hats, rims and percussion follow, the kick anchors; bass and melodies stay `aus`, or `folgt` only while `kopplung` stays at 0.9 or above
+(the knob is one for all followers), because a one-bar melody that drifts through the half beat jumps by a whole beat. The unrest stays on the
+16th grid, never free shifts: free shifts up to half a beat sounded like a mistake, whole 16th steps were liked.
 
 **Why it works:** a groove that locks over the intro sounds like a band finding each other; one that falls apart over the outro sounds like the end of
 a night. Both are one knob over bars, not a new pattern.
 
-**Vary:** a short ride (4 to 8 bars) into a break and back to 1 at the drop; a middle `kopplung` of 0.6 for a loose, living loop; `eigensinn` per
-stream so that the hats wander more than the rim.
+**Vary:** a short ride (4 to 8 bars) into a break and back up; a bar that has to be tight needs a ride up of 16 bars or more, sent that many
+bars before it. `kopplung` 0.4 to 0.5 for a loose, living loop; `eigensinn` per stream so that the hats wander faster than the rim.
 
-**Check:** `lage` shows `zustand: gekoppelt` for every follower at the end of the intro ride (locking can take a few bars after the ride ends); switch
-the main switch off once and hear that the original groove is back.
+**What the knob does**, computed on the model (not judged by ear) for 1 to 7 followers at `eigensinn` 0.3 to 1, set on a locked groove. Where a
+follower locks depends on its own `eigensinn`, and the knob is scaled to that, so these zones hold at every `eigensinn`:
 
-**Pitfall:** `kopplung` left at 1 and the roles set: nothing moves, and the human hears no change. Turn it down first.
+| `kopplung` | followers |
+|---|---|
+| 0 to 0.3 | restless: every voice jumps to another 16th step again and again |
+| 0.4 to 0.5 | living: still jumping in most loops, a little less often |
+| 0.55 to 0.7 | settling: voices come to rest one by one, often a step off, and fewer of them jump |
+| 0.75 to 0.85 | nearly home: from 0.8 at least 3 of 4 loops with three or more followers are entirely on the grid (at 0.75 it can be only 4 in 10); one or two followers often still sit a step off |
+| 0.9 to 1 | on the grid (at 0.9 at least 9 of 10 loops entirely, at 1 all) |
+
+`eigensinn` sets how fast a voice moves, not where the zones are: below the lock a voice jumps about 2 times per 16 bars at 0.3, about 3 to 4
+times at 0.6 and 5 to 6 times at 1 (`kopplung` 0 to 0.3). Turning `eigensinn` keeps the phases and changes pace and coupling from the next bar,
+and turning it up makes whole-beat jumps more frequent while the voices find new places: at `kopplung` 0.6 with four followers, turning it from
+0.6 to 1 gives one in 3 of 10 loops within 8 bars, against 1 of 10 without turning.
+The number of followers matters in the middle: with two, in half of the loops (their drifts run opposite ways) they hold each other and are home
+from about 0.55 to 0.65. Turned up from a loose start instead of down from a locked one, 0.9 can still leave a voice a step off in up to 3 loops
+of 10; from a loose start only 1 brings all home. A ride of 16 bars from 1 to 0 keeps the groove on the grid for about the first 8 to 11 bars at
+`eigensinn` 0.6 to 1, about 13 at 0.3, counted from the bar you send it in.
+
+**Check:** in the last bar before the drop `lage` shows `zustand: gekoppelt` for every follower (computed for the 16-bar ride: in more than 9 of
+10 runs); switch the main switch off once and hear that the original groove is back.
+
+**Pitfall:** `kopplung` left at 1 and the roles set: nothing moves, and the human hears no change. Turn it down first, to 0.5 or lower.

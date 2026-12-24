@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { kanonisch, sha256, fehlerText, type Vokabular, type Beschreibung, type BeschreibungsFehler, type Familie } from './vocabulary.ts';
+import { kanonisch, klangVon, fehlerText, type Vokabular, type Beschreibung, type BeschreibungsFehler, type Familie } from './vocabulary.ts';
 import { GERAET_IDS } from './devices.ts';
 import { ENDUNG, HERKUENFTE, PresetFehler, heuhaufen, passtBeschreibung, suchWoerter, type Herkunft } from './model.ts';
 import type { PresetSpeicher } from './store.ts';
@@ -28,7 +28,7 @@ export interface Eintrag extends Beschreibung {
   tags: string[];
   familie: Familie;
   hash: string;           // sha256 of the canonical file content: any change shows
-  klang: string;          // sha256 of {geraet, werte} (plus graph when present, 1.16 F2): the same sound saved twice shows as a duplicate
+  klang: string;          // klangVon() of vocabulary.ts: the same sound saved twice shows as a duplicate
   autor?: 'cypher';       // 1.16 F4/F13: only when present, so the factory register lines do not change
 }
 export interface Register { format: number; vokabular: { version: number; pruefsumme: string }; eintraege: Eintrag[] }
@@ -65,7 +65,7 @@ function pruefeHerkuenfte(herkuenfte: readonly Herkunft[]): void {
 function lese(speicher: PresetSpeicher, herkuenfte: readonly Herkunft[]): { eintraege: Eintrag[]; ungueltig: Ungueltig[] } {
   pruefeHerkuenfte(herkuenfte);
   const eintraege: Eintrag[] = [], ungueltig: Ungueltig[] = [];
-  for (const e of speicher.liste({ verworfene: true })) {   // the register stays complete: a discarded preset is still a preset (pruefe compares it with the committed factory register)
+  for (const e of speicher.liste({ verworfene: true, alle: true })) {   // the register stays complete: a discarded preset is still a preset (pruefe compares it with the committed factory register)
     if (!herkuenfte.includes(e.herkunft)) continue;
     const id = idVon(e.herkunft, e.geraet, e.slug), pfad = `${e.geraet}/${e.slug}${ENDUNG}`;
     try {
@@ -75,7 +75,7 @@ function lese(speicher: PresetSpeicher, herkuenfte: readonly Herkunft[]): { eint
         id, herkunft: e.herkunft, geraet: p.geraet, slug: e.slug, name: p.name, pfad, tags: [...p.tags],
         familie: speicher.vok.familieVon.get(b.art) as Familie,
         art: b.art, unterart: b.unterart, charakter: [...b.charakter], genre: [...b.genre], einsatz: [...b.einsatz], energie: b.energie, text: b.text,
-        hash: p.hash, klang: sha256(kanonisch({ geraet: p.geraet, werte: p.werte, ...(p.graph ? { graph: p.graph } : {}), ...(p.stifte ? { stifte: p.stifte } : {}), ...(p.modulation ? { modulation: p.modulation } : {}) })),
+        hash: p.hash, klang: klangVon(p),
         ...(p.autor ? { autor: p.autor } : {}),
       });
     } catch (x) {
@@ -166,11 +166,12 @@ export interface Anfrage {
   herkunft?: Herkunft[];
   text?: string;             // free text: every word must appear in name, tags, device, sentence or a description word
   grenze?: number;           // max results, default 50, at most 500
+  by_role?: boolean;         // with exactly one genre: what the studio has for it, per role (genre_overview.ts, answered by the route)
 }
 export interface Antwort { gesamt: number; treffer: Eintrag[] }
 export const GRENZE = { standard: 50, max: 500 };
 export const MAX_WOERTER = 12;
-export const ANFRAGE_FELDER = ['familie', 'art', 'unterart', 'charakter', 'genre', 'einsatz', 'energie', 'geraet', 'herkunft', 'text', 'grenze'] as const;
+export const ANFRAGE_FELDER = ['familie', 'art', 'unterart', 'charakter', 'genre', 'einsatz', 'energie', 'geraet', 'herkunft', 'text', 'grenze', 'by_role'] as const;
 
 export function alleUnterarten(vok: Vokabular): string[] {
   const s = new Set<string>();
@@ -213,6 +214,12 @@ export function pruefeAnfrage(a: unknown, vok: Vokabular): BeschreibungsFehler[]
   if (o.grenze !== undefined && (!Number.isInteger(o.grenze) || (o.grenze as number) < 1 || (o.grenze as number) > GRENZE.max)) {
     f.push({ feld: 'grenze', code: 'bereich', wert: o.grenze, erlaubt: [`1..${GRENZE.max}`] });
   }
+  if (o.by_role !== undefined && typeof o.by_role !== 'boolean') f.push({ feld: 'by_role', code: 'typ', wert: o.by_role });
+  if (o.by_role === true) {
+    if (!Array.isArray(o.genre) || o.genre.length !== 1) f.push({ feld: 'genre', code: 'anzahl', erlaubt: ['exactly one genre with by_role'] });
+    const mit = ['genre', 'grenze', 'by_role'];   // a filter the per-role answer cannot apply is refused, never ignored (P-R6)
+    for (const k of Object.keys(o)) if ((ANFRAGE_FELDER as readonly string[]).includes(k) && !mit.includes(k)) f.push({ feld: k, code: 'unbekanntes_feld', erlaubt: mit });
+  }
   return f;
 }
 
@@ -222,6 +229,8 @@ export function frage(r: Register, anfrage: Anfrage, vok: Vokabular): Antwort {
   const f = pruefeAnfrage(anfrage, vok);
   if (f.length) throw new FrageFehler(f);
   const a = anfrage;
+  // the per-role answer is not a filter of the register: only the page server builds it (genre_overview.ts)
+  if (a.by_role) throw new FrageFehler([{ feld: 'by_role', code: 'unbekanntes_feld', erlaubt: ['POST /presets/suche of the page server'] }]);
   const woerter = suchWoerter(a.text);
   const treffer = r.eintraege.filter((e) =>
     (!a.geraet || a.geraet.includes(e.geraet)) && (!a.herkunft || a.herkunft.includes(e.herkunft))
@@ -241,7 +250,7 @@ export function frageSchema(vok: Vokabular): { name: string; description: string
   const stufe = { type: 'integer', minimum: I.energie.min, maximum: I.energie.max };
   return {
     name: 'presets_suchen',
-    description: `Search the preset register (factory and user presets of the Cypher instruments and effects) by kind, character, genre, use, energy, device and free text. Vocabulary version ${vok.version}. Character tags must all match; genre and use match any. Returns {gesamt, treffer[]} with stable ids "<herkunft>:<geraet>/<slug>".`,
+    description: `Search the preset register (factory and user presets of the Cypher instruments and effects) by kind, character, genre, use, energy, device and free text. Vocabulary version ${vok.version}. Character tags must all match; genre and use match any. Returns {gesamt, treffer[]} with stable ids "<herkunft>:<geraet>/<slug>". "What do I have for <genre>?": {genre: [one], by_role: true} returns instead, per role (kick, bass, chords, ...), the graphs and presets, plus kits, cards, mix target and gaps.`,
     input_schema: {
       type: 'object', additionalProperties: false,
       properties: {
@@ -255,7 +264,8 @@ export function frageSchema(vok: Vokabular): { name: string; description: string
         geraet: liste(GERAET_IDS, 'device ids, any of'),
         herkunft: liste(HERKUENFTE, 'preset origin: werk = factory, nutzer = user'),
         text: { type: 'string', maxLength: 200, description: `free text, every word must match (at most ${MAX_WOERTER} words)` },
-        grenze: { type: 'integer', minimum: 1, maximum: GRENZE.max, description: `max results, default ${GRENZE.standard}` },
+        grenze: { type: 'integer', minimum: 1, maximum: GRENZE.max, description: `max results, default ${GRENZE.standard}; with by_role: presets per role, default 4` },
+        by_role: { type: 'boolean', description: 'with exactly one genre: answer what the studio has for that genre, per role (takes only genre and grenze besides)' },
       },
     },
   };

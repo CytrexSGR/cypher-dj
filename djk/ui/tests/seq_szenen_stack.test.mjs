@@ -1,5 +1,6 @@
 // SEQ scenes T3, at the stack (real server, core stand-in on the ports of the test instance): a launch while the transport plays sends the mute rows with ONE
 // future ab_beat, plan szene; the core stand-in executes them at the bar, the receipt reaches the page server, and only then the project model follows.
+import { pultPlaceNumbers } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stapel } from './support/media_library.mjs';
@@ -27,7 +28,7 @@ test('scene launch flips the mutes in the core after the bar and the model follo
   assert.equal((await ruf(url, 'POST', '/seq/szene', { slot: 3, aktion: 'speichern' })).code, 200);
   const liste = (await ruf(url, 'GET', '/seq/szenen')).j;
   assert.deepEqual([liste.szenen[3], liste.aktiv, liste.wartet], [{ an: 1, aus: 2 }, 3, null]);
-  assert.deepEqual(Object.keys((await ruf(url, 'GET', '/seq/stand')).j), ['1', '2', '3', '4']);
+  assert.deepEqual(Object.keys((await ruf(url, 'GET', '/seq/stand')).j), pultPlaceNumbers.map(String));
   await m(true, false, false);
   const st = await ruf(url, 'POST', '/proj/transport', { aktion: 'start', beat: 0 });
   assert.equal(st.code, 200, JSON.stringify(st.j));

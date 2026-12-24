@@ -19,6 +19,7 @@
 // The hand holds the row for 32 beats after the last grip and the core refuses a /k/teil on it, so before the write the hold is released with
 // /k/hand/frei (source andreas, only that row); the controller's next grip takes it again.
 import type { BereichKontext } from '../../http/router.ts';
+import { REV_JETZT } from '../proj/session_helpers.ts';
 import { alleRacks } from '../../project/model_ids.ts';
 import { BK_KNOPF_VORGABE, bkSpuren, BK_LIVE_SLOTS, type Projekt } from '../../project/model.ts';
 
@@ -29,7 +30,7 @@ const EPS = 1e-6;
 
 export interface ZurueckZugang {
   offen(): { slug?: string; projekt: Projekt } | null;
-  aendern(d: Record<string, unknown>, quelle: 'andreas' | 'cypher'): Promise<unknown>;
+  aendern(d: Record<string, unknown>, quelle: 'andreas' | 'cypher', slug?: string): Promise<unknown>;
 }
 
 /** The track (id) of a core row spur/<slot>/bk/<k> in the project, or null (no such bk track, slot beyond the live rows). */
@@ -125,7 +126,9 @@ export class ReglerZurueck {
     const p = jetzt.projekt;                                                   // it may have changed while the hold was released: look again
     const z2 = spurDerZeile(p, Number(m[1]));
     if (!z2 || z2.id !== z.id || laneTreibt(z2.spur, param)) return;
-    await this.zugang.aendern({ rev: p.rev, label: 'Controller', befehle: [{ befehl: 'geraet_param_setzen', spur_id: z.id, param, wert: w }] }, 'andreas');
+    // REV_JETZT: a change that runs ahead of this one in the queue must not drop the knob. The slug: an OPEN that runs ahead must not receive it
+    // (two projects name their tracks alike)
+    await this.zugang.aendern({ rev: REV_JETZT, label: 'Controller', befehle: [{ befehl: 'geraet_param_setzen', spur_id: z.id, param, wert: w }] }, 'andreas', o.slug);
   }
 
   // A machine track: the hand value only; no geraet_param_setzen (the project value of a machine knob is the device value, the sound is the live map).
@@ -157,6 +160,6 @@ export class ReglerZurueck {
     const p = jetzt.projekt;                                                   // it may have changed while the hold was released: look again
     const x2 = alleRacks(p).find((r) => r.rack.slot === slot);
     if (!x2 || x2.strangId !== x.strangId || rackLaneTreibt(x2.strang, nr)) return;
-    await this.zugang.aendern({ rev: p.rev, label: 'Controller', befehle: [{ befehl: 'rack_makro', strang_id: x.strangId, nr, wert: w }] }, 'andreas');
+    await this.zugang.aendern({ rev: REV_JETZT, label: 'Controller', befehle: [{ befehl: 'rack_makro', strang_id: x.strangId, nr, wert: w }] }, 'andreas', o.slug);
   }
 }

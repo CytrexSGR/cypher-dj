@@ -1,52 +1,55 @@
-# s8_display.py: the two S8 screens (480x272, RGB565 big endian, vendor interface 6, bulk 0x04) show the DJ view.
-# Left screen: deck A, right screen: deck B. Each: title, tempo/key/bar, a scrolling waveform (playhead in the middle, beat
-# and bar lines, numbered hot cue marks), the row of hot cue pads 1..8, and at the bottom the Strudel streams (left) or the
-# loop slots and Baukasten streams (right).
-# Data from the page server (127.0.0.1:47300): the event stream /strom (deck position and version at 10 Hz, hot cue events),
-# /lage and /pegel (a few times per second), /welle + /fassung (waveform of the loaded version), /deck/hotcues.
-# The static part is drawn with Pillow a few times per second, the waveform with numpy every frame (~12 fps).
+# s8_display.py: the two S8 screens (480x272, RGB565 big endian, vendor interface 6, bulk 0x04). Left screen: left side of the S8,
+# right screen: right side. What a frame shows is drawn in s8_frame.py; this module gets the data from the page server, keeps the
+# waveform of the loaded tracks and sends the frames to the device.
+# Data (127.0.0.1:47300): the event stream /strom (deck position and version at 10 Hz, levels at 10 Hz, hot cue, machine, SEQ,
+# project and beat FX events), /lage (a few times per second), /session/stand (kinds of the places, scenes), /welle + /fassung (waveform of the
+# loaded version), /deck/hotcues, and for a shown place /maschine/stand, /seq/stand, /proj/aktuell and /scope/live.
+# The static part is drawn with Pillow a few times per second and when a key changes it, waveform and level boxes every frame.
+import base64
+import errno
 import hashlib
 import json
 import os
+import re
 import threading
 import time
+import urllib.error
 import urllib.request
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+import konsole
 import nidrv
-import s8_loopdeck
-from seq_view import seq_sicht
+import s8_deckkeys
+import s8_frame
+import s8_fx
+import s8_places
+import s8_view as s8_sicht
+from s8_frame import CUE_FARBE, H, HG, OVER_H, W
+from s8_paint import ENVELOPE_PEAKS
 from page_url import SEITE  # CYPHERDJ_SEITE, else the page of CYPHERDJ_INSTANZ, else the production page
 
-W, H = 480, 272
 SR = 48000
 _F = "/usr/share/fonts/truetype/dejavu/"
-FONT = {n: ImageFont.truetype(_F + f, s) for n, f, s in (
-    ("titel", "DejaVuSansCondensed-Bold.ttf", 22), ("gross", "DejaVuSansCondensed-Bold.ttf", 34),
-    ("mittel", "DejaVuSansCondensed-Bold.ttf", 18), ("klein", "DejaVuSansCondensed.ttf", 15),
-    ("cue", "DejaVuSansCondensed-Bold.ttf", 16), ("mono", "DejaVuSansMono.ttf", 13))}
-HG, TEXT, GRAU, LINIE = (12, 14, 18), (230, 232, 236), (130, 136, 148), (40, 44, 54)
-AKZENT = {1: (0, 190, 220), 2: (240, 150, 30)}  # deck A cyan, deck B orange
-GRUEN, ROT, GELB = (60, 200, 110), (230, 70, 60), (235, 200, 60)
-CUE_FARBE = (255, 140, 40)
-STROM_NAME = {1: "DRUMS", 2: "BASS", 3: "MELODY", 5: "I5", 6: "I6", 7: "I7", 9: "I9", 10: "I10"}
-# every stream is an alias stream erz/<n> (contract/pult.json alias_stroeme); the pads are containers now, not streams
-STROM_KANAL = {n: f"erz/{n}" for n in STROM_NAME}
-SEITEN_STROEME = {1: (1, 2, 3), 2: (9, 10, 5, 6, 7)}   # the streams of the bottom row and of the studio view, per side
-STUDIO_TITEL = {1: "Strudel", 2: "Baukasten"}
-WELLE_Y, WELLE_H = 66, 76          # waveform band around the playhead
-UEBER_Y, UEBER_H = 146, 28         # whole-track overview (the touch strip maps onto it)
-CUES_Y = 178                       # hot cue row
-UNTEN_Y = 210                      # streams row
-FENSTER_BEATS = 32                 # 8 bars across the screen
-
-
-def leer_bild():
-    img = np.zeros((H, W, 3), dtype=np.uint8)
-    img[:] = HG
-    return img
+SESSION_S = 2.0                    # the session stand is read again after this time, at once after a project event
+STOCK_AGE_S = 60.0                 # the stock list is read again after this time, at once after a load
+STOCK_S = 5.0                      # timeout of GET /bestand, the list of every prepared version
+CUES_S = 1.0                       # the hot cues of a deck are read again after this time, at once after a hot cue event
+SLIP_S = 1.0                       # the slip switch of a shown deck is read again after this time, at once after a press
+CLOCK_OLD_S = 2.0                  # a /uhr older than this says nothing
+NOTICE_S = 3.0                     # a finished or failed recording is named this long
+PLACES_S = 2.0                     # machines and SEQ decks of a shown place are read again after this time, at once after their events
+SCOPE_S = 0.1                      # the envelope of a shown channel (GET /scope/live, 10 Hz)
+SCOPE_OLD_S = 1.0                  # an envelope older than this is not drawn
+WAVES_KEPT = 16                    # waveforms held at once (the four decks and what was last browsed)
+RECEIPTS_KEPT = 32                 # refused commands held for the library
+OPEN_STATES = ("wartet", "laeuft")
+FRESH_S = 1.0                      # a /zustand/deck older than this says nothing about the deck
+STEM_PATH = re.compile(r"deck/(\d+)/stem/(\w+)$")
+LEVEL_S = 1.0                      # a level older than this says nothing
+RUNNING_DB, RUNNING_HOLD_S = -60.0, 2.0   # a place counts as running this long after its level was above the floor
+REPORT_S = 60.0                    # one line about the drawing time in the journal per this time
 
 
 def holen(pfad, timeout=0.5, roh=False):
@@ -90,14 +93,6 @@ def zu_rgb565(a):
     return v.astype(">u2").tobytes()
 
 
-def _kuerzen(d, text, font, breite):
-    if d.textlength(text, font=font) <= breite:
-        return text
-    while text and d.textlength(text + "…", font=font) > breite:
-        text = text[:-1]
-    return text + "…"
-
-
 class Welle:
     """Waveform of one track version (DJKW v1: hop, columns of peak/low/mid/high) and its beat grid."""
 
@@ -124,79 +119,97 @@ class Welle:
         summe = np.add.reduceat(self.d[:, 1:].astype(np.float64), starts, axis=0)
         anzahl = np.maximum(np.diff(grenzen), 1)[:, None]
         t, m, h = ((summe / anzahl) * self.gain[1:]).clip(0, 255).T
-        self.ueber_hoehe = (spitze * (UEBER_H // 2 - 1)).astype(np.int64)
+        self.ueber_spitze = spitze
         self.ueber_farbe = np.stack([np.minimum(255, 0.35 * t + 0.9 * m), np.minimum(255, 0.55 * m + 0.9 * h),
                                      np.minimum(255, 0.95 * t + 0.4 * h)], axis=1)
 
     def frame(self, quell_beat):
         return self.s0 + quell_beat * self.fpb
 
-    def band(self, kopf_beat, cues, akzent):
-        """RGB array WELLE_H x W: waveform around the playhead, beat/bar lines, hot cue marks."""
-        img = np.zeros((WELLE_H, W, 3), dtype=np.uint8)
+    def band(self, kopf_beat, cues, akzent, breite, hoehe, beats):
+        """RGB array hoehe x breite: `beats` of the waveform around the playhead, beat/bar lines, hot cue marks."""
+        img = np.zeros((hoehe, breite, 3), dtype=np.uint8)
         img[:] = (8, 9, 12)
-        fenster = FENSTER_BEATS * self.fpb
-        fpp = fenster / W
+        fenster = beats * self.fpb
+        fpp = fenster / breite
         links = self.frame(kopf_beat) - fenster / 2
-        f0 = links + np.arange(W) * fpp
+        f0 = links + np.arange(breite) * fpp
         c0 = np.floor(f0 / self.hop).astype(np.int64)
         c1 = np.maximum(c0 + 1, np.floor((f0 + fpp) / self.hop).astype(np.int64))
         gueltig = (c0 >= 0) & (c0 < len(self.d))
         c0c, c1c = np.clip(c0, 0, len(self.d) - 1), np.clip(c1, 1, len(self.d))
-        mitte = WELLE_H // 2
-        for x in np.nonzero(gueltig)[0]:
-            blk = self.d[c0c[x]:c1c[x]]
-            if not len(blk):
-                continue
-            p = blk[:, 0].max() / 255.0
-            t, m, h = (blk[:, 1:].mean(axis=0) * self.gain[1:]).clip(0, 255)
-            farbe = (min(255, 0.35 * t + 0.9 * m), min(255, 0.55 * m + 0.9 * h), min(255, 0.95 * t + 0.4 * h))
-            hh = int(p * (mitte - 2))
-            if hh:
-                img[mitte - hh:mitte + hh, x] = farbe
+        mitte = hoehe // 2
+        # one bar per column, all columns at once: the screens draw this twice per side ten times a second
+        x = np.nonzero(gueltig & (c1c > c0c))[0]
+        if len(x):
+            von, bis = c0c[x], c1c[x]
+            summen, spitzen = self._tables()
+            p = np.maximum.reduceat(spitzen, np.stack([von, bis], axis=1).ravel())[::2] / 255.0
+            t, m, h = (((summen[bis] - summen[von]) / (bis - von)[:, None]) * self.gain[1:]).clip(0, 255).T
+            farbe = np.stack([np.minimum(255, 0.35 * t + 0.9 * m), np.minimum(255, 0.55 * m + 0.9 * h),
+                              np.minimum(255, 0.95 * t + 0.4 * h)], axis=1).astype(np.uint8)
+            hh = (p * (mitte - 2)).astype(np.int64)
+            zeile = np.arange(hoehe)[:, None]
+            voll = (zeile >= mitte - hh) & (zeile < mitte + hh)
+            spalten = img[:, x]
+            spalten[voll] = np.broadcast_to(farbe, spalten.shape)[voll]
+            img[:, x] = spalten
         # beat lines, bars brighter
         k0 = int(np.ceil((links - self.s0) / self.fpb))
         k1 = int(np.floor((links + fenster - self.s0) / self.fpb))
         for k in range(k0, k1 + 1):
             x = int(round((self.s0 + k * self.fpb - links) / fpp))
-            if 0 <= x < W:
+            if 0 <= x < breite:
                 takt = (k - self.eins) % 4 == 0
                 img[:, x] = np.maximum(img[:, x], (70, 74, 84) if takt else (30, 32, 38))
         # hot cue marks
         for nr, q in cues.items():
             x = int(round((self.frame(q) - links) / fpp))
-            if 0 <= x < W - 1:
+            if 0 <= x < breite - 1:
                 img[:, x:x + 2] = CUE_FARBE
-                img[0:11, x:min(W, x + 11)] = CUE_FARBE
+                img[0:11, x:min(breite, x + 11)] = CUE_FARBE
                 _ziffer(img, x + 2, 1, int(nr))
         # playhead
-        img[:, W // 2 - 1:W // 2 + 1] = (255, 255, 255)
+        img[:, breite // 2 - 1:breite // 2 + 1] = (255, 255, 255)
         img[[0, -1], :] = akzent
         return img
 
+    def _tables(self):
+        """Running sums of the three bands and the peaks with one zero behind them, made once per waveform."""
+        if getattr(self, "_fertig", None) is None:
+            summen = np.zeros((len(self.d) + 1, 3), dtype=np.int64)
+            np.cumsum(self.d[:, 1:], axis=0, dtype=np.int64, out=summen[1:])
+            self._fertig = summen, np.append(self.d[:, 0], 0)
+        return self._fertig
 
-def uebersicht(w, kopf_beat, cues, loop, akzent):
-    """Whole-track overview band: dim waveform, played part brighter, playhead line, hot cue ticks, loop region."""
-    img = np.zeros((UEBER_H, W, 3), dtype=np.uint8)
-    img[:] = (8, 9, 12)
-    mitte = UEBER_H // 2
-    pos = int(min(W - 1, max(0, w.frame(kopf_beat) / w.frames * W))) if w.frames else 0
-    for x in range(W):
-        hh = w.ueber_hoehe[x]
-        if hh:
-            f = w.ueber_farbe[x] * (1.0 if x < pos else 0.45)
-            img[mitte - hh:mitte + hh + 1, x] = f
-    if loop:
-        a = int(w.frame(loop.get("start", 0)) / w.frames * W)
-        b = max(a + 2, int(w.frame(loop.get("start", 0) + loop.get("laenge", 0)) / w.frames * W))
-        img[:, max(0, a):min(W, b)] = np.maximum(img[:, max(0, a):min(W, b)], (30, 110, 60))
-    for nr, q in cues.items():
-        x = int(w.frame(q) / w.frames * W)
-        if 0 <= x < W:
-            img[0:7, max(0, x - 1):x + 2] = CUE_FARBE
-    img[:, max(0, pos - 1):pos + 1] = (255, 255, 255)
-    img[[0, -1], :] = (40, 44, 54)
-    return img
+    def ueber(self, kopf_beat, cues, loop, breite=W, hoehe=OVER_H):
+        """Whole-track overview band: dim waveform, played part brighter, playhead line, hot cue ticks, loop region. Without a
+        playhead (`kopf_beat` None: a track that is not loaded) the whole band is bright."""
+        img = np.zeros((hoehe, breite, 3), dtype=np.uint8)
+        img[:] = (8, 9, 12)
+        mitte = hoehe // 2
+        spalte = np.arange(breite) * len(self.ueber_spitze) // breite
+        hoch = (self.ueber_spitze[spalte] * (mitte - 1)).astype(np.int64)
+        farbe = self.ueber_farbe[spalte]
+        pos = None
+        if kopf_beat is not None:
+            pos = int(min(breite - 1, max(0, self.frame(kopf_beat) / self.frames * breite))) if self.frames else 0
+        farbe = (farbe * np.where(np.arange(breite) < (breite if pos is None else pos), 1.0, 0.45)[:, None]).astype(np.uint8)
+        zeile = np.arange(hoehe)[:, None]
+        voll = (hoch > 0) & (zeile >= mitte - hoch) & (zeile <= mitte + hoch)
+        img[voll] = np.broadcast_to(farbe, img.shape)[voll]
+        if loop:
+            a = int(self.frame(loop.get("start", 0)) / self.frames * breite)
+            b = max(a + 2, int(self.frame(loop.get("start", 0) + loop.get("laenge", 0)) / self.frames * breite))
+            img[:, max(0, a):min(breite, b)] = np.maximum(img[:, max(0, a):min(breite, b)], (30, 110, 60))
+        for nr, q in cues.items():
+            x = int(self.frame(q) / self.frames * breite)
+            if 0 <= x < breite:
+                img[0:7, max(0, x - 1):x + 2] = CUE_FARBE
+        if pos is not None:
+            img[:, max(0, pos - 1):pos + 1] = (255, 255, 255)
+        img[[0, -1], :] = (40, 44, 54)
+        return img
 
 
 _ZIFFERN = {}
@@ -214,19 +227,87 @@ def _ziffer(img, x, y, n):
         img[y:y + h, x:x + w][mask[:, :w]] = (0, 0, 0)
 
 
+class Fetch:
+    """A value of the page server kept off the calling thread: get() answers at once with the last value and starts one reader when
+    that one is older than `max_age`. `read(last value)` returns the new value; when the server does not answer the last one stays."""
+
+    def __init__(self, stand, read, max_age, value=None):
+        self.stand, self.read, self.max_age, self.value = stand, read, max_age, value
+        self.at, self.busy = None, False
+        self.value_at = float("-inf")   # when the request that gave `value` went out
+
+    def get(self):
+        now = self.stand.jetzt()
+        if not self.busy and (self.at is None or now - self.at >= self.max_age):
+            self.busy, self.at = True, now
+            self.stand.start(self._run)
+        return self.value
+
+    def renew(self):
+        self.at = None
+
+    def _run(self):
+        asked = self.stand.jetzt()
+        try:
+            self.value = self.read(self.value)
+            self.value_at = asked   # after the value: who takes value_at first and then the value errs on the old side
+        except (OSError, ValueError):
+            pass
+        finally:
+            self.busy = False
+
+
+def _read_mutes(last):
+    """({place: whether its SEQ group is muted}, {track id: its fader in dB}, {track ids without a note}) of the live project."""
+    project = holen("/proj/aktuell?noten=zahl", timeout=1.0).get("projekt")
+    tracks = (project or {}).get("spuren") or []
+    return ({place: bool(g.get("mute")) for place, g in s8_places.seq_groups(project).items()},
+            {s.get("id"): s.get("fader_db") for s in tracks}, {s.get("id") for s in tracks if s8_places.silent_track(s)})
+
+
+def _read_session(last):
+    try:
+        stand = holen("/session/stand", timeout=1.0)
+    except urllib.error.HTTPError as e:
+        try:
+            grund = json.loads(e.read()).get("grund")
+        except (ValueError, AttributeError):
+            grund = None
+        return s8_sicht.NO_PROJECT if grund == "kein_projekt" else last
+    return stand if isinstance(stand, dict) and "container" in stand else last
+
+
 class Stand:
-    """Latest deck state from the page server's event stream, plus hot cues and the waveform cache."""
+    """Latest deck state from the page server's event stream, levels, the session stand, hot cues and the waveform cache."""
 
     def __init__(self, log):
         self.log = log
         self.deck = {}            # deck -> (fields of /zustand/deck, monotonic time received)
-        self.cues = {1: {}, 2: {}}
-        self.cues_alt = {1: 0.0, 2: 0.0}
+        self.levels = {}          # channel -> (peak dB of /pegel, time received)
+        self.loud = {}            # channel -> time its level was last above the floor
+        self.session = Fetch(self, _read_session, SESSION_S)   # GET /session/stand: dict, NO_PROJECT, None = not known yet
+        self.stock = Fetch(self, lambda last: holen("/bestand", timeout=STOCK_S), STOCK_AGE_S)
+        self.stems = None         # {(deck, stem): dB the core holds} of the reported rows, None until the stream's first picture
+        self.rows = {}            # control row -> (value of /e/regler, time received): newer than the last /lage (soft takeover)
+        self.orders, self.failed, self.done = [], None, None   # the open recordings (event kanal_export), (failed, finished) with times
+        self.receipts = {}        # command id -> reason of the commands the core refused (event /q)
+        self.fx = None            # ({unit: fields or None}, {unit: channels}) of the beat FX units, None until the first picture
+        self.uhr = None           # (beat, bpm, time) of the newest /uhr
+        self.slip = {d: Fetch(self, self._slip_reader(d), SLIP_S, False) for d in s8_deckkeys.DECKS}
+        self.cues = {d: Fetch(self, self._cue_reader(d), CUES_S, {}) for d in s8_deckkeys.DECKS}
         self.arr = None           # (fields of /zustand/arr, time): projekt_beat of the live container drives the SEQ playhead
-        self.seq, self.seq_alt = {}, 0.0
+        # the machines, the patterns of the SEQ decks and which of their groups are muted; read while a screen shows one
+        self.machines = Fetch(self, lambda last: holen("/maschine/stand", timeout=1.0), PLACES_S, {})
+        self.patterns = Fetch(self, lambda last: holen("/seq/stand?zellen=1", timeout=1.0), PLACES_S, {})
+        self.mutes = Fetch(self, _read_mutes, PLACES_S, ({}, {}, set()))
+        self.scopes = {}          # channel -> Fetch of its envelope
         self.wellen = {}          # (material, bpm, fassung) -> Welle or None while loading/failed
         self.lock = threading.Lock()
+        self.start = lambda fn: threading.Thread(target=fn, daemon=True).start()   # one reader of the page server
         threading.Thread(target=self._strom, daemon=True).start()
+
+    def jetzt(self):
+        return time.monotonic()
 
     def _strom(self):
         while True:
@@ -240,20 +321,158 @@ class Stand:
                             ev = json.loads(zeile[5:])
                         except ValueError:
                             continue
-                        a = ev.get("a")
-                        if a == "/zustand/deck":
-                            f = ev.get("f") or {}
-                            with self.lock:
-                                self.deck[f.get("deck")] = (f, time.monotonic())
-                        elif a == "/zustand/arr":
-                            with self.lock:
-                                self.arr = (ev.get("f") or {}, time.monotonic())
-                        elif a == "seq":
-                            self.seq_alt = 0.0
-                        elif a == "/e/hotcue":
-                            self.cues_alt = {1: 0.0, 2: 0.0}  # refetch soon
+                        self.take(ev)
             except Exception:
                 time.sleep(2)
+
+    def take(self, ev):
+        """One event of /strom."""
+        a, f = ev.get("a"), ev.get("f") or {}
+        if a == "/zustand/deck":
+            with self.lock:
+                self.deck[f.get("deck")] = (f, self.jetzt())
+        elif a == "/pegel":
+            kanal, db = f.get("kanal"), f.get("spitze_db")
+            if kanal is not None and db is not None:
+                with self.lock:
+                    self.levels[kanal] = (float(db), self.jetzt())
+                    if float(db) > RUNNING_DB:
+                        self.loud[kanal] = self.jetzt()
+        elif a == "/zustand/arr":
+            with self.lock:
+                self.arr = (f, self.jetzt())
+        elif a == "seq":
+            self.patterns.renew()
+            self.mutes.renew()
+        elif a == "maschine":
+            if "werte" not in f:   # a turned knob comes many times a second and changes no pattern
+                self.machines.renew()
+        elif a == "proj":
+            for reader in (self.session, self.machines, self.patterns, self.mutes):   # read the places again
+                reader.renew()
+        elif a == "stand":   # the picture a new client gets: every row that has left its default, the stem rows with them
+            with self.lock:
+                self.stems = {}
+            for path, value in (f.get("regler") or {}).items():
+                self._stem_row(path, value)
+            self._fx_picture(f.get("fx"), f.get("fxZuweisung"))
+        elif a == "/e/fx":
+            self._fx_unit(f)
+        elif a == "/e/fx/zuweisung":
+            self._fx_channel(f.get("einheit"), f.get("kanal"), f.get("an"))
+        elif a == "/e/neustart":   # a new core starts with its units off: ask what it holds now
+            self.start(self._fx_read)
+        elif a == "/e/regler":
+            self._stem_row(f.get("pfad"), f.get("wert"))
+            if f.get("wert") is not None:
+                with self.lock:
+                    self.rows[f.get("pfad")] = (float(f["wert"]), self.jetzt())
+        elif a == "/e/geladen":
+            self.stock.renew()
+        elif a == "/q" and f.get("status") == 6:   # the core refused a command
+            self.receipts[f.get("id")] = f.get("grund")
+            while len(self.receipts) > RECEIPTS_KEPT:
+                del self.receipts[next(iter(self.receipts))]
+        elif a == "kanal_export":
+            orders = f.get("auftraege") or []
+            self.orders = [o for o in orders if o.get("zustand") in OPEN_STATES]
+            failed = next((o for o in orders if o.get("zustand") == "gescheitert"), None)
+            if failed:
+                self.failed = (failed, self.jetzt())
+            done = next((o for o in orders if o.get("zustand") == "fertig"), None)
+            if done:
+                self.done = (done, self.jetzt())
+        elif a == "/uhr" and f.get("beat") is not None:
+            self.uhr = (float(f["beat"]), float(f.get("bpm") or 0), self.jetzt())
+        elif a == "/e/hotcue":
+            for reader in self.cues.values():
+                reader.renew()
+
+    def _fx_picture(self, units, routes):
+        """The units and their channels as GET /fx and GET /fx/zuweisung (or the first picture of the stream) give them."""
+        if not isinstance(units, list) or not isinstance(routes, list):
+            return
+        with self.lock:
+            self.fx = ({u: units[u - 1] for u in s8_fx.UNITS},
+                       {u: {channel for channel, on in routes[u - 1].items() if on} for u in s8_fx.UNITS})
+
+    def _fx_unit(self, fields):
+        with self.lock:
+            if self.fx and fields.get("einheit") in s8_fx.UNITS:
+                self.fx[0][fields["einheit"]] = fields
+
+    def _fx_channel(self, unit, channel, on):
+        with self.lock:
+            if self.fx and unit in s8_fx.UNITS:
+                (self.fx[1][unit].add if on else self.fx[1][unit].discard)(channel)
+
+    def _fx_read(self):
+        try:
+            self._fx_picture(holen("/fx", timeout=1.0), holen("/fx/zuweisung", timeout=1.0))
+        except (OSError, ValueError):
+            pass
+
+    def fx_state(self):
+        """({unit: fields of /e/fx or None}, {unit: channels}) of the beat FX units, None until the stream's first picture."""
+        with self.lock:
+            return None if self.fx is None else (dict(self.fx[0]), {u: set(c) for u, c in self.fx[1].items()})
+
+    def rows_since(self, t):
+        """{row: value} of the control rows the core reported at or after the monotonic time `t`."""
+        with self.lock:
+            return {path: value for path, (value, seen) in self.rows.items() if seen >= t}
+
+    def _stem_row(self, path, value):
+        m = STEM_PATH.match(str(path))
+        if not m or m.group(2) not in s8_deckkeys.STEMS or value is None:
+            return
+        with self.lock:
+            if self.stems is not None:
+                self.stems[int(m.group(1)), s8_deckkeys.STEMS.index(m.group(2)) + 1] = float(value)
+
+    def stem_values(self):
+        """{(deck, stem 1..4): dB the core holds} of the rows reported so far; None before the first picture of the event stream."""
+        with self.lock:
+            return None if self.stems is None else dict(self.stems)
+
+    def has_stems(self, deck):
+        """Whether the version on `deck` carries the four stems (GET /bestand); False on an empty deck, None while unknown. The list leaves out a version
+        without stems once a later one of the same tempo repeats it with them."""
+        with self.lock:
+            e = self.deck.get(deck)
+        if not e:
+            return None
+        if not e[0].get("material_id"):
+            return False  # nothing is loaded
+        material, bpm, version = e[0].get("material_id"), e[0].get("basis_bpm"), e[0].get("fassung")
+        later = False
+        for x in self.stock.get() or []:
+            if x.get("material_id") != material or x.get("basis_bpm") != bpm:
+                continue
+            if x.get("fassung") == version:
+                return bool(x.get("stems"))
+            later = later or bool(x.get("stems") and (x.get("fassung") or 0) > (version or 0))
+        return False if later else None
+
+    def level(self, channel):
+        """The last peak of `channel` in dB, None without a fresh one."""
+        with self.lock:
+            e = self.levels.get(channel)
+        return e[0] if e and self.jetzt() - e[1] <= LEVEL_S else None
+
+    def running(self, place):
+        """A deck plays, or the strip of the place was audible a moment ago."""
+        with self.lock:
+            deck = self.deck.get(place) if place <= konsole.PLAYERS else None
+            loud = self.loud.get(konsole.PLACE_STRIPS[place - 1])
+        if deck and int(deck[0].get("status") or 0) >= 2:
+            return True
+        return loud is not None and self.jetzt() - loud < RUNNING_HOLD_S
+
+    def session_now(self):
+        """The session stand: the kinds of the places and the scenes; NO_PROJECT when there is no live project. A server that does
+        not answer leaves the last stand. Read on its own thread: a slow answer never holds the drawing back."""
+        return self.session.get()
 
     def kopf(self, nr):
         """(fields, playhead quell_beat now) or (None, None)."""
@@ -264,7 +483,7 @@ class Stand:
         f, t = e
         q = float(f.get("quell_beat") or 0.0)
         if int(f.get("status") or 0) >= 2:  # running: extrapolate between the 10 Hz messages
-            q += (time.monotonic() - t) * float(f.get("basis_bpm") or 0) * float(f.get("faktor") or 1) / 60.0
+            q += (self.jetzt() - t) * float(f.get("basis_bpm") or 0) * float(f.get("faktor") or 1) / 60.0
         return f, q
 
     def welle(self, f):
@@ -272,6 +491,8 @@ class Stand:
         if not k[0]:
             return None
         if k not in self.wellen:
+            while len(self.wellen) >= WAVES_KEPT:   # browsing the library asks for many: the oldest goes
+                del self.wellen[next(iter(self.wellen))]
             self.wellen[k] = None
             def laden():
                 try:
@@ -282,13 +503,83 @@ class Stand:
         return self.wellen.get(k)
 
     def seq_platz(self, nr):
-        if time.monotonic() - self.seq_alt > 1.0:
-            self.seq_alt = time.monotonic()
-            try:
-                self.seq = holen("/seq/stand?zellen=1") or {}
-            except Exception:
-                pass
-        return self.seq.get(str(nr))
+        """The SEQ deck of a place (GET /seq/stand), None without one or before the first answer."""
+        return (self.patterns.get() or {}).get(str(nr))
+
+    def machine(self, nr):
+        """The groove machine of a place (GET /maschine/stand), None without one or before the first answer."""
+        return (self.machines.get() or {}).get(str(nr))
+
+    def group_muted(self, nr):
+        """Whether the SEQ group of a place is muted, None while unknown."""
+        return self.mutes.get()[0].get(nr)
+
+    def read_at(self, what):
+        """When the answer that "machine" (GET /maschine/stand), "seq" (the patterns) or "levels" (the project) give was asked
+        for; -inf before the first one."""
+        return {"machine": self.machines, "seq": self.patterns, "levels": self.mutes}[what].value_at
+
+    def track_faders(self):
+        """{track id: fader in dB} of the live project: the levels of the patterns of a SEQ deck."""
+        return self.mutes.get()[1]
+
+    def silent_tracks(self):
+        """The ids of the tracks of the live project that hold no note: muting one changes nothing one could hear."""
+        return self.mutes.get()[2]
+
+    def envelope(self, channel):
+        """The newest peaks of a channel (one byte per SCOPE step, about two seconds), None when they are not fresh."""
+        reader = self.scopes.get(channel)
+        if reader is None:
+            reader = self.scopes[channel] = Fetch(self, self._scope_reader(channel), SCOPE_S)
+        read = reader.get()
+        return read["peaks"] if read and self.jetzt() - read["at"] <= SCOPE_OLD_S else None
+
+    def _scope_reader(self, channel):
+        def read(last):
+            since = f"&since={last['w']}" if last else ""
+            answer = holen(f"/scope/live?channels={channel}{since}", timeout=0.5)
+            data = base64.b64decode((answer.get("channels") or {}).get(channel) or "")
+            if answer.get("empty") or channel not in (answer.get("channels") or {}):
+                return None
+            old = b"" if not last or answer.get("restart") or answer.get("gap") else last["peaks"]
+            return {"w": answer["w"], "at": self.jetzt(), "peaks": (old + data[::answer["stride"]])[-ENVELOPE_PEAKS:]}
+        return read
+
+    def open_orders(self):
+        """The recordings that wait or run."""
+        return self.orders
+
+    def failed_order(self):
+        """The recording that just failed, None after NOTICE_S."""
+        return self.failed[0] if self.failed and self.jetzt() - self.failed[1] < NOTICE_S else None
+
+    def finished_order(self):
+        """The recording that just landed in its cell (with `zelle`), None after NOTICE_S."""
+        return self.done[0] if self.done and self.jetzt() - self.done[1] < NOTICE_S else None
+
+    def beat_now(self):
+        """The core's beat now, extrapolated from the newest /uhr; None without a fresh one."""
+        if not self.uhr or self.jetzt() - self.uhr[2] > CLOCK_OLD_S:
+            return None
+        beat, bpm, at = self.uhr
+        return beat + (self.jetzt() - at) * bpm / 60.0
+
+    @staticmethod
+    def _slip_reader(nr):
+        return lambda last: bool(holen(f"/deck/slip?deck={nr}").get("an"))
+
+    def slip_on(self, deck):
+        return self.slip[deck].get()
+
+    def slip_changed(self, deck):
+        self.slip[deck].renew()
+
+    def deck_fields(self, nr):
+        """The fields of the newest /zustand/deck of a deck, None when none came a moment ago."""
+        with self.lock:
+            e = self.deck.get(nr)
+        return e[0] if e and self.jetzt() - e[1] <= FRESH_S else None
 
     def projekt_beat(self, bpm):
         """Current project beat extrapolated between the 10 Hz messages, None when the container stands."""
@@ -296,201 +587,60 @@ class Stand:
             e = self.arr
         if not e or int(e[0].get("status") or 0) < 2:
             return None
-        return float(e[0].get("projekt_beat") or 0) + (time.monotonic() - e[1]) * (bpm or 0) / 60.0
+        return float(e[0].get("projekt_beat") or 0) + (self.jetzt() - e[1]) * (bpm or 0) / 60.0
+
+    @staticmethod
+    def _cue_reader(nr):
+        return lambda last: {int(k): float(v["quell_beat"]) for k, v in (holen(f"/deck/hotcues?deck={nr}") or {}).items()}
 
     def hotcues(self, nr):
-        if time.monotonic() - self.cues_alt.get(nr, 0.0) > 1.0:
-            self.cues_alt[nr] = time.monotonic()
-            try:
-                self.cues[nr] = {int(k): float(v["quell_beat"]) for k, v in (holen(f"/deck/hotcues?deck={nr}") or {}).items()}
-            except Exception:
-                pass
-        return self.cues.get(nr, {})
+        """{pad: quell beat} of the hot cues of a deck, as last read."""
+        return self.cues[nr].get()
 
 
-def kopf_bild(lage, pegel, stand, nr, stroeme, loop_groesse=4):
-    """Static part of the deck view (Pillow), redrawn a few times per second."""
-    img = Image.new("RGB", (W, H), HG)
-    d = ImageDraw.Draw(img)
-    ak = AKZENT[nr]
-    deck = next((x for x in lage.get("decks", []) if x.get("deck") == nr), {})
-    uhr = lage.get("uhr", {})
-    d.rectangle([0, 0, 30, 30], fill=ak)
-    d.text((15, 15), "AB"[nr - 1], font=FONT["mittel"], fill=HG, anchor="mm")
-    d.text((38, 4), _kuerzen(d, deck.get("titel") or "(empty)", FONT["mittel"], W - 70), font=FONT["mittel"], fill=TEXT)
-    lvl = (pegel.get(f"deck/{nr}") or {}).get("max_db")
-    if lvl is not None and lvl > -90:
-        d.ellipse([W - 22, 8, W - 10, 20], fill=GRUEN)
-    bpm = (deck.get("basis_bpm") or 0) * (deck.get("faktor") or 1)
-    d.text((8, 32), f"{bpm:.1f}" if bpm else "--.-", font=FONT["titel"], fill=TEXT)
-    d.text((100, 34), deck.get("camelot") or "--", font=FONT["klein"], fill=ak)
-    d.text((140, 34), f"bar {deck.get('takt_im_track', '-')}", font=FONT["klein"], fill=GRAU)
-    loop = deck.get("loop")
-    if loop:  # running loop: green with its length; otherwise the size the loop encoder has chosen
-        d.rounded_rectangle([222, 33, 300, 57], radius=5, fill=GRUEN)
-        d.text((261, 45), f"LOOP {loop.get('laenge', 0):g}", font=FONT["klein"], fill=HG, anchor="mm")
-    else:
-        d.rounded_rectangle([222, 33, 300, 57], radius=5, outline=LINIE)
-        d.text((261, 45), f"loop {loop_groesse:g}", font=FONT["klein"], fill=GRAU, anchor="mm")
-    reg = lage.get("regler", {})
-    fader = reg.get(f"deck/{nr}/fader")
-    d.text((308, 38), f"vol {fader:.0f}" if fader is not None else "", font=FONT["mono"], fill=GRAU)
-    d.text((W - 8, 32), f"{uhr.get('bpm', 0):.1f}  {uhr.get('takt', 0)}.{uhr.get('schlag', 0)}", font=FONT["klein"],
-           fill=GRAU, anchor="ra")
-    # hot cue pads 1..8, filled when set (same order as the pads: 1-4 top row, 5-8 bottom row on the S8)
-    cues = stand.hotcues(nr) if deck.get("material_id") else {}
-    for i in range(8):
-        x = 4 + i * 59
-        an = (i + 1) in cues
-        d.rounded_rectangle([x, CUES_Y, x + 54, CUES_Y + 24], radius=4, fill=CUE_FARBE if an else None,
-                            outline=CUE_FARBE if an else LINIE)
-        d.text((x + 27, CUES_Y + 12), str(i + 1), font=FONT["cue"], fill=HG if an else GRAU, anchor="mm")
-    # bottom row: streams
-    d.line([0, UNTEN_Y - 4, W, UNTEN_Y - 4], fill=LINIE)
-    st = {s["strom"]: s for s in lage.get("studio", {}).get("stroeme", [])}
-    breite = W // len(stroeme)
-    for i, s in enumerate(stroeme):
-        x = i * breite + 8
-        kanal = STROM_KANAL[s]
-        lv = (pegel.get(kanal) or {}).get("max_db")
-        d.text((x, UNTEN_Y), STROM_NAME[s], font=FONT["mittel"], fill=GRUEN if lv is not None and lv > -90 else GRAU)
-        txt = (st.get(s) or {}).get("text_kurz") or "-"
-        d.text((x, UNTEN_Y + 22), _kuerzen(d, txt, FONT["mono"], breite - 14), font=FONT["mono"], fill=GRAU)
-    return np.asarray(img).copy(), cues
+_shared_stand = None
 
 
-def studio_bild(lage, pegel, nr, stroeme):
-    """Second view (top-left screen button): the streams of this side in detail: level, fader, sound, pattern."""
-    img = Image.new("RGB", (W, H), HG)
-    d = ImageDraw.Draw(img)
-    ak = AKZENT[nr]
-    d.rectangle([0, 0, 34, 34], fill=ak)
-    d.text((17, 17), "AB"[nr - 1], font=FONT["titel"], fill=HG, anchor="mm")
-    d.text((44, 6), "STUDIO  " + STUDIO_TITEL[nr], font=FONT["titel"], fill=TEXT)
-    st = {s["strom"]: s for s in lage.get("studio", {}).get("stroeme", [])}
-    reg = lage.get("regler", {})
-    klang = lage.get("studio", {}).get("klang") or {}
-    hoch = (H - 40) // len(stroeme)
-    for i, s in enumerate(stroeme):
-        y = 40 + i * hoch
-        kanal = STROM_KANAL[s]
-        lv = (pegel.get(kanal) or {}).get("max_db")
-        an = lv is not None and lv > -90
-        d.line([0, y, W, y], fill=LINIE)
-        d.text((8, y + 4), STROM_NAME[s], font=FONT["mittel"], fill=GRUEN if an else GRAU)
-        # level bar
-        anteil = 0.0 if lv is None else max(0.0, min(1.0, (lv + 60) / 60))
-        d.rectangle([110, y + 8, 230, y + 18], outline=LINIE)
-        if anteil:
-            d.rectangle([111, y + 9, 111 + int(118 * anteil), y + 17], fill=GRUEN if (lv or -200) < -3 else ROT)
-        f = reg.get(f"{kanal}/fader")
-        d.text((240, y + 6), f"{f:.0f} dB" if f is not None else "-- dB", font=FONT["mono"], fill=GRAU)
-        name = {2: klang.get("bass"), 3: klang.get("melodie")}.get(s) or ""
-        if name:
-            d.text((W - 8, y + 6), _kuerzen(d, name, FONT["mono"], 160), font=FONT["mono"], fill=ak, anchor="ra")
-        txt = (st.get(s) or {}).get("text_kurz") or "-"
-        d.text((8, y + 26), _kuerzen(d, txt, FONT["mono"], W - 16), font=FONT["mono"], fill=TEXT if an else GRAU)
-    return np.asarray(img).copy()
+def shared_stand(log):
+    """The one Stand of the process: its event stream reader lives as long as the bridge, not as long as one claim."""
+    global _shared_stand
+    if _shared_stand is None:
+        _shared_stand = Stand(log)
+    return _shared_stand
 
 
-def seq_bild(stand, nr, bpm):
-    """Third view: the SEQ deck place of this side (place 1 left, 2 right): the first audible pattern, rows x 16 cells, playhead per row."""
-    img = Image.new("RGB", (W, H), HG)
-    d = ImageDraw.Draw(img)
-    ak = AKZENT[nr]
-    d.rectangle([0, 0, 34, 34], fill=ak)
-    d.text((17, 17), "AB"[nr - 1], font=FONT["titel"], fill=HG, anchor="mm")
-    sicht = seq_sicht(stand.seq_platz(nr), stand.projekt_beat(bpm))
-    if sicht["leer"]:
-        d.text((44, 6), f"SEQ {nr}  (empty place)", font=FONT["titel"], fill=GRAU)
-        return np.asarray(img).copy()
-    zeilen = sicht["zeilen"]
-    d.text((44, 6), f"SEQ {nr}  " + _kuerzen(d, sicht["kopf"], FONT["titel"], W - 100), font=FONT["titel"], fill=TEXT)
-    x0, bx = 92, (W - 96) / 16
-    zh = (H - 44) / max(1, len(zeilen))
-    gedimmt = tuple(int(HG[i] + (ak[i] - HG[i]) * 0.45) for i in range(3))
-    hell = tuple(min(255, int(c * 0.6 + 255 * 0.4)) for c in ak)
-    for i, z in enumerate(zeilen):
-        y = 42 + i * zh
-        d.text((6, y + zh / 2), _kuerzen(d, z["name"], FONT["mono"], 82), font=FONT["mono"], fill=TEXT, anchor="lm")
-        for k, c in enumerate(z["zellen"]):
-            if c == " ":
-                continue
-            x = x0 + k * bx
-            an = c in "oxX"
-            farbe = {"o": gedimmt, "x": ak, "X": hell}.get(c) or ((34, 37, 45) if k % 4 else (48, 52, 62))
-            if k == z["kopf_index"]:
-                farbe = (255, 255, 255) if an else (90, 94, 104)
-            d.rectangle([x + 1, y + 2, x + bx - 2, y + zh - 3], fill=farbe)
-    return np.asarray(img).copy()
+class DrawTimes:
+    """How long drawing one picture takes: one line per REPORT_S."""
+
+    def __init__(self, now):
+        self.since = now
+        self.times = []
+
+    def add(self, ms, now):
+        self.times.append(ms)
+        if now - self.since < REPORT_S:
+            return None
+        line = "S8 screens: drawing %.1f ms on average, %.1f ms at most, %d pictures" % (
+            sum(self.times) / len(self.times), max(self.times), len(self.times))
+        self.since, self.times = now, []
+        return line
 
 
-def loops_bild(stand, nr, jetzt_beat, paar=0, slice_fokus=None, offen=None, schicht="filter"):
-    """Fourth view: the loop deck of this side. `stand` is `decks[nr]` of GET /loopdeck/stand (None or empty: no loop deck),
-    `jetzt_beat` the core beat now (None: unknown, bars stand at 0), `paar` the visible row pair 0..3. Four columns: the
-    playing cell, a progress bar and the two visible rows as coloured boxes; footer with rows and grid. No waveform.
-    `slice_fokus` (1..4, slice mode): that column is outlined and its bar is split into the 8 slices, the one under the
-    play position filled. `offen` ({track: [field, ...]} from s8_loopdeck.nicht_abgeholt): a yellow marker `!V` (fader) and
-    `!F` (knob) in the track's header while that control has not picked up the model value (soft takeover). `schicht` is the
-    knob layer of the side (named in the footer); a killed band of a shown EQ layer puts a red `K` after the track number."""
-    img = Image.new("RGB", (W, H), HG)
-    d = ImageDraw.Draw(img)
-    ak = AKZENT.get(nr, AKZENT[1])
-    d.rectangle([0, 0, 34, 34], fill=ak)
-    d.text((17, 17), "AB"[(nr - 1) % 2], font=FONT["titel"], fill=HG, anchor="mm")
-    if not stand:
-        d.text((44, 6), f"LOOPS {nr}  (no loop deck)", font=FONT["titel"], fill=GRAU)
-        d.text((W // 2, H // 2), "-", font=FONT["gross"], fill=LINIE, anchor="mm")
-        return np.asarray(img).copy()
-    d.text((44, 6), f"LOOPS {nr}", font=FONT["titel"], fill=TEXT)
-    spalten = s8_loopdeck.spalten(stand, paar, jetzt_beat)
-    killed = s8_loopdeck.kill_spuren(stand, schicht)
-    br = W // 4
-    for i, c in enumerate(spalten):
-        x = i * br
-        if i:
-            d.line([x, 40, x, H - 28], fill=LINIE)
-        spur = (stand.get("spuren") or [{}] * 4)[i] if len(stand.get("spuren") or []) > i else {}
-        kopf = f"T{i + 1}"
-        if i + 1 in killed:
-            d.text((x + 6 + d.textlength(kopf, font=FONT["klein"]) + 4, 42), "K", font=FONT["klein"], fill=ROT)
-            kopf += "  "
-        d.text((x + 6, 42), kopf + ("  MUTE" if spur.get("mute") else ""), font=FONT["klein"],
-               fill=ROT if spur.get("mute") else GRAU)
-        fe = (offen or {}).get(i + 1, ())
-        marke = " ".join(m for m, hit in (("!V", "fader_db" in fe), ("!F", any(f != "fader_db" for f in fe))) if hit)
-        if marke:
-            d.text((x + br - 6, 44), marke, font=FONT["mono"], fill=GELB, anchor="ra")
-        spielt = c["name"] != "-"
-        farbe = s8_loopdeck.PALETTE[c["farbe"]] if spielt else GRAU
-        d.text((x + 6, 62), _kuerzen(d, c["name"], FONT["mittel"], br - 12), font=FONT["mittel"], fill=TEXT if spielt else GRAU)
-        if slice_fokus == i + 1:
-            d.rectangle([x + 1, 38, x + br - 2, H - 30], outline=AKZENT.get(nr, AKZENT[1]), width=2)
-            sb = (br - 12) / 8.0
-            hell = min(int(c["p"] * 8), 7) if c["name"] != "-" else None
-            for k in range(8):
-                sx = x + 6 + int(k * sb)
-                d.rectangle([sx, 88, sx + int(sb) - 2, 100], outline=LINIE, fill=farbe if k == hell else None)
-        else:
-            d.rectangle([x + 6, 90, x + br - 7, 98], outline=LINIE)
-            if c["p"] > 0:
-                d.rectangle([x + 7, 91, x + 7 + int((br - 15) * c["p"]), 97], fill=farbe)
-        for k, z in enumerate(c["zeilen"]):
-            y = 112 + k * 70
-            zf = s8_loopdeck.PALETTE[z["farbe"]]
-            box = [x + 6, y, x + br - 7, y + 62]
-            if z["zustand"] == "leer":
-                d.rectangle(box, outline=LINIE)
-                continue
-            fuell = {"gefuellt": s8_loopdeck.DIMM, "spielt": 1.0, "wartend": 0.6}[z["zustand"]]
-            d.rectangle(box, fill=tuple(int(v * fuell) for v in zf), outline=(255, 255, 255) if z["zustand"] == "wartend" else None)
-            hell = z["zustand"] != "gefuellt"
-            d.text((x + 10, y + 4), str(z["zelle"]), font=FONT["mono"], fill=HG if hell else GRAU)
-            d.text((x + 10, y + 24), _kuerzen(d, z["name"], FONT["klein"], br - 20), font=FONT["klein"], fill=HG if hell else TEXT)
-    d.text((W - 8, H - 4), s8_loopdeck.fuss_text(paar, stand.get("raster"), schicht), font=FONT["klein"], fill=GRAU, anchor="rb")
-    if slice_fokus:
-        d.text((8, H - 4), f"SLICE  T{slice_fokus}", font=FONT["klein"], fill=TEXT, anchor="lb")
-    return np.asarray(img).copy()
+def open_display(dev):
+    """The transport of the S8's vendor interface, which takes the screen frames (bulk 0x04)."""
+    num = None
+    for i in sorted(os.listdir("/sys/bus/usb/devices")):
+        if not i.startswith(dev["name"] + ":"):
+            continue
+        p = "/sys/bus/usb/devices/" + i
+        try:
+            if int(open(p + "/bInterfaceClass").read(), 16) == 0xFF:
+                num = int(open(p + "/bInterfaceNumber").read(), 16)
+        except (OSError, ValueError):
+            continue
+    if num is None:
+        raise RuntimeError("S8 vendor interface not found")
+    return nidrv.UsbfsTransport(dev, num, ep_in=0x84, ep_out=0x04)
 
 
 class Anzeige:
@@ -498,80 +648,70 @@ class Anzeige:
 
     def __init__(self, dev, log):
         self.log = log
-        num = None
-        for i in sorted(os.listdir("/sys/bus/usb/devices")):
-            if not i.startswith(dev["name"] + ":"):
-                continue
-            p = "/sys/bus/usb/devices/" + i
-            try:
-                if int(open(p + "/bInterfaceClass").read(), 16) == 0xFF:
-                    num = int(open(p + "/bInterfaceNumber").read(), 16)
-            except (OSError, ValueError):
-                continue
-        if num is None:
-            raise RuntimeError("S8 vendor interface not found")
-        self.t = nidrv.UsbfsTransport(dev, num, ep_in=0x84, ep_out=0x04)
-        self.stand = Stand(log)
+        self.t = open_display(dev)
+        self.stand = shared_stand(log)
         self.alt = [None, None]
         self.haenger = 0
+        self.fehler = None  # the last drawing fault that was logged
 
     def schleife(self, stop, stand=None, fps=10.0, kopf_alle_s=0.25):
-        kopf = [None, None]
-        cues = [{}, {}]
+        """`stand` is the dict shared with the bridge: the loop puts lage, hot cues and session stand into it and reads what the
+        keys chose."""
+        stand = {} if stand is None else stand
+        fest, zeichen = [None, None], [None, None]   # the static part of each frame and the key state it was drawn for
+        frisch = False   # without a fresh /lage the screens stay empty: never old data
         naechster_kopf = 0.0
+        zeiten = DrawTimes(time.monotonic())
+        leer = np.zeros((H, W, 3), dtype=np.uint8)
+        leer[:] = HG
         while not stop.is_set():
             t0 = time.monotonic()
-            if t0 >= naechster_kopf:
-                naechster_kopf = t0 + kopf_alle_s
-                try:
+            bilder = [leer, leer]
+            try:
+                if t0 >= naechster_kopf:
+                    naechster_kopf = t0 + kopf_alle_s
+                    frisch = False
+                    asked = time.monotonic()
                     lage = holen("/lage")
-                    pegel = holen("/pegel?sek=1").get("kanaele", {})
-                    if stand is not None:
-                        stand.update(lage=lage, pegel=pegel, zeit=time.monotonic(), cues={1: cues[0], 2: cues[1]})
-                    ansicht = (stand or {}).get("ansicht") or {}
-                    groesse = (stand or {}).get("loop_groesse") or {}
-                    for i, nr, unten in ((0, 1, SEITEN_STROEME[1]), (1, 2, SEITEN_STROEME[2])):
-                        if ansicht.get(nr) == "loops":  # drawn every frame below (the progress bars move)
-                            kopf[i] = kopf[i] if kopf[i] is not None else leer_bild()
-                            cues[i] = {}
-                        elif ansicht.get(nr) == "seq":
-                            kopf[i] = seq_bild(self.stand, nr, float(lage.get("uhr", {}).get("bpm") or 0))
-                            cues[i] = self.stand.hotcues(nr)
-                        elif ansicht.get(nr) == "studio":
-                            kopf[i] = studio_bild(lage, pegel, nr, unten)
-                            cues[i] = self.stand.hotcues(nr)
-                        else:
-                            kopf[i], cues[i] = kopf_bild(lage, pegel, self.stand, nr, unten, groesse.get(nr, 4))
-                except Exception:
-                    leer = np.zeros((H, W, 3), dtype=np.uint8)
-                    leer[:] = HG
-                    kopf = [leer, leer]
+                    cues = {d: self.stand.hotcues(d) for d in s8_deckkeys.DECKS}
+                    stand.update(lage=lage, lage_ab=asked, zeit=time.monotonic(),cues=cues, session=self.stand.session_now(), studio=self.stand)
+                    keys = stand.get("keys")
+                    if keys:  # the stem marks follow what the core holds and what is loaded
+                        keys.follow(self.stand.stem_values(), {x.get("deck"): x.get("material_id") for x in lage.get("decks", [])})
+                    library = stand.get("library")
+                    if library:  # refused loads, preparations that finished
+                        library.poll(self.stand.receipts)
+                    fest = [None, None]
+                    frisch = True
+                if frisch:
+                    for disp in (0, 1):
+                        start = time.monotonic()
+                        zeichen_jetzt = s8_frame.signature(disp + 1, stand)
+                        if fest[disp] is None or zeichen_jetzt != zeichen[disp]:
+                            fest[disp], zeichen[disp] = s8_frame.draw(disp + 1, stand, self.stand), zeichen_jetzt
+                        bilder[disp] = s8_frame.animate(fest[disp], disp + 1, stand, self.stand)
+                        zeile = zeiten.add((time.monotonic() - start) * 1000.0, time.monotonic())
+                        if zeile:
+                            self.log(zeile)
+                    self.fehler = None
+            except Exception as e:
+                frisch = False
+                if repr(e) != self.fehler:  # an empty screen has a reason: name it once
+                    self.fehler = repr(e)
+                    self.log("S8 screens: nothing to draw:", self.fehler)
+                bilder = [leer, leer]
             for disp in (0, 1):
-                bild = kopf[disp].copy()
-                f, q = self.stand.kopf(disp + 1)
-                w = self.stand.welle(f) if f else None
-                if w is not None and stand is not None:  # track length for the touch strip's needle search
-                    stand.setdefault("laenge", {})[disp + 1] = w.beats_gesamt
-                if w is not None and ((stand or {}).get("ansicht") or {}).get(disp + 1, "deck") == "deck":
-                    bild[WELLE_Y:WELLE_Y + WELLE_H] = w.band(q, cues[disp], AKZENT[disp + 1])
-                    bild[UEBER_Y:UEBER_Y + UEBER_H] = uebersicht(w, q, cues[disp], self.loop_von(stand, disp + 1),
-                                                                     AKZENT[disp + 1])
-                if ((stand or {}).get("ansicht") or {}).get(disp + 1) == "loops":
-                    seite = (stand or {}).get("loopdeck")
-                    sicht = ((stand or {}).get("loops_sicht") or {}).get(disp + 1)
-                    bild = loops_bild(seite.deck(disp + 1) if seite else None, disp + 1, seite.beat_jetzt() if seite else None,
-                                      sicht.paar if sicht else 0, sicht.fokus if sicht and sicht.slice else None,
-                                      s8_loopdeck.nicht_abgeholt((stand or {}).get("abholung") or {}, disp + 1),
-                                      sicht.schicht if sicht else "filter")
-                h = hashlib.blake2b(bild.tobytes(), digest_size=8).digest()
+                h = hashlib.blake2b(bilder[disp].tobytes(), digest_size=8).digest()
                 if h == self.alt[disp]:
                     continue
-                rahmen, _ = rle_rahmen(disp, bild)
+                rahmen, _ = rle_rahmen(disp, bilder[disp])
                 try:
                     self.t.bulk_out(rahmen, endpoint=0x04, timeout_ms=1000)
                     self.alt[disp] = h
                     self.haenger = 0
                 except OSError as e:  # the display did not take the frame: keep the handle and pause (closing it shows
+                    if e.errno in (errno.ENODEV, errno.ESHUTDOWN):
+                        raise  # unplugged or switched off: the handle is dead, the caller claims the device again
                     self.haenger += 1  # the S8's factory screen, which flickered); no CLEAR_FEATURE, the sandbox saw
                     if self.haenger in (1, 10) or self.haenger % 100 == 0:  # such requests silence a device
                         self.log("S8 screens: frame not taken (%s), %d in a row" % (e, self.haenger))
@@ -580,11 +720,6 @@ class Anzeige:
                     if self.haenger >= 300:
                         raise
             stop.wait(max(0.0, 1.0 / fps - (time.monotonic() - t0)))
-
-    @staticmethod
-    def loop_von(stand, nr):
-        decks = ((stand or {}).get("lage") or {}).get("decks", [])
-        return next((x.get("loop") for x in decks if x.get("deck") == nr), None)
 
     def close(self):
         self.t.close()

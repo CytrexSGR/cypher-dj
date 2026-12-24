@@ -32,10 +32,11 @@ constexpr int ARR_STREIFEN = ARR_PM + 1 + ARR_RETURNS;
 constexpr int ARR_FELDER = 24;   // loop deck channel strip KZ1: 11 -> 13 (the track EQ fields 10..12); container core K6: 13 -> 17 (the sends to returns 5..8, fields 13..16); K7: 17 -> 21 (track trim, fields 17..20: ARR_F_TRIM and the three kill fields; the track pfl rides on ARR_F_CUE); loop lane strip K1: 21 -> 24 (fields 21..23: spur/<n>/fx/1..3)
 constexpr int ARR_F_SEND0 = 4;
 constexpr int ARR_F_SEND4 = 13;   // K6: the sends to returns 5..8 sit behind the track EQ fields so that no existing field moves
-constexpr int arr_f_send(int r) { return r < 4 ? ARR_F_SEND0 + r : ARR_F_SEND4 + (r - 4); }   // field of the send to return r (0-based)
+constexpr int ARR_F_SEND_BLOCK = 4;   // the sends to returns 1..4 sit at fields 4..7, those to returns 5..8 at 13..16: a fixed field layout, guarded by the two asserts on arr_f_send below
+constexpr int arr_f_send(int r) { return r < ARR_F_SEND_BLOCK ? ARR_F_SEND0 + r : ARR_F_SEND4 + (r - ARR_F_SEND_BLOCK); }   // field of the send to return r (0-based)
 // Live modules task 6: field 8 of a GROUP strip is its headphone cue switch (grp/<n>/cue). Groups use 0..3 and the sends 4..7, so 8 is free there (the return fields 8..10 belong to the return strips).
 constexpr int ARR_F_CUE = 8;
-static_assert(ARR_F_CUE >= ARR_F_SEND0 + 4 && ARR_F_CUE < ARR_FELDER, "the group cue field must not collide with the sends");
+static_assert(ARR_F_CUE >= ARR_F_SEND0 + ARR_F_SEND_BLOCK && ARR_F_CUE < ARR_FELDER, "the group cue field must not collide with the sends");
 constexpr int ARR_F_FILTER = 9;   // loop deck K7a: spur/<n>/filter of a track (-1..+1); groups, returns and the PM never use it
 static_assert(ARR_F_FILTER > ARR_F_CUE && ARR_F_FILTER < ARR_FELDER, "the track filter field must not collide with the sends or the group cue field");
 // Loop deck channel strip KZ1: spur/<n>/eq/{tief,mitte,hoch} of a track (dB, -200 = kill), fields 10, 11, 12. Return strips use 8..10 for their hall values and tracks never read those, so the index 10 overlaps by design.

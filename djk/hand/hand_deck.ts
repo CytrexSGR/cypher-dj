@@ -1,6 +1,6 @@
 // The deck tools `loop` and `pad` (moved out of hand_live.ts, which is at its size ceiling). `loop` also rolls and slips (rollslip task 5):
 // roll true makes the length a roll (POST /deck/roll, hold-key lengths of the page), slip alone switches the deck's slip (POST /deck/slip).
-import { type Json, http, deck, raster, type Werkzeug, fehlerAntwort } from './hand_core.ts';
+import { type Json, http, deck, raster, type Werkzeug, fehlerAntwort, PLAYER_NUMBERS, PAD_NUMBERS, placeOfPad, orList } from './hand_core.ts';
 import { padAbschnitte } from './hand_pad.ts';
 
 type Antwort = { code: number; j: Json };
@@ -39,7 +39,7 @@ const ganz = (x: unknown, min: number): x is number => typeof x === 'number' && 
  *  schuss {pad 1|2, schuss_nr, material_id?, fassung?, pegel_db?, raster?} fires it on a pad. Refuses before sending (argument_ungueltig). */
 export async function schussLauf(p: Json, senden: Http = http): Promise<Antwort> {
   if (p.aktion === 'schuss_schneiden') {
-    if (![1, 2, 3, 4].includes(p.deck as number)) return ungueltig('deck is 1 to 4: the deck whose version is cut');
+    if (!PLAYER_NUMBERS.includes(p.deck as number)) return ungueltig('deck is 1 to 4: the deck whose version is cut');
     const laenge = p.beats ?? 1;
     if (typeof laenge !== 'number' || !Number.isFinite(laenge) || laenge <= 0) return ungueltig('beats is a number above 0 (default 1)');
     let von = p.von_beat;
@@ -54,7 +54,7 @@ export async function schussLauf(p: Json, senden: Http = http): Promise<Antwort>
     if (r.code === 200 && typeof j.material_id === 'string' && ganz(j.fassung, 1)) letzterSchnitt = { material_id: j.material_id, fassung: j.fassung };
     return r;
   }
-  if (p.pad !== 1 && p.pad !== 2) return ungueltig('pad is 1 or 2');
+  if (!PAD_NUMBERS.includes(p.pad as number)) return ungueltig('pad is ' + orList(PAD_NUMBERS, ' or '));
   if (!ganz(p.schuss_nr, 1)) return ungueltig('schuss_nr is a whole number from 1: the number the cut answered with');
   const mid = p.material_id ?? letzterSchnitt?.material_id;
   if (typeof mid !== 'string' || !MATERIAL_ID.test(mid)) {
@@ -113,9 +113,9 @@ export const WERKZEUGE_DECK: Werkzeug[] = [
   { name: 'pad', description: 'Hotcue pads 1-8: setzen (shot or loop cue at the playhead, or while a loop runs: that loop), spielen (jump in; refused on an open deck), loeschen; vorschlaege (no nr: the suggested cues of the sections of the deck as {takt, name, quell_beat, da}, da = already set), uebernehmen (no nr: puts the suggested cues into the free pads, set pads stay). Sections are a reading of loudness and bass share by bar against the track\'s own full level, not a listening model (names: intro, break, drop, outro, and voll for the full stretches between); a correction by hand in the content store wins. '
     + 'PAD SHOTS (deck and nr are for the hotcue actions above, the fields below for these two): schuss_schneiden cuts a piece of the version on a deck '
     + 'into a shot (von_beat default the playhead, beats default 1; answers material_id, fassung, schuss_nr), '
-    + 'schuss fires it on pad 1 or 2 at the next raster beat (default one bar; schuss_nr from the cut, pegel_db -60 to 6, default 0; '
+    + 'schuss fires it on pad ' + orList(PAD_NUMBERS, ' or ') + ' at the next raster beat (default one bar; schuss_nr from the cut, pegel_db -60 to 6, default 0; '
     + 'material_id and fassung default to the last cut). A shot sounds at the version\'s own tempo: it is refused (tempo_passt_nicht) '
-    + 'when the master tempo is another one, and the place of the pad (3 for pad 1, 4 for pad 2) must hold a player (platz_kein_player otherwise). '
+    + 'when the master tempo is another one, and the place of the pad (' + PAD_NUMBERS.map((k) => placeOfPad(k) + ' for pad ' + k).join(', ') + ') must hold a player (platz_kein_player otherwise). '
     + 'The answer carries the receipt of the core; '
     + 'an open pad needs no hearing licence for Cypher.',
     inputSchema: { type: 'object', required: ['aktion'], properties: { deck, nr: { type: 'integer', minimum: 1, maximum: 8 },
@@ -123,7 +123,7 @@ export const WERKZEUGE_DECK: Werkzeug[] = [
       art: { type: 'string', enum: ['shot', 'loop'] },
       beats: { type: 'number', description: 'setzen with art loop: 1, 2, 4, 8, 16, 32 or 64 (anything else is refused); schuss_schneiden: the shot length in beats, above 0 (default 1)' },
       von_beat: { type: 'number', description: 'schuss_schneiden: source beat of the first frame (default the playhead of the deck)' },
-      pad: { type: 'integer', enum: [1, 2], description: 'schuss: the pad that fires' },
+      pad: { type: 'integer', enum: [...PAD_NUMBERS], description: 'schuss: the pad that fires' },
       schuss_nr: { type: 'integer', minimum: 1, description: 'schuss: number from the cut' },
       material_id: { type: 'string', description: 'schuss: default the material of the last cut' },
       fassung: { type: 'integer', minimum: 1, description: 'schuss: default the version of the last cut, else 1' },

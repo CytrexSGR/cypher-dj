@@ -1,37 +1,58 @@
-// Loop deck commands (index 1.1, plan loop-deck M2): create a deck (placed by `plaetze`), set its grid, clear it, and
-// set, change and move cells. A deck is a live-container group `LOOP <platz>` (marker `loopdeck`) with 4 audio tracks `L<platz>.1..4`, each with 8 cells.
+// Loop player commands (index 1.1, plan loop-deck M2): set its grid, clear it, and set, change and move cells. The player is the one live-container
+// group `LOOPS` (marker `loopdeck`) with its audio tracks `L1..L8`, each with 8 cells; a live project is born with it (legeSpielerProjekt).
 // The model rules (ids, ranges, who may carry cells) are checked by the model at the end of every command list; the handlers here check what a
 // refusal needs a reason for. Playback is not touched here (the translator reads the cells).
 import {
-  LOOP_RASTER_BEATS, LOOP_ZELLEN, ersterFreierPlatz,
-  LOOP_SEND_MAX, FADER_MIN, sessionSzenen, MAX_INSERTS_PRO_STRANG, LOOP_SPUREN, LOOP_FARBEN, istObjekt, loopDeckGruppe,
-  loopDeckSpuren, neueId, istHalten, zellFehler, TEMPO_MIN, TEMPO_MAX,
+  LOOP_PLAYER_TRACKS, LOOP_RASTER_BEATS, LOOP_ZELLEN,
+  LOOP_SEND_MAX, FADER_MIN, sessionSzenen, MAX_INSERTS_PRO_STRANG, LOOP_FARBEN, istObjekt,
+  loopDeckSpuren, loopRueckgang, neueId, istHalten, zellFehler, TEMPO_MIN, TEMPO_MAX,
   type Gruppe, type LoopRaster, type Projekt, type SessionEinstellung, type Spur, type Zelle, type ZellSlot,
 } from './model.ts';
 import { ab, erlaube, flagge, gruppeVon, idArg, PRO_BEFEHL, spurVon, text, zahl, type Args, type Handler, type Kontext } from './commands_helpers.ts';
+import { pultPlaceKinds, pultPlaces } from '../../contract/pult.ts';
 
-// The undo labels of the commands (the routes that send them use these texts)
-// The deck group `LOOP <platz>` with its four tracks, marker and cells; no place is written here (the caller places it). `platz` is the identity 1|2.
-export function legeLoopdeckAn(p: Projekt, platz: 1 | 2, raster: LoopRaster, ctx: Kontext): Gruppe {
+/** The loop player group (named by `loopplayer`), null outside the live container or when the group is gone. */
+export const spielerGruppe = (p: Projekt): Gruppe | null =>
+  (p.loopplayer === undefined ? null : (p.gruppen ?? []).find((g) => g.id === p.loopplayer) ?? null);
+
+/**
+ * The loop player group `LOOPS` with its tracks `L1..Ln` (n = the player's tracks), marker `loopdeck` and the cells (L1, L3). No place is written
+ * here; `legeSpielerProjekt` puts a new live project around it.
+ */
+export function legeLoopplayerAn(p: Projekt, raster: LoopRaster, ctx: Kontext): Gruppe {
   const ids: string[] = [];
-  for (let i = 1; i <= LOOP_SPUREN; i++) {
-    PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'audio', name: `L${platz}.${i}` }, ctx);
+  for (let i = 1; i <= LOOP_PLAYER_TRACKS; i++) {
+    PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'audio', name: `L${i}` }, ctx);
     ids.push(p.spuren[p.spuren.length - 1].id);
   }
-  PRO_BEFEHL.gruppenspur_neu(p, { befehl: 'gruppenspur_neu', name: `LOOP ${platz}`, mitglieder: ids }, ctx);
+  PRO_BEFEHL.gruppenspur_neu(p, { befehl: 'gruppenspur_neu', name: 'LOOPS', mitglieder: ids }, ctx);
   const g = p.gruppen![p.gruppen!.length - 1];
-  g.loopdeck = { platz, raster };
+  g.loopdeck = { raster };
   // `filter: 0` and the eq zeros are written so the first knob drag is a replace (only replaces coalesce in the history)
   for (const id of ids) { const s = spurVon(p, id); s.zellen = keineZellen(); s.filter = 0; s.eq = { tief: 0, mitte: 0, hoch: 0 }; }
   return g;
 }
 
+/**
+ * The live container around the loop player (L1): the player group, the places padded to the console's, the loops place holding the player,
+ * `loopplayer` set.
+ */
+export function legeSpielerProjekt(p: Projekt, ctx: Kontext): Gruppe {
+  const lp = pultPlaceKinds.indexOf('loops') + 1;
+  const g = legeLoopplayerAn(p, p.session?.raster ?? 'takt', ctx);
+  const alt = p.plaetze ?? [];
+  p.plaetze = Array.from({ length: pultPlaces }, (_, i) => (i === lp - 1 ? { typ: 'loops', gruppe: g.id } : alt[i] ?? { typ: 'leer' }));
+  p.loopplayer = g.id;
+  return g;
+}
+
+// The undo labels of the commands (the routes that send them use these texts)
 export const LOOPDECK_LABEL = {
-  loopdeck_neu: 'New loop deck', loopdeck_leeren: 'Clear loop deck', zelle_setzen: 'Set cell', zelle_aendern: 'Change cell', zelle_bewegen: 'Move cell',
-  loopdeck_aendern: 'Loop deck grid', loopdeck_send: 'Loop deck send', loopdeck_effekt: 'Loop deck effect',
+  loopdeck_leeren: 'Clear loop player', zelle_setzen: 'Set cell', zelle_aendern: 'Change cell', zelle_bewegen: 'Move cell',
+  loopdeck_aendern: 'Loop player grid', loopdeck_send: 'Loop player send', loopdeck_effekt: 'Loop player effect',
 } as const;
 
-// The HALL and DELAY return of a deck (index 1.3): a short room and a dotted 1/8 delay with feedback 0.35 (graph knob 1 0..0.9, knob 2 level 0..2)
+// The HALL and DELAY return of the loop player (index 1.3): a short room and a dotted 1/8 delay with feedback 0.35 (graph knob 1 0..0.9, knob 2 level 0..2)
 export const LOOP_HALL = { decay: 0.25, groesse: 0.15, pre: 0, highcut: 0.7 } as const;   // merged over HALL_VORGABE by return_neu
 export const LOOP_DELAY = { graph: 'fx-delay-sync', werte: { k1: 0.3889, k2: 0.5 } } as const;
 // A shortened cell loses what lies beyond its new length in the same command: envelope points at or after it (an envelope without a point goes with them)
@@ -68,20 +89,21 @@ export function sessionAnlegen(p: Projekt): SessionEinstellung {
   p.session ??= { raster: 'takt', szenen: structuredClone(sessionSzenen(p)) };
   return p.session;
 }
-// One grid for the project (session view M1): the global grid and the `raster` of every loop deck are written together. The session block is
-// written only when it already exists or the grid differs from the default (or `schreibe`: the session command itself), so a deck write that
+// One grid for the project (session view M1): the global grid and the `raster` of the loop player are written together. The session block is
+// written only when it already exists or the grid differs from the default (or `schreibe`: the session command itself), so a player write that
 // changes nothing adds nothing.
 export function setzeRaster(p: Projekt, raster: LoopRaster, schreibe = false): void {
   if (schreibe || p.session || raster !== 'takt') sessionAnlegen(p).raster = raster;
-  for (const platz of [1, 2] as const) { const g = loopDeckGruppe(p, platz); if (g?.loopdeck) g.loopdeck.raster = raster; }
+  const g = spielerGruppe(p);
+  if (g?.loopdeck) g.loopdeck.raster = raster;
 }
 function deckGruppe(p: Projekt, id: string): Gruppe {
   const g = gruppeVon(p, id);
-  return g.loopdeck ? g : ab('kein_loopdeck', `${id} holds no loop deck`);
+  return g.loopdeck ? g : ab('kein_loopdeck', `${id} is not the loop player`);
 }
 function deckSpur(p: Projekt, id: string): Spur & { zellen: ZellSlot[] } {
   const s = spurVon(p, id);
-  return s.zellen !== undefined ? (s as Spur & { zellen: ZellSlot[] }) : ab('kein_loopdeck', `${id} is not a track of a loop deck`);
+  return s.zellen !== undefined ? (s as Spur & { zellen: ZellSlot[] }) : ab('kein_loopdeck', `${id} is not a track of the loop player`);
 }
 const indexArg = (x: unknown, k: string): number => {
   if (typeof x !== 'number' || !Number.isInteger(x) || x < 1 || x > LOOP_ZELLEN) ab('argument_ungueltig', `${k}: integer 1..${LOOP_ZELLEN} expected`);
@@ -93,32 +115,11 @@ function stelleArg(x: unknown, k: string): { spur_id: string; index: number } {
   return { spur_id: idArg(x as Args, 'spur_id'), index: indexArg(x.index, `${k}.index`) };
 }
 
-// the place of the deck a track belongs to
-const deckPlatz = (p: Projekt, s: Spur): 1 | 2 => (p.gruppen ?? []).find((g) => g.id === s.ausgang?.id)?.loopdeck?.platz
-  ?? ab('kein_loopdeck', `${s.id} is not a track of a loop deck`);
-
 export const LOOPDECK = {
-  // `platz` is the deck identity (1 or 2), not a place. The deck takes the first `leer` or `track` place scanning 3, 4, 1, 2; with none free it is
-  // created parked (silent, nothing is displaced). platz_setzen loops places or moves it later.
-  loopdeck_neu(p, a, ctx) {
-    erlaube(a, 'platz', 'raster');
-    if (!p.live) ab('kein_liveprojekt', 'a loop deck sits in the live container');
-    const platz = a.platz;
-    if (platz !== 1 && platz !== 2) ab('argument_ungueltig', 'platz: 1 or 2 expected');
-    const gegeben = rasterArg(a, true);
-    if (loopDeckGruppe(p, platz)) ab('platz_belegt', `place ${platz} already holds a loop deck`);
-    // one grid: a new deck takes the session grid, else the other deck's; an explicit raster is the grid of the whole project
-    const andere = loopDeckGruppe(p, platz === 1 ? 2 : 1)?.loopdeck?.raster;
-    const g = legeLoopdeckAn(p, platz, gegeben ?? p.session?.raster ?? andere ?? 'takt', ctx);
-    if (gegeben) setzeRaster(p, gegeben);
-    const ort = ersterFreierPlatz(p);
-    if (ort !== null) p.plaetze![ort - 1] = { typ: 'loops', gruppe: g.id };
-  },
-
   loopdeck_aendern(p, a) {
     erlaube(a, 'gruppe_id', 'raster');
-    const g = deckGruppe(p, idArg(a, 'gruppe_id'));
-    setzeRaster(p, rasterArg(a, false)!);   // the one grid: both decks and the session grid
+    deckGruppe(p, idArg(a, 'gruppe_id'));
+    setzeRaster(p, rasterArg(a, false)!);   // the one grid: the player and the session grid
   },
 
   loopdeck_leeren(p, a) {
@@ -195,28 +196,27 @@ export const LOOPDECK = {
     sn.zellen[in_] = z!;
   },
 
-  // Sets the send of a deck track into the HALL or DELAY return of its deck; the return is created on first use (db above -200), all in this one command.
+  // Sets the send of a player track into its HALL or DELAY return; the return is created on first use (db above -200), all in this one command.
   loopdeck_send(p, a, ctx) {
     erlaube(a, 'spur_id', 'ziel', 'db');
     const s = deckSpur(p, idArg(a, 'spur_id'));
     const ziel = a.ziel;
     if (ziel !== 'hall' && ziel !== 'delay') return ab('argument_ungueltig', "ziel: 'hall' or 'delay' expected");
     const db = zahl(a, 'db', FADER_MIN, LOOP_SEND_MAX)!;
-    const platz = deckPlatz(p, s);
-    const deck = loopDeckGruppe(p, platz)!;
-    let r = (p.returns ?? []).find((x) => x.loopdeck?.platz === platz && x.loopdeck.art === ziel);
+    const spieler = spielerGruppe(p) ?? ab('kein_loopdeck', `${s.id} is not a track of the loop player`);
+    let r = loopRueckgang(p, spieler, s, ziel);   // by id: the return this track sends into, else the first of the kind
     if (!r) {
       if (db <= FADER_MIN) return;                                   // no send and no return: nothing to do
       const vorher = new Set((p.returns ?? []).map((x) => x.id));
       PRO_BEFEHL.return_neu(p, ziel === 'hall'
-        ? { befehl: 'return_neu', name: `L${platz} HALL`, gruppe_id: deck.id, hall: { ...LOOP_HALL } }
-        : { befehl: 'return_neu', name: `L${platz} DLY`, gruppe_id: deck.id, effekt: { graph: LOOP_DELAY.graph, werte: { ...LOOP_DELAY.werte } } }, ctx);
+        ? { befehl: 'return_neu', name: 'L HALL', gruppe_id: spieler.id, hall: { ...LOOP_HALL } }
+        : { befehl: 'return_neu', name: 'L DLY', gruppe_id: spieler.id, effekt: { graph: LOOP_DELAY.graph, werte: { ...LOOP_DELAY.werte } } }, ctx);
       r = p.returns!.find((x) => !vorher.has(x.id))!;
-      r.loopdeck = { platz, art: ziel };
+      r.loopdeck = { art: ziel };
     }
     PRO_BEFEHL.send_setzen(p, { befehl: 'send_setzen', strang_id: s.id, return_id: r.id, db }, ctx);
   },
-  // The effect slot of a deck track = its first bk stage (index 1.4). `graph` sets (appended at the chain end) or replaces it in place, '' removes it;
+  // The effect slot of a player track = its first bk stage (index 1.4). `graph` sets (appended at the chain end) or replaces it in place, '' removes it;
   // `an` switches it. One command, so one undo step; the pool and chain limits are those of insert_setzen (ins_voll, kette_voll).
   loopdeck_effekt(p, a, ctx) {
     erlaube(a, 'spur_id', 'graph', 'an');

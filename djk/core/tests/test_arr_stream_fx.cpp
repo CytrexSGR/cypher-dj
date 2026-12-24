@@ -25,7 +25,7 @@ using namespace arrtest;
 using cdj::ArrArt;
 
 static constexpr int64_t V = 537;
-static constexpr int KAN = 4;
+static constexpr int KAN = cdj::PULT_PLACES;   // one DJ output per place of pult.json
 static constexpr int STROM = 5;
 static constexpr int64_t BL = 256;
 static constexpr int64_t K = 184 * 256;       // after the count-in and the blends, on a block start

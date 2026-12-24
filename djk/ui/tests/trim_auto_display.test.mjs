@@ -1,4 +1,4 @@
-// Pegel-fixe: the automatic gain of the player branch is shown read-only as "AUTO +x.x dB" next to the GAIN knob, and it counts for "open".
+// Pegel-fixe: the automatic gain of the player branch is shown read-only as "AUTO +x.x" above the GAIN knob, in place of its name, and it counts for "open".
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,8 +14,8 @@ const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(PUBLIC, 'style.css'), 'utf8');
 
 test('the label text: AUTO with sign and one decimal', () => {
-  assert.equal(formatiere('deck/1/trim_auto', 18.5), 'AUTO +18.5 dB');
-  assert.equal(formatiere('pad/2/trim_auto', -6.6), 'AUTO −6.6 dB');
+  assert.equal(formatiere('deck/1/trim_auto', 18.5), 'AUTO +18.5');
+  assert.equal(formatiere('pad/2/trim_auto', -6.6), 'AUTO −6.6');
   assert.equal(formatiere('deck/2/trim_auto', 0), '');   // unloaded deck or no auto part: no label
   assert.equal(formatiere('deck/1/trim_auto', undefined), '');
 });
@@ -29,6 +29,7 @@ test('the strip template carries a read-only output for trim_auto beside the GAI
   const gain = /<label>GAIN<\/label>[^\n]*/.exec(zug)[0];
   assert.match(gain, /<output class="auto-trim vorgabe" data-wert-teil="trim_auto"/);
   assert.ok(!/data-teil="trim_auto"/.test(zug), 'no control may write trim_auto');
+  assert.match(css, /\.zug \.beschrift:has\(output\.auto-trim:not\(\.vorgabe, :empty\)\) label \{ display: none; \}/, 'one line above the knob, never two');
   assert.match(css, /\.zug \.beschrift output\.auto-trim\.vorgabe, \.zug \.beschrift output\.auto-trim:empty\s*\{\s*display: none/);
 });
 

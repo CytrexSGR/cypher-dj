@@ -1,5 +1,9 @@
 // djk-hand über stdio mit dem SDK-Client, gegen eine Seiten-Attrappe (HTTP): Werkzeugliste, Quellkopf, Fehlerabbildung.
 import { projAendernVoll, voll } from './support/proj_change_full.mjs';
+import { pultContainerPfad, pultFixedPlaces, pultContainerPlayer, pultPlaceIds, pultPlaceNumbers } from '../../contract/pult.ts';
+
+// the places a module or a deck can take: every place but the fixed one of the loop player
+const FREI = pultPlaceNumbers.filter((n) => !pultFixedPlaces.includes(n));
 import fs from 'node:fs';
 import { ALLE_STROEME, REC_EINGANG } from '../../contract/streams.ts';
 import { PFAD } from '../../ui/hand_operation.ts';
@@ -112,13 +116,13 @@ test('djk-hand rec: geht bei jedem Tempo an /loop (Plan Tempo-Folge: kein 128-Vo
   assert.equal(gesehen.filter((x) => x.methode === 'POST' && x.pfad === '/loop').length, 2);
 });
 
-test('djk-hand rec: quelle is an enum of seven taps (no summe) and goes to /loop as quelle', async (t) => {
+test('djk-hand rec: quelle is an enum of the stream taps, one per place and the master (no summe) and goes to /loop as quelle', async (t) => {
   const { c, gesehen } = await aufbau(t, (m, u) => {
     if (u === '/lage') return [200, { uhr: { beat: 8, bpm: 128 } }];
     if (u === '/loop') return [200, { ok: true, felder: { id: 5 }, quittung: { status: 2, grund: '' } }];
   });
   const schema = (await c.listTools()).tools.find((x) => x.name === 'rec').inputSchema;
-  assert.deepEqual(schema.properties.quelle.enum, ['strom1', 'strom_summe', 'container/1', 'container/2', 'container/3', 'container/4', 'master']);
+  assert.deepEqual(schema.properties.quelle.enum, ['strom1', 'strom_summe', ...pultContainerPfad.map((_, i) => `container/${i + 1}`), 'master']);
   assert.equal('summe' in schema.properties, false);
   const r = await c.callTool({ name: 'rec', arguments: { beats: 4, name: 'a', quelle: 'container/2' } });
   assert.ok(!r.isError, r.content[0].text);
@@ -420,7 +424,7 @@ test('djk-hand Keylock 3: tempo nennt den globalen Knopf keylock, regler den Pfa
 test('djk-hand S5r: regler names <kanal>/bk/1..64 and sends the path through to /regler', async (t) => {
   const { c, gesehen } = await aufbau(t, (m, u) => (u === '/regler' ? [200, { ok: true, felder: { id: 1 }, quittung: { status: 5, grund: '' } }] : undefined));
   const regler = voll((await c.listTools()).tools.find((x) => x.name === 'regler'));
-  assert.match(regler, /<kanal>\/bk\/1\.\.64 \(deck\/1\|2, pad\/1\|2, erz\/1\|2\|3\|5\|6\|7; 0\.\.1, start value: the graph's own default, 0\.5 where it has none/);
+  assert.match(regler, /<kanal>\/bk\/1\.\.64 \(deck\/1\|2, pad\/1\|2, place\/5\|6\|7\|8, loops\/1, erz\/1\|2\|3\|5\|6\|7; 0\.\.1, start value: the graph's own default, 0\.5 where it has none/);
   await c.callTool({ name: 'regler', arguments: { pfad: 'deck/1/bk/3', nach: 0.8 } });
   assert.deepEqual(gesehen.filter((g) => g.pfad === '/regler').map((g) => [g.koerper.pfad, g.koerper.nach]), [['deck/1/bk/3', 0.8]]);
   await c.callTool({ name: 'regler', arguments: { pfad: 'erz/5/bk/32', nach: 0.1 } });
@@ -1134,7 +1138,7 @@ test('djk-hand proj_zusammenfuehren (slice 7): body, source, answer, refusal, re
   const w = (await c.listTools()).tools.find((x) => x.name === 'proj_zusammenfuehren');
   assert.deepEqual([...w.inputSchema.required].sort(), ['bis_beat', 'spur_ids', 'von_beat']);
   const names = ['merge_leer', 'merge_gruppen', 'merge_teil_solo', 'merge_freeze_noetig', 'merge_andreas_spur', 'merge_keine_spur_frei'];
-  for (const g of [...names, 'ONE project change', 'One undo', '+3.01 dB', 'hand_frist']) {
+  for (const g of [...names, 'ONE project change', 'One undo', 'one clip at 0 dB', 'hand_frist']) {
     assert.ok(voll(w).includes(g), `proj_zusammenfuehren names ${g}`);
   }
 });
@@ -1381,9 +1385,9 @@ test('S18 djk-hand: proj_aendern and proj_aufnahme name every recordable input o
   const { c } = await aufbau(t, () => null);
   const tools = (await c.listTools()).tools;
   const sp = Object.keys(REC_EINGANG).join('|');
-  assert.equal(sp, 'erz/1|erz/2|erz/3|erz/5|erz/6|erz/7|pad/1|pad/2|deck/1|deck/2');
+  assert.equal(sp, ['erz/1|erz/2|erz/3|erz/5|erz/6|erz/7|pad/1|pad/2|deck/1|deck/2', ...pultContainerPfad.filter((p) => !/^(deck|pad)\//.test(p))].join('|'));
   for (const n of ['proj_aendern', 'proj_aufnahme']) {
-    assert.ok((n === 'proj_aendern' ? projAendernVoll : (x) => x)(voll(tools.find((x) => x.name === n))).includes(`name: ${sp}}`), `${n} lists the ten inputs`);
+    assert.ok((n === 'proj_aendern' ? projAendernVoll : (x) => x)(voll(tools.find((x) => x.name === n))).includes(`name: ${sp}}`), `${n} lists every input`);
   }
   assert.doesNotMatch(voll(tools.find((x) => x.name === 'proj_aufnahme')), /name: erz\/1\|erz\/2\|erz\/3\}/, 'the old three-input text is gone');
 });
@@ -1488,14 +1492,14 @@ test('djk-hand AK15: no tool arms or overrides, proj_auto_zustand drops smuggled
   assert.ok(d('proj_auto').includes('recorded'), 'proj_auto says a recorded take is an ordinary lane');
 });
 
-// 1.15 A2 (mix tools): the hand regex PFAD and the contract pattern regler_pfad take exactly the 345 tool paths of section 3 (an exact set,
+// 1.15 A2 (mix tools): the hand regex PFAD and the contract pattern regler_pfad take exactly the tool paths of the console of section 3 (an exact set,
 // not a prefix) and reject the wrong-kind / not-exposed paths. The set is written out here, independent of every other list.
 const WZ_GATE = ['an', 'schwelle', 'hysterese', 'ratio', 'bereich', 'attack', 'hold', 'release', 'sc'].map((f) => `gate/${f}`);
 const WZ_UTIL = ['balance', 'breite', 'bassmono', 'phase_l', 'phase_r', 'tausch', 'dc'].map((f) => `util/${f}`);
 const WZ_MB = ['mb/an', 'mb/grenze_tief', 'mb/grenze_hoch', ...['tief', 'mitte', 'hoch'].flatMap((b) =>
   ['schwelle', 'ratio', 'attack', 'release', 'knie', 'makeup', 'umgehen'].map((f) => `mb/${b}/${f}`))];
 const WZ_LIM = ['lim/an', 'lim/decke', 'lim/abklingen'];
-const WZ_Q13 = ['deck/1', 'deck/2', 'pad/1', 'pad/2'];   // the four containers; gate and util are not offered on the erz alias
+const WZ_Q13 = [...pultContainerPfad];   // every place strip; gate and util are not offered on the erz alias
 const WZ_B4 = [1, 2, 3, 4].map((n) => `bus/${n}`);
 const WZ_345 = [...WZ_Q13.flatMap((k) => WZ_GATE.map((f) => `${k}/${f}`)), ...[...WZ_Q13, ...WZ_B4].flatMap((k) => WZ_UTIL.map((f) => `${k}/${f}`)),
   ...WZ_B4.flatMap((k) => [...WZ_MB, ...WZ_LIM].map((f) => `${k}/${f}`)), 'spektrum/kanal'];
@@ -1512,10 +1516,10 @@ const wzAbweichung = (re) => wzUniversum().filter((p) => re.test(p) !== WZ_345.i
 const SCHEMA_REGLER_PFAD = new RegExp(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'contract', 'schemas',
   'defs.schema.json'), 'utf8')).$defs.regler_pfad.pattern);
 
-test('1.15 A2: PFAD (hand) and regler_pfad (schema) take exactly the 345 tool paths and none of the negative list', () => {
-  assert.equal(WZ_345.length, 201);
-  assert.equal(new Set(WZ_345).size, 201);
-  assert.ok(wzUniversum().length > 201 + WZ_NEGATIV.length, 'the universe holds the wrong-kind paths too');
+test('1.15 A2: PFAD (hand) and regler_pfad (schema) take exactly the tool paths of the console and none of the negative list', () => {
+  assert.equal(WZ_345.length, WZ_Q13.length * WZ_GATE.length + (WZ_Q13.length + WZ_B4.length) * WZ_UTIL.length + WZ_B4.length * (WZ_MB.length + WZ_LIM.length) + 1);
+  assert.equal(new Set(WZ_345).size, WZ_345.length);
+  assert.ok(wzUniversum().length > WZ_345.length + WZ_NEGATIV.length, 'the universe holds the wrong-kind paths too');
   assert.deepEqual(wzAbweichung(PFAD), [], 'PFAD');
   assert.deepEqual(wzAbweichung(SCHEMA_REGLER_PFAD), [], 'schema regler_pfad');
   for (const n of WZ_NEGATIV) assert.equal(PFAD.test(n) || SCHEMA_REGLER_PFAD.test(n), false, n);
@@ -1527,7 +1531,7 @@ test('1.15 A2: negative control, one extra path or channel in the regex turns th
   assert.ok(PFAD.source.includes(lim), 'the limiter alternative is where the mutation expects it');
   const zuviel = new RegExp(PFAD.source.replace(lim, 'lim\\/(an|decke|abklingen|zz)'));
   assert.deepEqual(wzAbweichung(zuviel), ['bus/1/lim/zz', 'bus/2/lim/zz', 'bus/3/lim/zz', 'bus/4/lim/zz'], 'a 13th limiter path is found by name');
-  const kanal = new RegExp(PFAD.source.replace('deck\\/[12]|pad\\/[12])\\/gate', 'deck\\/[12]|pad\\/[1-3])\\/gate'));
+  const kanal = new RegExp(PFAD.source.replace('pad\\/[12]|place\\/(5|6|7|8)|loops\\/1)\\/gate', 'pad\\/[1-3]|place\\/(5|6|7|8)|loops\\/1)\\/gate'));
   assert.notEqual(kanal.source, PFAD.source, 'the channel mutation changed the regex');
   assert.deepEqual(wzAbweichung(kanal).sort(), ['pad/3/gate/an', 'pad/3/gate/attack', 'pad/3/gate/bereich', 'pad/3/gate/hold', 'pad/3/gate/hysterese',
     'pad/3/gate/ratio', 'pad/3/gate/release', 'pad/3/gate/sc', 'pad/3/gate/schwelle'], 'pad/3 gate is found by name');
@@ -1538,7 +1542,7 @@ test('djk-hand 1.15 A2: regler names the gate, util, mb, lim and spektrum paths 
   const { c, gesehen } = await aufbau(t, (m, u) => (u === '/regler' ? [200, { ok: true, felder: { id: 1 }, quittung: { status: 5, grund: '' } }] : undefined));
   const regler = voll((await c.listTools()).tools.find((x) => x.name === 'regler'));
   for (const wort of ['<source>/gate/(an 0/1, schwelle dBFS -90..0', '/util/(balance -1..1', 'mb/(tief|mitte|hoch)/(schwelle dB -60..0', 'lim/(an 0/1, decke dBFS -60..0',
-    'spektrum/kanal (0 off, 1..4 = the containers', 'no gate rows', 'kanal_limiter_vorhalt_ms is 0']) assert.ok(regler.includes(wort), `regler names ${wort}`);
+    'spektrum/kanal (0 off, 1..9 = the containers', 'no gate rows', 'kanal_limiter_vorhalt_ms is 0']) assert.ok(regler.includes(wort), `regler names ${wort}`);
   await c.callTool({ name: 'regler', arguments: { pfad: 'deck/1/gate/schwelle', nach: -30 } });
   await c.callTool({ name: 'regler', arguments: { pfad: 'bus/1/mb/tief/schwelle', nach: -12 } });
   assert.deepEqual(gesehen.filter((g) => g.pfad === '/regler').map((g) => [g.koerper.pfad, g.koerper.nach]),
@@ -1580,7 +1584,7 @@ test('djk-hand spektrum (1.15 A9): 29 bands with centres in Hz and dB as numbers
   assert.ok(gesehen.length === 3 && gesehen.every((x) => x.methode === 'GET' && x.pfad === '/spektrum' && x.quelle === 'cypher'), JSON.stringify(gesehen.map((x) => [x.methode, x.pfad])));
   // the description points to the selector and names the units
   const d = voll((await c.listTools()).tools.find((x) => x.name === 'spektrum'));
-  for (const wort of ['regler', 'spektrum/kanal', '0 off', '1..4', '9 = master sum', 'Hz', 'dB', 'leer']) assert.ok(d.includes(wort), `spektrum names ${wort}`);
+  for (const wort of ['regler', 'spektrum/kanal', '0 off', '1..9', '14 = master sum', 'Hz', 'dB', 'leer']) assert.ok(d.includes(wort), `spektrum names ${wort}`);
   // negative control: a harmless full-scale-quiet frame (all -900 = -90 dB) is a reading, not an error
   antwort = { leer: false, kanal: 'deck/2', rahmen: 2, pegel: Array(29).fill(-900).join(','), alter_ms: 1 };
   const stille = await c.callTool({ name: 'spektrum', arguments: {} });
@@ -1610,10 +1614,10 @@ test('djk-hand regler (1.15 A9): tool paths are sent as given; a wrong channel k
 test('djk-hand regler (1.15 A9): the description names the mix-tool families with their units and says lim/* does nothing while kanal_limiter_vorhalt_ms is 0', async (t) => {
   const { c } = await aufbau(t, () => null);
   const d = voll((await c.listTools()).tools.find((x) => x.name === 'regler'));
-  for (const wort of ['/gate/(an', 'schwelle dBFS -90..0', 'hysterese dB 0..24', 'ratio 1..100', 'bereich dB -120..0', 'hold ms 0..2000', 'deck/1|2 and pad/1|2 (the container strips; streams and their erz aliases have no gate rows)',
+  for (const wort of ['/gate/(an', 'schwelle dBFS -90..0', 'hysterese dB 0..24', 'ratio 1..100', 'bereich dB -120..0', 'hold ms 0..2000', 'deck/1|2 and pad/1|2 and place/5|6|7|8 and loops/1 (the container strips; streams and their erz aliases have no gate rows)',
     '/util/(balance -1..1', 'breite % 0..200', 'bassmono Hz 0..500', 'phase_l|phase_r|tausch|dc', 'bus/1..4',
     'mb/an', 'mb/grenze_tief|grenze_hoch Hz 20..20000', 'mb/(tief|mitte|hoch)/(schwelle dB -60..0', 'makeup dB -24..24', 'umgehen 0/1',
-    'lim/(an 0/1, decke dBFS -60..0, abklingen ms 1..2000)', 'kanal_limiter_vorhalt_ms', 'spektrum/kanal (0 off, 1..4 = the containers A..D = deck/1, deck/2, pad/1, pad/2, 5..8 = bus/1..4, 9 = master sum)']) {
+    'lim/(an 0/1, decke dBFS -60..0, abklingen ms 1..2000)', 'kanal_limiter_vorhalt_ms', 'spektrum/kanal (0 off, 1..9 = the containers A..L = deck/1, deck/2, pad/1, pad/2, place/5, place/6, place/7, place/8, loops/1, 10..13 = bus/1..4, 14 = master sum)']) {
     assert.ok(d.includes(wort), `regler names ${wort}`);
   }
   assert.match(d, /lim\/\(an 0\/1[^)]*\) = channel limiter \(does nothing while kern\.toml kanal_limiter_vorhalt_ms is 0, the default\)/);
@@ -1759,7 +1763,7 @@ test('djk-hand proj_bounce (1.14 slice 4): exact body per art, source cypher, an
   const w = (await c.listTools()).tools.find((x) => x.name === 'proj_bounce');
   assert.deepEqual(w.inputSchema.required, ['art']);
   assert.deepEqual(w.inputSchema.properties.art.enum, ['an_ort', 'neue_spur', 'einfuegen']);
-  for (const g of ['Before bounce', 'comp_waehlen', 'pre-mixer', 'One undo', '+3.01 dB', 'hand_frist', 'DJK_HAND_FRIST_PROJ_BOUNCE_MS', 'up to 80 min',
+  for (const g of ['Before bounce', 'comp_waehlen', 'pre-mixer', 'One undo', 'audio clip at 0 dB', 'hand_frist', 'DJK_HAND_FRIST_PROJ_BOUNCE_MS', 'up to 80 min',
     'bounce_nur_audio', 'bounce_ziel_art', 'takes_voll', 'ersetzen_loop', 'gruppe_unbekannt', 'merge_andreas_spur', 'merge_leer', 'veraltet']) {
     assert.ok(voll(w).includes(g), `proj_bounce names ${g}`);
   }
@@ -2113,21 +2117,23 @@ test('djk-hand modul_tonart: the tool description says that the MIDI of drum tra
   assert.doesNotMatch(voll((await c.listTools()).tools.find((x) => x.name === 'modul_blend')), /MIDI of drum tracks/);
 });
 
-// Review of the clips_verbinden and key-adapt fixes: both editions of AUFRUF.md carry the two sentences (the English copy is the publication text).
-test('AUFRUF.md in both languages: clips_verbinden keeps notes behind their clip end silent, modul_tonart leaves the MIDI of drum tracks alone', () => {
+// Review of the clips_verbinden and key-adapt fixes: AUFRUF.md carries the two sentences.
+test('AUFRUF.md: clips_verbinden keeps notes behind their clip end silent, modul_tonart leaves the MIDI of drum tracks alone', async (t) => {
+  const { c } = await aufbau(t, () => [200, {}]);
   const wurzel = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-  const dateien = ['djk/hand/AUFRUF.md', 'docs/veroeffentlichung/englisch/djk/hand/AUFRUF.md'].filter((x) => fs.existsSync(path.join(wurzel, x)));
+  const dateien = ['djk/hand/AUFRUF.md'].filter((x) => fs.existsSync(path.join(wurzel, x)));
   assert.ok(dateien.length >= 1);
   for (const datei of dateien) {
     const md = fs.readFileSync(path.join(wurzel, datei), 'utf8');
     assert.ok(md.includes('notes behind the end of their own clip stay silent, notes running past it stay cut'), `${datei}: clips_verbinden sentence`);
+    // the modul_tonart row is generated (class, parameters, first sentence); the drum exception is carried by the tool description
     const zeile = md.split('\n').find((l) => l.startsWith('| `modul_tonart` |'));
     assert.ok(zeile, `${datei}: modul_tonart row`);
-    assert.ok(zeile.includes('the MIDI of drum tracks, a drum-map graph or a kit, stays too'), `${datei}: modul_tonart drum exception`);
+    assert.match(voll((await c.listTools()).tools.find((x) => x.name === 'modul_tonart')), /MIDI of drum tracks \(drum-map graph or kit\) stays/, 'modul_tonart drum exception in the tool description');
   }
 });
 
-test('djk-hand proj_aendern names the instrument rack: three commands, art rack, the limits and the five reasons; AUFRUF.md in both languages says the same (1.9 T6)', async (t) => {
+test('djk-hand proj_aendern names the instrument rack: three commands, art rack, the limits and the five reasons; AUFRUF.md says the same (1.9 T6)', async (t) => {
   const { c } = await aufbau(t, () => [200, {}]);
   const werkzeuge = (await c.listTools()).tools;
   const d = projAendernVoll(voll(werkzeuge.find((x) => x.name === 'proj_aendern')));
@@ -2139,7 +2145,7 @@ test('djk-hand proj_aendern names the instrument rack: three commands, art rack,
   assert.match(d, /zones \[lo, hi\]/);
   assert.ok(!d.includes('insert chain', d.indexOf('Instrument rack')), 'a member kette is a zone, not an insert chain');
   const wurzel = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-  for (const datei of ['djk/hand/AUFRUF.md', 'docs/veroeffentlichung/englisch/djk/hand/AUFRUF.md'].filter((x) => fs.existsSync(path.join(wurzel, x)))) {
+  for (const datei of ['djk/hand/AUFRUF.md'].filter((x) => fs.existsSync(path.join(wurzel, x)))) {
     const md = fs.readFileSync(path.join(wurzel, datei), 'utf8');
     for (const b of ['rack_glied_setzen', 'rack_glied_entfernen', 'rack_kette', 'keine_rackspur', 'slot_belegt']) assert.ok(md.includes(b), `${datei} ${b}`);
     const absatz = md.slice(md.indexOf('**Instrument rack**'), md.indexOf('**Instrument rack**') + 2500);
@@ -2150,7 +2156,7 @@ test('djk-hand proj_aendern names the instrument rack: three commands, art rack,
   assert.doesNotMatch(voll(werkzeuge.find((x) => x.name === 'proj_lage')), /rack_glied|rack_kette|keine_rackspur/);
 });
 
-test('djk-hand proj_aendern names member macro targets and the three variation commands; AUFRUF.md in both languages says the same (1.9 T11)', async (t) => {
+test('djk-hand proj_aendern names member macro targets and the three variation commands; AUFRUF.md says the same (1.9 T11)', async (t) => {
   const { c } = await aufbau(t, () => [200, {}]);
   const werkzeuge = (await c.listTools()).tools;
   const d = projAendernVoll(voll(werkzeuge.find((x) => x.name === 'proj_aendern')));
@@ -2160,7 +2166,7 @@ test('djk-hand proj_aendern names member macro targets and the three variation c
   assert.match(d, /gain_db of any internal member/);
   assert.match(d, /no mapping at all removes the rack and with it its variations/);
   const wurzel = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-  for (const datei of ['djk/hand/AUFRUF.md', 'docs/veroeffentlichung/englisch/djk/hand/AUFRUF.md'].filter((x) => fs.existsSync(path.join(wurzel, x)))) {
+  for (const datei of ['djk/hand/AUFRUF.md'].filter((x) => fs.existsSync(path.join(wurzel, x)))) {
     const md = fs.readFileSync(path.join(wurzel, datei), 'utf8');
     for (const b of ['makro_variation_speichern', 'makro_variation_laden', 'makro_variation_loeschen', 'variation_voll', 'variation_unbekannt', 'glied_ohne_rack', 'makro_ziel_wirt', '{glied, param, von, bis}']) {
       assert.ok(md.includes(b), `${datei} ${b}`);
@@ -2227,7 +2233,7 @@ test('djk-hand: oszilloskop asks /oszi and answers figures first, then an envelo
   assert.equal(e.isError, true); assert.match(e.content[0].text, /kein_ring/);
   const td = (await c.listTools()).tools.find((x) => x.name === 'oszilloskop');
   assert.match(voll(td), /1 ms/); assert.match(voll(td), /not samples/i);
-  assert.ok(td.inputSchema.properties.kanal.enum.includes('erz/4') && td.inputSchema.properties.kanal.enum.length === 17 && td.inputSchema.properties.kanal.enum.includes('erz/9') && td.inputSchema.properties.kanal.enum.includes('erz/10'));   // wave 28 K4: 16 slots plus the extension channel of stream 10
+  assert.ok(td.inputSchema.properties.kanal.enum.includes('erz/4') && td.inputSchema.properties.kanal.enum.length === pultContainerPfad.length + 13 && td.inputSchema.properties.kanal.enum.includes('erz/9') && td.inputSchema.properties.kanal.enum.includes('erz/10'));   // wave 28 K4: 16 slots plus the extension channel of stream 10
 });
 
 // Places plan, slice 1 task 1: the page server opens deck 4, so the hand names four decks everywhere a deck is asked for
@@ -2249,26 +2255,27 @@ test('djk-hand: deck is 1 to 4 in every deck tool and in hoeren (the ear covers 
 });
 
 // DJ view places task 11 (decision 13): the loop boxes are the live slots; slot arguments take 1/2 and A/B; the tool count stays 96 (90 before the SEQ tool, 91 before the sampler tool, 92 before proj_analyse)
-test('djk-hand: box start/stopp answer box_ersetzt, box laden and loop_nach_box go to the loop decks (loop deck H1), module slots take 1/2 and A/B; tool count unchanged', async (t) => {
+test('djk-hand: box start/stopp answer box_ersetzt, box laden and loop_nach_box go to the loop player, module slots take 1/2 and A/B; tool count unchanged', async (t) => {
   const { c, gesehen } = await aufbau(t, (m, u) => (u === '/modul/export' || u === '/modul/loop' || u === '/modul/leeren' || u === '/loopdeck/laden' ? [200, { ok: true }] : null));
   const werkzeuge = (await c.listTools()).tools;
   assert.equal(werkzeuge.length, WERKZEUGE_IM_CODE, 'tool count = the entries in hand.ts');
+  const MIT_PLAYER = FREI.filter((p) => pultContainerPlayer[p - 1] !== null);   // a module is stems and needs a player
   for (const name of ['modul_export', 'modul_leeren', 'modul_stems', 'modul_tonart', 'modul_einsetzen', 'modul_blend']) {
-    assert.deepEqual(werkzeuge.find((x) => x.name === name).inputSchema.properties.slot.enum, ['A', 'B', 'C', 'D', 1, 2, 3, 4], name);
+    assert.deepEqual(werkzeuge.find((x) => x.name === name).inputSchema.properties.slot.enum, [...MIT_PLAYER.map((p) => pultPlaceIds[p - 1]), ...MIT_PLAYER], name);
   }
   const letzte = () => gesehen.at(-1);
-  assert.ok(!(await c.callTool({ name: 'loop_nach_box', arguments: { deck: 3, box: 2 } })).isError);
-  assert.deepEqual([letzte().pfad, letzte().koerper], ['/loopdeck/laden', { deck: 2, quelle: { von_deck: 3 } }]);
-  assert.ok(!(await c.callTool({ name: 'box', arguments: { box: 1, aktion: 'laden', name: 'kick-4' } })).isError);
-  assert.deepEqual([letzte().pfad, letzte().koerper], ['/loopdeck/laden', { deck: 1, quelle: { loop: 'kick-4' } }]);
+  assert.ok(!(await c.callTool({ name: 'loop_nach_box', arguments: { deck: 3, track: 6 } })).isError);
+  assert.deepEqual([letzte().pfad, letzte().koerper], ['/loopdeck/laden', { track: 6, quelle: { von_deck: 3 } }]);
+  assert.ok(!(await c.callTool({ name: 'box', arguments: { aktion: 'laden', name: 'kick-4' } })).isError);
+  assert.deepEqual([letzte().pfad, letzte().koerper], ['/loopdeck/laden', { quelle: { loop: 'kick-4' } }]);
   const n = gesehen.length;
   for (const aktion of ['start', 'stopp']) {
-    const r = await c.callTool({ name: 'box', arguments: { box: 1, aktion } });
+    const r = await c.callTool({ name: 'box', arguments: { aktion } });
     assert.equal(r.isError, true);
     assert.match(r.content[0].text, /box_ersetzt/);
   }
   assert.equal(gesehen.length, n, 'start and stopp ask the page nothing');
-  const bn = await c.callTool({ name: 'box', arguments: { box: 1, aktion: 'laden' } });
+  const bn = await c.callTool({ name: 'box', arguments: { aktion: 'laden' } });
   assert.equal(bn.isError, true);
   assert.equal(gesehen.length, n);
   // modul_export {slot: 1} reaches the page as 1 (the server maps 1 to A, like A)
@@ -2291,7 +2298,7 @@ test('djk-hand seq: stand, anlegen, folge (text and name) and leeren use the /se
   assert.deepEqual(w.inputSchema.required, ['aktion']);
   assert.deepEqual(w.inputSchema.properties.aktion.enum,
     ['stand', 'anlegen', 'leeren', 'folge', 'modul', 'szene_speichern', 'szene_starten', 'szene_loeschen', 'szenen']);
-  assert.deepEqual(w.inputSchema.properties.platz.enum, [1, 2, 3, 4]);
+  assert.deepEqual(w.inputSchema.properties.platz.enum, FREI);
   for (const k of ['text', 'name', 'slug']) assert.ok(w.inputSchema.properties[k], `property ${k}`);
   for (const k of ['zeile', 'schritt', 'an', 'vel', 'ton', 'laenge']) assert.ok(!w.inputSchema.properties[k], `property ${k} is gone`);
   for (const wort of ['folge <name> <instrument> <length>', 'noten <lane id>', 'werte <target>', 'kurve <target>', 'bk:<graph>', 'kit:<kit>', 'rb338', '1/16', 'c1+g1', 'je <length>', 'stumm', 'kanal_offen', 'deck_laeuft', 'ki_gestoppt', 'deck/<platz>', 'argument_ungueltig', 'seq_fehlt', 'huellkurve_ziel', 'ohne_aenderung', 'editierbar', 'ONE write']) {
@@ -2327,7 +2334,7 @@ test('djk-hand seq: stand, anlegen, folge (text and name) and leeren use the /se
   assert.deepEqual([leer.isError, JSON.parse(leer.content[0].text).fehler], [true, 'seq_fehlt']);
   const n = gesehen.length;
   for (const a of [{ aktion: 'folge', platz: 2 }, { aktion: 'folge', platz: 2, text, name: 'Drums' }, { aktion: 'folge', text }, { aktion: 'anlegen' }, { aktion: 'leeren' },
-    { aktion: 'text', platz: 2, text }, { aktion: 'schritt', platz: 1, zeile: 'kick', schritt: 4 }, { aktion: 'tanzen', platz: 1 }, { aktion: 'anlegen', platz: 5 }, { aktion: 'modul', platz: 2 }, { aktion: 'modul', slug: 'x' }, { aktion: 'modul', platz: 2, slug: '' }]) {
+    { aktion: 'text', platz: 2, text }, { aktion: 'schritt', platz: 1, zeile: 'kick', schritt: 4 }, { aktion: 'tanzen', platz: 1 }, { aktion: 'anlegen', platz: FREI.length + 1 }, { aktion: 'modul', platz: 2 }, { aktion: 'modul', slug: 'x' }, { aktion: 'modul', platz: 2, slug: '' }]) {
     const x = await c.callTool({ name: 'seq', arguments: a });
     assert.ok(x.isError, JSON.stringify(a));
     assert.equal(JSON.parse(x.content[0].text).fehler, 'argument_ungueltig', JSON.stringify(a));

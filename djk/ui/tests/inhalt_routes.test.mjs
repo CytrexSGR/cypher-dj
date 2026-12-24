@@ -146,6 +146,18 @@ test('POST correction: justiert shows in the merged GET, bestaetigt replaces it,
   assert.equal(weg.j.korrigiert, 1);
 });
 
+// The page sends every beat of the view as one piece; a long track is well past the 32768 characters of the small reader
+test('POST correction takes the beats of a long track (more than 32768 characters)', async (t) => {
+  const x = await aufbau(t);
+  const beats = Array.from({ length: 2400 }, (_, i) => beat(i));
+  await x.zugang.schreibeErkannt(umschlag('beats', beats));
+  const body = { bereich: [0, 3000], eintraege: beats, grad: 'bestaetigt' };
+  assert.ok(JSON.stringify(body).length > 32768);
+  const r = await x.ruf('POST', `/inhalt/${SHA}/beats/korrektur`, body);
+  assert.equal(r.code, 200, JSON.stringify(r.j).slice(0, 200));
+  assert.equal(r.j.eintraege.length, 2400);
+});
+
 test('POST correction refusals carry the rule code of the contract', async (t) => {
   const x = await aufbau(t);
   await x.zugang.schreibeErkannt(umschlag('beats', [beat(0), beat(1)]));

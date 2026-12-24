@@ -12,6 +12,7 @@ import { HarmonieFehler } from '../live/harmonie.ts';
 import { istKlangFahrt } from '../live/gewissen.ts';
 import { ZIELE, ZIEL_KURVE } from '../../public/curves.js';
 import { loeseAlias } from '../../stream_alias.ts';
+import { alsAntwort } from '../proj/area.ts';
 import { HAND_PRUEFMODUS_TEXT } from '../../public/messages.js';
 import { leseLoops } from '../../loops.ts';
 import { type Hotcue, type Fassung } from '../../deck_operation.ts';
@@ -19,9 +20,12 @@ import { kanalOffen } from '../../hand_operation.ts';
 import { Mediathek, bestandIds } from '../../media_library.ts';
 import { leseAusgang } from '../../output.ts';
 import { oszi } from '../../ear.ts';
+import { instanz } from '../../paths.ts';
+import { filterGuete, kernToml } from '../proj/config.ts';
 import { ereignisseVon } from '../live/strudel_ereignisse.ts';
 import { leseLebt, leseMusterStand, setzeAutonom } from '../../../generator/src/pattern_state.mjs';
-import { pultContainerPfad } from '../../../contract/pult.ts';
+import { pultContainerPfad, pultPlaces, pultStroeme, pultArrTracks, PULT_ALIAS_STROEME } from '../../../contract/pult.ts';
+import type { PlaceNumber } from '../../project/model_types.ts';
 import { stromVonKanal } from '../../../contract/streams.ts';
 import { geraetePanel } from '../../devices_parameter.ts';
 import { listeGraphen, findeGraph, ladePanel } from '../../graphs.ts';
@@ -34,11 +38,15 @@ import { studioPult, studioModul, studioBlock, liesGraphDatei, istStudioFehler }
 import { liesModulation, schreibeModulation } from '../../modulation.ts';
 import { liesKatalog } from '../../modulation_catalog.ts';
 import { leseBestand, istOffenesDeck } from '../../server_kopf.ts';
+import { withoutSuperseded } from '../live/deck_stems.ts';
 import { strudelGruppe } from '../live/strudel_group.ts';
 import { schritteAntwort } from '../live/schritte_route.ts';
+import { scopeAnswer } from '../live/scope.ts';
 import { kitTeileFeld } from '../proj/kit_verbund.ts';
 import { Oberflaeche } from '../../server.ts';
+import { STREAM_HOST } from '../../stream_hosts.ts';
 import { liegenGeblieben, rampenPfade, spurPfade } from '../spur/liegen.ts';
+import { preparedList } from '../spur/prepared.ts';
 
 // Host guard (DNS rebinding), then the key: a valid bearer token makes the request an agent request whatever x-djk-quelle says.
 // The Surge host groups sit on stream channels erz/2 (bass) and erz/3 (melodie); the standstill book is keyed by channel.
@@ -109,14 +117,14 @@ export async function anfrageInnen(this: Oberflaeche, q: http.IncomingMessage, a
   this.json(a, 405, { fehler: 'methode' });
 }
 // ziel of an ansage: only the known keys of the regie target, each checked; anything else (or a wrong type) refuses the whole value
-function ansageZiel(x: unknown): Record<string, unknown> | null {
+export function ansageZiel(x: unknown): Record<string, unknown> | null {
   if (typeof x !== 'object' || x === null || Array.isArray(x)) return null;
   const aus: Record<string, unknown> = {};
   const ganz = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
   for (const [k, v] of Object.entries(x)) {
-    if (k === 'strom' && ganz(v, 1, 16)) aus[k] = v;
-    else if (k === 'platz' && ganz(v, 1, 4)) aus[k] = v;
-    else if (k === 'spur' && ganz(v, 1, 128)) aus[k] = v;
+    if (k === 'strom' && ganz(v, 1, pultStroeme)) aus[k] = v;
+    else if (k === 'platz' && ganz(v, 1, pultPlaces)) aus[k] = v;
+    else if (k === 'spur' && ganz(v, 1, pultArrTracks)) aus[k] = v;
     else if (k === 'einheit' && ganz(v, 1, 4)) aus[k] = v;
     else if (k === 'kanal' && typeof v === 'string' && /^[a-z]{2,6}\/\d{1,3}$/.test(v)) aus[k] = v;
     else if (k === 'pfad' && typeof v === 'string' && /^[a-z0-9_/]{1,80}$/.test(v)) aus[k] = v;
@@ -136,7 +144,7 @@ function regieAbgreifen(this: Oberflaeche, q: http.IncomingMessage, a: http.Serv
         stromName: (strom) => {
           const m = leseMusterStand(this.musterOrdner(strom));
           const rolle = lesbar(m.bezeichnung);
-          const g = strom === 2 ? 'bass' : strom === 3 ? 'melodie' : null;
+          const g = STREAM_HOST[strom] ?? null;
           const plugin = g ? this.wirtPlugin(g)?.name ?? null : null;   // a host that plays a plugin instrument is named by the plugin, not by a Surge sound
           const klang = plugin ?? (g ? lesbar(((this.leseWirtMeldungen()[g] as { klang?: unknown } | null) ?? {}).klang) : null);
           return [`Stream ${strom}`, rolle, klang].filter((x, i, l) => x && l.indexOf(x) === i).join(' · ');
@@ -144,7 +152,7 @@ function regieAbgreifen(this: Oberflaeche, q: http.IncomingMessage, a: http.Serv
         maschinenName: (platz) => {
           const o = this.proj.zugang.offen();
           if (!o) return null;
-          try { const t = maschineAmPlatz(o.projekt, platz as 1 | 2 | 3 | 4).maschine?.typ; return t ? ({ rb338: 'RB-338', takt16: 'TAKT-16',
+          try { const t = maschineAmPlatz(o.projekt, platz as PlaceNumber).maschine?.typ; return t ? ({ rb338: 'RB-338', takt16: 'TAKT-16',
             lowline: 'LOWLINE', rawline: 'RAWLINE', frei: 'Box' } as Record<string, string>)[t] ?? null : null; } catch { return null; }
         },
         reglerAlt: (p) => { const v = reglerVorher?.[p]; return typeof v === 'number' && Number.isFinite(v) ? v : null; },
@@ -162,7 +170,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
   return [
     ...this.seitenfehler.routen(),   // R7: POST /seite/fehler
     { methode: 'GET', pfad: '/strom', schutz: O, handler: (q, a) => this.strom(q, a) },
-    { methode: 'GET', pfad: '/bestand', schutz: O, handler: (_q, a) => this.json(a, 200, leseBestand(this.opt.bestand).map((e) => { const t = this.tonartQuelleVon(e.material_id, e); return { ...e, camelot: t.tonart, tonart_quelle: t.quelle }; })) },   // slice 2 (task 5): the store's key first
+    { methode: 'GET', pfad: '/bestand', schutz: O, handler: (_q, a) => this.json(a, 200, withoutSuperseded(leseBestand(this.opt.bestand)).map((e) => { const t = this.tonartQuelleVon(e.material_id, e); return { ...e, camelot: t.tonart, tonart_quelle: t.quelle }; })) },   // slice 2 (task 5): the store's key first
     { methode: 'GET', pfad: '/mediathek/anschluss', schutz: O, handler: (_q, a, url) => this.anschlussAus(url, a) },
     { methode: 'GET', pfad: '/mediathek', schutz: O, nurAgent: 'Lesedoppel: the page searches the library through the browser (/stoebern); this search is the agents own tool', handler: (_q, a, url) => this.mediathekSuche(url, a) },
     { methode: 'GET', pfad: '/mediathek/vorbereiten', schutz: O, handler: (_q, a, url) => this.vorbereitenStand(url, a) },
@@ -179,7 +187,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
     { methode: 'GET', pfad: '/mediathek/listen', schutz: O, handler: (_q, a) => { try { return this.json(a, 200, this.mediathek.listen()); } catch (e) { return this.mediathekFehler(e, a); } } },
     { methode: '*', pfad: (p) => p === '/sammlungen' || p.startsWith('/sammlungen/'), schutz: F, handler: (q, a, url) => this.sammlungRoute(q, url, a) },
     { methode: 'GET', pfad: '/konfig', schutz: O, handler: (_q, a) => this.json(a, 200, { leitstand_ws: `ws://127.0.0.1:${this.opt.leitstandWs}/`, ziel_kurve: this.opt.zielKurve ?? ZIEL_KURVE,
-      kern_pruefmodus: this.pruefmodus }) },
+      kern_pruefmodus: this.pruefmodus, filter_guete: filterGuete(kernToml(instanz())) }) },
     { methode: 'POST', pfad: '/griff', schutz: F, handler: async (q, a) => this.griff(await this.koerper(q), a) },   // Riegel 2026-09-30
     { methode: 'GET', pfad: '/lage', schutz: O, handler: (_q, a) => this.json(a, 200, this.lage()) },
     { methode: 'POST', pfad: '/plaetze', schutz: F, handler: async (q, a) => this.plaetzeSetzen(await this.koerper(q), a) },
@@ -194,8 +202,8 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       this.kern.sende('/k/abbruch', felder);
       this.gesendet++;
       this.fahrtEnde.clear();
-      await this.cypherSpurenAbbrechen();   // Studio S6: „alle meine Rampen“
-      return this.json(a, 200, { ok: true, felder, ...(liegen.length ? { liegen_geblieben: liegen } : {}) });
+      const taken = await this.cypherSpurenAbbrechen();   // Studio S6: „alle meine Rampen“
+      return this.json(a, 200, { ok: true, felder, ...(liegen.length ? { liegen_geblieben: liegen } : {}), ...(taken.length ? { taken_back: taken } : {}) });
     } },
     { methode: 'GET', pfad: '/pegel', schutz: O, handler: (_q, a, url) => {   // Schnappschuss der letzten N Sekunden je Kanal
       const roh = url.searchParams.get('sek');
@@ -203,7 +211,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       if (roh !== null && !/^\d+$/.test(roh) || !Number.isInteger(sek) || sek < 1 || sek > 10) return this.json(a, 400, { fehler: 'sek', text: 'sek must be an integer 1..10' });
       return this.json(a, 200, { sek, kanaele: this.pegelPuffer.lies(sek) });
     } },
-    { methode: 'GET', pfad: '/spur', schutz: O, handler: (_q, a) => this.json(a, 200, this.spurListe()) },
+    { methode: 'GET', pfad: '/spur', schutz: O, handler: (_q, a, url) => this.json(a, 200, url.searchParams.has('prepared') ? preparedList.call(this) : this.spurListe()) },
     { methode: 'POST', pfad: '/szene', schutz: F, handler: async (q, a) => { const d = await this.koerper(q); if (!this.aktionPasst(q, d, a)) return; await this.szene(d, a); } },   // strand 11 slice 5: live scenes
     { methode: 'POST', pfad: '/aufbau', schutz: F, handler: async (q, a) => { const d = await this.koerper(q); if (!this.aktionPasst(q, d, a)) return; await this.aufbau(d, a); } },   // strand 11 slice 7: session setups
     { methode: 'POST', pfad: ['/spur', '/spur/stopp'], schutz: F, handler: async (q, a, url) => {   // Studio S6
@@ -223,7 +231,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
     { methode: 'GET', pfad: '/link', schutz: O, nurAgent: 'Lesedoppel: read-back of the Link bridge state the page switches with POST /link', handler: (_q, a) => this.json(a, 200, this.link.lesen()) },   // LINK: the bridge's state
     { methode: 'POST', pfad: '/link', schutz: F, handler: async (q, a) => { const r = await this.link.schalte((await this.koerper(q)).an, this.quelle(), this.kiGestoppt); this.json(a, r.code, r.j); } },
     { methode: 'GET', pfad: '/loops', schutz: O, handler: (_q, a) => this.json(a, 200, leseLoops(this.loopOrdner())) },
-    { methode: 'POST', pfad: '/loops/aus-katalog', schutz: F, nurAgent: 'Altpfad: the page loads a catalogue loop through the loop deck (/loopdeck/laden); kept for the agent', handler: async (q, a) => this.loopAusKatalog(await this.koerper(q), a) },   // Browser S6
+    { methode: 'POST', pfad: '/loops/aus-katalog', schutz: F, nurAgent: 'Altpfad: the page loads a catalogue loop through the loop player (/loopdeck/laden); kept for the agent', handler: async (q, a) => this.loopAusKatalog(await this.koerper(q), a) },   // Browser S6
     { methode: 'POST', pfad: '/loop', schutz: F, handler: async (q, a) => this.loop(await this.koerper(q), a) },   // Riegel 2026-09-30
     { methode: 'GET', pfad: '/deck/hotcues', schutz: O, handler: (_q, a, url) => this.hotcuesAus(Number(url.searchParams.get('deck')), a) },
     { methode: 'GET', pfad: '/deck/abschnitte', schutz: O, handler: (_q, a, url) => this.deckAbschnitteAus(Number(url.searchParams.get('deck')), a) },   // track structure task 3
@@ -243,6 +251,8 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
     { methode: 'GET', pfad: '/analyse/pegel', schutz: O, handler: (_q, a) => this.analysePegelAus(a) },
     { methode: 'POST', pfad: '/analyse/pegel/reset', schutz: F, handler: async (q, a) => { await this.koerper(q); this.analysePegelAus(a, true); } },
     { methode: 'GET', pfad: '/oszi', schutz: O, handler: (_q, a, url) => this.osziAus(url, a) },
+    { methode: 'GET', pfad: '/scope/live', schutz: O, handler: (_q, a, url) => { const r = scopeAnswer(url.searchParams, this.huellenPfad()); this.json(a, r.code, r.j); } },
+    { methode: 'GET', pfad: '/scope/samples', schutz: O, handler: (_q, a, url) => { const r = this.taps.answer(url.searchParams); this.json(a, r.code, r.j); } },
     { methode: 'GET', pfad: '/ohr/takte', schutz: O, nurAgent: 'Diagnose: the bars the ear window holds, read by the agent for its strudel and mischung readings', handler: (_q, a, url) => this.ohrTakteAus(url, a) },
     { methode: 'GET', pfad: '/fx', schutz: O, nurAgent: 'Lesedoppel: the beat FX state reaches the page over /strom; the page writes with POST /fx', handler: (_q, a) => this.json(a, 200, this.stand.fx) },   // [FX1, FX2] oder null je Einheit
     { methode: 'GET', pfad: '/fx/zuweisung', schutz: O, nurAgent: 'Lesedoppel: the FX channel assignment reaches the page over /strom; the page writes with POST', handler: (_q, a) => this.json(a, 200, this.stand.fxZuweisung) },
@@ -356,7 +366,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       const ordner = this.musterOrdner(strom);
       // only while the heartbeat is fresh (the rule of the "no generator" hint): a dead stream process names no kit
       const ziel = this.erzeugerLebt(strom) ? leseLebt(ordner)?.ziel : null;
-      const pl = strom === 2 ? this.wirtPlugin('bass') : strom === 3 ? this.wirtPlugin('melodie') : null;   // the stream plays a plugin instrument: art plugin and its name
+      const host = STREAM_HOST[strom]; const pl = host ? this.wirtPlugin(host) : null;   // the stream plays a plugin instrument: art plugin and its name
       return this.json(a, 200, { ...leseMusterStand(ordner), ziel: typeof ziel === 'string' ? ziel : null, ...kitTeileFeld(ziel), ...(pl ? { instrument: { art: pl.art, name: pl.name } } : {}) });   // wave 31 S3: kit_teile when the kit is a composite
     } },
     { methode: 'POST', pfad: '/strudel/ereignisse', schutz: F, handler: async (q, a) => {   // large view: the events of one pattern, nothing is written
@@ -415,7 +425,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
   ];
 }
 // Ein Griff: pfad aus ZIELE, u = midi_roh 0..1. Riegel vor dem Senden: falsches Ziel → 400, nichts an den Kern.
-export function griff(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
+export async function griff(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
   if (this.quelle() === 'cypher') return this.json(a, 403, { fehler: 'nur_hand' });   // Plan Hand D1: die Hand ist Andreas
   const pfad = d.pfad;
   const u = d.u;
@@ -431,8 +441,15 @@ export function griff(this: Oberflaeche, d: Record<string, unknown>, a: http.Ser
   if (pfad.length > 47) return this.json(a, 400, { fehler: 'unbekanntes_ziel', pfad });
   // The strip of a Strudel row is bound to erz/<n>/<suffix>; the core has no erz rows (container core K1), so the grip goes to the strom row of the
   // stream, resolved like POST /regler does (Andreas 2026-12-18: the drums fader had no effect, the core dropped the unknown row in silence).
-  const alias = loeseAlias(this.proj.zugang.offen()?.projekt ?? null, pfad, (k) => this.graphArt(k), (z) => this.hostSlot(z));
-  if (alias.art === 'fehler') return this.json(a, 409, { fehler: alias.code, text: alias.text, pfad, ...(alias.code === 'kein_strudel_modul' ? { strom: Number(/^erz\/(\d+)\//.exec(pfad)?.[1]) } : {}) });
+  const loese = () => loeseAlias(this.proj.zugang.offen()?.projekt ?? null, pfad, (k) => this.graphArt(k), (z) => this.hostSlot(z));
+  let alias = loese();
+  const strom = Number(/^erz\/(\d+)\//.exec(pfad)?.[1]);
+  if (alias.art === 'fehler' && alias.code === 'keine_strom_spur' && (PULT_ALIAS_STROEME as readonly number[]).includes(strom)) {
+    // the tab of a stream without a track shows its strip: the grip creates the track, like the alias write of POST /regler (R9)
+    try { await this.sorgeFuerStromSpur(strom, 'andreas'); } catch (e) { const r = alsAntwort(e, this.bereichKontext()); return this.json(a, r.code, r.j); }
+    alias = loese();
+  }
+  if (alias.art === 'fehler') return this.json(a, 409, { fehler: alias.code, text: alias.text, pfad, ...(alias.code === 'kein_strudel_modul' ? { strom } : {}) });
   if (alias.art === 'insert') return this.json(a, 409, { fehler: 'griff_ueber_projekt', pfad, text: 'this control is a project value (compressor or graph knob): it is set through POST /regler, not as a hand grip' });
   const kernPfad = alias.art === 'zeile' ? alias.pfad : pfad;
   // Kern ohne Prüfmodus: /test/hand käme nie an. Sichtbar ablehnen statt still 200 (bis 35 hand_osc bringt).

@@ -2,6 +2,7 @@
 // An event is { a, f } as on the SSE stream (a regie event is { a: 'regie', f: {...} }, an announcement { a: 'ansage', f: {...} }).
 // A bare regie body ({ art, ... }) is accepted too.
 
+import { pultFencedLoopCells, pultFencedLoopTracks } from '../../pult.js';
 import { stromKanal } from '../../kanaele.js';
 
 export const WILL_DROP = 95;
@@ -74,10 +75,10 @@ export function loopWill(ereignis) {
   return a === 'regie' && f.art === 'loop' ? WILL_LOOP : 0;
 }
 
-// "loopdeck/4/1/1" -> { deck: 4, spur: 1, zelle: 1 }, else null.
+// "loopplayer/<track>/<cell>" -> { track, zelle }, else null.
 export function recZiel(rec) {
-  const m = /^loopdeck\/(\d+)\/(\d+)\/(\d+)$/.exec(typeof rec?.ziel === 'string' ? rec.ziel : '');
-  return m ? { deck: Number(m[1]), spur: Number(m[2]), zelle: Number(m[3]) } : null;
+  const m = /^loopplayer\/(\d+)\/(\d+)$/.exec(typeof rec?.ziel === 'string' ? rec.ziel : '');
+  return m ? { track: Number(m[1]), zelle: Number(m[2]) } : null;
 }
 
 // Fill 0..1 of the recording cell: from ab_beat over takte bars. 0 while waiting for the launch, null if nothing records.
@@ -88,22 +89,21 @@ export function recFortschritt(rec, uhr) {
   return Math.min(1, Math.max(0, (uhr.beat - start) / (rec.takte * schlaege)));
 }
 
-// The loop deck as the scene draws it, read defensively from zustand.loopdecks[platz] (the Deck of GET /loopdeck/stand):
-// 4 tracks x 8 cells, each { zustand: leer|voll|spielt|nimmt, name }.
-export function rasterAnsicht(deck, rec, uhr) {
-  const ziel = recZiel(rec);
-  const nimmt = rec?.laeuft ? ziel : null;
-  return Array.from({ length: 4 }, (_, k) => {
-    const s = deck?.spuren?.[k] ?? {};
+// The loop player as the scene draws it, read defensively from zustand.player (`player` of GET /loopdeck/stand):
+// one row per track, one column per cell, each { zustand: leer|voll|spielt|nimmt, name }.
+export function rasterAnsicht(player, rec, uhr) {
+  const nimmt = rec?.laeuft ? recZiel(rec) : null;
+  return Array.from({ length: pultFencedLoopTracks }, (_, k) => {
+    const s = player?.tracks?.[k] ?? {};
     const lauf = s.lauf ?? {};
     return {
       nr: k + 1,
       name: typeof s.name === 'string' ? s.name : '',
-      zellen: Array.from({ length: 8 }, (_, i) => {
+      zellen: Array.from({ length: pultFencedLoopCells }, (_, i) => {
         const z = s.zellen?.[i] ?? null;
         let zustand = z ? 'voll' : 'leer';
         if (z && lauf.zelle === i + 1 && !lauf.verwaist) zustand = 'spielt';
-        const aufnahme = nimmt && nimmt.spur === k + 1 && nimmt.zelle === i + 1;
+        const aufnahme = nimmt && nimmt.track === k + 1 && nimmt.zelle === i + 1;
         if (aufnahme) zustand = 'nimmt';
         return { nr: i + 1, zustand, name: typeof z?.name === 'string' ? z.name : '',
           fuell: aufnahme ? recFortschritt(rec, uhr) ?? 0 : zustand === 'leer' ? 0 : 1 };

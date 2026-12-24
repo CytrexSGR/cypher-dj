@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { echterServer } from './support/echter_server.mjs';
 import { belegeTestInstanz, TEST_INSTANZ } from './support/instance.mjs';
-import { aufbauOrdnerVorgabe } from '../paths.ts';
+import { schreibeKit } from './support/kit_build.mjs';
+import { aufbauOrdnerVorgabe, zusatzKit } from '../paths.ts';
 import { aufbauZumLaden, pruefeAufbau } from '../setup.ts';
 
 belegeTestInstanz();
@@ -25,6 +26,8 @@ test('aufbauZumLaden: the block faders leave the scene rows and become moves, th
     szene: { v: 1, takt: 1, muster: {}, regler: { 'deck/1/fader': -12, 'pad/1/fader': -3, 'deck/1/trim': 1 }, graphen: { 'erz/5': 'alt', 'fx/3': 'g' } } };
   assert.ok(pruefeAufbau(a));
   assert.ok(!pruefeAufbau({ ...a, aufbau: { ...a.aufbau, kanaele: { 'deck/3': 0 } } }), 'only the four container strips');
+  assert.ok(pruefeAufbau({ ...a, aufbau: { ...a.aufbau, kits: { 1: 'house' } } }), 'with kits');
+  assert.ok(!pruefeAufbau({ ...a, aufbau: { ...a.aufbau, kits: { 1: 7 } } }), 'a kit is a name');
   const { szene, kanaele } = aufbauZumLaden(a);
   assert.deepEqual(szene.regler, { 'deck/1/trim': 1 });
   assert.deepEqual(szene.graphen, { 'erz/5': 'acid', 'fx/3': 'g' });
@@ -144,9 +147,9 @@ test('B7: a container fader at or below -90 dB is not stored and is listed under
   assert.deepEqual(r.j.warnung, [{ kanal: 'deck/2', grund: 'geschlossen_nicht_gesichert' }, { kanal: 'pad/1', grund: 'geschlossen_nicht_gesichert' }]);
   const gespeichert = JSON.parse(fs.readFileSync(path.join(ORDNER, 'zu.json'), 'utf8'));
   assert.deepEqual(gespeichert.aufbau.kanaele, { 'deck/1': -4, 'pad/2': -2 });
-  // the scene's own regler rows hold the -200 too: they are never sent as a fader move
+  // the scene's own regler rows hold the -200 too: they are never sent as a fader move. The loop strip stands open at its default, the scene holds that row
   const { kanaele } = aufbauZumLaden(gespeichert);
-  assert.deepEqual(kanaele.map((k) => k.kanal), ['deck/1', 'pad/2']);
+  assert.deepEqual(kanaele.map((k) => k.kanal), ['deck/1', 'pad/2', 'loops/1']);
   // nothing closed: no warnung field
   Object.assign(s.o.stand.regler, { 'deck/2/fader': -8, 'pad/1/fader': 0 });
   assert.equal((await s.post('/aufbau', { aktion: 'ersetzen', name: 'zu' }, CYPHER)).j.warnung, undefined);
@@ -180,4 +183,63 @@ test('B8: aufbau laden stops Cypher arcs and szene-* tracks first; the stream la
   s.o.kern.uhr = { beat: (r.j.anker_takt - 1) * 4 - 2, bpm: 128, mono_ns: 0 };
   const bezeichnung = async () => (await (await fetch(`${s.url}/strudel?strom=1`)).json()).bezeichnung;
   assert.ok(await bis(async () => (await bezeichnung()) === 'kick line'), `label is ${await bezeichnung()}`);
+});
+
+test('a setup keeps the drum kit of a kit stream and puts it back before the pattern; a kit that is gone, AUTO off and a stream without a kit now are named', { timeout: 60000 }, async (t) => {
+  raeumen();
+  t.after(raeumen);
+  const s = await echterServer(t, 'auf5', 13);
+  s.o.kern.uhr = { beat: 16, bpm: 128, mono_ns: 0 };
+  assert.equal((await s.post('/live/oeffnen', {})).code, 200);
+  for (const k of ['house', 'breaks']) schreibeKit(path.join(s.o.opt.kits, k));
+  const target = path.join(s.muster, 'kit_ziel');
+  const plays = (kit) => fs.writeFileSync(target, `kit:${kit}\n`);
+  const load = (name) => s.post('/aufbau', { aktion: 'laden', name }, CYPHER);
+  const left = (r) => r.j.ausgelassen.filter((x) => x.ziel.startsWith('kit:'));
+  assert.equal((await s.post('/strudel', { strom: 1, text: 's("bd*4")' })).code, 200);
+  // a setup stored without a kit (as before this field) says nothing about kits
+  let r = await s.post('/aufbau', { aktion: 'sichern', name: 'plain' }, CYPHER);
+  assert.equal(r.j.kits, undefined);
+  plays('breaks');
+  r = await s.post('/aufbau', { aktion: 'sichern', name: 'cut' }, CYPHER);
+  assert.deepEqual(r.j.kits, { 1: 'breaks' });
+  // another kit plays: the load brings the stored one back
+  plays('house');
+  r = await load('cut');
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual([r.j.kits, left(r), fs.readFileSync(target, 'utf8')], [{ 1: 'breaks' }, [], 'kit:breaks\n']);
+  // the kit is there already, also with the recordings kit beside it: nothing is written
+  plays('breaks+rec');
+  r = await load('cut');
+  assert.deepEqual([r.j.kits, fs.readFileSync(target, 'utf8')], [undefined, 'kit:breaks+rec\n']);
+  r = await load('plain');
+  assert.deepEqual([r.j.kits, left(r), fs.readFileSync(target, 'utf8')], [undefined, [], 'kit:breaks+rec\n'], 'an older setup leaves the kit alone');
+  // AUTO off: the stream belongs to the human, pattern and kit stay
+  plays('house');
+  assert.equal((await s.post('/strudel/autonom', { strom: 1, an: false }, { 'x-djk-quelle': 'andreas' })).code, 200);
+  r = await load('cut');
+  assert.deepEqual([left(r), fs.readFileSync(target, 'utf8')], [[{ ziel: 'kit:1', grund: 'auto_aus' }], 'kit:house\n']);
+  assert.equal((await s.post('/strudel/autonom', { strom: 1, an: true }, { 'x-djk-quelle': 'andreas' })).code, 200);
+  // a fresh studio plays its base kit with the recordings kit beside it, before anything was recorded: both come back
+  const fresh = `house+${zusatzKit()}`;
+  plays(fresh);
+  assert.deepEqual((await s.post('/aufbau', { aktion: 'sichern', name: 'fresh' }, CYPHER)).j.kits, { 1: fresh });
+  plays('breaks');
+  r = await load('fresh');
+  assert.deepEqual([r.j.kits, left(r), fs.readFileSync(target, 'utf8')], [{ 1: fresh }, [], `kit:${fresh}\n`]);
+  // another extra kit that is gone is named, the base kit comes back all the same
+  schreibeKit(path.join(s.o.opt.kits, 'vocals'));
+  plays('house+vocals');
+  assert.equal((await s.post('/aufbau', { aktion: 'sichern', name: 'sung' }, CYPHER)).code, 200);
+  fs.rmSync(path.join(s.o.opt.kits, 'vocals'), { recursive: true });
+  plays('breaks');
+  r = await load('sung');
+  assert.deepEqual([r.j.kits, left(r), fs.readFileSync(target, 'utf8')], [{ 1: 'house' }, [{ ziel: 'kit:1', grund: 'kit_unbekannt' }], 'kit:house\n']);
+  // the kit is gone, then the stream plays no kit at all
+  fs.rmSync(path.join(s.o.opt.kits, 'breaks'), { recursive: true });
+  r = await load('cut');
+  assert.deepEqual([r.code, left(r), fs.readFileSync(target, 'utf8')], [200, [{ ziel: 'kit:1', grund: 'kit_unbekannt' }], 'kit:house\n']);
+  fs.rmSync(target);
+  r = await load('cut');
+  assert.deepEqual([r.code, left(r), fs.existsSync(target)], [200, [{ ziel: 'kit:1', grund: 'no_kit_stream' }], false]);
 });

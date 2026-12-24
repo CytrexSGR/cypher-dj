@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Projekt } from '../../project/model.ts';
 import { leseDatei } from '../../project/machine_history.ts';
+import { istHalten, loopRueckgang } from '../../project/model.ts';
+import { playerOf } from '../live/loop_view.ts';
 import { mitschnittLaeuft } from './area.ts';
-import { journalPfad, SetBuch, type KopfStand, type SetUhr } from './set_buch.ts';
+import { journalPfad, SetBuch, type KopfStand, type PlayerKopf, type SetUhr, type ZellInhalt } from './set_buch.ts';
 
 export interface SetBuchServerDeps {
   uhr(): SetUhr | null;
@@ -28,6 +30,27 @@ export interface SetBuchServerDeps {
 
 const zahl = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 
+/** The loop player of the live container as the journal head shows it: the strip of every track and its sends into the player's returns. */
+function playerKopf(p: Projekt | null): PlayerKopf | null {
+  const x = p ? playerOf(p) : null;
+  if (!p || !x) return null;
+  return { gruppe_id: x.group.id, tracks: x.tracks.map((s, i) => ({
+    track: i + 1, spur_id: s.id, nr: s.nr, name: s.name, fader_db: s.fader_db, pan: s.pan, mute: s.mute, filter: s.filter ?? 0,
+    eq: { ...s.eq }, kill: { ...s.kill }, fx: { ...s.fx },
+    sends: (['hall', 'delay'] as const).flatMap((art) => {
+      const r = loopRueckgang(p, x.group, s, art);
+      const db = r ? s.sends?.find((y) => y.id === r.id)?.db : undefined;
+      return r && db !== undefined ? [{ id: r.id, nr: r.nr, art, db }] : [];
+    }),
+  })) };
+}
+function zellInhalt(p: Projekt | null, spurId: string, n: number): ZellInhalt | null {
+  const z = (p ? playerOf(p) : null)?.tracks.find((s) => s.id === spurId)?.zellen?.[n - 1];
+  if (!z || istHalten(z)) return null;
+  const { id: _id, farbe: _farbe, raster: _raster, ...rest } = z as typeof z & { raster?: unknown };
+  return structuredClone(rest) as ZellInhalt;
+}
+
 export function baueSetBuch(d: SetBuchServerDeps): { buch: SetBuch; beiStart(datei: string): void; beiStopp(datei: string): void; aufnahme(): { datei: string } | null } {
   let kopfBeat = 0;
   const kopfStand = (): KopfStand => {
@@ -42,7 +65,9 @@ export function baueSetBuch(d: SetBuchServerDeps): { buch: SetBuch; beiStart(dat
       const j = JSON.parse(fs.readFileSync(path.join(d.musterOrdner(1), 'kit.json'), 'utf8')) as { name?: unknown };
       if (typeof j.name === 'string' && j.name !== '') kit = { name: j.name };
     } catch { /* no kit file: the converter says so */ }
+    const player = playerKopf(live);
     return {
+      ...(player ? { player } : {}),
       taktart: d.taktart(), live: live?.live === true ? { slug: 'live', rev: live.rev } : null,
       graphen: { ...d.graphen() }, regler: { ...d.regler() }, wirt, kit,
       maschinen: (live?.plaetze ?? []).flatMap((p, i) => (p.typ === 'maschine' ? [{ platz: i + 1 }] : [])),
@@ -50,6 +75,7 @@ export function baueSetBuch(d: SetBuchServerDeps): { buch: SetBuch; beiStart(dat
   };
   const buch = new SetBuch({
     uhr: d.uhr, jetztMs: d.jetztMs ?? Date.now, stroeme: d.stroeme, musterOrdner: d.musterOrdner, kopfStand, ...(d.log ? { log: d.log } : {}),
+    zelle: (spurId, n) => zellInhalt(d.liveProjekt(), spurId, n),
   });
   /** The launch history of the groove machines, as far as it can belong to the recording (a run still open or ended after the head). */
   const verlauf = (): Record<string, unknown> => {

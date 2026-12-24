@@ -11,7 +11,7 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
   anything is audible: check `lage.quittungen` for the refused assignment. For texture on ONE stream use its hall
   send, `regler erz/<n>/send/1` (audible on the return once `strom_send` created the module returns; `send/2` is the delay).
 - **Beat FX unit 3 is not a beat FX.** `fx_zuweisung {einheit: 3, kanal, an: true}` sends a source channel (`deck/1|2`, `pad/1|2`,
-  `erz/1..3`, `erz/5..7`, never `master`) into the insert on `fx/3`; what it does is decided by the graph on `fx/3`
+  `place/5..8`, `loops/1`, `erz/1..3`, `erz/5..7`, never `master`) into the insert on `fx/3`; what it does is decided by the graph on `fx/3`
   (for example `graph {kanal: "fx/3", name: "fx-remix"}`), steered with `regler fx/3/bk/1..64`. `fx` takes the units 1 and 2 only, so
   no `fx` call exists for unit 3. What unit 3 does while `fx/3` holds no graph was not checked.
 - Switch a dead FX unit off again (`fx {..., an: false, wet: 0}`) so it surprises nobody later.
@@ -99,7 +99,7 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
   (before the fader, and hot: a Baukasten graph sat at -3.6 dBFS there), `spur/<k>` its track and `grp/<k>` its group,
   both after the fader. A `regler erz/5/fader` shows up on a `spur/<k>`.
 - **A silent master with a healthy group is the container strip.** The Strudel place feeds one container strip (`lage.plaetze`
-  shows which: `deck/1`, `deck/2`, `pad/1`, `pad/2` are the places A to D). With that fader closed the streams measure at
+  shows which: `deck/1`, `deck/2`, `pad/1`, `pad/2` are the places A to D, `place/5` to `place/8` the places E to H). With that fader closed the streams measure at
   `spur/<k>` and `grp/<k>` but `pm` and `master` stay at -200, `master/pegel` changes nothing, `mischung` answers
   `nichts_gehoert` ("the engine stands or the master is silent") and `spektrum` reads `{"leer": true}`. All -200 at
   `master` and `pm` while a `grp/<k>` still has level is therefore a closed container strip, not a dead studio. `ueberblick`
@@ -343,8 +343,8 @@ graph on each channel), `graph_plaetze` (every place a graph can sit and the kno
 places, the stream places, the returns and the project tracks), `bestand_karte`, `seq stand {platz}`, `loopdeck stand` and
 `geraete_lage`.
 
-- **Eight streams hold patterns: 1, 2, 3, 5, 6, 7, 9, 10.** All eight can be full at once; there is no ninth. Four places
-  (the containers A to D, `deck/1|2` and `pad/1|2`) have one strip each, and everything the Strudel module plays goes
+- **Eight streams hold patterns: 1, 2, 3, 5, 6, 7, 9, 10.** All eight can be full at once; there is no ninth. Each place
+  (A to D on `deck/1|2` and `pad/1|2`, E to H on `place/5` to `place/8`) has one strip, and everything the Strudel module plays goes
   through the strip of its place.
 - **A SEQ deck is a second sequencer with its own instruments.** `seq stand {platz}` shows its patterns (one session had
   11 in place 2, each an instrument track with note lanes, value lanes and knob curves). They sound on the strip of the
@@ -352,10 +352,10 @@ places, the stream places, the returns and the project tracks), `bestand_karte`,
   `seq szene_starten` applies a mute picture that was saved with `szene_speichern` on the next bar, and a scene saved while the
   pattern was muted keeps it muted. This holds for the SEQ deck only: a `strudel` stream write sounds from the next bar, and a
   `jam` write plays unless the track rests (`ruht`). Read the mute state in `seq stand` before you count on a deck pattern.
-- **The loop decks hold loops** (`loopdeck stand`: name, beats and bpm of every cell); they sound on the strip of their
-  place.
+- **The loop player holds loops** (`loopdeck stand`: name, beats and bpm of every cell); it sounds on its own strip
+  `loops/1`.
 - **"No channel left" almost never means a new stream.** The ways out, in order: (1) merge two things into one stream (a
-  `stack`, or the octave doubling written into the pattern itself); (2) use the SEQ deck or the loop decks; (3) read
+  `stack`, or the octave doubling written into the pattern itself); (2) use the SEQ deck or the loop player; (3) read
   `graph_plaetze` before you decide anything.
 - **The harmony lane is a live modulator, and it checks for free.** `harmonie {folge: "Gm | Cm"}` sets one chord per bar,
   derives the key and answers `jetzt.akkord` and `naechster_wechsel_takt`. A stream written as degrees follows it:

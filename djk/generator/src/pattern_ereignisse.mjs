@@ -8,6 +8,7 @@
 //      or { ok: false, grund, fehler: 'Line N: ...' }
 import { SCOPE, SCOPE_NAMEN, EIGENE_CONTROLS, acorn } from './strudel.mjs';
 import { midiNote } from './window.mjs';
+import { errorPlace } from './compile.mjs';
 import { strudelOrdner } from '../../contract/orte.ts';
 
 const P = process.env.STRUDEL_PAKETE ?? `${strudelOrdner()}/packages`;
@@ -125,6 +126,25 @@ export function mitStrudelLog(f) {
     if (typeof SCOPE.logger === 'function') SCOPE.logger(`djk-reset ${++logLauf}`);
     return { wert: f(), zeilen };
   } finally { console.log = alt; }
+}
+/** Bars asked whether a stream pattern evaluates: an error that only comes in a later bar of a cycle counts. */
+export const QUERY_BARS = 16;
+// Strudel swallows an error raised while a pattern is queried (queryArc logs it and answers no events), and some of its parts log one and go on: such a pattern
+// does not evaluate. -> 'Line N: ...' for the first error of the first QUERY_BARS bars, else null. A [warn] line (something skipped, the rest plays) is no error.
+export function queryError(pattern, source) {
+  if (zuDicht(pattern, 1)) return null;   // far over the event limit: the time and memory limits of the caller hold it
+  for (let k = 0; k < QUERY_BARS; k++) {
+    const { wert: thrown, zeilen } = mitStrudelLog(() => {
+      try { pattern.query(new core.State(new core.TimeSpan(k, k + 1), { _cps: 1 })); return null; } catch (e) { return e; }
+    });
+    if (thrown) {
+      const place = errorPlace(thrown, String(source).trim());
+      return `Line ${place?.line ?? 1}: ${String(thrown.message).slice(0, 300)} (${place ? `column ${place.column}, ` : ''}in bar ${k + 1} of the pattern)`;
+    }
+    const logged = zeilen.find((z) => /^\[\w+\] error\b/.test(z));
+    if (logged) return `Line 1: ${logged.slice(0, 300)}`;
+  }
+  return null;
 }
 const TEMPO_HINWEIS = ' (the tempo is the project\'s: leave out setcps/setcpm, change the tempo of the project instead)';
 const tempoHinweis = (quelle) => (/\bsetcp[sm]\s*\(/.test(quelle) ? TEMPO_HINWEIS : '');

@@ -1,13 +1,15 @@
 // Authoring script for the golden project folders. Run by hand, never by a test:
 //   node djk/ui/tests/golden/projekte/generate.mjs
+//   node djk/ui/tests/golden/projekte/generate.mjs --only <slug>     (one folder, for the builders in builders/)
 // Regenerate only on a format bump, and review the diff of every project.json: these files are the promise that a 1.x program
 // opens what an earlier 1.x wrote. The test (tests/golden_projekte.test.mjs) loads them, saves them and compares the bytes.
 // Every file is built from `neuesProjekt` plus literals, checked by `pruefeProjekt` and stored in the form `Projekte.schreibe` writes.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { FORMAT_ALT, FORMAT_ALT2, hebeAufDrei, insertVorgabe, MAX_MAKROS, neuesProjekt, pruefeProjekt, setzeFehlendeZaehler, sortiert } from '../../../project/model.ts';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { insertVorgabe, MAX_MAKROS, neuesProjekt, pruefeProjekt, setzeFehlendeZaehler } from '../../../project/model.ts';
 import { normalisiere } from '../../../project/storage.ts';
+import { legeSpielerProjekt } from '../../../project/commands_loopdeck.ts';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const SHA = (n) => String(n).repeat(64).slice(0, 64);   // 64 hex characters, synthetic
@@ -138,16 +140,15 @@ const BAUER = {
   },
 };
 
-// ---- Task 2: instruments, live, loop decks, scenes ----
+// ---- Task 2: instruments, live, the loop player, scenes ----
 
 const zelle = (id, name, extra = {}) => ({ id, name, farbe: 3, art: 'loop', sha256: SHA(4), beats: 8, bpm: 120, gain_db: 0, pfad_hinweis: 'loop.wav', ...extra });
-const deckSpuren = (gruppeId, ersteNr, ersteId, zellenJe) => [1, 2, 3, 4].map((i) => spur(`s${ersteId + i - 1}`, ersteNr + i - 1, `Deck ${i}`, 'audio', {
-  ausgang: { art: 'gruppe', id: gruppeId }, zellen: zellenJe(i),
-}));
+// the live container in its default layout: track, track, strudel (its group), track
 const lebendig = (name) => {
   const p = neuesProjekt(name);
   p.live = true; p.loop = { an: true, von_beat: 0, bis_beat: 64 };
-  hebeAufDrei(p);   // the default layout track, track, strudel, track
+  p.gruppen = [gruppe('g1', 1, 'STRUDEL', { farbe: '#8a8f98', strudel: {} })];
+  p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'strudel', gruppe: 'g1' }, { typ: 'track' }];
   return p;
 };
 
@@ -170,22 +171,27 @@ Object.assign(BAUER, {
     ];
     return p;
   },
+  // the loop player with slices, envelopes and a channel strip; its place is the one of kind loops
   'loopdeck-scheiben': () => {
     const p = lebendig('Golden loop deck slices');
     const id = 'g2';
-    p.gruppen.push(gruppe(id, 2, 'LOOP 1', { loopdeck: { platz: 1, raster: 'takt' } }));
-    p.plaetze[3] = { typ: 'loops', gruppe: id };
-    p.spuren = deckSpuren(id, 1, 1, (i) => {
-      const z = Array(8).fill(null);
+    p.gruppen.push(gruppe(id, 2, 'LOOP', { loopdeck: { raster: 'takt' } }));
+    p.loopplayer = id;
+    p.plaetze = [...p.plaetze.slice(0, 3), ...Array.from({ length: 5 }, () => ({ typ: 'leer' })), { typ: 'loops', gruppe: id }];
+    const farben = ['#e0a83b', '#d03b8d', '#3bc7d0', '#8a8f98'];
+    p.spuren = Array.from({ length: 8 }, (_, k) => {
+      const i = k + 1, z = Array(8).fill(null);
       if (i === 1) {
         z[0] = zelle('z1', 'Sliced', { scheiben: { teilung: '1/8', grenzen: [0, 2, 4, 6], folge: [1, 3, 2, 4] },
           huellen: [{ ziel: 'gain', punkte: [{ beat: 0, wert: -12 }, { beat: 4, wert: 0, form: 's' }] }, { ziel: 'filter', punkte: [{ beat: 0, wert: -0.5 }] }] });
         z[1] = zelle('z2', 'Hit', { art: 'einmal', beats: 2, farbe: 5 });
         z[2] = { halten: true };
       }
-      return z;
+      return spur(`s${i}`, i, i <= 4 ? `Deck ${i}` : `L${i}`, 'audio', { ausgang: { art: 'gruppe', id }, zellen: z,
+        ...(i <= 4 ? {} : { farbe: farben[i - 5], filter: 0, eq: { tief: 0, mitte: 0, hoch: 0 } }) });
     });
     p.spuren[0].filter = 0.25; p.spuren[0].eq = { tief: -3 }; p.spuren[0].kill = { hoch: true }; p.spuren[0].fx = { 1: true };
+    p.naechste_id = { ...p.naechste_id, gruppe: 2, spur: 9 };   // the counters of the committed file
     return p;
   },
   szenen: () => {
@@ -195,61 +201,25 @@ Object.assign(BAUER, {
     p.szenen = [{ an: ['s1'], aus: ['s2'] }, null, { an: ['s1', 's2'], aus: [] }, null, null, null, null, null];
     p.session = { raster: '4takte', szenen: Array.from({ length: 8 }, (_, i) => ({ id: `sz${i + 1}`, name: ['Intro', 'Build', 'Drop', '', '', '', '', 'Outro'][i], farbe: i,
       ...(i === 2 ? { bpm: 128, takte: 16, folge: 'weiter' } : {}) })) };
+    setzeFehlendeZaehler(p);
+    legeSpielerProjekt(p, { quelle: 'andreas' }).name = 'LOOP';
     return p;
   },
 });
 
-// ---- the /1 and /2 inputs, written in the old shape; the expected /3 files are the lifted models in stored form ----
+// Builder modules: builders/<slug>.mjs exports `slug` and `build(h)`; `h` holds the helpers above. A slug that exists twice is an error.
+const HELFER = { neuesProjekt, spur, audio, midi, gruppe, ret, zelle, SHA };
+const BAUER_DIR = path.join(HIER, 'builders');
+if (fs.existsSync(BAUER_DIR)) {
+  for (const datei of fs.readdirSync(BAUER_DIR).filter((f) => f.endsWith('.mjs')).sort()) {
+    const m = await import(pathToFileURL(path.join(BAUER_DIR, datei)).href);
+    if (typeof m.slug !== 'string' || typeof m.build !== 'function') throw new Error(`builders/${datei}: exports slug and build expected`);
+    if (m.slug in BAUER) throw new Error(`builders/${datei}: slug ${m.slug} already exists`);
+    BAUER[m.slug] = () => m.build(HELFER);
+  }
+}
 
-const ALT = {
-  'alt-1': () => {
-    const p = neuesProjekt('Golden version 1');
-    p.format = FORMAT_ALT;
-    delete p.gruppen; delete p.master;
-    p.spuren = [
-      spur('s1', 1, 'Beat', 'instrument', { geraet: { art: 'intern', name: 'rb338', parameter: { cutoff: 0.3 } },
-        clips: [midi('c1', 'Line', 0, 4, [{ id: 'n1', beat: 0, laenge: 1, ton: 36, vel: 100 }, { id: 'n2', beat: 2, laenge: 1, ton: 43, vel: 90 }])] }),
-      spur('s2', 2, 'Sample', 'audio', { clips: [audio('c2', 'Loop', 0, 8)] }),
-    ];
-    for (const s of p.spuren) delete s.von;   // /1 files have no origin field
-    return p;
-  },
-  'alt-2': () => {
-    const p = neuesProjekt('Golden version 2 live');
-    p.format = FORMAT_ALT2;
-    p.live = true; p.loop = { an: true, von_beat: 0, bis_beat: 64 };
-    p.gruppen = [
-      gruppe('g1', 1, 'SEQ', { seq: { schema: 2, platz: 1 } }),
-      gruppe('g2', 2, 'LOOP 1', { loopdeck: { platz: 1, raster: 'takt' } }),
-    ];
-    p.returns = [ret('r1', 1, 'Hall'), ret('r2', 2, 'Delay')];
-    p.spuren = [
-      spur('s1', 1, 'Pattern', 'instrument', { ausgang: { art: 'gruppe', id: 'g1' }, sends: [{ id: 'r1', db: -10 }, { id: 'r2', db: -14 }],
-        geraet: { art: 'intern', name: 'rb338', parameter: {} },
-        clips: [midi('c1', 'Pattern', 0, 64, [{ id: 'n1', beat: 0, laenge: 0.25, ton: 36, vel: 100 }])] }),
-      ...deckSpuren('g2', 2, 2, (i) => { const z = Array(8).fill(null); if (i === 1) z[0] = zelle('z1', 'Loop'); return z; }),
-    ];
-    p.naechste_id = { spur: 6, clip: 2, gruppe: 3, return: 3, zelle: 2 };
-    return p;
-  },
-  'alt-2-produktion': () => {
-    const p = neuesProjekt('Golden version 2 production');
-    p.tempo_bpm = 110;
-    p.returns = [ret('r1', 1, 'Hall')];
-    p.spuren = [spur('s1', 1, 'Keys', 'instrument', { sends: [{ id: 'r1', db: -8 }], geraet: { art: 'intern', name: 'rb338', parameter: {} },
-      clips: [midi('c1', 'Keys', 0, 4, [{ id: 'n1', beat: 0, laenge: 1, ton: 60, vel: 90 }])] })];
-    // a stored /2 production file already holds every default the loader fills (origin, counters): the lift only changes the format string
-    setzeFehlendeZaehler(p);
-    const r = pruefeProjekt(p);
-    if ('fehler' in r) throw new Error(`alt-2-produktion: ${r.fehler}`);
-    const fertig = normalisiere(r.projekt);
-    fertig.format = FORMAT_ALT2;
-    return fertig;
-  },
-};
-
-const alsDatei = (x) => JSON.stringify(sortiert(x), null, 1) + '\n';
-
+export const SLUGS = () => Object.keys(BAUER);
 export function baue(slug) {
   const p = BAUER[slug]();
   setzeFehlendeZaehler(p);
@@ -259,20 +229,12 @@ export function baue(slug) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  for (const slug of Object.keys(BAUER)) {
+  const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
+  if (process.argv.includes('--only') && (!only || !(only in BAUER))) throw new Error(`--only: unknown slug ${only}`);
+  for (const slug of only ? [only] : Object.keys(BAUER)) {
     const ordner = path.join(HIER, slug);
     fs.mkdirSync(ordner, { recursive: true });
     fs.writeFileSync(path.join(ordner, 'project.json'), baue(slug));
     console.log(`wrote ${slug}`);
-  }
-  for (const slug of Object.keys(ALT)) {
-    const ordner = path.join(HIER, slug);
-    fs.mkdirSync(ordner, { recursive: true });
-    const alt = ALT[slug]();
-    const r = pruefeProjekt(alt);
-    if ('fehler' in r) throw new Error(`${slug}: ${r.fehler}`);
-    fs.writeFileSync(path.join(ordner, 'project.json'), alsDatei(alt));
-    fs.writeFileSync(path.join(ordner, 'erwartet-3.json'), JSON.stringify(normalisiere(r.projekt), null, 1) + '\n');
-    console.log(`wrote ${slug} (old shape and lifted)`);
   }
 }

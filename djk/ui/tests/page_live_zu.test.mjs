@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
+import { voll } from './helpers/places.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const PLAETZE = [{ typ: 'seq', gruppe: 'g2' }, { typ: 'track' }, { typ: 'strudel', gruppe: 'g1' }, { typ: 'track' }];
@@ -18,7 +19,7 @@ const hinweise = () => attrappe.body.querySelectorAll('[data-platz-hinweis]').ma
 
 before(async () => {
   installiere({ html: fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'),
-    antworten: { 'GET /bestand': { j: [] }, 'GET /loops': { j: [] }, 'GET /lage': () => ({ j: lage ? { plaetze: PLAETZE, container: [] } : {} }), 'GET /proj/aktuell': () => ({ j: aktuell }) } });
+    antworten: { 'GET /bestand': { j: [] }, 'GET /loops': { j: [] }, 'GET /lage': () => ({ j: lage ? { plaetze: voll(PLAETZE), container: [] } : {} }), 'GET /proj/aktuell': () => ({ j: aktuell }) } });
   await import('../public/app.js');
   ansicht = await import('../public/slots_view.js');
   la = await import('../public/live_view.js');

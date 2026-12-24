@@ -7,8 +7,11 @@ import { BEFEHLE, SPIELKANAELE, playerVonContainer } from './contract.mjs';
 import { llround } from './clock.mjs';
 import { offen, sicht } from './level.mjs';
 import { gueltig } from './listening_slip.mjs';
+import { isStream, numberPattern, placeOfPad, pultDevicePorts, pultStreamMidiPorts } from '../pult.ts';
 
-const ZIEL = /^(midi:[1-4]:([1-9]|1[0-6])|bk:\S{0,64})$/;
+// a device port (the cable to an external instrument) takes no stream
+const STREAM_PORTS = Array.from({ length: pultStreamMidiPorts }, (_, i) => i + 1).filter((p) => !pultDevicePorts.includes(p));
+const ZIEL = new RegExp(`^(midi:(${STREAM_PORTS.join('|')}):([1-9]|1[0-6])|bk:\\S{0,64})$`);
 
 function hsMuster(K, kanal, muster, beat) {
   const schluessel = `deck/${playerVonContainer(kanal)}`;   // the Hörschein key is the player name (C7)
@@ -71,7 +74,7 @@ function fenster(K, m, von) {
 
 const schussArt = {
   pruefeEin(K, t) {
-    if (t.pad !== 1 && t.pad !== 2) return 'ausserhalb_bereich';
+    if (placeOfPad(t.pad) === 0) return 'ausserhalb_bereich';
     if (t.politik !== 0 && t.politik !== 1) return 'ausserhalb_bereich';
     return null;
   },
@@ -102,7 +105,7 @@ export default {
   },
   befehle: {
     '/erz/strom': (K, a, b) => {
-      if (!(a.strom >= 1 && a.strom <= 16) || !ZIEL.test(a.ziel)) return K.q(b, 6, 'ausserhalb_bereich');
+      if (!isStream(a.strom) || !ZIEL.test(a.ziel)) return K.q(b, 6, 'ausserhalb_bereich');
       K.sofort(b, () => { K.erz.stroeme.set(a.strom, { ziel: a.ziel }); return null; });
     },
     '#bundle': (K, m, b, von) => fenster(K, m, von),
@@ -112,7 +115,7 @@ export default {
     // a pad hit is a single message without receipt (INTERFACES 4.8); out-of-range values are a protocol error
     '/erz/pad': (K, a, b, von) => {
       const { strom, note, velocity } = a;
-      if (!(strom >= 1 && strom <= 16) || !(note >= 0 && note <= 255) || !(velocity >= 0 && velocity <= 1)) return K.protokollfehler('/erz/pad', 'protokoll', von);
+      if (!isStream(strom) || !(note >= 0 && note <= 255) || !(velocity >= 0 && velocity <= 1)) return K.protokollfehler('/erz/pad', 'protokoll', von);
       K.erz.pads.push({ strom, note, velocity });
     },
     '/k/schuss': (K, a, b) => {

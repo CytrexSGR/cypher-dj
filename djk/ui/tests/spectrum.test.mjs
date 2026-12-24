@@ -20,11 +20,11 @@ test('bands: 29 centres 1000 x 2^(i/3), 24.8 Hz .. 16 kHz, labels', () => {
   assert.equal(bandText(28), '16 kHz');
 });
 
-test('selector values: 10 entries, 1..4 the containers, 5..8 the buses, 9 the master (pult.json wire order)', () => {
-  assert.equal(SPEKTRUM_QUELLEN.length, 10);
-  assert.deepEqual(SPEKTRUM_QUELLEN, ['off', 'deck/1', 'deck/2', 'pad/1', 'pad/2', 'bus/1', 'bus/2', 'bus/3', 'bus/4', 'master']);
+test('selector values: 15 entries, 1..9 the containers, 10..13 the buses, 14 the master (pult.json wire order)', () => {
+  assert.equal(SPEKTRUM_QUELLEN.length, 15);
+  assert.deepEqual(SPEKTRUM_QUELLEN, ['off', 'deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1', 'bus/1', 'bus/2', 'bus/3', 'bus/4', 'master']);
   assert.equal(quellenText(3), 'CONTAINER C');
-  assert.equal(quellenText(9), 'MASTER');
+  assert.equal(quellenText(14), 'MASTER');
   assert.equal(quellenText(99), '');
 });
 
@@ -67,7 +67,7 @@ test('tag rule: a frame counts only for the selected source', () => {
   assert.equal(rahmenGilt({ kanal: 'deck/2' }, 2), true);
   assert.equal(rahmenGilt({ kanal: 'deck/1' }, 2), false, 'a late frame of the previous source');
   assert.equal(rahmenGilt({ kanal: 'deck/1' }, 0), false, 'nothing selected');
-  assert.equal(rahmenGilt({ kanal: 'master' }, 9), true);
+  assert.equal(rahmenGilt({ kanal: 'master' }, 14), true);
   assert.equal(rahmenGilt(null, 5), false);
 });
 

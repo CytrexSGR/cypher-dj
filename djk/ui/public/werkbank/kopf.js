@@ -158,6 +158,12 @@ export function bindeKopf(ctx) {
       if (!(await ctx.aendere(`Length ${n} bar${n === 1 ? '' : 's'}`, [laengeBefehl(n)]))) { setzeWartet(false); return; }
       ctx.melde(schleifeText(n));
     }
+    // The machine of a module is a launcher run of its own (see STOP): PLAY launches the pattern it shows, unless that pattern is empty.
+    const slot = ctx.zelle?.slot?.() ?? 1;
+    if (maschinenGruppe(st.projekt) && st.projekt.spuren.some((s) => s.mzellen?.[slot - 1])) {
+      const m = await ctx.holeJson('/maschine/start', { platz: 1, muster: slot });
+      if (m.status !== 200) ctx.melde(ctx.antwortText(m), true);
+    }
     const r = await ctx.holeJson('/proj/transport', { aktion: 'start', beat: 0 });
     const q = r.j?.quittung;
     if (r.status !== 200) scheitert(ctx.antwortText(r));

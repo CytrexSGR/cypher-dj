@@ -1,5 +1,6 @@
 // Sidechain key verdict without any command machinery: the rules that need the project (levels of nested groups, ancestors, track cycles).
 // Split from routing_rules.ts so that model.ts can check a loaded project (pruefeAlles) without an import cycle through commands.ts.
+import { isPlace, playerOfPlace } from '../../contract/pult.ts';
 import { alleInserts, type Gruppe, type Insert, type Projekt } from './model.ts';
 import { SCHLUESSEL_DJ, SCHLUESSEL_ZELLEN, type SchluesselAntwort, type SchluesselArt } from './key_table.ts';
 
@@ -94,7 +95,9 @@ export function bewerte(p: Projekt, traegerId: string, key: SchluesselFrage, aus
   if (q === 'deck' || q === 'erz' || q === 'pad') {
     antwort = SCHLUESSEL_DJ.find((e) => e.quelle === q && key.nr >= e.von && key.nr <= e.bis)?.antwort ?? 'quelle';   // everything not listed is 'quelle'
     warum = antwort === 'zyklus' ? 'it is the input the arrangement output goes into'
-      : 'it is not available in the block of the arrangement (computed after the production mixer)';
+      : q === 'deck' && isPlace(key.nr) && playerOfPlace(key.nr) === null
+        ? `place ${key.nr} has no player: what sounds there is the arrangement itself (key the loop player's track or group instead)`
+        : 'it is not available in the block of the arrangement (computed after the production mixer)';
   } else {
     antwort = SCHLUESSEL_ZELLEN[v.art][q][key.punkt];
     if (v.art === q && v.art !== 'pm' && v.nr === key.nr) {

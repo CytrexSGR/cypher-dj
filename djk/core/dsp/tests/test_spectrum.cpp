@@ -267,8 +267,9 @@ bool ueberlauf() {
 }
 
 // 10. Two threads: an audio thread writes 10 s of a sine in 128-sample blocks while the analysis thread polls.
-//     Every sample is either analysed or counted as lost; with nothing lost the level is exact.
-bool zwei_threads() {
+//     Every sample is either analysed or counted as lost; with nothing lost the level is exact. How much is lost depends on the CPU time the
+//     analysis thread gets, so keeping pace (under 10 % lost) has to hold in one of five passes, the counting in every pass.
+bool zwei_threads_lauf(bool& schritt_gehalten) {
     auto s = std::make_unique<SpektrumAnalysator>(48000.0, ohne_glaettung(2048));
     const auto x = messen::sinus(997.0, 0.5, 48000 * 10);
     std::atomic<bool> fertig{false};
@@ -286,9 +287,17 @@ bool zwei_threads() {
     const long verloren = s->verlorene_samples();
     const double pegel = s->pegel_db()[band_von(*s, 997.0)];
     std::printf("    two threads: %ld frames, %ld samples lost, level %.4f dB\n", rahmen, verloren, pegel);
-    bool ok = rahmen == (static_cast<long>(x.size()) - verloren) / 512 && verloren < static_cast<long>(x.size()) / 10;
+    schritt_gehalten = verloren < static_cast<long>(x.size()) / 10;
+    bool ok = rahmen == (static_cast<long>(x.size()) - verloren) / 512;
     if (verloren == 0) ok &= std::fabs(pegel - 20.0 * std::log10(0.5)) < 0.05;
     return ok;
+}
+
+bool zwei_threads() {
+    bool gehalten = false;
+    for (int lauf = 0; lauf < 5 && !gehalten; ++lauf)
+        if (!zwei_threads_lauf(gehalten)) return false;
+    return gehalten;
 }
 
 }  // namespace

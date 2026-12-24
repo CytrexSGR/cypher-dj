@@ -3,7 +3,7 @@
 // gegen den Vertragstext und gegen djk/contract/osc.json ab (tests/contract.test.mjs).
 
 import { INSERT_REGLER_ZEILEN } from './insert_controls.mjs';
-import { pultContainerPfad, pultBusPfad, pultBkN } from '../pult.ts';   // container core V1: the one table of the containers
+import { pultContainerPfad, pultBusPfad, pultBkN, entityAlternation, playerOfPlace, pultContainerPlayer, pultPlayerNumbers } from '../pult.ts';   // container core V1: the one table of the containers
 import { reglerZeilen } from '../controls_lines.ts';
 
 export const PROTOKOLL = 1;
@@ -64,9 +64,15 @@ export const BEFEHLE = {
   '/k/fx/zuweisung': f('hsisi', 'id quelle einheit kanal an'),                          // AUFTRAG 2026-09-28 (§4.10)
   '/k/fx/routing': f('hsi', 'id quelle routing'),                                        // Ohr Task 15 (§4.10)
   '/k/container/quelle': f('hsii', 'id quelle container art'),   // container core (§4.10)
+  '/k/container/input': f('hsiiii', 'id quelle container paar versatz verzoegerung'),   // audio inputs on a place (§4.10)
+  '/k/ext/clock': f('hsii', 'id quelle port an'),   // external instruments on a device port (§4.14)
+  '/k/ext/run': f('hsii', 'id quelle port an'),
+  '/k/ext/lead': f('hsii', 'id quelle port samples'),
+  '/k/ext/probe': f('hsiiiii', 'id quelle port paar art kanal ton'),
   '/k/kanal/graph': f('hsss', 'id quelle kanal name'),   // Baukasten S3c (§4.10)
   '/k/graph/frage': f('hs', 'id quelle'),   // Baukasten S16 (§4.10)
   '/k/loop/rec': f('hsiss', 'id quelle beats name abgriff'),
+  '/k/loop/rec_ende': f('hss', 'id quelle name'),
   '/k/arr/laden': f('hsi', 'id quelle nr'),                                       // D1 K1 (§4.11)
   '/k/arr/laden_ab': f('hsid', 'id quelle nr ab_beat'),                          // studio jam stage 1 (§4.11)
   '/k/arr/start': f('hsdi', 'id quelle start_beat quant'),
@@ -79,6 +85,7 @@ export const BEFEHLE = {
   '/k/arr/ins_host': f('hsii', 'id quelle h gesund'),                                // plan 1.11 T5 (§4.11)
   '/k/arr/ins_mess': f('hsi', 'id quelle h'),                                         // plan 1.11 T5 (§4.11)
   '/k/arr/export_lauf': f('hssdd', 'id quelle pfad von_beat bis_beat'),               // plan 1.11 T12 (§4.11)
+  '/k/scope/tap': f('hsiiiii', 'id quelle slot kind nr point art'),                   // live tap (§4.13); the stand-in has no scope ring and no handler for it
   '/k/hand/stellung': f('hssf', 'id quelle pfad wert'),                               // §4.3: the position a bridge gave a device control (value feedback)
   '/k/hand/frei': f('hss', 'id quelle pfade'),                                      // §4.3: a project switch releases the human holder
   '/k/arr/auto': f('hsisi', 'id quelle spur ziel an'),                              // 1.12 Slice 3 (§4.11)
@@ -87,6 +94,8 @@ export const BEFEHLE = {
   '/k/arr/zelle_start': f('hssidd', 'id quelle spur zelle ab_beat versatz_beats'),     // loop deck V0 (§4.11)
   '/k/arr/zelle_stopp': f('hssd', 'id quelle spur ab_beat'),                          // loop deck V0 (§4.11)
   '/k/arr/geraet_wert': f('hssif', 'id quelle spur param wert'),                      // groove machines, live knob (§4.11)
+  '/k/arr/zelle_verwerfen': f('hssd', 'id quelle spur ab_beat'),                      // takes a waiting launch back (§4.11)
+  '/k/arr/geraet_wert_start':f('hssifd', 'id quelle spur param wert ab_beat'),       // the knob value of a waiting start (§4.11)
   '/k/arr/note': f('hsiii', 'id quelle spur ton vel'),                              // sampler plan A1 task 7 (§4.11)
   '/test/hand': f('sfh', 'pfad midi_roh sample'),
   '/test/klick': f('hssi', 'id quelle kanal an'),
@@ -105,6 +114,7 @@ export const AUSGABEN = {
   '/zustand/mix': f('sfffff', 'kanal gate_db mb_tief_db mb_mitte_db mb_hoch_db lim_db'),   // 1.15 A6 (§5.5d), type entry only: the Attrappe never sends it
   '/e/ins_gr': f('sf', 'kanal gr_db'),   // 1.10 slice 4a (§5.5f), type entry only: the Attrappe never sends it
   '/e/stufe_pegel': f('sff', 'kanal ein_db aus_db'),   // device faces T9 (§5.5g), type entry only: the Attrappe never sends it
+  '/e/graph_late': f('ii', 'strom blocks'),   // §5.5h, type entry only: the Attrappe never sends it
   '/zustand/spektrum': f('sis', 'kanal rahmen pegel'),   // 1.15 A6 (§5.5e), type entry only: the sender is the real core (A7b)
   '/pegel': f('sfffffff', 'kanal spitze_db echtspitze_dbtp lufs_m lufs_s band_tief_db band_mitte_db band_hoch_db'),
   '/e/regler': f('sfshd', 'pfad wert halter sample beat'),
@@ -133,7 +143,10 @@ export const AUSGABEN = {
   '/e/fx/zuweisung': f('isi', 'einheit kanal an'),                          // AUFTRAG 2026-09-28 (§5.12)
   '/e/fx/routing': f('i', 'routing'),                                       // Ohr Task 15 (§5.12)
   '/e/container/quelle': f('ii', 'container art'),   // container core (§5.12)
+  '/e/ext': f('iiii', 'port uhr lauf lead'),   // external instruments (§5.15)
+  '/e/ext/probe': f('hiii', 'id port samples quantum'),
   '/e/kanal_limiter': f('ii', 'gebaut latenz_samples'),                             // 1.15 A5c (§5.12)
+  '/e/replay': f('ii', 'running rows'),   // the row replay to a new subscriber (§5.12); the mock keeps no rows and never sends it
   '/e/graph': f('ss', 'kanal name'),   // Baukasten S16 (§5.12)
   '/e/mitschnitt': f('siid', 'name beats status ab_beat'),
   '/zustand/arr': f('iiidhdif', 'nr status loop_an projekt_beat ursprung_sample start_beat metronom_an limiter_db'),   // D1 K1 (§5.13)
@@ -167,7 +180,7 @@ export const GRUENDE = new Set(['zu_spaet', 'regler_beim_menschen', 'regler_verp
   'unbekannter_regler', 'unbekanntes_deck', 'ausserhalb_bereich', 'kein_hoerschein', 'hoerschein_anderer_kanal',
   'hoerschein_anderer_inhalt', 'hoerschein_anderes_tempo', 'hoerschein_abgelaufen', 'hoerschein_anderer_abschnitt',
   'ziel_ungehoert', 'keine_stems', 'invariante_sub_doppelt', 'invariante_master_leer', 'deck_beruehrt', 'deck_hoerbar',
-  'deck_laeuft', 'nicht_geladen', 'material_fehlt', 'pruefung', 'budget_speicher', 'karte_voll', 'tempo_rampe', 'ki_gestoppt',
+  'deck_laeuft', 'nicht_geladen', 'material_fehlt', 'pruefung', 'budget_speicher', 'karte_voll', 'tempo_rampe', 'tempo_karte', 'ki_gestoppt',
   'kein_stretcher', 'hand', 'abbruch', 'ki_stopp', 'unbekannte_adresse', 'falsche_typen', 'protokoll',
   'form',                                                                                   // §16.2 Kern (net.cpp /k/hoerschein)
   'datei_fehlt', 'format', 'audio_fehlt', 'zu_gross', 'spur_bereich', 'reserviert',       // D1 K1 (§4.11)
@@ -177,15 +190,17 @@ export const GRUENDE = new Set(['zu_spaet', 'regler_beim_menschen', 'regler_verp
   'laeuft', 'host_fehlt', 'kein_rueckweg', 'belegt', 'schreiber_ueberlauf', 'zelle_leer',
   'live_ohne_container', 'dj_doppelt', 'send_ausser_modul',
   'zellen_ungueltig',
-  'latenz']);   // container core V3 and session view K2 (typed only, the mock does not send them); latenz: insert latency over 128 samples (§16.2)
+  'latenz', 'zu_lang']);   // container core V3 and session view K2 (typed only, the mock does not send them); latenz: insert latency over 128 samples (§16.2)
 
 // §1.5 channels (container core): the four containers are the channel strips, then the four buses. Player N (deck/1..4, stem/* and the
 // player state) sounds through container N. DECKS, ERZ and PADS are gone; istDeck and deckNr mean "path of a player".
+// Player n sounds through the place bound to it (pult.json binding); place numbers and player numbers are kept apart below.
 export const BUSSE = [...pultBusPfad];
 export const SPIELKANAELE = [...pultContainerPfad];     // channels that can become "hörbar", order A..D
 export const KANALZUG_KANAELE = [...SPIELKANAELE, ...BUSSE];
-export const containerVonPlayer = (n) => pultContainerPfad[n - 1];
-export const playerVonContainer = (k) => pultContainerPfad.indexOf(k) + 1;   // 0 when k is no container
+export const containerVonPlayer = (n) => pultContainerPfad[pultContainerPlayer.indexOf(n)];   // strip of the place bound to player n, undefined when none
+export const placeOfStrip = (k) => pultContainerPfad.indexOf(k) + 1;   // place number of a strip path, 0 when k is no place strip
+export const playerVonContainer = (k) => playerOfPlace(placeOfStrip(k)) ?? 0;   // player bound to the place of strip k, 0 when none
 
 // The rows come from the one shared module (controls_lines.ts, expanded here in the order of this table); 'linear' is 'lin' in the stand-in. The insert
 // rows are generated from docs/interfaces/insert_module.json (insert_controls.mjs); the namenslisten checker compares the table with the core table.
@@ -199,12 +214,13 @@ export const BK_KANAELE = [...pultContainerPfad];
 export { BK_SEND_KANAELE, PLUG_HOSTS, PLUG_KNOEPFE, PLUGI_HOSTS } from '../controls_lines.ts';   // S14 send graph channels; plug rows plug/<h>/k<m>
 
 export const kanalVon = (pfad) => REGLER.get(pfad)?.kanal ?? null;
-export const istDeck = (k) => typeof k === 'string' && /^deck\/[1-4]$/.test(k);
+const PLAYER_PATH = new RegExp(`^(?:${entityAlternation('player')})$`);
+export const istDeck = (k) => typeof k === 'string' && PLAYER_PATH.test(k);
 export const deckNr = (k) => Number(k.split('/')[1]);
 
 // §7.4 LED-Namen
 export const LEDS = new Set(['vorschlag', 'plan_laeuft', 'rueckfall', 'notbahn', 'ki_gestoppt',
   'autonomie_0', 'autonomie_1', 'autonomie_2', 'autonomie_3',
-  ...[1, 2, 3, 4].flatMap((n) => ['halter_andreas', 'halter_cypher', 'hoerschein_ok', 'hoerschein_rot', 'frist', 'loop', 'roll'].map((x) => `deck${n}_${x}`))]);
+  ...pultPlayerNumbers.flatMap((n) => ['halter_andreas', 'halter_cypher', 'hoerschein_ok', 'hoerschein_rot', 'frist', 'loop', 'roll'].map((x) => `deck${n}_${x}`))]);
 
 export const ID_MUSTER = /^[a-z0-9_-]{1,24}$/;

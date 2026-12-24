@@ -5,7 +5,7 @@
 # der Loop auf demselben Raster weiter wie C selbst (Strudel Stufe 1: Abstand Burst → Klick Z1 11 365, Streuung 0).
 set -uo pipefail
 DJK=$(cd "$(dirname "$0")/../.." && pwd)
-PY=$DJK/werkstatt/.venv/bin/python
+. "$DJK/start/orte.sh"; PY=$(orte_python)
 I=i; SFX=-i; V=9000
 KP=$((47100 + V))
 O=$(mktemp -d "${TMPDIR:-/tmp}/mitschnitt-durchstich-XXXX")

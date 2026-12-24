@@ -9,6 +9,7 @@
 #include "cypherdj/box.h"
 #include "cypherdj/net.h"
 #include "cypherdj/net_help.h"
+#include "cypherdj/pult_table.h"
 #include "cypherdj/signalbox/controls.h"
 
 namespace cdj {
@@ -140,7 +141,7 @@ bool Netz::ki_paket(const v::Adresse* a, const osc::Nachricht& m) {
     const char* ziel = m.werte[f::ziel].s;
     const int samples = m.werte[f::samples].i;
     const int strom = latenz_strom(ziel), fx = ziel_nummer(ziel, "fx/");
-    const bool fx_ok = fx >= 1 && fx <= 4;
+    const bool fx_ok = is_send(fx);
     if (!quelle_ok(b.quelle) || (strom < 0 && !fx_ok) || samples < 0 || samples > LATENZ_MAX_SAMPLES) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return true;

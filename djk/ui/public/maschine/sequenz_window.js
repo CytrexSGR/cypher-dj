@@ -8,6 +8,7 @@
 // baueSequenzFenster(slot, { sende(pfad, daten), platz, stand() -> MEintrag | null, projekt() -> live project, beat() -> beat | null, seite, beiAenderung(),
 //   sichtbar(), fokus?(nr) }) -> { knoten, zeichne(ansicht), schliesse() }
 import { el, melde } from '../page_state.js';
+import { pultPlaceIds } from '../pult.js';
 import { sequenzAnsicht, kopfSchritt, fensterVon, zellKlasse } from './sequenz_model.js';
 import { bearbeitMuster } from './model.js';
 import { bereichVon } from './area_choice.js';
@@ -103,7 +104,7 @@ export function baueSequenzFenster(slot, opt) {
     v.zeilen.forEach((z, r) => {
       const b = bau.zeilen[r];
       b.zeile.classList.toggle('stumm', z.stumm);
-      b.zeile.title = `${z.spur?.name || `M${platz}.${z.nr}`} · pattern ${z.slot}${z.stumm ? ' (muted)' : ''}`;
+      b.zeile.title = `${z.spur?.name || `${pultPlaceIds[platz - 1]}.${z.nr}`} · pattern ${z.slot}${z.stumm ? ' (muted)' : ''}`;
       if (v.art === 'raster') {
         const t = feldLabel(z.spur, z.nr);
         if (b.kopf.textContent !== t) b.kopf.textContent = t;

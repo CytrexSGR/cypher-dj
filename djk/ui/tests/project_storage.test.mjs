@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { Projekte, AblageFehler, normalisiere, projektWurzelVorgabe, arbeitsordnerVorgabe, projektSlug } from '../project/storage.ts';
+import { alsAntwort } from '../areas/proj/area.ts';
 import { Verlauf, aendere } from '../project/history.ts';
 import { kanonisch, neuesProjekt } from '../project/model.ts';
 import { startzeit } from '../lock.ts';
@@ -67,6 +68,39 @@ test('lies: unbekannt 404, Slug-Muster 400 (kein ../), kaputtes JSON 409 json_ka
   fs.mkdirSync(path.join(w, 'f')); fs.writeFileSync(path.join(w, 'f', 'project.json'), JSON.stringify({ format: 'x' }));
   assert.throws(() => pr.lies('f'), (e) => e.code === 409 && e.fehler === 'projekt_ungueltig');
   assert.equal(fs.readFileSync(path.join(w, 'k', 'project.json'), 'utf8'), '{nein');
+});
+
+test('a file of an old format is refused with one sentence; project.json and its history stay byte for byte', (t) => {
+  const w = tmpOrdner(t); const pr = new Projekte(w);
+  for (const n of [1, 2, 3]) {
+    const slug = `old-${n}`, ordner = path.join(w, slug);
+    const datei = JSON.stringify({ format: `cypherdj-projekt/${n}`, name: 'Old', rev: 4, wiedergabe_rev: 4 });
+    const log = '{"nr":1,"rev":9}\n{"nr":2,"rev":10';   // ahead of the project and torn: opening would tidy it
+    fs.mkdirSync(ordner); fs.writeFileSync(path.join(ordner, 'project.json'), datei); fs.writeFileSync(path.join(ordner, 'undo.jsonl'), log);
+    const satz = `format: "cypherdj-projekt/${n}" cannot be opened, this program reads cypherdj-projekt/4 only and leaves the file as it is; a project from 1.x is converted once with tools/convert-1x/convert (INSTALL.md, "Upgrading from 1.x")`;
+    for (const [weg, f] of [['lies', () => pr.lies(slug)], ['oeffne', () => pr.oeffne(slug)], ['verlauf', () => pr.verlauf(slug)]]) {
+      assert.throws(f, (e) => e instanceof AblageFehler && e.code === 409 && e.fehler === 'projekt_ungueltig' && e.message === `projekt_ungueltig: ${satz}`, `${weg} ${slug}`);
+    }
+    assert.equal(fs.readFileSync(path.join(ordner, 'project.json'), 'utf8'), datei);
+    assert.equal(fs.readFileSync(path.join(ordner, 'undo.jsonl'), 'utf8'), log);
+    assert.deepEqual(fs.readdirSync(ordner).sort(), ['project.json', 'undo.jsonl'], 'no lock, no copy, no leftover');
+  }
+});
+
+test('the answer to the page names the converter: a person reads `text`, not `detail`', (t) => {
+  const w = tmpOrdner(t); const pr = new Projekte(w);
+  fs.mkdirSync(path.join(w, 'old'));
+  fs.writeFileSync(path.join(w, 'old', 'project.json'), JSON.stringify({ format: 'cypherdj-projekt/3', name: 'Old', rev: 1, wiedergabe_rev: 1 }));
+  for (const f of [() => pr.lies('old'), () => pr.oeffne('old')]) {
+    let thrown; try { f(); } catch (e) { thrown = e; }
+    const a = alsAntwort(thrown, { log: () => {} });
+    assert.deepEqual([a.code, a.j.fehler], [409, 'projekt_ungueltig']);
+    assert.match(a.j.text, /^format: "cypherdj-projekt\/3" cannot be opened.*tools\/convert-1x\/convert/);
+  }
+  // negative control: another invalid project keeps the general text
+  fs.writeFileSync(path.join(w, 'old', 'project.json'), JSON.stringify({ format: 'cypherdj-projekt/4', name: 'Broken' }));
+  let thrown; try { pr.lies('old'); } catch (e) { thrown = e; }
+  assert.doesNotMatch(alsAntwort(thrown, { log: () => {} }).j.text, /convert/);
 });
 
 test('verlauf(slug): öffnet undo.jsonl des Projekts; Speichern + Verlauf überleben ein neues Projekte-Objekt (= Server-Neustart)', (t) => {

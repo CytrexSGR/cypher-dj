@@ -735,6 +735,35 @@ test('recording: stop ends the broadcast first and the recording second', async 
   assert.deepEqual([e.offen, e.aufnahme], [false, { datei: '/tmp/attrappe/mix-1.wav' }]);
 });
 
+test('recording: stopping the last target by its name is a full stop: the sender is gone, the recording and the history entry are closed', async (t) => {
+  const s = await bauMitAufnahme(t);
+  await lege(s, { ...ICE, name: 'a', mount: '/a.mp3' });
+  await lege(s, { ...ICE, name: 'b', mount: '/b.mp3' });
+  await s.post('/sendung/start', { ziele: ['a', 'b'], aufnahme: true });
+  await s.post('/sendung/stopp', { ziel: 'a' });
+  const r = await s.post('/sendung/stopp', { ziel: 'b' });
+  assert.equal(r.code, 200, r.text);
+  assert.equal(await s.l.aktiv(EINHEIT), false, 'the answer comes when the sender has ended');
+  assert.deepEqual(r.j.aufnahme, { datei: s.rec.datei }, 'the answer names the recording');
+  assert.equal(s.rec.laeuft, false);
+  assert.ok(!fs.existsSync(path.join(s.shm, 'start.json')), 'the start file is gone');
+  const [e] = await verlauf(s);
+  assert.deepEqual([e.offen, e.geschaetzt ?? false], [false, false], 'a clean end, not an estimate');
+});
+
+test('stopping the only target that still sends is a full stop, also when another one of the run has failed before', async (t) => {
+  const s = await bau(t);
+  await lege(s, { ...ICE, name: 'a', mount: '/a.mp3' });
+  await lege(s, { ...ICE, name: 'b', mount: '/b.mp3' });
+  s.modus.wert = 'teilausfall';
+  assert.equal((await s.post('/sendung/start', { ziele: ['a', 'b'] })).code, 200);
+  assert.equal((await s.get('/sendung/stand')).j.ziele.a.zustand, 'failed');
+  const r = await s.post('/sendung/stopp', { ziel: 'b' });
+  assert.equal(r.code, 200, r.text);
+  assert.equal(await s.l.aktiv(EINHEIT), false, 'the answer comes when the sender has ended');
+  assert.ok(!fs.existsSync(path.join(s.shm, 'start.json')), 'the start file is gone');
+});
+
 test('recording: stopping one target leaves the recording alone; a refusal of the recorder at the end does not undo the stop', async (t) => {
   const s = await bauMitAufnahme(t);
   await lege(s, { ...ICE, name: 'a', mount: '/a.mp3' });

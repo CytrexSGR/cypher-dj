@@ -1,6 +1,7 @@
 // D4 S2: POST /graph checks the latency of an effect graph against the place before anything reaches the core. The strips, the sends and the insert of erz/1..3 take up to
 // 128 samples (uncompensated), the master none; the answer is 409 latenz_zu_hoch with a text a player understands. A core receipt 6 `latenz` maps to the same answer, the other
 // receipt-6 reasons carry a text. Server in-process without a kern (stand-in as in graph_master.test.mjs).
+import { pultContainerPfad } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -135,6 +136,6 @@ test('POST /graph: a core receipt 6 latenz (an older page server state, a race) 
 test('GET /graph/plaetze: strips and sends say 128, the master 0', async (t) => {
   const { o } = await stapel(t);
   const { plaetze } = await (await hol(`http://127.0.0.1:${47300 + K}/graph/plaetze?ebene=pult`)).json();
-  assert.deepEqual(plaetze.map((p) => [p.id, p.latenz_max]), [['deck/1', 128], ['deck/2', 128], ['pad/1', 128], ['pad/2', 128], ['fx/3', 128], ['fx/4', 128], ['master', 0]]);
+  assert.deepEqual(plaetze.map((p) => [p.id, p.latenz_max]), [...[...pultContainerPfad, 'fx/3', 'fx/4'].map((id) => [id, 128]), ['master', 0]]);
   void o;
 });

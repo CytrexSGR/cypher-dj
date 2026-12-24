@@ -218,8 +218,14 @@ const kanon = (x: unknown): unknown => {
   if (x !== null && typeof x === 'object') return Object.fromEntries(Object.keys(x).sort().map((k) => [k, kanon((x as Record<string, unknown>)[k])]));
   return x;
 };
+// The note fields a pattern never writes, so any of them is hand work. They count only where set: a fingerprint stored without them stays valid.
+const HAND_FELDER = ['chance', 'wdh', 'versatz', 'bed', 'retrig', 'schleife'] as const;
 /** Fingerprint of what a clip plays and automates (notes without their ids, envelopes): stored when a pattern makes the clip, compared before the next run. */
 export function musterAbdruck(clip: Pick<MidiClip, 'noten' | 'huellkurven'>): string {
-  const noten = clip.noten.map((n) => [n.beat, n.laenge, n.ton, n.vel]).sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1] || a[3] - b[3]);
+  const noten = clip.noten.map((n) => {
+    const hand = HAND_FELDER.filter((k) => n[k] !== undefined).map((k) => [k, kanon(n[k])]);
+    return [n.beat, n.laenge, n.ton, n.vel, ...(hand.length ? [hand] : [])];
+  }).sort((a, b) => (a[0] as number) - (b[0] as number) || (a[2] as number) - (b[2] as number) || (a[1] as number) - (b[1] as number)
+    || (a[3] as number) - (b[3] as number) || (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
   return createHash('sha256').update(JSON.stringify([noten, kanon(clip.huellkurven ?? [])])).digest('hex').slice(0, 32);
 }

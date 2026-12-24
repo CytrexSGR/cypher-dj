@@ -12,9 +12,11 @@
 #include <string>
 
 #include "cypherdj/loop.h"
+#include "cypherdj/member_number.h"
 #include "cypherdj/capture.h"
 #include "cypherdj/net.h"
 #include "cypherdj/net_help.h"
+#include "cypherdj/pult_table.h"
 
 namespace cdj {
 
@@ -22,6 +24,21 @@ namespace v = cypherdj::osc;
 
 using netz_hilfe::kopiere;
 using netz_hilfe::quelle_ok;
+
+namespace {
+
+// The summed recording (summe=1) adds the first MITSCHNITT_SUMME_KANAELE stream buffers: the kit stream and the instrument host streams.
+constexpr bool recording_sum_streams_are_kit_and_hosts() noexcept {
+  int kit_streams = 0;
+  for (int b = 0; b < PULT_STREAMS; ++b)
+    if (PULT_STREAM_KIND[b] == PultStreamKind::kit) ++kit_streams;
+  if (kit_streams + PULT_HOST_STREAMS_N != MITSCHNITT_SUMME_KANAELE) return false;
+  for (int b = 0; b < MITSCHNITT_SUMME_KANAELE; ++b)
+    if (PULT_STREAM_KIND[b] != PultStreamKind::kit && PULT_STREAM_KIND[b] != PultStreamKind::instrument) return false;
+  return true;
+}
+
+}  // namespace
 
 bool Netz::loop_paket(const v::Adresse* a, const osc::Nachricht& m) {
   const bool rec = a->pfad == v::k_loop_rec.pfad;
@@ -111,6 +128,48 @@ bool Netz::loop_paket(const v::Adresse* a, const osc::Nachricht& m) {
     einreihen(b);
     return true;
   }
+  if (a->pfad == v::k_container_input.pfad) {  // audio inputs: /k/container/input ,hsiiii (container, pair 0..n, recording offset, delay)
+    namespace f = v::feld::k_container_input;
+    namespace g = v::bereich::k_container_input;
+    Befehl b{};
+    b.art = Befehl::CONTAINER_INPUT;
+    b.id = m.werte[f::id].h;
+    kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
+    b.nr = m.werte[f::container].i;
+    b.an = m.werte[f::paar].i;
+    b.versatz_f = m.werte[f::versatz].i;
+    b.fassung = m.werte[f::verzoegerung].i;
+    if (!quelle_ok(b.quelle)) {
+      quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
+      return true;
+    }
+    if (!std::strcmp(b.quelle, "cypher") && ki_gestoppt_) {   // §4.7 stop key, before the range; the core checks again
+      quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ki_gestoppt");
+      return true;
+    }
+    if (b.nr < g::container_min || b.nr > g::container_max || b.an < g::paar_min || b.an > g::paar_max || b.versatz_f < g::versatz_min || b.versatz_f > g::versatz_max ||
+        b.fassung < g::verzoegerung_min || b.fassung > g::verzoegerung_max) {
+      quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
+      return true;
+    }
+    einreihen(b);
+    return true;
+  }
+  if (a->pfad == v::k_loop_rec_ende.pfad) {  // R-P3: /k/loop/rec_ende id, quelle, name: ends the open recording of that name on the next bar line (the core finds it)
+    namespace f = v::feld::k_loop_rec_ende;
+    Befehl b{};
+    b.art = Befehl::MITSCHNITT_ENDE;
+    b.id = m.werte[f::id].h;
+    kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
+    const char* name = m.werte[f::name].s;
+    if (!quelle_ok(b.quelle) || !loop_name_ok(name)) {
+      quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
+      return true;
+    }
+    kopiere(b.pfad, name, sizeof b.pfad);
+    einreihen(b);
+    return true;
+  }
   if (!rec) return false;
   if (rec) {  // /k/loop/rec: id, quelle, beats, name, abgriff (§4.9) — kein Box-Feld, eigener Zweig
     Befehl b{};
@@ -121,24 +180,45 @@ bool Netz::loop_paket(const v::Adresse* a, const osc::Nachricht& m) {
     const char* abgriff = m.werte[v::feld::k_loop_rec::abgriff].s;
     // the tap name is parsed here; the core treats an out-of-range tap as master, so an unknown string must never reach the ring
     int8_t tap = -1;
+    bool vor_fader = false;   // R-P2: container/<place>/vor_fader reads the strip in front of its fader
     {
-      static const struct { const char* name; int8_t wert; } TAPS[] = {
-        {"strom1", MITSCHNITT_STROM1}, {"strom_summe", MITSCHNITT_STROM_SUMME},
-        {"container/1", MITSCHNITT_CONTAINER1}, {"container/2", MITSCHNITT_CONTAINER1 + 1},
-        {"container/3", MITSCHNITT_CONTAINER1 + 2}, {"container/4", MITSCHNITT_CONTAINER1 + 3},
-        {"master", MITSCHNITT_MASTER}};
-      for (const auto& t : TAPS) if (!std::strcmp(abgriff, t.name)) tap = t.wert;
+      static_assert(MITSCHNITT_CONTAINER1 + PULT_PLACES == MITSCHNITT_MASTER, "tripwire recording-taps-places: capture.h: one tap code per place of pult.json container between strom_summe and master");
+      static_assert(recording_sum_streams_are_kit_and_hosts(), "tripwire recording-sum: the summed recording (summe=1) adds the buffers of the kit stream and the instrument host streams, which must be the first MITSCHNITT_SUMME_KANAELE streams of pult.json");
+      constexpr char CONTAINER_TAP[] = "container/";
+      constexpr char VOR_FADER[] = "/vor_fader";
+      const char* nach = nullptr;
+      if (!std::strcmp(abgriff, "strom1")) tap = MITSCHNITT_STROM1;
+      else if (!std::strcmp(abgriff, "strom_summe")) tap = MITSCHNITT_STROM_SUMME;
+      else if (!std::strcmp(abgriff, "master")) tap = MITSCHNITT_MASTER;
+      else if (!std::strncmp(abgriff, CONTAINER_TAP, sizeof CONTAINER_TAP - 1)) {   // container/<place>[/vor_fader], the place of pult.json container
+        const int place = read_member_number(abgriff + sizeof CONTAINER_TAP - 1, PULT_PLACES, &nach);
+        if (place != 0 && *nach == '\0') tap = static_cast<int8_t>(MITSCHNITT_CONTAINER1 + place - 1);
+        else if (place != 0 && !std::strcmp(nach, VOR_FADER)) {
+          tap = static_cast<int8_t>(MITSCHNITT_CONTAINER1 + place - 1);
+          vor_fader = true;
+        }
+      }
     }
-    if (!quelle_ok(b.quelle) || !loop_beats_ok(beats) || !loop_name_ok(name) || tap < 0) {
+    const bool offen = beats == 0;   // R-P3: open length
+    const int lang = offen ? LOOP_MAX_BEATS : beats;
+    if (!quelle_ok(b.quelle) || !(offen || loop_beats_ok(beats)) || !loop_name_ok(name) || tap < 0) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
+      return true;
+    }
+    // R-P3: a recording that would be longer than a cell (60 s) at the running tempo is refused before anything is allocated. The tempo is the one the net knows (the last /uhr);
+    // the core checks again at the beat of the command. An open length is not checked here: the core takes only the bars that fit (it knows the meter).
+    if (!offen && stand_bpm_ > 0.0 && static_cast<double>(lang) * 60.0 / stand_bpm_ * 48000.0 > static_cast<double>(LOOP_MAX_CELL_FRAMES) + 1e-6) {
+      quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "zu_lang");
       return true;
     }
     auto mt = std::make_unique<Mitschnitt>();
     kopiere(mt->name, name, sizeof mt->name);
     mt->beats = beats;
+    mt->offen = offen;
     mt->abgriff = tap;
-    mt->frames = (int64_t)beats * LOOP_SPB;
-    mt->daten.resize((size_t)mitschnitt_max_frames(beats) * 2);  // Plan Tempo-Folge: reicht bis 60 BPM
+    mt->vor_fader = vor_fader;
+    mt->frames = (int64_t)lang * LOOP_SPB;
+    mt->daten.resize((size_t)mitschnitt_frames_bei(lang, stand_bpm_) * 2);  // R-P3: the length at the running tempo (plus a margin), not at 60 BPM
     b.art = Befehl::MITSCHNITT;
     b.nr = beats;
     kopiere(b.pfad, name, sizeof b.pfad);
@@ -268,7 +348,7 @@ bool Netz::loop_ereignis(const Ereignis& e) {
     return true;
   }
   if (e.art == Ereignis::CONTAINER_QUELLE) {  // container core K8, §5.12 /e/container/quelle ,ii
-    if (e.deck >= 1 && e.deck <= 4) container_stand_[e.deck - 1] = e.status;
+    if (is_place(e.deck)) container_stand_[e.deck - 1] = e.status;
     osc::Schreiber s(v::e_container_quelle);
     s.i(e.deck).i(e.status);
     an_alle(s);

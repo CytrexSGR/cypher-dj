@@ -13,7 +13,7 @@
 namespace cdj {
 
 constexpr int QP_STROEME = ERZ_STROEME;   // 16 stream buffers, stream s is index s - 1
-constexpr int QP_PLAYER = 4, QP_EINGAENGE = 4;
+constexpr int QP_PLAYER = PULT_PLAYERS, QP_EINGAENGE = PULT_INPUT_PAIRS;   // player n is buffer n - 1; the external input pairs
 constexpr int QP_PUFFER = 2 * (QP_STROEME + QP_PLAYER + QP_EINGAENGE) + 2 * ERZ_SENDS * QP_STROEME;   // 48 + 64 buffers of MIX_BLOCK frames (the last 64: stream sends, W2-G)
 
 struct Quellpuffer {

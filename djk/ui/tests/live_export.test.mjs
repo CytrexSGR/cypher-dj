@@ -1,5 +1,6 @@
 // Plan live-module task 2: the loop cue export. The deck side (active loop, rendering file, catalogue) is a double; everything else is real: the proj
 // session, the dekodier cache, the real stems child process with the test separators (identitaet, identitaet_vier, gpu_belegt) like proj_stems.test.mjs.
+import { pultPlaces } from '../../contract/pult.ts';
 import baseTest from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -41,9 +42,13 @@ async function modulAufbau(t, { trenner = 'identitaet', loop = {}, katalog = {},
   const deck = { deck: 1, material_id: MID, basis_bpm: 120, fassung: 1, basisDatei: basis, startFrame: 3 * RATE + 17, frames: 4 * RATE, laenge_beats: 4, von_beat: 5, ...loop };
   const zeile = { sha: SHA, typ: 'track', titel: 'Song', kuenstler: 'Art', bpm: 120, camelot: '8A', ...katalog };
   const ruf = { deck: () => ({ ...deck }), herkunft: () => zeile };
-  const nach = [];
+  const nach = [], trims = [];
   const kanaele = { offen: kanalOffen };
   const b = liveBereich(r.ctx, r.zugang, stems, { kanalOffen: (k) => kanaele.offen(k), deckLoop: (d) => ruf.deck(d), herkunft: (m) => ruf.herkunft(m), nachExport: (e) => { nach.push(e); } });
+  r.s.gainHaken = async (alt, neu) => {   // the page server's GAIN hook (weiter_trim.ts): record the places that got a new content
+    trims.push(...(neu.plaetze ?? []).flatMap((x, i) => (x.typ !== 'leer' && JSON.stringify(x) !== JSON.stringify(alt.plaetze?.[i]) ? [i + 1] : [])));
+    return [];
+  };
   if (live) assert.equal((await r.s.liveOeffnen('andreas')).code, 200);
   const projekt = () => r.s.aktuell().j.projekt;
   const fehl = async (f) => { try { await f(); } catch (e) { return { code: e.code, fehler: e.fehler, text: e.extra?.text, grund: e.grund }; } assert.fail('no refusal'); };
@@ -58,7 +63,7 @@ async function modulAufbau(t, { trenner = 'identitaet', loop = {}, katalog = {},
     stems.abbrechen({ auftrag_id: stand(s).stems.auftrag_id });
     await ende(s);
   };
-  return { ...r, abbruch, b, m: b.modul, opt, deck, ruf, nach, kanaele, projekt, fehl, stand, ende, basis, stems,
+  return { ...r, trims, abbruch, b, m: b.modul, opt, deck, ruf, nach, kanaele, projekt, fehl, stand, ende, basis, stems,
     export: (d = {}, q = 'andreas') => b.modul.exportiere({ deck: 1, slot: 'A', ...d }, q), neu: (d, q = 'andreas') => b.modul.stemsNeu(d, q) };
 }
 const top = (p, slot = 'A') => p.gruppen.find((g) => g.id === modulAmPlatz(p, slot));
@@ -69,6 +74,7 @@ test('export answers with a loop-only module: top group at its place, Loop unmut
   const a = await z.export();
   assert.equal(a.code, 200, JSON.stringify(a.j));
   assert.equal(a.j.slot, 'A');
+  assert.deepEqual([z.trims, 'hinweis' in a.j], [[1], false], 'the trim of the place is asked back to 0 once');
   const p = z.projekt();
   const g = top(p);
   assert.equal(g.name, 'A · Song');
@@ -141,7 +147,7 @@ test('stems follow: four stems give four child groups, Loop muted, module fader 
   const nach = z.projekt();
   assert.equal(kinder(nach, top(nach).id).length, 0);
   assert.equal(nach.spuren.find((s) => s.name === 'Loop').mute, false);
-  assert.equal(nach.spuren.length, 1);
+  assert.equal(nach.spuren.filter((s) => s.ausgang?.id !== nach.loopplayer).length, 1);   // beside the tracks of the loop player
   assert.equal(fs.readdirSync(z.arbeitsordner).filter((f) => f.startsWith('stems-')).length, 0, 'temp gone');
 });
 
@@ -363,10 +369,10 @@ test('export with the channel closed builds the module with group fader 0 dB and
   await z.abbruch();
 });
 
-test('normierePlatz takes 1..4 as number or string and A..D; the refusal texts name the place', async () => {
+test('normierePlatz takes the place numbers as number or string and the place letters; the refusal texts name the place', async () => {
   const { normierePlatz } = await import('../project/live.ts');
   assert.deepEqual(['A', 'D', 1, 4, '1', '3'].map(normierePlatz), ['A', 'D', 'A', 'D', 'A', 'C']);
-  assert.equal(normierePlatz('5'), undefined); assert.equal(normierePlatz('a'), undefined);
+  assert.equal(normierePlatz('5'), 'E'); assert.equal(normierePlatz(String(pultPlaces + 1)), undefined); assert.equal(normierePlatz('a'), undefined);
   const fs = await import('node:fs');
   const q = fs.readFileSync(new URL('../areas/live/export.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(q, /of live slot \$\{slot\}|`live slot \$\{slot\} already/);

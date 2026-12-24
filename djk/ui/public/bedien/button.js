@@ -1,7 +1,7 @@
 // MASTER KNOB: the one rotary knob of the page (structure + behaviour). The look comes only from CSS tokens (bedien.css: --knopf-*, colour --farbe),
 // so another style is another theme file or a theme class on a container, never a JS switch.
 // Parts (SVG): .spur (dark track), .bogen (value arc, glow), .ring (cap), .zeiger (short pointer). A bipolar knob draws the arc from the centre.
-// Users: session/strip.js (strips, machines, loop decks), mischer_mitte.js + controls_view.js (mixer markup), strudel_*.js, panel_bauer.js (device panels).
+// Users: session/strip.js (strips, machines, loop player), mischer_mitte.js + controls_view.js (mixer markup), strudel_*.js, panel_bauer.js (device panels).
 
 const SVG = 'http://www.w3.org/2000/svg';
 export const GEO = {

@@ -67,6 +67,16 @@ test('row MUTE writes the strip of that track', async () => {
   assert.equal(livePosts().length, 0);
 });
 
+test('a track on a sample shows its name in the row; a track without one shows nothing there', async () => {
+  await aufbau({ spuren: { 3: { klang: 'tk-snare-1', sample: 'Snare 909' } } });
+  const namen = alle('.ma-spur-klang');
+  assert.equal(namen.length, 16);
+  assert.equal(namen[2].textContent, 'Snare 909');
+  assert.equal(namen[2].hidden, false);
+  assert.equal(namen[0].hidden, true);
+  assert.equal(alle('.tg-klang').length, 1, 'the SAMPLE bar is part of the face');
+});
+
 test('row click selects the track', async () => {
   await aufbau();
   alle('.ma-spur-zeile')[2].click();

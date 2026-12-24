@@ -1,5 +1,5 @@
 {
- "format": "cypherdj-projekt/3",
+ "format": "cypherdj-projekt/4",
  "gruppen": [
   {
    "fader_db": 0,
@@ -12,6 +12,20 @@
    "pan": 0,
    "solo": false,
    "strudel": {}
+  },
+  {
+   "fader_db": 0,
+   "farbe": "#3b8de0",
+   "gefaltet": false,
+   "id": "g2",
+   "loopdeck": {
+    "raster": "4takte"
+   },
+   "mute": false,
+   "name": "LOOP",
+   "nr": 2,
+   "pan": 0,
+   "solo": false
   }
  ],
  "live": true,
@@ -20,6 +34,7 @@
   "bis_beat": 64,
   "von_beat": 0
  },
+ "loopplayer": "g2",
  "master": {
   "fader_db": 0
  },
@@ -30,8 +45,8 @@
  },
  "naechste_id": {
   "clip": 1,
-  "gruppe": 2,
-  "spur": 1
+  "gruppe": 3,
+  "spur": 11
  },
  "naechste_noten_id": 1,
  "name": "Golden scenes",
@@ -48,6 +63,22 @@
   },
   {
    "typ": "track"
+  },
+  {
+   "typ": "leer"
+  },
+  {
+   "typ": "leer"
+  },
+  {
+   "typ": "leer"
+  },
+  {
+   "typ": "leer"
+  },
+  {
+   "gruppe": "g2",
+   "typ": "loops"
   }
  ],
  "rev": 0,
@@ -135,6 +166,270 @@
    "pan": 0,
    "solo": false,
    "von": "andreas"
+  },
+  {
+   "art": "audio",
+   "ausgang": {
+    "art": "gruppe",
+    "id": "g2"
+   },
+   "clips": [],
+   "eq": {
+    "hoch": 0,
+    "mitte": 0,
+    "tief": 0
+   },
+   "fader_db": 0,
+   "farbe": "#9b59d0",
+   "filter": 0,
+   "id": "s3",
+   "mute": false,
+   "name": "L1",
+   "nr": 3,
+   "pan": 0,
+   "solo": false,
+   "von": "andreas",
+   "zellen": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "art": "audio",
+   "ausgang": {
+    "art": "gruppe",
+    "id": "g2"
+   },
+   "clips": [],
+   "eq": {
+    "hoch": 0,
+    "mitte": 0,
+    "tief": 0
+   },
+   "fader_db": 0,
+   "farbe": "#3bb07a",
+   "filter": 0,
+   "id": "s4",
+   "mute": false,
+   "name": "L2",
+   "nr": 4,
+   "pan": 0,
+   "solo": false,
+   "von": "andreas",
+   "zellen": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "art": "audio",
+   "ausgang": {
+    "art": "gruppe",
+    "id": "g2"
+   },
+   "clips": [],
+   "eq": {
+    "hoch": 0,
+    "mitte": 0,
+    "tief": 0
+   },
+   "fader_db": 0,
+   "farbe": "#e0a83b",
+   "filter": 0,
+   "id": "s5",
+   "mute": false,
+   "name": "L3",
+   "nr": 5,
+   "pan": 0,
+   "solo": false,
+   "von": "andreas",
+   "zellen": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "art": "audio",
+   "ausgang": {
+    "art": "gruppe",
+    "id": "g2"
+   },
+   "clips": [],
+   "eq": {
+    "hoch": 0,
+    "mitte": 0,
+    "tief": 0
+   },
+   "fader_db": 0,
+   "farbe": "#d03b8d",
+   "filter": 0,
+   "id": "s6",
+   "mute": false,
+   "name": "L4",
+   "nr": 6,
+   "pan": 0,
+   "solo": false,
+   "von": "andreas",
+   "zellen": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "art": "audio",
+   "ausgang": {
+    "art": "gruppe",
+    "id": "g2"
+   },
+   "clips": [],
+   "eq": {
+    "hoch": 0,
+    "mitte": 0,
+    "tief": 0
+   },
+   "fader_db": 0,
+   "farbe": "#3bc7d0",
+   "filter": 0,
+   "id": "s7",
+   "mute": false,
+   "name": "L5",
+   "nr": 7,
+   "pan": 0,
+   "solo": false,
+   "von": "andreas",
+   "zellen": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "art": "audio",
+   "ausgang": {
+    "art": "gruppe",
+    "id": "g2"
+   },
+   "clips": [],
+   "eq": {
+    "hoch": 0,
+    "mitte": 0,
+    "tief": 0
+   },
+   "fader_db": 0,
+   "farbe": "#8a8f98",
+   "filter": 0,
+   "id": "s8",
+   "mute": false,
+   "name": "L6",
+   "nr": 8,
+   "pan": 0,
+   "solo": false,
+   "von": "andreas",
+   "zellen": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "art": "audio",
+   "ausgang": {
+    "art": "gruppe",
+    "id": "g2"
+   },
+   "clips": [],
+   "eq": {
+    "hoch": 0,
+    "mitte": 0,
+    "tief": 0
+   },
+   "fader_db": 0,
+   "farbe": "#e0563b",
+   "filter": 0,
+   "id": "s9",
+   "mute": false,
+   "name": "L7",
+   "nr": 9,
+   "pan": 0,
+   "solo": false,
+   "von": "andreas",
+   "zellen": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "art": "audio",
+   "ausgang": {
+    "art": "gruppe",
+    "id": "g2"
+   },
+   "clips": [],
+   "eq": {
+    "hoch": 0,
+    "mitte": 0,
+    "tief": 0
+   },
+   "fader_db": 0,
+   "farbe": "#3b8de0",
+   "filter": 0,
+   "id": "s10",
+   "mute": false,
+   "name": "L8",
+   "nr": 10,
+   "pan": 0,
+   "solo": false,
+   "von": "andreas",
+   "zellen": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
   }
  ],
  "szenen": [

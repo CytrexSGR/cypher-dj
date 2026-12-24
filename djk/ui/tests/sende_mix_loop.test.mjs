@@ -45,22 +45,22 @@ test('loop: 88 for regie art loop only', () => {
 });
 
 test('rec target and fill', () => {
-  assert.deepEqual(recZiel({ ziel: 'loopdeck/4/1/1' }), { deck: 4, spur: 1, zelle: 1 });
+  assert.deepEqual(recZiel({ ziel: 'loopplayer/5/1' }), { track: 5, zelle: 1 });
   assert.equal(recZiel({ ziel: 'x' }), null);
-  const rec = { laeuft: true, ziel: 'loopdeck/4/1/1', takte: 4, ab_beat: 28 };
+  const rec = { laeuft: true, ziel: 'loopplayer/1/1', takte: 4, ab_beat: 28 };
   assert.equal(recFortschritt(rec, { beat: 20, taktart: [4, 4] }), 0);
   assert.equal(recFortschritt(rec, { beat: 36, taktart: [4, 4] }), 0.5);
   assert.equal(recFortschritt(rec, { beat: 99, taktart: [4, 4] }), 1);
   assert.equal(recFortschritt({ laeuft: false }, uhr), null);
 });
 
-test('raster: 4x8, recording cell fills, playing cell marked, defensive on empty', () => {
+test('raster: the eight tracks of the player, recording cell fills, playing cell marked, defensive on empty', () => {
   const leer = rasterAnsicht(undefined, null, uhr);
-  assert.equal(leer.length, 4);
+  assert.equal(leer.length, 8);
   assert.ok(leer.every((s) => s.zellen.length === 8 && s.zellen.every((c) => c.zustand === 'leer')));
-  const deck = { spuren: [{ nr: 1, name: 'L4.1', zellen: [{ name: 'a' }, null, { name: 'c' }], lauf: { zelle: 3 } }] };
-  const rec = { laeuft: true, ziel: 'loopdeck/4/1/2', takte: 4, ab_beat: 0 };
-  const r = rasterAnsicht(deck, rec, { beat: 8, taktart: [4, 4] });
+  const player = { tracks: [{ track: 1, name: 'L1', zellen: [{ name: 'a' }, null, { name: 'c' }], lauf: { zelle: 3 } }] };
+  const rec = { laeuft: true, ziel: 'loopplayer/1/2', takte: 4, ab_beat: 0 };
+  const r = rasterAnsicht(player, rec, { beat: 8, taktart: [4, 4] });
   assert.equal(r[0].zellen[0].zustand, 'voll');
   assert.equal(r[0].zellen[1].zustand, 'nimmt');
   assert.equal(r[0].zellen[1].fuell, 0.5);

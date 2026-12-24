@@ -1,11 +1,22 @@
-# s8_loopdeck.py: the S8 loops view as a pure model. One LoopSicht per side holds the visible row pair; the functions turn
-# pad presses, encoder steps and display buttons into page server requests (/loopdeck/*, frozen interface of the loop deck
-# plan 1.5) and the deck state (`GET /loopdeck/stand` decks[n]) into pad LED colours. No device, no network, no drawing.
+# s8_loopdeck.py: the S8 loops view as a pure model. One LoopSicht per side holds the half of the loop player it shows (tracks 1..4 or 5..8)
+# and the visible row pair; the functions turn pad presses, encoder steps and display buttons into page server requests (/loopdeck/*, every track
+# addressed as `track`) and the state of the side's half (LoopdeckSeite.deck: {gruppe_id, raster, spuren}) into pad LED colours. No device, no
+# network, no drawing.
 import math
 import threading
 
+import konsole
+
 RASTER = ["1/4", "1/2", "1", "takt", "4takte"]  # the grid ladder of the loop deck (LoopRaster)
-PAIRE = 4                                       # row pairs 1-2, 3-4, 5-6, 7-8
+HALF = konsole.PLAYER_TRACKS // 2                # tracks a side shows: one half of the player (a side has as many faders)
+PAIRE = konsole.PLAYER_CELLS // 2               # row pairs 1-2, 3-4, 5-6, 7-8
+PADS = HALF + HALF                              # the pads of a side: two rows of one half
+# S8 buttons of the loops view (note numbers of s8_map.py); a run starts at the first track
+PAD_NOTEN = range(20, 20 + PADS)                # pads 1..8: cells
+FX_NOTEN = range(31, 35)                        # fx buttons: knob layers
+ON_NOTEN = range(35, 35 + HALF)                 # the buttons under the knobs: one per track of the half
+CC_REGLER = 20                                  # fx dials: CC of the first track
+CC_FADER = 24                                   # track faders: CC of the first track
 DIMM = 0.25                                     # filled cell: palette colour at 25 %
 BLINK_HZ = 2.0                                  # pending cell: 2 blinks per second
 
@@ -30,17 +41,31 @@ RASTER_TEXT = {"1/4": "1/4", "1/2": "1/2", "1": "BEAT", "takt": "BAR", "4takte":
 class LoopSicht:
     """View state of one side."""
 
-    def __init__(self):
+    def __init__(self, haelfte=0):
+        self.haelfte = haelfte  # 0: tracks 1..4, 1: tracks 5..8
         self.paar = 0   # 0..3: rows 1-2 .. 7-8
-        self.fokus = 1  # 1..4: track of the last pad pressed
+        self.fokus = 1  # 1..4: track of the last pad pressed (inside the half)
         self.slice = False  # FREEZE slice mode: the 8 pads are the 8 slices of the focus track
         self.schicht = "filter"  # knob layer of the fx dials (SCHICHTEN)
 
 
+def track_von(sicht, spur):
+    """The player track of track `spur` (1..4) of the side."""
+    return sicht.haelfte * HALF + spur
+
+
+def haelfte_text(haelfte):
+    return "%d-%d" % (haelfte * HALF + 1, haelfte * HALF + HALF)
+
+
+def haelfte_kippen(sicht):
+    sicht.haelfte = 1 - sicht.haelfte
+
+
 def pad_ziel(sicht, pad):
-    """Pad 1..8 -> (track 1..4, cell 1..8): pads 1-4 are the upper row of the pair, pads 5-8 the lower row."""
-    spur = (pad - 1) % 4 + 1
-    zeile = sicht.paar * 2 + (1 if pad <= 4 else 2)
+    """Pad 1..8 -> (track 1..4 of the side, cell 1..8): pads 1-4 are the upper row of the pair, pads 5-8 the lower row."""
+    spur = (pad - 1) % HALF + 1
+    zeile = sicht.paar * 2 + (1 if pad <= HALF else 2)
     return spur, zeile
 
 
@@ -51,7 +76,7 @@ def _zelle(stand_deck, spur, zelle):
         return None
 
 
-def pad_befehl(sicht, deck, pad, shift, stand_deck):
+def pad_befehl(sicht, pad, shift, stand_deck):
     """(route, body) for a pad press, or None. SHIFT + pad stops the pad's track; a pad on an empty cell does nothing
     (the page's load-target selection has no S8 equivalent). Remembers the track as focus."""
     spur, zelle = pad_ziel(sicht, pad)
@@ -59,10 +84,10 @@ def pad_befehl(sicht, deck, pad, shift, stand_deck):
     if not stand_deck:
         return None
     if shift:
-        return "/loopdeck/stopp", {"deck": deck, "spur": spur}
+        return "/loopdeck/stopp", {"track": track_von(sicht, spur)}
     if not _zelle(stand_deck, spur, zelle):
         return None
-    return "/loopdeck/start", {"deck": deck, "spur": spur, "zelle": zelle}
+    return "/loopdeck/start", {"track": track_von(sicht, spur), "zelle": zelle}
 
 
 def _skaliert(farbe, f):
@@ -72,10 +97,10 @@ def _skaliert(farbe, f):
 def led_farben(sicht, stand_deck, jetzt_s):
     """8 RGB values for pads 1..8: off = empty, dim = filled, bright = playing, blinking (2 Hz) = pending."""
     if not stand_deck:
-        return [AUS] * 8
+        return [AUS] * PADS
     an = int(math.floor(jetzt_s * BLINK_HZ * 2)) % 2 == 0
     out = []
-    for pad in range(1, 9):
+    for pad in range(1, PADS + 1):
         spur, nr = pad_ziel(sicht, pad)
         z = _zelle(stand_deck, spur, nr)
         if not z:
@@ -96,7 +121,7 @@ def led_farben(sicht, stand_deck, jetzt_s):
     return out
 
 
-SLICES = 8
+SLICES = PADS
 
 
 def freeze_umschalten(sicht):
@@ -107,14 +132,14 @@ def freeze_umschalten(sicht):
 
 def fokus_waehlen(sicht, spur):
     """Slice mode: `on_1..4` pick the focus track (1..4) instead of muting."""
-    sicht.fokus = min(max(int(spur), 1), 4)
+    sicht.fokus = min(max(int(spur), 1), HALF)
 
 
-def slice_befehl(sicht, deck, pad, stand_deck):
-    """(route, body) for a pad press in slice mode: jump the focus track to slice `pad` (1..8), or None without a loop deck."""
+def slice_befehl(sicht, pad, stand_deck):
+    """(route, body) for a pad press in slice mode: jump the focus track to slice `pad` (1..8), or None without a loop player."""
     if not stand_deck:
         return None
-    return "/loopdeck/sprung", {"deck": deck, "spur": sicht.fokus, "slice": pad}
+    return "/loopdeck/sprung", {"track": track_von(sicht, sicht.fokus), "slice": pad}
 
 
 def slice_nr(zelle, lauf, jetzt_beat):
@@ -137,7 +162,7 @@ def _fokus_lauf(stand_deck, fokus):
 
 def slice_led_farben(sicht, stand_deck, jetzt_beat):
     """8 RGB values for slice mode: the colour of the focus track's playing cell, dim, the slice under the play position
-    bright. Nothing playing on the focus track (or no loop deck): dark."""
+    bright. Nothing playing on the focus track (or no loop player): dark."""
     z, lauf = _fokus_lauf(stand_deck, sicht.fokus)
     if not z:
         return [AUS] * SLICES
@@ -159,14 +184,57 @@ def raster_drehen(raster, schritte):
     return RASTER[max(0, min(len(RASTER) - 1, i + schritte))]
 
 
-def szene_befehl(sicht, deck, unten):
-    """Display button: scene of the upper (unten False) or lower visible row."""
-    return "/loopdeck/szene", {"deck": deck, "zeile": sicht.paar * 2 + (2 if unten else 1)}
+def szene_befehl(sicht, zeile, shift):
+    """REMIX + pad: scene `zeile` (1..8) on all tracks of the player, in one request so that all of them start on the same grid point;
+    with SHIFT only on the half this side shows."""
+    body = {"zeile": zeile}
+    if shift:
+        body["haelfte"] = sicht.haelfte + 1
+    return "/loopdeck/szene", body
 
 
-def capture_befehl(deck):
-    """CAPTURE: load the active loop of the deck's own source into the loop deck (frozen route, quelle von_deck)."""
-    return "/loopdeck/laden", {"deck": deck, "quelle": {"von_deck": deck}}
+def szenen(session, haelfte=None):
+    """The eight scenes of the answer of GET /session/stand as [{name, farbe, clips}]; `clips` is False when the row is empty on every
+    track (`haelfte` 0 or 1: on the tracks of that half), so launching it stops them."""
+    s = session if isinstance(session, dict) else {}
+    spalten_ = next((c.get("spalten") or [] for c in s.get("container") or [] if c.get("typ") == "loops"), [])
+    if haelfte is not None:
+        spalten_ = spalten_[haelfte * HALF:(haelfte + 1) * HALF]
+    namen = s.get("szenen") or []
+    out = []
+    for i in range(konsole.PLAYER_CELLS):
+        sz = namen[i] if i < len(namen) else {}
+        clips = any(len(c.get("zellen") or []) > i and c["zellen"][i] for c in spalten_)
+        out.append({"name": sz.get("name") or "", "farbe": min(max(int(sz.get("farbe") or 0), 0), 15), "clips": bool(clips)})
+    return out
+
+
+def szene_farben(session, haelfte=None):
+    """8 RGB values for the pads while REMIX is held: the scene's colour, dim when the row is empty (on the tracks of that half)."""
+    return [PALETTE[z["farbe"]] if z["clips"] else _skaliert(PALETTE[z["farbe"]], DIMM) for z in szenen(session, haelfte)]
+
+
+REFUSAL_WORDS = {"deck_voll": "its track is full", "warteschlange_voll": "too many recordings open",
+                 "nicht_gestartet": "not started yet", "projekt_offen": "another project is open", "kein_kern": "no core",
+                 "already_recorded": "already recorded"}
+
+
+def refusal_text(place, grund, verb="refused"):
+    """The line the screens show when a recording of `place` (1..8) was not taken, did not finish or was cancelled."""
+    head = f"REC {konsole.PLACE_LETTERS[place - 1]}"
+    return f"{head} cancelled" if grund == "cancelled" else f"{head} {verb}: {REFUSAL_WORDS.get(grund, grund)}"
+
+
+def capture_befehl(sicht, deck, stand_deck):
+    """CAPTURE: load the active loop of DJ deck `deck` (the side's) into the first free cell of the half the side shows (quelle von_deck).
+    The route takes one track: the first of the half with a free cell, else the first one (the server then says deck_voll)."""
+    spur = 1
+    for s in range(1, HALF + 1):
+        zellen = [_zelle(stand_deck, s, n) for n in range(1, konsole.PLAYER_CELLS + 1)]
+        if not all(zellen):
+            spur = s
+            break
+    return "/loopdeck/laden", {"track": track_von(sicht, spur), "quelle": {"von_deck": deck}}
 
 
 def fader_db(v7):
@@ -248,13 +316,13 @@ def modell_wert(stand_spur, schicht):
 
 
 def kill_spuren(stand_deck, schicht):
-    """{track 1..4} whose band of the shown EQ layer is killed in the stand (empty for the other layers)."""
+    """{track 1..4 of the side} whose band of the shown EQ layer is killed in the stand (empty for the other layers)."""
     feld, band = schicht_feld(schicht)
     if feld != "eq":
         return set()
     out = set()
     try:
-        for i, sp in enumerate(stand_deck["spuren"][:4]):
+        for i, sp in enumerate(stand_deck["spuren"][:HALF]):
             if (sp.get("kill") or {}).get(band):
                 out.add(i + 1)
     except (TypeError, KeyError, AttributeError):
@@ -262,7 +330,7 @@ def kill_spuren(stand_deck, schicht):
     return out
 
 
-def schicht_druck(deck, spur, schicht, stand_spur, anstehend=None):
+def schicht_druck(sicht, spur, schicht, stand_spur, anstehend=None):
     """SHIFT + on_n: (route, body) or None without a track. LO/MID/HI: toggle that band's kill; FILTER: filter to 0;
     HALL/DELAY: send to -200, a second press restores the value the stand had before the close. `anstehend` ({key: value},
     cleared by the next poll after the post was answered, like mute_befehl's) makes presses before a poll build on the
@@ -271,8 +339,9 @@ def schicht_druck(deck, spur, schicht, stand_spur, anstehend=None):
         return None
     anstehend = {} if anstehend is None else anstehend
     feld, key = schicht_feld(schicht)
-    body = {"deck": deck, "spur": spur}
-    k = (deck, spur, feld, key)
+    track = track_von(sicht, spur)
+    body = {"track": track}
+    k = (track, feld, key)
     if feld == "eq":
         try:
             jetzt = bool(stand_spur["kill"][key])
@@ -294,18 +363,19 @@ def schicht_druck(deck, spur, schicht, stand_spur, anstehend=None):
     return "/loopdeck/spur", body
 
 
-def mute_befehl(deck, spur, stand_deck, anstehend):
-    """(route, body) toggling the mute of track `spur` from the last stand, or None without a loop deck. `anstehend`
-    ({(deck, spur): value}, cleared by the next poll) makes two presses before a poll toggle twice."""
+def mute_befehl(sicht, spur, stand_deck, anstehend):
+    """(route, body) toggling the mute of track `spur` of the side from the last stand, or None without a player. `anstehend`
+    ({track: value}, cleared by the next poll) makes two presses before a poll toggle twice."""
     if not stand_deck:
         return None
     try:
         jetzt = bool(stand_deck["spuren"][spur - 1].get("mute"))
     except (TypeError, KeyError, IndexError):
         return None
-    neu = not anstehend.get((deck, spur), jetzt)
-    anstehend[(deck, spur)] = neu
-    return "/loopdeck/spur", {"deck": deck, "spur": spur, "mute": neu}
+    track = track_von(sicht, spur)
+    neu = not anstehend.get(track, jetzt)
+    anstehend[track] = neu
+    return "/loopdeck/spur", {"track": track, "mute": neu}
 
 
 class Drossel:
@@ -354,6 +424,14 @@ def raster_text(raster):
     return RASTER_TEXT.get(raster, "-")
 
 
+def kopf_text(haelfte, andere=None):
+    """Display title: the half shown, and `andere` = (side letter, half) of the other side when it shows the player too."""
+    text = "LOOP " + haelfte_text(haelfte)
+    if andere:
+        text += "   %s: %s" % (andere[0], haelfte_text(andere[1]))
+    return text
+
+
 def fuss_text(paar, raster, schicht="filter"):
     """Footer: the visible rows, the grid and the knob layer (always named, FLT included)."""
     return "ROWS %d-%d  GRID %s  %s" % (paar * 2 + 1, paar * 2 + 2, raster_text(raster), SCHICHT_TEXT.get(schicht, "FLT"))
@@ -376,7 +454,7 @@ def spalten(stand_deck, paar, jetzt_beat):
     """What the display draws: 4 columns, each {name, p, zeilen: [upper, lower]} with name the playing cell (or "-"), p its
     position 0..1 and a row entry {zelle, name, farbe, zustand} (zustand leer, gefuellt, spielt or wartend)."""
     out = []
-    for spur in range(1, 5):
+    for spur in range(1, HALF + 1):
         try:
             lauf = stand_deck["spuren"][spur - 1].get("lauf") or {}
         except (TypeError, KeyError, IndexError):

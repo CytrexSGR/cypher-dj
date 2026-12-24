@@ -3,9 +3,10 @@
 // (modulAnsicht, read by tests and the channel state), the key distance, the channel state kanalAnsicht (stream.js) and oeffneLive.
 import { loopVonGruppe } from './loop_wave.js';
 import { CONTAINER } from './kanaele.js';
+import { pultFixedPlaces, pultFaderDefault } from './pult.js';
 
 /** The places a module can sit in: the container letters A..D (the wire name stays `slot`: `/modul/stand` and `/live/oeffnen` report these letters). */
-export const SLOTS = CONTAINER.map((c) => c.id);
+export const SLOTS = CONTAINER.filter((c) => !pultFixedPlaces.includes(c.platz)).map((c) => c.id);   // a module goes to no fixed place
 const prozentVon = (stand) => (stand.prozent == null && stand.stufe === 'schreiben' ? 100 : stand.prozent);
 
 function zustandVon(hatStems, st, stems) {
@@ -41,13 +42,13 @@ export function modulStandNach(alt, f) {
 }
 // The channel state of a module place A..D (container core): the module of place X plays on the strip of container X (CONTAINER). This view only reads that
 // channel state. `regler` is the row table of the page (zustand.regler). Open = trim plus fader above -26 dB, the rule of kanalOffen in
-// hand_operation.ts (unknown fader -200, unknown trim 0); the page copy with its parity test is slots.js.
+// hand_operation.ts (unreported fader = its default, unreported trim 0); the page copy with its parity test is slots.js.
 export const KANAL_OFFEN_DB = -26;
 export function kanalAnsicht(slot, regler) {
   const c = CONTAINER.find((x) => x.id === slot), pfad = c.pfad;
-  const offen = (regler?.[`${pfad}/trim`] ?? 0) + (regler?.[`${pfad}/trim_auto`] ?? 0) + (regler?.[`${pfad}/fader`] ?? -200) > KANAL_OFFEN_DB;
+  const offen = (regler?.[`${pfad}/trim`] ?? 0) + (regler?.[`${pfad}/trim_auto`] ?? 0) + (regler?.[`${pfad}/fader`] ?? pultFaderDefault(pfad)) > KANAL_OFFEN_DB;
   return { nr: c.platz, pfad, name: `Container ${slot}`, offen, text: `Container ${slot} · ${offen ? 'open' : 'closed'}`,
-    titel: `The module in place ${slot} plays on the channel of container ${slot}: ${offen ? 'open, the module is on the master' : 'closed, listen on PFL; open the channel fader to bring it in'}` };
+    titel: `The module in place ${c.id} plays on the channel of container ${slot}: ${offen ? 'open, the module is on the master' : 'closed, listen on PFL; open the channel fader to bring it in'}` };
 }
 /** The open/closed state of every container channel as one string: the live view redraws when it changes. */
 export const kanalKennung = (regler) => SLOTS.map((s) => kanalAnsicht(s, regler).offen).join('');
@@ -90,5 +91,6 @@ export async function oeffneLive(holeJson, frage) {
     }
     r = await holeJson('/live/oeffnen', { bestaetigt: true });
   }
-  return r.status === 200 ? { ok: true, text: 'Live container open' } : { ok: false, text: `Live container refused: ${grundVon(r.j)}` };
+  return r.status === 200 ? { ok: true, text: 'Live container open', ...(r.j?.sound_notice ? { sound_notice: r.j.sound_notice } : {}) }
+    : { ok: false, text: `Live container refused: ${grundVon(r.j)}` };
 }

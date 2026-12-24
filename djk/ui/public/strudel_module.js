@@ -22,6 +22,7 @@ import { baueVerhaltenBereich, bindeBasis, bindeVerhalten } from './strudel_verh
 import { taktSichtbar } from './sichtbar_bar.js';
 import { neuerMeter } from './bedien/meter.js';
 import { zeigeKurzName } from './kanalband.js';
+import { markDoor } from './face/wet_door.js';
 
 const geoeffnet = new Set();   // streams opened by the picker (rows without a track)
 // A stream above 3 shows its tab only while it holds a pattern, or once it held one or was picked in this page session (Andreas 2026-12-18: eight
@@ -128,6 +129,7 @@ function zeigeSlotRegler(z, n) {
     + `<button class="schalter tb tb-mute tb-klein" data-pfad="spur/${spur.nr}/mute" title="Mute this stream">M</button>`
     + [1, 2, 3].map((u) => `<button class="schalter fx-schalter" data-pfad="spur/${spur.nr}/fx/${u}" title="Beat FX ${u} on this stream">${u}</button>`).join('');
   zug.append(s);
+  for (const r of rets) markDoor($(`[data-pfad="spur/${spur.nr}/send/${r.nr}"]`, s).parentElement.querySelector('label'), r.strudel.art, 'strudel');
   bindeKnoepfe(s);
   for (const o of $$('[data-wert]', s)) zeigeWert(o.dataset.wert);
   for (const k of $$('.schalter[data-pfad]', s)) zeigeWert(k.dataset.pfad);
@@ -145,10 +147,14 @@ function reiterLeiste() {
   return l;
 }
 
-/** A stream plays when its generator exists AND the pattern the server holds is not empty or `silence` (what STOP sends). hatErzeuger alone only says the mixer row exists. */
+/** A generator serves the stream: the heartbeat of its process (`ziel` of GET /strudel) or a mixer row the core reported. The rows alone are no
+ *  proof of absence: the core reports a row only once it left its default. */
+const mitErzeuger = (n) => typeof instanzen.get(n)?.server?.ziel === 'string' || hatErzeuger(zustand.regler, n);
+
+/** A stream plays when its generator exists AND the pattern the server holds is not empty or `silence` (what STOP sends). */
 function spieltStrom(n) {
   const text = String(instanzen.get(n)?.server?.text ?? '').trim();
-  return hatErzeuger(zustand.regler, n) && text !== '' && text !== 'silence';
+  return mitErzeuger(n) && text !== '' && text !== 'silence';
 }
 
 /** Marks that follow the playing state of each stream (cheap, no polling of its own: called with the 250 ms follow-up and on every reconcile). */
@@ -244,7 +250,7 @@ function abgleich(w) {
     const n = Number(z.dataset.strom);
     if (!soll.includes(n)) { z.remove(); instanzen.delete(n); continue; }
     const hinweis = $('.erzeuger-hinweis', z);
-    hinweis.hidden = hatErzeuger(zustand.regler, n);
+    hinweis.hidden = mitErzeuger(n);
     $('[data-strom-geraete]', z).hidden = !kannGeraetFenster(stromSpur(live.projekt, n));   // the device window of the track: no track or a track without a device view (a stream track has geraet null), nothing to open
     zeigeSlotRegler(z, n);
     z.dataset.ruht = zeigtStrom(n) ? '0' : '1';
@@ -273,7 +279,7 @@ export function bindeStromZeilen() {
   baueSchrittekarte();
   starteGewissen();
   bindeVerhalten();   // the global strip (main switch, coupling, ride) and the first read of GET /verhalten
-  const auffrischen = () => { auffrischeSound(); auffrischeGrossKlang(); auffrischeGrossHilfe(); auffrischeStreifen(); auffrischeGewissen(); auffrischeSchrittekarte(); zeigeGrossJetzt(); for (const z of $$('.instanz', wurzel())) $('.erzeuger-hinweis', z).hidden = hatErzeuger(zustand.regler, Number(z.dataset.strom)); zeigeMarken(); };
+  const auffrischen = () => { auffrischeSound(); auffrischeGrossKlang(); auffrischeGrossHilfe(); auffrischeStreifen(); auffrischeGewissen(); auffrischeSchrittekarte(); zeigeGrossJetzt(); for (const z of $$('.instanz', wurzel())) $('.erzeuger-hinweis', z).hidden = mitErzeuger(Number(z.dataset.strom)); zeigeMarken(); };
   taktSichtbar(auffrischen, 250);   // quiet while the tab is hidden, one refresh when it comes back
 }
 

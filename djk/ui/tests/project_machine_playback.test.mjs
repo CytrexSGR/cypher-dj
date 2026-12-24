@@ -7,11 +7,12 @@ import { uebersetze, WiedergabeFehler, containerQuellen } from '../project/playb
 import { neuesProjekt } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { rastendeKnoepfe } from '../graphs.ts';
-import { tmpOrdner } from './support/project.mjs';
+import { pultPlaceKinds } from '../../contract/pult.ts';
+import { tmpOrdner, livePlayer } from './support/project.mjs';
 
 const FIXTURE = JSON.parse(fs.readFileSync(new URL('../../contract/maschine_strom_beispiel.json', import.meta.url), 'utf8'));
 const opt = (extra = {}) => ({ nr: 1, audioOrdner: '/arbeit/arr/audio', ...extra });
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const gruppeVon = (p) => p.gruppen.find((g) => g.maschine);
 const spuren = (p) => p.spuren.filter((s) => s.ausgang?.id === gruppeVon(p).id);
@@ -24,8 +25,14 @@ const rb = (zelle) => {
   return lauf(p, { befehl: 'maschine_zelle_setzen', spur_id: spuren(p)[0].id, slot: 1, zelle });
 };
 
+// the machine's part of the playback: without the loop player's audio tracks and its group
+const spielen = (p) => {
+  const w = uebersetze(p, opt()), kanal = pultPlaceKinds.indexOf('loops') + 1;
+  return { ...w, spuren: w.spuren.filter((s) => s.art !== 'audio'), gruppen: (w.gruppen ?? []).filter((g) => g.ausgang?.nr !== kanal) };
+};
+
 test('the machine track carries id, maschine and mzellen (trailing nulls trimmed); stream A matches the fixture', () => {
-  const w = uebersetze(rb(Z({ regler: { cutoff: 0.4, decay: 0.3 } })), opt());
+  const w = spielen(rb(Z({ regler: { cutoff: 0.4, decay: 0.3 } })));
   const f = FIXTURE.spuren[0];
   assert.equal(w.format, 'cypherdj-arr/4');
   assert.equal(w.spuren.length, 2, 'two units');
@@ -48,10 +55,10 @@ test('the machine track carries id, maschine and mzellen (trailing nulls trimmed
 test('trailing nulls are trimmed but at least one entry stays; a middle null stays', () => {
   const p0 = lauf(live(), { befehl: 'maschine_neu', platz: 1, typ: 'rb338' });
   const sid = spuren(p0)[0].id;
-  const leer = uebersetze(p0, opt()).spuren[0];
+  const leer = spielen(p0).spuren[0];
   assert.deepEqual(leer.mzellen, [null]);
   const p = lauf(p0, { befehl: 'maschine_zelle_setzen', spur_id: sid, slot: 3, zelle: Z() });
-  const m = uebersetze(p, opt()).spuren[0].mzellen;
+  const m = spielen(p).spuren[0].mzellen;
   assert.equal(m.length, 3);
   assert.deepEqual([m[0], m[1], m[2].pass_beats], [null, null, 4]);
 });
@@ -59,7 +66,7 @@ test('trailing nulls are trimmed but at least one entry stays; a middle null sta
 test('a parked machine leaves no track in the playback and no mzellen anywhere', () => {
   const p = rb(Z());
   const geparkt = JSON.parse(JSON.stringify(p)); geparkt.plaetze[0] = { typ: 'leer' };   // parked as a project from before the fix holds it
-  const w = uebersetze(geparkt, opt());
+  const w = spielen(geparkt);
   assert.deepEqual(w.spuren, []);
   assert.ok(!JSON.stringify(w).includes('mzellen'));
   assert.ok(!JSON.stringify(w).includes('"maschine"'));
@@ -67,9 +74,9 @@ test('a parked machine leaves no track in the playback and no mzellen anywhere',
 
 test('perform drops the kit (regler) of every stream', () => {
   const p = rb(Z({ regler: { cutoff: 0.4 } }));
-  assert.ok(uebersetze(p, opt()).spuren[0].mzellen[0].regler);
+  assert.ok(spielen(p).spuren[0].mzellen[0].regler);
   const q = lauf(p, { befehl: 'maschine_aendern', platz: 1, perform: true });
-  assert.ok(!('regler' in uebersetze(q, opt()).spuren[0].mzellen[0]));
+  assert.ok(!('regler' in spielen(q).spuren[0].mzellen[0]));
 });
 
 test('a lock lane on a latched knob becomes knob triples; the latched set comes from opt.rastend by graph name', () => {
@@ -122,7 +129,7 @@ test('a workbench module with an rb338 machine: the machine track carries id, ma
   const s = w.spuren.find((x) => x.id === spuren(p)[0].id);
   assert.equal(s.maschine, 1);
   assert.ok(s.mzellen[0]);
-  assert.deepEqual(s.mzellen, uebersetze(rb(Z()), opt()).spuren[0].mzellen);   // same streams as on a place
+  assert.deepEqual(s.mzellen, spielen(rb(Z())).spuren[0].mzellen);   // same streams as on a place
 });
 
 test('machine offline render: a module with a machine is a /4 playback without live, carrying maschine_start', () => {

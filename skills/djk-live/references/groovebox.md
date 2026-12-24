@@ -1,8 +1,8 @@
 # Groove machines in the live room
 
 Read this before the first `maschine` call. A groove machine is a pattern box that sits on a DJ place and plays by itself
-from a row of stored patterns. It is not a Strudel stream (`strudel` does not reach it) and not a loop deck. The tool `box`
-is the loop loader (`box laden` puts a library loop into a loop deck cell) and has nothing to do with the machines; the
+from a row of stored patterns. It is not a Strudel stream (`strudel` does not reach it) and not the loop player. The tool `box`
+is the loop loader (`box laden` puts a library loop into a loop player cell) and has nothing to do with the machines; the
 saved boxes of the machines are listed by `maschine boxen`.
 
 ## What there is
@@ -12,10 +12,10 @@ saved boxes of the machines are listed by `maschine boxen`.
 - **TAKT-16** (`typ: "takt16"`): 16 tracks, knobs `k1..k64`. Its 16 tracks count against the 32 Cypher Modular tracks a
   live project takes: when others already use them, `neu` answers `zu_viele_bk` and its text names what occupies the pool,
   per machine or track.
-- **LOWLINE** (`typ: "lowline"`): one bass track `M<platz>.1` with knobs `k1..k31`. Besides `!` and `^` a note carries six step
+- **LOWLINE** (`typ: "lowline"`): one bass track `<letter>.1` with knobs `k1..k31`. Besides `!` and `^` a note carries six step
   lanes written as `werte acc|slide|penv|penvd|mod|tune`, for example `werte penv 1/16 0 . 5 . 0 . . 9` (`.` = neutral); the slide
   time `k31` is derived by the machine and refused in text.
-- **RAWLINE** (`typ: "rawline"`): one bass track `M<platz>.1`, the acid voice, knobs `k1..k64` except `k31`. Its step lanes
+- **RAWLINE** (`typ: "rawline"`): one bass track `<letter>.1`, the acid voice, knobs `k1..k64` except `k31`. Its step lanes
   are `acc` and `slide` only. A note takes a loop roll after its marks (`L2 L3 L4 L8 L16`), a cell its step rate on a line of
   its own: `muster 1 1bar`, `spur 1`, `schritt 1/16`, `noten bass 1/16 c1!L8 . d1^ . e1 . . .`, `werte acc 1/16 1`.
   `zufall {platz, spur, slot, seed, modus: noten|akzente|alles}` draws a pattern (RAWLINE and LOWLINE; the same seed gives the same cell),
@@ -27,22 +27,38 @@ saved boxes of the machines are listed by `maschine boxen`.
 - Each track holds 16 cells (patterns 1..16). Launching pattern r starts row r on every track at one grid point; a track
   whose slot r is empty stops. The grid is the machine's `raster` (`1/4`, `1/2`, `1`, `takt`, `4takte`, `ende`); a launch
   or stop takes `raster` for itself too.
-- A machine sounds through the strip of its place (place 1..4 = A..D = `deck/1`, `deck/2`, `pad/1`, `pad/2`).
+- A machine sounds through the strip of its place (place 1..8 = A..H = `deck/1`, `deck/2`, `pad/1`, `pad/2`, `place/5` to `place/8`).
 
 ## Start one
 
-1. `maschine stand` shows the four places: tracks (each with its sound `klang`, the Cypher Modular graph of a TAKT-16 track,
+1. `maschine stand` shows the places that can hold a machine: tracks (each with its sound `klang`, the Cypher Modular graph of a TAKT-16 track,
    `null` on an RB-338 track), cells, run state. Read it first.
 2. `neu {platz, typ}` creates the machine. The place must be empty or hold a track, its strip must be closed and its
    deck must not play (`platz_belegt`, `kanal_offen`, `deck_laeuft`). Without an open live project: `kein_liveprojekt`. The answer
    is a short receipt (place, kind, `spuren` with their position `nr` for the later calls, `gruppe_id`), not the project.
 3. Write patterns as text, all or nothing: `text {platz, text}`, for example `muster 1 1bar`, then per track
    `spur 1 1bar`, then `noten bass 1/16 c1! ~ . c1^ d#1 . . c2` (`!` accent, `^` slide, `~` tie, `.` rest) or a trigger lane
-   `noten kick 36 1/16 x...x...x.o.x...`. `text {platz, muster: n}` reads pattern n back. A single cell goes in with
+   `noten kick 36 1/16 x...x...x.o.x...`. The write answers in short (`patterns`, `tracks`, `notes`, `warnings`;
+   `voll: true` adds the text). `text {platz, muster: n}` reads pattern n back. A single cell goes in with
    `zelle {platz, spur, slot, zelle}`; `zelle: null` empties the slot.
 4. `start {platz, muster: 1}` launches at the next grid point and answers `ab_beat`, `gestartet`, `gestoppt`.
 5. Open the strip of the machine place yourself, as a ramp
    (`regler deck/1/fader -8 4`; a raise of more than 6 dB without a ramp is refused `nur_rampe`). After it is open: `pegel`, as for every new layer.
+
+## Sounds of a TAKT-16
+
+A new TAKT-16 plays a drum kit: track 1 kick, 2 second kick, 3 snare, 4 clap, 5 closed hat, 6 open hat, 7 ride, 8 crash,
+9 low tom, 10 high tom, 11 and 12 percussion, 13 rim, 14 bass, 15 stab, 16 effect. Write trigger lanes on note 60: a sample
+plays at its own pitch there.
+
+- `maschine {aktion: "kit"}` lists the factory kits; `kit {platz, kit: "hard"}` or `kit {platz, folder: "/path/to/drums"}`
+  fills the tracks by role (a folder is read by its file names; `missing` in the answer names the roles that kept their sound).
+- `klang {platz, spur, step: 1}` (or `-1`) takes the next sound of the same folder, kit role or cut: the way to try sounds
+  while the pattern runs. `klang {platz, spur, path | file | sha | loop | cut | pad | factory | from}` puts a given one on the
+  track, `klang {platz, spur, start: 0.1, end: 0.6}` trims it, `klang {platz, spur}` reads what is on it.
+- Each of these is one undo step, keeps notes, knobs and strip, and is heard from the next hit of that track. Change the
+  sound of one track at a time while people are dancing; a whole `kit` changes everything at once.
+- You have not heard any of these sounds. Say what you changed and let the person judge it.
 
 ## Change a pattern while it plays
 
@@ -59,6 +75,38 @@ saved boxes of the machines are listed by `maschine boxen`.
 - Whole-machine settings in one undo step: `befehle {platz, befehle: [{befehl: "maschine_aendern", raster, swing 50..80, perform, laenge_steps 2..128 | null}, {befehl: "maschine_zelle_setzen", spur_id, slot, zelle}, {befehl: "maschine_noten_setzen", spur_id, slot, weg, dazu}], label?}`.
 - Record a take: `aufnahme {platz, spur, an: 1}` arms a unit, `note {platz, spur, ton, vel}` plays one note through it while it runs (quantised into the playing cell, one undo step per pass), `aufnahme_zurueck` takes the newest pass back.
 
+## On a named bar: launches and knobs in `spur`
+
+A launch by hand takes the next grid point, and `live {takte}` starts turning at once. For anything that has to happen on a
+bar, put it in an automation track:
+
+```
+spur {name: "drop", anker_takt: 101, fahrten: [
+  {ziel: "maschine/4/muster",      ab_takt: 1, nach: 2},                   // place 4 launches pattern 2 on the one of bar 101
+  {ziel: "maschine/4/2/cutoff",    ab_takt: 1, takte: 8, von: 0.2, nach: 0.8},
+  {ziel: "maschine/4/muster",      ab_takt: 9, nach: 0}                    // 0 = stop
+]}
+```
+
+- `maschine/<place>/<unit>/<param>`: the unit is the `spur` of the `maschine` actions, the parameter names are those of `live`,
+  `nach` and `von` are 0..1. Without `von` the move begins where the knob stands at that bar. A hand on that knob (also your own
+  `live`) ends the running move.
+- A knob value on the bar of a start (a ramp: the value it starts from) is in the first note of that start, over the knobs the
+  pattern carries; nothing is heard before the bar. A stopped unit has it fully. A unit that already plays glides to it inside
+  that first note (the smoothing of the instrument): if the first note has to be exact there, set the knob a bar before.
+- A launch leaves for the core 2 beats before its bar (later only while a launch of that machine still waits for an earlier
+  beat, which then runs first). `spur_stopp`, `abbrechen` and Stop Cypher take a launch that still waits back (`taken_back` names
+  what keeps running): the pattern plays on without a restart, its knobs and its chain as before. A launch that was waiting and
+  that the track's launch had replaced does not come back.
+- `probe: true` lists the launches with their bars (`machine_starts`). A pattern without notes is launched with a hint.
+- **Prepare templates before the set:** the same call with `prepare: true` and no anchor checks and stores it (the machine
+  and its patterns have to be there). Later `spur {name: "drop"}` plays it on the next phrase, `anker_takt` names a bar.
+  `spuren {prepared: true}` lists them, `spur {name, discard: true}` removes one.
+- **`replaced` in an answer** (`start`, `stopp`, `spur`): one launch waits per machine track, there is no queue. The entry
+  says which waiting launch (place, pattern, bar, units; `muster: null` was a stop) will not happen. A launch by hand also
+  takes what a running track still holds for bars up to its own; later bars of that track stay. If it was wanted, launch it
+  again at a later bar.
+
 ## Undo and the length of a pattern
 
 Every write of the hand to a pattern is an undo step with a name (`label` where the call takes one). The human has UNDO, REDO and Ctrl+Z on the machine's page, 50 steps per cell (key: place, track, slot); knobs stay where they are, a refused write leaves no step. So a pattern you write can be taken back by them, and a bad write of yours is not a disaster, but say what you wrote.
@@ -74,11 +122,17 @@ The MK2 controller pads play the focused groovebox (RAWLINE too): the focus is t
   project the first write that needs a missing stage is a playback load: do that between phrases.
 - Stop one unit: `stopp {platz, spur}` (the other unit of an RB-338 keeps playing). Stop the machine: `stopp {platz}`. Both
   stop on the grid and touch nothing else in the room: the Strudel streams, the decks and the other machines play on.
-  `stille` alone silences Strudel streams only, it does not stop a machine; `stille {alles: true}` also stops running machines
-  (and decks, loop decks, the transport) and lists them under `gestoppt`.
+  `stille` alone silences Strudel streams only, it does not stop a machine; `stille {alles: true}` also ends your automation
+  tracks (and ramps), stops running machines (and decks, the loop player, the transport) and lists them under `gestoppt`.
 - The page's STOP key in a workbench module ends the transport and the machine of the module (place 1) together; the transport
   stop alone (`proj_transport`) does not end a machine run, it is a launcher cell.
 - Stop Cypher blocks every write (`ki_gestoppt`).
+
+## Scenes hold the machines
+
+`szene sichern` and `aufbau sichern` store every machine of the places with its patterns, running pattern, knobs and strips;
+`laden` brings them back on the next downbeat and never swaps a sounding place (rules in `references/takes-and-scenes.md`).
+A scene is therefore the way to return to a groove with its box; `ins_studio` is for keeping a box in the library.
 
 ## Afterwards
 

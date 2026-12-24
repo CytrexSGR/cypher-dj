@@ -22,7 +22,6 @@ async function aufbau(t, { deck = true, zellen = [[1, 1], [1, 3], [2, 1], [3, 8]
   let wand = 5000;
   const bereich = loopdeckBereich(ctx, z.zugang, { jetzt: () => wand, frames: (sha) => (sha === SHA ? 96000 : null) });
   if (deck) {
-    await z.aendern([{ befehl: 'loopdeck_neu', platz: 1, raster: 'takt' }]);
     const spuren = z.projekt().spuren.filter((s) => s.zellen);
     await z.aendern(zellen.map(([sp, zl]) => ({ befehl: 'zelle_setzen', spur_id: spuren[sp - 1].id, index: zl, zelle: Z({ name: `c${sp}.${zl}` }) })));
   }
@@ -38,13 +37,13 @@ test('a playing loop restarts at the slice offset on the next grid point, throug
   const z = await aufbau(t);
   z.uhr(10.3);
   z.zelleEv(1, { zelle: 3, ab_beat: 8 });
-  const a = await z.bereich.sprung({ deck: 1, spur: 1, slice: 5 }, 'andreas');
+  const a = await z.bereich.sprung({ track: 1, slice: 5 }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   assert.deepEqual(a.j, { ok: true, ab_beat: 12, zelle: 3, versatz_beats: 2 });   // (5 - 1) * 4 / 8
   assert.deepEqual(z.gesendet('/k/arr/zelle_start')[0].felder, { quelle: 'andreas', spur: z.spuren()[0].id, zelle: 3, ab_beat: 12, versatz_beats: 2 });
-  const b = await z.bereich.sprung({ deck: 1, spur: 1, slice: 1 }, 'andreas');
+  const b = await z.bereich.sprung({ track: 1, slice: 1 }, 'andreas');
   assert.equal(b.j.versatz_beats, 0);
-  const c = await z.bereich.sprung({ deck: 1, spur: 1, slice: 8 }, 'andreas');
+  const c = await z.bereich.sprung({ track: 1, slice: 8 }, 'andreas');
   assert.equal(c.j.versatz_beats, 3.5);
 });
 
@@ -53,14 +52,14 @@ test('a stopped track jumps in its last played cell', async (t) => {
   z.uhr(10.3);
   z.zelleEv(2, { zelle: 1, ab_beat: 8 });
   z.zelleEv(2, { zelle: 0 });   // stopped: zuletzt stays
-  const a = await z.bereich.sprung({ deck: 1, spur: 2, slice: 3 }, 'andreas');
+  const a = await z.bereich.sprung({ track: 2, slice: 3 }, 'andreas');
   assert.deepEqual(a.j, { ok: true, ab_beat: 12, zelle: 1, versatz_beats: 1 });
 });
 
 test('no cell ever played is 409 nichts_gespielt and nothing is sent', async (t) => {
   const z = await aufbau(t);
   z.uhr(10.3);
-  const a = await z.bereich.sprung({ deck: 1, spur: 1, slice: 2 }, 'andreas');
+  const a = await z.bereich.sprung({ track: 1, slice: 2 }, 'andreas');
   assert.deepEqual([a.code, a.j.ok, grund(a)], [409, false, 'nichts_gespielt']);
   assert.ok(a.j.text);
   assert.equal(z.kern.gesendet.length, 0);
@@ -71,21 +70,21 @@ test('a one-shot cell is 409 nur_loop and nothing is sent', async (t) => {
   await z.aendern([{ befehl: 'zelle_setzen', spur_id: z.spuren()[3].id, index: 2, zelle: Z({ name: 'hit', art: 'einmal' }) }]);
   z.uhr(10.3);
   z.zelleEv(4, { zelle: 2, ab_beat: 8 });
-  const a = await z.bereich.sprung({ deck: 1, spur: 4, slice: 2 }, 'andreas');
+  const a = await z.bereich.sprung({ track: 4, slice: 2 }, 'andreas');
   assert.deepEqual([a.code, a.j.ok, grund(a)], [409, false, 'nur_loop']);
   assert.ok(a.j.text);
   assert.equal(z.kern.gesendet.length, 0);
 });
 
-test('missing deck, bad slice, unknown field, no clock and Stop Cypher are refused', async (t) => {
+test('a track that never played, bad slice, unknown field, no clock and Stop Cypher are refused', async (t) => {
   const z = await aufbau(t);
   z.zelleEv(1, { zelle: 1 });
-  assert.equal(grund(await z.bereich.sprung({ deck: 2, spur: 1, slice: 1 }, 'andreas')), 'kein_loopdeck');
-  for (const slice of [0, 9, 1.5, '2']) assert.equal((await z.bereich.sprung({ deck: 1, spur: 1, slice }, 'andreas')).code, 400, `slice ${slice}`);
-  assert.equal((await z.bereich.sprung({ deck: 1, spur: 1, slice: 1, x: 1 }, 'andreas')).code, 400);
-  assert.equal(grund(await z.bereich.sprung({ deck: 1, spur: 1, slice: 1 }, 'andreas')), 'keine_uhr');
+  assert.equal(grund(await z.bereich.sprung({ track: 5, slice: 1 }, 'andreas')), 'nichts_gespielt');
+  for (const slice of [0, 9, 1.5, '2']) assert.equal((await z.bereich.sprung({ track: 1, slice }, 'andreas')).code, 400, `slice ${slice}`);
+  assert.equal((await z.bereich.sprung({ track: 1, slice: 1, x: 1 }, 'andreas')).code, 400);
+  assert.equal(grund(await z.bereich.sprung({ track: 1, slice: 1 }, 'andreas')), 'keine_uhr');
   z.uhr(10); z.kern.ki = true;
-  assert.equal(grund(await z.bereich.sprung({ deck: 1, spur: 1, slice: 1 }, 'cypher')), 'ki_gestoppt');
+  assert.equal(grund(await z.bereich.sprung({ track: 1, slice: 1 }, 'cypher')), 'ki_gestoppt');
   assert.equal(z.kern.gesendet.length, 0);
 });
 

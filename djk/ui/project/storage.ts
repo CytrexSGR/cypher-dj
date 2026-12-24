@@ -16,13 +16,14 @@ import { SLUG, slugVon } from '../collection.ts';
 import { insertSpaeterKanonisch } from './insert_spaeter.ts';
 import { bkInsertKanonisch, bkReglerKanonisch, setzeVorgabenQuelle, vorgabenVonGraph as vorgabenQuelle } from './modular.ts';
 export { setzeVorgabenQuelle };
-import { seqV1Wandeln } from './seq.ts';
-import { alleStraenge, kanonisch, hebeAufDrei, neuesProjekt, pruefeFehler, pruefeProjekt, sortiert, type Projekt } from './model.ts';
+import { alleStraenge, formatFehler, kanonisch, neueId, neuesProjekt, pruefeFehler, pruefeProjekt, sortiert, type Projekt } from './model.ts';
 import { Verlauf, zieheNach, type VerlaufOptionen } from './history.ts';
 import { aendereStand } from './state.ts';
 import { grundText } from '../http/reasons.ts';
 import { liesZuletzt } from './zuletzt.ts';
 import { Versionen, VERSIONEN_ORDNER } from './versionen.ts';
+import { legeSpielerProjekt } from './commands_loopdeck.ts';
+import { alleAudioClips } from './commands.ts';
 
 export { kanonisch };
 
@@ -71,6 +72,19 @@ export function projektWurzelVorgabe(instanz: string, o: AblageOptionen = {}): s
 export function arbeitsordnerVorgabe(instanz: string): string {
   instanzPruefen(instanz);
   return path.join(os.homedir(), '.cache', instanz === '' ? 'cypherdj' : `cypherdj-${instanz}`, 'arr');
+}
+
+// SAVE AS copied the folder `von` to `nach`: an absolute audio hint into the source folder (a take, stems, a bounce) has to name the copy's own file.
+function hinweiseInDieKopie(p: Projekt, von: string, nach: string): void {
+  const echt = (o: string): string => { try { return fs.realpathSync(o); } catch { return path.resolve(o); } };
+  const wurzel = echt(von);
+  for (const c of alleAudioClips(p)) {
+    for (const q of [c.quelle, ...(c.bearbeitung ? [c.bearbeitung.original] : [])]) {
+      if (!path.isAbsolute(q.pfad_hinweis)) continue;
+      const rel = path.relative(wurzel, path.join(echt(path.dirname(q.pfad_hinweis)), path.basename(q.pfad_hinweis)));
+      if (rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel) && fs.existsSync(path.join(nach, rel))) q.pfad_hinweis = path.join(nach, rel);
+    }
+  }
 }
 
 // fsync auf eine Datei, die schon geschrieben und geschlossen ist (Linux: flusht den Inode, gleich über welchen Deskriptor)
@@ -148,7 +162,6 @@ export class Projekte {
     if (!fs.existsSync(p)) throw new AblageFehler(404, 'unbekannt');
     let j: unknown;
     try { j = JSON.parse(fs.readFileSync(p, 'utf8')); } catch { throw new AblageFehler(409, 'json_kaputt'); }
-    seqV1Wandeln(j);   // SEQ deck v2: a stored v1 step document becomes the plain marker before the check (it is written on the next save)
     const g = pruefeProjekt(j);
     if ('fehler' in g) throw new AblageFehler(409, 'projekt_ungueltig', g.fehler);
     return g.projekt;
@@ -168,8 +181,15 @@ export class Projekte {
       slug = `${basis.slice(0, 44)}-${i}`;
     }
     const projekt = neuesProjekt(n);
-    // the default layout track, track, strudel, track
-    if (opt.live) { projekt.live = true; projekt.loop = { an: true, von_beat: 0, bis_beat: 64 }; hebeAufDrei(projekt); }
+    // the live container: the default layout track, track, strudel (its group STRUDEL), track, and the loop player in its own place (L-P2)
+    if (opt.live) {
+      projekt.live = true; projekt.loop = { an: true, von_beat: 0, bis_beat: 64 };
+      const strudel = neueId(projekt, 'gruppe');
+      projekt.gruppen.push({ id: strudel, nr: 1, name: 'STRUDEL', farbe: '#8a8f98', fader_db: 0, pan: 0, mute: false, solo: false, gefaltet: false,
+        strudel: {} });
+      projekt.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'strudel', gruppe: strudel }, { typ: 'track' }];
+      legeSpielerProjekt(projekt, { quelle: 'andreas' });
+    }
     // workbench module: marker, loop over 4 bars
     if (opt.werkbank) { projekt.werkbank = { schema: 1 }; projekt.loop = { an: true, von_beat: 0, bis_beat: 16 }; }
     if (opt.tracker) projekt.tracker = { schema: 1 };
@@ -204,6 +224,7 @@ export class Projekte {
         fs.cpSync(path.join(von, e), path.join(nach, e), { recursive: true, filter: (q) => !q.endsWith('.teil') });
       }
       const projekt: Projekt = { ...structuredClone(ersatz ?? quelle), name: n, wiedergabe_rev: 0 };
+      hinweiseInDieKopie(projekt, von, nach);
       this.schreibe(ziel, projekt);
       fs.writeFileSync(path.join(nach, 'undo.jsonl'), '', { flag: 'wx' });
       fsyncVerzeichnis(nach); fsyncVerzeichnis(this.wurzel);
@@ -222,7 +243,6 @@ export class Projekte {
     let j: unknown;
     try { j = JSON.parse(fs.readFileSync(path.join(ordner, 'project.json'), 'utf8')); } catch { throw new AblageFehler(409, 'projekt_ungueltig',
       'project.json is not readable JSON'); }
-    seqV1Wandeln(j);
     const g = pruefeProjekt(j);
     if ('fehler' in g) throw new AblageFehler(409, 'projekt_ungueltig', g.fehler);
     const basis = projektSlug(g.projekt.name);
@@ -295,16 +315,27 @@ export class Projekte {
     return v;
   }
 
+  // A file of another format is refused before anything beside it is touched (no lock, no tidying of its history).
+  private formatOderAb(slug: string): void {
+    let j: unknown;
+    try { j = JSON.parse(fs.readFileSync(this.datei(slug), 'utf8')); } catch { return; }   // lies() names what is wrong with it
+    const fehler = formatFehler(j);
+    if (fehler !== null) throw new AblageFehler(409, 'projekt_ungueltig', fehler);
+  }
+
   private verlaufRoh(slug: string, optionen?: VerlaufOptionen): Verlauf {
     const o = this.ordner(slug);
     if (!fs.existsSync(path.join(o, 'project.json'))) throw new AblageFehler(404, 'unbekannt');
+    this.formatOderAb(slug);
     const schluessel = path.resolve(o);
     if (OFFEN.has(schluessel)) throw new AblageFehler(409, 'projekt_busy');
     let frei: () => void;
     try { frei = nimmSperre(path.join(o, '.lauf')); } catch (e) { throw e instanceof SperreBelegt ? new AblageFehler(409, 'projekt_busy') : e; }
     OFFEN.add(schluessel);
     const losgelassen = (): void => { OFFEN.delete(schluessel); frei(); optionen?.beiSchliesse?.(); };
-    try { return new Verlauf(path.join(o, 'undo.jsonl'), { ...optionen, beiSchliesse: losgelassen }); } catch (e) { losgelassen(); throw e; }
+    try {
+      return new Verlauf(path.join(o, 'undo.jsonl'), { ...optionen, beiSchliesse: losgelassen });
+    } catch (e) { losgelassen(); throw e; }
   }
 
   // Projekt und Verlauf zusammen öffnen (Spec 6.7): läuft das Log dem Projekt voraus, wird es aus dem Log nachgezogen und gespeichert.
@@ -329,14 +360,13 @@ export class Projekte {
   // lock by opening -> save the CURRENT project.json as the named version `before restore` -> write the chosen content as ONE undoable entry with
   // wiedergabe_rev 0 (the next open does a full load, and the close-time write-back cannot undo it). A version equal to the current state writes
   // nothing (aendereStand returns eintrag null); the safety version is made anyway.
-  // Read-only check of a stored version: known id, JSON, v1 step document lifted like lies(), model check. The session calls it before it closes anything.
+  // Read-only check of a stored version: known id, JSON, model check (a version of another format is refused). The session calls it before it closes anything.
   pruefeVersion(slug: string, id: string): { projekt: Projekt } {
     this.ordner(slug);
     const bekannt = typeof id === 'string' && this.versionen.liste(slug).some((v) => v.id === id);   // the id is only matched, never joined from the client
     if (!bekannt) throw new AblageFehler(404, 'version_unbekannt');
     let j: unknown;
     try { j = JSON.parse(this.versionen.lies(slug, id).toString('utf8')); } catch { throw new AblageFehler(409, 'version_ungueltig', 'not JSON'); }
-    seqV1Wandeln(j);
     const g = pruefeProjekt(j);
     if ('fehler' in g) throw new AblageFehler(409, 'version_ungueltig', g.fehler);
     return g;

@@ -4,12 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { neuesProjekt, pruefeProjekt, loopDeckGruppe, loopDeckSpuren, ZELL_ZIEL_BEREICH } from '../project/model.ts';
+import { pruefeProjekt, loopDeckSpuren, ZELL_ZIEL_BEREICH } from '../project/model.ts';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { Verlauf, aendere, rueckgaengig } from '../project/history.ts';
-import { tmpOrdner } from './support/project.mjs';
+import { tmpOrdner, livePlayer } from './support/project.mjs';
 
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const fehler = (p, ...b) => { try { fuehreListeAus(p, b); } catch (e) { assert.ok(e instanceof BefehlFehler, String(e)); return e; } return assert.fail(`${b.map((x) => x.befehl)} was not refused`); };
 const kopie = (x) => JSON.parse(JSON.stringify(x));
@@ -17,10 +17,10 @@ const valide = (p) => { const u = pruefeProjekt(kopie(p)); assert.ok('projekt' i
 const SHA = 'a'.repeat(64);
 const Z = (extra = {}) => ({ name: 'Loop', farbe: 3, art: 'loop', sha256: SHA, beats: 4, bpm: 120, gain_db: 0, ...extra });
 const A = { quelle: 'andreas', label: 'Test' };
-// a live project with deck 1; cell 1 of its first track holds `zelle`, cell 2 an one-shot
+// a live project; cell 1 of the first track of the loop player holds `zelle`, cell 2 an one-shot
 function mitZelle(extra = {}) {
-  let p = lauf(live(), { befehl: 'loopdeck_neu', platz: 1 });
-  const id = loopDeckSpuren(p, loopDeckGruppe(p, 1))[0].id;
+  let p = live();
+  const id = loopDeckSpuren(p, p.gruppen.find((g) => g.id === p.loopplayer))[0].id;
   p = lauf(p, { befehl: 'zelle_setzen', spur_id: id, index: 1, zelle: Z(extra) },
     { befehl: 'zelle_setzen', spur_id: id, index: 2, zelle: Z({ art: 'einmal', name: 'Hit' }) });
   return { p, id };

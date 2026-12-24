@@ -6,10 +6,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe, sendeStrom } from './helpers/pages_mock.mjs';
+import { voll } from './helpers/places.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const SEQ = { typ: 'seq', gruppe: 'g1' }, STRUDEL = { typ: 'strudel', gruppe: 'g2' };
-const STAND = [SEQ, { typ: 'track' }, { typ: 'leer' }, { typ: 'loops', gruppe: 'g3' }];
+const STAND = [SEQ, { typ: 'track' }, { typ: 'leer' }, { typ: 'stems', gruppe: 'g3' }];
 let lagePlaetze = STAND, postAntwort = { code: 200, j: {} }, zustand, ansicht;
 const zugriffe = [];
 const kopf = (p) => attrappe.body.querySelectorAll('.platzkopf').find((x) => x.dataset.platzKopf === String(p));
@@ -25,7 +26,7 @@ before(async () => {
     html: fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'),
     antworten: {
       'GET /bestand': { j: [] }, 'GET /loops': { j: [] },
-      'GET /lage': () => ({ j: { plaetze: lagePlaetze, container: [{ art: 'modul' }, { art: 'player' }, { art: 'leer' }, { art: 'modul' }] } }),
+      'GET /lage': () => ({ j: { plaetze: voll(lagePlaetze), container: [{ art: 'modul' }, { art: 'player' }, { art: 'leer' }, { art: 'modul' }] } }),
       'POST /plaetze': () => postAntwort,
     },
   });
@@ -42,8 +43,8 @@ before(async () => {
 
 test('the start reads /lage and the heads show the places of the live project', () => {
   assert.ok(attrappe.anrufe.some((a) => a.methode === 'GET' && a.url.startsWith('/lage')), 'GET /lage at start');
-  assert.match(text(1), /^SEQ 1/);
-  assert.match(text(4), /^LOOP 1/);
+  assert.match(text(1), /^SEQ A/);
+  assert.match(text(4), /^STEMS/);
   assert.equal(knopf(1, 'seq').classList.contains('an'), true);
   assert.equal(knopf(1, 'track').classList.contains('an'), false);
 });
@@ -51,12 +52,12 @@ test('the start reads /lage and the heads show the places of the live project', 
 test('the titles of the type keys say English words: "Show track here" on an empty place, never "leer"', async () => {
   const { PLATZ_WORT } = await import('../public/slots.js');
   assert.equal(PLATZ_WORT.leer, 'empty');
-  assert.deepEqual({ ...PLATZ_WORT }, { leer: 'empty', track: 'track', strudel: 'Strudel', seq: 'SEQ', loops: 'loops', stems: 'stems', maschine: 'machine' });
+  assert.deepEqual({ ...PLATZ_WORT }, { leer: 'empty', track: 'track', strudel: 'Strudel', seq: 'SEQ', loops: 'loops', stems: 'stems', maschine: 'machine', input: 'input' });
   zustand.regler = {};
   lagePlaetze = STAND; await ansicht.holeLage();
   assert.equal(text(3), 'EMPTY');
   assert.match(knopf(3, 'track').title, /^Show track here$/);
-  assert.equal(knopf(3, 'leer').title, 'Place 3 shows empty');
+  assert.equal(knopf(3, 'leer').title, 'Place C shows empty');
   assert.equal(knopf(1, 'leer').title, 'Show empty here');
   for (const p of [1, 2, 3, 4]) for (const b of kopf(p).querySelectorAll('[data-platz-typ]')) assert.doesNotMatch(b.title, /\bleer\b/, `place ${p} ${b.dataset.platzTyp}`);
 });
@@ -76,14 +77,14 @@ test('the head changes only after the next /lage', async () => {
   frisch(); postAntwort = { code: 200, j: { ok: true, plaetze: STAND } };   // the server answered, but /lage still shows the old place
   knopf(3, 'strudel').click(); await warte();
   assert.equal(text(3), vorher, 'unchanged while /lage says leer');
-  lagePlaetze = [SEQ, { typ: 'track' }, STRUDEL, { typ: 'loops', gruppe: 'g3' }];
+  lagePlaetze = [SEQ, { typ: 'track' }, STRUDEL, { typ: 'stems', gruppe: 'g3' }];
   knopf(3, 'strudel').click(); await warte();
   assert.match(text(3), /^STRUDEL/);
   assert.equal(knopf(3, 'strudel').classList.contains('an'), true);
 });
 
 test('an open strip stops the click before any call and says why', async () => {
-  lagePlaetze = [SEQ, { typ: 'track' }, STRUDEL, { typ: 'loops', gruppe: 'g3' }]; await ansicht.holeLage();
+  lagePlaetze = [SEQ, { typ: 'track' }, STRUDEL, { typ: 'stems', gruppe: 'g3' }]; await ansicht.holeLage();
   zustand.regler = { 'pad/1/trim': 0, 'pad/1/fader': -3 };   // place 3 (container C) is open
   ansicht.zeigePlaetze();
   frisch();
@@ -95,7 +96,7 @@ test('an open strip stops the click before any call and says why', async () => {
 });
 
 test('the guard in wechsle stops a click on an enabled button when the strip opened after the last draw', async () => {
-  lagePlaetze = [SEQ, { typ: 'track' }, STRUDEL, { typ: 'loops', gruppe: 'g3' }]; await ansicht.holeLage();
+  lagePlaetze = [SEQ, { typ: 'track' }, STRUDEL, { typ: 'stems', gruppe: 'g3' }]; await ansicht.holeLage();
   zustand.regler = { 'pad/1/trim': 0, 'pad/1/fader': -60 };   // closed: the buttons are drawn enabled
   ansicht.zeigePlaetze();
   frisch();
@@ -141,8 +142,9 @@ test('no live project: all heads are disabled with the hint, a click posts nothi
   lagePlaetze = STAND; await ansicht.holeLage();
 });
 
-test('every head offers the seven types in the order of F5', () => {
-  for (const p of [1, 2, 3, 4]) assert.deepEqual(kopf(p).querySelectorAll('[data-platz-typ]').map((b) => b.dataset.platzTyp), ['leer', 'track', 'strudel', 'seq', 'loops', 'stems', 'maschine']);
+test('every head offers the types of its place in the order of F5, without LOOPS', () => {
+  // U3: the loop player has its own place (spec loop-player L2), so no other place offers LOOPS
+  for (const p of [1, 2, 3, 4]) assert.deepEqual(kopf(p).querySelectorAll('[data-platz-typ]').map((b) => b.dataset.platzTyp), ['leer', 'track', 'strudel', 'seq', 'stems', 'maschine', 'input']);
 });
 
 test('the page never reads or writes localStorage djk-plaetze', () => {

@@ -153,6 +153,22 @@ test('library status line: during a build it shows the progress, when the build 
   } finally { s.rueck(); }
 });
 
+test('a library without a catalogue says what to press, never a command line, also while its routes have not answered', async () => {
+  const s = await baueSektion([stand()]);
+  const alt = s.host.holeGet;
+  s.host.holeGet = async (url) => {
+    if (url === '/bibliothek/quellen') return { status: 500, j: { fehler: 'intern' } };
+    if (url.startsWith('/stoebern')) return { status: 503, j: { grund: 'katalog_fehlt' } };
+    return alt(url);
+  };
+  try {
+    await s.a.laden();
+    const alles = (e) => [e.textContent ?? '', ...(e.kinder ?? []).map(alles)].join(' ');
+    assert.match(alles(s.a.wurzel), /no catalogue yet: add a folder/);
+    assert.doesNotMatch(alles(s.a.wurzel), /djk\/start/);
+  } finally { s.rueck(); }
+});
+
 test('library status line: a RESCAN whose first reads still say ruht follows the build once it shows up', async () => {
   const leer = stand({ phase: 'ruht', letzter_bau: null });
   const s = await baueSektion([leer, leer, leer, stand({ phase: 'merkmale', fertig: 1, gesamt: 5 }), stand({ phase: 'ruht', letzter_bau: bau5 })]);
@@ -164,4 +180,11 @@ test('library status line: a RESCAN whose first reads still say ruht follows the
     await warte(4500);
     assert.equal(s.zeile(), '5 files, last build 2026-11-23 11:06');
   } finally { s.rueck(); }
+});
+
+test('the line of a read folder ends with the server sentence about preparing, when there is one', async () => {
+  const { einleseZeile } = await import('../public/browser/sektion_library.js');
+  const s = { phase: 'fertig', neu: 2, gesamt: 2, ohne_datei: 0, auftrag: 2, ausgeschlossen: 0 };
+  assert.equal(einleseZeile(s), '2 new tracks, queued for preparation');
+  assert.equal(einleseZeile({ ...s, hinweis: 'run  cypher-dj workshop  once' }), '2 new tracks, queued for preparation. run  cypher-dj workshop  once');
 });

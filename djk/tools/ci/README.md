@@ -21,6 +21,15 @@ Counts that tests pin (commands, hand tools, routes) live in `djk/tests/zaehlsta
 The router table is pinned once, in `djk/ui/tests/support/routen_golden.json`. A new golden test honours `CYPHERDJ_PINS_SCHREIBEN=1`
 (see `djk/ui/tests/support/pins.mjs`), fails with a message from `pinText(...)`, and is added to `pins_follow_up.sh`.
 
+## Core builds shared between worktrees
+
+    djk/tools/core_build.sh [target...]      # default cypherdj-kern; folder djk/core/build, the gate's settings, nice 19
+
+Ends with one line: seconds, ccache hits, and whether `libhall_ffi.a` came from the cache. C++ objects are shared by ccache (`base_dir` and
+`hash_dir = false` in `~/.config/ccache/ccache.conf`; the gate sets both by environment), the Rust library by `djk/tools/cargo_cache.py` (what its
+key covers and when it refuses to store is in its head; `~/.cache/cypherdj-cargo`, 6 GB, off in the gate's container). A test source that uses
+`CYPHERDJ_DJK` is compiled again in every worktree (the define is an absolute path); one that only receives the define is still a hit.
+
 ## File size ceiling
 
 The export sieve step also fails a source file over 1000 lines (tests and generated files excepted). Files already over are listed with a reason in
@@ -96,3 +105,28 @@ Every rule has a must-select and a must-not-select test (`tests/test_betroffen.p
 
 `djk/tools/ci/abbrechen.sh`, run on the runner host, stops a running job completely: the step's shell, `ruhig_pakete.sh` (its step runs with `always()` after a red
 pool), `im_container.sh` and `alles.sh`, then every container `cdjci-<pid>`; leftovers get KILL after 5 s. It prints what it stopped and exits 1 only if something survived.
+
+## Test instance slots (`tools/tour/slots.py`)
+
+A test instance with a real core needs a letter. Do not look for one yourself, ask: `python3 djk/tools/tour/slots.py status` (one line per place),
+`... slots.py run --who <name> -- <command>` (waits its turn, at most 30 minutes; the command gets the letter in `CYPHERDJ_TEST_INSTANZ`),
+`... slots.py clean`. `tour_cli.py`, `tour/j5.py` and `laeufer.Instanz()` without a letter take the next free one by themselves, in their turn.
+Handed out are b to f; a (manual checks) and g to i (page tests) only by name. A holder stops only units that carry its `CYPHERDJ_SLOT`.
+Page tests that run sealed off from the machine (own `/dev/shm` and network) need no letter.
+
+## Count probe (dispatch only)
+
+`djk/tools/count_probe.py` grows one entity of `djk/contract/pult.json` (places, players, busses, sends, input_pairs, streams) by one member in a
+disposable copy of the checkout and names every guard that fires; `djk/tools/count_probe/expect/<entity>.<stage>.txt` holds the expected names.
+The workflow `count_probe.yml` in the CI workflow folder (`.<host>/workflows/`) runs it on the runner. It has no push or schedule trigger and is never part of the quick gate or the
+nightly run. Dispatch it with the API of the git host (same token and base address as `full_run.sh`):
+
+    POST /api/v1/repos/<owner>/<repo>/actions/workflows/count_probe.yml/dispatches
+    {"ref": "<branch>", "inputs": {"stage": "cheap", "entities": "places players busses sends input_pairs streams"}}
+
+`stage` is `cheap` (generators and the cheap checks, minutes for all six entities) or `all` (also a core build of the copy and the start probe
+`count_probe_start`; the first build is long, one build folder is reused across the entities). The entity `target` (add it to `entities`) probes the target source of phase 3 instead of growing a member; the input `source` names the file
+(default `djk/tools/count_probe/target/phase3.json`). All inputs have defaults, so `"inputs"` can be left out.
+Results land in `~/cypherdj-ci/out/count_probe/<run number>/<entity>/` (`cheap.txt`, `core.txt`, `unnamed.txt`, the step logs). An entity without an
+expectation file yet is reported as `NO EXPECTATION` and is not a failure; the first run records it. The job uses its own ccache volume
+(`CDJ_CI_CCACHE_VOLUME=cdjci-ccache-probe`), so the gate's cache stays warm.

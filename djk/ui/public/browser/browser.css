@@ -66,6 +66,9 @@ body.produktion #browser { position: relative; }
 #browser .b-name { flex: 1 1 80px; min-width: 0; font-size: 11px; }
 #browser .b-gruppe.fehlt { color: #e8806a; opacity: 1; }
 #browser .b-wahl { flex-wrap: wrap; padding-left: 20px; }
+#browser .b-zucht { display: inline-flex; gap: 4px; align-items: center; }
+#browser .b-zucht[hidden] { display: none; }
+#browser .b-zucht-wahl { max-width: 150px; font-size: 11px; }
 #browser .b-wahlliste { flex: 1 1 100%; display: flex; flex-direction: column; gap: 2px; font-size: 11px; opacity: .8; }
 #browser .b-zeile.gerettet .b-zusatz { color: #e8c26a; opacity: 1; }
 
@@ -97,7 +100,8 @@ body.produktion #browser { position: relative; }
 #browser .b-pflege-zeile { overflow-wrap: anywhere; padding-left: 8px; }
 #browser .b-vorb-nachtzusatz { flex: 1 1 100%; opacity: .7; overflow-wrap: anywhere; }
 #browser .b-bib-tabs { flex-wrap: wrap; padding: 4px 8px; }
-#browser .b-bib-liste { display: flex; flex-direction: column; }
+/* 200 rows a page: the list scrolls in itself, else it pushes PRESETS and the sections below thousands of pixels down the column */
+#browser .b-bib-liste { display: flex; flex-direction: column; max-height: max(220px, 45vh); overflow-y: auto; }
 #browser .b-bib .b-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #browser .b-bib .b-zusatz { flex: 0 0 auto; font-size: 10px; opacity: .6; white-space: nowrap; }
 #browser .b-bib.aus { opacity: .5; }
@@ -120,18 +124,25 @@ body.produktion #browser { position: relative; }
 #browser [hidden] { display: none !important; }
 
 /* PRESETS (task 11) */
+/* PRESETS head: the files (IMPORT PRESET, DRAFTS) in one row, the LISTENING BENCH with its two options below a hairline */
+#browser .b-preset-kopf { display: flex; gap: 4px 6px; padding-left: 8px; padding-right: 8px; }
+#browser .b-preset-kopf .b-bank { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+#browser .b-preset-kopf .b-wahl { padding-left: 0; }
 #browser .b-presets { font-size: 11px; }
 #browser .b-presets .preset-knoepfe { flex-wrap: wrap; }
-#browser .b-presets .geraete-stern { background: transparent; border: 0; cursor: pointer; font-size: 13px; padding: 0 4px; color: inherit; }
-#browser .b-presets .geraete-stern.an { color: #e8c26a; }
-/* the preset rows in the narrow column: one column, name and keys on one line, the device under the name */
+#browser .b-presets .preset-sterne { display: inline-flex; white-space: nowrap; }
+#browser .b-presets .preset-stern { background: transparent; border: 0; cursor: pointer; font-size: 13px; line-height: 18px; min-width: 15px; padding: 0 1px; color: inherit; }
+#browser .b-presets .preset-stern.an, #browser .b-presets .preset-sterne.favorit .preset-stern, #browser .b-presets .preset-stern:hover:not(:disabled) { color: #e8c26a; }
+/* the preset rows in the narrow column: name and stars on the first line, device and keys under them */
 #browser .b-presets .preset-rumpf { grid-template-columns: minmax(0, 1fr); flex: 0 0 auto; }   /* the sidebar scrolls, not the list: the rows set the height (a fixed 58 px basis let rows run over SAVE AS PRESET) */
 #browser .b-presets .preset-liste { overflow: visible; border: 0; border-radius: 0; }
-#browser .b-presets .preset-zeile { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; padding: 3px 8px; }
+#browser .b-presets .preset-zeile { grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 6px; padding: 3px 8px; }
 #browser .b-presets .preset-zeile .preset-beschreibung, #browser .b-presets .preset-zeile .preset-tags,
 #browser .b-presets .preset-zeile .preset-herkunft, #browser .b-presets .preset-zeile .preset-autor { display: none; }
-#browser .b-presets .preset-zeile .preset-knoepfe { grid-column: 2; grid-row: 1 / span 2; }
-#browser .b-presets .preset-geraet { grid-column: 1; font-size: 10px; }
+#browser .b-presets .preset-zeile .preset-name { grid-column: 1 / span 2; grid-row: 1; }
+#browser .b-presets .preset-zeile .preset-sterne { grid-column: 3; grid-row: 1; justify-self: end; }
+#browser .b-presets .preset-zeile .preset-knoepfe { grid-column: 2 / span 2; grid-row: 2; justify-self: end; }
+#browser .b-presets .preset-geraet { grid-column: 1; grid-row: 2; font-size: 10px; }
 #browser .b-presets .preset-detail { border: 0; padding: 4px 8px; }
 
 /* KITS and VERSIONS (task 12): the name takes its own line, the keys wrap under it */
@@ -177,10 +188,18 @@ body.produktion #browser { position: relative; }
 .hb-text { margin: 2px 0; line-height: 1.45; }
 .hb-status { font-size: 12px; opacity: .85; min-height: 1.4em; }
 .hb-phrase { opacity: .6; margin-left: 8px; }
+.hb-transport { display: flex; gap: 8px; margin-top: 4px; }
+.hb .hb-lauf { flex: 1 1 0; height: auto; min-height: 40px; padding: 8px 6px; font-size: 13px; line-height: 1.2; }
+.hb .hb-lauf-umschalten { flex-grow: 2; }
 .hb-urteile { display: flex; gap: 8px; margin-top: 4px; }
 .hb .hb-urteil { flex: 1 1 0; padding: 10px 6px; font-size: 13px; letter-spacing: .05em; }
-.hb .hb-urteil.hat, .hb .hb-urteil.gewaehlt { outline: 2px solid var(--akzent, #2fd6c0); }
+.hb .hb-urteil.hat { outline: 2px solid var(--akzent, #2fd6c0); }
 .hb .hb-behalten { border-color: #4caf7d; } .hb .hb-ueberarbeiten { border-color: #d9a441; } .hb .hb-verwerfen { border-color: #d9684f; }
+.hb-ab { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.hb .hb-side { flex: 1 1 0; min-height: 36px; padding: 6px; font-size: 13px; letter-spacing: .04em; opacity: .65; }
+.hb .hb-side[aria-pressed="true"] { opacity: 1; font-weight: 600; border-color: var(--akzent, #2fd6c0); box-shadow: inset 0 0 0 1px var(--akzent, #2fd6c0); }
+.hb .hb-side[data-hb-dry="1"][aria-pressed="true"] { border-color: #d9a441; box-shadow: inset 0 0 0 1px #d9a441; }
+.hb-material { font-size: 12px; opacity: .75; }
 .hb-vorher { font-size: 12px; opacity: .8; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 /* the queue: master chips (bedien/chip.css) in a wrapping group; the colour of a place is its verdict */
 .hb-schlange { flex-wrap: wrap; gap: 4px; margin-top: 6px; }
@@ -195,7 +214,7 @@ ul.hb-skip { margin: 2px 0 0; padding-left: 16px; }
 .hb-ende { padding: 16px 0; line-height: 1.5; }
 .hb-leer { padding: 16px 0; opacity: .7; }
 .hb-notiz { display: flex; flex-direction: column; gap: 4px; }
-.hb-notiz-feld { width: 100%; box-sizing: border-box; }
+.hb .hb-notiz-feld { width: 100%; box-sizing: border-box; height: auto; min-height: 36px; padding: 8px; font-size: 14px; }
 .hb-notiz-hinweis, .hb-tasten { font-size: 11px; opacity: .6; }
 .hb kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--line); border-radius: 3px; opacity: .85; }
 .preset-verworfen { font-size: 10px; letter-spacing: .05em; color: #d9684f; border: 1px solid #d9684f; border-radius: 3px; padding: 0 4px; margin-right: 4px; }

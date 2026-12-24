@@ -1,5 +1,6 @@
 // Controller targets spur/<slot>/bk/<k> (S1 of the controller presets plan): the learn kinds, the names from the open project, GET /register/ziele,
 // and POST /regler, which keeps refusing them. The project is a stand-in object; the graph folder is the test's own.
+import { pultPlaceIds, pultContainerPlayer } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -125,13 +126,15 @@ test('learn targets: hot cue 1..8, loop, jump, roll 1/4 1/2 1 2 and slip of a de
   assert.equal(eintragsArt('aktion', 'note'), 'taste');
 });
 
-test('modul/<A..D>/blend/<stem> is a continuous target: capturable and assignable as a CC; a place or stem outside the lists is none', () => {
+test('modul/<place letter>/blend/<stem> is a continuous target: capturable and assignable as a CC; a place or stem outside the lists is none', () => {
   for (const p of ['modul/A/blend/drums', 'modul/D/blend/piano', 'modul/B/blend/bass']) {
     assert.equal(zielArt(p), 'regler', p);
     assert.equal(eintragsArt('regler', 'cc'), 'absolut');
   }
   assert.equal(eintragsArt(zielArt('modul/A/blend/drums'), 'note'), null);
-  for (const p of ['modul/E/blend/drums', 'modul/a/blend/drums', 'modul/A/blend/tuba', 'modul/A/blend', 'modul/A/blend/drums/x', 'modul/']) {
+  // only a place with a player takes a module, so only there is something to blend
+  pultPlaceIds.forEach((id, i) => assert.equal(zielArt(`modul/${id}/blend/drums`), pultContainerPlayer[i] === null ? null : 'regler', id));
+  for (const p of ['modul/E/blend/drums', 'modul/L/blend/drums', 'modul/a/blend/drums', 'modul/A/blend/tuba', 'modul/A/blend', 'modul/A/blend/drums/x', 'modul/']) {
     assert.equal(zielArt(p), null, p);
   }
   assert.equal(beschriftung({ projekt: () => null }, 'modul/A/blend/drums'), 'Blend Drums, module A');

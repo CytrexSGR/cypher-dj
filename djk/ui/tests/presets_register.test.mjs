@@ -225,7 +225,7 @@ test('tool schema: enums come from the vocabulary and the device catalogue, ever
   assert.match(s.description, new RegExp(`Vocabulary version ${vok.version}`));
   const p = s.input_schema.properties;
   assert.equal(s.input_schema.additionalProperties, false);
-  assert.deepEqual(Object.keys(p), ['familie', 'art', 'unterart', 'charakter', 'genre', 'einsatz', 'energie', 'geraet', 'herkunft', 'text', 'grenze']);
+  assert.deepEqual(Object.keys(p), ['familie', 'art', 'unterart', 'charakter', 'genre', 'einsatz', 'energie', 'geraet', 'herkunft', 'text', 'grenze', 'by_role']);
   assert.deepEqual(p.charakter.items.enum, vok.inhalt.charakter);
   assert.deepEqual(p.genre.items.enum, vok.inhalt.genre);
   assert.deepEqual(p.einsatz.items.enum, vok.inhalt.einsatz);

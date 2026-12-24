@@ -126,7 +126,7 @@ export function baueProjekteAbschnitt(host) {
     if (r.zustand !== 'inhalt') return a.setze(r.zustand === 'kein_projekt' ? 'leer' : r.zustand, r.text);
     offenSlug = host.projekt()?.slug ?? null;
     zeichne(projekteZeilen(r.j, offenSlug));
-    if (offenSlug) { a.rumpf.append(versionen); await ladeVersionenBlock(); } else versionen.textContent = '';
+    if (offenSlug) { a.rumpf.append(versionen); await ladeVersionenBlock(); } else { versionenLauf++; versionen.textContent = ''; }
   };
   // a name field in place of the row's own buttons: Enter confirms, Escape gives up
   const frageName = (zeile, vorgabe, fn) => {
@@ -160,9 +160,12 @@ export function baueProjekteAbschnitt(host) {
   // VERSIONS of the open project: hidden while the route is missing (404) or no project is open
   const versionen = document.createElement('div');
   versionen.className = 'b-versionen';
+  let versionenLauf = 0;   // two runs can overlap (open, then the project event): only the latest one fills the block, else VERSIONS stood twice
   async function ladeVersionenBlock() {
-    versionen.textContent = '';
+    const lauf = ++versionenLauf;
     const x = await ladeVersionen(host);
+    if (lauf !== versionenLauf) return;
+    versionen.textContent = '';
     if (x.status !== 'ok') { if (x.status === 'fehler') host.melde(x.text, true); return; }
     const kopfZ = document.createElement('div'); kopfZ.className = 'b-gruppe'; kopfZ.textContent = 'VERSIONS';
     const neuZ = document.createElement('div'); neuZ.className = 'b-zeile';

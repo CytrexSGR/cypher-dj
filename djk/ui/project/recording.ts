@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BefehlFehler, compFade, fuehreListeAus, pruefeGrenzen, teileClipsAn } from './commands.ts';
 import { MAX_CLIPS, MAX_TAKES_PRO_SPUR, neueId, sucheSpur, type AudioClip, type Clip, type MidiClip, type Projekt } from './model.ts';
-import { istMidiTakeKopie, istTakeKopie, klingtGleich, TAKE_KOPIE_EPS } from './takes.ts';
+import { istTakeKopie, klingtGleich, klingtMidiGleich, TAKE_KOPIE_EPS } from './takes.ts';
 import { REC_EINGANG } from '../../contract/streams.ts';
 
 export class TakeFehler extends Error {
@@ -352,7 +352,7 @@ function nehmeDurchlaeufe(projekt: Projekt, a: MidiTakeAngabe, d: Durchlauf[]): 
       const alle = (spur.takes ?? []).flatMap((t) => t.clips as MidiClip[]);
       const drin = spur.clips.filter((c) => imBereich(c, haupt.von, haupt.bis));
       const kopie = (c: Clip): boolean => c.art === 'midi' && alle.some((t) => t.start_beat <= c.start_beat + EPS
-        && t.start_beat + t.laenge_beats >= c.start_beat + c.laenge_beats - EPS && istMidiTakeKopie(c, t));
+        && t.start_beat + t.laenge_beats >= c.start_beat + c.laenge_beats - EPS && klingtMidiGleich(c, t));
       const retten = drin.filter((c) => !kopie(c)) as MidiClip[];
       spur.clips = spur.clips.filter((c) => !drin.includes(c));
       if (retten.length > 0) {

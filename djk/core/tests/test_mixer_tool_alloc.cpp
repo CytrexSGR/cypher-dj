@@ -92,10 +92,22 @@ int main(int argc, char** argv) {
   }
   zeilen.push_back(st->tabelle().suche("spektrum/kanal"));
   for (int z : zeilen) PRUEF(z >= 0);
-  PRUEF(zeilen.size() == 4 * 9 + 8 * 7 + 4 * 24 + 1);   // 36 gate + 56 utility + 96 multiband + the spectrum source
+  PRUEF(zeilen.size() == cdj::MIX_QUELLEN * 9 + cdj::MIX_KANAELE * 7 + cdj::MIX_BUSSE * 24 + 1);   // gate per place + utility per strip + multiband per bus + the spectrum source
+  PRUEF(zeilen.size() == 269);   // by hand for 9 places and 4 busses: 81 + 91 + 96 + 1
   for (int z : zeilen) {   // the stellwerk and the mixer start from the same values
     m->setze_sofort(z, st->wert(z));
   }
+  // the four counters below are sums over the busses, which sit behind the places in the mixer order
+  auto bus_blenden = [&]() {
+    unsigned n = 0;
+    for (int k = cdj::MIX_QUELLEN; k < cdj::MIX_KANAELE; ++k) n += m->mb_blenden(k);
+    return n;
+  };
+  auto bus_grenzblende = [&]() {
+    bool an = false;
+    for (int k = cdj::MIX_QUELLEN; k < cdj::MIX_KANAELE; ++k) an = an || m->mb_grenzblende(k);
+    return an;
+  };
   static float ml[cdj::MIX_BLOCK], mr[cdj::MIX_BLOCK], cl[cdj::MIX_BLOCK], cr[cdj::MIX_BLOCK];
   uint32_t zz = 2463534242u;
   int64_t s0 = 0;
@@ -138,7 +150,7 @@ int main(int argc, char** argv) {
       mk += m->mb_aktiv(k);
       mf += m->mb_aktiv(k) && m->mb_blende(k) > 0 && m->mb_blende(k) < 480;   // caught in the middle of a crossfade (it copies the dry signal)
     }
-    mb_gblenden += m->mb_grenzblende(4) + m->mb_grenzblende(5) + m->mb_grenzblende(6) + m->mb_grenzblende(7) > 0;   // crossover crossfade running
+    mb_gblenden += bus_grenzblende();   // crossover crossfade running
     mb_bloecke += mk > 0;
     mb_ausgeblendet += mf > 0;
     gate_bloecke += gk > 0;
@@ -148,14 +160,14 @@ int main(int argc, char** argv) {
     nicht_endlich += !endlich;
   }
   if (haupt) std::printf("%ld blocks: %ld allocations, %ld frees, %ld locks, %ld sleeps; gate in use in %ld blocks, utility in %ld, multiband in %ld (of those mid-crossfade %ld, with a crossover crossfade running %ld, crossfades started %u); blocks with non-finite output %ld\n",
-              BLOECKE, summe.alloc, summe.frei, summe.sperren, summe.schlafen, gate_bloecke, util_bloecke, mb_bloecke, mb_ausgeblendet, mb_gblenden, m->mb_blenden(4) + m->mb_blenden(5) + m->mb_blenden(6) + m->mb_blenden(7), nicht_endlich);
+              BLOECKE, summe.alloc, summe.frei, summe.sperren, summe.schlafen, gate_bloecke, util_bloecke, mb_bloecke, mb_ausgeblendet, mb_gblenden, bus_blenden(), nicht_endlich);
   // 1.15 A4 fix round (M7 with continuous turning): all eight crossover rows of the four buses are moved a little in EVERY block, as a
   // knob dragged by hand does (the warm-up of the second object gets a new target in place in nearly every block, the crossfades run one
   // after the other), the multiband on. Counted like the run above.
   {
     std::vector<int> an_zeilen, dreh_zeilen;
     for (int k = cdj::MIX_QUELLEN; k < cdj::MIX_KANAELE; ++k) {
-      const std::string kn = k == 4 ? "bus/1" : k == 5 ? "bus/2" : k == 6 ? "bus/3" : "bus/4";
+      const std::string kn = cdj::Mixer::kanal_name(k);
       an_zeilen.push_back(st->tabelle().suche((kn + "/mb/an").c_str()));
       for (const char* f : {"mb/grenze_tief", "mb/grenze_hoch"}) dreh_zeilen.push_back(st->tabelle().suche((kn + "/" + f).c_str()));
     }
@@ -169,7 +181,7 @@ int main(int argc, char** argv) {
     s0 += 64;
   for (const bool zufall_modus : {false, true}) {
     if (!mein(zufall_modus ? 2 : 1)) continue;
-    const unsigned vorher = m->mb_blenden(4) + m->mb_blenden(5) + m->mb_blenden(6) + m->mb_blenden(7);
+    const unsigned vorher = bus_blenden();
     AbfangZahlen dreh;
     long dreh_gblenden = 0, dreh_nicht_endlich = 0;
     const long DREH_BLOECKE = 20000;
@@ -199,12 +211,12 @@ int main(int argc, char** argv) {
       abfang_aus();
       dreh += abfang_zahlen();
       s0 += n;
-      dreh_gblenden += m->mb_grenzblende(4) + m->mb_grenzblende(5) + m->mb_grenzblende(6) + m->mb_grenzblende(7) > 0;
+      dreh_gblenden += bus_grenzblende();
       bool endlich = true;
       for (int i = 0; i < n; ++i) endlich = endlich && std::isfinite(ml[i]) && std::isfinite(mr[i]);
       dreh_nicht_endlich += !endlich;
     }
-    const unsigned danach = m->mb_blenden(4) + m->mb_blenden(5) + m->mb_blenden(6) + m->mb_blenden(7);
+    const unsigned danach = bus_blenden();
     std::printf("continuous turning (%s), %ld blocks: %ld allocations, %ld frees, %ld locks, %ld sleeps; %u crossfades started, running in %ld blocks; non-finite blocks %ld\n",
                 zufall_modus ? "random targets" : "triangle sweep", DREH_BLOECKE, dreh.alloc, dreh.frei, dreh.sperren, dreh.schlafen, danach - vorher, dreh_gblenden, dreh_nicht_endlich);
     PRUEF(dreh.alloc == 0);

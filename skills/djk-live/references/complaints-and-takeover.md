@@ -38,9 +38,9 @@ Read this when the human says "keep going", "boring", "annoying", "stressful", "
   drive ≤ 18, cutoff ≤ +12 (at 0.92 / 30 / +27: "ouch"); take highs down with `erz/<n>/eq/hoch` −3 to −6 instead. Change
   an acid pattern softly: filter closed over 2 bars, swap at the bottom, open over 4. Let the acid play a 4-bar phrase
   over the chords, and walk the bass through the same chords, or they rub.
-- **Loop tower** (the human's technique): a Strudel groove → `rec` → start it in a loop deck cell with its EQ at −200 → swap mids,
-  then bass and highs from Strudel to the loop deck → Strudel is free for the next layer → `rec` again → next cell.
-  Flanger, phaser or filter on a loop deck track give variety from the same material.
+- **Loop tower** (the human's technique): a Strudel groove → `rec` → start it in a loop player cell with its EQ at −200 → swap mids,
+  then bass and highs from Strudel to the loop player → Strudel is free for the next layer → `rec` again → next cell.
+  Flanger, phaser or filter on a loop player track give variety from the same material.
 - **Loops only in their own tempo and on the phrase.** Recorded at 140 and played at 165, with own hats against live
   hats, they "lose the groove". Finished kits at their original tempo sounded clean at once.
 - "Quieter", "too loud", "the new element" means the last thing you changed. If two candidates fit, do one and say in

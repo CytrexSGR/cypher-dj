@@ -19,24 +19,28 @@ import { maschineAmPlatz } from './commands_machine.ts';
 import { masterBeats } from './machine_ausrollen.ts';
 import { kanalPlan, kanalStand, type KanalAenderung, type KanalZiel } from './machine_channel.ts';
 import { delayReturn } from './machine_channel_anlegen.ts';
+import type { PlaceNumber } from './model_types.ts';
 import { geraetText } from './seq_text.ts';
-import { FADER_MIN, MASCHINEN_ZELLEN, MAX_GRUPPEN, MAX_RETURNS, type Gruppe, type Herkunft, type MaschinenZelle, type Projekt, type Spur } from './model.ts';
+import { isPlace, pultPlaces } from '../../contract/pult.ts';
+import { FADER_MIN, MASCHINEN_ZELLEN, MAX_GRUPPEN, MAX_RETURNS, TAKT_GRAPH } from './model.ts';
+import type { Gruppe, Herkunft, MaschinenZelle, Projekt, Spur } from './model.ts';
 
 export { BefehlFehler };
 export type BefehlsKontext = NonNullable<Parameters<typeof fuehreListeAus>[2]>;
-/** `abgelehnt` (only when not empty): the DELAY fields the target could not take because all its returns are in use ("master delay", "unit 2 delay"). */
-export interface MaschineInsLiveBericht { gruppe_id: string; zellen: number; uebrige_spuren: number; abgelehnt?: string[] }
+/** `abgelehnt` (only when not empty): the DELAY fields the target could not take because all its returns are in use ("master delay", "unit 2 delay").
+ *  `missing_sounds` (only when not empty): drum tracks whose sample is not on this computer, they play the placeholder ("track 1: big-kick"). */
+export interface MaschineInsLiveBericht { gruppe_id: string; zellen: number; uebrige_spuren: number; abgelehnt?: string[]; missing_sounds?: string[] }
 
-type Platz = 1 | 2 | 3 | 4;
+type Platz = PlaceNumber;
 const platzOk = (x: unknown): Platz => {
-  if (x !== 1 && x !== 2 && x !== 3 && x !== 4) return ab('argument_ungueltig', 'platz: integer 1..4 expected');
-  return x;
+  if (typeof x !== 'number' || !isPlace(x)) return ab('argument_ungueltig', `platz: integer 1..${pultPlaces} expected`);
+  return x as Platz;
 };
-// the tracks of a machine in machine order (the order of p.spuren, as the names M<platz>.<k> follow it)
+// the tracks of a machine in machine order (the order of p.spuren, as the names <letter>.<k> follow it)
 const mitglieder = (p: Projekt, g: Gruppe): Spur[] => p.spuren.filter((s) => s.ausgang?.id === g.id);
 
 // A cell as the target gets it: no cell id, no note ids
-function ohneIds(z: MaschinenZelle): Record<string, unknown> {
+export function ohneIds(z: MaschinenZelle): Record<string, unknown> {
   const { id: _id, ...rest } = structuredClone(z) as unknown as Record<string, unknown>;
   if (Array.isArray(rest.noten)) rest.noten = (rest.noten as Record<string, unknown>[]).map(({ id: _n, ...n }) => n);
   return rest;
@@ -78,13 +82,27 @@ function delayBenutzt(von: Projekt, vonPlatz: Platz, einheiten: number): boolean
   return false;
 }
 
+// The graph of a drum sound (`tk-...`) lives in the graph folder of this computer, not in the box. A box from elsewhere, or one whose sound is gone,
+// still loads: that track gets the placeholder voice. Without the lookups in `k` nothing is checked.
+function ohneFehlendeKlaenge(spuren: Spur[], k: BefehlsKontext): { spuren: Spur[]; fehlt: string[] } {
+  const fehlt: string[] = [];
+  const neu = spuren.map((s, i) => {
+    const graph = (s.geraet as { graph?: string } | undefined)?.graph;
+    if (!graph?.startsWith('tk-') || (k.graphArt?.(graph) !== null && !k.graphDatei?.(graph).length)) return s;
+    fehlt.push(`track ${i + 1}: ${graph.slice(3).replace(/-[0-9a-f]{4,8}$/, '')}`);
+    return { ...s, geraet: { ...s.geraet, graph: TAKT_GRAPH } as Spur['geraet'] };
+  });
+  return { spuren: neu, fehlt };
+}
+
 // The machine of `von` (a module: place 1; the live container: the place) copied onto the new machine at `platz` of `p0`. Returns the new project, the
-// number of cells copied and the DELAY fields the target refused. `alles` (SAVE BOX) carries every strip value, used or not.
+// number of cells copied, the DELAY fields the target refused and the drum sounds that are not there. `alles` (SAVE BOX) carries every strip value,
+// used or not.
 function kopiere(p0: Projekt, von: Projekt, vonPlatz: Platz, platz: Platz, o: { kontext?: BefehlsKontext; quelle?: Herkunft; alles?: boolean },
-  vorher: Record<string, unknown>[] = []): { projekt: Projekt; gruppe_id: string; zellen: number; abgelehnt: string[] } {
+  vorher: Record<string, unknown>[] = []): { projekt: Projekt; gruppe_id: string; zellen: number; abgelehnt: string[]; fehlt: string[] } {
   const g = maschineAmPlatz(von, vonPlatz);
   const kontext: BefehlsKontext = { ...(o.kontext ?? {}), quelle: o.quelle ?? 'andreas' };
-  const spurenQ = mitglieder(von, g);
+  const { spuren: spurenQ, fehlt } = ohneFehlendeKlaenge(mitglieder(von, g), kontext);
   if (spurenQ.length === 0 || spurenQ.length > MASCHINEN_ZELLEN) ab('maschine_fehlt', `the machine at place ${vonPlatz} has no tracks`);
   const voll = (was: string): BefehlFehler => new BefehlFehler('routing_grenze', was);
   let p: Projekt;
@@ -117,7 +135,7 @@ function kopiere(p0: Projekt, von: Projekt, vonPlatz: Platz, platz: Platz, o: { 
     if (plan.befehle.length > 0) p = fuehreListeAus(p, plan.befehle, kontext).projekt;
     if (plan.abgelehnt.length > 0) abgelehnt.push(`${ziel === 'master' ? 'master' : `unit ${ziel}`} delay`);
   }
-  return { projekt: p, gruppe_id: gz.id, zellen, abgelehnt };
+  return { projekt: p, gruppe_id: gz.id, zellen, abgelehnt, fehlt };
 }
 
 /** TO DECK (D3): the machine of the workbench module `modul` copied onto place `platz` of the live container `live`. Refuses `maschine_fehlt` (the
@@ -126,11 +144,13 @@ export function maschineInsLive(live: Projekt, modul: Projekt, platz: number,
   o: { kontext?: BefehlsKontext; quelle?: Herkunft; vorher?: Record<string, unknown>[] } = {}):
   { projekt: Projekt; bericht: MaschineInsLiveBericht } {
   const pl = platzOk(platz);
+  if (live.plaetze && pl > live.plaetze.length) ab('argument_ungueltig', `platz: this project has the places 1..${live.plaetze.length}`);
   const g = maschineAmPlatz(modul, 1);                 // maschine_fehlt for a module without a machine
   const r = kopiere(live, modul, 1, pl, o, o.vorher);   // `vorher`: commands in the same list before the new machine (the swap empties the place first)
   const uebrige = modul.spuren.length - mitglieder(modul, g).length;
   const abgelehnt = r.abgelehnt.length > 0 ? { abgelehnt: r.abgelehnt } : {};
-  return { projekt: r.projekt, bericht: { gruppe_id: r.gruppe_id, zellen: r.zellen, uebrige_spuren: uebrige, ...abgelehnt } };
+  const fehlt = r.fehlt.length > 0 ? { missing_sounds: r.fehlt } : {};
+  return { projekt: r.projekt, bericht: { gruppe_id: r.gruppe_id, zellen: r.zellen, uebrige_spuren: uebrige, ...abgelehnt, ...fehlt } };
 }
 
 /** TO STUDIO (D3): a copy of the machine on place `platz` of `live` inside the fresh module `leer`: the live tempo, the loop over the master length of

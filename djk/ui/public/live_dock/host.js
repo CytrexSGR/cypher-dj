@@ -23,6 +23,7 @@ import { formatiere, GRIFF } from '../curves.js';
 import { liveModell, gestaltLive, knopfBereich, wertVonK, kVonWert, chipPunkte, kartenPunkte, LIVE_KANAELE, LIVE_FRONT_MAX } from './model.js';
 import { stromVonKanal, stromListe } from '../kanaele.js';
 import { typVon } from '../slots.js';
+import { pultPlaceNumbers, pultStreamSendTargets } from '../pult.js';
 import { live } from '../live_view.js';
 import { neuesPopover } from './popover.js';
 import { werkzeugFlaeche, werkzeugAktion } from './tool.js';
@@ -33,10 +34,10 @@ import { glueFlaeche, limiterFlaeche, busFlaeche, busAktion, spektrumFenster } f
 const TICK_MS = 100;
 const KOMP_MS = 40;   // the strip sliders send the latest value per path every 40 ms (effects_view.js)
 const KANAL_IDS = new Set(LIVE_KANAELE.map(([id]) => id));
-const SENDE_KARTEN = new Set(['fx/3', 'fx/4', 'master']);   // cards that report the controller focus without being a channel container
+const SENDE_KARTEN = new Set([...pultStreamSendTargets, 'master']);   // cards that report the controller focus without being a channel container
 const istKarte = (id) => KANAL_IDS.has(id) || stromVonKanal(id) !== null;   // a container, or the alias of a stream of the module
 // the streams of the placed Strudel module (its rows: the defaults and every stream track of the group); none while no place holds the module
-const modulStroeme = () => ([1, 2, 3, 4].some((n) => typVon(zustand.plaetze, n) === 'strudel') ? stromListe(live.projekt) : []);
+const modulStroeme = () => (pultPlaceNumbers.some((n) => typVon(zustand.plaetze, n) === 'strudel') ? stromListe(live.projekt) : []);
 /** The EFFECTS tab is on screen: shown, and its drawer not collapsed (body.lib-zu clips the tab, a window or popover would float over nothing). */
 export const effekteSichtbar = (wurzel = document) => { const e = wurzel.querySelector?.('#effekte'); return !!e && !e.hidden && !wurzel.body?.classList?.contains('lib-zu'); };
 const sichtbar = () => effekteSichtbar();

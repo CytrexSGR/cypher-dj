@@ -37,6 +37,7 @@ struct alignas(64) ArrArbeit {
   float rack_l[INS_BLOCK] = {}, rack_r[INS_BLOCK] = {};  // ArrRackSenke member scratch (the rack nests the RB / Kit scratch, so it cannot share rb_l)
   float kit_l[INS_BLOCK] = {}, kit_r[INS_BLOCK] = {};    // ArrKitSenke voice mix scratch
   float dry_l[INS_BLOCK] = {}, dry_r[INS_BLOCK] = {};   // ArrInserts dry copy while a stage blends (task 2)
+  float direct_l[INS_BLOCK] = {}, direct_r[INS_BLOCK] = {};   // AM-2: the undelayed input of a stage with latency while it comes in or goes out
   float bke_l[2][INS_BLOCK] = {}, bke_r[2][INS_BLOCK] = {};   // ArrInserts Baukasten stage output (arr-bk slice 3): [0] the instance, [1] the one that fades out
   float pdc_tmp[ARR_PDC_RING] = {};               // ArrPdc shift scratch (task 2)
   // Real-time headroom task 2.2 (decision 2): a lane unit renders its track (sink, trim, chain) here and copies it into the track bus only while it still owns

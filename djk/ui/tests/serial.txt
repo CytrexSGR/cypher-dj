@@ -22,6 +22,7 @@ live_container.test.mjs
 live_loop_library.test.mjs
 media_library.test.mjs
 pattern_library.test.mjs
+ordner_einlesen_paket.test.mjs
 presets_apply_route.test.mjs
 proj_recording_auto_hand.test.mjs
 proj_recording_route.test.mjs
@@ -42,6 +43,7 @@ proj_comping_decode.test.mjs
 proj_comping_take.test.mjs
 proj_e_a_button.test.mjs
 proj_e_a_transport.test.mjs
+proj_resume_playing.test.mjs
 project_comping_commands.test.mjs
 project_inserts_paths.test.mjs
 project_routing_over_project.test.mjs
@@ -96,8 +98,10 @@ start.test.mjs
 browse_regal_route.test.mjs
 browse_ausgeblendet_route.test.mjs
 streams_server.test.mjs
+strudel_slow_write.test.mjs
 v2_fix_f16_stack_cleanup.test.mjs
 prepare_progress.test.mjs
+prepare_without_bar.test.mjs
 prelisten.test.mjs
 wave.test.mjs
 state_in_stream.test.mjs
@@ -173,6 +177,7 @@ graph_studio_route.test.mjs
 graph_slots_route.test.mjs
 kits_routes.test.mjs
 proj_portabel.test.mjs
+proj_preset_sound.test.mjs
 proj_recording_rettung_route.test.mjs
 proj_files_aktionen_route.test.mjs
 proj_files_route.test.mjs
@@ -191,6 +196,7 @@ szene.test.mjs
 bezeichnung.test.mjs
 bogen_route.test.mjs
 setup.test.mjs
+loop_strip_open.test.mjs
 jam_wait.test.mjs
 jam_aufzeichnung.test.mjs
 jam_szenen_route.test.mjs
@@ -258,3 +264,20 @@ verhalten_route.test.mjs
 verhalten_learn.test.mjs
 fx_zuweisung_stream.test.mjs
 prelisten_im_bar.test.mjs
+scope_live_route.test.mjs
+stream_peaks.test.mjs
+strudel_overtaken_play.test.mjs
+place_gain.test.mjs
+scene_machines.test.mjs
+track_machine.test.mjs
+track_prepared.test.mjs
+scope_tap_route.test.mjs
+input_place_session.test.mjs
+input_setup_routes.test.mjs
+input_setup_session.test.mjs
+instrument_routes.test.mjs
+working_inventory_load_raeumen.test.mjs
+core_frisch_anmelden.test.mjs
+strudel_stop_beim_pruefen.test.mjs
+szene_mischstand.test.mjs
+workshop.test.mjs

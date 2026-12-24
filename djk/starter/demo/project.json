@@ -1,5 +1,5 @@
 {
- "format": "cypherdj-projekt/2",
+ "format": "cypherdj-projekt/4",
  "gruppen": [
   {
    "fader_db": 3,
@@ -19,7 +19,7 @@
   "von_beat": 0
  },
  "master": {
-  "fader_db": -1
+  "fader_db": -4
  },
  "metronom": {
   "an": false,

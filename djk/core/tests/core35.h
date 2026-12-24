@@ -178,7 +178,10 @@ struct Lauf {
     midi.push_back({s / N * N, {a, b, c}, static_cast<uint32_t>(s % N)});
   }
   void zyklen(int64_t bis_sample) {
-    while (kern->sample() < bis_sample) {
+    while (kern->sample() < bis_sample) ein_zyklus();
+  }
+  // exactly one cycle, also across a jump of the axis (/k/set/neu)
+  void ein_zyklus() {
       const int64_t n0 = kern->sample();
       for (Midi& m : midi)
         if (m.s0 == n0) {
@@ -228,7 +231,6 @@ struct Lauf {
         if (e.art == cdj::Ereignis::QUITTUNG) q.push_back({e.id, e.status, e.sample, e.quelle, e.grund, e.beat});
         if (e.art != cdj::Ereignis::UHR && e.art != cdj::Ereignis::ZYKLUS) ev.push_back(e);
       }
-    }
   }
   void vor(int64_t t) { zyklen(t - 2 * N); }  // bis kurz vor t: der Zyklus mit Sample t liegt noch vorn
   const Q* quittung(int64_t i, int32_t st) const {

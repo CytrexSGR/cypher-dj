@@ -2,6 +2,8 @@
 // classes, children, an innerHTML parser for the markup the page builds, a small selector engine (compound selectors with
 // tag, .class, #id, [attr], [attr="v"], descendant and child combinators), listeners, and recording stand-ins for fetch and EventSource.
 // Anything the page asks for that is not here fails loudly (TypeError) so the stand-in grows only where a test needs it.
+import { baueSeite } from '../../public/page_build.js';
+import { SEITE } from '../../public/page_layout.js';
 const VOID = new Set(['input', 'br', 'img', 'hr', 'line', 'path', 'rect', 'circle', 'meta', 'link']);
 const camel = (k) => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 
@@ -138,8 +140,20 @@ const doc = {
   addEventListener() {}, removeEventListener() {},
 };
 
+// The markup of a stand-in node (attributes, classes, text, children) as HTML: lets a test hand the built page to a real Chrome. Inline custom properties
+// (style.setProperty) are not kept by the stand-in, so they are not in the markup.
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+export function serialisiere(e) {
+  if (typeof e === 'string') return esc(e);
+  const attr = Object.entries(e.attrs).filter(([k]) => k !== 'class').map(([k, v]) => (v === '' ? ` ${k}` : ` ${k}="${esc(v)}"`)).join('');
+  const klasse = e.klassen.size ? ` class="${[...e.klassen].join(' ')}"` : '';
+  const tag = e.tagName.toLowerCase();
+  return `<${tag}${klasse}${attr}>${e.children.map(serialisiere).join('')}</${tag}>`;
+}
+
 export function installiere({ antworten = {}, speicher = {}, html = '' } = {}) {
   body.children = []; if (html) body.innerHTML = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/^[\s\S]*?<body[^>]*>/, '').replace(/<\/body>[\s\S]*$/, '');
+  if (html) baueSeite(doc, SEITE, 0);   // U2: the places, strips and heads are not in index.html any more, the page builds them from the pult table
   attrappe.antworten = antworten; attrappe.anrufe.length = 0; attrappe.quellen.length = 0; fehlt.clear();
   const ls = new Map(Object.entries(speicher));
   const g = globalThis;

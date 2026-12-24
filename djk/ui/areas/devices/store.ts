@@ -3,11 +3,22 @@
 import fs from 'node:fs';
 import { schreibeAtomar } from '../../atomar.ts';
 import { profil } from './profile.ts';
+import { pultDevicePorts, pultInputPairNumbers, pultInputPairs } from '../../../contract/pult.ts';
 
 export const FORMAT = 'cypherdj-geraete/1';
 export interface Latenz { samples: number; streuung: number; min: number; max: number; laeufe: number; quantum: number; rate: number; art: 'software' | 'kabel'; gemessen_am: string }
 export interface AudioZuordnung { knoten: string; ports: string[] }
-export interface Eingang { k: number; name: string; profil: string | null; audio: AudioZuordnung | null; frei_fuer_cypher: boolean; latenz: Latenz | null }
+// kind: what is plugged in, as the setup dialog asks it (absent: set up in the INPUTS panel, or by an older build)
+export const KINDS = ['instrument', 'turntable', 'mic', 'guitar', 'line'] as const;
+export type Kind = typeof KINDS[number];
+export const NAME_MAX = 40;
+// External instruments (spec 2026-12-23 I2, I5, I6). midi_out: the MIDI cable of the instrument. `to` is the destination it goes to (a JACK port name), `channel` its MIDI
+// channel, `port` the core's device port the cable got (midi_aus_<port>); one cable has one port, devices on a MIDI Thru share both. lead: how many samples early the
+// core sends to this instrument, with the block size it was measured (ALIGN) or typed in at.
+export interface MidiOut { to: string; channel: number; port: number }
+export interface Lead { samples: number; quantum: number; by: 'align' | 'hand'; measured_at: string }
+export const LEAD_MAX = 24000;   // osc.json /k/ext/lead samples
+export interface Eingang { k: number; name: string; kind?: Kind; profil: string | null; audio: AudioZuordnung | null; frei_fuer_cypher: boolean; latenz: Latenz | null; midi_out?: MidiOut; lead?: Lead }
 // versatz_samples (1.8 T8): how late the player's notes arrive against the music he heard, 0..48000; absent means 0. Only Andreas sets it (the measurement is his).
 // folgen (controller follow): place 1 follows the focused synth (see ControllerPlatz.folgen); absent means false.
 export interface MidiZuordnung { profil: string | null; port: string | null; frei_fuer_cypher: boolean; versatz_samples?: number; folgen?: boolean; encoder_faktor?: number }
@@ -20,7 +31,9 @@ export const CONTROLLER_PLAETZE = 8;
 // folgen: the place takes the learn entries of the synth in front (areas/controller/sequences.ts); absent means false. Place 1 keeps the same flag as midi.folgen.
 // encoder_faktor: sensitivity of the knobs of this place (0.25..8) written as "faktor" into its learn table; absent = 1. Whether the knobs of the place are endless comes from the catalogue model (catalog.ts `endlos`).
 export interface ControllerPlatz { platz: number; port: string; name?: string; folgen?: boolean; encoder_faktor?: number }
-export interface Konfig { format: typeof FORMAT; eingaenge: Eingang[]; midi: MidiZuordnung; controller?: ControllerPlatz[] }
+// weitere: entries of the file behind the last pair of this build (a file of a build with more pairs). Not used here, written back as they are.
+export interface Konfig { format: typeof FORMAT; eingaenge: Eingang[]; midi: MidiZuordnung; controller?: ControllerPlatz[]; weitere?: Eingang[] }
+const EINTRAEGE_MAX = 32;
 /** The device part of a JACK port name as the kern sees it: "Midi-Bridge:LPD8: MIDI 1 (capture)" -> "LPD8". */
 export const portGeraeteName = (port: string): string => { const t = port.split(':'); return (t.length >= 3 ? t[1] : t[0]).trim() || port; };
 /** Every assigned place in order: place 1 from `midi.port`, the others from `controller`. */
@@ -48,7 +61,7 @@ export class GeraeteFehler extends Error {
 }
 export const standard = (): Konfig => ({
   format: FORMAT,
-  eingaenge: [1, 2, 3, 4].map((k) => ({ k, name: `Input ${k}`, profil: null, audio: null, frei_fuer_cypher: false, latenz: null })),
+  eingaenge: pultInputPairNumbers.map((k) => ({ k, name: `Input ${k}`, profil: null, audio: null, frei_fuer_cypher: false, latenz: null })),
   midi: { profil: null, port: null, frei_fuer_cypher: false },
 });
 
@@ -61,12 +74,14 @@ export function pruefeKonfig(j: unknown): Konfig {
   const o = objekt(j, 'file');
   nurSchluessel(o, ['format', 'eingaenge', 'midi', 'controller'], 'file');
   if (o.format !== FORMAT) defekt(`format: ${FORMAT} expected`);
-  if (!Array.isArray(o.eingaenge) || o.eingaenge.length !== 4) defekt('eingaenge: exactly 4 expected');
-  o.eingaenge.forEach((x, i) => {
+  // a shorter list is filled up, a longer one keeps what this build has no pair for (spec I2: never reported as broken)
+  if (!Array.isArray(o.eingaenge) || o.eingaenge.length > EINTRAEGE_MAX) defekt(`eingaenge: a list of at most ${EINTRAEGE_MAX} expected`);
+  (o.eingaenge as unknown[]).forEach((x, i) => {
     const e = objekt(x, `eingaenge[${i}]`);
-    nurSchluessel(e, ['k', 'name', 'profil', 'audio', 'frei_fuer_cypher', 'latenz'], `eingaenge[${i}]`);
+    nurSchluessel(e, ['k', 'name', 'kind', 'profil', 'audio', 'frei_fuer_cypher', 'latenz', 'midi_out', 'lead'], `eingaenge[${i}]`);
     if (e.k !== i + 1) defekt(`eingaenge[${i}].k: ${i + 1} expected`);
-    if (typeof e.name !== 'string' || e.name.length < 1 || e.name.length > 40) defekt(`eingaenge[${i}].name`);
+    if (typeof e.name !== 'string' || e.name.length < 1 || e.name.length > NAME_MAX) defekt(`eingaenge[${i}].name`);
+    if ('kind' in e && !KINDS.includes(e.kind as Kind)) defekt(`eingaenge[${i}].kind: ${KINDS.join(', ')} expected`);
     if (e.profil !== null && (typeof e.profil !== 'string' || !profil(e.profil))) defekt(`eingaenge[${i}].profil`);
     if (typeof e.frei_fuer_cypher !== 'boolean') defekt(`eingaenge[${i}].frei_fuer_cypher`);
     if (e.frei_fuer_cypher && (e.audio === null || e.profil === null)) defekt(`eingaenge[${i}].frei_fuer_cypher: a release needs a device`);
@@ -83,7 +98,23 @@ export function pruefeKonfig(j: unknown): Konfig {
       if (l.art !== 'software' && l.art !== 'kabel') defekt(`eingaenge[${i}].latenz.art`);
       if (typeof l.gemessen_am !== 'string') defekt(`eingaenge[${i}].latenz.gemessen_am`);
     }
+    if ('midi_out' in e) {
+      if (e.audio === null) defekt(`eingaenge[${i}].midi_out: a cable needs a device`);
+      const m = objekt(e.midi_out, `eingaenge[${i}].midi_out`);
+      nurSchluessel(m, ['to', 'channel', 'port'], `eingaenge[${i}].midi_out`);
+      if (!portName(m.to) || !Number.isInteger(m.channel) || (m.channel as number) < 1 || (m.channel as number) > 16
+        || !(pultDevicePorts as readonly number[]).includes(m.port as number)) defekt(`eingaenge[${i}].midi_out`);
+    }
+    if ('lead' in e) {
+      if (!('midi_out' in e)) defekt(`eingaenge[${i}].lead: a lead needs a cable`);
+      const l = objekt(e.lead, `eingaenge[${i}].lead`);
+      nurSchluessel(l, ['samples', 'quantum', 'by', 'measured_at'], `eingaenge[${i}].lead`);
+      if (!Number.isInteger(l.samples) || (l.samples as number) < 0 || (l.samples as number) > LEAD_MAX || !Number.isInteger(l.quantum) || (l.quantum as number) < 16
+        || (l.quantum as number) > 8192 || (l.by !== 'align' && l.by !== 'hand') || typeof l.measured_at !== 'string') defekt(`eingaenge[${i}].lead`);
+    }
   });
+  const cables = (o.eingaenge as { midi_out?: MidiOut }[]).flatMap((e) => (e.midi_out ? [e.midi_out] : []));
+  for (const a of cables) for (const b of cables) if ((a.to === b.to) !== (a.port === b.port)) defekt('midi_out: one cable has one device port, one port one cable');
   const m = objekt(o.midi, 'midi');
   nurSchluessel(m, ['profil', 'port', 'frei_fuer_cypher', 'versatz_samples', 'folgen', 'encoder_faktor'], 'midi');
   if ('encoder_faktor' in m && !encoderFaktorGueltig(m.encoder_faktor)) defekt(`midi.encoder_faktor: a number from ${ENCODER_FAKTOR_MIN} to ${ENCODER_FAKTOR_MAX} expected`);
@@ -107,7 +138,10 @@ export function pruefeKonfig(j: unknown): Konfig {
       plaetze.add(c.platz as number); ports.add(c.port as string);
     });
   }
-  return o as unknown as Konfig;
+  const k = o as unknown as Konfig;
+  if (k.eingaenge.length === pultInputPairs) return k;
+  const weitere = k.eingaenge.slice(pultInputPairs);
+  return { ...k, eingaenge: [...k.eingaenge.slice(0, pultInputPairs), ...standard().eingaenge.slice(k.eingaenge.length)], ...(weitere.length ? { weitere } : {}) };
 }
 
 export class GeraeteSpeicher {
@@ -125,7 +159,9 @@ export class GeraeteSpeicher {
   }
   existiert(): boolean { return fs.existsSync(this.pfad); }
   schreibe(k: Konfig): void {
-    pruefeKonfig(k);
-    schreibeAtomar(this.pfad, JSON.stringify(k, null, 1) + '\n');
+    const { weitere, ...kurz } = k;
+    const file: Konfig = weitere ? { ...kurz, eingaenge: [...kurz.eingaenge, ...weitere] } : kurz;
+    pruefeKonfig(file);
+    schreibeAtomar(this.pfad, JSON.stringify(file, null, 1) + '\n');
   }
 }

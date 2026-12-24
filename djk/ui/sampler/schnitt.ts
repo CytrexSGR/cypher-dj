@@ -7,7 +7,7 @@
 // what was written. Every limit is refused with a reason (SchnittFehler) before anything is written.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { ablageOrdner } from '../paths.ts';
+import { ablageOrdner, kitsOrdnerVorgabe, REPO } from '../paths.ts';
 import path from 'node:path';
 import { graphenOrdner } from '../graphs.ts';
 import { leseLoopQuelle, loopOrdnerVorgabe } from '../loops.ts';
@@ -21,9 +21,10 @@ import { schreibeBkAtomar } from './bk_schutz.ts';
 import { findePausen, wortGrenzen } from './sprache_schnitt.ts';
 import { WorteUngueltig, leseLoopWorte, leseWorte, sha256Datei, woerterInFrames, type WortFrames } from './worte.ts';
 
-/** `katalog`: `ref` is the 64 hex sha of a catalog row; made only by the routes `/sampler/datei/*`, which hand `Ordner.katalogPfad` in.
- *  `pfad` (Befund 16): `ref` is an absolute path of any audio file inside `importe.ts erlaubteWurzeln()` (home, /media/<user>, /mnt), not only the sample roots. */
-export type Quelle = { art: 'loop' | 'modul' | 'datei' | 'katalog' | 'pfad'; ref: string; stem?: string };
+/** `katalog`: `ref` is the 64 hex sha of a catalog row; made only by the routes `/sampler/datei/*` and `/maschine/klang`, which hand `Ordner.katalogPfad` in.
+ *  `pfad` (Befund 16): `ref` is an absolute path of any audio file inside `importe.ts erlaubteWurzeln()` (home, /media/<user>, /mnt), not only the sample roots.
+ *  `factory`: `<kit>/<file>` of the kits shipped in djk/starter/takt. `cut`: the id of a cut of `Ordner.quellOrdner`. `pad`: `<kit>/<note>` of a core kit. */
+export type Quelle = { art: 'loop' | 'modul' | 'datei' | 'katalog' | 'pfad' | 'factory' | 'cut' | 'pad'; ref: string; stem?: string };
 /** Quality of a marker (guete[i] belongs to grenzen[i]): `staerke` 0..1 is the strength of the hit near the marker (0: none), null on cuts of plan A1 that
  *  were never cut again; `raster_abstand_beats` is the signed distance to the nearest grid position, 0 when it is under RASTER_NAH_BEATS. */
 export type Guete = { staerke: number | null; raster_abstand_beats: number };
@@ -38,6 +39,8 @@ export type Schnitt = {
   /** Speech cuts: the options of a `pause` cut; the unit of a `wort` cut; the words of the audio in frames `[von, bis, text]` (no `zweifel` words; kept when the
    *  cut is cut again, so a cut can go to `wort` without its source); the words of each slice of a `wort` cut. */
   pause_ms?: number; schwelle_db?: number; einheit?: 'wort' | 'silbe'; worte?: [number, number, string][]; scheiben_text?: string[];
+  /** A trimmed cut (drum machine sounds): the frames [von, bis) of the source it holds, and the length of the source. */
+  ausschnitt?: [number, number]; quelle_frames?: number;
 };
 
 export const SCHNITT_ID = /^[a-z0-9][a-z0-9-]{0,27}$/;
@@ -75,7 +78,9 @@ const arg = (text: string): SchnittFehler => new SchnittFehler(400, 'argument_un
 export type Ordner = { ordner?: string; bk?: string; loops?: string; module?: string; tempo?: number; dateiMaxFrames?: number; packMaxBytes?: number; zonenMax?: number;
   /** The readable name of a catalog sha (row name, else title and artist; null: unknown); only the pickers' naming of generated devices (graphs.ts) hands it in. */ katalogName?: (sha: string) => string | null;
   /** The file of a catalog sha (null: unknown); only the routes of the file part hand it in. */ katalogPfad?: (sha: string) => string | null;
-  /** The folders a source of the art `pfad` may lie in; default `erlaubteWurzeln()` (tests hand their own). */ erlaubt?: () => Wurzel[] };
+  /** The folders a source of the art `pfad` may lie in; default `erlaubteWurzeln()` (tests hand their own). */ erlaubt?: () => Wurzel[];
+  /** For sources of the art `cut` (the cut store they lie in, default `samplerOrdner()`), `factory` and `pad` (the folders of the factory and core kits). */
+  quellOrdner?: string; werk?: string; kits?: string };
 
 /** `pfad` and `start_frames` (the leading silence that was trimmed) belong to a file source, `loop_ordner` and `versatz_frames` to a library loop: where its
  *  transcript is looked up and how its times map to the frames of `daten`. */
@@ -92,6 +97,14 @@ export function ladeQuellAudio(q: Quelle, o: Ordner = {}): QuellAudio {
     const pfad = o.katalogPfad?.(q.ref) ?? null;
     if (pfad === null) throw new SchnittFehler(404, 'quelle_unbekannt', `catalog file ${q.ref.slice(0, 16)} is unknown`);
     return ladeDateiPfad(pfad, o);
+  }
+  if (q.art === 'factory') return ladeDateiPfad(werkPfad(q.ref, o), o);
+  if (q.art === 'pad') return ladePad(q.ref, o);
+  if (q.art === 'cut') {
+    const quelle: Ordner = { ...o, ordner: o.quellOrdner ?? samplerOrdner() };
+    const s = liesSchnitt(q.ref, quelle);
+    if (!s) throw new SchnittFehler(404, 'schnitt_unbekannt', `cut ${q.ref} does not exist`);
+    return { daten: ladeSchnittAudio(s, quelle), frames: s.frames, bpm: s.bpm, beats: s.beats, ...(s.tonart !== undefined ? { tonart: s.tonart } : {}), name: s.name };
   }
   if (q.art === 'loop') {
     const l = leseLoopQuelle(o.loops ?? loopOrdnerVorgabe(''), q.ref);
@@ -130,6 +143,32 @@ export function ladeQuellAudio(q: Quelle, o: Ordner = {}): QuellAudio {
   const titel = m.herkunft?.titel ?? m.gruppen[0].name;
   return { daten, frames, bpm, beats, ...(m.herkunft?.tonart ? { tonart: m.herkunft.tonart } : {}),
     name: `${titel} · ${q.stem === undefined ? 'Loop' : stemName}`.slice(0, NAME_MAX), pfad: datei, start_frames: 0 };
+}
+
+/** The file of a factory source `<kit>/<file>`: plain names only, inside the factory folder. */
+export function werkPfad(ref: string, o: Ordner = {}): string {
+  const m = /^([a-z0-9][a-z0-9-]{0,31})\/([a-z0-9][a-z0-9_-]{0,63}\.flac)$/.exec(ref);
+  if (!m) throw arg('quelle.ref: <kit>/<file> of a factory kit expected');
+  return path.join(o.werk ?? path.join(REPO, 'djk', 'starter', 'takt'), m[1], m[2]);
+}
+
+/** One sound of a core kit (`<kit>/<note>`): the raw stereo float32 file kit.json names for that note. */
+function ladePad(ref: string, o: Ordner): QuellAudio {
+  const m = /^([a-z0-9_-]{1,32})\/(\d{1,3})$/.exec(ref);
+  if (!m) throw arg('quelle.ref: <kit>/<note> expected');
+  const ordner = path.join(o.kits ?? kitsOrdnerVorgabe(), m[1]);
+  let klang: { note?: number; name?: string; datei?: string } | undefined, roh: Buffer;
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(ordner, 'kit.json'), 'utf8')) as { klaenge?: { note?: number; name?: string; datei?: string }[] };
+    klang = j.klaenge?.find((k) => k.note === Number(m[2]));
+    if (!klang || typeof klang.datei !== 'string' || path.basename(klang.datei) !== klang.datei || !klang.datei.endsWith('.f32')) throw new Error('no sound');
+    roh = fs.readFileSync(path.join(ordner, klang.datei));
+  } catch { throw new SchnittFehler(404, 'quelle_unbekannt', `kit ${m[1]} has no readable sound on note ${m[2]}`); }
+  const frames = Math.floor(roh.length / 8);
+  if (frames < MIN_SCHEIBE || frames > MAX_SCHNITT_FRAMES) throw new SchnittFehler(422, 'format_falsch', `the sound ${ref} has ${frames} frames`);
+  const daten = new Float32Array(frames * 2);
+  new Uint8Array(daten.buffer).set(roh.subarray(0, frames * 8));
+  return { daten, frames, bpm: 120, beats: Math.max(0.125, Math.round(frames / 48000 * 2 * 8) / 8), name: (klang.name ?? `${m[1]} ${m[2]}`).slice(0, NAME_MAX) };
 }
 
 /** The realpath of a source of the art `pfad`: absolute, inside the allowed roots, not hidden. Refusals as SchnittFehler: 400 argument_ungueltig,
@@ -283,22 +322,42 @@ function sprachFelder(s: Schnitt, m: ReturnType<Methode>, worte: WortFrames[] | 
   if (worte) s.worte = worte.filter((w) => !w.zweifel).map((w) => [w.von, w.bis, w.text]);
 }
 
-/** Makes a cut: source audio, slicing method (default `raster`), the four files. Refusals (SchnittFehler) leave every folder as it was. */
-export function legeSchnitt(a: { quelle: Quelle; name?: string; methode?: string; optionen?: Record<string, unknown> }, o: Ordner = {}): Schnitt {
+/** The frames [von, bis) of the source audio as a copy, with a 2 ms fade where the start is cut and 5 ms where the end is cut. */
+function beschnitten(q: QuellAudio, [von, bis]: [number, number]): QuellAudio {
+  if (!Number.isInteger(von) || !Number.isInteger(bis) || von < 0 || bis > q.frames || bis - von < MIN_SCHEIBE) {
+    throw arg(`ausschnitt: frames 0 <= von < bis <= ${q.frames} expected`);
+  }
+  const daten = q.daten.slice(von * 2, bis * 2), n = bis - von;
+  const blende = (laenge: number, stelle: (i: number) => number): void => {
+    for (let i = 0; i < Math.min(laenge, n); i++) { const k = stelle(i) * 2, g = i / laenge; daten[k] *= g; daten[k + 1] *= g; }
+  };
+  if (von > 0) blende(96, (i) => i);
+  if (bis < q.frames) blende(240, (i) => n - 1 - i);
+  return { ...q, daten, frames: n, beats: Math.max(0.125, Math.round(q.beats * n / q.frames * 8) / 8) };
+}
+
+/** Makes a cut: source audio, slicing method (default `raster`), the four files. Refusals (SchnittFehler) leave every folder as it was.
+ *  Drum machine sounds (sampler/bar_sound.ts) use `ausschnitt` (only these frames of the source), `id` (the cut gets this id, an unfinished folder
+ *  under it is written over) and `geraet: false` (no sampler device `smp-<id>`, so the pickers do not fill up with drum hits). */
+export function legeSchnitt(a: { quelle: Quelle; name?: string; methode?: string; optionen?: Record<string, unknown>;
+  ausschnitt?: [number, number]; id?: string; geraet?: boolean; audio?: QuellAudio }, o: Ordner = {}): Schnitt {
   const methode = a.methode ?? 'raster';
   if (typeof methode !== 'string' || !Object.hasOwn(SCHNITT_METHODEN, methode)) throw new SchnittFehler(400, 'methode_unbekannt', `method ${String(methode)} is not available`);
   if (a.name !== undefined && (typeof a.name !== 'string' || a.name.trim() === '' || a.name.length > NAME_MAX)) throw arg(`name: a text of 1..${NAME_MAX} characters expected`);
   const optionen = a.optionen ?? {};
   if (typeof optionen !== 'object' || optionen === null || Array.isArray(optionen)) throw arg('optionen: object expected');
   if (a.quelle?.art === 'katalog' && !o.katalogPfad) throw arg('quelle.art: loop, modul, datei or pfad expected');   // catalog sources come only from /sampler/datei/*
-  const q = ladeQuellAudio(a.quelle, o);
+  if (a.id !== undefined && !SCHNITT_ID.test(a.id)) throw arg('id: a cut id expected');
+  const ganz = a.audio ?? ladeQuellAudio(a.quelle, o);   // `audio`: the caller loaded the source already
+  const q = a.ausschnitt ? beschnitten(ganz, a.ausschnitt) : ganz;
   const worte = methode === 'wort' ? worteDerQuelle(q, o) : null;
   const m = SCHNITT_METHODEN[methode](worte ? { ...q, worte } : q, optionen);
   const name = a.name?.trim() ?? q.name;
   const store = o.ordner ?? samplerOrdner();
   fs.mkdirSync(store, { recursive: true });
-  let id = '';
-  for (let versuch = 0; ; versuch++) {   // mkdir without `recursive` fails when the folder exists: that reserves the id
+  let id = a.id ?? '';
+  if (a.id !== undefined) fs.mkdirSync(path.join(store, id), { recursive: true });
+  else for (let versuch = 0; ; versuch++) {   // mkdir without `recursive` fails when the folder exists: that reserves the id
     id = `${slug(name)}-${crypto.randomBytes(2).toString('hex')}`;
     try { fs.mkdirSync(path.join(store, id)); break; } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || versuch >= 20) throw e; }
   }
@@ -307,13 +366,17 @@ export function legeSchnitt(a: { quelle: Quelle; name?: string; methode?: string
     erstellt: new Date().toISOString() };
   s.ursprung = [...m.grenzen]; s.treffer = m.treffer;
   if (m.empfindlichkeit !== undefined) s.empfindlichkeit = m.empfindlichkeit;
+  if (a.ausschnitt) s.ausschnitt = [a.ausschnitt[0], a.ausschnitt[1]];
+  if (a.ausschnitt || a.id !== undefined) s.quelle_frames = ganz.frames;
   sprachFelder(s, m, worte);
   s.geaendert = s.erstellt;
   const f = dateien(id, o);
   try {
     schreibeBkAtomar(f.audio, Buffer.from(q.daten.buffer, q.daten.byteOffset, q.daten.byteLength));
-    schreibeBkAtomar(f.graph, json(geraetGraph(s)));
-    schreibeBkAtomar(f.panel, json(geraetPanel(s)));
+    if (a.geraet !== false) {
+      schreibeBkAtomar(f.graph, json(geraetGraph(s)));
+      schreibeBkAtomar(f.panel, json(geraetPanel(s)));
+    }
     schreibeBkAtomar(f.schnitt, json(s));
   } catch (e) {
     for (const p of [f.audio, f.graph, f.panel, path.join(store, id)]) { try { fs.rmSync(p, { recursive: true, force: true }); } catch { /* the original error is the one to report */ } }

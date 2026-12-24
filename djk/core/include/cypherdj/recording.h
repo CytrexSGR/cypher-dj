@@ -5,6 +5,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -13,35 +14,39 @@
 #include "cypherdj/arr_playback.h"
 #include "cypherdj/recording_ring.h"
 #include "cypherdj/input.h"
+#include "cypherdj/pult_table.h"
 
 namespace cdj {
 
 constexpr int64_t REC_FRIST_SAMPLES = 96000;   // 2 s: Vorgabe der Frist für den Transportstart nach /k/rec/start (Feld frist_samples = 0); sie endet, sobald das Arrangement wartet
 constexpr int64_t REC_FRIST_MIN = 48000, REC_FRIST_MAX = 1440000;   // 1 s bis 30 s: was der Befehl tragen darf (osc.json frist_samples)
 
-// S18 / container core K3: the internal tap list. Recording input codes (contract osc.json /k/rec/spur eingang): 11..13 and 15..17 = the stream buffers of
-// streams 1..3 and 5..7 (rule: stream n -> 10 + n; before any strip), 21 and 22 = the container inputs C and D (pad/1, pad/2, before the strip),
-// 23 and 24 = the container inputs A and B (deck/1, deck/2, before the strip). 14 and 18 are not taps. A tap slot is the index of the code in REC_CODES (0..9).
-// REC_QUELLEN says where the callback reads a slot from: a stream buffer of stage 1 (n = stream, 1-based) or the input of a mixer channel (index in mixer.h).
-constexpr int REC_ABGRIFFE = 10;
-constexpr int REC_CODES[REC_ABGRIFFE] = {11, 12, 13, 15, 16, 17, 21, 22, 23, 24};
+// S18 / container core K3 / one source: the internal tap list is the generated REC table of djk/contract/pult.json (pult_table.h:
+// PULT_REC_TAP_CODE, PULT_REC_TAP_SOURCE). Today 11..13 and 15..17 = the stream buffers of streams 1..3 and 5..7; 21, 22, 23, 24 = the inputs
+// of the places C, D, A, B (before the strip). 14 and 18 are not taps. A tap slot is the index of the code in REC_CODES. REC_QUELLEN says where
+// the callback reads a slot from: a stream buffer of stage 1 (n = stream, 1-based) or the input of a mixer channel (the mixer index of the place).
+constexpr int REC_ABGRIFFE = PULT_REC_TAPS;
+inline constexpr const auto& REC_CODES = PULT_REC_TAP_CODE;
 struct RecQuelle {
   bool strom;   // true: stream buffer n (1..16); false: mixer input n (0-based mixer index)
   int n;
 };
-constexpr RecQuelle REC_QUELLEN[REC_ABGRIFFE] = {{true, 1}, {true, 2}, {true, 3}, {true, 5}, {true, 6}, {true, 7}, {false, 2}, {false, 3}, {false, 0}, {false, 1}};
-constexpr int rec_abgriff_slot(int code) {
-  for (int i = 0; i < REC_ABGRIFFE; ++i)
-    if (REC_CODES[i] == code) return i;
-  return -1;
+constexpr std::array<RecQuelle, REC_ABGRIFFE> rec_sources_from_pult() noexcept {
+  std::array<RecQuelle, REC_ABGRIFFE> a{};
+  for (int i = 0; i < REC_ABGRIFFE; ++i) a[i] = RecQuelle{PULT_REC_TAP_SOURCE[i].stream, PULT_REC_TAP_SOURCE[i].n};
+  return a;
 }
+inline constexpr std::array<RecQuelle, REC_ABGRIFFE> REC_QUELLEN = rec_sources_from_pult();
+static_assert(!REC_QUELLEN[6].strom && REC_QUELLEN[6].n == 2 && REC_QUELLEN[8].n == 0 && REC_QUELLEN[3].strom && REC_QUELLEN[3].n == 5, "REC taps: place C at mixer index 2, place A at 0, stream 5 in slot 3");
+constexpr int rec_abgriff_slot(int code) { return rec_tap_slot(code); }
 // >= 0 for every internal tap code (the slot), -1 otherwise: the callers only ask whether the code is an internal tap
 constexpr int rec_mixer_index(int code) { return rec_abgriff_slot(code); }
 
-// 1.8 S2a: the external taps. Recording input codes 1..4 = ein_1..4 (a pair of JACK ports, EingangsBank); the callback hands the pointers of the
-// pair, already offset to the sub-block, to Aufnahme::block (el/er[paar - 1]); nullptr = no port = silence.
-constexpr int REC_EXTERN = EIN_PAARE;
-constexpr bool rec_extern(int code) { return code >= 1 && code <= REC_EXTERN; }
+// 1.8 S2a: the external taps. The recording input codes of kind input_pair (1..4 today) = ein_1..n (a pair of JACK ports, EingangsBank); the
+// callback hands the pointers of the pair, already offset to the sub-block, to Aufnahme::block (el/er[paar - 1]); nullptr = no port = silence.
+constexpr int REC_EXTERN = PULT_REC_EXTERNAL;
+static_assert(REC_EXTERN == EIN_PAARE, "pult.json rec_codes: one external code per input pair (Aufnahme::block reads el/er[paar - 1])");
+constexpr bool rec_extern(int code) { return rec_is_external(code); }
 
 struct ArrLage {
   int status;       // ArrStatus: 0 steht, 1 wartet, 2 spielt, 3 freeze

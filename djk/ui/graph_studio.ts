@@ -3,7 +3,7 @@
 //   pult   the console: containers A..D, buses, send paths, master, cue; edges from `pultKanten` (contract/pult.json `kanten`), live values from the mirror
 //   modul  the module of one container: tracks, groups, returns of the top group, graph slots as `platz_ids`
 //   block  the Baukasten graph that sits in one slot: its nodes and edges, knob names and values
-import { pultKanten, pultContainerPfad, pultBusPfad, pultSendPfad } from '../contract/pult.ts';
+import { pultKanten, pultContainerPfad, pultBusPfad, pultSendPfad, pultPlaceIds } from '../contract/pult.ts';
 import { KONSOLE_PLAETZE, knopfPraefix, plaetzeVonStrang } from './graph_slots.ts';
 import { kanalVonStrom } from '../contract/streams.ts';
 import fs from 'node:fs';
@@ -21,7 +21,7 @@ export const istStudioFehler = (x: StudioAntwort | StudioFehler): x is StudioFeh
 const FEHLER_CODE: Record<StudioFehlerName, number> = { kein_liveprojekt: 409, leerer_container: 409, kein_graph: 404, unbekannter_platz: 404, argument_ungueltig: 400 };
 const fehler = (f: StudioFehlerName, text?: string): StudioFehler => ({ code: FEHLER_CODE[f], fehler: f, ...(text ? { text } : {}) });
 
-const CONTAINER_IDS = pultContainerPfad.map((_, i) => String.fromCharCode(65 + i));   // A..D, the order of pult.json `container`
+const CONTAINER_IDS: readonly string[] = pultPlaceIds;   // the place letters, the order of pult.json `container`
 const SEND_AUS = -200;   // dB: a send at this value is off
 
 // ---- pult -----------------------------------------------------------------------------------------------------------------------------------------

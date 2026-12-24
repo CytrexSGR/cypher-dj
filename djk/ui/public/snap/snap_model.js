@@ -2,8 +2,9 @@
 // setup would make on the running studio. No DOM, no fetch. The streams come from the server's own plan (aktion plan: the same planeLaden the load runs,
 // with phase offset, label and fades); the page compares only what it can read itself (graphs, controls, tempo). The server stays the authority.
 import { CONTAINER, stromName } from '../kanaele.js';
-import { deckAnsicht } from '../loopdeck/model.js';
+import { playerAnsicht } from '../loopdeck/model.js';
 import { maschineAnsicht } from '../maschine/model.js';
+import { pultPlaceNumbers, pultPlaceIds } from '../pult.js';
 
 const NAME_REGEL = /^[a-z0-9_-]{1,32}$/;
 const MAX_REGLER_ZEILEN = 12;
@@ -103,11 +104,41 @@ const AUSGELASSEN_GRUND = {
   wirt: 'the instrument host did not answer',
 };
 
+const machineName = (platz) => `Machine ${pultPlaceIds[Number(platz) - 1] ?? platz}`;
+const MACHINE_REASON = {
+  platz_offen: 'its channel is open and it sounds', platz_belegt: 'the place holds something else now', deck_laeuft: 'a deck plays there',
+};
+const MACHINE_TYPE = { rb338: 'RB-338', takt16: 'TAKT-16', lowline: 'LOWLINE', rawline: 'RAWLINE', frei: 'FREE BOX' };
+
+/** One row per stored machine of the `zeige` answer. */
+function machineRows(machines) {
+  return Object.entries(nutzerOhne(machines)).map(([platz, m]) => {
+    if (!m) return { art: 'maschine', text: `${machineName(platz)}: not stored` };
+    const runs = m.kette ? `chain ${m.kette.join('-')}`
+      : [...new Set((m.units ?? []).map((u) => (u.kette ? `chain ${u.kette.join('-')}` : u.muster === null ? 'stopped' : `pattern ${u.muster}`)))].join(' / ');
+    return { art: 'maschine', text: `${machineName(platz)}: ${MACHINE_TYPE[m.typ] ?? m.typ}, ${runs}, ${plural(m.cells ?? 0, 'cell', 'cells')}` };
+  });
+}
+
+/** The rows of the machine steps of aktion plan; a step that changes nothing has none, a refused one stands under "Left out". */
+function machineChanges(steps) {
+  return (Array.isArray(steps) ? steps : []).flatMap((s) => {
+    if (s.action === 'refused' || s.action === 'left') return [];
+    const what = [
+      ...(s.action === 'placed' ? ['put on the place'] : s.action === 'replaced' ? ['another machine is put there'] : s.action === 'updated' ? ['patterns set back'] : []),
+      ...(s.launch ? ['launches'] : []), ...(s.knobs ? [`${plural(s.knobs, 'knob moves', 'knobs move')}`] : []),
+      ...(s.strips ? [`${plural(s.strips, 'strip changes', 'strips change')}`] : []),
+    ];
+    return what.length ? [{ art: 'maschine', text: `${machineName(s.platz)}: ${what.join(', ')}` }] : [];
+  });
+}
+
 /** One line for a part a load left out: where, and why in words. */
 export function ausgelassenText({ ziel, grund }) {
   const g = AUSGELASSEN_GRUND[grund] ?? String(grund);
   const z = String(ziel);
   let m;
+  if ((m = /^maschine\/(\d+)$/.exec(z))) return `${machineName(m[1])}: ${MACHINE_REASON[grund] ?? g}`;
   if ((m = /^strom:(\d+)$/.exec(z))) return `${stromName(Number(m[1]))}: ${g}`;
   if ((m = /^graph:(.+)$/.exec(z))) return `${m[1]} graph: ${g}`;
   if ((m = /^wirt:(.+)$/.exec(z))) return `${m[1]} instrument patch: ${g}`;
@@ -118,25 +149,25 @@ export function ausgelassenText({ ziel, grund }) {
 /** The machine places that run a pattern now (or a track of them): from the answer of GET /maschine/stand ({'1'..'4': entry|null}). */
 function maschinenSpielen(stand) {
   const j = nutzerOhne(stand);
-  return [1, 2, 3, 4].filter((n) => {
+  return pultPlaceNumbers.filter((n) => {
     const a = maschineAnsicht(j[String(n)] ?? null, n);
     return a.da && (!!a.spielt || a.spuren.some((x) => !!x.spielt));
   });
 }
-/** The loop decks (1, 2) with a track that plays a cell: from the answer of GET /loopdeck/stand ({decks: {'1','2'}}). */
-function loopdecksSpielen(stand) {
-  const decks = nutzerOhne(nutzerOhne(stand).decks);
-  return [1, 2].filter((n) => decks[String(n)] && deckAnsicht(decks[String(n)], n).spuren.some((x) => x.spielt));
+/** The tracks of the loop player that play a cell: from the answer of GET /loopdeck/stand ({player}). */
+function loopTracksPlaying(stand) {
+  const player = nutzerOhne(stand).player;
+  return player ? playerAnsicht(player).spuren.filter((x) => x.spielt).map((x) => x.nr) : [];
 }
 /** What plays now: decks from status 2 (playing, loop, roll, fallback), streams with a sounding pattern text, machine places with a running pattern,
- *  loop decks with a playing track, SEQ places whose deck plays (`jetzt.seq`: place -> true while the transport runs and its group is not muted).
+ *  tracks of the loop player that play, SEQ places whose deck plays (`jetzt.seq`: place -> true while the transport runs and its group is not muted).
  *  Instrument patches have no play state of their own on the page: they sound through a stream, a SEQ deck or a track, which are all counted here. */
 export function spielt(jetzt) {
   const nummern = (o, ok) => Object.entries(nutzerOhne(o)).filter(([, w]) => ok(w)).map(([n]) => Number(n)).sort((a, b) => a - b);
   const decks = nummern(jetzt?.decks, (d) => zahl(d?.status) && d.status >= 2);
   const stroeme = nummern(jetzt?.muster, klingt);
-  const maschinen = maschinenSpielen(jetzt?.maschinen), loopdecks = loopdecksSpielen(jetzt?.loopdeck), seq = nummern(jetzt?.seq, (w) => w === true);
-  return { decks, stroeme, maschinen, loopdecks, seq, an: [decks, stroeme, maschinen, loopdecks, seq].some((l) => l.length > 0) };
+  const maschinen = maschinenSpielen(jetzt?.maschinen), loopTracks = loopTracksPlaying(jetzt?.loopdeck), seq = nummern(jetzt?.seq, (w) => w === true);
+  return { decks, stroeme, maschinen, loopTracks, seq, an: [decks, stroeme, maschinen, loopTracks, seq].some((l) => l.length > 0) };
 }
 
 const nieZurueck = (pfad) => /(^|\/)pfl$/.test(pfad) || /(^|\/)kill(\/|$)/.test(pfad);
@@ -179,13 +210,16 @@ export function aenderungen(ziel, jetzt, plan = null) {
       } else if (klingt(ist)) zeilen.push({ art: 'strom', text: `${stromName(n)}: goes silent`, titel: ist });
     }
   }
+  zeilen.push(...machineChanges(plan?.machines));
   // graphs: the setup's graphs win over the scene's
   const sg = { ...nutzerOhne(s.graphen), ...(a ? nutzerOhne(a.graphen) : {}) };
   for (const [k, name] of Object.entries(sg)) if ((jg[k] ?? '') !== name) zeilen.push({ art: 'graph', text: `${k}: graph ${name || 'removed'}` });
   for (const [k, name] of Object.entries(jg)) if (name && !(k in sg)) zeilen.push({ art: 'graph', text: `${k}: graph removed` });
   // controls: a setup moves the four container faders itself, so they leave the scene's rows
   const faderPfade = new Set(a ? CONTAINER.map(faderPfad) : []);
-  const bewegt = Object.entries(nutzerOhne(s.regler)).filter(([p, w]) => zahl(w) && !nieZurueck(p) && !faderPfade.has(p) && jr[p] !== w).sort(([x], [y]) => x.localeCompare(y));
+  // a snapshot also holds the rows at their default, which the page never heard of: the plan says which rows really move
+  const wandert = genau && Array.isArray(plan.regler) ? (p) => plan.regler.includes(p) : (p, w) => jr[p] !== w;
+  const bewegt = Object.entries(nutzerOhne(s.regler)).filter(([p, w]) => zahl(w) && !nieZurueck(p) && !faderPfade.has(p) && wandert(p, w)).sort(([x], [y]) => x.localeCompare(y));
   if (bewegt.length) {
     const titel = bewegt.slice(0, MAX_REGLER_ZEILEN).map(([p, w]) => `${p}: ${zahl(jr[p]) ? rund(jr[p], 2) : '?'} → ${rund(w, 2)}`);
     if (bewegt.length > MAX_REGLER_ZEILEN) titel.push(`… and ${bewegt.length - MAX_REGLER_ZEILEN} more`);
@@ -252,7 +286,8 @@ export function gesichertText(art, j) {
   }
   const kopf = art === 'aufbau' ? `Saved setup "${j.name}"` : `Saved "${j.name}"${zahl(j.takt) ? ` at bar ${j.takt}` : ''}`;
   const warnungen = (Array.isArray(j.warnung) ? j.warnung : []).map((w) => `Container ${containerBuchstabe(w.kanal)} is closed (${GESCHLOSSEN_DB} dB or lower) and was not stored`);
-  return { text: teile.length ? `${kopf}: ${teile.join(', ')}` : kopf, warnungen };
+  const text = teile.length ? `${kopf}: ${teile.join(', ')}` : kopf;
+  return { text: j.machines_text ? `${text}. ${j.machines_text}` : text, warnungen };
 }
 
 /** What happens to the studio as it is before a load: a load keeps it as the automatic snapshot `_vor_laden`, except when that very entry is loaded (the server
@@ -296,5 +331,6 @@ export function inhaltZeilen(art, j) {
   if (klang.length) zeilen.push({ art: 'klang', text: `Instrument patches: ${klang.join(', ')}` });
   const spuren = (Array.isArray(s.spuren) ? s.spuren : []).map((x) => x?.name).filter((x) => typeof x === 'string');
   if (spuren.length) zeilen.push({ art: 'spuren', text: `Cypher loops: ${spuren.join(', ')}` });
+  zeilen.push(...machineRows(s.machines));
   return { kopf: kopfTeile.join(', '), zeilen };
 }

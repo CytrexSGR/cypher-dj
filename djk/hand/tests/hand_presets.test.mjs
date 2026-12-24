@@ -270,6 +270,24 @@ test('presets_anwenden weg regler: an HTTP refusal of /regler also stops; a bad 
   assert.equal(gesehen.length, vorher);
 });
 
+// ---- D30: a Surge preset on the bass or melody instrument is one klang lade ----
+test('presets_anwenden weg klang: POST /klang {gruppe, aktion: lade, name} and nothing else; a refusal of the load is a tool error', async (t) => {
+  const PLAN_KLANG = { weg: 'klang', gruppe: 'bass', name: 'preset/deep-0123abcd', uebersprungen: [] };
+  let nein = false;
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/presets/anwenden' ? [200, PLAN_KLANG]
+    : u === '/klang' ? (nein ? [409, { fehler: 'auto_aus', text: 'the human holds this stream' }] : [200, { ok: true, text: 'loaded', hinweise: ['the graph x sits on erz/2'] }]) : null));
+  const ja = await c.callTool({ name: 'presets_anwenden', arguments: { id: 'nutzer:surge/deep', ziel: { art: 'kanal', kanal: 'erz/2' } } });
+  assert.ok(!ja.isError, text(ja));
+  assert.deepEqual(gesehen.map((x) => x.pfad), ['/presets/anwenden', '/klang']);
+  assert.deepEqual(gesehen[1].koerper, { gruppe: 'bass', aktion: 'lade', name: 'preset/deep-0123abcd' });
+  const j = JSON.parse(text(ja));
+  assert.deepEqual([j.weg, j.gruppe, j.hinweise], ['klang', 'bass', ['the graph x sits on erz/2']]);
+  nein = true;
+  const r = await c.callTool({ name: 'presets_anwenden', arguments: { id: 'nutzer:surge/deep', ziel: { art: 'kanal', kanal: 'erz/2' } } });
+  assert.equal(r.isError, true);
+  assert.match(text(r), /auto_aus/);
+});
+
 // ---- D28: graph_laden, a sound loads its instrument ----
 const PLAN_GRAPH = { weg: 'regler', graph: { kanal: 'erz/6', name: 'neu-a' }, uebersprungen: [],
   anfragen: [{ pfad: 'erz/6/bk/1', nach: 0.2 }, { pfad: 'erz/6/bk/2', nach: 0.25 }, { pfad: 'erz/6/bk/3', nach: 0.5 }] };
@@ -449,7 +467,7 @@ test('real routes: a bad beschreibung word is answered with erlaubt through the 
   assert.ok(j.details.some((d) => Array.isArray(d.erlaubt) && d.erlaubt.includes('compressor')), text(r).slice(0, 300));
 });
 
-test('AK-B16-8: tools/list length = the count of tool entries in hand.ts = the number in both AUFRUF.md files', async (t) => {
+test('AK-B16-8: tools/list length = the count of tool entries in hand.ts = the number in AUFRUF.md', async (t) => {
   const { c } = await aufbau(t, () => null);
   const laenge = (await c.listTools()).tools.length;
   const quelle = handQuelle();
@@ -457,7 +475,7 @@ test('AK-B16-8: tools/list length = the count of tool entries in hand.ts = the n
   assert.equal(imCode, laenge, 'grep -c "^  { name: \'" djk/hand/hand*.ts');
   const wurzel = path.resolve(path.dirname(HAND), '..', '..');
   // the English edition lives under docs/veroeffentlichung in the working repo; the public repo carries only djk/hand/AUFRUF.md
-  for (const datei of ['djk/hand/AUFRUF.md', 'docs/veroeffentlichung/englisch/djk/hand/AUFRUF.md'].filter((d) => fs.existsSync(path.join(wurzel, d)))) {
+  for (const datei of ['djk/hand/AUFRUF.md'].filter((d) => fs.existsSync(path.join(wurzel, d)))) {
     // number markers (n, filled by djk/tools/zaehlstaende.mjs) are read as the bare number
     const md = fs.readFileSync(path.join(wurzel, datei), 'utf8').replace(/<!-- zahl:[a-z_]+ -->([^<]*)<!-- \/zahl -->/g, '$1');
     assert.match(md, new RegExp(`^## (Werkzeuge|Tools) \\(${laenge}\\)$`, 'm'), `${datei} heading`);

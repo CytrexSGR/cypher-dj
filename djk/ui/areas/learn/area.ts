@@ -17,6 +17,7 @@ import { boxFarben, stelleVon } from './box_farbe.ts';
 import { wertVon } from './value.ts';
 import { zuordnungsText } from './value_text.ts';
 import { LernAblauf, type Zeit } from './flow.ts';
+import { kernLebenMelder } from '../live/core_leben.ts';
 import { LernFehler, LernSpeicher, PLAETZE, type ErsetzModus, type ErsetzOpt, type MakroEintrag, type Neu } from './store.ts';
 import { MAX_MAKRO_NAME, MAX_MAKRO_ZIELE, STEUERMAKRO, eintragsArt, makroZielFehler, zielArt } from './targets.ts';
 
@@ -64,6 +65,7 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
   speicher.setzeFaktor((platz) => { try { return faktorFuerPlatz(geraete.lies(), platz); } catch { return () => ({}); } });   // a damaged devices file: no factor, nothing is invented
   let vornVon: ((platz: number) => string | null) | null = null;
   const gemeldet = new Map<string, number>();   // row -> the last value the kern reported (/e/regler), for `wert` of a live-channel knob (value.ts)
+  const neuesKernLeben = kernLebenMelder();
 
   const makroListe = (): MakroEintrag[] => speicher.makros().map((m) => ({ ...m, name: m.name ?? `Macro ${m.ziel.split('/')[1]}` }));
   const lage = (): Record<string, unknown> => {
@@ -201,7 +203,7 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
       }),
     ],
     ereignis(adresse: string, f: Record<string, unknown>): void {
-      if (adresse === '/k/willkommen' || adresse === '/e/neustart') gemeldet.clear();   // a new kern reports its own values
+      if (neuesKernLeben(adresse, f)) gemeldet.clear();   // a new kern reports its own values
       if (adresse === '/e/regler' && typeof f.pfad === 'string' && typeof f.wert === 'number' && Number.isFinite(f.wert) && /\/bk\/\d+$/.test(f.pfad)) gemeldet.set(f.pfad, f.wert);
       ablauf.ereignis(adresse, f);
     },

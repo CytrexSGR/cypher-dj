@@ -4,6 +4,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { klassiere, lesbar, reglerName } from './../areas/live/regie.ts';
+import { pultBusPfad, pultContainerPfad, pultContainerPlayer, pultMachinePlaces, pultPlaceIds, pultPlaceKinds } from '../../contract/pult.ts';
 import { TMP, warte, stapel, sse, postJson, CYPHER } from './server_test_help.mjs';
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
@@ -18,6 +19,12 @@ test('regie: a pattern write carries the stream, the full new text and a readabl
 test('regie: a dry run (pruefen) and a read produce nothing', () => {
   assert.equal(klassiere(ein('/strudel', { strom: 1, text: 'x', pruefen: true }), W), null);
   assert.equal(klassiere(ein('/strudel', { strom: 1, text: 'x' }, { methode: 'GET' }), W), null);
+});
+
+test('regie: preparing or discarding a track is no show event', () => {
+  assert.equal(klassiere(ein('/spur', { prepare: true, spur: { name: 'a', fahrten: [] } }), W), null);
+  assert.equal(klassiere(ein('/spur', { discard: 'a' }), W), null);
+  assert.equal(klassiere(ein('/spur', { start: 'a' }), W).art, 'spur');
 });
 
 test('regie: a refused write (4xx, 5xx) produces nothing', () => {
@@ -35,6 +42,25 @@ test('regie: a regler write carries path, previous value, target, ramp length an
   assert.equal('takte' in x, false, 'no ramp: no takte');
 });
 
+test('regie: every place of the console table gets its channel, its place and its letter', () => {
+  pultContainerPfad.forEach((kanal, i) => {
+    const e = klassiere(ein('/regler', { pfad: `${kanal}/fader`, nach: 1 }), W);
+    assert.deepEqual(e.ziel, { pfad: `${kanal}/fader`, kanal, platz: i + 1 }, kanal);
+    if (pultPlaceKinds[i] === 'module') assert.equal(e.label, `Deck ${pultPlaceIds[i]}: Fader`);
+    if (pultPlaceKinds[i] === 'loops') assert.equal(e.label, 'Loop player: Fader');
+    assert.equal(klassiere(ein('/graph', { kanal }), W).ziel.kanal, kanal, `graph ${kanal}`);
+  });
+  const stem = klassiere(ein('/regler', { pfad: 'deck/3/stem/drums', nach: 1 }), W);   // the player of the third place
+  const third = pultContainerPlayer.indexOf(3);
+  assert.deepEqual([stem.ziel.kanal, stem.ziel.platz], [pultContainerPfad.at(third), third + 1]);
+  for (const bus of pultBusPfad) assert.deepEqual(klassiere(ein('/regler', { pfad: `${bus}/fader`, nach: 1 }), W).ziel, { pfad: `${bus}/fader`, kanal: bus });
+  for (let platz = 1; platz <= pultMachinePlaces; platz++) {
+    const e = klassiere(ein('/maschine/start', { platz, muster: 1 }), W);
+    assert.equal(e.ziel.platz, platz, `machine on place ${platz}`);
+    assert.ok(e.label.startsWith(`Machine ${pultPlaceIds[platz - 1]}`), e.label);
+  }
+});
+
 test('regie: colour and beat fx controls are art fx; others stay regler', () => {
   assert.equal(klassiere(ein('/regler', { pfad: 'color/param', nach: 0.5 }), W).art, 'fx');
   assert.equal(klassiere(ein('/regler', { pfad: 'deck/1/color/art', nach: 2 }), W).art, 'fx');
@@ -46,24 +72,24 @@ test('regie: colour and beat fx controls are art fx; others stay regler', () => 
 test('regie: a RAWLINE machine is named by its type in the label (the table of anfrage.ts maps the type)', () => {
   const R = { ...W, maschinenName: (p) => (p === 3 ? 'RAWLINE' : null) };
   const s = klassiere(ein('/maschine/start', { platz: 3, muster: 2 }, { antwort: { ok: true, ab_beat: 32 } }), R);
-  assert.equal(s.label, 'Machine 3 (RAWLINE): launch pattern 2');
+  assert.equal(s.label, 'Machine C (RAWLINE): launch pattern 2');
   assert.deepEqual(s.ziel, { platz: 3 });
-  assert.equal(klassiere(ein('/maschine/live', { platz: 3, spur: 1, param: 'k5', wert: 0.4 }), R).label, 'Machine 3 (RAWLINE): Accent');
+  assert.equal(klassiere(ein('/maschine/live', { platz: 3, spur: 1, param: 'k5', wert: 0.4 }), R).label, 'Machine C (RAWLINE): Accent');
   // the machine key stays the numbered knob (the broadcast scene reads it), only the label carries the panel name; a free number keeps `Knob n`
   assert.equal(klassiere(ein('/maschine/live', { platz: 3, spur: 1, param: 'k5', wert: 0.4 }), R).param, 'Knob 5');
-  assert.equal(klassiere(ein('/maschine/live', { platz: 3, spur: 1, param: 'k31', wert: 0.4 }), R).label, 'Machine 3 (RAWLINE): Knob 31');
+  assert.equal(klassiere(ein('/maschine/live', { platz: 3, spur: 1, param: 'k31', wert: 0.4 }), R).label, 'Machine C (RAWLINE): Knob 31');
   // another type keeps `Knob n`
   assert.equal(klassiere(ein('/maschine/live', { platz: 1, spur: 1, param: 'k5', wert: 0.4 }), { ...W, maschinenName: () => 'LOWLINE' }).label,
-    'Machine 1 (LOWLINE): Knob 5');
+    'Machine A (LOWLINE): Knob 5');
   assert.match(fs.readFileSync(new URL('../areas/server/anfrage.ts', import.meta.url), 'utf8'), /rawline: 'RAWLINE'/);
 });
 
 test('regie: machine routes: place, track, machine type name, launch with ab_beat, live knob with a readable name', () => {
   const s = klassiere(ein('/maschine/start', { platz: 2, muster: 3 }, { antwort: { ok: true, ab_beat: 64 } }), W);
-  assert.deepEqual(s, { t: 1000, quelle: 'cypher', art: 'maschine', ziel: { platz: 2 }, ab_beat: 64, label: 'Machine 2 (RB-338): launch pattern 3' });
+  assert.deepEqual(s, { t: 1000, quelle: 'cypher', art: 'maschine', ziel: { platz: 2 }, ab_beat: 64, label: 'Machine B (RB-338): launch pattern 3' });
   const k = klassiere(ein('/maschine/live', { platz: 2, spur: 1, param: 'cutoff', wert: 0.7 }), W);
   assert.deepEqual(k.ziel, { platz: 2, spur: 1 });
-  assert.equal(k.param, 'Cutoff'); assert.equal(k.nach, 0.7); assert.equal(k.label, 'Machine 2 (RB-338): Cutoff');
+  assert.equal(k.param, 'Cutoff'); assert.equal(k.nach, 0.7); assert.equal(k.label, 'Machine B (RB-338): Cutoff');
   const m = klassiere(ein('/maschine/live', { platz: 1, spur: 4, param: 'k12', wert: 0.1 }), W);
   assert.equal(m.param, 'Knob 12');
   assert.equal(klassiere(ein('/maschine/live', { platz: 1, spur: 4, param: 'weird_name', wert: 0.1 }), W).param, undefined, 'an unknown knob name is not passed on');
@@ -72,8 +98,10 @@ test('regie: machine routes: place, track, machine type name, launch with ab_bea
 test('regie: beat fx names, loop deck, loop rec, scene, tempo, auto', () => {
   assert.deepEqual(klassiere(ein('/fx', { einheit: 1, art: 5, beats: 4, wet: 0.5, param1: 0, param2: 0, param3: 0, an: true }), W),
     { t: 1000, quelle: 'cypher', art: 'fx', ziel: { einheit: 1 }, nach: 0.5, param: 'Wet', label: 'Beat FX 1: Reverb on' });
-  const l = klassiere(ein('/loopdeck/start', { deck: 2, spur: 3, zelle: 1 }, { antwort: { ok: true, ab_beat: 96 } }), W);
-  assert.deepEqual(l, { t: 1000, quelle: 'cypher', art: 'loop', ziel: { einheit: 2, spur: 3 }, ab_beat: 96, label: 'Loop deck 2: launch' });
+  const l = klassiere(ein('/loopdeck/start', { track: 7, zelle: 1 }, { antwort: { ok: true, ab_beat: 96 } }), W);
+  assert.deepEqual(l, { t: 1000, quelle: 'cypher', art: 'loop', ziel: { einheit: 2, spur: 3 }, ab_beat: 96, label: 'Loop player track 7: launch' });
+  const h = klassiere(ein('/loopdeck/stopp', { haelfte: 2 }, { antwort: { ok: true, ab_beat: 96 } }), W);
+  assert.deepEqual([h.ziel, h.label.startsWith('Loop player tracks 5 to 8: ')], [{ einheit: 2 }, true]);
   const r = klassiere(ein('/loop', { aktion: 'rec', beats: 16, name: 'my-private-loop' }), W);
   assert.equal(r.art, 'loop'); assert.equal(r.takte, 4); assert.equal(r.label, 'Recording 16 beats into the loop library');
   assert.equal(klassiere(ein('/szene', { aktion: 'laden', name: 'Secret Scene' }), W).art, 'szene');
@@ -104,7 +132,7 @@ test('regie: whitelist: an unknown body field and a library name never reach the
   const GEHEIM = 'SECRET-leak-9f3';
   const faelle = [['/strudel', { strom: 1, text: 'x', bezeichnung: GEHEIM, datei: GEHEIM }], ['/regler', { pfad: 'erz/1/fader', nach: 1, name: GEHEIM }],
     ['/maschine/start', { platz: 1, muster: 1, name: GEHEIM }], ['/maschine/live', { platz: 1, spur: 1, param: 'tune', wert: 1, projekt: GEHEIM }],
-    ['/fx', { einheit: 1, art: 1, beats: 1, wet: 0, param1: 0, param2: 0, param3: 0, an: true, name: GEHEIM }], ['/loopdeck/laden', { deck: 1, name: GEHEIM, pfad: GEHEIM }],
+    ['/fx', { einheit: 1, art: 1, beats: 1, wet: 0, param1: 0, param2: 0, param3: 0, an: true, name: GEHEIM }], ['/loopdeck/laden', { haelfte: 1, name: GEHEIM, pfad: GEHEIM }],
     ['/loop', { aktion: 'rec', beats: 4, name: GEHEIM }], ['/szene', { name: GEHEIM }], ['/spur', { spur: { name: GEHEIM, fahrten: [{ ziel: GEHEIM, takte: 2 }] } }],
     ['/graph', { kanal: 'erz/1', name: GEHEIM }], ['/klang', { gruppe: 'bass', aktion: 'lade', name: GEHEIM }], ['/tempo', { bpm: 120, name: GEHEIM }],
     ['/mediathek/vorbereiten', { pfad: GEHEIM }], ['/bibliothek/quellen/dazu', { pfad: GEHEIM }], ['/laden', { deck: 1, material: GEHEIM }]];

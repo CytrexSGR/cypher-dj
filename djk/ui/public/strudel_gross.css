@@ -50,6 +50,9 @@
 #deck-c.deckflaeche.gross .instanz-editor {
   display: grid; grid-template-columns: repeat(5, auto) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 0 0 minmax(2.6em, auto) auto auto;   /* rows 3 and 4 stay empty (sentence and warning moved into the action row 5, which holds two lines) */
   align-items: center; gap: 4px 6px; flex: 1 1 auto; min-height: 0;
+  /* No scroll anchor in here: the pattern field and the chip rows trade height when the chips arrive, and an anchor between them would pull a scrolled
+     column (with the drum rack under the mouse) by that much. */
+  overflow-anchor: none;
 }
 #deck-c.deckflaeche.gross .musterzeile { display: contents; position: static; }
 #deck-c.deckflaeche.gross .musterzeile > .muster-auto { grid-row: 1; grid-column: 1; }
@@ -58,7 +61,7 @@
    that room to the pattern fields): field plus help block have one height in every column, so the strips stay on one line. */
 #deck-c.deckflaeche.gross .instanz-editor { --sg-feld: clamp(160px, 24vh, 320px); }
 #deck-c.deckflaeche.gross .instanz-editor > .muster-feld { grid-row: 2; grid-column: 1 / -1; align-self: stretch; flex: none; height: var(--sg-feld); }
-#deck-c.deckflaeche.gross .instanz-editor:has(.sg-chips[hidden]):has(.sg-gespeichert[hidden]) > .muster-feld { height: calc(var(--sg-feld) + 96px); }
+#deck-c.deckflaeche.gross .instanz-editor:has(.sg-chips[hidden]):has(.sg-gespeichert[hidden]) > .muster-feld { height: calc(var(--sg-feld) + 92px); }   /* what the chip rows below take (+30 field, 62 rows): the sound part does not move when they arrive */
 #deck-c.deckflaeche.gross .instanz-editor:has(.sg-chips[hidden]):has(.sg-gespeichert[hidden]) > .sg-hilfe { display: none; }
 #deck-c.deckflaeche.gross .instanz-editor:has(.sg-chips:not([hidden])):has(.sg-gespeichert[hidden]) > .muster-feld { height: calc(var(--sg-feld) + 30px); }
 #deck-c.deckflaeche.gross .instanz-editor:has(.sg-chips[hidden]):has(.sg-gespeichert:not([hidden])) > .muster-feld { height: calc(var(--sg-feld) + 66px); }

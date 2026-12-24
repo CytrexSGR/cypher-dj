@@ -56,6 +56,26 @@ test('page filter and server filter agree; folding is the same on both sides', (
   assert.deepEqual(tagsVon(LISTE, { geraet: 'komp', herkunft: 'nutzer' }), ['bus']);
 });
 
+test('rating filter: a minimum, favourites without a rating count as marked, "ohne" leaves the unrated; the select and the rename hook belong to the browser column', async () => {
+  const [glue, acid, bus, kaputt] = LISTE;
+  const l = [{ ...glue, sterne: 0 }, { ...acid, sterne: 3 }, { ...bus, sterne: 5 }, kaputt];
+  const nur = (sterne) => filtere(l, { sterne }, GERAETE).map((e) => e.slug);
+  assert.deepEqual(nur(''), ['glue', 'acid', 'drum-bus', 'kaputt']);
+  assert.deepEqual(nur('1'), ['glue', 'acid', 'drum-bus']);
+  assert.deepEqual(nur('3'), ['acid', 'drum-bus']);
+  assert.deepEqual(nur('5'), ['drum-bus']);
+  assert.deepEqual(nur('ohne'), ['glue', 'kaputt']);
+  const z = { liste: l, geraete: GERAETE, filter: { sterne: '3' }, entwurf: null };
+  assert.match(panelHtml({ ...z, sterneFilter: true }), /data-preset-feld="sterne"[\s\S]*value="3" selected/);
+  assert.doesNotMatch(panelHtml(z), /data-preset-feld="sterne"/);
+  const neu = [];
+  const p = new PresetPanel({ innerHTML: '', querySelector: () => null, addEventListener() {} }, { frage: () => 'New Glue', umbenannt: (a, b) => { neu.push([a, b]); },
+    senden: async () => ({ code: 200, j: { herkunft: 'nutzer', geraet: 'komp', slug: 'new-glue' } }), holen: async () => ({ code: 200, j: [] }) });
+  p.z.liste = l;
+  await p.umbenennen('nutzer/komp/glue');
+  assert.deepEqual(neu, [['nutzer:komp/glue', 'nutzer:komp/new-glue']]);
+});
+
 test('the agreement test fails on a page filter that ignores the character (deliberately broken implementation)', () => {
   const kaputt = (liste, f, g) => filtere(liste, { ...f, charakter: '' }, g);
   assert.throws(() => pruefeGleich(kaputt), assert.AssertionError);
@@ -169,9 +189,9 @@ test('panel: load, filter, save current, overwrite after asking, apply, rename, 
     bestaetige: (text) => { gefragt.push(text); return ja; },
     frage: () => 'Renamed Glue',
   }).binde();
-  assert.deepEqual(Object.keys(w.ereignisse).sort(), ['change', 'click', 'dragstart', 'input', 'keydown']);
+  assert.deepEqual(Object.keys(w.ereignisse).sort(), ['change', 'click', 'dragstart', 'input', 'keydown', 'scroll']);
   await p.lade();
-  assert.equal(p.z.geraete.length, 10);   // six plugin devices + the four kern mix tools (A8)
+  assert.equal(p.z.geraete.length, 11);   // six plugin devices + the four kern mix tools (A8) + the Surge host (D30)
   assert.equal(p.z.vok.version, 2);
   assert.deepEqual(p.z.liste.map(presetId), ['werk/komp/test-glue']);
   assert.match(w.innerHTML, /compressor · glue/, 'the list shows kind and sub-kind');

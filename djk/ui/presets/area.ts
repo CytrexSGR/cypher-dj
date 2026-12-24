@@ -4,7 +4,8 @@
 //                                          ?familie= &art= &unterart= &charakter= &genre= &einsatz= (comma lists) &energie=3 | 2-4 | 2- | -3
 //   GET  /presets/geraete                  device catalogue (parameter names, titles, ranges) for the page
 //   GET  /presets/vokabular                the closed vocabulary (version, checksum, word lists, tag counts) for the page and agents
-//   POST /presets/suche                    register query {familie?, art?, ..., text?, grenze?} → {gesamt, treffer} (agent tool shape)
+//   POST /presets/suche                    register query {familie?, art?, ..., text?, grenze?} → {gesamt, treffer} (agent tool shape);
+//                                          {genre: [one], by_role: true, grenze?} → what the studio has for that genre, per role (genre_overview.ts)
 //   GET  /presets/suche/schema             the agent tool definition for that query (presets_suchen)
 //   GET  /presets/register                 the register built now from the store: {register, ungueltig, doppelt}
 //   GET  /presets/register/pruefen         drift of the committed register.json against the factory presets
@@ -17,6 +18,9 @@
 //   POST /presets/anwenden                 1.16 rest: {id, ziel, graph_laden?} → the apply plan (presets/apply.ts); changes nothing itself.
 //                                          graph_laden: true lets a Baukasten instrument preset load its graph on a track or channel (D28)
 //   POST /presets/von_ziel                 1.16 rest: {ziel, name, beschreibung, tags?, notiz?, ueberschreiben?} → saved like POST /presets
+//                                          D30: from a running Surge (a Surge track, or erz/2 and erz/3) the host's state is saved byte for byte; the
+//                                          answer adds spitze_db and lufs (measured offline) and hinweise ['pegel_spitze'] when it passes -1 dBFS
+//                                          (a Surge preset applied by /presets/anwenden first gets its state file into the Surge library)
 // Factory presets (herkunft werk) only read: any write on /presets/werk/... is 403 werk_schreibgeschuetzt.
 // A refusal is {fehler, text} plus, for beschreibung_ungueltig and anfrage_ungueltig, details [{feld, code, wert?, erlaubt?}].
 import type http from 'node:http';
@@ -27,8 +31,16 @@ import { ANZAHL } from './vocabulary.ts';
 import { PresetFehler, pruefeHerkunft, type BeschreibungsFilter, type Filter } from './model.ts';
 import { PresetSpeicher, type SpeicherOptionen } from './store.ts';
 import { bauen, frage, frageSchema, liesRegister, pruefe, pruefeAnfrage, FrageFehler, WERK_REGISTER } from './register.ts';
+import { genreOverview } from './genre_overview.ts';
+import { listeKitsAlle } from '../project/kit_storage.ts';
 import { PRESET_ID } from './preset_id.ts';
-import { planeAnwendung, werteVonZiel, type Ziel } from './apply.ts';
+import { planeAnwendung, surgeWirtVon, werteVonZiel, type Ziel } from './apply.ts';
+import { wirtRuf } from '../track.ts';
+import { eigeneOrdner } from '../areas/proj/surge_patches.ts';
+import { wirtOrdnerVorgabe } from '../paths.ts';
+import { fxpAusPatch, istSurgeFxp, legeKlang, SURGE_GERAET } from './surge_state.ts';
+import { messeSurge } from './surge_sichern.ts';
+import path from 'node:path';
 import { INSERT_ARTEN_AKTIV, type Projekt } from '../project/model.ts';
 import { listeGraphen, ladePanel, type GraphEintrag } from '../graphs.ts';
 import { austauschRouten } from './austausch_routes.ts';
@@ -39,10 +51,15 @@ import { Hoerbank, type BankRenderer } from './hoerbank.ts';
 import { HoerbankUrteile } from './hoerbank_urteile.ts';
 import { hoerbankRouten } from './hoerbank_routes.ts';
 import { EntwurfLager } from './hoerbank_entwuerfe.ts';
+import { benchOutputFile } from './bench_output.ts';
+import { Zucht, type ZuchtOptionen } from './zucht.ts';
+import type { SurgeRenderer } from './surge_render.ts';
 
 /** renderer: the bench's own preview service (default: opt.vorhoerer.fuerBank()); kopfhoerer/lautsprecher: where a preview can sound; klingt: a live set runs through the master */
 export interface HoerbankAnschluss { kopfhoerer: Ausgang; lautsprecher: Ausgang | null; klingt: () => boolean; renderer?: BankRenderer; voraus?: number; wache_ms?: number;
-  graphenOrdner?: string }   // graphenOrdner: where drafts find their graph (default the installed device folder; tests give the repo demos)
+  graphenOrdner?: string;    // where drafts find their graph (default the installed device folder; tests give the repo demos)
+  zucht?: Pick<ZuchtOptionen, 'laufe' | 'graphen' | 'surgeBreeder' | 'effectBreeder' | 'starterWavOrdner'>;   // tests replace the breeding programs and the instrument list
+  surge?: SurgeRenderer }   // levels Surge drafts (default surge_render.ts); tests replace it
 
 // register: the committed factory register checked by /presets/register/pruefen (default presets/register.json)
 // projekt: the open project (1.16 rest, apply plan and von_ziel; absent = no project); graphen: the Baukasten graphs (default graphs.ts)
@@ -51,6 +68,10 @@ export interface PresetOptionen extends SpeicherOptionen {
   vorhoerer?: PresetVorhoerer; spiele?: (e: Element, klick?: number) => Promise<unknown>; neuerKlick?: () => number;   // the preview service and the headphone previewer (austausch_routes.ts)
   hoerbank?: HoerbankAnschluss;   // the listening bench: its outputs and the live-set guard (hoerbank.ts); absent = no bench routes (the discard hiding still applies)
   speicher?: PresetSpeicher; register?: string; projekt?: () => Projekt | null; graphVon?: (kanal: string) => string | undefined; graphen?: () => readonly (KatalogGraph & { latenz?: number })[];
+  kitsOrdner?: string; projektOrdner?: () => string | null;   // the installed kits of the by_role answer (default: the kit folder of paths.ts, no project)
+  klaenge?: () => string;             // D30: the Surge library an applied state is put into (default the own sounds folder)
+  wirtSock?: (gruppe: string) => string;   // D30: the control socket of a Surge host (bass, melodie, arr<slot>), for SAVE CURRENT
+  surge?: SurgeRenderer;              // D30: measures a state saved from a running host (default surge_render.ts)
 }
 
 // What the catalogue needs of a graph: name and art, plus the role (`kategorie`) and the synthesis type (`prinzip`) when the graph has them. The type is
@@ -152,6 +173,21 @@ export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { 
       geraet_typ: s.get('geraet_typ') ?? undefined, herkunft: s.get('herkunft') ?? undefined, verworfene: s.get('verworfen') === '1', ...(b as BeschreibungsFilter) };
   };
 
+  // D30: SAVE CURRENT of a running Surge: the state the host holds, byte for byte (nothing is levelled: it is kept as it was heard)
+  const vonSurge = async (a: http.ServerResponse, d: Record<string, unknown>, gruppe: string): Promise<void> => {
+    const sock = opt.wirtSock?.(gruppe) ?? path.join(wirtOrdnerVorgabe(), `wirt-${gruppe}.sock`);
+    const r = await wirtRuf(sock, { befehl: 'zustand' });
+    if (!r.ok || typeof r.patch_b64 !== 'string') throw new PresetFehler(409, 'wirt');
+    const daten = fxpAusPatch(Buffer.from(r.patch_b64, 'base64'), typeof d.name === 'string' ? d.name : 'preset');
+    if (!istSurgeFxp(daten)) throw new PresetFehler(409, 'kein_surge');
+    const s = await wiederhole(() => speicher.speichere({ name: d.name, geraet: SURGE_GERAET, werte: {}, beschreibung: d.beschreibung, tags: d.tags, notiz: d.notiz },
+      { ueberschreiben: d.ueberschreiben === true, quelle: ctx.quelle(), daten }));
+    ctx.log({ typ: 'preset_gespeichert', geraet: SURGE_GERAET, slug: s.slug, neu: s.neu, quelle: ctx.quelle(), von_ziel: true });
+    const pegel = await messeSurge(s.preset, daten, opt.surge);
+    if (!pegel) ctx.log({ typ: 'presets_fehler', fehler: 'the saved Surge state could not be measured', slug: s.slug });
+    json(a, s.neu ? 201 : 200, { herkunft: 'nutzer', geraet: SURGE_GERAET, slug: s.slug, geaendert: s.preset.geaendert, ...(pegel ?? {}) });
+  };
+
   const handler = async (q: http.IncomingMessage, a: http.ServerResponse, url: URL): Promise<void> => {
     try {
       const p = url.pathname;
@@ -162,8 +198,17 @@ export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { 
         return json(a, 200, { version: v.version, pruefsumme: v.pruefsumme, inhalt: v.inhalt, anzahl: ANZAHL });
       }
       if (p === '/presets/suche' && q.method === 'POST') {
-        const reg = bauen(speicher).register;   // discarded presets (Hoerbank) are not offered by the search either
-        return json(a, 200, frage({ ...reg, eintraege: reg.eintraege.filter((e) => !speicher.verborgen?.(e.id, e.klang)) }, await lesen(q), speicher.vok));
+        const reg = bauen(speicher).register;   // the search offers what the list shows: no discarded preset, no factory copy of the user's own file
+        const da = new Set(speicher.liste().map((e) => `${e.herkunft}:${e.geraet}/${e.slug}`));
+        const sichtbar = reg.eintraege.filter((e) => da.has(e.id));
+        const frag = await lesen(q);
+        if (frag.by_role === true) {
+          const falsch = pruefeAnfrage(frag, speicher.vok);
+          if (falsch.length) throw new FrageFehler(falsch);
+          const kits = listeKitsAlle(opt.projektOrdner?.() ?? null, opt.kitsOrdner !== undefined ? { kitsOrdner: opt.kitsOrdner } : {});
+          return json(a, 200, genreOverview((frag.genre as string[])[0], sichtbar, urteile, kits, frag.grenze as number | undefined));
+        }
+        return json(a, 200, frage({ ...reg, eintraege: sichtbar }, frag, speicher.vok));
       }
       if (p === '/presets/suche/schema' && q.method === 'GET') return json(a, 200, frageSchema(speicher.vok));
       if (p === '/presets/register' && q.method === 'GET') return json(a, 200, bauen(speicher));
@@ -177,10 +222,14 @@ export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { 
         // graph_laden: true is the caller's yes to load the preset's instrument (D28); anything else keeps the refusals graph_anders / kein_graph
         const graphen = d.graph_laden === true ? (opt.graphen?.() ?? listeGraphen().graphen) : [];
         const gegeben = { graphLaden: d.graph_laden === true, graphGibt: (n: string) => graphen.find((g) => g.name === n)?.art ?? null, graphLatenz: (n: string) => graphen.find((g) => g.name === n)?.latenz ?? 0 };
-        return json(a, 200, planeAnwendung({ ...preset, id: d.id }, d.ziel as Ziel, opt.projekt?.() ?? null, typeof (d.ziel as Ziel & { kanal?: string })?.kanal === 'string' ? opt.graphVon?.((d.ziel as { kanal: string }).kanal) : undefined, gegeben));
+        // D30: the host loads a file, so the state goes into the Surge library first (named by preset and state, never overwritten by another)
+        const klang = preset.geraet === SURGE_GERAET ? legeKlang(opt.klaenge?.() ?? eigeneOrdner(), slug, speicher.zustandVon(pruefeHerkunft(herkunft), preset)) : undefined;
+        return json(a, 200, planeAnwendung({ ...preset, id: d.id, ...(klang ? { klang } : {}) }, d.ziel as Ziel, opt.projekt?.() ?? null, typeof (d.ziel as Ziel & { kanal?: string })?.kanal === 'string' ? opt.graphVon?.((d.ziel as { kanal: string }).kanal) : undefined, gegeben));
       }
       if (p === '/presets/von_ziel' && q.method === 'POST') {
         const d = await lesen(q);
+        const gruppe = surgeWirtVon(d.ziel as Ziel, opt.projekt?.() ?? null, (k) => opt.graphVon?.(k));
+        if (gruppe !== null) return await vonSurge(a, d, gruppe);
         const v = werteVonZiel(d.ziel as Ziel, opt.projekt?.() ?? null);
         const r = await wiederhole(() => speicher.speichere(
           { name: d.name, geraet: v.geraet, graph: v.graph, werte: v.werte, stifte: v.stifte, modulation: v.modulation, beschreibung: d.beschreibung, tags: d.tags, notiz: d.notiz },
@@ -209,6 +258,9 @@ export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { 
         const d = await lesen(q);
         const r = await wiederhole(() => speicher.benenne(geraet, slug, d.name, ctx.quelle()));
         ctx.log({ typ: 'preset_umbenannt', geraet, slug, neu: r.slug, quelle: ctx.quelle() });
+        // the listening bench rating moves along; a damaged ratings file must not turn a finished rename into an error
+        try { urteile.benenne(`nutzer:${geraet}/${slug}`, `nutzer:${geraet}/${r.slug}`); }
+        catch (e) { ctx.log({ typ: 'presets_fehler', fehler: (e as Error).message, route: p }); }
         return json(a, 200, { ok: true, herkunft, geraet, slug: r.slug });
       }
       await wiederhole(() => speicher.loesche(geraet, slug, ctx.quelle()));
@@ -220,10 +272,12 @@ export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { 
   const route: Route = { methode: '*', pfad: istPresetPfad, schutz: 'fremdePost', handler };
   // drafts of the bench (hoerbank_entwuerfe.ts): a hidden store beside the user presets; the bench's own preview service reads it too
   let renderer: BankRenderer | undefined;
-  const lager = opt.hoerbank ? new EntwurfLager({ speicher, pruefe: (id) => renderer?.pruefe(id), ...(opt.hoerbank.graphenOrdner ? { graphenOrdner: opt.hoerbank.graphenOrdner } : {}) }) : undefined;
+  const lager = opt.hoerbank ? new EntwurfLager({ speicher, pruefe: (id) => renderer?.pruefe(id), ...(opt.hoerbank.graphenOrdner ? { graphenOrdner: opt.hoerbank.graphenOrdner } : {}),
+    ...(opt.hoerbank.surge ? { surge: opt.hoerbank.surge } : {}) }) : undefined;
   renderer = opt.hoerbank ? (opt.hoerbank.renderer ?? opt.vorhoerer?.fuerBank(undefined, lager?.speicher)) : undefined;
   const bank = opt.hoerbank && renderer ? new Hoerbank({ speicher, urteile, renderer, entwuerfe: lager, kopfhoerer: opt.hoerbank.kopfhoerer, lautsprecher: opt.hoerbank.lautsprecher, klingt: opt.hoerbank.klingt,
-    voraus: opt.hoerbank.voraus, wache_ms: opt.hoerbank.wache_ms, log: (z) => ctx.log(z) }) : null;
-  const bankRouten = bank ? hoerbankRouten(ctx, { bank, urteile, speicher, ...(lager ? { entwuerfe: lager } : {}), filterVon: listenFilter }) : [];   // before the catch-all, which would answer /presets/hoerbank/... with a 404
+    voraus: opt.hoerbank.voraus, wache_ms: opt.hoerbank.wache_ms, memory: benchOutputFile(speicher.nutzer), log: (z) => ctx.log(z) }) : null;
+  const zucht = opt.hoerbank && lager ? new Zucht({ speicher, urteile, lager, klingt: opt.hoerbank.klingt, ...(opt.hoerbank.graphenOrdner ? { graphenOrdner: opt.hoerbank.graphenOrdner } : {}), ...opt.hoerbank.zucht }) : undefined;
+  const bankRouten = bank ? hoerbankRouten(ctx, { bank, urteile, speicher, ...(lager ? { entwuerfe: lager } : {}), ...(zucht ? { zucht } : {}), filterVon: listenFilter }) : [];   // before the catch-all, which would answer /presets/hoerbank/... with a 404
   return { name: 'presets', routen: () => [...bankRouten, ...austauschRouten(ctx, { ...opt, speicher }), route], speicher };
 }

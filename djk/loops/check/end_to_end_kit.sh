@@ -9,7 +9,7 @@
 # Return 0 = OK. A kern that ignores begin/end makes C fail.
 set -uo pipefail
 DJK=$(cd "$(dirname "$0")/../.." && pwd)
-PY=$DJK/werkstatt/.venv/bin/python
+. "$DJK/start/orte.sh"; PY=$(orte_python)
 I=i; SFX=-i
 O=${AUSGABE:-$(mktemp -d "${TMPDIR:-/tmp}/durchstich-kit-XXXX")}
 mkdir -p "$O"

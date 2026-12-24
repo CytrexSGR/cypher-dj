@@ -7,6 +7,8 @@ import { baueKompFace, kompParameterTabelle } from './face/comp.js';
 import { KOMP_PARAMETER } from './production/inserts.js';
 import { KOMP_SCHLUESSEL } from './effects.js';
 import { KOMP_SECHS } from './comp_controls_table.js';
+import { channelReadings } from './effects_view.js';
+import { channelHistory } from './face/history.js';
 import { FX_INDEX, kompGr, kompPegel, kompWert, setzeKomp } from './effects_gemeinsam.js';
 
 const GR_FRIST_MS = 400;   // the freshness rule of the compressor GR (grJetzt, effects_view.js)
@@ -51,6 +53,10 @@ export function kanalQuelleKomp(k, name) {
       const g = kompPegel[k];
       return g && performance.now() - g.t < PEGEL_FRIST_MS ? { ein: g.ein, aus: g.aus } : null;
     },
+    // the peak history of the channel (face/history.js): collected for the page all the time, so an opened face shows the last seconds
+    history: channelHistory(k),
+    readings: () => channelReadings(k),
+    keyed: () => kompWert(k, 'sc', 0) > 0,
     /** One write through the existing sender. setzeKomp returns nothing: its answer shows in window.djkGesendet, which it fills for every reply. */
     async sende(pfad, nach) {
       const vorher = window.djkGesendet?.length ?? 0;

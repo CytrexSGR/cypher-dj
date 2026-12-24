@@ -36,18 +36,12 @@ function legeWarteschlange(datei, zeilen) {
 }
 
 /** The unit seam: knows which units are active and which timer exists; records every call. */
-function einheitenAttrappe({ timer = false, naechster = null } = {}) {
-  const a = { laufend: new Set(), timerDa: timer, naechsterWert: naechster, aufrufe: [], planenRc: 'geplant' };
+function einheitenAttrappe({ timer = false } = {}) {
+  const a = { laufend: new Set(), timerDa: timer, aufrufe: [] };
   return Object.assign(a, {
     async aktiv(e) { a.aufrufe.push(['aktiv', e]); return a.laufend.has(e); },
     async stopp(e) { a.aufrufe.push(['stopp', e]); a.laufend.delete(e); },
     async timerAktiv() { return a.timerDa; },
-    async naechster() { return a.timerDa ? a.naechsterWert : null; },
-    async planen() { a.aufrufe.push(['planen']); if (a.planenRc === 'geplant') {
-        a.timerDa = true;
-        a.naechsterWert = '2026-12-09T01:00:00.000Z';
-      }
-      return { zustand: a.planenRc, grund: a.planenRc === 'fehler' ? 'boom' : undefined }; },
     async jetzt(jobs) { a.aufrufe.push(['jetzt', jobs]); a.laufend.add('cypherdj-vorbereitung-jetzt-l');
       return { zustand: 'gestartet', einheit: 'cypherdj-vorbereitung-jetzt-l' }; },
   });
@@ -101,11 +95,11 @@ test('stand of an empty state folder: nothing runs, empty counts, no timer', asy
   assert.equal(a.j.lauf, null);
   assert.deepEqual(a.j.auftrag, { offen: 0, laeuft: 0, fertig: 0, fehler: 0, ohne_datei: 0, ausgeschlossen: 0, ohne_takt: 0, gesamt: 0 });
   assert.equal(a.j.pause, false);
-  assert.deepEqual(a.j.timer, { geplant: false, naechster: null });
+  assert.deepEqual(a.j.timer, { geplant: false });
 });
 
-test('stand: state file, queue counts and the next timer start in one answer', async (t) => {
-  const s = await stapel(t, { einheiten: einheitenAttrappe({ timer: true, naechster: '2026-12-09T01:00:00.000Z' }) });
+test('stand: state file, queue counts and the installed timer in one answer', async (t) => {
+  const s = await stapel(t, { einheiten: einheitenAttrappe({ timer: true }) });
   legeWarteschlange(path.join(s.ordner, 'auftrag.sqlite'), [
     { sha: 'a'.repeat(64), zustand: 'offen' }, { sha: 'b'.repeat(64), zustand: 'offen' }, { sha: 'c'.repeat(64), zustand: 'fertig' },
     { sha: 'd'.repeat(64), zustand: 'fehler', grund: 'format' }, { sha: 'e'.repeat(64), zustand: 'ohne_datei' }, { sha: 'f'.repeat(64), zustand: 'laeuft' },
@@ -116,7 +110,7 @@ test('stand: state file, queue counts and the next timer start in one answer', a
   assert.deepEqual(a.j.auftrag, { offen: 2, laeuft: 1, fertig: 1, fehler: 1, ohne_datei: 1, ausgeschlossen: 0, ohne_takt: 1, gesamt: 7 });
   assert.equal(a.j.laeuft, true);
   assert.equal(a.j.lauf.pause_grund, 'musik');
-  assert.deepEqual(a.j.timer, { geplant: true, naechster: '2026-12-09T01:00:00.000Z' });
+  assert.deepEqual(a.j.timer, { geplant: true });
 });
 
 test('stand: a state file whose runner is gone does not claim that it runs', async (t) => {
@@ -125,7 +119,7 @@ test('stand: a state file whose runner is gone does not claim that it runs', asy
   const a = await s.holen('/vorbereitung/stand');
   assert.equal(a.j.laeuft, false);
   assert.equal(a.j.verwaist, true);
-  s.einheiten.laufend.add('cypherdj-vorbereitung-nacht-l');   // the unit is there although the file is stale: that counts
+  s.einheiten.laufend.add('cypherdj-vorbereitung-l');   // the unit is there although the file is stale: that counts
   assert.equal((await s.holen('/vorbereitung/stand')).j.laeuft, true);
 });
 
@@ -152,9 +146,9 @@ test('start now: one unit with the job count; a second start joins instead of st
   assert.equal(s.einheiten.aufrufe.filter((x) => x[0] === 'jetzt').length, 1, 'no second unit');
 });
 
-test('start while the night run is active joins it', async (t) => {
+test('start while the installed run is active joins it', async (t) => {
   const s = await stapel(t);
-  s.einheiten.laufend.add('cypherdj-vorbereitung-nacht-l');
+  s.einheiten.laufend.add('cypherdj-vorbereitung-l');
   const a = await s.post('/vorbereitung/start', { jetzt: true });
   assert.deepEqual([a.code, a.j.beigetreten], [200, true]);
   assert.equal(s.einheiten.aufrufe.filter((x) => x[0] === 'jetzt').length, 0);
@@ -199,11 +193,12 @@ test('start: a failing unit start is an error answer with the reason', async (t)
   assert.match(a.j.detail, /boom/);
 });
 
-test('start with jetzt false only arms the night timer', async (t) => {
+test('start with jetzt false starts nothing', async (t) => {
   const s = await stapel(t);
   const a = await s.post('/vorbereitung/start', { jetzt: false });
   assert.equal(a.code, 200);
-  assert.deepEqual(s.einheiten.aufrufe.filter((x) => x[0] !== 'aktiv'), [['planen']]);
+  assert.deepEqual([a.j.gestartet, a.j.geplant], [false, false]);
+  assert.deepEqual(s.einheiten.aufrufe, []);
 });
 
 test('stop ends the runner units; a stop of a stopped unit is 200', async (t) => {
@@ -218,11 +213,11 @@ test('stop ends the runner units; a stop of a stopped unit is 200', async (t) =>
 
 test('pause writes and removes the pause file; on pauses tonight\'s run too', async (t) => {
   const s = await stapel(t);
-  s.einheiten.laufend.add('cypherdj-vorbereitung-nacht-l');
+  s.einheiten.laufend.add('cypherdj-vorbereitung-l');
   const a = await s.post('/vorbereitung/pause', { an: true });
   assert.deepEqual([a.code, a.j.pause], [200, true]);
   assert.ok(fs.existsSync(path.join(s.ordner, 'pause')));
-  assert.deepEqual(s.einheiten.aufrufe.filter((x) => x[0] === 'stopp'), [['stopp', 'cypherdj-vorbereitung-nacht-l']]);
+  assert.deepEqual(s.einheiten.aufrufe.filter((x) => x[0] === 'stopp'), [['stopp', 'cypherdj-vorbereitung-l']]);
   assert.equal((await s.holen('/vorbereitung/stand')).j.pause, true);
   const b = await s.post('/vorbereitung/pause', { an: false });
   assert.deepEqual([b.code, b.j.pause], [200, false]);
@@ -249,6 +244,18 @@ test('auftrag: the ids and the priority go to the queue command; bad input never
     assert.equal(r.code, 400, JSON.stringify(body).slice(0, 80));
   }
   assert.equal(s.aufrufe.length, 2);
+});
+
+// 2000 ids are the named limit; they are more than the 32768 characters of the small body reader
+test('auftrag and ausblenden take the full 2000 ids', async (t) => {
+  const s = await stapel(t);
+  const material_ids = Array.from({ length: 2000 }, (_, i) => (i + 1).toString(16).padStart(16, '0'));   // MID() repeats above 9
+  assert.ok(JSON.stringify({ material_ids }).length > 32768);
+  const a = await s.post('/vorbereitung/auftrag', { material_ids });
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  assert.equal(s.aufrufe[0].mids.length, 2000);
+  const b = await s.post('/vorbereitung/ausblenden', { material_ids });
+  assert.notEqual(b.j.grund, 'json', JSON.stringify(b.j).slice(0, 200));
 });
 
 test('auftrag: neu requeues failed rows; only a boolean is taken and the default asks for nothing of the kind', async (t) => {
@@ -401,7 +408,7 @@ test('ruhe.json: a quiet flag from a short while ago is taken over after a resta
 });
 
 test('ruhe.json is written by the timer without a call of tick, about every takt', async (t) => {
-  const s = await stapel(t, { opt: { takt: { ruheMs: 20, planenMs: 100000 } } });
+  const s = await stapel(t, { opt: { takt: { ruheMs: 20 } } });
   s.bereich.start();
   const bis = Date.now() + 3000;
   while (!fs.existsSync(path.join(s.ordner, 'ruhe.json')) && Date.now() < bis) await new Promise((ok) => setTimeout(ok, 10));
@@ -413,36 +420,11 @@ test('ruhe.json is written by the timer without a call of tick, about every takt
   s.bereich.stoppe();
 });
 
-test('the night timer is armed once at start and not again while it exists; re-armed when it is gone', async (t) => {
-  const s = await stapel(t, { opt: { planen: true } });
+test('the area starts no unit and arms no timer of its own', async (t) => {
+  const s = await stapel(t);
   await s.bereich.start();
-  const planen = () => s.einheiten.aufrufe.filter((x) => x[0] === 'planen').length;
-  assert.equal(planen(), 1);
-  await s.bereich.pruefePlan();
-  await s.bereich.pruefePlan();
-  assert.equal(planen(), 1, 'the timer exists: nothing to do');
-  s.einheiten.timerDa = false;   // a window across midnight is a single occurrence: gone after it fired
-  await s.bereich.pruefePlan();
-  assert.equal(planen(), 2);
-});
-
-test('a failing timer arming does not stop the area, the next check tries again', async (t) => {
-  const einheiten = einheitenAttrappe();
-  einheiten.planenRc = 'fehler';
-  const s = await stapel(t, { einheiten, opt: { planen: true } });
-  await s.bereich.start();
-  await s.bereich.pruefePlan();
-  assert.equal(einheiten.aufrufe.filter((x) => x[0] === 'planen').length, 2);
-  assert.ok(s.log.some((z) => z.typ === 'vorbereitung_planen_fehler'));
-  assert.equal((await s.holen('/vorbereitung/stand')).code, 200);
-});
-
-test('without the unit switch (a test instance) the area arms no timer', async (t) => {
-  const s = await stapel(t, { opt: { planen: false } });
-  await s.bereich.start();
-  await s.bereich.pruefePlan();
-  assert.equal(s.einheiten.aufrufe.filter((x) => x[0] === 'planen').length, 0);
-  assert.ok(fs.existsSync(path.join(s.ordner, 'ruhe.json')), 'the flag is written all the same');
+  assert.deepEqual(s.einheiten.aufrufe, []);
+  assert.ok(fs.existsSync(path.join(s.ordner, 'ruhe.json')), 'the flag is written');
 });
 
 test('the tablet listener refuses every POST of the area', () => {
@@ -506,48 +488,41 @@ test('systemdEinheiten: unit names carry the instance suffix, the Python helper 
   const aufrufe = [];
   const lauf = async (cmd, args, env) => {
     aufrufe.push({ cmd, args, env });
-    if (args.includes('show')) return { code: 0, aus: 'Wed 2026-12-09 01:00:00 CET\n', fehl: '' };
-    if (args.includes('is-active')) return { code: args.at(-1) === 'cypherdj-vorbereitung-nacht-l.service' ? 0 : 3, aus: '', fehl: '' };
-    if (args.includes('planen') || args.includes('jetzt')) return { code: 0, aus: '{"zustand":"geplant","naechster":"2026-12-09T01:00"}\n', fehl: '' };
+    if (args.includes('is-active')) return { code: args.at(-1) === 'cypherdj-vorbereitung-l.service' ? 0 : 3, aus: '', fehl: '' };
+    if (args.includes('jetzt')) return { code: 0, aus: '{"zustand":"gestartet"}\n', fehl: '' };
     return { code: 0, aus: '', fehl: '' };
   };
   const e = systemdEinheiten({ instanz: 'l', python: '/py/python3', cwd: '/repo/djk', lauf });
-  assert.equal(await e.aktiv('cypherdj-vorbereitung-nacht-l'), true);
+  assert.equal(await e.aktiv('cypherdj-vorbereitung-l'), true);
   assert.equal(await e.aktiv('cypherdj-vorbereitung-jetzt-l'), false);
-  assert.deepEqual(aufrufe[0], { cmd: 'systemctl', args: ['--user', 'is-active', '--quiet', 'cypherdj-vorbereitung-nacht-l.service'], env: undefined });
-  await e.stopp('cypherdj-vorbereitung-nacht-l');
-  assert.deepEqual(aufrufe.at(-1).args, ['--user', 'stop', 'cypherdj-vorbereitung-nacht-l.service']);
-  const n = await e.naechster();
-  assert.equal(n, new Date(2026, 11, 9, 1, 0, 0).toISOString());
-  assert.deepEqual(aufrufe.at(-1).args, ['--user', 'show', 'cypherdj-vorbereitung-nacht-l.timer', '-p', 'NextElapseUSecRealtime', '--value']);
-  const p = await e.planen();
-  assert.equal(p.zustand, 'geplant');
+  assert.deepEqual(aufrufe[0], { cmd: 'systemctl', args: ['--user', 'is-active', '--quiet', 'cypherdj-vorbereitung-l.service'], env: undefined });
+  await e.stopp('cypherdj-vorbereitung-l');
+  assert.deepEqual(aufrufe.at(-1).args, ['--user', 'stop', 'cypherdj-vorbereitung-l.service']);
+  await e.timerAktiv();
+  assert.deepEqual(aufrufe.at(-1).args, ['--user', 'is-active', '--quiet', 'cypherdj-vorbereitung-l.timer']);
+  const p = await e.jetzt(2);
+  assert.equal(p.zustand, 'gestartet');
   const letzter = aufrufe.at(-1);
-  assert.deepEqual([letzter.cmd, ...letzter.args], ['/py/python3', '-m', 'vorbereitung.unit', 'planen']);
+  assert.deepEqual([letzter.cmd, ...letzter.args], ['/py/python3', '-m', 'vorbereitung.unit', 'jetzt', '--jobs', '2']);
   assert.equal(letzter.env.CYPHERDJ_INSTANZ, 'l');
-  await e.jetzt(2);
-  assert.deepEqual(aufrufe.at(-1).args, ['-m', 'vorbereitung.unit', 'jetzt', '--jobs', '2']);
   await e.jetzt();
   assert.deepEqual(aufrufe.at(-1).args, ['-m', 'vorbereitung.unit', 'jetzt']);
 });
 
-test('systemdEinheiten: the live studio has no suffix; a bad instance name is refused; "n/a" and an empty timer value mean none', async () => {
-  const lauf = async () => ({ code: 0, aus: 'n/a\n', fehl: '' });
-  const live = systemdEinheiten({ instanz: '', python: 'py', cwd: '.', lauf });
-  assert.equal(await live.naechster(), null);
-  assert.equal(await systemdEinheiten({ instanz: 'l', python: 'py', cwd: '.', lauf: async () => ({ code: 0, aus: '', fehl: '' }) }).naechster(), null);
+test('systemdEinheiten: the live studio has no suffix; a bad instance name is refused; a failing is-active means no timer', async () => {
+  const lauf = async () => ({ code: 0, aus: '', fehl: '' });
   assert.equal(await systemdEinheiten({ instanz: 'l', python: 'py', cwd: '.', lauf: async () => ({ code: 1, aus: '', fehl: 'x' }) }).timerAktiv(), false);
   for (const schlecht of ['L', 'l-x', '../x', 'a b']) assert.throws(() => systemdEinheiten({ instanz: schlecht, python: 'py', cwd: '.', lauf }), /instance/);
   const aufrufe = [];
   const e = systemdEinheiten({ instanz: '', python: 'py', cwd: '.', lauf: async (c, a) => { aufrufe.push(a); return { code: 0, aus: '', fehl: '' }; } });
-  await e.aktiv('cypherdj-vorbereitung-nacht');
-  assert.deepEqual(aufrufe[0], ['--user', 'is-active', '--quiet', 'cypherdj-vorbereitung-nacht.service']);
+  await e.aktiv('cypherdj-vorbereitung');
+  assert.deepEqual(aufrufe[0], ['--user', 'is-active', '--quiet', 'cypherdj-vorbereitung.service']);
 });
 
 test('systemdEinheiten: a unit name of another instance or without the suffix is refused', async () => {
   const e = systemdEinheiten({ instanz: 'l', python: 'py', cwd: '.', lauf: async () => ({ code: 0, aus: '', fehl: '' }) });
-  await assert.rejects(() => e.aktiv('cypherdj-vorbereitung-nacht'), /unit/);
-  await assert.rejects(() => e.stopp('cypherdj-vorbereitung-nacht-k'), /unit/);
+  await assert.rejects(() => e.aktiv('cypherdj-vorbereitung'), /unit/);
+  await assert.rejects(() => e.stopp('cypherdj-vorbereitung-k'), /unit/);
   await assert.rejects(() => e.stopp('sshd'), /unit/);
 });
 
@@ -586,7 +561,7 @@ test('the Python calls run in the djk folder (`-m vorbereitung` is found from th
   const gesehen = [];
   const lauf = async (cmd, args, env, frist, cwd) => { gesehen.push({ cmd, cwd }); return { code: 0, aus: '{"zustand": "vorhanden"}', fehl: '' }; };
   const e = systemdEinheiten({ instanz: 'l', python: '/py/python3', cwd: '/repo/djk', lauf });
-  await e.planen();
+  await e.jetzt();
   await e.timerAktiv();
   await auftragPerPython({ python: '/py/python3', cwd: '/repo/djk', instanz: 'l', lauf })([MID(1)], 'jetzt');
   assert.deepEqual(gesehen.map((g) => [g.cmd, g.cwd]), [['/py/python3', '/repo/djk'], ['systemctl', undefined], ['/py/python3', '/repo/djk']]);
@@ -829,4 +804,16 @@ test('ausblenden: a folder that cannot be written is 500 vorbereitung_ausblenden
   const r = await s.post('/vorbereitung/ausblenden', { material_ids: [MID(1)], an: true });
   assert.equal(r.code, 500);
   assert.equal(r.j.fehler, 'vorbereitung_ausblenden_fehler');
+});
+
+test('start now while the workshop is missing: workshop_missing with the command, no unit is started', async (t) => {
+  let text = 'Preparing needs a one-time setup: run  cypher-dj workshop  in a terminal.';
+  const s = await stapel(t, { opt: { missing: async () => text } });
+  const a = await s.post('/vorbereitung/start', { jetzt: true });
+  assert.equal(a.code, 409, JSON.stringify(a.j));
+  assert.deepEqual([a.j.grund, a.j.text], ['workshop_missing', text]);
+  assert.equal(s.einheiten.laufend.size, 0);
+  assert.equal((await s.post('/vorbereitung/start', { jetzt: false })).code, 200, 'asking for the timer still answers');
+  text = null;
+  assert.equal((await s.post('/vorbereitung/start', { jetzt: true })).j.gestartet, true);
 });

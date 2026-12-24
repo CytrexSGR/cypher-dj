@@ -19,7 +19,7 @@ export class WerkstattAnalyse implements AnalyseStarter {
   private readonly v: Vorbereiter;
   constructor(o: { python: string; cwd: string; ablage: string; modul?: string; zeitlimitMs?: number; maxGleichzeitig?: number;
     log?: (z: Record<string, unknown>) => void }) {
-    this.v = new Vorbereiter({ python: o.python, cwd: o.cwd, bestand: o.ablage, modul: o.modul, zusatzArgs: ['--nur-analyse'],
+    this.v = new Vorbereiter({ get python() { return o.python; }, cwd: o.cwd, bestand: o.ablage, modul: o.modul, zusatzArgs: ['--nur-analyse'],
       maxGleichzeitig: o.maxGleichzeitig ?? 1, zeitlimitMs: o.zeitlimitMs ?? 10 * 60_000, log: o.log, bei: (mid, st) => this.ende(mid, st) });
   }
   starte(sha: string, pfad: string, fertig: (e: AnalyseEnde) => void): 'gestartet' | 'laeuft' | 'ausgelastet' {

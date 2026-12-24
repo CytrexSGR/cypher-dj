@@ -10,8 +10,39 @@
 #include "cypherdj/signalbox/controls.h"
 #include "cypherdj/signalbox/types.h"
 #include "cypherdj/signalbox/tool_controls.h"
+#include "cypherdj/pult_table.h"
 
 namespace cypherdj::stellwerk {
+
+// Ties of the table constants of controls.h to pult.json. The rows keep their index (the state file stores regler values by row), so the
+// constants that size a family of rows stay tied: a changed count fails here first. The machine places (controls.h MASCHINE_PLAETZE) and the tool
+// channels (tool_controls.h WERKZEUG_QUELLEN) are derived from the generated table; what is left to tie is that the machine places are the numbers
+// 1 to MASCHINE_PLAETZE, so no fixed place (kind loops, D12) may sit among them.
+namespace {
+constexpr bool machine_places_are_a_prefix() noexcept {
+  for (int i = 0; i < cdj::PULT_FIXED_PLACES_N; ++i)
+    if (cdj::PULT_FIXED_PLACES[i] <= MASCHINE_PLAETZE) return false;
+  return true;
+}
+}  // namespace
+static_assert(machine_places_are_a_prefix(), "tripwire regler-table-machines: the rows maschine/<platz>/fill exist for the places 1 to MASCHINE_PLAETZE (pult.json machines.places); a fixed place (kind loops) must come after them");
+static_assert(STROM_BK_STROEME == cdj::PULT_STREAMS, "tripwire regler-table-streams: controls.h STROM_BK_STROEME sizes the rows strom/<n>/bk/<k>; the rows keep their index (state file v7 stores regler values by row), so a change of pult.json streams needs a table layout step first");
+static_assert(SPUR_REGLER_SPUREN == cdj::PULT_ARR_TRACKS, "tripwire regler-table-tracks: controls.h SPUR_REGLER_SPUREN sizes the rows spur/<n>/...; the rows keep their index (state file v7 stores regler values by row), so a change of pult.json arrangement tracks needs a table layout step first");
+static_assert(RET_REGLER_RETURNS == cdj::PULT_ARR_RETURNS, "tripwire regler-table-returns: controls.h RET_REGLER_RETURNS sizes the rows ret/<r>/...; the rows keep their index (state file v7 stores regler values by row), so a change of pult.json arrangement returns needs a table layout step first");
+namespace {
+constexpr bool same_text(const char* a, const char* b) noexcept {
+  while (*a && *a == *b) { ++a; ++b; }
+  return *a == *b;
+}
+constexpr bool same_list(const char* const* a, int na, const char* const* b, int nb) noexcept {
+  if (na != nb) return false;
+  for (int i = 0; i < na; ++i)
+    if (!same_text(a[i], b[i])) return false;
+  return true;
+}
+}  // namespace
+
+static_assert(same_list(WERKZEUG_BUSSE, WERKZEUG_N_BUSSE, cdj::PULT_BUS_PFAD, cdj::PULT_BUSSE), "tripwire werkzeug-busses: tool_controls.h WERKZEUG_BUSSE lists the bus strips of pult.json in order; the tool rows keep their index, a change needs a table layout step first");
 
 namespace {
 int nr_hinter(const char* pfad, const char* praefix) {
@@ -74,7 +105,14 @@ Kurve stufen(float a, float b) { return Kurve{KurvenTyp::stufen, a, b, false}; }
 }  // namespace
 
 ReglerTabelle::ReglerTabelle() {
-  auto kanal = [&](const char* n) { std::snprintf(kanal_[n_kanal_], sizeof kanal_[0], "%.11s", n); return n_kanal_++; };
+  auto kanal = [&](const char* n) {
+    if (n_kanal_ >= MAX_KANAELE) {   // one source: more table channels than kanal_ holds (more places or busses in pult.json) die loudly at start
+      std::fprintf(stderr, "ReglerTabelle: more than %d channels, %s dropped\n", MAX_KANAELE, n);
+      std::abort();
+    }
+    std::snprintf(kanal_[n_kanal_], sizeof kanal_[0], "%.11s", n);
+    return n_kanal_++;
+  };
   auto neu = [&](const char* pfad, int k, Rolle rolle, float mn, float mx, float vorgabe, int schalt, bool nur_hand,
                  bool db, bool keine_rampe, bool ganz, Kurve kurve, int deck = 0) {
     if (n_ >= MAX_REGLER) {   // K2 Task 0.2: vorher schrieb neu() ohne Prüfung über def_ hinaus
@@ -97,23 +135,32 @@ ReglerTabelle::ReglerTabelle() {
     d.transport = rolle == Rolle::transport;
     d.kurve = kurve;
   };
-  // Container core K9: the channels with a strip are the four containers A..D and the four buses (contract/pult.json; test_regler_gegen_pult compares the rows with the generated list).
-  // The channel order is the mixer order: containers 0..3, buses 4..7. The players (deck/1..4/stem/*, deck/<n>/transport) are rows of their own, below.
-  const char* const kanaele[] = {"deck/1", "deck/2", "pad/1", "pad/2", "bus/1", "bus/2", "bus/3", "bus/4"};
+  // Container core K9 / one source: the channels with a strip are the places and the busses of djk/contract/pult.json in mixer order (places,
+  // then busses; pult_table.h). The players (deck/<n>/stem/*, deck/<n>/transport) are rows of their own, below.
+  constexpr int kStrips = cdj::PULT_PLACES + cdj::PULT_BUSSE;
+  // The table channels are the strips plus master and cue; kanal() dies at start when kanal_ is too small, this fails the build first.
+  static_assert(kStrips + 2 <= MAX_KANAELE, "tripwire regler-table-channels: the regler table needs one channel per place strip and bus strip of pult.json, plus master and cue; MAX_KANAELE (controls.h) is smaller, raise it together with the state file step");
+  static_assert(cdj::PULT_MIX_PLACE_FIRST == 0 && cdj::PULT_MIX_BUS_FIRST == cdj::PULT_PLACES, "pult.json mix_index: the strips are the places, then the busses");
+  const char* kanaele[kStrips] = {};
+  for (int c = 0; c < cdj::PULT_PLACES; ++c) kanaele[c] = cdj::PULT_CONTAINER_PFAD[c];
+  for (int b = 0; b < cdj::PULT_BUSSE; ++b) kanaele[cdj::PULT_PLACES + b] = cdj::PULT_BUS_PFAD[b];
   char p[32];
   char kn[16];
-  int strip_kanal[8] = {};   // table channel index of each strip in the order of kanaele[] (the colour type rows at the end of the table need them)
+  int strip_kanal[kStrips] = {};   // table channel index of each strip in the order of kanaele[] (the colour type rows at the end of the table need them)
   int strip_n = 0;
-  const char* kanaele_pfad[8] = {};
+  const char* kanaele_pfad[kStrips] = {};
   {
-    for (const char* kanal_pfad : kanaele) {
+    for (int i = 0; i < kStrips; ++i) {   // the strip arrays are sized by the loop bound, so strip_n cannot pass them
+      const char* kanal_pfad = kanaele[i];
       kanaele_pfad[strip_n] = kanal_pfad;
       std::snprintf(kn, sizeof kn, "%s", kanal_pfad);
       const int k = kanal(kn);
       strip_kanal[strip_n++] = k;
-      const bool bus = std::strncmp(kn, "bus/", 4) == 0;
+      const bool bus = i >= cdj::PULT_PLACES;
       auto pf = [&](const char* rest) { std::snprintf(p, sizeof p, "%s/%s", kn, rest); return p; };
-      neu(pf("fader"), k, Rolle::fader, -200, 0, -200, MS(10), false, true, false, false, K_FADER);
+      // The fader default follows the place kind (pult.json strip_fader_default_db, the loop player's strip starts open); busses start closed.
+      const float fader_default = bus ? cdj::PULT_FADER_CLOSED_DB : cdj::PULT_KIND_FADER_DEFAULT_DB[static_cast<int>(cdj::PULT_PLACE_KIND[i])];
+      neu(pf("fader"), k, Rolle::fader, -200, 0, fader_default, MS(10), false, true, false, false, K_FADER);
       neu(pf("trim"), k, Rolle::trim, -24, 24, 0, MS(10), false, false, false, false, linear(-24, 24));
       neu(pf("eq/tief"), k, Rolle::eq_tief, -200, 6, 0, MS(10), false, true, false, false, K_EQ);
       neu(pf("eq/mitte"), k, Rolle::eq_mitte, -200, 6, 0, MS(10), false, true, false, false, K_EQ);
@@ -122,12 +169,12 @@ ReglerTabelle::ReglerTabelle() {
       neu(pf("kill/mitte"), k, Rolle::kill_mitte, 0, 1, 0, MS(5), false, false, true, true, K_SCHALTER);
       neu(pf("kill/hoch"), k, Rolle::kill_hoch, 0, 1, 0, MS(5), false, false, true, true, K_SCHALTER);
       neu(pf("filter"), k, Rolle::filter, -1, 1, 0, MS(20), false, false, false, false, linear(-1, 1));
-      for (int s = 1; s <= 4; s++) {
+      for (int s = 1; s <= cdj::PULT_SENDS; s++) {
         char rest[16];
         std::snprintf(rest, sizeof rest, "send/%d", s);
         neu(pf(rest), k, Rolle::send, -200, 0, -200, MS(10), false, true, false, false, K_FADER);
       }
-      if (!bus) neu(pf("ziel"), k, Rolle::ziel, 0, 4, 0, 0, false, false, true, true, stufen(0, 4));
+      if (!bus) neu(pf("ziel"), k, Rolle::ziel, 0, cdj::PULT_BUSSE, 0, 0, false, false, true, true, stufen(0, cdj::PULT_BUSSE));
       neu(pf("xseite"), k, Rolle::xseite, 0, 2, 1, 0, false, false, true, true, stufen(0, 2));
       neu(pf("pfl"), k, Rolle::pfl, 0, 1, 0, 0, false, false, true, true, K_SCHALTER);
       if (!bus) {   // Kompressor je Quellkanal (Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-11-effekt-sektion.md): nach EQ/Filter, vor dem Fader; alle dürfen
@@ -138,14 +185,14 @@ ReglerTabelle::ReglerTabelle() {
         neu(pf("komp/release"), k, Rolle::komp_release, 10, 1000, 120, MS(10), false, false, false, false, linear(10, 1000));
         neu(pf("komp/makeup"), k, Rolle::komp_makeup, 0, 24, 0, MS(10), false, false, false, false, linear(0, 24));
         neu(pf("komp/mix"), k, Rolle::komp_mix, 0, 1, 1, MS(10), false, false, false, false, linear(0, 1));
-        // Sidechain: 0 = own signal, else container + 1 (deck/1 = 1 … pad/2 = 4, F9 D-V3); the key is its input
-        neu(pf("komp/sc"), k, Rolle::komp_sc, 0, 4, 0, 0, false, false, true, true, stufen(0, 4));
+        // Sidechain: 0 = own signal, else place + 1 (the places of pult.json in order, F9 D-V3); the key is its input
+        neu(pf("komp/sc"), k, Rolle::komp_sc, 0, cdj::PULT_PLACES, 0, 0, false, false, true, true, stufen(0, cdj::PULT_PLACES));
       }
     }
   }
-  // The four players: the stem levels and the transport of deck n. No channel (-1): a player has no strip, its container has (F1). `deck` carries the player number.
-  for (int i = 1; i <= 4; i++) {
-    auto pf = [&](const char* rest) { std::snprintf(p, sizeof p, "deck/%d/%s", i, rest); return p; };
+  // The players: the stem levels and the transport of player n. No channel (-1): a player has no strip, its place has (F1). `deck` carries the player number.
+  for (int i = 1; i <= cdj::PULT_PLAYERS; i++) {
+    auto pf = [&](const char* rest) { std::snprintf(p, sizeof p, "%s/%d/%s", cdj::PULT_PLAYER_PRAEFIX, i, rest); return p; };
     neu(pf("stem/drums"), -1, Rolle::stem_drums, -200, 6, 0, MS(10), false, true, false, false, K_EQ, i);
     neu(pf("stem/bass"), -1, Rolle::stem_bass, -200, 6, 0, MS(10), false, true, false, false, K_EQ, i);
     neu(pf("stem/vocals"), -1, Rolle::stem_vocals, -200, 6, 0, MS(10), false, true, false, false, K_EQ, i);
@@ -160,16 +207,16 @@ ReglerTabelle::ReglerTabelle() {
   neu("cue/mix", cue, Rolle::cue_mix, -1, 1, -1, MS(10), false, false, false, false, linear(-1, 1));
   neu("cue/pegel", cue, Rolle::cue_pegel, -200, 0, -12, MS(10), true, true, false, false, K_FADER);
   neu("cue/split", cue, Rolle::cue_split, 0, 1, 0, 0, false, false, true, true, K_SCHALTER);
-  for (int n = 1; n <= 2; n++) {
+  for (int n = 1; n <= cdj::PULT_FENCED_BEAT_UNITS; n++) {
     std::snprintf(p, sizeof p, "fx/%d/notenwert", n);
     neu(p, -1, Rolle::fx_notenwert, 1.0f / 32, 4, 0.75f, 0, false, false, true, false, linear(1.0f / 32, 4));
   }
-  for (int n = 1; n <= 2; n++) {
+  for (int n = 1; n <= cdj::PULT_FENCED_BEAT_UNITS; n++) {
     std::snprintf(p, sizeof p, "fx/%d/rueckkopplung", n);
     neu(p, -1, Rolle::fx_rueckkopplung, 0, 0.95f, 0.5f, MS(10), false, false, false, false, linear(0, 0.95f));
   }
-  for (int n = 1; n <= 4; n++) {
-    std::snprintf(p, sizeof p, "fx/%d/rueckweg", n);
+  for (int n = 1; n <= cdj::PULT_SENDS; n++) {
+    std::snprintf(p, sizeof p, "%s/rueckweg", cdj::PULT_SEND_PFAD[n - 1]);
     neu(p, -1, Rolle::fx_rueckweg, -200, 0, 0, MS(10), false, true, false, false, K_FADER);
   }
   neu("duck/tiefe", -1, Rolle::duck_tiefe, -24, 0, 0, MS(10), false, true, false, false, linear(-24, 0));
@@ -223,7 +270,8 @@ ReglerTabelle::ReglerTabelle() {
   neu("pm/fader", -1, Rolle::pm_fader, -200, 6, 0, MS(10), false, true, false, false, K_SPUR_FADER);
   // S5r: eight graph knobs per container (K9: the channels that take an effect graph over /k/kanal/graph; the instrument graphs of the streams have their own rows strom/<n>/bk/<k>).
   // Schaltrampe 0: die FFI glättet selbst 20 ms (K15). Gegen das echte Verhalten gepinnt in test_net_erz.cpp.
-  for (const char* bk_kanal_1 : {"deck/1", "deck/2", "pad/1", "pad/2"}) {
+  for (int bk_c = 0; bk_c < cdj::PULT_PLACES; ++bk_c) {
+    const char* bk_kanal_1 = cdj::PULT_CONTAINER_PFAD[bk_c];
     const int k = kanal_suche(bk_kanal_1);
     for (int nr = 1; nr <= 8; nr++) {
       std::snprintf(p, sizeof p, "%s/bk/%d", bk_kanal_1, nr);
@@ -263,8 +311,8 @@ ReglerTabelle::ReglerTabelle() {
   // S14: eight graph knobs per send return fx/3, fx/4 (effect graph of section 4.10 on send bus 3, 4). Global (channel -1) like
   // fx/<n>/rueckweg: fx/3 is a send bus, not a mixer channel. The kern maps them to the rows MIX_BK_SEND_ZEILE + 0/1 of its
   // knob matrix (core.cpp). Appended after the ret block: no index moves (897..912). Same shape as the bk_kanal_1 loop above,
-  // so djk/contract/check_name_lists.py reads the list. Ramp 0: the FFI smooths 20 ms.
-  for (const char* bk_send_1 : {"fx/3", "fx/4"}) {
+  // so djk/contract/check_name_lists.py reads the loop and takes the targets from pult.json. Ramp 0: the FFI smooths 20 ms.
+  for (const char* bk_send_1 : cdj::PULT_STREAM_SEND_TARGET) {
     for (int nr = 1; nr <= 8; nr++) {
       std::snprintf(p, sizeof p, "%s/bk/%d", bk_send_1, nr);
       neu(p, -1, Rolle::bk_regler, 0, 1, 0.5f, 0, false, false, false, false, linear(0, 1));
@@ -307,28 +355,30 @@ ReglerTabelle::ReglerTabelle() {
   // 32-knob widening (2026-11-11): the Baukasten knobs 9..32 of the channels and send returns. Appended after the insert block so that
   // no index of the rows above moves (the rows 1..8 stay at their old index; ins/bk/<n>/k9..k32 come with the generated block above).
   // Same channel lists as the two bk loops above (pinned against net_erz.cpp in test_net_erz.cpp), same role, range, default and ramp.
-  for (const char* bk_kanal_9 : {"deck/1", "deck/2", "pad/1", "pad/2"}) {
+  for (int bk_c9 = 0; bk_c9 < cdj::PULT_PLACES; ++bk_c9) {
+    const char* bk_kanal_9 = cdj::PULT_CONTAINER_PFAD[bk_c9];
     const int k = kanal_suche(bk_kanal_9);
     for (int nr = 9; nr <= 32; nr++) {
       std::snprintf(p, sizeof p, "%s/bk/%d", bk_kanal_9, nr);
       neu(p, k, Rolle::bk_regler, 0, 1, 0.5f, 0, false, false, false, false, linear(0, 1));
     }
   }
-  for (const char* bk_send_9 : {"fx/3", "fx/4"}) {
+  for (const char* bk_send_9 : cdj::PULT_STREAM_SEND_TARGET) {
     for (int nr = 9; nr <= 32; nr++) {
       std::snprintf(p, sizeof p, "%s/bk/%d", bk_send_9, nr);
       neu(p, -1, Rolle::bk_regler, 0, 1, 0.5f, 0, false, false, false, false, linear(0, 1));
     }
   }
   // 64-knob widening (2026-11-11): the rows 33..64, appended behind the rows 9..32 (same two loops, same order), so that no index above moves.
-  for (const char* bk_kanal_33 : {"deck/1", "deck/2", "pad/1", "pad/2"}) {
+  for (int bk_c33 = 0; bk_c33 < cdj::PULT_PLACES; ++bk_c33) {
+    const char* bk_kanal_33 = cdj::PULT_CONTAINER_PFAD[bk_c33];
     const int k = kanal_suche(bk_kanal_33);
     for (int nr = 33; nr <= BK_REGLER_N; nr++) {
       std::snprintf(p, sizeof p, "%s/bk/%d", bk_kanal_33, nr);
       neu(p, k, Rolle::bk_regler, 0, 1, 0.5f, 0, false, false, false, false, linear(0, 1));
     }
   }
-  for (const char* bk_send_33 : {"fx/3", "fx/4"}) {
+  for (const char* bk_send_33 : cdj::PULT_STREAM_SEND_TARGET) {
     for (int nr = 33; nr <= BK_REGLER_N; nr++) {
       std::snprintf(p, sizeof p, "%s/bk/%d", bk_send_33, nr);
       neu(p, -1, Rolle::bk_regler, 0, 1, 0.5f, 0, false, false, false, false, linear(0, 1));

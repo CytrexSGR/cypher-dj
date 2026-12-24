@@ -19,11 +19,19 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 // 1.8 S2b (AK14): a profile measured at another cycle size than the core runs now is outdated (quantum 0 = the core has not reported one yet: unknown, not outdated)
 export const latenzVeraltet = (l, quantum = 0) => !!l && quantum > 0 && l.quantum !== quantum;
 export const latenzText = (l, quantum = 0) => (l ? `${((l.samples / l.rate) * 1000).toFixed(1)} ms ±${((l.streuung / l.rate) * 1000).toFixed(2)} (${l.art === 'kabel' ? 'cable' : 'software'} loop, quantum ${l.quantum})${latenzVeraltet(l, quantum) ? ' · outdated' : ''}` : '');
-export function zeileHtml(e, profile, erkennung = 'ok', quantum = 0) {
+// A card with more than one capture pair (quellen: the detected audio sources) offers which channels of it this input hears.
+function pairHtml(e, quellen) {
+  const pairs = e.audio ? quellen.find((q) => q.knoten === e.audio.knoten)?.pairs ?? [] : [];
+  if (pairs.length < 2) return '';
+  const options = pairs.map((p, i) => `<option value="${i + 1}"${p[0] === e.audio.ports[0] ? ' selected' : ''}>channels ${2 * i + 1}${p.length > 1 ? ` + ${2 * i + 2}` : ''}</option>`);
+  return `<select data-pair="${e.k}" aria-label="Sockets of input ${e.k}">${options.join('')}</select>`;
+}
+export function zeileHtml(e, profile, erkennung = 'ok', quantum = 0, quellen = []) {
   const opt = ['<option value="">(none)</option>', ...profile.filter((p) => p.audio).map((p) => `<option value="${esc(p.id)}"${e.profil === p.id ? ' selected' : ''}>${esc(p.name)}</option>`)].join('');
+  const profil = `<select data-profil="${e.k}" aria-label="Device profile for input ${e.k}">${opt}</select>`, pair = pairHtml(e, quellen);
   return `<div class="p-gzeile" data-k="${e.k}">
 <span class="p-gname">${esc(e.name)}</span>
-<select data-profil="${e.k}" aria-label="Device profile for input ${e.k}">${opt}</select>
+${pair ? `<span class="p-gquelle">${profil}${pair}</span>` : profil}
 <span class="p-gstatus" role="status">${statusText(e, erkennung)}</span>
 <div class="meter waagrecht" data-kanal="ein/${e.k}" aria-label="Level of input ${e.k}"><i style="width:${pegelBreite(e.pegel_db)}%"></i></div>
 <label><input type="checkbox" data-frei="${e.k}" aria-label="Let Cypher use input ${e.k}"${e.frei_fuer_cypher ? ' checked' : ''}${e.audio ? '' : ' disabled'}> Cypher may use</label>
@@ -73,7 +81,7 @@ export function midiZeileHtml(m, profile, erkennung = 'ok', quellen = []) {
 }
 
 // Steuerelemente, deren Fokus ein Neuzeichnen übersteht: Attribut je dataset-Schlüssel.
-const STEUER = { profil: 'data-profil', frei: 'data-frei', midiProfil: 'data-midi-profil', midiPort: 'data-midi-port', midiFrei: 'data-midi-frei' };
+const STEUER = { profil: 'data-profil', pair: 'data-pair', frei: 'data-frei',midiProfil: 'data-midi-profil', midiPort: 'data-midi-port', midiFrei: 'data-midi-frei' };
 const fokusSelektor = (el) => { const k = el && el.dataset ? Object.keys(STEUER).find((n) => el.dataset[n] !== undefined) : undefined; return k ? `[${STEUER[k]}="${el.dataset[k]}"]` : null; };
 
 export function bindeGeraete(ctx) {
@@ -106,7 +114,7 @@ export function bindeGeraete(ctx) {
     if (drin && !erzwinge) { ausstehend = true; auffrischen(); return; }
     const sel = drin ? fokusSelektor(aktiv) : null;
     const erk = stand.erkennung ?? 'ok';
-    liste.innerHTML = stand.eingaenge.map((e) => zeileHtml(e, stand.profile, erk, quantum)).join('') + midiZeileHtml(stand.midi, stand.profile, erk, stand.quellen?.midi ?? []);
+    liste.innerHTML = stand.eingaenge.map((e) => zeileHtml(e, stand.profile, erk, quantum, stand.quellen?.audio ?? [])).join('') +midiZeileHtml(stand.midi, stand.profile, erk, stand.quellen?.midi ?? []);
     ausstehend = false;
     if (sel) { const n = liste.querySelector(sel); if (n) n.focus(); }
   };
@@ -121,7 +129,9 @@ export function bindeGeraete(ctx) {
   liste.addEventListener('change', async (ev) => {
     const t = ev.target;
     const midi = t.dataset.midiProfil !== undefined || t.dataset.midiPort !== undefined || t.dataset.midiFrei !== undefined;
-    const body = t.dataset.profil ? { k: Number(t.dataset.profil), profil: t.value || null } : t.dataset.frei ? { k: Number(t.dataset.frei), frei_fuer_cypher: t.checked }
+    const zeile = t.dataset.pair ? stand.eingaenge.find((e) => e.k === Number(t.dataset.pair)) : null;
+    const body = zeile ? { k: zeile.k, profil: zeile.profil, knoten: zeile.audio.knoten, pair: Number(t.value) }
+      : t.dataset.profil ? { k: Number(t.dataset.profil), profil: t.value || null } : t.dataset.frei ? { k: Number(t.dataset.frei), frei_fuer_cypher: t.checked }
       : t.dataset.midiProfil !== undefined ? { profil: t.value || null } : t.dataset.midiPort !== undefined ? { profil: stand.midi.profil, port: t.value } : t.dataset.midiFrei !== undefined ? { frei_fuer_cypher: t.checked } : null;
     if (!body) return;
     const r = await ctx.holeJson(midi ? '/geraete/midi' : '/geraete/eingang', body);

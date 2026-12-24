@@ -7,7 +7,7 @@ import path from 'node:path';
 import { schneideStempel, kartenStempel, stempelGleich, kartenStempelFehler } from '../project/karten_stempel.ts';
 import { beatsAusSek, clipSek, clipBeatBeiSek, fristMsKarte, dauerMs } from '../project/tempo_rechnung.ts';
 import { stempelSek, stempelBeat } from '../public/production/tempo_map.js';
-import { neuesProjekt, pruefeProjekt, pruefeFehler, kanonisch, FORMAT_ALT } from '../project/model.ts';
+import { neuesProjekt, pruefeProjekt, pruefeFehler, kanonisch } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { uebersetze, schreibeWiedergabe } from '../project/playback.ts';
 import { tmpOrdner, kopie, zufall, SHA_A } from './support/project.mjs';
@@ -133,7 +133,7 @@ const mitStempel = () => {
 };
 const optW = { nr: 1, audioOrdner: '/arbeit/arr/audio', frames: (sha) => (sha === SHA_A ? 24000 : null) };
 
-test('a /3 project with a stamped clip round-trips byte-identical', () => {
+test('a project with a stamped clip round-trips byte-identical', () => {
   const q = mitStempel();
   assert.equal(pruefeFehler(JSON.parse(kanonisch(q))), null);
   const text = kanonisch(q);
@@ -141,11 +141,8 @@ test('a /3 project with a stamped clip round-trips byte-identical', () => {
   assert.equal(kanonisch(pruefeProjekt(JSON.parse(text)).projekt), text);
 });
 
-test('a /1 file with the field is refused as an unknown field; a /3 file with a bad stamp is refused with its text', () => {
+test('a file with a bad stamp is refused with its text', () => {
   const q = JSON.parse(kanonisch(mitStempel()));
-  const alt = kopie(q);
-  alt.format = FORMAT_ALT; delete alt.gruppen; delete alt.master; delete alt.returns; delete alt.tempo_karte;
-  assert.match(pruefeFehler(alt) ?? '', /karten_stempel.*unbekanntes Feld/);
   const schlecht = kopie(q);
   schlecht.spuren[0].clips[0].karten_stempel.punkte[0].beat = 76;
   assert.match(pruefeFehler(schlecht) ?? '', /clips\[0\]\.karten_stempel.*beat/);

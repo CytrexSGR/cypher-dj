@@ -321,7 +321,7 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
         if (!s.contains("id")) ung("a machine track needs its project track id");
         if (++n_maschinen > ARR_MLAUNCH_SPUREN) ung("more than " + std::to_string(ARR_MLAUNCH_SPUREN) + " machine tracks");
         const json& mj = s.at("maschine");
-        if (!mj.is_number_integer() || mj.get<int64_t>() < 1 || mj.get<int64_t>() > 4) ung("maschine outside 1 to 4");
+        if (!mj.is_number_integer() || mj.get<int64_t>() < 1 || mj.get<int64_t>() > PULT_MACHINE_PLACES) ung("maschine outside 1 to " + std::to_string(PULT_MACHINE_PLACES));
         sp.maschine = static_cast<int8_t>(mj.get<int64_t>());
         const json& mz = s.at("mzellen");
         if (!mz.is_array() || mz.empty()) ung("mzellen must be a list of 1 to " + std::to_string(ARR_MZELLEN) + " entries");

@@ -2,7 +2,9 @@
 // `einpassen` (replace a pad, match its level, tune it to the key). A stub page plays the rack and its measurement route; it records every request.
 import { werkzeugVoll } from './support/proj_change_full.mjs';
 import { WERKZEUGE_IM_CODE } from './support/werkzeugzahl.mjs';
+import { pultContainerPfad } from '../../contract/pult.ts';
 import '../hand_rack.ts';
+import { langTextVon } from '../commands_help.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -70,6 +72,7 @@ function rack(o = {}) {
       if (rest.halbton !== undefined) pads[note].params.halbton = rest.halbton;
       return [200, { ok: true, note, params: { ...rest }, schema: 3, fassung: null }];
     }
+    if (methode === 'POST' && u.pathname === '/rack/resample') return [200, { ok: true, note: koerper.note, name: 'rec:0', fassung: null, frames: 90000, takte: 1, quelle: 'master', bpm: 128, abgeschnitten_frames: 0 }];
     if (methode === 'POST' && ['/rack/kit_waehlen', '/rack/rueckgaengig'].includes(u.pathname)) return [200, { ok: true, verbleibend: 0, kit: koerper.kit }];
     return [404, { ok: false, grund: 'keine_route', text: u.pathname, fehler: 'keine_route' }];
   };
@@ -100,7 +103,7 @@ test('registration: the tool exists, its schema is closed, the long text sits be
   const x = tools.find((y) => y.name === 'rack');
   assert.ok(x, 'tool rack');
   assert.equal(tools.length, WERKZEUGE_IM_CODE);
-  assert.deepEqual(x.inputSchema.properties.aktion.enum, ['zeige', 'kit_waehlen', 'pad_setzen', 'pad_einstellen', 'rueckgaengig', 'aehnlich', 'einpassen']);
+  assert.deepEqual(x.inputSchema.properties.aktion.enum, ['zeige', 'kit_waehlen', 'pad_setzen', 'pad_einstellen', 'rueckgaengig', 'aehnlich', 'einpassen', 'resample']);
   assert.equal(x.inputSchema.additionalProperties, false);
   assert.deepEqual(x.inputSchema.required, ['aktion']);
   assert.deepEqual(x.inputSchema.properties.richtung.enum, ['dunkler', 'heller', 'punchiger', 'weicher', 'kuerzer', 'laenger']);
@@ -147,6 +150,29 @@ test('kit_waehlen, pad_setzen, pad_einstellen, rueckgaengig send the rack routes
     ['POST', '/rack/pad_einstellen', { note: 42, cutoff: 6000, halbton: null }],
     ['POST', '/rack/rueckgaengig', {}], ['POST', '/rack/rueckgaengig', {}], ['POST', '/rack/rueckgaengig', {}],
   ]);
+});
+
+test('resample: the text says when the take starts, that the silence stays and that the pad is neutral', () => {
+  const text = langTextVon('rack');
+  assert.match(text, /2 or 4 bars: from the start of the next 2- or 4-bar block/);
+  assert.match(text, /trim true cuts the silence before the first onset/);
+  assert.match(text, /neutral pad settings/);
+  assert.match(text, /aufnahme_abgebrochen/);
+});
+
+test('resample: the request of POST /rack/resample with the pad as note; the sources are the master and the places of the contract', async (t) => {
+  const { c, rufe, r } = await verbinde(t);
+  const tools = (await c.listTools()).tools;
+  assert.deepEqual(tools.find((y) => y.name === 'rack').inputSchema.properties.quelle.enum, ['master', ...pultContainerPfad]);
+  await rufe({ aktion: 'resample', pad: 42 });
+  await rufe({ aktion: 'resample', pad: 43, quelle: 'loops/1', takte: 2, name: 'grab', trim: false, strom: 1 });
+  assert.deepEqual(r.gesehen.map((g) => [g.methode, g.pfad, g.koerper]), [
+    ['POST', '/rack/resample', { note: 42 }],
+    ['POST', '/rack/resample', { strom: 1, note: 43, quelle: 'loops/1', takte: 2, name: 'grab', trim: false }],
+  ]);
+  const x = await rufe({ aktion: 'resample' });
+  assert.equal(x.x.isError, true);
+  assert.equal(r.gesehen.length, 2, 'without a pad nothing is sent');
 });
 
 test('the actions refuse a missing argument before they send anything', async (t) => {

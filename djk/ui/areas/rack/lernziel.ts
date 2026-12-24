@@ -4,9 +4,10 @@
 // The core knows them as page targets of the pattern strom/<1..16>/rack/<[a-z0-9_]+> (djk/core/hand/src/mapping.cpp rack_ziel, §7.2): it runs nothing and reports the
 // CC as /e/seitenziel; areas/lernziele hands it to areas/rack/lernen.ts. Pure, no I/O.
 import { GRUPPEN, taubGrund } from '../../public/rack/rack_model.js';
+import { STUDIO_STREAMS } from '../../public/pult_derived.js';
 
 /** The streams whose rack can be learned (the streams that start with a kit). */
-export const RACK_LERN_STROEME: readonly number[] = [1, 2, 3];
+export const RACK_LERN_STROEME: readonly number[] = [...STUDIO_STREAMS];
 /** The key of the pad selection target. */
 export const RACK_PAD = 'pad';
 /** The keys of the rack knobs a CC can drive (the knobs of GRUPPEN; HOLD, CHOKE and the filter slope are chips, not knobs; a send knob is no target while it is deaf, see taubGrund). */

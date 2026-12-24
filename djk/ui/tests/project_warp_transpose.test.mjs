@@ -55,7 +55,7 @@ test('pitchFaktor: feste Werte, 2^(st/12 + ct/1200)', () => {
 });
 test('Übersetzer: pitch nur bei ungleich 1 in warp (Datei ohne Transpose bleibt Zeichen für Zeichen), Wert aus Transpose und Detune', () => {
   const opt = { nr: 1, audioOrdner: '/arbeit/arr/audio', frames: (sha) => (sha === SHA_A ? 2_000_000 : null) };
-  const projekt = (w) => { const p = kopie(specProjekt()); p.format = 'cypherdj-projekt/2'; Object.assign(p.spuren[0].clips[0], { laenge_beats: 8, warp: w }); return p; };
+  const projekt = (w) => { const p = kopie(specProjekt()); Object.assign(p.spuren[0].clips[0], { laenge_beats: 8, warp: w }); return p; };
   const ohne = uebersetze(projekt(warp()), opt);
   assert.equal('pitch' in ohne.spuren[0].clips[0].warp, false);
   assert.deepEqual(Object.keys(ohne.spuren[0].clips[0].warp), ['modus', 'w']);

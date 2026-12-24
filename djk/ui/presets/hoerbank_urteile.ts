@@ -11,7 +11,7 @@ import { schreibeAtomar } from '../atomar.ts';
 import { nimmSperre, SperreBelegt } from '../lock.ts';
 import { PresetFehler, type Preset } from './model.ts';
 import { BANK_ID } from './preset_id.ts';
-import { kanonisch, sha256 } from './vocabulary.ts';
+import { klangVon } from './vocabulary.ts';
 
 export const URTEILE = ['behalten', 'ueberarbeiten', 'verwerfen'] as const;
 export type Urteil = typeof URTEILE[number];
@@ -24,9 +24,7 @@ export interface UrteilFilter { seit?: string; urteil?: Urteil; mit_notiz?: bool
 export interface UrteilZeile extends UrteilEintrag { id: string; aktuell: boolean }
 
 /** The sound hash a rating is tied to: the register's `klang` recipe (register.ts), so it also follows the modulation. */
-export function klangHash(p: Pick<Preset, 'geraet' | 'werte' | 'graph' | 'stifte' | 'modulation'>): string {
-  return sha256(kanonisch({ geraet: p.geraet, werte: p.werte, ...(p.graph ? { graph: p.graph } : {}), ...(p.stifte ? { stifte: p.stifte } : {}), ...(p.modulation ? { modulation: p.modulation } : {}) }));
-}
+export const klangHash = (p: Pick<Preset, 'geraet' | 'werte' | 'graph' | 'stifte' | 'modulation' | 'zustand'>): string => klangVon(p);
 
 export class HoerbankUrteile {
   readonly pfad: string;
@@ -92,6 +90,12 @@ export class HoerbankUrteile {
   loesche(id: string): boolean {
     if (!(id in this.lade())) return false;
     return this.aendere((d) => delete d[id]);
+  }
+
+  /** A renamed preset keeps its rating: the entry moves to the new id. */
+  benenne(alt: string, neu: string): void {
+    if (alt === neu || !(alt in this.lade()) || !BANK_ID.test(neu)) return;
+    this.aendere((d) => { d[neu] = d[alt]; delete d[alt]; });
   }
 
   /** A discarded preset with an up to date rating is hidden from the normal lists. Never throws: a damaged ratings file hides nothing

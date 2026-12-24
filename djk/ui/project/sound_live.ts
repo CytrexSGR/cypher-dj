@@ -8,7 +8,9 @@ const KOPF = 64, KANAELE = 4, CAP = 65536, RATE = 48000, FRAME_BYTES = KANAELE *
 
 // Shared ring read. `plan(w)` decides from the write counter how many of the newest frames to read (and the gap to report);
 // null from `plan` means "no result". Header checks and the two-attempt overwrite check are the same for every reader.
-function liesBus(pfad: string, plan: (w: number) => { n: number; luecke: number } | null): { w: number; daten: Float32Array; luecke: number } | null {
+// `first` is the left channel of the pair to read (0 master, 2 cue).
+type BusStueck = { w: number; daten: Float32Array; luecke: number } | null;
+function liesBus(pfad: string, plan: (w: number) => { n: number; luecke: number } | null, first = 0): BusStueck {
   let fd = -1;
   try {
     fd = fs.openSync(pfad, 'r');
@@ -31,18 +33,21 @@ function liesBus(pfad: string, plan: (w: number) => { n: number; luecke: number 
       if (ersteFrames < frames) fs.readSync(fd, roh, ersteFrames * FRAME_BYTES, (frames - ersteFrames) * FRAME_BYTES, KOPF);
       if (liesW() - w > CAP - frames) continue;   // the writer may have overwritten the oldest frames while reading
       const daten = new Float32Array(frames * 2);
-      for (let i = 0; i < frames; i++) { daten[2 * i] = roh.readFloatLE(i * FRAME_BYTES); daten[2 * i + 1] = roh.readFloatLE(i * FRAME_BYTES + 4); }
+      for (let i = 0; i < frames; i++) {
+        const at = i * FRAME_BYTES + 4 * first;   // channel pair from `first` (0 master, 2 cue)
+        daten[2 * i] = roh.readFloatLE(at); daten[2 * i + 1] = roh.readFloatLE(at + 4);
+      }
       return { w, daten, luecke: p.luecke };
     }
     return null;
   } catch { return null; } finally { if (fd >= 0) try { fs.closeSync(fd); } catch { /* ignore */ } }
 }
 
-// Returns the last `frames` frames of master L and R as interleaved stereo, oldest first, and the write counter w they end at.
+// Returns the last `frames` frames of master L and R (first = 2: cue) as interleaved stereo, oldest first, and the write counter w they end at.
 // null: no file, wrong size or header, fewer than `frames` frames written, or the writer lapped the read twice.
-export function leseBusRing(pfad: string, frames: number): { w: number; daten: Float32Array } | null {
+export function leseBusRing(pfad: string, frames: number, first: 0 | 2 = 0): { w: number; daten: Float32Array } | null {
   if (frames < 1 || frames > CAP) return null;
-  const x = liesBus(pfad, (w) => (w < frames ? null : { n: frames, luecke: 0 }));
+  const x = liesBus(pfad, (w) => (w < frames ? null : { n: frames, luecke: 0 }), first);
   return x === null ? null : { w: x.w, daten: x.daten };
 }
 

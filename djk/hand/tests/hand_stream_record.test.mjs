@@ -29,7 +29,7 @@ async function aufbau(t, opt = {}) {
       if (st.lageFehlerNachStart && st.gestartet) return [500, { fehler: 'kaputt', text: 'lage failed' }];
       if (st.lageFehlerNachArm && st.projekt.spuren.some((x) => x.aufnahme?.scharf) && st.lageNachArm++ >= 1) return [500, { fehler: 'kaputt', text: 'lage failed' }];
       st.beat += st.schritt ?? 1;
-      return [200, { uhr: { beat: st.beat, takt: 1, schlag: 1, bpm: 128 }, ki: { gestoppt: st.gestoppt }, studio: { stroeme: st.stroeme }, regler: st.regler }];
+      return [200, { uhr: { beat: st.beat, takt: 1, schlag: 1, bpm: 128 }, ...(st.taktart ? { taktart: st.taktart } : {}), ki: { gestoppt: st.gestoppt }, studio: { stroeme: st.stroeme }, regler: st.regler }];
     }
     if (m === 'GET' && u === '/proj/aktuell?nur=rev') return [200, st.kein_projekt ? { slug: null, rev: null } : { slug: 'p', rev: st.rev }];
     if (m === 'GET' && u === '/proj/aktuell?noten=zahl') return [200, st.kein_projekt ? { slug: null, projekt: null, kern: null } : { slug: 'p', projekt: st.projekt, kern: {} }];
@@ -102,6 +102,18 @@ test('happy path on an existing unarmed audio track: the POSTs arrive in the saf
   assert.equal(r.j.take.datei, DATEI);
   assert.equal(r.j.graph_quittung.status, 3);
   assert.ok(gesehen.every((x) => x.quelle === 'cypher'), 'every call with x-djk-quelle cypher');
+});
+
+test('a project in 7/4: takte counts bars of seven beats, the recording starts after a 7-beat bar line and the occupied range is as long', async (t) => {
+  const { st, ruf } = await aufbau(t, { taktart: [7, 4] });
+  const r = await ruf(E({ takte: 2 }));
+  assert.equal(r.fehler, false, JSON.stringify(r.j));
+  assert.ok(st.beatBeiStopp >= st.beatBeiStart + 14, `waited ${st.beatBeiStopp - st.beatBeiStart} beats for 2 bars of 7`);
+  assert.ok(st.beatBeiStart > 7 + 0.5, `the recording started at beat ${st.beatBeiStart}, before the pattern's bar at beat 7`);
+  // a clip behind 4 x takte but inside n x takte would be overwritten by the take
+  st.projekt.spuren[0].clips = [{ id: 'c1', art: 'audio', name: 'x', start_beat: 12, laenge_beats: 2, quelle: {} }];
+  const belegt = await ruf(E({ takte: 2 }));
+  assert.equal(belegt.j.fehler, 'spur_belegt', JSON.stringify(belegt.j));
 });
 
 test('von_beat is passed to the recording; an already armed track on the same input is not armed again', async (t) => {

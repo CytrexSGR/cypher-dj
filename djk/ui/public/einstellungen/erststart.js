@@ -1,7 +1,7 @@
 // Guide of the first start, DOM part (settings plan task 12, spec section 7): three steps, then the closing run with progress. The state machine
 // and the write plan are in erststart_model.js; the page (einstellungen.js) opens this when called with ?erststart=1.
-import { fehlerText, fortschritt, neu, schreibPlan, setzeHeim, setzeMusik, setzeSenke, weiter, willkommen, zurueck } from './erststart_model.js';
-import { antwortText } from './model.js';
+import { fehlerText, fortschritt, neu, schreibPlan, setzeHeadphones, setzeHeim, setzeMusik, setzeSenke, weiter, willkommen, zurueck } from './erststart_model.js';
+import { antwortText, headphoneChoices } from './model.js';
 
 const TITEL = { musik: 'Your music', ausgabe: 'Where it plays', heim: 'Your home folder' };
 const NUMMER = { musik: 1, ausgabe: 2, heim: 3 };
@@ -24,6 +24,7 @@ export function baueFuehrung({ doc, wurzel, api, waehle, fertig, aktualisiere = 
   const h = el(doc);
   let s = neu();
   let senken = [];
+  let headphones = [];
   let meldung = '';
   let lauf = null;   // the closing run: { stand }
   const getan = new Set();   // writes already made (a retry does not repeat them)
@@ -36,6 +37,7 @@ export function baueFuehrung({ doc, wurzel, api, waehle, fertig, aktualisiere = 
     s = neu({ testinstanz: test, heim });
     const rs = await api.get('/einstellungen/senken');
     senken = ok(rs) ? (rs.j?.senken ?? []) : [];
+    headphones = ok(rs) ? (rs.j?.headphones ?? []) : [];
     // a test instance never plays on the owner's speakers by default; the main one offers the system default first
     const stumm = senken.find((k) => k.name === 'cypher_stumm');
     const vorgabe = test ? stumm : (senken.find((k) => k.standard) ?? stumm);
@@ -50,6 +52,11 @@ export function baueFuehrung({ doc, wurzel, api, waehle, fertig, aktualisiere = 
     fertig();
   };
 
+  const headphoneRadios = () => [{ name: '', titel: 'Automatic' }, { name: 'off', titel: 'No headphones' }, ...headphoneChoices(headphones, senken, s.senke)]
+    .map((k) => h('label', { klasse: 'option' },
+      h('input', { eig: { type: 'radio', name: 'headphones', checked: s.headphones === k.name, value: k.name, disabled: Boolean(k.disabled) }, auf: { change: () => { s = setzeHeadphones(s, k.name); } } }),
+      h('span', { text: k.titel })));
+
   function schrittInhalt() {
     if (s.schritt === 'musik') {
       return [
@@ -60,11 +67,16 @@ export function baueFuehrung({ doc, wurzel, api, waehle, fertig, aktualisiere = 
       ];
     }
     if (s.schritt === 'ausgabe') {
+      const phones = h('div', { klasse: 'optionen', attr: { role: 'radiogroup', 'aria-label': 'Headphones' } }, ...headphoneRadios());
       return [
         h('p', { klasse: 'hilfe', text: 'Choose the output the studio plays on. "Silent" keeps it off your speakers until you decide.' }),
         h('div', { klasse: 'optionen', attr: { role: 'radiogroup', 'aria-label': 'Audio output' } }, ...senken.map((k) => h('label', { klasse: 'option' },
-          h('input', { eig: { type: 'radio', name: 'senke', checked: s.senke === k.name, value: k.name }, auf: { change: () => { s = setzeSenke(s, k.name); } } }),
+          // only the headphone list is built again, so the focus stays on the output radios
+          h('input', { eig: { type: 'radio', name: 'senke', checked: s.senke === k.name, value: k.name }, auf: { change: () => { s = setzeSenke(s, k.name); phones.replaceChildren(...headphoneRadios()); } } }),
           h('span', { text: k.standard ? `${k.titel} (system default)` : k.titel })))),
+        h('h3', { klasse: 'schrittname', text: 'Headphones' }),
+        h('p', { klasse: 'hilfe', text: 'Where you pre-listen a track before the room hears it. Automatic uses outputs 3 and 4 of the audio output when it has them (a sound card set to a four channel profile such as Surround 4.0).' }),
+        phones,
       ];
     }
     if (s.schritt === 'heim') {

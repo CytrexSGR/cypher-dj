@@ -8,7 +8,7 @@
 # Return 0 = OK. KERN=<program> swaps the kern for this run.
 set -uo pipefail
 DJK=$(cd "$(dirname "$0")/../.." && pwd)
-PY=$DJK/werkstatt/.venv/bin/python
+. "$DJK/start/orte.sh"; PY=$(orte_python)
 I=i; SFX=-i
 O=${AUSGABE:-$(mktemp -d "${TMPDIR:-/tmp}/durchstich-begin-XXXX")}
 mkdir -p "$O"

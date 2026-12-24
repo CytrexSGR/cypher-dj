@@ -4,6 +4,8 @@
 // Plain functions bound to the Oberflaeche with `this`.
 import type { Oberflaeche } from '../../server.ts';
 import type { Fahrt } from '../../track.ts';
+import { pultArrTracks, numberPattern, entityAlternation } from '../../../contract/pult.ts';
+import { uncaptured } from '../../public/pult_derived.js';
 
 const MAX_HINWEISE = 3;
 
@@ -16,7 +18,7 @@ export function gleichPfad(o: Oberflaeche, a: string, b: string): boolean {
 }
 
 const FARB_NAMEN = ['FILTER', 'SPACE', 'DUB ECHO', 'SWEEP', 'NOISE', 'CRUSH'];
-const FARB_KNOPF = /^((?:deck\/[12]|pad\/[12]|bus\/[1-4])|spur\/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))\/filter$/;
+export const FARB_KNOPF = new RegExp(String.raw`^((?:${entityAlternation('place')}|${entityAlternation('bus')})|spur\/${uncaptured(numberPattern(1, pultArrTracks))})\/filter$`);
 /** The global colour type (color/art) is about to change: name the channels whose COLOR knob is off the centre and that have no own type (<channel>/color/art is -1 or unknown),
  *  because the change turns every one of them into the new type. Never a refusal. `regler` is the page's view of the core rows. Empty when fewer than two channels are hit. */
 export function farbeGlobalHinweis(regler: Record<string, number>, nach: number): string[] {

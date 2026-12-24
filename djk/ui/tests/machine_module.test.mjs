@@ -2,12 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { neuesProjekt, pruefeProjekt, MAX_BK_SPUREN } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { maschineInsLive, maschineAlsModul } from '../project/machine_module.ts';
+import { pultPlaces } from '../../contract/pult.ts';
 
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-const live = () => { const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'leer' }, { typ: 'track' }];
-  return p; };
+const live = () => livePlayer([{ typ: 'track' }, { typ: 'track' }, { typ: 'leer' }, { typ: 'track' }], 'live');
 const modul = () => { const p = neuesProjekt('mod'); p.werkbank = { schema: 1 }; return p; };
 const valide = (p) => { const u = pruefeProjekt(JSON.parse(JSON.stringify(p))); assert.ok('projekt' in u, JSON.stringify(u)); };
 const grund = (f) => { try { f(); } catch (e) { assert.ok(e instanceof BefehlFehler, String(e)); return e.grund; } return assert.fail('no refusal'); };
@@ -36,7 +37,7 @@ test('TO DECK: machine, group fields, devices and cells copied; ids renumbered; 
   assert.equal(projekt.plaetze[2].typ, 'maschine');
   assert.equal(bericht.zellen, 3);
   assert.equal(bericht.gruppe_id, gruppe(projekt).id);
-  assert.deepEqual(spuren(projekt).map((s) => s.name), Array.from({ length: 16 }, (_, i) => `M3.${i + 1}`));
+  assert.deepEqual(spuren(projekt).map((s) => s.name), Array.from({ length: 16 }, (_, i) => `C.${i + 1}`));
   const g = gruppe(projekt).maschine;
   assert.equal(g.swing, 60); assert.equal(g.laenge_steps, 32);
   const a = spuren(m), b = spuren(projekt);
@@ -53,8 +54,8 @@ test('TO DECK: rb338 machine; other workbench tracks stay in the module and are 
   const { projekt, bericht } = maschineInsLive(live(), m, 1);
   valide(projekt);
   assert.equal(bericht.uebrige_spuren, 1);
-  assert.equal(projekt.spuren.length, 2, 'both units come along');
-  assert.deepEqual(spuren(projekt).map((x) => x.name), ['M1.1', 'M1.2']);
+  assert.equal(projekt.spuren.filter((s) => s.ausgang?.id !== projekt.loopplayer).length, 2, 'both units come along');
+  assert.deepEqual(spuren(projekt).map((x) => x.name), ['A.1', 'A.2']);
 });
 
 test('TO DECK refusals: no machine, occupied place, too many bk tracks, bad place; the live project is untouched', () => {
@@ -67,8 +68,8 @@ test('TO DECK refusals: no machine, occupied place, too many bk tracks, bad plac
   let voll = l;
   for (let i = 0; i < MAX_BK_SPUREN - 15; i++) voll = lauf(voll, { befehl: 'spur_neu', art: 'instrument', geraet: { art: 'intern', name: 'bk', graph: 'x' } });
   assert.equal(grund(() => maschineInsLive(voll, m, 4)), 'zu_viele_bk');
-  assert.equal(grund(() => maschineInsLive(l, m, 5)), 'argument_ungueltig');
-  assert.equal(l.gruppen?.length ?? 0, 0);
+  assert.equal(grund(() => maschineInsLive(l, m, pultPlaces + 1)), 'argument_ungueltig');
+  assert.equal(l.gruppen.filter((g) => g.id !== l.loopplayer).length, 0);
 });
 
 test('TO STUDIO: new module with live tempo, loop over the master length in whole bars, machine at place 1; live unchanged', () => {
@@ -82,7 +83,7 @@ test('TO STUDIO: new module with live tempo, loop over the master length in whol
   assert.equal(m.tempo_bpm, 133);
   assert.deepEqual(m.loop, { an: true, von_beat: 0, bis_beat: 8 });   // laenge_steps 32 = 8 beats
   assert.equal(m.plaetze, undefined);
-  assert.deepEqual(spuren(m).map((s) => s.name).slice(0, 2), ['M1.1', 'M1.2']);
+  assert.deepEqual(spuren(m).map((s) => s.name).slice(0, 2), ['A.1', 'A.2']);
   assert.equal(spuren(m)[0].geraet.parameter.k3, 0.7);
 });
 

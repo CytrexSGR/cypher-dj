@@ -1,0 +1,10 @@
+# count probe expectation, entity places, stage cheap; recorded 2026-12-22 on a066f91d0; one name per line
+pytest:test_name_list_universes.py::test_bk_other_refused
+pytest:test_name_list_universes.py::test_bk_strip_counts
+pytest:test_name_list_universes.py::test_hoer_kanal_refused
+pytest:test_name_list_universes.py::test_kanal_refused
+pytest:test_name_list_universes.py::test_sc_ranges
+pytest:test_name_list_universes.py::test_tool_channels
+pytest:test_controls_lines_rows.py::test_row_digests_unchanged[attrappe]
+pytest:test_controls_lines_rows.py::test_row_digests_unchanged[info]
+pytest:test_schema_ties.py::test_mcp_pad_is_a_pad_place_index

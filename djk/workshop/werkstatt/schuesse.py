@@ -5,6 +5,8 @@ other, float32 as the deck adds them), starting at the frame of the source beat 
 rounded half away from zero as the core does), with a 5 ms cosine fade in and out, at most 60 s, at most 16 shots per version.
 File and list entry are written atomically (temporary file, fsync, rename); the number is the lowest free one from 1.
 A sealed version (folder 0555, INTERFACES §13.1) is opened for this one write and sealed again afterwards.
+A shot cut at a version that a newer one on the same base track has replaced (deck stems) is written into that newest one too, so it is still
+there after the next load.
 
 Call: python -m werkstatt.schuesse --bestand B --material-id M --bpm 128 --fassung 1 --von-beat 8 --beats 1
 -> one JSON line {status, nr, frames, ...}, exit code 1 with {status: fehler, grund} when the cut is refused."""
@@ -22,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .inventory import fassung_name, fsync_pfad, lies_json, schreibe_json
+from .inventory import fassung_name, fassungen_von, fsync_pfad, lies_json, schreibe_json
 from .contract import pruefe
 
 RATE = 48000
@@ -53,16 +55,15 @@ def _schreibbar(pfad):
 
 
 @contextlib.contextmanager
-def _sperre(bestand):
-    """One cutter at a time per store: two clicks must not take the same number."""
-    ordner = Path(bestand) / ".arbeit"
-    ordner.mkdir(parents=True, exist_ok=True)
-    with open(ordner / "schuesse.lock", "w") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(f, fcntl.LOCK_UN)
+def sperre(material_ordner):
+    """One writer of shot lists at a time per material: two clicks must not take the same number, and a new version takes over a list that holds
+    still. The lock sits on the folder itself, so it writes nothing into a store that is only read."""
+    fd = os.open(material_ordner, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
 
 
 def _quellen(ordner, fj):
@@ -102,6 +103,22 @@ def _pruefe_ort(material_id, basis_bpm, fassung):
         raise ValueError(f"basis_bpm {basis_bpm!r}: verlangt wird eine endliche Zahl über 0")
 
 
+def _neueste_danach(bestand, material_id, fj):
+    """(folder, fassung.json) of the newest version after `fj` on the same basis, when it plays the same base track; else None."""
+    neuer = [(r, p) for bpm, r, p in fassungen_von(Path(bestand) / material_id) if abs(bpm - fj["basis_bpm"]) < 1e-9 and r > fj["fassung"]]
+    if not neuer:
+        return None
+    ordner = max(neuer)[1]
+    dort = lies_json(ordner / "fassung.json")
+    return (ordner, dort) if dort["sha256"] == fj["sha256"] else None
+
+
+def _mit_eintrag(fj, eintrag):
+    neu = dict(fj, schuesse=sorted(fj["schuesse"] + [eintrag], key=lambda e: e["nr"]))
+    pruefe("fassung.schema.json", neu)
+    return neu
+
+
 def schneide_eintrag(bestand, material_id, basis_bpm, fassung, von_beat, laenge_beats, versatz_frames=0):
     """Cuts one shot and returns its list entry. `versatz_frames` is the deck's grid offset (frames, default 0)."""
     _pruefe_ort(material_id, basis_bpm, fassung)
@@ -113,7 +130,7 @@ def schneide_eintrag(bestand, material_id, basis_bpm, fassung, von_beat, laenge_
     ordner = Path(bestand) / material_id / "fassungen" / fassung_name(basis_bpm, fassung)
     if not (ordner / "fassung.json").is_file():
         raise FileNotFoundError(f"{material_id}/{ordner.name}: Fassung nicht im Bestand")
-    with _sperre(bestand):
+    with sperre(Path(bestand) / material_id):
         fj = lies_json(ordner / "fassung.json")
         if abs(float(fj["basis_bpm"]) - basis_bpm) > 1e-6 or fj["fassung"] != fassung:
             raise ValueError(f"{ordner.name}: fassung.json nennt {fj['basis_bpm']} bpm, Fassung {fj['fassung']}")
@@ -126,11 +143,14 @@ def schneide_eintrag(bestand, material_id, basis_bpm, fassung, von_beat, laenge_
             raise ValueError(f"Schuss von {n / RATE:.2f} s: höchstens {HOECHSTENS_S:.0f} s")
         if f0 < 0 or f0 + n > fj["frames"]:
             raise ValueError(f"Schnitt Frame {f0} bis {f0 + n} liegt über dem Ende der Fassung ({fj['frames']} Frames) oder davor")
-        liste = list(fj["schuesse"])
-        if len(liste) >= HOECHSTENS_JE_FASSUNG:
+        if len(fj["schuesse"]) >= HOECHSTENS_JE_FASSUNG:
             raise ValueError(f"{ordner.name} hat schon {HOECHSTENS_JE_FASSUNG} Schüsse (Höchstzahl)")
-        belegt = {e["nr"] for e in liste}
-        nr = next(i for i in range(1, HOECHSTENS_JE_FASSUNG + 2) if i not in belegt)
+        belegt = {e["nr"] for e in fj["schuesse"]}
+        auch = _neueste_danach(bestand, material_id, fj)
+        dort = {e["nr"] for e in auch[1]["schuesse"]} if auch else set()
+        # the same number in both versions where one is free, so a pad keeps finding the shot after the next load
+        frei = [i for i in range(1, HOECHSTENS_JE_FASSUNG + 1) if i not in belegt]
+        nr = next((i for i in frei if i not in dort), frei[0])
         x = None
         for pfad, frames in _quellen(ordner, fj):
             teil = _lies_abschnitt(pfad, frames, f0, n)
@@ -141,8 +161,9 @@ def schneide_eintrag(bestand, material_id, basis_bpm, fassung, von_beat, laenge_
         roh = np.ascontiguousarray(x, dtype="<f4").tobytes()
         eintrag = {"nr": nr, "datei": f"schuesse/{nr}.f32", "frames": int(x.shape[0]), "quell_beat": von_beat,
                    "name": f"s{nr}", "laenge_beats": laenge_beats, "sha256": hashlib.sha256(roh).hexdigest()}
-        neu = dict(fj, schuesse=sorted(liste + [eintrag], key=lambda e: e["nr"]))
-        pruefe("fassung.schema.json", neu)
+        neu = _mit_eintrag(fj, eintrag)
+        if auch and nr not in dort:     # a newest version with no number left keeps what it has
+            _schreibe(auch[0], nr, roh, _mit_eintrag(auch[1], eintrag))
         _schreibe(ordner, nr, roh, neu)
     return eintrag
 

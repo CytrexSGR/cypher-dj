@@ -2,7 +2,7 @@
 # Durchstich Strudel Stufe 1 (Plan 2026-09-27 Task 9) an Instanz i, stumme Senke, kein Ton. Rückgabe 0 = OK.
 set -uo pipefail
 DJK=$(cd "$(dirname "$0")/../.." && pwd)
-PY=$DJK/werkstatt/.venv/bin/python
+. "$DJK/start/orte.sh"; PY=$(orte_python)
 I=i; SFX=-i; V=9000
 KP=$((47100 + V)); ABO=$((47160 + V))
 O=$(mktemp -d "${TMPDIR:-/tmp}/durchstich-XXXX")

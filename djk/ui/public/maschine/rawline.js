@@ -9,6 +9,7 @@
 // zufallAnfrage (random and mutate, task 17, wired) and midiHaken (MIDI out and in, task 18, wired). A hook answers null while its switch is off.
 import { LL_BAHNEN } from './lowline.js';
 import { LAENGEN_WAHL } from './length_choice.js';
+import { isPlace } from '../pult.js';
 
 export const LL_SEITE = 16, LL_SEITEN = 4, LL_MAX = LL_SEITE * LL_SEITEN, LL_MIN = 2;
 export const RW_BASIS = 36;              // pitch of key 0 in octave 0 (c1 of the panel names); a new note without a note before it
@@ -296,7 +297,7 @@ export function zufallAnfrage(art, opt, platz, slot) {
   if (art !== 'random' || !ZUFALL_MODI.some(([m]) => m === opt.modus)) return null;
   return { pfad: '/maschine/zufall', daten: { ...grund, modus: opt.modus } };
 }
-const platzOk = (platz) => Number.isInteger(platz) && platz >= 1 && platz <= 4;
+const platzOk = (platz) => isPlace(platz);
 const slotOk = (slot) => Number.isInteger(slot) && slot >= 1 && slot <= 16;
 /** The bytes of a file as base64 (the page has no Buffer). */
 export function bytesAlsB64(bytes) {

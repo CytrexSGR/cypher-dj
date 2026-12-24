@@ -39,7 +39,7 @@ const mitHk = (p, id, hk) => { const q = structuredClone(p); clip(q, id).huellku
 const fehlerVon = (p) => pruefeProjekt(JSON.parse(JSON.stringify(p))).fehler;
 
 // --- T6.1 ----------------------------------------------------------------------------------------------------------------
-test('U6 T6.1 model: no key when absent (old files byte for byte), /1 refuses the field, targets per clip and track, ranges, loop_beats', () => {
+test('U6 T6.1 model: no key when absent (files byte for byte), targets per clip and track, ranges, loop_beats', () => {
   const p = basis();
   assert.equal(kanonisch(pruefeProjekt(JSON.parse(JSON.stringify(p))).projekt), kanonisch(p), 'round trip without envelopes');
   assert.ok(!JSON.stringify(p).includes('huellkurven'));
@@ -63,13 +63,6 @@ test('U6 T6.1 model: no key when absent (old files byte for byte), /1 refuses th
     ['c1', [{ ziel: 'wurst', punkte: RAMPE }], 'unknown target'],
   ];
   for (const [id, hk, was] of schlecht) assert.notEqual(fehlerVon(mitHk(p, id, hk)), undefined, was);
-  const alt = mitHk(p, 'c1', [{ ziel: 'gain', punkte: RAMPE }]);
-  alt.format = 'cypherdj-projekt/1';
-  for (const k of ['gruppen', 'returns', 'master', 'baukasten']) delete alt[k];
-  for (const s of alt.spuren) for (const k of ['automation', 'sends', 'takes', 'ausgang']) delete s[k];
-  const ohne = structuredClone(alt); delete clip(ohne, 'c1').huellkurven;
-  assert.equal(fehlerVon(ohne), undefined, 'the same /1 file without the field is valid (control)');
-  assert.match(fehlerVon(alt) ?? '', /huellkurven/, '/1 refuses the field');
   // the pure check names the reasons the commands use
   assert.equal(huellkurvenPruefung([{ ziel: 'gain', punkte: [{ beat: 0, wert: 3 }] }], clip(p, 'c1'), p.spuren[0])?.grund, 'punkte_ungueltig');
   assert.equal(huellkurvenPruefung([{ ziel: 'transpose', punkte: RAMPE }], clip(p, 'c1'), p.spuren[0])?.grund, 'huellkurve_ziel');

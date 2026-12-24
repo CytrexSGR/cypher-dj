@@ -63,5 +63,17 @@ test('nur_hoerbar when the level route has no channel at all: a different text, 
 test('the tool text names still and kanaele_gesamt', async (t) => {
   const c = await verbinde(t, still(1));
   const w = (await c.listTools()).tools.find((x) => x.name === 'pegel');
-  assert.ok(voll(w).includes('still') && voll(w).includes('kanaele_gesamt'));
+  assert.ok(voll(w).includes('still') && voll(w).includes('kanaele_gesamt') && voll(w).includes('graph_late_blocks'));
+});
+
+test('a stream whose graph was not computed in time is named in words, also in a silent studio; nothing is said without', async (t) => {
+  const p = still(3);
+  p.kanaele['strom/1'].graph_late_blocks = 12;
+  const c = await verbinde(t, p);
+  const j = await rufe(c, 'pegel');
+  assert.match(j.text, /graph overload: strom\/1 was silent for 12 audio blocks in the last 3 s/);
+  assert.ok(!j.text.includes('strom/2'));
+  const nur = await rufe(c, 'pegel', { nur_hoerbar: true });
+  assert.equal(nur.still, true);
+  assert.match(nur.text, /all 3 channels are silent.*graph overload: strom\/1/);
 });

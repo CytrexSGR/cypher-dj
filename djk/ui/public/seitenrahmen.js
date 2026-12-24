@@ -1,7 +1,7 @@
 // Page frame: tabs, drawer, view switch, tablet mode, pattern field.
 import { ordneMitte } from './mischer_mitte.js';   // mixer middle column, knob look
 import { $, $$, zustand } from './page_state.js';
-import { ladeLoops } from './loop_rec_view.js';
+import { ladeLoops, loopListeTaste } from './loop_rec_view.js';
 import { inSet, stoebernLaden, stz } from './browse_table.js';
 import { ladeBaum, zeigeDetail } from './browse_detail.js';
 import { ladeSetListe } from './library_view.js';
@@ -63,6 +63,8 @@ export function bindeSchublade() {
     if (document.body.classList.contains('graph')) return;   // GRAPH has no library drawer either: L, G, S and Space would act on a hidden library
     if (document.body.classList.contains('tracker')) return;   // TRACKER has no library drawer; its grid owns L, G, S, Space, Escape and the arrows (tracker/grid_view.js)
     if (e.key === 'Escape' && istGeraeteseite()) { if (!lernen.wartet) { e.preventDefault(); setzeGeraeteseite(false); } return; }   // an armed learn: Escape only cancels that (listener in bindeEffekte); the production selection skips an Escape the page used   // the device page first, then the library branches below
+    // LIBRARY > LOOPS: the arrow keys move the row, Enter loads the selected row (the same LOAD as the button)
+    if (['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key) && !document.body.classList.contains('lib-zu') && !e.target.closest('select') && loopListeTaste(e)) { e.preventDefault(); return; }
     if (e.key === 'l' || e.key === 'L') schublade(document.body.classList.contains('lib-zu'));
     if (e.key === 'g' || e.key === 'G') gross(!document.body.classList.contains('lib-gross'));
     // Detail-Spalte (S5): ↑/↓ wählen die Zeile, S legt sie ins aktive Set. Nur bei sichtbarer Library (Reiter LIBRARY, oder PRODUCTION: dort zeigt sie
@@ -70,6 +72,7 @@ export function bindeSchublade() {
     if ((!$('[data-tabelle="library"]').hidden || document.body.classList.contains('produktion')) && !document.body.classList.contains('lib-zu') && $('#listen-menue').hidden && stz.treffer.length && !e.target.closest('select')) {
       if (e.key === 'ArrowDown') { e.preventDefault(); zeigeDetail(Math.min(stz.treffer.length - 1, stz.wahl + 1)); return; }
       if (e.key === 'ArrowUp') { e.preventDefault(); zeigeDetail(Math.max(0, stz.wahl - 1)); return; }
+      if (e.key === 'Enter' && stz.wahl >= 0 && !e.target.closest('button, a')) { const b = $$('#libliste tr')[stz.wahl]?.querySelector('button.in-box'); if (b) { e.preventDefault(); b.click(); return; } }   // Enter = LOAD of the selected loop row
       if ((e.key === 's' || e.key === 'S') && stz.wahl >= 0) { inSet(stz.treffer[stz.wahl]); return; }
       if (e.key === ' ' && stz.wahl >= 0) { e.preventDefault(); const t = stz.treffer[stz.wahl]; if (t.typ === 'strudel') return; stz.hoert === hoerId(t) ? vorhoerenStopp() : vorhoeren(t); return; }
       if (e.key === 'ArrowRight' && stz.hoert) { e.preventDefault(); vorhoerenSpringe(1); return; }

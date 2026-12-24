@@ -1,4 +1,5 @@
 """The silence gate (library plan task 12, decision 4): truth table of `ruhe.pruefe`. All seams are fakes: no systemctl, no clock, no studio."""
+import fcntl
 import json
 import subprocess
 
@@ -12,23 +13,22 @@ JETZT = 1_800_000_000.0
 class Welt:
     """One state of the world: which core units run, whether a CDJ unit is active, what the page's flag file says. `datei` is the flag file."""
 
-    def __init__(self, tmp_path, kern=("cypherdj-kern", "cypherdj-kern-j"), cdj=False):
+    def __init__(self, tmp_path, kern=("cypherdj-kern-j",), cdj=False):
         self.kern = set(kern)
         self.cdj = cdj
+        self.messung = False
         self.pause = tmp_path / "pause"
         self.datei = tmp_path / "ruhe.json"
-        self.gefragt: list[str] = []
 
     def flag(self, klingt=False, seit_vor=700.0, stand_vor=1.0):
         self.datei.write_text(json.dumps({"klingt": klingt, "seit": JETZT - seit_vor, "stand": JETZT - stand_vor}), encoding="utf-8")
 
-    def kern_aktiv(self, einheit):
-        self.gefragt.append(einheit)
-        return einheit in self.kern
+    def seams(self):
+        return {"kerne": lambda: None if self.kern is None else set(self.kern), "messung": lambda: self.messung,
+                "cdj_aktiv": lambda: self.cdj, "jetzt": lambda: JETZT}
 
     def urteil(self, instanz="j", **kw):
-        return ruhe.pruefe(instanz, pause=self.pause, ruhe_datei=self.datei, kern_aktiv=self.kern_aktiv, cdj_aktiv=lambda: self.cdj,
-                           jetzt=lambda: JETZT, **kw)
+        return ruhe.pruefe(instanz, pause=self.pause, ruhe_datei=self.datei, **self.seams(), **kw)
 
 
 @pytest.fixture
@@ -56,20 +56,68 @@ def test_pause_wins_over_cdj(welt):
     assert welt.urteil().grund == "pause"
 
 
-@pytest.mark.parametrize("instanz, einheit", [("", "cypherdj-kern"), ("j", "cypherdj-kern-j"), ("l", "cypherdj-kern-l")])
-def test_a_core_that_is_down_means_silent_without_any_flag(welt, instanz, einheit):
+@pytest.mark.parametrize("instanz", ["", "j", "l"])
+def test_no_core_at_all_means_silent_without_any_flag(welt, instanz):
     welt.kern.clear()                       # no flag file exists either
     u = welt.urteil(instanz)
     assert (u.still, u.grund) == (True, "")
-    assert welt.gefragt == [einheit]
 
 
-def test_the_core_unit_asked_is_the_one_of_the_instance_not_the_other(welt):
-    welt.kern = {"cypherdj-kern"}           # the live core runs, the test instance's does not
-    assert welt.urteil("j").still is True
-    welt.kern = {"cypherdj-kern-j"}         # the test instance's core runs, the live one does not
-    assert welt.urteil("").still is True
-    assert welt.urteil("j").still is False
+@pytest.mark.parametrize("instanz, fremd", [("", "cypherdj-kern-e"), ("j", "cypherdj-kern"), ("j", "cypherdj-kern-e")])
+def test_any_other_core_is_a_measurement_and_never_silent(welt, instanz, fremd):
+    welt.kern = {fremd}                     # the own core is down, another one runs
+    welt.flag(klingt=False, seit_vor=5000)  # the own flag says quiet: it says nothing about that core
+    u = welt.urteil(instanz)
+    assert (u.still, u.grund) == (False, "messung")
+
+
+def test_a_held_measurement_lock_is_never_silent_even_with_every_core_down(welt):
+    welt.kern.clear()
+    welt.messung = True
+    u = welt.urteil()
+    assert (u.still, u.grund) == (False, "messung")
+
+
+def test_a_user_manager_that_cannot_be_asked_counts_as_a_running_core(welt):
+    welt.kern = None
+    u = welt.urteil()
+    assert (u.still, u.grund) == (False, "kern")
+
+
+def test_the_core_probe_lists_every_core_unit(monkeypatch):
+    aufrufe = []
+
+    def falsch(args, **kw):
+        aufrufe.append(args)
+        return subprocess.CompletedProcess(args, 0, stdout="cypherdj-kern.service loaded active running a\ncypherdj-kern-e.service loaded active running b\n")
+    monkeypatch.setattr(subprocess, "run", falsch)
+    assert ruhe.aktive_kerne() == {"cypherdj-kern", "cypherdj-kern-e"}
+    assert aufrufe[0][:3] == ["systemctl", "--user", "list-units"] and "cypherdj-kern*" in aufrufe[0]
+
+    def haengt(*a, **k):
+        raise subprocess.TimeoutExpired("systemctl", 10)
+    monkeypatch.setattr(subprocess, "run", haengt)
+    assert ruhe.aktive_kerne() is None
+
+
+def test_a_lock_somebody_holds_is_seen_without_taking_it(tmp_path):
+    datei = tmp_path / "echtzeit.lock"
+    datei.write_text("")
+    assert ruhe.schloss_gehalten([datei, tmp_path / "gibtsnicht"]) is False
+    with open(datei) as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        assert ruhe.schloss_gehalten([datei]) is True
+    assert ruhe.schloss_gehalten([datei]) is False
+
+
+def test_the_lock_files_follow_the_settings(tmp_path):
+    datei = tmp_path / "umgebung.env"
+    datei.write_text("CYPHERDJ_ECHTZEIT_SCHLOSS=/x/from-file.lock\n")
+    env = {"CYPHERDJ_UMGEBUNG": str(datei), "XDG_RUNTIME_DIR": str(tmp_path), "CYPHERDJ_TIMING_LOCK": "/x/timing.lock"}
+    assert [str(p) for p in ruhe.messschloesser(env)][:2] == ["/x/from-file.lock", "/x/timing.lock"]
+    assert str(ruhe.messschloesser({**env, "CYPHERDJ_ECHTZEIT_SCHLOSS": "/x/env.lock"})[0]) == "/x/env.lock"
+    datei.unlink()
+    assert ruhe.messschloesser(env)[0] == tmp_path / "cypherdj-echtzeit.lock"
 
 
 def test_a_running_core_without_a_flag_file_counts_as_music(welt):
@@ -133,15 +181,16 @@ def test_the_flag_file_defaults_to_the_state_folder_of_the_pause_file(tmp_path):
     ordner = tmp_path / "zustand"
     ordner.mkdir()
     (ordner / "ruhe.json").write_text(json.dumps({"klingt": False, "seit": JETZT - 900, "stand": JETZT - 1}), encoding="utf-8")
-    u = ruhe.pruefe("j", pause=ordner / "pause", kern_aktiv=lambda e: True, cdj_aktiv=lambda: False, jetzt=lambda: JETZT)
+    u = ruhe.pruefe("j", pause=ordner / "pause", kerne=lambda: {"cypherdj-kern-j"}, messung=lambda: False, cdj_aktiv=lambda: False,
+                    jetzt=lambda: JETZT)
     assert u.still is True
 
 
 def test_still_passes_the_seams_on(welt):
     welt.flag()
-    assert ruhe.still("j", pause=welt.pause, ruhe_datei=welt.datei, kern_aktiv=welt.kern_aktiv, cdj_aktiv=lambda: False, jetzt=lambda: JETZT)
+    assert ruhe.still("j", pause=welt.pause, ruhe_datei=welt.datei, **welt.seams())
     welt.pause.write_text("")
-    assert not ruhe.still("j", pause=welt.pause, ruhe_datei=welt.datei, kern_aktiv=welt.kern_aktiv, cdj_aktiv=lambda: False, jetzt=lambda: JETZT)
+    assert not ruhe.still("j", pause=welt.pause, ruhe_datei=welt.datei, **welt.seams())
 
 
 # ---- the real probes: systemctl is asked, nothing else -------------------------------------------------------------------------------------

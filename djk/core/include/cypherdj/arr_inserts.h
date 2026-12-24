@@ -65,6 +65,7 @@
 #include "cypherdj/ins_lim.h"
 #include "cypherdj/comp.h"
 #include "cypherdj/sat.h"
+#include "cypherdj/scope_tap.h"
 
 #include <cypherdj/dsp/gate.h>
 #include <cypherdj/dsp/imager.h>
@@ -298,6 +299,9 @@ class ArrInserts final : public ArrBkLeser {
 
   // ---- per block
   bool hat(int streifen) const { return maske_.test(streifen); }   // the strip has a stage or a tail to run
+  // live tap: kette_bahn() hands the block in front of and behind a tapped stage to it (nullptr: no tap). owner: the strip that owns the global slot, -1 none.
+  void set_scope(ScopeTap* t) { scope_ = t; }
+  int owner(int s) const { return s >= 0 && s < ARR_INS_ALLE ? besitzer_[s] : -1; }
   void schweige(int streifen);                                   // the strip has no signal this block (a group without members): its stages are cleared, they report nothing
   void kette(int streifen, const ArrKette* k, float* l, float* r, int m);   // in place over m samples; k may be nullptr (tails only). Serial (mischen): key consumers and sources, rest tracks, groups, returns, PM (strand 12 B2)
   // Mehrkern slice 3.1 task 2: the lane forms. kette()/schweige() are `*_bahn` on lane 0 followed by nach_join(). A `*_bahn` call touches only
@@ -311,8 +315,8 @@ class ArrInserts final : public ArrBkLeser {
   bool hoert_schluessel(int streifen) const {
     if (streifen < 0 || streifen >= ARR_KETTEN) return false;
     bool ja = false;
-    slot_eigen_[streifen].je_bit([&](int s) {   // komp and eq (strand 5 slice 4), mb (strand 13 slice 4)
-      const int k = zeilen_schl(s);
+    slot_eigen_[streifen].je_bit([&](int s) {   // every slot with a key index: komp, eq, host and mb (a host stage has only the structural key, its sc_ stays 0)
+      const int k = ins_schl_index(s);
       ja = ja || (k >= 0 && (strukt_[k] || sc_[k] > 0));
     });
     return ja;
@@ -372,6 +376,10 @@ class ArrInserts final : public ArrBkLeser {
     return vl ? vl[m - 1] : p_[s][p].w;
   }
   void stufe(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit& a);
+  // AM-2: stufe() for a slot of a chain or a tail. A native stage with latency changes the length of the path: while it comes into a running mixer or goes out, the output crosses between
+  // the undelayed input and what the stage gives. Once it has arrived this is stufe() and nothing else.
+  void stage_crossed(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit& a);
+  bool path_delayed(int s) const { return s < INS_G_HOST0 && lat_[s] > 0 && lat_pos_[s] > 0; }   // a native stage that still holds the path back (a tail stays until it does not)
   void leere(int s);
   void spiegel_neu();                                            // serial: rebuilds slot_eigen_ from besitzer_ (end of tausche and ruhe)
 
@@ -476,6 +484,13 @@ class ArrInserts final : public ArrBkLeser {
   bool in_kette_[ARR_INS_ALLE] = {};        // the owner's chain in the current snapshot lists the slot
   int pos_[ARR_INS_ALLE] = {};              // blend position 0..INS_BLENDE (weight = pos / INS_BLENDE)
   bool lief_[ARR_INS_ALLE] = {};
+  // AM-2, native stages with latency only. lat_pos_ 0..INS_BLENDE is the share of the stage in the output against its undelayed input; lat_wait_ holds it at 0 while the dry ring and the
+  // cleared module of an entering stage fill; wet_wait_ does the same for the bypass blend of a stage that was fully off. path_ran_: a block has run since the last quiet reset, so an
+  // entering stage has a playing path to cross from (the first load of a playback has none: it starts as before).
+  int lat_pos_[ARR_INS_ALLE] = {};
+  int lat_wait_[ARR_INS_ALLE] = {};
+  int wet_wait_[ARR_INS_ALLE] = {};
+  bool path_ran_ = false;
   static float spitze_db(float* feld, int slot) {   // linear peak -> dBFS and back to 0; no allocation, no lock
     if (slot < 0 || slot >= ARR_INS_ALLE) return -200.0f;
     const float v = feld[slot];
@@ -510,6 +525,7 @@ class ArrInserts final : public ArrBkLeser {
   bool ruhig_ = false;                      // ruhe() ran and no tausche() since: the state ruhe() resets is still reset, the next ruhe() returns at once
   uint64_t nan_ = 0;
   std::unique_ptr<ArrArbeit> arbeit0_;      // lane 0 struct of the serial wrappers (built in the constructor)
+  ScopeTap* scope_ = nullptr;               // live tap (scope_tap.h): set by Arrangement::set_scope
 };
 
 static_assert(INS_PARAM_MAX >= INS_UTIL_PARAM, "INS_PARAM_MAX is the maximum over all stage kinds (utility)");

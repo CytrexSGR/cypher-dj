@@ -339,6 +339,70 @@ fn kurven_golden_tabelle() {
     assert!(n >= 30, "only {n} rows");
 }
 
+/// A 220 Hz sine through a sounding hall; `aendern(block)` may return a new setting. Left output (wet only).
+fn sinus_durch(start: HallEinstellung, sek: f64, aendern: impl Fn(usize) -> Option<HallEinstellung>) -> Vec<f32> {
+    let mut h = Hall::neu(FS);
+    h.setze(start);
+    let mut aus = Vec::new();
+    for b in 0..(sek * FS) as usize / 256 {
+        if let Some(e) = aendern(b) {
+            h.setze(e);
+        }
+        let mut l: [f32; 256] = std::array::from_fn(|i| (0.5 * (2.0 * std::f64::consts::PI * 220.0 * (b * 256 + i) as f64 / FS).sin()) as f32);
+        let mut r = l;
+        h.verarbeite_stereo(&mut l, &mut r);
+        aus.extend_from_slice(&l);
+    }
+    aus
+}
+
+/// Largest second difference of blocks [von, bis): a jump of the signal stands out many times over a steady sine.
+fn knick(x: &[f32], von: usize, bis: usize) -> f32 {
+    (von * 256..bis * 256).map(|i| (x[i] - 2.0 * x[i - 1] + x[i - 2]).abs()).fold(0.0, f32::max)
+}
+
+/// Turning SIZE or PRE of a sounding hall must not click: the early reflections and the tail delay glide to their new times.
+#[test]
+fn groesse_und_pre_delay_ohne_knacken() {
+    let r = |pre_ms: f64, groesse_ms: f64| HallEinstellung { mix: 1.0, pre_ms, groesse_ms, rahmen: 1, ..Default::default() };
+    let bei = 560; // about 3 s: the hall sounds steadily
+    for (name, nach) in [("size 100 -> 110 ms", r(20.0, 110.0)), ("pre 20 -> 25 ms", r(25.0, 100.0))] {
+        let x = sinus_durch(r(20.0, 100.0), 3.5, |b| (b == bei).then_some(nach));
+        let (ruhig, beim) = (knick(&x, bei - 90, bei), knick(&x, bei, bei + 20));
+        assert!(beim < 2.0 * ruhig, "{name}: {beim} against {ruhig} steady");
+    }
+    // a knob being turned: one new size every 4 blocks
+    let x = sinus_durch(r(20.0, 100.0), 4.5, |b| (b >= bei && b < bei + 240 && (b - bei) % 4 == 0).then(|| r(20.0, 100.0 + ((b - bei) / 4) as f64)));
+    let (ruhig, beim) = (knick(&x, bei - 90, bei), knick(&x, bei, bei + 260));
+    assert!(beim < 2.0 * ruhig, "size sweep: {beim} against {ruhig} steady");
+}
+
+/// A setting given before the hall has heard anything (a preset on a new, a reset or a woken device) applies from the first sample, not by gliding.
+#[test]
+fn einstellung_vor_dem_ersten_klang_gilt_sofort() {
+    let e = HallEinstellung { mix: 1.0, pre_ms: 40.0, groesse_ms: 150.0, ..Default::default() };
+    let impuls = |h: &mut Hall| {
+        let mut l = vec![0.0f32; 19200];
+        l[0] = 1.0;
+        let mut r = l.clone();
+        h.nur_nass(&mut l, &mut r);
+        l
+    };
+    let mut frisch = Hall::neu(FS);
+    frisch.setze(e);
+    let erwartet = impuls(&mut frisch);
+    assert!(erwartet[..40 * 48 - 1].iter().all(|&v| v == 0.0), "nothing before the pre-delay");
+    assert!(erwartet[40 * 48..41 * 48].iter().any(|&v| v != 0.0), "the first reflection at the pre-delay, at full weight");
+    // played with another size, reset, set again: the same early reflections as the new device (the tail draws new random phases)
+    let mut h = Hall::neu(FS);
+    let _ = impuls(&mut h);
+    h.reset();
+    h.setze(e);
+    let danach = impuls(&mut h);
+    let fahne_ab = (40 + 75) * 48;
+    assert_eq!(&danach[..fahne_ab], &erwartet[..fahne_ab]);
+}
+
 /// Writes the table from the DSP functions: `cargo test -p hall_dsp --test hall kurven_golden_schreiben -- --ignored`. Never edited by hand.
 #[test]
 #[ignore]

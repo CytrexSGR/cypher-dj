@@ -4,8 +4,10 @@
 // als `detail` mit, nie als `text`. tests/proj_reasons_text.test.mjs zieht jeden Grund aus bereiche/, projekt/ und http/ und verlangt hier einen
 // englischen Eintrag (Paket S3, Auftrag Punkt 14 b).
 import { MAX_SPUREN } from '../public/production/limits.js';
+import { WORKSHOP_MISSING_TEXT } from '../workshop_text.ts';
 
 export const GRUND_TEXT: Readonly<Record<string, string>> = {
+  workshop_missing: WORKSHOP_MISSING_TEXT,
   // Router und Transport (http/transport.ts)
   // Controller presets and follow (areas/controller/sequences.ts)
   ziel_weg: 'The effect or strip in front is gone',
@@ -35,6 +37,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   bogen: 'the arc is not valid; the text names the field',
   bogen_schleife: 'an arc cannot loop; repeat it with warte bis spur_ende and a new bogen',
   nach_ohne_bogen: 'ab nach:<name> needs a running arc or track of that name with an end (not a loop); start with ab takt or phrase instead',
+  not_prepared: 'no automation track is prepared under that name (spuren {prepared: true} lists them)',
   anker_vorbei: 'the requested anchor bar is no longer ahead; pick the bar named in fruehester_takt or a later one, or anchor symbolically with ab: "takt", "phrase" or "phrase+1" (spur and bogen), which the server resolves at the moment of the call',
   szene_vorhanden: 'a scene of that name exists: a live scene is replaced with aktion ersetzen, a jam scene by saving it without nur_neu; or pick another name',
   szene_unbekannt: 'no scene of that name in the open project (a live scene or a jam scene of the module); read the scene names first',
@@ -76,6 +79,17 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   port_vergeben: 'this device already sits on another place',
   echte_geraete_gesperrt: 'this is a test instance: the real controllers stay with the production instance (start it with CYPHERDJ_ECHTE_GERAETE=1 for a controller test)',
   kein_platz_frei: 'all controller places are taken',
+  kein_eingang_frei: 'every input of the studio carries a device: forget one, then set the new one up',
+  // external instruments on a place (areas/live/instrument.ts, spec 2026-12-23)
+  midi_port_taken: 'both MIDI cables of the studio are in use: put this instrument on one of them (MIDI Thru), or take a cable off another one',
+  midi_cable_missing: 'this place holds no instrument with a MIDI cable; set the cable up for it first',
+  input_silent: 'ALIGN heard nothing on this input: check that the instrument makes a sound when it is started, then try again',
+  align_unstable: 'the instrument answered at very different times, so nothing was stored; try again, or set the value by hand',
+  align_running: 'ALIGN is already listening to an instrument; wait until it is done',
+  align_too_late: 'ALIGN heard the first sound too late to be the delay of the instrument, so nothing was stored: put a hit on step 1 of the pattern (or pick a sound that starts at once), then try again',
+  instrument_not_ready: 'the studio core has just started again and the MIDI cable is not ready yet; press once more',
+  device_running: 'the instrument is running; stop it first, then press ALIGN',
+  kern_still: 'the audio core did not answer; start the studio first',
   kein_midi_eingang: 'assign a MIDI input under Devices first (profile MIDI controller)',
   lernen_datei_kaputt: 'the learn file lernen.json is damaged; it was left untouched',
   lernen_makro_auf_knopf: 'that knob drives a controller macro; delete the macro first, then learn it',
@@ -121,6 +135,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   clip_unbekannt: 'that clip does not exist',
   take_unbekannt: 'that take lane does not exist',
   kit_unbekannt: 'that kit is not in the kit folder',
+  no_kit_stream: 'that stream plays an instrument now, no drum kit',
   graph_datei_fehlt: 'the graph names a sample file that is not in the graph folder (samples/); the core would refuse the whole playback',
   keine_rackspur: 'that track has no instrument rack',
   rack_voll_glieder: 'a rack holds at most 4 members',
@@ -210,9 +225,12 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   plugin_regler_voll: 'all 16 knobs of this plugin stage are in use: free one first',   // strand 2 task 2.4
   index_doppelt: 'that plugin parameter already has a knob of this stage: free that knob first',   // strand 2 task 2.2
   // Loop deck (project/commands_loopdeck.ts)
-  kein_loopdeck: 'that group or track does not belong to a loop deck',
-  platz_belegt: 'that place already holds a loop deck, strudel or module, or both loop decks are already shown',
-  zelle_leer: 'that loop deck cell is empty',
+  kein_loopdeck: 'that group or track does not belong to the loop player',
+  platz_belegt: 'that place already holds the loop player, strudel or a module',
+  platz_kein_player: 'that place has no player: a track, a module or a shot there would be silent',
+  platz_fest: 'the loop player has its own fixed place: that place takes no other type, and no other place takes the loop player',
+  gruppe_vergeben: 'that module already sits in another place',
+  zelle_leer: 'that loop player cell is empty',
   zelle_voll: 'that slot holds a cell: empty it first',
   // Session view clip editor (project/model.ts zellFehler, commands_session.ts zelle_huelle; zellen_ungueltig is the core's)
   nur_keylock: 'transposing needs a loop cell with keylock on (a one-shot or a cell without keylock cannot be transposed)',
@@ -221,10 +239,10 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   huelle_ungueltig: 'that envelope is not valid: a known target, at most 4 envelopes per cell (one per target), at most 64 points, beats rising inside the cell, values inside the range of the target',
   zellen_ungueltig: 'the core refused the cells of the live snapshot (a slice table, pitch or envelope it cannot take); the snapshot was not loaded, correct the cell and play again',
   zeilen_voll: 'All 8 rows are in use; 16 rows come with the next slice.',
-  modul_nicht_umwandelbar: 'that module cannot become a loop deck cell; it is left untouched',
+  modul_nicht_umwandelbar: 'that module cannot become a loop player cell; it is left untouched',
   sidechain_spaet: 'that sidechain source is computed after the stage in the block order: a track stage can listen to tracks and DJ inputs only, a group stage to tracks, other groups (pre) and DJ inputs',
   sidechain_zyklus: 'that sidechain source depends on the stage itself (its own strip, a member keyed by its own group, tracks keying each other, the production master, or erz/4)',
-  sidechain_quelle: 'that sidechain source is not available in the block of the arrangement (erz/2, erz/3, erz/5 to erz/8 and pad/1, pad/2 are computed after the production mixer)',
+  sidechain_quelle: 'that sidechain source is not available in the block of the arrangement (erz/2, erz/3, erz/5 to erz/8 and pad/1, pad/2 are computed after the production mixer; a place without a player has no deck key)',
   ins_voll: 'all stages of that kind are in use (160 compressors, 160 EQs, 32 saturators, eight limiters, eight utilities, 16 gates, eight multibands, 32 transient shapers, 16 imagers and 16 Cypher Modular effects (bk) at most)',
   host_grenze: 'all four effect hosts are in use: remove a plugin stage before adding another',
   host_fehlt: 'the effect host of that plugin stage is not running or not ready',
@@ -294,6 +312,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   rubberband_fehlt: 'rubberband is not installed on the page server',
   hall_render_fehlt: 'hall_render is not installed on the page server (djk/instruments/install.sh hall_render)',
   graph_render_fehlt: 'graph_render is not installed on the page server (djk/instruments/install.sh graph_render)',
+  preset_breed_fehlt: 'preset_breed is not installed on the page server (djk/instruments/install.sh preset_breed)',
   batch_laeuft: 'a batch is running; only one at a time',
   batch_unbekannt: 'no such batch',
   op_nicht_im_batch: 'this op does not work in a batch (trim, loeschen, stille, preverb)',
@@ -382,7 +401,8 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   merge_leer: 'the tracks play nothing in this range',
   merge_gruppen: 'the tracks feed different groups; merge or bounce tracks of one group',
   merge_teil_solo: 'some of the tracks are solo; solo all of them or none',
-  merge_sends: 'the tracks have different sends; give them identical sends or none',
+  merge_sends: 'the tracks have different sends or send rides (bounce them one by one, or make their sends identical), '
+    + 'or a modulator on their sends is full (remove one of its targets)',
   merge_inserts: 'a track has an insert chain; remove the inserts and merge or bounce again',
   freeze_noetig: 'a track with unfrozen notes has to be frozen before it can be measured',
   // Master A/B (areas/proj/master_ab.ts)
@@ -486,6 +506,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   muster_leer: 'that pattern slot is empty; write a pattern there first',
   kette_abgelehnt: 'the chain stopped: the core refused its next launch',
   maschine_fehlt: 'the place holds no machine of that kind (or the track is not a machine track)',
+  track_replaced: 'the track of this knob was replaced; read the knobs again',
   zu_viele_durchlaeufe: 'the machine row needs more than 64 passes to repeat (the conditions a:b and chance do not fit); simplify the conditions',
   durchlauf_zu_lang: 'a cell pass of direction pp or pp2 is longer than 256 beats at its speed; shorten the cell or raise the speed',
   zu_viele_ereignisse: 'the pattern unrolls into more events than the playback can hold; shorten it or reduce retrig, repeats or conditions',
@@ -600,7 +621,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   pfad_verboten: 'the folder is outside the folders the page may read (home, /media/<user>, /mnt)',
   ordner_leer: 'the folder holds no audio file that could be read',
   vorhoeren_nicht_da: 'the preview player is not available on this server',
-  kein_kopfhoerer: 'the preview plays on the headphone cue, and no headphones are connected',
+  kein_kopfhoerer: 'the preview plays on the headphones, and none are connected; choose them under SETTINGS, Audio, Headphones, then restart the studio',
   kern_ohne_vorhoerkanal: 'the running core has no preview channel; restart the studio',
   vorhoerer_start: 'the preview player could not start',
   vorhoerer_beendet: 'the preview player stopped while loading',
@@ -681,6 +702,11 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   vorbereitung_unbekannt: 'one of the tracks is not in the media library',
   vorbereitung_pflege_fehler: 'the library care report could not be made (is the media library reachable?)',
   vorbereitung_ausblenden_fehler: 'the list of hidden tracks could not be saved',
+  // drum machine sounds (areas/live/machine_sound_route.ts)
+  kein_takt_klang: 'that track plays no TAKT voice; a sample goes on a TAKT track',
+  kein_klang: 'that track has no sample, or there is no other sound to step to',
+  kit_leer: 'the folder holds no file whose name says which drum it is',
+  schnitt_unbekannt: 'that sampler cut does not exist',
 };
 
 // Text zu einem Grund; ein Grund ohne Eintrag bekommt einen englischen Rückfall (der Test hält die Tabelle vollständig)

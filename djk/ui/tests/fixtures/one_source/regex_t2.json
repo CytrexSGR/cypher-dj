@@ -1,0 +1,6 @@
+{
+  "DECK_AKTION": {
+    "source": "^deck\\/([1-4])\\/(hotcue\\/([1-8])|loop|sprung_plus|sprung_minus)$",
+    "flags": ""
+  }
+}

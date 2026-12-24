@@ -183,22 +183,24 @@ def test_the_core_unit_is_named_per_instance():
 
 def test_a_pause_file_or_a_running_core_is_not_silent_otherwise_it_is(tmp_path):
     pause = tmp_path / "pause"
-    aktiv = {"cypherdj-kern-j": False}
-    u = ruhe.pruefe("j", pause=pause, kern_aktiv=lambda e: aktiv.get(e, True), cdj_aktiv=lambda: False)
+    aktiv: set[str] = set()
+    seams = {"kerne": lambda: aktiv, "messung": lambda: False, "cdj_aktiv": lambda: False}
+    u = ruhe.pruefe("j", pause=pause, **seams)
     assert (u.still, u.grund) == (True, "")
-    aktiv["cypherdj-kern-j"] = True
-    u = ruhe.pruefe("j", pause=pause, kern_aktiv=lambda e: aktiv.get(e, True), cdj_aktiv=lambda: False)
+    aktiv.add("cypherdj-kern-j")
+    u = ruhe.pruefe("j", pause=pause, **seams)
     assert (u.still, u.grund) == (False, "kern")
     pause.write_text("")
-    assert ruhe.pruefe("j", pause=pause, kern_aktiv=lambda e: False, cdj_aktiv=lambda: False).grund == "pause"
-    assert ruhe.still("j", pause=pause, kern_aktiv=lambda e: False, cdj_aktiv=lambda: False) is False
+    aktiv.clear()
+    assert ruhe.pruefe("j", pause=pause, **seams).grund == "pause"
+    assert ruhe.still("j", pause=pause, **seams) is False
 
 
 def test_without_systemctl_there_is_no_core(monkeypatch):
     def kaputt(*a, **k):
         raise FileNotFoundError("systemctl")
     monkeypatch.setattr(subprocess, "run", kaputt)
-    assert ruhe.kern_laeuft("cypherdj-kern-j") is False
+    assert ruhe.aktive_kerne() == set()
 
 
 # ---- selecting stages and the window -----------------------------------------------------------------------------------------------------

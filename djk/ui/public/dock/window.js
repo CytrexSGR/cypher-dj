@@ -22,7 +22,9 @@ import { FACE_ARTEN } from '../production/insert_face.js';
 import { returnQuelleHall } from '../production/return_face.js';
 import { returnListe } from '../production/routing.js';
 import { baueHallFace } from '../face/reverb.js';
+import { stageWetPicture } from '../face/wet_stage.js';
 import { baueFrontplatte } from '../panel.js';
+import { normModWert } from '../mod_display.js';
 import { istSpace } from '../panel_kopf.js';
 import { baueSpaceKopf } from './space_kopf.js';
 import { baueStufenPopover } from '../production/insert_popover.js';
@@ -276,6 +278,10 @@ export function montiereFenster(hostRoh) {
         koerper.append(platz);
         if (voll && PARAMETER_ARTEN.includes(insert.art)) return parameterFenster(platz, leiste, strang, insert);   // the window page of a util or plugin stage
         if (insert.art !== 'bk') { platz.append(el('p', '', null, FENSTER_TEXT.keinFenster)); return null; }
+        // an echo or reverb graph shows what it does to the sound above its panel
+        const wetHost = el('div', 'w-fenster-wet', 'fenster-wet');
+        koerper.append(wetHost, platz);
+        const wet = stageWetPicture(wetHost, { insert: aktuell });
         // PRODUCTION (host.stufenPopover is its hook): a title-bar switch swaps the front panel for the K rows; a graph without a panel file shows the rows and no switch.
         // STUDIO has no such hook and keeps the plain panel window.
         const mitListe = typeof host.stufenPopover === 'function';
@@ -291,7 +297,10 @@ export function montiereFenster(hostRoh) {
           raeume(); zeigtListe = false;
           // Cypher Space: the room selector and LOAD IR swap this stage to another graph; the stage then has a new id, so its window opens again on the new one
           const raumKopf = istSpace(insert.graph) ? (kz) => { kopfWeg = baueSpaceKopf(host, kz, { strangId: strang.id, insertId: insert.id, panel: i.panel, beiGetauscht: (neu) => { oeffneStufe(strang.id, neu.id); } }).zerstoere; } : undefined;
-          panel = baueFrontplatte(platz, { panel: i.panel, regler: i.regler, breit: true, adapter: baueInsertAdapter(host.adapterCtx, strangKopf, insert.id), ...(raumKopf ? { kopf: raumKopf } : {}) });
+          const adapter = baueInsertAdapter(host.adapterCtx, strangKopf, insert.id);
+          const modKnopf = (param) => normModWert(host.projekt(), strang.id, `insert.${insert.id}.${param}`, adapter.get(param), globalThis.performance.now());
+          const slot = aktuell()?.slot;   // a filter curve of this stage gets the measured spectrum of what leaves it behind
+          panel = baueFrontplatte(platz, { panel: i.panel, regler: i.regler, breit: true, adapter, modKnopf, ...(raumKopf ? { kopf: raumKopf } : {}), ...(slot ? { spektrum: { tap: `ins/bk/${slot}:out` } } : {}) });
         };
         const schalterText = () => {
           schalter.textContent = zeigtListe ? 'Panel' : 'List';
@@ -319,7 +328,8 @@ export function montiereFenster(hostRoh) {
           if (gemerkt()) baueListe(); else baueTafel(i);
           if (schalter) { schalter.hidden = false; schalterText(); }
         });
-        return { aktualisiere: () => { panel?.aktualisiere?.(); liste?.aktualisiere(host.projekt()); }, zerstoere: () => { weg = true; kopfWeg?.(); panel?.zerstoere?.(); liste?.zerstoere(); } };
+        return { aktualisiere: () => { wet?.refresh(); panel?.aktualisiere?.(); liste?.aktualisiere(host.projekt()); },
+          zerstoere: () => { weg = true; wet?.destroy(); kopfWeg?.(); panel?.zerstoere?.(); liste?.zerstoere(); } };
       },
     });
   }

@@ -4,7 +4,8 @@ Two paths:
 - `erkenne_datei` / the child: key_energy (mode `offen`, M22) on the file for the key and `werkstatt.stimmung.eigen` for the tuning. Both need
   the Essentia / keyfinder environment, so the CLI starts this module as a child (`python -m inhalt.adapter_key --pfad F`) with the
   interpreter named by the environment variable `CYPHERDJ_MIK_PYTHON` (default `~/cypher-dj/cues/venv-mik/bin/python`, the interpreter the
-  bench used). The child prints one JSON line on stdout; everything else goes to stderr. Nothing is installed.
+  bench used; without it the workshop, see `mik_python`). The child prints one JSON line on stdout; everything else goes to stderr. Nothing is
+  installed.
 - `aus_material`: key and tuning from the workshop's material.json (`werkstatt.stimmung`), the fallback and the offline path.
 
 One table maps Camelot codes to ARA's key description (circle-of-fifths root from C, 12-entry interval table, name); `tests/test_adapter_key.py`
@@ -137,12 +138,18 @@ def erkenne_datei(pfad) -> dict:
 
 def mik_python() -> str:
     """The interpreter of the key_energy environment: `CYPHERDJ_MIK_PYTHON`, else `$CYPHERDJ_MIK/bin/python` (the variable key_energy itself
-    reads for keyfinder-stdin; the CI image sets it to /opt/mik), else ~/cypher-dj/cues/venv-mik/bin/python."""
+    reads for keyfinder-stdin; the CI image sets it to /opt/mik), else ~/cypher-dj/cues/venv-mik/bin/python; where that does not exist, the
+    workshop (next to the code, else the one `cypher-dj workshop` set up): it has Essentia, and key_energy works without keyfinder-stdin."""
     if os.environ.get(MIK_PYTHON_ENV):
         return os.environ[MIK_PYTHON_ENV]
     if os.environ.get("CYPHERDJ_MIK"):
         return str(Path(os.environ["CYPHERDJ_MIK"]) / "bin" / "python")
-    return str(MIK_PYTHON_STANDARD)
+    if MIK_PYTHON_STANDARD.is_file():
+        return str(MIK_PYTHON_STANDARD)
+    if str(DJK) not in sys.path:
+        sys.path.append(str(DJK))
+    from ablage import workshop
+    return workshop.installed_python(None, DJK) or str(MIK_PYTHON_STANDARD)
 
 
 def im_kind(pfad, python: str | None = None, skript: str | None = None, timeout_s: float = KIND_TIMEOUT_S) -> dict:

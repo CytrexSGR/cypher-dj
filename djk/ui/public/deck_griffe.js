@@ -1,7 +1,7 @@
 // Deck controls: raster, hotcues, loops, pads, handles.
 import { ScrubZieher } from './scrub.js';
 import { laengeFrames } from './wave.js';
-import { $, $$, deckAnsicht, melde, zustand } from './page_state.js';
+import { $, $$, BUCHSTABE, deckAnsicht, melde, zustand } from './page_state.js';
 import { exportTaste, holeJson } from './live_view.js';
 import { sichernTaste } from './deck_loop_sichern.js';
 import { uhrKopf } from './loop_rec_view.js';
@@ -146,7 +146,7 @@ export function bindeDeckBedienung(n, d) {
     for (const x of $$('[data-cueart]', d)) x.classList.toggle('an', x === b);
   });
   $('[data-muell]', d).addEventListener('click', () => setzeMuell(n, !a.muell));
-  $('[data-sync]', d).addEventListener('click', () => deckPost('/deck/start', { deck: n, ab: 'takt' }, `Sync deck ${n}`));
+  $('[data-sync]', d).addEventListener('click', () => deckPost('/deck/start', { deck: n, ab: 'takt' }, `Sync deck ${BUCHSTABE[n]}`));
   for (const b of $$('[data-raster]', d)) b.addEventListener('click', () => {
     a.rasterWahl = Number(b.dataset.raster);
     for (const x of $$('[data-raster]', d)) x.classList.toggle('an', x === b);

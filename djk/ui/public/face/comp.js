@@ -1,9 +1,11 @@
 // Device faces: the compressor. The maths of the drawn transfer curve (pure, pinned to comp_dsp by the golden table djk/instruments/comp_dsp/tests/data/kennlinie.csv)
 // and the builder of the face: the curve display and the knob plate. Used for the insert compressor (production/insert_face.js) and, later, the channel compressor.
 import { kennlinie } from '../effects.js';
+import { entityAlternation, pultStreamNumbers } from '../pult.js';
 import { KOMP_PARAMETER, GLUE_RATIO, GLUE_ATTACK, GLUE_RELEASE, GLUE_VORLAGEN, glueStufe } from '../production/inserts.js';
 import { baueAnzeige, baueMeter, baueSpitzenBalken, pegelAnzeigbar } from './display.js';
 import { baueReglerPlatte } from './frame.js';
+import { buildHistory, collect, createHistory } from './history.js';
 
 export const KOMP_ACHSEN = { x: { min: -60, max: 0 }, y: { min: -60, max: 24 } };
 
@@ -34,9 +36,12 @@ export function kompKurve(e, schritt = 0.5) {
   return aus;
 }
 
+// every channel with a compressor of its own: the strips and players of the console table, and the stream compressors erz/<n>
+const KOMP_KANAL = new RegExp(String.raw`^komp\/(${entityAlternation('place')}|${entityAlternation('player')}|erz\/(?:${pultStreamNumbers.join('|')}))$`);
+
 /** The channel compressor's level report (/e/stufe_pegel, kanal `komp/<channel>`) into the store {channel: {ein, aus, t}}; false for a report that is not for a channel or has a non-finite level. */
 export function kompPegelAufnehmen(stand, f, jetzt) {
-  const m = /^komp\/((?:deck|erz|pad)\/[0-9]+)$/.exec(typeof f?.kanal === 'string' ? f.kanal : '');
+  const m = KOMP_KANAL.exec(typeof f?.kanal === 'string' ? f.kanal : '');
   if (!m || typeof f.ein_db !== 'number' || typeof f.aus_db !== 'number' || !Number.isFinite(f.ein_db) || !Number.isFinite(f.aus_db)) return false;
   stand[m[1]] = { ein: f.ein_db, aus: f.aus_db, t: jetzt };
   return true;
@@ -95,7 +100,8 @@ function baueNadel(host) {
 const LOKAL_MS = 800;   // a value the hand just set is shown for this long, before the project echoes it
 
 /** The compressor face into `host`: the curve display above the knob plate. quelle = {parameter, get(name), set(name, v), ende?(), gesperrt?(name),
- *  knie: 'regler' | {fest: number}, an: {get(), set(b)}, schluessel, gr?(jetzt), pegel?(jetzt) -> {ein, aus} in dBFS or null}. Returns {aktualisiere(), verwerfe(name?), live(jetzt) -> boolean, zerstoere()}. */
+ *  knie: 'regler' | {fest: number}, an: {get(), set(b)}, schluessel, gr?(jetzt), pegel?(jetzt) -> {ein, aus} in dBFS or null, readings?(jetzt) and history? for the
+ *  peak history (history.js), keyed?() when an external key drives the stage}. Returns {aktualisiere(), verwerfe(name?), live(jetzt) -> boolean, zerstoere()}. */
 export function baueKompFace(host, quelle) {
   const d = host.ownerDocument ?? globalThis.document;
   const mk = (tag, klasse) => { const e = d.createElement(tag); e.setAttribute('class', klasse); return e; };
@@ -107,8 +113,11 @@ export function baueKompFace(host, quelle) {
   meterHost.append(titelGr);
   glueHost.hidden = true; nadelHost.hidden = true;
   oben.append(kurve, pegelHost, meterHost, nadelHost);
-  wurzel.append(schluesselZeile, glueHost, oben, platteHost);
+  const historyHost = mk('div', 'fa-komp-history');
+  wurzel.append(schluesselZeile, glueHost, oben, historyHost, platteHost);
   host.append(wurzel);
+  const history = quelle.history ?? (quelle.readings ? createHistory() : null);
+  const historyView = history ? buildHistory(historyHost, { mainHeight: 128, line: () => ({ db: einstellung().schwelle, label: quelle.keyed?.() ? 'THR (KEY)' : 'THR' }) }) : null;
   const meter = baueMeter(meterHost, { min: 0, max: 24, label: 'Gain reduction of the compressor', einheit: 'dB' });
   const balken = baueSpitzenBalken(pegelHost, { artikel: 'the compressor' });
   // the key: a read-only chip with the source (the insert compressor: it is changed in the parameter list), or a select when the source object offers the options
@@ -278,7 +287,10 @@ export function baueKompFace(host, quelle) {
     /** Forgets the values the hand just set (all, or one name) and redraws from the source: a refused write puts the knob back to the last confirmed value. */
     verwerfe(name) { if (name === undefined) lokal.clear(); else lokal.delete(name); this.aktualisiere(true); },
     /** one frame: the gain-reduction reading into the meter; true when the reading changed */
-    live(jetztZeit = jetzt()) { return zeigeGr(jetztZeit); },
-    zerstoere() { meter.zerstoere(); balken.zerstoere(); glue.nadel?.zerstoere(); platte.zerstoere(); wurzel.remove?.(); },
+    live(jetztZeit = jetzt()) {
+      if (historyView) { collect(history, quelle.readings?.(jetztZeit), jetztZeit); historyView.draw(history, jetztZeit); }
+      return zeigeGr(jetztZeit);
+    },
+    zerstoere() { historyView?.destroy(); meter.zerstoere(); balken.zerstoere();glue.nadel?.zerstoere(); platte.zerstoere(); wurzel.remove?.(); },
   };
 }

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fuehreAus } from '../project/commands.ts';
 import { neuesProjekt, pruefeProjekt, passtGeraetZiel } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { hkZielErlaubt, HK_BEREICH, istModulation } from '../project/envelope.ts';
 import { uebersetze } from '../project/playback.ts';
 import { laneWert } from '../project/lane.ts';
@@ -80,12 +81,11 @@ test('playback: a cc envelope on a track whose device is no Surge host is not wr
 // Q1: a SEQ pattern on a Surge track plays live. The SEQ deck is a top group of a live project; the live translator is the same `uebersetze`, so the cc envelope of the
 // pattern clip reaches the core as the lane geraet.cc103 of the host track, and the track leads into the container of the deck.
 test('Q1 live: the pattern of a SEQ deck on a Surge track is written to the live playback with its cc lane', () => {
-  let p = neuesProjekt('L');
-  p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
+  let p = livePlayer(undefined, 'L');
   p = ok(p, { befehl: 'seq_anlegen', platz: 2 });
   const g = p.gruppen.find((x) => x.seq);
   p = ok(p, { befehl: 'seq_folge_neu', gruppe_id: g.id, name: 'Lead', geraet: { art: 'wirt', name: 'surge', slot: 1 } });
-  const clip = p.spuren[0].clips[0];
+  const clip = p.spuren.find((s) => s.ausgang?.id === g.id).clips[0];
   p = ok(p, { befehl: 'noten_neu', clip_id: clip.id, noten: [{ beat: 0, laenge: 1, ton: 48, vel: 100 }] });
   p = ok(p, { befehl: 'huellkurve_setzen', clip_id: clip.id, ziel: 'geraet.cc103', punkte: [{ beat: 0, wert: 0.3, form: 'sprung' }, { beat: 2, wert: 0.9, form: 'sprung' }] });
   const w = uebersetze(p, opt);

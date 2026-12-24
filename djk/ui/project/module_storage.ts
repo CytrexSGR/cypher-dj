@@ -5,6 +5,7 @@
 // loop into A and B) is a new module with its own folder. The folder is named <name>-<4 hex of the id> (modulOrdnerName); the id inside modul.json
 // stays the reference everywhere, and a folder named by the bare id (the old form) or renamed by hand is found again by that id
 // (modulOrdner). A group without modul.id (no origin from the export) uses the content hash (modulId).
+import { playerOfPlace } from '../../contract/pult.ts';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { ablageOrdner } from '../paths.ts';
@@ -12,6 +13,7 @@ import { lesbarerName } from '../names.ts';
 import path from 'node:path';
 import { MAX_BK_SPUREN, MAX_GRUPPEN, MAX_KIT_GERAETE, MAX_SPUREN, istBlendZiel, istKettenZiel, neueId, ersterFreierPlatz } from './model.ts';
 import type { Gruppe, Herkunft, ModulHerkunft, Projekt, Spur } from './model.ts';
+import type { PlaceNumber } from './model_types.ts';
 import { slotPlatz, type Slot } from './live.ts';
 import { schreibeAtomar } from '../atomar.ts';
 
@@ -220,11 +222,14 @@ export function setzeModulEin(p0: Projekt, j: ModulDateiInhalt, o: EinsetzOption
       + `${j.gruppen.length} free groups` });
   }
   const top = j.gruppen[0];
-  let ort: 1 | 2 | 3 | 4 | null = null;
+  let ort: PlaceNumber | null = null;
   if (p.live) {
     // a wanted place that is taken refuses; else the module sits in the first free place (leer or track, scanning 3, 4, 1, 2)
     if (o.slot !== undefined) {
       const t = p.plaetze?.[slotPlatz(o.slot) - 1]?.typ;
+      if (playerOfPlace(slotPlatz(o.slot)) === null && t !== 'loops') {
+        throw new EinsetzFehler(409, 'platz_kein_player', { slot: o.slot, text: `place ${o.slot} has no player: a module there would be silent` });
+      }
       if (t !== 'leer' && t !== 'track') throw new EinsetzFehler(409, 'slot_belegt', { slot: o.slot, text: `place ${o.slot} is taken` });
       ort = slotPlatz(o.slot);
     } else {

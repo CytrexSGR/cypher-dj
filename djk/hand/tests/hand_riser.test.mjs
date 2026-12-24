@@ -34,7 +34,8 @@ test('riser: the schema names the six actions and the description gives the layo
   const x = (await c.listTools()).tools.find((y) => y.name === 'riser');
   assert.deepEqual(x.inputSchema.properties.aktion.enum, ['laden', 'einstellen', 'stand', 'spielen', 'rendern', 'clip']);
   const d = werkzeugVoll('riser', x.description);
-  assert.match(d, /tracks 1 and 2/);
+  assert.match(d, /half of the player/);
+  assert.deepEqual([x.inputSchema.properties.track.maximum, x.inputSchema.properties.deck], [8, undefined]);
   assert.match(d, /0\.5 \+ 4\.5 \* menge\^1\.3/);
   assert.match(d, /round\(2 \+ 12 \* menge\)/);
   assert.match(d, /enters mid-way/);
@@ -45,11 +46,11 @@ test('riser: the schema names the six actions and the description gives the layo
 test('riser: every action posts the right route with the body unchanged', async (t) => {
   const { c, gesehen } = await verbinde(t);
   const faelle = [
-    [{ aktion: 'laden', deck: 1, quelle: { clip_id: 'c1' }, scheiben: SCHEIBEN, einstellung: EIN }, 'POST', '/riser/laden', { deck: 1, quelle: { clip_id: 'c1' }, scheiben: SCHEIBEN, einstellung: EIN }],
-    [{ aktion: 'einstellen', deck: 2, menge: 0.8, charakter: 'eng', mix: 0.5 }, 'POST', '/riser/einstellen', { deck: 2, menge: 0.8, charakter: 'eng', mix: 0.5 }],
-    [{ aktion: 'stand', deck: 2 }, 'GET', '/riser/stand?deck=2', null],
-    [{ aktion: 'spielen', deck: 1, pad: 9 }, 'POST', '/riser/spielen', { deck: 1, pad: 9 }],
-    [{ aktion: 'rendern', deck: 1 }, 'POST', '/riser/rendern', { deck: 1 }],
+    [{ aktion: 'laden', track: 1, quelle: { clip_id: 'c1' }, scheiben: SCHEIBEN, einstellung: EIN }, 'POST', '/riser/laden', { track: 1, quelle: { clip_id: 'c1' }, scheiben: SCHEIBEN, einstellung: EIN }],
+    [{ aktion: 'einstellen', track: 5, menge: 0.8, charakter: 'eng', mix: 0.5 }, 'POST', '/riser/einstellen', { track: 5, menge: 0.8, charakter: 'eng', mix: 0.5 }],
+    [{ aktion: 'stand', track: 5 }, 'GET', '/riser/stand?track=5', null],
+    [{ aktion: 'spielen', track: 1, pad: 9 }, 'POST', '/riser/spielen', { track: 1, pad: 9 }],
+    [{ aktion: 'rendern', track: 1 }, 'POST', '/riser/rendern', { track: 1 }],
     [{ aktion: 'clip', rev: 7, clip_id: 'c1', bereich: { von: 24000, bis: 48000 }, wort_beat: 16, einstellung: EIN, spur_id: 's1', name: 'swell' }, 'POST', '/wave/riser',
       { rev: 7, clip_id: 'c1', bereich: { von: 24000, bis: 48000 }, wort_beat: 16, einstellung: EIN, spur_id: 's1', name: 'swell' }],
   ];
@@ -65,8 +66,8 @@ test('riser: every action posts the right route with the body unchanged', async 
 test('riser: an unknown action and a bad request are refused before any request', async (t) => {
   const { c, gesehen } = await verbinde(t);
   const schlecht = [
-    { aktion: 'quatsch', deck: 1 }, { aktion: 'laden', deck: 3, quelle: { sha: 'a' }, scheiben: SCHEIBEN }, { aktion: 'laden', deck: 1, quelle: { sha: 'a' }, scheiben: [] },
-    { aktion: 'stand' }, { aktion: 'spielen', deck: 1 }, { aktion: 'spielen', deck: 1, pad: 17 }, { aktion: 'rendern', deck: 0 }, { aktion: 'einstellen' },
+    { aktion: 'quatsch', track: 1 }, { aktion: 'laden', track: 9, quelle: { sha: 'a' }, scheiben: SCHEIBEN }, { aktion: 'laden', track: 1, quelle: { sha: 'a' }, scheiben: [] },
+    { aktion: 'stand' }, { aktion: 'spielen', track: 1 }, { aktion: 'spielen', track: 1, pad: 17 }, { aktion: 'rendern', track: 0 }, { aktion: 'einstellen' },
     { aktion: 'clip', clip_id: 'c', bereich: { von: 0, bis: 100 }, wort_beat: 8 }, { aktion: 'clip', rev: 1, clip_id: 'c', bereich: { von: 100, bis: 100 }, wort_beat: 8 },
     { aktion: 'clip', rev: 1, clip_id: 'c', bereich: { von: 0, bis: 100 }, wort_beat: -1 },
   ];

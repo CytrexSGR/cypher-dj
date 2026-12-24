@@ -37,10 +37,10 @@ def gruende_listen(q: Quelle) -> dict[str, list[str]]:
     for zeile in unter.split("\n"):
         if zeile.startswith("| `"):
             spalten = vertragstext._tabellenspalten(zeile)
-            if "Kern" in spalten[1]:
+            if re.search(r"\b(?:Kern|core)\b", spalten[1]):   # the "from" column: the document is English, a few rows still say Kern
                 kern |= set(vertragstext._namen(spalten[0]))
     if not kern:
-        raise ParserFehler("INTERFACES §16.2: keine Zeile mit Vergeber Kern")
+        raise ParserFehler("INTERFACES §16.2: no row issued by the core, parser blind or source rebuilt")
     listen["G02 §16.2 vom Kern"] = sorted(kern)
     literale: set[str] = set()
     for rel in q.dateien("djk/core/src", ".cpp"):
@@ -81,7 +81,7 @@ def _pruefe_gruende(q: Quelle, befunde: list[str]) -> None:
 def zielart_listen(q: Quelle) -> dict[str, list[str]]:
     wo = "INTERFACES §7.2"
     spec = q.lies("docs/architecture/INTERFACES.md")
-    start = _index(spec, "- `ziel`: ein Regler-Pfad (§1.5)", wo)
+    start = _index(spec, "- `ziel`: a control path (§1.5)", wo)
     stueck = spec[start:_index(spec, "- `quant`", wo, start)]
     listen = {"Z01 INTERFACES §7.2": sorted(set(re.findall(r"`(arr/[a-z_]+)`", stueck)))}
     if not listen["Z01 INTERFACES §7.2"]:

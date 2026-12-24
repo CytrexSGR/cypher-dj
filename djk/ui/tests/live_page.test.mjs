@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { neuesProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { baueModul, baueNeuePfade, modulAmPlatz } from '../project/live.ts';
 import { modulAnsicht, oeffneLive, tonartAnsicht, kanalAnsicht, kanalKennung, istKanalZustand, SLOTS } from '../public/live_module.js';
 const importVon = (datei, vor = './') => new RegExp(`from '${(vor + datei).replace(/[.]/g, '\\.')}'`);   // the file name stays a plain literal so the export's file renaming rewrites it too (a regex literal escapes the dot and escapes the rewrite)
@@ -17,7 +18,7 @@ const HASH = 'c'.repeat(64), D = (n) => ({ sha256: n.repeat(64), pfad: `/x/${n}.
 const herkunft = (extra = {}) => ({ quelle_sha256: HASH, titel: 'Night <Drive>', kuenstler: 'Art', fassung: '1', basis_bpm: 120, von_beat: 4, laenge_beats: 16, bpm: 126,
   tonart: '8A', datum: '2026-11-12', ...extra });
 const LOOP = { ...D('e'), beats: 16, frames: 16 * 24000 };
-const live = () => { const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
 const vier = () => ({ drums: D('1'), bass: D('2'), other: D('3'), vocals: D('4') });
 
 test('no open project, or a production project: the panel is closed (offen false), no slot cards', () => {
@@ -31,7 +32,7 @@ test('the live container without a stems place has no slot card; a module is add
   assert.deepEqual(a.slots, []);
   const p = baueModul(baueModul(live(), 'D', LOOP, {}, herkunft()), 'B', LOOP, {}, herkunft());
   assert.deepEqual(modulAnsicht(p, {}, null).slots.map((s) => [s.slot, s.kanal.pfad, s.leer]), [['B', 'deck/2', false], ['D', 'pad/2', false]], 'in place order, on the strip of the container');
-  assert.deepEqual(SLOTS, ['A', 'B', 'C', 'D']);
+  assert.deepEqual(SLOTS, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);   // U3: a module goes to every place but the loop player's
 });
 
 test('a module with four stems: title (escaped), origin, module fader, one original fader per stem, clear button, state ready', () => {
@@ -82,7 +83,8 @@ test('wiring: EXPORT button on decks 1 to 3 in the loop row, the loop deck conta
   assert.match(app, importVon('live_module.js'));
   assert.match(app, /data-exportloop/);
   assert.doesNotMatch(html, /id="live-panel"|class="live-slot"|data-slot=/, 'the module panel is gone from the page');
-  assert.deepEqual([...html.matchAll(/<div class="loopdeck" data-deck="(\d)"><\/div>/g)].map((m) => m[1]), ['1', '2'], 'two empty loop deck containers (the deck view fills them)');
+  assert.doesNotMatch(html, /class="loopdeck"/, 'index.html holds no loop deck place');
+  assert.match(fs.readFileSync(path.join(HIER, '..', 'public', 'page_build.js'), 'utf8'), /'data-player': '1'/, 'page_build builds the one loop player container (the player view fills it)');
   assert.match(app, /case 'modul'/);
 });
 
@@ -136,8 +138,8 @@ test('the module of place C plays on the channel of container C: open or closed 
 });
 
 test('the channel key of the live view covers the four containers; only the fader and trim rows of a container strip count', () => {
-  assert.equal(kanalKennung({}), 'falsefalsefalsefalse');
-  assert.equal(kanalKennung({ 'deck/2/fader': -6, 'pad/2/trim': 0, 'pad/2/fader': -3 }), 'falsetruefalsetrue');
+  assert.equal(kanalKennung({}), 'false'.repeat(8));
+  assert.equal(kanalKennung({ 'deck/2/fader': -6, 'pad/2/trim': 0, 'pad/2/fader': -3 }), 'falsetruefalsetrue' + 'false'.repeat(4));
   for (const pfad of ['deck/1/fader', 'deck/2/trim', 'pad/1/fader', 'pad/2/trim']) assert.equal(istKanalZustand(pfad), true, pfad);
   for (const pfad of ['deck/3/fader', 'pad/3/trim', 'erz/1/fader', 'deck/1/pfl', 'pad/1/fader/x', 'master/fader', '', undefined]) assert.equal(istKanalZustand(pfad), false, String(pfad));
 });

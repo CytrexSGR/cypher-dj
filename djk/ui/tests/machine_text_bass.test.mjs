@@ -9,7 +9,8 @@ import path from 'node:path';
 import { liveAufbau } from './support/live_module.mjs';
 import { maschinenBereich } from '../areas/live/machine.ts';
 import { alsAntwort } from '../areas/proj/area.ts';
-import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { rolleZeileAus } from '../project/machine_ausrollen.ts';
 import { leseMaschinenText, maschinenTextBefehle, schreibeMusterText, BASS_BAHNEN } from '../project/machine_text.ts';
@@ -17,7 +18,7 @@ import { leseMaschinenText, maschinenTextBefehle, schreibeMusterText, BASS_BAHNE
 const LATCHED = [24, 25, 26, 27, 28, 29, 30];     // k25..k31 as indices 0..63
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const live = () => {
-  const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  const p = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
   return p;
 };
 const valide = (p) => { const u = pruefeProjekt(JSON.parse(JSON.stringify(p))); assert.ok('projekt' in u, JSON.stringify(u)); };

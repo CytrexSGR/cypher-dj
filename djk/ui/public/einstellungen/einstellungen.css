@@ -61,6 +61,7 @@ input[type=text], input[type=password], select { width: 100%; }   /* the look is
 .fuehrung .optionen { display: grid; gap: 6px; margin: 10px 0; }
 .fuehrung .option { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--karte-radius); cursor: pointer; overflow-wrap: anywhere; }
 .fuehrung .option input { flex: none; }
+.fuehrung .option:has(input:disabled) { opacity: 0.55; cursor: default; }
 .fuehrung .knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .fuehrung .knoepfe .platz { flex: 1 1 auto; }
 .fuehrung .fortschritt { font-size: 18px; margin: 8px 0; }

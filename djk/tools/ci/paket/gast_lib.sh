@@ -3,6 +3,11 @@
 
 URL=${URL:-http://127.0.0.1:47300}
 
+# cue_links: where the core's cue_L and cue_R are linked in the sound server, comma separated; empty without headphones.
+cue_links() {
+  pw-link -l 2>/dev/null | awk '/^[^ ]/{on = ($0 == "cypherdj-kern:cue_L" || $0 == "cypherdj-kern:cue_R"); next} on && /\|->/{print $2}' | paste -sd, -
+}
+
 # kern_status: the transport state of the project arrangement from /proj/aktuell (kern.status: 0 stopped, 1 waiting, 2 playing, 3 a freeze or
 # resample tap runs); empty when the studio does not answer. Not the beat of /lage: that clock runs free at the tempo with the transport
 # stopped (measured: 128 bpm, advancing with no project playing), so it says nothing about playing.

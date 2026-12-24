@@ -206,7 +206,9 @@ int main() {
     // live hash re-pinned 2026-12-15: the channel strip bypasses the isolator at neutral EQ and kill (f1531d6f7), so the live master no longer carries the
     // phase rotation of the neutral all-pass; with only the three isolator files of c6bbc3920 back it was 4272189527821843392. The render hash (production tap,
     // no strip) and every onset / latency number of this test did not move. Render re-pinned 2026-11-30: table BLEP saw (osz.rs).
-    PRUEF(l.h == 15577010624138216015ull && r.h == 3920127184220718927ull);
+    // Both re-pinned 2026-12-22 (ADR 053, balance pan law on tracks). Old against new build: the render hash buffer is sqrt(2) times the old one (to 6e-8 of the
+    // peak); the live master runs into the limiter, and with both track faders 3.01 dB down it is bit for bit the old one.
+    PRUEF(l.h == 10170505741271854968ull && r.h == 17014869701226240636ull);
   }
   // 4 grenze
   {
@@ -234,6 +236,36 @@ int main() {
     PRUEF(b.onset == nur_frei.onset + 138);   // the latency-free strip alone is held back by 69 + 69
     PRUEF(std::llabs(a.onset - b.onset) <= 0);
     PRUEF(ra.onset == rb.onset);
+  }
+  // 6 rack (AM-3): the members of a rack have their own graphs; a latent one holds the other members and the other strips back, so that all of them sound at the same sample. The
+  //   limiter is a pure delay for this quiet signal: a rack of one latent and one latency-free graph is then bit for bit a rack of two latent ones.
+  {
+    const auto glied = [](const char* id, const char* graph) {
+      return std::string("{\"id\":\"") + id + "\",\"art\":\"intern\",\"geraet\":\"bk\",\"graph\":\"" + graph + "\",\"parameter\":{\"k1\":0.5}}";
+    };
+    const auto rack = [&](const char* g1, const char* g2) {
+      return "{\"nr\":1,\"art\":\"intern\",\"geraet\":\"rack\",\"kette\":0,\"glieder\":[" + glied("a", g1) + "," + glied("b", g2) +
+             "],\"noten\":[{\"id\":\"c1/n1\",\"beat\":0.5,\"laenge\":0.5,\"ton\":57,\"vel\":100}]}";
+    };
+    const Live nur_frei = live(ab.pfad, bk, frei2, 0), nur_lat = live(ab.pfad, bk, lat1, 0);
+    const Live gemischt = live(ab.pfad, bk, rack("g69", "g0"), 0), gedreht = live(ab.pfad, bk, rack("g0", "g69"), 0), latent = live(ab.pfad, bk, rack("g69", "g69"), 0),
+               frei = live(ab.pfad, bk, rack("g0", "g0"), 0), bahn = live(ab.pfad, bk, rack("g69", "g0"), 0, 4);
+    const Live daneben = live(ab.pfad, bk, rack("g69", "g0") + "," + frei2, 1);
+    std::printf("6 rack live: errors '%s' '%s'; onsets mixed %lld / %lld (lanes %lld), latent %lld, free %lld, the other track beside the mixed rack %lld (alone: free %lld, latent %lld); "
+                "mixed = latent bit for bit: %d %d %d\n",
+                gemischt.fehler.c_str(), frei.fehler.c_str(), static_cast<long long>(gemischt.onset), static_cast<long long>(gedreht.onset), static_cast<long long>(bahn.onset),
+                static_cast<long long>(latent.onset), static_cast<long long>(frei.onset), static_cast<long long>(daneben.onset), static_cast<long long>(nur_frei.onset),
+                static_cast<long long>(nur_lat.onset), gemischt.h == latent.h, gedreht.h == latent.h, path.h == latent.h);
+    PRUEF(gemischt.fehler.empty() && gedreht.fehler.empty() && latent.fehler.empty() && frei.fehler.empty() && daneben.fehler.empty());
+    PRUEF(frei.onset == nur_frei.onset && frei.delays == 0);   // positive control: a rack without latency is untouched
+    PRUEF(latent.onset == nur_lat.onset);                      // the rack's latency is counted like a track's
+    PRUEF(gemischt.onset == nur_lat.onset && daneben.onset == nur_lat.onset);
+    PRUEF(gemischt.h == latent.h && gedreht.h == latent.h && path.h == latent.h);
+    const Off r_gemischt = render(o.pfad, bk, rack("g69", "g0"), 0), r_latent = render(o.pfad, bk, rack("g69", "g69"), 0);
+    std::printf("6 rack render: '%s' onsets %lld / %lld, pdc %d / %d, bit for bit %d\n", r_gemischt.fehler.c_str(), static_cast<long long>(r_gemischt.onset),
+                static_cast<long long>(r_latent.onset), r_gemischt.pdc, r_latent.pdc, r_gemischt.h == r_latent.h);
+    PRUEF(r_gemischt.fehler.empty() && r_gemischt.pdc == 69 && r_latent.pdc == 69);
+    PRUEF(r_gemischt.onset == r_latent.onset && r_gemischt.h == r_latent.h);
   }
   PRUEF_ENDE();
 }

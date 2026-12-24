@@ -1,6 +1,6 @@
 // Pattern swarm task T2: POST/GET /schwarm against the real page server (own temp folders and ports of the test instance, see support/echter_server.mjs)
 // with a real check child; the stream processes are stand-ins that answer every new group like a process that lands it. The core is a log,
-// the clock is set by hand (120 BPM = 2 beats per second). The leader pattern and the foreign write are written into the stream folder directly,
+// the clock is set by hand and stands (see STEHT). The leader pattern and the foreign write are written into the stream folder directly,
 // which is what POST /strudel does at the end.
 // It also measures how long one generation step takes (`dauer_ms`, printed with t.diagnostic): the number behind VORLAUF_BEATS in schwarm.ts.
 import test from 'node:test';
@@ -15,8 +15,11 @@ belegeTestInstanz();
 process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '30000';   // the check child limit is a load limit, not what these tests examine
 const T = { timeout: 300_000 };
 const CYPHER = { 'x-djk-quelle': 'cypher' };
-const BPM = 120;   // 2 beats per second: the step (about 0.5 s) fits the lead time of 4 beats; at 240 BPM the group lands a bar late when the step starts at the first moment of the window (measured, see schwarm.ts)
-const tackt = (o, beat, bpm = BPM) => { o.kern.uhr = { sample: 0, mono_ns: Number(process.hrtime.bigint()), beat, bpm, bpm_pro_s: 0 }; };
+const BPM = 120;   // the tempo of the lead time figure below: the step (about 0.5 s) fits 4 beats; at 240 BPM the group lands a bar late when the step starts at the first moment of the window (measured, see schwarm.ts)
+// The clock stands (almost no beats pass in a test): a running one reached the next boundary by itself while a loaded machine was still between two lines
+// of a test, so a step ran that no line had asked for (generation 3 instead of 2), or the asked one landed a bar late.
+const STEHT = 0.001;
+const tackt = (o, beat) => { o.kern.uhr = { sample: 0, mono_ns: Number(process.hrtime.bigint()), beat, bpm: STEHT, bpm_pro_s: 0 }; };
 const schlafe = (ms) => new Promise((f) => setTimeout(f, ms));
 const bis = async (f, ms = 30000) => { const t0 = Date.now(); while (!(await f())) { if (Date.now() - t0 > ms) return false; await schlafe(20); } return true; };
 const liesJson = (d) => { try { return JSON.parse(fs.readFileSync(d, 'utf8')); } catch { return null; } };
@@ -56,7 +59,7 @@ async function aufbau(t, name, versatz) {
   const text = (st) => fs.readFileSync(path.join(ordner(st), 'strom1.js'), 'utf8');
   const start = (extra = {}) => s.post('/schwarm', { aktion: 'start', fuehrer: { strom: 1 }, stimmen: STIMMEN, takte: 1, seed: 7, ...extra }, CYPHER);
   // put the clock into the lead time of the next boundary
-  const vorGrenze = (rest = 0.25, bpm = BPM) => tackt(s.o, s.o.schwarm.naechsteGrenze - VORLAUF_BEATS + rest, bpm);
+  const vorGrenze = (rest = 0.25) => tackt(s.o, s.o.schwarm.naechsteGrenze - VORLAUF_BEATS + rest);
   return { ...s, ordner, lage, text, start, vorGrenze };
 }
 const sechzehn = /note\("\[(?:\S+ ){15}\S+\]"\)\.velocity\("\[(?:\S+ ){15}\S+\]"\)/;
@@ -85,7 +88,7 @@ test('one generation step: generation 2 sounds from the boundary, the step takes
   const vorher = [s.text(5), s.text(6)];
   const grenze = s.o.schwarm.naechsteGrenze;
   s.log.length = 0;
-  s.vorGrenze(0.25, 12);   // a slow clock (0.2 beats per second): the 3.75 beats of lead time are 19 s, so a loaded runner still lands on the boundary (CI 724 took longer than 1.9 s)
+  s.vorGrenze();
   assert.ok(await bis(() => s.log.some((x) => x.typ === 'schwarm_schritt')), 'the step finished');   // the generation number moves before the write, the log line comes after it
   assert.equal((await s.lage()).generation, 2);
   const z = s.log.find((x) => x.typ === 'schwarm_schritt');

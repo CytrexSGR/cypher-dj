@@ -32,7 +32,7 @@ endif()
 
 file(GLOB QUELLEN CONFIGURE_DEPENDS ${D}/src/*.cpp)
 add_library(cypherdj_hand STATIC ${QUELLEN})
-target_include_directories(cypherdj_hand PUBLIC include PRIVATE src)
+target_include_directories(cypherdj_hand PUBLIC include PRIVATE src ${D}/../include)
 target_link_libraries(cypherdj_hand PUBLIC cypherdj::stellwerk)
 hand_ziel(cypherdj_hand)
 add_library(cypherdj::hand ALIAS cypherdj_hand)

@@ -14,7 +14,7 @@ Playing over running decks with the DJ streams is a different job: that is `djk-
 music that can become a song, you are here.
 
 **First step of every session: call `ueberblick` once, before anything else.** It reads what the studio holds right now (streams,
-the four places and what sits in them, graphs, loop decks, returns, the stock of kits, presets and Surge patches) and changes
+the places and what sits in them, graphs, the loop player, returns, the stock of kits, presets and Surge patches) and changes
 nothing. Then `jam {}` shows the module you play in.
 
 **Your own notes:** read `references/own-notes.md` if it has entries; write what you learn there, not into the other files: an update keeps this file and replaces the others.
@@ -166,7 +166,7 @@ playing. No scene is written for it, but the `stand` lines of the tracks that ch
 ## Silence on request
 
 When they say stop, silence comes first and words after: one call, `jam {stopp: true}`. It needs no module read before it.
-When the whole room must fall silent (decks, groove machines, loop decks and Strudel streams too), `stille {alles: true}` also stops the
+When the whole room must fall silent (decks, groove machines, the loop player and Strudel streams too), `stille {alles: true}` also stops the
 transport that plays the jam tracks, and answers what it stopped (`gestoppt`), what it could not (`nicht_gestoppt`, a transport the human started
 stays) and `master_pegel`. With the transport stopped a write applies at once and nothing swaps; the next start plays the state as it is.
 `ki_gestoppt` means the human pressed Stop Cypher: your writes are refused until they lift it (a dry run `pruefen: true` is not).

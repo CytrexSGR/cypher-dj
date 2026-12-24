@@ -422,3 +422,135 @@ Each decision below is DECIDED (Cypher default, Andreas may override); source: `
   defaults. Saving from a track carries its pins; `presets_speichern` takes `stifte`. The register hash adds the sorted pins only when present, so
   old hashes do not change. `baueBkGeraet` (project commands) accepts and validates `stifte` on a track device. The 8 v1 Kraken presets were repaired
   with the pins that reproduce their v1 modulation and 6 factory presets were added (`build_kraken_presets.py`). Tests: `tests/presets_stifte.test.mjs`.
+
+## Protected presets (2026-12-22)
+
+A protected factory preset keeps sounding as it did: the gate turns red when it does not. `protected/<device>/<slug>.json` holds
+one entry per preset (register id, date, hash of its settings, sound print), one file each, so that two branches that protect or
+accept different presets merge without a conflict. Only `werk:baukasten/...` and `werk:rb338/...` can be protected.
+
+**Protect one.** The preset file is in `factory/`, its graph is one the studio installs, and it names every knob of that graph that
+something listens to (RB-338: all eight parameters, `tune` included). Then, in `djk/instruments`:
+
+    cargo run --release -p baukasten_dsp --example preset_guard -- add werk:baukasten/<slug> werk:rb338/<slug>
+    git add ../ui/presets/protected
+
+`add` refuses with the list of what is missing, and writes nothing then. **A change you want** (preset, graph or engine): the same
+command with `accept`. Deleting the file of an entry ends the protection. `check` runs what the test runs. **Before a studio
+update**, for any folder of preset files, user presets included: `table [--graphs <installed graph folder>] <folder> >
+before.jsonl`, the same without `--graphs` from the new checkout, then `compare before.jsonl after.jsonl` (a table leaves nothing
+out: noisy presets can differ there on their own).
+
+**What is checked.** `instruments/modular_dsp/tests/preset_guard.rs`: completeness, the settings hash (device, graph, values,
+pins, modulation; words about the preset and the layout of the file are free), and a new render against the print.
+`tests/presets_protected.test.mjs`: the studio's catalogue offers the graph and `/presets/anwenden` puts the preset onto a track
+and a mixer channel with every knob set (an RB-338 preset: track only). `instruments/reverb_ffi/tests/bk_like_the_direct_render.rs`:
+the C interface the core plays through gives the same samples as the guard's render.
+
+**The print** (`instruments/modular_dsp/src/preset_guard.rs`): the voice count of the graph; a low, a soft middle and a high note,
+a chord and one note more than there are voices (one voice: a legato line instead of the last two); every drum of the kit loud,
+kick, snare and hat soft; effects a loud test signal followed for 4 s and a soft one for 1 s. Third-octave band levels from 31 Hz
+to 16 kHz per side over windows of half a second (the first 100 ms alone), and an envelope in steps of 100 ms (left, right, mono
+sum). Red: the voice count changed, the level of a side in a window moved by more than 0.75 dB, a band by more than 2.5 dB, or a
+step of the envelope by more than 2 dB, counting only what lies less than 45 dB under the loudest value of the preset.
+
+**Values left out.** Noise, chaos and long feedback move single values when nothing audible changed. `add` and `accept` render a
+modular preset three more times with velocities, effect input and knobs off the end stops disturbed by less than 0.000004; a value
+that moves by more than 0.3 of its limit there is stored as `ff` and not judged.
+
+**Where the limits come from** (2026-12-22, 455 protectable presets: 371 of the factory presets and 84 more that were on their way
+in). Every knob not on an end stop moved by 0.000001 (stand-in for another compiler or maths library): 1 goes red
+(`fx-hall-schimmer-pad-bloom`). Left out: 0.5 % of all values on average, 12 presets more than 5 %, at most 36 % (hall schimmer);
+it cost no detection in the two following measurements. A cutoff moved by a third of an octave: 197 of 229 go red. One tune knob by
+a semitone: 139 of 197 (15 of the rest render bit for bit as before). Engine changed, presets red: LFO rates doubled 124, envelope
+attack +8 ms 209, reverb time x1.5 23, voice stealing takes the newest 172, at most 4 voices 162, notes above G4 a quarter tone
+flat 238, two drum pads changed 3. An entry is about 2 KB; on 4 CPUs `check` took 20 s for 84 presets, `add` 82 s.
+
+**Not seen:** a few cents of pitch, modulation slower than the phrase or too shallow to move a band, effect tails past 4 s and
+instrument releases past 0.8 s, other notes, velocities and playing than the phrase (no pitch bend, mod wheel or knob movement),
+and what the core does around the instrument (arrangement, inserts, mixer). Pins and a modulation list do not reach a mixer channel
+(D29), so there a preset that has them sounds like the graph's defaults.
+
+## Surge presets (D30, 2026-12-22)
+
+**A preset may be a Surge state.** Device `surge` (origin `wirt`, no parameters). The preset holds `zustand: {sha256}`; the state is
+an `.fxp` file named by its content in `<root>/surge/zustand/`, so renaming and deleting a preset never touch a second file. The hash
+goes into the sound hash (verdicts, duplicates and preview cache stay per sound). Export carries the state inside the preset
+document; import checks it against the hash. Same store, bank and routes as every other preset.
+
+**The bench renders it offline** over Surge's CLAP (`hosts/carla/surge_render.py`, standard library only, a private `HOME`). The
+plugin runs at 120 bpm whatever the phrase's tempo: the studio host runs it at Carla's internal transport, which nothing sets. When
+the host follows the studio tempo, `WIRT_TEMPO` has to follow it.
+
+**The level is written into the state** (Surge's global volume), not computed beside it: -21.4 LUFS in the bench phrase of the
+preset's role, and no sample above -4.4 dBFS over that phrase and a stress test (one note held 16 s, a chord of six notes and
+further keys held 8 s, a short note on every key 24..96 at full velocity), counted for the loudest of all renders (a further pass
+of the same patch plays only the loudest probes again). A patch that is still too quiet at volume 0, or that the
+ceiling holds down, stays quieter. Bench and preview add one constant lift of 3.4 dB (never past -1 dBFS): the only difference
+between what is heard there and what is applied.
+
+**Drafts:** `/hoerbank/entwurf` takes `geraet: "surge"` with `datei` (a `.fxp` path) or `patch` (a library name), levels it and
+queues it like a Baukasten draft.
+
+**Apply:** onto a Surge track the state becomes the track's patch (`preset/<slug>-<sha8>` in the own sounds folder, never
+overwritten by another state) and its parameter map is cleared; onto `erz/2` or `erz/3` it is a `klang lade`. The host fades out
+over 0.2 s before a load (`hosts/carla/fade.py`), so a sounding note is not cut. A project that names such a patch needs that file
+in the own sounds folder: opening the project lays a missing or damaged one back from the user's or the factory states
+(`areas/proj/preset_sound.ts`), and where no store holds the state any more the open says which track plays another sound
+(`sound_notice`). Importing a preset file again puts a gone or damaged state file of that preset back.
+
+**SAVE CURRENT** of a running Surge keeps the host's state byte for byte: nothing is levelled, it stays as it was heard. It is
+measured the same way and warns (`pegel_spitze`) when it passes -1 dBFS.
+
+**Preview against studio** (23 levelled crosses of factory patches, bench phrase, CLAP offline against LV2 in `instrument_host.py` on a private
+sound server): median / largest difference 0.1 / 0.9 dB loudness, 0.24 / 2.7 dB highest sample, 0.4 / 1.7 dB mean over third
+octaves, 1.0 / 2.4 dB mean over the 50 ms envelope. Two renders of the same preview differ by about as much (0.1 / 0.7, 0.2 / 1.9,
+0.4 / 1.5, 0.8 / 3.8): many patches have random elements, so no render is the same twice, on either side. With the plugin at the
+phrase's 130 bpm the tempo-synced patches differed by up to 22 dB in the envelope.
+
+## BREED for Surge presets (D31, 2026-12-22)
+
+**One pot.** The kept presets of the device `surge` are the parents whatever their role, at least eight, under the graph name
+`surge` of the same BREED control, route and hand tool (`presets/surge_breed.ts`, `hosts/carla/surge_breed.py`).
+
+**Whole blocks, not knobs.** The first parent gives oscillators, mixer, wavetables, scene setup and volume; the second gives the
+whole shape (filter, envelopes, modulation with their step patterns) or one or two of these blocks; the effects come from either.
+Modulation routings travel with the parameter they move. Parents are loaded and saved by Surge first, so both are of one patch
+revision.
+
+**Sieve.** Parents, known sounds (other Surge presets and drafts) and children are all measured on note 48 held for 8 s, three
+renders each; a distance is the median over all pairs of renders. A child must keep 3 to 5.2 dB per band (the median between
+neighbouring parents, held in that range) and 1 dB more than the noise of either sound from everything known, lie inside what the
+parents measure (crest, harmonic share, sub share, DC, centroid), be audible and be below -60 dBFS 10 s after note off.
+
+**Role by sound.** bass, pad, pluck, keys or lead is read off the envelope and spectrum (bass: much of it lies below 100 Hz, that
+is below the note played); the role of the closest parent only decides where that leaves it open, a dark sound at the height of
+the note and a sustained polyphonic one. The child is levelled in the bench phrase of its role (D30) and dropped when the ceiling
+keeps it below -30 LUFS.
+
+**Under a minute.** No work is started after 45 s; what is finished by 53 s is handed over, the rest is dropped. The search first
+gets about a third of the time; when what it found is levelled and children are still missing, it goes on while one more batch and
+one more child fit. A run with fewer children than asked says why (`short`: `time` or `nothing_new`), and the page says it. The measures of parents, known sounds and children are kept beside the presets
+(`.surge-measures`); known sounds not measured yet get a fifth of the time and catch up in later runs.
+
+## BREED for effects (D32, 2026-12-23)
+
+**Same control, route and tool.** `eq`, `komp`, `saett` and the effect graphs appear behind the instruments, marked FX
+(`presets/effect_breed.ts`, `modular_dsp/src/effect_breed.rs`, an order with `effect` to `preset_breed`). The Hall has no
+preview and is not bred.
+
+**Vary instead of a lower limit.** Most graphs have two to six kept presets. Below `ELTERN_MIN` (8) no two are crossed; one kept
+preset is varied: two to four units move by 12 to 37 % of their travel, a selector or switch only to a stop another preset of the
+device uses. The answer says `weise: "vary"`, the draft text "Variation of ...", the page says they are no crosses.
+
+**Against dry, on five materials** (kick, sub, groove, chords, chords at -31 LUFS; 8 beats at 128 bpm, 10 s of tail). Absolute
+limits, whatever the parents do: change at least 1 dB (RMS over third octaves and 21 ms frames, level matched); every material
+-7 to +4.5 LU against dry and the mean -4 to +1.5; the low end under 120 Hz on kick and sub at most 4.5 dB down and 6 dB up; the
+tail ends within 8 s and never rises by more than 1 dB; peak at most +0.5 dBFS. From the parents only crest factor and envelope.
+
+**Measured on the kept presets** (same day): most would not pass as a child. Echoes take 3.3 to 3.9 dB off the kick through
+their dry/wet mix (hence 4.5), choruses 5 to 10 dB, kept compressors 3 to 9 dB, and several long echoes and big rooms ring past
+8 s. Gentle kept eq settings change less than 1 dB.
+
+**A compressor that ducks itself is no parent** (`extsc`: an insert skips it, the preset would take 18 LU away).
+

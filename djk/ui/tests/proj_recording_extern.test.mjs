@@ -30,7 +30,7 @@ function konfig(d, eingaenge) {
   return pfad;
 }
 // spuren: [{ name, eingang }]; eingang as spur_aendern carries it
-async function bereit(t, { spuren, eingaenge, rec = [angenommen, { status: 2, grund: '' }], zustand = { ausgang_vorhalt: 0, quantum: 256 }, ohneKonfigDatei = false, arr = true, ladeMs = 150 }) {
+async function bereit(t, { spuren, eingaenge, rec = [angenommen, { status: 2, grund: '' }], zustand = { ausgang_vorhalt: 0, quantum: 256 }, ohneKonfigDatei = false, arr = true, ladeMs = 150, clockedPair }) {
   const k = pruefKontext();
   const roh = k.warteQuittung.bind(k), zaehler = new Map();
   k.warteQuittung = async (id) => {
@@ -44,7 +44,7 @@ async function bereit(t, { spuren, eingaenge, rec = [angenommen, { status: 2, gr
   const b = projBereich(k, { wurzel: path.join(d, 'projekte'), arbeitsordner: path.join(d, 'arr'), arrFristMs: 30 });
   t.after(() => b.sitzung.schliesse());
   const geraeteKonfig = ohneKonfigDatei ? path.join(d, 'gibt-es-nicht.json') : konfig(d, eingaenge);
-  const br = aufnahmeBereich(k, b.zugang, { fristMs: 60, geraeteKonfig, zustandMs: 80, ladeMs });
+  const br = aufnahmeBereich(k, b.zugang, { fristMs: 60, geraeteKonfig, zustandMs: 80, ladeMs, ...(clockedPair ? { clockedPair } : {}) });
   t.after(() => br.aufnahme.schliesse());
   const s = b.sitzung, a = br.aufnahme;
   await s.neu('R', 'andreas');
@@ -199,6 +199,15 @@ test('T2 a core that never loads the current playback: 409 kein_kernstand with t
   e.a.ereignis('/zustand/rec', REC(84 + 69));
   const r2 = await ergebnis(e.a.start({ von_beat: 0 }, 'andreas'));
   assert.deepEqual([r2.code, r2.j.spuren[0].versatz_samples], [200, 256 + 84 + 69]);
+});
+
+test('a clocked instrument is sent early by its lead: its take gets no input latency and no core delay, and no hint (spec 2026-12-23 I9)', async (t) => {
+  const e = await bereit(t, { spuren: [{ name: 'Box', eingang: ext(1) }, { name: 'Mic', eingang: ext(2) }], eingaenge: { 1: {}, 2: { latenz: LATENZ(256) } },
+    zustand: { ausgang_vorhalt: 84, quantum: 256 }, clockedPair: (paar) => paar === 1 });
+  const r = await ergebnis(e.a.start({ von_beat: 0 }, 'andreas'));
+  assert.equal(r.code, 200, JSON.stringify(r));
+  assert.deepEqual(r.j.spuren.map((s) => s.versatz_samples), [0, 340], 'twice compensated it would be early');
+  assert.equal(r.j.hinweise, undefined);
 });
 
 test('T2 a hello of a new core generation drops the cached report and the playback number (negative control: the same generation keeps them)', async (t) => {

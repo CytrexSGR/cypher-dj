@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { schreibeAtomar } from './atomar.ts';
+import { REPO } from './paths.ts';
 import { GRAPH_NAME, graphenOrdner } from './graphs.ts';
 import { MOD_MAX_SLOTS, MOD_REGLER, MOD_FORMAT, modulationFehler, type ModSlot } from './modulation_slots.ts';
 export { MOD_MAX_SLOTS, MOD_REGLER, MOD_FORMAT, modulationFehler, type ModSlot };
@@ -39,10 +40,22 @@ export function liesModulation(name: string, ordner: string = graphenOrdner()): 
   return { code: 200, j: { ...sicht } };
 }
 
+/** True for the graphs a studio start installs over the graph folder (start/djk-start 2b2 the device register, 2b3 the recipes): a change to such a
+ *  file is gone at the next start, without a backup. */
+export function istWerksGraph(name: string): boolean {
+  const dsp = path.join(REPO, 'djk', 'instruments', 'modular_dsp');
+  const json = (datei: string): unknown => { try { return JSON.parse(fs.readFileSync(path.join(dsp, datei), 'utf8')); } catch { return null; } };
+  const register = json('geraete.json') as { name?: string; art?: string }[] | null;
+  if (register?.some((e) => e.art === 'bk' && e.name === name) && fs.existsSync(path.join(dsp, 'demos', `${name}.json`))) return true;
+  const rezepte = json(path.join('demos', 'recipes', 'MANIFEST.json')) as { patches?: { datei?: string }[] } | null;
+  return rezepte?.patches?.some((p) => p.datei === `${name}.json`) === true;
+}
+
 /**
  * Replace the `modulation` list of the graph `name` with `slots` (an empty list removes it and, when the graph is baukasten/3, leaves the
  * format as it is). `als` writes the result as a new graph of that name and never touches the original (refused when it exists); without
  * `als` the file of `name` is replaced. A non-empty list makes the graph format baukasten/3. The write is atomic (temporary file, rename).
+ * A shipped graph (istWerksGraph) is never the target: 409 werks_graph.
  */
 export function schreibeModulation(name: string, slots: unknown, als: string | undefined, ordner: string = graphenOrdner()): ModAntwort {
   const r = lies(name, ordner);
@@ -53,6 +66,7 @@ export function schreibeModulation(name: string, slots: unknown, als: string | u
   if (f !== null) return nein(400, 'argument_ungueltig', f);
   const ziel = als ?? name;
   if (!GRAPH_NAME.test(ziel)) return nein(400, 'argument_ungueltig', 'als must match [a-z0-9_-]{1,32}');
+  if (istWerksGraph(ziel)) return nein(409, 'werks_graph', `${ziel} ships with the studio: the next start would put the shipped file back. Give als = <a new name> to save a copy, then load the copy with graph`);
   const datei = path.join(ordner, `${ziel}.json`);
   if (als !== undefined && fs.existsSync(datei)) return nein(409, 'existiert', `a graph "${als}" exists already; pick another name or leave als out to replace "${name}"`);
   const liste = slots as ModSlot[];

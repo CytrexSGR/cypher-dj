@@ -13,7 +13,7 @@
         "gruppe": { "enum": ["orte", "bibliothek", "audio", "leistung", "programme", "controller", "sendung", "zugriff", "bausteine", "entwicklung"] },
         "titel": { "type": "string", "minLength": 1 },
         "hilfe": { "type": "string", "minLength": 1 },
-        "typ": { "enum": ["ordner", "datei", "programm", "ganzzahl", "zahl", "schalter", "auswahl", "text", "geheim", "senke"] },
+        "typ": { "enum": ["ordner", "datei", "programm", "ganzzahl", "zahl", "schalter", "auswahl", "text", "geheim", "senke", "headphones"] },
         "vorgabe": { "type": ["string", "number", "boolean", "null"] },
         "speicher": { "$ref": "#/$defs/speicher" },
         "leser": {

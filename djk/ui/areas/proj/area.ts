@@ -31,7 +31,8 @@ import { steckfeldSicht } from './steckfeld.ts';
 import { jamRouten } from './jam_route.ts';
 import { trackerRouten } from './tracker_routes.ts';
 import type { PluginZugang } from '../controller/plugin_pages.ts';
-import { ProjFehler, ProjSitzung, steckfeldLookup, TRANSIENTEN_MAX, hkKurz, type Antwort, type AusgabeLauf, type ProjOptionen } from './session.ts';
+import { ProjFehler, ProjSitzung, steckfeldLookup, TRANSIENTEN_MAX, hkKurz } from './session.ts';
+import type { Antwort, AusgabeLauf, Hinweis, ProjOptionen } from './session.ts';
 
 export type { AusgabeLauf, ProjOptionen };
 
@@ -46,7 +47,7 @@ export interface ProjZugang {
   legeModul(name: string): { slug: string; projekt: Projekt };
   speichereProjekt(slug: string, projekt: Projekt): void;
   haken(): Haken;                                                                        // speichere (project.json) und dekodiert wie /proj/aendern
-  uebernimm(w: Wirkung, meta: Meta): Promise<void>;                                      // Stand synchron setzen, dann laden, Regler, SSE
+  uebernimm(w: Wirkung, meta: Meta): Promise<Hinweis[]>;                        // Stand synchron setzen, dann laden, Regler, SSE; answers the GAIN hints
   // machine offline render (R1): what the machine of the open module runs in the Studio (null = nothing / pattern 1); set by the server wiring
   maschinenLauf?(): StartLauf | null;
   // nächste Nummer des einen Zählers, ohne /k/arr/laden
@@ -57,8 +58,9 @@ export interface ProjZugang {
   sperreLaden(fuer?: 'aufnahme'): () => void;   // 1.8: 'aufnahme' darf den eigenen Transport starten (Nachbesserung 1, B1)
   ausgabeLauf(l: AusgabeLauf | null): void;                                              // Spec 6.34 (Paket S3): laufender Freeze/Export für GET /proj/aktuell
   transport(d: Record<string, unknown>, quelle: 'andreas' | 'cypher'): Promise<Antwort>;                  // 1.8: der gewöhnliche Transport (Start/Stopp)
-  // SEQ deck: the session's own POST /proj/aendern ({rev, label, befehle}); gates, lock, undo and core load apply
-  aendern(d: Record<string, unknown>, quelle: 'andreas' | 'cypher'): Promise<Antwort>;
+  // SEQ deck: the session's own POST /proj/aendern ({rev, label, befehle}); gates, lock, undo and core load apply. `slug`: refused (projekt_gewechselt)
+  // when another project is open once the write's turn comes.
+  aendern(d: Record<string, unknown>, quelle: 'andreas' | 'cypher', slug?: string): Promise<Antwort>;
   stemsStand(s: Record<string, unknown> | null): void;   // Slice 6 (P6): letzter Stems-Stand
   // note editor (slice 1, B4): true when every note edit of the open project is rendered; the export waits for it
   notenBereit?(fristMs: number): Promise<boolean>;
@@ -133,7 +135,12 @@ export function alsAntwort(e: unknown, ctx: BereichKontext): Antwort {
     return { code: grundCode(e.grund), j: { ...mit(e.grund, e.detail), ...(e.index !== undefined ? { index: e.index } : {}) } };
   }
   if (e instanceof VerlaufFehler) return { code: grundCode(e.grund), j: mit(e.grund, e.message) };
-  if (e instanceof AblageFehler) return { code: e.code, j: mit(e.fehler, e.message !== e.fehler ? e.message : undefined) };
+  if (e instanceof AblageFehler) {
+    const j = mit(e.fehler, e.message !== e.fehler ? e.message : undefined);
+    // a file of another format: the page shows `text`, so the sentence that says what to do stands there
+    const format = /format: "cypherdj-projekt\/.*$/.exec(e.message)?.[0];
+    return { code: e.code, j: format ? { ...j, text: format } : j };
+  }
   if (e instanceof KatalogFehler) return { code: e.code, j: mit(e.fehler) };
   if (e instanceof PatchFehler) return { code: 409, j: mit('verlauf_inkonsistent', e.message) };
   ctx.log({ typ: 'proj_fehler', fehler: (e as Error)?.message ?? String(e) });
@@ -165,7 +172,7 @@ export function kurzeBkAntwort(r: Antwort): Antwort {
 // noten_zahl), noten_zahl je Clip und die Kern-Meldungen. Bei 10.000 Noten statt rund 0,6 MB wenige hundert Bytes; die Seite fragt ohne Abfrage.
 export function kurzeOeffnenAntwort(r: Antwort): Antwort {
   if (r.code !== 200) return r;
-  const j = r.j as { slug: string; projekt: Projekt; kern?: Record<string, unknown> };
+  const j = r.j as { slug: string; projekt: Projekt; kern?: Record<string, unknown>; sound_notice?: string };
   // 1.14: take lanes are reported as a count per track (takes_zahl), not as whole lanes
   const spuren = j.projekt.spuren.map(({ takes, ...s }) => ({ ...s, ...(takes ? { takes_zahl: takes.length } : {}), clips: s.clips.map((c) => {
     // 1.12 slice 5 (U11): envelopes are listed without points here too (huellkurven [{ziel, punkte_zahl}])
@@ -173,7 +180,8 @@ export function kurzeOeffnenAntwort(r: Antwort): Antwort {
     const { noten, ...rest } = hkKurz(c);
     return { ...rest, noten_zahl: noten.length };
   }) }));
-  return { code: 200, j: { slug: j.slug, rev: j.projekt.rev, spuren, noten_zahl: notenZahl(j.projekt), kern: j.kern ?? {} } };
+  return { code: 200, j: { slug: j.slug, rev: j.projekt.rev, spuren, noten_zahl: notenZahl(j.projekt), kern: j.kern ?? {},
+    ...(j.sound_notice ? { sound_notice: j.sound_notice } : {}) } };
 }
 
 export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereich & { sitzung: ProjSitzung; zugang: ProjZugang } {
@@ -187,7 +195,7 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
       tempoAnMaster: (beat) => s.tempoAnMaster(beat),
     sperreLaden: (fuer) => s.sperreLaden(fuer), ausgabeLauf: (l) => s.setzeAusgabeLauf(l),
     transport: (d, quelle) => s.transport(d, quelle),
-    aendern: (d, quelle) => s.aendern(d, quelle), aufnahmeLauf: (l) => s.setzeAufnahmeLauf(l), aufnahmeAktiv: () => s.aufnahmeAktiv(),
+    aendern: (d, quelle, slug) => s.aendern(d, quelle, slug), aufnahmeLauf: (l) => s.setzeAufnahmeLauf(l), aufnahmeAktiv: () => s.aufnahmeAktiv(),
     stemsStand: (x) => s.setzeStemsStand(x), notenStand: (x) => s.setzeNotenStand(x), notenBereit: (f) => s.notenBereit(f), notenExakt: () => s.notenExakt(),
       notenFehlerGrund: () => s.notenFehlerGrund(), beiSchliessen: (f) => s.beiSchliessen(f), beiOffen: (f) => s.beiOffen(f),
       beendeVorhoeren: () => s.beendeVorhoeren(),

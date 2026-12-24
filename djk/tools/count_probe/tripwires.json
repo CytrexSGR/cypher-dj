@@ -1,0 +1,181 @@
+{
+ "format": "count-probe-tripwires/1",
+ "tripwires": [
+  {
+   "name": "regler-table-channels",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "ReglerTabelle: more than \\d+ channels",
+   "protects": "The regler table keeps its channel capacity; a count that needs more channels must raise it with the stored layout."
+  },
+  {
+   "name": "regler-table-capacity",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "ReglerTabelle: mehr als \\d+ Regler",
+   "protects": "The regler table keeps its row capacity; the state file stores the rows by index."
+  },
+  {
+   "name": "regler-strip-order",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "pult\\.json mix_index: the (strips are the places|mixer arrays hold the places)",
+   "protects": "The mixer strips are the places first, then the busses, and the hidden production strip behind them."
+  },
+  {
+   "name": "state-file-layout",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "the sections in front of the table did not move|head and subscriber subject as in version 3|sections behind the table as in version 3|the table only grew|the literal layout agrees with the current header",
+   "protects": "The state file layout of the current version and the old versions it still reads."
+  },
+  {
+   "name": "state-file-size",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "Echtzeit-Fach",
+   "protects": "The size pin of the realtime section of the state file in state.h."
+  },
+  {
+   "name": "envelope-ring",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "envelope ring v1|pult\\.json ring: the slot table must match",
+   "protects": "The stored envelope ring keeps every slot where it was; a change needs a version step."
+  },
+  {
+   "name": "mixer-send-names",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "names no send of pult\\.json sends",
+   "protects": "Every send return row of the mixer table names a send of pult.json sends."
+  },
+  {
+   "name": "dsp-sends",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "pult\\.json sends: dsp kanalzug\\.h kAnzahlSends",
+   "protects": "The send count of the channel strip dsp and the send controls follow pult.json sends."
+  },
+  {
+   "name": "key-table",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "the key table is the places, then the streams",
+   "protects": "The arrangement key table is the places followed by the streams."
+  },
+  {
+   "name": "arr-returns",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "return slots and return controls must be the same number|send controls per source must match the return slots|the Hall pool has one worker for every return|the track trim and kill fields follow the sends|the sends to returns 5\\.\\.8 follow the EQ fields",
+   "protects": "The return slots, the return controls and the strip fields of the sends agree."
+  },
+  {
+   "name": "regler-table-streams-kern",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "one knob row per stream",
+   "protects": "The knob rows of the groove machines hold one row per stream."
+  },
+  {
+   "name": "regler-table-tracks-arr",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "track slots and track rows must be the same number",
+   "protects": "The arrangement track slots and the track rows of the regler table are the same number."
+  },
+  {
+   "name": "hand-player-codes",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "coded as 10 \\+ player|reads a one-digit player",
+   "protects": "The player codes of the hand input stay one digit; a player count above nine needs the text contract changed first."
+  },
+  {
+   "name": "player-keylock-mask",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "holds one bit per player",
+   "protects": "The key lock mask of the decks holds one bit per player in one byte."
+  },
+  {
+   "name": "stellwerk-stems",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "stellwerk\\.h stems_",
+   "protects": "The stems table of the signalbox has one slot per player."
+  },
+  {
+   "name": "mask-width",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "does not fit the word",
+   "protects": "A generated mask field fits the word of its mask."
+  },
+  {
+   "name": "input-pairs",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "the level names follow pult\\.json inputs\\.audio_pairs|one external code per input pair",
+   "protects": "The input level names and the external recording codes follow the input pairs."
+  },
+  {
+   "name": "project-format-3-places",
+   "stage": "cheap",
+   "kind": "typen",
+   "pattern": "modell_typen\\.ts TS\\d+",
+   "protects": "The stored project format 3 keeps its place tuple; the type constant PLACES_FIT_PROJECT_FORMAT_3 ties it to the place count."
+  },
+  {
+   "name": "container-stand",
+   "stage": "core",
+   "kind": "text",
+   "pattern": "netz\\.h container_stand_: one input art per place",
+   "protects": "The place state array of the net sender keeps one input art per place."
+  },
+  {
+   "name": "generator-validator",
+   "stage": "cheap",
+   "kind": "text",
+   "pattern": "pult\\.json: probe:|PultFehler",
+   "steps": ["probe", "generate", "generate-osc", "pult-pruefen"],
+   "protects": "The pult.json validator refuses a source that does not hold together."
+  },
+  {
+   "name": "schema-regler-pfad",
+   "stage": "cheap",
+   "kind": "text",
+   "pattern": "regler_pfad lacks",
+   "protects": "The hand-written regler_pfad pattern of the schema covers every entity range."
+  },
+  {
+   "name": "key-rules",
+   "stage": "cheap",
+   "kind": "text",
+   "pattern": "dj (deck|pad|erz): the rules cover",
+   "protects": "The sidechain key rules cover the console sources of pult.json."
+  },
+  {
+   "name": "name-lists",
+   "stage": "cheap",
+   "kind": "text",
+   "pattern": "^(ROT:|PARSERFEHLER)",
+   "protects": "The name lists of the contract checker agree with pult.json."
+  },
+  {
+   "name": "regler-zeilen-zug",
+   "stage": "cheap",
+   "kind": "text",
+   "pattern": "regler_zeilen\\.ts ZUG: send rows",
+   "protects": "The send rows of controls_lines.ts (the ZUG_SENDS constant) are exactly the sends of pult.json; the module throws on import, so every test that loads it fails with this message."
+  },
+  {
+   "name": "attrappe-send-rows",
+   "stage": "cheap",
+   "kind": "text",
+   "pattern": "_VORGABE_SUFFIX: send rows",
+   "protects": "The send rows of the console dummy defaults (mock_conductor.py) are exactly the sends of pult.json; it raises on import, so the pytest step reports a collection error."
+  }
+ ]
+}

@@ -2,6 +2,8 @@
 // Namen der Fehlerarten und Arten für Meldungen. Nur Tabellen und Vergleiche, echtzeitfest.
 #include <cstring>
 
+#include "cypherdj/member_number.h"
+#include "cypherdj/pult_table.h"
 #include "hand/led.h"
 #include "hand/mapping.h"
 
@@ -50,9 +52,10 @@ bool deck_aktion_aus_text(const char* text, DeckAktion* aus) {
 bool led_name_gueltig(const char* n) {
   for (const char* f : LED_FEST)
     if (std::strcmp(n, f) == 0) return true;
-  if (std::strncmp(n, "deck", 4) != 0 || n[4] < '1' || n[4] > '4' || n[5] != '_') return false;
+  const char* nach = nullptr;
+  if (std::strncmp(n, "deck", 4) != 0 || cdj::read_member_number(n + 4, cdj::PULT_PLAYERS, &nach) == 0 || *nach != '_') return false;
   for (const char* d : LED_JE_DECK)
-    if (std::strcmp(n + 6, d) == 0) return true;
+    if (std::strcmp(nach + 1, d) == 0) return true;
   return false;
 }
 

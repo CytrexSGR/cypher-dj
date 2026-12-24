@@ -24,10 +24,8 @@ I=${CYPHERDJ_INSTANZ:-}
 if [ "${1:-}" = "--instanz" ]; then I=$2; shift 2; fi
 case "$I" in ""|[a-i]) ;; *) echo "djk-demo: instance must be empty or a..i" >&2; exit 2;; esac
 SFX=${I:+-$I}
-# The production studio runs in its own user slice cypherdj.slice, beside app.slice (Andreas 2026-12-08): the machine holds app.slice and
-# background.slice (browser, terminals, agents, tests) on the CPUs off the kern, so the studio must not sit in app.slice. A test instance
-# stays in app.slice with them.
-SLICE=(); [ -z "$I" ] && SLICE=(--slice=cypherdj.slice)
+. "$DJK/start/placement.sh"   # SLICE: where the transient units of this script run (production slice or off the studio CPUs)
+placement_args "$I" || exit 2
 SHM=/dev/shm/cypherdj$SFX
 KERN=cypherdj-kern$SFX
 BAU=$DJK/core/build

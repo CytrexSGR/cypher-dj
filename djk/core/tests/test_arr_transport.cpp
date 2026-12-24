@@ -180,9 +180,9 @@ int main() {
     }
   }
   {  // 11: Spec 2.2 (K1-Fix 1): die Loop-Klammer 0..4 wird eingeschaltet, während der Kopf schon hinter bis steht (p ~ 6).
-     // Der Transport läuft linear weiter: kein Wrap, die Spitze bleibt beim Clip-Pegel (0,35 nach Pan-Gesetz), spätere
+     // Der Transport läuft linear weiter: kein Wrap, die Spitze bleibt beim Clip-Pegel (0.35: centre pan is 0 dB), spätere
      // Clips setzen ein, Noten gehen hinaus, das Metronom klickt. Gegenprobe: dieselbe Klammer bei p ~ 2 (vor bis) greift.
-    static const double MITTE = 0.70710677;
+    static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
     for (const bool hinter : {true, false}) {
       const int64_t setzen = 793 + (hinter ? 6 : 2) * SPB + 1000;
       {  // a: Pegel. Ein Clip mit 0,35 über 16 Beats

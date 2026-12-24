@@ -20,10 +20,9 @@ def spalte(i, zellen=None, l=None):
     return {"spur_id": "s%d" % i, "kurz": "C%d" % i, "name": "c%d" % i, "art": "audio", "deck": 1, "spur": 1, "zellen": z, "lauf": l or lauf()}
 
 
-def stand(n=8, geparkt=None, spez=None):
+def stand(n=8, spez=None):
     spalten = [spalte(i + 1, **(spez or {}).get(i, {})) for i in range(n)]
-    return {"raster": "1", "szenen": [], "beat": 0, "bpm": 120, "container": [{"buchstabe": "A", "typ": "loops", "name": "L", "spalten": spalten}],
-            "geparkt": geparkt or []}
+    return {"raster": "1", "szenen": [], "beat": 0, "bpm": 120, "container": [{"buchstabe": "A", "typ": "loops", "name": "L", "spalten": spalten}]}
 
 
 # -- C1: model -----------------------------------------------------------------------------------------------------
@@ -77,9 +76,21 @@ def test_taste_stop_scene_and_stop_all():
     assert S.taste(st, (0, 0), 3, 84) is None, "scene keys are channel 1 only"
 
 
-def test_columns_in_container_order_geparkt_last():
-    st = stand(7, geparkt=[[spalte(9)]])
-    assert S.taste(st, (0, 0), 7, 53) == ("/session/start", {"spur_id": "s9", "zelle": 1})
+def test_columns_are_the_stand_columns_in_container_order():
+    st = stand(7)
+    assert [s["spur_id"] for s in S.spalten_von(st)] == ["s%d" % i for i in range(1, 8)]
+    assert S.taste(st, (0, 0), 7, 53) is None
+
+
+def test_the_player_fills_the_eight_columns_so_only_the_rows_scroll():
+    st = stand(8)
+    for funktion in ("links", "rechts", "rechts"):
+        assert S.verschiebe((0, 0), funktion, len(S.spalten_von(st))) == (0, 0)
+    fenster = (0, 0)
+    for _ in range(9):
+        fenster = S.verschiebe(fenster, "runter", len(S.spalten_von(st)))
+    assert fenster == (0, 3), "rows 4..8"
+    assert S.taste(st, fenster, 7, 57) == ("/session/start", {"spur_id": "s8", "zelle": 8}), "track 8, row 8"
 
 
 def test_sichtbar_window():

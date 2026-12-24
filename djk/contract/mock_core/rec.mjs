@@ -16,6 +16,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { llround } from './clock.mjs';
+import { pultArrTracks, pultRecCodes, pultRecTapCodes } from '../pult.ts';
+
+const REC_KIND = new Map(pultRecCodes.map((c) => [c.code, c.kind]));   // recording input code -> kind (pult.json rec_codes)
 
 const N = 256;   // block size of the stand-in; the core's earliest start is one cycle ahead
 
@@ -113,15 +116,15 @@ export default {
   init(K) { K.rec = { spuren: new Map(), midi: new Set(), status: 0, kennung: 0, id: null, nachlauf: 0, start_s: -1, ende_s: -1, frist_s: 0, gesehen: false, vorzaehler: 0, laufend: null, einsatz_s: -1, naht_s: -1 }; },
   befehle: {
     '/k/rec/spur': (K, a, b) => {
-      const midi = a.eingang === 30;   // 1.8 T8 (midi_ein_1): a bit per instrument track, no tap and no channel mode
-      const externEin = a.eingang >= 1 && a.eingang <= 4;   // Slice 2: ein_1..4 sind Abgriffe mit Kanalmodus
-      const erzOderPad = (a.eingang >= 11 && a.eingang <= 13) || (a.eingang >= 15 && a.eingang <= 17) || (a.eingang >= 21 && a.eingang <= 24);   // stream buffers 1..3, 5..7 and the container inputs C, D, A, B (container core)
-      if (!(a.spur >= 1 && a.spur <= 128) || (a.scharf !== 0 && a.scharf !== 1) || !(a.eingang === 0 || erzOderPad || a.eingang === 20 || externEin || midi)
+      const midi = REC_KIND.get(a.eingang) === 'midi_in';   // 1.8 T8 (midi_ein_1): a bit per instrument track, no tap and no channel mode
+      const externEin = REC_KIND.get(a.eingang) === 'input_pair';   // Slice 2: ein_1..4 sind Abgriffe mit Kanalmodus
+      const erzOderPad = pultRecTapCodes.includes(a.eingang);   // stream buffers 1..3, 5..7 and the container inputs C, D, A, B (container core)
+      if (!(a.spur >= 1 && a.spur <= pultArrTracks) || (a.scharf !== 0 && a.scharf !== 1) || !(a.eingang === 0 || erzOderPad || REC_KIND.get(a.eingang) === 'master' || externEin || midi)
         || !(a.modus >= 0 && a.modus <= 3) || !(a.monitor >= 0 && a.monitor <= 2))
         return K.q(b, 6, 'ausserhalb_bereich');
       if (erzOderPad && a.modus !== 0) return K.q(b, 6, 'ausserhalb_bereich');                        // der Kanalmodus gibt es nur für ein_1..4
       if (a.scharf === 1 && a.eingang === 0) return K.q(b, 6, 'kein_eingang');
-      if (a.scharf === 1 && a.eingang === 20) return K.q(b, 6, 'eingang_fehlt');   // wie der Kern (net_rec.cpp): der Master vor dem Fader ist noch kein Abgriff (auch mit modus)
+      if (a.scharf === 1 && REC_KIND.get(a.eingang) === 'master') return K.q(b, 6, 'eingang_fehlt');   // wie der Kern (net_rec.cpp): der Master vor dem Fader ist noch kein Abgriff (auch mit modus)
       if (a.scharf === 1 && midi && a.modus !== 0) return K.q(b, 6, 'ausserhalb_bereich');   // the channel mode only exists for ein_1..4
       if (a.scharf === 1 && midi && K.rec.midi.has(a.spur)) { K.q(b, 1); K.q(b, 3); return; }   // already armed: nothing changes (also while a run is going)
       if (K.rec.status !== 0) return K.q(b, 6, 'aufnahme_laeuft');

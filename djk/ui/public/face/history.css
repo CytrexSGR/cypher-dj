@@ -1,0 +1,15 @@
+/* The peak history of a dynamics stage (face/history.js): a header line with the legend and the canvas below. */
+.fa-history { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fa-history-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 8.5px; font-weight: 600; letter-spacing: .18em; color: var(--dim); }
+.fa-history-legend { display: inline-flex; gap: 10px; font-variant-numeric: tabular-nums; }
+.fa-history-gr { min-width: 15ch; }
+.fa-history-key::before { content: ""; display: inline-block; width: 10px; height: 7px; margin-right: 4px; }
+.fa-history-in::before { background: color-mix(in srgb, var(--fa, var(--warn)) 35%, transparent); }
+.fa-history-out::before { height: 2px; vertical-align: middle; background: var(--text); }
+.fa-history-gr::before { background: var(--ak-rot, var(--warn)); opacity: .7; }
+.fa-history-canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+.fa-mb-top { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 8px 14px; }
+.fa-mb-left { display: flex; flex-direction: column; gap: 8px; flex: 0 1 340px; min-width: 0; }
+.fa-mb-history { flex: 1 1 300px; min-width: 0; max-width: 460px; }
+.fa-mb-history:empty { display: none; }
+.fa-mb.fa-aus .fa-history,.fa-lim.fa-aus .fa-history, .fa-komp.fa-aus .fa-history { opacity: .55; }

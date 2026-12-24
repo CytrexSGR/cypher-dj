@@ -27,11 +27,12 @@ def slug(name):
     return name.lower().replace(" / ", "-").replace(" ", "-")
 
 
-def schreibe_presets(P, datum, notiz, *, erste=False, sortiert=False, knopf=knopf_von, hier=HIER, aus=AUS):
+def schreibe_presets(P, datum, notiz, *, erste=False, sortiert=False, knopf=knopf_von, hier=HIER, aus=AUS, dateien=None):
     """Writes one `<graph>-<slug of the part after ' / '>.preset.json` per preset of P and prints `wrote <graph> <name>`.
     erste: of several regler nodes with one knob number the first carries the range (default: the last one).
     sortiert: the values are written in the order of the knob numbers (default: the order of the table).
-    knopf: the mapping from a regler node and a physical value to the knob position."""
+    knopf: the mapping from a regler node and a physical value to the knob position.
+    dateien: {preset name: file name part} where the file (the preset's id) does not follow the shown name."""
     for geraet, (art, unterart, liste) in P.items():
         g = json.load(open(hier / "demos" / f"{geraet}.json"))
         reglers = {}
@@ -52,5 +53,5 @@ def schreibe_presets(P, datum, notiz, *, erste=False, sortiert=False, knopf=knop
                 "notiz": notiz,
                 "angelegt": datum, "geaendert": datum,
             }
-            (aus / f"{geraet}-{slug(name.split(' / ')[1])}.preset.json").write_text(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
+            (aus / f"{geraet}-{(dateien or {}).get(name) or slug(name.split(' / ')[1])}.preset.json").write_text(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
             print("wrote", geraet, name)

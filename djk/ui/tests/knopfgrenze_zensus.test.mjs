@@ -19,11 +19,6 @@ const MUSTER = [/3\[0-2\]/, /nr > 32\b/, /<= 32\b/, /[^<>=-]> 32\b/, /< 33\b/, /
 // { datei: path suffix, fragment: literal text removed from the line, grund }
 const ERLAUBT = [
   // there are 32 tracks (the knob limit does not move them)
-  { datei: 'ui/hand_operation.ts', fragment: 'spur\\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])', grund: 'track mixer paths spur/1..128/*: 128 tracks' },
-  { datei: 'ui/areas/proj/mapping.ts', fragment: 'spur\\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\\/eq', grund: 'EQ_PFAD counts tracks: the EQ row of a loop deck track' },
-  { datei: 'ui/areas/proj/mapping.ts', fragment: '(spur)\\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])', grund: 'SEND_PFAD counts tracks: 128 tracks' },
-  { datei: 'ui/areas/proj/mapping.ts', fragment: 'spur\\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\\/fx', grund: 'FX_PFAD counts tracks: the FX 1 2 3 key of a loop deck track' },
-  { datei: 'ui/public/curves.js', fragment: 'spur\\/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])', grund: 'track patterns spur/1..32 (curves.js): 128 tracks' },
   { datei: 'ui/check/acceptance_r3.mjs', fragment: 'i <= 32', grund: 'probe: one command per track' },
   { datei: 'ui/check/acceptance_r8.mjs', fragment: 'i <= 32', grund: 'probe: one command per track' },
   { datei: 'ui/check/acceptance_e3.mjs', fragment: '<1..32,', grund: 'probe usage text: number of tracks' },

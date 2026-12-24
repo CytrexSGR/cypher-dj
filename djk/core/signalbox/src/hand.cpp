@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "cypherdj/pult_table.h"
 #include "cypherdj/signalbox/signalbox.h"
 
 namespace cypherdj::stellwerk {
@@ -57,7 +58,7 @@ void Stellwerk::markiere_griff(int r, int64_t sample, bool halter_gewechselt) {
 }
 
 void Stellwerk::deck_taste(int deck, int64_t sample) {
-  if (deck < 1 || deck > 4) return;
+  if (!cdj::is_player(deck)) return;
   char pfad[24];
   std::snprintf(pfad, sizeof pfad, "deck/%d/transport", deck);
   const int r = tab_.suche(pfad);
@@ -65,7 +66,7 @@ void Stellwerk::deck_taste(int deck, int64_t sample) {
 }
 
 bool Stellwerk::deck_beruehrt(int deck) const {
-  if (deck < 1 || deck > 4) return false;
+  if (!cdj::is_player(deck)) return false;
   char pfad[24];
   std::snprintf(pfad, sizeof pfad, "deck/%d/transport", deck);
   const int r = tab_.suche(pfad);

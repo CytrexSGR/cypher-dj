@@ -82,6 +82,7 @@ Wiederaufnahme Betrieb::starte(const std::string& pfad, Kern& kern, bool ohne_zu
       w.fortgesetzt = true;
       w.n_segmente = f.n_segmente;
       w.n_befehle = f.n_befehle;
+      regler_ = kern.uebernommene_regler(f);
     } else {
       w.meldung += ", Fach mit Stand " + std::to_string(f.stand) + " unbrauchbar: neue Zeitachse";
     }
@@ -100,6 +101,7 @@ void Betrieb::netz_anschliessen(Netz& netz, int64_t jetzt_ns) {
   if (!datei_.daten()) return;  // ohne Zustand: das Netz arbeitet wie in Scheibe 08
   netz.verbinde_zustand(datei_.daten(), abo_stand_);
   netz.setze_abonnenten(abos_.a, n_abos_, jetzt_ns);
+  netz.uebernimm_regler(regler_);
 }
 
 void Betrieb::zyklus_anfang(uint32_t frames, int64_t mono_ns, Kern& kern) noexcept {

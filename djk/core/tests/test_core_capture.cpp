@@ -123,6 +123,7 @@ static void lade_modul(arr35::Lauf& x, int dj, double von) {
 
 static void kanal_export_faelle(const std::string& ab_pfad) {
   using cdj::MITSCHNITT_CONTAINER1;
+  const auto tap_von_platz = [](int n) { return static_cast<int8_t>(MITSCHNITT_CONTAINER1 + n - 1); };   // place n (1 based) to its tap code
   using cdj::MITSCHNITT_MASTER;
   {  // K7 positive control: the counter sees an allocation made while the watch is on
     g_allokationen = 0;
@@ -137,7 +138,7 @@ static void kanal_export_faelle(const std::string& ab_pfad) {
     Lauf x(ab_pfad, nullptr);
     PRUEF(x.kern->regler_setzen("pad/1/fader", -200.0f));   // the default of a strip is down, too; set so the case does not lean on it
     klick_an(x, "pad/1");
-    const Auf a = nimm(x, MITSCHNITT_CONTAINER1 + 2);
+    const Auf a = nimm(x, tap_von_platz(3));
     int nicht_null = 0;
     for (float v : a.daten) nicht_null += v != 0.0f;
     std::printf("K1 fader down: %d values != 0 of %zu, status %d\n", nicht_null, a.daten.size(), a.status);
@@ -148,7 +149,7 @@ static void kanal_export_faelle(const std::string& ab_pfad) {
     Lauf x(ab_pfad, nullptr);
     PRUEF(x.kern->regler_setzen("pad/1/fader", 0.0f));
     klick_an(x, "pad/1");
-    const Auf a = nimm(x, MITSCHNITT_CONTAINER1 + 2, true);
+    const Auf a = nimm(x, tap_von_platz(3), true);
     index_container = erster_ungleich_null(a.daten);
     const float sp = spitze_links(a.daten);
     const float pegel = pegel_db(x, "pad/1", a.ab_sample, a.ab_sample + 4 * SPB);
@@ -208,7 +209,7 @@ static void kanal_export_faelle(const std::string& ab_pfad) {
     PRUEF(i0 == 0 && i0 == index_container);
     PRUEF(a.allokationen == 0);   // K7
   }
-  {  // K5 overlap across sources: container/2 runs, then master -> receipt 6 ueberlappung, the master buffer comes back as an aborted event
+  {  // K5 (R-P1) recorders of different sources run at once: container/2 and the master. Both are accepted and come back done, each with its own buffer
     Lauf x(ab_pfad, nullptr);
     x.zyklen(2 * N);
     cdj::Mitschnitt* m1 = neuer_mitschnitt(1);
@@ -221,16 +222,325 @@ static void kanal_export_faelle(const std::string& ab_pfad) {
     auto r2 = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
     r2.zeiger = m2;
     const int64_t id2 = x.sende(r2);
-    x.zyklen(6 * N);
-    const Q* q2 = x.quittung(id2, 6);
-    std::printf("K5 overlap: receipt 6 %s\n", q2 ? q2->grund.c_str() : "(none)");
-    PRUEF(x.quittung(id1, 1) != nullptr && q2 && q2->grund == "ueberlappung");
-    auto mev = x.alle(cdj::Ereignis::MITSCHNITT);
-    PRUEF(mev.size() == 1 && mev[0].zeiger == m2 && mev[0].status == 1);
-    delete m2;
     x.zyklen(400000);
-    PRUEF(x.alle(cdj::Ereignis::MITSCHNITT).size() == 2);
+    std::printf("K5 two sources at once: receipts %d %d\n", x.quittung(id1, 1) != nullptr, x.quittung(id2, 1) != nullptr);
+    PRUEF(x.quittung(id1, 1) != nullptr && x.quittung(id2, 1) != nullptr && x.quittung(id2, 6) == nullptr);
+    auto mev = x.alle(cdj::Ereignis::MITSCHNITT);
+    PRUEF(mev.size() == 2 && mev[0].status == 0 && mev[1].status == 0);
+    PRUEF(m1->gefuellt == m1->frames && m2->gefuellt == m2->frames);
     delete m1;
+    delete m2;
+  }
+  {  // R1 (R-P1) as many strips as the recorder pool holds (record-every-place R2: eight), recorded at once, are each bit-equal to the same strip recorded alone
+    constexpr int N = std::min(static_cast<int>(cdj::PULT_PLACES), static_cast<int>(cdj::MITSCHNITT_SLOTS));
+    int8_t taps[N];
+    const char* strips[N];
+    float fader[N];
+    for (int i = 0; i < N; ++i) {
+      taps[i] = tap_von_platz(i + 1);
+      strips[i] = cdj::strip_of_place(i + 1);
+      fader[i] = -2.0f * static_cast<float>(i);
+    }   // different gains: a mix-up of two buffers cannot stay unseen
+    auto lauf_mit = [&](const bool zusammen, const int nur, Auf* aus) {
+      Lauf x(ab_pfad, nullptr);
+      for (int i = 0; i < N; ++i) {
+        char p[32];
+        std::snprintf(p, sizeof p, "%s/fader", strips[i]);
+        PRUEF(x.kern->regler_setzen(p, fader[i]));
+        klick_an(x, strips[i]);
+      }
+      x.zyklen(2 * SPB);
+      cdj::Mitschnitt* mt[N] = {};
+      for (int i = 0; i < N; ++i) {
+        if (!zusammen && i != nur) continue;
+        mt[i] = neuer_mitschnitt(1);
+        mt[i]->abgriff = taps[i];
+        auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+        r.nr = 1;
+        r.zeiger = mt[i];
+        x.sende(r);
+      }
+      x.zyklen(12 * SPB);
+      const auto mev = x.alle(cdj::Ereignis::MITSCHNITT);
+      PRUEF(mev.size() == (zusammen ? static_cast<size_t>(N) : 1u));
+      for (const auto& e : mev) PRUEF(e.status == 0);
+      for (int i = 0; i < N; ++i)
+        if (mt[i]) {
+          PRUEF(mt[i]->gefuellt == mt[i]->frames);
+          aus[i].daten = mt[i]->daten;
+          delete mt[i];
+        }
+    };
+    Auf zusammen[N], allein[N];
+    lauf_mit(true, -1, zusammen);
+    for (int i = 0; i < N; ++i) lauf_mit(false, i, allein);   // each pass fills only its own slot of `allein`: aus[i]
+    int falsch = 0;
+    for (int i = 0; i < N; ++i) {
+      PRUEF(zusammen[i].daten.size() == allein[i].daten.size() && !zusammen[i].daten.empty());
+      for (size_t j = 0; j < zusammen[i].daten.size() && j < allein[i].daten.size(); ++j) falsch += zusammen[i].daten[j] != allein[i].daten[j];
+      PRUEF(spitze_links(zusammen[i].daten) > 0.05f);
+      if (i > 0) PRUEF(spitze_links(zusammen[i].daten) < spitze_links(zusammen[i - 1].daten));   // positive control: the buffers differ with the faders
+    }
+    std::printf("R1 all places at once: %d values differ from the recordings made alone\n", falsch);
+    PRUEF(falsch == 0);
+  }
+  {  // R2 (R-P2) the tap in front of the fader: a strip with its fader at minus infinity recorded vor_fader holds the signal, bit-equal to the same strip at 0 dB recorded behind the fader; recorded behind the fader it holds zeros
+    auto nimm_pfad = [&](const float fader_db, const bool vor) {
+      Lauf x(ab_pfad, nullptr);
+      PRUEF(x.kern->regler_setzen("pad/1/fader", fader_db));
+      klick_an(x, "pad/1");
+      x.zyklen(2 * SPB);
+      cdj::Mitschnitt* mt = neuer_mitschnitt(1);
+      mt->abgriff = MITSCHNITT_CONTAINER1 + 2;
+      mt->vor_fader = vor;
+      auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+      r.nr = 1;
+      r.zeiger = mt;
+      x.sende(r);
+      x.zyklen(12 * SPB);
+      PRUEF(mt->gefuellt == mt->frames);
+      Auf a;
+      a.daten = mt->daten;
+      delete mt;
+      return a;
+    };
+    const Auf zu_vor = nimm_pfad(-200.0f, true), zu_hinter = nimm_pfad(-200.0f, false), auf_hinter = nimm_pfad(0.0f, false), auf_vor = nimm_pfad(0.0f, true);
+    int ungleich = 0, nicht_null = 0;
+    PRUEF(zu_vor.daten.size() == auf_hinter.daten.size() && !zu_vor.daten.empty());
+    for (size_t i = 0; i < zu_vor.daten.size() && i < auf_hinter.daten.size(); ++i) {
+      ungleich += zu_vor.daten[i] != auf_hinter.daten[i];
+      nicht_null += zu_hinter.daten[i] != 0.0f;
+    }
+    std::printf("R2 before the fader: %d values differ from the strip at 0 dB behind the fader; behind the closed fader %d values != 0; peak %.4f\n", ungleich, nicht_null, spitze_links(zu_vor.daten));
+    PRUEF(spitze_links(zu_vor.daten) > 0.1f);   // positive control: the signal is there
+    PRUEF(ungleich == 0 && nicht_null == 0);
+    PRUEF(auf_vor.daten == auf_hinter.daten);   // fader at unity: both points read the same thing
+  }
+  {  // R2b a sleeping strip recorded before its fader holds zeros as well, not the signal of the neighbour that ran in the block before
+    Lauf x(ab_pfad, nullptr);
+    PRUEF(x.kern->regler_setzen("deck/2/fader", 0.0f));
+    klick_an(x, "deck/2");
+    const Auf nachbar = nimm(x, MITSCHNITT_CONTAINER1 + 1);
+    x.zyklen(12 * SPB + N);
+    cdj::Mitschnitt* mt = neuer_mitschnitt(1);
+    mt->abgriff = MITSCHNITT_CONTAINER1;
+    mt->vor_fader = true;
+    auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+    r.nr = 1;
+    r.zeiger = mt;
+    x.sende(r);
+    x.zyklen(22 * SPB);
+    PRUEF(spitze_links(nachbar.daten) > 0.1f && mt->gefuellt == mt->frames && spitze_links(mt->daten) == 0.0f);
+    delete mt;
+  }
+  {  // R3 (R-P3) 64 beats at 40 BPM are longer than 60 s: refused zu_lang by the core (receipt 6, the buffer comes back), nothing is cut
+    Lauf x(ab_pfad, nullptr);
+    auto sn = x.neu(cdj::Befehl::SET_NEU);
+    sn.bpm = 40.0;
+    x.sende(sn);
+    x.zyklen(4 * N);
+    cdj::Mitschnitt* mt = new cdj::Mitschnitt();
+    std::snprintf(mt->name, sizeof mt->name, "lang");
+    mt->beats = 64;
+    mt->frames = 64 * SPB;
+    mt->daten.assign(static_cast<size_t>(cdj::mitschnitt_max_frames(64)) * 2, 0.0f);   // a buffer that would hold it: the 60 s rule decides
+    auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+    r.nr = 64;
+    r.zeiger = mt;
+    const int64_t rid = x.sende(r);
+    x.zyklen(8 * N);
+    const Q* q = x.quittung(rid, 6);
+    std::printf("R3 64 beats at 40 BPM: receipt 6 %s\n", q ? q->grund.c_str() : "(none)");
+    PRUEF(q && q->grund == "zu_lang" && x.quittung(rid, 1) == nullptr);
+    const auto mev = x.alle(cdj::Ereignis::MITSCHNITT);
+    PRUEF(mev.size() == 1 && mev[0].status == 1 && mev[0].zeiger == mt);
+    delete mt;
+    // a buffer that is too small for the tempo of the command (the net sized it at another tempo) is refused as well, not cut
+    Lauf y(ab_pfad, nullptr);
+    y.zyklen(4 * N);
+    cdj::Mitschnitt* kl = neuer_mitschnitt(4);
+    kl->daten.assign(static_cast<size_t>(SPB) * 2 * 3, 0.0f);   // 3 beats worth for 16 beats
+    auto r2 = y.neu(cdj::Befehl::MITSCHNITT, "andreas");
+    r2.nr = 16;
+    r2.zeiger = kl;
+    const int64_t rid2 = y.sende(r2);
+    y.zyklen(8 * N);
+    const Q* q2 = y.quittung(rid2, 6);
+    PRUEF(q2 && q2->grund == "zu_lang");
+    delete kl;
+  }
+  {  // R4 (R-P3) open length: started on the next bar, ended by rec_ende on a bar line after the command (2.5 bars -> 3 bars); one never ended runs 64 beats
+    for (int ende = 0; ende < 2; ++ende) {
+      Lauf x(ab_pfad, nullptr);
+      x.zyklen(2 * SPB);   // beat 2: the recording starts on the next bar line, beat 4
+      cdj::Mitschnitt* mt = new cdj::Mitschnitt();
+      std::snprintf(mt->name, sizeof mt->name, "offen");
+      mt->offen = true;
+      mt->daten.assign(static_cast<size_t>(cdj::mitschnitt_frames_bei(64, 128.0)) * 2, -999.0f);
+      auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+      r.nr = 0;
+      std::snprintf(r.pfad, sizeof r.pfad, "offen");
+      r.zeiger = mt;
+      const int64_t rid = x.sende(r);
+      int64_t eid = 0;
+      if (ende) {
+        x.zyklen(14 * SPB);   // beat 14 = 2.5 bars after the start at beat 4
+        auto e = x.neu(cdj::Befehl::MITSCHNITT_ENDE, "andreas");
+        std::snprintf(e.pfad, sizeof e.pfad, "offen");
+        eid = x.sende(e);
+        x.zyklen(30 * SPB);
+      } else {
+        x.zyklen(75 * SPB);
+      }
+      PRUEF(x.quittung(rid, 1) != nullptr);
+      if (ende) PRUEF(x.quittung(eid, 1) != nullptr);
+      const auto mev = x.alle(cdj::Ereignis::MITSCHNITT);
+      std::printf("R4 open %s: beats %d frames %lld gefuellt %lld ab_beat %.1f events %zu status %d fassung %d\n", ende ? "ended" : "never ended", mt->beats, (long long)mt->frames,
+                  (long long)mt->gefuellt, mt->ab_beat, mev.size(), mev.empty() ? -1 : mev[0].status, mev.empty() ? -1 : mev[0].fassung);
+      PRUEF(mev.size() == 1 && mev[0].status == 0 && mev[0].zeiger == mt && mt->ab_beat == 4.0);
+      const int soll = ende ? 12 : 64;   // 2.5 bars -> 3 bars; never ended -> 64 beats
+      PRUEF(mt->beats == soll && mev[0].fassung == soll && mt->frames == soll * SPB && mt->gefuellt == soll * SPB && mt->roh_frames == soll * SPB);
+      delete mt;
+    }
+    // rec_ende of a name that does not run: receipt 6 ausserhalb_bereich
+    Lauf z(ab_pfad, nullptr);
+    z.zyklen(2 * N);
+    auto e = z.neu(cdj::Befehl::MITSCHNITT_ENDE, "andreas");
+    std::snprintf(e.pfad, sizeof e.pfad, "keiner");
+    const int64_t eid = z.sende(e);
+    z.zyklen(4 * N);
+    const Q* q = z.quittung(eid, 6);
+    PRUEF(q && q->grund == "ausserhalb_bereich");
+  }
+  {  // R5 the tap in front of the fader sits behind EQ, kill and filter: with them active and the fader closed, the recording equals the strip behind an open fader; it is not the raw strip
+    auto nimm_stufen = [&](const float fader_db, const bool vor, const bool stufen) {
+      Lauf x(ab_pfad, nullptr);
+      PRUEF(x.kern->regler_setzen("pad/1/fader", fader_db));
+      if (stufen) {
+        PRUEF(x.kern->regler_setzen("pad/1/eq/tief", -30.0f));
+        PRUEF(x.kern->regler_setzen("pad/1/eq/mitte", -30.0f));
+        PRUEF(x.kern->regler_setzen("pad/1/kill/hoch", 1.0f));
+        PRUEF(x.kern->regler_setzen("pad/1/filter", 0.15f));
+      }
+      klick_an(x, "pad/1");
+      x.zyklen(2 * SPB);
+      cdj::Mitschnitt* mt = neuer_mitschnitt(1);
+      mt->abgriff = tap_von_platz(3);
+      mt->vor_fader = vor;
+      auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+      r.nr = 1;
+      r.zeiger = mt;
+      x.sende(r);
+      x.zyklen(12 * SPB);
+      PRUEF(mt->gefuellt == mt->frames);
+      Auf a;
+      a.daten = mt->daten;
+      delete mt;
+      return a;
+    };
+    const Auf vor_zu = nimm_stufen(-200.0f, true, true), hinter_offen = nimm_stufen(0.0f, false, true), roh = nimm_stufen(0.0f, false, false);
+    PRUEF(vor_zu.daten.size() == hinter_offen.daten.size() && !vor_zu.daten.empty());
+    PRUEF(vor_zu.daten == hinter_offen.daten);   // after the stages, before the fader
+    PRUEF(spitze_links(vor_zu.daten) > 0.001f);   // the stages (EQ -30 dB, kill, filter) leave a peak of about 0.0056 of the 0.5 click; silence would be 0
+    PRUEF(vor_zu.daten != roh.daten);   // positive control: the stages change the signal, so a tap in front of them would be seen
+    std::printf("R5 stages: before-fader == behind-open-fader %d, differs from the raw strip %d\n", (int)(vor_zu.daten == hinter_offen.daten), (int)(vor_zu.daten != roh.daten));
+  }
+  {  // R6 two recordings of one strip in one run: the same tap twice, and in front of / behind the fader; each equals the same recording made alone
+    auto starte = [&](Lauf& x, const bool vor, const int anfrage_beats) {
+      x.zyklen(static_cast<int64_t>(anfrage_beats) * SPB);
+      cdj::Mitschnitt* mt = neuer_mitschnitt(1);
+      mt->abgriff = tap_von_platz(3);
+      mt->vor_fader = vor;
+      auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+      r.nr = 1;
+      r.zeiger = mt;
+      x.sende(r);
+      return mt;
+    };
+    auto aufbau = [&](Lauf& x) {
+      PRUEF(x.kern->regler_setzen("pad/1/fader", -6.0f));
+      klick_an(x, "pad/1");
+    };
+    Lauf a1(ab_pfad, nullptr);
+    aufbau(a1);
+    cdj::Mitschnitt* nur_vor = starte(a1, true, 2);
+    a1.zyklen(12 * SPB);
+    Lauf a2(ab_pfad, nullptr);
+    aufbau(a2);
+    cdj::Mitschnitt* nur_hinter = starte(a2, false, 2);
+    a2.zyklen(12 * SPB);
+    Lauf x(ab_pfad, nullptr);
+    aufbau(x);
+    cdj::Mitschnitt* h1 = starte(x, false, 2);
+    cdj::Mitschnitt* h2 = starte(x, false, 2);
+    cdj::Mitschnitt* v1 = starte(x, true, 2);
+    x.zyklen(12 * SPB);
+    PRUEF(h1->gefuellt == h1->frames && h2->gefuellt == h2->frames && v1->gefuellt == v1->frames);
+    PRUEF(h1->daten == h2->daten && h1->daten == nur_hinter->daten);   // the same tap twice: identical, and identical to alone
+    PRUEF(v1->daten == nur_vor->daten);
+    PRUEF(h1->daten != v1->daten && spitze_links(v1->daten) > spitze_links(h1->daten) + 0.001f);   // in front of a fader at -6 dB is louder than behind it
+    delete nur_vor;
+    delete nur_hinter;
+    delete h1;
+    delete h2;
+    delete v1;
+  }
+  {  // R7 one recording ends at the bar line where the next one starts: both complete, and the second equals the same recording made alone
+    auto lauf = [&](const bool beide, cdj::Mitschnitt** a_aus, cdj::Mitschnitt** b_aus) {
+      Lauf x(ab_pfad, nullptr);
+      PRUEF(x.kern->regler_setzen("pad/1/fader", 0.0f));
+      klick_an(x, "pad/1");
+      auto senden = [&](cdj::Mitschnitt* mt) {
+        mt->abgriff = tap_von_platz(3);
+        auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+        r.nr = 1;
+        r.zeiger = mt;
+        x.sende(r);
+      };
+      x.zyklen(2 * SPB);
+      cdj::Mitschnitt* a = neuer_mitschnitt(1);   // beats 4..8
+      if (beide) senden(a);
+      x.zyklen(6 * SPB);   // beat 6: the next multiple of 4 is 8, where the first one ends
+      cdj::Mitschnitt* b = neuer_mitschnitt(1);
+      senden(b);
+      x.zyklen(12 * SPB);
+      *a_aus = a;
+      *b_aus = b;
+      if (beide) PRUEF(x.alle(cdj::Ereignis::MITSCHNITT).size() == 2);
+    };
+    cdj::Mitschnitt *a2, *b2, *a0, *b0;
+    lauf(true, &a2, &b2);
+    lauf(false, &a0, &b0);
+    PRUEF(a2->gefuellt == a2->frames && b2->gefuellt == b2->frames && a2->ab_beat == 4.0 && b2->ab_beat == 8.0);
+    PRUEF(b2->ab_sample == a2->ab_sample + a2->roh_frames);   // the end of one is the start of the other, to the sample
+    PRUEF(b2->daten == b0->daten && spitze_links(b2->daten) > 0.05f);
+    delete a2;
+    delete b2;
+    delete a0;
+    delete b0;
+  }
+  {  // R8 rec_ende before the recording has begun: cancelled (status 1, no loop, slot free), never a silent one-bar loop
+    Lauf x(ab_pfad, nullptr);
+    x.zyklen(SPB);   // beat 1, the recording starts at beat 4
+    cdj::Mitschnitt* mt = new cdj::Mitschnitt();
+    std::snprintf(mt->name, sizeof mt->name, "frueh");
+    mt->offen = true;
+    mt->daten.assign(static_cast<size_t>(cdj::mitschnitt_frames_bei(64, 128.0)) * 2, 0.0f);
+    auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+    r.nr = 0;
+    std::snprintf(r.pfad, sizeof r.pfad, "frueh");
+    r.zeiger = mt;
+    const int64_t rid = x.sende(r);
+    x.zyklen(2 * SPB);   // beat 2
+    auto e = x.neu(cdj::Befehl::MITSCHNITT_ENDE, "andreas");
+    std::snprintf(e.pfad, sizeof e.pfad, "frueh");
+    const int64_t eid = x.sende(e);
+    x.zyklen(12 * SPB);
+    const auto mev = x.alle(cdj::Ereignis::MITSCHNITT);
+    std::printf("R8 rec_ende before the start: events %zu status %d\n", mev.size(), mev.empty() ? -1 : mev[0].status);
+    PRUEF(x.quittung(rid, 1) != nullptr && x.quittung(eid, 1) != nullptr);
+    PRUEF(mev.size() == 1 && mev[0].status == 1 && mev[0].zeiger == mt && mt->abgebrochen && mt->gefuellt == 0);
+    delete mt;
   }
   {  // X1 (O2): the container tap sits before the crossfader. Strip on side A, crossfader fully to B: the master is silent, the container tap is not
     Lauf x(ab_pfad, nullptr);
@@ -238,7 +548,7 @@ static void kanal_export_faelle(const std::string& ab_pfad) {
     PRUEF(x.kern->regler_setzen("pad/1/xseite", 0.0f));
     PRUEF(x.kern->regler_setzen("xfader", 1.0f));
     klick_an(x, "pad/1");
-    const Auf c = nimm(x, MITSCHNITT_CONTAINER1 + 2);
+    const Auf c = nimm(x, tap_von_platz(3));
     Lauf y(ab_pfad, nullptr);
     PRUEF(y.kern->regler_setzen("pad/1/fader", 0.0f));
     PRUEF(y.kern->regler_setzen("pad/1/xseite", 0.0f));
@@ -281,8 +591,49 @@ static void kanal_export_faelle(const std::string& ab_pfad) {
   }
 }
 
+// R-P3 open length outside 4/4 at 128 BPM and at slow tempos. start_beat: where REC is pressed; ende_beat < 0: no rec_ende, the recording runs to its full length.
+static void offene_aufnahme(const std::string& ab_pfad, int takt, double bpm, double start_beat, double ende_beat, double soll_ab, int soll_beats) {
+  Lauf x(ab_pfad, nullptr);
+  auto neu_bpm = x.neu(cdj::Befehl::SET_NEU, "andreas");
+  neu_bpm.bpm = bpm;
+  x.sende(neu_bpm);
+  auto t = x.neu(cdj::Befehl::TAKTART, "andreas");
+  t.nr = takt;
+  x.sende(t);
+  x.zyklen(N);
+  const auto bis_beat = [&](double b) {
+    while (x.kern->karte().beat_at(static_cast<double>(x.kern->sample())) < b) x.ein_zyklus();
+  };
+  bis_beat(start_beat);
+  auto* mt = new cdj::Mitschnitt();
+  std::snprintf(mt->name, sizeof mt->name, "offen");
+  mt->offen = true;
+  mt->daten.assign(static_cast<size_t>(cdj::mitschnitt_max_frames(cdj::LOOP_MAX_BEATS)) * 2, -999.0f);
+  auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+  r.zeiger = mt;
+  const int64_t rid = x.sende(r);
+  if (ende_beat >= 0.0) {
+    bis_beat(ende_beat);
+    auto e = x.neu(cdj::Befehl::MITSCHNITT_ENDE, "andreas");
+    std::snprintf(e.pfad, sizeof e.pfad, "offen");
+    x.sende(e);
+  }
+  bis_beat(soll_ab + soll_beats + 2.0);
+  const auto mev = x.alle(cdj::Ereignis::MITSCHNITT);
+  std::printf("open recording, %d beats per bar at %.0f BPM: taken %d, start beat %.3f (want %.0f), %d beats (want %d)\n", takt, bpm, x.quittung(rid, 1) ? 1 : 0, mt->ab_beat,
+              soll_ab, mt->beats, soll_beats);
+  PRUEF(x.quittung(rid, 1) != nullptr && !x.quittung(rid, 6));
+  PRUEF(mev.size() == 1 && mev[0].status == 0 && mev[0].zeiger == mt);
+  PRUEF(mt->ab_beat == soll_ab && mt->beats == soll_beats && mt->frames == static_cast<int64_t>(soll_beats) * cdj::LOOP_SPB);
+  delete mt;
+}
+
 int main() {
   Arbeitsbestand ab("test_kern_mitschnitt");
+  offene_aufnahme(ab.pfad, 3, 128.0, 2.3, 7.5, 3.0, 6);     // 3/4: from the next bar line, two bars
+  offene_aufnahme(ab.pfad, 3, 128.0, 2.3, -1.0, 3.0, 48);   // 3/4 at full length: the longest whole number of bars that is a loop length
+  offene_aufnahme(ab.pfad, 4, 62.0, 2.3, 9.0, 4.0, 8);      // 62 BPM: 64 beats would be 61.9 s, the open recording is taken all the same
+  offene_aufnahme(ab.pfad, 4, 62.0, 2.3, -1.0, 4.0, 56);    // its full length is the longest that fits 60 s
   {  // 1. bitgleich gegen einen frischen Klick
     Lauf x(ab.pfad, nullptr);
     // Container core K3 (D-V4): the recorder reads the stream buffers of stage 1, not a mixer input, so the test click of erz/1 (Befehl::KLICK, a mixer input
@@ -413,7 +764,7 @@ int main() {
       delete mt;
     }
   }
-  {  // 3. Stop Cypher lehnt Quelle cypher ab; andreas darf; ein zweiter Mitschnitt während des ersten: ueberlappung
+  {  // 3. Stop Cypher refuses the source cypher, andreas may. R-P1: eight recordings run at once (MITSCHNITT_SLOTS), the ninth is refused: ueberlappung
     Lauf x(ab.pfad, nullptr);
     x.sende(x.neu(cdj::Befehl::KI_STOPP, "andreas"));
     x.zyklen(2 * N);
@@ -421,10 +772,14 @@ int main() {
     auto c = x.neu(cdj::Befehl::MITSCHNITT, "cypher");
     c.zeiger = mtc;
     const int64_t cid = x.sende(c);
-    cdj::Mitschnitt* mta = neuer_mitschnitt(1);
-    auto a = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
-    a.zeiger = mta;
-    const int64_t aid = x.sende(a);
+    std::vector<cdj::Mitschnitt*> gut;
+    std::vector<int64_t> gut_id;
+    for (int i = 0; i < cdj::MITSCHNITT_SLOTS; ++i) {
+      gut.push_back(neuer_mitschnitt(1));
+      auto a = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+      a.zeiger = gut.back();
+      gut_id.push_back(x.sende(a));
+    }
     cdj::Mitschnitt* mtb = neuer_mitschnitt(1);
     auto b = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
     b.zeiger = mtb;
@@ -433,16 +788,38 @@ int main() {
     const Q* qc = x.quittung(cid, 6);
     const Q* qb = x.quittung(bid, 6);
     PRUEF(qc && qc->grund == "ki_gestoppt");
-    PRUEF(x.quittung(aid, 1) != nullptr);
+    for (int64_t id : gut_id) PRUEF(x.quittung(id, 1) != nullptr);
     PRUEF(qb && qb->grund == "ueberlappung");
     auto mev = x.alle(cdj::Ereignis::MITSCHNITT);
     PRUEF(mev.size() == 2 && mev[0].zeiger == mtc && mev[0].status == 1 && mev[1].zeiger == mtb && mev[1].status == 1);
     delete mtc;
     delete mtb;
-    x.zyklen(400000);  // mta läuft frei zu Ende; die Freigabe übernimmt das Netz (hier: der Test)
+    x.zyklen(400000);  // the eight run free to the end; the net frees them (here: the test)
     auto mev2 = x.alle(cdj::Ereignis::MITSCHNITT);
-    PRUEF(mev2.size() == 3 && mev2[2].zeiger == mta && mev2[2].status == 0);
-    delete mta;
+    PRUEF(mev2.size() == 2 + static_cast<size_t>(cdj::MITSCHNITT_SLOTS));
+    for (size_t i = 0; i < gut.size(); ++i) PRUEF(mev2[2 + i].zeiger == gut[i] && mev2[2 + i].status == 0);
+    for (auto* g : gut) delete g;
+  }
+  {  // 3b. (R-P1) a new time axis aborts every running slot: eight events, status 1, every buffer comes back
+    Lauf x(ab.pfad, nullptr);
+    x.zyklen(2 * SPB);
+    std::vector<cdj::Mitschnitt*> alle;
+    for (int i = 0; i < cdj::MITSCHNITT_SLOTS; ++i) {
+      alle.push_back(neuer_mitschnitt(1));
+      auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+      r.zeiger = alle.back();
+      x.sende(r);
+    }
+    x.zyklen(5 * SPB);
+    for (auto* m : alle) PRUEF(m->gefuellt > 0 && m->gefuellt < m->frames);
+    auto sn = x.neu(cdj::Befehl::SET_NEU);
+    sn.bpm = 128.0;
+    x.sende(sn);
+    x.zyklen(5 * SPB + 2 * N);
+    auto mev = x.alle(cdj::Ereignis::MITSCHNITT);
+    PRUEF(mev.size() == static_cast<size_t>(cdj::MITSCHNITT_SLOTS));
+    for (const auto& e : mev) PRUEF(e.status == 1);
+    for (auto* m : alle) delete m;
   }
   {  // 4. (Plan-Review) 2 Takte, REC bei Beat ≈ 9: Einsatz auf dem nächsten Vielfachen von 4 · 2 = 8 Beats, also
      // Beat 16 (nicht die Takt-Eins 12), damit der Loop in der Box an derselben Stelle weiterläuft (Entscheidung 3)

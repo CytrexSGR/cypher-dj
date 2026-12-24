@@ -14,11 +14,15 @@ import contextlib
 import math
 import os
 import random
+import sys
 import time
 import wave
 from pathlib import Path
 
 from tour import j3 as J3
+
+sys.path.append(str(Path(__file__).resolve().parents[2] / "contract"))
+import pult_table as pult_tabelle  # noqa: E402  (generated from djk/contract/pult.json)
 
 KICK, HAT = "kick", "hat"
 TAKTE = 2                              # bars per pass
@@ -51,8 +55,11 @@ QUELL_TEMPO = 120                      # tempo the generated tracks are written 
 QUELL_TAKTE = 16                       # bars per generated track: longer than a pass plus the lead-in bar plus the wait for the next bar
 KICK_HZ, KICK_S = 55.0, 0.25           # kick: decaying sine
 HAT_S = 0.05                           # hat: differenced noise burst
-PLATZ = 3                              # place C = deck 3 = the container strip pad/1
-EINGANG = {"art": "intern", "name": "pad/1"}
+PLACE_C = pult_tabelle.PLACE_NUMBERS[pult_tabelle.PLACE_IDS.index("C")]   # the take is recorded from place C
+PLATZ = pult_tabelle.player_of_place(PLACE_C)   # its player (deck 3 today): laden, deck_start and /lage decks address players
+if PLATZ is None:
+    raise RuntimeError("j3.take: place C has no player in djk/contract/pult.json (container C, key player); the take needs a track player")
+EINGANG = {"art": "intern", "name": pult_tabelle.strip_of_place(PLACE_C)}   # the container strip of place C (pad/1 today)
 KATALOG_FRIST_S = 120
 VORBEREITEN_FRIST_S = 200
 

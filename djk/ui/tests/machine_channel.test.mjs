@@ -5,18 +5,14 @@ import { neuesProjekt, pruefeProjekt, MAX_RETURNS } from '../project/model.ts';
 import { fuehreListeAus, vergleiche, BefehlFehler } from '../project/commands.ts';
 import path from 'node:path';
 import { Verlauf, aendere, rueckgaengig } from '../project/history.ts';
-import { tmpOrdner } from './support/project.mjs';
+import { tmpOrdner, livePlayer } from './support/project.mjs';
 import { kanalStand, kanalBefehle, kanalPlan } from '../project/machine_channel.ts';
 import { kanalAnlegenBefehle, kanalAusgelassen } from '../project/machine_channel_anlegen.ts';
 
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 const valide = (p) => { const u = pruefeProjekt(kopie(p)); assert.ok('projekt' in u, JSON.stringify(u)); };
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-const live = () => {
-  const p = neuesProjekt('l'); p.live = true;
-  p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
-  return lauf(p, { befehl: 'maschine_neu', platz: 1, typ: 'rb338' });
-};
+const live = () => lauf(livePlayer(), { befehl: 'maschine_neu', platz: 1, typ: 'rb338' });
 const modul = () => { const p = neuesProjekt('m'); p.werkbank = { schema: 1 }; return lauf(p, { befehl: 'maschine_neu', platz: 1, typ: 'rb338' }); };
 // one write: the planned commands, applied as ONE list (one undo step), project check included
 const schreibe = (p, ziel, a, platz = 1) => {
@@ -42,7 +38,7 @@ const refusal = (f) => { try { f(); } catch (e) { assert.ok(e instanceof BefehlF
 test('dist switches the stage the machine already has', () => {
   let p = schreibe(live(), 1, { dist: 0.5 });
   const s = einheit(p, 1);
-  assert.equal(s.name, 'M1.1');
+  assert.equal(s.name, 'A.1');
   assert.deepEqual(arten(s), ['saett', 'eq', 'komp']);
   assert.equal(s.inserts[0].an, true);
   assert.deepEqual([s.inserts[0].werte.drive, s.inserts[0].werte.out], [12, -12]);
@@ -56,7 +52,7 @@ test('dist switches the stage the machine already has', () => {
 
 test('a machine from maschine_neu is complete: three off stages per strand and one owned DELAY return', () => {
   for (const [p, name, eigner] of [[live(), 'DELAY 1', true], [modul(), 'DELAY', false]]) {
-    for (const x of [...p.spuren, gruppe(p)]) {
+    for (const x of [...p.spuren.filter((s) => s.ausgang?.id !== p.loopplayer), gruppe(p)]) {   // the loop player's tracks are not the machine's
       assert.deepEqual(arten(x), ['saett', 'eq', 'komp'], x.id);
       assert.deepEqual(x.inserts.map((i) => i.an), [false, false, false], x.id);
     }
@@ -72,7 +68,7 @@ test('takt16 gets master stages and the delay return, no track stages', () => {
   const p = lauf(live(), { befehl: 'maschine_neu', platz: 3, typ: 'takt16' });
   valide(p);
   assert.deepEqual(p.returns.map((r) => r.name), ['DELAY 1', 'DELAY 3']);
-  const g = p.gruppen.find((x) => x.maschine.typ === 'takt16');
+  const g = p.gruppen.find((x) => x.maschine?.typ === 'takt16');
   assert.deepEqual(arten(g), ['saett', 'eq', 'komp']);
   assert.deepEqual(g.inserts.map((i) => i.an), [false, false, false]);
   const r = p.returns.find((x) => x.name === 'DELAY 3');
@@ -88,7 +84,7 @@ test('takt16 gets master stages and the delay return, no track stages', () => {
 test('free box stages: group and rb tracks only', () => {
   const p = lauf(live(), { befehl: 'maschine_neu', platz: 3, typ: 'frei', spuren: ['rb338', 'bk:takt-stimme', 'bk:takt-stimme'] });
   valide(p);
-  const g = p.gruppen.find((x) => x.maschine.typ === 'frei');
+  const g = p.gruppen.find((x) => x.maschine?.typ === 'frei');
   assert.deepEqual(arten(g), ['saett', 'eq', 'komp']);
   assert.deepEqual(g.inserts.map((i) => i.an), [false, false, false]);
   const r = p.returns.find((x) => x.name === 'DELAY 3');
@@ -103,7 +99,7 @@ test('free box stages: group and rb tracks only', () => {
 
 test('free box of bk tracks only: group stages and the return, no track stage', () => {
   const p = lauf(live(), { befehl: 'maschine_neu', platz: 3, typ: 'frei', spuren: ['bk:takt-stimme'] });
-  const g = p.gruppen.find((x) => x.maschine.typ === 'frei');
+  const g = p.gruppen.find((x) => x.maschine?.typ === 'frei');
   assert.deepEqual(arten(g), ['saett', 'eq', 'komp']);
   assert.ok(p.returns.some((x) => x.name === 'DELAY 3'));
   assert.ok(p.spuren.filter((s) => s.ausgang?.id === g.id).every((s) => !(s.inserts ?? []).length));
@@ -314,11 +310,7 @@ test('a drag of an insert value is one undo step per track, stage and parameter,
 });
 
 test('a full pool never stops maschine_neu: what does not fit is left out and the strip makes it on demand', () => {
-  const leer = () => {
-    const p = neuesProjekt('l'); p.live = true;
-    p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
-    return p;
-  };
+  const leer = () => livePlayer();
   // all 8 returns used: no DELAY return, every stage there
   let p = leer();
   p = lauf(p, { befehl: 'maschine_neu', platz: 2, typ: 'rb338' });
@@ -327,15 +319,15 @@ test('a full pool never stops maschine_neu: what does not fit is left out and th
   valide(p);
   assert.equal(p.returns.length, MAX_RETURNS);
   assert.ok(!p.returns.some((r) => r.name === 'DELAY 1'));
-  assert.deepEqual(arten(p.spuren.find((x) => x.name === 'M1.1')), ['saett', 'eq', 'komp']);
+  assert.deepEqual(arten(p.spuren.find((x) => x.name === 'A.1')), ['saett', 'eq', 'komp']);
   // the strip then makes the return when one is free again, structural as for an old machine
-  const g1 = p.gruppen.find((g) => g.name === 'MACHINE 1');
+  const g1 = p.gruppen.find((g) => g.name === 'MACHINE A');
   const frei = lauf(p, { befehl: 'return_loeschen', return_id: p.returns.find((r) => r.name === 'R0').id });
   assert.deepEqual(kanalAnlegenBefehle(frei, g1).map((b) => b.befehl), ['return_neu']);
   // 32 saett stages used elsewhere: the machine is made, the stages that do not fit are left out
   let q = leer();
   q = lauf(q, ...Array.from({ length: 31 }, (_, i) => ({ befehl: 'spur_neu', art: 'instrument', name: `T${i}` })));
-  q = lauf(q, ...q.spuren.map((x) => ({ befehl: 'insert_setzen', strang_id: x.id, pos: 0, art: 'saett' })));
+  q = lauf(q, ...q.spuren.filter((x) => x.ausgang?.id !== q.loopplayer).map((x) => ({ befehl: 'insert_setzen', strang_id: x.id, pos: 0, art: 'saett' })));
   q = lauf(q, { befehl: 'maschine_neu', platz: 1, typ: 'rb338' });
   valide(q);
   const saett = [...q.spuren, ...q.gruppen].flatMap((x) => x.inserts ?? []).filter((i) => i.art === 'saett').length;
@@ -344,7 +336,7 @@ test('a full pool never stops maschine_neu: what does not fit is left out and th
   assert.deepEqual(arten(einheit(q, 2)), ['eq', 'komp']);
   assert.deepEqual(arten(gruppe(q)), ['eq', 'komp']);
   assert.equal(q.returns.length, 1);
-  assert.deepEqual(kanalAusgelassen(q, gruppe(q)), ['saett M1.2', 'saett MACHINE 1']);
+  assert.deepEqual(kanalAusgelassen(q, gruppe(q)), ['saett A.2', 'saett MACHINE A']);
   // a dist write on the unit without the stage needs a slot: refused ins_voll while the pool is full (the strip creates it on demand otherwise)
   assert.equal(refusal(() => kanalBefehle(q, 1, 2, { dist: 0.5 }, {})), 'ins_voll');
 });
@@ -354,8 +346,7 @@ test('an unknown delay graph is like a full pool: the machine is made without th
   const ctx = { quelle: 'andreas', graphArt: (n) => (n === 'fx-delay-sync' ? null : 'effekt') };
   assert.deepEqual(kanalAusgelassen(p, gruppe(p), ctx), ['delay']);
   assert.ok(!kanalAnlegenBefehle(p, gruppe(p), ctx, 1).some((b) => b.befehl === 'return_neu'));
-  const l = neuesProjekt('l'); l.live = true;
-  l.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
+  const l = livePlayer();
   const neu = fuehreListeAus(l, [{ befehl: 'maschine_neu', platz: 1, typ: 'rb338' }], { graphArt: ctx.graphArt }).projekt;
   assert.equal(neu.returns, undefined, 'no return without its graph');
   assert.equal(arten(einheit(neu, 1)).length, 3, 'the stages are made');

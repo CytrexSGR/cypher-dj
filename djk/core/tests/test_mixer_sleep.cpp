@@ -431,7 +431,7 @@ int main() {
       if (k == 3000) beide_verl(a, b, "bus/1/lim/an", 0.0f, 1.0f);
       if (k < 40 || (k >= 3500 && k < 3510)) { a.sinus(2, 0, 0.9f); b.sinus(2, 0, 0.9f); }
       a.lauf(); b.lauf();
-      bus_schlief = bus_schlief || a.m->schlaeft(4);
+      bus_schlief = bus_schlief || a.m->schlaeft(cdj::PULT_PLACES);   // bus/1
       if (!gleich(a, b)) diff_bei = k;
       a.ausgabe.clear();
       b.ausgabe.clear();
@@ -476,16 +476,16 @@ int main() {
         R"({"format":"baukasten/2","name":"konst","stimmen":1,"knoten":[{"id":"c","art":"konst","wert":0.3},{"id":"o","art":"ausgang"}],"kanten":[{"von":"c.aus","nach":"o.x"}]})";
     struct Fall { const char* name; int k; int latenz; };
     const Fall faelle[] = {
-        {"gate", 3, 0}, {"util", 3, 0}, {"mb", 4, 0}, {"mb", 4, 480}, {"util", 4, 480}, {"bk", 0, 0},
+        {"gate", 3, 0}, {"util", 3, 0}, {"mb", cdj::PULT_PLACES, 0}, {"mb", cdj::PULT_PLACES, 480}, {"util", cdj::PULT_PLACES, 480}, {"bk", 0, 0},   // k = PULT_PLACES is bus/1
     };
     for (const Fall& f : faelle) {
       Lauf a(true), b(false);
-      const std::string kn = f.k < 2 ? "deck/" + std::to_string(f.k + 1) : f.k < 4 ? "pad/" + std::to_string(f.k - 1) : "bus/" + std::to_string(f.k - 3);
+      const std::string kn = cdj::Mixer::kanal_name(f.k);
       for (Lauf* l : {&a, &b}) {
         l->m->setze_kanal_latenz(f.latenz);
         l->setze((kn + "/fader").c_str(), 0.0f);
       }
-      if (f.k >= 4) for (Lauf* l : {&a, &b}) l->setze("pad/1/ziel", 1.0f);   // a bus is silent anyway; the target just makes it a real bus
+      if (f.k >= cdj::PULT_PLACES) for (Lauf* l : {&a, &b}) l->setze("pad/1/ziel", 1.0f);   // a bus is silent anyway; the target just makes it a real bus
       auto ein = [&](bool an) {
         const std::string p = kn + "/";
         if (!std::strcmp(f.name, "gate")) beide(a, b, (p + "gate/an").c_str(), an ? 1.0f : 0.0f);
@@ -532,7 +532,7 @@ int main() {
       l->setze("color/param", 1.0f);   // loud
     }
     for (int k = 0; k < 20; ++k) { a.lauf(); b.lauf(); }
-    PRUEF(a.m->schlaeft(4));
+    PRUEF(a.m->schlaeft(cdj::PULT_MIX_BUS_FIRST));   // bus/1
     beide(a, b, "bus/1/filter", 0.8f);   // setze_sofort: this block already makes noise
     a.lauf(); b.lauf();
     beide(a, b, "bus/1/filter", 0.0f);   // back in the dead zone; the noise has not left the delay yet
@@ -541,7 +541,7 @@ int main() {
     bool laut = false;
     for (float v : b.ausgabe) laut = laut || v != 0.0f;
     PRUEF(laut);                         // positive control: the delayed noise did sound
-    PRUEF(a.m->schlaeft(4));            // and the bus sleeps again once the ring is empty
+    PRUEF(a.m->schlaeft(cdj::PULT_MIX_BUS_FIRST));   // and the bus sleeps again once the ring is empty
   }
   // (11) schlaf_grenzfaelle
   {

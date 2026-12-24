@@ -180,6 +180,8 @@ struct ArrMSpur {
   uint64_t unterdr[2] = {};      // pitches whose note-on was not sent (another variant is active, or the event lies before the block): the off of that list is dropped
   float live_w[64] = {};         // K4: the last live base values (geraet_wert_live) of the track, valid where the bit of live_da is set; the kit of a launch voids the parameters it carries, the others stay
   uint64_t live_da = 0;
+  float vorab_w[64] = {};        // values sent for the waiting start (geraet_wert_start), valid where the bit of vorab_da is set; they go to the sink after its kit; a new start begins empty
+  uint64_t vorab_da = 0;
   bool geraet_neu = false;       // K4 fix round 2: a swap changed the device of the track (parameter numbers differ): the held stream's kit and the live values are void until the next launch
   bool neu_senden = false;       // K4: a swap put a new snapshot in force: kit and live values go to the sink again in the next block
   int wartend = -1;              // -1 none, 0 stop, 1..ARR_MZELLEN start

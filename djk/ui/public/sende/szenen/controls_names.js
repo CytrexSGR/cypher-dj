@@ -4,11 +4,15 @@
 // Never returns a file name, slug or path: free texts go through sauber().
 
 import { CONTAINER } from '../../kanaele.js';
+import { numberPattern, pultSendNumbers, pultBusNumbers, pultPlaceNumbers, pultMixMaster } from '../../pult.js';
 
 export const BEAT_FX_ARTEN = ['Echo', 'Flanger', 'Phaser', 'Filter', 'Reverb', 'Delay', 'Ping pong', 'Trans', 'Roll', 'Slip roll', 'Vinyl brake', 'Spiral'];
 const BEAT_FX_PARAM1 = ['Feedback', 'Feedback', 'Resonance', 'Q', 'Size', 'Tone', 'Feedback', 'Duty', null, null, null, 'Feedback'];
 export const COLOR_ARTEN = ['Filter', 'Space', 'Dub echo', 'Sweep', 'Noise', 'Crush'];
 const PLAETZE = Object.fromEntries(CONTAINER.map((c) => [c.pfad, `Place ${c.id}`]));
+const SEND_SUFFIX = new RegExp(String.raw`^send\/(${numberPattern(1, pultSendNumbers.length)})$`);
+const BUS_KOPF = new RegExp(String.raw`^bus\/(${numberPattern(1, pultBusNumbers.length)})$`);
+const FX_PFAD = new RegExp(String.raw`^fx\/(${numberPattern(1, pultSendNumbers.length)})\/(.+)$`);
 const RUECKWEGE = { 1: 'Beat FX 1', 2: 'Beat FX 2', 3: 'Remix', 4: 'FX 4' };
 
 /** Beat FX art 1..12 -> 'Echo' ... 'Spiral', else null. */
@@ -44,7 +48,7 @@ const SUFFIX = {
   'color/art': E('Colour FX type', '', -1, 5, { dez: 0, farbArt: true }),
   'komp/an': SW('Compressor'), 'komp/schwelle': DB('Compressor threshold', -60, 0), 'komp/ratio': LIN('Compressor ratio', ': 1', 1, 20),
   'komp/attack': LIN('Compressor attack', 'ms', 0.1, 100), 'komp/release': LIN('Compressor release', 'ms', 10, 1000, 0),
-  'komp/makeup': DB('Compressor makeup', 0, 24), 'komp/mix': PCT('Compressor mix'), 'komp/sc': E('Compressor key', '', 0, 16, { dez: 0 }),
+  'komp/makeup': DB('Compressor makeup', 0, 24), 'komp/mix': PCT('Compressor mix'), 'komp/sc': E('Compressor key', '', 0, pultPlaceNumbers.length, { dez: 0 }),
   'gate/an': SW('Gate'), 'gate/schwelle': DB('Gate threshold', -90, 0), 'gate/hysterese': DB('Gate hysteresis', 0, 24),
   'gate/ratio': LIN('Gate ratio', ': 1', 1, 100), 'gate/bereich': DB('Gate range', -120, 0), 'gate/attack': LIN('Gate attack', 'ms', 0.1, 500),
   'gate/hold': LIN('Gate hold', 'ms', 0, 2000, 0), 'gate/release': LIN('Gate release', 'ms', 1, 5000, 0),
@@ -63,7 +67,7 @@ const GLOBAL = {
   'duck/tiefe': DB('Duck depth', -24, 0), 'duck/release': LIN('Duck release', 'ms', 50, 600, 0),
   'color/art': E('Colour FX type', '', 0, 5, { dez: 0, farbArt: true }), 'color/param': PCT('Colour FX amount'),
   keylock: SW('Key lock'), clock: SW('MIDI clock'), 'pm/fader': DB('Arrangement master', -60, 6),
-  'spektrum/kanal': E('Spectrum channel', '', 0, 9, { dez: 0 }),
+  'spektrum/kanal': E('Spectrum channel', '', 0, pultMixMaster + 1, { dez: 0 }),
 };
 
 const roh = (ctx, n) => {   // stream display name: role, else instrument; null = none or unsafe
@@ -76,7 +80,7 @@ const knopfName = (ctx, pfad, k) => sauber(ctx?.knopfName?.(pfad)) ?? `Knob ${k}
 /** Spec for a strip suffix: a table row, or a band row mb/<band>/<field>, or a send row. Null = unknown. */
 function suffixSpec(suf, ctx, zug) {
   if (SUFFIX[suf]) return SUFFIX[suf];
-  let m = /^send\/([1-4])$/.exec(suf);
+  let m = SEND_SUFFIX.exec(suf);
   if (m) return DB(`${RUECKWEGE[m[1]]} send`);
   m = /^mb\/(tief|mitte|hoch)\/(\w+)$/.exec(suf);
   if (m && BAND_FELD[m[2]]) return { ...BAND_FELD[m[2]], label: `${BAND[m[1]]} band ${BAND_FELD[m[2]].label}` };
@@ -115,7 +119,7 @@ export function reglerInfo(pfad, ctx = {}) {
   }
   // place strips deck/1, deck/2, pad/1, pad/2 and buses bus/<n>
   const platz = PLAETZE[teile.slice(0, 2).join('/')];
-  const bus = /^bus\/([1-4])$/.test(teile.slice(0, 2).join('/')) ? `Bus ${teile[1]}` : null;
+  const bus = BUS_KOPF.test(teile.slice(0, 2).join('/')) ? `Bus ${teile[1]}` : null;
   if ((platz || bus) && teile.length > 2) {
     const rest = teile.slice(2).join('/');
     const bk = /^bk\/(\d+)$/.exec(rest);
@@ -130,7 +134,7 @@ export function reglerInfo(pfad, ctx = {}) {
     return GLOBAL[pfad] ? bau(GLOBAL[pfad], null) : null;
   }
   // send returns fx/<1..4>: Beat FX units 1/2 (knobs), Remix station fx/3, graph knobs on fx/3 and fx/4
-  if ((m = /^fx\/([1-4])\/(.+)$/.exec(pfad))) {
+  if ((m = FX_PFAD.exec(pfad))) {
     const u = Number(m[1]), rest = m[2];
     const kopf = ctx?.fxArt?.[u] && beatFxArt(ctx.fxArt[u]) && u <= 2 ? `Beat FX ${u} · ${beatFxArt(ctx.fxArt[u])}` : RUECKWEGE[u];
     const bk = /^bk\/(\d+)$/.exec(rest);
@@ -144,7 +148,7 @@ export function reglerInfo(pfad, ctx = {}) {
     const s = bk ? PCT(`Knob ${bk[1]}`) : (suffixSpec(m[2], ctx) ?? (GLOBAL[m[2]] ?? null));
     return s ? bau(s, `Track ${m[1]}`) : null;
   }
-  if ((m = /^grp\/(\d+)\/(fader|pan|mute|solo|cue|send\/\d)$/.exec(pfad))) {
+  if ((m = /^grp\/(\d+)\/(fader|pan|mute|solo|cue|send\/\d+)$/.exec(pfad))) {
     const s = m[2] === 'cue' ? SW('Cue') : suffixSpec(m[2], ctx);
     return s ? bau(m[2] === 'fader' ? DB('Fader', -60, 6) : s, `Group ${m[1]}`) : null;
   }

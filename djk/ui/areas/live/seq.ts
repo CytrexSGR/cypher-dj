@@ -28,6 +28,7 @@ import type { BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
 import { SEQ_BEATS, seqFolgen, seqGruppe, seqLaengeOk, seqRegion } from '../../project/seq.ts';
 import { takteProLive } from '../../project/taktart_live.ts';
+import { keepIfHeld } from '../../project/level_held.ts';
 import type { Geraet, Gruppe, Projekt, Spur } from '../../project/model.ts';
 import { bandVon, folgeBefehle, geraetText, geraetVonText, leseFolgeText, schreibeFolgeText, type Befehl, type FolgeInfo } from '../../project/seq_text.ts';
 import { SeqFehler, folgeSicht, musterLaenge, reglerSchluessel } from '../../public/seq_logic.js';
@@ -52,6 +53,8 @@ import { REPO_PFADE } from '../../paths.ts';
 import path from 'node:path';
 import { SURGE_CC_TABELLE } from '../../project/surge_cc.ts';
 import { KernLeben } from './core_leben.ts';
+import { PLACE_EXPECTED, playerPathOfPlace, type PlatzNr } from './machine_arg.ts';
+import { isPlace, playerOfPlace, pultPlaceIds, pultPlaceNumbers } from '../../../contract/pult.ts';
 
 type Quelle = 'andreas' | 'cypher';
 // SEQ scenes: what the scene launch needs of the core. server.ts passes KernLage.zielLage and KernWeg.szenenTeile / abbruchPlan; tests inject a double.
@@ -75,9 +78,9 @@ export interface SeqOptionen {
 type Folge = { spur_id: string; clip_id: string | null; name: string; geraet: string; stumm: boolean; editierbar: boolean; laenge_beats: number | null;
   zeilen: Record<string, unknown>[]; text: string | null };
 type SeqEintrag = { gruppe_id: string; folgen: Folge[] };
-export type SeqStand = Record<'1' | '2' | '3' | '4', SeqEintrag | null>;
+export type SeqStand = Record<`${PlatzNr}`, SeqEintrag | null>;
 
-const PLAETZE = [1, 2, 3, 4] as const;
+const PLAETZE = pultPlaceNumbers;
 const BEFEHLE_MAX = 2000;
 const NOTEN_BEAT_EPS = 1e-6;
 
@@ -102,7 +105,7 @@ function nurFelder(d: Record<string, unknown>, erlaubt: readonly string[]): void
 }
 function platzVon(d: Record<string, unknown>): number {
   const p = d.platz;
-  if (typeof p !== 'number' || !Number.isInteger(p) || p < 1 || p > 4) throw new ProjFehler(400, 'argument_ungueltig', { text: 'platz: integer 1..4 expected' });
+  if (typeof p !== 'number' || !isPlace(p)) throw new ProjFehler(400, 'argument_ungueltig', { text: PLACE_EXPECTED });
   return p;
 }
 const ungueltig = (text: string): never => { throw new ProjFehler(400, 'argument_ungueltig', { text }); };
@@ -227,7 +230,7 @@ export class SeqBereich {
     if (this.o.deckLaeuft?.(platz)) {
       throw new ProjFehler(409, 'deck_laeuft', { platz, text: `deck ${platz} is playing; stop it before a SEQ deck is created on its channel` });
     }
-    const r = await this.schreibe(platz, quelle, `SEQ ${platz}: create`, () => [{ befehl: 'seq_anlegen', platz }]);
+    const r = await this.schreibe(platz, quelle, `SEQ ${pultPlaceIds[platz - 1]}: create`, () => [{ befehl: 'seq_anlegen', platz }]);
     if (r.code === 200) this.aufraeumen(platz, quelle);
     return r;
   }
@@ -249,16 +252,17 @@ export class SeqBereich {
       const o = this.brauchLive();
       const modul = this.zugang.liesProjekt(slug);
       if (seqGruppe(o.projekt, platz) === undefined) {
-        const kanal = `deck/${platz}`;
-        if (this.o.deckLaeuft?.(platz)) throw new ProjFehler(409, 'deck_laeuft', { platz, text: `deck ${platz} is playing; stop it before a SEQ deck is created on its channel` });
-        if (this.o.kanalOffen?.(kanal)) {
+        const deck = playerOfPlace(platz);
+        const kanal = playerPathOfPlace(platz);
+        if (deck !== null && this.o.deckLaeuft?.(deck)) throw new ProjFehler(409, 'deck_laeuft', { platz, text: `deck ${deck} is playing; stop it before a SEQ deck is created on its channel` });
+        if (kanal !== null && this.o.kanalOffen?.(kanal)) {
           throw new ProjFehler(409, 'kanal_offen', { platz, kanal, text: `the channel ${kanal} of place ${platz} is open; close it before a SEQ deck is created there` });
         }
       }
       try {
         const kontext = this.o.befehlsKontext?.() ?? { graphArt: (n: string) => findeGraph(n)?.art ?? null, kitDa, kitKlaenge };
         const r = setzeModulNachSeq(o.projekt, modul, platz, { kontext, quelle, ...(abschnitt !== undefined ? { abschnitt_id: abschnitt } : {}) });
-        const meta = { quelle, label: `load ${abschnitt !== undefined ? 'section of' : 'module'} ${modul.name} into SEQ ${platz}`.slice(0, 80) };
+        const meta = { quelle, label: `load ${abschnitt !== undefined ? 'section of' : 'module'} ${modul.name} into SEQ ${pultPlaceIds[platz - 1]}`.slice(0, 80) };
         const w = aendereStand(o.verlauf, o.projekt, r.projekt, meta, this.zugang.haken());
         await this.zugang.uebernimm(w, meta);
         const jetzt = this.brauchLive().projekt;
@@ -281,7 +285,7 @@ export class SeqBereich {
     const platz = platzVon(d);
     this.ki(quelle);
     this.brauchLive();
-    return this.schreibe(platz, quelle, `SEQ ${platz}: clear`, (p) => [{ befehl: 'seq_leeren', gruppe_id: this.brauchDeck(p, platz).id }]);
+    return this.schreibe(platz, quelle, `SEQ ${pultPlaceIds[platz - 1]}: clear`, (p) => [{ befehl: 'seq_leeren', gruppe_id: this.brauchDeck(p, platz).id }]);
   }
 
   async folge(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
@@ -296,7 +300,7 @@ export class SeqBereich {
       try { geraet = geraetVonText(geraet); } catch (e) { if (e instanceof SeqFehler) throw new ProjFehler(400, e.grund, { text: e.message }); throw e; }
     }
     const name = d.name as string;
-    return this.schreibe(platz, quelle, `SEQ ${platz}: pattern ${name}`, (p) => [{
+    return this.schreibe(platz, quelle, `SEQ ${pultPlaceIds[platz - 1]}: pattern ${name}`, (p) => [{
       befehl: 'seq_folge_neu', gruppe_id: this.brauchDeck(p, platz).id, name, geraet, ...(d.loop_beats !== undefined ? { loop_beats: d.loop_beats } : {}),
       ...(quelle === 'cypher' ? { stumm: true } : {}),
     }]);
@@ -311,7 +315,7 @@ export class SeqBereich {
     const folgen = leseFolgeText(d.text as string, takteProLive(this.zugang.offen()?.projekt.taktart));
     if (!Array.isArray(folgen)) throw new ProjFehler(400, folgen.grund, { text: folgen.text });
     let hinweise: string[] = [];
-    const r = await this.schreibe(platz, quelle, `SEQ ${platz}: text`, (p) => {
+    const r = await this.schreibe(platz, quelle, `SEQ ${pultPlaceIds[platz - 1]}: text`, (p) => {
       hinweise = [];   // the plan runs again after rev_veraltet: only the hints of the run that wrote
       return folgeBefehle(p, this.brauchDeck(p, platz).id, folgen, { stumm: quelle === 'cypher', geraetInfo: (g) => this.info(g), hinweise });
     });
@@ -326,14 +330,16 @@ export class SeqBereich {
     if (d.label !== undefined && typeof d.label !== 'string') ungueltig('label: text expected');
     this.ki(quelle);
     this.brauchLive();
-    const label = (d.label as string | undefined) ?? `SEQ ${platz}: edit`;
-    return this.schreibe(platz, quelle, label, (p) => this.pruefeBefehle(p, this.brauchDeck(p, platz), d.befehle as unknown[]));
+    const label = (d.label as string | undefined) ?? `SEQ ${pultPlaceIds[platz - 1]}: edit`;
+    let moved: Record<string, { fader_db: number }> = {};   // the tracks whose level was not the `if_fader_db` of the request
+    const a = await this.schreibe(platz, quelle, label, (p) => this.pruefeBefehle(p, this.brauchDeck(p, platz), d.befehle as unknown[], (moved = {})));
+    return a.code === 200 && Object.keys(moved).length ? { code: 200, j: { ...(a.j as object), moved } } : a;
   }
 
   // The rule of POST /seq/befehle, checked against the project as it is when the write runs: only the commands of FELDER with their fields; a track id must be
   // a track of the deck group, a clip id a clip of such a track; clip_neu only at beat 0 over the region (64 beats, or 16 bars of the project meter, or the stored 64); a track keeps a pattern name that is unique in the deck.
   // A noten_neu whose note equals one that is already there (clip, beat to 1e-6, pitch) is dropped: a click on a cell the other writer just filled would double it.
-  private pruefeBefehle(p: Projekt, g: Gruppe, liste: unknown[]): Befehl[] {
+  private pruefeBefehle(p: Projekt, g: Gruppe, liste: unknown[], bewegt: Record<string, { fader_db: number }>): Befehl[] {
     const spuren = p.spuren.filter((s) => s.ausgang?.id === g.id);
     const spurVon = (id: unknown): Spur => {
       const s = spuren.find((x) => x.id === id);
@@ -351,7 +357,7 @@ export class SeqBereich {
       const c = b as Befehl;
       const name = c.befehl;
       if (typeof name !== 'string' || !Object.hasOwn(FELDER, name)) ungueltig(`befehle[${i}]: the command ${String(name)} is not allowed here (${Object.keys(FELDER).join(', ')})`);
-      for (const k of Object.keys(c)) if (k !== 'befehl' && !FELDER[name as string].includes(k)) throw new ProjFehler(400, 'argument_unbekannt', { detail: `befehle[${i}].${k}` });
+      for (const k of Object.keys(c)) if (k !== 'befehl' && !FELDER[name as string].includes(k) && !(name === 'spur_aendern' && k === 'if_fader_db')) throw new ProjFehler(400, 'argument_unbekannt', { detail: `befehle[${i}].${k}` });
       if (SPUR_BEFEHLE.includes(name as string)) spurVon(c.spur_id);
       let clipDa: { spur: Spur; clip: Spur['clips'][number] } | null = null;
       if (CLIP_BEFEHLE.includes(name as string)) clipDa = clipVon(c.clip_id);
@@ -360,6 +366,12 @@ export class SeqBereich {
       }
       if (name === 'spur_aendern' && typeof c.name === 'string' && spuren.some((s) => s.id !== c.spur_id && s.name.toLowerCase() === (c.name as string).trim().toLowerCase())) {
         ungueltig(`befehle[${i}]: the deck already has a pattern called ${c.name} (names are unique, ignoring case)`);
+      }
+      if (c.if_fader_db !== undefined) {   // the level only while the track still holds it (level_held.ts); a command left without a field goes
+        const { rest, moved } = keepIfHeld(c, spurVon(c.spur_id).fader_db);
+        if (moved) bewegt[c.spur_id as string] = moved;
+        if (Object.keys(rest).some((k) => k !== 'befehl' && k !== 'spur_id')) aus.push(rest as Befehl);
+        return;
       }
       if (name === 'noten_neu' && Array.isArray(c.noten) && clipDa && clipDa.clip.art === 'midi') {
         const da = clipDa.clip.noten;

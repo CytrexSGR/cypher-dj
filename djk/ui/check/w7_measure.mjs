@@ -17,7 +17,7 @@ export function nullDifferenz(a, b) {
 }
 export const nullOk = (r) => r.ok === true && r.spitze_db < NULL_TOR_DB;
 
-// Diagnose (b) des Messtors: Pegelverhältnis RMS B / RMS A in dB. −3,01 heißt: das Pan-Gesetz fehlt (P2); ein anderer fester Wert: Gruppe oder PM doppelt.
+// Gate diagnosis (b): level ratio RMS B / RMS A in dB. A centred track passes at 0 dB (balance pan law, ADR 053), so a fixed value means: a group or the PM twice.
 export const pegelVerhaeltnisDb = (a, b) => db(rmsVon(b) / rmsVon(a));
 
 // Diagnose (a): lag with sum a[i]*b[i-lag] maximal (B delayed by k samples gives -k) (Kreuzkorrelation im Fenster ±maxLag, direkt gerechnet auf höchstens

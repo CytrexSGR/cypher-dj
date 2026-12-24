@@ -11,6 +11,8 @@
 
 namespace cdj {
 
+static_assert(CDJ_Z_DECKS == PULT_PLAYERS, "tripwire state-file-players: the v7 state file holds CDJ_Z_DECKS deck records; a change of pult.json players needs the state file step v7 -> v8 (phase 3)");
+
 namespace {
 
 void kopiere(char* ziel, const char* quelle, size_t n) {
@@ -33,6 +35,7 @@ int Kern::decks_abbild(cdj_z_echtzeit& f, int n) const noexcept {
     const Material* m = dk.material();
     z.schatten_quell_beat = NAN;
     for (double& h : z.hotcue) h = NAN;
+    z.slip = w.slip[d] ? 1 : 0;  // the switch is valid on an empty deck too
     if (!m) continue;
     kopiere(z.material_id, m->material_id, sizeof z.material_id);
     z.fassung = m->fassung;
@@ -41,12 +44,22 @@ int Kern::decks_abbild(cdj_z_echtzeit& f, int n) const noexcept {
     z.status = dk.laeuft() ? 2 : 1;
     z.hoerweg = 0;
     if (dk.laeuft()) {
-      z.anker_master_beat = k.beat_at(static_cast<double>(dk.anker_s()));
+      z.anker_master_beat = dk.anker_b();  // the deck's own anchor beat: the map drops past segments, beat_at(anker_s) on it is wrong after a tempo change
       z.anker_quell_beat = quell_beat_von(static_cast<double>(dk.anker_f()), dk.schlag0(), m->basis_bpm);
     } else {
       z.anker_master_beat = NAN;
       z.anker_quell_beat = quell_beat_von(static_cast<double>(dk.position()), dk.schlag0(), m->basis_bpm);
     }
+    // §6.3 loop and shadow. A roll does not survive (§4.4): the loop saved during one is the loop it replaced.
+    const RollStand& r = w.roll[d];
+    const bool rollt = r.an;
+    const double lang_f = rollt ? (r.hatte_loop ? r.alt_lx : 0.0) : (dk.loop_aktiv() ? dk.loop_laenge_exakt() : 0.0);
+    if (lang_f > 0.0) {
+      z.loop_von = quell_beat_von(static_cast<double>(rollt ? r.alt_a : dk.loop_anfang()), dk.schlag0(), m->basis_bpm);
+      z.loop_laenge = lang_f * m->basis_bpm / FRAMES_JE_MINUTE;
+    }
+    const Schatten& sh = w.schatten[d];
+    if (sh.an && dk.laeuft()) z.schatten_quell_beat = schatten_quell_beat(sh.b0, sh.q0, z.anker_master_beat);
   }
   f.n_decks = DECKS;
   f.trim_stand = 1;   // the strip trims of this file are the hand's part (the auto part is derived from the material again); an old file has 0 here
@@ -90,6 +103,7 @@ void Kern::decks_wiederherstellen(const cdj_z_echtzeit& f) noexcept {
     const cdj_z_deck& z = f.decks[d];
     DeckWerk::Wieder& x = w.wieder[d];
     x = DeckWerk::Wieder{};
+    w.slip[d] = z.slip != 0;
     char id[25] = {0};
     std::memcpy(id, z.material_id, sizeof z.material_id);
     if (!material_id_gueltig(id)) continue;
@@ -101,6 +115,9 @@ void Kern::decks_wiederherstellen(const cdj_z_echtzeit& f) noexcept {
     x.laeuft = z.status >= 2 && std::isfinite(z.anker_master_beat);
     x.anker_master_beat = z.anker_master_beat;
     x.anker_quell_beat = z.anker_quell_beat;
+    x.loop_von = z.loop_von;
+    x.loop_laenge = z.loop_laenge;
+    x.schatten_quell_beat = z.schatten_quell_beat;
   }
   for (int i = 0; i < f.n_befehle; ++i) {
     const cdj_z_befehl& b = f.befehle[i];
@@ -165,6 +182,17 @@ int Kern::decks_nachladen(Lader& lader) {
       dk.setze_lauf_beat(std::llround(k.sample_at(x.anker_master_beat)), x.anker_master_beat, f);  // Welle 3: Anker in Beats
     } else {
       dk.setze_position(f);
+    }
+    if (x.loop_laenge > 0.0 && std::isfinite(x.loop_von)) {
+      const double l_x = x.loop_laenge * (FRAMES_JE_MINUTE / m->basis_bpm);
+      const int64_t a_f = std::llround(frame_von(x.loop_von, dk.schlag0(), m->basis_bpm));
+      if (a_f >= 0 && a_f + static_cast<int64_t>(std::ceil(l_x)) <= m->frames) dk.loop_an(sample_, a_f, std::llround(l_x), l_x);
+    }
+    if (x.laeuft && w.slip[d] && std::isfinite(x.schatten_quell_beat)) {
+      Schatten& sh = w.schatten[d];
+      sh.an = true;
+      sh.b0 = x.anker_master_beat;
+      sh.q0 = x.schatten_quell_beat;
     }
     std::fprintf(stderr, "Neustart: Deck %d %s/%s_r%d wieder eingeblendet, %s\n", d + 1, x.material_id,
                  bpm_text(x.basis_bpm).c_str(), x.fassung, x.laeuft ? "läuft auf dem Anker weiter" : "steht");

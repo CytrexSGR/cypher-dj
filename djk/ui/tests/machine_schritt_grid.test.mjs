@@ -3,7 +3,8 @@
 // positions), machine_recording.ts (raster, flushBefehl), machine_text.ts (steps of a pattern, notes grid), areas/live/machine_schritt.ts (live step writer).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { pruefeProjekt } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { RAWLINE_GRAPH } from '../project/model_types.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { rolleZeileAusTreffer, rolleZeileAus, pruefeMaschinenZeile, masterBeats } from '../project/machine_ausrollen.ts';
@@ -19,8 +20,7 @@ const zelle = (sb, n, extra = {}) => ({ id: 'c1', name: 'c', farbe: 1, art: 'mid
 const treffer = (z) => rolleZeileAusTreffer(rawline, [z], info()).spuren[0];
 const nah = (a, b, was = '') => assert.ok(Math.abs(a - b) < 1e-9, `${was} ${a} vs ${b}`);
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-const live = () => { const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' },
-  { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
 const neu = () => lauf(live(), { befehl: 'maschine_neu', platz: 1, typ: 'rawline' });
 const spur1 = (p) => p.spuren.find((s) => s.mzellen);
 const setze = (p, z) => fuehreListeAus(p, [{ befehl: 'maschine_zelle_setzen', spur_id: spur1(p).id, slot: 1, zelle: z }]).projekt;

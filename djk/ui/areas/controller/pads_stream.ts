@@ -7,11 +7,12 @@
 //     Only occupied pads are mapped; a device with fewer pads than the page (the LPD8 on a page of 16) plays the first pads of the page.
 import { keine, PADS_MAX, type PadKarte } from './pads.ts';
 import type { PadFlaeche } from './catalog.ts';
+import { pultArrTracks, pultStroeme } from '../../../contract/pult.ts';
 
 /** The spur of a stream target in /k/live/pads: SPUR_STROM + stream (a project track is 1..128). */
-export const SPUR_STROM = 128;
+export const SPUR_STROM = pultArrTracks;
 /** The streams the core knows as a stream target. */
-export const STROEME_MAX = 16;
+export const STROEME_MAX = pultStroeme;
 
 const RACK_SEITE = /^rack-([1-9][0-9]?)-([1-9][0-9]?)$/;
 

@@ -17,7 +17,6 @@ test.afterEach(() => setzeVorgabenQuelle(null));
 
 const projekt = (regler, graph = 'juno-pad-dyn') => {
   const p = specProjekt();
-  p.format = 'cypherdj-projekt/2'; p.gruppen = []; p.master = { fader_db: 0 };
   p.spuren[2] = { id: 's3', nr: 3, name: 'Pad', farbe: '#9b59d0', art: 'instrument', fader_db: 0, pan: 0, mute: false, solo: false, clips: [],
     geraet: { art: 'intern', name: 'bk', graph: 'juno-pad', parameter: { k1: 0.2, k8: 1 } },
     inserts: [{ id: 'i1', art: 'bk', slot: 1, an: true, graph: 'fx-bandecho', werte: { k1: 0.5, k2: 0.5, k3: 0.5, k4: 0.5, k5: 0.5, k6: 0.5, k7: 0.5, k8: 0.25 } }] };

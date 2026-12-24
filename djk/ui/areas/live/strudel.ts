@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import http from 'node:http';
 import path from 'node:path';
 import { alsAntwort } from '../proj/area.ts';
+import { pultArrTracks, numberPattern } from '../../../contract/pult.ts';
 import { ProjFehler } from '../proj/session.ts';
 import { strudelGruppe, stromSpur, platzVonGruppe } from '../../project/model.ts';
 import { beatsVon, importiereLoop, loopNameVon, findeImport, LoopImportFehler } from '../../loop_import.ts';
@@ -55,7 +56,7 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
     try {
     k = spawn(process.execPath, ['--max-old-space-size=512', '--permission', `--allow-fs-read=${path.join(REPO, 'djk')}`, `--allow-fs-read=${strudel}`,
       `--allow-fs-read=${ordner}`, `--allow-fs-write=${ordner}`, REPO_PFADE.djkMuster,
-      '--ziel', path.join(ordner, 'strom1.js'), ...(von === 'cypher' ? ['--von', 'cypher'] : ['--von', 'andreas', '--als-andreas']),
+      '--ziel', path.join(ordner, 'strom1.js'), ...(von === 'cypher' ? ['--von', 'cypher', `--stopp-seit=${Date.now()}`] : ['--von', 'andreas', '--als-andreas']),
       ...(Number.isInteger(intern.versatz) && intern.versatz !== 0 ? [`--versatz=${intern.versatz}`] : []),
       ...(typeof d.bezeichnung === 'string' ? [`--bezeichnung=${d.bezeichnung}`] : []), '-'], { stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (e) {   // a throwing spawn (bad argument) is a logged error, never an unhandled rejection
@@ -73,8 +74,10 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
     k.stdin!.on('error', () => {});
     k.stdin!.end(d.text as string);
   });
-  if (r.zeitlimit) return this.json(a, 400, { fehler: `Line 1: time limit of ${strudelZeitlimitMs() / 1000} s exceeded` });
-  if (r.code === 4 && von === 'cypher') return this.json(a, 409, { fehler: 'auto_aus', text: autoAusText(strom) });
+  // the limit may strike after the pattern is stored (the writer still collects facts then): it plays, so it is no refusal
+  if (r.zeitlimit && /^djk-muster: geschrieben$/m.test(r.aus)) r.code = 0;
+  else if (r.zeitlimit) return this.json(a, 400, { fehler: `Line 1: time limit of ${strudelZeitlimitMs() / 1000} s exceeded` });
+  if (r.code === 4 && von === 'cypher') return this.json(a, 409, this.kiGestoppt ? { fehler: 'ki_gestoppt' } : { fehler: 'auto_aus', text: autoAusText(strom) });
   if (r.code === 2) {
     const zeile = r.fehler.split('\n').find((z) => z.startsWith('djk-muster: ')) ?? r.fehler;
     return this.json(a, 400, { fehler: musterSatz(d.text, zeile.replace(/^djk-muster: /, '').trim() || 'Line 1: unknown error') });
@@ -138,12 +141,13 @@ export function stromZustand(this: Oberflaeche, strom: number): StromZustand {
   }
   return { instrument: (kanal && this.stand.graphen_geladen[kanal]) || null, effekt: this.bkInsertVonStrom(strom)?.graph || null, noten: typeof noten === 'string' ? noten : null, regler };
 }
+export const STRUDEL_SPUR = new RegExp(String.raw`^spur\/${numberPattern(1, pultArrTracks)}\/`);
 // The stream that AUTO holds for a target: the alias and host forms of stromVonZiel, and a row `spur/<nr>/...` of a strom track of the open project
 // (the direct form of the carve-out) holds the stream of that track, so the AUTO switch cannot be bypassed through the row.
 export function stromVonZielOffen(this: Oberflaeche, ziel: string): number | null {
   const st = stromVonZiel(ziel);
   if (st !== null) return st;
-  const m = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\//.exec(ziel);
+  const m = STRUDEL_SPUR.exec(ziel);
   const o = m ? this.proj.zugang.offen() : null;
   const spur = m && o ? o.projekt.spuren.find((x) => x.nr === Number(m[1]) && x.art === 'strom') : undefined;
   return spur?.strom !== undefined && (ALLE_STROEME as readonly number[]).includes(spur.strom) ? spur.strom : null;

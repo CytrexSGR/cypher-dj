@@ -11,6 +11,7 @@
 # Ports: ALSA "Launchpad Mini MK3:0" is the DAW port (LPMiniMK3 DA), ":1" the MIDI port (LPMiniMK3 MI). SysEx goes to the DAW port; presses are
 # read from both ports (see the device doc for what was and was not checked).
 # With a RAWLINE or LOWLINE in front (GET /maschine/vorn) the grid is the pattern builder of that machine instead (launchpad_machine.py); else the SEQ deck as above.
+# While the large view of the loop player is open on the page (or CC 98 was pressed in SEQ mode) the grid is the loop player (launchpad_player.py).
 import json
 import math
 import re
@@ -19,6 +20,7 @@ import urllib.request
 
 import alsa_seq
 import launchpad_machine as launchpad_maschine
+import launchpad_player
 from page_url import SEITE  # CYPHERDJ_SEITE, else the page of CYPHERDJ_INSTANZ, else the production page
 
 GERAET_DAW = "Launchpad Mini MK3:0"
@@ -412,8 +414,12 @@ class AlsaGeraet:
 
 
 def lauf(stop, log, geraet=None, hole=hole_stand, schreibe=schreibe_text, takt=None, bpm=hole_bpm, uhr=time.monotonic, tick=0.03,
-         vorn=hole_vorn, schritte=hole_schritte, post=schreibe_post):
-    """Runs until `stop` is set. Programmer mode while the device is there; live mode and dark LEDs at the end."""
+         vorn=hole_vorn, schritte=hole_schritte, post=schreibe_post, ansicht=lambda: None, spieler=None, auftraege=lambda: [],
+         gebraucht=lambda an: None):
+    """Runs until `stop` is set. Programmer mode while the device is there; live mode and dark LEDs at the end.
+    The loop player grid (launchpad_player.py) needs `spieler()` (the player of GET /loopdeck/stand); `ansicht()` is the view the page shows,
+    `auftraege()` the open recordings, `gebraucht(bool)` tells the poller of the stand whether the grid is shown. Without `spieler` there is
+    no player grid."""
     import threading
     geraet = geraet or AlsaGeraet()
     if takt is None:
@@ -423,6 +429,13 @@ def lauf(stop, log, geraet=None, hole=hole_stand, schreibe=schreibe_text, takt=N
     m = launchpad_maschine.MaschinenRaster()
     an, gesendet, stand_um, bpm_wert, bpm_um, da_um = False, {}, 0.0, 0.0, 0.0, 0.0
     vorn_um, schritte_um, war_maschine = 0.0, 0.0, False
+    p, war_player = launchpad_player.PlayerRaster(), False
+
+    def schicke(pfad, koerper):
+        try:
+            post(pfad, koerper)
+        except (OSError, ValueError) as e:
+            log("Launchpad: player write failed:", pfad, koerper, e)
     try:
         while not stop.is_set():
             jetzt = uhr()
@@ -449,10 +462,20 @@ def lauf(stop, log, geraet=None, hole=hole_stand, schreibe=schreibe_text, takt=N
                     m.setze_vorn(vorn())
                 except (OSError, ValueError):
                     pass   # page server away: keep the mode
+            zeigt = spieler is not None and p.zeigt(ansicht() == "studio", m.aktiv())
+            if zeigt != war_player:
+                war_player, gesendet, schritte_um = zeigt, {}, 0.0
+                gebraucht(zeigt)
+                if zeigt:   # the machine grid goes: a held FILL would stay on, an armed COPY would fire later
+                    for pfad, koerper in m.druck(bytes([0xB0, launchpad_maschine.FILL, 0]))[0]:
+                        schicke(pfad, koerper)
+                    m.kopieren = False
+                else:
+                    p.verlassen()
             if m.aktiv() != war_maschine:
                 war_maschine, gesendet = m.aktiv(), {}   # the other picture: draw every LED again
                 schritte_um = 0.0
-            if m.aktiv() and jetzt >= schritte_um:
+            if m.aktiv() and not zeigt and jetzt >= schritte_um:
                 schritte_um = jetzt + (0.1 if m.spielt() else 0.4)   # the playing step comes from this read
                 try:
                     pfad = m.lese_pfad()   # None: the unit in front has no step model, nothing to read
@@ -460,6 +483,18 @@ def lauf(stop, log, geraet=None, hole=hole_stand, schreibe=schreibe_text, takt=N
                 except (OSError, ValueError):
                     m.setze_schritte(None)   # a refused read must not leave the steps of another unit on the grid
             if not an:
+                stop.wait(tick)
+                continue
+            if zeigt:
+                p.setze(spieler(), auftraege())
+                for daten in geraet.lesen():
+                    for pfad, koerper in p.druck(daten, uhr()):
+                        schicke(pfad, koerper)
+                p.halten(uhr())
+                neu = p.leds(uhr())
+                for n in led_nachrichten(neu, gesendet):
+                    geraet.senden(n)
+                gesendet = neu
                 stop.wait(tick)
                 continue
             if m.aktiv():
@@ -488,15 +523,18 @@ def lauf(stop, log, geraet=None, hole=hole_stand, schreibe=schreibe_text, takt=N
                 except (OSError, ValueError):
                     pass
             for daten in geraet.lesen():
-                p = druck(daten)
-                if p is None:
+                if spieler is not None and len(daten) == 3 and daten[0] & 0xF0 == 0xB0 and daten[1] == launchpad_player.PIN and daten[2]:
+                    p.anheften()   # the free top right key pins the loop player grid
                     continue
-                if p[0] == "oben":
-                    r.oben(p[1])
-                elif p[0] == "folge":
-                    r.waehle_folge(p[1])
+                d = druck(daten)
+                if d is None:
+                    continue
+                if d[0] == "oben":
+                    r.oben(d[1])
+                elif d[0] == "folge":
+                    r.waehle_folge(d[1])
                 else:
-                    ziel = r.zelle_unter(p[1], p[2])
+                    ziel = r.zelle_unter(d[1], d[2])
                     w = r.umschalten(ziel[0], ziel[2]) if ziel else None
                     if w:
                         for n in led_nachrichten(r.leds(takt.beat(bpm_wert, uhr())), gesendet):   # optimistic: the LED follows at once

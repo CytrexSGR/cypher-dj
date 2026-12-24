@@ -1,6 +1,5 @@
 """J3 steps j3.zusammen and j3.resample (tour/j3_mixdown.py) against a small fake hand: tracks, inserts, history, merge, resample, export WAVs."""
 import copy
-import math
 import os
 import sys
 import wave
@@ -64,8 +63,7 @@ class MixHand:
         for i in s["inserts"]:
             if i["art"] == "utility":
                 x = x * 10 ** (i["werte"]["gain"] / 20)
-        w = (s["pan"] + 1) * math.pi / 4
-        return x, np.stack([x * math.cos(w), x * math.sin(w)], axis=1)
+        return x, np.stack([x * (1 - max(0, s["pan"])), x * (1 + min(0, s["pan"]))], axis=1)   # the core's pan law: a balance, 0 dB at the centre
 
     def _mix(self, von, bis, nur=None):
         import numpy as np
@@ -225,6 +223,14 @@ class TestResample:
 
 
 class TestMessungen:
+    def test_fake_tracks_pan_by_the_balance_law(self, tmp_path):
+        import numpy as np
+        hand = MixHand(tmp_path)
+        for pan, links, rechts in ((0.0, 1.0, 1.0), (0.5, 0.5, 1.0), (-1.0, 1.0, 0.0)):
+            x, aus = hand._render_spur({"art": "instrument", "pan": pan, "inserts": [], "clips": [{"noten": [{"beat": 0, "laenge": 1, "ton": 69}]}]}, 4800)
+            assert np.abs(x).max() > 0.1
+            assert np.allclose(aus[:, 0], links * x) and np.allclose(aus[:, 1], rechts * x), pan
+
     def test_versatz_zwischen_finds_the_shift(self):
         import numpy as np
         rng = np.random.default_rng(1)

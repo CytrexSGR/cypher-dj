@@ -11,7 +11,8 @@ import { smfZuMidiNoten, zelleZuSmf } from '../../project/machine_midi_zelle.ts'
 import { sicherName } from '../../project/export_midi.ts';
 import { leseBytes } from '../proj/midi_import.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
-import type { NotenHost, PlatzNr, Quelle } from './machine_notes.ts';
+import type { NotenHost, Quelle } from './machine_notes.ts';
+import { platzVon } from './machine_arg.ts';
 
 export const MIDI_ORDNER = 'maschine-midi';
 export interface MidiHost extends NotenHost { offen(): { projekt: Projekt; ordner: string } }
@@ -27,7 +28,7 @@ const nurFelder = (d: Record<string, unknown>, erlaubt: string[]): void => {
 
 export function midiHinausRoute(d: Record<string, unknown>, host: MidiHost, quelle: Quelle): Antwort {
   nurFelder(d, ['platz', 'spur', 'slot']);
-  const platz = ganz(d, 'platz', 4) as PlatzNr, spur = ganz(d, 'spur', MASCHINEN_ZELLEN), slot = ganz(d, 'slot', MASCHINEN_ZELLEN);
+  const platz = platzVon(d), spur = ganz(d, 'spur', MASCHINEN_ZELLEN), slot = ganz(d, 'slot', MASCHINEN_ZELLEN);
   host.ki(quelle);
   host.brauchLive();
   const { projekt: p, ordner } = host.offen();
@@ -58,7 +59,7 @@ function dateiPfad(datei: unknown, ordner: string): string {
 
 export function midiHereinRoute(d: Record<string, unknown>, host: MidiHost, quelle: Quelle): Promise<Antwort> {
   nurFelder(d, ['platz', 'spur', 'slot', 'datei', 'daten_b64', 'name', 'label']);
-  const platz = ganz(d, 'platz', 4) as PlatzNr, spur = ganz(d, 'spur', MASCHINEN_ZELLEN), slot = ganz(d, 'slot', MASCHINEN_ZELLEN);
+  const platz = platzVon(d), spur = ganz(d, 'spur', MASCHINEN_ZELLEN), slot = ganz(d, 'slot', MASCHINEN_ZELLEN);
   if ((d.datei === undefined) === (d.daten_b64 === undefined)) {
     ungueltig('exactly one of datei (a file name or an absolute path) and daten_b64 (the file as base64) is required');
   }

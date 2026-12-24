@@ -14,11 +14,11 @@ import { riserBereich } from '../areas/riser/area.ts';
 const ziel = (z, wert = 1) => ['/e/seitenziel', { ziel: z, wert, quelle: 1, sample: 0, beat: 0 }];
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// the deck on place A is deck 1; every other place has none. `antwort` scripts the answer of a route.
-function aufbau({ decks = { A: 1 }, antwort } = {}) {
+// the letter A means the riser block of track 1; every other letter has none. `antwort` scripts the answer of a route.
+function aufbau({ blocks = { A: 1 }, antwort } = {}) {
   const aufrufe = [], log = [];
   const rufe = (name) => async (d, q) => { aufrufe.push([name, d, q]); return antwort ? antwort(name, d) : { code: 200, j: { ok: true } }; };
-  const zugang = { deckAmPlatz: (slot) => decks[slot] ?? null, spielen: rufe('spielen'), einstellen: rufe('einstellen') };
+  const zugang = { blockFor: (slot) => blocks[slot] ?? null, spielen: rufe('spielen'), einstellen: rufe('einstellen') };
   const w = new LernzielWeiterleitung({ deck: () => undefined, log: (z) => log.push(z), riser: () => zugang, riserRuheMs: 40 });
   return { w, aufrufe, log };
 }
@@ -56,12 +56,12 @@ test('a CC value becomes the value of the setting: continuous cc/127, stepped ro
   assert.deepEqual([0, 63, 64, 127].map((v) => riserWert('bewegung', v)), [false, false, true, true]);
 });
 
-test('a pad press plays that pad of the deck on its place, as Andreas; the release plays nothing', async () => {
+test('a pad press plays that pad of the block its letter means, as Andreas; the release plays nothing', async () => {
   const x = aufbau();
   x.w.ereignis(...ziel('modul/A/riser/pad/3', 1));
   x.w.ereignis(...ziel('modul/A/riser/pad/3', 0));
   await x.w.riserLeer();
-  assert.deepEqual(x.aufrufe, [['spielen', { deck: 1, pad: 3 }, 'andreas']]);
+  assert.deepEqual(x.aufrufe, [['spielen', { track: 1, pad: 3 }, 'andreas']]);
   assert.deepEqual(x.w.zaehler(), { ausgefuehrt: 1, abgelehnt: 0, ohne_wirkung: 0 });
 });
 
@@ -82,12 +82,12 @@ test('a run of CC values on a setting ends in ONE settings change with the last 
   assert.deepEqual(x.aufrufe, [], 'nothing is written while the knob moves');
   await warte(80);
   await x.w.riserLeer();
-  assert.deepEqual(x.aufrufe, [['einstellen', { deck: 1, menge: 1 }, 'andreas']]);
+  assert.deepEqual(x.aufrufe, [['einstellen', { track: 1, menge: 1 }, 'andreas']]);
   assert.deepEqual(x.w.zaehler(), { ausgefuehrt: 1, abgelehnt: 0, ohne_wirkung: 0 }, 'a gesture counts once');
   x.w.ereignis(...ziel('modul/A/riser/art', 127));
   await warte(80);
   await x.w.riserLeer();
-  assert.deepEqual(x.aufrufe[1], ['einstellen', { deck: 1, art: 'echo' }, 'andreas'], 'the next run is a gesture of its own');
+  assert.deepEqual(x.aufrufe[1], ['einstellen', { track: 1, art: 'echo' }, 'andreas'], 'the next run is a gesture of its own');
 });
 
 test('two settings move independently: each ends in its own change', async () => {
@@ -97,11 +97,11 @@ test('two settings move independently: each ends in its own change', async () =>
   x.w.ereignis(...ziel('modul/A/riser/menge', 30));
   await warte(90);
   await x.w.riserLeer();
-  assert.deepEqual(x.aufrufe.map((a) => Object.keys(a[1]).filter((k) => k !== 'deck')[0]).sort(), ['menge', 'mix']);
+  assert.deepEqual(x.aufrufe.map((a) => Object.keys(a[1]).filter((k) => k !== 'track')[0]).sort(), ['menge', 'mix']);
   assert.ok(Math.abs(x.aufrufe.find((a) => 'menge' in a[1])[1].menge - 30 / 127) < 1e-12);
 });
 
-test('a place without a riser deck, an unknown key and a missing area are targets without effect; the log holds one line per target and minute', async () => {
+test('a letter without a riser block, an unknown key and a missing area are targets without effect; the log holds one line per target and minute', async () => {
   const x = aufbau();
   x.w.ereignis(...ziel('modul/B/riser/pad/1'));
   x.w.ereignis(...ziel('modul/B/riser/pad/1'));
@@ -134,14 +134,14 @@ test('a refusal counts once as refused and is logged; a throw is a refusal too a
 test('the blend of a module and the other targets are untouched', async () => {
   const griffe = [];
   const w = new LernzielWeiterleitung({ deck: () => undefined, log: () => {}, blend: () => ({ greife: (...a) => { griffe.push(a); return true; } }),
-    riser: () => ({ deckAmPlatz: () => 1, spielen: async () => ({ code: 200, j: {} }), einstellen: async () => ({ code: 200, j: {} }) }) });
+    riser: () => ({ blockFor: () => 1, spielen: async () => ({ code: 200, j: {} }), einstellen: async () => ({ code: 200, j: {} }) }) });
   w.ereignis(...ziel('modul/A/blend/drums', 127));
   assert.deepEqual(griffe, [['A', 'drums', 1]]);
 });
 
 // ---- the real area -----------------------------------------------------------------------------------------------------------------------------
 
-test('the real area: the place that holds the riser deck is found, a place without one is not, and a learned pad and knob act on the deck', async (t) => {
+test('the real area: a stored target of a place letter finds the riser block, and a learned pad and knob act on it', async (t) => {
   const SR = 48000, SHA = 'b'.repeat(64);
   const z = await liveAufbau(t);
   const kern = { gesendet: [], id: 1000 };
@@ -150,20 +150,16 @@ test('the real area: the place that holds the riser deck is found, a place witho
   let wand = 5000;
   const ld = loopdeckBereich(ctx, z.zugang, { jetzt: () => wand, frames: () => SR });
   const bereich = riserBereich(ctx, z.zugang, { loopdeck: ld, ruheMs: 25 });
-  assert.equal(bereich.deckAmPlatz('A'), null, 'no loop deck yet');
+  assert.equal(bereich.blockFor('A'), null, 'no riser pads yet');
   fs.mkdirSync(path.join(z.zugang.arbeitsordner(), 'audio'), { recursive: true });
   const wort = new Float32Array(2 * Math.round(0.4 * SR)).fill(0.1);
   fs.writeFileSync(path.join(z.zugang.arbeitsordner(), 'audio', `${SHA}.f32`), Buffer.from(wort.buffer));
-  const a = await bereich.laden({ deck: 1, quelle: { sha: SHA }, scheiben: [{ von: 0, bis: wort.length / 2, name: 'Word' }], einstellung: { art: 'echo' } }, 'andreas');
+  const a = await bereich.laden({ haelfte: 1, quelle: { sha: SHA }, scheiben: [{ von: 0, bis: wort.length / 2, name: 'Word' }], einstellung: { art: 'echo' } }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   await bereich.leer();
-  const g = z.projekt().gruppen.find((x) => x.loopdeck);
-  const platz = z.projekt().plaetze.findIndex((p) => p.gruppe === g.id);
-  const slot = ['A', 'B', 'C', 'D'][platz];
-  assert.ok(slot, `the deck sits on a place (${JSON.stringify(z.projekt().plaetze)})`);
-  assert.equal(bereich.deckAmPlatz(slot), 1);
-  assert.equal(bereich.deckAmPlatz(slot === 'D' ? 'C' : 'D'), null, 'another place holds no riser deck');
-  assert.equal(bereich.deckAmPlatz('Z'), null);
+  const slot = 'C';   // a stored target: the letter of the place that once held the deck
+  assert.equal(bereich.blockFor(slot), 1);
+  assert.equal(bereich.blockFor('Z'), null);
   const log = [];
   const w = new LernzielWeiterleitung({ deck: () => undefined, log: (l) => log.push(l), riser: () => bereich, riserRuheMs: 30 });
   ld.ereignis('/uhr', { beat: 0, bpm: 120 });
@@ -174,5 +170,5 @@ test('the real area: the place that holds the riser deck is found, a place witho
   assert.deepEqual(w.zaehler(), { ausgefuehrt: 2, abgelehnt: 0, ohne_wirkung: 0 }, JSON.stringify(log));
   assert.ok(kern.gesendet.some((x) => x.adresse === '/k/arr/zelle_start'), 'the press started the word');
   await bereich.leer();
-  assert.equal((await bereich.stand({ deck: 1 })).j.einstellung.menge, 1);
+  assert.equal((await bereich.stand({ haelfte: 1 })).j.einstellung.menge, 1);
 });

@@ -69,7 +69,7 @@ test('liesBereich: an unknown section, track or row range is refused', () => {
 function t1() {
   const note = (id, beat, laenge, ton, vel = 100, extra = {}) => ({ id, beat, laenge, ton, vel, ...extra });
   return {
-    format: 'cypherdj-projekt/2', name: 'T', tempo_bpm: 120, taktart: [4, 4],
+    format: 'cypherdj-projekt/4', name: 'T', tempo_bpm: 120, taktart: [4, 4],
     spuren: [
       { id: 's1', nr: 1, name: 'lead', art: 'instrument', geraet: { art: 'intern', name: 'bk', graph: 'lead', parameter: { k12: 0.5 } },
         clips: [{ id: 'c1', art: 'midi', name: 'a', start_beat: 0, laenge_beats: 16,
@@ -243,6 +243,7 @@ test('GET /tracker/text: query values become the range; a bad value is argument_
   const p = bau(['Bass', 'Lead'], [{ spur: 0, start_beat: 0, laenge_beats: 16, noten: [N(0, 1, 60)] }]);
   const q = (o) => new URLSearchParams(o);
   assert.equal(trackerLesen(p, q({ abschnitt: 'a1', von: '0', bis: '1', spuren: 'B' })).text.split('\n')[1], 'row | B Lead');
+  assert.equal(trackerLesen({ ...p, rev: 7 }, q({ abschnitt: 'a1' })).rev, 7, 'the rev the text was read at (audit PS-2)');
   assert.throws(() => trackerLesen(p, q({})), (e) => e.fehler === 'argument_ungueltig');
   assert.throws(() => trackerLesen(p, q({ abschnitt: 'a1', von: 'x' })), (e) => e.fehler === 'argument_ungueltig' && /von/.test(e.extra.text));
   assert.throws(() => trackerLesen(p, q({ abschnitt: 'a1', spuren: 'Z' })), (e) => e.fehler === 'argument_ungueltig');

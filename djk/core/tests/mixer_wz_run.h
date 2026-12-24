@@ -19,7 +19,7 @@ constexpr int N = 256;
 constexpr double PI = 3.14159265358979323846;
 // mixer channel indices
 // K9: four containers (deck/1, deck/2, pad/1, pad/2 = 0..3) and four buses (bus/1..4 = 4..7); the former erz/* strips are gone
-constexpr int DECK1 = 0, DECK2 = 1, PAD1 = 2, PAD2 = 3, BUS1 = 4, BUS2 = 5, BUS3 = 6, BUS4 = 7;
+constexpr int DECK1 = 0, DECK2 = 1, PAD1 = 2, PAD2 = 3, BUS1 = cdj::PULT_PLACES, BUS2 = BUS1 + 1, BUS3 = BUS2 + 1, BUS4 = BUS3 + 1;   // mixer order: places, busses
 
 inline const char* kname(int k) { return cdj::Mixer::kanal_name(k); }
 

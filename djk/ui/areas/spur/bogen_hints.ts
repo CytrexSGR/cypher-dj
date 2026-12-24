@@ -9,6 +9,8 @@ import { stromZustand } from '../live/strudel.ts';
 import { stromHinweise, type MusterFakten } from '../live/strudel_hints.ts';
 import { schritteKarte } from '../live/schritte_route.ts';
 import { befundeVon, befundHinweise } from '../live/schritte_befunde.ts';
+import { LEISE_DB } from '../live/schritte.ts';
+import { ALLE_STROEME } from '../../../contract/streams.ts';
 import { istStilleText, taubHinweiseVon } from '../live/schritte_hints.ts';
 
 /** Sections named in one answer; more are counted in `weitere_abschnitte`. */
@@ -23,6 +25,23 @@ export interface Abschnitt { ab_takt: number; hinweise: string[] }
 export interface BogenPruefung { abschnitte?: Abschnitt[]; weitere_abschnitte?: number; ungeprueft_abschnitte?: number; geprueft?: true }
 
 const schluesselVon = (m: ReadonlyMap<number, string>): string => [...m].sort((a, b) => a[0] - b[0]).map(([s, t]) => `${s}\u0000${t}`).join('\u0001');
+
+/**
+ * The highest level a stream's fader reaches in the bars [von, bis) of a track: where it stands at `von` (the last move before, else `jetzt`), every level a
+ * move takes it to before `bis`, and both ends of a ramp that runs into the section. undefined: no move and no known level (the fader counts as open).
+ */
+export function hoechsterPegel(fahrten: readonly Fahrt[], strom: number, jetzt: number | undefined, von: number, bis: number): number | undefined {
+  const ziel = `erz/${strom}/fader`;
+  let stand = jetzt, hoch: number | undefined;
+  const nimm = (x: number | undefined): void => { if (x !== undefined) hoch = hoch === undefined ? x : Math.max(hoch, x); };
+  for (const f of fahrten.filter((x) => x.ziel === ziel && typeof x.nach === 'number').sort((a, b) => a.ab_takt - b.ab_takt)) {
+    if (f.ab_takt >= bis) break;
+    if (f.ab_takt + (f.takte ?? 0) > von) { nimm(stand); nimm(f.nach); }   // it moves inside the section
+    stand = f.nach;
+  }
+  nimm(stand);
+  return hoch;
+}
 
 /**
  * The sets of patterns that sound together, one per bar where the set changes, in time order. A stream keeps the pattern of its last move until its next one;
@@ -49,8 +68,8 @@ export function abschnittsSaetze(fahrten: readonly Fahrt[]): Satz[] {
 
 type Ergebnis = { hinweise: string[]; ganz: boolean };
 
-// the hints of one set: the patterns are checked (once per stream and text), the step map is taken with all of them in place
-async function pruefeSatz(this: Oberflaeche, s: Satz, fakten: Map<string, MusterFakten | null>): Promise<Ergebnis> {
+// the hints of one set: the patterns are checked (once per stream and text), the step map is taken with all of them in place and the faders at `pegel`
+async function pruefeSatz(this: Oberflaeche, s: Satz, pegel: ReadonlyMap<number, number>, fakten: Map<string, MusterFakten | null>): Promise<Ergebnis> {
   const aktiv = [...s.muster].filter(([, text]) => !istStilleText(text));
   const offen = aktiv.filter(([strom, text]) => !fakten.has(`${strom}\u0000${text}`));
   if (offen.length > 0) {
@@ -71,9 +90,11 @@ async function pruefeSatz(this: Oberflaeche, s: Satz, fakten: Map<string, Muster
   const k = await schritteKarte.call(this, { takte: 1, kandidaten }).catch(() => null);
   if (k === null || 'code' in k) ganz = false;
   else {
+    for (const st of k.karte.stroeme) st.fader_db = pegel.get(st.strom);
     for (const [strom] of aktiv) {
       if (w25.get(strom)!.length > 0) continue;
-      for (const h of befundHinweise(befundeVon(k.karte, { strom }), MAX_HINWEISE_JE_ABSCHNITT)) if (!aus.includes(h)) aus.push(h);
+      // openOnly: the track's own fader moves say what is heard in this section, so a stream that stays closed clashes with nothing
+      for (const h of befundHinweise(befundeVon(k.karte, { strom }, { openOnly: true }), MAX_HINWEISE_JE_ABSCHNITT)) if (!aus.includes(h)) aus.push(h);
     }
   }
   // 3. the rest: fields that do nothing on the stream
@@ -93,12 +114,18 @@ export async function bogenPruefen(this: Oberflaeche, fahrten: readonly Fahrt[])
   let ungeprueft = 0;
   const abschnitte: Abschnitt[] = [];
   let vollstaendig = true;
-  for (const s of saetze) {
-    const k = schluesselVon(s.muster);
+  for (const [i, s] of saetze.entries()) {
+    const pegel = new Map<number, number>();
+    for (const strom of ALLE_STROEME) {
+      const db = hoechsterPegel(fahrten, strom, this.stand.regler[`erz/${strom}/fader`], s.takt, saetze[i + 1]?.takt ?? Infinity);
+      if (db !== undefined) pegel.set(strom, db);
+    }
+    // the same patterns with other streams closed are another picture
+    const k = `${schluesselVon(s.muster)}\u0002${[...pegel].filter(([, db]) => db <= LEISE_DB).map(([strom]) => strom).join(',')}`;
     let e = ergebnisse.get(k);
     if (!e) {
       if (ergebnisse.size >= MAX_GEPRUEFT) { ungeprueft++; continue; }
-      try { e = await pruefeSatz.call(this, s, fakten); } catch { e = { hinweise: [], ganz: false }; }
+      try { e = await pruefeSatz.call(this, s, pegel, fakten); } catch { e = { hinweise: [], ganz: false }; }
       ergebnisse.set(k, e);
     }
     if (!e.ganz) vollstaendig = false;

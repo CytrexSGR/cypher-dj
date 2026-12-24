@@ -1,0 +1,4 @@
+# one-source fence, test set of area start: no new hit (recorded by one_source_check.py --record-tests)
+djk/start/tests/test_block.sh	path_class	erzeuger[23]	test
+djk/start/tests/test_console_counts.sh	path_class	erz_[0-9]	test
+djk/start/tests/test_console_counts.sh	path_class	erz_[0-9]	test

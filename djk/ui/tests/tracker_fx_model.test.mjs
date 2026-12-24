@@ -99,8 +99,6 @@ test('model check: valid and invalid stored lists', () => {
     [e(0, 4, 'ARP', 0)], [e(0, 0, 'XYZ', 0)], [e(0, 0, 'ARP', 256)], [e(-1, 0, 'ARP', 0)], [{ ...e(0, 0, 'ARP', 0), x: 1 }], 'x', null]) {
     assert.notEqual(pruefeFehler(mit(l)), null, JSON.stringify(l));
   }
-  const alt = kopie(basis()); alt.format = 'cypherdj-projekt/1'; alt.spuren[0].clips[0].fx = [e(0, 0, 'ARP', 0)];
-  assert.notEqual(pruefeFehler(alt), null, 'fx exists only from the /2 format on');
 });
 
 test('fan-out: fx_setzen on a member reaches every member in one undo step', (t) => {
@@ -172,7 +170,7 @@ test('clips_verbinden keeps the entries of all clips at their absolute beats; a 
   assert.ok(!('fx' in r.spuren[0].clips[0]));
 });
 
-test('save and load round trip keeps fx; the field exists only in /2 projects', () => {
+test('save and load round trip keeps fx', () => {
   const p = lauf(basis(), fxSetzen('c1', e(1, 0, 'ARP', 1)));
   const q = pruefeProjekt(JSON.parse(JSON.stringify(p))).projekt;
   assert.deepEqual(clip(q, 'c1').fx, [e(1, 0, 'ARP', 1)]);

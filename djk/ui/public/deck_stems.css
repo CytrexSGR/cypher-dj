@@ -1,0 +1,25 @@
+/* The stem row of a deck (deck_stems.js): four stems side by side, each a key with its level bar, SOLO and a slider; for a track without stems
+   MAKE STEMS with its progress in the same place. One row of 28 px, so that the waveform keeps its height. */
+.stemreihe { min-width: 0; }
+.stemreihe[hidden], .stemreihe [hidden] { display: none !important; }
+body:not(.studio) #pult .deck:not(.mini) > .stemreihe { grid-column: 1 / -1; }
+/* The row takes the free room below the keys, not the waveform: with it shown the waveform gets the whole rest instead of .63 of it (style.css). */
+body:not(.studio) #pult .deck:not(.mini):has(> .stemreihe:not([hidden])) { grid-template-rows: auto auto minmax(16px, 1fr) auto auto auto auto auto; }
+.st-keys { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; }
+.st-label { font-size: 9px; font-weight: 800; letter-spacing: .1em; color: var(--dim); line-height: 1.1; max-width: 5.5em; }
+.st-cell { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.st-cell .st-key { --tb-hoehe: 28px; position: relative; overflow: hidden; flex: 3 1 0; min-width: 58px; padding: 0 4px; font-weight: 800; letter-spacing: .04em; }
+.st-cell .st-key.tb.an { background: var(--panel2); border-color: var(--farbe); color: var(--text); box-shadow: inset 0 0 0 1px var(--farbe); }
+.st-cell.st-muted .st-key { color: var(--dim); text-decoration: line-through; background: #0b0d11; }
+.st-key i { position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: var(--farbe); transform-origin: left; transform: scaleX(0); }
+.st-cell .st-solo { --tb-hoehe: 28px; flex: 0 0 22px; min-width: 22px; padding: 0; }
+.st-cell .st-solo.an { background: var(--warn); border-color: var(--warn); color: #0e0f12; }
+.st-slider { flex: 2 1 0; min-width: 28px; width: 0; height: 28px; margin: 0; accent-color: var(--farbe); cursor: ew-resize; }
+.st-make { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 28px; }
+.st-make .st-do, .st-make .st-now { --tb-hoehe: 28px; font-weight: 800; letter-spacing: .08em; padding: 0 16px; white-space: nowrap; }
+.st-progress { flex: 0 1 220px; min-width: 80px; height: 8px; background: #0b0d11; border-radius: 4px; overflow: hidden; }
+.st-progress i { display: block; height: 100%; width: 0; background: var(--farbe); transition: width .6s linear; }
+.st-text { font-size: 11px; color: var(--dim); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-text.st-error { color: var(--warn); }
+/* narrow decks (1366): the label goes, the keys keep their size */
+@media (max-width: 1500px) { .st-label { display: none; } .st-keys { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; } .st-slider { display: none; } }

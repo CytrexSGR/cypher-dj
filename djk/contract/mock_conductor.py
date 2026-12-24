@@ -58,6 +58,7 @@ sys.dont_write_bytecode = True           # kein __pycache__ in djk/contract/ dur
 sys.path.insert(0, str(HIER))
 import generate_pult as erzeuge_pult  # noqa: E402
 import ports  # noqa: E402
+import pult_table as pult_tabelle  # noqa: E402
 import sequences_comparison as fv  # noqa: E402  (Scheibe 09)
 
 RATE = 48000
@@ -94,6 +95,14 @@ _VORGABE_BAND = {"schwelle": 0.0, "ratio": 1.0, "attack": 10.0, "release": 100.0
 _VORGABE_BK = 0.5
 
 
+def _check_send_keys(table: dict[str, float], sends: int) -> None:
+    """Decision D (tied, not generated): the send rows of _VORGABE_SUFFIX are exactly the sends of the console source."""
+    got = sorted(int(k.split("/")[1]) for k in table if k.startswith("send/"))
+    want = list(range(1, sends + 1))
+    if got != want:
+        raise RuntimeError(f"_VORGABE_SUFFIX: send rows {got}, the console source has the sends {want} (djk/contract/pult.json)")
+
+
 def _vorgabe_zu(pfad: str) -> float | None:
     """Default of one pult.json path (None: a core row that is no regler, `transport`)."""
     suffix = pfad.split("/", 1)[1] if pfad.startswith("strom/") else pfad.split("/", 2)[2]
@@ -112,15 +121,18 @@ def _vorgaben() -> dict[str, float]:
     """§1.5 Spalte Vorgabe je Regler-Pfad. The channel rows (containers, buses, player, streams) are expanded from pult.json
     (erzeuge_pult.regler_pfade), so the list cannot drift from the contract; the families outside pult.json stay written out below."""
     d = erzeuge_pult.laden()
+    _check_send_keys(_VORGABE_SUFFIX, erzeuge_pult.range_max(d, "sends"))
     v: dict[str, float] = {}
     for familie in erzeuge_pult.FAMILIEN:
         for pfad in erzeuge_pult.regler_pfade(d, familie):
             w = _vorgabe_zu(pfad)
             if w is not None:
                 v[pfad] = w
+    for strip in pult_tabelle.PLACE_STRIPS:   # the channel fader default follows the place kind (pult.json strip_fader_default_db)
+        v[f"{strip}/fader"] = float(pult_tabelle.fader_default(strip))
     v.update({"xfader": 0.0, "master/pegel": 0.0, "master/kleber": 0.0, "cue/mix": -1.0, "cue/pegel": -12.0, "cue/split": 0.0,
               "fx/1/notenwert": 0.75, "fx/2/notenwert": 0.75, "fx/1/rueckkopplung": 0.5, "fx/2/rueckkopplung": 0.5})
-    v.update({f"fx/{n}/rueckweg": 0.0 for n in range(1, 5)})
+    v.update({f"fx/{n}/rueckweg": 0.0 for n in range(1, erzeuge_pult.range_max(d, "sends") + 1)})
     v.update({"duck/tiefe": 0.0, "duck/release": 200.0})
     v.update({"color/art": 0.0, "color/param": 0.5})
     v["spektrum/kanal"] = 0.0

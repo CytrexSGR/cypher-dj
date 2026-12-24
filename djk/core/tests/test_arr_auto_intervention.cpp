@@ -1,6 +1,6 @@
 // 1.12 Automation slice 3, task 2 (D1, D5, D6, D7): the lane override in the Arrangement. A grip on spur/n/{fader,pan,mute,solo} (here: auto_uebersteuern, the call the core
 // makes after the Stellwerk cycle) lets the hand course play instead of the lane, from the grip sample on. The Stellwerk course is emulated with Arrangement::verlauf.
-// Measured on the audio of a constant clip (0.5, centre pan -3 dB) where the gain can be computed back, and on the lane buffers auto_buf_ for pan, mute and solo.
+// Measured on the audio of a constant clip (0.5, centre pan 0 dB) where the gain can be computed back, and on the lane buffers auto_buf_ for pan, mute and solo.
 //   (a) fader grip in the middle of a block, lane 0 -> -30 dB: the lane plays up to the grip sample, from there the 480 blend (linear in the gain) to the hand value, then the hand value
 //   (b) re-enable in the middle of a block: blend back to the lane within 480 samples, then exactly the lane (reference run without a grip)
 //   (c) the override survives stop and start and a snapshot swap that keeps the lane; deleting the lane clears it and reports zustand 0, also while stopped; a later lane starts free
@@ -33,7 +33,7 @@ using Z = cdj::ArrPruefZugang;
 
 namespace {
 constexpr int64_t V = 537;
-constexpr double MITTE = 0.70710677;
+constexpr double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 constexpr double SPB120 = 24000.0;   // samples per beat at 120 BPM
 constexpr float H = -20.0f;       // the hand value of the fader
 

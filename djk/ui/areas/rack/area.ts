@@ -4,11 +4,12 @@
 //   POST /rack/pad_setzen          {strom?, note, sha | pfad, name?}: a library sound or a file onto a note
 //   POST /rack/pad_einstellen      {strom?, note, halbton?, start_ms?, cutoff?, ...}: the parameters of kit.json schema 2 and 3 (null removes a key)
 //   POST /rack/rueckgaengig        {strom?}: one step of the undo stack of the kit
-//   POST /rack/auswahl             {strom?, note}: the selected pad, which the learned pad knobs act on (W1-F, areas/rack/learn.ts)
+//   POST /rack/auswahl             {strom?, note, treffer?, leer?}: the selected pad, which the learned pad knobs act on, or an empty cell (they write nothing then);
+//                                  a controller hit keeps the pad of a turning knob (learn.ts)
 //   GET  /rack/messung?strom&note&sha=a,b&tonart   measured descriptors of a pad as played and of up to 24 library sounds (areas/rack/measure.ts, W4-C)  open
 //   POST /rack/anspielen           {strom?, note, vel?}: one hit of the pad through the core (`/erz/pad`), so the preview sounds like the pattern (W2-E)
 //   POST /rack/pad_aus_schnitt     {strom?, kit?, note, id, scheiben, banken?}: slices of a stored workbench cut onto consecutive pads (W4-B)
-//   POST /rack/resample            {strom?, note, quelle?, takte?, name?, trim?}: the master or a deck strip for 1, 2 or 4 bars onto a pad (W4-B, areas/rack/resample.ts)
+//   POST /rack/resample            {strom?, note, quelle?, takte?, name?, trim?}: the master or a place strip for 1, 2 or 4 bars onto a pad (W4-B, areas/rack/resample.ts)
 // A kit is edited in place; a version a saved project names is frozen first (project/kit_rendition.ts). Errors answer { ok: false, grund, text, fehler }
 // (http/error_form.ts).
 import path from 'node:path';
@@ -21,13 +22,15 @@ import { erlaubteWurzeln } from '../../importe.ts';
 import { KitFehler, type VerwaltungsOpt } from '../../project/kit_storage.ts';
 import { fassungVon, zugriffVon, type ProjektZugriff } from '../../project/kit_rendition.ts';
 import { stelleKlangEin } from '../../project/kit_sound.ts';
-import { letzterSchritt, macheRueckgaengig, VERLAUF_MAX, verwirfLetzten, zaehleSchritte } from '../../project/kit_history.ts';
+import { letzterSchritt, macheRueckgaengig, VERLAUF_MAX, zaehleSchritte } from '../../project/kit_history.ts';
+import { inReihe } from '../../project/kit_reihe.ts';
 import { schema3Feld, SCHEMA3_SCHLUESSEL } from '../../project/kit_schema3.ts';
 import { KIT_NAME } from '../../project/model.ts';
 import { KLANG_MAX_FRAMES, type KitOrdner } from '../../sampler/kit.ts';
 import { dekodiereDateiAsync } from '../../sampler/file.ts';
 import { innerhalb, type AusOrdnerOpt } from '../../sampler/kit_ordner.ts';
 import { baueZustand, paramsVon } from './state.ts';
+import { standardTreffer } from '../live/rack_recording.ts';
 import { RackLernen } from './learn.ts';
 import { setzePad } from './pad_setzen.ts';
 import { resampleKern, type AufnahmeHaken } from './resample.ts';
@@ -35,8 +38,10 @@ import { padAusSchnittKern } from './pad_schnitt.ts';
 import type { PadAuftrag, PadErgebnis } from './pad_audio.ts';
 import { liesZiel, schreibeStartKit, schreibeZiel } from './target.ts';
 import { liesRohKit, loeseNote, teileDes } from './part.ts';
+import { zusatzKit } from '../../paths.ts';
 import { baueMessung, MESS_KANDIDAT_SEKUNDEN, MESS_SHAS_MAX, type MessAntwort } from './measure.ts';
 import { tonikaVon } from '../../project/kit_voices.ts';
+import { STUDIO_STREAMS } from '../../public/pult_derived.js';
 import {
   RACK_ROUTEN, type AnspielenAntwort, type AuswahlAntwort, type KitWaehlenAntwort, type PadEinstellenAntwort, type PadSetzenAntwort, type RackGrund, type RackStrom, type RackZustand, type RueckgaengigAntwort,
 } from './contract.ts';
@@ -53,6 +58,7 @@ export interface RackOptionen {
   stroeme?: readonly RackStrom[];                       // the streams the rack serves (default 1..3, the streams that start with a kit)
   schnittOrdner?: () => KitOrdner;                      // where the stored cuts of the workbench lie (POST /rack/pad_aus_schnitt; default: the folders of the sampler)
   aufnahme?: AufnahmeHaken;                             // the loop recorder of the studio (POST /rack/resample); without it that route answers 503
+  klick?: (strom: RackStrom, note: number, vel: number) => void;   // a pad played by the player on the page (POST /rack/anspielen, source andreas): the play-in recorder takes it
 }
 
 const START_FLAG: Record<number, string> = { 1: '--strudel-kit', 2: '--strudel-kit2', 3: '--strudel-kit3' };
@@ -66,10 +72,15 @@ class RackFehler extends KitFehler {
 const arg = (text: string): RackFehler => new RackFehler(400, 'argument_ungueltig', text);
 
 /** The rack Bereich and the learn side of its knobs (areas/lernziele hands the /e/seitenziel of `strom/<n>/rack/<key>` to `lernen`). */
-export interface RackBereich extends Bereich { lernen: RackLernen; legePads: (a: PadAuftrag) => Promise<PadErgebnis[]> }
+export interface RackBereich extends Bereich {
+  lernen: RackLernen;
+  legePads: (a: PadAuftrag) => Promise<PadErgebnis[]>;
+  kits: () => Record<string, string>;                               // the kit of each kit stream now (`"1": "techno+rec"`); a stream without a kit is not in it
+  waehleKit: (strom: number, kit: string) => Promise<KitWaehlenAntwort>;   // POST /rack/kit_waehlen without its http answer
+}
 
-export function rackBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGestoppt' | 'sende'>, opt: RackOptionen): RackBereich {
-  const stroeme = opt.stroeme ?? [1, 2, 3];
+export function rackBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGestoppt' | 'sende' | 'verteile'>, opt: RackOptionen): RackBereich {
+  const stroeme = opt.stroeme ?? [...STUDIO_STREAMS];
   const zugriff = (): ProjektZugriff | null => opt.zugriff?.() ?? (opt.projekteWurzel?.() ? zugriffVon({ projekteWurzel: opt.projekteWurzel() as string }) : null);
   const vopt = (): VerwaltungsOpt => {
     const z = zugriff(), w = opt.projekteWurzel?.();
@@ -100,9 +111,13 @@ export function rackBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGest
       return json(a, 500, fehlerKoerper('kit_fehler', grundText('kit_fehler')));
     });
 
-  const zustand = (url: URL): RackZustand => {
+  const zustand = (url: URL): RackZustand | { ok: false; strom: RackStrom; grund: string; fehler: string; text: string } => {
     const strom = stromVon(url.searchParams.get('strom'));
-    return { ...baueZustand({ wurzel: opt.kitsOrdner, muster: opt.musterOrdner(strom), ziel: ziel(strom), strom, zugriff: zugriff() }), auswahl: lernen.auswahl(strom) };
+    // a stream without a kit is a normal state for the page (`leer=ok`): said in the body, not as a 404 that fills the browser console on every poll
+    if (url.searchParams.get('leer') === 'ok' && liesZiel(opt.musterOrdner(strom)) === null) {
+      return { ok: false, strom, grund: 'kit_unbekannt', fehler: 'kit_unbekannt', text: `stream ${strom} has no kit target (its generator is not running and no kit was chosen)` };
+    }
+    return{ ...baueZustand({ wurzel: opt.kitsOrdner, muster: opt.musterOrdner(strom), ziel: ziel(strom), strom, zugriff: zugriff() }), auswahl: lernen.auswahl(strom) };
   };
 
   // the measurement of the hand tool `rack`: a pad as played, library sounds by sha, the tuning to a key (areas/rack/measure.ts)
@@ -135,12 +150,13 @@ export function rackBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGest
     if (teile.length > 2 || teile.some((t) => !KIT_NAME.test(t))) throw new RackFehler(400, 'kit_name_ungueltig');
     if (teile.length === 2 && teile[0] === teile[1]) throw arg('the base kit and the extra kit must differ');
     let gewaehlt = d.kit;
-    if (teile.length === 1) {   // a bare name keeps the extra kit the stream plays (the recordings kit), when it still exists and differs
+    if (teile.length === 1) {   // a bare name keeps the extra kit the stream plays when it differs (another one than the recordings kit: when it still exists)
       const zusatz = liesZiel(muster)?.split('+')[1];
       if (zusatz !== undefined && zusatz !== teile[0]) gewaehlt = `${teile[0]}+${zusatz}`;
     }
     let alle;
-    try { alle = teileDes(gewaehlt, opt.kitsOrdner); } catch (e) {
+    // the recordings kit may be named before the first recording, as the start of the studio does: the stream plays it as soon as it is there
+    try { alle = teileDes(gewaehlt, opt.kitsOrdner, gewaehlt.split('+')[1] !== zusatzKit()); } catch (e) {
       if (gewaehlt !== d.kit && e instanceof KitFehler && e.grund === 'kit_unbekannt') { gewaehlt = teile[0]; alle = teileDes(gewaehlt, opt.kitsOrdner); } else throw e;
     }
     if (alle.some((t) => fassungVon(t.ordner) !== null)) throw new RackFehler(404, 'kit_unbekannt', 'a frozen version is no kit to play; choose the kit it was frozen from');
@@ -178,8 +194,9 @@ export function rackBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGest
 
   // Audio from memory onto consecutive pads (W4-B: the wave editor's "to rack pad", the resample, a workbench cut). Every target is checked before the first
   // pad is written; each pad is its own undo step. The callers hold the AI stop themselves.
-  const legePads = async (a: PadAuftrag): Promise<PadErgebnis[]> => {
-    const strom = stromVon(a.strom), note = noteVon(a.note), kit = ziel(strom), teile = teileDes(kit, opt.kitsOrdner);
+  // `kitZiel`: the kit target to write to instead of the one the stream plays now (a resample fixes it when its take starts); `neutral`: see pad_setzen.ts
+  const legePads = async (a: PadAuftrag, o: { kitZiel?: string; neutral?: boolean } = {}): Promise<PadErgebnis[]> => {
+    const strom = stromVon(a.strom), note = noteVon(a.note), kit = o.kitZiel ?? ziel(strom), teile = teileDes(kit, opt.kitsOrdner);
     if (a.kit !== undefined && (typeof a.kit !== 'string' || !teile.some((t) => t.kit === a.kit))) throw arg(`kit: one of the kits stream ${strom} plays (${kit}) expected`);
     if (a.stuecke.length < 1) throw arg('nothing to put on a pad');
     if (note + a.stuecke.length - 1 > 255) throw new RackFehler(400, 'ausserhalb_bereich', `${a.stuecke.length} pads from note ${note} run past note 255`);
@@ -191,7 +208,7 @@ export function rackBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGest
     }
     const aus: PadErgebnis[] = [];
     for (const x of aufgaben) {
-      const r = await setzePad({ teil: x.teil, lokal: x.lokal, daten: x.s.daten, quelle: x.s.quelle, ...(x.s.name !== undefined ? { bank: x.s.name } : {}) }, vopt());
+      const r = await setzePad({ teil: x.teil, lokal: x.lokal, daten: x.s.daten, quelle: x.s.quelle, ...(x.s.name !== undefined ? { bank: x.s.name } : {}), ...(o.neutral ? { neutral: true } : {}) }, vopt());
       aus.push({ note: x.note, name: r.name, fassung: r.fassung, frames: x.s.daten.length >> 1 });
     }
     ctx.log({ typ: 'rack_pads_gelegt', strom, note, anzahl: aus.length });
@@ -199,7 +216,7 @@ export function rackBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGest
   };
 
   // The edit itself; the route checks the AI stop first, a learned knob (Andreas' hand) does not.
-  const padEinstellenKern = async (d: Record<string, unknown>): Promise<PadEinstellenAntwort> => {
+  const padEinstellenKern = async (d: Record<string, unknown>, ohneSchritt = false): Promise<PadEinstellenAntwort> => {
     const strom = stromVon(d.strom), note = noteVon(d.note);
     const aenderung: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(d)) {
@@ -212,7 +229,7 @@ export function rackBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGest
     }
     if (Object.keys(aenderung).length === 0) throw arg(`give at least one of ${[...SCHEMA2_ANFRAGE, ...SCHEMA3_SCHLUESSEL].join(', ')} (null removes a key)`);
     const { teil, lokal } = loeseNote(teileDes(ziel(strom), opt.kitsOrdner), note);
-    const r = await stelleKlangEin({ name: teil.kit, pad: lokal, ...aenderung } as Parameters<typeof stelleKlangEin>[0], vopt());
+    const r = await stelleKlangEin({ name: teil.kit, pad: lokal, ...aenderung } as Parameters<typeof stelleKlangEin>[0], vopt(), ohneSchritt);
     ctx.log({ typ: 'rack_pad_eingestellt', strom, note });
     return { ok: true, note, params: paramsVon(r.klang), schema: r.schema, fassung: r.fassung };
   };
@@ -233,13 +250,16 @@ export function rackBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGest
     ziel(strom);   // no kit target: 404 kit_unbekannt, not an unknown pad
     if (!noten(strom)?.includes(note)) throw new RackFehler(404, 'pad_unbekannt', `the kit of stream ${strom} has no pad on note ${note}`);
     ctx.sende('/erz/pad', { strom, note, velocity: vel / 127 });
+    // the core does not report a hit of `/erz/pad` as /e/pad, so REC would not hear the mouse; only the player's clicks are a take, never a call of Cypher
+    if (ctx.quelle() === 'andreas') opt.klick?.(strom, note, Math.round(vel));
     return { ok: true };
   };
 
   const auswahl = async (d: Record<string, unknown>): Promise<AuswahlAntwort> => {
     const strom = stromVon(d.strom), note = noteVon(d.note);
-    if (!lernen.waehle(strom, note)) throw new RackFehler(404, 'pad_unbekannt', `the kit of stream ${strom} has no pad on note ${note}`);
-    return { ok: true, note };
+    const gilt = d.treffer === true ? lernen.schlage(strom, note) : lernen.waehle(strom, note, d.leer === true) ? note : null;
+    if (gilt === null) throw new RackFehler(404, 'pad_unbekannt', `the kit of stream ${strom} has no pad on note ${note}`);
+    return { ok: true, note: gilt };
   };
 
   const rueckgaengig = async (d: Record<string, unknown>): Promise<RueckgaengigAntwort> => {
@@ -248,12 +268,12 @@ export function rackBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGest
     const teile = teileDes(ziel(strom), opt.kitsOrdner);
     // the part that was edited last is undone (the stream may play a base and an extra kit)
     const jungster = [...teile].sort((x, y) => letzterSchritt(y.ordner) - letzterSchritt(x.ordner))[0];
-    macheRueckgaengig(jungster.ordner, opt.kitsOrdner, jungster.kit);
+    await inReihe(jungster.ordner, () => macheRueckgaengig(jungster.ordner, opt.kitsOrdner, jungster.kit));
     ctx.log({ typ: 'rack_rueckgaengig', strom });
     return { ok: true, verbleibend: Math.min(VERLAUF_MAX, teile.reduce((s, t) => s + zaehleSchritte(t.ordner), 0)) };
   };
 
-  // the learn side: the occupied notes of the kit, the edit as Andreas' hand, and the undo step a gesture gives back
+  // the learn side: the occupied notes of the kit and the edit as Andreas' hand (a later value of one knob movement leaves no undo step of its own)
   const noten = (strom: RackStrom): number[] | null => {
     try {
       const teile = teileDes(ziel(strom), opt.kitsOrdner);
@@ -262,16 +282,12 @@ export function rackBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGest
   };
   const lernen = new RackLernen({
     noten,
-    stelle: async (strom, note, koerper) => { await padEinstellenKern({ strom, note, ...koerper }); },
-    verwirf: (strom, note) => {
-      const { teil } = loeseNote(teileDes(ziel(strom), opt.kitsOrdner), note);
-      verwirfLetzten(teil.ordner);
-    },
+    stelle: async (strom, note, koerper, ohneSchritt) => { await padEinstellenKern({ strom, note, ...koerper }, ohneSchritt); },
     log: (z) => ctx.log(z),
   });
 
   const resample = resampleKern({ haken: () => opt.aufnahme, strom: stromVon, note: noteVon, nichtGestoppt, legePads, log: (z) => ctx.log(z),
-    pruefeZiel: (strom, note) => { loeseNote(teileDes(ziel(strom), opt.kitsOrdner), note); } });
+    kitZiel: (strom, note) => { const k = ziel(strom); loeseNote(teileDes(k, opt.kitsOrdner), note); return k; } });
   const padAusSchnitt = padAusSchnittKern({ ordner: () => opt.schnittOrdner?.() ?? {}, legePads, nichtGestoppt });
 
   const post = (f: (d: Record<string, unknown>) => Promise<unknown>): Route['handler'] => (q, a) => antworte(q, a, async () => f(await koerperLesen(q)));
@@ -284,8 +300,15 @@ export function rackBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' | 'kiGest
     { ...RACK_ROUTEN.auswahl, schutz: 'fremdePost', handler: post(auswahl) },
     { methode: 'GET', pfad: '/rack/messung', schutz: 'offen', handler: (q, a, url) => antworte(q, a, () => messung(url)), nurAgent: 'Diagnose: level and cost readout of the rack for the agent and the gate, no page control' },
     { ...RACK_ROUTEN.anspielen, schutz: 'fremdePost', handler: post(anspielen) },
-    { ...RACK_ROUTEN.resample, schutz: 'fremdePost', handler: post(resample) },
+    { ...RACK_ROUTEN.resample, schutz: 'fremdePost', handler: post(resample.nimm) },
     { ...RACK_ROUTEN.pad_aus_schnitt, schutz: 'fremdePost', handler: post(padAusSchnitt) },
   ];
-  return { name: 'rack', routen, lernen, legePads };
+  // a pad hit of the core goes to the pages at once (`rack_pad` on /strom): the rack lights and selects it; the 250 ms poll would be felt
+  const ereignis = (adresse: string, f: Record<string, unknown>): void => {
+    resample.ereignis(adresse, f);
+    const t = adresse === '/e/pad' ? standardTreffer(f) : null;
+    if (t && stroeme.includes(t.strom)) ctx.verteile({ a: 'rack_pad', f: { strom: t.strom, note: t.ton, vel: t.vel } });
+  };
+  const kits = (): Record<string, string> => Object.fromEntries(stroeme.flatMap((st) => { const z = liesZiel(opt.musterOrdner(st)); return z === null ? [] : [[String(st), z]]; }));
+  return { name: 'rack', routen, lernen, legePads, ereignis, kits, waehleKit: (strom, kit) => kitWaehlen({ strom, kit }) };
 }

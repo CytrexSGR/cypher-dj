@@ -544,6 +544,23 @@ export function maschinenTextBefehle(p: Projekt, platz: number, text: string): B
   return out;
 }
 
+/**
+ * What a text write says it wrote, instead of the notes: the pattern and track numbers, the number of notes and the warnings (a track written without a
+ * note; a track that plays the written pattern right now). `spuren`: the track ids of the machine in track order; `spielt`: the slot a track plays.
+ */
+export function textReport(befehle: readonly Befehl[], spuren: readonly string[], spielt: (spurId: string) => number | undefined):
+  { patterns: number[]; tracks: number[]; notes: number; warnings: string[] } {
+  const zellen = befehle.map((b) => ({ slot: Number(b.slot), id: String(b.spur_id), track: spuren.indexOf(String(b.spur_id)) + 1,
+    z: b.zelle as { noten?: unknown[]; euklid?: unknown[] } }));
+  const zahlen = (xs: number[]): number[] => [...new Set(xs)].sort((a, b) => a - b);
+  const warnings = [
+    ...zellen.filter((c) => !c.z.noten?.length && !c.z.euklid?.length).map((c) => `pattern ${c.slot} track ${c.track} is written without a note`),
+    ...zellen.filter((c) => spielt(c.id) === c.slot).map((c) => `track ${c.track} plays pattern ${c.slot} now: the change is heard from its next pass`),
+  ];
+  const notes = zellen.reduce((a, c) => a + (c.z.noten?.length ?? 0), 0);
+  return { patterns: zahlen(zellen.map((c) => c.slot)), tracks: zahlen(zellen.map((c) => c.track)), notes, warnings };
+}
+
 // ---------- writing ----------
 function zahlText(x: number, stellen = 4): string {
   let s = (Math.round(x * 10 ** stellen) / 10 ** stellen).toFixed(stellen);

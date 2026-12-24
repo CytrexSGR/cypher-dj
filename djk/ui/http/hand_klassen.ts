@@ -80,7 +80,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
     },
   },
   tracker: { ...S, aktionen: { song: L, lesen: L } },
-  loopdeck: { ...S, aktionen: { stand: L, sets: L, effekte: L, stopp: stoppt('stops the cell of the loop deck that plays') } },
+  loopdeck: { ...S, aktionen: { stand: L, sets: L, effekte: L, stopp: stoppt('stops the cell of the loop player that plays') } },
   maschine: { ...S, aktionen: { stand: L, verlauf: L, stopp: stoppt('stops every track of the machine, the notes that sound end') } },
   session: {
     ...S,

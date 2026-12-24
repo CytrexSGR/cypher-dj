@@ -7,12 +7,14 @@
 #include <map>
 #include <string>
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cypherdj/arr_export_run.h"
@@ -22,6 +24,7 @@
 #include "cypherdj/keylock_render.h"
 #include "cypherdj/kit_cache.h"
 #include "cypherdj/osc.h"
+#include "cypherdj/pult_table.h"
 #include "cypherdj/signalbox/controls.h"
 #include "cypherdj/telemetry.h"
 #include "cypherdj/state_file.h"
@@ -36,6 +39,10 @@ constexpr uint32_t LATENZ_KANAL_INSERT_MAX = 128;
 constexpr int64_t SPEKTRUM_ABSTAND_NS = 40'000'000LL;  // 1.15 A7b, §5.5e: 25 Hz
 constexpr int64_t ZUSTAND_ABSTAND_NS = 50'000'000LL;  // §5.4: 20 Hz
 constexpr const char* KERN_VERSION = "0.5.0-djk31";
+// The replay of the remembered control rows to a new subscriber is spread over the rounds of the net thread: in one go (about 21,000 datagrams, measured
+// 2026-12-22) the receive buffer of the page server overflowed and the tail was lost for good. 32 rows each 2 ms are 16,000 rows a second.
+constexpr int NACHREICHEN_JE_RUNDE = 32;
+constexpr int64_t NACHREICHEN_ABSTAND_NS = 2'000'000LL;
 
 struct Abonnent {
   char name[48];
@@ -93,6 +100,10 @@ class Netz {
   void ereignisse_senden();                           // Ereignisse des Callbacks an die Abonnenten
   void zustand_senden(int64_t jetzt_ns);              // /zustand/kern aus dem Fenster der letzten Sekunde
   void abonnenten_pruefen(int64_t jetzt_ns);          // streicht Abonnenten, deren letztes /k/hallo älter als frist_ns ist
+  void regler_nachreichen(int64_t jetzt_ns);          // the next rows of every running replay, at most once per NACHREICHEN_ABSTAND_NS
+  // The rows a continued core took over from the restart state, before the net thread runs: part of the memory, so that a row a subscriber is not handed
+  // was never touched and stands at its start value (/e/replay says how many rows there are)
+  void uebernimm_regler(const std::vector<std::pair<std::string, float>>& zeilen);
   int abonnenten() const;
   size_t graph_wartend() const { return graph_wartend_.size(); }  // S16 tests: pending graph entries
   // Scheibe 35, Befund B-O Weg 1 (kern.toml hand_osc): /test/hand auch ohne Prüfmodus annehmen (Hand-Weg der Oberfläche).
@@ -156,6 +167,8 @@ class Netz {
   // rollslip task 0 (net_ai.cpp, net_schuss.cpp): /k/vorschlag_kanal, /k/kiste, /k/latenz and /k/schuss; false = not one of these addresses (stubs)
   bool ki_paket(const cypherdj::osc::Adresse* a, const osc::Nachricht& m);
   bool schuss_paket(const cypherdj::osc::Adresse* a, const osc::Nachricht& m);
+  // live tap (net_scope.cpp): /k/scope/tap, checked and handed to the callback as SCOPE_TAP; false = not this address
+  bool scope_paket(const cypherdj::osc::Adresse* a, const osc::Nachricht& m);
   // task 16: SCHUSS_FREI status 1 frees the shot buffer, task 19: status 2 the replaced KisteListe (true); other events false
   bool schuss_ereignis(const Ereignis& e);
   bool kiste_lesen(int64_t id, const char* quelle, bool still);   // task 19 (net_ai.cpp): read + check the crate file, enqueue KISTE (true: enqueued)
@@ -173,7 +186,7 @@ class Netz {
   std::string bk_ordner_;  // Baukasten S3a
   // S12 task 1: per stream (1..16) the last ACCEPTED non-graph target (kit:/midi:) net thread only. `bk:`
   // with an empty name replays it, so an instrument graph can be taken off again. Graph targets are never stored.
-  std::string erz_vorher_ziel_[16];
+  std::string erz_vorher_ziel_[PULT_STREAMS];
   // S16 (net_graph.cpp): which graph sits on each graph-capable slot (osc.json graph_platz), net thread only. Changed only when
   // the callback's quittung for the command arrives (1, 2, 3, 5), published as /e/graph; /k/graph/frage answers every slot.
   bool graph_paket(const cypherdj::osc::Adresse* a, const osc::Nachricht& m);  // /k/graph/frage (false: other address)
@@ -186,11 +199,17 @@ class Netz {
   std::deque<GraphWartend> graph_wartend_;
   std::map<std::string, std::string> graph_insert_;     // deck/1..4, fx/3, fx/4 -> name
   struct GraphStrom { std::string kanal, name; };
-  GraphStrom graph_strom_[16];                          // stream n-1 -> mirror slot strom/<n> and graph it carries ("" none)
+  GraphStrom graph_strom_[PULT_STREAMS];                          // stream n-1 -> mirror slot strom/<n> and graph it carries ("" none)
   // MVP 2 (net_loop.cpp): /k/loop/* annehmen (false: keine Loop-Adresse), /e/loop senden, Freigaben
   bool loop_paket(const cypherdj::osc::Adresse* a, const osc::Nachricht& m);
   bool loop_ereignis(const Ereignis& e);
   std::string loop_ordner_;
+  // External instruments (net_ext.cpp): /k/ext/* (false: another address), /e/ext and /e/ext/probe, and the state of the device ports for a new subscriber
+  bool ext_paket(const cypherdj::osc::Adresse* a, const osc::Nachricht& m);
+  bool ext_ereignis(const Ereignis& e);
+  void sende_ext_stand(int nur_port);
+  struct ExtStand { bool da = false; int32_t uhr = 0, lauf = 0, lead = 0; };
+  ExtStand ext_stand_[PULT_DEVICE_PORTS_N] = {};
   // D1 K1 (net_arr.cpp): /k/arr/* annehmen (false: keine dieser Adressen), Ergebnisse des Lade-Fadens weiterreichen,
   // /zustand/arr senden, abgelöste Schnappschüsse zurück an den Lade-Faden
   bool arr_paket(const cypherdj::osc::Adresse* a, const osc::Nachricht& m);
@@ -243,7 +262,15 @@ class Netz {
   // Effekt-Sektion (2026-10-11): letzter Stand jedes gemeldeten Reglers und jeder Box. Der Kern meldet beides nur bei Änderung;
   // ein neuer Abonnent (die Seite nach ihrem Neustart) wüsste sonst nicht, dass ein Kompressor an ist oder welcher Loop in
   // welcher Box läuft (die Loop-Automation plante dann nicht mehr). Nur im Netz-Faden.
-  std::map<std::string, std::pair<float, std::string>> regler_stand_;
+  std::map<std::string, float> regler_stand_;
+  // The replay per subscriber slot: the pass (desk rows, then the others, then the insert pool; kNachreichenFertig = none) and the last row visited.
+  // The values are read when a row goes out, so a change during the replay is never followed by an older value.
+  static constexpr int kNachreichenFertig = 3;
+  struct Nachreichen { int stufe = kNachreichenFertig; std::string nach; };
+  Nachreichen nach_[MAX_ABONNENTEN];
+  int64_t nachgereicht_ns_ = 0;
+  void sende_regler_runde(int platz);
+  void sende_replay(int port, bool running);          // /e/replay: the replay of the rows begins (true) or is complete (false)
   bool kl_lim_gebaut_ = false;     // 1.15 A5c: set once before the net thread runs
   int kl_lim_latenz_ = 0;
   bool kl_knopf_bekannt_ = false;  // mindestens eine /uhr gesehen (sonst bekommt ein neuer Abonnent nichts)
@@ -267,7 +294,7 @@ class Netz {
   double stand_bpm_ = 0.0;
   int32_t stand_generation_ = 0;
   int64_t neustart_sample_ = 0;                    // Scheibe 18: erstes Sample der laufenden Generation
-  int32_t container_stand_[4] = {1, 1, 1, 1};      // container core K8: the last reported input art of the containers A..D (1 player = the default of the core)
+  std::array<int32_t, PULT_PLACES> container_stand_ = [] { std::array<int32_t, PULT_PLACES> a{}; a.fill(1); return a; }();   // container core K8: the last reported input art of the places (1 player = the default of the core)
   int32_t fx_routing_stand_ = 0;                   // Ohr T17: zuletzt gemeldetes FX-Routing (0 Post Fader = Vorgabe des Kerns)
   cdj_z_datei* zustand_ = nullptr;                 // Scheibe 18
   FachSchreiber<cdj_z_abos> abo_schreiber_;        // Scheibe 18

@@ -73,11 +73,11 @@ int main() {
     bool drei = false;
     for (const cdj::Ereignis& e : x.alle(cdj::Ereignis::ARR_ZUSTAND)) drei = drei || e.arr_status == 3;
     PRUEF(drei && x.kern->arrangement().status() == cdj::ArrStatus::steht);
-    auto g = auftrag(0, 1, 1, 0.0, 4.0);   // post: after the fader and the pan law (centre -3 dB)
+    auto g = auftrag(0, 1, 1, 0.0, 4.0);   // post: after the fader and the pan law (centre 0 dB)
     const int64_t id2 = abgriff(x, g.get());
     x.lauf(x.kern->sample() + 4 * 22500 + 12 * N);
     PRUEF(x.quittung(id2, 3) && g->status == 0 && rueck(x, g.get()) == std::vector<int32_t>{0});
-    PRUEF_NAH(g->daten[0], 0.5011872 * 0.70710678, 1e-5);
+    PRUEF_NAH(g->daten[0], 0.5011872, 1e-5);
     auto h = auftrag(2, 1, 1, 0.0, 4.0);   // no return in the playback
     const int64_t id3 = abgriff(x, h.get());
     x.lauf(x.kern->sample() + 4 * N);

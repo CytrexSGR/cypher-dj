@@ -6,6 +6,7 @@
 import { folgeEditierbar, folgeSicht, zielName, reglerSchluessel, reglerZiel, zielErlaubt, anzeigeBereich, SeqFehler, wertBefehle, kurveBefehle, formPunkte, zeileAendernBefehle } from './seq_logic.js';
 import { tonName } from './production/pianoroll.js';
 import { gruppeVon, typVon } from './slots.js';
+import { pultPlaceNumbers } from './pult.js';
 
 export const AKZENT_VEL = 110;    // a note above this velocity is drawn as an accent
 export const ANLEGEN_HINWEIS = 'open the live container';
@@ -216,7 +217,7 @@ export const grossUmschalten = (wahl, platz) => (wahl?.[platz] === true ? {} : {
 // Which place is large for the layout and the places that show: { platz (or null), wahl (the choice without what no longer counts) }. A place that is not typed SEQ
 // or is hidden is never large and loses its entry; of several valid entries the lowest place stays.
 export function grossGilt(wahl, layout, sichtbar) {
-  const gilt = [1, 2, 3, 4].filter((n) => wahl?.[n] === true && layout?.[n - 1] === 'seq' && sichtbar(n));
+  const gilt = pultPlaceNumbers.filter((n) => wahl?.[n] === true && layout?.[n - 1] === 'seq' && sichtbar(n));
   const platz = gilt[0] ?? null;
   return { platz, wahl: platz === null ? {} : { [platz]: true } };
 }

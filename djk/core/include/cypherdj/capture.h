@@ -7,59 +7,137 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 #include "cypherdj/loop.h"
+#include "cypherdj/pult_table.h"
 #include "cypherdj/clock.h"
 
 namespace cdj {
 
 constexpr int MITSCHNITT_SUMME_KANAELE = 3;  // summe=1: streams 1..3 (buffers 0..2) are added
 constexpr int MITSCHNITT_KANAL = 0;          // stream 1 (container core K3, D-V4: the recorder reads the stream buffers of stage 1, buffer index = stream - 1)
+constexpr int MITSCHNITT_SLOTS = 8;          // recordings that run at once (R-P1: one per player track); the one place this number is written
 
 // Source of a recording (Mitschnitt::abgriff). The streams are read from the stream buffers before the mixer; the container strips (post fader, post insert,
 // in front of the crossfader) and the master (behind the limiter) only exist after Mixer::verarbeite.
-constexpr int8_t MITSCHNITT_STROM1 = 0, MITSCHNITT_STROM_SUMME = 1, MITSCHNITT_CONTAINER1 = 2 /* ..5 = container/4 */, MITSCHNITT_MASTER = 6;
+constexpr int8_t MITSCHNITT_STROM1 = 0, MITSCHNITT_STROM_SUMME = 1, MITSCHNITT_CONTAINER1 = 2 /* one code per place of pult.json container */, MITSCHNITT_MASTER = MITSCHNITT_CONTAINER1 + PULT_PLACES;
 constexpr bool mitschnitt_nach_mixer(int8_t a) { return a >= MITSCHNITT_CONTAINER1; }
 
+// start(): why a recording was not taken.
+enum class MitschnittStart : int8_t { ok = 0, voll = 1 /* all slots busy: ueberlappung */, zu_lang = 2 /* longer than the buffer or 60 s at this tempo */ };
+
+// Up to MITSCHNITT_SLOTS recordings run at once, each from its own source. Real-time: a fixed array of pointers, no allocation, no lock, no I/O; the caller owns the Mitschnitt buffers.
 class MitschnittAufnahme {
  public:
-  // false: one is already running (the caller reports ueberlappung and gives m back untouched).
-  bool start(Mitschnitt* m, double beat0, const Karte& k) {
-    if (m_) return false;
+  // Takes a free slot. Anything but ok: the caller reports it and gives m back untouched.
+  MitschnittStart start(Mitschnitt* m, double beat0, const Karte& k) {
+    int frei = -1;
+    for (int i = 0; i < MITSCHNITT_SLOTS && frei < 0; ++i)
+      if (!m_[i]) frei = i;
+    if (frei < 0) return MitschnittStart::voll;
+    const double ab = ab_beat(beat0, m->raster());
+    const int64_t karte_ab = std::llround(k.sample_at(ab));
+    if (m->offen) {   // open length: from the next bar for at most the longest whole number of bars (a loop length) that fits a cell at this tempo; rec_ende shortens it (ende())
+      int b = LOOP_MAX_BEATS;
+      while (b > 0 && (b % m->takt != 0 || !loop_beats_ok(b) || std::llround(k.sample_at(ab + b)) - karte_ab > LOOP_MAX_CELL_FRAMES)) --b;
+      if (b == 0) return MitschnittStart::zu_lang;
+      m->beats = b;
+      m->frames = static_cast<int64_t>(b) * LOOP_SPB;
+    }
     const double lang = static_cast<double>(m->beats);
-    m->ab_beat = ab_beat(beat0, m->beats);
-    const int64_t karte_ab = std::llround(k.sample_at(m->ab_beat));
+    const int64_t gebraucht = std::llround(k.sample_at(ab + lang)) - karte_ab;   // Plan Tempo-Folge: N beats at the tempo of the recording
+    // R-P3: the buffer was sized by the net at the tempo it knew; a recording that does not fit it, or that is longer than a cell (60 s), is refused, never cut
+    if (gebraucht > static_cast<int64_t>(m->daten.size()) / 2 || gebraucht > LOOP_MAX_CELL_FRAMES) return MitschnittStart::zu_lang;
+    m->ab_beat = ab;
     m->ab_sample = karte_ab + m->versatz;   // versatz: the window sits where the source is heard (master: behind the limiter)
-    // Plan Tempo-Folge: N beats at the tempo of the recording; never more than the buffer holds
-    m->roh_frames = std::min<int64_t>(std::llround(k.sample_at(m->ab_beat + lang)) - karte_ab, static_cast<int64_t>(m->daten.size()) / 2);
+    m->roh_frames = gebraucht;
     m->bpm = k.bpm_at(static_cast<double>(karte_ab));
     m->gefuellt = 0;
-    m_ = m;
-    return true;
+    m_[frei] = m;
+    return MitschnittStart::ok;
   }
   // Keylock Slice 4 (F3): the start beat of a recording of `beats` beats requested at beat0: the next multiple of beats from beat0.
   static double ab_beat(double beat0, int beats) {
     const double lang = static_cast<double>(beats);
     return std::ceil(beat0 / lang - 1e-9) * lang;
   }
-  // New time axis (4.2): a running recording counts as aborted. The caller frees it outside the callback (as /e/mitschnitt).
-  [[nodiscard]] Mitschnitt* leeren() {
-    Mitschnitt* m = m_;
-    m_ = nullptr;
-    return m;
+  // R-P3: ends the running open recording called name on the next bar line after beat0 at which the length is a valid loop length (loop_beats_ok), at the latest at
+  // its full length. A recording that has not begun yet (beat0 before its start) is cancelled instead: it is returned with abgebrochen set and its slot is free. Returns the recording (now with its final beats, frames and roh_frames), or nullptr when no open recording of that name runs or its end is already fixed.
+  Mitschnitt* ende(const char* name, double beat0, const Karte& k) {
+    for (Mitschnitt*& slot : m_) {
+      Mitschnitt* m = slot;
+      if (!m || !m->offen || m->ende_gesetzt || std::strncmp(m->name, name, sizeof m->name) != 0) continue;
+      if (beat0 < m->ab_beat - 1e-9) {   // the end came before the recording began: no silent one-bar loop, the recording is cancelled (the caller reports status 1)
+        m->abgebrochen = true;
+        slot = nullptr;
+        return m;
+      }
+      int b = std::max(m->takt, static_cast<int>(std::ceil((beat0 - m->ab_beat) / m->takt - 1e-9)) * m->takt);   // whole bars from the start, at least one
+      while (b < m->beats && !loop_beats_ok(b)) b += m->takt;
+      b = std::min(b, m->beats);   // the full length start() took
+      const int64_t karte_ab = m->ab_sample - m->versatz;
+      const int64_t roh = std::llround(k.sample_at(m->ab_beat + b)) - karte_ab;
+      if (roh < m->gefuellt) return nullptr;   // cannot happen (the end is on or after the beat of the command); never shorten below what was copied
+      m->beats = b;
+      m->frames = static_cast<int64_t>(b) * LOOP_SPB;
+      m->roh_frames = std::min(roh, m->roh_frames);
+      m->ende_gesetzt = true;
+      return m;
+    }
+    return nullptr;
   }
-  bool laeuft() const noexcept { return m_ != nullptr; }
-  // Mixer index 0..3 of a running container recording, else -1 (the mixer copies that strip for the recorder).
-  int mixer_kanal() const noexcept {
-    return m_ && m_->abgriff >= MITSCHNITT_CONTAINER1 && m_->abgriff < MITSCHNITT_MASTER ? m_->abgriff - MITSCHNITT_CONTAINER1 : -1;
+  // New time axis (4.2): every running recording counts as aborted. Fills aus (MITSCHNITT_SLOTS entries) and returns how many; the caller frees them outside the callback (as /e/mitschnitt).
+  int leeren(Mitschnitt** aus) {
+    int n = 0;
+    for (Mitschnitt*& m : m_)
+      if (m) {
+        aus[n++] = m;
+        m = nullptr;
+      }
+    return n;
   }
-  // Samples [n0, n0 + n). Called twice per sub-block: nach_mixer false in front of the mixer, true behind it. A call whose phase does not belong to the source does nothing.
-  // Phase before: ein_l[k], ein_r[k] is the buffer of stream k + 1 (read only; ein_l[MITSCHNITT_KANAL] is stream 1). Phase behind: ein_l[0], ein_r[0] is the tap pair (a container strip or the master).
-  // fertig is set to the recording as soon as its buffer is full or it was aborted (the caller reports /e/mitschnitt and frees it).
-  void block(const Karte& k, int64_t n0, int n, const float* const* ein_l, const float* const* ein_r, Mitschnitt** fertig, bool nach_mixer) {
-    if (!m_ || mitschnitt_nach_mixer(m_->abgriff) != nach_mixer) return;
+  bool laeuft() const noexcept {
+    for (const Mitschnitt* m : m_)
+      if (m) return true;
+    return false;
+  }
+  // The mixer strips the running container recordings read: bit k of hinter = strip k behind its fader, bit k of vor = strip k in front of its fader (one copy per strip and point, however many recordings read it).
+  void mixer_masken(uint32_t& hinter, uint32_t& vor) const noexcept {
+    hinter = 0;
+    vor = 0;
+    for (const Mitschnitt* m : m_)
+      if (m && m->abgriff >= MITSCHNITT_CONTAINER1 && m->abgriff < MITSCHNITT_MASTER) (m->vor_fader ? vor : hinter) |= 1u << (m->abgriff - MITSCHNITT_CONTAINER1);
+  }
+  // Phase in front of the mixer: ein_l[k], ein_r[k] is the buffer of stream k + 1 (read only; ein_l[MITSCHNITT_KANAL] is stream 1). Only the stream sources run.
+  // fertig (MITSCHNITT_SLOTS entries) gets every recording that is full or was aborted in this call; the return value counts them (the caller reports /e/mitschnitt and frees them).
+  int block_vor(const Karte& k, int64_t n0, int n, const float* const* ein_l, const float* const* ein_r, Mitschnitt** fertig) {
+    int nf = 0;
+    for (Mitschnitt*& m : m_)
+      if (m && !mitschnitt_nach_mixer(m->abgriff)) block_eine(m, k, n0, n, ein_l, ein_r, fertig, nf);
+    return nf;
+  }
+  // Phase behind the mixer: quelle(const Mitschnitt&, const float*& l, const float*& r) gives the tap pair (a container strip before or behind its fader, or the master) of a recording.
+  template <class Quelle>
+  int block_nach(const Karte& k, int64_t n0, int n, Quelle&& quelle, Mitschnitt** fertig) {
+    int nf = 0;
+    for (Mitschnitt*& m : m_)
+      if (m && mitschnitt_nach_mixer(m->abgriff)) {
+        const float* l = nullptr;
+        const float* r = nullptr;
+        quelle(*m, l, r);
+        const float* el[1] = {l};
+        const float* er[1] = {r};
+        block_eine(m, k, n0, n, el, er, fertig, nf);
+      }
+    return nf;
+  }
+
+ private:
+  // Samples [n0, n0 + n) into one recording. Slot m is cleared when the recording is done or aborted (fertig[nf++] = it).
+  void block_eine(Mitschnitt*& slot, const Karte& k, int64_t n0, int n, const float* const* ein_l, const float* const* ein_r, Mitschnitt** fertig, int& nf) {
     const int64_t ende = n0 + n;
-    Mitschnitt& mt = *m_;
+    Mitschnitt& mt = *slot;
     const int64_t ab = mt.ab_sample;
     const int64_t vs = mt.versatz;   // the beat map is asked at t - versatz
     // MVP 2 Scheibe 3 (E4, Review Scheibe 2 Fund 2) and Plan Tempo-Folge: the tempo of the recording must stay fixed. Before the start the
@@ -70,8 +148,8 @@ class MitschnittAufnahme {
                                         k.k_at(static_cast<double>(p1 - vs)) == 0.0 && std::fabs(k.bpm_at(static_cast<double>(p1 - vs)) - mt.bpm) < 1e-9);
     if (!tempo_fest || (mt.gefuellt == 0 && std::llround(k.sample_at(mt.ab_beat)) + vs != ab)) {
       mt.abgebrochen = true;
-      if (fertig) *fertig = m_;
-      m_ = nullptr;
+      fertig[nf++] = slot;
+      slot = nullptr;
       return;
     }
     if (ab < ende) {
@@ -96,14 +174,13 @@ class MitschnittAufnahme {
         mt.gefuellt += bis - von;
       }
       if (mt.gefuellt >= mt.roh_frames) {
-        if (fertig) *fertig = m_;
-        m_ = nullptr;
+        fertig[nf++] = slot;
+        slot = nullptr;
       }
     }
   }
 
- private:
-  Mitschnitt* m_ = nullptr;
+  Mitschnitt* m_[MITSCHNITT_SLOTS] = {};
 };
 
 }  // namespace cdj

@@ -133,6 +133,7 @@ test('Review focus (already placed): a project clip already references the conve
   assert.deepEqual(await gerettetListe(a.ordner), []);
   assert.deepEqual(fs.readdirSync(a.aufn).filter((n) => n.includes('gerettet')), [], 'no record, no WAV, no tmp');
   assert.equal(fs.existsSync(laufDateiPfad(a.ordner, 7)), false);
+  assert.equal(fs.existsSync(a.dateien[0].f32), false, 'the take is saved in the project: the raw copy goes');
   // also when the match is a clip in a take lane
   const b = aufbau(t, { projekt: { spuren: [{ id: 'spur-1', clips: [], takes: [{ id: 't', clips: [{ quelle: { sha256: hash } }] }] }] } });
   await rettePendelnde(b.ordner, b.opt);

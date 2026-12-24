@@ -98,7 +98,8 @@ def abweichungen(rust, kopf):
 
 
 def echt():
-    return ({p: (RUST / f"{r}.rs").read_text() for p, r in PAARE.items()},
+    # a Rust file and the modules in the folder of its name (baukasten.rs, baukasten/sleep.rs)
+    return ({p: "\n".join(f.read_text() for f in (RUST / f"{r}.rs", *sorted((RUST / r).glob("*.rs")))) for p, r in PAARE.items()},
             {p: Path(f"{KOPF}{p}_ffi.h").read_text() for p in PAARE})
 
 
@@ -109,8 +110,8 @@ def test_rust_matches_headers():
 def test_the_scan_sees_everything():
     # a parser that finds nothing would pass the test above
     rust, kopf = echt()
-    assert sum(len(rust_fns(t)) for t in rust.values()) == 87
-    assert sum(len(c_fns(t)) for t in kopf.values()) == 85
+    assert sum(len(rust_fns(t)) for t in rust.values()) == 89
+    assert sum(len(c_fns(t)) for t in kopf.values()) == 87
     assert {n for t in rust.values() for n in rust_structs(t)} == {"CypherKompEinstellung", "CypherHallEinstellung", "CypherEqBand"}
     assert {n for t in kopf.values() for n in c_structs(t)} == {"CypherKompEinstellung", "CypherHallEinstellung", "CypherEqBand"}
 

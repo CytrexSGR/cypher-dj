@@ -1,5 +1,5 @@
-// SEQ deck v2 (spec 2026-11-14-seq-deck-design, sections 2 to 4): the deck marker of a group, the view descriptor of a MIDI clip, the reader
-// conversion of the v1 document and the helpers that list the patterns of a deck.
+// SEQ deck v2 (spec 2026-11-14-seq-deck-design, sections 2 to 4): the deck marker of a group, the view descriptor of a MIDI clip
+// and the helpers that list the patterns of a deck.
 // A SEQ deck is a top group of the live container (`Gruppe.seq = {schema: 2}`; its place is `Projekt.plaetze`); a pattern is an instrument track that plays
 // into the group,
 // with one MIDI clip; the lanes are a view on that clip's notes and envelopes, described by `MidiClip.seq` (`SeqSicht`). The descriptor holds
@@ -186,18 +186,4 @@ export function seqFolgen(p: Projekt, gruppe: Gruppe): { spur: Spur; clip: MidiC
     const passt = clip !== null && Math.abs(clip.start_beat) < 1e-9 && seqLaengeOk(p, clip.laenge_beats);
     return { spur, clip, editierbar: spur.art === 'instrument' && (spur.clips.length === 0 || passt) };
   });
-}
-
-// The v1 document (a step document on the group, converted away by this function) had schema 1 and these fields; only `platz` carries over.
-// In place on the raw project object that was parsed from a file, BEFORE the model check: every group with `seq.schema === 1` gets
-// `{schema: 2, platz}`. Nothing else changes (the voice clips stay as v1 wrote them). Returns whether it changed something.
-export function seqV1Wandeln(roh: unknown): boolean {
-  if (!istObjekt(roh) || !Array.isArray(roh.gruppen)) return false;
-  let geaendert = false;
-  for (const g of roh.gruppen as unknown[]) {
-    if (!istObjekt(g) || !istObjekt(g.seq) || g.seq.schema !== 1) continue;
-    g.seq = { schema: 2, platz: g.seq.platz };
-    geaendert = true;
-  }
-  return geaendert;
 }

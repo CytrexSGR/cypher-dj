@@ -1,0 +1,174 @@
+{
+ "schema": 1,
+ "name": "Poly House M1 Stab x Poly Disco Filter Ride",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "synth-poly",
+ "werte": {
+  "knob1": 0.6012,
+  "knob2": 0.1136,
+  "knob3": 0.55,
+  "knob4": 0.2,
+  "knob5": 0.6567,
+  "knob6": 0.6419,
+  "knob7": 0.8,
+  "knob8": 0,
+  "knob9": 0,
+  "knob10": 0.7186,
+  "knob11": 0.3,
+  "knob12": 0,
+  "knob13": 0.5,
+  "knob14": 0,
+  "knob15": 0,
+  "knob16": 0.6071,
+  "knob17": 0.5,
+  "knob18": 0.375,
+  "knob19": 0.3702,
+  "knob20": 1,
+  "knob21": 0.7705,
+  "knob22": 0.05,
+  "knob23": 0.5,
+  "knob24": 0,
+  "knob25": 0,
+  "knob26": 0,
+  "knob27": 0,
+  "knob28": 0.25,
+  "knob29": 0.3266,
+  "knob30": 0.5,
+  "knob31": 0.2703,
+  "knob32": 0.5088,
+  "knob33": 0.5,
+  "knob34": 0.5088,
+  "knob35": 0.5,
+  "knob36": 0.5,
+  "knob37": 0.5,
+  "knob38": 0.5,
+  "knob39": 0.6157,
+  "knob40": 0,
+  "knob41": 0,
+  "knob42": 0,
+  "knob43": 0.5,
+  "knob44": 0.5,
+  "knob45": 0.5,
+  "knob46": 0,
+  "knob47": 0,
+  "knob48": 0.5,
+  "knob49": 0.5,
+  "knob50": 0.5,
+  "knob51": 0,
+  "knob52": 0.5,
+  "knob53": 0.34,
+  "knob54": 0,
+  "knob55": 0.5,
+  "knob56": 0.5,
+  "knob57": 0.5,
+  "knob58": 0.5,
+  "knob59": 0,
+  "knob60": 0.75,
+  "knob61": 0,
+  "knob62": 0.2991,
+  "knob63": 0.5,
+  "knob64": 0.5
+ },
+ "modulation": [
+  {
+   "quelle": "takt:8:dreieck",
+   "ziel": "lad_l.cutoff",
+   "tiefe": 0.336,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:0.5:saege",
+   "ziel": "lad_l.cutoff",
+   "tiefe": -0.14,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:8:dreieck",
+   "ziel": "lad_r.cutoff",
+   "tiefe": 0.336,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:0.5:saege",
+   "ziel": "lad_r.cutoff",
+   "tiefe": -0.14,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:8:dreieck",
+   "ziel": "sem_l.cutoff",
+   "tiefe": 0.336,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:0.5:saege",
+   "ziel": "sem_l.cutoff",
+   "tiefe": -0.14,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:8:dreieck",
+   "ziel": "sem_r.cutoff",
+   "tiefe": 0.336,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:0.5:saege",
+   "ziel": "sem_r.cutoff",
+   "tiefe": -0.14,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:8:dreieck",
+   "ziel": "di_l.cutoff",
+   "tiefe": 0.336,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:0.5:saege",
+   "ziel": "di_l.cutoff",
+   "tiefe": -0.14,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:8:dreieck",
+   "ziel": "di_r.cutoff",
+   "tiefe": 0.336,
+   "glatt": 4
+  },
+  {
+   "quelle": "takt:0.5:saege",
+   "ziel": "di_r.cutoff",
+   "tiefe": -0.14,
+   "glatt": 4
+  }
+ ],
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "strings",
+  "charakter": [
+   "warm",
+   "wide",
+   "evolving"
+  ],
+  "genre": [
+   "disco",
+   "house"
+  ],
+  "einsatz": [
+   "build",
+   "breakdown"
+  ],
+  "energie": 3,
+  "text": "Poly House M1 Stab x Poly Disco Filter Swell 2 with a bar-locked movement (cutoff, ride)."
+ },
+ "tags": [
+  "synth-poly",
+  "bred",
+  "moving"
+ ],
+ "notiz": "Bred 2026-12-22 from two kept presets, bar-locked movement added; auditioned by the owner 2026-12-22 (Hoerbank).",
+ "angelegt": "2026-12-22T00:00:00.000Z",
+ "geaendert": "2026-12-22T00:00:00.000Z"
+}

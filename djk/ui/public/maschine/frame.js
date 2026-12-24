@@ -9,6 +9,9 @@ import { baueMusterTasten } from './pattern_key.js';
 import { baueBereichWahl } from './area_choice.js';
 import { baueSequenzFenster } from './sequenz_window.js';
 import { baueDeckKnoepfe } from './deck_knoepfe.js';
+import { createScope } from '../scope/view.js';
+import { placeWave } from '../scope/machine_wave.js';
+import { pultPlaceIds } from '../pult.js';
 
 const EINHEIT_KNOEPFE = [['cutoff', 'CUTOFF'], ['resonanz', 'RESO'], ['env_mod', 'ENV MOD'], ['decay', 'DECAY']];   // live keys of a 303 unit
 const KNOPF_MITTE = 0.5;
@@ -44,6 +47,12 @@ export function baueRahmen(wurzel, platz, opt = {}) {
   const ketteKopf = el('span', 'ma-kette');   // compact frame: the running machine chain as text
   ketteKopf.hidden = true;
   kopf.append(buchstabe, wort, gruppe, ketteKopf, gross);
+  // live picture of the sum of the place (scope/view.js); only where the caller names the ring channel (a workbench module has none)
+  const scope = opt.scopeChannel ? createScope(kopf) : null;
+  if (scope) kopf.insertBefore?.(scope.node, ketteKopf);
+  // the oscilloscope of the place (scope/machine_wave.js): large in the pop-up, in the compact frame behind the WAVE key
+  const wave = opt.scopeChannel ? placeWave(platz, opt.scopeChannel, { compact: kompakt }) : null;
+  if (wave?.key) kopf.insertBefore?.(wave.key, gross);
   // compact frame: the visible range chips (bars 1 2 4 all) of the sequence window, right of the ⤢ key; the choice lives in `seite.bereich` (shared with the pop-up)
   const bereich = kompakt ? baueBereichWahl(kopf, { seite, beiAenderung: () => geaendert() }) : null;
 
@@ -115,7 +124,9 @@ export function baueRahmen(wurzel, platz, opt = {}) {
       if (e.key === 'Escape' && (kopie.escape() || kette.escape())) { e.preventDefault?.(); e.stopPropagation?.(); }
     });
   }
-  wurzel.append(kopf, bank, steuer);
+  wurzel.append(kopf);
+  if (wave) wurzel.append(wave.box);
+  wurzel.append(bank, steuer);
 
   // compact frame of an RB-338: one row per unit with its playing slot, MUTE and MIX (the strip, /maschine/kanal) and four live knobs (/maschine/live)
   const einheitenBox = el('div', 'ma-einheiten');
@@ -189,7 +200,7 @@ export function baueRahmen(wurzel, platz, opt = {}) {
       spurUnterschrift = u;
       spuren.replaceChildren();
       spurTasten = eigene.map((s) => {
-        const b = knopf('ma-spur tb tb-klein', s.name || `T${s.nr}`, `M${platz}.${s.nr}`);
+        const b = knopf('ma-spur tb tb-klein', s.name || `T${s.nr}`, `${pultPlaceIds[platz - 1]}.${s.nr}`);
         b.dataset.spur = String(s.nr);
         b.addEventListener('click', () => { seite.spur = s.nr; opt.fokus?.(s.nr); geaendert(); });
         spuren.append(b);
@@ -212,6 +223,8 @@ export function baueRahmen(wurzel, platz, opt = {}) {
     ketteKopf.textContent = ketteText(a.kette); ketteKopf.hidden = !kompakt || !ketteKopf.textContent;
     kette?.zeichne(); kopie?.zeichne();
     gross.hidden = !kompakt || !grossHaken || !a.da;
+    scope?.set(a.da ? opt.scopeChannel : null);
+    wave?.set(a.da);
     const be = bearbeit();
     muster.forEach((b, i) => {
       const m = a.muster[i];

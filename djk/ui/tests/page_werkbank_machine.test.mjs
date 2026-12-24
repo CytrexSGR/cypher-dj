@@ -190,7 +190,7 @@ test('TO DECK: a route that does not answer yet is told in one line; a refusal i
   const r3 = await maschineZuDeck('m', 2, holeJson({ '/live/oeffnen': { status: 409, j: { fehler: 'live_laeuft' } } }), () => false);
   assert.equal(r3.abgelehnt, true);
   const r4 = await maschineZuDeck('m', 2, holeJson({ '/maschine/modul': { status: 200, j: { ok: true, rev: 5, gruppe_id: 'g9', bericht: { gruppe_id: 'g9', zellen: 3, uebrige_spuren: 2 } } } }), () => true);
-  assert.deepEqual([r4.ok, r4.text], [true, 'Machine copied onto place 2 (3 cells); 2 other tracks stayed in the module']);
+  assert.deepEqual([r4.ok, r4.text], [true, 'Machine copied onto place B (3 cells); 2 other tracks stayed in the module']);
 });
 
 // ---------- RAWLINE (Task 22) ----------

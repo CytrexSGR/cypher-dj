@@ -1,8 +1,8 @@
 // A core without continuation restarts at generation 0 and sends only /k/willkommen (no /e/neustart). Every consumer of the generation must still
-// see another core life: the shared KernLeben (sample falls, versions differ) feeds server.ts, proj/state.ts, live/bewegung.ts, live/seq.ts and stream.js.
+// see another core life: the shared KernLeben (sample falls, versions differ) feeds server.ts, proj/state.ts, live/bewegung.ts, live/seq.ts and stream.js
+// (the page side is run in page_core_leben.test.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { KernLeben } from '../public/core_leben.js';
 import { KernLeben as KernLebenTs } from '../areas/live/core_leben.ts';
 import { KernLage } from '../areas/proj/state.ts';
@@ -72,10 +72,4 @@ test('server: generation 0 again counts as a restart without continuation (state
   await warte(100);
   assert.ok(log.some((z) => z.typ === 'wiederherstellung_uebersprungen' && z.grund === 'gebremster_start'));
   assert.deepEqual(o.stand.regler, {}, 'the old kern values are gone');
-});
-
-test('stream.js: the REC button ends on a hello that proves another kern life (generation 0 again sends no /e/neustart)', () => {
-  const q = fs.readFileSync(new URL('../public/stream.js', import.meta.url), 'utf8');
-  assert.match(q, /import \{ KernLeben \} from '\.\/kern_leben\.js'/);
-  assert.match(q, /case '\/k\/willkommen': if \(kernLeben\.willkommen\(f\)\) recEnde\(\); break;/);
 });

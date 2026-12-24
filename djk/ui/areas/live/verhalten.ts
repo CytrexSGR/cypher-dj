@@ -10,9 +10,10 @@ import path from 'node:path';
 import { schreibeAtomar } from '../../atomar.ts';
 import { GRUND_TEXT } from '../../http/reasons.ts';
 import { ALLE_STROEME } from '../../../contract/streams.ts';
+import { PULT_ALIAS_STROEME } from '../../../contract/pult.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import type { Oberflaeche } from '../../server.ts';
-import { istHuelle, neuerStrom, schrittTakt, umhuelle, type Rolle, type StromVerhalten, type VerhaltenZustand } from '../../verhalten_model.ts';
+import { istHuelle, neuerStrom, rideKnob, schrittTakt, umhuelle, type Rolle, type StromVerhalten, type VerhaltenZustand } from '../../verhalten_model.ts';
 import { zielZuSetze } from '../../verhalten/targets.ts';
 import { pruefeAlle, strudelGruppe } from './strudel_group.ts';
 import { beatJetzt } from './strudel_group_bar.ts';
@@ -108,7 +109,8 @@ function schiebe(o: Oberflaeche): void {
 }
 /** What the page shows apart from the bar counter: a push after a bar step only when one of these changed. */
 function sicht(v: VerhaltenStand): string {
-  return JSON.stringify([v.an, v.modell.kopplung, v.ritt?.ziel ?? null, [...v.modell.stroeme].sort((a, b) => a.strom - b.strom).map((s) => [s.strom, s.rolle, s.an, s.stufe, s.mikro, v.stroeme[s.strom]?.pausiert ?? null])]);
+  const ritt = v.ritt ? [v.ritt.ziel, v.ritt.takte - v.ritt.schon] : null;   // the countdown too: while a ride holds its target nothing else moves
+  return JSON.stringify([v.an, v.modell.kopplung, ritt, [...v.modell.stroeme].sort((a, b) => a.strom - b.strom).map((s) => [s.strom, s.rolle, s.an, s.stufe, s.mikro, v.stroeme[s.strom]?.pausiert ?? null])]);
 }
 /** At most one save per SICHERN_MS for a stream of knob values; the last value always lands (trailing save). */
 function sichernGedrosselt(o: Oberflaeche): void {
@@ -191,26 +193,30 @@ async function liesBasis(o: Oberflaeche, strom: number, alt: StromLauf | undefin
 
 // ---------- writes ----------
 
-async function schreibeGruppe(o: Oberflaeche, liste: { strom: number; text: string }[], quelle: Quelle, marke: boolean): Promise<Schreibe> {
+// `gelesen`: the pattern the new text was derived from; a stream that got another one meanwhile (a PLAY) is left alone and counts neither way
+type Auftrag = { strom: number; text: string; gelesen: string };
+async function schreibeGruppe(o: Oberflaeche, liste: Auftrag[], quelle: Quelle, marke: boolean): Promise<Schreibe> {
   const fang: Fang = o.innenAntwort();
   await o.qs.run(quelle, () => strudelGruppe.call(o, { muster: liste.map((x) => ({ strom: x.strom, text: x.text })), ...(marke ? { schreiber: 'verhalten' } : {}) },
-    fang as unknown as http.ServerResponse));
+    fang as unknown as http.ServerResponse, new Map(liste.map((x) => [x.strom, x.gelesen]))));
   const j = fang.j();
   if (fang.code !== 200) return { ok: false, code: fang.code, j };
   const stroeme = Array.isArray(j.stroeme) ? j.stroeme as Record<string, unknown>[] : [];
-  const verpasst = liste.filter((x) => stroeme.find((s) => s.strom === x.strom)?.verpasst !== undefined || !stroeme.some((s) => s.strom === x.strom)).map((x) => x.strom);
-  return { ok: true, ab_beat: Number(j.ab_beat), verpasst, gelandet: liste.filter((x) => !verpasst.includes(x.strom)).map((x) => x.strom) };
+  const stand = (strom: number): unknown => { const s = stroeme.find((x) => x.strom === strom); return s ? s.verpasst : 'keine_antwort'; };
+  const verpasst = liste.filter((x) => stand(x.strom) !== undefined && stand(x.strom) !== 'ueberschrieben').map((x) => x.strom);
+  return { ok: true, ab_beat: Number(j.ab_beat), verpasst, gelandet: liste.filter((x) => stand(x.strom) === undefined).map((x) => x.strom) };
 }
 
 /** Writes the bases back once: the streams of `liste` whose stand carries the marker, without it, under the source of whoever wrote the base (decision 6).
  * One group write per source. Errors are logged, never thrown. */
 async function basisZurueck(o: Oberflaeche, liste: number[]): Promise<void> {
-  const nachQuelle = new Map<Quelle, { strom: number; text: string }[]>();
+  const nachQuelle = new Map<Quelle, Auftrag[]>();
   for (const strom of liste) {
     const l = o.verhalten.stroeme[strom];
     if (!l || l.basis.trim() === '') continue;
-    if (leseMusterStand(o.musterOrdner(strom)).schreiber !== 'verhalten') continue;
-    nachQuelle.set(l.von, [...(nachQuelle.get(l.von) ?? []), { strom, text: l.basis }]);
+    const stand = leseMusterStand(o.musterOrdner(strom));
+    if (stand.schreiber !== 'verhalten') continue;
+    nachQuelle.set(l.von, [...(nachQuelle.get(l.von) ?? []), { strom, text: l.basis, gelesen: stand.text }]);
   }
   for (const [quelle, texte] of nachQuelle) {
     try {
@@ -289,10 +295,12 @@ async function schritt(o: Oberflaeche, v: VerhaltenStand): Promise<void> {
   const grenze = v.naechsteGrenze as number;
   const vorSicht = sicht(v);
   // (1) AUTO and foreign writes, per stream that takes part (the awaits come first, the model moves without an await in between)
+  const gelesen = new Map<number, string>();   // the pattern each base was taken from
   for (const s of v.modell.stroeme.filter(aktivEintrag)) {
     const l = v.stroeme[s.strom];
     if (!l) continue;
     const stand = leseMusterStand(o.musterOrdner(s.strom));
+    gelesen.set(s.strom, stand.text);
     const neu = await liesBasis(o, s.strom, l);
     if (o.verhalten !== v) return;
     if (neu === 'ungueltig') { l.basis = stand.text; l.von = quelleVon(stand.von); l.pausiert = 'nicht_umhuellbar'; }
@@ -300,22 +308,21 @@ async function schritt(o: Oberflaeche, v: VerhaltenStand): Promise<void> {
     if (stand.autonom === false) l.pausiert = 'auto_aus';
     else if (l.pausiert === 'auto_aus') l.pausiert = null;
   }
-  // (1b) the ride: kopplung moves one bar's share towards the target; at the last bar it arrives and the ride ends
+  // (1b) the ride: kopplung moves one bar step towards the target (rideKnob says how far); the ride ends after its last bar
   if (v.ritt) {
     v.ritt.schon++;
-    const k = v.ritt.von + (v.ritt.ziel - v.ritt.von) * Math.min(1, v.ritt.schon / v.ritt.takte);
-    v.modell = { ...v.modell, kopplung: v.ritt.schon >= v.ritt.takte ? v.ritt.ziel : k };
+    v.modell = { ...v.modell, kopplung: rideKnob(v.ritt.von, v.ritt.ziel, v.ritt.takte, v.ritt.schon) };
     if (v.ritt.schon >= v.ritt.takte) v.ritt = null;
   }
   // (2) the model step over the streams that are not paused
   const aktiv = new Set(v.modell.stroeme.filter((s) => aktivEintrag(s) && v.stroeme[s.strom] && !v.stroeme[s.strom].pausiert).map((s) => s.strom));
   v.modell = schrittTakt(v.modell, aktiv);
   // (3) the texts that differ from the files
-  const noetig: { strom: number; text: string }[] = [];
+  const noetig: Auftrag[] = [];
   for (const s of v.modell.stroeme) {
     if (!aktiv.has(s.strom) || !s.an) continue;
     const text = umhuelle(v.stroeme[s.strom].basis, s);
-    if (leseMusterStand(o.musterOrdner(s.strom)).text.trim() !== text) noetig.push({ strom: s.strom, text });
+    if (leseMusterStand(o.musterOrdner(s.strom)).text.trim() !== text) noetig.push({ strom: s.strom, text, gelesen: gelesen.get(s.strom) });
   }
   // (4) one group write, as Cypher (AUTO off and Stop Cypher hold it)
   let abBeat: number | null = null;
@@ -355,7 +362,7 @@ export async function verhaltenSetze(this: Oberflaeche, d: Record<string, unknow
   const roh: Record<string, unknown>[] = [];
   if (d.strom !== undefined && d.stroeme !== undefined) return feld('stroeme', 'give strom or stroeme, not both');
   if (d.stroeme !== undefined) {
-    if (!Array.isArray(d.stroeme) || d.stroeme.length < 1 || d.stroeme.length > 8) return feld('stroeme', 'a list of 1 to 8 entries {strom, rolle?, eigensinn?, an?}');
+    if (!Array.isArray(d.stroeme) || d.stroeme.length < 1 || d.stroeme.length > PULT_ALIAS_STROEME.length) return feld('stroeme', `a list of 1 to ${PULT_ALIAS_STROEME.length} entries {strom, rolle?, eigensinn?, an?}`);
     for (const e of d.stroeme) roh.push(e && typeof e === 'object' ? e as Record<string, unknown> : {});
   } else if (d.strom !== undefined) roh.push({ strom: d.strom, rolle: d.rolle, eigensinn: d.eigensinn, an: d.an });
   else for (const f of ['rolle', 'eigensinn']) if (d[f] !== undefined) return feld(f, 'needs strom (or use stroeme)');

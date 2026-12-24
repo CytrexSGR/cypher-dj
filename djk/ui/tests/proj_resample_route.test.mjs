@@ -12,7 +12,6 @@ import { innen } from './support/inside.mjs';
 import { alsAntwort, sha256Datei } from '../areas/proj/output.ts';
 import { wavKopf } from '../project/recording.ts';
 import { MAX_SPUREN } from '../project/model.ts';
-import { PAN_MITTE_DB } from '../project/merge.ts';
 
 async function ruf(f) {
   try { return { code: 200, body: await f() }; } catch (e) { return alsAntwort(e); }
@@ -54,7 +53,7 @@ test('Resample of a track: tap of the track post with the range and a counter id
   assert.equal(neu.clips.length, 1);
   const wav = path.join(ordner(a), `resample-${kennung}.wav`);
   assert.deepEqual([neu.clips[0].start_beat, neu.clips[0].laenge_beats, neu.clips[0].gain_db, neu.clips[0].quelle.sha256],
-    [0, 8, PAN_MITTE_DB, await sha256Datei(wav)]);
+    [0, 8, 0, await sha256Datei(wav)]);
   assert.equal(neu.clips[0].quelle.pfad_hinweis, wav);
   assert.deepEqual([r.body.rev, r.body.spur_id, r.body.clip_id, r.body.datei, r.body.frames, r.body.quelle, r.body.punkt, r.body.von_beat, r.body.bis_beat],
     [rev0 + 1, neu.id, neu.clips[0].id, wav, 192000, 's2', 'post', 0, 8]);

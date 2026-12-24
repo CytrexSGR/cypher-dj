@@ -3,10 +3,11 @@
 import {
   FADER_MAX, FADER_MIN, HALL_FELDER, HALL_VORGABE, alleInserts, alleRacks, insertVorgabe, insertZeilen, MAX_GRUPPEN, MAX_MAKROS, MAX_RACK, MAX_INS,
   MAX_RETURNS, MAX_SPUREN, insertWertParameter, makroVon, type InsertPoolArt,
-  EQ_BAENDER, EQ_MIN, EQ_MAX, eqZeilenWert, FX_NUMMERN, fxZeilenWert, type FxNr, type EqBand,
+  EQ_BAENDER, EQ_MIN, EQ_MAX, eqZeilenWert, FX_NUMMERN, fxZeilenWert, neuesProjekt, type FxNr, type EqBand,
   type Projekt, type Spur,
 } from '../../project/model.ts';
 import type { Quelle } from '../../project/history.ts';
+import { pultArrTracks, pultGroups, pultArrReturns, numberPattern } from '../../../contract/pult.ts';
 import { KOPF, EQ_BAND_PARAMETER } from '../../public/production/inserts.js';
 
 // --- Gründe → HTTP ----------------------------------------------------------------------------------------------------
@@ -142,23 +143,33 @@ export function alleRackRegler(p: Projekt): Soll[] {
   }
   return aus;
 }
-// The controls of a project open, as the page tells the core. `bekannt` (optional): the last value of a row the core reported, null = unknown. A control is
-// left out when the core already holds the value and goes out when that value is unknown or differs: a fresh core or a new generation reports nothing,
-// so it gets the whole table; the next project sets only the rows it names differently from the one before (a row that project left away from the default
-// differs from the default and is sent when the next project does not name it). The core holds a 32 bit float, so the values are compared as such.
+// The controls of a project open, as the page tells the core. `bekannt` (optional): the value the core holds in a row, null = unknown. A control is left out
+// when the core already holds the value and goes out when that value is unknown or differs: the next project sets only the rows it names differently from
+// the one before (a row that project left away from the default differs from the default and is sent when the next project does not name it). A core that
+// starts fresh holds its start values (startValue below); the 20,000 rows of the table are written to it only when the page cannot know that. The core
+// holds a 32 bit float, so the values are compared as such.
 export const alleRegler = (p: Projekt, bekannt?: (pfad: string) => number | null): Soll[] => {
   const alle = [
     ...alleSpurRegler(p), ...alleGruppenRegler(p), { pfad: 'pm/fader', wert: p.master?.fader_db ?? 0 },
     ...alleSendRegler(p), ...alleRetRegler(p), ...alleInsertRegler(p), ...alleRackRegler(p)];
   return bekannt ? alle.filter((r) => bekannt(r.pfad) !== Math.fround(r.wert)) : alle;
 };
+// What a row of that table stands at in a core that nobody has told anything. The table of an empty project carries exactly these values; the contract
+// between the two is djk/contract/start_values.tsv (checked here by tests/start_values.test.mjs, in the core by signalbox/tests/test_start_values.cpp).
+let startWerte: Map<string, number> | null = null;
+export function startValue(pfad: string): number | null {
+  startWerte ??= new Map(alleRegler(neuesProjekt('start')).map((r) => [r.pfad, Math.fround(r.wert)] as const));
+  return startWerte.get(pfad) ?? null;
+}
 
 // Rückweg (Spec 3.4): /e/regler spur/<n>/<feld> mit Halter mensch → Befehl spur_aendern, oder null (keine Spur auf n, Wert schon da)
-const REGLER_PFAD = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/(fader|pan|mute|solo|filter)$/;
-const FX_PFAD = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/fx\/([123])$/;
-const EQ_PFAD = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/eq\/(tief|mitte|hoch)$/;
-const GRUPPEN_PFAD = /^grp\/([1-9]|1[0-6])\/(fader|pan|mute|solo)$/;
-const SEND_PFAD = /^(?:(spur)\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])|(grp)\/([1-9]|1[0-6]))\/send\/([1-8])$/;
+export const REGLER_PFAD = new RegExp(String.raw`^spur\/${numberPattern(1, pultArrTracks)}\/(fader|pan|mute|solo|filter)$`);
+export const FX_PFAD = new RegExp(String.raw`^spur\/${numberPattern(1, pultArrTracks)}\/fx\/([123])$`);
+export const EQ_PFAD = new RegExp(String.raw`^spur\/${numberPattern(1, pultArrTracks)}\/eq\/(tief|mitte|hoch)$`);
+export const GRUPPEN_PFAD = new RegExp(String.raw`^grp\/${numberPattern(1, pultGroups)}\/(fader|pan|mute|solo)$`);
+export const SEND_PFAD = new RegExp(
+  String.raw`^(?:(spur)\/${numberPattern(1, pultArrTracks)}|(grp)\/${numberPattern(1, pultGroups)})\/send\/(${numberPattern(1, pultArrReturns)})$`,
+);
 const RET_PFAD = /^ret\/([1-8])\/(fader|pan|mute|solo)$/;
 const HALL_PFAD = new RegExp(`^ret/([1-8])/hall/(an|${HALL_FELDER.join('|')})$`);
 // Stage 3 slice 1: a controller grip on an insert row ins/<art>/<slot>/<field> of a continuous parameter is written into the project as insert_param_setzen.

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Rueckweg, Sender, AusgangsPuffer } from '../sender.ts';
+import { IcecastQuelle } from '../icecast.ts';
+import { ShoutcastQuelle } from '../shoutcast.ts';
 import { fakeIcecast } from './support/fake_icecast.mjs';
 import { SCHNELL, TAKT, baue, bis, warte, ziel } from './support/sender_setup.mjs';
 
@@ -338,6 +340,33 @@ test('a target that reconnects while the tap waits comes back as waiting_for_stu
   await bis(() => b.stand()?.ziele.lokal?.zustand === 'waiting_for_studio' && f.puts.length === 2, 'waiting again on the new connection');
   await bis(() => b.stand()?.ziele.lokal?.zustand === 'live', 'live after the studio is back');
   assert.equal(b.stand().ziele.lokal.abbrueche, 1);
+});
+
+test('a server that stops reading: the bitrate counts only what left our socket, after seconds of backlog the target reconnects', async (t) => {
+  const f = await fakeIcecast(t);
+  const b = baue(t, [ziel('lokal', f.port)], { opt: { ...SCHNELL, stauSekunden: 4, bitrateFensterMs: 1500 } });
+  await b.s.start();
+  await bis(() => (b.stand()?.ziele.lokal?.kbit_s ?? 0) > 50, 'audio flows');
+  // the network path is gone without a reset: whatever is written stays queued on our side
+  const q = b.s.ziele.get('lokal').quelle;
+  let stau = 0;
+  q.schreibe = (d) => { stau += d.length; return false; };
+  q.ausstehend = () => stau;
+  await bis(() => b.stand()?.ziele.lokal?.zustand === 'live' && b.stand().ziele.lokal.kbit_s === 0, 'nothing leaves: no bitrate is shown');
+  await bis(() => b.stand()?.ziele.lokal?.abbrueche === 1, 'the stalled connection is given up');
+  await bis(() => b.stand()?.ziele.lokal?.zustand === 'live' && f.puts.length === 2, 'connected again');
+});
+
+test('IcecastQuelle and ShoutcastQuelle tell what is still queued for a server that does not read', async (t) => {
+  const f = await fakeIcecast(t, { antwort: (v) => { v.socket.pause(); return OK; } });
+  const q = new IcecastQuelle(ziel('lokal', f.port), { benutzer: 'source', passwort: 'x' }, { name: 'n', oeffentlich: false });
+  await q.verbinde();
+  t.after(() => q.schliesse());
+  assert.equal(q.ausstehend(), 0);
+  for (let i = 0; i < 20; i++) q.schreibe(Buffer.alloc(1 << 20));
+  await warte(200);
+  assert.ok(q.ausstehend() > 1 << 20, `${q.ausstehend()} bytes queued`);
+  assert.equal(typeof ShoutcastQuelle.prototype.ausstehend, 'function');
 });
 
 test('Sender is exported with the new timing options (type check by use)', () => {

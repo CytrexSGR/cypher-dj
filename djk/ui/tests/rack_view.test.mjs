@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { starteSeite, bis, warte } from '../check/page_mock.mjs';
 import { starteRackAttrappe } from '../check/rack_mock.ts';
+import { pultContainerPfad } from '../../contract/pult.ts';
 
 const CHROME = fs.existsSync('/usr/bin/google-chrome');
 const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,12 +29,13 @@ const vorher = (ziel, geladen) => `(() => {
   };
 })();`;
 
-async function seite(t, { breite = 1920, hoehe = 1080, ziel = 'techno', geladen = { 'fx/3': 'plate_reverb', 'fx/4': 'tape_echo' } } = {}) {
+async function seite(t, { breite = 1920, hoehe = 1080, ziel = 'techno', geladen = { 'fx/3': 'plate_reverb', 'fx/4': 'tape_echo' }, danach = null } = {}) {
   const attrappe = await starteRackAttrappe({ ziel });
   const s = await starteSeite({ breite, hoehe });
   t.after(async () => { await s.stoppe(); await attrappe.stoppe(); });
   await s.b.sende('Page.addScriptToEvaluateOnNewDocument', { source: vorher(ziel, geladen) });
   await s.b.sende('Page.addScriptToEvaluateOnNewDocument', { source: attrappe.umleitung() });
+  if (danach) await s.b.sende('Page.addScriptToEvaluateOnNewDocument', { source: danach });
   await s.b.oeffne(s.url);
   await bis(s, `!!document.querySelector('#deck-c .strom-reiter-tab[data-strom-reiter="1"]')`);
   return { s, attrappe };
@@ -147,7 +149,27 @@ test('large view: choke chips and HOLD send their key; picking another kit chang
   assert.deepEqual(fehler(s), []);
 });
 
-test('large view at 1280 and 2560 wide: the rack stays inside its column, nothing is cut by a horizontal scroll', { skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
+// the chip rows below the editor grow by what the pattern field gives up, so nothing below moves; Chrome's scroll anchor must not move the scrolled column either
+test('large view, column scrolled down: the sound chips of the kit arriving above the rack leave it where it is', { skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
+  const zurueckhalten = `(() => { const f = window.fetch.bind(window); let frei; const tor = new Promise((ok) => { frei = ok; }); window.__chipsFrei = frei;
+    window.fetch = (u, o) => (String(u).includes('/kits/klaenge') ? tor.then(() => f(u, o)) : f(u, o)); })();`;
+  const { s } = await seite(t, { danach: zurueckhalten });
+  await gross(s);
+  const chips = `document.querySelector('#deck-c.gross .instanz:not([hidden]) .sg-chips')`;
+  await bis(s, `${chips}?.hidden === true`);
+  const bild = `new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))`;
+  await s.w(`(() => { document.querySelector('#deck-c.gross .rack-choke .chip[data-rack-choke="3"]').scrollIntoView({ block: 'nearest' }); return ${bild}; })()`);
+  const lage = () => s.w(`Math.round(document.querySelector('#deck-c.gross .rack-halten').getBoundingClientRect().top)`);
+  assert.ok(await s.w(`document.querySelector('#deck-c.gross .instanz:not([hidden])').scrollTop`) > 100, 'the column is scrolled down');
+  const vorher = await lage();
+  await s.w(`window.__chipsFrei()`);
+  await bis(s, `${chips}.hidden === false`);
+  await s.w(bild);
+  assert.equal(await lage(), vorher, 'HOLD moved under the mouse');
+  assert.deepEqual(fehler(s), []);
+});
+
+test('large view at 1280 and 2560 wide: the rack stays inside its column, nothing is cut by a horizontal scroll',{ skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
   for (const [breite, hoehe] of [[1280, 800], [2560, 1440]]) {
     const { s } = await seite(t, { breite, hoehe });
     await gross(s);
@@ -178,7 +200,9 @@ const MESSEN = `(() => {
     seiten: rack.querySelectorAll('.rack-kseite').length, box: dr.height };
 })()`;
 
-for (const [breite, hoehe, name] of [[1366, 768, '1366 x 768'], [1920, 1080, '1920 x 1080']]) {
+// S3: how large a pad of the strip is at least (width, height) and how far the first row is below STOP; 1366 only must not break
+const TREFFBAR = { 1366: [30, 18, 20], 1920: [32, 34, 22], 2560: [44, 44, 22] };
+for (const [breite, hoehe, name] of [[1366, 768, '1366 x 768'], [1920, 1080, '1920 x 1080'], [2560, 1440, '2560 x 1440']]) {
   test(`compact deck at ${name}: eight pads and the kit menu in the place of the kit hint, the band keeps its height, nothing scrolls`, { skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
     const { s, attrappe } = await seite(t, { breite, hoehe });
     await bis(s, `document.querySelectorAll('#deck-c:not(.gross) .instanz:not([hidden]) .rack-kompakt .pad').length === 8`);
@@ -190,7 +214,12 @@ for (const [breite, hoehe, name] of [[1366, 768, '1366 x 768'], [1920, 1080, '19
     assert.equal(m.kit, 'techno', `${wo}: the kit menu shows the kit`);
     assert.equal(m.hinweis, false, `${wo}: the kit hint is gone`);
     assert.ok(m.seiten >= 2, `${wo}: page keys`);
-    assert.ok(m.padH >= 14 && m.padB >= 20, `${wo}: a pad is ${m.padB} x ${m.padH} px`);
+    const [breit, hoch, abstand] = TREFFBAR[breite];
+    assert.ok(m.padB >= breit && m.padH >= hoch, `${wo}: a pad is ${m.padB} x ${m.padH} px`);
+    const unterStop = await s.w(`(() => { const z = document.querySelector('#deck-c .instanz:not([hidden])'); return z.querySelector('.rack-kompakt .pad').getBoundingClientRect().top - z.querySelector('.muster-stopp').getBoundingClientRect().bottom; })()`);
+    assert.ok(unterStop >= abstand, `${wo}: the first pad row is ${unterStop} px below STOP`);
+    if (breite !== 1366) assert.deepEqual(await s.w(`[...document.querySelectorAll('#deck-c .instanz:not([hidden]) .rack-kompakt .pad')].filter((p) => { const b = p.getBoundingClientRect(); const t = document.elementFromPoint(b.x + b.width / 2, b.bottom - 1); return t !== p && !p.contains(t); }).map((p) => p.dataset.note)`), [], `${wo}: every pad can be hit down to its lower edge`);
+    assert.ok(await s.w(`[...document.querySelectorAll('#deck-c .instanz:not([hidden]) .zug .knopf')].every((k) => k.getBoundingClientRect().right <= document.querySelector('#deck-c .instanz:not([hidden]) .zug').getBoundingClientRect().right)`), `${wo}: the knobs of the strip stay inside it`);
     assert.equal(m.vscroll, 0, `${wo}: the body scrolls by ${m.vscroll} px`);
     assert.deepEqual(m.raus, [], `${wo}: controls outside the box`);
     assert.ok(Math.abs(m.karte.h - m.zug.h) <= 3, `${wo}: card ${m.karte.h} px, strip ${m.zug.h} px: the band is two heights`);
@@ -214,6 +243,153 @@ test('the compact deck is the same view of the same stream as the large one: one
   await gross(s);
   await bis(s, `document.querySelector('#deck-c.gross .rack-kitmenue').value === 'battery'`);
   assert.equal(await s.w(`document.querySelector('#deck-c.gross .rack-kitmenue').value`), 'battery');
+});
+
+// ---- S1: the rack answers to the pads; S2: playing with the mouse -------------------------------------------------------------------------------------
+const ereignis = (s, a, f) => s.w(`window.dispatchEvent(new CustomEvent('djk:ereignis', { detail: ${JSON.stringify({ a, f })} }))`);
+const zelle = (note) => `#deck-c.gross .rack-grid > .pad[data-note="${note}"]`;
+const notenDerSeite = (s) => s.w(`[...document.querySelectorAll('#deck-c.gross .rack-grid > .pad')].map((p) => Number(p.dataset.note))`);
+
+test('S1: a pad hit of the controller lights the cell at once and selects it; an edit under way keeps the selection', { skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
+  const { s, attrappe } = await seite(t);
+  await gross(s);
+  const noten = await notenDerSeite(s);
+  await ereignis(s, 'rack_pad', { strom: 1, note: noten[3], vel: 90 });
+  assert.equal(await s.w(`document.querySelector('${zelle(noten[3])}').classList.contains('spielt')`), true, 'lit in the same turn');
+  await bis(s, `document.querySelector('${zelle(noten[3])}').classList.contains('an')`);
+  assert.deepEqual(posts(attrappe, '/rack/auswahl').at(-1).koerper, { strom: 1, note: noten[3], treffer: true }, 'the server is told it is a hit; its answer selects');
+  assert.equal(posts(attrappe, '/rack/anspielen').length, 0, 'a hit of the controller is not played a second time');
+  // a knob in the hand: the hit lights, the selection stays
+  await s.w(`document.querySelector('#deck-c.gross .rack-knoepfe .knopf').classList.add('gegriffen')`);
+  await ereignis(s, 'rack_pad', { strom: 1, note: noten[5], vel: 90 });
+  assert.deepEqual(await s.w(`[document.querySelector('${zelle(noten[5])}').classList.contains('spielt'), document.querySelector('${zelle(noten[5])}').classList.contains('an'), document.querySelector('${zelle(noten[3])}').classList.contains('an')]`), [true, false, true]);
+  await s.w(`document.querySelector('#deck-c.gross .rack-knoepfe .knopf').classList.remove('gegriffen')`);
+  // an open field of the rack: the same
+  await s.w(`document.querySelector('#deck-c.gross .rack-kitmenue').focus()`);
+  await ereignis(s, 'rack_pad', { strom: 1, note: noten[6], vel: 90 });
+  assert.equal(await s.w(`document.querySelector('${zelle(noten[3])}').classList.contains('an')`), true);
+  await s.w(`document.querySelector('#deck-c.gross .rack-kitmenue').blur()`);
+  await ereignis(s, 'rack_pad', { strom: 1, note: noten[6], vel: 90 });
+  assert.equal(await bis(s, `document.querySelector('${zelle(noten[6])}').classList.contains('an')`), true);
+  assert.deepEqual(fehler(s), []);
+});
+
+test('S1: the head says whether the pads play here; a tap puts them here', { skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
+  const { s } = await seite(t);
+  await gross(s);
+  const kopf = () => s.w(`(() => { const b = document.querySelector('#deck-c.gross .rack-kopf .rack-hier'); return b.hidden ? null : [b.textContent, b.classList.contains('an')]; })()`);
+  await ereignis(s, 'controller_fokus', { fokus: { kanal: 'erz/5' }, pads: [{ platz: 1, art: 'drums' }] });
+  assert.deepEqual(await kopf(), ['tap to play from pads', false]);
+  await ereignis(s, 'controller_fokus', { fokus: { kanal: 'erz/1', seite: 'rack-16-1' }, pads: [{ platz: 1, art: 'strom' }] });
+  assert.deepEqual(await kopf(), ['PADS HERE', true]);
+  await ereignis(s, 'controller_fokus', { fokus: { kanal: 'erz/1', seite: 'rack-16-1' }, pads: [] });
+  assert.deepEqual(await kopf(), ['NO PAD CONTROLLER', false]);
+  await s.w(`(() => { window.__fokus = []; const f = window.fetch.bind(window); window.fetch = (u, o) => { if (String(u).includes('/controller/fokus') && o?.method === 'POST') window.__fokus.push(JSON.parse(o.body)); return f(u, o); }; })()`);
+  await s.b.klick('#deck-c.gross .rack-kopf .rack-hier');
+  await bis(s, `window.__fokus.length > 0`);
+  assert.deepEqual(await s.w(`window.__fokus[0]`), { kanal: 'erz/1', seite: 'rack-16-1' });
+});
+
+test('S2: a pad plays on the press, with the velocity of the height of the click; the release adds nothing', { skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
+  const { s, attrappe } = await seite(t);
+  await gross(s);
+  const noten = await notenDerSeite(s);
+  const r = await s.w(`(() => { const b = document.querySelector('${zelle(noten[2])}').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y, h: b.height }; })()`);
+  const druecke = async (y) => {
+    const n = posts(attrappe, '/rack/anspielen').length;
+    await s.b.maus('mouseMoved', r.x, y, { buttons: 0 });
+    await s.b.maus('mousePressed', r.x, y);
+    for (let i = 0; i < 100 && posts(attrappe, '/rack/anspielen').length === n; i++) await warte(20);
+    assert.equal(posts(attrappe, '/rack/anspielen').length, n + 1, 'plays while the button is still down');
+    await s.b.maus('mouseReleased', r.x, y);
+    await warte(120);
+    assert.equal(posts(attrappe, '/rack/anspielen').length, n + 1, 'the release plays nothing');
+    return posts(attrappe, '/rack/anspielen').at(-1).koerper.vel;
+  };
+  const oben = await druecke(r.y + 2), unten = await druecke(r.y + r.h - 2);
+  assert.ok(oben > 115 && unten < 60, `top ${oben}, bottom ${unten}`);
+  assert.deepEqual(fehler(s), []);
+});
+
+// ---- S4: resample onto the selected pad ----------------------------------------------------------------------------------------------------------------
+test('S4: RESAMPLE records the chosen source for 1, 2 or 4 bars onto the selected pad and says what it is doing', { skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
+  const { s, attrappe } = await seite(t);
+  await gross(s);
+  const note = Number(await s.w(`document.querySelector('#deck-c.gross .rack-grid > .pad.an').dataset.note`));
+  const knopf = () => s.w(`document.querySelector('#deck-c.gross .rack-rs-los').textContent`);
+  assert.equal(await knopf(), 'RESAMPLE → free cell 109', 'nothing picked since the page opened: the button names the first free cell, not the pad that is shown');
+  await s.b.klick(`#deck-c.gross .rack-grid > .pad.an`);
+  await bis(s, `!/free/.test(document.querySelector('#deck-c.gross .rack-rs-los').textContent)`);
+  assert.equal(await knopf(), 'RESAMPLE → bd:0', 'a picked pad is the target');
+  const quellen = await s.w(`[...document.querySelectorAll('#deck-c.gross .rack-rs-quelle option')].map((o) => o.value)`);
+  assert.deepEqual(quellen, ['master', ...pultContainerPfad], 'the sources of the contract');
+  await s.w(`(() => { const q = document.querySelector('#deck-c.gross .rack-rs-quelle'); q.value = 'deck/2'; q.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const titel = () => s.w(`document.querySelector('#deck-c.gross .rack-rs-los').title`);
+  assert.match(await titel(), /from the next bar line$/);
+  await s.b.klick('#deck-c.gross .rack-resample .chip[data-rack-takte="2"]');
+  assert.match(await titel(), /from the next 2-bar block$/, 'the recorder waits for the next multiple of the take length');
+  // what the row says while the take runs
+  await s.w(`(() => { window.__stand = []; const z = document.querySelector('#deck-c.gross .rack-rs-stand'); new MutationObserver(() => window.__stand.push(z.textContent)).observe(z, { childList: true }); })()`);
+  await s.b.klick('#deck-c.gross .rack-rs-los');
+  await bis(s, `/^On the pad/.test(document.querySelector('#deck-c.gross .rack-rs-stand').textContent)`);
+  assert.match((await s.w(`window.__stand`))[0], /^From the next 2-bar block: DECK B, 2 bars onto bd:0/);
+  assert.deepEqual(posts(attrappe, '/rack/resample').map((x) => x.koerper), [{ strom: 1, note, quelle: 'deck/2', takte: 2 }]);
+  assert.match(await s.w(`document.querySelector('#deck-c.gross .rack-rs-stand').textContent`), new RegExp(`2 bars onto note ${note}`));
+  assert.equal(await s.w(`document.querySelector('#deck-c.gross .rack-rs-los').disabled`), false);
+  assert.deepEqual(fehler(s), []);
+});
+
+test('a kit picked while a take runs: the button and the finished line keep naming the pad and the kit the take goes into', { skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
+  const zurueckhalten = `(() => { const f = window.fetch.bind(window); let frei; const tor = new Promise((ok) => { frei = ok; }); window.__takeFertig = frei;
+    window.fetch = (u, o) => (String(u).includes('/rack/resample') ? f(u, o).then((r) => tor.then(() => r)) : f(u, o)); })();`;
+  const { s, attrappe } = await seite(t, { danach: zurueckhalten });
+  await gross(s);
+  const knopf = () => s.w(`(() => { const b = document.querySelector('#deck-c.gross .rack-rs-los'); return { text: b.textContent, titel: b.title, gesperrt: b.disabled }; })()`);
+  const zeile = () => s.w(`document.querySelector('#deck-c.gross .rack-rs-stand').textContent`);
+  await s.b.klick('#deck-c.gross .rack-grid > .pad.an');
+  await bis(s, `document.querySelector('#deck-c.gross .rack-rs-los').textContent === 'RESAMPLE → bd:0'`);
+  await s.b.klick('#deck-c.gross .rack-rs-los');
+  for (let i = 0; i < 100 && posts(attrappe, '/rack/resample').length === 0; i++) await warte(20);
+  await s.w(`(() => { const m = document.querySelector('#deck-c.gross .rack-kitmenue'); m.value = 'battery'; m.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await bis(s, `document.querySelectorAll('#deck-c.gross .rack-seiten .chip').length === 2`);
+  const m = await knopf();
+  assert.deepEqual([m.text, m.gesperrt], ['RECORDING → bd:0 · techno', true]);
+  assert.match(m.titel, /bd:0.*techno.*note 36/);
+  assert.match(await zeile(), /onto bd:0 · note 36 of techno$/);
+  await s.w(`window.__takeFertig()`);
+  await bis(s, `/^On the pad/.test(document.querySelector('#deck-c.gross .rack-rs-stand').textContent)`);
+  assert.equal(await zeile(), 'On the pad: bd:0 · techno (MASTER, 1 bar onto note 36)');
+  assert.equal((await knopf()).gesperrt, false);
+  assert.deepEqual(fehler(s), []);
+});
+
+test('an empty cell is chosen by click or Enter and becomes the target;knobs and chips stay quiet about it and the server hears that it is empty',{ skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
+  const { s, attrappe } = await seite(t);
+  await gross(s);
+  await s.b.klick('#deck-c.gross .rack-seiten .chip[data-rack-seite="5"]');
+  await bis(s, `!!document.querySelector('#deck-c.gross .rack-grid > .pad.leer')`);
+  const leer = await s.w(`[...document.querySelectorAll('#deck-c.gross .rack-grid > .pad.leer')].map((p) => Number(p.dataset.note))`);
+  const vorher = posts(attrappe, '/rack/auswahl').length;
+  await s.b.klick(`#deck-c.gross .rack-grid > .pad[data-note="${leer[1]}"]`);
+  await bis(s, `document.querySelector('#deck-c.gross .rack-grid > .pad.an')?.dataset.note === '${leer[1]}'`);
+  const stand = () => s.w(`({ name: document.querySelector('#deck-c.gross .rack-padname').textContent, knopf: document.querySelector('#deck-c.gross .rack-rs-los').textContent,
+    gesperrt: document.querySelector('#deck-c.gross .rack-rs-los').disabled, rand: getComputedStyle(document.querySelector('#deck-c.gross .rack-grid > .pad.an')).backgroundColor })`);
+  const m = await stand();
+  assert.deepEqual([m.name, m.knopf, m.gesperrt], [`empty cell · note ${leer[1]}`, `RESAMPLE → free cell ${leer[1]}`, false]);
+  assert.notEqual(m.rand, 'rgba(0, 0, 0, 0)', 'the chosen empty cell is marked');
+  await s.b.ziehe('#deck-c.gross .rack-knoepfe .kl[data-pfad$="/halbton"] .knopf', 0, -40, 10);
+  await s.b.klick('#deck-c.gross .rack-halten');
+  await warte(250);
+  assert.equal(posts(attrappe, '/rack/pad_einstellen').length, 0, 'an empty cell has no parameters');
+  assert.equal(posts(attrappe, '/rack/anspielen').length, 0);
+  assert.deepEqual(posts(attrappe, '/rack/auswahl').slice(vorher).map((x) => x.koerper), [{ strom: 1, note: leer[1], leer: true }], 'the learned knobs write nothing now');
+  // the keyboard: a focused empty cell and a key press (a click without a pointer)
+  await s.w(`document.querySelector('#deck-c.gross .rack-grid > .pad[data-note="${leer[2]}"]').click()`);
+  await bis(s, `document.querySelector('#deck-c.gross .rack-grid > .pad.an')?.dataset.note === '${leer[2]}'`);
+  await s.b.klick('#deck-c.gross .rack-rs-los');
+  await bis(s, `/^On the pad/.test(document.querySelector('#deck-c.gross .rack-rs-stand').textContent)`);
+  assert.equal(posts(attrappe, '/rack/resample').at(-1).koerper.note, leer[2]);
+  assert.deepEqual(fehler(s), []);
 });
 
 // ---- the contract ----------------------------------------------------------------------------------------------------------------------------------
@@ -320,7 +496,22 @@ test('W2-G: a send whose channel has no graph carries the reason kein_graph, the
   assert.deepEqual(fehler(s), [], 'no console errors');
 });
 
-test('W2-E: every group is visible at 1280, 1920 and 2560 wide, in the column, without a horizontal scroll', { skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
+test('HOLD of the selected pad is on the screen without scrolling at 1920 x 1080, beside the pad name; the pads keep their size', { skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
+  const { s } = await seite(t);
+  await gross(s);
+  await warte(250);
+  const m = await s.w(`(() => {
+    const r = document.querySelector('#deck-c.gross .rack'), h = r.querySelector('.rack-halten'), x = h.getBoundingClientRect();
+    const treffer = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
+    return { seen: treffer === h || h.contains(treffer), bottom: x.bottom, inner: innerHeight, pad: r.querySelector('.rack-grid > .pad').getBoundingClientRect().height,
+      beside: !!h.closest('.rack-detail') };
+  })()`);
+  assert.ok(m.seen && m.bottom <= m.inner, `HOLD is visible: ${JSON.stringify(m)}`);
+  assert.ok(m.beside, 'HOLD sits with the name of the selected pad');
+  assert.equal(Math.round(m.pad), 36, 'the pads are as high as before');
+});
+
+test('W2-E: every group is visible at 1280, 1920 and 2560 wide, in the column, without a horizontal scroll',{ skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
   for (const [breite, hoehe] of [[1280, 800], [1920, 1080], [2560, 1440]]) {
     const { s } = await seite(t, { breite, hoehe });
     await gross(s);

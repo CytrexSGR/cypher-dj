@@ -148,23 +148,22 @@ test('V5 registriereTab is the hook for lane E: a registered tab appears in the 
 
 // ---------- the real app: selection -> properties ----------
 const lauf0 = () => ({ zelle: null, verwaist: false, ab_beat: 0, versatz_beats: 0, wartend: null, zuletzt: null });
-const spalteApp = (id, deck, spur) => ({ spur_id: id, kurz: `${deck === 1 ? 'A' : 'B'}${spur}`, name: `Loop ${deck}.${spur}`, art: 'audio', deck, spur,
+const spalteApp = (id, track) => ({ spur_id: id, kurz: `L${track}`, name: `Loop ${track}`, art: 'audio', track, nr: track + 20,
   zellen: [zelleV({ id: `${id}z1`, name: `cell ${id}` }), null, null, null, null, null, null, null], lauf: lauf0(), fader_db: 0, mute: false, filter: 0, eq: {}, kill: {}, send: {}, effekt: null });
 const standApp = () => ({ raster: 'takt', szenen: Array.from({ length: 8 }, (_, i) => (i === 1 ? { name: 'Intro', farbe: 4, bpm: 120 } : {})), beat: 1, bpm: 128,
-  container: [{ buchstabe: 'A', typ: 'loops', name: 'Loop deck 1', spalten: [1, 2, 3, 4].map((n) => spalteApp(`a${n}`, 1, n)) },
-    { buchstabe: 'B', typ: 'leer', name: '', spalten: [] }, { buchstabe: 'C', typ: 'leer', name: '', spalten: [] }, { buchstabe: 'D', typ: 'leer', name: '', spalten: [] }], geparkt: [] });
+  container: [{ buchstabe: 'L', typ: 'loops', name: 'Loop player', spalten: Array.from({ length: 4 }, (_, i) => spalteApp(`a${i + 1}`, i + 1)) }] });
 
 test('V5 in the pop-up on the real page: a cell click fills the properties, writes carry the project rev', async () => {
   installiere({ html: SESSION_HTML,
     antworten: { 'GET /bestand': { j: [] }, 'GET /loops': { j: [] }, 'GET /graphen': { j: { graphen: [] } }, 'GET /proj/kits': { j: { kits: [] } }, 'GET /proj/liste': { j: [] },
-      'GET /session/stand': () => ({ j: standApp() }), 'GET /loopdeck/stand': { j: { decks: { 1: { gruppe_id: 'g1', platz: 1, raster: 'takt', spuren: [] }, 2: null }, beat: 1, bpm: 128 } },
+      'GET /session/stand': () => ({ j: standApp() }), 'GET /loopdeck/stand': { j: { player: { group_id: 'g1', place: 9, raster: 'takt', tracks: [] }, beat: 1, bpm: 128 } },
       'POST /loopdeck/zelle': { j: { ok: true } }, 'POST /proj/aendern': { j: { ok: true } } } });
   await import('../public/app.js');
   const live = await import('../public/live_view.js');
   const platz = await import('../public/loopdeck/view.js');
   await ruhe();
-  platz.zuruecksetzen(); platz.zeigeLoopdecks(); await ruhe();
-  document.querySelector('.loopdeck[data-deck="1"] .ld-gross').click(); await ruhe();
+  platz.zuruecksetzen(); platz.zeigeLoopPlayer(); await ruhe();
+  document.querySelector('.loopdeck[data-player] .ld-gross').click(); await ruhe();
   const unten = document.querySelector('#session-unten');
   assert.deepEqual(unten.querySelectorAll('.dtab').map(text), ['CLIP', 'DEVICES']);
   assert.match(text(unten.querySelector('.pane-clip')), /Select a cell/);
@@ -181,7 +180,7 @@ test('V5 in the pop-up on the real page: a cell click fills the properties, writ
   tippe(unten.querySelector('.ed-gain'), '1');
   await ruhe();
   const z = attrappe.anrufe.filter((c) => c.url === '/loopdeck/zelle').at(-1);
-  assert.deepEqual(z.koerper, { deck: 1, spur: 2, zelle: 1, gain_db: 1 });
+  assert.deepEqual(z.koerper, { track: 2, zelle: 1, gain_db: 1 });
 });
 
 

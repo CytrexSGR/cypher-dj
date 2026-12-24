@@ -15,6 +15,8 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "cypherdj/anchor.h"
 #include "cypherdj/core.h"
@@ -52,6 +54,7 @@ class Betrieb {
   ZustandDatei datei_;
   FachSchreiber<cdj_z_echtzeit> schreiber_;
   std::unique_ptr<cdj_z_echtzeit> puffer_;  // 123 KB: nicht auf den Stapel
+  std::vector<std::pair<std::string, float>> regler_;   // the rows the core took over from the state, for the net thread
   cdj_z_abos abos_{};
   int n_abos_ = 0;
   uint64_t abo_stand_ = 0;

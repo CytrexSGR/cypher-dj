@@ -2,6 +2,7 @@
 // A view registers what it has (registriereHost); holeHost fills the rest with page-wide defaults. Nothing here touches the DOM at import time.
 import { bestaetige } from '../dock/bestaetigen.js';
 import { mitBestaetigung, schliesseProjekt } from '../production/project_choice.js';
+import { melde } from '../page_state.js';
 
 const eingetragen = new Map();
 
@@ -17,14 +18,12 @@ const standardJson = async (url, body) => {
     return { status: r.status, j: await lies(r) };
   } catch (e) { return { status: 0, j: { fehler: 'netz', text: e.message } }; }
 };
-const standardMelde = (text, fehler = false) => {
-  const m = globalThis.document?.querySelector('#meldung');
-  if (!m) return;
-  m.textContent = text; m.className = fehler ? 'fehler' : 'ok';
-};
+// the page's one message line: it restarts its fade with every text (a text set by hand stayed invisible after the first fade had run)
+const standardMelde = (text, fehler = false, stays = false) => { if (globalThis.document?.querySelector('#meldung')) melde(text, fehler, stays); };
+const standardLine = () => globalThis.document?.querySelector('#meldung')?.textContent ?? '';
 
 export function standardHost(ansicht, teile = {}) {
-  const h = { ansicht, holeGet: standardGet, holeJson: standardJson, melde: standardMelde, projekt: () => null, nachWechsel: () => {}, ...teile };
+  const h = { ansicht, holeGet: standardGet, holeJson: standardJson, melde: standardMelde, meldungText: standardLine, projekt: () => null, nachWechsel: () => {}, ...teile };
   const ergebnis = (r) => (r.abgelehnt ? { ok: false } : r.status === 200 ? { ok: true } : { ok: false, text: r.j?.text ?? 'The request failed' });
   const frage = (t) => bestaetige(t, { ok: 'OK' });
   h.neu ??= async (name) => { const r = await mitBestaetigung(h.holeJson, '/proj/neu', { name }, frage); const e = ergebnis(r); if (e.ok) h.nachWechsel(); return e; };

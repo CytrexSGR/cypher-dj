@@ -27,7 +27,14 @@
 #                                                  in the test is true; CYPHERDJ_UI_SPERRE_SCHARF=0 forces report-only). This script prints the test's
 #                                                  [ui-sperre] report lines so they stay visible when the test is forced to report-only
 #   djk/tests/zaehlstaende.json                    node djk/tools/zaehlstaende.mjs --schreiben (command, tool and route counts)
+#   djk/ui/tests/serial_zeiten.txt                 python3 djk/tools/serial_times_off_run.py --complete (lines for new serial tests; measured values from a run)
+#   djk/hand/AUFRUF.md (generated:hand-tools block)  node djk/tools/hand_tool_tables.mjs --write (tool tables from the WERKZEUGE_* arrays and HAND_KLASSEN)
 #   djk/contract/sequences/*.jsonl, INDEX.json     python3 djk/contract/generate_golden.py (compare: check_golden.py)
+#   kategorien.json (eignung), genre_stock.json, djk-craft studio-stock.md and pointer lines  python3 djk/tools/eignung_build.py && python3 djk/tools/genre_cards.py
+#   djk/core/include/cypherdj/schluessel_regeln.inc, djk/ui/project/key_table.ts  python3 djk/contract/generate_key.py
+#   pult_table.h, pult_zahlen.h, pult.ts, ui/public/pult.js, pult_table.py, start/pult.sh, defs.schema.json lines, osc.json ranges  python3 djk/contract/generate_pult.py
+#   MAP.md (checked, never rewritten)               python3 djk/tools/map_check.py: every tracked djk/ directory has a row, paths live, suites known
+#   prose counts (checked, never rewritten)        python3 djk/tools/count_words_check.py: every count phrase of the documents is in djk/tools/count_words/baseline.txt with its pult.json value
 # Needs a core build (listed in the output, never built here):
 #   djk/core/tests/data/arr_start_golden.txt       ninja -C djk/core/build test_arr_start_golden &&
 #       djk/core/build/test_arr_start_golden --schreibe djk/core/tests/data/arr_start_golden.txt
@@ -40,6 +47,11 @@
 #   ui/tests/golden/projekte/*/project.json: the 1.x format promise. Only on a format bump: node djk/ui/tests/golden/projekte/generate.mjs,
 #       then review the diff of every project.json. golden_projekte.test.mjs and project_flach_golden.test.mjs are not pin drift when red.
 #   instruments/rb_dsp/tests/abbildung_golden.rs: a table in the test source, the same table is pinned in the core; edit both by hand.
+#   core/tests/data/zustand_v7_image.txt: the version 7 restart-state image, recorded from the product before the one-source work; frozen.
+#   core/tests/test_mixer_net_digest.cpp, test_defaults_digest.cpp, test_core_envelope_slots.cpp, test_dj_places_null.cpp,
+#     test_state_v7_image.cpp: the recorded constants in these sources are net pins of the one-source work; frozen, never re-record
+#     them from a later tree or from the runner to make a test green.
+#   core/tests/cost/hash_pins.txt, lane live4: one line per host CPU; a new host appends its line, an existing line is frozen.
 #   contract/mock_core/berichte/*: reports of measurement runs, not goldens.
 set -uo pipefail
 REPO=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
@@ -54,9 +66,19 @@ SELF=djk/tools/pins_follow_up.sh
 if [ -n "${CYPHERDJ_PYTHON:-}" ]; then PY=$CYPHERDJ_PYTHON
 elif [ -x djk/workshop/.venv/bin/python ]; then PY=djk/workshop/.venv/bin/python
 else PY=python3; fi
-# the node server tests lock one test instance letter in /dev/shm (ui/tests/support/instance.mjs); another session may hold the default h: take a free one
+# The node server tests lock one test instance letter in /dev/shm (ui/tests/support/instance.mjs) and bind its page port. Take a letter that is
+# neither locked nor bound: a running test studio (a to i) holds the port without that lock, and any outgoing connection can sit on one.
+# j to m come first, no studio ever runs there.
+page_port_free() {
+  "$PY" -c 'import socket, sys
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("127.0.0.1", 47300 + 1000 * (ord(sys.argv[1]) - 96)))' "$1" 2>/dev/null
+}
 if [ -z "${CYPHERDJ_TEST_INSTANZ:-}" ]; then
-  for L in h f d c b a; do [ -e "/dev/shm/cypherdj-testinstanz-$L.sperre" ] || { export CYPHERDJ_TEST_INSTANZ=$L; break; }; done
+  for L in m l k j h f d c b a; do
+    [ ! -e "/dev/shm/cypherdj-testinstanz-$L.sperre" ] && page_port_free "$L" && { export CYPHERDJ_TEST_INSTANZ=$L; break; }
+  done
 fi
 CHROME=0; [ -e /usr/bin/google-chrome ] && CHROME=1
 # CI sets CYPHERDJ_PINS_OHNE_BROWSER=1: headless Chrome hung for 50 minutes in the runner service (CI 156); the browser goldens are a local check
@@ -99,6 +121,26 @@ if [ "$PRUEFEN" = 1 ]; then
 else
   "$PY" djk/contract/generate_insert.py > /dev/null || { FEHLER=1; echo "FAILED djk/contract/generate_insert.py"; }
 fi
+# sidechain key rules generated from docs/interfaces/schluessel_regeln.json (also ctest schluessel_regeln_aktuell; here drift shows before the core build)
+if [ "$PRUEFEN" = 1 ]; then
+  if out=$("$PY" djk/contract/generate_key.py --pruefe 2>&1); then echo "ok     files generated from schluessel_regeln.json"
+  else DRIFT+=("files generated from docs/interfaces/schluessel_regeln.json|python3 djk/contract/generate_key.py")
+    echo "DRIFT  files generated from schluessel_regeln.json"; printf '%s\n' "$out" | tail -8; fi
+else
+  "$PY" djk/contract/generate_key.py > /dev/null || { FEHLER=1; echo "FAILED djk/contract/generate_key.py"; }
+fi
+# files generated from djk/contract/pult.json: pult_table.h, pult_zahlen.h, pult.ts, ui/public/pult.js, pult_table.py, start/pult.sh, the generated
+# lines of schemas/defs.schema.json and the entity-tied ranges of osc.json (a changed osc.json needs generate_osc.py for osc_addresses.h/.ts)
+if [ "$PRUEFEN" = 1 ]; then
+  out=$("$PY" djk/contract/generate_pult.py --pruefen 2>&1); rc=$?
+  if [ $rc -eq 0 ]; then echo "ok     files generated from pult.json"
+  elif [ $rc -eq 1 ]; then DRIFT+=("files generated from djk/contract/pult.json|python3 djk/contract/generate_pult.py && python3 djk/contract/generate_osc.py")
+    echo "DRIFT  files generated from pult.json"; printf '%s\n' "$out" | tail -8
+  else FEHLER=1; echo "FAILED djk/contract/generate_pult.py --pruefen (pult.json is invalid)"; printf '%s\n' "$out" | tail -8; fi
+else
+  "$PY" djk/contract/generate_pult.py > /dev/null || { FEHLER=1; echo "FAILED djk/contract/generate_pult.py"; }
+  "$PY" djk/contract/generate_osc.py > /dev/null || { FEHLER=1; echo "FAILED djk/contract/generate_osc.py"; }
+fi
 # settings registry: the gate (rules 1-7, includes the generated djk/config/umgebung.env.beispiel and public/SETTINGS.md)
 if [ "$PRUEFEN" = 1 ]; then
   if out=$("$PY" djk/tools/einstellungen_pruefen.py --pruefen 2>&1); then echo "ok     settings registry (gate rules 1-7)"
@@ -106,6 +148,37 @@ if [ "$PRUEFEN" = 1 ]; then
     echo "DRIFT  settings registry"; printf '%s\n' "$out" | tail -12; fi
 else
   "$PY" djk/tools/einstellungen_pruefen.py --schreiben || { FEHLER=1; echo "FAILED djk/tools/einstellungen_pruefen.py --schreiben"; }
+  # writing cannot invent an entry for a name the code reads: say so here, not first in CI
+  out=$("$PY" djk/tools/einstellungen_pruefen.py --pruefen 2>&1) || { FEHLER=1; echo "FAILED settings registry (gate rules 1-7)"; printf '%s\n' "$out" | tail -12; }
+fi
+# MAP.md: every tracked djk/ directory has a row, its paths exist, its suites are gate suites (checked only, edit MAP.md by hand)
+if out=$("$PY" djk/tools/map_check.py 2>&1); then echo "ok     MAP.md (every djk/ directory, paths, suites)"
+else FEHLER=1; echo "FAILED MAP.md (edit it by hand; a new djk/ directory needs a row; findings below)"; printf '%s\n' "$out" | tail -20; fi
+# prose counts: every count phrase of the documents is in the baseline with the value of its pult.json key (checked only, there is no rewrite)
+if out=$("$PY" djk/tools/count_words_check.py 2>&1); then echo "ok     prose counts (djk/tools/count_words_check.py)"
+else FEHLER=1; echo "FAILED prose counts (djk/tools/count_words_check.py; edit the prose or djk/tools/count_words/baseline.txt by hand; findings below)"; printf '%s\n' "$out" | tail -20; fi
+# seconds per serial page test: a new serial file gets a line with the default, a line without a file goes (measured values come from a run, see the tool)
+if [ "$PRUEFEN" = 1 ]; then
+  if out=$("$PY" djk/tools/serial_times_off_run.py --check 2>&1); then echo "ok     djk/ui/tests/serial_zeiten.txt covers every serial test"
+  else DRIFT+=("djk/ui/tests/serial_zeiten.txt|$SELF"); echo "DRIFT  djk/ui/tests/serial_zeiten.txt"; printf '%s\n' "$out" | tail -8; fi
+else
+  "$PY" djk/tools/serial_times_off_run.py --complete || { FEHLER=1; echo "FAILED djk/tools/serial_times_off_run.py --complete"; }
+fi
+# genre stock: djk/ui/presets/genre_stock.json, the djk-craft references/studio-stock.md and the pointer lines of the genre cards, from genres.json,
+# the graph suitability (eignung_build.py, rewritten first) and the factory presets. Exit 2 of the check is a source error (no source, a named id
+# that does not exist). The suitability is checked on its own: genre_cards.py reads kategorien.json as it is and stays green over a stale one.
+if [ "$PRUEFEN" = 1 ]; then
+  out=$("$PY" djk/tools/eignung_build.py --pruefen 2>&1); rc=$?
+  if [ $rc -eq 0 ]; then echo "ok     graph suitability (djk/tools/eignung_build.py)"
+  elif [ $rc -eq 1 ]; then DRIFT+=("graph suitability in kategorien.json|$SELF"); echo "DRIFT  graph suitability"; printf '%s\n' "$out" | tail -8
+  else FEHLER=1; echo "FAILED djk/tools/eignung_build.py --pruefen"; printf '%s\n' "$out" | tail -20; fi
+  out=$("$PY" djk/tools/genre_cards.py --pruefen 2>&1); rc=$?
+  if [ $rc -eq 0 ]; then echo "ok     genre stock (djk/tools/genre_cards.py)"
+  elif [ $rc -eq 1 ]; then DRIFT+=("genre stock and genre cards|$SELF"); echo "DRIFT  genre stock"; printf '%s\n' "$out" | tail -8
+  else FEHLER=1; echo "FAILED genre source (djk/tools/genre_cards.py --pruefen)"; printf '%s\n' "$out" | tail -20; fi
+else
+  "$PY" djk/tools/eignung_build.py > /dev/null || { FEHLER=1; echo "FAILED djk/tools/eignung_build.py"; }
+  "$PY" djk/tools/genre_cards.py > /dev/null || { FEHLER=1; echo "FAILED djk/tools/genre_cards.py"; }
 fi
 node_test routes_golden.test.mjs "djk/ui/tests/support/routen_golden.json"
 node_test ui_aufrufer_pflicht.test.mjs "djk/tools/ui_luecken.txt"
@@ -115,11 +188,14 @@ node_test seam_core_playback.test.mjs "djk/core/tests/data/wiedergabe_*.json, re
 node_test sampler_tone_device.test.mjs "djk/instruments/modular_dsp/tests/common/ton-probe.json"
 # the router table size must be counted after routen_golden.json was rewritten
 if [ "$PRUEFEN" = 1 ]; then
+  if out=$(node djk/tools/hand_tool_tables.mjs 2>&1); then echo "ok     djk/hand/AUFRUF.md generated tool tables"
+  else DRIFT+=("djk/hand/AUFRUF.md generated tool tables|$SELF"); echo "DRIFT  djk/hand/AUFRUF.md generated tool tables"; printf '%s\n' "$out"; fi
   if out=$(node djk/tools/zaehlstaende.mjs 2>&1); then echo "ok     djk/tests/zaehlstaende.json"
   else DRIFT+=("djk/tests/zaehlstaende.json|$SELF"); echo "DRIFT  djk/tests/zaehlstaende.json"; printf '%s\n' "$out"; fi
   if out=$("$PY" djk/contract/check_golden.py 2>&1); then echo "ok     djk/contract/sequences"
   else DRIFT+=("djk/contract/sequences/*.jsonl|$SELF"); echo "DRIFT  djk/contract/sequences"; printf '%s\n' "$out" | tail -8; fi
 else
+  node djk/tools/hand_tool_tables.mjs --write || FEHLER=1
   node djk/tools/zaehlstaende.mjs --schreiben || FEHLER=1
   "$PY" djk/contract/generate_golden.py > /dev/null || { FEHLER=1; echo "FAILED djk/contract/generate_golden.py"; }
 fi

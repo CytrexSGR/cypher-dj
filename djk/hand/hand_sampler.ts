@@ -1,7 +1,7 @@
 // Moved unchanged out of hand.ts: the module blend, sampler, patch field, tag and import tools of the tool table.
 import path from 'node:path';
 import { langText } from './commands_help.ts';
-import { type Json, http, httpGrund, zahl, deck, raster, isObj, type Werkzeug, fehlerAntwort, mitRev } from './hand_core.ts';
+import { type Json, http, httpGrund, zahl, deck, raster, isObj, type Werkzeug, fehlerAntwort, mitRev, placeSlot } from './hand_core.ts';
 
 // The one table of valid actions: the schema enum and the aktion_unbekannt text both read it.
 const AKTIONEN = [
@@ -20,7 +20,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
     + '0 sets it now, one undo step. Only stems with a new path can be blended. Answers {slot, stem, gruppe_id, wert, takte, zustand, rev, fader_db {original, neu}}. '
     + 'Refused: kein_neuer_pfad (409, that stem has no new path: Other, Vocals, Guitar and Piano never do, Drums and Bass only once their MIDI is in; GET /modul/stand shows midi_fehler when it failed), '
     + 'slot_leer, kein_liveprojekt, rampe_laeuft, ki_gestoppt (Stop Cypher), argument_ungueltig.',
-    inputSchema: { type: 'object', required: ['slot', 'stem', 'wert'], properties: { slot: { enum: ['A', 'B', 'C', 'D', 1, 2, 3, 4], description: 'place A to D or 1 to 4 (A deck/1, B deck/2, C pad/1, D pad/2)' },
+    inputSchema: { type: 'object', required: ['slot', 'stem', 'wert'], properties: { slot: placeSlot(),
       stem: { type: 'string', enum: ['drums', 'bass', 'other', 'vocals', 'guitar', 'piano'] }, wert: zahl('0 = original, 1 = new path', { minimum: 0, maximum: 1 }),
       takte: { type: 'integer', enum: [0, 1, 2, 4, 8, 16], description: 'bars of the blend ramp (default 0 = at once)' } } },
     lauf: (p) => http('POST', '/modul/blend', { slot: p.slot, stem: p.stem, wert: p.wert, ...(p.takte === undefined ? {} : { takte: p.takte }) }) },

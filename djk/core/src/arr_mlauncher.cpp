@@ -164,6 +164,7 @@ LaunchGrund Arrangement::mlaunch_start(int idx, uint64_t kennung, int zelle, dou
   if (t->wartend >= 0) launch_melden(t->wartend_id, 7, -1, t->wartend_ab);
   if (t->wartend >= 1) halt_loesen(t->wartend_strom);
   t->wartend = zelle;
+  t->vorab_da = 0;
   t->wartend_ab = ab_beat;
   t->wartend_id = id;
   t->wartend_cypher = von_cypher;
@@ -201,6 +202,24 @@ LaunchGrund Arrangement::mlaunch_stopp(int idx, uint64_t kennung, double ab_beat
   t->wartend_cypher = von_cypher;
   ++launch_aend_;
   return LaunchGrund::ok;
+}
+
+LaunchGrund Arrangement::launch_verwerfen(uint64_t kennung, double ab_beat, double beat_jetzt) {
+  if (!beat_ok(ab_beat)) return LaunchGrund::ausserhalb_bereich;
+  bool da = mlaunch_spur_suchen(kennung) >= 0;
+  for (MSpur& t : ms_) {
+    if (!t.belegt || t.kennung != kennung || kennung == 0) continue;
+    da = true;
+    if (t.wartend < 0 || std::fabs(t.wartend_ab - ab_beat) >= 1e-6) continue;
+    launch_melden(t.wartend_id, 7, -1, t.wartend_ab);
+    if (t.wartend >= 1) halt_loesen(t.wartend_strom);
+    t.wartend_strom = nullptr;
+    t.wartend = -1;
+    ++launch_aend_;
+    return LaunchGrund::ok;
+  }
+  if (!da) return LaunchGrund::spur_bereich;
+  return ab_beat > beat_jetzt ? LaunchGrund::ok : LaunchGrund::zu_spaet;
 }
 
 void Arrangement::mlaunch_alle_aus(MSpur& t, int64_t s) {
@@ -246,6 +265,14 @@ void Arrangement::mlaunch_kit(MSpur& t, int64_t s) {
       bk_ueber_frei(t.spur, t.strom->kit[i].p);   // the hand (a controller row) holds until the next cell start: the kit sets the base again
     }
   mlaunch_kit_senden(t, s, false);
+  ArrSenke* se = snap_ && t.spur >= 0 && t.spur < ARR_SPUREN ? senke_fuer(snap_, t.spur) : nullptr;
+  for (int p = 0; se && p < 64; ++p)   // the values sent for this very start: over the kit, and the live values of the track from here on
+    if ((t.vorab_da >> p) & 1u) {
+      t.live_w[p] = t.vorab_w[p];
+      t.live_da |= uint64_t{1} << p;
+      se->geraet_wert(t.spur, p, t.vorab_w[p], s);
+    }
+  t.vorab_da = 0;
 }
 
 // K4: the recorded live values reach the sinks at the start of the block, in the order they came. A value for a track that is gone is dropped. The track state keeps them for the re-send after a swap.
@@ -281,6 +308,23 @@ LaunchGrund Arrangement::geraet_wert_live(uint64_t kennung, int param, float wer
   if (mlive_n_ >= MLIVE_MAX) return LaunchGrund::spur_bereich;   // no room: more distinct knobs in one block than the table holds
   mlive_[mlive_n_++] = MLive{kennung, param, wert};
   return LaunchGrund::ok;
+}
+
+LaunchGrund Arrangement::geraet_wert_start(uint64_t kennung, int param, float wert, double ab_beat) {
+  if (!snap_) return LaunchGrund::nicht_geladen;
+  const int idx = mlaunch_spur_suchen(kennung);
+  if (idx < 0 || snap_->spur[idx].maschine <= 0) return LaunchGrund::spur_bereich;
+  const ArrSpur& sp = snap_->spur[idx];
+  const int grenze = sp.art == ArrArt::intern && std::strcmp(sp.geraet, "bk") == 0 ? 64 : 8;
+  if (param < 0 || param >= grenze || !std::isfinite(wert) || wert < 0.0f || wert > 1.0f) return LaunchGrund::ausserhalb_bereich;
+  for (MSpur& t : ms_)
+    if (t.belegt && t.kennung == kennung && t.wartend >= 1 && std::fabs(t.wartend_ab - ab_beat) < 1e-6) {
+      t.vorab_w[param] = wert;
+      t.vorab_da |= uint64_t{1} << param;
+      if (t.zelle == 0) return geraet_wert_live(kennung, param, wert);   // a silent track takes it at once too: the sink's smoothers have arrived by the first note
+      return LaunchGrund::ok;
+    }
+  return LaunchGrund::zu_spaet;
 }
 
 void Arrangement::mlaunch_pass_laden(MSpur& t, MPass& p, int64_t n) {
@@ -415,7 +459,7 @@ void Arrangement::mlaunch_spur_block(MSpur& t, const Karte& k, int64_t s0, int m
 }
 
 void Arrangement::mlaunch_block(const Karte& k, int64_t s0, int m) {
-  for (int p = 1; p <= 4; ++p)   // the fill switch is read once per block: the last sample of the course the row handed in (a value set at once stays as it is)
+  for (int p = 1; p <= PULT_MACHINE_PLACES; ++p)   // the fill switch is read once per block: the last sample of the course the row handed in (a value set at once stays as it is)
     if (mfill_vl_[p]) {
       if (m > 0) mfill_w_[p] = mfill_vl_[p][m - 1];
       mfill_vl_[p] = nullptr;
@@ -508,6 +552,7 @@ void Arrangement::mlaunch_tauschen(const ArrSnapshot* neu, int64_t s) {
     if (t.spur >= 0 && t.spur < ARR_SPUREN && snap_ && std::strncmp(snap_->spur[t.spur].geraet, sp.geraet, sizeof sp.geraet) != 0) {   // another device: kit and live values are void
       t.geraet_neu = true;
       t.live_da = 0;
+      t.vorab_da = 0;
     }
     t.spur_neu = idx;
     t.maschine = sp.maschine;

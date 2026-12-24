@@ -13,7 +13,8 @@ Read this before a new low or dense part, before you open a channel, before you 
   pattern, (2) write down the steps of every low note of the candidate (below c3, 131 Hz), (3) move each note that shares a step
   with the kick: one step to the side, or an octave up (`c2` to `c3`), (4) only then open it, and read its level on the cue
   (`regler <kanal>/pfl 1`, next bullet). The tool `schritte` lists the onsets of every playing stream on the 16th
-  grid and names `tief_auf_tief` where two low voices strike on one step, `ohne_loch` for a voice that strikes all 16 steps and
+  grid and names `tief_auf_tief` where two low voices strike on one step (not a stream at -30 dB or lower unless it is the one
+  you write, not a kit hit written that low, not the slot numbers of a sampler device), `ohne_loch` for a voice that strikes all 16 steps and
   `oben_dicht` when the voices that are not low are too dense. A write of a stream carries up to three of these findings as
   hints, and never refuses for them. A bass that plays ON the kick on purpose is a style choice: then say so, and read the
   result on the cue.

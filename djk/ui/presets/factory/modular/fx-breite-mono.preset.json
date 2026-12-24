@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "name": "Breite / mono",
+ "name": "Width / mono",
  "geraet_typ": "instrument",
  "geraet": "baukasten",
  "graph": "fx-breite",

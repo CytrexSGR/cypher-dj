@@ -19,7 +19,9 @@
 #include <thread>
 
 #include "cypherdj/rendition.h"
+#include "cypherdj/member_number.h"
 #include "cypherdj/mixer.h"
+#include "cypherdj/pult_table.h"
 
 namespace cdj {
 
@@ -27,6 +29,15 @@ namespace v = cypherdj::osc;  // der Vertrag als Code (djk/contract/osc_addresse
 
 using netz_hilfe::kopiere;
 using netz_hilfe::quelle_ok;
+
+namespace {
+// the instrument streams of pult.json (0 = no target is checked by the caller); the same rule as the kern backstop in core_commands25.cpp
+constexpr bool instrument_stream(int n) noexcept {
+  for (int i = 0; i < PULT_INSTRUMENT_STREAMS_N; ++i)
+    if (PULT_INSTRUMENT_STREAMS[i] == n) return true;
+  return false;
+}
+}  // namespace
 
 // Ohr T12, §4.5: inhalt bindet den Hörschein an das, was klingt: "<material_id 16 Hex>/<bpm_milli>_r<fassung>"
 // (z. B. "3fa1c09b2e7d4410/128000_r1"). Netz-Faden, nicht Echtzeit: unlesbar -> false, Befehl wird verworfen.
@@ -94,7 +105,11 @@ static int lern_slot(const char* g) {
     g = name;
   }
   if (std::strcmp(g, "lernen") == 0) return 1;
-  if (std::strncmp(g, "lernen-", 7) == 0 && g[7] >= '2' && g[7] <= '0' + MIDI_EIN_PORTS && g[8] == '\0') return g[7] - '0';
+  if (std::strncmp(g, "lernen-", 7) == 0) {   // lernen-<k>, k = 2..PULT_MIDI_IN_PORTS (slot 1 has no number)
+    const char* nach = nullptr;
+    const int k = read_member_number(g + 7, PULT_MIDI_IN_PORTS, &nach);
+    if (k >= 2 && *nach == '\0') return k;
+  }
   return 0;
 }
 
@@ -219,12 +234,14 @@ void Netz::hallo(const osc::Nachricht& m, int64_t jetzt_ns) {
     an_port(port, k);
   }
   // Effekt-Sektion (2026-10-11): danach der gemerkte Stand aller gemeldeten Regler (Halter frei) und der Boxen
+  // The first portion goes now, the rest from the net loop (net_nachreichen.cpp): all at once overflowed the receiver. /e/replay frames it, so the
+  // subscriber knows that a row it has not seen yet may still be on its way
   if (erstes_in_generation) {
-    for (const auto& [pfad, w] : regler_stand_) {
-      osc::Schreiber r(v::e_regler);
-      r.s(pfad.c_str()).f(w.first).s("frei").h(stand_sample_).d(stand_beat_);
-      an_port(port, r);
-    }
+    const int nr = static_cast<int>(platz - abo_);
+    sende_replay(port, true);
+    nach_[nr] = {0, {}};
+    sende_regler_runde(nr);
+    nachgereicht_ns_ = jetzt_ns;
   }
   schreibe_abonnenten();
 }
@@ -267,11 +284,13 @@ void Netz::sende_neustart(int nur_port) {
 }
 
 void Netz::sende_container_stand(int nur_port) {
-  for (int c = 0; c < 4; ++c) {
+  static_assert(std::tuple_size_v<decltype(container_stand_)> == PULT_PLACES, "net.h container_stand_: one input art per place of pult.json container");
+  for (int c = 0; c < PULT_PLACES; ++c) {
     osc::Schreiber s(v::e_container_quelle);
     s.i(c + 1).i(container_stand_[c]);
     if (nur_port) an_port(nur_port, s); else an_alle(s);
   }
+  sende_ext_stand(nur_port);   // the device ports travel with the containers
 }
 
 void Netz::sende_stand(int port) {
@@ -597,8 +616,8 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     b.id = m.werte[f::id].h;
     kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
     b.nr = m.werte[f::strom].i;
-    // The one refusal: unknown source or a stream that is none of 0, 2, 3, 5, 6, 7, 9, 10 (ausserhalb_bereich)
-    if (!quelle_ok(b.quelle) || !(b.nr == 0 || (b.nr >= 2 && b.nr <= 10 && b.nr != 4 && b.nr != 8))) {
+    // The one refusal: unknown source or a stream that is none of 0 and the instrument streams of pult.json (ausserhalb_bereich)
+    if (!quelle_ok(b.quelle) || !(b.nr == 0 || instrument_stream(b.nr))) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
@@ -691,7 +710,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     }
     einreihen(b);
   } else if (!erz_paket(a, m) && !loop_paket(a, m) && !arr_paket(a, m) && !rec_paket(a, m) && !ki_paket(a, m) &&
-             !schuss_paket(a, m) && !deck_paket(a, m)) {  // erz, loop, arr zuerst: deck_paket liest werte[1] als s
+             !scope_paket(a, m) && !schuss_paket(a, m) && !ext_paket(a, m) && !deck_paket(a, m)) {  // erz, loop, arr zuerst: deck_paket liest werte[1] als s
     // Not in the contract, or the wrong form: unknown. Nothing of the seven addresses that rollslip found unbuilt is left (/k/deck/roll,
     // /k/deck/slip, /k/schuss, /k/vorschlag_kanal, /k/kiste, /k/latenz, /erz/cc): they act in their packet hooks above.
     protokollfehler(adr, "unbekannte_adresse", 0);
@@ -724,7 +743,7 @@ void Netz::ereignisse_senden() {
       fenster_.zyklus(e);
       verteilung_.zaehle(e.dauer_us);  // Scheibe 25
     } else if (e.art == Ereignis::REGLER) {  // Scheibe 25, §5.7
-      regler_stand_[e.pfad] = {e.wert, e.text};   // Stand für neue Abonnenten
+      regler_stand_[e.pfad] = e.wert;   // Stand für neue Abonnenten
       osc::Schreiber s(v::e_regler);
       s.s(e.pfad).f(e.wert).s(e.text).h(e.sample).d(e.beat);
       an_alle(s);
@@ -798,7 +817,7 @@ void Netz::ereignisse_senden() {
       s.i(e.alt).i(e.neu).h(e.sample);
       an_alle(s);
     } else {
-      if (!deck_ereignis(e) && !erz_ereignis(e) && !arr_ereignis(e) && !schuss_ereignis(e)) loop_ereignis(e);  // Scheibe 31, Plan 2026-09-27, D1 K1, MVP 2
+      if (!deck_ereignis(e) && !erz_ereignis(e) && !arr_ereignis(e) && !schuss_ereignis(e) && !ext_ereignis(e)) loop_ereignis(e);  // Scheibe 31, Plan 2026-09-27, D1 K1, MVP 2
     }
   }
   keylock_zyklus();  // Keylock Slice 4: umgerechnete REC-Mitschnitte schreiben
@@ -895,6 +914,7 @@ void Netz::laufen(const std::atomic<bool>& stop) {
     ereignisse_senden();
     const int64_t jetzt = jetzt_mono_ns();
     abonnenten_pruefen(jetzt);
+    regler_nachreichen(jetzt);   // after the events: what goes out next carries their values
     if (jetzt >= naechster_zustand) {
       zustand_senden(jetzt);
       naechster_zustand = jetzt + ZUSTAND_ABSTAND_NS;

@@ -45,7 +45,7 @@ test('szene: the six aktionen hit POST /szene with their fields only and the cyp
   assert.ok(w, 'the tool exists');
   assert.deepEqual(w.inputSchema.properties.aktion.enum, ['sichern', 'ersetzen', 'laden', 'liste', 'zeige', 'loeschen']);
   assert.deepEqual([w.inputSchema.properties.takte.minimum, w.inputSchema.properties.takte.maximum], [0, 16]);
-  for (const wort of ['_vor_laden', 'ausgelassen', '_vor_stille', 'next bar', 'szene laden _vor_laden']) assert.ok(w.description.includes(wort), `description names ${wort}`);
+  for (const wort of ['_vor_laden', 'ausgelassen', '_vor_stille', 'next bar', 'szene laden _vor_laden', 'groove machines', 'machines_text', 'platz_offen']) assert.ok(w.description.includes(wort), `description names ${wort}`);
   for (const [args, koerper] of FAELLE) {
     const r = await c.callTool({ name: 'szene', arguments: args });
     assert.ok(!r.isError, JSON.stringify(args));

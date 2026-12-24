@@ -27,11 +27,11 @@ using namespace arrtest;
 using cdj::ArrArt;
 
 static constexpr int64_t V = 537;
-static constexpr int KAN = 4;
+static constexpr int KAN = cdj::PULT_PLACES;   // one DJ output per place of pult.json
 #define TR(n) auto n##_p = std::make_unique<Treiber>(); Treiber& n = *n##_p;
 
 static float strom_wert(int64_t s) { return 0.4f * std::sin(0.05f * static_cast<float>(s % 100000)); }
-static constexpr float MITTE = 0.70710678f;   // the pan law of the track strip at the centre (-3 dB per channel); fader 0 dB, no trim: the only gain between the stream and the DJ pair
+static constexpr float MITTE = 1.0f;   // the pan law of the track strip at the centre (0 dB per channel); fader 0 dB, no trim: the only gain between the stream and the DJ pair
 
 struct Paare {
   std::vector<float> l[KAN], r[KAN];

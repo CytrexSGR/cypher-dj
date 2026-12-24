@@ -2,12 +2,22 @@
 import { keylockStand, keylockAnfrage, keylockMeldung } from './messages.js';
 import { linkText, linkKlassen, linkAnfrage, linkMeldung, clockStand, clockAnfrage, clockMeldung, clockText } from './link_clock.js';
 import { $, melde, zustand } from './page_state.js';
+import { proTaktJetzt } from './bar_live.js';
 
 // Plan Tempo-Folge: Master-Tempo. Enter im Feld oder − / + (Shift: 0,1); der Kern fährt es ab der nächsten Eins
 // über einen Takt. Die Ablehnung steht als Meldung da. Laufende Decks folgen im Varispeed (Welle 3, ADR 028).
 const TEMPO_GRUND = { bereich: '60 to 200 BPM', ueberlappung: 'a tempo change is already running', karte_voll: 'too many tempo changes queued' };
-let tempoZiel = null;   // Code-Review F6: − / + rechnen vom zuletzt bestellten Ziel, nicht vom Momentanwert in der Rampe
+// Code-Review F6: - / + count from the ordered target while that ramp waits or runs, not from the value inside the ramp. Audit DJ-1: only then. The order is
+// dropped once its time is over (wait for the next bar, 4 beats of ramp, 2 beats to spare) or the tempo is outside start..target: someone else moved it.
+let bestellt = null;   // { von, ziel, bis }
+function tempoBasis() {
+  const bpm = zustand.bpm ?? 128, b = bestellt;
+  if (b && performance.now() < b.bis && bpm >= Math.min(b.von, b.ziel) - 0.005 && bpm <= Math.max(b.von, b.ziel) + 0.005) return b.ziel;
+  bestellt = null;
+  return bpm;
+}
 async function setzeTempo(bpm) {
+  const von = zustand.bpm ?? 128;
   try {
     const r = await fetch('/tempo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ bpm }) });
     const j = await r.json();
@@ -15,7 +25,7 @@ async function setzeTempo(bpm) {
     if (!r.ok) melde(`Tempo refused: ${TEMPO_GRUND[j.fehler] ?? j.fehler}`, true);
     else if (j.quittung?.status === 6) melde(`Tempo refused: ${TEMPO_GRUND[j.quittung.grund] ?? j.quittung.grund}`, true);
     else if (!j.quittung) melde('Tempo: no answer from the core', true);   // Code-Review F5
-    else tempoZiel = bpm;
+    else bestellt = { von, ziel: bpm, bis: performance.now() + (proTaktJetzt() + 6) * 60000 / Math.min(von, bpm) };
   } catch (e) { melde(`Page server unreachable: ${e.message}`, true); }
 }
 // Keylock 3 (Plan 2026-10-06-keylock-echtzeit.md, Fassung 4): EIN globaler Knopf `keylock` (Vorgabe an) für Decks und
@@ -95,6 +105,6 @@ export function bindeTempo() {
   });
   f.addEventListener('focus', () => f.select());
   for (const [id, d] of [['#bpm-minus', -1], ['#bpm-plus', 1]]) {
-    $(id).addEventListener('click', (e) => setzeTempo(Math.round(((tempoZiel ?? zustand.bpm ?? 128) + d * (e.shiftKey ? 0.1 : 1)) * 100) / 100));
+    $(id).addEventListener('click', (e) => setzeTempo(Math.round((tempoBasis() + d * (e.shiftKey ? 0.1 : 1)) * 100) / 100));
   }
 }

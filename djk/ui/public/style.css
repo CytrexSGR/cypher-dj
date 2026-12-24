@@ -74,9 +74,7 @@ button:focus-visible, .regler:focus-visible { outline: 2px solid var(--farbe, va
 /* Plan Oberfläche T6: Raster nach Traktor (A/C links, Mixer über beide Reihen, B/D rechts); minmax: ein langer Titel
    darf die Seite nicht verbreitern */
 #pult { display: grid; grid-template-columns: minmax(0, 1fr) 980px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "a mix b" "c mix d"; gap: var(--abstand); min-height: 0; }
-.deck[data-deck="1"] { grid-area: a; } .deck[data-deck="2"] { grid-area: b; }
-#deck-c { grid-area: c; } #mischer { grid-area: mix; }
+  gap: var(--abstand); min-height: 0; }
 .deckflaeche { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--farbe);
   border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .platzhalter { flex: 1; display: grid; place-items: center; color: var(--dim); border: 1px dashed var(--line); border-radius: 8px; font-size: 13px; }
@@ -171,8 +169,8 @@ td.zahl { color: #c8cad2; }
 td.aktion { text-align: right; white-space: nowrap; width: 1%; }
 /* the keys of the library rows are keys of the master (`.laden.tb.tb-klein`, bedien/key.css); a LOAD key takes the colour of its deck place (.tb-bereich), a loop key that of its loop deck */
 .laden { margin-left: 8px; }
-.laden.a { --farbe: var(--a); } .laden.b { --farbe: var(--b); } .laden.c { --farbe: var(--l1); } .laden.d { --farbe: var(--l2); } .laden.l1 { --farbe: var(--l1); } .laden.l2 { --farbe: var(--l2); }
-[data-modul-laden="1"] { --farbe: var(--l1); } [data-modul-laden="2"] { --farbe: var(--l2); }   /* MODULES list: the keys to loop deck 1 and 2 */
+.laden.l1 { --farbe: var(--l1); } .laden.l2 { --farbe: var(--l2); }
+[data-modul-laden="1"] { --farbe: var(--l1); }   /* MODULES list: the key that loads into the loop player */
 tr.auf-1 td.titelzelle { color: var(--a); } tr.auf-2 td.titelzelle { color: var(--b); }
 .tor-ok { color: var(--gut); } .tor-nein { color: var(--dim); }
 
@@ -240,10 +238,7 @@ body.lib-zu { grid-template-rows: var(--kopf) minmax(0, 1fr) var(--lib-zu); }
 .kopfmix .seite { font-size: 13px; } .kopfmix .xfader output { font-size: 12px; }
 
 #pult { grid-template-columns: minmax(0, 1fr) calc(3 * var(--zug) + 24px) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "a mo b" "c mu d"; gap: 8px; }
-.deck[data-deck="1"] { grid-area: a; } .deck[data-deck="2"] { grid-area: b; }
-#deck-c { grid-area: c; }
-#mischer.mix-oben { grid-area: mo; } #mischer-unten { grid-area: mu; }
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 #mischer.mix-oben, #mischer-unten { display: grid; grid-template-columns: repeat(3, var(--zug)); gap: 4px; padding: 6px 4px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 0; }
 
@@ -256,7 +251,8 @@ body.lib-zu { grid-template-rows: var(--kopf) minmax(0, 1fr) var(--lib-zu); }
 .zug .knopfzeile > .knopf { grid-area: k; width: 34px; height: 34px; }
 .zug .beschrift { grid-area: l; } .zug .beschrift label { font-size: 9px; letter-spacing: .1em; }
 .zug .beschrift output { display: none; }
-.zug .beschrift output.auto-trim { display: block; font-size: 8px; font-weight: 700; letter-spacing: .05em; color: var(--dim); }
+.zug .beschrift output.auto-trim { display: block; font-size: 8px; font-weight: 700; letter-spacing: 0; line-height: 11px; white-space: nowrap; color: var(--dim); }
+.zug .beschrift:has(output.auto-trim:not(.vorgabe, :empty)) label { display: none; }   /* one 11 px line above the knob: with an automatic gain it stands in place of GAIN, two lines ran into the name of the strip */
 .zug .beschrift output.auto-trim.vorgabe, .zug .beschrift output.auto-trim:empty { display: none; }   /* unreported, or 0 dB (unloaded deck, track at the target loudness) */
 .zug .kill { grid-area: x; height: 22px; padding: 0; font-size: 8px; }
 .zug .faderspalte { flex: 1; display: grid; grid-template-columns: 1fr 8px; grid-template-rows: auto auto minmax(60px, 1fr) auto auto; gap: 3px 3px; min-height: 0; }
@@ -539,12 +535,15 @@ body.lib-gross #pult > *, body.lib-gross #pult > .seitenspalte > * { overflow: h
 .lib-filter[hidden], .lib-filter [hidden] { display: none; }
 
 /* Loop aus der Mediathek → L1/L2 (S6) */
-.loopbox-aktion { display: inline-flex; align-items: center; }
+.loopbox-aktion { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; align-items: center; max-width: 420px; }
 .loopbox-grund { color: var(--dim); font-size: 11px; margin-left: 8px; }
 button.laden.in-box:disabled { opacity: .4; }
-/* Hot swap and preview in time (B5): the swap mode chip, the preview key that waits for the bar line */
-.chip.swap-chip { border-color: var(--warn); color: var(--warn); white-space: nowrap; }
-.chip.swap-chip[hidden] { display: none; }
+/* the one target line above the loop lists: the only place that names the loop deck cell LOAD hits */
+.ziel-zeile { padding: 4px 8px; font-size: 12px; border-bottom: 1px solid var(--line); color: var(--text); }
+.ziel-zeile[hidden] { display: none; }
+.ziel-zeile[data-art="ersetzen"] { color: var(--warn); }
+.ziel-zeile[data-art="voll"] { color: var(--warn); font-weight: 600; }
+#loopliste tr.gewaehlt { outline: 1px solid var(--dim); background: var(--panel2); }
 .st-vorhoeren.im-takt { animation: blinken .5s steps(2) infinite; }
 @media (prefers-reduced-motion: reduce) { .st-vorhoeren.im-takt { animation: none; outline: 1px solid var(--warn); } }
 
@@ -609,53 +608,42 @@ button.laden.in-box:disabled { opacity: .4; }
 #demo-ansage[data-art="stimme"] { border-color: var(--c); }
 #demo-ansage[data-art="stimme"] .ansage-wer { color: var(--c); }
 
-/* Deck 3 (plan live modules, task 0): compact strip under both deck rows, across the whole desk. */
-#pult { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "a mo b" "c mu d" "s s s"; }
 /* Live modules (plan live-module task 4): EXPORT in the deck loop rows; .live-regler is also the class of the loop deck fader. */
 .live-regler { height: 34px; margin: 0; accent-color: var(--farbe); cursor: pointer; touch-action: none; }
 
-/* DJ view places (plan 2026-11-13, task 14): four grid cells over the existing nodes. A place head sits over each cell; the nodes get their cell from
-   data-platz (set by slots.js wendeAn), nodes that no place shows get .platz-aus. The Studio view keeps its own areas and ignores all of it. */
-body:not(.studio) #pult { grid-template-columns: minmax(0, 1fr) calc(3 * var(--zug) + 24px) minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
-  grid-template-areas: "z z z" "h1 mo h2" "p1 mo p2" "h3 mu h4" "p3 mu p4" "s s s"; gap: 4px 8px; }
-body:not(.studio) #pult > [data-platz="1"] { grid-area: p1; } body:not(.studio) #pult > [data-platz="2"] { grid-area: p2; }
-body:not(.studio) #pult > [data-platz="3"] { grid-area: p3; } body:not(.studio) #pult > [data-platz="4"] { grid-area: p4; }
-.platzkopf[data-platz-kopf="1"] { grid-area: h1; } .platzkopf[data-platz-kopf="2"] { grid-area: h2; }
-.platzkopf[data-platz-kopf="3"] { grid-area: h3; } .platzkopf[data-platz-kopf="4"] { grid-area: h4; }
-body:not(.studio) .platz-aus { display: none !important; }
+/* DJ view places (plan 2026-11-13, task 14): a place head sits over each field; the nodes carry data-platz (set by slots_view.js), nodes that no
+   place shows get .platz-aus. The grid of the desk is the one further below. */
+body:not(.studio) #pult { gap: 4px 8px; }
+body:not(.studio) .platz-aus, .bank-aus { display: none !important; }
 .platzkopf { display: flex; align-items: center; gap: 10px; padding: 0 4px; min-height: 26px; min-width: 0; }
 .platztext { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 650; letter-spacing: .06em; color: var(--text); }
 .platzhinweis { color: var(--warn, #e0a040); font-size: 11px; white-space: nowrap; }
 .platzwahl { display: flex; gap: 2px; }   /* the type of a place is a choice: master chips (.chip in a .chip-gruppe), filled with the colour of the place (A teal, B orange, C pink, D blue) */
-.platzkopf[data-platz-kopf="1"] { --farbe: var(--a); } .platzkopf[data-platz-kopf="2"] { --farbe: var(--b); }
-.platzkopf[data-platz-kopf="3"] { --farbe: var(--l1); } .platzkopf[data-platz-kopf="4"] { --farbe: var(--l2); }
 .platzwahl .chip { font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .platzwahl .chip:disabled:not(.an) { opacity: .6; cursor: not-allowed; }   /* a locked type stays legible (it was .3) and says why in its title */
-#platz-loops, #platz-loops2 { overflow: hidden; }
 
 /* DJ view places, task 15: the mixer follows the places. In the DJ view the two mixer panels dissolve (display: contents) and their strips become
    cells of the page grid: two rows of three columns in the middle, index.html carries data-mix-zeile and data-mix-spalte of every strip. The master
    and the crossfader sit under the second row. The Studio view keeps both panels as they were. */
 body:not(.studio) #pult { grid-template-columns: minmax(0, 1fr) var(--zug) var(--mitte) var(--zug) minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto minmax(0, 1fr) auto; grid-template-areas: none; }
+  grid-template-rows: var(--pult-zeilen, auto auto minmax(0, 1fr) auto minmax(0, 1fr) auto); }
 /* The middle column (master, beat FX, COLOR) is fixed. Container strips A..D sit in the cells of places 1..4: A and C left of it, B and D right of it. */
 :root { --mitte: 150px; }
 /* 2026-11-14: each side column is a flex column of its own (platz_mini.js moves head and node of the top and the bottom place into it), so a place
    can shrink (mini view) without moving the mixer strips beside it. The Studio view dissolves the columns (display: contents). */
 .seitenspalte { display: contents; }
 body:not(.studio) #pult > .seitenspalte { display: flex; flex-direction: column; gap: 4px; min-height: 0; min-width: 0; }
-body:not(.studio) #pult > .seitenspalte[data-seite="l"] { grid-area: 2 / 1 / 7 / 2; } body:not(.studio) #pult > .seitenspalte[data-seite="r"] { grid-area: 2 / -2 / 7 / -1; }
+body:not(.studio) #pult > .seitenspalte[data-seite="l"] { grid-area: calc(2 + var(--versatz, 0)) / 1 / calc(7 + var(--versatz, 0)) / 2; }
+body:not(.studio) #pult > .seitenspalte[data-seite="r"] { grid-area: calc(2 + var(--versatz, 0)) / -2 / calc(7 + var(--versatz, 0)) / -1; }
 body:not(.studio) .seitenspalte > .platzkopf { flex: 0 0 auto; }
 body:not(.studio) .seitenspalte > [data-platz] { flex: 1 1 0; min-height: 0; }
 body:not(.studio) .seitenspalte > [data-platz].mini { flex: 0 0 auto; }
 body:not(.studio) #mischer, body:not(.studio) #mischer-unten { display: contents; }
 body:not(.studio) #pult .zug, body:not(.studio) #pult .mitte, body:not(.studio) #pult .xfader { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 body:not(.studio) #pult .zug { border-top: 2px solid var(--farbe); padding: 4px 4px 6px; }
-body:not(.studio) #pult [data-mix-zeile="1"] { grid-row: 2 / 4; } body:not(.studio) #pult [data-mix-zeile="2"] { grid-row: 4 / 6; }
-body:not(.studio) #pult [data-mix-spalte="2"] { grid-column: 2; } body:not(.studio) #pult [data-mix-spalte="3"] { grid-column: 3; }
-body:not(.studio) #pult [data-mix-spalte="4"] { grid-column: 4; } body:not(.studio) #pult [data-mix-spalte="5"] { grid-column: 5; }
-body:not(.studio) #pult [data-mix-spalte="6"] { grid-column: 6; }
+/* a field of the page model: the strip, the middle column and the FX column say their row and column in --feld-zeile and --feld-spalte (page_build.js, index.html);
+   a row of fields is two grid rows (head and body), --versatz is the bank row above them */
+body:not(.studio) #pult :is(.zug, .mitte, .fxmitte):not(.bank-aus) { grid-row: calc(var(--feld-zeile) * 2 + var(--versatz, 0)) / span 2; grid-column: var(--feld-spalte); }
 /* 2026-11-22 (owner: "die fader ... so eingefroren wie wenn die library unten aufgeklappt ist"): the channel strips and the master keep the
    height they have with the library open; a collapsed library gives its room to the places, not to longer faders. The strip sits at the top of
    its row; on a smaller window the row is lower than the cap and nothing changes. */
@@ -700,7 +688,8 @@ body:not(.studio) #pult .fxmitte .fxeinheit > [data-fx-an], body:not(.studio) #p
 body:not(.studio) #pult .fxmitte .colorfx { grid-template-columns: 1fr 1fr; }
 body:not(.studio) #pult .fxmitte .colorfx > label { grid-column: 1 / -1; }
 body:not(.studio) #pult .fxmitte .colorfx button { width: 100%; padding: 0; }
-body:not(.studio) #pult .fxmitte .colorfx .chip { --chip-schrift: 9px; }   /* the six types share a 2-column cell: the chip type size is the only thing that shrinks */
+body:not(.studio) #pult .fxmitte .colorfx .chip { --chip-schrift: 8.5px; letter-spacing: 0; }
+body:not(.studio) #pult .fxmitte .colorfx { column-gap: 1px; padding-left: 2px; padding-right: 2px; }   /* the six types share a narrow cell: type size and spacing shrink so DUB ECHO stays whole */
 body:not(.studio) #pult .fxmitte .colorfx .colorhinweis { display: block; grid-column: 1 / -1; justify-self: start; font-size: 9px; line-height: 1.25; color: var(--dim); }
 body:not(.studio) #pult .fxmitte .colorfx .colorparam { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; width: 100%; gap: 2px; }
 body:not(.studio) #pult .fxmitte .colorfx .colorparam > span { justify-self: start; }
@@ -710,7 +699,7 @@ body:not(.studio) #pult .fxmitte .colorfx.filter-art .colorparam::after { conten
 body:not(.studio) #pult .fxmitte .colorfx .colorparam > span { display: block; font-size: 9px; letter-spacing: .1em; color: var(--dim); }
 .colorhinweis { display: none; }
 .zug .beschrift label.color-an { color: var(--warn); }   /* the COLOR knob of a channel names the chosen COLOR type in its colour */
-body:not(.studio) #pult .xfader { grid-area: 6 / 2 / 7 / -2; padding: 4px 8px;   /* grid-column after grid-area reset the column and squeezed the crossfader into one strip column */ }
+body:not(.studio) #pult .xfader { grid-area: calc(6 + var(--versatz, 0)) / 2 / calc(7 + var(--versatz, 0)) / -2; padding: 4px 8px;   /* grid-column after grid-area reset the column and squeezed the crossfader into one strip column */ }
 
 body:not(.studio) .deck .lauf { min-height: 24px; }
 /* DJ view, short places (1920x1080: a top place is 219 px, the deck needs about 270): the rows of a deck never shrink below their text (they
@@ -765,7 +754,7 @@ body:not(.studio) #pult .zug .meter.senkrecht { max-height: 260px; align-self: e
    P2 and P3 of the beat FX are reserved and reach no DSP (mixer.cpp fx_einheit_setze), so the header does not show them. */
 #kopf { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; padding: 6px 10px; }
 #kopf::before { content: ''; order: 9; flex: 0 0 100%; height: 0; }
-#kopf > .marke { order: 1; } #kopf > .ansicht { order: 2; } #kopf > .uhr { order: 3; } #kopf > .ansage { order: 4; flex: 1 1 0; text-align: center; }
+#kopf > .marke { order: 1; } #kopf > .ansicht { order: 2; } #kopf > .uhr { order: 3; } #kopf > .ansage { order: 8; flex: 1 1 0; text-align: center; }
 #kopf > #kopplung-knopf { order: 5; } #kopf > .snap { order: 5; } #kopf > .cypher { order: 6; } #kopf > .verbindungen { order: 7; }
 #kopf > #fx { order: 10; } #kopf > .kopfmix { order: 11; margin-left: auto; }
 body:not(.studio):not(.produktion) #kopf > #fx { order: 4; }   /* DJ view: only ROUTING stays in the header (FX1, FX2, COLOR sit under the master), it joins row 1 */
@@ -861,7 +850,7 @@ body:not(.studio) #pult .deck:not(.mini) > .lauf { grid-row: 3; height: 100%; }
 .sound-knopf span { font-size: 8px; letter-spacing: .04em; color: var(--dim); text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sound-hinweis { grid-column: 1 / -1; font-size: 10px; color: var(--dim); line-height: 1.3; }
 
-/* SEQ place v2 (seq-deck v2 task 4): the patterns of one deck, a block each: head, ruler, lanes on one shared time axis. The node follows #platz-loops (panel,
+/* SEQ place v2 (seq-deck v2 task 4): the patterns of one deck, a block each: head, ruler, lanes on one shared time axis. The node follows a place panel (panel,
    border, head); its colour is the colour of the deck strip it plays on (--farbe), a pattern block has its own colour (--col). --sq-beat is the width of one beat
    in pixels (seq_view.js sets it from the width selector); a cell is --w beats wide, so a 1/32 cell is half as wide as a 1/16 cell. The field scrolls both ways.
    Placed like every place node in the DJ view (data-platz); the Studio view places the nodes of SEQ places itself, below the Strudel instances. */
@@ -1077,7 +1066,8 @@ body.produktion:not(.djfx-auf) #kopf, body.werkbank:not(.djfx-auf) #kopf, body.t
 #seq-szenen .szene.leer { color: var(--dim); }
 #seq-szenen .szene-sichern { margin-left: 4px; }
 #seq-szenen.sichern .szene { border-color: var(--tb-rec); border-style: dashed; }   /* SAVE is armed: every number is a save target */
-#seq-szenen .szenen-hinweis { font-size: 11px; color: var(--dim); margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#seq-szenen .szenen-hinweis { font-size: 11px; color: var(--dim); margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 240px; }
+#seq-szenen:not(.sichern) .szenen-hinweis { display: none; }   /* the line is the tooltip of the row; as text it broke the header into two rows */
 #seq-szenen .szene-x { position: absolute; top: -6px; right: -4px; width: 14px; height: 14px; padding: 0; font-size: 10px; line-height: 12px; border-radius: 7px;
   --tb-hoehe: 14px; }
 #seq-szenen .szene-x[hidden] { display: none; }
@@ -1146,6 +1136,61 @@ body :is([data-p="play"], [data-w="play"], [data-p="stopp"], [data-w="stopp"]):d
 .st-mute { padding: 0; }   /* a master key (.tb .tb-mute, bedien/key.css) */
 .st-leer { color: var(--dim); font-size: 11px; }
 
+/* An audio input on a place (input_view.js): the device by name, "not connected", and the level in front of the strip. Absent from the Studio view.
+   The INPUT key of a place head opens the choice of the devices that are set up; it hangs under the head (.platzkopf is the positioned box). */
+.inputplatz { overflow: auto; }
+.inputplatz[hidden] { display: none; }
+.in-name { font-size: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.in-status { color: var(--warn); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.in-status[hidden] { display: none; }
+.in-meter { flex: 0 0 auto; --meter-hoehe: 14px; }
+.in-wahl { position: absolute; top: 100%; right: 0; z-index: 30; display: flex; flex-direction: column; gap: 2px; min-width: 180px; max-width: 100%;
+  padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.in-wahl button { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.in-wahl button[aria-current="true"] { border-color: var(--a); }
+.in-wahl-leer { margin: 0; padding: 4px 6px; color: var(--dim); font-size: 12px; white-space: normal; }
+.in-note { margin: 0; color: var(--dim); font-size: 11px; }
+.in-note[hidden] { display: none; }
+/* An instrument on an input place (instrument_view.js): RUN, ALIGN, the lead with - and +, the MIDI cable, one line of words. */
+.in-instrument { display: flex; flex-direction: column; gap: 6px; }
+.in-instrument[hidden], .in-instrument-keys[hidden], .in-cable[hidden], .in-instrument-note[hidden] { display: none; }
+.in-instrument-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.in-run.an { border-color: var(--a); box-shadow: inset 0 0 0 1px var(--a); }
+.in-lead { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.in-lead-wert { min-width: 12ch; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.in-cable { max-width: 100%; }
+.in-instrument-note { margin: 0; color: var(--dim); font-size: 11px; }
+/* Setting an input up once (input_setup.js): a modal dialog, kind, the free inputs with their levels, name. */
+.in-setup { width: min(940px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+.in-setup-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: 28px; }
+@media (max-width: 820px) { .in-setup-cols { grid-template-columns: minmax(0, 1fr); } }
+.in-setup-more { margin: 4px 0; padding: 2px 0; background: none; border: 0; color: var(--dim); font-size: 11px; text-decoration: underline; cursor: pointer; }
+.in-setup .in-setup-more[hidden], .in-setup .chip[hidden], .in-setup-others[hidden] { display: none; }
+.in-setup::backdrop { background: rgba(0, 0, 0, .6); }
+.in-setup h2 { margin: 0; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; }
+.in-setup h3 { margin: 14px 0 6px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.in-setup-kinds, .in-setup-cables { flex-wrap: wrap; }
+.in-setup-cablerow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.in-setup-cablerow[hidden], .in-setup-cable-step[hidden], .in-setup-nocable[hidden] { display: none; }
+.in-setup-nocable { margin: 6px 0; font-size: 12px; color: var(--warn); }
+.in-setup-inputs { display: flex; flex-direction: column; gap: 4px; }
+.in-setup-input { display: grid; grid-template-columns: minmax(0, 1fr) max-content 130px; align-items: center; gap: 10px; padding: 6px 10px; text-align: left; }
+.in-setup-input[aria-pressed="true"] { border-color: var(--a); box-shadow: inset 0 0 0 1px var(--a); }
+.in-setup-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.in-setup-pair { color: var(--dim); font-size: 10px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.in-setup-input .meter { --meter-hoehe: 10px; background: var(--bg); border: 1px solid var(--line); }
+.in-setup-hint { min-height: 1.4em; margin: 6px 0 0; font-size: 12px; color: var(--dim); }
+.in-setup-hint.warn { color: var(--warn); font-weight: 700; }
+.in-setup-thru { margin: 2px 0 0; font-size: 11px; color: var(--dim); }
+.in-setup-thru[hidden] { display: none; }
+.zug .zugname.zug-eingang { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* a device name the user typed */
+.in-setup-none, .in-setup-full { margin: 6px 0; font-size: 12px; color: var(--warn); }
+.in-setup-none[hidden], .in-setup-full[hidden] { display: none; }
+.in-setup-name { width: 100%; }
+.in-setup-keys { display: flex; gap: 8px; margin-top: 14px; }
+.in-setup-device { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; font-size: 12px; }
+
 /* Strudel place: one tab per stream (strudel_module.js). Only the selected row is shown, and it takes the height of the place: no scrollbar by default. */
 .strom-reiter { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding-bottom: 4px; }   /* .chip-reiter (chip.css) draws the underline of the row */
 .strom-reiter-tab { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; letter-spacing: .08em; }   /* the look is the tab master (bedien/chip.css .chip-tab); only the dot beside the name is laid out here */
@@ -1173,15 +1218,15 @@ body:not(.studio) #pult > #live-zu button { font-size: 11px; font-weight: 800; l
 body:not(.studio) #pult { margin-top: -4px; }
 /* UI polish fix (closed live set at 1366x768): the banner no longer takes a row of its own, which squeezed the channel strips (255 px high, their content needs 275).
    It sits in the empty middle of the left side column (a closed live set has no places in use; the place heads are at its top), so the strips keep the height they have with the set open. Row 1 stays empty. */
-body:not(.studio) #pult > #live-zu { grid-column: 1; grid-row: 3; align-self: center; z-index: 1; flex-wrap: wrap; white-space: normal; row-gap: 6px; max-width: 520px; }
+body:not(.studio) #pult > #live-zu { grid-column: 1; grid-row: calc(3 + var(--versatz, 0)); align-self: center; z-index: 1; flex-wrap: wrap; white-space: normal; row-gap: 6px; max-width: 520px; }
 
 /* UI polish task 5: the DJ desk at 1366x768 and 1920x1080. */
 /* Nr. 3: the place head keeps its text (full text in the title, set in slots_view.js), the type keys give back room at compact width. */
-.platztext { min-width: 12ch; }
-.platzhinweis { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.platztext { flex: 1 1 auto; min-width: 12ch; }
+.platzhinweis { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* the hint gives way first: the track name stays whole */
 @media (max-width: 1500px) {
   .platzkopf { gap: 6px; }
-  .platzwahl .chip { padding: 0 4px; letter-spacing: .02em; font-weight: 700; }   /* the 1366 head holds title + seven chips: the chips stay inside their column */
+  .platzwahl .chip { padding: 0 4px; letter-spacing: .02em; font-weight: 700; }   /* the 1366 head holds title + its chips: the chips stay inside their column */
 }
 /* Nr. 3: the STRUDEL head wraps inside its place; the length keys and REC stay whole. */
 body:not(.studio) #pult .deckkopf { flex-wrap: wrap; row-gap: 4px; }
@@ -1200,7 +1245,7 @@ body:not(.studio) #kopf #fx-routing::before, #schublade::before { content: ''; p
 body:not(.studio) #pult .kill.schalter::before { content: ''; position: absolute; inset: -3px; }   /* 14 x 14 grows to 20 x 20 */
 /* Nr. 16: the big browser leaves the desk 112 px: only the place heads, the mini decks and the crossfader stay; strips, master, FX and the place bodies
    come back when the mode closes. Without this the strips overlap at 768 and every cell is cut. */
-body.lib-gross:not(.studio) #pult :is(.zug, .mitte, .fxmitte, #live-zu, .seitenspalte > [data-platz]:not(.mini), #platz-loops, #platz-loops2, #platz-remix) { display: none; }
+body.lib-gross:not(.studio) #pult :is(.zug, .mitte, .fxmitte, #live-zu, .seitenspalte > [data-platz]:not(.mini), #platz-remix) { display: none; }
 
 /* UI polish task 6: a placeholder is read, not guessed: --dim on --panel2 is 4.98:1 in the dark theme (the browser default was 3.58:1). */
 /* (the placeholder colour moved to bedien/field.css) */
@@ -1250,12 +1295,27 @@ body.lib-gross:not(.studio) #pult :is(.zug, .mitte, .fxmitte, #live-zu, .seitens
   body:not(.studio) #pult .mitte { grid-template-rows: auto auto auto minmax(20px, 1fr) auto auto auto; }
   body:not(.studio) #pult .mitte .knopf, body:not(.studio) #pult .mitte .summe.glue .knopf { width: 32px; height: 32px; }
 }
-.cypher { position: relative; }
-.hand-log { position: absolute; right: 0; top: 100%; z-index: 30; width: 460px; max-height: 360px; overflow: auto; background: #14161b; border: 1px solid #333; padding: 6px 8px; font-size: 11px; }
-.hand-log-tab { border-collapse: collapse; width: 100%; }
-.hand-log-tab td { padding: 1px 6px 1px 0; white-space: nowrap; }
-.hand-log-tab tr.refused { color: var(--warn); }
-.hand-log-leer { margin: 4px 0; opacity: .7; }
+/* AGENT LOG: a popover in the top layer, so the header (and its overflow) cannot cut it off. Wide, one column each for time, who, what and result; long
+   names wrap, the list scrolls under a standing head. */
+.hand-log { position: fixed; inset: var(--hand-log-top, 64px) 0 auto; margin: 0 auto; width: min(1200px, calc(100vw - 32px)); max-height: calc(100vh - var(--hand-log-top, 64px) - 16px); overflow: auto; padding: 0;
+  background: var(--panel); color: var(--text); border: 1px solid var(--dim); border-radius: 12px; box-shadow: 0 16px 60px rgba(0, 0, 0, .7);
+  font-size: 13px; font-weight: 400; line-height: 1.45; letter-spacing: normal; text-transform: none; text-align: left; white-space: normal; }
+.hand-log::backdrop { background: rgba(0, 0, 0, .45); }
+.hand-log-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; height: 44px; box-sizing: border-box; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.hand-log-head b { font-weight: 800; letter-spacing: .14em; white-space: nowrap; }
+.hand-log-head span { flex: 1; min-width: 0; color: var(--dim); font-size: .85em; }
+.hand-log-tab { border-collapse: separate; border-spacing: 0; width: 100%; }
+.hand-log-tab th { top: 44px; z-index: 1; padding: 6px 16px 6px 0; }
+.hand-log-tab td { height: auto; padding: 5px 16px 5px 0; font-size: inherit; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.hand-log-tab :is(th, td):first-child { padding-left: 16px; width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hand-log-tab td:first-child { color: var(--dim); }
+.hand-log-tab :is(th, td):nth-child(2) { width: 16%; }
+.hand-log-tab :is(th, td):nth-child(3) { width: 46%; }
+.hand-log-tab td:nth-child(3) { font-weight: 650; }
+.hand-log-tab td:nth-child(4) { color: var(--gut); }
+.hand-log-tab tr.refused td:nth-child(n+3) { color: var(--warn); }
+.hand-log-leer { margin: 16px; color: var(--dim); }
+@media (min-width: 2200px) { .hand-log { font-size: 16px; width: min(1600px, calc(100vw - 32px)); } }
 
 /* Arc line of the Strudel place (strand 11, task 8.2): the running Cypher arc above the stream chips. The chips are the stream tabs (strudel_kompakt.css). */
 .kanalband { display: flex; flex-direction: column; gap: 4px; margin: 0 0 4px; }
@@ -1279,40 +1339,28 @@ body.lib-gross:not(.studio) #pult :is(.zug, .mitte, .fxmitte, #live-zu, .seitens
 .strom-feld .muster-hinweis { flex: 1 0 100%; order: 9; min-width: 0; }
 .strom-feld .muster-hinweis:not([hidden]) + .muster-stand { display: block; }
 
-/* Channel export row →L 1 2 3 4 (mixer strips A..D and the master). The keys are the master key (.tb .tb-klein, bedien/key.css); only the layout is set here.
-   Strips without a container (Strudel streams) carry the row from the template but it is not wired: hidden. */
-.kanalexport { display: flex; align-items: center; gap: 3px; grid-column: 1 / -1; }
-.kanalexport:not([data-kx-quelle]) { display: none; }
-.kanalexport label { font-size: 12px; font-weight: 800; letter-spacing: .06em; color: var(--text); margin-right: 3px; white-space: nowrap; }
-.kanalexport button.tb { flex: 1 1 0; min-width: 0; padding: 0; font-size: 12px; font-weight: 800; letter-spacing: 0; }
-.kanalexport button.tb.wartet, .kanalexport button.tb.an { --tb-farbe: var(--tb-rec); }
-.kanalexport button.tb.wartet { animation: blinken .5s steps(2) infinite; border-color: var(--tb-rec); color: var(--tb-rec); }   /* queued or counting down to the start */
-.kanalexport button.tb.an { color: var(--tb-text-an); }                                                                      /* recording: the master .an fill in the record colour */
-.kanalexport button.tb.belegt { opacity: .5; }                                                                               /* recorder busy: the press still queues */
-.kanalexport button.tb.fertig { background: var(--tb-play); border-color: var(--tb-play); color: var(--tb-text-an); }
-.kanalexport button.tb.gescheitert { background: transparent; border-color: var(--tb-rec); color: var(--tb-rec); }
-.zug .kanalexport { grid-row: 6; }
-.kxgemeinsam { display: flex; flex-wrap: wrap; gap: 2px; width: 100%; }
-.kxgemeinsam [data-kx-deck] { font-weight: 800; color: var(--l1); }
-.kxgemeinsam [data-kx-deck][hidden] { display: none; }
-.kxlaengen { display: flex; gap: 3px; flex: 1 1 100%; --farbe: var(--text); }
-.masterexport { flex-wrap: wrap; }
-.masterexport label { flex: 0 0 auto; }
-/* DJ view: the strip is one grid; the export gets its own row 9 under A THRU B: the label "→L" on top, the four keys (about 20 x 22 px) in one row of the 88 px of the strip.
-   (Until 2026-12-16 it was a 2 x 2 block of 20 x 11 px under PFL without the label: the owner did not find it.) The fader gives the room, it has a minimum of 60 px. */
+/* The record control of a strip (record_control.js): REC and the target track, PRE and POST under it, one status line. The keys are the master key
+   (.tb .tb-klein, bedien/key.css); only layout and the record colour are set here. Strips without a source (not wired) hide the row. The status line
+   keeps its height while empty, so nothing moves when a recording starts. */
+.recctl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; grid-column: 1 / -1; width: 100%; min-width: 0; }
+.recctl:not([data-rec-source]) { display: none; }
+.recctl .tb { --tb-hoehe: 20px; height: 20px; min-height: 0; min-width: 0; padding: 0; font-size: 11px; font-weight: 800; letter-spacing: 0; white-space: nowrap; }
+.rec-key, .rec-key.wartet, .rec-key.an { --tb-farbe: var(--tb-rec); }
+.recctl .rec-key { color: var(--tb-rec); border-color: color-mix(in srgb, var(--tb-rec) 60%, var(--line)); }
+.rec-key.wartet { animation: blinken .5s steps(2) infinite; border-color: var(--tb-rec); }   /* queued or counting down to the start */
+.recctl .rec-key.an { background: var(--tb-rec); border-color: var(--tb-rec); color: var(--tb-text-an); }   /* recording */
+.rec-key.belegt { opacity: .5; }                                                                             /* recorder busy: the press still queues */
+.recctl .rec-key.fertig { background: var(--tb-play); border-color: var(--tb-play); color: var(--tb-text-an); }
+.recctl .rec-key.gescheitert { background: transparent; border-color: var(--tb-rec); color: var(--tb-rec); }
+.rec-status { grid-column: 1 / -1; height: 11px; line-height: 11px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 9px; font-weight: 800; color: var(--tb-rec); }
+.rec-menu { position: fixed; z-index: 60; display: grid; grid-template-columns: repeat(4, 34px); gap: 3px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .6); }
+.rec-label { font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--tb-rec); margin-right: 4px; }
+/* DJ view: the strip is one grid; the record control gets its own row 9 under A THRU B. The fader gives the room, it has a minimum of 60 px. */
 body:not(.studio) #pult .zug { grid-template-rows: auto repeat(3, auto) minmax(60px, 1fr) auto auto auto auto; }
-body:not(.studio) #pult .zug .kanalexport { grid-row: 9; grid-column: 1 / -1; align-self: end; margin-top: 3px; display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 2px; row-gap: 1px; width: 100%; }   /* fixed tracks: a counting pill must not widen the strip */
-body:not(.studio) #pult .zug .kanalexport:not([data-kx-quelle]) { display: none; }
-body:not(.studio) #pult .zug .kanalexport label { grid-column: 1 / -1; margin: 0; font-size: 11px; line-height: 12px; }
-body:not(.studio) #pult .zug .kanalexport button.tb { --tb-hoehe: 22px; height: 22px; min-height: 0; font-size: 12px; }
-body:not(.studio) #pult .mitte .kanalexport { grid-column: 1 / -1; grid-row: 8; width: 100%; }
+body:not(.studio) #pult .zug .recctl { grid-row: 9; grid-column: 1 / -1; align-self: end; margin-top: 3px; }
+body:not(.studio) #pult .mitte .recctl { grid-column: 1 / -1; grid-row: 8; width: 100%; }
 /* the LAB pill of the strip row would cover PFL; the same mark sits on the master row */
-body:not(.studio) #pult .zug .kanalexport .lab-marke { display: none; }
-/* A strip key is 20 px wide: while it counts (WAIT 4, REC 2, FAILED) it grows over its neighbours as a pill, to the right in the left half and to the left in the right one */
-body:not(.studio) #pult .zug .kanalexport button.tb:is(.wartet, .an, .gescheitert) { width: max-content; min-width: 100%; padding: 0 3px; z-index: 3; background: var(--bg, #111); }
-body:not(.studio) #pult .zug .kanalexport button.tb.an { background: var(--tb-rec); }
-body:not(.studio) #pult .zug .kanalexport button.tb:nth-of-type(-n+2):is(.wartet, .an, .gescheitert) { justify-self: start; }
-body:not(.studio) #pult .zug .kanalexport button.tb:nth-of-type(n+3):is(.wartet, .an, .gescheitert) { justify-self: end; }
+body:not(.studio) #pult .zug .recctl .lab-marke { display: none; }
 .masterexport .lab-marke { right: auto; left: 0; }
 
 /* FX column of the DJ mixer fits without a scrollbar (Andreas 2026-12-15: "bei fx1 fx2 color im master haben wir rechts immer einen scrollbalken").

@@ -86,10 +86,12 @@ export async function starte(this: Oberflaeche): Promise<void> {
 // The second listener (task 10): only when tablet.json says so, only on the home-network address found from the interfaces, only with a pairing cookie
 // (http/coupling.ts). Any problem leaves it off and the loopback page running; it never falls back to another address.
 // t_9f6d310c: the working stock (/dev/shm) only ever grew. Versions that no deck holds and that are not among the most recently loaded ones
-// (cap FASSUNGEN_DECKEL) are removed, a little after the start and after a deck was emptied. Debounced; it never runs before /zustand/deck
-// was heard (without that, held versions are unknown and nothing is removed).
+// (cap FASSUNGEN_DECKEL) are removed, a little after the start, after a deck was emptied and after a load. Debounced; it never runs before
+// /zustand/deck was heard (without that, held versions are unknown and nothing is removed). A version copied or loaded within the last
+// FASSUNGEN_SCHONZEIT_MS stays: it may be on its way to a deck (copied, the core has not reported it yet).
 export const FASSUNGEN_START_MS = 10000;
 export const FASSUNGEN_ENTLADEN_MS = 2000;
+export const FASSUNGEN_SCHONZEIT_MS = 60000;
 export function raeumeFassungen(this: Oberflaeche, grund: string, nachMs: number): void {
   if (this.fassungsFrist) clearTimeout(this.fassungsFrist);
   this.fassungsFrist = setTimeout(() => {
@@ -101,7 +103,7 @@ export function raeumeFassungen(this: Oberflaeche, grund: string, nachMs: number
     }
     for (const z of Object.values(this.stand.geladen)) haltend.add(fassungsSchluessel(String(z.material_id), Number(z.basis_bpm), Number(z.fassung)));
     try {
-      const r = raeumeFassungenIn(this.opt.arbeitsbestand, haltend, this.opt.fassungenDeckel);
+      const r = raeumeFassungenIn(this.opt.arbeitsbestand, haltend, this.opt.fassungenDeckel, FASSUNGEN_SCHONZEIT_MS);
       if (r.geloescht.length > 0) {
         this.opt.log?.({ typ: 'fassungen_aufgeraeumt', grund, anzahl: r.geloescht.length, bytes: r.bytes, behalten: r.behalten });
         this.kiste.anlass();   // the crate file lists the stock
@@ -242,7 +244,9 @@ export async function stoppe(this: Oberflaeche): Promise<void> {
   if (this.offenerPlanTimer) { clearTimeout(this.offenerPlanTimer); this.offenerPlanTimer = null; }   // the restore that waits for the guard time
   if (this.wiederTimer) { clearTimeout(this.wiederTimer); this.wiederTimer = null; }
   this.kiste.stoppe();
+  this.taps.close();   // live tap: the core stops writing for a server that is gone
   this.vorbereiter.stoppe();
+  this.deckStems?.stop();   // a running stem separation is killed: it holds the GPU
   this.abschnittLauf.stoppe();
   await this.katalogJob.schliesse();   // browser plan 1: kills a running catalogue build, at most 2 s
   await Promise.all([this.vorhoeren.ende(), beendeLautsprecher()]);   // the Hoerbank's speaker previewer goes with the page

@@ -12,6 +12,14 @@ body.lib-zu #bestand .presets { display: none; }
 .preset-fuss input:disabled, .presets button:disabled { opacity: .45; cursor: default; }
 .preset-tagleiste { display: flex; gap: 4px; flex-wrap: wrap; min-height: 0; }   /* the tags are chips of the master (chip.css) */
 .preset-tagleiste:empty { display: none; }
+/* the key for the rest sits behind the chips and is as high as they are, so it takes no row of its own height */
+.preset-tagleiste .preset-tags-mehr { --tb-hoehe: 18px; }
+.preset-tagkasten { display: contents; }   /* folded: chips and key wrap together in the bar */
+/* unfolded, the chips scroll in a box of their own (like the chip box of the browser search) and the key that folds it stands below that box,
+   over no chip. The padding keeps the focus rings inside the scroll box, the margin takes it back. No scroll anchoring: it moved the box two
+   rows when a closed column section was opened again */
+.preset-tagleiste.offen .preset-tagkasten { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 4px; max-height: min(360px, 40vh); overflow-y: auto; overflow-anchor: none; padding: 3px; margin: -3px; scroll-padding: 3px; }
+.preset-tagleiste.offen .preset-tags-mehr { flex: 1 0 100%; }
 .preset-rumpf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 280px); gap: 10px; min-height: 0; flex: 1 0 58px; }   /* UI check M5 / review 3: 58 px = 2 rows of 29 px, the most the 1920 x 1080 dock leaves (the save fields stay inside it as at the base); in a lower dock the panel scrolls instead of squeezing the list to 0 */
 .preset-liste { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; border: 1px solid var(--line); border-radius: 10px; }
 .preset-zeile { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, .8fr) 7ch minmax(0, 1fr) auto; gap: 8px; align-items: center;

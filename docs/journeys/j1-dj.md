@@ -21,13 +21,16 @@ BROWSER button in the top bar opens the browser drawer instead, where a track th
 open LIBRARY, then BROWSE, then the ALL TRACKS tab. It lists every audio file of the added folders. A track that
 was never analysed shows PREPARE in the Status column and as a button at the end of the row. Click the button: the status turns to
 PREPARING... and then READY (after a failure the button reads RETRY). Preparation finds the
-tempo, the beat grid and the key. The tour checks the tempo and the key it finds against the ones the tracks were
+tempo, the beat grid, the key and the loudness. It needs the workshop, set up once with `cypher-dj workshop` (about 450 MB to
+download, 1.3 GB of disk, no root, no GPU; [INSTALL.md](../../INSTALL.md#7-the-workshop-optional-for-preparing-your-own-tracks));
+without it the button answers with that command. MP3, FLAC, WAV, AIFF, M4A and OGG are read. A 5 minute track takes about
+90 s on a desktop CPU and about 150 MB of disk. The tour checks the tempo and the key it finds against the ones the tracks were
 rendered with.
 
 ## 2. Load, record, play
 
 If the DJ view says "The live set is not open", press OPEN LIVE SET: the decks then take tracks (their LOAD buttons stay
-grey until then). A READY row offers LOAD A, LOAD B, LOAD 3 and LOAD 4, one for each of the four places; a button is grey
+grey until then). A READY row offers LOAD A, LOAD B, LOAD C and LOAD D, one for each of the places A to D; a button is grey
 unless its place is set to TRACK. Load one track into each of two decks. Turn KEY on (the button reads KEY ? while its
 state is unknown) so that a tempo change does not change the pitch, and type the master tempo into the BPM field
 (Enter applies it from the next bar). Press REC MIX: the master mix is now written to a WAV file. Then press PLAY on
@@ -67,6 +70,11 @@ The LOOP button with the length buttons (1 2 4 8 16 32 64 beats) holds the deck 
 
 ## 7. Listen on the headphones
 
+Headphones have to be connected to the studio. That happens by itself when the audio output has four channels (a DJ
+controller set to Analog Surround 4.0: master on outputs 1 and 2, headphones on 3 and 4). With any other sound card choose them once under
+SETTINGS, Audio, Headphones and restart the studio ([INSTALL.md](../../INSTALL.md#sound-output-and-headphones)); a card in
+the Pro Audio profile cannot be used. `cypher-dj status` and `cypher-dj doctor` show where they go.
+
 The PFL button on a channel sends that channel to the headphones before its fader, so you can find the next track while its fader is closed. The tour presses PFL on a closed channel and checks that the cue meter rises well above its idle level while the master meter and the channel itself stay silent, and that the cue falls silent again when PFL is off. The MIX knob under the headphone section blends the master into the headphones: all the way to the PFL side the cue carries no master, all the way to the master side it carries the master about 12 dB lower, and the cue level knob lifts or lowers the whole cue. The tour measures each of these on the cue meter. Both PFL and these knobs are hand controls, so the tour sets them itself and lists them in its notes. Playing a track from the library to the headphones (the audition in the browser) uses the same cue output: the tour starts one and checks that it shows on the cue meter and not on the master. An instance without headphones connected cannot do this, and the tour then skips that step and says why.
 
 ## 8. Compressor and reverb
@@ -78,7 +86,7 @@ COMP on a channel compresses it before its fader. The tour opens deck A and puts
 The recorded file has the right length, two channels, no clipping, no DC offset, and no silent gap longer than one second
 inside the mix.
 
-Some steps need the hearing check or are only for the person at the desk: opening a channel fader, starting an open deck, and
+Some steps are only for the person at the desk in this tour: opening a channel fader, starting an open deck, and
 PLAY itself. The tour makes these few calls itself and lists them in the notes of `bericht.json` and `bericht.md`.
 
 ## Run it yourself

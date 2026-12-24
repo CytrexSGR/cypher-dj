@@ -1,4 +1,5 @@
 // Wave 4 lane A (D1): the pure builder of the graph slot table. No server: inputs are built by hand.
+import { pultContainerPfad } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { baueGraphPlaetze, parsePlatzId, knopfPraefix, plaetzeVonStrang, KONSOLE_PLAETZE, LATENZ_INSERT_MAX, latenzMaxVonKanal } from '../graph_slots.ts';
@@ -10,6 +11,8 @@ const GRAPHEN = {
 };
 const graph = (n) => GRAPHEN[n] ?? null;
 const leer = (extra = {}) => ({ projekt: null, geladen: {}, regler: {}, graph, ...extra });
+const KONSOLE = [...pultContainerPfad, 'fx/3', 'fx/4', 'master'];
+const STROEME = ['strom/1', 'strom/2', 'strom/3', 'strom/5', 'strom/6', 'strom/7', 'strom/9', 'strom/10'];
 const nach = (liste, id) => liste.find((p) => p.id === id);
 const spur = (id, nr, extra = {}) => ({ id, nr, name: id, farbe: '#fff', art: 'instrument', fader_db: 0, pan: 0, mute: false, solo: false, clips: [], ...extra });
 const bk = (graphName, parameter = {}) => ({ art: 'intern', name: 'bk', graph: graphName, parameter });
@@ -17,9 +20,8 @@ const insert = (id, slot, graphName, werte = {}) => ({ id, art: 'bk', slot, an: 
 
 test('empty project: console and stream slots only, ids in table order', () => {
   const l = baueGraphPlaetze(leer());
-  assert.deepEqual(l.map((p) => p.id), ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'fx/3', 'fx/4', 'master',
-    'strom/1', 'strom/2', 'strom/3', 'strom/5', 'strom/6', 'strom/7', 'strom/9', 'strom/10']);
-  assert.deepEqual(KONSOLE_PLAETZE.map((p) => p.id), l.slice(0, 7).map((p) => p.id));
+  assert.deepEqual(l.map((p) => p.id), [...KONSOLE, ...STROEME]);
+  assert.deepEqual(KONSOLE_PLAETZE.map((p) => p.id), l.slice(0, KONSOLE.length).map((p) => p.id));
   assert.ok(l.every((p) => p.graph === null && p.knoepfe.length === 0));
 });
 
@@ -71,7 +73,7 @@ test('project without any bk insert or bk track adds no slot; Strudel not placed
   const p = neuesProjekt('x');
   p.spuren.push(spur('s1', 1, { art: 'audio' }));
   const l = baueGraphPlaetze(leer({ projekt: p }));
-  assert.equal(l.length, 15);
+  assert.equal(l.length, KONSOLE.length + STROEME.length);
   assert.ok(l.filter((x) => x.id.startsWith('strom/')).length === 8);
 });
 
@@ -82,7 +84,7 @@ test('arrangement bk insert slots: ins/bk/<slot>, effect, project owned, latency
   p.returns = [{ id: 'r1', nr: 2, name: 'r', farbe: '#fff', fader_db: 0, pan: 0, mute: false, solo: false, hall: {}, inserts: [insert('i3', 3, 'eff')] }];
   p.master = { fader_db: 0, inserts: [insert('i4', 4, 'eff')] };
   const l = baueGraphPlaetze(leer({ projekt: p }));
-  assert.deepEqual(l.slice(15).map((x) => x.id), ['ins/bk/1', 'ins/bk/2', 'ins/bk/3', 'ins/bk/4'], 'sorted by slot, the komp insert is no bk slot');
+  assert.deepEqual(l.slice(KONSOLE.length + STROEME.length).map((x) => x.id), ['ins/bk/1', 'ins/bk/2', 'ins/bk/3', 'ins/bk/4'], 'sorted by slot, the komp insert is no bk slot');
   const i2 = nach(l, 'ins/bk/2');
   assert.deepEqual(i2.arten, ['effekt']);
   assert.equal(i2.latenz_max, 128);

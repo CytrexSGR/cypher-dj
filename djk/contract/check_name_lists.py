@@ -36,8 +36,8 @@ containers (deck/1, deck/2, pad/1, pad/2), four buses, streams strom/1..16 with 
 sends fx/3, fx/4 and master for bk. KERN_NUR = {"transport"}: the player suffix `transport` is a core row only (not hand-addressable,
 not in the mock, not in the schema), so it is left out of every comparison. controls.cpp itself is read for markers only (see
 pruefe_regler_marker): lane K builds its table from the generated pult_table.h and the checker demands the tokens, never a green
-without them. The ranges of komp/sc, gate/sc (0..4) and spektrum/kanal (0..9)
-are pinned in SC_BEREICH (D-V3) against the kernel rows, the contract text and the mock.
+without them. The ranges of komp/sc, gate/sc and spektrum/kanal
+come from name_list_universes.sc_ranges (D-V3) and are checked against the kernel rows, the contract text and the mock.
 Aufruf: python3 djk/contract/check_name_lists.py [--wurzel DIR] [--rev GITREV]
 """
 from __future__ import annotations
@@ -57,6 +57,7 @@ sys.path.insert(0, str(HIER))
 if __name__ == "__main__":   # run by path: the moved parts import this module by name, they must get this very module
     sys.modules.setdefault("pruefe_namenslisten", sys.modules[__name__])
 import generate_pult as erzeuge_pult  # noqa: E402
+import name_list_universes as nlu  # noqa: E402
 import names_cache as namen_cache  # noqa: E402
 import contract_text as vertragstext  # noqa: E402
 
@@ -150,6 +151,19 @@ def _such(muster: str, text: str, wo: str, flags: int = 0) -> re.Match:
     return treffer
 
 
+def pfad_regex(q: Quelle) -> re.Pattern:
+    """hand_bedienung.PFAD as a Python regex. The page builds it from pult.json at load time, so node evaluates the module and
+    hands over the finished source (JS escapes `/` in it as `\\/`, which Python does not need). Only in the working tree."""
+    if getattr(q, "_pfad_regex", None) is None:
+        quelle = q.node_json(
+            "const h=await import('file://@@/djk/ui/hand_operation.ts');"
+            "console.log(JSON.stringify(h.PFAD.source))")
+        if not isinstance(quelle, str) or not quelle:
+            raise ParserFehler("hand_operation.ts: PFAD hat keinen Quelltext, Parser blind oder Quelle umgebaut")
+        q._pfad_regex = re.compile(quelle.replace("\\/", "/"))
+    return q._pfad_regex
+
+
 def _index(text: str, marke: str, wo: str, ab: int = 0) -> int:
     pos = text.find(marke, ab)
     if pos < 0:
@@ -238,9 +252,9 @@ def _deck_tasten_aus_hand_ein(hand_ein: str) -> list[str]:
 
 def _encoder_aus_spec(spec: str) -> list[str]:
     """INTERFACES: `taste/<name>` mit den Namen aus §5.8 ohne die Encoder-Werte (`a`, `b`, ...)."""
-    treffer = re.search(r"ohne die\s+Encoder-Werte \(([^)]*)\)", spec)
+    treffer = re.search(r"without the\s+encoder values \(([^)]*)\)", spec)
     if not treffer:
-        raise ParserFehler("INTERFACES: 'ohne die Encoder-Werte (...)' nicht gefunden, "
+        raise ParserFehler("INTERFACES: 'without the encoder values (...)' nicht gefunden, "
                            "Parser blind oder Text umgebaut")
     namen = re.findall(r"`([^`]+)`", treffer.group(1))
     if not namen:
@@ -319,7 +333,7 @@ _AKTION_TOKEN = r"[a-z_]+(/<[a-z+\-]+>)?"
 def _spec_aktionen(spec: str) -> list[str]:
     """§7.2: die Aktionsliste hinter `deck/<n>/<aktion>`. Ein Token außerhalb des Namensmusters ist ein Fehler."""
     wo = "INTERFACES §7.2"
-    start = _index(spec, "- `ziel`: ein Regler-Pfad (§1.5)", wo)
+    start = _index(spec, "- `ziel`: a control path (§1.5)", wo)
     stueck = spec[start:_index(spec, "- `quant`", wo, start)]
     teil = stueck[_index(stueck, "`deck/<n>/<aktion>`", wo):_index(stueck, "`tempo`", wo)]
     tokens = [t.replace("<±beats>", "<+-beats>") for t in re.findall(r"`([^`]+)`", teil)[1:]]
@@ -354,11 +368,12 @@ def aktionen_listen(q: Quelle) -> dict[str, list[str]]:
     leer = [name for name, liste in listen.items() if not liste]
     if leer:
         raise ParserFehler(f"leere Liste(n) {leer}: Quelle leergeräumt oder Parser blind")
+    deck_ziel = re.compile("^" + nlu.player_alternation(_pult(q)) + "/(.+)$")
     for rel in q.mappings():
         ziele = [e["ziel"] for e in _mapping_json(q, rel)]
         aktionen = set()
         for ziel in ziele:
-            treffer = re.match(r"^deck/[1-4]/(.+)$", ziel)
+            treffer = deck_ziel.match(ziel)
             if treffer and not re.match(_KEINE_AKTION, treffer.group(1)):
                 aktionen.add(norm_aktion(treffer.group(1)))
         listen[f"A1x {Path(rel).name}"] = sorted(aktionen)
@@ -462,7 +477,12 @@ def _pruefe_aktionen(q: Quelle, befunde: list[str], genutzt: set) -> None:
 
 # ---------------------------------------------------------------- container core V6: pult.json as the source of the expected sets
 KERN_NUR = {"transport"}   # player suffixes that are core rows only: not hand-addressable, not in the mock, not in the schema
-PULT_FAMILIEN_ANFANG = {"deck", "pad", "bus", "strom", "erz"}   # first path segment of every row family that pult.json describes
+PULT_FAMILIEN_ANFANG = {"bus", "strom", "erz"}   # first path segment of the row families that pult.json describes besides the containers
+
+
+def familien_anfang(d: dict) -> set:
+    """First path segment of every row family that pult.json describes: the fixed ones and the first segment of each container path."""
+    return PULT_FAMILIEN_ANFANG | {c["pfad"].split("/", 1)[0] for c in d["container"]}
 PULT_REL = "djk/contract/pult.json"
 
 
@@ -527,18 +547,19 @@ def _container_pfade(d: dict) -> list[str]:
     return [c["pfad"] for c in d["container"]]
 
 
-_KANALZUG_ZIEL = r"^deck/\d/(fader|trim|eq|kill|filter|send|stem|xseite|ziel|komp|pfl)"
+_KANALZUG_ZIEL = r"^{deck}/(fader|trim|eq|kill|filter|send|stem|xseite|ziel|komp|pfl)"
 
 
 def _pruefe_mappings(q: Quelle, befunde: list[str], tasten_vertrag: list[str]) -> None:
     """Ziele aller Mappings, die keine Regler sind: taste/<name> im Vertrag, deck/<n> mit n von 1 bis 4."""
+    d = _pult(q)
     for rel in q.mappings():
         for eintrag in _mapping_json(q, rel):
             ziel = eintrag["ziel"]
             if ziel.startswith("taste/") and ziel[6:] not in tasten_vertrag:
                 befunde.append(f"Mapping {Path(rel).name}: Taste-Ziel {ziel} ist nicht in osc.json")
-            if ziel.startswith("deck/") and not re.match(r"^deck/[1-4]/", ziel):
-                befunde.append(f"Mapping {Path(rel).name}: Ziel {ziel}: Deck-Nummer außerhalb 1 bis 4")
+            if ziel.startswith("deck/") and not re.match("^" + nlu.player_alternation(d) + "/", ziel):
+                befunde.append(f"Mapping {Path(rel).name}: Ziel {ziel}: Deck-Nummer außerhalb 1 bis {nlu.player_count(d)}")
 
 
 def _pruefe_regler(q: Quelle, befunde: list[str]) -> None:
@@ -547,9 +568,7 @@ def _pruefe_regler(q: Quelle, befunde: list[str]) -> None:
         "const k=await import('file://@@/djk/ui/public/curves.js');"
         "console.log(JSON.stringify({r:[...v.REGLER.keys()],z:[...k.ZIELE]}))")
     regler, ziele = set(ausgewertet["r"]), set(ausgewertet["z"])
-    pfad_quelltext = _such(r"export const PFAD = /(.*)/;", q.lies("djk/ui/hand_operation.ts"),
-                           "hand_operation.ts").group(1)
-    pfad = re.compile(pfad_quelltext.replace("\\/", "/"))
+    pfad = pfad_regex(q)
     for name in sorted(regler):
         if not pfad.search(name):
             befunde.append(f"Regler: attrappe REGLER kennt {name}, R06 hand_bedienung.PFAD lehnt es ab")
@@ -557,18 +576,19 @@ def _pruefe_regler(q: Quelle, befunde: list[str]) -> None:
     for name in sorted(ziele - regler):
         if ist_alias(d_alias, name):
             continue   # alias row erz/<n>/<suffix>: lives in the page server, not in the core (decision X1), so the Attrappe does not carry it
-        if not re.fullmatch(r"deck/[1-4]/(play|cue)", name):   # deck keys of all four decks (80c70be7) are not controls
+        if not re.fullmatch(nlu.player_alternation(d_alias) + r"/(play|cue)", name):   # deck keys of all four decks (80c70be7) are not controls
             befunde.append(f"Regler: R04 curves.js ZIELE enthält {name}, attrappe REGLER nicht")
     # container core V6: the Attrappe carries exactly the rows pult.json describes (minus KERN_NUR) in its families; every other family
     # (master, cue, fx, spur, grp, ret, ins, rack, ...) is not described there and is read by the checks below
+    familien = familien_anfang(_pult(q))
     _diff(befunde, "Regler=pult.json", sorted(pult_pfade(_pult(q))),
-          sorted(r for r in regler if r.split("/", 1)[0] in PULT_FAMILIEN_ANFANG), "R03 Attrappe REGLER")
+          sorted(r for r in regler if r.split("/", 1)[0] in familien), "R03 Attrappe REGLER")
     arr_ziele = set(re.findall(r"'([a-z_/]+)'", _such(r"const ARR_ZIELE = new Set\(\[(.*?)\]\)",
                                                        q.lies("djk/contract/mock_core/hand.mjs"), "hand.mjs ARR_ZIELE").group(1)))
     for rel in q.mappings():
         for eintrag in _mapping_json(q, rel):
             ziel = eintrag["ziel"]
-            if ziel.startswith(("taste/", "deck/")) and not re.match(_KANALZUG_ZIEL, ziel):
+            if ziel.startswith(("taste/", "deck/")) and not re.match(_KANALZUG_ZIEL.format(deck=nlu.player_alternation(d_alias)), ziel):
                 continue   # Tasten und Deck-Aktionen laufen über die Listen oben, nicht über REGLER
             if ziel.startswith("arr/") and ziel in arr_ziele:
                 continue   # hand target kind of the arrangement (mock_core/hand.mjs ARR_ZIELE), not a control row
@@ -592,7 +612,7 @@ def spur_regler_listen(q: Quelle) -> tuple[int, dict[str, list[str]]]:
     if not felder:
         raise ParserFehler("controls.cpp: kein Pfad spur/%d/…, Parser blind oder Quelle umgebaut")
     spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
+    teil = spec[_index(spec, "### 1.5 Channels and control paths", "§1.5"):_index(spec, "### 1.6", "§1.5")]
     zeilen = []
     for zelle in re.findall(r"^\| (`spur/<n>/[^|]*?`) \|", teil, re.M):   # KZ1: one row may name several paths: `spur/<n>/eq/tief`, `/eq/mitte`, `/eq/hoch`
         roh = re.findall(r"`([^`]+)`", zelle)
@@ -622,8 +642,8 @@ def spur_fader_bereiche(q: Quelle) -> dict[str, tuple[float, float, float]]:
     cpp = q.lies("djk/core/signalbox/src/controls.cpp")
     m = _such(r"Rolle::spur_fader, (-?[\d.]+)f?, (-?[\d.]+)f?, (-?[\d.]+)f?,", cpp, "controls.cpp spur_fader")
     spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
-    z = _such(r"^\| `spur/<n>/fader` \| dB \| (\S+) bis (\S+) \| (\S+) \|", teil, "INTERFACES §1.5 spur/<n>/fader",
+    teil = spec[_index(spec, "### 1.5 Channels and control paths", "§1.5"):_index(spec, "### 1.6", "§1.5")]
+    z = _such(r"^\| `spur/<n>/fader` \| dB \| (\S+) (?:bis|to) (\S+) \| (\S+) \|", teil, "INTERFACES §1.5 spur/<n>/fader",
               re.M)
     aus = q.node_json(
         "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
@@ -644,8 +664,7 @@ def _pruefe_spur_regler(q: Quelle, befunde: list[str]) -> None:
     for name, ist in listen.items():
         if name != "R01 Kern controls.cpp":
             _diff(befunde, "Spur-Regler=Kern", soll, ist, name)
-    pfad = re.compile(_such(r"export const PFAD = /(.*)/;", q.lies("djk/ui/hand_operation.ts"),
-                            "hand_operation.ts").group(1).replace("\\/", "/"))
+    pfad = pfad_regex(q)
     try:
         schema = json.loads(q.lies("djk/contract/schemas/defs.schema.json"))["$defs"]["regler_pfad"]["pattern"]
     except (ValueError, KeyError) as fehler:
@@ -685,7 +704,9 @@ def _bk_aus_spec(teil: str, d: dict) -> list[str]:
     "Wer darf" cell, `strom/<n>/bk/<k>`, `fx/<n>/bk/<m>` and `master/bk/<m>` (S14). A row it cannot read is a ParserFehler."""
     z = _such(r"^\| `<container>/bk/<n>` \(n = 1 to (\d+)\) \|.*\| all; only `<container>` = ([^|]*) \|$", teil,
               "INTERFACES §1.5 bk row (<container>/bk/<n>)", re.M)
-    container = re.findall(r"(?:deck|pad)/[1-9]", z.group(2))
+    container = re.findall(r"(?:deck|pad|place|loops)/[1-9]", z.group(2))
+    if not container and "place strips of pult.json" in z.group(2):   # P2: the row names the places by the source, not one by one
+        container = list(_container_pfade(d))
     if not container:
         raise ParserFehler("INTERFACES §1.5 bk row: no container in the 'Wer darf' cell, parser blind or source rebuilt")
     zs = _such(r"^\| `strom/<n>/bk/<k>` \(n = 1 to (\d+), k = 1 to (\d+)\) \|", teil, "INTERFACES §1.5 strom bk row", re.M)
@@ -700,16 +721,19 @@ def _bk_aus_spec(teil: str, d: dict) -> list[str]:
 
 def bk_regler_listen(q: Quelle) -> dict[str, list[str]]:
     """bk rows per location, in the ORDER of the table: containers, streams (strom/1..16), the send returns fx/3|4 (S14), master. The
-    expected set (R01) is built from pult.json plus the send-return loop of controls.cpp (bk_send_1, unchanged); controls.cpp itself is
+    expected set (R01) is built from pult.json plus the send-return loop of controls.cpp (bk_send_1, which names cdj::PULT_STREAM_SEND_TARGET = pult.json streams.send_targets); controls.cpp itself is
     checked for its markers in pruefe_regler_marker. Working tree only (node)."""
     d = _pult(q)
     cpp = q.lies("djk/core/signalbox/src/controls.cpp")
-    ms = _such(r"for \(const char\* bk_send_1 : \{([^}]*)\}\)", cpp, "controls.cpp bk-Sendeschleife")   # S14
-    senden = re.findall(r'"(fx/\d+)"', ms.group(1))
+    if re.search(r"for \(const char\* bk_send_1 : cdj::PULT_STREAM_SEND_TARGET\)", cpp):   # S14: the loop names the generated stream send targets
+        senden = list(d["streams"]["send_targets"])
+    else:
+        ms = _such(r"for \(const char\* bk_send_1 : \{([^}]*)\}\)", cpp, "controls.cpp bk-Sendeschleife")   # S14, old form
+        senden = re.findall(r'"(fx/\d+)"', ms.group(1))
     if not senden:
         raise ParserFehler("controls.cpp: keine Send-Returns in der bk-Sendeschleife, Parser blind oder Quelle umgebaut")
     spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
+    teil = spec[_index(spec, "### 1.5 Channels and control paths", "§1.5"):_index(spec, "### 1.6", "§1.5")]
     alle = lambda ks: sorted(f"{k}/bk/{n}" for k in ks for n in range(1, d["bk_n"] + 1))   # noqa: E731
     aus = q.node_json(
         "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
@@ -729,8 +753,7 @@ def bk_regler_listen(q: Quelle) -> dict[str, list[str]]:
 
 
 def _pfad_und_schema(q: Quelle) -> tuple[re.Pattern, str]:
-    pfad = re.compile(_such(r"export const PFAD = /(.*)/;", q.lies("djk/ui/hand_operation.ts"),
-                            "hand_operation.ts").group(1).replace("\\/", "/"))
+    pfad = pfad_regex(q)
     try:
         schema = json.loads(q.lies("djk/contract/schemas/defs.schema.json"))["$defs"]["regler_pfad"]["pattern"]
     except (ValueError, KeyError) as fehler:
@@ -758,13 +781,12 @@ def _pruefe_bk_regler(q: Quelle, befunde: list[str]) -> None:
     d = _pult(q)
     kanaele = {n.rsplit("/bk/", 1)[0] for n in soll}
     assert "master" in kanaele
-    unbekannt = [f"{g}/{i}/bk/1" for g, n in (("deck", 4), ("pad", 3), ("bus", 4)) for i in range(1, n + 1) if f"{g}/{i}" not in kanaele]
+    unbekannt = [f"{g}/{i}/bk/1" for g, n in nlu.bk_strip_counts(d) for i in range(1, n + 1) if f"{g}/{i}" not in kanaele]
     unbekannt += [f"erz/{i}/bk/1" for i in range(0, d["strom_n"] + 1) if i not in d["alias_stroeme"]]
     strom_falsch = [f"strom/0/bk/1", f"strom/{d['strom_n'] + 1}/bk/1", "strom/1/bk/0", f"strom/1/bk/{d['bk_n'] + 1}", "strom/01/bk/1", "strom/1/bk/01"]
     # S14: only the send returns fx/3 and fx/4 have graph knobs
-    fx_falsch = ["fx/1/bk/1", "fx/2/bk/1", "fx/5/bk/1", "fx/3/bk/0", "fx/3/bk/65", "fx/4/bk/70", "fx/4/bk/100"]
-    for falsch in unbekannt + strom_falsch + fx_falsch + ["master/bk/0", "master/bk/65", "cue/bk/1", "deck/1/bk/65", "deck/1/bk/0", "pad/3/bk/1",
-                                                          "deck/1/bk/010", "deck/1/bk/033", "deck/1/bk/640", "deck/1/bk/9x"]:
+    fx_falsch = nlu.bk_send_refused(d)
+    for falsch in unbekannt + strom_falsch + fx_falsch + nlu.bk_other_refused(d):
         if pfad.search(falsch):
             befunde.append(f"bk-Regler: R06 hand_bedienung.PFAD nimmt {falsch} an")
         if re.fullmatch(schema, falsch):
@@ -797,14 +819,14 @@ def _pruefe_alias_und_kanal(q: Quelle, befunde: list[str]) -> None:
     for name in container + list(d["busse"]) + [d["master"], d["cue"]]:
         if not re.fullmatch(kanal, name):
             befunde.append(f"Kanal: R07 defs.schema.json kanal lehnt {name} ab")
-    for name in [f"deck/{n}" for n in range(1, 5)]:
+    for name in nlu.player_paths(d):
         if not re.fullmatch(hoer, name):
             befunde.append(f"Kanal: R07 defs.schema.json hoer_kanal lehnt {name} ab")
-    fremd = ["deck/3", "deck/4", "pad/3", "erz/1", "erz/8", "bus/0", "bus/5", "fx/3", "spur/1"]
+    fremd = nlu.kanal_refused(d)
     for name in fremd:
         if re.fullmatch(kanal, name):
             befunde.append(f"Kanal: R07 defs.schema.json kanal nimmt {name} an")
-    for name in ["pad/3", "deck/0", "deck/5", "erz/1", "erz/8", "bus/0", "bus/5", "fx/3", "spur/1"] + list(d["busse"]) + [d["master"], d["cue"]]:
+    for name in nlu.hoer_kanal_refused(d) + list(d["busse"]) + [d["master"], d["cue"]]:
         if re.fullmatch(hoer, name):
             befunde.append(f"Kanal: R07 defs.schema.json hoer_kanal nimmt {name} an")
 
@@ -829,7 +851,7 @@ def _pruefe_spur_bk_regler(q: Quelle, befunde: list[str]) -> None:
     listen = spur_bk_listen(q)
     soll = listen["R01 Kern controls.cpp"]
     _diff(befunde, "Spur-bk-Regler=Kern", soll, listen["R05 controls_info.ts"], "R05 controls_info.ts")
-    pfad = re.compile(_such(r"export const PFAD = /(.*)/;", q.lies("djk/ui/hand_operation.ts"), "hand_operation.ts").group(1).replace("\\/", "/"))
+    pfad = pfad_regex(q)
     try:
         schema = json.loads(q.lies("djk/contract/schemas/defs.schema.json"))["$defs"]["regler_pfad"]["pattern"]
     except (ValueError, KeyError) as fehler:
@@ -868,7 +890,6 @@ from check_name_lists_wz import (  # noqa: E402,F401
     werkzeug_regler_listen,
     _wz_universum,
     _pruefe_werkzeug_regler,
-    SC_BEREICH,
     _sc_zeile,
     _pruefe_sc_bereiche,
     _INS_INC,
@@ -927,29 +948,12 @@ def pruefe_roh(q: Quelle) -> list[str]:
     return befunde
 
 
-def ist_englische_ausgabe(q: Quelle) -> bool:
-    """True if the interface contract in this tree is the English edition (the public export ships only that)."""
-    try:
-        kopf = q.lies("docs/architecture/INTERFACES.md")[:200]
-    except (OSError, subprocess.CalledProcessError):
-        kopf = ""
-    return kopf.startswith("# Cypher-DJ: Interfaces")
-
-
-SKIP_GRUND = "English edition of the interface contract; the name list parsers read the German source text"
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--wurzel", type=Path)
     parser.add_argument("--rev")
     args = parser.parse_args()
     q = Quelle(args.wurzel, args.rev)
-    # The parsers read the German contract text. The public repository carries only its English edition, so the check
-    # is skipped there (ctest SKIP_RETURN_CODE 77); the working repository runs it against the German source of truth.
-    if ist_englische_ausgabe(q):
-        print(f"SKIP: {SKIP_GRUND}")
-        return 77
     try:
         fehler = pruefe(q)
     except ParserFehler as problem:

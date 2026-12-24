@@ -144,9 +144,9 @@ test('a blend target hands wert / 127 to greife for every value, 0 included', ()
 test('an unknown stem or place logs lernziel_ohne_wirkung and a refusal inside greife is not thrown out of the hook', () => {
   const x = blendAufbau();
   x.w.ereignis(...ziel('modul/A/blend/tuba', 100));
-  x.w.ereignis(...ziel('modul/E/blend/drums', 100));
+  x.w.ereignis(...ziel('modul/I/blend/drums', 100));
   assert.deepEqual(x.griffe, []);
-  assert.deepEqual(x.log.map((l) => [l.typ, l.ziel]), [['lernziel_ohne_wirkung', 'modul/A/blend/tuba'], ['lernziel_ohne_wirkung', 'modul/E/blend/drums']]);
+  assert.deepEqual(x.log.map((l) => [l.typ, l.ziel]), [['lernziel_ohne_wirkung', 'modul/A/blend/tuba'], ['lernziel_ohne_wirkung', 'modul/I/blend/drums']]);
   const bos = new LernzielWeiterleitung({ deck: () => undefined, log: (z) => x.log.push(z), blend: () => ({ greife: () => { throw new Error('boom'); } }) });
   assert.doesNotThrow(() => bos.ereignis(...ziel('modul/A/blend/drums', 10)));
   assert.equal(x.log.at(-1).typ, 'lernziel_fehler');

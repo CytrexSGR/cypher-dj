@@ -35,6 +35,8 @@
 .platzkopf { position: relative; }
 .ma-wahl {
   position: absolute;
+  top: 100%;
+  right: 0;
   z-index: 30;
   display: flex;
   flex-direction: column;
@@ -176,10 +178,20 @@ select.tk-len { width: 5em; }
 .tg-rechts .tg-kopf { flex: 0 0 100%; }
 .tg-rechts [hidden] { display: none; }   /* an RB-338 track of a free box: the unit has its own head, REC, bank and strip */
 .tg-mitte-box { display: flex; min-width: 0; }
+/* the SAMPLE bar of the selected TAKT track (bar_sound.js): name, arrows, waveform with its two handles, LOAD KIT */
+.tg-klang { display: flex; align-items: center; gap: 6px; padding: 4px 6px; min-width: 0; background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); }
+.tg-klang[hidden] { display: none; }
+.tg-klang-wort { font-size: 10px; letter-spacing: .08em; opacity: .7; }
+.tg-klang-name { flex: 0 1 200px; min-width: 90px; font-weight: 700; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; }
+.tg-klang-welle { flex: 1 1 200px; min-width: 120px; max-width: 520px; height: 40px; touch-action: none; }
+.tg-klang-kit { max-width: 160px; }
+.tg-gehaeuse .ablage { outline: 2px dashed var(--farbe, var(--a)); outline-offset: -2px; }
 .ma-spur-spalte { display: flex; flex-direction: column; gap: 2px; }
 .ma-spur-zeile { display: flex; align-items: center; gap: 6px; padding: 2px 4px; background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); cursor: pointer; }
 .ma-spur-zeile.an { border-color: var(--farbe, var(--a)); background: color-mix(in srgb, var(--farbe, var(--a)) 15%, var(--bg, #0e0f12)); }
 .ma-spur-name { flex: 0 0 26px; font-weight: 700; font-size: 11px; }
+.ma-spur-klang { flex: 0 0 38px; font-size: 9px; line-height: 11px; max-height: 22px; overflow: hidden; overflow-wrap: anywhere; opacity: .85; }
+.ma-spur-klang[hidden] { display: none; }
 .ma-spur-lauf { flex: 0 0 18px; text-align: center; font-size: 11px; opacity: .85; }
 .ma-spur-lauf.wartend { animation: ma-blink 0.6s steps(2) infinite; }
 .ma-spur-streifen { flex: 1; min-width: 0; }
@@ -263,10 +275,7 @@ select.tk-len { width: 5em; }
 .ma-rolle.stumm .ma-rolle-note { opacity: .35; }
 
 /* the color of a place: A teal, B orange, C pink, D blue (the strips of the mixer); the sequence window and the step master read --farbe */
-.maschplatz[data-maschine="1"] { --farbe: var(--a, #2fd6c3); }
-.maschplatz[data-maschine="2"] { --farbe: var(--b, #e0a33e); }
-.maschplatz[data-maschine="3"] { --farbe: var(--l1, #ff6fa8); }
-.maschplatz[data-maschine="4"] { --farbe: var(--l2, #7ad0ff); }
+.maschplatz[data-maschine] { --farbe: var(--platz-farbe, var(--a, #2fd6c3)); }   /* --platz-farbe: set on the node by slots_view.js from the pult table */
 
 /* narrow places (1440 px wide pages): the RB-338 unit row and the transport row shrink instead of scrolling */
 .maschplatz .ma-einheit { gap: 6px; min-width: 0; }

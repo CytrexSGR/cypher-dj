@@ -8,7 +8,7 @@ import { RACK_ROUTEN } from '../areas/rack/contract.ts';
 import { SCHEMA3_SCHLUESSEL } from '../project/kit_schema3.ts';
 import type {
   RackPad, RackZustand, PadParameter, KitWaehlenAnfrage, KitWaehlenAntwort, PadEinstellenAnfrage, PadEinstellenAntwort, RueckgaengigAntwort,
-  AnspielenAnfrage, AnspielenAntwort, WelleAntwort, AuswahlAnfrage, AuswahlAntwort,
+  AnspielenAnfrage, AnspielenAntwort, WelleAntwort, AuswahlAnfrage, AuswahlAntwort, ResampleAnfrage, ResampleAntwort,
 } from '../areas/rack/contract.ts';
 
 const BANKEN = ['bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'tom', 'perc'];
@@ -108,14 +108,20 @@ export async function starteRackAttrappe(opt: { ziel?: string; rueckgaengig?: nu
         }
         if (u.pathname === RACK_ROUTEN.auswahl.pfad && q.method === RACK_ROUTEN.auswahl.methode) {
           const d = koerper as AuswahlAnfrage;
-          if (!finde(d.note)) { fehler(a, 404, 'pad_unbekannt'); return; }
-          auswahl = d.note;
+          if (!finde(d.note) && d.leer !== true) { fehler(a, 404, 'pad_unbekannt'); return; }
+          auswahl = finde(d.note) ? d.note : null;
           const r: AuswahlAntwort = { ok: true, note: d.note };
           a.end(JSON.stringify(r)); return;
         }
         if (u.pathname === RACK_ROUTEN.anspielen.pfad && q.method === RACK_ROUTEN.anspielen.methode) {
           void (koerper as AnspielenAnfrage);
           const r: AnspielenAntwort = { ok: true };
+          a.end(JSON.stringify(r)); return;
+        }
+        if (u.pathname === RACK_ROUTEN.resample.pfad && q.method === RACK_ROUTEN.resample.methode) {
+          const d = koerper as ResampleAnfrage;
+          if (!finde(d.note) && d.note >= 128) { fehler(a, 404, 'pad_unbekannt'); return; }   // an empty cell of the base kit is a target like a pad
+          const r: ResampleAntwort = { ok: true, note: d.note, name: 'rec', fassung: null, frames: 90000, takte: d.takte ?? 1, quelle: d.quelle ?? 'master', bpm: 128, abgeschnitten_frames: 0 };
           a.end(JSON.stringify(r)); return;
         }
         if (u.pathname === RACK_ROUTEN.welle.pfad && q.method === RACK_ROUTEN.welle.methode) {

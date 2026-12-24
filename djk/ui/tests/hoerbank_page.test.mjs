@@ -9,7 +9,7 @@ import { json, postAbgewiesen } from '../http/transport.ts';
 import { presetsBereich } from '../presets/area.ts';
 import { element } from './support/dom_mock.mjs';
 import { speicherMit, rendererAttrappe, ausgangAttrappe, entwurf, WARTE, DEMO_GRAPHEN } from './support/hoerbank_attrappen.mjs';
-import { tasteAktion, notizTaste, notizUrteil, karteHtml, ausgangHtml, startKoerper, urteilText, befoerdertText, entwurfIds } from '../public/browser/hoerbank_logic.js';
+import { tasteAktion, notizTaste, notizZiel, transportHtml, karteHtml, ausgangHtml, startKoerper, urteilText, befoerdertText, newDrafts, benchIds } from '../public/browser/hoerbank_logic.js';
 import { oeffneHoerbank } from '../public/browser/hoerbank.js';
 import { bauePresetsAbschnitt, presetZusatzHtml } from '../public/browser/sektion_presets.js';
 
@@ -26,17 +26,17 @@ test('keys: space, arrows, 1 2 3, N and Escape; modifiers and other keys stay wi
   for (const e of [T('1', { ctrlKey: true }), T(' ', { metaKey: true }), T('ArrowRight', { altKey: true }), T('x'), T('4'), T('Enter')]) assert.equal(tasteAktion(e), null, JSON.stringify(e));
 });
 
-test('note field: Enter saves, Escape leaves, digits pick the verdict only while the field is empty (Alt always)', () => {
-  assert.deepEqual(notizTaste(T('Enter'), 'x'), { aktion: 'notiz_speichern' });
-  assert.deepEqual(notizTaste(T('Escape'), 'x'), { aktion: 'notiz_schliessen' });
-  assert.deepEqual(notizTaste(T('2'), ''), { aktion: 'urteil_waehlen', urteil: 'ueberarbeiten' });
+test('comment field: Enter finishes, Escape leaves, digits rate only while the field is empty (Alt always)', () => {
+  assert.deepEqual(notizTaste(T('Enter'), 'x'), { aktion: 'notiz_fertig' });
+  assert.deepEqual(notizTaste(T('Escape'), 'x'), { aktion: 'notiz_verlassen' });
+  assert.deepEqual(notizTaste(T('2'), ''), { aktion: 'urteil', urteil: 'ueberarbeiten' });
   assert.equal(notizTaste(T('2'), 'a'), null);
-  assert.deepEqual(notizTaste(T('3', { altKey: true }), 'abc'), { aktion: 'urteil_waehlen', urteil: 'verwerfen' });
+  assert.deepEqual(notizTaste(T('3', { altKey: true }), 'abc'), { aktion: 'urteil', urteil: 'verwerfen' });
   assert.equal(notizTaste(T('a'), ''), null);
   const mit = (u) => ({ aktuell: { urteil: u } });
-  assert.equal(notizUrteil(mit({ urteil: 'behalten' }), 'verwerfen'), 'verwerfen');
-  assert.equal(notizUrteil(mit({ urteil: 'behalten' }), null), 'behalten');
-  assert.equal(notizUrteil(mit(null), null), 'ueberarbeiten');
+  assert.equal(notizZiel(mit({ urteil: 'behalten', aktuell: true })), 'speichern');
+  assert.equal(notizZiel(mit({ urteil: 'behalten', aktuell: false })), 'warten');   // the sound changed: it counts as unheard
+  assert.equal(notizZiel(mit(null)), 'warten');
 });
 
 const STAND = { ok: true, aktiv: true, spielt: true, ausgang: 'kopfhoerer', kopfhoerer_da: true, lautsprecher_da: true, master_belegt: false, grund: null, index: 11, anzahl: 48, bewertet: 11,
@@ -72,6 +72,16 @@ test('card: an old verdict (sound changed) reads as unheard, the end of the queu
   assert.ok(!skip.includes('<b>clap <b>'), 'ids are escaped');
 });
 
+test('card: BACK, PLAY or STOP and NEXT are buttons; the first preset has no way back, the end of the queue only that', () => {
+  const an = (html, a) => new RegExp(`data-hb-lauf="${a}"[^>]*>`).exec(html)[0].includes('disabled') === false;
+  const html = karteHtml(STAND);
+  assert.match(html, /STOP/); assert.ok(an(html, 'zurueck') && an(html, 'umschalten') && an(html, 'weiter'));
+  assert.match(transportHtml({ ...STAND, spielt: false }), /PLAY/);
+  assert.equal(an(transportHtml({ ...STAND, index: 0 }), 'zurueck'), false);
+  const ende = karteHtml({ ...STAND, aktuell: null, index: 48, fertig: true });
+  assert.ok(an(ende, 'zurueck')); assert.equal(an(ende, 'umschalten'), false); assert.equal(an(ende, 'weiter'), false);
+});
+
 test('outputs: the one in use is pressed; unusable ones are disabled with the reason', () => {
   const h = ausgangHtml(STAND);
   assert.match(h, /data-hb-ausgang="kopfhoerer" aria-pressed="true"/); assert.match(h, /data-hb-ausgang="lautsprecher" aria-pressed="false"/);
@@ -94,7 +104,8 @@ async function bench(t, o = {}) {
   const s = speicherMit(t);
   const kopf = ausgangAttrappe('kopfhoerer'), laut = ausgangAttrappe('lautsprecher');
   const router = new Router();
-  router.melde(presetsBereich({ log: () => {}, quelle: () => 'cypher' }, { werk: path.join(s.d, 'werk'), nutzer: path.join(s.d, 'nutzer'), hoerbank: { kopfhoerer: kopf, lautsprecher: laut, klingt: () => false, renderer: rendererAttrappe(), wache_ms: 20, graphenOrdner: DEMO_GRAPHEN } }));
+  o.prepare?.(s);
+  router.melde(presetsBereich({ log: () => {}, quelle: () => 'cypher' }, { werk: path.join(s.d, 'werk'), nutzer: path.join(s.d, 'nutzer'), hoerbank: { kopfhoerer: kopf, lautsprecher: laut, klingt: () => false, renderer: o.renderer ?? rendererAttrappe(), wache_ms: 20, graphenOrdner: DEMO_GRAPHEN } }));
   let port = 0;
   const server = http.createServer(async (q, a) => {
     const url = new URL(q.url ?? '/', 'http://127.0.0.1');
@@ -106,15 +117,23 @@ async function bench(t, o = {}) {
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   port = server.address().port;
   const basis = `http://127.0.0.1:${port}`;
-  t.after(() => server.close());
+  // The bench polls: a request may be on its way when a test ends. End the bench, wait for its open requests, then close the server;
+  // otherwise that request fails after the test and turns the whole file red (seen in many gate runs).
+  const open = new Set();
+  let b;
+  t.after(async () => { await b?.schliesse(); await Promise.allSettled([...open]); server.close(); });
+  const request = (p, o) => {
+    const r = fetch(basis + p, o).then(async (x) => ({ code: x.status, j: await x.json() }));
+    open.add(r); const done = () => open.delete(r); r.then(done, done);
+    return r;
+  };
   const host = {
-    holen: async (p) => { const r = await fetch(basis + p); return { code: r.status, j: await r.json() }; },
-    senden: async (p, d) => { const r = await fetch(basis + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d ?? {}) }); return { code: r.status, j: await r.json() }; },
+    holen: (p) => request(p),
+    senden: (p, d) => request(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d ?? {}) }),
   };
   const doc = fakeDokument();
   if (o.vorher) { await o.vorher(host); delete o.vorher; }
-  const b = oeffneHoerbank(host, { ids: s.ids, doc, pollMs: 30, ...o });
-  t.after(() => b.schliesse());
+  b = oeffneHoerbank(host, { ids: s.ids, doc, pollMs: 30, ...o });
   for (let i = 0; i < 100 && !b.stand(); i++) await WARTE(10);
   return { b, doc, host, kopf, laut, ...s, basis };
 }
@@ -132,15 +151,18 @@ test('controller: opens with the queue, keys play, move and rate, the next one s
   assert.equal(kopf.zuletzt.pfad.includes('bravo'), true);
   // 3 held down rates only once
   await doc.druecke({ key: '3', repeat: true }); assert.equal(b.stand().aktuell.name, 'Bravo');
-  // N opens the field; 2 picks REWORK while it is empty; Enter saves the note with it and moves on
-  await doc.druecke({ key: 'n' });
+  // the comment field is always there; N goes to it, Enter keeps the text for the verdict and never rates by itself
   const feld = b.element.kinder[0].kinder[2].kinder[0];
-  assert.equal(b.zustand.notizOffen, true);
-  feld.value = '';
-  await b.notizTaste({ key: '2', altKey: false, target: feld, preventDefault() {}, stopPropagation() {} });
+  assert.equal(b.element.kinder[0].kinder[2].hidden, false);
+  await doc.druecke({ key: 'n' }); assert.equal(doc.activeElement, feld);
   feld.value = 'lead too thin';
   await doc.druecke({ key: 'Enter', target: feld });
-  assert.equal(b.stand().aktuell.name, 'Charlie'); assert.equal(b.zustand.notizOffen, false);
+  assert.equal(b.stand().aktuell.name, 'Bravo'); assert.equal(feld.value, 'lead too thin');
+  // paging away and back keeps the unsaved text, the preset in between starts empty
+  await doc.druecke({ key: 'ArrowRight' }); assert.equal(feld.value, '');
+  await doc.druecke({ key: 'ArrowLeft' }); assert.equal(feld.value, 'lead too thin');
+  await doc.druecke({ key: '2' });
+  assert.equal(b.stand().aktuell.name, 'Charlie'); assert.equal(feld.value, '');
   const u = (await host.holen('/presets/hoerbank/urteile')).j;
   assert.deepEqual(u.urteile.map((x) => [x.id, x.urteil, x.notiz]), [['nutzer:rb338/alpha', 'behalten', undefined], ['nutzer:rb338/bravo', 'ueberarbeiten', 'lead too thin']]);
   await doc.druecke({ key: 'Escape' });
@@ -148,7 +170,7 @@ test('controller: opens with the queue, keys play, move and rate, the next one s
   assert.equal((await host.holen('/presets/hoerbank/stand')).j.aktiv, false);
 });
 
-test('controller: a note without a picked verdict keeps the existing one, and the poll follows the server', async (t) => {
+test('controller: a comment on a rated preset is saved at once, keeps the verdict and stays; the poll follows the server', async (t) => {
   const { b, doc, host } = await bench(t);
   await host.senden('/presets/hoerbank/urteil', { urteil: 'verwerfen' });   // another client rated Alpha: the page follows the server on its next poll
   for (let i = 0; i < 100 && b.stand().index !== 1; i++) await WARTE(10);
@@ -159,7 +181,16 @@ test('controller: a note without a picked verdict keeps the existing one, and th
   feld.value = 'worse than I thought';
   await doc.druecke({ key: 'Enter', target: feld });
   const u = (await host.holen('/presets/hoerbank/urteile')).j.urteile[0];
-  assert.deepEqual([u.urteil, u.notiz], ['verwerfen', 'worse than I thought']);
+  assert.deepEqual([u.urteil, u.notiz], ['verwerfen', 'worse than I thought']); assert.equal(b.stand().index, 0);
+  await doc.druecke({ key: 'ArrowRight' }); await doc.druecke({ key: 'ArrowLeft' }); assert.equal(feld.value, 'worse than I thought');
+});
+
+test('controller: the playback buttons do what the keys do', async (t) => {
+  const { b } = await bench(t);
+  await klickAuf(b, { hbLauf: 'umschalten' }); assert.equal(b.stand().spielt, false);
+  await klickAuf(b, { hbLauf: 'umschalten' }); assert.equal(b.stand().spielt, true);
+  await klickAuf(b, { hbLauf: 'weiter' }); assert.equal(b.stand().aktuell.name, 'Bravo');
+  await klickAuf(b, { hbLauf: 'zurueck' }); assert.equal(b.stand().aktuell.name, 'Alpha');
 });
 
 test('controller: a refused start shows the sentence of the server and the keys do nothing harmful', async (t) => {
@@ -168,6 +199,46 @@ test('controller: a refused start shows the sentence of the server and the keys 
   assert.ok(b.zustand.fehler.length > 0);
   await doc.druecke({ key: '1' }); await doc.druecke({ key: ' ' });
   assert.ok(b.zustand.fehler.length > 0);
+});
+
+// ---- effects: dry and wet (key D, two buttons in the card) --------------------------------------------------------------------------------------------
+
+test('key D asks for the other side of an effect; modifiers keep it for the page', () => {
+  assert.deepEqual(tasteAktion(T('d')), { aktion: 'dry', wiederholt: false }); assert.equal(tasteAktion(T('D', { repeat: true })).wiederholt, true);
+  assert.equal(tasteAktion(T('d', { ctrlKey: true })), null);
+});
+
+test('card: an effect says which side sounds, on what, and what the preset does to the level by itself; an instrument shows none of it', () => {
+  const fx = { dry: false, material: '909 <groove>', vs_dry_lu: 3.2, vs_dry_peak_db: -1.5 };
+  const wet = karteHtml({ ...STAND, aktuell: { ...STAND.aktuell, effect: fx } });
+  assert.match(wet, /data-hb-dry="0"[^>]*aria-pressed="true"/); assert.match(wet, /data-hb-dry="1"[^>]*aria-pressed="false"/);
+  assert.ok(wet.includes('playing through the effect on headphones'), wet);
+  assert.ok(wet.includes('909 &lt;groove&gt;') && !wet.includes('<groove>'));
+  assert.ok(wet.includes('+3.2 LU') && wet.includes('peak -1.5 dB') && wet.includes('matched to the same loudness'), wet);
+  const dry = karteHtml({ ...STAND, aktuell: { ...STAND.aktuell, effect: { ...fx, dry: true } } });
+  assert.match(dry, /data-hb-dry="1"[^>]*aria-pressed="true"/);
+  assert.ok(dry.includes('playing DRY, without the effect, on headphones'), dry);
+  assert.ok(karteHtml({ ...STAND, spielt: false, aktuell: { ...STAND.aktuell, effect: { ...fx, dry: true } } }).includes('stopped, set to DRY'));
+  const ohne = karteHtml(STAND);
+  assert.ok(!ohne.includes('data-hb-dry') && !ohne.includes('hb-ab'));
+});
+
+test('controller: D and the two buttons switch dry and wet on the running bench; D on an instrument does nothing', async (t) => {
+  const renderer = rendererAttrappe(), vorhoer = renderer.vorhoer;
+  renderer.vorhoer = async (id, opt) => ({ ...(await vorhoer(id, opt)), ...(id.includes(':eq/') ? { effect: { material: 'groove', title: '909 groove', loop_s: 7.5, wet_s: 7.54, vs_dry_lu: 2, vs_dry_peak_db: 1 } } : {}) });
+  const prepare = (s) => s.speicher.speichere({ name: 'Tilt', geraet: 'eq', werte: { out: 1 }, beschreibung: { art: 'eq', unterart: 'tilt', charakter: ['warm'], genre: ['techno'], einsatz: ['drop'], energie: 3, text: 'An EQ for the bench.' } });
+  const { b, doc, kopf } = await bench(t, { renderer, prepare, ids: ['nutzer:eq/tilt', 'nutzer:rb338/alpha'] });
+  const switched = [];
+  kopf.switchSection = (a) => switched.push(a.from_s);
+  assert.equal(b.stand().aktuell.effect.dry, false);
+  await doc.druecke({ key: 'd' }); assert.equal(b.stand().aktuell.effect.dry, true);
+  await doc.druecke({ key: 'd', repeat: true }); assert.equal(b.stand().aktuell.effect.dry, true, 'held down: once');
+  await klickAuf(b, { hbDry: '0' }); assert.equal(b.stand().aktuell.effect.dry, false);
+  await klickAuf(b, { hbDry: '0' }); assert.equal(b.stand().aktuell.effect.dry, false, 'a button names the side it wants');
+  await klickAuf(b, { hbDry: '1' }); assert.equal(b.stand().aktuell.effect.dry, true);
+  assert.deepEqual(switched, [0, 7.54, 7.54, 0]);
+  await doc.druecke({ key: 'ArrowRight' }); assert.equal(b.stand().aktuell.name, 'Alpha');
+  await doc.druecke({ key: 'd' }); assert.equal(b.zustand.fehler, ''); assert.equal(switched.length, 4);
 });
 
 // ---- take a verdict back (key U, a button in the card) and jump to a place of the queue (a click) ----------------------------------------------------
@@ -221,6 +292,20 @@ test('controller: key U right after a verdict takes the LAST verdict back and ju
   assert.equal(b.zustand.fehler, ''); assert.equal(b.stand().aktuell.name, 'Bravo');
 });
 
+test('controller: a verdict refused because the preset changed says so on the card', async (t) => {
+  const { b, doc, speicher } = await bench(t);
+  const g = speicher.lies('nutzer', 'rb338', 'alpha');
+  speicher.speichere({ name: 'Alpha', geraet: 'rb338', werte: { cutoff: 2400 }, beschreibung: g.beschreibung }, { ueberschreiben: true });
+  await doc.druecke({ key: '3' });
+  assert.equal(b.stand().aktuell.name, 'Alpha'); assert.equal(b.stand().aktuell.urteil, null);
+  assert.match(b.zustand.warnung, /changed since you heard it/);
+  await WARTE(80);   // the poll keeps the line
+  assert.match(b.zustand.warnung, /changed since you heard it/);
+  assert.match(karteHtml(b.stand(), { warnung: b.zustand.warnung }), /hb-warn" role="alert">this preset changed/);
+  await doc.druecke({ key: '3' });
+  assert.equal(b.zustand.warnung, ''); assert.equal(b.stand().aktuell.name, 'Bravo');
+});
+
 test('controller: the TAKE BACK button does the same as U', async (t) => {
   const { b, doc } = await bench(t);
   await doc.druecke({ key: '3' }); await doc.druecke({ key: 'ArrowLeft' });
@@ -252,8 +337,11 @@ test('card: a draft carries the DRAFT badge, a library preset does not; the line
   assert.match(karteHtml(STAND, { hinweis: 'Kept: <b>' }), /hb-gut[^>]*>Kept: &lt;b&gt;/);
   assert.equal(befoerdertText({ befoerdert: { von: 'entwurf:baukasten/x', nach: 'nutzer:baukasten/x-2' } }), 'Kept: the draft is now the preset x-2 in your library.');
   assert.equal(befoerdertText({ ok: true }), '');
-  assert.deepEqual(entwurfIds({ entwuerfe: [{ id: 'entwurf:baukasten/a', urteil: null }, { id: 'entwurf:baukasten/b', urteil: { urteil: 'verwerfen' } }] }), ['entwurf:baukasten/a']);
-  assert.deepEqual(entwurfIds({}), []);
+  const drafts = newDrafts({ entwuerfe: [{ id: 'entwurf:baukasten/a', urteil: null }, { id: 'entwurf:baukasten/b', urteil: { urteil: 'verwerfen' } }] });
+  assert.deepEqual(drafts.map((e) => e.id), ['entwurf:baukasten/a']);
+  assert.deepEqual(benchIds(['werk:rb338/x', 'nutzer:rb338/y'], drafts, true), ['entwurf:baukasten/a', 'werk:rb338/x', 'nutzer:rb338/y'], 'the new ones first');
+  assert.deepEqual(benchIds(['werk:rb338/x'], drafts, false), ['werk:rb338/x'], 'without "unheard only" the list as it stands');
+  assert.deepEqual(newDrafts({}), []);
 });
 
 test('controller: a bench the hand already started with drafts is joined as it is; keeping a draft shows where it went', async (t) => {

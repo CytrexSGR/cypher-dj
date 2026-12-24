@@ -69,7 +69,13 @@ fi
 
 # 4 PipeWire
 if command -v pw-link >/dev/null 2>&1 && timeout 15 pw-link -o >/dev/null 2>&1; then
-  zeile OK pipewire "PipeWire answers" ""
+  # 1.6.0 to 1.6.3 (Ubuntu 26.04 ships 1.6.2): a MIDI port that vanished while it was cabled stays in the list the sound server plays from, and the
+  # next cable crashes it (alsa-seq-bridge.c, do_port_set_io; measured with 1.6.2-1ubuntu1.3, gone with 1.6.4)
+  PWV=$(timeout 5 pw-link --version 2>/dev/null | sed -n 's/^Linked with libpipewire //p')
+  case "$PWV" in
+    1.6.[0-3]) zeile NOTE pipewire "PipeWire $PWV answers; the sound server of this version crashes when a MIDI controller in use is unplugged and comes back (the music stops for about four seconds and returns by itself)" "plug your controllers in before you play and leave them in; PipeWire 1.6.4 has the correction";;
+    *) zeile OK pipewire "PipeWire answers" "";;
+  esac
 else
   zeile PROBLEM pipewire "PipeWire is not reachable (pw-link failed)" "start it: systemctl --user start pipewire pipewire-pulse wireplumber"
 fi

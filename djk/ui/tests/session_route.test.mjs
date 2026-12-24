@@ -27,7 +27,6 @@ async function aufbau(t, { projekt = true } = {}) {
   const ld = loopdeckBereich(ctx, z.zugang, { jetzt: () => 5000, frames });
   const zugang = projekt ? z.zugang : { ...z.zugang, offen: () => ({ ...z.zugang.offen(), projekt: neuesProjekt('prod') }) };
   const bereich = sessionBereich(ctx, zugang, ld, { frames, ladenGesperrt: () => sperre.an });
-  await z.aendern([{ befehl: 'loopdeck_neu', platz: 1 }, { befehl: 'loopdeck_neu', platz: 2 }]);
   const sp = () => z.projekt().spuren.filter((s) => s.zellen);
   const s = sp();
   await z.aendern([
@@ -51,7 +50,7 @@ test('GET /session/stand equals sessionStand of the open live project; with a pr
   assert.equal(a.code, 200);
   const erwartet = sessionStand(z.projekt(), (id) => z.ld.spalten(z.projekt()).find((x) => x.spur.id === id).lauf, frames, { beat: 10.3, bpm: 120 });
   assert.deepEqual(a.j, erwartet);
-  assert.equal(a.j.container[2].spalten.length, 4);
+  assert.equal(a.j.container.at(-1).spalten.length, 8);
   const y = await aufbau(t, { projekt: false });
   const b = y.bereich.stand();
   assert.deepEqual([b.code, b.j.ok, b.j.grund, typeof b.j.text], [409, false, 'kein_projekt', 'string']);
@@ -281,7 +280,7 @@ test('HTTP: the routes and their guards', async (t) => {
     await r.handler(q, aus, new URL('http://x/'));
     return { code: aus.code, j: JSON.parse(aus.text) };
   };
-  assert.equal((await ruf(routen[0])).j.container.length, 4);
+  assert.equal((await ruf(routen[0])).j.container.length, z.projekt().plaetze.length);
   const a = await ruf(routen[3], { zeile: 1 });
   assert.deepEqual([a.code, a.j.ok, a.j.ab_beat], [200, true, 12]);
   const b = await ruf(routen[1], { spur_id: 'nope', zelle: 1 });

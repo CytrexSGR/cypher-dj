@@ -3,7 +3,6 @@
 // no process, no core. The server run lives in areas/proj/output.ts (Ausgabe.resample).
 import { fuehreListeAus } from './commands.ts';
 import { FREEZE_MAX_BEATS, istWirt, klingendeNoten } from './freeze.ts';
-import { PAN_MITTE_DB } from './merge.ts';
 import { nachkommen } from './routing_rules.ts';
 import { stempelKarte, type TempoEintrag } from './tempo_rechnung.ts';
 import { MAX_SPUREN, sucheGruppe, sucheSpur, type Herkunft, type Projekt, type Spur } from './model.ts';
@@ -81,8 +80,5 @@ export function baueResampleProjekt(p0: Projekt, z: ResamplePlan, datei: { sha25
   if (z.index < p.spuren.length - 1) p = lauf(p, { befehl: 'spur_verschieben', spur_id: id, index: z.index });
   p = lauf(p, { befehl: 'clip_neu', spur_id: id, art: 'audio', start_beat: z.von, laenge_beats: z.bis - z.von, sha256: datei.sha256,
     pfad_hinweis: datei.pfad, name });
-  const c = sucheSpur(p, id)!.clips[0];
-  // the tap holds the pan law of the source already, the new track applies it once more at pan 0 (same compensation as the merge)
-  p = lauf(p, { befehl: 'clip_aendern', clip_id: c.id, gain_db: PAN_MITTE_DB });
   return { projekt: p, spurId: id };
 }

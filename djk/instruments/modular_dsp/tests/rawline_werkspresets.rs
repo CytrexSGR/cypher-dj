@@ -1,4 +1,4 @@
-//! RAWLINE task 27: the eight factory presets of `rawline-stimme` ([D23], `build_rawline_presets.py`) load on the shipped graph, are not silent and sit in
+//! RAWLINE task 27: the factory presets of `rawline-stimme` (eight of [D23], `build_rawline_presets.py`, and the bred ones) load on the shipped graph, are not silent and sit in
 //! the loudness window of `lautheit.json` (target and window of the rule; a preset that cannot has its own `ausnahmen` entry `rawline-stimme/<file stem>` with
 //! a reason: the exception of the whole graph does not count here, so a preset cannot hide behind it).
 use baukasten_dsp::lautheit::*;
@@ -14,7 +14,7 @@ fn eintrag() -> Eintrag {
 #[test]
 fn die_acht_werkspresets_laden_auf_dem_ausgelieferten_graphen() {
     let ps = presets(GRAPH);
-    assert_eq!(ps.len(), 8, "eight presets of [D23]: {:?}", ps.iter().map(|p| &p.name).collect::<Vec<_>>());
+    assert_eq!(ps.iter().filter(|p| p.name.starts_with("rawline-stimme-")).count(), 8, "eight presets of [D23] (the others are bred): {:?}", ps.iter().map(|p| &p.name).collect::<Vec<_>>());
     let g: Value = serde_json::from_str(&std::fs::read_to_string(eintrag().pfad).unwrap()).unwrap();
     let knoepfe: BTreeSet<usize> = g["knoten"].as_array().unwrap().iter().filter(|k| k["art"] == "regler")
         .map(|k| k["nr"].as_u64().unwrap() as usize).collect();
@@ -58,39 +58,10 @@ fn jedes_werkspreset_ist_nicht_stumm_und_liegt_im_lautheitsfenster() {
 // The voice was trimmed to -21.4 LUFS on this line (tests/rawline_stimme.rs `typische_linie`), so a preset is held to the same line: two held 2 s notes
 // (the reference phrase of the general rule) fall through the amplifier decay and say little about a bass line.
 
-const SR: f32 = 48_000.0;
-
-/// sixteen steps in the low register, four accents, two slides, 125 BPM, gate 0.5 of a step, 0.3 s of tail (the line of `rawline_stimme.rs`)
 fn linie_lufs(p: &Preset) -> (f64, f64) {
-    use baukasten_dsp::uebersetze;
-    let e = eintrag();
-    let json = std::fs::read_to_string(&e.pfad).unwrap();
-    let mut pr = uebersetze(&json, SR).unwrap();
-    pr.setze_takt(0.0, 125.0 / 60.0 / SR as f64);
-    for (nr, w) in &p.regler {
-        pr.setze_regler(*nr, *w);
-    }
-    let noten = [36u8, 36, 48, 36, 39, 36, 43, 36, 36, 48, 36, 39, 36, 41, 43, 36];
-    let (akzent, slide) = ([3usize, 7, 10, 14], [5usize, 12]);
-    let schritt = (60.0 / 125.0 / 4.0 * SR as f64).round() as usize;
-    let mut y = Vec::new();
-    for (i, &n) in noten.iter().enumerate() {
-        pr.setze_regler(25, akzent.contains(&i) as u8 as f32);
-        pr.setze_regler(26, slide.contains(&i) as u8 as f32);
-        pr.note_an(n, 0.8);
-        for s in 0..schritt {
-            if s == schritt / 2 && !(i + 1 < noten.len() && slide.contains(&(i + 1))) {
-                pr.note_aus(n);
-            }
-            let (l, r) = pr.sample_stereo();
-            y.push(0.5 * (l + r));
-        }
-    }
-    for _ in 0..(0.3 * SR as f64) as usize {
-        let (l, r) = pr.sample_stereo();
-        y.push(0.5 * (l + r));
-    }
-    (lufs_fenster(&y, &y, 0, y.len()), spitze_db(&y, &y))
+    let mut pr = baukasten_dsp::uebersetze(&std::fs::read_to_string(eintrag().pfad).unwrap(), 48_000.0).unwrap();
+    for (nr, w) in &p.regler { pr.setze_regler(*nr, *w); }
+    rawline_linie(&mut pr)
 }
 
 #[test]

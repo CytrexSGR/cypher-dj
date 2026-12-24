@@ -148,3 +148,14 @@ test('datei honours grenzen.muss_existieren (default true)', (t) => {
   fs.mkdirSync(path.join(d, 'ordner'));
   nein(pruefeWert(E('datei', { muss_existieren: false }), path.join(d, 'ordner'), umwelt), 'ungueltig');
 });
+
+test('headphones: off or one of the listed choices', (t) => {
+  const { umwelt } = welt(t);
+  const u = { ...umwelt, headphones: ['alsa_output.x', 'alsa_output.x:rear'] };
+  ok(pruefeWert(E('headphones'), 'off', umwelt), 'off');
+  ok(pruefeWert(E('headphones'), 'alsa_output.x', u), 'alsa_output.x');
+  ok(pruefeWert(E('headphones'), 'alsa_output.x:rear', u), 'alsa_output.x:rear');
+  nein(pruefeWert(E('headphones'), 'alsa_output.y', u), 'ungueltig');
+  nein(pruefeWert(E('headphones'), 'cypher_stumm', u), 'ungueltig');
+  nein(pruefeWert(E('headphones'), '', u), 'ungueltig');
+});

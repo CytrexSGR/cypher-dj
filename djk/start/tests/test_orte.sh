@@ -9,6 +9,8 @@
 #   O4 CYPHERDJ_NODE wins over the root; CYPHERDJ_STRUDEL wins over the root; STRUDEL_PAKETE's parent wins over both;
 #      a missing CYPHERDJ_STRUDEL folder is an error (2) naming the variable
 #   O5 orte_vst3_pfade: order, empty elements ignored
+#   O7 orte_python: candidate order, only executable paths, python3 fallback; the interpreter resolved for this checkout is executable
+#   O8 no tracked file under djk/ names the removed werkstatt venv
 set -uo pipefail
 HIER=$(cd "$(dirname "$0")" && pwd)
 START=$(cd "$HIER/.." && pwd)
@@ -108,6 +110,42 @@ pruef $? "O6 djk-start erzeuger line with CYPHERDJ_STRUDEL: grant and setenv nam
 A=$(erz "$R2")
 grep -qF -- "--setenv=STRUDEL_PAKETE=$H/strudel/packages " <<<"$A" && grep -qF -- "--allow-fs-read=$H/strudel " <<<"$A"
 pruef $? "O6 djk-start erzeuger line default: grant and setenv name \$HOME/strudel"
+
+# O7 orte_python: a fake root of real folders (mkroot would link djk/ to this checkout); not a git repository, so the main checkout steps are skipped
+py7() {  # $1 root folder, the rest: extra env assignments; prints what orte_python answers under set -euo pipefail
+  local f=$1; shift
+  env -i PATH="$PATH" HOME="$H" DJK="$f/djk" "$@" bash -c 'set -euo pipefail; . "$DJK/start/orte.sh"; orte_python'
+}
+py7root() { local f=$O/py$1; mkdir -p "$f/djk/start"; cp "$START/orte.sh" "$START/ports.sh" "$f/djk/start/"; echo "$f"; }
+pystub() { mkdir -p "$(dirname "$1")"; printf '#!/bin/sh\n' > "$1"; [ "${2:-x}" = x ] && chmod +x "$1"; return 0; }
+F=$(py7root a); pystub "$F/djk/workshop/.venv/bin/python"
+[ "$(py7 "$F")" = "$F/djk/workshop/.venv/bin/python" ]
+pruef $? "O7a workshop venv executable: prints $F/djk/workshop/.venv/bin/python"
+F=$(py7root b); pystub "$F/djk/workshop/.venv/bin/python"; pystub "$O/elsewhere/mypython"
+[ "$(py7 "$F" CYPHERDJ_PYTHON="$O/elsewhere/mypython")" = "$O/elsewhere/mypython" ]
+pruef $? "O7b CYPHERDJ_PYTHON (executable) wins over the workshop venv: prints $O/elsewhere/mypython"
+F=$(py7root c); pystub "$F/.venv/bin/python"
+[ "$(py7 "$F" CYPHERDJ_PYTHON="$O/does/not/exist")" = "$F/.venv/bin/python" ]
+pruef $? "O7c CYPHERDJ_PYTHON that does not exist is skipped: prints $F/.venv/bin/python"
+F=$(py7root d)
+[ "$(py7 "$F")" = python3 ]
+pruef $? "O7d nothing present: prints python3"
+F=$(py7root e); pystub "$F/djk/workshop/.venv/bin/python" no
+[ "$(py7 "$F")" = python3 ]
+pruef $? "O7e workshop venv present but not executable: prints python3"
+P=$(env -i PATH="$PATH" HOME="$H" DJK="$DJK_ECHT" bash -c 'set -euo pipefail; . "$DJK/start/orte.sh"; orte_python'); RC=$?
+[ "$RC" = 0 ] && command -v "$P" >/dev/null && [ -x "$(command -v "$P")" ]
+pruef $? "O7f the interpreter resolved for this checkout is executable (rc $RC: $P)"
+
+# O8 guard: no tracked file under djk/ names the removed venv (the pattern is built from two pieces so this file does not match itself)
+if git -C "$DJK_ECHT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  pat='[^a-z]werk''statt/\.venv'
+  treffer=$(git -C "$DJK_ECHT" grep -lE "$pat" -- . || true)
+  [ -z "$treffer" ]
+  pruef $? "O8 no file under djk/ names the removed venv${treffer:+: $treffer}"
+else
+  pruef 0 "O8 skipped (not a git checkout)"
+fi
 
 echo "$OK OK, $FEHL FEHL"
 [ "$FEHL" = 0 ]

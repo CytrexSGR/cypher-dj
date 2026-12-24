@@ -38,6 +38,8 @@ function freieNoten(pads, anzahl) {
   return aus;
 }
 const hatFreieNote = (pads) => pads.filter((p) => p.note < BASIS_NOTEN).length < BASIS_NOTEN;
+/** The first free pad of the kit (the first empty cell of the grid), null when the base kit is full. */
+export const ersteFreieNote = (pads) => freieNoten(pads ?? [], 1)[0] ?? null;
 
 /** Number of pages: the pads plus one empty cell to add a sound to, as long as the base kit has a free note (at least 1 page). */
 export function seitenZahl(pads, proSeite = SEITE_PADS) {
@@ -86,6 +88,19 @@ export function welleAbfrage(z, note, n = WELLE_PAARE) {
 export function vorhoerKoerper(z, note) {
   const t = teilVonNote(z, note);
   return { name: t.name, pad: t.note };
+}
+/** Where the pads of a controller are, from the answer of GET /controller/fokus (the same object as the `controller_fokus` event): 'hier' they play the rack of
+ *  stream 1, 'ohne' the rack is in front but no controller has pads, 'weg' they play something else, null unknown (no answer yet, or a stream the pads never play). */
+export function padsOrt(lage, strom) {
+  if (strom !== 1 || !Array.isArray(lage?.pads)) return null;
+  if (lage.pads.some((p) => p.art === 'strom')) return 'hier';
+  return lage.pads.length === 0 && /^rack-/.test(lage.fokus?.seite ?? '') ? 'ohne' : 'weg';
+}
+/** The velocity 40..127 of a press at `y` pixels below the top of a pad of height `h`: the top is hardest, the middle 100 (as before), the bottom soft. */
+export function anschlagAusHoehe(y, h) {
+  if (!(h > 0)) return 100;
+  const f = Math.max(0, Math.min(1, 1 - y / h));
+  return Math.round(f >= 0.5 ? 100 + (f - 0.5) * 54 : 40 + f * 120);
 }
 /** The kits of the quick chips: the current one first, then the last used, then the rest, no doubles, at most SCHNELL_KITS_MAX. */
 export function schnellKits(aktuell, zuletzt, weitere) {

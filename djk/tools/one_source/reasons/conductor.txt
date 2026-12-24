@@ -1,0 +1,2 @@
+# one-source fence, reasons of area conductor: <path> TAB <tag> TAB <reason>; one line per (path, tag) of a phase3: or not-a-count: line
+# in djk/tools/one_source/conductor.txt or sites/conductor.txt. A tripwire reason names the file of its tie. Written by a reader of every site.

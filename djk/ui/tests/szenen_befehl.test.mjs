@@ -5,9 +5,9 @@ import { neuesProjekt, pruefeFehler, pruefeProjekt } from '../project/model.ts';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { szeneAusMutes } from '../project/commands_szenen.ts';
 import { wende } from '../project/patch.ts';
-import { kopie } from './support/project.mjs';
+import { kopie, livePlayer } from './support/project.mjs';
 
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }]; return p; };
+const live = () => livePlayer();
 const lauf = (p, ...b) => fuehreListeAus(kopie(p), b).projekt;
 const ergebnis = (p, ...b) => fuehreListeAus(kopie(p), b);
 const grund = (p, b) => { try { fuehreListeAus(kopie(p), [b]); return null; } catch (e) { assert.ok(e instanceof BefehlFehler, String(e)); return e.grund; } };
@@ -124,7 +124,9 @@ test('project without szenen loads and saves unchanged; a wrong field is refused
   assert.equal('szenen' in p, false);
   const u = pruefeProjekt(kopie(p));
   assert.ok('projekt' in u);
-  assert.equal(JSON.stringify(u.projekt), JSON.stringify(p));
+  // the live deck project is lifted to the loop player on this load; from then on a load changes nothing and no scenes appear
+  assert.equal('szenen' in u.projekt, false);
+  assert.equal(JSON.stringify(pruefeProjekt(kopie(u.projekt)).projekt), JSON.stringify(u.projekt));
   const a = id(p, 'A');
   const gut = { ...kopie(p), szenen: [null, null, null, null, null, null, null, { an: [a], aus: [] }] };
   assert.equal(pruefeFehler(gut), null);

@@ -195,8 +195,8 @@ int main() {
     const auto mit_liste = [&](const json& l) { return strom({{"einlauf", {{"n", l}}}}); };
     PRUEF(grund(mit_liste(ereignis)).empty());
     PRUEF(grund(mit({{"maschine", 0}})) == "zellen_ungueltig");
-    PRUEF(grund(mit({{"maschine", 5}})) == "zellen_ungueltig");
-    PRUEF(grund(mit({{"maschine", 4}})).empty());
+    PRUEF(grund(mit({{"maschine", cdj::PULT_MACHINE_PLACES + 1}})) == "zellen_ungueltig");   // the loop player place takes no machine
+    PRUEF(grund(mit({{"maschine", cdj::PULT_MACHINE_PLACES}})).empty());
     PRUEF(grund(mit({{"id", nullptr}})) == "zellen_ungueltig");
     PRUEF(grund(mit({{"mzellen", json::array()}})) == "zellen_ungueltig");
     PRUEF(grund(mit({{"mzellen", json::object()}})) == "zellen_ungueltig");
@@ -208,7 +208,8 @@ int main() {
     PRUEF(grund(strom({{"pass_beats", 256}})).empty());
     PRUEF(grund(strom({{"schleife", json::array()}})) == "zellen_ungueltig");
     PRUEF(grund(strom({{"einlauf", nullptr}})) == "zellen_ungueltig");
-    PRUEF(grund(strom({{"regler", json::array({json::array({7, 0.5})})}})) == "zellen_ungueltig");        // rb338 has parameters 0..6
+    PRUEF(grund(strom({{"regler", json::array({json::array({8, 0.5})})}})) == "zellen_ungueltig");        // rb338 has parameters 0..7
+    PRUEF(grund(strom({{"regler", json::array({json::array({7, 0.5})})}})) != "zellen_ungueltig");        // tune in a kit loads (found live 2026-12-22)
     PRUEF(grund(strom({{"regler", json::array({json::array({6, 0.5})})}})).empty());
     PRUEF(grund(strom({{"regler", json::array({json::array({0, 1.5})})}})) == "zellen_ungueltig");
     {

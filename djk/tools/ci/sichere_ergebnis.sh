@@ -11,7 +11,7 @@
 # run of the branch tests what changed since that commit plus those whole suites (gruene_basis.sh prints `<sha> rot <suites>`). No marker when no suite can be named
 # (a suite that did not run, a folder without result): that run then measures against the older basis. The newest 50 red markers are kept.
 # <sha>.dateien beside it names the failed test files (see below); the next quick run re-runs those files for a node or pytest suite instead of the whole suite.
-# The flaky list of the run (flaky.txt: suite, test) is appended to $CI_ERGEBNISSE/flaky-verlauf.txt, which is never cleaned: a test that shows up in 3 runs is the next one to fix.
+# The flaky list of the run (flaky.txt: suite, test) is appended to $CI_ERGEBNISSE/flaky-verlauf.txt, which is never cleaned. djk/tools/ci/flaky_tasks.py then writes <name>/flaky-rule.txt: each test of this run with 3 or more runs in 14 days (dry run; CI_FLAKY_TASKS_OPEN=1 opens a kanban task).
 D=${1:-.ci-ergebnis}; N=${2:-lauf}; SHA=${3:-}; ART=${4:-full}; REF=${5:-}
 Z=${CI_ERGEBNISSE:-$HOME/cypherdj-ci/ci-ergebnis}
 [ -d "$D" ] || exit 0
@@ -23,6 +23,7 @@ if ls "$D"/ui-seriell-*.log > /dev/null 2>&1; then
 fi
 mkdir -p "$Z" && rm -rf "${Z:?}/$N" && cp -r "$D" "$Z/$N"
 [ -s "$D/flaky.txt" ] && sed "s#^#$(date -u +%FT%TZ) $N\t#" "$D/flaky.txt" >> "$Z/flaky-verlauf.txt"
+[ -s "$D/flaky.txt" ] && python3 "$REPO/djk/tools/ci/flaky_tasks.py" "$Z/flaky-verlauf.txt" "$D/flaky.txt" --out "$Z/$N/flaky-rule.txt" ${CI_FLAKY_TASKS_OPEN:+--open} > /dev/null 2>&1 || true
 ls -dt "$Z"/*/ 2>/dev/null | tail -n +7 | xargs -r rm -rf
 if [ -n "$SHA" ] && grep -q '^Result: GREEN' "$D/SUMMARY.md" 2>/dev/null; then
   G=${CI_GRUEN:-$HOME/cypherdj-ci/gruen}; mkdir -p "$G" && printf '%s\nbasis=%s\n' "$N" "$ART" > "$G/$SHA"

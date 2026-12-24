@@ -3,10 +3,10 @@
 import { standardRuf } from './util.js';
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-// Sources of a module for a loop deck cell (loop deck P4): the main loop and each stem the module really has (`stem_namen` of GET /module).
+// Sources of a module for a loop player cell (loop deck P4): the main loop and each stem the module really has (`stem_namen` of GET /module).
 const quellenHtml = (m) => {
-  const eine = (text, quelle) => `<span class="modul-quelle"><span class="modul-ziehen" draggable="true" data-modul-quelle="${esc(JSON.stringify(quelle))}" title="Drag onto a loop deck cell">${esc(text)}</span>`
-    + [1, 2].map((n) => `<button type="button" class="tb tb-klein tb-bereich" data-modul-laden="${n}" data-modul-quelle="${esc(JSON.stringify(quelle))}" title="Load into the selected cell of loop deck ${n}">→ L${n}</button>`).join('') + '</span>';
+  const eine = (text, quelle) => `<span class="modul-quelle"><span class="modul-ziehen" draggable="true" data-modul-quelle="${esc(JSON.stringify(quelle))}" title="Drag onto a cell of the loop player">${esc(text)}</span>`
+    + `<button type="button" class="tb tb-klein tb-bereich" data-modul-laden="1" data-modul-quelle="${esc(JSON.stringify(quelle))}" title="Load into the selected cell of the loop player, else its first empty one">→ LOOP</button></span>`;
   return eine('Main loop', { modul: m.id }) + (m.stems ? (m.stem_namen ?? []).map((s) => eine(s, { modul: m.id, stem: s })).join('') : '');
 };
 
@@ -19,7 +19,7 @@ export function modulZeilen(liste) {
 }
 
 /** Binds the tab. ruf(methode, pfad, body?) -> {code, j}, melde(text) shows a message; both default to fetch and nothing. */
-export function bindeModule({ reiter, tabelle, ruf, melde = () => {}, laden = null }) {   // laden(deck, quelle): into a loop deck (ladeInDeck of the loop deck view)
+export function bindeModule({ reiter, tabelle, ruf, melde = () => {}, laden = null }) {   // laden(quelle): into the loop player (ladeInPlayer of the player view)
   const http = ruf ?? standardRuf;
   tabelle.innerHTML = '<div class="lib-filter"><input type="search" data-modul-suche aria-label="Search modules" placeholder="Search modules: title, artist, set, date, key" autocomplete="off"></div>'
     + '<table><thead><tr><th>Title</th><th>Artist</th><th>Key</th><th>Date</th><th>Set</th><th></th></tr></thead><tbody data-modul-liste></tbody></table>';
@@ -32,7 +32,8 @@ export function bindeModule({ reiter, tabelle, ruf, melde = () => {}, laden = nu
   };
   const setze = async (id) => {
     const a = await http('POST', '/modul/einsetzen', { modul_id: id });
-    melde(a.code === 200 ? `Module placed as group ${a.j.name}${a.j.audio_fehlt ? ' (some audio is missing)' : ''}` : (a.j?.text ?? 'The module was not placed'));
+    melde(a.code === 200 ? `Module placed as group ${a.j.name}${a.j.audio_fehlt ? ' (some audio is missing)' : ''}${a.j.hinweis ? `; ${a.j.hinweis}` : ''}`
+      : (a.j?.text ?? 'The module was not placed'));
   };
   reiter.addEventListener('click', lade);
   suche.addEventListener('keydown', (e) => { if (e.key === 'Enter') lade(); });
@@ -40,7 +41,7 @@ export function bindeModule({ reiter, tabelle, ruf, melde = () => {}, laden = nu
     const b = e.target?.closest?.('[data-modul-setzen]');
     if (b) { setze(b.dataset.modulSetzen); return; }
     const l = e.target?.closest?.('[data-modul-laden]');
-    if (l && laden) { try { laden(Number(l.dataset.modulLaden), JSON.parse(l.dataset.modulQuelle)); } catch { /* malformed attribute: nothing to load */ } }
+    if (l && laden) { try { laden(JSON.parse(l.dataset.modulQuelle)); } catch { /* malformed attribute: nothing to load */ } }
   });
   liste.addEventListener('dragstart', (e) => {
     const z = e.target?.closest?.('[data-modul-quelle]');

@@ -1,0 +1,7 @@
+# cypher-dj: the logged-in user may open the Native Instruments controllers the bridge (djk/hand_bruecke) drives:
+# Traktor Kontrol S8 (17cc:1370) and Maschine MK2 (17cc:1140), their USB device node and their hidraw nodes.
+# The file name starts with 70 on purpose: the uaccess tag is applied by 73-seat-late.rules, so it has to be set before.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="17cc", ATTR{idProduct}=="1370", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="17cc", ATTR{idProduct}=="1140", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="17cc", ATTRS{idProduct}=="1370", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="17cc", ATTRS{idProduct}=="1140", TAG+="uaccess"

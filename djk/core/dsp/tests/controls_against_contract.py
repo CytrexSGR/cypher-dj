@@ -37,7 +37,7 @@ def zahl(t):
 
 def vertrag_zeilen(text):
     """{pfad: (min, max, vorgabe|None, ms, form)} aus den Zeilen `| `<k>/…` | …` von §1.5."""
-    ab = text.index('### 1.5 Kanäle und Regler-Pfade')
+    ab = text.index('### 1.5 Channels and control paths')
     bis = text.index('### 1.6', ab)
     erg = {}
     for zeile in text[ab:bis].splitlines():
@@ -45,7 +45,7 @@ def vertrag_zeilen(text):
             continue
         zellen = [z.strip() for z in zeile.strip().strip('|').split('|')]
         pfade = [p.replace('<k>/', '').lstrip('/') for p in re.findall(r'`([^`]+)`', zellen[0])]
-        if ' bis ' in zellen[0] and len(pfade) == 2:  # `<k>/send/1` bis `/send/4`
+        if ' to ' in zellen[0] and len(pfade) == 2:  # `<k>/send/1` to `/send/4`
             stamm, a = pfade[0].rsplit('/', 1)
             b = pfade[1].rsplit('/', 1)[1]
             pfade = [f'{stamm}/{i}' for i in range(int(a), int(b) + 1)]
@@ -53,16 +53,16 @@ def vertrag_zeilen(text):
             continue
         # Bereich steht in Spalte 3; beim Filter steht er in Spalte 2 und Spalte 3 ist leer
         bereich = zellen[2] if zellen[2] else zellen[1]
-        if '/' in bereich and 'bis' not in bereich:  # Schalter "0/1"
+        if '/' in bereich and ' to ' not in bereich:  # switch "0/1"
             lo, hi = (float(x) for x in bereich.split('/'))
         else:
-            lo, hi = (zahl(x) for x in bereich.split('bis'))
+            lo, hi = (zahl(x) for x in bereich.split(' to '))
         vorgabe = zahl(zellen[3])
-        if vorgabe is None and 'Busse 0' in zellen[3]:
+        if vorgabe is None and 'buses 0' in zellen[3]:
             vorgabe = 0.0
         ms = zahl(zellen[4])
         # Review 04 Punkt 3: B3 schlägt vor, die Kill-Zelle umzuformulieren; "S-Rampe" zählt wie "zweite Ordnung"
-        form = 'zweite_ordnung' if ('zweite Ordnung' in zellen[4] or 'S-Rampe' in zellen[4]) else ('glaettung' if 'Glättung' in zellen[4] else 'rampe')
+        form = 'zweite_ordnung' if ('second order' in zellen[4] or 'S-Rampe' in zellen[4]) else ('glaettung' if 'smoothing' in zellen[4] else 'rampe')
         for p in pfade:
             erg[p] = (lo, hi, vorgabe, ms, form)
     return erg
@@ -118,7 +118,7 @@ def main():
         return 1
     # Self-test 2 (A1b): a mix-tool row with a wrong number is skipped (it is not in the library), a real library row (filter) with a wrong
     # number is still compared. Both edits at once: exactly one deviation, and it is the filter.
-    schwelle, filt = '| `<k>/gate/schwelle` | dBFS | −90 bis 0 |', '| `<k>/filter` | −1 bis +1 | | 0 | 20 ms'
+    schwelle, filt = '| `<k>/gate/schwelle` | dBFS | −90 to 0 |', '| `<k>/filter` | −1 to +1 | | 0 | 20 ms'
     assert schwelle in text and filt in text, 'Self-test 2: gate or filter row is not in the contract'
     zwei = text.replace(schwelle, schwelle.replace('−90', '−80')).replace(filt, filt.replace('20 ms', '30 ms'))
     f_zwei = abgleich(bib, vertrag_zeilen(zwei))

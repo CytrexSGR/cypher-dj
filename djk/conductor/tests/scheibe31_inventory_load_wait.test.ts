@@ -162,6 +162,7 @@ test('laden: bekannte Fassung zur Set-Basis wird kopiert und geladen, Status fer
   assert.equal(erg.fassung, 1);
   // §6.4: Kopie liegt jetzt im Arbeitsbestand
   assert.ok(fs.existsSync(path.join(arbeitsbestand, M1, 'fassungen', `${Math.round(BPM * 1000)}_r1`, 'fassung.json')));
+  assert.ok(fs.existsSync(path.join(bestand, M1, 'used')), 'a load marks the track as used (read by the eviction of the store)');
   const lage = await rpc(m, 'lage', {});
   const ereignisse = (lage.daten.ergebnis as { ereignisse: Array<{ art: string; deck?: number }> }).ereignisse;
   assert.ok(ereignisse.some((e) => e.art === 'geladen' && e.deck === 1), JSON.stringify(ereignisse));
@@ -178,9 +179,14 @@ test('Fehlerfall laden: unbekannte material_id → material_fehlt', async () => 
 
 test('Negativkontrolle zu material_fehlt: dieselbe material_id, aber bekannt, laedt ohne material_fehlt', async () => {
   const m = await WsClient.angemeldet(wsPort, 'mcp', 'l2b');
+  // the copy is already there: the load marks it as used now, so the page server's clean-up of the working stock keeps it
+  const kopf = path.join(arbeitsbestand, M1, 'fassungen', `${Math.round(BPM * 1000)}_r1`, 'fassung.json');
+  const alt = new Date(Date.now() - 86400e3);
+  fs.utimesSync(kopf, alt, alt);
   const r = await rpc(m, 'laden', { deck: 2, material_id: M1 });
   assert.notEqual(r.typ === 'rpc_fehler' ? (r.daten as { code: string }).code : 'ok', 'material_fehlt', JSON.stringify(r));
   assert.equal(r.typ, 'rpc_antwort', JSON.stringify(r));
+  assert.ok(Date.now() - fs.statSync(kopf).mtimeMs < 60e3, 'mtime is now');
   m.schliesse();
 });
 

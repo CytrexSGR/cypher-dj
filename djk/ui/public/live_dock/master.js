@@ -4,6 +4,7 @@
 import { $, zustand } from '../page_state.js';
 import { busStreifenHtml, werkzeugKlickNach } from '../effects.js';
 import { bindeWerkzeug, bindeBus, zeigeWerkzeugIn, zeigeLimiter, limiterJetzt, busGrJetzt, masterLimiterJetzt, sendeWerkzeug } from '../effects_view.js';
+import { waehleSpektrum } from '../effects_gemeinsam.js';
 import { setzeBalken } from '../bedien/meter.js';
 import { neuerDrehknopf } from '../dock/drehknopf.js';
 import { spektrumWert } from './model.js';
@@ -86,7 +87,7 @@ export async function busAktion(ctx, bus, punkt) {
 
 /** The SPECTRUM window; with `kanal` the source is set to that channel first. A second call brings the open window to the front. */
 export function spektrumFenster(ctx, kanal = null) {
-  if (kanal) sendeWerkzeug('spektrum/kanal', spektrumWert(kanal));
+  if (kanal) waehleSpektrum(spektrumWert(kanal));
   const el = $('#spektrum');
   if (!el) return;
   let heim = null, danach = null;

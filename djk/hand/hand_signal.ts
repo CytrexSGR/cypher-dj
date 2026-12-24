@@ -3,7 +3,7 @@
 //     carries the kick, from the ring before the fader (the comparison itself is `tiefVergleich` of mischung.ts).
 // S3: a stream without a slot in the ring (stream 10 on a kern from before wave 28 K4) gets a plain reason where the ring was asked, so the answer
 //     never ends in a bare 409. The reason is built only from the page server's own `kein_ring_kanal`, so it goes away when the kern writes the slot.
-import { type Json, http, isObj } from './hand_core.ts';
+import { type Json, http, isObj, PLACE_STRIPS, PLACES, BK_STREAMS, orList } from './hand_core.ts';
 import { OSZI_KANAELE } from '../ui/ear.ts';
 import { STILL_RMS_DB, notenAusText, tiefVergleich, type NotenAus, type Rolle, type TaktEin } from './mischung.ts';
 
@@ -94,8 +94,7 @@ export async function tiefGegenKick(strom: number, abTakt: number): Promise<{ ti
 }
 
 // S4: the master reads silent while a group carries level. The usual cause is a closed container fader (the group sits in a place, the place feeds one
-// of the four strips). `kanaele` is the channel map of GET /pegel, `projekt` the open project (places and groups) or null when it could not be read.
-const STREIFEN = ['deck/1', 'deck/2', 'pad/1', 'pad/2'];
+// of the container strips). `kanaele` is the channel map of GET /pegel, `projekt` the open project (places and groups) or null when it could not be read.
 const pegelDb = (v: unknown): number | null => (isObj(v) && zahl(v.max_db) ? v.max_db : null);
 export function masterStillSatz(kanaele: unknown, projekt: Json | null): string | null {
   if (!isObj(kanaele)) return null;
@@ -108,15 +107,15 @@ export function masterStillSatz(kanaele: unknown, projekt: Json | null): string 
   const streifenVon = (k: string): string | null => {
     const g = gruppen.find((x) => isObj(x) && `grp/${String(x.nr)}` === k);
     const i = plaetze === null || !isObj(g) ? -1 : plaetze.findIndex((x) => isObj(x) && x.gruppe === g.id);
-    return i >= 0 && i < 4 ? STREIFEN[i] : null;
+    return i >= 0 && i < PLACES ? PLACE_STRIPS[i] : null;
   };
   const wer = laut.length === 1 ? laut[0] : `${laut.slice(0, -1).join(', ')} and ${laut[laut.length - 1]}`;
   const kopf = `the master is silent but ${wer} ${laut.length === 1 ? 'carries' : 'carry'} level: `;
-  if (plaetze === null) return `${kopf}a container fader is closed (read lage deck/1, deck/2, pad/1 or pad/2 fader)`;
+  if (plaetze === null) return `${kopf}a container fader is closed (read lage ${orList(PLACE_STRIPS, ' or ')} fader)`;
   const streifen = [...new Set(laut.map(streifenVon).filter((x): x is string => x !== null))];
   const ohne = laut.filter((k) => streifenVon(k) === null);
   const lese = streifen.map((s) => `${s}/fader`).join(' or ');
-  const teile = [streifen.length > 0 ? `a container fader is closed (read lage ${lese})` : 'a container fader is closed (read lage deck/1, deck/2, pad/1 or pad/2 fader)'];
+  const teile = [streifen.length > 0 ? `a container fader is closed (read lage ${lese})` : 'a container fader is closed (read lage ' + orList(PLACE_STRIPS, ' or ') + ' fader)'];
   if (ohne.length > 0 && streifen.length > 0) teile.push(`${ohne.join(', ')} sits in no container`);
   return kopf + teile.join('; ');
 }
@@ -226,7 +225,7 @@ export function maskiererVon(eintraege: readonly { name: string; rolle: Rolle; f
 // have their slot. `tief` and `satz` (S2): only when the caller says the fader is closed while the generator sounds.
 export async function ringZusatz(strom: number, tiefNoetig: boolean, abTakt: number): Promise<{ ring?: Json; tief?: Json; satz?: string }> {
   try {
-    if (strom >= 5) {
+    if (BK_STREAMS.includes(strom)) {
       const r = await http('GET', `/ohr/takte?kanaele=erz/${strom}&takte=1`);
       if (keinSlot(r)) return { ring: { lesbar: false, grund: keinSlotGrund(`erz/${strom}`, 'klingt') } };
     }

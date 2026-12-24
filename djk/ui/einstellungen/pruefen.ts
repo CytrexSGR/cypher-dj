@@ -5,7 +5,7 @@ import path from 'node:path';
 import { schreibeAtomar as atomar } from '../atomar.ts';
 import type { Eintrag } from './register.ts';
 
-export interface Umwelt { home: string; heim: string; konfig: string; senken?: string[] }
+export interface Umwelt { home: string; heim: string; konfig: string; senken?: string[]; headphones?: string[] }
 export type Ergebnis = { ok: true; wert: string } | { ok: false; grund: 'ungueltig' | 'ordner_fehlt' | 'nicht_beschreibbar'; detail: string };
 
 const nein = (grund: 'ungueltig' | 'ordner_fehlt' | 'nicht_beschreibbar', detail: string): Ergebnis => ({ ok: false, grund, detail });
@@ -113,6 +113,12 @@ export function pruefeWert(e: Eintrag, roh: unknown, u: Umwelt): Ergebnis {
       const s = text();
       if (typeof s !== 'string') return s;
       if (s !== 'cypher_stumm' && !(u.senken ?? []).includes(s)) return nein('ungueltig', `${s} is not a known audio output`);
+      return ja(s);
+    }
+    case 'headphones': {
+      const s = text();
+      if (typeof s !== 'string') return s;
+      if (s !== 'off' && !(u.headphones ?? []).includes(s)) return nein('ungueltig', `${s} is not a known headphone output`);
       return ja(s);
     }
     case 'text': case 'geheim': {

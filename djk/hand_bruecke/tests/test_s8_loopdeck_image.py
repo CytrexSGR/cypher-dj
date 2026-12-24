@@ -1,4 +1,4 @@
-# Tests of the S8 loops view drawing: the column model (pure) and loops_bild (Pillow). No device, no network.
+# Tests of the S8 loops view drawing: the column model (pure) and the loop player panel of the frame (Pillow). No device, no network.
 import sys
 from pathlib import Path
 
@@ -59,62 +59,74 @@ def test_footer_text():
     assert [L.fuss_text(0, "1/4", s).split("  ")[-1] for s in L.SCHICHTEN] == ["FLT", "LO", "MID", "HI", "HALL", "DLY"]
 
 
-@pytest.fixture
-def anzeige():
-    pytest.importorskip("PIL")
-    pytest.importorskip("numpy")
-    import s8_display as s8_anzeige
-    return s8_anzeige
+def loops_image(deck, nr, beat, paar=0, slice_fokus=None, offen=None, schicht="filter", haelfte=None, andere=None):
+    """A frame-sized picture with only the loop player panel of side `nr` on it. `offen` = {track: [field, ...]} not picked up,
+    `andere` = (side letter, half) of the other side when it shows the player too."""
+    np = pytest.importorskip("numpy")
+    image = pytest.importorskip("PIL.Image")
+    draw = pytest.importorskip("PIL.ImageDraw")
+    import s8_frame
+    sicht = L.LoopSicht(nr - 1 if haelfte is None else haelfte)
+    sicht.paar, sicht.schicht = paar, schicht
+    if slice_fokus:
+        sicht.slice, sicht.fokus = True, slice_fokus
+    abholung = {(spur, feld): L.Abholung(nr, spur, feld) for spur, felder in (offen or {}).items() for feld in felder}
+    bridge = {"ansicht": {}, "loops_sicht": {}, "abholung": abholung}
+    if andere:
+        bridge["ansicht"][3 - nr], bridge["loops_sicht"][3 - nr] = "loops", L.LoopSicht(andere[1])
+    img = image.new("RGB", (s8_frame.W, s8_frame.H), s8_frame.HG)
+    s8_frame.loops_panel(draw.Draw(img), {"nr": nr, "lsicht": sicht, "player": deck, "beat": beat, "bridge": bridge})
+    return np.asarray(img).copy()
 
 
 @pytest.mark.parametrize("stand", ["voll", "leer", "none", "dict"])
-def test_loops_bild_has_the_display_size(anzeige, stand):
+def test_the_loop_panel_stays_in_the_picture_zone(stand):
+    import s8_frame
     deck = {"voll": voll, "leer": stand_deck, "none": lambda: None, "dict": dict}[stand]()
     for nr in (1, 2):
-        bild = anzeige.loops_bild(deck, nr, 9.0, paar=1)
-        assert bild.shape == (anzeige.H, anzeige.W, 3) and bild.dtype.name == "uint8"
+        bild = loops_image(deck, nr, 9.0, paar=1)
+        top, bottom = s8_frame.PICTURE
+        outside = bild.copy()
+        outside[top:bottom, s8_frame.TAB_W:-s8_frame.TAB_W] = s8_frame.HG
+        assert (outside == s8_frame.HG).all()
 
 
-def test_loops_bild_without_a_beat_and_a_full_stand_differ(anzeige):
-    a = anzeige.loops_bild(voll(), 1, None)
-    b = anzeige.loops_bild(None, 1, None)
-    assert (a != b).any()
+def test_the_loop_panel_without_a_beat_and_a_full_stand_differ():
+    assert (loops_image(voll(), 1, None) != loops_image(None, 1, None)).any()
 
 
-def test_loops_bild_slice_mode_draws_and_differs():
-    pytest.importorskip("PIL")
-    import s8_display as s8_anzeige
-    a = s8_anzeige.loops_bild(voll(), 1, 9.0, 0)
-    b = s8_anzeige.loops_bild(voll(), 1, 9.0, 0, slice_fokus=1)
+def test_the_loop_panel_slice_mode_draws_and_differs():
+    a = loops_image(voll(), 1, 9.0)
+    b = loops_image(voll(), 1, 9.0, slice_fokus=1)
     assert a.shape == b.shape and (a != b).any()
 
 
-def test_loops_bild_marks_controls_that_have_not_picked_up(anzeige):
-    a = anzeige.loops_bild(voll(), 1, None)
-    b = anzeige.loops_bild(voll(), 1, None, offen={2: ["fader_db", "filter"]})
+def test_the_loop_panel_marks_controls_that_have_not_picked_up():
+    a = loops_image(voll(), 1, None)
+    b = loops_image(voll(), 1, None, offen={2: ["fader_db", "filter"]})
     assert (a != b).any()
     assert b.shape == a.shape
 
 
-def test_loops_bild_names_the_layer_in_the_footer(anzeige, monkeypatch):
+def test_the_loop_panel_names_the_layer_in_the_header(monkeypatch):
     gesehen = []
     echt = L.fuss_text
     monkeypatch.setattr(L, "fuss_text", lambda *a: gesehen.append(a) or echt(*a))
-    anzeige.loops_bild(voll(), 1, 9.0, paar=1, schicht="mitte")
-    anzeige.loops_bild(voll(), 1, 9.0)
+    loops_image(voll(), 1, 9.0, paar=1, schicht="mitte")
+    loops_image(voll(), 1, 9.0)
     assert gesehen[0][2] == "mitte" and gesehen[1][2] == "filter"
 
 
-def test_loops_bild_marks_a_killed_band_of_the_shown_eq_layer(anzeige):
+def test_the_loop_panel_marks_a_killed_band_of_the_shown_eq_layer():
     d = voll()
     d["spuren"][1]["kill"] = {"tief": False, "mitte": True, "hoch": False}
-    mit = anzeige.loops_bild(d, 1, 9.0, schicht="mitte")
+    mit = loops_image(d, 1, 9.0, schicht="mitte")
     d["spuren"][1]["kill"] = {"tief": True, "mitte": False, "hoch": False}
-    ohne = anzeige.loops_bild(d, 1, 9.0, schicht="mitte")          # same layer, the band is not killed
+    ohne = loops_image(d, 1, 9.0, schicht="mitte")          # same layer, the band is not killed
     assert (mit != ohne).any()
-    gleich = anzeige.loops_bild(d, 1, 9.0, schicht="filter")
+    gleich = loops_image(d, 1, 9.0, schicht="filter")
     d["spuren"][1]["kill"] = {"tief": False, "mitte": True, "hoch": False}
-    assert not (gleich != anzeige.loops_bild(d, 1, 9.0, schicht="filter")).any()   # no mark on the other layers
+    assert not (gleich != loops_image(d, 1, 9.0, schicht="filter")).any()   # no mark on the other layers
 
 
 def test_kill_marks_lists_the_killed_tracks_of_the_layer():

@@ -36,7 +36,7 @@ voice or one instrument (a bass stem) becomes notes with `proj_noten {clip_id, e
 building a track from the parts (djk-production).
 
 **More detail in `references/stems-and-cuts.md`:** read it before you separate stems with `proj_stems`, cut with
-`sampler`, `wave` or `vox`, or put a cut part into a loop deck.
+`sampler`, `wave` or `vox`, or put a cut part into the loop player.
 
 ## Bringing a recording in
 
@@ -61,8 +61,8 @@ building a track from the parts (djk-production).
   `schnitt` finds, by word, syllable, hit, pause or grid, become kit pads in ONE call). It is the cut for "this
   phrase, there".
 - `vox` reads speech: `transkript`, `regionen`, `woerter`, and builds a loop from takes of a vocal file (`vox loop`).
-- The cut is not a loop. `sampler` writes into no loop deck cell: a slice goes on to a kit, a break track or a tone
-  (djk-production, `references/sampler.md`). A loop deck cell takes what `loopdeck laden {quelle}` takes, listed in the
+- The cut is not a loop. `sampler` writes into no loop player cell: a slice goes on to a kit, a break track or a tone
+  (djk-production, `references/sampler.md`). A loop player cell takes what `loopdeck laden {quelle}` takes, listed in the
   reference.
 - Read what arrived (`loops` `still`, `loopdeck stand`, `proj_lage`) before you call a part playable.
 
@@ -112,7 +112,7 @@ On a cleanly tracked track the stretch is tiny (measured below 0.5 %, mostly bel
 delivers only one kind delivers the wrong one for half the uses.
 
 A played result becomes a loop again with `rec` (into the library at 128 BPM; sources `strom1`, `strom_summe`,
-`container/1..4`, `master`); the loop decks and `session zum_sampler` lead back to slices (reference, section 4).
+`container/1..4`, `master`); the loop player and `session zum_sampler` lead back to slices (reference, section 4).
 
 ## Cue points for a deck
 
@@ -168,7 +168,7 @@ master mix to WAV files (`segment_min` 1..180, default 60: `<name>-01.wav`, `<na
 
 ## Listening means measuring, and measuring needs a zero point
 
-A loop cell sounds on the strip of its place (place N = strip N: A `deck/1`, B `deck/2`, C `pad/1`, D `pad/2`). The path
+A loop cell sounds on the strip of the loop player (place L, `loops/1`), whatever sits on the places A to H. The path
 to hear one: `loopdeck start`, open that strip with `regler` as a ramp (djk-live has the ramp rule), then `pegel` on that
 strip. A loop only counts as playable once it has been measured against **forced silence**. Silence must give a different
 value from signal, or the instrument measures nothing. With an intact path the gap is huge (`-200` against a signal in
@@ -184,7 +184,7 @@ The listening model `ohr` belongs to djk-live; it costs money, so it is no routi
 ## When nothing comes
 
 Before guessing at the cause, make the other side's state visible. A call that returns what is really loaded costs one
-line and ends every speculation: `loopdeck {aktion: stand}` for the loop decks, `loops` for the library, `graphen`
+line and ends every speculation: `loopdeck {aktion: stand}` for the loop player, `loops` for the library, `graphen`
 (`geladen`) for the Baukasten, `proj_lage` for the project. When nothing comes, read the answer text; do not guess.
 
 And: an error message that appears at the same place on **every** call is never cosmetic, however plausible the

@@ -31,7 +31,7 @@ using cdj::ArrArt;
 // a Treiber is about 750 KB: on the heap, or a case with many of them overflows the stack
 #define TR(x) auto x##_p = std::make_unique<Treiber>(); Treiber& x = *x##_p;
 static constexpr int64_t V = 537;
-static const double MITTE = 0.70710677;
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 static const double D = 0.25 * MITTE;   // one track on the left channel
 
 // snapshot with audio tracks 1..n (one clip, 8 beats); ziele[i] = group of track i+1 (0 = master); ret = which returns exist (bit r = return r+1)

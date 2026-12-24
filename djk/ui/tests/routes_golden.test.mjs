@@ -97,7 +97,7 @@ export async function probe() {
 
 test('Route-Golden: jede Route antwortet wie eingefroren (Status, Content-Type, fehler, Form); kein Befehl an den Kern', async () => {
   const { text, anKern } = await probe();
-  assert.deepEqual(anKern, ['/k/tschuess'], 'die Probe sendet dem Kern nichts außer der Abmeldung beim Stoppen');
+  assert.deepEqual(anKern, ['/k/tschuess', '/k/tschuess'], 'the probe sends the core nothing but the goodbye before the first hello and the one at the stop');
   if (pinsSchreiben()) { fs.writeFileSync(GOLDEN, text); return; }
   assert.equal(text, fs.readFileSync(GOLDEN, 'utf8'), pinText('route surface changed, diff against support/routen_golden.json'));
 });

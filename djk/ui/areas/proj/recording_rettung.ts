@@ -2,9 +2,10 @@
 // beat, tempo, latency offset, the core's f32 paths); after the take hand-over it is removed. A run file that is left behind tells the next project
 // open that a take exists in the core's work folder that no project knows (see the rescue part of this module).
 // The run file is a safety net only: nothing in here may ever throw into the recording flow.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { nehmeTakeAuf, schreibeWavAusF32Stueckweise, TakeFehler } from '../../project/recording.ts';
+import { nehmeTakeAuf, schreibeWavAusF32Stueckweise, TakeFehler, wavKopf } from '../../project/recording.ts';
 import type { Projekt } from '../../project/model.ts';
 import type { ProjZugang } from './area.ts';
 import type http from 'node:http';
@@ -122,6 +123,16 @@ function sidecarStatus(f32: string): string | null {
   } catch { return null; }
 }
 
+// The raw take goes once its take is saved in the project, and only while it still holds exactly the samples of that take (the file name may have been
+// used again meanwhile). Never throws.
+async function entferneRoh(f32: string, sha: string): Promise<void> {
+  try {
+    const h = crypto.createHash('sha256').update(wavKopf(Math.floor((await fs.promises.stat(f32)).size / 8)));
+    for await (const stueck of fs.createReadStream(f32)) h.update(stueck as Buffer);
+    if (h.digest('hex') === sha) await fs.promises.rm(f32);
+  } catch { /* gone already, or unreadable: it stays */ }
+}
+
 type Spur1 = LaufDatei['spuren'][number];
 const istLaufDatei = (j: unknown): j is LaufDatei => {
   const d = j as Partial<LaufDatei> | null;
@@ -156,8 +167,10 @@ async function rettSpur(ordner: string, d: LaufDatei, s: Spur1, o: RettungInnen)
   try {
     await fs.promises.rm(tmp, { force: true });
     const w = await o.schreibe(s.f32, tmp);
-    if (hashes.has(w.sha256)) { await fs.promises.rm(tmp, { force: true }); o.log({ typ: 'proj_rettung_schon_platziert', kennung: d.kennung,
-      spur_id: s.id }); return true; }
+    if (hashes.has(w.sha256)) {
+      await fs.promises.rm(tmp, { force: true }); await entferneRoh(s.f32, w.sha256);
+      o.log({ typ: 'proj_rettung_schon_platziert', kennung: d.kennung, spur_id: s.id }); return true;
+    }
     await fs.promises.rename(tmp, ziel);   // an existing final name without its record is replaced
     const r: GeretteterTake = { datei, spur_id: s.id, spur_name: s.name, start_beat: d.start_beat, tempo_bpm: d.tempo_bpm, frames: w.frames, sha256: w.sha256,
       versatz_samples: s.versatz_samples, nachlauf_samples: d.nachlauf_samples, abgebrochen, gerettet: true };
@@ -311,6 +324,8 @@ export function rettungBereich(ctx: BereichKontext, zugang: ProjZugang): Bereich
     const klon = (zugang.offen()?.projekt ?? w.projekt);
     const clip = sucheSpur(klon, t.spur_id)?.clips.find((c) => !vorher.has(c.id));
     try { fs.rmSync(rec, { force: true }); } catch (e) { ctx.log({ typ: 'proj_rettung_eintrag_bleibt', datei, fehler: (e as Error).message }); }
+    const [, k, nr] = /^take-(\d+)-(\d+)-/.exec(datei) as RegExpExecArray;
+    await entferneRoh(path.join(zugang.arbeitsordner(), `aufnahme-${nr}-${k}.f32`), t.sha256);
     return { code: 200, j: { ok: true, clip_id: clip?.id ?? null } };
   };
   const antworte = async (r: http.ServerResponse, f: () => Antwort | Promise<Antwort>): Promise<void> => {

@@ -1,0 +1,33 @@
+# one-source fence, product set of area ui (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB <family> TAB <matched text> TAB <tag>; tags open:<section of djk/contract/pult.json>, phase3:<fence>, not-a-count:<reason>
+# A removed site removes its line in the same commit (python3 djk/tools/one_source_check.py --prune --area ui); a new site gets no line.
+djk/ui/areas/controller/pads.ts	count_def	const PADS_MAX = 16	not-a-count:other-meaning
+djk/ui/areas/learn/flow.ts	bound	platz >= 2	not-a-count:other-meaning
+djk/ui/areas/learn/store.ts	count_def	const PLAETZE = 8	not-a-count:tripwire
+djk/ui/areas/lernziele/riser.ts	path_class	pad\/([1-9]|1[0-6])	phase3:loop-deck
+djk/ui/areas/live/loopdeck.ts	member_list	fx.${u}: unknown FX (1, 2, 3)	phase3:effect-unit
+djk/ui/areas/live/restart.ts	array_size	fxZuweisung[2]	phase3:effect-unit
+djk/ui/areas/live/regie.ts	digit_parse	fx\/(\d)	phase3:effect-unit
+djk/ui/areas/live/regie.ts	digit_parse	fx\/(\d)	phase3:effect-unit
+djk/ui/areas/live/regie.ts	digit_parse	fx\/\d	phase3:effect-unit
+djk/ui/areas/live/regie.ts	digit_parse	fx\/\d	phase3:effect-unit
+djk/ui/areas/live/regie.ts	digit_parse	fx\/\d	phase3:effect-unit
+djk/ui/areas/live/regie.ts	digit_parse	fx\/\d	phase3:effect-unit
+djk/ui/areas/live/schwarm.ts	count_def	const MAX_STROEME = 4	not-a-count:other-meaning
+djk/ui/graphs_gedaechtnis.ts	path_class	strom\/[1-9]	not-a-count:tripwire
+djk/ui/hand_operation.ts	path_class	fx\/[123]	phase3:effect-unit
+djk/ui/hand_operation.ts	path_class	fx\/[123]	phase3:effect-unit
+djk/ui/hand_operation.ts	path_class	spur\/([1-9]|[12][0-9]|3[0-2])	not-a-count:other-meaning
+djk/ui/ear.ts	member_key	'erz/6': 8	not-a-count:frozen-format
+djk/ui/ear.ts	member_key	'erz/7': 9	not-a-count:frozen-format
+djk/ui/project/commands_track.ts	member_list	fx.${k}: unknown FX (1, 2, 3)	phase3:effect-unit
+djk/ui/project/model_check_project.ts	member_list	fx.${k}`, 'unknown FX (1, 2, 3)	phase3:effect-unit
+djk/ui/project/model_types.ts	count_def	const LOOP_ZELLEN = 8	phase3:loop-deck
+djk/ui/project/model_types.ts	count_def	const MASCHINE_SPUREN_MAX = 16	not-a-count:other-meaning
+djk/ui/project/model_types.ts	count_def	const MAX_BK_SPUREN = 32	not-a-count:other-meaning
+djk/ui/riser/storage.ts	offset	spur + 2	phase3:loop-deck
+djk/ui/sampler/slots.ts	count_def	const PLATZ_MAX = 32	not-a-count:other-meaning
+djk/ui/server_kopf.ts	bound	fx.length !== 2	phase3:effect-unit
+djk/ui/server_kopf.ts	bound	fxZuweisung.length !== 3	phase3:effect-unit
+djk/ui/stream_alias.ts	path_class	fx\/[123]	phase3:effect-unit
+djk/ui/stream_alias.ts	path_class	fx\/[123]	phase3:effect-unit

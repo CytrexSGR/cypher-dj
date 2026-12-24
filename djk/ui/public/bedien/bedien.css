@@ -29,14 +29,8 @@
 
 /* ---- colour per area: --farbe of the container (every knob and fader below takes it) ----
    DJ places in the deck colour (A turquoise, B orange, C pink, D blue); a machine, its large view and its housing in the colour of its place; master light. */
-.maschplatz[data-platz="1"], .ma-panel[data-maschine="1"] { --farbe: var(--a); }
-.maschplatz[data-platz="2"], .ma-panel[data-maschine="2"] { --farbe: var(--b); }
-.maschplatz[data-platz="3"], .ma-panel[data-maschine="3"] { --farbe: var(--l1); }
-.maschplatz[data-platz="4"], .ma-panel[data-maschine="4"] { --farbe: var(--l2); }
-.maschplatz[data-platz="1"] .rw-gehaeuse, .ma-panel[data-maschine="1"] .rw-gehaeuse { --farbe: var(--a); }   /* a housing that sets its own accent (RAWLINE) follows the place for its knobs */
-.maschplatz[data-platz="2"] .rw-gehaeuse, .ma-panel[data-maschine="2"] .rw-gehaeuse { --farbe: var(--b); }
-.maschplatz[data-platz="3"] .rw-gehaeuse, .ma-panel[data-maschine="3"] .rw-gehaeuse { --farbe: var(--l1); }
-.maschplatz[data-platz="4"] .rw-gehaeuse, .ma-panel[data-maschine="4"] .rw-gehaeuse { --farbe: var(--l2); }
+.maschplatz[data-platz], .ma-panel[data-maschine] { --farbe: var(--platz-farbe, var(--a)); }   /* --platz-farbe: the colour of the place, from the pult table (slots_view.js, maschine/gross.js) */
+.maschplatz[data-platz] .rw-gehaeuse, .ma-panel[data-maschine] .rw-gehaeuse { --farbe: var(--platz-farbe, var(--a)); }   /* a housing that sets its own accent (RAWLINE) follows the place for its knobs */
 .fxmitte, .kopfmix, .fxeinheit, #fx { --farbe: var(--farbe-master); }   /* master area: FX units, headphones */
 
 /* ---- knob ---- */

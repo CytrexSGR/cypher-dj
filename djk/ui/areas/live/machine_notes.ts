@@ -8,7 +8,8 @@ import { rasterId, SWING_MAX, SWING_MIN, VEL_ARTEN, type EinspielEinstellung, ty
 import { START_ARTEN, type MaschinenAufnahme, type StartArt } from './machine_recording.ts';
 
 export type Quelle = 'andreas' | 'cypher';
-export type PlatzNr = 1 | 2 | 3 | 4;
+import { platzVon, type PlatzNr } from './machine_arg.ts';
+export type { PlatzNr };
 export interface NotenHost {
   schreibe(platz: PlatzNr, quelle: Quelle, label: string, plane: (p: Projekt) => Record<string, unknown>[], schlank?: boolean): Promise<Antwort>;
   maschineDa(p: Projekt, platz: PlatzNr): { spuren: Spur[] };
@@ -30,7 +31,7 @@ function nurFelder(d: Record<string, unknown>, erlaubt: string[]): void {
 
 export async function notenRoute(d: Record<string, unknown>, host: NotenHost, quelle: Quelle): Promise<Antwort> {
   nurFelder(d, FELDER);
-  const platz = ganz(d, 'platz', 4) as PlatzNr;
+  const platz = platzVon(d);
   const spur = ganz(d, 'spur', MASCHINEN_ZELLEN), slot = ganz(d, 'slot', MASCHINEN_ZELLEN);
   const weg = d.weg === undefined ? [] : d.weg, dazu = d.dazu === undefined ? [] : d.dazu;
   if (!Array.isArray(weg) || weg.length > NOTEN_MAX || weg.some((x) => typeof x !== 'string')) ungueltig('weg: a list of note ids expected');
@@ -72,7 +73,7 @@ export interface AufnahmeHost extends NotenHost {
 export async function noteRoute(d: Record<string, unknown>, host: AufnahmeHost, quelle: Quelle): Promise<Antwort> {
   const beat = host.beatJetzt();
   nurFelder(d, ['platz', 'spur', 'ton', 'vel']);
-  const platz = ganz(d, 'platz', 4) as PlatzNr, nr = ganz(d, 'spur', MASCHINEN_ZELLEN), ton = ganz(d, 'ton', 127, 0), vel = ganz(d, 'vel', 127, 0);
+  const platz = platzVon(d), nr = ganz(d, 'spur', MASCHINEN_ZELLEN), ton = ganz(d, 'ton', 127, 0), vel = ganz(d, 'vel', 127, 0);
   const s = host.einheit(platz, nr, quelle);
   await host.quittung(host.sende('/k/arr/note', { spur: s.nr, ton, vel }));
   return { code: 200, j: { ok: true, aufgenommen: beat !== null && host.aufnahme.note(platz, s.id, ton, vel, beat) } };
@@ -116,7 +117,7 @@ const QUANT_FELDER = ['raster', 'staerke', 'swing', 'vel'];
 // `alle` arms (or ends) every unit of a TAKT-16 machine or a free box in one call (one take per unit, all or nothing, one shared start gate and one count-in); `quant` and `start` set the play-in setting before the take starts.
 export async function aufnahmeRoute(d: Record<string, unknown>, host: AufnahmeHost, quelle: Quelle): Promise<Antwort> {
   nurFelder(d, ['platz', 'spur', 'an', 'modus', 'quant', 'start', 'alle', 'klick']);
-  const platz = ganz(d, 'platz', 4) as PlatzNr, nr = ganz(d, 'spur', MASCHINEN_ZELLEN);
+  const platz = platzVon(d), nr = ganz(d, 'spur', MASCHINEN_ZELLEN);
   if (typeof d.an !== 'boolean') ungueltig('an: true or false expected');
   const an = d.an as boolean;
   if (d.modus !== undefined && d.modus !== 'overdub' && d.modus !== 'ersetzen') ungueltig("modus: 'overdub' or 'ersetzen' expected");
@@ -146,7 +147,7 @@ export async function aufnahmeRoute(d: Record<string, unknown>, host: AufnahmeHo
 // POST /maschine/aufnahme_quant {platz, spur, raster?, staerke?, swing?, vel?, start?, klick?}: the play-in setting of a unit, also without a take
 export async function quantRoute(d: Record<string, unknown>, host: AufnahmeHost, quelle: Quelle): Promise<Antwort> {
   nurFelder(d, ['platz', 'spur', ...QUANT_FELDER, 'start', 'klick']);
-  const platz = ganz(d, 'platz', 4) as PlatzNr, nr = ganz(d, 'spur', MASCHINEN_ZELLEN);
+  const platz = platzVon(d), nr = ganz(d, 'spur', MASCHINEN_ZELLEN);
   const teil = quantTeil(d), start = startVon(d), klick = klickVon(d);
   if (Object.keys(teil).length === 0 && start === undefined && klick === undefined) ungueltig('nothing to set: give raster, staerke, swing, vel, start or klick');
   const s = host.einheit(platz, nr, quelle);
@@ -157,7 +158,7 @@ export async function quantRoute(d: Record<string, unknown>, host: AufnahmeHost,
 // POST /maschine/aufnahme_nachquant {platz, spur}: QUANT LETZTE, the newest take quantised again with the setting now in force (answers like a write)
 export async function nachquantRoute(d: Record<string, unknown>, host: AufnahmeHost, quelle: Quelle): Promise<Antwort> {
   nurFelder(d, ['platz', 'spur']);
-  const platz = ganz(d, 'platz', 4) as PlatzNr, nr = ganz(d, 'spur', MASCHINEN_ZELLEN);
+  const platz = platzVon(d), nr = ganz(d, 'spur', MASCHINEN_ZELLEN);
   const s = host.einheit(platz, nr, quelle);
   return host.aufnahme.nachquantisiere(platz, s.id, quelle);
 }
@@ -165,7 +166,7 @@ export async function nachquantRoute(d: Record<string, unknown>, host: AufnahmeH
 // POST /maschine/aufnahme_zurueck {platz, spur}: undo the newest recorded pass of that unit (answers like a write)
 export async function zurueckRoute(d: Record<string, unknown>, host: AufnahmeHost, quelle: Quelle): Promise<Antwort> {
   nurFelder(d, ['platz', 'spur']);
-  const platz = ganz(d, 'platz', 4) as PlatzNr, nr = ganz(d, 'spur', MASCHINEN_ZELLEN);
+  const platz = platzVon(d), nr = ganz(d, 'spur', MASCHINEN_ZELLEN);
   const s = host.einheit(platz, nr, quelle);
   return host.aufnahme.zurueck(platz, s.id, quelle);
 }

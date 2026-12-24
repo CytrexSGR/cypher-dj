@@ -1,5 +1,6 @@
 // Preset preview, render service (browser plan 6, B14): a preset becomes a throwaway project (an instrument: one track and a two-bar clip of a
-// starter phrase; an effect: one audio track with a starter loop as a clip and the effect as an insert; the preset applied through the same plan the PRESETS page uses), rendered offline by rendereProjektDatei (nice 19) and cached as
+// starter phrase; an effect: one audio track with a starter loop as a clip and the effect as an insert, on the listening bench a two-sided file of
+// dry and wet, effect_preview.ts; the preset applied through the same plan the PRESETS page uses), rendered offline by rendereProjektDatei (nice 19) and cached as
 // <cache>/<key>.wav plus a sidecar <key>.json. Renders run one at a time with at most one waiting behind them: a newer request replaces the
 // waiting one (it is refused 409 ueberholt), a request for a key that is already rendering or waiting joins it. Every render is capped (limitMs)
 // and killed beyond it. The finished WAV is normalised to a common loudness (RMS -18 dBFS, peak at most -1 dBFS; the gain is in the sidecar).
@@ -18,7 +19,14 @@ import { PresetFehler } from './model.ts';
 import { BANK_ID, PRESET_ID } from './preset_id.ts';
 import { effektEingang, phraseFuer, rolleVon, transponiereFuer, vorhoerSchluessel, type LoopsDatei, type Phrase, type Rolle } from './prelisten_source.ts';
 import { genreVon, hoerbankPhrase, istTonRolle } from './hoerbank_phrasen.ts';
-import { normalisiereLautheit, type Messe } from './hoerbank_loudness.ts';
+import { kitNotes, kitPhrase } from './hoerbank_kit.ts';
+import { hebeLautheit, normalisiereLautheit, TP_MAX_DBTP, ZIEL_LUFS, type Messe } from './hoerbank_loudness.ts';
+import { EFFECT_BEATS, EFFECT_BPM, EFFECT_VERSION, LOOP_FRAMES, GUARD_FRAMES, MATERIALS, materialFor, tile, floatData, writeFloatWav, scaled, levels, matchGains, twoSided, closeSeam, SEAM_BEATS, type EffectInfo, type Material } from './effect_preview.ts';
+import { messeLautheit } from '../project/loudness.ts';
+import { kanonisch, sha256 } from './vocabulary.ts';
+import { klangVon } from './prelisten_source.ts';
+import { surgePhrase, surgeRenderer, surgeStand, SURGE_BANK_HEBUNG_DB, type SurgeRenderer } from './surge_render.ts';
+import { SURGE_GERAET } from './surge_state.ts';
 import type { PresetSpeicher } from './store.ts';
 import type { Herkunft } from './model.ts';
 
@@ -36,24 +44,28 @@ export class PresetVorhoerFehler extends Error {
   constructor(code: PresetVorhoerFehler['code'], grund: VorhoerGrund, text: string) { super(grund); this.code = code; this.grund = grund; this.text = text; }
 }
 
-/** bpm, takte, genre, lufs_i and true_peak_dbtp are set for a Hoerbank preview (vorhoer(id, { bank: true })) */
+/** bpm, takte, genre, lufs_i and true_peak_dbtp are set for a Hoerbank preview (vorhoer(id, { bank: true })); effect for the bench preview of an effect */
 export interface VorhoerErgebnis { schluessel: string; datei: string; aus_cache: boolean; dauer_s: number; spitze_db: number; rms_db: number; render_ms: number;
-  bpm?: number; takte?: number; genre?: string; lufs_i?: number | null; true_peak_dbtp?: number | null }
+  bpm?: number; takte?: number; genre?: string; lufs_i?: number | null; true_peak_dbtp?: number | null; effect?: EffectInfo }
 export interface VorhoererOptionen {
   speicher: PresetSpeicher; cacheOrdner: string; loopsDatei: string; starterWavOrdner: string; graphenOrdner: string; kitOrdner: string;
   render?: typeof rendereProjektDatei; deckel?: number; limitMs?: number; rendererVersion?: () => string; log?: (z: Record<string, unknown>) => void;
   entwuerfe?: PresetSpeicher;   // the Hoerbank's draft store: only a bank preview may name a draft (entwurf:<device>/<slug>)
   messe?: Messe; ffmpeg?: string[];   // Hoerbank previews: the loudness meter (default ffmpeg ebur128) and the ffmpeg command
+  surge?: SurgeRenderer; surgeStand?: () => string;   // the offline Surge renderer and its build stamp (surge_render.ts); tests replace both
 }
-interface Seite { schluessel?: string; gain_db?: number; id: string; rolle: string; loop: string; dauer_s: number; spitze_db: number; rms_db: number; render_ms: number; erzeugt: string;
-  bpm?: number; takte?: number; genre?: string; lufs_i?: number | null; true_peak_dbtp?: number | null }
+interface Seite { schluessel?: string; gain_db?: number; id: string; rolle: string | null; loop: string; dauer_s: number; spitze_db: number; rms_db: number; render_ms: number; erzeugt: string;
+  bpm?: number; takte?: number; genre?: string; lufs_i?: number | null; true_peak_dbtp?: number | null; effect?: EffectInfo }
+/** The material of a two-sided effect preview: its id, its table row, the hash of what it is made of, and the factory preset that plays it (none: a starter loop). */
+interface EffectMaterial { id: string; def: Material; key: string; preset?: ReturnType<PresetSpeicher['lies']> }
 
 const STUMM_DB = -70;
 export const ZIEL_RMS_DB = -18, SPITZE_MAX_DB = -1, GAIN_MAX_DB = 30;
 const LIMIT_MS = 20_000;
-const EFFEKT_GERAETE = ['eq', 'komp', 'saett'];
+/** the plugin effects that can be heard (they have an insert); their drafts go on the bench too (hoerbank_entwuerfe.ts) */
+export const EFFEKT_GERAETE = ['eq', 'komp', 'saett'];
 const STARTER_FEHLT = 'the starter loops are not installed yet; run djk-starter once';
-interface Plan { id: string; schluessel: string; preset: ReturnType<PresetSpeicher['lies']>; rolle: Rolle | null; loops: LoopsDatei; loop: string; herkunft: Herkunft | 'entwurf'; bank: boolean; phrase: Phrase | null; genre?: string }
+interface Plan { id: string; schluessel: string; preset: ReturnType<PresetSpeicher['lies']>; rolle: Rolle | null; loops: LoopsDatei; loop: string; herkunft: Herkunft | 'entwurf'; bank: boolean; phrase: Phrase | null; genre?: string; linear?: boolean; effect?: EffectMaterial }
 export interface StarterWav { daten: Buffer; frames: number }
 
 // A starter loop WAV as djk-starter writes it: 32-bit float, stereo, 48 kHz. Anything else (or a truncated file) is null.
@@ -123,7 +135,8 @@ export function normalisiere(datei: string): { gain_db: number; rms_db: number; 
 }
 // the Hoerbank fields of a sidecar (absent for a library preview)
 const bankFelder = (s: Seite): Partial<VorhoerErgebnis> => ({ ...(s.bpm !== undefined ? { bpm: s.bpm } : {}), ...(s.takte !== undefined ? { takte: s.takte } : {}),
-  ...(s.genre !== undefined ? { genre: s.genre } : {}), ...(s.lufs_i !== undefined ? { lufs_i: s.lufs_i } : {}), ...(s.true_peak_dbtp !== undefined ? { true_peak_dbtp: s.true_peak_dbtp } : {}) });
+  ...(s.genre !== undefined ? { genre: s.genre } : {}), ...(s.lufs_i !== undefined ? { lufs_i: s.lufs_i } : {}), ...(s.true_peak_dbtp !== undefined ? { true_peak_dbtp: s.true_peak_dbtp } : {}),
+  ...(s.effect !== undefined ? { effect: s.effect } : {}) });
 const SCHLUESSEL_WAV = /^[0-9a-f]{64}\.wav$/;
 
 export class PresetVorhoerer {
@@ -147,6 +160,9 @@ export class PresetVorhoerer {
   private log(z: Record<string, unknown>): void { try { this.o.log?.(z); } catch { /* a logger never breaks a preview */ } }
   private datei(key: string): string { return path.join(this.o.cacheOrdner, `${key}.wav`); }
   private seite(key: string): string { return path.join(this.o.cacheOrdner, `${key}.json`); }
+
+  /** Whether presets of this device can be heard on their own at all (see plane()). */
+  audible(device: string): boolean { return device === 'baukasten' || device === 'rb338' || device === SURGE_GERAET || EFFEKT_GERAETE.includes(device); }
 
   /** Throws the refusal a preview of this preset would get before any render (unknown, damaged, hall, graph or starter missing); changes nothing. */
   pruefe(id: string): void { this.plane(id, id.startsWith('entwurf:')); }
@@ -217,6 +233,12 @@ export class PresetVorhoerer {
       throw e;
     }
     const nichtMoeglich = (): PresetVorhoerFehler => new PresetVorhoerFehler(422, 'vorhoeren_nicht_moeglich', 'this preset cannot be previewed');
+    if (preset.geraet === SURGE_GERAET) {   // D30: rendered from the state itself, no project and no graph
+      let p: ReturnType<typeof surgePhrase>;
+      try { p = surgePhrase(preset, () => this.leseLoops().loops); } catch { throw new PresetVorhoerFehler(503, 'starter_fehlt', 'the starter material for previews is missing'); }
+      const schluessel = vorhoerSchluessel(preset, { loop: p.phrase.loop, renderer: (this.o.surgeStand ?? surgeStand)(), ...(bank ? { modus: 'bank' as const } : {}) }, null);
+      return { id, schluessel, preset, rolle: rolleVon(preset), loops: [], loop: p.phrase.loop, herkunft: m[1] as Plan['herkunft'], bank, phrase: p.phrase, ...(p.genre ? { genre: p.genre } : {}) };
+    }
     let graphHashe: string | null = null;
     let effekt = preset.geraet_typ === 'effekt';
     if (preset.geraet === 'baukasten') {
@@ -228,8 +250,13 @@ export class PresetVorhoerer {
     if (effekt) {
       // a hall preset has no apply target (kein_ziel): only the insert devices and Baukasten effect graphs can be heard
       if (preset.geraet !== 'baukasten' && !EFFEKT_GERAETE.includes(preset.geraet)) throw nichtMoeglich();
+      if (bank) {   // two-sided, on the material of its kind
+        const effect = this.material(materialFor(preset));
+        return { id, schluessel: vorhoerSchluessel(preset, { loop: effect.id, renderer: this.rendererVersion(), starter: effect.key, kit: this.o.kitOrdner, modus: 'bank', effect: EFFECT_VERSION }, graphHashe),
+          preset, rolle: null, loops: [], loop: effect.id, herkunft: m[1] as Plan['herkunft'], bank, phrase: null, effect };
+      }
       const loop = effektEingang(preset).loop;
-      return { id, schluessel: vorhoerSchluessel(preset, { loop, renderer: this.rendererVersion(), starter: this.starterHash(loop), kit: this.o.kitOrdner, ...(bank ? { modus: 'bank' as const } : {}) }, graphHashe), preset, rolle: null, loops: [], loop, herkunft: m[1] as Plan['herkunft'], bank, phrase: null };
+      return { id, schluessel: vorhoerSchluessel(preset, { loop, renderer: this.rendererVersion(), starter: this.starterHash(loop), kit: this.o.kitOrdner }, graphHashe), preset, rolle: null, loops: [], loop, herkunft: m[1] as Plan['herkunft'], bank, phrase: null };
     }
     const rolle = rolleVon(preset);
     if (rolle === null || (preset.geraet !== 'rb338' && preset.geraet !== 'baukasten')) throw nichtMoeglich();
@@ -238,10 +265,28 @@ export class PresetVorhoerer {
       throw new PresetVorhoerFehler(503, 'starter_fehlt', 'the starter material for previews is missing');
     }
     let loop: string, phrase: Phrase | null = null, genre: string | undefined;
-    if (bank && istTonRolle(rolle)) { genre = genreVon(preset); phrase = hoerbankPhrase(genre, rolle); loop = phrase.loop; }   // drums, percussion and fx keep the starter-loop phrase
+    const kit = bank && preset.geraet === 'baukasten' ? this.kit(preset.graph as string) : null;
+    if (kit) { phrase = kitPhrase(kit); loop = phrase.loop; }   // the bench strikes every sound of a drum kit, whatever the role says
+    else if (bank && istTonRolle(rolle)) { genre = genreVon(preset); phrase = hoerbankPhrase(genre, rolle); loop = phrase.loop; }   // single drum sounds, percussion and fx keep the starter-loop phrase
     else { try { loop = phraseFuer(rolle, loops).loop; } catch { throw new PresetVorhoerFehler(503, 'starter_fehlt', 'the starter material for previews is missing'); } }
-    return { id, schluessel: vorhoerSchluessel(preset, { loop, transponiere: phrase ? 0 : transponiereFuer(rolle), loopsHash, renderer: this.rendererVersion(), kit: this.o.kitOrdner, ...(bank ? { modus: 'bank' as const } : {}) }, graphHashe),
-      preset, rolle, loops, loop, herkunft: m[1] as Plan['herkunft'], bank, phrase, ...(genre ? { genre } : {}) };
+    return { id, schluessel: vorhoerSchluessel(preset, { loop, transponiere: phrase ? 0 : transponiereFuer(rolle), loopsHash, renderer: this.rendererVersion(), kit: this.o.kitOrdner, ...(bank ? { modus: 'bank' as const } : {}), ...(kit ? { linear: true } : {}) }, graphHashe),
+      preset, rolle, loops, loop, herkunft: m[1] as Plan['herkunft'], bank, phrase, ...(genre ? { genre } : {}), ...(kit ? { linear: true } : {}) };
+  }
+
+  // The material of an effect preview, pure reading: a factory preset whose graph is installed, else the starter loop that stands in.
+  private material(id: string): EffectMaterial {
+    const def = MATERIALS[id];
+    if (def.starter) return { id, def, key: sha256(kanonisch({ id, starter: this.starterHash(def.starter), v: EFFECT_VERSION })) };
+    let preset: ReturnType<PresetSpeicher['lies']> | null = null;
+    try { preset = this.o.speicher.lies('werk', 'baukasten', def.preset as string); } catch { /* no such factory preset here */ }
+    const graph = typeof preset?.graph === 'string' && findeGraph(preset.graph, this.o.graphenOrdner) ? graphHash(preset.graph, this.o.graphenOrdner) : null;
+    if (!preset || !graph) return this.material(def.instead as string);
+    return { id, def, preset, key: sha256(kanonisch({ id, def, klang: klangVon(preset), graph, renderer: this.rendererVersion(), v: EFFECT_VERSION })) };
+  }
+
+  // the sounds of a drum kit graph, null for every other graph
+  private kit(graph: string): number[] | null {
+    try { return kitNotes(JSON.parse(fs.readFileSync(path.join(this.o.graphenOrdner, `${graph}.json`), 'utf8'))); } catch { return null; }
   }
 
   // A cached preview plays only when the WAV has an intact header with all its data and the sidecar of this key is there; anything else is
@@ -280,9 +325,9 @@ export class PresetVorhoerer {
     return fuehreListeAus(r2.projekt, anwenden.befehle).projekt;
   }
 
-  // An effect: one audio track whose clip is the starter loop (its raw data written as <arbeit>/audio/<sha>.f32, the decoded-cache layout), the preset
-  // applied as a new insert of that track by the same plan the PRESETS page uses.
-  private effektProjekt(plan: Plan, wav: StarterWav, arbeit: string): Projekt {
+  // An effect: one audio track whose clip is the material (raw data written as <arbeit>/audio/<sha>.f32, the decoded-cache layout), the preset
+  // applied as a new insert of that track by the same plan the PRESETS page uses. dry: the same track without the insert.
+  private effektProjekt(plan: Plan, wav: StarterWav, arbeit: string, o: { beats?: number; dry?: boolean } = {}): Projekt {
     const { preset } = plan;
     const sha = crypto.createHash('sha256').update(wav.daten).digest('hex');
     fs.mkdirSync(path.join(arbeit, 'audio'), { recursive: true });
@@ -292,13 +337,16 @@ export class PresetVorhoerer {
     const r1 = fuehreListeAus(p0, [{ befehl: 'spur_neu', art: 'audio', name: SPUR_NAME }]);
     const spur = r1.projekt.spuren.find((s) => s.name === SPUR_NAME);
     if (!spur) throw new Error('preview track was not created');
-    const laenge = Math.min(BEATS, wav.frames * 128 / (48000 * 60));
+    const laenge = Math.min(o.beats ?? BEATS, wav.frames * 128 / (48000 * 60));
     const r2 = fuehreListeAus(r1.projekt, [{ befehl: 'clip_neu', spur_id: spur.id, art: 'audio', start_beat: 0, laenge_beats: laenge, sha256: sha, name: plan.loop }]);
-    const anwenden = planeAnwendung({ id: registerId(plan.id), name: preset.name, geraet: preset.geraet, ...(preset.graph ? { graph: preset.graph } : {}), werte: preset.werte,
-      ...(preset.stifte ? { stifte: preset.stifte } : {}) }, { art: 'insert_neu', strang_id: spur.id }, r2.projekt);
-    if (anwenden.weg !== 'proj') throw new Error('the apply plan of an insert is not a project edit');
-    if (anwenden.uebersprungen.length) this.log({ id: plan.id, uebersprungen: anwenden.uebersprungen });
-    const fertig = fuehreListeAus(r2.projekt, anwenden.befehle).projekt;
+    let fertig = r2.projekt;
+    if (!o.dry) {
+      const anwenden = planeAnwendung({ id: registerId(plan.id), name: preset.name, geraet: preset.geraet, ...(preset.graph ? { graph: preset.graph } : {}), werte: preset.werte,
+        ...(preset.stifte ? { stifte: preset.stifte } : {}) }, { art: 'insert_neu', strang_id: spur.id }, r2.projekt);
+      if (anwenden.weg !== 'proj') throw new Error('the apply plan of an insert is not a project edit');
+      if (anwenden.uebersprungen.length) this.log({ id: plan.id, uebersprungen: anwenden.uebersprungen });
+      fertig = fuehreListeAus(r2.projekt, anwenden.befehle).projekt;
+    }
     // the file is already in place, so the clip counts as decoded (the translation plays only clips marked 'fertig')
     for (const s of fertig.spuren) for (const c of s.clips) if (c.art === 'audio') c.dekodiert = 'fertig';
     return fertig;
@@ -311,6 +359,8 @@ export class PresetVorhoerer {
     const ziel = path.join(arbeit, 'out.wav');
     const doppelt = this.ausCache(key);     // a joiner that waited in the queue behind the same key
     if (doppelt) return doppelt;
+    if (plan.preset.geraet === SURGE_GERAET) return this.rendereSurge(plan);
+    if (plan.effect) return this.rendereEffect(plan, plan.effect);
     try {
       const wav = plan.rolle === null ? leseStarterWav(path.join(this.o.starterWavOrdner, `${plan.loop}_128bpm.wav`)) : null;
       if (plan.rolle === null && !wav) throw new PresetVorhoerFehler(409, 'starter_fehlt', STARTER_FEHLT);
@@ -335,7 +385,7 @@ export class PresetVorhoerer {
       const renderMs = Date.now() - t0;
       if (!(r.rms_db > STUMM_DB)) throw new PresetVorhoerFehler(422, 'vorhoeren_stumm', 'the preview rendered silent; check the preset volume and try again');
       // a Hoerbank preview is matched in LUFS with the true peak under the ceiling (hoerbank_loudness.ts); where that cannot be measured the RMS rule below stands in
-      const l = plan.bank ? await normalisiereLautheit(r.datei, { ...(this.o.messe ? { messe: this.o.messe } : {}), ...(this.o.ffmpeg ? { ffmpeg: this.o.ffmpeg } : {}) }) : null;
+      const l = plan.bank ? await normalisiereLautheit(r.datei, { ...(this.o.messe ? { messe: this.o.messe } : {}), ...(this.o.ffmpeg ? { ffmpeg: this.o.ffmpeg } : {}), ...(plan.linear ? { linear: true } : {}) }) : null;
       if (plan.bank && !l) this.log({ id: plan.id, lautheit_nicht_gemessen: true });
       const n = l ? null : normalisiere(r.datei);
       const spitze = l?.true_peak_dbtp ?? n?.spitze_db ?? r.spitze_db, rms = n?.rms_db ?? (l ? rmsDb(r.datei) : r.rms_db);
@@ -350,13 +400,168 @@ export class PresetVorhoerer {
       this.deckeln(key);
       return { schluessel: key, datei: this.datei(key), aus_cache: false, dauer_s: seite.dauer_s, spitze_db: spitze, rms_db: rms, render_ms: renderMs, ...bankFelder(seite) };
     } catch (e) {
-      if (e instanceof PresetVorhoerFehler) throw e;
-      if (e instanceof RenderDateiFehler) {
-        if (e.grund === 'render_fehlt') throw new PresetVorhoerFehler(503, 'render_fehlt', 'the offline renderer is not installed on this machine');
-        if (e.grund === 'projekt_ungueltig') this.log({ id: plan.id, fehler: `preview project refused: ${e.message}` });
-        else this.log({ id: plan.id, fehler: e.message });
+      return this.renderRefusal(plan.id, e);
+    } finally {
+      fs.rmSync(arbeit, { recursive: true, force: true });
+    }
+  }
+
+  // what a failed render answers
+  private renderRefusal(id: string, e: unknown): never {
+    if (e instanceof PresetVorhoerFehler) throw e;
+    if (e instanceof RenderDateiFehler) {
+      if (e.grund === 'render_fehlt') throw new PresetVorhoerFehler(503, 'render_fehlt', 'the offline renderer is not installed on this machine');
+      if (e.grund === 'projekt_ungueltig') this.log({ id, fehler: `preview project refused: ${e.message}` });
+      else this.log({ id, fehler: e.message });
+      throw new PresetVorhoerFehler(503, 'render_fehlgeschlagen', 'the preview could not be rendered');
+    }
+    this.log({ id, fehler: (e as Error).message });
+    throw new PresetVorhoerFehler(503, 'render_fehlgeschlagen', 'the preview could not be rendered');
+  }
+
+  // One offline render of a preview project, `beats` long, as raw stereo float samples.
+  private async renderSamples(projekt: Projekt, beats: number, dir: string): Promise<Buffer> {
+    fs.mkdirSync(dir, { recursive: true });
+    const limit = this.o.limitMs ?? 2 * LIMIT_MS;   // an effect hears 32 beats, and a heavy graph costs more than an instrument
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), limit);
+    try {
+      const r = await this.render({ projekt, ziel: path.join(dir, 'out.wav'), vonBeat: 0, bisBeat: beats, arbeitsOrdner: dir, timeoutMs: limit, abbruch: abort.signal,
+        env: { CYPHERDJ_BK_ORDNER: this.o.graphenOrdner, CYPHERDJ_KIT_ORDNER: this.o.kitOrdner } });
+      const samples = floatData(r.datei);
+      if (!samples) throw new Error('the render is not a float stereo WAV');
+      return samples;
+    } finally { clearTimeout(timer); }
+  }
+
+  private meter(): Messe { return this.o.messe ?? ((d) => messeLautheit(d, this.o.ffmpeg ?? ['ffmpeg'], 30_000)); }
+
+  // A file beside the renders that several presets share (material, dry side). Older ones of the same material go when a new one is written.
+  private cached(name: string, id: string, suffix: '.f32' | '.dry'): Buffer | null {
+    const dir = path.join(this.o.cacheOrdner, 'material');
+    try { const samples = fs.readFileSync(path.join(dir, name)); if (samples.length === LOOP_FRAMES * 8) return samples; } catch { /* not there yet */ }
+    fs.mkdirSync(dir, { recursive: true });
+    for (const n of fs.readdirSync(dir)) if (n.startsWith(`${id}-`) && n.endsWith(suffix)) fs.rmSync(path.join(dir, n), { force: true });
+    return null;
+  }
+  private keep(name: string, samples: Buffer): void {
+    const file = path.join(this.o.cacheOrdner, 'material', name);
+    fs.writeFileSync(`${file}.tmp`, samples);
+    fs.renameSync(`${file}.tmp`, file);
+  }
+
+  // The material as one loop of EFFECT_BEATS: a starter loop as it is, or a factory preset playing its phrase, brought to its level.
+  private async materialSamples(m: EffectMaterial, work: string): Promise<Buffer> {
+    if (!m.preset) {
+      const wav = leseStarterWav(path.join(this.o.starterWavOrdner, `${m.def.starter}_128bpm.wav`));
+      if (!wav) throw new PresetVorhoerFehler(409, 'starter_fehlt', STARTER_FEHLT);
+      return tile(wav.daten, LOOP_FRAMES);
+    }
+    const name = `${m.id}-${m.key.slice(0, 16)}.f32`;
+    const kept = this.cached(name, m.id, '.f32');
+    if (kept) return kept;
+    const phrase: Phrase = { loop: m.id, bpm: EFFECT_BPM, takte: EFFECT_BEATS / 4, beats: EFFECT_BEATS, noten: (m.def.notes ?? []).map(([beat, ton, length]) => ({ beat, ton, laenge_beats: length, vel: 102 })) };
+    const projekt = this.projekt({ id: `werk:baukasten/${m.def.preset}`, schluessel: '', preset: m.preset, rolle: 'keys', loops: [], loop: m.id, herkunft: 'werk', bank: true, phrase });
+    const samples = Buffer.alloc(LOOP_FRAMES * 8);
+    (await this.renderSamples(projekt, EFFECT_BEATS, path.join(work, 'material'))).copy(samples);
+    const [level] = await levels([samples], path.join(work, 'material.wav'), this.meter());
+    if (!(level.lufs > STUMM_DB)) throw new PresetVorhoerFehler(422, 'vorhoeren_stumm', 'the preview material rendered silent');
+    const levelled = scaled(samples, (m.def.lufs as number) - level.lufs);
+    this.keep(name, levelled);
+    return levelled;
+  }
+
+  // The bench preview of an effect (effect_preview.ts): the material twice through the track (and one beat more, which closes the loop seam), without
+  // and with the insert, the second turn of each side matched in loudness and written into one file. The dry side is the same for every preset on a
+  // material and is kept.
+  private async rendereEffect(plan: Plan, m: EffectMaterial): Promise<VorhoerErgebnis> {
+    const key = plan.schluessel, work = path.join(this.o.cacheOrdner, 'arbeit', key);
+    try {
+      fs.rmSync(work, { recursive: true, force: true });
+      fs.mkdirSync(work, { recursive: true });
+      const t0 = Date.now();
+      const loop = await this.materialSamples(m, work);
+      const beats = 2 * EFFECT_BEATS + SEAM_BEATS, tail = loop.subarray(0, (SEAM_BEATS * 60 * 48000 / EFFECT_BPM) * 8);
+      const input = { daten: Buffer.concat([loop, loop, tail]), frames: 2 * LOOP_FRAMES + tail.length / 8 };
+      const renderSide = async (dry: boolean): Promise<Buffer> => {
+        const dir = path.join(work, dry ? 'dry' : 'wet');
+        fs.mkdirSync(dir, { recursive: true });
+        let projekt: Projekt;
+        try { projekt = this.effektProjekt(plan, input, dir, { beats, dry }); } catch (e) {
+          if (e instanceof PresetFehler && (e.fehler === 'kein_ziel' || e.fehler === 'geraet_passt_nicht')) throw new PresetVorhoerFehler(422, 'vorhoeren_nicht_moeglich', 'this preset cannot be previewed');
+          throw e;
+        }
+        const samples = await this.renderSamples(projekt, beats, dir), second = Buffer.alloc(LOOP_FRAMES * 8);
+        samples.copy(second, 0, LOOP_FRAMES * 8);
+        return closeSeam(second, samples.subarray(2 * LOOP_FRAMES * 8));
+      };
+      const dryName = `${m.id}-${m.key.slice(0, 16)}-${sha256(this.rendererVersion()).slice(0, 12)}.dry`;
+      let dry = this.cached(dryName, m.id, '.dry');
+      if (!dry) { dry = await renderSide(true); this.keep(dryName, dry); }
+      const wet = await renderSide(false);
+      const [d, w] = await levels([dry, wet], path.join(work, 'side.wav'), this.meter());
+      if (!(w.lufs > STUMM_DB)) throw new PresetVorhoerFehler(422, 'vorhoeren_stumm', 'the preview rendered silent; check the preset and try again');
+      const g = matchGains(d, w, ZIEL_LUFS, TP_MAX_DBTP);
+      const target = path.join(work, 'ab.wav');
+      writeFloatWav(target, twoSided(scaled(dry, g.dry_db), scaled(wet, g.wet_db)));
+      const r2 = (x: number): number => Math.round(x * 100) / 100;
+      const effect: EffectInfo = { material: m.id, title: m.def.title, loop_s: LOOP_FRAMES / 48000, wet_s: (LOOP_FRAMES + GUARD_FRAMES) / 48000,
+        vs_dry_lu: r2(w.lufs - d.lufs), vs_dry_peak_db: r2(w.peak_db - d.peak_db) };
+      const peak = r2(Math.max(d.peak_db + g.dry_db, w.peak_db + g.wet_db)), rms = rmsDb(target), renderMs = Date.now() - t0;
+      const sidecar: Seite = { schluessel: key, id: plan.id, rolle: null, loop: m.id, dauer_s: Math.round((2 * (LOOP_FRAMES + GUARD_FRAMES)) / 48) / 1000,
+        spitze_db: peak, rms_db: rms, gain_db: r2(g.wet_db), render_ms: renderMs, erzeugt: new Date().toISOString(),
+        bpm: EFFECT_BPM, takte: EFFECT_BEATS / 4, lufs_i: r2(d.lufs + g.dry_db), true_peak_dbtp: peak, effect };
+      const sidecarTmp = path.join(work, 'seite.json');
+      fs.writeFileSync(sidecarTmp, JSON.stringify(sidecar));
+      fs.renameSync(sidecarTmp, this.seite(key));
+      fs.renameSync(target, this.datei(key));
+      this.log({ id: plan.id, schluessel: key, render_ms: renderMs, material: m.id });
+      this.deckeln(key);
+      return { schluessel: key, datei: this.datei(key), aus_cache: false, dauer_s: sidecar.dauer_s, spitze_db: peak, rms_db: rms, render_ms: renderMs, ...bankFelder(sidecar) };
+    } catch (e) {
+      return this.renderRefusal(plan.id, e);
+    } finally {
+      fs.rmSync(work, { recursive: true, force: true });
+    }
+  }
+
+  // A Surge preset: the offline renderer plays its state itself; on top comes only the one lift every Surge preview gets (surge_render.ts)
+  private async rendereSurge(plan: Plan): Promise<VorhoerErgebnis> {
+    const key = plan.schluessel, cache = this.o.cacheOrdner, arbeit = path.join(cache, 'arbeit', key);
+    const fxp = path.join(arbeit, 'state.fxp'), ziel = path.join(arbeit, 'out.wav');
+    const phrase = plan.phrase as Phrase;
+    try {
+      fs.rmSync(arbeit, { recursive: true, force: true });
+      fs.mkdirSync(arbeit, { recursive: true });
+      const [quelle, herkunft] = plan.herkunft === 'entwurf' ? [this.o.entwuerfe as PresetSpeicher, 'nutzer' as const] : [this.o.speicher, plan.herkunft];
+      try { fs.writeFileSync(fxp, quelle.zustandVon(herkunft, plan.preset)); }
+      catch (e) { if (e instanceof PresetFehler) throw new PresetVorhoerFehler(409, 'preset_unlesbar', 'the Surge state of this preset is missing or damaged'); throw e; }
+      const t0 = Date.now();
+      const r = await (this.o.surge ?? surgeRenderer)({ cmd: 'render', fxp, out: ziel, bpm: phrase.bpm, beats: phrase.beats, loops: 2, halte: 48,
+        noten: phrase.noten.map((n) => [n.beat, n.ton, n.laenge_beats, n.vel]) }, path.join(cache, 'surge-home'));
+      if (!r.ok) {
+        this.log({ id: plan.id, fehler: r.text });
+        if (r.grund === 'surge_fehlt') throw new PresetVorhoerFehler(503, 'render_fehlt', 'Surge XT for previews is not installed on this machine');
+        if (r.grund === 'zustand_ungueltig') throw new PresetVorhoerFehler(409, 'preset_unlesbar', 'Surge cannot read the state of this preset');
+        if (r.grund === 'stumm') throw new PresetVorhoerFehler(422, 'vorhoeren_stumm', 'the preview rendered silent');
         throw new PresetVorhoerFehler(503, 'render_fehlgeschlagen', 'the preview could not be rendered');
       }
+      const renderMs = Date.now() - t0;
+      if (!(rmsDb(ziel) > STUMM_DB)) throw new PresetVorhoerFehler(422, 'vorhoeren_stumm', 'the preview rendered silent');
+      const l = await hebeLautheit(ziel, SURGE_BANK_HEBUNG_DB, { ...(this.o.messe ? { messe: this.o.messe } : {}), ...(this.o.ffmpeg ? { ffmpeg: this.o.ffmpeg } : {}) });
+      if (!l) throw new PresetVorhoerFehler(503, 'render_fehlgeschlagen', 'the preview could not be rendered');
+      const seite: Seite = { schluessel: key, id: plan.id, rolle: plan.rolle ?? 'keys', loop: plan.loop, dauer_s: Math.round((fs.statSync(ziel).size - 44) / 8 / 48) / 1000,
+        spitze_db: l.true_peak_dbtp ?? l.spitze_db, rms_db: rmsDb(ziel), gain_db: l.gain_db, render_ms: renderMs, erzeugt: new Date().toISOString(),
+        ...(plan.bank ? { bpm: phrase.bpm, takte: phrase.takte, ...(plan.genre ? { genre: plan.genre } : {}), lufs_i: l.lufs_i, true_peak_dbtp: l.true_peak_dbtp } : {}) };
+      const seiteTmp = path.join(arbeit, 'seite.json');
+      fs.writeFileSync(seiteTmp, JSON.stringify(seite));
+      fs.renameSync(seiteTmp, this.seite(key));
+      fs.renameSync(ziel, this.datei(key));
+      this.log({ id: plan.id, schluessel: key, render_ms: renderMs });
+      this.deckeln(key);
+      return { schluessel: key, datei: this.datei(key), aus_cache: false, dauer_s: seite.dauer_s, spitze_db: seite.spitze_db, rms_db: seite.rms_db, render_ms: renderMs, ...bankFelder(seite) };
+    } catch (e) {
+      if (e instanceof PresetVorhoerFehler) throw e;
       this.log({ id: plan.id, fehler: (e as Error).message });
       throw new PresetVorhoerFehler(503, 'render_fehlgeschlagen', 'the preview could not be rendered');
     } finally {

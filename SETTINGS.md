@@ -39,6 +39,9 @@ Generated from djk/config/einstellungen.json, do not edit.
 |---|---|---|---|---|---|---|
 | bibliothek.bestand | Track store folder | The folder of the analysed track store; an old store next to the program is still used while it is not empty. | ordner | `{HEIM}/werke/bestand` | `CYPHERDJ_BESTAND` | studio restart |
 | bibliothek.sammlungen | Collections folder | Where prepared sets and collections are saved. | ordner | `{HEIM}/werke/sets` | `CYPHERDJ_SAMMLUNGEN` | studio restart |
+| bibliothek.storage_cap_gb | Track store limit (GB) | Most space the analysed track store may take; used by `python3 -m vorbereitung storage`. | zahl | `80` | `CYPHERDJ_STORAGE_CAP_GB` | immediately |
+| bibliothek.storage_min_free_gb | Free space to keep (GB) | Space that stays free on the disk of the track store. | zahl | `40` | `CYPHERDJ_STORAGE_MIN_FREE_GB` | immediately |
+| bibliothek.storage_eviction | Make room in the track store | Off: only a report. On: `python3 -m vorbereitung storage --apply` removes whole tracks that can be computed again, the longest unused first. | schalter | `False` | `CYPHERDJ_STORAGE_EVICTION` | immediately |
 | bibliothek.inhalt | Content store folder | Where the content store (analysis results per track) lives. | ordner | `{HEIM}/inhalt` | `CYPHERDJ_INHALT` | studio restart |
 | bibliothek.mediathek | Media library database | Media library database (sqlite, read only); without it the media library routes answer that it is missing. | datei | `{HOME}/.local/share/cypherdj/mediathek/mediathek.sqlite` | `CYPHERDJ_MEDIATHEK` | studio restart |
 | bibliothek.analyse | Analysis store folder | Where the night analysis keeps its track cards and the analysis-only jobs write. | ordner | `{HOME}/werkstatt/cypher-dj-analyse` | `CYPHERDJ_ANALYSE` | studio restart |
@@ -58,6 +61,7 @@ Generated from djk/config/einstellungen.json, do not edit.
 | id | title | help | type | default | stored in | takes effect |
 |---|---|---|---|---|---|---|
 | audio.master | Audio output | The output the studio master plays on (a sink name). Without a value, cypher-dj start plays on the system's default output; a direct djk-start without --master stays on the silent sink. | senke | unset | `CYPHERDJ_MASTER` | studio restart |
+| audio.cue | Headphones | Where you pre-listen (PFL, library preview). Without a value, cypher-dj start takes outputs 3 and 4 of the audio output when it has them, else there are no headphones. off = none, a sink name = its outputs 1 and 2, <sink>:rear = its outputs 3 and 4. A direct djk-start reads it only with --cue-auto. | headphones | unset | `CYPHERDJ_CUE` | studio restart |
 | audio.aufnahme_eingaenge | Recording inputs | Which inputs the studio records from (geraete.json); edited on the devices page. | text | unset | editor /geraete | immediately |
 | audio.kern_start_bpm | Start tempo | Tempo in BPM the core starts with. | zahl | `128.0` | kern.toml: start_bpm | studio restart |
 | audio.kern_ziel_lufs | Target loudness | Target loudness of the master in LUFS. | zahl | `-16.0` | kern.toml: ziel_lufs | studio restart |
@@ -93,7 +97,7 @@ Generated from djk/config/einstellungen.json, do not edit.
 | leistung.kern_stretcher_threads | Stretcher threads | Worker threads of the time stretchers. | ganzzahl | `2` | kern.toml: stretcher_threads | studio restart |
 | leistung.kern_arr_budget_mib | Arrangement memory budget | Part of the locked memory for arrangement audio in MiB, at most the memory budget. | ganzzahl | `1024` | kern.toml: arr_budget_mib | studio restart |
 | leistung.kern_warp_faeden | Warp threads | Worker threads of the warp engine, 1 to 8. | ganzzahl | `4` | kern.toml: warp_faeden | studio restart |
-| leistung.kern_graph_faeden | Device graph threads | Worker threads that compute the device graphs one block ahead, 0 to 8; 0 computes in the callback. | ganzzahl | `2` | kern.toml: graph_faeden | studio restart |
+| leistung.kern_graph_faeden | Device graph threads | Worker threads that compute the device graphs one block ahead. auto takes the physical CPU cores of the core process, 2 to 4; 0 computes in the callback. | auswahl | `auto` | kern.toml: graph_faeden | studio restart |
 | leistung.kern_hall_faeden | Reverb threads | Worker threads of the reverb pool, 0 to 7; 0 computes the reverbs in the callback. | ganzzahl | `7` | kern.toml: hall_faeden | studio restart |
 | leistung.kern_hall_cpus | Reverb CPU list | CPU ids of the reverb workers, comma separated; empty picks them automatically. | text | unset | kern.toml: hall_cpus | studio restart |
 | leistung.kern_spur_pool | Track pool | Whether tracks compute on the reverb pool: aus, an or auto. | auswahl | `an` | kern.toml: spur_pool | studio restart |
@@ -107,14 +111,18 @@ Generated from djk/config/einstellungen.json, do not edit.
 | id | title | help | type | default | stored in | takes effect |
 |---|---|---|---|---|---|---|
 | programme.surge_werk | Surge factory patches folder | Folder of the Surge XT factory patches that Surge tracks can name. | ordner | `{HOME}/.local/share/cypherdj/surge-daten/usr/share/surge-xt/patches_factory` | `CYPHERDJ_SURGE_PATCHES` | page restart |
+| programme.surge_clap | Surge XT CLAP plugin | The Surge XT CLAP file the listening bench and the previews render Surge presets with, offline. | datei | `{HOME}/.local/share/cypherdj/surge-daten/usr/lib/clap/Surge XT.clap` | `CYPHERDJ_SURGE_CLAP` | page restart |
 | programme.plugin_index | Plugin index file | The index of scanned plugins. | datei | `{HOME}/.local/state/cypherdj/plugins/index.json` | `CYPHERDJ_PLUGIN_INDEX` | page restart |
 | programme.python | Python for the workshop | Python interpreter (numpy, torchaudio) for workshop jobs; without it the workshop venv is used. | programm | unset | `CYPHERDJ_PYTHON` | studio restart |
+| programme.workshop | Workshop folder | Where `cypher-dj workshop` puts the Python environment and the model weights for preparing your own tracks. | ordner | `{HOME}/.local/share/cypherdj/workshop` | `CYPHERDJ_WORKSHOP` | immediately |
+| programme.workshop_cache | Workshop download cache | A folder that keeps the wheels and models `cypher-dj workshop` downloads, so the next setup does not fetch them again (the release check on the build machine). | ordner | unset | `CYPHERDJ_WORKSHOP_CACHE` | immediately |
 | programme.ffmpeg | ffmpeg program | The encoder program for broadcast and export; an empty value counts as unset. | programm | `ffmpeg` | `CYPHERDJ_FFMPEG` | page restart |
 | programme.pactl | pactl program | The PulseAudio-compatible control program; an empty value counts as unset. | programm | `pactl` | `CYPHERDJ_PACTL` | page restart |
 | programme.pwcat | pw-cat program | The PipeWire player; an empty value counts as unset. | programm | `pw-cat` | `CYPHERDJ_PWCAT` | page restart |
 | programme.rubberband | rubberband program | The time-stretch program the wave editor calls. | programm | `rubberband` | `CYPHERDJ_RUBBERBAND` | page restart |
 | programme.hall_render | hall_render program | The reverb render program; without it the installed one is used, else the cargo build of the checkout. | programm | unset | `CYPHERDJ_HALL_RENDER` | page restart |
 | programme.graph_render | graph_render program | The effect graph render program of the riser sampler; without it the installed one is used, else the cargo build of the checkout. | programm | unset | `CYPHERDJ_GRAPH_RENDER` | page restart |
+| programme.preset_breed | preset_breed program | The program that crosses kept presets for the BREED key; without it the installed one is used, else the cargo build of the checkout. | programm | unset | `CYPHERDJ_PRESET_BREED` | page restart |
 | programme.node | Node program | Node binary used for the agent hand server; without it the one next to the install, else /usr/bin/node. | programm | unset | `CYPHERDJ_NODE` | studio restart |
 | programme.strudel | Strudel folder | Folder that holds the Strudel packages/ folder; it must exist. Without it the one next to the install or ~/strudel is used. | ordner | unset | `CYPHERDJ_STRUDEL` | studio restart |
 | programme.vst3_pfade | Extra VST3 folders | Further folders with your own VST3 bundles, ':' separated, added after ~/.local/lib/cypherdj/vst3. | text | unset | `CYPHERDJ_VST3_PFADE` | studio restart |
@@ -138,7 +146,7 @@ Generated from djk/config/einstellungen.json, do not edit.
 
 | id | title | help | type | default | stored in | takes effect |
 |---|---|---|---|---|---|---|
-| controller.kern_controller_geraet | Controller mapping | Name of the controller mapping file (controller/<name>.json) the core loads; empty means no controller. | text | unset | kern.toml: controller_geraet | studio restart |
+| controller.kern_controller_geraet | Controller mapping | Name of the controller mapping file (controller/<name>.json) the core loads; empty means no controller. A studio with no desk mapping of its own gets pult at its first start. | text | unset | kern.toml: controller_geraet | studio restart |
 | controller.leitstand_autonomie_start | Autonomy at start | Autonomy level 0 to 3 the leitstand starts with. | ganzzahl | `1` | leitstand.toml: autonomie_start | studio restart |
 
 ## Broadcast
@@ -177,8 +185,9 @@ Generated from djk/config/einstellungen.json, do not edit.
 | bausteine.autostart_instrumente | Start Instrument hosts with the studio | Whether djk-start starts the instrument hosts block when the studio starts; unset means off for a direct djk-start. | schalter | `True` | `CYPHERDJ_AUTOSTART_INSTRUMENTE` | studio restart |
 | bausteine.autostart_arr1 | Start Arrangement host 1 with the studio | Whether djk-start starts the arrangement host 1 block when the studio starts; unset means off for a direct djk-start. | schalter | `False` | `CYPHERDJ_AUTOSTART_ARR1` | studio restart |
 | bausteine.autostart_arr2 | Start Arrangement host 2 with the studio | Whether djk-start starts the arrangement host 2 block when the studio starts; unset means off for a direct djk-start. | schalter | `False` | `CYPHERDJ_AUTOSTART_ARR2` | studio restart |
+| bausteine.autostart_pult_studio | Start Controller bridge with the studio | Whether djk-start brings up the controller bridge when the studio starts; unset means on. Off leaves it down until djk-baustein pult an. | schalter | `True` | `CYPHERDJ_AUTOSTART_PULT` | studio restart |
 | bausteine.autostart_pult | Start the controller bridge at login | Whether the controller bridge unit is enabled so that it starts at login. | schalter | unset | unit cypherdj-pult.service | immediately |
 
 ## Internal settings
 
-151 internal settings (test, build and diagnosis switches) are not listed here; see djk/config/einstellungen.json.
+160 internal settings (test, build and diagnosis switches) are not listed here; see djk/config/einstellungen.json.

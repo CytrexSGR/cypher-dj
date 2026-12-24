@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include "cypherdj/bk_declick.h"
 #include "cypherdj/cypher_bk_ffi.h"
 #include "cypherdj/graph_factory.h"
 #include "cypherdj/kit.h"
@@ -15,17 +16,18 @@
 #include "cypherdj/kit_param_ev.h"
 #include "cypherdj/kit_voice.h"
 #include "cypherdj/mixer.h"
+#include "cypherdj/pult_table.h"
 #include "cypherdj/clock.h"
 
 namespace cdj {
 
-constexpr int ERZ_STROEME = 16;     // §4.8 strom 1 bis 16
+constexpr int ERZ_STROEME = PULT_STREAMS;     // §4.8 strom 1 bis 16
 constexpr int ERZ_FENSTER_EV = 64;  // /erz/ev je Bundle (der Erzeuger schickt höchstens 20, §2)
 constexpr int ERZ_FENSTER_CC = 64;  // /erz/cc per bundle (a 1400 byte packet holds fewer than 32; the net thread refuses a 65th)
 constexpr int ERZ_SCHLANGE = 1024;  // offene Ereignisse je Strom (zwei Takte Vorlauf mit großer Reserve)
 constexpr int ERZ_STIMMEN = 64;     // gleichzeitig klingende Einsätze aller Ströme (Rack W2-C: 32 -> 64, ADR 024: 64 full sound-path voices cost about a tenth of a block)
 constexpr int ERZ_PAD_EV = 128;     // Rack W2-C: pad hits (/erz/pad, keys on a kit stream) waiting for the next block; a hit beyond it is counted, not played
-constexpr int ERZ_MIDI_PORTS = 4;   // Studio S5: §7.1 midi_aus_1 bis _4
+constexpr int ERZ_MIDI_PORTS = PULT_STREAM_MIDI_PORTS;   // Studio S5: §7.1 midi_aus_1 bis _4
 constexpr int ERZ_MIDI_EV = 256;    // MIDI-Ereignisse je Port und Zyklus
 constexpr int ERZ_OFFEN = 64;       // klingende MIDI-Noten je Strom (Note-Off ausstehend)
 constexpr int ERZ_TASTEN_EV = 256;  // Task N2: live key events waiting for their sample (all keys of one cycle fit; the sinks take 256 per block as well)
@@ -130,7 +132,7 @@ struct ErzAusloeser {
 // Strudel machine W2-G (ADR 024, Sends): the stream send buses. Per stream and send (0 = room = fx/3, 1 = delay = fx/4) one fixed buffer
 // pair next to the stream buffer; block() ADDS the share of each voice there (the voice output after the sound path times the pad/hit send
 // level) and sets da[s][k]. The owner zeroes a pair lazily, only when its flag was set in the previous block (Quellpuffer::leeren).
-constexpr int ERZ_SENDS = 2;
+constexpr int ERZ_SENDS = PULT_STREAM_SENDS;
 struct ErzSend {
   float* l[ERZ_SENDS][ERZ_STROEME] = {};
   float* r[ERZ_SENDS][ERZ_STROEME] = {};
@@ -184,6 +186,18 @@ class Erzeuger {
   // voll: Freigabeliste voll, Graph nicht freigegeben. verspaetet (S3b): Blöcke, in denen ein Faden den Graphen noch rechnete (Stille)
   struct BkStand { uint32_t verloren = 0, panik = 0, voll = 0, verspaetet = 0; };
   BkStand bk_stand() const { return bk_stand_; }
+  // Blocks the graph of stream `strom` (1..16) stayed silent since the core started because it was not computed in time (no
+  // thread was done with it and the callback had no time for it). The first block of a newly loaded graph does not count.
+  uint32_t bk_silent(int strom) const noexcept { return strom >= 1 && strom <= ERZ_STROEME ? bk_silent_[strom - 1] : 0; }
+  // The audio cycle around the block() calls: the graph werk decides from it what the callback may compute itself
+  // (graph_factory.h). start_ns: CLOCK_MONOTONIC at the start of the cycle, n: its frames. Without a werk nothing happens.
+  void begin_cycle(int64_t start_ns, int n) noexcept {
+    cycle_frames_ = n;
+    if (werk_) werk_->begin_cycle(start_ns, static_cast<int64_t>(n * 1e9 / RATE));
+  }
+  void end_cycle() noexcept {
+    if (werk_) werk_->end_cycle();
+  }
   // §4.8 „Fenster ersetzen“. jetzt_beat: Beat des ersten noch nicht gespielten Samples. Für MIDI-Ströme (Glanz 2.7) gilt als
   // "jetzt" das tatsächlich schon Gesendete (Strom::gesendet_bis, Sample + Vorhalt des letzten block()), nicht Sample + Vorhalt
   // des neuen Quantums (Re-Prüfung N2: das wäre bei wachsendem Quantum zu weit vorn, ein Ersatz noch nicht gesendeter Noten fiele aus).
@@ -277,6 +291,7 @@ class Erzeuger {
     uint64_t halt_maske = 0;
     float halt_wert[cypherdj::stellwerk::BK_REGLER_N] = {};
     float halt_sw[cypherdj::stellwerk::BK_REGLER_N] = {};
+    float told[cypherdj::stellwerk::BK_REGLER_N] = {};   // the knob values the werk has last taken note of (bk_regler_melden)
   };
   struct Stimme {
     const KitKlang* klang = nullptr;   // the sound whose data play (the source of a key-follow alias)
@@ -330,11 +345,21 @@ class Erzeuger {
     float d[2 * ERZ_AUSKLANG];
   };
   Ausklang ak_[ERZ_AUSKLAENGE];  // 128 · 240 · 2 · 4 B = 245 KB (Erhebung nannte 32 Slots, die Prüfung 06.10. zeigte: 2 · ERZ_STIMMEN), im Kern-Konstruktor angelegt
-  struct BkAus { CypherBk* bk = nullptr; int strom = 0, pos = 0; };  // Baukasten S3a: Ausklang eines abgelösten Graphen
+  struct BkAus { CypherBk* bk = nullptr; int strom = 0, pos = 0; bool late = false; };  // Baukasten S3a: Ausklang eines abgelösten Graphen
   BkAus bk_aus_[ERZ_STROEME];
   CypherBk* bk_frei_[ERZ_BK_FREI] = {};
   int n_bk_frei_ = 0;
   BkStand bk_stand_;
+  uint32_t bk_silent_[ERZ_STROEME] = {};
+  BkFade bk_fade_[ERZ_STROEME + ERZ_STROEME];   // declick, one per werk slot (stream a, and ERZ_STROEME + a for the graph ringing out)
+  void bk_play(int slot, const float* q_l, const float* q_r, int n, float* const* ein_l, float* const* ein_r, int ausblende_ab, int ausblende_n);
+  void bk_tails(int n, float* const* ein_l, float* const* ein_r);
+  // The core may compute a cycle in parts (block() more than once, an arrangement swap inside the block). The threads compute
+  // a whole cycle ahead: each part takes its share of that block, and the next one is handed out in the last part.
+  // cycle_frames_ 0 (no begin_cycle()) or longer than a graph block: every block is a cycle of its own.
+  int cycle_frames_ = 0;
+  int rest_ = 0;    // frames of this cycle behind the block being computed
+  int ahead_ = 0;   // frames of the block to hand out after this one, 0: none (more of this cycle follows)
   float bk_l_[MIX_BLOCK], bk_r_[MIX_BLOCK];  // Baukasten S3a: Ausgabe eines Graphen vor dem Addieren
   void bk_zur_freigabe(CypherBk* bk);
   // Wave 26 C1: beat and tempo of the map at sample s to the graph, like the mixer, the inserts and the bk tracks pass them (cypher_bk_takt: beat of the first
@@ -354,7 +379,8 @@ class Erzeuger {
   // Graph-Ereignisse mit Sample < bis an den Graphen (Versatz relativ zu von, frühere am Fensteranfang), dann die Offs bis bis.
   void bk_noten(Strom& s, const Karte& k, int64_t von, int64_t bis);
   void bk_ausklang_werk(int a, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r);
-  void bk_vorlauf(Strom& s, int a, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r);
+  void bk_vorlauf(Strom& s, int a, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r, bool darf);
+  void bk_vorlauf_alle(int* stroeme, int anzahl, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r);
   uint64_t gezaehlt_ = 0;
   uint32_t gestohlen_ = 0;
   struct PadEv { int64_t smp; int16_t note; uint8_t strom; float vel; };   // strom: 0-based index

@@ -309,9 +309,15 @@ void Mixer::kanal(int k, int n) {
   if (!(a3 || rk) && schlaf_schritt(k, n, komp_an, gate_an, util_an, mb_laeuft, bk_an, fzi)) {
     // Silent strip, every holder idle: tap, PFL, spectrum, sends, peak, route would all add exact zeros (schlaf_schritt).
     schlaf_bloecke_.store(schlaf_bloecke_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);   // one writer
-    if (k == mt_k_) {   // recorder tap: aus_l_ still holds the strip that ran before, the recording of a silent strip is zeros
-      std::memset(mt_l_, 0, sizeof(float) * static_cast<size_t>(n));
-      std::memset(mt_r_, 0, sizeof(float) * static_cast<size_t>(n));
+    if (k < MIX_QUELLEN) {   // recorder taps: aus_l_ still holds the strip that ran before, the recording of a silent strip is zeros (both points)
+      if (mt_hinter_ >> k & 1u) {
+        std::memset(mt_hinter_l_[k], 0, sizeof(float) * static_cast<size_t>(n));
+        std::memset(mt_hinter_r_[k], 0, sizeof(float) * static_cast<size_t>(n));
+      }
+      if (mt_vor_ >> k & 1u) {
+        std::memset(mt_vor_l_[k], 0, sizeof(float) * static_cast<size_t>(n));
+        std::memset(mt_vor_r_[k], 0, sizeof(float) * static_cast<size_t>(n));
+      }
     }
     return;
   }
@@ -348,9 +354,13 @@ void Mixer::kanal(int k, int n) {
     float sp = spitze_[k];
     for (int i = 0; i < n; ++i) sp = std::max(sp, std::max(std::fabs(aus_l_[i]), std::fabs(aus_r_[i])));
     spitze_[k] = sp;
-    if (k == mt_k_) {   // recorder tap (kanal-export): what /pegel reads, behind the fader and the inserts, in front of route() and so in front of the crossfader
-      std::memcpy(mt_l_, aus_l_, sizeof(float) * static_cast<size_t>(n));
-      std::memcpy(mt_r_, aus_r_, sizeof(float) * static_cast<size_t>(n));
+    if (mt_hinter_ >> k & 1u) {   // recorder tap (kanal-export): what /pegel reads, behind the fader and the inserts, in front of route() and so in front of the crossfader
+      std::memcpy(mt_hinter_l_[k], aus_l_, sizeof(float) * static_cast<size_t>(n));
+      std::memcpy(mt_hinter_r_[k], aus_r_, sizeof(float) * static_cast<size_t>(n));
+    }
+    if (mt_vor_ >> k & 1u) {   // R-P2: the strip signal complete except the fader (what PFL reads): behind trim, EQ, kill, filter and the inserts that sit in front of the fader
+      std::memcpy(mt_vor_l_[k], al, sizeof(float) * static_cast<size_t>(n));
+      std::memcpy(mt_vor_r_[k], ar, sizeof(float) * static_cast<size_t>(n));
     }
   }
   // 1.15 A5a (D8 a): a bus runs through a delay of L after its whole strip (after verarbeite_nach, its sends were taken before). A

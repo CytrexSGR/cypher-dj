@@ -25,6 +25,7 @@ const { values: opt, positionals } = parseArgs({ allowPositionals: true, options
   versatz: { type: 'string', default: '0' },   // phase offset in whole cycles (scene restore), written to strom1.von.json
   bezeichnung: { type: 'string' },   // stream label (1..60 characters), written to strom1.von.json; none clears it
   'als-andreas': { type: 'boolean', default: false },
+  'stopp-seit': { type: 'string' },   // page server: a Stop Cypher set since this time (ms) refuses the write (mark ki_stopp in the stream folder)
   hilfe: { type: 'boolean', default: false },
 } });
 if (opt.hilfe) { process.stdout.write(HILFE); process.exit(0); }
@@ -40,11 +41,16 @@ const abweisen = () => {
   process.stderr.write('djk-muster: AUTO ist aus, Andreas hat übernommen; nichts gesetzt\n');
   process.exit(4);
 };
+const gestoppt = () => {
+  if (opt['stopp-seit'] === undefined) return false;
+  try { return Number(fs.readFileSync(path.join(ordner, 'ki_stopp'), 'utf8')) >= Number(opt['stopp-seit']); } catch { return false; }
+};
 if (!opt['als-andreas'] && !autonomAn(ordner)) abweisen();   // früh: vor dem Kompilieren
 // the warnings Strudel logs while the text is evaluated (a skipped add, ...) go to stdout, one line each: the page server reads them into hinweise
-const { wert: r, zeilen } = mitStrudelLog(() => schreibeMuster(ordner, text, opt.von, Date.now(), () => opt['als-andreas'] || autonomAn(ordner), Number(opt.versatz), opt.bezeichnung ?? null));
+const { wert: r, zeilen } = mitStrudelLog(() => schreibeMuster(ordner, text, opt.von, Date.now(), () => (opt['als-andreas'] || autonomAn(ordner)) && !gestoppt(), Number(opt.versatz), opt.bezeichnung ?? null));
 if (r.abgewiesen) abweisen();
 if (r.fehler) { process.stderr.write(`djk-muster: ${r.fehler}\n`); process.exit(2); }
+fs.writeSync(1, 'djk-muster: geschrieben\n');   // stored: the page server must not call it refused if its time limit ends the facts below
 for (const z of zeilen.slice(0, 5)) process.stdout.write(`djk-muster: hinweis: Strudel: ${z.replace(/\s+/g, ' ')}\n`);
 const fakten = musterFakten(text);   // wave 25 S1: the page server says from these whether the stream can sound the pattern
 if (fakten) process.stdout.write(`djk-muster: fakten: ${JSON.stringify(fakten)}\n`);

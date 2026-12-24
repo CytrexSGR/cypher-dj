@@ -50,13 +50,6 @@ test('S17 T1.2 every refusal from the valid case by one changed field', () => {
   assert.equal(pruefeFehler(grenzen), null, 'bounds 0 and 1 inclusive');
 });
 
-test('S17 T1.3 a /1 file with baukasten has an unknown field', () => {
-  const alt = specProjekt();
-  assert.equal(pruefeFehler(alt), null, 'negative control: /1 without it is valid');
-  alt.baukasten = [{ id: 'erz2', graph: 'x', regler: Array(8).fill(0.5) }];
-  assert.match(pruefeFehler(alt) ?? '', /baukasten.*unbekanntes Feld/);
-});
-
 test('S17 T1.4 an old project stays byte-identical through open and save', (t) => {
   const wurzel = tmpOrdner(t);
   const pr = new Projekte(wurzel);
@@ -80,7 +73,7 @@ test('S17 T1.5 the BK_KANAELE table', () => {
   // wave 4 lane A (D3): the table derives from the graph slot table (console slots + the instrument streams), no deck/3, deck/4 any more, master present
   assert.deepEqual(BK_KANAELE.filter((d) => !d.regler).map((d) => d.id), [], 'every channel has kern knob rows (fx/3, fx/4, master too)');
   assert.deepEqual(BK_KANAELE.filter((d) => d.vorgabe).map((d) => d.id), ['deck1', 'deck2', 'erz2', 'erz3']);
-  assert.deepEqual(ids.slice().sort(), ['deck1', 'deck2', 'erz10', 'erz2', 'erz3', 'erz5', 'erz6', 'erz7', 'erz9', 'fx3', 'fx4', 'master', 'pad1', 'pad2']);
+  assert.deepEqual(ids.slice().sort(), ['deck1', 'deck2', 'erz10', 'erz2', 'erz3', 'erz5', 'erz6', 'erz7', 'erz9', 'fx3', 'fx4', 'loops1', 'master', 'pad1', 'pad2', 'place5', 'place6', 'place7', 'place8'].sort());
   assert.deepEqual(BK_KANAELE.map((d) => d.kanal), [...KONSOLE_PLAETZE.map((p) => p.id), ...INSTRUMENT_STROEME.map((n) => `erz/${n}`)], 'one table: the slot table');
   for (const k of ['deck/3', 'deck/4', 'erz/1', 'erz/4', 'bus/1']) assert.equal(bkKanalVon(k), null, k);
   assert.equal(BK_GRAPH_NAME.source, GRAPH_NAME.source, 'the two name rules cannot drift');

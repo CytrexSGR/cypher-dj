@@ -3,13 +3,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { neuesProjekt, pruefeProjekt, MAX_RETURNS, geparkteGruppen } from '../project/model.ts';
+import { pruefeProjekt, MAX_RETURNS, geparkteGruppen } from '../project/model.ts';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { Verlauf, aendere, rueckgaengig } from '../project/history.ts';
 import { verwaisteGruppen } from '../project/verwaist.ts';
-import { tmpOrdner } from './support/project.mjs';
+import { tmpOrdner, livePlayer } from './support/project.mjs';
 
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
+// what the machine commands made, without the loop player every live container carries
+const gruppen = (p) => (p.gruppen ?? []).filter((g) => g.id !== p.loopplayer);
+const spuren = (p) => p.spuren.filter((s) => s.ausgang?.id !== p.loopplayer);
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const fehler = (p, ...b) => { try { fuehreListeAus(p, b); } catch (e) { assert.ok(e instanceof BefehlFehler, String(e)); return e; } return assert.fail('not refused'); };
 const kopie = (x) => JSON.parse(JSON.stringify(x));
@@ -34,16 +37,16 @@ const mitMuster = (platz = 1, typ = 'rb338') => {
 
 test('platz_setzen leer on a machine place removes the group, its tracks and its returns; one undo step', (t) => {
   const p = mitMuster(1);
-  const n = p.spuren.length;
+  const n = spuren(p).length;
   assert.ok(n > 0 && p.returns.length > 0);
   const nach = mitUndo(t, p, { befehl: 'platz_setzen', platz: 1, typ: 'leer' });
   assert.deepEqual(nach.plaetze[0], { typ: 'leer' });
-  assert.deepEqual([nach.gruppen?.length ?? 0, nach.spuren.length, nach.returns?.length ?? 0], [0, 0, 0]);
+  assert.deepEqual([gruppen(nach).length, spuren(nach).length, nach.returns?.length ?? 0], [0, 0, 0]);
   assert.deepEqual(verwaisteGruppen(nach), []);
 });
 
 test('platz_setzen track and platz_setzen of another kind remove the machine too', () => {
-  for (const typ of ['track', 'strudel', 'seq', 'loops']) {
+  for (const typ of ['track', 'strudel', 'seq']) {
     const nach = lauf(mitMuster(2), { befehl: 'platz_setzen', platz: 2, typ });
     assert.equal(maschinen(nach).length, 0, typ);
     assert.equal(nach.plaetze[1].typ, typ);
@@ -59,17 +62,17 @@ test('maschine_neu on a machine place is refused; the place switched to empty fi
   assert.equal(maschinen(nach).length, 1);
   assert.notEqual(maschinen(nach)[0].id, alt);
   assert.equal(maschinen(nach)[0].maschine.typ, 'takt16');
-  assert.equal(nach.spuren.length, 16);
-  assert.deepEqual(nach.spuren.slice(0, 2).map((s) => s.name), ['M3.1', 'M3.2']);
+  assert.equal(spuren(nach).length, 16);
+  assert.deepEqual(spuren(nach).slice(0, 2).map((s) => s.name), ['C.1', 'C.2']);
   assert.ok(nach.returns.every((r) => r.gruppe === maschinen(nach)[0].id));
 });
 
 test('swapping a machine many times leaves the pools where one machine puts them', () => {
   let p = mitMuster(1, 'takt16');
-  const eine = [p.gruppen.length, p.spuren.length, p.returns.length];
+  const eine = [gruppen(p).length, spuren(p).length, p.returns.length];
   for (let i = 0; i < 6; i++) p = lauf(p, { befehl: 'platz_setzen', platz: 1, typ: 'leer' }, { befehl: 'maschine_neu', platz: 1, typ: i % 2 ? 'takt16' : 'rb338' });
   p = lauf(p, { befehl: 'platz_setzen', platz: 1, typ: 'leer' }, { befehl: 'maschine_neu', platz: 1, typ: 'takt16' });
-  assert.deepEqual([p.gruppen.length, p.spuren.length, p.returns.length], eine);
+  assert.deepEqual([gruppen(p).length, spuren(p).length, p.returns.length], eine);
   assert.ok(p.returns.length < MAX_RETURNS);
 });
 
@@ -88,7 +91,7 @@ test('the same machine put on its own place again stays; another place takes a p
 
 test('a machine that a scene uses is parked, not removed; maschine_neu then refuses platz_belegt', () => {
   const p = kopie(mitMuster(1));
-  const sid = p.spuren[0].id;
+  const sid = spuren(p)[0].id;
   p.szenen = [{ an: [sid], aus: [] }, null, null, null, null, null, null, null];
   const geparkt = lauf(p, { befehl: 'platz_setzen', platz: 1, typ: 'leer' });
   assert.equal(maschinen(geparkt).length, 1);
@@ -136,7 +139,7 @@ test('a machine track that a modulator source follows is parked, not removed', (
 
 test('maschine_leeren is unchanged: the place becomes empty and nothing is left', () => {
   const nach = lauf(mitMuster(4), { befehl: 'maschine_leeren', platz: 4 });
-  assert.deepEqual([nach.plaetze[3], nach.gruppen?.length ?? 0, nach.spuren.length, nach.returns?.length ?? 0], [{ typ: 'leer' }, 0, 0, 0]);
+  assert.deepEqual([nach.plaetze[3], gruppen(nach).length, spuren(nach).length, nach.returns?.length ?? 0], [{ typ: 'leer' }, 0, 0, 0]);
 });
 
 test('geparkteGruppen lists a parked machine (the menu of a place offers it again)', () => {

@@ -73,7 +73,9 @@ int main() {
     }
     PRUEF(d.kanal < 0 ? kanal == -1 : kanal >= 0);   // every channel name of the table is a mixer channel
   }
-  PRUEF(neu == 201);
+  // per place 9 gate and 7 utility rows, per bus 7 utility, 24 multiband and 3 limiter rows, one spectrum source
+  PRUEF(neu == cdj::MIX_QUELLEN * (9 + 7) + cdj::MIX_BUSSE * (7 + 24 + 3) + 1);
+  PRUEF(neu == 281);   // by hand for 9 places and 4 busses: 81 gate + 91 utility + 108 multiband and limiter + 1
   PRUEF(spaeter == 0);   // (f1)
   PRUEF(falsch == 0);    // (f2)
 

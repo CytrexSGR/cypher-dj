@@ -2,12 +2,14 @@
 // What stays here: the label rule of a track (feldLabel) and the RAWLINE one-track field (rawline_spurfeld.js).
 // baueSpurenFeld(slot, { sende(pfad, daten), platz, stand() -> MEintrag | null }) -> { zeichne(ansicht), schliesse() }.
 import { baueRawlineSpurFeld } from './rawline_spurfeld.js';
+import { pultPlaceIds } from '../pult.js';
 
 const LABEL_MAX = 5;
-// T<nr> for a track without an own name: no name, T<nr>, or the default name M<place>.<nr> (any place number when the place is not given)
+// T<nr> for a track without an own name: no name, T<nr>, or the default name <letter>.<nr> (M<place>.<nr> in older projects; any place when none is given)
 export const feldLabel = (s, nr, platz) => {
   const n = typeof s?.name === 'string' ? s.name.trim() : '';
-  const standard = platz === undefined ? new RegExp(`^M\\d+\\.${nr}$`).test(n) : n === `M${platz}.${nr}`;
+  const orte = platz === undefined ? `M\\d+|${pultPlaceIds.join('|')}` : `M${platz}|${pultPlaceIds[platz - 1]}`;
+  const standard = new RegExp(`^(${orte})\\.${nr}$`).test(n);
   return !n || n === `T${nr}` || standard ? `T${nr}` : n.length > LABEL_MAX ? `${n.slice(0, LABEL_MAX - 1)}…` : n;
 };
 

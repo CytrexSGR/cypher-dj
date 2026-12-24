@@ -16,12 +16,12 @@ Collector: a stored subscriber of the core (/k/hallo, fixed heartbeat 2 s, like 
 /zustand/kern and /e/luecke; every 30 s the resident memory and open file handles of every cypherdj-*-<i> unit are
 read from /proc (pids of the unit's cgroup). A minute's row keeps the maximum of its samples.
 
-Load project: the live container (POST /live/oeffnen), not the demo project. Loop decks exist only in the live container
-and another open project refuses them (projekt_offen). Load: transport running, three Strudel streams (patterns
-re-posted every 16 bars), both loop decks launching a cell every 16 bars (alternating, project tempo), one knob change
-per second on a bounded wave (own thread, absolute schedule, `ab: jetzt`). A cell needs audio and the test instance's
-library is empty: the driver records two bars of stream 1 with POST /loop (rec) once at the start and loads it into
-both decks, then opens the container faders (the master is silent otherwise). An instrument track with the shipped
+Load project: the live container (POST /live/oeffnen), not the demo project. The loop player exists only in the live
+container and another open project refuses it (projekt_offen). Load: transport running, three Strudel streams (patterns
+re-posted every 16 bars), one track of each half of the loop player launching a cell every 16 bars (alternating, project
+tempo), one knob change per second on a bounded wave (own thread, absolute schedule, `ab: jetzt`). A cell needs audio
+and the test instance's library is empty: the driver records two bars of stream 1 with POST /loop (rec) once at the
+start and loads it into both tracks, then opens the container faders (the master is silent otherwise). An instrument track with the shipped
 RB-338 VST3 and a looping clip makes the server start a plugin host (cypherdj-wirt-arr<slot>); without it the run is
 labelled "partial R3 coverage". The instance's old projects are moved aside first so every run starts clean.
 
@@ -51,6 +51,10 @@ sys.path.append(os.path.join(HIER, "..", "contract"))
 import dauerlauf_evaluation as auswertung  # noqa: E402
 import osc  # noqa: E402
 import ports  # noqa: E402
+import pult_table as pult_tabelle  # noqa: E402  (generated from djk/contract/pult.json)
+
+# the tracks the load driver launches: the first track of each half of the loop player
+LAUNCH_TRACKS = (1, pult_tabelle.FENCED_LOOP_TRACKS // 2 + 1)
 
 DJK = os.environ.get("DJK") or os.path.abspath(os.path.join(HIER, ".."))
 BUCHSTABEN = "abcdefghi"
@@ -378,24 +382,23 @@ class Treiber:
     def aufbau(self):
         w = self.stop.wait
         self.ruf("POST", "/live/oeffnen", {})
-        for strom in (1, 2, 3):
+        for strom in MUSTER:
             self.ruf("POST", "/strudel", {"strom": strom, "text": MUSTER[strom][0]})
         # the container faders start closed: without them the load would be silent (checked by the level floor)
-        self._fader_auf(("erz/1/fader", "erz/2/fader", "erz/3/fader"))
+        self._fader_auf(tuple(f"erz/{s}/fader" for s in MUSTER))
         self.ruf("POST", "/proj/transport", {"aktion": "start"})
         if w(5):
             return
         self.ruf("POST", "/loop", {"aktion": "rec", "beats": 8, "name": "dauerlauf"})
         if w(8):
             return
-        for deck in (1, 2):
+        for track in LAUNCH_TRACKS:
             for _ in range(3):
-                code, j = self.ruf("POST", "/loopdeck/laden", {"deck": deck, "spur": 1, "zelle": 1,
-                                                                "quelle": {"loop": "dauerlauf"}})
+                code, j = self.ruf("POST", "/loopdeck/laden", {"track": track, "zelle": 1, "quelle": {"loop": "dauerlauf"}})
                 if code == 200 or w(3):
                     break
         # a place whose pad or deck channel is open refuses to change to loops (kanal_offen): open them after loading
-        self._fader_auf(("deck/1/fader", "deck/2/fader", "pad/1/fader", "pad/2/fader"))
+        self._fader_auf(tuple(f"{s}/fader" for s in pult_tabelle.PLACE_STRIPS))
         self.instrument_aufbauen()
         self.ruf("POST", "/proj/transport", {"aktion": "start"})
 
@@ -425,28 +428,29 @@ class Treiber:
                 n = int(time.monotonic() - t0) + 1
 
     def _deck(self):
-        deck, ziel = 1, time.monotonic()
+        n, ziel = 0, time.monotonic()
         while not self.stop.is_set():
             if self.stop.wait(max(0.0, ziel - time.monotonic())):
                 return
-            self.ruf("POST", "/loopdeck/start", {"deck": deck, "spur": 1, "zelle": 1, "raster": "takt"}, "deck_start")
-            deck = 2 if deck == 1 else 1
+            self.ruf("POST", "/loopdeck/start", {"track": LAUNCH_TRACKS[n % len(LAUNCH_TRACKS)], "zelle": 1, "raster": "takt"}, "deck_start")
+            n += 1
             code, j = self.ruf("GET", "/loopdeck/stand")
             bpm = j.get("bpm") if isinstance(j, dict) else None
             if isinstance(bpm, (int, float)) and 40 <= bpm <= 240:
                 self.tempo = float(bpm)
-            ziel += 64 * 60.0 / self.tempo           # one launch per 16 bars, decks alternating
+            ziel += 64 * 60.0 / self.tempo           # one launch per 16 bars, the tracks alternating
 
     def _muster(self):
         tick, ziel = 0, time.monotonic() + 5
+        stroeme = list(MUSTER)
         while not self.stop.is_set():
             if self.stop.wait(max(0.0, ziel - time.monotonic())):
                 return
-            strom = tick % 3 + 1
-            variante = (tick // 3 + 1) % 2
+            strom = stroeme[tick % len(stroeme)]
+            variante = (tick // len(stroeme) + 1) % 2
             self.ruf("POST", "/strudel", {"strom": strom, "text": MUSTER[strom][variante]}, "strudel")
             tick += 1
-            ziel += 64 * 60.0 / self.tempo / 3       # one post per 16/3 bars: every stream changes every 16 bars
+            ziel += 64 * 60.0 / self.tempo / len(stroeme)       # one post per 16/3 bars: every stream changes every 16 bars
 
 
 class PegelLeser(threading.Thread):
@@ -620,10 +624,10 @@ def lauf(a):
     meta = {"start": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "instanz": i, "leerlauf_min": leer_min,
             "last_min": last_min, "bezug": list(bezug), "probelauf": bool(a.probelauf),
             "djk_start": start_zeile(i), "selbst_gestartet": not vorhanden,
-            "lastprojekt": "live container (POST /live/oeffnen): loop decks exist only there and another open project "
-                           "refuses them; the demo project is not used. One loop of two bars is recorded from stream 1 "
-                           "at the start and loaded into both decks (the test library is empty).",
-            "treiber_tempo": "launch of a deck cell every 16 bars at the project tempo, decks alternating; strudel streams "
+            "lastprojekt": "live container (POST /live/oeffnen): the loop player exists only there and another open project "
+                           "refuses it; the demo project is not used. One loop of two bars is recorded from stream 1 "
+                           "at the start and loaded into one track of each half of the loop player (the test library is empty).",
+            "treiber_tempo": "launch of a player cell every 16 bars at the project tempo, the two tracks alternating; strudel streams "
                              "re-posted one stream per 16/3 bars, a knob (erz/1/eq/hoch) once per second on a sine between -6 and 0 dB"}
 
     def schreibe_meta():

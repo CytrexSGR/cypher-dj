@@ -1,20 +1,19 @@
 # Installing cypher-dj
 
-The package is tested on Ubuntu 24.04 and 26.04 (x86_64); building from source is described for Ubuntu 24.04 and was run there. Steps marked **checked** were run on a fresh Ubuntu 24.04.5 VM on 22 November 2026
+The package is built for Ubuntu 24.04 and 26.04 (x86_64); building from source is described for Ubuntu 24.04 and was run there. Steps marked **checked** were run on a fresh Ubuntu 24.04.5 VM on 22 November 2026
 (sections 1, 2, 4, 5, 8 to 11 and part of 6), and the demo played (master peaks -10.9 / -6.4 dBFS). Section 3 (tests) and
 section 7 (workshop) were not part of that run, and the VM had no real audio device and no Surge. The other steps were
 only run on the development machine. Please report what breaks.
 
 ## From the package
 
-On Ubuntu 24.04 and 26.04 (x86_64) the .deb is the short way (the same package for both; install, start and
-demo are run in a fresh VM of each before a release, last on 6 December 2026). Download it from the [releases page](https://github.com/CytrexSGR/cypher-dj/releases), then:
+On Ubuntu 24.04 and 26.04 (x86_64) the .deb is the short way (the same package for both). Download it from the [releases page](https://github.com/CytrexSGR/cypher-dj/releases), then:
 
 ```sh
 sudo apt update                     # a fresh system has no package lists yet; without them the install stops at once
 sudo apt install ./cypher-dj_<version>_amd64.deb
 sudo usermod -aG pipewire "$USER"   # real-time limits for the audio services; log out of all sessions (or reboot) before the first start
-cypher-dj start                     # real output on your default sink; prints the address of the web interface
+cypher-dj start                     # real output on your default sink; prints the address and where master and headphones go
 cypher-dj demo                      # opens the starter project "demo" and plays it
 cypher-dj mcp                       # prints the one JSON line that registers the agent tools in an MCP client
 ```
@@ -31,6 +30,10 @@ new login: log out of every session (or reboot) after the install, otherwise `cy
 running, `sudo loginctl enable-linger "$USER"`. The page answers only on the host and port it was started with: tunnel the
 same port (`ssh -L 47300:127.0.0.1:47300 ...`).
 If the real-time limits are missing, the start prints the fix.
+A controller on such a machine needs one more group: the bridge reaches MIDI through the ALSA sequencer (`/dev/snd/seq`),
+which a desktop login opens by itself. Run `sudo usermod -aG audio "$USER"`, then log out and in; until then the start
+warns that the controllers wait. The Traktor S8 and the Maschine MK2 are opened as USB devices for the user at the desktop
+only, so without a desktop session these two stay closed.
 
 `cypher-dj doctor` checks the machine before you start (real-time limits, audio device, PipeWire, versions) and says
 what is missing. `cypher-dj report` writes a scrubbed support file into the current folder that you can attach to an issue.
@@ -41,7 +44,58 @@ the studio was tested with) into `~/.local/lib/cypherdj/lv2/`, so that `~/.local
 the next `cypher-dj start` picks it up. The `install_surge.sh` script under `/opt/cypher-dj/djk/hosts/carla/` only copies a bundle from a
 source checkout; in the package it prints this same instruction instead. `cypher-dj doctor` points here too.
 
+Coming from a 1.x package or checkout, read [Upgrading from 1.x](#upgrading-from-1x) before the first start.
 Building from source stays below.
+
+## Sound output and headphones
+
+`cypher-dj start` plays on your system's default output. Another one can be chosen on the SETTINGS page (Audio, Audio
+output), or in the first-start guide.
+
+**Headphones** are what you pre-listen on: `PFL` on a channel, the preview in the library and the HEADPHONES key of the
+listening bench. By themselves they work when the audio output has four channels: outputs 1 and 2 are the master, outputs
+3 and 4 the headphones. A DJ controller with a built-in sound card has them only while its profile in your system's sound
+settings is a four channel one (Analog Surround 4.0); in an analog stereo profile there are no outputs 3 and 4. With any
+other output there are no headphones until you choose them: SETTINGS, Audio, Headphones (or the second choice on the sound step of the first-start
+guide). Choose the outputs of a second sound card or a USB headphone adapter, outputs 3 and 4 of another card, or no
+headphones at all (for instance when outputs 3 and 4 of your card drive the rear speakers of a surround set). A change
+takes effect at the next start of the studio (APPLY NOW on the settings page).
+
+The start says where both go; `cypher-dj doctor` shows what is really connected while the studio runs. Headphones that are
+unplugged never stop the start: it prints one warning and runs without them.
+
+Two outputs with the same device name (for instance two identical USB adapters) cannot be told apart by the studio, so
+neither can be chosen as headphones; the settings page says so. As the default output the first of the two works; with
+the second the start stops and says why. A device whose name contains `" \ $ % @` or `;` cannot be used.
+
+A sound card in the **Pro Audio** profile has numbered ports instead of left, right and rear outputs. The studio cannot
+use it, neither for the master nor for the headphones; choose an analog stereo or surround profile for that card in your
+system's sound settings. A source checkout started with `djk-start` names the outputs itself
+(`--master <sink>:playback_F --cue <sink>:playback_R`), or uses the same setting and automatic with `--cue-auto`.
+
+## Upgrading from 1.x
+
+2.0.0 stores projects as `cypherdj-projekt/4` and reads no older format. What 1.x saved (projects, their saved versions, the
+live set and loop sets) has to be converted once. Until then such a file is refused with a sentence that names the tool, and
+is left as it is.
+
+1. Stop the studio and install 2.0.0 over 1.x (`sudo apt install ./cypher-dj_<version>_amd64.deb`).
+2. Run `/opt/cypher-dj/tools/convert-1x/convert --dry-run` to see what would change, then run it again without `--dry-run`.
+3. Start the studio. Every file that was changed is kept as it was in `~/cypherdj-1x-backup`; 1.x cannot read the converted
+   files, so that copy is the way back (`rsync -a <backup>/run-<time>/<data folder name>/ <data folder>/`). Two data folders of
+   the same name are numbered there: `0-cypherdj` is `~/cypherdj`, the one with the higher number is `~/.config/cypherdj`.
+
+Without `--data` the tool takes `~/cypherdj` (or `CYPHERDJ_HEIM`) and, if they exist, `~/cypherdj-projekte` and
+`~/.config/cypherdj`. A project that is open is left out and named, run the tool again after closing it. A project zip made
+with 1.x is refused by `IMPORT PROJECT`: unpack it into an empty folder, run `convert --data <that folder>`, and zip the
+content again. Controller assignments that you learned onto the two loop decks of 1.x are not converted.
+
+In a source checkout the command is `tools/convert-1x/convert`. Rebuild the core and the previewer (section 2) and
+`preset_breed` (section 6) after updating.
+
+Also new for someone coming from 1.x: everything that plays on an arrangement track (instruments, pattern decks, groove
+machines, Strudel streams, loops) is 3 dB louder against your DJ tracks, and on a Traktor Kontrol S8 the keys and switches
+that used to toggle the solo of arrangement tracks no longer do.
 
 ## 1. System packages (checked)
 
@@ -49,7 +103,7 @@ Building from source stays below.
 sudo apt update
 sudo apt install build-essential cmake ninja-build pkg-config \
   libjack-jackd2-dev librubberband-dev libssl-dev \
-  python3 python3-venv ffmpeg pipewire-jack rubberband-cli pulseaudio-utils
+  python3 python3-venv ffmpeg pipewire-jack rubberband-cli pulseaudio-utils libatomic1
 ```
 
 `rubberband-cli` is the `rubberband` program that the workshop's warp calls (the core links the library `librubberband-dev`).
@@ -180,29 +234,69 @@ djk/instruments/install.sh baukasten   # Cypher Modular, the modular synth
 djk/start/djk-instrumente --bass rb338 --melodie baukasten
 ```
 
+Three more programs are built the same way. The package has them already; a source checkout builds them once:
+
+```sh
+djk/instruments/install.sh preset_breed   # BREED for instruments, drum kits and effects
+djk/instruments/install.sh graph_render   # the colour effect of the riser sampler
+djk/instruments/install.sh hall_render    # the reverb swell before a sound (wave editor, riser sampler)
+```
+
+Surge XT presets (preview on the listening bench, BREED) need Surge XT as a CLAP plugin besides the LV2 bundle: the studio
+looks for `~/.local/share/cypherdj/surge-daten/usr/lib/clap/Surge XT.clap` and its factory patches in
+`~/.local/share/cypherdj/surge-daten/usr/share/surge-xt/patches_factory`; `CYPHERDJ_SURGE_CLAP` and
+`CYPHERDJ_SURGE_PATCHES` point elsewhere.
+
 Cypher Modular reads its patch, a JSON graph, from `~/.config/cypherdj/baukasten-melodie.json` each time its host
 starts; without that file it plays a built-in saw and ladder filter. Example graphs are in
 `djk/instruments/modular_dsp/demos/`.
 
 ## 7. The workshop (optional, for preparing your own tracks)
 
+One command, for the package and for a source checkout:
+
 ```sh
-cd djk/workshop && ./einrichten.sh
+cypher-dj workshop            # in a checkout: djk/start/cypher-dj workshop
 ```
 
-It needs a system PyTorch 2.10 with CUDA: the script keeps your torch, and torchaudio is pinned to 2.10.0 from the
+It sets up what `PREPARE` needs in your own folders (`~/.local/share/cypherdj/workshop`, or `CYPHERDJ_WORKSHOP`): a Python
+environment with PyTorch 2.10.0 built for the CPU and pinned packages (`djk/workshop/anforderungen-cpu.txt`), the beat model
+(81 MB) and the stem model for the CPU (84 MB). It needs no root, no GPU and no system PyTorch, and writes nothing into
+`/opt/cypher-dj`. It downloads about 450 MB and takes about 1.3 GB of disk. It prints one line per step; run it again
+after a broken connection and it continues where it stopped. `cypher-dj workshop --status` only reports. No restart is needed:
+the next `PREPARE` uses it. It works with the Python of Ubuntu 24.04 (3.12) and 26.04 (3.14).
+
+While it is missing, `cypher-dj start` says so in one line, and `PREPARE` answers with the command instead of starting.
+
+With it, `PREPARE` finds the tempo, the beat grid, the key and the loudness of a track and renders it for the decks. Formats:
+MP3, FLAC, WAV, AIFF, M4A and OGG. On a desktop CPU a 5 minute track takes about 90 s and about 150 MB of disk
+in `~/cypherdj`. The key comes from cypher-dj's own detector on Essentia (four key profiles). Measured against the keys
+a commercial analyser gave 736 tracks, it names 72 % of the minor keys and 20 of 24 major keys the same. The optional libKeyFinder
+helper is not part of the package; without it the stated confidence is lower. A track without a steady beat (ambient, free time) is
+marked `NO BEAT` and cannot go on a deck. `PREPARE NOW` and `PREPARE ALL` use the same setup. Splitting a clip into stems runs on the CPU with
+htdemucs: four stems (drums, bass, other, vocals), about 30 s per minute of audio with two threads (so the real-time core
+stays safe), about 1.6 GB of free main memory plus 0.2 GB per minute of audio (a 600 s range about 3.6 GB; less ends with
+`zu_wenig_speicher` before the model is loaded). `MAKE STEMS` on a deck needs the GPU way below:
+`cypher-dj workshop` sets up PyTorch for the CPU only.
+
+### With an NVIDIA GPU: six stems
+
+For a source checkout with a system PyTorch 2.10 with CUDA:
+
+```sh
+bash djk/workshop/setup.sh
+```
+
+The script keeps your torch, and torchaudio is pinned to 2.10.0 from the
 PyTorch cu128 index. It installs Essentia, beat_this, soundfile, soxr and the runtime packages of the stem model
 (rotary-embedding-torch, einops, beartype) into a virtual environment, then fetches the BS-RoFormer-SW weights (about
 700 MB, checked by sha256; `python -m werkstatt.weights_stems --von <file>` takes a local copy instead of the network)
 for stem separation in PRODUCTION. The model code itself is in `djk/third_party/bs_roformer/`.
 
 Stem separation on a GPU needs a CUDA GPU with about 4.5 GB of free video memory (the threshold is
-`CYPHERDJ_STEMS_GPU_FREI_MB`, default 4500). Without a GPU it runs on the CPU with htdemucs: four stems (drums, bass, other, vocals), about
-30 s per minute of audio (two threads, so the real-time core stays safe) and about 1.6 GB of free main memory plus 0.2 GB per minute of audio (a 600 s range
-about 3.6 GB; less ends with `zu_wenig_speicher` before the model is loaded). For that, `setup.sh` also installs the packages of
-`anforderungen-stems-cpu.txt` (demucs 4.0.1 and its
-small runtime set) and fetches the htdemucs weights (84 MB, checked by sha256; `python -m werkstatt.weights_stems_cpu --von <file>` takes
-a local copy).
+`CYPHERDJ_STEMS_GPU_FREI_MB`, default 4500). For machines of that setup without a free GPU, `setup.sh` also installs the
+packages of `anforderungen-stems-cpu.txt` (demucs 4.0.1 and its small runtime set) and fetches the htdemucs weights (84 MB,
+checked by sha256; `python -m werkstatt.weights_stems_cpu --von <file>` takes a local copy).
 
 The workshop also installs SwiftF0 and onnxruntime (`anforderungen-noten.txt`). SwiftF0 is MIT licensed; its model (about 135 kB)
 is inside the pip package, and both packages are listed in [THIRD_PARTY.md](THIRD_PARTY.md). With them the note detection
@@ -316,6 +410,18 @@ and reported as `kept`. Steps:
   neither `gm` nor `techno`) go into the kit folder (`~/.config/cypherdj/kits/`, a link to `~/cypherdj/werke/kits/`).
 - `loops`: three loops go into `~/.config/cypherdj/loops/` (a link to `~/cypherdj/werke/loops/`).
 - `demo`: a small demo project, `demo`, goes into `~/cypherdj/werke/projekte/`.
+- `marschbefehl`: a drum and bass set with its own synthesised sounds (FLAC files that come with the program, decoded with
+  `ffmpeg`): three kits, the project `marschbefehl` (13 minutes, 170 BPM, eighteen named sections) and eight session setups in
+  `~/.config/cypherdj/aufbau/`. Open the project, or run `cypher-dj demo marschbefehl`. To play it live, open SNAP, SETUPS and load a
+  `marsch-` entry: Strudel streams with their drum kit and instruments, and two groove machines (places A and D), everything
+  yours to change while it plays.
+  The arrangement is 576 bars long and an export takes at most 1024 beats (256 bars) at a time: set the loop bracket to bars 1 to
+  256, 257 to 512 and 513 to 576 one after the other and export each with LOOP on.
+- `loopset`: the same material as the loop set `Marschbefehl` for the loop player, one scene row per style. It is rendered on
+  your machine by `cypherdj-render` and that takes minutes, so it is not part of a run without `--nur`: `cypher-dj start` makes it in
+  the background after the studio is up, with idle CPU time only, and `cypher-dj stop` ends it (the next start begins again).
+  `djk-starter --nur loopset` makes it at once. Then open the loop player large, load the set `Marschbefehl` and press a scene
+  row.
 - `bibliothek`: the generated sounds become a library folder (section 10) and the catalog is built.
 
 `--nur <step>` runs one step (repeatable). Return codes: 0 all done, 2 usage, 4 done with skipped steps; the missing
@@ -438,6 +544,47 @@ To let an AI agent play along, register the MCP server from `djk/hand/` with you
 
 After the start, [First steps](docs/first-steps.md) walks through the demo, a first mix and a first project in about fifteen minutes.
 
+## Controllers
+
+Plug the controller in and open the CONTROLLERS window on the studio page. The studio start brings up the controller bridge
+(the user service `cypherdj-pult`) and `cypher-dj stop` takes it away again. A controller can be plugged in before or after
+the start. If you installed a `cypherdj-pult.service` of your own, the studio uses it as it is and leaves it running (a
+disabled one is not started).
+
+On Ubuntu 26.04 plug your controllers in before you play and leave them in: the sound server it ships (PipeWire 1.6.2) crashes when
+a MIDI device that is in use goes away and comes back. Everything returns by itself, but the music stops for about four
+seconds. PipeWire 1.6.4 has the correction; `cypher-dj doctor` says whether your version is one of these.
+
+The first start also gives a studio that has none the mapping of the desk: it copies
+`~/.config/cypherdj/controller/pult.json` and writes `controller_geraet = "pult"` into `~/.config/cypherdj/kern.toml`, so
+faders, knobs and keys reach the core. A `controller_geraet` or a `pult.json` of your own stays as it is, and nothing is
+written next to a unit of your own.
+
+Without a controller you can leave the bridge off: take away the tick "with the studio" at Controller bridge in the building
+blocks on the settings page, or put `CYPHERDJ_AUTOSTART_PULT=0` into `umgebung.env`. `djk/start/djk-baustein pult an`
+(`/opt/cypher-dj/djk/start/djk-baustein pult an` in the package) still starts it once.
+
+The bridge drives these by itself: Traktor Kontrol S8, Maschine MK2, Akai APC20, Novation Launchpad Mini MK3 and Launchkey
+Mini MK4 25. Other class-compliant MIDI controllers (Akai LPD8, Novation Launch Control 3, ...) are learned in the
+CONTROLLERS window; for a Launch Control 3 on a controller place the bridge also lights its LEDs and writes its display.
+
+The S8 and the Maschine MK2 are opened as USB devices. The package installs a udev rule that lets the user at the desktop do
+that; if one of them does not react, replug it, or log out and in. `cypher-dj doctor` says which known controllers are
+plugged in and whether one is not accessible. Another program that holds the device has to be closed first.
+
+From a source checkout the bridge runs on the system Python (`sudo apt install python3-numpy python3-pil fonts-dejavu-extra`).
+Install the rule with this command and replug the controller:
+
+```sh
+sudo install -m 644 djk/config/controller/70-cypher-dj-controllers.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules
+```
+
+`djk/start/djk-start` brings the bridge up with the studio. For a studio that is already running:
+
+```sh
+djk/start/djk-baustein pult an
+```
+
 ## When something goes wrong
 
 Two commands help you find out what is wrong. They come with the package; from a source checkout run `djk/start/cypher-dj`
@@ -445,7 +592,7 @@ the same way.
 
 `cypher-dj doctor [--instanz a..i]` checks the machine and prints one line per check: `[OK]`, `[NOTE]` or `[PROBLEM]`, and
 for the last two the fix after `->`. The checks are the system session, real-time limits, `pactl`, PipeWire, the JACK API
-and the output sink, then the ports, free disk space, Surge, Carla, CUDA, the catalog and the version. It exits with 0
+and the output sink, then the ports, free disk space, Surge, Carla, CUDA, the catalog, the controllers and the version. It exits with 0
 when no line is a `PROBLEM`, 1 otherwise, and 2 for a bad option. Run it when the start fails, when nothing is audible, or
 before you report a problem. `--instanz` is only for a second test instance (a to i); leave it out normally.
 

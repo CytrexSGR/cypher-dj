@@ -6,6 +6,7 @@
 // A file is sent as a raw body (fetch with the File: it streams, no base64). Nothing here reads a whole file; a zip costs two small slices.
 import { nutzlast } from '../production/drag.js';
 import { meldeKitGeaendert } from '../rack/rack_storage.js';
+import { zaehlText } from '../format_text.js';
 export const ERLAUBT = ['wav', 'aif', 'aiff', 'flac', 'ogg', 'mp3', 'm4a', 'opus', 'mid', 'midi', 'zip'];   // .json is accepted too, as a preset file
 export const MAX_BYTES = 2147483648;
 const AUDIO = new Set(['wav', 'aif', 'aiff', 'flac', 'ogg', 'mp3', 'm4a', 'opus']);
@@ -179,7 +180,7 @@ export function neueWarteschlange(a) {
 export function zusammenfassung(s) {
   const fehler = s.fehler.length, nicht = s.nichtGesendet.length;
   if (s.laeuft) return { text: `Adding files: ${s.fertig} of ${s.gesamt}${fehler + nicht ? ` (${fehler + nicht} not added)` : ''}`, fehler: false };
-  const teile = [`${s.gesamt - fehler - nicht} of ${s.gesamt} files added`];
+  const teile = [`${s.gesamt - fehler - nicht} of ${zaehlText(s.gesamt, 'file')} added`];
   if (fehler) teile.push(`${fehler} failed: ${[...new Set(s.fehler.slice(0, 3).map((f) => f.text))].join(' ')}`);
   if (nicht) teile.push(`${nicht} not sent: ${[...new Set(s.nichtGesendet.slice(0, 3).map((f) => f.text))].join(' ')}`);
   return { text: teile.join('; '), fehler: fehler + nicht > 0 };

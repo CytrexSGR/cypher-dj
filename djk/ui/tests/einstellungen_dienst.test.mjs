@@ -668,3 +668,40 @@ test('the real registry shows the nine werkstatt.toml keys to the person, with l
   assert.equal((await s.dienst.setze('programme.werkstatt_threads', 6, 'andreas')).wert, '6');
   assert.match(fs.readFileSync(s.o.werkstattToml, 'utf8'), /threads = 6/);
 });
+
+// ---- headphones (audio.cue) ----
+const headphoneDienst = (t) => bau(t, { register: [...REG, e('audio.cue', 'headphones', { art: 'env', name: 'CYPHERDJ_CUE' }, { gruppe: 'audio' })], headphones: () => ['alsa_a', 'alsa_a:rear'] });
+
+test('audio.cue: a listed choice and off are stored, the hand may not set it, another value is refused', async (t) => {
+  const s = headphoneDienst(t);
+  await s.dienst.setze('audio.cue', 'alsa_a:rear', 'andreas');
+  assert.equal(sicht(s, 'audio.cue').wert, 'alsa_a:rear');
+  assert.equal(sicht(s, 'audio.cue').fehler, null);
+  await s.dienst.setze('audio.cue', 'off', 'andreas');
+  assert.equal(sicht(s, 'audio.cue').wert, 'off');
+  assert.equal((await fehler(s.dienst.setze('audio.cue', 'alsa_b', 'andreas'))).grund, 'ungueltig');
+  assert.equal((await fehler(s.dienst.setze('audio.cue', 'off', 'cypher'))).grund, 'nur_mensch');
+});
+
+test('anwenden: a pending audio.cue replaces --cue and --ohne-cue with --cue-auto, a chosen sink brings --ton-frei', async (t) => {
+  for (const [wert, form, tonFrei] of [['alsa_a:rear', '--cue x:playback_F ', true], ['alsa_a', '--ohne-cue ', true], ['off', '--cue=x:playback_F ', false], [null, '--ohne-cue ', false]]) {
+    const s = headphoneDienst(t);
+    studioStand(s, `--strudel ${form}--tempo 128 `);
+    if (wert === null) {   // reset to automatic: the running start had a value
+      fs.appendFileSync(path.join(s.bei, 'umgebung.env'), 'CYPHERDJ_CUE="off"\n'); fs.appendFileSync(s.env, 'CYPHERDJ_CUE="off"\n');
+    }
+    await s.dienst.setze('audio.cue', wert, 'andreas');
+    await s.dienst.anwenden();
+    const script = skriptVon(s.aufrufe[0].cmd);
+    assert.ok(script.includes(`djk-start' --strudel --tempo 128 --cue-auto${tonFrei ? ' --ton-frei' : ''} `), `${wert}: ${script}`);
+  }
+});
+
+test('anwenden: --cue stays when audio.cue is not pending', async (t) => {
+  const s = headphoneDienst(t);
+  studioStand(s, '--cue x:playback_F --kit 4 ');
+  await s.dienst.setze('orte.heim', path.join(s.d, 'neu'), 'andreas');
+  await s.dienst.anwenden();
+  const script = skriptVon(s.aufrufe[0].cmd);
+  assert.ok(script.includes('--cue x:playback_F') && !script.includes('--cue-auto'), script);
+});

@@ -201,6 +201,8 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
       zelle_befehl(c, beat0);
       return;
     case Befehl::ARR_GERAET_WERT:   // groove machines K4 (§4.11 /k/arr/geraet_wert)
+    case Befehl::ARR_GERAET_WERT_START:   // (§4.11 /k/arr/geraet_wert_start)
+    case Befehl::ARR_ZELLE_VERWERFEN:     // (§4.11 /k/arr/zelle_verwerfen)
       geraet_wert_befehl(c, beat0);
       return;
     default:
@@ -252,6 +254,7 @@ void Kern::auto_melden(int64_t n0) {
 
 bool Kern::dj_laeuft() const noexcept {
   if (ein_deck_laeuft()) return true;
+  if (!arr_->launch_ruhig()) return true;   // a loop deck cell or a groove machine sounds or waits for its beat
   for (int s = 1; s <= ERZ_STROEME; ++s)
     if (erz_->offen(s) > 0) return true;
   return false;
@@ -734,6 +737,7 @@ static bool launch_grund_ab(LaunchGrund g, Ab&& ab) {
     case LaunchGrund::spur_bereich: ab("spur_bereich"); return true;
     case LaunchGrund::ausserhalb_bereich: ab("ausserhalb_bereich"); return true;
     case LaunchGrund::nicht_geladen: ab("nicht_geladen"); return true;
+    case LaunchGrund::zu_spaet: ab("zu_spaet"); return true;
   }
   return false;
 }
@@ -771,7 +775,11 @@ void Kern::geraet_wert_befehl(const Befehl& c, double beat0) {
   auto ab = [&](const char* grund) { quittung(c.id, c.quelle, 6, sample_, beat0, grund); };
   if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) return ab("ki_gestoppt");
   const size_t n = strnlen(c.pfad, sizeof c.pfad);
-  if (launch_grund_ab(arr_->geraet_wert_live(arr_id(c.pfad, n), c.nr, c.wert), ab)) return;
+  const uint64_t kennung = arr_id(c.pfad, n);
+  const LaunchGrund g = c.art == Befehl::ARR_ZELLE_VERWERFEN   ? arr_->launch_verwerfen(kennung, c.ab_beat, beat0)   // receipt 7 of the launch goes out with the cycle's
+                        : c.art == Befehl::ARR_GERAET_WERT_START ? arr_->geraet_wert_start(kennung, c.nr, c.wert, c.ab_beat)
+                                                                 : arr_->geraet_wert_live(kennung, c.nr, c.wert);
+  if (launch_grund_ab(g, ab)) return;
   quittung(c.id, c.quelle, 1, sample_, beat0);
 }
 

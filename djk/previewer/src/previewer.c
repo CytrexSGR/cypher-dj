@@ -7,7 +7,8 @@
  * und dem Callback lock-frei übergeben (ein Zeiger, atomar getauscht; Freigabe der alten Spur im Hauptfaden).
  * Im Callback keine Allokation, keine Sperre, kein Systemaufruf: Befehle kommen über einen SPSC-Ring.
  * Steuerung OSC/UDP auf 127.0.0.1:47740 (+1000·k je Prüfinstanz, instance.h): /v/laden s · /v/play · /v/pause ·
- * /v/springe d · /v/loop d d · /v/loop_aus · /v/blende i · /v/hallo [i Port] · /v/play_um h (Start auf die CLOCK_MONOTONIC-Zeit h in ns,
+ * /v/springe d · /v/loop d d · /v/switch d d (the running loop moves to section [a, b) at the same place inside the loop, 480-sample
+ * crossfade; A/B of two sections of one file) · /v/loop_aus · /v/blende i · /v/hallo [i Port] · /v/play_um h (Start auf die CLOCK_MONOTONIC-Zeit h in ns,
  * sample-genau im Zyklus, siehe unten). Meldungen an die Abonnenten:
  * /v/gestartet ,hh (Soll- und Ist-Frame-Zeit des ersten Samples nach /v/play_um; Ist - Soll > 0: zu spät gekommen), /v/position ,dh (Dateisekunde des ersten Samples im laufenden Zyklus, JACK-Frame-Zeit dieses Zyklusanfangs) mit 30 Hz,
  * /v/geladen ,sd, /v/fehler ,s. Loop sample-genau im Callback (Rücksprung genau am Sample B, 64 Samples Überblendung,
@@ -51,11 +52,12 @@
 extern char** environ;
 
 #define BLENDE 64
+#define SWITCH_BLEND 480   /* /v/switch: 10 ms, long enough that a low tone changing shape does not click */
 #define RING 256
 #define ABOS 4
 
 typedef struct { float* d; uint64_t n; double dauer; char pfad[1024]; } spur;
-enum { B_PLAY = 1, B_PAUSE, B_SPRINGE, B_LOOP, B_LOOP_AUS, B_BLENDE, B_PLAY_UM };
+enum { B_PLAY = 1, B_PAUSE, B_SPRINGE, B_LOOP, B_LOOP_AUS, B_BLENDE, B_PLAY_UM, B_SWITCH };
 typedef struct { int typ; int64_t a, b; } befehl;
 
 static jack_client_t* cl;
@@ -79,6 +81,7 @@ static _Atomic uint64_t pub_gest_soll, pub_gest_ist, pub_gest_nr;
 static spur* akt;
 static uint64_t pos, la, lb, bq, merk;
 static int spielt, loop_an, ohne_blende, b_rest, ein_rest, aus_rest;
+static int b_len = BLENDE; /* length of the running jump fade: BLENDE or SWITCH_BLEND */
 static int64_t um_us = -1; /* wartender Start auf JACK-Zeit (µs, jack_get_time), -1 keiner */
 
 static void on_sig(int s) { (void)s; stop = 1; }
@@ -111,9 +114,18 @@ static void ausfuehren(const befehl* b) {
       break;
     case B_SPRINGE: {
       const uint64_t z = b->a < 0 ? 0 : ((uint64_t)b->a > n ? n : (uint64_t)b->a);
-      if (spielt && !ohne_blende) { bq = pos; b_rest = BLENDE; }
+      if (spielt && !ohne_blende) { bq = pos; b_rest = b_len = BLENDE; }
       if (aus_rest) { aus_rest = 0; spielt = 0; }
       pos = z;
+      break;
+    }
+    case B_SWITCH: {
+      if (b->a < 0 || b->a >= b->b || (uint64_t)b->b > n) break;
+      if (aus_rest) { aus_rest = 0; spielt = 0; pos = merk; }
+      const uint64_t a = (uint64_t)b->a, e = (uint64_t)b->b, from = loop_an ? la : 0;
+      const uint64_t in = pos > from ? (pos - from) % (e - a) : 0;
+      if (spielt && !ohne_blende) { bq = pos; b_rest = b_len = SWITCH_BLEND; }
+      la = a; lb = e; loop_an = 1; pos = a + in;
       break;
     }
     case B_LOOP:
@@ -178,7 +190,7 @@ static int process(jack_nframes_t nf, void* arg) {
     if (spielt) {
       l = d[2 * pos]; r = d[2 * pos + 1];
       if (b_rest > 0) {
-        const float g = (float)b_rest / (BLENDE + 1);
+        const float g = (float)b_rest / (float)(b_len + 1);
         if (bq < n) { l = l * (1.0f - g) + d[2 * bq] * g; r = r * (1.0f - g) + d[2 * bq + 1] * g; }
         else { l *= 1.0f - g; r *= 1.0f - g; }
         bq++; b_rest--;
@@ -191,7 +203,8 @@ static int process(jack_nframes_t nf, void* arg) {
       }
       pos++;
       if (loop_an && pos == lb) {
-        if (!ohne_blende) { bq = lb; b_rest = BLENDE; }
+        /* during a switch fade the wrap keeps that fade: the sections of a switched file end in a guard that is their own start */
+        if (!ohne_blende && !(b_rest > 0 && b_len == SWITCH_BLEND)) { bq = lb; b_rest = b_len = BLENDE; }
         pos = la;
         atomic_fetch_add_explicit(&n_rueck, 1, memory_order_relaxed);
       }
@@ -364,6 +377,10 @@ static void empfangen(int fd, const unsigned char* b, int n, const struct sockad
     const int64_t fa = frames_aus(m.w[0].d), fb = frames_aus(m.w[1].d);
     if (fa < 0 || fb <= fa) { fehler_melden(fd, "/v/loop: A < B verlangt"); return; }
     senden(B_LOOP, fa, fb);
+  } else if (!strcmp(a, "/v/switch") && m.n == 2 && zahlen && m.w[1].t != 's') {
+    const int64_t fa = frames_aus(m.w[0].d), fb = frames_aus(m.w[1].d);
+    if (fa < 0 || fb <= fa) { fehler_melden(fd, "/v/switch: A < B required"); return; }
+    senden(B_SWITCH, fa, fb);
   } else if (!strcmp(a, "/v/blende") && m.n == 1 && zahlen) senden(B_BLENDE, m.w[0].i != 0, 0);
   else if (!strcmp(a, "/v/play_um") && m.n == 1 && m.w[0].t == 'h') {
     /* Ziel in CLOCK_MONOTONIC-ns → JACK-Zeit (µs): beide Uhren laufen gleich schnell, der Versatz wird jetzt gemessen */

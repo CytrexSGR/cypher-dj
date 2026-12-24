@@ -106,12 +106,21 @@ export class Planer {
   // The beat setze() would pick for a pattern sent at `jetzt` (-Infinity: it applies at once).
   abFuer(jetzt) { return this.plan.length && Number.isFinite(jetzt) ? this.naechsterTakt(jetzt) : -Infinity; }
 
+  // Entries whose successor has begun never sound again (a long set kept every pattern). The oldest one kept also covers what lies before it: a restarted
+  // kern counts from 0 again.
+  raeume(jetzt) {
+    if (!(Number.isFinite(jetzt) && this.plan[1]?.ab <= jetzt)) return;
+    while (this.plan[1]?.ab <= jetzt) this.plan.shift();
+    this.plan[0] = { ...this.plan[0], ab: -Infinity };
+  }
+
   // versatz: phase offset in cycles (task 5.1); the pattern plays as muster.late(versatz), its text is untouched.
   setze(muster, jetzt, versatz = 0) {
     if (versatz) muster = muster.late(versatz);
     const ab = this.abFuer(jetzt);
     this.plan = this.plan.filter((p) => p.ab < ab);
     this.plan.push({ ab, muster, nr: ++this.nr, proTakt: this.proTakt });
+    this.raeume(jetzt);
     this.felder = new Set();   // neues Muster: Felder des verdrängten gelten nicht mehr
     this.ueberzaehlig = new Set();
     this.ueberzaehligPaare = 0;
@@ -131,6 +140,7 @@ export class Planer {
     const ab = zielBeat;
     this.plan = this.plan.filter((p) => p.ab < ab);
     this.plan.push({ ab, muster, nr: ++this.nr, proTakt: this.proTakt });
+    this.raeume(jetzt);
     this.felder = new Set();
     this.ueberzaehlig = new Set();
     this.ueberzaehligPaare = 0;

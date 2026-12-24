@@ -1,6 +1,6 @@
 ---
 name: djk-craft
-description: 'Use when the question is musical, not technical: what to play in a genre, how a groove, a percussion layer, a bassline, a chord progression, a melody, a hypnotic sequence, an arrangement or a mix is made, and which instrument or effect suits a sound, while jamming (djk-jam), playing live (djk-live) or producing (djk-production) in the cypher-dj studio. Also when the human says something sounds stumbling, stiff, boring, cheesy, thin, too busy or "like a loop", or names a genre or a feeling ("hypnotic", "deep", "dub", "acid", "ambient", "drone", "hip hop", "trap", "pop", "liquid", "more groove"), or pairs a groove with a composer or style ("reggae Mozart", "techno Bach"). Not for operating the studio (tools, refusals, saving): that stays in the other djk skills. Not for finding out by measuring what is wrong with a sound (djk-measure): come here with the reading.'
+description: 'Use when the question is musical, not technical: what to play in a genre, how a groove, a percussion layer, a bassline, a chord progression, a melody, a hypnotic sequence, an arrangement or a mix is made, and which instrument or effect suits a sound, while jamming (djk-jam), playing live (djk-live) or producing (djk-production) in the cypher-dj studio. Also when the human says something sounds stumbling, stiff, boring, cheesy, thin, too busy or "like a loop", or names a genre or a feeling ("hypnotic", "deep", "tech house", "dub", "acid", "ambient", "drone", "hip hop", "trap", "pop", "liquid", "more groove"), or pairs a groove with a composer or style ("reggae Mozart", "techno Bach"). Not for operating the studio (tools, refusals, saving): that stays in the other djk skills. Not for finding out by measuring what is wrong with a sound (djk-measure): come here with the reading.'
 ---
 
 # djk craft: how the music is made
@@ -37,7 +37,8 @@ and start. A neutral start gives you no measure for the next decision.
 
 | The request is about | Read |
 |---|---|
-| a genre or a mood ("hypnotic techno", "deep house", "dub", "acid", "drum and bass", "ambient", "drone", "hip hop", "boom bap", "trap", "pop", "liquid") | `references/genres.md` first (drum and bass is G14, ambient and drone is G15, hip hop with boom bap and trap is G16, pop with verse and chorus is G17, liquid drum and bass is G18), then the files it points to |
+| a genre or a mood ("hypnotic techno", "deep house", "tech house", "dub", "acid", "drum and bass", "ambient", "drone", "hip hop", "boom bap", "trap", "pop", "liquid") | `references/genres.md` first (drum and bass is G14, ambient and drone is G15, hip hop with boom bap and trap is G16, pop with verse and chorus is G17, liquid drum and bass is G18, tech house is G19), then the files it points to |
+| "what do I have for <genre>?", which graphs, presets and kits fit it and what is missing | `presets_suchen {genre: ["<genre>"], by_role: true}`; the factory part is the genre's section of the generated `references/studio-stock.md` |
 | a pairing of two styles ("reggae Mozart", "techno Bach", "dub techno Satie"), or no style given at all | `references/pairings.md` first, then the groove's card in `references/genres.md` |
 | a written subject and its development ("compose", "be the <genre> Mozart") | `references/pairings.md`, "Reggae Mozart": the theme-and-development recipe is not tied to dub |
 | drums, groove, swing, percussion, fills | `references/rhythm.md` |
@@ -50,7 +51,7 @@ and start. A neutral start gives you no measure for the next decision.
 | keeping it alive over minutes: fills, variations, rides, takes instead of scene stitching | `references/motion.md` |
 | which knob of an instrument moves its sound, and which knobs do nothing | `references/knobs.md` (measured for the older instruments; for any instrument `graphen {name}` lists its knobs) |
 | the groove machines as the sound source: acid with slide and accent (RAWLINE), a mono sub line (LOWLINE), a 16-track drum box (TAKT-16), polymeter by cell length, a drawn or mutated pattern | `references/machines.md` N1 |
-| the eight streams are taken and a part still has to play: merge, SEQ deck, loop deck, session rows | `references/machines.md` N2 |
+| the eight streams are taken and a part still has to play: merge, SEQ deck, loop player, session rows | `references/machines.md` N2 |
 | a track that goes out as a release: how it ends, the tail, the loudness posture | `references/arrangement.md` A23 |
 | lock a groove in over an intro or let it fall apart over an outro with the coupling knob | `references/arrangement.md` A24 |
 | a named instrument for a job (a reese, a jittering pad, a plucked string, a wavetable lead, a sampled piano) | `references/sound.md` K23 |

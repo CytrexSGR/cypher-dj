@@ -9,8 +9,8 @@ import { bindeTracker } from './tracker/tracker.js';
 import { bindeGraph } from './graph/graph_view.js';
 import { graphenInfo } from './graphs_view.js';
 import { bindeModule } from './module_library.js';   // plan live-module task 10: the MODULES tab
-import { ladeInDeck, setzeGrossHaken } from './loopdeck/view.js';   // the MODULES tab loads module sources into a loop deck cell
-import { bindeLoopdeckGross } from './loopdeck/gross.js';   // the loop deck pop-up
+import { ladeInPlayer, setzeGrossHaken } from './loopdeck/view.js';   // the MODULES tab loads module sources into a loop player cell
+import { bindeLoopdeckGross } from './loopdeck/gross.js';   // the large view of the loop player
 import { bindeHandLog } from './hand_log.js';
 import { oeffneFensterRoh, FENSTER_GESPERRT } from './window_open.js';
 import { bindeKopplung } from './coupling.js';   // task 10: pair a tablet (main page only)
@@ -20,12 +20,16 @@ import { snapLage } from './snap/snap_state.js';
 import { deckSpielt } from './seq_field.js';
 import { DECKS } from './curves.js';
 import { leitstand, strom, zeigeCypher } from './stream.js';
-import { baueDecks, ladeBestand, zeigeDeck } from './deck_view.js';
-import { baueRec, ladeLoops, letzterBeat } from './loop_rec_view.js';
-import { baueKanalExport } from './channel_export_view.js';
+import { baueDecks, ladeBestand, zeigeDeck, beiPegel } from './deck_view.js';
+import { noteLevel } from './face/levels.js';
+import { baueRec, ladeLoops, letzterBeat, uhrKopf } from './loop_rec_view.js';
+import { setWetClock } from './face/wet_picture.js';
+import { proTaktJetzt } from './bar_live.js';
+import { buildRecordControls } from './record_control.js';
 import { bindePlaetze, setzeLiveOeffnen } from './slots_view.js';
 import { baueSeqPlaetze } from './seq_view.js';
 import { baueStemsPlaetze } from './stems_view.js';
+import { baueInputPlaetze } from './input_view.js';
 import { baueMaschinenPlaetze, zeigeMaschinen } from './maschine/platz.js';
 import { setzeMaschineGrossHaken } from './maschine/frame.js';
 import { bindeMaschineGross } from './maschine/gross.js';   // the machine pop-up
@@ -52,6 +56,9 @@ import { bindeFx, bindeFxZuweisung } from './beat_fx_view.js';
 import { bindeKnoepfe, zeigeWert } from './controls_view.js';
 import { ausgang, bild } from './output_view.js';
 import { bindeLiveDock } from './live_dock/host.js';
+import { bindeEqBild } from './eq_channel_open.js';
+import { bindeBeatFxBild } from './beat_fx_open.js';
+import { bindReturnDoors } from './face/wet_open.js';
 import { bindeBrowser } from './browser/browser.js';   // browser plan 2: the one browser component
 import { holeHost } from './browser/host.js';
 import { taktSichtbar } from './sichtbar_bar.js';
@@ -64,11 +71,12 @@ zeigeCypher();
 baueDecks();
 baueSeqPlaetze();   // the four SEQ nodes exist before the layout is applied
 baueStemsPlaetze();   // and the four stems nodes
+baueInputPlaetze();   // and the input nodes
 baueMaschinenPlaetze();   // and the four machine nodes
 setzeLiveOeffnen(liveOeffnen);
 bindePlaetze();
 baueRec();
-baueKanalExport();   // →L 1 2 3 4 on the mixer strips A..D and the master
+buildRecordControls();   // REC, target track and PRE / POST on the strips of the places, the loop player and the master
 bindeReiter();
 bindeLibrary(); markiereTyp();
 
@@ -76,6 +84,8 @@ bindeSets();
 bindeSchublade();
 bindeTempo();
 bindeColor();
+setWetClock({ bpm: () => zustand.bpm, beat: (now) => uhrKopf.beat(now), perBar: () => proTaktJetzt() });   // the beat grid of the echo and tail pictures
+bindeEqBild();   // the EQ and filter picture behind the letter of every strip
 bindeEffekte();
 try { bindeLiveDock(); } catch (e) { console.error('Live dock:', e); }   // the EFFECTS tab of DJ and LIVE shows the dock (live_dock/host.js)
 bindeMusterFeld();
@@ -87,7 +97,7 @@ if (!geraetFensterAn) try { setzeTracker(bindeTracker({ post: jsonPost, zeigeDj:
 if (!geraetFensterAn) try { setzeGraph(bindeGraph({ post: jsonPost, graphenListe: () => graphenInfo.graphen, melde })); } catch (e) { console.error('Graph view:', e); }   // the sixth view, GRAPH: the studio as a graph, three zoom levels
 if (!geraetFensterAn) try { bindeStromFelder(); } catch (e) { console.error('Strudel field of the views:', e); }   // the STRUDEL key and field in the bar of STUDIO, PRODUCTION and TRACKER (stream_field.js)
 // the loop deck pop-up (opened from the loop deck places): reads the same stand and events as the places and writes through the SESSION routes
-if (!geraetFensterAn) try { const gross = bindeLoopdeckGross({ beatVon: () => letzterBeat, oeffneLive: liveOeffnen, spurAendern: sessionSpurAendern, aendere: sessionAendere, projekt: () => live.projekt, holeJson, beiOffen: setzeGrossOffen }); setzeGrossHaken((nr, anker) => gross.oeffne(nr, anker)); setzeSessionHaken(gross.ereignis); setzeProjektHaken(gross.projekt); } catch (e) { console.error('Loop deck pop-up:', e); }
+if (!geraetFensterAn) try { const gross = bindeLoopdeckGross({ beatVon: () => letzterBeat, oeffneLive: liveOeffnen, spurAendern: sessionSpurAendern, aendere: sessionAendere, projekt: () => live.projekt, holeJson, beiOffen: setzeGrossOffen }); setzeGrossHaken((anker) => gross.oeffne(anker)); setzeSessionHaken(gross.ereignis); setzeProjektHaken(gross.projekt); } catch (e) { console.error('Loop player pop-up:', e); }
 // after a project read: an open machine pop-up and the sequence windows of the machine places redraw (zeigeMaschinen reads the stand first when it is old)
 if (!geraetFensterAn) try { const liveSender = neuerLiveSender({ melde: (t, f) => melde(t, f) }); const mgross = bindeMaschineGross({ projekt: () => live.projekt, beiOffen: setzeGrossOffen, live: (p, s, k, w) => liveSender.sende(p, s, k, w) }); setzeMaschineGrossHaken((p, anker) => mgross.oeffne(p, anker)); setzeMaschinenHaken(() => { mgross.zeichne(); zeigeMaschinen(); }); } catch (e) { console.error('Machine pop-up:', e); }
 // Project writes of the loop deck pop-up (and the same commands PRODUCTION writes): solo, arm and the grid of a cell are track and cell commands: one /proj/aendern, one undo step (PRODUCTION writes the same commands)
@@ -114,7 +124,7 @@ if (!geraetFensterAn && !controllerFenster && !remixFenster) {   // the APC20 ba
   setInterval(() => { if (document.hasFocus()) meldeAnsicht(undefined, true); }, 20000);
 }
 if (!geraetFensterAn && !controllerFenster && !remixFenster) fetch('/controller/fokus').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) zeigeCtlMarke(j); }, () => {});   // the CTL mark on the track the controllers drive, before the first event
-{ const reiter = $('[data-reiter="module"]'), tabelle = $('#module-tabelle'); if (reiter && tabelle) bindeModule({ reiter, tabelle, melde: (t) => melde(t), laden: (n, q) => { ladeInDeck(n, q); } }); }   // task 10
+{ const reiter = $('[data-reiter="module"]'), tabelle = $('#module-tabelle'); if (reiter && tabelle) bindeModule({ reiter, tabelle, melde: (t) => melde(t), laden: (q) => { ladeInPlayer(q); } }); }   // task 10
 bindePhonesKnopf();   // header: the PHONES key of a narrow window
 { const knopf = $('#mitschnitt-knopf'); if (knopf) bindeMitschnitt({ knopf, projektKnopf: $('#mitschnitt-projekt-knopf') ?? undefined, oeffne: (slug) => holeHost('produktion').oeffne(slug), melde: (t, f) => melde(t, f), zeigeProduktion: () => setzeAnsicht('produktion') }); }   // journey tours task 2: REC MIX; TO PROJECT opens through the PRODUCTION host (live container question included)
 { const knopf = $('#snap-knopf'), fenster = $('#snap-fenster'); if (knopf && fenster) bindeSnap({ knopf, fenster, lage: () => snapLage({ zustand, projekt: live.projekt, laeuft: arrLaeuft(performance.now()), deckSpielt }) }); }   // SNAP popover: snapshots (POST /szene) and session setups (POST /aufbau)
@@ -125,6 +135,9 @@ bindePhonesKnopf();   // header: the PHONES key of a narrow window
 { const knopf = $('#kopplung-knopf'), dialog = $('#kopplung'); if (knopf && dialog) bindeKopplung({ knopf, dialog }); }   // task 10: the QR code of a one-time pairing link
 bindeFx();
 bindeFxZuweisung();
+bindeBeatFxBild();   // the picture behind the name of a Beat FX unit
+bindReturnDoors(document, () => live.projekt);   // the measured HALL and DELAY returns behind the names at their sends
+beiPegel(noteLevel);   // the measured peak of a return on its Hall display
 bindeKnoepfe();
 for (const o of $$('[data-wert]')) zeigeWert(o.dataset.wert);
 for (const k of $$('.schalter[data-pfad]')) zeigeWert(k.dataset.pfad);

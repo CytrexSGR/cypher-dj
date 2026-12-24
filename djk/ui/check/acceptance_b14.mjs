@@ -31,7 +31,6 @@ import { pegelVerhaeltnisDb } from './w7_measure.mjs';
 import { urteil, schluss, tabelle, sensZuordnung, wiederholbarkeit } from './b14_verdict.mjs';
 import { SR, wechselFrame, latenzMs, korrelation } from './c14_measure.mjs';
 import { kanonisch } from '../project/model.ts';
-import { PAN_MITTE_DB } from '../project/merge.ts';
 
 // ---- usage and instance check, before anything else (no network, no file) ----
 const HILFE = 'abnahme_b14: usage: --instanz <b|d|e> --aufbau <aufbau.json> --bau <core build folder> [--url <test instance>] [--ausgabe <folder>] '
@@ -203,8 +202,8 @@ const zaehlerOk = (nach, vorher) => Object.keys(nach ?? {}).every((k) => (nach[k
 // the structure of B-AK2 on a project pair
 function pruefeInPlace(kz, pVor, pNach, m, r) {
   const vorK = sp(pVor, m.K), nachK = sp(pNach, m.K), lane = (nachK.takes ?? []).find((t) => t.name === 'Before bounce'), c = nachK.clips[0];
-  pr(kz, nachK.clips.length === 1 && c.art === 'audio' && c.start_beat === 0 && c.laenge_beats === 28 && Math.abs(c.gain_db - PAN_MITTE_DB) < 1e-6 && c.name === 'Bounce: K',
-    `B-AK2 the track plays one audio clip over the hull [0,28) with gain_db ${c.gain_db} (expected ${PAN_MITTE_DB}), name '${c.name}', ${nachK.clips.length} main clip(s)`);
+  pr(kz, nachK.clips.length === 1 && c.art === 'audio' && c.start_beat === 0 && c.laenge_beats === 28 && Math.abs(c.gain_db) < 1e-6 && c.name === 'Bounce: K',
+    `B-AK2 the track plays one audio clip over the hull [0,28) with gain_db ${c.gain_db} (expected 0), name '${c.name}', ${nachK.clips.length} main clip(s)`);
   pr(kz, !!lane && lane.id === r.take_id && gleich(lane.clips.map(ohneDek), vorK.clips.map(ohneDek)),
     `B-AK2 lane 'Before bounce' (${lane?.id}, answer take_id ${r.take_id}) holds the former main clips deep-equal (ids and every field), ${lane?.clips.length} clips`);
   pr(kz, gleich(ohneClips(nachK), ohneClips(vorK)) && gleich((nachK.takes ?? []).slice(0, -1), vorK.takes ?? []),
@@ -317,7 +316,7 @@ const fallN1 = () => fallNeu('N1', 'n1', {}, (m) => ({ art: 'neue_spur', spur_id
     pr('N1', k.mute === true && pNach.spuren[iK + 1]?.id === r.spur_id && neu.ausgang?.id === m.G && gleich(neu.sends, k.sends) && neu.clips.length === 1,
       `K is muted (${k.mute}), the new track ${r.spur_id} '${neu.name}' sits right below K (index ${iK + 1}), feeds group ${neu.ausgang?.id} (G ${m.G}), `
       + `has the sends ${JSON.stringify(neu.sends)} (K: ${JSON.stringify(k.sends)}), lanes_verworfen ${r.lanes_verworfen}, hinweis ${r.hinweis ?? 'none'}`);
-    pr('N1', Math.abs(neu.clips[0].gain_db - PAN_MITTE_DB) < 1e-6 && neu.fader_db === 0 && neu.pan === 0, `the new clip carries gain_db ${neu.clips[0].gain_db}, fader ${neu.fader_db}, pan ${neu.pan}`);
+    pr('N1', Math.abs(neu.clips[0].gain_db) < 1e-6 && neu.fader_db === 0 && neu.pan === 0, `the new clip carries gain_db ${neu.clips[0].gain_db}, fader ${neu.fader_db}, pan ${neu.pan}`);
   });
 const pruefeN2 = (kz) => (m, pVor, pNach, neu, r) => {
     pr(kz, sp(pNach, m.K).mute === true && sp(pNach, m.S).mute === true && neu.ausgang?.id === m.G && r.quellen.length === 2 && neu.clips.length === 1,
@@ -341,7 +340,7 @@ async function fallP() {
   z.erwarte200('P POST /proj/bounce einfuegen', rb);
   await z.geladen();
   const pNach = await projekt(), keyNach = projektSchluessel(pNach), zs = sp(pNach, m.Z), c = zs.clips[0];
-  pr('P', zs.clips.length === 1 && c.start_beat === 32 && c.laenge_beats === 8 && Math.abs(c.gain_db - PAN_MITTE_DB) < 1e-6 && zs.fader_db === 0 && zs.pan === 0
+  pr('P', zs.clips.length === 1 && c.start_beat === 32 && c.laenge_beats === 8 && Math.abs(c.gain_db) < 1e-6 && zs.fader_db === 0 && zs.pan === 0
     && !zs.ausgang && gleich(sp(pNach, m.K), sp(pVor, m.K)) && gleich(sp(pNach, m.S), sp(pVor, m.S)),
   `Z holds one clip '${c.name}' at beat ${c.start_beat} length ${c.laenge_beats}, gain_db ${c.gain_db}; the sources are unchanged`);
   await umkehr('undo');

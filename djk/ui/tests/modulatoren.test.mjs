@@ -165,10 +165,6 @@ test('the model refuses broken modulator lists', () => {
   assert.ok(kaputt((k) => { k.modulatoren[0].ziele[0].strang_id = 's99'; }), 'unknown strip');
   assert.ok(kaputt((k) => { k.modulatoren[0].ziele[0].tiefe = 30; }), 'depth range');
   assert.ok(kaputt((k) => { k.naechste_id.mod = 0; }), 'counter');
-  // /1 projects have no modulators
-  const pflicht = ['name', 'rev', 'wiedergabe_rev', 'tempo_bpm', 'taktart', 'loop', 'metronom', 'spuren', 'modulatoren'];
-  const alt = { format: 'cypherdj-projekt/1', ...Object.fromEntries(pflicht.map((k) => [k, structuredClone(p[k])])) };
-  assert.ok(/modulatoren/.test(pruefeProjekt(alt).fehler ?? ''), pruefeProjekt(alt).fehler);
 });
 
 test('cleanup: deleting a track or a return drops its targets; a modulator without targets goes; other modulators stay', () => {

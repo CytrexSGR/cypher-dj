@@ -297,9 +297,9 @@ int main() {
     PRUEF(!g1.empty() && !pm.empty());
     PRUEF(x.alle(cdj::Ereignis::PEGEL, "grp/2").empty());   // Negativ-Kontrolle: Gruppe 2 hat kein Mitglied
     if (!g1.empty() && !pm.empty()) {
-      // Spur 0,25 in der Mitte: 0,25 · 0,7071 = 0,1768 (−15,05 dB); die Gruppe trägt eine Spur, der PM Gruppe plus Spur 2 = 0,3536 (−9,03 dB)
-      PRUEF_NAH(g1.back().pegel[0], -15.05, 0.2);
-      PRUEF_NAH(pm.back().pegel[0], -9.03, 0.2);
+      // a track 0.25 at centre pan stays 0.25 (-12.04 dB); the group carries one track, the PM the group plus track 2 = 0.5 (-6.02 dB)
+      PRUEF_NAH(g1.back().pegel[0], -12.04, 0.2);
+      PRUEF_NAH(pm.back().pegel[0], -6.02, 0.2);
     }
   }
   {  // nested groups task 1: a group above 9 meters under a multi-digit name (grp/12), the single-digit names stay silent
@@ -317,7 +317,7 @@ int main() {
     const auto g12 = x.alle(cdj::Ereignis::PEGEL, "grp/12");
     PRUEF(!g12.empty());
     PRUEF(x.alle(cdj::Ereignis::PEGEL, "grp/2").empty() && x.alle(cdj::Ereignis::PEGEL, "grp/1").empty());   // negative control: not folded onto grp/1 or grp/2
-    if (!g12.empty()) PRUEF_NAH(g12.back().pegel[0], -15.05, 0.2);   // 0.25 * 0.7071 as in the grp/1 case above
+    if (!g12.empty()) PRUEF_NAH(g12.back().pegel[0], -12.04, 0.2);   // 0.25 as in the grp/1 case above
   }
   {  // 1.10 slice 3 (Task 6): /pegel ret/<r> only for returns the playback knows, peak after the return fader; -200 without a signal
     arr35::Lauf x(ab.pfad, "test_kern_arr_ret");
@@ -337,7 +337,7 @@ int main() {
     PRUEF(!r1.empty() && !r3.empty());
     PRUEF(x.alle(cdj::Ereignis::PEGEL, "ret/2").empty() && x.alle(cdj::Ereignis::PEGEL, "ret/4").empty());   // negative control: not in the playback
     if (!r1.empty() && !r3.empty()) {
-      PRUEF_NAH(r1.back().pegel[0], -15.05, 0.2);   // the track 0.25 in the centre = 0.1768 (-15.05 dB), send 0 dB, return fader 0 dB, dry
+      PRUEF_NAH(r1.back().pegel[0], -12.04, 0.2);   // the track 0.25 in the centre = 0.25 (-12.04 dB), send 0 dB, return fader 0 dB, dry
       PRUEF(r3.back().pegel[0] <= -199.0);          // return 3 gets no send
     }
   }

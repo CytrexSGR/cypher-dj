@@ -38,7 +38,8 @@ const MESSEN = `(() => {
   const code = z.querySelector('.muster-feld');
   return { box: dr.height, vscroll: box.scrollHeight - box.clientHeight, raus, hscroll, knoepfe, tasten, chips, codeH: code.getBoundingClientRect().height, codeZeile: parseFloat(getComputedStyle(code).lineHeight),
     chipH: r(d.querySelector('.strom-reiter-tab')).h, transport: r(z.querySelector('.musterzeile')), sound: r(z.querySelector('.sound-stimme')), zug: r(z.querySelector('.zug')),
-    menu: z.querySelector('.sound-stimme .graphplatz') ? sichtbar(z.querySelector('.sound-stimme .graphplatz')) : null };
+    menu: z.querySelector('.sound-stimme .graphplatz') ? sichtbar(z.querySelector('.sound-stimme .graphplatz')) : null,
+    hiddenRack: [...z.querySelectorAll('.rack-kompakt[hidden]')].filter(sichtbar).length };
 })()`;
 
 async function seite(t, breite, hoehe) {
@@ -67,6 +68,7 @@ async function pruefe(s, name, mindestCode) {
     assert.ok(m.chipH <= 24, `${wo}: chip ${m.chipH} px high`);
     assert.ok(m.codeH >= mindestCode, `${wo}: the code field is ${m.codeH} px high, wanted ${mindestCode}`);
     if (n > 1) assert.ok(m.menu, `${wo}: the instrument menu is visible`);
+    assert.equal(m.hiddenRack, 0, `${wo}: a hidden drum rack strip still draws over the instrument heading`);
     assert.ok(Math.abs(m.sound.h - m.zug.h) <= 3, `${wo}: sound card ${m.sound.h} px, strip ${m.zug.h} px: the band is two heights`);
   }
 }

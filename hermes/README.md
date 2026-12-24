@@ -4,7 +4,7 @@
 running Cypher DJ studio. It works the same controls you have on the studio page, through the studio's MCP server
 `djk-hand`. You choose the model.
 
-The profile is a lab feature: it is not part of the 1.0 promise (see Labs in the [README](../README.md#labs)), and it can
+The profile is a lab feature: it is not part of the proven core (see [Labs](../docs/features.md#labs)), and it can
 change or be removed without notice.
 
 What the profile carries:
@@ -22,8 +22,8 @@ What the profile carries:
   before you write, a refusal is an answer, your hand comes first, stop is one call) and a glossary of the German tool
   names.
 - **No shell, no files, no browser.** Those toolsets are switched off in the profile. The studio is its whole workplace,
-  and the studio's own limits hold for it as for every agent: it cannot press Stop Cypher, cannot open a closed deck
-  channel without a hearing check, and cannot touch a control you hold.
+  and the studio's own limits hold for it as for every agent: it cannot press Stop Cypher and cannot touch a control
+  you hold.
 
 ## Install
 
@@ -70,8 +70,8 @@ through OpenRouter: it read the studio state, created a project with a drum kit,
 `djk-production` skill, and rendered and measured it offline, without a refused call.
 
 What to expect from a weaker model: it guesses ids instead of reading them, repeats a refused call, or stacks several
-changes into one move. The studio refuses what breaks its rules, and every call is in the AGENT LOG panel of the page, so
-you can watch what a model does and press Stop Cypher at any time.
+changes into one move. The studio refuses what breaks its rules, and every call is logged (`GET /hand/log`), so
+you can check what a model did. Press Stop Cypher at any time.
 
 ## A second studio or another port
 

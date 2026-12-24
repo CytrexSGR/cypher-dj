@@ -13,6 +13,7 @@ import { leseHarmonie } from '../../../generator/src/harmonie_file.mjs';
 import { musterSatz } from './pattern_satz.ts';
 import { baueKarte, karteAntwort, type Json, type Karte, type StromEingabe, type Takt } from './schritte.ts';
 import { befundeVon, befundAntwort } from './schritte_befunde.ts';
+import { graphPlaysSlots } from '../../graphs.ts';
 
 const KIND = path.join(REPO, 'djk', 'generator', 'pattern_schritte.mjs');
 export const SCHRITTE_TAKTE_MAX = 8;
@@ -63,7 +64,7 @@ function stromArt(this: Oberflaeche, strom: number): Omit<StromEingabe, 'takte' 
   const kit = noten === 'kit' ? true : noten === 'midi' ? false : typeof lebt === 'string' ? lebt.startsWith('kit:') : strom === 1 && graph === '';
   const art: 'kit' | 'instrument' = kit ? 'kit' : 'instrument';
   const fader = this.stand.regler[`erz/${strom}/fader`];
-  return { strom, art, name: graph || SURGE_NAME[strom] || `strom ${strom}`, kick: graph !== '' && /kick/i.test(graph),
+  return { strom, art, name: graph || SURGE_NAME[strom] || `strom ${strom}`, kick: graph !== '' && /kick/i.test(graph), ...(art === 'instrument' && graph !== '' && graphPlaysSlots(graph) ? { slots: true } : {}),
     ...(typeof fader === 'number' ? { fader_db: fader } : {}), ...(stand.autonom === false ? { auto_aus: true } : {}),
     ...(art === 'instrument' && istBkStrom(strom) && (graph === '' || effekt !== '') ? { ohne_klang: true } : {}),
     ...(typeof stand.zeit === 'number' ? { geschrieben: stand.zeit } : {}), ...(typeof stand.von === 'string' ? { von: stand.von } : {}), stand };

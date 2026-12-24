@@ -31,7 +31,7 @@ export function steuerungenVon(panel: unknown): Map<string, Steuerung> {
 }
 
 /** The panel answer of graph `name` with its controls, cached by the mtimes of the graph and panel files. A TAKT sample graph (`tk-<cutid>`) without panel of its own reads the `takt-stimme` panel. */
-function panelVon(name: string, ordner: string): Eintrag {
+export function panelVonGraph(name: string, ordner: string): Eintrag {
   const panelDatei = (n: string) => path.join(panelOrdner(ordner), `${n}.json`);
   // a `tk-*` graph without panel of its own reads `takt-stimme`: that file belongs to the cache key too, or a changed panel would stay unseen until a restart
   const stand = `${mtime(path.join(ordner, `${name}.json`))}:${mtime(panelDatei(name))}${name.startsWith('tk-') ? `:${mtime(panelDatei('takt-stimme'))}` : ''}`;
@@ -58,7 +58,7 @@ function panelVon(name: string, ordner: string): Eintrag {
 /** The text of knob `knopf` (a number as text) of graph `graph` at position `wert` (0..1), or undefined when the panel, its control or the range of the knob is unknown. */
 export function knopfText(graph: string, knopf: string, wert: number | undefined, ordner: string = graphenOrdner(), nachbar: ((param: string) => number | undefined) | null = null): string | undefined {
   if (wert === undefined || !Number.isFinite(wert) || !GRAPH_NAME.test(graph) || !/^[1-9][0-9]*$/.test(knopf)) return undefined;
-  const e = panelVon(graph, ordner);
+  const e = panelVonGraph(graph, ordner);
   const c = e.steuerungen.get(`k${knopf}`);
   if (!e.antwort || !c || !e.antwort.regler[knopf]) return undefined;
   try {

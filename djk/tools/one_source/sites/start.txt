@@ -1,0 +1,14 @@
+# one-source fence, site lines of area start (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB site TAB <exact code text, comments blanked, whitespace collapsed> TAB <tag>; written by hand from the survey rows (plan D3).
+# A site whose text is gone fails (GONE): remove the line in the same commit (--prune --area start), or re-add it with the new text.
+djk/start/djk-demo	site	grep -A3 "$KERN:master_L" | grep -q "Studio-Master"	phase3:output-stage
+djk/start/djk-demo	site	pw-link "$KERN:master_L" "$l" 2>/dev/null	phase3:output-stage
+djk/start/djk-demo	site	pw-link "$KERN:master_R" "${r:-$l}" 2>/dev/null	phase3:output-stage
+djk/start/djk-instrumente	site	GRUPPEN="bass:midi_aus_1:rueck_erz_2 melodie:midi_aus_2:rueck_erz_3"	not-a-count:tripwire
+djk/start/djk-instrumente	site	instruments live: bass midi_aus_1 -> erz/2, melody midi_aus_2 -> erz/3	not-a-count:prose
+djk/start/djk-start	site	CUE=$STUMM:playback_R; fi	phase3:output-stage
+djk/start/djk-start	site	[ -z "$MASTER" ] && MASTER=$STUMM:playback_F	phase3:output-stage
+djk/start/djk-start	site	channel_map=front-left,front-right,rear-left,rear-right	phase3:output-stage
+djk/start/djk-start	site	if [ "$CYPHERDJ_MASTER" = cypher_stumm ]; then MASTER=$STUMM:playback_F; else MASTER=$CYPHERDJ_MASTER:playback_F; fi	phase3:output-stage
+djk/start/djk-start	site	python3 "$HIER/latency.py" "$KERN_CLIENT:master_L" 2>/dev/null)	phase3:output-stage
+djk/start/generator.sh	site	[ "$INSTR" = 1 ] && ZIEL="--ziel midi:1:1";;	not-a-count:tripwire

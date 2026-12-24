@@ -84,7 +84,7 @@ void Kern::quellen_block(int64_t s0, int m, int off, ErzAusloeser& ausl) noexcep
   // K2: the duck starts AT the kick event, not delayed by the host round trip. Since Glanz 2.7 (F19) MIDI notes leave earlier by the round trip: a bass note with the kick arrives
   // together with it (before: ~545 samples later, acceptance 2026-09-30) and meets the duck in its attack (240 samples, duck.h:17), not in the level that is already lowered.
   for (int i = 0; i < ausl.n; ++i) mixer_->duck_ausloesen(ausl.sample[i] - s0);
-  mixer_->duck_quellen(quell_.strom_l, quell_.strom_r, DUCK_STROEME, 2, m);
+  mixer_->duck_quellen(quell_.strom_l, quell_.strom_r, DUCK_STROEME, PULT_HOST_STREAMS_N, m);
   mixer_->strom_stufen(quell_.strom_l, quell_.strom_r, m);   // live stream compressors strom/<n>/komp/*: skipped while off, bit for bit
   for (int s = 0; s < QP_STROEME; ++s) {   // K4: the peak of a set stream for /pegel, taken from the final stream buffer (after the host return and the duck)
     if (!erz_->strom_gesetzt(s + 1)) continue;

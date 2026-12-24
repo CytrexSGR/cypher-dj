@@ -2,6 +2,7 @@
 // live: writes a state file that shows every target of the start file live, reads the control file and ends cleanly on a stop request.
 // scheitern: writes a final state with a refusal and exits 1 at once (a sender whose target was refused).
 // beendet: runs like live, then ends by itself after 700 ms with a final state that names `sendung_studio_fehlt` (the sender gave up).
+// teilausfall: runs like live, but the first target has failed; the others go on.
 // `--abbrueche <n>` shows n dropouts on every target. It never holds or prints a password.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,6 +30,7 @@ if (values.modus === 'scheitern') {
   process.stderr.write('sender: quelle_anmeldung_abgelehnt\n');
   process.exit(1);
 }
+if (values.modus === 'teilausfall') ziele[namen[0]].zustand = 'failed';
 stand(true);
 if (values.modus === 'beendet') {
   setTimeout(() => {
@@ -43,6 +45,6 @@ setInterval(() => {
   const s = lies('steuer.json');
   if (s?.stopp === true) return beende();
   for (const n of s?.stopp_ziele ?? []) if (ziele[n]) ziele[n].zustand = 'idle';
-  if (Object.values(ziele).every((z) => z.zustand === 'idle')) return beende();
+  if (Object.values(ziele).every((z) => z.zustand === 'idle' || z.zustand === 'failed')) return beende();
   stand(true);
 }, 50);

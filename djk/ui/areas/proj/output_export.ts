@@ -192,6 +192,7 @@ async function schreibeAbgaben(ag: Ausgabe, master: string, abgaben: Abgabe[], t
 
 // A5: the hook of the page (keep three exports, collect the sources) runs once per finished export; what it throws is logged and ignored
 function nachExportLauf(ag: Ausgabe, datei?: string, gewaehlt = false): void {
+  ag.ctx.verteile({ a: 'proj', f: { export: true } });   // THIS PROJECT lists the exports: read it again (no project change)
   if (!ag.opt.nachExport) return;
   try {
     const o = ag.offen();
@@ -467,8 +468,10 @@ export async function exportiereSpuren(ag: Ausgabe, d: Record<string, unknown>):
         const einzel = ag.schreibeOhneFremdeLanes(p, s);
         let r: RenderAntwort;
         const datei = `${zwei2(s.nr)}-${sicherName(s.name)}.wav`;
-        try { r = await render(datei, reglerEinzeln(s, p), einzel?.nr, schluesselPlan(p, s).ids); } finally { if (einzel) fs.rmSync(einzel.datei,
-          { force: true }); }
+        // the return signal belongs to the fx files alone, else the parts carry every effect twice; a return that keys a stage stays (the mask mutes it)
+        const sl = schluesselPlan(p, s), dry = reglerEinzeln(s, p);
+        for (const y of p.returns ?? []) if (!sl.returns.some((k) => k.id === y.id)) dry[`ret/${y.nr}/mute`] = 1;
+        try { r = await render(datei, dry, einzel?.nr, sl.ids); } finally { if (einzel) fs.rmSync(einzel.datei, { force: true }); }
         dateien.push({ ...kopf, datei: r.name, spitze_db: r.spitze_db, stumm: r.spitze_db <= STILLE_DB });
       }
       for (const x of p.returns ?? []) {

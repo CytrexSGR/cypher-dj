@@ -5,6 +5,7 @@
 :root {
   --bg: #0e0f12; --panel: #16181e; --panel2: #1c1f27; --line: #2a2d36; --text: #e8e8ec; --dim: #8a8d98;
   --d3: #7fb6ff; --a: #2fd6c3; --b: #e0a33e; --c: #b48cff; --c2: #8c9bff; --c3: #e08cff;
+  --p5: #b48cff; --p6: #8c9bff; --p7: #ffb020; --p8: #7fe0a0; --pl: #e08cff;   /* the place colours of the places beyond the four: E to H and the player band L (the page reads them from the pult table) */
   --kill: #ff5a1f; --gut: #58d66b; --warn: #ffb020; --gefahr: #ff5a5a;
   color-scheme: dark;
 }

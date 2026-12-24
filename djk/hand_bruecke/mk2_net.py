@@ -46,6 +46,10 @@ class Netz:
     def projekt(self):
         return self._get("/proj/aktuell")
 
+    def knoepfe(self, platz, spur, slot, seite):
+        """One page of knobs of a machine track: names, values, printed texts."""
+        return self._get(f"/maschine/knoepfe?platz={platz}&spur={spur}&slot={slot}&seite={seite}")
+
     # -- writes ----------------------------------------------------------------------------------------------------
     def post(self, pfad, body):
         """Synchronous POST with a short timeout; returns the JSON answer, raises on a transport error or an HTTP error status."""
@@ -123,8 +127,12 @@ class Uhr:
                 stop.wait(2)
 
 
+KNOPF_S, KNOPF_EILIG_S = 0.25, 0.08   # the knob page is read this often; while a knob turns, its printed value follows faster
+
+
 class Lage:
-    """Snapshot of what the box needs: /maschine/stand every 0.25 s, the focus every 1 s, the project when its rev changed."""
+    """Snapshot of what the box needs: /maschine/stand every 0.25 s, the focus every 1 s, the project when its rev changed, and the knob page the box
+    wishes for (`knopf_wunsch`)."""
 
     def __init__(self, netz):
         self.netz = netz
@@ -132,13 +140,35 @@ class Lage:
         self._stand = self._fokus_spur = self._projekt = None
         self._rev = None
         self._naechst_stand = self._naechst_fokus = 0.0
+        self._wunsch, self._eilig = None, False
+        self._knoepfe = None      # (wished key, answer or None, time it was asked)
+        self._knopf_gefragt = 0.0
+
+    def knopf_wunsch(self, key, eilig=False):
+        """(platz, spur, slot, seite) whose knobs are wanted, or None."""
+        with self._lock:
+            self._wunsch, self._eilig = key, eilig
 
     def sicht(self):
         with self._lock:
-            return {"stand": self._stand, "fokus_spur_id": self._fokus_spur, "projekt": self._projekt}
+            return {"stand": self._stand, "fokus_spur_id": self._fokus_spur, "projekt": self._projekt, "knoepfe": self._knoepfe}
+
+    def _knopf_schritt(self, jetzt):
+        with self._lock:
+            key, eilig, alt = self._wunsch, self._eilig, self._knoepfe
+        if key is None or (alt is not None and alt[0] == key and jetzt - self._knopf_gefragt < (KNOPF_EILIG_S if eilig else KNOPF_S)):
+            return
+        self._knopf_gefragt = jetzt
+        try:
+            antwort = self.netz.knoepfe(*key)
+        except Exception:
+            antwort = None   # no knobs rather than old ones
+        with self._lock:
+            self._knoepfe = (key, antwort, jetzt)
 
     def schritt(self, jetzt):
         """One pass of the poll loop at time `jetzt`; every read that fails keeps its old value."""
+        self._knopf_schritt(jetzt)
         if jetzt >= self._naechst_stand:
             self._naechst_stand = jetzt + 0.25
             try:
@@ -169,4 +199,4 @@ class Lage:
     def schleife(self, stop):
         while not stop.is_set():
             self.schritt(time.monotonic())
-            stop.wait(0.05)
+            stop.wait(0.04)

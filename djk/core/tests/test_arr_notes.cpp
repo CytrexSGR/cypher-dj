@@ -15,7 +15,7 @@ using cdj::ArrArt;
 using cdj::ArrStatus;
 
 static constexpr int64_t V = 537;
-static const double MITTE = 0.70710677;
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 
 // Block, in dem eine Note mit Ziel z bei Vorhalt v ankommen muss
 static bool rechtzeitig(const PruefSenke::Ev& e, int64_t v) {

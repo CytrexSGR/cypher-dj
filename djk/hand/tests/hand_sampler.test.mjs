@@ -654,16 +654,18 @@ test('sampler instrument refuses a wrong shape locally without a request, and pa
   assert.equal(JSON.parse(r.content[0].text).fehler, 'kein_werkbank');
 });
 
-test('sampler description and AUFRUF.md in both languages name dateien and instrument', async (t) => {
+test('sampler description and AUFRUF.md name dateien and instrument', async (t) => {
   const { c } = await verbinde(t);
   const d = werkzeugVoll('sampler', (await c.listTools()).tools.find((y) => y.name === 'sampler').description);
   assert.match(d, /dateien \{wurzel\?, ordner\?, suche\?\}/);
   assert.match(d, /instrument \{wurzel, ordner\?, name\?, release\?, spur\?\}/);
   const wurzel = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
   // The public export carries only the English text (as djk/hand/AUFRUF.md), not the folder of English copies.
-  for (const datei of ['djk/hand/AUFRUF.md', 'docs/veroeffentlichung/englisch/djk/hand/AUFRUF.md'].filter((d) => fs.existsSync(path.join(wurzel, d)))) {
+  for (const datei of ['djk/hand/AUFRUF.md'].filter((d) => fs.existsSync(path.join(wurzel, d)))) {
     const md = fs.readFileSync(path.join(wurzel, datei), 'utf8');
-    for (const b of ['GET /sampler/dateien', 'POST /sampler/instrument {wurzel', 'dateien {wurzel?, ordner?, suche?}', 'instrument {wurzel, ordner?, name?, release?, spur?}']) assert.ok(md.includes(b), `${datei}: ${b}`);
+    // the tool table of AUFRUF.md is generated: its row carries the class and the parameters, the routes are in the tool description
+    assert.match(md, /^\| `sampler` \| schreiben \(per aktion\) \| .*`wurzel\?`, `ordner\?`, `datei\?`, `suche\?`/m, `${datei}: sampler row`);
+    for (const b of ['GET /sampler/dateien', 'POST /sampler/instrument']) assert.ok(d.includes(b), `tool description: ${b}`);
   }
 });
 
@@ -701,9 +703,10 @@ test('sampler description and AUFRUF.md name sfz_import and sfz_export', async (
   assert.match(d, /sfz_export \{id, wurzel, ordner\?\}/);
   assert.match(d, /ignoriert/);
   const wurzel = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-  for (const datei of ['djk/hand/AUFRUF.md', 'docs/veroeffentlichung/englisch/djk/hand/AUFRUF.md'].filter((x) => fs.existsSync(path.join(wurzel, x)))) {
+  for (const datei of ['djk/hand/AUFRUF.md'].filter((x) => fs.existsSync(path.join(wurzel, x)))) {
     const md = fs.readFileSync(path.join(wurzel, datei), 'utf8');
-    for (const b of ['POST /sampler/instrument/sfz {wurzel', 'POST /sampler/instrument/sfz/export {id', 'sfz_import {wurzel, datei, name?, spur?}', 'sfz_export {id, wurzel, ordner?}']) assert.ok(md.includes(b), `${datei}: ${b}`);
+    assert.match(md, /^\| `sampler` \| schreiben \(per aktion\) \| .*`datei\?`/m, `${datei}: sampler row`);
+    for (const b of ['POST /sampler/instrument/sfz', 'POST /sampler/instrument/sfz/export']) assert.ok(d.includes(b), `tool description: ${b}`);
   }
 });
 

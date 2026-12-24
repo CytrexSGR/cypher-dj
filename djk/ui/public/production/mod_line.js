@@ -186,8 +186,9 @@ export function baueModZeile(ctx) {
     }
     form.value = m.form ?? 'sinus';
     const frei = m.hz !== undefined;
-    optionen(rate, [...stufen.map(([t], i) => [i, t]), ['hz', MOD_TEXT.hz]]);
-    rate.value = frei ? 'hz' : String(Math.max(0, stufeVon(stufen, m.takt ?? 4)));
+    const takt = m.takt ?? 4, stufe = stufeVon(stufen, takt);   // a free number of beats (an agent, another time signature) is an entry of its own (audit G3)
+    optionen(rate, [...stufen.map(([t], i) => [i, t]), ...(!frei && stufe < 0 ? [['frei', `${Number(takt.toFixed(3))} beats`]] : []), ['hz', MOD_TEXT.hz]]);
+    rate.value = frei ? 'hz' : stufe < 0 ? 'frei' : String(stufe);
     hz.hidden = fo || !frei; if (frei && document.activeElement !== hz) hz.value = String(m.hz);
     const b = tiefeBereich(s.ziel);
     tiefe.min = String(b[0]); tiefe.max = String(b[1]); tiefe.step = tiefeEinheit(s.ziel) === 'dB' ? '0.5' : '0.05';
@@ -212,7 +213,7 @@ export function baueModZeile(ctx) {
   form.addEventListener('change', () => aendern((m) => befehlAendern(m, { form: form.value })));
   rate.addEventListener('change', () => aendern((m, s) => {
     if (rate.value === 'hz') return befehlRate(m, { hz: m.hz ?? 1 });
-    return befehlRate(m, { takt: taktStufen(s.projekt.taktart)[Number(rate.value)][1] });
+    return befehlRate(m, { takt: rate.value === 'frei' ? m.takt : taktStufen(s.projekt.taktart)[Number(rate.value)][1] });
   }));
   hz.addEventListener('change', () => aendern((m) => befehlRate(m, { hz: Math.min(40, Math.max(0.01, Number(hz.value) || 1)) })));
   // the depth is sent at the end of the gesture only ("change" fires on release of a drag and on Enter), so one gesture is one undo step

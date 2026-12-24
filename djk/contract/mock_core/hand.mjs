@@ -8,6 +8,7 @@ import { REGLER, kanalVon, playerVonContainer } from './contract.mjs';
 import { llround } from './clock.mjs';
 import { wertBei, meldeRegler, setzeHalter } from './controls.mjs';
 import decksModul, { laeuft, loese, starteDeck, stoppeDeck } from './decks.mjs';
+import { numberPattern, pultArrTracks } from '../pult.ts';
 
 export const TOTZONE = 3 / 128;
 const RUHE_BEATS = 32;
@@ -15,6 +16,7 @@ const HAND_ABSTAND = 2400;          // /e/hand höchstens 20 Hz je Pfad
 const TASTEN = new Set(['annehmen', 'verwerfen', 'cypher_vorschlag', 'cypher_hoeren', 'stopp', 'freigabe', 'urteil_gut',
   'urteil_daneben', 'autonomie', 'spielart', 'laenge', 'spielart_start', 'basstausch', 'kiste_laden', 'kiste_wahl', 'tempo_basis', 'zuruf']);
 const ARR_ZIELE = new Set(['arr/start_stopp']);   // D1 K1 (§7.2): Hand-Zielart des Arrangements
+const SPUR_GRIFF = new RegExp(`^spur/(?<track>${numberPattern(1, pultArrTracks)})/(?<field>fader|pan|mute|solo)$`);   // a grip on spur/<n>/<field>
 const DECK_AKTION = /^deck\/([1-4])\/(play|cue|hotcue\/[1-8]|hotcue_setzen\/[1-8]|loop|loop_laenge|roll\/[0-9.]+|sprung_plus|sprung_minus|nudge|tap|slip|laden)$/;
 
 const norm = (info, v) => (v - info.min) / (info.max - info.min);
@@ -71,8 +73,8 @@ function handAmRegler(K, e, s) {
   melde();
   meldeRegler(K, pfad, s);
   // 1.12 Slice 3 task 8 (D12): a grip on spur/<n>/<field> is a point of a take. The project beat at the grip sample, as the core computes it (wrapped at the loop end); K.arrPunkt applies the arm, the playing state and the 50 Hz window
-  const sp = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/(fader|pan|mute|solo)$/.exec(pfad);
-  if (sp && K.arrPunkt && K.arr.status === 2) K.arrPunkt(Number(sp[1]), sp[2], K.arrProjektBeat(s), w);
+  const sp = SPUR_GRIFF.exec(pfad);
+  if (sp && K.arrPunkt && K.arr.status === 2) K.arrPunkt(Number(sp.groups.track), sp.groups.field, K.arrProjektBeat(s), w);
 }
 
 function taste(K, name, u, s) {

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "name": "Pult EQ / Mid Air Boost",
+ "name": "Desk EQ / Mid Air Boost",
  "geraet_typ": "instrument",
  "geraet": "baukasten",
  "graph": "fx-eq-pult",

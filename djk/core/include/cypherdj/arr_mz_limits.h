@@ -2,10 +2,12 @@
 // A header of constants only: arr_playback.h (stream type) and arr_types.h (launcher) both include it.
 #pragma once
 
+#include "cypherdj/pult_table.h"
+
 namespace cdj {
 
 // Groove machines (contract C1, INTERFACES "Machine tracks in the playback"; mirrored as MZ_* in djk/ui/project/model_types.ts)
-constexpr int ARR_MZELLEN = 16;                  // MIDI cells (patterns) per machine track
+constexpr int ARR_MZELLEN = PULT_MACHINE_CELLS;  // MIDI cells (patterns) per machine track
 constexpr int ARR_MZ_SCHLEIFE_MAX = 64;          // passes in the repeating part of a stream
 constexpr int ARR_MZ_LISTE_MAX = 2048;           // events per list (one variant of one pass)
 constexpr int ARR_MZ_STROM_MAX = 16384;          // events per stream, all lists summed

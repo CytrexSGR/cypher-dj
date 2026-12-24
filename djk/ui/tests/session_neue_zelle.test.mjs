@@ -33,7 +33,6 @@ async function aufbau(t) {
   const bereich = sessionBereich(ctx, z.zugang, ld, { frames, audio: (sha) => (sha === SHA ? audio : null), ladenGesperrt: () => false,
     kit: (a) => { gerufen.kit.push(a); return { kit: 'drums' }; },
     vorhoeren: async (a) => { gerufen.vorhoeren.push(a); } });
-  await z.aendern([{ befehl: 'loopdeck_neu', platz: 1 }]);
   const spuren = z.projekt().spuren.filter((x) => x.zellen);
   await z.aendern([{ befehl: 'zelle_setzen', spur_id: spuren[0].id, index: 1, zelle: Z({ name: 'Drums', gain_db: -6, keylock: false }) }]);
   const zelle = (n, i) => z.projekt().spuren.find((x) => x.id === spuren[n].id).zellen[i - 1];
@@ -60,14 +59,14 @@ test('neue_zelle renders the cell into the next empty cell of the column: same l
   assert.notEqual(n.sha256, q.sha256);
 });
 
-test('neue_zelle on a full column takes the next empty cell of the deck; on a full deck it is deck_voll and writes nothing', async (t) => {
+test('neue_zelle on a full column takes the next empty cell of the player; on a full player it is deck_voll and writes nothing', async (t) => {
   const z = await aufbau(t);
   await z.aendern(Array.from({ length: 7 }, (_, i) => ({ befehl: 'zelle_setzen', spur_id: z.spuren[0].id, index: i + 2, zelle: Z({ name: `c${i + 2}` }) })));
   const a = await z.bereich.neueZelle({ spur_id: z.spuren[0].id, zelle: 1 }, 'andreas');
   assert.deepEqual([a.code, a.j.spur_id, a.j.zelle], [200, z.spuren[1].id, 1]);
-  // fill the rest of the deck
+  // fill the rest of the player
   const rest = [];
-  for (const sp of [1, 2, 3]) for (let i = 1; i <= 8; i++) if (!z.zelle(sp, i)) rest.push({ befehl: 'zelle_setzen', spur_id: z.spuren[sp].id, index: i, zelle: Z({ name: `d${sp}${i}` }) });
+  for (const sp of [1, 2, 3, 4, 5, 6, 7]) for (let i = 1; i <= 8; i++) if (!z.zelle(sp, i)) rest.push({ befehl: 'zelle_setzen', spur_id: z.spuren[sp].id, index: i, zelle: Z({ name: `d${sp}${i}` }) });
   await z.aendern(rest);
   const dateien = () => fs.existsSync(path.join(z.zugang.offen().ordner, 'loops')) ? fs.readdirSync(path.join(z.zugang.offen().ordner, 'loops')).length : 0;
   const vorher = dateien();

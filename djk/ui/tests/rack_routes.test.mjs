@@ -8,6 +8,7 @@ import { Router } from '../http/router.ts';
 import { json, quelleAusKopf } from '../http/transport.ts';
 import { kitsBereich } from '../areas/kits/area.ts';
 import { rackBereich } from '../areas/rack/area.ts';
+import { zusatzKit } from '../paths.ts';
 import { schreibeKit, tmpOrdner } from './support/kit_build.mjs';
 
 /** A stereo float32 "sound" file: `frames` frames, value `v`. */
@@ -87,6 +88,35 @@ test('GET /rack/zustand without any kit target is 404 kit_unbekannt; a bad strea
   schreibeKit(path.join(s2.kits, 'techno'));
   const r = await s2.hole('/rack/zustand?strom=9');
   assert.deepEqual([r.code, r.j.grund], [400, 'argument_ungueltig']);
+});
+
+test('a stream without a kit is a normal state for the page: ?leer=ok answers it without an error status', async (t) => {
+  const s = await stapel(t, { ziel: '' });
+  const r = await s.hole('/rack/zustand?strom=1&leer=ok');
+  assert.deepEqual([r.code, r.j.ok, r.j.grund], [200, false, 'kit_unbekannt'], JSON.stringify(r.j));
+  assert.match(r.j.text, /no kit target/);
+  const quelle = fs.readFileSync(new URL('../public/rack/rack_api.js', import.meta.url), 'utf8');
+  assert.match(quelle, /zustand: \(strom\) => frage\(`\$\{RACK_PFADE\.zustand\}\?strom=\$\{strom\}&leer=ok`\)/, 'the page asks that way');
+});
+
+// A fresh studio plays `starter+rec`: the recordings kit does not exist before the first recording. The rack of the base kit was locked until then.
+test('a target whose extra kit does not exist yet shows and edits the base kit; a choice naming a missing kit is still refused', async (t) => {
+  const s = await stapel(t, { ziel: 'techno+rec-x' });
+  schreibeKit(path.join(s.kits, 'techno'), { noten: [36], frames: 480 });
+  const r = await s.hole('/rack/zustand?strom=1&leer=ok');
+  assert.deepEqual([r.code, r.j.ok, r.j.teile, r.j.pads.map((p) => p.note)], [200, true, ['techno'], [36]], JSON.stringify(r.j));
+  assert.equal((await s.post('/rack/pad_einstellen', { note: 36, halbton: -5 })).code, 200);
+  assert.equal((await s.post('/rack/kit_waehlen', { kit: 'techno+nix' })).j.grund, 'kit_unbekannt');
+});
+
+// The start names the recordings kit before its first recording. A choice must not lose it: the first recorded loop would stay silent until the next start.
+test('the recordings kit stays beside a chosen kit before the first recording, and a choice may name it', async (t) => {
+  const recordings = zusatzKit(), s = await stapel(t, { ziel: `techno+${recordings}` });
+  for (const k of ['techno', 'house']) schreibeKit(path.join(s.kits, k), { noten: [36] });
+  assert.equal((await s.post('/rack/kit_waehlen', { kit: 'house' })).j.kit, `house+${recordings}`);
+  assert.equal(fs.readFileSync(path.join(s.muster, 'kit_ziel'), 'utf8'), `kit:house+${recordings}\n`);
+  assert.equal((await s.post('/rack/kit_waehlen', { kit: `techno+${recordings}` })).j.kit, `techno+${recordings}`);
+  assert.equal((await s.post('/rack/kit_waehlen', { kit: `nix+${recordings}` })).j.grund, 'kit_unbekannt', 'the base kit has to be there');
 });
 
 test('pad_einstellen then rueckgaengig restores kit.json byte for byte', async (t) => {

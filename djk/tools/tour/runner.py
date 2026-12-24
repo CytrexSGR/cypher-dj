@@ -32,10 +32,11 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HIER, ".."))
 sys.path.insert(0, os.path.join(HIER, "..", "..", "core", "tests", "restart"))
 import dauerlauf  # noqa: E402
+from tour import private_sound, slots  # noqa: E402
 import ports  # noqa: E402  (the port reader, docs/interfaces/ports.json; dauerlauf puts djk/contract on the path)
 
 DJK = dauerlauf.DJK
-ERLAUBT = "bcdef"                      # the tours' instances; a, g, h, i belong to others (gate, reviewers, the owner's checks)
+ERLAUBT = slots.LETTERS                # the tours' instances are the slots; a, g, h, i belong to others (the owner's checks, page tests)
 STUMM_DB = -60.0                       # silent: master below this over the phase
 DC_GRENZE = 0.01                       # absolute mean above this on any channel
 STANDARD_STUFEN = ["graphen", "kits", "loops", "demo"]   # never bibliothek unless asked: J0 starts with an empty library
@@ -109,25 +110,28 @@ def live_laut(url=LIVE_URL):
     return db is not None and db > STUMM_DB
 
 
-def _rmtree_schreibbar(pfad):
-    """rmtree for a folder of this run's own making: the instance's content store writes its renderings into read-only folders (dr-xr-xr-x, files
-    r--r--r--), which a plain rmtree cannot empty. Only folders below `pfad` are made writable, and only when removal fails there."""
-    def schreibbar(p):
-        if not os.path.islink(p):                                  # a link may point out of the folder: never follow it
-            with contextlib.suppress(OSError):
-                os.chmod(p, 0o700)
-    for wurzel, ordner, _ in os.walk(pfad):
-        for d in ordner:
-            schreibbar(os.path.join(wurzel, d))
-    shutil.rmtree(pfad, ignore_errors=True)
+_rmtree_schreibbar = slots.remove_tree    # rmtree that also empties the read-only folders of the content store
+
+
+def _wer():
+    return f"tour runner ({Path(sys.argv[0]).name})"
 
 
 class Instanz:
-    """A test instance b..f: starts it the way the dauerlauf does, with its own folders, and stops it again."""
+    """A test instance b..f: holds its letter as a slot (tour/slots.py), starts it the way the dauerlauf does, with its own folders, and stops it
+    again. Without a letter it takes the next free one at once, waiting its turn; with a letter start() takes it and names the holder if it is taken.
+    `slot`: one the caller holds and releases (tour_cli)."""
 
-    def __init__(self, buchstabe, optionen=None, stufen=None, env=None):
-        if not isinstance(buchstabe, str) or len(buchstabe) != 1 or buchstabe not in ERLAUBT:
-            raise ValueError(f"tour instances are b to f, got {buchstabe!r}")
+    def __init__(self, buchstabe=None, optionen=None, stufen=None, env=None, slot=None):
+        self._slot = None
+        if slot is not None:
+            self._slot = slots.Slot(slot.letter, None, slot.token, slot.note)
+            buchstabe = slot.letter
+        elif buchstabe is None:
+            self._slot = slots.take(_wer())
+            buchstabe = self._slot.letter
+        elif not isinstance(buchstabe, str) or len(buchstabe) != 1 or buchstabe not in ERLAUBT:
+            raise ValueError(f"tour instances are one of {ERLAUBT}, got {buchstabe!r}")
         self.buchstabe = buchstabe
         self.optionen = list(optionen or [])
         self.stufen = list(stufen) if stufen is not None else list(STANDARD_STUFEN)
@@ -155,6 +159,8 @@ class Instanz:
         self._angelegt = []             # folders this object created, removed by stopp()
         self._gestartet = False
         self.hinweise = []              # things the report should say (a folder moved aside, ...)
+        if self._slot is not None and self._slot.note:
+            self.hinweise.append(f"{self.shm}: {self._slot.note}")
         self._projekte_beiseite = None
 
     def _sh(self, args, timeout=600):
@@ -213,20 +219,39 @@ class Instanz:
             self._projekte_beiseite = None
         self._projekte_unser = False
 
+    def _loslassen(self, sauber=True):
+        if self._slot is not None:
+            self._slot.release(clean=sauber)
+            self._slot = None
+
     def start(self):
-        """Refuses a running instance, runs the starter stages, starts djk-start, waits until /lage answers 200."""
+        """Takes the slot, refuses a running instance, runs the starter stages, starts djk-start, waits until /lage answers 200."""
+        if self._slot is None:
+            self._slot = slots.take(_wer(), self.buchstabe)     # Busy names the holder
+        self.env["CYPHERDJ_SLOT"] = self._slot.token or ""      # every unit of this start carries it (start/placement.sh)
+        try:
+            self._pruefe_frei()
+        except BaseException:
+            self._loslassen(sauber=False)                       # nothing of this run is there: nothing is stopped or removed
+            raise
+        return self._starte()
+
+    def _pruefe_frei(self):
         if dauerlauf.einheiten_aktiv(self.buchstabe):
             raise RuntimeError(f"instance {self.buchstabe} already has active units: a foreign instance is never taken over")
         # The instance writes its own state into this folder (library, hotcues, recordings, hand token). What is in it before the run is not this
         # run's: it is refused, never deleted, never mixed with (a second run on the same letter once failed on the stock the first one left).
         # A folder that is not there yet, or empty, is this run's own: stopp() removes it again.
-        vorhanden = Path(self.shm).exists() and sorted(os.listdir(self.shm))
+        vorhanden = Path(self.shm).exists() and sorted(n for n in os.listdir(self.shm) if n != slots.MARK)
         if vorhanden:
             raise RuntimeError(f"{self.shm} already holds {len(vorhanden)} entries ({', '.join(vorhanden[:5])}{', ...' if len(vorhanden) > 5 else ''}) "
                                f"that this run did not create: it is left as it is. Remove them yourself or take another instance letter.")
+
+    def _starte(self):
         self._shm_unser = True
         self._gestartet = True
         try:
+            self.env.update(private_sound.start(self.buchstabe, slot=self.env["CYPHERDJ_SLOT"]))
             self._ordner_anlegen()
             self._projekte_anlegen()
             # The starter stages come first, as in the product's own command (djk/start/cypher-dj runs djk-starter, then djk-start): djk-start
@@ -255,8 +280,10 @@ class Instanz:
         return self
 
     def stopp(self):
-        """Stops the recorder unit of the instance if one runs (djk-start refuses an instance whose ring is still mapped), then the instance."""
+        """Stops the recorder unit of the instance if one runs (djk-start refuses an instance whose ring is still mapped), then the instance,
+        and gives the slot back."""
         if not self._gestartet:
+            self._loslassen(sauber=False)
             return
         unit = f"cypherdj-setmitschnitt-{self.buchstabe}"
         try:
@@ -266,6 +293,8 @@ class Instanz:
             pass
         with contextlib.suppress(Exception):
             self._sh([os.path.join(DJK, "start", "djk-stop"), "--instanz", self.buchstabe], timeout=300)
+        with contextlib.suppress(Exception):
+            private_sound.stop(self.buchstabe)
         self._projekte_raeumen()
         for d in self._angelegt:
             shutil.rmtree(d, ignore_errors=True)
@@ -274,6 +303,9 @@ class Instanz:
             _rmtree_schreibbar(self.shm)        # the folder did not exist (or was empty) at start: all of it is this run's
             self._shm_unser = False
         self._gestartet = False
+        if self._slot is not None and self._slot.borrowed:
+            slots.mark(self.buchstabe)          # the `slots.py run` above still holds the letter
+        self._loslassen()
 
     def __enter__(self):
         return self.start()

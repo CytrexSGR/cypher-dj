@@ -11,6 +11,8 @@
 #include <cstring>
 
 #include "cypherdj/input.h"
+#include "cypherdj/member_number.h"
+#include "cypherdj/pult_table.h"
 #include "cypherdj/signalbox/signalbox.h"
 #include "hand/mapping.h"
 #include "hand/seam_signalbox.h"
@@ -72,25 +74,30 @@ class HandEin {
 };
 
 // Slice 35 part B3: LED names the kern derives from its own state (INTERFACES 7.4: loop, KI stop). /k/led refuses them.
-// Returns the deck 1 to 4 for deck<n>_loop, 10 + deck for deck<n>_roll (rollslip), 0 for ki_gestoppt, -1 for every other name.
+// Returns the deck 1 to PULT_PLAYERS for deck<n>_loop, 10 + deck for deck<n>_roll (rollslip), 0 for ki_gestoppt, -1 for every other name.
+inline constexpr int LED_ROLL_BASE = 10;   // deck<n>_roll answers LED_ROLL_BASE + n
+static_assert(PULT_PLAYERS < LED_ROLL_BASE, "led_kern_eigen: deck<n>_roll is coded as 10 + player (pult.json players)");
 inline int led_kern_eigen(const char* n) {
   if (std::strcmp(n, "ki_gestoppt") == 0) return 0;
-  if (std::strncmp(n, "deck", 4) == 0 && n[4] >= '1' && n[4] <= '4' && std::strcmp(n + 5, "_loop") == 0) return n[4] - '0';
-  if (std::strncmp(n, "deck", 4) == 0 && n[4] >= '1' && n[4] <= '4' && std::strcmp(n + 5, "_roll") == 0) return 10 + (n[4] - '0');
+  const char* nach = nullptr;
+  const int deck = std::strncmp(n, "deck", 4) == 0 ? read_member_number(n + 4, PULT_PLAYERS, &nach) : 0;
+  if (deck != 0 && std::strcmp(nach, "_loop") == 0) return deck;
+  if (deck != 0 && std::strcmp(nach, "_roll") == 0) return LED_ROLL_BASE + deck;
   return -1;
 }
 
-// /test/hand deck/<n>/play und deck/<n>/cue (Plan 35 E5 a): dieselbe Deck-Taste wie aus MIDI. true mit deck 1 bis 4 und
+static_assert(read_member_number("10", PULT_PLAYERS, nullptr) == 0, "deck_taste_pfad reads a one-digit player (r = p + 7 is a text contract of djk/contract/check_name_lists.py); more players in pult.json need that contract changed first");
+// /test/hand deck/<n>/play und deck/<n>/cue (Plan 35 E5 a): dieselbe Deck-Taste wie aus MIDI. true mit deck 1 bis PULT_PLAYERS (eine Ziffer) und
 // play (true) oder cue (false), wenn der Pfad genau so lautet.
 inline bool deck_taste_pfad(const char* p, int* deck, bool* play) {
-  if (p[0] != 'd' || p[1] != 'e' || p[2] != 'c' || p[3] != 'k' || p[4] != '/' || p[5] < '1' || p[5] > '4' ||
-      p[6] != '/')
-    return false;
+  const char* nach = nullptr;
+  const int n = (p[0] == 'd' && p[1] == 'e' && p[2] == 'c' && p[3] == 'k' && p[4] == '/') ? read_member_number(p + 5, PULT_PLAYERS, &nach) : 0;
+  if (n == 0 || nach != p + 6 || *nach != '/') return false;   // one digit: the line below is read by djk/contract/check_name_lists.py
   const char* r = p + 7;
   const bool ist_play = r[0] == 'p' && r[1] == 'l' && r[2] == 'a' && r[3] == 'y' && r[4] == '\0';
   const bool ist_cue = r[0] == 'c' && r[1] == 'u' && r[2] == 'e' && r[3] == '\0';
   if (!ist_play && !ist_cue) return false;
-  *deck = p[5] - '0';
+  *deck = n;
   *play = ist_play;
   return true;
 }

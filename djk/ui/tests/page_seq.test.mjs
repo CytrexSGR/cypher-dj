@@ -548,7 +548,7 @@ test('a refused click shows the message and the cell stays as the saved state ha
 const knoten = lies('seq_view.js'), css = lies('style.css'), html = lies('index.html');
 
 test('four nodes section.seqplatz[data-seq="N"] are built by script into #pult; the exports the page keeps are there', () => {
-  assert.match(knoten, /createElement\('section'\)/); assert.match(knoten, /dataset\.seq = String\(n\)/); assert.match(knoten, /\[1, 2, 3, 4\]/); assert.match(knoten, /\$\('#pult'\)\.append/);
+  assert.match(knoten, /createElement\('section'\)/); assert.match(knoten, /dataset\.seq = String\(n\)/); assert.match(knoten, /const PLAETZE = pultPlaceNumbers;/); assert.match(knoten, /\$\('#pult'\)\.append/);
   assert.match(knoten, /export function zeichneSeq/); assert.match(knoten, /export function ordneSeqStudio/); assert.match(knoten, /export function baueSeqPlaetze/);
   assert.doesNotMatch(lies('slots.js'), /const EINMALIG = \[[^\]]*seq/);
   assert.doesNotMatch(html, /class="seqplatz|data-seq=/, 'built by script like the deck nodes, not in the markup');
@@ -572,17 +572,20 @@ test('the page draws the nodes from the live project on every live change, and r
 
 test('a place switch away from SEQ posts /plaetze and the server parks the deck; the place head counts the patterns', () => {
   const b = lies('slots_view.js');
-  assert.match(b, /const parkt = \(platz\) => \['seq', 'loops', 'maschine'\]\.includes\(typVon\(zustand\.plaetze, platz\)\);/, 'a SEQ place is parked by the server, the silence rule does not hold it');
-  assert.match(b, /if \(!s\.still && !parkt\(platz\)\)/);
+  assert.match(b, /const parkt = \(platz\) => \['seq', 'maschine'\]\.includes\(typVon\(zustand\.plaetze, platz\)\);/, 'a SEQ place is parked by the server, the silence rule does not hold it');
+  assert.match(b, /if \(!s\.still && \(typ === 'input' \|\| !parkt\(platz\)\)\)/, 'an input target is never exempt: it is heard at once');
   assert.match(b, /fetch\('\/plaetze', \{ method: 'POST'/);
-  assert.match(b, /const a = seqAnsicht\(live\.projekt, platz\); return `SEQ \$\{platz\} · \$\{a\.vorhanden \? `\$\{a\.folgen\.length\} pattern/, 'the head counts the patterns');
+  assert.match(b, /const a = seqAnsicht\(live\.projekt, platz\); return `SEQ \$\{platzWort\(platz\)\} · \$\{a\.vorhanden \? `\$\{a\.folgen\.length\} pattern/, 'the head counts the patterns');
   assert.match(b, /ordneSeqStudio\(typen\(\)\);/);
   assert.match(b, /seq: \(n\) => \$\(`section\.seqplatz\[data-seq="\$\{n\}"\]`\)/);
 });
 
 test('the SEQ button sits in each of the four place type rows', () => {
-  assert.equal((html.match(/data-platz-typ="seq"/g) ?? []).length, 4);
-  assert.match(html, /data-platz-typ="seq" class="chip" title="SEQ: patterns of notes, values and curves, plays on the strip of this place"/);
+  // the heads are built (page_build.js) from the pult table: one type row per place, SEQ among the types
+  const bau = lies('page_build.js');
+  assert.match(bau, /'data-platz-typ': t/);
+  assert.match(bau, /SEQ: patterns of notes, values and curves, plays on the strip of this place/);
+  assert.match(bau, /typen\.map/);   // the types of the place kind (slots.js typenVon)
 });
 
 test('the CSS: the node scrolls, cells take their width from the grid, accent, tie and playhead have their own look, both views place it', () => {
@@ -591,7 +594,7 @@ test('the CSS: the node scrolls, cells take their width from the grid, accent, t
   assert.doesNotMatch(css, /\.sq-zelle\.(an|akzent|gebunden|kopf)\b/); assert.doesNotMatch(css, /\.sq-zelle[^{]*\{[^}]*background-color/);
   const schritt = fs.readFileSync(path.join(PUBLIC, 'bedien', 'schritt.css'), 'utf8');
   assert.match(schritt, /\.sz\.an \{/); assert.match(schritt, /\.sz\.akzent::before/); assert.match(schritt, /\.sz\.halten \{/); assert.match(schritt, /\.sz\.lauf \{/);
-  assert.match(css, /body:not\(\.studio\) \.platz-aus \{ display: none !important; \}/);
+  assert.match(css, /body:not\(\.studio\) \.platz-aus, \.bank-aus \{ display: none !important; \}/);
   assert.doesNotMatch(css, /body\.studio #pult|body\.studio \.seqplatz/);
 });
 
@@ -1408,7 +1411,7 @@ test('LOAD MODULE lists the Workbench modules; the pick loads it into this place
   await warteAuf(() => modulPosts.length > 0); await warte(50);
   assert.deepEqual(modulPosts, [{ platz: 2, slug: 'mod-b' }]);
   assert.equal(live.rev, 9);
-  assert.equal(attrappe.body.querySelector('#meldung').textContent, 'loaded 2 patterns into SEQ 2 · left out: 1 send');
+  assert.equal(attrappe.body.querySelector('#meldung').textContent, 'loaded 2 patterns into SEQ B · left out: 1 send');
   assert.equal(attrappe.body.querySelector('#meldung').className, 'ok');
 });
 

@@ -36,6 +36,7 @@ test('four container cards A..D with exact labels and colours, FX3, FX4, one MAS
   const kanaele = m.zeilen[0].karten;
   assert.deepEqual(kanaele.map((c) => [c.id, c.kurz, c.name, c.farbe]), [
     ['deck/1', 'A', 'A', 'var(--a)'], ['deck/2', 'B', 'B', 'var(--b)'], ['pad/1', 'C', 'C', 'var(--l1)'], ['pad/2', 'D', 'D', 'var(--l2)'],
+    ...[5, 6, 7, 8].map((n) => [`place/${n}`, 'ABCDEFGH'[n - 1], 'ABCDEFGH'[n - 1], `var(--p${n})`]), ['loops/1', 'L', 'L', 'var(--pl)'],
   ]);
   assert.ok(kanaele.every((c) => c.art === 'kanal'));
   const fx = m.zeilen[1].karten;
@@ -213,8 +214,8 @@ test('chipPunkte: komp of container A', () => {
   assert.equal(p[0].text, 'Bypass');
   assert.equal(p[0].aktion, 'komp-an');
   const sc = p.filter((x) => x.aktion === 'komp-sc');
-  assert.deepEqual(sc.map((x) => x.text), ['own signal', '✓ B', 'C', 'D'], 'the container itself is not offered as its own key');
-  assert.deepEqual(sc.map((x) => x.wert), [0, 2, 3, 4]);
+  assert.deepEqual(sc.map((x) => x.text), ['own signal', '✓ B', 'C', 'D', 'E', 'F', 'G', 'H', 'L'], 'the container itself is not offered as its own key');
+  assert.deepEqual(sc.map((x) => x.wert), [0, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.ok(p.some((x) => x.gruppe && x.text === 'Key source'));
   const pre = p.filter((x) => x.aktion === 'komp-preset');
   assert.equal(pre.length, 6);
@@ -290,7 +291,8 @@ test('knob conversions', () => {
 test('spektrumWert', () => {
   assert.equal(spektrumWert('deck/1'), 1);
   assert.equal(spektrumWert('pad/1'), 3);
-  assert.equal(spektrumWert('master'), 9);
+  assert.equal(spektrumWert('loops/1'), 9);
+  assert.equal(spektrumWert('master'), 14);
   assert.equal(spektrumWert('erz/1'), 0, 'a stream is no mixer strip');
   assert.equal(spektrumWert('nichts'), 0);
 });
@@ -314,19 +316,20 @@ test('a deep-frozen snapshot does not throw', () => {
   effektWahl('deck/1', s);
 });
 
+const PLAETZE = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1'];
 test('U6 the dock list is the four containers plus the stream aliases of the placed Strudel module, none when no module is placed', () => {
   const ids = (l) => l.map(([id]) => id);
-  assert.deepEqual(ids(liveKanaele([])), ['deck/1', 'deck/2', 'pad/1', 'pad/2'], 'no module: the containers only');
-  assert.deepEqual(ids(liveKanaele(undefined)), ['deck/1', 'deck/2', 'pad/1', 'pad/2']);
-  assert.deepEqual(ids(liveKanaele([1, 2, 3, 5])), ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'erz/1', 'erz/2', 'erz/3', 'erz/5']);
-  assert.deepEqual(ids(liveKanaele([5, 1])), ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'erz/1', 'erz/5'], 'ascending');
-  assert.deepEqual(ids(liveKanaele([16, 4, 8, 9])), ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'erz/9'], 'only streams that have an alias strip');
-  const k = liveKanaele([1, 5]).slice(4);
+  assert.deepEqual(ids(liveKanaele([])), [...PLAETZE], 'no module: the containers only');
+  assert.deepEqual(ids(liveKanaele(undefined)), [...PLAETZE]);
+  assert.deepEqual(ids(liveKanaele([1, 2, 3, 5])), [...PLAETZE, 'erz/1', 'erz/2', 'erz/3', 'erz/5']);
+  assert.deepEqual(ids(liveKanaele([5, 1])), [...PLAETZE, 'erz/1', 'erz/5'], 'ascending');
+  assert.deepEqual(ids(liveKanaele([16, 4, 8, 9])), [...PLAETZE, 'erz/9'], 'only streams that have an alias strip');
+  const k = liveKanaele([1, 5]).slice(PLAETZE.length);
   assert.deepEqual(k.map(([, kurz, name]) => [kurz, name]), [['S1', 'DRUMS'], ['S5', 'S5']]);
   const m = liveModell(stand({ strome: [] }));
-  assert.deepEqual(m.zeilen[0].karten.map((c) => c.id), ['deck/1', 'deck/2', 'pad/1', 'pad/2']);
+  assert.deepEqual(m.zeilen[0].karten.map((c) => c.id), [...PLAETZE]);
   const m2 = liveModell(stand({ strome: [1, 6] }));
-  assert.deepEqual(m2.zeilen[0].karten.map((c) => c.id), ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'erz/1', 'erz/6']);
+  assert.deepEqual(m2.zeilen[0].karten.map((c) => c.id), [...PLAETZE, 'erz/1', 'erz/6']);
   assert.ok(m2.zeilen[0].karten.every((c) => c.art === 'kanal'));
 });
 

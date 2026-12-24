@@ -2,13 +2,18 @@
 // Numbers are the ones heard in the listening probes (kuramoto.py: phase update; grid.py: 16th step, hysteresis, microtiming).
 import { zufall } from './schwarm_model.ts';
 
-export const VERSTAERKUNG = 0.08;  // gain of the coupling at kopplung 1 (kuramoto.py: k * 0.08)
+export const VERSTAERKUNG = 0.08;  // gain of the coupling at coupling 1 (kuramoto.py: k * 0.08)
 export const ANKER_ZUG = 1.0;      // pull of the anchors (phase 0) relative to the mean pull of the other followers
 export const DRIFT_MAX = 0.1;      // beats per bar at eigensinn 1
 export const RAUSCHEN = 0.015;     // sd of the per-bar noise, beats
 export const HYSTERESE = 0.7;      // steps (grid.py)
 export const MIKRO = 0.25;         // share of the leftover fraction kept as microtiming (grid.py)
 export const STUFE_MAX = 2;
+const LOCK_KNOB = 0.9;      // knob position at which a locked groove just stays on the grid
+// The coupling that takes: k = d / (d + LOCK_PULL) is where k * LOCK_PULL holds a drift of d * (1 - k). Both numbers are fitted on this model,
+// to the coupling at which about 95 % of locked loops with 1 to 7 followers stay on the grid (eigensinn 0.3 / 0.6 / 1: about 0.36 / 0.51 / 0.62).
+const LOCK_PULL = 0.064;    // beats per bar at coupling 1
+const LOCK_FLOOR = 0.006;   // the drift the noise is worth, so that the travel keeps a range at eigensinn 0
 
 export type Rolle = 'aus' | 'anker' | 'folgt' | 'frei';
 export type StromVerhalten = {
@@ -16,6 +21,7 @@ export type StromVerhalten = {
   phase: number; // beats, -0.5..0.5
   stufe: number; mikro: number;
 };
+/** `kopplung` is the knob position 0..1 as every surface shows and sets it, not the coupling the phases feel (couplingOfKnob). */
 export type VerhaltenZustand = { seed: number; takt: number; kopplung: number; stroeme: StromVerhalten[] };
 
 const mod = (x: number, m: number): number => ((x % m) + m) % m;
@@ -49,9 +55,35 @@ export function rastere(phase: number, stufeVorher: number): { stufe: number; mi
   return { stufe: nullFrei(stufe), mikro: nullFrei(mikro) };
 }
 
+/** The coupling at which a follower of this eigensinn stays on the grid: the more it wanders by itself, the more it takes. */
+export function lockCoupling(eigensinn: number): number {
+  const drift = DRIFT_MAX * eigensinn + LOCK_FLOOR;
+  return drift / (drift + LOCK_PULL);
+}
+
+/**
+ * The coupling a follower computes with, for a knob position and its own eigensinn. Where it locks depends on the eigensinn, so the first 0.9
+ * of the travel runs from free to lockCoupling(eigensinn) and the last tenth on to 1: the knob does something over its whole way whatever the
+ * eigensinn is. It is applied here in the model, the one place that reads the knob as a strength, so that state, GET /verhalten, page,
+ * controller, hand tool and ride all carry the same number: the knob position.
+ */
+export function couplingOfKnob(u: number, eigensinn: number): number {
+  const lock = lockCoupling(eigensinn);
+  return u <= LOCK_KNOB ? u * (lock / LOCK_KNOB) : 1 - (1 - u) * ((1 - lock) / (1 - LOCK_KNOB));
+}
+
+/**
+ * The knob position after `done` bar steps of a ride over `bars` from `from` to `target`. A ride into the lock (up, to LOCK_KNOB or above) has the
+ * knob at its target after half its bars and holds it: the voices need the rest to find the grid. Linear over all bars, a ride of 16 sent 16 bars
+ * before a drop had a voice off the grid at the drop in most loops. Every other ride is linear over all its bars.
+ */
+export function rideKnob(from: number, target: number, bars: number, done: number): number {
+  const way = target >= LOCK_KNOB && target > from ? Math.ceil(bars / 2) : bars;
+  return done >= way ? target : from + (target - from) * (done / way);
+}
+
 /** One bar. Simultaneous update from the old phases; returns a new state with takt + 1. */
 export function schrittTakt(z: VerhaltenZustand, aktiv: ReadonlySet<number>): VerhaltenZustand {
-  const k = z.kopplung;
   const mit = z.stroeme.filter((s) => aktiv.has(s.strom) && s.an);
   const anker = mit.some((s) => s.rolle === 'anker');
   const folger = mit.filter((s) => s.rolle === 'folgt');
@@ -71,6 +103,7 @@ export function schrittTakt(z: VerhaltenZustand, aktiv: ReadonlySet<number>): Ve
         ? andere.reduce((a, o) => a + Math.sin(2 * Math.PI * (o.phase - s.phase)), 0) / andere.length
         : 0;
       if (anker) zug += ANKER_ZUG * Math.sin(-2 * Math.PI * s.phase);
+      const k = couplingOfKnob(z.kopplung, s.eigensinn);
       phase = wrap(s.phase + omega * (1 - k) + k * VERSTAERKUNG * zug + n * (1 - k));
     }
     return { ...s, phase, ...rastere(phase, s.stufe) };

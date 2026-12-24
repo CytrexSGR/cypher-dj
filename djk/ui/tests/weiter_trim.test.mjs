@@ -88,7 +88,8 @@ test('E6b: a change of the place kind sets the weiter trim back too, with a hint
   const r = await s.post('/plaetze', { platz: 1, typ: 'seq' }, { 'x-djk-quelle': 'andreas' });
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.deepEqual(s.teile.map((x) => [x.pfad, x.nach]), [['deck/1/trim', 0]]);
-  assert.match(r.j.hinweise[0], /^trim -2\.5 dB on place A was set by weiter for the track before: it is back at 0 dB for the new seq place/);
+  assert.match(r.j.hinweise[0], /^the trim of place A was -2\.5 dB: it is at 0 dB for the new SEQ deck/);
+  assert.equal(s.o.weiterTrim.nimm(1), undefined, 'the memory of weiter is gone with the content');
   // a place whose kind did not change keeps it
   await s.trimSetzen(WEITER, 'deck/2/trim', -1.5);
   const gleich = await s.post('/plaetze', { platz: 2, typ: 'track' }, { 'x-djk-quelle': 'andreas' });

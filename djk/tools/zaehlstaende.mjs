@@ -10,9 +10,8 @@
 // `nurAgent: '...'` mark (ui/**/*.ts, not router.ts); ui_luecken = lines of djk/tools/ui_luecken.txt (the frozen list of routes without a UI caller,
 // ui/tests/ui_aufrufer_pflicht.test.mjs): both are meant to move, ui_luecken only down.
 // Doc numbers: a count in a document is wrapped as `<!-- zahl:KEY -->120<!-- /zahl -->` (KEY = a key of the json). --schreiben fills every marker
-// of ZAHL_DOKUMENTE from the json; the compare mode names a stale one. The public export strips the markers (docs/veroeffentlichung/export.py). A German source
-// with an English copy under docs/veroeffentlichung/englisch/ gets the same digits there and the new sha256 in the copy's first line (the text stays as it is).
-import crypto from 'node:crypto';
+// of ZAHL_DOKUMENTE from the json; the compare mode names a stale one. The public export strips the markers (docs/veroeffentlichung/export.py). Every marked
+// document is written in place; there are no translation copies.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,11 +53,9 @@ export async function berechne() {
 }
 
 const REPO = path.resolve(DJK, '..');
-export const ZAHL_DOKUMENTE = ['djk/hand/AUFRUF.md', 'docs/veroeffentlichung/englisch/djk/hand/AUFRUF.md',
+export const ZAHL_DOKUMENTE = ['djk/hand/AUFRUF.md',
   'docs/veroeffentlichung/public/README.md', 'docs/veroeffentlichung/public/docs/features.md'];
 const MARKE = /<!-- zahl:([a-z_]+) -->(.*?)<!-- \/zahl -->/g;
-const KOPF = /^<!-- quelle-sha256: ([0-9a-f]{64}) -->\n/;
-const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 
 /** Every marker of the document files against `soll`: [{datei, key, ist, soll}] for the stale ones; `schreibe` rewrites the files. */
 export function dokumentZahlen(soll, schreibe = false) {
@@ -77,13 +74,6 @@ export function dokumentZahlen(soll, schreibe = false) {
   }
   if (schreibe) {
     for (const [rel, neu] of neueTexte) fs.writeFileSync(path.join(REPO, rel), neu);
-    // the English copy of a changed German source carries its sha256 in line 1
-    for (const rel of neueTexte.keys()) {
-      const englisch = path.join(REPO, 'docs/veroeffentlichung/englisch', rel);
-      if (rel.startsWith('docs/veroeffentlichung/') || !fs.existsSync(englisch)) continue;
-      const t = fs.readFileSync(englisch, 'utf8');
-      if (KOPF.test(t)) fs.writeFileSync(englisch, t.replace(KOPF, `<!-- quelle-sha256: ${sha(fs.readFileSync(path.join(REPO, rel)))} -->\n`));
-    }
   }
   return falsch;
 }

@@ -48,5 +48,36 @@ int main() {
   PRUEF(p && std::fabs(p->wert + 4.6f) < 1e-4f && !std::strcmp(p->text, "frei"));
   // a controller at its default is neither stored nor reported
   PRUEF(regler_ev(b, "pad/2/fader") == nullptr);
+
+  // more restored controllers than the console follows in one cycle (MAX_BEWEGT): every one of them is reported, over a few cycles
+  Kern25 c;
+  const auto& tc = c.kern->stellwerk().tabelle();
+  int gesetzt = 0;
+  for (int r = 0; r < tc.anzahl() && gesetzt < 600; ++r) {
+    const auto& d = tc.def(r);
+    const float w = c.kern->stellwerk().wert(r) == d.max ? d.min : d.max;
+    if (c.kern->regler_setzen(d.pfad, w)) ++gesetzt;
+    if (gesetzt % 64 == 0) c.bis(c.kern->sample() + 256);
+  }
+  c.bis(c.kern->sample() + 4096);
+  auto g = fach_von(c);
+  Kern25 e;
+  e.mitschreiben = true;
+  PRUEF(e.kern->wiederherstellen(*g));
+  e.kern->fortsetzen(c.kern->sample() + 4096);
+  e.bis(c.kern->sample() + 4096 + 48'000);
+  std::vector<bool> gemeldet(static_cast<size_t>(tc.anzahl()), false);
+  for (const auto& x : e.ev)
+    if (x.art == cdj::Ereignis::REGLER)
+      if (const int r = tc.suche(x.pfad); r >= 0) gemeldet[static_cast<size_t>(r)] = true;
+  int geaendert = 0, fehlt = 0;
+  for (int r = 0; r < tc.anzahl(); ++r) {
+    const float nach = e.kern->stellwerk().wert(r);
+    if (nach == a.kern->stellwerk().tabelle().def(r).vorgabe) continue;
+    ++geaendert;
+    if (!gemeldet[static_cast<size_t>(r)]) ++fehlt;
+  }
+  std::printf("%d controllers away from their default after the restore, %d of them never reported\n", geaendert, fehlt);
+  PRUEF(geaendert > 256 && fehlt == 0);
   PRUEF_ENDE();
 }

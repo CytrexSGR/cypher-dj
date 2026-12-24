@@ -17,8 +17,10 @@ using cdj::ArrArt;
 using cdj::ArrInsArt;
 using cdj::ArrStufe;
 
-// FNV-1a 64 of the run below, measured on c583a628 (slice 4a, no eq/saett code) and equal on slice 4b
-static constexpr uint64_t KOMP_HASH_4A = 0xc4cba3d707453cb9ull;
+// FNV-1a 64 of the run below, measured on c583a628 (slice 4a, no eq/saett code) and equal on slice 4b.
+// Re-pinned 2026-12-22 (ADR 053, balance pan law on tracks: the group komp is fed 3.01 dB hotter). Old against new build: with both track faders 3.01 dB down in
+// the new build the three buffers match the old ones to 2e-7 of the peak, so only the level into the group moved.
+static constexpr uint64_t KOMP_HASH_4A = 0x803ee6ad4ce182a1ull;
 
 static uint64_t fnv(uint64_t h, const std::vector<float>& v, size_t von, size_t bis) {
   for (size_t i = von; i < bis; ++i) {

@@ -59,7 +59,6 @@ async function aufbau(t, { transienten, frames: framesHook = frames } = {}) {
   ctx.verteile = () => {};
   const ld = loopdeckBereich(ctx, z.zugang, { jetzt: () => 5000, frames: framesHook });
   const bereich = sessionBereich(ctx, z.zugang, ld, { frames: framesHook, transienten, ladenGesperrt: () => false });
-  await z.aendern([{ befehl: 'loopdeck_neu', platz: 1 }]);
   const s = z.projekt().spuren.filter((x) => x.zellen);
   await z.aendern([
     { befehl: 'zelle_setzen', spur_id: s[0].id, index: 1, zelle: Z() },

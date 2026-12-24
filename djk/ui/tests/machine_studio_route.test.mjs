@@ -1,9 +1,11 @@
 // Plan S6.5 / D2: the machine routes in a workbench module (place 1 = the module's machine). Same doubles as machine_route.test.mjs.
+import { pultPlaceNumbers, pultFencedLoopTracks } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { liveAufbau } from './support/live_module.mjs';
+import { livePlayer } from './support/project.mjs';
 import { maschinenGraphen } from './support/machine_graphs.mjs';
 import { maschinenBereich } from '../areas/live/machine.ts';
 import { alsAntwort } from '../areas/proj/area.ts';
@@ -37,7 +39,7 @@ async function modulOffen(z) {
 test('a module: neu at place 1 ignores the deck and channel gates; stand answers the module form with modul: true', async (t) => {
   const z = await aufbau(t);
   await modulOffen(z);
-  assert.deepEqual(z.bereich.stand().j, { 1: null, 2: null, 3: null, 4: null, modul: true });
+  assert.deepEqual(z.bereich.stand().j, { ...Object.fromEntries(pultPlaceNumbers.map((n) => [n, null])), modul: true });
   const a = await z.bereich.neu({ platz: 1, typ: 'rb338' }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   const e = z.bereich.stand().j;
@@ -162,7 +164,7 @@ test('the text functions answer maschine_fehlt (not a plain Error) for a module 
   const m = neuesProjekt('mod'); m.werkbank = { schema: 1 };
   assert.throws(() => schreibeMusterText(m, 1, 1), (e) => e instanceof BefehlFehler && e.grund === 'maschine_fehlt');
   assert.equal(maschinenTextBefehle(m, 1, 'muster 1  1bar\n').grund, 'maschine_fehlt');
-  const l = neuesProjekt('live'); l.live = true; l.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  const l = livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }], 'live');
   assert.throws(() => schreibeMusterText(l, 2, 1), (e) => e instanceof BefehlFehler && e.grund === 'maschine_fehlt');
 });
 
@@ -173,11 +175,15 @@ const live = async (z, spur, wert) => assert.equal((await z.bereich.live({ platz
 test('same track ids in the live container and a module keep separate knob values (both ways), and SAVE BOX writes those of the live machine', async (t) => {
   const z = await aufbau(t, false);
   assert.equal((await z.bereich.neu({ platz: 1, typ: 'rb338' }, 'andreas')).code, 200);
-  const idsLive = z.projekt().spuren.map((s) => s.id);
+  const maschinenIds = () => { const p = z.projekt(), g = p.gruppen.find((x) => x.maschine); return p.spuren.filter((s) => s.ausgang?.id === g.id).map((s) => s.id); };
+  const idsLive = maschinenIds();
   await live(z, 2, 0.8);
   await modulOffen(z);
+  // the live container holds the tracks of the loop player in front of the machine: the module gets as many, so the track ids collide again
+  const p0 = z.projekt();
+  await z.s.aendern({ rev: p0.rev, label: 'pad', befehle: Array.from({ length: pultFencedLoopTracks }, (_, i) => ({ befehl: 'spur_neu', art: 'audio', name: `P${i}` })) }, 'andreas');
   assert.equal((await z.bereich.neu({ platz: 1, typ: 'rb338' }, 'andreas')).code, 200);
-  assert.deepEqual(z.projekt().spuren.map((s) => s.id), idsLive, 'precondition: both machines name their tracks alike');
+  assert.deepEqual(maschinenIds(), idsLive, 'precondition: both machines name their tracks alike');
   assert.notEqual(werteVon(z, 1, 2).cutoff, 0.8, 'the module does not show the knob of the machine at the DJ place');
   await live(z, 2, 0.3);
   assert.equal(werteVon(z, 1, 2).cutoff, 0.3);

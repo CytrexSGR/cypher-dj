@@ -2,11 +2,11 @@
 // waits for the first fresh frame and answers it. A sibling file of the tool tables, as hand_live.ts is at its size ceiling.
 import { bandMitteHz, SPEKTRUM_FRIST_MS } from '../ui/public/spectrum.js';   // 1.15 A9: one source for the band centres and the staleness limit
 import { pultMixIndexListe } from '../contract/pult.ts';
-import { type Json, http, fehlerAntwort, type Werkzeug } from './hand_core.ts';
+import { type Json, http, fehlerAntwort, type Werkzeug, MIX_INDEX_TEXT, MIX_INDEX_MAX } from './hand_core.ts';
 
 export const SPEKTRUM_WARTE_MS = 2500, SPEKTRUM_TAKT_MS = 100;   // the wait for the first frame after a switch, and the poll interval
 const QUELLEN = ['', ...pultMixIndexListe];   // index = the value of spektrum/kanal; follows contract/pult.json mix_index like the page server's table
-const WERTE = '0 off, 1..4 = the containers A..D = deck/1, deck/2, pad/1, pad/2, 5..8 = bus/1..4, 9 = master sum';
+const WERTE = MIX_INDEX_TEXT;
 
 // The page's {leer:false, pegel: "29 integers in 0.1 dB"} as the answer of the tool: bands with centres in Hz and dB as numbers.
 function rahmenForm(r: { code: number; j: Json }): { code: number; j: Json } {
@@ -48,11 +48,11 @@ export const WERKZEUGE_SPEKTRUM: Werkzeug[] = [
       + 'Otherwise {leer:false, kanal (the source: deck/1, bus/2, master ...), rahmen (frame number since the last source change), alter_ms (age of the frame), veraltet (true when alter_ms is above 500 ms: the frame is stale, the analyser has stopped delivering, do not read it as the current sound), baender:[{hz, db}]}. '
       + `The source is chosen with the optional argument kanal (${WERTE}; a stream is heard through the container that plays it): the call sets it (the same as regler spektrum/kanal), waits up to 2.5 s for the first fresh frame of that source and answers it in the same call, with kanal_gesetzt added; kanal 0 switches the analyser off. Without kanal nothing is switched: the call only reads and changes nothing. `
       + 'The analyser sources are containers, buses and the master, no single Baukasten stream: to look at erz/5..7, 9 use oszilloskop (envelope) or mischung with strom (six bands per bar, sharpness).',
-    inputSchema: { type: 'object', properties: { kanal: { type: 'integer', minimum: 0, maximum: 9, description: `the analyser source to set first: ${WERTE}` } }, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { kanal: { type: 'integer', minimum: 0, maximum: MIX_INDEX_MAX, description: `the analyser source to set first: ${WERTE}` } }, additionalProperties: false },
     aktion: (a) => (a.kanal === undefined ? 'lesen' : 'kanal'),
     lauf: async (p) => {
       if (p.kanal === undefined) return rahmenForm(await http('GET', '/spektrum'));
-      if (!Number.isInteger(p.kanal) || (p.kanal as number) < 0 || (p.kanal as number) > 9) return fehlerAntwort(400, 'argument_ungueltig', `kanal: an integer, ${WERTE}`);
+      if (!Number.isInteger(p.kanal) || (p.kanal as number) < 0 || (p.kanal as number) > MIX_INDEX_MAX) return fehlerAntwort(400, 'argument_ungueltig', `kanal: an integer, ${WERTE}`);
       return schalteUndLies(p.kanal as number);
     } },
 ];

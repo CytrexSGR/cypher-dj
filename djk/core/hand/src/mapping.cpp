@@ -7,6 +7,8 @@
 #include <sstream>
 #include <string>
 
+#include "cypherdj/member_number.h"
+#include "cypherdj/pult_table.h"
 #include "hand/led.h"
 #include "hand/mapping.h"
 #include "json_lines.h"
@@ -167,11 +169,13 @@ bool ziel_aufloesen(const char* z, const stellwerk::ReglerTabelle& tab, Eintrag*
     e->ziel_art = ZielArt::steuermakro;
     return true;
   }
-  // deck/<n>/<aktion>
-  if (std::strncmp(z, "deck/", 5) != 0 || z[5] < '1' || z[5] > '4' || z[6] != '/') return false;
+  // deck/<n>/<aktion>, n a file player of pult.json (players)
+  const char* nach = nullptr;
+  const int deck = std::strncmp(z, "deck/", 5) == 0 ? cdj::read_member_number(z + 5, cdj::PULT_PLAYERS, &nach) : 0;
+  if (deck == 0 || *nach != '/') return false;
   e->ziel_art = ZielArt::deck;
-  e->deck = static_cast<uint8_t>(z[5] - '0');
-  const char* a = z + 7;
+  e->deck = static_cast<uint8_t>(deck);
+  const char* a = nach + 1;
   if (deck_aktion_aus_text(a, &e->aktion)) return true;
   auto nummer = [](const char* s, int* aus) {
     if (s[0] < '1' || s[0] > '8' || s[1] != 0) return false;

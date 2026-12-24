@@ -1,7 +1,7 @@
 // Tracker task 9: the routes of the tracker view (registered by areas/proj/area.ts).
 //   GET  /tracker/song                                      {lpb, ticks, abschnitte: [{id, nr, name, von_beat, laenge_beats, zeilen,
 //                                                            muster: [{spur_id, buchstabe, name, clip_id, verbund?}]}]}
-//   GET  /tracker/text?abschnitt=<id>&von=&bis=&spuren=A,B  {text}: a section or a range of rows and tracks in the text form (project/tracker_text.ts)
+//   GET  /tracker/text?abschnitt=<id>&von=&bis=&spuren=A,B  {rev, text}: a section or a range of rows and tracks in the text form (project/tracker_text.ts)
 //   POST /tracker/text {text, rev?}                         writes the rows and tracks the text names: ONE history step, answers like
 //                                                            POST /proj/aendern (`?antwort=kurz` too), or {rev, projekt, ohne_aenderung: true} when the
 //                                                            text changes nothing; a line that does not parse is argument_ungueltig with `zeile`
@@ -79,13 +79,13 @@ const ganz = (q: URLSearchParams, k: string): number | undefined => {
   return Number(t);
 };
 // `gf`: the roles of the devices (the device register); the text form shows INS on the tracks whose device has a slot role
-export function trackerLesen(projekt: Projekt, q: URLSearchParams, gf: GeraetFxFn = geraetFx): { text: string } {
+export function trackerLesen(projekt: Projekt, q: URLSearchParams, gf: GeraetFxFn = geraetFx): { text: string; rev: number } {
   const p = pruefe(projekt);
   const id = q.get('abschnitt');
   if (!id) throw ungueltig('abschnitt: a section id (as GET /tracker/song lists them) is required');
   const spuren = q.get('spuren');
   try {
-    return { text: liesBereich(p, { abschnitt_id: id, von: ganz(q, 'von'), bis: ganz(q, 'bis'),
+    return { rev: p.rev, text: liesBereich(p, { abschnitt_id: id, von: ganz(q, 'von'), bis: ganz(q, 'bis'),
       ...(spuren ? { spuren: spuren.split(',').map((x) => x.trim().toUpperCase()).filter((x) => x !== '') } : {}) }, gf) };
   } catch (e) { return alsFehler(e); }
 }

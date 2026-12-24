@@ -8,14 +8,15 @@ import { pegelDb, grundfrequenz, rmsDbfs, halbtoene } from '../check/a5_measure.
 const sinus = (f, amp, n) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin(2 * Math.PI * f * i / SR));
 const saege = (f, amp, n) => Float32Array.from({ length: n }, (_, i) => amp * (2 * ((f * i / SR) % 1) - 1));
 
-test('pegelDb: reads the gain in dB against the reference, constant power: only the sum of both channels counts', () => {
+test('pegelDb: reads the gain in dB against the reference, balance law: the louder side carries the fader gain', () => {
   const ref = 0.3, n = 4800;
   for (const dB of [0, -6, -12, -30]) {
     const g = 10 ** (dB / 20);
-    assert.ok(Math.abs(pegelDb(sinus(440, ref * g, n), sinus(440, ref * g, n), 2400, 960, ref * Math.SQRT2, 440) - dB) < 0.01, `${dB} dB (both channels)`);
+    assert.ok(Math.abs(pegelDb(sinus(440, ref * g, n), sinus(440, ref * g, n), 2400, 960, ref, 440) - dB) < 0.01, `${dB} dB (centre: both sides)`);
+    assert.ok(Math.abs(pegelDb(sinus(440, ref * g, n), sinus(440, ref * g * 0.5, n), 2400, 960, ref, 440) - dB) < 0.01, `${dB} dB (pan -0.5)`);
   }
-  // pan to the left: all in L, same total power
-  assert.ok(Math.abs(pegelDb(sinus(440, ref, n), new Float32Array(n), 2400, 960, ref, 440)) < 0.01, 'one channel carries all');
+  // pan hard left: the right side is silent, the left one is unchanged
+  assert.ok(Math.abs(pegelDb(sinus(440, ref, n), new Float32Array(n), 2400, 960, ref, 440)) < 0.01, 'one side carries the gain');
   // negative control: a 0.5 dB error is visible with the limit of the acceptance (0.05 dB)
   const falsch = pegelDb(sinus(440, ref * 10 ** (-0.5 / 20), n), new Float32Array(n), 2400, 960, ref, 440);
   assert.ok(Math.abs(falsch) > 0.05 * 5, `0.5 dB off reads ${falsch.toFixed(3)} dB`);

@@ -85,7 +85,7 @@ The `eq` block is a four band equaliser for effect graphs. Each band has a type 
 frequency, a gain and a Q; the frequency, gain and Q of every band are inputs (`f1`..`f4`, `g1`..`g4`, `q1`..`q4`) and can be modulated, the type `t1`..`t4` and
 the cut slope `s1`..`s4` (12 to 48 dB per octave, for high-pass and low-pass) are fixed values. It uses the band engine of the channel EQ, runs at the host
 rate and adds no latency. Like `komp` and `limiter` it is one stereo sum point: the voices are added and left and right go through the same four bands. The
-devices Cypher EQ 4 (four bands, twelve knobs) and Cypher EQ Pult (low boost and cut, high boost, high cut) are built on it.
+devices Cypher EQ 4 (four bands, twelve knobs) and Cypher Desk EQ (low boost and cut, high boost, high cut) are built on it.
 
 That makes 81 block types. The graph is checked when it loads and runs in a fixed order. Feedback is only allowed through
 a wire marked `"verzoegerung": 1` or through `leitung`. Up to 32 voices run side by side (a graph that asks for 1 to 16
@@ -166,7 +166,7 @@ Pitch bend and the mod wheel reach the note block (`note.hz` is bent, `note.mod`
 
 Each graph can ship a front panel (a plate) next to it: a JSON file that binds controls to knobs with real units,
 selectors with waveform symbols, and envelope, LFO shape and filter curve displays. A graph without one gets an
-automatic panel. The plate opens enlarged on a device page, with a live spectrum of the channel, and a preset picker
+automatic panel. The plate opens enlarged on a device page, with an oscilloscope and stereo picture of its sound and the measured spectrum behind the filter curve, and a preset picker
 (PRESET) and a save button sit in its header. Presets can also be dragged from the PRESETS tab of the browser onto a track.
 
 ![Device page of Mono Synth: oscillators, mixer, filter with its response curve, tuning, envelopes, LFO and voice](screens/device-page-mono-synth.png)
@@ -184,38 +184,38 @@ Entries that say "Built and measured" were checked for function and cost on synt
 - **Greif** (`synth-greif`): a hybrid wavetable synth with eight voices. Three wavetable oscillators, each with a table of its
   own that travels through 20 to 24 timbres (analog to digital, vocal, bell and organ), bend each other's phase, can be warped
   (bend, asymmetric, sync) and unison-stacked; a clean sub that skips filters and effects, noise, two filters with a drive between
-  them, an envelope, a triangle LFO and a Lorenz chaos source for slow movement, and chorus, frequency shifter and delay. Twelve
+  them, an envelope, a triangle LFO and a Lorenz chaos source for slow movement, and chorus, frequency shifter and delay. 15
   factory presets.
 - **Kraken** (`synth-kraken`): a semi-modular synth with four voices. An East half with two oscillators, ring modulation, noise,
   a sine modulator and four switchable filters (ladder, SEM, MS-20, diode), a West half with a sine, a wavefolder and a low-pass
   gate, two function generators, feedback from the output, two LFOs and a chaos source, delay and reverb. A 16 by 16 patch field
   (`matrix`) routes the sources to the destinations, with default pins and a morph to a second pin set; the cabinet view draws
-  it as jacks and cables. Fourteen factory presets.
+  it as jacks and cables. 17 factory presets.
 - **Neuro Bass** (`synth-neuro`): three detuned copies bent by FM, ring modulation and a wavefolder, seven switchable
   filters, a tempo-synced second LFO, sample and hold, a second oscillator, key follow, warp, stack, phase modulation, chaos, drift, delay and reverb.
 - **Hydra** (`synth-hydra`): a six-operator FM synth with eight voices, built on the `fm` block: 48 algorithms, a global feedback knob, a decay, sustain and release envelope on
-  every operator, a fixed frequency on operators 1 to 5 and feedback on operators 1 to 4 (each as a knob), a stereo stage and seven modulation slots. Sixteen
+  every operator, a fixed frequency on operators 1 to 5 and feedback on operators 1 to 4 (each as a knob), a stereo stage and seven modulation slots. 31
   factory presets. The `fm` block can also draw operator waveforms and scale by key, but those are graph values without a knob and no preset uses them. Built
-  and measured; heard by Andreas on 2026-12-06.
+  and measured; heard by the founder on 2026-12-06.
 - **Sylphe** (`synth-sylphe`): a granular instrument with eight voices that can play its grains from a sample file (the starter sample is a
   short orchestral hit), the vowel wavetable or noise. Grain window, jitter per axis, a grain budget, and an output stage that removes DC
-  and keeps the bass below 150 Hz mono. Ten factory presets. The source is a file of the sample folder; there is no live input. Built and
-  measured; heard by Andreas on 2026-12-06.
+  and keeps the bass below 150 Hz mono. Twelve factory presets. The source is a file of the sample folder; there is no live input. Built and
+  measured; heard by the founder on 2026-12-06.
 - **Phoenix** (`synth-phoenix`): resynthesis. A sound analysed into partials plays on the keys, frozen at one moment or running as recorded,
   with a tilt, a spread of the overtones, a morph from one sound to a second one and a noise part. Sixteen knobs, five presets, four
   factory sounds made from our own instruments. In the cut view of STUDIO the `PHOENIX` button analyses your own cut into a partial file
-  and builds a device of the same kind from it. Built and measured; the shipped sounds were heard by Andreas on 2026-12-06 (the frozen
+  and builds a device of the same kind from it. Built and measured; the shipped sounds were heard by the founder on 2026-12-06 (the frozen
   sound was retuned and darkened afterwards).
 - **Golem** (`synth-golem`): a physical-modelling instrument with twelve voices: eight objects (guitar string, harp string, bar, marimba, tuned bell, glass, membrane, plate)
   plucked, struck, bowed or blown, plus a coupled body. It uses the `saite` and `resonator` blocks; the bow and the breath are filtered saw and noise,
-  not a friction or reed model. Fifteen factory presets. Built and measured; the fifteen presets were played and kept by the owner in the listening bench 2026-12-16.
+  not a friction or reed model. 25 factory presets. Built and measured; the first fifteen were played and kept by the owner in the listening bench 2026-12-16.
 - **TAKT voice** (`takt-stimme`): the sample voice of the TAKT-16 groove machine, one track per voice, with a one-shot, a grid and a slice
   mode, a bit reducer, overdrive, a sample rate reducer and six filter types.
 - **Drums 909 and Drums 808** (`drums-909`, `drums-808`): two drum machines built on the `trommeln` block.
 - **Drum Synth** (`drum-synth`): a kit of eight pads (kick, rim, snare, clap, low tom, closed hat, open hat, cymbal); every pad is a
   drum recipe of Cypher Modular with its own knobs, selected by the played note (`notenwahl` into a selector).
 - **Filterbox** (`fx-filterbox`): an effect with six filter models and three modulation sources.
-- **Cypher EQ 4 and Cypher EQ Pult** (`fx-eq4`, `fx-eq-pult`): the two equalisers built on the `eq` block, four presets each.
+- **Cypher EQ 4 and Cypher Desk EQ** (`fx-eq4`, `fx-eq-pult`): the two equalisers built on the `eq` block, four presets each.
 - **Cypher MicroPitch, Harmonizer and Shimmer** (`fx-micropitch`, `fx-harmonizer`, `fx-shimmer`): three effects on the `tonhoehe` block
   (a thickener, a harmonizer and a shimmer), three presets each. MicroPitch adds latency and delays its dry path by the same amount; in Harmonizer and Shimmer the dry part of the Mix is not delayed, and the latency sits on the shifted voice (Shimmer: inside the loop only).
 - **Six more effects**, two presets each: Cypher FDN (`fx-fdn`, the `fdn` reverb), Cypher MultiTap (`fx-multitap`, up to 64 taps),
@@ -238,7 +238,7 @@ Entries that say "Built and measured" were checked for function and cost on synt
   starts as designed wherever it is loaded, on the page, by a tool or as a new insert stage of a project. A value you give in the same
   request wins, and a stage that is already stored keeps its values. The bare middle position (every knob at 0.5) exists only for a graph
   loaded with `vorgaben: false`.
-  Ranges are chosen, not measured against any hardware. Built and measured for function and cost. Heard by Andreas on 2026-12-06: Nine
+  Ranges are chosen, not measured against any hardware. Built and measured for function and cost. Heard by the founder on 2026-12-06: Nine
   Rooms, Shimmer Hall, Diatonic Eight, Rotor, Triple Chorus, Torn Hall and Taps; the other 23 were played and kept in the listening bench 2026-12-16 (three presets each). Cost measured per
   device at 48 kHz on an idle machine, one core: from under 1 percent of one core (Four Band EQ, Time Align) to about 18 percent for the largest, Diatonic Eight (17.9 to 18.8 percent; Nine Rooms,
   Smooth Shifter Dual and Channel Strip XL are at about 14 percent).
@@ -281,7 +281,7 @@ been judged by a listener yet. The three wavetable synths (`wavetable-reese`, `w
   `djk/start/djk-start --strudel --bk-stroeme`, or `cypher-dj start` with the autostart setting on, which is the default); these streams can be recorded onto production tracks;
 - a production instrument track (the device is the graph and its knob values; up to 32 such tracks), played from the
   project's notes live and in the offline render;
-- an effect graph as an insert on a deck channel, on the DJ master sum, on a loop deck channel or on one of the three
+- an effect graph as an insert on a deck channel, on the DJ master sum, on the loop player channel or on one of the three
   Strudel channels, or on one of two send returns (the examples `fx-*`: echo, spring reverb, filter ride, phaser,
   flanger, tube, vocoder, remix and others). A pattern channel holds one graph: an instrument or an effect.
 
@@ -294,6 +294,6 @@ In `djk/instruments/modular_dsp/demos/`: `juno-pad` (eight voices, chorus; with 
 `-hall`, `-echo` and `-dyn` variants), `lead` (sync lead), `bassmusik` (wobble bass with growl), `saite` (a plucked
 string), `rueckkopplung` (a feedback patch), `saege-ladder`, `fm-*` (bass, electric piano, bell, lead),
 `wavetable-*` (supersaw, reese, choir), `granular-*`, `resonator-*`, `metall-*` (hi-hat, ride, crash), `saite-*`
-(guitar, harp, piano, Karplus-Strong), `hartsync-*`, `sampler-fairlight`, `synth-mono`, `synth-poly`, `synth-neuro`, `drums-909`, `drums-808` and the `fx-*` effect graphs (among them `fx-filterbox`). 512 factory presets of our own devices ship with the preset browser, 464 of them for Cypher Modular graphs. Greif 2, the three Juno Pad variants and the sync lead example are no longer offered in the instrument pickers because they duplicate other graphs; they still load by name, and their sounds stay in the sound list. The subfolder
+(guitar, harp, piano, Karplus-Strong), `hartsync-*`, `sampler-fairlight`, `synth-mono`, `synth-poly`, `synth-neuro`, `drums-909`, `drums-808` and the `fx-*` effect graphs (among them `fx-filterbox`). 596 factory presets of our own devices ship with the preset browser, 548 of them for Cypher Modular graphs. Greif 2, the three Juno Pad variants and the sync lead example are no longer offered in the instrument pickers because they duplicate other graphs; they still load by name, and their sounds stay in the sound list. The subfolder
 `recipes/` holds 46 more, one per sub-type of the instrument vocabulary (bass 8, drums 5, fx 5, keys 6, lead 7, pad 6,
 percussion 5, pluck 4), each built from a written recipe card.

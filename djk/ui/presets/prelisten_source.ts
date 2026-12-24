@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { kanonisch, sha256 } from './vocabulary.ts';
+import { kanonisch, klangVon, sha256 } from './vocabulary.ts';
 import type { Preset } from './model.ts';
 
 /** bump to force a re-render of every cached preview */
@@ -68,19 +68,18 @@ export function effektEingang(p: Preset): { loop: string } {
   return { loop: TABELLE.effekte[k] };
 }
 
-/** the sound hash, the same recipe as the register's `klang` (register.ts); a test pins both equal */
-export function klangVon(p: Pick<Preset, 'geraet' | 'werte' | 'graph' | 'stifte'>): string {
-  return sha256(kanonisch({ geraet: p.geraet, werte: p.werte, ...(p.graph ? { graph: p.graph } : {}), ...(p.stifte ? { stifte: p.stifte } : {}) }));
-}
+export { klangVon };
 
 /** What besides the sound decides how a preview sounds: the phrase transposition, the loops.json content hash (instruments), the renderer build. */
 export interface VorhoerQuelle { loop: string; transponiere?: number; loopsHash?: string | null; renderer?: string; starter?: string | null; kit?: string;
-  /** 'bank' for a Hoerbank preview (genre phrase, loudness matched in LUFS); left out for the short library preview, so its keys stay what they were */ modus?: 'bank' }
+  /** 'bank' for a Hoerbank preview (genre phrase, loudness matched in LUFS); left out for the short library preview, so its keys stay what they were */ modus?: 'bank';
+  /** a drum kit on the bench is levelled by one gain only (hoerbank_loudness.ts); in the key, so that a limited render of an earlier bench is not played again */ linear?: boolean;
+  /** the two-sided bench preview of an effect (effect_preview.ts), its version; left out otherwise */ effect?: number }
 
 /** graphHashe: content hash of the preset's graph file (graphHash() of graphs.ts), null for a device without a graph */
 export function vorhoerSchluessel(p: Preset, quelle: VorhoerQuelle, graphHashe: string | null): string {
   const a = art(p);
   return sha256(kanonisch({ klang: klangVon(p), graph: graphHashe, v: VORHOEREN_VERSION, loop: quelle.loop, art: typeof a === 'string' ? a : null,
     transp: quelle.transponiere ?? 0, loops: quelle.loopsHash ?? null, renderer: quelle.renderer ?? '', starter: quelle.starter ?? null, kit: quelle.kit ?? '',
-    ...(quelle.modus ? { modus: quelle.modus, bank_v: BANK_VERSION } : {}) }));
+    ...(quelle.modus ? { modus: quelle.modus, bank_v: BANK_VERSION } : {}), ...(quelle.linear ? { linear: true } : {}), ...(quelle.effect ? { effect: quelle.effect } : {}) }));
 }

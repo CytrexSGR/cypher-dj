@@ -1,6 +1,6 @@
 // The meters pm and master read different points of the chain. A single note through the production master shows pm above master once the
 // set limiter works: pm is the sum after the PM fader, master sits after the glue compressor, master/pegel and the set limiter. The tool text
-// of `pegel` and the interface text (INTERFACES 5.6, its English copy) must say so, or a pm of +2 dB next to a master of -1 dB reads like an error.
+// of `pegel` and the interface text (INTERFACES 5.6) must say so, or a pm of +2 dB next to a master of -1 dB reads like an error.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,17 +24,14 @@ test('pegel tool text: pm is before the set limiter, master after it, pm above m
   assert.match(d, /pm can read above 0 dBFS/);
 });
 
-test('interface text 5.6 and the skill meters name the points of pm and master (German source and English copy)', () => {
+test('interface text 5.6, AUFRUF.md and the skill meters name the points of pm and master', () => {
   const lies = (p) => fs.readFileSync(path.join(REPO, p), 'utf8');
-  const de = lies('docs/architecture/INTERFACES.md');
-  assert.match(de, /`pm` \(Spitze nach dem PM-Fader, vor Kleber, `master\/pegel` und Set-Limiter/);
-  assert.match(de, /`master` \(Spitze hinter Kleber, `master\/pegel` und Set-Limiter\)/);
-  const en = lies('docs/veroeffentlichung/englisch/docs/architecture/INTERFACES.md');
+  const en = lies('docs/architecture/INTERFACES.md');
   assert.match(en, /`pm` \(peak after the PM fader, before the glue compressor, `master\/pegel` and the set limiter/);
+  assert.match(en, /`master` \(peak behind the glue compressor, `master\/pegel` and the set limiter\)/);
   const meters = lies('docs/veroeffentlichung/public/skills/djk-measure/references/meters.md');
   assert.match(meters, /pm above `master` is no error/);
-  const auf = lies('djk/hand/AUFRUF.md');
-  assert.match(auf, /`pm` = Produktions-Master nach seinem Fader, vor Kleber, `master\/pegel` und Set-Limiter/);
-  const aufEn = lies('docs/veroeffentlichung/englisch/djk/hand/AUFRUF.md');
-  assert.match(aufEn, /`pm` = production master after its fader, before the glue compressor, `master\/pegel` and the set limiter/);
+  const aufEn = lies('djk/hand/AUFRUF.md');
+  // the pegel row of AUFRUF.md is generated; the sentence on pm and master is the tool text, pinned by the first test of this file
+  assert.match(aufEn, /^\| `pegel` \| lesen \| `sek\?`, `nur_hoerbar\?` \| /m);
 });

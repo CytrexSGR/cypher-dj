@@ -1,15 +1,18 @@
 // Workbench module -> SEQ deck (slice A): the pure function setzeModulNachSeq.
+import { pultPlaces } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { neuesProjekt, pruefeProjekt, MAX_BK_SPUREN } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { seqGruppe, seqFolgen } from '../project/seq.ts';
 import { setzeModulNachSeq, NachSeqFehler } from '../project/module_after_seq.ts';
 
 const bk = (graph = 'synth-mono', parameter = {}) => ({ art: 'intern', name: 'bk', graph, parameter });
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-const live = () => { const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
-  return p; };
+const live = () => livePlayer(undefined, 'live');
+// the SEQ deck of a live project (the loop player is the first group of every live container)
+const seqG = (p) => p.gruppen.find((g) => g.seq);
 const modul = () => { const p = neuesProjekt('mod'); p.werkbank = { schema: 1 }; return p; };
 const spurNeu = (p, name, extra = {}) => lauf(p, { befehl: 'werkbank_spur_neu', name, geraet: bk('drums-909', { k3: 0.7 }), ...extra });
 const fehler = (f) => { try { f(); } catch (e) { return e; } return assert.fail('no refusal'); };
@@ -75,7 +78,7 @@ test('a clip of 32 bars: only the first 16 bars come along, the pattern is edita
 test('the Cypher Modular track limit (MAX_BK_SPUREN) is hit by the third of four tracks: a refusal that names it, the input project is untouched', () => {
   let p = live();
   p = lauf(p, { befehl: 'seq_anlegen', platz: 1 });
-  for (let i = 0; i < MAX_BK_SPUREN - 2; i++) p = lauf(p, { befehl: 'seq_folge_neu', gruppe_id: p.gruppen[0].id, name: `P${i}`, geraet: bk() });
+  for (let i = 0; i < MAX_BK_SPUREN - 2; i++) p = lauf(p, { befehl: 'seq_folge_neu', gruppe_id: seqG(p).id, name: `P${i}`, geraet: bk() });
   let m = modul();
   for (const n of ['A', 'B', 'C', 'D']) m = spurNeu(m, n);
   const vorher = JSON.stringify(p);
@@ -89,7 +92,7 @@ test('loading the same module twice into one place: the second load adds pattern
   let m = spurNeu(spurNeu(modul(), 'Kick'), 'Bass');
   m = lauf(m, { befehl: 'spur_aendern', spur_id: m.spuren[0].id, solo: true });
   const eins = setzeModulNachSeq(live(), m, 2);
-  assert.equal(eins.projekt.spuren[0].solo, false, 'solo never comes along: it would silence the other decks of the live container');
+  assert.equal(eins.projekt.spuren.find((s) => s.ausgang?.id === seqG(eins.projekt).id).solo, false, 'solo never comes along: it would silence the other decks of the live container');
   const zwei = setzeModulNachSeq(eins.projekt, m, 2);
   assert.equal(zwei.bericht.deck_neu, false);
   assert.deepEqual(zwei.bericht.patterns.map((x) => x.name), ['Kick 2', 'Bass 2']);
@@ -120,7 +123,7 @@ test('refusals: not the live container, not a module, no instrument track that c
   const nur = lauf(modul(), { befehl: 'spur_neu', art: 'audio', name: 'Aud' });
   const e = fehler(() => setzeModulNachSeq(live(), nur, 1));
   assert.deepEqual([e.fehler, e.extra.spuren_uebersprungen], ['modul_ohne_instrument', [{ name: 'Aud', grund: 'audio track' }]]);
-  assert.equal(fehler(() => setzeModulNachSeq(live(), m, 5)).fehler, 'argument_ungueltig');
+  assert.equal(fehler(() => setzeModulNachSeq(live(), m, pultPlaces + 1)).fehler, 'argument_ungueltig');
 });
 
 // --- TO DJ: a section of a tracker project (task 24, D23) ---------------------------------------------------------------------
@@ -161,10 +164,10 @@ test('TO DJ: a 16 beat section becomes one pattern per track carrying notes, slo
   assert.equal(lead.clip.loop_beats, 16);
   assert.equal(bass.clip.noten.length, 2);
   assert.equal(bass.clip.fx, undefined);
-  assert.deepEqual(projekt.gruppen[0].seq, { schema: 2, lpb: 8, ticks: 3 });
+  assert.deepEqual(seqG(projekt).seq, { schema: 2, lpb: 8, ticks: 3 });
   // the deck plays the section the way the tracker does: same frame, same slot lane, same pitch events inside the first copy
   assert.deepEqual([fxRahmen(projekt, lead.spur).lpb, fxRahmen(projekt, lead.spur).ticks], [8, 3]);
-  const a = wlane(wspur(spiel(t), 1), 'geraet.k3'), b = wlane(wspur(spiel(projekt), 1), 'geraet.k3');
+  const a = wlane(wspur(spiel(t), 1), 'geraet.k3'), b = wlane(wspur(spiel(projekt), lead.spur.nr), 'geraet.k3');
   const imFenster = (l, von) => l.filter((q) => q[0] >= von && q[0] < von + 16).map((q) => [Math.round((q[0] - von) * 1e6) / 1e6, q[1], q[2]]);
   assert.ok(imFenster(a, 16).length >= 3);
   assert.deepEqual(imFenster(b, 0), imFenster(a, 16));
@@ -175,9 +178,9 @@ test('TO DJ: a section in the default frame writes no lpb or ticks; a project wi
     { befehl: 'tracker_setzen', an: true, lpb: 8, ticks: 3 });
   const t2 = lauf(t, { befehl: 'clip_neu', spur_id: t.spuren[0].id, art: 'midi', start_beat: 0, laenge_beats: 16, noten: [nt(0, 60)] });
   const plain = setzeModulNachSeq(live(), t2, 1, { abschnitt_id: 'a1' }).projekt;
-  assert.deepEqual(plain.gruppen[0].seq, { schema: 2 }, 'no fx and no slot: the frame is irrelevant and stays unwritten');
+  assert.deepEqual(seqG(plain).seq, { schema: 2 }, 'no fx and no slot: the frame is irrelevant and stays unwritten');
   const d = trackerProjekt(4, 6);
-  assert.deepEqual(setzeModulNachSeq(live(), d, 1, { abschnitt_id: 'a2' }).projekt.gruppen[0].seq, { schema: 2 }, 'defaults are never written');
+  assert.deepEqual(seqG(setzeModulNachSeq(live(), d, 1, { abschnitt_id: 'a2' }).projekt).seq, { schema: 2 }, 'defaults are never written');
 });
 
 test('TO DJ: a project without a tracker marker works, the section list is the default one; no section id loads nothing from a tracker project', () => {
@@ -238,7 +241,7 @@ test('TO DJ: an empty section is refused; notes are cut at the section end, note
 test('TO DJ: too many Cypher Modular tracks: the refusal names both counts, nothing partial', () => {
   let l = live();
   l = lauf(l, { befehl: 'seq_anlegen', platz: 1 });
-  for (let i = 0; i < MAX_BK_SPUREN - 1; i++) l = lauf(l, { befehl: 'seq_folge_neu', gruppe_id: l.gruppen[0].id, name: `P${i}`, geraet: bk() });
+  for (let i = 0; i < MAX_BK_SPUREN - 1; i++) l = lauf(l, { befehl: 'seq_folge_neu', gruppe_id: seqG(l).id, name: `P${i}`, geraet: bk() });
   const t = trackerProjekt();
   const vorher = JSON.stringify(l);
   const e = fehler(() => setzeModulNachSeq(l, t, 2, { abschnitt_id: 'a2' }));
@@ -259,18 +262,19 @@ test('TO DJ: a second section into a deck whose frame differs: refused when the 
   plain = lauf(plain, { befehl: 'clip_neu', spur_id: plain.spuren[0].id, art: 'midi', start_beat: 0, laenge_beats: 16, noten: [nt(0, 60)] });
   const nur = setzeModulNachSeq(live(), plain, 1, { abschnitt_id: 'a1' }).projekt;
   const danach = setzeModulNachSeq(nur, a, 1, { abschnitt_id: 'a2' }).projekt;
-  assert.deepEqual(danach.gruppen[0].seq, { schema: 2, lpb: 8, ticks: 3 });
+  assert.deepEqual(seqG(danach).seq, { schema: 2, lpb: 8, ticks: 3 });
 });
 
 test('seq_folge_neu takes fx; a project without the new fields stays byte for byte the same', () => {
   let l = lauf(live(), { befehl: 'seq_anlegen', platz: 1 });
   const fx = [{ beat: 1, spalte: 0, code: 'VIB', wert: 0x48 }];
-  const m = lauf(l, { befehl: 'seq_folge_neu', gruppe_id: l.gruppen[0].id, name: 'F', geraet: bk(), loop_beats: 8, noten: [nt(0, 60)], fx });
-  assert.deepEqual(m.spuren[0].clips[0].fx, fx);
-  const e = fehler(() => lauf(l, { befehl: 'seq_folge_neu', gruppe_id: l.gruppen[0].id, name: 'F', geraet: bk(), fx: [{ beat: 1, spalte: 7, code: 'VIB',
+  const muster = (p) => p.spuren.find((s) => s.ausgang?.id === seqG(p).id);
+  const m = lauf(l, { befehl: 'seq_folge_neu', gruppe_id: seqG(l).id, name: 'F', geraet: bk(), loop_beats: 8, noten: [nt(0, 60)], fx });
+  assert.deepEqual(muster(m).clips[0].fx, fx);
+  const e = fehler(() => lauf(l, { befehl: 'seq_folge_neu', gruppe_id: seqG(l).id, name: 'F', geraet: bk(), fx: [{ beat: 1, spalte: 7, code: 'VIB',
     wert: 1 }] }));
   assert.equal(e.grund, 'fx_ungueltig');
-  const ohne = lauf(l, { befehl: 'seq_folge_neu', gruppe_id: l.gruppen[0].id, name: 'F', geraet: bk(), noten: [nt(0, 60)] });
-  assert.ok(!('fx' in ohne.spuren[0].clips[0]));
-  assert.deepEqual(ohne.gruppen[0].seq, { schema: 2 });
+  const ohne = lauf(l, { befehl: 'seq_folge_neu', gruppe_id: seqG(l).id, name: 'F', geraet: bk(), noten: [nt(0, 60)] });
+  assert.ok(!('fx' in muster(ohne).clips[0]));
+  assert.deepEqual(seqG(ohne).seq, { schema: 2 });
 });

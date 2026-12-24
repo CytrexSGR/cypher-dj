@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ladeMini, speichereMini, istMini, umschalten, SPALTEN, ordneSpalten } from '../public/platz_mini.js';
+import { ladeMini, speichereMini, istMini, umschalten, ordneSpalten } from '../public/platz_mini.js';
 
 const speicher = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 
@@ -10,7 +10,7 @@ test('mini state survives a reload and ignores junk', () => {
   const s = speicher();
   speichereMini(s, new Set([2, 1]));
   assert.deepEqual([...ladeMini(s)].sort(), [1, 2]);
-  s.setItem('djk-platz-mini', '[7, "x", 3]');
+  s.setItem('djk-platz-mini', '[10, "x", 3]');
   assert.deepEqual([...ladeMini(s)], [3]);
   s.setItem('djk-platz-mini', '{');
   assert.equal(ladeMini(s).size, 0);
@@ -37,10 +37,11 @@ test('umschalten flips one place and leaves the input alone', () => {
 });
 
 test('page: two side columns hold the places, top place first', () => {
-  assert.deepEqual(SPALTEN, { l: [1, 3], r: [2, 4] });
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   for (const s of ['l', 'r']) assert.match(html, new RegExp(`<div class="seitenspalte" data-seite="${s}"></div>`));
-  assert.equal((html.match(/data-platz-mini/g) ?? []).length, 4);
+  // U2: the heads are built from the pult table (page_build.js baueKopf), one MINI key each; index.html holds none
+  assert.equal((html.match(/data-platz-mini/g) ?? []).length, 0);
+  assert.match(readFileSync(new URL('../public/page_build.js', import.meta.url), 'utf8'), /'data-platz-mini': true/);
   const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.seitenspalte \{ display: contents; \}/);   // the Studio view keeps its grid areas
   assert.match(css, /\.seitenspalte > \[data-platz\]\.mini \{ flex: 0 0 auto; \}/);

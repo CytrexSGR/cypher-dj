@@ -1,7 +1,7 @@
 // Browser plan 2, task 13: the search state machine, the chip order, the RELATED rows and the batch tag call (no document needed).
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { neueSuche, chipGruppen } from '../public/browser/suche.js';
+import { neueSuche, chipGruppen, filtereZeilen } from '../public/browser/suche.js';
 import { verwandtZeilen, setzeTagsBatch, itemText } from '../public/browser/verwandt.js';
 
 test('five text changes within 100 ms are one call after 250 ms with the last text', () => {
@@ -63,6 +63,22 @@ test('setzeTagsBatch posts 50 items in exactly one request; 404 and refusals are
   assert.equal(nicht.ok, false); assert.match(nicht.text, /not available/);
   const abgelehnt = await setzeTagsBatch({ holeJson: async () => ({ status: 400, j: { ok: false, text: 'at most 500 items per call' } }) }, items, ['x'], true);
   assert.equal(abgelehnt.text, 'at most 500 items per call');
+});
+
+// "Search everything" left every preset standing: the preset panel draws its own rows, which carry no .b-text
+test('the name filter hides preset rows as well as list rows, and leaves other .b-zeile alone', () => {
+  const row = (klass, text, hasText) => {
+    const k = new Set([klass]);
+    return { textContent: text, classList: { contains: (c) => k.has(c), toggle: (c, an) => (an ? k.add(c) : k.delete(c)) }, querySelector: () => (hasText ? {} : null), klassen: k };
+  };
+  const rows = [row('preset-zeile', 'Night Acid RB-338', false), row('b-zeile', 'kick.wav', true), row('b-zeile', 'NEW OPEN', false)];
+  const root = { querySelectorAll: (sel) => rows.filter((r) => sel.split(',').some((s) => r.klassen.has(s.trim().slice(1)))) };
+  filtereZeilen(root, 'zzqq');
+  assert.deepEqual(rows.map((r) => r.klassen.has('b-gefiltert')), [true, true, false]);
+  filtereZeilen(root, 'acid');
+  assert.deepEqual(rows.map((r) => r.klassen.has('b-gefiltert')), [false, true, false]);
+  filtereZeilen(root, '');
+  assert.deepEqual(rows.map((r) => r.klassen.has('b-gefiltert')), [false, false, false]);
 });
 
 test('the library tag list asks /tags/suche without an art filter (art is the item kind; files are cut by the datei: prefix)', async () => {

@@ -8,13 +8,13 @@ Every command, button and menu name below is taken from the program. Where the t
 LOOP, EXPORT), that is the label on the page. If a label on your screen differs, the text here is wrong: please
 [report it](../../../issues/new?template=test-report.md).
 
-The longer chapters are the [journeys](journeys/j1-dj.md); this page is the short way in. A list of every 1.0 feature, where it is in the program and which document describes it is the
+The longer chapters are the [journeys](journeys/j1-dj.md); this page is the short way in. A list of every core feature, where it is in the program and which document describes it is the
 [reference index](reference.md).
 
 ## 1. Install and start
 
 Install the package as described in [INSTALL.md](../INSTALL.md#from-the-package), including the `pipewire` group and the
-fresh login. Then, as your normal user (not root):
+fresh login. Coming from 1.x, [convert your projects](../INSTALL.md#upgrading-from-1x) first. Then, as your normal user (not root):
 
 ```sh
 cypher-dj start
@@ -24,6 +24,10 @@ This starts the studio with the sound going to your default output and prints th
 address is `http://127.0.0.1:47300/` unless you changed it; open it in a browser. The first start also generates some
 material to play with on your machine (graphs for our instruments, drum kits, three loops and a demo project). No music
 is included.
+
+The start also says where your headphones are. On a DJ controller with four output channels they are outputs 3 and 4 by
+themselves; on any other sound card choose them under SETTINGS, Audio, Headphones and restart the studio, otherwise you
+cannot pre-listen ([INSTALL.md](../INSTALL.md#sound-output-and-headphones)).
 
 ![The first-start guide on the SETTINGS page: step 1 of 3, choosing the music folder](screens/first-start-guide.png)
 
@@ -35,7 +39,7 @@ Two more commands tell you how the machine is doing:
 - `cypher-dj doctor` checks the machine and prints one line per check. A line starts with `[OK]`, `[NOTE]` or
   `[PROBLEM]`, and many of the `[NOTE]` and `[PROBLEM]` lines carry a fix after `->`; a few `[NOTE]` lines only
   state a fact. It checks the real-time limits, the audio device,
-  PipeWire, the ports, the free disk space, Surge XT, Carla, CUDA, the library catalog and the version. It exits with 0
+  PipeWire, the ports, the free disk space, Surge XT, Carla, CUDA, the library catalog, the controllers and the version. It exits with 0
   when no line is a `[PROBLEM]`. Run it first when the start fails or nothing is audible.
 - `cypher-dj report` writes one `cypher-dj-report-<date>.tar.gz` into the current folder. Home folder, user name and
   host name are replaced in it, and nothing is sent anywhere. Attach it to a bug report if you want to share it. The
@@ -81,26 +85,39 @@ once (the package keeps the command under `/opt/cypher-dj`; a file of a minute o
 The command names are German, like the program's code: `dazu` adds a folder, `bauen` builds the catalog. More about
 library folders is in [INSTALL.md](../INSTALL.md#10-your-own-folders-optional).
 
-![DJ view with four places around one mixer](screens/dj-view.png)
+Preparing your own tracks needs a one-time setup, the workshop: run `cypher-dj workshop` once. It downloads about 450 MB
+(PyTorch for the CPU and two models) into your own folders, takes about 1.3 GB, needs no root and no GPU, and the studio
+can keep running meanwhile. Until then `PREPARE` answers with that command
+([INSTALL.md](../INSTALL.md#7-the-workshop-optional-for-preparing-your-own-tracks)). MP3, FLAC, WAV, AIFF, M4A and OGG are read;
+a 5 minute track takes about 90 s on a desktop CPU and about 150 MB of disk once prepared.
+
+![DJ view with places around one mixer](screens/dj-view.png)
 
 1. Click `DJ` in the top bar. If the page says "The live set is not open." (or "The live set is closed because another project is open." after the demo), press `OPEN LIVE SET`. The decks take tracks
    only after that.
 2. Open the library at the bottom of the page (the `▾` button or the key `L` shows and hides it): `LIBRARY`, then the tab
    `BROWSE`, then `ALL TRACKS`. A track that was never analysed shows `PREPARE` in the Status column. Click it and wait
    until it reads `READY`: that finds the tempo, the beat grid and the key.
-3. A `READY` row has the buttons `LOAD A` and `LOAD B`. Load one track into each deck.
+3. A `READY` row has the buttons `LOAD A` to `LOAD D`, one for each place that can hold a track deck; a button is grey unless
+   its place is set to `TRACK`. Load one track into each of two decks.
 4. Leave `KEY` on, so that a tempo change does not change the pitch. Type the tempo you want into the `BPM` field and press
    Enter; it applies from the next bar.
 5. Press `REC MIX` if you want the mix written to a WAV file. Press `PLAY` on deck A and move its channel fader up.
+   With headphones connected, `PFL` on deck B lets you hear it there while its fader is still down.
 6. After a few bars press `SYNC` on deck B. It starts on the next bar line, from its first downbeat, at the master
    tempo. Bring deck B in with its channel fader.
 7. To mix, move the channel faders against each other and swap the basses with the `LOW` knobs of the two decks. `K` next
    to a knob kills that band. The crossfader assignment of a channel is the `A`, `THRU` and `B` switch.
 8. A loop: press `LOOP` on a playing deck and choose its length with the buttons `1 2 4 8 16 32 64` (beats). `LOOP` again
    lets go. The pads `Cue 1–8` set and call hot cues; `SHOT` or `LOOP` below them decides what the next empty pad stores.
-9. Press `REC MIX` again to stop the recording.
+9. To keep a few bars, press `● REC` on a channel strip: the channel records into the loop player, into the track the `→L`
+   key names, and the new cell can be launched from there.
+10. Press `REC MIX` again to stop the recording.
 
-Stems are part of the labs, not of the 1.0 promise: splitting a clip into drums, bass, other and vocals is fast with an NVIDIA
+A track deck with a separated track has the keys `DRUMS`, `BASS`, `VOCALS` and `OTHER`; on a track without stems the
+`MAKE STEMS` key separates it (this needs the workshop with an NVIDIA GPU, [INSTALL.md](../INSTALL.md#with-an-nvidia-gpu-six-stems)).
+
+Splitting an audio clip is part of the labs: splitting a clip into drums, bass, other and vocals is fast with an NVIDIA
 GPU with CUDA (BS-RoFormer) and slow without one (htdemucs on the CPU, four stems). In the PRODUCTION view, right click an audio clip and choose `Separate Stems (beats a–b)`, where a and b are the beat range of the clip; the stems appear as new
 tracks under the clip. A DJ place set to `STEMS` shows the tracks of a group with a fader and an `M` button each. Without
 the GPU the same entry runs on the CPU, slowly: about 30 s per minute of audio.
@@ -152,7 +169,8 @@ chapter [Cypher Modular](cypher-modular.md) lists the blocks. To open one, turn 
 [Journey 4](journeys/j4-sound-design.md) runs this path in full and also covers editing the graph itself.
 
 Two more things to try in the DJ view once the first sections work. The header of a place offers `MACHINE`: choose it and a menu
-offers `RB-338` and `TAKT-16` (and machines parked earlier and saved boxes). A TAKT-16 shows 16 tracks with a step face; `REC` arms a
+offers RB-338, TAKT-16, LOWLINE and RAWLINE, the machines parked earlier and your saved boxes. A free box, which mixes units and
+tracks of the machines, comes from the agent or from a saved box. A TAKT-16 shows 16 tracks with a step face; `REC` arms a
 take of the selected track and `UNDO PASS` takes the last pass back. A groove machine can also be written into a production project
 with `+ MACHINE` (see [Production](production.md#groove-machine-to-arrangement)). The `⤢` button of a `STRUDEL` place opens a large view
 with one column per stream; edit a pattern there and press `PLAY ⏎` in its column, or `PLAY ALL CHANGED` to land every changed pattern on
@@ -179,13 +197,14 @@ Three first sentences to say:
 2. "Make a new project with a kit track and write four kicks and hats on the second and fourth beat into a four bar clip." This is the same
    thing as section 4, done by the agent.
 3. "Stop everything." The agent calls `stille` with `alles` set: it silences the Strudel instances from the next bar and
-   also stops running decks, groove machines, loop decks and the arrangement transport. It reports what it could not stop
+   also stops running decks, groove machines, the loop player and the arrangement transport. It reports what it could not stop
    under `nicht_gestoppt`; a transport you started yourself is not stopped by the agent. Without `alles`, `stille`
    silences only the Strudel streams: `deck_stopp` stops one deck, `proj_transport` with `stopp` stops the project, and
    `abbrechen` ends the agent's own running ramps.
 
 You stay in charge. The button `Stop Cypher` in the top bar refuses the agent's writes until you press `Release`.
-The agent cannot press it, cannot open a closed deck fader, and cannot touch a control you are holding. All of this is in
+The agent cannot press it and cannot touch a control you are holding. A jump of more than 6 dB on the master, a bus fader or a loop
+player, stem or machine channel is refused: that raise has to be a ramp of at least one bar. All of this is in
 [Journey 5](journeys/j5-agent.md).
 
 ## 7. Help, and what to do when something hangs

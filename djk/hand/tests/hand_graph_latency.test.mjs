@@ -31,7 +31,7 @@ async function verbinde(t, antwort) {
 test('graph description: 128 samples on strips, sends and the erz insert, the master none, nothing compensated, Mix 100 % on a send', async (t) => {
   const { c } = await verbinde(t, () => [200, {}]);
   const d = voll((await c.listTools()).tools.find((x) => x.name === 'graph'));
-  for (const wort of ['at most 128', 'deck/1|2, pad/1|2, fx/3, fx/4', 'stream channel erz/<n>', 'nothing is compensated', 'the master takes none', 'latenz_zu_hoch', 'Mix to 100 %', 'already carries the dry signal']) {
+  for (const wort of ['at most 128', 'deck/1|2, pad/1|2, place/5|6|7|8, loops/1, fx/3, fx/4', 'stream channel erz/<n>', 'nothing is compensated', 'the master takes none', 'latenz_zu_hoch', 'Mix to 100 %', 'already carries the dry signal']) {
     assert.ok(d.includes(wort), `description names: ${wort}`);
   }
   assert.ok(!d.includes('latency 0)'), 'the old "latency 0" master wording is gone');

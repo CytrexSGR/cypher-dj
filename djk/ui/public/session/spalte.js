@@ -4,9 +4,10 @@
 // never grows the DOM.
 import { farbeVon, leerLauf, zellBeats, spielPos } from '../loopdeck/model.js';
 import { bindeAblage } from '../loopdeck/drag.js';
+import { pultFencedLoopCells } from '../pult.js';
 import { daumen as daumenStandard } from './waves.js';
 
-const ZELLEN = 8;
+const ZELLEN = pultFencedLoopCells;
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text !== undefined) e.textContent = text; return e; };
 const istHalten = (z) => !!z && typeof z === 'object' && z.halten === true;
 const istZelle = (z) => !!z && typeof z === 'object' && !istHalten(z);
@@ -64,6 +65,7 @@ export function baueSpalte(wurzel, opt = {}) {
     beiWelleKlick(Math.min(1, Math.max(0, ((e.clientX ?? 0) - r.left) / w)));
   });
   const zellenKnoten = el('div', 'zellen'), zellen = [];
+  zellenKnoten.style.setProperty('--zellen', String(ZELLEN));
   for (let i = 0; i < ZELLEN; i++) {
     const k = el('div', 'zelle leer'); k.dataset.zelle = String(i + 1);
     const go = el('button', 'go', ''), mw = el('div', 'mw'), art = el('span', 'art', ''), nm = el('span', 'nm', ''), kd = el('span', 'kd', ''), prog = el('div', 'prog');
@@ -139,7 +141,7 @@ export function baueSpalte(wurzel, opt = {}) {
       setzeKlasse(c.k, 'laedt', gefuellt && z.frames === null);   // the stand says `frames: null` until the audio is decoded
       c.k.draggable = gefuellt; c.k.setAttribute('draggable', String(gefuellt));
       const titel = !gefuellt ? (zu === 'halten' ? 'Hold: this column keeps playing when the scene starts' : 'Empty: click to select it as load target (or drop a loop here)')
-        : `${z.name}: click launches on the next grid point${z.frames === null ? ' (still loading: a launch is refused until it is decoded)' : ''}; drag to move it`;
+        : `${z.name}: click launches on the next grid point${z.frames === null ? ' (still loading: a launch is refused until it is decoded)' : ''}; drag to move it${variante === 'kompakt' ? '; click the name to select it as load target' : ''}`;
       if (c.k.title !== titel) c.k.title = titel;
       const n = gefuellt ? zellBeats(z, bpmZuletzt) : null;
       setzeText(c.kd, n ? barsText(n) : '');

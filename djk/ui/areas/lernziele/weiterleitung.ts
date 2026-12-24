@@ -9,12 +9,15 @@ import { BLEND } from '../learn/targets.ts';
 import { AufnahmeAktionen, type AufnahmeZugang, type Ergebnis } from './recording.ts';
 import { RISER_PRAEFIX, RiserLernen, type RiserZugang } from './riser.ts';
 import { verhaltenZiel } from '../../verhalten/targets.ts';
+import { numberPattern, pultPlayers } from '../../../contract/pult.ts';
 
 export const LOOP_BEATS = 4;     // the desk's default loop size (pult_bridge.py)
 export const SPRUNG_BEATS = 4;   // jump +/- in beats
 const RASTER = 1;                // the desk works on the beat grid
 const GRIFF_RUHE_MS = 400;       // as in areas/live/blend.ts: a knob gesture ends after this long without a value
 const LOG_PAUSE_MS = 60_000;     // one "no effect" line per target and minute
+/** A learn target of a deck: the player number comes from the pult module; hotcue/<1..8> counts hotcues, not an entity. */
+export const DECK_AKTION = new RegExp(String.raw`^deck\/(${numberPattern(1, pultPlayers)})\/(hotcue\/([1-8])|loop|sprung_plus|sprung_minus)$`);
 
 export interface LernzielOptionen {
   deck: () => DeckBruecke | undefined;
@@ -151,7 +154,7 @@ export class LernzielWeiterleitung {
   }
 
   private aktion(ziel: string): Aktion | null {
-    const m = /^deck\/([1-4])\/(hotcue\/([1-8])|loop|sprung_plus|sprung_minus)$/.exec(ziel);
+    const m = DECK_AKTION.exec(ziel);
     if (!m) return null;
     const deck = Number(m[1]);
     const art = m[2] as string;

@@ -11,13 +11,12 @@ import { pruefeMaschinen } from './model_check_machine.ts';
 import { pruefeStammbaum } from './sound_runde_contract.ts';
 import { seqPruefung } from './seq.ts';
 import { INTERNE_EINGAENGE } from '../../contract/streams.ts';
+import { isInputPair, pultInputPairNumbers, pultPlaceKinds, pultPlaces } from '../../contract/pult.ts';
 import { trackerPruefung } from './tracker.ts';
 import { verbundPruefungSpur } from './verbund.ts';
 import { werkbankPruefung } from './werkbank.ts';
 import { stromKitsFehler } from './kit_stream.ts';
-import {
-  alleInserts, alleRacks, alleStraenge, entferneLeereTakes, loopDeckGruppe, neueId, setzeFehlendeZaehler, uebernimmNotenZaehler,
-} from './model_ids.ts';
+import { alleInserts, alleRacks, alleStraenge, entferneLeereTakes, setzeFehlendeZaehler, uebernimmNotenZaehler } from './model_ids.ts';
 import { modulatorenPruefung } from './model_modulator.ts';
 import { sendHkVon } from './envelope.ts';
 import {
@@ -25,11 +24,11 @@ import {
   pruefeInserts, pruefeLanen, pruefeMaschinenZellen, pruefeRack, pruefeReturn, pruefeSends, pruefeTake, text, werfe, zahlIn,
 } from './model_check_parts.ts';
 import {
-  ARP_MUSTER, ARP_RATEN, MASCHINEN_TYPEN, EQ_BAENDER, EQ_MAX, EQ_MIN, EXTERN_MODI, type EqBand, FADER_MAX, FADER_MIN, FARBE, FORMAT, FORMAT_ALT,
-  FORMAT_ALT2, FX_NUMMERN, type FxNr, GRUPPE_MAX, type Gruppe, HARMONIE_MAX, ID, type Insert, type InsertPoolArt, LOOP_FARBEN,
-  LOOP_RASTER_BEATS, LOOP_SPUREN, LOOP_ZELLEN, type Lane, MAX_AUTO_PUNKTE, MAX_BEAT, MAX_BK_SPUREN, MAX_CLIPS, MAX_GRUPPEN,
+  ARP_MUSTER, ARP_RATEN, DEVICE_NAME_MAX, MASCHINEN_TYPEN, EQ_BAENDER, EQ_MAX, EQ_MIN, EXTERN_MODI, type EqBand, FADER_MAX, FADER_MIN, FARBE, FORMAT,
+  FX_NUMMERN, type FxNr, GRUPPE_MAX, type Gruppe, HARMONIE_MAX, ID, type Insert, type InsertPoolArt, LOOP_FARBEN, LOOP_PLAYER_TRACKS,
+  LOOP_RASTER_BEATS, LOOP_ZELLEN, type Lane, MAX_AUTO_PUNKTE, MAX_BEAT, MAX_BK_SPUREN, MAX_CLIPS, MAX_GRUPPEN,
   MAX_KETTEN_LANEN, MAX_KIT_GERAETE, MAX_LINEAR, MAX_MAKRO_ZIELE, MAX_NOTEN, MAX_RACK_GERAETE, MAX_RETURNS, MAX_SPUREN, MAX_STROEME,
-  MAX_TAKES_PRO_SPUR, type MidiStufe, PLAETZE, PLATZ_TYPEN, type Platz, type PlatzTyp, type Projekt, type Rack, type Return,
+  MAX_TAKES_PRO_SPUR, type MidiStufe, PLATZ_TYPEN, type Projekt, type Rack, type Return,
   type ReturnLoopdeck, SHA, SZENEN_SLOTS, SZENEN_ZEILEN, SZENE_NAME_MAX, SZENE_TAKTE_MAX, type Send, type Spur, TAKTART_ZAEHLER_MAX,
   TAKTART_ZAEHLER_MIN, TEMPO_MAX, TEMPO_MIN, VORZAEHLER_WERTE, type Zelle, type Ziel, ganz, gliedMakroParam, glieder, herkunft,
   istGliedZiel, istHalten, istObjekt, istRack, makroFaehig, taktartOk, wirtSlots, zahl, zellFehler,
@@ -63,7 +62,7 @@ function pruefeSession(x: unknown): void {
     }
   });
 }
-// one cell of a loop deck track (the id is checked for uniqueness by pruefeAlles)
+// one cell of a loop player track (the id is checked for uniqueness by pruefeAlles)
 function pruefeZelle(x: unknown, wo: string): void {
   const o = felder(x, wo, ['id', 'name', 'farbe', 'art', 'sha256', 'gain_db'], ['beats', 'bpm', 'pfad_hinweis', 'raster', 'transponieren', 'rueckwaerts',
     'blende', 'scheiben', 'keylock', 'huellen']);
@@ -105,7 +104,7 @@ function pruefeZellen(x: unknown, wo: string): void {
   });
 }
 
-// the first field of a track that only a loop deck track may carry, or null
+// the first field of a track that only a loop player track may carry, or null
 const deckFeld = (s: Spur): string | null => (['zellen', 'filter', 'eq', 'kill', 'fx'] as const).find((k) => s[k] !== undefined) ?? null;
 
 // MIDI stage of a track (plan strand 7, 3.3): every rule names its field
@@ -188,7 +187,8 @@ export function harmonieFehler(x: unknown): string | null {
   return null;
 }
 
-function pruefeSpur(s: unknown, wo: string, warpErlaubt: boolean): Spur {
+const listText = (ns: readonly number[]): string => (ns.length < 2 ? ns.join('') : `${ns.slice(0, -1).join(', ')} or ${ns[ns.length - 1]}`);
+function pruefeSpur(s: unknown, wo: string): Spur {
   if (!istObjekt(s)) return werfe(wo, 'Objekt erwartet');
   const basis = ['id', 'nr', 'name', 'farbe', 'art', 'fader_db', 'pan', 'mute', 'solo', 'clips'];
   if (s.art !== 'audio' && s.art !== 'instrument' && s.art !== 'strom') werfe(`${wo}.art`, 'audio, instrument or strom expected');
@@ -228,11 +228,11 @@ function pruefeSpur(s: unknown, wo: string, warpErlaubt: boolean): Spur {
     }
   }
   if ('mzellen' in o) pruefeMaschinenZellen(o.mzellen, `${wo}.mzellen`, { art: 'instrument', geraet: o.geraet });
-  if ('midi' in o) { if (!warpErlaubt) werfe(`${wo}.midi`, `unknown field (midi stages exist only from ${FORMAT} on)`); pruefeMidiStufe(o.midi, `${wo}.midi`); }
+  if ('midi' in o) pruefeMidiStufe(o.midi, `${wo}.midi`);
   if ('stammbaum' in o) { const f = pruefeStammbaum(o.stammbaum, `${wo}.stammbaum`); if (f.length) werfe(`${wo}.stammbaum`, f[0]); }
-  if ('sends' in o) pruefeSends(o.sends, `${wo}.sends`, warpErlaubt);
-  if ('inserts' in o) pruefeInserts(o.inserts, `${wo}.inserts`, warpErlaubt);
-  if ('rack' in o) { if (!warpErlaubt) werfe(`${wo}.rack`, `unbekanntes Feld (Racks gibt es erst ab ${FORMAT})`); pruefeRack(o.rack, `${wo}.rack`); }
+  if ('sends' in o) pruefeSends(o.sends, `${wo}.sends`);
+  if ('inserts' in o) pruefeInserts(o.inserts, `${wo}.inserts`);
+  if ('rack' in o) pruefeRack(o.rack, `${wo}.rack`);
   if ('von' in o && o.von !== 'andreas' && o.von !== 'cypher') werfe(`${wo}.von`, 'andreas oder cypher erwartet');
   // ohne Leerzeichen am Rand, wie die Befehle (Review S2)
   if ('gruppe' in o && text(o.gruppe, `${wo}.gruppe`, GRUPPE_MAX).trim() !== o.gruppe) werfe(`${wo}.gruppe`, 'ohne Leerzeichen am Rand erwartet');
@@ -248,7 +248,7 @@ function pruefeSpur(s: unknown, wo: string, warpErlaubt: boolean): Spur {
         const e = istObjekt(a.eingang) ? a.eingang : werfe(`${wo}.aufnahme.eingang`, 'Objekt erwartet');
         if (e.art === 'extern') {
           felder(e, `${wo}.aufnahme.eingang`, ['art', 'paar', 'modus']);
-          if (e.paar !== 1 && e.paar !== 2 && e.paar !== 3 && e.paar !== 4) werfe(`${wo}.aufnahme.eingang.paar`, '1, 2, 3 or 4 expected');
+          if (typeof e.paar !== 'number' || !isInputPair(e.paar)) werfe(`${wo}.aufnahme.eingang.paar`, `${listText(pultInputPairNumbers)} expected`);
           if (!(EXTERN_MODI as readonly unknown[]).includes(e.modus)) werfe(`${wo}.aufnahme.eingang.modus`, 'stereo, links, rechts or summe expected');
         } else {
           felder(e, `${wo}.aufnahme.eingang`, ['art', 'name']);
@@ -265,8 +265,7 @@ function pruefeSpur(s: unknown, wo: string, warpErlaubt: boolean): Spur {
     if (au.art !== 'gruppe') werfe(`${wo}.ausgang.art`, 'gruppe erwartet (master steht nie in der Datei)');
     if (typeof au.id !== 'string' || !ID.test(au.id)) werfe(`${wo}.ausgang.id`, 'ID erwartet');
   }
-  if ('automation' in o) {          // in /1 ist jedes automation-Feld unbekannt (wie warp)
-    if (!warpErlaubt) werfe(`${wo}.automation`, `unbekanntes Feld (Automation gibt es erst ab ${FORMAT})`);
+  if ('automation' in o) {
     pruefeLanen(o.automation, wo, o as { inserts?: Insert[]; rack?: Rack; sends?: Send[] }, o.art === 'instrument' ? o.geraet : undefined);
   }
   if (typeof o.id !== 'string' || !ID.test(o.id)) werfe(`${wo}.id`, 'ID erwartet');
@@ -276,19 +275,18 @@ function pruefeSpur(s: unknown, wo: string, warpErlaubt: boolean): Spur {
   zahlIn(o.fader_db, `${wo}.fader_db`, FADER_MIN, FADER_MAX); zahlIn(o.pan, `${wo}.pan`, -1, 1);
   boolean(o.mute, `${wo}.mute`); boolean(o.solo, `${wo}.solo`);
   if (o.art === 'instrument') {
-    const g = pruefeGeraet(o.geraet, `${wo}.geraet`, warpErlaubt);
+    const g = pruefeGeraet(o.geraet, `${wo}.geraet`);
     if (wirtSlots({ art: 'instrument', geraet: g }).length > 0) {      // 1.9 U7 T4: a rack with a Surge member freezes like a Surge track
       if (!('freeze' in o)) werfe(`${wo}.freeze`, 'fehlt (null oder Objekt)');
       if (o.freeze !== null) pruefeFreeze(o.freeze, `${wo}.freeze`);
     } else if ('freeze' in o) werfe(`${wo}.freeze`, 'nur bei Wirt-Geräten');
   }
   if (!Array.isArray(o.clips)) werfe(`${wo}.clips`, 'Liste erwartet');
-  (o.clips as unknown[]).forEach((c, i) => pruefeClip(c, `${wo}.clips[${i}]`, o.art as string, warpErlaubt, o as { art: string; geraet?: unknown }));
-  if ('takes' in o) {               // 1.14: like warp, /2 only; an empty list is valid on load (the load drops it)
-    if (!warpErlaubt) werfe(`${wo}.takes`, `unknown field (takes exist only from ${FORMAT} on)`);
+  (o.clips as unknown[]).forEach((c, i) => pruefeClip(c, `${wo}.clips[${i}]`, o.art as string, o as { art: string; geraet?: unknown }));
+  if ('takes' in o) {               // 1.14: an empty list is valid on load (the load drops it)
     if (!Array.isArray(o.takes)) werfe(`${wo}.takes`, 'list expected');
     if ((o.takes as unknown[]).length > MAX_TAKES_PRO_SPUR) werfe(`${wo}.takes`, `at most ${MAX_TAKES_PRO_SPUR} takes per track`);
-    (o.takes as unknown[]).forEach((t, i) => pruefeTake(t, `${wo}.takes[${i}]`, warpErlaubt, o.art as string));
+    (o.takes as unknown[]).forEach((t, i) => pruefeTake(t, `${wo}.takes[${i}]`, o.art as string));
   }
   return o as unknown as Spur;
 }
@@ -325,19 +323,18 @@ function pruefeGruppe(g: unknown, wo: string): Gruppe {
   if ('strudel' in o) {
     felder(o.strudel, `${wo}.strudel`, []);
     for (const k of ['modul', 'seq', 'loopdeck', 'maschine']) if (k in o) werfe(`${wo}.strudel`,
-      'a group holds a strudel marker, a loop deck, a module, a SEQ deck or a machine, not several');
+      'a group holds a strudel marker, the loop player, a module, a SEQ deck or a machine, not several');
     if ('ausgang' in o) werfe(`${wo}.strudel`, 'the strudel module sits on a top group, not on a nested one');
   }
   if ('loopdeck' in o) {
-    const d = felder(o.loopdeck, `${wo}.loopdeck`, ['platz', 'raster']);
-    if (d.platz !== 1 && d.platz !== 2) werfe(`${wo}.loopdeck.platz`, '1 or 2 expected');
+    const d = felder(o.loopdeck, `${wo}.loopdeck`, ['raster']);
     if (typeof d.raster !== 'string' || !Object.hasOwn(LOOP_RASTER_BEATS, d.raster)) {
       werfe(`${wo}.loopdeck.raster`, "'1/4', '1/2', '1', 'takt' or '4takte' expected");
     }
-    if ('modul' in o) werfe(`${wo}.loopdeck`, 'a group holds a loop deck, a module or a SEQ deck, not several');
-    if ('seq' in o) werfe(`${wo}.loopdeck`, 'a group holds a loop deck, a module or a SEQ deck, not several');
-    if ('ausgang' in o) werfe(`${wo}.loopdeck`, 'a loop deck sits on a top group, not on a nested one');
-    if ('maschine' in o) werfe(`${wo}.loopdeck`, 'a group holds a loop deck, a module, a SEQ deck or a machine, not several');
+    if ('modul' in o) werfe(`${wo}.loopdeck`, 'a group holds the loop player, a module or a SEQ deck, not several');
+    if ('seq' in o) werfe(`${wo}.loopdeck`, 'a group holds the loop player, a module or a SEQ deck, not several');
+    if ('ausgang' in o) werfe(`${wo}.loopdeck`, 'the loop player sits on a top group, not on a nested one');
+    if ('maschine' in o) werfe(`${wo}.loopdeck`, 'a group holds the loop player, a module, a SEQ deck or a machine, not several');
   }
   if ('maschine' in o) {
     const m = felder(o.maschine, `${wo}.maschine`, ['typ', 'raster'], ['swing', 'perform', 'laenge_steps']);
@@ -348,7 +345,7 @@ function pruefeGruppe(g: unknown, wo: string): Gruppe {
     if ('perform' in m && m.perform !== true) werfe(`${wo}.maschine.perform`, 'true or absent expected');
     if ('laenge_steps' in m) zahlIn(m.laenge_steps, `${wo}.maschine.laenge_steps`, 2, 128, true);
     for (const k of ['modul', 'seq', 'strudel']) if (k in o) werfe(`${wo}.maschine`,
-      'a group holds a machine, a loop deck, a module, a SEQ deck or a strudel marker, not several');
+      'a group holds a machine, the loop player, a module, a SEQ deck or a strudel marker, not several');
     if ('ausgang' in o) werfe(`${wo}.maschine`, 'a machine sits on a top group, not on a nested one');
   }
   if ('seq' in o) {
@@ -364,8 +361,8 @@ function pruefeGruppe(g: unknown, wo: string): Gruppe {
     if (au.art !== 'gruppe') werfe(`${wo}.ausgang.art`, 'gruppe erwartet (master steht nie in der Datei)');
     if (typeof au.id !== 'string' || !ID.test(au.id)) werfe(`${wo}.ausgang.id`, 'ID erwartet');
   }
-  if ('sends' in o) pruefeSends(o.sends, `${wo}.sends`, true);
-  if ('inserts' in o) pruefeInserts(o.inserts, `${wo}.inserts`, true);
+  if ('sends' in o) pruefeSends(o.sends, `${wo}.sends`);
+  if ('inserts' in o) pruefeInserts(o.inserts, `${wo}.inserts`);
   if ('rack' in o) pruefeRack(o.rack, `${wo}.rack`);
   // after the chain and rack checks: it looks them up
   if ('automation' in o) pruefeLanen(o.automation, wo, o as { inserts?: Insert[]; rack?: Rack }, undefined, 'gruppe');
@@ -377,6 +374,19 @@ function pruefeGruppe(g: unknown, wo: string): Gruppe {
   boolean(o.mute, `${wo}.mute`); boolean(o.solo, `${wo}.solo`); boolean(o.gefaltet, `${wo}.gefaltet`);
   return o as unknown as Gruppe;
 }
+
+/**
+ * The one sentence for a file of another format, null when the format is the stored one (or absent, or `x` is no object: the closed check names that).
+ * The store asks it before it touches anything, so such a file stays as it is.
+ */
+export function formatFehler(x: unknown): string | null {
+  if (!istObjekt(x) || !('format' in x) || x.format === FORMAT) return null;
+  const hint = FORMATS_1X.includes(x.format as string) ? CONVERT_HINT : '';
+  return `format: ${JSON.stringify(x.format)} cannot be opened, this program reads ${FORMAT} only and leaves the file as it is${hint}`;
+}
+// the formats release 1.x stored; the converter for them ships beside the program (tools/convert-1x), it is no part of it
+const FORMATS_1X = ['cypherdj-projekt/1', 'cypherdj-projekt/2', 'cypherdj-projekt/3'];
+const CONVERT_HINT = '; a project from 1.x is converted once with tools/convert-1x/convert (INSTALL.md, "Upgrading from 1.x")';
 
 // Prüft ohne Kopie: null = gültig, sonst der Fehlertext. Der Befehlsweg braucht nur das Urteil (kein structuredClone des ganzen Projekts).
 export function pruefeFehler(x: unknown): string | null {
@@ -397,124 +407,24 @@ function bkInsertWerteAuffuellen(p: Projekt): void {
     }
   }
 }
-// --- Upgrade /2 -> /3 -----------------------------------------------------------------------------------------------
-const STANDARD_PLAETZE: readonly PlatzTyp[] = ['track', 'track', 'strudel', 'loops'];
-const oberste = (gruppen: Gruppe[], id: string | undefined): Gruppe | undefined => {
-  let g = gruppen.find((x) => x.id === id);
-  for (let n = 0; g?.ausgang && n <= gruppen.length; n++) { const z = g.ausgang.id; g = gruppen.find((x) => x.id === z); }
-  return g && !g.ausgang ? g : undefined;
-};
-/**
- * Lifts a /2 project to /3 in place (no rev step). The removed fields (seq.platz, loopdeck.ausgang_platz, modul.slot) are dropped; a live project
- * gets `plaetze` and `Return.gruppe` derived in this order, a place is claimed by the first claimant and a later claimant is parked, never dropped:
- * 1. a SEQ deck claims `seq.platz`; 2. a loop deck claims `ausgang_platz`, absent = deck 1 -> 3, deck 2 -> 4; 3. a module claims 3 for slot A and
- * 4 for slot B (no slot: parked); 4. unclaimed places take the default layout `track, track, strudel, loops` where that type is free (strudel
- * once, creating the empty STRUDEL group; loops only while no loops place exists, filled by a parked loop deck, else track); 5. return owners.
- * A production project only changes its format string.
- */
-export function hebeAufDrei(p: Projekt): void {
-  (p as unknown as { format: string }).format = FORMAT;
-  const gruppen = p.gruppen ?? [];
-  // read the removed fields first, then drop them
-  const alt = new Map<string, { seq?: number; ort?: number; slot?: 'A' | 'B' }>();
-  for (const g of gruppen) {
-    const e: { seq?: number; ort?: number; slot?: 'A' | 'B' } = {};
-    if (istObjekt(g.seq)) { e.seq = (g.seq as { platz?: number }).platz; delete (g.seq as { platz?: number }).platz; }
-    if (istObjekt(g.loopdeck)) { e.ort = (g.loopdeck as { ausgang_platz?: number }).ausgang_platz;
-      delete (g.loopdeck as { ausgang_platz?: number }).ausgang_platz; }
-    if (istObjekt(g.modul)) { e.slot = (g.modul as { slot?: 'A' | 'B' }).slot; delete (g.modul as { slot?: string }).slot; }
-    alt.set(g.id, e);
-  }
-  if (p.live !== true) return;
-  const spitzen = gruppen.filter((g) => !g.ausgang);
-  const plaetze: (Platz | null)[] = [null, null, null, null];
-  const belege = (i: number | undefined, platz: Platz): boolean => {
-    if (i === undefined || !Number.isInteger(i) || i < 1 || i > PLAETZE || plaetze[i - 1] !== null) return false;
-    plaetze[i - 1] = platz; return true;
-  };
-  for (const g of spitzen) if (g.seq) belege(alt.get(g.id)?.seq, { typ: 'seq', gruppe: g.id });
-  for (const g of spitzen) if (g.loopdeck) belege(alt.get(g.id)?.ort ?? (g.loopdeck.platz === 1 ? 3 : 4), { typ: 'loops', gruppe: g.id });
-  for (const g of spitzen) if (g.modul) { const s = alt.get(g.id)?.slot; belege(s === 'A' ? 3 : s === 'B' ? 4 : undefined, { typ: 'stems', gruppe: g.id }); }
-  const belegt = (g: Gruppe): boolean => plaetze.some((e) => e !== null && 'gruppe' in e && e.gruppe === g.id);
-  const hatStrudel = (): boolean => gruppen.some((g) => g.strudel) || plaetze.some((e) => e?.typ === 'strudel');
-  for (let i = 0; i < PLAETZE; i++) {
-    if (plaetze[i] !== null) continue;
-    const wunsch = STANDARD_PLAETZE[i];
-    if (wunsch === 'strudel' && !hatStrudel() && gruppen.length < MAX_GRUPPEN) {
-      const nrs = new Set(gruppen.map((g) => g.nr));
-      let nr = 1; while (nrs.has(nr)) nr++;
-      const id = neueId(p, 'gruppe');
-      gruppen.push({ id, nr, name: 'STRUDEL', farbe: '#8a8f98', fader_db: 0, pan: 0, mute: false, solo: false, gefaltet: false, strudel: {} });
-      plaetze[i] = { typ: 'strudel', gruppe: id };
-    } else if (wunsch === 'loops' && !plaetze.some((e) => e?.typ === 'loops')) {
-      const frei = spitzen.filter((g) => g.loopdeck && !belegt(g)).sort((a, b) => a.loopdeck!.platz - b.loopdeck!.platz)[0];
-      plaetze[i] = frei ? { typ: 'loops', gruppe: frei.id } : { typ: 'track' };
-    } else plaetze[i] = { typ: 'track' };
-  }
-  p.gruppen = gruppen;
-  p.plaetze = plaetze as [Platz, Platz, Platz, Platz];
-  // return owners
-  const returns = p.returns ?? [];
-  if (!returns.length) return;
-  const strudel = gruppen.find((g) => g.strudel);
-  const platz1 = (p.plaetze[0] as { gruppe?: string }).gruppe;
-  const standard = gruppen.find((g) => g.id === platz1) ?? strudel ?? [...spitzen].sort((a, b) => a.nr - b.nr)[0];
-  const behalten: Return[] = [];
-  const neue: Return[] = [];
-  for (const r of returns) {
-    if (r.loopdeck && !loopDeckGruppe(p, r.loopdeck.platz)) delete r.loopdeck;
-    if (r.loopdeck) { r.gruppe = loopDeckGruppe(p, r.loopdeck.platz)!.id; behalten.push(r); continue; }
-    const sender: string[] = [];   // top groups that send into the return, in group order
-    const spitze = (id: string | undefined): string | undefined => oberste(gruppen, id)?.id;
-    const sendet = new Set<string>();
-    for (const s of p.spuren) if ((s.sends ?? []).some((x) => x.id === r.id)) { const o = spitze(s.ausgang?.id); if (o) sendet.add(o); }
-    for (const g of gruppen) if ((g.sends ?? []).some((x) => x.id === r.id)) { const o = spitze(g.id); if (o) sendet.add(o); }
-    for (const g of spitzen) if (sendet.has(g.id)) sender.push(g.id);
-    if (sender.length === 0) {
-      if (!r.inserts?.length && !r.rack || !standard) continue;   // nothing hears it and it holds nothing: dropped
-      r.gruppe = standard.id; behalten.push(r); continue;
-    }
-    r.gruppe = sender[0]; behalten.push(r);
-    for (const gid of sender.slice(1)) {
-      const kopieR = structuredClone(r) as Return;
-      delete kopieR.inserts; delete kopieR.rack; delete kopieR.automation;
-      kopieR.id = ''; kopieR.gruppe = gid;
-      kopieR.name = `${r.name} ${gruppen.find((g) => g.id === gid)!.name}`.slice(0, 80);
-      neue.push(Object.assign(kopieR, { __von: r.id }) as Return);
-    }
-  }
-  p.returns = behalten;
-  if (behalten.length + neue.length > MAX_RETURNS) throw new Fehl('returns: returns_voll (the upgrade needs more than ' + MAX_RETURNS + ' returns)');
-  for (const n of neue) {
-    const von = (n as unknown as { __von: string }).__von;
-    delete (n as unknown as { __von?: string }).__von;
-    n.id = neueId({ ...p, returns: p.returns } as Projekt, 'return');
-    p.naechste_id = { ...p.naechste_id, return: Number(n.id.slice(1)) + 1 };
-    const nrs = new Set(p.returns!.map((q) => q.nr));
-    let nr = 1; while (nrs.has(nr)) nr++;
-    n.nr = nr;
-    p.returns!.push(n);
-    const umlenken = (x: { sends?: Send[] }): void => { for (const sd of x.sends ?? []) if (sd.id === von) sd.id = n.id; };
-    for (const s of p.spuren) if (oberste(gruppen, s.ausgang?.id)?.id === n.gruppe) umlenken(s);
-    for (const g of gruppen) if (oberste(gruppen, g.id)?.id === n.gruppe) umlenken(g);
-  }
-  if (neue.length) p.returns.sort((a, b) => a.nr - b.nr);
-}
-
 export function pruefeProjekt(x: unknown): { projekt: Projekt } | { fehler: string } {
   const fehler = pruefeFehler(x);
   if (fehler !== null) return { fehler };
   const p = structuredClone(x) as Projekt;
-  // 1.10 (P3): /1 → /2, kein rev-Schritt. Paket 1.13: ein /1-Projekt hat keinen Warp (die Prüfung lehnt ihn dort ab), die Hebung setzt keinen
-  if ((p as { format: string }).format === FORMAT_ALT) { p.format = FORMAT; p.gruppen = []; p.master = { fader_db: 0 }; }
-  if ((p as { format: string }).format === FORMAT_ALT2) hebeAufDrei(p);   // container core: /2 -> /3, places derived, no rev step
   for (const s of p.spuren) for (const l of s.automation ?? []) normalisiereLane(l);   // slice 2 (E2): mute/solo points without form are sprung
-  bkInsertWerteAuffuellen(p);                                                        // a bk stage of an older project: k9..k64 = 0.5
-  for (const s of p.spuren) s.von = herkunft(s);                                     // Spec 6.22: fehlt von (älteres Projekt), gilt andreas
-  uebernimmNotenZaehler(p);                                                          // Spec 6.28: alte Clip-Zähler ins Projekt
+  bkInsertWerteAuffuellen(p);                                                        // a bk stage without k9..k64: 0.5
+  for (const s of p.spuren) s.von = herkunft(s);                                     // Spec 6.22: fehlt von, gilt andreas
+  uebernimmNotenZaehler(p);                                                          // Spec 6.28: Clip-Zähler ins Projekt
   entferneLeereTakes(p);                                                             // 1.14: an empty takes list is not written
   setzeFehlendeZaehler(p);                                                           // Spec 6.35: fehlende Zähler schon beim Öffnen
+  leereStummePlaetze(p);
   return { projekt: p };
+}
+
+// D1: a stored track or stems entry on a place without a player (kind module) reads as empty; the stems group stays in the project, parked. A project
+// is never refused for it: the owner is not locked out of a project.
+function leereStummePlaetze(p: Projekt): void {
+  p.plaetze?.forEach((e, i) => { if (pultPlaceKinds[i] === 'module' && (e.typ === 'track' || e.typ === 'stems')) p.plaetze![i] = { typ: 'leer' }; });
 }
 
 function pruefeSzenen(x: unknown): void {
@@ -530,29 +440,14 @@ function pruefeSzenen(x: unknown): void {
 }
 
 function pruefeAlles(x: unknown): void {
-  // Format zuerst (Prüfung 2, C1): ein fremdes Format, auch eines mit gruppen und master, ist der Fehler „format“
-  // und scheitert nicht an „unbekanntes Feld“.
+  // Format zuerst (Prüfung 2, C1): ein fremdes Format ist der Fehler „format“ und scheitert nicht an „unbekanntes Feld“.
   // Ein fehlendes Format bleibt Sache von `felder` („projekt.format: fehlt“).
-  if (istObjekt(x) && 'format' in x && x.format !== FORMAT && x.format !== FORMAT_ALT2 && x.format !== FORMAT_ALT) {
-    werfe('format', `${FORMAT}, ${FORMAT_ALT2} or ${FORMAT_ALT} expected`);
-  }
-  // a /2 file is checked as its lift: the /3 rules applied to a copy that hebeAufDrei changed (a /2 file never holds plaetze)
-  if (istObjekt(x) && x.format === FORMAT_ALT2) {
-    if ('plaetze' in x) werfe('plaetze', `unknown field (places exist only from ${FORMAT} on)`);
-    const k = structuredClone(x) as unknown as Projekt;
-    try { hebeAufDrei(k); } catch (e) {
-      if (e instanceof Fehl) throw e;
-      k.format = FORMAT;   // malformed input: let the /3 check name the problem
-    }
-    return pruefeAlles(k);
-  }
-  const neu2 = istObjekt(x) && x.format === FORMAT;   // /2 verlangt gruppen und master, /1 hat sie nicht
-  const pflicht = ['format', 'name', 'rev', 'wiedergabe_rev', 'tempo_bpm', 'taktart', 'loop', 'metronom', 'spuren', ...(neu2 ? ['gruppen', 'master'] : [])];
-  // returns, baukasten in /1: unknown field
-  const nur2 = ['returns', 'baukasten', 'aufnahme', 'live', 'werkbank', 'tracker', 'tonart',
-    'harmonie', 'abgabe_meta', 'marker', 'tempo_karte', 'kommentare', 'szenen', 'plaetze', 'session',
-    'modulatoren', 'strom_kits'];
-  const o = felder(x, 'projekt', pflicht, ['naechste_id', 'naechste_noten_id', ...(neu2 ? nur2 : [])]);
+  const alt = formatFehler(x);
+  if (alt !== null) throw new Fehl(alt);
+  const pflicht = ['format', 'name', 'rev', 'wiedergabe_rev', 'tempo_bpm', 'taktart', 'loop', 'metronom', 'spuren', 'gruppen', 'master'];
+  const o = felder(x, 'projekt', pflicht, ['naechste_id', 'naechste_noten_id', 'returns', 'baukasten', 'aufnahme', 'live', 'werkbank', 'tracker',
+    'tonart', 'harmonie', 'abgabe_meta', 'marker', 'tempo_karte', 'kommentare', 'szenen', 'plaetze', 'session', 'modulatoren', 'strom_kits',
+    'loopplayer']);
   if ('szenen' in o) pruefeSzenen(o.szenen);
   if ('strom_kits' in o) { const f = stromKitsFehler(o.strom_kits); if (f) werfe('strom_kits', f); }
   if ('session' in o) {
@@ -580,8 +475,9 @@ function pruefeAlles(x: unknown): void {
     if (o.live === true) werfe('kommentare', 'unknown field (the live container has no comments)');
   }
   if ('live' in o && o.live !== true) werfe('live', 'true expected (absent when not a live container)');
+  if ('loopplayer' in o && o.live !== true) werfe('loopplayer', 'unknown field (the loop player exists only in the live container)');
   if ('plaetze' in o && o.live !== true) werfe('plaetze', 'unknown field (places exist only in the live container)');
-  if (o.live === true && !('plaetze' in o)) werfe('plaetze', 'fehlt (a live project holds its four places)');
+  if (o.live === true && !('plaetze' in o)) werfe('plaetze', `fehlt (a live project holds its ${pultPlaces} places)`);
   if ('werkbank' in o) {
     const w = werkbankPruefung(o.werkbank);
     if (w) werfe('werkbank', w.text);
@@ -633,8 +529,7 @@ function pruefeAlles(x: unknown): void {
     laneIds.add(l.id); autoPunkte += l.punkte.length;
   });
   (o.spuren as unknown[]).forEach((sx, i) => {
-    const s = pruefeSpur(sx, `spuren[${i}]`, neu2);   // Paket 1.13: warp nur in /2
-    if (!neu2 && s.ausgang) werfe(`spuren[${i}].ausgang`, 'gibt es erst in /2');
+    const s = pruefeSpur(sx, `spuren[${i}]`);
     if (s.ausgang) refs.push([i, s.ausgang.id]);
     if (spurIds.has(s.id)) werfe(`spuren[${i}].id`, `doppelt (${s.id})`);
     if (nrs.has(s.nr)) werfe(`spuren[${i}].nr`, `doppelt (${s.nr})`);
@@ -667,71 +562,62 @@ function pruefeAlles(x: unknown): void {
       });
     });
   });
-  const gruppenIds = new Set<string>(), gruppenNrs = new Set<number>(), deckPlaetze = new Set<number>();
-  if (neu2) {
-    if (!Array.isArray(o.gruppen)) werfe('gruppen', 'Liste erwartet');
-    if ((o.gruppen as unknown[]).length > MAX_GRUPPEN) werfe('gruppen', `höchstens ${MAX_GRUPPEN}`);
-    (o.gruppen as unknown[]).forEach((gx, i) => {
-      const g = pruefeGruppe(gx, `gruppen[${i}]`);
-      if (gruppenIds.has(g.id)) werfe(`gruppen[${i}].id`, `doppelt (${g.id})`);
-      if (gruppenNrs.has(g.nr)) werfe(`gruppen[${i}].nr`, `doppelt (${g.nr})`);
-      gruppenIds.add(g.id); gruppenNrs.add(g.nr);
-      laneZaehle(g, `gruppen[${i}]`);
-      // the patterns are the tracks that output into the group
-      if (g.seq && o.live !== true) werfe(`gruppen[${i}].seq`, 'a SEQ deck exists only in the live container');
-      if (g.strudel && o.live !== true) werfe(`gruppen[${i}].strudel`, 'the strudel module exists only in the live container');
-      if (g.strudel && (o.gruppen as unknown[]).slice(0, i).some((m) => (m as Gruppe).strudel)) werfe(`gruppen[${i}].strudel`,
-        'strudel is unique: the project has one strudel group');
-      if (g.loopdeck) {   // loop deck: live container only, one group per deck identity
-        if (o.live !== true) werfe(`gruppen[${i}].loopdeck`, 'a loop deck exists only in the live container');
-        if (deckPlaetze.has(g.loopdeck.platz)) werfe(`gruppen[${i}].loopdeck.platz`,
-          `duplicate (${g.loopdeck.platz}): the project already holds this loop deck`);
-        deckPlaetze.add(g.loopdeck.platz);
-      }
-    });
-    // group targets: a known group, not itself, and the tree has no cycle
-    const ziel = new Map<string, string>();
-    (o.gruppen as Gruppe[]).forEach((g, i) => {
-      if (!g.ausgang) return;
-      if (!gruppenIds.has(g.ausgang.id)) werfe(`gruppen[${i}].ausgang.id`, `unbekannte Gruppe ${g.ausgang.id}`);
-      if (g.ausgang.id === g.id) werfe(`gruppen[${i}].ausgang.id`, 'Zyklus: eine Gruppe kann nicht in sich selbst spielen (cycle)');
-      ziel.set(g.id, g.ausgang.id);
-    });
-    (o.gruppen as Gruppe[]).forEach((g, i) => {
-      for (let x = g.id, n = 0; ziel.has(x); x = ziel.get(x)!) {
-        if (++n > ziel.size) werfe(`gruppen[${i}].ausgang`, 'Zyklus: die Gruppen bilden einen Kreis (cycle)');
-      }
-    });
-    const ms = felder(o.master, 'master', ['fader_db'], ['inserts', 'rack', 'automation']);
-    zahlIn(ms.fader_db, 'master.fader_db', FADER_MIN, FADER_MAX);
-    if ('inserts' in ms) pruefeInserts(ms.inserts, 'master.inserts', true);
-    if ('rack' in ms) pruefeRack(ms.rack, 'master.rack');
-    if ('automation' in ms) pruefeLanen(ms.automation, 'master', ms as { inserts?: Insert[]; rack?: Rack }, undefined, 'master');
-    laneZaehle(ms as { automation?: Lane[] }, 'master');
-  }
-  // loop deck: 4 audio member tracks without clips; cells and filter only on those tracks; cell ids unique over the project
-  if (neu2) {
-    (o.gruppen as Gruppe[]).forEach((g, i) => {
-      if (!g.loopdeck) return;
-      const mitglieder = (o.spuren as Spur[]).filter((s) => s.ausgang?.id === g.id);
-      if (mitglieder.length !== LOOP_SPUREN || (o.gruppen as Gruppe[]).some((m) => m.ausgang?.id === g.id)) {
-        werfe(`gruppen[${i}].loopdeck`, `a loop deck group has exactly ${LOOP_SPUREN} member tracks and no nested group`);
-      }
-      for (const s of mitglieder) {
-        if (s.art !== 'audio') werfe(`gruppen[${i}].loopdeck`, `track ${s.id} is not an audio track`);
-        if (s.clips.length > 0) werfe(`gruppen[${i}].loopdeck`, `track ${s.id} has clips: a loop deck track holds cells only`);
-      }
-    });
-    const deckGruppen = new Set((o.gruppen as Gruppe[]).filter((g) => g.loopdeck).map((g) => g.id));
-    (o.spuren as Spur[]).forEach((s, i) => {
-      if (deckFeld(s) !== null && s.art !== 'strom' && !(s.ausgang && deckGruppen.has(s.ausgang.id))) {
-        werfe(`spuren[${i}].${deckFeld(s)}`, 'only on a track of a loop deck group');
-      }
-    });
-  } else {
-    (o.spuren as Spur[]).forEach((s, i) => { if (deckFeld(s) !== null && s.art !== 'strom') werfe(`spuren[${i}].zellen`,
-      'only on a track of a loop deck group'); });
-  }
+  const gruppenIds = new Set<string>(), gruppenNrs = new Set<number>();
+  if (!Array.isArray(o.gruppen)) werfe('gruppen', 'Liste erwartet');
+  if ((o.gruppen as unknown[]).length > MAX_GRUPPEN) werfe('gruppen', `höchstens ${MAX_GRUPPEN}`);
+  (o.gruppen as unknown[]).forEach((gx, i) => {
+    const g = pruefeGruppe(gx, `gruppen[${i}]`);
+    if (gruppenIds.has(g.id)) werfe(`gruppen[${i}].id`, `doppelt (${g.id})`);
+    if (gruppenNrs.has(g.nr)) werfe(`gruppen[${i}].nr`, `doppelt (${g.nr})`);
+    gruppenIds.add(g.id); gruppenNrs.add(g.nr);
+    laneZaehle(g, `gruppen[${i}]`);
+    // the patterns are the tracks that output into the group
+    if (g.seq && o.live !== true) werfe(`gruppen[${i}].seq`, 'a SEQ deck exists only in the live container');
+    if (g.strudel && o.live !== true) werfe(`gruppen[${i}].strudel`, 'the strudel module exists only in the live container');
+    if (g.strudel && (o.gruppen as unknown[]).slice(0, i).some((m) => (m as Gruppe).strudel)) werfe(`gruppen[${i}].strudel`,
+      'strudel is unique: the project has one strudel group');
+    if (g.loopdeck) {   // the loop player: live container only, the one group `loopplayer` names
+      if (o.live !== true) werfe(`gruppen[${i}].loopdeck`, 'the loop player exists only in the live container');
+      if (g.id !== o.loopplayer) werfe(`gruppen[${i}].loopdeck`, 'the loop player is the one loop group, named by loopplayer');
+    }
+  });
+  // group targets: a known group, not itself, and the tree has no cycle
+  const ziel = new Map<string, string>();
+  (o.gruppen as Gruppe[]).forEach((g, i) => {
+    if (!g.ausgang) return;
+    if (!gruppenIds.has(g.ausgang.id)) werfe(`gruppen[${i}].ausgang.id`, `unbekannte Gruppe ${g.ausgang.id}`);
+    if (g.ausgang.id === g.id) werfe(`gruppen[${i}].ausgang.id`, 'Zyklus: eine Gruppe kann nicht in sich selbst spielen (cycle)');
+    ziel.set(g.id, g.ausgang.id);
+  });
+  (o.gruppen as Gruppe[]).forEach((g, i) => {
+    for (let x = g.id, n = 0; ziel.has(x); x = ziel.get(x)!) {
+      if (++n > ziel.size) werfe(`gruppen[${i}].ausgang`, 'Zyklus: die Gruppen bilden einen Kreis (cycle)');
+    }
+  });
+  const ms = felder(o.master, 'master', ['fader_db'], ['inserts', 'rack', 'automation']);
+  zahlIn(ms.fader_db, 'master.fader_db', FADER_MIN, FADER_MAX);
+  if ('inserts' in ms) pruefeInserts(ms.inserts, 'master.inserts');
+  if ('rack' in ms) pruefeRack(ms.rack, 'master.rack');
+  if ('automation' in ms) pruefeLanen(ms.automation, 'master', ms as { inserts?: Insert[]; rack?: Rack }, undefined, 'master');
+  laneZaehle(ms as { automation?: Lane[] }, 'master');
+  // loop player: its audio member tracks without clips; cells and filter only on those tracks; cell ids unique over the project
+  (o.gruppen as Gruppe[]).forEach((g, i) => {
+    if (!g.loopdeck) return;
+    const mitglieder = (o.spuren as Spur[]).filter((s) => s.ausgang?.id === g.id);
+    if (mitglieder.length !== LOOP_PLAYER_TRACKS || (o.gruppen as Gruppe[]).some((m) => m.ausgang?.id === g.id)) {
+      werfe(`gruppen[${i}].loopdeck`, `the loop player group has exactly ${LOOP_PLAYER_TRACKS} member tracks and no nested group`);
+    }
+    for (const s of mitglieder) {
+      if (s.art !== 'audio') werfe(`gruppen[${i}].loopdeck`, `track ${s.id} is not an audio track`);
+      if (s.clips.length > 0) werfe(`gruppen[${i}].loopdeck`, `track ${s.id} has clips: a loop player track holds cells only`);
+    }
+  });
+  const spieler = new Set((o.gruppen as Gruppe[]).filter((g) => g.loopdeck).map((g) => g.id));
+  (o.spuren as Spur[]).forEach((s, i) => {
+    if (deckFeld(s) !== null && s.art !== 'strom' && !(s.ausgang && spieler.has(s.ausgang.id))) {
+      werfe(`spuren[${i}].${deckFeld(s)}`, 'only on a track of the loop player');
+    }
+  });
   const zellenIds = new Set<string>();
   (o.spuren as Spur[]).forEach((s, i) => (s.zellen ?? []).forEach((z, k) => {
     if (!z || istHalten(z)) return;
@@ -767,26 +653,23 @@ function pruefeAlles(x: unknown): void {
     if (!returnIds.has(sd.id)) werfe(`${wo}[${i}].sends[${k}].id`, `unbekannter Return ${sd.id}`);
   }));
   sendRefs(o.spuren as { sends?: Send[] }[], 'spuren');
-  if (neu2) sendRefs(o.gruppen as { sends?: Send[] }[], 'gruppen');
-  // loop deck returns: only in the live container, one per (place, art), sends only from the track of the same deck
+  sendRefs(o.gruppen as { sends?: Send[] }[], 'gruppen');
+  // loop player returns: only in the live container, sends only from the loop player (a kind can be there twice: converted projects)
   {
     const loopRet = new Map<string, ReturnLoopdeck>();
-    const gruppen = (o.gruppen ?? []) as Gruppe[];
     ((o.returns ?? []) as Return[]).forEach((r, i) => {
       if (!r.loopdeck) return;
       if (o.live !== true) werfe(`returns[${i}].loopdeck`, 'only in the live container');
-      const k = `${r.loopdeck.platz}/${r.loopdeck.art}`;
-      if (loopRet.has(k)) werfe(`returns[${i}].loopdeck`, `duplicate (place ${r.loopdeck.platz}, ${r.loopdeck.art})`);
-      loopRet.set(r.id, r.loopdeck); loopRet.set(k, r.loopdeck);
+      loopRet.set(r.id, r.loopdeck);
     });
-    const platzVon = (s: Spur): number | null => gruppen.find((g) => g.id === s.ausgang?.id)?.loopdeck?.platz ?? null;
-    const pruefe = (liste: { sends?: Send[] }[], wo: string, platz: (e: never) => number | null): void => liste.forEach((e, i) =>
-      (e.sends ?? []).forEach((sd, k) => {
-        const l = loopRet.get(sd.id);
-        if (l && platz(e as never) !== l.platz) werfe(`${wo}[${i}].sends[${k}]`, 'a loop deck return takes sends only from its own deck');
+    const pruefe = (liste: { id: string; ausgang?: { id: string }; sends?: Send[] }[], wo: string): void => liste.forEach((e, i) =>
+      (e.sends ?? []).forEach((sd, k) => {   // only its own tracks and its group send into its returns
+        if (loopRet.has(sd.id) && e.id !== o.loopplayer && e.ausgang?.id !== o.loopplayer) {
+          werfe(`${wo}[${i}].sends[${k}]`, 'a loop player return takes sends only from the loop player');
+        }
       }));
-    pruefe(o.spuren as Spur[], 'spuren', platzVon as (e: never) => number | null);
-    pruefe(gruppen, 'gruppen', () => null);
+    pruefe(o.spuren as Spur[], 'spuren');
+    pruefe(o.gruppen as Gruppe[], 'gruppen');
   }
   // container core: places, the strudel group, strom tracks and the owner of every return
   {
@@ -804,22 +687,34 @@ function pruefeAlles(x: unknown): void {
     if (strudel) gruppen.forEach((g, i) => { if (g.ausgang?.id === strudel.id) werfe(`gruppen[${i}].ausgang`, 'the strudel group holds strom tracks only'); });
     if (o.live === true) {
       const pl = o.plaetze;
-      if (!Array.isArray(pl) || pl.length !== PLAETZE) werfe('plaetze', `array of ${PLAETZE} entries expected`);
-      const belegt = new Set<string>(), zaehl = { strudel: 0, loops: 0, stems: 0 };
+      if (!Array.isArray(pl) || pl.length !== pultPlaces) werfe('plaetze', `array of ${pultPlaces} entries expected`);
+      // the loop player: a loopplayer naming the top group that holds the loop marker
+      const sp = typeof o.loopplayer === 'string' ? top.get(o.loopplayer) : undefined;
+      if (!sp?.loopdeck) werfe('loopplayer', `fehlt or no loop group (a live project names its loop player)`);
+      const belegt = new Set<string>(), zaehl = { strudel: 0, stems: 0 };
       (pl as unknown[]).forEach((e, i) => {
         const wo = `plaetze[${i}]`;
         if (!istObjekt(e)) return werfe(wo, 'Objekt erwartet');
         if (!(PLATZ_TYPEN as readonly unknown[]).includes(e.typ)) werfe(`${wo}.typ`, `one of ${PLATZ_TYPEN.join(' | ')} expected`);
-        if (e.typ === 'leer' || e.typ === 'track') { felder(e, wo, ['typ']); return; }
-        felder(e, wo, ['typ', 'gruppe']);
-        const g = typeof e.gruppe === 'string' ? top.get(e.gruppe) : undefined;
+        // D5: unknown fields of an entry are ignored; the loops place is fixed and holds the loop player
+        if ((e.typ === 'loops') !== (pultPlaceKinds[i] === 'loops')) {
+          werfe(`${wo}.typ`, pultPlaceKinds[i] === 'loops' ? 'the loops place holds the loop player' : 'loops sits only in its fixed place');
+        }
+        if (e.typ === 'loops' && e.gruppe !== o.loopplayer) werfe(`${wo}.gruppe`, 'the loops place names the loop player group (loopplayer)');
+        if (e.typ === 'leer' || e.typ === 'track') return;
+        if (e.typ === 'input') {   // the device is a name; whether it is set up or plugged in is no matter of the project (spec 2026-12-23 I3)
+          const d = e.device;
+          if (typeof d !== 'string' || d.length < 1 || d.length > DEVICE_NAME_MAX) werfe(`${wo}.device`, `text 1..${DEVICE_NAME_MAX} expected`);
+          if (e.pair !== undefined && (typeof e.pair !== 'number' || !isInputPair(e.pair))) werfe(`${wo}.pair`, `${listText(pultInputPairNumbers)} expected`);
+          return;
+        }
+        const g =typeof e.gruppe === 'string' ? top.get(e.gruppe) : undefined;
         if (!g) return werfe(`${wo}.gruppe`, `no top group ${String(e.gruppe)}`);
         const art = e.typ === 'strudel' ? g.strudel : e.typ === 'seq' ? g.seq : e.typ === 'loops' ? g.loopdeck : e.typ === 'maschine' ? g.maschine : g.modul;
         if (!art) werfe(`${wo}.gruppe`, `group ${g.id} is not a ${e.typ as string} group`);
         if (belegt.has(g.id)) werfe(`${wo}.gruppe`, `group ${g.id} already sits in another place`);
         belegt.add(g.id);
         if (e.typ === 'strudel' && ++zaehl.strudel > 1) werfe(`${wo}.typ`, 'strudel is unique: one strudel place at most');
-        if (e.typ === 'loops' && ++zaehl.loops > 2) werfe(`${wo}.typ`, 'at most two loops places (one per loop deck)');
         if (e.typ === 'stems' && ++zaehl.stems > 2) werfe(`${wo}.typ`, 'at most two stems places');
       });
     }
@@ -830,7 +725,7 @@ function pruefeAlles(x: unknown): void {
       else if (r.gruppe !== undefined) werfe(`${wo}.gruppe`, 'unknown field (only in the live container)');
       const eigner = r.gruppe === undefined ? undefined : top.get(r.gruppe);
       if (r.gruppe !== undefined && !eigner) werfe(`${wo}.gruppe`, `no top group ${r.gruppe}`);
-      if (r.loopdeck && eigner?.loopdeck?.platz !== r.loopdeck.platz) werfe(`${wo}.gruppe`, `a loop deck return is owned by its loop deck ${r.loopdeck.platz}`);
+      if (r.loopdeck && !eigner?.loopdeck) werfe(`${wo}.gruppe`, 'a loop player return is owned by the loop player');
       if (r.strudel) {
         if (!strudel) werfe(`${wo}.strudel`, 'only with a strudel group');
         if (strRet.has(r.strudel.art)) werfe(`${wo}.strudel`, `duplicate (${r.strudel.art})`);

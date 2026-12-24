@@ -14,6 +14,7 @@
 #include "cypherdj/deck.h"
 #include "cypherdj/deck_roll.h"
 #include "cypherdj/stretcher.h"
+#include "cypherdj/filled.h"
 #include "cypherdj/mixer.h"
 #include "cypherdj/stretch_source.h"
 #include "cypherdj/signalbox/controls.h"
@@ -48,6 +49,7 @@ struct DeckAktion {
   int64_t ziel_sample = 0;   // hand: Ausführungs-Sample (statt sample_at(ab_beat))
   int64_t ziel_frame = 0;    // hand: art 1 Startframe, art 3 neue Position
   bool loop_halten = false;  // hand: Play/Pause behalten den Loop (Plan E9, Review F2)
+  bool am_beat = false;      // hand: a start on a master beat (ab_beat); ziel_sample follows the tempo map until it runs
 };
 
 struct DeckRegler {  // Indizes in der Regler-Tabelle des Stellwerks, -1 wenn es ihn nicht gibt
@@ -107,7 +109,7 @@ struct KeylockFaeden {
 struct DeckWerk {
   Deck deck[DECKS];
   DeckRegler reg[DECKS];
-  int16_t bus_fader[4] = {-1, -1, -1, -1}, bus_xseite[4] = {-1, -1, -1, -1};
+  std::array<int16_t, PULT_BUSSE> bus_fader = filled<int16_t, PULT_BUSSE>(-1), bus_xseite = filled<int16_t, PULT_BUSSE>(-1);
   int16_t xfader = -1, master_pegel = -1;
   int8_t stem_deck[cypherdj::stellwerk::MAX_REGLER];  // Regler-Index -> Deck 0..3 bei stem/*, sonst -1
   int8_t stem_nr[cypherdj::stellwerk::MAX_REGLER];    // Regler-Index -> Stem 0..3
@@ -137,7 +139,7 @@ struct DeckWerk {
   // strip trim (the hand's part, 0 dB after a load). A module or a loop that fades in behind the same strip never passes the player's calibration. A new load derives it again and
   // leaves the strip trim alone. trim_auto_db: the dB the load derived (0 without material); auto_g: the same as a linear gain.
   float trim_auto_db[DECKS] = {};
-  float auto_g[DECKS] = {1.0f, 1.0f, 1.0f, 1.0f};
+  std::array<float, DECKS> auto_g = filled<float, DECKS>(1.0f);
   // rollslip task 0: roll state (b0, q0 and the loop it replaced), slip switch and the slip shadow per deck (deck_roll.h); bodies in core_deck_roll.cpp
   RollStand roll[DECKS];
   bool slip[DECKS] = {};
@@ -154,6 +156,8 @@ struct DeckWerk {
     int32_t fassung = 0, mit_stems = 0;
     bool laeuft = false;
     double anker_master_beat = 0.0, anker_quell_beat = 0.0;
+    double loop_von = 0.0, loop_laenge = 0.0;   // source beat and beats, 0 long = no loop
+    double schatten_quell_beat = NAN;           // slip shadow at anker_master_beat, NaN = none
   } wieder[DECKS];
   // Keylock (Plan 2026-10-06-keylock-echtzeit.md, Task 2): je Deck ein Dehner und seine Post, angelegt nur mit
   // Kern::setze_keylock_vorgabe(true) (außerhalb des Callbacks). Die Decks halten Zeiger darauf.

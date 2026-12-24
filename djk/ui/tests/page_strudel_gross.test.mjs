@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
+import { voll } from './helpers/places.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
@@ -53,7 +54,7 @@ before(async () => {
       'GET /bestand': { j: [] }, 'GET /loops': { j: [] }, 'GET /strudel': () => ({ j: serverProStrom[Number(/strom=(\d+)/.exec(attrappe.anrufe.at(-1).url)?.[1])] ?? serverAntwort }),
       'POST /strudel/gruppe': (k) => gruppeAntwort?.(k) ?? { j: { ok: true, gruppe: 'g1', ab_beat: 16, takt: 5, stroeme: [] } },
       'POST /strudel': (k) => postAntwort?.(k) ?? { j: { ok: true } },
-      'GET /lage': () => ({ j: { plaetze: lagePlaetze, container: [{ art: 'leer' }, { art: 'leer' }, { art: 'leer' }, { art: 'leer' }] } }),
+      'GET /lage': () => ({ j: { plaetze: voll(lagePlaetze), container: [{ art: 'leer' }, { art: 'leer' }, { art: 'leer' }, { art: 'leer' }] } }),
     },
   });
   const timer = globalThis.setInterval;
@@ -453,6 +454,31 @@ test('W24 U2 an unreachable server is no refusal: the hint of the pattern that p
   await instanzen.get(1).sende();
   postAntwort = null;
   assert.equal(hinweis(1).hidden, false);
+  q(zeile(1), '.muster-zurueck').click();
+  knopf().click();
+});
+
+test('the take-over button names no person, and a read-back of the field text is no foreign change', async () => {
+  await zeige(PLATZ_C);
+  knopf().click();
+  await stehe(1, 2, 3, 5);
+  const take = () => q(zeile(1), '.muster-uebernehmen');
+  tippe(1, 's("cp*2")');
+  postAntwort = () => ({ code: 400, j: { fehler: 'Line 1: time limit of 2 s exceeded' } });
+  await instanzen.get(1).sende();
+  postAntwort = null;
+  // the server holds the text of the field after all (a second PLAY landed): no button, and the refusal of the first try is gone
+  serverProStrom[1] = { text: 's("cp*2")', status: { nr: 11, ab_beat: 8 }, autonom: false, von: 'andreas' };
+  await instanzen.get(1).hole();
+  assert.equal(take().hidden, true, 'own text read back');
+  assert.equal(satz(1).textContent, '', 'the stale refusal is cleared');
+  tippe(1, 's("cp*4")');
+  serverProStrom[1] = { text: 's("oh")', status: { nr: 12, ab_beat: 12 }, autonom: false, von: 'andreas' };   // a second window
+  await instanzen.get(1).hole();
+  assert.equal(take().textContent, 'changed elsewhere · take over');
+  serverProStrom[1] = { text: 's("rim")', status: { nr: 13, ab_beat: 16 }, autonom: true, von: 'cypher' };
+  await instanzen.get(1).hole();
+  assert.equal(take().textContent, 'Cypher changed it · take over');
   q(zeile(1), '.muster-zurueck').click();
   knopf().click();
 });

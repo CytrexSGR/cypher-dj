@@ -122,11 +122,9 @@ test('playback: groove key only when it moves notes; neutral groove writes nothi
   assert.equal(midiVon(mitMidi(p, 's2', { aus: true, groove: { swing: 66, raster: '1/8', humanise: 0 } }), 2), undefined, 'aus bypasses groove too');
 });
 
-test('model: midi only on instrument tracks and only in /2 files', () => {
+test('model: midi only on instrument tracks', () => {
   const p = projekt();
   const q = mitMidi(p, 's2', { chance: 50 });
-  const alt = kopie(q); alt.format = 'cypherdj-projekt/1'; delete alt.gruppen; delete alt.master;
-  assert.match(pruefeFehler(alt) ?? '', /midi/);
   const au = kopie(q); au.spuren[0].midi = { chance: 50 };
   assert.match(pruefeFehler(au) ?? '', /midi/);
 });
@@ -160,7 +158,7 @@ test('command: refusals', () => {
 
 test('playback: bk, rb338 (rate names to beats), wirt and rack tracks carry the key; hz and defaults', () => {
   const rate = { '1/2': 2, '1/4': 1, '1/4t': 2 / 3, '1/8': 0.5, '1/8t': 1 / 3, '1/16': 0.25, '1/16t': 1 / 6, '1/32': 0.125 };
-  const w = specProjekt(); w.format = 'cypherdj-projekt/2'; w.gruppen = []; w.master = { fader_db: 0 };
+  const w = specProjekt();
   w.spuren.push({ id: 's4', nr: 4, name: 'Pad', farbe: '#3b8de0', art: 'instrument', geraet: { art: 'intern', name: 'bk', graph: 'juno-pad', parameter: {} },
     fader_db: 0, pan: 0, mute: false, solo: false, clips: [] });
   w.spuren.push({ id: 's5', nr: 5, name: 'Rack', farbe: '#3b8de0', art: 'instrument', geraet: { art: 'rack', kette: 0,
@@ -189,7 +187,7 @@ test('playback: aus, an object without a stage, and a project without midi write
   assert.equal(JSON.stringify(uebersetze(mitMidi(mitMidi(p, 's2', VOLL), 's2', null), opt)), bytesOhne, 'removed again: the same bytes as before');
 });
 
-test('playback: a plain project with only a MIDI stage is /2 and carries the key; without a stage it stays /1', () => {
+test('playback: a plain project with only a MIDI stage is translated as cypherdj-arr/2 and carries the key; without a stage as /1', () => {
   const p = projekt();
   const ohne = uebersetze(p, opt);
   assert.equal(ohne.format, 'cypherdj-arr/1');

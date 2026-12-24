@@ -43,23 +43,23 @@ test('G1 without kanal nothing is switched: one GET, the page answer with its te
   assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.aktion]), [['GET', '/spektrum', 'lesen']]);
 });
 
-test('G1 kanal 9 while the analyser is off: regler spektrum/kanal 9, then polls until the first fresh frame and answers it', async (t) => {
+test('G1 kanal 14 (the master) while the analyser is off: regler spektrum/kanal 14, then polls until the first fresh frame and answers it', async (t) => {
   let n = 0;
   const { c, gesehen } = await aufbau(t, (m, u, k) => {
     if (m === 'POST' && u === '/regler') return [200, { ok: true, felder: { pfad: k.pfad, nach: k.nach }, quittung: { status: 5, grund: '' } }];
     n++;
     return [200, n === 1 ? AUS : n === 2 ? WARTET : n === 3 ? RAHMEN('master', 900) : RAHMEN('master', 20)];
   });
-  const r = await ruf(c, { kanal: 9 });
+  const r = await ruf(c, { kanal: 14 });
   assert.ok(!r.isError, r.content[0].text);
   const j = text(r);
   assert.equal(j.leer, false);
   assert.equal(j.kanal, 'master');
-  assert.equal(j.kanal_gesetzt, 9);
+  assert.equal(j.kanal_gesetzt, 14);
   assert.equal(j.baender.length, 29);
   assert.equal(j.veraltet, false, 'the stale frame (900 ms) was skipped, the fresh one is answered');
   const post = gesehen.find((g) => g.methode === 'POST');
-  assert.deepEqual([post.pfad, post.koerper.pfad, post.koerper.nach, post.aktion, post.werkzeug], ['/regler', 'spektrum/kanal', 9, 'kanal', 'spektrum']);
+  assert.deepEqual([post.pfad, post.koerper.pfad, post.koerper.nach, post.aktion, post.werkzeug], ['/regler', 'spektrum/kanal', 14, 'kanal', 'spektrum']);
   assert.equal(gesehen[0].methode, 'POST', 'the switch comes first');
   assert.equal(gets(gesehen), 4);
 });
@@ -86,13 +86,13 @@ test('G1 kanal 0 switches the analyser off and says so, without waiting for a fr
   assert.equal(gets(gesehen), 0, 'no poll for a frame that cannot come');
 });
 
-test('G1 a value outside 0..9 is refused naming the values, nothing is sent', async (t) => {
+test('G1 a value outside 0..14 is refused naming the values, nothing is sent', async (t) => {
   const { c, gesehen } = await aufbau(t, () => [200, AUS]);
-  for (const kanal of [10, -1, 2.5, 'master']) {
+  for (const kanal of [15, -1, 2.5, 'master']) {
     const r = await ruf(c, { kanal });
     assert.equal(r.isError, true, String(kanal));
     assert.match(r.content[0].text, /argument_ungueltig/);
-    assert.match(r.content[0].text, /0 off, 1\.\.4/);
+    assert.match(r.content[0].text, /0 off, 1\.\.9/);
   }
   assert.equal(gesehen.length, 0);
 });
@@ -113,6 +113,6 @@ test('G1 the read stays a read for a read-only key, the switch is a write', () =
 test('G1 the tool text names the argument and its values', async (t) => {
   const { c } = await aufbau(t, () => [200, AUS]);
   const d = (await c.listTools()).tools.find((x) => x.name === 'spektrum');
-  for (const wort of ['kanal', '9 = master sum', 'first fresh frame', 'Without kanal nothing is switched']) assert.ok(d.description.includes(wort), wort);
-  assert.deepEqual([d.inputSchema.properties.kanal.minimum, d.inputSchema.properties.kanal.maximum], [0, 9]);
+  for (const wort of ['kanal', '14 = master sum', 'first fresh frame', 'Without kanal nothing is switched']) assert.ok(d.description.includes(wort), wort);
+  assert.deepEqual([d.inputSchema.properties.kanal.minimum, d.inputSchema.properties.kanal.maximum], [0, 14]);
 });

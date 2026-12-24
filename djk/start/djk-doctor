@@ -3,7 +3,8 @@
 
 Usage: djk-doctor [--instanz a..i]
 Output: "[OK] text", "[NOTE] text  ->  fix" or "[PROBLEM] text  ->  fix", one line per check, in this order: the six checks of
-systemlage.sh (systemd_sitzung, echtzeit, pactl, pipewire, jack, senke), then ports, platte, surge, carla, cuda, katalog, version.
+systemlage.sh (systemd_sitzung, echtzeit, pactl, pipewire, jack, senke), then ports, outputs, platte, surge, carla, cuda, workshop, katalog,
+controllers, version.
 Exit: 0 when no line is a PROBLEM, 1 otherwise, 2 for a bad argument. A broken check is a line for that check, never a crash.
 Run it as `python3 -I`: neither this folder nor the current folder is on sys.path, so the package path is added below.
 Test hooks: CYPHERDJ_DOCTOR_FREI_BYTES (free bytes instead of the real value), SYSTEMLAGE_* (see systemlage.sh).
@@ -22,6 +23,12 @@ import ports as portregel  # noqa: E402  (docs/interfaces/ports.json)
 
 MIN_FREI = 5 * 1024 ** 3
 HAENGT = 60  # seconds for the whole systemlage.sh run (its own probe is bounded by SYSTEMLAGE_FRIST, default 15)
+USB_SYS = "/sys/bus/usb/devices"
+USB_DEV = "/dev/bus/usb"
+# the controllers the bridge drives (USB vendor, product). The vendor 17cc (Native Instruments) ones are opened as USB devices: they need the
+# udev rule djk/config/controller/70-cypher-dj-controllers.rules; the others are MIDI devices and need nothing.
+CONTROLLERS = {("17cc", "1370"): "Traktor Kontrol S8", ("17cc", "1140"): "Maschine MK2", ("09e8", "007b"): "Akai APC20",
+               ("1235", "0157"): "Launch Control 3", ("1235", "0113"): "Launchpad Mini MK3", ("1235", "0141"): "Launchkey Mini MK4"}
 
 zeilen = []  # (status, text, fix)
 
@@ -117,6 +124,54 @@ def ports(sfx, v):
         melde("OK", "the studio ports are free (" + ", ".join(str(p) for _, p, _ in wanted) + ")")
 
 
+def linked(graph, port):
+    """The targets of `port` in the output of `pw-link -l` (an unindented line per port, its links indented below as "|-> target")."""
+    targets, mine = [], False
+    for line in graph.splitlines():
+        if not line.startswith(" "):
+            mine = line.strip() == port
+        elif mine and "|->" in line:
+            targets.append(line.split("|->", 1)[1].strip())
+    return targets
+
+
+def start_state(sfx):
+    """NAME -> value of the start.env the running start wrote; empty when there is none."""
+    run = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    try:
+        with open(os.path.join(run, f"cypherdj{sfx}", "start.env"), encoding="utf-8") as f:
+            pairs = [line.rstrip("\n").partition("=") for line in f]
+    except OSError:
+        return {}
+    return {k: (v[1:-1].replace("'\\''", "'") if v[:1] == v[-1:] == "'" else v) for k, _, v in pairs}
+
+
+def outputs(sfx):
+    """Where master and headphones are really connected: the links of the running core, not the settings."""
+    graph = subprocess.run(["pw-link", "-l"], capture_output=True, text=True, timeout=10, check=False).stdout
+    kern = f"cypherdj-kern{sfx}"
+    if not any(line.strip() == f"{kern}:master_L" for line in graph.splitlines()):
+        melde("OK", "outputs: not checked, the studio is not running")
+        return
+    master = [t for side in "LR" for t in linked(graph, f"{kern}:master_{side}")]
+    cue = [t for side in "LR" for t in linked(graph, f"{kern}:cue_{side}")]
+    remedy = "choose them under SETTINGS, Audio, Headphones, then restart the studio"
+    if not master:
+        melde("NOTE", "outputs: the core runs but its master is connected to nothing", "check the audio output under SETTINGS, Audio, then restart the studio")
+    elif not cue:
+        state = start_state(sfx)
+        if state.get("CUE"):   # the core has them; the device is gone
+            melde("NOTE", f"outputs: master on {', '.join(master)}; the headphones on {state['CUE']}L, {state['CUE']}R are not connected",
+                  "plug them in again, the studio connects them by itself; if they are plugged in, restart the studio")
+        elif state.get("HP_REFUSED") == "1":
+            melde("NOTE", f"outputs: master on {', '.join(master)}; the chosen headphones could not be used when the studio started",
+                  "plug them in or choose others under SETTINGS, Audio, Headphones, then restart the studio")
+        else:
+            melde("NOTE", f"outputs: master on {', '.join(master)}; no headphones are connected", remedy)
+    else:
+        melde("OK", f"outputs: master on {', '.join(master)}; headphones on {', '.join(cue)}")
+
+
 def platte():
     import ablage
     ordner = str(ablage.heim())
@@ -151,7 +206,8 @@ TORCH_FRAGE = "try:\n import torch\nexcept Exception:\n print('NOTORCH')\nelse:\
 
 
 def cuda():
-    py = os.environ.get("CYPHERDJ_DOCTOR_VENV_PYTHON") or os.path.join(DJK, "workshop", ".venv", "bin", "python")
+    from ablage import workshop as w
+    py = os.environ.get("CYPHERDJ_DOCTOR_VENV_PYTHON") or w.installed_python(None, DJK) or os.path.join(DJK, "workshop", ".venv", "bin", "python")
     gpu = ""
     exe = shutil.which("nvidia-smi")
     if exe:
@@ -183,6 +239,22 @@ def cuda():
                       "analysis runs on the CPU")
 
 
+def workshop():
+    """Preparing own tracks (`cypher-dj workshop`): missing is a NOTE, never a PROBLEM; the studio plays without it."""
+    import json
+    from ablage import workshop as w
+    if w.installed_python(None, DJK) == w.job_python(None, DJK) is not None:
+        melde("OK", "preparing your own tracks: the workshop is set up")
+    elif w.job_python(None, DJK) is not None:
+        melde("OK", "preparing your own tracks: with CYPHERDJ_PYTHON")
+    elif w.missing(None, DJK):
+        with open(os.path.join(DJK, "config", "workshop.json"), encoding="utf-8") as f:
+            mb = json.load(f)["download_mb"]
+        melde("NOTE", "preparing your own tracks is not set up", f"run: cypher-dj workshop (downloads about {mb} MB)")
+    else:
+        melde("OK", "preparing your own tracks: the Python of this checkout has what it needs")
+
+
 def katalog():
     import sqlite3
     import ablage
@@ -204,6 +276,48 @@ def katalog():
         melde("NOTE", "the browser catalog is empty; the browser shows no audio sources", fix)
     else:
         melde("OK", f"the browser catalog holds {n} entries")
+
+
+def plugged_controllers():
+    """(names of the known controllers that are plugged in, those of them the user cannot open). Reads sysfs; opens no device."""
+    found, closed = [], []
+    try:
+        folders = sorted(os.listdir(USB_SYS))
+    except OSError:
+        return found, closed
+    for folder in folders:
+        def attr(name, d=os.path.join(USB_SYS, folder)):
+            try:
+                with open(os.path.join(d, name), encoding="utf-8") as f:
+                    return f.read().strip()
+            except OSError:
+                return ""
+        vendor = attr("idVendor").lower()
+        name = CONTROLLERS.get((vendor, attr("idProduct").lower()))
+        if not name:
+            continue
+        found.append(name)
+        if vendor == "17cc":
+            node = os.path.join(USB_DEV, f"{int(attr('busnum') or 0):03d}", f"{int(attr('devnum') or 0):03d}")
+            if not os.access(node, os.R_OK | os.W_OK):
+                closed.append(name)
+    return found, closed
+
+
+def controllers():
+    found, closed = plugged_controllers()
+    runs = laeuft("cypherdj-pult.service")
+    bridge = "the bridge runs" if runs else "the bridge is not running"
+    if not found:
+        melde("OK", f"controllers: none of the known ones is plugged in; {bridge}")
+    elif closed:
+        melde("NOTE", f"controllers: {', '.join(found)} plugged in, no access to {', '.join(closed)}; {bridge}",
+              "replug it, or log out and in")
+    elif not runs and laeuft("cypherdj-kern.service"):
+        melde("NOTE", f"controllers: {', '.join(found)} plugged in, but {bridge} while the studio runs",
+              f"run: {os.path.join(HIER, 'djk-baustein')} pult an")
+    else:
+        melde("OK", f"controllers: {', '.join(found)} plugged in; {bridge}" + ("" if runs else " (it starts with the studio)"))
 
 
 def version():
@@ -254,11 +368,14 @@ def main(argv):
     v = 1000 * (ord(inst) - 96) if inst else 0
     pruefe("system", systemlage)
     pruefe("ports", lambda: ports(sfx, v))
+    pruefe("outputs", lambda: outputs(sfx))
     pruefe("disk", platte)
     pruefe("surge", surge)
     pruefe("carla", carla)
     pruefe("cuda", cuda)
+    pruefe("workshop", workshop)
     pruefe("catalog", katalog)
+    pruefe("controllers", controllers)
     pruefe("version", version)
     for status, text, fix in zeilen:
         print(f"[{status}] {text}" + (f"  ->  {fix}" if fix else ""))

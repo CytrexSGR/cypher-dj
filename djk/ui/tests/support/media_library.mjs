@@ -122,7 +122,7 @@ const ATTRAPPE_START_CAP_MS = 60000;
 async function warteAufStapel(bedingung, capMs = 30000) {
   for (const t0 = Date.now(); !bedingung() && Date.now() - t0 < capMs; ) await warte(10);
 }
-export async function stapel(t, { mediathek, python, bestand, einleserModul, sammlungen, loops, katalog, vorhoeren, musterBibliothek, musterSets, musterStarter, musterOrdner, welleFfmpeg, welleZeitlimit, loopWerkzeug, proj, geraete, stems, lernen, presets, kollektionen, attrappe, portFristMs, reglerVorbelegt = true, auftragEcht = false } = {}) {
+export async function stapel(t, { mediathek, python, bestand, einleserModul, sammlungen, loops, katalog, vorhoeren, musterBibliothek, musterSets, musterStarter, musterOrdner, welleFfmpeg, welleZeitlimit, loopWerkzeug, proj, geraete, stems, lernen, presets, kollektionen, attrappe, portFristMs, reglerVorbelegt = true, auftragEcht = false, workshopMissing } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mt-'));
   const ab = path.join(fs.mkdtempSync('/dev/shm/djk-mt-test-'), 'material');
   fs.mkdirSync(ab, { recursive: true });
@@ -166,7 +166,7 @@ export async function stapel(t, { mediathek, python, bestand, einleserModul, sam
     // D1 S2: nie ~/.cache oder /dev/shm der Instanz. Fix3 G8: Projektwurzel, Arbeitsordner und damit auch <arbeitsordner>.zaehler (Spec 6.31) liegen im
     // eigenen tmp-Ordner des Stapels, den t.after wegräumt (vorher tmpd(): je Lauf ein djk-proj-*, ein djk-arr-* und ein .zaehler unter TMPDIR, nie entfernt)
     proj: { wurzel: path.join(tmp, 'proj'), ...(proj ?? {}), arbeitsordner },
-    stems,
+    stems, workshopMissing,
     geraete: { konfigPfad: path.join(tmp, 'geraete.json'), kantenPfad: path.join(tmp, 'eingaenge-kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }), ...(geraete ?? {}) },
     lernen: { ordner: path.join(tmp, 'controller'), geraeteKonfig: path.join(tmp, 'geraete.json'), ...(lernen ?? {}) },   // S19: never ~/.config
     ...(presets ? { presets } : {}), ...(kollektionen ? { kollektionen } : {}) };   // 1.16 rest T1.4: only when given, the default stays unchanged

@@ -65,9 +65,9 @@ test('playback: the key rides with the track only when it has the field; a track
 });
 
 test('the file check accepts the field on a track device and refuses a bad list and a rack member', () => {
-  assert.doesNotThrow(() => pruefeGeraet(bk({ modulation: [SLOT] }), 'geraet', true));
-  assert.throws(() => pruefeGeraet(bk({ modulation: [{ ...SLOT, kurve: 'zack' }] }), 'geraet', true), /modulation/);
-  assert.throws(() => pruefeGeraet(bk({ modulation: [SLOT] }), 'geraet', true, true), /rack member/);
+  assert.doesNotThrow(() => pruefeGeraet(bk({ modulation: [SLOT] }), 'geraet'));
+  assert.throws(() => pruefeGeraet(bk({ modulation: [{ ...SLOT, kurve: 'zack' }] }), 'geraet'), /modulation/);
+  assert.throws(() => pruefeGeraet(bk({ modulation: [SLOT] }), 'geraet', true), /rack member/);
 });
 
 // ---- presets

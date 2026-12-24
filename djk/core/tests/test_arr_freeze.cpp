@@ -48,7 +48,7 @@ int main() {
     PRUEF(f.daten[2] == 0.0f);
     PRUEF(f.daten[2 * 4 * SPB] == 1.0f && f.daten[2 * 5 * SPB] == 1.0f);  // Beat 4 (bis) und 5 im Nachlauf
     PRUEF(f.daten[2 * 6 * SPB] == -9.0f);                                 // hinter dem Ende nichts geschrieben
-    PRUEF_NAH(t.l[256], (0.5011872 + 1.0) * 0.70710678, 1e-5);          // Ausgang: Spur 1 mit −6 dB, Spur 2 mit 0 dB, Pan Mitte
+    PRUEF_NAH(t.l[256], 0.5011872 + 1.0, 1e-5);                         // output: track 1 at -6 dB, track 2 at 0 dB, pan centre (0 dB)
     PRUEF(t.arr.hole_freeze_gestartet() == 256 && t.arr.hole_freeze_gestartet() == -1);
     cdj::ArrFreeze* fertig = t.arr.hole_freeze_fertig();
     PRUEF(fertig == &f && f.status == 0 && f.ende_s == 256 + 6 * SPB && !t.arr.hole_freeze_fertig());

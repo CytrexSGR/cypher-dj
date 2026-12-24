@@ -290,6 +290,76 @@ test('every command is one undo step (and redo brings it back)', async (t) => {
   }
 });
 
+// The harmony track is a state (an entry holds until the next): after a time operation every clip plays in the keys it played in before.
+const harmonie = (...e) => ({ befehl: 'harmonie_setzen', eintraege: e.map(([beat, grundton]) => ({ beat, grundton, skala: 'minor' })) });
+const toene = (p) => p.harmonie.eintraege.map((e) => [e.beat, e.grundton]);
+const tonBei = (p, x) => p.harmonie.eintraege.filter((e) => e.beat <= x).at(-1)?.grundton;
+// the key under every fourth beat of a clip
+const toeneVon = (p, id) => { const c = clip(p, id); return [0, 4, 8, 12].map((b) => tonBei(p, c.start_beat + b)); };
+
+test('zeit_einfuegen moves the harmony track with the clips; the key on beat 0 also holds the inserted time', () => {
+  const p = lauf(drei(), harmonie([0, 0], [16, 5], [24, 7]));
+  assert.deepEqual(toene(lauf(p, { befehl: 'zeit_einfuegen', beat: 16, beats: 8 })), [[0, 0], [24, 5], [32, 7]]);
+  assert.deepEqual(toene(lauf(p, { befehl: 'zeit_einfuegen', beat: 0, beats: 16 })), [[0, 0], [32, 5], [40, 7]]);
+  assert.deepEqual(toene(lauf(drei(), harmonie([8, 3]), { befehl: 'zeit_einfuegen', beat: 0, beats: 16 })), [[24, 3]]);
+});
+
+test('zeit_entfernen: the key in effect at the end of the removed range holds from the cut on', () => {
+  const weg = (...e) => toene(lauf(drei(), ...MITTE_LEER, harmonie(...e), { befehl: 'zeit_entfernen', beat: 16, beats: 16 }));
+  assert.deepEqual(weg([0, 0], [16, 5], [24, 7], [40, 2]), [[0, 0], [16, 7], [24, 2]]);
+  assert.deepEqual(weg([0, 0], [32, 5]), [[0, 0], [16, 5]]);
+  assert.deepEqual(weg([0, 0], [40, 5]), [[0, 0], [24, 5]]);
+  assert.deepEqual(weg([0, 0], [20, 5], [32, 0]), [[0, 0]], 'a change that only repeats the key before it goes');
+});
+
+test('abschnitt_verschieben: keys and comments go with their section, also a key that is only carried over from before', () => {
+  for (const eintraege of [[[0, 0], [16, 5], [24, 7]], [[0, 0]], [[0, 0], [8, 2], [32, 4]]]) {
+    let p = lauf(drei(), harmonie(...eintraege), { befehl: 'kommentar_setzen', beat: 2, text: 'intro' }, { befehl: 'kommentar_setzen', beat: 18, text: 'break' });
+    p = lauf(p, { befehl: 'abschnitt_neu', nach: 'a3' });   // writes the section list, a3 keeps its clips
+    const vorher = Object.fromEntries(['c1', 'c2', 'c3'].map((id) => [id, toeneVon(p, id)]));
+    const q = lauf(p, { befehl: 'abschnitt_verschieben', id: 'a1', richtung: 1 });
+    assert.deepEqual(starts(q), { c1: 16, c2: 0, c3: 32, c4: 0 });
+    for (const id of ['c1', 'c2', 'c3']) assert.deepEqual(toeneVon(q, id), vorher[id], `${id} ${JSON.stringify(eintraege)}`);
+    assert.deepEqual(q.kommentare.map((k) => [k.beat, k.text]), [[2, 'break'], [18, 'intro']]);
+    assert.equal(pruefeFehler(q), null);
+  }
+});
+
+test('abschnitt_duplizieren: the copy plays in the keys of its section; loeschen and laenge keep the keys of what stays', () => {
+  const p = lauf(drei(), harmonie([0, 0], [8, 2], [16, 5]), { befehl: 'abschnitt_neu', nach: 'a3' });
+  const d = lauf(p, { befehl: 'abschnitt_duplizieren', id: 'a1', als: 'kopie' });
+  const kopie1 = d.spuren[0].clips.find((c) => c.start_beat === 16);
+  assert.deepEqual(toeneVon(d, kopie1.id), [0, 0, 2, 2]);
+  assert.deepEqual([toeneVon(d, 'c1'), toeneVon(d, 'c2')], [[0, 0, 2, 2], [5, 5, 5, 5]]);
+  const l = lauf(p, { befehl: 'abschnitt_loeschen', id: 'a1' });
+  assert.deepEqual(toeneVon(l, 'c2'), [5, 5, 5, 5]);
+});
+
+// Before its first entry a track that follows the lane plays the project key, C minor without one (playback_fx.ts): that stretch keeps it too.
+test('a section that starts before the first chord keeps playing the project key after verschieben and duplizieren', () => {
+  const gilt = (p, x) => p.harmonie.eintraege.filter((e) => e.beat <= x).at(-1) ?? p.tonart ?? { grundton: 0, skala: 'minor' };
+  const spielt = (p, start) => [0, 4, 8, 12].map((b) => { const k = gilt(p, start + b); return `${k.grundton} ${k.skala}`; });
+  const faelle = [[null, [[8, 3]]], [null, [[16, 5]]], [{ grundton: 9, skala: 'major' }, [[8, 3], [32, 5]]], [null, [[40, 2]]], [null, [[16, 0]]]];
+  for (const [tonart, eintraege] of faelle) {
+    const fall = JSON.stringify([tonart, eintraege]);
+    let p = tonart ? lauf(drei(), { befehl: 'tonart_setzen', ...tonart }) : drei();
+    p = lauf(p, harmonie(...eintraege), { befehl: 'abschnitt_neu', nach: 'a3' });
+    const vorher = Object.fromEntries(['c1', 'c2', 'c3'].map((id) => [id, spielt(p, clip(p, id).start_beat)]));
+    for (const [id, richtung] of [['a1', 1], ['a2', 1], ['a2', -1], ['a3', -1]]) {
+      const q = lauf(p, { befehl: 'abschnitt_verschieben', id, richtung });
+      for (const c of ['c1', 'c2', 'c3']) assert.deepEqual(spielt(q, clip(q, c).start_beat), vorher[c], `${c} ${id} ${richtung} ${fall}`);
+      assert.equal(pruefeFehler(q), null, fall);
+    }
+    for (const [id, c, ab] of [['a1', 'c1', 16], ['a2', 'c2', 32]]) {
+      const d = lauf(p, { befehl: 'abschnitt_duplizieren', id, als: 'kopie' });
+      assert.deepEqual(spielt(d, ab), vorher[c], `copy of ${id} ${fall}`);
+      assert.deepEqual(spielt(d, clip(d, c).start_beat), vorher[c], `${c} after duplicating ${id} ${fall}`);
+      assert.deepEqual(spielt(d, clip(d, 'c3').start_beat), vorher.c3, `c3 after duplicating ${id} ${fall}`);
+      assert.equal(pruefeFehler(d), null, fall);
+    }
+  }
+});
+
 test('a project without the new commands is unchanged: no marker, no sections written by other commands', () => {
   const p = drei();
   assert.equal(p.tracker, undefined);

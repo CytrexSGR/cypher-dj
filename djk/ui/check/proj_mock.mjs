@@ -30,7 +30,7 @@ const kopie = (x) => JSON.parse(JSON.stringify(x));
 class Fehl extends Error { constructor(code, fehler, text) { super(text ?? grundText(fehler)); this.code = code; this.fehler = fehler; } }
 
 export function neuesProjekt(name) {
-  return { format: 'cypherdj-projekt/2', name, rev: 1, wiedergabe_rev: 1, tempo_bpm: 120, taktart: [4, 4],
+  return { format: 'cypherdj-projekt/4', name,rev: 1, wiedergabe_rev: 1, tempo_bpm: 120, taktart: [4, 4],
     loop: { an: false, von_beat: 0, bis_beat: 32 }, metronom: { an: false, pegel_db: -12, ziel: 'master' }, spuren: [], gruppen: [], master: { fader_db: 0 } };
 }
 

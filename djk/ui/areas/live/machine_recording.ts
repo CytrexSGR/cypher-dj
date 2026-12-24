@@ -18,6 +18,7 @@
 import type { Projekt, Spur } from '../../project/model.ts';
 import type { MaschinenZelle, Note } from '../../project/model_types.ts';
 import { artenVon } from '../../project/machine_kind.ts';
+import { pultPlaceIds } from '../../../contract/pult.ts';
 import { flushBefehl, flushFaellig, inhaltsUnterschied, laengeSchritte, spieleTakeNach, type AufModus, type AufNote, type NoteOhneId } from '../../project/machine_recording.ts';
 import {
   durchlaufBeats, EINSPIEL_VORGABE, einspielNote, einzaehlStart, einzaehlZahl, latenzBeats, latenzSamples, naechsterDurchlauf, rasterBeats, tragbar,
@@ -79,6 +80,7 @@ interface Take {
   pend: Map<number, Eintrag[]>;      // slot -> notes waiting for their flush
   offen: Map<number, Offen>;         // pitch -> the note that is still held
   geflusht: Map<number, string>;     // slot -> the pass (anchor/pass number) flushed last
+  gesperrt: Map<number, { mal: number; ab_ms: number }>;   // slot -> refusals by a lock in a row, and when the next tick may try again
   stufen: Stufe[]; flug: Promise<unknown>; zu: boolean; verworfen: boolean; gesendet: string;
   stand: Map<number, string> | null;   // an ended take: slot -> the cell as this take's own last write left it (a different cell later = hand work)
   eigen: boolean;                       // the write in flight is this take's own (flush or undo)
@@ -96,6 +98,7 @@ function wirksam(x: Spiegel, beat: number | null): { slot: number; ab: number } 
 
 export class MaschinenAufnahme {
   private readonly takes = new Map<string, Take>();
+  private readonly nachzuegler = new Set<Take>();   // ended takes whose last notes wait for the load lock to go
   private readonly einst = new Map<string, EinspielEinstellung>();   // per track: what the play-in bar holds (outlives a take)
   private readonly startArt = new Map<string, StartArt>();
   private klickAn = false;
@@ -262,7 +265,7 @@ export class MaschinenAufnahme {
         this.melde(alt); continue;
       }
       const g = tor(e.spur_id) ?? { ab: null, zaehlt: false };
-      const t: Take = { platz: e.platz, nr: e.nr, spur_id: e.spur_id, modus, quelle, lauf: ++this.laeufe, pend: new Map(), offen: new Map(), geflusht: new Map(), stufen: alt?.stufen ?? [],   // a re-arm continues the levels of the ended take
+      const t: Take = { platz: e.platz, nr: e.nr, spur_id: e.spur_id, modus, quelle, lauf: ++this.laeufe, pend: new Map(), offen: new Map(), geflusht: new Map(), gesperrt: new Map(), stufen: alt?.stufen ?? [],   // a re-arm continues the levels of the ended take
         flug: alt?.flug ?? Promise.resolve(), zu: false, verworfen: false, gesendet: '', stand: null, eigen: false, ueberholt: false, ab: g.ab, zaehlt: g.zaehlt,
         passKey: '', passN: 0 };
       this.takes.set(e.spur_id, t);
@@ -290,7 +293,10 @@ export class MaschinenAufnahme {
     for (const slot of [...t.pend.keys()]) this.flushe(t, slot);
     await t.flug;
     // the take ends, its undo levels stay (aufnahme_zurueck) until the machine goes (behalte) or a new core generation (vergiss)
-    if (this.takes.get(t.spur_id) === t) { if (t.stufen.length === 0) this.takes.delete(t.spur_id); else this.merkeStand(t); this.melde(t, true); }
+    if (this.takes.get(t.spur_id) === t) {
+      if (t.stufen.length === 0 && !this.nachzuegler.has(t)) this.takes.delete(t.spur_id); else this.merkeStand(t);
+      this.melde(t, true);
+    }
   }
 
   // the cells of the slots an ended take recorded into, as they are now
@@ -430,7 +436,7 @@ export class MaschinenAufnahme {
         }
       }
       for (const slot of [...t.pend.keys()]) {
-        if (!t.pend.get(slot)?.length) continue;
+        if (!t.pend.get(slot)?.length || Date.now() < (t.gesperrt.get(slot)?.ab_ms ?? 0)) continue;
         const x = this.h.spiegel(t.spur_id), w = x ? wirksam(x, jetzt) : null;
         if (x && w && w.slot === slot) {
           const pb = this.h.pass(t.platz, t.spur_id, slot);
@@ -464,7 +470,7 @@ export class MaschinenAufnahme {
     let vorher = new Set<string>(), entfernt: Kopie[] = [], geplant = false;
     let a: Antwort;
     try {
-      a = await this.h.schreibe(t.platz, t.quelle, `Machine ${t.platz}: record unit ${t.nr}`, (p) => {
+      a = await this.h.schreibe(t.platz, t.quelle, `Machine ${pultPlaceIds[t.platz - 1]}: record unit ${t.nr}`, (p) => {
         t.eigen = true;
         vorher = new Set(); entfernt = []; geplant = false;
         const e = this.h.maschineDa(p, t.platz);
@@ -477,28 +483,45 @@ export class MaschinenAufnahme {
         entfernt = z.noten.filter((n) => weg.has(n.id)).map(({ id, ...rest }) => ({ ...rest, alt: id }));
         return [cmd];
       });
-    } catch (e) { t.eigen = false; this.h.log({ ereignis: 'maschine_aufnahme_fehler', text: String(e) }); return; }
+    } catch (e) {
+      // the load lock of a freeze, export, bounce or PLAY+REC throws instead of answering: the same transient refusal
+      if (!(e instanceof ProjFehler && e.fehler === 'beschaeftigt')) { t.eigen = false; this.h.log({ ereignis: 'maschine_aufnahme_fehler', text: String(e) }); return; }
+      a = { code: e.code, j: { fehler: e.fehler } };
+    }
     t.eigen = false;
     if (a.code !== 200) {
       const grund = (a.j as { fehler?: string } | null)?.fehler ?? String(a.code);
-      this.h.log({ ereignis: 'maschine_aufnahme_abgelehnt', text: `flush of unit ${t.nr} slot ${slot} refused: ${grund}` });
+      // one line per lock: a running take that is still locked out has said so
+      const wieder = grund === 'beschaeftigt' && !t.zu && t.gesperrt.has(slot);
+      if (versuch <= 5 && !wieder) this.h.log({ ereignis: 'maschine_aufnahme_abgelehnt', text: `flush of unit ${t.nr} slot ${slot} refused: ${grund}` });
       if (grund === 'beschaeftigt' && !t.verworfen) {   // transient
         if (t.zu) {   // the take has ended, no later pass will flush it: try again shortly, the notes must not be lost
           if (versuch < 5) { await new Promise((r) => setTimeout(r, 100 * (versuch + 1))); return this.schreibeFlush(t, slot, eintraege, ersetzen, versuch + 1); }
+          // the lock lasts: come back every second, without holding up the disarm or an undo that wait on this chain
+          this.nachzuegler.add(t);
+          setTimeout(() => {
+            this.nachzuegler.delete(t);
+            t.flug = t.flug.then(() => (t.verworfen ? undefined : this.schreibeFlush(t, slot, eintraege, ersetzen, versuch + 1)));
+          }, 1000).unref();
           return;
         }
         t.pend.set(slot, [...eintraege, ...(t.pend.get(slot) ?? [])]);   // the notes wait for the next pass
         t.geflusht.delete(slot);
+        // the next tick tries once more at once; a lock that lasts is asked once a second, not at every /uhr
+        const mal = (t.gesperrt.get(slot)?.mal ?? 0) + 1;
+        t.gesperrt.set(slot, { mal, ab_ms: mal > 1 ? Date.now() + 1000 : 0 });
         this.melde(t);
       }
       return;
     }
+    t.gesperrt.delete(slot);
     if (!geplant) return;
     const z = (a.j as { projekt?: Projekt }).projekt?.spuren.find((x) => x.id === t.spur_id)?.mzellen?.[slot - 1];
     const hinzu = (z?.noten ?? []).filter((n) => !vorher.has(n.id)).map((n) => n.id);
     if (hinzu.length === 0 && entfernt.length === 0) return;
     t.stufen.push({ slot, hinzu, entfernt, lauf: t.lauf, gruppen: [{ ersetzen, eintraege }] });
     if (t.stufen.length > STUFEN_MAX) t.stufen.shift();
+    if (t.zu) this.merkeStand(t);
     this.melde(t);
   }
 
@@ -513,7 +536,7 @@ export class MaschinenAufnahme {
       let vorher = new Set<string>();
       let a: Antwort;
       try {
-        a = await this.h.schreibe(platz, quelle, `Machine ${platz}: undo recorded pass`, (p) => {
+        a = await this.h.schreibe(platz, quelle, `Machine ${pultPlaceIds[platz - 1]}: undo recorded pass`, (p) => {
         t.eigen = true;
         vorher = new Set();
         const s = this.h.maschineDa(p, platz).spuren.find((x) => x.id === spur_id), z = s?.mzellen?.[st.slot - 1];
@@ -561,7 +584,7 @@ export class MaschinenAufnahme {
       let basis: Note[] = [], geplant = false;
       let a: Antwort;
       try {
-        a = await this.h.schreibe(platz, quelle, `Machine ${platz}: requantise recorded take`, (p) => {
+        a = await this.h.schreibe(platz, quelle, `Machine ${pultPlaceIds[platz - 1]}: requantise recorded take`, (p) => {
           t.eigen = true;
           basis = []; geplant = false;
           const e = this.h.maschineDa(p, platz), s = e.spuren.find((x) => x.id === spur_id), z = s?.mzellen?.[st.slot - 1];
@@ -607,6 +630,7 @@ export class MaschinenAufnahme {
 
   // after a project write: a take whose track is gone (a cleared or replaced machine) ends without a write
   behalte(ids: Set<string>): void {
+    for (const t of this.nachzuegler) if (!ids.has(t.spur_id)) t.verworfen = true;   // re-armed tracks left the take map
     for (const [id, t] of [...this.takes]) {
       if (ids.has(id)) continue;
       t.verworfen = true; t.zu = true;

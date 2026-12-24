@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Callable
 
 import ablage as _tabelle   # the storage table package djk/ablage
+from ablage import workshop as _werkstatt
 
 from . import paths as pfade, pruefen
 
@@ -52,9 +53,10 @@ def _erzeuger() -> dict[str, dict[str, str]]:
 
 
 def _python_vorgabe(env: dict) -> str:
-    """CYPHERDJ_PYTHON, else the workshop venv, else the venv of the repo root, else this interpreter (the order of server_kopf.ts)."""
-    kandidaten = [env.get("CYPHERDJ_PYTHON"), str(DJK / "workshop" / ".venv" / "bin" / "python"), str(DJK.parent / ".venv" / "bin" / "python")]
-    return next((p for p in kandidaten if p and os.path.exists(p)), sys.executable)
+    """CYPHERDJ_PYTHON, else the workshop next to the code, else the user's workshop (`cypher-dj workshop`), else the venv of the repo root,
+    else this interpreter (the order of ui/workshop.ts)."""
+    repo_venv = DJK.parent / ".venv" / "bin" / "python"
+    return _werkstatt.job_python(env, DJK) or (str(repo_venv) if repo_venv.exists() else sys.executable)
 
 
 @dataclass(frozen=True)
@@ -269,8 +271,11 @@ def _abschnitte_fertig(sha: str, pfad: str, ctx: Kontext) -> bool:
 
 
 def _abschnitte_befehl(sha: str, pfad: str, ctx: Kontext) -> list[str]:
-    b = [ctx.python, "-m", "werkstatt.run_abschnitte", "--material", _mid(sha), "--wurzel", str(ctx.inhalt)]
-    return b + (["--bestand", str(ctx.bestand)] if ctx.bestand else [])
+    # the material: the deck store's once the track was rendered (its audio copy and bar one corrections lie there), else the analysis store's,
+    # which holds no copy of the audio: the source file is named then
+    gerendert = ctx.bestand is not None and (ctx.bestand / _mid(sha) / "material.json").is_file()
+    return [ctx.python, "-m", "werkstatt.run_abschnitte", "--material", _mid(sha), "--wurzel", str(ctx.inhalt),
+            *(["--bestand", str(ctx.bestand)] if gerendert else ["--bestand", str(ctx.analyse), "--quelle", pfad])]
 
 
 def _render_fertig(sha: str, pfad: str, ctx: Kontext) -> bool:

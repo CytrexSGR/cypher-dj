@@ -1,6 +1,6 @@
 // Export finding 13: the render reports the gain reduction of the production master limiter (the `lim` stage on the PM chain), not only the set limiter behind the tap.
-// One track with a 0.25 sine (-12 dBFS peak, -15 dB at the PM after the -3 dB centre pan law) feeds the PM chain [utility, lim]; the limiter ceiling is -6 dB.
-// The utility gain is the knob of the finding: +12 dB drives the limiter by about 3 dB, +13.5 dB by about 4.5 dB, so the two numbers must differ by about the
+// One track with a 0.25 sine (-12 dBFS peak, also -12 dB at the PM: centre pan is 0 dB) feeds the PM chain [utility, lim]; the limiter ceiling is -6 dB.
+// The utility gain is the knob of the finding: +12 dB drives the limiter by about 6 dB, +13.5 dB by about 7.5 dB, so the two numbers must differ by about the
 // 1.5 dB of the gain step (the old limiter_db_max, the set limiter behind the tap, did not move).
 // Also: with no lim stage on the PM the fields are 0 and pm_limiter_stufen is 0; a quiet gain (0 dB) gives no reduction; p95 never exceeds max.
 #include <cmath>
@@ -52,11 +52,11 @@ int main() {
               leise.pm_limiter_db_max, leise.pm_limiter_db_p95, g12.pm_limiter_db_max, g12.pm_limiter_db_p95, g135.pm_limiter_db_max, g135.pm_limiter_db_p95,
               g12.pm_limiter_stufen, ohne.pm_limiter_stufen, ohne.pm_limiter_db_max, g12.limiter_db_max, g135.limiter_db_max);
   PRUEF(leise.pm_limiter_stufen == 1 && g12.pm_limiter_stufen == 1 && g135.pm_limiter_stufen == 1);
-  PRUEF(leise.pm_limiter_db_max < 0.2f);                                           // -15 dBFS under a -6 dB ceiling: nothing to reduce
-  PRUEF(g12.pm_limiter_db_max > 2.0f && g12.pm_limiter_db_max < 4.0f);             // about 3 dB
+  PRUEF(leise.pm_limiter_db_max < 0.2f);                                           // -12 dBFS under a -6 dB ceiling: nothing to reduce
+  PRUEF(g12.pm_limiter_db_max > 5.0f && g12.pm_limiter_db_max < 7.0f);             // about 6 dB
   PRUEF(g135.pm_limiter_db_max - g12.pm_limiter_db_max > 1.0f);                    // the 1.5 dB gain step shows up in the number
   PRUEF(g135.pm_limiter_db_p95 - g12.pm_limiter_db_p95 > 1.0f);
-  PRUEF(g12.pm_limiter_db_p95 <= g12.pm_limiter_db_max + 1e-4f && g12.pm_limiter_db_p95 > 2.0f);
+  PRUEF(g12.pm_limiter_db_p95 <= g12.pm_limiter_db_max + 1e-4f && g12.pm_limiter_db_p95 > 5.0f);
   PRUEF(ohne.pm_limiter_stufen == 0 && ohne.pm_limiter_db_max == 0.0f && ohne.pm_limiter_db_p95 == 0.0f);   // no lim stage: nothing to report
   PRUEF_ENDE();
 }

@@ -1,6 +1,6 @@
 # ADR 019: Surface later
 
-- **Status:** accepted
+- **Status:** accepted; overtaken in part (2026-12-20): the page server `djk/ui` sends commands to the core directly; see `MAP.md`
 - **Date:** 2026-09-23
 - **Requirements carried:** A24, A25, A1, A4
 - **Related to:** ADR 001, 013, 014, 018

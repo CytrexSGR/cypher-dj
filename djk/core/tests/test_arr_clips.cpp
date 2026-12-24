@@ -1,7 +1,7 @@
 // D1 K1 Slice 5: Audio-Clip-Stimmen des Moduls Arrangement (Spec D1 2.2, A2, A5). Einsatz sample-genau (±0), Offset,
 // Gain, Ein-/Ausblende des Clips, Einstieg mitten im Clip mit 32-Sample-Einblende, Kurzblende an der Naht (endet auf
 // dem Naht-Sample), Kurzblende beim Stopp (beginnt auf dem Stopp-Sample), Tausch (unverändert ohne Blende, geändert
-// mit Ausklang), Pool-Grenze. Pan in der Mitte: Faktor cos(π/4) = 0,70710677 (Gesetz −3 dB).
+// mit Ausklang), Pool-Grenze. Centre pan: factor 1 (balance law, 0 dB).
 // Mutationen: ARR_CLIP_BLOCKANFANG (Fall 1), ARR_EINSTIEG_OHNE_RAMPE (Fall 4), ARR_NAHT_HART (Fall 6),
 // ARR_TAUSCH_OHNE_BINDUNG (Fall 8) machen den Test rot.
 #include "arr_build.h"
@@ -11,7 +11,7 @@ using namespace arrtest;
 using cdj::ArrArt;
 
 static constexpr int64_t V = 537;
-static const double MITTE = 0.70710677;
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 
 int main() {
   {  // 1: zwei Impuls-Clips auf Beat 0 und 1, Start sofort bei 0: Einsätze 793 und 23 293, sonst Stille

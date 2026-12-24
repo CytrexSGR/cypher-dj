@@ -1,4 +1,5 @@
 // Loop slots L1, L2: the loop of a module group, the position of the playhead inside it and the beat grid (public/loop_wave.js).
+import { pultPlaces } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loopVonGruppe, loopPosition, raster } from '../public/loop_wave.js';
@@ -66,7 +67,7 @@ test('rec: quelle names the tap, summe is the alias for strom_summe, the default
 });
 
 test('rec: unknown quelle is unbekannte_quelle, quelle with summe is argument_doppelt, nothing reaches the kern', async () => {
-  for (const q of ['x', 'container/5', 'Master', '', 7]) {
+  for (const q of ['x', `container/${pultPlaces + 1}`, 'Master', '', 7]) {
     const r = await recLauf({ quelle: q });
     assert.deepEqual([r.antwort.code, r.antwort.j.fehler], [400, 'unbekannte_quelle'], String(q));
     assert.equal(r.gesendet.length, 0);

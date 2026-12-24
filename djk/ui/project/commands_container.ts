@@ -1,27 +1,30 @@
-// Container commands (container core M3): which kind of thing sits in each of the four places of the live container (`plaetze`), the strom tracks of the
-// strudel module, and their sends. A place change is one command, so one undo step and one playback swap. A SEQ deck, a loop deck and the strudel module
+// Container commands (container core M3): which kind of thing sits in each place of the live container (`plaetze`), the strom tracks of the
+// strudel module, and their sends. A place change is one command, so one undo step and one playback swap. A SEQ deck and the strudel module
 // are parked, never deleted: a group that no place holds stays with its tracks and returns (silent) and is reused by the next platz_setzen of its kind.
+// The loop player sits in its own fixed place and never moves.
 // A machine has no reuse and no cap, so it is removed with its tracks and returns when it leaves its place (verwaist.ts says when something still uses
 // it: then it is parked as before). verwaist_raeumen removes the leftovers of projects from before.
 import {
-  MAX_RETURNS, MAX_SPUREN, MAX_STROEME, PLATZ_TYPEN, FADER_MIN, SPUR_FARBEN, neueId, LOOP_SEND_MAX, loopDeckGruppe, platzVonGruppe, strudelGruppe, stromSpur,
+  MAX_RETURNS, MAX_SPUREN, MAX_STROEME, PLATZ_TYPEN, FADER_MIN, SPUR_FARBEN, neueId, LOOP_SEND_MAX, platzVonGruppe, strudelGruppe, stromSpur,
   type Gruppe, type Platz, type PlatzTyp, type Projekt,
 } from './model.ts';
 import { ab, erlaube, gruppeVon, idArg, PRO_BEFEHL, spurVon, text, zahl, type Handler } from './commands_helpers.ts';
-import { legeLoopdeckAn } from './commands_loopdeck.ts';
+import { spielerGruppe } from './commands_loopdeck.ts';
 import { legeSeqGruppeAn } from './commands_group.ts';
 import { benenneMaschine, ersetzeMaschine } from './commands_machine.ts';
 import { verwaisteGruppen } from './verwaist.ts';
+import { isInputPair, playerOfPlace, pultInputPairs, pultPlaces } from '../../contract/pult.ts';
+import { DEVICE_NAME_MAX, type PlaceNumber } from './model_types.ts';
 
-// The HALL and DELAY return of the strudel module: the same room and dotted delay as a loop deck's (commands_loopdeck.ts), so one sound per kind
+// The HALL and DELAY return of the strudel module: the same room and dotted delay as the loop player's (commands_loopdeck.ts), so one sound per kind
 const STROM_HALL = { decay: 0.25, groesse: 0.15, pre: 0, highcut: 0.7 } as const;
 const STROM_DELAY = { graph: 'fx-delay-sync', werte: { k1: 0.3889, k2: 0.5 } } as const;
 
 // The group a place takes: the named one (it must be a top group of the right kind that no other place holds), or a new one where the type can make it.
-function gruppeFuer(p: Projekt, platz: number, typ: 'strudel' | 'seq' | 'loops' | 'stems' | 'maschine',
+function gruppeFuer(p: Projekt, platz: number, typ: 'strudel' | 'seq' | 'stems' | 'maschine',
   gid: string | undefined, ctx: Parameters<Handler>[2]): Gruppe {
   const art = (g: Gruppe): boolean => !g.ausgang && (typ === 'strudel' ? g.strudel !== undefined : typ === 'seq' ? g.seq !== undefined
-    : typ === 'maschine' ? g.maschine !== undefined : typ === 'loops' ? g.loopdeck !== undefined : g.modul !== undefined);
+    : typ === 'maschine' ? g.maschine !== undefined : g.modul !== undefined);
   const aktuell = p.plaetze![platz - 1];
   if (gid !== undefined) {
     const g = gruppeVon(p, gid);
@@ -44,21 +47,23 @@ function gruppeFuer(p: Projekt, platz: number, typ: 'strudel' | 'seq' | 'loops' 
     g.strudel = {};
     return g;
   }
-  if (typ === 'seq') {
-    if (aktuell.typ === 'seq') ab('seq_belegt', `place ${platz} already holds a SEQ deck`);
-    // a parked SEQ deck (no place holds it) comes back first, the earliest one first: parking is not deleting,
-    // so the patterns in it stay reachable and orphans do not pile up
-    const parkt = (p.gruppen ?? []).find((g) => g.seq !== undefined && !g.ausgang && platzVonGruppe(p, g.id) === null);
-    return parkt ?? legeSeqGruppeAn(p, platz, ctx);
+  if (aktuell.typ === 'seq') ab('seq_belegt', `place ${platz} already holds a SEQ deck`);
+  // a parked SEQ deck (no place holds it) comes back first, the earliest one first: parking is not deleting,
+  // so the patterns in it stay reachable and orphans do not pile up
+  const parkt = (p.gruppen ?? []).find((g) => g.seq !== undefined && !g.ausgang && platzVonGruppe(p, g.id) === null);
+  return parkt ?? legeSeqGruppeAn(p, platz, ctx);
+}
+
+// The entry of an audio input: the name of the device, and the pair it is on now (a hint between two entries of one name). No group, no track:
+// it is heard on the strip.
+function inputPlatz(a: Record<string, unknown>): Platz {
+  const device = a.device;
+  if (typeof device !== 'string' || device.length < 1 || device.length > DEVICE_NAME_MAX) {
+    return ab('argument_ungueltig', `device: a name of 1..${DEVICE_NAME_MAX} characters expected`);
   }
-  // loops: deck identity 1, then 2; a place that already holds a deck, or both decks existing (placed or parked): refused
-  if (aktuell.typ === 'loops') ab('platz_belegt', `place ${platz} already holds a loop deck`);
-  // a parked deck (no place holds it) comes back first, lowest identity first: parking is not deleting,
-  // so the loops in it stay reachable and the two decks never pile up
-  for (const n of [1, 2] as const) { const parkt = loopDeckGruppe(p, n); if (parkt && platzVonGruppe(p, parkt.id) === null) return parkt; }
-  const deck = ([1, 2] as const).find((n) => loopDeckGruppe(p, n) === null)
-    ?? ab('platz_belegt', 'both loop decks are shown in places; switch one of those places away first (it is parked, not deleted)');
-  return legeLoopdeckAn(p, deck, 'takt', ctx);
+  if (a.pair === undefined) return { typ: 'input', device };
+  if (typeof a.pair !== 'number' || !isInputPair(a.pair)) return ab('argument_ungueltig', `pair: an input pair 1..${pultInputPairs} expected`);
+  return { typ: 'input', device, pair: a.pair };
 }
 
 function strudelOderAb(p: Projekt): Gruppe {
@@ -67,24 +72,42 @@ function strudelOderAb(p: Projekt): Gruppe {
 
 export const CONTAINER = {
   platz_setzen(p, a, ctx) {
-    erlaube(a, 'platz', 'typ', 'gruppe_id');
+    erlaube(a, 'platz', 'typ', 'gruppe_id', 'device', 'pair');
     if (!p.live) ab('kein_liveprojekt', 'places belong to the live container');
     const platz = a.platz;
-    if (platz !== 1 && platz !== 2 && platz !== 3 && platz !== 4) return ab('argument_ungueltig', 'platz: integer 1..4 expected');
+    if (typeof platz !== 'number' || !Number.isInteger(platz) || platz < 1 || platz > pultPlaces) {
+      return ab('argument_ungueltig', `platz: integer 1..${pultPlaces} expected`);
+    }
     const typ = a.typ as PlatzTyp;
     if (typeof a.typ !== 'string' || !PLATZ_TYPEN.includes(typ)) return ab('argument_ungueltig', `typ: one of ${PLATZ_TYPEN.join(' ')} expected`);
     const gid = a.gruppe_id === undefined ? undefined : idArg(a, 'gruppe_id');
-    if (typ === 'leer' || typ === 'track') {
+    // the place of kind loops holds the loop player and nothing else, and no other place takes the type loops (L3)
+    const spieler = spielerGruppe(p);
+    const fest = spieler ? platzVonGruppe(p, spieler.id) : null;
+    if (platz === fest && typ !== 'loops') ab('platz_fest', `place ${platz} holds the loop player: it takes no other type`);
+    if (typ === 'loops') {
+      if (platz !== fest) ab('platz_fest', `the type loops belongs to place ${fest}, the place of the loop player`);
+      if (gid !== undefined && gid !== spieler!.id) ab('gruppe_vergeben', `place ${platz} holds the loop player ${spieler!.id}`);
+      return;   // the loop player stays where it is
+    }
+    if (typ !== 'input' && (a.device !== undefined || a.pair !== undefined)) ab('argument_ungueltig', 'device and pair belong to the type input');
+    // D1: a track and a stems module sound through a player; on a place without one they would be silent
+    if ((typ === 'track' || typ === 'stems') && playerOfPlace(platz) === null) {
+      ab('platz_kein_player', `place ${platz} has no player: it takes no ${typ === 'track' ? 'track' : 'module'} (it would be silent)`);
+    }
+    if (typ === 'leer' || typ === 'track' || typ === 'input') {
       if (gid !== undefined) ab('argument_ungueltig', `gruppe_id: a ${typ} place holds no group`);
-      ersetzeMaschine(p, platz, ctx);   // a machine that leaves goes with its tracks and returns, unless something still uses it (then it is parked)
-      p.plaetze![platz - 1] = { typ };   // any other deck that sat here is parked, not deleted (it has a reuse)
+      const eintrag: Platz = typ === 'input' ? inputPlatz(a) : { typ };
+      // a machine that leaves goes with its tracks and returns, unless something still uses it (then it is parked)
+      ersetzeMaschine(p, platz as PlaceNumber, ctx);
+      p.plaetze![platz - 1] = eintrag;   // any other deck that sat here is parked, not deleted (it has a reuse)
       return;
     }
     // a machine that is replaced by something else goes in this command (the same group put on the same place again stays)
     const bleibt = p.plaetze![platz - 1];
-    if (bleibt.typ === 'maschine' && !(typ === 'maschine' && gid === bleibt.gruppe)) ersetzeMaschine(p, platz, ctx);
+    if (bleibt.typ === 'maschine' && !(typ === 'maschine' && gid === bleibt.gruppe)) ersetzeMaschine(p, platz as PlaceNumber, ctx);
     const g = gruppeFuer(p, platz, typ, gid, ctx);
-    if (typ === 'maschine') benenneMaschine(p, g, platz);   // track names follow the place
+    if (typ === 'maschine') benenneMaschine(p, g, platz as PlaceNumber);   // track names follow the place
     p.plaetze![platz - 1] = { typ, gruppe: g.id } as Platz;
   },
 

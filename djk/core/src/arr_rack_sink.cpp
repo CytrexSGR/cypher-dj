@@ -417,6 +417,32 @@ bool ArrRackSenke::abgaenge_faellig_() const noexcept {
   return arr_.snapshot_generation() != gesehen_;
 }
 
+void ArrRackSenke::align_(int spur, int slot, int delay, bool leaving, int64_t s0, int m, float* l, float* r, float* tmp) noexcept {
+  Align& st = align_st_[slot];
+  if (st.spur != spur || st.end != s0) st = Align{spur, -1, leaving ? 0 : delay, 0, 0, 0, 0};
+  if (leaving) delay = st.delay;
+  delay = std::clamp(delay, 0, ARR_PDC_RING - 1);
+  if (delay != st.delay) {
+    st.old = st.delay;
+    st.delay = delay;
+    st.fade = PDC_BLENDE;
+  }
+  const bool runs = delay > 0 || st.fade > 0;
+  float* const ring = align_ring_.get() + static_cast<size_t>(2 * slot) * ARR_PDC_RING;
+  ArrPdc::kanal(ring, l, m, delay, st.old, st.fade, st.valid, st.wp, tmp, runs);
+  ArrPdc::kanal(ring + ARR_PDC_RING, r, m, delay, st.old, st.fade, st.valid, st.wp, tmp, runs);
+  st.fade = std::max(0, st.fade - m);
+  st.wp += static_cast<uint32_t>(m);
+  st.valid = std::min(st.valid + m, ARR_PDC_RING);
+  st.end = s0 + m;
+  if (leaving && runs)
+    for (int t = 0; t < m; ++t) {
+      const float g = static_cast<float>(m - 1 - t) / static_cast<float>(m);
+      l[t] *= g;
+      r[t] *= g;
+    }
+}
+
 void ArrRackSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float* sl, float* sr, ArrArbeit* a) noexcept {
   if (spur < 0 || spur >= ARR_SPUREN || m <= 0 || m > ARR_BLOCK) return;
   Spur& p = sp_[spur];
@@ -444,7 +470,8 @@ void ArrRackSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float
       }
     }
   faelliges_weitergeben(p, s0 + m);   // internal events whose target sample lies in this block go to their sink now
-  // one member: render into the scratch buffers, add with the gain (a changed gain ramps over the block)
+  const int track_latency = sp ? arr_instrument_latenz(*snap, spur) : 0;   // AM-3: every member arrives this late
+  // one member: render into the scratch buffers, align it (rampe false: a member that left), add with the gain (a changed gain ramps over the block)
   auto addiere = [&](Rec& x, float g1, bool rampe) {
     std::fill(sl, sl + m, 0.0f);
     std::fill(sr, sr + m, 0.0f);
@@ -456,6 +483,8 @@ void ArrRackSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float
     } else if (ArrSenke* w = x.slot >= 1 && x.slot <= ARR_WIRT_SLOTS ? wirt_[x.slot - 1] : nullptr) {
       w->block(spur, s0, m, sl, sr);   // a Surge member: the rack is never a lane unit then, a == nullptr
     }
+    if (const int slot = x.platz - ARR_SPUREN; slot >= 0 && slot < ARR_GLIED_PLAETZE)
+      align_(spur, slot, rampe && snap ? track_latency - snap->platz(x.platz).bk_latenz : 0, !rampe, s0, m, sl, sr, a ? a->pdc_tmp : align_tmp_);
     const float g0 = rampe && x.gain_da ? x.gain : g1;
     if (g0 == g1) {
       for (int i = 0; i < m; ++i) {

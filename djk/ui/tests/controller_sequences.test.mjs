@@ -531,6 +531,41 @@ test('step keys: undo or a preset load (the project value changes, the hook runs
   assert.deepEqual(zeilenTeile(x, 'spur/1/bk/14'), [0, 0], 'the undone value reaches the row');
 });
 
+test('step keys: the keep-alive greeting of the same core writes nothing again and keeps the reported knob values; another core life does', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: stufenProjekt(0) } });
+  stufenPreset(x);
+  await x.post('/geraete/controller', { platz: 2, folgen: true });
+  await x.fokus({ spur_id: 's1' });
+  const gruss = grussAn(x);
+  await gruss(1000);
+  const vorher = x.sendet.length, geschrieben = zeilenTeile(x, 'spur/1/bk/14').length;
+  await gruss(73000); await gruss(145000);
+  assert.deepEqual(x.sendet.slice(vorher), []);
+  await gruss(500);   // the sample counter fell: a core without continuation started
+  assert.deepEqual(zeilenTeile(x, 'spur/1/bk/14').slice(geschrieben), [0]);
+});
+
+// net.cpp answers every /k/hallo (1.5 s) with /k/willkommen: the same core, its sample counter only grows
+const grussAn = (x) => async (sample) => {
+  const f = { vertrag: 1, generation: 0, sample, kern_version: 'x' };
+  x.lern.ereignis('/k/willkommen', f); x.cb.ereignis('/k/willkommen', f); await x.cb.anstoss();
+};
+
+test('the value of a live-channel knob the core reported survives the keep-alive greetings', async (t) => {
+  const x = await aufbau(t);
+  x.werkPreset('lc3', 'synth-poly', synthPoly);
+  await x.post('/geraete/controller', { platz: 2, folgen: true });
+  await x.fokus({ kanal: 'erz/5' });
+  const wert = async () => (await x.get('/lernen')).j.zuordnungen.find((z) => z.pfad === 'erz/5/bk/45')?.wert;
+  const gruss = grussAn(x);
+  await gruss(1000);
+  x.lern.ereignis('/e/regler', { pfad: 'erz/5/bk/45', wert: 0.75 });
+  await gruss(73000);
+  assert.equal(await wert(), 0.75);
+  await gruss(500);
+  assert.equal(await wert(), undefined, 'a new core reports its own values');
+});
+
 test('step keys: a core restart (row back on 0.5) writes the project value again', async (t) => {
   const x = await aufbau(t, { stand: { projekt: stufenProjekt(0) } });
   stufenPreset(x);

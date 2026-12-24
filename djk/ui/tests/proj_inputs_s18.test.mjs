@@ -17,7 +17,7 @@ const grund = (f) => { try { f(); } catch (e) { return e.grund ?? String(e); } r
 const mitSpur = () => fuehreListeAus(neuesProjekt('T'), [{ befehl: 'spur_neu', art: 'audio', name: 'A' }]).projekt;
 
 test('S18 eingangsCode: the ten inputs map to the kern tap codes, erz/4, erz/8 and master are refused', () => {
-  assert.deepEqual(INTERNE_EINGAENGE.map(eingangsCode), [11, 12, 13, 15, 16, 17, 21, 22, 23, 24]);
+  assert.deepEqual(INTERNE_EINGAENGE.map(eingangsCode), [11, 12, 13, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
   for (const n of ['erz/4', 'erz/8', 'master', 'pad/3', '']) assert.throws(() => eingangsCode(n), /eingang_fehlt/, n);
 });
 

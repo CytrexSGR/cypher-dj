@@ -1,14 +1,17 @@
-// RISER bar of a loop deck in riser layout (riser sampler, plan task 8). It sits between the head row and the tracks of the deck and shows only when
-// GET /riser/stand?deck=<n> answers a deck that holds riser pads; a refusal or a damaged answer hides it and the deck stays as it was.
+// RISER bar of one half of the loop player in riser layout (riser sampler, plan task 8). It sits between the head row and the tracks and shows only when
+// GET /riser/stand?track=<first track of the half> answers riser pads; a refusal or a damaged answer hides it and the player stays as it was.
 //   - kind (Pre-Verb / Reverse Echo), Amount (knob and its words), Character, Motion (Tremolo on a Pre-Verb, Ping-pong on a Reverse Echo), Grid, Feel, Mix
 //   - sixteen pads: a press posts /riser/spielen (the word and its riser on the next grid point); each pad and its word cell show the state of its riser
-//   - a render counter; the SSE event `riser` { deck, rendert } reads the stand again
+//   - a render counter; the SSE event `riser` { track, rendert } reads the stand again
 // The top half of this file is pure (the model: words, the changed keys, pad states, when the bar shows) and is tested without a DOM
 // (tests/riser_page.test.mjs); the bottom half builds the nodes. The colour of the title is the colour of the box family in the stand (`farbe`).
 import { farbeVon, ledHex } from '../ctl_farbe.js';
+import { pultFencedLoopCells } from '../pult.js';
 import { neuerKnopf } from '../bedien/button.js';
 
 export const PADS = 16;
+/** The tracks one bar covers: the words of the pads lie on PADS / cells tracks, their risers on as many tracks to the right. */
+export const HAELFTE = 2 * PADS / pultFencedLoopCells;
 export const ARTEN = [['verb', 'Pre-Verb'], ['echo', 'Reverse Echo']];
 export const CHARAKTERE = [['voll', 'Full'], ['eng', 'Narrow'], ['breit', 'Wide']];
 export const GEFUEHLE = [['gerade', 'Straight'], ['punktiert', 'Dotted'], ['triole', 'Triplet']];
@@ -34,11 +37,11 @@ export function riserBeschriftung(stand) {
   };
 }
 
-/** The body of POST /riser/einstellen: the deck and the keys that differ between `alt` and `neu`; null when nothing changed. */
-export function einstellenKoerper(deck, alt, neu) {
+/** The body of POST /riser/einstellen: the first track of the half and the keys that differ between `alt` and `neu`; null when nothing changed. */
+export function einstellenKoerper(track, alt, neu) {
   const k = {};
   for (const s of SCHLUESSEL) if (neu[s] !== undefined && neu[s] !== alt[s]) k[s] = neu[s];
-  return Object.keys(k).length === 0 ? null : { deck, ...k };
+  return Object.keys(k).length === 0 ? null : { track, ...k };
 }
 
 const LAGEN = { bereit: 'ready', rendert: 'rendering', veraltet: 'stale', keiner: 'no riser', fehler: 'error' };
@@ -70,19 +73,19 @@ const wahl = (klasse, liste, titel) => {
 };
 const feld = (name, ...inhalt) => { const f = el('label', 'rs-feld'); if (name) f.append(el('span', 'rs-name', name)); f.append(...inhalt); return f; };
 const KNOPF = { min: 0, max: 1, neutral: 0.5, schritt: 0.02, feinSchritt: 0.005, rund: 1000, klasse: 'knopf rs-knopf', volleTasten: true };
-const zuklappKey = (nr) => `loopdeck.riser.zu.${nr}`;
+const zuklappKey = (nr) => `loopplayer.riser.zu.${nr}`;
 const leseZu = (nr) => { try { return globalThis.localStorage?.getItem(zuklappKey(nr)) === '1'; } catch { return false; } };
 const schreibeZu = (nr, zu) => { try { globalThis.localStorage?.setItem(zuklappKey(nr), zu ? '1' : '0'); } catch { /* storage blocked: the bar opens again next time */ } };
 
 /**
- * Builds the bar of deck `nr`. opt.senden(weg, daten) -> Promise<{ok, j}> posts (and shows a refusal), opt.holen(url) -> Promise<Response> reads (default fetch),
- * opt.zelle(pad) -> the word cell node of a pad on the deck or null (its `data-riser` shows the state).
+ * Builds the bar of the half whose first track is `nr`. opt.senden(weg, daten) -> Promise<{ok, j}> posts (and shows a refusal), opt.holen(url) -> Promise<Response> reads (default fetch),
+ * opt.zelle(pad) -> the word cell node of a pad in the player or null (its `data-riser` shows the state).
  * Returns { knoten, aktualisiere(), ereignis(f) }: `aktualisiere` reads the stand, `ereignis` takes the fields of an SSE event `riser`.
  */
 export function baueRiserLeiste(nr, opt = {}) {
   const holen = opt.holen ?? ((u) => fetch(u));
   const senden = opt.senden ?? (async () => ({ ok: false, j: {} }));
-  const knoten = el('div', 'rs-leiste'); knoten.hidden = true; knoten.dataset.deck = String(nr);
+  const knoten = el('div', 'rs-leiste'); knoten.hidden = true; knoten.dataset.track = String(nr);
   const kopf = el('button', 'rs-titel', 'RISER'); kopf.type = 'button'; kopf.title = 'Show or hide the riser controls';
   const zaehler = el('span', 'rs-zaehler'); zaehler.setAttribute('role', 'status');
   const art = wahl('rs-art', ARTEN, 'Riser type: a Pre-Verb swells a reversed room in front of the word, a Reverse Echo builds reversed repeats on the grid');
@@ -101,7 +104,7 @@ export function baueRiserLeiste(nr, opt = {}) {
     const b = el('button', 'rs-pad leer'); b.type = 'button'; b.disabled = true; b.dataset.pad = String(i + 1);
     const n = el('span', 'rs-pad-nr', String(i + 1)), name = el('span', 'rs-pad-name'), z = el('span', 'rs-pad-lage');
     b.append(n, name, z);
-    b.addEventListener('click', () => { if (!b.disabled) senden('/riser/spielen', { deck: nr, pad: i + 1 }); });
+    b.addEventListener('click', () => { if (!b.disabled) senden('/riser/spielen', { track: nr, pad: i + 1 }); });
     padReihe.append(b); return { b, name, z };
   });
   const zuMachen = (zu) => { knoten.classList.toggle('zu', zu); kopf.setAttribute('aria-expanded', String(!zu)); };
@@ -186,12 +189,12 @@ export function baueRiserLeiste(nr, opt = {}) {
       do {
         nachladen = false;
         let j = null;
-        try { const r = await holen(`/riser/stand?deck=${nr}`); j = r.ok ? await r.json() : null; } catch { j = null; }
+        try { const r = await holen(`/riser/stand?track=${nr}`); j = r.ok ? await r.json() : null; } catch { j = null; }
         stand = j; zeichne();   // a refusal or an unreachable server: the bar hides, the deck stays usable
       } while (nachladen && !flug);
     } finally { laedt = false; }
   }
-  /** The SSE event `riser` { deck, rendert }: another render state, so the pads are read again. */
-  function ereignis(f) { if (Number(f?.deck) === nr) aktualisiere(); }
+  /** The SSE event `riser` { track, rendert }: another render state, so the pads are read again. */
+  function ereignis(f) { if (Number(f?.track) === nr) aktualisiere(); }
   return { knoten, aktualisiere, ereignis };
 }

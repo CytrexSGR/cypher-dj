@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "name": "Kennlinie / umkehr",
+ "name": "Waveshaper / inverse",
  "geraet_typ": "instrument",
  "geraet": "baukasten",
  "graph": "fx-kennlinie",

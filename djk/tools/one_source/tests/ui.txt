@@ -1,0 +1,945 @@
+# one-source fence, test set of area ui: no new hit (recorded by one_source_check.py --record-tests)
+djk/ui/check/acceptance_a3.mjs	bound	spuren.length === 2	test
+djk/ui/check/acceptance_a3.mjs	bound	spuren.length === 5	test
+djk/ui/check/acceptance_b14.mjs	array_size	spuren[2]	test
+djk/ui/check/acceptance_e3.mjs	path_class	spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])	test
+djk/ui/check/acceptance_r8.mjs	bound	returns === 4	test
+djk/ui/check/acceptance_w6.mjs	offset	spuren.length + 4	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[2]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[2]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[2]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[2]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[2]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[2]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[2]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[3]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[3]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[3]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[3]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[3]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[3]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[3]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[3]	test
+djk/ui/check/probe_clips.mjs	array_size	spuren[3]	test
+djk/ui/check/probe_clips.mjs	bound	loop === 4	test
+djk/ui/check/probe_clips.mjs	bound	spuren[0].clips.length === 2	test
+djk/ui/check/probe_lanes.mjs	bound	spuren.length === 3	test
+djk/ui/check/probe_midi_import.mjs	bound	spuren.length === 2	test
+djk/ui/check/probe_production.mjs	array_size	spuren[2]	test
+djk/ui/check/probe_production.mjs	array_size	spuren[2]	test
+djk/ui/check/probe_production.mjs	array_size	spuren[2]	test
+djk/ui/check/probe_production.mjs	array_size	spuren[2]	test
+djk/ui/check/probe_production.mjs	array_size	spuren[2]	test
+djk/ui/check/probe_production.mjs	bound	loop.bis_beat === 8	test
+djk/ui/check/probe_production.mjs	bound	loopC.bis_beat === 8	test
+djk/ui/check/probe_production.mjs	bound	spuren.length === 2	test
+djk/ui/check/probe_production.mjs	bound	spuren.length === 3	test
+djk/ui/check/probe_production.mjs	bound	spuren.length === 3	test
+djk/ui/check/probe_production.mjs	bound	spuren[0].fader_db === 6	test
+djk/ui/check/probe_browse.mjs	bound	loop.box === 2	test
+djk/ui/check/probe_strudel_group.mjs	bound	stroeme.length > 8	test
+djk/ui/check/probe_strudel_group.mjs	bound	strom <= 3	test
+djk/ui/check/riser_leiste.mjs	array_size	pads[2]	test
+djk/ui/check/riser_leiste.mjs	array_size	pads[4]	test
+djk/ui/check/riser_leiste.mjs	array_size	pads[6]	test
+djk/ui/check/riser_leiste.mjs	array_size	pads[9]	test
+djk/ui/check/riser_leiste.mjs	bound	pads.length === 16	test
+djk/ui/check/riser_leiste.mjs	member_list	platz: 1, raster: 'takt', spuren: [1, 2, 3, 4]	test
+djk/ui/check/track_bk_measure.py	member_key	"erz/1": 1	test
+djk/ui/check/track_bk_measure.py	member_key	"erz/2": 2	test
+djk/ui/check/track_bk_measure.py	member_key	"erz/3": 3	test
+djk/ui/tests/connection_model.test.mjs	array_size	ZIEL_DECK[2]	test
+djk/ui/tests/connection_model.test.mjs	member_list	ANSCHLUSS_DECKS, [1, 2]	test
+djk/ui/tests/setup.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/setup.test.mjs	array_size	plaetze[3]	test
+djk/ui/tests/setup.test.mjs	member_key	'deck/1': -4	test
+djk/ui/tests/setup.test.mjs	member_key	'deck/1': -4	test
+djk/ui/tests/setup.test.mjs	member_key	'deck/1': -4	test
+djk/ui/tests/setup.test.mjs	member_key	'deck/1': -4	test
+djk/ui/tests/setup.test.mjs	member_key	'deck/1': -6	test
+djk/ui/tests/setup.test.mjs	member_key	'deck/2': -8	test
+djk/ui/tests/setup.test.mjs	member_key	'deck/2': -8	test
+djk/ui/tests/setup.test.mjs	member_key	'deck/3': 0	test
+djk/ui/tests/setup.test.mjs	member_key	'pad/1': -6	test
+djk/ui/tests/setup.test.mjs	member_key	'pad/1': 0	test
+djk/ui/tests/setup.test.mjs	member_key	'pad/1': 0	test
+djk/ui/tests/setup.test.mjs	member_key	'pad/2': -2	test
+djk/ui/tests/setup.test.mjs	member_key	'pad/2': -2	test
+djk/ui/tests/setup.test.mjs	member_key	'pad/2': -2	test
+djk/ui/tests/setup.test.mjs	member_key	'pad/2': -2	test
+djk/ui/tests/setup.test.mjs	member_list	'deck/1', 'pad/2'	test
+djk/ui/tests/setup.test.mjs	member_test	=== 'deck/1'	test
+djk/ui/tests/browser_boxes.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/browser_sektionen_rest.test.mjs	member_list	pads: 128, angehaengt: 2, noten: [1, 2]	test
+djk/ui/tests/closing_ui_values.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/closing_ui_values.test.mjs	member_list	deck').map((o) => o.nr), [1, 2, 3, 4]	test
+djk/ui/tests/closing_ui_values.test.mjs	member_list	erz').map((o) => o.nr), [1, 2, 3, 4]	test
+djk/ui/tests/container_source.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/container_source.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/container_source.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/container_source.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/controller_fokus.test.mjs	member_test	!== 'erz/9'	test
+djk/ui/tests/controller_fokus_store.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_fokus_store.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_fokus_store.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_sequences.test.mjs	member_list	platz of [1, 2]	test
+djk/ui/tests/controller_sequences.test.mjs	path_class	erz\/[56]	test
+djk/ui/tests/controller_karten_targets.test.mjs	path_class	deck\/[1-4]	test
+djk/ui/tests/controller_karten_targets.test.mjs	path_class	deck\/[34]	test
+djk/ui/tests/controller_karten_targets.test.mjs	path_class	erz\/(4|[5-9]|1[0-9])	test
+djk/ui/tests/controller_karten_targets.test.mjs	path_class	erz\/[123]	test
+djk/ui/tests/controller_karten_targets.test.mjs	path_class	pad\/[12]	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 4	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 4	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 4	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 4	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 4	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 4	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 4	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 4	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 4	test
+djk/ui/tests/controller_launchkey.test.mjs	bound	platz === 4	test
+djk/ui/tests/controller_pads.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/controller_pads.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/controller_pads.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/controller_pads.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/controller_pads.test.mjs	array_size	spuren[5]	test
+djk/ui/tests/controller_pads.test.mjs	bound	spur === 5	test
+djk/ui/tests/controller_plugin_instrument.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_plugin_instrument.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_plugin_pages.test.mjs	bound	platz === 2	test
+djk/ui/tests/controller_presets.test.mjs	bound	pad <= 8	test
+djk/ui/tests/deck3.test.mjs	bound	deck === 3	test
+djk/ui/tests/deck3.test.mjs	bound	deck === 3	test
+djk/ui/tests/deck3.test.mjs	bound	deck === 3	test
+djk/ui/tests/deck3.test.mjs	member_list	decks.map((d) => d.deck), [1, 2, 3, 4]	test
+djk/ui/tests/decks_vier.test.mjs	array_size	decks[2]	test
+djk/ui/tests/decks_vier.test.mjs	array_size	decks[3]	test
+djk/ui/tests/decks_vier.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/decks_vier.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/decks_vier.test.mjs	member_list	decks.map((d) => d.deck), [1, 2, 3, 4]	test
+djk/ui/tests/dock_model.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/dock_model.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/dock_model.test.mjs	member_list	sends.map((x) => x.ret_nr), [1, 2]	test
+djk/ui/tests/effects.test.mjs	digit_parse	bus\/\d	test
+djk/ui/tests/effects.test.mjs	member_key	'deck/1': 0	test
+djk/ui/tests/effects.test.mjs	member_key	'deck/2': 1	test
+djk/ui/tests/effects.test.mjs	member_key	'pad/1': 2	test
+djk/ui/tests/effects.test.mjs	member_key	'pad/2': 3	test
+djk/ui/tests/effects.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/effects.test.mjs	member_list	'bus/1', 'bus/2'	test
+djk/ui/tests/effects.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/effects.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/effects.test.mjs	path_class	erz\/(5|6|7)	test
+djk/ui/tests/effects_reiter.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/einstellungen_lines.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/fx3.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/fx3.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/gewissen.test.mjs	bound	strom === 5	test
+djk/ui/tests/gewissen.test.mjs	bound	strom === 5	test
+djk/ui/tests/gewissen_ersetzt.test.mjs	bound	strom === 3	test
+djk/ui/tests/gewissen_lassen.test.mjs	bound	strom === 9	test
+djk/ui/tests/gewissen_lassen_route.test.mjs	bound	strom === 2	test
+djk/ui/tests/gewissen_lassen_route.test.mjs	bound	strom === 3	test
+djk/ui/tests/gewissen_lassen_route.test.mjs	bound	strom === 3	test
+djk/ui/tests/gewissen_material.test.mjs	bound	strom === 5	test
+djk/ui/tests/gewissen_route.test.mjs	bound	strom === 3	test
+djk/ui/tests/gewissen_route.test.mjs	bound	strom === 3	test
+djk/ui/tests/gewissen_route.test.mjs	bound	strom === 3	test
+djk/ui/tests/gewissen_ruf_route.test.mjs	bound	strom === 5	test
+djk/ui/tests/golden/projekte/generate.mjs	array_size	plaetze[3]	test
+djk/ui/tests/golden_projekte.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/graph_view.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/graph_latency.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/graph_latency.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/graph_latency.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/graph_latency.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/graph_restart.test.mjs	member_test	=== 'deck/2'	test
+djk/ui/tests/graph_restart.test.mjs	member_test	=== 'erz/3'	test
+djk/ui/tests/graph_slots.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/graph_slots.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/graph_slots.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/graph_slots.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/graph_slots.test.mjs	member_list	'fx/1', 'fx/2'	test
+djk/ui/tests/graph_slots.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/graph_slots.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/graph_slots.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/graph_slots.test.mjs	member_list	'strom/1', 'strom/2'	test
+djk/ui/tests/graph_slots_route.test.mjs	bound	plaetze.length === 8	test
+djk/ui/tests/graph_slots_route.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/graph_slots_route.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/graph_slots_route.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/graph_slots_route.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/graph_slots_route.test.mjs	member_list	'strom/1', 'strom/2'	test
+djk/ui/tests/graph_sound_load.test.mjs	member_test	=== 'erz/2'	test
+djk/ui/tests/graph_studio.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/graph_studio.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/graph_studio.test.mjs	member_list	'bus/1', 'bus/2'	test
+djk/ui/tests/graph_studio.test.mjs	member_list	'fx/1', 'fx/2'	test
+djk/ui/tests/graph_studio_route.test.mjs	member_test	=== 'bus/2'	test
+djk/ui/tests/graph_vorgaben.test.mjs	letters	1: 'A', 2: 'B'	test
+djk/ui/tests/graph_vorgaben.test.mjs	member_test	=== 'erz/3'	test
+djk/ui/tests/graph_choice_latency.test.mjs	member_key	'deck/1': 128	test
+djk/ui/tests/graph_choice_latency.test.mjs	member_key	'deck/1': 128	test
+djk/ui/tests/graphs_tonhoehe.test.mjs	letters	1: 'A', 2: 'B'	test
+djk/ui/tests/hand_container_latch.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/hand_container_latch.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/hand_container_latch.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/hand_container_latch.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/hand_container_latch.test.mjs	member_list	containerVonPfad(`${p}/fader`)), [1, 2, 3, 4]	test
+djk/ui/tests/hand_channel_offen.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/hand_channel_offen.test.mjs	array_size	plaetze[3]	test
+djk/ui/tests/hoerbank_entwuerfe.test.mjs	offset	pad-2	test
+djk/ui/tests/hostlernen_page.test.mjs	member_test	=== 'erz/2'	test
+djk/ui/tests/hostlernen_page.test.mjs	member_test	=== 'erz/2'	test
+djk/ui/tests/hostlernen_page.test.mjs	member_test	=== 'erz/2'	test
+djk/ui/tests/hostlernen_page.test.mjs	member_test	=== 'erz/3'	test
+djk/ui/tests/hostlernen_page.test.mjs	member_test	=== 'erz/3'	test
+djk/ui/tests/hostlernen_page.test.mjs	member_test	=== 'erz/3'	test
+djk/ui/tests/instrument_groups.test.mjs	member_key	"pad/1":7	test
+djk/ui/tests/instrument_track.test.mjs	member_list	spuren.map((s) => s.geraet.slot), [1, 2]	test
+djk/ui/tests/jam_draft.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/jam_schritte.test.mjs	bound	strom === 2	test
+djk/ui/tests/jam_schritte.test.mjs	bound	strom === 2	test
+djk/ui/tests/jam_schritte.test.mjs	bound	strom === 2	test
+djk/ui/tests/jam_szenen_model.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/jam_szenen_model.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/kanaele.test.mjs	letters	'ABCD'	test
+djk/ui/tests/kanaele.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/kanaele.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/kanaele.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/kanaele.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/kanaele.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/kanaele.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/kanaele.test.mjs	member_list	CONTAINER.map((c) => c.platz), [1, 2, 3, 4]	test
+djk/ui/tests/channel_export.test.mjs	member_list	'container/1', 'container/2'	test
+djk/ui/tests/kit_bezug.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/sound_maskierung_all.test.mjs	bound	spuren >= 2	test
+djk/ui/tests/sound_verdict_flow.test.mjs	bound	spuren.length >= 2	test
+djk/ui/tests/comp_key.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/comp_key.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/comp_key.test.mjs	bound	pultPlaces !== 4	test
+djk/ui/tests/curves.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/curves.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/curves.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/curves.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/curves.test.mjs	member_list	DECKS, [1, 2, 3, 4]	test
+djk/ui/tests/state_bk_lines.test.mjs	letters	1: 'A', 2: 'B'	test
+djk/ui/tests/state_controls_generator.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/state_controls_generator.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/state_controls_generator.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/loudness_streifen.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/learn_ersetzen.test.mjs	member_list	plaetze, [1, 2]	test
+djk/ui/tests/learn_ersetzen.test.mjs	member_list	plaetze, [1, 2]	test
+djk/ui/tests/learn_store.test.mjs	member_list	platz: 2 }), [1, 2]	test
+djk/ui/tests/learn_store.test.mjs	member_list	platz: 2 }).sort(), [1, 2]	test
+djk/ui/tests/live_container.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/live_dock_acceptance.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/live_dock_acceptance.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/live_dock_acceptance.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/live_dock_acceptance.test.mjs	member_test	=== 'pad/1'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'bus/1', 'bus/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/live_dock_model.test.mjs	member_test	=== 'bus/3'	test
+djk/ui/tests/live_dock_page.test.mjs	member_test	=== 'erz/1'	test
+djk/ui/tests/live_export.test.mjs	member_test	=== 'deck/1'	test
+djk/ui/tests/live_export.test.mjs	member_test	=== 'pad/2'	test
+djk/ui/tests/live_loop_library.test.mjs	member_test	=== 'deck/1'	test
+djk/ui/tests/live_midi.test.mjs	offset	spuren.length + 2	test
+djk/ui/tests/live_page.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/live_page.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/live_page.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/live_page.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/loop_wave.test.mjs	member_list	'container/1', 'container/2'	test
+djk/ui/tests/loopdeck_load.test.mjs	bound	platz === 2	test
+djk/ui/tests/loopdeck_load.test.mjs	member_list	spur, b.j.zelle], [1, 2]	test
+djk/ui/tests/loopdeck_model.test.mjs	member_list	spuren: spuren ?? [1, 2, 3, 4]	test
+djk/ui/tests/loopdeck_route.test.mjs	array_size	decks[2]	test
+djk/ui/tests/loopdeck_route.test.mjs	array_size	decks[2]	test
+djk/ui/tests/loopdeck_route.test.mjs	member_list	deck, x.nr]), [[1, 1], [1, 2]	test
+djk/ui/tests/loopdeck_write.test.mjs	array_size	plaetze[3]	test
+djk/ui/tests/loopdeck_write.test.mjs	bound	platz === 2	test
+djk/ui/tests/loopdeck_targets.test.mjs	member_list	deck([1, 2, 3, 4]	test
+djk/ui/tests/loopdeck_targets.test.mjs	member_list	spuren: [1, 2, 3, 4]	test
+djk/ui/tests/loopsets.test.mjs	bound	platz === 2	test
+djk/ui/tests/machine_channel.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/machine_chain_route.test.mjs	member_list	platz: 1, kette: [1, 2]	test
+djk/ui/tests/machine_chain_route.test.mjs	member_list	platz: 1, kette: [1, 2]	test
+djk/ui/tests/machine_chain_route.test.mjs	member_list	platz: 1, kette: [1, 2]	test
+djk/ui/tests/machine_chain_route.test.mjs	member_list	platz: 1, kette: [1, 2]	test
+djk/ui/tests/machine_chain_route.test.mjs	member_list	platz: 1, kette: [1, 2]	test
+djk/ui/tests/machine_chain_route.test.mjs	member_list	platz: 1, kette: [1, 2]	test
+djk/ui/tests/machine_chain_route.test.mjs	member_list	platz: 1, kette: [1, 2]	test
+djk/ui/tests/machine_chain_route.test.mjs	member_list	platz: 1, kette: [1, 2]	test
+djk/ui/tests/machine_chain_route.test.mjs	member_list	platz: 1, spur: 1, kette: [1, 2]	test
+djk/ui/tests/machine_chain_route.test.mjs	member_list	spur of [1, 2]	test
+djk/ui/tests/machine_chain_route.test.mjs	member_list	spur of [1, 2]	test
+djk/ui/tests/machine_lowline.test.mjs	member_list	platz of [1, 2, 3, 4]	test
+djk/ui/tests/machine_midi_zelle.test.mjs	member_list	spur, b.j.zellen[0].slot], [1, 2]	test
+djk/ui/tests/machine_model.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/machine_model.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/machine_model.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/machine_module.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/machine_rawline.test.mjs	member_list	platz of [1, 2, 3, 4]	test
+djk/ui/tests/machine_page_model.test.mjs	array_size	spuren[8]	test
+djk/ui/tests/machine_sequenz_model.test.mjs	bound	16 > SPUREN_KOLLAPS	test
+djk/ui/tests/machine_history.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/measurement_vor_master.test.mjs	member_test	=== 'spur/1'	test
+djk/ui/tests/mischer_mitte.test.mjs	offset	fx-2	test
+djk/ui/tests/mischer_mitte.test.mjs	offset	fx-2	test
+djk/ui/tests/mischer_mitte.test.mjs	offset	fx-2	test
+djk/ui/tests/mix_union.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/mix_union.test.mjs	offset	spuren.length + 2	test
+djk/ui/tests/mod_import.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/mod_import.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/mod_import.test.mjs	array_size	spuren[5]	test
+djk/ui/tests/mod_import.test.mjs	array_size	spuren[5]	test
+djk/ui/tests/mod_import.test.mjs	array_size	spuren[5]	test
+djk/ui/tests/mod_import.test.mjs	array_size	spuren[6]	test
+djk/ui/tests/mod_import.test.mjs	array_size	spuren[7]	test
+djk/ui/tests/module_library.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/module_library.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/module_library.test.mjs	member_test	!== 'deck/1'	test
+djk/ui/tests/module_library.test.mjs	member_test	!== 'deck/2'	test
+djk/ui/tests/module_after_seq.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/module_after_seq.test.mjs	offset	MAX_BK_SPUREN - 2	test
+djk/ui/tests/module_after_seq_page.test.mjs	member_list	deck_neu: true, patterns: [1, 2, 3, 4]	test
+djk/ui/tests/module_platz_adressierung.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/module_platz_adressierung.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/module_platz_adressierung.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/modulatoren_playback.test.mjs	member_list	spur), [1, 2]	test
+djk/ui/tests/pattern_targets.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/pattern_targets_controls.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/seam_core_playback.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/notes_contract.test.mjs	bound	paare.length >= 15	test
+djk/ui/tests/ear.test.mjs	member_list	decks = (laeuft) => [1, 2, 3, 4]	test
+djk/ui/tests/ear.test.mjs	member_list	decks([1, 2, 4]	test
+djk/ui/tests/ear_takte.test.mjs	member_key	'erz/5': 8	test
+djk/ui/tests/ear_takte.test.mjs	member_key	'erz/5': 8	test
+djk/ui/tests/ear_takte.test.mjs	member_key	'erz/6': 9	test
+djk/ui/tests/ear_takte.test.mjs	member_key	'erz/6': 9	test
+djk/ui/tests/ear_takte.test.mjs	member_key	'erz/7': 10	test
+djk/ui/tests/ear_takte.test.mjs	member_key	'erz/7': 10	test
+djk/ui/tests/ear_takte.test.mjs	member_key	'erz/9': 11	test
+djk/ui/tests/ear_takte.test.mjs	member_key	'erz/9': 11	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/10': 16	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/10': 16	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/10': 17	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/5': 8	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/5': 8	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/5': 8	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/6': 9	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/6': 9	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/6': 9	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/7': 10	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/7': 10	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/7': 10	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/9': 11	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/9': 11	test
+djk/ui/tests/ear_zusatz.test.mjs	member_key	'erz/9': 11	test
+djk/ui/tests/one_source_live.test.mjs	member_list	platz'), [1, 2, 4]	test
+djk/ui/tests/one_source_machines.test.mjs	member_list	isPlaceNumber(p)), [1, 2, 3, 4]	test
+djk/ui/tests/one_source_machines.test.mjs	member_list	platzVon({ platz: p })), [1, 2, 3, 4]	test
+djk/ui/tests/one_source_page_paths.test.mjs	bound	busse >= 4	test
+djk/ui/tests/one_source_page_paths.test.mjs	member_list	'bus/1', 'bus/2'	test
+djk/ui/tests/one_source_page_paths.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/one_source_page_paths.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/one_source_page_places.test.mjs	member_list	ANSCHLUSS_DECKS], [1, 2]	test
+djk/ui/tests/one_source_page_places.test.mjs	member_list	PLAETZE], [1, 2, 3, 4]	test
+djk/ui/tests/one_source_page_places.test.mjs	member_list	bpultPlaceNumbers\b[^}]*\} from '\.{1,2}	test
+djk/ui/tests/one_source_page_tables.test.mjs	letters	1: 'A', 2: 'B'	test
+djk/ui/tests/one_source_page_tables.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/one_source_page_tables.test.mjs	member_list	LADE_DECKS, [1, 2, 3, 4]	test
+djk/ui/tests/one_source_page_tables.test.mjs	member_list	LADE_PLAETZE.map((x) => x.platz), [1, 2, 3, 4]	test
+djk/ui/tests/one_source_paths.test.mjs	member_list	DECKS, [1, 2, 3, 4]	test
+djk/ui/tests/one_source_paths.test.mjs	path_class	SPUREN[127]	test
+djk/ui/tests/one_source_project.test.mjs	member_list	paar of [1, 2, 3, 4]	test
+djk/ui/tests/one_source_project.test.mjs	member_list	paar of [1, 2, 3, 4]	test
+djk/ui/tests/one_source_server_kopf.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/one_source_server_kopf.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/one_source_server_kopf.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/one_source_server_kopf.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/one_source_server_kopf.test.mjs	member_list	OFFENE_DECKS], [1, 2, 3, 4]	test
+djk/ui/tests/one_source_streams.test.mjs	member_list	RACK_LERN_STROEME], [1, 2, 3]	test
+djk/ui/tests/one_source_streams.test.mjs	member_list	eingaenge.map((e) => e.k), [1, 2, 3, 4]	test
+djk/ui/tests/one_source_strips.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/one_source_strips.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/one_source_strips.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/one_source_strips.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/one_source_strips.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/one_source_strips.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/one_source_strips.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/one_source_strips.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/one_source_strips.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/one_source_strips.test.mjs	member_list	slotPlatz), [1, 2, 3, 4]	test
+djk/ui/tests/oszi_route.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/oszi_route.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/oszi_route.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/slots.test.mjs	array_size	plaetze[4]	test
+djk/ui/tests/slots.test.mjs	array_size	plaetze[4]	test
+djk/ui/tests/slots.test.mjs	array_size	plaetze[4]	test
+djk/ui/tests/slots.test.mjs	array_size	plaetze[4]	test
+djk/ui/tests/slots_route.test.mjs	array_size	plaetze[3]	test
+djk/ui/tests/presets_apply.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/presets_apply.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/presets_apply.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/presets_apply.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/presets_apply.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/presets_apply.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/presets_apply.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/presets_apply_graph.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/presets_apply_graph.test.mjs	letters	1: 'A', 2: 'B'	test
+djk/ui/tests/presets_apply_graph.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/presets_apply_route.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/presets_apply_route.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/presets_store.test.mjs	offset	warm_pad-2	test
+djk/ui/tests/presets_store.test.mjs	offset	warm_pad-2	test
+djk/ui/tests/presets_store.test.mjs	offset	warm_pad-2	test
+djk/ui/tests/production_mock.test.mjs	member_test	=== 'spur/1'	test
+djk/ui/tests/production_mock_v2.test.mjs	bound	spur === 2	test
+djk/ui/tests/production_bounce.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_bounce.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_bounce.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_browser.test.mjs	member_list	spuren[0].inserts = [1, 2, 3, 4]	test
+djk/ui/tests/production_browser.test.mjs	member_list	spuren[1].inserts = [1, 2, 3, 4]	test
+djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_edit_tools.test.mjs	bound	spuren[0].clips.length === 2	test
+djk/ui/tests/production_edit_tools.test.mjs	bound	spuren[0].clips.length === 2	test
+djk/ui/tests/production_edit_tools.test.mjs	bound	spuren[0].clips.length === 2	test
+djk/ui/tests/production_edit_tools.test.mjs	bound	spuren[0].clips.length === 2	test
+djk/ui/tests/production_face_eq.test.mjs	array_size	spuren[5]	test
+djk/ui/tests/production_face_comp.test.mjs	bound	spuren[0].inserts[0].werte.makeup === 8	test
+djk/ui/tests/production_face_comp.test.mjs	bound	spuren[0].inserts[0].werte.ratio === 2	test
+djk/ui/tests/production_face_sat.test.mjs	bound	spuren[0].inserts[0].werte.drive > 12	test
+djk/ui/tests/production_groups_baum.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_core_server.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_machine_arrangement.test.mjs	member_list	platz: 2 }, ab_beat: 8, kette: [1, 2]	test
+djk/ui/tests/proj_recording_auto.test.mjs	bound	spur === 2	test
+djk/ui/tests/proj_recording_auto.test.mjs	bound	spur === 2	test
+djk/ui/tests/proj_recording_auto.test.mjs	bound	spur === 2	test
+djk/ui/tests/proj_recording_auto.test.mjs	bound	spur === 2	test
+djk/ui/tests/proj_recording_auto.test.mjs	bound	spur === 2	test
+djk/ui/tests/proj_recording_auto.test.mjs	bound	spur === 3	test
+djk/ui/tests/proj_recording_auto.test.mjs	bound	spur === 3	test
+djk/ui/tests/proj_recording_auto.test.mjs	bound	spur === 3	test
+djk/ui/tests/proj_recording_auto.test.mjs	member_list	spur, z.felder.modus]), [[1, 2]	test
+djk/ui/tests/proj_recording_rettung.test.mjs	offset	spur-2	test
+djk/ui/tests/proj_recording_rettung.test.mjs	offset	spur-2	test
+djk/ui/tests/proj_recording_sync.test.mjs	member_list	spuren.map((x) => x.nr), [1, 2, 3]	test
+djk/ui/tests/proj_recording_sync.test.mjs	member_list	spuren.map((x) => x.nr), [1, 2]	test
+djk/ui/tests/proj_recording_take.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/proj_recording_take.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/proj_bk_remember.test.mjs	member_test	=== 'erz/2'	test
+djk/ui/tests/proj_bk_remember.test.mjs	member_test	=== 'erz/2'	test
+djk/ui/tests/proj_bk_remember.test.mjs	member_test	=== 'erz/2'	test
+djk/ui/tests/proj_bk_remember.test.mjs	member_test	=== 'erz/2'	test
+djk/ui/tests/proj_bk_restart.test.mjs	member_test	=== 'erz/3'	test
+djk/ui/tests/proj_files_view.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_inputs_s18.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/proj_inputs_s18.test.mjs	member_test	=== 'erz/6'	test
+djk/ui/tests/proj_inputs_s18.test.mjs	member_test	=== 'pad/1'	test
+djk/ui/tests/proj_export_flow.test.mjs	member_list	spuren.map((s) => s.nr), [1, 2]	test
+djk/ui/tests/proj_fix2_f6_once.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_fix2_f6_once.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_fix_a4_restart.test.mjs	member_list	spur\/([3-9]|[1-9][0-9]{1,2}	test
+djk/ui/tests/proj_fix_a4_restart.test.mjs	offset	MAX_SPUREN - 2	test
+djk/ui/tests/proj_fix_a4_restart.test.mjs	path_class	spur\/([3-9]|[1-9][0-9]{1,2})	test
+djk/ui/tests/proj_fix_a8_slot.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_fix_a8_slot.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_fix_a8_slot.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_fix_a8_slot.test.mjs	member_list	spuren.map((x) => x.geraet.slot), [1, 2]	test
+djk/ui/tests/proj_fix_b2_freeze_path.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_fix_b2_freeze_path.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_freeze_module.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_freeze_module.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_freeze_module.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_freeze_module.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_freeze_module.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_freeze_module.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_freeze_module.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_freeze_module.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_freeze_module.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_freeze_module.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_freeze_module.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_freeze_module.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_sound_runde.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/proj_sound_runde.test.mjs	bound	plaetze.length >= 2	test
+djk/ui/tests/proj_sound_station.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/proj_sound_station.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/proj_loudness_flow.test.mjs	member_list	belegteSpuren(p, 0, 16).map((s) => s.nr), [1, 2]	test
+djk/ui/tests/proj_loudness_flow.test.mjs	member_list	spuren.map((s) => s.nr), [1, 2]	test
+djk/ui/tests/proj_loudness_flow.test.mjs	offset	MAX_SPUREN - 2	test
+djk/ui/tests/proj_loudness_history.test.mjs	member_list	spuren.map((s) => s.nr), [1, 2]	test
+djk/ui/tests/proj_loudness_history.test.mjs	member_list	spuren.map((x) => x.nr), [1, 2]	test
+djk/ui/tests/proj_mix_runde_route.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/proj_open.test.mjs	offset	MAX_SPUREN - 3	test
+djk/ui/tests/proj_render_loudness.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_resample_route.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_resample_route.test.mjs	offset	MAX_SPUREN - 4	test
+djk/ui/tests/proj_verwaist_route.test.mjs	member_list	platz of [1, 2]	test
+djk/ui/tests/proj_merge_flow.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/proj_merge_flow.test.mjs	member_list	Spuren, nicht s4 (exportSicht gäbe [1, 2, 4]	test
+djk/ui/tests/proj_merge_flow.test.mjs	member_list	spuren.map((s) => s.nr), [1, 2]	test
+djk/ui/tests/proj_merge_flow.test.mjs	offset	MAX_SPUREN - 3	test
+djk/ui/tests/proj_merge_flow.test.mjs	offset	MAX_SPUREN - 4	test
+djk/ui/tests/proj_merge_route.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/project_automation_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_automation_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_modular_commands.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_modular_commands.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_commands.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_commands.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_commands.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_commands.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_commands.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_commands.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_commands.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_commands.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_commands.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_commands.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_bk_lanes.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_bk_lanes.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_bk_lanes.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_bk_lanes.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_bk_lanes.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_bk_lanes.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_bk_lanes.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_bk_lanes.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_bk_lanes.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_bk_lanes.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_bk_lanes.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_bk_lanes.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_cliploop.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_container_commands.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/project_container_commands.test.mjs	array_size	plaetze[3]	test
+djk/ui/tests/project_container_commands.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/project_container_commands.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/project_container_commands.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/project_container_commands.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/project_container_commands.test.mjs	member_list	loopDeckGruppe(p, n).id)), [1, 2]	test
+djk/ui/tests/project_container_model.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/project_container_model.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/project_container_model.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/project_container_model.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/project_container_model.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_fix.test.mjs	bound	spuren.length > 2	test
+djk/ui/tests/project_group.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_group.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_envelopes.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_envelopes_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_envelopes_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_envelopes_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_envelopes_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_envelopes_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_envelopes_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_envelopes_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_envelopes_playback.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_envelopes_playback.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_inserts.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_chains_lanes.test.mjs	array_size	spuren[8]	test
+djk/ui/tests/project_chains_lanes.test.mjs	array_size	spuren[8]	test
+djk/ui/tests/project_kit.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_kit.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_loudness_groups.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/project_loudness_groups.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/project_loudness_key.test.mjs	member_test	=== 'spur/1'	test
+djk/ui/tests/project_loudness_key.test.mjs	member_test	=== 'spur/1'	test
+djk/ui/tests/project_loudness_key.test.mjs	member_test	=== 'spur/1'	test
+djk/ui/tests/project_loopdeck.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_loopdeck.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_loopdeck.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_loopdeck.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_loopdeck.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_loopdeck.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_loopdeck_commands.test.mjs	array_size	plaetze[3]	test
+djk/ui/tests/project_loopdeck_commands.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_loopdeck_commands.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/project_loopdeck_commands.test.mjs	member_list	spuren.map((s) => [s.name, s.art]), [1, 2, 3, 4]	test
+djk/ui/tests/project_loopdeck_channel_strip.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_loopdeck_channel_strip.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/project_loopdeck_channel_strip.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/project_loopdeck_channel_strip.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/project_loopdeck_channel_strip.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/project_loopdeck_channel_strip.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/project_loopdeck_channel_strip.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/project_loopdeck_channel_strip.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/project_loopdeck_channel_strip.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/project_loopdeck_channel_strip.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/project_loopdeck_playback.test.mjs	member_list	plaetze = [1, 2, 3, 4]	test
+djk/ui/tests/project_loopdeck_playback.test.mjs	member_list	plaetze = [1, 2, 3, 4]	test
+djk/ui/tests/project_loopdeck_playback.test.mjs	member_list	plaetze = [1, 2, 3, 4]	test
+djk/ui/tests/project_loopdeck_playback.test.mjs	member_list	plaetze = [1, 2, 3, 4]	test
+djk/ui/tests/project_machine_commands.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/project_machine_commands.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/project_machine_commands.test.mjs	array_size	plaetze[3]	test
+djk/ui/tests/project_machine_commands.test.mjs	member_list	returns.map((x) => x.nr), [1, 2, 3, 4]	test
+djk/ui/tests/project_machine_swap.test.mjs	array_size	plaetze[3]	test
+djk/ui/tests/project_midi_stufe.test.mjs	member_list	spuren.map((s) => s.nr), [1, 2, 3]	test
+djk/ui/tests/project_model.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_model.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_model.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_model.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_model.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_model.test.mjs	offset	MAX_SPUREN - 2	test
+djk/ui/tests/project_pattern_clip.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_pattern_clip.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_patch.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_patch.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_pflicht1.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_preset_origin.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_preset_origin.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_preset_origin.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_preset_origin.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[12]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_rack.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/project_rack.test.mjs	path_class	spuren[12]	test
+djk/ui/tests/project_resample.test.mjs	offset	MAX_SPUREN - 3	test
+djk/ui/tests/project_routing_commands.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_routing_controls.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_routing_controls.test.mjs	offset	MAX_SPUREN + 3	test
+djk/ui/tests/project_routing_controls.test.mjs	offset	MAX_SPUREN + 4	test
+djk/ui/tests/project_key.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_key.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_key.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_seq.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/project_seq.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/project_seq_commands.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/project_seq_commands.test.mjs	member_list	platz of [1, 2, 3, 4]	test
+djk/ui/tests/project_session.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_session.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_session_szenen.test.mjs	member_list	spuren = (p) => [1, 2]	test
+djk/ui/tests/project_stems.test.mjs	offset	MAX_SPUREN - 4	test
+djk/ui/tests/project_transport_module_seq.test.mjs	bound	spuren.length >= 2	test
+djk/ui/tests/project_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_playback.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_playback.test.mjs	member_list	spuren.map((s) => s.nr), [1, 2, 3]	test
+djk/ui/tests/project_merge.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/project_merge.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_merge.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_merge.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/project_merge.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/check_w7_measure.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/pult_lists.test.mjs	array_size	PLAYER_PATHS[3]	test
+djk/ui/tests/pult_lists.test.mjs	member_list	'bus/1', 'bus/2'	test
+djk/ui/tests/pult_lists.test.mjs	member_list	'bus/1', 'bus/2'	test
+djk/ui/tests/pult_lists.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/pult_lists.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/pult_lists.test.mjs	member_list	'deck/1', 'pad/2'	test
+djk/ui/tests/pult_lists.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/pult_lists.test.mjs	member_list	'fx/1', 'fx/2'	test
+djk/ui/tests/pult_lists.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/pult_lists.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/pult_lists.test.mjs	member_list	PLACES, [1, 2, 3, 4]	test
+djk/ui/tests/pult_lists.test.mjs	member_list	PLAYERS, [1, 2, 3, 4]	test
+djk/ui/tests/rack_view.test.mjs	bound	padH >= 14	test
+djk/ui/tests/rack_model.test.mjs	array_size	pads[2]	test
+djk/ui/tests/register_route.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/register_page.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/register_page.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/register_page.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/register_page.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/register_page.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/register_page.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/register_page.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/register_page.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/register_page.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/register_page.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/register_page.test.mjs	member_list	'spur/1', 'spur/2'	test
+djk/ui/tests/register_page.test.mjs	member_test	=== 'deck/1'	test
+djk/ui/tests/register_page.test.mjs	member_test	=== 'fx/3'	test
+djk/ui/tests/register_page.test.mjs	member_test	=== 'spur/4'	test
+djk/ui/tests/register_page.test.mjs	path_class	erz\/(5|6|7)	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls32_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls64_paths.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/controls64_paths.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/controls64_paths.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/controls64_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls64_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls64_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls64_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls64_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls64_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls64_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls64_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls64_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls64_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/controls64_project.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/remix_platz.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/remix_platz.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/riser_storage.test.mjs	member_list	pad)), [[1, 2, 3]	test
+djk/ui/tests/riser_lernziel.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/riser_lernziel.test.mjs	member_list	pad), [1, 2]	test
+djk/ui/tests/schritte_befunde.test.mjs	bound	strom === 3	test
+djk/ui/tests/schritte_map.test.mjs	array_size	stroeme[2]	test
+djk/ui/tests/schritte_map.test.mjs	array_size	stroeme[2]	test
+djk/ui/tests/schritte_pruefen.test.mjs	member_list	stroeme.map((x) => x.strom), [1, 2]	test
+djk/ui/tests/schritte_route.test.mjs	bound	strom === 2	test
+djk/ui/tests/schritte_route.test.mjs	member_list	stroeme.map((x) => x.strom), [1, 2, 3]	test
+djk/ui/tests/page_decks.test.mjs	member_list	DECKS, [1, 2, 3, 4]	test
+djk/ui/tests/page_decks.test.mjs	offset	deck-3	test
+djk/ui/tests/page_decks.test.mjs	offset	deck-3	test
+djk/ui/tests/seite_kanal_export.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/seite_kanal_export.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/seite_kanal_export.test.mjs	member_list	platz: g, raster: '1', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck.test.mjs	bound	deck === 2	test
+djk/ui/tests/page_loopdeck.test.mjs	bound	deck === 2	test
+djk/ui/tests/page_loopdeck.test.mjs	member_list	platz: 1, raster: '1', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_befunde.test.mjs	member_list	platz: g, raster: '1', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_effect.test.mjs	member_list	platz: 1, raster: '1', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_export.test.mjs	member_list	platz: g, raster: '1', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_gross.test.mjs	member_list	Loop deck 1', spalten: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_gross.test.mjs	member_list	platz: 1, raster: 'takt', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_gross_page.test.mjs	member_list	deck, pre) => [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_gross_page.test.mjs	member_list	spuren: [...'ab'].flatMap((d, i) => [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_gross_tasten.test.mjs	member_list	Loop deck 1', spalten: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_channel_strip.test.mjs	member_list	platz: 1, raster: '1', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_menue.test.mjs	member_list	platz: g, raster: '1', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_sets.test.mjs	member_list	platz: g, raster: '1', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_szenen.test.mjs	member_list	Loop deck 1', spalten: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_szenen.test.mjs	member_list	Loop deck 2', spalten: [1, 2]	test
+djk/ui/tests/page_loopdeck_szenen.test.mjs	member_list	platz: 1, raster: 'takt', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopdeck_drag.test.mjs	member_list	platz: g, raster: '1', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_loopziele.test.mjs	member_list	decks: { 1: deck(1, { 1: [1, 2]	test
+djk/ui/tests/page_loopziele.test.mjs	member_list	decks: { 1: deck(1, { 1: [1, 2]	test
+djk/ui/tests/page_loopziele.test.mjs	member_list	decks: { 1: deck(1, { 1: [1, 2]	test
+djk/ui/tests/page_loopziele.test.mjs	member_list	decks: { 1: deck(1, { 1: [1, 2]	test
+djk/ui/tests/page_loopziele.test.mjs	member_list	decks: { 1: deck(1, { 2: [1, 2, 3]	test
+djk/ui/tests/page_loopziele.test.mjs	member_list	decks: { 1: deck(1, { 2: [1, 2, 3]	test
+djk/ui/tests/page_loopziele.test.mjs	member_list	decks: { 1: deck(1, { 2: [1, 2, 3]	test
+djk/ui/tests/page_loopziele.test.mjs	member_list	platz: g, raster: '1', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_machine_rb338.test.mjs	bound	spur === 2	test
+djk/ui/tests/page_machine_rb338.test.mjs	member_list	spuren: [1, 2]	test
+djk/ui/tests/page_machine_bar.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/page_machine_bar.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/page_machine_bar.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/page_machine_bar.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/page_machine_bar.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/page_machine_bar.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/page_machine_bar.test.mjs	member_list	spuren = [1, 2, 3, 4]	test
+djk/ui/tests/page_machine_bar.test.mjs	member_list	spuren = [1, 2, 3, 4]	test
+djk/ui/tests/page_machine_bar_gehaeuse.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/page_machine_bar_gehaeuse.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/page_machine_bar_gehaeuse.test.mjs	array_size	spuren[5]	test
+djk/ui/tests/page_machine_bar_gehaeuse.test.mjs	array_size	spuren[5]	test
+djk/ui/tests/page_machine_bar_gehaeuse.test.mjs	array_size	spuren[5]	test
+djk/ui/tests/page_machine_bar_grid.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/page_machine_bar_grid.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/page_machine_bar_grid.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/page_machine_bar_grid.test.mjs	member_list	spuren = [1, 2, 3, 4]	test
+djk/ui/tests/page_machine_bar_pages.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/page_machine_bar_pages.test.mjs	member_list	spuren = [1, 2, 3]	test
+djk/ui/tests/page_machine_bar_history.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/page_machine_bar_history.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/page_machine_bar_history.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/page_platz_koerper.test.mjs	letters	'ABCD'	test
+djk/ui/tests/page_platz_koerper.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/page_platz_koerper.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/page_seq_export.test.mjs	member_list	platz: g, raster: '1', spuren: [1, 2, 3, 4]	test
+djk/ui/tests/page_session_dock.test.mjs	member_list	deck) => [1, 2, 3, 4]	test
+djk/ui/tests/page_session_editor.test.mjs	member_list	Loop deck 1', spalten: [1, 2, 3, 4]	test
+djk/ui/tests/page_tools.test.mjs	member_list	'bus/1', 'bus/2'	test
+djk/ui/tests/page_tools.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/page_tools.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/page_tools.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/page_tools.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/page_tools.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/pages_listen_zensus.test.mjs	path_class	deck\/[34]	test
+djk/ui/tests/pages_listen_zensus.test.mjs	path_class	pad\/[12]	test
+djk/ui/tests/sende_machine.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/sende_machine.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/sende_machine.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/sende_machine.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/sende_machine.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/sende_machine.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/sendung_titel_beobachter.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/sendung_titel_beobachter.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/server_deck_operation.test.mjs	offset	Loop +4	test
+djk/ui/tests/server_sound_fx.test.mjs	array_size	stroeme[2]	test
+djk/ui/tests/server_sound_fx.test.mjs	array_size	stroeme[2]	test
+djk/ui/tests/server_sound_fx.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/server_sound_fx.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/server_sound_fx.test.mjs	member_list	stroeme.map((s) => s.strom), [1, 2, 3]	test
+djk/ui/tests/server_routes_inventory.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/session_neue_zelle.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/session_neue_zelle.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/session_route.test.mjs	array_size	container[2]	test
+djk/ui/tests/session_scheiben.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/session_scheiben.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/session_state.test.mjs	array_size	container[2]	test
+djk/ui/tests/session_state.test.mjs	array_size	container[2]	test
+djk/ui/tests/session_state.test.mjs	array_size	container[2]	test
+djk/ui/tests/session_state.test.mjs	array_size	container[2]	test
+djk/ui/tests/session_state.test.mjs	array_size	container[2]	test
+djk/ui/tests/session_state.test.mjs	array_size	container[2]	test
+djk/ui/tests/session_state.test.mjs	array_size	container[2]	test
+djk/ui/tests/session_state.test.mjs	array_size	container[2]	test
+djk/ui/tests/session_state.test.mjs	array_size	container[2]	test
+djk/ui/tests/session_state.test.mjs	array_size	container[2]	test
+djk/ui/tests/session_state.test.mjs	array_size	container[3]	test
+djk/ui/tests/session_state.test.mjs	array_size	container[3]	test
+djk/ui/tests/session_state.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/session_state.test.mjs	array_size	plaetze[3]	test
+djk/ui/tests/set_buch.test.mjs	bound	strom === 5	test
+djk/ui/tests/set_project.test.mjs	bound	strom === 5	test
+djk/ui/tests/snap_view.test.mjs	member_key	'deck/1': -4	test
+djk/ui/tests/snap_view.test.mjs	member_key	'deck/1': -4	test
+djk/ui/tests/snap_model.test.mjs	member_key	'deck/1': -4	test
+djk/ui/tests/snap_model.test.mjs	member_key	'deck/1': -4	test
+djk/ui/tests/snap_model.test.mjs	member_key	'deck/1': -4	test
+djk/ui/tests/snap_model.test.mjs	member_key	'pad/1': -200	test
+djk/ui/tests/snap_model.test.mjs	member_key	'pad/1': -95	test
+djk/ui/tests/snap_plan_route.test.mjs	member_key	'pad/1': -6	test
+djk/ui/tests/spectrum.test.mjs	member_list	'bus/1', 'bus/2'	test
+djk/ui/tests/spectrum.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/spectrum.test.mjs	member_list	'pad/1', 'pad/2'	test
+djk/ui/tests/spectrum_stream.test.mjs	member_list	'erz/1', 'erz/2'	test
+djk/ui/tests/spectrum_stream.test.mjs	member_test	=== 'erz/2'	test
+djk/ui/tests/streams_server.test.mjs	member_list	strom(), [1, 2, 3]	test
+djk/ui/tests/stream_alias.test.mjs	bound	strom === 2	test
+djk/ui/tests/stream_alias.test.mjs	bound	strom === 2	test
+djk/ui/tests/stream_alias.test.mjs	bound	strom === 5	test
+djk/ui/tests/stream_alias.test.mjs	member_list	'fx/1', 'fx/2'	test
+djk/ui/tests/stream_alias.test.mjs	member_list	'fx/1', 'fx/2'	test
+djk/ui/tests/stream_alias.test.mjs	member_list	'send/1', 'send/2'	test
+djk/ui/tests/strudel_group_route.test.mjs	bound	strom === 2	test
+djk/ui/tests/support/regex_equivalence.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/support/render_mock.mjs	path_class	spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])	test
+djk/ui/tests/szene.test.mjs	member_test	!== 'fx/3'	test
+djk/ui/tests/bar_demo.test.mjs	array_size	spuren[13]	test
+djk/ui/tests/bar_demo.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/bar_demo.test.mjs	path_class	spuren[13]	test
+djk/ui/tests/tracker_fx_view.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/tracker_platz.test.mjs	bound	platz === 3	test
+djk/ui/tests/tracker_grid_model.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/tracker_grid_model.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/tracker_grid_model.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/tracker_grid_model.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/tracker_grid_model.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/tracker_grid_model.test.mjs	array_size	spuren[3]	test
+djk/ui/tests/tracker_grid_model.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/tracker_page.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/verhalten_model.test.mjs	array_size	stroeme[2]	test
+djk/ui/tests/verhalten_model.test.mjs	array_size	stroeme[2]	test
+djk/ui/tests/verhalten_route.test.mjs	bound	strom === 5	test
+djk/ui/tests/wave_core.test.mjs	path_class	ein[151]	test
+djk/ui/tests/wave_core.test.mjs	path_class	ein[49]	test
+djk/ui/tests/weiter_trim.test.mjs	member_list	'deck/1', 'deck/2'	test
+djk/ui/tests/werkbank_jam.test.mjs	offset	2 + sends	test
+djk/ui/tests/werkbank_mix_runde.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/werkbank_mix_runde.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/werkbank_mix_runde.test.mjs	array_size	plaetze[3]	test
+djk/ui/tests/werkbank_mix_runde.test.mjs	array_size	plaetze[3]	test
+djk/ui/tests/werkbank_tracks.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/werkbank_tracks.test.mjs	member_list	'A', 'B', 'C'	test
+djk/ui/tests/playback_ret_fader_format3.test.mjs	member_list	returns.map((r) => r.nr), [1, 2]	test
+djk/ui/tests/state_mix_stream.test.mjs	member_list	'bus/1', 'bus/2'	test
+djk/ui/tests/state_mix_stream.test.mjs	member_test	=== 'bus/1'	test
+djk/ui/tests/state_mix_stream.test.mjs	member_test	=== 'bus/1'	test
+djk/ui/tests/state_mix_stream.test.mjs	member_test	=== 'bus/1'	test
+djk/ui/tests/state_mix_stream.test.mjs	member_test	=== 'bus/1'	test

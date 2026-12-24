@@ -351,10 +351,12 @@ test('a named deck that is refused names the true cause: empty place, other kind
   assert.equal(freiesDeck(l([deckLage(1), deckLage(2, { status: 2 })]), 2).text, 'deck 2 is not free: it is running; weiter only loads a free closed deck');
   assert.equal(freiesDeck(l([deckLage(1), { deck: 2, status: 0 }]), 2).text,
     'deck 2 is not free: whether its channel is closed is not known; weiter only loads a free closed deck');
-  for (const n of [9, 0, 1.5]) {
+  // the places without a player (E to H and the loop player L, number 9) have no track deck
+  for (const n of [5, 9]) assert.equal(freiesDeck(l([deckLage(1), deckLage(2)]), n).text, `place ${n} has no player and so no track deck; weiter only loads a track deck`);
+  for (const n of [10, 0, 1.5]) {
     const f = freiesDeck(l([deckLage(1), deckLage(2)]), n);
     assert.equal(f.fehler, 'argument_ungueltig');
-    assert.equal(f.text, `deck ${n}: there are only the places 1 to 4`);
+    assert.equal(f.text, `deck ${n}: there are only the places 1 to 9`);
   }
 });
 

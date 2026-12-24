@@ -20,7 +20,7 @@ test('library tabs and the type filter are chips, the library keys are .tb', () 
 });
 
 test('LOAD, PREPARE, +SET, +LIST and the loop keys carry .tb and no own size or colour set', () => {
-  for (const f of ['deck_view.js', 'library_view.js', 'browse_table.js', 'prelisten_view.js', 'loop_rec_view.js', 'module_library.js']) {
+  for (const f of ['deck_view.js', 'library_view.js', 'browse_table.js', 'prelisten_view.js', 'loopdeck/target_knoepfe.js', 'module_library.js']) {
     assert.match(lies(f), /\btb tb-klein\b/, `${f} uses .tb tb-klein`);
   }
   const style = lies('style.css');
@@ -28,8 +28,9 @@ test('LOAD, PREPARE, +SET, +LIST and the loop keys carry .tb and no own size or 
   assert.doesNotMatch(style, /\.reiter button\b/);
   assert.doesNotMatch(style, /\.st-typen button\b/);
   assert.match(lies('bedien/key.css'), /\.tb-bereich/);
-  assert.match(lies('page_state.js'), /3: 'c', 4: 'd'/);
-  assert.match(style, /\.laden\.c \{ --farbe: var\(--l1\)/);   // LOAD C/D: place colours; the loop rows (laden l1, l2) have their own
+  assert.match(lies('page_state.js'), /klasseLaden = \(n\) => pultPlaceIds\[pultContainerPlayer\.indexOf\(n\)\]\?\.toLowerCase\(\)/);   // the LOAD key colour class is the place letter in lower case (a, b, c, d: one_source_page_tables.test.mjs)
+  assert.match(lies('page_state.js'), /ladeFarbe = \(n\) => platzFarbe\(SEITE, pultContainerPlayer\.indexOf\(n\) \+ 1\)/);   // U2: LOAD A..D take the place colour of the pult table inline (--farbe); the loop rows (laden l1, l2) have their own
+  assert.doesNotMatch(style, /\.laden\.c \{/);
   assert.match(style, /\.laden\.l1 \{ --farbe: var\(--l1\)/);
 });
 

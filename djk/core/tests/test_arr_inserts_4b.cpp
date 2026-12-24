@@ -184,6 +184,7 @@ int main() {
     };
     spiele(ref, spur1(&s1k->a, SAETT, false), 120000);
     saett(hart, 18.0, 0.0, 1.0);
+    setze(hart, "spur/1/fader", -3.0103f);   // the strip passes a centred track at 0 dB: 3.01 dB of room for the hottest case (THD is a ratio, the chain is pre-fader)
     spiele(hart, spur1(&s1k->a, SAETT, true), 120000);
     saett(sanft, 0.0, 0.0, 1.0);
     spiele(sanft, spur1(&s1k->a, SAETT, true), 120000);

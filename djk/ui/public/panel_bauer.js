@@ -6,6 +6,8 @@ import { huellPunkte, lfoPunkte, filterPunkte, cutoffX, nullDbY, wtRahmen, wtGew
 import { diskretWert, diskretIndex, klemme01 } from './panel_skala.js';
 import { GEO, knopfTeile, zeichneKnopf } from './bedien/button.js';   // the master knob and fader: one look for the whole page
 import { neuerFader } from './bedien/fader.js';
+import { spectrumBehind } from './scope/behind_curve.js';
+const K_H_GEMESSEN = 96;   // the height of a filter curve with the measured spectrum behind it
 // The CABLES toggle of the Cabinet view, remembered per device in localStorage ("0" = hidden); no storage, or one that throws: on, and only for this window.
 function kabelGemerkt(schluessel) {
   try { return globalThis.localStorage?.getItem(schluessel) !== '0'; } catch { return true; }
@@ -15,7 +17,7 @@ function kabelMerken(schluessel, an) {
 }
 
 export function bauer(ctx) {
-  const { d, opt, host, regler, adapter, parameter, k, alle, zeiger, el, jetzt, lernAn, modKnoepfe, modSchleife, zeige, gesperrtP, setze, fertig, halte, besetzt, fein, fremder, tippErkennung, ziehbar, beschrifte, glyphe, aria, lernHaken, skala, K_B, K_H, K_RAND, pfadVon, echterWert, kurve, aufraeumen, alleSeiteId, zellenVonId, titelVon, namenVon, parameterVon, SKALA_STRICHE, bogenPfad, KNOB_START, KNOB_BOGEN, knobWinkel, punkt, wertText, vorgabeK, schalterAn, STEHEN_MS, REGLER_FEIN, TIPP_PX, vorgabeXY, tastenSchritt, HEBEL_GRENZEN, hebelWeg, hebelBereich, WIE_BEI_REGLERN, feldZone, STIFT_N, stiftWert, stiftSatz, stiftGroesse, STIFT_ZIEH_PX, stiftRunde, STIFT_KLICK, STIFT_RAD, RAD_MS, KABEL_FARBEN } = ctx;
+  const { d, opt, host, regler, adapter, parameter, k, alle, zeiger, el, jetzt, lernAn, modKnoepfe, modMarken, modKurve, modSchleife, zeige, gesperrtP, setze, fertig, halte, besetzt, fein, fremder, tippErkennung, ziehbar, beschrifte, glyphe, aria, lernHaken, skala, K_B, K_H, K_RAND, pfadVon, echterWert, kurve, aufraeumen, alleSeiteId, zellenVonId, titelVon, namenVon, parameterVon, SKALA_STRICHE, bogenPfad, KNOB_START, KNOB_BOGEN, knobWinkel, punkt, wertText, vorgabeK, schalterAn, STEHEN_MS, REGLER_FEIN, TIPP_PX, vorgabeXY, tastenSchritt, HEBEL_GRENZEN, hebelWeg, hebelBereich, WIE_BEI_REGLERN, feldZone, STIFT_N, stiftWert, stiftSatz, stiftGroesse, STIFT_ZIEH_PX, stiftRunde, STIFT_KLICK, STIFT_RAD, RAD_MS, KABEL_FARBEN } = ctx;
   return {
     knob(c, zelle) {
       const nr = parameterVon(c)[0];
@@ -53,6 +55,7 @@ export function bauer(ctx) {
       bahn.setAttribute('aria-orientation', waagrecht ? 'horizontal' : 'vertical');
       const anzeige = el('output', 'fp-wert');
       zelle.append(bahn, anzeige);
+      if (modSchleife) { const marke = el('i', 'fp-mod-marke'); marke.hidden = true; bahn.append(marke); modMarken.push({ nr, marke, m: '' }); }
       const laenge = () => (waagrecht ? bahn.getBoundingClientRect().width : bahn.getBoundingClientRect().height) || 100;
       zeiger.push(() => {
         bahn.style.setProperty('--k', String(k[nr]));
@@ -337,38 +340,52 @@ export function bauer(ctx) {
     },
     huelle(c, zelle) {
       const { svg, linie, flaeche } = kurve(zelle, 'Envelope', c.label);
+      const punkte = (w) => {
+        const t = (ref, rolle) => echterWert(ref, rolle, w);
+        return huellPunkte({ a: t(c.of.a, 'zeit'), d: t(c.of.d, 'zeit'), s: t(c.of.s, 'anteil'), r: t(c.of.r, 'zeit') }, K_B - 2 * K_RAND, K_H - 2 * K_RAND);
+      };
       zeiger.push(() => {
-        const t = (ref, rolle) => echterWert(ref, rolle);
-        const p = huellPunkte({ a: t(c.of.a, 'zeit'), d: t(c.of.d, 'zeit'), s: t(c.of.s, 'anteil'), r: t(c.of.r, 'zeit') }, K_B - 2 * K_RAND, K_H - 2 * K_RAND);
+        const p = punkte(k);
         linie.setAttribute('d', pfadVon(p));
         flaeche.setAttribute('d', `${pfadVon(p)}Z`);
       });
+      modKurve(svg, [c.of.a, c.of.d, c.of.s, c.of.r], (w) => pfadVon(punkte(w)));
     },
     lfoform(c, zelle) {
-      const { linie } = kurve(zelle, 'LFO shape', c.label);
+      const { svg, linie } = kurve(zelle, 'LFO shape', c.label);
       const wahl = alle.find((x) => x.id === c.of?.form);
-      zeiger.push(() => {
-        const i = wahl ? diskretIndex(k[parameterVon(wahl)[0]], wahl.options.length) : 0;
-        linie.setAttribute('d', pfadVon(lfoPunkte(c.formen[i] ?? c.formen[0], K_B - 2 * K_RAND, K_H - 2 * K_RAND)));
-      });
+      const pfad = (w) => {
+        const i = wahl ? diskretIndex(w[parameterVon(wahl)[0]], wahl.options.length) : 0;
+        return pfadVon(lfoPunkte(c.formen[i] ?? c.formen[0], K_B - 2 * K_RAND, K_H - 2 * K_RAND));
+      };
+      zeiger.push(() => linie.setAttribute('d', pfad(k)));
+      modKurve(svg, [c.of?.form], pfad);
     },
     filterkurve(c, zelle) {
-      const { svg, linie, flaeche } = kurve(zelle, 'Filter response (model)');
+      const listen = opt.spektrum?.tap;   // the point whose measured spectrum lies behind the model (scope/behind_curve.js): a taller picture then
+      const H = listen ? K_H_GEMESSEN : K_H;
+      const { svg, linie, flaeche } = kurve(zelle, 'Filter response (model)', undefined, H);
       const nullLinie = el('line', 'fp-kurve-null', undefined, true), marke = el('line', 'fp-kurve-marke', undefined, true);
       svg.append(nullLinie);
       svg.append(marke);
+      if (listen) aufraeumen.push(spectrumBehind(svg, { tap: listen, width: K_B, height: H, pad: K_RAND, title: zelle.querySelector?.('.fp-kurventitel'), doc: d,
+        ...(opt.spektrum.feed === undefined ? {} : { feed: opt.spektrum.feed }) }));
       const wahl = alle.find((x) => x.id === c.of.typ);
+      const b = K_B - 2 * K_RAND, h = H - 2 * K_RAND;
+      const modell = (w) => {
+        const i = wahl ? diskretIndex(w[parameterVon(wahl)[0]], wahl.options.length) : 0;
+        const art = c.typen[i] ?? c.typen[0], cutoff = echterWert(c.of.cutoff, 'hz', w), reso = klemme01(echterWert(c.of.reso, 'anteil', w));
+        return { cutoff, p: filterPunkte({ cutoff, reso, art: art.art, pole: art.pole }, b, h) };
+      };
       zeiger.push(() => {
-        const i = wahl ? diskretIndex(k[parameterVon(wahl)[0]], wahl.options.length) : 0;
-        const art = c.typen[i] ?? c.typen[0], cutoff = echterWert(c.of.cutoff, 'hz'), reso = klemme01(echterWert(c.of.reso, 'anteil'));
-        const b = K_B - 2 * K_RAND, h = K_H - 2 * K_RAND;
-        const p = filterPunkte({ cutoff, reso, art: art.art, pole: art.pole }, b, h);
+        const { cutoff, p } = modell(k);
         linie.setAttribute('d', pfadVon(p));
         flaeche.setAttribute('d', `${pfadVon(p)}L${(K_RAND + b).toFixed(1)} ${(K_RAND + h).toFixed(1)}L${K_RAND} ${(K_RAND + h).toFixed(1)}Z`);
         const y0 = (K_RAND + nullDbY(h)).toFixed(1), x = (K_RAND + cutoffX(cutoff, b)).toFixed(1);
         nullLinie.setAttribute('x1', K_RAND); nullLinie.setAttribute('x2', K_RAND + b); nullLinie.setAttribute('y1', y0); nullLinie.setAttribute('y2', y0);
         marke.setAttribute('x1', x); marke.setAttribute('x2', x); marke.setAttribute('y1', K_RAND); marke.setAttribute('y2', K_RAND + h);
       });
+      modKurve(svg, [c.of.typ, c.of.cutoff, c.of.reso], (w) => pfadVon(modell(w).p));
     },
     wavetable(c, zelle) {   // stacked frames, the frame at pos highlighted and read through the warp map
       const WT_H = 90, b = K_B - 2 * K_RAND, h = WT_H - 2 * K_RAND;
@@ -385,18 +402,22 @@ export function bauer(ctx) {
       const nullLinie = el('line', 'fp-kurve-null', undefined, true);
       svg.replaceChildren(); svg.append(alt, flaeche, nullLinie, linie);   // dim stack at the back, the bold line on top of the zero line
       const posKnob = c.of?.pos, wahl = alle.find((x) => x.id === c.of?.warp);
-      zeiger.push(() => {
-        const pos = posKnob === undefined ? 0 : klemme01(echterWert(posKnob, 'anteil'));
-        const modus = wahl ? Math.min(3, diskretIndex(k[parameterVon(wahl)[0]], wahl.options.length)) : 0;
-        const tiefe = modus && c.of?.tiefe !== undefined ? wtTiefe(modus, echterWert(c.of.tiefe, 'anteil')) : 0;
+      const welle = (w) => {
+        const pos = posKnob === undefined ? 0 : klemme01(echterWert(posKnob, 'anteil', w));
+        const modus = wahl ? Math.min(3, diskretIndex(w[parameterVon(wahl)[0]], wahl.options.length)) : 0;
+        const tiefe = modus && c.of?.tiefe !== undefined ? wtTiefe(modus, echterWert(c.of.tiefe, 'anteil', w)) : 0;
         const tiefeIdx = frames.length > 1 ? pos * (frames.length - 1) : 0;
-        const p = wtLinie(wtGewarpt(wtRahmen(frames, pos), modus, tiefe), tiefeIdx, lage, h);
+        return { tiefeIdx, p: wtLinie(wtGewarpt(wtRahmen(frames, pos), modus, tiefe), tiefeIdx, lage, h) };
+      };
+      zeiger.push(() => {
+        const { tiefeIdx, p } = welle(k);
         const nl = wtNull(tiefeIdx, lage, h);
         linie.setAttribute('d', pfad(p));
         flaeche.setAttribute('d', `${pfad(p)}L${(p[p.length - 1][0] + K_RAND).toFixed(1)} ${(nl.y + K_RAND).toFixed(1)}L${(p[0][0] + K_RAND).toFixed(1)} ${(nl.y + K_RAND).toFixed(1)}Z`);
         nullLinie.setAttribute('x1', nl.x1 + K_RAND); nullLinie.setAttribute('x2', nl.x2 + K_RAND);
         nullLinie.setAttribute('y1', nl.y + K_RAND); nullLinie.setAttribute('y2', nl.y + K_RAND);
       });
+      modKurve(svg, [posKnob, c.of?.warp, c.of?.tiefe], (w) => pfad(welle(w).p));
     },
     spektrum(c, zelle) {   // the channel spectrum while the device page is open (opt.beiSpektrum registers the view); in the small area only a note
       const rahmen = el('div', 'fp-anzeige');

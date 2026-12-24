@@ -19,8 +19,9 @@ import rec from './rec.mjs';
 import graph from './graph.mjs';
 import taktart from './taktart.mjs';
 import liveEinspielen from './live_einspielen.mjs';
+import ext from './ext.mjs';
 
-export const MODULE = [verbindung, regler, decks, hand, hoerschein, erzeuger, ki, invarianten, frist, fxRouting, fxZuweisung, containerQuelle, arr, rec, graph, taktart, liveEinspielen];
+export const MODULE = [verbindung, regler, decks, hand, hoerschein, erzeuger, ki, invarianten, frist, fxRouting, fxZuweisung, containerQuelle, arr, rec, graph, taktart, liveEinspielen, ext];
 
 // Mutationen für den Fehlerfall der Abnahme: je eine Regel aus (INTERFACES §17, ROADMAP Scheibe 13)
 // arr_ki_stopp_ab (D1 Spec 6.27): /k/arr/stopp von cypher während des KI-Stopps abgelehnt wie vor 6.27; arr_zustand_alt

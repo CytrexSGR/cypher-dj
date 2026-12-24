@@ -1,5 +1,6 @@
 // Groove machines S5 + M0: the routes /maschine/* of MaschinenBereich. The core side (send, receipts, events) is a double: every command is recorded and
 // answered by the test; the live container is the real proj session of support/live_modul.mjs. The clock is a parameter.
+import { pultPlaces, pultPlaceNumbers } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -56,7 +57,7 @@ const fehler = (a) => a.j.fehler;
 test('neu rb338 builds the machine; stand shows it with 16 slots, run state empty and fill 0; the write answers like /seq/* and sends {platz, rev}',
   async (t) => {
   const z = await aufbau(t);
-  assert.deepEqual(z.bereich.stand().j, { 1: null, 2: null, 3: null, 4: null });
+  assert.deepEqual(z.bereich.stand().j, Object.fromEntries(pultPlaceNumbers.map((n) => [n, null])));
   const a = await z.neu(2, 'rb338');
   assert.equal(typeof a.j.rev, 'number');
   assert.ok(a.j.projekt && a.j.kern !== undefined || a.j.projekt, 'projekt in the answer');
@@ -197,7 +198,7 @@ test('start with spur launches one unit only', async (t) => {
   const b = await z.bereich.start({ platz: 1, muster: 5, spur: 1 }, 'andreas');
   assert.deepEqual([b.j.gestartet, b.j.gestoppt], [[], [1]]);
   const c = await z.bereich.stopp({ platz: 1, spur: 2 }, 'andreas');
-  assert.deepEqual(c.j, { ok: true, ab_beat: 12 });
+  assert.deepEqual(c.j, { ok: true, ab_beat: 12, replaced: [{ platz: 1, muster: 3, takt: 4, spuren: [2] }] }, 'the start unit 2 still waited for');
   const st = z.gesendet('/k/arr/zelle_stopp');
   assert.deepEqual(st.map((g) => g.felder.spur), [z.spuren()[0].id, z.spuren()[1].id]);
 });
@@ -271,6 +272,24 @@ test('fill writes the row maschine/<platz>/fill through /k/teil (switch, no ramp
   assert.equal(z.bereich.stand().j[3].fill, 0, 'a refused write is not mirrored');
 });
 
+test('live: a step of a ramp of the hand (rampe) is refused once anybody else turned that knob since the ramp started', async (t) => {
+  const z = await aufbau(t);
+  await z.neu(1, 'rb338');
+  const live = (d, q, param = 'cutoff') => z.bereich.live({ platz: 1, spur: 1, param, ...d }, q);
+  const erste = await live({ wert: 0.1, rampe: 0 }, 'cypher');
+  assert.equal(erste.code, 200, JSON.stringify(erste.j));
+  const rampe = erste.j.rampe;
+  assert.ok(rampe > 0, 'the first step names the ramp');
+  await live({ wert: 0.5 }, 'andreas', 'decay');                                    // another knob does not count
+  assert.deepEqual(await live({ wert: 0.2, rampe }, 'cypher'), { code: 200, j: { ok: true, rampe } });
+  await live({ wert: 0.9 }, 'andreas');                                             // the human turns against it
+  const n = z.gesendet('/k/arr/geraet_wert').length;
+  const x = await live({ wert: 0.3, rampe }, 'cypher');
+  assert.deepEqual([x.code, x.j.fehler], [409, 'knopf_gedreht']);
+  assert.equal(z.gesendet('/k/arr/geraet_wert').length, n, 'nothing is sent over the hand of the human');
+  assert.equal((await live({ wert: 0.4, rampe: 0 }, 'cypher')).code, 200, 'a new ramp starts');
+});
+
 test('live: a knob write sends /k/arr/geraet_wert with the parameter index, no project write, no event; refusals', async (t) => {
   const z = await aufbau(t);
   await z.neu(1, 'rb338');
@@ -332,7 +351,7 @@ test('gates and refusals: kein_liveprojekt, ki_gestoppt, maschine_fehlt, keine_u
   z.uhr(10);
   for (const [f, g] of [
     [() => z.bereich.start({ platz: 1, muster: 17 }, 'andreas'), 'argument_ungueltig'], [() => z.bereich.start({ platz: 1 }, 'andreas'), 'argument_ungueltig'],
-    [() => z.bereich.start({ platz: 5, muster: 1 }, 'andreas'), 'argument_ungueltig'], [() => z.bereich.start({ platz: 1, muster: 1, raster: '7' },
+    [() => z.bereich.start({ platz: pultPlaces + 1, muster: 1 }, 'andreas'), 'argument_ungueltig'], [() => z.bereich.start({ platz: 1, muster: 1, raster: '7' },
       'andreas'), 'argument_ungueltig'],
     [() => z.bereich.start({ platz: 1, muster: 1, x: 1 }, 'andreas'), 'argument_unbekannt'], [() => z.bereich.neu({ platz: 2, typ: 'x' }, 'andreas'),
       'argument_ungueltig'],
@@ -377,7 +396,7 @@ test('befehle: one undo step; only maschine_aendern (this place) and maschine_ze
   assert.equal(fehler(await z.bereich.befehle({ platz: 4, befehle: [{ befehl: 'maschine_aendern', perform: true }] }, 'andreas')), 'maschine_fehlt');
 });
 
-test('routes: the table has the 36 routes, writes are fremdePost, the reads are offen', async (t) => {
+test('routes: the table of the area, writes are fremdePost, the reads are offen', async (t) => {
   const z = await aufbau(t);
   const r = z.bereich.routen().map((x) => `${x.methode} ${x.pfad} ${x.schutz}`);
   assert.deepEqual(r, ['GET /maschine/stand offen', 'POST /maschine/neu fremdePost', 'POST /maschine/leeren fremdePost', 'POST /maschine/start fremdePost',
@@ -387,10 +406,11 @@ test('routes: the table has the 36 routes, writes are fremdePost, the reads are 
     'POST /maschine/midi_hinaus fremdePost', 'POST /maschine/midi_herein fremdePost', 'POST /maschine/note fremdePost',
     'POST /maschine/aufnahme fremdePost', 'POST /maschine/aufnahme_zurueck fremdePost', 'POST /maschine/aufnahme_quant fremdePost',
     'POST /maschine/aufnahme_nachquant fremdePost', 'POST /maschine/aufnahme_taste fremdePost', 'POST /maschine/schritt_aendern fremdePost', 'GET /maschine/schritte_lesen offen', 'GET /maschine/vorn offen', 'GET /maschine/schritt_tasten offen', 'POST /maschine/schritt_tasten fremdePost',
-    'POST /maschine/befehle fremdePost', 'POST /maschine/live fremdePost', 'POST /maschine/kanal fremdePost', 'POST /maschine/text fremdePost',
+    'POST /maschine/befehle fremdePost', 'POST /maschine/live fremdePost', 'GET /maschine/knoepfe offen', 'POST /maschine/knopf fremdePost',
+    'POST /maschine/kanal fremdePost', 'POST /maschine/text fremdePost',
     'POST /maschine/modul fremdePost',
-      'POST /maschine/ins_studio fremdePost', 'POST /maschine/werkboxen fremdePost', 'GET /maschine/boxen offen', 'GET /maschine/verlauf offen',
-        'GET /maschine/text offen']);
+      'POST /maschine/ins_studio fremdePost', 'POST /maschine/werkboxen fremdePost', 'POST /maschine/klang fremdePost', 'POST /maschine/kit fremdePost',
+    'GET /maschine/klang offen', 'GET /maschine/kits offen', 'GET /maschine/boxen offen', 'GET /maschine/verlauf offen', 'GET /maschine/text offen']);
 });
 
 // M0: the run state event of a machine
@@ -582,6 +602,23 @@ test('kanal writes one strip in one undo step, the stand reads it back, the even
   assert.equal(z.projekt().rev, m.j.rev);
 });
 
+test('kanal with if_fader_db writes the level only while the strip still holds it; the rest lands and the held level is named', async (t) => {
+  const z = await aufbau(t);
+  await z.neu(1, 'rb338');
+  const eins = () => kanalStand(z)['1'];
+  assert.equal((await z.bereich.kanal({ platz: 1, ziel: 1, fader_db: -12, if_fader_db: eins().fader_db }, 'andreas')).code, 200);
+  assert.equal(eins().fader_db, -12);
+  // a write that is still in progress when the next one arrives: the second one is judged when its turn comes, not when it was sent
+  const [page, desk] = await Promise.all([z.bereich.kanal({ platz: 1, ziel: 1, fader_db: -30 }, 'andreas'),
+    z.bereich.kanal({ platz: 1, ziel: 1, fader_db: -6, if_fader_db: -12 }, 'andreas')]);
+  assert.equal(eins().fader_db, -30);
+  assert.deepEqual([page.code, desk.code, desk.j.moved, desk.j.rev], [200, 200, { fader_db: -30 }, page.j.rev]);
+  const both = await z.bereich.kanal({ platz: 1, ziel: 1, fader_db: -6, mute: true, if_fader_db: -12 }, 'andreas');
+  assert.deepEqual([eins().fader_db, eins().mute, both.j.moved], [-30, true, { fader_db: -30 }]);
+  assert.equal(fehler(await z.bereich.kanal({ platz: 1, ziel: 1, mute: true, if_fader_db: -30 }, 'andreas')), 'argument_ungueltig');
+  assert.equal(fehler(await z.bereich.kanal({ platz: 1, ziel: 1, fader_db: -6, if_fader_db: 'x' }, 'andreas')), 'argument_ungueltig');
+});
+
 test('kanal refusals: unknown field, range, ziel, no machine, Stop Cypher', async (t) => {
   const z = await aufbau(t);
   assert.equal(fehler(await z.bereich.kanal({ platz: 1, ziel: 1, dist: 1 }, 'andreas')), 'maschine_fehlt');
@@ -590,7 +627,7 @@ test('kanal refusals: unknown field, range, ziel, no machine, Stop Cypher', asyn
   assert.equal(fehler(await z.bereich.kanal({ platz: 1, ziel: 1, dist: 2 }, 'andreas')), 'argument_ungueltig');
   assert.equal(fehler(await z.bereich.kanal({ platz: 1, ziel: 3, dist: 1 }, 'andreas')), 'argument_ungueltig');
   assert.equal(fehler(await z.bereich.kanal({ platz: 1, dist: 1 }, 'andreas')), 'argument_ungueltig');
-  assert.equal(fehler(await z.bereich.kanal({ platz: 5, ziel: 1, dist: 1 }, 'andreas')), 'argument_ungueltig');
+  assert.equal(fehler(await z.bereich.kanal({ platz: pultPlaces + 1, ziel: 1, dist: 1 }, 'andreas')), 'argument_ungueltig');
   z.kern.ki = true;
   assert.equal(fehler(await z.bereich.kanal({ platz: 1, ziel: 1, dist: 1 }, 'cypher')), 'ki_gestoppt');
   assert.equal(z.projekt().spuren.some((s) => s.inserts?.some((i) => i.an)), false, 'nothing was written: every stage is still off');
@@ -607,7 +644,7 @@ test('kanal without a free return (an old machine): only delay is refused, the r
   const a = await z.bereich.kanal({ platz: 1, ziel: 1, delay: -6, fader_db: -2 }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   assert.deepEqual(a.j.abgelehnt, ['delay']);
-  assert.equal(z.projekt().spuren.find((s) => s.name === 'M1.1').fader_db, -2);
+  assert.equal(z.projekt().spuren.find((s) => s.name === 'A.1').fader_db, -2);
   assert.equal(z.projekt().returns.length, 8);
   const k = kanalStand(z)['1'];
   assert.deepEqual([k.delay_frei, k.delay, k.fader_db], [false, -200, -2]);
@@ -626,7 +663,7 @@ test('neu with all 8 returns used: the machine is made without its DELAY return 
   const a = await z.bereich.neu({ platz: 1, typ: 'rb338' }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   assert.deepEqual(a.j.kanal_ausgelassen, ['delay']);
-  const m = z.projekt().gruppen.find((x) => x.maschine && x.name === 'MACHINE 1');
+  const m = z.projekt().gruppen.find((x) => x.maschine && x.name === 'MACHINE A');
   assert.ok(m, 'the machine exists');
   assert.equal(z.projekt().returns.length, 8);
   assert.deepEqual(z.projekt().spuren.filter((x) => x.ausgang?.id === m.id).map((x) => x.inserts.length), [3, 3]);
@@ -660,10 +697,10 @@ test('slim answers: zelle, noten, muster and text answer rev plus the changed ce
   const z = await aufbau(t);
   await z.neu(1, 'rb338');
   const zelleImProjekt = (spur, slot) => z.spuren()[spur - 1].mzellen[slot - 1];
-  const schlank = (a, erwartet) => {
+  const schlank = (a, erwartet, mehr = []) => {
     assert.equal(a.code, 200, JSON.stringify(a.j));
     assert.equal(a.j.projekt, undefined, 'no project in the answer');
-    assert.deepEqual(Object.keys(a.j).sort(), ['gruppe_id', 'ok', 'rev', 'zellen']);
+    assert.deepEqual(Object.keys(a.j).sort(), ['gruppe_id', 'ok', 'rev', 'zellen', ...mehr].sort());
     assert.equal(a.j.ok, true);
     assert.equal(a.j.rev, z.projekt().rev);
     assert.ok(JSON.stringify(a.j).length < 3000, 'a few hundred bytes, not 50 KB');
@@ -675,7 +712,7 @@ test('slim answers: zelle, noten, muster and text answer rev plus the changed ce
   schlank(await z.bereich.muster({ platz: 1, aktion: 'kopieren', muster: 3, nach: 5, spur: 2 }, 'andreas'), [[2, 5]]);
   schlank(await z.bereich.muster({ platz: 1, aktion: 'leeren', muster: 5, spur: 2 }, 'andreas'), [[2, 5]]);
   const t1 = await z.bereich.text({ platz: 1, text: 'muster 7  1bar\nspur 1  1bar\nnoten bass 1/16 c1 . d1 .\n' }, 'andreas');
-  schlank(t1, [[1, 7]]);
+  schlank(t1, [[1, 7]], ['patterns', 'tracks', 'notes', 'warnings']);   // the text write also says what it wrote
   // a write that changes nothing: 200, same shape, no cells
   const rev = z.projekt().rev;
   const leer = await z.bereich.noten({ platz: 1, spur: 2, slot: 3, weg: ['gone'] }, 'andreas');
@@ -804,7 +841,7 @@ test('neu takes spuren for a free box', async (t) => {
   const e = z.bereich.stand().j[3];
   assert.equal(e.typ, 'frei');
   assert.equal(e.spuren.length, 3);
-  assert.deepEqual(e.spuren.map((s) => s.name), ['M3.1', 'M3.2', 'M3.3']);
+  assert.deepEqual(e.spuren.map((s) => s.name), ['C.1', 'C.2', 'C.3']);
   assert.deepEqual(z.spuren().map((s) => s.geraet.name ?? 'rb338'), ['rb338', 'bk', 'bk']);
   assert.equal(fehler(await z.bereich.neu({ platz: 1, typ: 'rb338', spuren: ['rb338'] }, 'andreas')), 'argument_ungueltig');
   assert.equal(fehler(await z.bereich.neu({ platz: 1, typ: 'frei' }, 'andreas')), 'argument_ungueltig');

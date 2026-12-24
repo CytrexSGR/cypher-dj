@@ -11,7 +11,7 @@ const note = (id, beat, laenge, ton, vel = 100, extra = {}) => ({ id, beat, laen
 
 function projekt() {
   return {
-    format: 'cypherdj-projekt/2', name: 'T', tempo_bpm: 120, taktart: [4, 4],
+    format: 'cypherdj-projekt/4', name: 'T', tempo_bpm: 120, taktart: [4, 4],
     spuren: [
       { id: 's1', nr: 1, name: 'lead', art: 'instrument',
         geraet: { art: 'intern', name: 'bk', graph: 'lead', parameter: { k12: 0.5 } },
@@ -250,7 +250,7 @@ test('the input is never mutated (frozen input throws on write)', () => {
 });
 
 // review fix: data without a tracker origin may overlap; every shown column holds never two sounding notes
-const einSpur = (noten) => ({ format: 'cypherdj-projekt/2', name: 'T', tempo_bpm: 120, taktart: [4, 4],
+const einSpur = (noten) => ({ format: 'cypherdj-projekt/4',name: 'T', tempo_bpm: 120, taktart: [4, 4],
   spuren: [{ id: 's1', nr: 1, name: 'a', art: 'instrument', geraet: { art: 'intern', name: 'rb338', parameter: {} },
     clips: [{ id: 'c1', art: 'midi', name: 'a', start_beat: 0, laenge_beats: 16, noten }] }] });
 

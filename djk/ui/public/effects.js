@@ -1,5 +1,7 @@
 // Effekt-Sektion (Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-11-effekt-sektion.md): reine Rechenteile, ohne DOM (getestet in tests/effects.test.mjs).
-import { CONTAINER, STROEME, fxIndex, stromKanal, stromVonKanal, platzVonPfad } from './kanaele.js';
+import { CONTAINER, STROEME, fxIndex, stromKanal, stromVonKanal, platzVonPfad, BUSSE } from './kanaele.js';
+import { pultPlaceNumbers, pultPlaces, pultStreamSendTargets } from './pult.js';
+import { KIT_STREAMS } from './pult_derived.js';
 import { typVon, gruppeVon as platzGruppeVon } from './slots.js';
 import { GRAPH_KATEGORIEN, ohneVerborgene, anzeigeVon } from './instrument_groups.js';
 
@@ -20,7 +22,7 @@ export const KOMP_PRESETS = {
 /** The key of the container that plays the Kick (DRUMS is stream 1, played by the place that holds the strudel module): place N is container N, key N.
  *  0 (own signal) while no place holds a strudel module. */
 export function kickSchluessel(plaetze) {
-  const n = [1, 2, 3, 4].find((i) => typVon(plaetze, i) === 'strudel');
+  const n = pultPlaceNumbers.find((i) => typVon(plaetze, i) === 'strudel');
   return n ? fxIndex(CONTAINER[n - 1].pfad) + 1 : 0;
 }
 /** The [field, value] pairs a compressor preset writes to `kanal`; the Kick key is resolved against the places and never keys a strip on itself. */
@@ -85,10 +87,10 @@ export function htmlText(s) {
 
 /** S5r: the graph knobs <channel>/bk/1..64 of a channel that takes a graph (POST /regler). Channels with an instrument host
  *  block (KNOB_GRUPPE) get none here, they use their own knobs; channels without a graph neither. Value from the control state, default 0.5. */
-export const BK_KNOB_KANAELE = [...CONTAINER.map((c) => c.pfad), stromKanal(1), 'fx/3', 'fx/4'];
+export const BK_KNOB_KANAELE = [...CONTAINER.map((c) => c.pfad), ...KIT_STREAMS.map(stromKanal), ...pultStreamSendTargets];
 /** S12: erz/2 and erz/3 show the graph knobs only while a graph sits on them (opt.graph = {name, regler_namen}); otherwise
  *  they keep the Surge/host knobs. S14: fx/3, fx/4 (send returns) have the knobs fx/<n>/bk/1..64 too. */
-export const BK_KNOB_MIT_GRAPH = STROEME.filter((n) => n !== 1).map(stromKanal);
+export const BK_KNOB_MIT_GRAPH = STROEME.filter((n) => !KIT_STREAMS.includes(n)).map(stromKanal);
 export const BK_KNOB_MAX = 64;
 /** The name a knob shows when the graph (regler_namen) gives none. Only a knob that exists (a `regler` node of the graph) gets here; never a "Knob n" placeholder. */
 export const knopfErsatzName = (nr) => `Param ${nr}`;
@@ -147,9 +149,9 @@ export function lernKnopfHtml(pfad, zuordnung, lage) {
  *  erz/8 unused); effects go on the four container strips (deck/1|2, pad/1|2: pad/1 and pad/2 are the strips of places C and D) and on the send returns.
  *  The instrument keys are bound to contract/streams.ts by tests/effekte.test.mjs. */
 export const GRAPH_KANAL_ART = {
-  ...Object.fromEntries(STROEME.filter((n) => n !== 1).map((n) => [stromKanal(n), 'instrument'])),
+  ...Object.fromEntries(STROEME.filter((n) => !KIT_STREAMS.includes(n)).map((n) => [stromKanal(n), 'instrument'])),
   ...Object.fromEntries(CONTAINER.map((c) => [c.pfad, 'effekt'])),
-  'fx/3': 'effekt', 'fx/4': 'effekt', master: 'effekt',
+  ...Object.fromEntries(pultStreamSendTargets.map((k) => [k, 'effekt'])), master: 'effekt',
 };
 // The instrument roles of the picker now live in instrument_groups.js (with the synthesis types and the grouping rules); re-exported for the callers of this file.
 export { GRAPH_KATEGORIEN };
@@ -281,7 +283,7 @@ export const WERK_FELDER = {
   'gate/attack': { min: 0.1, max: 500, vorgabe: 1, schritt: 0.1, einheit: 'ms', kurve: 'linear', ganz: false },
   'gate/hold': { min: 0, max: 2000, vorgabe: 20, schritt: 1, einheit: 'ms', kurve: 'linear', ganz: false },
   'gate/release': { min: 1, max: 5000, vorgabe: 100, schritt: 1, einheit: 'ms', kurve: 'linear', ganz: false },
-  'gate/sc': { min: 0, max: 4, vorgabe: 0, schritt: 1, einheit: '', kurve: 'stufen', ganz: true },
+  'gate/sc': { min: 0, max: pultPlaces, vorgabe: 0, schritt: 1, einheit: '', kurve: 'stufen', ganz: true },
   'util/balance': { min: -1, max: 1, vorgabe: 0, schritt: 0.01, einheit: 'bal', kurve: 'linear', ganz: false },
   'util/breite': { min: 0, max: 200, vorgabe: 100, schritt: 1, einheit: '%', kurve: 'linear', ganz: false },
   'util/bassmono': { min: 0, max: 500, vorgabe: 0, schritt: 1, einheit: 'Hz', kurve: 'linear', ganz: false },
@@ -354,7 +356,7 @@ export async function setzeWerkzeug(senden, pfad, nach) {
 // ---- A8b: bus panel (rows bus/<n>/mb/*, bus/<n>/lim/*, bus/<n>/util/*) and its meters --------------------------------------------------
 // Ranges and defaults are those of the header (tool_controls.h, rows for buses only); tests/effects.test.mjs holds both equal in both
 // directions. The Utility block of a bus is the Utility strip of A8 (WERK_FELDER / werkzeugStreifenHtml), not a second mechanism.
-export const BUS_KANAELE = ['bus/1', 'bus/2', 'bus/3', 'bus/4'];
+export const BUS_KANAELE = [...BUSSE];
 const BUS_BAENDER = [['tief', 'LOW'], ['mitte', 'MID'], ['hoch', 'HIGH']];
 const BAND_FELDER = {
   schwelle: { min: -60, max: 0, vorgabe: 0, schritt: 0.5, einheit: 'dB', kurve: 'linear', ganz: false },

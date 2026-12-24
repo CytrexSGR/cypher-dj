@@ -4,7 +4,7 @@
 
    Markup:  <button class="pad" data-note="36"><span class="pad-name">bd:2</span><span class="pad-note">36</span></button>
    Variants: .pad          a cell with a sound: name and note. Click plays it, the selected one is .an
-             .pad.leer     an empty cell (a drop target, no sound yet): dashed, quiet, not pressable
+             .pad.leer     an empty cell (a drop target, no sound yet): dashed, quiet; in the rack (.rack-pad) a click chooses it (.an)
              .pad-klein    the small cell of the compact deck: name only, no note
    States:   .an (selected: filled with the colour of the area)   .spielt (just hit: a short glow)   .ablage (a library one-shot hovers over it)   [disabled]
    Sizes:    --pad-hoehe (default 36 px) and --pad-schrift on the container or the cell. */
@@ -38,6 +38,8 @@
 .pad.spielt { box-shadow: 0 0 10px color-mix(in srgb, var(--pad-farbe) 70%, transparent), inset 0 0 0 1px var(--pad-farbe); }
 .pad.ablage { outline: 2px solid var(--pad-farbe); outline-offset: -2px; }   /* a library one-shot hovers over the cell (rack/rack_storage.js) */
 .pad.leer { background: transparent; border-style: dashed; border-color: var(--pad-leer-rand); color: var(--pad-dim); cursor: default; align-items: center; }
+.rack-pad.leer { cursor: pointer; }
+.pad.leer.an { border-color: var(--pad-farbe); color: var(--pad-farbe); background: color-mix(in srgb, var(--pad-farbe) 16%, transparent); }
 .pad[disabled] { opacity: .35; cursor: default; }
 .pad-klein { --pad-hoehe: 18px; --pad-schrift: 9px; padding: 0 3px; justify-content: center; align-items: center; }
 .pad-klein .pad-note { display: none; }

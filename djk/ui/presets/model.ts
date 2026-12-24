@@ -3,6 +3,7 @@
 import { modulationFehler, type ModSlot } from '../modulation_slots.ts';
 import { GERAETE, geraetVon, paramVon, type GeraetDef, type GeraetTyp } from './devices.ts';
 import { stiftFehler, type Stift } from '../steckfeld.ts';
+import { ZUSTAND_SHA, type Zustand } from './surge_state.ts';
 import { FELDER, pruefeBeschreibung, fehlerText, type Beschreibung, type BeschreibungsFehler, type Familie, type Vokabular } from './vocabulary.ts';
 export { PRESET_ID } from './preset_id.ts';
 
@@ -24,6 +25,7 @@ export interface Preset {
   werte: Record<string, Wert>;
   modulation?: ModSlot[];  // modulation matrix slots (baukasten/3 `modulation`); baukasten only; absent = a track keeps its own list when the preset is applied
   stifte?: Stift[];        // Kraken patch field: the pins [satz, zeile, spalte, wert] (steckfeld.ts normal form); baukasten only; absent = the graph's default pins
+  zustand?: Zustand;       // D30: the Surge state file (surge_state.ts); required for surge (whose werte are empty), forbidden otherwise. Part of the sound.
   beschreibung: Beschreibung;
   tags: string[];
   notiz: string;
@@ -81,6 +83,12 @@ export const PRESET_TEXT: Readonly<Record<string, string>> = {
   stifte_verboten: 'only a Cypher Modular preset carries pins',
   modulation_ungueltig: 'the modulation must be a list of at most 64 valid slots',
   modulation_verboten: 'only a Cypher Modular preset carries a modulation',
+  zustand_fehlt: 'a Surge preset needs its state (a .fxp patch); this one has none or its file is missing',
+  zustand_ungueltig: 'the Surge state is not a Surge patch file or does not match its hash',
+  zustand_verboten: 'only a Surge preset carries a state',
+  surge_kanal: 'a Surge preset goes on the bass or melody instrument (erz/2, erz/3) or on a Surge track',
+  kein_surge: 'this target does not play Surge right now (another instrument or graph is loaded on it)',
+  wirt: 'the Surge host did not answer; is the instrument running?',
   tags_ungueltig: `up to ${TAGS_MAX} tags, each 1 to 24 characters a-z, 0-9, space or dash`,
   notiz_ungueltig: `the note may have up to ${NOTIZ_MAX} characters`,
   beschreibung_ungueltig: 'the description is not valid: kind, sub-kind, character, genre, use, energy and one sentence, with words from the vocabulary',
@@ -162,6 +170,10 @@ export function pruefeNotiz(roh: unknown): string {
 // dropped and reported in `verworfen`, so a preset survives a plugin version that removed a parameter (DECISIONS.md D6).
 export function pruefeWerte(g: GeraetDef, roh: unknown, streng: boolean): { werte: Record<string, Wert>; verworfen: string[] } {
   if (roh === null || typeof roh !== 'object' || Array.isArray(roh)) throw new PresetFehler(400, 'werte_ungueltig');
+  if (g.herkunft === 'wirt') {   // D30: the sound is the state, there are no values beside it
+    if (Object.keys(roh).length > 0) throw new PresetFehler(400, 'werte_ungueltig', `${g.titel} has no values: its sound is the state (zustand)`);
+    return { werte: {}, verworfen: [] };
+  }
   const eintraege = Object.entries(roh as Record<string, unknown>);
   if (eintraege.length < 1 || eintraege.length > g.parameter.length + 64) throw new PresetFehler(400, 'werte_ungueltig');
   const werte: Record<string, Wert> = {}, verworfen: string[] = [];
@@ -233,12 +245,24 @@ export function pruefeModulation(g: GeraetDef, roh: unknown): { modulation?: Mod
   return { modulation: structuredClone(roh) as ModSlot[] };
 }
 
-export interface NeuEingabe { name: unknown; geraet: unknown; geraet_typ?: unknown; graph?: unknown; werte: unknown; stifte?: unknown; modulation?: unknown; beschreibung: unknown; tags?: unknown; notiz?: unknown }
+// D30: the state reference, required for surge and refused for every other device
+export function pruefeZustand(g: GeraetDef, roh: unknown): { zustand?: Zustand } {
+  if (g.herkunft !== 'wirt') {
+    if (roh !== undefined) throw new PresetFehler(400, 'zustand_verboten');
+    return {};
+  }
+  const sha = (roh as { sha256?: unknown } | undefined)?.sha256;
+  if (roh === undefined) throw new PresetFehler(400, 'zustand_fehlt');
+  if (typeof sha !== 'string' || !ZUSTAND_SHA.test(sha)) throw new PresetFehler(400, 'zustand_ungueltig');
+  return { zustand: { sha256: sha } };
+}
+
+export interface NeuEingabe { name: unknown; geraet: unknown; geraet_typ?: unknown; graph?: unknown; werte: unknown; stifte?: unknown; modulation?: unknown; zustand?: unknown; beschreibung: unknown; tags?: unknown; notiz?: unknown }
 // A new or overwritten preset from user input (strict). The timestamps are set by the store.
 export function pruefeEingabe(e: NeuEingabe, vok: Vokabular): Omit<Preset, 'angelegt' | 'geaendert'> {
   const g = pruefeGeraet(e.geraet);
   if (e.geraet_typ !== undefined && e.geraet_typ !== g.typ) throw new PresetFehler(400, 'geraet_typ_falsch');
-  return { schema: SCHEMA, name: pruefeName(e.name), geraet_typ: g.typ, geraet: g.id, ...pruefeGraph(g, e.graph), werte: pruefeWerte(g, e.werte, true).werte, ...pruefeStifte(g, e.stifte), ...pruefeModulation(g, e.modulation),
+  return { schema: SCHEMA, name: pruefeName(e.name), geraet_typ: g.typ, geraet: g.id, ...pruefeGraph(g, e.graph), werte: pruefeWerte(g, e.werte, true).werte, ...pruefeStifte(g, e.stifte), ...pruefeModulation(g, e.modulation), ...pruefeZustand(g, e.zustand),
     beschreibung: pruefeBeschreibungFuer(g, e.beschreibung, vok, 400), tags: pruefeTags(e.tags), notiz: pruefeNotiz(e.notiz) };
 }
 
@@ -257,9 +281,9 @@ export function pruefeDatei(j: unknown, geraetOrdner: string, vok: Vokabular): P
     const name = pruefeName(o.name), tags = pruefeTags(o.tags), notiz = pruefeNotiz(o.notiz);
     const beschreibung = pruefeBeschreibungFuer(g, o.beschreibung, vok, 409);
     const graph = pruefeGraph(g, o.graph);
-    const stifte = pruefeStifte(g, o.stifte), modulation = pruefeModulation(g, o.modulation);
+    const stifte = pruefeStifte(g, o.stifte), modulation = pruefeModulation(g, o.modulation), zustand = pruefeZustand(g, o.zustand);
     if (o.autor !== undefined && o.autor !== 'cypher') throw new PresetFehler(409, 'preset_ungueltig');
-    return { schema: SCHEMA, name, geraet_typ: g.typ, geraet: g.id, ...graph, werte, ...stifte, ...modulation, beschreibung, tags, notiz, ...(o.autor === 'cypher' ? { autor: 'cypher' as const } : {}),
+    return { schema: SCHEMA, name, geraet_typ: g.typ, geraet: g.id, ...graph, werte, ...stifte, ...modulation, ...zustand, beschreibung, tags, notiz, ...(o.autor === 'cypher' ? { autor: 'cypher' as const } : {}),
       angelegt: o.angelegt, geaendert: o.geaendert, verworfen };
   } catch (e) {
     if (e instanceof PresetFehler && e.code === 400) throw new PresetFehler(409, 'preset_ungueltig', `${PRESET_TEXT.preset_ungueltig} (${e.fehler})`);
@@ -300,7 +324,7 @@ export function heuhaufen(e: { name: string; tags?: string[]; notiz?: string; ge
 }
 
 // Search over a list: q as above; tag, geraet, geraet_typ and herkunft filter exactly; then the description filter.
-export interface Filter extends BeschreibungsFilter { q?: string; tag?: string; geraet?: string; geraet_typ?: string; herkunft?: string; verworfene?: boolean }
+export interface Filter extends BeschreibungsFilter { q?: string; tag?: string; geraet?: string; geraet_typ?: string; herkunft?: string; verworfene?: boolean; alle?: boolean }
 export function passt(e: Eintrag & { notiz?: string }, f: Filter): boolean {
   if (f.geraet && e.geraet !== f.geraet) return false;
   if (f.geraet_typ && e.geraet_typ !== f.geraet_typ) return false;

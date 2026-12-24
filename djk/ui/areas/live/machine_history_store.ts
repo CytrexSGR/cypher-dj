@@ -6,11 +6,12 @@ import type { ProjZugang } from '../proj/area.ts';
 import type { Antwort } from '../proj/session.ts';
 import { leseDatei, leereDatei, stoppEintrag, type VerlaufDatei } from '../../project/machine_history.ts';
 import { verlaufDatei } from '../proj/machine_arrangement.ts';
-import { ungueltig, type PlatzNr } from './machine_arg.ts';
+import { PLACE_EXPECTED, ungueltig, type PlatzNr } from './machine_arg.ts';
+import { isPlace, pultPlaceNumbers } from '../../../contract/pult.ts';
 
 export const VERLAUF_DATEI = 'maschine_verlauf.json';
 const VERLAUF_TAKT_MS = 1000;   // the side file is written at most once per second (and at once on a stop)
-const PLAETZE = [1, 2, 3, 4] as const;
+const PLAETZE = pultPlaceNumbers;
 
 interface Stand { ordner: string; datei: VerlaufDatei; zuletztMs: number; schmutzig: boolean; timer: NodeJS.Timeout | null }
 export interface VerlaufHost {
@@ -79,7 +80,7 @@ export class VerlaufSpeicher {
   // GET /maschine/verlauf?platz=: no gate but the place; a module or a production project reads the side file of the live container from disk
   lesen(url: URL): Antwort {
     const platzS = url.searchParams.get('platz'), platz = Number(platzS);
-    if (platzS === null || ![1, 2, 3, 4].includes(platz)) ungueltig('platz: integer 1..4 expected');
+    if (platzS === null || !isPlace(platz)) ungueltig(PLACE_EXPECTED);
     // the live container answers from memory (the side file lags by the debounce); any other open project reads the side file of the live container
     const datei = this.von()?.datei ?? verlaufDatei(this.h.zugang);
     const l = datei.plaetze[String(platz)] ?? [];

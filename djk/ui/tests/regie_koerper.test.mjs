@@ -14,5 +14,5 @@ test('regie: a body read by the project reader is kept for the tap, so a machine
   const W = { stromName: () => null, maschinenName: (p) => (p === 2 ? 'LOWLINE' : null), reglerAlt: () => null };
   const e = klassiere({ methode: 'POST', pfad: '/maschine/live', status: 200, quelle: 'cypher', koerper: gelesenerKoerper(q), antwort: { ok: true }, t: 1 }, W);
   assert.deepEqual(e.ziel, { platz: 2, spur: 1 });
-  assert.match(e.label, /^Machine 2 \(LOWLINE\)/);
+  assert.match(e.label, /^Machine B \(LOWLINE\)/);
 });

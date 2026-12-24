@@ -1,8 +1,9 @@
 // Learn page targets, riser sampler (plan 2026-12-19-riser-sampler, task 7): the page-server part of
-//   modul/<A-D>/riser/pad/<1-16>   a pad of the riser deck on place A..D (art taste): the press plays it (POST /riser/spielen), the release is ignored
+//   modul/<A-D>/riser/pad/<1-16>   a pad of a riser block of the loop player (art taste): the press plays it (POST /riser/spielen), the release is ignored
 //   modul/<A-D>/riser/<key>        one of the seven settings of the riser (art absolut): the CC value 0..127 sets it
 // The core knows both as page targets of the prefix `modul/` (mapping.cpp, section 7.2): it runs nothing and reports the press or CC as /e/seitenziel.
-// The letter is the place that HOLDS the riser deck (a loop deck with riser pads in the sidecar); a place without one is a target without effect.
+// The letter once named the place that held the riser deck. The loop player sits on no such place, so the riser area maps the letter to a block of tracks
+// (RiserBereich.blockFor: the takeover of the stored targets, whose text does not change). No block with riser pads is a target without effect.
 // A knob value is a step of one gesture: the values of a run (less than RUHE_MS apart) are ONE settings change at rest, with the last value, so a turn does
 // not write the sidecar and queue renders for every step. Nothing here throws out of the event hook: a refusal is a result.
 import { RISER_ARTEN, RISER_CHARAKTERE, RISER_GEFUEHLE, RISER_RASTER } from '../../riser/model.ts';
@@ -49,8 +50,8 @@ export function riserWert(schluessel: string, cc: number): number | boolean | st
 
 /** The riser area as this module needs it (RiserBereich implements it). The routes answer a code >= 400 for a refusal; a throw is handled as one too. */
 export interface RiserZugang {
-  /** The loop deck (1 or 2) that sits on the place and holds riser pads, null when the place has none. */
-  deckAmPlatz(slot: string): 1 | 2 | null;
+  /** The first track of the riser block the letter of a target means, null when no block holds riser pads. */
+  blockFor(slot: string): number | null;
   spielen(d: Record<string, unknown>, quelle: 'andreas'): Promise<Rueckgabe>;
   einstellen(d: Record<string, unknown>, quelle: 'andreas'): Promise<Rueckgabe>;
 }
@@ -76,9 +77,9 @@ export class RiserLernen {
     const t = riserLernziel(ziel);
     if (!t || !Number.isFinite(wert)) { this.o.fertig(ziel, { stand: 'ohne_wirkung', grund: 'unbekanntes_ziel' }); return; }
     if (t.pad !== null) { if (wert === 1) this.verfolge(this.druck(z, ziel, t)); return; }   // a release (or anything but a press) is ignored
-    // the first value of a gesture decides whether the place has a riser deck; the following values of the same gesture just move it
+    // the first value of a gesture decides whether there is a riser block; the following values of the same gesture just move it
     const alt = this.griffe.get(ziel);
-    if (!alt && z.deckAmPlatz(t.slot) === null) { this.o.fertig(ziel, { stand: 'ohne_wirkung', grund: 'kein_riser' }); return; }
+    if (!alt && z.blockFor(t.slot) === null) { this.o.fertig(ziel, { stand: 'ohne_wirkung', grund: 'kein_riser' }); return; }
     if (alt) clearTimeout(alt.timer);
     const g: Griff = { wert, timer: setTimeout(() => {
       this.griffe.delete(ziel);
@@ -103,17 +104,17 @@ export class RiserLernen {
   private verfolge(p: Promise<void>): void { this.offen.add(p); void p.finally(() => this.offen.delete(p)); }
 
   private async druck(z: RiserZugang, ziel: string, t: RiserLernziel): Promise<void> {
-    const deck = z.deckAmPlatz(t.slot);
-    if (deck === null) { this.o.fertig(ziel, { stand: 'ohne_wirkung', grund: 'kein_riser' }); return; }
-    this.o.fertig(ziel, await ruf(() => z.spielen({ deck, pad: t.pad }, 'andreas')));
+    const track = z.blockFor(t.slot);
+    if (track === null) { this.o.fertig(ziel, { stand: 'ohne_wirkung', grund: 'kein_riser' }); return; }
+    this.o.fertig(ziel, await ruf(() => z.spielen({ track, pad: t.pad }, 'andreas')));
   }
 
   private async ende(ziel: string, t: RiserLernziel, cc: number): Promise<void> {
     const z = this.o.zugang();
     if (!z) return;
-    const deck = z.deckAmPlatz(t.slot);
-    if (deck === null) { this.o.fertig(ziel, { stand: 'ohne_wirkung', grund: 'kein_riser' }); return; }
-    this.o.fertig(ziel, await ruf(() => z.einstellen({ deck, [t.schluessel!]: riserWert(t.schluessel!, cc) }, 'andreas')));
+    const track = z.blockFor(t.slot);
+    if (track === null) { this.o.fertig(ziel, { stand: 'ohne_wirkung', grund: 'kein_riser' }); return; }
+    this.o.fertig(ziel, await ruf(() => z.einstellen({ track, [t.schluessel!]: riserWert(t.schluessel!, cc) }, 'andreas')));
   }
 }
 

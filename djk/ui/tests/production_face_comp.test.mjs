@@ -60,7 +60,8 @@ test('face opens from the stage chip (a real click) and lies inside the window w
     assert.ok(mm.l >= 0 && mm.t >= 0 && mm.r <= mm.iw && mm.b <= mm.ih, `${b}x${h}: ${JSON.stringify(mm)}`);
     assert.ok(mm.sh <= mm.ch + 1, `${b}x${h}: no inner scroll`);
     // the 4 px of height are font slack: the CI image has DejaVu Sans where the dev machine has Noto Sans (measured 562.9 against 560)
-    assert.ok(mm.b - mm.t <= 564 && mm.r - mm.l <= 640, `${b}x${h}: at most 640x560 (D11): ${mm.r - mm.l}x${mm.b - mm.t}`);
+    // 2026-12-22: D11 (640x560) plus the peak history strip under the curve (face/history.js, about 180 px)
+    assert.ok(mm.b - mm.t <= 744 && mm.r - mm.l <= 640, `${b}x${h}: at most 640x740 (D11 plus the history): ${mm.r - mm.l}x${mm.b - mm.t}`);
   }
 });
 

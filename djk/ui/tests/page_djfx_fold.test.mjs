@@ -16,6 +16,12 @@ test('the stylesheet hides #fx and #seq-szenen under body.produktion without djf
   assert.match(regel('#djfx-auf { display: none'), /display: none/, 'the key stays hidden in the DJ view');
 });
 
+test('the message of the control centre stands behind the connections and takes the free rest of that row, not the gap between the header groups', () => {
+  const zeile = regel('#kopf > .ansage { order:');
+  assert.match(zeile, /order: 8;/);   // at 1920 the first row is full (the message was 29 px there); the row behind it is mostly free
+  assert.match(zeile, /flex: 1 1 0;/);   // basis 0: an empty or long message never adds a header row
+});
+
 test('clicking the key in the real page adds djfx-auf to the body and sets aria-pressed', async () => {
   const { installiere, attrappe } = await import('./helpers/pages_mock.mjs');
   installiere({ html: fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'), antworten: { 'GET /bestand': { j: [] }, 'GET /loops': { j: [] } } });

@@ -5,7 +5,7 @@
 //   flock <CYPHERDJ_ECHTZEIT_SCHLOSS> node check/acceptance_a2.mjs --url http://127.0.0.1:52300 --aufbau /dev/shm/a2-ziel/aufbau.json --bau <kernel build folder> [--ausgabe <folder>] [--nur Z1,Z3]
 // Material: two steady sines (track A 440 Hz, track B 660 Hz, amplitude 0.3, identical in both channels). The level of a track is then a pure function of fader, pan, mute and
 // solo. Every level comes from the master recording of the core (cypherdj-mitschnitt, sample accurate, both channels), amplitudes are least-squares fits of a*sin + b*cos at the known
-// frequencies (check/a2_measure.mjs, calibrated in tests/check_a2_measure.test.mjs). At pan 0 the pan law gives 0.3 * cos(pi/4) = 0.2121 per channel; the first control checks that.
+// frequencies (check/a2_measure.mjs, calibrated in tests/check_a2_measure.test.mjs). At pan 0 the pan law (a balance) gives the track amplitude 0.3 in each channel; the first control checks that.
 // Acceptance criteria, word for word from the plan (docs/superpowers/plans/2026-11-01-automation-slice2.md, "Acceptance"):
 //   "pan lane -1 -> 1 over 16 beats, L/R level against the pan law within 0.1 dB at beats 4, 8, 12;
 //    mute lane jump at beat 8 falls over 10 ms +-2;
@@ -14,7 +14,7 @@
 //    export equals playing (null test) with pan and mute lanes;
 //    lock rejects through page and MCP;
 //    `proj_lautheit` of track A unchanged by track B's lanes."
-//   Z1  pan lane: L and R against the pan law at beats 4, 8, 12 within 0.1 dB. Controls: no lane keeps L = R and the level of pan 0 (0.2121); the linear law would be more than 1 dB away.
+//   Z1  pan lane: L and R against the pan law at beats 4, 8, 12 within 0.1 dB. Controls: no lane keeps L = R and the level of pan 0 (0.3); the linear law would be more than 1 dB away.
 //   Z2  mute lane: the jump to 1 at beat 8 (gain 1 -> 0) lasts 10 ms +-2 (width of a straight line fitted to the 20 % to 80 % part, a1_messen.blendeBreite); the unmute jump at beat 12 likewise.
 //       Controls: without the lane nothing falls at beat 8, with the lane the signal after the jump is silent.
 //   Z3  solo lane on track B: from beat 8 track A (440 Hz) is silent (below -60 dB), track B (660 Hz) stays within 0.1 dB; after the solo ends (beat 12) A is back within 0.1 dB.
@@ -187,7 +187,7 @@ async function z1() {
   const [a] = await spuren('A2 Z1', [{ name: 'A', sha: A.sha_a }]);
   const lo = path.join(z.ORDNER, 'hoerproben');
   fs.mkdirSync(lo, { recursive: true });
-  // control: no lane, pan 0 (the base value): L = R = AMP * cos(pi/4)
+  // control: no lane, pan 0 (the base value): L = R = AMP
   const k = await aufnahme('z1-kontrolle', 14);
   const kEin = einsatzStereo(k.l, k.r);
   const beats = [4, 8, 12];
@@ -197,7 +197,7 @@ async function z1() {
   const kAbwSoll = Math.max(...kLR.flatMap((x) => [Math.abs(dbVon(x.l, soll0)), Math.abs(dbVon(x.r, soll0))]));
   roh.z1_kontrolle = { einsatz: kEin, kLR, abweichung_lr_db: kAbwLR, abweichung_soll_db: kAbwSoll, soll_amplitude: soll0 };
   notiere('Z1/NK no pan lane: L = R at the level of pan 0', kAbwLR <= 0.05 && kAbwSoll <= 0.1,
-    `beats 4, 8, 12: L/R difference at most ${db(kAbwLR)} dB (limit 0.05), level against ${AMP} * cos(pi/4) = ${soll0.toFixed(4)} at most ${db(kAbwSoll)} dB (limit 0.1), onset at frame ${kEin}`);
+    `beats 4, 8, 12: L/R difference at most ${db(kAbwLR)} dB (limit 0.05), level against ${soll0.toFixed(4)} (pan 0) at most ${db(kAbwSoll)} dB (limit 0.1), onset at frame ${kEin}`);
 
   await laneSetzen('A2 Z1', a, 'pan', [{ beat: 0, wert: -1 }, { beat: 16, wert: 1 }]);
   const m = await aufnahme('z1', 14);
@@ -229,7 +229,7 @@ async function z1() {
   const z4 = zeilen[0];
   notiere('Z1/NK the lane moves the image', Math.abs(z4.l_db - z4.r_db) > 3 && z4.l_db > z4.r_db && zeilen[2].r_db > zeilen[2].l_db,
     `beat 4: L ${db(z4.l_db)} against R ${db(z4.r_db)} dB, beat 12: L ${db(zeilen[2].l_db)} against R ${db(zeilen[2].r_db)} dB (the control without lane stayed within ${db(kAbwLR)} dB)`);
-  notiere('Z1/NK the linear pan law is not what the core plays', Math.min(...diff) > 1, `measurement against the linear law at beats 4, 8, 12: smallest distance ${db(Math.min(...diff))} dB (must be above 1; a core with the linear law would be within 0.1 of it, not 0.1 of the constant-power law)`);
+  notiere('Z1/NK the linear pan law is not what the core plays', Math.min(...diff) > 1, `measurement against the linear law at beats 4, 8, 12: smallest distance ${db(Math.min(...diff))} dB (must be above 1; a core with the linear law would be within 0.1 of it, not 0.1 of the balance law)`);
   schreibeWav(path.join(lo, 'pan-fahrt-440.wav'), m.st);
 }
 

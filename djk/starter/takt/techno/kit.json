@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "name": "Techno",
+  "licence": "CC0-1.0",
+  "sounds": [
+    {
+      "role": "kick",
+      "file": "kick.flac",
+      "name": "Kick 909"
+    },
+    {
+      "role": "kick2",
+      "file": "kick2.flac",
+      "name": "Kick punch E"
+    },
+    {
+      "role": "snare",
+      "file": "snare.flac",
+      "name": "Snare 909"
+    },
+    {
+      "role": "clap",
+      "file": "clap.flac",
+      "name": "Clap 909"
+    },
+    {
+      "role": "closed_hat",
+      "file": "closed-hat.flac",
+      "name": "Closed hat"
+    },
+    {
+      "role": "open_hat",
+      "file": "open-hat.flac",
+      "name": "Open hat"
+    },
+    {
+      "role": "ride",
+      "file": "ride.flac",
+      "name": "Ride 909"
+    },
+    {
+      "role": "crash",
+      "file": "crash.flac",
+      "name": "Crash"
+    },
+    {
+      "role": "tom_low",
+      "file": "tom-low.flac",
+      "name": "Tom low"
+    },
+    {
+      "role": "tom_high",
+      "file": "tom-high.flac",
+      "name": "Tom high"
+    },
+    {
+      "role": "perc1",
+      "file": "perc1.flac",
+      "name": "Cowbell"
+    },
+    {
+      "role": "perc2",
+      "file": "perc2.flac",
+      "name": "Noise perc"
+    },
+    {
+      "role": "rim",
+      "file": "rim.flac",
+      "name": "Rim"
+    },
+    {
+      "role": "bass",
+      "file": "bass.flac",
+      "name": "Sub A"
+    },
+    {
+      "role": "stab",
+      "file": "stab.flac",
+      "name": "Stab A min"
+    },
+    {
+      "role": "fx",
+      "file": "fx.flac",
+      "name": "Metal hit"
+    }
+  ]
+}

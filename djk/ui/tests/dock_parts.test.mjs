@@ -61,6 +61,11 @@ test('WINDOW ↗ in the chip menu only with the fenster switch, before Remove; t
   assert.deepEqual(texte(chipMenuePunkte(null, { art: 'hall', an: true }, { fenster: true })), ['Bypass']);
 });
 
+test('a deck key is named by the letter of its place', () => {
+  const [dj] = schluesselGruppen([{ quelle: 'deck', nr: 1, punkt: 'post', erlaubt: true }, { quelle: 'deck', nr: 9, punkt: 'post', erlaubt: true }]).filter((g) => g.titel === 'DJ');
+  assert.deepEqual(dj.eintraege.map((e) => [e.label, e.wert]), [['Deck A', 'deck:1'], ['Deck L', 'deck:9']]);
+});
+
 test('schluesselPunkte: group headings, a locked option off with its reason, the current value marked', () => {
   const gruppen = schluesselGruppen([
     { quelle: 'spur', nr: 2, punkt: 'pre', erlaubt: true },

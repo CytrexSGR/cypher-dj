@@ -8,9 +8,10 @@
 #   clip stop (note 52, channel c)           -> POST /session/stopp {spur_id}           of that column
 #   scene launch (notes 82..86, channel 1)   -> POST /session/szene {zeile}            the window row + 1..5
 #   stop all clips (note 81, channel 1)      -> POST /session/stopp {}
-#   Shift + LEFT / RIGHT / UP / DOWN         -> the window: 8 columns x 5 rows over the stand (columns 0..n-8, rows 0..3)
+#   Shift + LEFT / RIGHT / UP / DOWN         -> the window: 8 columns x 5 rows over the stand (rows 0..3; the player has exactly eight tracks, so left and
+#                                               right find no further column)
 #   everything else (faders, activator, solo, master, cue level, Shift + PLAY / STOP) is not taken and goes the DJ console way.
-# Columns are the stand's columns in container order, the parked loop decks (stand["geparkt"]) last. A cell is `None` (empty), `{halten: true}`
+# Columns are the stand's columns in container order: the eight tracks of the loop player (place L). A cell is `None` (empty), `{halten: true}`
 # (empty, "leave the column as it is" in a scene) or a cell. LED velocities (APC40 rev 1): 0 off, 1 green = playing, 2 green blink = start
 # pending, 4 red blink = stop pending, 5 yellow = filled. The scene LED is green while its row has a playing cell. No live project: the stand
 # is None and the grid stays dark. Not measured on the unit (the Shift burst decoding is the one of apc_production.py).
@@ -34,12 +35,10 @@ BURST_CC = range(16, 24)
 
 
 def spalten_von(stand):
-    """The columns of a stand in order: the containers' columns, then the parked ones. [] without a stand. Pure."""
+    """The columns of a stand in order (the containers' columns: the eight tracks of the loop player). [] without a stand. Pure."""
     if not isinstance(stand, dict):
         return []
     aus = [s for c in stand.get("container") or [] for s in c.get("spalten") or []]
-    for gruppe in stand.get("geparkt") or []:
-        aus.extend(gruppe)
     return [s for s in aus if isinstance(s, dict) and s.get("spur_id")]   # a column without an id cannot be launched: skipped
 
 

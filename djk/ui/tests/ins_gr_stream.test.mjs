@@ -18,7 +18,7 @@ async function oeffneStrom(t) {
   return { i: innen(o), treffer, lage };
 }
 
-test('Strom: /e/ins_gr is passed on per stage; inside 100 ms one stage is condensed to the last message', async (t) => {
+test('Strom: /e/ins_gr is passed on per stage; inside 100 ms one stage is condensed to one message', async (t) => {
   const { i, treffer } = await oeffneStrom(t);
   i.vomKern('/e/ins_gr', { kanal: 'ins/komp/1', gr_db: 1 });
   i.vomKern('/e/ins_gr', { kanal: 'ins/komp/2', gr_db: 2 });
@@ -33,7 +33,7 @@ test('Strom: /e/ins_gr is passed on per stage; inside 100 ms one stage is conden
   for (let n = 0; n < 50 && treffer('/e/ins_gr').filter((x) => x.f.kanal === 'ins/komp/1').length < 2; n++) await warte(20);
   const s1 = treffer('/e/ins_gr').filter((x) => x.f.kanal === 'ins/komp/1');
   assert.equal(s1.length, 2, 'then exactly one condensed message');
-  assert.equal(s1[1].f.gr_db, 30, 'the last one counts');
+  assert.equal(s1[1].f.gr_db, 30, 'the strongest one counts');
 });
 
 test('lage: ins_gr holds the fresh readings per stage, is absent without any, and a stage that stopped sending falls out after 500 ms', async (t) => {

@@ -2,7 +2,7 @@
 // The two were built on separate branches: the in-place branch of F4 takes `gleich_ausser_gain`, which ignores the envelope table, so an edit that changes the gain
 // of a clip WITH an envelope must also (a) keep the envelope running (the gain edit alone must leave the factor of the table in force), and (b) follow a table that
 // changes in the same swap: the cursor of the voice moves to the new table and the factor glides, as the werk voice branch does (hk_gleich / hk_umbinden).
-// Constant source 0.5, centre pan: the level at the master is 0.5 * 0.7071 * gain * hk, so every dB value can be computed back.
+// Constant source 0.5, centre pan: the level at the master is 0.5 * gain * hk, so every dB value can be computed back.
 //   case 1: gain 1 -> 0.5, same table (a ramp -12 -> 0 dB over 16 beats): the ratio of the edited run to the run without the edit ramps from 1 to 0.5 (no overshoot,
 //           no step larger than a ramp over ARR_NAHT) and the level at later beats still follows the line of the table (-12 + 12 * b / 16 dB) minus 6.02 dB
 //   case 2: gain 1 -> 0.5 and the table becomes flat -6 dB in the same swap: after the glide the level is -6.02 - 6.02 dB = -12.04 dB (the new table, not the old line)
@@ -21,7 +21,7 @@ using cdj::ArrArt;
 using cdj::ArrAutoPunkt;
 
 static constexpr int64_t V = 537;
-static const double MITTE = 0.70710677;   // centre pan, -3 dB
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 static constexpr int EDIT_BLOCK = 190;     // the edit at the start of block 190 (sample 48 640, beat 2.03 at 120 bpm)
 
 static ArrAutoPunkt P(double beat, float wert, uint8_t form = 0) { return ArrAutoPunkt{beat, wert, form}; }

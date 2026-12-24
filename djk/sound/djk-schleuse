@@ -7,7 +7,7 @@
 # Präfix des Kern-Masters (an Prüfinstanz f gemessen): cypherdj-kern-<i>:master_ (Betrieb: cypherdj-kern:master_).
 set -euo pipefail
 DJK=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
-PY=$DJK/werkstatt/.venv/bin/python
+. "$DJK/start/orte.sh"; PY=$(orte_python)
 I=${CYPHERDJ_INSTANZ:-}; S=16; REF=""; Z=""
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || { [ "$1" = -h ] || [ "$1" = --help ] || { echo "djk-schleuse: $1 braucht einen Wert" >&2; exit 2; }; }

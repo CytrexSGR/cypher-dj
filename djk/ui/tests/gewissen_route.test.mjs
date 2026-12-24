@@ -69,6 +69,31 @@ test('a stream 5..10 counts only while its generator lives; another graph on a p
   assert.deepEqual((await hol(`${s.url}/gewissen`).then((r) => r.json())).stand.map((x) => x.strom), [], 'no generator, nothing to count');
 });
 
+// The live session: a channel pulled to -45 dB is closed, and the groove machines carried the set while the counter did not see them.
+test('a fader at -45 dB counts as closed; a running machine is a voice of its own, reset by another pattern and by a knob move', T, async (t) => {
+  const s = await live(t, 'gw9', 39);
+  s.o.warteQuittung = async () => ({ status: 1, grund: '' });
+  s.bar(1);
+  s.o.maschine.ereignis('/uhr', { beat: 0, bpm: 128 });
+  await s.schreib(1, 's("bd*4")');
+  s.o.stand.regler['erz/1/fader'] = -45;
+  assert.equal((await s.zeile(1)).unhoerbar, true);
+  assert.equal((await s.post('/maschine/neu', { platz: 1, typ: 'rb338' })).code, 200);
+  s.o.stand.regler['deck/1/fader'] = 0;
+  const spur = s.projekt().spuren.find((x) => x.mzellen).id;
+  const spielt = (zelle) => s.o.maschine.ereignis('/zustand/zelle', { spur, zelle, ab_beat: 0, wartend: -1, wartend_ab: 0, verwaist: 0 });
+  spielt(1);
+  s.bar(41);
+  assert.deepEqual((await s.gewissen()).machines, [{ place: 1, patterns: [1], bars: 40, counter: 40, verdict: 'due', changed_by: 'start' }]);
+  assert.equal((await s.post('/maschine/live', { platz: 1, spur: 1, param: 'cutoff', wert: 0.7 })).code, 200);
+  assert.deepEqual([(await s.gewissen()).machines[0].bars, (await s.gewissen()).machines[0].changed_by], [0, 'knob']);
+  s.bar(60);
+  spielt(2);
+  assert.deepEqual([(await s.gewissen()).machines[0].patterns, (await s.gewissen()).machines[0].changed_by], [[2], 'pattern']);
+  s.o.stand.regler['deck/1/fader'] = -45;
+  assert.equal((await s.gewissen()).machines[0].closed, true);
+});
+
 test('POST /gewissen: rolle, gelobt, zu_viel and faktor move the counter; every refusal names its field', T, async (t) => {
   const s = await live(t, 'gw4', 34);
   s.bar(1);

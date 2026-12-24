@@ -56,6 +56,7 @@ CYPHERDJ_MEDIATHEK=/mnt/echt/mediathek.sqlite
 export CYPHERDJ_KATALOG=/mnt/echt/katalog.sqlite
 CYPHERDJ_MUSIK=/mnt/echt/musik
 CYPHERDJ_MASTER=alsa_output.echt
+CYPHERDJ_CUE=alsa_output.hoerer
 export CYPHERDJ_AUTOSTART_STRUDEL=1
 CYPHERDJ_AUTOSTART_ARR2=1
 CYPHERDJ_DEMUCS_PYTHON=/usr/bin/python3
@@ -66,7 +67,7 @@ anlegen() {  # $1 = instance; runs the head and the creation step the way djk-st
   env -i HOME="$H/home" PATH="$PATH" DJK="$DJK" HIER="$START" CYPHERDJ_UMGEBUNG="$H/umgebung.env" bash -c 'set -uo pipefail; set -- --instanz '"$1"'; '"$KOPF"'; umg_instanz_anlegen "'"$1"'"; echo "MASTER=${CYPHERDJ_MASTER:-}|AUTO=${CYPHERDJ_AUTOSTART_STRUDEL:-}|MUSIK=${CYPHERDJ_MUSIK:-}"'
 }
 aus=$(anlegen e); [ -f "$EIG" ] && ok "first instance start creates ~/.config/cypherdj/instanz-e/umgebung.env" || fehl "instance file not created"
-[ "$(cat "$EIG")" = "$(printf 'CYPHERDJ_MUSIK="/mnt/echt/musik"\nCYPHERDJ_DEMUCS_PYTHON="/usr/bin/python3"')" ] && ok "instance file: no store variables, no CYPHERDJ_MASTER, no CYPHERDJ_AUTOSTART_*" || fehl "instance file content: $(cat "$EIG")"
+[ "$(cat "$EIG")" = "$(printf 'CYPHERDJ_MUSIK="/mnt/echt/musik"\nCYPHERDJ_DEMUCS_PYTHON="/usr/bin/python3"')" ] && ok "instance file: no store variables, no CYPHERDJ_MASTER, no CYPHERDJ_CUE, no CYPHERDJ_AUTOSTART_*" || fehl "instance file content: $(cat "$EIG")"
 case "$aus" in "MASTER=|AUTO=|MUSIK=/mnt/echt/musik") ok "the instance does not see CYPHERDJ_MASTER or autostart of the owner file";; *) fehl "instance env: $aus";; esac
 [ "$(stat -c %a "$H/home/.config/cypherdj/instanz-e")" = 700 ] && ok "instance folder is 0700" || fehl "instance folder mode $(stat -c %a "$H/home/.config/cypherdj/instanz-e")"
 echo 'CYPHERDJ_MEDIATHEK=/mnt/eigen/m.sqlite' >> "$EIG"; echo 'CYPHERDJ_MASTER=mein_sink' >> "$EIG"

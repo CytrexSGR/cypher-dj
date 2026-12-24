@@ -121,7 +121,7 @@ project tempo from the file, all in one undo step.
 
 ## A riser that ends on the word
 
-`riser` turns voice slices into pads of a loop deck. Each slice gets a swell rendered in the background and a press plays the word on the next grid point with the swell starting exactly its own length earlier,
+`riser` turns voice slices into pads of the loop player (a half of it, named by `track`). Each slice gets a swell rendered in the background and a press plays the word on the next grid point with the swell starting exactly its own length earlier,
 so it ends on the word. Pre-Verb (`art verb`) is the start of the slice reversed through the hall and back, one knob `menge` from 0.5 s to 5 s; Reverse Echo (`art echo`) is repeats of the slice on a grid
 (`raster`, `gefuehl`) that get quieter away from the word. A press that comes too late for the whole swell enters it mid-way and still ends on the word. `riser {aktion: "clip"}` places the same swell as a clip
 in the arrangement in front of a word beat. Read `stand` for the state of every pad before you play.

@@ -79,6 +79,8 @@ export async function stapel(t, mutationen = [], { bestand = BESTAND, vorher, ke
   const huellenPfad = huellen ?? (() => { const p = path.join(tmpd('huellen'), 'huellen'); schreibeLeerenRing(p); return p; })();
   serverInstanzSetzen(t);   // I08 Nachzug R2 (m4)
   const o = new Oberflaeche({ port: 47300 + K, kernPort: 47100 + K, aboPort: 47150 + K, leitstandWs: 47200 + K, bestand, arbeitsbestand: ab, mutationen, kernPruefmodus, zielKurve, loops: loops ?? tmpd('loops'), kits: kits ?? tmpd('kits'), welleCache: welleCache ?? tmpd('welle'), musterOrdner: musterOrdner ?? tmpd('muster'), hotcueOrdner: hotcueOrdner ?? tmpd('hc'), rasterOrdner: rasterOrdner ?? tmpd('raster'), huellen: huellenPfad, wirtOrdner: wirt, klangBefehl, digitalout, baukastenOrdner: baukastenOrdner ?? tmpd('baukasten'),
+    // own controller folder: the focus file and learn tables of ~/.config/cypherdj-<i> belong to the host, not to the test (a stale focus there made the start send /k/live/tasten)
+    lernen: { ordner: tmpd('controller') },
     // live: an own project folder (the instance's live container stays untouched); the live project is opened at the end of the stapel
     ...(live ? { proj: { wurzel: path.join(tmpd('projekte'), 'projekte'), arbeitsordner: path.join(tmp, 'arr') } } : {}), log: (z) => log.push(z) });
   await starteOberflaeche(o);
@@ -98,15 +100,18 @@ export async function stapel(t, mutationen = [], { bestand = BESTAND, vorher, ke
   // So the stapel is only handed over once the start question is answered to its end (receipt status 3).
   const graphFrage = log.find((z) => z.typ === 'an_kern' && z.adresse === '/k/graph/frage');
   if (graphFrage) await bis(() => (o.quittungen.get(Number(graphFrage.felder.id)) ?? []).some((q) => Number(q.status) === 3), 30000);
-  const start = log.filter((z) => z.typ === 'an_kern' && z.adresse !== '/k/graph/frage').map((z) => z.adresse).sort();
+  // /k/tschuess belongs to the greeting (the server signs off before its first /k/hallo, core_frisch_anmelden.test.mjs)
+  const start = log.filter((z) => z.typ === 'an_kern' && z.adresse !== '/k/graph/frage' && z.adresse !== '/k/tschuess').map((z) => z.adresse).sort();
   assert.deepEqual(start, ['/k/arr/arm', '/k/arr/auto'], 'the start sends exactly the release and the disarm command');
   assert.equal(o.gesendet, 2, 'the start sends exactly the release and the disarm command');
   o.gesendet = 0;
   // Die Attrappe steht auf Generation 0 und antwortet auf jedes erneute /k/hallo mit /k/willkommen 0. Tests, die einen
   // Kern-Neustart mit höherer Generation einspeisen (o.vomKern), würden das seit dem Final-Review als gebremsten Kern lesen.
   // Darum fallen echte Begrüßungen nach dem Verbinden weg; Tests speisen /k/willkommen selbst ein.
+  // Except while the server has lost the core (a stand-in starved for over 100 ms): that welcome is the only way back, without it the server stayed
+  // in 'suche' for the rest of the test and held back what waits for the core (/k/kiste never went out).
   const empfange = o.kern.empfange.bind(o.kern);
-  if (!echteBegruessung) o.kern.empfange = (buf) => { if (buf.includes('/k/willkommen')) return; return empfange(buf); };
+  if (!echteBegruessung) o.kern.empfange = (buf) => { if (o.kern.zustand !== 'suche' && buf.includes('/k/willkommen')) return; return empfange(buf); };
   // container core M6: POST /strudel needs the strudel module of an open live project (a new live project places it in place 3)
   if (live) { const r = await o.proj.sitzung.liveOeffnen('andreas'); assert.equal(r.code, 200, JSON.stringify(r.j)); }
   return { o, log, ab, url: `http://127.0.0.1:${47300 + K}` };

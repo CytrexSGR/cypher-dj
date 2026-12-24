@@ -66,6 +66,10 @@ double hell(const arr35::Lauf& x, int64_t von, int64_t bis) {
   return e > 1e-12 ? std::sqrt(d / e) : 0.0;
 }
 
+// The fader of the sounding track: a centred track is 0 dB in the pan law, so without it the top of the turn drives the master limiter and the level no
+// longer follows the knob; 3.01 dB down the master stays under the ceiling.
+constexpr float TRACK_DB = -3.0103f;
+
 constexpr int64_t FENSTER = 2 * N;   // 512 samples
 constexpr int SCHRITTE = 40;         // grips, one per FENSTER
 
@@ -109,6 +113,7 @@ int main() {
     bk_ordner(x);
     const std::string bk = "{\"nr\":1,\"art\":\"intern\",\"geraet\":\"bk\",\"graph\":\"t\",\"parameter\":{\"k1\":0.5},\"noten\":[{\"id\":\"c1/n1\",\"beat\":0.0,\"laenge\":60.0,\"ton\":45,\"vel\":100}]}";
     lade(x, bk, "cypherdj-arr/2");
+    PRUEF(x.kern->regler_setzen("spur/1/fader", TRACK_DB));
     x.lauf(4 * N);
     x.start(0.0, 0);
     x.lauf(BEGINN - 4 * N);
@@ -127,6 +132,7 @@ int main() {
       spuren += "{\"nr\":" + std::to_string(i) + ",\"art\":\"intern\",\"geraet\":\"bk\",\"graph\":\"t\",\"parameter\":{\"k1\":0.5},\"noten\":[]},";
     spuren += "{\"nr\":" + std::to_string(fuell + 1) + ",\"art\":\"intern\",\"id\":\"m1\",\"geraet\":\"bk\",\"graph\":\"t\",\"parameter\":{\"k1\":0.5},\"noten\":[],\"maschine\":1,\"mzellen\":" + mz + "}";
     lade(x, spuren, "cypherdj-arr/4");
+    PRUEF(x.kern->regler_setzen(("spur/" + std::to_string(fuell + 1) + "/fader").c_str(), TRACK_DB));
     x.lauf(4 * N);
     B b = x.neu(B::ARR_ZELLE_START, "andreas");
     std::snprintf(b.pfad, sizeof b.pfad, "%s", "m1");
@@ -152,6 +158,7 @@ int main() {
     mz += "]";
     const std::string spur = "{\"nr\":1,\"art\":\"intern\",\"id\":\"m1\",\"geraet\":\"bk\",\"graph\":\"t\",\"parameter\":{\"k1\":0.5},\"noten\":[],\"maschine\":1,\"mzellen\":" + mz + "}";
     lade(x, spur, "cypherdj-arr/4");
+    PRUEF(x.kern->regler_setzen("spur/1/fader", TRACK_DB));
     x.lauf(4 * N);
     B b = x.neu(B::ARR_ZELLE_START, "andreas");
     std::snprintf(b.pfad, sizeof b.pfad, "%s", "m1");

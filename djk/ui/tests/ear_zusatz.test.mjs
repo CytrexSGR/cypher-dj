@@ -2,6 +2,7 @@
 // layout, so an old reader reads the same ring. These tests pin the page side: the reader reads slot 16 (also across the wrap of the ring), the 16 channels are
 // the same with and without the extension, a ring from before or one whose header names an extension this reader does not know gives no data for slot 16
 // (never another channel's), and ringKanal() names slot 16 only when the kern's capability file says so. Temp files in /dev/shm, no kern.
+import { pultEnvelopeSlotOfName } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,7 +18,8 @@ const CAP = 2048;
 test('slot 16 is erz/10 in the channel list, behind the 16 slots of before', () => {
   assert.equal(OSZI_KANAELE['erz/10'], 16);
   assert.deepEqual(Object.values(OSZI_KANAELE).slice(0, 16), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
-  assert.equal(Object.keys(OSZI_KANAELE).length, 17);
+  assert.equal(Object.keys(OSZI_KANAELE).length, Object.keys(pultEnvelopeSlotOfName).length);
+  assert.deepEqual(['place/5', 'place/6', 'place/7', 'place/8', 'loops/1'].map((k) => OSZI_KANAELE[k]), [17, 18, 19, 20, 21], 'the later places behind it');
 });
 
 test('the reader reads the extension channel; the 16 channels read the same with and without the extension', (t) => {
@@ -83,7 +85,7 @@ test('ringKanal names slot 16 for erz/10 only when the capability file says so',
   fs.writeFileSync(kf, JSON.stringify({ huellen_slots: { 'erz/5': 8, 'erz/6': 9, 'erz/7': 10, 'erz/9': 11, 'erz/10': 16 } }));
   assert.deepEqual(ringKanal('erz/10', p), { slot: 16 });
   assert.deepEqual(ringKanal('erz/9', p), { slot: 11 });
-  fs.writeFileSync(kf, JSON.stringify({ huellen_slots: { 'erz/10': 17 } }));
+  fs.writeFileSync(kf, JSON.stringify({ huellen_slots: { 'erz/10': Math.max(...Object.values(pultEnvelopeSlotOfName)) + 1 } }));
   assert.deepEqual(ringKanal('erz/10', p), { fehler: 'kein_ring_kanal' }, 'a slot beyond what this reader knows');
 });
 
@@ -104,4 +106,44 @@ test('GET /oszi?kanal=erz/10 reads the extension channel; a ring from before ans
   assert.ok(Math.abs(r.j.spitze_db - 20 * Math.log10(0.25)) < 0.2, String(r.j.spitze_db));
   const m = await hol('?kanal=master&sek=2');
   assert.ok(Math.abs(m.j.spitze_db - 20 * Math.log10(0.5)) < 0.2, 'master is not the extension channel');
+});
+
+// Phase 3 (P4): the header's reserve[0] is the number of extension channels and the stride of the block. A reader takes 1 up to its bound; 6 is the
+// target source (slots 16 to 21), the bound of today's table is 1. The pult.json bound is the fourth constructor argument in these tests.
+test('six extension channels: every channel reads its own records at stride six', (t) => {
+  const o = ordner(t);
+  const p = path.join(o, 'sechs');
+  const n = CAP + 300;   // across the wrap
+  const saetze = { 14: reihe(n, () => 0.5) };
+  for (let x = 0; x < 6; ++x) saetze[16 + x] = reihe(n, (i) => 0.01 * (x + 1) + (i % 10) / 10000);
+  schreibeRing(p, saetze, { cap: CAP, zusatz: 6 });
+  const l = new OhrLeser(p, [14, 16, 17, 18, 19, 20, 21], 500, 6);
+  assert.equal(l.lies(500), 500);
+  for (let x = 0; x < 6; ++x) {
+    const z = l.alle(16 + x);
+    assert.equal(z.length, 500);
+    for (let i = 0; i < 500; ++i) {
+      const r = n - 500 + i;
+      assert.ok(Math.abs(z[i].spitze - (0.01 * (x + 1) + (r % 10) / 10000)) < 1e-6, `channel ${16 + x} record ${r}`);
+    }
+  }
+  assert.ok(Math.abs(l.alle(14)[0].spitze - 0.5) < 1e-6, 'the 16 channels are the same bytes');
+});
+
+test('a reader with a bound of six reads today\'s ring of one extension channel; a reader with a bound of one refuses a ring of six, above the bound none', (t) => {
+  const o = ordner(t);
+  const eins = path.join(o, 'eins'), sechs = path.join(o, 'sechs'), sieben = path.join(o, 'sieben');
+  schreibeRing(eins, { 14: reihe(300, () => 0.5), 16: reihe(300, () => 0.7) }, { cap: CAP, zusatz: 1 });
+  const a = new OhrLeser(eins, [16], 1000, 6);
+  assert.equal(a.lies(), 300);
+  assert.ok(Math.abs(a.alle(16)[0].spitze - 0.7) < 1e-6, 'the stride of the header is one');
+  assert.equal(new OhrLeser(eins, [16]).lies(), 300, 'today\'s bound: today\'s ring reads as before');
+  schreibeRing(sechs, { 14: reihe(300, () => 0.5), 16: reihe(300, () => 0.7) }, { cap: CAP, zusatz: 6 });
+  assert.equal(new OhrLeser(sechs, [16]).lies(), 300, 'today\'s bound is six: the ring of six reads without naming a bound');
+  assert.equal(new OhrLeser(sechs, [16], 1000, 1).lies(), 0, 'bound one: a ring of six is refused, not guessed');
+  assert.equal(new OhrLeser(sechs, [14]).lies(), 300);
+  assert.equal(new OhrLeser(sechs, [21], 1000, 6).lies(), 300);
+  assert.equal(new OhrLeser(sechs, [22], 1000, 6).lies(), 0, 'a channel behind the extension: no data');
+  schreibeRing(sieben, { 14: reihe(300, () => 0.5), 16: reihe(300, () => 0.7) }, { cap: CAP, zusatz: 6, zusatzFlag: 7 });
+  assert.equal(new OhrLeser(sieben, [16], 1000, 6).lies(), 0, 'above the bound of six: none');
 });

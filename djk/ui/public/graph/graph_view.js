@@ -2,6 +2,7 @@
 // the graph picker, which loads through POST /graph/platz. app.js calls bindeGraph() once; the view switch calls zeige()/verberge(); while visible the current
 // level is polled every 2 s (no stream work). svgText() is pure (answer in, markup out) so a test can build the SVG for a fixture.
 import { layoutSchichten } from './layout.js';
+import { pultPlaceIds } from '../pult.js';
 import { graphAblehnung } from '../graph_ablehnung.js';
 import { latenzGrund } from '../effects.js';
 import { esc } from '../util.js';
@@ -358,7 +359,7 @@ export function bindeGraph({ wurzel = document.querySelector('#graph'), holeJson
       const id = badge.dataset.platz, name = badge.dataset.graph;
       if (!name) { oeffneWaehler(id); return; }
       const container = st.ebene === 'modul' ? st.container : (st.platzContainer[id] ?? null);
-      geheNach('block', { platz: id, container: container && /^[A-D]$/.test(container) ? container : null, graphName: name });
+      geheNach('block', { platz: id, container: container && pultPlaceIds.includes(container) ? container : null, graphName: name });
       return;
     }
     const gehe = e.target.closest?.('[data-gehe]');

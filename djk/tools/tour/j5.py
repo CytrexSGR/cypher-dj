@@ -13,7 +13,7 @@ registration (`claude mcp add ... -- node <checkout>/djk/hand/hand.ts --seite <u
   j5.spur           automation track: the agent starts a four-bar ramp with `spur`, the value follows the bar grid (one reading per bar
                     line), `spuren` lists it, `spur_stopp` ends a second ramp half way and the value stays where it was
 
-Run: `python3 djk/tools/tour/j5.py --instanz b [--kurz]`. The instance is started and stopped by the runner.
+Run: `python3 djk/tools/tour/j5.py [--instanz b] [--kurz]`. The instance is started and stopped by the runner.
 """
 import argparse
 import math
@@ -441,7 +441,7 @@ def _aufraeumen(t, z):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description="J5 tour: the agent plays the studio")
-    p.add_argument("--instanz", required=True, help="test instance b..f")
+    p.add_argument("--instanz", help="test instance b..f; without it the next free slot (tour/slots.py)")
     p.add_argument("--kurz", action="store_true")
     p.add_argument("--ausgabe", default=os.path.expanduser("~/messungen/2026-11-23-tour/j5"))
     a = p.parse_args(argv)

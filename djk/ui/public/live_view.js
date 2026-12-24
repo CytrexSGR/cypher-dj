@@ -8,11 +8,12 @@ import { $$, melde, zustand } from './page_state.js';
 import { loopAktiv } from './deck_griffe.js';
 import { zeigeSichern } from './deck_loop_sichern.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
+import { folgeGeraeteSpektrum } from './effects_gemeinsam.js';
 import { uhrKopf } from './loop_rec_view.js';
 import { zeichneSeq } from './seq_view.js';
 import { zeichneStems } from './stems_view.js';
 import { zeigeStromZeilen } from './strudel_module.js';
-import { beiExportAenderung, setzeLiveHaken, exportBusy, exportZiel, exportiereVonDeck, sorgeFuerStand, zeigeLoopdecks } from './loopdeck/view.js';   // loop deck view (loop deck P2)
+import { beiExportAenderung, setzeLiveHaken, exportBusy, exportiereVonDeck, sorgeFuerStand, zeigeLoopPlayer } from './loopdeck/view.js';   // loop player view
 import { szenenEreignis } from './seq_szenen.js';   // SEQ places (seq-deck-s1 task 7)
 
 // ---------- Live container: EXPORT at the deck loop, LIVE, the project read ----------
@@ -35,23 +36,22 @@ export function exportTaste(n) {
   });
   return b;
 }
-// EXPORT of deck n: on while a loop runs on the deck. (The 1..4 rows moved to the mixer strips, channel_export_view.js.)
+// EXPORT of deck n: on while a loop runs on the deck. (Recording a strip into the loop player is record_control.js.)
 export function zeigeExport(n) {
-  sorgeFuerStand();   // once: without a loop place nobody else reads the loop deck stand
+  sorgeFuerStand();   // once: when the player view does not show, nobody else reads its stand
   const laeuft = exportBusy(n), aus = !loopAktiv(zustand.decks[n]) || laeuft;
-  const ziel = exportZiel().deck;
   zeigeSichern($$(`[data-loopsichern="${n}"]`), loopAktiv(zustand.decks[n]));
   const titel = laeuft ? 'Exporting ...' : aus ? 'Needs a running loop: set a loop on this deck first' : null;
-  for (const b of $$(`[data-exportloop="${n}"]`)) { b.disabled = aus; b.title = titel ?? `Export the running loop into the first empty cell of loop deck L${ziel}`; }
+  for (const b of $$(`[data-exportloop="${n}"]`)) { b.disabled = aus; b.title = titel ?? 'Export the running loop into the first empty cell of the loop player'; }
 }
 beiExportAenderung(() => { for (const n of DECKS) zeigeExport(n); });
 export async function liveOeffnen() {
   const r = await oeffneLive(holeJson, (t) => bestaetige(t, { ok: 'OPEN' }));
-  if (!r.abgelehnt) melde(r.text, !r.ok);
+  if (!r.abgelehnt) melde(r.sound_notice ?? r.text, !r.ok || !!r.sound_notice, !!r.sound_notice);   // a lost preset sound is not written over by "open"
   pruefeLiveSpaeter(0);
   return r;
 }
-setzeLiveHaken({ liveOffen, oeffneLive: liveOeffnen });   // the loop deck view opens the container this way after its own question (projekt_offen)
+setzeLiveHaken({ liveOffen, oeffneLive: liveOeffnen });   // the loop player view opens the container this way after its own question (projekt_offen)
 // ---------- Transport clock of the live container (the 'arr' events) ----------
 const arrKopf = new Kopf();
 let arr = null, arrZeit = 0;
@@ -65,18 +65,19 @@ export function arrBeat(t) {
   if (!arr || arr.status !== 2 || t - arrZeit > 1000) return null;   // stale: no playhead rather than a guessed one
   return kopfImLoop(arrKopf.beat(t), live.projekt?.loop, Number(arr.projekt_beat));
 }
-let projektHaken = null;   // the loop deck pop-up dock reads the live project: it is told when the project was read again
+let projektHaken = null;   // the loop player pop-up dock reads the live project: it is told when the project was read again
 export function setzeProjektHaken(f) { projektHaken = typeof f === 'function' ? f : null; }
 let maschinenHaken = null;   // the machine pop-up face reads the live project: it redraws once the project was read again
 export function setzeMaschinenHaken(f) { maschinenHaken = typeof f === 'function' ? f : null; }
 export function zeichneLive() {
   zeigePlaetzeSpaeter();
   try { maschinenHaken?.(); } catch (e) { console.error('Machine pop-up:', e); }
-  try { projektHaken?.(); } catch (e) { console.error('Loop deck pop-up dock:', e); }
+  try { projektHaken?.(); } catch (e) { console.error('Loop player pop-up dock:', e); }
   zeichneSeq();   // the SEQ places read their deck from the live project
   zeichneStems();   // the stems places read the tracks of their group from it
   zeigeStromZeilen();   // the Strudel module shows a row per stream track of the project
-  zeigeLoopdecks();   // the loop deck places read their own stand (GET /loopdeck/stand)
+  zeigeLoopPlayer();   // the loop player reads its own stand (GET /loopdeck/stand)
+  folgeGeraeteSpektrum();   // the device page of a stream follows the tracks of the Strudel module
   live.kanal = kanalKennung(zustand.regler);   // stream.js redraws when this flips
   for (const n of DECKS) zeigeExport(n);
 }
@@ -110,7 +111,7 @@ export async function leseModulStand() {
 let sessionHaken = null;
 export function setzeSessionHaken(f) { sessionHaken = typeof f === 'function' ? f : null; }
 export function liveEreignis(a, f) {
-  try { sessionHaken?.(a, f); } catch (e) { console.error('Loop deck pop-up:', e); }
+  try { sessionHaken?.(a, f); } catch (e) { console.error('Loop player pop-up:', e); }
   if (a === 'modul') {   // the event's stand has no key distance: read /modul/stand again (it adds tonart_abstand per slot)
     live.stand = modulStandNach(live.stand, f);
     for (const [slot, l] of Object.entries(f.leeren ?? {})) if (l?.zustand === 'fehler') melde(`FADE OUT of module ${slot} failed: ${l.text ?? l.grund ?? 'unknown'}`, true);

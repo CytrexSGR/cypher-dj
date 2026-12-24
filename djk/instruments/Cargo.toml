@@ -14,6 +14,10 @@ strip = "symbols"
 # convention tests render every example graph and took 47 minutes unoptimized (gate run 2026-11-23), the cost tests need optimized code.
 [profile.dev.package.baukasten_dsp]
 opt-level = 3
+# the C interface instantiates the generic graph program: unoptimized it is many times slower, and its block budget test
+# (reverb_ffi/tests/bk_block_budget.rs) times every graph
+[profile.dev.package.hall_ffi]
+opt-level = 3
 [profile.dev.package.rb_dsp]
 opt-level = 3
 [profile.dev.package.saett_dsp]

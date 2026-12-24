@@ -7,6 +7,10 @@ Gewählt nach Schritt 2a (Messung gegen MIK-TKEY, 600 Tracks, berichte/schritt2a
              diesem Bestand 99 % Moll; die Dur-Aussagen der Profile sind fast immer die gleichnamige
              Molltonart bei MIK. Ohne Dur-Weg könnte die Funktion aber keine Durtonart erkennen
              (Probe: reiner C-Dur-Dreiklang), deshalb die strenge Ausnahme.
+             Without libKeyFinder (the package does not bring it) four votes can never agree and no major
+             key would ever be named: there the three Essentia votes decide from DUR_SCHWELLE_OHNE_KF on.
+             Measured on the stored votes of 736 tracks against MIK: minor 71,6 % (always minor: 75,8 %),
+             major 20 of 24 (always minor: 0); better in sum from about 5 % major tracks on.
   Konfidenz  logistische Kalibrierung auf P(Treffer = MIK) aus edma-Stärke und der Zahl der Stimmen
              (edmm, bgate, braw, libKeyFinder), die denselben Grundton nennen. Koeffizienten aus der
              Stichprobe, geprüft über Artist-Hälften (Bericht).
@@ -37,6 +41,7 @@ DUR_SCHWELLE = 0.9
 #   moll     nie Dur (= dur_schwelle=None)
 MODI = ("bestand", "offen", "moll")
 DUR_STIMMEN_OFFEN = ("bgate", "braw")
+DUR_SCHWELLE_OHNE_KF = 0.8   # 0.7 and 0.75 name the same 20 of 24 major tracks and fewer minor ones
 # P(Treffer) = sigmoid(K0 + K_STAERKE * edma_staerke + K_EINIG * n_einig), angepasst in Schritt 2a
 K0, K_STAERKE, K_EINIG = -3.9115, 2.6022, 1.0016
 
@@ -100,7 +105,9 @@ def tonart_signal(x: np.ndarray, sr: int = SR, dur_schwelle: float | None = DUR_
         key, scale, st = es.KeyExtractor(profileType=prof, sampleRate=sr, **PARAMETER)(x)
         stimmen[prof], staerke[prof] = aus_name(key, scale), float(st)
     stimmen["kf"] = _keyfinder(x, sr) if KF_CLI.exists() else None
-    if modus == "bestand":
+    if modus == "bestand" and dur_schwelle is not None and not KF_CLI.exists():
+        g, moll, n_einig = entscheide(stimmen, staerke["edma"], DUR_SCHWELLE_OHNE_KF, DUR_STIMMEN_OFFEN)
+    elif modus == "bestand":
         g, moll, n_einig = entscheide(stimmen, staerke["edma"], dur_schwelle)
     elif modus == "offen":
         g, moll, n_einig = entscheide(stimmen, staerke["edma"], None, DUR_STIMMEN_OFFEN, dur_weg=True)

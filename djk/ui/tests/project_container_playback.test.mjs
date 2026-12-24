@@ -3,14 +3,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { uebersetze, WiedergabeFehler, containerNr, pruefeLiveWiedergabe, WIEDERGABE_FORMAT_4 } from '../project/playback.ts';
-import { neuesProjekt, pruefeProjekt, strudelGruppe, stromSpur, loopDeckGruppe, MAX_RETURNS } from '../project/model.ts';
+import { neuesProjekt, pruefeProjekt, strudelGruppe, stromSpur, MAX_RETURNS } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
-import { kopie } from './support/project.mjs';
+import { kopie, livePlayer } from './support/project.mjs';
+import { pultPlaces } from '../../contract/pult.ts';
 
 const AUDIO = '/arbeit/arr/audio';
 const opt = () => ({ nr: 1, audioOrdner: AUDIO, frames: () => null });
 const leer4 = () => [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = leer4(); return p; };
+const live = () => livePlayer(leer4());
+const spieler = (p) => p.gruppen.find((g) => g.id === p.loopplayer);
+// the playback without the loop player, whose group and tracks every live project holds (its own case is at the end)
+const sicht = (p) => {
+  const w = uebersetze(p, opt()), g = spieler(p);
+  const eigene = new Set(p.spuren.filter((s) => s.ausgang?.id === g.id).map((s) => s.nr));
+  return { ...w, gruppen: (w.gruppen ?? []).filter((x) => x.nr !== g.nr), spuren: (w.spuren ?? []).filter((s) => !eigene.has(s.nr)) };
+};
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const setze = (p, platz, typ, extra = {}) => lauf(p, { befehl: 'platz_setzen', platz, typ, ...extra });
 const gueltig = (p) => { const u = pruefeProjekt(kopie(p)); assert.ok('projekt' in u, JSON.stringify(u)); return u.projekt; };
@@ -30,9 +38,9 @@ const mitModul = (p, platz) => {
 const mitStrom = (p, ...stroeme) => lauf(p, ...stroeme.map((strom) => ({ befehl: 'strom_spur_neu', strom })));
 const djVon = (w) => w.gruppen.map((g) => g.ausgang.art === 'dj' ? g.ausgang.nr : null);
 
-test('format and head: a live project is cypherdj-arr/4 with live: true, also when it holds nothing', () => {
+test('format and head: a live project is cypherdj-arr/4 with live: true, also when it holds nothing but the player', () => {
   assert.equal(WIEDERGABE_FORMAT_4, 'cypherdj-arr/4');
-  const w = uebersetze(live(), opt());
+  const w = sicht(live());
   assert.equal(w.format, 'cypherdj-arr/4');
   assert.equal(w.live, true);
   assert.deepEqual(w.spuren, []);
@@ -40,36 +48,33 @@ test('format and head: a live project is cypherdj-arr/4 with live: true, also wh
   assert.ok(!('returns' in w));
 });
 
-test('a seq group in place 2 plays into dj 2; a loop deck in place 4 into dj 4; a module in place 3 into dj 3', () => {
+test('a seq group in place 2 plays into dj 2; a module in place 3 into dj 3', () => {
   const s = gueltig(mitSeq(live(), 2));
-  assert.deepEqual(uebersetze(s, opt()).gruppen.map((g) => g.ausgang), [{ art: 'dj', nr: 2 }]);
-  const l = gueltig(setze(live(), 4, 'loops'));
-  assert.deepEqual(uebersetze(l, opt()).gruppen.map((g) => g.ausgang), [{ art: 'dj', nr: 4 }]);
+  assert.deepEqual(sicht(s).gruppen.map((g) => g.ausgang), [{ art: 'dj', nr: 2 }]);
   const m = gueltig(mitModul(live(), 3));
-  assert.deepEqual(uebersetze(m, opt()).gruppen.map((g) => g.ausgang), [{ art: 'dj', nr: 3 }]);
+  assert.deepEqual(sicht(m).gruppen.map((g) => g.ausgang), [{ art: 'dj', nr: 3 }]);
 });
 
 test('strudel group in each of A, B, C and D gets dj N', () => {
   for (const n of [1, 2, 3, 4]) {
     const p = gueltig(mitStrom(setze(live(), n, 'strudel'), 5));
-    const w = uebersetze(p, opt());
-    assert.deepEqual(w.gruppen.map((g) => g.ausgang), [{ art: 'dj', nr: n }]);
+    assert.deepEqual(sicht(p).gruppen.map((g) => g.ausgang), [{ art: 'dj', nr: n }]);
     assert.equal(containerNr(p, strudelGruppe(p)), n);
   }
 });
 
 test('a nested group keeps its group output; only the top group takes the dj output', () => {
   const p = mitModul(live(), 1);
+  const modul = p.gruppen.find((g) => g.modul);
   const q = lauf(p, { befehl: 'gruppenspur_neu', name: 'Kind' });
   const kind = q.gruppen.at(-1);
-  q.gruppen.find((g) => g.id === kind.id).ausgang = { art: 'gruppe', id: p.gruppen[0].id };
-  const w = uebersetze(q, opt());
-  assert.deepEqual(w.gruppen.map((g) => g.ausgang), [{ art: 'dj', nr: 1 }, { art: 'gruppe', nr: p.gruppen[0].nr }]);
+  q.gruppen.find((g) => g.id === kind.id).ausgang = { art: 'gruppe', id: modul.id };
+  assert.deepEqual(sicht(q).gruppen.map((g) => g.ausgang), [{ art: 'dj', nr: 1 }, { art: 'gruppe', nr: modul.nr }]);
 });
 
 test('a strom track is written with its source and without clips; nr values are the stored ones', () => {
   const p = gueltig(mitStrom(setze(live(), 3, 'strudel'), 7, 2));
-  const w = uebersetze(p, opt());
+  const w = sicht(p);
   const g = strudelGruppe(p);
   assert.equal(w.spuren.length, 2);
   for (const sp of w.spuren) {
@@ -88,14 +93,14 @@ test('a parked group and its tracks, sends and returns are absent from the playb
   p = mitStrom(setze(p, 2, 'strudel'), 5);
   p = lauf(p, { befehl: 'strom_send', spur_id: stromSpur(p, 5).id, ziel: 'hall', db: -6 });
   p = gueltig(p);
-  const voll = uebersetze(p, opt());
+  const voll = sicht(p);
   assert.equal(voll.gruppen.length, 2);
   assert.equal(voll.returns.length, 1);
   const seqG = p.gruppen.find((g) => g.seq);
   const strG = strudelGruppe(p);
   const geparkt = setze(p, 2, 'track');                 // the strudel group is parked: tracks and return stay in the project
   assert.equal(geparkt.spuren.some((s) => s.art === 'strom'), true);
-  const w = uebersetze(geparkt, opt());
+  const w = sicht(geparkt);
   assert.deepEqual(w.gruppen.map((g) => g.nr), [seqG.nr]);
   assert.ok(!w.spuren.some((s) => s.quelle));
   assert.ok(!('returns' in w), 'the return of the parked module is not written');
@@ -105,23 +110,21 @@ test('a parked group and its tracks, sends and returns are absent from the playb
 
 test('a group no place holds is not written even without a marker, and does not trigger live_ohne_container', () => {
   const p = lauf(live(), { befehl: 'gruppenspur_neu', name: 'frei' });
-  const w = uebersetze(p, opt());
-  assert.deepEqual(w.gruppen, []);
+  assert.deepEqual(sicht(p).gruppen, []);
 });
 
-test('return ownership: loop deck, strudel and generic returns get the dj of their owner', () => {
-  let p = setze(live(), 4, 'loops');
-  p = mitStrom(setze(p, 2, 'strudel'), 1);
+test('return ownership: loop player, strudel and generic returns get the dj of their owner', () => {
+  let p = mitStrom(setze(live(), 2, 'strudel'), 1);
   p = lauf(p, { befehl: 'strom_send', spur_id: stromSpur(p, 1).id, ziel: 'delay', db: -3 });
-  const deck = loopDeckGruppe(p, 1);
+  const deck = spieler(p);
   p = lauf(p, { befehl: 'return_neu', name: 'frei', gruppe_id: deck.id });
   p = lauf(p, { befehl: 'loopdeck_send', spur_id: p.spuren.find((s) => s.ausgang?.id === deck.id).id, ziel: 'hall', db: -6 });
   p = gueltig(p);
   const w = uebersetze(p, opt());
   const durch = (pred) => w.returns.find((r) => r.nr === p.returns.find(pred).nr).ausgang;
   assert.deepEqual(durch((r) => r.strudel), { art: 'dj', nr: 2 });
-  assert.deepEqual(durch((r) => r.loopdeck), { art: 'dj', nr: 4 });
-  assert.deepEqual(durch((r) => !r.strudel && !r.loopdeck), { art: 'dj', nr: 4 });
+  assert.deepEqual(durch((r) => r.loopdeck), { art: 'dj', nr: pultPlaces });
+  assert.deepEqual(durch((r) => !r.strudel && !r.loopdeck), { art: 'dj', nr: pultPlaces });
 });
 
 test('send_ausser_modul: a track that sends into the return of another module is refused', () => {
@@ -203,10 +206,10 @@ test('the checker on a crafted playback: dj_doppelt, live_ohne_container and a c
 test('dj_doppelt cannot arise from valid places', () => {
   let p = mitSeq(live(), 1);
   p = setze(p, 2, 'strudel');
-  p = setze(p, 3, 'loops');
-  p = setze(p, 4, 'loops');
+  p = mitModul(p, 3);
+  p = mitSeq(p, 4);
   const w = uebersetze(gueltig(p), opt());
-  assert.deepEqual(djVon(w).slice().sort(), [1, 2, 3, 4]);
+  assert.deepEqual(djVon(w).slice().sort((a, b) => a - b), [1, 2, 3, 4, pultPlaces]);
 });
 
 test('MAX_RETURNS 8 is accepted, 9 is refused', () => {
@@ -228,4 +231,13 @@ test('a production project keeps its format selection and writes no dj output', 
   assert.equal(w.format, 'cypherdj-arr/2');
   assert.ok(!('live' in w));
   assert.deepEqual(w.gruppen.map((g) => g.ausgang), [{ art: 'master' }]);
+});
+
+// ---- the places and the loop player of this console --------------------------------------------------------------------------------------------
+
+test('the loop player plays into the dj output of its place, a group in the last module place into that place', () => {
+  const p = gueltig(livePlayer([]));
+  assert.deepEqual(uebersetze(p, opt()).gruppen.map((g) => g.ausgang), [{ art: 'dj', nr: pultPlaces }]);
+  const q = gueltig(mitSeq(p, pultPlaces - 1));
+  assert.deepEqual(djVon(uebersetze(q, opt())).slice().sort((a, b) => a - b), [pultPlaces - 1, pultPlaces]);
 });

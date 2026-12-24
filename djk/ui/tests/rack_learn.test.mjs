@@ -11,8 +11,8 @@ function bau(o = {}) {
   const rufe = [], verworfen = [], log = [];
   const l = new RackLernen({
     noten: (strom) => (o.noten === undefined ? (strom === 1 ? [36, 38, 42] : null) : o.noten(strom)),
-    stelle: async (strom, note, k) => { rufe.push({ strom, note, ...k }); if (o.wirf) throw new Error('boom'); },
-    verwirf: (strom, note) => verworfen.push({ strom, note }),
+    // `verworfen`: the writes that leave no undo step of their own
+    stelle: async (strom, note, k, ohneSchritt) => { rufe.push({ strom, note, ...k }); if (o.wirf) throw new Error('boom'); if (ohneSchritt) verworfen.push({ strom, note }); },
     log: (z) => log.push(z),
     uhr: { jetzt: () => jetzt, setzen: (f, ms) => { const t = { f, an: jetzt + ms }; timer.push(t); return t; }, loeschen: (t) => { const i = timer.indexOf(t); if (i >= 0) timer.splice(i, 1); } },
   });
@@ -145,6 +145,32 @@ test('waehle takes a note of the kit only; a note the kit lost falls back to the
   assert.equal(l.auswahl(1), null, 'the stored pad is gone from the kit');
   l.greife(PITCH, 0); await vor(0);
   assert.equal(rufe[0].note, 40);
+});
+
+test('a pad hit while a learned knob moved in the last 1.5 s keeps the pad of the knob; later it moves the selection', async () => {
+  const { l, rufe, vor } = bau();
+  l.waehle(1, 38);
+  l.greife(PITCH, 10); await vor(0);
+  await vor(1400);
+  assert.equal(l.schlage(1, 36), 38, 'the pad that is valid stays');
+  assert.equal(l.auswahl(1), 38);
+  l.greife(PITCH, 20); await vor(0);
+  assert.deepEqual(rufe.map((r) => r.note), [38, 38]);
+  await vor(1500);
+  assert.equal(l.schlage(1, 36), 36, 'the knob rests: the hit selects');
+  assert.equal(l.auswahl(1), 36);
+  assert.equal(l.schlage(1, 99), null, 'a note the kit does not have');
+});
+
+test('a hit during a knob movement without any pick stays on the pad the knob moves, the lowest one; the pad knob counts as a movement; a click always selects', async () => {
+  const { l } = bau();
+  l.greife(PITCH, 10);
+  assert.equal(l.schlage(1, 42), 36);
+  l.greife('strom/1/rack/pad', 127);
+  assert.equal(l.schlage(1, 36), 42, 'the pad picked by the pad knob stays');
+  assert.equal(l.waehle(1, 38), true);
+  assert.equal(l.auswahl(1), 38, 'a click of the player selects at once');
+  await l.leer();
 });
 
 test('a refused write is logged and the next one still goes out', async () => {

@@ -3,6 +3,7 @@
 // extra copies of a duplicate group out of the track list and SHOW COPIES brings them back (POST /vorbereitung/ausblenden). No file is moved, no
 // tag is written, nothing is deleted. Rows are built with DOM calls and textContent only (titles and paths come from the user's files).
 const zahl = (n) => Number(n).toLocaleString('en-US');
+const menge = (n, word) => `${zahl(n)} ${word}${n === 1 ? '' : 's'}`;
 const ok2 = (r) => r.status >= 200 && r.status < 300;
 const nat = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 const MID = /^[0-9a-f]{16}$/;
@@ -45,7 +46,7 @@ export function listenZeilen(id, b) {
   const k = b?.[id] ?? {};
   switch (id) {
     case 'gleiche_datei':
-      return [...(k.baumpaare ?? []).map((p) => mitPfad(`${p.a} and ${p.b}`, `${zahl(nat(p.dateien))} files`)),
+      return [...(k.baumpaare ?? []).map((p) => mitPfad(`${p.a} and ${p.b}`, menge(nat(p.dateien), 'file'))),
         ...(k.einzeln ?? []).map((e) => (e.pfade ?? []).join(' = '))];
     case 'fassungen':
       return (k.liste ?? []).map((w) => (w.fassungen ?? []).map((f) => mitPfad(name(f), f.mix, ersterPfad(f))).join(' / '));
@@ -124,7 +125,7 @@ export function baueFlegePanel(host, opt = {}) {
     }
     const ausgeblendet = Array.isArray(b.ausgeblendet) ? b.ausgeblendet.filter((m) => typeof m === 'string' && MID.test(m)) : [];
     const kopf = el('div', 'b-pflege-kopf');
-    kopf.append(el('span', 'b-text', 'Library health'), el('span', 'b-zusatz', `${zahl(nat(b.tracks))} tracks`));
+    kopf.append(el('span', 'b-text', 'Library health'), el('span', 'b-zusatz', menge(nat(b.tracks), 'track')));
     if (ausgeblendet.length) {
       kopf.append(el('span', 'b-zusatz', `${zahl(ausgeblendet.length)} hidden tracks`),
         taste('SHOW ALL', 'Show every hidden track in the track list again', () => aendere(ausgeblendet, false)));

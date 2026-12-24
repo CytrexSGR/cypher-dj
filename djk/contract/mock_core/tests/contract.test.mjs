@@ -72,9 +72,9 @@ test('REGLER: no erz/* rows, no deck/3 or deck/4 strip rows; stem rows ride on t
   assert.ok(!REGLER.has('deck/3/fader') && !REGLER.has('deck/4/trim'));
   assert.equal(REGLER.get('deck/3/stem/bass')?.kanal, 'pad/1');
   assert.equal(REGLER.get('deck/2/stem/drums')?.kanal, 'deck/2');
-  assert.equal(REGLER.get('pad/1/komp/sc').max, 4);
-  assert.equal(REGLER.get('pad/2/gate/sc').max, 4);
-  assert.equal(REGLER.get('spektrum/kanal').max, 9);
+  assert.equal(REGLER.get('pad/1/komp/sc').max, 9);   // the nine places
+  assert.equal(REGLER.get('pad/2/gate/sc').max, 9);
+  assert.equal(REGLER.get('spektrum/kanal').max, 14);   // 9 places, 4 busses, master
   const k = REGLER.get('strom/16/bk/64');
   assert.deepEqual([k.kanal, k.min, k.max, k.vorgabe], [null, 0, 1, 0.5]);
   assert.ok(!REGLER.has('strom/17/bk/1') && !REGLER.has('strom/1/bk/65'));

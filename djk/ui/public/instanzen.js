@@ -102,7 +102,19 @@ export function neueInstanz(w) {
       const halt = String(s.text ?? '').trim() === 'silence' && typeof s.gehalten === 'string' && s.gehalten !== '' ? s.gehalten : null;
       q('.muster-feld').value = halt ?? s.text; i.schmutzig = halt !== null; i.fremd = null; q('.muster-uebernehmen').hidden = true;
     }
-    else { i.fremd = s.text; q('.muster-uebernehmen').hidden = false; q('.muster-uebernehmen').textContent = `${s.von ?? '?'} changed it · take over`; }
+    else {
+      const t = String(s.text ?? '').trim();
+      if (t === q('.muster-feld').value.trim()) {   // the server holds what stands in the field: nothing to take over, a refusal of an earlier try is over
+        i.schmutzig = false; i.fremd = null; q('.muster-uebernehmen').hidden = true;
+        if (i.fehler) { q('.muster-fehler').textContent = ''; i.fehler = false; i.statusFehler = false; }
+        return;
+      }
+      if (t === i.eigenerText) return;   // the echo of this page's own write while the field was typed on
+      i.fremd = s.text;
+      const k = q('.muster-uebernehmen');
+      // 'andreas' is the hand, here or in another window: no name on the button
+      k.hidden = false; k.textContent = s.von === 'cypher' ? 'Cypher changed it · take over' : 'changed elsewhere · take over';
+    }
   };
   i.setzeAuto = async (an) => {
     zeigeAuto(an);
@@ -113,6 +125,7 @@ export function neueInstanz(w) {
     const text = q('.muster-feld').value;
     let r, j;
     i.gesendetNr = i.server?.status?.nr ?? null; i.gesendetZeit = Date.now();   // the large view's landing line starts from here
+    merkeEigenen(text);   // before the POST: the server holds the text before it answers, a poll in between reads it back
     try { r = await jsonPost('/strudel', { text, strom: i.strom }); j = await r.json(); }
     catch { return zeigeFehler('page server unreachable, nothing sent'); }   // Review F10
     if (!r.ok) { loescheHinweise(); return zeigeFehler(j.text ?? j.fehler); }   // the server text of a refusal (kein_strudel_modul, ...), else its reason code

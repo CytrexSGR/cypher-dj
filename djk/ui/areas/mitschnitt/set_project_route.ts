@@ -1,7 +1,8 @@
 // Set to project (slice 1), the route: POST /mitschnitt/projekt {datei?} turns a recorded set (its journal <name>.set.jsonl and its end file) into a new
 // production project. The pure part is project/set_project.ts; this file reads the files, evaluates the pattern texts in the child processes first
 // (pattern_run.ts, like the jam draft), runs the build inside the project chain and writes with `projekte.kopiere` (the open project stays open, the
-// core is untouched, a refusal leaves no folder behind).
+// core is untouched, a refusal leaves no folder behind). The loop player's cells are read from the live container and copied into audio/ of the new project
+// (set_project_audio.ts).
 //   Answer: { slug, name, takte, tempo_bpm, versatz_s, abschnitte [{name, von_takt, bis_takt}], spuren [{spur_id, name, quelle, clips}], hinweise, ohne_ziel_gruende? }
 //   Reasons: mitschnitt_laeuft 409, kein_journal 404, journal_kaputt 422, kein_liveprojekt 409, set_zu_kurz 409, argument_ungueltig 400, beschaeftigt, and the
 //   ones of the draft builder (kit_unbekannt, muster_fehler, entwurf_ungueltig ...).
@@ -18,14 +19,17 @@ import { laufZuAbschnitten, leseDatei, type Lauf } from '../../project/machine_h
 import { AblageFehler, type Projekte } from '../../project/storage.ts';
 import { JAM_TAKTE, jamSchleife } from '../../project/jam_loop.ts';
 import type { Projekt } from '../../project/model.ts';
+import type { PlaceNumber } from '../../project/model_types.ts';
 import type { MusterErgebnis, MusterFehlschlag } from '../../project/pattern_clip.ts';
-import { pruefeProjekt } from '../../project/model_check_project.ts';
-import { leseJournal, setZuProjekt, SetFehler, type EndeDatei, type SpurAntwort } from '../../project/set_project.ts';
+import { formatFehler, pruefeProjekt } from '../../project/model_check_project.ts';
+import { journalLeser, setZuProjekt, SetFehler, type EndeDatei, type SpurAntwort } from '../../project/set_project.ts';
 import { alsAntwort } from '../proj/area.ts';
 import { strudelNotenVon } from '../proj/jam_production.ts';
 import { type Anfrage, type Antwort, ausCache, vorlauf } from '../proj/pattern_run.ts';
 import { ProjFehler, LIVE_SLUG, rastend } from '../proj/session_helpers.ts';
 import { journalPfad } from './set_buch.ts';
+import { setAudio } from './set_project_audio.ts';
+import { pultPlaceIds } from '../../../contract/pult.ts';
 
 const NAME_MAX = 80;
 const BLOCK = 32;   // texts per evaluation round: well below the 64 of the cache
@@ -79,12 +83,19 @@ function endeDateiVon(stamm: string): EndeDatei | null {
   } catch { return null; }
 }
 
-/** The live container as the set left it (saved beside the journal at stop), else the live project of the studio now. */
+/** The live container as the set left it (saved beside the journal at stop), else the live project of the studio now. A saved copy in another
+ *  format is refused: the live project of now would be another mixer than the one of the set. */
 function liveVon(o: SetProjektOptionen, stamm: string, hinweise: string[]): Projekt {
+  let gesichert: Projekt | undefined;
   try {
     const p = JSON.parse(fs.readFileSync(`${stamm}.set.live.json`, 'utf8')) as Projekt;
-    if (p && p.live === true && Array.isArray(p.spuren)) return p;
+    if (p && p.live === true && Array.isArray(p.spuren)) gesichert = p;
   } catch { /* an older recording: the live project of now */ }
+  if (gesichert) {
+    const alt = formatFehler(gesichert);
+    if (alt !== null) throw new ProjFehler(409, 'projekt_ungueltig', { text: alt, detail: alt });
+    return gesichert;
+  }
   try {
     const p = o.projekte.lies(LIVE_SLUG);
     if (p.live === true) { hinweise.push('the recording has no saved copy of the live container: the mixer of the live container as it is now was used'); return p; }
@@ -95,7 +106,7 @@ function liveVon(o: SetProjektOptionen, stamm: string, hinweise: string[]): Proj
 /** The machine part: every run of a machine place that overlaps the recording becomes an arrangement group (project/machine_arrangement.ts). */
 function maschinenHaken(live: Projekt, verlaufRoh: unknown): { starts(B0: number, endBeat: number): number[]; haken: NonNullable<Parameters<typeof setZuProjekt>[1]['maschinen']> } {
   let plaetze: Record<string, Lauf[]> = {};
-  try { plaetze = leseDatei({ schema: 1, plaetze: { 1: [], 2: [], 3: [], 4: [], ...(verlaufRoh as object) } }).plaetze; } catch { /* no history */ }
+  try { plaetze = leseDatei({ schema: 2, plaetze: verlaufRoh }).plaetze; } catch { /* no history */ }
   const zuschneiden = (l: Lauf, B0: number, endBeat: number): Lauf | null => {
     const e = l.eintraege.map((x, i) => ({ x, bis: i + 1 < l.eintraege.length ? l.eintraege[i + 1].ab_beat : (l.stopp_beat ?? Infinity) }));
     const drin = e.filter((s) => s.bis > B0 + 1e-9 && s.x.ab_beat < endBeat - 1e-9);
@@ -111,7 +122,7 @@ function maschinenHaken(live: Projekt, verlaufRoh: unknown): { starts(B0: number
       let projekt = gebaut;
       const hinweise: string[] = [], spuren: SpurAntwort[] = [];
       for (const [platzTxt, laeufe] of Object.entries(plaetze)) {
-        const platz = Number(platzTxt) as 1 | 2 | 3 | 4;
+        const platz = Number(platzTxt) as PlaceNumber;
         const lauf = laeufe.flatMap((l) => { const t = zuschneiden(l, z.B0, z.endBeat); return t ? [t] : []; });
         if (lauf.length === 0) continue;
         let g;
@@ -124,7 +135,7 @@ function maschinenHaken(live: Projekt, verlaufRoh: unknown): { starts(B0: number
           const abschn = laufZuAbschnitten(l, (muster) => masterBeats(m, sp.map((s) => s.mzellen?.[muster - 1] ?? null)));
           if (abschn.length === 0) continue;
           try {
-            const r = maschineZuArrangement(projekt, { maschine: m, spuren: sp, name: `Live M${platz}` }, abschn, {
+            const r = maschineZuArrangement(projekt, { maschine: m, spuren: sp, name: `Live ${pultPlaceIds[platz - 1]}` }, abschn, {
               ab_beat: l.eintraege[0].ab_beat - z.B0, ...(gruppeId ? { gruppe_id: gruppeId } : {}),
               rastend: (i) => {
                 const gd = sp[i]?.geraet as { name?: string; graph?: string } | undefined;
@@ -163,10 +174,18 @@ export async function setProjekt(o: SetProjektOptionen, body: Record<string, unk
   if (o.laeuft()) throw new ProjFehler(409, 'mitschnitt_laeuft');
   const ordner = o.ordner();
   const stamm = stammVon(ordner, body.datei as string | undefined);
-  let text: string;
-  try { text = fs.readFileSync(journalPfad(`${stamm}.wav`), 'utf8'); } catch { throw new ProjFehler(404, 'kein_journal'); }
+  // line by line: the journal of a whole night is larger than one string can be, and the server stays responsive while it is read
+  let datei: fs.promises.FileHandle;
+  try { datei = await fs.promises.open(journalPfad(`${stamm}.wav`)); } catch { throw new ProjFehler(404, 'kein_journal'); }
   let journal;
-  try { journal = leseJournal(text); } catch (e) { if (e instanceof SetFehler) throw new ProjFehler(422, e.grund, { detail: e.message }); throw e; }
+  try {
+    const leser = journalLeser();
+    for await (const zeile of datei.readLines()) leser.zeile(zeile);
+    journal = leser.fertig();
+  } catch (e) {
+    if (e instanceof SetFehler) throw new ProjFehler(422, e.grund, { detail: e.message });
+    throw e;
+  } finally { await datei.close().catch(() => { /* the line reader closed it */ }); }
   const vorab: string[] = [];
   const live = liveVon(o, stamm, vorab);
   const endeDatei = endeDateiVon(stamm);
@@ -196,13 +215,14 @@ export async function setProjekt(o: SetProjektOptionen, body: Record<string, unk
   };
   const verlaufRoh = (journal.ende?.maschinen_verlauf ?? {}) as unknown;
   const m = maschinenHaken(live, verlaufRoh);
-  return o.seriell(async () => {
+  const ton = setAudio(o.projektOrdner(LIVE_SLUG));
+  const antwort = await o.seriell(async () => {
     const gruende: Record<string, Record<string, string>> = {};
     let r;
     try {
       const eingabe = { journal, live, endeDatei, aufnahme: `${path.basename(stamm)}.wav`, maschinenStarts: m.starts(0, Infinity) };   // the converter keeps the ones inside the recording
       r = setZuProjekt(eingabe, {
-        strudelNoten: strudelNotenVon(live, ausKarte), loopVon, maschinen: m.haken,
+        strudelNoten: strudelNotenVon(live, ausKarte), loopVon, maschinen: m.haken, audio: ton.audio,
         meldung: (id, g) => { gruende[id] = { ...gruende[id], ...g }; },
       });
     } catch (e) {
@@ -215,8 +235,7 @@ export async function setProjekt(o: SetProjektOptionen, body: Record<string, unk
     if ('fehler' in g) throw new ProjFehler(500, 'entwurf_ungueltig', { detail: g.fehler });
     try {
       const neu = o.projekte.kopiere(LIVE_SLUG, name, g.projekt);   // a failure inside removes the new folder again
-      // provenance: the journal beside the project (an unknown file is ignored by the model)
-      try { fs.copyFileSync(journalPfad(`${stamm}.wav`), path.join(o.projektOrdner(neu.slug), 'set.jsonl')); } catch { /* the project is the result, the copy is a bonus */ }
+      try { ton.schreibe(o.projektOrdner(neu.slug)); } catch (e) { fs.rmSync(o.projektOrdner(neu.slug), { recursive: true, force: true }); throw e; }
       const mitGruenden = Object.keys(gruende).length ? { ohne_ziel_gruende: gruende } : {};
       return { code: 200, j: { slug: neu.slug, name: neu.projekt.name, takte: r.takte, tempo_bpm: r.tempo_bpm, versatz_s: r.versatz_s, abschnitte: r.abschnitte, spuren: r.spuren,
         hinweise: [...vorab, ...r.hinweise], ...mitGruenden } };
@@ -225,6 +244,12 @@ export async function setProjekt(o: SetProjektOptionen, body: Record<string, unk
       throw new ProjFehler(500, 'entwurf_ungueltig', { detail: (e as Error).message });
     }
   });
+  // provenance: the journal beside the project (an unknown file is ignored by the model). Over a gigabyte after a whole night: copied without blocking
+  // the server and outside the project chain
+  try {
+    await fs.promises.copyFile(journalPfad(`${stamm}.wav`), path.join(o.projektOrdner(antwort.j.slug as string), 'set.jsonl'));
+  } catch { /* the project is the result, the copy is a bonus */ }
+  return antwort;
 }
 
 export function setProjektBereich(ctx: Pick<BereichKontext, 'log'> & Partial<BereichKontext>, o: SetProjektOptionen): Bereich {

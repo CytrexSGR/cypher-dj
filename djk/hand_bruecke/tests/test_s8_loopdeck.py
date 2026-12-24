@@ -8,8 +8,15 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import assignment as belegung  # noqa: E402
+import s8_deckkeys  # noqa: E402
+import s8_desk  # noqa: E402
+import s8_fx  # noqa: E402
+import s8_library  # noqa: E402
+import s8_places  # noqa: E402
+import konsole  # noqa: E402
 import s8_map as K  # noqa: E402
 import s8_loopdeck as L  # noqa: E402
+import s8_view as s8_sicht  # noqa: E402
 
 
 def zelle(farbe=3, nr=1):
@@ -32,6 +39,14 @@ def stand_deck(zellen_je_spur=None, laeufe=None, raster="1"):
     return {"gruppe_id": "g1", "platz": 1, "raster": raster, "spuren": spuren}
 
 
+def player(raster="takt"):
+    """The `player` of the stand: eight tracks, no cells."""
+    spuren = stand_deck()["spuren"]
+    zweite = stand_deck()["spuren"]
+    tracks = [dict(sp, track=i + 1, spur_id=f"s{i + 1}", lauf=lauf(), zellen=[None] * 8) for i, sp in enumerate(spuren + zweite)]
+    return {"group_id": "g", "place": 9, "raster": raster, "tracks": tracks}
+
+
 # -- model ------------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("paar,pad,erwartet", [
@@ -48,24 +63,24 @@ def test_pad_befehl_start_and_focus():
     s = L.LoopSicht()
     s.paar = 1
     d = stand_deck({3: {3: zelle()}})
-    assert L.pad_befehl(s, 2, 3, False, d) == ("/loopdeck/start", {"deck": 2, "spur": 3, "zelle": 3})
+    assert L.pad_befehl(s, 3, False, d) == ("/loopdeck/start", {"track": 3, "zelle": 3})
     assert s.fokus == 3
 
 
 def test_pad_befehl_shift_stops_the_track():
     s = L.LoopSicht()
     d = stand_deck({2: {1: zelle()}})
-    assert L.pad_befehl(s, 1, 2, True, d) == ("/loopdeck/stopp", {"deck": 1, "spur": 2})
+    assert L.pad_befehl(s, 2, True, d) == ("/loopdeck/stopp", {"track": 2})
     assert s.fokus == 2
     # SHIFT + pad stops even when the cell under the pad is empty
-    assert L.pad_befehl(s, 1, 4, True, d) == ("/loopdeck/stopp", {"deck": 1, "spur": 4})
+    assert L.pad_befehl(s, 4, True, d) == ("/loopdeck/stopp", {"track": 4})
 
 
 def test_pad_befehl_empty_cell_or_no_deck_does_nothing():
     s = L.LoopSicht()
-    assert L.pad_befehl(s, 1, 1, False, stand_deck()) is None
-    assert L.pad_befehl(s, 1, 1, False, None) is None
-    assert L.pad_befehl(s, 1, 1, True, None) is None
+    assert L.pad_befehl(s, 1, False, stand_deck()) is None
+    assert L.pad_befehl(s, 1, False, None) is None
+    assert L.pad_befehl(s, 1, True, None) is None
 
 
 def dimm(i):
@@ -140,17 +155,29 @@ def test_raster_drehen_clamps():
     assert L.raster_drehen("???", 1) == "takt"  # unknown grid counts as "1"
 
 
-def test_szene_befehl_upper_and_lower_row():
-    s = L.LoopSicht()
-    assert L.szene_befehl(s, 1, False) == ("/loopdeck/szene", {"deck": 1, "zeile": 1})
-    assert L.szene_befehl(s, 1, True) == ("/loopdeck/szene", {"deck": 1, "zeile": 2})
-    s.paar = 2
-    assert L.szene_befehl(s, 2, False) == ("/loopdeck/szene", {"deck": 2, "zeile": 5})
-    assert L.szene_befehl(s, 2, True) == ("/loopdeck/szene", {"deck": 2, "zeile": 6})
+def test_szene_befehl_whole_row_and_with_shift_the_half_of_the_side():
+    assert L.szene_befehl(L.LoopSicht(), 1, False) == ("/loopdeck/szene", {"zeile": 1})
+    assert L.szene_befehl(L.LoopSicht(1), 6, True) == ("/loopdeck/szene", {"zeile": 6, "haelfte": 2})
+    assert L.szene_befehl(L.LoopSicht(0), 8, True) == ("/loopdeck/szene", {"zeile": 8, "haelfte": 1})
 
 
-def test_capture_befehl():
-    assert L.capture_befehl(2) == ("/loopdeck/laden", {"deck": 2, "quelle": {"von_deck": 2}})
+def test_scenes_know_their_name_colour_and_whether_the_row_is_empty():
+    columns = [{"zellen": [None] * 8} for _ in range(8)]
+    columns[5]["zellen"][1] = {"farbe": 2}
+    session = {"szenen": [{"name": "intro", "farbe": 3}, {"name": "drop", "farbe": 99}],
+               "container": [{"typ": "loops", "spalten": columns}]}
+    rows = L.szenen(session)
+    assert len(rows) == 8 and rows[0] == {"name": "intro", "farbe": 3, "clips": False}
+    assert rows[1] == {"name": "drop", "farbe": 15, "clips": True} and rows[2] == {"name": "", "farbe": 0, "clips": False}
+    assert L.szenen(session, 0)[1]["clips"] is False and L.szenen(session, 1)[1]["clips"] is True
+    assert [r["clips"] for r in L.szenen(None)] == [False] * 8 and len(L.szenen("no_project")) == 8
+
+
+def test_capture_befehl_takes_the_first_track_of_the_half_with_a_free_cell():
+    s, full = L.LoopSicht(1), {n: zelle() for n in range(1, 9)}
+    assert L.capture_befehl(s, 2, stand_deck({1: full, 2: full})) == ("/loopdeck/laden", {"track": 7, "quelle": {"von_deck": 2}})
+    assert L.capture_befehl(s, 2, None) == ("/loopdeck/laden", {"track": 5, "quelle": {"von_deck": 2}})
+    assert L.capture_befehl(L.LoopSicht(), 1, stand_deck({n: full for n in range(1, 5)}))[1]["track"] == 1, "full: the server refuses"
 
 
 # -- wiring in the bridge ---------------------------------------------------------------------------------------------
@@ -161,10 +188,13 @@ class FakeSeite:
     def __init__(self):
         self.posts = []
         self.decks = {1: None, 2: None}
-        self.raster = {}
+        self.raster = None
 
     def senden(self, pfad, body):
         self.posts.append((pfad, body))
+
+    def aufnehmen(self, *a):
+        self.posts.append(("aufnehmen", a))
 
     def deck(self, nr):
         return self.decks.get(nr)
@@ -173,6 +203,13 @@ class FakeSeite:
 class FakeDeck:
     def __init__(self):
         self.calls = []
+        self.unanswered = None   # None: the page server takes a position at once. A list: it has not; what waits for that
+
+    def answer(self):
+        """The page server took what was waiting."""
+        waiting, self.unanswered = self.unanswered, []
+        for then in waiting:
+            then()
 
     def hotcue(self, *a, **k):
         self.calls.append(("hotcue", a, k))
@@ -186,6 +223,21 @@ class FakeDeck:
     def spulen(self, *a):
         self.calls.append(("spulen", a))
 
+    def stellung(self, rows, then=None):
+        self.calls.append(("stellung", (rows,)))
+        if then is None:
+            return
+        if self.unanswered is None:
+            then()
+        else:
+            self.unanswered.append(then)
+
+    def overtaken(self, path):
+        pass   # bookkeeping of the position sender (test_s8_decks)
+
+    def flux(self, *a):
+        self.calls.append(("flux", a))
+
 
 @pytest.fixture
 def bruecke():
@@ -194,13 +246,21 @@ def bruecke():
     b.monitor = False
     b.deck = FakeDeck()
     b.loopdeck = FakeSeite()
-    b.loops = {1: L.LoopSicht(), 2: L.LoopSicht()}
-    b.loop_groesse = {1: 4, 2: 4}
-    b.stand = {"ansicht": {1: "deck", 2: "deck"}, "loop_groesse": b.loop_groesse}
+    b.loops = {1: L.LoopSicht(0), 2: L.LoopSicht(1)}
+    b.loop_groesse = {d: 4 for d in range(1, konsole.PLAYERS + 1)}
+    b.sicht = {1: s8_sicht.Side(1), 2: s8_sicht.Side(2)}
+    b.rolls = {}
+    b.stand = {"ansicht": {1: "deck", 2: "deck"}, "loop_groesse": b.loop_groesse, "sicht": b.sicht}
     b.tasten = K.tasten()
     b.analog = K.analog()
     b.analog_loops = set()
     b.analog_v7 = {}
+    b.gesendet, b.zeilen = {}, pult_bruecke.pult_zeilen()
+    b.keys = s8_deckkeys.DeskKeys()
+    b.desk = s8_desk.Desk(b.stand, lambda *a: None, anfrage=b.deck, thread=False)
+    b.library = s8_library.Library(lambda *a: None, anfrage=b.deck, start=lambda fn: None)
+    b.places, b.fills = s8_places.Places(lambda *a: None, anfrage=b.deck, thread=False), {}
+    b.fx, b.tempo_nibble = s8_fx.Fx(lambda *a: None, anfrage=b.deck, thread=False), None
     b.midi = []
     b.senden = b.midi.append
     b.monitor = False
@@ -227,26 +287,12 @@ def druecke(b, *namen):
     return b.s8_tasten(leer, alt)
 
 
-def test_screen_button_1_cycles_four_views(bruecke):
-    b = bruecke
-    folge = []
-    for _ in range(5):
-        druecke(b, "left_screen_left_1")
-        folge.append(b.stand["ansicht"][1])
-    assert folge == ["studio", "seq", "loops", "deck", "studio"]
-    assert b.stand["ansicht"][2] == "deck"
-    assert b.midi == []
-
-
 def test_deck_button_toggles_deck_and_loops_on_the_right_side(bruecke):
     b = bruecke
     druecke(b, "right_deck")
     assert b.stand["ansicht"] == {1: "deck", 2: "loops"}
     druecke(b, "right_deck")
     assert b.stand["ansicht"][2] == "deck"
-    b.stand["ansicht"][1] = "seq"
-    druecke(b, "left_deck")
-    assert b.stand["ansicht"][1] == "loops"
     assert b.midi == []  # DECK is no longer forwarded as MIDI
 
 
@@ -258,7 +304,7 @@ def test_pads_start_cells_in_loops_view_and_hot_cues_elsewhere(bruecke):
     b.deck.calls.clear()
     b.stand["ansicht"][1] = "loops"
     druecke(b, "left_pad_2")
-    assert b.loopdeck.posts == [("/loopdeck/start", {"deck": 1, "spur": 2, "zelle": 1})]
+    assert b.loopdeck.posts == [("/loopdeck/start", {"track": 2, "zelle": 1})]
     druecke(b, "left_pad_3")  # empty cell
     assert len(b.loopdeck.posts) == 1
     assert b.deck.calls == []
@@ -269,28 +315,25 @@ def test_shift_pad_stops_the_track(bruecke):
     b.stand["ansicht"][2] = "loops"
     b.loopdeck.decks[2] = stand_deck({1: {1: zelle()}})
     druecke(b, "right_shift", "right_pad_1")
-    assert b.loopdeck.posts == [("/loopdeck/stopp", {"deck": 2, "spur": 1})]
+    assert b.loopdeck.posts == [("/loopdeck/stopp", {"track": 5})]
 
 
-def test_scene_and_capture_buttons(bruecke):
+def test_capture_button(bruecke):
     b = bruecke
     b.stand["ansicht"][1] = "loops"
-    b.loops[1].paar = 1
-    druecke(b, "left_screen_right_1")
-    druecke(b, "left_screen_right_2")
     druecke(b, "left_capture")
-    assert b.loopdeck.posts == [("/loopdeck/szene", {"deck": 1, "zeile": 3}), ("/loopdeck/szene", {"deck": 1, "zeile": 4}),
-                                ("/loopdeck/laden", {"deck": 1, "quelle": {"von_deck": 1}})]
+    assert b.loopdeck.posts == [("/loopdeck/laden", {"track": 1, "quelle": {"von_deck": 1}})]
     assert b.midi == []
 
 
-def test_buttons_are_forwarded_in_deck_view(bruecke):
+def test_keys_in_deck_view_record_and_switch_slip_without_a_note(bruecke):
     b = bruecke
     druecke(b, "left_capture")
-    druecke(b, "left_screen_right_1")
+    druecke(b, "left_flux")
     druecke(b, "left_on_1")
-    assert b.loopdeck.posts == []
-    assert len(b.midi) == 6  # three presses and three releases reach the kern
+    assert b.loopdeck.posts == [("aufnehmen", (1, False))]
+    assert [c[0] for c in b.deck.calls] == ["flux"]
+    assert [m[0] for m in b.midi] == [0xBC, 0xBC]  # only the stem mute, as two fader values
 
 
 def test_browse_encoder_moves_the_row_pair_in_loops_view(bruecke):
@@ -300,11 +343,12 @@ def test_browse_encoder_moves_the_row_pair_in_loops_view(bruecke):
     b.s8_tasten(bericht(nibble={1: 0x20}), alt)  # browse: high nibble 0 -> 2 = +2 detents
     assert b.loops[1].paar == 2
     assert not [c for c in b.deck.calls if c[0] == "spulen"]
-    # deck view still moves the track
+    assert not b.library.is_open(1)
+    # in the deck view it opens the library and leaves the track where it is
     b.stand["ansicht"][1] = "deck"
     alt = b.s8_tasten(bericht(nibble={1: 0x00}), None)
     b.s8_tasten(bericht(nibble={1: 0x10}), alt)
-    assert [c for c in b.deck.calls if c[0] == "spulen"] == [("spulen", (1, 1))]
+    assert b.library.is_open(1) and not [c for c in b.deck.calls if c[0] == "spulen"]
 
 
 def test_loop_encoder_steps_the_grid_in_loops_view(bruecke):
@@ -313,10 +357,10 @@ def test_loop_encoder_steps_the_grid_in_loops_view(bruecke):
     b.loopdeck.decks[2] = stand_deck(raster="1")
     alt = b.s8_tasten(bericht(nibble={2: 0x00}), None)
     alt = b.s8_tasten(bericht(nibble={2: 0x01}), alt)
-    assert b.loopdeck.posts == [("/loopdeck/raster", {"deck": 2, "raster": "takt"})]
+    assert b.loopdeck.posts == [("/loopdeck/raster", {"raster": "takt"})]
     # a second turn before the next poll builds on the last request
     b.s8_tasten(bericht(nibble={2: 0x02}), alt)
-    assert b.loopdeck.posts[-1] == ("/loopdeck/raster", {"deck": 2, "raster": "4takte"})
+    assert b.loopdeck.posts[-1] == ("/loopdeck/raster", {"raster": "4takte"})
     assert b.deck.calls == []
 
 
@@ -338,34 +382,33 @@ def test_loop_encoder_keeps_its_deck_meaning_elsewhere(bruecke):
 
 # -- belegung ---------------------------------------------------------------------------------------------------------
 
-def test_faengt_ab_loops_view_adds_buttons():
+def test_faengt_ab_takes_the_keys_of_the_bridge():
     for kanal in (13, 14):
-        for note in (16, 35, 36, 37, 38, 44, 45, 49):
-            assert belegung.faengt_ab(kanal, note, "loops") is True
-            for ansicht in (None, "deck", "studio", "seq"):
-                assert belegung.faengt_ab(kanal, note, ansicht) is False, (kanal, note, ansicht)
-        assert belegung.faengt_ab(kanal, 19) is True
-        assert belegung.faengt_ab(kanal, 19, "loops") is True
-    assert belegung.faengt_ab(15, 49, "loops") is False
+        # SYNC, DECK, the FX keys, the keys under and around the screen, HOTCUE, REMIX, BACK, FREEZE, FLUX and CAPTURE
+        for note in (12, 14, 16, 17, 18, 19, 30, 31, 34, 35, 36, 37, 38, 40, 43, 44, 47, 48, 49):
+            assert belegung.faengt_ab(kanal, note) is True
+        assert belegung.faengt_ab(kanal, 11) is False               # CUE is the core's ...
+        assert belegung.faengt_ab(kanal, 11, shift=True) is True    # ... and TO START with SHIFT
+    assert belegung.faengt_ab(15, 49) is False
     assert belegung.faengt_ab(15, 19) is False
 
 
 # -- loopdeck_seite (fake HTTP, no thread) -----------------------------------------------------------------------------
 
-def test_seite_holen_reads_decks_and_clears_the_grid_request():
+def test_seite_holen_reads_the_player_and_clears_the_grid_request():
     import loopdeck_page as loopdeck_seite
-    d1 = stand_deck()
+    pl = player()
     ruf = []
 
     def anfrage(pfad, body=None):
         ruf.append(pfad)
-        return {"decks": {"1": d1, "2": None}, "beat": 0, "bpm": 120}
+        return {"player": pl, "beat": 0, "bpm": 120}
 
     sp = loopdeck_seite.LoopdeckSeite(lambda *a: None, {1: "loops", 2: "deck"}, anfrage=anfrage, starte=False)
-    sp.raster[1] = "takt"
+    sp.raster = "takt"
     assert sp.holen() is True
     assert ruf == ["/loopdeck/stand"]
-    assert sp.deck(1) is d1 and sp.deck(2) is None and sp.raster == {}
+    assert sp.player is pl and sp.deck(1)["spuren"] == pl["tracks"][:4] and sp.raster is None
 
 
 def test_seite_holen_keeps_the_last_state_when_the_request_fails():
@@ -376,7 +419,7 @@ def test_seite_holen_keeps_the_last_state_when_the_request_fails():
         raise OSError("down")
 
     sp = loopdeck_seite.LoopdeckSeite(lambda *a: logs.append(a), {1: "loops", 2: "deck"}, anfrage=anfrage, starte=False)
-    sp.decks[1] = stand_deck()
+    sp.player = player()
     assert sp.holen() is False
     assert sp.deck(1) is not None and len(logs) == 1
 
@@ -400,8 +443,8 @@ def test_freeze_umschalten_toggles():
 def test_slice_befehl_uses_the_focus_track():
     s = L.LoopSicht()
     s.fokus = 3
-    assert L.slice_befehl(s, 2, 6, spielend()) == ("/loopdeck/sprung", {"deck": 2, "spur": 3, "slice": 6})
-    assert L.slice_befehl(s, 2, 6, None) is None
+    assert L.slice_befehl(s, 6, spielend()) == ("/loopdeck/sprung", {"track": 3, "slice": 6})
+    assert L.slice_befehl(s, 6, None) is None
 
 
 def test_slice_nr_from_position():
@@ -443,8 +486,8 @@ def test_freeze_button_toggles_slice_mode_in_loops_view_only(bruecke):
     druecke(bruecke, "left_freeze")
     assert bruecke.loops[1].slice is False
     bruecke.stand["ansicht"][1] = "deck"
-    druecke(bruecke, "left_freeze")             # deck view: forwarded as MIDI, no mode
-    assert bruecke.loops[1].slice is False and bruecke.midi
+    druecke(bruecke, "left_freeze")             # deck view: the held roll layer, no slice mode and no note
+    assert bruecke.loops[1].slice is False and bruecke.midi == []
 
 
 def test_pad_in_slice_mode_posts_sprung_with_the_focus(bruecke):
@@ -454,7 +497,7 @@ def test_pad_in_slice_mode_posts_sprung_with_the_focus(bruecke):
     druecke(bruecke, "right_on_2")
     assert bruecke.loops[2].fokus == 2
     druecke(bruecke, "right_pad_7")
-    assert bruecke.loopdeck.posts == [("/loopdeck/sprung", {"deck": 2, "spur": 2, "slice": 7})]
+    assert bruecke.loopdeck.posts == [("/loopdeck/sprung", {"track": 6, "slice": 7})]
 
 
 def test_on_buttons_pick_the_focus_and_do_not_mute_in_slice_mode(bruecke):
@@ -560,90 +603,39 @@ def test_modell_wert():
 
 def test_schicht_druck_per_layer():
     sp = streifen()
-    assert L.schicht_druck(1, 2, "tief", sp) == ("/loopdeck/spur", {"deck": 1, "spur": 2, "kill": {"tief": True}})
-    assert L.schicht_druck(1, 2, "mitte", sp) == ("/loopdeck/spur", {"deck": 1, "spur": 2, "kill": {"mitte": False}})
-    assert L.schicht_druck(2, 3, "hoch", sp) == ("/loopdeck/spur", {"deck": 2, "spur": 3, "kill": {"hoch": True}})
-    assert L.schicht_druck(1, 1, "filter", sp) == ("/loopdeck/spur", {"deck": 1, "spur": 1, "filter": 0})
-    assert L.schicht_druck(1, 1, "hall", sp) == ("/loopdeck/spur", {"deck": 1, "spur": 1, "send": {"hall": -200}})
-    assert L.schicht_druck(1, 4, "delay", sp) == ("/loopdeck/spur", {"deck": 1, "spur": 4, "send": {"delay": -200}})
+    assert L.schicht_druck(L.LoopSicht(0), 2, "tief", sp) == ("/loopdeck/spur", {"track": 2, "kill": {"tief": True}})
+    assert L.schicht_druck(L.LoopSicht(0), 2, "mitte", sp) == ("/loopdeck/spur", {"track": 2, "kill": {"mitte": False}})
+    assert L.schicht_druck(L.LoopSicht(1), 3, "hoch", sp) == ("/loopdeck/spur", {"track": 7, "kill": {"hoch": True}})
+    assert L.schicht_druck(L.LoopSicht(0), 1, "filter", sp) == ("/loopdeck/spur", {"track": 1, "filter": 0})
+    assert L.schicht_druck(L.LoopSicht(0), 1, "hall", sp) == ("/loopdeck/spur", {"track": 1, "send": {"hall": -200}})
+    assert L.schicht_druck(L.LoopSicht(0), 4, "delay", sp) == ("/loopdeck/spur", {"track": 4, "send": {"delay": -200}})
 
 
 def test_schicht_druck_without_a_track_does_nothing():
-    assert L.schicht_druck(1, 1, "tief", None) is None
-    assert L.schicht_druck(1, 1, "filter", None) is None
-    assert L.schicht_druck(1, 1, "hoch", {"filter": 0}) == ("/loopdeck/spur", {"deck": 1, "spur": 1, "kill": {"hoch": True}})
+    assert L.schicht_druck(L.LoopSicht(0), 1, "tief", None) is None
+    assert L.schicht_druck(L.LoopSicht(0), 1, "filter", None) is None
+    assert L.schicht_druck(L.LoopSicht(0), 1, "hoch", {"filter": 0}) == ("/loopdeck/spur", {"track": 1, "kill": {"hoch": True}})
 
 
 # -- pending memory of the kill and send presses (CZ2 fix) ------------------------------------------------------------
 
 def test_schicht_druck_kill_toggles_from_the_pending_value():
     sp, anst = streifen(), {}
-    assert L.schicht_druck(1, 2, "tief", sp, anst)[1]["kill"] == {"tief": True}
-    assert L.schicht_druck(1, 2, "tief", sp, anst)[1]["kill"] == {"tief": False}     # second press before the poll: back off
-    assert L.schicht_druck(1, 2, "tief", sp, anst)[1]["kill"] == {"tief": True}
-    assert L.schicht_druck(1, 2, "mitte", sp, anst)[1]["kill"] == {"mitte": False}   # other bands and tracks are independent
-    assert L.schicht_druck(1, 3, "tief", sp, anst)[1]["kill"] == {"tief": True}
+    assert L.schicht_druck(L.LoopSicht(0), 2, "tief", sp, anst)[1]["kill"] == {"tief": True}
+    assert L.schicht_druck(L.LoopSicht(0), 2, "tief", sp, anst)[1]["kill"] == {"tief": False}     # second press before the poll: back off
+    assert L.schicht_druck(L.LoopSicht(0), 2, "tief", sp, anst)[1]["kill"] == {"tief": True}
+    assert L.schicht_druck(L.LoopSicht(0), 2, "mitte", sp, anst)[1]["kill"] == {"mitte": False}   # other bands and tracks are independent
+    assert L.schicht_druck(L.LoopSicht(0), 3, "tief", sp, anst)[1]["kill"] == {"tief": True}
 
 
 def test_schicht_druck_send_close_is_restored_by_a_second_press():
     sp, anst = streifen(), {}
-    assert L.schicht_druck(1, 2, "hall", sp, anst)[1]["send"] == {"hall": -200}
-    assert L.schicht_druck(1, 2, "hall", sp, anst)[1]["send"] == {"hall": -12.0}     # the stand's value before the close
-    assert L.schicht_druck(1, 2, "hall", sp, anst)[1]["send"] == {"hall": -200}      # and closed again
+    assert L.schicht_druck(L.LoopSicht(0), 2, "hall", sp, anst)[1]["send"] == {"hall": -200}
+    assert L.schicht_druck(L.LoopSicht(0), 2, "hall", sp, anst)[1]["send"] == {"hall": -12.0}     # the stand's value before the close
+    assert L.schicht_druck(L.LoopSicht(0), 2, "hall", sp, anst)[1]["send"] == {"hall": -200}      # and closed again
 
 
 def test_schicht_druck_send_already_closed_in_the_stand_stays_closed():
     sp, anst = streifen(), {}                                                         # delay is -200 in the stand
     for _ in range(3):
-        assert L.schicht_druck(1, 2, "delay", sp, anst)[1]["send"] == {"delay": -200}
-
-
-def _deck(nr, ausgang_platz):
-    d = stand_deck()
-    return {**d, "platz": nr, "ausgang_platz": ausgang_platz}
-
-
-@pytest.mark.parametrize("a1,a2,seite1,seite2", [
-    (3, 4, 1, 2),   # LOOP 1 left (place 3), LOOP 2 right (place 4)
-    (4, 3, 2, 1),   # swapped: LOOP 1 in place 4 sounds on the right side
-    (1, 2, 1, 2),   # top row: deck/1 left, deck/2 right
-    (2, 1, 2, 1),
-    (1, 3, 1, 1),   # both left: the sides keep their own deck numbers
-])
-def test_seiten_decks_follows_the_channel_side(a1, a2, seite1, seite2):
-    import loopdeck_page as loopdeck_seite
-    d1, d2 = _deck(1, a1), _deck(2, a2)
-    decks, nr = loopdeck_seite.seiten_decks({"1": d1, "2": d2})
-    if seite1 == seite2:
-        assert nr == {1: 1, 2: 2} and decks == {1: d1, 2: d2}
-    else:
-        assert decks[seite1] is d1 and decks[seite2] is d2
-        assert nr[seite1] == 1 and nr[seite2] == 2
-
-
-def test_seiten_decks_one_deck_sits_on_its_side_and_old_stand_keeps_the_numbers():
-    import loopdeck_page as loopdeck_seite
-    d1 = _deck(1, 4)
-    decks, nr = loopdeck_seite.seiten_decks({"1": d1, "2": None})
-    assert decks == {1: None, 2: d1} and nr == {2: 1, 1: 2}
-    alt = stand_deck()   # a stand without ausgang_platz
-    decks, nr = loopdeck_seite.seiten_decks({"1": alt, "2": None})
-    assert decks == {1: alt, 2: None} and nr == {1: 1, 2: 2}
-
-
-def test_requests_of_a_side_carry_the_deck_number_that_sounds_there():
-    import loopdeck_page as loopdeck_seite
-    posts = []
-
-    def anfrage(pfad, body=None, **k):
-        if pfad == "/loopdeck/stand":
-            return {"decks": {"1": _deck(1, 4), "2": _deck(2, 3)}, "beat": 0, "bpm": 120}
-        posts.append((pfad, body))
-        return {"ok": True}
-
-    sp = loopdeck_seite.LoopdeckSeite(lambda *a: None, {1: "loops", 2: "loops"}, anfrage=anfrage, starte=False)
-    assert sp.holen() is True
-    sp._melde("/loopdeck/start", {"deck": 1, "spur": 2, "zelle": 3})   # left side: the deck in place 3 is LOOP 2
-    sp._melde("/loopdeck/laden", {"deck": 2, "quelle": {"von_deck": 2}})
-    assert posts == [("/loopdeck/start", {"deck": 2, "spur": 2, "zelle": 3}),
-                     ("/loopdeck/laden", {"deck": 1, "quelle": {"von_deck": 2}})]
+        assert L.schicht_druck(L.LoopSicht(0), 2, "delay", sp, anst)[1]["send"] == {"delay": -200}

@@ -403,6 +403,7 @@ test('RR3: nach schliesse() zwischen Freeze und Render startet der Export keinen
 // Re-Review Fix-Runde 2 S3, RR2: der unlesbare Körper einer /proj-Route antwortet mit englischem text (vorher „(kein Objekt)“, „(zu groß)“).
 test('RR2: POST /proj/export und /proj/freeze mit unlesbarem Körper: 400 argument_ungueltig, text englisch', async (t) => {
   const { Readable } = await import('node:stream');
+  const { BODY_MAX } = await import('../http/transport.ts');
   const a = await aufbau(t);
   const routen = a.bereich ? a.bereich.routen() : null;
   const { ausgabeBereich } = await import('../areas/proj/output.ts');
@@ -411,7 +412,7 @@ test('RR2: POST /proj/export und /proj/freeze mit unlesbarem Körper: 400 argume
   for (const pfad of ['/proj/export', '/proj/freeze']) {
     const route = liste.find((x) => (Array.isArray(x.pfad) ? x.pfad.includes(pfad) : x.pfad === pfad));
     assert.ok(route, `Route ${pfad}`);
-    for (const [koerper, erwartet] of [['[]', /not a JSON object/], ['x'.repeat(40_000), /larger than 32 KiB/], ['{kaputt', /no valid JSON/]]) {
+    for (const [koerper, erwartet] of [['[]', /not a JSON object/], ['x'.repeat(BODY_MAX + 1), /larger than 1 MiB/], ['{kaputt', /no valid JSON/]]) {
       const q = Readable.from([koerper]); q.url = pfad; q.method = 'POST'; q.headers = {};
       let code = 0, body = '';
       const r = { writeHead: (c) => { code = c; return r; }, setHeader() {}, end: (b) => { body = String(b ?? ''); }, statusCode: 0 };

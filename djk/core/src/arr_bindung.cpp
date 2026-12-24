@@ -107,7 +107,7 @@ void Arrangement::regler_binden(const sw::ReglerTabelle& tab) {
     col_eigen_[i] = -1.0f;
     col_eigen_vl_[i] = nullptr;
   }
-  for (int p = 0; p <= 4; ++p) {   // groove machines K4: the fill switches start at their table default again
+  for (int p = 0; p <= PULT_MACHINE_PLACES; ++p) {   // groove machines K4: the fill switches start at their table default again
     mfill_w_[p] = 0.0f;
     mfill_vl_[p] = nullptr;
   }
@@ -139,7 +139,7 @@ void Arrangement::regler_binden(const sw::ReglerTabelle& tab) {
     }
     if (d.rolle == sw::Rolle::maschine_fill) {   // groove machines K4: maschine/<platz>/fill
       int platz = 0;
-      if (std::sscanf(d.pfad, "maschine/%d/fill", &platz) == 1 && platz >= 1 && platz <= 4) {
+      if (std::sscanf(d.pfad, "maschine/%d/fill", &platz) == 1 && platz >= 1 && platz <= PULT_MACHINE_PLACES) {
         regler_mfill_[r] = static_cast<int8_t>(platz);
         mfill_w_[platz] = d.vorgabe;
       }

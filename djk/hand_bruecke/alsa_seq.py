@@ -12,6 +12,8 @@ NONBLOCK = 1
 CAP_READ, CAP_WRITE, CAP_SUBS_READ, CAP_SUBS_WRITE = 1, 2, 0x20, 0x40
 TYPE_MIDI_GENERIC, TYPE_APPLICATION = 2, 1 << 20
 QUEUE_DIRECT, ADDR_SUBSCRIBERS, ADDR_UNKNOWN = 253, 254, 253
+EV_NONE = 255
+PUFFER = 1024  # bytes of one event out; a full Launchpad picture (81 LEDs) is 413 bytes
 EV_SIZE = 28  # sizeof(snd_seq_event_t) on Linux (type, flags, tag, queue, time[8], source[2], dest[2], data[12])
 
 _vp = ctypes.c_void_p
@@ -44,6 +46,10 @@ def echte_geraete_erlaubt(env=None):
     return not env.get("CYPHERDJ_INSTANZ") or env.get("CYPHERDJ_ECHTE_GERAETE") == "1"
 
 
+class SequencerUnavailable(OSError):
+    """The ALSA sequencer cannot be opened: no /dev/snd/seq, or no access to it."""
+
+
 class Client:
     def __init__(self, name):
         # Every client of the bridge family subscribes to the real devices by name (APC20, LC3, Launchpad) and writes their LEDs. A test instance
@@ -53,11 +59,14 @@ class Client:
                                   "the production instance (opt in with CYPHERDJ_ECHTE_GERAETE=1)")
         self.h = _vp()
         if _lib.snd_seq_open(ctypes.byref(self.h), b"default", OPEN_DUPLEX, NONBLOCK) < 0:
-            raise OSError("snd_seq_open failed")
+            raise SequencerUnavailable("snd_seq_open failed")
         _lib.snd_seq_set_client_name(self.h, name.encode())
         self.id = _lib.snd_seq_client_id(self.h)
+        self._puffer()
+
+    def _puffer(self):
         self.enc, self.dec = _vp(), _vp()
-        _lib.snd_midi_event_new(64, ctypes.byref(self.enc))
+        _lib.snd_midi_event_new(PUFFER, ctypes.byref(self.enc))
         _lib.snd_midi_event_new(64, ctypes.byref(self.dec))
         _lib.snd_midi_event_no_status(self.dec, 1)  # always full status bytes, no running status
         self.ev = (ctypes.c_ubyte * EV_SIZE)()
@@ -71,16 +80,23 @@ class Client:
                                                TYPE_MIDI_GENERIC | TYPE_APPLICATION)
 
     def send(self, port, data):
-        """Send one complete MIDI message (bytes) from `port` to its subscribers."""
-        ctypes.memset(self.ev, 0, EV_SIZE)
+        """Send one complete MIDI message (bytes) from `port` to its subscribers. A SysEx longer than PUFFER goes out in several events, in order."""
+        data, raus = bytes(data), False
         _lib.snd_midi_event_reset_encode(self.enc)
-        if _lib.snd_midi_event_encode(self.enc, bytes(data), len(data), ctypes.addressof(self.ev)) <= 0 or self.ev[0] == 0:
-            return False
-        self.ev[3] = QUEUE_DIRECT
-        self.ev[13] = port
-        self.ev[14] = ADDR_SUBSCRIBERS
-        self.ev[15] = ADDR_UNKNOWN
-        return _lib.snd_seq_event_output_direct(self.h, ctypes.addressof(self.ev)) >= 0
+        while data:
+            ctypes.memset(self.ev, 0, EV_SIZE)
+            n = _lib.snd_midi_event_encode(self.enc, data, len(data), ctypes.addressof(self.ev))   # bytes taken: stops when an event is full
+            raus = n > 0 and self.ev[0] not in (0, EV_NONE)
+            if not raus:
+                return False
+            self.ev[3] = QUEUE_DIRECT
+            self.ev[13] = port
+            self.ev[14] = ADDR_SUBSCRIBERS
+            self.ev[15] = ADDR_UNKNOWN
+            if _lib.snd_seq_event_output_direct(self.h, ctypes.addressof(self.ev)) < 0:
+                return False
+            data = data[n:]
+        return raus
 
     def receive(self):
         """Non-blocking: list of (dest_port, midi_bytes) waiting now."""

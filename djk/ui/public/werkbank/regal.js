@@ -9,6 +9,7 @@ import { bindeSuche } from './regal_suche.js';
 import { datumText, zaehlText } from '../format_text.js';
 import { MASCHINE_TEXT, MASCHINEN_TYPEN } from './machine.js';
 import { TYP_WORT } from '../maschine/model.js';
+import { klangZiehbar } from '../maschine/sound_drag.js';
 import { spurGesperrt, spurTitel } from './module_entsteht.js';
 
 // liste: GET /proj/liste (an array); vorlagen: GET /proj/werkbank/vorlagen ({vorlagen: [...]}) or the array; slug: the open module.
@@ -269,7 +270,7 @@ export function bindeRegal(ctx) {
     if (!quellen) { kartenHost.replaceChildren(el('span', 'w-karten-leer', quellenFehler ?? 'Reading the loops…')); return; }
     const karte = (name, beats, quelle, stumm = false) => {
       const k = el('div', `w-karte schnitt${stumm ? ' stumm' : ''}`);
-      k.append(el('b', '', name), el('span', '', typeof beats === 'number' ? `${beats} beats` : ''));
+      k.append(el('b', '', name), el('span', '', typeof beats === 'number' ? zaehlText(beats, 'beat') : ''));
       if (stumm) { k.prepend(el('i', 'w-karte-marke', 'silent')); k.setAttribute('title', STUMM); }
       const b = el('button', 'w-schnitt-knopf tb', 'SLICE TO TRACK'); b.type = 'button'; b.setAttribute('data-w', 'slice-spur');
       if (stumm) b.setAttribute('data-stumm', '');
@@ -314,7 +315,7 @@ export function bindeRegal(ctx) {
       ctx.uebernimm(slug, r.j.projekt);
       if (typeof r.j.spur_id === 'string') ctx.waehle(r.j.spur_id);
       const texte = [
-        ...(typeof r.j.modul_takte === 'number' ? [`The module is now ${r.j.modul_takte} bars long, so the whole loop plays.`] : []),
+        ...(typeof r.j.modul_takte === 'number' ? [`The module is now ${zaehlText(r.j.modul_takte, 'bar')} long, so the whole loop plays.`] : []),
         ...(r.j.fit === null ? [FIT_AUS] : []),
       ];
       if (texte.length) ctx.melde(texte.join(' '));
@@ -331,8 +332,9 @@ export function bindeRegal(ctx) {
   function karteSchnitt(s) {
     const k = el('div', 'w-karte schnitt');
     const bt = el('b', '', s.name); bt.setAttribute('title', s.name);
-    k.append(bt, el('span', '', `${zaehlText(s.scheiben, 'slice')} · ${s.beats} beats`));
+    k.append(bt, el('span', '', `${zaehlText(s.scheiben, 'slice')} · ${zaehlText(s.beats, 'beat')}`));
     k.setAttribute('title', s.id);
+    klangZiehbar(k, () => ({ cut: s.id }));   // onto a track of the drum machine
     const zeile = el('div', 'w-schnitt-zeile');
     const spur = el('button', 'w-schnitt-knopf tb', 'TO TRACK'); spur.type = 'button'; spur.setAttribute('data-w', 'schnitt-spur');
     spur.addEventListener('click', () => schneide(null, { id: s.id }));

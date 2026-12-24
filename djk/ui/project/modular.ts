@@ -4,6 +4,8 @@
 
 import { KONSOLE_PLAETZE } from '../graph_platz_table.ts';
 import { INSTRUMENT_STROEME, stromVonKanal } from '../../contract/streams.ts';
+import { pultDeckPlaces, stripOfPlace } from '../../contract/pult.ts';
+import { INSTRUMENT_KIND_STREAMS } from '../public/pult_derived.js';
 
 export interface BkKanal { id: string; graph: string; regler: number[]; sha256?: string }
 // regler: the kern has <kanal>/bk/1..64 (the restore sends the knobs; a snapshot holds 8..64 numbers, see bkReglerKanonisch);
@@ -15,7 +17,7 @@ export interface BkKanalDef { id: string; kanal: string; regler: boolean; vorgab
 // Effect graphs on a stream strip are project inserts, not part of the snapshot.
 // A new slot is one row in the slot table, nothing here. ids carry no "/" because patch paths split on "/" (model.ts ID rule).
 // `vorgabe`: a plain "save sound" captures these channels (the two decks and the two melodic streams); the rest only when named.
-const VORGABE_KANAELE: readonly string[] = ['deck/1', 'deck/2', 'erz/2', 'erz/3'];
+const VORGABE_KANAELE: readonly string[] = [...pultDeckPlaces.map((p) => stripOfPlace(p) as string), ...INSTRUMENT_KIND_STREAMS.map((n) => `erz/${n}`)];
 export const BK_KANAELE: readonly BkKanalDef[] = [...KONSOLE_PLAETZE.map((p) => p.id), ...INSTRUMENT_STROEME.map((n) => `erz/${n}`)]
   .map((kanal) => ({ id: kanal.replace('/', ''), kanal, regler: true, vorgabe: VORGABE_KANAELE.includes(kanal) }));
 export const BK_REGLER_ZAHL = 64;       // knobs per graph (the kern's <kanal>/bk/1..64)

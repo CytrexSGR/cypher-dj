@@ -9,13 +9,13 @@ import { dominanteTonart } from '../../inhalt/leser.ts';
 import type { InhaltZugang } from '../../inhalt/access.ts';
 import type { Umschlag } from '../../inhalt/envelope.ts';
 import type { Felder } from '../../../conductor/src/addresses.ts';
-import { schreibeLoopAusFassung } from '../../loops.ts';
+import { schreibeLoopAusFassung, setzeLoopTitel, takeTitle } from '../../loops.ts';
 import { fassungQuelle } from '../../wave_cache.ts';
 import { hotcueOrdnerVorgabe } from '../../paths.ts';
 import { RASTER_WAHL, abBeat, sprungDelta, loopStart, rasterRunden, hotcueDatei, schreibeHotcues, type Hotcue, type Fassung, hotcuesErbe } from '../../deck_operation.ts';
 import { AB, kanalOffen } from '../../hand_operation.ts';
 import { type Zeile } from '../../catalog.ts';
-import { pultContainerPfad } from '../../../contract/pult.ts';
+import { pultContainerPfad, pultContainerPlayer, pultPlaceIds } from '../../../contract/pult.ts';
 import { GRAPH_ABGELEHNT, leseBestand, OFFENE_DECKS, istOffenesDeck } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 import { schreibeAtomar } from '../../atomar.ts';
@@ -212,9 +212,26 @@ export function deckLoop(this: Oberflaeche, d: Record<string, unknown>, a: http.
 }
 // ---------- Roll and slip (rollslip task 4): the hold keys and the SLIP key of the deck page ----------
 export const ROLL_LAENGEN = [0.25, 0.5, 1, 2];   // beats; the page offers these, the core takes 1/32 to 128
-// Per page server: the grid beat of the last roll-on of a deck (the release never goes before it) and the slip switch the page last sent
-const rollSlipStand = new WeakMap<object, { an: Record<string, number>; slip: Record<string, { an: boolean; schluessel: string }> }>();
-const rollSlip = (o: object) => { let s = rollSlipStand.get(o); if (!s) rollSlipStand.set(o, s = { an: {}, slip: {} }); return s; };
+// Per page server: the grid beat of the last roll-on of a deck (the release never goes before it) and the slip switch the page last sent. The core does
+// not report slip, so the switch is kept on disk next to aktive_loops.json: without that SLIP read as off after a restart of the page server.
+type SlipStand = Record<string, { an: boolean; schluessel: string }>;
+const rollSlipStand = new WeakMap<object, { an: Record<string, number>; slip: SlipStand }>();
+const slipDatei = (o: Oberflaeche): string => path.join(o.hotcueOrdner(), 'slip.json');
+function ladeSlip(o: Oberflaeche): SlipStand {
+  try { return (JSON.parse(fs.readFileSync(slipDatei(o), 'utf8')) as SlipStand | null) ?? {}; } catch { return {}; }
+}
+const rollSlip = (o: Oberflaeche) => { let s = rollSlipStand.get(o); if (!s) rollSlipStand.set(o, s = { an: {}, slip: ladeSlip(o) }); return s; };
+function sichereSlip(o: Oberflaeche): void {
+  try { schreibeAtomar(slipDatei(o), JSON.stringify(rollSlip(o).slip), { endung: 'neu' }); }
+  catch (err) { o.opt.log?.({ typ: 'slip_nicht_gesichert', text: (err as Error).message }); }
+}
+/** Where the core drops slip the memory goes too: a load (that deck), a core that starts without a state (all decks). */
+export function vergissSlip(this: Oberflaeche, deck?: number): void {
+  const slip = rollSlip(this).slip, weg = Object.keys(slip).filter((k) => deck === undefined || k === String(deck));
+  if (!weg.length) return;
+  for (const k of weg) delete slip[k];
+  sichereSlip(this);
+}
 // POST /deck/roll {deck 1..4, laenge 0 | 0.25 | 0.5 | 1 | 2, raster?}: laenge > 0 rolls from the playhead (the page sends raster 0.25), laenge 0 ends the roll
 export function deckRoll(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
   const raster = this.rasterAus(d);
@@ -242,6 +259,7 @@ export function deckSlip(this: Oberflaeche, d: Record<string, unknown>, a: http.
   this.kern.sende('/k/deck/slip', felder);
   this.gesendet++;
   rollSlip(this).slip[String(d.deck)] = { an: d.an, schluessel: slipSchluessel(this, d.deck) };
+  sichereSlip(this);
   this.json(a, 200, { ok: true, an: d.an, felder });
 }
 // GET /deck/slip?deck=n: what the page last switched for the version on the deck; {an:false} for an unknown deck or another version
@@ -326,8 +344,9 @@ export function deckLoopSichern(this: Oberflaeche, d: Record<string, unknown>, a
     schreibeLoopAusFassung({ basis: q.datei, dir: this.loopOrdner(), name, startFrame: start, frames: Math.round(l.laenge * fpb),
       bpm: st.f.basis_bpm, beats: l.laenge, herkunft: { material_id: st.f.material_id, fassung: st.f.fassung, quell_beat: l.start } });
   } catch (err) { return this.json(a, 500, { fehler: 'schreiben', text: (err as Error).message }); }
+  const titel = setzeLoopTitel(this.loopOrdner(), name, takeTitle(`${pultPlaceIds[pultContainerPlayer.indexOf(d.deck)]} TRACK`, l.laenge));
   this.opt.log?.({ typ: 'deck_loop_gesichert', deck: st.deck, name, start_frame: start });
-  this.json(a, 200, { ok: true, name });
+  this.json(a, 200, { ok: true, name, titel });
 }
 // Hotcues der Fassung; fehlt ihre Datei, die der nächstälteren, auf dieselbe Audio-Stelle verschoben (hotcuesErbe)
 export function hotcuesErbeVon(this: Oberflaeche, f: Fassung): { hotcues: Record<string, Hotcue>; von: number | null } {

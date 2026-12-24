@@ -103,7 +103,7 @@ through them in the order of the chain, before the track fader and the pan. What
 - **EQ.** A cut of 18 dB at 180 Hz (bell, Q 1) takes about 12 dB out of the band 120 to 250 Hz and leaves everything above 2 kHz where it was.
 - **Compressor.** With the threshold 10 dB under the peak of the dry track, a ratio of 10 and an attack of 1 ms the loudest point of the file falls by about 7 dB. Take an attack of 1 ms or more: the lowest value the field takes (0.1 ms) makes the export refuse the track.
 - **Saturator.** The saturator adds harmonics. A deep, almost pure bass tone with drive 36 dB has most of its energy above 300 Hz afterwards, where the clean tone had almost none.
-- **Limiter.** The loudest point of the file stays under the ceiling. The master pan law takes another 3 dB off a centred track, so a ceiling of -21.5 dB gives a file peak of -24.5 dB.
+- **Limiter.** The loudest point of the file stays under the ceiling. A centred track passes the pan at 0 dB, so a ceiling of -21.5 dB gives a file peak of -21.5 dB.
 - **Hall.** The reverb is a return (section 6): choose `Hall` in `+ LOAD EFFECT`, set the send of the track to 0 dB and export with a tail (the field `Tail (beats)` of the export dialog). The tour also sets the decay and the size of the reverb to 0.9. One short note rings on for more than eight seconds instead of a fifth of a second.
 
 ## 11. Plugin delay compensation
@@ -139,7 +139,7 @@ A double click on the name of a take renames it (Enter confirms, Esc cancels; En
 
 The tour step `j3.take` records two passes of two bars, comps bar 1 from the first take, auditions it, exports before and after the comp and
 undoes it. In the export the low band over the high band must differ by at least 12 dB between bar 1 (kick) and bar 2 (hats), and undo must give
-back the clips of the track as they were. The step needs a sound a production project can record: Strudel and the loop decks sit in the live
+back the clips of the track as they were. The step needs a sound a production project can record: Strudel and the loop player sit in the live
 container and are silent while a project is open, and the library of the tour instance is empty. So the tour writes two generated tracks (a kick on every beat and a hat on every eighth note)
 into a folder under its output folder, adds the folder to the library, prepares both tracks in the workshop (which needs its model weights on the instance) and plays the one a pass needs on place C
 (`pad/1`), which the take records as an internal input. The comp is proven in the exported audio, not by ear.

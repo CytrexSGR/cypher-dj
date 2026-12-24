@@ -1,14 +1,16 @@
-// Insert graphs on every source channel (remix targets L1, L2, DRUMS, BASS, MELODY): Mixer::setze_kanal_graph takes the four containers.
+// Insert graphs on every source channel (remix targets L1, L2, DRUMS, BASS, MELODY): Mixer::setze_kanal_graph takes every place.
 // Signal: 1 kHz sine 0.5 on the channel under test (fader 0 dB), master_summe_l()/r() is read.
 //  (a) a halving graph on pad/1 halves the sum after the blend (insert: the channel is replaced, not added to)
 //  (b) a graph on pad/1 does not touch deck/1: with only deck/1 playing the sum stays bit-identical
 //  (c) pad/1/bk/2 (knob row 2) steers a regler node of the pad/1 graph; deck/1/bk/2 (row 0) does not
 //  (d) deck/2 (row 1) takes a graph as well
-//  (e) a bus (bus/1, index 4) has no slot: the graph goes straight back through bk_frei
+//  (e) a bus (bus/1, the first index behind the places) has no slot: the graph goes straight back through bk_frei
+//  (f) the last place takes a graph too
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <string>
 
 #include "cypherdj/cypher_bk_ffi.h"
 #include "cypherdj/mixer.h"
@@ -18,7 +20,7 @@ namespace sw = cypherdj::stellwerk;
 
 constexpr int N = 256;
 constexpr double PI = 3.14159265358979323846;
-constexpr int DECK1 = 0, DECK2 = 1, PAD1 = 2, BUS1 = 4;
+constexpr int DECK1 = 0, DECK2 = 1, PAD1 = 2, BUS1 = cdj::PULT_MIX_BUS_FIRST, LAST_PLACE = cdj::PULT_PLACES - 1;   // mixer order: places, busses
 
 static CypherBk* graph(const char* json) {
   char f[256] = {};
@@ -42,8 +44,9 @@ struct Lauf {
   long t = 0;
   float bk[cdj::MIX_BK_ZEILEN][sw::BK_REGLER_N];
   explicit Lauf(int k) : m(std::make_unique<cdj::Mixer>(tab)), quelle(k) {
-    for (const char* f : {"deck/1/fader", "deck/2/fader", "pad/1/fader"}) {
-      const int r = tab.suche(f);
+    for (const std::string& f : {std::string("deck/1/fader"), std::string("deck/2/fader"), std::string("pad/1/fader"),
+                                 std::string(cdj::Mixer::kanal_name(cdj::PULT_PLACES - 1)) + "/fader"}) {
+      const int r = tab.suche(f.c_str());
       PRUEF(r >= 0);
       m->setze_sofort(r, 0.0f);
     }
@@ -119,6 +122,8 @@ int main() {
   }
   // (d) deck/2 takes a graph
   PRUEF(std::fabs(20.0 * std::log10(verhaeltnis(DECK2, DECK2, HALB)) + 6.0206) < 0.05);
+  // (f) the last place has a slot: the graph is kept and halves the sum
+  PRUEF(std::fabs(20.0 * std::log10(verhaeltnis(LAST_PLACE, LAST_PLACE, HALB)) + 6.0206) < 0.05);
   // (e) no slot on a bus: handed back at once
   {
     Lauf b(DECK1);

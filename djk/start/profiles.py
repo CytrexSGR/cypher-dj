@@ -15,6 +15,7 @@ Steps, each only while the sink is missing:
      still missing: restart pipewire, pipewire-pulse and wireplumber together, then step 1. djk-start passes
      --neustart-erlaubt only when no cypherdj instance is running, because a restart cuts every audio stream.
 Exit: 0 the sink exists (it did or now does), 3 not repaired (the output says why), 2 bad call.
+profiles.py --capture --senke <node.name>: adds the multichannel inputs of the sink's card, see capture().
 Test stand: DJK_FIX_KARTEN (file with `pactl --format=json list cards`) and DJK_FIX_SENKEN (file with
 `pactl list short sinks`) replace the live reads; DJK_PROFIL_TROCKEN=1 prints the commands instead of running them."""
 import argparse
@@ -27,7 +28,7 @@ import time
 
 
 def lies(fix, befehl):
-    pfad = os.environ.get(fix)
+    pfad = os.environ.get(fix) if fix else None
     if pfad:
         with open(pfad, encoding="utf-8") as f:
             return f.read()
@@ -98,12 +99,59 @@ def setze(karte, profil, senke, s):
     return ("ok" if warte_auf(senke, s) else "set_but_missing"), aktiv
 
 
+def sink_row(sink):
+    """(state, description) of the sink, or None. The description is the name the kern sees under pw-jack (target.py)."""
+    state = next((z.split("\t")[4] for z in lies("DJK_FIX_SENKEN", ["pactl", "list", "short", "sinks"]).splitlines()
+                  if z.split("\t")[1:2] == [sink] and len(z.split("\t")) > 4), None)
+    if state is None:
+        return None
+    try:
+        liste = json.loads(lies(None, ["pactl", "--format=json", "list", "sinks"]) or "[]")
+    except json.JSONDecodeError:
+        liste = []
+    return state, next((s.get("description") for s in liste if s.get("name") == sink), None)
+
+
+def capture(sink, s):
+    """Spec 2026-12-23: a card whose output profile offers no capture gets its multichannel inputs before the studio starts. Only the input
+    part is added: the output stays the same profile part, so the sink keeps its name and its description; else the old profile comes back.
+    Nothing happens while the sink plays, or when the card records already or offers no such profile. Exit 0, or 3 after a taken-back switch."""
+    teile = zerlege(sink)
+    if teile is None:
+        return 0
+    karte, profil = teile
+    card = next((c for c in karten() if c.get("name") == karte), None)
+    if card is None:
+        return 0
+    aktiv, ziel = card.get("active_profile"), f"output:{profil}+input:multichannel-input"
+    if aktiv != f"output:{profil}" or not (card.get("profiles") or {}).get(ziel, {}).get("available", False):
+        return 0
+    vorher = sink_row(sink)
+    if vorher is None:
+        return 0
+    if vorher[0] == "RUNNING":
+        print(f"  profile: inputs of {karte} stay off: something is playing on {sink}; they come with the next start on a quiet card")
+        return 0
+    tu(["pactl", "set-card-profile", karte, ziel])
+    nachher = sink_row(sink) if warte_auf(sink, s) else None
+    if nachher is not None and nachher[1] == vorher[1]:
+        print(f"  profile: inputs on: {karte} records and plays ({ziel})")
+        return 0
+    print(f"  profile: with {ziel} the output {sink} is {'missing' if nachher is None else 'renamed'}: back to {aktiv}, the inputs stay off")
+    tu(["pactl", "set-card-profile", karte, aktiv])
+    warte_auf(sink, s)
+    return 3
+
+
 def main():
     ap = argparse.ArgumentParser(add_help=True)
+    ap.add_argument("--capture", action="store_true")
     ap.add_argument("--senke", required=True)
     ap.add_argument("--neustart-erlaubt", action="store_true")
     ap.add_argument("--warte", type=float, default=5.0)
     a = ap.parse_args()
+    if a.capture:
+        return capture(a.senke, a.warte)
     teile = zerlege(a.senke)
     if teile is None:
         print(f"profiles.py: '{a.senke}' is not an ALSA output (alsa_output.<card>.<profile>), nothing to repair", file=sys.stderr)

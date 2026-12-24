@@ -1,9 +1,10 @@
 // SEQ loop export (spec 2026-12-04-seq-strudel-loop-export, section 3): the pruned copy of a SEQ deck that is rendered offline into a loop deck cell.
-// Pure: no file access, the open project is only read. The copy is NOT a live project (no `live`, `plaetze`, `returns`, `session`; the group has no
-// `seq` marker and no `ausgang`), so the deck group plays into the master and the production tap of the render holds it.
+// Pure: no file access, the open project is only read. The copy is NOT a live project (no `live`, `plaetze`, `loopplayer`, `returns`, `session`; the
+// group has no `seq` marker and no `ausgang`), so the deck group plays into the master and the production tap of the render holds it.
 import type { Gruppe, MidiClip, Projekt, Spur } from './model.ts';
 import { LOOP_MAX_FRAMES, wirtSlots } from './model.ts';
 import { seqFolgen, seqGruppe } from './seq.ts';
+import { pultPlaceIds } from '../../contract/pult.ts';
 
 export interface SeqExportPlan {
   projekt: Projekt;   // the copy to render, covering [0, bisBeat)
@@ -67,7 +68,7 @@ export function seqExportPlan(p: Projekt, platz: number): SeqExportPlan | SeqExp
 
   // the copy: deep, then pruned; nothing below touches `p`
   const c = structuredClone(p) as Projekt;
-  for (const k of ['live', 'plaetze', 'returns', 'session'] as const) delete c[k];
+  for (const k of ['live', 'plaetze', 'loopplayer', 'returns', 'session'] as const) delete c[k];
   const nrn = new Set(hoerbar.map((s) => s.id));
   const gc: Gruppe = c.gruppen.find((x) => x.id === g.id)!;
   delete gc.seq; delete gc.ausgang; delete gc.automation; delete gc.sends;
@@ -95,6 +96,6 @@ export function seqExportPlan(p: Projekt, platz: number): SeqExportPlan | SeqExp
   c.master = { fader_db: 0 };
   c.loop = { ...c.loop, an: false };
   c.metronom = { ...c.metronom, an: false };
-  return { projekt: c, beats, vonBeat: 0, bisBeat: 2 * beats, abBeat: beats, frames, bpm: p.tempo_bpm, name: `SEQ ${'ABCD'[platz - 1]}`,
+  return { projekt: c, beats, vonBeat: 0, bisBeat: 2 * beats, abBeat: beats, frames, bpm: p.tempo_bpm, name: `SEQ ${pultPlaceIds[platz - 1]}`,
     ...(gekappt ? { gekappt } : {}) };
 }

@@ -8,6 +8,7 @@ import { maschinenGraphen } from './support/machine_graphs.mjs';
 import { maschinenBereich } from '../areas/live/machine.ts';
 import { alsAntwort } from '../areas/proj/area.ts';
 import { MaschinenAufnahme } from '../areas/live/machine_recording.ts';
+import { ProjFehler } from '../areas/proj/session.ts';
 
 const Z = (extra = {}) => ({ name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, noten: [{ beat: 0, laenge: 0.125, ton: 36, vel: 100 }], ...extra });
 const warte = (ms = 25) => new Promise((ok) => setTimeout(ok, ms));
@@ -63,7 +64,7 @@ test('armed note is written once at the flush point', async (t) => {
   z.uhr(11.0); await z.ruhe();
   const liste = await z.eintraege();
   assert.equal(liste.length, vor + 1);
-  assert.equal(liste.at(-1).label, 'Machine 1: record unit 1');
+  assert.equal(liste.at(-1).label, 'Machine A: record unit 1');
   const n = neue(z);
   assert.equal(n.length, 1);
   assert.deepEqual([n[0].beat, n[0].laenge, n[0].vel], [1, 0.125, 100]);
@@ -177,7 +178,7 @@ test('undo recorded pass removes the newest flush, then the one before, then ref
   assert.equal(a.j.rev, z.projekt().rev);
   assert.deepEqual(a.j.zellen.map((c) => [c.spur, c.slot]), [[1, 1]]);
   assert.deepEqual(a.j.zellen[0].zelle.noten.map((n) => n.ton).sort(), [36, 40]);
-  assert.equal((await z.eintraege()).at(-1).label, 'Machine 1: undo recorded pass');
+  assert.equal((await z.eintraege()).at(-1).label, 'Machine A: undo recorded pass');
   assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 40]);
   assert.equal((await z.bereich.aufnahmeZurueck({ platz: 1, spur: 1 }, 'andreas')).code, 200);
   assert.deepEqual(z.noten().map((n) => n.ton), [36]);
@@ -369,6 +370,81 @@ test('a transient refusal keeps the notes for the next tick and logs; another re
   st.beat = 15; a.tick(); await a.ruhe();
   assert.equal(a.stand('s1').offen, 0, 'dropped');
   assert.equal(st.log.at(-1).ereignis, 'maschine_aufnahme_abgelehnt');
+});
+
+// The load lock of a freeze, export, bounce or PLAY+REC does not answer 409, it throws: the same transient refusal
+test('a thrown beschaeftigt (load lock) keeps the notes of a running take until the next tick', async (t) => {
+  const ok = { code: 200, j: { projekt: { spuren: [{ id: 's1', mzellen: [{ noten: [{ id: 'n1' }] }] }] } } };
+  let gesperrt = true;
+  const { a, st } = attrappe(() => { if (gesperrt) throw new ProjFehler(409, 'beschaeftigt'); return ok; });
+  await a.arm(1, 1, 's1', true, 'overdub', 'andreas');
+  st.beat = 9; a.note(1, 's1', 40, 100, 9);
+  st.beat = 11; a.tick(); await a.ruhe();
+  assert.equal(a.stand('s1').offen, 1, 'kept');
+  gesperrt = false;
+  st.beat = 11.1; a.tick(); await a.ruhe();
+  assert.equal(a.stand('s1').offen, 0);
+  assert.equal(st.befehle.length, 2, 'written once the lock is gone');
+});
+
+test('notes of an ended take wait out a lock of several seconds and are written after it', async (t) => {
+  const ok = { code: 200, j: { projekt: { spuren: [{ id: 's1', mzellen: [{ noten: [{ id: 'n1' }] }] }] } } };
+  const bis = Date.now() + 2500;
+  let geschrieben = 0;
+  const { a, st } = attrappe(() => { if (Date.now() < bis) throw new ProjFehler(409, 'beschaeftigt'); geschrieben++; return ok; });
+  await a.arm(1, 1, 's1', true, 'overdub', 'andreas');
+  st.beat = 9; a.note(1, 's1', 40, 100, 9);
+  await a.arm(1, 1, 's1', false, 'overdub', 'andreas');   // disarm while the lock holds
+  assert.ok(Date.now() < bis, 'the disarm does not wait for the lock');
+  for (let i = 0; i < 100 && geschrieben === 0; i++) await warte(100);
+  assert.equal(geschrieben, 1);
+});
+
+test('a machine cleared while ended notes wait for the lock writes nothing', async (t) => {
+  let versuche = 0;
+  const { a, st } = attrappe(() => { versuche++; throw new ProjFehler(409, 'beschaeftigt'); });
+  await a.arm(1, 1, 's1', true, 'overdub', 'andreas');
+  st.beat = 9; a.note(1, 's1', 40, 100, 9);
+  await a.arm(1, 1, 's1', false, 'overdub', 'andreas');
+  a.behalte(new Set());
+  const vor = versuche;
+  await warte(1400);
+  assert.equal(versuche, vor);
+});
+
+// Notes of a slot that no longer plays are flushed at once, not per pass: under a lock that must not become one write and one log line per /uhr
+test('a lock does not turn every tick into a write attempt and a log line', async () => {
+  const ok = { code: 200, j: { projekt: { spuren: [{ id: 's1', mzellen: [{ noten: [{ id: 'n1' }] }] }] } } };
+  let gesperrt = true, spielt = 1, versuche = 0;
+  const zelle = { id: 'z1', laenge_beats: 4, noten: [] };
+  const p = { spuren: [{ id: 's1', mzellen: [zelle, zelle] }] };
+  const log = [];
+  const a = new MaschinenAufnahme({ projekt: () => p, maschineDa: (q) => ({ spuren: q.spuren, m: { typ: 'rb338' } }),
+    spiegel: () => ({ zelle: spielt, ab_beat: 8, wartend: -1, wartend_ab: 0, verwaist: 0 }), pass: () => 4, beatJetzt: () => 9, verteile() {}, log: (o) => log.push(o),
+    async schreibe(platz, quelle, label, plane) { versuche++; plane(p); if (gesperrt) throw new ProjFehler(409, 'beschaeftigt'); return ok; } });
+  await a.arm(1, 1, 's1', true, 'overdub', 'andreas');
+  a.note(1, 's1', 40, 100, 9);
+  spielt = 2;   // another pattern was launched while the lock holds
+  for (let i = 0; i < 50; i++) { a.tick(); await a.ruhe(); }
+  assert.ok(versuche <= 2, `${versuche} write attempts in 50 ticks`);
+  assert.equal(log.length, 1, 'one line for one lock');
+  gesperrt = false;
+  await warte(1100);
+  a.tick(); await a.ruhe();
+  assert.equal(a.stand('s1').offen, 0, 'written once the lock is gone');
+});
+
+test('a machine cleared after a re-arm writes nothing of the ended take that still waits for the lock', async (t) => {
+  let versuche = 0, gesperrt = true, geschrieben = 0;
+  const { a, st } = attrappe(() => { versuche++; if (gesperrt) throw new ProjFehler(409, 'beschaeftigt'); geschrieben++; return { code: 200, j: {} }; });
+  await a.arm(1, 1, 's1', true, 'overdub', 'andreas');
+  st.beat = 9; a.note(1, 's1', 40, 100, 9);
+  await a.arm(1, 1, 's1', false, 'overdub', 'andreas');   // the ended take waits for the lock
+  await a.arm(1, 1, 's1', true, 'overdub', 'andreas');    // a new take replaces it in the take list
+  a.behalte(new Set());
+  gesperrt = false;
+  await warte(1400);
+  assert.equal(geschrieben, 0);
 });
 
 test('undo uses the source of the caller, not of the take', async (t) => {

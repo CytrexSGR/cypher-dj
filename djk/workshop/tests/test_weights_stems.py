@@ -32,6 +32,15 @@ def test_main_vorhanden_ohne_netz(tmp_path, monkeypatch):
     assert g.main(["--ziel", str(ziel)]) == 0                  # setup.sh zum zweiten Mal: kein Download, auch offline
 
 
+def test_missing_beat_weights_say_so_in_english(tmp_path):
+    """The text ends up in the preparation row of the page."""
+    import numpy as np
+    import pytest
+    from werkstatt.grid_tools import beat_this
+    with pytest.raises(FileNotFoundError, match=r"beat model weights are missing.*python -m werkstatt\.gewichte"):
+        beat_this(np.zeros(8, dtype=np.float32), gewichte=tmp_path / "none.ckpt")
+
+
 def test_festgenagelt():
     assert g.SHA256 == "24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e"
     assert g.GROESSE == 699412152

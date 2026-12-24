@@ -30,11 +30,14 @@ let freigabe = null;
 export const SPERRDATEI = `/dev/shm/cypherdj-testinstanz-${roh}.sperre`;
 export function belegeTestInstanz() {
   if (freigabe !== null) return;
-  try { freigabe = nimmSperre(SPERRDATEI); }
+  // Under `tools/tour/slots.py run` the lock of the letter is that hold's (field `slot`): page tests inside it lock one level below.
+  let datei = SPERRDATEI;
+  try { if (process.env.CYPHERDJ_SLOT && JSON.parse(fs.readFileSync(SPERRDATEI, 'utf8')).slot === process.env.CYPHERDJ_SLOT) datei = `${SPERRDATEI}.slot`; } catch { /* no lock */ }
+  try { freigabe = nimmSperre(datei); }
   catch (e) {
     if (!(e instanceof SperreBelegt)) throw e;
-    let wer = '?'; try { wer = JSON.parse(fs.readFileSync(SPERRDATEI, 'utf8')).pid; } catch { /* schon weg */ }
-    throw new Error(`Testinstanz ${roh} belegt (PID ${wer}, ${SPERRDATEI}): läuft eine zweite Suite auf CYPHERDJ_TEST_INSTANZ=${roh}? ` +
+    let wer = '?'; try { wer = JSON.parse(fs.readFileSync(datei, 'utf8')).pid; } catch { /* schon weg */ }
+    throw new Error(`Testinstanz ${roh} belegt (PID ${wer}, ${datei}): läuft eine zweite Suite auf CYPHERDJ_TEST_INSTANZ=${roh}? ` +
       'Anderen Buchstaben wählen (a bis f) oder --test-concurrency=1 setzen.');
   }
   process.once('exit', () => { freigabe?.(); freigabe = null; });

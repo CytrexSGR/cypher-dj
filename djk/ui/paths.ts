@@ -126,7 +126,7 @@ export function notenProgramm(): string { return process.env.CYPHERDJ_NOTEN || p
 
 // ---- Storage table (djk/config/ablage.json), also read by the Python package djk/ablage; both must give the same paths. ----
 export type AblageArt = 'projekte' | 'module' | 'sampler' | 'presets' | 'klaenge' | 'kollektionen' | 'raster' | 'hotcues' | 'kits' | 'loops' | 'geraete' | 'loopsets' | 'bestand' | 'sammlungen' | 'muster' | 'journal' | 'importe' | 'mitschnitte' | 'inhalt' | 'cdj';
-export type FestName = 'mediathek' | 'analyse' | 'bibliothek_konfig' | 'surge_werk' | 'plugin_index' | 'umgebung' | 'pruefen' | 'quellen' | 'referenzen' | 'vorbereitung';
+export type FestName = 'mediathek' | 'analyse' | 'bibliothek_konfig' | 'surge_werk' | 'surge_clap' |'plugin_index' | 'umgebung' | 'pruefen' | 'quellen' | 'referenzen' | 'vorbereitung' | 'workshop';
 type AblageTabelle = { vorgabe: string; arten: Record<string, { alt: string; neu: string; env: string | null; kern: boolean; kern_env?: boolean; grund_alt?: string }>; fest: Record<string, { pfad: string; env: string | null; shm: string | null }> };
 export type AblageOptionen = { tabelle?: AblageTabelle; log?: (e: { typ: 'ablage_beide'; art: string; alt: string; neu: string }) => void; gewarnt?: Set<string>; repo?: string; instanz?: string };
 let tabelleGelesen: AblageTabelle | null = null;

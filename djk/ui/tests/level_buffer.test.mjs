@@ -37,6 +37,23 @@ test('Ereignisse älter als 10 s werden verworfen (Speicher)', () => {
   assert.equal(p.lies(10).master.max_db, -20);
 });
 
+test('late graph blocks are summed per stream inside the window and absent otherwise', () => {
+  let t = 0;
+  const p = new PegelPuffer(() => t);
+  p.nimm({ kanal: 'strom/7', spitze_db: -12 });
+  p.nimm({ kanal: 'strom/3', spitze_db: -12 });
+  p.nimmLate({ strom: 7, blocks: 2 });
+  t = 1000;
+  p.nimmLate({ strom: 7, blocks: 3 });
+  assert.equal(p.lies(3)['strom/7'].graph_late_blocks, 5);
+  assert.ok(!('graph_late_blocks' in p.lies(3)['strom/3']));
+  t = 3500;
+  assert.equal(p.lies(3)['strom/7'].graph_late_blocks, 3, 'the first report has left the window');
+  t = 20000;
+  p.nimmLate({ strom: 7, blocks: 1 });
+  assert.equal(p.lies(10)['strom/7'].graph_late_blocks, 1, 'older reports are dropped');
+});
+
 test('Kanäle bleiben getrennt', () => {
   const p = new PegelPuffer(() => 0);
   p.nimm({ kanal: 'master', spitze_db: -5 }); p.nimm({ kanal: 'cue', spitze_db: -30 });

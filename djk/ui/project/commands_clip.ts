@@ -263,6 +263,18 @@ export const CLIP = {
       if (loop !== null && loop > clip.laenge_beats + 1e-9) ab('argument_ungueltig', `loop_beats: at most laenge_beats (${clip.laenge_beats})`);
       clip.loop_beats = loop;
     } else if (clip.loop_beats != null && clip.loop_beats > clip.laenge_beats) clip.loop_beats = clip.laenge_beats;
+    // Audit PS-4: at a left trim (start and length, the end stays; audio also names where it reads now) the content stays where it sounds, so envelopes and
+    // tracker effects move against the new start, as clip_teilen does it. The notes are the caller's (noten_aendern).
+    const d = runde9(clip.start_beat - alt.start);
+    if (d !== 0 && start !== undefined && laenge !== undefined && Math.abs(clip.start_beat + clip.laenge_beats - alt.start - alt.laenge) < 1e-6
+      && (clip.art === 'midi' || offset !== undefined || versatz !== undefined) && clip.loop_beats == null) {
+      if (clip.huellkurven) clip.huellkurven = clip.huellkurven.map((h) => (d > 0 || (h.verknuepft === false && h.loop_beats !== undefined)
+        ? teileHuellkurve(h, d).rechts : { ...h, punkte: h.punkte.map((q) => ({ ...q, beat: runde9(q.beat - d) })) }));
+      if (clip.art === 'midi' && clip.fx) {
+        const bleibt = clip.fx.map((f) => ({ ...f, beat: runde9(f.beat - d) })).filter((f) => f.beat >= 0);
+        if (bleibt.length) clip.fx = bleibt; else delete clip.fx;
+      }
+    }
     // 1.12 slice 5: an envelope loop longer than the clip is clamped like the clip loop; its points stay (silent beyond the clip)
     for (const h of clip.huellkurven ?? []) if (h.loop_beats !== undefined && h.loop_beats > clip.laenge_beats) h.loop_beats = clip.laenge_beats;
     if (name !== undefined) clip.name = name;

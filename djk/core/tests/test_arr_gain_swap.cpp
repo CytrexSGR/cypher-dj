@@ -94,7 +94,7 @@ struct Verlauf {
   int n = 0;               // qualifying samples
 };
 
-// ratio B/A in [s_edit - 50, s_edit + 800) over samples with |A| > 0.1 (the tone peaks at about 0.35 after the pan law)
+// ratio B/A in [s_edit - 50, s_edit + 800) over samples with |A| > 0.1 (the tone peaks at about 0.5: centre pan is 0 dB)
 Verlauf messe(const Lauf& a, const Lauf& b, float g0, float g1) {
   Verlauf v;
   const double lo = std::min(g0, g1), hi = std::max(g0, g1);

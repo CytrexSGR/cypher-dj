@@ -28,7 +28,21 @@ const SCHNELL = [
   { text: 'Flanger', name: 'Flanger', graph: 'fx-flanger' },
   { text: 'Spring reverb', name: 'Spring', graph: 'fx-federhall' },
 ];
-const fxName = (graph) => { const t = String(graph).replace(/^fx-/, '').replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+// graph names are contract names and stay; the menu says in English what the German ones are
+const FX_NAMES = {
+  'fx-breite': 'Width', 'fx-chor-drei': 'Triple chorus', 'fx-diatonik-acht': 'Diatonic 8', 'fx-diatonik-vier': 'Diatonic 4', 'fx-drei-mikro': 'Three mics',
+  'fx-dynamik-wende': 'Dynamics turn', 'fx-eq-kerb': 'Notch EQ', 'fx-eq-pult': 'Desk EQ', 'fx-feder-physik': 'Spring (physical)', 'fx-federtank': 'Spring tank',
+  'fx-feinpitch': 'Fine pitch', 'fx-filter-regler': 'Filter knob', 'fx-filterstimmen': 'Filter voices', 'fx-hall-schimmer': 'Shimmer hall',
+  'fx-hall-stereoraum': 'Stereo room', 'fx-hall-typen': 'Hall types', 'fx-hall-weit': 'Wide hall', 'fx-hall-zerr': 'Dirty hall', 'fx-kanalzug': 'Channel strip',
+  'fx-kanalzug-gross': 'Channel strip large', 'fx-kennlinie': 'Waveshaper', 'fx-pitch-glatt': 'Pitch smooth', 'fx-pitch-glatt-dual': 'Pitch smooth dual',
+  'fx-pitch-roh': 'Pitch raw', 'fx-pitch-roh-dual': 'Pitch raw dual', 'fx-polaritaet': 'Polarity', 'fx-rueck-pitch': 'Reverse pitch', 'fx-rueckwaerts': 'Reverse',
+  'fx-werkbank': 'Workbench', 'fx-zeitausgleich': 'Time align', 'fx-zerrstufe': 'Distortion stage',
+  'fx-bandecho': 'Tape echo', 'fx-echo-achtel': 'Eighth echo', 'fx-filter-fahrt': 'Filter sweep', 'fx-flanger-klassik': 'Classic flanger',
+  'fx-folger-filter': 'Envelope filter', 'fx-formant-sprech': 'Talking formant', 'fx-kamm-metall': 'Metal comb', 'fx-ms20-schrei': 'Screaming filter',
+  'fx-phaser-klassik': 'Classic phaser', 'fx-roehre': 'Tube', 'fx-sem-fahrt': 'State filter sweep', 'fx-takt-pump': 'Beat pump', 'fx-wahl-filter': 'Filter select',
+  'space-kammer': 'Space chamber', 'space-platte': 'Space plate', 'space-raum': 'Space room',
+};
+const fxName = (graph) => { if (FX_NAMES[graph]) return FX_NAMES[graph]; const t = String(graph).replace(/^fx-/, '').replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
 /** The entries of "+ EFFECT": [{gruppe: true, text} | {text, befehl | null, grund?}]. befehl is null with the reason when the rack is full or (for a
  *  graph) no Baukasten effect stage is free in the project. */
 export function fxMenue(p, graphen) {
@@ -44,6 +58,6 @@ export function fxMenue(p, graphen) {
   return [
     ...schnell.map((e) => eintrag(e.text, e.name, e.graph, e.werte)),
     ...(rest.length ? [{ gruppe: true, text: 'All effects' }] : []),
-    ...rest.map((g) => eintrag(g, fxName(g), g)),
+    ...rest.map((g) => eintrag(fxName(g), fxName(g), g)),
   ];
 }

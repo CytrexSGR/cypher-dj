@@ -1,11 +1,12 @@
-// Scene `loop`: the loop deck cell grid (4 tracks x 8 cells), the recording cell fills over its length, then it plays.
-// Reads zustand.loopdecks[platz] (the Deck of GET /loopdeck/stand: spuren[k].zellen[i], spuren[k].lauf.zelle), zustand.rec, zustand.uhr.
+// Scene `loop`: the cell grid of the loop player (one row per track), the recording cell fills over its length, then it plays.
+// Reads zustand.player (`player` of GET /loopdeck/stand: tracks[k].zellen[i], tracks[k].lauf.zelle), zustand.rec, zustand.uhr.
 // Own styles are prefixed .sz-loop; colours only from the contract variables.
 import { loopWill, recZiel, rasterAnsicht } from './mix_ausloeser.js';
+import { pultFencedLoopCells, pultFencedLoopTracks } from '../../pult.js';
 
 const FRAME_MS = 1000 / 30;
 const CSS = `
-.sz-loop{position:absolute;inset:0;display:flex;flex-direction:column;gap:20px;padding:32px 48px;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+.sz-loop{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;padding:32px 48px;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
 .sz-loop .sz-kopf{font-size:32px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
 .sz-loop .sz-status{font-size:30px;color:var(--text);min-height:40px}
 .sz-loop .sz-spur{flex:1;display:flex;gap:16px;align-items:stretch;min-height:0}
@@ -32,12 +33,12 @@ export default {
     const status = document.createElement('div'); status.className = 'sz-status';
     wurzel.append(stil, kopf, status);
     const spuren = [];
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < pultFencedLoopTracks; k++) {
       const zeile = document.createElement('div'); zeile.className = 'sz-spur';
       const nm = document.createElement('div'); nm.className = 'sz-spurname';
       zeile.appendChild(nm);
       const zellen = [];
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < pultFencedLoopCells; i++) {
         const z = document.createElement('div'); z.className = 'sz-zelle';
         const fuell = document.createElement('div'); fuell.className = 'sz-fuell';
         const txt = document.createElement('div'); txt.className = 'sz-txt';
@@ -48,8 +49,7 @@ export default {
       spuren.push({ nm, zellen });
     }
     el.appendChild(wurzel);
-    const platz = Number.isInteger(ereignis?.f?.ziel?.platz) ? ereignis.f.ziel.platz : null;
-    st = { wurzel, kopf, status, spuren, platz, acc: 0 };
+    st = { wurzel, kopf, status, spuren, acc: 0 };
     this.update(zustand, FRAME_MS);
   },
   update(zustand, dtMs) {
@@ -59,13 +59,10 @@ export default {
     st.acc = 0;
     const rec = zustand?.rec ?? null;
     const ziel = rec?.laeuft ? recZiel(rec) : null;
-    if (ziel) st.platz = ziel.deck;
-    const decks = zustand?.loopdecks ?? {};
-    const platz = st.platz ?? Number(Object.keys(decks)[0]) ?? null;
-    const raster = rasterAnsicht(decks[platz], rec, zustand?.uhr);
-    st.kopf.textContent = `Loop deck${Number.isFinite(platz) ? ` ${platz}` : ''}`;
+    const raster = rasterAnsicht(zustand?.player, rec, zustand?.uhr);
+    st.kopf.textContent = 'Loop player';
     st.status.textContent = ziel
-      ? `Recording into track ${ziel.spur}, cell ${ziel.zelle}${rec.takte ? ` · ${rec.takte} bars` : ''}`
+      ? `Recording into track ${ziel.track}, cell ${ziel.zelle}${rec.takte ? ` · ${rec.takte} bars` : ''}`
       : 'Playing';
     raster.forEach((s, k) => {
       const zeile = st.spuren[k];

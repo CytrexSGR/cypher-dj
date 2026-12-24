@@ -1,0 +1,54 @@
+# one-source fence, site lines of area ui-public (djk/tools/one_source_check.py; spec docs/superpowers/specs/2026-12-20-one-source.md)
+# <path> TAB site TAB <exact code text, comments blanked, whitespace collapsed> TAB <tag>; written by hand from the survey rows (plan D3).
+# A site whose text is gone fails (GONE): remove the line in the same commit (--prune --area ui-public), or re-add it with the new text.
+djk/ui/public/anschluss/connection_model.js	site	export const ZIEL_DECK = Object.freeze({ 1: 2, 2: 1 });	not-a-count:tripwire
+djk/ui/public/beat_fx_view.js	site	const fxStand = [ { art: 1, beats: 1,	phase3:effect-unit
+djk/ui/public/beat_fx_view.js	site	const fxZuweisung = [{}, {}, {}];	phase3:effect-unit
+djk/ui/public/beat_fx_view.js	site	for (let u = 0; u < 2; u++) bindeFxEinheit(u);	phase3:effect-unit
+djk/ui/public/bedien/theme.css	site	--d3: #7fb6ff; --a: #2fd6c3; --b: #e0a33e; --c: #b48cff;	not-a-count:other-meaning
+djk/ui/public/fx3.js	site	export const PLATZ = 'fx/3';	phase3:effect-unit
+djk/ui/public/index.html	site	<div class="pads" data-pads title="Cue 1	not-a-count:other-meaning
+djk/ui/public/index.html	site	<section id="deck-c" class="deckflaeche" data-platz-body="strudel"	not-a-count:other-meaning
+djk/ui/public/index.html	site	<span class="seite a">A</span>	not-a-count:other-meaning
+djk/ui/public/index.html	site	<span class="seite b">B</span>	not-a-count:other-meaning
+djk/ui/public/index.html	site	data-fx3-alle title="FX3 (Remix) on everything	phase3:effect-unit
+djk/ui/public/index.html	site	data-fxzuweisung="1" data-kanal="master" title="Assign master to Beat FX 1"	phase3:effect-unit
+djk/ui/public/index.html	site	data-fxzuweisung="1" title="Assign to Beat FX 1"	phase3:effect-unit
+djk/ui/public/index.html	site	data-fxzuweisung="2" data-kanal="master" title="Assign master to Beat FX 2"	phase3:effect-unit
+djk/ui/public/index.html	site	data-fxzuweisung="2" title="Assign to Beat FX 2"	phase3:effect-unit
+djk/ui/public/index.html	site	data-fxzuweisung="3" title="Assign to FX3 (Remix)	phase3:effect-unit
+djk/ui/public/index.html	site	data-stufe="0">A</button><button class="tb tb-klein" data-stufe="1">THRU</button><button class="tb tb-klein" data-stufe="2">B</button>	not-a-count:other-meaning
+djk/ui/public/kanaele.js	site	const STROM_NAMEN = { 1: 'DRUMS', 2: 'BASS', 3: 'MELODY' };	not-a-count:tripwire
+djk/ui/public/loopdeck/view.js	site	Math.min(8, Math.max(1, Math.floor(anteil * 8) + 1))	phase3:loop-deck
+djk/ui/public/loopdeck/view.js	site	for (const [art, text] of [['hall', 'HALL'], ['delay', 'DLY']]) {	phase3:loop-deck
+djk/ui/public/loopdeck/loopdeck.css	site	.ld-farben { display: grid; grid-template-columns: repeat(8, 14px);	not-a-count:other-meaning
+djk/ui/public/loopdeck/riser.css	site	.rs-pads { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr));	phase3:loop-deck
+djk/ui/public/loopdeck/riser.css	site	.rs-pads { grid-template-columns: repeat(8, minmax(0, 1fr)); }	phase3:loop-deck
+djk/ui/public/loopdeck/szenen.css	site	.sn-liste { flex: 1 1 0; min-height: 0; display: grid; grid-template-rows: repeat(8, minmax(0, 1fr));	phase3:loop-deck
+djk/ui/public/loopdeck/szenen.css	site	.sn-palette { position: absolute; left: 0; top: 100%; z-index: 20; display: grid; grid-template-columns: repeat(8, 22px);	not-a-count:other-meaning
+djk/ui/public/production/mod_line.js	site	Number.isInteger(nr) && nr >= 1 && nr <= 4 ? `rack.m${nr}`	not-a-count:other-meaning
+djk/ui/public/register_view.js	site	/^m[1-4]$/.test(rest[0])	not-a-count:other-meaning
+djk/ui/public/sende/szenen/controls_names.js	site	beatFxArt(ctx.fxArt[u]) && u <= 2 ?	phase3:effect-unit
+djk/ui/public/sende/szenen/controls_names.js	site	const RUECKWEGE = { 1: 'Beat FX 1', 2: 'Beat FX 2', 3: 'Remix', 4: 'FX 4' };	phase3:effect-unit
+djk/ui/public/session/strip.js	site	export const FX_EINHEITEN = ['1', '2', '3'];	phase3:effect-unit
+djk/ui/public/strudel_kompakt.css	site	.fx-schalter[data-pfad$="/fx/1"] { grid-column: 4; }	phase3:effect-unit
+djk/ui/public/strudel_kompakt.css	site	.fx-schalter[data-pfad$="/fx/2"] { grid-column: 5; }	phase3:effect-unit
+djk/ui/public/strudel_kompakt.css	site	.fx-schalter[data-pfad$="/fx/3"] { grid-column: 6; }	phase3:effect-unit
+djk/ui/public/strudel_module.js	site	[1, 2, 3].map((u) =>	phase3:effect-unit
+djk/ui/public/style.css	site	#mischer.mix-oben, #mischer-unten { display: grid; grid-template-columns: repeat(3, var(--zug));	not-a-count:other-meaning
+djk/ui/public/style.css	site	#pult .zug .knopfzeile:nth-child(1) { grid-column: 1; grid-row: 2; }	not-a-count:other-meaning
+djk/ui/public/style.css	site	#pult .zug .knopfzeile:nth-child(2) { grid-column: 2; grid-row: 2; }	not-a-count:other-meaning
+djk/ui/public/style.css	site	#pult .zug .knopfzeile:nth-child(3) { grid-column: 2; grid-row: 3; }	not-a-count:other-meaning
+djk/ui/public/style.css	site	#pult .zug .knopfzeile:nth-child(4) { grid-column: 2; grid-row: 4; }	not-a-count:other-meaning
+djk/ui/public/style.css	site	#pult .zug .knopfzeile:nth-child(5) { grid-column: 1; grid-row: 3; }	not-a-count:other-meaning
+djk/ui/public/style.css	site	.fxmitte .colorfx { grid-template-columns: repeat(3, minmax(0, 1fr));	not-a-count:other-meaning
+djk/ui/public/style.css	site	.mitte .fxzuweisung { display: grid; grid-template-columns: repeat(3, 1fr);	phase3:effect-unit
+djk/ui/public/style.css	site	.sound-knoepfe { display: grid; grid-template-columns: repeat(4, 1fr);	not-a-count:other-meaning
+djk/ui/public/style.css	site	.xzuweisung { display: grid; grid-template-columns: repeat(3, 1fr);	not-a-count:other-meaning
+djk/ui/public/style.css	site	.zug .fxzuweisung { grid-row: 2; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr);	phase3:effect-unit
+djk/ui/public/style.css	site	.zug .knopfzeile:nth-child(1) { grid-column: 1; grid-row: 1; }	not-a-count:other-meaning
+djk/ui/public/style.css	site	.zug .knopfzeile:nth-child(2) { grid-column: 2; grid-row: 1; }	not-a-count:other-meaning
+djk/ui/public/style.css	site	.zug .knopfzeile:nth-child(3) { grid-column: 2; grid-row: 2; }	not-a-count:other-meaning
+djk/ui/public/style.css	site	.zug .knopfzeile:nth-child(4) { grid-column: 2; grid-row: 3; }	not-a-count:other-meaning
+djk/ui/public/style.css	site	.zug .knopfzeile:nth-child(5) { grid-column: 1; grid-row: 2; }	not-a-count:other-meaning
+djk/ui/public/style.css	site	:root { --l1: #ff6fa8; --l2: #7ad0ff; }	not-a-count:other-meaning

@@ -8,7 +8,7 @@
 
 bool g_waechter = false;
 
-static const double MITTE = 0.70710677;
+static const double MITTE = 1.0;   // the track strip at centre pan: 0 dB (balance law)
 
 int main() {
   {  // hand -> Stellwerk -> Arrangement -> mixer PFL -> cue output of the whole kern

@@ -3,10 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { neuesProjekt, pruefeProjekt, TAKT_GRAPH, TAKT_KICK_PARAMETER } from '../project/model.ts';
+import { pruefeProjekt, TAKT_GRAPH, TAKT_KICK_PARAMETER } from '../project/model.ts';
+import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 
-const live = () => { const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'leer' }, { typ: 'track' }]; return p; };
+const live = () => livePlayer([{ typ: 'track' }, { typ: 'track' }, { typ: 'leer' }, { typ: 'track' }], 'live');
 const maschine = (typ) => {
   const p = fuehreListeAus(live(), [{ befehl: 'maschine_neu', platz: 1, typ }]).projekt;
   const g = p.gruppen.find((x) => x.maschine);

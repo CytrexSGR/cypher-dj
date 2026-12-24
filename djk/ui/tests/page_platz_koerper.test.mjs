@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
+import { voll } from './helpers/places.mjs';
+import { pultPlaceIds } from '../public/pult.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
@@ -27,7 +29,7 @@ const projekt = (extra = {}) => ({
     { id: 's2', nr: 2, name: 'Bass', fader_db: 0, pan: 0, mute: true, solo: false, clips: [], ausgang: { art: 'gruppe', id: 'g4' } },
     { id: 's3', nr: 3, name: 'Other', fader_db: 0, pan: 0, mute: false, solo: false, clips: [], ausgang: { art: 'gruppe', id: 'g9' } },
   ],
-  gruppen: [{ id: 'g1', name: 'SEQ', seq: { schema: 2 } }, { id: 'g2', name: 'STRUDEL', strudel: {} }, { id: 'g3', name: 'LOOPS', loopdeck: { platz: 2 } }, { id: 'g4', name: 'Stems' }],
+  gruppen: [{ id: 'g1', name: 'SEQ', seq: { schema: 2 } }, { id: 'g2', name: 'STRUDEL', strudel: {} }, { id: 'g3', name: 'LOOPS', loopdeck: { raster: 'takt' } }, { id: 'g4', name: 'Stems' }],
   ...extra,
 });
 
@@ -36,7 +38,7 @@ before(async () => {
     html,
     antworten: {
       'GET /bestand': { j: [] }, 'GET /loops': { j: [] },
-      'GET /lage': () => ({ j: { plaetze: lagePlaetze, container: [{ art: 'leer' }, { art: 'leer' }, { art: 'leer' }, { art: 'leer' }] } }),
+      'GET /lage': () => ({ j: { plaetze: voll(lagePlaetze), container: [{ art: 'leer' }, { art: 'leer' }, { art: 'leer' }, { art: 'leer' }] } }),
     },
   });
   const El = attrappe.body.constructor;
@@ -48,12 +50,12 @@ before(async () => {
 });
 
 test('each type shows exactly one body in its place and hides the other bodies', async () => {
-  await zeige([T('seq', 'g1'), TRACK, T('strudel', 'g2'), T('loops', 'g3')], projekt());
-  assert.deepEqual(sichtbar(), { 1: 'seq', 2: 'track', 3: 'strudel', 4: 'loops' });
+  await zeige([T('seq', 'g1'), TRACK, T('strudel', 'g2'), T('stems', 'g4')], projekt());
+  assert.deepEqual(sichtbar(), { 1: 'seq', 2: 'track', 3: 'strudel', 4: 'stems' });
   assert.equal(koerper().filter((k) => !k.hidden).length, 4, 'nothing else is visible');
   assert.ok(koerper().filter((k) => k.hidden).every((k) => !k.dataset.platz), 'a hidden body holds no place');
   const kinds = new Set(koerper().map((k) => k.dataset.platzBody));
-  assert.deepEqual([...kinds].sort(), ['loops', 'maschine', 'seq', 'stems', 'strudel', 'track'], 'six body kinds exist, leer has none');
+  assert.deepEqual([...kinds].sort(), ['input', 'maschine', 'seq', 'stems', 'strudel', 'track'], 'six body kinds exist; an empty place has its box, the loop player its own view');
   await zeige([T('stems', 'g4'), LEER, TRACK, T('stems', 'g4')], projekt());
   assert.deepEqual(sichtbar(), { 1: 'stems', 3: 'track', 4: 'stems' });
 });
@@ -96,20 +98,14 @@ test('strudel in place 1, 2, 3 or 4 shows the same module body, the strip is nam
     await zeige(p, projekt());
     assert.deepEqual(sichtbar(), { [n]: 'strudel' }, `place ${n}`);
     assert.equal(knotenAm(n).id, 'deck-c');
+    const marke = knotenAm(n).querySelector('.deckkopf .buchstabe');   // U3: the body names the place that holds it
+    assert.equal(marke.textContent, pultPlaceIds[n - 1]);
+    marke.textContent = '';
     dom.push(knotenAm(n).textContent);
     assert.equal(kopfText(n), 'STRUDEL');
     assert.equal(zugName(['deck/1', 'deck/2', 'pad/1', 'pad/2'][n - 1]), `${'ABCD'[n - 1]} strudel`);
   }
   assert.ok(dom.every((t) => t === dom[0]), 'the four runs show the same module DOM');
-});
-
-test('loops shows the deck of its group: a group whose LoopDeck.platz is 2 shows loop deck 2 even in place 3', async () => {
-  await zeige([TRACK, TRACK, T('loops', 'g3'), LEER], projekt());
-  assert.deepEqual(sichtbar(), { 1: 'track', 2: 'track', 3: 'loops' });
-  assert.equal(knotenAm(3).id, 'platz-loops2');
-  assert.equal(kopfText(3), 'LOOP 2');
-  await zeige([TRACK, TRACK, T('loops', 'g_unbekannt'), LEER], projekt());
-  assert.equal(knotenAm(3).id, 'platz-loops', 'a group the page does not know yet shows loop deck 1');
 });
 
 test('stems lists one row per group track, with fader and mute, and no LOAD', async () => {

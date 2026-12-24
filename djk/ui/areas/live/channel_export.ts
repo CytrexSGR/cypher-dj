@@ -1,45 +1,60 @@
-// Channel export: record a container strip (or the master) into a cell of a loop deck track. The core has ONE loop recorder, so the server keeps a queue in
+// Channel export: record a container strip (or the master) into a cell of a loop player track. The core has ONE loop recorder, so the server keeps a queue in
 // front of it: a press is checked in full (is there a cell left for it?) before anything is recorded, waits its turn, and when the core reports the finished
 // loop (/e/mitschnitt) the loop is loaded into its track with the normal loader (ladeZelle). The area owns one instance (LoopdeckBereich.kanalExport).
-//   POST /loopdeck/mitschnitt {deck: 1|2, spur: 1..4, quelle: 'container/1'..'container/4'|'master', beats}   -> {ok, auftrag: {id, zustand}}
-//   GET  /loopdeck/mitschnitt                                                                              -> {auftraege, belegt}
+//   POST /loopdeck/mitschnitt {track: 1..8, quelle: 'container/<n>' (every place)|'master', beats, abgriff?}   -> {ok, auftrag: {id, zustand}}
+//        (an order shows its track; `deck` and `spur` are refused)
+//        beats 0 = open length (ends with mitschnitt_ende); abgriff 'vor_fader' (default for a container) | 'hinter_fader' (the master has only this one)
+//   POST /loopdeck/mitschnitt_ende {id}                                                                    -> {ok, auftrag: {id, zustand}}
+//        ends an open order; with `cancel: true` it drops an order of fixed length instead: no cell is filled
+//   GET  /loopdeck/mitschnitt                                                                             -> {auftraege, belegt}
 // SSE {a: 'kanal_export', f: {auftraege, belegt}} on every change. A finished or failed order goes out once and then leaves the list.
-// Orders run first in, first out; at most one is `laeuft`. The order is sent to the recorder as /k/loop/rec with the sender of the press as `quelle`
+// The core records up to eight taps at once, so the orders of different tracks run at once; the orders of one track run first in, first out. The order is sent to the recorder as /k/loop/rec with the sender of the press as `quelle`
 // (the hook of a core event would otherwise send as andreas). A receipt 6 `ueberlappung` (the recorder is busy with another recording) keeps the order
-// waiting; it is sent again after the next /e/mitschnitt of any name. Any other refusal fails the order.
+// waiting; it is sent again after the next /e/mitschnitt of any name. Any other refusal fails the order (and only that one).
 import type { BereichKontext } from '../../http/router.ts';
 import { loopRecErlaubt } from '../../project/taktart_live.ts';
-import { LOOP_SPUREN } from '../../project/model.ts';
+import { oneTrackOf } from './loop_address.ts';
+import { pultPlaceIds, pultPlaceNumbers } from '../../../contract/pult.ts';
 
 type Wer = 'andreas' | 'cypher';
-export const KANAL_QUELLEN = ['container/1', 'container/2', 'container/3', 'container/4', 'master'] as const;
-export type KanalQuelle = (typeof KANAL_QUELLEN)[number];
-const KUERZEL: Record<KanalQuelle, string> = { 'container/1': 'a', 'container/2': 'b', 'container/3': 'c', 'container/4': 'd', master: 'm' };
+export type KanalQuelle = `container/${(typeof pultPlaceNumbers)[number]}` | 'master';
+export const KANAL_QUELLEN: readonly KanalQuelle[] = [...pultPlaceNumbers.map((n) => `container/${n}` as const), 'master'];
+export const KUERZEL = Object.fromEntries([...pultPlaceIds.map((id, i) => [`container/${i + 1}`, id.toLowerCase()]), ['master', 'm']]) as Record<KanalQuelle, string>;
 export const MAX_OFFEN = 8;
 const MAX_FREMD = 16;   // names of foreign recordings that are remembered at most (an event that never comes must not grow the set)
 
+export type Abgriff = 'vor_fader' | 'hinter_fader';
 export type AuftragZustand = 'wartet' | 'laeuft' | 'fertig' | 'gescheitert';
-export interface Auftrag { id: number; quelle: KanalQuelle; deck: 1 | 2; spur: number; beats: number; name: string; zustand: AuftragZustand;
-  ab_beat?: number; zelle?: number; grund?: string }
-interface Intern extends Auftrag { wer: Wer; kernId: number | null; parkiert: boolean; sendet: boolean; weck: boolean; slug: string | null }
+export interface Auftrag { id: number; quelle: KanalQuelle; abgriff: Abgriff; track: number; beats: number; name: string; zustand: AuftragZustand;
+  ab_beat?: number; zelle?: number; grund?: string; titel?: string }
+interface Intern extends Auftrag { herkunft: string; wer: Wer;kernId: number | null; parkiert: boolean; sendet: boolean; weck: boolean; slug: string | null; abbruch?: string;
+  recorded?: boolean }
 
 // what the area gives the queue (the queue never imports the area: no cycle)
 export interface KanalHost {
   riegel(wer: Wer): void;                       // Stop Cypher
   container(wer: Wer): Promise<void>;           // opens or creates the live container (projekt_offen when another project is open)
-  freieZellen(deck: 1 | 2, spur: number): number;
-  ladeZelle(deck: 1 | 2, ziel: { spur: number }, q: { loop: string }, wer: Wer): Promise<{ spur: number; zelle: number }>;
+  freieZellen(track: number): number;
+  ladeZelle(track: number, q: { loop: string }, wer: Wer): Promise<{ zelle: number }>;
   proTakt(): number;
   beat(): number | null;                        // the core beat now, null without a clock
   slug(): string | null;                        // the open project, null when none
+  herkunft(quelle: KanalQuelle): string;        // what a person calls the source now (`E SEQ`, `Master`)
+  benenne(loop: string, herkunft: string, beats: number): string | null;   // gives the recorded loop its title, null when it could not
   jetzt(): number;
 }
 
 const TEXTE: Record<string, string> = {
-  unbekannte_quelle: "quelle: 'container/1' to 'container/4' or 'master' expected",
+  unbekannte_quelle: `quelle: ${KANAL_QUELLEN.map((q) => `'${q}'`).join(', ')} expected`,
   unbekannte_beats: 'beats: not a recording length of this meter',
+  unbekannter_abgriff: "abgriff: 'vor_fader' or 'hinter_fader' expected (the master has only 'hinter_fader')",
+  auftrag_unbekannt: 'No such open order.',
+  nicht_offen_lang: 'That order has a fixed length; only an order with beats 0 is ended by hand.',
+  nicht_gestartet: 'That order has not started recording yet.',
   argument_ungueltig: 'Invalid argument.',
   argument_unbekannt: 'Unknown argument.',
+  open_length: 'That order has an open length: end it instead of cancelling it.',
+  already_recorded: 'That take is recorded already and is being loaded.',
   deck_voll: 'No empty cell left in that track (open orders count).',
   warteschlange_voll: `${MAX_OFFEN} orders are open already; wait for one to finish.`,
 };
@@ -65,8 +80,8 @@ export class KanalExport {
   constructor(ctx: BereichKontext, host: KanalHost) { this.ctx = ctx; this.host = host; }
 
   private sicht(a: Intern): Auftrag {
-    return { id: a.id, quelle: a.quelle, deck: a.deck, spur: a.spur, beats: a.beats, name: a.name, zustand: a.zustand,
-      ...(a.ab_beat !== undefined ? { ab_beat: a.ab_beat } : {}), ...(a.zelle !== undefined ? { zelle: a.zelle } : {}), ...(a.grund !== undefined ? { grund: a.grund } : {}) };
+    return { id: a.id, quelle: a.quelle, abgriff: a.abgriff, track: a.track, beats: a.beats, name: a.name, zustand: a.zustand,
+      ...(a.ab_beat !== undefined ? { ab_beat: a.ab_beat } : {}), ...(a.titel !== undefined ? { titel: a.titel } : {}),...(a.zelle !== undefined ? { zelle: a.zelle } : {}), ...(a.grund !== undefined ? { grund: a.grund } : {}) };
   }
   stand(): { auftraege: Auftrag[]; belegt: boolean } { return { auftraege: this.liste.map((a) => this.sicht(a)), belegt: this.fremdNamen.size > 0 }; }
   private melde(): void { this.ctx.verteile({ a: 'kanal_export', f: this.stand() }); }
@@ -84,13 +99,16 @@ export class KanalExport {
   // ---- the press --------------------------------------------------------------------------------------------------------------------------
 
   async annehmen(d: Record<string, unknown>, wer: Wer): Promise<{ code: number; j: unknown }> {
-    for (const k of Object.keys(d)) if (!['deck', 'spur', 'quelle', 'beats'].includes(k)) throw new KanalFehler(400, 'argument_unbekannt', `Unknown argument: ${k}`);
-    const deck = ganz(d, 'deck', 1, 2) as 1 | 2, spur = ganz(d, 'spur', 1, LOOP_SPUREN);
+    for (const k of Object.keys(d)) if (!['track', 'quelle', 'beats', 'abgriff'].includes(k)) throw new KanalFehler(400, 'argument_unbekannt', `Unknown argument: ${k}`);
+    const track = oneTrackOf(d);
     if (typeof d.quelle !== 'string' || !(KANAL_QUELLEN as readonly string[]).includes(d.quelle)) throw new KanalFehler(400, 'unbekannte_quelle');
     const quelle = d.quelle as KanalQuelle;
-    if (typeof d.beats !== 'number' || !loopRecErlaubt(this.host.proTakt()).includes(d.beats)) throw new KanalFehler(400, 'unbekannte_beats');
+    if (typeof d.beats !== 'number' || !(d.beats === 0 || loopRecErlaubt(this.host.proTakt()).includes(d.beats))) throw new KanalFehler(400, 'unbekannte_beats');
     const beats = d.beats;
-    const vorhanden = (): Intern | undefined => this.offen().find((a) => a.quelle === quelle && a.deck === deck && a.spur === spur);
+    // the tap point: a container is recorded in front of its fader unless told otherwise, the master has only the one behind the limiter
+    const abgriff = d.abgriff === undefined ? (quelle === 'master' ? 'hinter_fader' : 'vor_fader') : d.abgriff;
+    if ((abgriff !== 'vor_fader' && abgriff !== 'hinter_fader') || (quelle === 'master' && abgriff === 'vor_fader')) throw new KanalFehler(400, 'unbekannter_abgriff');
+    const vorhanden = (): Intern | undefined => this.offen().find((a) => a.quelle === quelle && a.abgriff === abgriff && a.track === track);
     const schon = (): { code: number; j: unknown } | null => {
       const a = vorhanden();
       if (a) return { code: 200, j: { ok: true, auftrag: { id: a.id, zustand: a.zustand } } };
@@ -103,12 +121,12 @@ export class KanalExport {
     await this.host.container(wer);
     const s1 = schon();   // the container may have taken a while: another press could have come in
     if (s1) return s1;
-    const reserviert = this.offen().filter((a) => a.deck === deck && a.spur === spur).length;
-    if (this.host.freieZellen(deck, spur) - reserviert < 1) throw new KanalFehler(409, 'deck_voll');
+    const reserviert = this.offen().filter((a) => a.track === track).length;
+    if (this.host.freieZellen(track) - reserviert < 1) throw new KanalFehler(409, 'deck_voll');
     const id = ++this.zaehler;
     const t = new Date(this.host.jetzt());
     const name = `k${KUERZEL[quelle]}-${zwei(t.getHours())}${zwei(t.getMinutes())}${zwei(t.getSeconds())}-${id}`;
-    const a: Intern = { id, quelle, deck, spur, beats, name, zustand: 'wartet', wer, kernId: null, parkiert: false, sendet: false, weck: false, slug: this.host.slug() };
+    const a: Intern = { herkunft: this.host.herkunft(quelle), id, quelle, abgriff, track, beats, name,zustand: 'wartet', wer, kernId: null, parkiert: false, sendet: false, weck: false, slug: this.host.slug() };
     this.liste.push(a);
     this.melde();
     this.pumpen();
@@ -123,16 +141,21 @@ export class KanalExport {
       const fremd = this.liste.filter((a) => a.slug !== null && a.slug !== s);
       if (fremd.length > 0) this.abschluss(fremd, 'gescheitert', 'projekt_gewechselt');
     }
-    if (this.liste.some((a) => a.zustand === 'laeuft')) return;
-    const a = this.liste.find((x) => x.zustand === 'wartet');
-    if (!a || a.parkiert || a.sendet) return;
-    void this.sende(a);
+    // one order per track at a time (first in, first out within a track); the tracks run beside each other
+    for (const a of this.liste) {
+      if (a.zustand !== 'wartet' || a.parkiert || a.sendet) continue;
+      const vor = this.liste.some((x) => x !== a && x.track === a.track
+        && (x.zustand === 'laeuft' || x.sendet || (x.zustand === 'wartet' && this.liste.indexOf(x) < this.liste.indexOf(a))));
+      if (!vor) void this.sende(a);
+    }
   }
+  // the tap text of the core: `container/<n>` is behind the fader, `container/<n>/vor_fader` in front of it, `master` behind the limiter
+  private abgriffText(a: Intern): string { return a.quelle !== 'master' && a.abgriff === 'vor_fader' ? `${a.quelle}/vor_fader` : a.quelle; }
   private async sende(a: Intern): Promise<void> {
     a.sendet = true; a.weck = false;
     let q: { status: number; grund: string } | null = null;
     try {
-      a.kernId = this.ctx.sende('/k/loop/rec', { quelle: a.wer, beats: a.beats, name: a.name, abgriff: a.quelle });
+      a.kernId = this.ctx.sende('/k/loop/rec', { quelle: a.wer, beats: a.beats, name: a.name, abgriff: this.abgriffText(a) });
       q = await this.ctx.warteQuittung(a.kernId, undefined, false, 400, true);
     } catch { q = null; }
     a.sendet = false;
@@ -150,8 +173,47 @@ export class KanalExport {
     }
     a.zustand = 'laeuft';
     const b = this.host.beat();
-    if (b !== null && Number.isFinite(b)) a.ab_beat = Math.ceil(b / a.beats - 1e-9) * a.beats;   // the core's rule: the next multiple of `beats`
+    if (b !== null && Number.isFinite(b)) {
+      const raster = a.beats === 0 ? this.host.proTakt() : a.beats;   // an open recording starts on the next bar
+      a.ab_beat = Math.ceil(b / raster - 1e-9) * raster;   // the core's rule: the next multiple of `beats`
+    }
     this.melde();
+  }
+
+  // ends an open recording (beats 0) on the next bar line; the loop then lands like any other (the /e/mitschnitt of its name)
+  async beenden(d: Record<string, unknown>, wer: Wer): Promise<{ code: number; j: unknown }> {
+    for (const k of Object.keys(d)) if (k !== 'id' && k !== 'cancel') throw new KanalFehler(400, 'argument_unbekannt', `Unknown argument: ${k}`);
+    const id = ganz(d, 'id', 1, 2 ** 31 - 1);
+    if (d.cancel !== undefined && typeof d.cancel !== 'boolean') throw new KanalFehler(400, 'argument_ungueltig', 'cancel: true or false expected');
+    const a = this.offen().find((x) => x.id === id);
+    if (!a) throw new KanalFehler(404, 'auftrag_unbekannt');
+    if (d.cancel === true) return this.cancel(a, wer);
+    if (a.beats !== 0) throw new KanalFehler(409, 'nicht_offen_lang');
+    if (a.zustand !== 'laeuft') throw new KanalFehler(409, 'nicht_gestartet');
+    this.host.riegel(wer);
+    // an end before the first bar line of the recording cancels it in the core (status 1, no loop): the order then fails with the clear reason
+    const jetzt = this.host.beat();
+    const frueh = a.ab_beat !== undefined && jetzt !== null && Number.isFinite(jetzt) && jetzt < a.ab_beat;
+    let q: { status: number; grund: string } | null = null;
+    try {
+      const kernId = this.ctx.sende('/k/loop/rec_ende', { quelle: wer, name: a.name });
+      q = await this.ctx.warteQuittung(kernId, undefined, false, 400, true);
+    } catch { q = null; }
+    if (!q) throw new KanalFehler(409, 'kein_kern');
+    if (q.status === 6) throw new KanalFehler(409, q.grund || 'abgelehnt');
+    if (frueh) a.abbruch = 'noch_nicht_begonnen';
+    return { code: 200, j: { ok: true, auftrag: { id: a.id, zustand: a.zustand } } };
+  }
+
+  // Drops an order of fixed length: its cell stays as it was. The core has no command that stops such a recording, so one that runs goes on to its end; its
+  // /e/mitschnitt then meets no order and nothing is loaded (the take stays in the loop library under its technical name).
+  private cancel(a: Intern, wer: Wer): { code: number; j: unknown } {
+    if (a.beats === 0) throw new KanalFehler(409, 'open_length');
+    if (a.recorded) throw new KanalFehler(409, 'already_recorded');   // the load into the cell is under way and cannot be taken back
+    this.host.riegel(wer);
+    this.abschluss([a], 'gescheitert', 'cancelled');
+    this.pumpen();
+    return { code: 200, j: { ok: true, auftrag: { id: a.id, zustand: a.zustand } } };
   }
 
   // ---- what the area passes on ------------------------------------------------------------------------------------------------------------
@@ -181,17 +243,20 @@ export class KanalExport {
     this.fremdNamen.delete(name);
     for (const x of this.liste) { x.parkiert = false; if (x.sendet) x.weck = true; }   // weck: an order that is just being sent must not park afterwards
     const a = this.liste.find((x) => x.name === name && (x.zustand === 'laeuft' || x.sendet));
-    if (a) { void this.fertig(a, status); return; }
+    if (a) { if (a.beats === 0 && Number.isFinite(Number(f.beats)) && Number(f.beats) > 0) a.beats = Number(f.beats); void this.fertig(a, status); return; }   // an open order shows the beats it got
     if (belegtVorher && this.fremdNamen.size === 0) this.melde();
     this.pumpen();
   }
   private async fertig(a: Intern, status: number): Promise<void> {
     a.zustand = 'laeuft';   // holds the recorder's turn while the loop is loaded
-    if (status !== 0) { this.abschluss([a], 'gescheitert', 'mitschnitt_gescheitert'); this.pumpen(); return; }
+    if (status !== 0) { this.abschluss([a], 'gescheitert', a.abbruch ?? 'mitschnitt_gescheitert'); this.pumpen(); return; }
     const s = this.host.slug();
     if (s !== null && a.slug !== null && s !== a.slug) { this.abschluss([a], 'gescheitert', 'projekt_gewechselt'); this.pumpen(); return; }
+    a.recorded = true;
+    const titel = this.host.benenne(a.name, a.herkunft, a.beats);   // before the load: the cell takes the loop's title
+    if (titel !== null) a.titel = titel;
     try {
-      const r = await this.host.ladeZelle(a.deck, { spur: a.spur }, { loop: a.name }, a.wer);   // a failure leaves the loop in the library
+      const r = await this.host.ladeZelle(a.track, { loop: a.name }, a.wer);   // a failure leaves the loop in the library
       this.abschluss([a], 'fertig', undefined, r.zelle);
     } catch (e) {
       this.abschluss([a], 'gescheitert', (e as { grund?: string }).grund ?? 'laden_fehlgeschlagen');

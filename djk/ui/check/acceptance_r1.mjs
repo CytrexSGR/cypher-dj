@@ -5,7 +5,7 @@
 //   node check/acceptance_r1.mjs --url http://127.0.0.1:48300 --teil 2 [--iso-ref <iso_ref, default: next to the core build>] [--bau <Kern-Bauordner>]  Slice 2
 //
 // Punkte Slice 1 (je mit Messwert; der Export läuft bei gestopptem Transport):
-//   AK1/AK3   leere Gruppe ändert den Export nicht (sha256 gleich; Kontrolle: Wiederholung des Exports gleich), Projekt steht auf /2; Migration einer /1-Datei (Laden, Heben, Speichern als /2)
+//   AK1/AK3   leere Gruppe ändert den Export nicht (sha256 gleich; Kontrolle: Wiederholung des Exports gleich), Projekt steht auf /4; a file of an old format is refused and left as it is
 //   Gruppieren s2 und s3 in g1 (Fader 0 dB) ändert den Pegel nicht: größte Abweichung gegen den Export davor <= 3e-6 (-110 dBFS)
 //   AK4       Gruppen-Fader -6,02 dB senkt die Spitze um 6,02 +-0,1 dB (Vorbedingung: Spitze vor der Änderung <= -3 dBFS, sonst ungültig); Negativ-Kontrolle: ohne Mitglieder ändert der Gruppen-Fader die Spitze um <= 0,05 dB
 //   AK20      Master-Fader -6,02 dB senkt die Spitze um 6,02 +-0,1 dB
@@ -161,7 +161,7 @@ async function lauf() {
   await aendern('R1 leere Gruppe', [{ befehl: 'gruppenspur_neu' }]);
   const E1 = await exportiere(0, 8);
   const p1 = await projektJetzt();
-  notiere('AK1/AK3 leere Gruppe: Export bitgleich (sha256), Projekt im Speicher cypherdj-projekt/2', kontrolle && sha(E0.datei) === sha(E1.datei) && p1.format === 'cypherdj-projekt/2' && p1.gruppen.length === 1,
+  notiere('AK1/AK3 leere Gruppe: Export bitgleich (sha256), Projekt im Speicher cypherdj-projekt/4', kontrolle && sha(E0.datei) === sha(E1.datei) && p1.format === 'cypherdj-projekt/4' && p1.gruppen.length === 1,
     `${sha(E0.datei).slice(0, 16)} gegen ${sha(E1.datei).slice(0, 16)}; format ${p1.format}; gruppen ${p1.gruppen.map((g) => g.id).join(',')}`);
   const gid = p1.gruppen[0].id;
 
@@ -381,28 +381,18 @@ async function aufnahmeRegress(bpm) {
   await ruf('POST', '/strudel', { text: 'silence', strom: 1 });
 }
 
+// A file of another format is refused and stays byte for byte as it is.
 async function migration(slugOffen) {
   const slugAlt = await neuesProjekt('r1-alt');
-  await aendern('R1 alt Aufbau', [{ befehl: 'spur_neu', art: 'audio', name: 'Alt1' }]);
-  await ruf('POST', '/proj/oeffnen', { slug: slugOffen }, CYPHER);              // gibt r1-alt frei, bevor die Datei auf der Platte umgeschrieben wird
+  await ruf('POST', '/proj/oeffnen', { slug: slugOffen }, CYPHER);              // releases r1-alt before its file is rewritten on disk
   const datei = path.join(wurzel, slugAlt, 'project.json');
   const j = JSON.parse(fs.readFileSync(datei, 'utf8'));
   j.format = 'cypherdj-projekt/1';
-  delete j.gruppen; delete j.master;
-  if (j.naechste_id) delete j.naechste_id.gruppe;
-  for (const s of j.spuren) delete s.ausgang;
   fs.writeFileSync(datei, JSON.stringify(j, null, 2));
-  const platteVorOeffnen = JSON.parse(fs.readFileSync(datei, 'utf8')).format;
+  const vorher = fs.readFileSync(datei);
   const op = await ruf('POST', '/proj/oeffnen', { slug: slugAlt }, CYPHER);
-  const platteNachOeffnen = JSON.parse(fs.readFileSync(datei, 'utf8')).format;
-  const p = (await ruf('GET', '/proj/aktuell')).j?.projekt;
-  notiere('Migration: /1-Datei öffnen → 200, im Speicher /2 mit gruppen [] und master 0 dB, die Spur bleibt',
-    op.code === 200 && p?.format === 'cypherdj-projekt/2' && Array.isArray(p.gruppen) && p.gruppen.length === 0 && p.master?.fader_db === 0 && p.spuren.length === 1,
-    `oeffnen ${grundVon(op)}; format ${p?.format}; gruppen ${JSON.stringify(p?.gruppen)}; master ${JSON.stringify(p?.master)}; spuren ${p?.spuren?.length}`);
-  await aendern('R1 alt Änderung', [{ befehl: 'spur_aendern', spur_id: p.spuren[0].id, fader_db: -3 }]);
-  const nachher = JSON.parse(fs.readFileSync(datei, 'utf8'));
-  notiere('Migration: die Datei war /1 (Negativ-Kontrolle: so geschrieben), nach einer Änderung steht auf der Platte cypherdj-projekt/2 mit gruppen und master', platteVorOeffnen === 'cypherdj-projekt/1' && nachher.format === 'cypherdj-projekt/2' && Array.isArray(nachher.gruppen) && nachher.master?.fader_db === 0,
-    `Platte vor dem Öffnen ${platteVorOeffnen}, direkt nach dem Öffnen ${platteNachOeffnen}, nach der Änderung ${nachher.format}, gruppen ${JSON.stringify(nachher.gruppen)}, master ${JSON.stringify(nachher.master)}`);
+  notiere('A file of an old format is refused with 409 projekt_ungueltig and left byte for byte',
+    op.code === 409 && grundVon(op).includes('projekt_ungueltig') && fs.readFileSync(datei).equals(vorher), `oeffnen ${grundVon(op)}`);
 }
 
 // ===================================================================================================================================================================

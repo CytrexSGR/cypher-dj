@@ -32,9 +32,13 @@ struct Ring {
 // Ein Prozess: Kern + Betrieb, startet, läuft n Zyklen, stirbt (alles weg, Datei bleibt).
 cdj::Wiederaufnahme lauf(const std::string& pfad, int zyklen, bool ki_stoppen = false, bool* ki_nachher = nullptr) {
   Ring r;
-  cdj::Befehlsring bef;
-  cdj::Ereignisring ere;
-  cdj::Kern kern(128.0, r.k, &bef, &ere);
+  // Heap, as the core process does (main.cpp): the event ring alone is several MB and the core grows with the number of
+  // places, so as locals these three did not fit into the 8 MB default stack any more at nine places.
+  const auto befehle = std::make_unique<cdj::Befehlsring>();
+  const auto ereignisse = std::make_unique<cdj::Ereignisring>();
+  const auto kern_heap = std::make_unique<cdj::Kern>(128.0, r.k, befehle.get(), ereignisse.get());
+  cdj::Befehlsring& bef = *befehle;
+  cdj::Kern& kern = *kern_heap;
   cdj::Betrieb b;
   const cdj::Wiederaufnahme w = b.starte(pfad, kern);
   if (ki_stoppen) {  // Andreas drückt Stop Cypher

@@ -36,5 +36,5 @@ test('REC sends { aktion: rec, beats, name } without summe or quelle and loads n
 });
 
 test('the LOOPS tab still loads into a loop deck cell', () => {
-  assert.match(rec, /ladeInDeck\(n, \{ loop: l\.name \}\)/);
+  assert.match(rec, /baueZielKnoepfe\(\{ inhalt: \(\) => \(\{ loop: l\.name \}\)/);
 });

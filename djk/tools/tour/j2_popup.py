@@ -28,7 +28,7 @@ _ZYKLUS_HZ = RATE / _SCHEIBE_FRAMES                         # one cycle per slic
 SCHEIBEN_HZ = tuple(round(330.0 * 2 ** (k / 3) / _ZYKLUS_HZ) * _ZYKLUS_HZ for k in range(SCHEIBEN_N))      # 329 Hz up to 1664 Hz, a third of an octave apart
 SCHEIBEN_GRENZEN = [k * SCHEIBEN_BEATS / SCHEIBEN_N for k in range(SCHEIBEN_N)]     # what teilung 1/8 of a 4 beat cell makes: 0, 0.5 .. 3.5
 SCHEIBEN_PEGEL = 0.5
-TEST_DECK, TEST_SPUR, TEST_ZELLE = 1, 4, 1                  # track 4 of deck 1 is free: the set uses tracks 1 to 3
+TEST_TRACK, TEST_ZELLE = 4, 1                              # track 4 of the player is free: the set uses 1 to 3 and 5 to 7
 FADER_AUS_DB = -200
 MASTER_BPM = 128                                            # the tempo of the library loops: no stretch
 WARP_BPM = 112                                              # the cell has to follow this, 6/7 of its own length at 128
@@ -199,10 +199,10 @@ def _loesche(pfad):
         pass
 
 
-def _deck_db(t, kanal="deck/1"):
-    """Highest level of the last second on one channel of GET /pegel, or None."""
+def _deck_db(t):
+    """Highest level of the last second on the strip of the loop player (GET /pegel), or None."""
     a = t.ruf("GET", "/pegel?sek=1", timeout=10, erwartet=J2.FEHLCODES)
-    w = ((a.j or {}).get("kanaele") or {}).get(kanal) if isinstance(a.j, dict) else None
+    w = ((a.j or {}).get("kanaele") or {}).get(J2.LOOP_STRIP) if isinstance(a.j, dict) else None
     m = w.get("max_db") if isinstance(w, dict) else None
     return float(m) if isinstance(m, (int, float)) else None
 
@@ -221,12 +221,11 @@ def _tempo(t, bpm, frist_s=40):
         raise AssertionError(f"the master tempo did not reach {bpm} (clock shows {_master_bpm(t)})")
 
 
-def _spur_zeile(t, spur=TEST_SPUR, deck=TEST_DECK):
-    """The track of the loop deck as /loopdeck/stand shows it (a dict), or {}."""
+def _spur_zeile(t, track=TEST_TRACK):
+    """A track of the loop player as /loopdeck/stand shows it (a dict), or {}."""
     lt = t.ruf("GET", "/loopdeck/stand", erwartet=J2.FEHLCODES).j
-    d = ((lt or {}).get("decks") or {}).get(str(deck)) if isinstance(lt, dict) else None
-    s = (d or {}).get("spuren") or []
-    return s[spur - 1] if len(s) >= spur and isinstance(s[spur - 1], dict) else {}
+    s = (((lt or {}).get("player") or {}) if isinstance(lt, dict) else {}).get("tracks") or []
+    return s[track - 1] if len(s) >= track and isinstance(s[track - 1], dict) else {}
 
 
 def _zelle_zeile(t):
@@ -235,17 +234,16 @@ def _zelle_zeile(t):
 
 
 def _ruhe(t, z):
-    """Only deck 1 may be heard: its channel fader open, the other containers closed, the Strudel streams and the SEQ pattern quiet, all loop cells stopped.
+    """Only the loop player may be heard: its fader open, the other containers closed, the Strudel streams and the SEQ pattern quiet, all loop cells stopped.
     The faders are the DJ's hands (andreas, counted in the report)."""
-    for pfad, db in (("deck/1/fader", 0), ("deck/2/fader", FADER_AUS_DB), ("pad/1/fader", FADER_AUS_DB), ("pad/2/fader", FADER_AUS_DB)):
+    for pfad, db in ((p, 0 if p == J2.CONTAINER[0] else FADER_AUS_DB) for p in J2.CONTAINER):
         a = J2._fader(t, z, pfad, db)
         if not a.ok:
             raise AssertionError(f"POST /regler {pfad} answered {a.code} {a.grund or ''}".strip())
     for strom in J2.STROEME:
         t.ruf("POST", "/strudel", {"strom": strom, "text": "silence"}, erwartet=J2.FEHLCODES)
     t.ruf("POST", "/seq/szene", {"slot": 1, "aktion": "starten"}, erwartet=J2.FEHLCODES)
-    for d in J2.DECKS:
-        t.ruf("POST", "/loopdeck/stopp", {"deck": d}, erwartet=J2.FEHLCODES)
+    t.ruf("POST", "/loopdeck/stopp", {}, erwartet=J2.FEHLCODES)
     if not _warte_still(t):
         raise AssertionError("the master did not go quiet after the loop cells were stopped")
 
@@ -259,7 +257,7 @@ def _warte_still(t, frist_s=25):
 
 
 def _test_zelle(t, z):
-    """The synthetic loop as cell 1 of track 4 on deck 1 (loaded once per tour). Returns the track id."""
+    """The synthetic loop as cell 1 of track 4 of the player (loaded once per tour). Returns the track id."""
     if z.sc_spur is not None:
         return z.sc_spur
     ordner = Path(t.instanz.shm) / "loops"
@@ -269,8 +267,8 @@ def _test_zelle(t, z):
         return a.code == 200 and any(isinstance(e, dict) and e.get("name") == SCHEIBEN_LOOP and e.get("ladbar") for e in (a.j or []))
     if not t.warte_bis(da, 15, "the test loop in /loops"):
         raise AssertionError(f"the loop {SCHEIBEN_LOOP} written to the loop folder is not listed as ladbar by GET /loops")
-    J2._muss(t, "POST", "/loopdeck/raster", {"deck": TEST_DECK, "raster": "1/4"})
-    J2._muss(t, "POST", "/loopdeck/laden", {"deck": TEST_DECK, "spur": TEST_SPUR, "zelle": TEST_ZELLE, "quelle": {"loop": SCHEIBEN_LOOP}})
+    J2._muss(t, "POST", "/loopdeck/raster", {"raster": "1/4"})
+    J2._muss(t, "POST", "/loopdeck/laden", {"track": TEST_TRACK, "zelle": TEST_ZELLE, "quelle": {"loop": SCHEIBEN_LOOP}})
     if not t.warte_bis(lambda: isinstance(_zelle_zeile(t).get("frames"), int) and _zelle_zeile(t)["frames"] > 0, 20, "the test cell decoded"):
         raise AssertionError(f"the test cell did not finish loading: {_zelle_zeile(t)}")
     sid = _spur_zeile(t).get("spur_id")
@@ -281,15 +279,15 @@ def _test_zelle(t, z):
 
 
 def _zelle_start(t, frist_s=20):
-    """Launch the test cell and wait until the channel of deck 1 is heard."""
-    if not t.warte_bis(lambda: t.ruf("POST", "/loopdeck/start", {"deck": TEST_DECK, "spur": TEST_SPUR, "zelle": TEST_ZELLE}).ok, 10, "the cell launches"):
+    """Launch the test cell and wait until the loop player is heard."""
+    if not t.warte_bis(lambda: t.ruf("POST", "/loopdeck/start", {"track": TEST_TRACK, "zelle": TEST_ZELLE}).ok, 10, "the cell launches"):
         raise AssertionError("POST /loopdeck/start was refused for the test cell")
     if not t.warte_bis(lambda: (_deck_db(t) or -200.0) > laeufer.STUMM_DB, frist_s, "the test cell is heard"):
-        raise AssertionError("the test cell was launched but deck 1 stays silent")
+        raise AssertionError("the test cell was launched but the loop player stays silent")
 
 
 def _zelle_stopp(t):
-    t.ruf("POST", "/loopdeck/stopp", {"deck": TEST_DECK, "spur": TEST_SPUR}, erwartet=J2.FEHLCODES)
+    t.ruf("POST", "/loopdeck/stopp", {"track": TEST_TRACK}, erwartet=J2.FEHLCODES)
     if not _warte_still(t):
         raise AssertionError("the test cell was stopped but the master stays audible")
 
@@ -335,15 +333,15 @@ def _popup(t, z, p):
             basis = _deck_db(t)
             w["pegel_basis_db"] = basis
             # a strip fader of the pop-up: -12 dB
-            J2._muss(t, "POST", "/loopdeck/spur", {"deck": TEST_DECK, "spur": TEST_SPUR, "fader_db": -12})
+            J2._muss(t, "POST", "/loopdeck/spur", {"track": TEST_TRACK, "fader_db": -12})
             J2.time.sleep(1.4)
             fader = _deck_db(t)
-            J2._muss(t, "POST", "/loopdeck/spur", {"deck": TEST_DECK, "spur": TEST_SPUR, "fader_db": 0})
+            J2._muss(t, "POST", "/loopdeck/spur", {"track": TEST_TRACK, "fader_db": 0})
             # the strip's mute
-            J2._muss(t, "POST", "/loopdeck/spur", {"deck": TEST_DECK, "spur": TEST_SPUR, "mute": True})
+            J2._muss(t, "POST", "/loopdeck/spur", {"track": TEST_TRACK, "mute": True})
             J2.time.sleep(1.4)
             mute = _deck_db(t)
-            J2._muss(t, "POST", "/loopdeck/spur", {"deck": TEST_DECK, "spur": TEST_SPUR, "mute": False})
+            J2._muss(t, "POST", "/loopdeck/spur", {"track": TEST_TRACK, "mute": False})
             # the CLIP tab: the cell's name and gain go through POST /session/zelle; the gain is heard after the next launch
             _zelle_felder(t, z, {"name": "tour slices", "gain_db": -6})
             w["name_im_stand"] = _zelle_zeile(t).get("name")
@@ -407,7 +405,7 @@ def _stueck_spielen(t, aktion, **koerper):
     if aktion == "start":
         _zelle_start(t)
     else:
-        ruf = dict(deck=TEST_DECK, spur=TEST_SPUR, **koerper)
+        ruf = dict(track=TEST_TRACK, **koerper)
         if not t.warte_bis(lambda: t.ruf("POST", "/loopdeck/sprung", ruf).ok, 10, "the slice launch is accepted"):
             letzter = t.ruf("POST", "/loopdeck/sprung", ruf)
             raise AssertionError(f"POST /loopdeck/sprung {koerper} answered {letzter.code} {letzter.grund or ''}".strip())

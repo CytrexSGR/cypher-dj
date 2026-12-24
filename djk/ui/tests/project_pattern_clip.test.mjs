@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { pruefeProjekt, kanonisch } from '../project/model.ts';
+import { musterAbdruck } from '../project/pattern_clip.ts';
 import { wende } from '../project/patch.ts';
 import { rbNorm } from '../project/rb_mapping.ts';
 import { musterZuEreignissen } from '../../generator/src/pattern_ereignisse.mjs';
@@ -18,7 +19,7 @@ const meldungen = [];
 const ctx = { musterUebersetze: musterZuEreignissen, kitKlaenge, musterMeldung: (m) => meldungen.push(m) };
 
 function projekt() {
-  const p = specProjekt(); p.format = 'cypherdj-projekt/2'; p.gruppen = []; p.master = { fader_db: 0 };
+  const p = specProjekt();
   p.spuren[1].geraet = { art: 'intern', name: 'rb338', parameter: {} };   // s2 = RB-338 bass
   p.spuren.push({ id: 's4', nr: 4, name: 'Kit', farbe: '#3b8de0', art: 'instrument', geraet: { art: 'intern', name: 'kit', kit: 'minikit' },
     fader_db: 0, pan: 0, mute: false, solo: false, clips: [] });
@@ -208,8 +209,12 @@ test('model: muster is checked on load (code text, ohne_ziel list, no foreign ke
     const q = kopie(ok); q.spuren[1].clips.at(-1).muster = kaputt;
     assert.ok(!('projekt' in pruefeProjekt(q)), JSON.stringify(kaputt));
   }
-  const eins = kopie(ok); eins.format = 'cypherdj-projekt/1';
-  assert.ok(!('projekt' in pruefeProjekt(eins)), 'muster exists only from /2 on');
+});
+
+test('a fingerprint stored before chance, repeat and offset counted stays valid for notes without them', () => {
+  const clip = { noten: [{ id: 'n1', beat: 0, laenge: 1, ton: 48, vel: 114 }, { id: 'n2', beat: 1, laenge: 0.5, ton: 52, vel: 64 }],
+    huellkurven: [{ ziel: 'spur_pan', punkte: [{ beat: 0, wert: 0.5 }] }] };
+  assert.equal(musterAbdruck(clip), '2525e07cae808c515eb6d5f63493b215');
 });
 
 test('hand work is not replaced silently: a changed note, a changed or added envelope, a new pattern over it all refuse; ueberschreiben replaces; an untouched or only moved clip generates again', () => {
@@ -227,6 +232,9 @@ test('hand work is not replaced silently: a changed note, a changed or added env
     'a note is added': [{ befehl: 'noten_neu', clip_id: c.id, noten: [{ beat: 3.5, laenge: 0.25, ton: 60, vel: 90 }] }],
     'an envelope is added': [{ befehl: 'huellkurve_setzen', clip_id: c.id, ziel: 'spur_pan', punkte: [{ beat: 0, wert: 0.2 }, { beat: 4, wert: -0.2 }] }],
     'the generated envelope is deleted': [{ befehl: 'huellkurve_loeschen', clip_id: c.id, ziel: 'geraet.cutoff' }],
+    'a note gets a chance': [{ befehl: 'noten_aendern', clip_id: c.id, noten: [{ id: c.noten[0].id, chance: 50 }] }],
+    'a note gets a repeat': [{ befehl: 'noten_aendern', clip_id: c.id, noten: [{ id: c.noten[0].id, wdh: 2 }] }],
+    'a note gets an offset': [{ befehl: 'noten_aendern', clip_id: c.id, noten: [{ id: c.noten[0].id, versatz: 12 }] }],
   };
   for (const [was, b] of Object.entries(edits)) {
     let e;

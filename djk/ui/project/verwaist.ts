@@ -2,12 +2,12 @@
 // (GET /proj/verwaist), the check the command verwaist_raeumen makes inside its draft (so a race is refused, not applied), and the check a place swap makes
 // before it removes the machine that leaves the place.
 //
-// What may go: a machine (its cells are the content, the box backup of the server keeps them), an empty SEQ deck. What never goes by this path: a loop
-// deck and the strudel module (reused, at most 1 or 2 of them), a module, a SEQ deck that holds patterns, and anything that a scene, a clip or a send from
-// outside still uses.
+// What may go: a machine (its cells are the content, the box backup of the server keeps them), an empty SEQ deck. What never goes by this path: the
+// strudel module (unique and reused), a module, a SEQ deck that holds patterns, and anything that a scene, a clip or a send from outside still uses.
+// The loop player is never a leftover: it cannot leave its place.
 import { alleInserts, platzVonGruppe, type Gruppe, type Projekt, type Return, type Spur } from './model.ts';
 
-export type VerwaistArt = 'maschine' | 'seq' | 'loops' | 'strudel' | 'stems' | 'sonst';
+export type VerwaistArt = 'maschine' | 'seq' | 'strudel' | 'stems' | 'sonst';
 
 export interface VerwaisteGruppe {
   gruppe_id: string;
@@ -41,7 +41,7 @@ export function baumVon(p: Projekt, gruppeId: string): Baum {
 }
 
 export function artVon(g: Gruppe): VerwaistArt {
-  return g.maschine ? 'maschine' : g.seq ? 'seq' : g.loopdeck ? 'loops' : g.strudel ? 'strudel' : g.modul ? 'stems' : 'sonst';
+  return g.maschine ? 'maschine' : g.seq ? 'seq' : g.strudel ? 'strudel' : g.modul ? 'stems' : 'sonst';
 }
 
 const clipsVon = (s: Spur): number => s.clips.length + (s.takes ?? []).reduce((n, t) => n + t.clips.length, 0);
@@ -50,7 +50,6 @@ const clipsVon = (s: Spur): number => s.clips.length + (s.takes ?? []).reduce((n
 export function behaltenGrund(p: Projekt, g: Gruppe, b: Baum = baumVon(p, g.id)): string | null {
   const art = artVon(g);
   if (g.ausgang) return 'it is not a top group';
-  if (art === 'loops') return 'a loop deck is reused (at most 2) and keeps its loops';
   if (art === 'strudel') return 'the strudel module is unique and reused';
   if (art === 'stems') return 'a module comes back with platz_setzen stems';
   if (art === 'sonst') return 'a group without a deck marker is not a place leftover';

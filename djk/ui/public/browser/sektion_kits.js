@@ -5,6 +5,7 @@
 import { baueAbschnitt, holeAbschnitt } from './abschnitt.js';
 import { bestaetige } from '../dock/bestaetigen.js';
 import { routeFuerDatei, echterSender } from './einwurf.js';
+import { zaehlText as anzahlText } from '../format_text.js';
 
 export const NICHT_DA = 'Not available in this build yet';
 export const KITS_NICHT_DA = 'Kits are not available in this build yet';
@@ -61,7 +62,7 @@ export async function importiereKit(host, datei, opt = {}) {
   if (!ok2(u) || u.j?.ok === false) { const text = u.j?.text || `The import failed (${u.status || 'no connection'})`; host.melde(text, true); return { status: 'fehler', text }; }
   const u2 = u.j?.umbenannt;
   const uebrigZip = Array.isArray(u.j?.uebrig) && u.j.uebrig.length > 0 ? `. ${uebrigText(u.j.uebrig)}` : '';
-  const text = route.art === 'kitzip' ? `Kit "${u.j?.name}" made with ${u.j?.pads} pads${u2 ? ` (named "${u2.neu}", "${u2.alt}" was taken)` : ''}${uebrigZip}` : u2 ? `Kit "${u2.alt}" was installed as "${u2.neu}" because another kit had that name.` : u.j?.neu === false ? `Kit "${u.j.name}" is already installed.` : `Kit "${u.j?.name}" installed.`;
+  const text = route.art === 'kitzip' ? `Kit "${u.j?.name}" made with ${anzahlText(u.j?.pads, 'pad')}${u2 ? ` (named "${u2.neu}", "${u2.alt}" was taken)` : ''}${uebrigZip}` : u2 ? `Kit "${u2.alt}" was installed as "${u2.neu}" because another kit had that name.` : u.j?.neu === false ? `Kit "${u.j.name}" is already installed.` : `Kit "${u.j?.name}" installed.`;
   host.melde(text, false);
   return { status: 'ok', name: u.j?.name, text };
 }
@@ -95,7 +96,7 @@ export async function kitAusOrdner(host, dienste, fragName) {
   if (r.status === 404 && !(r.j?.grund ?? r.j?.fehler)) return { status: 'nicht_da' };
   if (!ok2(r) || r.j?.ok === false) { const text = FEHLER(r); host.melde(text, true); return { status: 'fehler', text }; }
   const uebrig = Array.isArray(r.j?.uebrig) ? r.j.uebrig : [];
-  const text = ergebnisText(r.j, uebrig, `Kit ${r.j.name} made with ${r.j.pads} pads`);
+  const text = ergebnisText(r.j, uebrig, `Kit ${r.j.name} made with ${anzahlText(r.j.pads, 'pad')}`);
   host.melde(text, false);
   return { status: 'ok', name: r.j.name, pads: r.j.pads, uebrig, text };
 }
@@ -111,7 +112,7 @@ export async function haengeOrdnerAn(host, dienste, k, frag) {
   if (!ok2(r) || r.j?.ok === false) { const text = FEHLER(r); host.melde(text, true); return { status: 'fehler', text }; }
   const uebrig = Array.isArray(r.j?.uebrig) ? r.j.uebrig : [];
   const n = r.j?.angehaengt ?? 0;
-  const text = ergebnisText(r.j, uebrig, `${n} sound${n === 1 ? '' : 's'} added to the kit ${r.j.name}, now ${r.j.pads} pads`);
+  const text = ergebnisText(r.j, uebrig, `${n} sound${n === 1 ? '' : 's'} added to the kit ${r.j.name}, now ${anzahlText(r.j.pads, 'pad')}`);
   host.melde(text, false);
   return { status: 'ok', name: r.j.name, pads: r.j.pads, angehaengt: n, uebrig, text };
 }

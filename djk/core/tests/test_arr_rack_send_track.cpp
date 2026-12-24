@@ -3,7 +3,7 @@
 // Method: the share is the SAME signal as the stream, so a correct strip puts the share into its pair with exactly the dry's gains: pair == the dry pair of the same run, sample for sample (1e-6).
 // Cases:
 //  S1 track fader -6 dB: both pairs carry x0.5012 of the stream (the factor is read off the dry), and the two sends are separate (send 1 does not see send 0)
-//  S2 pan: centre x0.70711 per channel, hard left: all in the left channel, none in the right (the pan law of the strip)
+//  S2 pan: centre x1 per channel, hard left: all in the left channel, none in the right (the pan law of the strip)
 //  S3 mute and solo of another track: the share fades with the dry over ARR_STUMM_BLENDE = 480 samples to exactly 0 and comes back
 //  S4 group fader -6 dB, a muted group, and a group nested in a group: the share carries the product of the enclosing groups' fader and fade, as the dry
 //  S5 a stream without a send flag: the pairs are not touched (sentinel), dj_rack_da is false, the DJ pair is bit-identical to a run that never hands the pairs
@@ -27,9 +27,9 @@ using namespace arrtest;
 using cdj::ArrArt;
 
 static constexpr int64_t V = 537;
-static constexpr int KAN = 4;
+static constexpr int KAN = cdj::PULT_PLACES;   // one DJ output per place of pult.json
 static constexpr int STROM = 5;                      // the stream of track 1
-static constexpr float MITTE = 0.70710678f;
+static constexpr float MITTE = 1.0f;   // the track strip at centre pan: 0 dB (balance law)
 static constexpr float SENTINEL = 7.0f;
 #define TR(n) auto n##_p = std::make_unique<Treiber>(); Treiber& n = *n##_p;
 

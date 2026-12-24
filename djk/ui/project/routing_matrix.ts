@@ -4,6 +4,7 @@
 import { BefehlFehler } from './commands.ts';
 import { alleInserts, type Insert, type InsertTraeger, type Projekt, type Send } from './model.ts';
 import { nachkommen, schluesselErlaubt, type SchluesselFrage } from './routing_rules.ts';
+import { pultPlaces, pultStreamKind, pultStreamNumbers } from '../../contract/pult.ts';
 
 export interface ZielZelle { ziel: string; aktiv: boolean; erlaubt: boolean; grund?: string; text?: string }
 export interface Option { quelle: string; nr: number; punkt: 'pre' | 'post'; erlaubt: boolean; grund?: string; text?: string }
@@ -19,9 +20,10 @@ export interface RoutingMatrix {
   rev: number; ziele: { wert: string; name: string }[]; returns: { id: string; nr: number; name: string; pre: boolean }[]; straenge: Strang[];
 }
 
-// the numbers a key can name besides the strips of the project: DJ decks 1..4 and the arrangement groups erz/1..4 (the rules answer each one)
-const DJ_DECKS = 4;
-const DJ_ERZ = 4;
+// the numbers a key can name besides the strips of the project: the DJ places (key deck/<n>, n = place) and the streams of kind kit, instrument and production
+// (erz/1..4 today)
+const DJ_DECKS = pultPlaces;
+const DJ_KEY_STREAMS = pultStreamNumbers.filter((n) => ['kit', 'instrument', 'production'].includes(pultStreamKind[String(n) as keyof typeof pultStreamKind]));
 
 const sends = (l: Send[] | undefined): Strang['sends'] => (l ?? []).map((x) => ({ return_id: x.id, db: x.db }));
 const stufen = (st: InsertTraeger): Insert[] => (st.inserts ?? []).filter((i) => i.art !== 'bk');
@@ -39,7 +41,7 @@ function optionenVon(p: Projekt, traegerId: string, insert: Insert): Option[] {
   for (const g of p.gruppen ?? []) for (const punkt of ['pre', 'post'] as const) fragen.push({ quelle: 'grp', nr: g.nr, punkt });
   for (const r of p.returns ?? []) for (const punkt of ['pre', 'post'] as const) fragen.push({ quelle: 'ret', nr: r.nr, punkt });
   for (let n = 1; n <= DJ_DECKS; n++) fragen.push({ quelle: 'deck', nr: n, punkt: 'post' });
-  for (let n = 1; n <= DJ_ERZ; n++) fragen.push({ quelle: 'erz', nr: n, punkt: 'post' });
+  for (const n of DJ_KEY_STREAMS) fragen.push({ quelle: 'erz', nr: n, punkt: 'post' });
   return fragen.map((f) => {
     const a = schluesselErlaubt(p, traegerId, f, insert);
     return { quelle: f.quelle, nr: f.nr, punkt: f.punkt, erlaubt: a === null, ...(a ? { grund: a.grund, text: a.text } : {}) };

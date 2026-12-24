@@ -7,9 +7,9 @@ import { fuehreListeAus, BefehlFehler } from '../project/commands.ts';
 import { Verlauf, aendere, rueckgaengig } from '../project/history.ts';
 import { verwaisteGruppen } from '../project/verwaist.ts';
 import { uebersetze } from '../project/playback.ts';
-import { tmpOrdner } from './support/project.mjs';
+import { tmpOrdner, livePlayer } from './support/project.mjs';
 
-const live = () => { const p = neuesProjekt('x'); p.live = true; p.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]; return p; };
+const live = () => livePlayer([{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }]);
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
 const fehler = (p, ...b) => { try { fuehreListeAus(p, b); } catch (e) { assert.ok(e instanceof BefehlFehler, String(e)); return e; } return assert.fail('not refused'); };
 const kopie = (x) => JSON.parse(JSON.stringify(x));
@@ -53,19 +53,18 @@ test('verwaisteGruppen: a parked machine is listed with its tree, its content an
   assert.equal(v.grund, undefined);
 });
 
-test('verwaisteGruppen: loop decks, the strudel module and decks with patterns are kept, with the reason', () => {
-  let p = lauf(live(), { befehl: 'platz_setzen', platz: 1, typ: 'loops' }, { befehl: 'platz_setzen', platz: 2, typ: 'strudel' });
-  p = lauf(p, { befehl: 'platz_setzen', platz: 1, typ: 'leer' }, { befehl: 'platz_setzen', platz: 2, typ: 'leer' });
+test('verwaisteGruppen: a parked strudel module is kept, with the reason; the loop player is never a leftover', () => {
+  let p = lauf(live(), { befehl: 'platz_setzen', platz: 2, typ: 'strudel' });
+  p = lauf(p, { befehl: 'platz_setzen', platz: 2, typ: 'leer' });
+  assert.deepEqual(verwaisteGruppen(p).map((v) => v.art), ['strudel']);
   const art = Object.fromEntries(verwaisteGruppen(p).map((v) => [v.art, v]));
-  assert.equal(art.loops.urteil, 'behalten');
-  assert.match(art.loops.grund, /loop deck/);
   assert.equal(art.strudel.urteil, 'behalten');
   assert.match(art.strudel.grund, /strudel/);
 });
 
 test('verwaisteGruppen: an empty parked SEQ deck is removable, one with a pattern track is kept', () => {
   let p = lauf(live(), { befehl: 'seq_anlegen', platz: 1 });
-  const gid = p.gruppen[0].id;
+  const gid = p.gruppen.find((g) => g.seq).id;
   p = lauf(p, { befehl: 'platz_setzen', platz: 1, typ: 'leer' });
   assert.equal(verwaisteGruppen(p)[0].urteil, 'entfernbar');
   p = lauf(p, { befehl: 'seq_folge_neu', gruppe_id: gid, name: 'p1', geraet: { art: 'intern', name: 'bk', graph: 'synth-mono', parameter: {} } });
@@ -108,7 +107,7 @@ test('verwaist_raeumen: removes tracks, group and owned returns of every removab
   valide(r.projekt);
   assert.deepEqual(verwaisteGruppen(r.projekt), []);
   assert.deepEqual(mAn(r.projekt).map((g) => g.id), [platziert]);
-  assert.equal(r.projekt.spuren.length, 2, 'only the two units of the placed machine are left');
+  assert.equal(r.projekt.spuren.filter((s) => s.ausgang?.id !== r.projekt.loopplayer).length, 2, 'only the two units of the placed machine are left');
   assert.ok(r.projekt.returns.every((x) => x.gruppe === platziert), 'no return of a removed group is left');
   // the translation is the same (a parked machine is not part of the playback)
   const a = uebersetze(p, opt()), b = uebersetze(r.projekt, opt());
@@ -130,17 +129,17 @@ test('verwaist_raeumen {gruppe_ids}: only the named ones; a placed, a missing an
   const platziert = lauf(live(), { befehl: 'maschine_neu', platz: 1, typ: 'rb338' });
   assert.equal(fehler(platziert, { befehl: 'verwaist_raeumen', gruppe_ids: [platziert.plaetze[0].gruppe] }).grund, 'nicht_verwaist');
   assert.equal(fehler(p, { befehl: 'verwaist_raeumen', gruppe_ids: ['g999'] }).grund, 'gruppe_unbekannt');
-  const loops = lauf(lauf(live(), { befehl: 'platz_setzen', platz: 1, typ: 'loops' }), { befehl: 'platz_setzen', platz: 1, typ: 'leer' });
-  assert.equal(fehler(loops, { befehl: 'verwaist_raeumen', gruppe_ids: [loops.gruppen[0].id] }).grund, 'verwaist_behalten');
+  const strudel = lauf(lauf(live(), { befehl: 'platz_setzen', platz: 1, typ: 'strudel' }), { befehl: 'platz_setzen', platz: 1, typ: 'leer' });
+  assert.equal(fehler(strudel, { befehl: 'verwaist_raeumen', gruppe_ids: [strudel.gruppen.find((g) => g.strudel).id] }).grund, 'verwaist_behalten');
   assert.equal(fehler(p, { befehl: 'verwaist_raeumen', gruppe_ids: [] }).grund, 'argument_ungueltig');
   assert.equal(fehler(p, { befehl: 'verwaist_raeumen', bogus: 1 }).grund, 'argument_unbekannt');
 });
 
 test('verwaist_raeumen without anything to remove changes nothing and is no error; a kept group stays', () => {
-  const loops = lauf(lauf(live(), { befehl: 'platz_setzen', platz: 1, typ: 'loops' }), { befehl: 'platz_setzen', platz: 1, typ: 'leer' });
-  const r = lauf(loops, { befehl: 'verwaist_raeumen' });
-  assert.equal(r.gruppen.length, loops.gruppen.length);
-  assert.equal(fuehreListeAus(live(), [{ befehl: 'verwaist_raeumen' }]).projekt.gruppen?.length ?? 0, 0);
+  const strudel = lauf(lauf(live(), { befehl: 'platz_setzen', platz: 1, typ: 'strudel' }), { befehl: 'platz_setzen', platz: 1, typ: 'leer' });
+  const r = lauf(strudel, { befehl: 'verwaist_raeumen' });
+  assert.equal(r.gruppen.length, strudel.gruppen.length);
+  assert.equal(fuehreListeAus(live(), [{ befehl: 'verwaist_raeumen' }]).projekt.gruppen.length, 1, 'only the loop player');
 });
 
 test('verwaist_raeumen on a project without places is refused kein_liveprojekt', () => {

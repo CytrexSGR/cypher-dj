@@ -2,12 +2,11 @@
 // as a literal. Every list is derived from the generated pult module (contract/pult.json), so a copy cannot drift. Leaf module: imports only pult.js.
 import {
   pultContainerPfad, pultContainerPlayer, pultBusPfad, PULT_ALIAS_STROEME, pultAliasSuffixe, pultMixIndex, containerVonPfad,
+  pultPlaceIds, pultInternalInputs, pultStreamKind, kindOfPlace, padIndex, memberOfPath,
 } from './pult.js';
 
-const BUCHSTABEN = ['A', 'B', 'C', 'D'];
-
 /** The four containers (places) A..D: path of the channel strip, player (deck identity) and place number. */
-export const CONTAINER = pultContainerPfad.map((pfad, i) => ({ id: BUCHSTABEN[i], pfad, player: pultContainerPlayer[i], platz: i + 1 }));
+export const CONTAINER = pultContainerPfad.map((pfad, i) => ({ id: pultPlaceIds[i], pfad, player: pultContainerPlayer[i], platz: i + 1 }));
 export const BUSSE = pultBusPfad;
 /** The stream numbers a Strudel module may carry (the alias streams of pult.json). */
 export const STROEME = PULT_ALIAS_STROEME;
@@ -26,6 +25,8 @@ export function pfadVonPlatz(platz) {
 }
 /** The alias base of stream n: `erz/<n>` (resolved to the Strudel track by the page server). */
 export const stromKanal = (n) => `erz/${n}`;
+/** The sample tap point of stream n: its raw output, before the channel strip (INTERFACES 6.6). */
+export const stromAbgriff = (n) => `strom/${n}`;
 /** The learn target of a drum rack knob of stream n (areas/rack/lernziel.ts): `strom/<n>/rack/<key>`. */
 export const rackLernziel = (n, schluessel) => `strom/${n}/rack/${schluessel}`;
 /** Stream number of an alias base `erz/<n>` of the stream list, else null. */
@@ -60,10 +61,11 @@ export function stromSpur(projekt, n) {
 }
 /** The read mirror carries the mixer rows of a stream that has a generator; none, no generator (silent). */
 export const hatErzeuger = (regler, n) => ['fader', 'pegel'].some((t) => Number.isFinite(regler?.[`${stromKanal(n)}/${t}`]));
-/** The internal inputs a project audio track can record, in the order of INTERNE_EINGAENGE (contract/streams.ts; tests/proj_inputs_s18.test.mjs binds the
- *  two): the stream buffers of streams 1..7 that have a tap (the streams 9 and 10 have none), the loop containers C, D, then the players A, B. */
-export const recEingaenge = () => [
-  ...STROEME.filter((n) => n <= 7).map((n) => ({ wert: stromKanal(n), text: n > 3 ? `${stromKanal(n)} (bk)` : stromKanal(n) })),
-  ...CONTAINER.filter((c) => c.player > 2).map((c) => ({ wert: c.pfad, text: `${c.pfad} (L${c.player - 2})` })),
-  ...CONTAINER.filter((c) => c.player <= 2).map((c) => ({ wert: c.pfad, text: `${c.pfad} (${c.id})` })),
-];
+/** The internal inputs a project audio track can record, in the order of pult.json (pultInternalInputs = INTERNE_EINGAENGE of contract/streams.ts, bound by
+ *  tests/proj_inputs_s18.test.mjs): the stream taps (a bk stream says so), the pad places (L1, L2), then the deck places (their letter). */
+export const recEingaenge = () => pultInternalInputs.map((wert) => {
+  const s = memberOfPath('alias_stream', wert);
+  if (s !== null) return { wert, text: pultStreamKind[s.member] === 'bk' ? `${wert} (bk)` : wert };
+  const p = memberOfPath('place', wert).member;
+  return { wert, text: kindOfPlace(p) === 'pad' ? `${wert} (L${padIndex(p)})` : `${wert} (${pultPlaceIds[p - 1]})` };
+});

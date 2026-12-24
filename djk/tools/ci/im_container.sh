@@ -14,6 +14,7 @@
 # changed toolchain starts a fresh folder (the volumes of other images are removed). Cargo keys the workspace crates relative to the workspace
 # root, so the registry and git crates stay built across jobs although every job has its own checkout path. The core build folder is NOT a volume:
 # CMake refuses a cache made for another source path, and the runner gives every job a new path.
+# CDJ_CI_CCACHE_VOLUME names the ccache volume (default cdjci-ccache); the count probe uses its own, so the gate's cache stays warm.
 # CCACHE_BASEDIR (the checkout path) and CCACHE_NOHASHDIR make ccache keys independent of the per-job checkout path, so the cdjci-ccache volume hits across jobs;
 # The checkout (and the target volume inside it) is mounted a second time at the fixed path /home/bau/repo (CDJCI_REPO_FIXED, CDJCI_REPO_REAL = the
 # per-job path): cargo bakes env!("CARGO_MANIFEST_DIR") into test binaries, and the cached binaries would otherwise point at the deleted checkout of an
@@ -81,7 +82,7 @@ podman run --rm --init --userns=keep-id --memory "$MEM" --memory-swap "$MEM" --p
   --name "$NAME" --ulimit nofile=65536:65536 \
   --sysctl net.ipv4.ip_local_reserved_ports=47000-60999 \
   -e CDJCI_CONTAINER=1 -e CDJCI_REPO_FIXED=/home/bau/repo -e "CDJCI_REPO_REAL=$REPO" -e "CCACHE_BASEDIR=$REPO" -e CCACHE_NOHASHDIR=1 \
-  -v cdjci-ccache:/home/bau/.cache/ccache -v cdjci-cargo-reg:/home/bau/.cargo/registry -v cdjci-cargo-git:/home/bau/.cargo/git \
+  -v "${CDJ_CI_CCACHE_VOLUME:-cdjci-ccache}:/home/bau/.cache/ccache" -v cdjci-cargo-reg:/home/bau/.cargo/registry -v cdjci-cargo-git:/home/bau/.cargo/git \
   -v "$TARGET_VOL:$REPO/djk/instruments/target" \
   -v "$TARGET_VOL:/home/bau/repo/djk/instruments/target" -v "$REPO:/home/bau/repo" \
   -v "$REPO:$REPO" -w "$REPO" "$IMAGE" "$@" &

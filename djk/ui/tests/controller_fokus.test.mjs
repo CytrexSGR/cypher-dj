@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fokusVon, neuerFokusSender, waehleQuelle, istSynthKanal, neueStimmenQuelle, neueKanalQuelle, SYNTH_STROEME } from '../public/controller_fokus.js';
 import { STROEME } from '../public/kanaele.js';
+import { pultContainerPfad } from '../public/pult.js';
 
 test('fokusVon: a channel, a project track, nothing', () => {
   assert.deepEqual(fokusVon({ kanal: 'erz/5' }), { kanal: 'erz/5' });
@@ -149,6 +150,10 @@ test('istSynthKanal: the instrument streams, a strip only with a graph loaded, n
   assert.equal(istSynthKanal('pad/2', { 'pad/2': 'drum-synth' }), true);
   assert.equal(istSynthKanal('pad/2', { 'pad/1': 'drum-synth' }), false, 'another strip has the graph');
   assert.equal(istSynthKanal(' erz/5 '), true, 'trimmed like fokusVon');
+  for (const k of pultContainerPfad) {
+    assert.equal(istSynthKanal(k, { [k]: 'synth-kraken' }), true, `${k}: every strip of the console takes a graph`);
+    assert.equal(istSynthKanal(k, {}), false, k);
+  }
 });
 test('sender: erzwingen sends the same focus again (a click on the chosen tab), melde alone does not', async () => {
   const { s, gesendet } = bereit();

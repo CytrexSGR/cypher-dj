@@ -34,6 +34,18 @@ int main() {
   PRUEF(k.size() == 4 && k[1] == cdj::Kante({fr, pre + "ein_1_R"}));
   PRUEF(k.size() == 4 && k[2] == cdj::Kante({"Midi-Bridge:XDJ-XZ (1):capture", pre + "midi_ein_1"}));
   PRUEF(k.size() == 4 && k[3] == cdj::Kante({"cypherdj-latenz:out_L", pre + "ein_4_L"}));   // m6: der Kern einer anderen Instanz ist weg, der Messclient bleibt
+  {  // external instruments: exactly the device ports go out to hardware (`midi_aus_<p>` TAB destination); no other output of the core, and nothing from outside
+     // into a device port; never a port of a core instance at the far end
+    const std::string din = "Midi-Bridge:Traktor Kontrol S8: MIDI 1 (playback)";
+    const std::string t = "midi_aus_5\t" + din + "\nmidi_aus_6\tcypherdj-pruef-inst:midi_ein\n" +
+                          "midi_aus_1\t" + din + "\nclock\t" + din + "\nmaster_L\t" + din + "\nmidi_aus_7\t" + din + "\nmidi_aus_5x\t" + din + "\n" +
+                          "midi_aus_5\tcypherdj-kern:hand_in\nmidi_aus_6\tcypherdj-kern-c:midi_ein_1\n" + din + "\tmidi_aus_5\n";
+    const std::vector<cdj::Kante> m = cdj::lies_eingangs_kanten(t, pre);
+    PRUEF(m.size() == 2);
+    PRUEF(m.size() == 2 && m[0] == cdj::Kante({pre + "midi_aus_5", din}) && m[1] == cdj::Kante({pre + "midi_aus_6", "cypherdj-pruef-inst:midi_ein"}));
+    // a removed assignment: the device edge of the file is disconnected like an input edge
+    PRUEF(cdj::wegfallende_kanten(m, {m[1]}).size() == 1);
+  }
   {  // eight raw MIDI inputs: midi_ein_1 .. midi_ein_8 are targets, midi_ein_0, _9, _10 and a trailing letter are not
     const std::string q = "Midi-Bridge:dev:capture";
     std::string t;

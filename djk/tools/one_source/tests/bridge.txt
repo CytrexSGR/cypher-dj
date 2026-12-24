@@ -1,0 +1,27 @@
+# one-source fence, test set of area bridge: no new hit (recorded by one_source_check.py --record-tests)
+djk/hand_bruecke/tests/test_launchkey.py	array_size	PADS[2]	test
+djk/hand_bruecke/tests/test_launchkey.py	array_size	PADS[2]	test
+djk/hand_bruecke/tests/test_launchkey.py	array_size	PADS[3]	test
+djk/hand_bruecke/tests/test_launchkey.py	array_size	PADS[4]	test
+djk/hand_bruecke/tests/test_launchkey.py	array_size	PADS[4]	test
+djk/hand_bruecke/tests/test_launchkey.py	array_size	PADS[4]	test
+djk/hand_bruecke/tests/test_launchkey.py	array_size	PADS[8]	test
+djk/hand_bruecke/tests/test_launchpad.py	bound	platz == 2	test
+djk/hand_bruecke/tests/test_mk2.py	member_list	"pad/1", "pad/2"	test
+djk/hand_bruecke/tests/test_mk2.py	member_test	== "fx/3"	test
+djk/hand_bruecke/tests/test_mk2_box.py	bound	5 == places	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	array_size	decks[2]	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	array_size	decks[2]	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	array_size	decks[2]	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	array_size	loops[2]	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	array_size	loops[2]	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	array_size	loops[2]	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	bound	loop_groesse[1] == 8	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	bound	loops[1].fokus == 2	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	bound	loops[1].fokus == 2	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	bound	loops[1].paar == 2	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	bound	loops[2].fokus == 2	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	bound	paar == 2	test
+djk/hand_bruecke/tests/test_s8_loopdeck.py	bound	paar == 3	test
+djk/hand_bruecke/tests/test_s8_loopdeck_analog.py	array_size	loops[2]	test
+djk/hand_bruecke/tests/test_s8_loopdeck_analog.py	bound	loops[1].fokus == 3	test

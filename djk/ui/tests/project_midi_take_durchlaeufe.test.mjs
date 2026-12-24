@@ -79,6 +79,36 @@ test('what the main pass overwrites goes to the Original lane', () => {
   assert.equal(lanes(n, sid).length, 2);
 });
 
+// A main clip that only copies a take clip may be dropped by the next pass; one that carries work of its own must land in the Original lane.
+const nochmal = (p, sid) => nimm(p, sid, [an(1, 72), aus(2, 72)], { endeBeat: 4 });
+const einPass = () => { const { p, sid } = projekt(); return { p: nimm(p, sid, passEv(0), { endeBeat: 4 }), sid }; };
+const original = (p, sid) => sucheSpur(p, sid).takes.find((t) => t.art === 'original')?.clips ?? [];
+
+test('replace mode keeps a take copy that was worked on: chance, repeat, offset, envelope, effect command, mute of the clip', () => {
+  const faelle = {
+    chance: (c) => ({ befehl: 'noten_aendern', clip_id: c.id, noten: [{ id: c.noten[0].id, chance: 50 }] }),
+    wdh: (c) => ({ befehl: 'noten_aendern', clip_id: c.id, noten: [{ id: c.noten[0].id, wdh: 2 }] }),
+    versatz: (c) => ({ befehl: 'noten_aendern', clip_id: c.id, noten: [{ id: c.noten[0].id, versatz: 12 }] }),
+    envelope: (c) => ({ befehl: 'huellkurve_setzen', clip_id: c.id, ziel: 'spur_pan', punkte: [{ beat: 0, wert: 0.5 }] }),
+    fx: (c) => ({ befehl: 'fx_setzen', clip_id: c.id, eintraege: [{ beat: 1, spalte: 0, code: 'ARP', wert: 55 }] }),
+  };
+  for (const [fall, befehl] of Object.entries(faelle)) {
+    const { p, sid } = einPass();
+    const bearbeitet = fuehreListeAus(p, [befehl(sucheSpur(p, sid).clips[0])]).projekt;
+    const vorher = sucheSpur(bearbeitet, sid).clips[0];
+    const n = nochmal(bearbeitet, sid);
+    assert.deepEqual(original(n, sid), [vorher], `${fall}: the worked clip is in the Original lane`);
+    assert.equal(pruefeFehler(n), null, fall);
+  }
+});
+
+test('replace mode still drops an untouched copy of a take', () => {
+  const { p, sid } = einPass();
+  const n = nochmal(p, sid);
+  assert.deepEqual(original(n, sid), []);
+  assert.deepEqual(abs(sucheSpur(n, sid).clips), [[1, 1, 72]]);
+});
+
 test('33 passes: 32 lanes kept, one dropped', () => {
   const { p, sid } = projekt();
   const a = { spurIds: [sid], startBeat: 0, bpm: BPM, startSample: START, ereignisse: Array.from({ length: 33 }, (_, k) => passEv(k)).flat(),

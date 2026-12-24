@@ -11,6 +11,9 @@
 // unrotated instead of through the LR8 all-pass. Peaks fell (rb_audio 0.316 -> 0.204, bk 0.878 -> 0.633, routing 0.577 -> 0.353, routing_regler 0.335 -> 0.203), the RMS did not
 // move (rb_audio -23.905 dB both, bk -15.795 -> -15.787 dB, routing -16.793 dB both, routing_regler -22.817 dB both), frames, start and limiter lead are unchanged, and the old
 // file came out byte for byte with the bypass switched off in the strip constructor. Every later change that touches the unchanged path of the sinks, the dispatcher or the render turns it red.
+// Re-recorded a third time on 2026-12-22, all four lines, for the balance pan law on tracks (ADR 053). Old against new build: rb_audio and routing are sqrt(2) times
+// the old samples; bk runs into the limiter and is bit for bit the old one with its track fader 3.01 dB down; routing_regler with track 2 muted moves by balance(0.5)
+// over the old equal power gain (L 1.306563, R 1.082392). Peaks: rb_audio 0.204 -> 0.289, bk 0.633 -> 0.874, routing 0.353 -> 0.499, routing_regler 0.203 -> 0.249.
 // Instrument checks: a hash over silence is not a hash. Every render must carry signal, and for rb_audio each of its two tracks must
 // contribute (muting either one changes the master and leaves signal).
 // Call: test_render_instrumente_unveraendert [--schreibe]

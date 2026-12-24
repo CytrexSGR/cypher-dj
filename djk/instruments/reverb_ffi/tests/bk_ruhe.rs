@@ -69,6 +69,48 @@ fn innere_spitze_sieht_die_schleife_bei_stillem_ausgang() {
     panic!("no block with a silent output and a ringing loop");
 }
 
+/// A knob turned while an instrument is not computed (asleep, or reset at rest) is there at the first hit after it: a drum reads its knobs at the hit.
+#[test]
+fn knob_turned_while_not_computed_is_there_at_the_first_hit() {
+    let json = include_str!("../../modular_dsp/demos/drums-909.json");
+    let hit = |h: *mut CypherBk| {
+        cypher_bk_note_an(h, 0, 36, 1.0);
+        let mut peak = 0.0f32;
+        for _ in 0..100 {
+            let (mut l, mut r) = ([0.0f32; 256], [0.0f32; 256]);
+            cypher_bk_block(h, l.as_mut_ptr(), r.as_mut_ptr(), l.len());
+            peak = l.iter().fold(peak, |m, v| m.max(v.abs()));
+        }
+        peak
+    };
+    let idle = |h: *mut CypherBk| {
+        for _ in 0..400 {
+            let (mut l, mut r) = ([0.0f32; 256], [0.0f32; 256]);
+            cypher_bk_block(h, l.as_mut_ptr(), r.as_mut_ptr(), l.len());
+        }
+    };
+    const KICK_LEVEL: u32 = 33;
+    let turned = neu(json);
+    cypher_bk_regler_sofort(turned, KICK_LEVEL, 0.3);
+    let target = hit(turned);
+    for name in ["sleep", "rest"] {
+        let h = neu(json);
+        cypher_bk_regler_sofort(h, KICK_LEVEL, 1.0);
+        idle(h);
+        if name == "rest" {
+            cypher_bk_zuruecksetzen(h); // the sink puts a stopped track at rest, then keeps reporting its knobs
+        }
+        cypher_bk_regler(h, KICK_LEVEL, 0.3);
+        if name == "sleep" {
+            cypher_bk_schlaf_vorbei(h, 48_000 * 5);
+        }
+        let first = hit(h);
+        assert!((first - target).abs() < 0.02 * target, "{name}: first hit {first}, with the knob there {target}");
+        cypher_bk_frei(h);
+    }
+    cypher_bk_frei(turned);
+}
+
 #[test]
 fn schlaf_vorbei_ist_ohne_wirkung_auf_einen_graphen_ohne_zeit() {
     // a delay with fixed time has nothing time-driven: telling it that it slept changes no output

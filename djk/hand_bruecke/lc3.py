@@ -28,8 +28,7 @@
 # is ignored there: a detent lost in the race is possible, a jump is not. Encoders on targets that need a real position (rack knobs, macros, page targets) keep the value-back above.
 # A program change also puts the program's number and name on the display (GET /controller/fokus).
 # Track left/right step through the last synths that were in front (POST /controller/fokus/schritt, the ring of the page server): a way to a synth without a
-# click on the screen. The display then names the synth for a moment ("SYNTH 2/5", its name, its graph). The CCs of the Track buttons are not measured yet, so
-# TRACK_CC stays None and the buttons do nothing until the measurement is in (see below).
+# click on the screen. The display then names the synth for a moment ("SYNTH 2/5", its name, its graph).
 import json
 import time
 import urllib.error
@@ -116,15 +115,14 @@ def anzeige_text(ziel, feld, text):
 PAGE_SCHRITT = {106: -1, 107: 1}
 
 
-# Track left / right: the CCs are NOT known. `unbekannter_druck` logs every control that is none of the above once ("LC3: unknown control pressed on the DAW port:
-# channel .. CC .."); the measurement is one press of Track left and one of Track right, read from `journalctl --user -u cypherdj-pult`. Then TRACK_CC = (CC of
-# Track left, CC of Track right). Until then None: nothing is sent to the page server.
-TRACK_CC = None
+# Track left / right: 103 and 102 (left is the higher number). Taken from the lamps, measured on the unit with a camera on 2026-12-23: a lamp has the CC of its
+# button (seen for the eight buttons and for Page up / down), lamp 103 is the left one of the two Track buttons, 102 the right one. None: the buttons do nothing.
+TRACK_CC = (103, 102)
 TRACK_ANZEIGE_S = 2.0   # how long the synth name stays up before the program of the new synth replaces it on the display
 
 
 def track_ccs():
-    """{CC: -1 / +1} of Track left / right as set in TRACK_CC, {} while they are not measured."""
+    """{CC: -1 / +1} of Track left / right as set in TRACK_CC, {} without one."""
     if TRACK_CC is None:
         return {}
     links, rechts = TRACK_CC
@@ -132,7 +130,7 @@ def track_ccs():
 
 
 def track_schritt(daten):
-    """-1 / +1 for a press of Track left / right (a CC with a value above 0, any channel, once TRACK_CC is known), else None."""
+    """-1 / +1 for a press of Track left / right (a CC with a value above 0, any channel), else None."""
     if len(daten) != 3 or (daten[0] & 0xF0) != 0xB0 or daten[2] == 0:
         return None
     return track_ccs().get(daten[1])

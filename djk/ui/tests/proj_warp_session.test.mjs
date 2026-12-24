@@ -184,7 +184,7 @@ test('Rundreise über die Platte: gespeichert, neu geöffnet in einer neuen Sitz
   assert.equal(vorW.spuren[0].clips.filter((c) => c.warp).length, 3, 'drei Clips mit Warp in der Wiedergabe');
   // auf der Platte: project.json (Format /2) trägt den Warp in der Form des Speichers
   const platte = lies(path.join(a.wurzel, slug, 'project.json'));
-  assert.equal(platte.format, 'cypherdj-projekt/3');
+  assert.equal(platte.format, 'cypherdj-projekt/4');
   assert.deepEqual(platte.spuren[0].clips.map((c) => c.warp ?? null), vorher, 'der Warp auf der Platte gleicht dem im Speicher');
   assert.equal('warp' in platte.spuren[0].clips[2], false, 'der One-Shot trägt auf der Platte kein Warp-Feld');
   s.schliesse();

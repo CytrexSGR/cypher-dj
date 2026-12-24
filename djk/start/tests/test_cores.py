@@ -223,3 +223,38 @@ def test_aufruf_instanz(tmp_path):
     # production call (no --instanz) stays byte for byte
     r = subprocess.run([sys.executable, prog, "--sysfs", root], capture_output=True, text=True)
     assert r.stdout == "KERN_CPUS=0-3 8-11\nSTEMS_CPUS=4-7,12-15\nKERN_KERNE=4\n"
+
+
+def _kerne(*args):
+    return subprocess.run([sys.executable, str(HIER.parent / "cores.py"), *args], capture_output=True, text=True)
+
+
+def test_free_default_is_off_production_plan(tmp_path):
+    r = _kerne("--sysfs", rechner16(tmp_path), "--free")
+    assert r.returncode == 0 and r.stdout == "FREE_CPUS=4-7 12-15\n"
+
+
+def test_free_with_meide(tmp_path):
+    r = _kerne("--sysfs", rechner16(tmp_path), "--free", "--meide", "0-1 8-9")
+    assert r.returncode == 0 and r.stdout == "FREE_CPUS=2-7 10-15\n"
+
+
+def test_free_none_left(tmp_path):
+    root = rechner16(tmp_path)
+    r = _kerne("--sysfs", root, "--free", "--meide", "0-15")
+    assert r.returncode == 3 and r.stdout == "" and "no online CPU outside" in r.stderr and "Traceback" not in r.stderr
+    r = _kerne("--sysfs", root, "--free", "--meide", "0-3;x")
+    assert r.returncode == 2 and "Traceback" not in r.stderr
+
+
+def test_free_rejects_other_options(tmp_path):
+    root = rechner16(tmp_path)
+    for extra in (["--n", "3"], ["--kern-cpus", "0"], ["--stems-cpus", "4"], ["--instanz"], ["--teilen"]):
+        r = _kerne("--sysfs", root, "--free", *extra)
+        assert r.returncode == 2 and "--free takes only --sysfs and --meide" in r.stderr, extra
+
+
+def test_three_line_output_unchanged(tmp_path):
+    r = _kerne("--sysfs", rechner16(tmp_path))
+    assert r.returncode == 0
+    assert r.stdout == "KERN_CPUS=0-3 8-11\nSTEMS_CPUS=4-7,12-15\nKERN_KERNE=4\n"

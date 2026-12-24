@@ -3,6 +3,7 @@
 // Nicht-Echtzeit-Faden (Netz); der Callback liest nur.
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -13,15 +14,22 @@ namespace cdj {
 
 constexpr double LOOP_BPM = 128.0;
 constexpr int64_t LOOP_SPB = 22500;                                 // Samples je Beat bei 128 BPM
-constexpr int LOOP_MAX_BEATS = 32;
-constexpr int64_t LOOP_MAX_FRAMES = LOOP_MAX_BEATS * LOOP_SPB;  // 720 000
+constexpr int LOOP_MAX_BEATS = 64;   // 16 bars (R-P3); was 32
+constexpr int64_t LOOP_MAX_FRAMES = LOOP_MAX_BEATS * LOOP_SPB;  // 1 440 000 (30 s at 128 BPM)
 constexpr double LOOP_MIN_BPM = 60.0;  // langsamstes Tempo der Karte (§4.2): so lang kann ein Mitschnitt je Beat werden
+constexpr int64_t LOOP_MAX_CELL_FRAMES = 60 * 48000;  // a cell of the loop deck holds at most 60 s (page server LOOP_MAX_FRAMES, ui/project/model_types.ts): a recording at the running tempo must fit it
 inline int64_t mitschnitt_max_frames(int beats) { return (int64_t)beats * 48000; }  // beats · 60 s / 60 BPM · 48 kHz
 
 // A REC or loop length is a whole number of beats: every bar length 1..12 and the doubled and tripled bars up to the 32-beat
-// buffer. Time signature phase 2: 3/4, 5/4, 7/4 ... need 3, 5, 7 ...; the old set was {1, 2, 4, 8, 16, 32}.
+// buffer, then 40, 48, 56 and 64 (R-P3, up to 16 bars). Time signature phase 2: 3/4, 5/4, 7/4 ... need 3, 5, 7 ...; the old set was {1, 2, 4, 8, 16, 32}.
 inline bool loop_beats_ok(int b) {
-  return (b >= 1 && b <= 12) || b == 14 || b == 16 || b == 18 || b == 20 || b == 22 || b == 24 || b == 28 || b == 32;
+  return (b >= 1 && b <= 12) || b == 14 || b == 16 || b == 18 || b == 20 || b == 22 || b == 24 || b == 28 || b == 32 || b == 40 || b == 48 || b == 56 || b == 64;
+}
+// Buffer for a recording of `beats` beats at the tempo the net knows (R-P3): the frames of that tempo plus 5 % for a tempo that moved before the core took the command. The core refuses a
+// recording that does not fit (zu_lang) instead of cutting it. bpm <= 0 (tempo not known yet): the slowest tempo of the map.
+inline int64_t mitschnitt_frames_bei(int beats, double bpm) {
+  if (!(bpm >= LOOP_MIN_BPM)) bpm = LOOP_MIN_BPM;
+  return static_cast<int64_t>(std::ceil(static_cast<double>(beats) * 60.0 / bpm * 48000.0 * 1.05)) + 1;
 }
 inline bool loop_takte_ok(int t) { return t == 1 || t == 2 || t == 4 || t == 8; }  // nur für alte loop.json
 
@@ -62,10 +70,15 @@ struct Mitschnitt {
   int64_t ab_sample = 0;      // llround(sample_at(ab_beat)) + versatz: first frame of the window in kern samples
   int64_t gefuellt = 0;       // Frames schon kopiert (0 bis frames)
   bool abgebrochen = false;   // MVP 2 Scheibe 3 (E4): Tempo änderte sich vor dem Einsatz; /e/mitschnitt Status 1
+  bool vor_fader = false;     // R-P2: a container strip is read in front of its fader (behind inserts, EQ, kill and filter) instead of behind it; never set for the master and the streams
+  bool offen = false;         // R-P3: open length, beats 0 in /k/loop/rec: starts on the next bar, ends on the bar line of /k/loop/rec_ende or after LOOP_MAX_BEATS; beats and frames are then final
+  bool ende_gesetzt = false;  // the end of an open recording is fixed (rec_ende came)
+  int takt = 4;               // beats per bar of an open recording (/k/taktart), set by the core before start()
+  int raster() const { return offen ? takt : beats; }   // the start is the next multiple of this many beats
   int8_t abgriff = 0;         // source of the recording: MITSCHNITT_STROM1 .. MITSCHNITT_MASTER (capture.h); MITSCHNITT_STROM_SUMME = erz/1+2+3 summed before trim (float, no clamp; level set by the cell's gain_db)
   int32_t versatz = 0;        // samples the window starts after the beat map (the master is heard limiter_vorhalt + kanal_latenz late); set by the core before start(), not by the caller
   bool umgerechnet = false;   // Keylock Slice 4: daten sind schon auf frames Frames bei 128 BPM gebracht (R3, Tonhöhe erhalten)
-  std::vector<float> daten;   // mindestens 2 · roh_frames Werte (das Netz legt 2 · mitschnitt_max_frames an), L R verschränkt
+  std::vector<float> daten;   // mindestens 2 · roh_frames Werte (das Netz legt 2 · mitschnitt_frames_bei(beats, Tempo) an, nicht mehr für 60 BPM), L R verschränkt
 };
 
 // Plan Tempo-Folge: tastet n_ein Stereo-Frames (L R verschränkt) auf n_aus um, Anfang auf Anfang, mit Umlauf (der

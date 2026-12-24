@@ -2,7 +2,7 @@
 // the chosen channel (fxGewaehlt, read by PRESETS) and the Cypher Modular knobs of the INSTRUMENTS tab. The tab itself shows the dock (live_dock/host.js).
 import { masterLimiterLesung, setzeWerkzeug, werkText, werkzeugKlickNach, limiterZustand, mixAblaufIn, BUS_KANAELE, MIX_FELDER, mixLesung, GATE_KANAELE, GATE_FELDER, GATE_SKALA_DB, werkFeld, knobListe } from './effects.js';
 import { $, $$, melde, postJson, zustand } from './page_state.js';
-import { kompGr, kompWert } from './effects_gemeinsam.js';
+import { kompGr, kompPegel, kompWert } from './effects_gemeinsam.js';
 import { FX_KANAELE } from './live_kanaele.js';
 import { CONTAINER } from './kanaele.js';
 import { baueKnopfGitter, drosselProKnopf } from './button_list.js';
@@ -131,8 +131,9 @@ export function zeigeWerkzeug(nur) {
 }
 // the channel in front (the PRESETS tab works on it): the stored tab, when it is a channel (the channel list comes from the leaf module live_kanaele.js, which is initialised at any import order)
 export let fxGewaehlt = (() => { const a = fxReiterAktiv(); return FX_KANAELE.some(([p]) => p === a) ? a : CONTAINER[0].pfad; })();
-export const kompVerlauf = {};   // kanal -> letzte 100 Absenkungen (10 Hz)
 export function grJetzt(k) { const g = kompGr[k]; return kompWert(k, 'an', 0) >= 0.5 && g && performance.now() - g.t < 400 ? g.db : 0; }
+/** The readings of a channel compressor for its peak history (face/history.js); nothing while it is off. */
+export function channelReadings(k) { return kompWert(k, 'an', 0) >= 0.5 ? { pegel: kompPegel[k], gr: kompGr[k] } : null; }
 export function setzeFxGewaehlt(k) {
   fxGewaehlt = k;
   try { localStorage.setItem(FX_REITER_SCHLUESSEL, k); } catch { /* without storage the choice lives for this page load */ }

@@ -94,7 +94,7 @@ int main() {
     const auto [i3, p3] = spitze(e.l, i0 + 2 * t + t / 2, i0 + 3 * t + t / 2);
     std::printf("%.0f BPM: expected %lld samples; dry at %lld (%.4f), left echo at +%lld (%.4f), right at T: %.6f, right at 2T: +%lld (%.4f), left at 3T: +%lld (%.4f)\n", bpm, static_cast<long long>(t),
                 static_cast<long long>(i0), p0, static_cast<long long>(i1 - i0), p1, q1, static_cast<long long>(r2 - i0), q2, static_cast<long long>(i3 - i0), p3);
-    PRUEF(p0 > 0.3f);   // 0.5 through the pan law of the track (-3 dB): 0.3536
+    PRUEF(p0 > 0.3f);   // 0.5 through the centred track strip (0 dB): 0.5
     PRUEF(std::llabs((i0 - IMPULS)) <= 1);                 // the stage adds no delay (latency 0)
     PRUEF(p1 > 0.05f && std::llabs((i1 - i0) - t) <= 1);   // 1: the first echo is one eighth note later
     PRUEF(q1 < 1e-4f);                                      // 2: ping-pong, the right side is silent at T

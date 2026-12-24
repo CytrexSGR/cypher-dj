@@ -10,7 +10,7 @@
 
 namespace cdj {
 
-// Gruppen-Pan (P14): Balance, in der Mitte 0 dB; die abgewandte Seite wird bis stumm leiser
+// The pan of a track, group or return strip: a balance. Centre is 0 dB on both sides, the far side fades down to silence, the near side stays at 0 dB.
 inline void balance_gain(float pan, float& gl, float& gr) {
   const float p = std::clamp(pan, -1.0f, 1.0f);
   gl = p > 0.0f ? 1.0f - p : 1.0f;

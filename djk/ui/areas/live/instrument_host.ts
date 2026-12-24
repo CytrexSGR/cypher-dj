@@ -11,7 +11,9 @@ import { platzStill } from '../../hand_operation.ts';
 import { wirtRuf } from '../../track.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { ALLE_STROEME, istBkStrom } from '../../../contract/streams.ts';
+import { pultPlaces, pultPlaceIds, pultContainerPfad, pultBusse, pultMixMaster, isPlace } from '../../../contract/pult.ts';
 import { SPEKTRUM_QUELLEN, KLANG_GRUPPEN, OFFENE_DECKS } from '../../server_kopf.ts';
+import type { PlaceNumber } from '../../project/model_types.ts';
 import type { Pruefmodus } from '../../server_kopf.ts';
 import { KLANG_FENSTER_MS, musikKlingt, type KlangZeuge } from '../../musik_klingt.ts';
 import type { Oberflaeche } from '../../server.ts';
@@ -59,11 +61,12 @@ export function studioLage(this: Oberflaeche): { stroeme: unknown[]; klang: Reco
 // 1.15 A7b (D11): the last spectrum frame, or {leer:true} while the selector is 0 (known from the /e/regler echo: no source has the name '') or no frame came yet.
 // U1 (wave 25): an empty answer says why. The selector is 0 after every start of the core, so "off" is the usual reason; a silent master is none (a chosen
 // source with no signal still delivers frames, of about -200 dB).
-const SPEKTRUM_AUS = {
+const QUELLEN_TEXT = `1..${pultPlaces} = containers ${pultPlaceIds[0]}..${pultPlaceIds[pultPlaceIds.length - 1]} = ${pultContainerPfad.join(', ')}, ${pultPlaces + 1}..${pultPlaces + pultBusse} = bus/1..${pultBusse}, ${pultMixMaster + 1} = master sum`;
+export const SPEKTRUM_AUS = {
   leer: true, grund: 'aus',
   text: 'The analyser is off: spektrum/kanal is 0 (the value after every start of the core), so no frame is measured. '
-    + 'One call switches it on and answers the first frame: spektrum with kanal 9 (1..4 = containers A..D = deck/1, deck/2, pad/1, pad/2, 5..8 = bus/1..4, 9 = master sum). '
-    + 'Without the hand: set spektrum/kanal to 9 with regler (POST /regler), then ask again after about 100 ms. '
+    + `One call switches it on and answers the first frame: spektrum with kanal ${pultMixMaster + 1} (${QUELLEN_TEXT}). `
+    + `Without the hand: set spektrum/kanal to ${pultMixMaster + 1} with regler (POST /regler), then ask again after about 100 ms. `
     + 'A silent master is not the reason: a chosen source with no signal still answers frames of about -90 dB or lower.' };
 export function spektrum(this: Oberflaeche): Record<string, unknown> {
   const l = this.spektrumLetzt;
@@ -81,16 +84,48 @@ export function plaetzeLage(this: Oberflaeche): readonly unknown[] | null {
   const p = this.proj.zugang.offen()?.projekt;
   return p?.live === true && p.plaetze ? structuredClone(p.plaetze) : null;
 }
-// POST /plaetze {platz, typ, gruppe_id?} (container core M6): one platz_setzen command through the project machinery (rev, undo, kanal_offen, playback swap)
+// The input places of the open live project with the pair each device is on now (null: not set up), for /lage; empty without an input place, so the answer of
+// a studio that uses none is as before.
+// A device with a kind also says it, and `unaligned` when its delay is not measured, so a recording of what is played by hand is not moved (spec I9).
+export function inputsLage(this: Oberflaeche): { inputs?: { platz: number; device: string; pair: number | null; kind?: string; unaligned?: boolean; instrument?: InstrumentLage }[] } {
+  const p = this.proj.zugang.offen()?.projekt;
+  const inputs = (p?.live === true ? p.plaetze ?? [] : []).flatMap((e, i) => {
+    if (e.typ !== 'input') return [];
+    const found = this.proj.sitzung.inputOf(e.device, e.pair);
+    // an instrument with a MIDI cable: its run state and lead; with a lead it needs no measured input latency (spec I9)
+    const unaligned = found?.kind && found.latency === null && found.kind !== 'line' && !found.lead;
+    const kind = found?.kind ? { kind: found.kind, ...(unaligned ? { unaligned: true } : {}) } : {};
+    const instrument: { instrument?: InstrumentLage } = found?.midi ? { instrument: { run: found.run ?? 'stopped', channel: found.midi.channel,
+      lead_ms: found.lead ? Math.round(found.lead.samples / 4.8) / 10 : null, by: found.lead?.by ?? null, outdated: found.outdated === true } } : {};
+    return [{ platz: i + 1, device: e.device, pair: found?.pair ?? null, ...kind, ...instrument }];
+  });
+  return inputs.length ? { inputs } : {};
+}
+export interface InstrumentLage { run: 'stopped' | 'waiting' | 'running'; channel: number; lead_ms: number | null; by: 'align' | 'hand' | null; outdated: boolean }
+// POST /plaetze {platz, typ, gruppe_id?, device?} (container core M6): one platz_setzen command through the project machinery (rev, undo, kanal_offen, playback swap).
+// typ input takes the name of an assigned device; the pair it is on now is written beside it as a hint. `restore` puts back a content as it was (the device may be away).
 export async function plaetzeSetzen(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
-  const platz = d.platz, typ = d.typ;
-  if (platz !== 1 && platz !== 2 && platz !== 3 && platz !== 4) return this.json(a, 400, { fehler: 'platz_ungueltig', text: 'platz: integer 1..4 expected' });
+  const typ = d.typ;
+  if (typeof d.platz !== 'number' || !isPlace(d.platz)) return this.json(a, 400, { fehler: 'platz_ungueltig', text: `platz: integer 1..${pultPlaces} expected` });
+  const platz = d.platz as PlaceNumber;
   if (typeof typ !== 'string' || !PLATZ_TYPEN.includes(typ as PlatzTyp)) return this.json(a, 400, { fehler: 'platz_ungueltig', text: `typ: one of ${PLATZ_TYPEN.join(' ')} expected` });
   if (d.gruppe_id !== undefined && typeof d.gruppe_id !== 'string') return this.json(a, 400, { fehler: 'platz_ungueltig', text: 'gruppe_id: text expected' });
   const o = this.proj.zugang.offen();
   if (!o || o.projekt.live !== true || !o.projekt.plaetze) return this.json(a, 409, { fehler: 'kein_liveprojekt', text: 'places belong to the live container' });
   const aktuell = o.projekt.plaetze[platz - 1];
-  if (aktuell.typ === typ && d.gruppe_id === undefined) return this.json(a, 200, { ok: true, plaetze: this.plaetzeLage(), rev: o.projekt.rev });
+  let input: { device: string; pair?: number } | null = null;
+  if (typ === 'input') {
+    const { device, pair } = d;
+    if (typeof device !== 'string' || device === '') return this.json(a, 400, { fehler: 'platz_ungueltig', text: 'device: the name of an input device expected' });
+    const found = this.proj.sitzung.inputOf(device, typeof pair === 'number' ? pair : undefined);
+    if (!found && d.restore !== true) return this.json(a, 409, { fehler: 'geraet_nicht_da', text: `${device} is not set up: give it a name in the input settings first` });
+    input = { device, ...(found ? { pair: found.pair } : typeof pair === 'number' ? { pair } : {}) };
+  }
+  if (aktuell.typ === typ && d.gruppe_id === undefined && (aktuell.typ !== 'input' || aktuell.device === input?.device)) {
+    return this.json(a, 200, { ok: true, plaetze: this.plaetzeLage(), rev: o.projekt.rev });
+  }
+  // stems are no empty place type: the place holds a saved module (modul_einsetzen), so the bare key says where one comes from
+  if (typ === 'stems' && d.gruppe_id === undefined) return this.json(a, 409, { fehler: 'modul_fehlt', text: 'a stems place holds a saved module: press PLACE on one in the MODULES tab of the library' });
   // a place that holds a SEQ deck, a loop deck or a machine is switched away without the still rule (the page mutes the group first); a SEQ or loop deck is
   // parked, a machine goes with its tracks (a box keeps its patterns)
   const parken = aktuell.typ === 'seq' || aktuell.typ === 'loops' || aktuell.typ === 'maschine';
@@ -98,16 +133,18 @@ export async function plaetzeSetzen(this: Oberflaeche, d: Record<string, unknown
     const s = platzStill(platz, this.stand.regler);
     if (!s.still) return this.json(a, 409, { fehler: 'platz_offen', grund: s.offen[0].grund, kanal: s.offen[0].kanal, platz, text: s.text });
   }
-  const befehl = { befehl: 'platz_setzen', platz, typ, ...(d.gruppe_id !== undefined ? { gruppe_id: d.gruppe_id } : {}) };
+  const befehl = { befehl: 'platz_setzen', platz, typ, ...(d.gruppe_id !== undefined ? { gruppe_id: d.gruppe_id } : {}), ...(input ?? {}) };
   let r: { code: number; j: Record<string, unknown> };
-  try { r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `Place ${platz}: ${typ}`, befehle: [befehl] }, this.quelle()) as typeof r; }
+  // restore: the page puts back what it moved away for a machine or box that was then refused (slots_view.js machePlatzFrei)
+  const change = { rev: o.projekt.rev, label: `Place ${pultPlaceIds[platz - 1]}: ${typ}`, befehle: [befehl], restore: d.restore === true };
+  try { r = await this.proj.sitzung.aendern(change, this.quelle()) as typeof r; }
   catch (e) { r = alsAntwort(e, this.bereichKontext()) as typeof r; }
   if (r.code !== 200) {
-    const fehler = r.j.fehler === 'typ_doppelt' ? 'typ_einmalig' : r.j.fehler === 'platz_belegt' ? 'loopdeck_voll' : r.j.fehler;
+    const fehler = r.j.fehler === 'typ_doppelt' ? 'typ_einmalig' : r.j.fehler;
     return this.json(a, r.code, { ...r.j, fehler });
   }
-  const hinweis = aktuell.typ !== typ ? this.weiterTrimZurueck(platz, `${typ} place`) : undefined;   // W26 E6b: the place changed kind
-  this.json(a, 200, { ok: true, plaetze: this.plaetzeLage(), rev: r.j.rev, ...(parken ? { parken: true } : {}), ...(hinweis !== undefined ? { hinweise: [hinweis] } : {}) });
+  const gain = ((r.j.hinweise ?? []) as { hinweis: string; text: string }[]).filter((h) => h.hinweis === 'gain').map((h) => h.text);
+  this.json(a, 200, { ok: true, plaetze: this.plaetzeLage(), rev: r.j.rev, ...(parken ? { parken: true } : {}), ...(gain.length ? { hinweise: gain } : {}) });
 }
 // Review Hand M7: Cyphers Befehle tragen plan 'cypher', damit /k/abbruch sie (auch wartende Deck-Teile) trifft
 export function planVon(this: Oberflaeche): string { return this.quelle() === 'cypher' ? 'cypher' : ''; }
@@ -126,6 +163,8 @@ export function handStand(this: Oberflaeche): { gestoppt: boolean; bremse: boole
 }
 export function nachKiWechsel(this: Oberflaeche, war: boolean): void {
   if (this.kiGestoppt && !war) this.fahrtEnde.clear();
+  // a pattern of Cypher that is still being checked reads this right before it writes (djk-muster --stopp-seit); an older mark refuses nothing
+  if (this.kiGestoppt && !war) for (const st of ALLE_STROEME) { try { fs.writeFileSync(path.join(this.musterOrdner(st), 'ki_stopp'), String(Date.now())); } catch { /* no folder yet: nothing is being checked for this stream */ } }
   // Studio S6 F1: Stop Cypher hält auch Wirt und Muster; cypherSpurenAbbrechen also stops the pattern swarm (schwarmStopp) and the behaviour layer (verhaltenStopp, bases written back), nothing more is needed here
   if (this.kiGestoppt && !war) void this.cypherSpurenAbbrechen();
   if (this.kiGestoppt && !war) this.proj.sitzung.beiKiStopp();   // Studio jam: what Cypher left waiting for its bar is dropped now

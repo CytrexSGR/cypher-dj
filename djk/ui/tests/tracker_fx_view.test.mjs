@@ -20,7 +20,7 @@ const fx = (beat, spalte, code, wert) => ({ beat, spalte, code, wert });
 
 function projekt(extra = {}) {
   return {
-    format: 'cypherdj-projekt/2', name: 'T', tempo_bpm: 120, taktart: [4, 4],
+    format: 'cypherdj-projekt/4', name: 'T', tempo_bpm: 120, taktart: [4, 4],
     spuren: [
       { id: 's1', nr: 1, name: 'lead', art: 'instrument', geraet: { art: 'intern', name: 'bk', graph: 'lead', parameter: {} },
         clips: [{ id: 'c1', art: 'midi', name: 'a', start_beat: 0, laenge_beats: 16, noten: [note('n1', 0, 4, 60)],

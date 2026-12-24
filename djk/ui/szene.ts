@@ -4,7 +4,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { schreibeAtomar } from './atomar.ts';
+import { REGLER } from '../conductor/src/controls_info.ts';
 import type { Fahrt } from './track.ts';
+import type { SavedMachines } from './scene_machines.ts';
 
 export const SZENE_NAME = /^[a-z0-9_-]{1,32}$/;
 export const SZENE_MAX_TAKTE = 16;
@@ -34,6 +36,8 @@ export interface Szene {
   klang: Record<string, SzeneKlang>;
   spuren: SzeneSpur[];
   info: { plaetze: unknown; decks: unknown };
+  /** the groove machines of the places (scene_machines.ts); a scene without the field leaves the machines alone */
+  machines?: SavedMachines;
 }
 
 /** The control rows a scene keeps: stand.regler without the automatic trim, the project rows, the headphone level and the transport holders. */
@@ -43,6 +47,32 @@ export function reglerFuerSzene(regler: Record<string, number>, ueberProjekt: (p
     if (typeof w !== 'number' || !Number.isFinite(w)) continue;
     if (p.endsWith('/trim_auto') || p === 'cue/pegel' || p === 'transport' || p.endsWith('/transport') || ueberProjekt(p)) continue;
     aus[p] = w;
+  }
+  return aus;
+}
+
+/** Rows of the control table that a snapshot does not fill in: pre-listen and cue, kills, the automatic trim, instrument knobs (the patch is saved by
+ *  itself) and the meter's source switch. Project rows are told by ueberProjekt. */
+const KEIN_MISCHPULT = /(^|\/)(pfl|cue|trim_auto)$|(^|\/)kill\/|^cue\/|(^|\/)bk\/\d+$|^(plug|plugi|spektrum)\//;
+
+/** The whole mixer as it stands: `regler` (what the core reported) plus every unreported mixer row at the default of the control table - the core reports
+ *  a row only once it left its default. `kernZeile` resolves a stream alias row (erz/<n>/...) to the core row behind it, null when the stream has no strip
+ *  now. Saving and the load plan both read this, so a snapshot restores untouched rows too and no row already at its value is sent. The load plan also
+ *  passes the stored rows (`gespeichert`): a stream with no strip now has nothing to put back to the default of the track row, so such a row counts as
+ *  standing there and is no move. */
+export function mischpultStand(regler: Record<string, number>, ueberProjekt: (pfad: string) => boolean,
+  kernZeile: (alias: string) => string | null, gespeichert: Record<string, number> = {}): Record<string, number> {
+  const aus = { ...regler };
+  for (const [p, info] of REGLER) {
+    if (KEIN_MISCHPULT.test(p) || ueberProjekt(p)) continue;
+    if (!info.alias) { aus[p] ??= info.vorgabe; continue; }
+    // the rows of a strom track are project rows, not kept by themselves: the alias carries them (strom/<n>/komp rows are kept themselves)
+    const kern = kernZeile(p);
+    if (kern?.startsWith('spur/')) aus[p] = regler[kern] ?? aus[p] ?? REGLER.get(kern)!.vorgabe;
+    else if (kern === null) {   // the track rows have the same defaults on every track, so track 1 stands for them
+      const vorgabe = REGLER.get(p.replace(/^erz\/\d+\//, 'spur/1/'))?.vorgabe;
+      if (vorgabe !== undefined && Math.fround(gespeichert[p]) === Math.fround(vorgabe)) aus[p] = vorgabe;
+    }
   }
   return aus;
 }
@@ -148,7 +178,7 @@ export function planeLaden(s: Szene, jetzt: Jetzt, takte: number, istSchalter: (
   muster.sort((a, b) => a.strom - b.strom);
   const regler: Fahrt[] = [];
   for (const [p, w] of Object.entries(s.regler ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
-    if (jetzt.regler[p] === w || nieWiederherstellen(p)) continue;
+    if (Math.fround(jetzt.regler[p]) === Math.fround(w) || nieWiederherstellen(p)) continue;   // the core reports float32
     regler.push(takte > 0 && !istSchalter(p) ? { ziel: p, ab_takt: 1, takte, nach: w } : { ziel: p, ab_takt: 1, nach: w });
   }
   return { graphen, muster, regler };

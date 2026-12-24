@@ -13,7 +13,7 @@ import { ankunftBefehle, klingtGerade } from '../../project/warp_analysis.ts';
 import { geraetFx } from '../../devices_parameter.ts';
 import { kitDa, kitKlaenge } from './kits.ts';
 import { bkReglerVon } from './bk_controls.ts';
-import { pultContainerPfad } from '../../../contract/pult.ts';
+import { pultContainerPfad, pultPlaceNumbers } from '../../../contract/pult.ts';
 import { schreibeEinsKorrektur } from './sources.ts';
 import { steckfeldVon } from '../../graphs.ts';
 import {
@@ -53,15 +53,16 @@ export function aenderOptionen(this: ProjSitzung, o: Offen, quelle: Quelle): Non
     musterUebersetze: uebersetzeAusCache, kitKlaenge, bkRegler: bkReglerVon, ...(this.pluginIndex ? { pluginIndex: this.pluginIndex } : {}) };
 }
 
-// `erwartet`: the project the caller means (the take collector); checked inside the serialized write, where the open project cannot change any more
-export function aendern(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?: Offen): Promise<Antwort> {
+// `erwartet`: the project the caller means (the take collector: this very opening; a controller knob: the slug); checked inside the serialized write,
+// where the open project cannot change any more
+export function aendern(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?: Offen | string): Promise<Antwort> {
   return this.seriell(() => aendernImLauf.call(this, d, quelle, erwartet));
 }
 
 // The write of `aendern` for a caller that already runs inside the serial chain (`seriell` is not re-entrant): the transport start holds the loop modules
-export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?: Offen): Promise<Antwort> {
+export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?: Offen | string): Promise<Antwort> {
   const o = this.brauchOffen();
-  if (erwartet !== undefined && o !== erwartet) throw new ProjFehler(409, 'projekt_gewechselt');
+  if (erwartet !== undefined && (typeof erwartet === 'string' ? o.slug : o) !== erwartet) throw new ProjFehler(409, 'projekt_gewechselt');
   this.riegel(quelle);
   this.pruefeRev(o, d.rev);
   if (!Array.isArray(d.befehle) || d.befehle.length === 0) {
@@ -104,13 +105,19 @@ export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quell
   // switched away (a deck stays in the project, silent; a machine goes with its tracks; the page mutes it first), except that Cypher never takes a SEQ
   // deck or a machine away from an open strip. Step edits, undo, redo and the open of a project are not gated (known limit, AUFRUF.md).
   if (probe.projekt.live) {
-    for (const platz of [1, 2, 3, 4] as const) {
+    for (const platz of pultPlaceNumbers) {
       const vor = o.projekt.plaetze?.[platz - 1], nach = probe.projekt.plaetze?.[platz - 1];
       if (!vor || !nach) continue;
-      const gleich = vor.typ === nach.typ && ('gruppe' in vor ? 'gruppe' in nach && vor.gruppe === nach.gruppe : !('gruppe' in nach));
+      const gleich = vor.typ === nach.typ && ('gruppe' in vor ? 'gruppe' in nach && vor.gruppe === nach.gruppe : !('gruppe' in nach))
+        && (vor.typ !== 'input' || (nach.typ === 'input' && vor.device === nach.device));
       if (gleich) continue;
+      // audio inputs (spec I12): Cypher puts only a device on a place that the human released for it
+      if (nach.typ === 'input' && quelle === 'cypher' && !this.inputOf(nach.device, nach.pair)?.released) {
+        throw new ProjFehler(409, 'eingang_nicht_frei', { platz });
+      }
       const kanal = pultContainerPfad[platz - 1];
-      const parken = vor.typ === 'seq' || vor.typ === 'loops' || vor.typ === 'maschine';
+      // an input is heard the moment it sits on the strip (a microphone would howl): it goes only onto a closed one, whatever was there before
+      const parken = nach.typ !== 'input' && (vor.typ === 'seq' || vor.typ === 'loops' || vor.typ === 'maschine');
       if (parken && !((vor.typ === 'seq' || vor.typ === 'maschine') && quelle === 'cypher')) continue;
       if (!this.kanalBelegtGesehen(kanal)) continue;
       if (parken) throw new ProjFehler(409, 'kanal_offen', { platz, kanal,
@@ -135,6 +142,8 @@ export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quell
       probe.stift_aenderungen ?? [], probe.projekt).catch((e: unknown) => { verwerfen(); throw e; });
   if (antwort.code !== 200) verwerfen();
   if (antwort.code === 200) this.starteAnalysen(o, quelle, wuensche, alt);
+  // a new content on a place A to H starts at GAIN 0 dB (the project vollziehe answers, not what a later writer made of it)
+  const gain = antwort.code === 200 && d.restore !== true ?await this.gainHinweise(projekt, (antwort.j as { projekt: Projekt }).projekt, quelle) : [];
   const stufen = antwort.code === 200 ? await this.stromKompLiveAus(alt, o.projekt) : [];
   // E5: the core refused the playback of this revision (or of an earlier one this change inherits): say it, with the revision and the likely cause
   const gelt = antwort.code === 200 ? geltendeAblehnung(this.ladeAblehnung, o.slug, o.projekt.wiedergabe_rev, this.lage.arr?.nr) : null;
@@ -145,7 +154,7 @@ export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quell
   const kernAntwort = (antwort.j as { kern?: unknown }).kern;
   const neuGeladen = antwort.code === 200 && quelle === 'cypher' ? wiedergabeNeuHinweis(lief, kernAntwort, o.projekt.wiedergabe_rev) : null;
   const alle = antwort.code === 200
-    ? [...hinweise, ...(probe.hinweise ?? []), ...gesichert, ...this.einsRueckweg(o, d.befehle, quelle), ...stufen, ...geladen, ...ueberlappt,
+    ? [...hinweise, ...(probe.hinweise ?? []), ...gesichert, ...gain, ...this.einsRueckweg(o, d.befehle, quelle), ...stufen, ...geladen, ...ueberlappt,
       ...(neuGeladen ? [neuGeladen] : [])] : hinweise;
   // strudel-clip: one report per generated clip (muster); noten_auslagern: one report per new clip (clips)
   const neu = antwort.code === 200 ? neueLanes(alt, o.projekt, befehle as { befehl?: string; strang_id?: string; spur_id?: string; ziel?: string }[]) : [];

@@ -2,7 +2,8 @@
 // range input with the master fader look): the shell adds the readout, the name, the wheel and the refresh, never a look of its own.
 // Shared by the views (STUDIO, PRODUCTION): no view state, nothing from the view folders.
 import { posVonDb, dbVonPos, REGLER_MAX, REGLER_SCHRITT, reglerVonDb, tasteMerke, tasteWert } from '../production/fader_curve.js';
-import { neuerKnopf } from '../bedien/button.js';
+import { neuerKnopf, bogenPfad, GEO } from '../bedien/button.js';
+import { neueSchleife } from '../mod_display.js';
 
 // A send knob travels 0..1 on the fader taper; the lowest twentieth is off (the page treats -60 dB and below as off everywhere).
 export const sendPos = (db) => posVonDb(db);
@@ -54,7 +55,49 @@ export function neuerDrehknopf({ w, name, titel, farbe, lies, setze, ende, text,
   e.addEventListener('keydown', (ev) => { if (PFEILE.includes(ev.key)) { ev.stopPropagation?.(); fertig(); } });   // after the master has moved the value
   e.addEventListener('click', (ev) => ev.stopPropagation?.());
   e.frisch = () => { if (master.gegriffen() || radUhr !== null || Date.now() - zuletzt < 400) return; const v = lies(); if (v === null || v === undefined) return; k = Math.min(1, Math.max(0, v)); zeige(); };
+  // The arc from the set value to the modulated one (0..1), outside the value arc; null or undefined: none. The knob keeps showing the set value.
+  let ring = null, ringD = '';
+  e.modRing = (m) => {
+    const d = typeof m === 'number' ? bogenPfad(Math.min(k, m), Math.max(k, m), MOD_GEO) : '';
+    if (d === ringD) return;
+    ringD = d;
+    if (!ring) {
+      ring = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      ring.setAttribute('class', 'w-mod');
+      e.querySelector('svg').append(ring);
+    }
+    ring.setAttribute('d', d);
+  };
   return e;
+}
+
+// ---- the modulation arcs of a dock ------------------------------------------------------------------------------------------------------------
+const MOD_GEO = { ...GEO.mischer, rBogen: 28 };
+const BILD_MS = 1000 / 30 - 1;   // -1: two frames of a 60 Hz screen are a picture
+/** One frame loop for the modulated knobs of a dock. nimm(knob, lies) takes a knob, lies() = the modulated position 0..1, null while the modulator is silent,
+ *  undefined when none targets it; an() starts the loop if some knob is targeted (it stops by itself); leere() forgets every knob (the cards are rebuilt).
+ *  opt as neueSchleife (mod_display.js). */
+export function neueRingSchleife(opt = {}) {
+  let knoepfe = [], letzt = -Infinity, offen = false;   // offen: the last pass had a target, so arcs may still stand
+  const ziel =() => knoepfe.some((x) => x.lies() !== undefined);
+  const schleife = neueSchleife((t) => {
+    if (t - letzt < BILD_MS) return true;
+    letzt = t;
+    let ziele = false;
+    for (const { knopf, lies } of knoepfe) {
+      const m = lies();
+      if (m !== undefined) ziele = true;
+      if (knopf.offsetParent === null && m !== undefined) continue;   // not shown: nothing is drawn (clearing always is)
+      knopf.modRing(m === null ? null : m);
+    }
+    offen = ziele;
+    return ziele;
+  }, opt);
+  return {
+    nimm: (knopf, lies) => { knoepfe.push({ knopf, lies }); },
+    an: () => { if (!schleife.laeuft() && (offen || ziel())) schleife.an(); },
+    leere: () => { knoepfe = []; },
+  };
 }
 
 // ---- the LEVEL fader ---------------------------------------------------------------------------------------------------------------------------

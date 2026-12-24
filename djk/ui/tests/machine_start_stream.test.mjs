@@ -40,16 +40,20 @@ test('translator: the written machine is the playback the core test loads and st
   assert.equal(a.code, 200, JSON.stringify(a.j));
   const w = JSON.parse(JSON.stringify(z.s.uebersetzeFuer(z.projekt(), 2)));
   // the RB-338 has two units now; the fixture (shared with the core test) holds unit 1, unit 2 is empty
-  const unit2 = w.spuren.filter((x) => x.nr === 2);
-  assert.equal(unit2.length, 1);
+  // the machine tracks sit behind the loop player's tracks, so they are found by their cells, not by their number
+  const einheiten = w.spuren.filter((x) => x.mzellen);
+  const unit2 = einheiten.slice(1);
+  assert.equal(einheiten.length, 2);
   assert.deepEqual(unit2[0].mzellen, [null], 'unit 2 holds no cell');
   // the strips of a new machine (three stages per strand, the DELAY return) are in the playback from the start, so a strip write never reloads it;
   // the fixture shared with the core test holds the cells only
-  for (const x of [...w.spuren, ...w.gruppen]) assert.deepEqual(x.chain.map((c) => c.art), ['saett', 'eq', 'komp']);
+  // the machine's own strands: the loop player's group and tracks have no chain of the machine
+  const gruppen = w.gruppen.filter((g) => g.chain);
+  for (const x of [...einheiten, ...gruppen]) assert.deepEqual(x.chain.map((c) => c.art), ['saett', 'eq', 'komp']);
   assert.deepEqual(w.returns.map((r) => r.chain.map((c) => c.graph)), [['fx-delay-sync']]);
   const ohneKanal = (x) => { const { chain: _c, ...rest } = x; return rest; };
   const { returns: _r, ...rest } = w;
-  assert.deepEqual({ ...rest, gruppen: w.gruppen.map(ohneKanal), spuren: w.spuren.filter((x) => x.nr === 1).map(ohneKanal) },
+  assert.deepEqual({ ...rest, gruppen: gruppen.map(ohneKanal), spuren: einheiten.slice(0, 1).map(ohneKanal).map((x) => ({ ...x, nr: 1, id: 's1' })) },   // numbered as in a project without the player's tracks
     JSON.parse(fs.readFileSync(FIXTURE, 'utf8')));
 });
 
