@@ -95,6 +95,27 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
 7. `proj_transport {"aktion": "start", "beat": 0}`, `warte {"takte": 4}`, then `pegel` and `mischung`.
 8. Tell the human what plays and what you measured. Wait for their word before you build further.
 
+## A hardware instrument as the sound of a track
+
+The human's own synthesizer or drum machine, set up in the studio under New device with its MIDI cable, is an instrument like
+any other. Write `geraet: {art: "external", device: "<its name>"}` in `spur_neu` (or `spur_aendern`), `ext:<name>` in a pattern
+head (`folge drums "ext:Drum Box" 2bar`), in `jam {spur, instrument}` and in the track list of a free groove box. Use the exact
+name it was set up with; a name that is not set up makes a silent track. Play it like any track:
+
+- Notes carry velocity and length. A drum machine listens to fixed note numbers: ask the human which note is which part, do
+  not guess from the piano roll.
+- `parameter` `k1` to `k8` (and `werte`/`kurve` lines on them) are MIDI controllers: cutoff (74), resonance (71), EG int (79),
+  glide (5), EG time (75), FX send (91, a switch: on above 0.5), pan (10), level (7), unless `cc` names other numbers. A knob
+  nobody set sends nothing, so the instrument keeps its own setting.
+- The strip of the track does not reach the hardware: `fader`, `pan`, inserts and sends change nothing you would hear. Set level,
+  EQ and effects on the strip of the input place its sound comes back on. `mute` and `solo` of the track do work (also as lanes).
+- `program` (with `bank`) picks its sound when the pattern starts to be heard; `transpose` and `channel` fit it to the part;
+  `offset_ms` nudges it against the beat (negative is earlier) after ALIGN was done on its input.
+- You cannot hear it from the track: its sound comes back on the input of the device, so read `pegel` there, and ask the
+  human what he hears. Changes of sound on the instrument itself are his.
+- `proj_export` and the bounce tools refuse it (`external_not_rendered`): record it onto an audio track from its input, mute
+  the hardware track, then export.
+
 ## Notes and comments
 
 - Read before you edit notes: `proj_noten {clip_id, wahl}` gives note ids and positions (`proj_lage` has only counts); `ton_zaehlung` shows which
@@ -106,6 +127,9 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
 
 ## Where to read more (open the file when the line says so)
 
+- `references/passes.md`: **a whole track** ("make me a track"), or one you take over half built: the production sheet (`proj_sheet`, saved with the
+  project), seven passes with a done line and craft cards each, the critic after every pass. Start with `proj_sheet {aktion: "read"}`: when there is a
+  sheet, go on from its pass. Worked example with every call: `references/passes-example-acid.md`.
 - `references/sound-and-machines.md`: before the first sound round (`klang_runde`); for a kick tuned to the bass, modulation, where a graph runs, foreign plugins, the groove
   machine (`maschine`), the sound snapshot of the project (`proj_bk`).
 - `references/sampler.md`: when you cut a loop or recording (`sampler`), edit an audio clip in place (`wave`), build or tune a kit (`kits`), make an instrument from samples or SFZ, print a track to audio
@@ -118,6 +142,11 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
 - skill `djk-release`: when the human calls the track finished and files leave the studio (delivery files, a loudness target, tags and cover, stems, MIDI). Load it before the first export for a release.
 
 ## From a loop to an arrangement
+
+A groove box gives you the first version in one call: `maschine {aktion: "arrangement", quelle: {art: "live", platz} | {art: "modul", slug},
+form: "club" | "tech-house" | "schranz" | "dnb" | "dub", minutes: 4 | 6 | 7}` writes intro, groove, build, drop, a 32 bar break, a second drop and an
+outro as a new group, with section markers and slow filter and reverb moves, one undo step (the open project must be a production project). Then
+listen and change it: the answer says what each track was taken for.
 
 A loop is not a track. Lay the clips out along the time line so that something changes every 8 or 16 bars: an intro with
 few elements, a build, a break that removes the kick, a drop that brings it back with one new sound, an outro that

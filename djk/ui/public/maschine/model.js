@@ -30,11 +30,13 @@ export function maschineAnsicht(eintrag, platz) {
   return {
     platz, da, typ: eintrag?.typ ?? null, wort: TYP_WORT[eintrag?.typ] ?? '', raster: eintrag?.raster ?? null,
     perform: !!eintrag?.perform, fill: !!eintrag?.fill,
+    ...(eintrag?.life ? { life: eintrag.life } : {}),   // LIFE as it is set (life.js)
+    ...(eintrag?.groove ? { groove: eintrag.groove } : {}),   // GROOVE as it is set (groove.js)
     kanal: eintrag?.kanal ?? {},   // the mixer strips '1'..'n' and 'master' (machine_channel.ts)
     // per track: its own 16 key states (from its own cells and its own run state; a stand without per-track `lauf` falls back to the machine's)
     spuren: spuren.map((s, i) => {
       const l = s.lauf ?? lauf;
-      return { nr: i + 1, spur_id: s.spur_id, name: s.name, muster: musterReihe(da, [s], l), spielt: l.muster ?? null,
+      return { nr: i + 1, spur_id: s.spur_id, name: s.name, ...(s.label ? { label: s.label } : {}), muster: musterReihe(da, [s], l), spielt: l.muster ?? null,
         wartet: l.wartend?.muster ?? null, stoppWartet: !!l.wartend && l.wartend.muster === null, aendert: !!l.aendert,
         aufnahme: s.aufnahme ?? null, kette: s.kette ?? null };
     }),

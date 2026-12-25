@@ -20,14 +20,16 @@ import { ccLanen } from './envelope_cc.ts';
 import { istSurgeCcZiel } from './surge_cc.ts';
 import { rolleFxAus, type FxRahmen } from './fx_ausrollen.ts';
 import { geraetFx as geraetFxRegister } from '../devices_parameter.ts';
-import { rastendeKnoepfe } from '../graphs.ts';   // default device mode of `uebersetze` (a caller cannot forget it)
+import { klingtAus, rastendeKnoepfe } from '../graphs.ts';   // default device mode of `uebersetze` (a caller cannot forget it)
 import { LOOP_MAX_FRAMES, MAX_RETURNS, MASCHINEN_ZELLEN, MZ_WIEDERGABE_MAX, zellFehler, loopRueckgang, platzVonGruppe, strudelGruppe, istHalten,
   MOD_ANGRIFF_VORGABE, MOD_ABFALL_VORGABE, MOD_EMPFINDLICH_VORGABE } from './model.ts';
 import { skalaMaske } from '../public/harmonie.js';
 import { tempoKopf, type WTempoKarte } from './tempo_playback.ts';
+import { externWiedergabe, type ExternResolver } from './external.ts';
 import { beatsAusSek } from './tempo_rechnung.ts';
 import { rolleZeileAus, MaschinenFehler, type Strom } from './machine_ausrollen.ts';
 import { artenVon, graphenVon } from './machine_kind.ts';
+import { keptRow, machineLife } from './machine_life_project.ts';
 import { startKette, type StartLauf } from './machine_render.ts';
 import type { Gruppe, GliedGeraet, Modulator, AudioClip, Clip, Insert, Return,
   InsertTraeger, Lane, Ziel, Projekt, Punkt, Spur, Warp, Zelle } from './model.ts';
@@ -105,7 +107,8 @@ export type WSpur = WSpurKern & { stumm_start?: true; midi?: WMidi; versatz_ms?:
 type WSpurKern =
   | { nr: number; art: 'audio'; clips: WAudioClip[]; ausgang?: WZiel; auto?: WAuto[]; chain?: WInsert[]; rack?: WRack; chain_auto?: WKettenLane[];
       id?: string; zellen?: WZelle[] }   // id and zellen: only the audio tracks of a loop deck group (index 1.2)
-  | { nr: number; art: 'intern'; geraet: 'rb338' | 'bk'; graph?: string; parameter: Record<string, number>; noten: WNote[]; ausgang?: WZiel;
+  | { nr: number; art: 'intern'; geraet: 'rb338' | 'bk' | 'ext'; graph?: string; ext?: ReturnType<typeof externWiedergabe>;
+    parameter: Record<string, number>; noten: WNote[]; ausgang?: WZiel;
     // groove machines (/4 live only): the project track id, the DJ place of the machine and the pass streams of its cells (contract C1)
     id?: string; maschine?: number; mzellen?: (Strom | null)[];
     // Kraken patch field: the pin list of a bk track's matrix block, written only when the device has one (an empty list = all pins zero)
@@ -283,6 +286,8 @@ export interface UebersetzOptionen {
   // warp, fades and envelopes stay as they are because the render has exactly the frames of the source. Absent: every clip plays its source.
   notenDatei?: (c: AudioClip) => { sha256: string; datei: string } | null;
   maschinenLauf?: StartLauf | null;   // machine offline render: the pattern a module's machine runs; absent = pattern 1
+  extern?: ExternResolver;   // the cable of an external instrument on this machine; absent (renders) or unknown: its track is silent
+  lifeHold?: (groupId: string) => (number | null)[] | undefined;   // AGAIN: the variation each track of a living machine repeats while held
 }
 export type GeraetFx = Pick<FxRahmen, 'stufig' | 'rollen'>;
 export type GeraetFxFn = (graph: string) => GeraetFx;
@@ -620,21 +625,28 @@ const mzZahl = (st: Strom | null): number => st === null ? 0
  * nulls trimmed, at least one entry). One call unrolls every row of the machine, so the nei/pre conditions of later steps can see the whole row.
  * A refusal of the unroller becomes a WiedergabeFehler with the same reason (`huellkurve_ziel`, `zu_viele_ereignisse`, ...).
  */
-export function maschinenStroeme(p: Projekt, g: Gruppe, rastend: (graph: string) => Set<number> | null): Map<string, (Strom | null)[]> {
+export function maschinenStroeme(p: Projekt, g: Gruppe, rastend: (graph: string) => Set<number> | null,
+  hold?: (number | null)[]): Map<string, (Strom | null)[]> {
   const mitglieder = p.spuren.filter((s) => s.ausgang?.id === g.id && s.mzellen);
+  const living = machineLife(p, g, mitglieder, hold);
   const rastet = (i: number): Set<number> => {
-    const d = mitglieder[i]?.geraet as { name?: string; graph?: string } | undefined;
+    const d = mitglieder[i]?.geraet as { art?: string; name?: string; graph?: string } | undefined;
+    if (d?.art === 'external') return new Set([0, 1, 2, 3, 4, 5, 6, 7]);   // a knob value of a step goes out with its note, as a controller
     return d?.name === 'bk' && d.graph ? new Set(rastend(d.graph) ?? ALLE_KNOEPFE) : new Set();
   };
   const arten = artenVon(g.maschine!, mitglieder);
   const graphen = graphenVon(mitglieder);
+  const klingt = graphen.map((n) => n !== null && klingtAus(n));
   const je = new Map<string, (Strom | null)[]>(mitglieder.map((s) => [s.id, []]));
   for (let r = 0; r < MASCHINEN_ZELLEN; r++) {
     const zeile = mitglieder.map((s) => s.mzellen![r] ?? null);
     if (zeile.every((z) => z === null)) { for (const l of je.values()) l.push(null); continue; }
     try {
-      const { strom } = rolleZeileAus(g.maschine!, zeile,
-        { rastend: rastet, slot: r + 1, spurNamen: mitglieder.map((s) => s.name), maschineId: g.id, arten, graphen });
+      const info = { rastend: rastet, slot: r + 1, spurNamen: mitglieder.map((s) => s.name), maschineId: g.id, arten, graphen, klingt, life: living(r + 1) };
+      const roll = (): (Strom | null)[] => rolleZeileAus(g.maschine!, zeile, info).strom;
+      // a living row is kept from the last build while nothing it is made of has changed (machine_life_project.ts keptRow)
+      const strom = !living.key ? roll() : keptRow(JSON.stringify([living.key, g.maschine, g.id, r, zeile, info.spurNamen, arten, graphen,
+        mitglieder.map((_, i) => [...rastet(i)])]), roll);
       mitglieder.forEach((s, i) => je.get(s.id)!.push(strom[i]));
     } catch (e) {
       if (e instanceof MaschinenFehler) throw new WiedergabeFehler(e.grund, e.text);
@@ -677,6 +689,9 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
         gain_db: m.gain_db ?? 0 }));
       return { nr: s.nr, art: 'intern', geraet: 'rack', kette: g.kette, glieder: gl, noten: n };
     }
+    if (g.art === 'external') {
+      return { nr: s.nr, art: 'intern', geraet: 'ext', ext: externWiedergabe(g, o.extern), parameter: { ...g.parameter }, noten: n };
+    }
     return g.art === 'intern'
       ? (g.name === 'bk'                                        // Baukasten S20: the graph name goes to the kern, which builds the graph off the callback
         ? { nr: s.nr, art: 'intern', geraet: 'bk', graph: g.graph, parameter: { ...g.parameter },
@@ -709,8 +724,8 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
     const mg = (live || modul) && s.mzellen && s.ausgang ? (p.gruppen ?? []).find((x) => x.id === s.ausgang!.id && x.maschine) : undefined;
     const mplatz = mg ? (modul ? 1 : platzVonGruppe(p, mg.id)) : null;
     let w00 = w000;
-    if (mg && mplatz !== null && w000.art === 'intern' && 'geraet' in w000 && (w000.geraet === 'bk' || w000.geraet === 'rb338')) {
-      if (!maschinenCache.has(mg.id)) maschinenCache.set(mg.id, maschinenStroeme(p, mg, opt.rastend ?? ((gr) => rastendeKnoepfe(gr))));
+    if (mg && mplatz !== null && w000.art === 'intern' && 'geraet' in w000 && (w000.geraet === 'bk' || w000.geraet === 'rb338' || w000.geraet === 'ext')) {
+      if (!maschinenCache.has(mg.id)) maschinenCache.set(mg.id, maschinenStroeme(p, mg, opt.rastend ?? ((gr) => rastendeKnoepfe(gr)), opt.lifeHold?.(mg.id)));
       const mz = maschinenCache.get(mg.id)!.get(s.id)!;
       mzEreignisse += mz.reduce((n, st) => n + mzZahl(st), 0);
       w00 = { ...w000, id: s.id, maschine: mplatz, mzellen: mz };

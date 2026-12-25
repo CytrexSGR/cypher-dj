@@ -1,0 +1,205 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-chord-resonator"
+ },
+ "title": "Chord Resonator",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "chord",
+    "ring",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "chord",
+   "title": "CHORD",
+   "cols": 8,
+   "controls": [
+    {
+     "id": "root",
+     "type": "knob",
+     "label": "Root",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.818182,
+     "einheitlos": true,
+     "scale": {
+      "labels": [
+       "C",
+       "C#",
+       "D",
+       "D#",
+       "E",
+       "F",
+       "F#",
+       "G",
+       "G#",
+       "A",
+       "A#",
+       "B"
+      ]
+     }
+    },
+    {
+     "id": "octave",
+     "type": "selector",
+     "label": "Octave",
+     "bind": {
+      "param": "k12"
+     },
+     "options": [
+      "Low",
+      "Mid",
+      "High"
+     ],
+     "default": 1
+    },
+    {
+     "id": "chord",
+     "type": "selector",
+     "label": "Chord",
+     "bind": {
+      "param": "k2"
+     },
+     "options": [
+      "Minor",
+      "Min7",
+      "Min9",
+      "Sus4",
+      "Major",
+      "Fifths",
+      "Octaves",
+      "Phrygian"
+     ],
+     "default": 1,
+     "span": 6
+    },
+    {
+     "id": "inversion",
+     "type": "selector",
+     "label": "Inversion",
+     "bind": {
+      "param": "k9"
+     },
+     "options": [
+      "Root",
+      "1st",
+      "2nd",
+      "3rd"
+     ],
+     "default": 0
+    },
+    {
+     "id": "spread",
+     "type": "selector",
+     "label": "Spread",
+     "bind": {
+      "param": "k6"
+     },
+     "options": [
+      "Tight",
+      "Open",
+      "Wide"
+     ],
+     "default": 1
+    }
+   ],
+   "schema": "fx-chord-resonator.chord"
+  },
+  {
+   "id": "ring",
+   "title": "RING",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "decay",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.625,
+     "unit": "s"
+    },
+    {
+     "id": "bright",
+     "type": "knob",
+     "label": "Brightness",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "inharm",
+     "type": "knob",
+     "label": "Inharmonic",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "move",
+     "type": "knob",
+     "label": "Movement",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.35
+    }
+   ],
+   "schema": "fx-chord-resonator.ring"
+  },
+  {
+   "id": "outsec",
+   "title": "IN AND OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "excite",
+     "type": "knob",
+     "label": "Excite HP",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "hz",
+     "default": 0.4
+    },
+    {
+     "id": "duck",
+     "type": "knob",
+     "label": "Duck",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.25
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.55
+    }
+   ],
+   "schema": "fx-chord-resonator.outsec"
+  }
+ ]
+}

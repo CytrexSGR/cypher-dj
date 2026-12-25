@@ -1,6 +1,7 @@
 // MIDI learn state and the knob bindings of the effect graphs.
 import { hostLernStand, hostLernAnfrage } from './host_adapter.js';
 import { lernPfadVon } from './instruments_view.js';
+import { knownTitle, deviceName, deviceTip } from './device_names.js';
 import { lernKnopfHtml, lernStand, bkKnobListe } from './effects.js';
 import { baueKnopfGitter, drosselProKnopf } from './button_list.js';
 import { SURGE_GRUPPE, baueHostBereich, baueKnobsNeu, feldModus, graphMitBereich, graphVon, hostZeile, kanalAdapter, kopfHandles, panelKopf, panelVon } from './graphs_view.js';
@@ -8,6 +9,8 @@ import { $, $$, melde, postJson, zustand } from './page_state.js';
 import { platteBauen } from './effects_gemeinsam.js';
 import { faerbePlatte, faerbeGehaeuseAlle } from './ctl_farben_stream.js';
 import { faerbeKarten } from './dock/ctl_farben.js';
+import { buildOf, watchBuild } from './build_run.js';
+import { chainSlotOf } from './chain_names.js';
 // S19 (MIDI learn): the learn table as the page server reports it (GET /lernen); the buttons next to the graph knobs follow it
 export let lernen = { zuordnungen: [], wartet: null, midi: { port: null }, controller: [], datei: 'fehlt' };
 export const lernModus = new Set();   // channels whose panel has the LEARN toggle on
@@ -26,7 +29,7 @@ export function hostLernOpt(k) {
       if (!info?.lernen) return;
       const zeichne = () => {
         const an = lernModus.has(k);
-        kopfEl.innerHTML = `<div class="fp-presetzeile"><button type="button" class="fp-knopf-klein tb tb-klein${an ? ' an' : ''}" data-fp-lernen aria-pressed="${an}" title="MIDI learn: click a control, then move a knob on your controller (right click forgets)">LEARN</button></div>`;
+        kopfEl.innerHTML = `<div class="fp-presetzeile"><button type="button" class="fp-knopf-klein tb tb-klein${an ? ' an' : ''}" data-fp-lernen aria-pressed="${an}" title="MIDI learn: click a control, then move a knob or press a pad on your controller (right click forgets)">LEARN</button></div>`;
       };
       kopfEl.addEventListener('click', (e) => { if (e.target?.closest?.('[data-fp-lernen]')) lernModusUmschalten(k); });
       kopfHandles.set(k, { neu: zeichne });
@@ -103,6 +106,7 @@ export function bindeBkKnobs(d, k) {
   liste._fp = null;
   liste._fpHostKanal = null;
   liste._knopfZellen = null;
+  liste._graph = graphVon(k)?.name ?? null;   // whose knobs stand here now (baueSendKnobs)
   liste.classList.remove('mit-platte');
   if (!graphVon(k) && SURGE_GRUPPE[k]) { baueHostBereich(liste, k).catch((e) => { if (liste.isConnected) hostZeile(liste, `The instrument area failed: ${e.message}`, () => baueKnobsNeu()); }); return; }   // no graph here: the host on the channel decides what is shown
   const umbauen = (aus) => { if (aus) feldModus.add(k); else feldModus.delete(k); baueKnobsNeu(); };
@@ -110,10 +114,11 @@ export function bindeBkKnobs(d, k) {
     liste.classList.add('mit-platte');
     const adapter = kanalAdapter(k);
     liste._fpKanal = k;
-    liste._fp = platteBauen(liste, { panel: info.panel, regler: info.regler, adapter, lernen: panelLernStand(k),
+    const run = chainSlotOf(k) ? { view: () => buildOf(k), watch: watchBuild } : undefined;   // Build Up in an effect-chain slot: the key shows it
+    liste._fp = platteBauen(liste, { panel: info.panel, regler: info.regler, adapter, run, lernen: panelLernStand(k),
       beiLernen: (pfad) => lernSchicken('/lernen', { pfad: lernen.wartet?.pfad === pfad ? null : pfad }),   // a second click on the armed control cancels
       beiVergessen: (pfad) => lernSchicken('/lernen/loeschen', { pfad }),
-      kopf: panelKopf(k, graphVon(k).name, info.panel.title ?? graphVon(k).name, adapter),
+      kopf: panelKopf(k, graphVon(k).name, knownTitle(graphVon(k).name) ?? info.panel.title ?? graphVon(k).name, adapter),
       umschalter: { text: 'Knobs', beiKlick: (e) => { e.currentTarget.blur(); umbauen(true); } } });
     faerbePlatte(liste, k, lernen.zuordnungen);   // the LED colours of the controller that drives this panel
     return;
@@ -125,7 +130,9 @@ export function bindeBkKnobs(d, k) {
     const kopf = document.createElement('div');
     kopf.className = 'kl-kopf';
     kopf.innerHTML = '<span class="kl-titel"></span><button type="button" class="fp-umschalter tb tb-klein" data-fp-panel>Panel</button>';
-    kopf.querySelector('.kl-titel').textContent = graphVon(k)?.name ?? '';
+    const titel = kopf.querySelector('.kl-titel'), graph = graphVon(k)?.name;
+    titel.textContent = deviceName(graph);
+    if (graph) titel.title = deviceTip(graph);
     feld.append(kopf);
     kopf.querySelector('[data-fp-panel]').addEventListener('click', (e) => { e.currentTarget.blur(); umbauen(false); });
   }
@@ -148,8 +155,12 @@ export function bindeBkKnobs(d, k) {
 }
 // S14: knobs of the send returns; rebuilt when the graph (and so the knob names) changes, values refreshed from /e/regler
 export function baueSendKnobs() {
-  // the guard sits on the knob area, not on the whole row: the graph picker in the same row keeps focus after a pick and must not hold back the new panel
-  for (const z of $$('.sendzeile[data-kanal]')) if (!z.querySelector('.bkliste')?.contains(document.activeElement)) bindeBkKnobs(z, z.dataset.kanal);
+  // the guard sits on the knob area, not on the whole row: the graph picker in the same row keeps focus after a pick and must not hold back the new panel.
+  // It keeps the control under the hand only while the channel still plays the graph it belongs to: after another graph those knobs mean other things.
+  for (const z of $$('.sendzeile[data-kanal]')) {
+    const liste = z.querySelector('.bkliste');
+    if (!liste?.contains(document.activeElement) || liste._graph !== (graphVon(z.dataset.kanal)?.name ?? null)) bindeBkKnobs(z, z.dataset.kanal);
+  }
 }
 export function zeigeSendKnobs() { for (const z of $$('.sendzeile[data-kanal]')) zeigeBkKnobs(z, z.dataset.kanal); }
 function zeigeBkKnobs(d, k) {

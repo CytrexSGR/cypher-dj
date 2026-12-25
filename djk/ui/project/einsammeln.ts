@@ -156,7 +156,12 @@ export class Einsammler {
   get zeit(): ((bytes: number) => number) | undefined { return this.o.zeit; }
   get lauf(): Lauf | undefined { return this.o.lauf; }
   melde(a: { projekt: Projekt; projektOrdner: string; quellPfad: (sha: string, hinweis: string) => string | null; alles?: boolean }): void {
-    if (this.zu || this.wartend.some((w) => w.projektOrdner === a.projektOrdner)) return;
+    if (this.zu) return;
+    const w = this.wartend.find((x) => x.projektOrdner === a.projektOrdner);
+    if (w) {                       // one job per folder waits, with the newest state: it covers every source reported meanwhile
+      w.projekt = structuredClone(a.projekt); w.quellPfad = a.quellPfad; w.alles ||= a.alles === true;
+      return;
+    }
     this.wartend.push({ projekt: structuredClone(a.projekt), projektOrdner: a.projektOrdner, quellPfad: a.quellPfad, alles: a.alles === true });
     this.laeuft ??= this.arbeite();
   }

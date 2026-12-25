@@ -31,6 +31,7 @@ export interface ImportEingabe {
 export interface ImportKontext {
   gmKit: { name: string; noten: Set<number> } | null;  // the kit channel-10 parts play (null = none can be built)
   graphArt?: (name: string) => 'instrument' | 'effekt' | null;
+  graphTitel?: (name: string) => string;               // the title a person reads; absent = "graph <name>"
   kitDa?: (name: string) => boolean;
 }
 export interface BerichtHinweis { code: string; text: string }
@@ -121,12 +122,17 @@ function wunschZuGeraet(w: GeraetWunsch, schluessel: string): Record<string, unk
   throw new MidiImportFehler(400, 'argument_ungueltig',
     `zuordnung[${schluessel}]: expected rb338, kit:<name>, bk:<graph>, surge[:1|2], keins, null or a geraet object`);
 }
-const geraetText = (g: Record<string, unknown> | null): string => {
+const graphText = (graph: unknown, ctx: ImportKontext): string => {   // the name a person reads; a graph without a title of its own keeps "graph <name>"
+  const name = String(graph), title = ctx.graphTitel?.(name) ?? name;
+  return title === name ? `graph ${name}` : title;
+};
+const geraetText = (g: Record<string, unknown> | null, ctx: ImportKontext): string => {
   if (g === null) return 'no sound';
   if (g.art === 'intern' && g.name === 'kit') return `kit ${g.kit}`;
-  if (g.art === 'intern' && g.name === 'bk') return `graph ${g.graph}`;
+  if (g.art === 'intern' && g.name === 'bk') return graphText(g.graph, ctx);
   if (g.art === 'intern') return 'RB-338';
   if (g.art === 'wirt') return `Surge${g.slot ? ` slot ${g.slot}` : ''}`;
+  if (g.art === 'external') return `hardware ${g.device}`;
   return String(g.art);
 };
 
@@ -471,7 +477,7 @@ export function planeImport(d: SmfDatei, projekt: Projekt | null, eingabe: Impor
     }
     if (geraet?.art === 'intern' && geraet.name === 'bk' && ctx.graphArt && ctx.graphArt(String(geraet.graph)) !== 'instrument') {
       h.push({ code: 'midi_graph_unbekannt',
-        text: `graph ${geraet.graph} is not an instrument graph of this instance; the track gets no sound` }); geraet = null;
+        text: `${graphText(geraet.graph, ctx)} is not an instrument graph of this instance; the track gets no sound` }); geraet = null;
     }
     const poly = polyphonie(t);
     if (geraet?.art === 'intern' && geraet.name === 'rb338' && poly >= 2) h.push({ code: 'midi_mono',
@@ -511,7 +517,7 @@ export function planeImport(d: SmfDatei, projekt: Projekt | null, eingabe: Impor
     spuren.push({
       schluessel: k, name, spur: t.spur, kanal: t.kanal + 1, programm: t.programm, programm_name: t.programm !== null ? GM_PROGRAMME[t.programm] ?? null : null,
       schlagzeug: schlag, noten: t.noten.length, von_beat: runde(t.noten[0].tick / tpq, 4), bis_beat: runde(endTick / tpq, 4), polyphonie: poly,
-      geraet, geraet_text: geraetText(geraet), stumm, hinweise: h,
+      geraet, geraet_text: geraetText(geraet, ctx), stumm, hinweise: h,
     });
   }
   if (ohneKlang > 0) hinweise.push({ code: 'midi_spuren_ohne_klang',

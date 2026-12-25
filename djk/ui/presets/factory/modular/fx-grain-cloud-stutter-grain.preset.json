@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "name": "Grain Cloud / Stutter Grain",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-grain-cloud",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.8,
+  "knob3": 0.4446,
+  "knob4": 0.0,
+  "knob5": 0.0,
+  "knob6": 0.4286,
+  "knob7": 0.12,
+  "knob8": 0.3807,
+  "knob9": 0.0,
+  "knob10": 0.2,
+  "knob11": 0.0,
+  "knob12": 0.0,
+  "knob13": 0.7527,
+  "knob14": 0.1347
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "dub",
+  "charakter": [
+   "dry",
+   "tight",
+   "punchy"
+  ],
+  "genre": [
+   "tech_house",
+   "techno",
+   "breaks"
+  ],
+  "einsatz": [
+   "transition",
+   "build"
+  ],
+  "energie": 4,
+  "text": "Freeze repeats the hit about nine times a second, free-running, not synced to the tempo; release and the track is back."
+ },
+ "tags": [
+  "fx-grain-cloud"
+ ],
+ "notiz": "Built 2026-12-23, rendered against drum loops and a chord stab and measured; no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

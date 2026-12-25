@@ -25,7 +25,22 @@ export function montiereKarten(host, T) {
     return true;
   };
 
+  // the control that holds the keyboard focus, found again in the rebuilt card: card, data-w and the cell or part it sits in
+  function fokusStelle() {
+    const e = document.activeElement;
+    const k = e?.closest?.('[data-strang]');
+    if (!k || !dockEl.contains(k)) return null;
+    const zelle = e.closest('[data-pos]')?.getAttribute('data-pos'), param = e.closest('[data-param]')?.getAttribute('data-param');
+    const w = e.getAttribute('data-w');
+    if (!w) return null;
+    return `[data-strang="${k.getAttribute('data-strang')}"] ${zelle ? `[data-pos="${zelle}"] ` : ''}[data-w="${w}"]${param ? `[data-param="${param}"]` : ''}`;
+  }
   function baue(m) {
+    const fokus = fokusStelle();
+    baueKarten(m);
+    if (fokus) queueMicrotask(() => dockEl.querySelector(fokus)?.focus?.({ preventScroll: true }));
+  }
+  function baueKarten(m) {
     if (!rahmen) rahmen = baueReihen(dockEl, m.zeilen.map((z) => ({ key: z.key, titel: z.titel, w: z.w })), !!host.masterSpalte);
     frisch = []; karten = new Map();
     for (const z of m.zeilen) rahmen.reihen[z.key]?.replaceChildren(...z.karten.map((k) => allgemeineKarte({ host, T, aktionen, frisch, karteVon, menueAn }, k, karten)));
@@ -104,6 +119,13 @@ export function allgemeineKarte(werk, karte, karten = new Map()) {
     kopf.append(auf);
   }
   e.append(kopf);
+
+  // ---- a row of the host between head and knobs (the live dock: the chip row of the effect chain) ----
+  if (karte.chain && aktionen.chainRow) {
+    const reihe = aktionen.chainRow(id, karte.farbe, () => jetzt().chain);
+    e.append(reihe);
+    frisch.push(reihe.frisch); reihe.frisch();
+  }
 
   // ---- front knobs, meter, dB text ----
   const zeile = mk('div', 'w-karte-zeile');

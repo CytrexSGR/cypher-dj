@@ -46,6 +46,16 @@ Read this before a change the human will notice (an instrument, a melody, a genr
   3. **Prepare it over 8 to 16 bars** with the old part still audible under the new one, so the ear has somewhere to stand.
   4. **A project change that reloads the core** (a new return, an insert, a routing change) is not a transition tool: it is a
      click in the middle of the music. If a sound genuinely needs one, ask first and name the click.
+- **Tease a change, do not just make it.** Two grooves swapped on the one were called clumsy ("in your face"), even on a
+  phrase line. Trade them over about 32 bars: the new one flashes for half a bar and is pulled away, comes back for one or
+  two bars, a fake drop returns to the old one, both alternate, then the new one wins and stands for 32 bars. Vary the way
+  of teasing (question and answer, two false starts, thinning out) so it does not become a habit. In Strudel this is one
+  pattern: `stack(OLD.mask("<...>"), NEW.mask("<...>"))` with one mask step per bar; the mask counts absolute bars, so
+  rotate the list to the bar it starts on.
+- **Bring bright material in through a filter.** Hats, tops, breaks and high voices land hard when they enter fully open.
+  Filter only the bright parts of the new layer (`.cutoff(...)` per sound also works on the DRUMS stream) and leave kick
+  and snare open: first flash around 600 Hz, each further one more open (up to about 5 kHz), then open fully over the 8
+  bars after the change. Measured on a take: the band from 2 to 8 kHz sat 9 to 16 dB lower in the first flashes.
 - **Take a position about the music instead of prefacing "I cannot hear".** Say what you think and why, and let their ear
   overrule you. What stays: never claim a sound is good or sounds like something; you know the measurement, the craft and
   your intention.

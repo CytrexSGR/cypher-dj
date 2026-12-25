@@ -42,6 +42,9 @@ const waehle = async (n, wert) => { const s = $w(n); s.value = wert; s.dispatch(
 const spielt = (beat) => w.ereignis('/zustand/arr', { status: 2, projekt_beat: beat });
 const bild = () => { for (const h of w.ctx.vorBild) h(performance.now()); };
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+const { abweichungText } = await import('../public/sound_match.js');
+
 test('ANALYZE sits in the top bar before SHELF and is off without a module', async () => {
   aufbau(null); w.zeige(); await ruhe();
   const kinder = $w('kopf').elemente;
@@ -306,7 +309,6 @@ test('a mono source reads "mono" and a band without level reads "no signal"', as
 });
 
 // ---- slice 2: live output, references, drop, SAVE REF ----
-const { abweichungText } = await import('../public/sound_match.js');
 const ZIEH = 'application/x-djk-clip';
 const SHA = 'a'.repeat(64);
 const LIVE_URL = 'GET /analyse/live';

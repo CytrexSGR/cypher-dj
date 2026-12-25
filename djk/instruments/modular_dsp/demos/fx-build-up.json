@@ -1,0 +1,163 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-build-up",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Fire",
+  "2": "Bars",
+  "3": "Filter",
+  "4": "Riser",
+  "5": "Roll",
+  "6": "Space",
+  "7": "Gap",
+  "8": "Mix",
+  "9": "Curve",
+  "10": "Tone"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "fire",
+   "art": "regler",
+   "nr": 1,
+   "min": 0,
+   "max": 1,
+   "rastet": 1
+  },
+  {
+   "id": "bars",
+   "art": "regler",
+   "nr": 2,
+   "min": 0,
+   "max": 5,
+   "rastet": 1
+  },
+  {
+   "id": "filter",
+   "art": "regler",
+   "nr": 3,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "riser",
+   "art": "regler",
+   "nr": 4,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "roll",
+   "art": "regler",
+   "nr": 5,
+   "min": 0,
+   "max": 3,
+   "rastet": 1
+  },
+  {
+   "id": "space",
+   "art": "regler",
+   "nr": 6,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "gap",
+   "art": "regler",
+   "nr": 7,
+   "min": 0,
+   "max": 4,
+   "rastet": 1
+  },
+  {
+   "id": "mix",
+   "art": "regler",
+   "nr": 8,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "curve",
+   "art": "regler",
+   "nr": 9,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "tone",
+   "art": "regler",
+   "nr": 10,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "b",
+   "art": "buildup"
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "ein.l",
+   "nach": "b.l"
+  },
+  {
+   "von": "ein.r",
+   "nach": "b.r"
+  },
+  {
+   "von": "fire.aus",
+   "nach": "b.fire"
+  },
+  {
+   "von": "bars.aus",
+   "nach": "b.bars"
+  },
+  {
+   "von": "filter.aus",
+   "nach": "b.filter"
+  },
+  {
+   "von": "riser.aus",
+   "nach": "b.riser"
+  },
+  {
+   "von": "roll.aus",
+   "nach": "b.roll"
+  },
+  {
+   "von": "space.aus",
+   "nach": "b.space"
+  },
+  {
+   "von": "gap.aus",
+   "nach": "b.gap"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "b.mix"
+  },
+  {
+   "von": "curve.aus",
+   "nach": "b.curve"
+  },
+  {
+   "von": "tone.aus",
+   "nach": "b.tone"
+  },
+  {
+   "von": "b.l",
+   "nach": "aus.l"
+  },
+  {
+   "von": "b.r",
+   "nach": "aus.r"
+  }
+ ]
+}

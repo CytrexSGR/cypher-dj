@@ -185,8 +185,8 @@ export function baueRawlineFlaeche(slot, ctx, w) {
   function zufall(art) {
     const q = M.zufallAnfrage(art, { modus: modusWahl.value, seed: Math.floor(Math.random() * 0x100000000) }, ctx.platz, w.mSlot());
     if (!q) return null;
-    const zuruecknehmen = hist.merke();
-    return Promise.resolve(ctx.sende(q.pfad, q.daten)).then((r) => { if (!r?.ok) zuruecknehmen(); zeichne(); return r; });
+    const beantwortet = hist.merke();
+    return Promise.resolve(ctx.sende(q.pfad, q.daten)).then((r) => { beantwortet(r); zeichne(); return r; });
   }
   // MIDI OUT writes the pattern as a .mid into the project folder (the page shows where); MIDI IN takes a picked or dropped file
   const midiStatus = el('span', 'rw-midi-status'); midiStatus.hidden = true; midiStatus.setAttribute('role', 'status');
@@ -214,9 +214,10 @@ export function baueRawlineFlaeche(slot, ctx, w) {
     try { bytes = new Uint8Array(await datei.arrayBuffer()); } catch (e) { zeigeMidi(`MIDI in: the file cannot be read (${e.message})`, true); return null; }
     const q = M.midiHaken.ein(ctx.platz, w.mSlot(), bytes, datei.name);
     if (!q) { zeigeMidi('MIDI in: the file is empty', true); return null; }
-    const zuruecknehmen = hist.merke();
+    const beantwortet = hist.merke();
     const r = await Promise.resolve(ctx.sende(q.pfad, q.daten));
-    if (!r?.ok) { zuruecknehmen(); zeigeMidi(`MIDI in refused: ${r?.j?.text ?? r?.j?.fehler ?? 'unknown'}`, true); }
+    beantwortet(r);
+    if (!r?.ok) zeigeMidi(`MIDI in refused: ${r?.j?.text ?? r?.j?.fehler ?? 'unknown'}`, true);
     else zeigeMidi(`MIDI read: ${datei.name ?? 'file'}`);
     zeichne();
     return r;

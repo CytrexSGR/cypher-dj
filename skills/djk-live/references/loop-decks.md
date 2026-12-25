@@ -27,7 +27,7 @@ Read this before the first `loopdeck`, `session`, `box` or `loop_nach_box` call.
 
 ## Sets
 
-`loopdeck set_speichern {name}`, `set_laden {name}` and `sets` store, restore and list the content of the player (cells and the grid). `set_laden` replaces the whole player: a track the set holds nothing for is emptied, so compare `spuren` in `sets` with `stand` first. Load a set into tracks that are silent; `set_unbekannt` names a wrong set. A set also holds the mixer of its tracks (fader, mute, filter, EQ, kill, FX keys, sends; not the effect slots). Loading brings it back, except on a track that sounds at that moment: the answer names those in `mixer_kept`.
+`loopdeck set_speichern {name}`, `set_laden {name}` and `sets` store, restore and list the content of the player (cells and the grid). `set_laden` replaces the whole player: a track the set holds nothing for is emptied, so compare `spuren` in `sets` with `stand` first. Load a set into tracks that are silent; `set_unbekannt` names a wrong set. `set_speichern` under an existing name replaces that set (the answer says `ersetzt: true`; the old folder stays in `.papierkorb` of the set store), so look at `sets` first and take a new name unless the human means that one. A set also holds the mixer of its tracks (fader, mute, filter, EQ, kill, FX keys, sends; not the effect slots). Loading brings it back, except on a track that sounds at that moment: the answer names those in `mixer_kept`.
 
 ## The session grid
 

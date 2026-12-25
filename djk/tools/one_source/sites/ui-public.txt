@@ -27,7 +27,7 @@ djk/ui/public/loopdeck/riser.css	site	.rs-pads { grid-template-columns: repeat(8
 djk/ui/public/loopdeck/szenen.css	site	.sn-liste { flex: 1 1 0; min-height: 0; display: grid; grid-template-rows: repeat(8, minmax(0, 1fr));	phase3:loop-deck
 djk/ui/public/loopdeck/szenen.css	site	.sn-palette { position: absolute; left: 0; top: 100%; z-index: 20; display: grid; grid-template-columns: repeat(8, 22px);	not-a-count:other-meaning
 djk/ui/public/production/mod_line.js	site	Number.isInteger(nr) && nr >= 1 && nr <= 4 ? `rack.m${nr}`	not-a-count:other-meaning
-djk/ui/public/register_view.js	site	/^m[1-4]$/.test(rest[0])	not-a-count:other-meaning
+djk/ui/public/register_module.js	site	/^m[1-4]$/.test(rest[0])	not-a-count:other-meaning
 djk/ui/public/sende/szenen/controls_names.js	site	beatFxArt(ctx.fxArt[u]) && u <= 2 ?	phase3:effect-unit
 djk/ui/public/sende/szenen/controls_names.js	site	const RUECKWEGE = { 1: 'Beat FX 1', 2: 'Beat FX 2', 3: 'Remix', 4: 'FX 4' };	phase3:effect-unit
 djk/ui/public/session/strip.js	site	export const FX_EINHEITEN = ['1', '2', '3'];	phase3:effect-unit

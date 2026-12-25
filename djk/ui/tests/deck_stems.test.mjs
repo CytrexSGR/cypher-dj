@@ -7,7 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { OFF, isMuted, toggle, solo, isSolo, dbOfSlider, sliderOfDb, levelAt } from '../public/deck_stems_model.js';
-import { StemJobs, deckStemsBereich, withoutSuperseded, peaksOf, versionsOf } from '../areas/live/deck_stems.ts';
+import { StemJobs, deckStemsBereich, withoutSuperseded, peaksOf, versionsOf, stemsJobCommand } from '../areas/live/deck_stems.ts';
+import { versionSwapped } from '../areas/live/deck.ts';
 import { DECK_STEMS_GPU_TEXT } from '../workshop_text.ts';
 
 const MID = 'aaaaaaaaaaaaaaaa';
@@ -56,14 +57,15 @@ test('the level at the play position is the peak of the file times the key', () 
   assert.equal(levelAt(null, 'drums', 0, 0), 0);
 });
 
+function addVersion(s, r, source, mid = MID, sha256 = `base-of-${mid}`) {
+  const v = path.join(s, mid, 'fassungen', `128000_r${r}`);
+  fs.mkdirSync(path.join(v, 'stems'), { recursive: true });
+  fs.writeFileSync(path.join(v, 'fassung.json'), JSON.stringify({ analyse_quelle: source, sha256 }));
+  if (source === 'stems') for (const n of ['drums', 'bass', 'vocals', 'other']) fs.writeFileSync(path.join(v, 'stems', `${n}.f32`), Buffer.alloc(19_200));
+}
 function store(name, versions) {
   const s = path.join(tmp, name);
-  for (const [r, source] of versions) {
-    const v = path.join(s, MID, 'fassungen', `128000_r${r}`);
-    fs.mkdirSync(path.join(v, 'stems'), { recursive: true });
-    fs.writeFileSync(path.join(v, 'fassung.json'), JSON.stringify({ analyse_quelle: source }));
-    if (source === 'stems') for (const n of ['drums', 'bass', 'vocals', 'other']) fs.writeFileSync(path.join(v, 'stems', `${n}.f32`), Buffer.alloc(19_200));
-  }
+  for (const [r, source, sha256] of versions) addVersion(s, r, source, MID, sha256);
   return s;
 }
 
@@ -200,4 +202,273 @@ test('a separation that ends without a CUDA device shows the same sentence on th
   jobs.start(MID);
   await until(() => jobs.state(MID)?.state === 'error', 5000);
   assert.deepEqual([jobs.state(MID).reason, jobs.state(MID).text], ['keine_gpu', DECK_STEMS_GPU_TEXT]);
+});
+
+// ---- the keys appear by themselves: separation on load, silent swap in place (the core command is faked here) ----
+const [A, B, C] = ['aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb', 'cccccccccccccccc'];
+const jobScript = path.join(tmp, 'job.mjs');
+fs.writeFileSync(jobScript, `import fs from 'node:fs';
+const [mid, dir] = process.argv.slice(2);
+fs.appendFileSync(dir + '/ran', mid + '\\n');
+const go = dir + '/go-' + mid;
+const timer = setInterval(() => {
+  if (!fs.existsSync(go)) return;
+  clearInterval(timer);
+  const answer = fs.readFileSync(go, 'utf8');
+  fs.unlinkSync(go);
+  console.log(answer);
+}, 10);`);
+
+/** A stems area with a faked core: `load` is /e/geladen, `ran` lists the separations started, `finish` ends the running one. */
+function live(name, more = {}) {
+  const dir = path.join(tmp, name), s = path.join(dir, 'store');
+  fs.mkdirSync(s, { recursive: true });
+  for (const mid of [A, B, C]) addVersion(s, 1, 'basis', mid);
+  const jobs = new StemJobs({ command: (mid) => ({ cmd: process.execPath, args: [jobScript, mid, dir], cwd: tmp }), retryMs: more.retryMs });
+  const decks = {}, sent = [], copies = [], swapped = [], events = [];
+  let id = 100;
+  const a = deckStemsBereich({ sende: (adr, f) => { sent.push([adr, f, ++id]); return id; }, quelle: () => 'andreas', verteile: (e) => events.push(e), log: () => {} },
+    { store: s, deckVersion: (n) => decks[n] ?? null, copy: async (...x) => { copies.push(x); }, jobs, missing: more.missing, beat: () => 32.4,
+      swapped: (...x) => swapped.push(x) });
+  const load = (deck, material_id, fassung = 1, mit_stems = 0) => {
+    decks[deck] = { material_id, basis_bpm: 128, fassung };
+    a.ereignis('/e/geladen', { deck, material_id, basis_bpm: 128, fassung, mit_stems, sample: 0 });
+  };
+  const ran = () => { try { return fs.readFileSync(path.join(dir, 'ran'), 'utf8').trim().split('\n'); } catch { return []; } };
+  const finish = async (mid, answer = { status: 'new' }) => {
+    if (answer.status === 'new') addVersion(s, 2, 'stems', mid);
+    await until(() => ran().includes(mid), 5000);
+    fs.writeFileSync(path.join(dir, `go-${mid}.part`), JSON.stringify(answer));   // in one step: the job must never read half an answer
+    fs.renameSync(path.join(dir, `go-${mid}.part`), path.join(dir, `go-${mid}`));
+  };
+  const get = async (deck) => {
+    const res = answer();
+    await a.routen()[0].handler({}, res, new URL(`http://x/deck/stems?deck=${deck}`));
+    return res.body;
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 120));
+  return { a, s, decks, sent, copies, swapped, events, jobs, load, ran, finish, get, settle };
+}
+const swap = (deck, fassung = 2) => ({ quelle: 'andreas', deck, basis_bpm: 128, fassung, ab_beat: 33 });
+const fields = (sent) => sent.map(([adr, f]) => [adr, f]);
+
+test('a load without stems starts one separation by itself; the finished one is swapped in place, never loaded again', async () => {
+  const t = live('l1');
+  try {
+    t.load(2, A);
+    await until(() => t.ran().length === 1, 5000);
+    assert.equal((await t.get(2)).job.state, 'running');
+    t.a.ereignis('/e/geladen', { deck: 2, material_id: A, basis_bpm: 128, fassung: 1, mit_stems: 0 });
+    await t.finish(A);
+    await until(() => t.sent.length === 1, 5000);
+    await t.settle();
+    assert.deepEqual(fields(t.sent), [['/k/deck/basis_tausch', swap(2)]]);
+    assert.deepEqual([t.copies, t.ran()], [[[A, 128, 2]], [A]]);
+    const during = await t.get(2);
+    assert.deepEqual([during.swapping, during.ready], [true, false], 'no LOAD NOW while the swap is on its way');
+    const id = t.sent[0][2];
+    t.a.ereignis('/q', { id, quelle: 'andreas', status: 1 });
+    t.a.ereignis('/q', { id, quelle: 'leitstand', status: 3 });   // another sender counts its own ids
+    assert.equal(t.swapped.length, 0);
+    const on = 2;
+    t.decks[on] = { material_id: A, basis_bpm: 128, fassung: 2 };
+    t.a.ereignis('/q', { id, status: 3 });
+    assert.deepEqual(t.swapped, [[2, { material_id: A, basis_bpm: 128, fassung: 1 }, { material_id: A, basis_bpm: 128, fassung: 2 }]]);
+    assert.deepEqual([(await t.get(2)).stems, (await t.get(2)).swapping], [true, false]);
+  } finally { t.a.stop(); }
+});
+
+test('a load that finds the stems in the store is swapped at once; one that carries them is left alone', async () => {
+  const t = live('l2');
+  try {
+    addVersion(t.s, 2, 'stems', A);
+    t.load(1, A);
+    await until(() => t.sent.length === 1);
+    assert.deepEqual(fields(t.sent), [['/k/deck/basis_tausch', swap(1)]]);
+    t.load(3, A, 2, 1);
+    t.load(4, A, 2, 0);
+    await t.settle();
+    assert.deepEqual([t.sent.length, t.ran()], [1, []]);
+  } finally { t.a.stop(); }
+});
+
+test('the same track on two decks gets two swaps', async () => {
+  const t = live('l3');
+  try {
+    t.load(1, A);
+    t.load(3, A);
+    await t.finish(A);
+    await until(() => t.sent.length === 2, 5000);
+    await t.settle();
+    assert.deepEqual(fields(t.sent), [['/k/deck/basis_tausch', swap(1)], ['/k/deck/basis_tausch', swap(3)]]);
+    assert.deepEqual(t.ran(), [A]);
+  } finally { t.a.stop(); }
+});
+
+test('a track that left its deck before the separation ended gets nothing sent', async () => {
+  const t = live('l4');
+  try {
+    t.load(1, A);
+    t.load(1, B);
+    await t.finish(A);
+    await until(() => t.ran().includes(B), 5000);
+    await t.settle();
+    assert.equal(t.sent.length, 0);
+    delete t.decks[1];
+    t.a.ereignis('/zustand/deck', { deck: 1, status: 0 });   // unloaded
+    await t.finish(B);
+    await t.settle();
+    assert.equal(t.sent.length, 0);
+  } finally { t.a.stop(); }
+});
+
+test('stems that belong to another base file are never swapped in', async () => {
+  const t = live('l5');
+  try {
+    addVersion(t.s, 2, 'stems', A, 'a-different-base');
+    t.load(1, A);
+    await t.finish(A, { status: 'exists' });
+    await t.settle();
+    assert.equal(t.sent.length, 0);
+  } finally { t.a.stop(); }
+});
+
+test('the track loaded last is separated next; a waiting automatic job whose track is on no deck is dropped', async () => {
+  const t = live('l6');
+  try {
+    t.load(1, A);
+    await until(() => t.ran().length === 1, 5000);
+    t.load(2, B);
+    t.load(2, C);
+    assert.equal(t.jobs.state(B).state, 'waiting');
+    await t.finish(A);
+    await until(() => t.ran().length === 2, 5000);
+    assert.deepEqual(t.ran(), [A, C]);
+    await t.finish(C);
+    await until(() => t.jobs.state(B) === null && t.jobs.state(C) === null, 5000);
+    await t.settle();
+    assert.deepEqual(t.ran(), [A, C]);
+  } finally { t.a.stop(); }
+});
+
+test('a separation asked for with the key is never dropped', async () => {
+  const t = live('l7');
+  try {
+    t.load(1, A);
+    await until(() => t.ran().length === 1, 5000);
+    t.jobs.start(B);                                  // the key, then the track leaves the deck
+    await t.finish(A);
+    await until(() => t.ran().length === 2, 5000);
+    assert.deepEqual(t.ran(), [A, B]);
+  } finally { t.a.stop(); }
+});
+
+test('a load of something the store does not hold starts nothing, and a very long recording waits for the key', async () => {
+  const t = live('l16');
+  try {
+    t.load(1, 'dddddddddddddddd');
+    const long = 'eeeeeeeeeeeeeeee';
+    addVersion(t.s, 1, 'basis', long);
+    fs.writeFileSync(path.join(t.s, long, 'fassungen', '128000_r1', 'fassung.json'), JSON.stringify({ analyse_quelle: 'basis', sha256: 'x', frames: 16 * 60 * 48000 }));
+    t.load(2, long);
+    await t.settle();
+    assert.deepEqual([t.ran(), t.jobs.state('dddddddddddddddd'), (await t.get(2)).job], [[], null, null]);
+    const res = answer(), q = Readable.from([Buffer.from(JSON.stringify({ deck: 2 }))]);
+    q.headers = { 'content-type': 'application/json' };
+    await t.a.routen()[1].handler(q, res, new URL('http://x/deck/stems/make'));
+    await until(() => t.ran().length === 1, 5000);
+    assert.deepEqual([res.code, t.ran()], [202, [long]]);
+  } finally { t.a.stop(); }
+});
+
+test('without the workshop nothing starts by itself', async () => {
+  const t = live('l8', { missing: async () => 'run  cypher-dj workshop  in a terminal' });
+  try {
+    t.load(1, A);
+    await t.settle();
+    assert.deepEqual([t.ran(), (await t.get(1)).job], [[], null]);
+  } finally { t.a.stop(); }
+});
+
+test('after a run that found no CUDA device nothing starts by itself any more', async () => {
+  const t = live('l9');
+  try {
+    t.load(1, A);
+    await t.finish(A, { status: 'fehler', grund: 'keine_gpu' });
+    await until(() => t.jobs.state(A)?.state === 'error', 5000);
+    t.load(2, B);
+    await t.settle();
+    assert.deepEqual([t.ran(), t.jobs.state(B)], [[A], null]);
+  } finally { t.a.stop(); }
+});
+
+test('a busy graphics card keeps the job, says so and tries again while the track is on a deck', async () => {
+  const t = live('l10', { retryMs: 60 });
+  try {
+    t.load(1, A);
+    await t.finish(A, { status: 'fehler', grund: 'gpu_belegt' });
+    await until(() => t.jobs.state(A)?.waiting_gpu === true, 5000);
+    const waiting = (await t.get(1)).job;
+    assert.deepEqual([waiting.state, waiting.reason, waiting.waiting_gpu], ['waiting', 'gpu_belegt', true]);
+    await until(() => t.ran().length === 2, 5000);
+    await t.finish(A);
+    await until(() => t.sent.length === 1, 5000);
+    assert.equal(t.sent[0][0], '/k/deck/basis_tausch');
+    t.load(1, B);
+    await t.finish(B, { status: 'fehler', grund: 'gpu_belegt' });
+    await until(() => t.jobs.state(B)?.waiting_gpu === true, 5000);
+    t.decks[1] = { material_id: C, basis_bpm: 128, fassung: 1 };
+    await until(() => t.jobs.state(B) === null, 5000);
+    assert.deepEqual(t.ran(), [A, A, B]);
+  } finally { t.a.stop(); }
+});
+
+test('a deck that was loaded without its stems for memory is never swapped', async () => {
+  const t = live('l11');
+  try {
+    addVersion(t.s, 2, 'stems', A);
+    t.a.merke({ id: 7, quelle: 'andreas', deck: 2, material_id: A, basis_bpm: 128, fassung: 2, mit_stems: 1 });
+    t.a.ereignis('/q', { id: 7, status: 6, grund: 'budget_speicher' });
+    await until(() => t.sent.length === 1);
+    t.load(2, A);
+    await t.settle();
+    assert.deepEqual(t.sent.map((x) => x[0]), ['/k/deck/laden']);
+    assert.deepEqual(t.ran(), []);
+  } finally { t.a.stop(); }
+});
+
+test('a refused swap says why, leaves LOAD NOW as the way to the stems and never loads anything by itself', async () => {
+  const t = live('l12');
+  try {
+    addVersion(t.s, 2, 'stems', A);
+    t.load(1, A);
+    await until(() => t.sent.length === 1);
+    t.a.ereignis('/q', { id: t.sent[0][2], status: 6, grund: 'budget_speicher' });
+    await t.settle();
+    const j = await t.get(1);
+    assert.deepEqual([j.swapping, j.swap_failed, j.ready, t.sent.length, t.events, t.swapped], [false, 'budget_speicher', true, 1, [], []]);
+    t.load(1, B);
+    assert.equal((await t.get(1)).swap_failed, undefined, 'the next load starts clean');
+  } finally { t.a.stop(); }
+});
+
+test('the separation command: low priority, two threads, on the graphics card only', () => {
+  const c = stemsJobCommand('py', A, '/store', tmp);
+  const line = [c.cmd, ...c.args].join(' ');
+  assert.match(line, /nice -n 19 ionice -c3 py -m vorbereitung stems --material-id a{16} --bestand \/store$/);
+  assert.doesNotMatch(line, /--device|--geraet|cpu(?!set)/);
+  assert.equal(c.env.OMP_NUM_THREADS, '2');
+});
+
+test('after a swap the grid offset, the armed loop and the slip switch follow to the new version', () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'o-'));
+  const from = { material_id: A, basis_bpm: 128, fassung: 1 }, to = { ...from, fassung: 2 };
+  const key = (v) => `${v.material_id}|${v.basis_bpm}|${v.fassung}`;
+  let saved = 0;
+  const o = { rasterLive: { 1: { schluessel: key(from), v: 480 }, 2: { schluessel: 'other|128|1', v: 7 } },
+    aktiverLoop: { 1: { schluessel: key(from), start: 16, laenge: 4 } }, hotcueOrdner: () => dir, sichereAktiveLoops: () => { saved++; }, opt: {} };
+  versionSwapped(o, 1, from, to);
+  versionSwapped(o, 2, from, to);
+  assert.deepEqual(o.rasterLive, { 1: { schluessel: key(to), v: 480 }, 2: { schluessel: 'other|128|1', v: 7 } });
+  assert.deepEqual([o.aktiverLoop, saved], [{ 1: { schluessel: key(to), start: 16, laenge: 4 } }, 1]);
 });

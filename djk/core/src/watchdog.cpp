@@ -32,13 +32,13 @@ int64_t Wachhund::aus_umgebung() {
   return w ? std::atoll(w) : 0;
 }
 
-bool Wachhund::pruefe(uint64_t zyklen) noexcept {
+bool Wachhund::pruefe(uint64_t zyklen, bool excused) noexcept {
   const bool fortschritt = !erste_ && zyklen != letzte_;
   erste_ = false;
   letzte_ = zyklen;
   if (!fortschritt) {
     ++ohne_;
-    return false;
+    if (!excused) return false;
   }
   if (usec_ <= 0 || !sd_melde("WATCHDOG=1")) return false;
   ++gemeldet_;

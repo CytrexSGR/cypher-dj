@@ -152,10 +152,11 @@ int main(int argc, char** argv) {
   const std::string ordner = std::string(shm) + "/stimme";
   ::mkdir(ordner.c_str(), 0700);
   ::unlink((ordner + "/stopp").c_str());
-  if (DIR* d = opendir(ordner.c_str())) {   // leftovers of an earlier player: clips it had taken, markers, broken files
+  if (DIR* d = opendir(ordner.c_str())) {   // leftovers of an earlier player: clips it had taken or never reached, markers, broken files
     while (dirent* e = readdir(d)) {
       const std::string n = e->d_name;
-      if (n.find(".f32.") != std::string::npos) ::unlink((ordner + "/" + n).c_str());
+      // a clip still waiting here was spoken for a moment that is over (writers queue only while a player runs)
+      if (n.find(".f32.") != std::string::npos || (n.size() > 4 && n.compare(n.size() - 4, 4, ".f32") == 0)) ::unlink((ordner + "/" + n).c_str());
     }
     closedir(d);
   }

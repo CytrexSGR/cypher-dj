@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "name": "Build Up / Long Break",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-build-up",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 1.0,
+  "knob3": 0.65,
+  "knob4": 0.45,
+  "knob5": 0.6667,
+  "knob6": 0.6,
+  "knob7": 0.75,
+  "knob8": 1.0,
+  "knob9": 0.7,
+  "knob10": 0.2
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "sweep",
+  "charakter": [
+   "evolving",
+   "airy",
+   "wet"
+  ],
+  "genre": [
+   "techno",
+   "trance",
+   "hard_techno"
+  ],
+  "einsatz": [
+   "breakdown",
+   "build"
+  ],
+  "energie": 4,
+  "text": "A full 32 bar break: fire it on the first bar, it thins, fills and rolls by itself and lands on the next phrase."
+ },
+ "tags": [
+  "fx-build-up"
+ ],
+ "notiz": "Set by rendering against drums, bass and a chord at 134, 145 and 172 BPM (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

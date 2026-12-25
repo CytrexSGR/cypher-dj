@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "name": "Dub Siren / Fire Alarm",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "dub-siren",
+ "werte": {
+  "knob1": 0.5417,
+  "knob2": 0.751,
+  "knob3": 0.45,
+  "knob4": 0.9016,
+  "knob5": 0.0,
+  "knob6": 0.4167,
+  "knob7": 0.6302,
+  "knob8": 0.25,
+  "knob9": 0.0,
+  "knob10": 0.5,
+  "knob11": 0.5,
+  "knob12": 0.75,
+  "knob13": 0.3662,
+  "knob14": 0.6875,
+  "knob15": 0.35,
+  "knob16": 0.7333
+ },
+ "beschreibung": {
+  "art": "fx",
+  "unterart": "texture",
+  "charakter": [
+   "aggressive",
+   "bright",
+   "dirty"
+  ],
+  "genre": [
+   "dub",
+   "dubstep",
+   "dnb",
+   "downtempo",
+   "techno"
+  ],
+  "einsatz": [
+   "build",
+   "drop"
+  ],
+  "energie": 5,
+  "text": "Fast falling saw with drive, short release and a sixteenth echo, for the last bars before the drop."
+ },
+ "tags": [
+  "dub-siren"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

@@ -79,9 +79,18 @@ class PlayerRaster:
 
     def druck(self, daten, jetzt):
         """[(path, body)] a message posts."""
-        if len(daten) != 3 or self.player is None:
+        if len(daten) != 3:
             return []
         art, nr, wert = daten[0] & 0xF0, daten[1], daten[2]
+        if art == 0xB0 and nr == PIN and self.angeheftet:   # short press = stop (on release), long press = unpin, player or not
+            if wert:
+                self._pin_seit = jetzt
+                return []
+            lang = self.halten(jetzt)
+            seit, self._pin_seit = self._pin_seit, None
+            return [("/loopdeck/stopp", {"track": OBEN.index(nr) + 1})] if self.player is not None and seit is not None and not lang else []
+        if self.player is None:
+            return []
         if art == 0x90 and wert and 11 <= nr <= 88 and 1 <= nr % 10 <= TRACKS:
             track, zelle = nr % 10, 9 - nr // 10
             t = self._track(track)
@@ -96,15 +105,7 @@ class PlayerRaster:
             return [("/loopdeck/szene", {"zeile": RECHTS.index(nr) + 1})] if wert else []
         if nr not in OBEN:
             return []
-        stopp = [("/loopdeck/stopp", {"track": OBEN.index(nr) + 1})]
-        if nr == PIN and self.angeheftet:   # short press = stop (on release), long press = unpin
-            if wert:
-                self._pin_seit = jetzt
-                return []
-            lang = self.halten(jetzt)
-            seit, self._pin_seit = self._pin_seit, None
-            return stopp if seit is not None and not lang else []
-        return stopp if wert else []
+        return [("/loopdeck/stopp", {"track": OBEN.index(nr) + 1})] if wert else []
 
     def _aufnahmen(self, t):
         """{cell: order state} of the open recordings of track dict `t`: they fill its free cells in order."""
@@ -117,6 +118,8 @@ class PlayerRaster:
         aus = {pad_index(z, s): DUNKEL for z in range(1, 9) for s in range(1, 9)}
         aus.update({i: DUNKEL for i in OBEN + list(range(91, 99)) + RECHTS})
         if self.player is None:
+            if self.angeheftet:
+                aus[PIN] = ANGEHEFTET   # the way out of a dark pinned grid
             return aus
         an = int(jetzt * s8_loopdeck.BLINK_HZ * 2) % 2 == 0
         spielend, belegt = set(), set()

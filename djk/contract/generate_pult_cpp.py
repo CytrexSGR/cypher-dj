@@ -4,7 +4,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from generate_pult_source import FADER_CLOSED_DB, FIXED_PLACE_KINDS, KOPF, PultFehler, REC_KINDS, RING_KINDS, ZIELE, _ohne_bk, _q, range_max
+from generate_pult_source import (CHAIN_SEPARATOR, FADER_CLOSED_DB, FIXED_PLACE_KINDS, KOPF, PultFehler, REC_KINDS, RING_KINDS, ZIELE, _ohne_bk, _q,
+                                 range_max)
 from generate_pult_tables import (ALIAS_PREFIX, INPUT_PAIR_PREFIX, STREAM_PREFIX, _enum_line, _enumerator, _mask_field, _mix_starts, _table_line,
                                  envelope_slots, mask_layouts, rec_table)
 
@@ -169,6 +170,8 @@ def _cpp_additions(d: dict) -> list[str]:
     machine_places = range_max(d, "machines.places")
     z += ["inline constexpr int PULT_PLACES = PULT_CONTAINER;", f"inline constexpr int PULT_PLAYERS = {d['players']['count']};",
           "inline constexpr int PULT_NO_PLAYER = 0;", "inline constexpr int PULT_STREAMS = PULT_STROEME;",
+          f"inline constexpr int PULT_CHAIN_SLOTS = {d['chain_slots']};",
+          f"inline constexpr char PULT_CHAIN_SEPARATOR = '{CHAIN_SEPARATOR}';",
           f"inline constexpr int PULT_ARR_RETURNS = {d['returns']['arrangement']};",
           f"inline constexpr int PULT_STREAM_RETURNS = {d['returns']['streams']};",
           f"inline constexpr int PULT_INPUT_PAIRS = {d['inputs']['audio_pairs']};",

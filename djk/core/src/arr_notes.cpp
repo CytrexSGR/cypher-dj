@@ -100,6 +100,11 @@ ArrSenke* Arrangement::senke_fuer(const ArrSnapshot* s, int spur) const {
 ArrSenke* Arrangement::senke_roh(const ArrSnapshot* s, int spur) const {
   if (!s) return nullptr;
   const ArrSpur& sp = s->spur[spur];
+  if (sp.ext.an) {   // hardware on a device port; an instrument that is not set up here has no sink and stays silent
+    for (int d = 0; d < PULT_DEVICE_PORTS_N; ++d)
+      if (PULT_DEVICE_PORT[d] == sp.ext.port) return senke_ext_[d];
+    return nullptr;
+  }
   if (sp.art == ArrArt::intern) return senke_intern_;
   if (sp.art == ArrArt::rack) return senke_rack_;   // 1.9 U6
   if (sp.art == ArrArt::strom) return senke_strom_;   // container core K7
@@ -118,6 +123,17 @@ void Arrangement::offen_aus_bis(int64_t ende) {
     offen_[w++] = o;
   }
   n_offen_ = w;
+}
+
+// A new tempo map: the off of a sounding note stays on its beat, not on the sample worked out at its note-on. A planned stop still caps it.
+void Arrangement::noten_karte_neu(const Karte& k) {
+  for (int i = 0; i < n_offen_; ++i) {
+    Offen& o = offen_[i];
+    if (o.aus <= o.an) continue;   // stopped before its entry: the off stays on the on
+    int64_t aus = static_cast<int64_t>(std::llround(k.sample_at(o.aus_uhr))) + o.versatz;
+    if (stopp_s_ >= 0) aus = std::min(aus, stopp_s_);
+    o.aus = std::max(o.an, aus);
+  }
 }
 
 void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t von, int64_t bis, bool vorab) {
@@ -161,8 +177,15 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
       if (an_l < lo_l || an_l >= bis - d) continue;
       const int64_t an = eintritt ? std::max(an_l + d, start_s_) : an_l + d;
       if (an < start_s_ || (stopp_s_ >= 0 && an >= stopp_s_)) continue;
-      int64_t aus = std::llround(k.sample_at(n.beat + n.laenge + urs - start_beat_)) + d;
-      if (klammer && n.beat + n.laenge > bis_) aus = std::llround(k.sample_at(bis_ + urs - start_beat_)) + d;   // Naht
+      // The core beat the note ends on: its own end, the loop seam, or the start of a later note of the same pitch inside it (row swing, versatz: a sink releases by pitch, so the
+      // late off would cut the new note). It is kept as it is: after a new tempo map the off and the next note-on are worked out from the same beat and meet on the same sample.
+      double aus_uhr = (klammer && n.beat + n.laenge > bis_ ? bis_ : n.beat + n.laenge) + urs - start_beat_;
+      for (int j = i + 1; j < sp.n_noten && sp.noten[j].beat < n.beat + n.laenge; ++j) {
+        if (sp.noten[j].ton != n.ton || sp.noten[j].beat <= n.beat) continue;
+        aus_uhr = std::min(aus_uhr, sp.noten[j].beat + urs - start_beat_);
+        break;
+      }
+      int64_t aus = std::llround(k.sample_at(aus_uhr)) + d;
       if (stopp_s_ >= 0) aus = std::min(aus, stopp_s_);
       aus = std::max(aus, an);
       // Strand F (Surge CC): a sink with a controller lead (regler_vorlauf) gets the per-note device values one window ahead of the note (vorab) and not again below (regler_bis_), so it can
@@ -184,7 +207,7 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
         ++noten_verloren_;
         continue;
       }
-      offen_[n_offen_++] = Offen{n.id, spur, n.ton, an, aus, n.beat + n.laenge, se};
+      offen_[n_offen_++] = Offen{n.id, spur, n.ton, an, aus, n.beat + n.laenge, se, aus_uhr, d};
       // sampler A2 (E8.3): a latched device knob takes the lane value of THIS note's beat, not the value of the block's last sample: the sink puts it at the note's sample, before the note.
       // Only tracks with a mask pay for it (ctz over the set bits, one stateless lane read each); a track without a latched knob takes no step here.
       // A note whose values the look-ahead already handed over (an < regler_bis_) takes none here.

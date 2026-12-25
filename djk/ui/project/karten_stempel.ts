@@ -32,12 +32,17 @@ export const kartenStempel = (p: MitTempo, von: number, bis: number): KartenStem
 
 /**
  * The stamp of a stamped clip after `clip_aendern` changed its range (`links`: a left trim, the end stays); null deletes the field.
- * A cut to the right or the left cuts the stamp; growth takes the stamp of the map when the old stamp is the cut of it, else the old stamp stays and
- * the checker decides; a move keeps the stamp.
+ * A cut to the right or the left cuts the stamp; growth to either side takes the stamp of the map when the old stamp is the cut of it, else the old
+ * stamp stays and the checker decides; a move keeps the stamp.
  */
 export function stempelNachAenderung(p: MitTempo, st: KartenStempel, alt: { start: number; laenge: number }, neu: { start: number; laenge: number },
   links: boolean): KartenStempel | null {
-  if (links) return neu.start - alt.start > EPS_BEAT ? schneideStempel(st, neu.start - alt.start, alt.laenge) : st;
+  if (links) {
+    if (neu.start - alt.start > EPS_BEAT) return schneideStempel(st, neu.start - alt.start, alt.laenge);
+    if (alt.start - neu.start <= EPS_BEAT) return st;
+    const voll = kartenStempel(p, neu.start, neu.start + neu.laenge);
+    return voll && stempelGleich(schneideStempel(voll, alt.start - neu.start, neu.laenge), st) ? voll : st;
+  }
   if (Math.abs(neu.start - alt.start) > EPS_BEAT) return st;
   if (neu.laenge < alt.laenge - EPS_BEAT) return schneideStempel(st, 0, neu.laenge);
   if (neu.laenge > alt.laenge + EPS_BEAT) {

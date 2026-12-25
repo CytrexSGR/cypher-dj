@@ -1,0 +1,176 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-press"
+ },
+ "title": "Press",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "main",
+    "shape",
+    "move"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "main",
+   "title": "PRESS",
+   "cols": 2,
+   "schema": "fx-press.main",
+   "controls": [
+    {
+     "id": "press",
+     "type": "knob",
+     "label": "Press",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5,
+     "span": 2
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 1.0
+    },
+    {
+     "id": "lowcut",
+     "type": "knob",
+     "label": "Low cut",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "hz",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "shape",
+   "title": "DIRT",
+   "cols": 2,
+   "schema": "fx-press.shape",
+   "controls": [
+    {
+     "id": "bite",
+     "type": "knob",
+     "label": "Bite",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    },
+    {
+     "id": "tone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "char",
+     "type": "selector",
+     "label": "Character",
+     "bind": {
+      "param": "k9"
+     },
+     "options": [
+      "Fold",
+      "Tape",
+      "Crush"
+     ],
+     "default": 1,
+     "span": 2
+    },
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB",
+     "span": 2
+    }
+   ]
+  },
+  {
+   "id": "move",
+   "title": "PUMP AND SPACE",
+   "cols": 2,
+   "schema": "fx-press.move",
+   "controls": [
+    {
+     "id": "pump",
+     "type": "knob",
+     "label": "Pump",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "prate",
+     "type": "selector",
+     "label": "Pump rate",
+     "bind": {
+      "param": "k7"
+     },
+     "options": [
+      "1/8",
+      "1/4"
+     ],
+     "default": 1
+    },
+    {
+     "id": "room",
+     "type": "knob",
+     "label": "Room",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "width",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "out",
+     "type": "knob",
+     "label": "Output",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

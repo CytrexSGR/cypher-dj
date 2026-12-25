@@ -40,6 +40,8 @@ export class FahrtSammler {
       this.start.set(`${s.id}|fader`, s.fader_db);
       for (const r of p.returns ?? []) this.start.set(`${s.id}|send.${r.id}`, s.sends?.find((x) => x.id === r.id)?.db ?? -200);
       if (s.geraet?.art === 'intern' && s.geraet.name === 'bk') for (let k = 1; k <= BK_KNOEPFE; k++) this.start.set(`${s.id}|geraet.k${k}`, this.knopf(s, k));
+      // hardware: only the knobs that were set have a start; a start value for an untouched one would turn a knob of the instrument on replay
+      if (s.geraet?.art === 'external') for (const [k, v] of Object.entries(s.geraet.parameter)) this.start.set(`${s.id}|geraet.${k}`, v);
     }
   }
 

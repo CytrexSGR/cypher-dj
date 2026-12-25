@@ -56,7 +56,7 @@ test('zeige: GET /graphen/modulation, one line per slot with its mod_id, no writ
   const { c, gesehen } = await verbinde(t);
   const r = await mod(c, { aktion: 'zeige', name: 'g' });
   assert.notEqual(r.isError, true);
-  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.quelle]), [['GET', '/graphen/modulation?name=g', 'cypher']]);
+  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.quelle]), [['GET', '/graphen', 'cypher'], ['GET', '/graphen/modulation?name=g', 'cypher']]);   // the name may be a title: the list first
   const z = text(r).split('\n');
   assert.ok(/2 slots/.test(z[0]), z[0]);
   assert.ok(z[1].startsWith('m1  wobble.aus > filter.cutoff  depth +0.30') && z[1].includes('via note.velocity'), z[1]);
@@ -95,7 +95,7 @@ test('bad arguments are refused locally without a request; a missing mod_id is r
     assert.equal(r.isError, true, JSON.stringify(args));
     assert.ok(text(r).includes('argument_ungueltig'), text(r));
   }
-  assert.deepEqual(gesehen, []);
+  assert.deepEqual(gesehen.filter((g) => g.pfad !== '/graphen'), []);   // only the list of graph names is read
   const r = await mod(c, { aktion: 'entferne', name: 'g', mod_id: 5 });
   assert.equal(r.isError, true);
   assert.ok(text(r).includes('mod_id 5 does not exist'), text(r));

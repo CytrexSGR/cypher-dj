@@ -30,6 +30,6 @@ export function neuerTastenArm(): TastenArm {
 export function tastenSenke(spur: Pick<Spur, 'art' | 'geraet'>): boolean {
   if (spur.art !== 'instrument' || !spur.geraet) return false;
   const g = spur.geraet;
-  if (g.art === 'intern' || g.art === 'rack') return true;
+  if (g.art === 'intern' || g.art === 'rack' || g.art === 'external') return true;   // hardware: the keys play through to it
   return g.art === 'wirt' && Number.isInteger(g.slot) && g.slot >= 1 && g.slot <= WIRT_SLOTS;
 }

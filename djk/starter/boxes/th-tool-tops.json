@@ -1,0 +1,183 @@
+{
+ "id": "th-tool-tops",
+ "name": "Top Tool",
+ "genre": "percussion tool",
+ "bpm": 133,
+ "bpm_range": [
+  128,
+  150
+ ],
+ "key": "none (unpitched)",
+ "idea": "hats, clap, shaker, rim, ride and a noise rise without kick or tone, to lay over any other box or record",
+ "tracks": [
+  {
+   "nr": 1,
+   "role": "hats",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-house-classic",
+   "knobs": {
+    "k6": 0.34,
+    "k22": 0.3,
+    "k20": 0.6,
+    "k30": 0.45,
+    "k8": 0.55
+   },
+   "strip": {
+    "fader_db": 2.0,
+    "pan": 0.12,
+    "delay": -200
+   },
+   "why": "closed and open hat, filtered a little upward so no low end comes with them"
+  },
+  {
+   "nr": 2,
+   "role": "clap",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-house-classic",
+   "knobs": {
+    "k13": 0.45,
+    "k14": 0.55,
+    "k26": 0.45,
+    "k8": 0.55
+   },
+   "strip": {
+    "fader_db": -4.0,
+    "pan": 0,
+    "delay": -20
+   },
+   "why": "a short bright clap that sits on top of another kit"
+  },
+  {
+   "nr": 3,
+   "role": "shaker",
+   "device": "bk:percussion-shaker",
+   "preset": "werk:baukasten/percussion-shaker-shaker",
+   "knobs": {
+    "k1": 0.6,
+    "k2": 0.3,
+    "k3": 0.08
+   },
+   "strip": {
+    "fader_db": -5.5,
+    "pan": -0.3,
+    "delay": -200
+   },
+   "why": "the motor"
+  },
+  {
+   "nr": 4,
+   "role": "click",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-house-classic",
+   "knobs": {},
+   "strip": {
+    "fader_db": -2.0,
+    "pan": 0.35,
+    "delay": -18
+   },
+   "why": "a rim figure three beats long against the bar: moves without adding density"
+  },
+  {
+   "nr": 5,
+   "role": "ride",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-trance-rolling-kit",
+   "knobs": {
+    "k24": 0.42,
+    "k29": 0.45,
+    "k8": 0.58
+   },
+   "strip": {
+    "fader_db": -2.0,
+    "pan": -0.12,
+    "delay": -200
+   },
+   "why": "held back for the push, its own mute"
+  },
+  {
+   "nr": 6,
+   "role": "rise",
+   "device": "bk:percussion-shaker",
+   "preset": "werk:baukasten/percussion-shaker-shaker",
+   "knobs": {
+    "k1": 0.2,
+    "k2": 1.0,
+    "k3": 0.6
+   },
+   "strip": {
+    "fader_db": -5.5,
+    "pan": 0,
+    "delay": -12
+   },
+   "why": "long shaker sixteenths that grow into a noise rise: the transition material, silent outside build, break end and fill"
+  }
+ ],
+ "box_strip": {
+  "fader_db": 6,
+  "komp": 0.1,
+  "dist": 0.41,
+  "delay": -8,
+  "delay_fb": 0.3
+ },
+ "patterns": [
+  {
+   "slot": 1,
+   "name": "main",
+   "role": "main",
+   "bars": 2,
+   "text": "muster 1  2bar\nspur 1  shuffle 52\nnoten oh 46  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@oh  1/16  . . 77 . . . 66 . . . 77 . . . 66 . | . . 77 . . . 66 . . . 77 . . . 66 .\nnoten ch 42  1/16  .x.. .x.. .x.. .x.. | .x.. .x.. .x.. ...x\nwerte vel@ch  1/16  . 45 . . . 45 . . . 45 . . . 56 . . | . 45 . . . 45 . . . 45 . . . . . 56\nspur 2\nnoten clap 39  1/16  .... x... .... x... | .... x... .... x.x.\nwerte vel@clap  1/16  . . . . 97 . . . . . . . 97 . . . | . . . . 97 . . . . . . . 97 . 45 .\nspur 3  shuffle 52\nnoten shk 60  1/16  xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx\nwerte vel@shk  1/16  56 35 77 45 56 35 87 56 56 35 77 45 56 35 87 66 | 56 35 77 45 56 35 87 56 56 35 77 45 56 35 87 66\nspur 4  3b  shuffle 52\nnoten rim 37  1/16  ...x..x.....\nwerte vel@rim  1/16  . . . 77 . . 45 . . . . .\nspur 5  shuffle 52\nnoten ride 51  1/16  .... .... .... .... | .... .... .... ....\nspur 6\nnoten rise 60  1/16  .... .... .... .... | .... .... .... ....\n"
+  },
+  {
+   "slot": 2,
+   "name": "variation",
+   "role": "variation",
+   "bars": 2,
+   "text": "muster 2  2bar\nspur 1  shuffle 52\nnoten oh 46  1/16  ..x. .... ..x. .... | ..x. .... ..x. ..x.\nwerte vel@oh  1/16  . . 77 . . . . . . . 77 . . . . . | . . 77 . . . . . . . 77 . . . 66 .\nnoten ch 42  1/16  .x.. xx.x .x.. xx.x | .x.. xx.x .x.. xx.x\nwerte vel@ch  1/16  . 45 . . 56 45 . 45 . 45 . . 56 45 . 56 | . 45 . . 56 45 . 45 . 45 . . 56 45 . 56\nspur 2\nnoten clap 39  1/16  .... x... ...x x... | .... x... ...x x...\nwerte vel@clap  1/16  . . . . 97 . . . . . . 45 97 . . . | . . . . 97 . . . . . . 45 97 . . .\nspur 3  shuffle 52\nnoten shk 60  1/16  xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx\nwerte vel@shk  1/16  77 35 56 35 77 35 66 45 77 35 56 35 77 45 87 66 | 77 35 56 35 77 35 66 45 77 35 56 35 77 45 87 66\nspur 4  3b  shuffle 52\nnoten rim 37  1/16  ..x..x..x...\nwerte vel@rim  1/16  . . 66 . . 77 . . 45 . . .\nspur 5  shuffle 52\nnoten ride 51  1/16  .... .... .... .... | .... .... .... ....\nspur 6\nnoten rise 60  1/16  .... .... .... .... | .... .... .... ....\n"
+  },
+  {
+   "slot": 3,
+   "name": "intro",
+   "role": "intro",
+   "bars": 2,
+   "text": "muster 3  2bar\nspur 1  shuffle 52\nnoten ch 42  1/16  .... .... .... .... | .... .... .... ....\nspur 2\nnoten clap 39  1/16  .... .... .... .... | .... .... .... ....\nspur 3  shuffle 52\nnoten shk 60  1/16  xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx\nwerte vel@shk  1/16  45 22 66 35 45 22 66 35 45 22 66 35 45 22 77 45 | 45 22 66 35 45 22 66 35 45 22 66 35 45 22 77 45\nspur 4  3b  shuffle 52\nnoten rim 37  1/16  ...x........\nwerte vel@rim  1/16  . . . 56 . . . . . . . .\nspur 5  shuffle 52\nnoten ride 51  1/16  .... .... .... .... | .... .... .... ....\nspur 6\nnoten rise 60  1/16  .... .... .... .... | .... .... .... ....\n"
+  },
+  {
+   "slot": 4,
+   "name": "build",
+   "role": "build",
+   "bars": 8,
+   "text": "muster 4  8bar\nspur 1  shuffle 52\nnoten ch 42  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | .x.x .x.x .x.x .x.x | .x.x .x.x .x.x .x.x | xx.x xx.x xx.x xx.x | xx.x xx.x xx.x xx.x | xx.x xx.x xx.x xx.x | xxxx xxxx xxxx xxxx\nwerte vel@ch  1/16  . . 45 . . . 45 . . . 45 . . . 45 . | . . 45 . . . 45 . . . 45 . . . 56 . | . 35 . 45 . 35 . 45 . 35 . 45 . 35 . 56 | . 45 . 56 . 45 . 56 . 45 . 56 . 45 . 66 | 35 56 . 56 45 56 . 56 45 56 . 56 45 66 . 66 | 45 66 . 66 45 66 . 66 56 66 . 66 56 66 . 77 | 56 66 . 77 56 66 . 77 66 77 . 77 66 77 . 87 | 77 77 87 87 77 77 87 87 87 87 97 97 87 97 97 110\nnoten oh 46  1/16  .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | .... .... .... ....\nwerte vel@oh  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 66 . . . 66 . . . 66 . . . 66 . | . . 77 . . . 77 . . . 77 . . . 77 . | . . 87 . . . 87 . . . 87 . . . 87 . | . . . . . . . . . . . . . . . .\nspur 2\nnoten clap 39  1/32  .... .... .... .... .... .... x... .... | .... .... x... .... .... .... x... .... | .... .... x... .... .... .... x... .... | .... .... x... .... .... .... x... ..x. | x... .... x... .... x... .... x... .... | x... .... x... .... x... .... x... .... | x... x... x... x... x... x... x... x... | x.x. x.x. x.x. x.x. xxxx xxxx xxxx xxxx\nwerte vel@clap  1/32  . . . . . . . . . . . . . . . . . . . . . . . . 77 . . . . . . . | . . . . . . . . 66 . . . . . . . . . . . . . . . 77 . . . . . . . | . . . . . . . . 77 . . . . . . . . . . . . . . . 87 . . . . . . . | . . . . . . . . 77 . . . . . . . . . . . . . . . 87 . . . . . 56 . | 66 . . . . . . . 77 . . . . . . . 66 . . . . . . . 87 . . . . . . . | 77 . . . . . . . 77 . . . . . . . 87 . . . . . . . 87 . . . . . . . | 56 . . . 66 . . . 66 . . . 77 . . . 66 . . . 77 . . . 77 . . . 87 . . . | 66 . 66 . 66 . 77 . 77 . 77 . 77 . 87 . 77 87 77 87 77 87 77 87 87 87 97 97 97 110 110 110\nspur 3  shuffle 52\nnoten shk 60  1/16  xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx\nwerte vel@shk  1/16  35 22 45 35 35 22 45 35 35 22 45 35 35 22 56 45 | 45 22 56 35 45 22 56 35 45 22 56 45 45 22 66 45 | 45 35 66 45 45 35 66 45 45 35 66 45 45 35 77 56 | 56 35 77 56 56 35 77 56 56 35 77 56 56 35 87 56 | 56 35 77 56 56 35 87 66 56 35 87 66 56 35 87 66 | 66 45 87 66 66 45 87 66 66 45 87 66 66 45 97 77 | 66 56 87 77 66 56 87 77 77 66 87 77 77 66 97 87 | 77 77 87 87 87 87 87 87 87 87 97 97 97 97 110 110\nspur 4  3b  shuffle 52\nnoten rim 37  1/16  ...x..x...x.\nwerte vel@rim  1/16  . . . 66 . . 45 . . . 56 .\nspur 5  shuffle 52\nnoten ride 51  1/16  .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | ..x. ..x. ..x. ..x. | xxxx xxxx xxxx xxxx\nwerte vel@ride  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 45 . . . 56 . . . 56 . . . 66 . | 56 56 56 56 66 66 66 66 77 77 77 77 87 87 97 97\nspur 6\nnoten rise 60  1/16  .... .... .... .... | .... .... .... .... | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx\nwerte vel@rise  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 22 22 22 22 22 22 22 22 22 22 22 22 22 22 22 22 | 22 22 22 22 22 22 22 22 35 35 35 35 35 35 35 35 | 35 35 35 35 35 35 35 35 45 45 45 45 45 45 45 45 | 45 45 45 45 56 56 56 56 56 56 56 56 56 56 56 56 | 56 56 66 66 66 66 66 66 66 66 77 77 77 77 77 77 | 77 77 87 87 87 87 97 97 97 97 110 110 110 110 110 110\n"
+  },
+  {
+   "slot": 5,
+   "name": "drop",
+   "role": "drop",
+   "bars": 2,
+   "text": "muster 5  2bar\nspur 1  shuffle 52\nnoten oh 46  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@oh  1/16  . . 112 . . . 100 . . . 112 . . . 100 . | . . 112 . . . 100 . . . 112 . . . 100 .\nnoten ch 42  1/16  xx.. xx.. xx.. xx.. | xx.. xx.. xx.. xx.x\nwerte vel@ch  1/16  64 52 . . 64 52 . . 64 52 . . 64 52 . . | 64 52 . . 64 52 . . 64 52 . . 64 52 . 88\nspur 2\nnoten clap 39  1/16  .... x... .... x... | .... x... .... x.xx\nwerte vel@clap  1/16  . . . . 127 . . . . . . . 127 . . . | . . . . 127 . . . . . . . 127 . 64 76\nspur 3  shuffle 52\nnoten shk 60  1/16  xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx\nwerte vel@shk  1/16  88 52 112 76 88 52 112 76 88 52 112 76 88 52 127 88 | 88 52 112 76 88 52 112 76 88 52 112 76 88 52 127 88\nspur 4  3b  shuffle 52\nnoten rim 37  1/16  .x.x..x.x...\nwerte vel@rim  1/16  . 64 . 100 . . 64 . 76 . . .\nspur 5  shuffle 52\nnoten ride 51  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@ride  1/16  . . 100 . . . 88 . . . 100 . . . 88 . | . . 100 . . . 88 . . . 100 . . . 88 .\nspur 6\nnoten rise 60  1/16  .... .... .... .... | .... .... .... ....\n"
+  },
+  {
+   "slot": 6,
+   "name": "break",
+   "role": "break",
+   "bars": 8,
+   "text": "muster 6  8bar\nspur 1  shuffle 52\nnoten ch 42  1/16  .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | .x.x .x.x .x.x .x.x | .x.x .x.x .x.x .x.x\nwerte vel@ch  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 45 . . . 45 . . . 45 . . . 45 . | . . 45 . . . 45 . . . 45 . . . 56 . | . 35 . 45 . 35 . 45 . 35 . 45 . 35 . 56 | . 45 . 56 . 45 . 56 . 56 . 66 . 66 . 77\nspur 2\nnoten clap 39  1/16  .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... x... | .... .... .... x... | .... .... .... x... | .... x... .... x... | .... x... .... x.xx\nwerte vel@clap  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . 66 . . . | . . . . . . . . . . . . 77 . . . | . . . . . . . . . . . . 77 . . . | . . . . 77 . . . . . . . 87 . . . | . . . . 87 . . . . . . . 97 . 45 56\nbed clap  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . 4:4 . . . . . . . 4:4 . . . | . . . . 4:4 . . . . . . . 4:4 . 4:4 4:4\nspur 3  shuffle 52\nnoten shk 60  1/16  xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx\nwerte vel@shk  1/16  35 22 56 35 35 22 56 35 35 22 56 35 35 22 66 45 | 35 22 56 35 35 22 56 35 35 22 56 35 35 22 66 45 | 35 22 56 35 35 22 56 35 35 22 56 35 35 22 66 45 | 35 22 56 35 35 22 56 35 35 22 56 35 35 22 66 45 | 45 22 66 35 45 22 66 35 45 22 66 35 45 22 77 45 | 45 22 66 35 45 22 66 35 45 22 66 35 45 22 77 45 | 45 35 66 45 45 35 66 45 45 35 66 45 45 35 77 56 | 45 35 66 45 45 35 66 45 56 35 77 56 56 35 87 66\nspur 4  3b  shuffle 52\nnoten rim 37  1/16  ...x....x...\nwerte vel@rim  1/16  . . . 66 . . . . 45 . . .\nspur 5  shuffle 52\nnoten ride 51  1/16  .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... ....\nspur 6\nnoten rise 60  1/16  .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx ....\nwerte vel@rise  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 22 22 22 22 35 35 35 35 45 45 45 45 56 56 56 56 | 56 56 66 66 77 77 87 87 97 97 110 110 . . . .\nbed rise  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 | 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 . . . .\n"
+  },
+  {
+   "slot": 7,
+   "name": "fill",
+   "role": "fill",
+   "bars": 1,
+   "text": "muster 7  1bar\nspur 1  shuffle 52\nnoten oh 46  1/16  ..x. ..x. ..x. ....\nwerte vel@oh  1/16  . . 77 . . . 66 . . . 77 . . . . .\nnoten ch 42  1/16  ...x ...x ...x xxxx\nwerte vel@ch  1/16  . . . 45 . . . 45 . . . 45 56 66 77 87\nspur 2\nnoten clap 39  1/16  .... x... ...x x.xx\nwerte vel@clap  1/16  . . . . 97 . . . . . . 56 77 . 97 110\nspur 3  shuffle 52\nnoten shk 60  1/16  xxxx xxxx xxxx ....\nwerte vel@shk  1/16  56 35 77 45 56 35 77 45 56 35 77 45 . . . .\nspur 4  3b  shuffle 52\nnoten rim 37  1/16  ..x.x.x.x.x.\nwerte vel@rim  1/16  . . 66 . 56 . 56 . 66 . 77 .\nspur 5  shuffle 52\nnoten ride 51  1/16  .... .... .... ....\nspur 6\nnoten rise 60  1/16  .... .... xxxx xxxx\nwerte vel@rise  1/16  . . . . . . . . 35 45 56 66 77 87 97 110\n"
+  },
+  {
+   "slot": 8,
+   "name": "contrast",
+   "role": "contrast",
+   "bars": 2,
+   "text": "muster 8  2bar\nspur 1  shuffle 52\nnoten ch 42  1/16  x.x. x.x. x.x. x.xx | x.x. x.x. x.x. x.xx\nwerte vel@ch  1/16  87 . 56 . 77 . 56 . 87 . 56 . 77 . 56 66 | 87 . 56 . 77 . 56 . 87 . 56 . 77 . 56 66\nspur 2\nnoten clap 39  1/16  .... .... .... x... | .... .... .... x...\nwerte vel@clap  1/16  . . . . . . . . . . . . 97 . . . | . . . . . . . . . . . . 97 . . .\nspur 3  shuffle 52\nnoten shk 60  1/16  .... .... .... .... | .... .... .... ....\nspur 4  3b  shuffle 52\nnoten rim 37  1/16  x.xx.x.xx.x.\nwerte vel@rim  1/16  77 . 45 66 . 56 . 45 66 . 56 .\nspur 5  shuffle 52\nnoten ride 51  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@ride  1/16  . . 66 . . . 66 . . . 66 . . . 66 . | . . 66 . . . 66 . . . 66 . . . 77 .\nspur 6\nnoten rise 60  1/16  .... .... .... .... | .... .... .... ....\n"
+  }
+ ],
+ "play": "Ride shaker k2 (decay), hats k8 (DJ filter of the hat track, up to thin them) and hats k6 (open hat length). Bring the tracks in one at a time: shaker, rim, hats, clap, ride last; track 6 rise only sounds in patterns 4, 6 and 7. Mute track 2 whenever the track underneath has its own clap.",
+ "agent": "Over a running groove: 8 of pattern 3, 16 of pattern 1, 8 of pattern 2 or 8, pattern 6 for 32 bars (the rise and the pickup claps come on the fourth pass only), pattern 4 once (8 bars, the noise rise for the next box) and pattern 5 for 16; pattern 7 is a one bar rise into any change.",
+ "upgrade": "Tracks 1, 3 and 4 through fx-press as one dense layer, step shaper on the shaker track for three against four, fx-shift-echo on the rim for single throws. The dub-siren can later take over the call before a drop. No kick or rumble device here on purpose."
+}

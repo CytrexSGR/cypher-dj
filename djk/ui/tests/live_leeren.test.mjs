@@ -232,3 +232,20 @@ for (const takte of [0, 1]) {
     assert.ok(rampeEnde >= 0 && stempel.findIndex((x) => x.pfad?.endsWith('/mute')) > rampeEnde, 'the mutes come after the ramp');
   });
 }
+
+test('the abort of Cypher (abbrechen) during a removal of Cypher: the module stays; a removal of the human goes on', async (t) => {
+  for (const quelle of ['cypher', 'andreas']) {
+    const z = await zweiModule(t);
+    let abbrueche = 0;
+    z.ctx.abbruchZahl = () => abbrueche;
+    z.protokoll.gesendet.length = 0;
+    z.uhr.beiPoll = async (n) => { if (n === 10) abbrueche++; };
+    assert.equal((await z.l.leere({ slot: 'A', takte: 2 }, quelle)).code, 200);
+    await z.l.fertig('A');
+    const s = z.l.stand().A;
+    if (quelle === 'andreas') { assert.equal(s.zustand, 'fertig'); continue; }
+    assert.deepEqual([s.zustand, s.grund], ['abgebrochen', 'ki_abbruch']);
+    assert.equal(baum(z.projekt(), 'A').gruppen.length, 1, 'the module stays');
+    assert.equal(z.zeilen().at(-1).felder.nach, 0, 'the fader goes back');
+  }
+});

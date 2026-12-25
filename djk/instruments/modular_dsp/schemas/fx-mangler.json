@@ -1,0 +1,307 @@
+{
+ "machine": "fx-mangler",
+ "schemas": {
+  "fx-mangler.main": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "action": {
+     "label": "Action",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "role": "play",
+     "prio": 1,
+     "short": "ACTION",
+     "note": "What happens to the beat while this stays selected: half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "size": {
+     "label": "Size",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 5,
+     "role": "play",
+     "prio": 2,
+     "short": "SIZE",
+     "note": "Note length of repeat and gate; half time, reverse and tape take 1/8, 1/4, 1/2, 1 or 2 bars at the same five positions"
+    },
+    "pitch": {
+     "label": "Pitch",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "PITCH",
+     "note": "Semitones: each repeat steps by this much; half time and reverse are tuned by it; the middle is unchanged"
+    },
+    "decay": {
+     "label": "Decay",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 4,
+     "short": "DECAY",
+     "note": "How fast the trick dies away: quieter repeats, fading half-time pieces, a shorter gate"
+    },
+    "chance": {
+     "label": "Chance",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 5,
+     "short": "CHANCE",
+     "note": "How often a pattern step or the selected action really happens; the held pads always do"
+    },
+    "filter": {
+     "label": "Filter",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 6,
+     "short": "FILTER",
+     "note": "DJ filter on the mangled sound only: middle off, left closes a low-pass, right opens a high-pass"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 7,
+     "short": "MIX",
+     "note": "How much of the mangled sound replaces the dry signal while a trick runs; the dry signal is otherwise untouched"
+    },
+    "pattern": {
+     "label": "Pattern",
+     "kind": "stages",
+     "display": "select",
+     "steps": 8,
+     "role": "play",
+     "prio": 8,
+     "short": "PATTERN",
+     "note": "Step lane that plays the tricks by itself: factory lanes, or STEPS for the sixteen steps below"
+    },
+    "speed": {
+     "label": "Speed up",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 9,
+     "short": "SPEED UP",
+     "note": "A held repeat halves its note again and again, the build of a snare rush; zero keeps one length"
+    },
+    "lane": {
+     "label": "Lane",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 4,
+     "role": "setup",
+     "note": "Length of the sixteen step lane: one, two, four or eight bars"
+    }
+   }
+  },
+  "fx-mangler.hold": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "hhalf": {
+     "label": "Half",
+     "kind": "switch",
+     "role": "play",
+     "prio": 10,
+     "short": "HALF",
+     "note": "Half time for as long as it is held, then the dry beat is back on the grid; learn it to a pad or button"
+    },
+    "hrepeat": {
+     "label": "Repeat",
+     "kind": "switch",
+     "role": "play",
+     "prio": 11,
+     "short": "REPEAT",
+     "note": "Repeats the hit under your finger for as long as it is held; learn it to a pad or button"
+    },
+    "hreverse": {
+     "label": "Reverse",
+     "kind": "switch",
+     "role": "play",
+     "prio": 12,
+     "short": "REVERSE",
+     "note": "Plays what was just heard backwards for as long as it is held; learn it to a pad or button"
+    },
+    "hstop": {
+     "label": "Stop",
+     "kind": "switch",
+     "role": "play",
+     "prio": 13,
+     "short": "STOP",
+     "note": "Tape stop on this pad, silent until you let go; learn it to a pad or button"
+    },
+    "hstart": {
+     "label": "Start",
+     "kind": "switch",
+     "role": "play",
+     "prio": 14,
+     "short": "START",
+     "note": "Tape start: spins the beat up from a standstill and lands on the live signal; learn it to a pad or button"
+    },
+    "hgate": {
+     "label": "Gate",
+     "kind": "switch",
+     "role": "play",
+     "prio": 15,
+     "short": "GATE",
+     "note": "Chops the running beat on the grid for as long as it is held; learn it to a pad or button"
+    }
+   }
+  },
+  "fx-mangler.lanesec": {
+   "extends": "pan_steps",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "s1": {
+     "label": "1",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step1 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s2": {
+     "label": "2",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step2 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s3": {
+     "label": "3",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step3 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s4": {
+     "label": "4",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step4 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s5": {
+     "label": "5",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step5 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s6": {
+     "label": "6",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step6 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s7": {
+     "label": "7",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step7 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s8": {
+     "label": "8",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step8 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s9": {
+     "label": "9",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step9 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s10": {
+     "label": "10",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step10 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s11": {
+     "label": "11",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step11 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s12": {
+     "label": "12",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step12 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s13": {
+     "label": "13",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step13 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s14": {
+     "label": "14",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step14 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s15": {
+     "label": "15",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step15 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    },
+    "s16": {
+     "label": "16",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 7,
+     "role": "setup",
+     "note": "Step16 of the own lane: nothing, half time, repeat, reverse, tape stop, tape start or gate"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "main": {
+   "schema": "fx-mangler.main"
+  },
+  "hold": {
+   "schema": "fx-mangler.hold"
+  },
+  "lanesec": {
+   "schema": "fx-mangler.lanesec"
+  }
+ }
+}

@@ -285,6 +285,7 @@ export class EinstellungenDienst {
       this.units.set(s.unit, await this.unitFrage(s.unit));
       return this.sichtVon(e, this.zustand());
     }
+    if (s.art === 'env' && s.name === 'CYPHERDJ_HEIM' && wert !== null && !this.o.instanz) await this.heimVorbereiten(wert);
     try {
       if (s.art === 'env') {
         this.ordnerAnlegen(this.o.umgebungsDatei);
@@ -301,6 +302,20 @@ export class EinstellungenDienst {
       throw err;
     }
     return this.sichtVon(e, this.zustand());
+  }
+
+  /** A new home of the main studio: djk-umzug writes its marker (and refuses an unmounted disk), without which the next start refuses the folder. The
+   *  source list goes along when the new home has none: step 1 of the first-start guide wrote it into the home this page runs with. */
+  private async heimVorbereiten(neu: string): Promise<void> {
+    const r = await this.o.fuehreAus([path.join(this.o.djk, 'start', 'djk-umzug'), 'heim-anlegen'], { CYPHERDJ_HEIM: neu });
+    if (r.code !== 0) {
+      let text = r.aus.trim();
+      try { text = String((JSON.parse(text) as { grund?: unknown }).grund ?? text); } catch { /* not its report: the output as it is */ }
+      throw new EinstellungFehler(400, 'ungueltig', text);
+    }
+    const alt = this.o.seitenUmwelt.CYPHERDJ_HEIM || path.join(this.home(), 'cypherdj');
+    const von = path.join(alt, 'quellen.toml'), nach = path.join(neu, 'quellen.toml');
+    if (fs.existsSync(von) && !fs.existsSync(nach)) fs.copyFileSync(von, nach);
   }
 
   /** A folder of a test instance's settings that does not exist yet is made private (0700), like djk-start makes it; schreibeAtomar only makes folders. */

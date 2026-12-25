@@ -87,6 +87,7 @@ export const BEFEHLE = {
   '/k/arr/export_lauf': f('hssdd', 'id quelle pfad von_beat bis_beat'),               // plan 1.11 T12 (§4.11)
   '/k/scope/tap': f('hsiiiii', 'id quelle slot kind nr point art'),                   // live tap (§4.13); the stand-in has no scope ring and no handler for it
   '/k/hand/stellung': f('hssf', 'id quelle pfad wert'),                               // §4.3: the position a bridge gave a device control (value feedback)
+  '/k/hand/shown': f('hssf', 'id quelle pfad wert'),                                  // §4.3: the position of a screen's handle
   '/k/hand/frei': f('hss', 'id quelle pfade'),                                      // §4.3: a project switch releases the human holder
   '/k/arr/auto': f('hsisi', 'id quelle spur ziel an'),                              // 1.12 Slice 3 (§4.11)
   '/k/arr/arm': f('hsiii', 'id quelle spur an modus'),                              // 1.12 Slice 3 (§4.11)
@@ -97,6 +98,7 @@ export const BEFEHLE = {
   '/k/arr/zelle_verwerfen': f('hssd', 'id quelle spur ab_beat'),                      // takes a waiting launch back (§4.11)
   '/k/arr/geraet_wert_start':f('hssifd', 'id quelle spur param wert ab_beat'),       // the knob value of a waiting start (§4.11)
   '/k/arr/note': f('hsiii', 'id quelle spur ton vel'),                              // sampler plan A1 task 7 (§4.11)
+  '/k/arr/roll': f('hsiiiddf', 'id quelle spur ton vel laenge_beats ab_beat swing'), // note repeat (§4.11)
   '/test/hand': f('sfh', 'pfad midi_roh sample'),
   '/test/klick': f('hssi', 'id quelle kanal an'),
 };
@@ -115,6 +117,8 @@ export const AUSGABEN = {
   '/e/ins_gr': f('sf', 'kanal gr_db'),   // 1.10 slice 4a (§5.5f), type entry only: the Attrappe never sends it
   '/e/stufe_pegel': f('sff', 'kanal ein_db aus_db'),   // device faces T9 (§5.5g), type entry only: the Attrappe never sends it
   '/e/graph_late': f('ii', 'strom blocks'),   // §5.5h, type entry only: the Attrappe never sends it
+  '/zustand/chain': f('siiifiif', 'strip order slot on mix asleep leaving cost'),   // effect chains (§5.5i), one message per slot
+  '/e/chain_overload': f('siff', 'strip slot cost load'),   // §5.5j, type entry only: the Attrappe has no callback load and never sends it
   '/zustand/spektrum': f('sis', 'kanal rahmen pegel'),   // 1.15 A6 (§5.5e), type entry only: the sender is the real core (A7b)
   '/pegel': f('sfffffff', 'kanal spitze_db echtspitze_dbtp lufs_m lufs_s band_tief_db band_mitte_db band_hoch_db'),
   '/e/regler': f('sfshd', 'pfad wert halter sample beat'),

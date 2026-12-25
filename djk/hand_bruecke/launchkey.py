@@ -11,6 +11,8 @@
 # MIDI Clock and the realtime Start/Stop of the unit are ignored here; the kern's controller path reads only 3-byte notes and CCs (core/src/core_hand.cpp), so
 # neither moves tempo or transport.
 # Presses act through the page server as Andreas' hand (header x-djk-quelle: andreas, like launchpad.py).
+# Throws (DAW mode only): the button right of the upper pad row (CC 104) held = the machine in front is in the dub echo, the one below it
+# (CC 105) the spring; the release lets the tail ring on (throw_keys.py, the dub desk).
 import json
 import os
 import sys
@@ -19,7 +21,9 @@ import urllib.request
 from pathlib import Path
 
 import alsa_seq
+import konsole
 import lc3
+import throw_keys
 from shared import GETEILT
 from page_url import SEITE  # CYPHERDJ_SEITE, else the page of CYPHERDJ_INSTANZ, else the production page
 
@@ -32,6 +36,7 @@ MASCHINEN = ("rawline", "lowline", "takt16", "rb338", "frei")   # machines whose
 
 PADS = list(range(96, 104)) + list(range(112, 120))   # DAW layout, channel 1: slot n = PADS[n - 1] (top row 1..8, bottom row 9..16)
 CC_PLAY, CC_REC = 115, 117
+CC_THROW = {104: "echo", 105: "spring"}              # the two buttons right of the pads (DAW mode, channel 1; programmer's reference)
 ENCODER = range(21, 29)                               # plugin-mode encoders on the DAW port, channel 16 (absolute)
 DAW_KANAL = 16
 NAMEN = ["CUTOFF", "RESO", "ENV MOD", "DECAY", "ACCENT", "GATE", "SLIDE T", "VOLUME"]   # FALLBACK names (the acid knobs of the RAWLINE preset, in knob order); the names come from the panel `short` labels, see namen_aus_panel
@@ -198,6 +203,13 @@ def lese_daw(daten):
     return None
 
 
+def read_throw(daten):
+    """(cc, down) for a throw button on the DAW port, else None. Unlike lese_daw it reports the release too."""
+    if len(daten) != 3 or daten[0] != 0xB0 or daten[1] not in CC_THROW:
+        return None
+    return daten[1], daten[2] > 0
+
+
 def lese_midi(daten):
     """('taste', note) on a key press (note on, velocity above 0, any channel but 10 = the drum pads), ('rec',) for Record in standalone (CC 117 on channel 16).
     Clock (F8), Start/Stop (FA FB FC) and the rest are None."""
@@ -315,9 +327,10 @@ def pad_farben(v, slot):
 class Hand:
     """What a press does. `post(pfad, koerper)` talks to the page server (raises OSError / ValueError); `log` is the bridge log."""
 
-    def __init__(self, post, log, geteilt=GETEILT):
+    def __init__(self, post, log, geteilt=GETEILT, throws=None):
         self.post, self.log, self.geteilt = post, log, geteilt
         self.v = None
+        self.throws = throws or throw_keys.Silent()
 
     def setze_vorn(self, v):
         self.v = v
@@ -341,7 +354,15 @@ class Hand:
         return self.v.get("muster") is not None or self.v.get("wartend") is not None
 
     def daw(self, daten):
-        """A message from the DAW port (pads, Play, Record, knob moves are read elsewhere)."""
+        """A message from the DAW port (pads, Play, Record, throw buttons; knob moves are read elsewhere)."""
+        t = read_throw(daten)
+        if t is not None:
+            cc, down = t
+            if not down:
+                self.throws.up(cc)
+            elif self.v and daw_gewollt(self.v):
+                self.throws.down(cc, CC_THROW[cc], konsole.PLACE_LETTERS[self.v["platz"] - 1])
+            return
         p = lese_daw(daten)
         if p is None or not self.v:
             return
@@ -427,10 +448,11 @@ class AlsaGeraet:
 
 
 def lauf(stop, log, geraet=None, vorn=hole_vorn, lernen=lc3.hole_lernen, post=schreibe, melde=lc3.melde_stellungen, geteilt=GETEILT,
-         uhr=time.monotonic, tick=0.03):
+         uhr=time.monotonic, tick=0.03, throws=None):
     """Runs until `stop` is set. DAW mode while a pattern machine is in front, standalone otherwise; standalone and dark pads at the end."""
     geraet = geraet or AlsaGeraet()
-    hand = Hand(post, log, geteilt)
+    hand = Hand(post, log, geteilt, throws or throw_keys.ThrowKeys("launchkey", log))
+    hand.throws.start(stop)
     daw, gesendet, werte_ist, bewegt, namen_typ = False, {}, {}, {}, None
     texte_ist = {}   # encoder CC -> the value text the display holds; empty whenever the names were sent anew (the configuration resets the fields)
     da_um, vorn_um, lernen_um = 0.0, 0.0, 0.0
@@ -445,8 +467,10 @@ def lauf(stop, log, geraet=None, vorn=hole_vorn, lernen=lc3.hole_lernen, post=sc
                     if da:
                         log("Launchkey: device gone")
                     da, daw, gesendet = False, False, {}
+                    hand.throws.drop()   # pulled: no release will come
                 elif z == "new" or not da:
                     da, daw, gesendet = True, False, {}
+                    hand.throws.drop()
                     geraet.senden(daw_modus(False))   # a start from a crashed run may have left DAW mode on
                     log("Launchkey: device there")
             if jetzt >= vorn_um:
@@ -470,6 +494,7 @@ def lauf(stop, log, geraet=None, vorn=hole_vorn, lernen=lc3.hole_lernen, post=sc
                     geraet.senden(n)
                 geraet.senden(daw_modus(False))
                 daw, gesendet, texte_ist = False, {}, {}
+                hand.throws.drop()   # the DAW port is silent from now on, so is the release
                 log("Launchkey: standalone again")
             if daw and soll_daw and tuple(namen_von(hand.v)) != namen_typ:   # the other unit: the knobs of its preset have other names
                 namen_typ, texte_ist = tuple(namen_von(hand.v)), {}
@@ -510,6 +535,8 @@ def lauf(stop, log, geraet=None, vorn=hole_vorn, lernen=lc3.hole_lernen, post=sc
                         log("Launchkey: knob values not sent:", e)
             stop.wait(tick)
     finally:
+        hand.throws.drop()
+        hand.throws.work()
         if da:
             if daw:
                 for n in pad_nachrichten(pad_farben(None, 0), gesendet):

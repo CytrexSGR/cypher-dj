@@ -117,7 +117,8 @@
     ],
     "brauchbar": [
      "tech_house",
-     "progressive"
+     "progressive",
+     "hard_techno"
     ]
    },
    "nicht_fuer": [],
@@ -890,7 +891,9 @@
     "brauchbar": [
      "hardstyle",
      "minimal",
-     "tech_house"
+     "tech_house",
+     "hard_techno",
+     "schranz"
     ]
    },
    "nicht_fuer": [
@@ -1625,7 +1628,8 @@
      "trance",
      "hardstyle",
      "disco",
-     "garage"
+     "garage",
+     "hypnotic"
     ]
    },
    "nicht_fuer": [
@@ -1689,7 +1693,10 @@
      "electro",
      "hardstyle",
      "disco",
-     "garage"
+     "garage",
+     "hard_techno",
+     "rave",
+     "dub"
     ]
    },
    "nicht_fuer": [
@@ -1750,7 +1757,10 @@
      "electro",
      "hardstyle",
      "disco",
-     "garage"
+     "garage",
+     "hard_techno",
+     "rave",
+     "dub"
     ]
    },
    "nicht_fuer": [
@@ -1823,8 +1833,8 @@
     "keys",
     "pluck",
     "pad",
-    "lead",
     "bass",
+    "lead",
     "percussion"
    ],
    "kann": [
@@ -1855,13 +1865,17 @@
      "acid",
      "downtempo",
      "dubstep",
+     "garage",
      "electro",
      "idm",
+     "breaks",
+     "dnb",
      "minimal",
      "trance",
-     "dnb",
      "hardstyle",
-     "garage"
+     "hard_techno",
+     "rave",
+     "dub"
     ]
    },
    "nicht_fuer": [
@@ -1930,7 +1944,8 @@
      "house",
      "progressive",
      "hardstyle",
-     "garage"
+     "garage",
+     "hypnotic"
     ]
    },
    "nicht_fuer": [
@@ -1958,7 +1973,8 @@
   "eignung": {
    "arten": [
     "bass",
-    "lead"
+    "lead",
+    "pluck"
    ],
    "kann": [
     "lead.acid",
@@ -1970,6 +1986,8 @@
     "bass.reese",
     "bass.fm",
     "bass.pluck",
+    "pluck.synth",
+    "pluck.stab",
     "bass.rolling"
    ],
    "genre": {
@@ -1978,10 +1996,10 @@
      "house",
      "trance",
      "dnb",
-     "acid",
-     "deep_house"
+     "acid"
     ],
     "brauchbar": [
+     "deep_house",
      "minimal",
      "tech_house",
      "ambient",
@@ -1992,7 +2010,12 @@
      "disco",
      "dubstep",
      "progressive",
-     "hardstyle"
+     "hardstyle",
+     "hypnotic",
+     "schranz",
+     "hard_techno",
+     "rave",
+     "dub"
     ]
    },
    "nicht_fuer": [
@@ -2021,6 +2044,8 @@
   "eignung": {
    "arten": [
     "bass",
+    "pluck",
+    "lead",
     "fx"
    ],
    "kann": [
@@ -2030,9 +2055,13 @@
     "bass.analog",
     "bass.fm",
     "bass.pluck",
+    "pluck.synth",
     "bass.rolling",
+    "lead.fm",
     "bass.wobble",
-    "fx.texture"
+    "fx.texture",
+    "pluck.stab",
+    "lead.poly"
    ],
    "genre": {
     "stark": [
@@ -2050,11 +2079,19 @@
      "electro",
      "idm",
      "tech_house",
-     "progressive"
+     "hypnotic",
+     "schranz",
+     "minimal",
+     "hard_techno",
+     "rave",
+     "progressive",
+     "dub",
+     "hardstyle",
+     "disco",
+     "garage"
     ]
    },
    "nicht_fuer": [
-    "lead.*",
     "pad.*",
     "keys.*"
    ],
@@ -2098,16 +2135,19 @@
      "trance",
      "dnb",
      "acid",
-     "disco",
-     "deep_house"
+     "deep_house",
+     "disco"
     ],
     "brauchbar": [
      "techno",
      "ambient",
      "garage",
      "progressive",
+     "downtempo",
      "electro",
-     "hardstyle"
+     "hardstyle",
+     "hard_techno",
+     "rave"
     ]
    },
    "nicht_fuer": [
@@ -2395,7 +2435,9 @@
      "dnb",
      "dubstep",
      "techno",
-     "deep_house"
+     "deep_house",
+     "dub",
+     "jungle"
     ]
    },
    "nicht_fuer": [],
@@ -2621,7 +2663,8 @@
     ],
     "brauchbar": [
      "techno",
-     "tech_house"
+     "tech_house",
+     "hard_techno"
     ]
    },
    "nicht_fuer": [],
@@ -2687,14 +2730,18 @@
      "tech_house",
      "garage",
      "disco",
-     "electro"
+     "electro",
+     "hard_techno",
+     "hypnotic",
+     "rave"
     ]
    },
    "nicht_fuer": [],
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -2718,7 +2765,9 @@
      "garage",
      "disco",
      "techno",
-     "trance"
+     "trance",
+     "hard_techno",
+     "rave"
     ]
    },
    "nicht_fuer": [],
@@ -3173,7 +3222,8 @@
     "brauchbar": [
      "downtempo",
      "ambient",
-     "tech_house"
+     "tech_house",
+     "dub"
     ]
    },
    "nicht_fuer": [],
@@ -3314,7 +3364,8 @@
      "progressive",
      "trance",
      "minimal",
-     "hardstyle"
+     "hardstyle",
+     "hypnotic"
     ]
    },
    "nicht_fuer": [],
@@ -3417,7 +3468,10 @@
      "tech_house",
      "techno",
      "hardstyle",
-     "disco"
+     "disco",
+     "hard_techno",
+     "rave",
+     "dub"
     ]
    },
    "nicht_fuer": [],
@@ -3446,7 +3500,9 @@
      "techno",
      "house",
      "trance",
-     "tech_house"
+     "tech_house",
+     "hard_techno",
+     "schranz"
     ]
    },
    "nicht_fuer": [
@@ -3785,7 +3841,8 @@
      "disco",
      "electro",
      "breaks",
-     "minimal"
+     "minimal",
+     "schranz"
     ]
    },
    "nicht_fuer": [
@@ -4016,7 +4073,9 @@
      "electro",
      "downtempo",
      "techno",
-     "trance"
+     "trance",
+     "hard_techno",
+     "rave"
     ]
    },
    "nicht_fuer": [
@@ -4063,7 +4122,10 @@
      "minimal",
      "trance",
      "progressive",
-     "hardstyle"
+     "hardstyle",
+     "hard_techno",
+     "hypnotic",
+     "rave"
     ]
    },
    "nicht_fuer": [],
@@ -4099,7 +4161,10 @@
     ],
     "brauchbar": [
      "downtempo",
-     "idm"
+     "idm",
+     "hard_techno",
+     "hypnotic",
+     "rave"
     ]
    },
    "nicht_fuer": [],
@@ -4289,7 +4354,8 @@
      "techno",
      "trance",
      "hardstyle",
-     "disco"
+     "disco",
+     "dub"
     ]
    },
    "nicht_fuer": [
@@ -4402,6 +4468,7 @@
     "bass.reese",
     "bass.analog",
     "bass.pluck",
+    "bass.rolling",
     "bass.fm"
    ],
    "genre": {
@@ -4415,9 +4482,14 @@
      "deep_house",
      "house",
      "tech_house",
+     "hard_techno",
+     "schranz",
+     "hypnotic",
+     "dnb",
+     "minimal",
+     "dub",
      "electro",
-     "idm",
-     "dnb"
+     "idm"
     ]
    },
    "nicht_fuer": [],
@@ -4449,12 +4521,16 @@
    "genre": {
     "stark": [
      "acid",
-     "trance",
-     "techno"
+     "techno",
+     "trance"
     ],
     "brauchbar": [
-     "electro",
      "tech_house",
+     "hypnotic",
+     "hard_techno",
+     "rave",
+     "schranz",
+     "electro",
      "downtempo",
      "deep_house",
      "dubstep",
@@ -4505,6 +4581,304 @@
    ],
    "quelle": [
     "text",
+    "archetypen"
+   ]
+  }
+ },
+ "stab": {
+  "kategorie": "keys",
+  "prinzip": "wavetable",
+  "text": "Chord stab: one key or step plays a whole chord, nine types, with filter and echo.",
+  "tags": [
+   "stab",
+   "chord"
+  ],
+  "eignung": {
+   "arten": [
+    "keys",
+    "pluck"
+   ],
+   "kann": [
+    "keys.organ",
+    "keys.chord",
+    "pluck.stab"
+   ],
+   "genre": {
+    "stark": [
+     "techno",
+     "house",
+     "breaks",
+     "dub"
+    ],
+    "brauchbar": [
+     "ambient",
+     "deep_house",
+     "minimal",
+     "hypnotic",
+     "jungle",
+     "dnb",
+     "tech_house",
+     "hardstyle",
+     "hard_techno",
+     "schranz",
+     "garage",
+     "downtempo",
+     "rave",
+     "trance",
+     "progressive",
+     "disco"
+    ]
+   },
+   "nicht_fuer": [],
+   "quelle": [
+    "text",
+    "doc",
+    "presets",
+    "archetypen"
+   ]
+  }
+ },
+ "rumble-kick": {
+  "kategorie": "drums",
+  "prinzip": "drums",
+  "text": "Kick with its own rumble tail: two-stage drop, drive, clean sub, tail locked to the beat.",
+  "tags": [
+   "kick",
+   "rumble"
+  ],
+  "eignung": {
+   "arten": [
+    "drums"
+   ],
+   "kann": [
+    "drums.kick"
+   ],
+   "genre": {
+    "stark": [
+     "techno",
+     "house",
+     "minimal",
+     "hard_techno",
+     "schranz",
+     "hypnotic",
+     "dub"
+    ],
+    "brauchbar": [
+     "deep_house",
+     "rave",
+     "tech_house"
+    ]
+   },
+   "nicht_fuer": [
+    "bass.*",
+    "lead.*",
+    "pad.*",
+    "keys.*",
+    "pluck.*"
+   ],
+   "quelle": [
+    "text",
+    "doc",
+    "presets",
+    "archetypen"
+   ]
+  }
+ },
+ "glide-sub": {
+  "kategorie": "bass",
+  "prinzip": "analog",
+  "text": "Long tuned bass drum as a bass: pitch drop, click, slide, drive over a clean sub.",
+  "tags": [
+   "sub",
+   "808",
+   "glide",
+   "slide",
+   "kick bass"
+  ],
+  "eignung": {
+   "arten": [
+    "bass"
+   ],
+   "kann": [
+    "bass.sub",
+    "bass.rolling"
+   ],
+   "genre": {
+    "stark": [
+     "techno",
+     "deep_house",
+     "tech_house",
+     "house",
+     "dnb",
+     "electro"
+    ],
+    "brauchbar": [
+     "hard_techno",
+     "dub",
+     "downtempo",
+     "breaks",
+     "dubstep",
+     "schranz",
+     "rave",
+     "hypnotic",
+     "minimal",
+     "jungle",
+     "progressive",
+     "ambient"
+    ]
+   },
+   "nicht_fuer": [],
+   "quelle": [
+    "text",
+    "doc",
+    "presets",
+    "archetypen"
+   ]
+  }
+ },
+ "dub-siren": {
+  "kategorie": "textur",
+  "prinzip": "analog",
+  "text": "Dub siren: wail, zap, horn and noise shots from one key, with its own echo and spring.",
+  "tags": [
+   "siren",
+   "dub",
+   "sound system",
+   "fx"
+  ],
+  "eignung": {
+   "arten": [
+    "fx"
+   ],
+   "kann": [
+    "fx.noise",
+    "fx.texture"
+   ],
+   "genre": {
+    "stark": [
+     "techno",
+     "dnb",
+     "dub",
+     "dubstep",
+     "downtempo",
+     "jungle"
+    ],
+    "brauchbar": [
+     "electro",
+     "minimal",
+     "breaks",
+     "ambient"
+    ]
+   },
+   "nicht_fuer": [],
+   "quelle": [
+    "text",
+    "doc",
+    "presets",
+    "archetypen"
+   ]
+  }
+ },
+ "ping": {
+  "kategorie": "keys",
+  "prinzip": "fm",
+  "text": "Struck FM voice with a low-pass gate: wood, glass, bleeps and tuned percussion.",
+  "tags": [
+   "ping",
+   "bleep",
+   "pluck",
+   "percussion"
+  ],
+  "eignung": {
+   "arten": [
+    "pluck",
+    "percussion"
+   ],
+   "kann": [
+    "pluck.synth",
+    "percussion.conga",
+    "pluck.mallet"
+   ],
+   "genre": {
+    "stark": [
+     "techno",
+     "minimal",
+     "hypnotic",
+     "tech_house",
+     "dnb"
+    ],
+    "brauchbar": [
+     "house",
+     "dub",
+     "jungle",
+     "ambient",
+     "trance",
+     "acid",
+     "deep_house",
+     "downtempo",
+     "schranz",
+     "hard_techno",
+     "hardstyle"
+    ]
+   },
+   "nicht_fuer": [
+    "bass.acid",
+    "lead.acid",
+    "bass.reese",
+    "bass.wobble",
+    "lead.supersaw",
+    "pad.strings"
+   ],
+   "quelle": [
+    "text",
+    "doc",
+    "presets",
+    "archetypen"
+   ]
+  }
+ },
+ "engine-room": {
+  "kategorie": "textur",
+  "prinzip": "analog",
+  "text": "A dark machine hall on one held key, in time with the studio: hum, relays, steam, metal.",
+  "tags": [
+   "drone",
+   "atmosphere"
+  ],
+  "eignung": {
+   "arten": [
+    "fx",
+    "pad"
+   ],
+   "kann": [
+    "pad.atmosphere",
+    "pad.drone",
+    "fx.noise",
+    "fx.texture"
+   ],
+   "genre": {
+    "stark": [
+     "techno",
+     "dnb",
+     "breaks",
+     "hard_techno",
+     "schranz",
+     "hypnotic",
+     "dub",
+     "ambient",
+     "minimal",
+     "tech_house",
+     "trance"
+    ],
+    "brauchbar": [
+     "downtempo"
+    ]
+   },
+   "nicht_fuer": [],
+   "quelle": [
+    "text",
+    "doc",
+    "presets",
     "archetypen"
    ]
   }

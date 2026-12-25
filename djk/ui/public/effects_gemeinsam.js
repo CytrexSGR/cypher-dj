@@ -3,6 +3,7 @@ import { spektrumFlaeche, SpektrumLeihe, SpektrumAnsicht, SPEKTRUM_FRIST_MS } fr
 import { GRAPH_KANAL_ART } from './effects.js';
 import { geraeteseiteKlasse, instrumentLabel, instrumentTap } from './instruments_view.js';
 import { baueFrontplatte } from './panel.js';
+import { passePlatte } from './panel_fit.js';
 import { geraeteknopfHtml } from './panel_kopf.js';
 import { $, $$, melde, zustand } from './page_state.js';
 import { holeFxInhalt, instrumenteAnsicht, zeigePresets } from './effects_bindung.js';
@@ -14,6 +15,7 @@ import { fokus } from './controller_fokus.js';
 import { CONTAINER, stromVonKanal } from './kanaele.js';
 import { stromPlatzKanal } from './slots.js';
 import { live } from './live_view.js';
+import { uhrKopf } from './loop_rec_view.js';
 import { FX_KANAELE, FX_INDEX } from './live_kanaele.js';
 import { oeffneFensterRoh } from './window_open.js';
 export { FX_KANAELE, FX_INDEX };
@@ -95,8 +97,10 @@ export function platteBauen(liste, opt) {
   spektrumAbmelden();   // the views of the plates this build replaces
   let spektren = 0;
   const heard = breit ? instrumentTap(liste.closest('.instrument-koerper')?.dataset.kanal) : null;   // its measured spectrum lies behind the filter curve
-  const fp = baueFrontplatte(liste, { ...opt, breit, ...(breit ? { beiSpektrum: (a) => { spektren++; geraetAnmelden(a); } } : {}), ...(heard ? { spektrum: { tap: heard.tap } } : {}) });
+  const beat = () => (uhrKopf.laeuft ? uhrKopf.beat(performance.now()) : null);   // a step grid marks the step that plays
+  const fp = baueFrontplatte(liste, { beat, ...opt, breit, ...(breit ? { beiSpektrum: (a) => { spektren++; geraetAnmelden(a); } } : {}), ...(heard ? { spektrum: { tap: heard.tap } } : {}) });
   if (breit && !spektren) spektrumStreifen(liste);   // a panel without a spektrum control: the channel spectrum in a strip under the plate
+  if (breit) passePlatte(liste, liste.querySelector('.frontplatte'), { max: 1 });   // an open plate keeps every knob above the fold (panel_fit.js)
   if (liste.closest('#instrumente') && !istGeraeteseite()) liste.querySelector('.fp-kopf')?.insertAdjacentHTML('beforeend', geraeteknopfHtml(false));   // opens; the closer sits in the tab strip
   return fp;
 }

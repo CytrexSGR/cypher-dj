@@ -1,7 +1,8 @@
 // Loop set area (loop deck plan S1b, plan L-P3): the content of the loop player (grid and cells) as a folder in the store kind `loopsets`.
 //   GET  /loopsets                              {sets: [{name, raster, zellen, spuren, geaendert}]}; `zellen` counts the filled cells, `spuren` lists
 //                                               the tracks that hold one, `geaendert` is the mtime of set.json (ISO)
-//   POST /loopset/speichern {name}              -> {ok, name}; the whole player; an existing name is overwritten (temp folder, then rename; the old set stays if anything fails)
+//   POST /loopset/speichern {name}              -> {ok, name, ersetzt?}; the whole player; an existing name is overwritten (temp folder, then rename; the old set stays if anything
+//                                               fails), ersetzt: true says so, and the replaced folder moves to `<store>/.papierkorb/<name>-<time>`
 //   POST /loopset/laden {name}                  -> {ok, mixer_kept?}; replaces the grid, the cells and the mixer of the tracks (fader, mute, filter, EQ, kill, FX
 //                                               keys, sends; not the effect slot) in ONE undo step; a track that sounds keeps its mixer (`mixer_kept` names
 //                                               it), a set saved without a mixer changes none
@@ -100,6 +101,15 @@ function pruefeSet(x: unknown, name: string): SetDatei {
   return { format: 2, name, raster: o.raster as LoopRaster, spuren };
 }
 
+// The replaced set stays in the bin of the store (liste() skips dot entries). Where the move fails it lies on under its .alt name: never deleted.
+function inDenKorb(wurzel: string, alt: string, als: string): void {
+  try {
+    const korb = path.join(wurzel, '.papierkorb');
+    fs.mkdirSync(korb, { recursive: true });
+    fs.renameSync(alt, path.join(korb, als));
+  } catch { /* the new set is in place */ }
+}
+
 export class LoopsetsBereich {
   readonly name = 'loopsets';
   private zaehler = 0;
@@ -148,6 +158,7 @@ export class LoopsetsBereich {
     const id = `${process.pid}-${++this.zaehler}`;
     const tmp = path.join(wurzel, `.${name}.neu-${id}`), alt = path.join(wurzel, `.${name}.alt-${id}`), ziel = path.join(wurzel, name);
     fs.mkdirSync(path.join(tmp, 'audio'), { recursive: true });
+    let ersetzt = false;
     try {
       const kopiert = new Set<string>();
       const datei: SetDatei = { format: 2, name, raster: g.loopdeck.raster, spuren: [] };
@@ -176,12 +187,12 @@ export class LoopsetsBereich {
       const hatAlt = fs.existsSync(ziel);
       if (hatAlt) fs.renameSync(ziel, alt);
       try { fs.renameSync(tmp, ziel); } catch (e) { if (hatAlt) fs.renameSync(alt, ziel); throw e; }
-      if (hatAlt) fs.rmSync(alt, { recursive: true, force: true });
+      if (hatAlt) { ersetzt = true; inDenKorb(wurzel, alt, `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}-${id}`); }
     } catch (e) {
       fs.rmSync(tmp, { recursive: true, force: true });
       throw e;
     }
-    return { code: 200, j: { ok: true, name } };
+    return { code: 200, j: { ok: true, name, ...(ersetzt ? { ersetzt: true } : {}) } };
   }
 
   // the format of the set stored under a name, undefined when there is none or it cannot be read

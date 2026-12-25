@@ -3,10 +3,10 @@
 // stays the truth (every reason also comes from there); the page only saves the detour.
 import { mergeSpuren, mergeBereich } from './merge.js';
 import { brauchtSlot } from './rack_device.js';
-import { rasten, rasterBeats, xZuBeat } from './timeline.js';
+import { rasten, rasterBeats, beatsProTakt, xZuBeat } from './timeline.js';
 import { spurIndexBeiTabelle } from './layout.js';
 
-const MAX_BEATS = 1024;
+const MAX_BEATS = 2048;
 const EPS = 1e-9;                                     // the tolerance of the server hull (project/bounce.ts huelle, spec D4)
 const rund = (x) => Math.round(x * 100) / 100;
 
@@ -19,7 +19,7 @@ export const BOUNCE_TEXT = {
   ziel_art: 'Bounced audio can only be pasted onto an audio track',
   lauf: 'A run is going on',
   roh: 'An audio clip is still being prepared',
-  bereich: 'The range must be 1 to 1024 beats',
+  bereich: 'The range must be 1 to 2048 beats',
   freeze: 'Freeze the Surge track first',
   weg: 'A copied track no longer exists: copy again',
   fertig_an_ort: 'Bounced the track in place; the old clips wait in the take lane "Before bounce"',
@@ -88,7 +88,7 @@ export function einfuegenPunkt(projekt, ablage, spurIndex, beat, raster, lauf) {
 
 // The paste item under the mouse (offsetX, offsetY on the arrangement): the row from the row table, the beat from the view and the grid value
 export function einfuegenBeiMaus(projekt, ablage, zeilen, ansicht, x, y, rasterWert, lauf) {
-  return einfuegenPunkt(projekt, ablage, spurIndexBeiTabelle(zeilen, y), xZuBeat(ansicht, x), rasterBeats(rasterWert), lauf);
+  return einfuegenPunkt(projekt, ablage, spurIndexBeiTabelle(zeilen, y), xZuBeat(ansicht, x), rasterBeats(rasterWert, beatsProTakt(projekt?.taktart)), lauf);
 }
 
 // Item chosen: Copy only stores the tracks and the range in the page (ctx.setzeBounceAblage); every other item is one ctx.bounce(koerper) call,

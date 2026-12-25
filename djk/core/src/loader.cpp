@@ -85,7 +85,7 @@ Material* Lader::lade(const LadeAuftrag& a, LadeGrund& grund, std::string& meldu
   }
   if (fi.material_id != a.material_id || std::fabs(fi.basis_bpm - a.basis_bpm) > 1e-9 || fi.fassung != a.fassung)
     return fehler(LadeGrund::pruefung, ordner + ": fassung.json passt nicht zu Material, Basis oder Fassung");
-  const bool stems = a.mit_stems != 0;
+  const bool stems = a.mit_stems < 0 ? fi.analyse_quelle == "stems" : a.mit_stems != 0;
   if (stems != (fi.analyse_quelle == "stems") || (stems && !fi.hat_stems))
     return fehler(LadeGrund::pruefung, ordner + ": mit_stems passt nicht zu analyse_quelle " + fi.analyse_quelle);
   // „Rate“ (§13.2): fassung.json hat kein Ratenfeld; das Raster bei 48 kHz muss die Datei decken (Festlegung F2)
@@ -147,6 +147,7 @@ Material* Lader::lade(const LadeAuftrag& a, LadeGrund& grund, std::string& meldu
   mat->erster_schlag_frame = fi.erster_schlag_frame;
   mat->beats = fi.beats;
   mat->lufs_integriert = fi.lufs_integriert;
+  std::snprintf(mat->basis_sha256, sizeof mat->basis_sha256, "%s", fi.sha256.c_str());
   for (int i = 0; i < n; ++i) {
     void* p = mmap(nullptr, bytes, PROT_READ, MAP_SHARED | (opt.sperren ? MAP_POPULATE : 0), fd[i], 0);
     if (p == MAP_FAILED) {

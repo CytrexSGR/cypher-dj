@@ -48,8 +48,8 @@ test('the head has a menu key; the menu holds exactly the five hooks, the primar
   assert.equal(mehr.textContent, '⋯');
   assert.deepEqual(hakenVon(menue).sort(), [...haken].sort());
   assert.equal(menue.hidden, true, 'closed at the start');
-  const primaer = k.querySelector('.sq-rechts').children.filter((c) => c !== menue).map((c) => c.dataset?.sqSpiel !== undefined ? 'spiel' : c.dataset?.sqNeu !== undefined ? 'neu' : c.dataset?.sqGross !== undefined ? 'gross' : c.dataset?.sqMehr !== undefined ? 'mehr' : c.className);
-  assert.deepEqual(primaer, ['spiel', 'neu', 'ma-bereich', 'gross', 'mehr']);
+  const primaer = k.querySelector('.sq-rechts').children.filter((c) => c !== menue).map((c) => c.dataset?.sqSpiel !== undefined ? 'spiel' : c.classList.contains('cue-taste') ? 'cue' : c.dataset?.sqNeu !== undefined ? 'neu' : c.dataset?.sqGross !== undefined ? 'gross' : c.dataset?.sqMehr !== undefined ? 'mehr' : c.className);
+  assert.deepEqual(primaer, ['spiel', 'cue', 'neu', 'ma-bereich', 'gross', 'mehr']);
 });
 
 test('the width group has the visible label "bars" and the title "Visible width in bars"', () => {

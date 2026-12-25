@@ -109,6 +109,18 @@ test('UNDO belongs to the cell edited last: two tracks are taken back in the ord
   assert.equal(k.ed.kannZurueck(), false);
 });
 
+// Audit G2: what a recording or an agent wrote into the cell after the edit stays.
+test('UNDO writes nothing over a note recorded after the edit', async () => {
+  const k = bau();
+  k.ed.schreibe(1, 1, schalte('takt16', k.ed.zelle(1, 1), 4, 1)); await warte();
+  k.projekt = { spuren: [spur(1, [zelle([...k.ed.zelle(1, 1).noten, note(2, 50)])]), spur(2, [null])] };
+  k.ed.abgleich();
+  k.posts.length = 0;
+  k.ed.zurueck(); await warte();
+  assert.deepEqual(k.posts, []);
+  assert.equal(k.ed.zelle(1, 1).noten.length, 3);
+});
+
 test('a refused write takes its history step back out and drops the drawn-ahead cell', async () => {
   const k = bau({ antwort: () => ({ ok: false, j: { text: 'no' } }) });
   k.ed.schreibe(1, 1, schalte('takt16', k.ed.zelle(1, 1), 4, 1));

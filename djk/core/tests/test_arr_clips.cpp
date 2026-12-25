@@ -142,5 +142,23 @@ int main() {
     t.lauf(400000);
     PRUEF(t.treffer(0, 400000).empty());
   }
+  // an unwarped clip under a live tempo change still ends on its end beat, not on the end sample of the old tempo
+  for (double bpm : {160.0, 100.0}) {
+    Treiber t;
+    auto a = Audio::gleich(400000);
+    t.arr.setze_karten_generation(&t.gen);
+    t.laden(Bau().spur(1, ArrArt::audio).clip(1, "c1", 0.0, 4.0, &a->a).fertig());
+    t.arr.start(0.0, 0, false, 0, V, 256, t.k);
+    const double ursprung = t.k.beat_at(793.0);
+    t.lauf(SPB);
+    PRUEF(t.k.rampe(1.5, bpm, 0.25));
+    ++t.gen;
+    const int64_t E = std::llround(t.k.sample_at(ursprung + 4.0));
+    t.lauf(E + 4096);
+    std::printf("unwarped clip at %.0f BPM: end beat at sample %lld, level before %.3f, after %.3f\n", bpm, static_cast<long long>(E), t.l[static_cast<size_t>(E - 100)],
+                t.l[static_cast<size_t>(E + 100)]);
+    PRUEF_NAH(t.l[static_cast<size_t>(E - 100)], 0.5 * MITTE, 1e-3);
+    PRUEF_NAH(t.l[static_cast<size_t>(E + 100)], 0.0, 1e-6);
+  }
   PRUEF_ENDE();
 }

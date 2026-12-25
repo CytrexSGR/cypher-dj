@@ -148,3 +148,13 @@ def test_command_line_jetzt_takes_the_job_count(tmp_path, monkeypatch, capsys):
         n = len(seam.aufrufe)
         assert unit.cli(schlecht, seam=seam) == 2, schlecht
         assert len(seam.aufrufe) == n, "nothing is started for a bad count"
+
+
+def test_dollar_signs_in_a_path_reach_the_child_as_written():
+    """systemd expands `$$` to `$` and `${x}` to a variable in the words of a transient service; the program path is literal."""
+    pfad = "/musik/A$$AP Rocky - ${x} $y.mp3"
+    a = unit.kind_argumente(["/py/py$thon", "--datei", pfad], nr=0, speicher_mb=10, zeitlimit_s=5)
+    befehl = a[a.index("--") + 1:]
+    assert befehl[0] == "/py/py$thon"
+    assert [w.replace("$$", "$") for w in befehl[1:]] == ["--datei", pfad]
+    assert "$" not in befehl[2].replace("$$", "")

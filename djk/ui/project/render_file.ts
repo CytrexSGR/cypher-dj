@@ -6,21 +6,26 @@ import path from 'node:path';
 import { exportSicht, ohneFremdeLanen, reglerEinzeln } from '../areas/proj/output.ts';
 import { geraetFx } from '../devices_parameter.ts';
 import { renderProgramm } from '../paths.ts';
+import type { StartLauf } from './machine_render.ts';
 import { pruefeProjekt, sucheSpur, type Projekt } from './model.ts';
 import { reglerAusProjekt, rendere, RenderFehler, schluesselPlan } from './render.ts';
 import { klingendesProjekt } from './jam_state.ts';
 import { TransientenLager } from './transients.ts';
 import { dauerMs, renderBpm } from './tempo_rechnung.ts';
 import { schreibeWiedergabe, uebersetze, WiedergabeFehler } from './playback.ts';
+import { externNichtRenderbar } from './external.ts';
 
 export class RenderDateiFehler extends Error {
   readonly grund: 'render_fehlt' | 'render_fehlgeschlagen' | 'projekt_ungueltig';
-  constructor(grund: RenderDateiFehler['grund'], meldung: string) { super(meldung); this.grund = grund; }
+  /** The sentence a person reads; the message keeps what the render program said, for the log. */
+  readonly text: string;
+  constructor(grund: RenderDateiFehler['grund'], meldung: string, text = meldung) { super(meldung); this.grund = grund; this.text = text; }
 }
 
 export interface RenderDateiAuftrag {
   projekt: Projekt; ziel: string; vonBeat: number; bisBeat: number; nur?: string; arbeitsOrdner: string;
   env?: Record<string, string>; timeoutMs?: number; abbruch?: AbortSignal;
+  maschinenLauf?: StartLauf | null;   // a module with a machine: the pattern its machine runs in this render (absent = pattern 1)
 }
 export interface RenderDateiErgebnis { datei: string; frames: number; spitze_db: number; rms_db: number }
 
@@ -55,10 +60,13 @@ export async function rendereProjektDatei(a: RenderDateiAuftrag): Promise<Render
   if (a.nur !== undefined) {
     const s = sucheSpur(p, a.nur);
     if (!s) throw new RenderDateiFehler('projekt_ungueltig', `track ${a.nur}: not in the project`);
-    sicht = exportSicht(ohneFremdeLanen(p, s) ?? p);
+    const plan = schluesselPlan(p, s);
+    sicht = exportSicht(ohneFremdeLanen(p, s, plan.spuren) ?? p);   // the key tracks keep their lanes, as in the export routes
     regler = reglerEinzeln(s, p);
-    nurSchluessel = schluesselPlan(p, s).ids;
+    nurSchluessel = plan.ids;
   }
+  const hardware = externNichtRenderbar(sicht);
+  if (hardware) throw new RenderDateiFehler('render_fehlgeschlagen', hardware);
   const programm = renderProgramm();
   if (!fs.existsSync(programm)) throw new RenderDateiFehler('render_fehlt', `cypherdj-render not found at ${programm} (build the core or set CYPHERDJ_RENDER)`);
   fs.mkdirSync(a.arbeitsOrdner, { recursive: true });
@@ -69,7 +77,8 @@ export async function rendereProjektDatei(a: RenderDateiAuftrag): Promise<Render
     // render as the live playback plays them; the store is only read when a clip asks
     const lager = new TransientenLager(path.join(a.arbeitsOrdner, 'audio'));
     schreibeWiedergabe(a.arbeitsOrdner, uebersetze(klingendesProjekt(sicht), {   // a resting clip plays nothing
-      geraetFx, nr: 1, audioOrdner: path.join(a.arbeitsOrdner, 'audio'), arbeitsordner: a.arbeitsOrdner, transienten: (sha) => lager.fuer(sha) }));
+      geraetFx, nr: 1, audioOrdner: path.join(a.arbeitsOrdner, 'audio'), arbeitsordner: a.arbeitsOrdner, transienten: (sha) => lager.fuer(sha),
+      ...(a.maschinenLauf ? { maschinenLauf: a.maschinenLauf } : {}) }));
     const dauer = dauerMs(p, a.vonBeat, a.bisBeat);
     const r = await rendere({ programm: [programm], nr: 1, von_beat: a.vonBeat, bis_beat: a.bisBeat, bpm: renderBpm(p, a.vonBeat), aus: a.ziel,
       arbeitsordner: a.arbeitsOrdner, spurRegler: reglerDatei, ohneZustand: true, instanz: '',
@@ -78,7 +87,10 @@ export async function rendereProjektDatei(a: RenderDateiAuftrag): Promise<Render
     return { datei: r.datei, frames: r.frames, spitze_db: r.spitze_db, rms_db: rmsDb(r.datei) };
   } catch (e) {
     if (e instanceof RenderDateiFehler) throw e;
-    if (e instanceof RenderFehler || e instanceof WiedergabeFehler) throw new RenderDateiFehler('render_fehlgeschlagen', e.message);
+    if (e instanceof RenderFehler) {
+      throw new RenderDateiFehler('render_fehlgeschlagen', e.message, `The render failed${e.reason ? `: ${e.reason}` : ''}.`);
+    }
+    if (e instanceof WiedergabeFehler) throw new RenderDateiFehler('render_fehlgeschlagen', e.message);
     throw e;
   }
 }

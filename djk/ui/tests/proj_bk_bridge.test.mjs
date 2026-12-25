@@ -84,6 +84,19 @@ async function bruecke(o, sendungen, aufruf, status = 3, grund = '') {
   return { ...(await p), gesendet: s };
 }
 
+test('an accepted removal marks the channel as taken out; a load attempt, refused or not, takes the mark away', async (t) => {
+  const { o, sendungen } = await stapel(t);
+  const b = o.bereichKontext().baukasten;
+  assert.deepEqual([...b.entleert()], []);
+  await bruecke(o, sendungen, () => b.setzeGraph('deck/1', 'eff', 'andreas'));
+  await bruecke(o, sendungen, () => b.setzeGraph('deck/1', '', 'andreas'));
+  assert.deepEqual([...b.entleert()], ['deck/1']);
+  await bruecke(o, sendungen, () => b.setzeGraph('deck/1', 'eff', 'andreas'), 4, 'kein_platz');
+  assert.deepEqual([...b.entleert()], []);
+  await bruecke(o, sendungen, () => b.setzeGraph('deck/2', '', 'andreas'), 4, 'kein_platz');
+  assert.deepEqual([...b.entleert()], [], 'a refused removal takes nothing out');
+});
+
 test('S17 T2.1 the bridge exists with its four functions', async (t) => {
   const { o } = await stapel(t);
   const b = o.bereichKontext().baukasten;

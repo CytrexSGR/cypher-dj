@@ -145,3 +145,69 @@ body:not(.studio) #deck-c:not(.gross) .musterzeile > .muster-stand:has(~ .muster
 /* Behaviour layer (strudel_verhalten.js): the compact deck has no row to spare (strudel_kompakt_hoehe.test.mjs, rack_view.test.mjs: no live control behind a
    scroll), so its controls live in the large view and on a controller (modul/strudel/.../verhalten/...). */
 body:not(.studio) #deck-c:not(.gross) .instanz-editor > .vh-zeile, body:not(.studio) #deck-c:not(.gross) > .instanzen > .vh-streifen { display: none; }
+
+/* ---- the strip bank (strudel_module.js legeBank, 700 px and wider) ---------------------------------------------------------------------------------
+   Every stream keeps its sound knobs and its strip on screen as one row, in stream order; the chips are jump marks. Above the rows: the chips, the
+   code of the chosen stream and its transport row. The chosen row is tinted in its colour. Two banks side by side (sb-zwei) with more than four streams
+   or a very wide module; a bank too narrow for the sound knobs (sb-eng) shows those of the chosen stream beside the code. */
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(36px, 1fr) auto auto; grid-auto-rows: max-content;   /* a low box scrolls, the rows never lie on top of each other */
+  gap: 3px 6px; align-content: stretch; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen.sb-zwei { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .strom-reiter { grid-column: 1 / -1; grid-row: 1; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz:not([hidden]), body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz:not([hidden]) > .instanz-koerper,
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .instanz-editor { display: contents; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz { --kn: 28px; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen.sb-eng > .instanz { --kn: 24px; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen.sb-eng { grid-template-rows: auto minmax(46px, 1fr) auto auto; row-gap: 2px; }   /* room for the sound card beside the code */
+@media (max-height: 1150px) { body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen.sb-eng { grid-template-rows: auto minmax(40px, 1fr) auto auto; row-gap: 1px; } }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .instanz-editor > .muster-feld { grid-column: 1 / -1; grid-row: 2; min-height: 36px; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .instanz-editor > .musterzeile { grid-column: 1 / -1; grid-row: 3; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .instanz-editor > .spurbaender { grid-column: 1 / -1; grid-row: 4; min-width: 0; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz.sb-weg > .instanzkopf,
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz.sb-weg .instanz-editor > *,
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz.sb-weg > .instanz-koerper > :not(.sound-stimme, .zug, .instanz-editor) { display: none; }
+
+/* a row of the bank: the sound knobs, then the strip in one line */
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz > .instanz-koerper > .sound-stimme {
+  grid-row: calc(5 + var(--sb-zeile, 0)); grid-column: calc(1 + 2 * var(--sb-spalte, 0)); width: auto; display: grid; grid-template-columns: calc(4 * var(--kn) + 60px) 100px; grid-template-rows: auto auto;
+  align-content: center; gap: 1px 4px; padding: 1px 4px; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .sound-stimme .graphplatz { display: flex; flex-wrap: nowrap; gap: 2px; min-width: 0; overflow: hidden; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .sound-stimme .graphplatz > * { min-width: 0; }
+/* the names under the sound knobs are read in full: each of the four columns is as wide as its name needs, not a quarter of the card */
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .sound-stimme .sound-knoepfe { grid-column: 1; grid-row: 1 / 3; align-self: center; grid-template-columns: repeat(4, minmax(var(--kn), auto)); }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .sound-stimme .graphplatz { grid-column: 2; grid-row: 1; align-self: end; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .sound-kopf [data-synth-oeffnen] { grid-column: 2; grid-row: 2; justify-self: start; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .sound-hinweis { grid-column: 1 / -1; grid-row: 1 / 3; align-self: center; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz.sb-weg .sound-stimme :is(.graphplatz, [data-synth-oeffnen]) { display: none; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz > .instanz-koerper > .zug {
+  grid-row: calc(5 + var(--sb-zeile, 0)); grid-column: calc(2 + 2 * var(--sb-spalte, 0)); width: auto; padding: 1px 4px; column-gap: 2px; row-gap: 2px; align-items: center; align-content: center;
+  grid-template-columns: 46px repeat(8, minmax(0, 52px)) 30px repeat(3, 20px) minmax(24px, 1fr); justify-content: space-between; grid-template-rows: auto auto; }
+/* a low screen: smaller knobs, the pads of a kit stream in one row, so that three streams stand without scrolling at 1080 */
+@media (max-height: 1150px) { body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz { --kn: 26px; } }
+@media (max-height: 1150px) { body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen:not(.sb-eng) { row-gap: 2px; } }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .sound-stimme .rack-kgitter { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-auto-rows: 34px; }
+/* pads are hit targets, not knobs: the chosen stream's kit gets a wide card and full-height pads (rack_view.test.mjs), the pads of another kit stream wait until its row is chosen */
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz.sb-weg .sound-stimme .rack-kgitter { display: none; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen:not(.sb-zwei):has(> .instanz:not(.sb-weg) .rack-kompakt:not([hidden])) { grid-template-columns: clamp(160px, 42%, 420px) minmax(0, 1fr); }
+@media (min-height: 1200px) { body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .sound-stimme .rack-kgitter { grid-auto-rows: 44px; } }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz > .instanz-koerper > .sound-stimme:has(> .rack-kompakt:not([hidden])) { grid-template-columns: minmax(0, 1fr); padding-top: 0; padding-bottom: 0; }   /* the strip of pads takes the whole card */
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen.sb-eng > .instanz > .instanz-koerper > .zug { grid-column: calc(1 + 2 * var(--sb-spalte, 0)) / span 2; grid-template-columns: 40px repeat(8, minmax(0, 52px)) 26px repeat(3, 17px) minmax(20px, 1fr); }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen.sb-eng > .instanz.sb-weg .sound-stimme { display: none; }
+/* narrow banks: the knobs of the chosen stream's sound stand beside its code */
+/* beside the code (two narrow banks) the card is wide enough for the names too */
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen.sb-eng > .instanz:not(.sb-weg) > .instanz-koerper > .sound-stimme { grid-row: 2; grid-column: -2 / -1; justify-self: end; width: 270px; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen.sb-eng > .instanz .instanz-editor > .muster-feld { grid-column: 1 / -2; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen.sb-eng > .instanz:not(.sb-weg) > .instanz-koerper > .sound-stimme:has(> .rack-kompakt:not([hidden])) { width: 340px; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .zug .zugname { display: block; grid-column: 1; grid-row: 1 / 3; align-self: center; justify-self: stretch; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; font-size: 9px; letter-spacing: .06em; text-align: left; color: var(--farbe); cursor: pointer; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .zug .knopfzeile:nth-child(n) { grid-column: auto; grid-row: 1 / 3; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .zug .recctl:empty { display: none; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .zug .pfl { grid-column: 10; grid-row: 1; width: 100%; height: 19px; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .zug .slotzeile > .schalter { grid-column: 10; grid-row: 2; height: 19px; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .zug .slotzeile > .fx-schalter[data-pfad$="/fx/1"] { grid-column: 11; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .zug .slotzeile > .fx-schalter[data-pfad$="/fx/2"] { grid-column: 12; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .zug .slotzeile > .fx-schalter[data-pfad$="/fx/3"] { grid-column: 13; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .zug .faderwert { grid-column: 11 / 14; grid-row: 1; justify-self: center; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .zug .regler.senkrecht { grid-column: 14; grid-row: 1 / 3; min-height: 40px; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz .zug .meter.senkrecht { grid-column: 14; grid-row: 1 / 3; }
+body:not(.studio) #deck-c:not(.gross) > .instanzen.sb-offen > .instanz:not(.sb-weg) :is(.zug, .sound-stimme) { border-color: var(--farbe); background: color-mix(in srgb, var(--farbe) 11%, var(--panel2)); }

@@ -195,7 +195,7 @@ export const INSERT = {
       modulatorenBereinigen(p);   // strand 6: a replaced host stage takes the modulator targets on it
       return;
     }
-    erlaube(a, 'strang_id', 'pos', 'art', 'werte', 'sc', 'key', 'ersetzen', 'preset', 'graph', 'linear');
+    erlaube(a, 'strang_id', 'pos', 'art', 'werte', 'sc', 'key', 'ersetzen', 'preset', 'graph', 'linear', 'duck');
     const preset = presetArg(a.preset, 'preset');
     const art = a.art;
     if (typeof art !== 'string' || !(INSERT_ARTEN_AKTIV as readonly string[]).includes(art)) ab('art_unbekannt', String(art));
@@ -226,6 +226,10 @@ export const INSERT = {
     if (a.sc !== undefined && a.key !== undefined && a.key !== null) ab('argument_ungueltig', 'sc and key exclude each other: a stage has one key at most');
     if (a.linear !== undefined && pool !== 'eq') ab('argument_unbekannt', `linear: only an EQ stage has it (${art})`);
     const linear = a.linear !== undefined && linearWert(a.linear);
+    // the mark of a DUCK stage (machine_room.ts): it switches off when its key track goes
+    if (a.duck !== undefined && (pool !== 'komp' || (a.duck !== 'sync' && a.duck !== 'free'))) {
+      ab('argument_ungueltig', "duck: 'sync' or 'free', on a compressor stage only");
+    }
     const liste = [...(strang.inserts ?? [])];
     if (ersetzen) {
       if (pos >= liste.length) ab('argument_ungueltig', `pos: no stage to replace at ${pos}`);
@@ -242,7 +246,7 @@ export const INSERT = {
     const sc = def && 'sc' in def ? def.sc : schluesselArg(p, a.sc, id, gestuft);
     const insert: Insert = { id: neueId(p, 'insert'), art: art as Insert['art'], slot, an: true, werte, ...(sc > 0 ? { sc } : {}),
       ...(def && 'key' in def ? { key: def.key } : {}), ...(graph !== undefined ? { graph } : {}), ...(preset !== undefined ? { preset } : {}),
-      ...(linear ? { linear: true as const } : {}) };
+      ...(linear ? { linear: true as const } : {}), ...(a.duck !== undefined ? { duck: a.duck as 'sync' | 'free' } : {}) };
     liste.splice(pos, 0, insert);
     strang.inserts = liste;
     if (linear) linearPruefen(p);
@@ -305,7 +309,9 @@ export const INSERT = {
     const spur = spurVon(p, idArg(a, 'spur_id'));
     const param = a.param;
     if (typeof param !== 'string' || !BK_PARAMETER.includes(param)) ab('argument_unbekannt', `param: ${String(param)} (k1..k${BK_LIVE_KNOEPFE})`);
-    if (!(spur.geraet?.art === 'intern' && spur.geraet.name === 'bk')) ab('geraet_falsch', `${spur.id} is not a Cypher Modular track`);
+    const aussen = spur.geraet?.art === 'external';   // a hardware instrument: its eight knobs are controller values, the same live rows
+    if (!aussen && !(spur.geraet?.art === 'intern' && spur.geraet.name === 'bk')) ab('geraet_falsch', `${spur.id} is not a Cypher Modular track`);
+    if (aussen && !/^k[1-8]$/.test(param as string)) ab('argument_unbekannt', `param: ${String(param)} (an external instrument has k1..k8)`);
     if (Number((param as string).slice(1)) > BK_LIVE_KNOEPFE) {
       ab('param_nicht_live', `${String(param)}: only k1..k${BK_LIVE_KNOEPFE} are live, change the others with spur_aendern`);
     }

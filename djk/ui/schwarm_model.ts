@@ -28,8 +28,9 @@ export type StimmeZustand = { name: string; strom: number; heim: boolean[]; jetz
 export type SchwarmZustand = { seed: number; generation: number; stimmen: StimmeZustand[]; tonart?: Tonart };
 export type Umgebung = { fuehrer: boolean[] | null;   // null = silent leader: alignment off
   fremd: number[];                                     // onsets per step of every stream the swarm does not own
-  pausiert?: ReadonlySet<string>;
-  akkord?: number[] };                                 // pitch classes of the chord that sounds; absent = the tonic triad                    // voice names that do not move this generation
+  pausiert?: ReadonlySet<string>;                      // voice names that do not move this generation
+  akkord?: number[];                                   // pitch classes of the chord that sounds; absent = the tonic triad
+  weicht?: boolean };                                  // the knob swarm: a taken step weighs more than home, so a voice leaves it
 export type Abweisung = { fehler: 'raster_ungueltig' | 'zu_viele_stimmen' | 'stimme_unbekannt' | 'tonart_ungueltig'; text: string; stimme?: string };
 
 const MAX_STIMMEN = 8;
@@ -211,13 +212,22 @@ function wert(s: StimmeZustand, muster: boolean[], andere: StimmeZustand[], u: U
     if (s.heim[i]) w += 1.2;                                                       // home
     if (u.fuehrer && s.profil) w += 2.0 * s.profil[lag(i, u.fuehrer)];             // alignment
     for (const o of andere) if (o.jetzt[i]) w -= 0.6;                              // separation: other voices
-    w -= 0.5 * Math.min(3, u.fremd[i] ?? 0);                                       // separation: foreign onsets
+    w -= (u.weicht ? 2.0 : 0.5) * Math.min(3, u.fremd[i] ?? 0);                    // separation: foreign onsets
     if (i > 0 && muster[i - 1] && muster[(i + 1) % N]) w -= 0.4;                   // no clumps of three
   }
   return w - 0.9 * Math.abs(treffer(muster) - s.dichte);                           // density pull
 }
 
-function* zuege(m: boolean[], verboten: Set<number>): Generator<[Zug, boolean[]]> {
+// With `heim` (a voice farther from home than allowed): also the jumps of a stray hit straight onto an empty home step
+function* zuege(m: boolean[], verboten: Set<number>, heim: boolean[] | null = null): Generator<[Zug, boolean[]]> {
+  if (heim) {
+    for (let i = 0; i < N; i++) {
+      if (!m[i] || heim[i]) continue;
+      for (let j = 0; j < N; j++) {
+        if (heim[j] && !m[j] && !verboten.has(j)) { const z = [...m]; z[i] = false; z[j] = true; yield [{ art: 'schieb', von: i, nach: j }, z]; }
+      }
+    }
+  }
   for (let i = 0; i < N; i++) {
     if (m[i]) {
       for (const d of [-2, -1, 1, 2]) {
@@ -368,10 +378,13 @@ export function schritt(z: SchwarmZustand, u: Umgebung): SchwarmZustand {
     for (let runde = 0; runde < s.unruhe; runde++) {
       const basis = wert(s, s.jetzt, andere, u);
       let beste: { punkte: number; zug: Zug; z: boolean[] } | null = null;
-      for (const [zug, m] of zuege(s.jetzt, verboten)) {
-        if (abstand(m, s.heim) > s.ferne) continue;
+      // Farther from home than allowed (the distance was just lowered): only moves toward home count, and they are never tabu
+      const weg = abstand(s.jetzt, s.heim), zuWeit = weg > s.ferne;
+      for (const [zug, m] of zuege(s.jetzt, verboten, zuWeit ? s.heim : null)) {
+        const d = abstand(m, s.heim);
+        if (d > s.ferne && d >= weg) continue;
         const rueck: Zug = { art: zug.art, von: zug.nach, nach: zug.von };
-        if (s.tabu.some((t) => gleich(t, zug) || gleich(t, rueck))) continue;
+        if (!zuWeit && s.tabu.some((t) => gleich(t, zug) || gleich(t, rueck))) continue;
         let gewinn = wert(s, m, andere, u) - basis;
         for (const i of verboten) if (s.jetzt[i] && !m[i]) gewinn += 3.0;           // forced leave
         const gumbel = -Math.log(-Math.log(rng() + 1e-12) + 1e-12);
@@ -416,12 +429,69 @@ function vel(s: StimmeZustand, i: number): string {
   return i % 4 === 0 ? '0.95' : (0.70 + (i % 2 === 0 ? 0.08 : 0)).toFixed(2);
 }
 
+// ---------- the swarm on a knob: four percussion voices and the room they leave ----------
+
+// drums-909: rim 37, closed hat 42, open hat 46, mid tom 50. Home lines with no hit on a four-on-the-floor kick
+export const KNOPF_STIMMEN = (strom: number): StimmeEingabe[] => ([
+  ['rim', 37, '...x.....x......'], ['hat', 42, '..x...x...x...x.'], ['open', 46, '.......x.......x'], ['tom', 50, '.....x.......x..'],
+] as const).map(([name, note, heim]) => ({ name, strom, note, heim, meidet_fuehrer: true }));
+
+// Steps that nothing else strikes: neither the leader nor another pattern
+export function freieSchritte(u: Pick<Umgebung, 'fuehrer' | 'fremd'>): number {
+  let n = 0;
+  for (let i = 0; i < N; i++) if (!u.fuehrer?.[i] && !u.fremd[i]) n++;
+  return n;
+}
+
+// Hits the whole swarm may sound in one bar: at amount zero none, else at least two and 60 percent of the free steps at most
+export function budgetVon(menge: number, frei: number): number {
+  return menge < 0.02 ? 0 : Math.max(2, Math.round(0.6 * Math.min(1, menge) * frei));
+}
+
+// The width knob: 0 = every voice goes home and stands still, 1 = far and lively
+export function mitWeite(z: SchwarmZustand, weite: number): SchwarmZustand {
+  const w = Math.max(0, Math.min(1, weite));
+  const unruhe = w < 0.15 || w >= 0.7 ? 2 : 1;
+  return { ...z, stimmen: z.stimmen.map((s) => ({ ...s, ferne: Math.round(w * 5), unruhe })) };
+}
+
+// Which hits may sound: per voice a mask over the 16 steps. Never on a leader step, one voice per step, `budget` in all. With two or
+// more free steps only free ones; in a full bar at most two hits, on the thinnest steps. Voices take turns, in each voice the home
+// hits first, then moved ones, then the ones that just arrived.
+export function platzMaske(z: SchwarmZustand, u: Pick<Umgebung, 'fuehrer' | 'fremd'>, budget: number,
+  stumm?: ReadonlySet<string>): Record<string, boolean[]> {
+  const maske: Record<string, boolean[]> = {};
+  for (const s of z.stimmen) maske[s.name] = new Array<boolean>(N).fill(false);
+  const eng = freieSchritte(u) < 2;
+  const rang = (s: StimmeZustand, i: number): number => (s.neu.includes(i) ? 2 : s.heim[i] ? 0 : 1);
+  const listen = z.stimmen.map((s) => (stumm?.has(s.name) ? [] : s.jetzt.flatMap((b, i) =>
+    (b && s.ton[i] !== null && !u.fuehrer?.[i] && (eng || !u.fremd[i]) ? [{ name: s.name, i, r: rang(s, i) }] : []))));
+  for (const l of listen) l.sort((a, b) => a.r - b.r || a.i - b.i);
+  const reihe = eng
+    ? listen.flat().sort((a, b) => (u.fremd[a.i] ?? 0) - (u.fremd[b.i] ?? 0) || a.r - b.r)
+    : Array.from({ length: N }, (_, k) => listen.flatMap((l) => (l[k] ? [l[k]] : []))).flat();
+  const belegt = new Set<number>();
+  let rest = eng ? Math.min(2, budget) : budget;
+  for (const t of reihe) {
+    if (rest <= 0) break;
+    if (belegt.has(t.i)) continue;
+    belegt.add(t.i); maske[t.name][t.i] = true; rest--;
+  }
+  return maske;
+}
+
+// Whether a pattern is one a swarm of MIDI notes rendered itself (the exact shape of renderStrom below), and not one a person wrote
+const VOICE = String.raw`note\("\[(?:(?:~|\d+) ){15}(?:~|\d+)\]"\)\.velocity\("\[(?:[\d.]+ ){15}[\d.]+\]"\)`;
+const SWARM_TEXT = new RegExp(`^(?:${VOICE}|stack\\(\\s*${VOICE}(?:,\\s*${VOICE})*\\s*\\))$`);
+export const isSwarmText = (text: string): boolean => SWARM_TEXT.test(text.trim());
+export const swarmSounds = (text: string): boolean => isSwarmText(text) && /note\("\[[^\]]*\d/.test(text);
+
 // One Strudel pattern for a stream: its voices as note(...).velocity(...), one bar, exactly 16 tokens each
-export function renderStrom(z: SchwarmZustand, strom: number, fuehrer: boolean[] | null): string {
+export function renderStrom(z: SchwarmZustand, strom: number, fuehrer: boolean[] | null, maske?: Record<string, boolean[]>): string {
   const teile = z.stimmen.filter((s) => s.strom === strom).map((s) => {
     const noten: string[] = [], vels: string[] = [];
     for (let i = 0; i < N; i++) {
-      const klingt = s.jetzt[i] && s.ton[i] !== null && !(s.meidetFuehrer && fuehrer && fuehrer[i]);
+      const klingt = s.jetzt[i] && s.ton[i] !== null && !(s.meidetFuehrer && fuehrer && fuehrer[i]) && (!maske || maske[s.name]?.[i] === true);
       noten.push(klingt ? String(s.ton[i]) : '~');
       vels.push(klingt ? vel(s, i) : '0');
     }

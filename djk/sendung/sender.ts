@@ -174,11 +174,14 @@ export class AusgangsPuffer {
   constructor(bytesMax: number) { this.bytesMax = bytesMax; }
 
   get groesse(): number { return this.bytes; }
+  /** Whether bytes were dropped since the last `nimm`: what is held is then not a whole stream any more. */
+  verworfen = false;
 
   schiebe(daten: Buffer): void {
     this.teile.push(daten);
     this.bytes += daten.length;
     while (this.bytes > this.bytesMax) {
+      this.verworfen = true;
       const erstes = this.teile[0]!;
       const zuviel = this.bytes - this.bytesMax;
       if (erstes.length <= zuviel) { this.teile.shift(); this.bytes -= erstes.length; } else { this.teile[0] = erstes.subarray(zuviel); this.bytes -= zuviel; }
@@ -190,6 +193,7 @@ export class AusgangsPuffer {
     const aus = Buffer.concat(this.teile);
     this.teile = [];
     this.bytes = 0;
+    this.verworfen = false;
     return aus;
   }
 }
@@ -222,6 +226,8 @@ interface ZielIntern {
   liveSeitMs: number;
   stabilGemeldet: boolean;
   puffer: AusgangsPuffer;
+  /** Opus: takes no encoder bytes until the replacement encoder's stream follows, which starts with the header pages. */
+  wartetAufKopf: boolean;
   bitrate: Bitrate;
   /** Audio bytes written to the current connection, and how many of them the bitrate has counted as gone. */
   geschrieben: number;
@@ -333,6 +339,7 @@ export class Sender extends EventEmitter {
         titelStatus: z.profil.format === 'opus' ? 'nein' : 'unbekannt', titelKonto: null, titelFlug: false, titelAusstehend: null,
         titelAngeboten: null, titelOffen: null, titelVersuche: 0, titelLetzterMs: 0,
         warLive: false, rueck: new Rueckweg(this.o.rueckStufen, this.o.zufall), timer: null, verlustMs: null, liveSeitMs: 0, stabilGemeldet: false,
+        wartetAufKopf: false,
         puffer: new AusgangsPuffer(Math.round(((z.profil.kbit * 1000) / 8) * PUFFER_SEKUNDEN)),
         bitrate: new Bitrate(this.o.bitrateFensterMs), geschrieben: 0, abgeflossen: 0, statusLetzterMs: 0, statusFlug: false,
       });
@@ -385,7 +392,7 @@ export class Sender extends EventEmitter {
   /** Encoded bytes to every target of the profile: onto its connection, or into its short buffer while it has none. */
   private anZiele(schluessel: string, buf: Buffer): void {
     for (const z of this.ziele.values()) {
-      if (z.profil !== schluessel) continue;
+      if (z.profil !== schluessel || z.wartetAufKopf) continue;
       if (z.quelle !== null && this.verbunden(z)) this.sende(z, z.quelle, buf);
       else if (istAktiv(z.stand.zustand)) z.puffer.schiebe(buf);       // no connection yet or any more: at most two seconds are held for it
     }
@@ -417,12 +424,13 @@ export class Sender extends EventEmitter {
    * A new title for an Ogg Opus profile: the encoder is replaced by one with the new tags. From this moment the new process gets the PCM (what arrives
    * while it starts is queued on its input, at most two seconds), the old one gets its input closed and flushes its tail, and the new one's bytes wait
    * until the old stream has ended; then they follow on the same connections, a chained Ogg stream. The overlap is at most one second.
+   * `erzwungen` replaces the encoder although the title is the same: a new connection needs the header pages (`verbinde`).
    */
-  private tausche(schluessel: string, titel: string): void {
+  private tausche(schluessel: string, titel: string, erzwungen = false): void {
     const alt = this.encoder.get(schluessel);
     if (alt === undefined || alt.absichtlich || this.beendet !== null) return;
     if (this.tauschLauf.has(schluessel)) { this.tauschLauf.set(schluessel, titel); return; }
-    if (alt.titel === titel) { this.meldeOpusTitel(schluessel, titel); return; }
+    if (!erzwungen && alt.titel === titel) { this.meldeOpusTitel(schluessel, titel); return; }
     this.tauschLauf.set(schluessel, null);
     const neu = this.starteEncoder(schluessel, alt.profil, titel, true);
     alt.absichtlich = true;                           // its end is no failure
@@ -433,8 +441,9 @@ export class Sender extends EventEmitter {
       const gehalten = neu.halte ?? [];
       neu.halte = null;
       if (this.beendet === null && !neu.absichtlich) {
+        for (const z of this.ziele.values()) if (z.profil === schluessel) z.wartetAufKopf = false;
         for (const b of gehalten) this.anZiele(schluessel, b);
-        this.meldeOpusTitel(schluessel, titel);
+        if (!erzwungen || this.titel !== null) this.meldeOpusTitel(schluessel, titel);   // without a title the tags hold the stream name
       }
       const weiter = this.tauschLauf.get(schluessel) ?? null;
       this.tauschLauf.delete(schluessel);
@@ -580,7 +589,12 @@ export class Sender extends EventEmitter {
     });
     q.verbinde().then(() => {
       if (z.quelle !== q || this.beendet !== null) return;
-      const rest = z.puffer.nimm();                    // what the encoder made meanwhile (at most two seconds) goes out first
+      // An Ogg Opus stream can be read only from its header pages, which the encoder writes once, at its start: after a reconnect, and when the
+      // held bytes have lost their beginning, the held part is worth nothing and the encoder is replaced.
+      const ohneKopf = ziel.profil.format === 'opus' && (z.warLive || z.puffer.verworfen);
+      const gehalten = z.puffer.nimm();
+      const rest = ohneKopf ? Buffer.alloc(0) : gehalten;   // what the encoder made meanwhile (at most two seconds) goes out first
+      z.wartetAufKopf = ohneKopf;
       if (rest.length > 0) q.schreibe(rest);
       z.geschrieben = z.abgeflossen = rest.length;    // the bitrate counts the live stream, not the held part
       z.warLive = true;
@@ -593,6 +607,8 @@ export class Sender extends EventEmitter {
       z.stand.seit = new Date(this.jetzt()).toISOString();
       delete z.stand.fehler;
       this.nachLive(z.ziel.name);
+      const titel = this.encoder.get(z.profil)?.titel;
+      if (ohneKopf && titel !== undefined && !this.tauschLauf.has(z.profil)) this.tausche(z.profil, titel, true);   // a running swap brings them
       this.schreibe();
     }, (e: unknown) => {
       if (z.quelle !== q) return;
@@ -787,6 +803,7 @@ export class Sender extends EventEmitter {
     if (z.titelFlug) { z.titelAusstehend = titel; return; }
     if (!wiederholung) z.titelVersuche = 0;
     z.titelFlug = true;
+    const verbindung = z.quelle;                       // the connection this call is made for
     z.titelOffen = null;
     z.titelAngeboten = titel;
     z.titelLetzterMs = this.jetzt();
@@ -819,7 +836,8 @@ export class Sender extends EventEmitter {
       }
       const naechster = z.titelAusstehend;
       z.titelAusstehend = null;
-      if (naechster !== null && naechster !== titel) this.sendeTitel(z, naechster, false);
+      // the same title again only if the target reconnected meanwhile: the new connection has not had it
+      if (naechster !== null && (naechster !== titel || z.quelle !== verbindung)) this.sendeTitel(z, naechster, false);
       this.schreibe();
     });
   }

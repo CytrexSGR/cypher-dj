@@ -77,7 +77,7 @@ export function bkLaden(this: ProjSitzung, d: Koerper, quelle: Quelle): Promise<
     const o = this.brauchOffen();
     this.riegel(quelle);
     const nur = this.bk.kanaeleArg(d.kanaele);
-    const baukasten = await this.bk.wiederherstellen(o.projekt, quelle, { schonGeladenUeberspringen: false, nur });
+    const baukasten = await this.bk.wiederherstellen(o.projekt, quelle, { schonGeladenUeberspringen: false, nur, ganzeKette: true });
     return { code: 200, j: { slug: o.slug, baukasten } };
   });
 }

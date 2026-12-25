@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Tape Dub / Three Head Roll",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-tape-dub",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.4583,
+  "knob3": 0.5,
+  "knob4": 1.0,
+  "knob5": 0.6076,
+  "knob6": 0.4167,
+  "knob7": 0.4995,
+  "knob8": 0.4286,
+  "knob9": 0.4,
+  "knob10": 0.5366
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "tape",
+  "charakter": [
+   "warm",
+   "wide",
+   "wet"
+  ],
+  "genre": [
+   "dub",
+   "dubstep",
+   "dnb",
+   "downtempo",
+   "breaks",
+   "jungle"
+  ],
+  "einsatz": [
+   "build",
+   "breakdown"
+  ],
+  "energie": 4,
+  "text": "All three heads on the 16th, 8th and dotted 8th: one hit becomes a rolling pattern."
+ },
+ "tags": [
+  "fx-tape-dub"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

@@ -14,7 +14,7 @@ const zelle = (n) => ({ id: `z${n}`, name: `cell ${n}`, farbe: n, laenge_beats: 
 const lauf = (extra = {}) => ({ muster: 1, ab_beat: 8, wartend: { muster: 3, ab_beat: 12 }, durchlauf: 0, ...extra });
 const eintrag = () => ({ gruppe_id: 'g1', typ: 'rb338', raster: 'takt', swing: 0, perform: false, laenge_steps: 16, fill: 0, lauf: lauf(),
   spuren: [{ spur_id: 's1', name: 'RB 1', zellen: [zelle(1), null, zelle(3), ...Array(13).fill(null)] }] });
-let lagePlaetze, stand, startAntwort = { code: 200, j: { ok: true } }, standNr = 0, modulAntwort = { j: { ok: true } };
+let lagePlaetze, stand, startAntwort = { code: 200, j: { ok: true } }, standNr = 0, modulAntwort = { j: { ok: true } }, werkAntwort = { boxes: [] };
 const LEER = [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'leer' }];
 const kopf = (p) => attrappe.body.querySelectorAll('.platzkopf').find((x) => x.dataset.platzKopf === String(p));
 const taste = (p, typ) => kopf(p).querySelectorAll(`[data-platz-typ="${typ}"]`)[0];
@@ -44,6 +44,7 @@ before(async () => {
       'POST /maschine/start': () => startAntwort,
       'GET /maschine/boxen': { j: { boxen: [{ slug: 'acid-box', name: 'Acid box', typ: 'rb338', einheiten: 2, geaendert: '2026-12-03T10:00:00.000Z' }] } },
       'POST /maschine/modul': () => modulAntwort,
+      'GET /maschine/werkboxen': () => ({ j: werkAntwort }),
     },
   });
   dokTasten = new Set(); dokKlick = new Set();
@@ -65,14 +66,18 @@ before(async () => {
   await warte();
 });
 
-test('every head has its type keys and the MACHINE key with its title; place 2 shows the machine head', () => {
+test('every head has its type keys and the MACHINE key with its title; place 2 shows the machine head', async () => {
   // U3: with the loop player in its own place no other place offers LOOPS
   for (const p of [1, 2, 3, 4]) assert.equal(kopf(p).querySelectorAll('[data-platz-typ]').length, typenVon(p).length, `head ${p}`);
   const t = taste(1, 'maschine');
   assert.equal(t.textContent, 'MACHINE');
   assert.equal(t.title, 'Show machine here');
   assert.equal(taste(2, 'maschine').classList.contains('an'), true);
-  assert.equal(kopfText(2), 'RB-338 B · pattern 1 playing');
+  assert.equal(kopfText(2), 'Drums B · pattern 1 playing');   // the name of the box when it has one
+  const named = live.projekt.gruppen[0];
+  named.name = 'MACHINE B'; await ansicht.holeLage();
+  assert.equal(kopfText(2), 'RB-338 B · pattern 1 playing', 'an automatic name only repeats the place: the type stands there');
+  named.name = 'Drums'; await ansicht.holeLage();
   assert.equal(kopfText(1), 'EMPTY');
 });
 
@@ -81,7 +86,7 @@ test('clicking MACHINE opens the menu (RB-338, TAKT-16, LOWLINE, the parked grou
   const m = menue();
   assert.ok(m !== null);
   assert.equal(m.getAttribute('role'), 'menu');
-  assert.deepEqual(m.querySelectorAll('button').map((b) => b.textContent), ['RB-338', 'TAKT-16', 'LOWLINE', 'RAWLINE', 'TAKT-16 (parked: Bass)']);
+  assert.deepEqual(m.querySelectorAll('button').map((b) => b.textContent), ['RB-338', 'TAKT-16', 'LOWLINE', 'RAWLINE', 'FREE BOX', 'TAKT-16 (parked: Bass)', 'FACTORY BOXES…']);
   assert.equal(attrappe.body.querySelectorAll('.ma-wahl').length, 1);
   taste(1, 'maschine').click();
   assert.ok(menue() === null, 'a second click closes');
@@ -116,10 +121,19 @@ test('RB-338 sends /maschine/neu and reads /lage; the parked entry sends /plaetz
   assert.ok(attrappe.anrufe.some((a) => a.url === '/lage'));
 });
 
-test('place menu lists boxes below the types; a box posts /maschine/modul, a refusal shows its sentence', async () => {
+test('place menu lists the factory boxes, then the own boxes below the types; a box posts /maschine/modul, a refusal shows its sentence', async () => {
   taste(1, 'maschine').click(); await warte();
-  assert.deepEqual(menue().querySelectorAll('button').map((b) => b.textContent), ['RB-338', 'TAKT-16', 'LOWLINE', 'RAWLINE', 'TAKT-16 (parked: Bass)',
-    'Acid box (box)']);
+  assert.deepEqual(menue().querySelectorAll('button').map((b) => b.textContent), ['RB-338', 'TAKT-16', 'LOWLINE', 'RAWLINE', 'FREE BOX',
+    'TAKT-16 (parked: Bass)', 'FACTORY BOXES…', 'Acid box (box)']);
+  // the factory boxes open inside the menu, slow to fast, and load by their id
+  werkAntwort = { boxes: [{ id: 'acid-136', name: 'Valve', genre: 'acid techno', bpm: 136 }, { id: 'dub-124', name: 'Depth', genre: 'dub techno', bpm: 124 }] };
+  menue().querySelectorAll('.ma-wahl-werk')[0].click(); await warte();
+  assert.deepEqual(['bpm', 'name', 'genre'].map((k) => menue().querySelectorAll(`.ma-wahl-${k}`).map((e) => e.textContent)),
+    [['124', '136'], ['Depth', 'Valve'], ['dub techno', 'acid techno']]);
+  frisch();
+  menue().querySelectorAll('[data-ma-werkbox="acid-136"]')[0].click(); await warte();
+  assert.deepEqual(posts(), [['/maschine/modul', { werk: 'acid-136', platz: 1 }]]);
+  taste(1, 'maschine').click(); await warte();
   frisch();
   menue().querySelectorAll('[data-ma-box="acid-box"]')[0].click(); await warte();
   assert.deepEqual(posts(), [['/maschine/modul', { slug: 'acid-box', platz: 1 }]]);
@@ -207,8 +221,8 @@ test('an event with the run state relights without a request; an event with rev 
   assert.ok(musterTaste(2, 3).classList.contains('spielt'));
   assert.ok(!musterTaste(2, 1).classList.contains('spielt'));
   assert.deepEqual(attrappe.anrufe.map((a) => a.url), []);
-  assert.equal(kopfText(2), 'RB-338 B · pattern 3 playing');
-  sendeStrom('maschine', { platz: 2, lauf: null }); assert.equal(kopfText(2), 'RB-338 B · stopped');
+  assert.equal(kopfText(2), 'Drums B · pattern 3 playing');
+  sendeStrom('maschine', { platz: 2, lauf: null }); assert.equal(kopfText(2), 'Drums B · stopped');
   const vorher = standNr;
   sendeStrom('maschine', { platz: 2, rev: 5 }); await warte();
   assert.equal(standNr, vorher + 1);
@@ -311,26 +325,32 @@ test('takt16 place has no unit rows', () => {
 
 test('free box reads FREE BOX and the menu has no empty free entry', async () => {
   const vorher = stand, projektVorher = live.projekt;
-  const frei = { ...eintrag(), typ: 'frei', spuren: [0, 1, 2].map((i) => ({ spur_id: `f${i}`, name: `M4.${i + 1}`, zellen: [], werte: {} })) };
+  const frei = { ...eintrag(), typ: 'frei', gruppe_id: 'g7', spuren: [0, 1, 2].map((i) => ({ spur_id: `f${i}`, name: `M4.${i + 1}`, zellen: [], werte: {} })) };
   stand = { 1: null, 2: eintrag(), 3: null, 4: frei };
   lagePlaetze = [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'maschine', gruppe: 'g7' }];
   await ansicht.holeLage();
   sendeStrom('maschine', { platz: 4, rev: 41 }); await warte();
   live.projekt = { gruppen: [{ id: 'g1', name: 'Drums', maschine: { typ: 'rb338', raster: 'takt' } },
-    { id: 'g7', name: 'Mix', maschine: { typ: 'frei', raster: 'takt' } },
+    { id: 'g7', name: 'MACHINE D', maschine: { typ: 'frei', raster: 'takt' } },
     { id: 'g8', name: 'Spare', maschine: { typ: 'frei', raster: 'takt' } }] };
   assert.ok(kopfText(4).startsWith('FREE BOX D'), kopfText(4));
   assert.equal(einheiten(4).length, 0, 'a free box has the TAKT-16 compact frame, no unit rows');
   nurEnglisch(kopf(4)); nurEnglisch(knoten(4));
   taste(1, 'maschine').click();
   const namen = menue().querySelectorAll('button').map((b) => b.textContent);
-  assert.deepEqual(namen.slice(0, 4), ['RB-338', 'TAKT-16', 'LOWLINE', 'RAWLINE']);
-  assert.ok(!namen.includes('FREE BOX'), 'no entry makes an empty free box');
-  assert.equal(menue().querySelectorAll('[data-ma-typ="frei"]').length, 0);
+  assert.deepEqual(namen.slice(0, 5), ['RB-338', 'TAKT-16', 'LOWLINE', 'RAWLINE', 'FREE BOX']);
+  assert.equal(menue().querySelectorAll('[data-ma-typ="frei"]').length, 1, 'an empty free box is one entry');
   assert.ok(namen.includes('FREE BOX (parked: Spare)'), namen.join('|'));
   for (const f of [...dokTasten]) f({ key: 'Escape', target: attrappe.body });
   live.projekt = projektVorher;
   stand = vorher;
+});
+
+test('rowLabel: number and what the track plays; an own name wins; T<nr> without a word', async () => {
+  const { rowLabel } = await import('../public/maschine/tracks_field.js');
+  assert.equal(rowLabel({ name: 'B.4', label: 'bass' }, 4, 2), '4 bass');
+  assert.equal(rowLabel({ name: 'Acid', label: 'bass' }, 4, 2), 'Acid');
+  assert.equal(rowLabel({ name: 'B.4' }, 4, 2), 'T4');
 });
 
 test('feldLabel: T<nr> for no name, T<nr> and the default M<place>.<nr>; any other name is shortened', async () => {
@@ -345,13 +365,13 @@ test('feldLabel: T<nr> for no name, T<nr> and the default M<place>.<nr>; any oth
   assert.equal(feldLabel({ name: 'M2.3' }, 3), 'T3', 'without a place number any M<n>.<nr> of that track is a default');
   assert.equal(feldLabel({ name: 'M2.3' }, 4, 2), 'M2.3', 'the number after the dot must be the track number');
   assert.equal(feldLabel({ name: 'M3.3' }, 3, 2), 'M3.3', 'another place number is the own name of the track');
-  assert.equal(feldLabel({ name: 'Kickdrum' }, 3, 2), 'Kick…');
+  assert.equal(feldLabel({ name: 'Kickdrums' }, 3, 2), 'Kickdru…');
   assert.equal(feldLabel({ name: 'Bass' }, 3, 2), 'Bass');
 });
 
 test('takt16 place shows the sequence window: a row per track with a label (MUTE per click), trigs lit, empty tracks collapse until ALL', async () => {
   const vorher = stand, projVorher = live.projekt;
-  const spuren = Array.from({ length: 16 }, (_, i) => ({ spur_id: `t${i}`, name: i === 1 ? 'Kickdrum' : i === 2 ? 'M4.3' : i === 3 ? 'M2.4' : `T${i + 1}`, werte: {},
+  const spuren = Array.from({ length: 16 }, (_, i) => ({ spur_id: `t${i}`, name: i === 1 ? 'Kickdrums' : i === 2 ? 'M4.3' : i === 3 ? 'M2.4' : `T${i + 1}`, werte: {},
     zellen: i === 0 || i === 1 ? [zelle(1)] : [] }));
   stand = { 1: null, 2: eintrag(), 3: null, 4: { ...eintrag(), gruppe_id: 'g9', typ: 'takt16', lauf: lauf({ wartend: null }), spuren, kanal: { 2: { mute: true } } } };
   live.projekt = { ...projVorher, spuren: [0, 1].map((i) => ({ id: `t${i}`, nr: i + 1, ausgang: { art: 'gruppe', id: 'g9' },
@@ -362,7 +382,7 @@ test('takt16 place shows the sequence window: a row per track with a label (MUTE
   const kacheln = sel(4, '.ma-seq button.sz-kopf');
   assert.equal(kacheln.length, 2, '16 tracks: only the two with a pattern, the rest collapses');
   assert.equal(kacheln[0].textContent, 'T1');
-  assert.equal(kacheln[1].textContent, 'Kick…', 'a long name is shortened');
+  assert.equal(kacheln[1].textContent, 'Kickdru…', 'a long name is shortened');
   assert.ok(kacheln[0].classList.contains('an'), 'T1 has a cell in the running pattern 1');
   assert.ok(sel(4, '.sz-zeile')[1].classList.contains('stumm'), 'a muted track is dimmed');
   assert.equal(sel(4, '.ma-seq .knopf').length, 0, 'no knobs');
@@ -451,14 +471,14 @@ test('no German words in the machine place and pop-up', async () => {
   for (const [name, z] of Object.entries(zustaende)) {
     const rb = { ...zweiEinheiten(), lauf: z.lauf };
     if (z.leer) rb.spuren = rb.spuren.map((s) => ({ ...s, zellen: Array(16).fill(null) }));
-    const tk = { ...eintrag(), typ: 'takt16', lauf: z.lauf };
+    const tk = { ...eintrag(), typ: 'takt16', gruppe_id: 'g9', lauf: z.lauf };
     stand = { 1: null, 2: rb, 3: null, 4: tk };
     lagePlaetze = [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'maschine', gruppe: 'g9' }];
     await ansicht.holeLage();
     sendeStrom('maschine', { platz: 2, rev: 40 }); await warte();
     for (const n of [2, 4]) {
       nurEnglisch(kopf(n)); nurEnglisch(knoten(n));
-      assert.ok(kopfText(n).startsWith(n === 2 ? 'RB-338 B' : 'TAKT-16 D'), `${name}: head ${kopfText(n)}`);
+      assert.ok(kopfText(n).startsWith(n === 2 ? 'Drums B' : 'Bass D'), `${name}: head ${kopfText(n)}`);
       knoten(n).querySelectorAll('button.ma-gross')[0].click(); await warte();
       assert.equal(attrappe.body.querySelectorAll('.ma-panel').length, 1, `${name}: pop-up ${n} open`);
       nurEnglisch(attrappe.body.querySelectorAll('.ma-overlay')[0]);
@@ -484,6 +504,11 @@ test('place shows the running chain', async () => {
   assert.equal(sel(2, '.ma-kette')[0].textContent, '');
   assert.equal(attrappe.body.querySelectorAll('#meldung')[0].textContent, 'the chain stopped: the core refused its next launch');
   stand = vorher;
+});
+
+test('a learned KEEP that wrote nothing shows its reason on the message line', async () => {
+  sendeStrom('maschine', { platz: 2, meldung: 'what plays is the stored pattern: nothing to keep' }); await warte();
+  assert.equal(attrappe.body.querySelectorAll('#meldung')[0].textContent, 'what plays is the stored pattern: nothing to keep');
 });
 
 // like the server: a /plaetze write changes what the next /lage reads

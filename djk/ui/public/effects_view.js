@@ -8,6 +8,7 @@ import { CONTAINER } from './kanaele.js';
 import { baueKnopfGitter, drosselProKnopf } from './button_list.js';
 import { setzeBalken } from './bedien/meter.js';
 import { FX_REITER_SCHLUESSEL, fxReiterAktiv } from './effects_reiter.js';
+import { inHand } from './slider_hand.js';
 // A8: the Gate and Utility controls (the popovers and bus windows of the live dock). One handler on a body: sliders send after 40 ms, switches toggle from the live value.
 export async function sendeWerkzeug(pfad, nach) {
   const r = await setzeWerkzeug(fetch, pfad, nach);
@@ -118,7 +119,7 @@ export function zeigeWerkzeugIn(s, k) {
   for (const inp of s.querySelectorAll('input[data-werk-pfad]')) {
     const feld = inp.dataset.werkPfad.slice(k.length + 1), w = zustand.regler?.[inp.dataset.werkPfad];
     const v = typeof w === 'number' ? w : werkFeld(feld).vorgabe;
-    if (document.activeElement !== inp) inp.value = String(v);
+    if (!inHand(inp)) inp.value = String(v);
     inp.nextElementSibling.textContent = werkText(feld, v);
   }
 }

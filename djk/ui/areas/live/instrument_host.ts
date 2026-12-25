@@ -17,6 +17,7 @@ import type { PlaceNumber } from '../../project/model_types.ts';
 import type { Pruefmodus } from '../../server_kopf.ts';
 import { KLANG_FENSTER_MS, musikKlingt, type KlangZeuge } from '../../musik_klingt.ts';
 import type { Oberflaeche } from '../../server.ts';
+import { releaseHolds } from './controls.ts';
 
 // A new run of a name waits until the previous run's in-flight wirt call (fahre answer and halte) has settled; bounded by the wirtRuf timeout
 export async function wirtFlugAbwarten(this: Oberflaeche, name: string): Promise<void> {
@@ -161,8 +162,15 @@ export function setzeHandBremse(this: Oberflaeche, an: boolean): void {
 export function handStand(this: Oberflaeche): { gestoppt: boolean; bremse: boolean; kern_ki: boolean } {
   return { gestoppt: this.kiGestoppt, bremse: this.handBremse, kern_ki: this.kernKiGestoppt };
 }
+/** The voice player (voice_main.cpp) keeps its clips in a folder: the file `stopp` fades the speaking one out and drops the waiting ones. Without a clip no mark, it would stay and cut the next one off. */
+function silenceVoice(folder: string): void {
+  try { if (fs.readdirSync(folder).some((n) => /\.f32(\.laeuft)?$/.test(n))) fs.writeFileSync(path.join(folder, 'stopp'), ''); } catch { /* no voice player */ }
+}
 export function nachKiWechsel(this: Oberflaeche, war: boolean): void {
+  if (this.kiGestoppt && !war) silenceVoice(path.join(this.wirtBasis(), 'stimme'));
   if (this.kiGestoppt && !war) this.fahrtEnde.clear();
+  if (this.kiGestoppt && !war) releaseHolds.call(this);   // a momentary action of Cypher goes back, its pending release was just cancelled
+  if (this.kiGestoppt && !war) this.snap?.stopAgent();   // and what Cypher holds with tweak and snap back lets go now
   // a pattern of Cypher that is still being checked reads this right before it writes (djk-muster --stopp-seit); an older mark refuses nothing
   if (this.kiGestoppt && !war) for (const st of ALLE_STROEME) { try { fs.writeFileSync(path.join(this.musterOrdner(st), 'ki_stopp'), String(Date.now())); } catch { /* no folder yet: nothing is being checked for this stream */ } }
   // Studio S6 F1: Stop Cypher hält auch Wirt und Muster; cypherSpurenAbbrechen also stops the pattern swarm (schwarmStopp) and the behaviour layer (verhaltenStopp, bases written back), nothing more is needed here

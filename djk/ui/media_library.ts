@@ -7,6 +7,7 @@
 //   zusammenführen und alles am Werk-Wert nachprüfen. Ein Werk-Wert stammt immer aus der aktuell-Zeile eines Objekts,
 //   darum verliert die Vorauswahl kein Werk, das den Filter erfüllt.
 import fs from 'node:fs';
+import { STEMS_CPUS, STEMS_THREADS, stemsBefehl } from './areas/proj/stems_run.ts';
 import os from 'node:os';
 import { festerPfad } from './paths.ts';
 import path from 'node:path';
@@ -644,10 +645,12 @@ export class Vorbereiter {
   starte(mid: string, quelle: string, titel: string): 'gestartet' | 'laeuft' | 'ausgelastet' {
     if (this.laeufe.has(mid)) return 'laeuft';
     if (this.laeufe.size >= this.max) return 'ausgelastet';
-    const args = ['-n', '19', ...(this.ionice ? ['ionice', '-c3'] : []), this.o.python, '-m', this.o.modul ?? 'werkstatt.single',
+    const befehl = ['nice', '-n', '19', ...(this.ionice ? ['ionice', '-c3'] : []), this.o.python, '-m', this.o.modul ?? 'werkstatt.single',
       // Ein Titel mit '-' vorn (ohne Leerzeichen) läse argparse als Option: dann Wert am Schalter, sonst bleibt die Form wie sie ist (Audit U02)
-      '--quelle', quelle, ...(titel.startsWith('-') ? ['--titel=' + titel] : ['--titel', titel]), '--bestand', this.o.bestand, ...(this.o.zusatzArgs ?? [])];
-    const kind = spawn('nice', args, { cwd: this.o.cwd, stdio: ['ignore', 'pipe', 'pipe'] });   // keine Shell: Titel und Pfad bleiben Argumente
+      '--quelle', quelle, ...(titel.startsWith('-') ? ['--titel=' + titel] : ['--titel', titel]), '--bestand', this.o.bestand, '--faeden', String(STEMS_THREADS), ...(this.o.zusatzArgs ?? [])];
+    // off the audio core's processors and with its threads, like every heavy helper (taskset, nice and ionice all exec: the pid stays the analysis)
+    const { cmd, args } = stemsBefehl(STEMS_CPUS, befehl);
+    const kind = spawn(cmd, args, { cwd: this.o.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, OMP_NUM_THREADS: String(STEMS_THREADS) } });   // keine Shell: Titel und Pfad bleiben Argumente
     this.laeufe.set(mid, kind);
     this.staende.set(mid, { status: 'laeuft' });
     const jetzt0 = (this.o.jetzt ?? Date.now)();

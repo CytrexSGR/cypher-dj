@@ -6,6 +6,8 @@
 // /maschine/live; a stand entry of an old stored box without master stages reads "off" and the first write creates the stage (the server does that).
 // baueTaktGehaeuse(slot, ctx) -> { zeichne(), schliesse(), gehalten() }; ctx is the face context of gross.js plus `seite` (page state, `seite.spur`)
 // and `beiAenderung?()` (the frame's redraw).
+// A free box also has + TRACK, SWAP and REMOVE under the column, shows the instrument of each row, and while it is empty the starting sets instead of
+// the three columns (free_tracks.js).
 // REC (the play-in bar above the overview, recording_leiste.js, like the RB-338 unit): arms the take of the selected track (POST /maschine/aufnahme),
 // ODUB/REPL is the mode of the next arm, UNDO PASS takes back the newest pass, REC ALL arms every track, the bar also holds the raster, STRENGTH, SWING, START and CLICK; UNDO / REDO (in the bar) (and Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y) take back / redo the hand edits of the
 // pattern of the selected track (pattern_history.js: trigs, locks, euclid, LEN, SPEED, the overview, COPY and CLEAR; the kit knobs stay as the hand left them); while REC is lit the face's trig keys are pads (bar_eingabe.js) and the held
@@ -14,9 +16,11 @@
 // filled key launches that track and clears the pin; shift or an empty key pins the pattern for editing (page state `seite.einheiten[nr].gewaehlt`). The face
 // edits the pinned pattern, else the one the track waits for or plays, else the machine's edit pattern (bearbeitZiel). The frame bank launches the whole row.
 import { el } from '../page_state.js';
+import { cueMarke, cueMusterKlick } from '../cue.js';
 import { baueKanal, TAKT_FELDER } from './channel.js';
 import { baueSpurenSpalte } from './tracks_spalte.js';
-import { baueTaktFace } from './bar.js';
+import { deviceShort } from '../device_names.js';
+import { baueTaktFace, panelVorgaben } from './bar.js';
 import { baueTaktUebersicht } from './bar_uebersicht.js';
 import { baueRbEinheit } from './rb_unit.js';
 import { baueTaktEingabe } from './bar_eingabe.js';
@@ -29,6 +33,7 @@ import { baueAufnahmeLeiste, pruefZelle } from './recording_leiste.js';
 import { bkSpuren } from '../bk_slot.js';
 import { bauePresetWahl } from './preset_choice.js';
 import { baueKlangLeiste, bindeKlangAblage } from './bar_sound.js';
+import { baueFreiSpuren } from './free_tracks.js';
 
 /** The learn path of a track without the knob, "spur/<slot>/bk/" (bk_slot.js: the playback's bk tracks); '' where the core does not list the track. */
 function lernBasis(projekt, spurId) {
@@ -61,8 +66,16 @@ export function baueTaktGehaeuse(slot, ctx) {
     const id = stand()?.spuren?.[nr - 1]?.spur_id;
     if (id) ctx.fokus?.(id);
   }
+  // the instrument of a track of a free box, named in the track column: the title of a Cypher Modular graph, else RB-338
+  const geraetVon = (nr) => (ctx.projekt?.()?.spuren ?? []).find((x) => x.id === stand()?.spuren?.[nr - 1]?.spur_id)?.geraet;
   const spalte = baueSpurenSpalte(links, { sende: ctx.sende, platz: ctx.platz, melde: ctx.melde, stand, gewaehlt: () => ctx.spur(),
-    waehle: (nr) => waehleSpur(nr) });
+    waehle: (nr) => waehleSpur(nr),
+    name: (nr) => { const g = stand()?.typ === 'frei' ? geraetVon(nr) : null; return !g ? '' : g.name === 'rb338' ? 'RB-338' : deviceShort(g.graph); } });
+  // a free box gets its tracks here (free_tracks.js): + TRACK, SWAP, REMOVE under the column, the starting sets while it is empty
+  const frei = ctx.typ === 'frei' || stand()?.typ === 'frei' ? baueFreiSpuren({ platz: ctx.platz, sende: ctx.sende, stand, spur: () => ctx.spur(), oeffneWahl: ctx.oeffneWahl,
+    waehle: (nr) => waehleSpur(nr), graphVon: (nr) => { const g = geraetVon(nr); return g?.name === 'bk' ? g.graph : null; } }) : null;
+  if (frei) { links.append(frei.fuss); frei.leer.hidden = true; wurzel.insertBefore?.(frei.leer, mitte); }
+  const istLeer = () => !!frei && (stand()?.spuren?.length ?? 0) === 0;
   let recZuletzt = false;
   const aufn = () => stand()?.spuren?.[ctx.spur() - 1]?.aufnahme ?? null;
   const spurId = () => stand()?.spuren?.[ctx.spur() - 1]?.spur_id ?? null;
@@ -88,9 +101,9 @@ export function baueTaktGehaeuse(slot, ctx) {
   const kopie = baueMusterTasten({ klasse: 'tg-kopie tb', beiAn: () => kette.escape(), beiAenderung: () => zeichne(),
     sende: (daten) => {
       // CLEAR or COPY onto a pattern of this track: the cell before it is kept for UNDO (taken out again when the server refuses)
-      const zurueck = face?.merkeMuster?.(daten.aktion === 'leeren' ? daten.muster : daten.nach, daten.aktion) ?? null;
+      const beantwortet = face?.merkeMuster?.(daten.aktion === 'leeren' ? daten.muster : daten.nach, daten.aktion) ?? null;
       return Promise.resolve(ctx.sende('/maschine/muster', { platz: ctx.platz, ...daten, spur: ctx.spur(), nach_spur: ctx.spur() }))
-        .then((r) => { if (!r?.ok) zurueck?.(); return r; });
+        .then((r) => { beantwortet?.(r); return r; });
     },
     markiere: (r) => bankTasten?.forEach((b, i) => b.classList.toggle('quelle', r === i + 1)) });
   kopie.kopieren.classList.add('tg-kopie'); kopie.leeren.classList.add('tg-leeren', 'tb-gefahr');
@@ -98,7 +111,7 @@ export function baueTaktGehaeuse(slot, ctx) {
     const r = i + 1, b = taste('tg-muster tb tb-fuellt', String(r), `Pattern ${r} of this track`);
     b.dataset.muster = String(r);
     b.addEventListener('click', (e) => {
-      if (kopie.nimm(r) || kette.nimm(r)) return;
+      if (kopie.nimm(r) || kette.nimm(r) || cueMusterKlick(e, ctx, r, ansicht()?.muster?.[i]?.zustand ?? 'leer', ctx.spur())) return;
       const startet = !e?.shiftKey && (ansicht()?.muster?.[i]?.zustand ?? 'leer') !== 'leer';
       pin().gewaehlt = startet ? null : r;   // a launch hands the edit target to the play state; shift or an empty key pins
       if (startet) ctx.sende('/maschine/start', { platz: ctx.platz, muster: r, spur: ctx.spur() });
@@ -116,7 +129,7 @@ export function baueTaktGehaeuse(slot, ctx) {
   const eingabe = baueTaktEingabe({ sender: ctx.noten ?? neuerNotenSender({ melde: ctx.melde }), platz: ctx.platz, spur: () => ctx.spur(),
     ton: () => face?.vorgabe?.().ton ?? 60, vel: () => face?.vorgabe?.().vel ?? 100 });
   // preset chooser of the selected TAKT track (preset_choice.js); hidden while no preset exists for the voice graph, and not on a 303 unit (it has its own)
-  const presetWahl = bauePresetWahl({ ctx, nr: () => ctx.spur(), slots: () => [mSlot(), lauf()?.muster], speichern: false });
+  const presetWahl = bauePresetWahl({ ctx, nr: () => ctx.spur(), slots: () => [mSlot(), lauf()?.muster], speichern: false, grund: panelVorgaben });
   kopf.after(presetWahl.knoten);
   // the play-in bar of the selected track (recording_leiste.js) heads the middle column; a 303 unit of a free box has its own (rb_unit.js) and this one hides
   const leiste = baueAufnahmeLeiste({ platz: ctx.platz, nr: () => ctx.spur(), sende: ctx.sende, stand, pruef: () => pruefVon(ctx.spur()), editSlot: () => mSlot(),
@@ -157,7 +170,7 @@ export function baueTaktGehaeuse(slot, ctx) {
     waehle: (nr) => waehleSpur(nr),
     vorgabe: (nr) => (nr === ctx.spur() ? face?.vorgabe?.() : null),
   });
-  stelleMitte(artVon(ctx.spur()), ctx.spur());
+  if (!istLeer()) stelleMitte(artVon(ctx.spur()), ctx.spur());
   undo.addEventListener('click', () => { if (!undo.disabled) face?.zurueck?.(); });
   redo.addEventListener('click', () => { if (!redo.disabled) face?.vor?.(); });
   // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y anywhere in the housing (not in a field, not while REC is lit; the 303 unit of a free box has its own)
@@ -167,9 +180,17 @@ export function baueTaktGehaeuse(slot, ctx) {
   const master = baueKanal(masterSlot, { sende: ctx.sende, platz: ctx.platz, ziel: 'master', melde: ctx.melde, stand: () => stand()?.kanal?.master ?? null });
   let streifen = null;
 
+  // a TAKT track has no stage of its own; where a box (or the agent) gave one DIST, PCF or COMP, the strip shows it too and keeps it while the track
+  // stays selected
+  let streifenFelder = [];
+  function felderVon(nr) {
+    const k = stand()?.kanal?.[String(nr)];
+    return [...TAKT_FELDER, ...(k?.dist > 0 ? ['dist'] : []), ...(k?.pcf?.an ? ['pcf'] : []), ...(k?.komp > 0 ? ['komp'] : [])];
+  }
   function baueStreifen(nr) {
     streifen?.schliesse(); streifenSlot.replaceChildren();
-    streifen = baueKanal(streifenSlot, { sende: ctx.sende, platz: ctx.platz, ziel: nr, felder: TAKT_FELDER, kopf: null, melde: ctx.melde,
+    streifenFelder = felderVon(nr);
+    streifen = baueKanal(streifenSlot, { sende: ctx.sende, platz: ctx.platz, ziel: nr, felder: streifenFelder, kopf: null, melde: ctx.melde,
       stand: () => stand()?.kanal?.[String(nr)] ?? null });
     spurGebaut = nr;
   }
@@ -181,12 +202,19 @@ export function baueTaktGehaeuse(slot, ctx) {
   const abmelden = verlauf.abonniere(verlaufKnoepfe);
   function zeichne() {
     if (zu) return;
+    if (frei) {
+      const leer = istLeer(), n = stand()?.spuren?.length ?? 0;
+      frei.zeichne();
+      frei.leer.hidden = !leer; links.hidden = mitte.hidden = rechts.hidden = leer;
+      if (leer) { spalte.zeichne(); return; }
+      if (ctx.spur() > n && ctx.seite) ctx.seite.spur = n;   // the selected track was removed
+    }
     const nr = ctx.spur(), art = artVon(nr);
     stelleMitte(art, nr);
     for (const k of [kopf, bankBlock, streifenSlot]) k.hidden = art === 'rb';   // the unit brings its own head, bank and strip
     // ... and its own play-in bar: this one leaves the DOM (no second REC key, not even a hidden one) and comes back with the next TAKT track
     if (art === 'rb') { if (leisteDa) { leiste.knoten.remove(); leisteDa = false; } } else if (!leisteDa) { mitte.prepend(leiste.knoten); leisteDa = true; }
-    if (nr !== spurGebaut) baueStreifen(nr);
+    if (nr !== spurGebaut || felderVon(nr).some((f) => !streifenFelder.includes(f))) baueStreifen(nr);
     kopf.textContent = `TRACK ${nr}`;
     kopf.dataset.ctlSpuren = spurId() ?? '';   // the CTL mark finds the head by track id
     // the colours of the controller (ctl_farben_stream.js faerbeGehaeuse): the knobs of the TAKT voice take the LED colour of their box; an RB-338 unit has no learn rows
@@ -209,6 +237,7 @@ export function baueTaktGehaeuse(slot, ctx) {
       b.title = wartetAuf ? 'Your edit sounds from the next pass' : `Pattern ${i + 1} of this track`;
       b.setAttribute('aria-pressed', String(m?.zustand === 'spielt'));
       if (m?.farbe) b.style.setProperty('--ma-farbe', m.farbe);
+      if (!ctx.keinCue) cueMarke(b, { maschine: { platz: ctx.platz, muster: i + 1, spur: ctx.spur() } });
     });
     startTaste.disabled = (ans?.muster?.[be - 1]?.zustand ?? 'leer') === 'leer';
     kette.zeichne(); kopie.zeichne();
@@ -223,7 +252,7 @@ export function baueTaktGehaeuse(slot, ctx) {
     if (zu) return;
     zu = true;
     abmelden(); eingabe.aus(); leiste.schliesse(); presetWahl.schliesse(); face?.schliesse?.(); uebersicht.schliesse(); spalte.schliesse(); streifen?.schliesse(); master.schliesse();
-    klang.schliesse();
+    klang.schliesse(); frei?.schliesse();
     wurzel.remove();
   }
   return { zeichne, schliesse, gehalten: () => face?.gehalten?.() ?? false };

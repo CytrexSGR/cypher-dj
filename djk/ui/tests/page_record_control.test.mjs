@@ -239,3 +239,11 @@ test('the control is a labs feature: the table names [data-rec]; no style hides 
   const z = LAB_ZEILEN.find((x) => x.zeile === 'Record a mixer channel or the master into a loop player track');
   assert.deepEqual(z?.seite, ['[data-rec]']);
 });
+
+test('after a restart of the page server the order ids start at 1 again: the new recordings are still reported', async () => {
+  const { rc } = await start();
+  rc.showRecordOrders({ auftraege: [auftrag({ id: 1, name: 'loop 120000 1', quelle: 'container/1', track: 1, zustand: 'fertig', zelle: 1 })], belegt: false });
+  assert.equal(ctl('deck/1').dataset.state, 'done');
+  rc.showRecordOrders({ auftraege: [auftrag({ id: 1, name: 'loop 130000 1', quelle: 'container/2', zustand: 'gescheitert', grund: 'neustart' })], belegt: false });
+  assert.equal(ctl('deck/2').dataset.state, 'refused', 'the reused id is a new order');
+});

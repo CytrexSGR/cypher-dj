@@ -36,7 +36,7 @@ export const MASCHINE_TEXT = {
   deckNochNicht: 'TO DECK is not available in this build yet',
   keineMaschine: 'This module has no machine.',
 };
-export const MASCHINEN_TYPEN = ['rb338', 'takt16', 'lowline', 'rawline'];
+export const MASCHINEN_TYPEN = ['rb338', 'takt16', 'lowline', 'rawline', 'frei'];
 const KLIPP_BEATS = 64;   // the clip length the workbench grid edits
 const PLATZ = 1;   // D2: the machine of a module is place 1
 
@@ -82,7 +82,8 @@ export function bindeMaschine(ctx) {
   // ---------- writing: one chain, the stand and the project are read again after every request ----------
   const schreiber = neuerSchreiber({
     melde: (t, f) => ctx.melde(t, f),
-    nachher: async () => { await ladeStand(); await ctx.ladeAktuell?.(); },
+    // the next cell write is computed from the project: wait for the newest load, also when the one of the server event overtook this one
+    nachher: async () => { await ladeStand(); ctx.ladeAktuell?.(); await ctx.ladeFertig?.(); },
   });
   const sende = (pfad, daten) => schreiber.sende(pfad, daten);
   const liveSender = neuerLiveSender({ melde: (t, f) => ctx.melde(t, f) });
@@ -114,7 +115,8 @@ export function bindeMaschine(ctx) {
     region.append(wurzelRahmen);
     // a touch anywhere on the frame (head, pattern keys, face) reports the chosen track; a unit, a unit row and a track key report their own track
     wurzelRahmen.addEventListener('pointerdown', (e) => { if (e?.target?.closest?.('.rb-einheit, .ma-einheit, .ma-spuren')) return; meldeSpur(rahmen?.spur?.() ?? null); }, true);
-    rahmen = baueRahmen(wurzelRahmen, PLATZ, { kompakt: false, sende, seite, fokus: meldeSpur, beiAenderung: () => { zeichne(); for (const h of ctx.beiZelle ?? []) h(); } });
+    rahmen = baueRahmen(wurzelRahmen, PLATZ, { kompakt: false, cue: false, sende, seite, fokus: meldeSpur, beat: () => beatJetzt(uhr, performance.now()),
+      beiAenderung: () => { zeichne(); for (const h of ctx.beiZelle ?? []) h(); } });
   }
   function abbauen() {
     face?.schliesse?.(); face = null; faceTyp = null;
@@ -123,6 +125,7 @@ export function bindeMaschine(ctx) {
   }
   const faceCtx = {
     projektUndo: true,   // the workbench owns Ctrl+Z (project undo); the machine keeps only its buttons
+    keinCue: true,   // place 1 here is the module's machine, not the DJ place
     platz: PLATZ, get typ() { return ansicht().typ; }, projekt: () => st.projekt, stand: () => eintrag(), seite,
     beiAenderung: () => { zeichne(); for (const h of ctx.beiZelle ?? []) h(); },
     editMuster: () => rahmen.bearbeit(), spur: () => rahmen.spur(), sende, melde: (t, f) => ctx.melde(t, f), beat: () => beatJetzt(uhr, performance.now()),
@@ -155,25 +158,35 @@ export function bindeMaschine(ctx) {
     // 1-based track number of the machine, 0 = no machine track
   const slotJetzt = () => (rahmen ? rahmen.bearbeit() : seite.gewaehlt ?? ansicht().spielt ?? 1);
   const zelleVon = (spur, slot) => (st.projekt?.spuren ?? []).find((s) => s.id === spur?.id)?.mzellen?.[slot - 1] ?? null;
-  let kette = Promise.resolve();
+  let kette = Promise.resolve(), wartet = null;   // wartet: the queued value write that has not started yet
+  // the grid's own rule is a 64 beat clip that loops its pattern (grid.js folgeEditierbar): the pseudo clip keeps the cell length as its loop
+  const pseudoClip = (spur, slot) => { const c = clipAusZelle(zelleVon(spur, slot), slot); return { ...c, laenge_beats: Math.max(c.laenge_beats, KLIPP_BEATS) }; };
   ctx.zelle = {
     aktiv: (spur) => !!eintrag() && spurNr(spur) > 0,
     slot: slotJetzt,
     setzeSlot(n) { seite.gewaehlt = n; zeichne(); for (const h of ctx.beiZelle ?? []) h(); },
     voll: (spur, n) => zelleVon(spur, n) != null,
-    // the grid's own rule is a 64 beat clip that loops its pattern (grid.js folgeEditierbar): the pseudo clip keeps the cell length as its loop
-    clip: (spur) => { const c = clipAusZelle(zelleVon(spur, slotJetzt()), slotJetzt()); return { ...c, laenge_beats: Math.max(c.laenge_beats, KLIPP_BEATS) }; },
-    /** One gesture = one whole-cell write. The cell is computed when the request is its turn: the chain waits for the project read of the one before. */
-    schreibe(spur, label, befehle) {
-      const slot = slotJetzt(), nr = spurNr(spur), id = spur.id;
-      const lauf = kette.then(async () => {
-        const r = zelleAusBefehlen(zelleVon({ id }, slot), befehle, slot);
+    clip: (spur) => pseudoClip(spur, slotJetzt()),
+    /**
+     * One gesture = one whole-cell write. The cell is computed when the request is its turn: the chain waits for the project read of the one before.
+     * `befehle`: a list, or a function (pseudo clip as it then is) -> list. `wert`: a value write of a drag; while one waits, the next joins it.
+     */
+    schreibe(spur, label, befehle, wert = false) {
+      const slot = slotJetzt(), nr = spurNr(spur), id = spur.id, ziel = wert ? `${id}|${slot}` : null;
+      if (ziel !== null && wartet?.ziel === ziel) { wartet.befehle.push(...befehle); return wartet.lauf; }
+      const auftrag = { ziel, befehle: ziel === null ? befehle : [...befehle] };
+      auftrag.lauf = kette.then(async () => {
+        if (wartet === auftrag) wartet = null;
+        const liste = typeof auftrag.befehle === 'function' ? auftrag.befehle(pseudoClip({ id }, slot)) : auftrag.befehle;
+        if (!liste.length) return false;
+        const r = zelleAusBefehlen(zelleVon({ id }, slot), liste, slot);
         if (r.fehler) { ctx.melde(r.fehler, true); return false; }
         const a = await sende('/maschine/zelle', { platz: PLATZ, spur: nr, slot, zelle: r.zelle });
         return a.ok;
       });
-      kette = lauf.catch(() => undefined);
-      return lauf;
+      wartet = ziel === null ? null : auftrag;   // a later gesture of another kind keeps its place behind the waiting one
+      kette = auftrag.lauf.catch(() => undefined);
+      return auftrag.lauf;
     },
     label: MASCHINE_TEXT.titel,
   };

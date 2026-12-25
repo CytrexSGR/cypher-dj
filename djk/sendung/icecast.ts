@@ -6,6 +6,7 @@
 // The password lives only in the Authorization header; no error, detail or message of this module carries it.
 // Besides the source client the module holds the short admin GETs of the same server (title update, statistics), also with Basic credentials in a header.
 import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
@@ -45,10 +46,33 @@ export interface TlsOptionen { ca?: string | Buffer }
 export interface Quelle {
   verbinde(): Promise<void>;
   schreibe(daten: Buffer): boolean;
-  /** Bytes written but still queued on our side: it grows while the server (or the path to it) takes nothing. */
+  /** Bytes written that the server has not received yet: it grows while the server (or the path to it) takes nothing. */
   ausstehend(): number;
   schliesse(): void;
   on(ereignis: 'ende', f: (fehler: QuellFehler | null) => void): unknown;
+}
+
+const TCP_TABELLEN = ['/proc/net/tcp', '/proc/net/tcp6'];
+const TCP_ALTER_MS = 250;   // the tables are asked for every encoder chunk of every target, and read at most this often
+let tcpGelesen = -Infinity, tcpText = '';
+
+/**
+ * What a connection still holds: the node queue plus what the kernel has taken and the server has not acknowledged (tx_queue of the kernel's table).
+ * The node queue alone stays empty until the kernel's send buffer is full, which at audio bit rates takes about a minute. Without that table (another
+ * system) only the node queue counts.
+ */
+export function ausstehendAuf(socket: net.Socket | null): number {
+  if (socket === null) return 0;
+  const { localPort, remotePort, writableLength } = socket;
+  if (localPort === undefined || remotePort === undefined) return writableLength;
+  if (performance.now() - tcpGelesen >= TCP_ALTER_MS) {
+    tcpGelesen = performance.now();
+    tcpText = TCP_TABELLEN.map((t) => { try { return fs.readFileSync(t, 'utf8'); } catch { return ''; } }).join('');
+  }
+  const port = (p: number): string => p.toString(16).toUpperCase().padStart(4, '0');
+  // sl local:port remote:port state(01 = established) tx_queue:rx_queue
+  const zeile = new RegExp(`^ *\\d+: [0-9A-F]+:${port(localPort)} [0-9A-F]+:${port(remotePort)} 01 ([0-9A-F]+):`, 'm').exec(tcpText);
+  return writableLength + (zeile ? parseInt(zeile[1], 16) : 0);
 }
 
 export const ANTWORT_MS = 5000;
@@ -224,7 +248,7 @@ export class IcecastQuelle extends EventEmitter implements Quelle {
     return this.socket.write(daten);
   }
 
-  ausstehend(): number { return this.socket?.writableLength ?? 0; }
+  ausstehend(): number { return ausstehendAuf(this.socket); }
 
   /** Close our end. `ende` then reports null. Safe to call more than once and before the connect finished. */
   schliesse(): void {

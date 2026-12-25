@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "name": "Exit / Radio Goodbye",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-exit",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.3333,
+  "knob3": 1.0,
+  "knob4": 0.5,
+  "knob5": 0.45,
+  "knob6": 0.25,
+  "knob7": 0.55,
+  "knob8": 1.0
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "bandpass",
+  "charakter": [
+   "thin",
+   "mono",
+   "dirty"
+  ],
+  "genre": [
+   "house",
+   "tech_house",
+   "acid"
+  ],
+  "einsatz": [
+   "transition"
+  ],
+  "energie": 3,
+  "text": "Two bars: the track shrinks into a small radio in the middle and is gone."
+ },
+ "tags": [
+  "fx-exit"
+ ],
+ "notiz": "Measured by rendering against drums, bass and a chord at 145 BPM, Quick Swap at 172 (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

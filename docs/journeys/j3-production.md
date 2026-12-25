@@ -123,7 +123,7 @@ pitches, velocities, starts and lengths, and the tempo of the project.
 
 - **Collect.** Open the section `THIS PROJECT` of the library on the left. `COLLECT ALL` there copies every audio file from outside into the folder of the project. The report says how many files it copied, how many were there already and which it could not find.
 - **A file goes missing.** A file that was moved away shows under `MISSING` with the button `FIND`. `FIND` looks for the file in the library by its content, so it works only when a library catalogue exists. Without one it says `no library catalogue exists yet; add a folder to the library first`: add a folder to the library and press `FIND` again. `PICK FILE` appears only after `FIND` has said `Not found in your library: choose the file`. It takes a file you choose: the project copies it into its audio folder when it is the same file, byte for byte, and refuses it otherwise.
-- **Take it along.** `EXPORT PROJECT` (in `THIS PROJECT`) saves the project with its audio as one zip file. `IMPORT PROJECT` (in the section `PROJECTS`) makes a new project of such a file: it has the same tracks and clips, its audio is in place, and it does not replace the project you had open.
+- **Take it along.** `EXPORT PROJECT` (in `THIS PROJECT`) saves the project with its audio as one zip file. `IMPORT PROJECT` (in the section `PROJECTS`) makes a new project of such a file: it has the same tracks and clips, its audio is in place, and it does not replace the project you had open. When a project of that name is already there, the new one is called `<name> 2`.
 
 ## 14. Undo and redo
 

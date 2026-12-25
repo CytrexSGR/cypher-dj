@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "name": "Level Keeper / groove box",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-level-keeper",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.49995,
+  "knob3": 0.7,
+  "knob4": 0.6,
+  "knob5": 0.5,
+  "knob6": 0.5002,
+  "knob7": 0.5,
+  "knob8": 1.0
+ },
+ "beschreibung": {
+  "art": "utility",
+  "unterart": "gain",
+  "charakter": [
+   "clean",
+   "tight"
+  ],
+  "genre": [
+   "techno",
+   "schranz",
+   "hard_techno"
+  ],
+  "einsatz": [
+   "transition",
+   "build"
+  ],
+  "energie": 4,
+  "text": "For jumping between groove boxes: finds the new level in a few seconds, 6 dB of room, holds when the kick drops out."
+ },
+ "tags": [
+  "fx-level-keeper"
+ ],
+ "notiz": "Set from the measured behaviour of the graph (docs/presets/devices/GERAET-fx-level-keeper.md); not heard by any person yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

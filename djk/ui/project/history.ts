@@ -224,6 +224,8 @@ export class Verlauf {
   // Einträge mit rev > `rev`, in Reihenfolge (für das Nachziehen eines Projekts, das dem Log hinterherläuft)
   eintraegeNach(rev: number): Eintrag[] { return this.zeilen.filter((e) => e.rev > rev); }
 
+  /** The change with this rev, for a command that takes back one part of it later (maschine_spur_zurueck). */
+  schritt(rev: number): Eintrag | undefined { return this.aendernMitRev.get(rev); }
   kannUndo(): boolean { return this.undoStapel.length > 0; }
   kannRedo(): boolean { return this.redoStapel.length > 0; }
   zeiger(): { undo: number[]; redo: number[] } { return { undo: [...this.undoStapel], redo: [...this.redoStapel] }; }

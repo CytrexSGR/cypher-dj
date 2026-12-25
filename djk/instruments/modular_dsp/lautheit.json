@@ -117,10 +117,23 @@
   "percussion-metallic",
   "takt-stimme",
   "lowline-stimme",
-  "rawline-stimme"
+  "rawline-stimme",
+  "stab",
+  "rumble-kick",
+  "dub-siren",
+  "ping",
+  "glide-sub"
  ],
  "offen": ["bass-wobble-mod"],
  "ausnahmen": {
+  "ping/ping-wood-block": {
+   "abweichung_db": 4.8,
+   "grund": "a wood block that has died away after 0.09 s: the reference phrase holds each note for 2 s and reads about -25 dBFS K-weighted, 3.8 dB under the target. Trimmed by its peak instead (about -6 dBFS on a quarter figure), chord peak -3.3 dBFS. About 1 dB reserve on the measured value"
+  },
+  "ping/ping-metal-tick": {
+   "abweichung_db": 9.4,
+   "grund": "a tick of 0.07 s with a crest of 22 dB: the reference phrase reads about -30, 8.4 dB under the target. Raising it to the target would only drive it into the ceiling; trimmed by its peak (about -6 dBFS on a quarter figure), chord peak -3.3 dBFS. About 1 dB reserve on the measured value"
+  },
   "rawline-stimme/rawline-acid-lead-x-rubber-low": {
    "abweichung_db": 13.3,
    "grund": "-12.3 dB from the target on the reference phrase (two held 2 s notes), chord peak -11.4 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
@@ -648,6 +661,19 @@
    "abweichung_db": 17.0,
    "grund": "-16.9 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
   },
+  "synth-hydra/synth-hydra-house-organ": {
+   "abweichung_db": 3.0,
+   "grund": "a percussive organ: the eight-note chord at velocity 127 reaches the bound before the held phrase reaches the target (volume set at the bound)"
+  },
+  "synth-hydra/synth-hydra-organ-bass": {
+   "abweichung_db": 4.2,
+   "akkord_dbfs": 3.5,
+   "grund": "a bass played one low note at a time: level set within 6 dB of Stab / Organ Bass on notes 31 to 48 (tests/organ_bass.rs); phrase +4.1 dB, eight-note chord +3.3 dBFS"
+  },
+  "synth-hydra/synth-hydra-organ-bubble": {
+   "abweichung_db": 2.3,
+   "grund": "a percussive organ: the eight-note chord at velocity 127 reaches the bound before the held phrase reaches the target (volume set at the bound)"
+  },
   "synth-hydra/synth-hydra-sub-fm-techno": {
    "abweichung_db": 4.2,
    "grund": "-4.2 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
@@ -891,6 +917,14 @@
    "abweichung_db": 1.5,
    "akkord_dbfs": -2.5,
    "grund": "Factory preset, -0.1 dB off the target, chord peak -2.5 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-poly/synth-poly-string-machine": {
+   "abweichung_db": 2.2,
+   "grund": "the source for the string ensemble insert, thin saws with a high-pass; Poly Synth has no volume knob"
+  },
+  "synth-poly/synth-poly-string-machine-dark": {
+   "abweichung_db": 2.7,
+   "grund": "the dark source for the string ensemble insert, low-passed saws; Poly Synth has no volume knob"
   },
   "synth-poly/synth-poly-sync-lead": {
    "abweichung_db": 1.5,
@@ -1301,10 +1335,63 @@
   "synth-golem/synth-golem-membrane-tom": {
    "abweichung_db": 6.1,
    "grund": "-6.0 dB from the target: a tom is its attack, so its volume stops at 0.46, where the fast peak control (kennlinie) takes at most 1 dB off the first 50 ms (0.76 dB measured at C2, C3 and C4, velocity 0.6 and 1.0); a louder tom would squash the attack by up to 5 dB for 0.2 s"
+  },
+  "synth-mono/synth-mono-hypnotic-drop": {
+   "abweichung_db": 14.3,
+   "grund": "A blip with no sustain, -13.3 dB from the target on the reference phrase: the two held 2 s notes are mostly silence. Its chord peak of -13.4 dBFS is level with the other presets of the synth; a level trim would need a volume knob, which the graph does not have"
+  },
+  "synth-mono/synth-mono-rave-fifth": {
+   "abweichung_db": 10.8,
+   "grund": "A stab with no sustain, -9.8 dB from the target on the reference phrase: the two held 2 s notes are mostly silence. Its chord peak of -9.4 dBFS is level with the other presets of the synth; a level trim would need a volume knob, which the graph does not have"
+  },
+  "synth-neuro/synth-neuro-comb-knock": {
+   "abweichung_db": 17.9,
+   "grund": "A percussive knock with no sustain, -16.9 dB from the target on the reference phrase: the two held 2 s notes are mostly silence. Its chord peak of -15.7 dBFS is level with the other presets of the synth (drive already at its top); the graph has no volume knob"
+  },
+  "synth-neuro/synth-neuro-fm-click": {
+   "abweichung_db": 20.7,
+   "grund": "A short click with no sustain, -19.7 dB from the target on the reference phrase: the two held 2 s notes are mostly silence. Its chord peak of -17.8 dBFS is 3 dB under the other presets of the synth (drive already at its top); the graph has no volume knob"
+  },
+  "synth-neuro/synth-neuro-minor-warehouse": {
+   "abweichung_db": 12.2,
+   "grund": "A stab with no sustain, -11.2 dB from the target on the reference phrase: the two held 2 s notes are mostly silence. Its chord peak of -13.1 dBFS is level with the other presets of the synth; the graph has no volume knob"
+  },
+  "rawline-stimme/rawline-accent-whip": {
+   "abweichung_db": 4.1,
+   "grund": "-2.9 dB from the target on the reference phrase (two held 2 s notes), chord peak -4.9 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-filter-story": {
+   "abweichung_db": 6.4,
+   "grund": "-5.3 dB from the target on the reference phrase (two held 2 s notes), chord peak -6.1 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-scream-155": {
+   "abweichung_db": 7.7,
+   "grund": "-6.5 dB from the target on the reference phrase (two held 2 s notes), chord peak -10.7 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-square-stomp": {
+   "abweichung_db": 10.4,
+   "grund": "-9.3 dB from the target on the reference phrase (two held 2 s notes), chord peak -8.7 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-warehouse-grind": {
+   "abweichung_db": 7.6,
+   "grund": "-6.2 dB from the target on the reference phrase (two held 2 s notes), chord peak -13.6 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "dub-siren/dub-siren-deep-drop-zap": {
+   "abweichung_db": 3.5,
+   "grund": "-3.3 dB from the target on the reference phrase (two held 2 s notes): one dive, so most of a held note is silence or echo; its peak (-15.6 dBFS) is already above the held siren (-17.5), more level only drives the output clipper"
+  },
+  "dub-siren/dub-siren-laser-zap": {
+   "abweichung_db": 7.0,
+   "grund": "-6.7 dB from the target on the reference phrase (two held 2 s notes): one very short dive, so nearly the whole held note is silence or echo; its Level knob is at the end and its peak (-16 dBFS) is above the held siren (-17.5)"
+  },
+  "stab": {
+   "abweichung_db": 6.5,
+   "grund": "trimmed on a played stab figure (a sixteenth on every off-beat at 132 BPM, -21.4 LUFS +-1, tests/stab.rs), not on the held phrase: held 2 s notes fall through the amplifier decay and read 5 to 6 dB low, the two organ presets with Hold stay up and read 3 to 6 dB high"
   }
  },
  "aus": {
   "labor": "delay and filter box with feedback paths (an effect, device doc GERAET-labor); without an input it is a feedback bench, not an instrument",
-  "falter-demo": "a one-block demo of the wavefolder (saw into the fold), named as an exception in the plan; not an instrument of the roster"
+  "falter-demo": "a one-block demo of the wavefolder (saw into the fold), named as an exception in the plan; not an instrument of the roster",
+  "engine-room": "an atmosphere with fades up to 12 s and events by chance: the two second phrase measures only the start of a key, so the test would not hold its presets; set by hand on long held keys (C1 for the factory presets; C4 before the output trim went down 1.6 dB: default -19.4, Idle Hall -18.5, Night Shift -17.8, Far Foundry -20.2 LUFS; after the trim, short C4 takes from second 1: default -21.3, Relay Room -19.9 and Power Plant -19.0, both lowered by 1 dB afterwards)"
  }
 }

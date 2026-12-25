@@ -1,0 +1,163 @@
+{
+ "id": "breaks-jungle-168",
+ "name": "Yard Shears",
+ "genre": "jungle",
+ "bpm": 168,
+ "bpm_range": [
+  164,
+  174
+ ],
+ "key": "f minor",
+ "idea": "Set the tempo to 168 BPM first: a loaded box keeps the studio tempo, and far below the box tempo the break plays with holes. One break, cut differently in every pattern: reordered, single slices backwards, repeats, a bar at half speed. A filtered top loop on top, long dub notes underneath, a dark chord into the echo.",
+ "tracks": [
+  {
+   "nr": 1,
+   "role": "break",
+   "sample": {
+    "factory": "breaks/chop-170-a.flac",
+    "slices": 32
+   },
+   "strip": {
+    "fader_db": 4,
+    "pan": 0,
+    "delay": -200,
+    "komp": 0.35,
+    "dist": 0.1
+   },
+   "why": "Note n plays slice n, n+64 plays it backwards. The whole box is this one break, cut new in every pattern."
+  },
+  {
+   "nr": 2,
+   "role": "top",
+   "sample": {
+    "factory": "breaks/tops-172-a.flac",
+    "slices": 32
+   },
+   "strip": {
+    "fader_db": 1,
+    "pan": 0.18,
+    "delay": -200,
+    "pcf": {
+     "an": true,
+     "modus": "hp",
+     "freq": 1400,
+     "reso": 0.1
+    }
+   },
+   "why": "Hats and ticks high passed over the break, so the chops stay readable and the top keeps running."
+  },
+  {
+   "nr": 3,
+   "role": "sub",
+   "device": "bk:synth-mono",
+   "preset": "werk:baukasten/synth-mono-dnb-sub",
+   "knobs": {
+    "k9": 0.65
+   },
+   "strip": {
+    "fader_db": 2,
+    "pan": 0,
+    "delay": -200
+   },
+   "why": "Long dub notes that start after the kick of each bar."
+  },
+  {
+   "nr": 4,
+   "role": "chord",
+   "device": "bk:synth-poly",
+   "preset": "werk:baukasten/synth-poly-house-chord-stab",
+   "knobs": {
+    "k1": 0.4,
+    "k2": 0.45,
+    "k6": 0.28
+   },
+   "strip": {
+    "fader_db": 2,
+    "pan": -0.08,
+    "delay": -8
+   },
+   "why": "A dark minor chord, one or two per phrase, the rest is the echo."
+  },
+  {
+   "nr": 5,
+   "role": "siren",
+   "device": "bk:dub-siren",
+   "preset": "werk:baukasten/dub-siren-two-tone",
+   "knobs": {},
+   "strip": {
+    "fader_db": -10,
+    "pan": 0.1,
+    "delay": -200
+   },
+   "why": "Only in the build and the break: a call, never a part of the groove."
+  }
+ ],
+ "box_strip": {
+  "dist": 0.2,
+  "komp": 0,
+  "delay": -3,
+  "delay_fb": 0.5,
+  "fader_db": 2.2
+ },
+ "patterns": [
+  {
+   "slot": 1,
+   "name": "shears",
+   "role": "main",
+   "bars": 4,
+   "text": "muster 1 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 a#-1 b-1 c0 c#0 d0 d#0 a#-2 b-2 e0 f0 f#0 g0 | c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 a#-2 b-2 a#-2 b-2 c-1 c#-1 e4 d#-1 | e-1 f-1 f#-1 g-1 e-2 f-2 c0 c#0 d0 d#0 a#-1 b-1 e0 f0 e0 f0\nbed slice  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 1:2 .\nnoten alt  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . g#5 .\nbed alt  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 2:2 .\nspur 2  2bar  kit k23 .5\nnoten tops  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0\nspur 3\nnoten sub  1/16  . . f1 ~ ~ ~ ~ . . . . . ab1 ~ ~ . | . . . . . f1 ~ ~ . . . . c2 ~ ~ . | . . f1 ~ ~ ~ ~ ~ . . . . ab1 ~ ~ . | . . db2 ~ ~ ~ ~ ~ . . eb2 ~ ~ ~ . .\nspur 4\nnoten chord  1/16  . . . . . . f2+ab2+c3 ~ . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . f2+ab2+c3 ~ . . . . . . . . | . . . . . . . . . . db2+f2+ab2 ~ . . . .\nwerte vel  1/16  . . . . . . 96 . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . 84 . . . . . . . . . | . . . . . . . . . . 72 . . . . .\n"
+  },
+  {
+   "slot": 2,
+   "name": "back cut",
+   "role": "variation",
+   "bars": 4,
+   "text": "muster 2 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 a#-2 b-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 g#3 f-2 | e-1 f-1 c-2 c#-2 a#-1 b-1 f#-1 g-1 d0 d#0 d0 d#0 e0 f0 g#5 g0 | c-2 c#-2 c-2 c#-2 e-2 f-2 e4 c#-1 a#-2 b-2 g#-2 a-2 c-1 c-1 c-1 c-1 | c-2 ~ c#-2 ~ d-2 ~ d#-2 ~ e-2 ~ f-2 ~ f#-2 ~ g-2 ~\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . 72 86 104 120 | . . . . . . . . . . . . . . . .\nwerte k6  1/16  .5 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | .25 . . . . . . . . . . . . . . .\nspur 2  2bar  kit k23 .5\nnoten tops  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 g#-2 a-2 a#-2 b-2\nspur 3\nnoten sub  1/16  . . f1 ~ ~ ~ . . f1 ~ . . eb2 ~ ~ . | . . f1 ~ ~ ~ ~ ~ . . ab1 ~ ~ . . . | . . f1 ~ ~ ~ . . f1 ~ . . c2 ~ ~ . | . . db2 ~ ~ ~ ~ ~ ~ ~ ~ ~ . . . .\nspur 4\nnoten chord  1/16  . . . . . . . . . . . . . . f2+ab2+c3 ~ | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . f2+ab2+c3 ~ | . . . . . . . . db2+f2+ab2 ~ . . . . . .\nwerte vel  1/16  . . . . . . . . . . . . . . 92 . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 80 . | . . . . . . . . 88 . . . . . . .\n"
+  },
+  {
+   "slot": 3,
+   "name": "through the wall",
+   "role": "intro",
+   "bars": 4,
+   "text": "muster 3 4bar\nspur 1  kit k6 .5 k8 .2 k9 .6 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0 | c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 g#5 e0 f0\nwerte k42  1/16  .5 . . . .51 . . . .52 . . . .53 . . . | .54 . . . .55 . . . .56 . . . .57 . . . | .59 . . . .61 . . . .63 . . . .65 . . . | .67 . . . .69 . . . .71 . . . .74 . . .\nspur 2  2bar  kit k23 .5\nnoten tops  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0\nspur 3\nspur 4\nnoten chord  1/16  . . . . . . f2+ab2+c3 ~ . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . f2+ab2+c3 ~ . . . . . . . . | . . . . . . . . . . . . . . . .\nwerte vel  1/16  . . . . . . 76 . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . 92 . . . . . . . . . | . . . . . . . . . . . . . . . .\n"
+  },
+  {
+   "slot": 4,
+   "name": "tighten",
+   "role": "build",
+   "bars": 4,
+   "text": "muster 4 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 a#-1 b-1 c0 c#0 d0 d#0 a#-1 b-1 e0 f0 e0 f0 | c-1 c#-1 c-1 c#-1 c-1 c#-1 c-1 c#-1 e0 f0 e0 f0 e0 f0 e0 f0 | c-1 c-1 c-1 c-1 c-1 c-1 c-1 c-1 c-1 c-1 c-1 c-1 . . g#5 .\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 70 . 74 . 78 . 82 . 86 . 90 . 94 . 98 . | 76 80 84 88 92 96 101 106 111 116 122 127 . . 110 .\nwerte k3  1/16  .5 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | .514 . .528 . .542 . .556 . .569 . .583 . . . .5 .\nretrig slice  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . r9 r9 r10 r10 . . . .\nspur 2  2bar  kit k23 .5\nnoten tops  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0\nspur 3\nnoten sub  1/16  . . f1 ~ ~ ~ ~ ~ ~ . . . . . . . | . . f1 ~ ~ ~ ~ ~ ~ . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 4\nnoten chord  1/16  . . . . . . f2+ab2+c3 ~ . . . . . . . . | . . . . . . f2+ab2+c3 ~ . . . . . . . . | . . . . . . gb2+a2+db3 ~ . . . . . . . . | . . . . . . . . . . . . . . . .\nwerte vel  1/16  . . . . . . 76 . . . . . . . . . | . . . . . . 90 . . . . . . . . . | . . . . . . 104 . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 5\nnoten siren  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | f3 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ab3 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . . .\n"
+  },
+  {
+   "slot": 5,
+   "name": "full blade",
+   "role": "drop",
+   "bars": 4,
+   "text": "muster 5 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .575\nnoten slice  1/16  c-2 c#-2 a#-2 b-2 e-2 f-2 f#-2 g-2 a#-2 b-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 a#-1 b-1 c0 c#0 d0 d#0 c-2 c#-2 e0 f0 f#0 g0 | c-2 c#-2 d-2 d#-2 e-2 f-2 a#-2 b-2 a#-2 b-2 g#-2 a-2 c-1 c#-1 c-1 g0 | e-1 f-1 f#-1 g-1 a#-1 b-1 d0 d#0 c-2 c#-2 e4 c#-1 e0 e0 g#5 f0\nwerte vel  1/16  127 120 127 120 127 116 122 116 127 116 127 116 127 116 122 116 | 127 120 127 120 127 116 122 116 127 116 127 116 127 116 122 116 | 127 120 127 120 127 116 127 116 127 116 122 116 127 116 127 120 | 127 120 127 120 127 116 122 116 127 116 122 116 127 104 118 127\nretrig slice  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . r9 . .\nbed slice  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 2  2bar  kit k23 .64\nnoten tops  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0\nwerte vel  1/16  127. . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 3\nnoten sub  1/16  . . f1 ~ ~ ~ ~ f1 ~ . . . ab1 ~ ~ . | . . f1 ~ ~ ~ ~ ~ . . eb2 . c2 ~ ~ . | . . f1 ~ ~ ~ ~ f1 ~ . . . ab1 ~ ~ . | . . db2 ~ ~ ~ . . eb2 ~ ~ . c2 ~ ~ .\nwerte vel  1/16  . . 127 . . . . 104 . . . . 118 . . . | . . 127 . . . . . . . 108 . 118 . . . | . . 127 . . . . 104 . . . . 118 . . . | . . 127 . . . . . 112 . . . 118 . . .\nspur 4\nnoten chord  1/16  . . . . . . f2+ab2+c3 ~ . . . . . . . . | . . . . . . . . . . . . . . f2+ab2+c3 ~ | . . . . . . f2+ab2+c3 ~ . . . . . . . . | . . . . . . . . . . db2+f2+ab2 ~ . . . .\nwerte vel  1/16  . . . . . . 120 . . . . . . . . . | . . . . . . . . . . . . . . 96 . | . . . . . . 112 . . . . . . . . . | . . . . . . . . . . 104 . . . . .\n"
+  },
+  {
+   "slot": 6,
+   "name": "empty yard",
+   "role": "break",
+   "bars": 8,
+   "text": "muster 6 8bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 .38 k23 .5\nnoten slice  1/16  . . . . e-2 f-2 . . . . . . c-1 c#-1 . . | . . . . e-2 f-2 . . . . . . c-1 c#-1 g#3 . | . . . . e-2 f-2 . . . . . . c-1 c#-1 . . | . . . . e-2 f-2 . . g#-2 a-2 a#-2 b-2 e4 c#-1 d-1 d#-1 | c-1 ~ c#-1 ~ d-1 ~ d#-1 ~ e-1 ~ f-1 ~ f#-1 ~ g-1 ~ | . . . . e-2 f-2 . . . . . . e0 f0 g#5 . | c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | c-1 c#-1 c-1 c#-1 c-1 c#-1 c-1 c#-1 c-1 c-1 c-1 c-1 . . . .\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 68 . 74 . 80 . 86 . 96 106 116 127 . . . .\nwerte k6  1/16  .5 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | .25 . . . . . . . . . . . . . . . | .5 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 2  2bar  kit k23 .5\nnoten tops  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0\nwerte vel  1/16  72 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 3\nspur 4\nnoten chord  1/16  . . . . . . ab2+c3+eb3 ~ . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . ab2+c3+eb3 ~ . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . ab2+db3+f3 ~ . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . ab2+c3+f3 ~ . . . . . . . . | . . . . . . a2+db3+gb3 ~ . . . . . . . .\nwerte vel  1/16  . . . . . . 120 . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . 104 . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . 120 . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . 112 . . . . . . . . . | . . . . . . 127 . . . . . . . . .\nspur 5\nnoten siren  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | f3 ~ ~ ~ ~ ~ ~ ~ . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | c3 ~ ~ ~ ~ ~ ~ ~ . . . . . . . . | . . . . . . . . . . . . . . . .\n"
+  },
+  {
+   "slot": 7,
+   "name": "splice",
+   "role": "fill",
+   "bars": 1,
+   "text": "muster 7 1bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 c-2 g#3 e-2 f-2 a#-2 a#-2 a#-2 b-2 e-2 e-2 c-1 c-1 c-1 c-1\nwerte vel  1/16  . . . . . . . . . . . . 80 94 108 127\nwerte k3  1/16  .5 . . . . . . . . . . . .5 .528 .556 .583\nspur 2  2bar  kit k23 .5\nnoten tops  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1\nspur 3\nnoten sub  1/16  . . f1 ~ ~ ~ ~ ~ . . . . . . . .\nwerte vel  1/16  . . 112 . . . . . . . . . . . . .\n"
+  },
+  {
+   "slot": 8,
+   "name": "half tide",
+   "role": "contrast",
+   "bars": 2,
+   "text": "muster 8 2bar\nspur 1  kit k6 .25 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 ~ c#-2 ~ d-2 ~ d#-2 ~ e-2 ~ f-2 ~ f#-2 ~ g-2 ~ | g#-2 ~ a-2 ~ a#-2 ~ b-2 ~ c-1 ~ c#-1 ~ d-1 ~ g#3 ~\nwerte vel  1/16  112 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nbed slice  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 2:2 .\nspur 2  2bar  kit k23 .5\nnoten tops  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0\nwerte vel  1/16  64 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 3\nnoten sub  1/16  . . f1 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . | . . db2 ~ ~ ~ ~ ~ ~ ~ . . eb2 ~ ~ .\nwerte vel  1/16  . . 104 . . . . . . . . . . . . . | . . 96 . . . . . . . . . 90 . . .\nspur 4\nnoten chord  1/16  . . . . . . . . f2+ab2+c3 ~ . . . . . . | . . . . . . . . . . . . . . . .\nwerte vel  1/16  . . . . . . . . 96 . . . . . . . | . . . . . . . . . . . . . . . .\n"
+  }
+ ],
+ "play": "Knobs: the break cutoff (track 1 k9, with the filter on Lowpass 4) takes the break under water, Tune (track 1 k3) bends it up, Repitch (k6) halves it. Mutes: kill the sub for two bars and slam it back, mute the tops to make room. Edit the slice numbers in a step to cut your own figure.",
+ "agent": "64 bars: 3 for 8, 1 for 16, 2 for 8, 4 for 4, 5 for 16 (7 as a one bar turn), 8 for 8, then 4 and 5 again; the long break is 6 for 16 bars with 5 directly after it. Never stay on one of 1, 2 or 5 longer than 16 bars.",
+ "upgrade": "A sixth track with a second break (ragga-165) high passed on top of the drop, fx-shift-echo on the break for one snare throw at the end of pattern 2, fx-press on the break strip."
+}

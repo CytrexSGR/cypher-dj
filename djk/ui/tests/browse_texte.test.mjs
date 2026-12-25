@@ -65,3 +65,9 @@ test('production page: katalog_fehlt carries the neutral wording, not the old "n
   assert.ok(p.includes(`katalog_fehlt: '${FEHLT_GROSS}'`));
   assert.ok(!p.includes('The sample catalogue is not available'));
 });
+
+test('the empty tag list of the details pane says library, not Mediathek', () => {
+  const src = lies(`${OEFFENTLICH}browse_detail.js`);
+  assert.ok(src.includes('No library tags for this file.'));
+  assert.ok(!src.includes('Mediathek tags'));
+});

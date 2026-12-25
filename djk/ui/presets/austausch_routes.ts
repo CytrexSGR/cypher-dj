@@ -98,7 +98,7 @@ export function austauschRouten(ctx: Ctx, opt: AustauschOptionen): Route[] {
   } });
   routen.push({ methode: 'POST', pfad: '/presets/import', schutz: 'fremdePost', handler: async (q, a) => {
     try {
-      if (ctx.quelle() !== 'andreas') return abgelehnt(a, 403, 'nur_andreas', 'only Andreas may import presets');
+      if (ctx.quelle() !== 'andreas') return abgelehnt(a, 403, 'nur_andreas', 'only the human may import presets');
       if (opt.port !== undefined) {   // owner routes answer on a loopback name only (DNS rebinding); the tablet listener is closed for this path by http/coupling.ts
         const host = String(q.headers.host ?? ''), p = typeof opt.port === 'function' ? opt.port() : opt.port;
         if (host !== `127.0.0.1:${p}` && host !== `localhost:${p}`) return abgelehnt(a, 421, 'falscher_host', 'open the page as http://127.0.0.1:<port>/ to import presets');

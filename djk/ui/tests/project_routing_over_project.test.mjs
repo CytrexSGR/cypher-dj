@@ -76,6 +76,17 @@ test('slice 3 POST /spur: an automation track cannot drive ret/1/hall/decay or a
   assert.equal((await ruf(url, 'POST', '/spur', spur('ok', 'bus/2/fader'), CYPHER)).code, 200);
 });
 
+test('CUE: spur/<n>/pfl is no project value: POST /regler takes it from everybody, the other track rows stay with the project', async (t) => {
+  const { url, log } = await stapel(t);
+  const pfl = () => anKern(log, '/k/teil').filter((z) => JSON.stringify(z).includes('spur/5/pfl')).length;
+  for (const kopf of [{}, CYPHER]) {
+    const r = await ruf(url, 'POST', '/regler', { pfad: 'spur/5/pfl', nach: 1 }, kopf);
+    assert.equal(r.code, 200, `${JSON.stringify(kopf)}: ${JSON.stringify(r.j)}`);
+  }
+  assert.equal(pfl(), 2);
+  assert.equal((await ruf(url, 'POST', '/regler', { pfad: 'spur/5/mute', nach: 1 }, CYPHER)).j.fehler, 'ueber_projekt');
+});
+
 test('live modules: grp/<n>/cue is no project value: POST /regler lets Andreas through to the core, Cypher gets the core refusal, not ueber_projekt', async (t) => {
   const { url, log } = await stapel(t);
   const cue = () => anKern(log, '/k/teil').filter((z) => JSON.stringify(z).includes('grp/1/cue')).length;

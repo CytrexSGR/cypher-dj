@@ -141,7 +141,7 @@ def panel(name, raum):
     return f'''{{
   "format": "cypherdj-panel/2",
   "geraet": {{"art": "bk", "graph": "{name}"}},
-  "title": "Cypher Space",
+  "title": "{'Cypher Space' if name == 'fx-space' else f'Cypher Space {raum}'}",
   "akzent": "tuerkis",
   "sections": [
     {{ "id": "space", "title": "SPACE", "cols": 2, "controls": [

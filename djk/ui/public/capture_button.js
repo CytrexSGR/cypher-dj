@@ -1,6 +1,7 @@
 // REC MIX (journey tours, task 2): the header key that records the master mix of the studio to a WAV file (POST /mitschnitt/start|stopp, GET /mitschnitt/stand).
-// Idle: "REC MIX". Running: a red dot and the elapsed time "REC 12:34", read from /mitschnitt/stand once per second (idle: every fifth), only while the tab is visible.
-// A click while running stops and shows one line "Saved: <file name>" (the full path in the title) for 10 s. A refusal shows its reason text in the same place.
+// Idle: "REC MIX". Running: a red dot and the elapsed time, read from /mitschnitt/stand once per second (idle: every fifth), only while the tab is visible.
+// The key has ONE width in every state (panel.css), so no other key of the header moves, STOP CYPHER least of all: it says SAVED for 10 s after a stop, and the
+// whole line ("Saved: <file name>", or the reason of a refusal) goes to the message line of the page and into the title.
 // TO PROJECT (second key, hidden until a recording has stopped): POST /mitschnitt/projekt {datei} turns the set into a new project and announces it on
 // the global message line (bars, tempo, sections; the key itself says "Project created", tracks and hints in its title); the key then reads OPEN PROJECT and
 // opens the new project through oeffne(slug), then zeigeProduktion() switches to the PRODUCTION view. The offer survives a page reload (speicher, per browser).
@@ -55,6 +56,8 @@ export function bindeMitschnitt({ knopf, projektKnopf, ruf, zeit = {}, sichtbar,
   const setzeTimeout = zeit.setTimeout ?? ((f, ms) => setTimeout(f, ms)), loescheTimeout = zeit.clearTimeout ?? ((id) => clearTimeout(id));
   const istSichtbar = sichtbar ?? (() => typeof document === 'undefined' || document.visibilityState !== 'hidden');
   let laeuft = false, meldung = null, beschaeftigt = false, sekunden = 0, datei = '', klicks = 0, ruhe = 0;
+  // the recording is this page's own (started here, or running when the page loaded): only then does a read take the one-time notice that it ended by itself
+  let eigen = false;
   let projektDatei = null, neuSlug = null, projektBusy = false;   // the recording TO PROJECT works on; the slug of the project it made (then the key opens it)
 
   const zeichneProjekt = () => {
@@ -69,6 +72,7 @@ export function bindeMitschnitt({ knopf, projektKnopf, ruf, zeit = {}, sichtbar,
   const alt = speicher.lies();   // after a reload the offer of the last stop is still there
   if (typeof alt?.datei === 'string' && alt.datei) { projektDatei = alt.datei; neuSlug = typeof alt.slug === 'string' && alt.slug ? alt.slug : null; }
 
+  let schreibfehler = false;   // the recorder could not write some of the set: the running key shows it
   const ohrLaeuft = () => laeuft && OHR_DATEI.test(dateiName(datei));
   const zeichne = () => {
     if (meldung) return;   // a line (saved or refused) holds the key's text until it expires
@@ -77,17 +81,20 @@ export function bindeMitschnitt({ knopf, projektKnopf, ruf, zeit = {}, sichtbar,
     knopf.classList.toggle('an', rec);   // key master: running = the record colour filled
     knopf.classList.toggle('meldung', false);
     knopf.setAttribute('aria-pressed', rec ? 'true' : 'false');
-    knopf.textContent = rec ? `● REC ${uhrText(sekunden)}` : ohrLaeuft() ? `EAR ${uhrText(sekunden)}` : RUHE_TEXT;
-    knopf.title = rec ? `Recording to ${datei}. Click to stop.` : ohrLaeuft() ? OHR_TITEL : RUHE_TITEL;
+    knopf.textContent = rec ? `● ${uhrText(sekunden)}` : ohrLaeuft() ? `EAR ${uhrText(sekunden)}` : RUHE_TEXT;
+    const kaputt = rec && schreibfehler;
+    knopf.classList.toggle('fehler', kaputt);
+    knopf.title = kaputt ? `WRITE ERROR: part of the recording is lost. Recording to ${datei}. Click to stop.` : rec ? `Recording to ${datei}. Click to stop.` : ohrLaeuft() ? OHR_TITEL : RUHE_TITEL;
   };
-  const zeigeMeldung = (text, titel, fehler) => {
+  const zeigeMeldung = (text, titel, fehler, kurz = 'SAVED') => {
     if (meldung) loescheTimeout(meldung);
+    melde?.(text, !!fehler);
     knopf.classList.toggle('laeuft', false);
     knopf.classList.toggle('an', false);
     knopf.classList.toggle('meldung', true);
     knopf.classList.toggle('fehler', !!fehler);
-    knopf.textContent = text;
-    knopf.title = titel ?? '';
+    knopf.textContent = fehler ? RUHE_TEXT : kurz;
+    knopf.title = titel || text;
     meldung = setzeTimeout(() => { meldung = null; knopf.classList.toggle('fehler', false); zeichne(); if (!laeuft) pruefe(); }, MELDUNG_MS);
   };
   const setze = (an, s, d) => {
@@ -95,13 +102,19 @@ export function bindeMitschnitt({ knopf, projektKnopf, ruf, zeit = {}, sichtbar,
     if (an && !ohrLaeuft() && projektDatei !== null) { projektDatei = null; neuSlug = null; merkeAngebot(); zeichneProjekt(); }   // a new recording: the old offer is gone
     zeichne();
   };
-  const pruefe = async () => {
+  const pruefe = async (laden = false) => {
     try {
-      const gefragt = klicks;
-      const r = await http('GET', '/mitschnitt/stand');
+      const gefragt = klicks, nehmen = laden || (laeuft && eigen);
+      const r = await http('GET', nehmen ? '/mitschnitt/stand' : '/mitschnitt/stand?peek=1');
       if (r.code === 200 && gefragt === klicks) {   // an answer asked before a click would undo what the click did
+        const lief = laeuft;
+        const neuKaputt = !!r.j.laeuft && !!r.j.schreibfehler && !schreibfehler;
+        schreibfehler = !!r.j.laeuft && !!r.j.schreibfehler;
         setze(!!r.j.laeuft, r.j.sekunden, r.j.datei);
-        if (!r.j.laeuft && typeof r.j.beendet?.datei === 'string' && !OHR_DATEI.test(dateiName(r.j.beendet.datei))) bieteProjektAn(aufnahmeName(r.j.beendet.segmente, r.j.beendet.datei));   // the recorder ended by itself
+        if (neuKaputt) melde?.('Recording: WRITE ERROR, part of the set is lost. Check the recording drive.', true);
+        if (laden || !r.j.laeuft) eigen = !!r.j.laeuft;
+        // the recorder ended by itself: a page that only peeks offers it when it saw that recording run
+        if (!r.j.laeuft && typeof r.j.beendet?.datei === 'string' && (nehmen || lief) && !OHR_DATEI.test(dateiName(r.j.beendet.datei))) bieteProjektAn(aufnahmeName(r.j.beendet.segmente, r.j.beendet.datei));
       }
     } catch { /* page server gone: the key keeps its state */ }
   };
@@ -125,7 +138,7 @@ export function bindeMitschnitt({ knopf, projektKnopf, ruf, zeit = {}, sichtbar,
         else zeigeMeldung(grundText(r), r.j?.detail, true);
       } else {
         const r = await http('POST', '/mitschnitt/start', {});
-        if (r.code === 200 && r.j.ok) setze(true, 0, r.j.datei);
+        if (r.code === 200 && r.j.ok) { eigen = true; setze(true, 0, r.j.datei); }
         else zeigeMeldung(grundText(r), r.j?.detail, true);
       }
     } catch { zeigeMeldung('The page server did not answer.', '', true); }
@@ -138,16 +151,14 @@ export function bindeMitschnitt({ knopf, projektKnopf, ruf, zeit = {}, sichtbar,
     try {
       if (neuSlug) {
         const o = await (oeffne ?? (async () => ({ ok: false, text: 'The project cannot be opened from here.' })))(neuSlug);
-        if (o?.ok) { const slug = neuSlug; projektDatei = null; neuSlug = null; merkeAngebot(); zeigeMeldung(`Opened: ${slug}`, '', false); zeigeProduktion?.(); }
+        if (o?.ok) { const slug = neuSlug; projektDatei = null; neuSlug = null; merkeAngebot(); zeigeMeldung(`Opened: ${slug}`, '', false, 'OPENED'); zeigeProduktion?.(); }
         else zeigeMeldung(o?.text || 'The project was not opened.', '', true);
       } else {
         const r = await http('POST', '/mitschnitt/projekt', { datei: projektDatei });
         if (r.code === 200 && r.j?.slug) {
           neuSlug = r.j.slug; merkeAngebot();
           const m = projektMeldung(r.j);
-          // the key is 220 px wide: it says the short line, the full announcement goes to the message line of the page (and stays in the title)
-          zeigeMeldung('Project created', m.titel, false);
-          melde?.(m.text, false);
+          zeigeMeldung(m.text, m.titel, false, 'DONE');
         }
         else zeigeMeldung(grundText(r), r.j?.detail, true);
       }
@@ -160,6 +171,6 @@ export function bindeMitschnitt({ knopf, projektKnopf, ruf, zeit = {}, sichtbar,
   // once a second while recording; idle every fifth second, because an agent can start a recording too (audit DJ-4)
   setzeInterval(() => { if (istSichtbar() && !beschaeftigt && (laeuft || ++ruhe % 5 === 0)) pruefe(); }, 1000);
   zeichne();
-  pruefe();   // a page reload during a recording shows it again
+  pruefe(true);   // a page reload during a recording shows it again
   return { tick, klick, zustand: () => ({ laeuft, sekunden, meldung: meldung !== null }) };
 }

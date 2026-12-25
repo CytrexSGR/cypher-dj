@@ -334,3 +334,21 @@ test('live container: placing without a slot takes the first free slot whose cha
   assert.equal(b.j.fehler, 'kanal_offen', 'B is taken, the other free places are open');
   assert.match(b.j.text, /pad\/1/);
 });
+
+test('placing a module says why modulators were left out: no free place only when that was the reason', async () => {
+  const el = () => { const e = { innerHTML: '', value: '', ereignisse: {}, addEventListener: (n, f) => { e.ereignisse[n] = f; }, kinder: {}, querySelector: (s) => e.kinder[s] }; return e; };
+  const reiter = el(), tabelle = el(), liste = el();
+  tabelle.kinder['[data-modul-suche]'] = el(); tabelle.kinder['[data-modul-liste]'] = liste;
+  const meldungen = [];
+  let antwort;
+  bindeModule({ reiter, tabelle, ruf: async () => ({ code: 200, j: { name: 'M', ...antwort } }), melde: (x) => meldungen.push(x) });
+  const setze = async (j) => {
+    antwort = j;
+    liste.ereignisse.click({ target: { closest: () => ({ dataset: { modulSetzen: 'abc' } }) } });
+    await new Promise((r) => setImmediate(r));
+    return meldungen.at(-1);
+  };
+  assert.match(await setze({ modulatoren_weggelassen: 2, modulatoren_ohne_platz: 2 }), /2 modulators left out: no free place for them\)/);
+  assert.match(await setze({ modulatoren_weggelassen: 1 }), /1 modulator left out: this project cannot take it\)/);
+  assert.match(await setze({ modulator_ziele_weggelassen: 2 }), /2 modulator targets left out: this project cannot take them\)/);
+});

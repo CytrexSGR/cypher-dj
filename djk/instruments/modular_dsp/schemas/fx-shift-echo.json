@@ -1,0 +1,126 @@
+{
+ "machine": "fx-shift-echo",
+ "schemas": {
+  "fx-shift-echo.echo": {
+   "extends": "echo",
+   "hide": ["*"],
+   "add": {
+    "time": {
+     "label": "Time",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "role": "play",
+     "prio": 9,
+     "short": "TIME",
+     "note": "Echo time in note values, follows the tempo; a change bends the repeats like tape"
+    },
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 2,
+     "short": "FEEDBACK",
+     "note": "How many repeats follow; every one is shifted again, so high values climb far"
+    }
+   }
+  },
+  "fx-shift-echo.shift": {
+   "extends": "pitch",
+   "hide": ["*"],
+   "add": {
+    "shift": {
+     "label": "Shift",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "SHIFT",
+     "note": "Hertz added per repeat: right climbs, left sinks, the middle is a plain echo"
+    },
+    "split": {
+     "label": "Split",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "SPLIT",
+     "note": "Turns the shift the other way on one side for width; only heard with a Shift away from the middle"
+    },
+    "ring": {
+     "label": "Ring",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "RING",
+     "note": "Ring modulator on the echo: middle off, right only the modulated tone, left adds the sidebands"
+    },
+    "ringf": {
+     "label": "Ring freq",
+     "kind": "continuous",
+     "format": "hz",
+     "note": "Frequency of the ring modulator; only heard while Ring is away from the middle"
+    }
+   }
+  },
+  "fx-shift-echo.tone": {
+   "extends": "filter",
+   "hide": ["*"],
+   "add": {
+    "lowcut": {
+     "label": "Low cut",
+     "kind": "continuous",
+     "format": "hz",
+     "note": "High-pass in the loop; keeps the repeats out of the bass"
+    },
+    "highcut": {
+     "label": "High cut",
+     "kind": "continuous",
+     "format": "hz",
+     "role": "play",
+     "prio": 4,
+     "short": "HIGH CUT",
+     "note": "Low-pass in the loop; every repeat gets darker than the one before"
+    },
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "format": "db",
+     "role": "play",
+     "prio": 8,
+     "short": "DRIVE",
+     "note": "Saturation in the loop; the level is made up, so the repeats only get dirtier"
+    }
+   }
+  },
+  "fx-shift-echo.out": {
+   "extends": "output",
+   "hide": ["*"],
+   "add": {
+    "duck": {
+     "label": "Duck",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 7,
+     "short": "DUCK",
+     "note": "How far the echo steps back while the input plays; it returns in the gaps"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 3,
+     "short": "MIX",
+     "note": "Dry signal against echo; all the way down is the input untouched"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "echo": {"schema": "fx-shift-echo.echo"},
+  "shift": {"schema": "fx-shift-echo.shift"},
+  "tone": {"schema": "fx-shift-echo.tone"},
+  "out": {"schema": "fx-shift-echo.out"}
+ }
+}

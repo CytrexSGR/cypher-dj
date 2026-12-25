@@ -241,7 +241,7 @@ void Kern::einsortieren31(const Befehl& c) {
     kopiere(a.quelle, c.quelle, sizeof a.quelle);
     a.deck = c.deck;
     a.fassung = c.fassung;
-    a.mit_stems = dk.material()->mit_stems;  // §4.4: gleiche mit_stems wie geladen
+    a.mit_stems = -1;  // §4.4: as the target version says; base -> stems of the same base only (decks_uebernehmen)
     a.basis_bpm = c.bpm;
     kopiere(a.material_id, dk.material()->material_id, sizeof a.material_id);
     a.seq = ++w.seq;
@@ -360,6 +360,8 @@ void Kern::einsortieren31(const Befehl& c) {
       break;
     }
   if (!a) return ab("ausserhalb_bereich");  // mehr als 64 wartende Deck-Befehle
+  if (c.art == Befehl::DECK_STOPP && ab_beat < beat0 + 1.0 && (!c.plan[0] || ist_cypher(c.plan)))   // a stop for now takes what waits (DS-3)
+    deck_wartende_verwerfen(c.deck, ist_cypher(c.quelle), !ist_cypher(c.quelle));
   *a = DeckAktion{};
   a->belegt = true;
   a->art = c.art == Befehl::DECK_START ? 1 : c.art == Befehl::DECK_STOPP ? 2 : (c.art == Befehl::DECK_LOOP || c.art == Befehl::DECK_LOOP_LAENGE) ? 5
@@ -469,6 +471,14 @@ void Kern::decks_uebernehmen() {
       const Material* jetzt = w.deck[d].material();
       if (!jetzt || std::strcmp(jetzt->material_id, a.material_id) != 0 || a.seq < w.laden_seq[d]) {
         quittung(a.id, a.quelle, 7, sample_, beat0, "abbruch");
+        zurueck(e.material);
+        continue;
+      }
+      // Live stems 1a: same kind as loaded, or a loaded base takes the stems of the same base file
+      const bool stems_of_base = !jetzt->mit_stems && e.material->mit_stems && jetzt->basis_sha256[0] &&
+                                 std::strcmp(jetzt->basis_sha256, e.material->basis_sha256) == 0;
+      if (e.material->mit_stems != jetzt->mit_stems && !stems_of_base) {
+        quittung(a.id, a.quelle, 6, sample_, beat0, "pruefung");
         zurueck(e.material);
         continue;
       }
@@ -658,6 +668,8 @@ static void deck_planen(DeckWerk& w, const Karte& k, int d, int64_t s0, bool ki_
   int64_t sn = 0;
   for (const DeckAktion& a : w.aktion) {
     if (!a.belegt || a.deck != d + 1) continue;
+    // live stems 1a: a silent swap moves nothing, so a planned start does not give way to it; the swap waits (decks_block)
+    if (a.art == 8 && w.tausch_m[d] && dk.material() && same_signal(*dk.material(), *w.tausch_m[d])) continue;
     const int64_t s = a.hand ? a.ziel_sample : a.verspaetet ? a.spaet_sample : std::llround(k.sample_at(a.ab_beat));
     if (!nx || s < sn || (s == sn && a.seq < nx->seq)) {
       nx = &a;
@@ -691,8 +703,16 @@ void Kern::deck_ausfuehren(DeckAktion& a, int64_t s) {
     const Material* neu = w.tausch_m[d];
     w.tausch_m[d] = nullptr;
     if (!neu) return quittung(a.id, a.quelle, 7, s, b, "abbruch");
-    roll_beenden(d, s);  // rollslip: the roll ends with its return, in the version it was rolled in
     const Material* alt = dk.material();
+    if (same_signal(*alt, *neu)) {  // live stems 1a: the same sound, so nothing moves: position, offset, cue and loop stay
+      dk.tausche_gleich(s, neu);
+      sw_->stems_geladen(a.deck, neu->mit_stems != 0);
+      frist_neu(w, d, s);
+      quittung(a.id, a.quelle, ok, s, b);
+      quittung(a.id, a.quelle, 3, s, b);
+      return;
+    }
+    roll_beenden(d, s);  // rollslip: the roll ends with its return, in the version it was rolled in
     if (w.cue_gesetzt[d]) {  // Cue-Punkt in Frames der alten Fassung: auf die neue umrechnen
       const double q = quell_beat_von(static_cast<double>(w.cue_f[d]), dk.schlag0(), alt->basis_bpm);
       w.cue_f[d] = std::llround(frame_von(q, neu->erster_schlag_frame, neu->basis_bpm));
@@ -843,7 +863,10 @@ void Kern::decks_block(int64_t s0, int m) {
         dk.block(s0 + off, bis - off, l + off, r + off, off);
         off = bis;
       }
-      if (nx->art == 8 && !nx->hand && !dk.rueck_frei()) {  // Vertrag 4 (Prüfung m4): der Tausch wartet auf Platz
+      // live stems 1a: the silent swap also waits while a roll, a scratch or a planned start or jump of this deck is open
+      const bool silent = nx->art == 8 && w.tausch_m[d] && dk.material() && same_signal(*dk.material(), *w.tausch_m[d]);
+      const bool busy = silent && (w.roll[d].an || !dk.tausch_gleich_frei());
+      if (nx->art == 8 && !nx->hand && (!dk.rueck_frei() || busy)) {  // Vertrag 4 (Prüfung m4): der Tausch wartet auf Platz
         nx->verspaetet = true;
         nx->spaet_sample = s0 + m;
         continue;
@@ -948,49 +971,6 @@ void Kern::decks_set_neu() {
     decks_->frist_gemeldet[d] = 0;
     decks_->vorschau[d] = false;
   }
-}
-
-// Ohr T14 (§17 I3a): DeckModell-Adapter für PrueferI3 (signalbox/i3.h). `kanal` ist der Kanal-Index der
-// ReglerTabelle (d.kanal in i3.cpp), nicht die Deck-Nummer; tab_ ist eine eigene, aber baugleiche Tabelle (§1.5 fest
-// verdrahtet), damit dieses Objekt schon vor dem Stellwerk selbst existieren kann (core.cpp: erst Prüfer, dann
-// Stellwerk). Kein I/O, keine Allokation: nur Feldzugriffe auf das schon geladene Material.
-bool Kern::DeckModellImpl::deck_nr_von_kanal(int kanal, int& deck_nr) const {
-  // K8: `kanal` is a container strip (deck/1, deck/2, pad/1, pad/2) whose art is player; the answer is the player number of that container (PULT_CONTAINER_PLAYER)
-  if (kanal < 0 || kanal >= tab_.kanaele()) return false;
-  const char* name = tab_.kanal_name(kanal);
-  if (!name) return false;
-  for (int c = 0; c < PULT_CONTAINER; ++c) {
-    if (std::strcmp(name, PULT_CONTAINER_PFAD[c]) != 0) continue;
-    if (art_[c] != CONTAINER_ART_PLAYER) return false;
-    deck_nr = PULT_CONTAINER_PLAYER[c];
-    return true;
-  }
-  return false;
-}
-
-int Kern::DeckModellImpl::player(int kanal) const {
-  int n = 0;
-  return deck_nr_von_kanal(kanal, n) ? n : 0;
-}
-
-bool Kern::DeckModellImpl::inhalt(int kanal, cypherdj::stellwerk::Inhalt& aus) const {
-  int deck_nr = 0;
-  if (!deck_nr_von_kanal(kanal, deck_nr) || !decks_) return false;
-  const Deck& dk = decks_->deck[deck_nr - 1];
-  const Material* m = dk.material();
-  if (!m) return false;
-  kopiere(aus.material_id, m->material_id, sizeof aus.material_id);
-  aus.bpm_milli = static_cast<int32_t>(std::llround(m->basis_bpm * 1000.0));
-  aus.fassung = m->fassung;
-  return true;
-}
-
-double Kern::DeckModellImpl::quell_beat_bei(int kanal, int64_t sample) const {
-  int deck_nr = 0;
-  if (!deck_nr_von_kanal(kanal, deck_nr) || !decks_) return std::nan("");
-  const Deck& dk = decks_->deck[deck_nr - 1];
-  if (!dk.geladen()) return std::nan("");
-  return dk.quell_beat_bei(sample);
 }
 
 }  // namespace cdj

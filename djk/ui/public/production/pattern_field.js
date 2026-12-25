@@ -49,12 +49,14 @@ export function bindeMusterFeld(ctx, wurzel) {
 <button data-m="erzeugen" title="${attr(MUSTER_TEXT.erzeugen_titel)}">${MUSTER_TEXT.erzeugen}</button></span>
 <span class="p-muster-info" data-m="info"></span>`;
   const m = (n) => wurzel.querySelector(`[data-m="${n}"]`);
-  let zeigt = null;
+  // schluessel: project and clip the field was last filled for (kept while the field is hidden); geschrieben: what the page put into the code field;
+  // gespeichert: the stored pattern seen then
+  let zeigt = null, schluessel = null, geschrieben = '', gespeichert;
   const erzeugen = () => {
     if (!zeigt) return;
     const r = musterBefehl(zeigt, m('code').value, m('takte').value, m('ueberschreiben').checked);
     if (r.fehler) { ctx.melde(r.fehler, true); return; }
-    ctx.aendere(r.label, [r.befehl]);
+    Promise.resolve(ctx.aendere(r.label, [r.befehl])).then((ok) => { if (ok) m('ueberschreiben').checked = false; });
   };
   m('erzeugen').addEventListener('click', erzeugen);
   for (const f of [m('code'), m('takte')]) {
@@ -69,9 +71,15 @@ export function bindeMusterFeld(ctx, wurzel) {
       const c = t?.clip?.art === 'midi' ? t.clip : null;
       wurzel.hidden = !c;
       if (!c) { zeigt = null; return; }
-      const wechsel = zeigt?.id !== c.id;
-      zeigt = c;
-      if (erzwungen || wechsel || document.activeElement !== m('code')) m('code').value = c.muster?.code ?? (wechsel || erzwungen ? '' : m('code').value);
+      const jetzt = `${ctx.st?.slug}\n${c.id}`, wechsel = jetzt !== schluessel;
+      if (wechsel) { m('takte').value = ''; m('ueberschreiben').checked = false; }   // BARS and OVERWRITE were meant for the clip before
+      const neuGespeichert = wechsel || c.muster?.code !== gespeichert;
+      schluessel = jetzt; zeigt = c; gespeichert = c.muster?.code;
+      // a typed pattern stays until the stored one changes; the field with the focus is not written under the hand
+      if (erzwungen || wechsel || (document.activeElement !== m('code') && (neuGespeichert || m('code').value === geschrieben))) {
+        geschrieben = c.muster?.code ?? (wechsel || erzwungen ? '' : m('code').value);
+        m('code').value = geschrieben;
+      }
       m('info').textContent = musterInfo(c);
     },
   };

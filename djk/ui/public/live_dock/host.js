@@ -28,7 +28,12 @@ import { live } from '../live_view.js';
 import { neuesPopover } from './popover.js';
 import { werkzeugFlaeche, werkzeugAktion } from './tool.js';
 import { kompFlaeche, kompAktion } from './comp.js';
-import { wechsel, auf, effektFlaeche, effektAktion, plus } from './graph.js';
+import { wechsel, auf, effektFlaeche, effektAktion } from './graph.js';
+import { chainRow } from './chain_row.js';
+import { chainActions } from './chain_actions.js';
+import { chainState } from './chain_state.js';
+import { buildOf, chipView } from '../build_run.js';
+import { uhrKopf } from '../loop_rec_view.js';
 import { glueFlaeche, limiterFlaeche, busFlaeche, busAktion, spektrumFenster } from './master.js';
 
 const TICK_MS = 100;
@@ -46,6 +51,9 @@ let letzteSendeKarte = null;   // FX3, FX4 or MASTER clicked last (the source 'l
 export function schliesseKanalFace(wurzel = globalThis.document) {
   if (offenesFace(wurzel)?.id?.startsWith('face:kanal:')) schliesseFace(wurzel);
 }
+
+/** A Build Up in the slot of a chip, at the beat of the head clock (chain_row.js draws it). */
+const chipRun = (cell) => chipView(buildOf(cell.id), uhrKopf.laeuft ? uhrKopf.beat(performance.now()) : null);
 
 // ---- snapshot ----------------------------------------------------------------------------------------------------------------------------------------
 const frontCache = new Map();   // graph name -> { panel, liste }
@@ -83,6 +91,8 @@ export function liveStand() {
     geladen: { ...(graphenGeladen ?? {}) },
     graphen: graphenInfo?.graphen ?? [],
     latenzMax: { ...platzLatenz },
+    chain: chainState,
+    now: Date.now(),
     front,
     hostFront,
     hostNamen: { ...hostNamen },
@@ -147,6 +157,7 @@ export function liveDockHost(opt = {}) {
     stand: () => stand,
     karte: (id) => { const m = stand ? liveModell(stand) : null; return m ? [...m.zeilen.flatMap((z) => z.karten), ...m.master].find((k) => k.id === id) ?? null : null; },
   };
+  let chain = null;   // the actions of the chip rows, built with the first row
   const ankerVon = (id, teil) => host.dockEl?.querySelector?.(`[data-strang="${CSS.escape(id)}"] [data-teil="${CSS.escape(teil)}"]`) ?? null;
 
   function punktAus(id, teil, p) {
@@ -207,7 +218,7 @@ export function liveDockHost(opt = {}) {
       return undefined;
     },
     chipMenue(id, teil) { const k = ctx.karte(id); return k && stand ? alsMenue(id, teil, chipPunkte(k, teil, stand)) : []; },
-    plus: (id, anker) => plus(ctx, id, anker),
+    chainRow: (id, farbe, lies) => chainRow({ farbe, lies, aktionen: (chain ??= chainActions(ctx)), lauf: chipRun }),
     wechsel: (id, anker) => { const k = ctx.karte(id); if (k) wechsel(ctx, k, anker); },
     auf: (id) => { if (id === 'master') return spektrumFenster(ctx); const k = ctx.karte(id); return k ? auf(ctx, k) : undefined; },
     menue(id) { const k = ctx.karte(id); return k ? alsMenue(id, null, kartenPunkte(k)) : []; },

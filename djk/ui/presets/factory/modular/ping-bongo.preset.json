@@ -1,0 +1,55 @@
+{
+ "schema": 1,
+ "name": "Ping / Bongo",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "ping",
+ "werte": {
+  "knob1": 0.483,
+  "knob2": 0.3,
+  "knob3": 0.0,
+  "knob4": 0.3325,
+  "knob5": 0.0,
+  "knob6": 0.75,
+  "knob7": 0.3,
+  "knob8": 0.1,
+  "knob9": 0.1429,
+  "knob10": 0.3,
+  "knob11": 0.3231,
+  "knob12": 0.3413,
+  "knob13": 0.3,
+  "knob14": 0.1944,
+  "knob15": 0.5,
+  "knob16": 1.0,
+  "knob17": 0.3333,
+  "knob18": 0.4706,
+  "knob19": 0.5
+ },
+ "beschreibung": {
+  "art": "percussion",
+  "unterart": "conga",
+  "charakter": [
+   "warm",
+   "punchy",
+   "dry"
+  ],
+  "genre": [
+   "tech_house",
+   "house",
+   "minimal",
+   "techno"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 3,
+  "text": "Tuned hand drum with a short fall in pitch: write two or three notes a fourth apart and accent them."
+ },
+ "tags": [
+  "ping"
+ ],
+ "notiz": "Factory preset of the Ping device; measured offline, not heard by a person.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

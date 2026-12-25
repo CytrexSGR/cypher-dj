@@ -39,12 +39,12 @@ import { padKarteStrom, seiteVonRack } from './pads_stream.ts';
 import { rackBank } from './rack_bank.ts';
 import { bank, findePreset, loese, makroGruppe, vornBank, type Aufgeloest, type Uebersprungen } from './preset_aufloesen.ts';
 import { ControllerPresets, SEITE, slugVon, type InstrumentEintrag, type Preset } from './preset_store.ts';
-import { liveMasterZeilen, pluginSpurZeilen, spurStreifenZeilen, zeilenVonZiel, type ZielZeilen } from './vorn_lines.ts';
+import { externSpurZeilen, liveMasterZeilen, pluginSpurZeilen, spurStreifenZeilen, zeilenVonZiel, type ZielZeilen } from './vorn_lines.ts';
 import { PluginSeitenSpeicher, pluginSeiten, type PluginZugang } from './plugin_pages.ts';
 import { parseZiel } from '../../public/dock/target.js';
 import { KIT_STREAMS } from '../../public/pult_derived.js';
 import { setzePluginStellen } from '../learn/plugin_stellen.ts';
-import { ladePanel } from '../../graphs.ts';
+import { graphTitel, klangTitle, ladePanel } from '../../graphs.ts';
 import { wertVon } from '../learn/value.ts';
 import { ReglerZurueck, laneTreibt, spurDerZeile, type ZurueckZugang } from './zurueck.ts';
 import { tastenSenke, type TastenArm } from './tasten.ts';
@@ -313,7 +313,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     })();
     if (seiten.basis !== null || spur.rack) return seiten;   // pages stay as they are; a track with a rack keeps its macros (a card in front would drop them)
     // ADR 052: the plugin instrument of the track, once its pages are generated (ladePluginSeiten ran before): the rows plugi/<slot>/k1..16
-    const pl = pluginSpurZeilen(projekt, spur.id, (id) => {
+    const pl = externSpurZeilen(projekt, spur.id) ?? pluginSpurZeilen(projekt, spur.id, (id) => {   // hardware: its eight knob rows
       let k = null;
       try { k = opt.pluginSeiten?.kennungSpur?.(id) ?? null; } catch { /* no project open */ }
       return k && plugSeiten.lies(k.schluessel) ? k : null;
@@ -415,11 +415,12 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     const g = projekt?.spuren.find((sp) => sp.id === id);
     return g?.art === 'instrument' && g.geraet?.art === 'intern' && g.geraet.name === 'bk' && !!g.geraet.graph;
   };
-  const ringName = (x: SynthEingabe): { name: string; graph: string | null } => {
-    if ('kanal' in x) return { name: x.kanal, graph: fokus?.graph ?? null };
+  const ringName = (x: SynthEingabe): { name: string; graph: string | null; graph_titel?: string } => {
+    const graph = fokus?.graph ?? null, titel = klangTitle(graph).klang_titel, sound = { graph, ...(titel ? { graph_titel: titel } : {}) };   // graph_titel: for the display
+    if ('kanal' in x) return { name: x.kanal, ...sound };
     let projekt = null;
     try { projekt = ctx.projekt?.() ?? null; } catch { /* no project known */ }
-    return { name: projekt?.spuren.find((sp) => sp.id === x.spur_id)?.name ?? x.spur_id, graph: fokus?.graph ?? null };
+    return { name: projekt?.spuren.find((sp) => sp.id === x.spur_id)?.name ?? x.spur_id, ...sound };
   };
 
   // ---- keys (N1) ----
@@ -779,7 +780,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     let neu: Neu[], uebersprungen: Uebersprungen[], modus: 'bk' | 'alle' | 'folgen';
     if (preset.art === 'instrument') {
       if (!fokus || fokus.basis === null || fokus.graph === null) throw new LernFehler('kein_fokus', 409);
-      if (fokus.graph !== preset.graph) throw new LernFehler('graph_anders', 409, `the preset is for the graph ${preset.graph}, the synth in front has ${fokus.graph}`);
+      if (fokus.graph !== preset.graph) throw new LernFehler('graph_anders', 409, `the preset is for the graph ${graphTitel(String(preset.graph))}, the synth in front has ${graphTitel(String(fokus.graph))}`);
       if (vorn && fokus.zeilen) {
         ({ eintraege: neu, uebersprungen } = loese(preset, fokus.basis, undefined, daw, null, null, pfadVonVorn(vorn)));
         modus = 'folgen';

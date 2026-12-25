@@ -19,6 +19,7 @@ import { pwDumpErkenne, LEER, type Erkennung } from './pwdump.ts';
 import { GeraeteFehler, GeraeteSpeicher, controllerPlaetze, type Konfig } from './store.ts';
 import { echteGeraeteErlaubt, istEchtesGeraet } from './lock.ts';
 import { Listener, type ChannelLevel, type ListenSource } from './listen.ts';
+import { inputPlaceNumbers } from './place_input.ts';
 import { cableSockets, defaultNames, freeInputs, freeSlots, listenable, masterInputs, present, setUpDevice, studioCards, twinCards } from './setup.ts';
 
 // beiAenderung: called after every written change of the devices file (the controller follow re-resolves when a place starts following or its device changes)
@@ -26,7 +27,8 @@ export interface GeraeteOptionen { beiAenderung?: () => void; konfigPfad?: strin
   echteGeraete?: boolean;   // real MIDI devices may be wired; default: the production instance yes, a test instance only with CYPHERDJ_ECHTE_GERAETE=1 (lock.ts)
   lauscher?: { levels(sources: readonly ListenSource[]): Map<string, ChannelLevel[]> };   // the levels of free inputs (listen.ts)
   reserviert?: () => number[];    // core pairs no device may take (the pair of the voice player)
-  masterSink?: () => string | null }   // the sink the studio plays on: the inputs of its card (and of the S8) come first in the setup
+  masterSink?: () => string | null    // the sink the studio plays on: the inputs of its card (and of the S8) come first in the setup
+  plaetze?: () => readonly { typ: string; device?: string; pair?: number }[] | null }   // the places the core plays: GET /geraete names them per input
 
 const num = (x: unknown): number => Number(x ?? 0);
 
@@ -57,10 +59,12 @@ export function geraeteBereich(ctx: BereichKontext, opt: GeraeteOptionen = {}): 
     const lebt = kern !== null && uhr() - kernZeit <= kernFrist;
     const maske = lebt ? (kern?.verbunden ?? 0) : 0;
     const vb = (bit: number): boolean | null => (lebt ? (maske & bit) !== 0 : null);   // null = unbekannt (Kern still oder noch nie gehört)
+    const plaetze = opt.plaetze?.() ?? null, auf = plaetze ? inputPlaceNumbers(k, plaetze) : null;   // null: not known, no key
     return {
       erkennung,
       eingaenge: k.eingaenge.map((e) => ({
         ...e,
+        ...(auf && e.audio ? { plaetze: auf.get(e.k) ?? [] } : {}),
         da: !!e.audio && e.audio.ports.every((p) => erk.audio.some((q) => q.ports.includes(p))),
         verbunden: vb(1 << (e.k - 1)),
         pegel_db: pegel.get(`ein/${e.k}`) ?? null,

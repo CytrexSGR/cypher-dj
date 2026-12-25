@@ -43,13 +43,14 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
   if (a->pfad == v::k_arr_ins_host.pfad) return arr_host_paket(m, false);   // plan 1.11 T5
   if (a->pfad == v::k_arr_ins_mess.pfad) return arr_host_paket(m, true);
   const bool note = a->pfad == v::k_arr_note.pfad;   // sampler plan A1 task 7
+  const bool roll = a->pfad == v::k_arr_roll.pfad;   // note repeat
   const bool stift = a->pfad == v::k_arr_stift.pfad;   // kraken patch field
   const bool zstart = a->pfad == v::k_arr_zelle_start.pfad, zstopp = a->pfad == v::k_arr_zelle_stopp.pfad;   // loop deck K6
   const bool gstart = a->pfad == v::k_arr_geraet_wert_start.pfad;
   const bool gwert = gstart || a->pfad == v::k_arr_geraet_wert.pfad;   // groove machines K4; the two share their first five fields
   const bool tkarte = a->pfad == v::k_arr_tempo_karte.pfad;   // tempo map task 3
   const bool zweg = a->pfad == v::k_arr_zelle_verwerfen.pfad;
-  if (!laden && !start && !stopp && !loop && !metronom && !auto_ && !arm && !note && !stift && !zstart && !zstopp && !zweg && !gwert && !tkarte) return false;
+  if (!laden && !start && !stopp && !loop && !metronom && !auto_ && !arm && !note && !roll && !stift && !zstart && !zstopp && !zweg && !gwert && !tkarte) return false;
   Befehl b{};
   b.id = m.werte[0].h;
   kopiere(b.quelle, m.werte[1].s, sizeof b.quelle);
@@ -124,6 +125,17 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.nr = m.werte[f::spur].i;
     b.politik = m.werte[f::ton].i;
     b.fassung = m.werte[f::vel].i;
+    if (b.nr < 1 || b.nr > ARR_SPUREN) return ab("spur_bereich");
+    if (b.politik < 0 || b.politik > 127 || b.fassung < 0 || b.fassung > 127) return ab("ausserhalb_bereich");
+  } else if (roll) {   // note repeat (§4.11 /k/arr/roll). Order of the refusals as /k/arr/note; the core checks the spacing, the grid beat and the swing. Plain numbers in the command
+    namespace f = v::feld::k_arr_roll;
+    b.art = Befehl::ARR_ROLL;
+    b.nr = m.werte[f::spur].i;
+    b.politik = m.werte[f::ton].i;
+    b.fassung = m.werte[f::vel].i;
+    b.wert_beats = m.werte[f::laenge_beats].d;
+    b.ab_beat = m.werte[f::ab_beat].d;
+    b.wert = m.werte[f::swing].f;
     if (b.nr < 1 || b.nr > ARR_SPUREN) return ab("spur_bereich");
     if (b.politik < 0 || b.politik > 127 || b.fassung < 0 || b.fassung > 127) return ab("ausserhalb_bereich");
   } else if (stift) {   // kraken patch field (§4.11 /k/arr/stift). Order of the refusals: ki_gestoppt (above), spur_bereich, ausserhalb_bereich (also NaN and inf). Plain values in the command, no pointer, nothing allocated

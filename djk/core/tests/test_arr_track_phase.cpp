@@ -382,6 +382,39 @@ void fall5() {
   std::printf("case 5 plan_setter: ungleich=%d\n", ungleich);
 }
 
+// 6: the balance of the lanes by the cost of their tracks
+void fall6() {
+  Welt w;
+  w.t.arr.setze_spur_bahnen(4);
+  w.laden(snap(1, N_RB, 0, false, nullptr, false), 0);
+  w.block(0);
+  cdj::ArrSpurPlan p = w.t.arr.spur_plan();
+  const std::vector<int> v0 = bahnen_von(p);
+  int64_t kosten[cdj::ARR_SPUREN];
+  for (int i = 0; i < cdj::ARR_SPUREN; ++i) kosten[i] = 10000 + i;
+  int mit = -1;   // a second track on the lane of track 0
+  for (int i = 1; i < N_RB && mit < 0; ++i)
+    if (v0[i] == v0[0]) mit = i;
+  PRUEF(mit > 0);
+  kosten[0] = 900000;
+  kosten[mit] = 700000;
+  p.ausgleichen(kosten);
+  const std::vector<int> v1 = bahnen_von(p);
+  PRUEF(v1[0] >= 0 && v1[mit] >= 0 && v1[0] != v1[mit]);   // the two dear ones no longer wait for each other
+  int n = 0;
+  for (int b = 0; b < p.bahnen(); ++b)
+    for (int k = 0; k < p.n(b); ++k, ++n) {
+      PRUEF(k == 0 || kosten[p.spur(b, k - 1)] >= kosten[p.spur(b, k)]);   // the dearest first, the thieves take the cheap end
+      PRUEF(p.in_liste(p.spur(b, k)));
+    }
+  PRUEF(n == N_RB);
+  for (int i = 0; i < N_RB; ++i) PRUEF(v1[i] >= 0);
+  for (int i = 0; i < N_RB; ++i) kosten[i] += (i % 3) * 500;   // the estimates move a little: nobody changes the lane
+  p.ausgleichen(kosten);
+  PRUEF(bahnen_von(p) == v1);
+  std::printf("case 6 lanes balanced\n");
+}
+
 }  // namespace
 
 int main() {
@@ -390,5 +423,6 @@ int main() {
   fall3();
   fall4();
   fall5();
+  fall6();
   PRUEF_ENDE();
 }

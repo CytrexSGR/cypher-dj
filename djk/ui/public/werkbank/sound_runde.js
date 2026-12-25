@@ -7,6 +7,7 @@
 // measures the window reads GET /proj/klang/runde every 400 ms (one request in flight), otherwise every 2 s; a stale round is restarted only after
 // 800 ms without a further project event; closing the window (and leaving the page) ends the round. UI texts English.
 import { pultPlaceIds } from '../pult.js';
+import { deviceShort, deviceTip } from '../device_names.js';
 const ENTPRELL_MS = 800, MISST_MS = 400, RUHE_MS = 2000;
 const FENSTER_ID = 'runde';
 const SCHRITT_KEY = 'runde.schritt', BAUWEG_KEY = 'runde.bauweg', KICK_KEY = 'runde.kick';
@@ -115,7 +116,8 @@ export function bindeKlangRunde(ctx, opt = {}) {
     ui.hinweis.hidden = !!spur;
     ui.inhalt.hidden = !spur;
     if (!spur) return;
-    ui.kopf.textContent = lage ? `${lage.spur_name} · ${lage.graph}` : spur.name ?? '';
+    ui.kopf.textContent = lage ? `${lage.spur_name} · ${deviceShort(lage.graph)}` : spur.name ?? '';
+    ui.kopf.title = lage ? deviceTip(lage.graph) : '';
     ui.schritt.value = lage?.schritt ?? schritt();
     const misst = lage?.zustand === 'misst';
     for (const name of PLAETZE) {

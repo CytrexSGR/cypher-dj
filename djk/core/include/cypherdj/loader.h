@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <string>
 
 #include "cypherdj/rendition.h"
@@ -33,7 +34,15 @@ struct Material {
   void* abbild[STEM_ANZAHL];          // nur der Lader: mmap-Adressen
   size_t bytes[STEM_ANZAHL];
   int64_t gesperrt;                   // Summe der gezählten Bytes (Budget)
+  char basis_sha256[65];              // fassung.json sha256: the base file, the same for the base version and its stem version
 };
+
+// Live stems 1a: both materials sound the same (same base file, length, first beat and tempo), so a deck can change from one
+// to the other without a blend. The base version and the stem version that werkstatt.deck_stems writes on it are such a pair.
+inline bool same_signal(const Material& a, const Material& b) noexcept {
+  return a.basis_sha256[0] != 0 && std::strcmp(a.basis_sha256, b.basis_sha256) == 0 && a.frames == b.frames &&
+         a.erster_schlag_frame == b.erster_schlag_frame && a.basis_bpm == b.basis_bpm;
+}
 
 enum class LadeGrund : int32_t { ok = 0, material_fehlt = 1, pruefung = 2, budget_speicher = 3 };
 const char* grund_text(LadeGrund g);  // §16.2: "", "material_fehlt", "pruefung", "budget_speicher"
@@ -43,7 +52,7 @@ struct LadeAuftrag {
   char quelle[48];
   int32_t deck;          // 1 bis 4
   int32_t fassung;
-  int32_t mit_stems;
+  int32_t mit_stems;     // -1 (swap): as the target version's analyse_quelle says
   uint32_t seq;          // Reihenfolge der Deck-Befehle im Kern
   double basis_bpm;
   char material_id[24];

@@ -263,7 +263,7 @@ test('stand carries a window of the queue around the current place (index, id, n
   const x = bankAufbau(t);
   let s = await x.bank.start({ ids: x.ids });
   assert.deepEqual(s.warteschlange.map((e) => e.index), [0, 1, 2, 3, 4]);
-  assert.deepEqual(s.warteschlange.map((e) => e.name), ['alpha', 'bravo', 'charlie', 'delta', 'echo']);
+  assert.deepEqual(s.warteschlange.map((e) => e.name), ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo']);
   assert.deepEqual(s.warteschlange.map((e) => e.id), x.ids);
   assert.equal(s.warteschlange.every((e) => e.urteil === null), true);
   s = await x.bank.urteil('verwerfen');

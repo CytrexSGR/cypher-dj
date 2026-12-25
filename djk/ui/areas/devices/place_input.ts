@@ -18,7 +18,17 @@ export function findInput(k: Konfig, device: string, hint?: number): InputOfPlac
     ...(e.midi_out ? { midi: e.midi_out } : {}), ...(e.lead ? { lead: e.lead } : {}) } : null;
 }
 
-const DELAY_MAX = 4800;   // osc.json /k/container/input verzoegerung: 100 ms
+/** The places (1-based) that hold each input right now, by input pair; a place names its device, as in findInput. */
+export function inputPlaceNumbers(k: Konfig, places: readonly { typ: string; device?: string; pair?: number }[]): Map<number, number[]> {
+  const out = new Map<number, number[]>();
+  places.forEach((e, i) => {
+    const input = e.typ === 'input' ? findInput(k, e.device!, e.pair) : null;
+    if (input) out.set(input.pair, [...(out.get(input.pair) ?? []), i + 1]);
+  });
+  return out;
+}
+
+const DELAY_MAX = 4800;  // osc.json /k/container/input verzoegerung: 100 ms
 /** Two instruments on one MIDI cable share one lead, the larger one; the input of the faster one waits for the difference (spec I7). Places 1-based. */
 export function inputDelay(places: readonly { typ: string; device?: string; pair?: number }[], platz: number, inputOf: InputResolver): number {
   const of = (e: { typ: string; device?: string; pair?: number } | undefined) => (e?.typ === 'input' ? inputOf(e.device!, e.pair) : null);
@@ -26,6 +36,12 @@ export function inputDelay(places: readonly { typ: string; device?: string; pair
   if (!own?.midi || !own.lead) return 0;
   const leads = places.map((e) => of(e)).filter((i) => i?.midi?.port === own.midi!.port && i.lead).map((i) => i!.lead!.samples);
   return Math.min(DELAY_MAX, Math.max(0, Math.max(...leads) - own.lead.samples));
+}
+
+/** The set-up instruments that have a MIDI cable, by name, each once: what a track can play (project/external.ts). Empty when the file cannot be read. */
+export function hardwareNames(path: string): string[] {
+  try { return [...new Set(new GeraeteSpeicher(path).lies().eingaenge.filter((e) => e.audio !== null && e.midi_out).map((e) => e.name))]; }
+  catch { return []; }
 }
 
 /** The resolver over the devices file at `path`, read at each call. A file that cannot be read means no device is set up (the panel of the devices reports the file). */

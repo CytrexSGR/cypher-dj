@@ -13,9 +13,10 @@ import konsole  # noqa: E402
 
 ORDNER = Path(__file__).resolve().parents[2] / "config" / "controller"
 # sha256 of the file lines without the entries of the columns 5..8, taken before the change; pult.json again on 2026-12-22, after the
-# five S8 rows of the send knobs that had no effect left it (test_s8_fx.py names them)
-REST = {"apc20.json": "7481520ce3c60b9342a36eb25680101653e72536f1cf2e7e46e5e29de2342541",
-        "pult.json": "96a956409ce6acb5a11c146246075477cfe6e3c61a32ef3776c823d948e2baf5"}
+# five S8 rows of the send knobs that had no effect left it (test_s8_fx.py names them), and both on 2026-12-23 for the CUE LEVEL row
+# (CC 47 -> cue/mix, test_apc_production.py); pult.json on 2026-12-24 for the practice key (note 86 -> modul/practice/key)
+REST = {"apc20.json": "d35919fe29e9688af2e9a428a5ae21ba02a40afa94566ca072e3e5cbd7a0ded4",
+        "pult.json": "f34f4fca2bfd0892f4430a24da8171ffab3b61c8497c60eb8cabd3edec34f164"}
 SPALTEN = len(konsole.PLACE_STRIPS)          # the columns of the APC20: one per place
 ZEILEN = {"fader": ("cc", 7), "pfl": ("note", 49), "kill/tief": ("note", 50)}
 

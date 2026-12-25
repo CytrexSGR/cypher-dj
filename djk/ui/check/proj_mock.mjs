@@ -69,7 +69,7 @@ export async function starteProjAttrappe({ oben, port = 0, dekodierMs = 300, fre
   // pan −1..+1, pegel_db −60..0). Clip- und Notenbefehle rechnet S2 selbst (mitS2, D1 V2).
   // D1 V2: diese Befehle (und clip_neu für MIDI) laufen über S2 fuehreAus; dessen Ablehnung kommt mit S2-Grund und Server-Code zurück
   // V2 Fix F13: tempo_setzen auch über S2, damit ein anderes Tempo Freezes verwirft wie dort (commands.ts verwerfeFreezes)
-  const S2_BEFEHLE = new Set(['auto_neu', 'auto_punkte', 'auto_loeschen', 'auto_aendern', 'clip_aendern', 'clip_teilen', 'clip_duplizieren', 'clips_verbinden', 'clip_loeschen', 'noten_neu', 'noten_aendern', 'noten_loeschen', 'noten_quantisieren', 'noten_humanisieren', 'tempo_setzen', 'variante_waehlen',
+  const S2_BEFEHLE = new Set(['auto_neu', 'auto_punkte', 'auto_loeschen', 'auto_aendern', 'clip_aendern', 'clip_teilen', 'clip_duplizieren', 'clip_einfuegen', 'clips_verbinden','clip_loeschen', 'noten_neu', 'noten_aendern', 'noten_loeschen', 'noten_quantisieren', 'noten_humanisieren', 'tempo_setzen', 'variante_waehlen',
   'gruppenspur_neu', 'gruppenspur_aendern', 'gruppenspur_loeschen', 'ziel_setzen', 'master_aendern', 'return_neu', 'return_aendern', 'return_loeschen', 'send_setzen', 'insert_setzen', 'duck_durch_kick', 'insert_param_setzen', 'insert_an', 'insert_entfernen', 'insert_ordnung', 'rack_setzen', 'rack_makro', 'makro_variation_speichern', 'makro_variation_laden', 'makro_variation_loeschen', 'warp_setzen', 'warp_auto', 'warp_tempo', 'warp_marker', 'warp_ab_hier', 'eins_hier', 'tempo_vom_clip', 'audio_quantisieren', 'auto_neu', 'auto_punkte', 'auto_loeschen', 'take_neu', 'take_umbenennen', 'take_loeschen', 'comp_waehlen', 'aufnahme_setzen',   // 1.14: take lanes (S2 computes them); Paket 1.18 E-c: variante_waehlen rechnet S2; 1.10: Gruppen, Ziel und Master rechnet S2; 1.13: Warp rechnet S2
   'auto_vereinfachen', 'auto_dehnen', 'auto_neigen', 'auto_form', 'huellkurve_setzen', 'huellkurve_loeschen', 'insert_werte_setzen']);   // 1.12 slices 4 and 5 (S2 computes them)
   const ueberS2 = (b) => S2_BEFEHLE.has(b?.befehl) || (b?.befehl === 'clip_neu' && b.art === 'midi') || (b?.befehl === 'spur_aendern' && b.geraet !== undefined);   // 1.16 rest U7: a device change (preset apply) is S2's
@@ -420,7 +420,7 @@ export async function starteProjAttrappe({ oben, port = 0, dekodierMs = 300, fre
   const AUSGABE_CODE = { argument_ungueltig: 400, export_bereich: 400, spur_unbekannt: 400, keine_wirtspur: 400, spur_leer: 400, zu_gross: 400,
     kein_projekt: 409, ki_gestoppt: 409, beschaeftigt: 409, transport_laeuft: 409, nicht_geladen: 409, kein_kernstand: 409, deck_laeuft: 409,
     audio_fehlt: 409, veraltet: 409, freeze_fehler: 502, render_fehler: 502, resample_leer: 409, resample_fehler: 502, merge_keine_spur_frei: 409 };
-  const FREEZE_MAX_BEATS = 256, NACHLAUF_BEATS = 2, EXPORT_MAX_BEATS = 1024;
+  const FREEZE_MAX_BEATS = 256, NACHLAUF_BEATS = 2, EXPORT_MAX_BEATS = 2048;
   // D1 S3 (Auftrag 14 c, gegen den Server verglichen: tests/production_mock_s3.test.mjs): ohne eigenen Text der englische Text des Servers
   // (http/reasons.ts), nie der Grund selbst
   const af = (grund, text) => { throw new Fehl(AUSGABE_CODE[grund] ?? 409, grund, text ?? grundText(grund)); };

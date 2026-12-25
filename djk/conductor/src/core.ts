@@ -10,7 +10,7 @@ export type KernZustand = 'suche' | 'verbunden';
 export interface WaechterEinstellung { wegNs: number; suchNs: number; herzNs: number }
 export const WAECHTER: WaechterEinstellung = { wegNs: 100e6, suchNs: 50e6, herzNs: 1500e6 };
 // A watcher tick later than this means our own event loop stood still (the /uhr datagrams wait unread: timers run before the socket is polled).
-export const TAKT_KAPPE_NS = 25e6;
+const TAKT_KAPPE_NS = 25e6;
 
 export interface Schritt { hallo: boolean; weg: boolean }
 
@@ -20,20 +20,33 @@ export class HalloWaechter {
   private letzteUhr = -Infinity;
   private letzterHallo = -Infinity;
   private readonly e: WaechterEinstellung;
+  // ADR 016 addendum 2026-12-24: while the audio server calls nobody the core process lives and answers every hello, but sends no
+  // /uhr. The first connection comes with the welcome; after a loss the welcome alone brings nothing back, the core is back with
+  // the first /uhr after it. Until then the search goes on, it pauses for wegNs after a welcome to wait for that /uhr.
+  private verloren = false;        // connected once and lost since
+  private begruesst = -Infinity;   // the welcome of this search, -Infinity: none since the last hello
 
   constructor(e: WaechterEinstellung = WAECHTER) { this.e = e; }
 
-  uhr(jetzt: number): void { this.letzteUhr = jetzt; }
+  // true: the core is back with this /uhr (suche → verbunden after a loss)
+  uhr(jetzt: number): boolean {
+    this.letzteUhr = jetzt;
+    if (this.zustand !== 'suche' || this.begruesst === -Infinity) return false;
+    this.zustand = 'verbunden';
+    this.begruesst = -Infinity;
+    return true;
+  }
 
   // Time in which the caller could not listen is no silence of the kern.
   taub(ns: number, jetzt: number): void { this.letzteUhr = Math.min(jetzt, this.letzteUhr + ns); }
 
-  // true, wenn der Kern damit wieder da ist (Wechsel suche → verbunden)
+  // true: the first connection (suche → verbunden)
   willkommen(jetzt: number): boolean {
-    const war = this.zustand;
-    this.zustand = 'verbunden';
     this.letzteUhr = Math.max(this.letzteUhr, jetzt);
-    return war === 'suche';
+    if (this.zustand !== 'suche') return false;
+    if (this.verloren) { this.begruesst = jetzt; return false; }
+    this.zustand = 'verbunden';
+    return true;
   }
 
   schritt(jetzt: number): Schritt {
@@ -41,9 +54,10 @@ export class HalloWaechter {
     let hallo = false;
     if (this.zustand === 'verbunden' && jetzt - this.letzteUhr >= this.e.wegNs) {
       this.zustand = 'suche';
+      this.verloren = true;
       weg = true;
       hallo = true;
-    } else if (this.zustand === 'suche' && jetzt - this.letzterHallo >= this.e.suchNs) {
+    } else if (this.zustand === 'suche' && jetzt - this.letzterHallo >= this.e.suchNs && jetzt - this.begruesst >= this.e.wegNs) {
       hallo = true;
     } else if (this.zustand === 'verbunden' && jetzt - this.letzterHallo >= this.e.herzNs) {
       hallo = true;
@@ -53,6 +67,7 @@ export class HalloWaechter {
       const takt = this.zustand === 'suche' ? this.e.suchNs : this.e.herzNs;
       const frisch = weg || !Number.isFinite(this.letzterHallo) || jetzt - this.letzterHallo >= 2 * takt;
       this.letzterHallo = frisch ? jetzt : this.letzterHallo + takt;
+      this.begruesst = -Infinity;
     }
     return { hallo, weg };
   }
@@ -161,9 +176,14 @@ export class KernAnbindung {
     }
     if (d.adresse === '/uhr') {
       this.uhr = d.felder as unknown as Uhrstand;
-      this.waechter.uhr(jetzt);
+      if (this.waechter.uhr(jetzt)) this.ev.zustand('verbunden', jetzt);
     } else if (d.adresse === '/k/willkommen') {
       this.generation = d.felder.generation as number;
+      // The welcome carries the sample of the core's last /uhr. One behind ours comes from a new core process: it restarted while this one could not listen.
+      if (this.waechter.zustand === 'verbunden' && this.uhr && (d.felder.sample as number) < this.uhr.sample) {
+        this.waechter.zustand = 'suche';
+        this.ev.zustand('suche', jetzt);
+      }
       if (this.waechter.willkommen(jetzt)) this.ev.zustand('verbunden', jetzt);
     } else if (d.adresse === '/e/neustart') {
       this.generation = d.felder.generation as number;

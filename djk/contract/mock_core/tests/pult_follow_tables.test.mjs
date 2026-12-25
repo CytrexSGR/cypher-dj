@@ -7,7 +7,7 @@ import { containerVonPlayer, playerVonContainer, placeOfStrip, istDeck, LEDS } f
 import { SLOTS } from '../graph.mjs';
 import { hoerbar, tiefOffen, sicht } from '../level.mjs';
 import { S, arbeitsbestand, sende, erwarte, teil, hoerschein, inhalt, q } from './help.mjs';
-import { pultContainerPfad } from '../../pult.ts';
+import { pultChainExtraSlots, pultContainerPfad } from '../../pult.ts';
 
 const gruen = (r) => assert.ok(r.ok, r.fehler.join('\n'));
 const cfg = { arbeitsbestand: arbeitsbestand() };
@@ -28,7 +28,7 @@ test('vertrag tables: strip of a player, player and place of a strip, the deck p
 
 test('graph tables: the slot list and the channels that take a graph', () => {
   assert.deepEqual(SLOTS, [...pultContainerPfad, 'fx/3', 'fx/4', 'master',
-    'strom/2', 'strom/3', 'strom/5', 'strom/6', 'strom/7', 'strom/9', 'strom/10']);
+    'strom/2', 'strom/3', 'strom/5', 'strom/6', 'strom/7', 'strom/9', 'strom/10', ...pultChainExtraSlots]);   // then slots 2.. of the effect chains
   const graphen = { frei: { eingang: true, latenz: 0 } };
   const laden = (id, kanal) => ['/k/kanal/graph', 'hsss', id, 'andreas', kanal, ''];
   const r = fahre([

@@ -11,8 +11,9 @@ import fs from 'node:fs';
 import { ablageOrdner } from '../paths.ts';
 import { lesbarerName } from '../names.ts';
 import path from 'node:path';
-import { MAX_BK_SPUREN, MAX_GRUPPEN, MAX_KIT_GERAETE, MAX_SPUREN, istBlendZiel, istKettenZiel, neueId, ersterFreierPlatz } from './model.ts';
-import type { Gruppe, Herkunft, ModulHerkunft, Projekt, Spur } from './model.ts';
+import { MAX_BK_SPUREN, MAX_GRUPPEN, MAX_KIT_GERAETE, MAX_MODULATOREN, MAX_SPUREN, istBlendZiel, istKettenZiel, modulatorenPruefung, neueId,
+  notenNummer, notenZaehler, ersterFreierPlatz } from './model.ts';
+import type { Gruppe, Herkunft, ModulHerkunft, Modulator, Projekt, Spur } from './model.ts';
 import type { PlaceNumber } from './model_types.ts';
 import { slotPlatz, type Slot } from './live.ts';
 import { schreibeAtomar } from '../atomar.ts';
@@ -94,6 +95,44 @@ export function modulBaum(p: Projekt, gruppeId: string): { gruppen: Gruppe[]; sp
   return { gruppen, spuren: p.spuren.filter((s) => s.ausgang !== undefined && ids.has(s.ausgang.id)) };
 }
 
+/** The source a stored follower has when it listened to a track outside its module: it is no track id, so the follower comes back switched off. */
+const QUELLE_AUSSEN = 'outside';
+/** The modulators of the project that move a group or track of the module, with those targets only. */
+function modulModulatoren(p: Projekt, b: { gruppen: Gruppe[]; spuren: Spur[] }): Modulator[] {
+  const drin = new Set([...b.gruppen, ...b.spuren].map((x) => x.id));
+  return structuredClone(p.modulatoren ?? []).flatMap((m): Modulator[] => {
+    const ziele = m.ziele.filter((z) => drin.has(z.strang_id));
+    if (ziele.length === 0) return [];
+    return [{ ...m, ziele, ...(m.art === 'folger' && !drin.has(m.quelle!) ? { an: false as const, quelle: QUELLE_AUSSEN } : {}) }];
+  });
+}
+/** What placing a module could not take over: whole modulators (`ohne_platz` of them for lack of room) and single targets of the others. */
+export interface Weggelassen { modulatoren_weggelassen?: number; modulatoren_ohne_platz?: number; modulator_ziele_weggelassen?: number }
+/** The modulators of a module file join the project with new ids, numbers and strips (`neu`: id in the file -> id in the project). A target the
+ * project cannot take is left out on its own, a modulator without a target left or without a free slot as a whole: the module is placed anyway. */
+function setzeModulatoren(p: Projekt, liste: Modulator[], neu: Map<string, string>): Weggelassen {
+  let weg = 0, ohnePlatz = 0, ziele = 0;
+  for (const m0 of liste) {
+    const da = p.modulatoren ?? [];
+    const nr = Array.from({ length: MAX_MODULATOREN }, (_, i) => i + 1).find((n) => !da.some((x) => x.nr === n));
+    if (nr === undefined) { weg++; ohnePlatz++; continue; }
+    const m: Modulator = { ...structuredClone(m0), nr, ziele: [] };
+    if (m.quelle !== undefined) m.quelle = neu.get(m.quelle) ?? m.quelle;
+    let voll = false;
+    for (const z of m0.ziele) {
+      if (!neu.has(z.strang_id)) continue;
+      const mit = [...m.ziele, { ...z, strang_id: neu.get(z.strang_id)! }];
+      const f = modulatorenPruefung([...da, { ...m, id: `${m.id}-neu`, ziele: mit }], p);
+      if (!f) m.ziele = mit; else voll ||= f.grund === 'zu_gross';
+    }
+    if (!m.ziele.length) { weg++; if (voll) ohnePlatz++; continue; }
+    ziele += m0.ziele.length - m.ziele.length;
+    p.modulatoren = [...da, { ...m, id: neueId(p, 'mod') }];
+  }
+  return { ...(weg ? { modulatoren_weggelassen: weg } : {}), ...(ohnePlatz ? { modulatoren_ohne_platz: ohnePlatz } : {}),
+    ...(ziele ? { modulator_ziele_weggelassen: ziele } : {}) };
+}
+
 export interface AblageOptionen { basis?: string; jetzt?: () => Date }
 
 const minimaleHerkunft = (name: string, jetzt?: () => Date): Pick<ModulHerkunft, 'titel' | 'datum'> =>
@@ -128,8 +167,10 @@ export function speichereModul(projekt: Projekt, gruppeId: string, o: AblageOpti
     if (!kopiert.some((k) => k.sha256 === sha)) kopiert.push({ sha256: sha, datei });
     c.quelle.pfad_hinweis = datei;                                              // relative to the module folder
   }
+  const modulatoren = modulModulatoren(projekt, baum);
   const inhalt = { format: MODUL_FORMAT, id, gespeichert: new Date().toISOString(), herkunft: modul,
-    gruppen: structuredClone(baum.gruppen), spuren, audio: kopiert, ...(fehlt.length ? { audio_fehlt: fehlt } : {}) };
+    gruppen: structuredClone(baum.gruppen), spuren, ...(modulatoren.length ? { modulatoren } : {}), audio: kopiert,
+    ...(fehlt.length ? { audio_fehlt: fehlt } : {}) };
   const pfad = path.join(ordner, 'modul.json');
   schreibeAtomar(pfad, JSON.stringify(inhalt, null, 2), { endung: 'tmp', schema: 'endung-pid', mkdir: false });
   if (!ordnerKarte.has(basis)) baueKarte(basis); else ordnerKarte.get(basis)!.set(id, path.basename(ordner));
@@ -143,7 +184,7 @@ export interface ModulEintrag {
 }
 export interface ModulDateiInhalt {
   format: number; id: string; gespeichert: string; slot?: 'A' | 'B'; herkunft: Partial<ModulHerkunft>; gruppen: Gruppe[]; spuren: Spur[];
-  audio: { sha256: string; datei: string }[]; audio_fehlt?: string[];
+  audio: { sha256: string; datei: string }[]; audio_fehlt?: string[]; modulatoren?: Modulator[];
 }
 const ID_FORM = MODUL_ID_FORM;
 
@@ -202,7 +243,8 @@ export interface EinsetzOptionen {
 // (a project backup then holds everything; the hint is an absolute path like the one of every other clip), a stored `modul.slot` dropped, and in the
 // live container the module placed in the first free place (whose module fader is closed, as after an export). One project value = one undo step for the
 // caller.
-export function setzeModulEin(p0: Projekt, j: ModulDateiInhalt, o: EinsetzOptionen): { projekt: Projekt; gruppeId: string; audio_fehlt: string[] } {
+export function setzeModulEin(p0: Projekt, j: ModulDateiInhalt, o: EinsetzOptionen):
+  { projekt: Projekt; gruppeId: string; audio_fehlt: string[] } & Weggelassen {
   const nicht = (text: string): EinsetzFehler => new EinsetzFehler(409, 'modul_nicht_einsetzbar', { text });
   // sends, inserts and racks hang on pools of the project (returns, stage slots) and are not carried; lanes only without chain targets (blend and plain)
   const traegt = (x: Gruppe | Spur): boolean => !!(x.sends?.length || x.inserts?.length || x.rack);
@@ -261,10 +303,12 @@ export function setzeModulEin(p0: Projekt, j: ModulDateiInhalt, o: EinsetzOption
   }
   const neuTop = p.gruppen.find((g) => g.id === gruppenId.get(top.id))!;
   const fehlt: string[] = [];
-  const kopiert = new Map<string, string>();
+  const kopiert = new Map<string, string>(), spurId = new Map<string, string>();
+  let noteNaechste = 0;
   for (const s0 of j.spuren) {
     const s = structuredClone(s0);
     s.id = neueId(p, 'spur'); s.nr = frei(p.spuren, MAX_SPUREN); s.von = o.quelle;
+    spurId.set(s0.id, s.id);
     delete s.aufnahme; delete s.gruppe;
     neueLanen(s, null);
     const ziel = s0.ausgang && gruppenId.get(s0.ausgang.id);
@@ -272,6 +316,8 @@ export function setzeModulEin(p0: Projekt, j: ModulDateiInhalt, o: EinsetzOption
     s.ausgang = { art: 'gruppe', id: ziel };
     for (const c of s.clips) {
       c.id = neueId(p, 'clip');
+      // the copies keep their note ids (linked patterns share them): the counter has to stand behind them
+      if (c.art === 'midi') for (const n of c.noten) noteNaechste = Math.max(noteNaechste, (notenNummer(n.id) ?? 0) + 1);
       if (c.art !== 'audio') continue;
       c.dekodiert = 'nein';
       const sha = c.quelle.sha256;
@@ -289,6 +335,8 @@ export function setzeModulEin(p0: Projekt, j: ModulDateiInhalt, o: EinsetzOption
     }
     p.spuren.push(s);
   }
+  if (noteNaechste > notenZaehler(p)) p.naechste_noten_id = noteNaechste;
+  const weg = setzeModulatoren(p, j.modulatoren ?? [], new Map([...gruppenId, ...spurId]));
   const jetzt = o.jetzt?.() ?? new Date();
   if (p.live) {
     const alt = top.modul ?? { quelle_sha256: '0'.repeat(64), titel: top.name, fassung: '0', basis_bpm: p0.tempo_bpm, von_beat: 0,
@@ -300,5 +348,5 @@ export function setzeModulEin(p0: Projekt, j: ModulDateiInhalt, o: EinsetzOption
   } else if (neuTop.modul) delete (neuTop.modul as { slot?: string }).slot;
   // an inserted module is a new module: its own store id (the one of the file stays with the file)
   if (neuTop.modul) neuTop.modul.id = neueModulId(neuTop.modul, p.gruppen.length, jetzt);
-  return { projekt: p, gruppeId: neuTop.id, audio_fehlt: fehlt };
+  return { projekt: p, gruppeId: neuTop.id, audio_fehlt: fehlt, ...weg };
 }

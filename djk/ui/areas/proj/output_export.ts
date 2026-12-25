@@ -14,6 +14,7 @@ import { STILLE_DB } from './loudness_kurve.ts';
 import { kernToml } from './config.ts';
 import { AbgabeFehler, abgabeName, abgabeTags, kopiereCover, legeAb, leseAbgaben, leseCover, wandle, type Abgabe, type Cover } from '../../project/abgabe.ts';
 import { schreibeWavAusF32Stueckweise } from '../../project/recording.ts';
+import { haltePlayback } from '../../project/playback.ts';
 import { schreibeSmf, smfTempi, bendGeklemmt, SMF_BEND_MAX } from '../../project/smf.ts';
 import { dauerMs as kartenDauerMs, hatKarte, renderBpm } from '../../project/tempo_rechnung.ts';
 import { dauerSek } from '../../public/production/tempo_map.js';
@@ -23,8 +24,8 @@ import { ausgelasseneSpuren, midiTeile, kanalGeteilt, sicherName, zweistellig as
 import { spawn } from 'node:child_process';
 import {
   type AbgabeErgebnis, ECHTZEIT_ZUGABE_MS, EXPORT_AUSKLANG_MAX, EXPORT_MAX_BEATS, type ExportAntwort, type ExportMidiAntwort, type
-  ExportSpurenAntwort, belegteSpuren, brauchtEchtzeit, exportOrdnerZiel, exportSicht, exportZiel, fehl, hatDjSchluessel, hatLane,
-  pruefeAntwortZiel, reglerEinzeln, reglerReturn, returnGespeist, spitzeDbVonF32,
+  ExportSpurenAntwort, belegteSpuren, brauchtEchtzeit, exportOrdnerZiel, exportSicht, exportZiel, fehl, hatDjSchluessel, hatLane, mutedThroughGroup,
+  ohneHardware, pruefeAntwortZiel, reglerEinzeln, reglerReturn, returnGespeist, spitzeDbVonF32,
 } from './output_controls.ts';
 import type { Ausgabe } from './output.ts';
 
@@ -73,6 +74,7 @@ export async function exportiere(ag: Ausgabe, d: Record<string, unknown>): Promi
   // ohne_meta: only true; it keeps the release tags of the project out of the delivery files
   if (d.ohne_meta !== undefined && d.ohne_meta !== true) fehl('argument_ungueltig', 'ohne_meta: true expected (leave it out to write the tags)');
   const ohneMeta = d.ohne_meta === true;
+  ohneHardware(ag.offen().projekt);   // its sound comes from an input, no render has it
   // cover: the image embedded into flac, mp3, aac, ogg and opus deliveries and copied next to the master; the request field wins over the project's
   // abgabe_meta.cover, which ohne_meta leaves out. Checked here, before anything is frozen or rendered (a vanished project cover refuses the export)
   let cover: Cover | undefined;
@@ -108,7 +110,7 @@ export async function exportiere(ag: Ausgabe, d: Record<string, unknown>): Promi
       const echtzeit = await exportiereEchtzeit(ag, von, bis, gewaehlt);
       // after the real-time path has returned: it held the loading lock until its finally, and a conversion must not hold it
       if (abgaben) echtzeit.abgaben = await schreibeAbgaben(ag, echtzeit.datei, abgaben, ohneMeta ? () => ({}) : (a) => abgabeTags(lebend, a.format), cover);
-      if (cover) { const k = await coverKopie(ag, cover, echtzeit.datei); if (k) echtzeit.cover = k; }
+      if (cover) { Object.assign(echtzeit, await coverKopie(ag, cover, echtzeit.datei)); }
       if (lautZiel) pruefeAntwortZiel(echtzeit, lautZiel);
       // as the offline path: after the deliveries and the target check
       ag.ctx.log({ typ: 'proj_export', slug: ag.offen().slug, von_beat: von, bis_beat: bis, ...echtzeit });
@@ -149,7 +151,7 @@ export async function exportiere(ag: Ausgabe, d: Record<string, unknown>): Promi
         pm_limiter_db_p95: r.pm_limiter_db_p95 }),
       ...(hatDjSchluessel(p) ? { dj_schluessel: true as const } : {}), ...mitFluechtig(ziel), ...lautheit };
     if (abgaben) antwort.abgaben = await schreibeAbgaben(ag, ziel, abgaben, ohneMeta ? () => ({}) : (a) => abgabeTags(p, a.format), cover);
-    if (cover) { const k = await coverKopie(ag, cover, ziel); if (k) antwort.cover = k; }
+    if (cover) { Object.assign(antwort, await coverKopie(ag, cover, ziel)); }
     if (lautZiel) pruefeAntwortZiel(antwort, lautZiel);
     ag.ctx.log({ typ: 'proj_export', slug: jetzt.slug, nr: w.nr, von_beat: von, bis_beat: bis, ...antwort });
     nachExportLauf(ag, ziel, gewaehlt !== null);
@@ -158,11 +160,11 @@ export async function exportiere(ag: Ausgabe, d: Record<string, unknown>): Promi
 }
 
 // The cover copy next to the master is a nicety: when it fails after the render (disk full, cover deleted meanwhile) the export still succeeded, so the
-// failure is logged and the answer has no `cover` instead of the export throwing before the log entry and the tidy-up.
-async function coverKopie(ag: Ausgabe, cover: Cover, master: string): Promise<string | undefined> {
-  try { return await kopiereCover(cover, master); } catch (e) {
+// failure is logged and the answer says it as `cover_fehler` instead of `cover`, so the page and the agent see it, not only the journal.
+async function coverKopie(ag: Ausgabe, cover: Cover, master: string): Promise<{ cover: string } | { cover_fehler: string }> {
+  try { return { cover: await kopiereCover(cover, master) }; } catch (e) {
     ag.ctx.log({ typ: 'export_cover_fehler', datei: master, fehler: (e as Error).message });
-    return undefined;
+    return { cover_fehler: (e as Error).message };
   }
 }
 
@@ -423,6 +425,7 @@ export async function exportiereSpuren(ag: Ausgabe, d: Record<string, unknown>):
   }
   const gewaehlt = zielOrdner(ag, d);                                 // null: <project>/export as before
   const { von, bis } = ag.pruefeBereich(d, ['von_beat', 'bis_beat', 'abgabe', 'ordner'], undefined, true);
+  ohneHardware(ag.offen().projekt);
   if (brauchtEchtzeit(ag.offen().projekt)) {
     fehl('host_insert_echtzeit',
       'a plugin stage is active; the per-track export renders offline and cannot capture it (export the mix instead, it is captured in real time)');
@@ -431,6 +434,7 @@ export async function exportiereSpuren(ag: Ausgabe, d: Record<string, unknown>):
   let tmp: string | null = null, ziel: string | null = null, fertig = false;
   try {
     const { jetzt, p, w } = await ag.friereEinUndSchreibe('export');
+    const frei = haltePlayback(ag.zugang.arbeitsordner(), w.nr);   // every file of the set reads `w`: edits made meanwhile must not sweep it
     try {
       tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-export-'));
       ziel = exportOrdnerZiel(gewaehlt ?? path.join(jetzt.ordner, 'export'), jetzt.slug, (ag.opt.jetzt ?? (() => new Date()))(), !gewaehlt);
@@ -464,7 +468,10 @@ export async function exportiereSpuren(ag: Ausgabe, d: Record<string, unknown>):
       dateien.push({ art: 'mix', name: p.name, datei: mix.name, spitze_db: mix.spitze_db, stumm: mix.spitze_db <= STILLE_DB });
       for (const s of belegteSpuren(p, von, bis, ag.zugang.maschinenLauf?.())) {
         const kopf = { art: 'spur' as const, spur_id: s.id, nr: s.nr, name: s.name };
-        if (s.mute && !hatLane(s)) { dateien.push({ ...kopf, datei: null, spitze_db: -200, stumm: true }); continue; }   // a mute lane could un-mute it
+        if (mutedThroughGroup(p, s) || (s.mute && !hatLane(s))) {   // a mute lane of the track itself could un-mute it
+          dateien.push({ ...kopf, datei: null, spitze_db: -200, stumm: true });
+          continue;
+        }
         const einzel = ag.schreibeOhneFremdeLanes(p, s);
         let r: RenderAntwort;
         const datei = `${zwei2(s.nr)}-${sicherName(s.name)}.wav`;
@@ -491,6 +498,7 @@ export async function exportiereSpuren(ag: Ausgabe, d: Record<string, unknown>):
       return { ordner: ziel, von_beat: von, bis_beat: bis, dateien, ...(abgabe ? { abgabe } : {}), ...mitFluechtig(ziel) };
     } finally {
       ag.renderAbbruch = null;
+      frei();
       fs.rmSync(w.datei, { force: true });                             // die Export-Wiedergabe verdrängt sonst die geladene (BEHALTE 5)
       if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
       if (ziel && !fertig) { fs.rmSync(ziel, { recursive: true, force: true }); ag.datei = null; }   // the files are gone with the folder (Audit U05)

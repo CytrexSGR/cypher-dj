@@ -439,3 +439,20 @@ test('keys the grid does not use stay with the page; a hidden view and a text fi
   taste('KeyZ', { key: 'z', preventDefault: weg.preventDefault, stopPropagation: weg.stopPropagation });
   assert.ok(weg.z.pd === 0 && weg.z.sp === 0 && noten().length === 0, 'a hidden view: no note, key not consumed');
 });
+
+test('BPM, OCT and STEP are not overwritten while they are typed in; a refused entry and leaving the field bring the real value back', async () => {
+  for (const [feld, getippt] of [['bpm', '13'], ['okt', ''], ['schritt', '']]) {
+    const echt = $t(feld).value;
+    $t(feld).focus();
+    $t(feld).value = getippt;
+    w.ctx.zeichne();                              // a FOLLOW section change or a project update redraws
+    w.ereignis('/zustand/arr', { status: 0, projekt_beat: 0 });
+    assert.equal($t(feld).value, getippt, `${feld}: the typed text stays`);
+    $t(feld).value = 'x'; $t(feld).dispatch('change'); await ruhe();
+    assert.equal($t(feld).value, echt, `${feld}: refused, the real value again`);
+    $t(feld).value = getippt; $t(feld).dispatch('blur');
+    assert.equal($t(feld).value, echt, `${feld}: left, the real value again`);
+  }
+  $t('bpm').focus(); $t('bpm').value = '130'; $t('bpm').dispatch('change'); await ruhe();
+  assert.equal($t('bpm').value, '130');
+});

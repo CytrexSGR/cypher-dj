@@ -36,6 +36,14 @@ test('oeffneFensterRoh: pop-up features, focus, resize and move on request, the 
   assert.ok(oeffneFensterRoh({ adresse: '/x', name: 'n', breite: 1, hoehe: 1, fenster: ohneFokus }), 'a window manager that refuses the focus does not fail the open');
 });
 
+test('oeffneFensterRoh without a handle: noopener in the features, and the null the browser then returns means nothing', () => {
+  const { aufrufe, fenster } = attrappe(null);
+  const schirm = { availWidth: 2560, availHeight: 1400 };
+  oeffneFensterRoh({ adresse: '/#x', name: 'n', breite: 1100, hoehe: 880, fenster, schirm, ohneGriff: true, anpassen: true,
+    melde: () => { throw new Error('a window without a handle is not known to be blocked'); }, meldung: FENSTER_GESPERRT });
+  assert.deepEqual(aufrufe[0], ['/#x', 'n', 'popup,width=1100,height=880,left=730,top=260,noopener']);
+});
+
 test('device opener: a stage opens its own window with its own name and size; the instrument window is unchanged', () => {
   const { aufrufe, fenster } = attrappe({ focus() {} });
   const schirm = { availWidth: 2560, availHeight: 1400 };

@@ -71,8 +71,8 @@ class MerkmalCache:
             self._db = sqlite3.connect(":memory:")
             self._db.execute(_CREATE)
 
-    def hole(self, d: Datei) -> tuple[Merkmale, bool] | None:
-        """(features, tags_were_read) or None; a row with unreadable tags JSON counts as absent."""
+    def hole(self, d: Datei) -> tuple[Merkmale, int] | None:
+        """(features, version of the tag reader that read the tags, 0 = not read) or None; a row with unreadable tags JSON counts as absent."""
         try:
             r = self._db.execute("SELECT sha, dauer_s, tags, tags_gelesen FROM merkmale WHERE pfad=? AND groesse=? AND mtime_ns=?",
                                  (str(d.pfad), d.groesse, d.mtime_ns)).fetchone()
@@ -86,14 +86,14 @@ class MerkmalCache:
             return None
         if not isinstance(tags, dict):
             return None
-        return Merkmale(r[0], r[1], tags), bool(r[3])
+        return Merkmale(r[0], r[1], tags), int(r[3])
 
-    def lege(self, d: Datei, m: Merkmale, tags_gelesen: bool) -> None:
+    def lege(self, d: Datei, m: Merkmale, tags_gelesen: int) -> None:
         try:
             self._db.execute("DELETE FROM merkmale WHERE pfad=?", (str(d.pfad),))
             self._db.execute("INSERT INTO merkmale VALUES (?,?,?,?,?,?,?)",
                              (str(d.pfad), d.groesse, d.mtime_ns, m.sha, m.dauer_s, json.dumps(m.tags, ensure_ascii=False),
-                              1 if tags_gelesen else 0))
+                              tags_gelesen))
             self._db.commit()
         except sqlite3.Error:
             pass
@@ -169,6 +169,15 @@ def _camelot(wert: str) -> str | None:
         return None
 
 
+_ID3_RAHMEN = {"title": "TIT2", "artist": "TPE1", "album": "TALB", "genre": "TCON", "organization": "TPUB", "isrc": "TSRC",
+               "date": "TDRC", "originaldate": "TDOR", "bpm": "TBPM", "initialkey": "TKEY"}
+
+
+def _leser(pfad: Path) -> int:
+    """Version of the tag reader for this file; a cached row of a lower one is read again. 2: ID3 frames of WAV and AIFF."""
+    return 2 if pfad.suffix.lower() in (".wav", ".aif", ".aiff") else 1
+
+
 def _mutagen(pfad: Path) -> tuple[float, dict[str, str]] | None:
     """(duration, tags) via mutagen, None when mutagen is absent or does not know the file."""
     try:
@@ -188,6 +197,10 @@ def _mutagen(pfad: Path) -> tuple[float, dict[str, str]] | None:
         return None
     dauer = float(getattr(f.info, "length", 0) or 0)
     roh = f.tags or {}
+    from mutagen.id3 import ID3
+    if isinstance(roh, ID3):   # WAV and AIFF have no easy interface: their frames, under the easy names
+        roh = {name: [str(w) for frame in roh.getall(rahmen)[:1] for w in (frame.genres if rahmen == "TCON" else frame.text)]
+               for name, rahmen in _ID3_RAHMEN.items()}
 
     def erst(*keys: str) -> str | None:
         for k in keys:
@@ -253,12 +266,15 @@ def merkmale(d: Datei, cache: MerkmalCache) -> Merkmale | Auslassung:
     treffer = cache.hole(d)
     if treffer:
         m, gelesen = treffer
-        if gelesen or not _importierbar("mutagen"):
+        if gelesen >= _leser(d.pfad) or not _importierbar("mutagen"):
             return m
-        # built without mutagen, which is installed now: read the tags of this file again, no new hash
+        # built without mutagen, which is installed now, or by an older reader: read the tags of this file again, no new hash.
+        # What the analysis added stays; a tempo from the file is a fact, so the mark of the analysed one goes.
         mg = _mutagen(d.pfad)
-        m = Merkmale(m.sha, m.dauer_s, mg[1] if mg else {})
-        cache.lege(d, m, True)
+        neu = mg[1] if mg else {}
+        alt = {k: v for k, v in m.tags.items() if not ("bpm" in neu and k in ("cypher_analyse", "bpm_sicher"))}
+        m = Merkmale(m.sha, m.dauer_s, {**alt, **neu})
+        cache.lege(d, m, _leser(d.pfad))
         return m
     if not lesewerkzeuge():
         raise WerkzeugFehlt("mutagen, soundfile or ffprobe",
@@ -283,7 +299,7 @@ def merkmale(d: Datei, cache: MerkmalCache) -> Merkmale | Auslassung:
         return Auslassung(str(d.pfad), "unlesbar")
     cache.gehasht += 1
     m = Merkmale(sha, dauer, tags)
-    cache.lege(d, m, mg is not None or _importierbar("mutagen"))
+    cache.lege(d, m, _leser(d.pfad) if mg is not None or _importierbar("mutagen") else 0)
     return m
 
 

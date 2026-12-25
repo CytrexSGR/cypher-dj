@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { pultBusPfad } from '../../contract/pult.ts';
+import { pultBusPfad, pultChainExtraSlots } from '../../contract/pult.ts';
+import { CHAIN_SLOT_NAMES } from '../chain.ts';
 import { pathCorpus, assertSameMatches, frozen } from './support/regex_equivalence.mjs';
 import { PFAD, KANAL, containerVonPfad } from '../hand_operation.ts';
 import { REGLER_PFAD, FX_PFAD, EQ_PFAD, GRUPPEN_PFAD, SEND_PFAD } from '../areas/proj/mapping.ts';
@@ -156,6 +157,9 @@ test('ZIELE keeps every recorded member and adds only the new strips and the bus
   const von = (k) => dazu.filter((z) => z.startsWith(`${k}/`)).map((z) => z.slice(k.length + 1)).sort();
   for (const k of NEUE_STREIFEN) assert.deepEqual(von(k), von(NEUE_STREIFEN[0]), `${k} holds the same controls as place/5`);
   assert.deepEqual(von('bus/1'), ['fader', 'pfl'], 'the band strips of the busses: fader and PFL');
-  const rest = dazu.filter((z) => !NEUE_STREIFEN.some((k) => z.startsWith(`${k}/`)) && !pultBusPfad.some((k) => z === `${k}/fader` || z === `${k}/pfl`));
+  // effect chains: 64 knobs per further slot, on and mix of every slot
+  const kette = (z) => { const m = /^(.+)\/(bk\/\d+|on|mix)$/.exec(z); return m !== null && CHAIN_SLOT_NAMES.includes(m[1]) && (!m[2].startsWith('bk') || pultChainExtraSlots.includes(m[1])); };
+  assert.equal([...ZIELE].filter(kette).length, pultChainExtraSlots.length * 64 + CHAIN_SLOT_NAMES.length * 2);
+  const rest = dazu.filter((z) => !kette(z) && !NEUE_STREIFEN.some((k) => z.startsWith(`${k}/`)) && !pultBusPfad.some((k) => z === `${k}/fader` || z === `${k}/pfl`));
   assert.deepEqual(rest, []);
 });

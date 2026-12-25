@@ -368,6 +368,10 @@ fn neue_pruefungen() {
         assert!(matches!(f(&format!(r#"{{"id":"j","art":"jitter",{k}}}"#)), Fehler::Wert { wert, .. } if wert == w), "jitter {k}");
     }
     assert!(uebersetze(&graph(1, r#"{"id":"j","art":"jitter","rate":20,"ct":100,"db":12,"saat":65535},{"id":"a","art":"ausgang"}"#, ""), SR).is_ok());
+    for k in [r#""saat":1.5"#, r#""saat":65536"#, r#""saat":-1"#] {
+        assert!(matches!(f(&format!(r#"{{"id":"m","art":"mangler",{k}}}"#)), Fehler::Wert { wert, .. } if wert == "saat"), "mangler {k}");
+    }
+    assert!(uebersetze(&graph(1, r#"{"id":"m","art":"mangler","saat":65535},{"id":"a","art":"ausgang"}"#, ""), SR).is_ok());
     assert!(matches!(f(r#"{"id":"s","art":"svf","pole":3}"#), Fehler::Wert { ref wert, .. } if wert == "pole"));
     assert!(matches!(f(r#"{"id":"p","art":"puls","breite":0.3}"#), Fehler::UnbekannterWert { ref wert, .. } if wert == "breite"));
     assert!(matches!(f(r#"{"id":"x.y","art":"rauschen"}"#), Fehler::Id(_)));

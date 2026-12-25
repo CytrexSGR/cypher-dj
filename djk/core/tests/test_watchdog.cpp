@@ -1,6 +1,7 @@
 // Scheibe 18: WATCHDOG=1 nur bei Echtzeit-Fortschritt (ADR 016 Entscheidung 2). Ein echter Unix-Datagramm-Socket
 // steht für systemd (NOTIFY_SOCKET, auch im abstrakten Namensraum). Fehlerfall: der Callback steht (gleiche
 // Zyklenzahl) -> keine Meldung, damit systemd nach WatchdogSec tötet. Negativ-Kontrolle: ohne WATCHDOG_USEC nichts.
+// 2026-12-24: SystemdWatch, the message beside the main loop, with the main loop blocked and running.
 #include <poll.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -54,6 +55,56 @@ int main() {
   PRUEF(w.pruefe(48));       // läuft wieder
   PRUEF(hole(fd) == "WATCHDOG=1");
   PRUEF(w.gemeldet() == 2);
+  // 2026-12-24 (stall.h): a standstill that is not the core's fault is reported too; a running core needs no excuse
+  PRUEF(w.pruefe(48, true));
+  PRUEF(hole(fd) == "WATCHDOG=1");
+  PRUEF(!w.pruefe(48, false));
+  PRUEF(hole(fd).empty());
+  PRUEF(w.gemeldet() == 3 && w.ohne_fortschritt() == 5);
+
+  // 2026-12-24, the message runs beside the main loop (SystemdWatch): a JACK call of the main loop does not return while the audio
+  // server stands. One look every 50 ms with invented time; seq even = the callback is not entered.
+  {
+    constexpr int64_t ms = 1000000;
+    const auto probe = [] { return cdj::CoreProbe{'S', 'S', -1}; };
+    cdj::SystemdWatch s(200000);
+    PRUEF(s.takt_us() == 50000);
+    int64_t now = 0, beat = 0;
+    uint64_t zyklen = 0;
+    int sent = 0, looks = 0;
+    // run: callbacks and the main loop turn, or one of them does not
+    auto look = [&](int64_t until, bool callbacks, bool main_loop) {
+      sent = looks = 0;
+      for (now += 50 * ms; now <= until * ms; now += 50 * ms) {
+        if (callbacks) zyklen += 10;
+        if (main_loop) beat = now;
+        ++looks;
+        if (s.look(now, 2 * zyklen, 256 * zyklen, zyklen, beat, probe)) {
+          ++sent;
+          PRUEF(hole(fd) == "WATCHDOG=1");
+        }
+      }
+      now -= 50 * ms;
+    };
+    look(1000, true, true);
+    PRUEF(sent == looks);
+    look(2900, false, false);   // the server stands, the main loop hangs in jack_connect: every look reports
+    PRUEF(sent == looks);
+    look(3500, false, false);   // past the server limit (2 s): no more
+    PRUEF(sent <= 2);
+    look(4000, true, true);
+    PRUEF(sent == looks);
+    look(4600, false, false);   // a short standstill; the call returns right after it ends
+    look(4700, true, false);
+    PRUEF(sent == looks);       // no gap while the main loop catches up
+    look(4800, true, true);
+    PRUEF(sent == looks);
+    look(6000, true, false);    // the main loop hangs while the audio runs: silent after one watchdog time, as before
+    PRUEF(sent >= 1 && sent <= 3);
+    look(6500, true, false);
+    PRUEF(sent == 0);
+    PRUEF(hole(fd).empty());
+  }
 
   // Negativ-Kontrolle: ohne Watchdog (WATCHDOG_USEC fehlt) meldet pruefe() nie
   unsetenv("WATCHDOG_USEC");

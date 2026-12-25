@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "name": "Shift Echo / Metal Echo",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-shift-echo",
+ "werte": {
+  "knob1": 0.1667,
+  "knob2": 0.5811,
+  "knob3": 0.886,
+  "knob4": 0.4035,
+  "knob5": 0.5,
+  "knob6": 0.5,
+  "knob7": 0.6505,
+  "knob8": 0.7268,
+  "knob9": 0.5556,
+  "knob10": 0.3333,
+  "knob11": 0.65
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "dub",
+  "charakter": [
+   "metallic",
+   "bright",
+   "aggressive"
+  ],
+  "genre": [
+   "techno",
+   "hardstyle",
+   "acid"
+  ],
+  "einsatz": [
+   "build",
+   "drop"
+  ],
+  "energie": 4,
+  "text": "A large shift on the sixteenth turns a rim or an acid note into a spiralling metal tail."
+ },
+ "tags": [
+  "fx-shift-echo"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

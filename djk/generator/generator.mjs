@@ -13,7 +13,7 @@ import { kompiliere } from './src/compile.mjs';
 import { ladeKits } from './src/kit.mjs';
 import { Planer, WECHSEL_ABSTAND } from './src/planner.mjs';
 import { schreibeStatus, schreibeLebt, leseVersatz } from './src/pattern_state.mjs';
-import { leseLandung } from './src/group_storage.mjs';
+import { blendBeginn, leseLandung } from './src/group_storage.mjs';
 import { entscheide, ankerBeat, standNach, standVerpasst } from './src/landung.mjs';
 import { NeustartRegel } from './src/generation.mjs';
 import { leseTaktart, TAKTART_DATEI } from './src/taktart_file.mjs';
@@ -118,17 +118,20 @@ function felderMelden() {
   const mehrUeber = planer.ueberzaehlig.size > (gleich ? gemeldet.u : 0);
   const mehrAusser = planer.ausserhalb.size > (gleich ? gemeldet.a : 0);
   const mehrPaare = planer.ueberzaehligPaare > (gleich ? gemeldet.p : 0);
-  if (gleich && !zuwachs && !mehrUeber && !mehrAusser && !mehrPaare) return;
-  gemeldet = { nr: planer.nr, n: planer.felder.size, u: planer.ueberzaehlig.size, a: planer.ausserhalb.size, p: planer.ueberzaehligPaare, gen: planer.zielGen };
+  const mehrNoten = planer.ueberzaehligNoten > (gleich ? gemeldet.k : 0);
+  if (gleich && !zuwachs && !mehrUeber && !mehrAusser && !mehrPaare && !mehrNoten) return;
+  gemeldet = { nr: planer.nr, n: planer.felder.size, u: planer.ueberzaehlig.size, a: planer.ausserhalb.size, p: planer.ueberzaehligPaare, k: planer.ueberzaehligNoten, gen: planer.zielGen };
+  if (mehrNoten) log(`Muster ${planer.nr}: ${planer.ueberzaehligNoten} Noten verworfen (ein Beat hält mehr, als in ein Bundle passt)`);
   if (zuwachs) log(`Muster ${planer.nr}: Strudel-Felder ohne Weg in den Kern (klingen nicht): ${[...planer.felder].join(', ')}`);
   if (mehrUeber) log(`Muster ${planer.nr}: mehr als 4 Steuerungen in einem Ereignis, gezählt und nicht geschickt: ${[...planer.ueberzaehlig].join(', ')}`);
   if (mehrAusser) log(`Muster ${planer.nr}: Töne außerhalb 0..127 verworfen: ${[...planer.ausserhalb].join(', ')}`);
   if (mehrPaare) log(`Muster ${planer.nr}: ${planer.ueberzaehligPaare} Parameterpaare der niedrigsten Priorität verworfen (ein Beat passt sonst nicht in ein Bundle)`);
-  const { ueberzaehlig, ausserhalb, ueberzaehlig_paare, ...rest } = letzterStand;
+  const { ueberzaehlig, ausserhalb, ueberzaehlig_paare, ueberzaehlig_noten, ...rest } = letzterStand;
   letzterStand = { ...rest, taub: [...planer.felder], taub_gruende: taubGruende([...planer.felder], !!kit?.midi, planer.tabelle), taub_muster: planer.nr,
     ...(planer.ueberzaehlig.size ? { ueberzaehlig: planer.ueberzaehlig.size } : {}),
     ...(planer.ausserhalb.size ? { ausserhalb: [...planer.ausserhalb] } : {}),
-    ...(planer.ueberzaehligPaare ? { ueberzaehlig_paare: planer.ueberzaehligPaare } : {}) };  // Task 1.4: Cypher sieht es über studio
+    ...(planer.ueberzaehligPaare ? { ueberzaehlig_paare: planer.ueberzaehligPaare } : {}),  // Task 1.4: Cypher sieht es über studio
+    ...(planer.ueberzaehligNoten ? { ueberzaehlig_noten: planer.ueberzaehligNoten } : {}) };
   status(letzterStand);
 }
 
@@ -222,7 +225,7 @@ function musterLesen(erstes = false) {   // erstes: the read from the first /uhr
   const jetztB = uhr ? beatJetzt() : -Infinity;
   const vorab = planer.abFuer(jetztB);
   const versatz = leseVersatz(path.dirname(opt.muster));   // task 5.1; the anchor stays the switch bar (inner time + .late)
-  const anker = ankerBeat({ art, zielBeat: landung?.ziel_beat, vorab });
+  const anker = blendBeginn(path.dirname(opt.muster), ankerBeat({ art, zielBeat: landung?.ziel_beat, vorab }), erstes);
   const r = kompiliere(text, { anker: (Number.isFinite(anker) ? anker / planer.proTakt : 0) - versatz });
   if (r.fehler) {
     log(`${opt.muster}: ${r.fehler} (das alte Muster bleibt)`);
@@ -263,6 +266,9 @@ sock.on('message', (buf) => {
       musterLesen(true);
       wecke();
       setInterval(lebt, LEBT_TAKT_MS).unref();   // only after the first /uhr: before it the process names no target
+    } else if (planer.clockWentBack(uhr.beat)) {   // no /e/neustart comes with it (generation 0); the page server announces the stream then
+      log(`the clock went back to beat ${uhr.beat.toFixed(1)}: planning starts over`);
+      wecke();
     }
   } else if (m.adresse === '/k/willkommen') {
     neustartRegel.willkommen(m.werte[1]);
@@ -272,7 +278,7 @@ sock.on('message', (buf) => {
     planer.vergiss();
     wecke();
   } else if (m.adresse === '/erz/quittung' && m.werte[0] === STROM && m.werte[5] > 0) {
-    log(`Sendung ${m.werte[1]}: ${m.werte[5]} Ereignisse zu spät`);
+    log(`Sendung ${m.werte[1]}: ${m.werte[5]} Ereignisse zu spät oder Schlange voll`);
   }
 });
 

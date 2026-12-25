@@ -179,6 +179,13 @@ djk/ui/tests/gewissen_route.test.mjs	bound	strom === 3	test
 djk/ui/tests/gewissen_ruf_route.test.mjs	bound	strom === 5	test
 djk/ui/tests/golden/projekte/generate.mjs	array_size	plaetze[3]	test
 djk/ui/tests/golden_projekte.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/grab.test.mjs	array_size	places[2]	test
+djk/ui/tests/grab.test.mjs	array_size	places[4]	test
+djk/ui/tests/grab.test.mjs	array_size	places[5]	test
+djk/ui/tests/grab.test.mjs	array_size	places[5]	test
+djk/ui/tests/grab.test.mjs	array_size	places[6]	test
+djk/ui/tests/grab.test.mjs	array_size	plaetze[2]	test
+djk/ui/tests/grab.test.mjs	array_size	pultContainerPfad[4]	test
 djk/ui/tests/graph_view.test.mjs	member_list	'deck/1', 'deck/2'	test
 djk/ui/tests/graph_latency.test.mjs	member_list	'deck/1', 'deck/2'	test
 djk/ui/tests/graph_latency.test.mjs	member_list	'deck/1', 'deck/2'	test
@@ -454,6 +461,9 @@ djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
 djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
 djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
 djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
+djk/ui/tests/production_clips.test.mjs	array_size	spuren[2]	test
 djk/ui/tests/production_edit_tools.test.mjs	bound	spuren[0].clips.length === 2	test
 djk/ui/tests/production_edit_tools.test.mjs	bound	spuren[0].clips.length === 2	test
 djk/ui/tests/production_edit_tools.test.mjs	bound	spuren[0].clips.length === 2	test
@@ -708,6 +718,7 @@ djk/ui/tests/project_merge.test.mjs	array_size	spuren[3]	test
 djk/ui/tests/project_merge.test.mjs	array_size	spuren[3]	test
 djk/ui/tests/project_merge.test.mjs	array_size	spuren[3]	test
 djk/ui/tests/project_merge.test.mjs	array_size	spuren[4]	test
+djk/ui/tests/project_merge_follower.test.mjs	array_size	spuren[3]	test
 djk/ui/tests/check_w7_measure.test.mjs	member_list	'A', 'B', 'C'	test
 djk/ui/tests/pult_lists.test.mjs	array_size	PLAYER_PATHS[3]	test
 djk/ui/tests/pult_lists.test.mjs	member_list	'bus/1', 'bus/2'	test
@@ -887,8 +898,10 @@ djk/ui/tests/session_state.test.mjs	array_size	plaetze[2]	test
 djk/ui/tests/session_state.test.mjs	array_size	plaetze[3]	test
 djk/ui/tests/set_buch.test.mjs	bound	strom === 5	test
 djk/ui/tests/set_project.test.mjs	bound	strom === 5	test
+djk/ui/tests/set_project_window.test.mjs	array_size	pultContainerPfad[2]	test
 djk/ui/tests/snap_view.test.mjs	member_key	'deck/1': -4	test
 djk/ui/tests/snap_view.test.mjs	member_key	'deck/1': -4	test
+djk/ui/tests/snap_back.test.mjs	bound	fxSent.length > 2	test
 djk/ui/tests/snap_model.test.mjs	member_key	'deck/1': -4	test
 djk/ui/tests/snap_model.test.mjs	member_key	'deck/1': -4	test
 djk/ui/tests/snap_model.test.mjs	member_key	'deck/1': -4	test

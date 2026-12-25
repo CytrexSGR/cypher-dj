@@ -68,3 +68,56 @@ export function setAudio(liveOrdner: string): { audio: SetAudio; schreibe(projek
     },
   };
 }
+
+/** Where the samples of one of our recordings lie (float32 stereo 48 kHz); null for anything else. */
+async function datenVon(datei: string): Promise<{ ab: number; frames: number } | null> {
+  const f = await fs.promises.open(datei);
+  try {
+    const k = Buffer.alloc(4096);
+    const { bytesRead } = await f.read(k, 0, k.length, 0);
+    const groesse = (await f.stat()).size;
+    if (k.toString('ascii', 0, 4) !== 'RIFF' || k.toString('ascii', 8, 12) !== 'WAVE') return null;
+    let passt = false;
+    for (let i = 12; i + 8 <= bytesRead;) {
+      const id = k.toString('ascii', i, i + 4), n = k.readUInt32LE(i + 4);
+      if (id === 'fmt ') passt = k.readUInt16LE(i + 10) === 2 && k.readUInt32LE(i + 12) === RATE && k.readUInt16LE(i + 22) === 32;
+      if (id === 'data') return passt ? { ab: i + 8, frames: Math.floor(Math.min(n, groesse - i - 8) / 8) } : null;
+      i += 8 + n + (n % 2);
+    }
+    return null;
+  } finally { await f.close(); }
+}
+
+/** Cuts `frames` frames from frame `von` of a recording (its segments one after the other) into a new WAV `ziel`, without blocking the server; what lies
+ *  past the end is silence. The recording is only read. null: a file of it cannot be read. */
+export async function schneide(dateien: string[], von: number, frames: number, ziel: string): Promise<{ sha256: string } | null> {
+  const h = crypto.createHash('sha256');
+  const aus = await fs.promises.open(ziel, 'wx');
+  const schreibe = async (b: Buffer): Promise<void> => { h.update(b); await aus.write(b); };
+  try {
+    await schreibe(wavKopf(frames));
+    const puf = Buffer.alloc(1 << 20);
+    let anfang = 0, rest = frames;
+    for (const datei of dateien) {
+      if (rest <= 0) break;
+      const d = await datenVon(datei);
+      if (!d) return null;
+      let im = Math.max(0, von + (frames - rest) - anfang);
+      if (im < d.frames) {
+        const f = await fs.promises.open(datei);
+        try {
+          while (rest > 0 && im < d.frames) {
+            const n = Math.min(puf.length / 8, rest, d.frames - im);
+            const { bytesRead } = await f.read(puf, 0, n * 8, d.ab + im * 8);
+            if (bytesRead < n * 8) return null;
+            await schreibe(puf.subarray(0, n * 8));
+            im += n; rest -= n;
+          }
+        } finally { await f.close(); }
+      }
+      anfang += d.frames;
+    }
+    while (rest > 0) { const n = Math.min(puf.length / 8, rest); await schreibe(Buffer.alloc(n * 8)); rest -= n; }
+    return { sha256: h.digest('hex') };
+  } finally { await aus.close(); }
+}

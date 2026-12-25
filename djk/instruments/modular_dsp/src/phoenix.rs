@@ -13,8 +13,9 @@
 //! frequency of slot 0; under MORPH the centres mix in log. `s = 0` leaves the frequencies untouched.
 //!
 //! Per voice: a note-on (rising `trig`) latches the sound, sets the playhead to `pos` and starts every partial from a fixed
-//! golden-ratio phase. Every `TICK` samples the control step reads the two frames around the playhead, interpolates frequency and
-//! amplitude, applies the ratio and TILT (the weights, then one gain that keeps the energy of the partials, so TILT is level neutral), mutes what is at or above 0.45 * 48 kHz, scales all amplitudes to the file's level bound
+//! golden-ratio phase; a voice struck while it
+//! sounds fades its old sound out over `AUSBLENDEN` samples under the new one. Every `TICK` samples the control step reads the two
+//! frames around the playhead, interpolates frequency and amplitude, applies the ratio and TILT (the weights, then one gain that keeps the energy of the partials, so TILT is level neutral), mutes what is at or above 0.45 * 48 kHz, scales all amplitudes to the file's level bound
 //! (`summe_max`) and sets linear ramps for amplitude and phase increment over the next tick. A voice that never had a note, or
 //! whose gate fell more than `ausklang` ms ago, returns 0 at once and does no work.
 //!
@@ -28,6 +29,8 @@ use crate::phoenix_rauschen::{plan, Rauschen};
 pub const MAX_TEILTOENE: usize = 64;
 /// Samples between two control steps.
 pub const TICK: usize = 32;
+/// Samples over which the old sound of a voice that is struck while it sounds fades out.
+const AUSBLENDEN: usize = 2 * TICK;
 /// Files per node.
 pub const MAX_DATEIEN: usize = 8;
 const SR: f32 = 48_000.0;
@@ -123,6 +126,9 @@ pub struct PhoenixStimme {
     /// samples since the gate fell (0 while it is up)
     loslass: u64,
     aktiv: bool,
+    /// the old sound of a voice struck while it sounded, already faded out; `rest` samples of it are still to be played
+    nachklang: [f32; AUSBLENDEN],
+    rest: usize,
     erster_tick: bool,
     trig_vor: bool,
 }
@@ -133,7 +139,7 @@ impl PhoenixStimme {
             phase: [0; MAX_TEILTOENE], inc: [0.0; MAX_TEILTOENE], inc_schritt: [0.0; MAX_TEILTOENE], amp: [0.0; MAX_TEILTOENE],
             amp_schritt: [0.0; MAX_TEILTOENE], kopf: 0.0, kopf_b: 0.0, klang: 0, klang_b: 0, n: 0, rausch_frame: 0, rausch_gain: 0.0,
             rausch_frame_b: 0, morph: 0.0, vel: 1.0,
-            zaehler: 0, loslass: 0, aktiv: false, erster_tick: false, trig_vor: false,
+            zaehler: 0, loslass: 0, aktiv: false, nachklang: [0.0; AUSBLENDEN], rest: 0, erster_tick: false, trig_vor: false,
         }
     }
 }
@@ -191,6 +197,8 @@ impl<const N: usize> Phoenix<N> {
         let flanke = trig && !s.trig_vor;
         s.trig_vor = trig;
         if flanke {
+            // the new note starts from zero amps and fresh noise: without the fade the old sound would end in one sample
+            if s.aktiv { ausblenden(s, &mut self.rauschen[v], &mut self.rauschen_b[v], dateien); } else { s.rest = 0; }
             let letzte = dateien.len() - 1;
             s.klang = (endlich(e.klang, 0.0, 7.0).round() as usize).min(letzte);
             s.klang_b = (endlich(e.klang_b, 0.0, 7.0).round() as usize).min(letzte);
@@ -230,34 +238,61 @@ impl<const N: usize> Phoenix<N> {
             tick(s, &self.e, e, datei, datei_b);
         }
         s.zaehler += 1;
-        let mut aus = 0.0f32;
-        for k in 0..s.n {
-            // the ramps move first, then the sample is read at the phase before its increment (the order of the reference)
-            if s.amp[k] == 0.0 && s.amp_schritt[k] == 0.0 {
-                // a silent slot keeps turning at its held (or still ramping) increment, so a later birth starts from the phase the reference has
-                s.inc[k] += s.inc_schritt[k];
-                s.phase[k] = s.phase[k].wrapping_add(s.inc[k] as u32);
-                continue;
-            }
-            s.amp[k] += s.amp_schritt[k];
-            s.inc[k] += s.inc_schritt[k];
-            aus += sinus(s.phase[k]) * s.amp[k];
-            s.phase[k] = s.phase[k].wrapping_add(s.inc[k] as u32);
+        let mut aus = abtasten(s, &mut self.rauschen[v], &mut self.rauschen_b[v], datei, datei_b) * s.vel;
+        if s.rest > 0 {
+            aus += s.nachklang[AUSBLENDEN - s.rest];
+            s.rest -= 1;
         }
-        if s.rausch_gain > 0.0 {
-            let m = s.morph;
-            if m < 1.0 {
-                let (_, _, resid) = datei.frame(s.rausch_frame);
-                aus += self.rauschen[v].naechstes(resid, &datei.kanten, s.rausch_gain * (1.0 - m));
-            }
-            if m > 0.0 {
-                let (_, _, resid) = datei_b.frame(s.rausch_frame_b);
-                aus += self.rauschen_b[v].naechstes(resid, &datei_b.kanten, s.rausch_gain * m);
-            }
-        }
-        let aus = aus * s.vel;
         if aus.is_finite() { aus } else { 0.0 }
     }
+}
+
+/// One sample of the partials and the noise of a voice, before the velocity.
+fn abtasten(s: &mut PhoenixStimme, rauschen: &mut Rauschen, rauschen_b: &mut Rauschen, datei: &PhoenixDatei, datei_b: &PhoenixDatei) -> f32 {
+    let mut aus = 0.0f32;
+    for k in 0..s.n {
+        // the ramps move first, then the sample is read at the phase before its increment (the order of the reference)
+        if s.amp[k] == 0.0 && s.amp_schritt[k] == 0.0 {
+            // a silent slot keeps turning at its held (or still ramping) increment, so a later birth starts from the phase the reference has
+            s.inc[k] += s.inc_schritt[k];
+            s.phase[k] = s.phase[k].wrapping_add(s.inc[k] as u32);
+            continue;
+        }
+        s.amp[k] += s.amp_schritt[k];
+        s.inc[k] += s.inc_schritt[k];
+        aus += sinus(s.phase[k]) * s.amp[k];
+        s.phase[k] = s.phase[k].wrapping_add(s.inc[k] as u32);
+    }
+    if s.rausch_gain > 0.0 {
+        let m = s.morph;
+        if m < 1.0 {
+            let (_, _, resid) = datei.frame(s.rausch_frame);
+            aus += rauschen.naechstes(resid, &datei.kanten, s.rausch_gain * (1.0 - m));
+        }
+        if m > 0.0 {
+            let (_, _, resid) = datei_b.frame(s.rausch_frame_b);
+            aus += rauschen_b.naechstes(resid, &datei_b.kanten, s.rausch_gain * m);
+        }
+    }
+    aus
+}
+
+/// Renders what the voice would have played next, faded to zero, into `nachklang` (with what is left of an earlier one).
+fn ausblenden(s: &mut PhoenixStimme, rauschen: &mut Rauschen, rauschen_b: &mut Rauschen, dateien: &[PhoenixDatei]) {
+    let datei = &dateien[s.klang.min(dateien.len() - 1)];
+    let datei_b = &dateien[s.klang_b.min(dateien.len() - 1)];
+    // the old sound stands still: a ramp that ran past its tick would overshoot
+    s.amp_schritt = [0.0; MAX_TEILTOENE];
+    s.inc_schritt = [0.0; MAX_TEILTOENE];
+    let mut alt = [0.0f32; AUSBLENDEN];
+    for (i, a) in alt.iter_mut().enumerate() {
+        let w = 1.0 - (i + 1) as f32 / AUSBLENDEN as f32;
+        let x = abtasten(s, rauschen, rauschen_b, datei, datei_b) * s.vel * w;
+        *a = if x.is_finite() { x } else { 0.0 };
+        if i < s.rest { *a += s.nachklang[AUSBLENDEN - s.rest + i]; }
+    }
+    s.nachklang = alt;
+    s.rest = AUSBLENDEN;
 }
 
 /// One sound read at its playhead: per slot the frequency after the key ratio, the interpolated amp, whether the slot sounds, and the

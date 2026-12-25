@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "name": "Pump / quarter breathe",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-pump",
+ "werte": {
+  "knob1": 0.7,
+  "knob2": 0.5714,
+  "knob3": 0.5,
+  "knob4": 0.0,
+  "knob5": 0.5,
+  "knob6": 0.0,
+  "knob7": 0.3979,
+  "knob8": 1.0,
+  "knob9": 0.6042
+ },
+ "beschreibung": {
+  "art": "compressor",
+  "unterart": "sidechain",
+  "charakter": [
+   "smooth",
+   "transparent"
+  ],
+  "genre": [
+   "house",
+   "tech_house",
+   "techno"
+  ],
+  "einsatz": [
+   "breakdown",
+   "build",
+   "drop"
+  ],
+  "energie": 2,
+  "text": "Dips on every beat and comes back evenly: keeps a pad or a whole loop breathing when the kick is out."
+ },
+ "tags": [
+  "fx-pump"
+ ],
+ "notiz": "Set from the musical job and measured on rendered loops (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

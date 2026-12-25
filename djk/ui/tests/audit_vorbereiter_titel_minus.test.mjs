@@ -23,6 +23,7 @@ for (const titel of ['-ZIQ-', '-intro-', '--x', 'Gamma – y']) {
       'ap.add_argument("--titel", default=None)',
       'ap.add_argument("--bestand", default=None)',
       'ap.add_argument("--nur-analyse", action="store_true")',
+      'ap.add_argument("--faeden", type=int, default=8)',
       'a = ap.parse_args()',
       'print(json.dumps({"status": "vorhanden" if a.titel is not None else "fehler", "material_id": "x", "titel": a.titel}))',
     ].join('\n'));

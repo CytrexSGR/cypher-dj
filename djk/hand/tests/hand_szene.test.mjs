@@ -81,9 +81,19 @@ test('stille: sends the _vor_stille snapshot before the first silence', async (t
   assert.ok(!r.isError, r.content[0].text);
   const posts = gesehen.filter((x) => x.methode === 'POST');
   assert.deepEqual(posts[0], { methode: 'POST', pfad: '/szene', quelle: 'cypher', koerper: { aktion: 'sichern', name: '_vor_stille' } });
-  assert.ok(posts.slice(1).every((x) => x.pfad === '/strudel' || x.pfad === '/schwarm' || x.pfad === '/verhalten'));   // /schwarm: the swarm stop between snapshot and silence
+  assert.ok(posts.slice(1).every((x) => ['/strudel', '/schwarm', '/verhalten', '/fahrplan'].includes(x.pfad)));   // between snapshot and silence: the plan halt, the swarm stop
+  assert.ok(posts.findIndex((x) => x.pfad === '/fahrplan') < posts.findIndex((x) => x.pfad === '/strudel'), 'the plan halts before the first silence');
   assert.ok(posts.length >= 2);
   assert.match(r.content[0].text, /_vor_stille/);
+});
+
+test('stille without alles: a track that still writes a pattern is named with its bar', async (t) => {
+  const spuren = [{ name: 'riser', quelle: 'cypher', anker_beat: 32, fahrten: [{ ziel: 'strom:2', ab_takt: 3, muster: 's("hh")' }] },
+    { name: 'done', quelle: 'cypher', anker_beat: 0, fahrten: [{ ziel: 'strom:2', ab_takt: 1, muster: 's("bd")' }] }];
+  const { c } = await aufbau(t, (m, u) => (u === '/spur' ? [200, spuren] : u === '/lage' ? [200, { uhr: { beat: 16, bpm: 128 } }] : [200, { ok: true }]));
+  const r = await c.callTool({ name: 'stille', arguments: {} });
+  const j = JSON.parse(r.content[0].text);
+  assert.deepEqual((j.writes_again ?? []).map((w) => [w.name, w.takt]), [['riser', 11]], r.content[0].text);
 });
 
 test('stille: a failed snapshot never stops the silence and is reported in the answer', async (t) => {

@@ -25,6 +25,7 @@ export const ART_JE_ADRESSE: Record<string, string> = {
 // rest together. Neither carries a decision, both are meters.
 export const NICHT_INS_JOURNAL = new Set([
   '/uhr', '/zustand/kern', '/zustand/deck', '/zustand/komp', '/zustand/ein', '/pegel', '/zustand/mix', '/zustand/spektrum',
+  '/zustand/chain',   // effect chains: one line per slot twice a second (cost and sleep), a meter; /e/chain_overload is the decision and is journalled
   '/zustand/mod',   // strand 6: 25 Hz per modulator (up to 16 = 400 lines per second), a meter, no decision
   '/zustand/arr/midi',   // strand 7 task 3.3: MIDI stage counters, 2 Hz per track with a stage (up to 128 = 256 lines per second), a reading, no decision
   '/e/ins_gr',   // 1.10 slice 4a: gain reduction of up to 12 insert stages at 20 Hz = 240 lines per second, a meter, no decision

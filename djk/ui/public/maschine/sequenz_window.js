@@ -12,7 +12,7 @@ import { pultPlaceIds } from '../pult.js';
 import { sequenzAnsicht, kopfSchritt, fensterVon, zellKlasse } from './sequenz_model.js';
 import { bearbeitMuster } from './model.js';
 import { bereichVon } from './area_choice.js';
-import { feldLabel } from './tracks_field.js';
+import { rowLabel } from './tracks_field.js';
 import { taktKlassen } from './schritt_grid.js';
 import { geisterSchritte, geisterNoten, baueEinzaehler } from './recording_leiste.js';
 import { baueBearbeiter } from './deck_bearbeiten.js';
@@ -106,7 +106,7 @@ export function baueSequenzFenster(slot, opt) {
       b.zeile.classList.toggle('stumm', z.stumm);
       b.zeile.title = `${z.spur?.name || `${pultPlaceIds[platz - 1]}.${z.nr}`} · pattern ${z.slot}${z.stumm ? ' (muted)' : ''}`;
       if (v.art === 'raster') {
-        const t = feldLabel(z.spur, z.nr);
+        const t = rowLabel(z.spur, z.nr);
         if (b.kopf.textContent !== t) b.kopf.textContent = t;
         b.kopf.classList.toggle('an', z.spielt && z.hat);
         b.kopf.setAttribute('aria-pressed', String(z.stumm));

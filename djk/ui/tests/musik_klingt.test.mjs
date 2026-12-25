@@ -56,3 +56,10 @@ test('klangZeuge: the master peak of the last 2 s from the unthrottled buffer; k
   assert.equal(klingt.call(o), true);
   assert.equal(klangZeuge.call(falsch({ pegelPuffer: { lies: () => ({ master: { n: 1, max_db: -200, median_db: null } }) } })).masterSpitzeDb2s, -200);
 });
+
+// the ramps of places 3 and 4 are keyed by their strips pad/1 and pad/2
+import { seqRampeLaeuft } from '../areas/live/controls.ts';
+test('seqRampeLaeuft: a ramp of Cypher on the strip of place 3 counts', () => {
+  const o = { seqPlaetzeOffen: () => ({ seq: new Set([3]) }), kern: { uhr: { beat: 10 } }, fahrtEnde: new Map([['pad/1/fader', [{ id: 1, ab: 12, dauer: 4 }]]]) };
+  assert.equal(seqRampeLaeuft.call(o, 3), true);
+});

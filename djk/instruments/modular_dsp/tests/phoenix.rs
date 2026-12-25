@@ -395,6 +395,49 @@ fn spreiz_null_laesst_die_frequenzen_und_eins_quadriert_das_verhaeltnis() {
     assert!(lauf(&y, 300.0) < 0.005 && lauf(&y, 200.0) < 0.005);
 }
 
+/// Plays voice 0 for `n` samples with the gate held and strikes it again at sample `neu` (trig low in between).
+fn restrike(ph: &mut Phoenix, d: &[PhoenixDatei], mut e: Eingabe, neu: usize, n: usize) -> Vec<f32> {
+    (0..n).map(|i| { e.trig = if i == 0 || i == neu { 1.0 } else { 0.0 }; ph.prozess(0, &e, d) }).collect()
+}
+
+fn largest_step(y: &[f32]) -> f32 { y.windows(2).fold(0.0f32, |m, w| m.max((w[1] - w[0]).abs())) }
+
+#[test]
+fn a_restrike_of_a_sounding_voice_does_not_click() {
+    let d = [eine_sinus("restrike", 220.0)];
+    let mut ph = Phoenix::neu(&Einstellung::default());
+    let steady = spiele(&mut ph, &d, eingabe(), 24_000);
+    let limit = 1.7 * largest_step(&steady[9000..]);
+    // strike again at a positive and at a negative peak of the held note
+    for range in [(10_000..10_048, 1.0f32), (10_000..10_048, -1.0)] {
+        let neu = range.0.clone().max_by(|&a, &b| (steady[a] * range.1).total_cmp(&(steady[b] * range.1))).unwrap() + 1;
+        let mut ph = Phoenix::neu(&Einstellung::default());
+        let y = restrike(&mut ph, &d, eingabe(), neu, 24_000);
+        let step = largest_step(&y[neu - 1..neu + 300]);
+        assert!(step <= limit, "restrike at {neu}: step {step}, steady limit {limit}");
+    }
+}
+
+#[test]
+fn a_restrike_does_not_cut_the_noise_tail() {
+    let d = [datei("restrike_noise", 2, 1, 220.0, 0.1, |_, _| (1000.0, 0.0))];
+    let mut ph = Phoenix::neu(&Einstellung::default());
+    let y = restrike(&mut ph, &d, Eingabe { rauschen: 1.0, ..eingabe() }, 10_000, 10_100);
+    let after = rms(&y[10_000..10_016]);
+    assert!(after > 0.05, "the noise dropped out on the restrike: rms {after}");
+}
+
+/// Beyond the short fade of the old sound a restrike is, bit for bit, the first strike of a voice.
+#[test]
+fn after_the_fade_a_restrike_sounds_like_a_first_strike() {
+    let d = [datei("restrike_same", 8, 5, 220.0, 0.05, |fr, k| (220.0 * (k + 1) as f32, 0.05 + 0.005 * fr as f32))];
+    let e = Eingabe { rauschen: 1.0, ..eingabe() };
+    let first = spiele(&mut Phoenix::neu(&Einstellung::default()), &d, e, 4000);
+    let y = restrike(&mut Phoenix::neu(&Einstellung::default()), &d, e, 7001, 11_001);
+    assert_eq!(&y[..4000], &first[..], "the first strike itself");
+    assert_eq!(&y[7001 + 64..], &first[64..]);
+}
+
 #[test]
 fn spreiz_schiebt_slots_ueber_045_sr_in_die_stille_und_ungestimmt_nimmt_slot_null() {
     let d = [datei("spreiz_decke", 2, 2, 100.0, 0.0, |_, k| (if k == 0 { 100.0 } else { 3000.0 }, 0.1))];

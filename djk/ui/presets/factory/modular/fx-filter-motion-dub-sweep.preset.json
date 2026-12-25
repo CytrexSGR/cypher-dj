@@ -1,0 +1,69 @@
+{
+ "schema": 1,
+ "name": "Filter Motion / dub sweep",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-filter-motion",
+ "werte": {
+  "knob1": 0.2839,
+  "knob2": 0.7,
+  "knob3": 0.6944,
+  "knob4": 0.0,
+  "knob5": 0.5714,
+  "knob6": 0.0,
+  "knob7": 1.0,
+  "knob8": 0.2083,
+  "knob9": 0.6667,
+  "knob10": 0.0,
+  "knob11": 1.0,
+  "knob12": 0.4,
+  "knob13": 1.0,
+  "knob14": 0.3125,
+  "knob15": 0.0,
+  "knob16": 0.0,
+  "knob17": 0.0,
+  "knob18": 0.08,
+  "knob19": 0.22,
+  "knob20": 0.42,
+  "knob21": 0.62,
+  "knob22": 0.8,
+  "knob23": 0.94,
+  "knob24": 1.0,
+  "knob25": 0.94,
+  "knob26": 0.8,
+  "knob27": 0.62,
+  "knob28": 0.42,
+  "knob29": 0.22,
+  "knob30": 0.08,
+  "knob31": 0.0,
+  "knob32": 0.0
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "sweep",
+  "charakter": [
+   "deep",
+   "warm",
+   "evolving"
+  ],
+  "genre": [
+   "dub",
+   "dnb",
+   "downtempo",
+   "minimal"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro",
+   "transition"
+  ],
+  "energie": 2,
+  "text": "One slow rise and fall over two bars with a singing resonance, smooth between the steps: for chords, skanks and echo tails."
+ },
+ "tags": [
+  "fx-filter-motion"
+ ],
+ "notiz": "Set from the musical job and measured on rendered loops (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

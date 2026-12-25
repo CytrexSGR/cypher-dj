@@ -83,6 +83,7 @@ struct Eintrag {
   Taste taste;
   ArrAktion arr_aktion;      // ZielArt::arr (D1 K1)
   uint8_t stufen;            // art taste at a continuous control (range 0..1): N equidistant positions, 2..16; 0 = off
+  bool hold;                 // §7.2 hold: art taste at a switch or a 0..1 control: 1 while the button is held, 0 after its release
   int8_t makro;              // ZielArt::steuermakro: index into Mapping::makro, otherwise -1
   bool endlos;               // §7.2 endlos: an absolut CC at a regler is the step counter of an endless encoder; the hand path turns it into deltas
   float faktor;              // §7.2 faktor 0.25..8, default 1: sensitivity of an endless encoder (art absolut or relativ at a regler)

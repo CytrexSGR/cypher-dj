@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-from generate_pult_source import PLACEHOLDER, PultFehler, WURZEL, members, range_max
+from generate_pult_source import PLACEHOLDER, PultFehler, WURZEL, chain_extra_slots, members, range_max
 from generate_pult_tables import _entity_paths, entity_alternation, number_pattern
 
 
@@ -49,6 +49,12 @@ def _schema_lines(d: dict) -> tuple[dict, list[tuple[str, str]]]:
 
 _PLACE_ITEM = r"(?:deck|pad|place|loops)/(?:\[[^\]]*\]|\d+|\((?:[^()]|\([^()]*\))*\))"
 PLACE_RUN = re.compile(rf"(?<=[(|]){_PLACE_ITEM}(?:\|{_PLACE_ITEM})*(?![/\w\[(])")
+CHAIN_SLOT_RUN = re.compile(r"\\\\\.\[2-[1-9]\]")   # the slot suffix `\.[2-n]` in the JSON text of the pattern line
+
+
+def chain_slot_pattern(d: dict) -> str:
+    """The suffix of a chain slot behind slot 1 as a regex: `.2` up to `.<chain_slots>`."""
+    return r"\." + number_pattern(2, d["chain_slots"])
 
 
 def regler_places_rewrite(d: dict, lines: list[str]) -> None:
@@ -62,6 +68,10 @@ def regler_places_rewrite(d: dict, lines: list[str]) -> None:
     lines[at], n = PLACE_RUN.subn(lambda m: place_alt, lines[at])
     if n < 1:
         raise PultFehler("defs.schema.json: regler_pfad holds no place alternatives")
+    slots = json.dumps(chain_slot_pattern(d))[1:-1]   # as the pattern line spells it (JSON escapes)
+    lines[at], n = CHAIN_SLOT_RUN.subn(lambda m: slots, lines[at])
+    if n < 1:
+        raise PultFehler("defs.schema.json: regler_pfad holds no chain slot alternatives")
 
 
 def schema_rewrite(d: dict, text: str) -> str:
@@ -110,7 +120,7 @@ def schema_fragments(d: dict) -> list[str]:
             f"({place_alt})/gate/", f"{entity_alternation(d, 'stream')}/bk/", f"{entity_alternation(d, 'stream')}/komp/",
             f"{entity_alternation(d, 'alias_stream')}/(fader", f"spur/{number_pattern(1, range_max(d, 'pools.arr_tracks'))}/(fader",
             f"grp/{number_pattern(1, range_max(d, 'pools.groups'))}/(fader", f"ret/{ret}/(fader", f")/send/{ret}|",
-            f"/bk/{number_pattern(1, range_max(d, 'bk'))}"]
+            f"/bk/{number_pattern(1, range_max(d, 'bk'))}", chain_slot_pattern(d)]
 
 
 def _schema_text(root: Path) -> str:
@@ -126,7 +136,7 @@ OSC_LIST = re.compile(r'("liste": )(\[[^\]]*\])(, "template": )(\[[^\]]*\])')
 OSC_ADDRESS = re.compile(r'"adresse": "([^"]+)"')
 OSC_FIELD_NAME = re.compile(r'\{"name": "([^"]+)"')
 OSC_VALUE_NAME = re.compile(r'^\s*"([^"]+)": \{')
-OSC_PLACEHOLDERS = ("place_strip", "place", "instrument_stream", "bus", "send", "player", "alias_stream")
+OSC_PLACEHOLDERS = ("place_strip", "place", "instrument_stream", "bus", "send", "player", "alias_stream", "chain_slot")
 
 
 def _osc_values(d: dict, placeholder: str) -> list[str]:
@@ -145,6 +155,8 @@ def _osc_values(d: dict, placeholder: str) -> list[str]:
         return [str(n) for n, _ in members(d, "players")]
     if placeholder == "alias_stream":
         return [str(n) for n in d["alias_stroeme"]]
+    if placeholder == "chain_slot":   # the names of the chain slots behind slot 1 (<strip>.<n>)
+        return chain_extra_slots(d)
     raise PultFehler(f"unknown placeholder <{placeholder}>")
 
 

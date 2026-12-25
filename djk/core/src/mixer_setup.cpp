@@ -11,9 +11,37 @@
 
 #include "cypherdj/pult_table.h"
 
+#include <ctime>
+
 namespace cdj {
 
 static_assert(cypherdj::dsp::kAnzahlSends == PULT_SENDS, "pult.json sends: dsp channel_strip.h kAnzahlSends and the Regler enum send_1..send_N follow by hand");
+
+namespace {
+
+int64_t thread_ns() noexcept {   // the cost reading of the chain slots, as graph_factory.cpp does it
+  timespec t{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+  return static_cast<int64_t>(t.tv_sec) * 1000000000 + t.tv_nsec;
+}
+
+// "<slot>/on", "<slot>/mix", "<strip>/order" -> role, chain strip (kanal) and slot (feld)
+MixZuweisung chain_zuweisung(const char* pfad, sw::Rolle rolle) noexcept {
+  const std::string_view p(pfad);
+  const size_t at = p.rfind('/');
+  int strip = -1, slot = 0;
+  if (at == std::string_view::npos || !chain_slot_of(p.substr(0, at), strip, slot)) {
+    std::fprintf(stderr, "mixer: %s names no chain slot of pult.json\n", pfad);
+    std::abort();
+  }
+  MixZuweisung z;
+  z.rolle = rolle == sw::Rolle::chain_on ? MixRolle::chain_on : rolle == sw::Rolle::chain_mix ? MixRolle::chain_mix : MixRolle::chain_order;
+  z.kanal = static_cast<int8_t>(strip);
+  z.feld = static_cast<int8_t>(slot);
+  return z;
+}
+
+}  // namespace
 
 // K9: the channel names are the paths of pult.json: containers first, then the buses.
 int Mixer::kanal_index(const char* name) {
@@ -40,9 +68,19 @@ Mixer::Mixer(const sw::ReglerTabelle& tab) : tab_(tab), n_regler_(tab.anzahl()) 
     kz_[k] = std::make_unique<dsp::Kanalzug>();
     kz_[k]->zuruecksetzen();
   }
+  for (int c = 0; c < MIX_CHAINS; ++c) {
+    chain_[c].bind({this, &Mixer::chain_release, &Mixer::chain_drop});
+    for (int s = 0; s < CHAIN_SLOTS; ++s) chain_on_[c][s].w = chain_mix_[c][s].w = 1.0f;
+  }
+  chain_clock_ = &thread_ns;
   for (int r = 0; r < n_regler_; ++r) {
     const sw::ReglerDef& d = tab.def(r);
     MixZuweisung& z = zuw_[r];
+    if (d.rolle == sw::Rolle::chain_on || d.rolle == sw::Rolle::chain_mix || d.rolle == sw::Rolle::chain_order) {   // <slot>/on, <slot>/mix, <strip>/order
+      z = chain_zuweisung(d.pfad, d.rolle);
+      setze_sofort(r, d.vorgabe);
+      continue;
+    }
     int k = -1;
     const char* rest = d.pfad;
     if (d.kanal >= 0) {
@@ -161,6 +199,9 @@ Mixer::Wert* Mixer::wert_von(int regler) {
     case MixRolle::werkzeug:
       return z.werkzeug == MixWerkzeug::spektrum ? &wz_spektrum_kanal_ : &wz_w_[z.kanal][wz_versatz(z.werkzeug) + z.feld];
     case MixRolle::fx_rueckweg: return &fx_rueck_[z.fx];
+    case MixRolle::chain_on: return &chain_on_[z.kanal][z.feld];
+    case MixRolle::chain_mix: return &chain_mix_[z.kanal][z.feld];
+    case MixRolle::chain_order: return &chain_order_[z.kanal];
     default: return nullptr;
   }
 }
@@ -210,16 +251,11 @@ void Mixer::verlauf(int regler, const float* werte) {
 }
 
 Mixer::~Mixer() {
-  for (int k = 0; k < MIX_GRAPH_KANAELE; ++k) {
-    cypher_bk_frei(bk_[k]);
-    cypher_bk_frei(bk_alt_[k]);
-  }
+  for (EffectChain& c : chain_) c.free_all();
   for (int s = 0; s < MIX_SENDS_GRAPH; ++s) {
     cypher_bk_frei(send_bk_[s]);
     cypher_bk_frei(send_bk_alt_[s]);
   }
-  cypher_bk_frei(master_bk_);
-  cypher_bk_frei(master_bk_alt_);
   for (int i = 0; i < n_bk_frei_; ++i) cypher_bk_frei(bk_frei_[i]);
 }
 

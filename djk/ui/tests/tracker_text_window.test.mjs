@@ -133,6 +133,47 @@ test('an untouched TEXT window reads again when the project changes', async () =
   assert.equal($t('text-feld').value, 'A: C-3 G-3');
 });
 
+// Holds the answers of one method on /tracker/text back until the returned function is called (the answer itself is made at call time).
+function halte(methode) {
+  const echt = globalThis.fetch;
+  let los;
+  const tor = new Promise((ok) => { los = ok; });
+  globalThis.fetch = async (url, o = {}) => {
+    const r = await echt(url, o);
+    if (String(url).startsWith('/tracker/text') && (o.method ?? 'GET') === methode) await tor;
+    return r;
+  };
+  return () => { globalThis.fetch = echt; los(); };
+}
+
+test('text typed while the window reads again is not overwritten by the answer', async () => {
+  const stand = { text: 'A: C-3', rev: 5 };
+  await lies(stand);
+  const los = halte('GET');
+  stand.text = 'A: C-3 G-3'; stand.rev = 6;
+  w.ctx.uebernimm('song', projekt(6)); await ruhe();     // the untouched window reads again ...
+  tippe('A: D-3');                                        // ... and the person types before the answer is there
+  los(); await ruhe();
+  assert.equal($t('text-feld').value, 'A: D-3');
+  await wendeAn();
+  assert.deepEqual(POSTS().map((a) => a.koerper.rev), [5], 'still the rev the text was read at');
+});
+
+test('text typed while APPLY is under way stays, also when the project changes afterwards', async () => {
+  const stand = { text: 'A: C-3', rev: 5 };
+  aufbau({ 'GET /tracker/text': () => ({ j: { ...stand } }), 'POST /tracker/text': { j: { rev: 6, projekt: projekt(6) } } });
+  w.zeige(); await ruhe();
+  $t('text').dispatch('click'); await ruhe();
+  tippe('A: D-3');
+  const los = halte('POST');
+  $t('text-anwenden').dispatch('click'); await ruhe();
+  tippe('A: D-3 E-3');
+  stand.text = 'A: D-3'; stand.rev = 6;
+  los(); await ruhe();
+  w.ctx.uebernimm('song', projekt(7)); await ruhe();
+  assert.equal($t('text-feld').value, 'A: D-3 E-3');
+});
+
 test('a project switch drops the old text and reads the new project (no stale text, no stale APPLY)', async () => {
   let text = 'OLD PROJECT TEXT';
   aufbau({ 'GET /tracker/text': () => ({ j: { text } }) });

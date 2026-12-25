@@ -2,9 +2,10 @@
 // pickers and the preset save panel. The logic (search, sections, recent, hidden entries) lives in instrument_groups.js; this file only draws it and handles the keys.
 //   oeffneInstrumentWahl({ eintraege, zusatz, behalte, x, y, beiWahl })
 //   eintraege: the instruments as GET /graphen lists them ({name, anzeige?, text?, tags?, kategorie, prinzip, stufe, verborgen, sample}); they carry the star.
-//   zusatz:    extra sections `[{id, name, oben?, eintraege: [{name, text, ...}]}]` (Off and Host above, kits and the drum machine below); no star, no Recent.
+//   zusatz:    extra sections `[{id, name, oben?, zu?, nachSuche?, eintraege: [{name, text, ...}]}]` (Off and Host above, kits and the drum machine below); no star, no Recent.
 //   behalte:   the name of the instrument loaded at this place: marked as current, and kept even when hidden.
 //   beiWahl:   `beiWahl(entry)` with the chosen entry object exactly as it was passed in. The popover closes first.
+//   texte:     another thing than instruments is chosen (effects): {search, title, list, noMatch, none} replace the wording, `axis: false` hides Type/Role.
 // Keys: Up/Down over the rows and group heads, Right/Left open and close a group head, Enter chooses (or toggles a head), Esc clears the search first and closes the second time.
 import { wahlAbschnitte, passtSuche, ohneVerborgene, anzeigeVon, tooltipVon, istOffen, offenLesen, merkeOffen, zuletztLesen, merkeZuletzt, leseAchse, merkeAchse } from './instrument_groups.js';
 import { FAVORITEN_SLUG } from './usage.js';
@@ -43,13 +44,15 @@ let schliesser = null;
 export function schliesseInstrumentWahl() { if (schliesser) { const f = schliesser; schliesser = null; f(); } }
 export const instrumentWahlOffen = () => schliesser !== null;
 
-export function oeffneInstrumentWahl({ eintraege = [], zusatz = [], behalte, x = 0, y = 0, beiWahl = () => {}, favoriten = serverFavoriten, doc = document, fenster = window } = {}) {
+const INSTRUMENT_TEXTS = { search: AUSWAHL_TEXT, title: 'Choose an instrument', list: 'Instruments', noMatch: 'No instrument matches', none: 'No instruments', axis: true };
+
+export function oeffneInstrumentWahl({ eintraege = [], zusatz = [], behalte, x = 0, y = 0, beiWahl = () => {}, favoriten = serverFavoriten, texte = INSTRUMENT_TEXTS, doc = document, fenster = window } = {}) {
   schliesseInstrumentWahl();
   const wurzel = doc.createElement('div');
-  wurzel.className = 'iw'; wurzel.setAttribute('role', 'dialog'); wurzel.setAttribute('aria-label', 'Choose an instrument');
-  wurzel.innerHTML = `<div class="iw-kopf"><input type="search" class="iw-suche" placeholder="${AUSWAHL_TEXT}" aria-label="${AUSWAHL_TEXT}" autocomplete="off" spellcheck="false">`
-    + '<div class="iw-achse" role="group" aria-label="Group by"><button type="button" class="iw-achse-knopf" data-achse="prinzip">Type</button><button type="button" class="iw-achse-knopf" data-achse="rolle">Role</button></div></div>'
-    + '<ul class="iw-liste" role="listbox" aria-label="Instruments"></ul>'
+  wurzel.className = 'iw'; wurzel.setAttribute('role', 'dialog'); wurzel.setAttribute('aria-label', texte.title);
+  wurzel.innerHTML = `<div class="iw-kopf"><input type="search" class="iw-suche" placeholder="${texte.search}" aria-label="${texte.search}" autocomplete="off" spellcheck="false">`
+    + (texte.axis ? '<div class="iw-achse" role="group" aria-label="Group by"><button type="button" class="iw-achse-knopf" data-achse="prinzip">Type</button><button type="button" class="iw-achse-knopf" data-achse="rolle">Role</button></div>' : '') + '</div>'
+    + `<ul class="iw-liste" role="listbox" aria-label="${texte.list}"></ul>`
     + '<div class="iw-fuss"><span class="iw-text" aria-live="polite"></span><button type="button" class="iw-alle" hidden></button></div>';
   const eingabe = wurzel.querySelector('.iw-suche'), liste = wurzel.querySelector('.iw-liste'), textFeld = wurzel.querySelector('.iw-text'), alleKnopf = wurzel.querySelector('.iw-alle');
   let behalteOffen = true;   // the group of the current instrument opens with the picker (Samples included); a toggle of that group hands it back to the stored choice
@@ -65,8 +68,11 @@ export function oeffneInstrumentWahl({ eintraege = [], zusatz = [], behalte, x =
       const treffer = (z.eintraege ?? []).filter((e) => passtSuche(e, suche));
       zusatzAus += treffer.filter((e) => ohneVerborgene([e], behalte, nameVon).length === 0).length;
       const liste_ = ohneVerborgene(treffer, behalte, nameVon, zeigeAlle);
-      return { id: z.id, name: z.name, anzahl: liste_.length, offen: suche.trim() !== '' || istOffen(offen, z.id), eintraege: liste_, oben: z.oben === true, zusatz: true };
+      // `zu`: closed until opened; `nachSuche`: with a search text it goes behind the others, so Enter still takes the first effect or instrument
+      const zuerst = typeof offen?.[z.id] === 'boolean' || !z.zu ? istOffen(offen, z.id) : false;
+      return { id: z.id, name: z.name, anzahl: liste_.length, offen: suche.trim() !== '' || zuerst, eintraege: liste_, oben: z.oben === true, nachSuche: z.nachSuche === true, zusatz: true };
     }).filter((s) => s.anzahl > 0);
+    if (suche.trim() !== '') extra.sort((a, b) => Number(a.nachSuche) - Number(b.nachSuche));
     const oben = extra.filter((s) => s.oben), unten = extra.filter((s) => !s.oben);
     const samples = r.abschnitte.find((s) => s.id === 'samples');
     const rest = r.abschnitte.filter((s) => s !== samples);
@@ -88,10 +94,10 @@ export function oeffneInstrumentWahl({ eintraege = [], zusatz = [], behalte, x =
         zeilen.push({ art: 'zeile', key: rowKey, eintrag: e, abschnitt: s });
         h += `<li class="iw-zeile${e.verborgen === true || (e.kit === true && ohneVerborgene([e]).length === 0) ? ' iw-verborgen' : ''}${behalte && schluessel === behalte ? ' aktuell' : ''}" id="iw-${zeilen.length}" role="option" aria-selected="false" data-key="${esc(rowKey)}" title="${esc(s.zusatz ? (e.text ?? schluessel) : tooltipVon(e, achse))}">`
           + (sternbar ? `<button type="button" class="iw-stern${an ? ' an' : ''}" data-stern="${esc(schluessel)}" tabindex="-1" aria-pressed="${an}" aria-label="${an ? 'Remove from favourites' : 'Mark as favourite'}" title="${an ? 'Remove from favourites' : 'Mark as favourite'}">${an ? '★' : '☆'}</button>` : '<span class="iw-stern-platz"></span>')
-          + `<span class="iw-name">${esc(s.zusatz ? (e.text ?? schluessel) : anzeigeVon(e))}</span></li>`;
+          + `<span class="iw-name${s.zusatz ? ' iw-umbruch' : ''}">${esc(s.zusatz ? (e.text ?? schluessel) : anzeigeVon(e))}</span></li>`;
       }
     }
-    if (zeilen.length === 0) h = `<li class="iw-leer" role="presentation">${eingabe.value.trim() ? 'No instrument matches' : 'No instruments'}</li>`;
+    if (zeilen.length === 0) h = `<li class="iw-leer" role="presentation">${eingabe.value.trim() ? texte.noMatch : texte.none}</li>`;
     liste.innerHTML = h;
     const els = liste.querySelectorAll('li[data-key]');
     for (const [n, z] of zeilen.entries()) z.el = els[n] ?? null;
@@ -112,7 +118,7 @@ export function oeffneInstrumentWahl({ eintraege = [], zusatz = [], behalte, x =
     for (const [n, z] of zeilen.entries()) { z.el?.classList.toggle('fokus', n === cursor); z.el?.setAttribute('aria-selected', String(n === cursor)); }
     const z = zeilen[cursor];
     if (z?.el) { eingabe.setAttribute('aria-activedescendant', z.el.id); z.el.scrollIntoView?.({ block: 'nearest' }); } else eingabe.removeAttribute('aria-activedescendant');
-    textFeld.textContent = z?.art === 'zeile' ? (z.eintrag.text ?? '') : '';
+    textFeld.textContent = z?.art === 'zeile' ? (z.eintrag.card_line ?? z.eintrag.text ?? '') : '';   // the device card's line says what it is for
   }
 
   const meldung = (t) => { textFeld.textContent = t; };

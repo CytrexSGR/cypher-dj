@@ -69,11 +69,16 @@ export function spurSicht(s: Spur, mitFreeze = true): unknown {
         warp: c.warp?.an ? c.warp : null, ...(c.stumm ? { stumm: true } : {}) }   // Paket 1.13: ein Warp an ändert den Klang, ein Warp aus nicht
       : { id: c.id, art: c.art, start_beat: c.start_beat, laenge_beats: c.laenge_beats, loop_beats: c.loop_beats ?? null, noten: c.ruht ? [] : c.noten,
         ...(c.zeilen ? { zeilen: c.zeilen } : {}),   // row settings change the unrolling; absent: the view stays byte for byte the same
+        ...(c.fx?.length ? { fx: c.fx } : {}),   // tracker effect commands, also of a resting clip (only its notes rest); absent: no key
         ...(c.huellkurven?.some((h) => h.ziel === 'transpose') ? { transpose: c.huellkurven.find((h) => h.ziel === 'transpose') } : {}),
         // strand F: the Surge CC envelopes put controllers in front of the host's notes, so they drop a freeze like transpose (absent: no key)
         ...(c.huellkurven?.some((h) => istSurgeCcZiel(h.ziel)) ? { cc: c.huellkurven.filter((h) => istSurgeCcZiel(h.ziel)) } : {}) })),
   };
 }
+// What a scale stage that follows the project reads from outside its track (project key and harmony lane): the audio of a freeze has it baked in.
+// null: the track reads nothing.
+export const tonartEingang = (p: Projekt, s: Spur): unknown => (s.midi?.skala && 'quelle' in s.midi.skala && !s.midi.aus
+  ? [p.tonart ?? null, p.harmonie?.eintraege.map((e) => [e.beat, e.grundton, e.skala]) ?? null] : null);
 // 1.12 slice 6: the lanes of a group, return or the master change the playback like those of a track (spurSicht); absent lanes add no key
 const laneSicht = (st: { automation?: Lane[] }): { automation?: unknown } => st.automation?.length
   ? { automation: st.automation.map((l) => ({ ziel: l.ziel, punkte: l.punkte.map((q) => [q.beat, q.wert, q.form ?? 'linear']) })) } : {};
@@ -95,7 +100,8 @@ export const wiedergabeSicht = (p: Projekt): unknown => ({
       ...(g.inserts?.length ? { inserts: kettenSicht(g.inserts) } : {}), ...(g.rack ? { rack: rackSicht(g) } : {}),
       // groove machine: type, swing, perform and length reach the unroller; the grid (`raster`) does not
       ...(g.maschine ? { maschine: { typ: g.maschine.typ, swing: g.maschine.swing ?? 50, perform: g.maschine.perform ?? false,
-        laenge_steps: g.maschine.laenge_steps ?? null } } : {}),
+        laenge_steps: g.maschine.laenge_steps ?? null,
+        ...(g.maschine.groove ? { groove: g.maschine.groove } : {}) } } : {}),
       ...laneSicht(g) })) } : {}),
   // 1.10 slice 3: the return topology (id, nr) only when there are returns; sends and hall values are controls, not part of the view
   ...((p.returns ?? []).length ? { returns: [...(p.returns ?? [])].sort((a, b) => a.nr - b.nr).map((r) => ({ id: r.id, nr: r.nr,

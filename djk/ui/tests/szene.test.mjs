@@ -49,6 +49,14 @@ test('reglerFuerSzene drops trim_auto, project rows, cue/pegel and transport; pl
   assert.deepEqual(p.graphen, [{ kanal: 'fx/3', name: '' }]);
 });
 
+test('the headphone rows (cue/*) are the owner\'s ears: a scene neither keeps nor restores them, also not from an old file', () => {
+  const r = reglerFuerSzene({ 'cue/mix': -1, 'cue/pegel': -12, 'cue/split': 1, 'deck/1/fader': -3 }, () => false);
+  assert.deepEqual(r, { 'deck/1/fader': -3 });
+  const s = { v: 1, takt: 1, muster: {}, regler: { 'cue/mix': 0.5, 'cue/split': 1, 'deck/1/fader': -3 }, graphen: {} };
+  const p = planeLaden(s, { muster: {}, regler: { 'cue/mix': -1, 'cue/split': 0, 'deck/1/fader': -10 }, graphen: {} }, 4, () => false);
+  assert.deepEqual(p.regler.map((x) => x.ziel), ['deck/1/fader']);
+});
+
 test('szene: save, change two patterns, a fader and the Surge patch, laden restores them as one Cypher track; versatz lands in strom<n>.von.json', async (t) => {
   const s = await echterServer(t, 'sz', 7);
   s.o.kern.uhr = { beat: 16, bpm: 128, mono_ns: 0 };   // bar 5
@@ -239,4 +247,43 @@ test('szene: a graph change whose acknowledgement takes long still restores patt
   const anker = 4 * (r.j.anker_takt - 1);
   assert.ok(Math.abs(setze[0].ab - (4 + (anker - 48.5) * 60 / 128)) < 1e-9, `${setze[0].ab}`);
   assert.equal(s.o.spuren.get('szene-g').offen[0].ab_beat, anker, 'the pattern moves at the same anchor');
+});
+
+test('szene: loading a second scene before the first has reached its bar ends the first one, whatever its name', async (t) => {
+  const s = await echterServer(t, 'szzwei', 13);
+  s.o.kern.uhr = { beat: 16, bpm: 128, mono_ns: 0 };
+  assert.equal((await s.post('/live/oeffnen', {})).code, 200);
+  const stelle = async (text, db) => { assert.equal((await s.post('/strudel', { strom: 2, text })).code, 200); s.o.stand.regler['deck/1/fader'] = db; };
+  await stelle('note("c2")', -10);
+  assert.equal((await s.post('/szene', { aktion: 'sichern', name: 'a' }, CYPHER)).code, 200);
+  await stelle('note("d2")', -3);
+  assert.equal((await s.post('/szene', { aktion: 'sichern', name: 'b' }, CYPHER)).code, 200);
+  assert.equal((await s.post('/szene', { aktion: 'laden', name: 'a' }, CYPHER)).code, 200);
+  assert.ok(s.o.spuren.has('szene-a'), 'a waits for its bar');
+  s.log.length = 0;
+  assert.equal((await s.post('/szene', { aktion: 'laden', name: 'b' }, CYPHER)).code, 200);
+  assert.ok(!s.o.spuren.has('szene-a'), 'the older restore is ended');
+  assert.ok(s.log.some((z) => z.typ === 'an_kern' && z.adresse === '/k/abbruch' && z.felder?.plan === 'spur:szene-a'), 'and its core parts are taken back');
+});
+
+test('/abbruch raises the abort count the page server\'s own ramps watch', async (t) => {
+  const s = await echterServer(t, 'szabz', 14);
+  const vor = s.o.bereichKontext().abbruchZahl();
+  assert.equal((await s.post('/abbruch', {}, CYPHER)).code, 200);
+  assert.ok(s.o.bereichKontext().abbruchZahl() > vor);
+});
+
+test('szene laden names a running track whose moves still to come write what was restored', async (t) => {
+  const s = await echterServer(t, 'szlive', 15);
+  s.o.kern.uhr = { beat: 16, bpm: 128, mono_ns: 0 };
+  assert.equal((await s.post('/live/oeffnen', {})).code, 200);
+  assert.equal((await s.post('/strudel', { strom: 2, text: 'note("c2")' })).code, 200);
+  s.o.stand.regler['deck/1/fader'] = -10;
+  assert.equal((await s.post('/szene', { aktion: 'sichern', name: 'a' }, CYPHER)).code, 200);
+  const fahrten = [{ ziel: 'strom:2', ab_takt: 9, muster: 'note("e2")' }, { ziel: 'deck/1/fader', ab_takt: 9, takte: 1, nach: -20 }];
+  const sp = await s.post('/spur', { spur: { name: 'mover', fahrten } }, CYPHER);
+  assert.equal(sp.code, 200, JSON.stringify(sp.j));
+  const r = await s.post('/szene', { aktion: 'laden', name: 'a' }, CYPHER);
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.match((r.j.hinweise ?? []).join('\n'), /track mover is still running and will change strom:2, deck\/1\/fader .* spur_stopp \{name: "mover"\} ends it/);
 });

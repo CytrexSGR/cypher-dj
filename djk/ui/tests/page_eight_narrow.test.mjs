@@ -19,7 +19,7 @@ const BASIS = JSON.parse(fs.readFileSync(path.join(HIER, 'fixtures', 'page_narro
 const ruhe = () => new Promise((r) => setTimeout(r, 500));
 const hoehe = (s) => s.w(`Math.ceil(document.documentElement.scrollHeight)`);
 const geraet = (s, width, height) => s.b.sende('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-const bankWahl = async (s, n) => { await s.w(`document.querySelector('[data-bank-taste="${n}"]').click(), 0`); await bis(s, `localStorage.getItem('djk-place-bank') ?? '0'`, (v) => v === String(n)); await ruhe(); };
+const bankWahl = async (s, n) => { await s.w(`document.querySelector('[data-bank-taste="${n}"]').click(), 0`); await bis(s, `localStorage.getItem('djk-place-fields') ?? '${JSON.stringify(pultPageBanks[0])}'`, (v) => v === JSON.stringify(pultPageBanks[n])); await ruhe(); };
 const libZu = async (s, zu) => { if ((await s.w(`document.body.classList.contains('lib-zu')`)) !== zu) await s.w(`document.querySelector('#schublade').click(), 0`); await sei(s, `document.body.classList.contains('lib-zu')`, zu, 'library'); };
 
 // The controls of the pult that show, by what they act on: strip controls, bus strips, place heads, bank keys.
@@ -62,7 +62,9 @@ for (const zu of [true, false]) {
           assert.deepEqual(jetzt[liste].filter((e) => !alt.has(k(e))), [], `${liste}, ${wo}`);
         }
         const da = await s.w(BEDIENT);
-        const fehlt = weit[bank].filter((x, i) => weit[bank].indexOf(x) === i && !da.includes(x));
+        // A wide Strudel module shows the strips of all streams at once; narrow, the streams that are not chosen sit behind their tab (one click away).
+        const hinterReiter = await s.w(`[...document.querySelectorAll('#deck-c .strom-reiter-tab:not(.an)')].map((b) => 'erz/' + b.dataset.stromReiter + ' ')`);
+        const fehlt = weit[bank].filter((x, i) => weit[bank].indexOf(x) === i && !da.includes(x) && !hinterReiter.some((r) => x.startsWith(r)));
         assert.deepEqual(fehlt, [], `controls of the wide page that are missing, ${wo}`);
         for (const bus of pultBusPfad) assert.ok(da.includes(`${bus} ${bus}/fader`), `${bus}`);
         for (const p of pultPageBanks[bank]) assert.ok(da.includes(`${pultContainerPfad[p - 1]} ${pultContainerPfad[p - 1]}/fader`), `strip of place ${p}`);

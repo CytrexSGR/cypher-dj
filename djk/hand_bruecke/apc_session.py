@@ -165,6 +165,10 @@ class ApcSession:
         threading.Thread(target=self._abfrage, args=(stop,), daemon=True).start()
         threading.Thread(target=self._arbeit, daemon=True).start()
 
+    def weg(self):
+        """The APC20 is gone (or new): its lamps are dark, all of them have to be sent again."""
+        self.gezeigt = {}
+
     def haelt_zurueck(self, data):
         """An LED message of the kern for a grid or scene note: True while SESSION owns the grid (the kern's DJ LED is replayed afterwards)."""
         return self.an() and len(data) == 3 and data[0] & 0xF0 in (0x80, 0x90) and _gitter_note(data[0] & 0x0F, data[1])

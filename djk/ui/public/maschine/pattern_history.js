@@ -11,21 +11,59 @@ const KARTE_MAX = 64;   // cells kept at once (the oldest touched go first)
  *  and pattern slot (1..16). */
 export const verlaufSchluessel = (platz, spur, slot, gruppe = null) => `${gruppe ?? '-'}/${platz}/${spur}/${slot}`;
 
-/** The cell UNDO / REDO writes: the pattern parts of `ziel` (null = an empty cell from `neueZelle()`), the knobs (`regler`) of the cell as it is now. */
-export function zelleNachVerlauf(ziel, jetzt, neueZelle) {
+/** The cell UNDO / REDO writes: the pattern parts of `ziel` (null = an empty cell from `neueZelle()`), the knobs (`regler`) of the cell as it is now.
+ *  `nachher` is the cell as the edit left it: what the edit did not change stays as the cell has it now (an agent may have added a lane or a length). */
+export function zelleNachVerlauf(ziel, jetzt, neueZelle, nachher) {
   const z = { ...(ziel ?? neueZelle()) };
+  if (jetzt && nachher) behalteFremdes(z, jetzt, nachher);
   if (jetzt?.regler) z.regler = jetzt.regler; else delete z.regler;
   return z;
 }
 
+const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function behalteFremdes(z, jetzt, nachher) {
+  const bahnen = bahnenNachVerlauf(z, jetzt, nachher);
+  for (const k of new Set([...Object.keys(z), ...Object.keys(jetzt), ...Object.keys(nachher)])) {
+    if (k === 'noten' || k === 'regler' || !gleich(z[k], nachher[k])) continue;
+    if (jetzt[k] === undefined) delete z[k]; else z[k] = jetzt[k];
+  }
+  if (bahnen.length) z.huellkurven = bahnen; else delete z.huellkurven;
+}
+// The neutral positions of the bass step lanes (project/machine_bass_punkte.ts BASS_BAHNEN, compared by a test). A lane that only holds them comes from the
+// server, which gives a bass cell every missing lane with a note diff: it says nothing of its own and would only lock its knob, so UNDO leaves it out.
+export const BASS_NEUTRAL = { 'geraet.k25': 0, 'geraet.k26': 0, 'geraet.k27': 0, 'geraet.k28': 0.5, 'geraet.k29': 0.5, 'geraet.k30': 0.5 };
+const nurNeutral = (ziel, punkte) => ziel in BASS_NEUTRAL && punkte.every((q) => q.form === 'sprung' && Math.abs(q.wert - BASS_NEUTRAL[ziel]) < 1e-6);
+// The step lanes, one by one. A lane the edit did not change stays as it is now, except for its step points (`sprung`) at the notes the edit added, took or
+// accented: the server moves those along with a note diff on a bass track (project/machine_bass_punkte.ts), so they go back with the notes.
+function bahnenNachVerlauf(ziel, jetzt, nachher) {
+  const je = (c) => new Map((c.huellkurven ?? []).map((h) => [h.ziel, h]));
+  const vorher = je(ziel), danach = je(nachher), da = je(jetzt);
+  const zeit = (beat) => Math.round(beat * 1e4);
+  const starts = (c) => new Set((c.noten ?? []).map((n) => `${zeit(n.beat)}/${n.vel >= 127}`));
+  const a = starts(ziel), b = starts(nachher);
+  const bewegt = new Set([...a, ...b].filter((w) => !a.has(w) || !b.has(w)).map((w) => Number(w.split('/')[0])));
+  const mitNote = (q) => q.form === 'sprung' && bewegt.has(zeit(q.beat));
+  const aus = [];
+  for (const k of new Set([...da.keys(), ...vorher.keys(), ...danach.keys()])) {
+    const alt = vorher.get(k), nun = da.get(k);
+    if (!gleich(alt, danach.get(k))) { if (alt) aus.push(alt); continue; }   // the edit changed this lane: it goes back whole
+    const punkte = (nun?.punkte ?? []).filter((q) => !mitNote(q));
+    for (const q of alt?.punkte ?? []) if (mitNote(q) && !punkte.some((p) => zeit(p.beat) === zeit(q.beat))) punkte.push(q);
+    if (!alt && nurNeutral(k, punkte)) continue;
+    if (punkte.length) aus.push({ ...(nun ?? alt), punkte: punkte.sort((x, y) => x.beat - y.beat) });
+  }
+  return aus;
+}
+
 // The notes of a cell as comparable words (the ids are the server's, the order does not count).
 const notenWorte = (z) => (z?.noten ?? []).map((n) => `${Math.round(n.beat * 1e4)}/${n.ton}/${Math.round(n.laenge * 1e4)}/${n.vel}`);
-/** True when the cell holds a note that neither the edit of entry `e` wrote nor the cell before it had: someone else (a recording, an agent) wrote since, and
- *  writing the old cell would delete that (audit G2). Unknown (false) for an edit the server made. */
+const notenBild = (z) => notenWorte(z).sort().join(' ');
+/** True when the notes are neither what the edit of entry `e` left nor what it started from: someone else (a recording, an agent) added or took notes since,
+ *  and writing the old cell would undo that (audit G2). A server edit that is not answered yet (`server`, no `nachher`) knows only the start. */
 function fremdBeschrieben(jetzt, e) {
-  if (!e.nachher) return false;
-  const bekannt = new Set([...notenWorte(e.zelle), ...notenWorte(e.nachher)]);
-  return notenWorte(jetzt).some((w) => !bekannt.has(w));
+  if (e.nachher === undefined && !e.server) return false;
+  const bild = notenBild(jetzt);
+  return bild !== notenBild(e.zelle) && (e.nachher === undefined || bild !== notenBild(e.nachher));
 }
 
 /**
@@ -43,32 +81,49 @@ export function neuerMusterVerlauf({ max = VERLAUF_MAX, einzeln = false } = {}) 
     if (karte.size > KARTE_MAX) karte.delete(karte.keys().next().value);
     return s;
   }
-  // one step from `von` to `nach` (UNDO: rueck -> vor, REDO: vor -> rueck); a cell written by someone else since ends the history of the cell
+  // one step from `von` to `nach` (UNDO: rueck -> vor, REDO: vor -> rueck); a cell written by someone else since ends the history of the cell. While a server
+  // edit is not answered yet, such a cell may be its own result: nothing is written and the step stays.
   function schritt(k, jetzt, neueZelle, von, nach) {
-    const s = karte.get(k);
-    if (!s?.[von].length) return null;
-    const e = s[von].pop();
-    if (fremdBeschrieben(jetzt, e)) { s.rueck.length = 0; s.vor.length = 0; melde(); return null; }
-    const z = zelleNachVerlauf(e.zelle, jetzt, neueZelle);
+    const s = karte.get(k), e = s?.[von].at(-1);
+    if (!e) return null;
+    if (fremdBeschrieben(jetzt, e)) {
+      if (e.nachher !== undefined) { s.rueck.length = 0; s.vor.length = 0; melde(); }
+      return null;
+    }
+    s[von].pop();
+    const z = zelleNachVerlauf(e.zelle, jetzt, neueZelle, e.nachher);
     s[nach].push({ zelle: jetzt ?? null, nachher: z });
     melde();
     return z;
   }
+  function neu(k, e) {
+    const s = stapel(k);
+    s.rueck.push(e); s.vor.length = 0;
+    if (s.rueck.length > max) s.rueck.shift();
+    melde();
+    return e;
+  }
+  /** Takes an entry back out (the write it belonged to was refused). */
+  function verwirf(k, e) {
+    const s = karte.get(k), i = s ? s.rueck.lastIndexOf(e) : -1;
+    if (i >= 0) { s.rueck.splice(i, 1); melde(); }
+  }
   return {
-    /** The cell as it is BEFORE an edit, and `nachher` as the edit writes it (absent for an edit of the server). Returns the entry (give it to `verwirf` when
-     *  the write is refused). */
-    merke(k, zelle, nachher) {
-      const s = stapel(k), e = { zelle: zelle ?? null, nachher };
-      s.rueck.push(e); s.vor.length = 0;
-      if (s.rueck.length > max) s.rueck.shift();
-      melde();
-      return e;
+    /** A hand edit: the cell BEFORE it, and `nachher` as the edit writes it. Returns the entry (give it to `verwirf` when the write is refused). */
+    merke(k, zelle, nachher) { return neu(k, { zelle: zelle ?? null, nachher }); },
+    /** An edit the server makes (CLEAR, COPY, RANDOM, MIDI IN): the cell it leaves is not known yet. Returns what takes its answer: a refused one takes the
+     *  step back out, else the cell the answer names (`zellen` holds the changed ones only) is what the edit left. */
+    merkeServer(k, zelle) {
+      const e = neu(k, { zelle: zelle ?? null, nachher: undefined, server: true });
+      return (r) => {
+        if (!r?.ok) return verwirf(k, e);
+        if (!Array.isArray(r.j?.zellen)) return;
+        const [spur, slot] = k.split('/').slice(-2).map(Number);   // the key ends in track and slot (`verlaufSchluessel`)
+        const z = r.j.zellen.find((x) => x.spur === spur && x.slot === slot);
+        e.nachher = z ? z.zelle : e.zelle;
+      };
     },
-    /** Takes an entry back out (the write it belonged to was refused). */
-    verwirf(k, e) {
-      const s = karte.get(k), i = s ? s.rueck.lastIndexOf(e) : -1;
-      if (i >= 0) { s.rueck.splice(i, 1); melde(); }
-    },
+    verwirf,
     /** UNDO: the cell to write (the pattern before the last edit, the knobs of `jetzt`), or null when there is nothing to take back. */
     zurueck(k, jetzt, neueZelle) { return schritt(k, jetzt, neueZelle, 'rueck', 'vor'); },
     /** REDO: the cell to write, or null. */
@@ -97,9 +152,9 @@ export function bindeVerlauf(verlauf, o) {
       if (typeof r?.then === 'function') r.then((a) => { if (a && !a.ok) zurueck(); }, zurueck);
       return r;
     },
-    /** An edit the server makes (RANDOM, MIDI IN, COPY, CLEAR ...): keeps the cell now (or the given cell of another key); the returned function takes it
-     *  back out when the request is refused. */
-    merke(k = o.schluessel(), zelle = o.zelle()) { const e = verlauf.merke(k, zelle ?? null); return () => verlauf.verwirf(k, e); },
+    /** An edit the server makes (RANDOM, MIDI IN, COPY, CLEAR ...): keeps the cell now (or the given cell of another key); give the returned function the
+     *  answer of the request (`merkeServer`). */
+    merke(k = o.schluessel(), zelle = o.zelle()) { return verlauf.merkeServer(k, zelle); },
     zurueck() { const z = verlauf.zurueck(o.schluessel(), o.zelle(), o.neueZelle); return z ? o.schreibe(z) : undefined; },
     vor() { const z = verlauf.vor(o.schluessel(), o.zelle(), o.neueZelle); return z ? o.schreibe(z) : undefined; },
     kannZurueck: () => verlauf.kannZurueck(o.schluessel()),

@@ -41,8 +41,8 @@ const VORHER = `(() => {
 const KARTEN = `document.querySelectorAll('#live-dock [data-w="karte-live"]').length`;
 // The page is loaded and the tab button is there
 const BEREIT = `document.readyState === 'complete' && !!document.querySelector('[data-bereich="effekte"]')`;
-// The dock shows its seven channel cards and the one /lage round arrived: the effect chip of A (from /graphen) and the place of C (from /lage's plaetze)
-const DOCK_DA = `document.querySelectorAll('[data-w="dock-kanaele"] [data-w="karte-live"]').length === 12 && !!document.querySelector('#live-dock [data-strang="deck/1"] [data-teil="insert"]')
+// The dock shows its seven channel cards and the one /lage round arrived: the effect of A in its chain row (from /graphen) and the place of C (from /lage's plaetze)
+const DOCK_DA = `document.querySelectorAll('[data-w="dock-kanaele"] [data-w="karte-live"]').length === 12 && /echo-tape/.test(document.querySelector('#live-dock [data-strang="deck/1"] [data-w="chain-name"]')?.textContent ?? '')
   && /^strudel/.test(document.querySelector('#live-dock [data-strang="pad/1"] [data-w="karte-untertitel"]')?.textContent ?? '')`;
 async function seite(t, breite = 1920, hoehe = 1080) {
   const s = await starteSeite({ breite, hoehe });
@@ -85,7 +85,7 @@ async function menue(s, ziel, text, ok) {
   return punkte;
 }
 
-test('the tab: rows, instrument as subtitle, effect as chip, no INSERT label; what plays; meter and dB text on every channel card', { skip: !CHROME && 'no google-chrome' }, async (t) => {
+test('the tab: rows, instrument as subtitle, effects in the chain row, no INSERT label on a chip; what plays; meter and dB text on every channel card',{ skip: !CHROME && 'no google-chrome' }, async (t) => {
   const s = await seite(t);
   assert.equal(await s.w(`document.querySelectorAll('[data-w="dock-kanaele"] [data-w="karte-live"]').length`), 12);
   assert.deepEqual(await s.w(`[...document.querySelectorAll('[data-w="dock-fx"] [data-w="karte-live"]')].map((e) => e.dataset.strang)`), ['fx/3', 'fx/4']);
@@ -96,8 +96,8 @@ test('the tab: rows, instrument as subtitle, effect as chip, no INSERT label; wh
   assert.ok(await s.w(`!!${karte('erz/2')}.querySelector('[data-w="karte-wechsel"]')`), 'CHANGE beside it');
   // a Strudel stream has a compressor but no gate and no utility stage in the core (the server refuses erz/<n>/gate|util): COMP only (2026-12-18)
   assert.deepEqual(await s.w(`[...${karte('erz/2')}.querySelectorAll('[data-w="karte-teil"]')].map((b) => b.dataset.teil)`), ['komp']);
-  assert.equal(await s.w(`${chip('deck/1', 'insert')}.textContent`), 'echo-tape', 'A: the effect is a chip named like the effect');
-  assert.deepEqual(await s.w(`(() => { const p = ${karte('deck/1')}.querySelector('[data-w="karte-plus"]'); return [p.disabled, p.title]; })()`), [true, 'This channel holds one effect: change or remove it on its chip']);
+  assert.equal(await s.w(`${karte('deck/1')}.querySelector('[data-w="chain-name"]').textContent`), '1echo-tape', 'A: the effect is the first chip of its chain, named like the effect');
+  assert.equal(await s.w(`${karte('deck/1')}.querySelector('[data-w="karte-plus"]')`), null, 'a chain strip has its + keys in the row, not in the head');
   assert.match(await s.w(`${karte('deck/1')}.querySelector('[data-w="karte-untertitel"]').textContent`), /Night Drive/, 'the deck title is the subtitle of A');
   assert.match(await s.w(`${karte('pad/1')}.querySelector('[data-w="karte-untertitel"]').textContent`), /^strudel · g-strudel$/, 'C shows its place (type and module) from plaetze');
   for (const id of ['deck/1', 'deck/2', 'erz/1', 'erz/2', 'erz/3', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1']) {
@@ -127,9 +127,9 @@ test('card in front, PRESETS channel, focus and its survival across a reload; fr
   await sei(s, `${karte('pad/1')}?.classList.contains('aktiv')`, true, 'the choice survives a reload');
 });
 
-test('effect and instrument windows; CHANGE menus of BASS and FX3; + INSERT on B', { skip: !CHROME && 'no google-chrome' }, async (t) => {
+test('effect and instrument windows; CHANGE menus of BASS and FX3; + FX on B', { skip: !CHROME && 'no google-chrome' }, async (t) => {
   const s = await seite(t);
-  await s.w(`${chip('deck/1', 'insert')}.click()`);
+  await s.w(`${karte('deck/1')}.querySelector('[data-w="chain-name"]').click()`);
   assert.ok(await bis(s, `!!document.querySelector('[data-fenster-id="live:fx:deck/1"] [data-graphplatz="deck/1"]')`), 'effect window with the picker');
   await s.w(`${karte('erz/2')}.querySelector('[data-w="karte-auf"]').click()`);
   assert.ok(await bis(s, `!!document.querySelector('[data-fenster-id="live:inst:erz/2"] .frontplatte, [data-fenster-id="live:inst:erz/2"] .fp-kopf')`), 'OPEN shows the front panel');
@@ -144,8 +144,8 @@ test('effect and instrument windows; CHANGE menus of BASS and FX3; + INSERT on B
   await s.w(`${karte('fx/3')}.querySelector('[data-w="karte-wechsel"]').click()`);
   await sei(s, `[...document.querySelectorAll('.p-menue button')].map((b) => b.textContent.trim())`, ['echo-tape'], 'FX3 lists the effects');
   await s.w(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
-  await s.w(`${karte('deck/2')}.querySelector('[data-w="karte-plus"]').click()`);
-  await sei(s, `[...document.querySelectorAll('.p-menue button')].map((b) => b.textContent.trim())`, ['echo-tape'], '+ INSERT on B');
+  await s.w(`${karte('deck/2')}.querySelector('[data-w="chain-add"]').click()`);
+  await sei(s, `[...document.querySelectorAll('.iw .iw-zeile .iw-name')].map((b) => b.textContent.trim())`, ['echo-tape'], '+ FX on B offers the effects');
 });
 
 test('GATE, COMP, UTIL: popovers, face, GR in the title, menus with ✓, key without own channel, presets, history', { skip: !CHROME && 'no google-chrome' }, async (t) => {

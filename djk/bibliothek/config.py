@@ -80,15 +80,22 @@ def _in_quellen(k: Konfig, q: _quellen.Quellen, host: str) -> None:
             gesehen.add(echt)
             if _ART_AUS_TYP[soll[echt].typ] != w.art and not (w.art == "sample" and soll[echt].typ == "auto"):
                 w.art = _ART_AUS_TYP[soll[echt].typ]
-        elif w.name in benutzt:
-            w.katalog = False                      # a kit source still names this root: keep it, hide it from the catalog
+        elif w.name in benutzt or w.regal:
+            w.katalog = False                      # a kit source or the shelf still uses this root: keep it, hide it from the catalog
         else:
             q.wurzeln.remove(w)
             namen.discard(w.name)
     for echt, w in soll.items():
         if echt in gesehen:
             continue
-        name = _quellen_alt._frei(os.path.basename(str(w.pfad).rstrip("/")), namen)
+        versteckt = next((h for h in q.wurzeln if not h.katalog and h.art in _KATALOG_ARTEN and (p := _quellen.pfad_fuer(h, host))
+                          and os.path.realpath(p) == echt), None)
+        if versteckt:                              # hidden by an earlier removal: the same entry comes back, no second one
+            versteckt.katalog = True
+            if _ART_AUS_TYP[w.typ] != versteckt.art and not (versteckt.art == "sample" and w.typ == "auto"):
+                versteckt.art = _ART_AUS_TYP[w.typ]
+            continue
+        name =_quellen_alt._frei(os.path.basename(str(w.pfad).rstrip("/")), namen)
         namen.add(name)
         q.wurzeln.append(_quellen.Wurzel(name=name, art=_ART_AUS_TYP[w.typ], pfad=str(w.pfad)))
 

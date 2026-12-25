@@ -3,7 +3,9 @@
 // (presets.js kanalPlanHolen) and PRODUCTION (production/preset_apply.js); no DOM, the question is injectable.
 
 import { bestaetige as dockFrage } from './dock/bestaetigen.js';
-export const graphFrageText = (presetName, graph, zielName) => `"${presetName}" is a sound of ${graph}. Load ${graph} on ${zielName} and apply it?`;
+import { deviceName } from './device_names.js';
+export const graphFrageText = (presetName, graph, zielName, loaded) => `"${presetName}" is a sound of ${deviceName(graph)}. Load ${deviceName(graph)} on ${zielName} and apply it?`
+  + (loaded ? ` It takes the place of ${deviceName(loaded)}.` : '');   // `loaded`: what the refusal says plays there now
 
 /** The graph name a refusal offers to load, or null (any other answer, and every refusal of an insert stage, which carries no graph). Takes {code} or {status}. */
 export function graphAngebot(r) {
@@ -20,6 +22,6 @@ export async function planMitFrage(senden, body, { presetName, zielName, bestaet
   const graph = graphAngebot(r);
   if (!graph) return { r };
   const frage = bestaetige ?? ((t) => dockFrage(t, { ok: 'OK' }));
-  if (!(await frage(graphFrageText(presetName ?? 'This sound', graph, zielName ?? 'this target')))) return { r, graph, abgelehnt: true };
+  if (!(await frage(graphFrageText(presetName ?? 'This sound', graph, zielName ?? 'this target', r.j.loaded)))) return { r, graph, abgelehnt: true };
   return { r: await senden({ ...body, graph_laden: true }), graph };
 }

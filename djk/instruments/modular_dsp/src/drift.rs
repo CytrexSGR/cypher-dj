@@ -10,6 +10,9 @@
 pub const RATE: f32 = 0.3;
 /// upper limit of `rate` in Hz
 pub const MAX_RATE: f32 = 20.0;
+/// Most random targets the catch-up after a sleep draws (14 minutes at the usual 0.3 Hz), so that its work does not grow with the
+/// rest; after a longer one the wander is another stretch of the same random walk
+const MAX_ZUEGE: u64 = 256;
 
 /// splitmix32-style finalizer: a good avalanche for sequential seeds
 #[inline]
@@ -42,6 +45,33 @@ impl Drift {
         let (von, nach) = (ziehe(), ziehe());
         let phase = ((ziehe() + 1.0) * 0.5) as f64;
         Self { zufall, fest, phase, von, nach }
+    }
+
+    /// The graph slept `n` samples: phase and target values stand where `n` samples of `prozess` would have left them. One draw per
+    /// period passed, at most `MAX_ZUEGE` (at the usual 0.3 Hz that is hours; beyond it any value is as good as the next). Returns
+    /// the mean output over the slept stretch (from the integral of the smoothstep), which a pitch moved by this drift advances its
+    /// oscillator phase by.
+    pub(crate) fn ueberspringe(&mut self, n: u64, rate_hz: f32, fest: f32, sr: f32) -> f32 {
+        let rate = if rate_hz.is_finite() { rate_hz.clamp(0.0, MAX_RATE) } else { RATE };
+        let anteil = if fest.is_finite() { fest.clamp(0.0, 1.0) } else { 0.5 };
+        let weg = n as f64 * (rate / sr) as f64;
+        // integral of the wandering part over the phase from 0 to t of the running segment
+        let bis = |von: f32, nach: f32, t: f64| f64::from(von) * t + f64::from(nach - von) * (t * t * t - 0.5 * t * t * t * t);
+        let neu = self.phase + weg;
+        let segmente = neu.floor() as u64;
+        let mut flaeche = -bis(self.von, self.nach, self.phase);
+        for _ in 0..segmente.min(MAX_ZUEGE) {
+            flaeche += bis(self.von, self.nach, 1.0);
+            self.von = self.nach;
+            self.zufall = mische(self.zufall);
+            self.nach = gleichmaessig(self.zufall);
+        }
+        self.phase = neu - neu.floor();
+        flaeche += bis(self.von, self.nach, self.phase);
+        // over more segments than were drawn, the mean of the drawn ones stands for all
+        let gezogen = weg - segmente.saturating_sub(MAX_ZUEGE) as f64;
+        let wandernd = if gezogen > 0.0 { flaeche / gezogen } else { bis(self.von, self.nach, 1.0) };
+        (anteil * self.fest + (1.0 - anteil) * wandernd as f32).clamp(-1.0, 1.0)
     }
 
     /// One sample. `rate_hz` in Hz (clamped to 0..20, non-finite counts as the default), `fest` 0..1 (clamped, non-finite 0.5).

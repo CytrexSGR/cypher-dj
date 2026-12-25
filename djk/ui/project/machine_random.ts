@@ -75,7 +75,7 @@ export function tonvorrat(wurzel: number, tonart?: Tonart): number[] {
   return MOLL_PENTATONIK.map((s) => ANKER + pk(wurzel) + s);
 }
 /** Every pitch 0..127 of the same key (the pool of a mutation, which may step beyond one octave). */
-function tonLeiter(wurzel: number, tonart?: Tonart): number[] {
+export function tonLeiter(wurzel: number, tonart?: Tonart): number[] {
   const k: Set<number> = tonart ? (klassen(tonart) as Set<number>) : new Set(MOLL_PENTATONIK.map((s) => pk(wurzel + s)));
   return Array.from({ length: 128 }, (_, t) => t).filter((t) => k.has(pk(t)));
 }
@@ -150,6 +150,9 @@ function setzeLaenge(z: MaschinenZelle, n: Note, sb: number, gleitet: boolean): 
   const gate = rund(sb * NOTEN_GATE);
   n.laenge = gleitet && nach ? rund(nach.beat - n.beat + gate) : gate;
 }
+
+// the step rules of random and mutate, shared with the living layer (machine_life_rules.ts): one meaning of accent, slide and seam
+export { istAn, setzeAn, gleitetVor, setzeGleiten, setzeVel, nahtKappen, naechste };
 
 /** The cell after `maschine_zufall`: `noten` draws new notes (accent and slide values stay on the steps that keep a note), `akzente` keeps every note and
  *  draws accent and slide, `alles` draws both. Cell fields other than the notes and the profile lanes stay. */

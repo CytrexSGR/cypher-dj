@@ -26,6 +26,9 @@ const ABSICHT: &[(&str, &str, &str)] = &[
     ("fx-rueck-pitch", "dark-cave", "20 s reverb, a cave that swallows the beat, by intent"),
     ("fx-rueckwaerts", "kristall", "long reversed swells with feedback 0.5, a cloud, by intent"),
     ("fx-labor", "ping-pong", "Cross 0.69 sits just under the loop gain 1 (GERAET-labor.md); a continuous tone keeps it going"),
+    // New preset, not heard yet: it is the howl at the end of the Feedback knob on purpose. It falls 26.8 dB in 8 s and never grows
+    // (tests/dub_toolbox.rs runs the end of the knob for five minutes).
+    ("fx-tape-dub", "howl-edge", "feedback at the edge, the howl hangs by intent"),
 ];
 
 fn db(rms: f64) -> f64 { 20.0 * rms.max(1e-12).log10() }

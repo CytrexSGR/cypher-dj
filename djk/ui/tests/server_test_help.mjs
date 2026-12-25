@@ -2,6 +2,7 @@
 // Split out of the former server.test.mjs; every test file imports it and keeps its own cleanup of TMP (see the after() in each file).
 import assert from 'node:assert/strict';
 import { Oberflaeche } from '../server.ts';
+import { jetztNs } from '../../conductor/src/time.ts';
 import { baueBestand } from './support/inventory.mjs';
 import { schreibeLeerenRing } from './support/ring.mjs';
 import { K as OHR_K } from '../ear.ts';
@@ -108,10 +109,16 @@ export async function stapel(t, mutationen = [], { bestand = BESTAND, vorher, ke
   // Die Attrappe steht auf Generation 0 und antwortet auf jedes erneute /k/hallo mit /k/willkommen 0. Tests, die einen
   // Kern-Neustart mit höherer Generation einspeisen (o.vomKern), würden das seit dem Final-Review als gebremsten Kern lesen.
   // Darum fallen echte Begrüßungen nach dem Verbinden weg; Tests speisen /k/willkommen selbst ein.
-  // Except while the server has lost the core (a stand-in starved for over 100 ms): that welcome is the only way back, without it the server stayed
-  // in 'suche' for the rest of the test and held back what waits for the core (/k/kiste never went out).
+  // While the server has lost the core (a stand-in starved for over 100 ms) that welcome and the /uhr after it are the only way back: without
+  // them the server stayed in 'suche' for the rest of the test and held back what waits for the core (/k/kiste never went out). Only the link and
+  // the crate hear of it, never the server's generation logic.
   const empfange = o.kern.empfange.bind(o.kern);
-  if (!echteBegruessung) o.kern.empfange = (buf) => { if (o.kern.zustand !== 'suche' && buf.includes('/k/willkommen')) return; return empfange(buf); };
+  if (!echteBegruessung) o.kern.empfange = (buf) => {
+    if (!buf.includes('/k/willkommen')) return empfange(buf);
+    if (o.kern.zustand !== 'suche') return;
+    o.kern.waechter.willkommen(jetztNs());   // the next /uhr brings the link back (conductor core.ts)
+    o.kiste.kernDa();
+  };
   // container core M6: POST /strudel needs the strudel module of an open live project (a new live project places it in place 3)
   if (live) { const r = await o.proj.sitzung.liveOeffnen('andreas'); assert.equal(r.code, 200, JSON.stringify(r.j)); }
   return { o, log, ab, url: `http://127.0.0.1:${47300 + K}` };

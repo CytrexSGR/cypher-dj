@@ -36,6 +36,7 @@ export const ADRESSEN = {
   '/k/schuss': { typen: ',hsdsiiifi', abschnitt: '4.6', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'ab_beat', 'material_id', 'fassung', 'schuss_nr', 'pad', 'pegel_db', 'politik'], bereiche: { fassung: [1, null], pad: [1, 2] } },
   '/k/hand/frei': { typen: ',hss', abschnitt: '4.3', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'pfade'], bereiche: {} },
   '/k/hand/stellung': { typen: ',hssf', abschnitt: '4.3', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'pfad', 'wert'], bereiche: { wert: [0, 1] } },
+  '/k/hand/shown': { typen: ',hssf', abschnitt: '4.3', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'pfad', 'wert'], bereiche: { wert: [0, 1] } },
   '/k/ki/stopp': { typen: ',hs', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle'], bereiche: {} },
   '/k/ki/frei': { typen: ',hs', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle'], bereiche: {} },
   '/k/ki/spur': { typen: ',hss', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'kanaele'], bereiche: {} },
@@ -44,7 +45,7 @@ export const ADRESSEN = {
   '/k/led': { typen: ',hssi', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'name', 'zustand'], bereiche: {} },
   '/k/kiste': { typen: ',hs', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle'], bereiche: {} },
   '/k/mapping': { typen: ',hss', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'geraet'], bereiche: {} },
-  '/k/lernen': { typen: ',hsi', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'an'], bereiche: { an: [0, 1] } },
+  '/k/lernen': { typen: ',hsi', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'an'], bereiche: { an: [0, 2] } },
   '/k/live/tasten': { typen: ',hsi', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'strom'], bereiche: { strom: [0, 10] } },
   '/k/live/klick': { typen: ',hsidi', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'an', 'ab_beat', 'takte'], bereiche: { an: [0, 1], ab_beat: [0, null], takte: [0, 16] } },
   '/k/live/pads': { typen: ',hsii', schwanz: 'iii', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'port', 'kanal'], bereiche: { port: [1, 8], kanal: [1, 16] } },
@@ -83,6 +84,7 @@ export const ADRESSEN = {
   '/k/arr/auto': { typen: ',hsisi', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'ziel', 'an'], bereiche: { spur: [0, 128], an: [0, 1] } },
   '/k/arr/arm': { typen: ',hsiii', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'an', 'modus'], bereiche: { spur: [0, 128], an: [0, 1], modus: [0, 2] } },
   '/k/arr/note': { typen: ',hsiii', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'ton', 'vel'], bereiche: { spur: [1, 128], ton: [0, 127], vel: [0, 127] } },
+  '/k/arr/roll': { typen: ',hsiiiddf', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'ton', 'vel', 'laenge_beats', 'ab_beat', 'swing'], bereiche: { spur: [1, 128], ton: [0, 127], vel: [0, 127], swing: [0.5, 0.8] } },
   '/k/arr/stift': { typen: ',hsiiiif', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'satz', 'zeile', 'spalte', 'wert'], bereiche: { spur: [1, 128], satz: [0, 1], zeile: [0, 15], spalte: [0, 15], wert: [-1, 1] } },
   '/k/arr/zelle_start': { typen: ',hssidd', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'zelle', 'ab_beat', 'versatz_beats'], bereiche: { zelle: [1, 16] } },
   '/k/arr/zelle_stopp': { typen: ',hssd', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'ab_beat'], bereiche: {} },
@@ -104,6 +106,8 @@ export const ADRESSEN = {
   '/e/ins_gr': { typen: ',sf', abschnitt: '5.5f', richtung: 'vom_kern', nurPruefmodus: false, felder: ['kanal', 'gr_db'], bereiche: {} },
   '/e/stufe_pegel': { typen: ',sff', abschnitt: '5.5g', richtung: 'vom_kern', nurPruefmodus: false, felder: ['kanal', 'ein_db', 'aus_db'], bereiche: {} },
   '/e/graph_late': { typen: ',ii', abschnitt: '5.5h', richtung: 'vom_kern', nurPruefmodus: false, felder: ['strom', 'blocks'], bereiche: { strom: [1, 16] } },
+  '/zustand/chain': { typen: ',siiifiif', abschnitt: '5.5i', richtung: 'vom_kern', nurPruefmodus: false, felder: ['strip', 'order', 'slot', 'on', 'mix', 'asleep', 'leaving', 'cost'], bereiche: { order: [0, 23], slot: [1, 4], on: [0, 1], mix: [0, 1], asleep: [0, 1], leaving: [0, 1] } },
+  '/e/chain_overload': { typen: ',siff', abschnitt: '5.5j', richtung: 'vom_kern', nurPruefmodus: false, felder: ['strip', 'slot', 'cost', 'load'], bereiche: { slot: [1, 4] } },
   '/zustand/spektrum': { typen: ',sis', abschnitt: '5.5e', richtung: 'vom_kern', nurPruefmodus: false, felder: ['kanal', 'rahmen', 'pegel'], bereiche: {} },
   '/pegel': { typen: ',sfffffff', abschnitt: '5.6', richtung: 'vom_kern', nurPruefmodus: false, felder: ['kanal', 'spitze_db', 'echtspitze_dbtp', 'lufs_m', 'lufs_s', 'band_tief_db', 'band_mitte_db', 'band_hoch_db'], bereiche: {} },
   '/e/regler': { typen: ',sfshd', abschnitt: '5.7', richtung: 'vom_kern', nurPruefmodus: false, felder: ['pfad', 'wert', 'halter', 'sample', 'beat'], bereiche: {} },
@@ -193,6 +197,7 @@ export interface Werte {
   '/k/schuss': [id: bigint, quelle: string, ab_beat: number, material_id: string, fassung: number, schuss_nr: number, pad: number, pegel_db: number, politik: number];
   '/k/hand/frei': [id: bigint, quelle: string, pfade: string];
   '/k/hand/stellung': [id: bigint, quelle: string, pfad: string, wert: number];
+  '/k/hand/shown': [id: bigint, quelle: string, pfad: string, wert: number];
   '/k/ki/stopp': [id: bigint, quelle: string];
   '/k/ki/frei': [id: bigint, quelle: string];
   '/k/ki/spur': [id: bigint, quelle: string, kanaele: string];
@@ -240,6 +245,7 @@ export interface Werte {
   '/k/arr/auto': [id: bigint, quelle: string, spur: number, ziel: string, an: number];
   '/k/arr/arm': [id: bigint, quelle: string, spur: number, an: number, modus: number];
   '/k/arr/note': [id: bigint, quelle: string, spur: number, ton: number, vel: number];
+  '/k/arr/roll': [id: bigint, quelle: string, spur: number, ton: number, vel: number, laenge_beats: number, ab_beat: number, swing: number];
   '/k/arr/stift': [id: bigint, quelle: string, spur: number, satz: number, zeile: number, spalte: number, wert: number];
   '/k/arr/zelle_start': [id: bigint, quelle: string, spur: string, zelle: number, ab_beat: number, versatz_beats: number];
   '/k/arr/zelle_stopp': [id: bigint, quelle: string, spur: string, ab_beat: number];
@@ -261,6 +267,8 @@ export interface Werte {
   '/e/ins_gr': [kanal: string, gr_db: number];
   '/e/stufe_pegel': [kanal: string, ein_db: number, aus_db: number];
   '/e/graph_late': [strom: number, blocks: number];
+  '/zustand/chain': [strip: string, order: number, slot: number, on: number, mix: number, asleep: number, leaving: number, cost: number];
+  '/e/chain_overload': [strip: string, slot: number, cost: number, load: number];
   '/zustand/spektrum': [kanal: string, rahmen: number, pegel: string];
   '/pegel': [kanal: string, spitze_db: number, echtspitze_dbtp: number, lufs_m: number, lufs_s: number, band_tief_db: number, band_mitte_db: number, band_hoch_db: number];
   '/e/regler': [pfad: string, wert: number, halter: string, sample: bigint, beat: number];
@@ -328,8 +336,8 @@ export const FX_BEATS = [0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 1
 export const FX_KANAL = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1', 'master'] as const;
 export const FX_KANAL_12 = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1', 'master'] as const;
 export const FX_KANAL_3 = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1'] as const;
-export const GRAPH_KANAL = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1', 'fx/3', 'fx/4', 'master'] as const;
-export const GRAPH_PLATZ = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1', 'fx/3', 'fx/4', 'master', 'strom/2', 'strom/3', 'strom/5', 'strom/6', 'strom/7', 'strom/9', 'strom/10'] as const;
+export const GRAPH_KANAL = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1', 'fx/3', 'fx/4', 'master', 'deck/1.2', 'deck/1.3', 'deck/1.4', 'deck/2.2', 'deck/2.3', 'deck/2.4', 'pad/1.2', 'pad/1.3', 'pad/1.4', 'pad/2.2', 'pad/2.3', 'pad/2.4', 'place/5.2', 'place/5.3', 'place/5.4', 'place/6.2', 'place/6.3', 'place/6.4', 'place/7.2', 'place/7.3', 'place/7.4', 'place/8.2', 'place/8.3', 'place/8.4', 'loops/1.2', 'loops/1.3', 'loops/1.4', 'master.2', 'master.3', 'master.4'] as const;
+export const GRAPH_PLATZ = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1', 'fx/3', 'fx/4', 'master', 'strom/2', 'strom/3', 'strom/5', 'strom/6', 'strom/7', 'strom/9', 'strom/10', 'deck/1.2', 'deck/1.3', 'deck/1.4', 'deck/2.2', 'deck/2.3', 'deck/2.4', 'pad/1.2', 'pad/1.3', 'pad/1.4', 'pad/2.2', 'pad/2.3', 'pad/2.4', 'place/5.2', 'place/5.3', 'place/5.4', 'place/6.2', 'place/6.3', 'place/6.4', 'place/7.2', 'place/7.3', 'place/7.4', 'place/8.2', 'place/8.3', 'place/8.4', 'loops/1.2', 'loops/1.3', 'loops/1.4', 'master.2', 'master.3', 'master.4'] as const;
 export const ROLL_ART = { band_schatten: 0, puffer_keylock: 1 } as const;
 export const AUTO_ZIEL = ['fader', 'pan', 'mute', 'solo'] as const;
 export const URTEIL = ['ok'] as const;

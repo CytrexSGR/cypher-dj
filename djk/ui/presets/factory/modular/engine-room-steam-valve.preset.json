@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "name": "Engine Room / Steam Valve",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "engine-room",
+ "werte": {
+  "knob1": 0.4,
+  "knob2": 0.3,
+  "knob3": 0.2,
+  "knob4": 1.0,
+  "knob5": 0.2,
+  "knob6": 0.45,
+  "knob7": 0.85,
+  "knob8": 0.0,
+  "knob9": 0.5032,
+  "knob10": 0.7317,
+  "knob11": 0.5625
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "atmosphere",
+  "charakter": [
+   "airy",
+   "wide",
+   "evolving"
+  ],
+  "genre": [
+   "techno",
+   "trance",
+   "dnb"
+  ],
+  "einsatz": [
+   "transition",
+   "build"
+  ],
+  "energie": 4,
+  "text": "Bursts and swells of steam over a small motor, on the two and three beat grid; bring it in before a change."
+ },
+ "tags": [
+  "engine-room"
+ ],
+ "notiz": "Cypher Engine Room factory preset. Hold one low key; measured by render, not yet heard.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

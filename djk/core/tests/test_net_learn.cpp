@@ -128,10 +128,14 @@ int main() {
       PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 503 && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "nur_hand"));
       PRUEF(!bef->hole(b));
     }
-    // 16c) an outside 0/1: 6 ausserhalb_bereich
+    // 16c) an 2 arms for a pad or button; an outside 0..2: 6 ausserhalb_bereich
     {
+      cdj::osc::Schreiber s2(v::k_lernen);
+      s2.h(505).s("andreas").i(2);
+      netz.paket(s2.daten(), s2.groesse());
+      PRUEF(bef->hole(b) && b.art == cdj::Befehl::LERNEN && b.id == 505 && b.an == 2);
       cdj::osc::Schreiber s(v::k_lernen);
-      s.h(504).s("andreas").i(2);
+      s.h(504).s("andreas").i(3);
       netz.paket(s.daten(), s.groesse());
       PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 504 && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
       PRUEF(!bef->hole(b));

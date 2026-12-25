@@ -80,3 +80,15 @@ test('a chained start far ahead gets no "anchor with ab: takt" advice, also in t
   const f = await s.post('/spur', { spur: { name: 'fern', fahrten: F }, anker_takt: 30, probe: true }, CYPHER);
   assert.ok(JSON.stringify(f.j.hinweise ?? []).includes('anchor with'), 'a plain far anchor still gets the advice');
 });
+
+test('stopping a track names the runs chained onto it that have not started yet; they stay', async (t) => {
+  const s = await aufbau(t, 25);
+  assert.equal((await s.post('/bogen', { ...BOGEN('eins', 4), anker_takt: 10 }, CYPHER)).code, 200);
+  assert.equal((await s.post('/bogen', { ...BOGEN('zwei', 2), ab: 'nach:eins' }, CYPHER)).code, 200);
+  assert.equal((await s.post('/spur', { spur: { name: 'drei', fahrten: F }, ab: 'nach:zwei' }, CYPHER)).code, 200);
+  const r = await s.post('/spur/stopp', { name: 'eins' }, CYPHER);
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual((r.j.followers ?? []).map((f) => [f.name, f.takt]), [['zwei', 14], ['drei', 16]], JSON.stringify(r.j));
+  assert.match(r.j.followers[0].text, /spur_stopp \{name: "zwei"\} ends it/);
+  assert.ok(s.o.spuren.has('zwei') && s.o.spuren.has('drei'), 'they are not stopped');
+});

@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { kodiere, dekodiere } from '../../contract/mock_core/osc.mjs';
 
+const OSC = JSON.parse(fs.readFileSync(new URL('../../contract/osc.json', import.meta.url), 'utf8'));
 const WERKZEUG = path.join(path.dirname(fileURLToPath(import.meta.url)), '../djk-loop');
 
 async function kern(antwort) {
@@ -62,6 +63,9 @@ test('rec: angemeldet, Quittung und /e/mitschnitt, Rückgabe 0, abgemeldet', asy
   assert.match(r.aus, /Mitschnitt c-143012-4b: fertig geschrieben \(4 Beat\(s\), ab Beat 4\)/);
   const cmd = k.empfangen.find((m) => m.adresse === '/k/loop/rec');
   assert.deepEqual([cmd.werte[1], cmd.werte[2], cmd.werte[3]], ['andreas', 4, 'c-143012-4b']);
+  // the shape the core accepts, taken from the contract: any other one is dropped as a protocol error
+  assert.equal(`,${cmd.typen}`, OSC.adressen.find((a) => a.adresse === '/k/loop/rec').typen);
+  assert.equal(cmd.werte[4], 'strom1');
   assert.ok(k.empfangen.some((m) => m.adresse === '/k/tschuess'));
 });
 
@@ -144,4 +148,16 @@ test('langer rec: djk-loop wiederholt /k/hallo, solange es wartet', { timeout: 2
   assert.equal(r.rc, 0, r.fehler);
   const hallo = k.empfangen.filter((m) => m.adresse === '/k/hallo').length;
   assert.ok(hallo >= 3, `nur ${hallo} /k/hallo in 5,5 s`);
+});
+
+// 60 BPM is the tempo floor: waiting for the grid plus recording takes up to 2 s per beat, so the tool must not give up earlier.
+test('rec waits for a recording at the slowest tempo', { timeout: 30000 }, async (t) => {
+  const k = await kern((m) => {
+    const an = k.empfangen.find((x) => x.adresse === '/k/hallo').werte[1];
+    setTimeout(() => k.s.send(kodiere('/e/mitschnitt', 'siid', ['slow', 4, 0, 4.0]), an, '127.0.0.1'), 10000);
+    return [kodiere('/q', 'hsihds', [m.werte[0], 'andreas', 1, 0n, 0, ''])];
+  });
+  t.after(() => k.s.close());
+  const r = await lauf(k.port, ['--quelle', 'andreas', 'rec', '4', 'slow']);
+  assert.equal(r.rc, 0, r.fehler);
 });

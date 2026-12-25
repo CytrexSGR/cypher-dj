@@ -1,0 +1,364 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "stab"
+ },
+ "title": "Cypher Stab",
+ "akzent": "blau",
+ "layout": {
+  "rows": [
+   [
+    "chordsec",
+    "filtersec",
+    "echosec",
+    "drivesec"
+   ],
+   [
+    "tonesec",
+    "pitchsec",
+    "dirtsec",
+    "spacesec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "chordsec",
+   "title": "CHORD",
+   "cols": 6,
+   "controls": [
+    {
+     "id": "chord",
+     "type": "knob",
+     "label": "Chord",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "span": 2,
+     "einheitlos": true,
+     "steps": 9,
+     "scale": {
+      "labels": [
+       "min",
+       "min7",
+       "min9",
+       "sus4",
+       "sus2",
+       "maj7",
+       "5th",
+       "4ths",
+       "oct"
+      ]
+     }
+    },
+    {
+     "id": "inv",
+     "type": "knob",
+     "label": "Inversion",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "einheitlos": true,
+     "steps": 4,
+     "display": "select",
+     "scale": {
+      "labels": [
+       "Root",
+       "1st",
+       "2nd",
+       "3rd"
+      ]
+     },
+     "span": 2
+    },
+    {
+     "id": "spread",
+     "type": "knob",
+     "label": "Spread",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "einheitlos": true,
+     "steps": 4,
+     "display": "select",
+     "scale": {
+      "labels": [
+       "Close",
+       "Open",
+       "Wide",
+       "Deep"
+      ]
+     },
+     "span": 2
+    },
+    {
+     "id": "chint",
+     "type": "label",
+     "span": 6,
+     "text": "One key, one chord; lockable per step"
+    }
+   ]
+  },
+  {
+   "id": "filtersec",
+   "title": "FILTER",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "cutoff",
+     "type": "knob",
+     "label": "Cutoff",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "reso",
+     "type": "knob",
+     "label": "Resonance",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.352941
+    },
+    {
+     "id": "env",
+     "type": "knob",
+     "label": "Env amount",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.466667,
+     "unit": "st"
+    },
+    {
+     "id": "decay",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "echosec",
+   "title": "ECHO",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "echo",
+     "type": "knob",
+     "label": "Echo",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "fb",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "drivesec",
+   "title": "DRIVE",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "tonesec",
+   "title": "TONE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "wave",
+     "type": "knob",
+     "label": "Wave",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "detune",
+     "type": "knob",
+     "label": "Detune",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "hold",
+     "type": "knob",
+     "label": "Hold",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "whint",
+     "type": "label",
+     "span": 3,
+     "text": "Wave: saw, pulse, organ"
+    }
+   ]
+  },
+  {
+   "id": "pitchsec",
+   "title": "PITCH",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "shift",
+     "type": "knob",
+     "label": "Shift",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st",
+     "steps": 25,
+     "readout": "st_int"
+    },
+    {
+     "id": "drop",
+     "type": "knob",
+     "label": "Drop",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "st"
+    },
+    {
+     "id": "fall",
+     "type": "knob",
+     "label": "Fall",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "st"
+    }
+   ]
+  },
+  {
+   "id": "dirtsec",
+   "title": "GRIT + LEVEL",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "grit",
+     "type": "knob",
+     "label": "Grit",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "percent",
+     "default": 0.15
+    },
+    {
+     "id": "level",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "spacesec",
+   "title": "ECHO TIME + SPRING",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "etime",
+     "type": "knob",
+     "label": "Echo time",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "raw",
+     "default": 0.333333,
+     "einheitlos": true,
+     "steps": 4,
+     "display": "select",
+     "scale": {
+      "labels": [
+       "1/8",
+       "3/16",
+       "1/4",
+       "3/8"
+      ]
+     }
+    },
+    {
+     "id": "etone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "spring",
+     "type": "knob",
+     "label": "Spring",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "percent",
+     "default": 0.12
+    }
+   ]
+  }
+ ]
+}

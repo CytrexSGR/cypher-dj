@@ -70,7 +70,11 @@ int main() {
     // strand 1 slices 1, 3 and 3b: the komp and eq rows follow the pool sizes (10 per compressor, 12 since strand 13 slice 1 (glue, auto), 59 per EQ, 85 since strand 5 slice 2; saett 6 rows since strand 5 slice 1, 7 since strand 13 slice 2; 160 + 160 since slice 3b), so they are written from the constants
     // slice 6.1: + 24 rows for tracks 33..128 (the in-place blocks count
     // SPUR_REGLER_SPUREN_ALT tracks, slice 6.3)
-    PRUEF(n[static_cast<int>(cdj::MixRolle::spaeter)] == 16 + 4 + 1 + 4 * sw::SPUR_REGLER_SPUREN_ALT + 4 * sw::GRP_REGLER_GRUPPEN_ALLE + 1 + cdj::PULT_PLACES * 8 +   // bk/1..8 of every place strip
+    // effect chains: <slot>/on and <slot>/mix of every chain slot and one <strip>/order per chain strip; the bk rows of slots 2.. are the kern's
+    PRUEF(n[static_cast<int>(cdj::MixRolle::chain_on)] == cdj::CHAIN_STRIPS * cdj::CHAIN_SLOTS && n[static_cast<int>(cdj::MixRolle::chain_mix)] == cdj::CHAIN_STRIPS * cdj::CHAIN_SLOTS);
+    PRUEF(n[static_cast<int>(cdj::MixRolle::chain_order)] == cdj::CHAIN_STRIPS);
+    PRUEF(n[static_cast<int>(cdj::MixRolle::spaeter)] == cdj::CHAIN_STRIPS * (cdj::CHAIN_SLOTS - 1) * sw::BK_REGLER_N +
+          16 + 4 + 1 + 4 * sw::SPUR_REGLER_SPUREN_ALT + 4 * sw::GRP_REGLER_GRUPPEN_ALLE + 1 + cdj::PULT_PLACES * 8 +   // bk/1..8 of every place strip
           204 + 4 * sw::GRP_REGLER_GRUPPEN_NEU + 2 * 8 + iz::ZEILEN_GESAMT +   // every insert row, from insert_module.json
            (cdj::PULT_PLACES + RET_MIT_GRAPH) * 56 + sw::GRP_REGLER_GRUPPEN_ALLE +
           sw::BK_REGLER_N + sw::SPUR_BK_SLOTS * sw::SPUR_BK_KNOEPFE + sw::SPUR_FILTER_N + 3 * sw::SPUR_EQ_N +

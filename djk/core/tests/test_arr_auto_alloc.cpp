@@ -8,6 +8,7 @@
 
 #include "arr_build.h"
 #include "arr_run.h"
+#include "cypherdj/chain_names.h"
 #include "cypherdj/signalbox/insert_zahlen.h"
 #include "cypherdj/signalbox/controls.h"
 #include "alloc_intercept.h"   // last: replaces malloc and relatives
@@ -169,7 +170,7 @@ int main() {
         (cypherdj::stellwerk::SPUR_REGLER_SPUREN - cypherdj::stellwerk::SPUR_REGLER_SPUREN_ALT) * 24 +
         cypherdj::stellwerk::REGLER_PLUG_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE + cypherdj::stellwerk::REGLER_PLUGI_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE + cypherdj::stellwerk::STROM_BK_STROEME * cypherdj::stellwerk::STROM_KOMP_FELDER + cypherdj::stellwerk::MASCHINE_PLAETZE +
         (cypherdj::stellwerk::SPUR_BK_SLOTS - cypherdj::stellwerk::SPUR_BK_SLOTS_VORN) * 64 +
-        1 + 8 + 128);   // groove machines K5: spur/17..32/bk rows at the table end; + 1 the clock switch (link and clock task 6); + 8 strip and 128 track rows color/art (colour type per channel)
+        1 + 8 + 128 + cdj::CHAIN_STRIPS * ((cdj::CHAIN_SLOTS - 1) * 64 + 2 * cdj::CHAIN_SLOTS + 1));   // groove machines K5: spur/17..32/bk rows at the table end; + 1 the clock switch (link and clock task 6); + 8 strip and 128 track rows color/art (colour type per channel); + the effect chains per strip: slots 2 to 4 with 64 knobs each, on and mix per slot, the order
   PRUEF(voll == 0);
   PRUEF_ENDE();
 }

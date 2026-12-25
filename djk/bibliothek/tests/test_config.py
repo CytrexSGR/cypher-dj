@@ -140,3 +140,14 @@ def test_kaputte_quellen_sind_ein_konfigfehler(heim):
     (heim / "quellen.toml").write_text("schema = 7\n")
     with pytest.raises(KonfigFehler):
         lies_konfig()
+
+
+def test_removing_a_folder_that_is_also_on_the_shelf_only_hides_it(heim):
+    _quellen(heim, quellen_datei.Wurzel(name="Noises", art="sample", pfad="/media/tester/Noises", regal=True))
+    schreibe_konfig(Konfig(1, []))
+    q = quellen_datei.lies(heim / "quellen.toml")
+    assert [(w.name, w.katalog, w.regal) for w in q.wurzeln] == [("Noises", False, True)]
+    assert lies_konfig().wurzeln == []
+    schreibe_konfig(Konfig(1, [Wurzel(Path("/media/tester/Noises"), "loop")]))           # added again: the same entry
+    q = quellen_datei.lies(heim / "quellen.toml")
+    assert [(w.name, w.art, w.katalog, w.regal) for w in q.wurzeln] == [("Noises", "loop", True, True)]

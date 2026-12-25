@@ -147,6 +147,7 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
     int64_t stille = 0;                 // quiet samples in a row of the awake track (capped at halte)
     int64_t geschlafen = 0;             // samples slept since it fell asleep: told to the instance before the block that wakes it
     bool schlaf = false;                // asleep: cypher_bk_block is not called, the track adds nothing
+    float mod_halt = 0.0f;              // where the mod wheel stands (the last value sent to the instance): sent again after the reset of the rest rule
     uint64_t gerufen = 0;               // test hook: cypher_bk_block calls of the instance in use
     float stift_wert[2 * BK_STIFTE_SATZ];       // pending live pins by index satz * 256 + zeile * 16 + spalte (stift())
     uint64_t stift_gen[2 * BK_STIFTE_SATZ];     // the generation each pending pin was sent under

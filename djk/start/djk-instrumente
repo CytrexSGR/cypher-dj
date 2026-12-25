@@ -139,6 +139,23 @@ KERN_CLIENT=cypherdj-kern$SFX
 KANTEN_DATEI="${DJK_SHM_BASIS:-/dev/shm}/cypherdj$SFX/kanten"   # DJK_SHM_BASIS: tests point it at a temp folder (as djk-stop does)
 aktiv() { [ "$(systemctl --user is-active "$1.service" 2>/dev/null)" = active ]; }
 fehler() { echo "djk-instrumente: $1" >&2; [ -n "${2:-}" ] && journalctl --user -u "$2.service" -n 12 --no-pager -o cat 2>/dev/null | sed 's/^/    | /' >&2; exit 5; }
+# The command line of a running generator unit into A, its STRUDEL_PAKETE into PAKETE (a --setenv, or nothing). From /proc: `systemctl show`
+# prints the arguments joined by blanks, so a path with a blank would fall apart. Without a readable main process: from ExecStart.
+befehlszeile() {   # $1 = unit name without .service
+  local pid v
+  A=(); PAKETE=()
+  pid=$(systemctl --user show -p MainPID --value "$1.service" 2>/dev/null)
+  if [[ "$pid" =~ ^[1-9][0-9]*$ ]] && [ -r "/proc/$pid/cmdline" ]; then
+    mapfile -d '' -t A < "/proc/$pid/cmdline"
+    while IFS= read -r -d '' v; do case "$v" in STRUDEL_PAKETE=*) PAKETE=("--setenv=$v");; esac; done < "/proc/$pid/environ"
+  fi
+  if [ ${#A[@]} = 0 ]; then
+    v=$(systemctl --user show -p ExecStart --value "$1.service" | sed -n 's/.*argv\[\]=\([^;]*\) ;.*/\1/p' | head -1)
+    [ -z "$v" ] || read -r -a A <<< "$v"
+  fi
+  [ ${#A[@]} -gt 0 ]
+}
+wert_von() { local j; for ((j = 0; j < ${#A[@]}; j++)); do if [ "${A[j]}" = "$1" ]; then printf '%s' "${A[j+1]:-}"; return 0; fi; done; return 1; }
 
 if [ "$STOPP" = 1 ]; then
   [ ${#POS[@]} -le 1 ] || { echo "djk-instrumente: stopp: unexpected argument '${POS[1]}'" >&2; exit 2; }
@@ -159,17 +176,15 @@ if [ "$STOPP" = 1 ]; then
     for N in 2 3; do
       U="cypherdj-erzeuger$N$SFX"
       aktiv "$U" || continue
-      ARGV=$(systemctl --user show -p ExecStart --value "$U.service" | sed -n 's/.*argv\[\]=\([^;]*\) ;.*/\1/p' | head -1)
-      [ -n "$ARGV" ] || fehler "erzeuger$N: cannot read its command line" "$U"
-      [[ " $ARGV " == *" --ziel "* ]] || { echo "  erzeuger$N  already on the kit"; continue; }
-      read -r -a A <<< "$ARGV"
+      befehlszeile "$U" || fehler "erzeuger$N: cannot read its command line" "$U"
+      wert_von --ziel >/dev/null || { echo "  erzeuger$N  already on the kit"; continue; }
       B=(); for ((j = 0; j < ${#A[@]}; j++)); do if [ "${A[j]}" = --ziel ]; then j=$((j + 1)); else B+=("${A[j]}"); fi; done
-      ABO=""; for ((j = 0; j < ${#B[@]}; j++)); do [ "${B[j]}" = --abo-port ] && ABO=${B[j+1]}; done
+      ABO=$(wert_von --abo-port) || ABO=""
       systemctl --user stop "$U.service" || fehler "erzeuger$N: stop failed" "$U"
       for _ in $(seq 50); do systemctl --user list-units --all --no-legend --plain "$U.service" | grep -q . || break; sleep 0.1; done
       systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} \
         -p Restart=always -p RestartSec=1 -p RestartPreventExitStatus=2 -p PartOf=cypherdj.target \
-        "${B[@]}" || fehler "erzeuger$N: restart failed" "$U"
+        "${PAKETE[@]}" "${B[@]}" || fehler "erzeuger$N: restart failed" "$U"
       if [ -n "$ABO" ]; then
         for _ in $(seq 100); do [ -n "$(ss -Hlnu "sport = :$ABO" 2>/dev/null)" ] && break; sleep 0.1; done
         [ -n "$(ss -Hlnu "sport = :$ABO" 2>/dev/null)" ] || fehler "erzeuger$N does not listen on udp $ABO after restart" "$U"
@@ -357,17 +372,17 @@ fi
 for e in 2:1 3:2; do
   N=${e%%:*}; P=${e#*:}; U="cypherdj-erzeuger$N$SFX"; ZIEL="midi:$P:1"
   if ! aktiv "$U"; then echo "  erzeuger$N  not running, skipped (start the studio with --strudel)"; continue; fi
-  ARGV=$(systemctl --user show -p ExecStart --value "$U.service" | sed -n 's/.*argv\[\]=\([^;]*\) ;.*/\1/p' | head -1)
-  [ -n "$ARGV" ] || fehler "erzeuger$N: cannot read its command line" "$U"
-  if [[ " $ARGV " == *" --ziel $ZIEL "* ]]; then echo "  erzeuger$N  already on $ZIEL"; continue; fi
-  read -r -a A <<< "$ARGV"
-  [[ " $ARGV " == *" --ziel "* ]] && fehler "erzeuger$N runs with a different --ziel ($ARGV); not touched" ""
-  ABO=""; for ((j = 0; j < ${#A[@]}; j++)); do [ "${A[j]}" = --abo-port ] && ABO=${A[j+1]}; done
+  befehlszeile "$U" || fehler "erzeuger$N: cannot read its command line" "$U"
+  if ALT=$(wert_von --ziel); then
+    [ "$ALT" = "$ZIEL" ] && { echo "  erzeuger$N  already on $ZIEL"; continue; }
+    fehler "erzeuger$N runs with a different --ziel (${A[*]}); not touched" ""
+  fi
+  ABO=$(wert_von --abo-port) || ABO=""
   systemctl --user stop "$U.service" || fehler "erzeuger$N: stop failed" "$U"
   for _ in $(seq 50); do systemctl --user list-units --all --no-legend --plain "$U.service" | grep -q . || break; sleep 0.1; done
   systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} \
     -p Restart=always -p RestartSec=1 -p RestartPreventExitStatus=2 -p PartOf=cypherdj.target \
-    "${A[@]}" --ziel "$ZIEL" || fehler "erzeuger$N: restart failed" "$U"
+    "${PAKETE[@]}" "${A[@]}" --ziel "$ZIEL" || fehler "erzeuger$N: restart failed" "$U"
   if [ -n "$ABO" ]; then
     for _ in $(seq 100); do [ -n "$(ss -Hlnu "sport = :$ABO" 2>/dev/null)" ] && break; sleep 0.1; done
     [ -n "$(ss -Hlnu "sport = :$ABO" 2>/dev/null)" ] || fehler "erzeuger$N does not listen on udp $ABO after restart" "$U"

@@ -1,6 +1,7 @@
 // PRODUCTION 1.9 U7 T5 (spec E9, E11, 4.4): the instrument rack on the page, pure part. Member rows, the zone bars over a 128-key strip and the command
 // builders; no DOM here (rack_device_operation.js binds it). Limits equal project/model.ts (pinned by tests/production_rack_device.test.mjs).
 import { klemme } from '../util.js';
+import { deviceShort } from '../device_names.js';
 export const MAX_GLIEDER = 4;        // members per rack
 export const MAX_RACK_GERAETE = 8;   // rack devices per project
 export const GLIED_GAIN_MIN = -60, GLIED_GAIN_MAX = 12;
@@ -42,7 +43,7 @@ export const rackBelegt = (spuren) => spuren.filter(istRack).length;
 
 export function geraetName(g) {
   if (g?.art === 'intern' && g.name === 'rb338') return 'RB-338';
-  if (g?.art === 'intern' && g.name === 'bk') return `BK · ${g.graph}`;
+  if (g?.art === 'intern' && g.name === 'bk') return `BK · ${deviceShort(g.graph)}`;
   if (g?.art === 'intern' && g.name === 'kit') return `KIT · ${g.kit}`;
   if (g?.art === 'wirt') return `${String(g.name).toUpperCase()} · ${g.slot}`;
   return String(g?.name ?? '?').toUpperCase();

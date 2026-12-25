@@ -39,6 +39,8 @@ void jack_faden_init(void*) {
 }
 std::atomic<uint64_t> g_graph_ereignisse{0};  // Fixup M1: Zähler für die Diagnosezeile im Verbinder
 cdj::WaechterSeite* g_ws = nullptr;  // Scheibe 18: Selbst-Wächter, nullptr wenn aus
+static cdj::CallbackMark g_mark_own{};
+cdj::CallbackMark* g_mark = &g_mark_own;
 jack_port_t* g_hand_led = nullptr;   // slice 35 B3: LED feedback to the controller (§7.1)
 jack_port_t* g_hand_in = nullptr;    // Scheibe 35: JACK-MIDI vom Controller (§7.1)
 jack_port_t* g_ein[cdj::EIN_PAARE][2] = {};  // I08: ein_<k>_L/R
@@ -68,6 +70,17 @@ std::atomic<uint64_t> g_arr_midi_verloren[cdj::ARR_WIRT_SLOTS] = {};
 std::atomic<uint64_t> g_arr_rb_verloren{0}, g_arr_rb_abgelehnt{0};
 
 void on_signal(int) { g_stop = true; }
+
+// The sound server closed the connection (PipeWire restarted or stopped): this client is dead, only a new process gets a new one.
+// Without this the watchdogs take it for a server that is only silent and wait kServerStallLimitNs. _exit, as after a watchdog
+// kill: the state file stays for the next core. jack.h allows async-signal-safe calls only.
+void server_gone(void*) {
+  if (g_stop.load()) return;  // an orderly end is under way
+  static const char line[] = "The audio server closed the connection: the core ends for a fresh start\n";
+  const ssize_t written = write(2, line, sizeof line - 1);
+  (void)written;
+  _exit(1);
+}
 
 // Fixup M1: Graph hat sich geändert (JACK-Benachrichtigungsfaden): Karenz des Selbst-Wächters verlängern, zählen.
 void graph_ereignis() {
@@ -100,6 +113,7 @@ static int64_t faden_cpu_ns() {
 }
 
 int process(jack_nframes_t n, void*) {
+  const cdj::InCallback in_callback(g_mark);  // first of all: "inside" until the callback returns, on every path (stall.h)
   int64_t st_t0 = 0, st_cpu0 = 0, st_vor = 0;
   rusage st_r0{};
   if (g_stolper_an) {

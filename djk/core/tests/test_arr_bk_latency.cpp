@@ -237,8 +237,9 @@ int main() {
     PRUEF(std::llabs(a.onset - b.onset) <= 0);
     PRUEF(ra.onset == rb.onset);
   }
-  // 6 rack (AM-3): the members of a rack have their own graphs; a latent one holds the other members and the other strips back, so that all of them sound at the same sample. The
-  //   limiter is a pure delay for this quiet signal: a rack of one latent and one latency-free graph is then bit for bit a rack of two latent ones.
+  // 6 rack (AM-3): the members of a rack have their own graphs; a latent one holds the other MEMBERS back, so that they sound at the same sample. The limiter is a pure delay for this
+  //   quiet signal: a rack of one latent and one latency-free graph is then bit for bit a rack of two latent ones. Nothing is compensated towards other strips, so a rack without a
+  //   latency difference among its members leaves the project exactly as it was.
   {
     const auto glied = [](const char* id, const char* graph) {
       return std::string("{\"id\":\"") + id + "\",\"art\":\"intern\",\"geraet\":\"bk\",\"graph\":\"" + graph + "\",\"parameter\":{\"k1\":0.5}}";
@@ -250,22 +251,25 @@ int main() {
     const Live nur_frei = live(ab.pfad, bk, frei2, 0), nur_lat = live(ab.pfad, bk, lat1, 0);
     const Live gemischt = live(ab.pfad, bk, rack("g69", "g0"), 0), gedreht = live(ab.pfad, bk, rack("g0", "g69"), 0), latent = live(ab.pfad, bk, rack("g69", "g69"), 0),
                frei = live(ab.pfad, bk, rack("g0", "g0"), 0), bahn = live(ab.pfad, bk, rack("g69", "g0"), 0, 4);
-    const Live daneben = live(ab.pfad, bk, rack("g69", "g0") + "," + frei2, 1);
-    std::printf("6 rack live: errors '%s' '%s'; onsets mixed %lld / %lld (lanes %lld), latent %lld, free %lld, the other track beside the mixed rack %lld (alone: free %lld, latent %lld); "
-                "mixed = latent bit for bit: %d %d %d\n",
+    const Live daneben = live(ab.pfad, bk, rack("g69", "g0") + "," + frei2, 1), gleich_daneben = live(ab.pfad, bk, rack("g69", "g69") + "," + frei2, 1);
+    std::printf("6 rack live: errors '%s' '%s'; onsets mixed %lld / %lld (lanes %lld), latent %lld, free %lld, the other track beside the mixed rack %lld, beside the latent rack %lld "
+                "(alone: free %lld, latent %lld); delay places %d / %d; mixed = latent bit for bit: %d %d %d\n",
                 gemischt.fehler.c_str(), frei.fehler.c_str(), static_cast<long long>(gemischt.onset), static_cast<long long>(gedreht.onset), static_cast<long long>(bahn.onset),
-                static_cast<long long>(latent.onset), static_cast<long long>(frei.onset), static_cast<long long>(daneben.onset), static_cast<long long>(nur_frei.onset),
-                static_cast<long long>(nur_lat.onset), gemischt.h == latent.h, gedreht.h == latent.h, path.h == latent.h);
-    PRUEF(gemischt.fehler.empty() && gedreht.fehler.empty() && latent.fehler.empty() && frei.fehler.empty() && daneben.fehler.empty());
+                static_cast<long long>(latent.onset), static_cast<long long>(frei.onset), static_cast<long long>(daneben.onset), static_cast<long long>(gleich_daneben.onset),
+                static_cast<long long>(nur_frei.onset), static_cast<long long>(nur_lat.onset), daneben.delays, gleich_daneben.delays, gemischt.h == latent.h, gedreht.h == latent.h,
+                path.h == latent.h);
+    PRUEF(gemischt.fehler.empty() && gedreht.fehler.empty() && latent.fehler.empty() && frei.fehler.empty() && daneben.fehler.empty() && gleich_daneben.fehler.empty());
     PRUEF(frei.onset == nur_frei.onset && frei.delays == 0);   // positive control: a rack without latency is untouched
-    PRUEF(latent.onset == nur_lat.onset);                      // the rack's latency is counted like a track's
-    PRUEF(gemischt.onset == nur_lat.onset && daneben.onset == nur_lat.onset);
+    PRUEF(latent.onset == nur_lat.onset);                      // equally late members stay as late as their graphs
+    PRUEF(gemischt.onset == nur_lat.onset);                    // the free member waits for the latent one
+    PRUEF(daneben.onset == nur_frei.onset && daneben.delays == 0);               // the other strips do not wait for a rack
+    PRUEF(gleich_daneben.onset == nur_frei.onset && gleich_daneben.delays == 0);
     PRUEF(gemischt.h == latent.h && gedreht.h == latent.h && path.h == latent.h);
-    const Off r_gemischt = render(o.pfad, bk, rack("g69", "g0"), 0), r_latent = render(o.pfad, bk, rack("g69", "g69"), 0);
-    std::printf("6 rack render: '%s' onsets %lld / %lld, pdc %d / %d, bit for bit %d\n", r_gemischt.fehler.c_str(), static_cast<long long>(r_gemischt.onset),
-                static_cast<long long>(r_latent.onset), r_gemischt.pdc, r_latent.pdc, r_gemischt.h == r_latent.h);
-    PRUEF(r_gemischt.fehler.empty() && r_gemischt.pdc == 69 && r_latent.pdc == 69);
-    PRUEF(r_gemischt.onset == r_latent.onset && r_gemischt.h == r_latent.h);
+    const Off r_gemischt = render(o.pfad, bk, rack("g69", "g0"), 0), r_latent = render(o.pfad, bk, rack("g69", "g69"), 0), r_frei = render(o.pfad, bk, rack("g0", "g0"), 0);
+    std::printf("6 rack render: '%s' onsets %lld / %lld (free rack %lld), pdc %d / %d, bit for bit %d\n", r_gemischt.fehler.c_str(), static_cast<long long>(r_gemischt.onset),
+                static_cast<long long>(r_latent.onset), static_cast<long long>(r_frei.onset), r_gemischt.pdc, r_latent.pdc, r_gemischt.h == r_latent.h);
+    PRUEF(r_gemischt.fehler.empty() && r_gemischt.pdc == 0 && r_latent.pdc == 0);
+    PRUEF(r_latent.onset == r_frei.onset + 69 && r_gemischt.onset == r_latent.onset && r_gemischt.h == r_latent.h);
   }
   PRUEF_ENDE();
 }

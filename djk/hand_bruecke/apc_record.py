@@ -21,6 +21,17 @@ POLL_S = 0.25
 OFFEN = ("wartet", "laeuft")
 
 
+def deck_rows(data, bridge):
+    """The columns of the deck players in the DJ console view: clip rows 3 / 4 = hot cue 1 / 2, row 5 = loop, through the page server
+    (`bridge.deck`, deck_page.py), not through the core's mapping. True when the message is one of these keys (their release is swallowed too)."""
+    if len(data) != 3 or data[0] & 0xF0 not in (0x80, 0x90) or (data[0] & 0x0F) >= konsole.PLAYERS or data[1] not in (55, 56, 57):
+        return False
+    if data[0] & 0xF0 == 0x90 and data[2]:
+        d = (data[0] & 0x0F) + 1
+        bridge.deck.loop(d) if data[1] == 57 else bridge.deck.hotcue(d, data[1] - 54)
+    return True
+
+
 class ApcRecord:
     """`led(bytes)` sends to the APC20; `holen(path, body, headers)` calls the page server."""
 

@@ -52,6 +52,7 @@ export async function starte(this: Oberflaeche): Promise<void> {
   // otherwise running n/4 generators would see "missing = 4" and flip to 4 in between; if the reopen fails, projektWiederOeffnen makes the call.
   if (gemerkt === null) this.meldeTaktart();
   this.spurenLaden();   // Studio S6 F2
+  this.runArea?.restore();   // the run goes on; its waiting part is one of those tracks
   this.schwarmLaden();   // pattern swarm: resumes at its next boundary
   this.verhaltenLaden();   // channel behaviour layer: settings and phases, resumes when it was on
   this.ladeAktiveLoops();   // gemerkter Deck-Loop von vor dem Neustart
@@ -69,6 +70,7 @@ export async function starte(this: Oberflaeche): Promise<void> {
   const waisen = raeumeWaisenImStandardOrdner([this.opt.proj?.wurzel ?? projektWurzelVorgabe(instanz()), modulBasisVon(this.opt.modulOrdner, instanz())]);
   if (waisen.graphen.length + waisen.samples.length > 0 || waisen.uebersprungen !== null) this.opt.log?.({ typ: 'waisenbaenke_aufgeraeumt', ...waisen });
   await this.kern.starte();
+  this.planNachNeustart();   // after spurenLaden: an armed block of the visible plan does not start by itself
   this.raeumeFassungen('start', FASSUNGEN_START_MS);   // t_9f6d310c: unheld old versions of the working stock go, once the core has said which decks it holds
   this.ohrTakt = setInterval(() => { this.ohr.lies(); this.hoerscheinTakt(); }, 100);  // Ohr T5/T10: Ring 100 ms nachlesen, je neuem Takt Hörscheine
   this.graphTakt = setInterval(() => { if (this.generation !== null) this.fragGraphen('takt'); }, Oberflaeche.GRAPH_FRAGE_MS);   // Baukasten S16
@@ -152,14 +154,14 @@ export function routenHand(this: Oberflaeche): Route[] {
   return [
     { methode: 'GET', pfad: '/hand/bremse', schutz: O, nurAgent: 'Lesedoppel: read-back of the brake the page switches with POST /hand/bremse (Stop Cypher)', handler: (_q, a) => this.json(a, 200, this.handStand()) },
     { methode: 'POST', pfad: '/hand/bremse', schutz: F, handler: async (q, a) => {
-      if (!this.nurAndreasLoopback(q, a, 'the agent brake is Andreas\'s')) return;
+      if (!this.nurAndreasLoopback(q, a, 'the agent brake is for the human only')) return;
       const an = (await this.koerper(q)).an;
       if (typeof an !== 'boolean') return this.json(a, 400, { fehler: 'an_fehlt' });
       this.setzeHandBremse(an);
       this.json(a, 200, this.handStand());
     } },
     { methode: 'GET', pfad: '/hand/log', schutz: O, handler: (q, a, url) => {
-      if (!this.nurAndreasLoopback(q, a, 'the agent log is Andreas\'s')) return;
+      if (!this.nurAndreasLoopback(q, a, 'the agent log is for the human only')) return;
       const n = Math.min(200, Math.max(1, Math.floor(Number(url.searchParams.get('n') ?? 50)) || 50));
       this.json(a, 200, { zeilen: this.handLog.letzte(n), datei: this.handLog.datei });
     } },
@@ -169,11 +171,11 @@ export function routenHand(this: Oberflaeche): Route[] {
       this.json(a, 200, this.quelle() === 'cypher' && w ? { id: w.id, name: w.name, stufe: w.stufe, gestoppt } : { id: null, stufe: null, gestoppt });
     } },
     { methode: 'GET', pfad: '/hand/schluessel', schutz: O, handler: (q, a) => {
-      if (!this.nurAndreasLoopback(q, a, 'managing agent keys is Andreas\'s')) return;
+      if (!this.nurAndreasLoopback(q, a, 'managing agent keys is for the human only')) return;
       this.json(a, 200, { schluessel: this.schluessel.liste().map(({ id, name, stufe, zuletzt }) => ({ id, name, stufe, zuletzt })) });
     } },
     { methode: 'POST', pfad: '/hand/schluessel', schutz: F, handler: async (q, a) => {
-      if (!this.nurAndreasLoopback(q, a, 'managing agent keys is Andreas\'s')) return;
+      if (!this.nurAndreasLoopback(q, a, 'managing agent keys is for the human only')) return;
       const k = await this.koerper(q);
       const name = typeof k.name === 'string' ? k.name.trim() : '';
       if (!/^[\x20-\x7e]{1,40}$/.test(name)) {
@@ -186,7 +188,7 @@ export function routenHand(this: Oberflaeche): Route[] {
       this.json(a, 200, { id: neu.id, token: neu.token });
     } },
     { methode: 'POST', pfad: '/hand/schluessel/loeschen', schutz: F, handler: async (q, a) => {
-      if (!this.nurAndreasLoopback(q, a, 'managing agent keys is Andreas\'s')) return;
+      if (!this.nurAndreasLoopback(q, a, 'managing agent keys is for the human only')) return;
       const id = (await this.koerper(q)).id;
       if (typeof id !== 'string' || !this.schluessel.widerrufe(id)) return this.json(a, 404, { fehler: 'unbekannt' });
       this.json(a, 200, { ok: true });
@@ -196,7 +198,7 @@ export function routenHand(this: Oberflaeche): Route[] {
 // Pairing, from the loopback page only (the tablet handler also refuses /kopplung): a one-time link, the list of paired devices, revoking one.
 export function routenKopplung(this: Oberflaeche): Route[] {
   const F = 'fremdePost' as const, O = 'offen' as const;
-  const nurAndreas = (q: http.IncomingMessage, a: http.ServerResponse): boolean => this.nurAndreasLoopback(q, a, 'pairing a device is Andreas\'s');
+  const nurAndreas = (q: http.IncomingMessage, a: http.ServerResponse): boolean => this.nurAndreasLoopback(q, a, 'pairing a device is for the human only');
   return [
     { methode: 'GET', pfad: '/kopplung', schutz: O, handler: (q, a) => { if (nurAndreas(q, a)) this.json(a, 200, { an: this.tablet !== null, geraete: this.kopplung.liste() }); } },
     { methode: 'POST', pfad: '/kopplung', schutz: F, handler: (q, a) => {
@@ -217,10 +219,14 @@ export function routenKopplung(this: Oberflaeche): Route[] {
 export async function stoppe(this: Oberflaeche): Promise<void> {
   if (this.gestoppt) return;   // zweimal (Test-Neustart und Aufräumen) darf nichts werfen
   this.gestoppt = true;
+  this.padStop();   // while the core still hears it: a held or ringing XY pad effect goes back
   for (const stopp of this.felderWacht.splice(0)) stopp();
   this.graphGedaechtnis.schliesse();   // t_383b9499: the last knob moves of the instrument graphs
   const planWartete = this.offenerPlanTimer !== null, wiederLief = this.wiederTimer !== null;   // what the last write below must still know
   if (this.planTimer) { clearTimeout(this.planTimer); this.planTimer = null; this.sichereNeustartStand(); }   // what was changed in the last 300 ms
+  this.history?.schliesse();   // play history: stops its clock and writes what it has
+  this.setWatch?.schliesse();
+  this.practice?.schliesse();   // practice room: stops its clock; the way back stays on the disk for the next start
   this.aufnahme.aufnahme.schliesse();
   this.stems.stems.schliesse();
   this.vox.schliesse();   // P3 vox: kills a running transcript child (it holds the GPU), not after its deadline of up to 240 s
@@ -248,6 +254,7 @@ export async function stoppe(this: Oberflaeche): Promise<void> {
   this.vorbereiter.stoppe();
   this.deckStems?.stop();   // a running stem separation is killed: it holds the GPU
   this.abschnittLauf.stoppe();
+  this.einsImport.stoppe();
   await this.katalogJob.schliesse();   // browser plan 1: kills a running catalogue build, at most 2 s
   await Promise.all([this.vorhoeren.ende(), beendeLautsprecher()]);   // the Hoerbank's speaker previewer goes with the page
   // The awaits above take seconds while HTTP and the kern client run on: write what changed meanwhile (merkeNeustartStand holds since gestoppt).

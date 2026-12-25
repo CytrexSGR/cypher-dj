@@ -89,6 +89,8 @@ struct ArrOffen {
   int64_t an, aus;                 // Ziel-Samples
   double ende_beat;                // Projekt-Beat des Endes (Vergleich beim Tausch)
   ArrSenke* senke;
+  double aus_uhr;                  // core beat of the off without the role offset: a new tempo map moves `aus` with it
+  int64_t versatz;                 // role offset the note left with, samples
 };
 
 struct ArrLStimme {

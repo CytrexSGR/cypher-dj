@@ -53,7 +53,7 @@ test('baueLernen: LEARN posts the typed target, CANCEL posts null while armed, t
     assert.equal(knopf.textContent, 'LEARN');
     knopf.ev.click[0]();
     assert.deepEqual(gesendet, [['/lernen', { pfad: 'deck/1/filter' }]]);
-    assert.equal(alle.find((x) => x.klassen.has('reg-status')).textContent, 'then move a knob on LPD8 or LC3 1');
+    assert.equal(alle.find((x) => x.klassen.has('reg-status')).textContent, 'then move a knob or press a pad on LPD8 or LC3 1');
     baueLernen(wurzel, { zuordnungen: [], wartet: { pfad: 'deck/1/filter' }, controller: [] }, opt);
     const k2 = wurzel.alle().find((x) => x.klassen.has('reg-learn'));
     assert.equal(k2.textContent, 'CANCEL');
@@ -282,7 +282,7 @@ test('baueKacheln: one tile per control at its place, free or with target; assig
     assert.deepEqual(t.map((x) => x.attr['data-kachel']), ['cc:1', 'cc:2', 'note:36', 'cc:3']);
     assert.deepEqual(t.map((x) => [x.klassen.has('frei'), x.klassen.has('belegt'), x.klassen.has('aus')]), [[true, false, false], [false, true, false], [true, false, false], [true, false, false]]);
     assert.equal(t[1].attr['data-ziel'], 'fx/3/bk/4');
-    assert.equal(t[1].attr['data-info'], 'Akai LPD8 · K2 → FX3 Remix · fx/3/bk/4');
+    assert.equal(t[1].attr['data-info'], 'Akai LPD8 · K2 → FX3 Remix · Sub 1');
     const texte = (x) => x.alle().filter((y) => y.klassen.has('reg-kachel-ziel')).map((y) => y.textContent);
     assert.deepEqual(t.map(texte), [['free'], ['FX3 Remix · Sub 1'], ['free'], ['free']]);
     assert.deepEqual(t[1].alle().filter((y) => y.tag === 'button').map((y) => y.textContent), ['CHANGE', 'REMOVE']);
@@ -343,6 +343,14 @@ test('baueZiele: assigned rows name device and control, free rows have LEARN (ar
     assert.deepEqual(got, [['lerne', 'deck/1/filter'], ['menue', 'deck/1/filter'], ['zuweisen', 'deck/1/trim', 'K3']]);
     baueZiele(wurzel, zeilen, { ...opt, freie: [] });
     assert.deepEqual(rz().map(knoepfe)[1], ['LEARN'], 'without a device with free controls there is no ASSIGN');
+    // a free switch row of a device without a layout (no free tiles): LEARN waits for a pad or button
+    const schalter = [{ pfad: 'deck/1/kill/tief', art: 'schalter', label: 'kill low', frei: true }];
+    baueZiele(wurzel, schalter, { ...opt, freie: [], freieTasten: [] });
+    assert.deepEqual(rz().map(knoepfe), [['LEARN']]);
+    rz()[0].alle().find((x) => x.textContent === 'LEARN').ev.click[0]({ stopPropagation() {} });
+    assert.deepEqual(got.at(-1), ['lerne', 'deck/1/kill/tief']);
+    baueZiele(wurzel, schalter, { ...opt, freie: [], freieTasten: [], wartet: 'deck/1/kill/tief' });
+    assert.deepEqual(rz().map(knoepfe), [['press a pad…']]);
     baueZiele(wurzel, [], { leer: 'Every target of this module is assigned' });
     assert.deepEqual(wurzel.alle().filter((x) => x.klassen.has('reg-leer')).map((x) => x.textContent), ['Every target of this module is assigned']);
   });
@@ -463,4 +471,44 @@ test('P4: the device row lines wrap instead of cutting the text (the LC3 row los
   assert.ok(regel.includes('color'), 'the rule exists');
   assert.ok(!/white-space:\s*nowrap/.test(regel) && !/text-overflow/.test(regel), regel);
   assert.match(regel, /overflow-wrap:\s*anywhere/);
+});
+
+test('module chips name what a musician knows: effect slots and players belong to their strip, no table word is left over', async () => {
+  const { modulVon, zielLabel } = await import('../public/register_view.js');
+  const { REGLER } = await import('../../conductor/src/controls_info.ts');
+  const leftover = [...new Set([...REGLER.keys()].map((p) => modulVon(p)).filter((m) => m.name === m.id.split('/')[0] || /[a-z]\.\d/i.test(m.name)).map((m) => m.name))];
+  assert.deepEqual(leftover, []);
+  assert.deepEqual(modulVon('master.3/bk/1'), modulVon('master/pegel'));
+  assert.equal(zielLabel('master.3/bk/1'), 'Effect 3: Param 1');
+  assert.equal(zielLabel('master.3/bk/1', 'Drive'), 'Effect 3: Drive');
+  assert.deepEqual(modulVon('pad/1.2/bk/1'), modulVon('pad/1/fader'));
+  assert.deepEqual(modulVon('deck/3/play'), modulVon('pad/1/fader'), 'the player of container C');
+  assert.equal(modulVon('strom/1/bk/1').name, 'Drums instrument');
+  assert.equal(zielLabel('strom/1/bk/1'), 'Param 1');
+  assert.equal(modulVon('plug/2/k3').name, 'Plugin 2');
+  assert.equal(zielLabel('plug/2/k3'), 'Knob 3');
+  assert.equal(modulVon('arr/start_stopp').name, 'Arrangement');
+  assert.equal(zielLabel('spektrum/kanal'), 'Channel');
+});
+
+// "Filter" of the Mangler on deck A and "Filter" of the strip were two rows with one name: one could learn the wrong one.
+test('a row of an effect says which effect; the strip and its own rows keep their names', () => {
+  assert.equal(zielLabel('deck/1/filter'), 'Filter');
+  assert.equal(zielLabel('deck/1/bk/6', 'deck/1 Filter'), 'Effect 1: Filter');
+  assert.equal(zielLabel('deck/1/mix'), 'Effect 1: Mix');
+  assert.equal(zielLabel('deck/1.2/mix'), 'Effect 2: Mix');
+  assert.equal(zielLabel('master/bk/3', 'master Drive'), 'Effect 1: Drive');
+  assert.equal(zielLabel('master/pegel'), 'Level');
+  assert.equal(zielLabel('erz/2/bk/3', 'erz/2 Decay'), 'Decay', 'a stream has one graph, no row of effects');
+});
+
+test('the assignment table words its targets; the path is the tooltip, and a knob name loses the strip path the module column already says', () => {
+  mitDokument(() => {
+    const wurzel = el('div');
+    const zeile = (ziel, name) => ({ geraet: 'LPD8', quelle: 'Note 36 · ch 1', modul: 'Container A', ziel, art: 'button', loeschbar: false, ...(name ? { name } : {}) });
+    baueRegister(wurzel, [zeile('deck/1/kill/tief'), zeile('deck/1/bk/11', 'deck/1 Hold Half'), zeile('master.2/bk/1', 'master.2 Drive')], {});
+    const zellen = wurzel.alle().filter((x) => x.klassen.has('reg-zielzelle'));
+    assert.deepEqual(zellen.map((x) => x.textContent), ['Kill low', 'Effect 1: Hold Half', 'Effect 2: Drive']);
+    assert.deepEqual(zellen.map((x) => x.attr.title), ['deck/1/kill/tief', 'deck/1/bk/11', 'master.2/bk/1']);
+  });
 });

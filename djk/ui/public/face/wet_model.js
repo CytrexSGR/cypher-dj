@@ -94,17 +94,30 @@ export function matchEcho(h, { ghosts, hits, framesPerBeat }) {
   return last ? { beats: named((h.t - last.t) / framesPerBeat), computed: false } : null;
 }
 
+/** Hits that come as a steady beat, a beat apart or closer: the repeats of one lie under and between the next ones, a name on a single peak would
+ *  say nothing. A column of slack for the measurement (NEAR). */
+export function crowded(hits, framesPerBeat) {
+  if (hits.length < 3) return false;
+  const gaps = hits.slice(1).map((h, i) => h.t - hits[i].t).sort((a, b) => a - b);
+  return gaps[gaps.length >> 1] <= framesPerBeat + NEAR;
+}
+
+/** Frames between two columns from which on something is missing in between (a column is 480): a poll came later than the ring reaches back. */
+export const HOLE = 720;
+
 const BANDS = ['lo', 'mid', 'hi'];
 const LOUD = 6, HEARD = -54, DROP = 20;
 
 /** The newest fall of a tail: {t (the last column within 6 dB of the loudest), peak: {lo, mid, hi}, drop: {lo, mid, hi} seconds until the band
- *  stays 20 dB under its peak (null: not yet)}. null while nothing loud is in the window. */
+ *  stays 20 dB under its peak (null: not yet, or not known), gap: columns are missing before a band had fallen}. null while nothing loud is in the
+ *  window. */
 export function tailFall(cols) {
   let max = -120;
   for (const c of cols) max = Math.max(max, levelOf(c));
   if (max < HEARD) return null;
   const p = cols.findLastIndex((c) => levelOf(c) >= max - LOUD);
   const peak = {}, drop = {};
+  let gap = false;
   for (const b of BANDS) {
     let top = -120;
     for (let i = Math.max(0, p - 20); i <= p; i++) top = Math.max(top, cols[i][b]);
@@ -112,11 +125,12 @@ export function tailFall(cols) {
     let run = 0;
     drop[b] = null;
     for (let i = p + 1; i < cols.length && top > HEARD; i++) {
+      if (cols[i].t - cols[i - 1].t > HOLE) { gap = true; break; }   // when it fell is somewhere in the hole
       run = cols[i][b] < top - DROP ? run + 1 : 0;
       if (run === 5) { drop[b] = hundredth((cols[i - 4].t - cols[p].t) / RATE); break; }
     }
   }
-  return { t: cols[p].t, peak, drop };
+  return { t: cols[p].t, peak, drop, gap };
 }
 
 const ECHO_GRAPHS = /^fx-(delay-sync|echo|echo-achtel|bandecho|multitap|taps)$/;

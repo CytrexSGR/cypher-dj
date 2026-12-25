@@ -4,8 +4,11 @@ import { laengeFrames } from './wave.js';
 import { $, $$, BUCHSTABE, deckAnsicht, melde, zustand } from './page_state.js';
 import { exportTaste, holeJson } from './live_view.js';
 import { sichernTaste } from './deck_loop_sichern.js';
+import { beatKey } from './drum_pattern.js';
+import { grabKey } from './grab.js';
 import { uhrKopf } from './loop_rec_view.js';
 import { holeAbschnitte, padTitel } from './deck_abschnitte.js';
+import { waveDrag, loopEdgeKeys, showLoopKeys, msText } from './deck_wave_drag.js';
 const LOOP_LAENGEN = [1, 2, 4, 8, 16, 32, 64];                      // Plan E9: Loop-Reihe (Beats)
 const FARBE_SHOT = '#58d66b', FARBE_LOOP = '#2fd6c3';       // Plan E9: Hotcue-Marken
 const ROLL_TASTEN = [[0.25, '¼'], [0.5, '½'], [1, '1'], [2, '2']];   // roll lengths in beats (POST /deck/roll); the press waits for the next ¼ beat
@@ -16,12 +19,11 @@ export async function deckPost(pfad, daten, was) {
   try {
     const r = await fetch(pfad, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(daten) });
     const j = await r.json();
-    if (!r.ok) { melde(`${was}: ${j.fehler}`, true); return null; }
+    if (!r.ok) { melde(`${was}: ${j.text ?? j.fehler}`, true); return null; }   // the sentence, where the page server has one
     return j;
   } catch { melde(`${was}: page server unreachable`, true); return null; }
 }
 // Plan Grid: Versatz des Rasters (Frames). Die Laufansicht hält a.raster als Objekt, die neue Linie gilt ab dem nächsten Bild.
-const msText = (v) => { const ms = v / 48; return `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${Math.abs(ms).toFixed(1)} ms`; };
 export async function holeRaster(n) {
   try {
     const r = await fetch(`/deck/raster?deck=${n}`);
@@ -59,12 +61,16 @@ export function hotcueMarken(a) {
   const m = Object.entries(a.hotcues ?? {}).map(([nr, h]) => (h.art === 'loop'
     ? { frame: f(h.quell_beat), bis: f(h.quell_beat + (h.laenge ?? 4)), farbe: FARBE_LOOP, bereich: 'rgba(47,214,195,0.16)', text: h.name ? `${nr} ${h.name}` : nr }
     : { frame: f(h.quell_beat), farbe: h.farbe ?? FARBE_SHOT, text: h.name ? `${nr} ${h.name}` : nr }));
-  if (a.loop?.laenge) m.unshift({ frame: f(a.loop.start), bis: f(a.loop.start + a.loop.laenge), farbe: '#ffd23f', bereich: 'rgba(255,210,63,0.22)' });
+  if (a.loop?.laenge) {
+    m.unshift({ frame: f(a.loop.start), bis: f(a.loop.start + a.loop.laenge), farbe: '#ffd23f', bereich: 'rgba(255,210,63,0.22)' });
+    m.push({ frame: f(a.loop.start), farbe: '#ffd23f', text: 'IN' }, { frame: f(a.loop.start + a.loop.laenge), farbe: '#ffd23f', text: 'OUT' });   // flags to drag
+  } else if (a.loop?.in !== undefined) m.push({ frame: f(a.loop.in), farbe: '#ffd23f', text: 'IN' });   // IN pressed, OUT still to come
   return m;
 }
 // Aktiver Deck-Loop vom Seiten-Server (Start, Länge); geholt, wenn der Loop-Zustand des Decks kippt und nach Loop-Griffen
 export async function holeLoop(n) {
   try { deckAnsicht[n].loop = await (await fetch(`/deck/loop?deck=${n}`)).json(); } catch { return; /* nächster Anlass */ }
+  showLoopKeys(n);
   const l = deckAnsicht[n].loop?.laenge;   // Längenwahl folgt dem scharfen Loop (nach Neuladen stand sie sonst auf 4)
   if (l && LOOP_LAENGEN.includes(l) && l !== deckAnsicht[n].loopLaenge) {
     deckAnsicht[n].loopLaenge = l;
@@ -175,6 +181,7 @@ export function bindeDeckBedienung(n, d) {
     });
     loops.append(b);
   }
+  loops.append(...loopEdgeKeys(n, deckPost, holeLoop));   // IN / OUT by hand
   const an = document.createElement('button');
   an.className = 'tb tb-klein tb-loop';
   an.textContent = 'LOOP'; an.dataset.loopan = ''; an.title = 'Loop on/off at the snap grid';
@@ -199,6 +206,8 @@ export function bindeDeckBedienung(n, d) {
   }
   loops.append(exportTaste(n));   // live modules task 4
   loops.append(sichernTaste(n, holeJson, melde));   // SAVE: the loop into the library (POST /deck/loop/sichern)
+  loops.append(beatKey(n));   // BEAT: the drum pattern of the loop (or of 8 bars from here) into a machine, a SEQ deck or Strudel text
+  loops.append(grabKey(n));   // GRAB: 1, 2 or 4 bars of this deck as a break track in a groove box (POST /grab)
   bindeRoll(n, d);
   // Springen in der Übersicht: Klick → Quell-Beat, der Server rastet ein (stehend) bzw. hält die Phase (laufend)
   $('[data-ueber]', d).addEventListener('click', (e) => {
@@ -235,7 +244,11 @@ export function bindeDeckBedienung(n, d) {
   // A track load during the drag (a.raster is set to null, then to the new wave) ends the drag: nothing may keep following the hand
   let rasterAmGriff = null;
   const ziehEnde = () => { x0 = null; rasterAmGriff = null; zieher.abbruch(); a.zieh = 0; a.ziehBasis = null; };
+  // Shift+drag (beat grid) and dragging a loop flag have the pointer first; everything else scrubs
+  const hand = waveDrag(n, lauf, deckPost, zeigeRaster, holeLoop);
+  lauf.title = 'Drag: scrub · Shift+drag: move the beat grid · drag an IN / OUT flag: change the loop · mouse wheel zooms';
   lauf.addEventListener('pointerdown', (e) => {
+    if (hand.down(e)) return;
     if (a.raster && a.lauf.w) {
       x0 = e.clientX; rasterAmGriff = a.raster; lauf.setPointerCapture(e.pointerId);
       zieher.beginne(!loopAktiv(zustand.decks[n]));
@@ -244,6 +257,7 @@ export function bindeDeckBedienung(n, d) {
     }
   });
   lauf.addEventListener('pointermove', (e) => {
+    if (hand.move(e)) return;
     if (x0 === null) return;
     if (a.raster !== rasterAmGriff) { ziehEnde(); return; }
     const fpp = a.lauf.takte * 4 * a.raster.framesProBeat / lauf.getBoundingClientRect().width;
@@ -251,6 +265,7 @@ export function bindeDeckBedienung(n, d) {
     zieher.bewege(e.clientX - x0, a.zieh / a.raster.framesProBeat);
   });
   const los = async (e) => {
+    if (hand.up()) return;
     if (x0 === null) return;
     if (a.raster !== rasterAmGriff) { ziehEnde(); return; }
     const dx = e.clientX - x0, delta = a.zieh / a.raster.framesProBeat;
@@ -264,6 +279,7 @@ export function bindeDeckBedienung(n, d) {
   };
   lauf.addEventListener('pointerup', los);
   lauf.addEventListener('pointercancel', () => {
+    if (hand.cancel()) return;
     if (x0 === null) return;
     if (a.raster !== rasterAmGriff) { ziehEnde(); return; }
     const delta = a.zieh / a.raster.framesProBeat; x0 = null; rasterAmGriff = null; zieher.abbruch(); ziehNull(delta);

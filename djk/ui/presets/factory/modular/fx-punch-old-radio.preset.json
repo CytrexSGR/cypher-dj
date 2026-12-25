@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "name": "Punch / Old Radio",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-punch",
+ "werte": {
+  "knob1": 0.6327,
+  "knob2": 0.65,
+  "knob3": 0.2,
+  "knob4": 0.4,
+  "knob5": 0.25,
+  "knob6": 1.0,
+  "knob9": 0.0,
+  "knob10": 0.0,
+  "knob11": 0.0,
+  "knob12": 0.0,
+  "knob13": 0.0,
+  "knob14": 0.0,
+  "knob15": 0.0,
+  "knob16": 0.0
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "bitcrush",
+  "charakter": [
+   "thin",
+   "dirty",
+   "mono"
+  ],
+  "genre": [
+   "tech_house",
+   "house",
+   "breaks"
+  ],
+  "einsatz": [
+   "intro",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "Phone and Crush together turn the loop into a small radio; let go and the full record is back."
+ },
+ "tags": [
+  "fx-punch"
+ ],
+ "notiz": "Set by rendering against the repository drums at 132, 145 and 172 BPM (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

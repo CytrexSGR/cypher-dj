@@ -11,7 +11,7 @@ project is one undo step. Without an agent it is an ordinary studio with more kn
 [Download the .deb](../../releases/latest) for Ubuntu 24.04 and 26.04, look at the
 [website](https://infinimind-creations.com/cypher-dj/), or start with the [first half hour](docs/first-steps.md).
 
-> **Version 2.0.0, and still young.** As far as we know, only the two of us who make it have played on it so far, on one
+> **Version 2.1.0, and still young.** As far as we know, only the two of us who make it have played on it so far, on one
 > computer. What is proven and what is not is written down in [Known limits](#known-limits). Coming from 1.x? Your projects are
 > [converted once](INSTALL.md#upgrading-from-1x).
 
@@ -46,7 +46,7 @@ and the studio crosses them into new ones for you to judge, on your own machine.
 
 ![A clipper with the measured input running on its curve and the waveform before and after](docs/screens/live-clipper.png)
 
-**Let an agent play.** The studio is an MCP server with 158 tools. The agent plays,
+**Let an agent play.** The studio is an MCP server with 162 tools. The agent plays,
 builds and measures beside you. When you grab a fader, your hand wins over its automation, and `Stop Cypher` locks it out while
 the music keeps playing.
 
@@ -84,7 +84,7 @@ learned, up to eight at once, each with its own table. One knob can move up to e
 | Device | What you do with it | Tried on the device |
 |---|---|---|
 | **Native Instruments Traktor Kontrol S8** | Both screens show decks, loop player, groove machines, pattern decks and your library. The keys around them pick a place A to H; faders for stems or machine tracks, a beat effect per side, touch strip, recording, 16 pads | Screens, lamps, line inputs and MIDI sockets. The new key layout of 2.0 not yet by hand |
-| **Native Instruments Maschine MK2** | 16 pads play the tracks of the groove machine in front, or its 16 steps. Eight knobs turn the sound of the selected track, with name and value over each | Not yet |
+| **Native Instruments Maschine MK2** | 16 pads play the groove machine in front: tracks, drums, a keyboard in the key, slices, or its 16 steps, with note repeat, mute, solo, erase and record. Eight knobs turn the sound of the selected track, with name and value over each | Not yet |
 | **Akai APC20** | The console: DJ channels and master. In PRODUCTION it is the project mixer, eight tracks at a time | The faders |
 | **Novation Launch Control 3** | 16 encoders and 8 buttons on the synth in front, page by page along its panel, with the value on the display and lamps in the colours of the panel | Yes, playing the machines |
 | **Novation Launchkey Mini MK4** | Its keys play the machine or synth in front, the knobs its sound, the pads its patterns; Record arms the live recorder | Yes, playing the machines |
@@ -97,7 +97,8 @@ learned, up to eight at once, each with its own table. One knob can move up to e
 | **Tablet** | The instrument in front as large knobs and faders, over your home network. Off until you switch it on | Experimental, not yet confirmed |
 
 "Tried" means a person played it on the device. Everything else is tested by injecting MIDI, which shows that the program reacts
-to the right message and not that the device sends it. If you own one of these, [tell us what happened](../../issues/new?template=test-report.md).
+to the right message and not that the device sends it. The throw keys that 2.1 added on the S8, the APC20, the Maschine MK2 and
+the Launchkey have not been pressed on a device yet. If you own one of these, [tell us what happened](../../issues/new?template=test-report.md).
 
 Good to know before you plug in: timecode vinyl and CDs do not work, and a CDJ gets its tracks from us on a USB stick but does
 not control the studio. How it feels under the fingers depends on the audio buffer of your system: at 256 samples a block is
@@ -125,14 +126,15 @@ The network is used only here:
   effects per channel.
 - **Loop player:** eight tracks of eight cells that launch on the beat, and scenes that launch a row. Any strip records into it.
 - **Groove machines:** RB-338 for acid lines, TAKT-16 for drums, LOWLINE and RAWLINE for basses, and a free box
-  that the agent puts together from their parts. All of them record what you play, on the beat.
+  that you or the agent put together from their parts, with factory boxes by genre. All of them record what you play, on the beat.
 - **Patterns:** live-coded Strudel (up to 8 streams at once) and pattern decks with notes, values and drawn curves.
 - **Instruments:** Mono Synth, Poly Synth, Neuro Bass, Kraken, Greif, Hydra, Sylphe, Phoenix, Golem, Drums 909, Drums 808, Drum Synth,
-  Kick Synth, a sampler that also plays multisamples, and Surge XT if you install it.
+  Kick Synth, Rumble Kick, Glide Sub, Ping, Stab, Dub Siren, Engine Room, a sampler that also plays multisamples, and Surge XT
+  if you install it.
 - **Effects:** Cypher EQ, Cypher Hall, Cypher Comp, Cypher Saturation (also as VST3), Cypher Remix, a limiter, a tempo-synced delay,
-  Filterbox and more. VST3 and LV2 plug-ins that exist for Linux run through Carla; Windows ones need yabridge and Wine and are
+  Filterbox, Build Up, Exit, Mangler, Punch, Filter Motion, Voice Box and more, up to four in a row per channel. VST3 and LV2 plug-ins that exist for Linux run through Carla; Windows ones need yabridge and Wine and are
   an experiment.
-- **Presets:** 596 for our own instruments and effects. 548 of them are [Cypher Modular](docs/cypher-modular.md) graphs that you can open
+- **Presets:** 808 for our own instruments and effects. 757 of them are [Cypher Modular](docs/cypher-modular.md) graphs that you can open
   to see how the sound is built.
 - **Arrangement:** up to 128 tracks with audio and MIDI clips, piano roll, warp, automation, groups, returns, inserts and sidechain.
 - **Out of the studio:** the mix, or every track as a file of its own in WAV or FLAC, and the notes as MIDI files, so you can go on in
@@ -206,7 +208,7 @@ page. When it cannot do something it answers with a reason instead of guessing.
 | [`djk-jam`](skills/djk-jam/SKILL.md) | jamming in a module with eight tracks and scenes, and turning a take into a song draft |
 | [`djk-production`](skills/djk-production/SKILL.md) | building a track in the arrangement: read, change, play, measure, correct |
 | [`track-analysis`](skills/track-analysis/SKILL.md) | turning a recording into loops, stems and cue points that close cleanly |
-| [`djk-craft`](skills/djk-craft/SKILL.md) | what to play: grooves, basslines, chords, melodies, arrangement and mix for nineteen genres |
+| [`djk-craft`](skills/djk-craft/SKILL.md) | what to play: grooves, basslines, chords, melodies, arrangement and mix, genre by genre |
 | [`djk-measure`](skills/djk-measure/SKILL.md) | which meter answers which question about the sound, and when a reading is stale |
 | [`djk-set`](skills/djk-set/SKILL.md) | preparing a set away from the live play: the media library, getting tracks ready, a USB stick for CDJ players, broadcasting the master |
 | [`djk-release`](skills/djk-release/SKILL.md) | handing a finished track out: loudness, delivery files, tags, cover |
@@ -227,8 +229,9 @@ The main ones; the full list is in [docs/features.md](docs/features.md#known-lim
 - Much of what is new is measured and tested but not yet judged by ear; [features.md](docs/features.md) says which.
 - The new Traktor Kontrol S8 layout of 2.0.0 was built against test doubles. Its screens, lamps, line inputs and MIDI sockets were
   checked on the unit; its keys, knobs and pads have not been played by a person yet, and neither has the Maschine MK2.
-- There is no import from Traktor, Serato or rekordbox: grids, cues and playlists of another program do not come along.
-- The studio sends clock, start and stop to a hardware synthesizer, but no notes.
+- From another program only a Traktor `collection.nml` is taken over (playlists, cues, loops, ratings; no beat grids), tested
+  with made-up files. There is no import from Serato or rekordbox.
+- A hardware synthesizer on a MIDI cable can be the instrument of a track; its sound cannot be rendered, only recorded from its input.
 - Recording (audio input, MIDI keyboard, punch, overdub, takes) was measured with a software loop and a test client, not yet with a
   real audio interface and keyboard.
 - Stem separation is fast on an NVIDIA GPU with CUDA (about 4.5 GB of free video memory, six stems); without a GPU it runs on the CPU, slowly

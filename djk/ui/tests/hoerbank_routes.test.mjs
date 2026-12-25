@@ -71,6 +71,18 @@ test('start by filter and unheard only; an empty result and bad input are refuse
   assert.equal(aus.code, 400); assert.equal(aus.j.grund, 'ausgang_unbekannt');
 });
 
+// The page starts the bench with every id of its list. A library of a thousand presets makes a body of some 50 kB.
+test('start takes the ids of a whole library in one request; a body over 1 MiB is refused as too large', async (t) => {
+  const s = await stapel(t);
+  const many = Array.from({ length: 1500 }, (_, i) => `werk:komp/a-preset-of-a-large-library-${i}`);
+  const daten = { ids: [...s.ids.slice(0, 2), ...many] };
+  assert.ok(JSON.stringify(daten).length > 32768, 'the request is larger than the general body limit');
+  const a = await post(s.url, '/presets/hoerbank/start', daten);
+  assert.equal(a.code, 200, a.j.text); assert.equal(a.j.anzahl, 2);
+  const huge = await post(s.url, '/presets/hoerbank/start', { ids: [...many, 'x'.repeat(1048576)] });
+  assert.equal(huge.code, 413); assert.equal(huge.j.grund, 'koerper_zu_gross'); assert.equal(huge.j.text, 'the request body is larger than 1 MiB');
+});
+
 test('without a session the control routes answer 409 keine_sitzung', async (t) => {
   const s = await stapel(t);
   for (const p of ['weiter', 'zurueck', 'spiele', 'stopp', 'umschalten']) {

@@ -4,6 +4,7 @@
 // Favourites, groups with a count, the hidden ones behind "Show all"); the one surface that draws them is instrument_choice.js.
 // The axis is one page-wide choice: the instruments are grouped by synthesis type (`prinzip`) or by role (`kategorie`, called `rolle` here).
 // Everything is pure except the axis storage (leseAchse, merkeAchse); tests/instrument_gruppen.test.mjs.
+import { entryName } from './device_names.js';
 
 export const ACHSEN = ['prinzip', 'rolle'];
 /** Synthesis types (ids as in kategorien.json `prinzip`). `host` is the Surge/plugin entry of erz/2 and erz/3, `sonst` collects graphs without the field. */
@@ -21,7 +22,8 @@ export const GRAPH_KATEGORIEN = [
 const FELD = { prinzip: 'prinzip', rolle: 'kategorie' };
 const achseVon = (a) => (a === 'rolle' ? 'rolle' : 'prinzip');
 export const andereAchse = (a) => (achseVon(a) === 'prinzip' ? 'rolle' : 'prinzip');
-const nameVon = (e) => String(e?.name ?? e?.titel ?? e?.text ?? e?.wert ?? '');
+// the id of an entry: the graph name of an instrument (a row of the device browser carries it as `graph`), a kit name, else what it shows
+const nameVon = (e) => String(e?.name ?? e?.graph ?? e?.titel ?? e?.text ?? e?.wert ?? '');
 
 /** The ordered groups `[{id, name}]` of an axis. */
 export const gruppenVon = (achse) => (achseVon(achse) === 'rolle' ? GRAPH_KATEGORIEN : PRINZIPIEN);
@@ -64,12 +66,12 @@ export const stufenGruppen = (achse, eintraege) => [...((eintraege ?? []).some(i
 /** The group id of an entry in the tiered view: `samples` for a sample, `flagship` for a flagship entry (it does not appear a second time under its type or role), else `gruppeVon`. */
 export const stufenGruppeVon = (eintrag, achse) => (istSample(eintrag) ? SAMPLES.id : istFlagship(eintrag) ? FLAGSHIP.id : gruppeVon(eintrag, achse));
 
-/** The entries ordered by tier (Flagship first; the samples last, among themselves by their shown name), then by group of the axis, inside a group by the order of the other axis, then by name. Does not change its argument. */
+/** The entries ordered by tier (Flagship first; the samples last, among themselves by their shown name), then by group of the axis, inside a group by the order of the other axis, then by the shown name. Does not change its argument. */
 export function sortiere(eintraege, achse) {
   const a = achseVon(achse), b = andereAchse(a);
   const rang = (e, ax) => { const i = gruppenVon(ax).findIndex((g) => g.id === gruppeVon(e, ax)); return i < 0 ? gruppenVon(ax).length : i; };
   return (eintraege ?? []).map((e, i) => ({ e, i }))
-    .sort((x, y) => (istSample(x.e) - istSample(y.e)) || (istSample(x.e) && anzeigeVon(x.e).localeCompare(anzeigeVon(y.e))) || (istFlagship(y.e) - istFlagship(x.e)) || rang(x.e, a) - rang(y.e, a) || rang(x.e, b) - rang(y.e, b) || nameVon(x.e).localeCompare(nameVon(y.e)) || x.i - y.i)
+    .sort((x, y) => (istSample(x.e) - istSample(y.e)) || (istSample(x.e) && anzeigeVon(x.e).localeCompare(anzeigeVon(y.e))) || (istFlagship(y.e) - istFlagship(x.e)) || rang(x.e, a) - rang(y.e, a) || rang(x.e, b) - rang(y.e, b) || anzeigeVon(x.e).localeCompare(anzeigeVon(y.e)) || x.i - y.i)
     .map((x) => x.e);
 }
 
@@ -85,12 +87,12 @@ export function ohneVerborgene(eintraege, behalte, name = (e) => e?.name, zeigeA
 }
 
 // ---------- the search ----------
-/** The name an entry shows: its readable `anzeige`, else its name. The file name stays as the tooltip. */
-export const anzeigeVon = (e) => String(e?.anzeige ?? nameVon(e));
+/** The name an entry shows: its title (device_names.js), a kit its own name. The file name stays as the tooltip. */
+export const anzeigeVon = (e) => (e?.kit === true ? String(e.anzeige ?? nameVon(e)) : entryName({ ...e, name: e?.name ?? e?.graph }) || nameVon(e));
 const gruppenName = (e, a) => (gruppenVon(a).find((g) => g.id === gruppeVon(e, a))?.name ?? '');
 /** All words an entry is found by, lower case: name, anzeige, the group names of both axes, `flagship`/`samples`, its description and its tags. */
 function suchText(e) {
-  return [nameVon(e), e?.anzeige, gruppenName(e, 'prinzip'), gruppenName(e, 'rolle'), istFlagship(e) ? 'flagship' : '', istSample(e) ? 'samples sample' : '', e?.text, ...(Array.isArray(e?.tags) ? e.tags : [])]
+  return [nameVon(e), anzeigeVon(e), e?.anzeige, e?.titel, e?.graph, gruppenName(e, 'prinzip'), gruppenName(e, 'rolle'), istFlagship(e) ? 'flagship' : '', istSample(e) ? 'samples sample' : '', e?.text, ...(Array.isArray(e?.tags) ? e.tags : [])]
     .filter((x) => typeof x === 'string' && x !== '').join(' ').toLowerCase();
 }
 /** True when every word of `text` (split at blanks, any case) occurs in the search text of the entry; an empty search matches everything. */

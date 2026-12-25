@@ -17,6 +17,8 @@ export interface MaschinenWerte {
   /** A controller grip moves the knob: show `wert` at once (stand `werte`, event, klingenderWert) without touching the core or the live map; the grip's own write
    *  at rest (schreibeHand) makes it sound for good. No machine track: nothing. */
   zeigeHand(spurId: string, key: string, wert: number): void;
+  /** A controller grip has the knob, from its first move: a running ramp of the hand tool and a move of an automation track lose it. No value is sent. */
+  griff(spurId: string, key: string, wert: number): void;
   /** The grip's write is done or given up: the knob shows what sounds again (the live value, the kit). */
   vergissHand(spurId: string, key: string): void;
   /** The cell a controller grip edits: the one the track waits for, else the one it plays (1..16); 0 when it plays nothing, undefined for a track that is no machine track. */
@@ -26,7 +28,7 @@ export interface MaschinenWerte {
 }
 export type WerteEintrag = { wert: number; geraet: number | undefined };   // `geraet` = the device value when the live value was written
 
-const geraetWerte = (s: Spur): Record<string, number> => {
+export const geraetWerte = (s: Spur): Record<string, number> => {
   const g = s.geraet as { parameter?: Record<string, unknown> } | undefined;
   const aus: Record<string, number> = {};
   for (const [k, v] of Object.entries(g?.parameter ?? {})) if (typeof v === 'number' && Number.isFinite(v)) aus[k] = v;

@@ -1,7 +1,7 @@
 {
   "format": "cypherdj-panel/2",
   "geraet": {"art": "bk", "graph": "space-raum"},
-  "title": "Cypher Space",
+  "title": "Cypher Space Room",
   "akzent": "tuerkis",
   "sections": [
     { "id": "space", "title": "SPACE", "cols": 2, "controls": [

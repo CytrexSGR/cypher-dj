@@ -34,11 +34,24 @@
 //! blocks of their gate and trigger ports: zero while gate and trigger are zero and the generator has released. Their state at rest needs no catch-up, and
 //! what they still hold is watched: their output (an untainted node), and through their step's inner peak the operator envelopes of
 //! `fm`, the running voices of `phoenix` and the voices of `trommeln` before the bus. A tone source
-//! (`TON`) whose taint dies in a `mul` with an untainted factor (a product with the voice) before any audio memory needs no catch-up:
-//! its phase is only heard after the next note-on, where the sleeper starts from another phase than a twin that ran (the class of
-//! difference the insert sleep accepts). A tone source that reaches a parameter port of a node outside its tainted region keeps the
-//! time class requirement of the table. A port that a modulation slot drives counts as fed by a source. The host wakes the device on
-//! every voice event; this module only says whether the device may sleep while no voice is held.
+//! (`TON`) is admitted when its taint dies in a `mul` with an untainted factor (a product with the voice) before any audio memory;
+//! its phase is moved on by the slept samples at the wake. A tone source that reaches a parameter port of a node outside its tainted
+//! region keeps the time class requirement of the table. A port that a modulation slot drives counts as fed by a source. The host wakes
+//! the device on every voice event; this module only says whether the device may sleep while no voice is held.
+//!
+//! **What the wake catches up** (`Programm::schlaf_vorbei`, work that does not grow with the slept time): oscillator phases (also
+//! `schwarm`, `wavetable` and the `fm` operators), `lfsr`, noise, LFO phases (beat-synced ones from the host beat), `drift`,
+//! sample-and-hold clocks, the frequency shifter, the glide towards a note or over an LFO, chorus, phaser and reverb modulation,
+//! detector decays. A pitch moved by an LFO or a drift is moved on at its value over the MEAN of the mover over the slept stretch
+//! (`nachholen.rs`), so a free oscillator under vibrato lands where the running one would be up to a few thousandths of a cycle.
+//! What is left as it was: the random values of `jitter` and of the reverb tail (any next value is as good as another), filter
+//! states ahead of the voice amplitude (the amplitude starts at zero with the note) and the short buffer of a `kamm` there.
+//! A wiring whose state the wake cannot rebuild keeps the device awake (`nachholen_grund`: a rate that moves on its own, a clocked
+//! sample-and-hold of a moving source, a glide behind an LFO chain, a phase lock between oscillators, a moving pitch that passes
+//! through a step with memory). A `chaos` source that someone hears has no closed form: the host lets it walk on alone while the rest of
+//! the graph is skipped (`Programm::rest_block`, bit for bit the path of the twin). One whose curve a sleep cannot follow that way
+//! (`rest_chaos.rs`: it reaches a pitch, a glide or a clock) keeps the device awake (it reports an inner peak of 1); behind knobs
+//! that are all at 0 it stands still and does not.
 use crate::format::{Graph, Knoten};
 use crate::uebersetzen::ARTEN;
 use std::collections::{BTreeMap, BTreeSet};
@@ -124,6 +137,8 @@ fn klasse(art: &str) -> Option<Klasse> {
         "komp" => Audio(XLRK),
         // RAWLINE sum points: stereo `x`, `l`, `r` and no key inputs (`komp` without `kl`, `kr`)
         "dreiband" | "dichte" => Audio(XLR),
+        // beat mangler: everything it plays is what came in at `x`, `l`, `r`
+        "mangler" => Audio(XLR),
         _ => return None,
     })
 }
@@ -134,6 +149,7 @@ pub const NOTE_STIMME: &[&str] = &["gate", "trig", "erste"];
 
 const GATE_TRIG: &[&str] = &["gate", "trig"];
 const TRIG: &[&str] = &["trig"];
+const TRIG_X: &[&str] = &["trig", "x"];
 
 /// Voice-gated generators of the instrument mode: the kind and the ports that start or hold it. Each is zero while those ports are
 /// zero and it has released, and it comes to rest without a time-driven state that a sleep would have to advance:
@@ -159,23 +175,21 @@ const TRIG: &[&str] = &["trig"];
 ///   14 tau of the longest decay after the note).
 /// * `funktion` (funktion.rs): the one-shot pitch or level envelope of a voice. A rising `trig` from the voice starts a rise, then the
 ///   output falls to its target 0 in finite time (the rate never drops below 0.24 of the linear one) and rests at exactly 0 (`y = ziel`).
-///   Admitted only without anything that moves it on its own: no `zyklus` (fixed above 0.5 or wired), no `halt` (a hold at the top), no
-///   `x` (the block would follow it, a slew limiter); `funktion_grund`. All three outputs are watched, so the device sleeps only after the
+///   Admitted only without anything that moves it on its own: no `zyklus` (fixed above 0.5 or wired), no `halt` (a hold at the top), and an
+///   `x` only from the voice (a sustain: the gate times a knob), which is 0 with the voice silent; the output falls to it (a source in `x`
+///   would be followed, a slew limiter); `funktion_grund`. All three outputs are watched, so the device sleeps only after the
 ///   fall has arrived, and the hold of at least 2 s after that leaves the state at its rest value. `steigen`, `fallen`, `form` and
 ///   `tempo` may be wired: they only set how long the fall takes. The class `Nein` of the table stays for the effect mode, where such
 ///   a block runs without a voice.
 pub const STIMMGEBUNDEN: &[(&str, &[&str])] =
     &[("adsr", GATE_TRIG), ("mseg", GATE_TRIG), ("fm", GATE_TRIG), ("phoenix", GATE_TRIG), ("trommeln", TRIG), ("rchuelle", GATE_TRIG),
-      ("funktion", TRIG), ("akzentkreis", GATE_TRIG)];
+      ("funktion", TRIG_X), ("akzentkreis", GATE_TRIG)];
 
-/// Tone sources whose free phase is only heard after the next note-on when their taint dies in a product with the voice. `rauschen`
-/// needs no catch-up anyway (`Zufall`); the oscillators of `fm` are inside the voice-gated block.
-/// `wavetable` (wavetable.rs `Stimme::prozess`) has no audio memory and nothing that decays: copy phases, the position smoother, the
-/// stack and warp mode latch and the random stream of the start phases. A rising `trig` (from the voice) restarts the copies at
-/// phases drawn from a per-voice xorshift that moves on only at a trig (so a sleeper and a twin draw the same), sets `frisch` (the
-/// position takes its target at once, the stack mode and the warp mode are read at once) and so rebuilds everything a sleep left
-/// stale; `wavetable_grund` asks for that trig and for a `pm` port that is off (its step follower is not reset by the trig).
-/// `schwarm` (schwarm.rs): saws with free phases and no gate, so the class of `saege`; the voice sleeps through the product with the envelope.
+/// Tone sources: admitted in instrument mode when their taint dies in a product with the voice, their phases are moved on at the wake
+/// (`Programm::schlaf_vorbei`). `rauschen` needs no catch-up (`Zufall`); the oscillators of `fm` are inside the voice-gated block.
+/// `wavetable` has no audio memory: copy phases (integer accumulators, caught up bit exactly at a constant pitch), the position
+/// smoother (settled after the hold), the peak follower of the phase modulation step (decays by the slept time), stack and warp latch
+/// (read again at a trig). `schwarm` (schwarm.rs): saws with free phases and no gate, so the class of `saege`.
 pub const TON: &[&str] = &["saege", "puls", "dreieck", "sinus", "wavetable", "schwarm"];
 
 /// The graph is checked in instrument mode: it has a `note` node and no host input
@@ -206,13 +220,18 @@ fn funktion_werte_grund(werte: &BTreeMap<String, f32>) -> Option<&'static str> {
     if w("zyklus") > 0.5 { Some("zyklus") } else if w("halt") > 0.5 { Some("halt") } else if w("x") != 0.0 { Some("x") } else { None }
 }
 
-/// `funktion` in instrument mode: why it is not admitted (None: it is). A fixed value as in `funktion_werte_grund`, or any edge or
-/// modulation slot into `zyklus`, `halt` or `x`: what arrives there is not known to be 0.
-fn funktion_grund(g: &Graph, k: &Knoten) -> Option<String> {
+/// `funktion` in instrument mode: why it is not admitted (None: it is). A fixed value as in `funktion_werte_grund`, any edge into
+/// `zyklus` or `halt`, an edge into `x` from a node that can be non-zero with the voice silent (`nz`), or a modulation slot into one of
+/// them: what arrives there is not known to be 0.
+fn funktion_grund(g: &Graph, k: &Knoten, nz: &BTreeSet<String>) -> Option<String> {
     let id = k.id.as_str();
+    let von_stimme = |von: &str| {
+        let (n, p) = von.split_once('.').unwrap_or((von, ""));
+        !nz.contains(n) && wache_port(art_von(g, n), p)
+    };
     let hat_weg = |port: &str| {
         let ziel = format!("{id}.{port}");
-        g.kanten.iter().any(|e| e.nach == ziel) || g.modulation.iter().any(|s| s.ziel == ziel)
+        g.kanten.iter().any(|e| e.nach == ziel && !(port == "x" && von_stimme(&e.von))) || g.modulation.iter().any(|s| s.ziel == ziel)
     };
     let port = funktion_werte_grund(&k.werte).or_else(|| ["zyklus", "halt", "x"].into_iter().find(|p| hat_weg(p)))?;
     Some(format!(
@@ -282,6 +301,8 @@ fn speicher(art: &str, werte: &BTreeMap<String, f32>, sr: f64) -> (u64, u64) {
             let rahmen = hall_dsp::RAHMEN[hall_dsp::RAHMEN.len() - 1] as u64;
             (4 * lang + 6 * rahmen, lang + 2 * rahmen)
         }
+        // two channels, one ring of more than two bars at 60 BPM and two slice buffers
+        "mangler" => crate::mangler::MEMORY,
         // two channels, ring of the largest allowed max time (10 s)
         "multitap" => gleich(2, pot(crate::multitap::MAX_MS as f64 * ms + 8.0)),
         // 8 lines at the node's own largest size factor, two pre-delays, two chains of four all-passes (counted into the longest)
@@ -410,6 +431,11 @@ pub const TABELLE: &[(&str, Speicher, Zeit, Ueber)] = &[
     // source in `TON`), `dreiband` and `dichte` like `komp` (sum points; the rules of their bodies follow in their tasks)
     ("akzentkreis", Kein, Nein, Entfaellt), ("schwarm", Kein, Nein, Entfaellt),
     ("dreiband", Kein, Springt, Entfaellt), ("dichte", Kein, Springt, Entfaellt),
+    // the beat mangler writes its ring in every sample (mangler.rs `process`, measured); a slice buffer is only read by a repeat that
+    // has just filled it, so nothing silent for the hold time can come back out of it
+    ("mangler", Schreibt, Springt, Ja),
+    // a build waits for its bar line and sounds on a silent input too (the tail in the gap): a graph with it never sleeps
+    ("buildup", Unbekannt, Nein, Entfaellt),
 ];
 
 /// (audio memory, time) of a block kind, `None` for a kind the table does not know
@@ -495,20 +521,80 @@ fn getaintet_mit(g: &Graph, instrument: bool) -> BTreeSet<String> {
     nz.into_iter().map(str::to_string).collect()
 }
 
-/// `wavetable` in instrument mode: its `trig` must come from the voice (`note.trig`) and its `pm` port must be off (no edge, no fixed
-/// value, no modulation slot), see `TON`
-fn wavetable_grund(g: &Graph, k: &Knoten) -> Option<String> {
-    let id = k.id.as_str();
-    let von_stimme = g.kanten.iter().any(|e| e.nach == format!("{id}.trig")
-        && e.von.split_once('.').is_some_and(|(n, p)| p == "trig" && g.knoten.iter().any(|m| m.id == n && m.art == "note")));
-    if !von_stimme {
-        return Some(format!("block kind `wavetable` (node {id}): its trig does not come from the voice, so a note-on does not restart its phases, position and modes after a sleep"));
+/// The ids of every node that reaches `port` of node `id` (every port of it with `None`) over edges and modulation slots; the node
+/// itself only through a loop
+fn davor<'a>(g: &'a Graph, id: &str, port: Option<&str>) -> BTreeSet<&'a str> {
+    let knoten = |s: &'a str| s.split_once('.').map_or(s, |(n, _)| n);
+    let wege = || g.kanten.iter().map(|e| (e.von.as_str(), e.nach.as_str()))
+        .chain(g.modulation.iter().flat_map(|s| std::iter::once(s.quelle.as_str()).chain(s.via.as_deref()).map(move |q| (q, s.ziel.as_str()))));
+    let trifft = |n: &str| n.split_once('.').is_some_and(|(k, p)| k == id && port.is_none_or(|x| x == p));
+    let mut offen: Vec<&'a str> = wege().filter(|(_, n)| trifft(n)).map(|(v, _)| knoten(v)).collect();
+    let mut gesehen: BTreeSet<&'a str> = offen.iter().copied().collect();
+    while let Some(x) = offen.pop() {
+        for (v, n) in wege() {
+            if knoten(n) == x && gesehen.insert(knoten(v)) {
+                offen.push(knoten(v));
+            }
+        }
     }
-    let pm = format!("{id}.pm");
-    if g.kanten.iter().any(|e| e.nach == pm) || g.modulation.iter().any(|s| s.ziel == pm) || wert("wavetable", &k.werte, "pm") != 0.0 {
-        return Some(format!("block kind `wavetable` (node {id}): phase modulation keeps a step follower that a note-on does not reset"));
+    gesehen
+}
+
+pub(crate) fn art_von<'a>(g: &'a Graph, id: &str) -> &'a str { g.knoten.iter().find(|k| k.id == id).map_or("", |k| k.art.as_str()) }
+
+/// The kinds of the nodes `davor` finds
+pub(crate) fn oberhalb<'a>(g: &'a Graph, id: &str, port: &str) -> BTreeSet<&'a str> {
+    davor(g, id, Some(port)).into_iter().map(|n| art_von(g, n)).collect()
+}
+
+/// Instrument mode: a wiring whose time-driven state the wake cannot move on (None: it can). The source kind of an edge into `port`
+/// of `id` decides for the glide: straight from an `lfo` its state is rebuilt from the LFO's phase.
+fn nachholen_grund(g: &Graph, k: &Knoten) -> Option<String> {
+    let (art, id) = (k.art.as_str(), k.id.as_str());
+    let tonquelle = |a: &BTreeSet<&str>| a.iter().any(|a| TON.contains(a));
+    let beweglich = |a: &BTreeSet<&str>| a.contains("lfo") || tonquelle(a);
+    let hat_kante = |port: &str| g.kanten.iter().any(|e| e.nach == format!("{id}.{port}"));
+    if matches!(art, "lfo" | "sh") && beweglich(&oberhalb(g, id, "rate")) {
+        return Some(format!("block kind `{art}` (node {id}): its rate moves on its own, so its phase cannot be moved on at the wake"));
+    }
+    if art == "sh" && !hat_kante("trig") && beweglich(&oberhalb(g, id, "x")) {
+        return Some(format!("block kind `sh` (node {id}): on its own clock it holds a value of a moving source, which a sleep would leave stale"));
+    }
+    if art == "glatt" && oberhalb(g, id, "x").contains("lfo") {
+        let direkt = g.kanten.iter().any(|e| e.nach == format!("{id}.x")
+            && e.von.split_once('.').is_some_and(|(n, _)| g.knoten.iter().any(|m| m.id == n && m.art == "lfo")));
+        if !direkt {
+            return Some(format!("block kind `glatt` (node {id}): it smooths a chain behind an LFO, whose state cannot be rebuilt at the wake"));
+        }
+    }
+    // a tone source no note restarts runs on through the sleep: its phase is moved on at the pitch of the slept stretch
+    if TON.contains(&art) && !["sync", "trig"].iter().any(|p| oberhalb(g, id, p).contains("note")) {
+        // the ports that set how fast the phase runs
+        for port in ["hz", "fm", "verstimmung"] {
+            // frequency modulation by another oscillator locks the two phases: only a restart at the note rebuilds that lock
+            if tonquelle(&oberhalb(g, id, port)) {
+                return Some(format!("block kind `{art}` (node {id}): another oscillator modulates its frequency and no note restarts it, a sleep would break the phase lock"));
+            }
+            // its pitch is rebuilt from the means of its movers (`nachholen.rs`, `rechne_neu`), through the steps that pass a mean on
+            if let Some((a, u)) = davor(g, id, Some(port)).into_iter().map(|u| (art_von(g, u), u)).find(|&(a, u)| {
+                !MITTEL_LAEUFT_DURCH.contains(&a) && !ruht_fest(g, u) && davor(g, u, None).into_iter().any(|m| matches!(art_von(g, m), "lfo" | "drift"))
+            }) {
+                return Some(format!("block kind `{art}` (node {id}): a moving source reaches its pitch through `{a}` (node {u}), so the phase it would have cannot be rebuilt at the wake"));
+            }
+        }
     }
     None
+}
+
+/// Kinds a mover's mean passes through at the wake: the movers, the steps `rechne_neu` computes again (a glide passes a mean on
+/// unchanged) and the sources without a memory
+const MITTEL_LAEUFT_DURCH: &[&str] = &["lfo", "drift", "mul", "add", "transponiere", "wahl", "glatt", "regler", "konst", "note"];
+
+/// A node whose output stands still while no voice is held, whatever moves its inputs: a voice-gated generator at rest (0), a
+/// sample-and-hold that only takes a value at a trigger
+fn ruht_fest(g: &Graph, id: &str) -> bool {
+    let art = art_von(g, id);
+    STIMMGEBUNDEN.iter().any(|(a, _)| *a == art) || (art == "sh" && g.kanten.iter().any(|e| e.nach == format!("{id}.trig")))
 }
 
 /// Instrument mode: why a node makes the graph not eligible, judged with the taint (None: the node is fine here; a tone source is
@@ -517,7 +603,7 @@ fn instrument_grund(g: &Graph, k: &Knoten, nz: &BTreeSet<String>) -> Option<Stri
     let (art, id) = (k.art.as_str(), k.id.as_str());
     if STIMMGEBUNDEN.iter().any(|(a, _)| *a == art) {
         if art == "funktion" {
-            if let Some(grund) = funktion_grund(g, k) { return Some(grund); }
+            if let Some(grund) = funktion_grund(g, k, nz) { return Some(grund); }
         }
         if stimmgebunden(k, true).is_none() {
             if art == "rchuelle" {
@@ -530,7 +616,11 @@ fn instrument_grund(g: &Graph, k: &Knoten, nz: &BTreeSet<String>) -> Option<Stri
         }
         return None;
     }
-    if art == "wavetable" { return wavetable_grund(g, k); }
+    if let Some(grund) = nachholen_grund(g, k) { return Some(grund); }
+    // a heard chaos source walks on alone (`Programm::rest_block`) or reports itself as sound (programm.rs, `rest_chaos.rs`)
+    if art == "chaos" { return None; }
+    // the phaser's LFO phase and the frequency shifter's oscillator are moved on like the chorus phase
+    if art == "phaser" || art == "schieber" { return None; }
     // `hall` (hall_dsp): audio memory that reports its write peak (`Hall::spitze_nehmen`: the input of the early taps and the tail's
     // pre-delay, the input ring of every tail and every frame the tail adds into its output ring, so a tail that rings on shows in
     // the inner peak by itself), written every sample; a freeze or a slow decay keeps the writes non-zero and the device awake. Time:
@@ -609,6 +699,14 @@ pub fn exact_reason(json: &str, sr: f32) -> Option<String> {
 /// `exact_reason` as a yes or no
 pub fn exact(json: &str, sr: f32) -> bool { exact_reason(json, sr).is_none() }
 
+/// The voice rest of a graph handle: for an instrument graph that is eligible, its longest audio-holding buffer (the base of the hold);
+/// None for an effect graph and for an instrument that must be computed in every block
+pub fn stimmruhe(json: &str, sr: f32) -> Option<u64> {
+    let g = Graph::lies(json).ok().and_then(|g| crate::makro::aufloesen(g).ok())?;
+    let urteil = instrument(&g).then(|| pruefe_graph(&g, sr))?;
+    urteil.tauglich.then_some(urteil.grenze)
+}
+
 /// Checks the graph and sums its buffer bound at `sr`. A graph with a `note` node and no host input is checked in instrument mode
 /// (module doc): the verdict then says whether the device may sleep while no voice is held.
 pub fn pruefe(json: &str, sr: f32) -> Urteil {
@@ -662,8 +760,10 @@ pub fn pruefe_graph(g: &Graph, sr: f32) -> Urteil {
             }
         }
     }
-    // a stage with audio memory that stores time-driven data (an LFO into a delay line) keeps a copy that a sleep does not advance
+    // a stage with audio memory that stores time-driven data (an LFO into a delay line) keeps a copy that a sleep does not advance.
+    // Not so the comb filter of an instrument: its buffer of a few milliseconds is filter state ahead of the voice amplitude
     for k in &g.knoten {
+        if instrument && k.art == "kamm" { continue; }
         if (matches!(tabelle(&k.art), Some((Schreibt, _))) || (instrument && k.art == "hall")) && nz.contains(k.id.as_str()) {
             return Urteil::nein(format!("block kind `{}` (node {}): stores time-driven data that a sleep would not advance", k.art, k.id));
         }

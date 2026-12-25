@@ -43,7 +43,7 @@ export function geraeteHtml(k, achse = 'prinzip', opt = {}) {
     const neben = e.graph && e.ziel === 'spur_neu' ? nebenText(e, achse) : '';
     const key = geraetKey(e), an = key !== null && fav.has(key);
     const stern = opt.stern && key !== null ? `<button type="button" class="geraete-stern${an ? ' an' : ''}" data-stern="${html(key)}" aria-pressed="${an}" title="${an ? 'Remove from favourites' : 'Mark as favourite'}">${an ? '★' : '☆'}</button>` : '';
-    const name = e.graph ? anzeigeVon(e) : e.titel, dateiname = e.graph && name !== e.titel ? `${e.titel} · ` : '';
+    const name = e.graph ? anzeigeVon(e) : e.titel, dateiname = e.graph && name !== e.graph ? `${e.graph} · ` : '';   // the file name stays readable in the tooltip
     return `<li data-geraet-i="${n}" class="geraete-zeile${aus ? ' aus' : ''}"${e.grund ? ` title="${html(e.grund)}"` : e.ziel === 'spur_neu' ? ` title="${html(dateiname)}Double-click or drag to add as a track"` : ''} draggable="${ziehbar}">`
       + `${stern}<span class="geraete-name">${html(name)}</span>${neben ? `<span class="geraete-neben">· ${html(neben)}</span>` : ''}</li>`;
   };

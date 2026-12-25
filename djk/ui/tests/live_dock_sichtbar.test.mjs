@@ -11,6 +11,11 @@ const wurzel = ({ da = true, hidden = false, zu = false } = {}) => ({
   body: { classList: { contains: (c) => c === 'lib-zu' && zu } },
 });
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+const { schliesseKanalFace } = await import('../public/live_dock/host.js');
+const { oeffneFace, offenesFace } = await import('../public/face/frame.js');
+const { neuesDokument } = await import('./support/face_dom.mjs');
+
 test('effekteSichtbar: shown and open is visible; hidden, missing or a collapsed drawer is not', () => {
   assert.equal(effekteSichtbar(wurzel()), true);
   assert.equal(effekteSichtbar(wurzel({ hidden: true })), false);
@@ -18,9 +23,6 @@ test('effekteSichtbar: shown and open is visible; hidden, missing or a collapsed
   assert.equal(effekteSichtbar(wurzel({ zu: true })), false, 'lib-zu hides the tab');
 });
 
-const { schliesseKanalFace } = await import('../public/live_dock/host.js');
-const { oeffneFace, offenesFace } = await import('../public/face/frame.js');
-const { neuesDokument } = await import('./support/face_dom.mjs');
 
 test('schliesseKanalFace: the channel compressor face closes with the tab, another face stays', () => {
   const takt = { an: () => 'h', aus() {} };

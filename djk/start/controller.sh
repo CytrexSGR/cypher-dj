@@ -20,8 +20,70 @@ controller_active() { [ "$(systemctl --user is-active "$CONTROLLER_UNIT" 2>/dev/
 # reaches nobody. A studio gets the shipped desk mapping once, while controller/pult.json does not exist. From then on the file and the
 # setting are the user's: an own controller_geraet (the empty one too) stays, and a removed line is not written again. Nothing for a test
 # instance, and nothing next to an installed unit (somebody's own setup). Return 0 done or nothing to do, 1 it could not be written.
+# A copy that exists gets factory entries added since (controller_new_entries), with an installed unit too.
+controller_new_entries() {
+  python3 -I - "$DJK/config/controller/pult.json" "$HOME/.config/cypherdj/controller" <<'PY'
+import json, os, shutil, sys
+source, folder = sys.argv[1:3]
+# The record must not end in .json: the page reads every *.json of this folder as a controller mapping.
+target, record = os.path.join(folder, "pult.json"), os.path.join(folder, "pult.offered.state")
+MOST_ENTRIES, MOST_LEDS = 512, 128  # MAX_EINTRAEGE, MAX_LEDS in core/hand/include/hand/mapping.h: past them the core refuses the whole map
+key = lambda e: json.dumps(e["nachricht"], sort_keys=True)
+lamp = lambda l: "led:" + l["name"]
+
+
+def write(path, value, **form):
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        json.dump(value, f, ensure_ascii=False, **form)
+    os.replace(path + ".new", path)
+
+
+try:
+    with open(source, encoding="utf-8") as f:
+        shipped = json.load(f)
+    with open(target, encoding="utf-8") as f:
+        mine = json.load(f)
+    if not isinstance(mine, dict) or mine.get("geraet") != "pult" or not isinstance(mine.get("eintraege"), list):
+        sys.exit(0)  # somebody's own file
+    factory, lamps = shipped["eintraege"], shipped.get("leds", [])
+    try:
+        with open(record, encoding="utf-8") as f:
+            offered = set(json.load(f))
+    except (FileNotFoundError, ValueError, TypeError):
+        offered = None  # no record, or a broken one: the first merge of this copy
+    used = {key(e) for e in mine["eintraege"]}
+    new = [e for e in factory if key(e) not in used and key(e) not in (offered or ())]
+    if offered is None:  # a target he put on a control of his own choice has moved: it does not come back on the old one
+        pairs = {(key(e), e.get("ziel")) for e in factory}
+        moved = {e.get("ziel") for e in mine["eintraege"] if (key(e), e.get("ziel")) not in pairs} - {None}
+        new = [e for e in new if e.get("ziel") not in moved]
+    room = max(0, MOST_ENTRIES - len(mine["eintraege"]))
+    new, left = new[:room], new[room:]
+    own = mine.get("leds", [])
+    names, sent = {l["name"] for l in own}, {key(l) for l in own}
+    lit = [l for l in lamps if l["name"] not in names and key(l) not in sent and lamp(l) not in (offered or ())]
+    lit = lit[:max(0, MOST_LEDS - len(own))]
+    if new or lit:  # his entries stay as they are; only controls his file does not use get one
+        shutil.copyfile(target, target + ".bak")
+        mine["eintraege"] += new
+        if lit:
+            mine["leds"] = own + lit
+            mine.setdefault("ziel_port", shipped.get("ziel_port", ""))
+        write(target, mine, indent=1)
+    seen = {key(e) for e in factory} | {lamp(l) for l in lamps}
+    write(record, sorted(((offered or set()) | seen) - {key(e) for e in left}))
+except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+    sys.exit(f"  warning    new controller entries not added ({e}), your mapping stays as it is")
+if new or lit:
+    print(f"  mapping    {len(new) + len(lit)} new factory entries added to {target} (before: pult.json.bak)")
+if left:
+    print(f"  warning    {len(left)} new factory controller entries do not fit: your mapping is at the limit of {MOST_ENTRIES}", file=sys.stderr)
+PY
+}
+
 controller_seed_mapping() {  # $1 instance letter, empty for the studio
   [ -z "${1:-}" ] || return 0
+  if [ -e "$HOME/.config/cypherdj/controller/pult.json" ]; then controller_new_entries; return; fi
   controller_installed && return 0
   python3 -I - "$DJK/config/controller/pult.json" "$HOME/.config/cypherdj" <<'PY'
 import os, shutil, sys, tomllib
@@ -47,6 +109,7 @@ except (OSError, ValueError) as e:
     sys.exit(f"  warning    no controller mapping written ({e}), the core runs without the controllers")
 print(f"  mapping    installed for the controllers: {target}" + ("" if named else f' (controller_geraet = "pult" in {config})'))
 PY
+  [ $? = 0 ] && controller_new_entries  # records what this copy was offered
 }
 
 # why the studio start leaves the bridge alone, empty when it brings it up

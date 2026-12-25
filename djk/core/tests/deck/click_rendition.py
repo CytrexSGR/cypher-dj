@@ -194,6 +194,24 @@ def ein_material(ziel, mid, a, quellen, analyse):
     return str(endgueltig / "fassungen" / ordner.name), frames, sha_fassung
 
 
+def add_stem_version(material_dir, a, tracks, base_sha):
+    """Second version r<fassung+1> with stems on the base r<fassung>, as werkstatt.deck_stems writes it: the same
+    basis.f32 and the same sha256, plus stems and analyse_quelle "stems"."""
+    versions = pathlib.Path(material_dir) / "fassungen"
+    base = versions / f"{round(a.bpm * 1000)}_r{a.fassung}"
+    folder = versions / f"{round(a.bpm * 1000)}_r{a.fassung + 1}"
+    (folder / "stems").mkdir(parents=True)
+    shutil.copyfile(base / "basis.f32", folder / "basis.f32")
+    stems = {}
+    for name, track in tracks.items():
+        stems[name] = {"datei": f"stems/{name}.f32", "frames": a.frames,
+                       "sha256": schreibe(folder / "stems" / f"{name}.f32", a.frames, track.abschnitt)}
+    fj = json.loads((base / "fassung.json").read_text(encoding="utf-8"))
+    fj.update(fassung=a.fassung + 1, analyse_quelle="stems", stems=stems, sha256=base_sha)
+    (folder / "fassung.json").write_text(json.dumps(fj, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return str(folder), a.frames, base_sha
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--ziel", required=True, help="Arbeitsbestand, z. B. /dev/shm/cypherdj-a/material")
@@ -207,6 +225,8 @@ def main(argv=None):
     ap.add_argument("--lufs", type=float, default=-16.0, help="lautheit.lufs_integriert (Trim = ziel_lufs − lufs)")
     ap.add_argument("--stems", action="store_true")
     ap.add_argument("--summe-als", help="zweites Material: Basis = float32-Summe der vier Stems")
+    ap.add_argument("--stem-version", action="store_true",
+                    help="with --stems: the material gets a base version (float32 sum of the stems) and the stem version r<fassung+1> on it")
     ap.add_argument("--nan-bei", type=int)
     ap.add_argument("--falsche-pruefsumme", action="store_true")
     ap.add_argument("--mib", type=int, help="Basis genau so viele MiB groß")
@@ -229,13 +249,19 @@ def main(argv=None):
         spuren = {"drums": Spur("klick", *args), "bass": Spur("bass", *args), "vocals": Spur("vocals", *args),
                   "other": Spur("other", *args)}
         quellen = {n: s.abschnitt for n, s in spuren.items()}
-        aus.append(ein_material(a.ziel, a.material_id, a, quellen, "stems"))
+
+        def summe(lo, hi):
+            x = spuren["drums"].abschnitt(lo, hi)   # (((d + b) + v) + o) in float32, wie das Deck
+            x = x + spuren["bass"].abschnitt(lo, hi)
+            x = x + spuren["vocals"].abschnitt(lo, hi)
+            return x + spuren["other"].abschnitt(lo, hi)
+        if a.stem_version:
+            base = ein_material(a.ziel, a.material_id, a, {"basis": summe}, "basis")
+            aus.append(base)
+            aus.append(add_stem_version(pathlib.Path(a.ziel) / a.material_id, a, spuren, base[2]))
+        else:
+            aus.append(ein_material(a.ziel, a.material_id, a, quellen, "stems"))
         if a.summe_als:
-            def summe(lo, hi):
-                x = spuren["drums"].abschnitt(lo, hi)   # (((d + b) + v) + o) in float32, wie das Deck
-                x = x + spuren["bass"].abschnitt(lo, hi)
-                x = x + spuren["vocals"].abschnitt(lo, hi)
-                return x + spuren["other"].abschnitt(lo, hi)
             b = argparse.Namespace(**vars(a))
             b.nan_bei = None
             aus.append(ein_material(a.ziel, a.summe_als, b, {"basis": summe}, "basis"))

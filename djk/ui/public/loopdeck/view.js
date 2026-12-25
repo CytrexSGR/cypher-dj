@@ -3,21 +3,25 @@
 // event { a: 'loopdeck', f: { track, lauf } } (run state of one track). The nodes are built once and only updated afterwards, so focus and drags survive a
 // redraw. Head row (name, grid, record lengths, STOP ALL, CLEAR, set menu, STRIP, large view), one column per track, the scene column at the right.
 import { $$, el, melde } from '../page_state.js';
-import { pultPlaceIds } from '../pult.js';
+import { pultPlaceIds, pultFixedPlaces } from '../pult.js';
 import { bestaetige } from '../dock/bestaetigen.js';
 import { leereWellen, starteTakt } from '../session/waves.js';
 import { baueSpalte } from '../session/spalte.js';
+import { cueTaste, cueZellen } from '../cue.js';
 import { KERN, kernAusX, kernZuX } from '../curves.js';
 import { knopf, EQ_OPT, SEND_OPT, EQ_BAENDER, FX_EINHEITEN } from '../session/strip.js';
 import { markDoor } from '../face/wet_door.js';
 import { zeigeColorName } from '../color_kinds.js';
 import { baueMenue } from './menue.js';
+import { openBeatMenu } from '../drum_pattern.js';
+import { openGrabMenu } from '../grab.js';
 import { baueSetMenue } from './sets.js';
 import { schreibeZelle } from './drag.js';
 import { baueEffektFach, ladeEffekte, zuruecksetzenEffekte } from './effect.js';
 import { HAELFTE, PADS, baueRiserLeiste } from './riser.js';
 import { drawRecordLengths } from '../record_lengths.js';
 import { RASTER, SPUREN, ZELLEN, beatJetzt, playerAnsicht, laufEreignis, ladeMeldung, ladeZiel, neueUhr, spurFarbe, uhrMelde, zielLang } from './model.js';
+import { inHand } from '../slider_hand.js';
 
 const jetzt = () => performance.now();
 const stand = { player: null, geladen: false };
@@ -166,6 +170,7 @@ function baueSpur(s) {
     variante: 'kompakt',
     beiStart: (zelle) => klickZelle(s, zelle),   // a filled cell launches
     beiWahl: (zelle) => klickZelle(s, zelle, true),    // the name of a filled cell or an empty cell is selected as load target (a second click lets go)
+    vorhoeren: cueZellen(s + 1),
     beiStopp: () => senden('/loopdeck/stopp', { track: s + 1 }),
     beiAblegen: (zelle, inhalt) => ablegen(s + 1, zelle, inhalt),
     beiWelleKlick: (anteil) => klickWelle(s, anteil),
@@ -237,7 +242,12 @@ function bauePlayer(wurzel) {
   name.addEventListener('dblclick', () => grossHaken?.(gross));
   name.title = GROSS_TITEL;
   const laengen = el('span', 'ld-laengen'); laengen.dataset.recLengths = '1';
-  kopf.append(name, raster, laengen, stopAlle, leeren, set, stripTaste, gross);
+  const fenster = el('button', 'platzfenster-auf tb', 'WINDOW ↗'); fenster.type = 'button'; fenster.title = 'Open the loop player in its own window';
+  fenster.dataset.platzFenster = pultPlaceIds[pultFixedPlaces[0] - 1];
+  const grabTaste = el('button', 'ld-grab tb', 'GRAB'); grabTaste.type = 'button';   // the loop player as a break track (grab.js)
+  grabTaste.title = 'Grab 1, 2 or 4 bars of the loop player as a break track in a groove box';
+  grabTaste.addEventListener('click', () => openGrabMenu(grabTaste, pultFixedPlaces[0]));
+  kopf.append(name, raster, laengen, cueTaste('loop'), grabTaste, stopAlle, leeren, set, stripTaste, fenster, gross);
   const rumpf = el('div', 'ld-rumpf');
   // the scene column has the row template of a track (head, strip, cell rows, stop, [strip row], foot): its buttons sit exactly beside the cell rows
   const szenen = el('div', 'ld-szenen'), szenenZeilen = el('div', 'ld-szenenzeilen');
@@ -267,7 +277,8 @@ function bauePlayer(wurzel) {
     rumpf.classList.toggle('ld-schnitt', !!z && z.scrollHeight > z.clientHeight + 2 && z.scrollTop + z.clientHeight < z.scrollHeight - 2);
   };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { markiereSchnitt(); zeigeSpielende(); }).observe(rumpf);
-  const zellmenue = baueMenue((koerper) => { const m = zellmenue.ctx; if (m) zelleAendern(m, koerper); });
+  const zellmenue = baueMenue((koerper) => { const m = zellmenue.ctx; if (m) zelleAendern(m, koerper); },
+    (anker) => { const m = zellmenue.ctx; if (m && anker) openBeatMenu(anker, { loop_track: m.track, cell: m.zelle }); });
   zellmenue.ctx = null;
   // one RISER bar per half of the player (riser.js): the word cell of pad p is row ((p - 1) mod 8) + 1 of track ceil(p / 8) of the half
   const riser = Array.from({ length: SPUREN / HAELFTE }, (_, h) => {
@@ -454,8 +465,10 @@ export async function loescheZelle() {
   return true;
 }
 // Delete or Backspace clears the selected cell (not while the focus is in a field, and only while the person sees that selection: audit DJ-2). The listener
-// sits on the document: another view hides the player by CSS (no offsetParent), and the large pop-up lies over it with a selection of its own.
-const zielSichtbar = () => !!ansicht && sichtbar(ansicht.wurzel) && ansicht.wurzel.offsetParent !== null && !document.body?.querySelector?.('.ldg-overlay');
+// sits on the document: another view hides the player by CSS (no offsetParent), and pop-ups and dialogs lie over it (the large player has a selection of
+// its own). All of them are removed when they close.
+const DARUEBER = '.ldg-overlay, .ma-overlay, .b-dialog-huelle, .hb-huelle, .w-frage-huelle';
+const zielSichtbar = () => !!ansicht && sichtbar(ansicht.wurzel) && ansicht.wurzel.offsetParent !== null && !document.body?.querySelector?.(DARUEBER);
 const inFeld = (e) => { const t = e?.target; const n = String(t?.tagName ?? '').toLowerCase(); return n === 'input' || n === 'textarea' || n === 'select' || t?.isContentEditable === true; };
 export function loescheTaste(e) {
   if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || inFeld(e) || !zielZelle() || !zielSichtbar()) return false;
@@ -506,7 +519,7 @@ export function zeichneSpieler() {
     const x = a.spuren[k];
     x.spur.className = `ld-spur${s.spielt ? ' spielt' : ''}${s.verwaist ? ' verwaist' : ''}${s.mute ? ' stumm' : ''}`;
     x.mute.classList.toggle('an', s.mute); x.mute.setAttribute('aria-pressed', String(s.mute));
-    if (document.activeElement !== x.fader) x.fader.value = String(s.faderDb);
+    if (!inHand(x.fader)) x.fader.value = String(s.faderDb);
     const roh = spurStand(k);
     for (const art of ['hall', 'delay']) if (!x.strip.sends[art].gegriffen()) x.strip.sends[art].setze(Number(roh?.send?.[art] ?? -200));
     if (!x.strip.color.gegriffen()) x.strip.color.setze(s.filter);

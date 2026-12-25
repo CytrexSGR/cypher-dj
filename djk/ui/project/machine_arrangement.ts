@@ -1,15 +1,27 @@
 // Machine to arrangement S6.3a (plan D4..D6): windows and notes. Pure functions, no I/O, no commands (S6.3b builds those).
 // A chain or a launch run becomes sections (pattern, length, fill ranges); every section unrolls per machine track into one window of notes.
 import { fuehreListeAus } from './commands.ts';
-import { BK_KNOPF_VORGABE, RB_VORGABE_NORM } from './model.ts';
-import type { Gruppe, Maschine, MaschinenZelle, Note, Projekt, Spur } from './model.ts';
+import { alleInserts, BK_KNOPF_VORGABE, FADER_MIN, MAX_INS, MAX_INSERTS_PRO_STRANG, MAX_RETURNS, RB_VORGABE_NORM } from './model.ts';
+import type { Gruppe, Maschine, MaschinenZelle, Note, Projekt, Return, Spur } from './model.ts';
+import { DUCK_WERTE, duckReleaseMs, hallDecayValue, hallReturn, hallHighValue, lowCutValues, revHall, type MachineRoom } from './machine_room.ts';
 import { RB_VORGABE_NORM7 } from './rb_mapping.ts';
 import { MaschinenFehler, masterBeats, rolleZeileAusTreffer } from './machine_ausrollen.ts';
 import { artenVon, graphenVon, haeltUeberlappung, hatKnoepfe, type SpurArt } from './machine_kind.ts';
 import type { MaschinenInfo, THit, TPass, TrefferStrom } from './machine_ausrollen.ts';
+import type { LifeState } from './machine_life.ts';
+import type { LifeTrack } from './machine_life_rules.ts';
+import { filledRows, rowLife } from './machine_life_row.ts';
 import { AKZENT_AB, AKZENT_VEL, bassProfil } from './machine_bass_punkte.ts';
+import { carryMix } from './machine_mix.ts';
+import { klingtAus } from '../graphs.ts';
 
-export type Abschnitt = { muster: number; beats: number; fill: [number, number][] };
+/** `life`: the LIFE setting as a run played it, from window beat `ab` on (null = stored patterns); absent = the setting of the export call.
+ *  `ab_beat`: the song beat of the window (a run; else its place in the export), from which `by_beat` passes are counted. `rows`: the cells of the
+ *  pattern where the run replaced them later (KEEP, undo, a hand), each for the passes that start before window beat `bis`. */
+export type Abschnitt = { muster: number; beats: number; fill: [number, number][]; life?: { ab: number; state: LifeState | null }[];
+  ab_beat?: number; rows?: { bis: number; zellen: (MaschinenZelle | null)[] }[] };
+/** What the export needs to vary rows as the living layer played them: the tracks for the rules, and the setting of windows that carry none. */
+export interface ExportLife { tracks: LifeTrack[]; state?: LifeState | null }
 export type FensterNote = Omit<Note, 'id'>;
 export interface Fenster { start: number; laenge: number; loop_beats?: number; noten: FensterNote[]; sperr: Map<number, [number, number][]>; muster: number }
 
@@ -35,14 +47,17 @@ export function ketteZuAbschnitten(maschine: Maschine, spuren: Spur[], kette: nu
 
 interface Lauf { hits: THit[]; pass: number }
 
-/** D6: the hits of track t in one window, per pass, with window-beat positions (before any cut) */
-function laeufe(ts: TrefferStrom, abs: Abschnitt): { passes: Lauf[]; P: number } {
-  const P = ts.pass_beats, B = abs.beats;
+/** D6: the hits of track t in one window, per pass, with window-beat positions (before any cut). `at(beat)`: the stream in force for a pass that
+ *  starts on that window beat (LIFE turned or a cell replaced while it ran; the core too takes a new stream at the pass seam). `song`: the song beat
+ *  of the window. */
+function laeufe(at: (beat: number) => TrefferStrom, abs: Abschnitt, song: number): { passes: Lauf[]; P: number } {
+  const P = at(0).pass_beats, B = abs.beats;
   const anzahl = Math.max(1, Math.ceil(B / P - EPS));
   const passes: Lauf[] = [];
   for (let n = 1; n <= anzahl; n++) {
-    const s = (n - 1) * P;
-    const tp: TPass = n === 1 || ts.schleife.length === 0 ? ts.einlauf : ts.schleife[(n - 2) % ts.schleife.length];
+    const s = (n - 1) * P, ts = at(s), K = ts.schleife.length;
+    const tp: TPass = K > 0 && ts.by_beat ? ts.schleife[Math.floor((song + s) / P + EPS) % K]   // as the core picks a list
+      : n === 1 || K === 0 ? ts.einlauf : ts.schleife[(n - 2) % K];
     const letzte = n === anzahl;
     const fuell = abs.fill.some(([von, bis]) => von <= s + EPS && s < bis - EPS);
     const liste = (letzte ? tp.l : fuell ? tp.f : undefined) ?? tp.n;
@@ -56,28 +71,38 @@ function laeufe(ts: TrefferStrom, abs: Abschnitt): { passes: Lauf[]; P: number }
  * and ties keep their length; on a TAKT track a hit is cut at the next hit's start; every hit is cut at the window end. When every pass gives the
  * same notes, one pass is written with loop_beats = pass length. sperr: per knob the lock values [clip beat, value] of the written notes.
  */
-export function fensterNoten(maschine: Maschine, spuren: Spur[], abschnitte: Abschnitt[], info: MaschinenInfo): { spur_id: string; fenster: Fenster[] }[] {
-  const cache = new Map<number, (TrefferStrom | null)[]>();
+export function fensterNoten(maschine: Maschine, spuren: Spur[], abschnitte: Abschnitt[], info: MaschinenInfo,
+  life?: ExportLife): { spur_id: string; fenster: Fenster[] }[] {
+  const cache = new Map<string, (TrefferStrom | null)[]>();
   const arten = info.arten ?? artenVon(maschine, spuren);
   const graphen = info.graphen ?? graphenVon(spuren);
-  const strom = (muster: number): (TrefferStrom | null)[] => {
-    let r = cache.get(muster);
+  const klingt = info.klingt ?? graphen.map((g, t) => g !== null && !haeltUeberlappung(arten[t]) && klingtAus(g));
+  const rows = filledRows(spuren);
+  const replaced = new Map<(MaschinenZelle | null)[], number>();
+  const strom = (muster: number, state: LifeState | null, cells?: (MaschinenZelle | null)[]): (TrefferStrom | null)[] => {
+    if (cells && !replaced.has(cells)) replaced.set(cells, replaced.size + 1);
+    const key = `${muster}|${JSON.stringify(state)}|${cells ? replaced.get(cells) : 0}`;
+    let r = cache.get(key);
     if (!r) {
-      r = rolleZeileAusTreffer(maschine, zeile(spuren, muster),
-        { ...info, arten, graphen, slot: info.slot ?? muster, spurNamen: info.spurNamen ?? spuren.map((s) => s.name) }).spuren;
-      cache.set(muster, r);
+      const slot = info.slot ?? muster;
+      r = rolleZeileAusTreffer(maschine, cells ?? zeile(spuren, muster), { ...info, arten, graphen, klingt, slot,
+        spurNamen: info.spurNamen ?? spuren.map((s) => s.name), life: life && state ? rowLife(state, life.tracks, slot, rows) : undefined }).spuren;
+      cache.set(key, r);
     }
     return r;
   };
+  const at = (abs: Abschnitt, beat: number): (TrefferStrom | null)[] =>
+    strom(abs.muster, stateAt(abs, beat), abs.rows?.find((r) => r.bis > beat + EPS)?.zellen);
+  const stateAt = (abs: Abschnitt, beat: number): LifeState | null => (!abs.life ? life?.state ?? null
+    : [...abs.life].reverse().find((q) => q.ab <= beat + EPS)?.state ?? null);
   const out = spuren.map((s) => ({ spur_id: s.id, fenster: [] as Fenster[] }));
   let start = 0;
   for (const abs of abschnitte) {
     const B = abs.beats;
-    const stroeme = strom(abs.muster);
+    const stroeme = at(abs, 0);
     spuren.forEach((_, t) => {
-      const ts = stroeme[t];
-      if (!ts) { out[t].fenster.push({ start, laenge: B, noten: [], sperr: new Map(), muster: abs.muster }); return; }
-      const { passes, P } = laeufe(ts, abs);
+      if (!stroeme[t]) { out[t].fenster.push({ start, laenge: B, noten: [], sperr: new Map(), muster: abs.muster }); return; }
+      const { passes, P } = laeufe((beat) => at(abs, beat)[t] ?? stroeme[t]!, abs, abs.ab_beat ?? start);
       const flach: { h: THit; pass: number }[] = [];
       for (const p of passes) for (const h of p.hits) flach.push({ h, pass: p.pass });
       flach.sort((a, b) => a.h.beat - b.h.beat || a.h.ton - b.h.ton);
@@ -86,7 +111,10 @@ export function fensterNoten(maschine: Maschine, spuren: Spur[], abschnitte: Abs
       flach.forEach(({ h, pass }, i) => {
         if (h.beat >= B - EPS) return;
         let l = h.laenge;
-        if (!haeltUeberlappung(arten[t])) {
+        if (klingt[t]) {   // polyphonic: the note rings for its own length, only the same pitch ends it
+          const naechster = flach.slice(i + 1).find((x) => x.h.beat > h.beat + EPS && x.h.ton === h.ton);
+          if (naechster) l = Math.min(l, naechster.h.beat - h.beat);
+        } else if (!haeltUeberlappung(arten[t])) {
           const naechster = flach.slice(i + 1).find((x) => x.h.beat > h.beat + EPS);
           if (naechster) l = Math.min(l, naechster.h.beat - h.beat);
         } else {
@@ -206,19 +234,72 @@ function akzentAlsVelocity(profil: NonNullable<ReturnType<typeof bassProfil>>): 
   };
 }
 
+// REV and DUCK of the machine on the arranged tracks: a hall return `REV <group>` with the machine's values (an existing one keeps its own), the sends,
+// and on each ducked track a compressor keyed by the arranged key track. The release is the machine's, at the tempo of the song when it followed the
+// tempo there. A keyed compressor and a send the track has already stay as they are (they may be the person's own work). A full pool or chain leaves that
+// one stage out and says so; the rest is written. A key that is muted in the machine arrives audible: a muted track starts no voice in an arrangement and
+// would key nothing (arr_notes.cpp note_stumm), and its fader is one value for the whole song, so it is never moved here.
+function raumSchreiben(room: MachineRoom, gruppe: string, spuren: { t: number; id: string }[], jetzt: () => Projekt,
+  lauf: (b: Record<string, unknown>) => void, hinweise: string[]): void {
+  const poolFull = (art: 'komp' | 'eq'): boolean => alleInserts(jetzt()).filter((x) => x.insert.art === art).length >= MAX_INS[art];
+  const sends = spuren.filter((s) => (room.rev?.sends[s.t] ?? FADER_MIN) > FADER_MIN);
+  if (room.rev && sends.length > 0) {
+    const name = `REV ${gruppe}`.slice(0, 80), r = room.rev;
+    const da = (): Return | undefined => (jetzt().returns ?? []).find((x) => x.name === name && x.hall.an);
+    if (!da() && (jetzt().returns ?? []).length >= MAX_RETURNS) hinweise.push(`REV not written: all ${MAX_RETURNS} returns of the song are in use`);
+    else {
+      if (!da()) {
+        lauf({ befehl: 'return_neu', name, hall: { ...revHall(), decay: hallDecayValue(r.decay), highcut: hallHighValue(r.highcut) } });
+        if (poolFull('eq')) hinweise.push(`REV written without its low cut: all ${MAX_INS.eq} EQ stages of the song are in use`);
+        else lauf({ befehl: 'insert_setzen', strang_id: da()!.id, pos: 0, art: 'eq', werte: lowCutValues(r.lowcut) });
+        if (r.level_db !== 0) lauf({ befehl: 'return_aendern', return_id: da()!.id, fader_db: r.level_db });
+      }
+      for (const s of sends) {
+        if (jetzt().spuren.find((x) => x.id === s.id)!.sends?.some((x) => x.id === da()!.id)) continue;
+        lauf({ befehl: 'send_setzen', strang_id: s.id, return_id: da()!.id, db: r.sends[s.t] });
+      }
+    }
+  }
+  const duck = room.duck;
+  if (!duck) return;
+  const key = spuren.find((s) => s.t === duck.key);
+  const geduckt = spuren.filter((s) => s.t !== duck.key && duck.amounts[s.t] > 0);
+  if (geduckt.length > 0 && !key) { hinweise.push('DUCK not written: the key track has no note in this sequence'); return; }
+  const track = (id: string): Spur => jetzt().spuren.find((x) => x.id === id)!;
+  if (geduckt.length > 0 && track(key!.id).mute) hinweise.push(`${track(key!.id).name} is muted in the song: it keys DUCK, which pumps once the mute is off`);
+  else if (duck.keyMuted && geduckt.length > 0) {
+    hinweise.push(`${track(key!.id).name} is muted in the machine but written unmuted: it keys DUCK. `
+      + 'To hide it, pull its fader down; MUTE would stop the pumping');
+  }
+  for (const s of geduckt) {
+    const spur = track(s.id), nr = track(key!.id).nr, stufen = spur.inserts ?? [];
+    const werte: Record<string, number> = { ...DUCK_WERTE, mix: duck.amounts[s.t], release: duck.release ?? duckReleaseMs(jetzt().tempo_bpm) };
+    const da = stufen.find((i) => i.art === 'komp' && ((i.sc ?? 0) > 0 || i.key !== undefined));   // an earlier write, or a sidechain of the person's
+    if (da) {
+      const same = da.an && da.sc === nr && Object.entries(werte).every(([k, w]) => Math.abs((da.werte[k] ?? 0) - w) < KIT_EPS);
+      if (!same) hinweise.push(`${spur.name} keeps the keyed compressor it has: DUCK of the machine is not written over it`);
+    } else if (stufen.length >= MAX_INSERTS_PRO_STRANG) {
+      hinweise.push(`DUCK not written on ${spur.name}: all ${MAX_INSERTS_PRO_STRANG} stages of the track are in use`);
+    } else if (poolFull('komp')) {
+      hinweise.push(`DUCK not written on ${spur.name}: all ${MAX_INS.komp} compressor stages of the song are in use`);
+    } else lauf({ befehl: 'insert_setzen', strang_id: s.id, pos: stufen.length, art: 'komp', werte, sc: nr, duck: 'free' });
+  }
+}
+
 /**
  * D8..D10: the command list that writes a machine sequence into `ziel` (the open production project): a plain group, one instrument track per
  * track that sounds somewhere, clips with relative lock and kit envelopes, equal windows as linked clips. Throws MaschinenFehler on an unusable
  * argument and BefehlFehler from a command check (zu_viele_bk, zu_gross, ...): nothing is returned then.
  */
-export function maschineZuArrangement(ziel: Projekt, quelle: { maschine: Maschine; spuren: Spur[]; name: string }, abschnitte: Abschnitt[],
-  o: { ab_beat?: number; gruppe_id?: string; rastend: MaschinenInfo['rastend'] }): { befehle: unknown[]; bericht: ArrangementBerichtT } {
-  const { maschine, spuren } = quelle;
+export function maschineZuArrangement(ziel: Projekt, quelle: { maschine: Maschine; spuren: Spur[]; name: string; projekt?: Projekt; room?: MachineRoom },
+  abschnitte: Abschnitt[], o: { ab_beat?: number; gruppe_id?: string; rastend: MaschinenInfo['rastend']; life?: ExportLife }):
+  { befehle: unknown[]; bericht: ArrangementBerichtT } {
+  const { maschine, spuren, room } = quelle;
   const ab0 = o.ab_beat ?? 0;
   if (typeof ab0 !== 'number' || !Number.isFinite(ab0) || ab0 < 0) throw new MaschinenFehler('argument_ungueltig', 'ab_beat: a beat >= 0 expected');
   const arten = artenVon(maschine, spuren);
   const graphen = graphenVon(spuren);
-  const fen = fensterNoten(maschine, spuren, abschnitte, { rastend: o.rastend, arten, graphen });
+  const fen = fensterNoten(maschine, spuren, abschnitte, { rastend: o.rastend, arten, graphen }, o.life);
   fen.forEach((x, t) => { if (arten[t] === 'bass' && bassProfil(graphen[t])?.akzentVelocity) x.fenster.forEach(akzentAlsVelocity(bassProfil(graphen[t])!)); });
   const kits = kitVerlauf(maschine, spuren, abschnitte);
   const hinweise: string[] = [];
@@ -239,7 +320,7 @@ export function maschineZuArrangement(ziel: Projekt, quelle: { maschine: Maschin
   // scratch copy: learns ids
   let w = structuredClone(ziel);
   const befehle: unknown[] = [];
-  const lauf = (b: Record<string, unknown>): void => { befehle.push(b); w = fuehreListeAus(w, [b]).projekt; };
+  const lauf = (b: Record<string, unknown>): void => { w = fuehreListeAus(w, [b]).projekt; befehle.push(b); };   // a refused command is not listed
 
   // which tracks sound, and the track parameters of the RB-only knobs
   interface SpurPlan { t: number; name: string; geraet: unknown; fenster: { f: Fenster; kurven: Kurve[]; abs: Abschnitt; cell: MaschinenZelle }[] }
@@ -282,6 +363,18 @@ export function maschineZuArrangement(ziel: Projekt, quelle: { maschine: Maschin
   if (!gruppe) lauf({ befehl: 'gruppenspur_neu', name: gruppenName, mitglieder: neu });
   const gruppeName = gruppe ? gruppe.name : gruppenName;
 
+  // the mix of the machine: strips of the new tracks and of a new group, and the returns they send into
+  if (quelle.projekt) {
+    const neue = plan.filter((sp) => neu.includes(spurIds.get(sp.name)!));
+    const gruppeVon = spuren[0].ausgang?.id;
+    const box = quelle.projekt.gruppen?.find((g) => g.id === gruppeVon), duck = room?.duck;
+    const keys = duck !== undefined && plan.some((sp) => sp.t !== duck.key && duck.amounts[sp.t] > 0);
+    hinweise.push(...carryMix({ project: quelle.projekt, tracks: neue.map((sp) => ({ from: spuren[sp.t], to: spurIds.get(sp.name)! })),
+      group: !gruppe && gruppeVon ? { from: gruppeVon, to: w.gruppen!.at(-1)!.id } : null,
+      trackNumbers: new Map(plan.map((sp) => [spuren[sp.t].nr, w.spuren.find((x) => x.id === spurIds.get(sp.name))!.nr])),
+      ...(room ? { room: { hall: box && hallReturn(quelle.projekt, box)?.id, key: keys ? spuren[duck!.key].id : undefined } } : {}) }, () => w, lauf));
+  }
+
   // clips; equal windows (same pattern, same content) are linked
   const spurenBericht: ArrangementBerichtT['spuren'] = [];
   for (const sp of plan) {
@@ -310,6 +403,7 @@ export function maschineZuArrangement(ziel: Projekt, quelle: { maschine: Maschin
     }
     spurenBericht.push({ name: sp.name, clips, verbunde: verbundene.size });
   }
+  if (room) raumSchreiben(room, gruppeName, plan.map((sp) => ({ t: sp.t, id: spurIds.get(sp.name)! })), () => w, lauf, hinweise);
   return { befehle, bericht: { gruppe_name: gruppeName, spuren: spurenBericht, stumm, hinweise, beats } };
 }
 type ArrangementBerichtT = ArrangementBericht;

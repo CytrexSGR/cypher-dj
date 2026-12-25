@@ -1,0 +1,110 @@
+{
+ "machine": "fx-pump",
+ "schemas": {
+  "fx-pump.pumpsec": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "depth": {
+     "label": "Depth",
+     "kind": "continuous",
+     "note": "How far the level dips on every beat of the grid; at zero nothing moves",
+     "role": "play",
+     "prio": 1,
+     "short": "DEPTH"
+    },
+    "curve": {
+     "label": "Curve",
+     "kind": "continuous",
+     "note": "Shape of the way back: low returns early and soft, high stays down longer",
+     "role": "play",
+     "prio": 3,
+     "short": "CURVE"
+    },
+    "hold": {
+     "label": "Hold",
+     "kind": "continuous",
+     "note": "How long the level stays fully down before it starts to come back",
+     "role": "play",
+     "prio": 4,
+     "short": "HOLD"
+    },
+    "offset": {
+     "label": "Offset",
+     "kind": "continuous",
+     "note": "Moves the dip earlier or later than the grid; the middle sits on it",
+     "role": "play",
+     "prio": 6,
+     "short": "OFFSET"
+    },
+    "rate": {
+     "label": "Rate",
+     "kind": "stages",
+     "note": "How often the level dips, from every sixteenth to once a bar",
+     "display": "select",
+     "steps": 8,
+     "role": "play",
+     "prio": 2,
+     "short": "RATE"
+    }
+   }
+  },
+  "fx-pump.bandsec": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "band": {
+     "label": "Band",
+     "kind": "stages",
+     "note": "All pumps the whole signal, Low only below the crossover, High only above",
+     "display": "select",
+     "steps": 3
+    },
+    "xover": {
+     "label": "Crossover",
+     "kind": "continuous",
+     "note": "The frequency that splits low from high when Band is Low or High",
+     "role": "play",
+     "prio": 7,
+     "short": "CROSSOVER"
+    }
+   }
+  },
+  "fx-pump.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "note": "Scales the whole dip against the untouched signal; at zero it is dry",
+     "role": "play",
+     "prio": 5,
+     "short": "MIX"
+    },
+    "output": {
+     "label": "Output",
+     "kind": "continuous",
+     "note": "Level behind the effect, to win back what the dips take away"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "pumpsec": {
+   "schema": "fx-pump.pumpsec"
+  },
+  "bandsec": {
+   "schema": "fx-pump.bandsec"
+  },
+  "outsec": {
+   "schema": "fx-pump.outsec"
+  }
+ }
+}

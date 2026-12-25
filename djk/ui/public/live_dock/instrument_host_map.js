@@ -5,6 +5,7 @@
 // The 100 ms tick only reads `eintrag`; loading starts once per channel and host (a miss), on the face and when the EFFECTS tab is entered (`frisch`).
 import { steuerungen, vorgabeK, parameterVon } from '../panel.js';
 import { stromKanal } from '../kanaele.js';
+import { deviceName } from '../device_names.js';
 import { surgeAdapter, vergesseGesendet } from '../surge_adapter.js';
 import {
   hostAdapter, istVonHost, rb338HostZuPanel, RB338_HOST_NAME, graphDesHosts, baukastenAutoPanel, knobHostName, hostKnobName,
@@ -67,7 +68,7 @@ export function neueHostKarten(opt) {
       const panel = gp?.panel ?? baukastenAutoPanel(j.params, j.namen);
       if (!panel) return null;
       const adapter = hostAdapter({ ...adapterOpt(kanal, gruppe), hostName: knobHostName, hostZuPanel: hostKnobName, ist: istVonHost(j.params, hostKnobName) });
-      return { name: graph ?? 'Cypher Modular', panel, regler: gp?.regler, adapter,
+      return { name: graph ? deviceName(graph) : 'Cypher Modular', panel, regler: gp?.regler, adapter,
         neuLesen: async () => { const x = await lies(gruppe); if (x) adapter.uebernimm(istVonHost(x.params, hostKnobName)); } };
     }
     if (art === 'lv2') {   // Surge XT: its eight macros when the table has them, else the first eight panel knobs; values are module level

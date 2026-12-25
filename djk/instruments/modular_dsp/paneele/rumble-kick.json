@@ -1,0 +1,326 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "rumble-kick"
+ },
+ "title": "Rumble Kick",
+ "akzent": "rot",
+ "layout": {
+  "rows": [
+   [
+    "main",
+    "tailsec"
+   ],
+   [
+    "pitch",
+    "tone",
+    "tail2",
+    "out"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "main",
+   "title": "KICK",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "tune",
+     "type": "knob",
+     "label": "Tune",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "decay",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    },
+    {
+     "id": "tone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "punch",
+     "type": "knob",
+     "label": "Punch",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    }
+   ]
+  },
+  {
+   "id": "tailsec",
+   "title": "RUMBLE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "rumble",
+     "type": "knob",
+     "label": "Rumble",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "rtone",
+     "type": "knob",
+     "label": "Rumble tone",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "rhythm",
+     "type": "selector",
+     "label": "Rhythm",
+     "bind": {
+      "param": "k7"
+     },
+     "options": [
+      "Flat",
+      "3 x 16th",
+      "Offbeat",
+      "Gallop"
+     ],
+     "default": 0,
+     "span": 2
+    }
+   ]
+  },
+  {
+   "id": "pitch",
+   "title": "PITCH",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "ptime",
+     "type": "knob",
+     "label": "Punch time",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "fall",
+     "type": "knob",
+     "label": "Fall",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "ftime",
+     "type": "knob",
+     "label": "Fall time",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "follow",
+     "type": "selector",
+     "label": "Follow note",
+     "bind": {
+      "param": "k23"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "tone",
+   "title": "BITE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "click",
+     "type": "knob",
+     "label": "Click",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "tok",
+     "type": "knob",
+     "label": "Tok",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.25
+    },
+    {
+     "id": "tokhz",
+     "type": "knob",
+     "label": "Tok pitch",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "mid",
+     "type": "knob",
+     "label": "Mid",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    },
+    {
+     "id": "grit",
+     "type": "knob",
+     "label": "Grit",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    },
+    {
+     "id": "sub",
+     "type": "knob",
+     "label": "Sub",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "tail2",
+   "title": "ROOM",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "room",
+     "type": "knob",
+     "label": "Room",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "tail",
+     "type": "knob",
+     "label": "Tail",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "s"
+    },
+    {
+     "id": "dirt",
+     "type": "knob",
+     "label": "Dirt",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    },
+    {
+     "id": "duck",
+     "type": "knob",
+     "label": "Duck",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "percent",
+     "default": 0.9
+    },
+    {
+     "id": "dtime",
+     "type": "knob",
+     "label": "Duck time",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "ms",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "out",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "level",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "db",
+     "default": 0.8
+    }
+   ]
+  }
+ ]
+}

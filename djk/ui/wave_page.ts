@@ -48,6 +48,6 @@ export async function main(argv: string[]): Promise<number> {
   } catch (e) { process.stderr.write(`${(e as Error).message}\n`); return 1; }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main(process.argv.slice(2)).then((rc) => process.exit(rc));
 }

@@ -21,6 +21,8 @@ export function laneZustandBeiProjekt(st, wechsel) {
   st.laneZiel.clear();
   for (const id of [...st.laneOffen]) if (id === 'master' || /^r\d+$/.test(id)) st.laneOffen.delete(id);
 }
+// Another project starts at its bar 1: where the one before was scrolled to says nothing about it. The zoom is the person's and stays.
+export const viewForProject = (view, switched) => (switched ? { ...view, beat0: 0 } : view);
 export function bindeZeitachse(ctx) {
   const { st, $ } = ctx;
   st.ansicht = { ...neueAnsicht(), pxProBeat: Number(ctx.lies('djk-prod-zoom', PX_PRO_BEAT_VORGABE)) || PX_PRO_BEAT_VORGABE };
@@ -62,7 +64,7 @@ export function bindeZeitachse(ctx) {
   st.inhaltOffen = new Set();   // content model slice 1 (C13): the C buttons, spur ids whose content lane row is shown (page state like laneOffen)
   ctx.zeilen = () => zeilenFuer(st.projekt, ctx.offeneLanen(), takeZeilenVon(st), st.laneOffen, inhaltIndizes(st, st.projekt));   // 1.10 T3: with the group header rows
   ctx.layoutNeu = () => { $('flaeche').style.height = `${zeilenHoehe(ctx.zeilen())}px`; };
-  ctx.beimProjekt.push((p, wechsel) => { laneZustandBeiProjekt(st, wechsel); if (wechsel) { st.takeOffen.clear(); st.inhaltOffen.clear(); } ctx.layoutNeu(); });   // spur ids repeat between projects
+  ctx.beimProjekt.push((p, wechsel) => { laneZustandBeiProjekt(st, wechsel); st.ansicht = viewForProject(st.ansicht, wechsel); if (wechsel) { st.takeOffen.clear(); st.inhaltOffen.clear(); } ctx.layoutNeu(); });   // spur ids repeat between projects
   // Sichtbare Scrollleiste: folgt der Ansicht in jedem Bild; ein Zug an ihr setzt beat0 (und schaltet FOLLOW aus wie das Rad).
   // gesetzt merkt die Lage, die das Bild selbst geschrieben hat: deren scroll-Ereignis ist kein Zug von Hand.
   const hl = $('hleiste'), hi = $('hleiste-inhalt');

@@ -241,7 +241,9 @@ class FalscherKern {
   abo: number | null = null;
   generation = 0;
   still = false;               // the core is gone: no answers, no /uhr
+  noClock = false;             // the audio server calls nobody: the core answers, but no /uhr
   quittiert = true;            // answers /k/teil with /q 1 and /q 3
+  private sample = 0;          // of the last /uhr; the welcome carries it, like the core's
   private readonly t0 = jetztNs();
   private timer: NodeJS.Timeout | null = null;
 
@@ -255,10 +257,11 @@ class FalscherKern {
   }
 
   private uhr(): void {
-    if (this.abo === null || this.still) return;
+    if (this.abo === null || this.still || this.noClock) return;
     const dt = jetztNs() - this.t0;
     const beat = (dt * 128) / 60e9;
-    this.sende('/uhr', { sample: Math.round((dt * 48000) / 1e9), mono_ns: jetztNs(), beat, bpm: 128, bpm_pro_s: 0 });
+    this.sample = Math.round((dt * 48000) / 1e9);
+    this.sende('/uhr', { sample: this.sample, mono_ns: jetztNs(), beat, bpm: 128, bpm_pro_s: 0 });
   }
 
   sende(adresse: string, felder: Felder): void {
@@ -266,7 +269,7 @@ class FalscherKern {
   }
 
   willkommen(generation = this.generation): void {
-    this.sende('/k/willkommen', { protokoll: 1, generation, sample: 0, beat: 0, bpm: 128, kern_version: 'fake' });
+    this.sende('/k/willkommen', { protokoll: 1, generation, sample: this.sample, beat: 0, bpm: 128, kern_version: 'fake' });
   }
 
   private ein(buf: Buffer): void {
@@ -362,6 +365,35 @@ test('heartbeat answers in one generation send no LED commands again; a new gene
     l.annahme.setzeStufe(2);
     await warte(100);
     assert.equal(a.kern.zaehle('/k/led') - vorher, 2, 'autonomy LED 1 off, 2 on');
+  } finally {
+    await l.stoppe();
+    await a.kern.schliesse();
+  }
+});
+
+// ADR 016 addendum 2026-12-24
+test('a standing audio server: the core stays lost until /uhr runs again, then it is back once and gets its state at once', { timeout: 20000 }, async () => {
+  const a = await aufbau();
+  const l = leitstand(a);
+  const back = () => journalLesen(a).filter((z) => z.typ === 'kern_da').length;
+  try {
+    await l.starte();
+    await bis(() => l.kern.zustand === 'verbunden' && a.kern.zaehle('/k/led') > 0, 5000, 'first connection');
+    await warte(300);
+    const n1 = a.kern.zaehle('/k/led');
+    const back1 = back();
+    a.kern.noClock = true;
+    await bis(() => l.kern.zustand === 'suche', 3000, 'suche');
+    await warte(500);   // several hello and welcome rounds
+    assert.equal(l.kern.zustand, 'suche');
+    assert.equal(back(), back1, 'no return while no clock runs');
+    assert.equal(a.kern.zaehle('/k/ki/spur'), 1);
+    a.kern.noClock = false;
+    await bis(() => l.kern.zustand === 'verbunden', 3000, 'verbunden again');
+    await warte(300);   // well before the next heartbeat would bring the state
+    assert.equal(back(), back1 + 1);
+    assert.equal(a.kern.zaehle('/k/led'), 2 * n1, 'all LED commands once more');
+    assert.equal(a.kern.zaehle('/k/ki/spur'), 2);
   } finally {
     await l.stoppe();
     await a.kern.schliesse();

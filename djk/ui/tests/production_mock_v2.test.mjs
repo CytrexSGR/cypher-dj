@@ -168,7 +168,7 @@ test('V2 Attrappe: Export friert vorher ein, antwortet nach S3; Gründe transpor
     assert.deepEqual(await grund(at, '/proj/export', {}), [502, 'render_fehler']);
     await post(at.url, '/attrappe/ausgabe', { fehler: null });
     assert.deepEqual(await grund(at, '/proj/export', { von_beat: 4, bis_beat: 4.5 }), [400, 'export_bereich'], 'Negativ-Kontrolle: unter 1 Beat');
-    assert.deepEqual(await grund(at, '/proj/export', { von_beat: 0, bis_beat: 1025 }), [400, 'export_bereich'], 'über 1024 Beats');
+    assert.deepEqual(await grund(at, '/proj/export', { von_beat: 0, bis_beat: 2049 }), [400, 'export_bereich'], 'über 2048 Beats');
     assert.deepEqual(await grund(at, '/proj/export', { von: 0 }), [400, 'argument_ungueltig']);
     const jetzt = (await (await fetch(at.url + 'proj/aktuell')).json()).projekt;
     const sp = await post(at.url, '/proj/aendern', { rev: jetzt.rev, label: 'Audio', befehle: [{ befehl: 'spur_neu', art: 'audio' }] });

@@ -28,6 +28,13 @@ test('the FX keys of a strip and A THRU B have a full-width row of their own', (
   assert.match(css, /#pult \.zug \.xzuweisung \{ grid-row: 8; grid-column: 1 \/ -1; \}/);
 });
 
+test('STRIP in the flat player makes the band higher by the strip row, so the clip cells keep theirs (with and without a riser open)', () => {
+  const build = fs.readFileSync(path.join(PUBLIC, 'page_build.css'), 'utf8');
+  assert.match(build, /@media \(max-height: 1150px\) \{ body:not\(\.studio\) #pult\.band-flach:has\(\.loopdeck\.mit-strip\) \{ --band-strip: 50px; \} \}/, 'only on a low screen');
+  const rules = build.split('\n').filter((l) => l.includes('#pult.band-flach') && l.includes('--band-hoehe:'));
+  assert.ok(rules.length >= 4 && rules.every((l) => l.includes('var(--band-strip, 0px)')), 'every band height counts the strip');
+});
+
 test('the loop deck head keeps each key on one line and wraps as a whole', () => {
   assert.match(loopCss, /\.ld-deckname, \.ld-r, \.ld-stopall, \.ld-clear, \.ld-set, \.ld-oeffnen \{ white-space: nowrap; \}/);
   assert.match(loopCss, /\.ld-kopfzeile \{ flex-wrap: wrap;/);

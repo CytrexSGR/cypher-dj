@@ -80,7 +80,7 @@ export function tempoZugBefehle(p, beat0, ziel) {
 }
 
 /** Number from the editor field: a plain decimal number or null (no unit, no exponent, no blanks inside). */
-const feldZahl = (t) => (typeof t === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(t) ? Number(t) : null);
+const feldZahl = (t) => (typeof t === 'string' && /^\s*\d+([.,]\d+)?\s*$/.test(t) ? Number(t.replace(',', '.')) : null);
 
 /** The editor's values of the entry on `beat`: bpm and length of the ramp as typed. An empty ramp field means a step. { befehle } or { fehler }. */
 export function tempoEditorBefehle(p, beat, bpmText, rampeText) {

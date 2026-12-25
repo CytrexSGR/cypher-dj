@@ -112,6 +112,11 @@ int Uebersetzer::ereignis(const uint8_t* d, size_t groesse, int64_t zyklus_s0, u
       aus->wert = 1;
       break;
     case Art::taste:
+      if (e.ziel_art == ZielArt::regler && e.hold) {   // held: press and release both act
+        aus->art = AusgabeArt::regler_hold;
+        aus->wert = druck ? 1 : 0;
+        break;
+      }
       if (e.ziel_art == ZielArt::regler) {   // Schalter: Druck schaltet um, Loslassen wirkt nicht
         if (!druck) {
           z_.ignoriert++;
@@ -149,6 +154,7 @@ const char* name(AusgabeArt a) {
     case AusgabeArt::regler_beruehrung: return "regler_beruehrung";
     case AusgabeArt::regler_umschalten: return "regler_umschalten";
     case AusgabeArt::regler_stufe: return "regler_stufe";
+    case AusgabeArt::regler_hold: return "regler_hold";
     case AusgabeArt::deck: return "deck";
     case AusgabeArt::tempo: return "tempo";
     case AusgabeArt::taste: return "taste";

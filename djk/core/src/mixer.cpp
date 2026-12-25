@@ -223,8 +223,8 @@ bool Mixer::schlaf_schritt(int k, int n, bool komp_an, bool gate_an, bool util_a
   if (!schlaeft_[k] && !stumm_[k]) return false;
   if (!kz_[k]->ruhig()) return false;
   if (komp_an || gate_an || util_an || mb_laeuft || bk_an) return false;
-  // komp_lief_, gate_lief_ and util_lief_ need no check of their own: kanal() has just reset compressor and gate when they are off
-  // (their *_lief_ is false then), and util_an already contains util_lief_.
+  // komp_lief_, gate_lief_ and util_lief_ need no check of their own: komp_an and gate_an stay true until a switched-off stage has faded out and
+  // reset itself (their *_lief_ is false then), and util_an already contains util_lief_.
   if (blende_rest_[k] != 0) return false;
   if (k < MIX_QUELLEN && fx3_rest_[k] != 0) return false;   // an FX3 blend only advances while route() runs
   if (k < MIX_QUELLEN && ziel_[k].vl) return false;
@@ -253,10 +253,61 @@ bool Mixer::schlaf_schritt(int k, int n, bool komp_an, bool gate_an, bool util_a
   return true;
 }
 
-void Mixer::kanal(int k, int n) {
+// The part of a strip in front of its effect chain: the switches of this block, the sleep of a silent strip, and for a strip with anything in front of
+// the fader the tools up to the chain, on the tap. It reads the inputs of the strips and the state of strip k only, never what another strip computed in
+// this block, so the fronts of several strips may run before the first strip is finished (chains_start). extra: a share waits for the fader (a3, rk).
+Mixer::Front Mixer::kanal_front(int k, int n, int fzi, bool extra) {
   // SOUND COLOR FX: Art (own type of the strip, or the global one while the own value is -1) und PARAMETER (global; Werte am Blockende wie duck/*), Echozeit aus dem Tempo der Uhr
   const int art_eigen = ganz(color_art_k_[k].w);
   kz_[k]->setze_color(art_eigen >= 0 ? art_eigen : ganz(color_art_.w), color_param_.w, fx_bps_ > 0.0 ? 1.0 / fx_bps_ : 0.0);
+  const bool komp_an = k < MIX_QUELLEN && ganz(komp_w_[k][0].w) == 1;
+  // Compressor and gate fade when they are switched (komp_block, gate_block): a stage switched off runs on until the tap is dry again.
+  if (k < MIX_QUELLEN && !gelaufen_) komp_pos_[k] = komp_an ? STUFE_BLENDE_SAMPLES : 0;
+  const bool komp_laeuft = komp_an || (k < MIX_QUELLEN && komp_pos_[k] > 0);
+  const bool bk_an = k < MIX_GRAPH_KANAELE && chain_[k].occupied();   // any graph in the effect chain of this place
+  const bool bk_wach = bk_an && chain_[k].awake();                    // ... and one of them has to be computed
+  // 1.15 A3: gate (sources) and utility (sources and buses). Bypass = the object is not called, and it is reset on the way back (D6):
+  // the gate on gate/an 0, the utility once its values are neutral and its ramps are over.
+  const bool gate_hat = k < MIX_QUELLEN && gate_[k];   // kanal() also runs for the buses 14..17: gate_[] has MIX_QUELLEN elements
+  const bool gate_an = gate_hat && ganz(wz_wert(k, V_GATE + G_AN, n)) == 1;
+  if (gate_hat && !gelaufen_) gate_pos_[k] = gate_an ? STUFE_BLENDE_SAMPLES : 0;
+  const bool gate_laeuft = gate_an || (gate_hat && gate_pos_[k] > 0);
+  dsp::UtilityParameter up;
+  const bool util_nicht_neutral = util_[k] && util_gefordert(k, n, up);
+  const bool util_an = util_nicht_neutral || (util_[k] && util_lief_[k]);
+  // 1.15 A4: multiband on the buses (k = 14..17); the guard keeps a source index away from mb_[] (k - MIX_QUELLEN would be negative)
+  const bool mb_hat = ist_bus(k) && mb_[k - MIX_QUELLEN];
+  const bool mb_an = mb_hat && ganz(wz_wert(k, V_MB + M_AN, n)) == 1;
+  const bool mb_laeuft = mb_hat && (mb_an || mb_pos_[k - MIX_QUELLEN] > 0);
+  if (!extra && schlaf_schritt(k, n, komp_laeuft, gate_laeuft, util_an, mb_laeuft, bk_wach, fzi)) {
+    if (bk_an) chain_[k].idle(chain_block(k, n));   // the sleeping graphs of the chain count the time
+    // Silent strip, every holder idle: tap, PFL, spectrum, sends, peak, route would all add exact zeros (schlaf_schritt).
+    schlaf_bloecke_.store(schlaf_bloecke_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);   // one writer
+    if (k < MIX_QUELLEN) {   // recorder taps: aus_l_ still holds the strip that ran before, the recording of a silent strip is zeros (both points)
+      if (mt_hinter_ >> k & 1u) {
+        std::memset(mt_hinter_l_[k], 0, sizeof(float) * static_cast<size_t>(n));
+        std::memset(mt_hinter_r_[k], 0, sizeof(float) * static_cast<size_t>(n));
+      }
+      if (mt_vor_ >> k & 1u) {
+        std::memset(mt_vor_l_[k], 0, sizeof(float) * static_cast<size_t>(n));
+        std::memset(mt_vor_r_[k], 0, sizeof(float) * static_cast<size_t>(n));
+      }
+    }
+    return Front::asleep;
+  }
+  schlaeft_[k] = false;
+  if (!(komp_laeuft || bk_an || gate_laeuft || util_an || mb_laeuft || (fzi >= 0 && routing_ == ROUTING_INSERT))) return Front::plain;
+  // Utility, Gate (1.15 A3, D1), Kompressor (2026-10-11), Baukasten-Graph (S3c, D3) und Insert-FX (Ohr T17) sitzen vor dem Fader
+  // auf dem Abgriff, in dieser Reihenfolge; die Teilung vor/nach ist bitgleich zu verarbeite (test_kanalzug_teilung)
+  kz_[k]->verarbeite_vor(ein_l_[k], ein_r_[k], n);
+  if (util_an) util_block(k, n, up, !util_nicht_neutral);
+  if (gate_laeuft) gate_block(k, n, gate_an);
+  if (komp_laeuft) komp_block(k, n, komp_an);
+  if (mb_laeuft) mb_block(k, n, mb_an, kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1));
+  return Front::tap;
+}
+
+void Mixer::kanal(int k, int n) {
   dsp::KanalzugAusgang aus;
   aus.haupt_l = aus_l_;
   aus.haupt_r = aus_r_;
@@ -282,55 +333,12 @@ void Mixer::kanal(int k, int n) {
     }
   }
   const int fzi = fx_ziel_index(k);
-  const bool komp_an = k < MIX_QUELLEN && ganz(komp_w_[k][0].w) == 1;
-  if (k < MIX_QUELLEN && !komp_an && komp_lief_[k]) {   // ausgeschaltet: nächstes Einschalten beginnt ohne alte Absenkung
-    komp_[k]->leeren();
-    komp_lief_[k] = false;
-    komp_gr_[k].store(0.0f, std::memory_order_relaxed);
-    komp_ein_[k].store(0.0f, std::memory_order_relaxed);   // T9: no stale peak when the stage comes back
-    komp_aus_[k].store(0.0f, std::memory_order_relaxed);
-  }
-  const bool bk_an = k < MIX_GRAPH_KANAELE && (bk_[k] || bk_blende_[k] > 0);
-  // 1.15 A3: gate (sources) and utility (sources and buses). Bypass = the object is not called, and it is reset on the way back (D6):
-  // the gate on gate/an 0, the utility once its values are neutral and its ramps are over.
-  const bool gate_hat = k < MIX_QUELLEN && gate_[k];   // kanal() also runs for the buses 14..17: gate_[] has MIX_QUELLEN elements
-  const bool gate_an = gate_hat && ganz(wz_wert(k, V_GATE + G_AN, n)) == 1;
-  if (gate_hat && !gate_an && gate_lief_[k]) {
-    gate_[k]->leeren();
-    gate_lief_[k] = false;
-  }
-  dsp::UtilityParameter up;
-  const bool util_nicht_neutral = util_[k] && util_gefordert(k, n, up);
-  const bool util_an = util_nicht_neutral || (util_[k] && util_lief_[k]);
-  // 1.15 A4: multiband on the buses (k = 14..17); the guard keeps a source index away from mb_[] (k - MIX_QUELLEN would be negative)
-  const bool mb_hat = ist_bus(k) && mb_[k - MIX_QUELLEN];
-  const bool mb_an = mb_hat && ganz(wz_wert(k, V_MB + M_AN, n)) == 1;
-  const bool mb_laeuft = mb_hat && (mb_an || mb_pos_[k - MIX_QUELLEN] > 0);
-  if (!(a3 || rk) && schlaf_schritt(k, n, komp_an, gate_an, util_an, mb_laeuft, bk_an, fzi)) {
-    // Silent strip, every holder idle: tap, PFL, spectrum, sends, peak, route would all add exact zeros (schlaf_schritt).
-    schlaf_bloecke_.store(schlaf_bloecke_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);   // one writer
-    if (k < MIX_QUELLEN) {   // recorder taps: aus_l_ still holds the strip that ran before, the recording of a silent strip is zeros (both points)
-      if (mt_hinter_ >> k & 1u) {
-        std::memset(mt_hinter_l_[k], 0, sizeof(float) * static_cast<size_t>(n));
-        std::memset(mt_hinter_r_[k], 0, sizeof(float) * static_cast<size_t>(n));
-      }
-      if (mt_vor_ >> k & 1u) {
-        std::memset(mt_vor_l_[k], 0, sizeof(float) * static_cast<size_t>(n));
-        std::memset(mt_vor_r_[k], 0, sizeof(float) * static_cast<size_t>(n));
-      }
-    }
-    return;
-  }
-  schlaeft_[k] = false;
-  if (komp_an || bk_an || gate_an || util_an || mb_laeuft || (fzi >= 0 && routing_ == ROUTING_INSERT)) {
-    // Utility, Gate (1.15 A3, D1), Kompressor (2026-10-11), Baukasten-Graph (S3c, D3) und Insert-FX (Ohr T17) sitzen vor dem Fader
-    // auf dem Abgriff, in dieser Reihenfolge; die Teilung vor/nach ist bitgleich zu verarbeite (test_kanalzug_teilung)
-    kz_[k]->verarbeite_vor(ein_l_[k], ein_r_[k], n);
-    if (util_an) util_block(k, n, up, !util_nicht_neutral);
-    if (gate_an) gate_block(k, n);
-    if (komp_an) komp_block(k, n);
-    if (mb_laeuft) mb_block(k, n, mb_an, kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1));
-    if (bk_an) kanal_graph(k, kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1), n);
+  const bool ahead = k < MIX_QUELLEN && chain_ahead_[k];   // chains_start() has run the front, the chain is on a worker or waits for one
+  const Front front = ahead ? Front::tap : kanal_front(k, n, fzi, a3 || rk);
+  if (front == Front::asleep) return;
+  if (front == Front::tap) {
+    if (ahead) chain_finish(k);
+    else if (k < MIX_GRAPH_KANAELE && chain_[k].occupied()) chain_run(k, kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1), n);
     if (fzi >= 0 && routing_ == ROUTING_INSERT) fx_kette(fzi, kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1), n);
     kz_[k]->verarbeite_nach(n, aus);
     if (fzi >= 0 && routing_ != ROUTING_INSERT) fx_kette(fzi, aus_l_, aus_r_, n);   // Post Fader wie unten
@@ -535,9 +543,12 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
     std::memset(fx_l_[s], 0, b);
     std::memset(fx_r_[s], 0, b);
   }
+  chains_start(n);
   for (int k = 0; k < MIX_QUELLEN; ++k) { kanal(k, n); spek_abgriff(k, n); }   // Quellen zuerst: sie füllen die Bus-Eingänge; 1.15 A7b: spectrum tap right after the channel
+  chains_join();
   kanal(PRODUKTION_ZUG, n);   // K9: the hidden production strip runs behind the containers and in front of the buses (it routes to the master only)
   for (int k = MIX_QUELLEN; k < MIX_KANAELE; ++k) { kanal(k, n); spek_abgriff(k, n); }
+  gelaufen_ = true;   // from here on a compressor or gate that is switched fades
   // K2 Slice 2: Rückweg fx/2 = Hall. Send 2 aller Kanäle (nach dem Fader) → Hall → mal fx/2/rueckweg → Summe.
   // Der Hall (bis 2026-10-11 Faust zita, rauschte bei Stille mit ~1e-20) darf erst rechnen und in die Summe, wenn
   // ein Send ihn gespeist hat (Vorgaben: Master bitgleich zu vorher), und läuft weiter, bis der Eingang länger still
@@ -576,7 +587,7 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
     addiere(sum_l_, bus_sum_l_, n, 1.0f);
     addiere(sum_r_, bus_sum_r_, n, 1.0f);
   }
-  master_graph(sum_l_, sum_r_, n);   // master insert graph: on the sum, after the latency merge, before the master FX
+  if (chain_[CHAIN_MASTER].occupied()) chain_run(CHAIN_MASTER, sum_l_, sum_r_, n);   // master chain: on the sum, after the latency merge, before the master FX
   for (int u = 0; u < FX_EINHEITEN; ++u)   // Master-Summe vor master/pegel, seriell FX1 vor FX2
     if (fx_master_[u].klingt()) fx_master_[u].block(sum_l_, sum_r_, n, fx_beat0_, fx_bps_);
 
@@ -780,6 +791,13 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
     nachfuehren(ziel_[k]);
     nachfuehren(xseite_[k]);
     nachfuehren(pfl_[k]);
+  }
+  for (int c = 0; c < MIX_CHAINS; ++c) {
+    for (int s = 0; s < CHAIN_SLOTS; ++s) {
+      nachfuehren(chain_on_[c][s]);
+      nachfuehren(chain_mix_[c][s]);
+    }
+    nachfuehren(chain_order_[c]);
   }
   nachfuehren(xfader_);
   nachfuehren(master_pegel_);

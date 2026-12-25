@@ -4,8 +4,9 @@
 import { maschineAm } from './areas/live/machine_am.ts';
 import { zaehlText } from './public/format_text.js';
 import { ohneIds } from './project/machine_module.ts';
-import { kanalStand, type KanalZiel } from './project/machine_channel.ts';
+import { KANAL_NUR_LESEN, kanalStand, type KanalZiel } from './project/machine_channel.ts';
 import { TYP_WORT } from './project/machine_arrangement.ts';
+import { ownMachineName } from './project/machine_name.ts';
 import { kanonisch, type Projekt } from './project/model.ts';
 import type { PlaceNumber } from './project/model_types.ts';
 
@@ -41,7 +42,8 @@ export function machineImage(p: Projekt, platz: number): MachineImage | null {
     return { art: g.art ?? null, name: g.name ?? null, graph: g.graph ?? null }; });
   return {
     typ: e.m.typ, build: kanonisch({ typ: e.m.typ, devices }),
-    group: { raster: e.m.raster, swing: e.m.swing ?? null, perform: e.m.perform ?? null, laenge_steps: e.m.laenge_steps ?? null },
+    group: { raster: e.m.raster, swing: e.m.swing ?? null, perform: e.m.perform ?? null, laenge_steps: e.m.laenge_steps ?? null,
+      ...(e.m.groove ? { groove: e.m.groove } : {}) },   // absent without one: a scene stored before GROOVE compares equal
     cells: e.spuren.map((s) => (s.mzellen ?? []).map((z) => (z ? ohneIds(z) : null))),
     ids: e.spuren.map((s) => s.id),
   };
@@ -61,7 +63,8 @@ export function sameMachine(saved: MachineImage, savedId: string, now: MachineIm
 /** The commands of POST /maschine/befehle that give the machine that lies there the stored settings and cells. */
 export function contentCommands(saved: MachineImage, now: MachineImage): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
-  if (!same(saved.group, now.group)) out.push({ befehl: 'maschine_aendern', ...saved.group });
+  if (!same(saved.group, now.group))   // a groove that came after the scene was stored goes again
+    out.push({ befehl: 'maschine_aendern', ...saved.group, ...('groove' in now.group && !('groove' in saved.group) ? { groove: null } : {}) });
   saved.cells.forEach((unit, i) => unit.forEach((z, k) => {
     if (!same(z, now.cells[i]?.[k])) out.push({ befehl: 'maschine_zelle_setzen', spur_id: now.ids[i], slot: k + 1, zelle: z });
   }));
@@ -75,7 +78,7 @@ export function stripChanges(box: Projekt, live: Projekt, platz: number): { ziel
   return targets.flatMap((ziel) => {
     const want = kanalStand(box, 1, ziel) as unknown as Record<string, unknown>;
     const has = kanalStand(live, platz as PlaceNumber, ziel) as unknown as Record<string, unknown>;
-    const felder = Object.fromEntries(Object.entries(want).filter(([k, v]) => k !== 'delay_frei' && !same(v, has[k])));
+    const felder = Object.fromEntries(Object.entries(want).filter(([k, v]) => !(KANAL_NUR_LESEN as readonly string[]).includes(k) && !same(v, has[k])));
     return Object.keys(felder).length > 0 ? [{ ziel, felder }] : [];
   });
 }
@@ -116,6 +119,8 @@ export function knobsFor(saved: UnitState, now: UnitState | undefined, resting: 
 
 const cellCount = (m: SavedMachine): number => (maschineAm(m.box, 1)?.spuren ?? []).reduce((n, s) => n + (s.mzellen ?? []).filter((z) => z).length, 0);
 const typeOf = (m: SavedMachine): string => maschineAm(m.box, 1)?.m.typ ?? '';
+const nameOf = (m: SavedMachine): string | null => ownMachineName(maschineAm(m.box, 1)?.g.name, typeOf(m));   // the box it came from
+const wordOf = (m: SavedMachine): string => nameOf(m) ?? TYP_WORT[typeOf(m)] ?? typeOf(m);
 const unitText = (u: UnitState): string => (u.kette ? `on chain ${u.kette.join('-')}` : u.muster === null ? 'stopped' : `on pattern ${u.muster}`);
 
 function runWords(m: SavedMachine): string {
@@ -131,7 +136,7 @@ export function machinesSentence(machines: SavedMachines): string {
   const stored = places.filter((x): x is [string, SavedMachine] => x[1] !== null);
   const failed = places.filter(([, m]) => m === null).map(([platz]) => `place ${platz} is NOT stored`);
   if (places.length === 0) return 'Holds no machine.';
-  const list = stored.map(([platz, m]) => `place ${platz} ${TYP_WORT[typeOf(m)] ?? typeOf(m)} ${runWords(m)} (${zaehlText(cellCount(m), 'cell')})`);
+  const list = stored.map(([platz, m]) => `place ${platz} ${wordOf(m)} ${runWords(m)} (${zaehlText(cellCount(m), 'cell')})`);
   const head = `Holds ${stored.length} machine${stored.length === 1 ? '' : 's'} with patterns, knobs and strips`;
   return `${head}: ${[...list, ...failed].join(', ')}.`;
 }
@@ -141,7 +146,8 @@ export function machinesShown(machines: SavedMachines): Record<string, unknown> 
   return Object.fromEntries(Object.entries(machines).map(([platz, m]) => {
     if (!m) return [platz, null];
     const { box: _box, ...rest } = m;
-    return [platz, { typ: typeOf(m), cells: cellCount(m), ...rest }];
+    const name = nameOf(m);
+    return [platz, { typ: typeOf(m), ...(name ? { name } : {}), cells: cellCount(m), ...rest }];
   }));
 }
 

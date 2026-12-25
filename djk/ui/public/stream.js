@@ -1,10 +1,13 @@
 // Event stream handling: /strom dispatch, announcements, Cypher state, control desk socket.
 import { DECKS, setzeZielKurve } from './curves.js';
-import { pultStreamSendTargets } from './pult.js';
+import { pultStreamSendTargets, pultContainerPfad, pultPlaceIds } from './pult.js';
 import { mixAufnehmen, gateAufnehmen } from './effects.js';
 import { kanalKennung, istKanalZustand } from './live_module.js';   // live modules task 4
 import { cypherStand, handAnzeige } from './messages.js';
+import { showEvent } from './event_line.js';
 import { playerEreignis } from './loopdeck/view.js';
+import { cueEreignis, ladeCue } from './cue.js';
+import { loadRun, showRun } from './run.js';
 import { maschineEreignis } from './maschine/platz.js';
 import { live, liveEreignis, liveOffen, merkeArr, pruefeLiveSpaeter, zeichneLive } from './live_view.js';
 import { produktion, werkbank, tracker } from './seitenrahmen.js';
@@ -13,8 +16,10 @@ import { busMix, gateMix, zeigeBusMesser, zeigeGateMesser, zeigeMasterLimiter, z
 import { zeigeKeylock, zeigeLink, zeigeClock } from './tempo_view.js';
 import { GRUND_TEXT, eintragVon, zeigeDeck, zeigeKiste, zeigePegel, zeigeSchlag } from './deck_view.js';
 import { fxRoutingVomKern, fxVomKern, fxZuweisungVomKern, setzeFxLaengen } from './beat_fx_view.js';
-import { bkMarkeSpaeter, holeBkSpaeter, hostFolgen, setzeGraphenGeladen } from './graphs_view.js';
+import { bkMarkeSpaeter, graphenGeladen, holeBkSpaeter, hostFolgen, setzeGraphenGeladen } from './graphs_view.js';
 import { lernEreignis, zeigeSendKnobs, holeLernen } from './learn_view.js';
+import { xyPadEreignis } from './xy_pad.js';
+import { snapEreignis } from './snap_back.js';
 import { registerHand, registerFokus, registerProjekt } from './register_view.js';
 import { fokus } from './controller_fokus.js';
 import { geraetFensterEreignis } from './device_window.js';
@@ -31,13 +36,21 @@ import { zeigeColor } from './color_view.js';
 import { remixFp } from './remix_window.js';
 import { kompPegelAufnehmen } from './face/comp.js';
 import { instrumenteSichtbar, kompGr, kompPegel, spektrumAnsichten, spektrumLeihe, spektrumNachsehen } from './effects_gemeinsam.js';
-import { holeHotcues, holeRaster } from './deck_griffe.js';
+import { holeHotcues, holeLoop, holeRaster } from './deck_griffe.js';
 import { instrumenteAnsicht } from './effects_bindung.js';
 import { proTaktJetzt, setzeProTakt, takteProLive, zaehlerVon } from './bar_live.js';
 import { zeichneSeq } from './seq_view.js';
-import { holeLage } from './slots_view.js';
+import { holeLage, zeigePlaetzeSpaeter } from './slots_view.js';
+import { s8Ereignis } from './s8_view.js';
 import { nimmEinMaske } from './input_view.js';
+import { oeffneStrom } from './stream_source.js';
 import { zeigeVerhalten } from './strudel_verhalten.js';
+import { historyChanged } from './history_view.js';
+import { practiceChanged } from './practice_view.js';
+import { chainReset, chainReport, chainOverload, chainFromStand, chainRowValue } from './live_dock/chain_state.js';
+import { chipLabel } from './live_dock/chain_model.js';
+import { chainSlotOf, slotName } from './chain_names.js';
+import { buildsFromStand, headNews } from './build_run.js';
 
 const SEND_KNOB_ECHO = new RegExp(String.raw`^(?:${pultStreamSendTargets.join('|')})\/bk\/`);
 
@@ -80,13 +93,13 @@ function vergissRegler() {
   griffeAufVorgabe();   // zeigeWert moves a handle only for a reported value
   zeigeWerkzeug(); zeigeKeylock(); zeigeClock(); zeigeColor();
   for (const a of spektrumAnsichten) a.setzeQuelle(0);
+  chainReset();   // effect chains: the old core's reports, reasons and tails are gone with it
 }
 
 export function strom() {
-  const q = new EventSource('/strom');
   const kernLeben = new KernLeben();
-  q.onmessage = (m) => {
-    const { a, f } = JSON.parse(m.data);
+  oeffneStrom((text) => {   // one stream for all windows of the page (stream_source.js)
+    const { a, f } = JSON.parse(text);
     if (typeof window.dispatchEvent === 'function') window.dispatchEvent(new CustomEvent('djk:ereignis', { detail: { a, f } }));   // the browser component listens here (no second EventSource)
     try { produktion?.ereignis(a, f); } catch (e) { console.error('Production view:', e); }   // D1 V1: proj, /zustand/arr; ein Fehler dort hält die DJ-Anzeige nicht an
     try { werkbank?.ereignis(a, f); } catch (e) { console.error('Workbench view:', e); }   // like the line above: an error there does not stop the DJ display
@@ -95,9 +108,14 @@ export function strom() {
     try { zielFensterEreignis(a, f); } catch (e) { console.error('Stage window:', e); }   // the #geraet=ins:/ret:/grp:/master window mode (no-op elsewhere)
     try { maschineEreignis(a, f); } catch (e) { console.error('Machine view:', e); }   // machine places: maschine, proj, stand, /uhr
     try { playerEreignis(a, f); } catch (e) { console.error('Loop player view:', e); }   // loop deck P2: proj, loopdeck, /uhr
+    try { xyPadEreignis(a, f); } catch (e) { console.error('XY pad:', e); }   // the effect centre's pad: xypad, lernen, graphen, /e/fx
+    try { snapEreignis(a, f); } catch (e) { console.error('Snap back:', e); }   // which places are held
     if (a === '/zustand/arr') { merkeArr(f); zeigeMasterLimiter(f); }   // the transport clock of the live container; the MASTER tab's LIMITER meter reads limiter_db
     switch (a) {
+      case 'run': showRun(f); break;   // the run over all places (run.js)
       case 'stand':
+        loadRun();   // the run: state after load, reconnect or a restart of the page server
+        ladeCue();   // the running CUE, if any
         liveEreignis(a, f);   // loop deck pop-up: the stream (re)connected, read the stand again (D13)
         Object.assign(zustand.regler, f.regler);
         for (const [n, z] of Object.entries(f.decks)) zustand.decks[n] = z;
@@ -113,6 +131,8 @@ export function strom() {
         if (f.fxZuweisung) f.fxZuweisung.forEach((m, u) => { for (const [kanal, an] of Object.entries(m)) fxZuweisungVomKern(u, kanal, an ? 1 : 0); });
         if (f.fxRouting) fxRoutingVomKern(f.fxRouting === 'insert' ? 1 : 0);
         if (f.graphen_geladen) setzeGraphenGeladen(f.graphen_geladen);   // S12
+        chainFromStand(f);   // after the graphs: a reconnect is no removal, it starts without tails
+        buildsFromStand(f.build_runs);   // a window that joins mid-build counts down too
         $('#v-kern').classList.toggle('an', f.kern === 'verbunden');
         zeigePruefmodus(f.pruefmodus);
         holeTaktart();   // the page may load after a meter change: /lage carries `taktart` only when it is not 4/4
@@ -121,6 +141,7 @@ export function strom() {
       case 'taktart': uebernimmTaktart(f.proTakt); break;   // studio-taktart: the open project's meter changed (only sent when it is not 4/4 or leaves it)
       case 'hand': handLage = handAnzeige(f); zeigeCypher(); break;   // agent stop switch of the page server
       case 'ansage': zeigeAnsage(f); break;   // demo overlay (POST /ansage)
+      case 'cue': cueEreignis(f); break;   // the running CUE on the headphones (areas/cue/area.ts)
       case 'notice': melde(f.text); break;   // a line of the page server for the message line (the GAIN hint of a place)
       case 'graphen': setzeGraphenGeladen(f.geladen); break;   // S12
       case 'lernen': lernEreignis(f); break;   // S19
@@ -129,6 +150,7 @@ export function strom() {
       case '/e/hand': registerHand(String(f.pfad ?? '')); hostFolgen(f.pfad, f.wert); break;   // a controller moved a control: the Controllers window marks its row
       case 'proj': registerProjekt(f); holeBkSpaeter(); liveEreignis(a, f); holeLage(); if (f.sound_notice) melde(f.sound_notice, true, true); break;   // S17: the project changed or was opened; live modules task 4: the panel follows
       case 'inputs': holeLage(); break;   // audio inputs: a device was assigned elsewhere, the pair of a place may have moved
+      case 's8': s8Ereignis(f); zeigePlaetzeSpaeter(); break;   // what the S8 screens show (s8_view.js): follow a press, mark the chips
       case '/zustand/ein': nimmEinMaske(f.verbunden); break;   // audio inputs: which pairs the core has linked ("not connected")
       case 'modul': liveEreignis(a, f); break;   // live modules task 4: slot state of the module export (separation)
       case 'session': liveEreignis(a, f); break;   // loop deck pop-up: the state of one column changed ({spur_id, lauf})
@@ -148,6 +170,7 @@ export function strom() {
         break;
       case '/e/regler':
         zustand.regler[f.pfad] = f.wert; zeigeWert(f.pfad);
+        chainRowValue(String(f.pfad), Number(f.wert));
         if (istKanalZustand(f.pfad) && liveOffen()) {   // the channel state of a module place follows its container strip: redraw only when it flips
           const k = kanalKennung(zustand.regler);
           if (k !== live.kanal) { live.kanal = k; zeichneLive(); }
@@ -171,6 +194,19 @@ export function strom() {
       case '/zustand/komp':
         kompGr[f.kanal] = { db: Number(f.gr_db), t: performance.now() };
         break;
+      case '/zustand/chain': chainReport(f); break;   // effect chains: asleep, ringing out, cost per slot, about twice a second
+      case 'build_run': {   // Build Up waits, runs or ended (areas/live/build_run.ts): keys and chips follow, the head announces it and takes that back
+        const line = headNews(f, $('#ansage').textContent, (beat) => zaehlerVon(beat, proTaktJetzt()).takt);
+        if (line !== null) showEvent($('#ansage'), line);
+        break;
+      }
+      case '/e/chain_overload': {   // the protection switched a slot off: the chip says why, and one line says it where the dock is not open
+        chainOverload(f);
+        const id = slotName(String(f.strip), Number(f.slot));
+        const wo = pultContainerPfad.includes(f.strip) ? pultPlaceIds[pultContainerPfad.indexOf(f.strip)] : f.strip;   // a strip is its letter for the person
+        if (chainSlotOf(id)) melde(`Effect ${chipLabel(graphenGeladen[id] ?? 'in slot ' + f.slot)} on ${wo} switched off: it was too heavy for the audio thread`, true);
+        break;
+      }
       case '/e/stufe_pegel':   // device faces T9: the channel compressor's input and output peak (the insert stages' reports are taken in production/inserts.js)
         kompPegelAufnehmen(kompPegel, f, performance.now());
         break;
@@ -186,6 +222,9 @@ export function strom() {
       case '/e/hotcue': if (deckAnsicht[f.deck]) holeHotcues(f.deck); break;   // Plan E9
       case '/e/kiste_wahl': zeigeKiste(f); break;   // rollslip task 20: the page server turns /e/taste kiste_wahl into this
       case '/e/raster': if (deckAnsicht[f.deck]) holeRaster(f.deck); break;     // Plan Grid
+      case 'deck_loop': if (deckAnsicht[f.deck]) holeLoop(f.deck); break;       // IN / OUT pressed (page, controller)
+      case 'history': historyChanged(); break;                                  // a new line of the play history
+      case 'practice': practiceChanged(f); break;                               // the practice room: count, sentence, lamp
       case '/e/fx': fxVomKern(Number(f.einheit) - 1, f); break;
       case '/e/fx/zuweisung': fxZuweisungVomKern(Number(f.einheit) - 1, String(f.kanal), Number(f.an)); break;
       case '/e/fx/routing': fxRoutingVomKern(Number(f.routing)); break;
@@ -215,7 +254,7 @@ export function strom() {
         { const n = loopNotice(f, proTaktJetzt()); if (n) melde(n.text, n.error); }
         if (!$('[data-tabelle="loops"]').hidden) ladeLoops();
         break;
-      case '/e/neustart': recEnde(); spektrumLeihe.beiNeuemKern(); break;  // REC: Puffer starb mit dem Kern
+      case '/e/neustart': recEnde(); spektrumLeihe.beiNeuemKern(); chainReset(); break;  // REC: Puffer starb mit dem Kern
       case '/k/willkommen':   // generation 0 again sends no /e/neustart: the sample counter falls, the REC buffer died as well
         if (kernLeben.willkommen(f)) {
           recEnde();
@@ -226,8 +265,7 @@ export function strom() {
       case '/e/protokollfehler': melde(`Core rejected ${f.adresse}: ${f.grund}`, true); break;
       default: break;
     }
-  };
-  q.onerror = () => $('#v-kern').classList.remove('an');
+  }, () => $('#v-kern').classList.remove('an'));
 }
 
 // ---------- Leitstand (nur lesend, Rolle anzeige, §9.2) ----------
@@ -296,7 +334,7 @@ export async function leitstand() {
       if (n.typ === 'takt') { taktVomLeitstand = true; $('#takt').textContent = n.daten.takt; $('#phrase').textContent = n.daten.phrase; }   // the conductor counts the meter of the core (phase 2)
       // Die Ansage-Sätze des Leitstands sind deutsch (ADR 019); die Seite ist englisch und sagt Ereignisse selbst an
       if (n.typ === 'ereignis') cypherEreignis(n.daten);
-      if (n.typ === 'ereignis') { const t = englisch(n.daten); if (t) { const a = $('#ansage'); a.textContent = `Bar ${n.daten.takt}: ${t[0]}`; a.className = `ansage ${t[1]}`; } }
+      if (n.typ === 'ereignis') { const t = englisch(n.daten); if (t) showEvent($('#ansage'), `Bar ${n.daten.takt}: ${t[0]}`, t[1]); }
     };
     ws.onclose = () => { cypherLage = { ...cypherLage, vorschlag: null }; zeigeCypher(); leitstandDa = false; taktVomLeitstand = false; seq = 0; $('#v-leitstand').classList.remove('an'); setTimeout(verbinde, 2000); };
   };

@@ -107,7 +107,7 @@ export const PRESET_TEXT: Readonly<Record<string, string>> = {
   graph_fehlt: 'a Cypher Modular preset needs the name of its graph (graph)',
   graph_verboten: 'only a Cypher Modular preset carries a graph name',
   graph_ungueltig: 'the graph name needs 1 to 32 characters a-z, 0-9, _ or -',
-  nur_andreas_preset: 'Cypher may change only presets she saved herself; this one is Andreas\'',
+  nur_andreas_preset: 'Cypher may change only presets she saved herself; this one is the human\'s',
   kein_ziel: 'this device has no running instance in PRODUCTION to apply the preset to (the return hall is the kern\'s own hall)',
   art_nicht_aktiv: 'this insert kind is not active yet (slice 4b); the preset cannot be applied to an insert stage',
   geraet_passt_nicht: 'the preset belongs to another device than the target',
@@ -315,17 +315,20 @@ export function passtBeschreibung(b: Beschreibung | null, familie: Familie | nul
 
 // Free-text search, one rule for the list, the register query and the page (public/presets.js has its own copy): every word
 // must occur in name, tags, note, device id, device title or the description (sentence and words); folded, "_" equals a space.
+// A graph preset is also found by the title of its graph and of the graphs its tags name: `titleOf` answers the title, else the word itself.
 export function suchWoerter(q: string | undefined): string[] { return falte(q ?? '').replace(/_/g, ' ').split(/\s+/).filter(Boolean); }
-export function heuhaufen(e: { name: string; tags?: string[]; notiz?: string; geraet: string; beschreibung?: Beschreibung | null }): string {
+export type TitleOf = (graph: string) => string;
+export function heuhaufen(e: { name: string; tags?: string[]; notiz?: string; geraet: string; graph?: string; beschreibung?: Beschreibung | null }, titleOf: TitleOf = (g) => g): string {
   const b = e.beschreibung;
-  const teile = [e.name, ...(e.tags ?? []), e.notiz ?? '', e.geraet, GERAETE.find((g) => g.id === e.geraet)?.titel ?? ''];
+  const titles = e.geraet === 'baukasten' ? [e.graph, ...(e.tags ?? [])].filter((g): g is string => !!g).filter((g) => titleOf(g) !== g).map(titleOf) : [];
+  const teile = [e.name, ...(e.tags ?? []), ...titles, e.notiz ?? '', e.geraet, GERAETE.find((g) => g.id === e.geraet)?.titel ?? ''];
   if (b) teile.push(b.text, b.art, b.unterart, ...b.charakter, ...b.genre, ...b.einsatz);
   return falte(teile.join(' ')).replace(/_/g, ' ');
 }
 
 // Search over a list: q as above; tag, geraet, geraet_typ and herkunft filter exactly; then the description filter.
 export interface Filter extends BeschreibungsFilter { q?: string; tag?: string; geraet?: string; geraet_typ?: string; herkunft?: string; verworfene?: boolean; alle?: boolean }
-export function passt(e: Eintrag & { notiz?: string }, f: Filter): boolean {
+export function passt(e: Eintrag & { notiz?: string }, f: Filter, titleOf?: TitleOf): boolean {
   if (f.geraet && e.geraet !== f.geraet) return false;
   if (f.geraet_typ && e.geraet_typ !== f.geraet_typ) return false;
   if (f.herkunft && e.herkunft !== f.herkunft) return false;
@@ -333,7 +336,7 @@ export function passt(e: Eintrag & { notiz?: string }, f: Filter): boolean {
   if (!passtBeschreibung(e.beschreibung ?? null, e.familie ?? null, f)) return false;
   const woerter = suchWoerter(f.q);
   if (woerter.length === 0) return true;
-  const heu = heuhaufen(e);
+  const heu = heuhaufen(e, titleOf);
   return woerter.every((w) => heu.includes(w));
 }
 // User presets first (they are what the user made), then factory; within each by folded name, then slug

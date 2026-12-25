@@ -246,6 +246,25 @@ test('COPY keeps the target pattern before it is overwritten; CLEAR of an empty 
   assert.equal(eins('button.ll-undo').disabled, true, 'an empty pattern is cleared into nothing');
 });
 
+// Audit G2: after a CLEAR the server answers with the cleared cell; what a recording or an agent writes into it afterwards stays.
+test('UNDO of a CLEAR takes it back from the cell of the answer, and writes nothing over a note recorded afterwards', async () => {
+  const alt = attrappe.antworten['POST /maschine/muster'];
+  attrappe.antworten['POST /maschine/muster'] = () => {
+    proj.spuren[0].mzellen[0] = { ...zelle16(), noten: [] };
+    return { j: { ok: true, zellen: [{ spur: 1, slot: 1, zelle: structuredClone(proj.spuren[0].mzellen[0]) }] } };
+  };
+  try {
+    for (const eingespielt of [[], [note(2, 52)]]) {
+      await aufbau({ zelle: zelle16() });
+      eins('button.ll-leeren').click(); alle('button.ll-muster')[0].click(); await warte();
+      proj.spuren[0].mzellen[0] = { ...proj.spuren[0].mzellen[0], noten: eingespielt };
+      haus.zeichne();
+      eins('button.ll-undo').click(); await warte();
+      assert.equal(zellPosts().length, eingespielt.length ? 0 : 1, `recorded ${eingespielt.length} note(s)`);
+    }
+  } finally { attrappe.antworten['POST /maschine/muster'] = alt; }
+});
+
 test('a refused write leaves no undo step behind', async () => {
   await aufbau({ zelle: zelle16() });
   antwort = () => ({ code: 409, j: { ok: false, fehler: 'x', text: 'refused' } });

@@ -90,16 +90,21 @@ function decide(this: Oberflaeche, machines: SavedMachines): Decision[] {
   });
 }
 
+/** The places a load leaves with their strip (it refuses the machine there or leaves it alone), known before anything is written. */
+export function keptPlaces(this: Oberflaeche, machines: SavedMachines): number[] {
+  return decide.call(this, machines).filter(keepsStrip).map((d) => d.platz);
+}
+
 const whyNot = (x: unknown): string => (x instanceof ProjFehler ? x.fehler : (x as Error).message);
 
 /** The structural part of a load, before the anchor is chosen: cells are written (a playing one takes over at the end of its pass), missing machines
- *  are put on their places (not launched yet). A write that fails turns its place into a refusal. */
-export async function machineBuild(this: Oberflaeche, machines: SavedMachines): Promise<Decision[]> {
+ *  are put on their places (not launched yet). A write that fails turns its place into a refusal. `still`: is the scene still stored. */
+export async function machineBuild(this: Oberflaeche, machines: SavedMachines, still: () => boolean): Promise<Decision[]> {
   const out: Decision[] = [];
   for (const d of decide.call(this, machines)) {
     try {
       if (d.action === 'placed' || d.action === 'replaced') {
-        const r = await this.maschine!.einsetzen(d.platz as PlatzNr, 'cypher', d.action === 'replaced', () => d.saved!.box);
+        const r = await this.maschine!.einsetzen(d.platz as PlatzNr, 'cypher', d.action === 'replaced', still, () => d.saved!.box);
         if (r.code !== 200) throw new ProjFehler(r.code, String((r.j as { fehler?: string }).fehler));
       } else if (d.action === 'updated') {
         const befehle = contentCommands(machineImage(d.saved!.box, 1)!, machineImage(liveProject(this)!, d.platz)!);
@@ -202,6 +207,19 @@ export function tracksHolding(this: Oberflaeche, name: string, steps: MachineSte
     if (n === name || !places.length) return [];
     const stop = l.quelle === 'cypher' ? `spur_stopp {name: "${n}"} ends it` : "it is the human's track";
     return [`track ${n} is still running and holds targets on place ${places.join(', ')}: it will change what this load restored; ${stop}`];
+  });
+}
+
+/** Running tracks whose moves still to come write a stream or path this load restored: they play on over the restore, so the answer names them. */
+export function tracksWriting(this: Oberflaeche, name: string, stroeme: string[], pfade: string[]): string[] {
+  const restored = new Set([...stroeme.map((s) => `strom:${s}`), ...pfade]);
+  const beat = this.kern.uhr?.beat ?? 0, proTakt = this.proTakt();
+  return [...this.spuren].flatMap(([n, l]) => {
+    const ziele = [...new Set(l.fahrten.filter((f) => restored.has(f.ziel)
+      && (l.schleife || l.anker + (f.ab_takt - 1 + (f.takte ?? 0)) * proTakt > beat)).map((f) => f.ziel))];
+    if (n === name || !ziele.length) return [];
+    const stop = l.quelle === 'cypher' ? `spur_stopp {name: "${n}"} ends it` : "it is the human's track";
+    return [`track ${n} is still running and will change ${ziele.slice(0, 6).join(', ')}${ziele.length > 6 ? ', ...' : ''} this load restored; ${stop}`];
   });
 }
 

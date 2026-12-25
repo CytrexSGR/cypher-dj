@@ -12,7 +12,6 @@
 // Usage: incident_replay.ts [--json] <journal.jsonl>
 // Return: 0 printed, 1 journal not readable, 2 usage.
 import fs from 'node:fs';
-import path from 'node:path';
 import readline from 'node:readline';
 import { parseArgs } from 'node:util';
 import { PlayingTracker, RECEIPT_WINDOW_MS } from './incident_recorder.ts';
@@ -140,4 +139,4 @@ export async function main(argv: string[]): Promise<void> {
   process.stdout.write(`${out.join('\n')}\n`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) await main(process.argv.slice(2));
+if (import.meta.main) await main(process.argv.slice(2));

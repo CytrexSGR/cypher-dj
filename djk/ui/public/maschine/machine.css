@@ -45,7 +45,16 @@
   background: var(--panel, #222);
   border: 1px solid var(--ma-sektion-rand);
 }
-.ma-wahl button { text-align: left; white-space: nowrap; }
+.ma-wahl button { text-align: left; white-space: nowrap; flex: 0 0 auto; }
+.ma-wahl { max-height: 70vh; overflow-y: auto; }   /* the factory boxes make a long list */
+.ma-wahl-titel { padding: 6px 4px 1px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.ma-wahl-liste { display: grid; gap: 2px; }
+.ma-wahl-liste.offen { columns: 250px; display: block; column-gap: 4px; margin: 4px 0; }   /* slow to fast, down the columns */
+.ma-wahl-liste.offen button { display: flex; width: 100%; gap: 8px; margin: 0 0 2px; break-inside: avoid; }
+.ma-wahl-bpm { flex: 0 0 26px; font-variant-numeric: tabular-nums; opacity: .7; }
+.ma-wahl-genre { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; font-weight: 400; text-transform: none; letter-spacing: 0; opacity: .65; }
+.ma-frei-leer { margin: 4px 0; font-size: 12px; opacity: .75; }
+.ma-frei-leer[hidden] { display: none; }
 /* Machine pop-up. */
 .ma-overlay { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .55); }
 .ma-panel { position: absolute; inset: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0; box-sizing: border-box;
@@ -109,6 +118,25 @@ select.rb-grid { width: 5em; }
 .tk-euklid-streifen { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .tk-euklid-streifen[hidden] { display: none; }
 .tk-euklid-streifen input { width: 5em; }
+/* the step face by kind of instrument (bar_kind.js): drum lanes under the trig keys, chord keys or slice numbers */
+.tk-trig.tk-wort { font-weight: 700; font-size: 12px; overflow: hidden; white-space: nowrap; text-transform: none; }   /* Am, not AM */
+.tk-art .tk-stufe { text-transform: none; }
+.tk-art { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tk-art[hidden] { display: none; }
+.tk-bahn { display: grid; grid-template-columns: 86px repeat(16, minmax(0, 1fr)); gap: 3px; align-items: stretch; }
+.tk-bahn-name { padding: 1px 4px; font-size: 10px; text-align: left; white-space: nowrap; overflow: hidden; }
+.tk-punkt { min-height: 17px; padding: 0; cursor: pointer; background: var(--ma-tief); border: 1px solid var(--ma-sektion-rand); border-radius: 2px; }
+.tk-punkt.viertel { border-left-color: color-mix(in srgb, var(--sz-text, #fff) 55%, transparent); }
+.tk-punkt.an { background: var(--farbe, var(--a)); border-color: var(--farbe, var(--a)); }
+.tk-punkt:disabled { opacity: .25; cursor: default; }
+/* up to thirteen drum lanes (909, 808): flat rows, so that VEL, LEN and PROB of the TRIG page below stay on the screen */
+.tk-art[data-art="drum"] { gap: 1px; }
+.tk-art[data-art="drum"] .tk-punkt { min-height: 15px; }
+.tk-art[data-art="drum"] .tk-bahn-name { height: 15px; min-height: 0; padding: 0 4px; font-size: 9px; line-height: 13px; }
+.tk-art-reihe { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.tk-art-reihe .tb.an { background: var(--farbe, var(--a)); color: var(--tb-text-an, #0e0f12); }
+.tk-scheibe { min-width: 30px; font-variant-numeric: tabular-nums; }
+.tk-art-stand { font-size: 12px; opacity: .75; }
 /* beat marks of the 16 keys: a bar start / beat / 1/8 note gets a top rule (1/16: keys 4, 8, 12; 1/32: 8 beat, 4 and 12 eighth); the running light is the master's (.lauf) */
 .tk-trig.tk-takt { border-top: 3px solid color-mix(in srgb, var(--sz-text, #fff) 80%, transparent); }
 .tk-trig.tk-viertel { border-top: 3px solid color-mix(in srgb, var(--sz-text, #fff) 50%, transparent); }
@@ -124,7 +152,9 @@ select.tk-len { width: 5em; }
 .tk-trigseite { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
 .tk-trigseite[hidden], .tk-knoepfe[hidden], .tk-vfad[hidden] { display: none; }
 .tk-knopf-box { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; }
-.tk-knopf-name { font-size: 10px; letter-spacing: .05em; }
+.tk-wahl-box { width: auto; min-width: 64px; justify-content: center; }   /* a selector or switch of the panel: as wide as its longest choice */
+.tk-wahl-box.lock select { box-shadow: 0 0 0 2px var(--ma-lock); }
+.tk-knopf-name { font-size: 10px; letter-spacing: .05em; text-align: center; }
 .tk-knopf-wert, .kz-wert { font-family: monospace; font-size: 10px; opacity: .85; min-height: 1.2em; white-space: nowrap; }   /* the readout, as .ll-wert of the LOWLINE knobs */
 .tk-knoepfe { display: contents; }
 .tk-hinweis { margin: 0; font-size: 12px; opacity: .75; }
@@ -150,6 +180,8 @@ select.tk-len { width: 5em; }
 .kz-master .kz-fader { height: 200px; }
 /* the strip keys are master keys: MUTE has the function colour (.tb-mute), ON and the filter mode take the colour of the place */
 .kz .knopf.gesperrt { opacity: .35; cursor: not-allowed; }
+.kz [hidden] { display: none; }   /* DUCK on a machine with one track */
+.kz-wahl { font-size: 11px; min-width: 64px; max-width: 72px; height: 34px; }
 /* Compact DJ place of an RB-338: one row per unit (slot, MUTE, MIX, four live knobs). */
 .ma-einheiten { display: flex; flex-direction: column; gap: 6px; }
 .ma-einheiten[hidden] { display: none; }
@@ -177,6 +209,13 @@ select.tk-len { width: 5em; }
 .tg-rechts { flex: 0 0 auto; flex-direction: row; align-items: stretch; flex-wrap: wrap; width: 262px; }
 .tg-rechts .tg-kopf { flex: 0 0 100%; }
 .tg-rechts [hidden] { display: none; }   /* an RB-338 track of a free box: the unit has its own head, REC, bank and strip */
+/* REV and DUCK of the machine sit beside the master column, not under it: the column would grow by more than the window has */
+.tg-rechts:has(.tg-master [data-gruppe="rev"]) { width: 396px; }
+:is(.tg-master, .rb-master-spalte) .kz-master:has([data-gruppe="rev"]) { display: grid; grid-template-columns: 116px 116px; grid-template-rows: repeat(6, auto) 1fr;
+  column-gap: 8px; width: 264px; justify-items: center; align-content: start; }
+:is(.tg-master, .rb-master-spalte) .kz-master:has([data-gruppe="rev"]) > * { grid-column: 1; }
+:is(.tg-master, .rb-master-spalte) .kz-master:has([data-gruppe="rev"]) > [data-gruppe="rev"] { grid-column: 2; grid-row: 1 / span 3; align-self: start; }
+:is(.tg-master, .rb-master-spalte) .kz-master:has([data-gruppe="rev"]) > [data-gruppe="duck"] { grid-column: 2; grid-row: 4 / span 3; align-self: start; }
 .tg-mitte-box { display: flex; min-width: 0; }
 /* the SAMPLE bar of the selected TAKT track (bar_sound.js): name, arrows, waveform with its two handles, LOAD KIT */
 .tg-klang { display: flex; align-items: center; gap: 6px; padding: 4px 6px; min-width: 0; background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); }
@@ -186,6 +225,22 @@ select.tk-len { width: 5em; }
 .tg-klang-welle { flex: 1 1 200px; min-width: 120px; max-width: 520px; height: 40px; touch-action: none; }
 .tg-klang-kit { max-width: 160px; }
 .tg-gehaeuse .ablage { outline: 2px dashed var(--farbe, var(--a)); outline-offset: -2px; }
+/* a free box: the track keys under the column, and the starting sets of an empty box (free_tracks.js) */
+.tg-spuren-fuss { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.tg-spuren-fuss.leer { display: none; }
+.tg-spur-meldung { flex: 0 0 100%; margin: 0; font-size: 12px; color: var(--ma-licht); }
+.tg-spur-meldung[hidden] { display: none; }
+.tg-leer { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; background: var(--ma-sektion-grund);
+  border: 1px solid var(--ma-sektion-rand); }
+.tg-leer[hidden], .tg-spalte[hidden] { display: none; }
+.tg-leer-kopf { margin: 0; letter-spacing: .08em; font-size: 15px; }
+.tg-leer-text { margin: 0; opacity: .8; }
+.tg-leer-saetze { display: flex; flex-wrap: wrap; gap: 8px; }
+/* a starting set is a master key with two lines: its height follows the text, only the name is set in capitals */
+.tb.tg-satz { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; width: 260px; height: auto;
+  padding: 10px 12px; text-align: left; white-space: normal; }
+.tg-satz-name { font-weight: 700; }
+.tg-satz-text { font-size: 11px; font-weight: 400; line-height: 1.4; letter-spacing: 0; text-transform: none; opacity: .75; }
 .ma-spur-spalte { display: flex; flex-direction: column; gap: 2px; }
 .ma-spur-zeile { display: flex; align-items: center; gap: 6px; padding: 2px 4px; background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); cursor: pointer; }
 .ma-spur-zeile.an { border-color: var(--farbe, var(--a)); background: color-mix(in srgb, var(--farbe, var(--a)) 15%, var(--bg, #0e0f12)); }
@@ -239,6 +294,9 @@ select.tk-len { width: 5em; }
 .dk-master .kz-name, .dk-master .kz-gruppen-name { font-size: 9px; letter-spacing: .06em; color: var(--dim, #8a90a0); }
 .dk-master .kz .knopf { width: 24px; height: 24px; }
 .dk-master .kz button { padding: 1px 6px; font-size: 10px; }
+/* the hall level only where the whole row stays one line with its longest values; a second line would push the steps out of the place */
+.dk-reihe { container-type: inline-size; }
+@container (max-width: 860px) { .dk-master .kz-box[data-box="rev"] { display: none; } }
 
 /* the sequence window: as high as its cells need and no higher (the cell heights are capped below), so it weighs less than the head, the knobs and the
    play-in bar; the rest of the place stays free. The steps themselves are the master design (bedien/schritt.css) */
@@ -251,7 +309,7 @@ select.tk-len { width: 5em; }
 /* only the cells take the vertical drag away from the browser; the labels and the gaps still scroll a touch screen (the place scrolls where it is low) */
 .ma-seq .sz { touch-action: none; }
 .ma-seq .sz-raster:has(.sz-text) { grid-auto-rows: minmax(18px, 32px); }
-.ma-seq .sz-kopf.ma-spur-kachel { min-width: 34px; }
+.ma-seq .sz-kopf.ma-spur-kachel { width: 60px; letter-spacing: 0; padding: 0 4px; }   /* one width for all rows: number and what the track plays (`12 crash`), the cells stay in line */
 .ma-seq .sz-kopf { line-height: 1; overflow: hidden; white-space: nowrap; }   /* a label never grows into the row below */
 /* a low screen (1366 x 768) gives a row 12 px: the 10 px bold label has a glyph box of 13 px and sticks out of its row, so it is 9 px on a 12 px line there (like the dense grid) */
 @media (max-height: 800px) { .ma-seq .sz-kopf { font-size: 9px; line-height: 12px; padding-block: 0; } }
@@ -290,3 +348,62 @@ select.tk-len { width: 5em; }
 
 /* The controller colours (ctl_farben_stream.js faerbeGehaeuse): the title of a box a controller drives is filled with the LED colour of its box. */
 .tg-gehaeuse [data-ctl-box] > .tk-sektion-name { background: var(--ctl-led); color: var(--ctl-ledtext, #000); padding: 1px 6px; border-radius: 3px; align-self: flex-start; }
+
+/* LIFE under the head of every machine (life.js): knob, how often a new variation comes, KEEP, and one line of steps per track. A step that differs from the
+   stored pattern right now is lit: bright = other notes, dim = only the level. */
+.ma-life { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; min-width: 0; }
+.ma-life[hidden] { display: none; }
+/* GROOVE at the end of the LIFE row (groove.js) */
+.ma-groove { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; margin-left: 6px; font-size: 10px; }
+.ma-groove-pick { width: 96px; flex: 0 1 auto; min-width: 34px; font: inherit; }
+.ma-groove .ma-life-text { flex-basis: 44px; }
+.ma-groove-value { opacity: .75; font-variant-numeric: tabular-nums; }
+.ma-groove.an .ma-groove-value { opacity: 1; color: var(--farbe, var(--a)); }
+.ma-life .ma-life-knob { width: 26px; height: 26px; flex: 0 0 auto; }
+.ma-life-text { display: flex; flex-direction: column; flex: 0 0 34px; line-height: 1.15; font-size: 10px; letter-spacing: .05em; }
+.ma-life-value { opacity: .75; font-variant-numeric: tabular-nums; }
+.ma-life.an .ma-life-value { opacity: 1; color: var(--farbe, var(--a)); }
+.ma-life .tb { flex: 0 0 auto; }
+.ma-life-keep:disabled { opacity: .45; }
+.ma-life-strip { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; gap: 1px; height: 30px; min-width: 0; }
+.ma-life-row { flex: 1 1 0; display: flex; gap: 1px; align-items: stretch; max-height: 8px; min-height: 2px; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.ma-life-row i { flex: 1 1 0; min-width: 0; background: color-mix(in srgb, var(--farbe, #888) 22%, transparent); }
+.ma-life-row i:nth-child(4n + 1) { background: color-mix(in srgb, var(--farbe, #888) 34%, transparent); }
+.ma-life-row i.level { background: color-mix(in srgb, var(--ma-licht) 50%, transparent); }
+.ma-life-row i.notes { background: var(--ma-licht); }
+.ma-life-row.still { opacity: .4; }
+.ma-life-row:hover, .ma-life-row:focus-visible { outline: 1px solid var(--farbe, #888); }
+.ma-life.again .ma-life-strip { outline: 1px dashed var(--ma-licht); outline-offset: 2px; }
+/* many tracks: one line for all, below it a numbered key per track (lit while the track differs, dim while it keeps still) */
+.ma-life-strip.many .ma-life-row { flex: 0 0 12px; max-height: 12px; }
+.ma-life-keys { display: flex; gap: 1px; flex: 0 0 16px; min-width: 0; }
+.ma-life-key { flex: 1 1 0; min-width: 0; height: 16px; padding: 0; overflow: hidden; border: 0; border-radius: 2px; cursor: pointer; font: inherit; font-size: 10px; text-transform: uppercase;
+  line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; color: inherit; background: color-mix(in srgb, var(--farbe, #888) 22%, transparent); }
+.ma-life-key { container-type: inline-size; }
+@container (max-width: 46px) {   /* no half words: a key too narrow for its word shows T<nr> */
+  .ma-life-key span { display: block; font-size: 0; line-height: 0; letter-spacing: 0; }
+  .ma-life-key span::after { display: block; content: attr(data-nr); font-size: 10px; line-height: 15px; }
+}
+.ma-life-key.level { background: color-mix(in srgb, var(--ma-licht) 40%, transparent); }
+.ma-life-key.notes { background: var(--ma-licht); color: #000; }
+.ma-life-key.still { opacity: .4; }
+.ma-life-key:hover, .ma-life-key:focus-visible { outline: 1px solid var(--farbe, #888); }
+/* a low window (1920 x 1080): LIFE stands at the end of the transport row (frame.js), smaller, and the gaps give way: the pattern keeps its height */
+.maschplatz .ma-steuer .ma-life { flex: 1 1 400px; margin-left: 8px; }   /* LIFE and GROOVE: too little room beside the transport = a line of its own */
+.maschplatz .ma-steuer .ma-groove-pick { width: 82px; }
+.maschplatz .ma-steuer .ma-life-strip { height: 22px; }
+.maschplatz .ma-steuer .ma-life .ma-life-knob { width: 22px; height: 22px; }
+.maschplatz .ma-steuer .ma-life-text { line-height: 1.05; }
+.maschplatz .ma-steuer .ma-life-strip.many .ma-life-row { flex-basis: 6px; max-height: 6px; }
+.maschplatz .ma-steuer .ma-life-keys { flex-basis: 15px; }
+.maschplatz .ma-steuer .ma-life-key { height: 15px; line-height: 15px; }
+@media (max-height: 1150px) { body:not(.studio) .maschplatz { gap: 4px; padding-block: 5px; } }
+/* the 338 with WAVE on in a low window has no spare line: LIFE stays beside the transport, GROOVE keeps its knob and a short list */
+@media (max-height: 1150px) {
+  body:not(.studio) .maschplatz:has(> .ma-einheiten):has(> .ma-wave .wv):not(:has(.ma-life-strip.many)) .ma-steuer {
+    & .ma-life { flex-basis: 270px; gap: 4px; margin-left: 4px; }
+    & .ma-groove { margin-left: 0; }
+    & .ma-groove .ma-life-text { display: none; }
+    & .ma-groove-pick { width: 58px; }
+  }
+}

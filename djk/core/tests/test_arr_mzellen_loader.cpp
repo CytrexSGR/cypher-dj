@@ -206,6 +206,8 @@ int main() {
     PRUEF(grund(strom({{"pass_beats", 0.125}, {"einlauf", {{"n", json::array()}}}, {"schleife", json::array({{{"n", json::array()}}})}})).empty());   // the smallest pass, empty
     PRUEF(grund(strom({{"pass_beats", 256.5}})) == "zellen_ungueltig");
     PRUEF(grund(strom({{"pass_beats", 256}})).empty());
+    PRUEF(grund(strom({{"by_beat", 1}})).empty());   // LIFE: the passes count by the song position
+    PRUEF(grund(strom({{"by_beat", 2}})) == "zellen_ungueltig");
     PRUEF(grund(strom({{"schleife", json::array()}})) == "zellen_ungueltig");
     PRUEF(grund(strom({{"einlauf", nullptr}})) == "zellen_ungueltig");
     PRUEF(grund(strom({{"regler", json::array({json::array({8, 0.5})})}})) == "zellen_ungueltig");        // rb338 has parameters 0..7

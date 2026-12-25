@@ -40,7 +40,7 @@ struct Befehl {
     DECK_LOOP_LAENGE = 44,  // §4.4 /k/deck/loop_laenge: Loop mit festem Start: quell_beat = start_beat, wert_beats = laenge_beats
     REC_SPUR = 45, REC_START = 46, REC_STOPP = 47,  // 1.8 (§4.12): REC_SPUR nr = spur, an = scharf, deck = eingang, form = modus (0 stereo, 1 links, 2 rechts, 3 summe), politik = monitor (0 aus, 1 auto, 2 ein), zeiger = RecSpur*; REC_START nr = kennung, fassung = nachlauf_samples, versatz_f = frist_samples (0: Vorgabe), politik = vorzaehler_takte (0..4)
     KANAL_GRAPH = 48,  // Baukasten S3c (§4.10 /k/kanal/graph): pfad = kanal (deck/1..4), zeiger = CypherBk* oder null (entfernen)
-    LERNEN = 49,       // S19 (§4.7 /k/lernen): an 1 arm / 0 disarm the MIDI learn capture, id is reported back in GELERNT
+    LERNEN = 49,       // S19 (§4.7 /k/lernen): an 1 arm (knob) / 2 arm (pad or button) / 0 disarm the MIDI learn capture, id is reported back in GELERNT
     ARR_AUTO = 50,     // 1.12 S3 (§4.11 /k/arr/auto): nr = spur (1..128, 0 = all), politik = field (0 fader, 1 pan, 2 mute, 3 solo), an (1 lane plays, 0 the hand overrides)
     HAND_FREI = 52,    // §4.3 /k/hand/frei: liste = pfade (Komma-Liste, Präfix auf /, *); only andreas; releases the human holder
     ARR_ARM = 51,      // 1.12 S3 (§4.11 /k/arr/arm): nr = spur (1..128, 0 = all, only with an 0), an (1 arm, 0 disarm), politik = modus (0 touch, 1 latch, 2 write)
@@ -62,7 +62,7 @@ struct Befehl {
     EXT_PROBE = 84,        // /k/ext/probe (ALIGN): deck = input pair, form = 0 Start / 1 note, fassung = MIDI channel, politik = note; answered by Ereignis::EXT_PROBE
     TAKTART = 64,          // time signature phase 2 (§4.2 /k/taktart): nr = beats per bar (2..12), id, quelle; applied at once in the cycle (takt_beats_), answered 1 and 3, no pointer, no allocation
     ARR_GERAET_WERT = 65,  // groove machines K4 (§4.11 /k/arr/geraet_wert): pfad = machine track id text, nr = device parameter (rb338 index 0..6, bk knob 0..63), wert = 0..1; Arrangement::geraet_wert_live (callback thread), applied at the start of the next block as the base value of the sink; no pointer, no allocation
-    HAND_STELLUNG = 66,    // lc3 value feedback (§4.3 /k/hand/stellung): pfad = regulator path, wert = physical position 0..1 of its control now; queued as a Griff of art stellung (position only), no pointer, no allocation, no quittung on success
+    HAND_STELLUNG = 66,    // lc3 value feedback (§4.3 /k/hand/stellung): pfad = regulator path, wert = physical position 0..1 of its control now; queued as a Griff of art stellung (position only), no pointer, no allocation, no quittung on success; an = 1: /k/hand/shown, no device was given the position
     TEMPO_KARTE = 67,      // tempo map task 3 (§4.11 /k/arr/tempo_karte): an = 1 the playback's tempo map plays again (armed from the current project beat), an = 0 it is off; receipts 1 and 2 at once, no pointer
     ARR_GERAET_WERT_START = 78,  // §4.11 /k/arr/geraet_wert_start: ARR_GERAET_WERT for the start of the track that waits at ab_beat; Arrangement::geraet_wert_start (callback thread)
     ARR_ZELLE_VERWERFEN = 79,  // §4.11 /k/arr/zelle_verwerfen: pfad = machine track id text, ab_beat = the beat of the waiting launch to take back; Arrangement::launch_verwerfen (callback thread)
@@ -78,6 +78,7 @@ struct Befehl {
     ERZ_PAD = 76,          // Rack W2-C (§4.8 /erz/pad): nr = strom (1..16), politik = note (0..255), wert = velocity (0..1); Erzeuger::pad (callback thread), plain values, no pointer, no allocation, no receipt (the message is not a bundle member)
     MITSCHNITT_ENDE = 77,  // R-P3 (§4.9 /k/loop/rec_ende): pfad = name of the open recording; ends it on the next bar line (MitschnittAufnahme::ende), answered by a receipt
     SCOPE_TAP = 85,        // live tap (§4.13 /k/scope/tap): nr = slot, deck = kind, fassung = nr, politik = point, form = art (stage kind); applied at once, receipts 1 and 3
+    ARR_ROLL = 86,         // note repeat (§4.11 /k/arr/roll): nr = spur, politik = ton, fassung = vel, wert_beats = spacing in beats, ab_beat = grid beat of the first hit, wert = swing 0.5..0.8; vel 0 or spacing 0 ends the roll (roll_table.h); receipts 1 and 3
     LIVE_PADS = 75,        // live capture K2 (§4.7 /k/live/pads): deck = port (1..8), fassung = kanal (1..16), nr = number of triples (0..16, 0 clears the map), liste = the triples as raw bytes ton, spur, ton_ziel; checked in the net thread, again in the kern
   };
   int32_t art;
@@ -185,6 +186,8 @@ struct Ereignis {
     EXT_PROBE = 71,                 // §5.15 /e/ext/probe: id, deck = device port, status = samples from the event sent to the first sound (-1 none), nframes = block size
     PAD = 69,                       // live capture K2 (§5.8 /e/pad): deck = quelle (1..8), fassung = kanal, teil = ton, status = vel (0 = off), alt = spur, neu = ton_ziel, sample = cycle start + JACK offset, beat = clock beat there
     GRAPH_LATE = 72,                // §5.5h /e/graph_late: deck = stream (1..16), status = silent blocks of its graph since the last report (not computed in time); 20 Hz, only when there were any
+    CHAIN_STATE = 73,               // §5.5i /zustand/chain, one per slot: pfad = strip, status = order, deck = slot (1..), pegel[0..4] = on, mix, asleep, leaving, cost in per cent
+    CHAIN_OVERLOAD = 74,            // §5.5j /e/chain_overload: pfad = strip, deck = slot (1..), pegel[0] = cost of the slot, pegel[1] = load of the callback, per cent
   };
   int32_t art;
   int32_t status;   // QUITTUNG: §5.1; KI: gestoppt 0/1

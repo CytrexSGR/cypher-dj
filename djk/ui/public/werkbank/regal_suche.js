@@ -34,8 +34,8 @@ export function infoZeile(art, t) {
   const info = art === 'presets'
     ? [t.geraet, t.herkunft === 'werk' ? 'factory' : 'user', ...(Array.isArray(t.tags) ? t.tags.slice(0, 3) : [])]
     : [t.kategorie, t.text];
-  r.setAttribute('title', String(t.name ?? ''));
-  r.append(el('span', 'w-such-name', String(t.name ?? '')), el('span', 'w-such-info', info.filter((x) => typeof x === 'string' && x !== '').join(' · ')));
+  r.setAttribute('title', t.titel && t.titel !== t.name ? `${t.titel} (${t.name})` : String(t.name ?? ''));   // a device graph: title first, file name in the tooltip
+  r.append(el('span', 'w-such-name', String(t.titel ?? t.name ?? '')), el('span', 'w-such-info', info.filter((x) => typeof x === 'string' && x !== '').join(' · ')));
   return r;
 }
 

@@ -3,7 +3,7 @@
 // Takte voraus, wie Probe 06 Strom 1). Ein neues Muster gilt ab dem Takt, der mindestens WECHSEL_ABSTAND Beats entfernt
 // ist, und ersetzt sofort, was ab dort schon geschickt wurde.
 import { kodiereBundle } from '../../contract/mock_core/osc.mjs';
-import { ereignisse, teile, passeAn } from './window.mjs';
+import { ereignisse, teile, passeAn, kuerze } from './window.mjs';
 import { setzeLane } from './strudel.mjs';
 import { akkordBei, TON_NAMEN } from '../../ui/public/harmonie.js';
 import { ADRESSEN } from '../../contract/osc_addresses.ts';
@@ -17,6 +17,8 @@ const T_CC = ADRESSEN['/erz/cc'].typen.slice(1);
 
 export const VORLAUF_TAKTE = 2;
 export const STILLE_ZYKLEN = 16;   // a pattern without any onset in this many cycles from ab on counts as silence (stille)
+export const FAR_BEATS = 64;       // a horizon this far ahead of the clock cannot come from sending two bars: the clock went back (clockWentBack)
+const NEVER_BEAT = 1e12;           // end of the empty window that clears a stream's queue in the core
 export const WECHSEL_ABSTAND = 0.25;  // Beats (117 ms bei 128 BPM): so weit vorher muss der Wechsel beim Kern sein
 
 export class Planer {
@@ -28,6 +30,7 @@ export class Planer {
     this.jetztUs = jetztUs;
     this.plan = [];               // [{ab, muster, nr}], ab aufsteigend
     this.horizont = -Infinity;    // bis hierhin ist geschickt
+    this.clearFar = false;        // the next bar also empties the core's queue behind its two bars (clockWentBack)
     this.sendung = 0;
     this.nr = 0;
     this.evId = 0;
@@ -37,6 +40,7 @@ export class Planer {
     this.felder = new Set();      // Strudel-Felder des GELTENDEN Musters ohne Weg in den Kern; wächst über seine Takte, setze() leert es
     this.ueberzaehlig = new Set(); // fields after the fourth control of an event (the core takes 4): counted, reported as status.ueberzaehlig; reset like felder
     this.ueberzaehligPaare = 0;   // pairs of lowest priority dropped because one beat did not fit a bundle (status.ueberzaehlig_paare); grows over the bars, reset like felder
+    this.ueberzaehligNoten = 0;   // notes (and CCs) dropped because one beat did not fit a bundle even without pairs (status.ueberzaehlig_noten); reset like felder
     this.ausserhalb = new Set();  // pitches outside 0..127 of an instrument stream (status.ausserhalb, not "unknown in the kit"); reset like felder
     this.zielGen = 0;             // counts table changes (setzeFelder): the deaf-field report writes again when it changed (D4)
   }
@@ -84,6 +88,7 @@ export class Planer {
     this.felder = new Set();   // the deaf set follows the table: the next windows report again
     this.ueberzaehlig = new Set();
     this.ueberzaehligPaare = 0;
+    this.ueberzaehligNoten = 0;
     this.ausserhalb = new Set();
     if (this.plan.length && Number.isFinite(this.horizont)) {
       const von = Number.isFinite(jetzt) ? this.naechsterBeat(jetzt) : this.horizont;   // without a clock nothing was sent in time to replace
@@ -106,8 +111,7 @@ export class Planer {
   // The beat setze() would pick for a pattern sent at `jetzt` (-Infinity: it applies at once).
   abFuer(jetzt) { return this.plan.length && Number.isFinite(jetzt) ? this.naechsterTakt(jetzt) : -Infinity; }
 
-  // Entries whose successor has begun never sound again (a long set kept every pattern). The oldest one kept also covers what lies before it: a restarted
-  // kern counts from 0 again.
+  // Entries whose successor has begun never sound again (a long set kept every pattern). The oldest one kept also covers what lies before it.
   raeume(jetzt) {
     if (!(Number.isFinite(jetzt) && this.plan[1]?.ab <= jetzt)) return;
     while (this.plan[1]?.ab <= jetzt) this.plan.shift();
@@ -124,6 +128,7 @@ export class Planer {
     this.felder = new Set();   // neues Muster: Felder des verdrängten gelten nicht mehr
     this.ueberzaehlig = new Set();
     this.ueberzaehligPaare = 0;
+    this.ueberzaehligNoten = 0;
     this.ausserhalb = new Set();
     if (Number.isFinite(this.horizont) && Number.isFinite(jetzt)) {
       const von = Number.isFinite(ab) ? ab : this.naechsterTakt(jetzt);
@@ -144,6 +149,7 @@ export class Planer {
     this.felder = new Set();
     this.ueberzaehlig = new Set();
     this.ueberzaehligPaare = 0;
+    this.ueberzaehligNoten = 0;
     this.ausserhalb = new Set();
     if (Number.isFinite(this.horizont) && ab < this.horizont) this.schicke(ab, this.horizont, this.istStille(muster, ab));
     return ab;
@@ -153,7 +159,12 @@ export class Planer {
     const a = this.proTakt * (n + 1);
     const b = this.proTakt * (n + 1 + VORLAUF_TAKTE);
     this.horizont = Math.max(this.horizont, b);
-    return this.schicke(a, b);
+    const unbekannt = this.schicke(a, b);
+    if (this.clearFar) {
+      this.clearFar = false;
+      this.sendeFenster({ ab: b, bis: NEVER_BEAT, evs: [], ccs: [] }, false);
+    }
+    return unbekannt;
   }
 
   // Plan studio-taktart M1: the bar length changes from the next bar of the NEW length on (never refused). Plan entries keep the cycle
@@ -174,7 +185,23 @@ export class Planer {
     }
   }
 
-  vergiss() { this.horizont = -Infinity; }   // Kern neu gestartet: nichts gilt als geschickt
+  // The kern restarted: nothing counts as sent, and it counts beats from 0 again. Only the latest pattern stays, from now on: an earlier one would
+  // play up to a change bar that lies far ahead again.
+  vergiss() {
+    this.horizont = -Infinity;
+    const letzt = this.plan.at(-1);
+    if (letzt) this.plan = [{ ...letzt, ab: -Infinity }];
+  }
+
+  // t_0bd1b391: a core that starts on a new time axis (generation 0, after a crash loop) counts from 0 again and sends no /e/neustart. The horizon
+  // then stayed thousands of beats ahead: every pattern change sent all bars up to it, and those events filled the core's queue (1024 per stream), so
+  // the kicks of the next bars found no place. Told by the clock alone, on every /uhr: true = forgotten, the caller sends the next bars at once.
+  clockWentBack(jetzt) {
+    if (!(this.horizont - jetzt > Math.max(FAR_BEATS, 4 * this.proTakt))) return false;
+    this.vergiss();
+    this.clearFar = true;
+    return true;
+  }
 
   // Notes of a window whose pitch class is not in the lane scale at their cycle (cycles without a lane do not count).
   zaehleFremd(evs, a, b) {
@@ -203,15 +230,18 @@ export class Planer {
     for (const f of ueberzaehlig) this.ueberzaehlig.add(f);
     for (const n of ausserhalb) this.ausserhalb.add(n);
     this.ueberzaehligPaare += passeAn(evs, ccs);
-    for (const t of teile(evs, a, b, undefined, ccs)) {
-      const n = [['/erz/fenster', T_FENSTER, [this.strom, ++this.sendung, 66, kappe && t.ab === a ? 1 : 0, t.ab, t.bis, BigInt(Math.round(this.jetztUs()))]]];
-      for (const c of t.ccs) n.push(['/erz/cc', T_CC, [this.strom, ++this.evId, c.cc, c.beat, c.wert]]);   // the CC before the notes of its beat
-      for (const e of t.evs) {
-        n.push(['/erz/ev', T_EV + T_SCHWANZ.repeat(e.param.length),
-          [this.strom, e.muster, ++this.evId, e.note, e.beat, e.dauer, e.velocity, ...e.param.flat()]]);
-      }
-      this.sende(kodiereBundle(n));
-    }
+    this.ueberzaehligNoten += kuerze(evs, ccs);
+    for (const t of teile(evs, a, b, undefined, ccs)) this.sendeFenster(t, kappe && t.ab === a);
     return unbekannt;
+  }
+
+  sendeFenster(t, kappe) {
+    const n = [['/erz/fenster', T_FENSTER, [this.strom, ++this.sendung, 66, kappe ? 1 : 0, t.ab, t.bis, BigInt(Math.round(this.jetztUs()))]]];
+    for (const c of t.ccs) n.push(['/erz/cc', T_CC, [this.strom, ++this.evId, c.cc, c.beat, c.wert]]);   // the CC before the notes of its beat
+    for (const e of t.evs) {
+      n.push(['/erz/ev', T_EV + T_SCHWANZ.repeat(e.param.length),
+        [this.strom, e.muster, ++this.evId, e.note, e.beat, e.dauer, e.velocity, ...e.param.flat()]]);
+    }
+    this.sende(kodiereBundle(n));
   }
 }

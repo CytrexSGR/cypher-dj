@@ -16,7 +16,7 @@ export function weggelassenText(w) {
   const teile = [];
   const zahl = (n, wort, viele) => { if (n > 0) teile.push(mehrzahl(n, wort, viele)); };
   zahl(w.sends, 'send'); zahl(w.inserts, 'insert'); zahl(w.master_inserts, 'master insert'); zahl(w.returns, 'return'); zahl(w.gruppen, 'group');
-  zahl(w.kettenautomation, 'chain automation lane');
+  zahl(w.kettenautomation, 'chain automation lane'); zahl(w.modulatoren, 'modulator');
   if (w.tonart) teile.push('the key');
   const spuren = w.spuren_uebersprungen ?? [];
   if (spuren.length > 0) teile.push(`${mehrzahl(spuren.length, 'track')} (${spuren.map((s) => `${s.name}: ${s.grund}`).join(', ')})`);

@@ -5,11 +5,15 @@
 import type { DeckBruecke } from '../../http/router.ts';
 import type { Slot } from '../../project/live.ts';
 import type { Stem } from '../../project/stems.ts';
-import { BLEND } from '../learn/targets.ts';
+import { BLEND, LOOP_EDGE, grabPlace, PLAN_NOT } from '../learn/targets.ts';
 import { AufnahmeAktionen, type AufnahmeZugang, type Ergebnis } from './recording.ts';
 import { RISER_PRAEFIX, RiserLernen, type RiserZugang } from './riser.ts';
+import { THROW_PREFIX, SendThrows, type ThrowAccess } from './send_throw.ts';
+import type { HandRows } from '../../hand_rows.ts';
 import { verhaltenZiel } from '../../verhalten/targets.ts';
-import { numberPattern, pultPlayers } from '../../../contract/pult.ts';
+import { PAD_ZIEL } from '../xy_pad/lernziel.ts';
+import { numberPattern, pultContainerPlayer, pultPlaceIds, pultPlayers } from '../../../contract/pult.ts';
+import { LIFE_TARGET } from '../../project/machine_life.ts';
 
 export const LOOP_BEATS = 4;     // the desk's default loop size (pult_bridge.py)
 export const SPRUNG_BEATS = 4;   // jump +/- in beats
@@ -19,9 +23,18 @@ const LOG_PAUSE_MS = 60_000;     // one "no effect" line per target and minute
 /** A learn target of a deck: the player number comes from the pult module; hotcue/<1..8> counts hotcues, not an entity. */
 export const DECK_AKTION = new RegExp(String.raw`^deck\/(${numberPattern(1, pultPlayers)})\/(hotcue\/([1-8])|loop|sprung_plus|sprung_minus)$`);
 
+/** A part of the page server with learned keys that are held: press and release reach it. */
+export interface HeldKeys { learned(ziel: string, wert: number, input: number): boolean }
+
 export interface LernzielOptionen {
   deck: () => DeckBruecke | undefined;
   log: (zeile: Record<string, unknown>) => void;
+  /** The dub desk (areas/desk); without it a `modul/desk/...` target does nothing. */
+  desk?: () => HeldKeys | undefined;
+  /** Tweak and snap back (areas/snap_back): the held keys modul/snap/<place>. */
+  snap?: () => HeldKeys | undefined;
+  /** GRAB (areas/live/grab.ts); without it a `modul/grab/<place>` target does nothing. */
+  grab?: () => { learned(place: number): void } | undefined;
   /** The blend of the live modules (areas/live/blend.ts); without it a blend target does nothing. */
   blend?: () => { greife(slot: Slot, stem: Stem, wert: number): boolean | void } | undefined;
   /** The learn side of the drum rack (areas/rack/learn.ts); without it a `strom/<n>/rack/<key>` target does nothing. */
@@ -32,8 +45,24 @@ export interface LernzielOptionen {
   verhalten?: () => { greife(ziel: string, wert: number): boolean | void } | undefined;
   /** The riser sampler area (areas/riser/area.ts); without it a `modul/<X>/riser/...` target does nothing. */
   riser?: () => RiserZugang | undefined;
+  /** LIFE of the machine places (areas/live/machine_life.ts); without it a `modul/<X>/life/...` target does nothing. */
+  life?: () => { greife(ziel: string, wert: number, refused?: () => void): boolean } | undefined;
+  /** The two knobs of the pattern swarm (areas/live/schwarm_button.ts); without it a `modul/schwarm/...` target does nothing. */
+  schwarm?: () => { greife(ziel: string, wert: number): boolean | void } | undefined;
   /** Test hook: the quiet time that ends a riser knob gesture (default 600 ms). */
   riserRuheMs?: number;
+  /** The XY pad (areas/xy_pad/area.ts); without it a `modul/pad/<x|y>` target does nothing. */
+  pad?: () => { lern(achse: 'x' | 'y', wert: number): boolean | void } | undefined;
+  /** The control table for held send throws (send_throw.ts); without it a `modul/throw/...` target does nothing. */
+  throws?: () => ThrowAccess | undefined;
+  /** The file held throws are kept in across a restart of the page server. */
+  throwsFile?: () => string | undefined;
+  /** The held keys shared with the dub desk (hand_rows.ts): a desk key and a throw on one send know the same value from before. */
+  hand?: HandRows;
+  /** The agent's holds, so that a learned throw takes one over (send_throw.ts). */
+  throwsAgentBack?: (row: string) => number | undefined;
+  /** The visible plan (areas/fahrplan); without it the `modul/cypher/not` target does nothing. */
+  plan?: () => { taste(): void } | undefined;
 }
 
 type Aktion = { deck: number; lauf: (b: DeckBruecke) => Promise<{ code: number; j: unknown }> };
@@ -46,8 +75,11 @@ export class LernzielWeiterleitung {
   private readonly zahlen = { ausgefuehrt: 0, abgelehnt: 0, ohne_wirkung: 0 };
   private readonly rec: AufnahmeAktionen;
   private readonly riser: RiserLernen;
+  private readonly throws: SendThrows;
   constructor(o: LernzielOptionen) {
     this.o = o; this.rec = new AufnahmeAktionen(() => o.aufnahme?.());
+    this.throws = new SendThrows({ zugang: () => o.throws?.(), log: o.log, fertig: (ok) => { if (ok) this.zahlen.ausgefuehrt++; else this.zahlen.abgelehnt++; },
+      ...(o.throwsFile ? { datei: o.throwsFile } : {}), ...(o.hand ? { hand: o.hand } : {}), ...(o.throwsAgentBack ? { agentBack: o.throwsAgentBack } : {}) });
     this.riser = new RiserLernen({
       zugang: () => o.riser?.(), fertig: (z, e) => this.riserErgebnis(z, e), ...(o.riserRuheMs === undefined ? {} : { ruheMs: o.riserRuheMs }),
     });
@@ -55,15 +87,34 @@ export class LernzielWeiterleitung {
 
   /** Resolves when every riser press and ended knob gesture so far has run (tests). */
   riserLeer(): Promise<void> { return this.riser.leer(); }
+  /** Resolves when every throw press and release so far has been written (tests). */
+  throwsIdle(): Promise<void> { return this.throws.leer(); }
 
   /** Counts since start: carried out, refused (answer >= 400, a throw, or a blend gesture greife() refused; a blend gesture counts once), and targets the page does not act on. */
   zaehler(): { ausgefuehrt: number; abgelehnt: number; ohne_wirkung: number } { return { ...this.zahlen }; }
 
   ereignis(adresse: string, f: Record<string, unknown>): void {
+    if (adresse === '/k/willkommen') { this.throws.willkommen(); return; }   // this server is new to the core: close what an earlier one held
+    if (adresse === '/zustand/ein') { this.throws.eingaenge(Number(f.verbunden)); return; }   // unplugged: its held throws let go
     if (adresse !== '/e/seitenziel' || typeof f.ziel !== 'string') return;
+    if (f.ziel.startsWith('modul/practice/')) return;   // the practice room hears its key itself (areas/practice/area.ts)
+    if (f.ziel.startsWith('modul/desk/')) { this.heldGrip(this.o.desk?.(), f.ziel, Number(f.wert), Number(f.quelle)); return; }
+    if (f.ziel.startsWith('modul/snap/')) { this.heldGrip(this.o.snap?.(), f.ziel, Number(f.wert), Number(f.quelle)); return; }
     if (RISER_PRAEFIX.test(f.ziel)) { this.riser.behandle(f.ziel, Number(f.wert)); return; }
+    if (PAD_ZIEL.test(f.ziel)) { this.padGriff(f.ziel, Number(f.wert)); return; }
+    if (LIFE_TARGET.test(f.ziel)) { this.lifeGriff(f.ziel, Number(f.wert)); return; }   // a release counts too: AGAIN is held
+    if (f.ziel.startsWith(THROW_PREFIX)) { this.throws.behandle(f.ziel, Number(f.wert), Number(f.quelle)); return; }
     if (f.ziel.startsWith('modul/strudel/')) { this.verhaltenGriff(f.ziel, Number(f.wert)); return; }
-    if (f.ziel.startsWith('modul/')) { this.blendGriff(f.ziel, Number(f.wert)); return; }
+    const grab = grabPlace(f.ziel);
+    if (grab !== null) {   // a press grabs; the release says nothing
+      if (Number(f.wert) !== 1) return;
+      const g = this.o.grab?.();
+      if (g) { this.zahlen.ausgefuehrt++; g.learned(grab); } else this.ohneWirkung(f.ziel);
+      return;
+    }
+    if (f.ziel === PLAN_NOT) { if (Number(f.wert) === 1) { this.o.plan?.()?.taste(); this.zahlen.ausgefuehrt++; } return; }   // NOT of the visible plan, on the press
+    if (f.ziel.startsWith('modul/schwarm/')) { this.swarmGrip(f.ziel, Number(f.wert)); return; }
+    if (f.ziel.startsWith('modul/') && !LOOP_EDGE.test(f.ziel)) { this.blendGriff(f.ziel, Number(f.wert)); return; }
     if (f.ziel.startsWith('strom/')) { this.rackGriff(f.ziel, Number(f.wert)); return; }
     if (Number(f.wert) !== 1) return;
     if (f.ziel.startsWith('aufnahme/')) { void this.aufnahmeLauf(f.ziel); return; }
@@ -76,6 +127,35 @@ export class LernzielWeiterleitung {
     const dran = vorher.then(() => this.ausfuehren(ziel, a, bruecke));
     this.kette.set(a.deck, dran);
     void dran.finally(() => { if (this.kette.get(a.deck) === dran) this.kette.delete(a.deck); });
+  }
+
+  // `modul/desk/...` (dub desk and morph fader) and `modul/snap/...` (tweak and snap back). Press AND release go through: these keys hold. A press counts once.
+  private heldGrip(d: HeldKeys | undefined, ziel: string, wert: number, input: number): void {
+    if (!d) return;
+    try {
+      const ok = d.learned(ziel, wert, input);
+      if (!ok) this.ohneWirkung(ziel);
+      else if (wert === 1) this.zahlen.ausgefuehrt++;
+    } catch (e) {
+      this.zahlen.abgelehnt++;
+      this.o.log({ typ: 'lernziel_fehler', ziel, fehler: (e as Error)?.message ?? String(e) });
+    }
+  }
+
+  // `modul/schwarm/...`: a knob of the pattern swarm; one gesture counts once
+  private swarmGrip(ziel: string, wert: number): void {
+    const s = this.o.schwarm?.();
+    if (!s || !Number.isFinite(wert)) return;
+    const jetzt = Date.now(), zuletzt = this.griffZeit.get(ziel);
+    this.griffZeit.set(ziel, jetzt);
+    const neu = zuletzt === undefined || jetzt - zuletzt >= GRIFF_RUHE_MS;
+    try {
+      const ok = s.greife(ziel, wert) !== false;
+      if (neu) { if (ok) this.zahlen.ausgefuehrt++; else this.zahlen.abgelehnt++; }
+    } catch (e) {
+      if (neu) this.zahlen.abgelehnt++;
+      this.o.log({ typ: 'lernziel_fehler', ziel, fehler: (e as Error)?.message ?? String(e) });
+    }
   }
 
   // A CC on modul/<X>/blend/<stem>: every value (art absolut, 0..127) is a step of one knob gesture; areas/live/blend.ts writes the model once at rest.
@@ -97,6 +177,18 @@ export class LernzielWeiterleitung {
     }
   }
 
+  // `modul/<place>/life/...`: the knob counts once per gesture, a key per press (AGAIN also takes its release, which is not counted)
+  private lifeGriff(ziel: string, wert: number): void {
+    const l = this.o.life?.();
+    if (!l) return;
+    const knob = ziel.endsWith('/amount'), jetzt = Date.now(), zuletzt = this.griffZeit.get(ziel);
+    this.griffZeit.set(ziel, jetzt);
+    const zaehlt = knob ? zuletzt === undefined || jetzt - zuletzt >= GRIFF_RUHE_MS : wert === 1;
+    // a key that turns out to write nothing answers later: its press counts as refused then (a knob writes long after its gesture was counted)
+    const ok = l.greife(ziel, wert, zaehlt && !knob ? () => { this.zahlen.ausgefuehrt--; this.zahlen.abgelehnt++; } : undefined);
+    if (zaehlt) { if (ok) this.zahlen.ausgefuehrt++; else this.ohneWirkung(ziel); }
+  }
+
   // `modul/strudel/...`: the behaviour layer (verhalten/targets.ts). A knob (art absolut) gesture counts once like a blend gesture; a switch counts per press, a release is ignored.
   private verhaltenGriff(ziel: string, wert: number): void {
     const z = verhaltenZiel(ziel);
@@ -109,6 +201,22 @@ export class LernzielWeiterleitung {
     const neu = z.art === 'taste' || zuletzt === undefined || jetzt - zuletzt >= GRIFF_RUHE_MS;
     try {
       const ok = v.greife(ziel, wert) !== false;
+      if (neu) { if (ok) this.zahlen.ausgefuehrt++; else this.zahlen.abgelehnt++; }
+    } catch (e) {
+      if (neu) this.zahlen.abgelehnt++;
+      this.o.log({ typ: 'lernziel_fehler', ziel, fehler: (e as Error)?.message ?? String(e) });
+    }
+  }
+
+  // A CC on modul/pad/<x|y> (art absolut, 0..127): one knob of the XY pad; a gesture counts once, like a blend gesture.
+  private padGriff(ziel: string, wert: number): void {
+    const p = this.o.pad?.(), m = PAD_ZIEL.exec(ziel);
+    if (!p || !m || !Number.isFinite(wert)) return;
+    const jetzt = Date.now(), zuletzt = this.griffZeit.get(ziel);
+    this.griffZeit.set(ziel, jetzt);
+    const neu = zuletzt === undefined || jetzt - zuletzt >= GRIFF_RUHE_MS;
+    try {
+      const ok = p.lern(m[1] as 'x' | 'y', Math.min(1, Math.max(0, wert / 127))) !== false;
       if (neu) { if (ok) this.zahlen.ausgefuehrt++; else this.zahlen.abgelehnt++; }
     } catch (e) {
       if (neu) this.zahlen.abgelehnt++;
@@ -154,6 +262,11 @@ export class LernzielWeiterleitung {
   }
 
   private aktion(ziel: string): Aktion | null {
+    const e = LOOP_EDGE.exec(ziel);
+    if (e) {
+      const deck = pultContainerPlayer[(pultPlaceIds as readonly string[]).indexOf(e[1]!)]!;   // modul/<X>/loop_in: the deck on place X
+      return { deck, lauf: (br) => br.loop({ deck, edge: e[2], raster: RASTER }) };
+    }
     const m = DECK_AKTION.exec(ziel);
     if (!m) return null;
     const deck = Number(m[1]);

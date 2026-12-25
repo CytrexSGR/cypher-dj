@@ -75,6 +75,8 @@ GENRE_WOERTER: list[tuple[str, str]] = [
     (r"\bdnb\b|drum and bass|drum & bass|neuro|jungle", "dnb"), (r"dubstep|wobble", "dubstep"), (r"electro\b", "electro"),
     (r"downtempo|chill", "downtempo"), (r"breaks|breakbeat", "breaks"), (r"hardstyle|hard dance", "hardstyle"), (r"acid|303", "acid"),
     (r"disco|funk", "disco"), (r"garage", "garage"), (r"\bidm\b", "idm"),
+    (r"hard[ -]?techno|hard[ -]tech\b", "hard_techno"), (r"schranz", "schranz"), (r"hypnotic", "hypnotic"), (r"\brave\b", "rave"),
+    (r"\bdub\b", "dub"), (r"jungle", "jungle"),
 ]
 # principle -> pairs the graph is not for even when its category would suggest them ("art.*" = the whole art)
 NICHT_FUER_PRINZIP: dict[str, list[str]] = {

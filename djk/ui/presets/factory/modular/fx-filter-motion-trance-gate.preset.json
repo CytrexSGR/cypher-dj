@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "name": "Filter Motion / trance gate",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-filter-motion",
+ "werte": {
+  "knob1": 0.8784,
+  "knob2": 0.2,
+  "knob3": 0.1944,
+  "knob4": 0.0,
+  "knob5": 0.5714,
+  "knob6": 1.0,
+  "knob7": 0.06,
+  "knob8": 0.125,
+  "knob9": 0.6667,
+  "knob10": 0.5,
+  "knob11": 1.0,
+  "knob12": 0.4,
+  "knob13": 1.0,
+  "knob14": 0.5292,
+  "knob15": 0.0,
+  "knob16": 0.0,
+  "knob17": 1.0,
+  "knob18": 0.0,
+  "knob19": 1.0,
+  "knob20": 1.0,
+  "knob21": 0.0,
+  "knob22": 1.0,
+  "knob23": 1.0,
+  "knob24": 0.0,
+  "knob25": 1.0,
+  "knob26": 0.0,
+  "knob27": 1.0,
+  "knob28": 1.0,
+  "knob29": 0.0,
+  "knob30": 1.0,
+  "knob31": 0.0,
+  "knob32": 1.0
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "sweep",
+  "charakter": [
+   "tight",
+   "bright"
+  ],
+  "genre": [
+   "trance",
+   "hardstyle",
+   "techno",
+   "rave"
+  ],
+  "einsatz": [
+   "breakdown",
+   "build"
+  ],
+  "energie": 4,
+  "text": "Gate at full: chops pads and chords into a sixteenth pattern with soft edges, the open steps a little brighter."
+ },
+ "tags": [
+  "fx-filter-motion"
+ ],
+ "notiz": "Set from the musical job and measured on rendered loops (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

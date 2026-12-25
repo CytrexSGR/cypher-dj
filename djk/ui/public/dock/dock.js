@@ -50,16 +50,17 @@
 //   modell(stand) -> { zeilen: [{ key, titel, w, karten: [Karte] }], master: [Karte] }; gestalt(modell) -> string (the rebuild key); projekt() returns null
 //   beimProjekt(fn(stand, wechsel))   the host calls it with its snapshot; null empties the dock (and closes the windows of the layer)
 //   aktionen: { wert(id, param) -> 0..1 | null, setze(id, param, k), ende?(id, param), text(id, param, k) -> string, gr(id, teil) -> dB | null,
-//               chip(id, teil, anker), chipMenue(id, teil) -> menu entries, plus?(id, anker), wechsel?(id, anker), auf?(id, anker), menue?(id) -> menu entries, vorn(id) }
+//               chip(id, teil, anker), chipMenue(id, teil) -> menu entries, plus?(id, anker), wechsel?(id, anker), auf?(id, anker), menue?(id) -> menu entries, vorn(id),
+//               chainRow?(id, farbe, lies() -> karte.chain) -> element with frisch() }
 //   Karte: { id, art: 'kanal' | 'ret' | 'master', kurz, name, farbe, untertitel, untertitelArt: 'instrument' | 'inhalt' | 'effekt' | null, untertitelTitel,
 //            inhalt: { text, titel, laeuft } | null, teile: [{ teil, text, titel, an, art, gr, grSkala, abschnitt? }], plus: { aus, titel } | null, wechsel, auf,
-//            knoepfe: [{ param, name, titel, vorgabe }], knopfGruppe, meter, pegelText, menue, aktiv }
+//            knoepfe: [{ param, name, titel, vorgabe }], knopfGruppe, meter, pegelText, menue, aktiv, chain? (the live dock: chain_model.js) }
 import { returnListe, sendWert } from '../production/routing.js';
 import { straenge } from '../production/inserts.js';
 import { oeffneMenue } from '../production/context_menu.js';
 import { steuerungen, parameterVon } from '../panel.js';
 import { parameterNachName } from '../panel_display.js';
-import { geraetSchluessel, spurAdapter, reglerBereiche, surgeIstEinlesen } from '../production/device_view.js';
+import { geraetSchluessel, panelAnfrage, spurAdapter, reglerBereiche, surgeIstEinlesen } from '../production/device_view.js';
 import { geraetText } from '../seq_field.js';
 import { neuePanelQuelle, ersatzPanel } from './panel_source.js';
 import { rackTeile, masterTeile } from './stages.js';
@@ -100,12 +101,6 @@ export function hostMitVorgaben(host) {
   return h;
 }
 
-const anfrage = (g) => {
-  const s = geraetSchluessel(g);
-  if (s === 'surge') return '/geraete/panel?art=surge';
-  if (s === 'rb338') return '/geraete/panel?art=rb338';
-  return `/geraete/panel?art=bk&graph=${encodeURIComponent(g.graph)}`;
-};
 
 export function montiereDock(hostRoh) {
   const host = hostMitVorgaben(hostRoh);
@@ -143,7 +138,7 @@ export function montiereDock(hostRoh) {
     const key = `${spur.id}|${sk}`;
     if (!geraete.has(key)) {
       geraete.set(key, (async () => {
-        const r = await host.holeGet(anfrage(spur.geraet));
+        const r = await host.holeGet(panelAnfrage(spur.geraet));
         const j = r?.j;
         if (r?.status !== 200 || !j) return null;
         let panel = j.panel;
@@ -198,7 +193,7 @@ export function montiereDock(hostRoh) {
       reiheSynth.replaceChildren(...spuren, ...(neu ? [neu] : []));
       reiheGrp?.replaceChildren(...m.gruppen.map((k) => gruppenKarte(werk, k, meine)), neueGruppeKarte(werk));
       const laden = neuKarte('fx-laden', T.neuEffekt, 'Load a send effect: every track can then send into it with its small knobs (an insert sits on one track only)', async () => {
-        const punkte = host.fxMenue(host.projekt(), await quelle.graphen(true)).map((x) => (x.gruppe ? x : { text: x.text, aus: x.befehl === null, titel: x.grund,
+        const punkte = host.fxMenue(host.projekt(), await quelle.graphen(true)).map((x) => (x.gruppe ? x : { text: x.text, aus: x.befehl === null, titel: x.grund ?? x.card_line,
           aktion: () => host.aendere(`Add effect ${x.befehl.name}`, [x.befehl]) }));
         const q = laden.getBoundingClientRect();
         host.oeffneMenue(punkte, q.left, q.bottom);

@@ -70,6 +70,7 @@ export class VorhoererKlient extends EventEmitter {
       if (this.bereit) { this.aboErneuern(); return; }
       if (gestorben) throw new Error(`Vorhörer-Prozess ${gestorben}`);
     }
+    this.proc?.kill('SIGKILL');   // it would keep the port and the JACK name
     throw new Error('Vorhörer antwortet nicht (5 s)');
   }
 

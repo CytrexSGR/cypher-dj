@@ -254,6 +254,25 @@ fn overdub_replays_a_recorded_hit_four_beats_later() {
 }
 
 #[test]
+fn pad_roll_releases_without_a_step() {
+    let mut s = Remix::neu(SR);
+    // the live sine turns upside down at a zero crossing after the roll recorded its loop, so repeat and input differ
+    let quelle = |i: usize| if i < BEAT + 14_000 { sinus(60.0)(i) } else { -sinus(60.0)(i) };
+    lauf(&mut s, 0, BEAT, quelle);
+    s.setze(&Einstellung { roll: true, beruehrt: true, pad: 0.5, pad_pegel: 1.0, ..Einstellung::default() });
+    // released on a peak of the sine, in the middle of a repeat; the touch position falls back to the left edge
+    let ende = BEAT + 20_200;
+    let (a, _) = lauf(&mut s, BEAT, ende - BEAT, quelle);
+    s.setze(&Einstellung { roll: true, pad: 0.0, pad_pegel: 1.0, ..Einstellung::default() });
+    let (b, _) = lauf(&mut s, ende, 3000, quelle);
+    let mut naht = vec![a[a.len() - 1]];
+    naht.extend_from_slice(&b);
+    let schritt = groesster_schritt(&naht);
+    assert!(schritt < SCHRITT_GRENZE, "release: largest step {schritt}");
+    assert_eq!(b[2999].to_bits(), quelle(ende + 2999).to_bits(), "the input is back, exact");
+}
+
+#[test]
 fn pad_roll_loops_the_input_from_the_touch() {
     let mut s = Remix::neu(SR);
     lauf(&mut s, 0, BEAT, spur);

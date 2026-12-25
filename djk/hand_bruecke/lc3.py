@@ -179,7 +179,7 @@ def sende_track(richtung):
 def track_anzeige(antwort):
     """The messages that name the synth now in front on the display for a moment: "SYNTH 2/5" over its name and its graph."""
     kopf = f"SYNTH {antwort.get('nr')}/{antwort.get('von')}"
-    return _overlay(kopf, str(antwort.get("name") or ""), str(antwort.get("graph") or ""))
+    return _overlay(kopf, str(antwort.get("name") or ""), str(antwort.get("graph_titel") or antwort.get("graph") or ""))
 
 
 def track_leer_anzeige():

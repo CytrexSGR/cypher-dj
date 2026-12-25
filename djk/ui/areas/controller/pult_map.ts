@@ -5,6 +5,7 @@
 //     one (<device>.aufgeloest.json) and loads it into the core (/k/mapping with that name)
 //   - the module or its strom tracks move (every project change), or the core restarts: the map is resolved and loaded again, when it differs from the loaded one
 //   - no module placed: the plain map is loaded again (the entries stay skipped, the strips do nothing)
+//   - a desk map that does not have the practice key yet is given to the core with it, through the same copy (below)
 // The learn tables (lernen.json, lernen-2..8.json) are resolved the same way: a table with erz/<n> entries gets a copy <name>.aufgeloest.json, which the core
 // takes for the slot of its table (net.cpp lern_slot accepts the suffix); a table without a resolvable entry, or without a module, is left alone.
 import fs from 'node:fs';
@@ -39,6 +40,19 @@ export function loeseKarte(quelle: unknown, p: Projekt | null, graphKind: (kanal
 }
 
 const LERN_TABELLEN = ['lernen', ...[2, 3, 4, 5, 6, 7, 8].map((k) => `lernen-${k}`)];
+
+// The practice key (areas/practice) came after the desk map had been copied into his controller folder, and an update never writes that file. So the row
+// goes into what the core is given, on the APC20 desk only and only while the key does nothing there, in the map or learned (lernen.json is that port).
+const PRACTICE_ZIEL = 'modul/practice/key';
+const PRACTICE_KEY: Eintrag = { nachricht: { typ: 'note', kanal: 1, nr: 86 }, ziel: PRACTICE_ZIEL, art: 'taste' };
+const aufDerTaste = (e: Eintrag): boolean => {
+  const n = e?.nachricht as { typ?: string; kanal?: number; nr?: number } | undefined;
+  return e?.ziel === PRACTICE_ZIEL || (n?.typ === 'note' && n.kanal === 1 && n.nr === 86);
+};
+function mitPractice(k: Karte, gelernt: Eintrag[]): Karte | null {
+  if (!String(k.quelle_port ?? '').includes('cypherdj-pult') || !Array.isArray(k.eintraege)) return null;
+  return [...k.eintraege, ...gelernt].some(aufDerTaste) ? null : { ...k, eintraege: [...k.eintraege, PRACTICE_KEY] };
+}
 
 const modulPlatziert = (p: Projekt | null): boolean => !!p && !!p.live && (() => { const g = strudelGruppe(p); return !!g && platzVonGruppe(p, g.id) !== null; })();
 
@@ -102,16 +116,29 @@ export class PultKarte {
     return q;
   }
 
-  /** One map file: the plain name or its resolved copy is loaded, when it differs from what the core holds. `basis`: a missing or unreadable file is a
-   *  logged refusal; a learn table without a resolvable entry loads nothing (the learn flow loads the plain one itself). */
+  private gelernt(): Eintrag[] {
+    try { const k = JSON.parse(fs.readFileSync(path.join(this.opt.ordner, 'lernen.json'), 'utf8')) as Karte; return Array.isArray(k.eintraege) ? k.eintraege : []; }
+    catch { return []; }
+  }
+
+  /** One map file: the plain name or its resolved copy is loaded, when it differs from what the core holds. `basis` is the desk map: it may get the
+   *  practice key, and a missing or unreadable file is a logged refusal while a module is placed; a learn table without a resolvable entry loads nothing
+   *  (the learn flow loads the plain one itself). */
   private async gleicheKarte(geraet: string, erzwingen: boolean, basis: boolean): Promise<{ status: number; grund: string } | null> {
     const bisher = this.geladen.get(geraet) ?? 'einfach';
     let text = 'einfach', name = geraet;
-    let quelle: unknown = null;
-    if (modulPlatziert(this.ctx.projekt?.() ?? null)) {
-      try { quelle = JSON.parse(fs.readFileSync(path.join(this.opt.ordner, `${geraet}.json`), 'utf8')); } catch (e) { this.ctx.log({ typ: 'pult_karte', geraet, fehler: (e as Error).message }); return null; }
-      const r = loeseKarte(quelle, this.ctx.projekt?.() ?? null, this.opt.graphArt, this.opt.hostSlot);
-      if (r.aufgeloest > 0) { text = JSON.stringify(r.karte); name = geraet + AUFGELOEST; }
+    const projekt = this.ctx.projekt?.() ?? null, platziert = modulPlatziert(projekt);
+    if (basis || platziert) {
+      let karte: Karte | null = null, geaendert = false;
+      try { karte = JSON.parse(fs.readFileSync(path.join(this.opt.ordner, `${geraet}.json`), 'utf8')) as Karte; }
+      catch (e) { if (platziert) { this.ctx.log({ typ: 'pult_karte', geraet, fehler: (e as Error).message }); return null; } }
+      if (karte && platziert) {
+        const r = loeseKarte(karte, projekt, this.opt.graphArt, this.opt.hostSlot);
+        if (r.aufgeloest > 0) { karte = r.karte; geaendert = true; }
+      }
+      const mit = karte && basis ? mitPractice(karte, this.gelernt()) : null;
+      if (mit) { karte = mit; geaendert = true; }
+      if (geaendert) { text = JSON.stringify(karte); name = geraet + AUFGELOEST; }
     }
     if (!basis && text === 'einfach' && bisher === 'einfach') return null;
     if (!erzwingen && text === bisher) return null;

@@ -10,6 +10,7 @@ import { grundText } from '../../http/reasons.ts';
 import {
   alleInserts, MAX_SPUREN, SAMPLERATE, sucheSpur, type Clip, type Freeze, type Gruppe, type Projekt, type Return, type Spur,
 } from '../../project/model.ts';
+import { externeHoerbare } from '../../project/external.ts';
 import { istModulation } from '../../project/envelope.ts';
 import type { MidiAusgelassen } from '../../project/export_midi.ts';
 import { startKette, type StartLauf } from '../../project/machine_render.ts';
@@ -36,7 +37,7 @@ const STATUS: Record<string, number> = {
   kein_projekt: 409, ki_gestoppt: 409, beschaeftigt: 409, transport_laeuft: 409, nicht_geladen: 409, kein_kernstand: 409, deck_laeuft: 409,
   audio_fehlt: 409, veraltet: 409, wirt_fehlt: 409, wirt_fehler: 409, wirt_spiegel_fehler: 409, tempo_karte_nicht_aktiv: 409,
   merge_leer: 409, merge_gruppen: 409, merge_teil_solo: 409, merge_sends: 409, merge_inserts: 409, merge_freeze_noetig: 409, merge_andreas_spur: 409,
-  merge_keine_spur_frei: 409,
+  merge_keine_spur_frei: 409, external_not_rendered: 409,
   resample_leer: 409, resample_fehler: 502,                                  // 1.10 slice 7 (T6)
   freeze_fehler: 502, render_fehler: 502, export_host_ausfall: 502, export_luecke: 502,   // plan 1.11 T13
   keine_runde: 404, kandidaten_leer: 400, platz_leer: 409, runde_veraltet: 409, vergleich_steht: 409, kein_stammbaum: 409, spur_still: 409,   // FIND SOUND
@@ -57,6 +58,15 @@ export class AusgabeFehler extends Error {
 // Typangabe am Namen: nur so wertet TypeScript einen Aufruf als Ende des Pfads und verengt danach (this.arr, q, e ohne Non-Null-Assertion)
 export const fehl: (grund: string, text?: string, detail?: string) => never =
   (grund, text = '', detail = '') => { throw new AusgabeFehler(grund, text, detail); };
+
+/** Refuses a render while a hardware track would sound: its sound only exists on an input. `nur`: only these tracks count. */
+export function ohneHardware(p: Projekt, nur?: readonly string[]): void {
+  const x = externeHoerbare(p).find((s) => !nur || nur.includes(s.id));
+  if (x) {
+    fehl('external_not_rendered',
+      `track ${x.name} plays the hardware instrument ${x.device}, which cannot be rendered: record it from its input onto an audio track, then mute it`);
+  }
+}
 
 // ANALYZE: the tracks that sound in the render of these sources (the track and its key sources, the members of a group; a return or the master: every track)
 export function analyseBeteiligte(p: Projekt, quellen: AnalyseQuelle[]): Spur[] {
@@ -188,7 +198,7 @@ export async function spitzeDbVonF32(datei: string): Promise<number> {
 
 export { wirtLebt } from './instrument_host.ts';
 
-export const EXPORT_MAX_BEATS = 1024;
+export const EXPORT_MAX_BEATS = 2048;
 export const EXPORT_AUSKLANG_MAX = 64;   // longest optional export tail in beats
 // plan 1.11 task 13: an active host stage (a foreign plugin in its own process) cannot be rendered offline: the export is captured in real time
 export const brauchtEchtzeit = (p: Projekt): boolean => alleInserts(p).some((x) => x.insert.art === 'host' && x.insert.an);
@@ -289,7 +299,7 @@ export type ExportAntwort = Pick<RenderAntwort, 'frames' | 'spitze_db' | 'regler
     pm_limiter_stufen?: number; pm_limiter_db_max?: number; pm_limiter_db_p95?: number; dj_schluessel?: true; echtzeit?: true; dauer_s?: number }
   & { fluechtig?: true } & Lautheit
   & { abgaben?: AbgabeErgebnis[] }   // present exactly when the request carried `abgabe`, same order
-  & { cover?: string }   // present exactly when a cover was used: the copy of the image next to the master (<master>.cover.png|jpg)
+  & { cover?: string; cover_fehler?: string }   // with a cover: the copy of the image next to the master (<master>.cover.png|jpg), or why there is none
   // the three fields are present exactly when the request carried `ziel`; ziel_pruefung is the check of the master
   & { ziel?: LautheitZiel; ziel_pruefung?: ZielPruefung; ziel_ok?: boolean | null; ziel_regel?: ZielRegel };
 // What ziel_ok did with the numbers (wave 22 B5): the distances of the master (measured minus target, 0.1 dB, positive = louder), the tolerance used for each
@@ -414,12 +424,16 @@ export function stummImMix(p: Projekt, s: Spur): boolean {
 // the controls of the key sources of a plan (see reglerEinzeln): the tracks follow the project's own state, the key groups take fader, pan and mute from it
 function schluesselRegler(p: Projekt, sl: SchluesselPlan, r: Record<string, number>): void {
   for (const t of sl.spuren) spurGrund(p, t, r);
+  for (const t of sl.vor) r[`spur/${t.nr}/mute`] = t.mute ? 1 : 0;   // row `sc`: only the track's own mute stops its voices
   const solo = soloImMix(p);
   for (const g of sl.gruppen) {
     r[`grp/${g.nr}/fader`] = g.fader_db; r[`grp/${g.nr}/pan`] = g.pan; r[`grp/${g.nr}/mute`] = g.mute || (solo && !gruppeSoloKlingt(p, g)) ? 1 : 0;
   }
 }
 export const hatLane = (t: Spur): boolean => (t.automation ?? []).some((l) => l.ziel === 'fader' || l.ziel === 'mute' || l.ziel === 'solo');
+// is a group on the way to the master muted? A group takes no mute lane, so nothing un-mutes it.
+export const mutedThroughGroup = (p: Projekt, s: Spur): boolean =>
+  !!s.ausgang && [s.ausgang.id, ...vorfahren(p, s.ausgang.id)].some((id) => gruppeVon(p, id)?.mute);
 // a track that runs in an isolated render: the base value of its mute is the project's own state, except for a track with a fader/mute/solo lane (the lane can
 // un-mute it, E10: then the track's own mute only)
 function spurGrund(p: Projekt, t: Spur, r: Record<string, number>): void {

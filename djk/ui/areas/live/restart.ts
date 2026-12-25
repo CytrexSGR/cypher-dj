@@ -90,8 +90,10 @@ export function boxFxSchnappschuss(this: Oberflaeche): Wiederplan | null {
   // FX3 (the remix insert on fx/3): only its assignments live in the page server's state; the graph on fx/3 is in the graph plan below
   const zu3 = Object.entries(this.stand.fxZuweisung[2]).filter(([, an]) => an).map(([kanal]) => kanal);
   const fx3 = zu3.length > 0 ? { zuweisung: zu3, besitzer: this.fxVon(3) ?? 'cypher' } : null;
-  // channels of the open project's sound snapshot belong to the project restore (session.ts nachNeustart sends its knobs and graphs itself)
-  const projektKanaele = (this.proj?.zugang.offen()?.projekt.baukasten ?? []).map((e) => bkDefVonId(e.id)?.kanal ?? '');
+  // channels of the open project's sound snapshot that hold the saved graph belong to the project restore (session.ts nachNeustart loads it
+  // itself); a channel that holds another graph since the save is restored from here
+  const projektKanaele = (this.proj?.zugang.offen()?.projekt.baukasten ?? []).map((e) => [bkDefVonId(e.id)?.kanal ?? '', e.graph])
+    .filter(([kanal, graph]) => this.stand.graphen_geladen[kanal] === graph).map(([kanal]) => kanal);
   const graphen = graphenNachNeustart(this.stand.graphen_geladen, this.graphBesitzer, projektKanaele);
   // t_7f487235: an empty snapshot (the stand was cleared by a restart that was too fast) falls back to the plan that is still waiting
   const leer = fx.length === 0 && fx3 === null && graphen.length === 0;

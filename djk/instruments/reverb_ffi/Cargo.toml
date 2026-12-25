@@ -30,3 +30,5 @@ saett_dsp = { path = "../sat_dsp" }
 hall_ffi = { path = ".", features = ["fehlerinjektion"] }
 rb338 = { path = "../rb338" }
 nih_plug = { workspace = true }
+# the factory presets in tests/bk_rest.rs
+serde_json = "1"

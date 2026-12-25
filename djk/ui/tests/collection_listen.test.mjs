@@ -93,3 +93,10 @@ test('Art-Prüfung auch OHNE Katalog: der typ kommt dann aus der Mediathek (Revi
   assert.equal((await post(s.url, `/sammlungen/${pl}/posten`, { art: 'track', material_id: mid(5) })).code, 201, 'Track in Playlist');
   assert.equal((await post(s.url, `/sammlungen/${ll}/posten`, { art: 'loop', material_id: mid(14) })).code, 201, 'Loop in Loop-Liste');
 });
+
+test('a refusal of the set routes says in English what is wrong', async (t) => {
+  const s = await stapel(t, { sammlungen: ordner(t) });
+  const r = await post(s.url, '/sammlungen', { name: 'n'.repeat(81), art: 'set' });
+  assert.deepEqual([r.code, r.j.fehler], [400, 'name_ungueltig']);
+  assert.match(r.j.text, /1 to 80 characters/);
+});

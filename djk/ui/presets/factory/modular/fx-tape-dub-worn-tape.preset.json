@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Tape Dub / Worn Tape",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-tape-dub",
+ "werte": {
+  "knob1": 0.3538,
+  "knob2": 0.5,
+  "knob3": 0.5,
+  "knob4": 0.3333,
+  "knob5": 0.3786,
+  "knob6": 0.5,
+  "knob7": 0.5215,
+  "knob8": 0.7647,
+  "knob9": 0.9,
+  "knob10": 0.5989
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "tape",
+  "charakter": [
+   "dirty",
+   "warm",
+   "wet"
+  ],
+  "genre": [
+   "dub",
+   "downtempo",
+   "dubstep",
+   "breaks"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "Heavy wow and drive: the repeats wobble out of tune and crumble like an old loop."
+ },
+ "tags": [
+  "fx-tape-dub"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

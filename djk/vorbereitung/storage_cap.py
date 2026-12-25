@@ -1,4 +1,4 @@
-"""The limits of the track store and its eviction: `python3 -m vorbereitung storage [--apply | --restore]`.
+"""The limits of the track store and its eviction: `python3 -m vorbereitung storage [--apply [--when-quiet] | --restore]`.
 
 Limits (settings): the store holds at most CYPHERDJ_STORAGE_CAP_GB (default 80) and its file system keeps at least CYPHERDJ_STORAGE_MIN_FREE_GB
 (default 40) free. Eviction is OFF unless CYPHERDJ_STORAGE_EVICTION is switched on; without `--apply` the command only reports and writes nothing.
@@ -13,6 +13,8 @@ report says `unreachable` (the disk is filled by something else).
 Removal: under the locks of the track (`ablage/track_lock.py`) the unit is renamed into `<store>/.trash`, its index rows go, the references are read
 again, and only then it is deleted. A run that dies in between leaves the unit in `.trash`; `--restore` (no switch needed) or the next `--apply` puts
 it back.
+
+Stem versions have their own clean-up beside this one, with its own limit and without the switch: `stem_cleanup.py`.
 """
 from __future__ import annotations
 
@@ -36,10 +38,11 @@ import ablage as _table
 from ablage.track_lock import store_lock, track_lock
 from quellen.file import QuellenFehler, lies, pfad_fuer
 
-from . import paths as pfade
+from . import paths as pfade, quiet as ruhe
 
 GB = 10**9
 CAP_GB, MIN_FREE_GB = 80, 40
+STEMS_CAP_GB = 40                                  # all generated stem versions together
 ENV_CAP, ENV_FREE, ENV_SWITCH = "CYPHERDJ_STORAGE_CAP_GB", "CYPHERDJ_STORAGE_MIN_FREE_GB", "CYPHERDJ_STORAGE_EVICTION"
 TRASH, LOCK, USED = ".trash", ".storage.lock", "used"
 _MID = re.compile(r"[0-9a-f]{16}")
@@ -65,6 +68,7 @@ class Busy(Exception):
 class Limits:
     cap_bytes: int
     min_free_bytes: int
+    stems_bytes: int = STEMS_CAP_GB * GB
 
 
 @dataclass(frozen=True)
@@ -322,12 +326,8 @@ def _copy_runs(name: str) -> bool:
     return True
 
 
-def _collect(places: Places) -> _Refs:
-    refs = _Refs()
-    seen: set = set()
-    forbidden = {os.path.realpath(places.store), os.path.realpath(places.content)}
-    for root in places.references:
-        _walk(root, refs, seen, forbidden, os.path.realpath(places.store))
+def _loaded(places: Places, refs: _Refs) -> None:
+    """What is (or was lately) on a deck: the working stocks."""
     for folder in places.loaded:
         def failed(err: OSError) -> None:
             if not isinstance(err, FileNotFoundError):
@@ -338,6 +338,15 @@ def _collect(places: Places) -> _Refs:
                     refs.add(mid, "loaded")
                 if name.startswith(".kopie-") and not any(_ids(name)) and _copy_runs(name):
                     refs.blockers.append(f"loaded: a copy is in progress and its track cannot be told: {name}")
+
+
+def _collect(places: Places) -> _Refs:
+    refs = _Refs()
+    seen: set = set()
+    forbidden = {os.path.realpath(places.store), os.path.realpath(places.content)}
+    for root in places.references:
+        _walk(root, refs, seen, forbidden, os.path.realpath(places.store))
+    _loaded(places, refs)
     try:
         for w in lies(places.quellen).wurzeln:
             folder = pfad_fuer(w, places.host)
@@ -747,6 +756,20 @@ def _recheck(places: Places, unit: Unit, moved: _Trashed, cache: dict) -> set:
     return reasons | ({"blocked"} if refs.blockers else set())
 
 
+def apply_when_needed(places: Places, lim: Limits, *, enabled: bool, free: int | None = None) -> Report:
+    """`apply`, but a store that meets its limits is only measured (and what an interrupted run left is put back). `plan` reads every reference and
+    hashes every source, which the run before every preparation would pay for nothing."""
+    if enabled and places.store.is_dir():
+        with _whole_store(places):
+            r = Report(restored=_recover(places, finish=True))
+            _trash_state(places, r)
+            r.store_bytes = _size(places.store) - r.trash_bytes
+            r.free_bytes = shutil.disk_usage(places.store).free if free is None else free
+            if max(r.store_bytes - lim.cap_bytes, lim.min_free_bytes - r.free_bytes) <= 0:
+                return r
+    return apply(places, lim, enabled=enabled, free=free)
+
+
 def apply(places: Places, lim: Limits, *, enabled: bool, free: int | None = None) -> Report:
     """Removes what the limits ask for, when eviction is switched on."""
     if not enabled:
@@ -812,14 +835,21 @@ def cli(argv: list[str], env=None) -> int:
     what = p.add_mutually_exclusive_group()
     what.add_argument("--apply", action="store_true", help=f"remove what the limits ask for (needs {ENV_SWITCH}=1)")
     what.add_argument("--restore", action="store_true", help="put back what an interrupted run left in .trash")
+    p.add_argument("--when-quiet", action="store_true", help="with --apply: do nothing while the studio sounds or measures (the gate of the run)")
     try:
         a = p.parse_args(argv)
     except SystemExit as e:
         return int(e.code or 0)
     e = _settings(dict(os.environ if env is None else env))
+    if a.apply and a.when_quiet:
+        instance = e.get("CYPHERDJ_INSTANZ", "") or ""
+        verdict = ruhe.pruefe(instance, pause=Path(pfade.zustand_ordner(None, e)) / pfade.PAUSE)
+        if not verdict.still:                                # the next run of the service asks again
+            print(json.dumps({"mode": "apply", "waiting": verdict.grund}))
+            return 0
     try:
         places, lim = default_places(e), limits(e)
-        r = restore(places) if a.restore else apply(places, lim, enabled=enabled(e)) if a.apply else plan(places, lim)
+        r = restore(places) if a.restore else apply_when_needed(places, lim, enabled=enabled(e)) if a.apply else plan(places, lim)
     except (ValueError, KeyError, Disabled, Refused) as err:
         print(f"vorbereitung storage: {err}", file=sys.stderr)
         return 2

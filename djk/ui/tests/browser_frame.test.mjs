@@ -76,3 +76,22 @@ test('ansichtVon: GRAPH is its own view for the drawer (closed by default), not 
   assert.equal(ansichtVon(body('tracker')), 'tracker');
   assert.equal(liesOffen(null, 'graph'), false);
 });
+
+test('B taken by the page before (the draw mode of PRODUCTION) does not fold the browser too; the button names the key only where it folds', async () => {
+  const { installiere, attrappe } = await import('./helpers/pages_mock.mjs');
+  installiere({ html: '<body><button id="browser-knopf"></button><div id="browser" hidden></div></body>' });
+  const tasten = [];
+  document.addEventListener = (art, f) => { if (art === 'keydown') tasten.push(f); };
+  const such = document.querySelector;
+  document.querySelector = (sel) => (sel === '.b-dialog-huelle' ? null : such(sel));   // the stand-in makes up what is missing: no modal is open
+  const { bindeBrowser } = await import('../public/browser/browser.js');
+  attrappe.body.classList.add('produktion');
+  const antwort = async () => ({});
+  bindeBrowser({ hole: () => ({ holeGet: antwort, holeJson: antwort, melde() {} }) });
+  const b = (defaultPrevented) => { for (const f of tasten) f({ key: 'b', target: { closest: () => null }, defaultPrevented, preventDefault() {} }); };
+  b(true);
+  assert.equal(attrappe.body.classList.contains('browser-zu'), false, 'the draw mode took the key');
+  b(false);
+  assert.equal(attrappe.body.classList.contains('browser-zu'), true, 'a free B still folds');
+  assert.equal(document.querySelector('#browser-knopf').title, 'Show or hide the browser');
+});

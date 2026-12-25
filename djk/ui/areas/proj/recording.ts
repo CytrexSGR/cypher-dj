@@ -22,7 +22,7 @@ import { json } from '../../http/transport.ts';
 import { grundText } from '../../http/reasons.ts';
 import { aendereStand } from '../../project/state.ts';
 import {
-  eingangsCode, leseMidiDatei, midiDurchlaufZahlen, midiTakeNoten, nehmeMidiAuf, nehmeTakeAuf, schreibeWavAusF32, TakeFehler, type MidiTakeAngabe,
+  eingangsCode, leseMidiDatei, midiDurchlaufZahlen, midiTakeNoten, nehmeMidiAuf, nehmeTakeAuf, schreibeWavAusF32Stueckweise, TakeFehler, type MidiTakeAngabe,
 } from '../../project/recording.ts';
 import { aufnahmeVon, MAX_BEAT, MAX_SPUREN, type EingangExtern, type EingangIntern, type Projekt, type SpurAufnahme } from '../../project/model.ts';
 import { quittungsFristMs } from './recording_deadline.ts';
@@ -502,7 +502,7 @@ export class Aufnahme {
     if (!l.abschluss) {
       if (!l.laufend) await this.zugang.transport({ aktion: 'stopp' }, quelle);
       else if (l.quelle === 'andreas' && quelle === 'cypher') {
-        throw new ProjFehler(409, 'transport_laeuft', { text: 'a recording Andreas started is running; Cypher stops only a recording she started' });
+        throw new ProjFehler(409, 'transport_laeuft', { text: 'a recording the human started is running; Cypher stops only a recording she started' });
       } else await this.kern('/k/rec/stopp', {});
     }
     try { return await this.beende(l); } finally { if (this.letzte?.kennung === l.kennung) this.letzte.geliefert = true; }
@@ -543,21 +543,32 @@ export class Aufnahme {
 
   // `meldungen` are the reports of the audio tracks of the run in their order, `midi` the one report of the MIDI take (null when no instrument track took part)
   private async uebernehmen(l: Lauf, meldungen: (Meldung | null)[], midi: Meldung | null = null): Promise<Antwort> {
+    const vorher = this.zugang.offen();
+    if (!vorher) throw new ProjFehler(409, 'kein_projekt');
+    // First all WAVs, in pieces: a long take is hundreds of MB and the page server stays free meanwhile. The project is read only afterwards, so edits made
+    // during the conversion stay (the recording lock keeps it the same project).
+    const audio = l.spuren.filter((s) => s.art === undefined);
+    const wavPfad = (s: LaufSpur): string => path.join(vorher.ordner, 'aufnahmen', `take-${l.kennung}-${s.nr}.wav`);
+    const gewandelt: ({ frames: number; sha256: string } | { wurf: unknown } | null)[] = [];
+    for (const [i, s] of audio.entries()) {
+      const roh = path.join(this.zugang.arbeitsordner(), `aufnahme-${s.nr}-${l.kennung}.f32`);
+      if (!meldungen[i] || !fs.existsSync(roh)) { gewandelt.push(null); continue; }
+      try { gewandelt.push(await schreibeWavAusF32Stueckweise(roh, wavPfad(s))); } catch (e) { gewandelt.push({ wurf: e }); }
+    }
     const o = this.zugang.offen();
     if (!o) throw new ProjFehler(409, 'kein_projekt');
     const meta = { quelle: l.quelle, label: `Record ${l.spuren.map((s) => s.name).join(', ')}` };
     const ergebnis: Record<string, unknown>[] = [];
     let neu: Projekt = structuredClone(o.projekt);
-    l.spuren.filter((s) => s.art === undefined).forEach((s, i) => {
-      const m = meldungen[i];
-      const roh = path.join(this.zugang.arbeitsordner(), `aufnahme-${s.nr}-${l.kennung}.f32`);
-      if (!m || !fs.existsSync(roh)) {   // Status 2 (abgebrochen) sendet der Kern nie (abbrechen() meldet nicht); der Zweig bleibt für später
+    audio.forEach((s, i) => {
+      const m = meldungen[i], w = gewandelt[i];
+      if (!m || !w) {   // Status 2 (abgebrochen) sendet der Kern nie (abbrechen() meldet nicht); der Zweig bleibt für später
         ergebnis.push({ spur_id: s.id, fehler: 'datei_fehlt', text: 'the take file is missing; nothing was placed on the track' });
         return;
       }
-      const wav = path.join(o.ordner, 'aufnahmen', `take-${l.kennung}-${s.nr}.wav`);
+      const wav = wavPfad(s);
       try {
-        const w = schreibeWavAusF32(roh, wav);
+        if ('wurf' in w) throw w.wurf;
         if (w.frames === 0) {   // jedes Gründe-Literal braucht ein text daneben (proj_reasons_text.test.mjs, N9)
           ergebnis.push({ spur_id: s.id, fehler: 'leer', text: 'the take contains no audio; the file is kept', datei: wav });
           return;

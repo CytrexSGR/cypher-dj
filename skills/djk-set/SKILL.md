@@ -32,6 +32,7 @@ that sends the master out. The page server decides; you read its refusal.
 | You want to | Tool and action | Level | Detail |
 |---|---|---|---|
 | add a music folder, scan it | `bibliothek_ordner` `dazu`, `einlesen`, `stand` | write | below, "Library" |
+| bring cues and playlists from another DJ program | `bibliothek_nml` | read / write, **ask first** | below, "Library" |
 | find doubles, broken or missing files | `bibliothek_pflege` `bericht` | read | below, "Library" |
 | hide a copy in the library browser | `bibliothek_pflege` `ausblenden` | write, **ask first** | below |
 | see what is prepared, run the night preparation | `vorbereitung` | read / write | below, "Preparation" |
@@ -70,6 +71,10 @@ The media library is the list of music folders the studio knows. Reading it neve
 - `ausblenden` / `einblenden {material_ids}` (1 to 2000 ids of 16 hex characters) hides or shows copies in the library browser. It is reversible and touches no file. **Ask the human first, with the list of the copies you would hide and
   the one you keep.** `bibliothek_pflege` never moves, deletes or tags a file; if the human wants a file gone, say so.
   The separate tool `tags` writes tags into the studio's own store, never into the file.
+- `bibliothek_nml {pfad}` reads a collection.nml file of another DJ program and says what is in it, without writing. Tell the
+  human the `sentence`; only after their yes call it again with `uebernehmen: true`. Playlists and 4 and 5 star tracks become
+  collections, keys and short comments fill empty tags, cues and loops appear on the pads when a prepared track is loaded
+  (their beat grids are not taken: ours stays). Tracks not in the library yet: add the folder, then read the file again.
 
 ## Preparation: two different things
 

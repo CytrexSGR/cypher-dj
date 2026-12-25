@@ -38,13 +38,14 @@ case "\$1" in
   is-active) if [ -e "$AKTIV/\$2" ]; then echo active; else echo inactive; exit 3; fi;;
   start) touch "$AKTIV/\$2";;
   stop) [ -n "\${STUB_STOP_RC:-}" ] && exit "\$STUB_STOP_RC"; rm -f "$AKTIV/\$2";;
-  show) [ -f "$EXECS/\${@: -1}" ] && cat "$EXECS/\${@: -1}";;
+  show) f="$EXECS/\${@: -1}"; [[ " \$* " == *" MainPID "* ]] && f="\$f.pid"; [ -f "\$f" ] && cat "\$f";;
 esac
 exit 0
 STUB
 cat > "$T/stub/systemd-run" <<STUB
 #!/usr/bin/env bash
 echo "systemd-run \$*" >> "$LOG"
+{ printf '[%s]' "\$@"; echo; } >> "$LOG.args"
 for a in "\$@"; do case "\$a" in --unit=*) touch "$AKTIV/\${a#--unit=}.service";; esac; done
 exit 0
 STUB
@@ -106,6 +107,10 @@ rm -f "$AKTIV"/cypherdj-erzeuger*
 baustein --instanz h strudel an --trocken
 [ "$RC" = 0 ] && [ "$(cat "$T/out" | grep '^systemd-run')" = "$GOLD" ] && ! grep -q '^systemd-run' "$LOG" && [ ! -e "$AKTIV/cypherdj-erzeuger-h.service" ]
 pruef $? "B2 --trocken prints the same three lines and starts nothing"
+# B2c a djk folder handed in through a symbolic link: the lines carry the real path (node --permission refuses to walk a link outside its grant)
+ln -s "$T" "$T/linked"
+"${ENV[@]}" DJK="$T/linked/djk" "$PK/djk-baustein" --instanz h strudel an --trocken > "$T/out" 2> "$T/err"; RC=$?
+[ "$RC" = 0 ] && [ "$(grep '^systemd-run' "$T/out")" = "$GOLD" ]; pruef $? "B2c a linked DJK folder gives the generator lines with the real path (rc $RC)"
 
 # B3
 rm -f "$AKTIV"/cypherdj-erzeuger*; touch "$AKTIV/cypherdj-wirt-bass-h.service"
@@ -188,6 +193,18 @@ pruef $? "B7 only the lines of the stopped hosts are gone from kanten (other ins
 R2=$(grep '^systemd-run' "$LOG" | grep -- '--unit=cypherdj-erzeuger2-h'); R3=$(grep '^systemd-run' "$LOG" | grep -- '--unit=cypherdj-erzeuger3-h')
 [ -n "$R2" ] && [ -n "$R3" ] && ! grep '^systemd-run' "$LOG" | grep -q -- '--ziel' && grep -q -- '--abo-port 55161 --kit battery --name erzeuger2' <<<"$R2"
 pruef $? "B7 erzeuger2 and erzeuger3 are restarted without --ziel, other arguments kept"
+# B7 the running process is the truth: a path with a blank stays one argument, the Strudel folder of the unit goes with the restart
+env STRUDEL_PAKETE='/own folder/strudel' bash -c 'exec -a /usr/bin/node python3 -c "import time; time.sleep(120)" "$@"' _ \
+  '--allow-fs-read=/own folder/strudel' --abo-port 55161 --kit battery --ziel midi:1:1 --name erzeuger2 --strom 2 &
+LAEUFT=$!; sleep 0.5
+touch "$AKTIV/cypherdj-erzeuger2-h.service"; echo "$LAEUFT" > "$EXECS/cypherdj-erzeuger2-h.service.pid"; rm -f "$AKTIV/cypherdj-erzeuger3-h.service"
+echo '{ path=/usr/bin/node ; argv[]=/usr/bin/node --allow-fs-read=/own folder/strudel --ziel midi:1:1 ; ignore_errors=no }' > "$EXECS/cypherdj-erzeuger2-h.service"
+: > "$LOG"; : > "$LOG.args"
+"${ENV3[@]}" "$PKE/djk-instrumente" --instanz h stopp > "$T/out" 2>&1; RC=$?
+kill "$LAEUFT" 2>/dev/null; rm -f "$EXECS/cypherdj-erzeuger2-h.service.pid"
+R2=$(grep -- '--unit=cypherdj-erzeuger2-h' "$LOG.args")
+[ "$RC" = 0 ] && grep -qF '[--setenv=STRUDEL_PAKETE=/own folder/strudel]' <<<"$R2" && grep -qF '[--allow-fs-read=/own folder/strudel][--abo-port][55161][--kit][battery][--name]' <<<"$R2" && ! grep -qF '[--ziel]' <<<"$R2"
+pruef $? "B7 restart keeps arguments with blanks and STRUDEL_PAKETE (rc $RC)"
 : > "$LOG"
 "${ENV3[@]}" "$PKE/djk-instrumente" --instanz h stopp arr1 > "$T/out" 2>&1; RC=$?
 [ "$RC" = 0 ] && grep -qx 'systemctl --user stop cypherdj-wirt-arr1-h.service' "$LOG" && ! grep -q 'systemd-run\|erzeuger' "$LOG" && ! grep -q 'wirt-arr1-h:' "$K" && [ "$(wc -l < "$K")" = 1 ] && grep -qx 'cypherdj-wirt-bass:events-in'$'\t''cypherdj-kern:midi_aus_1' "$K"

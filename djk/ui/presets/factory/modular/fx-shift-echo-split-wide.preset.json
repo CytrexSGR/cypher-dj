@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Shift Echo / Split Wide",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-shift-echo",
+ "werte": {
+  "knob1": 0.3333,
+  "knob2": 0.527,
+  "knob3": 0.6,
+  "knob4": 0.4035,
+  "knob5": 0.5,
+  "knob6": 0.5,
+  "knob7": 0.6109,
+  "knob8": 0.6742,
+  "knob9": 0.25,
+  "knob10": 0.3333,
+  "knob11": 1.0
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "dub",
+  "charakter": [
+   "wide",
+   "airy",
+   "wet"
+  ],
+  "genre": [
+   "techno",
+   "minimal",
+   "dnb",
+   "dub"
+  ],
+  "einsatz": [
+   "build",
+   "breakdown"
+  ],
+  "energie": 3,
+  "text": "Left climbs while right sinks, on the eighth: hats and stabs open into stereo, the lows stay in the middle."
+ },
+ "tags": [
+  "fx-shift-echo"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

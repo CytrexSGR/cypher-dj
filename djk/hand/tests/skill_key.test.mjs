@@ -32,6 +32,12 @@ for (const [name, datei] of Object.entries(DATEIEN)) {
   });
 }
 
+test('studio-gotchas says a beat FX goes on one stream with fx_zuweisung erz/<n>', () => {
+  const text = fs.readFileSync(path.join(SKILLS, 'djk-live', 'references', 'studio-gotchas.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.doesNotMatch(text, /cannot be put on one Strudel stream/);
+  assert.match(text, /fx_zuweisung \{einheit: 1, kanal: "erz\/3", an: true\}/);
+});
+
 test('production recipe: the utility stage comes before lim in the command list', () => {
   const text = fs.readFileSync(DATEIEN.production, 'utf8');
   const u = text.indexOf('"art": "utility"');

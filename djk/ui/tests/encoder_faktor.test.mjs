@@ -103,3 +103,11 @@ test('faktor: the route body is checked: 0.25..8 or null, alone, on a place that
   assert.equal(setzeController(k, 'andreas', { platz: 1, encoder_faktor: 0.25 }).midi.encoder_faktor, 0.25);
   assert.equal(setzeController(k, 'andreas', { platz: 2, encoder_faktor: 8 }).controller[0].encoder_faktor, 8);
 });
+
+// The core takes "endlos" and "faktor" on a control row only; one such field on a page target refuses the whole table of the place.
+test('faktor: a page target of the server (the morph fader, a behaviour knob) gets no endlos and no faktor', () => {
+  const f = faktorFuerPlatz(konfig(LC3, LK), 1);
+  for (const ziel of ['modul/desk/morph', 'modul/strudel/verhalten/kopplung']) {
+    assert.deepEqual(f({ nachricht: { typ: 'cc', kanal: 0, nr: 13 }, ziel, art: 'absolut' }), {}, ziel);
+  }
+});

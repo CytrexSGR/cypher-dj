@@ -99,8 +99,8 @@ def baue(o, fall):
     wd = t_e + (wd_ms or 200) * 10**6
     with open(os.path.join(o, "journal.txt"), "w") as f:
         if fall == "haenger_selbst":
-            f.write(f"[{wd // 10**9}.{(wd % 10**9) // 1000:06d}] h cypherdj-kern[2]: Selbst-Waechter: SIGKILL an 1, "
-                    "w steht seit 50.2 ms bei 123\n")
+            f.write(f"[{wd // 10**9}.{(wd % 10**9) // 1000:06d}] h cypherdj-kern[2]: Selbst-Waechter: SIGKILL to 1, "
+                    "w has stood for 50.2 ms at 123: the process is stopped\n")
         elif ev[0]["art"] == "stop":
             f.write(f"[{wd // 10**9}.{(wd % 10**9) // 1000:06d}] h systemd[1]: cypherdj-kern-a.service: "
                     "Watchdog timeout (limit 200ms)!\n")

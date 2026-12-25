@@ -298,6 +298,31 @@ test('a running chain is stored and started again', async (t) => {
   assert.deepEqual(stand['1'].kette.muster, [1, 2]);
 });
 
+// "place 2 stays as it is, its strip too": the effects on that strip are part of the strip. What the load takes off elsewhere, it says.
+for (const [db, action] of [[0, 'refused'], [-200, 'left']]) {
+  test(`a load leaves the effects of a place it ${action} and names the ones it takes off elsewhere`, async (t) => {
+    const s = await setup(t);
+    s.o.setzeGraphenGeladen({ 'deck/1': 'fx-a' });
+    s.o.stand.regler['deck/2.3/on'] = 1;
+    await s.save('a');
+    await s.machine(2);
+    s.open('deck/2', db);
+    s.running(2, 1, 1);
+    const kept = { 'deck/2': 'fx-b', 'deck/2.3': 'fx-c' };
+    s.o.setzeGraphenGeladen({ 'deck/1': 'fx-a', ...kept, 'fx/3': 'fx-tape-dub', 'erz/5': 'dub-siren' });
+    s.o.stand.regler['deck/2.3/on'] = 0;
+    const writes = [];
+    s.o.graphSetzen = async (d) => { writes.push([d.kanal, d.name]); return { code: 200, j: { ok: true } }; };
+    const r = await s.load('a');
+    assert.equal(entry(r, 2).action, action, JSON.stringify(r));
+    assert.deepEqual(writes.sort(), [['erz/5', ''], ['fx/3', '']], JSON.stringify(r));
+    assert.ok(!r.regler.some((p) => p.startsWith('deck/2')), `no row of the kept strip or its slots moves: ${JSON.stringify(r.regler)}`);
+    assert.deepEqual(r.graphen, [], 'nothing was loaded');
+    assert.deepEqual(r.graphen_entfernt.map((x) => [x.kanal, x.name]).sort(), [['erz/5', 'dub-siren'], ['fx/3', 'fx-tape-dub']]);
+    assert.ok(r.graphen_entfernt.every((x) => typeof x.titel === 'string' && x.titel !== ''), JSON.stringify(r.graphen_entfernt));
+  });
+}
+
 test('a machine that runs behind a closed strip and is not in the scene keeps its strip closed', async (t) => {
   const s = await setup(t);
   s.open('deck/1', -3);

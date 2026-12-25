@@ -1,17 +1,18 @@
-// S19 (MIDI learn): the flow of one assignment. The page asks to learn a graph knob (scharf), the kern is armed (/k/lernen), the first CC
-// on midi_ein_1 comes back as /e/gelernt, the store writes lernen.json and the kern reloads it (/k/mapping geraet "lernen"). The state
+// S19 (MIDI learn): the flow of one assignment. The page asks to learn a target (scharf), the kern is armed (/k/lernen: an 1 for a knob, an 2 for
+// a switch or action, then a pad or button press counts), the first CC or press on midi_ein_1 comes back as /e/gelernt (nr 128 and up: a note), the store writes lernen.json and the kern reloads it (/k/mapping geraet "lernen"). The state
 // "armed" lives here, not in the kern: the kern only knows the id. A capture whose id is not the current arming is stale and dropped.
 // The kern reports on which raw input the CC came (/e/gelernt quelle 1..8 = midi_ein_1..8): that is the controller place, and the assignment
 // goes into the table of that place.
 // Every outcome goes out as SSE {a:'lernen', f:{stand, pfad, ...}} so every open page follows.
 import type { BereichKontext } from '../../http/router.ts';
 import { LernFehler, lernName, type Art, type ErsetzModus, type ErsetzOpt, type LernSpeicher, type MakroEintrag, type Neu, type Typ } from './store.ts';
+import { zielArt } from './targets.ts';
 
 export interface Zeit { setzen(f: () => void, ms: number): unknown; loeschen(h: unknown): void }
 // kartenName: the name the kern is asked to load for a table. The page server writes a resolved copy <table>.aufgeloest.json (erz/<n> targets turned into
 // spur/<nr>, pult_map.ts) and the kern takes it for the slot of its table (net.cpp lern_slot); the hook gives the resolved name when the copy is current
 // for this table, else the plain name. Without the hook the plain name is loaded.
-export interface AblaufOptionen { fristMs?: number; zeit?: Zeit; kartenName?: (name: string) => string | Promise<string> }
+export interface AblaufOptionen { fristMs?: number; zeit?: Zeit; kartenName?: (name: string) => string | Promise<string>; holdKnob?: (pfad: string) => boolean }
 type Ausgang = { stand: 'fertig' | 'ohne_antwort' } | { stand: 'abgelehnt'; grund: string; text?: string };
 interface Wartet { pfad: string; id: number; gen: number | null; timer: unknown }
 
@@ -29,6 +30,7 @@ export class LernAblauf {
   private readonly fristMs: number;
   private readonly zeit: Zeit;
   private readonly kartenName: (name: string) => string | Promise<string>;
+  private readonly holdKnob: (pfad: string) => boolean;
   private readonly ctx: BereichKontext;
   private readonly speicher: LernSpeicher;
   constructor(ctx: BereichKontext, speicher: LernSpeicher, opt: AblaufOptionen = {}) {
@@ -36,15 +38,17 @@ export class LernAblauf {
     this.speicher = speicher;
     this.fristMs = opt.fristMs ?? 20000;
     this.kartenName = opt.kartenName ?? ((n) => n);
+    this.holdKnob = opt.holdKnob ?? (() => false);
     this.zeit = opt.zeit ?? { setzen: (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; }, loeschen: (h) => clearTimeout(h as NodeJS.Timeout) };
   }
 
   lage(): { pfad: string; frist_ms: number } | null { return this.wartet ? { pfad: this.wartet.pfad, frist_ms: this.fristMs } : null; }
 
-  // Arm the kern for this knob. A second call replaces the first (the kern takes the new id).
+  // Arm the kern for this target. A second call replaces the first (the kern takes the new id).
   scharf(pfad: string): void {
     this.entwaffne(false);
-    const id = this.ctx.sende('/k/lernen', { an: 1 });
+    const tasten = zielArt(pfad) !== 'regler' || this.holdKnob(pfad);
+    const id = this.ctx.sende('/k/lernen', { an: tasten ? 2 : 1 });
     const timer = this.zeit.setzen(() => this.ablauf(id), this.fristMs);
     this.wartet = { pfad, id, gen: this.gen, timer };
   }
@@ -92,13 +96,17 @@ export class LernAblauf {
     if (!w || num(f.id) !== w.id) return;   // stale: not the current arming
     this.zeit.loeschen(w.timer);
     this.wartet = null;
-    const pfad = w.pfad, kanal = num(f.kanal), nr = num(f.nr), platz = num(f.quelle);
+    const note = num(f.nr) >= 128;
+    const pfad = w.pfad, kanal = num(f.kanal), nr = num(f.nr) % 128, platz = num(f.quelle);
+    // a knob keeps the default (a CC "absolut"); a pad or button is a press (a hold switch: speichere() makes it held)
+    const typ: Typ = note ? 'note' : 'cc';
+    const quelle = this.holdKnob(pfad) ? { typ } : zielArt(pfad) === 'regler' ? {} : { typ, art: 'taste' as const };
     if (platz >= 2) this.mehrPlaetze = true;
     if (platz === 0) { this.ctx.verteile({ a: 'lernen', f: { stand: 'hand_in', pfad, kanal, nr, text: HAND_IN_TEXT } }); return; }
     // `belegt` (the base mapping of the console uses this CC and channel) is not a reason to refuse: a controller place has its own port and its own table,
     // so the same numbers on the console's device do not meet it. (Until 2026-11-18 this was refused: CC 14 on channel 1 is the master fader of the
     // APC20, and encoder 2 of a Launch Control could not be learned.)
-    this.kette = this.kette.then(() => this.speichere(pfad, kanal, nr, platz)).catch((e) => this.ctx.log({ typ: 'lernen_fehler', fehler: (e as Error)?.message ?? String(e) }));
+    this.kette = this.kette.then(() => this.speichere(pfad, kanal, nr, platz, quelle)).catch((e) => this.ctx.log({ typ: 'lernen_fehler', fehler: (e as Error)?.message ?? String(e) }));
   }
 
   // Delete one assignment and reload the table.
@@ -113,7 +121,7 @@ export class LernAblauf {
   // Assign a CC or a note to a target without a capture (the page picked the control from a layout): the same write, kern reload and events as a capture.
   // `quelle` is what the control sends and how the kern reads it (typ and art default to a CC "absolut"; the route decides them from the target).
   // Resolves with how it ended ('fertig', 'ohne_antwort': files kept, the kern loads them at its next start) and rejects with a LernFehler when it was refused.
-  setze(pfad: string, kanal: number, nr: number, platz: number, quelle: { typ?: Typ; art?: Art } = {}): Promise<'fertig' | 'ohne_antwort'> {
+  setze(pfad: string, kanal: number, nr: number, platz: number, quelle: { typ?: Typ; art?: Art; hold?: true } = {}): Promise<'fertig' | 'ohne_antwort'> {
     const lauf = this.kette.then(async () => {
       const r = await this.speichere(pfad, kanal, nr, platz, quelle);
       if (r.stand === 'abgelehnt') throw r.grund === 'lernen_datei_kaputt' ? new LernFehler(r.grund, 409) : r.grund === 'lernen_makro_auf_knopf' ? new LernFehler(r.grund, 409, r.text) : new LernFehler('lernen_abgelehnt', 409, `the assignment was refused (${r.grund}); nothing was changed`);
@@ -143,9 +151,11 @@ export class LernAblauf {
     return lauf;
   }
 
-  private async speichere(pfad: string, kanal: number, nr: number, platz: number, quelle: { typ?: Typ; art?: Art } = {}): Promise<Ausgang> {
+  private async speichere(pfad: string, kanal: number, nr: number, platz: number, quelle: { typ?: Typ; art?: Art; hold?: true } = {}): Promise<Ausgang> {
     let plaetze: number[];
-    try { plaetze = this.speicher.zuordne({ pfad, kanal, nr, platz, ...quelle }); } catch (e) {
+    // a captured button on a hold switch is held, not read as a knob position
+    const held = quelle.art === undefined && this.holdKnob(pfad) ? { art: 'taste' as const, hold: true as const } : {};
+    try { plaetze = this.speicher.zuordne({ pfad, kanal, nr, platz, ...quelle, ...held }); } catch (e) {
       const grund = e instanceof LernFehler ? e.grund : 'intern';
       this.ctx.verteile({ a: 'lernen', f: { stand: 'abgelehnt', pfad, grund, ...(e instanceof LernFehler && e.text ? { text: e.text } : {}) } });
       return { stand: 'abgelehnt', grund, ...(e instanceof LernFehler && e.text ? { text: e.text } : {}) };

@@ -1,0 +1,55 @@
+{
+ "schema": 1,
+ "name": "Ping / Hypno Ride",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "ping",
+ "werte": {
+  "knob1": 0.374,
+  "knob2": 0.45,
+  "knob3": 0.4,
+  "knob4": 0.4481,
+  "knob5": 0.16,
+  "knob6": 0.35,
+  "knob7": 0.45,
+  "knob8": 0.28,
+  "knob9": 0.1429,
+  "knob10": 0.1167,
+  "knob11": 0.6944,
+  "knob12": 0.5809,
+  "knob13": 0.05,
+  "knob14": 0.0,
+  "knob15": 0.5,
+  "knob16": 1.0,
+  "knob17": 0.3333,
+  "knob18": 0.6471,
+  "knob19": 0.3958
+ },
+ "beschreibung": {
+  "art": "pluck",
+  "unterart": "synth",
+  "charakter": [
+   "dark",
+   "evolving",
+   "wet"
+  ],
+  "genre": [
+   "hypnotic",
+   "techno",
+   "minimal",
+   "acid"
+  ],
+  "einsatz": [
+   "build",
+   "drop"
+  ],
+  "energie": 4,
+  "text": "One-note figure that lives from velocity: open Tone, Index, Fold or Open over 32 bars and the wood turns into a voice."
+ },
+ "tags": [
+  "ping"
+ ],
+ "notiz": "Factory preset of the Ping device; measured offline, not heard by a person.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

@@ -17,6 +17,11 @@ const alle = () => {
 };
 const nach = (args, flag) => args[args.indexOf(flag) + 1];
 
+// Asked before the first test: with --test-force-exit node ends a file as soon as the tests registered so far have finished, and an await further
+// down lost the seven tests behind it (CI run 891 reported 8 of 15 and stayed green).
+const ffmpegVorhanden = await ffmpegDa();
+const echt = { skip: ffmpegVorhanden ? false : 'ffmpeg is not available (ffmpegDa() is false)' };
+
 test('the input part reads raw float32 stereo at 48 kHz from stdin', () => {
   const a = encoderArgumente(profil());
   const i = a.indexOf('-i');
@@ -95,9 +100,6 @@ test('no argument carries a secret from a secret list, and no argument looks lik
     }
   }
 });
-
-const ffmpegVorhanden = await ffmpegDa();
-const echt = { skip: ffmpegVorhanden ? false : 'ffmpeg is not available (ffmpegDa() is false)' };
 
 test('ffmpegDa answers false for a program that does not exist', async () => {
   assert.equal(await ffmpegDa('/nonexistent/ffmpeg-nicht-da'), false);

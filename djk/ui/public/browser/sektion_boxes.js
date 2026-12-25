@@ -1,6 +1,8 @@
 // BOXES (groovebox plan 1 task 9): the saved grooveboxes (workbench modules that hold a machine), newest first, from GET /maschine/boxen. LOAD A..D
-// copies a box onto that DJ place like a track (POST /maschine/modul {slug, platz}); the copy carries patterns, units and strips. A refusal (platz_belegt,
+// copies a box onto that DJ place like a track (POST /maschine/modul {slug, platz}); the copy carries patterns, units and strips and takes the place of a
+// machine that is there (ersetzen: one undo step; an open strip or a running deck refuses). A refusal (platz_belegt,
 // deck_laeuft, kanal_offen, zu_viele_bk) shows the server's own sentence. A route that answers 404 gives the honest state "not available".
+// Under the saved boxes stand the factory boxes by genre (GET /maschine/werkboxen), loaded onto a place the same way (POST /maschine/modul {werk}).
 import { baueAbschnitt, holeAbschnitt } from './abschnitt.js';
 import { zeigeKollektionsMenue } from './kollektion_menue.js';
 import { containerName, pfadVonPlatz } from '../kanaele.js';
@@ -23,16 +25,27 @@ export async function ladeBoxen(host) {
   return { status: 'ok', zeilen: boxenZeilen(r.j) };
 }
 
-// LOAD: one POST; the answer is {status: 'ok'|'fehler'|'nicht_da', text?, grund?}
+/** The factory boxes this computer can load (GET /maschine/werkboxen), grouped by genre: [[genre, rows]]; [] when there are none. */
+export async function ladeGenres(host) {
+  const r = await holeAbschnitt(host, '/maschine/werkboxen');
+  const nach = new Map();
+  for (const b of r.zustand === 'inhalt' && Array.isArray(r.j?.boxes) ? r.j.boxes : []) {
+    const zeile = { werk: b.id, name: b.name, text: `${b.name}${b.bpm ? `, ${b.bpm} BPM` : ''}${b.typ === 'takt16' ? ', TAKT-16' : ''}` };
+    nach.set(b.genre || 'other', [...(nach.get(b.genre || 'other') ?? []), zeile]);
+  }
+  return [...nach];
+}
+
+// LOAD: one POST; the answer is {status: 'ok'|'fehler'|'nicht_da', text?, grund?}. A saved box names its `slug`, a factory box `werk`.
 export async function ladeBox(host, box, platz) {
-  const r = await host.holeJson('/maschine/modul', { slug: box.slug, platz });
+  const r = await host.holeJson('/maschine/modul', { ...(box.werk ? { werk: box.werk } : { slug: box.slug }), platz, ersetzen: true });
   if (r.status === 404 && !(r.j?.grund ?? r.j?.fehler)) return { status: 'nicht_da' };
   if (r.status < 200 || r.status >= 300 || r.j?.ok === false) {
     const text = FEHLER(r);
     host.melde(text, true);
     return { status: 'fehler', text, grund: r.j?.grund ?? r.j?.fehler };
   }
-  host.melde(`Loaded ${box.name} onto place ${containerName(pfadVonPlatz(platz))}`, false);
+  host.melde(`Loaded ${box.name} onto place ${containerName(pfadVonPlatz(platz))}${r.j?.tempo_note ? `. ${r.j.tempo_note}` : ''}`, false);
   return { status: 'ok' };
 }
 
@@ -76,22 +89,31 @@ export function baueBoxenAbschnitt(host) {
     werk.addEventListener('click', async () => { werk.disabled = true; const w = await legeWerkboxen(host); werk.disabled = false; if (w.angelegt) laden(); });
     kopf.append(werk);
     a.rumpf.append(kopf);
-    if (x.zeilen.length === 0) { a.rumpf.append(el('div', 'b-zeile b-leer', 'No boxes yet: SAVE BOX in a machine pop-up')); return; }
+    if (x.zeilen.length === 0) a.rumpf.append(el('div', 'b-zeile b-leer', 'No boxes yet: SAVE BOX in a machine pop-up'));
     for (const b of x.zeilen) {
-      const r = el('div', 'b-zeile b-box');
-      r.append(el('span', 'b-text', b.text));
-      for (const k of LADE_PLAETZE) {
-        const t = el('button', 'b-taste tb tb-klein', k.text);
-        t.type = 'button'; t.title = `Copy this box onto place ${k.text.slice(5)} (patterns and strips)`;
-        t.addEventListener('click', (e) => { e.stopPropagation(); t.disabled = true; ladeBox(host, b, k.platz).finally(() => { t.disabled = false; }); });
-        r.append(t);
-      }
+      const r = zeile(b);
       r.addEventListener('contextmenu', (e) => {   // add to collection
         e.preventDefault();
         zeigeKollektionsMenue(host, { art: 'box', slug: b.slug }, e.clientX, e.clientY);
       });
       a.rumpf.append(r);
     }
+    // the factory boxes, by genre
+    for (const [genre, zeilen] of await ladeGenres(host)) {
+      a.rumpf.append(el('div', 'b-zeile b-leer b-genre', genre.toUpperCase()));
+      for (const b of zeilen) a.rumpf.append(zeile(b));
+    }
+  }
+  function zeile(b) {
+    const r = el('div', 'b-zeile b-box');
+    r.append(el('span', 'b-text', b.text));
+    for (const k of LADE_PLAETZE) {
+      const t = el('button', 'b-taste tb tb-klein', k.text);
+      t.type = 'button'; t.title = `Copy this box onto place ${k.text.slice(5)} (patterns and strips)`;
+      t.addEventListener('click', (e) => { e.stopPropagation(); t.disabled = true; ladeBox(host, b, k.platz).finally(() => { t.disabled = false; }); });
+      r.append(t);
+    }
+    return r;
   }
   return { wurzel: a.wurzel, laden };
 }

@@ -21,7 +21,7 @@
  "genres": {
   "techno": {
    "label": "techno",
-   "cards": ["G6", "G1", "G3", "G5", "G7"],
+   "cards": ["G6", "G1", "G3", "G7"],
    "mix": {"target": "techno", "own": true},
    "sounds": {
     "drums.kick": {"from": "G6"},
@@ -80,7 +80,7 @@
   },
   "tech_house": {
    "label": "tech house",
-   "cards": ["G19"],
+   "cards": ["G19", "G24"],
    "mix": {"target": "house", "own": false},
    "sounds": {
     "drums.kick": {"from": "research-2026-12-22", "archetypes": ["Short 909-type kick tuned to the key"]},
@@ -176,7 +176,7 @@
   },
   "dnb": {
    "label": "drum and bass",
-   "cards": ["G14", "G18"],
+   "cards": ["G14", "G18", "G21", "G22"],
    "mix": {"target": "techstep", "own": true},
    "sounds": {
     "drums.kick": {"from": "G14"},
@@ -264,7 +264,7 @@
   },
   "acid": {
    "label": "acid",
-   "cards": ["G4"],
+   "cards": ["G4", "G28"],
    "mix": {"target": "techno", "own": false},
    "sounds": {
     "drums.kick": {"from": "G4"},
@@ -320,6 +320,98 @@
     "lead.fm": {"from": "judgement"},
     "pad.granular": {"from": "judgement"},
     "fx.texture": {"from": "judgement"}
+   }
+  },
+  "hard_techno": {
+   "label": "hard techno",
+   "cards": ["G5"],
+   "mix": {"target": "techno", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "G5", "archetypes": ["Heavy kick with its tail tuned to the key"]},
+    "drums.clap": {"from": "G5"},
+    "drums.hihat": {"from": "G5"},
+    "drums.cymbal": {"from": "G5"},
+    "percussion.rim": {"from": "G5"},
+    "bass.rolling": {"from": "G5", "archetypes": ["Offbeat rumble under the kick"]},
+    "pluck.stab": {"from": "G5", "archetypes": ["Short stab riff of two notes"]},
+    "lead.mono": {"from": "judgement", "archetypes": ["Screech riff that answers the kick"]},
+    "lead.poly": {"from": "research-2026-12-16", "archetypes": ["Hoover stab (Juno 'What the...')"]},
+    "fx.noise": {"from": "judgement"}
+   }
+  },
+  "schranz": {
+   "label": "schranz",
+   "cards": ["G25"],
+   "mix": {"target": "techno", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "judgement", "archetypes": ["Short driven kick that clips"]},
+    "drums.clap": {"from": "judgement"},
+    "drums.hihat": {"from": "judgement"},
+    "drums.kit": {"from": "judgement"},
+    "percussion.loop": {"from": "judgement", "archetypes": ["Dense distorted percussion loop"]},
+    "percussion.metallic": {"from": "judgement", "archetypes": ["Clattering metal hits"]},
+    "percussion.tom": {"from": "judgement"},
+    "bass.rolling": {"from": "judgement"}
+   }
+  },
+  "hypnotic": {
+   "label": "hypnotic",
+   "cards": ["G27"],
+   "mix": {"target": "techno", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "G6"},
+    "drums.hihat": {"from": "G6"},
+    "percussion.rim": {"from": "G6"},
+    "bass.sub": {"from": "G6"},
+    "bass.rolling": {"from": "G6"},
+    "pluck.synth": {"from": "G6", "archetypes": ["Blip figure that repeats unchanged"]},
+    "lead.mono": {"from": "G6", "archetypes": ["One figure where the filter tells the story"]},
+    "pad.drone": {"from": "G6"},
+    "fx.texture": {"from": "judgement"}
+   }
+  },
+  "rave": {
+   "label": "rave",
+   "cards": ["G26"],
+   "mix": {"target": "techno", "own": false},
+   "sounds": {
+    "drums.kick": {"from": "judgement"},
+    "drums.clap": {"from": "judgement"},
+    "pluck.stab": {"from": "research-2026-12-16", "archetypes": ["Rave chord stab (sampled-chord style)"]},
+    "lead.poly": {"from": "research-2026-12-16", "archetypes": ["Hoover stab (Juno 'What the...')"]},
+    "lead.mono": {"from": "judgement", "archetypes": ["Screech lead"]},
+    "lead.acid": {"from": "judgement"},
+    "fx.riser": {"from": "judgement"}
+   }
+  },
+  "dub": {
+   "label": "dub",
+   "cards": ["G13", "G23"],
+   "mix": {"target": "dub", "own": true},
+   "sounds": {
+    "drums.kick": {"from": "G13"},
+    "drums.snare": {"from": "G13"},
+    "drums.hihat": {"from": "G13"},
+    "percussion.rim": {"from": "G13"},
+    "bass.sub": {"from": "G13", "archetypes": ["Deep round bass line that leads"]},
+    "keys.organ": {"from": "G13", "archetypes": ["Offbeat organ bubble"]},
+    "keys.chord": {"from": "G3"},
+    "pluck.stab": {"from": "G3", "archetypes": ["Chord stab into a long echo"]},
+    "fx.noise": {"from": "judgement"}
+   }
+  },
+  "jungle": {
+   "label": "jungle",
+   "cards": ["G20"],
+   "mix": {"target": "techstep", "own": false},
+   "sounds": {
+    "percussion.loop": {"from": "R28", "archetypes": ["Chopped break at speed"]},
+    "drums.kick": {"from": "G14"},
+    "drums.snare": {"from": "G14"},
+    "bass.sub": {"from": "judgement", "archetypes": ["Long deep sub under the breaks"]},
+    "bass.reese": {"from": "G14"},
+    "fx.vocal": {"from": "judgement"},
+    "pad.atmosphere": {"from": "judgement"}
    }
   }
  }

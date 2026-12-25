@@ -98,7 +98,7 @@ export class Arrangement {
     }
     if (!p.spuren?.length) {   // newcomer test 2026-11-20: nobody found how a first track is made
       g.font = '12px ui-sans-serif, system-ui, sans-serif'; g.fillStyle = 'rgba(232,232,236,0.55)'; g.textAlign = 'center';
-      g.fillText('No tracks yet. Double-click an instrument in DEVICES (or drag it here), or use + AUDIO, + SURGE, + RB-338.', w / 2, Math.max(40, h / 2));
+      g.fillText('No tracks yet. Double-click an instrument in INSTRUMENTS AND EFFECTS (or drag it here), or use + AUDIO, + SURGE, + RB-338.', w / 2, Math.max(40, h / 2));
       g.textAlign = 'start';
     }
     if (p.loop) {

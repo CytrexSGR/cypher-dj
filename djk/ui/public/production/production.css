@@ -340,14 +340,20 @@ body.produktion .preset-kopf select { max-width: 14ch; }
    target picker to 2 px and an open modulator ran out of the head) */
 .p-lanenkopf { flex-wrap: wrap; align-content: center; row-gap: 3px; column-gap: 4px; padding: 0 4px 0 8px; }
 .p-lanenkopf > button { flex: none; }
-.p-lanenkopf .p-modzeile { flex: 1 0 100%; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.p-lanenkopf .p-modzeile { flex: 1 1 0; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .p-lanenkopf .p-modsteuer { flex: none; }
 
 /* Automation Slice 2: the lane selector, "+ Lane", the lock, AUTO in front of the pan value */
 .p-kopf.auto-pan .p-panwert::before { content: "AUTO "; color: var(--a); font-weight: 800; letter-spacing: .06em; }
-.p-lanenwahl, .p-lane-neu { font-size: 10px; max-width: 96px; min-width: 0; }
-.p-lanenwahl { flex: 1 1 0; min-width: 60px; }
-.p-lanenkopf .p-lane-neu { flex: 0 0 60px; }
+.p-lanenwahl, .p-lane-neu { font-size: 10px; min-width: 0; }
+/* the target name takes the whole first row beside "+ Lane"; lock, DRAW, remove and the modulator controls share the second */
+.p-lanenkopf .p-lanentitel, .p-lanenkopf .p-lanenwahl { flex: 1 1 calc(100% - 82px); min-width: 60px; }
+.p-lanenkopf .p-lane-neu { flex: 1 0 72px; max-width: 96px; }
+/* an open modulator needs the whole second row (kind, shape, rate, depth): the keys move up beside a shorter name; the wheel brings the rest (mod_line.js) */
+.p-lanenkopf:has(.p-modsteuer:not([hidden])) .p-modzeile { flex: 1 0 100%; }
+.p-lanenkopf:has(.p-modsteuer:not([hidden])) :is(.p-lanentitel, .p-lanenwahl) { flex: 1 1 0; }
+.p-lanenkopf:has(.p-modsteuer:not([hidden])) .p-lane-neu { flex: 0 0 60px; }
+.p-lanenkopf .p-modsteuer select { max-width: 58px; }
 .p-lanenwahl[hidden], .p-lane-neu[hidden] { display: none; }
 
 /* 1.12 Slice 3 task 5: a field the hand has taken over turns orange (regulator and lane line, arrangement.js), RE-ENABLE AUTOMATION ends it */
@@ -739,3 +745,8 @@ dialog.p-export .b-dialog button.b-dialog-zeile { padding: 4px 8px; border: 0; b
 
 /* the depth of a modulation slot is a small master knob (bipolar); the panel's accent colours its arc */
 .fp-mod-tiefe { display: inline-flex; align-items: center; gap: 4px; --farbe: var(--fp-akzent, var(--a)); }
+
+/* the core refused the playback of this project: the reason lies over the lanes, clicks go through (core_refusal.js) */
+.p-arr > .p-refused { position: absolute; left: 280px; right: 16px; bottom: 28px; z-index: 12; margin: 0; padding: 8px 14px; pointer-events: none;
+  background: #14171d; border: 1px solid var(--kill); border-radius: 6px; color: var(--kill); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.p-arr > .p-refused[hidden] { display: none; }

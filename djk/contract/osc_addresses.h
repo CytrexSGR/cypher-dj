@@ -105,6 +105,9 @@ static_assert(k_hand_frei.typen.size() - 1 == k_hand_frei.felder);
 // §4.3 /k/hand/stellung ,hssf
 inline constexpr Adresse k_hand_stellung{"/k/hand/stellung", ",hssf", Richtung::an_kern, false, 4};
 static_assert(k_hand_stellung.typen.size() - 1 == k_hand_stellung.felder);
+// §4.3 /k/hand/shown ,hssf
+inline constexpr Adresse k_hand_shown{"/k/hand/shown", ",hssf", Richtung::an_kern, false, 4};
+static_assert(k_hand_shown.typen.size() - 1 == k_hand_shown.felder);
 // §4.7 /k/ki/stopp ,hs
 inline constexpr Adresse k_ki_stopp{"/k/ki/stopp", ",hs", Richtung::an_kern, false, 2};
 static_assert(k_ki_stopp.typen.size() - 1 == k_ki_stopp.felder);
@@ -246,6 +249,9 @@ static_assert(k_arr_arm.typen.size() - 1 == k_arr_arm.felder);
 // §4.11 /k/arr/note ,hsiii
 inline constexpr Adresse k_arr_note{"/k/arr/note", ",hsiii", Richtung::an_kern, false, 5};
 static_assert(k_arr_note.typen.size() - 1 == k_arr_note.felder);
+// §4.11 /k/arr/roll ,hsiiiddf
+inline constexpr Adresse k_arr_roll{"/k/arr/roll", ",hsiiiddf", Richtung::an_kern, false, 8};
+static_assert(k_arr_roll.typen.size() - 1 == k_arr_roll.felder);
 // §4.11 /k/arr/stift ,hsiiiif
 inline constexpr Adresse k_arr_stift{"/k/arr/stift", ",hsiiiif", Richtung::an_kern, false, 7};
 static_assert(k_arr_stift.typen.size() - 1 == k_arr_stift.felder);
@@ -309,6 +315,12 @@ static_assert(e_stufe_pegel.typen.size() - 1 == e_stufe_pegel.felder);
 // §5.5h /e/graph_late ,ii
 inline constexpr Adresse e_graph_late{"/e/graph_late", ",ii", Richtung::vom_kern, false, 2};
 static_assert(e_graph_late.typen.size() - 1 == e_graph_late.felder);
+// §5.5i /zustand/chain ,siiifiif
+inline constexpr Adresse zustand_chain{"/zustand/chain", ",siiifiif", Richtung::vom_kern, false, 8};
+static_assert(zustand_chain.typen.size() - 1 == zustand_chain.felder);
+// §5.5j /e/chain_overload ,siff
+inline constexpr Adresse e_chain_overload{"/e/chain_overload", ",siff", Richtung::vom_kern, false, 4};
+static_assert(e_chain_overload.typen.size() - 1 == e_chain_overload.felder);
 // §5.5e /zustand/spektrum ,sis
 inline constexpr Adresse zustand_spektrum{"/zustand/spektrum", ",sis", Richtung::vom_kern, false, 3};
 static_assert(zustand_spektrum.typen.size() - 1 == zustand_spektrum.felder);
@@ -475,7 +487,7 @@ static_assert(test_hand.typen.size() - 1 == test_hand.felder);
 inline constexpr Adresse test_klick{"/test/klick", ",hssi", Richtung::an_kern, true, 4};
 static_assert(test_klick.typen.size() - 1 == test_klick.felder);
 
-inline constexpr std::array<Adresse, 151> alle{
+inline constexpr std::array<Adresse, 155> alle{
     k_hallo,
     k_tschuess,
     k_willkommen,
@@ -504,6 +516,7 @@ inline constexpr std::array<Adresse, 151> alle{
     k_schuss,
     k_hand_frei,
     k_hand_stellung,
+    k_hand_shown,
     k_ki_stopp,
     k_ki_frei,
     k_ki_spur,
@@ -551,6 +564,7 @@ inline constexpr std::array<Adresse, 151> alle{
     k_arr_auto,
     k_arr_arm,
     k_arr_note,
+    k_arr_roll,
     k_arr_stift,
     k_arr_zelle_start,
     k_arr_zelle_stopp,
@@ -572,6 +586,8 @@ inline constexpr std::array<Adresse, 151> alle{
     e_ins_gr,
     e_stufe_pegel,
     e_graph_late,
+    zustand_chain,
+    e_chain_overload,
     zustand_spektrum,
     pegel,
     e_regler,
@@ -666,6 +682,7 @@ namespace k_hoerschein_weg { enum : std::size_t { id = 0, quelle = 1, hs_id = 2 
 namespace k_schuss { enum : std::size_t { id = 0, quelle = 1, ab_beat = 2, material_id = 3, fassung = 4, schuss_nr = 5, pad = 6, pegel_db = 7, politik = 8 }; }
 namespace k_hand_frei { enum : std::size_t { id = 0, quelle = 1, pfade = 2 }; }
 namespace k_hand_stellung { enum : std::size_t { id = 0, quelle = 1, pfad = 2, wert = 3 }; }
+namespace k_hand_shown { enum : std::size_t { id = 0, quelle = 1, pfad = 2, wert = 3 }; }
 namespace k_ki_stopp { enum : std::size_t { id = 0, quelle = 1 }; }
 namespace k_ki_frei { enum : std::size_t { id = 0, quelle = 1 }; }
 namespace k_ki_spur { enum : std::size_t { id = 0, quelle = 1, kanaele = 2 }; }
@@ -713,6 +730,7 @@ namespace k_scope_tap { enum : std::size_t { id = 0, quelle = 1, slot = 2, kind 
 namespace k_arr_auto { enum : std::size_t { id = 0, quelle = 1, spur = 2, ziel = 3, an = 4 }; }
 namespace k_arr_arm { enum : std::size_t { id = 0, quelle = 1, spur = 2, an = 3, modus = 4 }; }
 namespace k_arr_note { enum : std::size_t { id = 0, quelle = 1, spur = 2, ton = 3, vel = 4 }; }
+namespace k_arr_roll { enum : std::size_t { id = 0, quelle = 1, spur = 2, ton = 3, vel = 4, laenge_beats = 5, ab_beat = 6, swing = 7 }; }
 namespace k_arr_stift { enum : std::size_t { id = 0, quelle = 1, spur = 2, satz = 3, zeile = 4, spalte = 5, wert = 6 }; }
 namespace k_arr_zelle_start { enum : std::size_t { id = 0, quelle = 1, spur = 2, zelle = 3, ab_beat = 4, versatz_beats = 5 }; }
 namespace k_arr_zelle_stopp { enum : std::size_t { id = 0, quelle = 1, spur = 2, ab_beat = 3 }; }
@@ -734,6 +752,8 @@ namespace zustand_mix { enum : std::size_t { kanal = 0, gate_db = 1, mb_tief_db 
 namespace e_ins_gr { enum : std::size_t { kanal = 0, gr_db = 1 }; }
 namespace e_stufe_pegel { enum : std::size_t { kanal = 0, ein_db = 1, aus_db = 2 }; }
 namespace e_graph_late { enum : std::size_t { strom = 0, blocks = 1 }; }
+namespace zustand_chain { enum : std::size_t { strip = 0, order = 1, slot = 2, on = 3, mix = 4, asleep = 5, leaving = 6, cost = 7 }; }
+namespace e_chain_overload { enum : std::size_t { strip = 0, slot = 1, cost = 2, load = 3 }; }
 namespace zustand_spektrum { enum : std::size_t { kanal = 0, rahmen = 1, pegel = 2 }; }
 namespace pegel { enum : std::size_t { kanal = 0, spitze_db = 1, echtspitze_dbtp = 2, lufs_m = 3, lufs_s = 4, band_tief_db = 5, band_mitte_db = 6, band_hoch_db = 7 }; }
 namespace e_regler { enum : std::size_t { pfad = 0, wert = 1, halter = 2, sample = 3, beat = 4 }; }
@@ -819,8 +839,9 @@ namespace k_deck_slip { inline constexpr double deck_min = 1; inline constexpr d
 namespace k_deck_basis_tausch { inline constexpr double deck_min = 1; inline constexpr double deck_max = 4; inline constexpr double fassung_min = 1; }
 namespace k_schuss { inline constexpr double fassung_min = 1; inline constexpr double pad_min = 1; inline constexpr double pad_max = 2; }
 namespace k_hand_stellung { inline constexpr double wert_min = 0; inline constexpr double wert_max = 1; }
+namespace k_hand_shown { inline constexpr double wert_min = 0; inline constexpr double wert_max = 1; }
 namespace k_ki_stufe { inline constexpr double stufe_min = 0; inline constexpr double stufe_max = 3; }
-namespace k_lernen { inline constexpr double an_min = 0; inline constexpr double an_max = 1; }
+namespace k_lernen { inline constexpr double an_min = 0; inline constexpr double an_max = 2; }
 namespace k_live_tasten { inline constexpr double strom_min = 0; inline constexpr double strom_max = 10; }
 namespace k_live_klick { inline constexpr double an_min = 0; inline constexpr double an_max = 1; inline constexpr double ab_beat_min = 0; inline constexpr double takte_min = 0; inline constexpr double takte_max = 16; }
 namespace k_live_pads { inline constexpr double port_min = 1; inline constexpr double port_max = 8; inline constexpr double kanal_min = 1; inline constexpr double kanal_max = 16; }
@@ -854,6 +875,7 @@ namespace k_scope_tap { inline constexpr double slot_min = 0; inline constexpr d
 namespace k_arr_auto { inline constexpr double spur_min = 0; inline constexpr double spur_max = 128; inline constexpr double an_min = 0; inline constexpr double an_max = 1; }
 namespace k_arr_arm { inline constexpr double spur_min = 0; inline constexpr double spur_max = 128; inline constexpr double an_min = 0; inline constexpr double an_max = 1; inline constexpr double modus_min = 0; inline constexpr double modus_max = 2; }
 namespace k_arr_note { inline constexpr double spur_min = 1; inline constexpr double spur_max = 128; inline constexpr double ton_min = 0; inline constexpr double ton_max = 127; inline constexpr double vel_min = 0; inline constexpr double vel_max = 127; }
+namespace k_arr_roll { inline constexpr double spur_min = 1; inline constexpr double spur_max = 128; inline constexpr double ton_min = 0; inline constexpr double ton_max = 127; inline constexpr double vel_min = 0; inline constexpr double vel_max = 127; inline constexpr double swing_min = 0.5; inline constexpr double swing_max = 0.8; }
 namespace k_arr_stift { inline constexpr double spur_min = 1; inline constexpr double spur_max = 128; inline constexpr double satz_min = 0; inline constexpr double satz_max = 1; inline constexpr double zeile_min = 0; inline constexpr double zeile_max = 15; inline constexpr double spalte_min = 0; inline constexpr double spalte_max = 15; inline constexpr double wert_min = -1; inline constexpr double wert_max = 1; }
 namespace k_arr_zelle_start { inline constexpr double zelle_min = 1; inline constexpr double zelle_max = 16; }
 namespace k_arr_geraet_wert { inline constexpr double param_min = 0; inline constexpr double param_max = 63; inline constexpr double wert_min = 0; inline constexpr double wert_max = 1; }
@@ -864,6 +886,8 @@ namespace erz_quittung { inline constexpr double strom_min = 1; inline constexpr
 namespace takt { inline constexpr double takt_min = 1; inline constexpr double phrase_min = 1; }
 namespace zustand_deck { inline constexpr double deck_min = 1; inline constexpr double deck_max = 4; inline constexpr double stretcher_fuell_min = -1; }
 namespace e_graph_late { inline constexpr double strom_min = 1; inline constexpr double strom_max = 16; }
+namespace zustand_chain { inline constexpr double order_min = 0; inline constexpr double order_max = 23; inline constexpr double slot_min = 1; inline constexpr double slot_max = 4; inline constexpr double on_min = 0; inline constexpr double on_max = 1; inline constexpr double mix_min = 0; inline constexpr double mix_max = 1; inline constexpr double asleep_min = 0; inline constexpr double asleep_max = 1; inline constexpr double leaving_min = 0; inline constexpr double leaving_max = 1; }
+namespace e_chain_overload { inline constexpr double slot_min = 1; inline constexpr double slot_max = 4; }
 namespace e_note { inline constexpr double quelle_min = 1; inline constexpr double quelle_max = 8; inline constexpr double ton_min = 0; inline constexpr double ton_max = 127; inline constexpr double vel_min = 0; inline constexpr double vel_max = 127; }
 namespace e_pad { inline constexpr double quelle_min = 1; inline constexpr double quelle_max = 8; inline constexpr double kanal_min = 1; inline constexpr double kanal_max = 16; inline constexpr double ton_min = 0; inline constexpr double ton_max = 127; inline constexpr double vel_min = 0; inline constexpr double vel_max = 127; inline constexpr double spur_min = 1; inline constexpr double spur_max = 128; inline constexpr double ton_ziel_min = 0; inline constexpr double ton_ziel_max = 127; }
 namespace e_seitenziel { inline constexpr double quelle_min = 0; inline constexpr double quelle_max = 8; }
@@ -909,8 +933,8 @@ inline constexpr std::array<double, 16> fx_beats{0.25, 0.5, 1.0, 2.0, 3.0, 4.0, 
 inline constexpr std::array<std::string_view, 10> fx_kanal{"deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "master"};
 inline constexpr std::array<std::string_view, 10> fx_kanal_12{"deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "master"};
 inline constexpr std::array<std::string_view, 9> fx_kanal_3{"deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1"};
-inline constexpr std::array<std::string_view, 12> graph_kanal{"deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "fx/3", "fx/4", "master"};
-inline constexpr std::array<std::string_view, 19> graph_platz{"deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "fx/3", "fx/4", "master", "strom/2", "strom/3", "strom/5", "strom/6", "strom/7", "strom/9", "strom/10"};
+inline constexpr std::array<std::string_view, 42> graph_kanal{"deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "fx/3", "fx/4", "master", "deck/1.2", "deck/1.3", "deck/1.4", "deck/2.2", "deck/2.3", "deck/2.4", "pad/1.2", "pad/1.3", "pad/1.4", "pad/2.2", "pad/2.3", "pad/2.4", "place/5.2", "place/5.3", "place/5.4", "place/6.2", "place/6.3", "place/6.4", "place/7.2", "place/7.3", "place/7.4", "place/8.2", "place/8.3", "place/8.4", "loops/1.2", "loops/1.3", "loops/1.4", "master.2", "master.3", "master.4"};
+inline constexpr std::array<std::string_view, 49> graph_platz{"deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "fx/3", "fx/4", "master", "strom/2", "strom/3", "strom/5", "strom/6", "strom/7", "strom/9", "strom/10", "deck/1.2", "deck/1.3", "deck/1.4", "deck/2.2", "deck/2.3", "deck/2.4", "pad/1.2", "pad/1.3", "pad/1.4", "pad/2.2", "pad/2.3", "pad/2.4", "place/5.2", "place/5.3", "place/5.4", "place/6.2", "place/6.3", "place/6.4", "place/7.2", "place/7.3", "place/7.4", "place/8.2", "place/8.3", "place/8.4", "loops/1.2", "loops/1.3", "loops/1.4", "master.2", "master.3", "master.4"};
 enum class RollArt : std::int32_t { band_schatten = 0, puffer_keylock = 1 };
 inline constexpr std::array<std::string_view, 4> auto_ziel{"fader", "pan", "mute", "solo"};
 inline constexpr std::array<std::string_view, 1> urteil{"ok"};

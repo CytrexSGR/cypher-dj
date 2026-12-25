@@ -127,16 +127,16 @@ export async function httpGrund(methode: 'GET' | 'POST', pfad: string, daten?: J
 // Fix-Runde S3 R6: proj_freeze und proj_export warten auf einen Lauf, der länger sein kann als Undicis 300 s (fetch bricht dann mit „fetch failed“
 // ab, ohne Grund). Diese drei gehen über node:http mit eigenem Zeitlimit. Freeze und Export: gewählt über der längsten Dauer, die der Seiten-Server erlaubt:
 //   Freeze: Rampe bis 20 s + Quittung bis 4 s + Frist (256 + 2 + 4 Beats bei 60 BPM + 5 s) ≈ 291 s          → Vorgabe 6 min
-//   Export: Freeze ≈ 291 s + Render-Zeitlimit 4 · 1024 s + 60 s + Lautheit (ffmpeg) 120 s ≈ 4567 s          → Vorgabe 80 min
+//   Export: Freeze ≈ 291 s + Render-Zeitlimit 4 · 2048 s + 60 s + Lautheit (ffmpeg) 120 s ≈ 8663 s          → Vorgabe 150 min
 // (Grenzen aus ui/areas/proj/output.ts, session.ts rampeWarteMs, server.ts warteQuittung, project/loudness.ts, commands.ts TEMPO_MIN.)
 // Überschreibbar mit DJK_HAND_FRIST_PROJ_FREEZE_MS, DJK_HAND_FRIST_PROJ_EXPORT_MS und DJK_HAND_FRIST_PROJ_LAUTHEIT_MS (Tests: kurze Grenze).
 export type Lang = 'proj_freeze' | 'proj_export' | 'proj_export_spuren' | 'proj_lautheit' | 'proj_stems' | 'proj_zusammenfuehren' | 'proj_bounce' | 'proj_resample' | 'proj_analyse' | 'proj_noten' | 'analyse_groove' | 'analyse_kicks';
-// proj_lautheit (Paket 1.18, S3-Fix G5): der Server rendert seriell, bis zu 129 Renders (128 Spuren und Summe) zu je 4 · 1024 s + 60 s (Zeitlimit des Renders)
-// plus ffmpeg 120 s je Messung plus ein Freeze ≈ 291 s: Grenzfall ≈ 9198 min (153,3 h). Die Vorgabe liegt NICHT darüber (80 min wie der Export): echte Renders
+// proj_lautheit (Paket 1.18, S3-Fix G5): der Server rendert seriell, bis zu 129 Renders (128 Spuren und Summe) zu je 4 · 2048 s + 60 s (Zeitlimit des Renders)
+// plus ffmpeg 120 s je Messung plus ein Freeze ≈ 291 s: Grenzfall ≈ 18005 min (300 h). Die Vorgabe liegt NICHT darüber (80 min): echte Renders
 // brauchen Sekunden, das Zeitlimit ist eine Kill-Schwelle; wer den Grenzfall erreicht, bekommt hand_frist und fragt später (beschaeftigt, solange es läuft).
 // Darum sagt fristText für proj_lautheit nicht „above the longest run“, sondern nennt Grenze, Grenzfall und Override.
-export const FRIST_VORGABE_MS: Readonly<Record<Lang, number>> = { proj_freeze: 6 * 60_000, proj_export: 80 * 60_000, proj_export_spuren: 80 * 60_000, proj_lautheit: 80 * 60_000, proj_stems: 20 * 60_000,
-  proj_zusammenfuehren: 80 * 60_000, proj_bounce: 80 * 60_000,
+export const FRIST_VORGABE_MS: Readonly<Record<Lang, number>> = { proj_freeze: 6 * 60_000, proj_export: 150 * 60_000, proj_export_spuren: 150 * 60_000, proj_lautheit: 80 * 60_000, proj_stems: 20 * 60_000,
+  proj_zusammenfuehren: 150 * 60_000, proj_bounce: 150 * 60_000,
   proj_resample: 6 * 60_000,
   proj_analyse: 30 * 60_000,   // 1.10 slice 7: the freeze's bound (a 256 beat tap at 60 BPM, ramp, receipt) plus the WAV conversion
   proj_noten: 2 * 60_000,    // note editor B5: a detection of a normal clip takes seconds (spec: full analysis under 15 s); the run goes on after the wait, the answer is laeuft
@@ -150,9 +150,9 @@ export const FRIST_GRUND: Readonly<Record<Lang, string>> = {
   proj_freeze: 'above the longest run the server allows', proj_resample: 'above the longest run the server allows', proj_export: 'above the longest run the server allows',
   proj_export_spuren: 'above the longest run the server allows',
   proj_stems: 'at most 600 s of source take about 1 min on the GPU (measured 2026-11-06: 8 min in 43 s); the limit keeps a wide reserve',
-  proj_zusammenfuehren: 'one render of the range (time limit 4 * 1024 s + 60 s) plus hashing the result, below 80 min; a normal merge takes seconds',
-  proj_bounce: 'one render of the range (time limit 4 * 1024 s + 60 s) plus hashing the result, below 80 min; a normal bounce takes seconds',
-  proj_lautheit: 'one render per track plus the sum, so it grows with the tracks and the bars (measured 2026-12-04: 4 to 6 minutes for 64 bars with 11 tracks and je_takte 8 on a loaded host); the limit is enough for that, and the server allows about 153.3 h in the extreme case: 129 renders of 1024 beats at 60 BPM, each at its time limit',
+  proj_zusammenfuehren: 'one render of the range (time limit 4 * 2048 s + 60 s) plus hashing the result, below 150 min; a normal merge takes seconds',
+  proj_bounce: 'one render of the range (time limit 4 * 2048 s + 60 s) plus hashing the result, below 150 min; a normal bounce takes seconds',
+  proj_lautheit: 'one render per track plus the sum, so it grows with the tracks and the bars (measured 2026-12-04: 4 to 6 minutes for 64 bars with 11 tracks and je_takte 8 on a loaded host); the limit is enough for that, and the server allows about 300 h in the extreme case: 129 renders of 2048 beats at 60 BPM, each at its time limit',
   proj_noten: 'a detection of a normal clip takes seconds; a long source takes longer, the run goes on after the wait',
   analyse_groove: 'one analysis of the Drums and Bass stems takes seconds to a minute; the child stops itself after 270 s',
   analyse_kicks: 'up to 2000 candidate files are measured one by one; the child stops itself after 870 s',

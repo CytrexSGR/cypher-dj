@@ -112,12 +112,13 @@ export async function ladeQuelle(dep: LadeAbhaengig, ordner: string, kennung: st
   if ('von_deck' in q) {
     if (!dep.deckLoop) throw unbekannt('No deck loop available.');
     const a = dep.deckLoop(q.von_deck);
-    if ('fehler' in a) throw unbekannt(`Deck ${q.von_deck} has no active loop (${a.fehler}).`);
+    if ('fehler' in a) throw unbekannt(a.fehler === 'loop_zu_lang' ? `The loop of deck ${q.von_deck} is longer than 64 beats, the most a cell holds.` : a.text ?? `Deck ${q.von_deck} has no active loop (${a.fehler}).`);
     laenge(a.frames);
     const x = await exportiereDeckLoop({ deckLoop: dep.deckLoop, zugang: dep.zugang, ordner }, q.von_deck,
       { ausschnitt: a, wavName: `${kennung}-deck${q.von_deck}.wav` });
     return { name: `Deck ${pultPlaceIds[pultContainerPlayer.indexOf(q.von_deck)] ?? q.von_deck} loop`,sha256: x.sha256, pfad: path.relative(ordner, x.pfad), abs: x.pfad, frames: x.frames,
-      art: 'loop', beats: x.beats, bpm: klemmeBpm(x.bpm) };
+      art: 'loop', beats: x.beats, bpm: klemmeBpm(x.bpm),
+      ...(a.gerundet_von !== undefined ? { hinweis: `Exported as ${a.laenge_beats} beats (the loop was ${Math.round(a.gerundet_von * 100) / 100}): the loop player counts in quarter beats` } : {}) };
   }
   if ('von_seq' in q) return ladeSeq({ zugang: dep.zugang, render: dep.seqRender, ...(dep.abbruch ? { abbruch: dep.abbruch } : {}) }, ordner, kennung, q.von_seq, laenge);
   // module: the Loop track's loop clip, or the original track of the named stem group

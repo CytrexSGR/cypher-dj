@@ -35,6 +35,11 @@
 // every start), same toolchain. Table: 26 012 rows as before, one changed (dumped before and after with stellwerk_regler_liste): the default of
 // loops/1/fader, -200 -> 0 dB. Digests 1 to 4 see it; digest 5 is unchanged (the probe sets its own faders). With that one row put back to -200
 // (table copy, fresh mixer, fresh core) digests 1 to 4 gave the earlier values bit for bit.
+//
+// Re-recorded 2026-12-23 for the effect chains, same toolchain. Table: 26 012 -> 28 022 rows, all appended at the end (<slot>/bk, <slot>/on,
+// <slot>/mix, <strip>/order), control table of the restart state 26 624 -> 28 672. Digest 5 (audio) is unchanged. With the appended rows left out
+// (table copy, fresh mixer, fresh core, restart state without the longer part of its control table) all five digests gave the earlier values bit
+// for bit.
 #include <algorithm>
 #include <cinttypes>
 #include <cmath>
@@ -57,7 +62,7 @@ namespace dsp = cypherdj::dsp;
 
 // ---- recorded values (2026-12-20, base commit 358ba7aef) --------------------------------------------------------------------
 static const char* RECORDED_TOOLCHAIN = "gcc 13.3.0 | opt=on | fma=none | std=gnu | x86_64 | glibc 2.39 | rustc 1.93.1";
-static const uint64_t RECORDED_DIGEST[5] = {0x37263c981d2bb5fdull, 0xa577aa8db59e10c5ull, 0x1e568c5fbc66c71cull, 0x37ba1c875c8d3d9aull, 0xf2e7f8005a50e1a5ull};   // table_by_index, table_by_path, mixer_fresh, kern_fresh, probe_response
+static const uint64_t RECORDED_DIGEST[5] = {0xeb1ab80f0c1a0d8full, 0x8c16c51b92d48c26ull, 0x5f8c036dbccc2ce8ull, 0x0a7dbe2444e69c5aull, 0xf2e7f8005a50e1a5ull};   // table_by_index, table_by_path, mixer_fresh, kern_fresh, probe_response
 static const double RECORDED_PROBE_SUM[4] = {0x1.642edb6144003p+5, 0x1.5b747d9dc6cp+5, 0x1.65e0646739a03p+2, 0x1.5d1b6607f4p+2};   // master L, master R, cue L, cue R: sum of the samples
 static const double RECORDED_PROBE_ABS[4] = {0x1.36b1945499d6p+10, 0x1.3822de05ddcep+10, 0x1.382bbe89422p+7, 0x1.399ec9b433e4p+7};   // and sum of |samples|
 

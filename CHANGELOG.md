@@ -3,6 +3,152 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-25, sixty-seventh update (2.1.0)
+
+Release 2.1.0: new instruments and effects, tools for playing live (throws, GRAB, LIFE, GROOVE, Build Up), a sketch of a whole
+track from one box, your collection from another program, and real evenings that turn back into projects.
+
+**What no person has heard or tried yet:** this was built and measured in software (offline renders, a core without a sound card,
+tests in a browser and simulated controllers). Nobody has heard the new instruments and effects with their presets, the factory
+boxes and drum kits or LIFE, played hardware tracks with a real instrument, or pressed the new pages and keys of the controllers.
+
+**After an update from a source checkout:** rebuild the core, restart the studio and run `djk-starter --nur kits --nur loops`
+once. Core and page server have to be updated together.
+
+### Playing
+
+- **Throws:** hold a key or pad and a place, a bus or the loop player is in the dub echo or the spring; let go and the tail rings
+  on. Several at once work. With the mouse: the small T beside HALL and DELAY of a Strudel stream. Which keys: see Controllers.
+- **GRAB** takes the next 1, 2 or 4 bars of a place or the loop player and lays them out as a new break track in a free groove box,
+  in time, to rearrange by steps, pads or LIFE. Tested with a simulated recorder; not heard yet.
+- **LIFE:** every groove machine has a knob that lets its pattern change by itself. At 0 it plays as written. Up to 60 the drums
+  keep the kick, the beat and the offbeat hat and add ghost notes, drops, small shifts and rolls; above 60 they rearrange. Bass and
+  acid lines keep root and rhythm and change accent and slide, further up octave and passing notes. **KEEP** writes what you just
+  heard into the pattern, **AGAIN** repeats it while held. Your patterns are never changed by LIFE itself.
+- **GROOVE:** lay the timing and accents of a loop, of a track or of eight factory grooves over the hats and percussion of a groove
+  machine, 0 to 100 %. The kick stays. Checked on note lists, not heard yet.
+- **SWARM, two knobs:** turn up the amount and extra percussion comes in by itself on a free stream, only on the steps your kick and
+  patterns leave free; the width lets it wander further. Both can be learned on a controller.
+- **The run:** write `A 2x, break 1x, B 3x` into the RUN field and press GO: named parts play one after the other over all groove
+  machines, streams and knobs, each on its bar.
+- **CUE before it goes live:** loop player, SEQ places and machine places play a cell or pattern on the headphones first, at the
+  live tempo and key. Cypher can put its next part there too.
+- **Snap back:** hold `↺ HOLD` on a channel, turn anything on that place, let go: what you touched glides back on the next beat.
+  Tested with a simulated core, not on a controller.
+- **Practice room, first slice:** practise swapping the bass between two channels; after each try one sentence says how it was. It
+  starts only while nothing plays and puts everything back. Not yet tried on the controller.
+- **Four free fields** in the DJ view, each holds any place; the view follows the screen keys of the Kontrol S8 (restart the
+  controller bridge once). Every place can have **a window of its own** for another screen, and RESTORE WINDOWS brings them back.
+- **On the decks:** IN and OUT loop keys with movable flags; Shift+drag moves the beat grid; a track without stems is separated
+  when it is loaded and the stems come in under the playing deck without a gap.
+- **STAGE:** six drawn scenes for a third screen or projector that follow the beat. Processor load not measured, not tried with a
+  running studio, not yet seen by a person.
+- **HISTORY** lists what was audible on the master, evening by evening, and gives every REC MIX recording a title list.
+- A scene now brings back every knob in one load, and the first step on an empty track plays at once.
+
+### Sounds
+
+- **New instruments:** Ping (wood, glass and bleeps from one struck voice, 10 sounds), Stab (a whole chord from one key, 14 sounds),
+  Glide Sub (a long tuned bass drum as a bass, 10 presets), Rumble Kick (kick and rumble in one voice, 11 presets), Engine Room
+  (a machine hall for intros and breaks, 8 presets) and Dub Siren (12 presets). Organ, organ bass, reggae bubble and string sounds,
+  and more acid, sub, hoover, stab and blip presets for the devices you have.
+- **New effects for the moment:**
+  - **Build Up:** one button to the drop, 1 to 32 bars; eight sounds.
+  - **Exit:** hold one key and the channel leaves within 1 to 8 bars as echo, wash, sinking filter or small radio; six sounds.
+  - **Punch:** eight held buttons (cuts, phone, crush, metal, room, echo throw, smash); six presets.
+  - **Mangler:** half time, stutter, reverse and tape stop by hand or from a 16-step pattern; ten presets.
+- **New effects for the sound:** Filter Motion (draw sixteen bars of filter, ten presets), Pump, Rumble, Press, Level Keeper,
+  Shift Echo, Tape Dub, Voice Box (your voice as part of the track), Grain Cloud (freeze what plays), Chord Resonator, Old Sampler
+  and Talker (a filter that speaks).
+- **Four effects in a row** on every place, the loop player and the master, reordered while the music runs, and **18 ready rows**
+  that load a whole chain for one moment. A row replaces the chain.
+- **XY PAD** plays any effect of a channel with one finger. Effect presets now load their effect, effect windows use their width,
+  and step patterns can be drawn in one stroke.
+- **Factory boxes by genre** and **factory breaks**, to load and play. A free box starts with sets for drums, bass and chord, acid,
+  break and jungle; you add, swap and remove tracks.
+- **21 factory loops** for the loop player, rendered on your machine at install, plus one loop of every factory break.
+- **A card for every device** says in one line what it is for. Menus and controller displays show device names, not file names.
+
+### Producing
+
+- **SKETCH:** one key in PRODUCTION lays a groove box out as the first version of a whole track (club techno, tech house, schranz,
+  drum and bass or dub, about 4, 6 or 7 minutes), one undo step. Tested on the notes; not heard yet.
+- **Your evening as a project:** the set journal now keeps tempo moves, machine knobs, launches and marks, and recordings that were
+  refused before convert (tried on three real ones). `8 MIN TRACK` in HISTORY turns a part of a set into a project, with the
+  recording of that stretch muted below as `LIVE`.
+- **REV and DUCK** on every track of a groove box: its own hall, and ducking by the kick or another track. Each box with REV uses
+  one of the eight returns. Not yet judged by ear.
+- **Drum pattern from audio:** the BEAT key turns a deck, a loop cell or a drum stem into a pattern you can play, and writes a muted
+  bass pattern too where it can read one. A track without stems is split first, which takes the graphics card for a moment. Open
+  hats are often missed: check before you play it.
+- **Hardware synths and drum machines** can be the instrument of a track, in time with the studio. Their sound comes back on their
+  input. A project with a sounding hardware track is not exported: record it onto an audio track first. Timing was measured at the
+  MIDI port; MIDI interface and cable are not.
+- Exports and bounces may be 2048 beats long (before 1024). A failed export says why, next to the EXPORT key.
+- MACHINE TO ARRANGEMENT keeps the mix of the box, and an empty song takes its tempo.
+- A project the core cannot load says why instead of playing the previous one. Knobs in the automation menu have their names.
+
+### Controllers
+
+- **Throw keys without learning:** Kontrol S8 (FILTER keys and the fourth key above each screen), Akai APC20 (CLIP STOP of columns
+  1 to 6), Maschine MK2 (SCENE) and Launchkey (the two buttons right of the pads). SHIFT or the lower Launchkey button gives the
+  spring. A learned throw lets go when its controller is unplugged. Tested with simulated controllers, not pressed on the devices.
+- **APC20:** CLIP STOP of column 8 is a page of dub throws and cuts, column 7 the groove machine. CUE LEVEL is the headphone
+  cue/master mix (not checked on the device).
+- **Maschine MK2:** note repeat, pads that fit the track (drums, keyboard, slices, 16 levels), mute, solo, erase and record. No pad
+  stays sounding after unplugging.
+- **Held buttons** can be learned, and two sounds can be **morphed** with one fader or knob.
+- **New desk mappings reach your copy** of `controller/pult.json` at the next start; what you learned stays, the old file is kept
+  as `pult.json.bak`. A control you once removed can come back one time.
+- The SWARM knobs, LIFE, KEEP, AGAIN, GRAB and the loop keys can be learned.
+- No level jump when the APC20 faders change between DJ console and PRODUCTION, and its lamps come back after a replug.
+
+### Library
+
+- **Bring your collection:** drop a Traktor `collection.nml` on the browser and take in playlists, cues, loops and ratings for the
+  tracks you have. Beat grids are not taken. Tested with made-up files, not yet with a grown collection.
+- Tags of WAV and AIFF files are read. Presets are found by genre words (`hard_techno`, `schranz`, `hypnotic`, `rave`, `dub`,
+  `jungle`), also from the search field of the BROWSER.
+- Stem versions stay below 40 GB; tracks, cues and grids stay. Removing whole computed tracks to make room stays off until you set
+  `CYPHERDJ_STORAGE_EVICTION=1`.
+- CDJ export: read-only source files export, a stick lock left by a crash no longer blocks, a corrected key and tempo win, and a
+  bar one set by hand reaches the stick (an older one with the next correction of that track).
+
+### Agent
+
+- New in the hand: hold a control for a number of beats; groove machine actions from LIFE to drum pattern from audio; a Voice Box
+  sound and a spoken announcement in one call; marks in the set journal ("that was good"); a part of a set as a project.
+- **Set watch:** one line to the agent when too much sounds at once, a trick comes back too often, or a set goes too long without
+  a rest or in one key. Nothing is refused.
+- **A visible plan:** the next blocks of a set appear as one sentence per step before they run, with a NOT key you can learn.
+- A track is built in seven passes with a critic after each, noted on a production sheet in the project.
+- New genre cards in `djk-craft` (jungle, dark rollers, half time, schranz, rave, hypnotic and more).
+- Stop Cypher, `abbrechen` and `stille` now also end the agent's running ramps, held controls and waiting loop starts.
+
+### Stability
+
+- **Less dropping out:** a sound server that pauses for up to two seconds no longer restarts the audio core (not tried with real Bluetooth headphones), a resting synth costs no processor time, and heavy
+  helpers (track preparation, stem split) keep off the processors of the audio core.
+- **Full sets with effects:** the audio core needs about 40 % less time for a full set. Effect chains of several channels and heavy
+  instruments are shared between processor cores, and silent voices and tracks rest. A set of three groove machines and the loop
+  player with six channel effects had several hundred gaps a minute before; now it ran nine minutes without one. Measured on one
+  computer with eight cores and a silent output, not played live yet. A few factory sounds with detuned oscillators may beat
+  slightly differently after a rest.
+- Streams no longer lose kicks after the audio core has restarted several times.
+- **Sound fixes:** EQ low cuts, bells and shelves below about 150 Hz follow their curve again; no more old sound from a silent EQ
+  band; no click when Phoenix strikes a sounding voice, no saturator spikes, a soft end of the remix pad roll; note repeat keeps
+  its speed when recorded.
+- Long recordings stop without freezing the page, a recording left running is stopped at shutdown, and long renders keep their
+  playback file while you edit.
+- A newer load wins over a slower one (decks, loop cells, scenes), mono loops keep their level, and moving or deleting sections
+  keeps the tempo. Pasting a clip keeps the whole clip.
+- A project version plays the kit it was saved with, and tuning a kit again keeps the copy that saved projects use.
+- Broadcast in Opus is playable again after a reconnect.
+- Surround cards: automatic headphones leave the rear speakers alone.
+- The studio starts from a home folder with an umlaut or a blank and from a folder behind a symbolic link.
+- Fewer connections per window, so many windows no longer block each other. The Remix window shows its controls below 1900 px.
+- Factory devices follow an update; devices you changed stay as they are.
+
 ## 2026-12-24, sixty-sixth update (2.0.0)
 
 Release 2.0.0: eight places and one loop player, recording from any strip, pictures of the real sound inside the devices, presets

@@ -1,0 +1,177 @@
+{
+ "machine": "fx-voice-box",
+ "schemas": {
+  "fx-voice-box.main": {
+   "extends": "character",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "robot": {
+     "label": "Robot",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "ROBOT",
+     "note": "From your own voice (zero) to the vocoder voice on the root note (full); the words stay through the consonants"
+    },
+    "root": {
+     "label": "Root",
+     "kind": "stages",
+     "display": "select",
+     "steps": 12,
+     "role": "play",
+     "prio": 2,
+     "short": "ROOT",
+     "note": "The note the robot speaks on; set it to the root of the bass"
+    },
+    "shadow": {
+     "label": "Shadow",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "SHADOW",
+     "note": "Level of a second voice below yours; zero is off"
+    },
+    "dirt": {
+     "label": "Dirt",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "DIRT",
+     "note": "Drive on the voice; zero is clean, full is torn like a bad radio"
+    }
+   }
+  },
+  "fx-voice-box.fx": {
+   "extends": "send",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "echo": {
+     "label": "Echo",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "ECHO",
+     "note": "How much of the voice goes into the tempo echo"
+    },
+    "space": {
+     "label": "Space",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "SPACE",
+     "note": "Hall on the voice: more send and a longer tail together"
+    },
+    "pump": {
+     "label": "Pump",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "PUMP",
+     "note": "Ducks the voice and its tails on every beat, as if the kick pushed it"
+    },
+    "level": {
+     "label": "Level",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "LEVEL",
+     "note": "Volume of the voice; the middle is nominal and it can never pass the ceiling of the device"
+    }
+   }
+  },
+  "fx-voice-box.voice": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "consonants": {
+     "label": "Consonants",
+     "kind": "continuous",
+     "note": "The hiss and the clicks of the words on their own path; turn up when the robot is hard to understand"
+    },
+    "band": {
+     "label": "Band",
+     "kind": "continuous",
+     "note": "Narrows the voice towards a telephone; zero is the full range"
+    },
+    "width": {
+     "label": "Width",
+     "kind": "continuous",
+     "note": "Stereo width of the voice and its echo; zero is mono"
+    },
+    "note": {
+     "label": "Shadow note",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "How far below your voice the shadow sings, in semitones"
+    }
+   }
+  },
+  "fx-voice-box.echo": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "throw": {
+     "label": "Throw",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 9,
+     "short": "THROW",
+     "note": "Spring lever: held, the voice goes into the echo at full level and the repeats hold longer"
+    },
+    "time": {
+     "label": "Echo time",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "note": "Length of one repeat in note values of the studio tempo"
+    },
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "note": "How long the echo repeats; every repeat is narrower than the one before"
+    }
+   }
+  },
+  "fx-voice-box.carrier": {
+   "extends": "oscillator",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "chord": {
+     "label": "Chord",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "What the robot sings on the root: the octave alone, with a fifth, or a minor or major chord"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "main": {
+   "schema": "fx-voice-box.main"
+  },
+  "fx": {
+   "schema": "fx-voice-box.fx"
+  },
+  "voice": {
+   "schema": "fx-voice-box.voice"
+  },
+  "echo": {
+   "schema": "fx-voice-box.echo"
+  },
+  "carrier": {
+   "schema": "fx-voice-box.carrier"
+  }
+ }
+}

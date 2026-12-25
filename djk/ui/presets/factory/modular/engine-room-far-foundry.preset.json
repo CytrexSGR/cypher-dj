@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Engine Room / Far Foundry",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "engine-room",
+ "werte": {
+  "knob1": 0.25,
+  "knob2": 0.1,
+  "knob3": 0.1,
+  "knob4": 0.35,
+  "knob5": 1.0,
+  "knob6": 0.75,
+  "knob7": 0.55,
+  "knob8": 0.15,
+  "knob9": 0.6115,
+  "knob10": 0.9297,
+  "knob11": 0.6042
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "atmosphere",
+  "charakter": [
+   "metallic",
+   "dark",
+   "wet"
+  ],
+  "genre": [
+   "techno",
+   "dnb",
+   "ambient",
+   "downtempo"
+  ],
+  "einsatz": [
+   "breakdown",
+   "outro"
+  ],
+  "energie": 2,
+  "text": "Struck metal in the next hall, tuned to the key; hold the root of the track through a break."
+ },
+ "tags": [
+  "engine-room"
+ ],
+ "notiz": "Cypher Engine Room factory preset. Hold one low key; measured by render, not yet heard.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

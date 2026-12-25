@@ -14,6 +14,7 @@ PADS = HALF + HALF                              # the pads of a side: two rows o
 # S8 buttons of the loops view (note numbers of s8_map.py); a run starts at the first track
 PAD_NOTEN = range(20, 20 + PADS)                # pads 1..8: cells
 FX_NOTEN = range(31, 35)                        # fx buttons: knob layers
+NOTE_THROW = FX_NOTEN[-1]                        # outside the loops view the last fx button is the held throw of the shown place
 ON_NOTEN = range(35, 35 + HALF)                 # the buttons under the knobs: one per track of the half
 CC_REGLER = 20                                  # fx dials: CC of the first track
 CC_FADER = 24                                   # track faders: CC of the first track

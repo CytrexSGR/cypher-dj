@@ -52,6 +52,16 @@ test('erz/2/fader without a strudel module placed: 409 kein_strudel_modul with t
   assert.equal(teile(s).length, 0);
 });
 
+test('regler without nach: the refusal is a sentence that names the field and the field that was not understood', async (t) => {
+  const s = await aufbau(t, 17);
+  const r = await regler(s, { pfad: 'pad/1/fader', ziel: -10 });
+  assert.deepEqual([r.code, r.j.fehler], [400, 'nach'], JSON.stringify(r.j));
+  assert.equal(r.j.text, 'the field nach is missing: the value to move to, a number. A move takes pfad, nach and optionally takte, ab, form, hold_beats; ziel is no field of it');
+  const s2 = await regler(s, { pfad: 'pad/1/fader', nach: '-10' });
+  assert.equal(s2.j.text, 'the field nach must be a number, not "-10"');
+  assert.equal(teile(s).length, 0);
+});
+
 test('without a live project: 409 kein_liveprojekt', async (t) => {
   const s = await echterServer(t, 'ra', 1);
   const r = await regler(s, { pfad: 'erz/2/fader', nach: -6 });

@@ -10,6 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { nimmSperre, SperreBelegt } from '../lock.ts';
+import { graphTitel } from '../graphs.ts';
 import { ablageOrdner, instanz, type AblageOptionen } from '../paths.ts';
 import { GERAET_IDS } from './devices.ts';
 import { klangHash } from './hoerbank_urteile.ts';
@@ -101,7 +102,7 @@ export class PresetSpeicher {
       }
     }
     // a damaged file has no searchable content: it shows only when nothing is searched (passt() with its empty fields decides)
-    return sortiere(aus.filter((e) => e.fehler !== undefined ? !f.q && !f.tag && passt(e, { ...f, geraet_typ: undefined }) : passt(e, f)));
+    return sortiere(aus.filter((e) => e.fehler !== undefined ? !f.q && !f.tag && passt(e, { ...f, geraet_typ: undefined }) : passt(e, f, (g) => graphTitel(g))));
   }
 
   lies(herkunft: Herkunft, geraet: string, slug: string): Gelesen {

@@ -362,6 +362,36 @@ void test_epochen() {
   st.s_jetzt = 50000;  // hinter s_h
   d->vorbereiter_schritt(st);
   PRUEF(d->epoche() == e5 + 1 && d->ansatz_erneuert() == 1);
+  // Live stems 1a: a change that reads the same signal everywhere (p_gleich_bis = INT64_MAX) is taken at once in the running
+  // epoch; a finite one, another epoch, a waiting attach and an empty epoch stay missed
+  const Quelle other(30.0, 1);
+  cdj::WechselAuftrag same;
+  same.neu = &other;
+  same.p_gleich_bis = INT64_MAX;
+  same.epoche = d->epoche();
+  const uint32_t waiting = d->wechsel(same);  // the renewal above is still waiting
+  PRUEF(d->wechsel_verfehlt() == waiting && d->wechsel_n_angenommen() == 0);
+  d->fuelle_synchron();
+  same.epoche = d->epoche() + 1;
+  const uint32_t wrong_epoch = d->wechsel(same);
+  PRUEF(d->wechsel_verfehlt() == wrong_epoch && d->wechsel_gelesen() == 0);
+  same.epoche = d->epoche();
+  same.p_gleich_bis = 1'000'000;
+  const uint32_t finite = d->wechsel(same);
+  PRUEF(d->wechsel_verfehlt() == finite && d->wechsel_gelesen() == 0);
+  same.p_gleich_bis = INT64_MAX;
+  const uint32_t taken = d->wechsel(same);
+  PRUEF(d->wechsel_gelesen() == taken && d->wechsel_bestaetigt() == taken && d->wechsel_n_angenommen() == 1);
+  PRUEF(d->wechsel_verfehlt() != taken && d->epoche() == same.epoche);
+  // a later renewal attaches with the new source
+  st.generation = 8;
+  st.s_jetzt = 30000;
+  d->vorbereiter_schritt(st);
+  PRUEF(d->epoche() == same.epoche + 1);
+  d->ansetzen(auftrag(nullptr, 50000, {0.0, 0.0}, k, 8));
+  d->fuelle_synchron();
+  same.epoche = d->epoche();
+  PRUEF(d->wechsel(same) != d->wechsel_gelesen());
 }
 
 // ---- 5 Kosten von fuelle_synchron über 60 s

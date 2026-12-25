@@ -7,7 +7,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import storage as ablage, demo, graphs as graphen, kits, loops, bar_render as takt_render
+from . import storage as ablage, demo, factory_loops, graphs as graphen, kits, loops, bar_render as takt_render
 from .tools import WerkzeugFehlt
 
 DJK = Path(__file__).resolve().parents[1]
@@ -32,6 +32,8 @@ def stufe_graphen() -> int:
     r = graphen.installiere_graphen(graphen.quellen_der_beispiele(DJK), ordner)
     for name in r["neu"]:
         print(f"installed {name}")
+    for name in r["updated"]:
+        print(f"updated {name}")
     for name in r["behalten"]:
         print(f"kept {name}")
     for name in r["uebersprungen"]:
@@ -74,15 +76,22 @@ def stufe_kits() -> int:
 
 
 def stufe_loops(instanz: str = "") -> int:
-    try:
-        r = loops.baue_loops(loops.loop_ordner(instanz))
-    except WerkzeugFehlt as e:
-        print(e.hinweis, file=sys.stderr)
-        return 4
-    for name, was in r.items():
-        if was != "beschaedigt":  # the reason was printed on stderr by baue_loops
-            print(f"{'installed' if was == 'neu' else 'kept'} loop {name}")
-    return 4 if "beschaedigt" in r.values() else 0
+    rc = 0
+    # the loops of the instruments (cargo), one of every factory break (rubberband), then the factory loops (cargo): a missing tool
+    # stops only its own part
+    for baue in (loops.baue_loops, loops.baue_break_loops, factory_loops.baue):
+        try:
+            r = baue(loops.loop_ordner(instanz))
+        except WerkzeugFehlt as e:
+            print(e.hinweis, file=sys.stderr)
+            rc = 4
+            continue
+        for name, was in r.items():
+            if was != "beschaedigt":  # the reason was printed on stderr
+                print(f"{'installed' if was == 'neu' else 'kept'} loop {name}")
+        if "beschaedigt" in r.values():
+            rc = 4
+    return rc
 
 
 def stufe_demo(instanz: str = "") -> int:

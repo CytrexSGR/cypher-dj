@@ -1,0 +1,122 @@
+{
+ "machine": "fx-tape-dub",
+ "schemas": {
+  "fx-tape-dub.tape": {
+   "extends": "echo",
+   "hide": ["*"],
+   "add": {
+    "time": {
+     "label": "Time",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "TIME",
+     "note": "Tape length in beats to the third head; turning it bends the pitch of the repeats"
+    },
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 2,
+     "short": "FEEDBACK",
+     "note": "How many repeats follow; at the end the howl hangs on, held by the tape saturation"
+    },
+    "send": {
+     "label": "Send",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 3,
+     "short": "SEND",
+     "note": "What goes onto the tape; closed, the echoes go on alone, open it for one hit to throw it"
+    }
+   }
+  },
+  "fx-tape-dub.heads": {
+   "extends": "echo",
+   "hide": ["*"],
+   "add": {
+    "heads": {
+     "label": "Heads",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "role": "play",
+     "prio": 9,
+     "short": "HEADS",
+     "note": "Which of the three playback heads are heard; they sit at one, two and three thirds of Time"
+    },
+    "wow": {
+     "label": "Wow",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 8,
+     "short": "WOW",
+     "note": "Wow and flutter of the tape; it grows with every repeat"
+    }
+   }
+  },
+  "fx-tape-dub.tone": {
+   "extends": "filter",
+   "hide": ["*"],
+   "add": {
+    "tone": {
+     "label": "Tone",
+     "kind": "continuous",
+     "format": "hz",
+     "role": "play",
+     "prio": 5,
+     "short": "TONE",
+     "note": "Low-pass in the loop; every repeat gets darker than the one before"
+    },
+    "lowcut": {
+     "label": "Low cut",
+     "kind": "continuous",
+     "format": "hz",
+     "note": "High-pass in the loop; the echoes carry no sub"
+    },
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "format": "db",
+     "role": "play",
+     "prio": 7,
+     "short": "DRIVE",
+     "note": "Tape saturation in the loop; the level is made up, so the repeats only get dirtier"
+    }
+   }
+  },
+  "fx-tape-dub.out": {
+   "extends": "output",
+   "hide": ["*"],
+   "add": {
+    "spring": {
+     "label": "Spring",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 6,
+     "short": "SPRING",
+     "note": "Spring reverb on the echoes and the sent signal; the low end stays in the middle"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 4,
+     "short": "MIX",
+     "note": "Dry signal against echo and spring; all the way down is the input untouched"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "tape": {"schema": "fx-tape-dub.tape"},
+  "heads": {"schema": "fx-tape-dub.heads"},
+  "tone": {"schema": "fx-tape-dub.tone"},
+  "out": {"schema": "fx-tape-dub.out"}
+ }
+}

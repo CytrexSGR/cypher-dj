@@ -16,6 +16,7 @@ import {
   abstand, neuerSchwarm, rasterText, renderStrom, schritt, setzeHeim, toeneMidi,
   type Abweisung, type SchwarmZustand, type StimmeEingabe, type StimmeZustand, type Umgebung,
 } from '../../schwarm_model.ts';
+import { knopfRaum, knopfUmwelt, leseKnopf, KNOPF_ZU, RUHE_BEATS, type Knopf } from './schwarm_button.ts';
 import { schritteKarte } from './schritte_route.ts';
 import { strudelGruppe } from './strudel_group.ts';
 import { beatJetzt } from './strudel_group_bar.ts';
@@ -38,13 +39,17 @@ const DATEI = 'schwarm.json';
 type Takte = 1 | 2 | 4 | 8;
 type Schnappschuss = { generation: number; stimmen: Pick<StimmeZustand, 'name' | 'jetzt' | 'ton' | 'neu' | 'grad'>[] };
 export type SchwarmLauf = {
-  modell: SchwarmZustand; takte: Takte; fuehrer: number; ankerBeat: number; naechsteGrenze: number;
+  modell: SchwarmZustand; takte: Takte; fuehrer: number | 'uhr'; ankerBeat: number; naechsteGrenze: number;
+  /** the two knobs (schwarm_button.ts); absent: no limit on the hits and the leader is the stream the start named */
+  knopf?: Knopf;
   verpasst: number; geschrieben: Record<number, string>; losgelassen: Record<number, 'fremd_geschrieben'>; pausiert: Record<number, 'auto_aus'>;
   verlauf: Schnappschuss[];
   fuehrerRaster: boolean[] | null; zurueckZu: number | null; wiederholen: { strom: number; text: string; gelesen: string }[] | null;
   laeuftSchritt: boolean; timer: ReturnType<typeof setInterval> | null;
   /** just restored from the file: the first tick with a clock skips the boundaries that passed meanwhile (not persisted) */
   nachLaden?: boolean;
+  /** the beat of the last tick: a beat that goes back is a clock that began again (not persisted) */
+  letzterBeat?: number;
 };
 type Fang = ReturnType<Oberflaeche['innenAntwort']>;
 
@@ -65,7 +70,7 @@ export function schwarmSichern(this: Oberflaeche): void {
     if (!l) { fs.rmSync(datei, { force: true }); return; }
     schreibeAtomar(datei, JSON.stringify({ version: 1, laeuft: true, seed: l.modell.seed, takte: l.takte, fuehrer: l.fuehrer, anker_beat: l.ankerBeat,
       naechste_grenze_beat: l.naechsteGrenze, verpasst: l.verpasst, geschrieben: l.geschrieben, losgelassen: l.losgelassen, pausiert: l.pausiert,
-      zurueck_zu: l.zurueckZu, fuehrer_raster: l.fuehrerRaster, modell: l.modell, verlauf: l.verlauf }), { endung: 'neu' });
+      zurueck_zu: l.zurueckZu, fuehrer_raster: l.fuehrerRaster, modell: l.modell, verlauf: l.verlauf, knopf: l.knopf }), { endung: 'neu' });
   } catch (e) { this.opt.log?.({ typ: 'schwarm_sichern_fehler', fehler: (e as Error).message }); }
 }
 
@@ -76,7 +81,8 @@ export function schwarmLaden(this: Oberflaeche): void {
   const m = d.modell as SchwarmZustand | undefined;
   const ok = m && Array.isArray(m.stimmen) && m.stimmen.length >= 1 && m.stimmen.every((s) => typeof s?.name === 'string' && (ALLE_STROEME as readonly number[]).includes(s.strom)
     && Array.isArray(s.jetzt) && s.jetzt.length === 16 && Array.isArray(s.heim) && Array.isArray(s.ton)) && istZahl(m.generation) && istZahl(m.seed);
-  if (!ok || !(TAKTE_ERLAUBT as readonly number[]).includes(d.takte) || !(ALLE_STROEME as readonly number[]).includes(d.fuehrer) || !istZahl(d.naechste_grenze_beat) || !istZahl(d.anker_beat)) {
+  const knopf = leseKnopf(d?.knopf);
+  if (!ok || !(TAKTE_ERLAUBT as readonly number[]).includes(d.takte) || !((ALLE_STROEME as readonly number[]).includes(d.fuehrer) || (knopf && d.fuehrer === 'uhr')) || !istZahl(d.naechste_grenze_beat) || !istZahl(d.anker_beat)) {
     this.opt.log?.({ typ: 'schwarm_laden_fehler', text: 'schwarm.json is not usable; ignored' });
     return;
   }
@@ -84,7 +90,7 @@ export function schwarmLaden(this: Oberflaeche): void {
     verpasst: istZahl(d.verpasst) ? d.verpasst : 0, geschrieben: d.geschrieben && typeof d.geschrieben === 'object' ? d.geschrieben : {},
     losgelassen: d.losgelassen && typeof d.losgelassen === 'object' ? d.losgelassen : {}, pausiert: d.pausiert && typeof d.pausiert === 'object' ? d.pausiert : {},
     verlauf: Array.isArray(d.verlauf) ? d.verlauf.slice(-VERLAUF_MAX) : [], fuehrerRaster: Array.isArray(d.fuehrer_raster) ? d.fuehrer_raster : null,
-    zurueckZu: istZahl(d.zurueck_zu) ? d.zurueck_zu : null, wiederholen: null, laeuftSchritt: false, timer: null, nachLaden: true };
+    zurueckZu: istZahl(d.zurueck_zu) ? d.zurueck_zu : null, wiederholen: null, laeuftSchritt: false, timer: null, nachLaden: true, ...(knopf ? { knopf } : {}) };
   this.schwarm = lauf;
   starteTimer(this, lauf);
   this.opt.log?.({ typ: 'schwarm_geladen', generation: m.generation });
@@ -112,6 +118,7 @@ export function schwarmLage(this: Oberflaeche): Record<string, unknown> {
   return { laeuft: true, generation: l.modell.generation, takte: l.takte, ...(l.modell.tonart ? { tonart: l.modell.tonart } : {}),
     naechste_in_takten: beat === null ? null : Math.max(0, Math.ceil((l.naechsteGrenze - beat) / proTakt - 1e-9)), seed: l.modell.seed, verpasst: l.verpasst,
     fuehrer: { strom: l.fuehrer, raster: l.fuehrerRaster ? rasterText(l.fuehrerRaster) : null, still: l.fuehrerRaster === null },
+    ...(l.knopf ? { knopf: { menge: l.knopf.menge, weite: l.knopf.weite, frei: l.knopf.frei, budget: l.knopf.budget, schlaege: l.knopf.schlaege } } : {}),
     stimmen: l.modell.stimmen.map((s) => ({ name: s.name, strom: s.strom, raster: rasterText(s.jetzt), heim: rasterText(s.heim), fern: abstand(s.jetzt, s.heim),
       neu: s.neu.map((i) => i + 1), dichte: s.dichte, ferne: s.ferne, unruhe: s.unruhe, ...((s.tonweite ?? 0) > 0 ? { tonweite: s.tonweite, toene: toeneMidi(l.modell, s) } : {}), ...(l.pausiert[s.strom] ? { pausiert: l.pausiert[s.strom] } : {}),
       ...(l.losgelassen[s.strom] ? { losgelassen: l.losgelassen[s.strom] } : {}) })),
@@ -120,12 +127,13 @@ export function schwarmLage(this: Oberflaeche): Record<string, unknown> {
 
 // ---------- the step map: leader and foreign onsets ----------
 
-type Umwelt = { fuehrer: boolean[] | null; fremd: number[] } | null;   // null: no map (keep the last surroundings)
+type Umwelt = { fuehrer: boolean[] | null; fremd: number[]; pause?: boolean } | null;   // null: no map (keep the last surroundings)
 async function liesUmwelt(o: Oberflaeche, l: SchwarmLauf, grenze: number): Promise<Umwelt> {
   const r = await schritteKarte.call(o, { takte: KARTE_TAKTE });
   if ('code' in r) return null;   // 503 schritte_nicht_verfuegbar
   const k = grenze / o.proTakt() + 1 - r.karte.takt;
   if (!Number.isInteger(k) || k < 0 || k >= r.karte.takte) return null;
+  if (l.knopf) return knopfUmwelt(o, l, r.karte, k);
   const eig = new Set(eigene(l));
   const fremd = new Array<number>(16).fill(0);
   const fv = r.karte.stimmen.filter((v) => v.strom === l.fuehrer);
@@ -153,9 +161,9 @@ type Schreibe = { ok: true; ab_beat: number; verpasst: Auftrag[]; gelandet: numb
 type SchreibFehler = { ok: false; code: number; j: Record<string, unknown> };
 // The page builds without strictNullChecks, where `if (w.ok) ... else` does not narrow the else branch: this guard does.
 const istFehler = (w: Schreibe): w is SchreibFehler => w.ok === false;
-async function schreibeGruppe(o: Oberflaeche, liste: Auftrag[]): Promise<Schreibe> {
+export async function schreibeGruppe(o: Oberflaeche, liste: Auftrag[], von: 'andreas' | 'cypher' = 'cypher'): Promise<Schreibe> {
   const fang: Fang = o.innenAntwort();
-  await o.qs.run('cypher', () => strudelGruppe.call(o, { muster: liste.map((x) => ({ strom: x.strom, text: x.text })) }, fang as unknown as http.ServerResponse,
+  await o.qs.run(von, () => strudelGruppe.call(o,{ muster: liste.map((x) => ({ strom: x.strom, text: x.text })) }, fang as unknown as http.ServerResponse,
     new Map(liste.map((x) => [x.strom, x.gelesen]))));
   const j = fang.j();
   if (fang.code !== 200) return { ok: false, code: fang.code, j };
@@ -168,16 +176,10 @@ async function schreibeGruppe(o: Oberflaeche, liste: Auftrag[]): Promise<Schreib
 
 // ---------- one generation ----------
 
-async function schrittAusfuehren(o: Oberflaeche, l: SchwarmLauf): Promise<void> {
-  const t0 = Date.now();
-  const grenze = l.naechsteGrenze;
-  const umwelt = await liesUmwelt(o, l, grenze).catch(() => null);
-  if (o.schwarm !== l) return;
-  // surroundings: a failed read keeps the last generation's leader, foreign onsets count as none
-  const fuehrer = umwelt ? umwelt.fuehrer : l.fuehrerRaster;
-  if (umwelt) l.fuehrerRaster = umwelt.fuehrer;
-  const fremd = umwelt ? umwelt.fremd : new Array<number>(16).fill(0);
-  // AUTO per owned stream: off pauses its voices, on again resumes; a foreign write lets the stream go
+type Lage = { gelesen: Record<number, string>; frei: number[]; still: Set<string> };
+
+// AUTO per owned stream: off pauses its voices, on again resumes; a foreign write lets the stream go
+function pruefeStroeme(o: Oberflaeche, l: SchwarmLauf): Lage {
   const gelesen: Record<number, string> = {};
   for (const s of eigene(l)) {
     if (l.losgelassen[s]) continue;
@@ -188,8 +190,57 @@ async function schrittAusfuehren(o: Oberflaeche, l: SchwarmLauf): Promise<void> 
     if (l.geschrieben[s] !== undefined && stand.text.trim() !== l.geschrieben[s].trim()) l.losgelassen[s] = 'fremd_geschrieben';
   }
   const frei = eigene(l).filter((s) => !l.losgelassen[s]);
-  if (frei.length === 0) { await o.schwarmStopp('fremd_geschrieben'); return; }
   const still = new Set(l.modell.stimmen.filter((s) => l.losgelassen[s.strom] || l.pausiert[s.strom]).map((s) => s.name));
+  return { gelesen, frei, still };
+}
+
+// Render the streams that are neither paused nor let go and write the ones whose text changed. `grenze`: the beat they should sound from.
+async function spiele(o: Oberflaeche, l: SchwarmLauf, lage: Lage, u: { fuehrer: boolean[] | null; fremd: number[]; pause: boolean }, grenze: number):
+  Promise<{ abBeat: number | null; geschrieben: number[] } | null> {
+  const maske = knopfRaum(l, u, lage.still);
+  const noetig: Auftrag[] = [];
+  for (const s of lage.frei) {
+    if (l.pausiert[s]) continue;
+    const text = renderStrom(l.modell, s, u.fuehrer, maske);
+    if (l.geschrieben[s] === undefined || l.geschrieben[s].trim() !== text.trim()) noetig.push({ strom: s, text, gelesen: lage.gelesen[s] });
+  }
+  let abBeat: number | null = null;
+  if (noetig.length > 0) {
+    const w = await schreibeGruppe(o, noetig, l.knopf?.von);
+    if (o.schwarm !== l) return null;
+    if (w.ok) {
+      abBeat = w.ab_beat;
+      // an overtaken stream counts as written: the next step finds the other pattern there and lets the stream go
+      for (const x of noetig) if (w.gelandet.includes(x.strom) || w.ueberholt.includes(x.strom)) l.geschrieben[x.strom] = x.text;
+      if (w.verpasst.length > 0) { l.verpasst += w.verpasst.length; l.wiederholen = w.verpasst; }
+      else if (abBeat > grenze) l.verpasst += 1;   // landed, but a bar late
+    } else if (istFehler(w)) {
+      l.verpasst += 1;
+      o.opt.log?.({ typ: 'schwarm_schreibfehler', code: w.code, antwort: w.j });
+      if (w.code === 409 && w.j.fehler === 'auto_aus' && typeof w.j.strom === 'number' && lage.frei.includes(w.j.strom)) l.pausiert[w.j.strom] = 'auto_aus';
+      if (w.code === 409 && w.j.fehler === 'ki_gestoppt') { await o.schwarmStopp('ki_gestoppt'); return null; }
+    }
+  }
+  return { abBeat, geschrieben: noetig.map((x) => x.strom) };
+}
+
+// The surroundings of the bar at `grenze`; a failed read keeps the last leader, foreign onsets count as none
+async function umgebungBei(o: Oberflaeche, l: SchwarmLauf, grenze: number): Promise<{ fuehrer: boolean[] | null; fremd: number[]; pause: boolean }> {
+  const umwelt = await liesUmwelt(o, l, grenze).catch(() => null);
+  if (!umwelt) return { fuehrer: l.fuehrerRaster, fremd: new Array<number>(16).fill(0), pause: false };
+  l.fuehrerRaster = umwelt.fuehrer;
+  return { fuehrer: umwelt.fuehrer, fremd: umwelt.fremd, pause: umwelt.pause === true };
+}
+
+async function schrittAusfuehren(o: Oberflaeche, l: SchwarmLauf): Promise<void> {
+  const t0 = Date.now();
+  const grenze = l.naechsteGrenze;
+  const umwelt = await umgebungBei(o, l, grenze);
+  if (o.schwarm !== l) return;
+  const { fuehrer, fremd } = umwelt;
+  const lage = pruefeStroeme(o, l);
+  const { frei, still } = lage;
+  if (frei.length === 0) { await o.schwarmStopp('fremd_geschrieben'); return; }
   if (l.zurueckZu !== null) {
     const ziel = l.verlauf.find((v) => v.generation === l.zurueckZu);
     l.zurueckZu = null;
@@ -200,39 +251,30 @@ async function schrittAusfuehren(o: Oberflaeche, l: SchwarmLauf): Promise<void> 
       }) };
     }
   } else {
-    const u: Umgebung = { fuehrer, fremd, pausiert: still };
+    const u: Umgebung = { fuehrer, fremd, pausiert: still, ...(l.knopf ? { weicht: true } : {}) };
     l.modell = schritt(l.modell, u);
   }
-  // render the streams that are neither paused nor let go; write the ones whose text changed
-  const noetig: Auftrag[] = [];
-  for (const s of frei) {
-    if (l.pausiert[s]) continue;
-    const text = renderStrom(l.modell, s, fuehrer);
-    if (l.geschrieben[s] === undefined || l.geschrieben[s].trim() !== text.trim()) noetig.push({ strom: s, text, gelesen: gelesen[s] });
-  }
-  let abBeat: number | null = null;
-  if (noetig.length > 0) {
-    const w = await schreibeGruppe(o, noetig);
-    if (o.schwarm !== l) return;
-    if (w.ok) {
-      abBeat = w.ab_beat;
-      // an overtaken stream counts as written: the next step finds the other pattern there and lets the stream go
-      for (const x of noetig) if (w.gelandet.includes(x.strom) || w.ueberholt.includes(x.strom)) l.geschrieben[x.strom] = x.text;
-      if (w.verpasst.length > 0) { l.verpasst += w.verpasst.length; l.wiederholen = w.verpasst; }
-      else if (abBeat > grenze) l.verpasst += 1;   // landed, but a bar late
-    } else if (istFehler(w)) {
-      l.verpasst += 1;
-      o.opt.log?.({ typ: 'schwarm_schreibfehler', code: w.code, antwort: w.j });
-      if (w.code === 409 && w.j.fehler === 'auto_aus' && typeof w.j.strom === 'number' && frei.includes(w.j.strom)) l.pausiert[w.j.strom] = 'auto_aus';
-      if (w.code === 409 && w.j.fehler === 'ki_gestoppt') { await o.schwarmStopp('ki_gestoppt'); return; }
-    }
-  }
+  const gespielt = await spiele(o, l, lage, umwelt, grenze);
+  if (!gespielt) return;
   l.verlauf.push(schnappschuss(l.modell));
   if (l.verlauf.length > VERLAUF_MAX) l.verlauf.splice(0, l.verlauf.length - VERLAUF_MAX);
   l.naechsteGrenze += l.takte * o.proTakt();
   o.schwarmSichern();
-  o.opt.log?.({ typ: 'schwarm_schritt', generation: l.modell.generation, dauer_ms: Date.now() - t0, grenze_beat: grenze, ab_beat: abBeat,
-    geschrieben: noetig.map((x) => x.strom) });
+  o.opt.log?.({ typ: 'schwarm_schritt', generation: l.modell.generation, dauer_ms: Date.now() - t0, grenze_beat: grenze, ab_beat: gespielt.abBeat,
+    geschrieben: gespielt.geschrieben });
+}
+
+// A knob was turned: render and write at the next bar, without a generation step
+async function schreibeKnopf(o: Oberflaeche, l: SchwarmLauf): Promise<void> {
+  if (l.knopf) l.knopf.neu = false;
+  const umwelt = await umgebungBei(o, l, Math.floor(o.abVon('takt') / o.proTakt()) * o.proTakt());
+  if (o.schwarm !== l) return;
+  const lage = pruefeStroeme(o, l);
+  if (lage.frei.length === 0) { await o.schwarmStopp('fremd_geschrieben'); return; }
+  const gespielt = await spiele(o, l, lage, umwelt, Infinity);
+  if (!gespielt) return;
+  o.schwarmSichern();
+  o.opt.log?.({ typ: 'schwarm_knopf', menge: l.knopf?.menge, weite: l.knopf?.weite, schlaege: l.knopf?.schlaege, ab_beat: gespielt.abBeat, geschrieben: gespielt.geschrieben });
 }
 
 // One retry of a missed landing, once, in the bar after the boundary it missed
@@ -240,7 +282,7 @@ async function wiederholeVerpasstes(o: Oberflaeche, l: SchwarmLauf): Promise<voi
   const liste = (l.wiederholen ?? []).filter((x) => !l.losgelassen[x.strom] && !l.pausiert[x.strom]);
   l.wiederholen = null;
   if (liste.length === 0) return;
-  const w = await schreibeGruppe(o, liste);
+  const w = await schreibeGruppe(o, liste, l.knopf?.von);
   if (o.schwarm !== l) return;
   if (w.ok) for (const x of liste) if (w.gelandet.includes(x.strom) || w.ueberholt.includes(x.strom)) l.geschrieben[x.strom] = x.text;
   o.opt.log?.({ typ: 'schwarm_wiederholt', streams: liste.map((x) => x.strom), ok: w.ok });
@@ -248,6 +290,18 @@ async function wiederholeVerpasstes(o: Oberflaeche, l: SchwarmLauf): Promise<voi
 }
 
 // ---------- timer ----------
+
+const FERN_BEATS = (Math.max(...TAKTE_ERLAUBT) + 2) * 4;
+
+// The core counts from the start again: every stored beat of the old clock moves to the new one
+function verankereNeu(o: Oberflaeche, l: SchwarmLauf, beat: number): void {
+  l.naechsteGrenze = Math.ceil((beat + VORLAUF_BEATS) / 4) * 4;
+  l.ankerBeat = l.naechsteGrenze - l.takte * 4;
+  l.wiederholen = null;
+  if (l.knopf && l.knopf.nullSeit !== null) l.knopf.nullSeit = beat;
+  o.schwarmSichern();
+  o.opt.log?.({ typ: 'schwarm_neu_verankert', grenze_beat: l.naechsteGrenze });
+}
 
 function starteTimer(o: Oberflaeche, l: SchwarmLauf): void {
   if (l.timer) clearInterval(l.timer);
@@ -260,6 +314,10 @@ async function tick(o: Oberflaeche, l: SchwarmLauf): Promise<void> {
   const beat = beatJetzt(o.kern.uhr as never, Number(process.hrtime.bigint()));
   if (beat === null) return;
   if (o.proTakt() !== 4) { await o.schwarmStopp('taktart_nicht_4_4'); return; }
+  // back by more than a bar, or (restored from the file) a boundary further ahead than any swarm plans one
+  const zurueck = (l.letzterBeat !== undefined && beat < l.letzterBeat - 4) || (l.nachLaden === true && l.naechsteGrenze - beat > FERN_BEATS);
+  l.letzterBeat = beat;
+  if (zurueck) verankereNeu(o, l, beat);
   if (l.nachLaden) {
     l.nachLaden = false;
     let n = 0;
@@ -269,14 +327,21 @@ async function tick(o: Oberflaeche, l: SchwarmLauf): Promise<void> {
   const wiederBeat = l.naechsteGrenze - l.takte * 4 + 4 - VORLAUF_BEATS;
   const faellig = beat > l.naechsteGrenze - VORLAUF_BEATS;
   const nachholen = l.wiederholen !== null && beat > wiederBeat;
-  if (!faellig && !nachholen) return;
+  if (l.knopf) {
+    if (l.knopf.menge > KNOPF_ZU) l.knopf.nullSeit = null;
+    else if (l.knopf.nullSeit === null) l.knopf.nullSeit = beat;
+    else if (beat - l.knopf.nullSeit >= RUHE_BEATS) { await o.schwarmStopp('ruhe'); return; }
+  }
+  const gedreht = l.knopf?.neu === true;
+  if (!faellig && !nachholen && !gedreht) return;
   l.laeuftSchritt = true;
   try {
     if (nachholen) await wiederholeVerpasstes(o, l);
-    else await schrittAusfuehren(o, l);
+    else if (faellig) { if (l.knopf) l.knopf.neu = false; await schrittAusfuehren(o, l); }
+    else await schreibeKnopf(o, l);
   } catch (e) {
     o.opt.log?.({ typ: 'schwarm_fehler', fehler: (e as Error).message });
-    if (!nachholen && o.schwarm === l) l.naechsteGrenze += l.takte * 4;   // a failed step must not repeat every 50 ms
+    if (!nachholen && faellig && o.schwarm === l) l.naechsteGrenze += l.takte * 4;   // a failed step must not repeat every 50 ms
   } finally { l.laeuftSchritt = false; }
 }
 
@@ -344,19 +409,27 @@ async function start(o: Oberflaeche, d: Record<string, unknown>, a: http.ServerR
   const modell = neuerSchwarm(typeof d.seed === 'number' ? d.seed : Math.floor(Math.random() * 2 ** 31), eingaben, d.tonart as string | undefined);
   if ('fehler' in modell) return refuse(o, a, 400, (modell as Abweisung).fehler, (modell as Abweisung).text, (modell as Abweisung).stimme ? { stimme: (modell as Abweisung).stimme } : {});
   if (!o.kern.uhr) return refuse(o, a, 409, 'keine_uhr', 'no clock from the core yet: no bar can be picked');
-  const lauf: SchwarmLauf = { modell, takte: takte as Takte, fuehrer, ankerBeat: 0, naechsteGrenze: 0, verpasst: 0, geschrieben: {}, losgelassen: {}, pausiert: {},
+  const fehlschlag = await starteLauf(o, { modell, takte: takte as Takte, fuehrer });
+  if (fehlschlag) return o.json(a, fehlschlag.code, fehlschlag.j);
+  lageOder(o, a);
+}
+
+/** The checked start of a swarm (the AI's start and the knob): one group write, then the timer runs. Null, or the refusal of the write. */
+export async function starteLauf(o: Oberflaeche, anfang: Pick<SchwarmLauf, 'modell' | 'takte' | 'fuehrer' | 'knopf'>): Promise<{ code: number; j: Record<string, unknown> } | null> {
+  const lauf: SchwarmLauf = { ...anfang, ankerBeat: 0, naechsteGrenze: 0, verpasst: 0, geschrieben: {}, losgelassen: {}, pausiert: {},
     verlauf: [], fuehrerRaster: null, zurueckZu: null, wiederholen: null, laeuftSchritt: true, timer: null };
+  const { modell } = lauf, stroeme = eigene(lauf);
   // reserve the slot at once: a second start during the awaits below is refused
   o.schwarm = lauf;
   const frei = (): void => { if (o.schwarm === lauf) { o.schwarm = null; if (lauf.timer) clearInterval(lauf.timer); } };
   try {
-    const umwelt = await liesUmwelt(o, lauf, Math.floor(o.abVon('takt') / o.proTakt()) * o.proTakt()).catch(() => null);
-    if (umwelt) lauf.fuehrerRaster = umwelt.fuehrer;
+    const u = await umgebungBei(o, lauf, Math.floor(o.abVon('takt') / o.proTakt()) * o.proTakt());
+    const maske = knopfRaum(lauf, u, new Set());
     // generation 1 is the home patterns (the model has taken no step yet)
-    const noetig = stroeme.map((s) => ({ strom: s, text: renderStrom(modell, s, lauf.fuehrerRaster), gelesen: leseMusterStand(o.musterOrdner(s)).text }));
-    const w = await schreibeGruppe(o, noetig);
-    if (o.schwarm !== lauf) return refuse(o, a, 409, 'kein_schwarm', 'the swarm was stopped while it started');
-    if (istFehler(w)) { frei(); return o.json(a, w.code, w.j); }
+    const noetig = stroeme.map((s) => ({ strom: s, text: renderStrom(modell, s, u.fuehrer, maske), gelesen: leseMusterStand(o.musterOrdner(s)).text }));
+    const w = await schreibeGruppe(o, noetig, lauf.knopf?.von);
+    if (o.schwarm !== lauf) return { code: 409, j: { fehler: 'kein_schwarm', text: 'the swarm was stopped while it started' } };
+    if (istFehler(w)) { frei(); return { code: w.code, j: w.j }; }
     for (const x of noetig) if (w.gelandet.includes(x.strom) || w.ueberholt.includes(x.strom)) lauf.geschrieben[x.strom] = x.text;
     if (w.verpasst.length > 0) { lauf.verpasst += w.verpasst.length; lauf.wiederholen = w.verpasst; }
     lauf.ankerBeat = w.ab_beat;
@@ -365,8 +438,8 @@ async function start(o: Oberflaeche, d: Record<string, unknown>, a: http.ServerR
     lauf.laeuftSchritt = false;
     starteTimer(o, lauf);
     o.schwarmSichern();
-    o.opt.log?.({ typ: 'schwarm_start', seed: modell.seed, takte: lauf.takte, fuehrer, streams: stroeme, ab_beat: w.ab_beat });
-    lageOder(o, a);
+    o.opt.log?.({ typ: 'schwarm_start', seed: modell.seed, takte: lauf.takte, fuehrer: lauf.fuehrer, streams: stroeme, ab_beat: w.ab_beat });
+    return null;
   } catch (e) {
     frei();
     throw e;
@@ -416,6 +489,7 @@ function setze(o: Oberflaeche, d: Record<string, unknown>, a: http.ServerRespons
   }
   if (d.unruhe_alle !== undefined) for (const s of l.modell.stimmen) s.unruhe = d.unruhe_alle as number;
   if (d.takte !== undefined) l.takte = d.takte as Takte;
+  if (fuehrer !== undefined && l.knopf) { l.knopf.autoFuehrer = false; l.knopf.letzterKick = null; }   // a named leader ends the automatic choice
   if (fuehrer !== undefined && fuehrer !== l.fuehrer) { l.fuehrer = fuehrer; l.fuehrerRaster = null; for (const s of l.modell.stimmen) s.profil = null; }
   o.schwarmSichern();
   lageOder(o, a);

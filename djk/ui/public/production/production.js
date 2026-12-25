@@ -11,6 +11,7 @@ import { neuerSchreiber } from './writer.js';
 import { neuerLader, neuerNachlader, serverWeg, offlineNach } from './load.js';
 import { bindeZeitachse } from './timeline_operation.js';
 import { bindeProjektwahl, mitBestaetigung, schliesseUndLade } from './project_choice.js';
+import { bindeCoreRefusal } from './core_refusal.js';
 import { bestaetige } from '../dock/bestaetigen.js';
 import { bindeSpuren } from './track_heads.js';
 import { armStand } from './auto_recording.js';
@@ -52,7 +53,7 @@ import { registriereHost } from '../browser/host.js';   // browser plan 2: what 
 import { neueHolen } from '../util.js';
 
 const BINDER = [bindeZeitachse, bindeProjektwahl, bindeSpuren, bindeMatrix, bindeInsertDienste, bindeDockProduktion, bindeAblage, bindeTransport, bindeMarker, bindeTempoSpur, bindeHarmonie, bindeInhalt, bindeVerlauf, bindeLanen, bindeComp, bindeClips, bindeEditWerkzeuge, bindeDetail, bindeAusgabe, bindeMidiImport, bindeMaschineArrangement, bindeSlicesSpur, bindeVariantenReihen, bindeGeraete, bindeAufnahme,
-  bindeGeraeteBrowser, bindePresetHost, bindePresetMarken, bindeKollektionen, bindeEinklappen, bindeRecOptionen, bindeMasterMeter, bindeAnalyseProduktion, bindeKlangRundeProduktion];
+  bindeGeraeteBrowser, bindePresetHost, bindePresetMarken, bindeKollektionen, bindeEinklappen, bindeRecOptionen, bindeMasterMeter, bindeAnalyseProduktion, bindeKlangRundeProduktion, bindeCoreRefusal];
 
 const GERUEST = `
 <div class="p-transport" role="toolbar" aria-label="Transport">
@@ -232,7 +233,7 @@ export const FEHLER_TEXT = {
   resample_fehler: 'Resampling failed in the core: nothing was saved',
   bounce_nur_audio: 'Only an audio track can be bounced in place: use Bounce to New Track, or Freeze for a Surge track',
   bounce_ziel_art: 'Bounced audio can only be pasted onto an audio track',
-  export_bereich: 'The range must be 1 to 1024 beats long, starting at beat 0 or later',
+  export_bereich: 'The range must be 1 to 2048 beats long, starting at beat 0 or later',
   rev_veraltet: 'The project changed elsewhere: reloaded, please repeat',
   regler_abgelehnt: 'The core refused a mixer change: nothing was changed',
   auto_an_nicht_quittiert: 'The core did not confirm the automation override: the take may be missing it',
@@ -449,6 +450,7 @@ export const HINWEIS_TEXT = {
   eins_nur_hier: 'Bar one set in this clip only: no correction written (the track is not in the deck stock, or this instance writes none)',
   eins_rueckweg_fehler: 'Bar one set in this clip, but the correction could not be saved with the track',
   // 1.12: a write to a parameter on which a lane lies (the server's text names the lane; this one is the fallback)
+  kern_laedt_nicht: 'Saved, but the core did not load it',
   lane_treibt: 'This parameter is driven by an automation lane while the arrangement plays: the value is saved as the rest value',
   // Tempo map: the loop ends at another tempo than it starts at (the server's text names both tempi; this one is the fallback)
   tempo_loop_naht: 'The loop ends at another tempo than it starts at: every pass after the first begins with a one-beat ramp back to the tempo of the loop start',
@@ -501,7 +503,7 @@ export const nimmtTextAn = (t) => !!t && (t.tagName === 'TEXTAREA' || t.tagName 
 export function bindeProduktion({ post, bpm, stoebern, bibliothek = null, presetsZeigen = null, presetsNeu = null, presetListe = () => [], wurzel = document.querySelector('#produktion') }) {
   wurzel.innerHTML = GERUEST;
   const $ = (n) => wurzel.querySelector(`[data-p="${n}"]`);
-  const st = { slug: null, projekt: null, sichtbar: false, laeuft: false, arr: null, kopfBeat: null, start: 0, getrennt: false, analyse: [], stems: null, autoUeber: [], geraete: null };
+  const st = { slug: null, projekt: null, sichtbar: false, laeuft: false, arr: null, kopfBeat: null, start: 0, getrennt: false, analyse: [], stems: null, autoUeber: [], geraete: null, notLoaded: null };
   document.documentElement.style.setProperty('--ueber', UEBER_FARBE);   // the one orange for the stylesheet (production.css uses var(--ueber))
   window.djkProd = st;            // für die Browserprobe (lesen)
   window.djkProdBild = [];        // Zeichendauer je Bild in ms, Ring 600
@@ -517,7 +519,7 @@ export function bindeProduktion({ post, bpm, stoebern, bibliothek = null, preset
   // eine Ablehnung mit Grund (auch 5xx mit Grund) lässt es, wie es ist
   const merkeAntwort = (r) => { const o = offlineNach(r); if (o !== null && o !== st.getrennt) setzeGetrennt(o); return r; };
   const { holeJson, holeGet } = neueHolen({ post, nachAntwort: merkeAntwort });
-  const ctx = { st, $, bpm, stoebern, melde, holeJson, holeGet, lies, merke, fehlerText, antwortText,
+  const ctx = { st, $, wurzel, bpm, stoebern, melde, holeJson, holeGet, lies, merke, fehlerText, antwortText,
     beimProjekt: [], nachLaden: [], vorBild: [], beimBild: [], beimEreignis: [], beimSichtwechsel: [], beimMarken: [], beiGeraete: [], beiWahl: [],
     presetsZeigen, presetsNeu,   // 1.16 rest U7: app.js callbacks of the PRESETS panel (see preset_host.js)
     presetListe,                 // 1.16 rest U8: the rows of the PRESETS panel (right click "Add to collection", collections.js)
@@ -545,8 +547,9 @@ export function bindeProduktion({ post, bpm, stoebern, bibliothek = null, preset
       st.autoUeber = Array.isArray(j?.auto_uebersteuert) ? j.auto_uebersteuert : [];   // 1.12 S3 (D8): overridden lanes, from the server only
       st.analyse = Array.isArray(j?.analyse) ? j.analyse : []; st.stems = stemsFuerProjekt(j?.stems, slug);
       st.vorhoeren = j?.vorhoeren && typeof j.vorhoeren === 'object' ? j.vorhoeren : {};   // 1.14: audition map {spur_id: take_id}, from the server only
+      st.notLoaded = j?.kern?.nicht_geladen ?? null;   // the core refused this project's playback (core_refusal.js)
       ctx.uebernimm(slug, p); ctx.ausgabeLauf(j?.ausgabe_lauf ?? null); },   // Slice 3a: Analysen, Slice 6: stems
-    leere: (j) => { st.autoArm = armStand(null); st.autoUeber = []; st.analyse = []; st.stems = null; st.vorhoeren = {}; setzeProjekt(null, null); ctx.ausgabeLauf(j?.ausgabe_lauf ?? null); },
+    leere: (j) => { st.autoArm = armStand(null); st.autoUeber = []; st.analyse = []; st.stems = null; st.vorhoeren = {}; st.notLoaded = null; setzeProjekt(null, null); ctx.ausgabeLauf(j?.ausgabe_lauf ?? null); },
     // 7b: OFFLINE setzt holeGet (merkeAntwort); ein 5xx mit Grund behält den Stand und zeigt den Text des Grunds
     beiWeg: (r) => melde(antwortText(r), true),
     beiDa: () => setzeGetrennt(false),
@@ -562,6 +565,7 @@ export function bindeProduktion({ post, bpm, stoebern, bibliothek = null, preset
     beiProjekt: (slug, p, rev, j) => {
       ctx.uebernimm(slug, p);
       meldeNachSchreiben(j, melde);
+      if (st.notLoaded || j?.hinweise?.some((h) => h.hinweis === 'kern_laedt_nicht')) planeLaden();   // the note follows the core
     },
     // rev_veraltet: neu laden und das Promise zurückgeben, der Schreiber hält die Schlange bis der neue Stand gesetzt ist
     beiFehler: (a, r) => {
@@ -653,7 +657,7 @@ export function bindeProduktion({ post, bpm, stoebern, bibliothek = null, preset
   async function neuOeffne(weg, koerper) {
     const r = await mitBestaetigung(holeJson, weg, koerper, (t) => bestaetige(t, { ok: 'OK' }));
     if (r.abgelehnt) return { ok: false };
-    if (r.status === 200 && r.j?.projekt) { ctx.uebernimm(r.j.slug, r.j.projekt); return { ok: true }; }
+    if (r.status === 200 && r.j?.projekt) { st.notLoaded = r.j.kern?.nicht_geladen ?? null; ctx.uebernimm(r.j.slug, r.j.projekt); return { ok: true }; }
     return { ok: false, text: antwortText(r) };
   }
   return { zeige, verberge, ereignis, waehleClip, presetHost: ctx.presetHost };

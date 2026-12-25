@@ -34,6 +34,7 @@ export function listeOrdnerDateien(ordner: string, unter: string): Zeit[] {
 // the sample: its graph name `tk-<cut id>` says nothing to a person
 function geraetText(g: Geraet, klangName: (graph: string) => string | null): string {
   if (g.art === 'rack') return 'rack';
+  if (g.art === 'external') return `ext:${g.device}`;
   if (g.name === 'bk') { const n = klangName(g.graph); return n === null ? `bk:${g.graph}` : `TAKT · ${n}`; }
   if (g.name === 'kit') return `kit:${g.kit}`;
   if (g.art === 'wirt' && g.name === 'plugin') return g.plugin?.name ?? 'plugin';

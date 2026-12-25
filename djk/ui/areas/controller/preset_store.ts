@@ -4,7 +4,8 @@
 // Two kinds: `instrument` (bound to a graph, entries name a control of the device and a knob number, resolved onto a base when applied) and `fest`
 // (a snapshot of a place's table with absolute targets). A control is named by its catalogue name (Enc 1, K1 ...), so a preset does not care on which
 // channel a port sends it. Ids: `werk:<model>/<slug>` or `nutzer:<model>/<slug>`. For an instrument preset the slug is the graph name, so there is at
-// most one user file and one factory file per (model, graph); a user file wins. A file that does not parse or has the wrong shape is left out of the
+// most one user file and one factory file per (model, graph); a user file wins. A fest preset whose slug is taken by another preset gets slug-2,
+// slug-3 ...: a save only ever replaces the same preset. A file that does not parse or has the wrong shape is left out of the
 // list and never repaired. Delete moves the file into <nutzer>/.papierkorb.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -148,14 +149,37 @@ export class ControllerPresets {
     return null;
   }
 
-  /** Save as a user preset (an instrument preset by its graph, a fest preset by the slug of its name) and replace the file of that slug. Answers the id. */
+  /** Save as a user preset and answer the id. An instrument preset takes the slug of its graph; a fest preset replaces the one of the same name, else
+   * takes the first free of slug, slug-2, slug-3 ... (two names can give one slug: 'Synth Poly' and the graph synth-poly, two names with umlauts). */
   speichere(p: Preset): string {
     const ok = alsPreset(p);
     if (!ok) throw ungueltig('preset: not a valid controller preset');
     const slug = slugVon(ok.art === 'instrument' ? ok.graph : ok.name);
     if (slug === '') throw ungueltig('name: needs at least one letter or digit');
-    schreibeAtomar(this.datei('nutzer', ok.modell, slug), `${JSON.stringify(ok, null, 1)}\n`);
-    return `nutzer:${ok.modell}/${slug}`;
+    let ziel = slug;
+    if (ok.art !== 'instrument') ziel = this.festSlug(ok.modell, slug, ok.name);
+    else {
+      const da = this.leseDatei(this.datei('nutzer', ok.modell, slug));
+      // a fest preset sits where this graph belongs: it moves aside and stays
+      if (da && da.art !== 'instrument') fs.renameSync(this.datei('nutzer', ok.modell, slug), this.datei('nutzer', ok.modell, this.festSlug(ok.modell, slug, da.name, true)));
+    }
+    schreibeAtomar(this.datei('nutzer', ok.modell, ziel), `${JSON.stringify(ok, null, 1)}\n`);
+    return `nutzer:${ok.modell}/${ziel}`;
+  }
+
+  // the slug of the user file that holds the fest preset of this name (unless `onlyFree`), else the first slug of the family without a file
+  private festSlug(modell: string, slug: string, name: string, onlyFree = false): string {
+    const gleich = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
+    let frei = '';
+    for (let n = 1; n <= 999; n++) {
+      const kandidat = n === 1 ? slug : `${slug.slice(0, 47 - String(n).length)}-${n}`;
+      const datei = this.datei('nutzer', modell, kandidat);
+      if (!fs.existsSync(datei)) { if (onlyFree) return kandidat; frei ||= kandidat; continue; }
+      const da = onlyFree ? null : this.leseDatei(datei);
+      if (da && da.art !== 'instrument' && gleich(da.name) === gleich(name)) return kandidat;
+    }
+    if (!frei) throw ungueltig('name: too many presets with names like this one');
+    return frei;
   }
 
   /** Remove a user preset (into the trash folder). Factory presets are never touched: werk_preset 409. */

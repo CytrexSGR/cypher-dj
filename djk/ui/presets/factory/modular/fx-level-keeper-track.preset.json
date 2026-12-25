@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "name": "Level Keeper / track",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-level-keeper",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.49995,
+  "knob3": 0.45,
+  "knob4": 0.5,
+  "knob5": 0.5,
+  "knob6": 0.5002,
+  "knob7": 0.5,
+  "knob8": 1.0
+ },
+ "beschreibung": {
+  "art": "utility",
+  "unterart": "gain",
+  "charakter": [
+   "transparent",
+   "clean"
+  ],
+  "genre": [
+   "techno",
+   "tech_house",
+   "dnb"
+  ],
+  "einsatz": [
+   "transition",
+   "mixdown"
+  ],
+  "energie": 3,
+  "text": "One track after the other: up to 6 dB toward -14 at about 1 dB per second, holds in breaks, ceiling -1 dB; the start setting."
+ },
+ "tags": [
+  "fx-level-keeper"
+ ],
+ "notiz": "Set from the measured behaviour of the graph (docs/presets/devices/GERAET-fx-level-keeper.md); not heard by any person yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

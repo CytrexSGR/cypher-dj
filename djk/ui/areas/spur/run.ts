@@ -40,7 +40,7 @@ const NACH_AB = /^nach:([a-z0-9_-]{1,32})$/;
 export function spurenSichern(this: Oberflaeche): void {
   const datei = path.join(this.wirtBasis(), 'spuren.json');
   const daten = [...this.spuren].map(([name, l]) => ({ name, quelle: l.quelle, anker: l.anker, ende: l.ende, fahrten: l.fahrten, gruppen: [...l.gruppen],
-    ids: l.ids, teile: l.teile, muster: l.offen, ...(l.maschine?.length ? { maschine: l.maschine } : {}), ...(l.schleife ? { schleife: l.schleife } : {}), ...(l.bogen ? { bogen: l.bogen } : {}) }));
+    ids: l.ids, teile: l.teile, muster: l.offen, ...(l.maschine?.length ? { maschine: l.maschine } : {}), ...(l.schleife ? { schleife: l.schleife } : {}), ...(l.bogen ? { bogen: l.bogen } : {}), ...(l.nach ? { nach: l.nach } : {}) }));
   try {
     schreibeAtomar(datei, JSON.stringify(daten), { endung: 'neu' });
   } catch (e) { this.opt.log?.({ typ: 'spuren_sichern_fehler', fehler: (e as Error).message }); }
@@ -61,6 +61,7 @@ export function spurenLaden(this: Oberflaeche): void {
     if (bg && typeof bg.name === 'string' && Number.isFinite(bg.takte) && Array.isArray(bg.plan)) lauf.bogen = bg;
     const maschine = machineFromFile(x.maschine);
     if (maschine.length) lauf.maschine = maschine;
+    if (typeof x.nach === 'string') lauf.nach = x.nach;
     this.spuren.set(x.name, lauf);
     if (lauf.offen.length) this.musterTimer(x.name, lauf);
     if (lauf.maschine) machineTimer.call(this, x.name, lauf);
@@ -75,7 +76,8 @@ export function spurenLaden(this: Oberflaeche): void {
 // intern.ohnePruefung (scene restore): skip the W28 B1 check (its child processes take seconds, the scene anchor is at most a bar ahead)
 // intern.vorbereiten (prepared.ts): the probe of a track that is only stored; a running track of that name does not refuse it, and AUTO is asked when it plays
 // intern.musterGeprueft (prepared.ts): a stored track fired by name; its patterns were evaluated when it was prepared, and a start must not wait for that again
-export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, intern: { versatz?: Record<number, number>; bogen?: SpurLauf['bogen']; ohnePruefung?: boolean; vorbereiten?: boolean; musterGeprueft?: boolean; state?: boolean } = {}): Promise<void> {
+// intern.ohneQuittung (the run, areas/live/run.ts): answer as soon as everything is sent; a key pressed meanwhile must not wait for the first move's bar
+export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, intern: { versatz?: Record<number, number>; bogen?: SpurLauf['bogen']; ohnePruefung?: boolean; vorbereiten?: boolean; musterGeprueft?: boolean; state?: boolean; ohneQuittung?: boolean } = {}): Promise<void> {
   if (d.prepare !== undefined || d.start !== undefined || d.discard !== undefined) return preparedPost.call(this, d, a);
   const ab = d.ab ?? 'takt';
   const nachName = typeof ab === 'string' ? NACH_AB.exec(ab)?.[1] : undefined;   // W28 B4: ab "nach:<name>" starts at the first bar after the end of the running arc or track of that name
@@ -178,6 +180,7 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
   const offen = g.muster.map((m) => (intern.versatz?.[m.strom] ? { ...m, versatz: intern.versatz[m.strom] } : m));
   const lauf: SpurLauf = { quelle, anker, ende: g.ende_beat, fahrten: r.spur.fahrten, timer: [], offen, gruppen: new Set(), ids: [], teile: [] };
   if (intern.bogen) lauf.bogen = intern.bogen;
+  if (nachName !== undefined) lauf.nach = nachName;
   if (schleife) {   // 1.12 S7: set before the track enters the table, so it never looks like a one-shot track (cleanup, GET /spur)
     lauf.schleife = { n: r.spur.schleife_takte as number, anker_naechster: g.ende_beat, durchlauf: 1, teilNr: g.teile.length, naechste: null,
       durchlaeufe: [{ k: 0, anfang: anker, ende: g.ende_beat, teile: g.teile.length, ...(this.proTakt() !== 4 ? { proTakt: this.proTakt() } : {}) }] };
@@ -250,7 +253,7 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
   }
   this.spurenSichern();
   this.opt.log?.({ typ: 'spur', name, quelle, anker, teile: g.teile.length, wirt: g.wirt.length, muster: g.muster.length });
-  const quittung = lauf.ids.length ? await this.warteQuittung(lauf.ids[0], g.teile[0].ab_beat) : null;
+  const quittung = lauf.ids.length && !intern.ohneQuittung ? await this.warteQuittung(lauf.ids[0], g.teile[0].ab_beat) : null;
   const pruefung = intern.ohnePruefung ? {} : await bogenPruefen.call(this, r.spur.fahrten);   // W28 B1: after the start is under way, so the check never delays a move; never a refusal
   this.json(a, 200, { ok: true, name, anker_beat: anker, anker_takt: Math.floor(anker / this.proTakt()) + 1, ...abstand, ende_beat: g.ende_beat,
     teile: g.teile.length, wirt: g.wirt.length, muster: g.muster.length, ...maschine, quittung, abgelehnt: this.spurAbgelehnt(lauf), ...pruefung, ...hinweisFeld });
@@ -299,11 +302,26 @@ export async function spurStopp(this: Oberflaeche, d: Record<string, unknown>, a
   if (!lauf) return this.json(a, 404, { fehler: 'keine_spur', name });
   if (this.quelle() === 'cypher' && lauf.quelle !== 'cypher') return this.json(a, 403, { fehler: 'nur_andreas', text: 'this track is the human\'s' });
   const liegen = [...liegenGeblieben.call(this, spurPfade(lauf)), ...machineLeft.call(this, lauf)];   // W25 F2: a stop keeps the values where the moves were
+  const followers = wartendeNachfolger.call(this, name);
   const { felder, wirt } = await this.spurAbbrechen(name, lauf, this.quelle());
   const taken = await machineTakeBack.call(this, name, lauf);
-  this.json(a, 200, { ok: true, name, felder, wirt, ...(liegen.length ? { liegen_geblieben: liegen } : {}), ...(taken.length ? { taken_back: taken } : {}) });
+  this.json(a, 200, { ok: true, name, felder, wirt, ...(liegen.length ? { liegen_geblieben: liegen } : {}), ...(taken.length ? { taken_back: taken } : {}),
+    ...(followers.length ? { followers } : {}) });
 }
-// POST /spur/aendern {name, spur} (1.12 S7, S8 plan "Festlegungen"): the new line of a running loop, checked like POST /spur (schleife_takte
+// The runs chained onto `name` (ab: "nach:<name>", also over several links) that have not started yet: stopping their predecessor does not stop them.
+function wartendeNachfolger(this: Oberflaeche, name: string): { name: string; takt: number; text: string }[] {
+  const beat = this.kern.uhr?.beat ?? 0, namen = [name], aus: { name: string; takt: number; text: string }[] = [];
+  for (const vor of namen) {
+    for (const [n, l] of this.spuren) {
+      if (l.nach !== vor || l.anker <= beat || namen.includes(n)) continue;
+      namen.push(n);
+      const takt = Math.floor(l.anker / this.proTakt()) + 1;
+      aus.push({ name: n, takt, text: `${n} is chained onto ${vor} and still starts at bar ${takt}; spur_stopp {name: "${n}"} ends it` });
+    }
+  }
+  return aus;
+}
+// POST /spur/aendern {name, spur, probe?} (1.12 S7, S8 plan "Festlegungen"): the new line of a running loop, checked like POST /spur (schleife_takte
 // required, it may change), waits as naechste and applies from the next pass not yet sent; a later change replaces a waiting one. Only the
 // owner changes a loop (MAJOR 3: nur_andreas / nur_cypher); for Cypher Stop Cypher, AUTO and D8 hold as at the start. Answer
 // {ok, name, ab_beat, ab_takt, uebernaechster}: the start of the pass it applies from; uebernaechster = the next pass was already being
@@ -311,11 +329,12 @@ export async function spurStopp(this: Oberflaeche, d: Record<string, unknown>, a
 export async function spurAendern(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
   const name = d.name, quelle = this.quelle();
   if (typeof name !== 'string' || !SPUR_NAME.test(name)) return this.json(a, 400, { fehler: 'name' });
+  if (d.probe !== undefined && typeof d.probe !== 'boolean') return this.json(a, 400, { fehler: 'probe', text: 'probe: boolean' });
   if (quelle === 'cypher' && this.kiGestoppt) return this.json(a, 409, { fehler: 'ki_gestoppt' });
   this.spurenAufraeumen();
   const lauf = this.spuren.get(name);
   if (!lauf) return this.json(a, 404, { fehler: 'keine_spur', name });
-  if (!lauf.schleife) return this.json(a, 409, { fehler: 'keine_schleife', name, text: 'only a running loop can be changed; stop and start it' });
+  if (!lauf.schleife)return this.json(a, 409, { fehler: 'keine_schleife', name, text: 'only a running loop can be changed; stop and start it' });
   if (lauf.quelle !== quelle) {
     return lauf.quelle === 'cypher' ? this.json(a, 403, { fehler: 'nur_cypher', text: 'this loop is Cypher\'s' })
       : this.json(a, 403, { fehler: 'nur_andreas', text: 'this loop is the human\'s' });
@@ -339,10 +358,12 @@ export async function spurAendern(this: Oberflaeche, d: Record<string, unknown>,
       if (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: st, ziel: f.ziel, text: autoAusText(st) });
     }
   }
+  const antwort = { ok: true, name, ab_beat: ab, ab_takt: Math.floor(ab / this.proTakt()) + 1, uebernaechster };
+  if (d.probe === true) return this.json(a, 200, { ...antwort, probe: true });   // a dry run: every check, nothing waits
   s.naechste = r.spur;
   this.spurenSichern();
   this.opt.log?.({ typ: 'spur_aendern', name, quelle, ab_beat: ab, uebernaechster });
-  this.json(a, 200, { ok: true, name, ab_beat: ab, ab_takt: Math.floor(ab / this.proTakt()) + 1, uebernaechster });
+  this.json(a, 200, antwort);
 }
 // F5: ein Timer je Spur mit Muster-Fahrten; er schreibt, sobald der Kern-Beat ab_beat − Vorlauf erreicht hat
 export function musterTimer(this: Oberflaeche, name: string, lauf: SpurLauf): void {
@@ -370,6 +391,12 @@ export async function spurMuster(this: Oberflaeche, name: string, lauf: SpurLauf
     { abBeat: m.ab_beat, ...(Number.isInteger(m.versatz) ? { versatz: m.versatz } : {}) }));
   this.opt.log?.({ typ: 'spur_muster', name, strom: m.strom, ziel_beat: m.ab_beat, beat_vorher: beatVorher,
     beat_nachher: this.kern.uhr?.beat ?? 0, code: fang.code, antwort: fang.text });
+  if (fang.code === 200 || this.spuren.get(name) !== lauf) return;
+  // refused at its bar (AUTO off, Stop Cypher): GET /spur shows it in abgelehnt like a refused kern part, not only the log
+  const teil = lauf.fahrten.findIndex((f) => Number(STROM_ZIEL.exec(f.ziel)?.[1]) === m.strom && f.muster === m.text);
+  let grund = `http_${fang.code}`;
+  try { grund = String((JSON.parse(fang.text) as { fehler?: unknown }).fehler ?? grund); } catch { /* no JSON */ }
+  (lauf.maschineFehler ??= []).push({ teil, pfad: `strom:${m.strom}`, status: 6, grund });
 }
 // Eine Spur beenden: aus der Tabelle, Timer weg, /k/abbruch mit ihrem Plan, Wirt halte für ihre Gruppen
 export async function spurAbbrechen(this: Oberflaeche, name: string, lauf: SpurLauf, quelle: string): Promise<{ felder: Felder; wirt: Record<string, unknown> }> {
@@ -386,9 +413,12 @@ export async function spurAbbrechen(this: Oberflaeche, name: string, lauf: SpurL
 }
 // Alle Spuren mit Quelle cypher beenden (Cyphers /abbruch und Stop Cypher); Andreas' Spuren bleiben
 export async function cypherSpurenAbbrechen(this: Oberflaeche): Promise<Replaced[]> {
+  this.abbruchZahl++;   // first, before any wait: the module removal, the stem blend and the plugin ramp of Cypher read it at their next step
+  this.planHalt(this.kiGestoppt ? 'stopp_cypher' : 'abbruch');   // the visible plan first: nothing of it arms while the rest is taken back
   await warteSchritt(this.verhalten);
   await this.verhaltenStopp('abbruch', true);   // the behaviour layer: /abbruch and Stop Cypher end it and write the bases back (under the base writer's source, so Stop Cypher does not refuse it)
   await this.schwarmStopp('abbruch');   // the pattern swarm is Cypher's too: /abbruch and Stop Cypher end it (its streams keep their last pattern)
+  void this.runArea?.end('agent');   // a run Cypher started ends too; the sound stays
   this.spurenAufraeumen();
   const taken = await Promise.all([...this.spuren].filter(([, l]) => l.quelle === 'cypher').map(async ([name, l]) => {
     await this.spurAbbrechen(name, l, 'cypher');

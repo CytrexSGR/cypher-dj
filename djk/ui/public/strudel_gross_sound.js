@@ -2,6 +2,7 @@
 // knobs of the card the live dock draws for the same channel (same model, same adapters, so the same values). Hidden by CSS outside `.gross`;
 // nothing is built or refreshed while the large view is off. The small deck keeps its own sound column (strudel_sound.js).
 import { $, $$, melde } from './page_state.js';
+import { deviceName } from './device_names.js';
 import { oeffneFensterRoh, FENSTER_GESPERRT } from './window_open.js';
 import { graphenGeladen, kanalAdapter, hostKarten, zeigeGraphWahl, panelKopf } from './graphs_view.js';
 import { zeichne } from './controls_view.js';
@@ -101,7 +102,7 @@ export function baue(s, spalte, kanal) {
     presetHost.replaceChildren();
     const ziel = document.createElement('div');
     presetHost.append(ziel);
-    if (graph) panelKopf(kanal, graph, graph, adapterVon(kanal))(ziel, {});
+    if (graph) panelKopf(kanal, graph, deviceName(graph), adapterVon(kanal))(ziel, {});
   }
   presetHost.hidden = !graph;
   $('.sg-klang-name', s).textContent = spalte.knoepfe.length || spalte.art !== 'leer' ? spalte.name : 'No instrument';

@@ -12,6 +12,7 @@
 // slot-hoch (one folder up), slot-zu. Pure helpers first (tested in Node), the DOM below.
 import { krumen, listenUrl, zeilenModell } from '../werkbank/regal_samples.js';
 import { rollenVonGraphen } from './grid_model.js';
+import { deviceShort, learnNames } from '../device_names.js';
 
 export const INSTR_TEXT = {
   titel: 'INSTRUMENTS',
@@ -141,7 +142,7 @@ export function bindeInstrumente(ctx) {
     const raster = ctx.raster?.()?.spuren;
     return p.spuren.map((s, i) => {
       const rs = raster?.find((x) => x.spur_id === s.id);
-      return { spur: s, buchstabe: rs?.buchstabe ?? String.fromCharCode(65 + i), geraet_text: rs?.geraet_text ?? (s.geraet?.graph ?? '') };
+      return { spur: s, buchstabe: rs?.buchstabe ?? String.fromCharCode(65 + i), geraet_text: rs?.geraet_text ?? (s.geraet?.graph ? deviceShort(s.geraet.graph) : '') };
     }).filter((x) => x.spur.art === 'instrument');
   };
 
@@ -220,7 +221,7 @@ export function bindeInstrumente(ctx) {
   // ---- the server ----
   async function neuErmitteln() {
     const r = await ctx.holeGet('/graphen');
-    if (r.status === 200) ctx.rollenVon = rollenVonGraphen(r.j?.graphen);
+    if (r.status === 200) { learnNames(r.j?.graphen); ctx.rollenVon = rollenVonGraphen(r.j?.graphen); }
   }
   // a write that changed the project (first use of a bank switches the track): take the project over; every write: list the slots again
   async function nachSchreiben(r, spur_id) {

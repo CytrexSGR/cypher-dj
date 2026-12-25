@@ -1,0 +1,161 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-rumble"
+ },
+ "title": "Rumble",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "main",
+    "room",
+    "io"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "main",
+   "title": "RUMBLE",
+   "cols": 3,
+   "schema": "fx-rumble.main",
+   "controls": [
+    {
+     "id": "rumble",
+     "type": "knob",
+     "label": "Rumble",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "rtone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "rhythm",
+     "type": "selector",
+     "label": "Rhythm",
+     "bind": {
+      "param": "k3"
+     },
+     "options": [
+      "Flat",
+      "3 x 16th",
+      "Offbeat",
+      "Gallop"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "room",
+   "title": "TAIL",
+   "cols": 3,
+   "schema": "fx-rumble.room",
+   "controls": [
+    {
+     "id": "tail",
+     "type": "knob",
+     "label": "Tail",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "s"
+    },
+    {
+     "id": "room",
+     "type": "knob",
+     "label": "Room",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "dirt",
+     "type": "knob",
+     "label": "Dirt",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    },
+    {
+     "id": "duck",
+     "type": "knob",
+     "label": "Duck",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "dtime",
+     "type": "knob",
+     "label": "Duck time",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "ms",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "io",
+   "title": "IN / OUT",
+   "cols": 1,
+   "schema": "fx-rumble.io",
+   "controls": [
+    {
+     "id": "focus",
+     "type": "knob",
+     "label": "Focus",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "lowcut",
+     "type": "knob",
+     "label": "Low cut",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "dry",
+     "type": "knob",
+     "label": "Dry",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

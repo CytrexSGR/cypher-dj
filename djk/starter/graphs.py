@@ -61,17 +61,26 @@ def schreibe_wenn_fehlt(daten: bytes, ziel: Path) -> bool:
             pass
 
 
-def installiere_graphen(quellen: list[Path], ziel: Path) -> dict[str, list[str]]:
-    """Copies graphs that are absent in `ziel`. Existing ones are kept whatever they contain.
-    VCSL graphs are the exception: they follow their pack (installiere_vcsl)."""
-    r: dict[str, list[str]] = {"neu": [], "behalten": [], "uebersprungen": []}
+FACTORY_HASHES = Path(__file__).with_name("factory_graphs.json")   # {"<graph>": ["<sha256>", ...]}: what the releases shipped (djk/tools/factory_graphs.py)
+
+
+def installiere_graphen(quellen: list[Path], ziel: Path, earlier: dict[str, list[str]] | None = None) -> dict[str, list[str]]:
+    """Copies graphs that are absent in `ziel` and brings one up to date that a release shipped and nobody changed since (`earlier`, default
+    FACTORY_HASHES). Any other existing file is kept whatever it contains. VCSL graphs follow their pack (installiere_vcsl)."""
+    earlier = json.loads(FACTORY_HASHES.read_text(encoding="utf-8")) if earlier is None else earlier
+    with_pack = {k for k in json.loads(VCSL_MANIFEST.read_text(encoding="utf-8")) if not k.startswith("_")}
+    r: dict[str, list[str]] = {"neu": [], "updated": [], "behalten": [], "uebersprungen": []}
     for q in quellen:
         name = q.stem
         if q.suffix != ".json" or q.name == "MANIFEST.json" or not GRAPH_NAME.match(name):
             r["uebersprungen"].append(name)
             continue
-        if schreibe_wenn_fehlt(q.read_bytes(), ziel / q.name):
+        daten, z = q.read_bytes(), ziel / q.name
+        if schreibe_wenn_fehlt(daten, z):
             r["neu"].append(name)
+        elif name not in with_pack and z.is_file() and not z.is_symlink() and z.read_bytes() != daten and _sha256(z) in earlier.get(name, ()):
+            ersetze_datei(daten, z)
+            r["updated"].append(name)
         else:
             r["behalten"].append(name)
     return r

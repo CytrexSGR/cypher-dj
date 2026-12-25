@@ -32,7 +32,7 @@ test('GET /graphen entries carry kategorie and text for instruments from <graph 
     fs.writeFileSync(path.join(dir, 'x-inst.json'), JSON.stringify(inst));
     fs.writeFileSync(path.join(dir, 'x-fx.json'), JSON.stringify(fx));
     fs.writeFileSync(path.join(dir, 'y-inst.json'), JSON.stringify(inst));
-    assert.deepEqual(listeGraphen(dir).graphen.map((g) => Object.keys(g)), [['name', 'art', 'regler_namen', 'latenz'], ['name', 'art', 'regler_namen', 'latenz'], ['name', 'art', 'regler_namen', 'latenz']]);
+    assert.deepEqual(listeGraphen(dir).graphen.map((g) => Object.keys(g)), [['name', 'art', 'regler_namen', 'latenz', 'titel'], ['name', 'art', 'regler_namen', 'latenz', 'titel'], ['name', 'art', 'regler_namen', 'latenz', 'titel']]);
     fs.mkdirSync(path.join(dir, 'panels'));
     fs.writeFileSync(path.join(dir, 'panels', 'kategorien.json'), JSON.stringify({ 'x-inst': { kategorie: 'bass', text: 'A bass.' }, 'x-fx': { kategorie: 'bass', text: 'ignored for effects' }, 'y-inst': { kategorie: 'nope', text: 'bad category' } }));
     const g = Object.fromEntries(listeGraphen(dir).graphen.map((e) => [e.name, e]));
@@ -69,17 +69,18 @@ test('djk-start installs the recipe graphs of demos/recipes/ (MANIFEST.json) und
 
 // ---- prinzip: the synthesis type of an instrument (the picker groups by it as well as by role) ----
 
-// The decided values of the 69 instrument demos (57 of the picker plan plus amiga, the five CC0 acoustic keys, the three chip voices of the tracker work, Kraken, the Drum Synth and the modulation-matrix wobble bass) (plan 2026-11-18-instrument-picker-by-type, Task 1), written out so a change is a visible edit.
+// The decided values of the instrument demos (57 of the picker plan plus amiga, the five CC0 acoustic keys, the three chip voices of the tracker work, Kraken, the Drum Synth, the modulation-matrix wobble bass and, of 2026-12-24, Glide Sub, Engine Room and Ping) (plan 2026-11-18-instrument-picker-by-type, Task 1), written out so a change is a visible edit.
 const DEMO_PRINZIP = {
   analog: ['bassmusik', 'diode-acid-bass', 'diode-goa-linie', 'ms20-bass', 'ms20-goa-lead', 'goa-blubber-lead', 'roehre-lead', 'saege-ladder', 'lead', 'hartsync-bass',
     'hartsync-lead', 'hartsync-pad', 'juno-pad', 'juno-pad-dyn', 'juno-pad-echo', 'juno-pad-hall', 'pad-jitter', 'sem-pad', 'sem-house-akkord', 'synth-mono', 'synth-poly', 'synth-neuro', 'synth-kraken',
-    'formant-neuro-bass', 'mseg-neuro-bass', 'falter-demo', 'chip-puls', 'chip-dreieck', 'chip-rauschen', 'lowline-stimme', 'rawline-stimme'],
-  wavetable: ['wavetable-chor', 'wavetable-reese', 'wavetable-supersaw', 'synth-greif', 'synth-greif2', 'bass-banddrive', 'bass-wobble-mod'],
-  fm: ['fm-bass', 'fm-epiano', 'fm-glocke', 'fm-lead', 'synth-hydra'],
+    'formant-neuro-bass', 'mseg-neuro-bass', 'falter-demo', 'chip-puls', 'chip-dreieck', 'chip-rauschen', 'lowline-stimme', 'rawline-stimme', 'dub-siren',
+    'glide-sub', 'engine-room'],
+  wavetable: ['wavetable-chor', 'wavetable-reese', 'wavetable-supersaw', 'synth-greif', 'synth-greif2', 'bass-banddrive', 'bass-wobble-mod', 'stab'],
+  fm: ['fm-bass', 'fm-epiano', 'fm-glocke', 'fm-lead', 'synth-hydra', 'ping'],
   physik: ['saite', 'saite-gitarre', 'saite-harfe', 'saite-klavier', 'saite-karplus', 'resonator-glocke', 'resonator-marimba', 'resonator-metall', 'kamm-goa-zupf', 'synth-golem'],
   granular: ['granular-pad', 'granular-textur', 'granular-drone', 'synth-sylphe'],
   sampler: ['sampler-fairlight', 'amiga', 'vcsl-grand-piano', 'vcsl-upright-piano', 'vcsl-harpsichord', 'vcsl-pipe-organ', 'vcsl-vibraphone', 'takt-stimme', 'synth-phoenix'],
-  drums: ['drums-808', 'drums-909', 'drum-synth', 'kick-synth', 'gated-hall-snare', 'metall-hihat', 'metall-crash', 'metall-ride', 'resonator-conga'],
+  drums: ['drums-808', 'drums-909', 'drum-synth', 'kick-synth', 'gated-hall-snare', 'metall-hihat', 'metall-crash', 'metall-ride', 'resonator-conga', 'rumble-kick'],
   feedback: ['labor', 'rueckkopplung'],
 };
 
@@ -93,9 +94,8 @@ test('every instrument graph of beispiele/ and beispiele/recipes/ has a prinzip 
   assert.deepEqual(pruefeKategorien(kat).fehler, []);
 });
 
-test('the 77 demo instruments carry the decided prinzip values', () => {
+test('the demo instruments carry the decided prinzip values', () => {
   const soll = Object.fromEntries(Object.entries(DEMO_PRINZIP).flatMap(([p, namen]) => namen.map((n) => [n, p])));
-  assert.equal(Object.keys(soll).length, 77);
   const demos = listeGraphen(P.beispiele).graphen.filter((g) => g.art === 'instrument').map((g) => g.name).sort();
   assert.deepEqual(demos, Object.keys(soll).sort(), 'the table covers exactly the demo instruments');
   for (const n of demos) assert.equal(kat[n].prinzip, soll[n], n);

@@ -11,7 +11,8 @@ Rules of the owner (Andreas, 2026-12-15) for every view of the studio page.
    D blue, master light). Function keys keep their function colour everywhere (PLAY green, REC red, CUE amber, MUTE orange).
    ("im master siehts gut aus, das nur auch mit unterschiedlichen farben")
 4. **No live controls behind tabs.** Knobs that are turned while playing are all visible at once, as labelled groups side by side. Tabs or
-   pages may switch views of data (patterns, pages of steps), never hide the knobs of a sound. ("die knöpfe, die man drehen kann, nicht in
+   pages may switch views of data (patterns, pages of steps), never hide the knobs of a sound. A front plate of 900 px or more opens all its
+   pages (`panel_pages.js`); its former tabs are jump marks that choose the group the controller holds. Narrower plates keep the tabs. ("die knöpfe, die man drehen kann, nicht in
    tabs ... das ist nicht gut live bedienbar, sollte man grundsätzlich nicht machen")
 5. **Show the sequence.** Every sequencing device shows its running sequence with a playhead, and the visible range is chosen with the
    shared chips "bars 1 2 4 all" (`maschine/area_choice.js`).

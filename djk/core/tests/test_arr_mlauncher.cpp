@@ -452,6 +452,20 @@ int main() {
     x.bis(7.9);
     PRUEF(alle(x.rec.von(0)) == "n60 o60 n61 o61 n62 o62 n63 o63 n64 o64 n61 o61");
   }
+  {  // 8c: a `by_beat` stream counts its passes by the song position, not from the launch: a launch at beat 3 (P = 1) starts with schleife[3],
+     // and a second launch of the same cell goes on from where the song is
+    Rig x;
+    auto* a = bau_strom(1.0, nur({an(0.0, 60), aus(0.5, 60)}),
+                        {nur({an(0.0, 61), aus(0.5, 61)}), nur({an(0.0, 62), aus(0.5, 62)}), nur({an(0.0, 63), aus(0.5, 63)}), nur({an(0.0, 64), aus(0.5, 64)})});
+    a->by_beat = true;
+    x.t.laden(bauen({{a}}));
+    PRUEF(x.t.arr.launch_start(ID, 1, 3.0, 0.0, 1, false) == LaunchGrund::ok);
+    x.bis(5.9);
+    PRUEF(alle(x.rec.von(0)) == "n64 o64 n61 o61 n62 o62");   // passes at beats 3, 4, 5
+    PRUEF(x.t.arr.launch_start(ID, 1, 6.0, 0.0, 2, false) == LaunchGrund::ok);
+    x.bis(7.9);
+    PRUEF(alle(x.rec.von(0)) == "n64 o64 n61 o61 n62 o62 n63 o63 n64 o64");   // beats 6 and 7, not from the start again
+  }
   {  // 8b: a cell replaced in a new snapshot plays on to the pass end, then switches (the held stream stays valid); a cell that became empty stops at the pass start
     Rig x;
     auto* a = bau_strom(2.0, nur({an(0.0, 60), aus(1.0, 60)}), {nur({an(0.0, 61), aus(1.0, 61)})});
@@ -466,6 +480,20 @@ int main() {
     PRUEF(alle(x.rec.von(0)) == "n60 o60 n71 o71 n71 o71");   // pass 0 of a, then the schleife of a2 (n = 1, 2); pass n continues
     PRUEF(!x.stand().verwaist);
     PRUEF(halter(a) == 0 && halter(a2) == 1);
+  }
+  {  // 8d: the pass length changes while it plays: the grid restarts at the seam, and the reported anchor moves with it, so that (beat - ab_beat) / P gives the pass
+     // the core is on (running light, live recording, 'end' launches)
+    Rig x;
+    auto* a = bau_strom(2.0, nur({an(0.0, 60), aus(1.0, 60)}), {nur({an(0.0, 61), aus(1.0, 61)})});
+    auto* a2 = bau_strom(4.0, nur({an(0.0, 70)}), {nur({an(0.0, 71), aus(1.0, 71)})});
+    x.t.laden(bauen({{a}}));
+    PRUEF(x.t.arr.launch_start(ID, 1, 0.0, 0.0, 1, false) == LaunchGrund::ok);
+    x.bis(2.5);
+    PRUEF(x.stand().ab_beat == 0.0);
+    x.t.laden(bauen({{a2}}));
+    x.bis(5.0);   // the seam at beat 4 is pass n = 2 of the new length
+    PRUEF(x.rec.von(0).back().ton == 71);
+    PRUEF(x.stand().ab_beat == 4.0 - 2 * 4.0);
   }
   {  // 9: 64 machine tracks in parallel stay within the pool; the 65th start is refused spur_bereich
     Rig x;

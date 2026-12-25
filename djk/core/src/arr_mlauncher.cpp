@@ -331,14 +331,18 @@ void Arrangement::mlaunch_pass_laden(MSpur& t, MPass& p, int64_t n) {
   const ArrMzStrom* s = t.strom;
   p = MPass{};
   p.s = s;
-  const ArrMzPass& ps = (n == 0 || s->n_schleife <= 0) ? s->einlauf : s->schleife[(n - 1) % s->n_schleife];
+  p.P = s->pass_beats;
+  p.start = t.basis_beat + static_cast<double>(n - t.basis_n) * p.P;
+  p.ende_beat = t.basis_beat + static_cast<double>(n + 1 - t.basis_n) * p.P;
+  // a `by_beat` stream counts its passes by the song position (LIFE): a chain or a relaunch goes on instead of starting over
+  int64_t j = (n - 1) % std::max(s->n_schleife, 1);
+  if (s->by_beat && s->n_schleife > 0)
+    j = ((static_cast<int64_t>(std::floor(p.start / p.P + 1e-9)) % s->n_schleife) + s->n_schleife) % s->n_schleife;
+  const ArrMzPass& ps = (s->n_schleife <= 0 || (n == 0 && !s->by_beat)) ? s->einlauf : s->schleife[j];
   for (int v = 0; v < 3; ++v) {
     p.src[v] = static_cast<int8_t>(v == 0 || ps.liste[v].n >= 0 ? v : 0);   // an absent f or l is the n list
     p.ev[v] = s->hole(ps, v, &p.n[v]);
   }
-  p.P = s->pass_beats;
-  p.start = t.basis_beat + static_cast<double>(n - t.basis_n) * p.P;
-  p.ende_beat = t.basis_beat + static_cast<double>(n + 1 - t.basis_n) * p.P;
 }
 
 // The pending launch of t takes effect in the block starting at s0 (its sample T lies before the end of the block).
@@ -476,7 +480,9 @@ void Arrangement::mlaunch_block(const Karte& k, int64_t s0, int m) {
   }
   for (MSpur& t : ms_) {
     if (!t.belegt) continue;
-    mlaunch_spur_block(t, k, s0, m);
+    // a sink with a head start (an external instrument) gets the pattern that much ahead; every other sink has none (machine tracks are refused for plugin hosts)
+    const ArrSenke* se = snap_ && t.spur >= 0 && t.spur < ARR_SPUREN ? senke_fuer(snap_, t.spur) : nullptr;
+    mlaunch_spur_block(t, k, s0 + (se ? se->vorhalt() : 0), m);
     if (t.zelle == 0 && t.wartend < 0) {   // nothing left of it: the slot is free again
       t.belegt = false;
       t.kennung = 0;
@@ -582,7 +588,8 @@ int Arrangement::mlaunch_stand(LaunchStand* aus, int n, int max) const {
     if (t) {
       s.zelle = t->zelle;
       s.verwaist = t->verwaist;
-      s.ab_beat = t->zelle > 0 ? t->anker : 0.0;
+      // the anchor of the pass grid, not the launch beat: after a change of the pass length (beat - ab_beat) / P still gives the pass the core is on (may be negative)
+      s.ab_beat = t->zelle > 0 ? t->basis_beat - static_cast<double>(t->basis_n) * t->strom->pass_beats : 0.0;
       s.versatz_beats = 0.0;
       s.wartend = t->wartend;
       s.wartend_ab = t->wartend >= 0 ? t->wartend_ab : 0.0;

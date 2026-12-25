@@ -80,7 +80,7 @@ export function pruefeSpur(x: unknown, fahrbar: Set<string>): { spur: Spur } | {
       if (f.takte !== undefined || f.nach !== undefined) return { fehler: `${wo}: a pattern entry has no takte/nach` };
       if (f.bezeichnung !== undefined && !(typeof f.bezeichnung === 'string' && f.bezeichnung.length >= 1 && f.bezeichnung.length <= 60 && !/[\u0000-\u001f\u007f]/.test(f.bezeichnung))) return { fehler: `${wo}.bezeichnung: string of 1..60 characters, no control characters` };
     } else {
-      if (!wirt && !PFAD.test(f.ziel)) return { fehler: `${wo}.ziel: channel path, wirt:<bass|melodie>/<parameter> or strom:<n> (n one of ${ALLE_STROEME.join(', ')})` };
+      if (!wirt && !PFAD.test(f.ziel)) return { fehler: `${wo}.ziel: channel path (deck/1/filter), maschine/<place>/muster, maschine/<place>/<track>/<knob>, wirt:<bass|melodie>/<parameter> or strom:<n> (n one of ${ALLE_STROEME.join(', ')})` };
       // a discrete Surge parameter takes a set only (one reload at the beat): no ramp, no von, no form, and not inside a loop
       const diskret = !!wirt && !fahrbar.has(wirt[2]);
       if (diskret) {
@@ -91,7 +91,8 @@ export function pruefeSpur(x: unknown, fahrbar: Set<string>): { spur: Spur } | {
       takte = f.takte ?? 0;
       if (!zahl(takte) || takte < 0 || takte > 64) return { fehler: `${wo}.takte: 0..64` };
       if (!zahl(f.nach)) return { fehler: `${wo}.nach: number expected` };
-      if (f.von !== undefined && (!wirt || !zahl(f.von))) return { fehler: `${wo}.von: number, only for wirt targets` };
+      if (f.von !== undefined && !wirt) return { fehler: `${wo}.von: only for wirt:<bass|melodie>/<parameter> and maschine/<place>/<track>/<knob> targets; a channel path starts from where it stands` };
+      if (f.von !== undefined && !zahl(f.von)) return { fehler: `${wo}.von: number expected` };
       if (f.form !== undefined && f.form !== 's' && f.form !== 'linear') return { fehler: `${wo}.form: s or linear` };
       if (f.muster !== undefined) return { fehler: `${wo}.muster: only for strom targets` };
       if (f.bezeichnung !== undefined) return { fehler: `${wo}.bezeichnung: only for strom targets` };

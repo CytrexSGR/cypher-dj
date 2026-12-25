@@ -8,6 +8,7 @@ import { neueUhr, uhrMelde, beatJetzt } from '../loopdeck/model.js';
 import { maschineAnsicht, laufEreignis, werteEreignis, aufnahmeEreignis, einspielEreignis, schrittTastenEreignis, ketteEreignis, TYP_WORT } from './model.js';
 import { baueRahmen } from './frame.js';
 import { bindeKlangAblage } from './bar_sound.js';
+import { meldeNote } from './notes_tasten.js';
 import { neuerSchreiber, neuerLiveSender } from './write.js';
 import { fokus } from '../controller_fokus.js';
 import { pultPlaceNumbers } from '../pult.js';
@@ -79,12 +80,18 @@ export function zeichneMaschinen() {
   try { grossPlatz?.zeichne(null); } catch (e) { console.error('Machine pop-up:', e); }
 }
 
-/** Head text of a machine place: `RB-338 2 · pattern 3 playing`, `· stopped`, `· empty`; `MACHINE 2` while no machine is known. */
+/** What the machine of a place is called in one word or name: its box, else its type; '' while no machine is known. */
+export function maschinenName(platz) {
+  const a = maschineAnsicht(stand[String(platz)] ?? null, platz);
+  return a.da ? gruppenName(platz) || a.wort : '';
+}
+/** Head text of a machine place: `RB-338 2 · pattern 3 playing`, `· stopped`, `· empty`, with the name of the box when it has one (`Low Room 2 · stopped`);
+ *  `MACHINE 2` while no machine is known. */
 export function maschinenKopf(platz) {
   const a = maschineAnsicht(stand[String(platz)] ?? null, platz);
   if (!a.da) return `MACHINE ${platzWort(platz)}`;
   const voll = a.muster.some((m) => m.zustand !== 'leer');
-  return `${a.wort} ${platzWort(platz)} · ${a.spielt ? `pattern ${a.spielt} playing` : voll ? 'stopped' : 'empty'}`;
+  return `${maschinenName(platz)} ${platzWort(platz)} · ${a.spielt ? `pattern ${a.spielt} playing` : voll ? 'stopped' : 'empty'}`;
 }
 
 // ---------- building ----------
@@ -131,9 +138,11 @@ function zeichneAlles(platz) {
 }
 export function maschineEreignis(a, f) {
   try { grossPlatz?.ereignis(a, f); } catch (e) { console.error('Machine pop-up:', e); }
+  if (a === '/e/note') { meldeNote(f); return; }   // a key on a keyboard: a held step of the step face takes it as a chord
   if (a === '/uhr') { uhrMelde(uhr, zahl(f?.beat), zahl(f?.bpm), performance.now()); return; }
   const zeigt = [...knoten.values()].some(sichtbar);
   if (a === 'maschine') {
+    if (f?.meldung) { melde(String(f.meldung), !!f.fehler); return; }   // a learned LIFE key that wrote nothing: {platz, meldung, fehler?}
     if (f?.werte !== undefined) {   // a knob read-back: {platz, spur, werte}
       if (werteEreignis(stand, f)) zeichneAlles(Number(f.platz));
       return;
@@ -186,6 +195,14 @@ async function boxenLaden() {
     return (Array.isArray(j?.boxen) ? j.boxen : []).filter((b) => typeof b?.slug === 'string' && typeof b?.name === 'string');
   } catch { return []; }
 }
+/** The factory boxes this computer can load, slow to fast: [{id, name, genre, bpm}]. */
+export async function ladeWerkboxen(holen = (pfad) => fetch(pfad)) {
+  try {
+    const r = await holen('/maschine/werkboxen');
+    const j = r.ok ? await r.json() : null;
+    return [...(j?.boxes ?? [])].sort((a, b) => (a.bpm ?? 0) - (b.bpm ?? 0) || String(a.name).localeCompare(String(b.name)));
+  } catch { return []; }
+}
 /** Opens (or closes, when already open for this key) the menu under `anker` for `platz`. `nachher()` re-reads the places after a successful write.
  *  `freimachen()` (optional) parks what the place holds before a new machine or a box is created there, since both need an EMPTY or TRACK place;
  *  it resolves `{ ok, zurueck, ersetzen? }`: `zurueck()` puts the parked content back when the server refuses the machine, `ersetzen` has the write take over
@@ -198,7 +215,7 @@ export function oeffneWahl(anker, platz, nachher, freimachen) {
   menue.setAttribute('role', 'menu');
   baueMaschinenPlaetze();
   const sende = (pfad, daten) => knoten.get(platz).schreiber.sende(pfad, daten);
-  const eintrag = (text, attr, wert, pfad, daten, frei = false) => {
+  const eintrag = (text, attr, wert, pfad, daten, frei = false, wohin = menue) => {
     const b = el('button', 'ma-wahl-eintrag', text);
     b.setAttribute('type', 'button'); b.setAttribute('role', 'menuitem'); b.setAttribute(attr, wert);
     b.addEventListener('click', async () => {
@@ -211,17 +228,40 @@ export function oeffneWahl(anker, platz, nachher, freimachen) {
       if (fehlt?.length) melde(`Sound not found for ${fehlt.join(', ')}: the placeholder noise plays there`, true);
       if (r.ok || f.zurueck) await nachher?.();
     });
-    menue.append(b);
+    wohin.append(b);
+    return b;
   };
-  for (const typ of ['rb338', 'takt16', 'lowline', 'rawline']) eintrag(TYP_WORT[typ], 'data-ma-typ', typ, '/maschine/neu', { platz, typ }, true);
+  for (const typ of ['rb338', 'takt16', 'lowline', 'rawline', 'frei']) eintrag(TYP_WORT[typ], 'data-ma-typ', typ, '/maschine/neu', { platz, typ }, true);
   for (const g of geparkteMaschinen()) {
     eintrag(`${TYP_WORT[g.maschine.typ] ?? g.maschine.typ} (parked: ${g.name ?? g.id})`, 'data-ma-gruppe', g.id, '/plaetze',
       { platz, typ: 'maschine', gruppe_id: g.id });
   }
-  // the boxes (saved modules with a machine) below the types; they arrive after the menu is open, a menu closed by then gets nothing
+  // the factory boxes right below the types, slow to fast, read when the key is pressed: the key leaves and its list takes the place
+  const werk = el('button', 'ma-wahl-eintrag ma-wahl-werk', 'FACTORY BOXES…'), werkListe = el('div', 'ma-wahl-liste');
+  werk.setAttribute('type', 'button'); werk.setAttribute('role', 'menuitem');
+  werkListe.setAttribute('role', 'group'); werkListe.setAttribute('aria-label', 'Factory boxes');
+  werkListe.append(werk);
+  werk.addEventListener('click', async (e) => {
+    e.stopPropagation?.();   // the menu stays open
+    const boxen = await ladeWerkboxen();
+    if (offen?.wurzel !== menue) return;
+    werk.remove();
+    werkListe.classList.add('offen');
+    for (const b of boxen) {
+      eintrag('', 'data-ma-werkbox', b.id, '/maschine/modul', { werk: b.id, platz }, true, werkListe)
+        .append(el('span', 'ma-wahl-bpm', b.bpm ? String(b.bpm) : ''), el('span', 'ma-wahl-name', b.name), el('span', 'ma-wahl-genre', b.genre ?? ''));
+    }
+  });
+  menue.append(werkListe);
+  // the own boxes (saved modules with a machine) below them, the copies of removed machines last under their heading; they arrive after the menu is
+  // open, a menu closed by then gets nothing
   boxenLaden().then((boxen) => {
     if (offen?.wurzel !== menue) return;
-    for (const b of boxen) eintrag(`${b.name} (box)`, 'data-ma-box', b.slug, '/maschine/modul', { slug: b.slug, platz }, true);
+    let kopien = false;
+    for (const b of boxen) {
+      if (b.removed && !kopien) { kopien = true; menue.append(el('span', 'ma-wahl-titel', 'copies of removed machines')); }
+      eintrag(`${b.name} (box)`, 'data-ma-box', b.slug, '/maschine/modul', { slug: b.slug, platz }, true);
+    }
   });
   const taste = (e) => { if (e.key === 'Escape') schliesseWahl(); };
   const aussen = (e) => { if (menue.contains(e.target) || anker.contains(e.target)) return; schliesseWahl(); };

@@ -10,6 +10,8 @@
  * @property {boolean} [kopie]   the entry lies in a repeated copy of the clip's region
  * @property {number} [s]        source second (every timed kind)
  * @property {number} [viertel]  quarter of the source's tempo map (quarter kinds `takte`, `tonarten`, `akkorde`, `abschnitte`)
+ * @property {number} [stueck_von_s]  `takte`, `tonarten`, `akkorde`: start of the source range a correction of this entry replaces
+ * @property {number} [stueck_bis_s]  its end (the next entry of the source, beyond the source for the last one)
  */
 
 /**

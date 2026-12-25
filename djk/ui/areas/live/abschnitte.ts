@@ -6,6 +6,7 @@ import { abschnittSicht, lageAbschnitt, uebernahme, vorschlaege, type AbschnittS
 import { hotcueDatei, schreibeHotcues, type Hotcue } from '../../deck_operation.ts';
 import { inhaltOrdnerVorgabe } from '../../paths.ts';
 import { istOffenesDeck } from '../../server_kopf.ts';
+import { ohneStand } from './deck.ts';
 import type { Oberflaeche } from '../../server.ts';
 
 // What the core reports per deck and pad (/e/hotcue). The page server keeps no pad state of its own beyond the cue file, and a controller mapping
@@ -110,7 +111,7 @@ export function deckAbschnitteAus(this: Oberflaeche, deck: number, a: http.Serve
 export function deckCuesUebernehmen(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
   if (!istOffenesDeck(d.deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck' });
   const st = this.deckStand(d.deck);
-  if (!st) return this.json(a, 409, { fehler: 'kein_kernstand' });
+  if (!st) return this.json(a, 409, ohneStand(this, d.deck));
   const sc = schichtVon.call(this, d.deck, st);
   if (sc === UNLESBAR) return this.json(a, 409, { fehler: 'abschnitte_unlesbar', text: TEXT_STORE_UNLESBAR(d.deck) });
   if (!sc) return this.json(a, 200, { ok: true, gesetzt: [], offen: [], schon_da: 0, text: `deck ${d.deck} has no sections: nothing to take over` });

@@ -322,6 +322,41 @@ test('BANDS: Generate writes the eight generated values in [D21] at once; Undo, 
   naehe(k.schreiben.at(-1)[56], g[56], 'undo of Init returns the generated state');
 });
 
+test('BANDS: the history belongs to one cell: after a pattern change UNDO and REDO are dark and write nothing', async () => {
+  const k = kontextVon(), w = neueWurzel();
+  let zelle = 'P1';
+  k.schluessel = () => zelle;
+  const seite = B.baueBaenderSeite(w, k);
+  const taste = (t) => alle(w, '.rl-baender-tasten button').find((b) => b.textContent === t);
+  taste('GENERATE').click(); await warte();
+  assert.equal(taste('UNDO').disabled, false);
+  zelle = 'P2'; seite.zeichne();
+  assert.equal(taste('UNDO').disabled, true, 'the history of P1 is not offered on P2');
+  assert.equal(taste('REDO').disabled, true);
+  k.schreiben.length = 0;
+  taste('UNDO').click(); taste('REDO').click(); await warte();
+  assert.equal(k.schreiben.length, 0, 'nothing of P1 is written into P2');
+  // a change without a redraw in between is caught by the key itself
+  taste('GENERATE').click(); await warte();
+  zelle = 'P3'; k.schreiben.length = 0;
+  taste('UNDO').click(); await warte();
+  assert.equal(k.schreiben.length, 0);
+});
+
+test('BANDS: a knob turn as the first action on a cell can be undone', async () => {
+  const k = kontextVon(), w = neueWurzel();
+  k.live = (nr, p) => { k.werte[nr] = p; };   // as the page's knob field: a turned knob reads its hand value at once
+  const seite = B.baueBaenderSeite(w, k);
+  const taste = (t) => alle(w, '.rl-baender-tasten button').find((b) => b.textContent === t);
+  const kn = alle(w, '[data-regler="k52"] .knopf')[0];
+  kn.dispatch('pointerdown', { clientY: 200, pointerId: 1 }); kn.dispatch('pointermove', { clientY: 140, pointerId: 1 });
+  kn.dispatch('pointerup', { pointerId: 1 }); await warte();
+  seite.zeichne();
+  assert.equal(taste('UNDO').disabled, false, 'the turn is a step');
+  taste('UNDO').click(); await warte();
+  naehe(k.schreiben.at(-1)[52], R.vorgabePos(52), 'back to the value before the turn');
+});
+
 test('BANDS: the glow bar follows the band meters when the hook delivers them, else the drive knobs (marked)', () => {
   const k = kontextVon({ 56: R.positionVon(56, 18) }), w = neueWurzel();
   const seite = B.baueBaenderSeite(w, k);

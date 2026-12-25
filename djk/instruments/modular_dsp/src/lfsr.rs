@@ -15,6 +15,25 @@ impl Default for Lfsr {
 }
 
 impl Lfsr {
+    /// The graph slept `n` samples at `hz`: the clock phase moves on and the register takes its steps modulo its period (32767 in
+    /// long mode, 93 in short mode), so at most one period is stepped through.
+    pub(crate) fn ueberspringe(&mut self, n: u64, hz: f32, kurz: bool, sr: f32) {
+        let inc = hz as f64 / sr as f64;
+        let inc = if inc > 0.0 { inc.min(1.0) } else { 0.0 };
+        let neu = self.phase + n as f64 * inc;
+        for _ in 0..(neu.floor() as u64) % if kurz { 93 } else { 32_767 } {
+            self.schritt(kurz);
+        }
+        self.phase = neu - neu.floor();
+    }
+
+    #[inline]
+    fn schritt(&mut self, kurz: bool) {
+        let tap = if kurz { 6 } else { 1 };
+        let rueck = (self.reg ^ (self.reg >> tap)) & 1;
+        self.reg = (self.reg >> 1) | (rueck << 14);
+    }
+
     /// One output sample. `hz` is the clock rate; it is limited to one step per sample (0..=sr). The step happens when the
     /// accumulator reaches 1, and the output follows the register after that step.
     #[inline]
@@ -24,9 +43,7 @@ impl Lfsr {
         self.phase += inc;
         if self.phase >= 1.0 {
             self.phase -= 1.0;
-            let tap = if kurz { 6 } else { 1 };
-            let rueck = (self.reg ^ (self.reg >> tap)) & 1;
-            self.reg = (self.reg >> 1) | (rueck << 14);
+            self.schritt(kurz);
         }
         if self.reg & 1 == 0 { 1.0 } else { -1.0 }
     }

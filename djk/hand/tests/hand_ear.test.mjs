@@ -117,7 +117,7 @@ function bau({ antwort, fenster = 4, intervall = 30, studio = {}, still = false,
     ansageSetzen: async (t) => { log.ansagen.push(t); },
     mitschnittStand: async () => ({ laeuft: true, dateien: [datei] }),
     mitschnittStart: async (n) => { log.gestartet.push(n); return { ok: true }; },
-    mitschnittStopp: async () => { log.gestoppt++; },
+    mitschnittStopp: async (name) => { log.gestoppt++; log.stoppName = name; },
     ...studio,
   };
   const ohr = new Ohr({
@@ -228,6 +228,7 @@ test('it starts its own recording when none runs and removes it again at stopp (
   assert.equal(r.mitschnitt, 'eigener'); assert.match(log.gestartet[0], /^ohr-\d{8}\d{6}$/);
   await o2.stopp();
   assert.equal(log.gestoppt, 1);
+  assert.equal(log.stoppName, log.gestartet[0], 'the stop names the own recording, so the page server never ends another one');
   assert.ok(log.geloescht.every((f) => path.basename(f).startsWith('ohr-')), `deleted only ohr- files: ${log.geloescht}`);
   assert.ok(!log.geloescht.includes('/elsewhere/set.wav'));
   // the start sidecar the recorder writes beside every WAV goes with it

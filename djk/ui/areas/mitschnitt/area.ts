@@ -3,8 +3,11 @@
 // uses too, so a demo recording and a page recording exclude each other), not as a child of the page server: a page restart does not stop a recording.
 //   POST /mitschnitt/start {name?, segment_min?} -> { ok, datei, seit, s0?, beat_start? }                         page   (name: [a-z0-9_-]{1,40}, default date and time;
 //                                                                                                   segment_min: 1..180, default 60, see below)
-//   POST /mitschnitt/stopp          -> { ok, datei, sekunden, luecken, spruenge, segmente }      page
-//   GET  /mitschnitt/stand          -> { laeuft, datei?, seit?, sekunden?, spitze_db?, segmente?, beendet? }  open
+//   POST /mitschnitt/stopp {name?}  -> { ok, datei, sekunden, luecken, spruenge, segmente }      page   (name: only the recording started under it, else 409
+//                                                                                                   kein_mitschnitt: the ear's clean-up cannot end a set)
+//   POST /mitschnitt/marke {text?}  -> { ok, s }  a mark at this moment in the set journal (s = seconds into the recording); 409 kein_mitschnitt  page
+//   GET  /mitschnitt/stand          -> { laeuft, datei?, seit?, sekunden?, spitze_db?, segmente?, beendet? }  open   (waits while a start takes over the ear's)
+//        beendet (the recorder ended by itself) is told once; with ?peek=1 (a page that only watches) it is told and stays for the next plain read
 // s0 / beat_start: the answer comes about 1 s (anlaufMs) after the first sample of the file, so its arrival time is NOT the file's zero. s0 is the core sample of
 // frame 0 of the file (the recorder writes <file.wav>.start.json at once, the start waits for it for at most startSidecarMs) and beat_start the core beat there,
 // worked out with the last /uhr of the core by the segment formula of INTERFACES 1.3 (exact at a constant tempo, an approximation across a tempo ramp
@@ -30,6 +33,7 @@ import { beatBeiSample as beatBeiSampleUhr } from '../../../conductor/src/time.t
 export const MITSCHNITT_NAME = /^[a-z0-9_-]{1,40}$/;
 /** The file of a recording the ear started for itself (hand/hand_ear.ts, name ohr-<yyyymmddhhmmss>); the REC key knows the same pattern. */
 export const OHR_DATEI = /^ohr-\d{14}(-\d+)?\.wav$/;
+const MARKE_TEXT_MAX = 200;
 export const NAME_TEXT = 'a recording name has 1 to 40 characters from a-z, 0-9, _ and -';
 export const SEGMENT_STANDARD_MIN = 60;
 export const SEGMENT_MIN_TEXT = 'segment_min is the length of one recording file in minutes: a number from 1 to 180 (default 60)';
@@ -78,6 +82,8 @@ export interface MitschnittOptionen {
   /** Set journal hooks (areas/mitschnitt/set_buch.ts): called once the unit is confirmed running, and once when the recording ended (stop route or by itself). */
   beiStart?: (datei: string, z: { seit: string; start_ms: number }) => void;
   beiStopp?: (datei: string) => void;
+  /** A mark for the set journal of the running recording; false: no journal took it, a throw: the file did not take it. */
+  beiMarke?: (text: string, datei: string) => boolean;
 }
 
 /** The last /uhr of the core: sample and beat at a block start, bpm, bpm_pro_s = the segment's k (BPM per second, optional). */
@@ -125,6 +131,11 @@ export function spitzeAusLog(datei: string): number | undefined {
   let letzte: number | undefined;
   for (const m of text.matchAll(/peak (-?\d+(?:\.\d+)?|-?inf) dBFS/g)) letzte = Number.isFinite(Number(m[1])) ? Math.max(-120, Number(m[1])) : -120;
   return letzte;
+}
+
+/** The recorder logged a failed write (anywhere in its log: other lines follow it). */
+export function schreibfehlerImLog(datei: string): boolean {
+  try { return fs.readFileSync(datei, 'utf8').includes('WRITE ERROR'); } catch { return false; }
 }
 
 /**
@@ -175,6 +186,13 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
   // start and stop run one after the other: two clicks cannot start two units or stop one twice
   let kette: Promise<unknown> = Promise.resolve();
   const seriell = <T>(f: () => Promise<T>): Promise<T> => { const n = kette.then(f, f); kette = n.catch(() => undefined); return n; };
+  // while a real start takes the recorder from the ear nothing runs for a moment: stand waits for the new recording instead of saying so
+  let uebernahme: Promise<void> | null = null;
+  /** Was this file started under `name`? An existing name got a number appended. */
+  const gestartetAls = (datei: string, name: string): boolean => {
+    const stamm = path.basename(datei, '.wav');
+    return stamm === name || (stamm.startsWith(`${name}-`) && /^\d+$/.test(stamm.slice(name.length + 1)));
+  };
 
   /** Ends the running recording: the stop file first, the unit if it stays; answers its end file (null: the recorder wrote none). */
   const halte = async (z: Zustand): Promise<{ frames?: unknown; ok?: unknown; ereignisse?: unknown } | null> => {
@@ -200,10 +218,14 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
     const seg = body.segment_min;
     if (seg !== undefined && (typeof seg !== 'number' || !Number.isFinite(seg) || seg < 1 || seg > 180)) return fehler(a, 400, 'argument_ungueltig', { text: SEGMENT_MIN_TEXT });
     await seriell(async () => {
+      let uebernommen = (): void => undefined;
       try {
         // the recording of the ear (tool ohr) is nobody's set: a real start ends it and takes the recorder (the ear listens on, on the new one)
         const vorher = await laufend();
-        if (vorher && OHR_DATEI.test(path.basename(vorher.datei)) && !(typeof roh === 'string' && OHR_DATEI.test(`${roh}.wav`))) await halte(vorher);
+        if (vorher && OHR_DATEI.test(path.basename(vorher.datei)) && !(typeof roh === 'string' && OHR_DATEI.test(`${roh}.wav`))) {
+          uebernahme = new Promise<void>((ok) => { uebernommen = ok; });
+          await halte(vorher);
+        }
         // the unit of a demo recording counts too: no state file of ours, but the same unit name is taken
         if (await laufend() || await laeufer.aktiv(unit)) return fehler(a, 409, 'mitschnitt_laeuft');
         if (!kernDa()) return fehler(a, 503, 'kern_fehlt');
@@ -248,15 +270,19 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
       } catch (e) {
         ctx.log({ typ: 'mitschnitt_fehler', fehler: (e as Error)?.message ?? String(e) });
         fehler(a, 500, 'mitschnitt_fehler', { detail: (e as Error)?.message ?? String(e) });
-      }
+      } finally { uebernahme = null; uebernommen(); }
     });
   };
 
-  const stoppRoute: Route['handler'] = async (_q, a) => {
+  const stoppRoute: Route['handler'] = async (q, a) => {
+    let body: Record<string, unknown>;
+    try { body = await koerper(q); } catch { return fehler(a, 400, 'json'); }
+    const nur = body.name;
+    if (nur !== undefined && (typeof nur !== 'string' || !MITSCHNITT_NAME.test(nur))) return fehler(a, 400, 'name_ungueltig', { text: NAME_TEXT });
     await seriell(async () => {
       try {
         const z = await laufend();
-        if (!z) return fehler(a, 409, 'kein_mitschnitt');
+        if (!z || (typeof nur === 'string' && !gestartetAls(z.datei, nur))) return fehler(a, 409, 'kein_mitschnitt');
         const ende = await halte(z);
         if (!ende || ende.ok === false || typeof ende.frames !== 'number') {
           return fehler(a, 500, 'mitschnitt_fehler', { detail: letzteZeile(`${z.datei}.log`) || 'the recorder wrote no end file' });
@@ -273,15 +299,17 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
     });
   };
 
-  const standRoute: Route['handler'] = async (_q, a) => {
+  const standRoute: Route['handler'] = async (_q, a, url) => {
     try {
+      const schau = url.searchParams.get('peek') === '1';
+      if (uebernahme) await uebernahme;
       const vorher = liesZustand();
-      const z = await laufend();
+      const z = !schau ? await laufend() : vorher && await laeufer.aktiv(vorher.unit) ? vorher : null;   // a peek removes nothing
       if (!z) {
-        // the recorder ended by itself (disk nearly full): its end file says why; this is told once, the stale state file is gone now
+        // the recorder ended by itself (disk nearly full): its end file says why; a plain read tells this once, the stale state file is gone then
         let beendet: Record<string, unknown> | undefined;
         if (vorher) {
-          meldeHaken('beiStopp', () => opt.beiStopp?.(vorher.datei));
+          if (!schau) meldeHaken('beiStopp', () => opt.beiStopp?.(vorher.datei));
           try {
             const e = JSON.parse(fs.readFileSync(`${vorher.datei}.json`, 'utf8')) as { frames?: unknown; ende?: unknown };
             if (typeof e.frames === 'number' && typeof e.ende === 'string') {
@@ -293,7 +321,25 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
         return json(a, 200, { laeuft: false, ...(beendet ? { beendet } : {}) });
       }
       const spitze = spitzeAusLog(`${z.datei}.log`);
-      json(a, 200, { laeuft: true, datei: z.datei, ...mitFluechtig(z.datei), segmente: segmenteVon(z.datei, true), seit: z.seit, sekunden: Math.max(0, Math.round((jetzt().getTime() - z.start_ms) / 100) / 10), ...(spitze !== undefined ? { spitze_db: spitze } : {}) });
+      json(a, 200, { laeuft: true, datei: z.datei, ...mitFluechtig(z.datei), segmente: segmenteVon(z.datei, true), seit: z.seit, sekunden: Math.max(0, Math.round((jetzt().getTime() - z.start_ms) / 100) / 10), ...(spitze !== undefined ? { spitze_db: spitze } : {}), ...(schreibfehlerImLog(`${z.datei}.log`) ? { schreibfehler: true } : {}) });
+    } catch (e) {
+      fehler(a, 500, 'mitschnitt_fehler', { detail: (e as Error)?.message ?? String(e) });
+    }
+  };
+
+  // the set recording of the human, not the one of the ear; a look only: a stale state file is left to `stand`, which tells why it ended
+  const markeRoute: Route['handler'] = async (q, a) => {
+    let body: Record<string, unknown>;
+    try { body = await koerper(q); } catch { return fehler(a, 400, 'json'); }
+    const text = body.text ?? '';
+    if (Object.keys(body).some((k) => k !== 'text') || typeof text !== 'string' || text.length > MARKE_TEXT_MAX) {
+      return fehler(a, 400, 'argument_ungueltig', { text: `marke takes only text, up to ${MARKE_TEXT_MAX} characters` });
+    }
+    try {
+      const z = liesZustand();
+      if (!z || OHR_DATEI.test(path.basename(z.datei)) || !(await laeufer.aktiv(z.unit))) return fehler(a, 409, 'kein_mitschnitt');
+      if (!opt.beiMarke?.(text, z.datei)) return fehler(a, 409, 'kein_mitschnitt');
+      json(a, 200, { ok: true, s: Math.max(0, Math.round((jetzt().getTime() - z.start_ms) / 100) / 10) });
     } catch (e) {
       fehler(a, 500, 'mitschnitt_fehler', { detail: (e as Error)?.message ?? String(e) });
     }
@@ -303,6 +349,8 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
     { methode: 'POST', pfad: '/mitschnitt/start', schutz: 'fremdePost', handler: startRoute },
     { methode: 'POST', pfad: '/mitschnitt/stopp', schutz: 'fremdePost', handler: stoppRoute },
     { methode: 'GET', pfad: '/mitschnitt/stand', schutz: 'offen', handler: standRoute },
+    { methode: 'POST', pfad: '/mitschnitt/marke', schutz: 'fremdePost', handler: markeRoute,
+      nurAgent: 'Absicht: the agent sets a mark when the human says so while playing; the page has no mark key yet' },
   ];
   return { name: 'mitschnitt', routen };
 }

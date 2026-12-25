@@ -3,6 +3,7 @@ import { htmlText, hostName, instrumentWahlHtml, graphWahlHtml, instrumentQuelle
 import { oeffneInstrumentWahl } from './instrument_choice.js';
 import { graphAblehnung } from './graph_ablehnung.js';
 import { vorgaben as panelVorgaben } from './panel.js';
+import { panelSender } from './panel_send.js';
 import { surgeFensterKnopf, SURGE_FENSTER, surgeFensterSenden } from './surge_adapter.js';
 import { istVonHost, rb338HostZuPanel, hostKnobName, hostFolge } from './host_adapter.js';
 import { standardBeschreibung, tagVonGraph, baueKopf } from './panel_kopf.js';
@@ -17,6 +18,9 @@ import { zeigePlaetze } from './slots_view.js';
 import { stromKanal, stromVonKanal } from './kanaele.js';
 import { fokus, istSynthKanal, neueKanalQuelle } from './controller_fokus.js';
 import { neueHostKarten } from './live_dock/instrument_host_map.js';
+import { chainGraphs } from './live_dock/chain_state.js';
+import { learnNames } from './device_names.js';
+import { chainSlotOf } from './chain_names.js';
 // Baukasten S12: graph picker. graphenInfo = GET /graphen (the folder), graphenGeladen = what the page server sent per channel
 // (SSE: stand.graphen_geladen, then a:'graphen'). Pickers sit on the strips of the four containers and of the instrument streams of the Strudel module, in the detail view
 // and in the SEND RETURNS block (fx/3, fx/4).
@@ -201,23 +205,17 @@ export function holeRb338() {
 export function baueKnobsNeu() { baueSendKnobs(); if (instrumenteSichtbar()) instrumenteAnsicht.neuBauen(); }
 /** Control path of a bk panel parameter k<n> on channel `k`: `<k>/bk/<n>`. */
 const bkPfad = (k, param) => `${k}/bk/${param.slice(1)}`;
-/** Adapter of the panel for a channel (contract: get(param), set(param, v), lernPfad(param)): bk parameter k<n> maps to `<kanal>/bk/<n>`;
- *  values from the control state, writes over POST /regler (latest value per parameter, every 40 ms). */
+/** Adapter of the panel for a channel (contract: get(param), set(param, v, how?), lernPfad(param)): bk parameter k<n> maps to `<kanal>/bk/<n>`;
+ *  values from the control state, writes over POST /regler (panel_send.js: a knob its latest value, a held switch every press and release). */
 export function kanalAdapter(k) {
-  const warte = new Map(), neu = new Map();
   return {
     get: (param) => { const w = zustand.regler?.[bkPfad(k, param)]; return typeof w === 'number' ? w : undefined; },
     lernPfad: (param) => bkPfad(k, param),
-    set: (param, v) => {
-      neu.set(param, v);
-      if (warte.has(param)) return;
-      warte.set(param, setTimeout(async () => {
-        warte.delete(param);
-        let a;
-        try { a = await postJson('/regler', { pfad: bkPfad(k, param), nach: neu.get(param), ab: 'jetzt' }); } catch (e) { melde(`Knob not sent: ${e.message}`, true); return; }
-        if (!a.ok) melde(`Knob refused: ${a.j?.text ?? a.j?.fehler ?? a.code}`, true);
-      }, 40));
-    },
+    set: panelSender(async (param, v) => {
+      let a;
+      try { a = await postJson('/regler', { pfad: bkPfad(k, param), nach: v, ab: 'jetzt' }); } catch (e) { melde(`Knob not sent: ${e.message}`, true); return; }
+      if (!a.ok) melde(`Knob refused: ${a.j?.text ?? a.j?.fehler ?? a.code}`, true);
+    }),
   };
 }
 // Preset header of an instrument panel (panel_kopf.js): the register is read once (and again after a SAVE); `kopfPreset` remembers the last preset applied per channel and graph.
@@ -265,14 +263,19 @@ export function panelKopf(k, graph, titel, adapter) {
     if (!kopfRegister) holeKopfRegister().then(() => kopf.neu());
   };
 }
-/** The panel's defaults ({param: k}) go out BEFORE the graph is loaded (knobs first, then graph, like the project restore): knobs live on the channel, a swapped graph inherits them. */
+/** The panel's defaults ({param: k}) go out BEFORE the graph is loaded (knobs first, then graph, like the project restore): knobs live on the channel, a swapped graph inherits them.
+ *  Returns what the sent rows held before ({param: k}, only rows the page knows): the caller sends it again when the load is refused (audit G1). */
 export async function schickeVorgaben(kanal, werte) {
+  const alt = {};
   for (const [param, nach] of Object.entries(werte)) {
+    const vorher = zustand.regler?.[bkPfad(kanal, param)];
     let a;
-    try { a = await postJson('/regler', { pfad: bkPfad(kanal, param), nach, ab: 'jetzt' }); } catch (e) { melde(`Panel defaults not sent: ${e.message}`, true); return; }
-    if (a.j?.fehler === 'kein_graph') return;   // the first graph of a stream: no knob rows before it; POST /graph sets the graph's own defaults
-    if (!a.ok) { melde(`Panel defaults refused: ${a.j?.text ?? a.j?.fehler ?? a.code}`, true); return; }
+    try { a = await postJson('/regler', { pfad: bkPfad(kanal, param), nach, ab: 'jetzt' }); } catch (e) { melde(`Panel defaults not sent: ${e.message}`, true); break; }
+    if (a.j?.fehler === 'kein_graph') break;   // the first graph of a stream: no knob rows before it; POST /graph sets the graph's own defaults
+    if (!a.ok) { melde(`Panel defaults refused: ${a.j?.text ?? a.j?.fehler ?? a.code}`, true); break; }
+    if (typeof vorher === 'number') alt[param] = vorher;
   }
+  return alt;
 }
 // Instrument picker: the display name of the host of erz/2 (bass) and erz/3 (melodie), read from GET /klang. The picker itself (search, groups by type or role,
 // Recent, Favourites) is instrument_choice.js; this file only opens it from the button of a channel and loads the graph that was chosen.
@@ -370,7 +373,7 @@ function meldeBkErgebnis(liste, kanal) {
 export async function holeGraphen() {
   try {
     const j = await (await fetch('/graphen')).json();
-    if (Array.isArray(j.graphen)) { graphenInfo = { graphen: j.graphen, uebersprungen: j.uebersprungen ?? [] }; graphenGeladen = j.geladen ?? graphenGeladen; if (j.geladen) graphenErhalten = true; }
+    if (Array.isArray(j.graphen)) { learnNames(j.graphen); graphenInfo = { graphen: j.graphen, uebersprungen: j.uebersprungen ?? [] }; graphenGeladen = j.geladen ?? graphenGeladen; if (j.geladen) graphenErhalten = true; }
     try { const p = await (await fetch('/graph/plaetze?ebene=pult')).json(); platzLatenz = latenzMaxAusPlaetzen(p.plaetze); } catch { /* without the list nothing is greyed out */ }
     panelCache.clear();
     reglerCache.clear();
@@ -384,6 +387,7 @@ export async function holeGraphen() {
 export function setzeGraphenGeladen(neu) {
   const alt = graphenGeladen;
   graphenGeladen = neu ?? {};
+  if (graphenErhalten) chainGraphs(graphenGeladen, alt);   // effect chains: a graph taken out leaves its name for the tail (chain_state.js)
   graphenErhalten = true;
   const armiert = lernen.wartet?.pfad?.split('/bk/')[0];   // a graph change on the channel that waits for a controller drops the armed learn
   if (armiert && alt[armiert] !== graphenGeladen[armiert]) lernSchicken('/lernen', { pfad: null });
@@ -399,12 +403,14 @@ export async function waehleGraph(kanal, name) {
   let r;
   const gewaehlt = graphenInfo.graphen.find((g) => g.name === name);   // its kind decides whether a strip graph is a synth in front
   if (lernen.wartet?.pfad?.startsWith(`${kanal}/bk/`)) lernSchicken('/lernen', { pfad: null });   // the knob it waited for is about to change meaning
-  // every graph with knobs has a panel (file or automatic); the graph that is loaded already keeps its knobs (audit G1)
-  if (name && name !== graphenGeladen[kanal]) { const info = await holePanel(name); if (info) await schickeVorgaben(kanal, panelVorgaben(info.panel)); }
+  // every graph with knobs has a panel (file or automatic); the graph that is loaded already keeps its knobs (audit G1). On an effect-chain slot the page
+  // server writes the start values itself once the graph is in place: sent before the load, the graph that sits there now would hear them (and ring them out in its tail)
+  let vorher = {};
+  if (name && name !== graphenGeladen[kanal] && !chainSlotOf(kanal)) { const info = await holePanel(name); if (info) vorher = await schickeVorgaben(kanal, panelVorgaben(info.panel)); }
   try { r = await postJson('/graph', { kanal, name }); } catch (e) { melde(`Page server unreachable: ${e.message}`, true); zeigeGraphWahl(true); return; }
   window.djkGesendet.push({ graph: { kanal, name }, code: r.code, antwort: r.j });
   const abgelehnt = graphAblehnung(r);
-  if (abgelehnt) melde(`Graph refused: ${abgelehnt}`, true);
+  if (abgelehnt) { melde(`Graph refused: ${abgelehnt}`, true); await schickeVorgaben(kanal, vorher); }   // the loaded graph gets its values back
   else if (!r.j?.quittung) melde('Graph: no answer from the core yet (a large sampler loads slowly); check the picker', true);
   else if (r.j?.warnung) melde(`Graph loaded, but: ${r.j.warnung}`, true);   // kit-mode stream: Andreas is warned, not locked
   if (!abgelehnt && r.j?.quittung && name) {   // an instrument loaded (or chosen again) is the synth in front; an effect graph on a strip, a removal and a refusal are not

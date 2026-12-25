@@ -127,23 +127,20 @@ void Kern::einsortieren25(const Befehl& c) {
       int send = -1;   // the stream send targets of pult.json (fx/3, fx/4) take graphs; send = their mixer index, send number - 1
       for (int s = 0; s < PULT_STREAM_SENDS; ++s)
         if (std::strcmp(c.pfad, PULT_STREAM_SEND_TARGET[s]) == 0) send = MIX_SEND_OF_STREAM_SEND[s];
-      const bool master = std::strcmp(c.pfad, "master") == 0;   // master insert graph (own slot, not a mixer channel)
+      int strip = -1, slot = 0;
+      const bool kette = chain_slot_of(c.pfad, strip, slot);   // a slot of an effect chain: a place strip or the master, <strip> or <strip>.<n>
       if (q == sw::Quelle::cypher && sw_->ki_gestoppt()) {  // §4.7 Stopp-Taste, Muster MITSCHNITT
         bk_zurueck(g, sample_);
         quittung(c.id, c.quelle, 6, sample_, beat0, "ki_gestoppt");
         break;
       }
-      const int k = (send >= 0 || master) ? -1 : Mixer::kanal_index(c.pfad);
-      if (send < 0 && !master && (k < 0 || k >= Mixer::MIX_GRAPH_KANAELE)) {  // am Netz vorbei: der Graph gehört uns noch, zurück in die Freigabe
+      if (send < 0 && !kette) {  // am Netz vorbei: der Graph gehört uns noch, zurück in die Freigabe
         bk_zurueck(g, sample_);
         quittung(c.id, c.quelle, 6, sample_, beat0, "ausserhalb_bereich");
         break;
       }
-      {
-        if (master) mixer_->setze_master_graph(g);
-        else if (send >= 0) mixer_->setze_send_graph(send, g);
-        else mixer_->setze_kanal_graph(k, g);
-      }
+      if (send >= 0) mixer_->setze_send_graph(send, g);
+      else mixer_->setze_chain_graph(strip, slot, g, CHAIN_ROWS_WAIT);   // the rows the sender puts behind the load are there first
       {  // sofort abholen: ein Burst vieler Wechsel vor demselben Block liefe sonst über die Ablage (MIX_BK_FREI) und leckte
         CypherBk* frei[Mixer::MIX_BK_FREI];
         for (int nf; (nf = mixer_->bk_frei(frei, Mixer::MIX_BK_FREI)) > 0;)
@@ -256,8 +253,10 @@ void Kern::einsortieren25(const Befehl& c) {
         quittung(c.id, c.quelle, 6, sample_, beat0, "ausserhalb_bereich");
         break;
       }
-      sw_->hand(sw::Griff{sample_, static_cast<int16_t>(r), sw::GriffArt::stellung, c.wert, nullptr});
-      hand_ein_.stellung(static_cast<int16_t>(r), c.wert);   // an endless encoder counts on from the position the device was given
+      // through the same queue as the grips: the position the page names counts before the value it sends right after (both may be in this cycle)
+      hand_.rein(HandGriff{sample_, static_cast<int16_t>(r), c.wert, static_cast<uint8_t>(sw::GriffArt::stellung)});
+      // an endless encoder counts on from the position the device was given; a screen's handle (an) was given to no device
+      if (!c.an) hand_ein_.stellung(static_cast<int16_t>(r), c.wert);
       break;
     }
     case Befehl::HAND_FREI: {  // §4.3 /k/hand/frei: a project switch is a fresh start (Andreas, 2026-11-02); only Andreas' hand
@@ -342,8 +341,9 @@ void Kern::einsortieren25(const Befehl& c) {
       }
       break;
     }
-    case Befehl::LERNEN:  // S19 (§4.7 /k/lernen): arm (an 1, restarts the 20 s countdown, replaces the id) or disarm
-      lern_an_ = c.an == 1;
+    case Befehl::LERNEN:  // S19 (§4.7 /k/lernen): arm (an 1 a knob, 2 a pad or button; restarts the 20 s countdown, replaces the id) or disarm
+      lern_an_ = c.an == 1 || c.an == 2;
+      lern_tasten_ = c.an == 2;
       lern_id_ = c.id;
       lern_rest_ = LERN_FRIST;
       quittung(c.id, c.quelle, 1, sample_, beat0);
@@ -441,7 +441,8 @@ void Kern::einsortieren25(const Befehl& c) {
         break;
       }
       const int r = sw_->tabelle().suche(c.pfad);
-      if (r >= 0) hand_.rein(HandGriff{c.sample, static_cast<int16_t>(r), c.wert});
+      // the page's sample is the clock it last saw: a past one acts now anyway, and must not sort ahead of a position message of this cycle
+      if (r >= 0) hand_.rein(HandGriff{std::max(c.sample, sample_), static_cast<int16_t>(r), c.wert, 0, nullptr, sw::HERKUNFT_SEITE});
       break;
     }
     case Befehl::SCHUSS:

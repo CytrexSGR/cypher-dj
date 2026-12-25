@@ -401,6 +401,39 @@ impl<const N: usize> ModZiel<N> {
         self.phase = if self.audio { 0 } else { (self.phase + 1) % BLOCK };
     }
 
+    /// What the step writes with its ramp at the target of the sources as they stand, into its slot; no state of the step changes.
+    /// For the catch-up after a sleep, where the arithmetic behind a mover is computed once on its means. No allocation.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn vorschau(&self, n: usize, slots: &mut [SpurN<N>], vorher: &[SpurN<N>], hz: &SpurN<N>, gate: &SpurN<N>, vel: &SpurN<N>, regler: &[f32; REGLER], beat: f64) {
+        let mut probe = [0.0f32; N];
+        for v in 0..n {
+            let mut summe = 0.0;
+            for (i, s) in self.slots.iter().enumerate() {
+                let voice = if s.szene { 0 } else { v };
+                let mut tiefe = self.tiefe_z[i][voice];
+                let a = if self.audio { s.a_audio } else { s.a_block };
+                summe += s.wert(&mut tiefe, a, voice, self.bereich, slots, vorher, hz, gate, vel, regler, beat);
+            }
+            let summe = endlich(summe);
+            let z = match self.einheit {
+                Einheit::Halbton => (summe / 12.0).exp2(),
+                Einheit::Oktave => summe.exp2(),
+                Einheit::Db => (summe / 20.0 * std::f32::consts::LN_10).exp(),
+                Einheit::Linear => summe,
+            };
+            let mal = self.einheit != Einheit::Linear;
+            let z = if z.is_finite() { z } else if mal { 1.0 } else { 0.0 };
+            let b = match self.basis {
+                Quelle::Fest(w) => w,
+                Quelle::Slot(s) => slots[s][v],
+                Quelle::Vorher(s) => vorher[s][v],
+            };
+            let w = if mal { b * z } else { b + z };
+            probe[v] = if self.null_aus && b <= 0.0 { b } else if w.is_finite() { w.clamp(self.lo, self.hi) } else { b };
+        }
+        slots[self.aus][..n].copy_from_slice(&probe[..n]);
+    }
+
     /// The device slept (V3): the ramp and the depth smoothers take their targets at the next evaluation, as after a load.
     pub(crate) fn springen(&mut self) {
         self.phase = 0;
@@ -408,6 +441,18 @@ impl<const N: usize> ModZiel<N> {
         for z in &mut self.tiefe_z {
             *z = [f32::NAN; N];
         }
+    }
+
+    /// Two voices change lanes (`programm/parken.rs`).
+    pub(crate) fn swap_lanes(&mut self, i: usize, j: usize) {
+        self.akt.swap(i, j);
+        self.schritt.swap(i, j);
+        self.tiefe_z.iter_mut().for_each(|z| z.swap(i, j));
+    }
+
+    /// `springen` for one voice: its smoothed depths take their values anew
+    pub(crate) fn lane_springs(&mut self, v: usize) {
+        self.tiefe_z.iter_mut().for_each(|z| z[v] = f32::NAN);
     }
 
     /// Back to the translated start (plug-in reset, rescue).

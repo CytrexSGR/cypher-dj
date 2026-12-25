@@ -133,6 +133,19 @@ test('ROWS and NAME commit on change: whole rows only, an empty name removes the
   assert.ok($t('meldung').classList.contains('fehler'));
 });
 
+test('a value typed into ROWS or NAME goes to the section it was typed for, also when FOLLOW moves on meanwhile', async () => {
+  for (const [feld, wert, erwartet] of [['song-zeilen', '32', { befehl: 'abschnitt_laenge', id: 'a1', zeilen: 32 }],
+    ['song-name', 'Start', { befehl: 'abschnitt_umbenennen', id: 'a1', name: 'Start' }]]) {
+    await aufbau();
+    $t(feld).focus();
+    $t(feld).value = wert;
+    w.ctx.waehleAbschnitt('a2');                  // what FOLLOW does when the play head reaches the next section
+    assert.equal($t(feld).value, wert, 'the typed text stays');
+    $t(feld).dispatch('change'); await ruhe();
+    assert.deepEqual(AENDERN().at(-1).befehle, [erwartet]);
+  }
+});
+
 test('DELETE asks first (frage) and sends nothing when declined; the last section is refused and the refusal is shown', async () => {
   await aufbau(basis(), { bestaetigen: false });
   await klick($t('song-loeschen'));

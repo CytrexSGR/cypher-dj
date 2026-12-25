@@ -76,3 +76,24 @@ test('brake: set from the page, every agent write refused, the person unaffected
   assert.deepEqual(aus.j, { gestoppt: false, bremse: false, kern_ki: false });
   assert.notEqual((await lokal('POST', '/regler', { kopf: CYPHER, body: '{}' })).j?.fehler, 'ki_gestoppt');
 });
+
+test('brake: a voice clip that speaks or waits is told to stop; without a clip no mark, it would cut the next one off', async (t) => {
+  const { o } = await start(t);
+  const voice = path.join(o.opt.wirtOrdner, 'stimme'), mark = path.join(voice, 'stopp');
+  const brake = (an) => lokal('POST', '/hand/bremse', { kopf: ANDREAS, body: JSON.stringify({ an }) });
+  assert.equal((await brake(true)).code, 200, 'no voice player at all: the brake works');
+  await brake(false);
+  fs.mkdirSync(voice);
+  fs.writeFileSync(path.join(voice, '1.f32.gespielt'), '');   // already over
+  await brake(true);
+  assert.equal(fs.existsSync(mark), false, 'nothing speaks');
+  await brake(false);
+  for (const name of ['2.f32.laeuft', '3.f32']) {
+    fs.writeFileSync(path.join(voice, name), '');
+    await brake(true);
+    assert.equal(fs.existsSync(mark), true, name);
+    fs.rmSync(mark); fs.rmSync(path.join(voice, name));
+    await brake(false);
+    assert.equal(fs.existsSync(mark), false, 'releasing the brake leaves no mark');
+  }
+});

@@ -13,7 +13,9 @@ int HandEin::ereignis(const uint8_t* daten, size_t groesse, uint32_t versatz, in
                       const sw::Stellwerk& st, HandAktion* aus) {
   hand::Ausgabe a;
   if (!ueb_.ereignis(daten, groesse, s0, versatz, n, &a)) return 0;
-  return wandle(a, *ueb_.mapping(), daten, groesse, s0, n, st, aus);
+  const int da = wandle(a, *ueb_.mapping(), daten, groesse, s0, n, st, aus);
+  if (da) aus->griff.herkunft = sw::herkunft_midi(0, daten[0] & 0x0F);   // two devices on one input differ by channel (APC20 1..4, S8 9..)
+  return da;
 }
 
 // S19: slots 1..8, the learn table of one midi_ein port (0-based): own translator per port, the same conversion into an action.
@@ -23,7 +25,9 @@ int HandEin::ereignis_ein(const uint8_t* daten, size_t groesse, uint32_t versatz
   hand::Uebersetzer& u = ueb_ein_[port];
   hand::Ausgabe a;
   if (!u.ereignis(daten, groesse, s0, versatz, n, &a)) return 0;
-  return wandle(a, *u.mapping(), daten, groesse, s0, n, st, aus);
+  const int da = wandle(a, *u.mapping(), daten, groesse, s0, n, st, aus);
+  if (da) aus->griff.herkunft = sw::herkunft_midi(1 + port, daten[0] & 0x0F);
+  return da;
 }
 
 int HandEin::wandle(hand::Ausgabe a, const hand::Mapping& m, const uint8_t* daten, size_t groesse, int64_t s0,
@@ -39,7 +43,8 @@ int HandEin::wandle(hand::Ausgabe a, const hand::Mapping& m, const uint8_t* date
     case hand::AusgabeArt::regler_relativ:
     case hand::AusgabeArt::regler_beruehrung:
     case hand::AusgabeArt::regler_umschalten:
-    case hand::AusgabeArt::regler_stufe: {
+    case hand::AusgabeArt::regler_stufe:
+    case hand::AusgabeArt::regler_hold: {
       const float jetzt = e.regler >= 0 ? st.wert_fest(e.regler) : 0.0f;  // F18: Umschalten nach dem Ziel der Rampe
       if (!hand::zu_griff(a, m, jetzt, &aus->griff, &stufen_, s0)) return 0;
       aus->art = HandArt::griff;

@@ -8,7 +8,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT_NAME } from './model.ts';
-import { KitFehler, kitSchemaVon, kitsOrdnerVon, pruefeKitOrdner, type KitOpt } from './kit_storage.ts';
+import { KitFehler, kitInhaltHash, kitSchemaVon, kitsOrdnerVon, pruefeKitOrdner, type VerwaltungsOpt } from './kit_storage.ts';
+import { friereEin } from './kit_rendition.ts';
+import { inReihe } from './kit_reihe.ts';
 import { F0_KICK, F0_KLAR, F0_TOM, f0Verschoben, midiVonHz, schaetzeF0Gemerkt, type F0Bereich } from './kit_f0.ts';
 import { kitSchreibGrund } from '../sampler/bk_schutz.ts';
 
@@ -117,7 +119,20 @@ export function stimmeKlang(daten: Float32Array, g: { bereich: F0Bereich; klar: 
   return { f0, ziel: best.ziel, halbton: Math.max(-48, Math.min(48, gerundet(best.halbton))) };
 }
 
-export async function stimmeKit(kit: string, tonartWert: unknown, o: KitOpt = {}): Promise<StimmErgebnis> {
+/** Puts the new tuning in place of an earlier one, which may carry pad edits: saved projects that name it get it frozen as it is (as before every
+ * other edit in place), and the old folder with its history goes to the kit bin. The same sounds again change nothing. */
+async function ersetzeKit(name: string, stage: string, wurzel: string, o: VerwaltungsOpt): Promise<void> {
+  const ordner = path.join(wurzel, name);
+  if (await kitInhaltHash(ordner) === await kitInhaltHash(stage)) return;
+  await friereEin(name, { ordner, wurzel }, o);
+  const korb = path.join(wurzel, '.papierkorb');
+  const alt = path.join(korb, `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}-${zufall()}`);
+  fs.mkdirSync(korb, { recursive: true });
+  fs.renameSync(ordner, alt);
+  try { fs.renameSync(stage, ordner); } catch (e) { fs.renameSync(alt, ordner); throw e; }
+}
+
+export async function stimmeKit(kit: string, tonartWert: unknown, o: VerwaltungsOpt = {}): Promise<StimmErgebnis> {
   if (typeof kit !== 'string' || !KIT_NAME.test(kit)) throw new KitFehler(400, 'kit_name_ungueltig');
   const tonika = tonikaVon(tonartWert);
   if (tonika === null) throw new KitFehler(400, 'argument_ungueltig', 'tonart must be a note name (a, cs, bb ...) or a pitch class 0..11');
@@ -162,16 +177,14 @@ export async function stimmeKit(kit: string, tonartWert: unknown, o: KitOpt = {}
   const ausJ: KitJson = { ...j, name: ziel, gestimmt: { von: basis, tonika, version: 1 }, klaenge: neueKlaenge };
   ausJ.schema = kitSchemaVon(ausJ);
   const stage = path.join(wurzel, `.einspielen-stimmen-${zufall()}`);
-  const weg = path.join(wurzel, `.einspielen-alt-${zufall()}`);
   try {
     fs.mkdirSync(stage);
     for (const k of neueKlaenge) fs.copyFileSync(path.join(quelle, k.datei as string), path.join(stage, k.datei as string), fs.constants.COPYFILE_FICLONE);
     fs.writeFileSync(path.join(stage, 'kit.json'), JSON.stringify(ausJ, null, 1) + '\n');
     const p = await pruefeKitOrdner(stage);
     if (!p.ok) throw new KitFehler(400, p.grund, p.text);
-    if (ueberschrieben) fs.renameSync(zielOrdner, weg);
-    try { fs.renameSync(stage, zielOrdner); } catch (e) { if (ueberschrieben) fs.renameSync(weg, zielOrdner); throw e; }
-    if (ueberschrieben) fs.rmSync(weg, { recursive: true, force: true });
+    if (ueberschrieben) await inReihe(zielOrdner, () => ersetzeKit(ziel, stage, wurzel, o));
+    else fs.renameSync(stage, zielOrdner);
   } finally { fs.rmSync(stage, { recursive: true, force: true }); }
   return { name: ziel, von: basis, tonika, neu: !ueberschrieben, ueberschrieben, gestimmt, klaenge: zeilen };
 }

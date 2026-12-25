@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   trigsAusZelle, setzeTrig, seitenAusPanel, kitWert, lockWert, setzeLock, normalisiereLocks, setzeKit,
   lockPositionAusWert, wertAusLockPosition, lockPartnerVon, cutoffPos, cutoffHz, LAENGEN, RETRIG_RATEN, TRIG_VORGABE, trigVorgabe, seitenZahl,
@@ -89,6 +90,50 @@ test('seitenAusPanel', () => {
   const leer = seitenAusPanel(null);
   assert.deepEqual(Object.keys(leer).sort(), ['AMP', 'FLTR', 'FX', 'MOD', 'SRC']);
   assert.ok(Object.values(leer).every((l) => l.length === 0));
+});
+
+// The boxes of a free box set some things with a selector or a switch (Rhythm, Follow note, Mode, Shape, Time, Freeze): the TAKT face dropped all of them.
+test('seitenAusPanel: selectors and switches are on the pages too, next to their knobs', () => {
+  const wahl = (nr, label, options, mehr) => ({ type: 'selector', label, bind: { param: `k${nr}` }, options, ...mehr });
+  const k = (nr) => ({ type: 'knob', label: `N${nr}`, bind: { param: `k${nr}` } });
+  const benannt = seitenAusPanel({ pages: [{ id: 'src' }], sections: [{ page: 'src', controls: [wahl(1, 'Mode', ['Siren', 'Zap', 'Horn'], { default: 2 }), k(2),
+    { type: 'switch', label: 'Freeze', bind: { param: 'k3' } }] }] }, {});
+  assert.deepEqual(benannt.SRC.map((e) => [e.nr, e.name, e.wahl, e.vorgabe]), [[1, 'Mode', ['Siren', 'Zap', 'Horn'], 1], [2, 'N2', undefined, 0.5], [3, 'Freeze', ['OFF', 'ON'], 0.5]]);
+  // a panel without page names: the knobs stay where they were (eight per page), a selector goes to the page of the knob before it
+  const knoepfe = Array.from({ length: 10 }, (_, i) => k(i + 1));
+  const frei = seitenAusPanel({ sections: [{ controls: [wahl(20, 'First', ['A', 'B']), ...knoepfe.slice(0, 8), wahl(21, 'Rhythm', ['Flat', 'Gallop']), ...knoepfe.slice(8),
+    wahl(22, 'Follow note', ['Off', 'On'])] }] }, { 21: { vorgabe: 1 } });
+  assert.deepEqual(frei.SRC.map((e) => e.nr), [20, 1, 2, 3, 4, 5, 6, 7, 8, 21]);
+  assert.deepEqual(frei.FLTR.map((e) => e.nr), [9, 10, 22]);
+  assert.equal(frei.SRC.at(-1).vorgabe, 1, 'the default of the graph wins');
+});
+
+// The big synthesizers have the pages Main, Mod and FX: only Mod and FX were shown, so a free box had no oscillator, filter or amp knob for them.
+test('seitenAusPanel: a section on a page with another name goes into the box its name says; no instrument loses a control', () => {
+  const k = (nr, label) => ({ type: 'knob', label, bind: { param: `k${nr}` } });
+  const s = seitenAusPanel({ pages: [{ id: 'main', title: 'Main' }, { id: 'mod', title: 'Mod' }], sections: [
+    { page: 'main', title: 'OSCILLATORS', controls: [k(1, 'Wave')] },
+    { page: 'main', title: 'FILTER ENV', controls: [k(3, 'Attack')] },
+    { page: 'main', title: 'AMP ENV', controls: [k(4, 'Attack')] },
+    { title: 'FILTER', controls: [{ type: 'xy', label: 'Cutoff / Depth', xformat: 'hz', bind: { x: { param: 'k2' }, y: { param: 'k5' } }}] },
+    { page: 'main', title: 'LFO', controls: [k(6, 'Rate'), k(7, 'LFO amount')] },
+    { page: 'mod', title: 'LFO 2', controls: [k(8, 'Rate'), k(9, 'Amount')] }] }, { 2: { vorgabe: 0.7 }, 5: { vorgabe: 0.2 } });
+  assert.deepEqual(Object.fromEntries(Object.entries(s).map(([box, l]) => [box, l.map((e) => `${e.nr} ${e.name}`)])), {
+    SRC: ['1 Wave'], FLTR: ['3 Attack', '2 Cutoff', '5 Depth'], AMP: ['4 Attack'], FX: [], MOD: ['6 LFO Rate', '7 LFO amount', '8 LFO 2 Rate', '9 LFO 2 Amount'] });
+  assert.deepEqual(s.FLTR.slice(1).map((e) => e.vorgabe), [0.7, 0.2], 'an XY field is two knobs');
+  const dir = new URL('../../instruments/modular_dsp/paneele/', import.meta.url);
+  let seen = 0;
+  for (const f of fs.readdirSync(dir)) {
+    const p = f.endsWith('.json') ? JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8')) : null;
+    if (!p?.sections) continue;
+    seen++;
+    const all = new Set(p.sections.flatMap((x) => x.controls ?? []).filter((c) => ['knob', 'fader', 'switch', 'xy'].includes(c.type) || (c.type === 'selector' && c.options?.length > 1))
+      .flatMap((c) => (c.type === 'xy' ? [c.bind.x.param, c.bind.y.param] : [c.bind?.param])).filter((x) => /^k\d+$/.test(x ?? '')));
+    const boxes = Object.values(seitenAusPanel(p, {}, {}));
+    assert.deepEqual(new Set(boxes.flat().map((e) => `k${e.nr}`)), all, f);
+    for (const box of boxes) assert.equal(new Set(box.map((e) => e.name)).size, box.length, `${f}: two knobs of one box with one name`);
+  }
+  assert.ok(seen > 200, String(seen));
 });
 
 const punkte = (z, nr) => z.huellkurven?.find((h) => h.ziel === 'geraet.k' + nr)?.punkte;

@@ -65,6 +65,13 @@ impl Phaser {
         self.fc = (0.0, 0.0);
     }
 
+    /// The graph slept `n` samples: the sweep phase moves on at `rate` Hz (O(1)).
+    pub(crate) fn weiter(&mut self, n: u64, rate: f32) {
+        if rate.is_finite() {
+            self.phi = (self.phi + n as f64 * (rate.clamp(0.0, 0.5 * self.sr as f32) as f64 / self.sr)).rem_euclid(1.0);
+        }
+    }
+
     #[inline]
     fn fc_von(&self, phi: f64, tiefe: f64) -> f64 {
         let t = dreieck(phi);

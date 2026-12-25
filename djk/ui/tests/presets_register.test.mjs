@@ -102,7 +102,7 @@ function driftSzenario(t, pruefeFn) {
   fs.copyFileSync(path.join(nutzer, 'baukasten', 'mein-lead.preset.json'), path.join(nutzer, 'baukasten', 'mein-lead-2.preset.json'));   // orphaned
   aendere(path.join(werk, 'rb338', 'acid-bass.preset.json'), (j) => { j.werte.cutoff = 350; });                                // sound changed
   aendere(path.join(werk, 'modular', 'warm-pad.preset.json'), (j) => { j.beschreibung.energie = 2; j.name = 'Warmer Pad'; });
-  aendere(path.join(nutzer, 'baukasten', 'mein-lead.preset.json'), (j) => { j.beschreibung.genre = ['schranz']; });            // now invalid
+  aendere(path.join(nutzer, 'baukasten', 'mein-lead.preset.json'), (j) => { j.beschreibung.genre = ['polka']; });              // now invalid
   const d = pruefeFn(register, s);
   assert.equal(d.sauber, false);
   assert.deepEqual(d.fehlend, ['werk:hall/big-hall']);
@@ -203,7 +203,7 @@ test('query: limit and total; unknown fields, invented tags, bad ranges are reje
   assert.deepEqual([a.gesamt, a.treffer.length], [5, 2]);
   const fehler = (q) => { try { frage(register, q, vok); return null; } catch (e) { assert.ok(e instanceof FrageFehler); return e.fehler.map((x) => `${x.feld}:${x.code}`); } };
   assert.deepEqual(fehler({ charakter: ['fat'] }), ['charakter:unbekanntes_wort']);
-  assert.deepEqual(fehler({ genre: ['schranz'], art: ['synth'] }), ['art:unbekanntes_wort', 'genre:unbekanntes_wort']);
+  assert.deepEqual(fehler({ genre: ['polka'], art: ['synth'] }), ['art:unbekanntes_wort', 'genre:unbekanntes_wort']);
   assert.deepEqual(fehler({ stimmung: 'dark' }), ['stimmung:unbekanntes_feld']);
   assert.deepEqual(fehler({ quelle: ['werk'] }), ['quelle:unbekanntes_feld']);
   assert.deepEqual(fehler({ charakter: 'warm' }), ['charakter:typ']);

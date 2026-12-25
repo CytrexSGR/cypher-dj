@@ -19,7 +19,10 @@ const NAMEN = ['fx-bandecho', 'fx-chorus', 'fx-crunch', 'fx-delay-sync', 'fx-dio
   'fx-eq-para', 'fx-eq-kerb', 'fx-zeitausgleich', 'fx-dynamik-wende', 'fx-zerrstufe', 'fx-phaser-klassik', 'fx-flanger-klassik', 'fx-chor-drei',
   'fx-tremolo-fm', 'fx-rotor', 'fx-kanalzug', 'fx-kanalzug-gross', 'fx-taps', 'fx-filterstimmen', 'fx-pitch-roh', 'fx-pitch-roh-dual',
   'fx-pitch-glatt', 'fx-pitch-glatt-dual', 'fx-feinpitch', 'fx-rueck-pitch', 'fx-diatonik-acht', 'fx-diatonik-vier', 'fx-werkbank', 'fx-hall-weit',
-  'fx-hall-stereoraum', 'fx-hall-typen', 'fx-drei-mikro', 'fx-hall-zerr', 'fx-hall-schimmer', 'fx-feder-physik', 'fx-filter-chaos'];
+  'fx-hall-stereoraum', 'fx-hall-typen', 'fx-drei-mikro', 'fx-hall-zerr', 'fx-hall-schimmer', 'fx-feder-physik', 'fx-filter-chaos',
+  // movement on the studio clock
+  'fx-filter-motion', 'fx-pump', 'fx-rumble', 'fx-press', 'fx-shift-echo', 'fx-tape-dub', 'fx-voice-box', 'fx-mangler', 'fx-chord-resonator', 'fx-grain-cloud',
+  'fx-build-up', 'fx-old-sampler', 'fx-talker', 'fx-exit', 'fx-level-keeper', 'fx-punch'];
 
 const lies = (name) => JSON.parse(fs.readFileSync(new URL(`${name}.json`, PANEELE), 'utf8'));
 const graph = (name) => JSON.parse(fs.readFileSync(werksgraphPfad(name), 'utf8'));
@@ -46,6 +49,23 @@ const gebundene = (name) => {
   }
   return nr;
 };
+
+for (const name of ['fx-shift-echo', 'fx-rumble', 'fx-press']) {
+  test(`${name}: no knob reads as a bare number`, () => {
+    const bare = steuerungen(lies(name)).filter((c) => c.type === 'knob' && c.format === 'raw' && !c.unit).map((c) => c.label);
+    assert.deepEqual(bare, []);
+  });
+}
+
+// seen in the effect window (about 760 px): an option row that gets too little width breaks into uneven lines
+test('the chord names and the Press character get the width of one line', () => {
+  const zeile = (name, id) => {
+    const s = lies(name).sections.find((x) => x.controls.some((c) => c.id === id));
+    return [s.cols, s.controls.find((c) => c.id === id).span];
+  };
+  assert.deepEqual(zeile('fx-chord-resonator', 'chord'), [8, 6], 'a section as wide as the window, and most of it for the eight names');
+  assert.deepEqual(zeile('fx-press', 'char'), [2, 2], 'the whole width of its section');
+});
 
 for (const name of NAMEN) {
   test(`${name}: rules name existing controls and have a text`, () => regelnPruefen(name));

@@ -774,6 +774,25 @@ test('a selector of the STACK page and a BANDS page write the knob into the cell
   assert.equal(alle('.rw-seite[data-seite="BANDS"] .rl-baender').length, 1, 'BANDS is the page of task 22');
 });
 
+// Audit G2: RANDOM is drawn by the server; its answer names the cell, and what is recorded into it afterwards stays.
+test('UNDO of RANDOM takes it back from the cell of the answer, and writes nothing over a note recorded afterwards', async () => {
+  const alt = attrappe.antworten['POST /maschine/zufall'];
+  attrappe.antworten['POST /maschine/zufall'] = () => {
+    proj.spuren[0].mzellen[0] = zelle16({ noten: [note(1, 40)] });
+    return { j: { ok: true, zellen: [{ spur: 1, slot: 1, zelle: structuredClone(proj.spuren[0].mzellen[0]) }] } };
+  };
+  try {
+    for (const eingespielt of [[], [note(2, 52)]]) {
+      await aufbau({ zelle: zelle16() });
+      eins('button.rw-zufall').click(); await warte();
+      proj.spuren[0].mzellen[0] = { ...proj.spuren[0].mzellen[0], noten: [note(1, 40), ...eingespielt] };
+      haus.zeichne();
+      eins('button.rw-undo').click(); await warte();
+      assert.equal(zellPosts().length, eingespielt.length ? 0 : 1, `recorded ${eingespielt.length} note(s)`);
+    }
+  } finally { attrappe.antworten['POST /maschine/zufall'] = alt; }
+});
+
 test('the knob values of a cell stay when an edit is undone (undo reverts the pattern, not the hand knobs)', async () => {
   await aufbau({ zelle: zelle16({ regler: { k9: 0.3 } }) });
   zelleBei('gate', 0).click(); await warte();

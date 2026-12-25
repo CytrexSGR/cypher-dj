@@ -85,7 +85,8 @@ export function bindeKopf(ctx) {
     name.textContent = p?.name ?? ''; name.setAttribute('title', p?.name ?? '');   // a long name is cut by the CSS, the full text stays in the title
     if (p) {
       const e = trackerEinstellung(p);
-      $('bpm').value = String(p.tempo_bpm ?? ''); $('lpb').value = String(e.lpb); $('ticks').value = String(e.ticks);
+      if (document.activeElement !== $('bpm')) $('bpm').value = String(p.tempo_bpm ?? '');   // a tempo that is being typed stays (operation.js puts it back)
+      $('lpb').value = String(e.lpb); $('ticks').value = String(e.ticks);
     }
     for (const [u] of SPALTEN) setze(`sp-${u}`, st.spaltenAn[u] === true);
     setze('follow', st.follow); setze('audio', st.audioAn);

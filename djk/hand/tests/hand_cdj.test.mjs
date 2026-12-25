@@ -54,6 +54,53 @@ const ZUORDNUNG = { saetze: ['s1'], listen: [], shas: ['x'], optionen: { memoryA
 
 // ---- part one: the stub page server ----------------------------------------------------------------------------------------------------------
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+const { Router } = await import('../../ui/http/router.ts');
+const { postAbgewiesen } = await import('../../ui/http/transport.ts');
+const { cdjBereich } = await import('../../ui/areas/cdj/area.ts');
+const { liesStick } = await import('../../cdj/read.ts');
+const { baueFixtur, mitCues, LISTE } = await import('../../cdj/tests/fixtur.ts');
+const { werkstatt, mountTabelle, fakeKontext, ProzessNaht, bis } = await import('../../cdj/tests/area_helpers.mjs');
+const { fremdVorhanden } = await import('../../cdj/tests/fremd.mjs');
+
+// The real area of part two is set up here, before the first test: with --test-force-exit node ends a file as soon as the tests registered so far
+// have finished, so an await between two tests can lose the tests behind it.
+const w = werkstatt('hand-cdj-');
+const fixtur = await baueFixtur(w.neuerOrdner('fixtur'));
+const quelle = mitCues(fixtur);
+const STICK_ORDNER = w.neuerOrdner('stick');
+const REGISTER = w.neuerOrdner('register');
+const zustand = { musik: false };
+const { ctx, z: kz } = fakeKontext({ quelle: 'cypher' });
+const naht = new ProzessNaht(quelle);
+const router = new Router();
+router.melde(cdjBereich(ctx, {
+  register: REGISTER, musikLaeuft: () => zustand.musik, quellen: () => quelle, systemd: naht, sticks: mountTabelle([STICK_ORDNER]),
+  intervallMs: 20, planPollMs: 5, umgebung: () => ({ CYPHERDJ_INSTANZ: 'g' }),
+}));
+// the page server's own agent rules in front of the routes, answered like server.ts answers a refusal
+const regeln = [bremsRegel(() => kz.ki), spielRegel(() => zustand.musik)];
+const kopfWert = (x) => (typeof x === 'string' && x !== '' ? x : null);
+const server = http.createServer((q, a) => {
+  const url = new URL(q.url ?? '/', 'http://127.0.0.1');
+  const anfrage = {
+    methode: q.method ?? '', pfad: url.pathname, quelle: 'cypher', wer: { id: 'k', name: 'k', stufe: 'zerstoerend' },
+    werkzeug: kopfWert(q.headers['x-djk-werkzeug']), aktion: kopfWert(q.headers['x-djk-aktion']), aufruf: kopfWert(q.headers['x-djk-aufruf']),
+  };
+  const u = pruefeHand(regeln, anfrage);
+  if (!u.ok) { a.writeHead(u.code, { 'content-type': 'application/json' }); a.end(JSON.stringify({ fehler: u.fehler, text: u.text, ...u.mehr })); return; }
+  const route = router.finde(q.method ?? 'GET', url.pathname);
+  if (route === null) { a.writeHead(404); a.end('{}'); return; }
+  if (route.schutz === 'fremdePost' && q.method === 'POST' && postAbgewiesen(q, a, 0)) return;
+  Promise.resolve(route.handler(q, a, url)).catch((e) => { a.writeHead(500); a.end(JSON.stringify({ fehler: String(e) })); });
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+test.after(async () => {
+  await naht.warte();
+  await new Promise((ok) => { server.closeAllConnections(); server.close(ok); });
+  w.raeume();
+});
+
 test('the eight tools are listed with closed schemas; no field can set the owner flag erzwingen', async (t) => {
   const { c } = await aufbau(t, () => [200, {}]);
   const alle = (await c.listTools()).tools;
@@ -254,50 +301,6 @@ test('the tool texts name the refusals and carry no host, address or home path',
 });
 
 // ---- part two: the real area behind the same hand --------------------------------------------------------------------------------------------
-
-const { Router } = await import('../../ui/http/router.ts');
-const { postAbgewiesen } = await import('../../ui/http/transport.ts');
-const { cdjBereich } = await import('../../ui/areas/cdj/area.ts');
-const { liesStick } = await import('../../cdj/read.ts');
-const { baueFixtur, mitCues, LISTE } = await import('../../cdj/tests/fixtur.ts');
-const { werkstatt, mountTabelle, fakeKontext, ProzessNaht, bis } = await import('../../cdj/tests/area_helpers.mjs');
-const { fremdVorhanden } = await import('../../cdj/tests/fremd.mjs');
-
-const w = werkstatt('hand-cdj-');
-const fixtur = await baueFixtur(w.neuerOrdner('fixtur'));
-const quelle = mitCues(fixtur);
-const STICK_ORDNER = w.neuerOrdner('stick');
-const REGISTER = w.neuerOrdner('register');
-const zustand = { musik: false };
-const { ctx, z: kz } = fakeKontext({ quelle: 'cypher' });
-const naht = new ProzessNaht(quelle);
-const router = new Router();
-router.melde(cdjBereich(ctx, {
-  register: REGISTER, musikLaeuft: () => zustand.musik, quellen: () => quelle, systemd: naht, sticks: mountTabelle([STICK_ORDNER]),
-  intervallMs: 20, planPollMs: 5, umgebung: () => ({ CYPHERDJ_INSTANZ: 'g' }),
-}));
-// the page server's own agent rules in front of the routes, answered like server.ts answers a refusal
-const regeln = [bremsRegel(() => kz.ki), spielRegel(() => zustand.musik)];
-const kopfWert = (x) => (typeof x === 'string' && x !== '' ? x : null);
-const server = http.createServer((q, a) => {
-  const url = new URL(q.url ?? '/', 'http://127.0.0.1');
-  const anfrage = {
-    methode: q.method ?? '', pfad: url.pathname, quelle: 'cypher', wer: { id: 'k', name: 'k', stufe: 'zerstoerend' },
-    werkzeug: kopfWert(q.headers['x-djk-werkzeug']), aktion: kopfWert(q.headers['x-djk-aktion']), aufruf: kopfWert(q.headers['x-djk-aufruf']),
-  };
-  const u = pruefeHand(regeln, anfrage);
-  if (!u.ok) { a.writeHead(u.code, { 'content-type': 'application/json' }); a.end(JSON.stringify({ fehler: u.fehler, text: u.text, ...u.mehr })); return; }
-  const route = router.finde(q.method ?? 'GET', url.pathname);
-  if (route === null) { a.writeHead(404); a.end('{}'); return; }
-  if (route.schutz === 'fremdePost' && q.method === 'POST' && postAbgewiesen(q, a, 0)) return;
-  Promise.resolve(route.handler(q, a, url)).catch((e) => { a.writeHead(500); a.end(JSON.stringify({ fehler: String(e) })); });
-});
-await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-test.after(async () => {
-  await naht.warte();
-  await new Promise((ok) => { server.closeAllConnections(); server.close(ok); });
-  w.raeume();
-});
 
 let nameNr = 0;
 /** The id of the one stick, named first when it is not (the wipe of the journey may leave it unnamed). */

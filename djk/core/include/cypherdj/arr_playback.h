@@ -319,6 +319,7 @@ struct ArrMzStrom {
   int32_t n_kit = 0;
   ArrMzKit kit[ARR_MZ_KIT_MAX];
   ArrMzPass einlauf;                     // pass 1 after a launch
+  bool by_beat = false;                  // key `by_beat`: every pass, the first too, plays schleife[m % n_schleife], m = floor(pass start beat / P)
   int32_t n_schleife = 0;                // 1..ARR_MZ_SCHLEIFE_MAX, launch pass n >= 1 plays schleife[(n - 1) % n_schleife]
   ArrMzPass schleife[ARR_MZ_SCHLEIFE_MAX];
   int32_t n_ereignisse = 0, n_regler = 0;
@@ -334,6 +335,18 @@ struct ArrMzStrom {
   }
   static ArrMzStrom* neu(int n_ereignisse, int n_regler);   // one block of locked-page memory (arr_seiten_neu); head initialised, arrays zeroed; throws std::bad_alloc
   static void frei(ArrMzStrom* s) noexcept;                  // munmap (lifts the lock); nullptr is fine
+};
+
+// External instrument (playback `geraet` "ext" of an instrument or machine track): the notes leave on a device port of the core to hardware (arr_extern_sink.h). port 0: the device
+// is not set up on this machine, the track is silent.
+struct ArrExtern {
+  bool an = false;                 // the track is an external instrument
+  int8_t port = 0;                 // a device port of pult.json (midi_aus_<port>), 0 = none
+  uint8_t kanal = 1;               // MIDI channel 1..16
+  int8_t transpose = 0;            // semitones
+  int32_t versatz = 0;             // samples, early < 0 < late, on top of the lead
+  int16_t program = -1, bank = -1; // program change 0..127 and bank 0..16383, -1: none
+  int16_t cc[8] = {-1, -1, -1, -1, -1, -1, -1, -1};   // controller number of knob k1..k8, -1: none
 };
 
 struct ArrSpur {
@@ -392,7 +405,8 @@ struct ArrSpur {
   // Groove machines (playback /4 keys `maschine`, `mzellen`): the DJ place 1..4 of a machine track (0 = not a machine track) and its MIDI cells; index i = cell i+1,
   // nullptr = empty slot. The streams belong to ArrSnapshot::mstroeme (freed through the cache, which defers a stream a launcher voice still holds).
   int8_t maschine = 0;
-  int n_mzellen = 0;                 // entries of the list `mzellen` (including empty slots)
+  ArrExtern ext;   // geraet "ext"
+  int n_mzellen = 0;                // entries of the list `mzellen` (including empty slots)
   ArrMzStrom* mzellen[ARR_MZELLEN] = {};
 };
 

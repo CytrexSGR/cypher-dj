@@ -39,8 +39,18 @@
 //! point), so the grains keep reading the frozen content; for the wavetable source each voice holds the position it had
 //! when the freeze began.
 //!
+//! **Shadow ring** (value `shadow` 1, source 1): a second ring records along and keeps recording while the buffer is frozen.
+//! When the freeze ends the two change places, so the buffer that takes over holds what really ran up to now, and the next
+//! freeze catches the new moment even right after the last one. Grains already sounding stay on the ring they started on.
+//!
 //! **Buffer seams.** A grain's start offset is clamped so that it neither overtakes the write head (pitch above 1) nor
-//! falls behind the oldest sample (pitch below 1) during its whole length.
+//! falls behind the oldest sample (pitch below 1) during its whole length. A freeze stops the head under grains that were
+//! started on the running buffer: such a grain turns at the head and reads backwards, so it never runs into what lies beyond.
+//! When the recording starts again, the input is blended in from the last stored sample over `NAHT` samples, so the
+//! buffer holds no step for later grains to cross.
+//!
+//! **Reverse.** `reverse` (0..1) is the share of the grains of a ring buffer (sources 1 and 2) that are read backwards,
+//! at the same rate. Their random draw is made only while the value is above 0, so a graph without it plays as before.
 //!
 //! **Real time.** `Stimme::prozess` and `Material::schreibe` do not allocate, lock or panic (ring indices are masked,
 //! pool indices are bounded); every input is checked for being finite and clamped; recorded samples below 1e-30 are
@@ -81,6 +91,8 @@ const RAND_MIN_S: f32 = 0.001;
 /// Distance kept from the write head and from the oldest sample (the Hermite read needs n - 1 ..= n + 2).
 const ABSTAND: f64 = 4.0;
 const RAMPE_N: usize = 1024;
+/// Samples over which the input is blended back into the ring buffer after a freeze (about 5 ms).
+const NAHT: u32 = 256;
 
 /// Fixed values of a granular node.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -127,12 +139,14 @@ pub struct Eingabe {
     pub form: f32,
     /// most grains this voice may sound at once (the voice's share of the grain budget); 0 = no budget
     pub erlaubt: f32,
+    /// share 0..1 of the grains of a ring buffer that play backwards
+    pub reverse: f32,
 }
 
 impl Default for Eingabe {
     fn default() -> Self {
         Eingabe { hz: 261.6256, trig: 0.0, gate: 1.0, groesse: 80.0, dichte: 20.0, pos: 0.0, pos_zufall: 0.0, tonhoehe: 0.0, ton_zufall: 0.0, breite: 0.0, fenster: 0.0, frieren: 0.0,
-                  streuung: 0.0, quelle: 0.0, form: 0.0, erlaubt: 0.0 }
+                  streuung: 0.0, quelle: 0.0, form: 0.0, erlaubt: 0.0, reverse: 0.0 }
     }
 }
 
@@ -249,6 +263,17 @@ pub struct Material {
     /// samples written; the newest sample sits at `kopf - 1`
     kopf: u64,
     gefroren: bool,
+    /// the shadow ring, its head and which of the two physical rings is the live one (a grain remembers its own)
+    shadow: Option<Box<[f32]>>,
+    shadow_head: u64,
+    side: u8,
+    /// shadow position minus live position of the same moment, taken when the freeze began; and the live position from which
+    /// both rings hold the same samples
+    freeze_offset: f64,
+    common_from: f64,
+    /// samples left of the blend after a freeze, and the stored sample it starts from
+    naht: u32,
+    naht_wert: f32,
     rauschen: u32,
     rauschen_start: u32,
     /// raised cosine 0..1 over RAMPE_N steps, plus one guard entry
@@ -333,6 +358,13 @@ impl Material {
             nutzbar,
             kopf: 0,
             gefroren: false,
+            shadow: None,
+            shadow_head: 0,
+            side: 0,
+            freeze_offset: 0.0,
+            common_from: 0.0,
+            naht: 0,
+            naht_wert: 0.0,
             rauschen: start,
             rauschen_start: start,
             rampe: std::array::from_fn(|j| {
@@ -344,10 +376,25 @@ impl Material {
         m
     }
 
+    /// Gives a recording buffer (source 1) its shadow ring. Allocates; translation only.
+    pub fn add_shadow(&mut self) {
+        if self.quelle == 1 {
+            self.shadow = Some(vec![0.0f32; self.puffer.len()].into_boxed_slice());
+        }
+    }
+
     /// Back to the state after `neu`: buffer empty (or filled with the same noise), head at 0. Does not allocate.
     pub fn zuruecksetzen(&mut self) {
+        if let Some(s) = self.shadow.as_mut() {
+            s.iter_mut().for_each(|v| *v = 0.0);
+        }
+        self.shadow_head = 0;
+        self.side = 0;
+        self.freeze_offset = 0.0;
+        self.common_from = 0.0;
         self.kopf = 0;
         self.gefroren = false;
+        self.naht = 0;
         self.rauschen = self.rauschen_start;
         if self.quelle == 2 {
             // filled from the start, so grains find noise at every position from the first note on
@@ -362,7 +409,7 @@ impl Material {
     pub fn quelle(&self) -> usize { self.quelle }
 
     /// Bytes held by the table or the ring buffer.
-    pub fn bytes(&self) -> usize { self.puffer.len() * 4 + self.rausch.len() * 4 + self.datei.as_ref().map_or(0, |d| d.bytes()) + self.tabelle.as_ref().map_or(0, |t| t.bytes()) }
+    pub fn bytes(&self) -> usize { self.shadow.as_ref().map_or(0, |s| s.len() * 4) + self.puffer.len() * 4 + self.rausch.len() * 4 +self.datei.as_ref().map_or(0, |d| d.bytes()) + self.tabelle.as_ref().map_or(0, |t| t.bytes()) }
 
     /// Frames of the sample file of this node (0 without one).
     pub fn datei_frames(&self) -> usize { self.datei.as_ref().map_or(0, |d| d.frames()) }
@@ -370,14 +417,48 @@ impl Material {
     /// One sample of the node's input (sum over the voices) and the freeze state; runs once per sample before the voices.
     #[inline]
     pub fn schreibe(&mut self, x: f32, frieren: bool) {
+        if self.gefroren && !frieren && self.quelle == 1 && self.kopf > 0 {
+            // with a shadow ring the two change places: the shadow ran all along, the frozen one records on from its last sample
+            if let Some(s) = self.shadow.as_mut() {
+                std::mem::swap(s, &mut self.puffer);
+                std::mem::swap(&mut self.shadow_head, &mut self.kopf);
+                self.side ^= 1;
+                self.naht = NAHT;
+                self.naht_wert = s[(self.shadow_head.wrapping_sub(1) as usize) & self.maske];
+                self.common_from = self.kopf as f64 + NAHT as f64;
+            } else {
+                self.naht = NAHT;
+                self.naht_wert = self.puffer[(self.kopf as usize - 1) & self.maske];
+            }
+        }
+        if frieren && !self.gefroren {
+            self.freeze_offset = self.shadow_head as f64 - self.kopf as f64;
+        }
         self.gefroren = frieren;
-        if self.quelle == 0 || self.quelle == 3 || frieren {
+        if self.quelle == 0 || self.quelle == 3 {
+            return;
+        }
+        if let Some(s) = self.shadow.as_mut() {
+            // the seam belongs to the ring that was frozen: that is the shadow after the change
+            let mut v = endlich(x, 0.0).clamp(-8.0, 8.0);
+            if self.naht > 0 {
+                v += (self.naht_wert - v) * (self.naht as f32 / NAHT as f32);
+                self.naht -= 1;
+            }
+            s[(self.shadow_head as usize) & self.maske] = if v.abs() < 1e-30 { 0.0 } else { v };
+            self.shadow_head = self.shadow_head.wrapping_add(1);
+        }
+        if frieren {
             return;
         }
         let v = if self.quelle == 2 {
             bipolar(xorshift(&mut self.rauschen))
         } else {
-            let x = endlich(x, 0.0).clamp(-8.0, 8.0);
+            let mut x = endlich(x, 0.0).clamp(-8.0, 8.0);
+            if self.naht > 0 && self.shadow.is_none() {
+                x += (self.naht_wert - x) * (self.naht as f32 / NAHT as f32);
+                self.naht -= 1;
+            }
             if x.abs() < 1e-30 { 0.0 } else { x }
         };
         self.puffer[(self.kopf as usize) & self.maske] = v;
@@ -385,8 +466,17 @@ impl Material {
     }
 
     /// Ring buffer at the absolute position `p` (samples since the start; may be negative early on), 4-point Hermite.
-    #[inline]
+    #[cfg(test)]
     fn lese_puffer(&self, p: f64) -> f32 { lese_ring(&self.puffer, self.maske, p) }
+
+    /// The ring a grain of `side` reads: its samples, its head and whether that head stands still.
+    #[inline]
+    fn ring(&self, side: u8) -> (&[f32], u64, bool) {
+        match &self.shadow {
+            Some(s) if side != self.side => (s, self.shadow_head, false),
+            _ => (&self.puffer, self.kopf, self.gefroren),
+        }
+    }
 
     /// Raised cosine at `u` in 0..1 (linear between table entries).
     #[inline]
@@ -418,6 +508,8 @@ struct Korn {
     rate: f64,
     /// reading path: 0 wavetable, 1 ring buffer, 2 static noise, 3 file (level `stufe`)
     art: u8,
+    /// which physical ring it was started on (`Material::side`)
+    side: u8,
     /// window shape and the shaping power of the raised cosine (0..2)
     form: u8,
     pot: f32,
@@ -490,6 +582,9 @@ impl Stimme {
     #[inline]
     fn starte(&mut self, m: &Material, e: &Einstellung, sr: f32, x: &Eingabe, pos: f32) {
         let (u_pos, u_ton, u_pan, phase) = (bipolar(self.zahl()), bipolar(self.zahl()), bipolar(self.zahl()), self.zahl());
+        // drawn only when asked for, so the random sequence of a graph without `reverse` stays as it was
+        let anteil = endlich(x.reverse, 0.0).clamp(0.0, 1.0);
+        let rueck = anteil > 0.0 && 0.5 * bipolar(self.zahl()) + 0.5 < anteil;
         // the voice's share of the grain budget is a hard cap too: a start above it is dropped, a sounding grain is never cut
         let cap = if x.erlaubt > 0.0 { (x.erlaubt as usize).min(MAX_KOERNER) } else { MAX_KOERNER };
         if self.aktive() >= cap {
@@ -540,6 +635,7 @@ impl Stimme {
             gl: std::f32::consts::SQRT_2 * w.cos() * pegel,
             gr: std::f32::consts::SQRT_2 * w.sin() * pegel,
             art,
+            side: m.side,
             form,
             pot: 2.0 * fenster,
             ..Korn::default()
@@ -580,16 +676,17 @@ impl Stimme {
                 } else {
                     (m.kopf as f64, if m.quelle == 1 { m.nutzbar.min(m.kopf as f64) } else { m.nutzbar }, m.gefroren)
                 };
-                // offset behind the newest sample over the grain: d(t) = d0 + (1 - r) t live, d0 - r t frozen; keep it in
-                // ABSTAND ..= n - ABSTAND for the whole grain
-                let (unten, oben) = if frozen {
-                    (ABSTAND + r * l, n - ABSTAND)
-                } else {
-                    (ABSTAND + ((r - 1.0) * l).max(0.0), n - ABSTAND - ((1.0 - r) * l).max(0.0))
+                // offset behind the newest sample over the grain: d(t) = d0 + (1 - r) t live, d0 - r t frozen (backwards: d0 + (1 + r) t
+                // and d0 + r t); keep it in ABSTAND ..= n - ABSTAND for the whole grain
+                let (unten, oben) = match (rueck, frozen) {
+                    (false, true) => (ABSTAND + r * l, n - ABSTAND),
+                    (false, false) => (ABSTAND + ((r - 1.0) * l).max(0.0), n - ABSTAND - ((1.0 - r) * l).max(0.0)),
+                    (true, true) => (ABSTAND, n - ABSTAND - r * l),
+                    (true, false) => (ABSTAND, n - ABSTAND - (1.0 + r) * l),
                 };
                 let d0 = if unten > oben { unten.min(n - ABSTAND) } else { (p as f64 * n).clamp(unten, oben) };
                 g.lese = kopf - 1.0 - d0;
-                g.rate = r;
+                g.rate = if rueck { -r } else { r };
             }
         }
     }
@@ -654,7 +751,20 @@ impl Stimme {
                     y * g.fenster(m)
                 }
                 _ => {
-                    let y = m.lese_puffer(g.lese);
+                    // a grain that would run into the head that stands carries on in the shadow ring, which holds the same
+                    // samples and goes on recording: nothing to hear
+                    if m.shadow.is_some() && g.side == m.side && m.gefroren && g.lese >= m.common_from && g.lese + g.rate > m.kopf as f64 - 3.0 {
+                        g.side ^= 1;
+                        g.lese += m.freeze_offset;
+                    }
+                    let (ring, head, still) = m.ring(g.side);
+                    let y = lese_ring(ring, m.maske, g.lese);
+                    // without that, a grain started on the running buffer turns at the head when the recording stops (the Hermite
+                    // read needs two samples beyond its position); a grain started frozen never gets there. A grain left on the
+                    // other ring turns at that ring's head
+                    if (still || g.side != m.side) && g.lese + g.rate > head as f64 - 3.0 {
+                        g.rate = -g.rate;
+                    }
                     g.lese += g.rate;
                     y * g.fenster(m)
                 }

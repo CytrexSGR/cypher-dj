@@ -484,6 +484,10 @@ class ArrInserts final : public ArrBkLeser {
   bool in_kette_[ARR_INS_ALLE] = {};        // the owner's chain in the current snapshot lists the slot
   int pos_[ARR_INS_ALLE] = {};              // blend position 0..INS_BLENDE (weight = pos / INS_BLENDE)
   bool lief_[ARR_INS_ALLE] = {};
+  // Where the slot stands on its strip: the stage of chain index j stands at j; a tail stands between j - 1 and j and runs right before stage j, where it was when it left (AM-2).
+  // Behind the chain it would take the output of the stages that followed it (a level jump) and they its input. Written by tausche() only.
+  float at_[ARR_INS_ALLE] = {};
+  void place(const ArrKette* ketten, const int* anspruch);   // tausche(), before in_kette_ takes the new chains
   // AM-2, native stages with latency only. lat_pos_ 0..INS_BLENDE is the share of the stage in the output against its undelayed input; lat_wait_ holds it at 0 while the dry ring and the
   // cleared module of an entering stage fill; wet_wait_ does the same for the bypass blend of a stage that was fully off. path_ran_: a block has run since the last quiet reset, so an
   // entering stage has a playing path to cross from (the first load of a playback has none: it starts as before).

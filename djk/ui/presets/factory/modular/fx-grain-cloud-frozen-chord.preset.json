@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Grain Cloud / Frozen Chord",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-grain-cloud",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.9,
+  "knob3": 0.6827,
+  "knob4": 0.0,
+  "knob5": 0.25,
+  "knob6": 0.4286,
+  "knob7": 0.75,
+  "knob8": 0.7619,
+  "knob9": 0.0,
+  "knob10": 0.85,
+  "knob11": 0.0,
+  "knob12": 0.0,
+  "knob13": 0.541,
+  "knob14": 0.7324
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "hall",
+  "charakter": [
+   "wide",
+   "smooth",
+   "wet"
+  ],
+  "genre": [
+   "minimal",
+   "techno",
+   "ambient"
+  ],
+  "einsatz": [
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Hit Freeze on a chord or stab: it stands as a wide, slowly moving pad, and fades over two seconds once released."
+ },
+ "tags": [
+  "fx-grain-cloud"
+ ],
+ "notiz": "Built 2026-12-23, rendered against drum loops and a chord stab and measured; no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

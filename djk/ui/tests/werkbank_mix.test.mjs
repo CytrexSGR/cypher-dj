@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { installiere } from './helpers/pages_mock.mjs';
 import { MAX_RETURNS } from '../public/production/limits.js';
+import { listeGraphen } from '../graphs.ts';
+import { stockFolder } from './support/stock_graphs.mjs';
 
 installiere();
 const { mixZuege, fxMenue } = await import('../public/werkbank/mix.js');
@@ -13,7 +15,7 @@ const { sendPos, sendDb, sendText, neuerDrehknopf } = await import('../public/do
 const { rackTeile, masterTeile } = await import('../public/dock/stages.js');
 
 const HALL = { an: true, pre: 0.04, decay: 0.5, groesse: 0.3, tief: 0.5, highcut: 0.8, fahne: 0.6 };
-const GRAPHEN = [{ name: 'fx-delay-sync', art: 'effekt' }, { name: 'fx-remix', art: 'effekt' }, { name: 'bass-banddrive', art: 'instrument' }];
+const GRAPHEN = [{ name: 'fx-delay-sync', art: 'effekt' }, { name: 'fx-remix', art: 'effekt', titel: 'Cypher Remix' }, { name: 'bass-banddrive', art: 'instrument' }];
 const modul = (extra = {}) => ({
   name: 'M', rev: 3, werkbank: { schema: 1 }, tempo_bpm: 130, taktart: [4, 4], loop: { an: true, von_beat: 0, bis_beat: 16 }, master: { fader_db: 0 },
   spuren: [
@@ -36,11 +38,14 @@ test('helpers: strips by track number, the send taper, the rack menu and the sta
   const m = fxMenue(modul({ returns: [] }), GRAPHEN);
   assert.deepEqual(m.find((e) => e.text === 'Hall').befehl, { befehl: 'return_neu', name: 'Hall' });
   assert.deepEqual(m.find((e) => e.text === 'Echo (tempo delay)').befehl, { befehl: 'return_neu', name: 'Echo', effekt: { graph: 'fx-delay-sync' } });
-  assert.deepEqual(m.find((e) => e.text === 'Remix').befehl, { befehl: 'return_neu', name: 'Remix', effekt: { graph: 'fx-remix' } }, 'the menu names it, not the graph file');
-  const deutsch = fxMenue(modul({ returns: [] }), [{ name: 'fx-feder-physik', art: 'effekt' }, { name: 'fx-eq-kerb', art: 'effekt' }]);
-  assert.deepEqual(deutsch.filter((e) => !e.gruppe).map((e) => e.text), ['Hall', 'Spring (physical)', 'Notch EQ']);
+  assert.deepEqual(m.find((e) => e.text === 'Cypher Remix').befehl, { befehl: 'return_neu', name: 'Remix', effekt: { graph: 'fx-remix' } }, 'the menu shows the title, the return takes the short one');
+  const benannt = fxMenue(modul({ returns: [] }), [{ name: 'fx-feder-physik', art: 'effekt', titel: 'Spring Lab' }, { name: 'fx-eq-kerb', art: 'effekt', titel: 'Notch Set' }, { name: 'fx-width', art: 'effekt', titel: 'Cypher Width' }]);
+  assert.deepEqual(benannt.filter((e) => !e.gruppe).map((e) => e.text), ['Hall', 'Cypher Width', 'Notch Set', 'Spring Lab'], 'the menu shows the titles, in their order');
+  assert.equal(benannt.find((e) => e.text === 'Cypher Width').befehl.name, 'Width', 'the return takes the short title');
   assert.equal(m.some((e) => e.text === 'Phaser'), false, 'a quick entry whose graph is not installed is not offered');
   assert.equal(m.some((e) => e.text === 'bass-banddrive'), false, 'instruments are not effects');
+  const lines = fxMenue(modul({ returns: [] }), GRAPHEN.map((g) => ({ ...g, card_line: `for ${g.name}` }))).filter((e) => !e.gruppe);
+  assert.deepEqual(lines.map((e) => e.card_line), [undefined, 'for fx-delay-sync', 'for fx-remix'], 'an entry of a graph carries the line of its device card');
   const voll = fxMenue(modul({ returns: Array.from({ length: MAX_RETURNS }, (_, i) => ({ id: `r${i + 1}`, nr: i + 1 })) }), GRAPHEN);
   assert.ok(voll.filter((e) => !e.gruppe).every((e) => e.befehl === null && e.grund));
   assert.deepEqual(rackTeile(modul().returns[0]).map((t) => [t.teil, t.text]), [['i1', 'fx-delay-sync']]);
@@ -72,10 +77,9 @@ test('the rotary knob: drag and wheel call setze, ende comes at pointer up and (
 const GERMAN = /\b(achtel|breite|weit|fahrt|klassik|folger|sprech|kamm|metall|roehre|takt|wahl|kammer|platte|raum|schrei|kerb|pult|feder|federtank|rueckwaerts|kurz|kristall|schwarz|kennlinie|kompressor|umkehr|rollen|zerr|zerrstufe|werkbank|kanalzug|polaritaet|zeitausgleich|bandecho)\b/i;
 
 test('the effect menu and the factory presets are English for every graph the studio ships', () => {
-  const dir = path.join(import.meta.dirname, '..', '..', 'instruments', 'modular_dsp', 'demos');
-  const graphs = [dir, path.join(dir, 'recipes')].flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.json') && f !== 'MANIFEST.json')
-    .filter((f) => JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')).knoten?.some((k) => k?.art === 'eingang'))
-    .map((f) => ({ name: f.slice(0, -5), art: 'effekt' })));
+  const dir = stockFolder('mix-titles-');
+  const graphs = listeGraphen(dir, { ordner: path.join(dir, 'no-sampler-store') }).graphen.filter((g) => g.art === 'effekt');
+  fs.rmSync(dir, { recursive: true, force: true });
   assert.ok(graphs.length > 20, 'the effect graphs were found');
   const menu = fxMenue(modul({ returns: [] }), graphs).filter((e) => !e.gruppe).map((e) => e.text);
   assert.deepEqual(menu.filter((t) => GERMAN.test(t)), []);

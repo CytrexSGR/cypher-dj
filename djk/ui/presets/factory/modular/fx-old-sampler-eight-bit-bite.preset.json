@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "name": "Old Sampler / Eight Bit Bite",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-old-sampler",
+ "werte": {
+  "knob1": 0.3962,
+  "knob2": 0.5094,
+  "knob3": 0.2083,
+  "knob4": 0.9495,
+  "knob5": 0.0,
+  "knob6": 0.0,
+  "knob7": 0.8,
+  "knob8": 1.0
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "bitcrush",
+  "charakter": [
+   "bright",
+   "dirty",
+   "metallic"
+  ],
+  "genre": [
+   "acid",
+   "rave",
+   "schranz",
+   "electro"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 5,
+  "text": "Folded highs on purpose, so hats and stabs start to ring: ride Rate down into a build."
+ },
+ "tags": [
+  "fx-old-sampler"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-24); not yet heard by a person.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

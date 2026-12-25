@@ -2,6 +2,7 @@
 // (generator/pattern_schritte.mjs) evaluates the patterns for the bars asked and writes nothing. The same map feeds the findings of a pattern write (V3) and the
 // dry run of POST /strudel (V4). Methods of Oberflaeche, like strudel.ts.
 import { spawn } from 'node:child_process';
+import { isSwarmText } from '../../schwarm_model.ts';
 import http from 'node:http';
 import path from 'node:path';
 import { REPO, strudelPakete } from '../../paths.ts';
@@ -24,7 +25,7 @@ type Eintrag = { strom: number; text: string; zyklus: number; takte: number; ank
 type KindErgebnis = Record<string, { takte: Takt[] } | { fehler: string }>;
 
 // One spawn of the check child; the same limits as the pattern check of a write (own permission set, memory, time).
-function frageKind(this: Oberflaeche, eintraege: Eintrag[], proTakt: number): Promise<KindErgebnis | { fehler: string }> {
+export function frageKind(this: Oberflaeche, eintraege: Eintrag[], proTakt: number): Promise<KindErgebnis | { fehler: string }> {
   const strudel = path.dirname(strudelPakete());
   const limit = strudelZeitlimitMs() * Math.max(1, eintraege.length);
   return new Promise((fertig) => {
@@ -64,7 +65,8 @@ function stromArt(this: Oberflaeche, strom: number): Omit<StromEingabe, 'takte' 
   const kit = noten === 'kit' ? true : noten === 'midi' ? false : typeof lebt === 'string' ? lebt.startsWith('kit:') : strom === 1 && graph === '';
   const art: 'kit' | 'instrument' = kit ? 'kit' : 'instrument';
   const fader = this.stand.regler[`erz/${strom}/fader`];
-  return { strom, art, name: graph || SURGE_NAME[strom] || `strom ${strom}`, kick: graph !== '' && /kick/i.test(graph), ...(art === 'instrument' && graph !== '' && graphPlaysSlots(graph) ? { slots: true } : {}),
+  return { strom, art, name: graph || SURGE_NAME[strom] || `strom ${strom}`, kick: graph !== '' && /kick/i.test(graph), // a swarm on the drum kit: its note numbers choose a drum and are no pitches, so they are no low notes
+    ...(art === 'instrument' && graph !== '' && (graphPlaysSlots(graph) || (graph === 'drums-909' && isSwarmText(stand.text))) ? { slots: true } : {}),
     ...(typeof fader === 'number' ? { fader_db: fader } : {}), ...(stand.autonom === false ? { auto_aus: true } : {}),
     ...(art === 'instrument' && istBkStrom(strom) && (graph === '' || effekt !== '') ? { ohne_klang: true } : {}),
     ...(typeof stand.zeit === 'number' ? { geschrieben: stand.zeit } : {}), ...(typeof stand.von === 'string' ? { von: stand.von } : {}), stand };

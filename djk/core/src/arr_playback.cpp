@@ -189,8 +189,15 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
         sp.art = ArrArt::intern;
         const std::string g = text(s, "geraet", wo);
         if (glied && g == "rack") format(wo + "geraet rack: a rack does not nest");
-        if (g != "rb338" && g != "bk" && g != "kit") format(wo + "geraet " + g + " unbekannt (rb338, bk oder kit)");
+        if (g != "rb338" && g != "bk" && g != "kit" && g != "ext") format(wo + "geraet " + g + " unbekannt (rb338, bk, kit oder ext)");
         std::snprintf(sp.geraet, sizeof sp.geraet, "%s", g.c_str());
+        if (g == "ext") {   // hardware on a device port: eight knobs k1..k8 are controller values
+          if (glied) format(wo + "geraet ext: not a rack member");
+          if (!s.contains("ext")) format(wo + "geraet ext needs the object ext");
+          lese_extern(s.at("ext"), wo + "ext", sp.ext);
+        } else if (s.contains("ext")) {
+          format(wo + "ext gibt es nur bei geraet ext");
+        }
         const bool ist_bk = g == "bk";
         const bool ist_kit = g == "kit";
         if (!ist_kit && s.contains("kit")) format(wo + "kit gibt es nur bei geraet kit");
@@ -314,8 +321,8 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
         const auto ung = [&](const std::string& m) { throw Abbruch("zellen_ungueltig", wo + m); };
         if (!v4) ung("maschine and mzellen exist only in cypherdj-arr/4");
         const auto sz = [&](const char* k) { return s.contains(k) && s.at(k).is_string() ? s.at(k).get<std::string>() : std::string(); };
-        if (sz("art") != "intern" || (sz("geraet") != "rb338" && sz("geraet") != "bk"))
-          ung("a machine track is an instrument track with geraet rb338 or bk (a host, rack, kit or audio track cannot be one)");
+        if (sz("art") != "intern" || (sz("geraet") != "rb338" && sz("geraet") != "bk" && sz("geraet") != "ext"))
+          ung("a machine track is an instrument track with geraet rb338, bk or ext (a host, rack, kit or audio track cannot be one)");
         if (s.contains("quelle")) ung("a machine track has no quelle");
         if (!s.contains("maschine") || !s.contains("mzellen")) ung("maschine and mzellen belong together");
         if (!s.contains("id")) ung("a machine track needs its project track id");
@@ -518,7 +525,7 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
         sp.n_mzellen = static_cast<int>(mz.size());
         for (size_t zi = 0; zi < mz.size(); ++zi) {
           if (mz[zi].is_null()) continue;
-          ArrMzStrom* m = lese_mstrom(mz[zi], wo + "mzellen[" + std::to_string(zi) + "].", std::strcmp(sp.geraet, "bk") == 0, &n_mz_ereignisse);
+          ArrMzStrom* m = lese_mstrom(mz[zi], wo + "mzellen[" + std::to_string(zi) + "].", std::strcmp(sp.geraet, "bk") == 0 || sp.ext.an, &n_mz_ereignisse);   // ext: knob values per step too
           try {
             snap->mstroeme.push_back(m);
           } catch (...) {
@@ -777,7 +784,7 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
           if (!az) format(wl + "ziel " + zname + " unknown");
           if (az->geraet == 1 && !(sp.art == ArrArt::intern && std::strcmp(sp.geraet, "rb338") == 0))   // the four parameters are the RB-338's
             format(wl + "ziel " + zname + " only on an RB-338 track");
-          if (az->geraet == 2 && !(sp.art == ArrArt::intern && std::strcmp(sp.geraet, "bk") == 0))   // 1.12 slice 7: the knobs are the Baukasten device's
+          if (az->geraet == 2 && !(sp.art == ArrArt::intern && std::strcmp(sp.geraet, "bk") == 0) && !sp.ext.an)   // 1.12 slice 7: the knobs are the Baukasten device's (and the CCs of an external instrument)
             format(wl + "ziel " + zname + " only on a Baukasten (bk) track");
           if (az->geraet == 3 && !(sp.art == ArrArt::wirt))   // strand F: the Surge CC lanes are a Wirt track's
             format(wl + "ziel " + zname + " only on a Wirt (Surge) track");

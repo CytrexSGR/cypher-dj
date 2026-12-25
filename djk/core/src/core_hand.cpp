@@ -93,6 +93,7 @@ void Kern::midi_ein_stempeln(int n) noexcept {
         if (((ein_verb_gesehen_ & ~vb) >> (PULT_MASK_CONNECTION_MIDI_IN_PORTS_FROM + p)) & 1u) {
           note_port_weg(p);   // /e/note: the page server learns that the held keys ended
           pad_port_weg(p);    // live capture K2: the held pad hits of the port end with /e/pad vel 0 (live_alle_aus above closed their notes)
+          lern_port_weg(p, n);   // and the learned keys held on it are let go
         }
     }
     ein_verb_gesehen_ = vb;
@@ -105,6 +106,11 @@ void Kern::midi_ein_stempeln(int n) noexcept {
   for (int i = 0; i < n_midi_ein_; ++i) {
     const MidiRoh& m = midi_ein_roh_[i];
     midi_ein_.schiebe(sample_, m.versatz, m.d, m.groesse);
+    // armed for a key (an 2): the next pad or button press is captured before anything plays it; releases pass
+    if (lern_an_ && lern_tasten_ && m.groesse == 3 && ((m.d[0] & 0xF0) == 0x90 || (m.d[0] & 0xF0) == 0xB0) && m.d[2] != 0) {
+      lern_melden(1 + m.port, m.d, m.versatz);
+      continue;
+    }
     // Live capture K2: a note of a pad map (/k/live/pads) is a pad hit. It plays only its target track, is reported as /e/pad and is consumed here: the recorder of the armed track, the
     // armed tracks, the stream of /k/live/tasten, /e/note and the pedal never see it. A note that the learn table of its place maps stays a button and is never a hit.
     bool pad = false;
@@ -149,18 +155,13 @@ void Kern::midi_ein_stempeln(int n) noexcept {
       }
     }
     // S19 capture: the first 3-byte CC after arming is reported and consumed (also without a learn table)
-    if (lern_an_ && m.groesse == 3 && (m.d[0] & 0xF0) == 0xB0) {
+    if (lern_an_ && !lern_tasten_ && m.groesse == 3 && (m.d[0] & 0xF0) == 0xB0) {
       lern_melden(1 + m.port, m.d, m.versatz);
       continue;
     }
-    const int tp = m.port;
-    if (!lern_mapping_[tp]) continue;
-    HandAktion a;
-    if (!hand_ein_.ereignis_ein(m.d, m.groesse, m.versatz, sample_, static_cast<uint32_t>(n), *sw_, &a, tp)) {
-      ++lern_ohne_wirkung_;
-      continue;
-    }
-    hand_aktion(a, &lern_ereignisse_, &lern_ohne_wirkung_, 1 + tp);
+    if (!lern_mapping_[m.port]) continue;
+    if (m.groesse == 3) lern_taste_merken(m.port, m.d);
+    lern_ein(m.port, m.d, m.groesse, m.versatz, n);
   }
   seite_melden();   // learn page targets task 1: the page target presses of this cycle (slots 1..8), in order, before the wheels
   makro_ausfuehren();   // control macros of this cycle (slots 1..8)
@@ -179,13 +180,48 @@ void Kern::midi_ein_stempeln(int n) noexcept {
   }
 }
 
+void Kern::lern_ein(int port, const uint8_t* d, size_t groesse, uint32_t versatz, int n) noexcept {
+  HandAktion a;
+  if (!hand_ein_.ereignis_ein(d, groesse, versatz, sample_, static_cast<uint32_t>(n), *sw_, &a, port)) {
+    ++lern_ohne_wirkung_;
+    return;
+  }
+  hand_aktion(a, &lern_ereignisse_, &lern_ohne_wirkung_, 1 + port);
+}
+
+void Kern::lern_taste_merken(int port, const uint8_t* d) noexcept {
+  const int typ = (d[0] & 0xF0) == 0xB0 ? 0 : 1, kanal = d[0] & 0x0F, nr = d[1] & 0x7F;
+  if ((d[0] & 0xF0) != 0x80 && (d[0] & 0xF0) != 0x90 && (d[0] & 0xF0) != 0xB0) return;
+  const hand::Mapping& m = *lern_mapping_[port];
+  const int i = hand::suche(m, typ == 0 ? hand::NachrichtTyp::cc : hand::NachrichtTyp::note, kanal + 1, static_cast<uint8_t>(nr));
+  if (i < 0 || m.eintrag[i].art != hand::Art::taste) return;   // a knob has no release
+  const bool druck = typ == 0 ? d[2] >= 64 : (d[0] & 0xF0) == 0x90 && d[2] != 0;   // as Uebersetzer::ereignis reads it
+  const uint64_t bit = uint64_t{1} << (nr & 63);
+  if (druck) lern_gehalten_[port][typ][kanal][nr >> 6] |= bit; else lern_gehalten_[port][typ][kanal][nr >> 6] &= ~bit;
+}
+
+void Kern::lern_port_weg(int port, int n) noexcept {
+  if (port < 0 || port >= MIDI_EIN_PORTS) return;
+  for (int typ = 0; typ < 2; ++typ)
+    for (int kanal = 0; kanal < 16; ++kanal)
+      for (int w = 0; w < 2; ++w) {
+        for (uint64_t bits = lern_gehalten_[port][typ][kanal][w]; bits != 0; bits &= bits - 1) {
+          if (!lern_mapping_[port]) break;
+          const uint8_t d[3] = {static_cast<uint8_t>((typ == 0 ? 0xB0 : 0x80) | kanal), static_cast<uint8_t>(w * 64 + __builtin_ctzll(bits)), 0};
+          lern_ein(port, d, 3, 0, n);
+        }
+        lern_gehalten_[port][typ][kanal][w] = 0;
+      }
+}
+
 void Kern::hand_zyklus(int64_t n0, int n) {
   if (neu_verbunden_.exchange(false, std::memory_order_acq_rel)) sw_->stellung_vergessen();  // §7.3 Punkt 2
   HandAktion a;
   for (int i = 0; i < n_midi_; ++i) {
     const MidiRoh& m = midi_[i];
     // S19 capture: a CC on hand_in is reported (the user picked the wrong input) but not consumed
-    if (lern_an_ && m.groesse == 3 && (m.d[0] & 0xF0) == 0xB0) lern_melden(0, m.d, m.versatz);
+    if (lern_an_ && m.groesse == 3 && ((m.d[0] & 0xF0) == 0xB0 || (lern_tasten_ && (m.d[0] & 0xF0) == 0x90)) && (!lern_tasten_ || m.d[2] != 0))
+      lern_melden(0, m.d, m.versatz);
     if (!hand_ein_.ereignis(m.d, m.groesse, m.versatz, n0, static_cast<uint32_t>(n), *sw_, &a)) {
       ++hand_ohne_wirkung_;
       continue;
@@ -197,18 +233,19 @@ void Kern::hand_zyklus(int64_t n0, int n) {
   n_midi_ = 0;
 }
 
-// S19: report a captured CC as GELERNT and disarm. belegt: the base mapping (slot 0) already uses this CC.
+// S19: report a captured CC (or, armed for keys, a note as nr + 128) as GELERNT and disarm. belegt: the base mapping (slot 0) already uses it.
 void Kern::lern_melden(int quelle, const uint8_t* d, uint32_t versatz) noexcept {
   const int kanal = (d[0] & 0x0F) + 1, nr = d[1] & 0x7F;
+  const bool note = (d[0] & 0xF0) == 0x90;
   Ereignis x{};
   x.art = Ereignis::GELERNT;
   x.sample = sample_ + versatz;
   x.id = lern_id_;
   x.deck = quelle;
   x.fassung = kanal;
-  x.teil = nr;
+  x.teil = note ? nr + 128 : nr;
   x.neu = d[2] & 0x7F;
-  x.status = mapping_ && hand::suche(*mapping_, hand::NachrichtTyp::cc, kanal, nr) >= 0 ? 1 : 0;
+  x.status = mapping_ && hand::suche(*mapping_, note ? hand::NachrichtTyp::note : hand::NachrichtTyp::cc, kanal, static_cast<uint8_t>(nr)) >= 0 ? 1 : 0;
   melde(x);
   lern_an_ = false;
 }
@@ -300,7 +337,7 @@ void Kern::hand_aktion(const HandAktion& a, uint64_t* mit, uint64_t* ohne, int q
   switch (a.art) {
     case HandArt::griff:  // §7.3 Punkte 1 bis 3: das Stellwerk entscheidet am Sample des Griffs
       if (hand_.rein(HandGriff{a.griff.sample, a.griff.regler, a.griff.x, static_cast<uint8_t>(a.griff.art),
-                                a.griff.kurve}))
+                                a.griff.kurve, a.griff.herkunft}))
         ++*mit;
       else
         ++*ohne;
@@ -379,8 +416,10 @@ void Kern::makro_ausfuehren() noexcept {
     const int b = m->eintrag[mm.eintrag].makro;
     if (b < 0 || b >= m->n_makros) continue;
     const hand::MakroZiele& z = m->makro[b];
+    const int kanal = m->eintrag[mm.eintrag].nachricht.kanal;   // 0 = any channel
+    const uint8_t herkunft = sw::herkunft_midi(mm.quelle, kanal > 0 ? kanal - 1 : 0);
     for (int k = 0; k < z.n && k < hand::MAX_STEUERMAKRO_ZIELE; ++k) {
-      if (hand_.rein(HandGriff{mm.sample, z.ziel[k].regler, mm.x, 0, &z.ziel[k].kurve})) ++makro_griffe_;
+      if (hand_.rein(HandGriff{mm.sample, z.ziel[k].regler, mm.x, 0, &z.ziel[k].kurve, herkunft})) ++makro_griffe_;
       else ++makro_verworfen_;
     }
   }
@@ -550,6 +589,10 @@ bool Kern::hand_deck(int deck, hand::DeckAktion aktion, hand::Quant quant, int32
       quittung(x.id, x.quelle, 7, sample_, plan_.karte().beat_at(static_cast<double>(sample_)), "abbruch");
       x.belegt = false;
     }
+  deck_wartende_verwerfen(deck, false, false);  // waiting starts and stops too: the key decides (DS-2)
+  if (!play)  // CUE also takes his own waiting quantised PLAY back (DS-4); a second PLAY does that below
+    for (DeckAktion& x : w.aktion)
+      if (x.belegt && x.hand && x.deck == deck && x.art == 1) x.belegt = false;
   const int64_t pos = dk.position();
   if (play) {
     if (w.vorschau[d]) {  // Play in der Cue-Vorschau: das Deck bleibt an (CDJ)
@@ -618,6 +661,23 @@ bool Kern::hand_deck(int deck, hand::DeckAktion aktion, hand::Quant quant, int32
     x->ab_beat = b;
   }
   return x != nullptr;
+}
+
+// Waiting starts and stops of a deck that a newer decision overrides: a transport key of the human, or a stop for now. Parts of a set plan stay;
+// without one are a plan "" (the human's page) and "cypher" (the page server sends the agent's commands so). nur_cypher: only the agent's own
+// (its stop for now); auch_tasten: the hand's waiting quantised PLAY too (his stop for now).
+void Kern::deck_wartende_verwerfen(int deck, bool nur_cypher, bool auch_tasten) noexcept {
+  const double beat = plan_.karte().beat_at(static_cast<double>(sample_));
+  for (DeckAktion& x : decks_->aktion) {
+    if (!x.belegt || x.deck != deck || (x.art != 1 && x.art != 2)) continue;
+    if (x.hand) {
+      if (auch_tasten && x.art == 1) x.belegt = false;  // no receipt: a key press has none
+      continue;
+    }
+    if ((x.plan[0] && std::strcmp(x.plan, "cypher")) || (nur_cypher && std::strcmp(x.quelle, "cypher"))) continue;
+    quittung(x.id, x.quelle, 7, sample_, beat, "abbruch");
+    x.belegt = false;
+  }
 }
 
 void Kern::hand_ausfuehren(DeckAktion& a, int64_t s) {

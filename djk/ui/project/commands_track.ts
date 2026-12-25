@@ -38,6 +38,7 @@ function compMidi(p: Projekt, spur: Spur, take: Take, von: number, bis: number):
 
 // Track commands: create, change, delete and move a track, takes and the comp choice of the project API (handler table of commands.ts, moved unchanged).
 // The handlers reach each other through PRO_BEFEHL (commands_helpers.ts) at call time; commands.ts merges the tables.
+import { istLiveSpur } from './set_project_window.ts';
 import {
   istGeraetZiel, passtGeraetZiel, FADER_MAX, FADER_MIN, MAX_ARM_AUDIO, MAX_BEAT, MAX_SPUREN, alleInserts, SPUR_FARBEN, MAX_TAKES_PRO_SPUR,
   entferneLeereTakes, EQ_BAENDER, FX_NUMMERN, type FxNr, EQ_MIN, EQ_MAX, istObjekt, type EqBand, type Take,
@@ -47,6 +48,7 @@ import {
 } from './model.ts';
 import {
   ab, erlaube, zahlOk, zahl, flagge, eingangVon, text, gruppeArg, idArg, spurVon, freezeFeld, bereinigeGliedZiele, takeName, takeVon, COMP_FADE_S,
+  keepStillFollows,
   COMP_EPS, teileClipsAn, compGleich, compFade, baueGeraet, runde9, type Handler,
 } from './commands_helpers.ts';
 import { notenImBereich, notenGleich } from './takes.ts';
@@ -95,7 +97,7 @@ export const SPUR = {
     const geraet = art === 'instrument' ? baueGeraet(p, a.geraet ?? { art: 'intern' }, undefined, ctx, undefined, spurId) : undefined;
     const standard = geraet?.art === 'rack' ? 'Rack' : geraet?.art === 'intern'   // S20: a bk track is named after its graph; 1.9: a kit track after its kit
       ? (geraet.name === 'bk' ? geraet.graph : geraet.name === 'kit' ? `KIT · ${geraet.kit}` : 'RB-338')
-      : geraet?.art === 'wirt' && geraet.plugin ? geraet.plugin.name : 'Surge';
+      : geraet?.art === 'external' ? geraet.device : geraet?.art === 'wirt' && geraet.plugin ? geraet.plugin.name : 'Surge';
     const name = text(a, 'name', 80) ?? (art === 'audio' ? `Audio ${nr}` : standard);
     const gruppe = gruppeArg(a);
     const spur: Spur = { id: spurId, von: ctx.quelle, ...(gruppe !== undefined ? { gruppe } : {}), nr, name,
@@ -171,6 +173,8 @@ export const SPUR = {
     }
     if (mute !== undefined) s.mute = mute;
     if (solo !== undefined) s.solo = solo;
+    // the set recording beside its rebuild: in the core mute wins over solo, so S on LIVE takes the mute off and releasing it puts it back
+    if (solo !== undefined && mute === undefined && istLiveSpur(s)) s.mute = !solo;
     if (versatz !== undefined) { if (versatz === 0) delete s.versatz_ms; else s.versatz_ms = Math.round(versatz * 100) / 100; }
     if (geraet && (s.automation ?? []).some((l) => istGeraetZiel(l.ziel) && !passtGeraetZiel(l.ziel, geraet))) {
       ab('geraet_lanes', `${s.id}: delete its geraet.* lanes before switching to a device that does not have those parameters`);
@@ -254,10 +258,10 @@ export const SPUR = {
   spur_loeschen(p, a) {
     erlaube(a, 'spur_id');
     const s = spurVon(p, idArg(a, 'spur_id'));
-    p.spuren.splice(p.spuren.indexOf(s), 1);
+    keepStillFollows(p, () => p.spuren.splice(p.spuren.indexOf(s), 1));
     // slice 4: a stage keyed on this track would dangle and silently re-bind to a later track taking the number; drop the key (the sc row resets to 0)
     for (const x of alleInserts(p)) {
-      if (x.insert.sc === s.nr) delete x.insert.sc;
+      if (x.insert.sc === s.nr) { delete x.insert.sc; if (x.insert.duck) x.insert.an = false; }   // a duck never listens to itself
       if (x.insert.key?.quelle === 'spur' && x.insert.key.nr === s.nr) delete x.insert.key;   // slice 5: the same for a post key
     }
     modulatorenBereinigen(p);   // strand 6: modulator targets on the track go with it (a follower on it as source turns off)

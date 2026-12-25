@@ -190,7 +190,7 @@ def test_select_plus_pad_selects_the_track_without_sound():
     b.pad(pad("pad_up", 14, 0))
     assert b.taste(Event("button", name="select", value=False)) is True
     assert n.noten == [] and b.gewaehlt == 3
-    assert b.taste(Event("button", name="mute", value=True)) is False
+    assert b.taste(Event("button", name="browse", value=True)) is False      # a key the groovebox does not use goes on to the desk
     assert b.taste(Event("button", name="pad_mode", value=True)) is True
 
 
@@ -449,7 +449,8 @@ def test_transport_lamps_full_runs_dim_does_something_dark_nothing():
     b = box(n)
     t = transport(b)
     assert (t["play"], t["restart"], t["shift"]) == (16, 16, 16)
-    assert (t["grid"], t["rec"], t["erase"]) == (0, 0, 0)                 # keys without a function
+    assert t["grid"] == 0                                                 # a key without a function
+    assert (t["rec"], t["erase"]) == (16, 16)                             # REC and ERASE do something on a machine
     n.s = {**n.s, "stand": {"1": stand_mit_slots(lauf={"muster": 1, "ab_beat": 0, "wartend": None})}}
     assert transport(b)["play"] == 127
     taste(b, "shift")

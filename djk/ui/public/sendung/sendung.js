@@ -239,8 +239,9 @@ export function baueSeite({ doc, wurzel, api, speicher, jetzt }) {
     return formularZuZiel(w);
   }
   async function speichereFormular() {
-    const z = liesFormular();
     const neu = bearbeite === null;
+    if (!neu) await ladeZiele();   // the switches as they are stored now, also when another window moved them (audit DJ-3)
+    const z = liesFormular();
     if (!(await speichereZiel(z, neu))) return;
     meldung(`Target "${z.name}" saved`, 'gut');
     leereFormular();

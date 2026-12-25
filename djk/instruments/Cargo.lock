@@ -332,6 +332,7 @@ dependencies = [
  "rb338",
  "rb_dsp",
  "saett_dsp",
+ "serde_json",
 ]
 
 [[package]]

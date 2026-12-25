@@ -403,9 +403,56 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     try { return fn(); } catch (e) { if (e instanceof SeqFehler) { ctx.melde(e.message, true); return undefined; } throw e; }
   };
   // Cell mode: the note commands go through zelleAusBefehlen to one whole-cell write (ctx.zelle.schreibe); else the project writer.
-  const schreibeBefehle = (label, befehle, schluessel) => (akt?.zelle ? ctx.zelle.schreibe(akt.spur, label, befehle) : ctx.aendere(label, befehle, schluessel));
+  const schreibeBefehle = (label, befehle, schluessel) => (akt?.zelle ? ctx.zelle.schreibe(akt.spur, label, befehle, schluessel !== undefined) : ctx.aendere(label, befehle, schluessel));
   const sende = (label, befehle, schluessel) => { if (befehle.length) schreibeBefehle(label, befehle, schluessel); };
   const frei = () => akt && akt.zust === 'muster';
+  // A press that builds on what the pattern holds (toggle a step, move by a step, delete): its commands are worked out when the writer's turn comes, from the
+  // pattern as it then is, so a second press before the answer builds on the first one and not on the picture. `rechne(clip, spur)` -> commands.
+  // The promise ends when the write is done, also when it is dropped without its turn (rev_veraltet): `rechne` is not called then.
+  function dann(label, rechne) {
+    const { spur, zelle } = akt;
+    const liste = (clip, s) => { const b = mitFehler(() => rechne(clip, s)) ?? []; if (!b.length) zeichne(); return b; };
+    if (zelle) return ctx.zelle.schreibe(spur, label, (clip) => liste(clip, spur));
+    return ctx.aendereAus((p) => {
+      const s = p.spuren.find((x) => x.id === spur.id), clip = s?.clips.find((c) => c.art === 'midi');
+      const befehle = clip ? liste(clip, s) : [];
+      return befehle.length ? { label, befehle } : null;
+    });
+  }
+  // A sweep over a knob or pitch lane: every write carries the whole envelope, so the steps passed while a write waits are collected and computed together,
+  // one after the other, from the envelope as it then is. `rechne(spur, clip, step, value)` -> [] or one huellkurve command.
+  let spurwerte = null;   // the write that waits for its turn: { schluessel, werte: Map(step -> value) }
+  function laneWert(label, schluessel, quelle, wert, erst, rechne) {
+    if (!erst && spurwerte?.schluessel === schluessel) { spurwerte.werte.set(quelle, wert); return; }
+    const auftrag = spurwerte = { schluessel, werte: new Map([[quelle, wert]]) };
+    const vorbei = () => { if (spurwerte === auftrag) spurwerte = null; };   // no more steps join it: its turn has come, or it was dropped
+    dann(label, (clip, spur) => {
+      vorbei();
+      let stand = clip, letzter = null;
+      for (const [q, w] of auftrag.werte) {
+        const b = rechne(spur, stand, q, w)[0];
+        if (!b) continue;
+        const rest = (stand.huellkurven ?? []).filter((h) => h.ziel !== b.ziel);
+        stand = { ...stand, huellkurven: b.befehl === 'huellkurve_setzen' ? [...rest, b] : rest };
+        letzter = b;
+      }
+      if (!letzter || (letzter.befehl === 'huellkurve_loeschen' && !(clip.huellkurven ?? []).some((h) => h.ziel === letzter.ziel))) return [];
+      return [letzter];
+    }).then(vorbei, vorbei);
+  }
+
+  // A command acts on the selection seen at its press, also when its turn comes later and another one is selected by then. A command waiting behind
+  // another one follows what that one did to the selection (Alt and an arrow twice moves the same notes twice); a newer selection is left alone.
+  const nachfolger = new WeakMap();   // selection -> the one a command left in its place
+  function auswahlBeimDruck(ts) {   // call at the press, call the result when the turn comes
+    const gedrueckt = ts.auswahl;
+    return () => { let a = gedrueckt; while (nachfolger.has(a)) a = nachfolger.get(a); return a; };
+  }
+  function auswahlFolgt(ts, alt, neu) {
+    if (neu === alt) return;
+    nachfolger.set(alt, neu);
+    if (ts.auswahl === alt) ts.auswahl = neu;
+  }
 
   // `erst`: the press that starts a gesture. REVERSE toggles, so only the press acts; a drag over the lane does nothing for it.
   function wertSetzen(el, e, erst = true) {
@@ -417,7 +464,7 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
       const anteil = Number.isFinite(e.clientY) ? klemme((r.bottom - e.clientY) / (r.height || 1), 0, 1) : 0.5;
       const halb = e.shiftKey ? null : Math.round(PITCH_MIN + anteil * (PITCH_MAX - PITCH_MIN));
       if (halb === null && !erst) return;
-      sende(`${spur.name}: pitch`, pitchBefehle(spur, clip, quelle, halb, ctx.info(spur)), `${spur.id}:pitch:${quelle}`);
+      laneWert(`${spur.name}: pitch`, `${spur.id}:pitch`, quelle, halb, erst, (s, c, q, w) => pitchBefehle(s, c, q, w, ctx.info(s)));
       return;
     }
     const nr = knopfNr(ts.feld);
@@ -426,7 +473,7 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
       const anteil = Number.isFinite(e.clientY) ? klemme((r.bottom - e.clientY) / (r.height || 1), 0, 1) : 0.5;
       const wert = e.shiftKey ? null : Math.round(anteil * 100) / 100;
       if (wert === null && !erst) return;
-      sende(`${spur.name}: ${reglerName(akt, nr)}`, knopfBefehle(spur, clip, quelle, wert, ctx.info(spur), nr), `${spur.id}:k${nr}:${quelle}`);
+      laneWert(`${spur.name}: ${reglerName(akt, nr)}`, `${spur.id}:k${nr}`, quelle, wert, erst, (s, c, q, w) => knopfBefehle(s, c, q, w, ctx.info(s), nr));
       return;
     }
     if (ts.feld === 'rueck') {
@@ -459,14 +506,14 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
       case 'fuell': fuell = n; zeichne(); break;
       case 'richtung': {
         if (!frei()) return;
-        const { spur, clip } = akt, ton = Number(a.dataset.ton);
-        mitFehler(() => sende(`${spur.name}: row direction`, zeileBefehle(clip, ton, 'richtung', clip.zeilen?.[ton]?.richtung === 'pendel' ? null : 'pendel')));
+        const { spur } = akt, ton = Number(a.dataset.ton);
+        dann(`${spur.name}: row direction`, (clip) => zeileBefehle(clip, ton, 'richtung', clip.zeilen?.[ton]?.richtung === 'pendel' ? null : 'pendel'));
         break;
       }
       case 'schieb': {
         if (!frei()) return;
-        const { spur, clip } = akt, ton = Number(a.dataset.ton);
-        mitFehler(() => sende(`${spur.name}: shift row`, schiebeBefehle(clip, ton, Number(a.dataset.r), akt.aufl)));
+        const { spur, aufl } = akt, ton = Number(a.dataset.ton), r = Number(a.dataset.r);
+        dann(`${spur.name}: shift row`, (clip) => schiebeBefehle(clip, ton, r, aufl));
         break;
       }
       case 'zurueck': akt.ts.start = blaettere(akt.f, -1, akt.takte).start; zeichne(); break;
@@ -483,11 +530,13 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
       case 'forme': forme(a.dataset.was, n); break;
       case 'arp': {
         if (!frei()) return;
-        const { spur, clip, art, ts } = akt;
-        const r = mitFehler(() => arpBefehle(clip, art, ts.auswahl, arpModus, akt.aufl));
-        if (!r) break;
-        if (!r.befehle.length) { ctx.melde('Arpeggio needs notes that start together (a chord)', true); break; }
-        ts.auswahl = r.auswahl; sende(`${spur.name}: arpeggio`, r.befehle);
+        const { spur, art, ts, aufl } = akt, modus = arpModus, gewaehlt = auswahlBeimDruck(ts);
+        dann(`${spur.name}: arpeggio`, (clip) => {
+          const auswahl = gewaehlt(), r = arpBefehle(clip, art, auswahl, modus, aufl);
+          if (!r.befehle.length) { ctx.melde('Arpeggio needs notes that start together (a chord)', true); return []; }
+          auswahlFolgt(ts, auswahl, r.auswahl);
+          return r.befehle;
+        });
         break;
       }
       case 'oktave': akt.ts.oben = Number(a.dataset.oben); zeichne(); break;
@@ -513,35 +562,34 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
       case 'zelle': {
         if (skipKlick || !frei()) return;   // a gesture that ended on its pointerup has done its work already
         if (e.ctrlKey || e.metaKey) { gesetzteAuswahl(auswahlUmschalten(akt.ts.auswahl, { ton: Number(a.dataset.ton), quelle: Number(a.dataset.quelle) })); break; }
-        const { spur, clip, art } = akt;
-        mitFehler(() => sende(`${spur.name}: notes`, klickNote({ ton: Number(a.dataset.ton), quelle: Number(a.dataset.quelle) })));
+        einzeln({ ton: Number(a.dataset.ton), quelle: Number(a.dataset.quelle) });
         break;
       }
       default:
     }
   });
   // The mouse on a step: it toggles, but in a note grid a note stays (it is moved by dragging and removed with the right mouse button).
-  const klickNote = (c) => (akt.art === 'note' && kopfZelle(akt.clip, c.ton, c.quelle, 'note', akt.aufl) !== null ? [] : umschaltBefehle(c));
+  const klickNote = (c, a) => (a.art === 'note' && kopfZelle(a.clip, c.ton, c.quelle, 'note', a.aufl) !== null ? [] : umschaltBefehle(c, a));
   // Enter on a step: it toggles. In a note grid the body of a long note counts as the note (the note is one thing, not its first step only).
-  function umschaltBefehle(c) {
-    const { spur, clip, art } = akt;
+  function umschaltBefehle(c, { spur, clip, art, aufl }) {
     if (art === 'note') {
-      const k = kopfZelle(clip, c.ton, c.quelle, art, akt.aufl);
-      if (k !== null && k !== c.quelle) return setzeBefehle(clip, art, ctx.info(spur), [{ ton: c.ton, quelle: k }], false, akt.aufl);
+      const k = kopfZelle(clip, c.ton, c.quelle, art, aufl);
+      if (k !== null && k !== c.quelle) return setzeBefehle(clip, art, ctx.info(spur), [{ ton: c.ton, quelle: k }], false, aufl);
     }
-    return klickBefehle(spur, clip, c.ton, c.quelle, art, ctx.info(spur), akt.aufl);
+    return klickBefehle(spur, clip, c.ton, c.quelle, art, ctx.info(spur), aufl);
   }
   // NOTES: transpose, step of the key, inversion, fit to the key; on the selection, or on every note of the pattern. The selection follows its notes.
   const FORM_NAME = { halb: 'transpose', stufe: 'scale step', umkehr: 'inversion', tonart: 'fit to key' };
   function forme(was, n) {
     if (!frei() || akt.art !== 'note') return;
-    const { spur, clip, art, ts } = akt;
-    const r = mitFehler(() => formeBefehle(clip, art, ts.auswahl, was, n, akt.tonart, akt.aufl));
-    if (!r) return;
-    if (!r.befehle.length) { ctx.melde(RASTER_TEXT.nichtsZuTun); return; }
-    ts.auswahl = r.auswahl;
-    if (ts.cursor && was === 'halb') ts.cursor = { ...ts.cursor, ton: klemme(ts.cursor.ton + n, 0, 127) };
-    sende(`${spur.name}: ${FORM_NAME[was]}`, r.befehle);
+    const { spur, art, ts, tonart, aufl } = akt, gewaehlt = auswahlBeimDruck(ts);
+    dann(`${spur.name}: ${FORM_NAME[was]}`, (clip) => {
+      const auswahl = gewaehlt(), r = formeBefehle(clip, art, auswahl, was, n, tonart, aufl);
+      if (!r.befehle.length) { ctx.melde(RASTER_TEXT.nichtsZuTun); return []; }
+      auswahlFolgt(ts, auswahl, r.auswahl);
+      if (ts.cursor && was === 'halb') ts.cursor = { ...ts.cursor, ton: klemme(ts.cursor.ton + n, 0, 127) };
+      return r.befehle;
+    });
   }
   host.addEventListener('change', (e) => {
     const wahlEl = e.target?.closest?.('[data-w="r-grundton"], [data-w="r-skala"], [data-w="r-arpmodus"]');
@@ -639,8 +687,8 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
   }
   const schreibe = (label, befehle) => { if (befehle.length) schreibeBefehle(label, befehle); else zeichne(); };
   function einzeln(c) {   // a press without movement: the step toggles
-    const { spur, clip, art } = akt;
-    mitFehler(() => schreibe(`${spur.name}: notes`, klickNote(c)));
+    const { spur, art, aufl } = akt;
+    dann(`${spur.name}: notes`, (clip, s) => klickNote(c, { spur: s, clip, art, aufl }));
   }
   // The notes a drag on a note moves: the whole selection when the pressed note is part of it, else that note alone. Targets name the heads.
   function schiebeZiele(gg) {
@@ -837,7 +885,7 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
   // ----- keyboard: only while the grid has the focus, never in an input -----
   host.addEventListener('keydown', (e) => {
     if (!akt || !frei() || e.target?.closest?.('input, select, textarea, button')) return;
-    const { spur, clip, art, ts } = akt, toene = zeilenToene();
+    const { spur, clip, art, ts, aufl } = akt, toene = zeilenToene();
     if (!toene.length) return;
     const cur = ts.cursor ?? { ton: akt.ton ?? toene[0], schritt: akt.f.start * akt.aufl };
     const taste = String(e.key ?? ''), strg = e.ctrlKey || e.metaKey;
@@ -854,16 +902,25 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
       behandelt(); zeichne();
     } else if (taste === 'Enter') {
       ts.cursor = cur; behandelt();
-      mitFehler(() => sende(`${spur.name}: notes`, umschaltBefehle(ziel(cur))));
+      const c = ziel(cur);
+      dann(`${spur.name}: notes`, (jetzt, s) => umschaltBefehle(c, { spur: s, clip: jetzt, art, aufl }));
     } else if (taste === 'Backspace' || taste === 'Delete') {
       behandelt();
       // no selection: the note under the cursor; a body cell of a long note stands for its head (as Enter and the right button do)
-      const unterCursor = () => { const z = ziel(cur); return { ton: z.ton, quelle: (art === 'note' ? kopfZelle(clip, z.ton, z.quelle, art, akt.aufl) : null) ?? z.quelle }; };
-      mitFehler(() => sende(`${spur.name}: delete notes`, setzeBefehle(clip, art, ctx.info(spur), ts.auswahl.length ? ts.auswahl : [unterCursor()], false, akt.aufl)));
+      const z = ziel(cur), gewaehlt = auswahlBeimDruck(ts);
+      dann(`${spur.name}: delete notes`, (jetzt, s) => {
+        const unterCursor = { ton: z.ton, quelle: (art === 'note' ? kopfZelle(jetzt, z.ton, z.quelle, art, aufl) : null) ?? z.quelle };
+        const auswahl = gewaehlt();
+        return setzeBefehle(jetzt, art, ctx.info(s), auswahl.length ? auswahl : [unterCursor], false, aufl);
+      });
     } else if (strg && taste.toLowerCase() === 'd') {
       behandelt();
-      const r = mitFehler(() => dupliziereBefehle(clip, art, ts.auswahl, akt.aufl));
-      if (r) { ts.auswahl = r.auswahl; sende(`${spur.name}: duplicate`, r.befehle); }
+      const gewaehlt = auswahlBeimDruck(ts);
+      dann(`${spur.name}: duplicate`, (jetzt) => {
+        const auswahl = gewaehlt(), r = dupliziereBefehle(jetzt, art, auswahl, aufl);
+        auswahlFolgt(ts, auswahl, r.auswahl);
+        return r.befehle;
+      });
     } else if (taste === 'Escape') { ts.auswahl = []; ts.anker = null; zeichne(); }
   });
 

@@ -61,10 +61,10 @@ export function modulPhase(vonBeat: number, beats: number, eins = 0): number {
   return p < EPS || p > 4 - EPS ? 0 : p;
 }
 function clipBefehle(spurId: string, d: ModulDatei, loop: ModulLoop, vonBeat: number, eins: number, name: string, modus: Warp['modus'],
-  region = LIVE_LOOP_BEATS): unknown[] {
+  region = LIVE_LOOP_BEATS, transponiert = 0): unknown[] {
   const dauer = loop.frames / SAMPLERATE, L = loop.beats, p = modulPhase(vonBeat, L, eins);
   const warp = (versatz: number): Warp => ({ an: true, modus, marker: [[0, 0], [dauer, L]], versatz_beats: versatz, quelle: 'hand',
-    transpose_st: 0, detune_ct: 0 });
+    transpose_st: modus === 'repitch' ? 0 : transponiert, detune_ct: 0 });
   const laenge = region - p;
   const aus: unknown[] = [];
   if (p > 0) aus.push({ befehl: 'clip_neu', spur_id: spurId, art: 'audio', start_beat: 0, laenge_beats: p, sha256: d.sha256, pfad_hinweis: d.pfad,
@@ -88,12 +88,14 @@ export function baueModul(p0: Projekt, slot: Slot, loop: ModulLoop, stems: Parti
   const vorhanden = modulAmPlatz(p, slot);
   const von = herkunft.von_beat, eins = herkunft.eins_beat ?? 0, titel = herkunft.titel;
   let oben: string, loopId: string;
+  let transponiert = 0;                                                    // KEY already applied to the module: stems that arrive later get it too
   if (vorhanden === undefined) {
     p = lauf(p, { befehl: 'spur_neu', art: 'audio', name: LOOP_SPUR });
     loopId = p.spuren[p.spuren.length - 1].id;
     p = nimm(p, clipBefehle(loopId, loop, loop, von, eins, `${titel} loop`, 'complex', liveRegion(p0)));
   } else {
     const g = p.gruppen.find((x) => x.id === vorhanden)!;
+    transponiert = g.modul?.transponiert ?? 0;
     if (p.gruppen.some((x) => x.ausgang?.id === g.id)) throw new Error(`the module in slot ${slot} already has its stems`);
     const l = p.spuren.find((s) => s.ausgang?.id === g.id && s.name === LOOP_SPUR);
     if (!l) throw new Error(`the module in slot ${slot} has no ${LOOP_SPUR} track`);
@@ -105,7 +107,8 @@ export function baueModul(p0: Projekt, slot: Slot, loop: ModulLoop, stems: Parti
     const d = stems[stem]!;
     p = lauf(p, { befehl: 'spur_neu', art: 'audio', name: `${STEM_NAME[stem]} original` });
     const sid = p.spuren[p.spuren.length - 1].id;
-    p = nimm(p, clipBefehle(sid, d, loop, von, eins, `${titel} ${STEM_NAME[stem]}`, stem === 'drums' ? 'repitch' : 'complex', liveRegion(p0)));
+    p = nimm(p, clipBefehle(sid, d, loop, von, eins, `${titel} ${STEM_NAME[stem]}`, stem === 'drums' ? 'repitch' : 'complex', liveRegion(p0),
+      transponiert));
     p = lauf(p, { befehl: 'gruppenspur_neu', name: STEM_NAME[stem], mitglieder: [sid] });
     kinder.push(p.gruppen.at(-1)!.id);
   }
@@ -157,7 +160,9 @@ export function baueNeuePfade(p0: Projekt, slot: Slot, noten: Partial<Record<Neu
   const herkunft = p0.gruppen.find((g) => g.id === top)!.modul!;
   let p = p0;
   for (const stem of ['drums', 'bass'] as const) {
-    const liste = noten[stem];
+    // the notes come from the untransposed stem; the drum map picks the drum by the note, so only the bass follows the module's KEY
+    const um = stem === 'drums' ? 0 : herkunft.transponiert ?? 0;
+    const liste = noten[stem]?.map((n) => (um === 0 ? n : { ...n, ton: Math.min(127, Math.max(0, n.ton + um)) }));
     if (!liste || liste.length === 0) continue;
     const kind = p.gruppen.find((g) => g.ausgang?.id === top && g.name === STEM_NAME[stem]);
     if (!kind || p.spuren.some((s) => s.ausgang?.id === kind.id && s.art === 'instrument')) continue;

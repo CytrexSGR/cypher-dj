@@ -199,7 +199,7 @@ test('Einsammler: auto-collect only takes removable sources, alles takes everyth
   assert.equal(fs.readdirSync(path.join(a.proj, 'audio')).length, 1, 'the flag true wins over the path');
 });
 
-test('Einsammler: a second report for the same folder while one waits is dropped', async (t) => {
+test('Einsammler: reports for one folder while one waits share that one job', async (t) => {
   const a = aufbau(t);
   const e = new Einsammler({ wechselplatte: () => true, frei: () => true });
   let n = 0;
@@ -207,7 +207,7 @@ test('Einsammler: a second report for the same folder while one waits is dropped
   const o = { projekt: projektMit(clip('c1', a.s, a.datei)), projektOrdner: a.proj, quellPfad: qp };
   e.melde(o); e.melde(o); e.melde(o);
   await e.leer();
-  assert.ok(n <= 3, `resolver calls ${n}`);   // the first runs, the second waits, the third is dropped
+  assert.ok(n <= 3, `resolver calls ${n}`);   // the first runs, the second waits, the third joins it
   assert.equal(fs.readdirSync(path.join(a.proj, 'audio')).length, 1);
 });
 
@@ -362,4 +362,16 @@ test('no empty audio folder is left after a failed copy', async (t) => {
   const b = await sammleEin({ projekt: projektMit(clip('c1', a.s, a.datei)), projektOrdner: a.proj, quellPfad: aufloeser({}), lauf: async () => ({ code: 1, stdout: '' }) });
   assert.deepEqual([b.kopiert, b.fehlt_grund[a.s]], [0, 'copy_failed']);
   assert.ok(!fs.existsSync(path.join(a.proj, 'audio')));
+});
+
+test('Einsammler: a later report while one job waits brings its new sources along', async (t) => {
+  const a = aufbau(t);
+  const c = (id, name) => { const datei = path.join(path.dirname(a.datei), name); fs.writeFileSync(datei, name); return clip(id, sha(name), datei); };
+  const eins = clip('c1', a.s, a.datei), zwei = c('c2', 'snare.wav'), drei = c('c3', 'hat.wav');
+  let frei = false;
+  const e = new Einsammler({ wechselplatte: () => true, frei: () => frei, warteMs: 5 });
+  for (const liste of [[eins], [eins, zwei], [eins, zwei, drei]]) e.melde({ projekt: projektMit(...liste), projektOrdner: a.proj, quellPfad: aufloeser({}) });
+  frei = true;
+  await e.leer();
+  assert.equal(fs.readdirSync(path.join(a.proj, 'audio')).length, 3);
 });

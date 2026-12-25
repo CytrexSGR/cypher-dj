@@ -227,8 +227,7 @@ int main() {
     std::printf("Fall 2: nach Entfernen %.5f (%.3f dB gegen vorher)\n", voll2, db(voll2, voll0));
     PRUEF(a.angenommen(i2));
     PRUEF(std::fabs(db(voll2, voll0)) < 0.05);
-    PRUEF(a.zurueck(halb) == 1);                      // genau einmal zurück
-    PRUEF(a.alt.size() == 1);
+    PRUEF(a.zurueck(halb) == 0);                      // effect chains: it rings out, freed after its hold (checked below)
     a.spaeter.push_back(halb);
 
     // Fall 7: A -> B -> A vor demselben Block (zwei Befehle im selben Zyklus)
@@ -244,6 +243,9 @@ int main() {
     PRUEF(a.zurueck(ga) == 0);                        // A bleibt gesetzt
     const float halb7 = a.spitze(14 * SPB - 6000, 14 * SPB - 500);
     PRUEF(std::fabs(db(halb7, voll0) + 6.0206) < 0.05);
+    a.zyklen(14 * SPB + 3 * 48000);                   // past the hold of the graph removed in case 2
+    PRUEF(a.zurueck(halb) == 1);                      // genau einmal zurück
+    PRUEF(a.alt.size() == 2);                         // halb and gb, nothing else
     a.spaeter.push_back(gb);
     // ga gehört dem Mixer und wird mit dem Kern freigegeben
   }
@@ -368,6 +370,7 @@ int main() {
     const double p09 = pegel(14 * SPB + 15000);
     std::printf("Fall 9: nach Tausch 0,9 -> %.3f dB (soll -0,915)\n", p09);
     PRUEF(std::fabs(p09 + 0.9151) < 0.05);
+    a.zyklen(14 * SPB + 21500 + 3 * 48000);            // the replaced graph rings out for its hold
     PRUEF(a.zurueck(g1) == 1);                         // der abgelöste Graph kam zurück
     a.spaeter.push_back(g1);
   }

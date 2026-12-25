@@ -128,6 +128,7 @@ void Stellwerk::hand_anwenden(const Griff& g, int64_t sample, int i, double beat
     z.phys = std::min(1.0f, std::max(0.0f, g.x));
     z.anker = z.phys;
     z.phys_bekannt = true;
+    z.phys_herkunft = HERKUNFT_GESAGT;
     return;
   }
   if (g.art == GriffArt::freigabe) {   // §7.3 Punkt 4: Freigabe-Geste
@@ -166,19 +167,41 @@ void Stellwerk::hand_anwenden(const Griff& g, int64_t sample, int i, double beat
   }
 
   float neu;
+  // Stepped curves round in aus_x: the turn is kept unrounded, else every part step is lost and a slow knob or an encoder never gets anywhere. The kept
+  // position only counts while it still names the value of the control; after a write from elsewhere the next grip starts there.
+  const bool stufig = k.typ == KurvenTyp::stufen;
+  const auto lage = [&]() -> double {
+    return stufig && ReglerTabelle::aus_x(k, z.stufen_x) == fest(z) ? z.stufen_x : ReglerTabelle::zu_x(k, z.wert);
+  };
   if (g.art == GriffArt::absolut) {
     const float p = std::min(1.0f, std::max(0.0f, g.x));
     if (!z.phys_bekannt) {   // §7.3 Punkt 2: erster Wert setzt nur die Stellung
       z.phys = p;
       z.anker = p;
       z.phys_bekannt = true;
+      z.phys_herkunft = g.herkunft;
       return;
+    }
+    // The first value of another device is its first value too: position only. After a position message the page (it names its own position first) and a
+    // value close to the told one belong to the device that was told.
+    const bool gesagt = z.phys_herkunft == HERKUNFT_GESAGT;
+    if (g.herkunft != HERKUNFT_OHNE) {
+      const bool andere = z.phys_herkunft != HERKUNFT_OHNE && z.phys_herkunft != g.herkunft &&
+                          !(gesagt && (g.herkunft == HERKUNFT_SEITE || std::fabs(p - z.phys) <= GESAGT_NAH));
+      z.phys_herkunft = g.herkunft;
+      if (andere) {
+        z.phys = p;
+        z.anker = p;
+        return;
+      }
     }
     // 1.12 S3 (AK11 "bewegt"): exactly the known physical position again is a resend without movement. No grip, no pickup, no value, and also
     // no holder change, no hand_beat and no melde_hand: a resend neither takes the regulator over nor extends the 32 beats of the human holder.
     if (p == z.phys) return;
     if (plan_haelt) {        // §7.3 Punkt 3: Totzone gegen den Übernahmepunkt
-      if (std::fabs(p - z.anker) <= TOTZONE + 1e-9) {
+      // The page sends its position and then the value: that pair is a deliberate move however small (a wheel notch is under the dead zone).
+      const bool seiten_geste = gesagt && g.herkunft == HERKUNFT_SEITE;
+      if (!seiten_geste && std::fabs(p - z.anker) <= TOTZONE + 1e-9) {
         z.phys = p;
         return;
       }
@@ -186,12 +209,13 @@ void Stellwerk::hand_anwenden(const Griff& g, int64_t sample, int i, double beat
     }
     PICKUP_ANGEWENDET(r);   // the step is certain to be applied from here on; z.wert below starts from the lane value
     // Übernahme skaliert: Wert folgt in Drehrichtung, Knopf und Wert treffen sich am Anschlag
-    double u = ReglerTabelle::zu_x(k, z.wert);
+    double u = lage();
     const double basis = z.phys;
     if (std::fabs(u - basis) < 1.0 / 256) u = p;
     else if (p > basis) u = u + (p - basis) * (1.0 - u) / (1.0 - basis);
     else if (p < basis) u = u - (basis - p) * u / basis;
     neu = ReglerTabelle::aus_x(k, static_cast<float>(u));
+    z.stufen_x = static_cast<float>(u);
     z.phys = p;
     z.anker = p;
   } else {   // relativ: Encoder, Totzone über die aufsummierte Drehung
@@ -202,8 +226,9 @@ void Stellwerk::hand_anwenden(const Griff& g, int64_t sample, int i, double beat
     }
     PICKUP_ANGEWENDET(r);
     z.rel_summe = 0;
-    const double u = ReglerTabelle::zu_x(k, z.wert) + g.x;
-    neu = ReglerTabelle::aus_x(k, static_cast<float>(std::min(1.0, std::max(0.0, u))));
+    const double u = std::min(1.0, std::max(0.0, lage() + g.x));
+    neu = ReglerTabelle::aus_x(k, static_cast<float>(u));
+    z.stufen_x = static_cast<float>(u);
   }
   neu = std::min(d.max, std::max(d.min, neu));
   z.hand_beat = beat;

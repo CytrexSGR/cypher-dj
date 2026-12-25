@@ -4,13 +4,14 @@
 // Drawn only when the feed delivers, so only while visible, at most 30 times a second; no signal is a quiet empty picture.
 import { pageTapFeed } from '../scope/tap_feed.js';
 import { quietText } from '../scope/wave.js';
-import { createTimeline, onsets, echoGhosts, matchEcho, tailFall, levelOf, RATE } from './wet_model.js';
+import { createTimeline, onsets, echoGhosts, matchEcho, tailFall, crowded, levelOf, HOLE, RATE } from './wet_model.js';
 
 const FRAME_MS = 1000 / 30;
 const KEEP = 10 * RATE;               // the longest window of a picture: 8 beats at 48 BPM
 const ECHO_BEATS = 8, ECHO_SECONDS = 4, ECHO_FLOOR = -48;
 const TAIL_SECONDS = 6, TAIL_FLOOR = -60;
 const SILENT = -66;                   // nothing louder in the window: the picture is empty
+const HIT_HEAD = 2400;                // frames of the input drawn at each hit of a steady beat: its first 50 ms
 const COLOURS = { out: ['--fa', '#2fd6c3'], right: ['--d3', '#7fb6ff'], high: ['--warn', '#ffb020'], grid: ['--line', '#2a2d36'],
   text: ['--text', '#e8e9ee'], dim: ['--dim', '#8a8d98'], ground: ['--wv-ground', '#0b0c10'] };
 const BANDS = [['lo', 'right', 'LOW'], ['mid', 'out', 'MID'], ['hi', 'high', 'HIGH']];
@@ -25,9 +26,8 @@ export const setWetClock = (clock) => { page = clock; };
 export const wetClock = { bpm: () => page?.bpm() ?? 0, beat: (now) => page?.beat(now) ?? null, perBar: () => page?.perBar() ?? 4 };
 
 // ---------- drawing ----------
-// A line through the columns. Where some never arrived (a poll came later than the ring reaches back) it breaks off instead of drawing across,
-// and along the floor nothing is drawn: a step shows only when one of its two ends is above it.
-const HOLE = 720;   // frames: one column and a half
+// A line through the columns. Where some never arrived (HOLE) it breaks off instead of drawing across, and along the floor nothing is drawn: a
+// step shows only when one of its two ends is above it.
 function trace(g, list, px, value, floor, y) {
   g.beginPath();
   let pen = false;
@@ -62,15 +62,15 @@ function timeGrid(g, { w, h, x, tNow, span, beatOf, perBar, c, numbers }) {
 }
 
 function paintEcho(g, view) {
-  const { w, h, c, out, inp, ghosts, hits, framesPerBeat, x, colW, tNow, span } = view;
+  const { w, h, c, out, inp, ghosts, hits, steady, framesPerBeat, x, colW, tNow, span } = view;
   const mid = Math.round(h / 2), half = mid - 14;
   const up = (db) => mid - 1 - (clamp(db, ECHO_FLOOR, 0) - ECHO_FLOOR) / -ECHO_FLOOR * half;
   const down = (db) => 2 * mid - up(db);
   timeGrid(g, { ...view, numbers: h - 3 });
   g.strokeStyle = c.grid; g.fillStyle = c.dim; g.font = SMALL;
-  for (const db of [-12, -24, -36]) {
+  const marks = [-12, -24, -36];
+  for (const db of marks) {
     for (const y of [up(db), down(db)]) { g.globalAlpha = 0.55; g.beginPath(); g.moveTo(0, Math.round(y) + 0.5); g.lineTo(w, Math.round(y) + 0.5); g.stroke(); }
-    g.globalAlpha = 0.8; g.fillText(`${minus(db)} dB`, 4, up(db) - 2);
   }
   g.globalAlpha = 1; g.strokeStyle = c.dim; g.beginPath(); g.moveTo(0, mid + 0.5); g.lineTo(w, mid + 0.5); g.stroke();
   // the computed repeats: dashed outlines behind everything measured
@@ -90,15 +90,22 @@ function paintEcho(g, view) {
       g.fillRect(x(v.t) - colW, Math.min(mid, top), colW + 0.5, Math.abs(top - mid));
     }
   }
-  // what went in: a white outline
+  // what went in: a thin white outline; with a steady beat only where each hit starts, else it scribbles over the whole picture
   if (inp.length) {
-    g.strokeStyle = c.text; g.globalAlpha = 0.75; g.lineWidth = 1.3; g.lineJoin = 'round';
-    for (const [side, y] of [['pl', up], ['pr', down]]) trace(g, inp, (v) => x(v.t) - colW / 2, (v) => v[side], ECHO_FLOOR, y);
+    const shown = steady ? inp.filter((v) => hits.some((hit) => v.t >= hit.t - 480 && v.t <= hit.t + HIT_HEAD)) : inp;
+    g.strokeStyle = c.text; g.globalAlpha = 0.75; g.lineWidth = 1; g.lineJoin = 'round';
+    for (const [side, y] of [['pl', up], ['pr', down]]) trace(g, shown, (v) => x(v.t) - colW / 2, (v) => v[side], ECHO_FLOOR, y);
+  }
+  // the level marks on top of the fill, each on its own dark ground: under the fill they could not be read
+  g.font = SMALL;
+  for (const db of marks) {
+    g.globalAlpha = 0.7; g.fillStyle = c.ground; g.fillRect(2, up(db) - 11, 36, 11);
+    g.globalAlpha = 0.9; g.fillStyle = c.dim; g.fillText(`${minus(db)} dB`, 4, up(db) - 2);
   }
   // the names of the repeats: beats after the hit and the level
   g.globalAlpha = 1; g.font = BOLD; g.fillStyle = c.text;
   const used = { L: -1e9, R: -1e9 };
-  for (const hit of onsets(out)) {
+  for (const hit of steady ? [] : onsets(out)) {
     const m = matchEcho(hit, { ghosts, hits, framesPerBeat });
     if (inp.length && !m) continue;   // the hit itself
     const lanes = hit.side ? [hit.side] : ['L'];
@@ -151,7 +158,7 @@ function paintTail(g, view) {
 /** The measured fall in words. */
 export function fallText(fall) {
   if (!fall) return '';
-  if (BANDS.every(([b]) => fall.drop[b] === null)) return 'ringing: not yet 20 dB under its peak';
+  if (BANDS.every(([b]) => fall.drop[b] === null)) return fall.gap ? 'samples missing: no fall time' : 'ringing: not yet 20 dB under its peak';
   return `20 dB down after ${BANDS.map(([b, , name]) => `${name} ${fall.drop[b] === null ? '–' : `${fall.drop[b].toFixed(2)} s`}`).join(' · ')}`;
 }
 
@@ -181,11 +188,17 @@ export function createWetPicture(host, { mode, title, out, input = () => null, q
   let size = null, colours = null, drawn = -Infinity, offset = null, keyText = '';
 
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
-  function legend() {
+  // why the line of what went in is not there although there is a point for it (no free tap, mostly); '' while it is
+  function inputMissing() {
+    const s = idOf('in') === null ? null : sources.in.state;
+    if (!s || s.state === 'live' || s.state === 'connecting') return '';
+    return s.state === 'busy' || s.state === 'waiting' ? 'no free sample tap' : quietText(s).toLowerCase();
+  }
+  function legend({ input, computed }) {
     const list = mode === 'echo'
-      ? [...(idOf('in') ? [['in', 'in']] : []), ['left', 'out left'], ['right', 'out right']]
-      : [['lo', 'low <250'], ['mid', 'mid'], ['hi', 'high >3k'], ...(idOf('in') ? [['in', 'in']] : [])];
-    if (model()) list.push(['model', 'computed']);
+      ? [...(input ? [['in', 'in']] : []), ['left', 'out left'], ['right', 'out right']]
+      : [['lo', 'low <250'], ['mid', 'mid'], ['hi', 'high >3k'], ...(input ? [['in', 'in']] : [])];
+    if (computed) list.push(['model', 'computed']);
     const text = list.map((x) => x[0]).join();
     if (text === keyText) return;
     keyText = text;
@@ -215,7 +228,6 @@ export function createWetPicture(host, { mode, title, out, input = () => null, q
   }
   function paint(now) {
     drawn = now;
-    legend();
     const { w, h, g } = measure();
     const bpm = clock?.bpm?.() ?? 0, framesPerBeat = bpm > 0 ? (60 / bpm) * RATE : RATE / 2;
     const m = model();
@@ -225,6 +237,10 @@ export function createWetPicture(host, { mode, title, out, input = () => null, q
     const tNow = Math.max(sources.out.line.newest() ?? 0, sources.in.line.newest() ?? 0);
     const words = message(tNow, span);
     node.classList.toggle('wet-quiet', words !== '');
+    const missing = words ? '' : inputMissing();
+    const hits = mode === 'echo' && !words ? onsets(inCols) : [];
+    const steady = crowded(hits, framesPerBeat);
+    legend({ input: idOf('in') !== null && !missing, computed: !!m && !missing && !steady });
     if (!g) return;
     const x = (t) => w - ((tNow - t) / span) * w;
     let beatOf = null;
@@ -235,23 +251,22 @@ export function createWetPicture(host, { mode, title, out, input = () => null, q
       beatOf = Object.assign((t) => offset + t / framesPerBeat, { frames: framesPerBeat });
     }
     const view = { g, w, h, c: colours, x, tNow, span, beatOf, perBar: clock?.perBar?.() ?? 4, framesPerBeat, colW: (480 / span) * w,
-      out: outCols.filter((v) => v.t > tNow - span), inp: inCols.filter((v) => v.t > tNow - span), ghosts: [], hits: [], fall: null, t60: m?.t60 ?? null };
+      out: outCols.filter((v) => v.t > tNow - span), inp: inCols.filter((v) => v.t > tNow - span), ghosts: [], hits, steady, fall: null, t60: m?.t60 ?? null };
     g.globalAlpha = 1;
     g.fillStyle = colours.ground; g.fillRect(0, 0, w, h);
     let text = '';
     if (words) { view.out = []; view.inp = []; }
+    const noInput = missing && `input not shown: ${missing}`;
     if (mode === 'echo') {
-      if (!words) {
-        view.hits = onsets(inCols);
-        view.ghosts = m?.echo ? echoGhosts(view.hits, m.echo, { framesPerBeat, floor: ECHO_FLOOR }) : [];
-      }
+      if (!words && m?.echo && !steady) view.ghosts = echoGhosts(hits, m.echo, { framesPerBeat, floor: ECHO_FLOOR });
       paintEcho(g, view);
       // only with a point in front is anything known to repeat something
-      if (!words) text = bpm > 0 ? `last ${ECHO_BEATS} beats · ${idOf('in') ? 'repeats: beats after the hit · dB' : 'peaks in dB'}` : `last ${ECHO_SECONDS} s`;
+      const names = noInput ? `${noInput} · peaks in dB` : steady ? 'hits too close to name the repeats' : idOf('in') ? 'repeats: beats after the hit · dB' : 'peaks in dB';
+      if (!words) text = bpm > 0 ? `last ${ECHO_BEATS} beats · ${names}` : [`last ${ECHO_SECONDS} s`, noInput].filter(Boolean).join(' · ');
     } else {
       view.fall = words ? null : tailFall(view.out);
       paintTail(g, view);
-      text = fallText(view.fall);
+      text = [fallText(view.fall), noInput].filter(Boolean).join(' · ');
     }
     set(read, text);
     if (words) {
@@ -280,13 +295,16 @@ export function createWetPicture(host, { mode, title, out, input = () => null, q
   }
 
   const views = [];
-  // the input first: the later one of two pictures opened on purpose gets its slot first, and what leaves the effect is the picture
-  for (const k of ['in', 'out']) {
+  // What leaves the effect is the picture, the input only a line in it: with one free tap it goes to the output. The output is added first, so it
+  // is visible and asked for first; the output is promoted last, so it ranks above the input.
+  for (const k of ['out', 'in']) {
     sources[k].tap = idOf(k);
     const view = feed?.add({ el: canvas, tap: () => idOf(k), front: true, draw: (s) => onSnap(k, s), envelope: (chunk) => onChunk(k, chunk) });
     if (view) views.push({ k, view });
   }
-  canvas.addEventListener?.('click', () => { for (const v of views) v.view.promote(); });
+  const lead = () => { for (const v of [...views].reverse()) v.view.promote(); };
+  lead();
+  canvas.addEventListener?.('click', lead);
   // a window that changes its width: measure again with the next picture (no layout read per picture)
   const resize = typeof globalThis.ResizeObserver === 'function' && typeof globalThis.Element === 'function' && canvas instanceof globalThis.Element
     ? new globalThis.ResizeObserver(() => { size = null; }) : null;

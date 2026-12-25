@@ -26,7 +26,7 @@ const VORHER = `(() => {
 
 // what the page shows of the chosen stream, measured in the page
 const MESSEN = `(() => {
-  const d = document.querySelector('#deck-c'), dr = d.getBoundingClientRect(), box = d.querySelector('.instanzen'), z = d.querySelector('.instanz:not([hidden])');
+  const d = document.querySelector('#deck-c'), dr = d.getBoundingClientRect(), box = d.querySelector('.instanzen'), z = d.querySelector('.instanz:not([hidden]):not(.sb-weg)');   // the chosen stream: a wide module keeps every row
   const r = (e) => { const b = e.getBoundingClientRect(); return { y: b.y, h: b.height, x: b.x, w: b.width, b: b.bottom, r: b.right }; };
   const sichtbar = (e) => e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().width > 0;
   const bedienung = [...z.querySelectorAll('.knopf, .pfl, .fxzuweisung button, .regler.senkrecht, .graphplatz *, [data-synth-oeffnen], .musterzeile button, .muster-feld')].filter(sichtbar);
@@ -53,8 +53,8 @@ async function seite(t, breite, hoehe) {
 async function pruefe(s, name, mindestCode) {
   for (const n of [1, 2, 3]) {
     await s.w(`document.querySelector('.strom-reiter-tab[data-strom-reiter="${n}"]').click()`);
-    await bis(s, `document.querySelector('#deck-c .instanz:not([hidden])')?.dataset.strom === '${n}' && document.querySelector('.instanz:not([hidden]) .muster-feld').value.length > 0`);
-    if (n > 1) await bis(s, `document.querySelectorAll('.instanz:not([hidden]) .sound-knopf .knopf').length === 4`);
+    await bis(s, `document.querySelector('#deck-c .instanz:not([hidden]):not(.sb-weg)')?.dataset.strom === '${n}' && document.querySelector('.instanz:not([hidden]):not(.sb-weg) .muster-feld').value.length > 0`);
+    if (n > 1) await bis(s, `document.querySelectorAll('.instanz:not([hidden]):not(.sb-weg) .sound-knopf .knopf').length === 4`);
     await new Promise((r) => setTimeout(r, 120));
     const m = await s.w(MESSEN);
     const wo = `${name}, stream ${n} (box ${Math.round(m.box)} px)`;
@@ -90,7 +90,14 @@ test('1366 x 768, library closed (box 265 px): the same, code of 4 lines', { ski
   await pruefe(s, '1366 library closed', 80);
 });
 
-test('1920 x 1080: the same, the code takes the surplus', { skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
+// At 1920 the module is wide enough for the strip bank: every stream's strip stands below the code (no knob behind a tab), and the code keeps two lines.
+// The large view is where a longer pattern is written.
+test('1920 x 1080: the same, with the strips of all streams below a code field of two lines', { skip: CHROME ? false : 'no Chrome on this machine' }, async (t) => {
   const s = await seite(t, 1920, 1080);
-  await pruefe(s, '1920', 100);
+  await pruefe(s, '1920', 36);
+  const offen = await s.w(`[...document.querySelectorAll('#deck-c .instanz:not([hidden]) .zug .knopf')].filter((k) => k.getBoundingClientRect().height > 0).length`);
+  assert.ok(offen >= 15, `${offen} strip knobs of three streams in view`);
+  // the names under the sound knobs are read in full, in the chosen row and in the others
+  const cut = await s.w(`[...document.querySelectorAll('#deck-c .instanz .sound-knopf span')].filter((n) => n.offsetParent && n.scrollWidth > n.clientWidth).map((n) => n.closest('.sound-stimme').dataset.sound + ' ' + n.textContent)`);
+  assert.deepEqual(cut, [], 'cut names of sound knobs');
 });

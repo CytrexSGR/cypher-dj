@@ -10,8 +10,8 @@ let fxBeats = fxBeatsFuer(4);   // the lengths the buttons step through: they fo
 export function setzeFxLaengen(n = proTaktJetzt()) { fxBeats = fxBeatsFuer(n); }
 const FX_VORGABE = { wet: 0.5, param1: 0.5, param2: 0.5, param3: 0.5 };   // RESET setzt hierauf zurück (nicht art/beats/an)
 const fxStand = [
-  { art: 1, beats: 1, wet: 0.5, param1: 0.5, param2: 0.5, param3: 0.5, an: false, gegriffen: false },
-  { art: 1, beats: 1, wet: 0.5, param1: 0.5, param2: 0.5, param3: 0.5, an: false, gegriffen: false },
+  { art: 1, beats: 1, wet: 0.5, param1: 0.5, param2: 0.5, param3: 0.5, an: false, gegriffen: null },   // gegriffen: the knob in the hand
+  { art: 1, beats: 1, wet: 0.5, param1: 0.5, param2: 0.5, param3: 0.5, an: false, gegriffen: null },
 ];
 const fxZuweisung = [{}, {}, {}];   // fxZuweisung[u][kanal] = true/false; u = 2 is FX3 (the group insert with the Remix, fx3.js)
 export const fx3Zuweisung = () => fxZuweisung[2];
@@ -42,10 +42,24 @@ function zeigeZuweisung(u) {   // the keys 1 2 3 of every strip; unit 3 has no b
   for (const b of $$(`[data-fxzuweisung="${u + 1}"]`)) b.classList.toggle('an', !!fxZuweisung[u][b.dataset.kanal]);
   if (u === 2) beiZuweisung();
 }
-export function fxVomKern(u, f) {   // /e/fx: der Kern hat es übernommen (auch von der Welle); beim Greifen gilt die Hand
-  if (fxStand[u].gegriffen) return;
-  Object.assign(fxStand[u], { art: f.art || fxStand[u].art, beats: f.beats, wet: f.wet, param1: f.param1, param2: f.param2, param3: f.param3, an: f.an === 1 });
+// The page posts the whole unit, and the echo of a post arrives a round trip later. During a drag such a late echo of our own is not news:
+// taking it over would send an older ON, type or length back and the two states would alternate for as long as the knob moves.
+const fxUnterwegs = [[], []];   // posted and not echoed yet, oldest first
+const fxKern = [null, null];    // the last state the core reported: posting it again brings no echo
+const f32 = Math.fround;        // the core keeps and echoes these values as 32-bit floats: 0.736 comes back as 0.7360000014305115
+const fxSchluessel = (s) => JSON.stringify([s.art, f32(s.beats), f32(s.wet), f32(s.param1), f32(s.param2), f32(s.param3), !!s.an]);
+const fxOffen = (u) => (fxUnterwegs[u] = fxUnterwegs[u].filter((p) => Date.now() - p.zeit < 2000));   // a refused post has no echo
+export function fxVomKern(u, f) {   // /e/fx: the core took it over (also from an agent or a controller); only the held knob keeps the hand's value
+  const neu = { art: f.art || fxStand[u].art, beats: f.beats, wet: f.wet, param1: f.param1, param2: f.param2, param3: f.param3, an: f.an === 1 };
+  const offen = fxOffen(u), eigen = offen.findIndex((p) => p.s === fxSchluessel(neu));
+  offen.splice(0, eigen + 1);
+  fxKern[u] = fxSchluessel(neu);
+  const hand = fxStand[u].gegriffen;
+  if (hand && eigen >= 0) return;   // the page already shows this state or a newer one
+  if (hand) delete neu[hand];
+  Object.assign(fxStand[u], neu);
   zeigeFx(u);
+  if (hand && offen.length) sendeFx(u);   // our posts still on the way undo this change at the core: say it again, with the change
 }
 export function fxZuweisungVomKern(u, kanal, an) {   // /e/fx/zuweisung
   if (!fxZuweisung[u]) return;
@@ -60,7 +74,10 @@ function sendeFx(u) {   // gedrosselt wie die Griffe: höchstens alle 30 ms eine
     fxWartet[u] = null;
     const { art, beats, wet, param1, param2, param3, an } = fxStand[u];
     const r3 = (x) => Math.round(x * 1000) / 1000;
-    await deckPost('/fx', { einheit: u + 1, art, beats, wet: r3(wet), param1: r3(param1), param2: r3(param2), param3: r3(param3), an }, `FX${u + 1}`);
+    const post = { art, beats, wet: r3(wet), param1: r3(param1), param2: r3(param2), param3: r3(param3), an };
+    const s = fxSchluessel(post), offen = fxOffen(u);
+    if (s !== (offen.length ? offen.at(-1).s : fxKern[u])) offen.push({ s, zeit: Date.now() });
+    await deckPost('/fx', { einheit: u + 1, ...post }, `FX${u + 1}`);
   }, 30);
 }
 export function sendeFxZuweisung(u, kanal, an = !fxZuweisung[u][kanal]) {
@@ -89,13 +106,13 @@ function bindeFxEinheit(u) {
   });
   for (const k of $$('.fxknopf', bl)) {   // senkrecht ziehen wie die Kanalknöpfe (220 px für den ganzen Weg), Umschalt = fein
     let start = null;
-    k.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; k.setPointerCapture(e.pointerId); fxStand[u].gegriffen = true; start = { x: fxStand[u][k.dataset.fx], py: e.clientY }; e.preventDefault(); });
+    k.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; k.setPointerCapture(e.pointerId); fxStand[u].gegriffen = k.dataset.fx; start = { x: fxStand[u][k.dataset.fx], py: e.clientY }; e.preventDefault(); });
     k.addEventListener('pointermove', (e) => {
       if (!start) return;
       fxStand[u][k.dataset.fx] = Math.max(0, Math.min(1, start.x + (start.py - e.clientY) / 220 * (e.shiftKey ? 0.2 : 1)));
       sendeFx(u);
     });
-    const los = () => { start = null; fxStand[u].gegriffen = false; };
+    const los = () => { start = null; fxStand[u].gegriffen = null; };
     k.addEventListener('pointerup', los);
     k.addEventListener('pointercancel', los);
     k.addEventListener('wheel', (e) => { e.preventDefault(); fxStand[u][k.dataset.fx] = Math.max(0, Math.min(1, fxStand[u][k.dataset.fx] + (e.deltaY < 0 ? 0.02 : -0.02))); sendeFx(u); }, { passive: false });

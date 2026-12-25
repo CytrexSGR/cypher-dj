@@ -15,10 +15,15 @@ import {
 import { dateiName, loeseAuf } from './file.ts';
 import { schreibeTakt, TAKT_FRAMES_MAX } from './bar.ts';
 import { AUDIO, TAKT_ROLES, factoryFolder, factoryKits } from './bar_kits.ts';
+import { BREAKS_FOLDER, breakLabel, breakRef, factoryBreaks } from './bar_breaks.ts';
 
 /** `sampler`: the cut store of the sampler (default `samplerOrdner()`); `bk`: the graph folder. The rest as in `Ordner`. */
 export type KlangOrdner = { sampler?: string; bk?: string } & Pick<Ordner, 'loops' | 'module' | 'werk' | 'kits' | 'erlaubt' | 'katalogPfad'>;
-export type Klang = { quelle: Quelle; name?: string; ausschnitt?: [number, number] };
+/** `slices`: the sound is cut into that many equal slices for a track in SLICE mode (note n plays slice n); a sampler cut that has slices of
+ *  its own keeps them. Absent: one hit. */
+export type Klang = { quelle: Quelle; name?: string; ausschnitt?: [number, number]; slices?: number };
+/** The slices a track gets when a sound becomes a break track. */
+export const BREAK_SLICES = 16;
 
 export const taktStore = (o: KlangOrdner): string => path.join(o.sampler ?? samplerOrdner(), 'takt');
 const ordnerVon = (o: KlangOrdner): Ordner => ({
@@ -51,8 +56,12 @@ const slug = (name: string): string =>
 /** The name a source carries without one of its own. */
 function quellName(q: Quelle, o: Ordner, audio: () => QuellAudio): string {
   if (q.art === 'factory') {
-    const [kit, datei] = q.ref.split('/');
-    return factoryKits(o.werk ?? factoryFolder()).find((k) => k.slug === kit)?.sounds.find((s) => s.file === datei)?.name ?? dateiName(datei);
+    const [kit, datei] = q.ref.split('/'), werk = o.werk ?? factoryFolder();
+    if (kit === BREAKS_FOLDER) {
+      const all = factoryBreaks(werk), b = all.find((x) => x.file === datei);
+      return b ? breakLabel(b, all) : dateiName(datei);
+    }
+    return factoryKits(werk).find((k) => k.slug === kit)?.sounds.find((s) => s.file === datei)?.name ?? dateiName(datei);
   }
   const f = q.art === 'pfad' || q.art === 'datei' || q.art === 'katalog' ? dateiVon(q, o) : null;
   return f ? dateiName(f) : audio().name;
@@ -78,14 +87,19 @@ export function prepareSound(k: Klang, o: KlangOrdner = {}): { graph: string; sc
   const lade = (): QuellAudio => (audio ??= quellAudio(k.quelle, ord));
   const name = kurz(k.name ?? quellName(k.quelle, ord, lade));
   const bereich: [number, number] | undefined = k.ausschnitt && [k.ausschnitt[0], Math.min(k.ausschnitt[1], k.ausschnitt[0] + TAKT_FRAMES_MAX)];
-  const schluessel = JSON.stringify([k.quelle.art, k.quelle.ref, k.quelle.stem ?? '', bereich ?? 'all', stempel(k.quelle, ord), name]);
+  const eigene = k.slices && k.quelle.art === 'cut' && !bereich ? liesSchnitt(k.quelle.ref, { ordner: ord.quellOrdner }) : null;
+  const marken = eigene && eigene.grenzen.length > 2 ? eigene.grenzen : null;
+  const schluessel = JSON.stringify([k.quelle.art, k.quelle.ref, k.quelle.stem ?? '', bereich ?? 'all', stempel(k.quelle, ord), name,
+    ...(k.slices ? [marken ?? k.slices] : [])]);
   const id = `${slug(name)}-${crypto.createHash('sha256').update(schluessel).digest('hex').slice(0, 8)}`;
   let s = liesSchnitt(id, ord);
   const bk = o.bk ?? graphenOrdner();
   if (!s || !gleicherSchnitt(s, k) || !fs.existsSync(path.join(bk, 'samples', `smp-${id}.f32`))) {
     const q = lade();
     const ausschnitt = bereich ?? (q.frames > TAKT_FRAMES_MAX ? [0, TAKT_FRAMES_MAX] as [number, number] : undefined);
-    s = legeSchnitt({ quelle: k.quelle, name, methode: 'ganz', id, geraet: false, audio: q, ...(ausschnitt ? { ausschnitt } : {}) }, ord);
+    const wie = marken && !ausschnitt ? { methode: 'hand', optionen: { grenzen: marken } }
+      : k.slices ? { methode: 'raster', optionen: { scheiben: k.slices } } : { methode: 'ganz' };
+    s = legeSchnitt({ quelle: k.quelle, name, ...wie, id, geraet: false, audio: q, ...(ausschnitt ? { ausschnitt } : {}) }, ord);
   }
   return { graph: schreibeTakt(s, { bk }).graph, schnitt: s };
 }
@@ -112,6 +126,20 @@ export function soundName(graph: string | null | undefined, o: KlangOrdner = {})
   return n;
 }
 
+const scheiben = new Map<string, number>();
+/** The number of slices of the sample of a TAKT graph (1 for a plain hit, 0 for the placeholder or an unreadable cut); cuts never change. */
+export function soundSlices(graph: string | null | undefined, o: KlangOrdner = {}): number {
+  if (!graph?.startsWith('tk-')) return 0;
+  const schluessel = `${o.sampler ?? ''}|${graph}`;
+  let n = scheiben.get(schluessel);
+  if (n === undefined) {
+    const s = soundOf(graph, o);
+    if (!s) return 0;
+    scheiben.set(schluessel, n = s.grenzen.length - 1);
+  }
+  return n;
+}
+
 const SORT = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const geschwister = (datei: string): string[] => {
   let eintraege: fs.Dirent[] = [];
@@ -131,6 +159,10 @@ export function soundList(s: Schnitt | null, spur: number, o: KlangOrdner = {}):
   const q = s.quelle;
   if (q.art === 'factory') {
     const [kit, datei] = q.ref.split('/');
+    if (kit === BREAKS_FOLDER) {   // the breaks are a folder of their own: the arrows walk the list
+      const klaenge: Klang[] = factoryBreaks(werk).map((b) => ({ quelle: { art: 'factory' as const, ref: breakRef(b) } }));
+      return { klaenge, index: klaenge.findIndex((k) => k.quelle.ref === q.ref) };
+    }
     const rolle = factoryKits(werk).find((k) => k.slug === kit)?.sounds.find((x) => x.file === datei)?.role;
     const klaenge = fabrik(rolle);
     return { klaenge, index: klaenge.findIndex((k) => k.quelle.ref === q.ref) };

@@ -1,4 +1,5 @@
 import { AblageFehler } from '../../project/storage.ts';
+import { geltendeAblehnung, ladeAblehnungFelder } from './core_laedt_nicht.ts';
 import { type Projekt, TEMPO_MAX, TEMPO_MIN, platzVonGruppe } from '../../project/model.ts';
 import { type Quelle, quittungAbgelehnt } from './core_path.ts';
 import { hatKarte } from '../../project/tempo_rechnung.ts';
@@ -274,7 +275,7 @@ export function sperreLiveLaeuft(this: ProjSitzung, quelle: Quelle, bestaetigt: 
   if (!this.offen?.projekt.live || !a || !(a.status === 1 || a.status === 2) || !this.lage.djLaeuft()) return;
   if (quelle === 'andreas' && bestaetigt) return;
   throw new ProjFehler(409, 'live_laeuft', { text: 'the live container is running while a deck plays; opening another project would stop it '
-    + '(Andreas must confirm, Cypher cannot)' });
+    + '(the human must confirm, Cypher cannot)' });
 }
 
 // Spec 6.31: Öffnen lädt die Wiedergabe des Projekts in den Kern, und jedes Laden bricht einen laufenden Freeze ab (6.23). Geprüft in der
@@ -289,7 +290,7 @@ export function sperreOeffnen(this: ProjSitzung): void {
 // Geprüft in der Kette vor lege() und vor jedem await des Öffnens, also unmittelbar vor dem Stopp in schliesseOffen.
 export function sperreFremderTransport(this: ProjSitzung, quelle: Quelle): void {
   if (!this.fremderLauf(quelle)) return;
-  throw new ProjFehler(409, 'transport_laeuft', { text: 'a transport Andreas started is running; Cypher opens or creates a project only after it stops' });
+  throw new ProjFehler(409, 'transport_laeuft', { text: 'a transport the human started is running; Cypher opens or creates a project only after it stops' });
 }
 
 // Spec 6.37: läuft oder wartet ein Transport (status 1 oder 2), den nicht Cypher gestartet hat, während Cypher (Quelle cypher) handeln will?
@@ -349,7 +350,8 @@ export async function oeffneIntern(this: ProjSitzung, slug: string, quelle: Quel
   if (abMarke && !abPfade) this.masterAbMarke.loesche();   // not the playback the core still plays: this open sends every row anyway
   // S17: the saved sound goes back while the controls are synchronised (not after a page server restart in front of a running kern: it kept everything)
   const [kern, bk] = await Promise.all([this.synchronisiere(quelle, wieder),
-    wieder || !projekt.baukasten ? Promise.resolve(null) : this.bk.wiederherstellen(projekt, quelle, { schonGeladenUeberspringen: true }), autoFrei]);
+    wieder || !projekt.baukasten ? Promise.resolve(null)
+      : this.bk.wiederherstellen(projekt, quelle, { schonGeladenUeberspringen: true, ganzeKette: true }), autoFrei]);
   // tempo map task 18 (D7): the core keeps `uebersteuert`/`aus` over a snapshot swap that keeps a map and cannot tell projects apart;
   // a project with a map starts aktiv
   if (!wieder && hatKarte(projekt)) {
@@ -370,6 +372,8 @@ export async function oeffneIntern(this: ProjSitzung, slug: string, quelle: Quel
     if (abPfade) await this.stelleMasterAbHer(this.offen.projekt, abPfade, quelle);
   }
   const offenes = this.offen;
+  const refused = geltendeAblehnung(this.ladeAblehnung, slug, offenes.projekt.wiedergabe_rev, this.lage.arr?.nr);
+  if (refused) kern.nicht_geladen = ladeAblehnungFelder(refused);   // the page shows the reason at once (core_refusal.js)
   this.ctx.log({ typ: 'proj_offen', slug, nachgezogen: o.nachgezogen, quelle, wiederanlauf: wieder });
   this.ctx.verteile({ a: 'proj', f: { slug, rev: offenes.projekt.rev, label: 'Open', quelle, ...sound } });
   for (const h of this.offenHaken) try { h(slug); } catch (e) { this.ctx.log({ typ: 'proj_offen_haken_fehler', fehler: (e as Error).message }); }

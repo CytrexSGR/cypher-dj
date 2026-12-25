@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from generate_pult_source import FADER_CLOSED_DB, FIXED_PLACE_KINDS, KOPF, PultFehler, range_max
+from generate_pult_source import CHAIN_SEPARATOR, FADER_CLOSED_DB, FIXED_PLACE_KINDS, KOPF, PultFehler, chain_extra_slots, chain_strips, range_max
 from generate_pult_tables import ALIAS_PREFIX, INPUT_PAIR_PREFIX, STREAM_PREFIX, _enumerator, _mix_starts, envelope_slots, mask_layouts, rec_table
 
 
@@ -277,7 +277,8 @@ def _py_constants(d: dict) -> list[str]:
     pairs += [("PLAYER_PREFIX", d["player_praefix"]), ("BUSSES", len(d["busse"])), ("BUS_PATHS", d["busse"]),
               ("BUS_NUMBERS", list(range(1, len(d["busse"]) + 1))), ("SENDS", len(d["sends"])), ("SEND_PATHS", d["sends"]),
               ("SEND_NUMBERS", list(range(1, len(d["sends"]) + 1))), ("MASTER", d["master"]), ("CUE", d["cue"]),
-              ("SERVICES", d["dienste"]), ("BK_N", d["bk_n"]), ("STREAMS", d["strom_n"]), ("STREAM_NUMBERS", numbers),
+              ("SERVICES", d["dienste"]), ("BK_N", d["bk_n"]), ("CHAIN_SLOTS", d["chain_slots"]), ("CHAIN_SEPARATOR", CHAIN_SEPARATOR),
+              ("CHAIN_STRIPS", chain_strips(d)), ("CHAIN_EXTRA_SLOTS", chain_extra_slots(d)), ("STREAMS", d["strom_n"]), ("STREAM_NUMBERS", numbers),
               ("STREAM_KINDS", {n: kind_of[n] for n in numbers}), ("ALIAS_STREAMS", d["alias_stroeme"]),
               ("INSTRUMENT_STREAMS", [m["n"] for m in s["members"] if m["kind"] in s.get("graph_kinds", [])]),
               ("BK_STREAMS", [m["n"] for m in s["members"] if m["kind"] == "bk"]),

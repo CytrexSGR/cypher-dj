@@ -11,6 +11,7 @@ import { kanonisch, klangVon, fehlerText, type Vokabular, type Beschreibung, typ
 import { GERAET_IDS } from './devices.ts';
 import { ENDUNG, HERKUENFTE, PresetFehler, heuhaufen, passtBeschreibung, suchWoerter, type Herkunft } from './model.ts';
 import type { PresetSpeicher } from './store.ts';
+import { graphTitel } from '../graphs.ts';
 import { schreibeAtomar } from '../atomar.ts';
 export { PRESET_ID } from './preset_id.ts';
 
@@ -225,7 +226,7 @@ export function pruefeAnfrage(a: unknown, vok: Vokabular): BeschreibungsFehler[]
 
 // Filters the register. Throws FrageFehler for an invalid query. Order: name, then id (stable across calls).
 // The description part is the same matcher the store list uses (model.ts passtBeschreibung), and so is the free text.
-export function frage(r: Register, anfrage: Anfrage, vok: Vokabular): Antwort {
+export function frage(r: Register, anfrage: Anfrage, vok: Vokabular, graphOf: (e: Eintrag) => string | undefined = () => undefined): Antwort {
   const f = pruefeAnfrage(anfrage, vok);
   if (f.length) throw new FrageFehler(f);
   const a = anfrage;
@@ -235,7 +236,7 @@ export function frage(r: Register, anfrage: Anfrage, vok: Vokabular): Antwort {
   const treffer = r.eintraege.filter((e) =>
     (!a.geraet || a.geraet.includes(e.geraet)) && (!a.herkunft || a.herkunft.includes(e.herkunft))
     && passtBeschreibung(e, e.familie, a)
-    && (!woerter.length || (() => { const heu = `${heuhaufen({ ...e, beschreibung: e })} ${e.id}`; return woerter.every((w) => heu.includes(w)); })()));
+    && (!woerter.length || (() => { const heu = `${heuhaufen({ ...e, graph: graphOf(e), beschreibung: e }, (g) => graphTitel(g))} ${e.id}`; return woerter.every((w) => heu.includes(w)); })()));
   treffer.sort((x, y) => x.name.localeCompare(y.name, 'en') || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
   return { gesamt: treffer.length, treffer: treffer.slice(0, a.grenze ?? GRENZE.standard) };
 }

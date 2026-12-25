@@ -7,7 +7,8 @@ import { FARBEN } from './model.js';
 const zahl = (t) => { const s = String(t).trim().replace(',', '.'); const x = s === '' ? NaN : Number(s); return Number.isFinite(x) ? x : null; };
 
 // sende(body) is called with { name } | { farbe } | { art } | { gain_db } | { beats } | { leeren: true }.
-export function baueMenue(sende) {
+// beat(anchor) (optional) opens the drum pattern menu of this cell (drum_pattern.js); the entry shows on loops only.
+export function baueMenue(sende, beat) {
   const knoten = el('div', 'ld-zellmenue'); knoten.hidden = true; knoten.setAttribute('role', 'menu');
   let offen = false;
   const titel = el('div', 'ld-mtitel', '');
@@ -40,7 +41,12 @@ export function baueMenue(sende) {
   gainFeld.addEventListener('change', () => { const x = zahl(gainFeld.value); if (x !== null) { sende({ gain_db: x }); schliesse(); } });
   beatsFeld.addEventListener('change', () => { const x = zahl(beatsFeld.value); if (x !== null && x > 0) { sende({ beats: x }); schliesse(); } });
   knoten.addEventListener('keydown', (e) => { if (e.key === 'Escape') schliesse(); });
-  knoten.append(titel, name, farbe, art, gain, beats, leeren);
+  let zelle = null;
+  const muster = el('button', 'ld-meintrag ld-beat tb tb-klein', 'Drum pattern'); muster.type = 'button'; muster.dataset.eintrag = 'muster';
+  muster.title = 'Read the drum pattern of this loop into a groove machine, a SEQ deck or Strudel text';
+  muster.addEventListener('click', () => { const z = zelle; schliesse(); beat?.(z); });
+  // the drum pattern right under the title: in a low deck the menu scrolls, and what stands below the colours is out of sight
+  knoten.append(titel, ...(beat ? [muster] : []), name, farbe, art, gain, beats, leeren);
 
   // The menu stays inside the deck container (the place clips what sticks out): below the cell when it fits, else above it; left and top are
   // limited to the visible area; a menu taller than the deck gets max-height and scrolls.
@@ -64,6 +70,7 @@ export function baueMenue(sende) {
     for (const [w, b] of Object.entries(artKnoepfe)) { b.classList.toggle('an', w === z.art); b.setAttribute('aria-pressed', String(w === z.art)); }
     gainFeld.value = String(z.gain_db ?? 0);
     beats.hidden = z.art === 'einmal';   // the length only exists for a loop
+    muster.hidden = z.art === 'einmal'; zelle = anker;
     beatsFeld.value = z.beats ? String(z.beats) : '';
     knoten.hidden = false; offen = true;
     const wurzel = knoten.parentElement;

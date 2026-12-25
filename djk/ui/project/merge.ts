@@ -72,21 +72,34 @@ export function zwischenGruppen(p: Projekt, ids: string[], unter: string | null 
   return [...aus.values()].sort((a, b) => a.nr - b.nr);
 }
 
+// The followers that move a rendered strip, and the tracks outside `ids` they listen to: the render needs those tracks (muted) or the ducking is lost
+function ausloeser(p: Projekt, ids: string[], unter?: string): { folger: NonNullable<Projekt['modulatoren']>; spuren: Spur[] } {
+  const ziele = new Set([...ids, ...zwischenGruppen(p, ids, unter).map((g) => g.id)]);
+  const folger = (p.modulatoren ?? []).filter((m) => m.art === 'folger' && m.an !== false && !ids.includes(m.quelle!)
+    && m.ziele.some((z) => ziele.has(z.strang_id)));
+  return { folger, spuren: p.spuren.filter((s) => folger.some((m) => m.quelle === s.id) && !(istWirt(s) && !s.freeze)) };
+}
+const ohneDekodiert = (s: Spur): unknown => {
+  const sicht = JSON.parse(JSON.stringify(spurSicht(s))) as { clips: Record<string, unknown>[] };
+  for (const c of sicht.clips) delete c.dekodiert;
+  return sicht;
+};
+
 // Alles, was den Klang der Quellen und ihren Platz bestimmt, ohne `dekodiert` (ein Dekodierzustand ändert den Klang nicht,
 // sonst wäre jeder Merge "veraltet"), dazu Fader, Pan, Mute, Solo, Ziel und das Tempo (die WAV ist in Sekunden fest).
 export function mergeSicht(p: Projekt, ids: string[], unter?: string): string {
   const zwischen = zwischenGruppen(p, ids, unter).map((g) => ({ id: g.id, fader_db: g.fader_db, pan: g.pan, mute: g.mute, ausgang: g.ausgang?.id ?? null }));
+  const still = ausloeser(p, ids, unter);
   return kanonisch({
     ...(zwischen.length ? { zwischen } : {}),
+    ...(still.spuren.length ? { ausloeser: { folger: still.folger, spuren: still.spuren.map(ohneDekodiert) } } : {}),
     tempo: p.tempo_bpm,
     ...stempelKarte(p),                                  // D5: a map set after the plan makes the stamp stale (absent without a map)
     spuren: ids.map((id) => {
       const s = sucheSpur(p, id);
       if (!s) return null;
-      const sicht = JSON.parse(JSON.stringify(spurSicht(s))) as { clips: Record<string, unknown>[] };
-      for (const c of sicht.clips) delete c.dekodiert;
       const mods = sendMods(p, id);
-      return { sicht, fader_db: s.fader_db, pan: s.pan, mute: s.mute, solo: s.solo, ausgang: s.ausgang?.id ?? null, sends: sendsSortiert(s),
+      return { sicht: ohneDekodiert(s), fader_db: s.fader_db, pan: s.pan, mute: s.mute, solo: s.solo, ausgang: s.ausgang?.id ?? null, sends: sendsSortiert(s),
         ...(mods.length ? { mods } : {}) };
     }),
   });
@@ -193,6 +206,12 @@ export function mergeRegler(p: Projekt, ids: string[], unter?: string): Record<s
   return r;
 }
 
+// Drops the modulation targets that `weg` names from a render snapshot (a modulator without targets goes): what stays live may not be baked in as well
+export function ohneModZiele(q: Projekt, weg: (z: ModZiel, mod: string) => boolean): void {
+  const rest = (q.modulatoren ?? []).map((m) => ({ ...m, ziele: m.ziele.filter((z) => !weg(z, m.id)) })).filter((m) => m.ziele.length > 0);
+  if (rest.length > 0) q.modulatoren = rest; else delete q.modulatoren;
+}
+
 // Der Snapshot für den Render (P5): nur die gewählten Spuren, Gruppen bleiben; eine Wirt-Spur ohne Freeze rendert nicht.
 export function mergeWiedergabe(p: Projekt, ids: string[], unter?: string): Projekt {
   const q = structuredClone(p);
@@ -204,11 +223,13 @@ export function mergeWiedergabe(p: Projekt, ids: string[], unter?: string): Proj
     g.automation = g.automation.filter((l) => l.ziel !== 'fader');
     if (g.automation.length === 0) delete g.automation;
   }
-  q.spuren = q.spuren.filter((s) => ids.includes(s.id) && !(istWirt(s) && !s.freeze));
-  // the render is dry (mergeRegler writes the send rows at -200) and a send lane would win over that row in the core: the snapshot has none
+  const still = new Set(ausloeser(p, ids, unter).spuren.map((s) => s.id));
+  q.spuren = q.spuren.filter((s) => still.has(s.id) || (ids.includes(s.id) && !(istWirt(s) && !s.freeze)));
+  // the render is dry (mergeRegler writes the send rows at -200) and a send lane would win over that row in the core: the snapshot has none.
+  // A trigger track stays muted (mergeRegler), so no lane of it may open it.
   for (const s of q.spuren) {
-    if (!s.automation?.some((l) => istSendZiel(l.ziel))) continue;
-    s.automation = s.automation.filter((l) => !istSendZiel(l.ziel));
+    if (!s.automation) continue;
+    s.automation = s.automation.filter((l) => !istSendZiel(l.ziel) && !(still.has(s.id) && ['mute', 'solo', 'fader'].includes(l.ziel)));
     if (s.automation.length === 0) delete s.automation;
   }
   return q;

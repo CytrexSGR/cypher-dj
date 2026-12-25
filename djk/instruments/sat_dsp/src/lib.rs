@@ -189,13 +189,15 @@ fn adaa_poly(u: f64, up: f64, f: fn(f64) -> f64, ff: fn(f64) -> f64) -> f64 {
 struct Kanal {
     vp: f64,
     f1p: f64,
-    /// `f1p` belongs to `vp / c` of the last call (false after a sample that did not evaluate tanh)
+    /// the ceiling `c` that `f1p` was computed with: it glides, and a cache of another `c` would blow up the quotient
+    cp: f64,
+    /// `f1p` belongs to `vp / cp` of the last call (false after a sample that did not evaluate tanh)
     f1_ok: bool,
 }
 
 impl Default for Kanal {
     fn default() -> Self {
-        Kanal { vp: 0.0, f1p: f1(0.0), f1_ok: true }
+        Kanal { vp: 0.0, f1p: f1(0.0), cp: 1.0, f1_ok: true }
     }
 }
 
@@ -250,10 +252,11 @@ fn kurve_schritt_mit(ch: &mut Kanal, v: f64, c: f64, neu: Kurve, alt: Kurve, w: 
             Kurve::Tanh => {
                 tanh_benutzt = true;
                 let fx = f1(u);
-                let fp = if ch.f1_ok { ch.f1p } else { f1(up) };
+                let fp = if ch.f1_ok && ch.cp == c { ch.f1p } else { f1(up) };
                 let d = u - up;
                 let y = if d.abs() > EPS { (fx - fp) / d } else { (0.5 * (u + up)).tanh() };
                 ch.f1p = fx;
+                ch.cp = c;
                 y
             }
             Kurve::Weich => adaa_poly(u, up, weich, weich_f1),

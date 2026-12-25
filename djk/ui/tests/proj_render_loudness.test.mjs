@@ -185,3 +185,16 @@ test('F4: abbruch tötet die Prozessgruppe sofort (auch den Enkel); schon abgebr
   const r = await rendere({ ...auf, programm: gut, zeitlimitMs: 3000, abbruch: new AbortController().signal });
   assert.equal(r.frames, 1, 'Negativ-Kontrolle: ein Signal, das nie feuert');
 });
+
+test('rendere: an end without a known code still gives the reason in the English text', async (t) => {
+  const d = tmpOrdner(t);
+  const ende = async (zeile) => {
+    const f = path.join(d, `render-${zeile.length}.sh`);
+    fs.writeFileSync(f, `#!/bin/sh\n${zeile}\n`, { mode: 0o755 });
+    const regler = path.join(d, 'regler.json'); fs.writeFileSync(regler, '{}');
+    return rendere({ programm: [f], nr: 1, von_beat: 0, bis_beat: 8, bpm: 120, aus: path.join(d, 'x.wav'), arbeitsordner: d, spurRegler: regler, instanz: '', zeitlimitMs: 3000 })
+      .then(() => null, (e) => e.text);
+  };
+  assert.equal(await ende('exit 41'), 'the export render failed: the render program ended with code 41');
+  assert.equal(await ende('kill -KILL $$'), 'the export render failed: the render program was killed (SIGKILL), often for lack of memory');
+});

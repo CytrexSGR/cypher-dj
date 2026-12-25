@@ -133,6 +133,7 @@ export function bindeWerkbank({ post, wurzel = document.querySelector('#werkbank
   });
   const nachlader = neuerNachlader(ladeRoh, 30);
   ctx.ladeAktuell = nachlader.starte;
+  ctx.ladeFertig = () => nachlader.fertig();   // resolves when the newest load is in, also one that overtook the caller's
 
   // Writer: one after another, every request with the last known rev; a rev_veraltet answer reloads (same rule as PRODUCTION).
   ctx.schreiber = neuerSchreiber({

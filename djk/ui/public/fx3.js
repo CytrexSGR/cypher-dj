@@ -3,6 +3,7 @@
 // fader and crossfader, pass the device on the send return fx/3 together, and its output joins the master. The device is a Baukasten graph
 // loaded on fx/3 (default fx-remix); a channel leaving unit 3 lets the device's tail ring out. Pure logic, no DOM, so it runs in node tests.
 import { CONTAINER, containerName } from './kanaele.js';
+import { deviceShort } from './device_names.js';
 
 export const PLATZ = 'fx/3';
 export const GERAET = 'fx-remix';
@@ -35,4 +36,4 @@ export const kurzName = (k) => containerName(k) ?? k;
 // The text of the FX3 unit in the mixer (the card): the channels on 3 while the device sits on fx/3, the name of another graph that blocks fx/3,
 // else NO REMIX. Journal of 2026-12-16: deck 4 was keyed to FX3 while fx/3 was still empty (NO REMIX, correct), the device was loaded 12 s
 // later, deck 4 left again; from the load on the core named fx-remix on fx/3 all the time, so the card read "–", never NO REMIX.
-export const kartenText = (graphen, zuweisung) => (geladen(graphen) ? zugewieseneText(zuweisung) : fremd(graphen) || 'NO REMIX');
+export const kartenText = (graphen, zuweisung) => (geladen(graphen) ? zugewieseneText(zuweisung) : deviceShort(fremd(graphen)) || 'NO REMIX');

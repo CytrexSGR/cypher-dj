@@ -302,6 +302,16 @@ export class Katalog {
     return z.pfad ? path.basename(z.pfad).replace(/\.[a-z0-9]{2,5}$/i, '') : null;
   }
 
+  /** Every track row that has a file, with what the takeover of another program's collection needs (nml/takeover.ts). */
+  trackFiles(): { path: string; sha: string; durationS: number | null; camelot: string | null }[] {
+    const { db } = this.oeffne();
+    try {
+      return (db.prepare("SELECT pfad, sha, dauer_s, camelot FROM katalog WHERE typ = 'track' AND pfad IS NOT NULL").all() as
+        { pfad: string; sha: string; dauer_s: number | null; camelot: string | null }[])
+        .map((r) => ({ path: r.pfad, sha: r.sha, durationS: r.dauer_s, camelot: r.camelot || null }));
+    } catch (e) { throw kaputt(e); } finally { db.close(); }
+  }
+
   // Für Sets: Eintrag per material_id (sha-Präfix 16); mehrdeutig oder unbekannt → null (Track-Geschwister sind unbekannt)
   eintragMid(mid: string): Zeile | null {
     if (!/^[0-9a-f]{16}$/.test(mid)) return null;

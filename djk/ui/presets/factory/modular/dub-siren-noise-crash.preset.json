@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "name": "Dub Siren / Noise Crash",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "dub-siren",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.2314,
+  "knob3": 0.6538,
+  "knob4": 0.9016,
+  "knob5": 0.6,
+  "knob6": 0.5,
+  "knob7": 0.8107,
+  "knob8": 0.8571,
+  "knob9": 1.0,
+  "knob10": 0.6,
+  "knob11": 0.5,
+  "knob12": 0.625,
+  "knob13": 0.844,
+  "knob14": 0.375,
+  "knob15": 0.5,
+  "knob16": 0.4286
+ },
+ "beschreibung": {
+  "art": "fx",
+  "unterart": "texture",
+  "charakter": [
+   "airy",
+   "wide",
+   "wet"
+  ],
+  "genre": [
+   "dub",
+   "dubstep",
+   "dnb",
+   "downtempo",
+   "ambient"
+  ],
+  "einsatz": [
+   "drop",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "A band of noise that crashes, sweeps down and washes through spring and echo, for the first beat of a new part."
+ },
+ "tags": [
+  "dub-siren"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

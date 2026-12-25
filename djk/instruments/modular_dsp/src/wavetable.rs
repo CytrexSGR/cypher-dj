@@ -548,6 +548,34 @@ impl Stimme {
         v
     }
 
+    /// Detune ratio of copy `c` of `n` at `verst` cents with the stack mode `stapel`
+    #[inline]
+    fn verhaeltnis(c: usize, n: usize, verst: f32, stapel: u8) -> f32 {
+        if stapel == 0 {
+            (lage(c, n) * verst / 1200.0).exp2()
+        } else {
+            (lage(c, n) * verst / 1200.0 + stapel_halbtoene(stapel, c) / 12.0).exp2()
+        }
+    }
+
+    /// The graph slept `n` samples at `hz` with the copies `verst` cents apart (both the mean over the stretch where something moved
+    /// them): every copy's integer phase moves on by `n` steps (bit for bit what `n` samples at a standing pitch add), and the peak
+    /// follower of the phase modulation step decays by that time. O(1).
+    pub(crate) fn ueberspringe(&mut self, n: u64, e: &Einstellung, sr: f32, hz: f32, verst: f32) {
+        let grund = (endlich(hz, 0.0) / sr).clamp(0.0, 0.5);
+        let verst = endlich(verst, 0.0).clamp(0.0, MAX_VERSTIMMUNG);
+        let kopien = e.kopien.clamp(1, MAX_KOPIEN);
+        for c in 0..kopien {
+            let faktor = Self::verhaeltnis(c, kopien, verst, self.stapel);
+            let schritt = (f64::from((grund * faktor).min(0.5)) * 4_294_967_296.0) as u32;
+            self.phase[c] = self.phase[c].wrapping_add(schritt.wrapping_mul(n as u32));
+        }
+        self.pm_schritt *= f64::from(PM_ABKLING).powf(n as f64) as f32;
+        if self.pm_schritt < 1e-7 {
+            self.pm_schritt = 0.0;
+        }
+    }
+
     #[inline]
     fn zahl(&mut self) -> u32 {
         let mut x = self.zufall;
@@ -584,11 +612,7 @@ impl Stimme {
             self.verst_alt = verst;
             self.stapel_alt = stapel;
             for c in 0..n {
-                self.faktor[c] = if stapel == 0 {
-                    (lage(c, n) * verst / 1200.0).exp2()
-                } else {
-                    (lage(c, n) * verst / 1200.0 + stapel_halbtoene(stapel, c) / 12.0).exp2()
-                };
+                self.faktor[c] = Self::verhaeltnis(c, n, verst, stapel);
             }
         }
         let breite = endlich(x.breite, 0.0).clamp(0.0, 1.0);

@@ -63,8 +63,9 @@ export async function loopRec(this: Oberflaeche, d: Record<string, unknown>, a: 
   const r = await loopRecStart(this, d);
   this.json(a, r.code, r.j);
 }
-/** The recorder route without its http answer: the answer is `{ code, j }` (W4-B: the drum rack's resample starts a take through it). */
-export async function loopRecStart(o: Oberflaeche, d: Record<string, unknown>): Promise<{ code: number; j: Record<string, unknown> }> {
+/** The recorder route without its http answer: the answer is `{ code, j }` (W4-B: the drum rack's resample starts a take through it).
+ *  `preFader` takes a strip in front of its fader (GRAB: a closed channel can be taken). */
+export async function loopRecStart(o: Oberflaeche, d: Record<string, unknown>, preFader = false): Promise<{ code: number; j: Record<string, unknown> }> {
   const beats = d.beats;
   const name = d.name;
   if (!loopRecErlaubt(o.proTakt()).includes(beats as number)) return { code: 400, j: { fehler: 'unbekannte_beats', beats } };
@@ -79,6 +80,7 @@ export async function loopRecStart(o: Oberflaeche, d: Record<string, unknown>): 
     if (d.summe === true || d.summe === 1) abgriff = 'strom_summe';
     else if (d.summe !== false && d.summe !== 0) return { code: 400, j: { fehler: 'unbekannte_summe', summe: d.summe } };
   }
+  if (preFader && abgriff.startsWith('container/')) abgriff = `${abgriff}/vor_fader`;
   // audio inputs (spec 2026-12-23 I12): the agent records an input only when the human released its device
   if (o.quelle() === 'cypher' && lockedTap(o.proj.sitzung.inputPlaces(), o.proj.sitzung.inputOf, abgriff) !== null) {
     return { code: 409, j: { fehler: 'eingang_nicht_frei', text: GRUND_TEXT.eingang_nicht_frei } };

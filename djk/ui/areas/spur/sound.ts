@@ -16,6 +16,7 @@ import { instanz, REPO_PFADE, baukastenOrdnerVorgabe } from '../../paths.ts';
 import type { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
 import { filterRittHinweis } from '../live/filter_ritt.ts';
+import { graphTitel } from '../../graphs.ts';
 
 const KLANG_AKTIONEN = ['lade', 'setze', 'fahre', 'zeige', 'speichere', 'hoere', 'liste', 'param', 'params', 'ist', 'fenster'];
 // Task 3: Surge-Klänge. Die Python-Logik von djk-klang bleibt (kein Nachbau); der Server spawnt sie ohne Shell.
@@ -130,7 +131,7 @@ export async function klang(this: Oberflaeche, d: Record<string, unknown>, a: ht
   if (r.code === 0) {
     // lade on a channel that an instrument graph plays: the Surge patch loads but the graph is what sounds
     const kanal = gruppe === 'bass' ? 'erz/2' : 'erz/3', graph = aktion === 'lade' ? this.stand.graphen_geladen[kanal] : undefined;
-    const hinweise = graph ? [`the instrument graph ${graph} sits on ${kanal}: the patch is loaded but will not be heard. Take the graph off with graph {kanal: "${kanal}", name: ""}`] : [];
+    const hinweise = graph ? [`the instrument graph ${graphTitel(graph)} sits on ${kanal}: the patch is loaded but will not be heard. Take the graph off with graph {kanal: "${kanal}", name: ""}`] : [];
     return this.json(a, 200, { ok: true, text: r.out, ...(r.gekappt ? { abgeschnitten: true } : {}), ...(hinweise.length ? { hinweise } : {}) });
   }
   const zeilen = r.err.split('\n').map((z) => z.trim()).filter((z) => z !== '');

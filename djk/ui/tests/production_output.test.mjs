@@ -1,7 +1,7 @@
 // PRODUCTION V2: Texte und Zustände von FREEZE und EXPORT (output.js)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AUSGABE_FEHLER, ausgabeFehler, freezeKnopf, laufText, ergebnisText, dauerText, dbText, spurenErgebnisText, istExportAntwort, ergebnisOrdner } from '../public/production/output.js';
+import { AUSGABE_FEHLER, ausgabeFehler, freezeKnopf, laufText, ergebnisText, dauerText, dbText, spurenErgebnisText, istExportAntwort, ergebnisOrdner, exportErgebnisText, exportProblem } from '../public/production/output.js';
 
 test('V2 Ausgabe: FREEZE-Schalter je Zustand', () => {
   const s = { id: 's3', name: 'Lead', freeze: null };
@@ -194,4 +194,28 @@ test('ergebnisOrdner: the folder of a mix file, the folder of a track set, other
   assert.equal(ergebnisOrdner({ ordner: '/p/song/export/song-1///' }), '/p/song/export/song-1', 'trailing slashes are dropped');
   assert.equal(ergebnisOrdner({ datei: '/song-1.wav' }), '/', 'a file in the root');
   for (const x of [null, undefined, {}, { datei: 'song.wav' }, { datei: '' }, { ordner: '' }, { ordner: 3 }]) assert.equal(ergebnisOrdner(x), null, JSON.stringify(x));
+});
+
+test('a run that fails says why: the sentence of the server, not the reason code alone', () => {
+  const x = () => 'fallback';
+  const r = (fehler, text, detail) => ausgabeFehler({ status: 502, j: { fehler, text, ...(detail ? { detail } : {}) } }, x);
+  assert.equal(r('render_fehler', 'the export render failed: the render ran out of memory', 'Rückgabe 7'), 'The export render failed: the render ran out of memory');
+  assert.equal(r('freeze_fehler', 'the core aborted the freeze (a tempo ramp); nothing was saved'), 'The core aborted the freeze (a tempo ramp); nothing was saved');
+  assert.equal(ausgabeFehler({ status: 500, j: { fehler: 'intern', text: 'internal server error; nothing was changed', detail: 'ENOSPC: no space left on device, write\n    at x' } }, x),
+    'The run failed: ENOSPC: no space left on device, write; nothing was changed');
+  assert.equal(ausgabeFehler({ status: 500, j: { fehler: 'intern', text: 'internal server error' } }, x), 'fallback', 'without a reason: as before');
+});
+
+test('a failed export stays in the output line until the next one', () => {
+  const e = exportErgebnisText({ gescheitert: 'The export render failed: the render ran out of memory' });
+  assert.deepEqual(e, { text: 'The export render failed: the render ran out of memory', titel: 'The export render failed: the render ran out of memory', warnung: true });
+  assert.equal(ergebnisOrdner({ gescheitert: 'x' }), null);
+});
+
+test('an export that wrote the master but not everything says which part is missing and why', () => {
+  assert.equal(exportProblem(basis), null);
+  assert.equal(exportProblem({ ...basis, abgaben: [ab16] }), null);
+  assert.equal(exportProblem({ ...basis, abgaben: [ab16, { format: 'mp3', rate_hz: 44100, kbps: 320, datei: null, fehler: 'ffmpeg was not found' }] }),
+    '320kbps-44k failed: ffmpeg was not found');
+  assert.equal(exportProblem({ ...basis, cover_fehler: '/x/a.cover.png could not be written: ENOSPC' }), 'cover not copied: /x/a.cover.png could not be written: ENOSPC');
 });

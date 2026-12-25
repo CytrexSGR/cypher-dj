@@ -103,6 +103,7 @@ def test_start_schreibt_vier_kanten_einmal_und_startet_die_unit_mit_echtem_home_
         assert len(a) == 1, a
         for teil in (f"--unit={host(1)}", f"--name {host(1)}", f"--effekt {spec}", f"--status {shm}/ins-1.json", f"--sock {shm}/ins-1.sock",
                      "Restart=always", "RestartPreventExitStatus=2", "PartOf=cypherdj.target", "--setenv=DISPLAY=:1",
+                     "TimeoutStopSec=5",  # a deadlocked host is killed before the page server gives up on `stop`
                      "--setenv=XAUTHORITY=/run/user/1000/gdm/Xauthority", "node.async = true", f"node.group = cypherdj-{INST}"):
             assert teil in a[0], (teil, a[0])
         assert "--setenv=HOME" not in a[0], "D16: real HOME, not a private one"

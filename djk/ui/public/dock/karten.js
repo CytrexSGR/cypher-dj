@@ -26,6 +26,7 @@ import { bindeKartenGesten } from './menue.js';
 import { anBefehl, insertLabels } from '../production/inserts.js';
 import { neueGruppeBefehl } from '../production/routing.js';
 import { MAX_GRUPPEN } from '../production/limits.js';
+import { deviceShort, deviceTip } from '../device_names.js';
 
 const HALL_FRONT = [['groesse', 'Size'], ['decay', 'Decay'], ['highcut', 'High cut'], ['pre', 'Pre-delay']];
 const MASTER_FARBE = 'var(--farbe-master, #c9ccd6)';
@@ -233,7 +234,10 @@ export function fxKarte(werk, r, meine) {
   const kurz = host.kurz(host.projekt(), r.id);
   const nameEl = mischer ? mk('b', 'w-karte-name', null, r.name) : mk('b', 'w-karte-name', null, `${kurz} · ${r.name}`);
   const farbEl = mischer ? farbFeld(kurz, r.farbe) : null;
-  kopf.append(...(farbEl ? [farbEl] : []), nameEl, ...latenzSpan(werk, karte), mk('span', 'w-karte-geraet', null, hauptInsert ? String(hauptInsert.graph ?? hauptInsert.art) : 'hall'), mk('span', 'w-sp'),
+  const geraetEl = mk('span', 'w-karte-geraet', null, hauptInsert ? String(hauptInsert.art) : 'hall');
+  const benenne = () => { if (hauptInsert?.graph) { geraetEl.textContent = deviceShort(hauptInsert.graph); geraetEl.title = deviceTip(hauptInsert.graph); } };
+  benenne(); werk.frisch.push(benenne);   // again on refresh: the title may arrive after the card was built
+  kopf.append(...(farbEl ? [farbEl] : []), nameEl, ...latenzSpan(werk, karte), geraetEl, mk('span', 'w-sp'),
     von, ...teile.slice(1).map((t) => teilChip(werk, r.id, t)), plusKnopf(werk, r.id), ...(karte() ? mischerKopf(host, karte(), werk.frisch) : []), an,
     aufKnopf(werk.T, (a) => { if (haupt) host.oeffneStufe?.(r.id, haupt.teil, a); }, !haupt), ...zielKnopf(werk, `ret:${r.id}`), ...(weg ? [weg] : []));
   const zeile = mk('div', 'w-karte-zeile');

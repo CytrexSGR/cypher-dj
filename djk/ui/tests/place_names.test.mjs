@@ -52,7 +52,7 @@ test('the DJ page names no place by a number, in texts, tooltips and labels', { 
     assert.deepEqual(await s.w(`[...document.querySelectorAll('#pult .deck .buchstabe')].map((b) => b.textContent).sort()`), [1, 2, 3, 4].map((n) => pultPlaceIds[pultContainerPlayer.indexOf(n)]));
     // the second bank: the machines and the SEQ deck
     await s.b.klick('[data-bank-taste="1"]');
-    await bis(s, `localStorage.getItem('djk-place-bank')`, (v) => v === '1');
+    await bis(s, `JSON.parse(localStorage.getItem('djk-place-fields') ?? '[]')[0]`, (v) => v === pultPlaceNumbers[pultPlaceNumbers.length / 2]);
     assert.deepEqual(await funde(), []);
   } finally { await s.stoppe(); }
 });

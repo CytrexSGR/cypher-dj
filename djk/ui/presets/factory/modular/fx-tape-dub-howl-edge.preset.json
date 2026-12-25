@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Tape Dub / Howl Edge",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-tape-dub",
+ "werte": {
+  "knob1": 0.6038,
+  "knob2": 0.9868,
+  "knob3": 0.5,
+  "knob4": 0.1667,
+  "knob5": 0.413,
+  "knob6": 0.5357,
+  "knob7": 0.5568,
+  "knob8": 0.6471,
+  "knob9": 0.5667,
+  "knob10": 0.5693
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "tape",
+  "charakter": [
+   "dirty",
+   "evolving",
+   "aggressive"
+  ],
+  "genre": [
+   "dub",
+   "dubstep",
+   "dnb",
+   "downtempo",
+   "techno"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 5,
+  "text": "Feedback at the edge: one word keeps coming back, gets grittier and hangs on long after the phrase."
+ },
+ "tags": [
+  "fx-tape-dub"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

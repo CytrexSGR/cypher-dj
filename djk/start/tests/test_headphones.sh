@@ -80,6 +80,7 @@ chmod +x "$O/bin/fuser" "$O/bin/curl" "$O/bin/journalctl" "$O/bin/pw-dump"
 # the sound server of the stub: a card with four channels, a stereo card, a second stereo card, this instance's silent sink
 ports() { local s=$1; shift; for c in "$@"; do echo "$s:playback_$c"; done; }
 { ports quad FL FR RL RR; ports stereo FL FR; ports usb FL FR; ports "cypher_stumm-$I" FL FR RL RR
+  ports surround FL FR FC LFE RL RR; ports seven FL FR FC LFE RL RR SL SR
   ports twin_a FL FR RL RR; for s in twin_b apo br col dol; do ports "$s" FL FR; done; } > "$O/st/inports"
 # devices with a description of their own (quad, stereo and usb are not listed: their names stay as given). twin_a and twin_b are two identical
 # adapters; apo_in is the microphone of apo, a source with the same description, which is no second output.
@@ -120,6 +121,12 @@ start CYPHERDJ_MASTER=stereo -- --cue-auto --ton-frei
 grep -q '^  headphones none.*settings page.*Headphones' "$O/out"; check $? "no headphones: the summary says where to choose them"
 start -- --cue-auto
 [ "$RC" = 0 ] && [ -z "$CUE" ] && none_line; check $? "automatic: the silent sink is nobody's headphones (rc $RC, cue '$CUE')"
+for s in surround seven; do
+  start -- --master "$s:playback_F" --cue-auto --ton-frei
+  [ "$RC" = 0 ] && [ -z "$CUE" ] && none_line && [ "$(warnings)" = 0 ]; check $? "automatic: the rear speakers of a surround card ($s) are not headphones (rc $RC, cue '$CUE')"
+done
+start CYPHERDJ_CUE=surround:rear -- --master surround:playback_F --cue-auto --ton-frei
+[ "$RC" = 0 ] && [ "$CUE" = surround:playback_R ]; check $? "<sink>:rear: a surround card's rear pair can still be chosen (rc $RC, cue '$CUE')"
 
 # --- the setting ---
 auto CYPHERDJ_CUE=off

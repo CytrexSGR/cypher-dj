@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "name": "Glide Sub / Electro Knock",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "glide-sub",
+ "werte": {
+  "knob1": 0.7,
+  "knob2": 0.6,
+  "knob3": 0.2435,
+  "knob4": 0.0,
+  "knob5": 0.3,
+  "knob6": 0.25,
+  "knob7": 0.8564,
+  "knob8": 0.8583,
+  "knob9": 0.1667,
+  "knob10": 0.4089,
+  "knob11": 0.3111,
+  "knob12": 0.8
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "sub",
+  "charakter": [
+   "punchy",
+   "tight",
+   "dry",
+   "mono"
+  ],
+  "genre": [
+   "electro",
+   "breaks"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 4,
+  "text": "Short electro bass that knocks like a drum: hard click, deep fast drop, no slide."
+ },
+ "tags": [
+  "glide-sub"
+ ],
+ "notiz": "Glide Sub factory preset (bau_glide_sub.py). Measured on renders, not heard yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

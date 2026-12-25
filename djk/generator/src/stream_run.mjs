@@ -8,7 +8,7 @@ import { kodiere } from '../../contract/mock_core/osc.mjs';
 import { kompiliere } from './compile.mjs';
 import { Planer } from './planner.mjs';
 import { schreibeStatus, schreibeLebt, leseVersatz } from './pattern_state.mjs';
-import { leseLandung } from './group_storage.mjs';
+import { blendBeginn, leseLandung } from './group_storage.mjs';
 import { entscheide, ankerBeat, standNach, standVerpasst } from './landung.mjs';
 import { leseHarmonie, HARMONIE_DATEI } from './harmonie_file.mjs';
 import { leseTaktart, TAKTART_DATEI } from './taktart_file.mjs';
@@ -50,7 +50,7 @@ export class StromLauf {
     try { schreibeStatus(this.ordner, stand); } catch (e) { this.log(`status.json: ${e.message}`); }
   }
 
-  /** Heartbeat once per bar. Without write permission the process keeps running, the page then reports "no erzeuger". */
+  /** Heartbeat, written per bar and every 2 s between the bars. Without write permission the process keeps running, the page then reports "no erzeuger". */
   lebt(zeit = Date.now()) {
     try { schreibeLebt(this.ordner, { strom: this.strom, ziel: this.ziel }, zeit); } catch (e) { this.log(`lebt.json: ${e.message}`); }
   }
@@ -70,8 +70,8 @@ export class StromLauf {
     const jetztB = jetzt === null ? -Infinity : jetzt;
     const vorab = this.planer.abFuer(jetztB);
     const versatz = leseVersatz(this.ordner);
-    // the anchor (.rein/.raus, ANKER) stays the switch bar: compile in inner time, .late(versatz) moves it back to the switch bar
-    const anker = ankerBeat({ art, zielBeat: landung?.ziel_beat, vorab });
+    // the anchor (.rein/.raus, ANKER) is the switch bar, or the one a shifted rewrite carried: compile in inner time, .late(versatz) moves it back
+    const anker = blendBeginn(this.ordner, ankerBeat({ art, zielBeat: landung?.ziel_beat, vorab }), erstes);
     const r = kompiliere(text, { anker: (Number.isFinite(anker) ? anker / this.planer.proTakt : 0) - versatz });
     if (r.fehler) {
       this.log(`${this.muster}: ${r.fehler} (the old pattern stays)`);
@@ -149,17 +149,19 @@ export class StromLauf {
     const mehrUeber = p.ueberzaehlig.size > (gleich ? this.gemeldet.u : 0);
     const mehrAusser = p.ausserhalb.size > (gleich ? this.gemeldet.a : 0);
     const mehrPaare = p.ueberzaehligPaare > (gleich ? this.gemeldet.p : 0);
-    if (gleich && !zuwachs && !mehrUeber && !mehrAusser && !mehrPaare) return;
-    this.gemeldet = { nr: p.nr, n: p.felder.size, u: p.ueberzaehlig.size, a: p.ausserhalb.size, p: p.ueberzaehligPaare, gen: p.zielGen };
+    const mehrNoten = p.ueberzaehligNoten > (gleich ? this.gemeldet.k : 0);
+    if (gleich && !zuwachs && !mehrUeber && !mehrAusser && !mehrPaare && !mehrNoten) return;
+    this.gemeldet = { nr: p.nr, n: p.felder.size, u: p.ueberzaehlig.size, a: p.ausserhalb.size, p: p.ueberzaehligPaare, k: p.ueberzaehligNoten, gen: p.zielGen };
+    if (mehrNoten) this.log(`pattern ${p.nr}: ${p.ueberzaehligNoten} notes dropped (one beat holds more than a bundle)`);
     if (zuwachs) this.log(`pattern ${p.nr}: Strudel fields without a way into the kern (they do not sound): ${[...p.felder].join(', ')}`);
     if (mehrUeber) this.log(`pattern ${p.nr}: more than 4 controls in one event, counted and not sent: ${[...p.ueberzaehlig].join(', ')}`);
     if (mehrAusser) this.log(`pattern ${p.nr}: notes outside 0..127 are dropped: ${[...p.ausserhalb].join(', ')}`);
     if (mehrPaare) this.log(`pattern ${p.nr}: ${p.ueberzaehligPaare} parameter pairs of the lowest priority dropped (one beat does not fit a bundle)`);
-    const { ueberzaehlig, ausserhalb, ueberzaehlig_paare, ...rest } = this.letzterStand;
+    const { ueberzaehlig, ausserhalb, ueberzaehlig_paare, ueberzaehlig_noten, ...rest } = this.letzterStand;
     this.letzterStand = { ...rest, taub: [...p.felder], taub_gruende: taubGruende([...p.felder], !!p.kit?.midi, p.tabelle), taub_muster: p.nr,
       ...(p.ueberzaehlig.size ? { ueberzaehlig: p.ueberzaehlig.size } : {}),
       ...(p.ausserhalb.size ? { ausserhalb: [...p.ausserhalb] } : {}),
-      ...(p.ueberzaehligPaare ? { ueberzaehlig_paare: p.ueberzaehligPaare } : {}) };
+      ...(p.ueberzaehligPaare ? { ueberzaehlig_paare: p.ueberzaehligPaare } : {}), ...(p.ueberzaehligNoten ? { ueberzaehlig_noten: p.ueberzaehligNoten } : {}) };
     this.status(this.letzterStand);
   }
 

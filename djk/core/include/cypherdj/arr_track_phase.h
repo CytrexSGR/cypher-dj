@@ -26,6 +26,11 @@ class ArrSpurPlan {
   // the capable tracks are consecutive from track 0. rest[i] (optional) puts track i into the remainder whatever its sink says, also without a sink.
   void baue(const ArrSenke* const* senken, int bahnen, const bool* rest = nullptr) noexcept;
 
+  // The lane lists in the order of the usual cost of their tracks, the dearest first: a lane starts with its long units and the others steal the short ones from the end, so no
+  // long unit begins late while the caller waits for it. When the lanes are uneven the tracks are dealt out anew, each to the least loaded lane; a plan that is about as
+  // good as the new one keeps its lanes (the state of a track stays in the cache of its core). kosten[i] in ns, 0 = unknown. Only while no worker reads the plan. No allocation.
+  void ausgleichen(const int64_t* kosten) noexcept;
+
   int bahnen() const noexcept { return bahnen_; }
   int n(int bahn) const noexcept { return bahn >= 0 && bahn < BAHNEN ? n_[bahn] : 0; }
   int spur(int bahn, int k) const noexcept { return liste_[bahn][k]; }
@@ -167,6 +172,7 @@ class ArrSpurLauf {
   void setze_test(const SpurTest& t) { test_ = t; }
   int64_t warte_max_us() const { return z.warte_max_ns / 1000; }
   // The cost estimate of a track is forgotten: its sink or instrument changed. Callback thread, between phases (every worker idle).
+  void ausgleichen(ArrSpurPlan& plan) const;   // ArrSpurPlan::ausgleichen with the cost estimates; between phases, every worker idle. Nothing while a test holds the seam
   void kosten_vergessen(int spur) { if (spur >= 0 && spur < ARR_SPUREN) kosten_ns_[spur].store(0, std::memory_order_relaxed); }
 
   // One phase on the pool. `arbeit` points at BAHNEN lane structs. `rest` runs on the caller after its units, before the join. mxcsr: the caller's.

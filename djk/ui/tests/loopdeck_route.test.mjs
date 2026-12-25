@@ -108,6 +108,22 @@ test('stopp without spur sends one stop per track that has a cell, with one beat
   assert.deepEqual(z.gesendet('/k/arr/zelle_stopp').slice(3).map((x) => x.felder.spur), [z.spuren()[2].id]);
 });
 
+test('a loop that plays on a track whose last cell is gone is stopped by its track, by stop all and by a scene row', async (t) => {
+  const z = await aufbau(t);   // track 4 has no cell: a set without a cell on it was loaded while its loop played
+  z.uhr(10.3);
+  z.zelleEv(4, { zelle: 2, verwaist: 1, ab_beat: 8 });
+  const four = z.spuren()[3].id, stops = () => z.gesendet('/k/arr/zelle_stopp').map((x) => x.felder.spur);
+  assert.deepEqual((await z.bereich.stopp({ track: 4 }, 'andreas')).j, { ok: true, ab_beat: 12 });
+  assert.deepEqual(stops(), [four]);
+  await z.bereich.stopp({ haelfte: 1 }, 'andreas');
+  assert.deepEqual(stops().slice(1), z.spuren().slice(0, 4).map((x) => x.id));
+  const row = await z.bereich.szene({ haelfte: 1, zeile: 1 }, 'andreas');
+  assert.deepEqual([row.j.gestartet, row.j.gestoppt], [[1, 2], [3, 4]]);
+  z.zelleEv(4, { zelle: 0 });   // the core: silent again
+  await z.bereich.stopp({ track: 4 }, 'andreas');
+  assert.equal(stops().length, 1 + 4 + 2, 'nothing plays there any more: nothing is sent');
+});
+
 test('szene mixes starts and stops with one beat (filled cell starts, empty stops, a track without cells gets nothing)', async (t) => {
   const z = await aufbau(t);   // row 1: tracks 1, 2 have a cell; row 3: track 1; row 8: track 3
   z.uhr(10.3);
@@ -368,12 +384,14 @@ const rufRoute = async (r, body) => {
   return { code: aus.code, j: JSON.parse(aus.text) };
 };
 
-test('GET /loopdeck/effekte lists the qualifying graphs (remix, crunch first, not the wet-only delay); fx-crunch latency from the real file is within the limit', async (t) => {
-  graphOrdner(t);
+test('GET /loopdeck/effekte lists the qualifying graphs by their names (remix, crunch first, not the wet-only delay); fx-crunch latency from the real file is within the limit', async (t) => {
+  const ordner = graphOrdner(t);
+  fs.mkdirSync(path.join(ordner, 'panels'));
+  fs.copyFileSync(path.join(DEMOS, '..', 'paneele', 'fx-remix.json'), path.join(ordner, 'panels', 'fx-remix.json'));   // fx-crunch has no panel here: its file name without fx-
   const z = await aufbau(t);
   const a = await rufRoute(effektRoute(z, '/loopdeck/effekte'));
   assert.equal(a.code, 200);
-  assert.deepEqual(a.j.graphen.map((g) => [g.name, g.kurz]), [['fx-remix', 'REMIX'], ['fx-crunch', 'CRUNCH']]);
+  assert.deepEqual(a.j.graphen.map((g) => [g.name, g.kurz]), [['fx-remix', 'Remix'], ['fx-crunch', 'crunch']]);
   const crunch = a.j.graphen.find((g) => g.name === 'fx-crunch');
   console.log(`fx-crunch latency reported by the listing: ${crunch.latenz} samples`);
   assert.ok(crunch.latenz <= 64);

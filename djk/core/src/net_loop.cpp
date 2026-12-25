@@ -285,6 +285,18 @@ bool Netz::loop_ereignis(const Ereignis& e) {
     an_alle(s);
     return true;
   }
+  if (e.art == Ereignis::CHAIN_STATE) {  // effect chains, §5.5i /zustand/chain ,siiifiif: one slot of one chain
+    osc::Schreiber s(v::zustand_chain);
+    s.s(e.pfad).i(e.status).i(e.deck).i(e.pegel[0] > 0.5f ? 1 : 0).f(e.pegel[1]).i(e.pegel[2] > 0.5f ? 1 : 0).i(e.pegel[3] > 0.5f ? 1 : 0).f(e.pegel[4]);
+    an_alle(s);
+    return true;
+  }
+  if (e.art == Ereignis::CHAIN_OVERLOAD) {  // §5.5j /e/chain_overload ,siff
+    osc::Schreiber s(v::e_chain_overload);
+    s.s(e.pfad).i(e.deck).f(e.pegel[0]).f(e.pegel[1]);
+    an_alle(s);
+    return true;
+  }
   if (e.art == Ereignis::MIX_ZUSTAND) {  // 1.15 A6, §5.5d /zustand/mix ,sfffff: gate, multiband low/mid/high, limiter reduction (>= 0)
     osc::Schreiber s(v::zustand_mix);
     s.s(e.pfad).f(e.pegel[0]).f(e.pegel[1]).f(e.pegel[2]).f(e.pegel[3]).f(e.pegel[4]);

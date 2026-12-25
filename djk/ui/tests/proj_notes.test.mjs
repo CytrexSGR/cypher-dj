@@ -245,7 +245,7 @@ test('Stop Cypher: a run of Cypher is refused at the start and discarded at the 
   z.zustand.quelle = 'cypher';
   const fremd = await z.ruf('POST', '/proj/noten/erkennen', { clip_id: 'c1' });
   assert.deepEqual([fremd.code, fremd.j.fehler], [409, 'nur_andreas_spur']);
-  assert.equal(fremd.j.text, 'this track belongs to Andreas; Cypher may not detect notes on it');
+  assert.equal(fremd.j.text, 'this track belongs to the human; Cypher may not detect notes on it');
   await z.aendern([{ befehl: 'spur_neu', art: 'audio', name: 'Cy' }], 'Cy', 'cypher');
   const cy = z.projekt().spuren.at(-1).id;
   await z.aendern([{ befehl: 'clip_neu', spur_id: cy, art: 'audio', start_beat: 0, laenge_beats: 1, sha256: SHA }], 'Cy-Clip', 'cypher');

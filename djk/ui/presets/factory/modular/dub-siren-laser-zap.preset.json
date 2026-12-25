@@ -1,0 +1,54 @@
+{
+ "schema": 1,
+ "name": "Dub Siren / Laser Zap",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "dub-siren",
+ "werte": {
+  "knob1": 0.6458,
+  "knob2": 0.5,
+  "knob3": 0.8846,
+  "knob4": 0.0984,
+  "knob5": 0.4,
+  "knob6": 0.6026,
+  "knob7": 0.728,
+  "knob8": 0.3333,
+  "knob9": 0.3333,
+  "knob10": 0.5,
+  "knob11": 0.5,
+  "knob12": 0.0,
+  "knob13": 0.3662,
+  "knob14": 0.5625,
+  "knob15": 0.6,
+  "knob16": 1.0
+ },
+ "beschreibung": {
+  "art": "fx",
+  "unterart": "texture",
+  "charakter": [
+   "bright",
+   "punchy",
+   "wet"
+  ],
+  "genre": [
+   "dub",
+   "dubstep",
+   "dnb",
+   "downtempo",
+   "techno",
+   "breaks"
+  ],
+  "einsatz": [
+   "drop",
+   "transition"
+  ],
+  "energie": 4,
+  "text": "One tap, one laser: a fast dive on a saw, the echo repeats it on the dotted eighth."
+ },
+ "tags": [
+  "dub-siren"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

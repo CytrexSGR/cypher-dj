@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -141,10 +142,11 @@ float spitze(const std::vector<float>& v, int64_t von, int64_t bis) {
   return m;
 }
 
-const cdj::Ereignis* letzter(const std::vector<E>& v, int64_t bis = INT64_MAX) {
-  const E* r = nullptr;
+// a copy, not a pointer into v: the callers hand over the temporary of alle()
+std::optional<E> letzter(const std::vector<E>& v, int64_t bis = INT64_MAX) {
+  std::optional<E> r;
   for (const E& e : v)
-    if (e.sample < bis) r = &e;
+    if (e.sample < bis) r = e;
   return r;
 }
 
@@ -170,8 +172,8 @@ int main() {
     PRUEF(hat_status(x, id, 1));
     PRUEF(!q(x, id, 3));
     const std::vector<E> z0 = x.alle(E::ZELLE_ZUSTAND, "s1");
-    const E* w = letzter(z0);
-    PRUEF(w != nullptr);
+    const auto w = letzter(z0);
+    PRUEF(w.has_value());
     if (w) {
       PRUEF(w->zelle_zelle == 0 && w->zelle_wartend == 1 && w->zelle_wartend_ab == 8.0 && w->zelle_verwaist == 0);
       std::printf("1: pending event zelle %d wartend %d wartend_ab %.3f\n", w->zelle_zelle, w->zelle_wartend, w->zelle_wartend_ab);
@@ -185,8 +187,8 @@ int main() {
     }
     PRUEF(!q(x, id, 7));
     const std::vector<E> z1 = x.alle(E::ZELLE_ZUSTAND, "s1");
-    const E* s = letzter(z1);
-    PRUEF(s != nullptr);
+    const auto s = letzter(z1);
+    PRUEF(s.has_value());
     if (s) {
       std::printf("1: playing event zelle %d wartend %d wartend_ab %.3f ab_beat %.3f versatz %.3f\n", s->zelle_zelle, s->zelle_wartend, s->zelle_wartend_ab, s->zelle_ab_beat, s->zelle_versatz);
       PRUEF(s->zelle_zelle == 1 && s->zelle_wartend == -1 && s->zelle_wartend_ab == 0.0 && s->zelle_ab_beat == 8.0 && s->zelle_versatz == 1.0 && s->zelle_verwaist == 0);
@@ -209,12 +211,12 @@ int main() {
     const int64_t sid = stopp(x, "andreas", "s1", 12.0);
     x.lauf(x.kern->sample() + 2 * N);
     PRUEF(hat_status(x, sid, 1));
-    const E* sw = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
+    const auto sw = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
     PRUEF(sw && sw->zelle_wartend == 0 && sw->zelle_wartend_ab == 12.0 && sw->zelle_zelle == 1);
     x.lauf(12 * SPB + 2 * N);
     const k35::Q* sd = q(x, sid, 3);
     PRUEF(sd && sd->sample == 12 * SPB);
-    const E* sz = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
+    const auto sz = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
     PRUEF(sz && sz->zelle_zelle == 0 && sz->zelle_wartend == -1 && sz->zelle_wartend_ab == 0.0);
     x.lauf(12 * SPB + 4000);
     std::printf("9: peak after the stop %.7f\n", spitze(x.l, 12 * SPB + 1000, 12 * SPB + 4000));
@@ -269,7 +271,7 @@ int main() {
     x.sende(x.neu(B::KI_STOPP, "andreas"));
     x.lauf(x.kern->sample() + 8 * N);
     PRUEF(hat_status(x, c1, 7, "abbruch"));   // dropped by the AI stop
-    const E* w = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
+    const auto w = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
     PRUEF(w && w->zelle_wartend == -1);
     const int64_t c2 = start(x, "cypher", "s1", 1, 52.0);
     const int64_t c3 = stopp(x, "cypher", "s1", 52.0);
@@ -278,7 +280,7 @@ int main() {
     PRUEF(hat_status(x, c2, 6, "ki_gestoppt") && !q(x, c2, 1));
     PRUEF(hat_status(x, c3, 6, "ki_gestoppt"));
     PRUEF(hat_status(x, a1, 1) && !q(x, a1, 6));   // andreas is not stopped
-    const E* w2 = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
+    const auto w2 = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
     PRUEF(w2 && w2->zelle_wartend == 1 && w2->zelle_wartend_ab == 56.0);   // only the launch of andreas pends
     // positive control for "andreas keeps pending": the stop dropped nothing of his
     x.sende(x.neu(B::KI_STOPP, "andreas"));
@@ -299,7 +301,7 @@ int main() {
     PRUEF(hat_status(x, i2, 1));
     const k35::Q* d = q(x, i2, 3);
     PRUEF(d && d->sample == 12 * SPB);
-    const E* w = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
+    const auto w = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
     PRUEF(w && w->zelle_zelle == 3 && w->zelle_wartend == -1);
     std::printf("6: replaced launch got 7 abbruch, the new one 3 at %lld\n", static_cast<long long>(d ? d->sample : -1));
   }
@@ -323,7 +325,7 @@ int main() {
     x.lauf(3000);
     PRUEF(hat_status(x, i2, 7, "abbruch"));
     PRUEF(!q(x, i2, 3));
-    const E* w = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
+    const auto w = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
     PRUEF(w && w->zelle_zelle == 0 && w->zelle_wartend == -1);
     PRUEF(spitze(x.l, 1000, 3000) < 1e-3f);   // silent (below -60 dB; the master chain rings a little): the fade over ARR_NAHT and the limiter delay are over (the buffers are rewritten from sample 0)
     std::printf("8: set/neu: pending launch got 7 abbruch, track silent\n");
@@ -359,7 +361,7 @@ int main() {
                   static_cast<long long>(dmax), static_cast<long long>(lat));
       if (!ohne) PRUEF(ok);
       else PRUEF(!ok);   // the check bites: the unshuffled cell fails it
-      const E* w = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
+      const auto w = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
       PRUEF(w && w->zelle_zelle == 4 && w->zelle_wartend == -1 && w->zelle_wartend_ab == 0.0 && w->zelle_ab_beat == 8.0 && w->zelle_versatz == 0.0 && w->zelle_verwaist == 0);
     }
   }
@@ -424,8 +426,7 @@ int main() {
     x.lauf(28 * SPB + 6 * N);
     PRUEF(std::fabs(wert_bei(x.kern->sample()) + 0.5f) < 1e-6f);
     {   // K2: the release event (envelope lets go, the knob is the truth again) is a mirror event too: holder `huelle`, display only
-      const E* l = nullptr;
-      for (const E& e : x.alle(E::REGLER, "spur/1/filter")) l = &e;
+      const auto l = letzter(x.alle(E::REGLER, "spur/1/filter"));
       PRUEF(l && !std::strcmp(l->text, "huelle") && std::fabs(l->wert + 0.5f) < 1e-6f);
     }
     // K2: a hand grip (the hand path, halter mensch) while an envelope drives the field reports the GRIP value with `mensch`; the mirror keeps the envelope value
@@ -592,8 +593,8 @@ int main() {
     weiter(6 * N);
     PRUEF(hat_status(x, id, 1));
     PRUEF(!q(x, id, 3));
-    const E* w = letzter(x.alle(E::ZELLE_ZUSTAND, "m1"));
-    PRUEF(w != nullptr);
+    const auto w = letzter(x.alle(E::ZELLE_ZUSTAND, "m1"));
+    PRUEF(w.has_value());
     if (w) {
       std::printf("15: pending event zelle %d wartend %d wartend_ab %.3f\n", w->zelle_zelle, w->zelle_wartend, w->zelle_wartend_ab);
       PRUEF(w->zelle_zelle == 0 && w->zelle_wartend == 12 && w->zelle_wartend_ab == 8.0);
@@ -602,21 +603,21 @@ int main() {
     const k35::Q* d = q(x, id, 3);
     PRUEF(d != nullptr);
     if (d) PRUEF(d->sample == 8 * SPB && d->beat == 8.0);
-    const E* s = letzter(x.alle(E::ZELLE_ZUSTAND, "m1"));
-    PRUEF(s != nullptr);
+    const auto s = letzter(x.alle(E::ZELLE_ZUSTAND, "m1"));
+    PRUEF(s.has_value());
     if (s) {
       std::printf("15: playing event zelle %d wartend %d ab_beat %.3f versatz %.3f verwaist %d\n", s->zelle_zelle, s->zelle_wartend, s->zelle_ab_beat, s->zelle_versatz, s->zelle_verwaist);
       PRUEF(s->zelle_zelle == 12 && s->zelle_wartend == -1 && s->zelle_ab_beat == 8.0 && s->zelle_versatz == 0.0 && s->zelle_verwaist == 0);
     }
     // the deck track is still reported (silent) beside the machine track
-    const E* sd = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
-    PRUEF(sd != nullptr && sd->zelle_zelle == 0);
+    const auto sd = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
+    PRUEF(sd.has_value() && sd->zelle_zelle == 0);
     // a stop takes effect and the state goes to 0
     const int64_t is = stopp(x, "andreas", "m1", static_cast<double>(x.kern->sample() / SPB + 2));
     weiter(3 * SPB + 4 * N);
     PRUEF(q(x, is, 3) != nullptr);
-    const E* s0 = letzter(x.alle(E::ZELLE_ZUSTAND, "m1"));
-    PRUEF(s0 != nullptr && s0->zelle_zelle == 0 && s0->zelle_wartend == -1);
+    const auto s0 = letzter(x.alle(E::ZELLE_ZUSTAND, "m1"));
+    PRUEF(s0.has_value() && s0->zelle_zelle == 0 && s0->zelle_wartend == -1);
     // the deck launch beside it works (cell 1 of s1)
     const int64_t id_d = start(x, "andreas", "s1", 1, static_cast<double>(x.kern->sample() / SPB + 2));
     weiter(3 * SPB + 4 * N);

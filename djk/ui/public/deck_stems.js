@@ -4,6 +4,7 @@
 import { $, BUCHSTABE, deckAnsicht, el, melde, zustand } from './page_state.js';
 import { playerKanal } from './kanaele.js';
 import { STEMS, OFF, isMuted, toggle, solo, isSolo, dbOfSlider, sliderOfDb, levelAt } from './deck_stems_model.js';
+import { inHand } from './slider_hand.js';
 
 const POLL_MS = 700;
 const FRAME_MS = 33;                 // at most 30 pictures per second
@@ -65,7 +66,7 @@ function button(className, text, title, onPress) {
 export function buildStemRow(n, section) {
   const node = $('[data-stemrow]', section);
   if (!node) return;
-  const row = { n, section, node, key: null, info: null, levels: null, memory: {}, cells: {}, timer: 0, shown: '' };
+  const row = { n, section, node, key: null, info: null, levels: null, memory: {}, cells: {}, timer: 0, shown: '', coming: null };
   rows.set(n, row);
   const keys = el('div', 'st-keys');
   const head = el('label', 'st-label', 'TRACK STEMS');
@@ -111,7 +112,12 @@ async function makeStems(row) {
 }
 async function loadNow(row) {
   await hooks.reload?.();
-  const e = zustand.bestand.find((x) => x.material_id === row.info?.material_id && x.stems);
+  const z = zustand.decks[row.n];
+  const bpm = (z?.material_id ? z : zustand.geladenFelder?.[row.n])?.basis_bpm;
+  const milli = (x) => Math.round(x * 1000);
+  // the version just made: the newest stems version at the deck's tempo (the list is ordered oldest first and keeps the older ones)
+  const [e] = zustand.bestand.filter((x) => x.material_id === row.info?.material_id && x.stems && (!bpm || milli(x.basis_bpm) === milli(bpm)))
+    .sort((a, b) => b.fassung - a.fassung);
   if (!e) return melde('The stems are not in the library list yet', true);
   await hooks.load?.(row.n, e);
 }
@@ -125,20 +131,25 @@ async function fetchState(row) {
   if (row.key !== key) return;
   // the server may still hold the version before the one the page already shows: ask again
   if (`${j.material_id}|${j.fassung}` !== key) { row.timer = setTimeout(() => fetchState(row), POLL_MS); return; }
-  const becameReady = j.ready && row.info && !row.info.ready;
+  const becameReady = j.ready && !j.swap_failed && row.info && !row.info.ready;
+  const onTheWay = j.swapping && !row.info?.swapping;
   row.info = j;
-  if (becameReady) { melde(`Deck ${BUCHSTABE[row.n]}: stems are ready, load the track again to use them`); hooks.reload?.(); }
+  if (becameReady) melde(`Deck ${BUCHSTABE[row.n]}: stems are ready, load the track again to use them`);
+  if (becameReady || onTheWay) hooks.reload?.();   // the library list learns the new version
+  if (j.stems && row.coming === j.material_id) melde(`Deck ${BUCHSTABE[row.n]}: the stem keys are on`);
+  row.coming = !j.stems && (j.swapping || j.job) ? j.material_id : null;
   if (j.levels && j.levels !== 'pending') {
     row.levels = { rate: j.levels.rate, bytes: Object.fromEntries(STEMS.map((s) => [s, Uint8Array.from(atob(j.levels[s] ?? ''), (c) => c.charCodeAt(0))])) };
   }
   show(row);
-  if (j.levels === 'pending' || j.job?.state === 'waiting' || j.job?.state === 'running') row.timer = setTimeout(() => fetchState(row), POLL_MS);
+  if (j.levels === 'pending' || j.swapping || j.job?.state === 'waiting' || j.job?.state === 'running') row.timer = setTimeout(() => fetchState(row), POLL_MS);
 }
 
 const STAGE_WORD = { laden: 'loading the model', trennen: 'separating', schreiben: 'writing' };
 function jobText(job) {
+  if (job.waiting_gpu) return 'graphics card busy, trying again';
   if (job.state === 'waiting') return 'waiting for the separation before it';
-  return `${STAGE_WORD[job.stage] ?? 'starting'} … ${job.seconds} s`;
+  return `stems coming: ${STAGE_WORD[job.stage] ?? 'starting'} … ${job.seconds} s`;
 }
 
 function show(row) {
@@ -149,16 +160,20 @@ function show(row) {
   row.makeBox.hidden = i.stems;
   if (i.stems) return;
   const job = i.job, busy = job?.state === 'waiting' || job?.state === 'running';
-  row.make.hidden = busy || i.ready;
-  row.progress.hidden = !busy;
-  row.progress.firstChild.style.width = `${Math.round((job?.part ?? 0) * 100)}%`;
-  row.now.hidden = !i.ready;
+  const short = i.swap_failed === 'budget_speicher';   // loading it again would be refused for the same reason
+  const again = i.ready && !short;
+  row.make.hidden = busy || i.ready || i.swapping;
+  row.progress.hidden = !(busy || i.swapping);
+  row.progress.firstChild.style.width = `${Math.round((i.swapping ? 1 : job?.part ?? 0) * 100)}%`;
+  row.now.hidden = !again;
   row.now.disabled = Number(zustand.decks[row.n]?.status) >= 2;
-  row.text.classList.toggle('st-error', job?.state === 'error');
+  row.text.classList.toggle('st-error', job?.state === 'error' || !!job?.waiting_gpu);
   row.text.textContent = i.fallback ? 'not enough memory for the stems: the original is loaded'
-    : i.ready ? 'STEMS READY · load the track again to use them'
-      : busy ? jobText(job)
-        : job?.state === 'error' ? `no stems: ${job.text || job.reason}` : 'no stems yet · about 30 s on the GPU';
+    : i.swapping ? 'stems coming'
+      : short ? 'not enough memory for the stems'
+        : again ? 'STEMS READY · load the track again to use them'
+          : busy ? jobText(job)
+            : job?.state === 'error' ? `no stems: ${job.text || job.reason}` : 'no stems yet · about 30 s on the GPU';
 }
 
 /** Called from zeigeDeck on every deck message: cheap unless the loaded version changed. */
@@ -192,13 +207,14 @@ export function paintStemRows(now = performance.now()) {
       const soloed = isSolo(values, stem);
       const state = `${db}|${soloed}|${level}`;
       if (c.last === state) continue;
-      c.last = state;
+      const held = inHand(c.slider);
+      c.last = held ? '' : state;   // not painted under the hand: paint it once the hand is off
       c.key.classList.toggle('an', !isMuted(db));
       c.cell.classList.toggle('st-muted', isMuted(db));
       c.key.setAttribute('aria-pressed', String(!isMuted(db)));
       c.solo.classList.toggle('an', soloed);
       c.bar.style.transform = `scaleX(${level / 50})`;
-      if (document.activeElement !== c.slider) c.slider.value = String(sliderOfDb(db));
+      if (!held) c.slider.value = String(sliderOfDb(db));
       else if (db === OFF) c.slider.value = '0';
     }
   }

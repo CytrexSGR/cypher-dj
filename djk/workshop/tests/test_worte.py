@@ -165,7 +165,7 @@ def test_lade_whisper_macht_aus_dem_cachefehler_modell_fehlt(monkeypatch):
     monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=Modell))
     with pytest.raises(worte.WorteFehler) as e:
         worte.lade_whisper("large-v3")
-    assert e.value.grund == "modell_fehlt" and "Andreas" in e.value.text and "2.9 GB" in e.value.text
+    assert e.value.grund == "modell_fehlt" and "human" in e.value.text and "2.9 GB" in e.value.text
 
 
 def test_paket_fehlt(monkeypatch):
@@ -225,7 +225,7 @@ def test_ladefehler_werden_nach_ursache_benannt(monkeypatch):
     class LocalEntryNotFoundError(OSError):
         pass
     e = _lade_mit(monkeypatch, LocalEntryNotFoundError("An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache."))
-    assert e.grund == "modell_fehlt" and "Andreas" in e.text
+    assert e.grund == "modell_fehlt" and "human" in e.text
 
 
 def test_ein_wort_endet_nie_vor_seinem_start(tmp_path, capsys):

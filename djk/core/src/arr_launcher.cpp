@@ -591,7 +591,11 @@ void Arrangement::launch_kl_block(LStimme& v, const Karte& k, int64_t s0, int m,
       if (v.ps[j] < 0) continue;
       const LPass& p = lp_[v.ps[j]];
       if (p.von >= s0) {
-        if (p.nr < v.nr_next) v.nr_next = p.nr;
+        // a successor that has not started shares its number with the pass it takes over: that number is not set up a second time
+        bool bleibt = false;
+        for (int i = 0; i < ARR_LAUNCH_PAESSE_JE; ++i)
+          bleibt = bleibt || (i != j && v.ps[i] >= 0 && lp_[v.ps[i]].nr == p.nr && lp_[v.ps[i]].von < s0);
+        if (!bleibt && p.nr < v.nr_next) v.nr_next = p.nr;
         launch_pass_frei(v, j);
       }
     }
@@ -605,7 +609,7 @@ void Arrangement::launch_kl_block(LStimme& v, const Karte& k, int64_t s0, int m,
     for (int j = 0; j < ARR_LAUNCH_PAESSE_JE; ++j) {
       if (v.ps[j] < 0) continue;
       LPass& p = lp_[v.ps[j]];
-      if (p.s.ab_aus >= 0) continue;
+      if (p.s.ab_aus >= 0 || p.von >= s0) continue;   // one not yet started has just been set up with this map
       if (p.ende <= s0 + ARR_WARP_FRIST + ARR_NAHT) continue;   // plays out with the old map
       const int64_t nr = p.nr;
       const int64_t von = s0 + ARR_WARP_FRIST;
@@ -804,7 +808,7 @@ void Arrangement::launch_tauschen(const ArrSnapshot* neu, int64_t s) {
     if (!t.belegt) continue;
     int idx = -1;
     for (int i = 0; i < ARR_SPUREN && t.kennung != 0; ++i)
-      if (neu->spur[i].kennung == t.kennung && neu->spur[i].n_zellen > 0) idx = i;   // as launch_spur_suchen: a track without cells is gone
+      if (neu->spur[i].kennung == t.kennung) idx = i;   // a track that keeps its id stays, also without cells: what plays goes on as an orphan
     if (idx < 0) {   // the track is gone: its voices end at s (a tail would sound in a bus index that belongs to something else now), a pending launch is dropped
       launch_spur_beenden(t, s, true);
       continue;

@@ -8,6 +8,8 @@ import { livePlayer } from './support/project.mjs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { tmpOrdner } from './support/project.mjs';
 import { presetArt, presetZeilen, sollWerte, geaendert, planZuBefehle, speicherKoerper, knopfName } from '../public/maschine/preset_choice_model.js';
+import { installiere, attrappe } from './helpers/pages_mock.mjs';
+import { bauePresetWahl } from '../public/maschine/preset_choice.js';
 
 const werk = new PresetSpeicher({ nutzer: '/nonexistent-preset-wahl' });
 const liste = werk.liste();
@@ -66,6 +68,21 @@ test('the apply plan of a machine track: device change plus the kit of the cells
   assert.equal(knopfName('knob7'), 'k7');
 });
 
+// A lane holds a value for every step. The steps without a lock stood at the old sound after a preset pick, so the preset was not heard on them.
+test('the apply plan on a track with a locked step: the lock stays, the other steps go with the preset', () => {
+  const cell = (extra) => ({ name: 'c', farbe: 1, art: 'midi', laenge_beats: 4, noten: [0, 1, 2].map((beat) => ({ id: `n${beat}`, beat, ton: 60, vel: 100, laenge: 0.25 })), ...extra });
+  const lane = (...w) => [{ ziel: 'geraet.k9', punkte: w.map((wert, i) => ({ beat: i, wert, form: 'sprung' })) }];
+  const plan = { befehle: [{ befehl: 'spur_aendern', spur_id: 's', geraet: { parameter: { k9: 1, k4: 0.3 } } }] };
+  const run = (geraet, z, grund = { k9: 0, k4: 0.5 }) => planZuBefehle(plan, { id: 's', geraet, mzellen: [z] }, [1], { knob9: 1, knob4: 0.3 }, grund)[1].zelle;
+  const points = (z) => z.huellkurven?.[0].punkte.map((q) => q.wert);
+  assert.deepEqual(points(run({}, cell({ huellkurven: lane(0, 0.75, 0) }))), [1, 0.75, 1], 'the old sound was the default of the panel');
+  assert.deepEqual(points(run({ parameter: { k9: 0.5 } }, cell({ huellkurven: lane(0.5, 0.75, 0.5) }))), [1, 0.75, 1], 'the value of an earlier preset, picked before the pattern');
+  assert.deepEqual(points(run({ parameter: { k9: 0.5 } }, cell({ regler: { k9: 0.25 }, huellkurven: lane(0.25, 0.75, 0.25) }))), [1, 0.75, 1], 'the kit of the pattern');
+  assert.equal(run({}, cell({ huellkurven: lane(0, 1, 0) })).huellkurven, undefined, 'a lock on what the preset sets is none any more');
+  assert.deepEqual(points(run({}, cell({ huellkurven: lane(0, 0.75, 0) }), null)), [0, 0.75, 0], 'a face without locks per step leaves the lanes');
+  assert.deepEqual(run({}, cell({ regler: { k2: 0.4 } })).regler, { k2: 0.4, k9: 1, k4: 0.3 });
+});
+
 test('modified: a knob the preset sets that sounds elsewhere; knobs it does not name never count', () => {
   const { q, s } = lowlineProjekt();
   const preset = werk.lies('werk', 'baukasten', 'lowline-stimme-accent-bass');
@@ -94,4 +111,31 @@ test('save body: knobs k<n> -> knob<n>, description from a preset of the same vo
   const r = s.speichere(k);
   assert.equal(r.slug, 'mine');
   assert.equal(s.liste().find((e) => e.slug === 'mine').graph, 'lowline-stimme');
+});
+
+// A free box track, TAKT-16 and an RB-338 unit have no SAVE AS PRESET (speichern: false). The list was dropped on every open, so the empty chooser hid itself
+// and closed again before the read answered: the PRESET key never opened.
+test('the chooser without SAVE AS PRESET opens at once, stays open over the re-read and shows what was saved meanwhile', async () => {
+  installiere();
+  const warte = () => new Promise((ok) => setImmediate(ok));
+  let antwort = liste;
+  const holen = async () => { await warte(); return { status: 200, j: antwort }; };
+  const ctx = { platz: 1, stand: () => ({ spuren: [{ spur_id: 's1', werte: {} }] }), projekt: () => ({ spuren: [bk('dub-siren')] }) };
+  const wahl = bauePresetWahl({ ctx, nr: () => 1, slots: () => [], speichern: false, holen });
+  attrappe.body.append(wahl.knoten);
+  const knopf = wahl.knoten.querySelector('.pw-knopf'), menue = wahl.knoten.querySelector('.pw-liste');
+  const namen = () => menue.querySelectorAll('.pw-eintrag').map((e) => e.textContent);
+  wahl.zeichne(); await warte(); await warte();
+  assert.equal(wahl.knoten.hidden, false);
+  antwort = [...liste, { herkunft: 'nutzer', geraet: 'baukasten', graph: 'dub-siren', slug: 'my-siren', name: 'My Siren', tags: [] }];
+  knopf.click();
+  const sofort = () => [knopf.getAttribute('aria-expanded'), menue.hidden, wahl.knoten.hidden];
+  assert.deepEqual(sofort(), ['true', false, false], 'open before the re-read answers');
+  assert.equal(namen().length, vonGraph('dub-siren').length);
+  await warte(); await warte();
+  assert.deepEqual(sofort(), ['true', false, false]);
+  assert.ok(namen().includes('My Siren'), 'a preset saved elsewhere shows');
+  knopf.click();
+  assert.deepEqual(sofort(), ['false', true, false]);
+  wahl.schliesse();
 });

@@ -1,0 +1,89 @@
+{
+ "machine": "fx-level-keeper",
+ "schemas": {
+  "fx-level-keeper.hand": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "target": {
+     "label": "Target",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "TARGET",
+     "note": "The loudness the slow hand steers towards"
+    },
+    "range": {
+     "label": "Range",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "RANGE",
+     "note": "How far the gain may move up or down at most"
+    },
+    "speed": {
+     "label": "Speed",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "SPEED",
+     "note": "How fast the gain moves; the way down is three times as fast as the way up"
+    },
+    "hold": {
+     "label": "Hold",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "HOLD",
+     "note": "How easily the gain stands still when the music drops into a break"
+    }
+   }
+  },
+  "fx-level-keeper.aus": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "low": {
+     "label": "Low weight",
+     "kind": "continuous",
+     "role": "setup",
+     "note": "How much the bass counts in the measured loudness"
+    },
+    "ceiling": {
+     "label": "Ceiling",
+     "kind": "continuous",
+     "role": "setup",
+     "note": "The level nothing passes; a fast limiter after the gain"
+    },
+    "trim": {
+     "label": "Trim",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "TRIM",
+     "note": "Gain by hand after the slow hand and before the ceiling"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "MIX",
+     "note": "Balance between the untouched sound and the levelled one"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "hand": {
+   "schema": "fx-level-keeper.hand"
+  },
+  "aus": {
+   "schema": "fx-level-keeper.aus"
+  }
+ }
+}

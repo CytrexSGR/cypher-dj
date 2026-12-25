@@ -13,14 +13,14 @@ function rig() {
     release: (url) => { r.released.push(url); },
     observe: (el, cb) => { r.vis.set(el, cb); return () => r.vis.delete(el); },
     hidden: () => r.hidden, onVisibility: (cb) => { r.onVis = cb; }, onLeave: (cb) => { r.onGone = cb; },
-    setTimer: (fn, ms) => { const h = { fn, ms }; r.timers.push(h); return h; },
+    setTimer: (fn, ms) => { const h = { fn, ms, at: r.clock + ms }; r.timers.push(h); return h; },
     clearTimer: (h) => { r.timers = r.timers.filter((x) => x !== h); },
     now: () => r.clock, holder: 'pg',
   });
   r.tick = async () => {
-    const h = [...r.timers].sort((a, b) => a.ms - b.ms)[0];
+    const h = [...r.timers].sort((a, b) => a.at - b.at)[0];
     r.timers = r.timers.filter((x) => x !== h);
-    r.clock += h.ms;
+    r.clock = h.at;
     await h.fn();
   };
   r.run = async (n) => { for (let i = 0; i < n && r.timers.length; i++) await r.tick(); };
@@ -102,6 +102,28 @@ test('tap feed: a picture that is opened on purpose (front) comes before the one
   await r.run(4);
   assert.equal(a.last().state, 'live');
   assert.equal(b.last().state, 'live');
+});
+
+test('tap feed: with one tap free at the server the point that ranks higher gets it, also when the other one asked first', async () => {
+  const r = rig();
+  const leases = new Map();
+  let seen = 0;
+  r.answer = (tap, q) => {
+    for (; seen < r.released.length; seen++) leases.delete(new URLSearchParams(r.released[seen].split('?')[1]).get('holder'));
+    const holder = q.get('holder');
+    if (!leases.has(holder) && leases.size >= 1) return { status: 409, j: { fehler: 'no_free_slot', tap, taps: [{ tap: 'master', viewers: 1 }, { tap: [...leases.values()][0], viewers: 1 }] } };
+    leases.set(holder, tap);
+    return { status: 200, j: { tap, state: 'live', w: r.clock + 1, silent: false } };
+  };
+  const low = r.view('deck/1', { front: true }), high = r.view('deck/2', { front: true });
+  low.show(true); high.show(true);
+  await r.run(8);
+  assert.deepEqual([...leases.values()], ['deck/2']);
+  assert.equal(high.last().state, 'live');
+  assert.equal(low.last().state, 'busy', 'never the old data of a point that was given back');
+  await r.run(60);
+  assert.equal(r.released.length, 1, 'the two do not take the tap from each other again');
+  assert.equal(high.last().state, 'live');
 });
 
 test('tap feed: closing the last picture of a point gives the lease back; hiding the tab gives back both', async () => {

@@ -186,6 +186,9 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
       quittung(c.id, c.quelle, 3, sample_, beat0);
       return;
     }
+    case Befehl::ARR_ROLL:   // note repeat (§4.11 /k/arr/roll, core_roll.cpp)
+      roll_befehl(c, beat0);
+      return;
     case Befehl::ARR_STIFT: {   // kraken patch field (§4.11 /k/arr/stift); the net thread checks the same, this is the backstop
       if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) return ab("ki_gestoppt");
       if (c.nr < 1 || c.nr > ARR_SPUREN) return ab("spur_bereich");

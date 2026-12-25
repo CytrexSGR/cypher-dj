@@ -2,7 +2,8 @@
 // waiting slot blinks), and the compact strip of the track (MUTE and MIX, writes POST /maschine/kanal {platz, ziel: nr}). A click on the row outside the strip
 // selects the track. Rows are built once per track count and updated in place. The stand entry is `stand().spuren[i].lauf` (a stand without per-track `lauf`
 // falls back to the machine's `lauf`), `stand().spuren[i].kette` (a running chain, shown as text) and `stand().kanal[nr]` for the strip.
-// baueSpurenSpalte(slot, { sende, platz, melde?, stand() -> MEintrag | null, gewaehlt() -> 1..n, waehle(nr) }) -> { zeichne(), schliesse() }.
+// baueSpurenSpalte(slot, { sende, platz, melde?, stand() -> MEintrag | null, gewaehlt() -> 1..n, waehle(nr), name?(nr) -> text shown where a track
+// has no sample }) -> { zeichne(), schliesse() }.
 import { el } from '../page_state.js';
 import { baueKanal } from './channel.js';
 import { pultPlaceIds } from '../pult.js';
@@ -45,7 +46,8 @@ export function baueSpurenSpalte(slot, opt) {
     for (const z of zeilen) {
       const s = spuren[z.nr - 1];
       z.name.title = s?.name || `${pultPlaceIds[platz - 1]}.${z.nr}`;
-      z.klang.textContent = s?.sample ?? ''; z.klang.title = s?.sample ?? ''; z.klang.hidden = !s?.sample;
+      const was = s?.sample ?? opt.name?.(z.nr) ?? '';   // the sample of the track, else the instrument of a free box
+      z.klang.textContent = was; z.klang.title = was; z.klang.hidden = !was;
       const l = s?.lauf ?? e?.lauf ?? null;
       z.lauf.textContent = l?.muster ? String(l.muster) : '·';
       z.lauf.classList.toggle('wartend', l?.wartend?.muster != null);

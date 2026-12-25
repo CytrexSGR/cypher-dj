@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { kollektionenHtml, loesePosten, bindeKollektionen } from '../public/collections.js';
 import { zeigeKollektionsMenue } from '../public/browser/kollektion_menue.js';
-import { boxenZeilen, ladeBoxen, ladeBox, LADE_PLAETZE, werkboxenText, legeWerkboxen } from '../public/browser/sektion_boxes.js';
+import { boxenZeilen, ladeBoxen, ladeBox, ladeGenres, LADE_PLAETZE, werkboxenText, legeWerkboxen } from '../public/browser/sektion_boxes.js';
+import { neuerSchreiber } from '../public/maschine/write.js';
 
 const host = (antworten = {}) => {
   const g = { posts: [], meldungen: [], gets: [] };
@@ -25,7 +26,7 @@ test('LOAD C posts the place; a 409 answer shows its text', async () => {
   let h = host();
   const r = await ladeBox(h, { slug: 'acid', name: 'Acid box' }, 3);
   assert.equal(r.status, 'ok');
-  assert.deepEqual(h.posts, [['/maschine/modul', { slug: 'acid', platz: 3 }]]);
+  assert.deepEqual(h.posts, [['/maschine/modul', { slug: 'acid', platz: 3, ersetzen: true }]]);
   h = host({ '/maschine/modul': { status: 409, j: { fehler: 'platz_belegt', text: 'place 3 is occupied' } } });
   const f = await ladeBox(h, { slug: 'acid', name: 'Acid box' }, 3);
   assert.equal(f.status, 'fehler');
@@ -80,7 +81,7 @@ test('LOAD C on a collection row posts /maschine/modul with place 3', async () =
   const knopf = { dataset: { kollAktion: 'box-laden', kollI: '0', kollPlatz: '3' }, disabled: false };
   for (const f of w.h.click) f({ target: { closest: (q) => (q === '[data-koll-aktion]' ? knopf : null) } });
   await new Promise((r) => setImmediate(r));
-  assert.deepEqual(posts, [['/maschine/modul', { slug: 'acid', platz: 3 }]]);
+  assert.deepEqual(posts, [['/maschine/modul', { slug: 'acid', platz: 3, ersetzen: true }]]);
 });
 
 test('right click on a box adds {art: box, slug}; a collection that holds it is disabled', async () => {
@@ -100,6 +101,28 @@ test('werkboxenText: made, there already, nothing', () => {
   assert.equal(werkboxenText({ angelegt: [{}], vorhanden: [] }), 'Made 1 factory box');
   assert.equal(werkboxenText({ angelegt: [], vorhanden: [{}, {}] }), 'All 2 factory boxes are there already');
   assert.equal(werkboxenText({ angelegt: [], vorhanden: [] }), 'No factory boxes found for RAWLINE');
+});
+
+test('factory boxes come grouped by genre and LOAD names the box by werk', async () => {
+  const h = host({ '/maschine/werkboxen': { status: 200, j: { boxes: [{ id: 'a-1', name: 'One', genre: 'techno', bpm: 138, typ: 'takt16' },
+    { id: 'b-2', name: 'Two', genre: 'acid', bpm: 136, typ: 'frei' }, { id: 'c-3', name: 'Three', genre: 'techno', bpm: null, typ: 'frei' }] } } });
+  const genres = await ladeGenres(h);
+  assert.deepEqual(genres.map(([g, z]) => [g, z.map((b) => b.text)]), [['techno', ['One, 138 BPM, TAKT-16', 'Three']], ['acid', ['Two, 136 BPM']]]);
+  await ladeBox(h, genres[0][1][0], 2);
+  assert.deepEqual(h.posts.at(-1), ['/maschine/modul', { werk: 'a-1', platz: 2, ersetzen: true }]);
+  assert.deepEqual(await ladeGenres(host({ '/maschine/werkboxen': { status: 404 } })), []);
+});
+
+test('a box made for another tempo says so behind the line of LOAD, and the writer of a place says it too', async (t) => {
+  const note = 'One is made for 138 BPM, the studio runs at 120';
+  const h = host({ '/maschine/modul': { status: 200, j: { ok: true, tempo_note: note } } });
+  await ladeBox(h, { werk: 'a-1', name: 'One' }, 3);
+  assert.equal(h.meldungen.at(-1)[0], `Loaded One onto place C. ${note}`);
+  const lines = [], alt = globalThis.fetch;
+  t.after(() => { globalThis.fetch = alt; });
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ ok: true, tempo_note: note }) });
+  await neuerSchreiber({ melde: (...x) => lines.push(x) }).sende('/maschine/modul', { werk: 'a-1', platz: 3 });
+  assert.deepEqual(lines, [[note]]);
 });
 
 test('legeWerkboxen posts the voice type and tells the result; a refusal shows its text', async () => {

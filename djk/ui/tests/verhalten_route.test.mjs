@@ -184,6 +184,17 @@ test('restore: a second server on the state file has the same switch, roles, bas
   assert.equal((await s2.lage()).takt, vorher.takt, 'a missed boundary is skipped, not computed');
 });
 
+test('a clock that begins again: the boundary is anchored anew and the next bar step runs', T, async (t) => {
+  const s = await aufbau(t, 'vh14', 54);
+  assert.equal((await s.setze({ ...FOLGT5, an: true })).code, 200);
+  await s.takt();
+  const vorher = (await s.lage()).takt;
+  tackt(s.o, 8.5);   // the core was restarted without a state: the beat starts again at 0
+  assert.ok(await bis(() => s.o.verhalten.naechsteGrenze === 16, 5000), `anchored on the new clock, not ${s.o.verhalten.naechsteGrenze}`);
+  await s.takt();
+  assert.equal((await s.lage()).takt, vorher + 1);
+});
+
 test('refusals name what would have worked; the swarm and the layer exclude each other', T, async (t) => {
   const s = await aufbau(t, 'vh7', 47);
   let r = await s.setze({ strom: 5, rolle: 'wild' });
@@ -251,4 +262,73 @@ test('ride: kopplung moves per bar to the target and the ride ends; the page is 
   assert.equal(s.o.verhaltenGreife('modul/strudel/5/verhalten/eigensinn', 0), true);
   assert.ok(await bis(async () => (await s.lage()).stroeme[0].eigensinn === 0, 10000), 'the knob target reached the layer');
   assert.equal(s.o.verhaltenGreife('modul/strudel/nix', 1), false);
+});
+
+test('the layer only shifts: phase offset and fade start of the pattern stay, on the shifted write and on the write back', T, async (t) => {
+  const s = await aufbau(t, 'vh13', 53);
+  fs.writeFileSync(path.join(s.ordner(5), 'strom1.von.json'), JSON.stringify({ von: 'andreas', zeit: Date.now(), versatz: 65 }));
+  s.o.musterAnkerTakt.set(5, 20);   // bar 20 = beat 76
+  assert.equal((await s.setze({ ...FOLGT5, an: true })).code, 200);
+  let l = await s.lage();
+  for (let i = 0; i < 8 && l.stroeme[0].stufe === 0 && l.stroeme[0].mikro === 0; i++) { await s.takt(); l = await s.lage(); }
+  assert.ok(istHuelle(s.text(5), HAT), s.text(5));
+  assert.deepEqual([s.von(5).versatz, s.von(5).anker, s.o.musterAnkerTakt.get(5)], [65, 76, 20]);
+  assert.equal((await s.post('/verhalten', { aktion: 'stopp' }, CYPHER)).code, 200);
+  assert.equal(s.text(5), HAT);
+  assert.deepEqual([s.von(5).versatz, s.von(5).anker, s.o.musterAnkerTakt.get(5)], [65, 76, 20]);
+});
+
+const verschoben = async (s) => {   // bar steps until stream 5 stands shifted
+  let l = await s.lage();
+  for (let i = 0; i < 8 && l.stroeme[0].stufe === 0 && l.stroeme[0].mikro === 0; i++) { await s.takt(); l = await s.lage(); }
+  assert.ok(istHuelle(s.text(5), HAT), s.text(5));
+};
+
+test('Stop Cypher takes the shift of the layer off a base that Cypher wrote', T, async (t) => {
+  const s = await aufbau(t, 'vh10', 50);
+  s.schreibe(5, HAT, 'cypher');
+  assert.equal((await s.setze({ ...FOLGT5, an: true })).code, 200);
+  await verschoben(s);
+  s.o.setzeKiGestoppt(true);
+  assert.ok(await bis(() => s.text(5) === HAT), `the base is back: ${s.text(5)}; ${JSON.stringify(s.log.filter((x) => x.typ === 'verhalten_zurueck_fehler'))}`);
+  assert.equal(s.von(5).schreiber, undefined);
+  assert.equal(s.von(5).von, 'cypher', 'the file still names who wrote the pattern');
+  assert.ok(await bis(async () => (await s.lage()).an === false), 'the layer is off');
+  const r = await s.setze({ an: true });
+  assert.deepEqual([r.code, r.j.fehler], [409, 'ki_gestoppt'], 'Cypher turns nothing on while it is stopped');
+  const g = await s.post('/strudel/gruppe', { muster: [{ strom: 5, text: 's("cp*4")' }], rueckschreiben: true }, CYPHER);
+  assert.deepEqual([g.code, g.j.fehler], [409, 'ki_gestoppt'], 'no request body gets past the stop');
+  assert.equal(s.text(5), HAT);
+});
+
+test('role aus on a stream with AUTO off takes the shift off, the file of Cypher included', T, async (t) => {
+  const s = await aufbau(t, 'vh11', 51);
+  s.schreibe(5, HAT, 'cypher');
+  assert.equal((await s.setze({ ...FOLGT5, an: true })).code, 200);
+  await verschoben(s);
+  fs.writeFileSync(path.join(s.ordner(5), 'autonom.json'), JSON.stringify({ an: false }));
+  assert.equal((await s.setze({ strom: 5, rolle: 'aus' })).code, 200);
+  assert.equal(s.text(5), HAT);
+  assert.equal(s.von(5).schreiber, undefined);
+});
+
+test('a check that does not finish changes nothing and is asked again on the next bar', T, async (t) => {
+  const s = await aufbau(t, 'vh12', 52);
+  assert.equal((await s.setze({ ...FOLGT5, an: true })).code, 200);
+  s.schreibe(5, 's("cp*4")');
+  const limit = process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS;
+  process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '1';
+  try {
+    await s.takt();
+    const l = await s.lage();
+    assert.notEqual(l.stroeme[0].zustand, 'pausiert', JSON.stringify(l.stroeme[0]));
+    assert.equal(s.text(5), 's("cp*4")', 'the new pattern is not overwritten by the old base');
+    const r = await s.setze({ strom: 6, rolle: 'folgt' });
+    assert.deepEqual([r.code, r.j.fehler, r.j.strom], [503, 'check_unfinished', 6], JSON.stringify(r.j));
+    assert.equal((await s.lage()).stroeme.length, 1, 'nothing changed');
+  } finally { process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = limit; }
+  await s.takt();
+  const l = await s.lage();
+  assert.equal(l.stroeme[0].basis, 's("cp*4")');
+  assert.equal(l.stroeme[0].zustand, 'laeuft');
 });

@@ -10,6 +10,8 @@ import { KOPF, dekodiereKopf, entquantisiere, rechneUndCache, welleCacheName } f
 import { lade, sha1ErsteMib } from '../cues/store.ts';
 import { hotcueDatei, leseHotcues, leseRaster, rasterDatei } from '../ui/deck_operation.ts';
 import { viertelZuSekunde } from '../ui/inhalt/time.ts';
+import { korrigierteWerte } from '../ui/inhalt/leser.ts';
+import type { Umschlag } from '../ui/inhalt/envelope.ts';
 import { probe as echteProbe, entscheide } from './formate.ts';
 import type { Probe } from './formate.ts';
 import { zeitbasis, VERSATZ_SAMPLES } from './zeitbasis.ts';
@@ -33,7 +35,7 @@ export interface QuellenZugang {
   katalogSha(sha: string): Zeile | null;               // real: Katalog.eintrag(sha) (it also finds a track by one of its sibling shas)
   sammlungListe(art?: string): { slug: string; name: string; art: string }[];   // real: Sammlungen.liste
   sammlung(slug: string): { posten: { id?: string; art: string; material_id: string }[]; name: string };   // real: Sammlungen.lies, track postings
-  inhalt(sha: string, art: 'beats' | 'abschnitte' | 'tempo'): { eintraege: Record<string, unknown>[] } | null;   // real: InhaltZugang.liesSync
+  inhalt(sha: string, art: 'beats' | 'abschnitte' | 'tempo' | 'tonarten'): { eintraege: Record<string, unknown>[] } | null;   // real: InhaltZugang.liesSync
   datei(pfad: string): { groesse: number; mtimeMs: number } | null;   // stat of a source file (fake: table)
   welleLesen(sha: string, pfad: string, info: { groesse: number; mtimeMs: number }): Buffer | null;   // cache lookup, read only
   welleRechnen(sha: string, pfad: string): Promise<Buffer>;                                          // compute into the export-owned cache
@@ -472,7 +474,11 @@ export async function baueSatz(
 
   // grid: the studio's flags, the tempo map, the time base of the file's kind
   const versatz = opt.versatzSamples ?? VERSATZ_SAMPLES;
-  const katalogBpm = zahl(zeile.bpm) && zeile.bpm > 0 && halbaufFest(zeile.bpm * 100) <= 65535 ? halbaufFest(zeile.bpm * 100) : null;
+  // his corrections of key and tempo win over the catalog row
+  const hand = korrigierteWerte(z.inhalt(zeile.sha, 'tonarten') as Umschlag | null, z.inhalt(zeile.sha, 'tempo') as Umschlag | null,
+    p.dauer_s > 0 ? p.dauer_s : zeile.dauer_s ?? 0);
+  const tafelBpm = hand.bpm ?? zeile.bpm;
+  const katalogBpm = zahl(tafelBpm) && tafelBpm > 0 && halbaufFest(tafelBpm * 100) <= 65535 ? halbaufFest(tafelBpm * 100) : null;
   const zeit = (s: number): number => zeitbasis(s, p, versatz).ms;              // the one time base closure: grid and every cue use it
   const gitter = rasterAus(z.inhalt(zeile.sha, 'beats')?.eintraege, z.inhalt(zeile.sha, 'tempo')?.eintraege, zeit,
     katalogBpm === null ? null : katalogBpm / 100);
@@ -525,7 +531,7 @@ export async function baueSatz(
     sha: zeile.sha, id: ctx.id, artwork_id: bild !== null && ctx.vorgabe ? ctx.vorgabe.artwork_id : 0,
     titel, kuenstler: oderNull(zeile.kuenstler), album: oderNull(zeile.release), genre: oderNull(zeile.genre), label: oderNull(zeile.label),
     remixer: oderNull(zeile.remixer), mix_name: oderNull(zeile.mix), jahr: jahrVon(zeile.jahr), kommentar: null,
-    bpm_x100: bpm, tonart: oderNull(zeile.camelot),
+    bpm_x100: bpm, tonart: hand.camelot ?? oderNull(zeile.camelot),
     dauer_s: p.dauer_s > 0 ? p.dauer_s : zahl(zeile.dauer_s) ? halbauf(zeile.dauer_s) : 0,
     rate_hz: p.rate_hz, bits: p.bits, bitrate_kbps: p.bitrate_kbps, groesse: info.groesse, dateityp: urteil.dateityp,
     quelle_pfad: pfad, stick_pfad: stick, anlz_ordner: ordner,

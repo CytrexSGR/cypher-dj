@@ -89,7 +89,7 @@ const keins = (grund?: string): FelderDatei => ({ v: 1, instrument: { art: 'kein
 export function felderTabelleVon(i: StromInstrument, bkRegler: BkRegler, zeilen: readonly SurgeZeile[] = VORGABE_ZEILEN): FelderDatei {
   if (i.graph) {
     const b = bkRegler(i.graph) ?? { namen: {}, bereiche: {} };
-    const t = felderVon({ art: 'graph', id: i.graph, namen: b.namen, bereiche: b.bereiche });
+    const t = felderVon({ art: 'graph', id: i.graph, titel: b.titel, namen: b.namen, bereiche: b.bereiche });
     return { ...t, instrument: { ...t.instrument, huelle: huelleVon(b) } };
   }
   if (i.surge) {

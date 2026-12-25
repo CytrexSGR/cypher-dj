@@ -374,11 +374,16 @@ class Lauf:
     def _fenster_zu(self) -> bool:
         return self.bis is not None and self._uhr() >= self.bis
 
+    def _pause_pressed(self) -> None:
+        """The pause file holds the run: the waiting counts from now, not from an earlier pause or from the start of the machine."""
+        with self._m:
+            if self._pause_grund is None:
+                self._pause_grund, self._pause_seit = "pause", time.monotonic()
+
     def _takt(self) -> None:
         """The beat of the main thread: pause file, end of the window, silence gate."""
         if (self.ordner / pfade.PAUSE).exists():
-            with self._m:
-                self._pause_grund = self._pause_grund or "pause"
+            self._pause_pressed()
             self._fremd()
             self.anhalten()
         elif self._fenster_zu():
@@ -635,8 +640,8 @@ class Lauf:
             self._journal(ereignis="start", jobs=self.jobs, nacht=self.nacht, bis=_iso(self.bis), pid=os.getpid())
             self._vorbereiten()
             if (self.ordner / pfade.PAUSE).exists() or self._fenster_zu():
-                with self._m:
-                    self._pause_grund = "pause" if (self.ordner / pfade.PAUSE).exists() else None
+                if (self.ordner / pfade.PAUSE).exists():
+                    self._pause_pressed()
                 self._abschluss()
                 return 0
             try:

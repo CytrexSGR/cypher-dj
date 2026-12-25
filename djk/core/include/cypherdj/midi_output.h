@@ -29,7 +29,10 @@ AllAusPlan::Ergebnis device_port_zyklus(AllAusPlan& plan, int64_t jetzt_ns, cons
     const uint32_t bis = i < m.n ? m.ev[idx[i]].t : n;
     for (; c < uhr.n && uhr.ev[c].t <= bis; ++c)
       if (uhr.ev[c].t < n) schreibe(uhr.ev[c].t, &uhr.ev[c].b, 1);
-    if (i < m.n && m.ev[idx[i]].t < n) schreibe(m.ev[idx[i]].t, m.ev[idx[i]].b, 3);
+    if (i < m.n && m.ev[idx[i]].t < n) {   // program change and channel pressure are two bytes long, everything else here three
+      const uint8_t art = m.ev[idx[i]].b[0] & 0xF0;
+      schreibe(m.ev[idx[i]].t, m.ev[idx[i]].b, art == 0xC0 || art == 0xD0 ? 2 : 3);
+    }
   }
   return r;
 }

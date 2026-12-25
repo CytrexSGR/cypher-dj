@@ -7,6 +7,7 @@ import { oeffneFensterRoh, FENSTER_GESPERRT } from './window_open.js';
 import { graphenGeladen, graphenInfo, hostNamen, kanalAdapter } from './graphs_view.js';
 import { zeichne } from './controls_view.js';
 import { knopfNamen } from './effects.js';
+import { esc } from './util.js';
 import { stromKanal, stromName } from './kanaele.js';
 import { fokus, istSynthKanal, neueStimmenQuelle } from './controller_fokus.js';
 import { instanzen } from './instanzen.js';
@@ -45,7 +46,7 @@ function baueKnoepfe(feld, k) {
   feld.dataset.fuer = name;
   const namen = knopfNamen(graphenInfo.graphen, name);
   if (!namen) { feld.innerHTML = `<span class="sound-hinweis">${k === stromKanal(SAMPLE_KIT) ? 'sample kit: the pattern names the sounds' : 'host instrument: its panel is under INSTRUMENTS'}</span>`; return; }
-  feld.innerHTML = namen.map(([nr, n]) => `<div class="sound-knopf"><div class="knopf" data-bk="k${nr}" data-ctl-pfad="${k}/bk/${nr}" role="slider" tabindex="0" aria-label="${n}" title="${n} · drag up/down, wheel, shift = fine">${KNOPF_SVG}</div><span>${n}</span></div>`).join('');
+  feld.innerHTML = namen.map(([nr, n]) => `<div class="sound-knopf"><div class="knopf" data-bk="k${nr}" data-ctl-pfad="${k}/bk/${nr}" role="slider" tabindex="0" aria-label="${esc(n)}" title="${esc(n)} · drag up/down, wheel, shift = fine">${KNOPF_SVG}</div><span>${esc(n)}</span></div>`).join('');
   for (const el of $$('.knopf', feld)) bindeKnopf(el, k);
   zeigeWerte(feld, k);
 }

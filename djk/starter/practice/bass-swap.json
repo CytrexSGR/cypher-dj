@@ -1,0 +1,14 @@
+{
+  "id": "bass-swap",
+  "kind": "swap",
+  "name": "Bass swap",
+  "how": "On the one, one key with each hand: K at LOW on channel {a} and on channel {b}.",
+  "bpm": 147,
+  "fader_db": -6,
+  "places": [{ "werk": "schranz-147" }, { "werk": "schranz-150" }],
+  "levels": [
+    { "tol": 0.25, "count": true, "lamp": true },
+    { "tol": 0.125, "count": false, "lamp": true },
+    { "tol": 0.125, "count": false, "lamp": false }
+  ]
+}

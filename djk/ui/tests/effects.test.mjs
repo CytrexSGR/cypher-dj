@@ -102,7 +102,9 @@ test('S5r bkKnobListe: only the knobs the graph defines, value from the control 
   // no graph, no knobs: there is no "Knob 1..8" row list any more
   for (const k of ['deck/2', 'pad/1', stromKanal(1)]) assert.deepEqual(bkKnobListe(k, {}), [], k);
   // channels with an instrument host block (Knob 1..8 through /klang) get none here
-  for (const k of ['erz/4', 'bus/1', 'master']) assert.deepEqual(bkKnobListe(k, {}, { graph: g }), [], k);
+  for (const k of ['erz/4', 'bus/1']) assert.deepEqual(bkKnobListe(k, {}, { graph: g }), [], k);
+  // an effect chain has them in every slot, also on the master and the loop player
+  for (const k of ['deck/2.2', 'place/5.4', 'loops/1.3', 'master', 'master.2']) assert.deepEqual(bkKnobListe(k, {}, { graph: g }).map((x) => x.pfad), [1, 3, 4].map((n) => `${k}/bk/${n}`), k);
 });
 
 test('S5r no placeholder names: a knob without a name gets the substitute "Param n", never "Knob n"; knobs follow regler_namen and the ranges of the panel answer', () => {
@@ -153,8 +155,8 @@ test('S12 bkKnobListe: erz/3 with a loaded graph lists the knobs it defines, nam
 
 test('S12 graphWahlOptionen: first option "—", instruments only on erz/2, erz/3, effects only on deck, master and fx returns, none on erz/1', () => {
   const namen = (k, geladen) => graphWahlOptionen(k, GRAPHEN, geladen).map((o) => o.wert);
-  assert.deepEqual(namen('erz/3'), ['', 'sampler-fairlight', 'saite']);
-  assert.deepEqual(namen('erz/2'), ['', 'sampler-fairlight', 'saite']);
+  assert.deepEqual(namen('erz/3'), ['', 'saite', 'sampler-fairlight']);   // ordered by the title (here the file name)
+  assert.deepEqual(namen('erz/2'), ['', 'saite', 'sampler-fairlight']);
   assert.deepEqual(namen('deck/1'), ['', 'fx-bandecho', 'fx-takt-pump']);
   assert.deepEqual(namen('fx/3'), ['', 'fx-bandecho', 'fx-takt-pump']);
   assert.deepEqual(namen('fx/4'), ['', 'fx-bandecho', 'fx-takt-pump']);
@@ -163,7 +165,7 @@ test('S12 graphWahlOptionen: first option "—", instruments only on erz/2, erz/
   assert.equal(graphWahlOptionen('erz/3', GRAPHEN)[0].text, 'Surge XT', 'the empty entry of erz/2, erz/3 is the host');
   assert.equal(graphWahlOptionen('deck/1', GRAPHEN)[0].text, '—', 'effects keep the dash');
   const o = graphWahlOptionen('erz/3', GRAPHEN, 'saite');
-  assert.deepEqual(o.map((x) => x.gewaehlt), [false, false, true]);
+  assert.deepEqual(o.map((x) => x.gewaehlt), [false, true, false]);
   assert.equal(graphWahlOptionen('erz/3', GRAPHEN, '')[0].gewaehlt, true, 'nothing loaded: the host entry is chosen');
   // a loaded graph that is not in the list (file gone) still shows up, so the picker does not lie
   const fremd = graphWahlOptionen('erz/3', GRAPHEN, 'weg');
@@ -320,7 +322,7 @@ import { INSTRUMENT_STROEME, kanalVonStrom, BK_STROEME } from '../../contract/st
 test('S18 graphWahlOptionen: erz/5..7 and erz/9, erz/10 list instruments only with "—" first; erz/4, erz/8, erz/1 list nothing', () => {
   for (const k of ['erz/5', 'erz/6', 'erz/7', 'erz/9', 'erz/10']) {
     const o = graphWahlOptionen(k, GRAPHEN, '');
-    assert.deepEqual(o.map((x) => x.wert), ['', 'sampler-fairlight', 'saite'], k);
+    assert.deepEqual(o.map((x) => x.wert), ['', 'saite', 'sampler-fairlight'], k);
     assert.equal(o[0].text, 'Off', k);
   }
   for (const k of ['erz/4', 'erz/8', 'erz/1']) assert.deepEqual(graphWahlOptionen(k, GRAPHEN, ''), [], k);

@@ -36,7 +36,7 @@ async function attrappe(t, start = { 0: 0.5, 1: 0.25, 2: 1 }) {
     sock: (g, befehl, ms) => import('../plugins/hostverwaltung.ts').then((m) => m.sockAnfrage(sock, befehl, ms)),
     status: () => (stand.art === null ? null : { art: stand.art, kennung: 'vst3:/x/Vital.vst3#Vital' }),
     kern: { uhr: () => ({ beat: stand.beat, bpm: stand.bpm }), laeuft: () => true },
-    proTakt: () => 4, sperre: () => stand.sperre, kiGestoppt: () => stand.gestoppt,
+    proTakt: () => 4, sperre: () => stand.sperre, kiGestoppt: () => stand.gestoppt, abbruchZahl: () => stand.abbrueche ?? 0,
     rampe: {
       jetzt: () => stand.jetzt,
       warte: async (ms) => {
@@ -117,4 +117,14 @@ test('ramp: Stop Cypher ends a ramp of Cypher without writing the end value', as
   await lp.param('bass', { werte: { 0: 1 }, takte: 1 }, 'cypher');
   await lp.warteRampen();
   assert.ok(werte[0] < 1, `stopped at ${werte[0]}`);
+});
+
+test('ramp: the abort of Cypher (abbrechen) ends a ramp of Cypher, not one of the human', async (t) => {
+  for (const quelle of ['cypher', 'andreas']) {
+    const { lp, werte, stand } = await attrappe(t, { 0: 0 });
+    stand.beiPoll = async (n) => { if (n === 20) stand.abbrueche = 1; };
+    await lp.param('bass', { werte: { 0: 1 }, takte: 1 }, quelle);
+    await lp.warteRampen();
+    assert.equal(werte[0] < 1, quelle === 'cypher', `${quelle}: ${werte[0]}`);
+  }
 });

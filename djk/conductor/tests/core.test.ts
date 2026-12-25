@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { HalloWaechter, KernAnbindung } from '../src/core.ts';
 import { jetztNs } from '../src/time.ts';
+import { baue, liesUndDekodiere, type Felder } from '../src/addresses.ts';
 import { beende, freierUdpPort, starte, warte, type Kind } from './support/process.ts';
 
 // Polls a condition (cap only bounds a real hang, never the expected path).
@@ -59,6 +60,43 @@ test('Fehlerfall Kern weg: erstes hallo 100 ms nach der letzten /uhr, dann alle 
   assert.deepEqual(h.filter((t) => t > 10000 && t < 10330), [10100, 10150, 10200, 10250, 10300]);
   // willkommen ohne folgende /uhr (Kern antwortet, Callback steht): 100 ms später wieder Suche
   assert.deepEqual(h.filter((t) => t >= 10330), [10430, 10480]);
+});
+
+// ADR 016 addendum 2026-12-24: the audio server calls nobody, the core process lives and answers every hello, and no /uhr comes.
+// The first connection comes with the welcome; after a loss the core is back with the first /uhr after its welcome, not with the
+// welcome. `clock`: when /uhr arrives; `answers`: when a core answers hello (2 ms later). Returns what was reported, with the
+// time in ms.
+function reports(w: HalloWaechter, clock: (t: number) => boolean, answers: (t: number) => boolean): [string, number][] {
+  const out: [string, number][] = [];
+  let answerAt = -1;
+  for (let t = 0; t <= 6000; t += 1) {
+    if (clock(t) && t % 5 === 0 && w.uhr(t * ms)) out.push(['back', t]);
+    if (t === answerAt && answers(t) && w.willkommen(t * ms)) out.push(['back', t]);
+    const s = w.schritt(t * ms);
+    if (s.hallo) answerAt = t + 2;
+    if (s.weg) out.push(['lost', t]);
+  }
+  return out;
+}
+
+test('a standing audio server is one loss; the core is back with the first /uhr, not with its answer to hello', () => {
+  const w = new HalloWaechter();
+  const seen = reports(w, (t) => t <= 1000 || t > 3000, () => true);
+  assert.deepEqual(seen, [['back', 2], ['lost', 1100], ['back', 3005]]);
+  assert.equal(w.zustand, 'verbunden');
+});
+
+test('a core that dies while the audio server stands stays lost', () => {
+  const w = new HalloWaechter();
+  assert.deepEqual(reports(w, (t) => t <= 1000, (t) => t < 2000), [['back', 2], ['lost', 1100]]);
+  assert.equal(w.zustand, 'suche');
+});
+
+test('a restart after a long standstill is reported as one loss and one return', () => {
+  const w = new HalloWaechter();
+  // the old core answers until 3 000 ms (killed), the new one from 3 500 ms, its clock runs from 3 600 ms
+  const seen = reports(w, (t) => t <= 1000 || t >= 3600, (t) => t < 3000 || t >= 3500);
+  assert.deepEqual(seen, [['back', 2], ['lost', 1100], ['back', 3600]]);
 });
 
 let tg: Kind;
@@ -170,6 +208,42 @@ test('a standstill of this process is no silence of the kern: its /uhr waits unr
     assert.deepEqual(zustaende, ['verbunden']);
   } finally {
     await k.stoppe();
+  }
+});
+
+// The welcome carries the sample of the core's last /uhr. A core that restarted while this process stood still answers the next hello before the watcher
+// ever saw it gone: its sample starting over is the only sign.
+test('a welcome whose sample lies behind the last /uhr comes from a new core process: suche, verbunden', async () => {
+  const dgram = await import('node:dgram');
+  const kern = dgram.createSocket('udp4');
+  let abo = 0, sample = 48000, willkommens = 0, uhren = 0;
+  const an = (adresse: string, felder: Felder) => kern.send(baue(adresse, felder), abo, '127.0.0.1');
+  const willkommen = () => an('/k/willkommen', { protokoll: 1, generation: 0, sample, beat: 0, bpm: 128, kern_version: 'test' });
+  kern.on('message', (b) => { const d = liesUndDekodiere(b); if (d.adresse === '/k/hallo') { abo = d.felder.port as number; willkommen(); } });
+  await new Promise<void>((ok) => kern.bind(0, '127.0.0.1', ok));
+  const zustaende: string[] = [];
+  // neither the watcher nor the heartbeat takes part: only the welcome itself can report the core gone
+  const k = new KernAnbindung({ kernPort: kern.address().port, aboPort: await freierUdpPort(), name: 'neu', waechter: { wegNs: 1e15, suchNs: 50e6, herzNs: 1e15 } },
+    { nachricht: (d) => { if (d.adresse === '/k/willkommen') willkommens++; if (d.adresse === '/uhr') uhren++; }, gesendet: () => {},
+      zustand: (neu) => zustaende.push(neu), unlesbar: (g) => assert.fail(g) });
+  await k.starte();
+  try {
+    await warteBis(() => k.zustand === 'verbunden', 'verbunden');
+    an('/uhr', { sample, mono_ns: jetztNs(), beat: 0, bpm: 128, bpm_pro_s: 0 });
+    await warteBis(() => uhren === 1, 'the /uhr');
+    let bisher = willkommens;
+    willkommen();                       // a heartbeat answer of the same core
+    await warteBis(() => willkommens > bisher, 'the heartbeat answer');
+    assert.deepEqual(zustaende, ['verbunden']);
+    sample = 0;                         // a fresh core counts from the start again
+    bisher = willkommens;
+    willkommen();
+    await warteBis(() => willkommens > bisher, 'the welcome of the new core');
+    assert.deepEqual(zustaende, ['verbunden', 'suche', 'verbunden']);
+    assert.equal(k.zustand, 'verbunden');
+  } finally {
+    await k.stoppe();
+    kern.close();
   }
 });
 

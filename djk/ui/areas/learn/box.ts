@@ -58,6 +58,29 @@ export function panelBoxen(name: string, ordner: string = graphenOrdner()): Reco
   return boxen;
 }
 
+const haltende = new Map<string, { stand: string; knoepfe: Set<string> }>();
+
+/** The bind params (k<number>) of the held switches of the panel of graph `name`, cached like panelBoxen (the target list asks once per knob). */
+function haltKnoepfe(name: string, ordner: string): Set<string> {
+  const stand = `${mtime(path.join(ordner, `${name}.json`))}:${mtime(path.join(panelOrdner(ordner), `${name}.json`))}`;
+  const schluessel = `${ordner}\0${name}`;
+  const alt = haltende.get(schluessel);
+  if (alt && alt.stand === stand) return alt.knoepfe;
+  const panel = normalisierePanel(ladePanel(name, ordner)?.panel);
+  const sektionen = istObjekt(panel) && Array.isArray(panel.sections) ? panel.sections.filter(istObjekt) : [];
+  const knoepfe = new Set(sektionen.flatMap((s) => (Array.isArray(s.controls) ? s.controls : []).flatMap((c) =>
+    istObjekt(c) && c.type === 'switch' && c.hold === true && istObjekt(c.bind) && typeof c.bind.param === 'string' ? [c.bind.param] : [])));
+  haltende.set(schluessel, { stand, knoepfe });
+  return knoepfe;
+}
+
+/** True when the knob behind a path is a held switch of its panel (`type: switch`, `hold: true`): a pad or button learned to it is on while it is down. */
+export function holdKnob(ctx: Pick<BereichKontext, 'baukasten' | 'projekt'>, pfad: string, ordner: string = graphenOrdner()): boolean {
+  const g = graphUndKnopf(ctx, pfad) ?? stufeGraphUndKnopf(ctx, pfad);
+  if (!g || !GRAPH_NAME.test(g.graph)) return false;
+  return haltKnoepfe(g.graph, ordner).has(`k${g.knopf}`);
+}
+
 /** The box index of the knob a path like erz/5/bk/3, spur/2/bk/3, ins/bk/3/k2, grp/1/fader or strom/1/rack/cutoff drives, or undefined (not a graph knob, no panel, knob on no control). */
 export function boxVon(ctx: Pick<BereichKontext, 'baukasten' | 'projekt'>, pfad: string, ordner?: string): number | undefined {
   const rz = rackLernziel(pfad);   // a knob of the drum rack: the index of its group (GRUPPEN order: source, filter, drive, amp ...); the pad select has none

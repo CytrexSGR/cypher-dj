@@ -235,8 +235,30 @@ const DICHTE_1: &str = concat!(
     r#""kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"d.x"},{"von":"k.aus","nach":"d.menge"},"#,
     r#"{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}]}"#,
 );
+/// Beat mangler with its action, size, pitch, decay, pattern, filter, mix and one held control on knobs: every read head, the slice capture
+/// and the crossfades run while the allocation counter watches
+const MANGLER_1: &str = concat!(
+    r#"{"format":"baukasten/2","name":"mangler-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"o","art":"ausgang"},"#,
+    r#"{"id":"m","art":"mangler","saat":1},{"id":"a","art":"regler","nr":1,"min":0,"max":6},{"id":"g","art":"regler","nr":2,"min":0,"max":1},"#,
+    r#"{"id":"t","art":"regler","nr":3,"min":-12,"max":12},{"id":"v","art":"regler","nr":4,"min":0,"max":1},{"id":"h","art":"regler","nr":5,"min":0,"max":1},"#,
+    r#"{"id":"f","art":"regler","nr":6,"min":0,"max":1},{"id":"w","art":"regler","nr":7,"min":0,"max":1},{"id":"p","art":"regler","nr":8,"min":0,"max":7}],"#,
+    r#""kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"m.x"},{"von":"a.aus","nach":"m.action"},{"von":"g.aus","nach":"m.size"},"#,
+    r#"{"von":"t.aus","nach":"m.pitch"},{"von":"v.aus","nach":"m.decay"},{"von":"h.aus","nach":"m.hold_repeat"},{"von":"f.aus","nach":"m.filter"},"#,
+    r#"{"von":"w.aus","nach":"m.mix"},{"von":"p.aus","nach":"m.pattern"},{"von":"m.l","nach":"o.l"},{"von":"m.r","nach":"o.r"}]}"#,
+);
+
+/// Build Up pressed again and again by a slow square: the roll capture, the reverb reset at every start and the tail run under the counter
+const BUILDUP_1: &str = concat!(
+    r#"{"format":"baukasten/2","name":"buildup-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"o","art":"ausgang"},"#,
+    r#"{"id":"f","art":"lfo","form":3,"takt":1},{"id":"b","art":"buildup","bars":0,"space":1,"riser":1}],"#,
+    r#""kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"b.x"},{"von":"f.aus","nach":"b.fire"},{"von":"b.l","nach":"o.l"},{"von":"b.r","nach":"o.r"}]}"#,
+);
 
 const GRAPHEN: &[&str] = &[
+    BUILDUP_1,
+    include_str!("../demos/fx-build-up.json"),
+    include_str!("../demos/fx-talker.json"),
+    include_str!("../demos/fx-level-keeper.json"),
     include_str!("../demos/saege-ladder.json"),
     include_str!("../demos/juno-pad.json"),
     include_str!("../demos/lead.json"),
@@ -339,6 +361,9 @@ const GRAPHEN: &[&str] = &[
     include_str!("../demos/fx-labor.json"),
     // Cypher Remix: the remix station as effect
     include_str!("../demos/fx-remix.json"),
+    // Filter Motion (step pattern, ride) and Pump
+    include_str!("../demos/fx-filter-motion.json"),
+    include_str!("../demos/fx-pump.json"),
     ALLPASS_1,
     KREUZ_1,
     CHAOS_1,
@@ -370,6 +395,25 @@ const GRAPHEN: &[&str] = &[
     SCHWARM_1,
     DREIBAND_1,
     DICHTE_1,
+    // Stab: four wavetable tones per voice behind chord selectors, echo and spring
+    include_str!("../demos/stab.json"),
+    // Rumble Kick, Rumble and Press: the kick devices of the hard side
+    include_str!("../demos/rumble-kick.json"),
+    include_str!("../demos/fx-rumble.json"),
+    include_str!("../demos/fx-press.json"),
+    // the dub toolbox: siren with its echo and spring, shift echo, three head tape echo
+    include_str!("../demos/dub-siren.json"),
+    include_str!("../demos/fx-shift-echo.json"),
+    include_str!("../demos/fx-tape-dub.json"),
+    // Engine Room: noise, resonators and a long hall behind one held key
+    include_str!("../demos/engine-room.json"),
+    include_str!("../demos/fx-voice-box.json"),
+    include_str!("../demos/ping.json"),
+    MANGLER_1,
+    // Glide Sub: the tuned bass drum (delayed edges, glide, drive, two sines)
+    include_str!("../demos/glide-sub.json"),
+    // eight held buttons: inserts, the two sends and their soft ceiling
+    include_str!("../demos/fx-punch.json"),
 ];
 
 #[test]

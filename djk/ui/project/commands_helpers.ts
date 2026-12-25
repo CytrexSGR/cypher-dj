@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto';
 import { bkStartwerteSetzen, vorgabenVonGraph } from './modular.ts';
 import { pruefeSchluessel, type SchluesselFrage } from './routing_rules.ts';
 import { PRESET_ID } from '../presets/preset_id.ts';
+import { externFehler, externGeraet } from './external.ts';
 import { isInputPair, pultInputPairNumbers, pultInternalInputs } from '../../contract/pult.ts';
 import { modulationFehler, type ModSlot } from '../modulation_slots.ts';
 import { stiftFehler, type Steckfeld, type Stift } from '../steckfeld.ts';
@@ -68,7 +69,7 @@ export function laneRuhewerte(p: Projekt): Map<string, { wert: number | undefine
         else if (z) wert = (strang.inserts ?? []).find((x) => x.id === z.insert)?.werte[z.param];
       } else if (/^geraet\.k([1-9]|[1-5][0-9]|6[0-4])$/.test(l.ziel)) {
         const g = (strang as Spur).geraet;
-        if (g && g.art === 'intern' && g.name === 'bk') wert = g.parameter[l.ziel.slice(7)];
+        if (g && (g.art === 'intern' && g.name === 'bk' || g.art === 'external')) wert = g.parameter[l.ziel.slice(7)];
       } else continue;
       aus.set(`${strangId}:${l.id}`, { wert, lane: l, strangId });
     }
@@ -170,6 +171,23 @@ export function variationArgs(p: Projekt, a: Args): { rack: Rack; name: string }
   return { rack: strang.rack!, name };
 }
 export const spurVon = (p: Projekt, id: string): Spur => sucheSpur(p, id) ?? ab('spur_unbekannt', id);
+/** `life.off` names the tracks of a machine by position (machine order = the order of p.spuren). Runs `change`, which removes a
+ *  track, and keeps the same tracks still afterwards: the switch of a track that left goes with it. */
+export function keepStillFollows(p: Projekt, change: () => void): void {
+  const members = (gid: string): string[] => p.spuren.filter((s) => s.ausgang?.id === gid).map((s) => s.id);
+  const still = (p.gruppen ?? []).filter((g) => g.maschine?.life?.off).map((g) => ({ g, before: members(g.id) }));
+  change();
+  for (const { g, before } of still) {
+    const after = members(g.id);
+    if (after.join() === before.join()) continue;
+    const { off, ...rest } = g.maschine!.life!;
+    const ids = new Set(off!.map((n) => before[n - 1]));
+    const moved = after.flatMap((id, i) => (ids.has(id) ? [i + 1] : []));
+    if (moved.length > 0) g.maschine!.life = { ...rest, off: moved };
+    else if (rest.amount === 0 && rest.every === undefined && rest.seed === undefined) delete g.maschine!.life;   // as mergeLife writes it
+    else g.maschine!.life = rest;
+  }
+}
 // T4: a track that uses a production slot carries `freeze` (null or the entry), every other track carries none; a change of the sound drops the entry
 export const freezeFeld = (s: Spur): void => { if (wirtSlots(s).length > 0) s.freeze = null; else delete s.freeze; };
 export const gruppeVon = (p: Projekt, id: string): Gruppe => (p.gruppen ?? []).find((g) => g.id === id) ?? ab('gruppe_unbekannt', id);
@@ -404,7 +422,8 @@ export function laneStart(strang: Spur | InsertTraeger, ziel: string): number {
   if (ziel === 'mute') return s.mute ? 1 : 0;
   if (ziel === 'solo') return s.solo ? 1 : 0;
   // 1.12 slice 7: a bk knob starts at the track's knob, an untouched one is 0.5
-  if (s.geraet?.art === 'intern' && s.geraet.name === 'bk') return s.geraet.parameter[ziel.slice(GERAET_PRAEFIX.length)] ?? BK_KNOPF_VORGABE;
+  const g = s.geraet;
+  if (g?.art === 'intern' && g.name === 'bk' || g?.art === 'external') return g.parameter[ziel.slice(GERAET_PRAEFIX.length)] ?? BK_KNOPF_VORGABE;
   const kn = ziel.slice(GERAET_PRAEFIX.length) as keyof typeof RB_VORGABE_NORM;
   const eigen = s.geraet?.art === 'intern' && s.geraet.name === 'rb338' ? s.geraet.parameter[kn] : undefined;
   return eigen ?? RB_VORGABE_NORM[kn];
@@ -514,12 +533,13 @@ export function baueBkGeraet(g: Args, ctx?: Kontext, imGlied = false, neu = fals
     const f = modulationFehler(g.modulation, ctx?.graphKnoten?.(g.graph) ?? null);
     if (f !== null) ab('argument_ungueltig', `geraet.modulation: ${f}`);
   }
-  if (art === 'effekt') ab('argument_ungueltig', `geraet.graph: ${g.graph} is an effect graph, an instrument is expected`);
+  const called = (): string => ctx?.bkRegler?.(g.graph as string)?.titel ?? String(g.graph);   // the name a person reads
+  if (art === 'effekt') ab('argument_ungueltig', `geraet.graph: ${called()} is an effect graph, an instrument is expected`);
   // a sample file the graph names but the graph folder lacks: the core would refuse the whole playback (receipt 6),
   // and every later change inherits it
   const fehlt = ctx?.graphDatei?.(g.graph) ?? [];
   if (fehlt.length > 0) {
-    ab('graph_datei_fehlt', `geraet.graph: ${g.graph} needs the sample file ${fehlt.join(', ')} that is not in the graph folder (samples/)`);
+    ab('graph_datei_fehlt', `geraet.graph: ${called()} needs the sample file ${fehlt.join(', ')} that is not in the graph folder (samples/)`);
   }
   const parameter: Record<string, number> = {};
   if (g.parameter !== undefined) {
@@ -576,6 +596,7 @@ export function baueGlied(p: Projekt, mx: unknown, wo: string, eigene: string | 
   erlaube(mx, 'id', 'geraet', 'ton', 'vel', 'kette', 'gain_db');
   if (!istObjekt(mx.geraet)) return ab('argument_ungueltig', `${wo}.geraet: object expected`);
   if (mx.geraet.art === 'rack') ab('argument_ungueltig', `${wo}.geraet: a rack does not nest`);
+  if (mx.geraet.art === 'external') ab('argument_ungueltig', `${wo}.geraet: an external instrument is a track device, not a rack member`);
   if (mx.geraet.art === 'wirt' && mx.geraet.name === 'plugin') {
     ab('argument_ungueltig', `${wo}.geraet: a plugin instrument is a track device, not a rack member`);
   }
@@ -604,6 +625,11 @@ export function baueRackGeraet(p: Projekt, g: Args, eigene: string | undefined, 
 export function baueGeraet(p: Projekt, g: unknown, eigene?: string, ctx?: Kontext, besetzt?: Set<number>, spurId?: string): Geraet {
   if (!istObjekt(g)) return ab('argument_ungueltig', 'geraet: object expected');
   if (g.art === 'rack') return baueRackGeraet(p, g, eigene, ctx);
+  if (g.art === 'external') {   // hardware on a MIDI cable (external.ts)
+    const fehler = externFehler(g);
+    if (fehler) ab(fehler.grund, fehler.text);
+    return externGeraet(g);
+  }
   // T4 (spec 4.4): the slots of every other track and of its rack members, plus the siblings of a member under construction
   const belegt = new Set([...p.spuren.filter((s) => s.id !== eigene).flatMap(wirtSlots), ...(besetzt ?? [])]);
   const eigenerGeraet = eigene === undefined ? undefined : sucheSpur(p, eigene)?.geraet;
@@ -779,11 +805,13 @@ export interface Kontext {
   kitKlaenge?: (name: string) => KitKlang[] | null;
   // strudel text, stage 3 S1: the knob labels and ranges of a bk graph (findeGraph, reglerVonGraph), null = no such graph;
   // absent = no filter knob is known
-  bkRegler?: (graph: string) => { namen: Record<string, string>; bereiche: ReglerBereiche } | null;
+  bkRegler?: (graph: string) => { namen: Record<string, string>; bereiche: ReglerBereiche; titel?: string } | null;
   musterMeldung?: (m: MusterMeldung) => void;
   clipMeldung?: (m: ClipMeldung) => void;   // a command that creates a clip whose id the caller cannot know (noten_auslagern) reports it here
   // absolute project folder of the open project (absent in pure tests): commands that turn an absolute file path into a project-relative one
   ordner?: string;
+  /** the change with this rev in the undo history of the open project (absent in pure tests): maschine_spur_zurueck reads the removed track there */
+  historyStep?: (rev: number) => { vor: Patch; zurueck: Patch } | undefined;
   /** E4: the project whose tempo map stamps the audio clips `clip_neu` creates (a render, a bounce or a recording); internal, never an argument of a command */
   karteStempeln?: MitTempo;
   /** E4: with `karteStempeln`, the beat range the stamp is cut from when it is not the clip's own range (a pasted bounce); internal */

@@ -135,6 +135,7 @@ export const momentSkript = (name) => {
     ...(d.ereignisse ?? []),
   ];
   // window.__ereignis(a, f) lets a test send one more event of the stream
+  window.SharedWorker = undefined;   // the replacement below lives in the page: the stream must not go through the worker (public/stream_source.js)
   window.EventSource = class { constructor() { window.__ereignis = (a, f) => this.onmessage?.({ data: JSON.stringify({ a, f }) }); setTimeout(() => { for (const e of ereignisse) this.onmessage?.({ data: JSON.stringify(e) }); }, 700); } close() {} };
 })();`;
 };

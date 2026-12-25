@@ -34,13 +34,16 @@ const hostInsert = (x: { inserts?: { art: string; an: boolean }[] }): boolean =>
 // the clips that sound: MIDI clips with notes that do not rest
 const klingend = (s: Spur): MidiClip[] => s.clips.filter((c): c is MidiClip => c.art === 'midi' && !c.ruht && c.noten.length > 0);
 
-export function seqExportPlan(p: Projekt, platz: number): SeqExportPlan | SeqExportRefusal {
+/** `nur`: the plan of that one pattern track of the deck alone, whether it is muted or not (CUE). */
+export function seqExportPlan(p: Projekt, platz: number, nur?: string): SeqExportPlan | SeqExportRefusal {
   const g = Number.isInteger(platz) ? seqGruppe(p, platz) : undefined;
   if (!g) return refuse(409, 'quelle_unbekannt', `No SEQ deck on place ${platz}.`);
   const folgen = seqFolgen(p, g).map((f) => f.spur).filter((s) => s.art === 'instrument');
   const solo = folgen.some((s) => s.solo && !s.mute);
-  const hoerbar = folgen.filter((s) => !s.mute && (!solo || s.solo) && klingend(s).length > 0);
-  if (hoerbar.length === 0) return refuse(409, 'seq_leer', 'The SEQ deck has no pattern that plays.');
+  const hoerbar = folgen.filter((s) => (nur === undefined ? !s.mute && (!solo || s.solo) : s.id === nur) && klingend(s).length > 0);
+  if (hoerbar.length === 0) {
+    return refuse(409, 'seq_leer', nur === undefined ? 'The SEQ deck has no pattern that plays.' : 'That pattern has no notes.');
+  }
   const wirt = (name: string): SeqExportRefusal => refuse(409, 'seq_wirt',
     `Pattern ${name} plays a host instrument; the offline export cannot render it, move it to an internal instrument.`);
   // a frozen host pattern is no way out: the freeze is a one-shot audio clip, it would sound in the first pass only, and the render folder
@@ -84,11 +87,11 @@ export function seqExportPlan(p: Projekt, platz: number): SeqExportPlan | SeqExp
       k.laenge_beats = 2 * beats;
     }
   }
-  // inserts that key on a strip the copy no longer has (muted or foreign pattern, return, other group) lose the key: they stay, unkeyed
+  // inserts that key on a strip the copy no longer has (muted or foreign pattern, return, other group) lose the key: they stay, unkeyed; a DUCK goes off
   const spurNrn = new Set(c.spuren.map((s) => s.nr));
   for (const x of [...c.spuren, gc]) {
     for (const i of x.inserts ?? []) {
-      if (i.sc !== undefined && i.sc > 0 && !spurNrn.has(i.sc)) delete i.sc;
+      if (i.sc !== undefined && i.sc > 0 && !spurNrn.has(i.sc)) { delete i.sc; if (i.duck) i.an = false; }   // a duck never listens to itself
       const q = i.key;
       if (q && (q.quelle !== 'spur' || !spurNrn.has(q.nr))) delete i.key;
     }

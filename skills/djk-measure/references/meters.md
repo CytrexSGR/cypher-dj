@@ -25,7 +25,7 @@ refusal and limit, and wins over this file where they differ.
 ### spektrum
 - **Measures:** the last frame of the analyser, 29 third-octave bands from 24.8 Hz to 16 kHz, in dB (a full-scale sine
   reads about 0 dB).
-- **Source:** chosen with `regler spektrum/kanal`: 0 off, 1..4 containers A..D, 5..8 `bus/1..4`, 9 the master sum.
+- **Source:** chosen with `regler spektrum/kanal`: 0 off, 1..9 the containers A..L (`deck/1`, `deck/2`, `pad/1`, `pad/2`, `place/5..8`, `loops/1`), 10..13 `bus/1..4`, 14 the master sum.
 - **Answer:** `{leer, kanal, rahmen, alter_ms, veraltet, baender[{hz, db}]}`.
 - **Cost:** now. After switching the source, `leer: true` is normal for about 100 ms; `veraltet` when `alter_ms` > 500.
 - **Use for:** where the energy sits, whether the low end is empty or crowded.

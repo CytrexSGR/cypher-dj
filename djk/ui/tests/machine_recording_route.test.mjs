@@ -9,6 +9,8 @@ import { maschinenBereich } from '../areas/live/machine.ts';
 import { alsAntwort } from '../areas/proj/area.ts';
 import { MaschinenAufnahme } from '../areas/live/machine_recording.ts';
 import { ProjFehler } from '../areas/proj/session.ts';
+import path from 'node:path';
+import { Projekte } from '../project/storage.ts';
 
 const Z = (extra = {}) => ({ name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, noten: [{ beat: 0, laenge: 0.125, ton: 36, vel: 100 }], ...extra });
 const warte = (ms = 25) => new Promise((ok) => setTimeout(ok, ms));
@@ -49,7 +51,8 @@ async function aufbau(t) {
   const aus = (beat, ton = 40, spur = 1) => { uhr(beat); return bereich.note({ platz: 1, spur, ton, vel: 0 }, 'andreas'); };
   const gesendet = (adresse) => kern.gesendet.filter((g) => g.adresse === adresse);
   const ruhe = () => bereich.aufn.ruhe();   // waits for the queued flushes and undos, not for a time
-  return { ...z, fokus, ruhe, bereich, kern, verteilt, spuren, uhr, zelleEv, noten, eintraege, bereit, an, aus, gesendet };
+  const undo = async () => { const r = await z.s.umkehr('undo', { rev: z.projekt().rev }, 'andreas'); assert.equal(r.code, 200, JSON.stringify(r.j)); };
+  return { ...z, undo, fokus, ruhe, bereich, kern, verteilt, spuren, uhr, zelleEv, noten, eintraege, bereit, an, aus, gesendet };
 }
 const neue = (z, slot = 1) => z.noten(1, slot).filter((n) => n.ton === 40);
 
@@ -604,4 +607,51 @@ test('letzter_take: false without a pass, true once a pass is written and after 
   assert.equal(h.code, 200, JSON.stringify(h.j));
   assert.equal(stand(), false, 'a hand edit of the recorded pattern drops the levels');
   assert.equal(ereignis().letzter_take, false, 'and the bar hears of it');
+});
+
+// Track ids (s1, s2, ...) and note ids are per project: a take must not reach into the project opened after its own
+test('a project switch ends the takes: no write and no undo level reaches the next project', async (t) => {
+  const z = await aufbau(t);
+  await z.bereit();
+  await z.an(9.0, 40); z.uhr(11.0); await z.ruhe();   // one written pass: an undo level
+  await z.an(13.0, 41);                               // waits for its flush, the take is still armed
+  const { slug } = new Projekte(path.join(z.tmp, 'projekte')).lege('Other', {});
+  assert.equal((await z.s.oeffnen(slug, 'andreas', true)).code, 200);
+  assert.equal((await z.s.liveOeffnen('andreas', true)).code, 200);
+  const spur = z.bereich.stand().j[1].spuren[0];
+  assert.deepEqual([spur.aufnahme, spur.letzter_take], [null, false]);
+  const vor = z.noten().map((n) => n.ton).sort();
+  assert.equal((await z.bereich.aufnahmeZurueck({ platz: 1, spur: 1 }, 'andreas')).code, 409);
+  z.zelleEv(1, { zelle: 1, ab_beat: 8 }); z.uhr(15.0); await z.ruhe();
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), vor);
+});
+
+// a project undo already brought back what a REPL pass had removed: taking the pass back afterwards must not store those notes twice
+const inhalte = (noten) => noten.map(({ id: _id, ...n }) => JSON.stringify(n)).sort();
+for (const [name, ende] of [['while REC is on', false], ['after REC was stopped', true]]) {
+  test(`project undo of a REPL pass, then UNDO PASS ${name}: no hit is in the pattern twice`, async (t) => {
+    const z = await aufbau(t);
+    await z.bereit('ersetzen');
+    const vorher = inhalte(z.noten());
+    await z.an(8.0, 40); z.uhr(11.0); await z.ruhe();   // step 0: the kick is replaced
+    if (ende) await z.bereich.aufnahme({ platz: 1, spur: 1, an: false }, 'andreas');
+    await z.undo();
+    assert.deepEqual(inhalte(z.noten()), vorher);
+    const a = await z.bereich.aufnahmeZurueck({ platz: 1, spur: 1 }, 'andreas');
+    if (ende) assert.deepEqual([a.code, fehler(a)], [409, 'aufnahme_ueberholt']);
+    else assert.equal(a.code, 200, JSON.stringify(a.j));
+    assert.deepEqual(inhalte(z.noten()), vorher);
+  });
+}
+
+test('project undo of a REPL pass, then QUANT LAST: the replaced notes are not stored twice', async (t) => {
+  const z = await aufbau(t);
+  await z.bereit('ersetzen');
+  assert.equal((await z.bereich.aufnahmeQuant({ platz: 1, spur: 1, raster: '1/4' }, 'andreas')).code, 200);
+  await z.an(8.4, 40); z.uhr(11.0); await z.ruhe();   // on the quarter: step 0, the kick is replaced
+  await z.undo();
+  assert.equal((await z.bereich.aufnahmeQuant({ platz: 1, spur: 1, raster: 'zelle' }, 'andreas')).code, 200);
+  const a = await z.bereich.aufnahmeNachquant({ platz: 1, spur: 1 }, 'andreas');   // on the 16th: step 2, beside the kick
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 40], 'the kick once, the take once');
 });

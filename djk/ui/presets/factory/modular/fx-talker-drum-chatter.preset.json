@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "name": "Talker / drum chatter",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-talker",
+ "werte": {
+  "knob1": 0.75,
+  "knob2": 0.5,
+  "knob3": 0.0,
+  "knob4": 0.4286,
+  "knob5": 0.3,
+  "knob6": 0.6,
+  "knob7": 0.6667,
+  "knob8": 0.65,
+  "knob9": 0.3333,
+  "knob10": 0.0,
+  "knob11": 0.75,
+  "knob12": 0.5,
+  "knob13": 1.0,
+  "knob14": 0.6,
+  "knob15": 0.5417
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "sweep",
+  "charakter": [
+   "punchy",
+   "bright"
+  ],
+  "genre": [
+   "techno",
+   "tech_house",
+   "breaks"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "A drum loop answers itself: O and I in three-sixteenth steps, the kick and the tops stay, 35 % dry."
+ },
+ "tags": [
+  "fx-talker"
+ ],
+ "notiz": "Set and measured offline (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

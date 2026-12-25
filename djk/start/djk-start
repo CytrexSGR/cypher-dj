@@ -60,7 +60,8 @@
 #                   Vor --ton-frei: djk-ausgang (liest nur) zeigt, wer schon an der Senke hängt.
 #   --cue-auto      (the cypher-dj wrapper passes it; excludes --cue and --ohne-cue) The headphones come from the setting CYPHERDJ_CUE (registry audio.cue):
 #                   unset = automatic, "off" = none, <sink> = its front pair, <sink>:rear = its rear pair (outputs 3 and 4). Automatic: the rear pair of the
-#                   master's card when it has one (channels rear-left, rear-right, as four channel DJ controllers), else none; never on the silent sink.
+#                   master's card when it has one (channels rear-left, rear-right, as four channel DJ controllers), else none; never on the silent sink, and never on a
+#                   surround card (centre, LFE or side outputs): there the rear pair are speakers.
 #                   It never stops the start: a headphone target that is not there (unplugged), that cannot be a sink, that is the master's own pair, or a real
 #                   sink without --ton-frei gives one warning line and a start without headphones. The same holds for a device name with " \ $ % @ ; and
 #                   for a second device with the same name as another output (two identical adapters: the core links by device name, target.py).
@@ -268,11 +269,13 @@ if [ "$OHNE_CUE" = 1 ] || [ "$CUE_AUTO" = 1 ]; then CUE=""; elif [ -z "$CUE" ] &
 KK=${KERN_KONFIG:-$HOME/.config/cypherdj$SFX/kern.toml}
 LK=${LS_KONFIG:-$HOME/.config/cypherdj$SFX/leitstand.toml}
 KW=$(python3 - "$KK" "${KERN_KONFIG:+1}" "$LK" "${LS_KONFIG:+1}" "$(orte_port kern)" "$(orte_port leitstand_abo)" "$(orte_port leitstand_ws)" <<'PY'
-import re, sys, tomllib
-PFAD = re.compile(r"/[A-Za-z0-9._/+@%:~-]*")
+import os, re, sys, tomllib
+PFAD = re.compile(r"/[\w./+@%:~-]*")   # \w: letters of any language (a home folder /home/jürgen)
 def fehler(t):
     print(f"djk-start: {t}", file=sys.stderr); sys.exit(2)
 def lies(pfad, pflicht):
+    if not pflicht and not os.path.lexists(pfad):
+        return {}   # a default file that is not there is judged by nobody: its path holds the user's home, whatever it is called
     if not PFAD.fullmatch(pfad):
         fehler(f"config path {pfad!r} must be absolute, without spaces or quotes")
     try:
@@ -353,7 +356,7 @@ riegel() {
   local z
   for z in "$@"; do
     if ! riegel_ok "${z}L"; then
-      echo "djk-start: refused: ${z}L is a real output (not cypher_stumm[-<i>]: nor cypherdj-pruef-*). Pass --ton-frei only with Andreas' go (INTERFACES §8). Nothing started." >&2
+      echo "djk-start: refused: ${z}L is a real output (not cypher_stumm[-<i>]: nor cypherdj-pruef-*). Pass --ton-frei only when the human wants it (INTERFACES §8). Nothing started." >&2
       exit 3
     fi
   done
@@ -376,10 +379,12 @@ riegel "$KMASTER" ${KCUE:+"$KCUE"}
 # target are there is checked in step 4, after the master's card has them.
 HP_REFUSED=0
 headphones_off() { echo "djk-start: warning: headphones: $1; starting without headphones" >&2; CUE=""; KCUE=""; [ -z "${CYPHERDJ_CUE:-}" ] || HP_REFUSED=1; }
+# A card with centre, LFE or side outputs drives a surround set: its rear pair are speakers in the room, never headphones by itself.
+surround_card() { local s=$1; grep -qxF -e "$s:playback_FC" -e "$s:playback_LFE" -e "$s:playback_SL" -e "$s:playback_SR" <<<"$(pw-link -i 2>/dev/null)"; }
 if [ "$CUE_AUTO" = 1 ]; then
   case "${CYPHERDJ_CUE:-}" in
     off) ;;
-    "") if [ "$MASTER" != "$STUMM:playback_F" ] && [ "${MASTER##*:}" = playback_F ]; then CUE=${MASTER%:*}:playback_R; KCUE=${KMASTER%:*}:playback_R; fi;;
+    "") if [ "$MASTER" != "$STUMM:playback_F" ] && [ "${MASTER##*:}" = playback_F ] && ! surround_card "${MASTER%:*}"; then CUE=${MASTER%:*}:playback_R; KCUE=${KMASTER%:*}:playback_R; fi;;
     *) case "$CYPHERDJ_CUE" in *:rear) HP_SINK=${CYPHERDJ_CUE%:rear}; HP_PORT=playback_R;; *) HP_SINK=$CYPHERDJ_CUE; HP_PORT=playback_F;; esac
        if [ "$HP_SINK" = cypher_stumm ]; then headphones_off "the silent sink reaches nobody"
        elif [[ "$HP_SINK" == *:* ]]; then headphones_off "'$CYPHERDJ_CUE' is not a usable sink name"

@@ -4,22 +4,46 @@
 
 import { KONSOLE_PLAETZE } from '../graph_platz_table.ts';
 import { INSTRUMENT_STROEME, stromVonKanal } from '../../contract/streams.ts';
-import { pultDeckPlaces, stripOfPlace } from '../../contract/pult.ts';
+import { CHAIN_NUMBERS, chainSlotOf, orderEncode } from '../chain.ts';
 import { INSTRUMENT_KIND_STREAMS } from '../public/pult_derived.js';
 
-export interface BkKanal { id: string; graph: string; regler: number[]; sha256?: string }
+// `on`, `mix`, `order`: a slot of an effect chain only, written only where they differ from the default (switched off, mixed below 1, another playing
+// order than the slot order), so an older project stays as it is. `order` is the order of the whole strip, the same on each of its entries.
+export interface BkKanal { id: string; graph: string; regler: number[]; sha256?: string; on?: 0; mix?: number; order?: number[] }
 // regler: the kern has <kanal>/bk/1..64 (the restore sends the knobs; a snapshot holds 8..64 numbers, see bkReglerKanonisch);
-// vorgabe: a plain "save sound" captures this channel
-export interface BkKanalDef { id: string; kanal: string; regler: boolean; vorgabe: boolean }
+// vorgabe: a plain "save sound" captures this channel. strip/slot: the channel is a slot of an effect chain.
+export interface BkKanalDef { id: string; kanal: string; regler: boolean; vorgabe: boolean; strip?: string; slot?: number }
 
 // ONE table for every slice, DERIVED from the graph slot table (graph_platz_table.ts, wave 4 lane A D3): the console slots
 // (deck/1, deck/2, pad/1, pad/2, fx/3, fx/4, master) and the instrument streams (erz/<n>, the page key of the stream).
 // Effect graphs on a stream strip are project inserts, not part of the snapshot.
 // A new slot is one row in the slot table, nothing here. ids carry no "/" because patch paths split on "/" (model.ts ID rule).
-// `vorgabe`: a plain "save sound" captures these channels (the two decks and the two melodic streams); the rest only when named.
-const VORGABE_KANAELE: readonly string[] = [...pultDeckPlaces.map((p) => stripOfPlace(p) as string), ...INSTRUMENT_KIND_STREAMS.map((n) => `erz/${n}`)];
+// `vorgabe`: a plain "save sound" captures these channels (every slot of every effect chain, that is every strip with an effect and the master, and
+// the two melodic streams); the rest only when named. A strip is captured as a whole chain.
+const VORGABE_KANAELE: readonly string[] = INSTRUMENT_KIND_STREAMS.map((n) => `erz/${n}`);
 export const BK_KANAELE: readonly BkKanalDef[] = [...KONSOLE_PLAETZE.map((p) => p.id), ...INSTRUMENT_STROEME.map((n) => `erz/${n}`)]
-  .map((kanal) => ({ id: kanal.replace('/', ''), kanal, regler: true, vorgabe: VORGABE_KANAELE.includes(kanal) }));
+  .map((kanal) => {
+    const s = chainSlotOf(kanal);
+    return { id: kanal.replace('/', ''), kanal, regler: true, vorgabe: s !== null || VORGABE_KANAELE.includes(kanal),
+      ...(s ? { strip: s.strip, slot: s.slot } : {}) };
+  });
+/** A strip name stands for its whole chain: the defs of all its slots; any other channel stands for itself. */
+export const bkKette = (d: BkKanalDef): BkKanalDef[] => (d.slot === 1 ? BK_KANAELE.filter((x) => x.strip === d.strip) : [d]);
+const ORDNUNG = CHAIN_NUMBERS.join();
+/** The settings of a chain slot as a snapshot keeps them: only what differs from the default. */
+export const bkKettenFelder = (a: { on?: unknown; mix?: unknown; order?: unknown }): Pick<BkKanal, 'on' | 'mix' | 'order'> => ({
+  ...(a.on === 0 ? { on: 0 as const } : {}),
+  ...(typeof a.mix === 'number' && a.mix !== 1 ? { mix: a.mix } : {}),
+  ...(Array.isArray(a.order) && a.order.join() !== ORDNUNG ? { order: [...a.order] as number[] } : {}),
+});
+const kettenFehler = (a: Record<string, unknown>): { wo: string; text: string } | null => {
+  if (a.on !== undefined && a.on !== 0 && a.on !== 1) return { wo: 'on', text: '0 or 1 expected' };
+  if (a.mix !== undefined && !(typeof a.mix === 'number' && a.mix >= 0 && a.mix <= 1)) return { wo: 'mix', text: 'number 0..1 expected' };
+  if (a.order !== undefined && orderEncode(a.order) === null) {
+    return { wo: 'order', text: `the ${CHAIN_NUMBERS.length} slot numbers in playing order expected` };
+  }
+  return null;
+};
 export const BK_REGLER_ZAHL = 64;       // knobs per graph (the kern's <kanal>/bk/1..64)
 export const BK_REGLER_MIN = 8;         // shortest stored `regler` array: the pre-32 project format, readable by old builds
 export const BK_VORGABE_WERT = 0.5;
@@ -118,7 +142,11 @@ export function pruefeBkListe(x: unknown): { wo: string; text: string } | null {
   for (let i = 0; i < x.length; i++) {
     const wo = `baukasten[${i}]`, e = x[i];
     if (!istObjekt(e)) return { wo, text: 'object expected' };
-    for (const k of Object.keys(e)) if (!['id', 'graph', 'regler', 'sha256'].includes(k)) return { wo: `${wo}.${k}`, text: 'unknown field' };
+    const kette = typeof e.id === 'string' && bkDefVonId(e.id)?.strip !== undefined;
+    const felder = ['id', 'graph', 'regler', 'sha256', ...(kette ? ['on', 'mix', 'order'] : [])];
+    for (const k of Object.keys(e)) if (!felder.includes(k)) return { wo: `${wo}.${k}`, text: 'unknown field' };
+    const kf = kettenFehler(e);
+    if (kf) return { wo: `${wo}.${kf.wo}`, text: kf.text };
     for (const k of ['id', 'graph', 'regler']) if (!(k in e)) return { wo: `${wo}.${k}`, text: 'missing' };
     if (typeof e.id !== 'string' || !bkDefVonId(e.id)) return { wo: `${wo}.id`, text: `one of ${BK_KANAELE.map((d) => d.id).join(', ')} expected` };
     if (ids.has(e.id)) return { wo: `${wo}.id`, text: `duplicate (${e.id})` };
@@ -137,9 +165,14 @@ export function pruefeBkListe(x: unknown): { wo: string; text: string } | null {
 // sha256 omitted is kept only when the graph name is unchanged.
 export function bkSetzen(liste: readonly BkKanal[] | undefined, a: Record<string, unknown>): { liste: BkKanal[] } | { grund: string; text: string } {
   const ab = (grund: string, text: string) => ({ grund, text });
-  for (const k of Object.keys(a)) if (!['befehl', 'kanal', 'graph', 'regler', 'sha256'].includes(k)) return ab('argument_unbekannt', k);
+  for (const k of Object.keys(a)) if (!['befehl', 'kanal', 'graph', 'regler', 'sha256', 'on', 'mix', 'order'].includes(k)) return ab('argument_unbekannt', k);
   const def = typeof a.kanal === 'string' ? bkKanalVon(a.kanal) : null;
   if (!def) return ab('argument_ungueltig', `kanal: one of ${BK_KANAELE.map((d) => d.kanal).join(', ')} expected`);
+  for (const k of def.strip === undefined ? ['on', 'mix', 'order'] : []) {
+    if (a[k] !== undefined) return ab('argument_unbekannt', `${k}: only for a slot of an effect chain`);
+  }
+  const kf = kettenFehler(a);
+  if (kf) return ab('argument_ungueltig', `${kf.wo}: ${kf.text}`);
   const alt = (liste ?? []).find((e) => e.id === def.id);
   const rest = (liste ?? []).filter((e) => e.id !== def.id);
   if (a.graph === null) {
@@ -161,6 +194,7 @@ export function bkSetzen(liste: readonly BkKanal[] | undefined, a: Record<string
   };
   const sha = a.sha256 !== undefined ? (a.sha256 as string) : alt && alt.graph === a.graph ? alt.sha256 : undefined;
   if (sha !== undefined) neu.sha256 = sha;
+  Object.assign(neu, bkKettenFelder({ on: a.on ?? alt?.on, mix: a.mix ?? alt?.mix, order: a.order ?? alt?.order }));
   const aus = [...rest, neu];
   aus.sort((x, y) => BK_KANAELE.findIndex((d) => d.id === x.id) - BK_KANAELE.findIndex((d) => d.id === y.id));   // table order, stable files
   return { liste: aus };

@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "name": "Engine Room / Idle Hall",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "engine-room",
+ "werte": {
+  "knob1": 0.6,
+  "knob2": 0.15,
+  "knob3": 0.25,
+  "knob4": 0.2,
+  "knob5": 0.35,
+  "knob6": 0.6,
+  "knob7": 0.4,
+  "knob8": 0.0,
+  "knob9": 0.7199,
+  "knob10": 0.7862,
+  "knob11": 0.6458
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "atmosphere",
+  "charakter": [
+   "dark",
+   "subtle",
+   "wide"
+  ],
+  "genre": [
+   "techno",
+   "ambient",
+   "minimal"
+  ],
+  "einsatz": [
+   "intro",
+   "outro"
+  ],
+  "energie": 1,
+  "text": "The hall at rest: a quiet hum, a few relays, a hit far off; hold one low key under an intro."
+ },
+ "tags": [
+  "engine-room"
+ ],
+ "notiz": "Cypher Engine Room factory preset. Hold one low key; measured by render, not yet heard.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

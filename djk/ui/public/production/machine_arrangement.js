@@ -2,6 +2,7 @@
 // Sources come from GET /proj/maschinen; the dialog builds a chain of pattern numbers (16 bank keys or typed numbers, 1..64 entries) or picks a run
 // of the launch history of a live place; POST /proj/maschine_arrangement writes the sequence into the open project as one undo step.
 // A chain entry cannot use fill (fill comes only from a recorded run). Pure parts first (tested without a browser), then the binding.
+// SKETCH is the second key: the same panel with a box, a form and a length; the server lays the box out as a whole track (project/machine_sketch.ts).
 import { beatsProTakt, rasten } from './timeline.js';
 
 export const KETTE_MAX = 64;
@@ -73,9 +74,11 @@ export function positionParsen(text) {
 // groups made by an earlier insert (name prefix of the type word)
 export const einfuegeGruppen = (projekt) => (projekt?.gruppen ?? []).filter((g) => typeof g.name === 'string' && GRUPPEN_PRAEFIXE.some((p) => g.name.startsWith(p)));
 
-// the request body: exactly one of kette / lauf, `quelle` as the server names it
-export function arrangementKoerper({ rev, quelle, modus, kette, lauf, abBeat, gruppeId }) {
+// the request body: exactly one of kette / lauf / form, `quelle` as the server names it. A sketch names no start and no group: the server starts it at
+// bar 1 of an empty song, else behind what the song holds, always in a new group
+export function arrangementKoerper({ rev, quelle, modus, kette, lauf, abBeat, gruppeId, form, minutes }) {
   const q = quelle.art === 'live' ? { art: 'live', platz: quelle.platz } : { art: 'modul', slug: quelle.slug };
+  if (modus === 'sketch') return { rev, quelle: q, form, minutes };
   const k = { rev, quelle: q, ab_beat: abBeat };
   if (modus === 'lauf') k.lauf = lauf; else k.kette = kette;
   if (gruppeId) k.gruppe_id = gruppeId;
@@ -86,6 +89,12 @@ export function arrangementKoerper({ rev, quelle, modus, kette, lauf, abBeat, gr
 export function berichtZeilen(b) {
   if (!b) return { zeile: 'Machine written to the arrangement (one undo step)', hinweise: [] };
   const spuren = b.spuren ?? [];
+  if (b.form) {
+    const zeile = `Sketch "${b.form_name}" in group "${b.gruppe_name}": ${b.bars} bars, ${spuren.length} track${spuren.length === 1 ? '' : 's'} (one undo step)`;
+    const teile = [(b.sections ?? []).map((s) => `${s.name} ${s.bars}`).join(', '), ...(b.moves?.length ? [`Moves: ${b.moves.join(', ')}`] : []),
+      ...(b.stumm?.length ? [`Silent tracks not created: ${b.stumm.join(', ')}`] : []), ...(b.hinweise ?? [])];
+    return { zeile, hinweise: teile.filter((x) => x !== '') };
+  }
   const clips = spuren.reduce((x, s) => x + s.clips, 0);
   const verbunden = spuren.reduce((x, s) => x + s.verbunde, 0);
   const takte = rund(b.beats);
@@ -95,7 +104,9 @@ export function berichtZeilen(b) {
   return { zeile, hinweise };
 }
 
-export const quellenText = (q) => q.art === 'live' ? `${q.name} (${q.typ})` : `Module ${q.name} (${q.typ})`;
+// the machine type as the page says it (the server's `typ` is the stored name)
+const TYPE_TEXT = { rb338: 'RB-338', takt16: 'TAKT-16', lowline: 'LOWLINE', rawline: 'RAWLINE', frei: 'free box' };
+export const quellenText = (q) => `${q.art === 'live' ? q.name : `Module ${q.name}`} (${TYPE_TEXT[q.typ] ?? q.typ})`;
 
 export function bindeMaschineArrangement(ctx) {
   const { st, $ } = ctx;
@@ -104,14 +115,19 @@ export function bindeMaschineArrangement(ctx) {
   knopf.dataset.p = 'ma-oeffnen'; knopf.textContent = '+ MACHINE'; knopf.disabled = true;
   knopf.title = 'Machine to arrangement: write a groove machine sequence (a chain of patterns or a recorded run) into this project as instrument tracks';
   $('neu-kit').after(knopf);
+  const skizze = document.createElement('button');
+  skizze.dataset.p = 'ma-sketch'; skizze.textContent = 'SKETCH'; skizze.disabled = true;
+  skizze.title = 'Sketch a track: a groove box is laid out as intro, groove, build, drop, break, second drop and outro. One undo takes it back';
+  knopf.after(skizze);
   const feld = document.createElement('section');
   feld.className = 'p-ma'; feld.hidden = true; feld.dataset.p = 'ma-dialog'; feld.setAttribute('aria-label', 'Machine to arrangement');
   $('verlauf-liste').before(feld);
 
   let lauf = false, quellen = [], wahl = 0, modus = 'kette', laeufe = [];
+  let formen = [], minuten = [], form = null, dauer = 6;   // sketch: form = null takes the one that suits the box
   let fehlerZeile = null;   // the message line of the page lies behind the dialog: a refusal stands in the dialog too
   const nein = (text) => { if (fehlerZeile) fehlerZeile.textContent = text; ctx.melde(text, true); };
-  const sperre = () => { knopf.disabled = !st.projekt || lauf; };
+  const sperre = () => { knopf.disabled = skizze.disabled = !st.projekt || lauf; };
   ctx.beimProjekt.push(() => sperre());
 
   const el = (tag, p, text) => { const e = document.createElement(tag); if (p) e.dataset.p = p; if (text !== undefined) e.textContent = text; return e; };
@@ -124,23 +140,29 @@ export function bindeMaschineArrangement(ctx) {
     if (r.status === 200) laeufe = r.j?.laeufe ?? [];
   }
 
-  async function oeffne() {
+  async function oeffne(sketch) {
     if (knopf.disabled) return;
     const r = await ctx.holeGet('/proj/maschinen');
     if (r.status !== 200) { ctx.melde(ctx.fehlerText(r), true); return; }
     quellen = r.j?.quellen ?? [];
     if (quellen.length === 0) { ctx.melde('No groove machine found: build one on a deck place or in a studio module first', true); return; }
-    wahl = 0; modus = 'kette';
-    await ladeLaeufe(quellen[0]);
+    formen = r.j?.forms ?? []; minuten = r.j?.minutes ?? [];
+    wahl = 0; modus = sketch ? 'sketch' : 'kette'; form = null;
+    if (!sketch) await ladeLaeufe(quellen[0]);
     zeige();
   }
 
   function zeige() {
-    const q = quellen[wahl];
-    const kopf = el('div', 'ma-kopf', 'MACHINE TO ARRANGEMENT');
+    const q = quellen[wahl], sketch = modus === 'sketch';
+    const kopf = el('div', 'ma-kopf', sketch ? 'SKETCH A TRACK FROM A BOX' : 'MACHINE TO ARRANGEMENT');
     const quelleSel = el('select', 'ma-quelle'); quelleSel.setAttribute('aria-label', 'Machine');
     quellen.forEach((x, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = quellenText(x); o.selected = i === wahl; quelleSel.append(o); });
-    quelleSel.addEventListener('change', async () => { wahl = Number(quelleSel.value); if (quellen[wahl].art !== 'live') modus = 'kette'; await ladeLaeufe(quellen[wahl]); zeige(); });
+    quelleSel.addEventListener('change', async () => {
+      wahl = Number(quelleSel.value);
+      if (modus !== 'sketch') { if (quellen[wahl].art !== 'live') modus = 'kette'; await ladeLaeufe(quellen[wahl]); }
+      zeige();
+    });
+    if (sketch) { zeigeSketch(q, kopf, quelleSel); return; }
 
     const modi = el('div', 'ma-modi');
     for (const [m, t] of [['kette', 'CHAIN'], ['lauf', 'HISTORY']]) {
@@ -186,6 +208,27 @@ export function bindeMaschineArrangement(ctx) {
     feld.hidden = false;
   }
 
+  // the box, the form (the one that suits the box stands ready) and the length; no position and no group: a sketch never lands on what is there
+  function zeigeSketch(q, kopf, quelleSel) {
+    const formSel = el('select', 'ma-form'); formSel.setAttribute('aria-label', 'Form');
+    const gilt = form ?? q.form ?? formen[0]?.id;
+    for (const f of formen) { const o = document.createElement('option'); o.value = f.id; o.textContent = f.name; o.selected = f.id === gilt; formSel.append(o); }
+    formSel.value = gilt ?? '';
+    formSel.addEventListener('change', () => { form = formSel.value; });
+    const laengen = el('div', 'ma-modi');
+    for (const m of minuten) {
+      const b = el('button', `ma-min-${m}`, `${m} MIN`); b.setAttribute('aria-pressed', String(dauer === m));
+      b.addEventListener('click', () => { dauer = m; zeige(); });
+      laengen.append(b);
+    }
+    fehlerZeile = el('p', 'ma-fehler'); fehlerZeile.setAttribute('role', 'alert');
+    const los = el('button', 'ma-los', 'WRITE'); const weg = el('button', 'ma-weg', 'CANCEL');
+    weg.addEventListener('click', schliesse);
+    los.addEventListener('click', () => schreibe({ quelle: q, modus: 'sketch', form: formSel.value, minutes: dauer }, los));
+    feld.replaceChildren(kopf, quelleSel, formSel, laengen, fehlerZeile, los, weg);
+    feld.hidden = false;
+  }
+
   async function starte({ q, kettenFeld, laufSel, pos, grSel, los }) {
     if (lauf) return;
     const ab = positionParsen(pos.value);
@@ -200,11 +243,17 @@ export function bindeMaschineArrangement(ctx) {
       nr = Number(laufSel.value);
       if (!Number.isInteger(nr) || nr < 1) { nein(MASCHINE_ARRANGEMENT_FEHLER.verlauf_leer); return; }
     }
-    lauf = true; los.disabled = true; sperre(); ctx.melde('Writing the sequence…');
+    await schreibe({ quelle: q, modus, kette, lauf: nr, abBeat: ab.beat, gruppeId: grSel.value }, los);
+  }
+
+  async function schreibe(wunsch, los) {
+    if (lauf) return;
+    fehlerZeile.textContent = '';
+    lauf = true; los.disabled = true; sperre(); ctx.melde(wunsch.modus === 'sketch' ? 'Sketching the track…' : 'Writing the sequence…');
     try {
       await ctx.schreiber.leerWarten();
       const slug = st.slug, rev = st.projekt?.rev;
-      const r = await ctx.holeJson('/proj/maschine_arrangement', arrangementKoerper({ rev, quelle: q, modus, kette, lauf: nr, abBeat: ab.beat, gruppeId: grSel.value }));
+      const r = await ctx.holeJson('/proj/maschine_arrangement', arrangementKoerper({ ...wunsch, rev }));
       if (r.status !== 200) { nein(ctx.fehlerText(r)); if (r.status === 409 && r.j?.fehler === 'rev_veraltet') ctx.ladeAktuell(); return; }
       schliesse();
       if (st.slug === slug) ctx.ladeAktuell();
@@ -213,5 +262,6 @@ export function bindeMaschineArrangement(ctx) {
     } finally { lauf = false; sperre(); }
   }
 
-  knopf.addEventListener('click', oeffne);
+  knopf.addEventListener('click', () => oeffne(false));
+  skizze.addEventListener('click', () => oeffne(true));
 }

@@ -1,0 +1,176 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-build-up"
+ },
+ "title": "Build Up",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "build",
+    "move",
+    "shape"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "build",
+   "title": "BUILD",
+   "cols": 6,
+   "schema": "fx-build-up.build",
+   "controls": [
+    {
+     "id": "fire",
+     "type": "switch",
+     "label": "Fire",
+     "bind": {
+      "param": "k1"
+     },
+     "hold": true,
+     "default": 0,
+     "span": 6,
+     "big": true,
+     "run": {
+      "length": "bars"
+     }
+    },
+    {
+     "id": "bars",
+     "type": "selector",
+     "label": "Bars",
+     "bind": {
+      "param": "k2"
+     },
+     "options": [
+      "1",
+      "2",
+      "4",
+      "8",
+      "16",
+      "32"
+     ],
+     "default": 2,
+     "span": 6
+    },
+    {
+     "id": "gap",
+     "type": "selector",
+     "label": "Gap",
+     "bind": {
+      "param": "k7"
+     },
+     "options": [
+      "None",
+      "1/4",
+      "1/2",
+      "1 beat",
+      "1 bar"
+     ],
+     "default": 1,
+     "span": 6
+    },
+    {
+     "id": "hint",
+     "type": "label",
+     "span": 6,
+     "text": "Tap: runs to its end. Held a beat into the build, letting go drops on the next beat. Tap again: drop; in the last beat: one more."
+    }
+   ]
+  },
+  {
+   "id": "move",
+   "title": "MOVE",
+   "cols": 3,
+   "schema": "fx-build-up.move",
+   "controls": [
+    {
+     "id": "filter",
+     "type": "knob",
+     "label": "Filter",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.6
+    },
+    {
+     "id": "riser",
+     "type": "knob",
+     "label": "Riser",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "space",
+     "type": "knob",
+     "label": "Space",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.4
+    },
+    {
+     "id": "roll",
+     "type": "selector",
+     "label": "Roll",
+     "bind": {
+      "param": "k5"
+     },
+     "options": [
+      "Off",
+      "1/8",
+      "1/16",
+      "1/32"
+     ],
+     "default": 3,
+     "span": 3
+    }
+   ]
+  },
+  {
+   "id": "shape",
+   "title": "SHAPE",
+   "cols": 1,
+   "schema": "fx-build-up.shape",
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 1.0
+    },
+    {
+     "id": "curve",
+     "type": "knob",
+     "label": "Curve",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "tone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  }
+ ]
+}

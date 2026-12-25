@@ -522,3 +522,11 @@ def test_the_marked_prepared_track_has_an_overview_an_unprepared_one_none():
     turn(g, 3)
     assert view(g)["overview"] is None
     assert view(g)["hint"].startswith("BROWSE press = prepare")
+
+
+def test_without_any_track_source_offers_no_next():
+    g = desk(lage={"decks": []})
+    turn(g)
+    g.b.library.dial(1, 1, -1)
+    g.b.library.dial(1, 1, -1)
+    assert view(g)["head"] == "SETS" and view(g)["dials"][0] == ("SOURCE", "SETS")

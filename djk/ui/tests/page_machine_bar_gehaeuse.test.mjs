@@ -49,7 +49,7 @@ test('housing shows 16 track rows, the face and two strips', async () => {
   assert.equal(alle('.tk-face').length, 1);
   const rechts = eins('.tg-streifen');
   const keys = (k) => [...k.querySelectorAll('[data-kz]')].map((x) => x.dataset.kz);
-  assert.deepEqual(keys(rechts).sort(), ['delay', 'mix', 'mute', 'pan']);
+  assert.deepEqual(keys(rechts).sort(), ['delay', 'duck', 'mix', 'mute', 'pan', 'rev']);
   assert.equal(alle('.kz-master').length, 1);
   assert.ok(eins('.tg-master').querySelectorAll('[data-kz="delay_fb"]').length === 1, 'the master has DELAY FBACK');
   assert.ok(rechts.querySelectorAll('[data-kz="delay_fb"]').length === 0);
@@ -149,7 +149,7 @@ test('free box shows the face of the selected track\'s kind', async () => {
   await waehle(2);
   assert.equal(alle('.rb-einheit').length, 0);
   assert.equal(alle('.tk-face').length, 1, 'track 2 is a Cypher Modular track');
-  assert.deepEqual(keysVon(eins('.tg-streifen')), ['delay', 'mix', 'mute', 'pan']);
+  assert.deepEqual(keysVon(eins('.tg-streifen')), ['delay', 'duck', 'mix', 'mute', 'pan', 'rev']);
   assert.equal(alle('.tg-rec-reihe').length, 1, 'the TAKT bar is back');
   assert.equal(alle('.tg-rec-reihe')[0].hidden, false);
   assert.equal(alle('.al-leiste').length, 1);

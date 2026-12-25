@@ -1,7 +1,7 @@
 // Wave 4 lane A (D2): GET /graph/plaetze and POST /graph/platz {id, name|null}. Real in-process page server, the core is a log that acknowledges every
 // message (pattern of graph_container.test.mjs). POST /graph/platz delegates to the existing load paths and answers with their errors.
-import { pultContainerPfad } from '../../contract/pult.ts';
-const KONSOLE = [...pultContainerPfad, 'fx/3', 'fx/4', 'master'];
+import { pultChainExtraSlots, pultContainerPfad } from '../../contract/pult.ts';
+const KONSOLE = [...pultContainerPfad, 'fx/3', 'fx/4', 'master', ...pultChainExtraSlots];   // the further slots of the effect chains follow the strips
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

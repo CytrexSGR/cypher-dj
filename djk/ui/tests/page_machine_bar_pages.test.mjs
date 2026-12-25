@@ -269,3 +269,25 @@ test('graph without panel keeps the trig page', async () => {
   druecke(trig(9)); await warte();
   assert.equal(notenPosts().length, 1);
 });
+
+test('a selector of the panel is a select: it shows the sounding choice, a pick is heard and written as the kit of the cell, a held trig locks it', async () => {
+  const panel = { j: { panel: { sections: [{ id: 'h', controls: [ctl(1, 'Pitch'),
+    { id: 'm', type: 'selector', label: 'Mode', bind: { param: 'k9' }, options: ['Siren', 'Zap', 'Horn', 'Noise'], default: 0 }] }] }, regler: { 9: { rastet: 1, vorgabe: 0 } } } };
+  await aufbau({ graphen: [undefined, undefined, 'dub-siren'], panele: { 'dub-siren': panel } });
+  const wahl = () => eins('.tk-knopf-box[data-regler="k9"] select');
+  assert.deepEqual(wahl().querySelectorAll('option').map((o) => o.textContent), ['Siren', 'Zap', 'Horn', 'Noise']);
+  assert.equal(wahl().value, '0');
+  wahl().value = '2'; wahl().dispatch('change'); await warte();
+  assert.deepEqual(liveAufrufe, [['k9', 2 / 3]]);
+  assert.equal(posts().length, 1);
+  assert.equal(posts()[0].koerper.zelle.regler.k9, 2 / 3);
+  assert.equal(wahl().value, '2');
+  attrappe.anrufe.length = 0; liveAufrufe.length = 0;
+  druecke(trig(4), { shiftKey: true });
+  wahl().value = '1'; wahl().dispatch('change'); await warte();
+  assert.equal(liveAufrufe.length, 0, 'a lock is not heard as a base change');
+  const l = lane(posts()[0].koerper.zelle, 9);
+  assert.equal(l.punkte.find((q) => Math.abs(q.beat - 1) < 1e-9).wert, 1 / 3);
+  assert.equal(l.punkte.find((q) => Math.abs(q.beat) < 1e-9).wert, 2 / 3, 'the other trigs hold the kit');
+  assert.equal(wahl().value, '1', 'the held step shows its lock');
+});

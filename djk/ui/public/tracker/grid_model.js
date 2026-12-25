@@ -3,6 +3,7 @@
 // the row of its written start (n.beat of its copy; a DLY (versatz) moves the sound inside its row and past it, never the row of the
 // note), its end (sounding time, versatz included) shows as `===` in the row that contains it. Knob envelopes of jump points on row
 // lines show as effect entries, every other envelope as a curve.
+import { deviceShort } from '../device_names.js';   // the server never learns titles: its texts keep the graph name
 
 export const LPB_WERTE = [2, 3, 4, 6, 8, 12, 16];
 export const LPB_VORGABE = 4;
@@ -84,7 +85,8 @@ function geraetText(s) {
   const g = s.geraet;
   if (s.art !== 'instrument' || !g) return '';
   if (g.art === 'rack') return 'Rack';
-  if (g.art === 'intern') return g.name === 'bk' ? g.graph : g.name === 'kit' ? `KIT · ${g.kit}` : 'RB-338';
+  if (g.art === 'external') return g.device;
+  if (g.art === 'intern') return g.name === 'bk' ? deviceShort(g.graph) : g.name === 'kit' ? `KIT · ${g.kit}` : 'RB-338';
   return g.plugin ? g.plugin.name : 'Surge';
 }
 

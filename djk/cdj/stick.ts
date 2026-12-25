@@ -200,7 +200,7 @@ function einheitLebt(unit: string): boolean {
 
 /**
  * Takes the run lock of a stick (`PIONEER/cdj-lock`, which names the unit): one run at a time, else `export_laeuft`. A lock whose unit no longer
- * exists is removed first; a lock that cannot be read counts as held. Returns the release function (safe to call twice; it removes only the lock it
+ * exists, or which names the caller's own unit (systemd runs one instance per unit name), is removed first; a lock that cannot be read counts as held. Returns the release function (safe to call twice; it removes only the lock it
  * took). `lebt` is the liveness check (default: systemd user unit or `pid:<n>`).
  */
 export function sperre(mount: string, unit: string, lebt: (unit: string) => boolean = einheitLebt): () => void {
@@ -229,7 +229,7 @@ export function sperre(mount: string, unit: string, lebt: (unit: string) => bool
       }
     } catch { alt = null; }
     if (alt === null) throw new CdjFehler('export_laeuft', 'the lock file cannot be read; remove PIONEER/cdj-lock when no run is active');
-    if (lebt(alt)) throw new CdjFehler('export_laeuft', `unit ${alt}`);
+    if (alt !== unit && lebt(alt)) throw new CdjFehler('export_laeuft', `unit ${alt}`);
     fs.rmSync(datei, { force: true });
     if (!nimm()) throw new CdjFehler('export_laeuft', 'another run took the lock first');
   }

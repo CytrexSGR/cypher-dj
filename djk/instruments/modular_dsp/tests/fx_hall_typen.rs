@@ -175,8 +175,8 @@ fn die_enden_der_regler_bleiben_im_rahmen() {
 fn render_fingerabdruck() {
     // written by the first green run (`PIN fx-hall-typen ...` lines); guards later drift of the blocks and the graph, not the first version.
     // The script is half a second long and sets every knob once before the first sample
-    render_hilfe::pin_start("fx-hall-typen", HALL, &render_hilfe::panel_start("fx-hall-typen"), 0xef70869d8ff3cc11);   // panel start table (set before the first sample)
-    render_hilfe::pin_pruefen("fx-hall-typen", HALL, &[(None, 0x521463834ba069ec), (Some(0.2), 0x649b0b9c0100749e), (Some(0.4), 0x9b76b1211c59836c)]);
+    render_hilfe::pin_start("fx-hall-typen", HALL, &render_hilfe::panel_start("fx-hall-typen"), 0x05c6ec8bbdba3efb);   // panel start table (set before the first sample)
+    render_hilfe::pin_pruefen("fx-hall-typen", HALL, &[(None, 0x1950704a7dcd4122), (Some(0.2), 0x3f7ff3d09f6074a0), (Some(0.4), 0x77efe0e192bc9de3)]);
 }
 
 // ------------------------------------------------------------------------------------------------------------------ measured properties

@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Projekt } from './model_types.ts';
 import { startKette } from './machine_render.ts';
+import { graphTitel } from '../graphs.ts';
 
 const istObjekt = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
@@ -47,7 +48,7 @@ export function fehlendeProben(p: Projekt, ordner: string): { graph: string; dat
 
 /** The sentence for the detail of `probe_datei_fehlt`: which files are missing, for which graph, and where they are looked for. */
 export function probenSatz(fehlt: readonly { graph: string; datei: string }[], ordner: string): string {
-  const liste = fehlt.slice(0, 3).map((f) => `${f.datei} (graph ${f.graph})`).join(', ');
+  const liste = fehlt.slice(0, 3).map((f) => `${f.datei} (graph ${graphTitel(f.graph, ordner)})`).join(', ');
   return `${fehlt.length > 3 ? `${liste} and ${fehlt.length - 3} more` : liste} not found in ${path.join(ordner, 'samples')}`;
 }
 

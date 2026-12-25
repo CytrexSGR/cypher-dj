@@ -80,7 +80,7 @@ test('the restore is ONE undo entry that brings back the pre-restore content', (
   t.after(() => o.verlauf.schliesse());
   assert.equal(o.projekt.name, 'alt');
   const z = o.verlauf.naechstesUndo();
-  assert.equal(z.label, 'version zurueck');
+  assert.equal(z.label, 'Version restored');
   assert.deepEqual(o.verlauf.zeiger().undo.at(-1), z.rev);
   const zurueck = wende(o.projekt, z.zurueck);
   assert.equal(zurueck.name, 'neu');

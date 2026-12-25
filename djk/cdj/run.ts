@@ -28,7 +28,7 @@ import type { GelesenerTrack } from './pdb/leser.ts';
 import { schreibeExportExtPdb, schreibeExportPdb } from './pdb/writer.ts';
 import type { SchreibOptionen } from './pdb/writer.ts';
 import { schreibe2ex, schreibeDat, schreibeExt } from './anlz/writer.ts';
-import type { ListenBaum, TrackSatz } from './model.ts';
+import type { Dateityp, ListenBaum, TrackSatz } from './model.ts';
 import { Register } from './assignment.ts';
 
 const DB_HAUPT = '/PIONEER/rekordbox/export.pdb';
@@ -317,13 +317,29 @@ async function fuehre(
     return t;
   }
 
+  /**
+   * A track the run refuses but that stays on the stick (it is still in the plan): its row comes from the old database and the manifest, under
+   * the same conditions as above. Null when the files no longer match.
+   */
+  function ausZeile(vorher: ManifestEintrag): TrackSatz | null {
+    const z = alteZeile(vorher.id);
+    if (z === undefined) return null;
+    return behalten({
+      sha: vorher.sha, id: vorher.id, artwork_id: z.artwork_id, titel: z.titel, kuenstler: z.kuenstler, album: z.album, genre: z.genre,
+      label: z.label, remixer: z.remixer, mix_name: z.mix_name, jahr: z.jahr, kommentar: z.kommentar, bpm_x100: z.bpm_x100, tonart: z.tonart,
+      dauer_s: z.dauer_s, rate_hz: z.rate_hz, bits: z.bits, bitrate_kbps: z.bitrate_kbps, groesse: z.groesse, dateityp: z.dateityp as Dateityp,
+      quelle_pfad: '', stick_pfad: vorher.stick_pfad, anlz_ordner: vorher.anlz_ordner, raster: null, zeitbasis_geprueft: false, cues: [],
+      welle: null, cover: null, hinweise: [],
+    }, vorher);
+  }
+
   /** One track of the plan. Returns its model for the database, or null when it has no row (refused, or unknown). */
   async function spur(e: ManifestEintrag): Promise<TrackSatz | null> {
     const vorher = aktuell.get(e.id);
     if (e.sha === '' || !SHA.test(e.sha)) {
       abgelehnt.push({ sha: '', posten: e.stick_pfad, grund: 'plan_veraltet', text: NICHT_DA });
       zaehler.uebersprungen++;
-      return null;
+      return vorher === undefined ? null : ausZeile(vorher);
     }
     const fertig = vorher !== undefined && vorher.sha === e.sha && vorher.inhalt_hash === e.inhalt_hash
       && d.groesse(e.stick_pfad) === e.groesse && d.existiert(anlzDatei(e.anlz_ordner, 'DAT')) && d.existiert(anlzDatei(e.anlz_ordner, 'EXT'))
@@ -333,10 +349,11 @@ async function fuehre(
       vorgabe: { stick_pfad: e.stick_pfad, anlz_ordner: e.anlz_ordner, artwork_id: e.artwork_id },
     }, { welleRechnen: !fertig && ctx.welleRechnen !== false, coverRechnen: !fertig, memoryAbleiten: plan.optionen.memoryAbleiten,
       versatzSamples: ctx.versatzSamples });
+    if (abbruch.aborted) return null;   // a waveform cut off by the stop reads as missing: the track is not done, the next run computes it
     if ('grund' in t) {
       abgelehnt.push({ sha: e.sha, posten: null, grund: t.grund, text: t.text });
       zaehler.uebersprungen++;
-      return null;
+      return vorher === undefined ? null : ausZeile(vorher);
     }
     for (const code of t.hinweise) hinweise.push({ sha: t.sha, code, text: textVon(code) });
     if (t.hinweise.includes('zeitbasis_ungeprueft')) ungeprueft.push(t.sha);

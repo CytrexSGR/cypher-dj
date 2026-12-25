@@ -168,6 +168,41 @@ int main() {
       PRUEF(vorher > 0.01f && nachher == 0.0f);
     }
   }
+  {  // M2b: a wheel left up is still up after the instance rested (1 s of silence with the transport standing); an all-off still returns it to rest
+    BkLauf x(G);
+    cdj::Arrangement& r = x.t.arr;
+    auto anschlag = [&](float* pegel) {   // strike the key, read the level, release
+      int64_t z = x.t.s + 100;
+      r.live_note(0, z, 57, 127, true);
+      x.t.lauf(z + 4096);
+      *pegel = spitze(x.t.l, x.t.s - 1024, x.t.s);
+      r.live_note(0, x.t.s + 10, 57, 127, false);
+    };
+    auto pause = [&]() {
+      x.t.lauf(x.t.s + 2 * cdj::ARR_BK_RUHE);
+      PRUEF(x.sk.bk.ruhend() == 1);   // control: the instance really went to rest
+    };
+    float vor = 0.0f, nach = 0.0f, halb = 0.0f, nach_aus = 1.0f;
+    r.live_mod(0, 50, 127);
+    anschlag(&vor);
+    pause();
+    anschlag(&nach);
+    pause();
+    r.live_mod(0, x.t.s + 40, 64);   // moved during the pause, then silence again
+    x.t.lauf(x.t.s + 1024);
+    pause();
+    anschlag(&halb);
+    r.start(0.0, 0, false, x.t.s, 537, 256, x.t.k);   // transport start and stop: all-off
+    x.t.lauf(x.t.s + 2048);
+    r.stopp(0, x.t.s, x.t.k);
+    pause();
+    anschlag(&nach_aus);
+    std::printf("M2b: before the pause %.5f, after it %.5f, wheel moved in a pause %.5f, after an all-off and a pause %.6f\n", vor, nach, halb, nach_aus);
+    PRUEF(vor > 0.01f);
+    PRUEF(std::fabs(nach - vor) < 0.001f);
+    PRUEF(std::fabs(halb - vor * 64.0f / 127.0f) < 0.001f);
+    PRUEF(nach_aus == 0.0f);
+  }
   {  // M2c: no allocation, no lock in the blocks with wheel events
     BkLauf x;
     cdj::Arrangement& r = x.t.arr;

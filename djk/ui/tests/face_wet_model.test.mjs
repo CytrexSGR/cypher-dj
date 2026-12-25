@@ -100,6 +100,23 @@ test('the fall of a tail: from the last loud moment, how long each band takes to
   assert.ok(Math.abs(f.drop.mid - 0.36) < 0.05, `${f.drop.mid}`);
   assert.equal(tailFall(quiet(100)), null);
   assert.deepEqual(tailFall(cols.slice(0, 30)).drop, { lo: null, mid: null, hi: null }, 'still ringing');
+  assert.equal(f.gap, false);
+});
+
+test('a fall with columns missing in it has no time: the hole is not the tail', () => {
+  const cols = quiet(400).map((c, i) => {
+    if (i < 20) return col(c.t, -90);
+    const s = (i - 20) * 0.01;
+    return col(c.t, -6 - 40 * s);
+  });
+  // 1.4 s missing right behind the last loud column: what arrives afterwards is long quiet
+  const holed = tailFall([...cols.slice(0, 37), ...cols.slice(177)]);
+  assert.deepEqual(holed.drop, { lo: null, mid: null, hi: null });
+  assert.equal(holed.gap, true);
+  // a hole behind the fall takes nothing from it
+  const later = tailFall([...cols.slice(0, 100), ...cols.slice(240)]);
+  assert.ok(Math.abs(later.drop.mid - 0.36) < 0.2 && later.drop.mid === tailFall(cols).drop.mid, JSON.stringify(later));
+  assert.equal(later.gap, false);
 });
 
 test('which graphs echo and which leave a tail: every name is a graph of the shipped list', () => {

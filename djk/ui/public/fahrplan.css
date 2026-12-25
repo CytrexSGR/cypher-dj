@@ -1,0 +1,29 @@
+/* The visible plan (fahrplan.js): the first line of the header while the AI has a plan, so every view keeps its layout.
+   The classes start with fpl-: fp- belongs to the front plates of panel.css. */
+#kopf > #fahrplan { order: -1; flex: 0 0 100%; display: flex; align-items: center; gap: 14px; min-width: 0; height: 68px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+#kopf > #fahrplan[hidden], #fahrplan [hidden] { display: none !important; }
+#fahrplan #fpl-akt { flex: 0 1 140px; min-width: 0; font-size: 15px; font-weight: 700; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fahrplan .fpl-mitte { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+#fahrplan .fpl-zeile { display: flex; align-items: baseline; gap: 12px; min-width: 0; white-space: nowrap; }
+#fahrplan #fpl-wann { font-size: 28px; line-height: 32px; font-weight: 800; }
+#fahrplan #fpl-satz { font-size: 24px; line-height: 32px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#fahrplan #fpl-jetzt { font-size: 12px; line-height: 14px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fahrplan .fpl-bahn { height: 5px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+#fahrplan #fpl-lauf { height: 100%; width: 0; background: var(--warn); }
+#fahrplan[data-zustand="gehalten"] #fpl-wann { color: var(--gefahr); }
+#fahrplan #fpl-folge { flex: 0 1 31%; min-width: 0; display: flex; align-items: flex-end; gap: 6px; align-self: stretch; }
+#fahrplan .fpl-schritt { flex: 1 1 0; min-width: 0; max-height: 100%; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel2); font-size: 12px; }
+#fahrplan .fpl-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 13px; overflow: hidden; overflow-wrap: anywhere; }
+#fahrplan .fpl-bars { color: var(--dim); font-size: 11px; line-height: 12px; white-space: nowrap; }
+#fahrplan #fpl-not { flex: 0 0 116px; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 28px; line-height: 30px; font-weight: 800; }
+#fahrplan #fpl-not small { font-size: 11px; line-height: 13px; font-weight: 600; color: var(--dim); }
+#fahrplan #fpl-start { flex: 0 0 auto; align-self: stretch; min-width: 92px; font-size: 18px; font-weight: 800; color: var(--gut); border-color: var(--gut); }
+@media (max-width: 1500px) {
+  #kopf > #fahrplan { gap: 8px; height: 58px; }
+  #fahrplan #fpl-akt { flex-basis: 90px; font-size: 13px; }
+  #fahrplan #fpl-wann { font-size: 21px; }
+  #fahrplan #fpl-satz { font-size: 18px; }
+  #fahrplan #fpl-folge { flex-basis: 26%; }
+  #fahrplan .fpl-schritt:nth-child(3) { display: none; }
+  #fahrplan #fpl-not { flex-basis: 92px; font-size: 22px; }
+}

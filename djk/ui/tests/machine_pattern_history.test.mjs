@@ -1,7 +1,8 @@
 // The shared pattern history of the groove machines (UNDO / REDO): the model, the bound face history and the key handler. No DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VERLAUF_MAX, verlaufSchluessel, zelleNachVerlauf, neuerMusterVerlauf, bindeVerlauf, verlaufTaste, verlaufTasten } from '../public/maschine/pattern_history.js';
+import { BASS_BAHNEN, bassNeutral, gleicheBassBahnenAb } from '../project/machine_bass_punkte.ts';
+import { BASS_NEUTRAL, VERLAUF_MAX, verlaufSchluessel, zelleNachVerlauf, neuerMusterVerlauf, bindeVerlauf, verlaufTaste, verlaufTasten } from '../public/maschine/pattern_history.js';
 
 const leer = () => ({ laenge_beats: 4, noten: [] });
 const z = (n, extra = {}) => ({ laenge_beats: 4, noten: Array.from({ length: n }, (_, i) => ({ id: `n${i}`, beat: i })), ...extra });
@@ -57,6 +58,53 @@ test('einzeln: only the cell chosen last keeps a history (RAWLINE)', () => {
   assert.equal(v.kannZurueck('a'), false); assert.equal(v.kannZurueck('b'), true);
 });
 
+// Audit G2, second round: an edit the server makes (CLEAR, COPY, RANDOM, MIDI IN) carries no `nachher`; its answer names the cell it left.
+const nt = (beat, ton) => ({ id: `n${beat}-${ton}`, beat, ton, laenge: 0.125, vel: 100 });
+const mit = (...noten) => ({ laenge_beats: 4, noten });
+const serverEdit = (v, k, vorher, zellen) => v.merkeServer(k, vorher)({ ok: true, j: { ok: true, zellen } });
+const antwortZelle = (zelle) => [{ spur: 2, slot: 5, zelle }];
+
+test('UNDO of a CLEAR does not write over notes recorded after it', () => {
+  const v = neuerMusterVerlauf(), k = verlaufSchluessel(1, 2, 5, 'g1');
+  serverEdit(v, k, mit(nt(0, 36)), antwortZelle(mit()));
+  assert.equal(v.zurueck(k, mit(nt(2, 50)), leer), null);
+});
+
+test('UNDO and REDO of a server edit nobody wrote over work from the cell of its answer', () => {
+  const v = neuerMusterVerlauf(), k = verlaufSchluessel(1, 2, 5, 'g1');
+  serverEdit(v, k, mit(nt(0, 36)), antwortZelle(mit(nt(1, 40), nt(2, 41))));
+  assert.deepEqual(v.zurueck(k, mit(nt(2, 41), nt(1, 40)), leer), mit(nt(0, 36)), 'the order of the notes does not count');
+  assert.deepEqual(v.vor(k, mit(nt(0, 36)), leer), mit(nt(2, 41), nt(1, 40)), 'the cell UNDO replaced');
+});
+
+test('a server edit that left the cell as it was (not in the answer) can be taken back', () => {
+  const v = neuerMusterVerlauf(), k = verlaufSchluessel(1, 2, 5, 'g1');
+  serverEdit(v, k, mit(nt(0, 36)), []);
+  assert.deepEqual(v.zurueck(k, mit(nt(0, 36)), leer), mit(nt(0, 36)));
+});
+
+test('a server edit without an answer yet: UNDO over other notes writes nothing and keeps the step for later', () => {
+  const v = neuerMusterVerlauf(), k = verlaufSchluessel(1, 2, 5, 'g1');
+  const antwort = v.merkeServer(k, mit(nt(0, 36)));
+  assert.equal(v.zurueck(k, mit(nt(2, 50)), leer), null);
+  assert.equal(v.kannZurueck(k), true, 'the step waits for the answer');
+  antwort({ ok: true, j: { zellen: antwortZelle(mit(nt(2, 50))) } });
+  assert.deepEqual(v.zurueck(k, mit(nt(2, 50)), leer), mit(nt(0, 36)));
+});
+
+test('a refused server edit takes its step back out', () => {
+  const v = neuerMusterVerlauf(), k = verlaufSchluessel(1, 2, 5, 'g1');
+  v.merkeServer(k, mit(nt(0, 36)))({ ok: false, j: {} });
+  assert.equal(v.kannZurueck(k), false);
+});
+
+test('UNDO of a hand edit does not bring back a note someone else deleted meanwhile', () => {
+  const v = neuerMusterVerlauf();
+  v.merke('a', mit(nt(0, 36)), mit(nt(0, 36), nt(1, 43)));
+  assert.equal(v.zurueck('a', mit(nt(1, 43)), leer), null, 'the agent took note 36 out');
+  assert.equal(v.kannZurueck('a'), false);
+});
+
 test('the knobs of the cell stay as the hand left them', () => {
   const v = neuerMusterVerlauf(), k = 'a';
   v.merke(k, z(1, { regler: { 3: 0.2 } }));
@@ -84,8 +132,8 @@ test('notes someone else added after a hand edit: UNDO and REDO refuse and the s
 test('without foreign notes UNDO / REDO run: ids and order do not count, a server edit stays undoable', () => {
   const v = neuerMusterVerlauf(), vorher = zelleMit(ton(0, 36)), nachher = zelleMit(ton(0, 36), ton(1, 43));
   v.merke('a', vorher, nachher);
-  v.merke('a', nachher);   // an edit of the server (RANDOM, COPY): its result is not known to the page
-  assert.equal(v.zurueck('a', zelleMit(ton(3, 60)), leer).noten.length, 2);
+  v.merkeServer('a', nachher)({ ok: true, j: { ok: true, zellen: [] } });   // an edit of the server that left this cell alone
+  assert.equal(v.zurueck('a', nachher, leer).noten.length, 2);
   const vomServer = zelleMit({ ...ton(1, 43), id: 'n9' }, ton(0, 36));
   assert.equal(v.zurueck('a', vomServer, leer).noten.length, 1);
   assert.equal(v.vor('a', vorher, leer).noten.length, 2);
@@ -167,4 +215,73 @@ test('the key handler acts once, stops the key, stays out of text fields, stands
   bereit = false; r = druck({ ctrlKey: true, key: 'z', target: { tagName: 'DIV' } }); assert.equal(r.gestoppt, false, 'REC lit or nothing to undo: the key goes on');
   bereit = true; aus = true; r = druck({ ctrlKey: true, key: 'z', target: { tagName: 'DIV' } }); assert.equal(r.gestoppt, false, 'the project undo owns it');
   assert.deepEqual(log, ['z', 'v']);
+});
+
+// The page UNDO takes back the hand's edit only: what somebody else added to the same cell without touching the notes stays.
+const nn = (beat, ton = 36, vel = 100) => ({ beat, ton, laenge: 0.25, vel });
+const punkt = (beat, wert) => ({ beat, wert, form: 'sprung' });
+
+test('UNDO keeps a lane, an envelope and a length that somebody else added since the edit', () => {
+  const v = neuerMusterVerlauf(), k = 'a';
+  const alt = { laenge_beats: 4, noten: [nn(0)] }, neu = { laenge_beats: 4, noten: [nn(0), nn(1)] };
+  v.merke(k, alt, neu);
+  const huell = [{ ziel: 'geraet.k3', punkte: [{ beat: 0, wert: 0.2, form: 'linear' }, { beat: 1, wert: 0.9, form: 'linear' }] }];
+  const z = v.zurueck(k, { ...neu, laenge_beats: 8, huellkurven: huell }, leer);
+  assert.deepEqual(z.noten, alt.noten);
+  assert.equal(z.laenge_beats, 8);
+  assert.deepEqual(z.huellkurven, huell);
+  const wieder = v.vor(k, z, leer);
+  assert.deepEqual(wieder.noten, neu.noten);
+  assert.deepEqual(wieder.huellkurven, huell);
+});
+
+test('UNDO still takes back what the edit itself changed', () => {
+  const v = neuerMusterVerlauf(), k = 'a';
+  v.merke(k, { laenge_beats: 4, noten: [] }, { laenge_beats: 8, noten: [] });
+  assert.equal(v.zurueck(k, { laenge_beats: 8, noten: [] }, leer).laenge_beats, 4);
+});
+
+test('UNDO with the step lanes the server keeps in line with the notes of a bass track: an added note takes its points, a removed one gets them back', () => {
+  const zelle = (noten, huellkurven) => ({ laenge_beats: 4, noten, ...(huellkurven ? { huellkurven } : {}) });
+  const server = (z, neue, weg) => { const c = structuredClone(z); gleicheBassBahnenAb(c, neue, weg); return c; };
+  // added note
+  const alt = server(zelle([nn(0)]), [0], []);
+  const v = neuerMusterVerlauf(), k = 'a';
+  const neu = { ...alt, noten: [nn(0), nn(1)] };
+  v.merke(k, alt, neu);
+  const jetzt = server(neu, [1], []);
+  assert.notDeepEqual(jetzt.huellkurven, alt.huellkurven, 'the server added points');
+  assert.deepEqual(v.zurueck(k, jetzt, leer).huellkurven, alt.huellkurven);
+  // removed note with an accent: the server drops its points, UNDO brings them back
+  const mit = server(zelle([nn(0), nn(1)]), [0, 1], []);
+  mit.huellkurven[0].punkte = [punkt(0, 0.5), punkt(1, 1)];
+  const w = neuerMusterVerlauf();
+  const ohne = { ...mit, noten: [nn(0)] };
+  w.merke(k, mit, ohne);
+  assert.deepEqual(w.zurueck(k, server(ohne, [], [1]), leer).huellkurven, mit.huellkurven);
+  // the only note: the server drops every lane
+  const eine = server(zelle([nn(0)]), [0], []);
+  const u = neuerMusterVerlauf();
+  u.merke(k, eine, { ...eine, noten: [] });
+  assert.deepEqual(u.zurueck(k, server({ ...eine, noten: [] }, [], [0]), leer).huellkurven, eine.huellkurven);
+});
+
+test('UNDO on a bass cell without step lanes leaves none of the neutral lanes the server made; a lane somebody wrote stays', () => {
+  assert.deepEqual(BASS_NEUTRAL, Object.fromEntries(BASS_BAHNEN.map((b) => [`geraet.k${b.k}`, bassNeutral(b)])));
+  const server = (z, neue, weg) => { const c = structuredClone(z); gleicheBassBahnenAb(c, neue, weg); return c; };
+  const alt = { laenge_beats: 4, noten: [nn(0), nn(2)] }, mehr = { ...alt, noten: [nn(0), nn(2), nn(3)] }, weniger = { ...alt, noten: [nn(0)] };
+  for (const [neu, dazu, weg] of [[mehr, [3], []], [weniger, [], [2]]]) {
+    const v = neuerMusterVerlauf(), k = 'a';
+    v.merke(k, alt, neu);
+    const jetzt = server(neu, dazu, weg);
+    assert.equal(jetzt.huellkurven.length, 6, 'the server made every lane');
+    const z = v.zurueck(k, jetzt, leer);
+    assert.deepEqual([z.noten, z.huellkurven], [alt.noten, undefined]);
+    assert.deepEqual(v.vor(k, z, leer).huellkurven, jetzt.huellkurven, 'REDO writes the cell as it was');
+  }
+  const v = neuerMusterVerlauf(), k = 'a';
+  v.merke(k, alt, mehr);
+  const jetzt = server(mehr, [3], []);
+  jetzt.huellkurven.find((h) => h.ziel === 'geraet.k26').punkte[0].wert = 1;   // an agent's slide on the first note
+  assert.deepEqual(v.zurueck(k, jetzt, leer).huellkurven, [{ ziel: 'geraet.k26', punkte: [punkt(0, 1), punkt(2, 0)] }]);
 });

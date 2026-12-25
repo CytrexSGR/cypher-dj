@@ -205,17 +205,21 @@ export function baueSeite({ doc, fetchFn, fensterBreite }) {
   async function analysiere() {
     if (!z.quelle) return melde('Load a source first', 'fehler');
     const knopf = $('wl-analyse'); knopf.disabled = true; $('wl-analyse-stand').textContent = 'working (a transcript run can take minutes on the GPU) ...';
+    const gefragt = query();   // an analysis can take minutes: its answer belongs to this source only
     try {
       const j = await api('POST', '/wave/marker', markerAnfrage(quelleKoerper(), {
         wort: $('wl-a-wort').checked, anschlag: $('wl-a-anschlag').checked, pause: $('wl-a-pause').checked, einheit: $('wl-einheit').value,
         empfindlichkeit: Number($('wl-empf').value), pause_ms: Number($('wl-pausems').value), schwelle_db: Number($('wl-schwelle').value), transkript: $('wl-transkript').value }));
-      const hand = z.marker.filter((m) => m.art === 'hand');
-      z.marker = sortiere([...j.marker.map((m) => ({ ...m, id: ++zaehler })), ...hand]);
-      z.gewaehlt = null;
-      $('wl-analyse-stand').textContent = j.text;
-      zeichneBahnen();
-      await neueScheiben();
-    } catch (e) { $('wl-analyse-stand').textContent = ''; melde(String(e.message), 'fehler'); }
+      if (query() !== gefragt) $('wl-analyse-stand').textContent = '';   // another source was loaded meanwhile
+      else {
+        const hand = z.marker.filter((m) => m.art === 'hand');
+        z.marker = sortiere([...j.marker.map((m) => ({ ...m, id: ++zaehler })), ...hand]);
+        z.gewaehlt = null;
+        $('wl-analyse-stand').textContent = j.text;
+        zeichneBahnen();
+        await neueScheiben();
+      }
+    } catch (e) { $('wl-analyse-stand').textContent = ''; if (query() === gefragt) melde(String(e.message), 'fehler'); }
     knopf.disabled = false;
   }
 

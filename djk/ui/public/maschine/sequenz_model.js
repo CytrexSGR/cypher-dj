@@ -96,7 +96,7 @@ export function sequenzAnsicht(a, stand, projekt, wahl = {}) {
       return { nr: i + 1, spur: s, slot, lauf: laufVon(i), zelle, laenge: L, sb: schrittBeats(zelle), hat: stand.spuren?.[i]?.zellen?.[slot - 1] != null,
         stumm: !!a.kanal?.[String(i + 1)]?.mute, spielt: !!s.spielt };
     });
-    const moeglich = alle.length > SPUREN_KOLLAPS;
+    const moeglich = alle.length > SPUREN_KOLLAPS && alle.some((z) => z.hat);   // an empty machine shows its tracks: there the first step is set
     const r = mitRaster((moeglich && !wahl.alle ? alle.filter((z) => z.hat) : alle).map((z) => ({ ...z, zellen: takSpur(z.zelle, z.laenge) })));
     const zeilen = r.zeilen;
     return { art: 'raster', zeilen, laenge: r.laenge, sb: r.sb, alle: { moeglich, an: !!wahl.alle, versteckt: alle.length - zeilen.length } };

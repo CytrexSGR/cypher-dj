@@ -81,6 +81,7 @@ test('tag search: the queries it runs never scan all of item_tag or relation, an
   assert.ok(c.every((x) => x.tags.includes('tempo:104')));
   assert.equal(e.length, 60);
   const d = new DatabaseSync(pfad);
+  d.function('klein', { deterministic: true }, (x) => x);   // the store's own SQL function; a query plan only needs the name
   try {
     const voll = [];
     for (const sql of new Set(sqls.filter((s) => /^\s*SELECT/i.test(s) && !/count\(\*\)/i.test(s)))) for (const z of plan(d, sql)) if (VOLLSCAN.test(z)) voll.push(`${sql.slice(0, 80).replace(/\s+/g, ' ')} -> ${z}`);

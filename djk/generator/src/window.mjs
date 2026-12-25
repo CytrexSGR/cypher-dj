@@ -160,7 +160,7 @@ export function ereignisse(plan, kit, a, b, proTakt = 4, tabelle = null) {
 // Rack W2-D: an event with up to 12 more pairs makes a beat too big for one bundle, and two bundles for one window replace each other in the core (Erzeuger::fenster
 // drops the earlier events of [ab, bis)), so a beat cannot be split. Instead the pairs of lowest priority (PRIORITAET, last = first to go) of the events of an
 // overflowing beat are dropped, one at a time, until the beat fits; the pairs of the structure (begin, end, speed, halbton ...) and the knobs and CCs of an
-// instrument are never touched. Mutates evs; returns the number of pairs dropped. What does not fit even without pairs is left for teile() to refuse.
+// instrument are never touched. Mutates evs; returns the number of pairs dropped. What does not fit even without pairs is cut by kuerze() below.
 const RANG = new Map(PRIORITAET.map((n, i) => [ERZ_PARAMETER[n], i]));
 export function passeAn(evs, ccs = [], budget = EV_BUDGET) {
   let weg = 0;
@@ -180,6 +180,25 @@ export function passeAn(evs, ccs = [], budget = EV_BUDGET) {
       const vor = evGroesse(k.e);
       k.e.param.splice(k.e.param.indexOf(k.p), 1);
       summe -= vor - evGroesse(k.e);
+      weg++;
+    }
+  }
+  return weg;
+}
+
+// After passeAn: a beat that still holds more than one bundle loses its last notes (then its last CCs), so the rest of the window is sent and the
+// stream process does not throw in teile(). Mutates evs and ccs; returns the number of notes and CCs dropped.
+export function kuerze(evs, ccs = [], budget = EV_BUDGET) {
+  const summe = new Map();
+  for (const c of ccs) summe.set(c.beat, (summe.get(c.beat) ?? 0) + CC_GROESSE);
+  for (const e of evs) summe.set(e.beat, (summe.get(e.beat) ?? 0) + evGroesse(e));
+  let weg = 0;
+  for (const [liste, groesse] of [[evs, evGroesse], [ccs, () => CC_GROESSE]]) {
+    for (let i = liste.length - 1; i >= 0; i--) {
+      const beat = liste[i].beat;
+      if (summe.get(beat) <= budget) continue;
+      summe.set(beat, summe.get(beat) - groesse(liste[i]));
+      liste.splice(i, 1);
       weg++;
     }
   }

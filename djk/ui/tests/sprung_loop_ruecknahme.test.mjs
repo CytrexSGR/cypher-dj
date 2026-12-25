@@ -18,6 +18,7 @@ test('a jump the core refuses at ab_beat (more than 4 s ahead) leaves the loop m
   o.setzeAktivenLoop = (deck, l) => { o.aktiverLoop[String(deck)] = l; };   // no file
   o.deckStand = () => ({ deck: 1, z: { status: 3, quell_beat: 100, vorlauf_ms: 0, beats_bis_ende: Infinity }, beat: o.kern.uhr.beat, bpm, f, eins: 0 });
   o.json = () => {};
+  o.verteile = () => {};
   o.deckTeil = (adresse, st, ab, raster, extra) => {
     const felder = { id: 77, deck: st.deck, ab_beat: ab, ...extra };
     gesendet.push(felder);
@@ -50,6 +51,8 @@ function rig(tempoFaktor = 1, abgelehnt = () => true) {
   o.sichereAktiveLoops = () => {};
   o.deckStand = () => ({ deck: 1, z: { status: 3, quell_beat: 100, vorlauf_ms: 0, beats_bis_ende: Infinity }, beat: beatJetzt(), bpm, f, eins: 0 });
   o.json = () => {};
+  const gemeldet = [];   // what the pages were told: the event and the loop start at that moment
+  o.verteile = (n) => gemeldet.push([n.a, n.f.deck, o.aktiverLoop[String(n.f.deck)].start]);
   let nr = 70;
   o.deckTeil = (adresse, st, ab, raster, extra) => {
     const id = ++nr, felder = { id, deck: st.deck, ab_beat: ab, ...extra };
@@ -58,8 +61,18 @@ function rig(tempoFaktor = 1, abgelehnt = () => true) {
     if (abgelehnt(gesendet.length)) setTimeout(() => o.quittungen.get(id).push({ id, status: 6, grund: 'ausserhalb_bereich' }), Math.max(0, (ab - beatJetzt()) * 60 / (bpm * tempoFaktor) * 1000));
     return felder;
   };
-  return { o, gesendet, beat0, bpm };
+  return { o, gesendet, gemeldet, beat0, bpm };
 }
+
+// A jump moves the armed loop with it. Every page (the one that dragged, a window of the deck, a jump from a controller or the agent) reads the loop again only
+// when it is told: without the event the IN and OUT flags of a stopped deck stayed at the old place.
+test('a jump that moves the loop tells the pages, and tells them again when the core refuses it', async () => {
+  const { o, gesendet, gemeldet, beat0, bpm } = rig();
+  o.deckSprung({ deck: 1, delta: 16, raster: 0 }, {});
+  assert.deepEqual(gemeldet, [['deck_loop', 1, 116]]);
+  await new Promise((r) => setTimeout(r, Math.max(0, (gesendet[0].ab_beat - beat0) * 60 / bpm * 1000) + 1500));
+  assert.deepEqual(gemeldet.slice(1), [['deck_loop', 1, 100]]);
+});
 
 test('a jump and a loop length change on the same grid beat, both refused: the memory ends at the old start AND the old length', async () => {
   const { o, gesendet, beat0, bpm } = rig();

@@ -1,0 +1,126 @@
+{
+ "machine": "fx-build-up",
+ "schemas": {
+  "fx-build-up.build": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "fire": {
+     "label": "Fire",
+     "kind": "switch",
+     "note": "Starts on the next bar line. Tap: runs to its end. Held a beat into the build, letting go drops on the next beat",
+     "role": "play",
+     "prio": 1,
+     "short": "FIRE"
+    },
+    "bars": {
+     "label": "Bars",
+     "kind": "stages",
+     "note": "Length of the build in bars; it is taken when Fire is pressed",
+     "display": "select",
+     "steps": 6,
+     "role": "play",
+     "prio": 2,
+     "short": "BARS"
+    },
+    "gap": {
+     "label": "Gap",
+     "kind": "stages",
+     "note": "Silence or reverb tail just before the drop, at most half the build; fixed once the last bar has begun",
+     "display": "select",
+     "steps": 5,
+     "role": "play",
+     "prio": 7,
+     "short": "GAP"
+    }
+   }
+  },
+  "fx-build-up.move": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "filter": {
+     "label": "Filter",
+     "kind": "continuous",
+     "note": "How high the high-pass climbs, from 300 Hz to 4 kHz; the bass thins out on the way",
+     "role": "play",
+     "prio": 3,
+     "short": "FILTER"
+    },
+    "riser": {
+     "label": "Riser",
+     "kind": "continuous",
+     "note": "Level of the rising noise or tone, set under what went in; at the end, where the music is thinned, it is on top",
+     "role": "play",
+     "prio": 4,
+     "short": "RISER"
+    },
+    "space": {
+     "label": "Space",
+     "kind": "continuous",
+     "note": "How much the room grows towards the drop; its tail is what sounds in the gap",
+     "role": "play",
+     "prio": 6,
+     "short": "SPACE"
+    },
+    "roll": {
+     "label": "Roll",
+     "kind": "stages",
+     "note": "The running beat repeats ever faster in the last part, up to this note",
+     "display": "select",
+     "steps": 4,
+     "role": "play",
+     "prio": 5,
+     "short": "ROLL"
+    }
+   }
+  },
+  "fx-build-up.shape": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "note": "Balance of the built sound against the untouched one while a build runs",
+     "role": "play",
+     "prio": 8,
+     "short": "MIX"
+    },
+    "curve": {
+     "label": "Curve",
+     "kind": "continuous",
+     "note": "Where the rise happens: low early, high holds back and rushes at the end",
+     "role": "play",
+     "prio": 9,
+     "short": "CURVE"
+    },
+    "tone": {
+     "label": "Tone",
+     "kind": "continuous",
+     "note": "Colour of the riser: noise at zero, a climbing tone at full",
+     "role": "play",
+     "prio": 10,
+     "short": "TONE"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "build": {
+   "schema": "fx-build-up.build"
+  },
+  "move": {
+   "schema": "fx-build-up.move"
+  },
+  "shape": {
+   "schema": "fx-build-up.shape"
+  }
+ }
+}

@@ -45,8 +45,11 @@ pub const ARTEN: &[ArtDef] = &[
     ArtDef { art: "limiter", ein: &["x", "l", "r"], aus: &["l", "r"], werte: &[], frei: &[("decke", -1.0), ("vorlauf", 2.0), ("release", 60.0)] },
     ArtDef { art: "gate", ein: &["x", "l", "r", "kl", "kr"], aus: &["l", "r"], werte: &[],
              frei: &[("schwelle", -50.0), ("hyst", 6.0), ("tiefe", 80.0), ("attack", 1.0), ("release", 100.0)] },
-    ArtDef { art: "komp", ein: &["x", "l", "r", "kl", "kr"], aus: &["l", "r"], werte: &[],
-             frei: &[("schwelle", -18.0), ("ratio", 4.0), ("knie", 6.0), ("attack", 10.0), ("release", 120.0), ("makeup", 0.0), ("mix", 1.0), ("schp", 0.0)] },
+    // `match` 1 turns the node into a level match (level_match.rs): the signal follows the level of the key; then only `margin`,
+    // `window`, `ref_window`, `ref_hold`, `boost` and the input `mode` count
+    ArtDef { art: "komp", ein: &["x", "l", "r", "kl", "kr", "mode"], aus: &["l", "r"], werte: &[],
+             frei: &[("schwelle", -18.0), ("ratio", 4.0), ("knie", 6.0), ("attack", 10.0), ("release", 120.0), ("makeup", 0.0), ("mix", 1.0), ("schp", 0.0),
+                     ("match", 0.0), ("margin", 0.0), ("window", 50.0), ("ref_window", 50.0), ("ref_hold", 0.0), ("boost", 0.0), ("mode", 1.0)] },
     ArtDef { art: "eingang", ein: &[], aus: &["l", "r"], werte: &[], frei: &[] },
     ArtDef { art: "ausgang", ein: &["x", "l", "r"], aus: &[], werte: &[], frei: &[] },
     // appended, never inserted: the type numbers of the existing blocks must not move (S7, D13)
@@ -106,11 +109,12 @@ pub const ARTEN: &[ArtDef] = &[
     // available and the input picks one per grain. `fenster_form` 0 tukey, 1 trapezoid, 2 raised cosine. `kornbudget` > 0: that many grains in all
     // are shared by the voices that are playing (the density of each scales down; 0 = every voice keeps its own pool of 16).
     ArtDef { art: "granular", ein: &["hz", "trig", "gate", "x", "groesse", "dichte", "pos", "pos_zufall", "tonhoehe", "ton_zufall", "breite", "fenster", "frieren",
-                    "streuung", "quelle", "fenster_form"],
+                    "streuung", "quelle", "fenster_form", "reverse"],
              aus: &["l", "r"], werte: &[],
-             frei: &[("quelle", 0.0), ("tabelle", 0.0), ("puffer", 2.0), ("grund", 261.6256), ("streuung", 0.0), ("saat", 0.0), ("hz", 261.6256), ("gate", 1.0),
+             // `shadow` 1 (source 1): a second ring records on while frozen, see granular.rs
+             frei: &[("shadow", 0.0), ("quelle", 0.0), ("tabelle", 0.0), ("puffer", 2.0), ("grund", 261.6256), ("streuung", 0.0), ("saat", 0.0), ("hz", 261.6256), ("gate", 1.0),
                      ("groesse", 80.0), ("dichte", 20.0), ("pos", 0.0), ("pos_zufall", 0.0), ("tonhoehe", 0.0), ("ton_zufall", 0.0), ("breite", 0.0),
-                     ("fenster", 0.0), ("frieren", 0.0), ("fenster_form", 0.0), ("kornbudget", 0.0)] },
+                     ("fenster", 0.0), ("frieren", 0.0), ("fenster_form", 0.0), ("kornbudget", 0.0), ("reverse", 0.0)] },
     // physical string model, digital waveguide (saite.rs); type 37 (appended in merge order after granular). `x` is an external excitation, added to the internal one.
     ArtDef { art: "saite", ein: &["x", "hz", "trig", "vel", "ausklang", "daempfung", "hell", "lage", "koerper_mix"], aus: &["aus"], werte: &[],
              frei: &[("anreger", 1.0), ("koerper", 0.0), ("saat", 0.0), ("vel", 1.0), ("ausklang", 2.0), ("daempfung", 0.5), ("hell", 0.5), ("lage", 0.13), ("koerper_mix", 0.5)] },
@@ -284,4 +288,20 @@ pub const ARTEN: &[ArtDef] = &[
                      ("an3", 0.0), ("g1", 0.0), ("g2", 0.0), ("g3", 0.0), ("solo", 0.0), ("mix", 0.0), ("angleich", 1.0), ("os", 2.0), ("rueck", 0.0)] },
     // `dichte`: one-knob three-band compressor; a sum point like `komp`.
     ArtDef { art: "dichte", ein: &["x", "l", "r", "menge"], aus: &["l", "r"], werte: &[], frei: &[("menge", 0.0)] },
+    // `mangler` (mangler.rs), appended after dichte: beat-locked capture buffer, a sum point like `komp`. `action` and `s1`..`s16`: 0 thru,
+    // 1 half time, 2 repeat, 3 reverse, 4 tape stop, 5 tape start, 6 gate; `size` 0..1 in five positions; `pitch` semitones; `filter` 0.5 off;
+    // `pattern` 0 off, 1..6 factory lanes, 7 the step inputs; `lane` 0..3 = 1, 2, 4, 8 bars; `hold_*` on above 0.5.
+    ArtDef { art: "mangler", ein: &["x", "l", "r", "action", "size", "pitch", "decay", "chance", "filter", "mix", "pattern", "speed", "lane",
+                    "hold_half", "hold_repeat", "hold_reverse", "hold_stop", "hold_start", "hold_gate",
+                    "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10", "s11", "s12", "s13", "s14", "s15", "s16"],
+             aus: &["l", "r"], werte: &[],
+             frei: &[("action", 0.0), ("size", 0.5), ("pitch", 0.0), ("decay", 0.0), ("chance", 1.0), ("filter", 0.5), ("mix", 1.0), ("pattern", 0.0),
+                     ("speed", 0.0), ("lane", 0.0), ("hold_half", 0.0), ("hold_repeat", 0.0), ("hold_reverse", 0.0), ("hold_stop", 0.0),
+                     ("hold_start", 0.0), ("hold_gate", 0.0), ("s1", 0.0), ("s2", 0.0), ("s3", 0.0), ("s4", 0.0), ("s5", 0.0), ("s6", 0.0),
+                     ("s7", 0.0), ("s8", 0.0), ("s9", 0.0), ("s10", 0.0), ("s11", 0.0), ("s12", 0.0), ("s13", 0.0), ("s14", 0.0), ("s15", 0.0),
+                     ("s16", 0.0), ("saat", 0.0)] },
+    // `buildup` (buildup.rs), appended after mangler: a beat-locked build to a drop, a sum point like `komp`. `fire` on above 0.5 (tap or
+    // hold); `bars` 0..5 = 1, 2, 4, 8, 16, 32; `filter` 0..1 = high-pass top 300 Hz .. 4 kHz; `roll` 0 off, 1..3 = up to 1/8, 1/16, 1/32;
+    // `gap` 0..4 = 0, 1/4, 1/2, 1 beat, 1 bar; `curve` 0 early .. 1 late; `tone` 0 noise .. 1 tone riser. No latency.
+    ArtDef { art: "buildup", ein: &crate::buildup::EIN, aus: &["l", "r"], werte: &[], frei: &crate::buildup::FREI },
 ];

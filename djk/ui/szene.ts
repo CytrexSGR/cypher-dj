@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { schreibeAtomar } from './atomar.ts';
 import { REGLER } from '../conductor/src/controls_info.ts';
+import { mitKettenZeilen } from './chain.ts';
 import type { Fahrt } from './track.ts';
 import type { SavedMachines } from './scene_machines.ts';
 
@@ -40,12 +41,12 @@ export interface Szene {
   machines?: SavedMachines;
 }
 
-/** The control rows a scene keeps: stand.regler without the automatic trim, the project rows, the headphone level and the transport holders. */
+/** The control rows a scene keeps: stand.regler without the automatic trim, the project rows, the headphone rows (cue/*) and the transport holders. */
 export function reglerFuerSzene(regler: Record<string, number>, ueberProjekt: (pfad: string) => boolean): Record<string, number> {
   const aus: Record<string, number> = {};
   for (const [p, w] of Object.entries(regler)) {
     if (typeof w !== 'number' || !Number.isFinite(w)) continue;
-    if (p.endsWith('/trim_auto') || p === 'cue/pegel' || p === 'transport' || p.endsWith('/transport') || ueberProjekt(p)) continue;
+    if (p.endsWith('/trim_auto') || p.startsWith('cue/') || p === 'transport' || p.endsWith('/transport') || ueberProjekt(p)) continue;
     aus[p] = w;
   }
   return aus;
@@ -141,15 +142,19 @@ export interface LadePlan {
   regler: Fahrt[];
 }
 
-/** Rows a restore never writes: Andreas' headphones (`.../pfl`) and kills (`.../kill/...`). */
-export const nieWiederherstellen = (pfad: string): boolean => /(^|\/)pfl$/.test(pfad) || /(^|\/)kill(\/|$)/.test(pfad);
+/** Rows a restore never writes: the owner's headphones (`.../pfl`, `cue/*`, also from a scene saved before) and kills (`.../kill/...`). */
+export const nieWiederherstellen = (pfad: string): boolean => /(^|\/)pfl$/.test(pfad) || pfad.startsWith('cue/') || /(^|\/)kill(\/|$)/.test(pfad);
 
-/** The graph part of the diff alone (A4: graphs load before the anchor is chosen). */
-export function planeGraphen(s: Pick<Szene, 'graphen'>, jetzt: Pick<Jetzt, 'graphen'>): LadePlan['graphen'] {
+/** The graph part of the diff alone (A4: graphs load before the anchor is chosen). The changes come in the order of the latency they add or free
+ *  (`latenz` of a graph name, in samples): the core bounds the SUM of an effect chain, so what frees latency loads first and the sum never passes the
+ *  bound on the way from one allowed chain to another. */
+export function planeGraphen(s: Pick<Szene, 'graphen'>, jetzt: Pick<Jetzt, 'graphen'>, latenz: (name: string) => number = () => 0): LadePlan['graphen'] {
   const graphen = Object.entries(s.graphen ?? {}).filter(([k, n]) => (jetzt.graphen[k] ?? '') !== n).map(([kanal, name]) => ({ kanal, name }));
   // a channel that carries a graph now but none in the scene loses it
   for (const [k, n] of Object.entries(jetzt.graphen)) if (n && !(k in (s.graphen ?? {}))) graphen.push({ kanal: k, name: '' });
-  return graphen;
+  const von = (name: string | undefined): number => (name ? latenz(name) : 0);
+  const delta = (g: { kanal: string; name: string }): number => von(g.name) - von(jetzt.graphen[g.kanal]);
+  return graphen.sort((a, b) => delta(a) - delta(b));   // stable: without latency the order above stays
 }
 
 /** A stored label is only handed on when it would pass the spur check (1..60 characters, no control characters). */
@@ -177,8 +182,10 @@ export function planeLaden(s: Szene, jetzt: Jetzt, takte: number, istSchalter: (
   }
   muster.sort((a, b) => a.strom - b.strom);
   const regler: Fahrt[] = [];
-  for (const [p, w] of Object.entries(s.regler ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
-    if (Math.fround(jetzt.regler[p]) === Math.fround(w) || nieWiederherstellen(p)) continue;   // the core reports float32
+  // effect chains: order, on and mix of every slot the scene fills, at their defaults where the scene (an older one) or the live state has no value
+  const soll = mitKettenZeilen(s.regler ?? {}, s.graphen ?? {}), ist = mitKettenZeilen(jetzt.regler, s.graphen ?? {});
+  for (const [p, w] of Object.entries(soll).sort(([a], [b]) => a.localeCompare(b))) {
+    if (Math.fround(ist[p]) === Math.fround(w) || nieWiederherstellen(p)) continue;   // the core reports float32
     regler.push(takte > 0 && !istSchalter(p) ? { ziel: p, ab_takt: 1, takte, nach: w } : { ziel: p, ab_takt: 1, nach: w });
   }
   return { graphen, muster, regler };

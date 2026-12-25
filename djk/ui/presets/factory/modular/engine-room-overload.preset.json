@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "name": "Engine Room / Overload",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "engine-room",
+ "werte": {
+  "knob1": 0.85,
+  "knob2": 0.92,
+  "knob3": 0.8,
+  "knob4": 0.8,
+  "knob5": 0.65,
+  "knob6": 0.2,
+  "knob7": 0.85,
+  "knob8": 0.3,
+  "knob9": 0.8916,
+  "knob10": 0.4921,
+  "knob11": 0.25
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "atmosphere",
+  "charakter": [
+   "aggressive",
+   "dirty",
+   "evolving"
+  ],
+  "genre": [
+   "techno",
+   "trance"
+  ],
+  "einsatz": [
+   "build",
+   "breakdown"
+  ],
+  "energie": 5,
+  "text": "The machine strains: driven motor that shudders in sixteenths, steam and ticks everywhere, for a build."
+ },
+ "tags": [
+  "engine-room"
+ ],
+ "notiz": "Cypher Engine Room factory preset. Hold one low key; measured by render, not yet heard.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

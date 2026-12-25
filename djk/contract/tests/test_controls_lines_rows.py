@@ -22,9 +22,11 @@ PULT_TS = HIER / "pult.ts"
 # (row count, sha256 of JSON.stringify(rows)); re-record only when the source changes, after comparing the rows.
 # Re-recorded 2026-12-22 for the open loop strip (pult.json strip_fader_default_db): in both mirrors one row differs, the default of loops/1/fader
 # (-200 -> 0).
+# Re-recorded 2026-12-23 for the effect chains: 2010 rows appended at the end of both mirrors; without them both give the earlier digests
+# (attrappe 6184 f931fe6e..., info 8975 a7575d5d...).
 DIGESTS = {
-    "attrappe": (6184, "f931fe6ef2aa839b7dc19a0639b515a465358a701d6a5f9a1f9b14ac73e29494"),
-    "info": (8975, "a7575d5d2359c689d06c0cd793fefb98c009d29e202edf14462f4501befde646"),
+    "attrappe": (8194, "7572101ff3cc6feaf2bb740e221cf02138ef80bb4f8ef8ace022fcaa941eba62"),
+    "info": (10985, "ef7dbae6f539a4b84ef24c285fc82c1da803d6bded0e0cb5f1e4dc85dd113284"),
 }
 
 

@@ -102,6 +102,7 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
       return true;
     }
     CypherBk* g = nullptr;  // leerer Name: entfernen (D10)
+    uint32_t latenz = 0;
     if (name[0]) {
       char fehler[256] = {};
       g = lade_bk(bk_ordner_, name, fehler, sizeof fehler);
@@ -111,12 +112,17 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
       } else if (!cypher_bk_hat_eingang(g)) {  // D5: ein Instrument als Insert ersetzte das Deck durch einen Synth
         grund = "kein_eingang";
         std::snprintf(fehler, sizeof fehler, "kein eingang");
-      } else if (cypher_bk_latenz(g) > (std::strcmp(b.pfad, "master") == 0 ? 0u : LATENZ_KANAL_INSERT_MAX)) {
-        // D6, relaxed 2026-12-05: still no latency account (nothing is compensated), but a strip or send insert takes a small
-        // fixed latency; master stays at 0 so the sum stays sample exact.
-        grund = "latenz";
-        std::snprintf(fehler, sizeof fehler, "Latenz %u Samples (erlaubt: %u)", cypher_bk_latenz(g),
-                      std::strcmp(b.pfad, "master") == 0 ? 0u : LATENZ_KANAL_INSERT_MAX);
+      } else {
+        // D6, relaxed 2026-12-05: still no latency account across the channels, but a strip or send insert takes a small fixed
+        // latency; master stays at 0 so the sum stays sample exact. Effect chains: the latencies of the slots of one chain add up.
+        latenz = cypher_bk_latenz(g);
+        int strip = -1, slot = 0;
+        const uint32_t andere = chain_slot_of(b.pfad, strip, slot) ? graph_kette_latenz(strip, slot) : 0;
+        const uint32_t erlaubt = strip == CHAIN_MASTER ? 0u : LATENZ_KANAL_INSERT_MAX;
+        if (latenz + andere > erlaubt) {
+          grund = "latenz";
+          std::snprintf(fehler, sizeof fehler, "latency %u samples, %u with the other slots of the chain (allowed: %u)", latenz, latenz + andere, erlaubt);
+        }
       }
       if (grund) {
         std::fprintf(stderr, "/k/kanal/graph: %s: %s\n", name, fehler);
@@ -128,7 +134,7 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
     }
     b.zeiger = g;
     if (!einreihen(b)) cypher_bk_frei(g);  // nicht angenommen: wir besitzen ihn noch
-    else graph_vormerken(b.id, b.quelle, b.pfad, name, 0);  // S16: the mirror follows the callback's quittung
+    else graph_vormerken(b.id, b.quelle, b.pfad, name, 0, latenz);  // S16: the mirror follows the callback's quittung
     return true;
   }
   if (a->pfad != v::erz_strom.pfad) return false;

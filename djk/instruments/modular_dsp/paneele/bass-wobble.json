@@ -1,7 +1,7 @@
 {
   "format": "cypherdj-panel/2",
   "geraet": {"art": "bk", "graph": "bass-wobble"},
-  "title": "Wobble Bass",
+  "title": "Saw Wobble Bass",
   "akzent": "orange",
   "layout": {"rows": [
     ["wobble", "osc", "crush", "room"]

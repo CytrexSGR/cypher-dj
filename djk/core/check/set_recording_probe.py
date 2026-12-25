@@ -24,6 +24,7 @@ Usage: set_recording_probe.py <path to cypherdj-setmitschnitt>
 import json
 import mmap
 import os
+import resource
 import signal
 import struct
 import subprocess
@@ -278,6 +279,38 @@ def platte_voll(prog):
     return fehler
 
 
+def schreibfehler_lauf(prog):
+    """A write that fails (here the file size limit: pwrite answers EFBIG once a file is full) costs that file, not the rest of the set: the recorder
+    says so at once and goes on in the next file. The end stays 'not ok' (return code 5)."""
+    grenze = 1_500_000  # bytes per file: about 4 s of float stereo
+    d = tempfile.mkdtemp(prefix="setmitschnitt-")
+    ring = Ring(d)
+
+    def begrenzen():
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (grenze, grenze))
+
+    wav = os.path.join(d, "set.wav")
+    stopp = os.path.join(d, "stopp")
+    p = subprocess.Popen([prog, "--aus", wav, "--ring", ring.pfad, "--stopp", stopp], stderr=subprocess.PIPE, text=True, preexec_fn=begrenzen)
+    time.sleep(0.3)
+    ring.schreibe(9.0)
+    time.sleep(0.3)
+    open(stopp, "w").close()
+    _, err = p.communicate(timeout=10)
+    fehler = []
+    if p.returncode != 5:
+        fehler.append(f"return code {p.returncode}, expected 5: {err}")
+    if "WRITE ERROR" not in err:
+        fehler.append(f"no WRITE ERROR line before the first 10 s line: {err!r}")
+    namen = sorted(n for n in os.listdir(d) if n.endswith(".wav"))
+    frames = sum((os.path.getsize(os.path.join(d, n)) - 58) // 8 for n in namen)
+    if len(namen) < 2 or frames < 7 * RATE:
+        fehler.append(f"after the failed write the recording did not go on: files {namen}, {frames} frames of about {9 * RATE}")
+    print(json.dumps({"lauf": "write_error", "dateien": namen, "frames": frames, "fehler": fehler}))
+    return fehler
+
+
 def main():
     prog = sys.argv[1]
     fehler = []
@@ -292,6 +325,7 @@ def main():
     # below the first cut: the plain name stays
     fehler += [f"below the cut: {x}" for x in sauberer_lauf(prog, ["--segment-minuten", "0.5"], 2.0, ["set.wav"])]
     fehler += [f"disk: {x}" for x in platte_voll(prog)]
+    fehler += [f"write error: {x}" for x in schreibfehler_lauf(prog)]
     print("OK" if not fehler else "FAILED: " + "; ".join(fehler))
     return 0 if not fehler else 1
 

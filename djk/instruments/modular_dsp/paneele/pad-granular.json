@@ -1,7 +1,7 @@
 {
   "format": "cypherdj-panel/2",
   "geraet": {"art": "bk", "graph": "pad-granular"},
-  "title": "Granular Pad",
+  "title": "Wavetable Cloud Pad",
   "akzent": "blau",
   "layout": {"rows": [
     ["cloud", "filter", "fx"]

@@ -1,0 +1,230 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "dub-siren"
+ },
+ "title": "Dub Siren",
+ "akzent": "orange",
+ "layout": {
+  "rows": [
+   [
+    "siren",
+    "echo"
+   ],
+   [
+    "box"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "siren",
+   "title": "SIREN",
+   "cols": 6,
+   "controls": [
+    {
+     "id": "pitch",
+     "type": "knob",
+     "label": "Pitch",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "rate",
+     "type": "knob",
+     "label": "Rate",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "depth",
+     "type": "knob",
+     "label": "Depth",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "shape",
+     "type": "selector",
+     "label": "Shape",
+     "bind": {
+      "param": "k4"
+     },
+     "options": [
+      "Triangle",
+      "Rise",
+      "Square",
+      "Random",
+      "Fall"
+     ],
+     "default": 2,
+     "span": 3
+    }
+   ]
+  },
+  {
+   "id": "echo",
+   "title": "ECHO",
+   "cols": 6,
+   "controls": [
+    {
+     "id": "time",
+     "type": "selector",
+     "label": "Time",
+     "bind": {
+      "param": "k5"
+     },
+     "options": [
+      "1/16",
+      "1/8",
+      "3/16",
+      "1/4",
+      "3/8",
+      "1/2"
+     ],
+     "default": 2,
+     "span": 3
+    },
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "cutoff",
+     "type": "knob",
+     "label": "Cutoff",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "spring",
+     "type": "knob",
+     "label": "Spring",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "box",
+   "title": "BOX",
+   "cols": 7,
+   "controls": [
+    {
+     "id": "mode",
+     "type": "selector",
+     "label": "Mode",
+     "bind": {
+      "param": "k9"
+     },
+     "options": [
+      "Siren",
+      "Zap",
+      "Horn",
+      "Noise"
+     ],
+     "default": 0,
+     "span": 7
+    },
+    {
+     "id": "wave",
+     "type": "knob",
+     "label": "Wave",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "einheitlos": true
+    },
+    {
+     "id": "sweep",
+     "type": "knob",
+     "label": "Sweep",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "fall",
+     "type": "knob",
+     "label": "Fall",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "release",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "s"
+    },
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "echo_send",
+     "type": "knob",
+     "label": "Echo",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "level",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

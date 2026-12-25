@@ -6,7 +6,7 @@ import { FORMAT, MUSTER_LOOP_TAKTE } from './model_types.ts';
 import type { MusterHerkunft } from './model_types.ts';
 import { neueId } from './model_ids.ts';
 import { fuegeNotenEinMitIds } from './commands_helpers.ts';
-import { musterAbdruck } from './pattern_clip.ts';
+import { musterAbdruck, type EreignisSieb } from './pattern_clip.ts';
 import { kopfKurven, kopfNoten, schleifenBegrenzt, schleifenKurven } from './jam_loop.ts';
 import type { Huellkurve } from './envelope.ts';
 import { jamLoopClip, standGleich, type JamNote, type JamStand } from './jam_state.ts';
@@ -18,7 +18,7 @@ type OhneId = Omit<Note, 'id'>;
 // for a known loop a plain list of notes is enough. `spur` is the track the notes are for (a kit track maps sound names to its lanes).
 export type Auswertung = { noten: OhneId[]; loop_takte?: number; huellkurven?: Huellkurve[]; ohne_ziel?: string[];
   ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send' | 'kein_kit_parameter' | 'kein_knopf'> };
-export type StrudelNoten = (code: string, loopTakte: number, spur?: Spur) => OhneId[] | Auswertung;
+export type StrudelNoten = (code: string, loopTakte: number, spur?: Spur, sieb?: EreignisSieb) => OhneId[] | Auswertung;
 
 const NAME_MAX = 80;
 const runde6 = (x: number): number => Math.round(x * 1e6) / 1e6;

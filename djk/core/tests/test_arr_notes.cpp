@@ -173,5 +173,63 @@ int main() {
       PRUEF(w.offs().size() == w.ons().size());   // jedes On bekommt sein Off
     }
   }
+  {  // 8: a later note of the same pitch starts inside an open one (row swing, versatz): the earlier note ends there, its late off must not release the new one.
+     // a: the off is due in an earlier block than it was written for (swung 16th); b: off and next on fall in the same block.
+    Treiber t;
+    PruefSenke rb(0);
+    t.senken.push_back(&rb);
+    t.arr.setze_senke_intern(&rb);
+    t.laden(Bau().spur(3, ArrArt::intern).note(3, "b/s1", 0.2875, 0.25, 40).note(3, "b/s2", 0.5, 0.25, 40).note(3, "b/s3", 1.0, 0.251, 40).note(3, "b/s4", 1.25, 0.25, 40)
+                .fertig());
+    t.arr.start(0.0, 2, false, 0, V, 256, t.k);
+    t.lauf(130000);
+    const int64_t e = 90000;
+    const auto at = [&](double beat) { return e + std::llround(beat * SPB); };
+    const int64_t soll[] = {at(0.2875), at(0.5), at(0.5), at(0.75), at(1.0), at(1.25), at(1.25), at(1.5)};
+    PRUEF(rb.ev.size() == 8);
+    for (size_t i = 0; i < rb.ev.size() && i < 8; ++i) {
+      PRUEF(rb.ev[i].an == (i % 2 == 0));   // on, off, on, off: each off leaves before the next on of the pitch
+      PRUEF(rb.ev[i].ziel == soll[i]);
+    }
+  }
+  {  // 9: the tempo changes while a note sounds: its off follows the new map and stays on the note's end beat
+    for (const double bpm : {160.0, 100.0}) {
+      Treiber t;
+      PruefSenke rb(0);
+      t.senken.push_back(&rb);
+      t.arr.setze_senke_intern(&rb);
+      t.arr.setze_karten_generation(&t.gen);
+      t.laden(Bau().spur(3, ArrArt::intern).note(3, "b/p1", 0.0, 4.0, 48).fertig());
+      t.arr.start(0.0, 2, false, 0, V, 256, t.k);
+      t.lauf(101250);
+      PRUEF(t.k.rampe(5.0, bpm, 0.5));
+      ++t.gen;
+      t.lauf(240000);
+      const auto off = rb.offs();
+      PRUEF(off.size() == 1 && off[0].ziel == std::llround(t.k.sample_at(8.0)));   // entry at clock beat 4, the note ends four beats later
+    }
+  }
+  {  // 10: the same with the next note of the same pitch right behind (the loop seam, then two adjacent notes), from a tempo whose beats fall between two samples: the recomputed off
+     // meets the next note-on on its sample, never one behind it (that would release the new note)
+    for (const bool schleife : {true, false})
+      for (double bpm = 90.0; bpm <= 180.0; bpm += 5.3) {
+        Treiber t;
+        t.k = cdj::Karte(130.0, 0);   // beat 8 lies 0.23 samples before a whole one: the rounded off sample is late
+        PruefSenke rb(0);
+        t.senken.push_back(&rb);
+        t.arr.setze_senke_intern(&rb);
+        t.arr.setze_karten_generation(&t.gen);
+        if (schleife) t.laden(Bau().spur(3, ArrArt::intern).note(3, "b/p1", 0.0, 4.0, 48).fertig());
+        else t.laden(Bau().spur(3, ArrArt::intern).note(3, "b/p1", 0.0, 4.0, 48).note(3, "b/p2", 4.0, 4.0, 48).fertig());
+        if (schleife) t.arr.loop(true, 0.0, 4.0, t.s, t.k);
+        t.arr.start(0.0, 2, false, 0, V, 256, t.k);
+        t.lauf(std::llround(t.k.sample_at(4.5)) / 256 * 256);
+        PRUEF(t.k.rampe(5.0, bpm, 0.5));
+        ++t.gen;
+        t.lauf(std::llround(t.k.sample_at(9.0)));
+        const auto on = rb.ons(), off = rb.offs();
+        PRUEF(on.size() >= 2 && !off.empty() && off[0].ziel == on[1].ziel);
+      }
+  }
   PRUEF_ENDE();
 }

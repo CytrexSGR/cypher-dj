@@ -64,7 +64,14 @@ test('instrument graph on erz/5 sends /erz/strom with strom 5 and without kanal'
   assert.equal(l[0].adresse, '/erz/strom');
   assert.deepEqual({ ...l[0].felder, id: 0 }, { id: 0, quelle: 'andreas', strom: 5, ziel: 'bk:inst' });
   assert.equal('kanal' in l[0].felder, false);
-  assert.equal(r.j.hinweis, 'kein_strudel_modul', 'no strom track reads stream 5: the answer says so (a hint, not a refusal)');
+  assert.equal(r.j.hinweis, 'loaded; the stream gets its track with the first pattern', 'the module is placed, stream 5 has no track yet: a sentence, not a missing module');
+});
+
+test('instrument graph on erz/5 without a placed strudel module: the hint names the missing module', async (t) => {
+  const s = await aufbau(t, 14, { modul: false });
+  const r = await s.graph({ kanal: 'erz/5', name: 'inst' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(r.j.hinweis, 'kein_strudel_modul');
 });
 
 test('the instrument hint is absent once a strom track reads the stream', async (t) => {

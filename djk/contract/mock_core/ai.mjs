@@ -66,8 +66,8 @@ export default {
     '/k/mapping': (K, a, b) => K.sofort(b, () => null),
     '/k/lernen': (K, a, b) => {  // S19: arm/disarm MIDI learn; learning is hand work
       if (a.quelle === 'cypher') return K.q(b, 6, 'nur_hand');
-      if (!(a.an === 0 || a.an === 1)) return K.q(b, 6, 'ausserhalb_bereich');
-      K.sofort(b, () => { K.lernen = a.an === 1 ? a.id : null; return null; });
+      if (!(a.an === 0 || a.an === 1 || a.an === 2)) return K.q(b, 6, 'ausserhalb_bereich');   // 1 a knob, 2 a pad or button
+      K.sofort(b, () => { K.lernen = a.an === 0 ? null : a.id; return null; });
     },
     '/k/live/tasten': (K, a, b) => {  // N2: the stream that plays the keys of the midi_ein places; every source may, range check only
       if (!(a.strom === 0 || pultInstrumentStreams.includes(a.strom))) return K.q(b, 6, 'ausserhalb_bereich');

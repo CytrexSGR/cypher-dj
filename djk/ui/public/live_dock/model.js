@@ -6,7 +6,9 @@
 // Snapshot: { strome: [stream numbers of the placed Strudel module], regler: {path: value}, geladen: {channel: graphName}, graphen: [{name, art, kategorie?, prinzip?, regler_namen?}],
 //   front: {graphName: [{param, name, vorgabe}]}, hostNamen: {channel: name},
 //   hostFront: {channel: {name?, knoepfe: [{param, name, vorgabe}]}} (plate knobs of a host instrument; absent while loading or without controls), inhalt: {channel: text}, gewaehlt: channel,
-//   limiter: {gebaut, grund} }.
+//   limiter: {gebaut, grund}, chain: chain_state.js, now: ms }.
+// A strip with an effect chain (pult.json chain_strips) carries `chain` (chain_model.js chainOf) and shows it as the chip row of chain_row.js; a stream
+// channel holds one effect, shown as one chip in the head with + INSERT.
 import { GRAPH_KANAL_ART, KOMP_SCHLUESSEL, KOMP_PRESETS, graphWahlOptionen, instrumentQuellen } from '../effects.js';
 import { KOMP_SECHS } from '../comp_controls_table.js';
 import { SPEKTRUM_QUELLEN } from '../spectrum.js';
@@ -14,6 +16,9 @@ import { pultPlaceColour } from '../pult.js';
 import { CONTAINER, BUSSE, STROEME, fxIndex, stromKanal, stromName } from '../kanaele.js';
 import { pultStreamSendTargets } from '../pult.js';
 import { INSTRUMENT_KIND_STREAMS } from '../pult_derived.js';
+import { CHAIN_STRIPS } from '../chain_names.js';
+import { chainOf } from './chain_model.js';
+import { deviceShort, deviceTip, SHORT_MAX } from '../device_names.js';
 
 /** [id, short label, name, colour] of the four container cards, in the order of the tabs. */
 export const LIVE_KANAELE = CONTAINER.map((c, i) => [c.pfad, c.id, c.id, pultPlaceColour[i]]);
@@ -30,7 +35,7 @@ export const FX_INDEX = Object.fromEntries(CONTAINER.map((c) => [c.pfad, fxIndex
 export const LIVE_FRONT_MAX = 8;
 const BUS_KANAELE = [...BUSSE];
 const SURGE_HOST_KANAELE = INSTRUMENT_KIND_STREAMS.map(stromKanal);   // streams 2 (bass) and 3 (melody) play a host instrument while no graph is loaded
-const CHIP_ZEICHEN = 10;
+const CHIP_ZEICHEN = SHORT_MAX;   // a stream card has room for a whole title; only a longer name of his own is cut
 
 const wert = (stand, pfad, vorgabe = 0) => stand?.regler?.[pfad] ?? vorgabe;
 const an = (stand, pfad) => wert(stand, pfad) >= 0.5;
@@ -57,11 +62,7 @@ function hostKnoepfe(stand, kanal, name) {
   return liste.slice(0, LIVE_FRONT_MAX).map((k) => ({ param: `host:${k.param}`, name: k.name, titel: `${k.name} of ${name}`, vorgabe: k.vorgabe }));
 }
 function effektChip(kanal, name, graph) {
-  return { teil: 'insert', text: kuerze(graph), titel: `Effect ${graph} on ${name}`, an: true, art: 'effekt', gr: false };
-}
-function plusVon(kanal, effektGeladen) {
-  if (GRAPH_KANAL_ART[kanal] !== 'effekt') return null;
-  return { aus: effektGeladen, titel: effektGeladen ? 'This channel holds one effect: change or remove it on its chip' : 'Add an effect to this channel' };
+  return { teil: 'insert', text: kuerze(deviceShort(graph)), titel: `Effect ${deviceTip(graph)} on ${name}`, an: true, art: 'effekt', gr: false };
 }
 const schluesselName = (sc) => KOMP_SCHLUESSEL.find(([w]) => w === sc)?.[1] ?? `#${sc}`;
 
@@ -72,7 +73,8 @@ function kanalKarte(stand, [id, kurz, name, farbe]) {
   const effekt = art === 'effekt' ? graph : '';
   const sc = wert(stand, `${id}/komp/sc`);
   const teile = [];
-  if (effekt) teile.push(effektChip(id, name, effekt));
+  const chain = CHAIN_STRIPS.includes(id) ? chainOf(stand, id) : null;
+  if (effekt && !chain) teile.push(effektChip(id, name, effekt));
   // a Strudel stream (erz/<n>) has a compressor but no gate and no utility stage in the core: those chips wrote paths the server refuses (2026-12-18)
   const strom = /^erz\/\d+$/.test(id);
   if (!strom) teile.push({ teil: 'gate', text: 'GATE', titel: `Gate of ${name}`, an: an(stand, `${id}/gate/an`), art: 'gate', gr: true, grSkala: 60 });
@@ -80,16 +82,16 @@ function kanalKarte(stand, [id, kurz, name, farbe]) {
   if (!strom) teile.push({ teil: 'util', text: 'UTIL', titel: `Utility of ${name}`, an: true, art: 'util', gr: false });
   const spielt = stand?.inhalt?.[id] ?? '–';
   const karte = {
-    id, art: 'kanal', kurz, name, farbe, teile, plus: plusVon(id, !!effekt),
+    id, art: 'kanal', kurz, name, farbe, teile, plus: null, ...(chain ? { chain } : {}),
     meter: id, pegelText: true, menue: true, aktiv: id === stand?.gewaehlt,
   };
   if (instrument) {
     const hostArt = GRAPH_KANAL_ART[id] === 'instrument' && SURGE_HOST_KANAELE.includes(id);
     const hostFront = !graph && hostArt ? stand?.hostFront?.[id] : null;
-    const untertitel = art === 'instrument' ? graph
+    const untertitel = art === 'instrument' ? deviceShort(graph)
       : !graph && hostArt ? (hostFront?.name ?? stand?.hostNamen?.[id] ?? 'Surge XT') : 'No instrument';
     return {
-      ...karte, untertitel, untertitelArt: 'instrument', untertitelTitel: `Instrument of ${name}`,
+      ...karte, untertitel, untertitelArt: 'instrument', untertitelTitel: `Instrument of ${name}${art === 'instrument' ? `: ${deviceTip(graph)}` : ''}`,
       inhalt: { text: spielt, titel: spielt, laeuft: spielt.startsWith('▶') },
       wechsel: true, auf: true,
       knoepfe: art === 'instrument' ? knoepfeVon(stand, id, name, graph, LIVE_FRONT_MAX) : hostFront ? hostKnoepfe(stand, id, name) : [],
@@ -108,7 +110,7 @@ function kanalKarte(stand, [id, kurz, name, farbe]) {
 function rueckKarte(stand, [id, kurz, name, farbe]) {
   const graph = geladenVon(stand, id);
   return {
-    id, art: 'ret', kurz, name, farbe, untertitel: graph || 'No effect', untertitelArt: 'effekt', untertitelTitel: `Effect of ${name}`,
+    id, art: 'ret', kurz, name, farbe, untertitel: deviceShort(graph) || 'No effect', untertitelArt: 'effekt', untertitelTitel: `Effect of ${name}${graph ? `: ${deviceTip(graph)}` : ''}`,
     inhalt: null, teile: [], plus: null, wechsel: true, auf: !!graph,
     knoepfe: knoepfeVon(stand, id, name, graph, 4), knopfGruppe: null, meter: null, pegelText: false, menue: false, aktiv: false,
   };
@@ -118,7 +120,6 @@ function masterKarte(stand) {
   const graph = geladenVon(stand, 'master');
   const effekt = graphArtVon('master', graph, stand?.graphen) === 'effekt' ? graph : '';
   const teile = [];
-  if (effekt) teile.push(effektChip('master', 'MASTER', effekt));
   teile.push(
     { teil: 'glue', text: 'GLUE', titel: 'Master glue compressor', an: wert(stand, 'master/kleber') >= 0.005, art: 'glue', gr: false },
     { teil: 'limiter', text: 'LIMITER', titel: 'Master limiter', an: true, art: 'limiter', gr: true, grSkala: 24 },
@@ -128,7 +129,7 @@ function masterKarte(stand) {
   );
   return {
     id: 'master', art: 'master', kurz: '', name: 'MASTER', farbe: '', untertitel: '', untertitelArt: null, untertitelTitel: '',
-    inhalt: null, teile, plus: plusVon('master', !!effekt), wechsel: false, auf: true,
+    inhalt: null, teile, plus: null, chain: chainOf(stand, 'master'), wechsel: false, auf: true,
     knoepfe: [
       { param: 'pegel', name: 'LEVEL', titel: 'Master level', vorgabe: 1 },   // 1 = the handle position of 0 dB (kernZuX of master/pegel)
       { param: 'kleber', name: 'GLUE', titel: 'Master glue compressor', vorgabe: 0 },
@@ -150,11 +151,11 @@ export function liveModell(stand, kanaele = liveKanaele(stand?.strome)) {
   };
 }
 
-/** The rebuild key of a model: what changes the shape of the cards. The subtitle of an 'inhalt' card is what plays and refreshes in place. Values, `an`, `aktiv`, `inhalt` and `plus.aus` refresh in place and are not in it. */
+/** The rebuild key of a model: what changes the shape of the cards. The subtitle of an 'inhalt' card is what plays and refreshes in place. Values, `an`, `aktiv`, `inhalt`, `plus.aus` and the cells of a chain refresh in place and are not in it. */
 export function gestaltLive(modell) {
   const karten = [...modell.zeilen.flatMap((z) => z.karten.map((k) => [z.key, k])), ...modell.master.map((k) => ['master', k])];
   return JSON.stringify(karten.map(([zeile, k]) => [
-    zeile, k.id, k.name, k.untertitelArt === 'inhalt' ? null : k.untertitel, k.untertitelArt, k.teile.map((t) => [t.teil, t.text, t.art]), !!k.plus, k.wechsel, k.auf,
+    zeile, k.id, k.name, k.untertitelArt === 'inhalt' ? null : k.untertitel, k.untertitelArt, k.teile.map((t) => [t.teil, t.text, t.art]), !!k.plus, !!k.chain, k.wechsel, k.auf,
     k.knoepfe.map((x) => x.param), k.knopfGruppe, !!k.grMeter,
   ]));
 }

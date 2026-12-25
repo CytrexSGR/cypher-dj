@@ -202,3 +202,15 @@ test('graph: the empty-name replay of the kern for a channel without a graph is 
   const g = t.zeilen.slice(1).filter((z) => z.art === 'graph');
   assert.deepEqual(g.map((z) => [z.kanal, z.name]), [['erz/5', '']]);
 });
+
+test('a tempo the poll sees changing is a tempo line (the kern sends no tempo event)', () => {
+  const t = aufbau();
+  t.buch.beginne('/a/s.wav');
+  t.buch.pruefeUhr();
+  Object.assign(t.uhr, { beat: 101, bpm: 140, sample: 72000 });
+  t.tick(250);
+  t.buch.pruefeUhr(); t.buch.pruefeUhr();
+  t.buch.flush();
+  const tempo = t.zeilen.filter((z) => z.art === 'tempo');
+  assert.deepEqual(tempo.map((z) => [z.beat, z.bpm]), [[101, 140]]);
+});

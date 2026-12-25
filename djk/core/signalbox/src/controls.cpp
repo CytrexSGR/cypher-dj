@@ -561,6 +561,29 @@ ReglerTabelle::ReglerTabelle() {
       std::snprintf(p, sizeof p, "plugi/%d/k%d", s, m);
       neu(p, -1, Rolle::plug_regler, 0, 1, 0, 0, false, false, false, false, linear(0, 1));
     }
+  // Effect chains: per place strip (in order) and the master, slot by slot: the graph knobs bk/1..64 of the further slots <strip>.<n> (slot 1 has its rows above), then on and mix of
+  // every slot; then <strip>/order. Global rows (channel -1), everybody may (ki_gestoppt applies as everywhere). Appended at the very end: no index moves.
+  int order_count = 1;   // the number of permutations of the slots: the range of <strip>/order
+  for (int n = 2; n <= cdj::PULT_CHAIN_SLOTS; n++) order_count *= n;
+  for (int c = 0; c <= cdj::PULT_PLACES; c++) {
+    const char* strip = c < cdj::PULT_PLACES ? cdj::PULT_CONTAINER_PFAD[c] : "master";
+    for (int slot = 1; slot <= cdj::PULT_CHAIN_SLOTS; slot++) {
+      char name[24];
+      if (slot == 1) std::snprintf(name, sizeof name, "%s", strip);
+      else std::snprintf(name, sizeof name, "%s%c%d", strip, cdj::PULT_CHAIN_SEPARATOR, slot);
+      if (slot > 1)
+        for (int nr = 1; nr <= BK_REGLER_N; nr++) {
+          std::snprintf(p, sizeof p, "%s/bk/%d", name, nr);
+          neu(p, -1, Rolle::bk_regler, 0, 1, 0.5f, 0, false, false, false, false, linear(0, 1));
+        }
+      std::snprintf(p, sizeof p, "%s/on", name);
+      neu(p, -1, Rolle::chain_on, 0, 1, 1, 0, false, false, true, true, K_SCHALTER);
+      std::snprintf(p, sizeof p, "%s/mix", name);
+      neu(p, -1, Rolle::chain_mix, 0, 1, 1, MS(10), false, false, false, false, linear(0, 1));
+    }
+    std::snprintf(p, sizeof p, "%s/order", strip);
+    neu(p, -1, Rolle::chain_order, 0, static_cast<float>(order_count - 1), 0, 0, false, false, true, true, stufen(0, static_cast<float>(order_count - 1)));
+  }
   for (int i = 0; i < n_; i++) sortiert_[i] = static_cast<int16_t>(i);
   std::sort(sortiert_, sortiert_ + n_, [&](int16_t a, int16_t b) { return std::strcmp(def_[a].pfad, def_[b].pfad) < 0; });
 }

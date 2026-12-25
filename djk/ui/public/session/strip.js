@@ -5,6 +5,7 @@
 import { el } from '../page_state.js';
 import { KERN, kernAusX, kernZuX } from '../curves.js';
 import { zeigeColorName } from '../color_kinds.js';
+import { markDoor } from '../face/wet_door.js';
 
 // Rotary knob: the master knob (bedien/button.js) under its old name; signature and return value { knoten, setze, gegriffen } are unchanged.
 // Every knob draws the arc look now (opt.bogen is ignored: the arc is the standard).
@@ -109,6 +110,7 @@ export function baueZug(slot, opt = {}) {
     k.knoten.addEventListener('pointerup', aus); k.knoten.addEventListener('pointercancel', aus);
     const name = el('span', 'zug-name', d.text);
     if (d.art === 'filter') { name.dataset.colorname = '1'; zeigeColorName(name); }
+    if (d.send) markDoor(name, d.send, 'loopdeck');   // the name opens the measured picture of the return, as in the small player
     const einheit = el('div', 'zug-einheit'); einheit.append(k.knoten, name);
     knopfReihen[i < 3 ? 0 : 1].append(einheit); knoepfe[key] = k;
   });

@@ -124,6 +124,40 @@ test('PultKarte: laden() sends the current map again (POST /controller/pult/lade
   } finally { t.ende(); }
 });
 
+// The owner's desk map was copied once and is his own since: an update never writes it, so the practice key is added to what the core is given.
+const hisDesk = () => ({ ...karteDatei(), quelle_port: 'Midi-Bridge:cypherdj-pult:hand (capture)' });
+const KEY = { typ: 'note', kanal: 1, nr: 86 };
+function deskFolder(extra = {}) {
+  const t = lauf2(live());
+  fs.writeFileSync(path.join(t.ordner, 'pult.json'), JSON.stringify(hisDesk()));
+  for (const [name, table] of Object.entries(extra)) fs.writeFileSync(path.join(t.ordner, name), JSON.stringify(table));
+  return t;
+}
+
+test('PultKarte: a desk map without the practice key is loaded with it, the file stays as he has it', async () => {
+  const t = deskFolder();
+  try {
+    await t.pk.abgleich();
+    assert.deepEqual(t.k.gesendet, [['/k/mapping', `pult${AUFGELOEST}`]]);
+    const loaded = JSON.parse(fs.readFileSync(path.join(t.ordner, `pult${AUFGELOEST}.json`), 'utf8'));
+    assert.deepEqual(loaded.eintraege.at(-1), { nachricht: KEY, ziel: 'modul/practice/key', art: 'taste' });
+    assert.equal(fs.readFileSync(path.join(t.ordner, 'pult.json'), 'utf8'), JSON.stringify(hisDesk()));
+    await t.pk.abgleich();
+    assert.equal(t.k.gesendet.length, 1);
+  } finally { t.ende(); }
+});
+
+test('PultKarte: a key that already does something, in the desk map or learned, is not taken', async () => {
+  const taken = { nachricht: KEY, ziel: 'deck/1/pfl', art: 'taste' };
+  for (const extra of [{ 'pult.json': { ...hisDesk(), eintraege: [taken] } }, { 'lernen.json': { eintraege: [taken] } }]) {
+    const t = deskFolder(extra);
+    try {
+      await t.pk.abgleich();
+      assert.ok(t.k.gesendet.every((g) => g[1] !== `pult${AUFGELOEST}`), Object.keys(extra)[0]);
+    } finally { t.ende(); }
+  }
+});
+
 test('PultKarte: without a device or a readable map nothing is sent', async () => {
   const t = lauf2(mitModul());
   try {

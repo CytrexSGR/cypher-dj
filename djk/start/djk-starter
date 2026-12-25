@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # djk-starter: gives a fresh HOME something to play. Copies the shipped Cypher Modular graphs into the core's graph folder
 # ($CYPHERDJ_BK_ORDNER or ~/.config/cypherdj/baukasten) and writes the generated sample files they need. Later steps (kits,
-# loops, demo project, library) hang on the same command. Never overwrites a file of the user.
+# loops, demo project, library) hang on the same command. Never overwrites a file of the user; a device graph that is still exactly what an
+# earlier release shipped is brought up to date.
 #
 #   djk-starter [--nur graphen|kits|loops|demo|marschbefehl|bibliothek|loopset]... [--instanz a..i]
 #
 # Without --nur every step but loopset runs: that one renders the loop set of the Marschbefehl starter and takes minutes (cypher-dj start runs it
 # in the background). `djk-starter --pending` does nothing and prints "loopset" while that set is missing.
 #
-# One line per item on stdout: "installed <what>" or "kept <what>". Steps that could not run are named on stderr.
+# One line per item on stdout: "installed <what>", "updated <what>" or "kept <what>". Steps that could not run are named on stderr.
 # Return: 0 all done, 2 usage, 4 done with skipped steps (missing tool, see stderr).
 set -uo pipefail
 HIER=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)

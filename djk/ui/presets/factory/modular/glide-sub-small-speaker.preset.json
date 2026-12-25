@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Glide Sub / Small Speaker",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "glide-sub",
+ "werte": {
+  "knob1": 0.3333,
+  "knob2": 0.15,
+  "knob3": 0.5,
+  "knob4": 0.0,
+  "knob5": 0.65,
+  "knob6": 1.0,
+  "knob7": 0.6871,
+  "knob8": 0.4139,
+  "knob9": 0.5,
+  "knob10": 0.5255,
+  "knob11": 0.4324,
+  "knob12": 0.5
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "sub",
+  "charakter": [
+   "bright",
+   "thick",
+   "mono",
+   "dirty"
+  ],
+  "genre": [
+   "house",
+   "techno",
+   "dnb"
+  ],
+  "einsatz": [
+   "drop",
+   "mixdown"
+  ],
+  "energie": 3,
+  "text": "Full second harmonic and drive: the line is still there on a laptop or a phone."
+ },
+ "tags": [
+  "glide-sub"
+ ],
+ "notiz": "Glide Sub factory preset (bau_glide_sub.py). Measured on renders, not heard yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

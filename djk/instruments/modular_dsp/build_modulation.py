@@ -206,7 +206,7 @@ def flanger_sync():
                {"von": f"le{s}.aus", "nach": f"wt{s}.a"}, {"von": "pg.aus", "nach": f"wt{s}.b"}]
         nass[s] = f"wt{s}.aus"
     mischung(kn, kt, nass)
-    p = panel("fx-flanger-sync", "Cypher Flanger", [["ratesec", "sweep", "tone", "outsec"]], [
+    p = panel("fx-flanger-sync", "Cypher Synced Flanger", [["ratesec", "sweep", "tone", "outsec"]], [
         raten_panel(),
         {"id": "sweep", "title": "SWEEP", "cols": 2, "controls": [knob("depth", "Depth", 3, "ms"), knob("manual", "Manual", 4, "ms")]},
         {"id": "tone", "title": "TONE", "cols": 1, "controls": [knob("feedback", "Feedback", 5, "percent")]},
@@ -258,7 +258,7 @@ def phaser_sync():
         kt += [{"von": vor, "nach": f"wt{s}.a"}, {"von": "pg.aus", "nach": f"wt{s}.b"}]
         nass[s] = f"wt{s}.aus"
     mischung(kn, kt, nass)
-    p = panel("fx-phaser-sync", "Cypher Phaser", [["ratesec", "sweep", "tone", "outsec"]], [
+    p = panel("fx-phaser-sync", "Cypher Synced Phaser", [["ratesec", "sweep", "tone", "outsec"]], [
         raten_panel(),
         {"id": "sweep", "title": "SWEEP", "cols": 2, "controls": [
             knob("low", "Low", 3, "hz"), knob("range", "Range", 4, "raw", unit="st"),

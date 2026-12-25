@@ -14,6 +14,7 @@ import { beatZuX, xZuBeat, rasten, rasterBeats, beatsProTakt } from './timeline.
 import { oeffneMenue } from './context_menu.js';
 import { KABEL_FARBEN } from '../panel.js';
 import { bindeKommentare } from './kommentar.js';
+import { bindeSheet } from './sheet.js';
 
 export const KEIN_BEREICH_TEXT = 'No range behind this marker';
 export const LIVE_TEXT = 'The live container has no markers';
@@ -202,4 +203,5 @@ export function bindeMarker(ctx) {
   });
   ctx.beimBild.push(zeichne);
   bindeKommentare(ctx, leiste);   // the comment flags share the strip (Alt + click adds one)
+  bindeSheet(ctx, leiste);        // the production sheet flag at the right end of the strip
 }

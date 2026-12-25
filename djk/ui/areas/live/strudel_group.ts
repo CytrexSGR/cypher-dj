@@ -11,7 +11,7 @@ import { REPO, strudelPakete } from '../../paths.ts';
 import { strudelZeitlimitMs } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 import { autonomAn, leseMusterStand, leseVersatz } from '../../../generator/src/pattern_state.mjs';
-import { legeGruppeAb, stellWiederHer, GRUPPE_MUSTER } from '../../../generator/src/group_storage.mjs';
+import { legeGruppeAb, leseAnker, stellWiederHer, GRUPPE_MUSTER } from '../../../generator/src/group_storage.mjs';
 import { musterSatz } from './pattern_satz.ts';
 import { beatJetzt, grenzeBeats, landeBeat, auswerten } from './strudel_group_bar.ts';
 import { autoAusText } from '../../auto_off_text.ts';
@@ -24,7 +24,8 @@ const PRUEFEN = path.join(REPO, 'djk', 'generator', 'pattern_pruefen.mjs');
 const POLL_MS = 25;
 const NACHLAUF_MS = 400;   // past the landing beat a stream still has this long to report
 type Eintrag = { strom: number; text: string; bezeichnung: string | null };
-type Abweisung = { code: number; j: Record<string, unknown>; eintrag?: number };   // eintrag: which entry of the checked list failed
+// eintrag: which entry of the checked list failed; vorlaeufig: the check itself did not finish, which says nothing about the pattern
+type Abweisung = { code: number; j: Record<string, unknown>; eintrag?: number; vorlaeufig?: true };
 type Antwort = { code: number; j: Record<string, unknown> };
 const liesJson = (datei: string): any => { try { return JSON.parse(fs.readFileSync(datei, 'utf8')); } catch { return null; } };
 const schlafe = (ms: number) => new Promise<void>((f) => setTimeout(f, ms));
@@ -42,7 +43,7 @@ export function pruefeAlle(this: Oberflaeche, liste: Eintrag[]): Promise<{ ms: R
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       this.opt.log?.({ typ: 'muster_spawn_fehler', text: m });
-      return fertig({ code: 400, j: { fehler: `Line 1: check failed (Error: ${m})` } });
+      return fertig({ code: 400, j: { fehler: `Line 1: check failed (Error: ${m})` }, vorlaeufig: true });
     }
     let aus = '', fehler = '', zeitlimit = false;
     const uhr = setTimeout(() => { zeitlimit = true; k.kill('SIGKILL'); }, limit);
@@ -51,7 +52,7 @@ export function pruefeAlle(this: Oberflaeche, liste: Eintrag[]): Promise<{ ms: R
     k.on('error', (e) => { fehler += e.message; });
     k.on('close', (code) => {
       clearTimeout(uhr);
-      if (zeitlimit) return fertig({ code: 400, j: { fehler: `Line 1: time limit of ${limit / 1000} s exceeded` } });
+      if (zeitlimit) return fertig({ code: 400, j: { fehler: `Line 1: time limit of ${limit / 1000} s exceeded` }, vorlaeufig: true });
       if (code === 2) {
         const m = /^muster_pruefen: (\d+): (.*)$/m.exec(fehler);
         const satz = (m?.[2] ?? fehler).trim() || 'Line 1: unknown error';
@@ -67,7 +68,7 @@ export function pruefeAlle(this: Oberflaeche, liste: Eintrag[]): Promise<{ ms: R
         inhalt: Object.fromEntries(Object.entries(j.inhalt && typeof j.inhalt === 'object' ? j.inhalt : {}).filter(([, v]) => typeof v === 'string')) as Record<number, string> });
       const zeilen = fehler.split('\n').map((z) => z.trim()).filter((z) => z && !/^Node\.js v/.test(z));
       const grund = zeilen.find((z) => /Error|ERR_|muster_pruefen:/.test(z)) ?? zeilen.pop() ?? `rc ${code}`;
-      fertig({ code: 400, j: { fehler: `Line 1: check failed (${grund.slice(0, 200)})` } });
+      fertig({ code: 400, j: { fehler: `Line 1: check failed (${grund.slice(0, 200)})` }, vorlaeufig: true });
     });
     k.stdin!.on('error', () => {});
     k.stdin!.end(JSON.stringify(liste.map(({ strom, text }) => ({ strom, text }))));
@@ -75,7 +76,7 @@ export function pruefeAlle(this: Oberflaeche, liste: Eintrag[]): Promise<{ ms: R
 }
 
 // Validation and guards before any compile; the refusal texts are those of strudelEins.
-function vorpruefung(this: Oberflaeche, d: Record<string, unknown>): { liste: Eintrag[]; von: 'andreas' | 'cypher'; schreiber: 'verhalten' | null } | Abweisung {
+function vorpruefung(this: Oberflaeche, d: Record<string, unknown>, restore: boolean): { liste: Eintrag[]; von: 'andreas' | 'cypher'; schreiber: 'verhalten' | null } | Abweisung {
   const roh = d.muster;
   if (!Array.isArray(roh) || roh.length < 1 || roh.length > 8) return { code: 400, j: { fehler: 'gruppe', text: 'muster: 1..8 entries' } };
   const liste: Eintrag[] = [];
@@ -94,14 +95,14 @@ function vorpruefung(this: Oberflaeche, d: Record<string, unknown>): { liste: Ei
   if (d.schreiber !== undefined && d.schreiber !== 'verhalten') return { code: 400, j: { fehler: 'gruppe', text: 'schreiber: only verhalten' } };
   const schreiber = d.schreiber === 'verhalten' ? 'verhalten' : null;
   const von = this.quelle() === 'cypher' ? 'cypher' : 'andreas';
-  if (von === 'cypher' && this.kiGestoppt) return { code: 409, j: { fehler: 'ki_gestoppt' } };
+  if (von === 'cypher' && this.kiGestoppt && !restore) return { code: 409, j: { fehler: 'ki_gestoppt' } };
   const offen = this.proj.zugang.offen();
   if (!offen || offen.projekt.live !== true) return { code: 409, j: { fehler: 'kein_liveprojekt', text: 'the strudel module sits in the live container' } };
   const modul = strudelModulGruppe(offen.projekt);
   if (!modul || platzVonGruppe(offen.projekt, modul.id) === null) {
     return { code: 409, j: { fehler: 'kein_strudel_modul', text: 'no place holds the strudel module; place it with POST /plaetze' } };
   }
-  if (von === 'cypher') {
+  if (von === 'cypher' && !restore) {
     const aus = liste.find((x) => !autonomAn(this.musterOrdner(x.strom)));
     if (aus) return { code: 409, j: { fehler: 'auto_aus', strom: aus.strom, text: autoAusText(aus.strom) } };
   }
@@ -111,8 +112,12 @@ function vorpruefung(this: Oberflaeche, d: Record<string, unknown>): { liste: Ei
 
 // `nurWenn` (internal callers only): stream -> the pattern their new text was derived from. A stream whose file says something else by the time of the
 // write (a PLAY during the check) is not written; it is answered `verpasst: 'ueberschrieben'`.
-export function strudelGruppe(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, nurWenn?: ReadonlyMap<number, string>): Promise<void> {
-  return strudelGruppeLauf.call(this, d, nurWenn).then((r) => this.json(a, r.code, r.j));
+// `nurVerschoben` (internal callers only): the new text only shifts the playing pattern (behaviour layer); its phase offset and fade start stay.
+// `restore` (only the write-back of the behaviour layer, never from a request): the base that stood there before the layer shifted it goes back, so
+// neither Stop Cypher nor AUTO off refuses it; the file keeps the source of whoever wrote the base.
+export function strudelGruppe(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, nurWenn?: ReadonlyMap<number, string>,
+  nurVerschoben = false, restore = false): Promise<void> {
+  return strudelGruppeLauf.call(this, d, nurWenn, nurVerschoben, restore).then((r) => this.json(a, r.code, r.j));
 }
 
 // Runs `fn` in the chain of pattern writes (a single PLAY never interleaves with the group's writes).
@@ -122,8 +127,9 @@ function inKette<T>(o: Oberflaeche, fn: () => Promise<T>): Promise<T> {
   return lauf;
 }
 
-async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>, nurWenn?: ReadonlyMap<number, string>): Promise<Antwort> {
-  const v = vorpruefung.call(this, d);
+async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>, nurWenn: ReadonlyMap<number, string> | undefined, nurVerschoben: boolean,
+  restore: boolean): Promise<Antwort> {
+  const v = vorpruefung.call(this, d, restore);
   if ('code' in v) return v;
   const { von, schreiber } = v;
   let { liste } = v;
@@ -133,13 +139,14 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>, 
   this.gewissenSehen(null);   // the counter of material age sees the streams as they are before this group replaces them
   const gruppe = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   if (!GRUPPE_MUSTER.test(gruppe)) return { code: 500, j: { fehler: 'intern' } };
-  type Erinnert = { text: string | null; von: unknown; zeit: unknown; bezeichnung: string | null; versatz: number; schreiber: string | null; anker: number | undefined };
+  type Erinnert = { text: string | null; von: unknown; zeit: unknown; bezeichnung: string | null; versatz: number; schreiber: string | null; anker: number | undefined;
+    beginn: number | null };
   const vorher: Record<number, any> = {}, erinnert: Record<number, Erinnert> = {};
   const geschrieben = await inKette(this, async (): Promise<Antwort | { ab: number; proTakt: number }> => {
     // Stop Cypher and AUTO asked again before writing (either can change while the check ran)
-    const gestoppt = (): boolean => von === 'cypher' && this.kiGestoppt;
+    const gestoppt = (): boolean => von === 'cypher' && this.kiGestoppt && !restore;
     if (gestoppt()) return { code: 409, j: { fehler: 'ki_gestoppt' } };
-    if (von === 'cypher') {
+    if (von === 'cypher' && !restore) {
       const aus = liste.find((x) => !autonomAn(this.musterOrdner(x.strom)));
       if (aus) return { code: 409, j: { fehler: 'auto_aus', strom: aus.strom, text: autoAusText(aus.strom) } };
     }
@@ -169,9 +176,12 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>, 
       const hatText = fs.existsSync(path.join(ordner, 'strom1.js'));
       vorher[x.strom] = liesJson(path.join(ordner, 'status.json'));
       const alterText = hatText ? fs.readFileSync(path.join(ordner, 'strom1.js'), 'utf8') : null;
-      erinnert[x.strom] = { text: alterText, von: stand.von, zeit: stand.zeit, bezeichnung: stand.bezeichnung, versatz: leseVersatz(ordner), schreiber: stand.schreiber, anker: this.musterAnkerTakt.get(x.strom) };
-      legeGruppeAb(ordner, { text: x.text, von, zeit: jetzt, bezeichnung: x.bezeichnung, ziel_beat: ab, gruppe, schreiber });
-      this.musterAnkerTakt.set(x.strom, ab / proTakt + 1);
+      const alt = erinnert[x.strom] = { text: alterText, von: stand.von, zeit: stand.zeit, bezeichnung: stand.bezeichnung, versatz: leseVersatz(ordner),
+        schreiber: stand.schreiber, anker: this.musterAnkerTakt.get(x.strom), beginn: leseAnker(ordner) };
+      // a shifted pattern keeps counting .rein/.raus from where it began: carried before, else the bar the page remembers, else what the process said
+      const beginn = !nurVerschoben ? null : alt.beginn ?? (alt.anker === undefined ? vorher[x.strom]?.ab_beat ?? null : (alt.anker - 1) * proTakt);
+      legeGruppeAb(ordner, { text: x.text, von, zeit: jetzt, bezeichnung: x.bezeichnung, ziel_beat: ab, gruppe, schreiber, versatz: nurVerschoben ? alt.versatz : 0, anker: beginn });
+      if (!nurVerschoben) this.musterAnkerTakt.set(x.strom, ab / proTakt + 1);
     }
     this.felderDatei.veroeffentliche();   // spec stromfilter: a stream folder made just now gets its felder.json before its process reads the pattern
     return { ab, proTakt };
@@ -200,7 +210,7 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>, 
         if (heute !== `${x.text.trim()}\n`) continue;
         const nr = liesJson(path.join(ordner, 'status.json'))?.nr;
         const bleibt_nr = Number.isInteger(nr) ? nr : 0;
-        stellWiederHer(ordner, { text: alt.text, von: alt.von, zeit: alt.zeit, bezeichnung: alt.bezeichnung, versatz: alt.versatz, bleibt_nr, schreiber: alt.schreiber });
+        stellWiederHer(ordner, { text: alt.text, von: alt.von, zeit: alt.zeit, bezeichnung: alt.bezeichnung, versatz: alt.versatz, bleibt_nr, schreiber: alt.schreiber, anker: alt.beginn });
         if (alt.anker === undefined) this.musterAnkerTakt.delete(x.strom); else this.musterAnkerTakt.set(x.strom, alt.anker);
       }
     });
@@ -233,7 +243,7 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>, 
       ...tonhoeheHinweise(x.strom, pr.fakten[x.strom] ?? null, stromZustand.call(this, x.strom)), ...(ersetzt.has(x.strom) ? [ersetztHinweis(x.strom, ersetzt.get(x.strom)!)] : [])], x)] }
     : { strom: x.strom, verpasst: ausgang[x.strom] === 'verpasst' ? 'verpasst' : 'keine_antwort' }));
   this.opt.log?.({ typ: 'muster_gruppe', gruppe, stroeme: liste.map((x) => x.strom), ab_beat: ab, verpasst: schlecht.map((x) => x.strom) });
-  const gewissen = (von === 'cypher' ? this.gewissen.ruf(this.gewissenRolle, null)?.zeile : undefined) ?? this.gewissen.hinweis(null, this.gewissenRolle);   // W26 W3: ONE hint when a stream outside this group is overdue; W31 G2: the far overdue line first
+  const gewissen = (von === 'cypher' ? this.setWatch?.nudge() ?? this.gewissen.ruf(this.gewissenRolle, null)?.zeile : undefined) ?? this.gewissen.hinweis(null, this.gewissenRolle);   // W26 W3: ONE hint when a stream outside this group is overdue; W31 G2: the far overdue line first
   const alle = [...stroeme, ...ueberholt.map((strom) => ({ strom, verpasst: 'ueberschrieben' }))];
   return { code: 200, j: { ok: true, gruppe, ab_beat: ab, takt: ab / proTakt + 1, stroeme: alle, ...(gewissen ? { hinweise: [gewissen] } : {}) } };
 }

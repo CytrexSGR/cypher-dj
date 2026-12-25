@@ -64,6 +64,7 @@ export function anzeigeBereich(ziel) {
 export function geraetArt(spur, info) {
   const g = spur?.geraet;
   if (g?.art === 'intern') { if (g.name === 'bk') return 'bk'; if (g.name === 'kit') return 'kit'; if (g.name === 'rb338') return 'rb338'; }
+  if (g?.art === 'external') return 'bk';   // hardware: knobs k1..k8 are targets like a graph's knobs
   return info?.art ?? 'anderes';
 }
 // which envelope targets the instrument takes: transpose, track level and pan always, the knobs by device

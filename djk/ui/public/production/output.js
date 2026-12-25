@@ -19,6 +19,7 @@ export const AUSGABE_FEHLER = {
   zu_gross: 'Too big for the server',
   veraltet: 'The project changed during the run: nothing was saved, please repeat',
   audio_fehlt: 'An audio clip is still being prepared: try again in a moment',
+  external_not_rendered: 'A track plays a hardware instrument, which cannot be rendered: record it from its input onto an audio track, mute the track, then export',
   kein_kernstand: 'The core has not reported its state yet: try again in a moment',
   deck_laeuft: 'A deck is playing: stop it first (freezing needs the project tempo on the master)',
   freeze_noetig: 'A track with unfrozen notes has to be frozen first: freeze it or measure with the tool',
@@ -38,7 +39,7 @@ export const AUSGABE_FEHLER = {
   referenz_unbekannt: 'There is no such stored reference',
   speichern_fehler: 'The reference could not be saved',
   quelle_unbekannt: 'The audio file of the reference was not found',
-  export_bereich: 'The export range must be 1 to 1024 beats long',
+  export_bereich: 'The export range must be 1 to 2048 beats long',
   export_leer: 'No unmuted instrument track has a note in this range',
   keine_arbeitsflaeche: 'The server has no desktop session to open a folder in',
   pfad_fehlt: 'There is no such folder',
@@ -59,8 +60,18 @@ function detailText(r) {
   return j?.fehler === 'argument_ungueltig' && typeof j.text === 'string' && j.text.trim() && typeof j.detail === 'string' && j.detail.trim()
     ? `${j.text.trim()} (${j.detail.trim()})` : null;
 }
+// A run that failed: the server's sentence carries the reason, the reason code alone does not. A text of one or two words is a code, not a sentence.
+const MIT_GRUND = new Set(['render_fehler', 'freeze_fehler', 'resample_fehler', 'messung_fehler']);
+function grundSatz(r) {
+  const j = r?.j, code = j?.fehler ?? j?.grund, text = typeof j?.text === 'string' ? j.text.trim() : '';
+  if (MIT_GRUND.has(code)) return text.split(/\s+/).length >= 3 ? satz(text) : null;
+  // an error nobody foresaw (a full disk, a folder gone): the reason stands in detail and, without this, only in the journal
+  const detail = typeof j?.detail === 'string' ? j.detail.trim().split('\n')[0] : '';
+  // what the server says after its bare 'internal server error' (what was kept, or that nothing changed) stays
+  return code === 'intern' && detail ? `The run failed: ${detail}${text.replace(/^internal server error/, '')}` : null;
+}
 export function ausgabeFehler(r, sonst) {
-  return mehrdeutigText(r) ?? detailText(r) ?? AUSGABE_FEHLER[r?.j?.fehler ?? r?.j?.grund] ?? sonst(r);
+  return mehrdeutigText(r) ?? detailText(r) ?? grundSatz(r) ?? AUSGABE_FEHLER[r?.j?.fehler ?? r?.j?.grund] ?? sonst(r);
 }
 
 // Zustand des FREEZE-Schalters einer Spur: an (eingefroren), laeuft (dieser Lauf), gesperrt (ein anderer Lauf oder kein Projekt)
@@ -165,10 +176,17 @@ export function ergebnisText(j) {
   const ab = abgabenText(j);
   return {
     text: `Exported ${dateiName(j.datei)} · ${dauerText(j.frames)} · peak ${dbText(j.spitze_db)} dBFS${lautheitText(j)}${ueber ? ' · CLIPPING' : ''}${decke ? ` · ABOVE SET LIMITER CEILING${limiter}` : ''}${ab.text}${zielText(j)}`,
-    titel: [j.datei, ...ab.dateien, ...ab.gescheitert].join('\n'),
+    titel: [j.datei, ...ab.dateien, ...ab.gescheitert, ...(j.cover_fehler ? [`cover not copied: ${j.cover_fehler}`] : [])].join('\n'),
     pfad: `Saved to ${j.datei}`,   // the full path in visible text (the server answers with the absolute file path)
-    warnung: ueber || decke || ab.fehlgeschlagen || j.ziel_ok === false || j.ziel_ok === null,
+    warnung: ueber || decke || ab.fehlgeschlagen || !!j.cover_fehler || j.ziel_ok === false || j.ziel_ok === null,
   };
+}
+
+// The export wrote its master but not everything that was asked for: one sentence with the reason, else null.
+export function exportProblem(j) {
+  if (typeof j?.datei !== 'string') return null;
+  const fehlt = [...abgabenText(j).gescheitert, ...(j.cover_fehler ? [`cover not copied: ${j.cover_fehler}`] : [])];
+  return fehlt.length ? fehlt.join('; ') : null;
 }
 
 // Answer of POST /proj/export_spuren {ordner, dateien: [{art, name, datei, spitze_db, stumm}], abgabe?}: the files of the set. A muted entry (datei null)
@@ -187,4 +205,6 @@ export function ergebnisOrdner(j) {
   return null;
 }
 // the text line of the last export answer, whichever route it came from
-export const exportErgebnisText = (j) => (typeof j.datei === 'string' ? ergebnisText(j) : spurenErgebnisText(j));
+// `gescheitert` is not an answer of the server: the sentence of an export that failed, kept in the output line until the next one.
+export const exportErgebnisText = (j) => (typeof j.gescheitert === 'string' ? { text: j.gescheitert, titel: j.gescheitert, warnung: true }
+  : typeof j.datei === 'string' ? ergebnisText(j) : spurenErgebnisText(j));

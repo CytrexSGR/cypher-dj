@@ -35,6 +35,7 @@
   {"nachricht": {"typ": "note", "kanal": 8, "nr": 49}, "ziel": "place/8/pfl", "art": "taste"},
   {"nachricht": {"typ": "note", "kanal": 8, "nr": 50}, "ziel": "place/8/kill/tief", "art": "taste"},
   {"nachricht": {"typ": "cc", "kanal": 1, "nr": 14}, "ziel": "master/pegel", "art": "absolut"},
+  {"nachricht": {"typ": "cc", "kanal": 1, "nr": 47}, "ziel": "cue/mix", "art": "relativ", "kodierung": "zweierkomplement", "faktor": 2},
   {"nachricht": {"typ": "note", "kanal": 13, "nr": 10}, "ziel": "deck/1/play", "art": "taste"},
   {"nachricht": {"typ": "note", "kanal": 13, "nr": 11}, "ziel": "deck/1/cue", "art": "taste"},
   {"nachricht": {"typ": "note", "kanal": 13, "nr": 62}, "ziel": "deck/1/play", "art": "taste", "quant": "takt"},
@@ -504,7 +505,8 @@
   {"nachricht": {"typ": "note", "kanal": 16, "nr": 127}, "ziel": "spur/128/mute", "art": "taste"},
   {"nachricht": {"typ": "note", "kanal": 15, "nr": 127}, "ziel": "spur/128/solo", "art": "taste"},
   {"nachricht": {"typ": "cc", "kanal": 15, "nr": 100}, "ziel": "pm/fader", "art": "absolut", "kurve": {"typ": "linear", "min": -60.0, "max": 6.0}, "kill_unter_min": true},
-  {"nachricht": {"typ": "note", "kanal": 14, "nr": 120}, "ziel": "arr/start_stopp", "art": "taste"}
+  {"nachricht": {"typ": "note", "kanal": 14, "nr": 120}, "ziel": "arr/start_stopp", "art": "taste"},
+ {"nachricht": {"typ": "note", "kanal": 1, "nr": 86}, "ziel": "modul/practice/key", "art": "taste"}
  ],
  "leds":[
   {"name": "deck1_loop", "nachricht": {"typ": "note", "kanal": 1, "nr": 57}, "werte": {"aus": 0, "an": 1, "blinkt": 2}},

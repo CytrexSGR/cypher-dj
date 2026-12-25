@@ -22,7 +22,7 @@ def federtank():
           {"von": "mix.aus", "nach": "q.mix"}, {"von": "decay.aus", "nach": "q.decay"}, {"von": "spannung.aus", "nach": "q.spannung"},
           {"von": "federn.aus", "nach": "q.federn"}, {"von": "hoch.aus", "nach": "q.hoch"},
           {"von": "q.l", "nach": "aus.l"}, {"von": "q.r", "nach": "aus.r"}]
-    p = panel("fx-federtank", "Cypher Federtank", [["tank", "spring"]], [
+    p = panel("fx-federtank", "Cypher Spring Tank", [["tank", "spring"]], [
         {"id": "tank", "title": "TANK", "cols": 2, "controls": [knob("mix", "Mix", 1, "percent"), knob("decay", "Decay", 2, "raw", unit="s")]},
         {"id": "spring", "title": "SPRING", "cols": 3, "controls": [
          knob("spannung", "Tension", 3, "raw", einheitlos=True), knob("federn", "Springs", 4, "raw", einheitlos=True),

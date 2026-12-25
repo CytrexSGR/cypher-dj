@@ -59,7 +59,8 @@ export const stemsFuerProjekt = (stand, slug) => (stand && slug != null && stand
 export function stemsEndeMeldung(s, texte = {}) {
   if (!s || s.zustand === 'laeuft') return null;
   if (s.zustand === 'fertig') {
-    return { text: `Stems ready: four tracks under the clip${s.geraet === 'cpu' ? ' (CPU)' : ''}${s.hinweis === 'stems_ohne_gruppe' ? ' (no free group)' : ''}`, fehler: false };
+    const rest = `${s.hinweis === 'stems_ohne_gruppe' ? ' (no free group)' : ''}${s.hinweis_text ? `; ${s.hinweis_text}` : ''}`;
+    return { text: `Stems ready: four tracks under the clip${s.geraet === 'cpu' ? ' (CPU)' : ''}${rest}`, fehler: false };
   }
   if (s.zustand === 'abgebrochen' && s.grund === 'abbruch') return { text: 'Stems cancelled', fehler: false };
   return { text: texte[s.grund] ?? s.text ?? `Rejected: ${s.grund ?? s.zustand}`, fehler: true };

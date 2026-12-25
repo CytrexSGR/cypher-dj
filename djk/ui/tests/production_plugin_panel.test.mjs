@@ -215,3 +215,45 @@ test('zeigePluginPanel draws the panel of the answer (else the automatic one of 
   assert.equal(c, null);
   assert.deepEqual(gemeldet.filter((x) => x === 409), [409]);
 });
+
+// The panel writes parameter positions of ONE plugin: it must not outlive the project or the plugin it was opened for.
+const projektMit = (name, plugin) => ({ name, spuren: [{ id: 's3', art: 'instrument', geraet: { art: 'wirt', plugin } }] });
+function offenesPanel(ctxExtra) {
+  const offen = new Set(), posts = [], regler = {};
+  const w = { querySelector: () => null, body: { append: (e) => offen.add(e) }, createElement: (t) => { const k = new K(t); k.remove = () => offen.delete(k); return k; } };
+  const ctx = { holeGet: async () => ({ status: 200, j: liste100.slice(0, 3) }), holeJson: async (p, b) => { posts.push([p, b]); return { status: 200, j: {} }; },
+    melde() {}, antwortText: () => '', ...ctxExtra };
+  const bau = { liste() {}, platte: (_h, o) => { regler.adapter = o.adapter; return {}; } };
+  const s = ctx.st.projekt.spuren[0];
+  oeffnePluginGeraet(ctx, s, w, bau);
+  return { ctx, offen, posts, regler };
+}
+
+test('plugin panel: closed by a project switch and by another plugin on its track; an ordinary project update leaves it', async () => {
+  const A = { id: 'plug-a' };
+  const hooks = [];
+  const neu = () => offenesPanel({ st: { slug: 'a', projekt: projektMit('A', A) }, beimProjekt: hooks });
+  const x = neu();
+  for (const f of hooks) f(projektMit('A', A), false);
+  assert.equal(x.offen.size, 1, 'an update of the same project');
+  for (const f of hooks) f(projektMit('B', A), true);
+  assert.equal(x.offen.size, 0, 'another project');
+  hooks.length = 0;
+  const y = offenesPanel({ st: { slug: 'a', projekt: projektMit('A', A) }, beimProjekt: hooks });
+  for (const f of hooks) f(projektMit('A', { id: 'plug-b' }), false);
+  assert.equal(y.offen.size, 0, 'another plugin on the track');
+});
+
+test('plugin panel without project hooks (the SESSION dock): a knob after a project switch writes nothing and closes the panel', async () => {
+  let jetzt = projektMit('A', { id: 'plug-a' });
+  const x = offenesPanel({ st: { get projekt() { return jetzt; } }, beimProjekt: [] });
+  await warte();
+  x.regler.adapter.set('7', 0.5);
+  await x.regler.adapter.ende();
+  assert.equal(x.posts.length, 1, 'same project: written');
+  jetzt = projektMit('B', { id: 'plug-a' });
+  x.regler.adapter.set('7', 0.9);
+  await x.regler.adapter.ende();
+  assert.equal(x.posts.length, 1, 'nothing into the other project');
+  assert.equal(x.offen.size, 0);
+});

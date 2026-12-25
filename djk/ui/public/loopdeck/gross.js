@@ -5,11 +5,13 @@
 // open and updated in place; closing removes them, the key listener and the frame loop (nothing outlives a close).
 import { el, melde as meldeStandard, jsonPost } from '../page_state.js';
 import { baueSpalte } from '../session/spalte.js';
+import { cueTaste, cueZellen } from '../cue.js';
 import { baueZug } from '../session/strip.js';
 import { baueUnten } from '../session/unten.js';
 import { montiereSessionDock } from '../session/dock_host.js';
 import { fokus } from '../controller_fokus.js';
 import { baueMenue } from './menue.js';
+import { openBeatMenu } from '../drum_pattern.js';
 import { RASTER, zielLang } from './model.js';
 import { schreibeZelle } from './drag.js';
 import { ladeStand, playerRaster, beiExportAenderung } from './view.js';
@@ -22,7 +24,8 @@ const tippFeld = (t) => { const tag = String(t?.tagName ?? '').toUpperCase(); re
 /**
  * opt: { beatVon() -> beat | null, aendere(label, befehle) -> Promise<boolean>, spurAendern(spur_id, feld, wert, label), projekt() -> live project | null,
  *        holeJson(weg, daten), oeffneLive?(), melde?, dokument? (where Esc is caught; tests pass their own), raster?() -> grid of the player,
- *        beiOffen?(open) called when the pop-up opens (true) and closes (false); the main window reports the view `studio` meanwhile }.
+ *        beiOffen?(open) called when the pop-up opens (true) and closes (false); the main window reports the view `studio` meanwhile,
+ *        fest? (the pop-up is its window: Esc does not close it) }.
  * Returns { oeffne(anker), schliesse(), istOffen(), ereignis(a, f), projekt() }; the page feeds ereignis and projekt with the events it already gets.
  */
 export function bindeLoopdeckGross(opt = {}) {
@@ -65,7 +68,7 @@ export function bindeLoopdeckGross(opt = {}) {
     stoppAlle.addEventListener('click', () => sende('/loopdeck/stopp', {}));
     const zuTaste = taste('ldg-zu', '×', 'Close (Esc)'); zuTaste.setAttribute('aria-label', 'Close');
     zuTaste.addEventListener('click', () => schliesse());
-    kopf.append(band, raster, stoppAlle, zuTaste);
+    kopf.append(band, raster, cueTaste('loop'), stoppAlle, zuTaste);
 
     // ---- middle: the columns of the tracks and the scene column
     const mitte = el('div', 'ldg-mitte'), rasterEl = el('div', 'ldg-spalten'), szenenEl = el('aside', 'ldg-szenen');
@@ -95,7 +98,8 @@ export function bindeLoopdeckGross(opt = {}) {
     });
 
     // ---- the cell menu (the one of the player view, built once per open)
-    const zellmenue = baueMenue((koerper) => { const m = zellmenue.ctx; if (m) nach(sende('/loopdeck/zelle', { track: m.track, zelle: m.zelle, ...koerper }).then((j) => !!j)); });
+    const zellmenue = baueMenue((koerper) => { const m = zellmenue.ctx; if (m) nach(sende('/loopdeck/zelle', { track: m.track, zelle: m.zelle, ...koerper }).then((j) => !!j)); },
+      (anker2) => { const m = zellmenue.ctx; if (m && anker2) openBeatMenu(anker2, { loop_track: m.track, cell: m.zelle }); });
     zellmenue.ctx = null;
     panel.append(zellmenue.knoten);
     panel.addEventListener('pointerdown', (e) => {
@@ -192,6 +196,7 @@ export function bindeLoopdeckGross(opt = {}) {
           beiWahl: (zelle) => waehleZelle(sp.spur_id, zelle),
           beiAblegen: (zelle, inhalt) => ablegen(sp, zelle, inhalt),
           beiZiehen: (zelle, e) => schreibeZelle(e, { track: sp.track, zelle }),
+          vorhoeren: cueZellen(sp.track),
           beiMenue: (zelle, anker2) => oeffneZellmenue(eintrag.spalte, zelle, anker2),
         });
         eintrag.zug = baueZug(host.querySelector('.zug-slot'), { sende: (d) => sende('/loopdeck/spur', d), spurAendern: opt.spurAendern });
@@ -204,7 +209,12 @@ export function bindeLoopdeckGross(opt = {}) {
     }
     function zeichneKopf() {
       const g = spielerSpalten(), r = (opt.raster ?? playerRaster)();
-      if (g) { if (bu.textContent !== g.bu) bu.textContent = g.bu; if (gn.textContent !== g.name) gn.textContent = g.name; }
+      if (g) {
+        const plain = /^loops$/i.test(g.name), name = plain ? 'LOOP PLAYER' : g.name;   // the standard group name says nothing beside the type
+        art.hidden = plain;
+        if (bu.textContent !== g.bu) bu.textContent = g.bu;
+        if (gn.textContent !== name) gn.textContent = name;
+      }
       for (const b of rasterKnoepfe) { const an = b.dataset.raster === r; b.classList.toggle('an', an); b.setAttribute('aria-pressed', String(an)); }
     }
     function leer(text) {
@@ -268,7 +278,7 @@ export function bindeLoopdeckGross(opt = {}) {
       if (popoverBeiTaste) { popoverBeiTaste = false; return; }   // the first Esc closes only the dock popover (it closed itself on window capture)
       if (zellmenue.istOffen()) { e.preventDefault?.(); e.stopPropagation?.(); zellmenue.schliesse(); return; }
       if (szenen.istOffen()) { e.preventDefault?.(); e.stopPropagation?.(); szenen.schliessePalette(); return; }
-      if (tippFeld(e.target)) return;
+      if (tippFeld(e.target) || opt.fest) return;
       e.preventDefault?.(); e.stopPropagation?.();
       schliesse();
     }

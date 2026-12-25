@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Grain Cloud / Reverse Smear",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-grain-cloud",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.7,
+  "knob3": 0.8173,
+  "knob4": 0.025,
+  "knob5": 0.375,
+  "knob6": 0.4286,
+  "knob7": 0.45,
+  "knob8": 0.4135,
+  "knob9": 1.0,
+  "knob10": 0.8,
+  "knob11": 0.0,
+  "knob12": 0.55,
+  "knob13": 0.5784,
+  "knob14": 0.6769
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "dub",
+  "charakter": [
+   "wide",
+   "evolving",
+   "wet"
+  ],
+  "genre": [
+   "techno",
+   "dnb",
+   "breaks"
+  ],
+  "einsatz": [
+   "transition"
+  ],
+  "energie": 3,
+  "text": "Everything that plays is answered backwards, smeared into a swelling wash: a one-knob transition."
+ },
+ "tags": [
+  "fx-grain-cloud"
+ ],
+ "notiz": "Built 2026-12-23, rendered against drum loops and a chord stab and measured; no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

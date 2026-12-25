@@ -154,6 +154,7 @@ def bruecke(nachrichten, monkeypatch, produktion=False):
     b = pult_bruecke.Bruecke.__new__(pult_bruecke.Bruecke)
     b.stop = threading.Event()
     b.p_apc_ein, b.p_led = 1, 2
+    b.apc_konsole = set()
     b.seq, b.lock = Seq([(1, m) for m in nachrichten], b.stop), threading.Lock()
     b.verbinden = lambda: None
 

@@ -5,18 +5,18 @@
 // points stay, the steps double or halve (schritt_grid.js `verfeinere` / `vergroebere`); a switch that would lose or round something is locked with a title. A step is
 // `schritt` beats everywhere in this file (trig beat = step * sb, LEN writes L * sb); a cell without `schritt` computes as it always did.
 // Face API (see gross.js): baueTaktFace(slot, ctx) -> { zeichne(), schliesse(), gehalten() }. `gehalten()` = the held trig steps (absolute, sorted).
-// Part 2: the SRC/FLTR/AMP/FX/MOD pages show the knobs of the panel `takt-stimme` (no knob number or name in this file). A knob turn without a held
+// Part 2: the SRC/FLTR/AMP/FX/MOD pages show the knobs, selectors and switches of the panel `takt-stimme` (no knob number or name in this file). A knob turn without a held
 // trig sets the KIT of the cell (`regler.k<n>`), with held trigs a LOCK on those steps (a lane `geraet.k<n>`); either is written once at gesture end.
 // Cutoff, Reso, Volume and Pan (k9, k10, k23, k24) lock through their latched partners k42..k45 as an offset. A knob turned without a held trig is
 // also sent live (`ctx.live('k<n>', position)`). A knob shows the value that sounds (stand `werte`), else the kit.
 // UNDO / REDO (pattern_history.js, `ctx.verlauf` of the housing, else its own): every hand edit of the pattern (trigs, trig fields, locks, euclid, LEN, SPEED)
 // keeps the cell before it; a kit knob does not, and UNDO leaves the kit as the hand left it. API: `zurueck()`, `vor()`, `kann(aktion)`, `merkeMuster(slot,
-// aktion)` (the housing: COPY / CLEAR of a pattern of the selected track keep that cell).
+// aktion)` (the housing: COPY / CLEAR of a pattern of the selected track keep that cell; returns what takes the answer of the request).
 import { el } from '../page_state.js';
 import { baueLaengenWahl, zeigeLaenge, gewaehlteLaenge } from './length_choice.js';
 import { knopf } from '../session/strip.js';
 import { wertText, parameterVon } from '../panel.js';
-import { formatiereWert } from '../panel_skala.js';
+import { formatiereWert, diskretWert, diskretIndex } from '../panel_skala.js';
 import { trigWertText } from './button_value.js';
 import { merkeGrundfarben, meldeGehaeuse } from '../ctl_grundfarbe.js';
 import { starteTakt } from '../session/waves.js';
@@ -28,7 +28,9 @@ import { tonName } from './rb338.js';
 import { EUKLID_OPS, EUKLID_VORGABE, euklidTreffer, euklidSchluessel, setzeEuklid, euklidSchritte } from './bar_euklid.js';
 import { geisterSchritte } from './recording_leiste.js';
 import { GRID_WAHL, schrittBeats, taktKlassen, verfeinere, vergroebere, gridSperre } from './schritt_grid.js';
-import { LOCK_NEUTRAL, LAENGEN, RETRIG_RATEN, TRIG_VORGABE, trigVorgabe, seitenZahl, trigsAusZelle, setzeTrig, normalisiereLocks, seitenAusPanel, kitWert, lockWert, setzeLock, setzeKit,
+import { baueArtFeld } from './bar_kind.js';
+import { aendereSchritt, setzeSchritt, toeneImSchritt } from './bar_kind_model.js';
+import { LOCK_NEUTRAL, LAENGEN, RETRIG_RATEN, TRIG_VORGABE, trigVorgabe, seitenZahl, trigsAusZelle, setzeTrig, normalisiereLocks, seitenAusPanel, einzelRegler, kitWert, lockWert, setzeLock, setzeKit,
   lockPartnerVon, lockPositionAusWert, wertAusLockPosition, cutoffHz, cutoffPos } from './bar_model.js';
 
 export const HALTEN_MS = 250;
@@ -82,12 +84,17 @@ function holePanel(name) {
       if (!j?.panel) return null;
       merkeGrundfarben(name, j.farben);   // ADR 048: the fixed colour of every box, shown even when no controller drives it
       // the pages and the readout of a knob: each control of the panel reads like its knob on the LOWLINE deck (range and unit of the graph, panel.js wertText)
-      const steu = new Map((j.panel.sections ?? []).flatMap((s) => (s.controls ?? []).map((c) => [parameterVon(c)[0], c])));
+      const steu = new Map((j.panel.sections ?? []).flatMap((s) => einzelRegler(s).map((c) => [parameterVon(c)[0], c])));
       const text = (nr, pos) => { const c = steu.get(`k${nr}`); return c ? wertText(c, `k${nr}`, pos, j.regler ?? {}, null) : formatiereWert(pos, 'percent'); };
       return { seiten: seitenAusPanel(j.panel, j.regler ?? {}, j.regler_namen), text };
     } catch { panelHol.delete(name); return null; }   // the page server is gone: ask again at the next open
   })());
   return panelHol.get(name);
+}
+/** Where the knobs of a graph stand without a kit: {k<n>: default of its panel}; {} while there is no panel. */
+export async function panelVorgaben(graph) {
+  const name = panelNameVon(graph), p = name ? await holePanel(name) : null;
+  return Object.fromEntries(Object.values(p?.seiten ?? {}).flat().map((k) => [`k${k.nr}`, k.vorgabe]));
 }
 const rasterText = (r) => RASTER_M.find(([w]) => w === r)?.[1] ?? '';
 
@@ -199,7 +206,7 @@ export function baueTaktFace(slot, ctx) {
   const vorgabenKarte = () => {
     const m = {};
     if (panelName === PANEL_NAME) for (const p of [42, 43, 44, 45]) m[p] = LOCK_NEUTRAL;   // partner lanes hold the neutral position (TAKT voice only)
-    for (const k of pKnoepfe) m[k.nr] = k.vorgabe;
+    for (const k of pKnoepfe) m[k.nr] = grundVon(k);
     return m;
   };
   const partnerVon = (nr) => (panelName === PANEL_NAME ? lockPartnerVon(nr) : null);
@@ -222,6 +229,22 @@ export function baueTaktFace(slot, ctx) {
       meldeGehaeuse(wurzel);   // the knob boxes stand now: paint the fixed colours (they may have arrived before, a cached panel arrives at once)
     });
   }
+  // A selector or switch of the panel: a select where a knob stands. A pick is one whole gesture: heard at once (without a held step), then written like a knob.
+  function baueWahl(e, beiEnde) {
+    const box = el('div', 'tk-knopf-box tk-wahl-box'); box.dataset.regler = `k${e.nr}`;
+    const wahl = waehler('tk-wahl', e.wahl.map((text, i) => [i, text]), e.name);
+    wahl.dataset.regler = `k${e.nr}`;
+    const stelle = (pos) => (e.wahl.length === 2 && e.mitteAus ? (pos > 0.5 ? 1 : 0) : diskretIndex(pos, e.wahl.length));
+    wahl.addEventListener('change', () => {
+      const pos = diskretWert(Number(wahl.value), e.wahl.length);
+      if (haltZiele().length === 0) ctx.live?.(`k${e.nr}`, pos);
+      beiEnde(pos);
+    });
+    box.append(wahl, el('span', 'tk-knopf-name', e.name));
+    const setze = (pos) => { const i = String(stelle(pos)); if (wahl.value !== i) wahl.value = i; };
+    setze(e.vorgabe);
+    return { box, knopf: { knoten: wahl, setze, gegriffen: () => false } };
+  }
   function baueParameterSeite(id, liste) {
     const flaeche = el('div', 'tk-pknoepfe'); flaeche.dataset.pseite = id;
     const box = sektion(PSEITEN.find(([i]) => i === id)?.[1] ?? id.toUpperCase(), id, flaeche);
@@ -230,14 +253,17 @@ export function baueTaktFace(slot, ctx) {
     for (const e of liste) {
       const lockbar = e.rastet || partnerVon(e.nr) !== null;
       const key = `k${e.nr}`;
-      const box = baueKnopf(key, e.name, { min: 0, max: 1, neutral: e.vorgabe, start: e.vorgabe, rund: 1000, schritt: 0.02 },
-        (v, doppel) => beiParameterEnde(e, lockbar, v, doppel), (v) => { if (haltZiele().length === 0) ctx.live?.(key, v); },
+      const ende = (v, doppel) => beiParameterEnde(e, lockbar, v, doppel);
+      const wahl = e.wahl ? baueWahl(e, ende) : null;
+      const box = wahl?.box ?? baueKnopf(key, e.name, { min: 0, max: 1, neutral: e.vorgabe, start: e.vorgabe, rund: 1000, schritt: 0.02 },
+        ende, (v) => { if (haltZiele().length === 0) ctx.live?.(key, v); },
         (pos) => panelText?.(e.nr, pos) ?? formatiereWert(pos, 'percent'));
+      const teil = wahl?.knopf ?? knoepfe[key];
       if (!lockbar) {
         box.classList.add('nicht-lockbar'); box.title = `${e.name}: kit only (not latched in the voice)`;
-        knoepfe[key].knoten.classList.add('nicht-lockbar'); knoepfe[key].knoten.title = box.title;
+        teil.knoten.classList.add('nicht-lockbar'); teil.knoten.title = box.title;
       }
-      pKnoepfe.push({ nr: e.nr, name: e.name, lockbar, vorgabe: e.vorgabe, box, knopf: knoepfe[key], seite: id });
+      pKnoepfe.push({ nr: e.nr, name: e.name, lockbar, vorgabe: e.vorgabe, box, knopf: teil, seite: id });
       flaeche.append(box);
     }
     leerFlaeche.append(box);
@@ -263,7 +289,12 @@ export function baueTaktFace(slot, ctx) {
 
   const gruppen = el('div', 'tk-gruppen');
   gruppen.append(trigBox, leerFlaeche);
-  wurzel.append(kopf, trigReihe, punkte, lenSpeed, euTaste, euStreifen, gruppen, hinweisHalten);
+  // drum lanes, chords or slice numbers, by the face of the track (bar_kind.js); hidden for every other instrument
+  const art = () => ctx.stand()?.spuren?.[spurNr() - 1]?.face ?? null;
+  const artFeld = baueArtFeld({ art, tonart: () => ctx.projekt()?.tonart, zelle: () => zelleJetzt(), neueZelle: () => neueZelle(), spur: () => spurNr(),
+    seite: () => seite, schritte: () => zelleSchritte(zelleJetzt()), gehalten: () => gehaltenListe(),
+    vorgabe: () => ({ vel: vorgabe().vel, laenge: vorgabeLaenge() }), schreibe: (z) => schreibeZelle(z), zeichne: () => zeichne(), melde: (t) => ctx.melde?.(t) });
+  wurzel.append(kopf, trigReihe, punkte, artFeld.knoten, lenSpeed, euTaste, euStreifen, gruppen, hinweisHalten);
   slot.append(wurzel);
 
   // ---------- reading ----------
@@ -283,12 +314,16 @@ export function baueTaktFace(slot, ctx) {
   const vorgabe = () => { const k = spurNr(); if (!vorgaben.has(k)) { const { ton, vel } = TRIG_VORGABE; vorgaben.set(k, { ton, vel }); } return vorgaben.get(k); };
   const vorgabeLaenge = (v = vorgabe(), z = zelleJetzt()) => v.laenge ?? trigVorgabe(z).laenge;
   const gehaltenListe = () => [...new Set([...latch, ...griff])].sort((a, b) => a - b);
+  // the trig of every step; on a drum kit the hits of the picked lane only
+  const trigsVon = (z) => trigsAusZelle(z, zelleSchritte(z), artFeld.ton());
   // held steps that carry a trig (only those count for locks)
   function haltZiele() {
     const z = zelleJetzt();
-    const trigs = trigsAusZelle(z, zelleSchritte(z));
+    const trigs = trigsVon(z);
     return gehaltenListe().filter((i) => trigs[i]);
   }
+  // where a knob stands while its pattern has no kit: the value of the track (a PRESET picked before the first pattern), else the panel's default
+  const grundVon = (k) => spurObjekt()?.geraet?.parameter?.[`k${k.nr}`] ?? k.vorgabe;
   const reell = (nr, pos) => (EINHEIT[nr] ? EINHEIT[nr].aus(pos) : pos);
   // the value that sounds: `werte.k<n>` of this track in the stand (live value or device value); null without one (then the kit shows)
   const standWert = (nr) => {
@@ -297,7 +332,7 @@ export function baueTaktFace(slot, ctx) {
   };
   // the position the knob shows for step i: the lock (partner: kit + offset) or the kit value
   function knopfAnsicht(k, z, i) {
-    const kit = kitWert(z, k.nr, k.vorgabe);
+    const kit = kitWert(z, k.nr, grundVon(k));
     if (i === undefined) return standWert(k.nr) ?? kit;
     const partner = partnerVon(k.nr);
     if (partner !== null) {
@@ -305,7 +340,7 @@ export function baueTaktFace(slot, ctx) {
       if (lp === null) return kit;
       return KLEMME01(EINHEIT[k.nr].nach(wertAusLockPosition(k.nr, lp, reell(k.nr, kit))));
     }
-    return lockWert(z, i, k.nr, k.vorgabe) ?? kit;
+    return lockWert(z, i, k.nr, grundVon(k)) ?? kit;
   }
   // any lane geraet.k<n> with a lock on step i (also for knobs the panel does not show)
   function andereLock(z, i) {
@@ -318,14 +353,14 @@ export function baueTaktFace(slot, ctx) {
   // the knob has a lock on step i
   function hatLock(k, z, i) {
     const partner = partnerVon(k.nr);
-    return (partner !== null ? lockWert(z, i, partner, LOCK_NEUTRAL) : lockWert(z, i, k.nr, k.vorgabe)) !== null;
+    return (partner !== null ? lockWert(z, i, partner, LOCK_NEUTRAL) : lockWert(z, i, k.nr, grundVon(k))) !== null;
   }
 
   // what the TRIG page controls show: the first held trig, else the defaults
   function ansichtWerte() {
-    const z = zelleJetzt(), trigs = trigsAusZelle(z, zelleSchritte(z));
+    const z = zelleJetzt(), trigs = trigsVon(z);
     const t = gehaltenListe().map((i) => trigs[i]).find(Boolean);
-    return t ?? { ...vorgabe(), laenge: vorgabeLaenge(vorgabe(), z) };
+    return t ?? { ...vorgabe(), ton: artFeld.ton() ?? vorgabe().ton, laenge: vorgabeLaenge(vorgabe(), z) };
   }
 
   // ---------- writing ----------
@@ -361,12 +396,11 @@ export function baueTaktFace(slot, ctx) {
     const z = verlauf[art](vKey(), zelleJetzt(), neueZelle);
     if (z) schreibeZelle(z, { verlauf: false });
   }
-  // COPY / CLEAR of pattern `slot` of this track (the server writes the cell): keep it for UNDO; returns the function that takes it back out, or null
+  // COPY / CLEAR of pattern `slot` of this track (the server writes the cell): keep it for UNDO; returns what takes the answer of the request, or null
   function merkeMuster(slot, aktion) {
     const vorher = slot === mSlot() ? zelleJetzt() : (spurObjekt()?.mzellen?.[slot - 1] ?? null);
     if (aktion === 'leeren' && !vorher) return null;
-    const k = vKey(spurNr(), slot), e = verlauf.merke(k, vorher ?? null);
-    return () => verlauf.verwirf(k, e);
+    return verlauf.merkeServer(vKey(spurNr(), slot), vorher ?? null);
   }
   const neueZelle = () => ({ name: `P${mSlot()}`, farbe: mSlot() - 1, art: 'midi', laenge_beats: 4, noten: [] });
 
@@ -377,8 +411,8 @@ export function baueTaktFace(slot, ctx) {
   }
   // pitch for a new euclid row: the first trig of the track, else the TRIG default note
   function euklidTon(z) {
-    const first = trigsAusZelle(z, zelleSchritte(z)).find(Boolean);
-    return first?.ton ?? vorgabe().ton;
+    const first = trigsVon(z).find(Boolean);
+    return first?.ton ?? artFeld.ton() ?? vorgabe().ton;
   }
   function schalteEuklid() {
     const z = zelleJetzt() ?? neueZelle();
@@ -402,16 +436,20 @@ export function baueTaktFace(slot, ctx) {
   function schalteTrig(i) {
     const z = zelleJetzt() ?? neueZelle();
     if (euklidJetzt(z)) { ctx.melde?.('Euclid is on for this track: switch it off to edit trigs'); return; }
-    const da = trigsAusZelle(z, zelleSchritte(z))[i];
+    const da = trigsVon(z)[i];
     if (i >= zelleSchritte(z)) return;
     const v = vorgabe();
     const felder = {};
     for (const k of ['chance', 'bed', 'retrig']) if (v[k] !== undefined) felder[k] = v[k];
-    schreibeZelle(da ? setzeTrig(z, i, null) : setzeTrig(z, i, felder, { ton: v.ton, vel: v.vel, laenge: vorgabeLaenge(v, z) }));
+    const basis = { vel: v.vel, laenge: vorgabeLaenge(v, z) };
+    if (da && !artFeld.ersetzt(toeneImSchritt(z, i))) { schreibeZelle(setzeTrig(z, i, null, undefined, artFeld.ton())); return; }
+    const toene = artFeld.toeneNeu(i);
+    if (art()?.kind === 'slice' || (art()?.kind === 'poly' && toene)) { schreibeZelle(setzeSchritt(z, i, toene, { ...basis, ...felder })); return; }
+    schreibeZelle(setzeTrig(z, i, felder, { ...basis, ton: toene?.[0] ?? v.ton }, artFeld.ton()));
   }
   function aendereTrig(felder) {
     const z = zelleJetzt();
-    const trigs = trigsAusZelle(z, zelleSchritte(z));
+    const trigs = trigsVon(z);
     const ziele = gehaltenListe().filter((i) => trigs[i]);
     if (!z || ziele.length === 0) {   // no held trig: the defaults for new trigs, no write
       const v = vorgabe();
@@ -425,7 +463,7 @@ export function baueTaktFace(slot, ctx) {
       return;
     }
     let neu = z;
-    for (const i of ziele) neu = setzeTrig(neu, i, felder);
+    for (const i of ziele) neu = art()?.kind === 'poly' ? aendereSchritt(neu, i, felder) : setzeTrig(neu, i, felder, undefined, artFeld.ton());
     schreibeZelle(neu);
   }
   function aendereLaenge(n) {
@@ -460,18 +498,18 @@ export function baueTaktFace(slot, ctx) {
     if (ziele.length === 0) {   // kit
       if (panelName === PANEL_NAME && partnerVon(k.nr) === null && k.nr >= 42 && k.nr <= 45) { zeichne(); return; }   // the lock partners have no kit (their base is neutral)
       const wert = doppel ? k.vorgabe : v;
-      schreibeZelle(setzeKit(z ?? neueZelle(), k.nr, wert, k.vorgabe), { verlauf: false });
+      schreibeZelle(setzeKit(z ?? neueZelle(), k.nr, wert, grundVon(k)), { verlauf: false });
       return;
     }
     if (!lockbar) { ctx.melde?.(`${k.name} cannot be locked; release the trig to change the kit`, true); zeichne(); return; }
     const partner = partnerVon(k.nr);
     const ziel = partner ?? k.nr;
-    const kit = kitWert(z, k.nr, k.vorgabe);
+    const kit = kitWert(z, k.nr, grundVon(k));
     let wert;
     if (doppel) wert = null;
     else if (partner !== null) wert = lockPositionAusWert(k.nr, reell(k.nr, v), reell(k.nr, kit));
     else wert = v;
-    schreibeZelle(setzeLock(z, ziele, ziel, wert, partner !== null ? LOCK_NEUTRAL : k.vorgabe));
+    schreibeZelle(setzeLock(z, ziele, ziel, wert, partner !== null ? LOCK_NEUTRAL : grundVon(k)));
   }
 
   // ---------- trig key gestures ----------
@@ -557,7 +595,7 @@ export function baueTaktFace(slot, ctx) {
     const z = zelleJetzt();
     const L = zelleSchritte(z), seiten = seitenZahl(L), sb = schrittBeats(z);
     if (seite >= seiten) seite = seiten - 1;
-    const trigs = trigsAusZelle(z, L);
+    const trigs = trigsVon(z);
     const gehalten = new Set(gehaltenListe());
     const eu = euklidJetzt(z);
     const treffer = eu ? new Set(euklidTreffer(eu.e, L)) : null;
@@ -573,7 +611,10 @@ export function baueTaktFace(slot, ctx) {
       b.classList.toggle('gehalten', !aus && gehalten.has(nr));
       b.classList.toggle('geist', !aus && geister.has(nr));
       b.classList.toggle('gewaehlt', !aus && gehalten.has(nr));   // a held trig is the step being edited: the master mark
-      b.textContent = aus ? '' : String(nr + 1);
+      const wort = aus || !trigs[nr] ? null : artFeld.text(toeneImSchritt(z, nr));   // a chord name or slice numbers instead of the step
+      b.textContent = aus ? '' : wort ?? String(nr + 1);
+      b.title = wort ? `Step ${nr + 1}: ${wort}` : `Trig ${i + 1}`;
+      b.classList.toggle('tk-wort', wort !== null);
       b.setAttribute('aria-pressed', String(!aus && !!trigs[nr]));
       b.dataset.nr = String(nr);
       const marke = taktKlassen(nr, sb);   // the bar and beat starts (and on 1/32 the eighths) are marked: a beat is every 4th key at 1/16, every 8th at 1/32
@@ -629,6 +670,7 @@ export function baueTaktFace(slot, ctx) {
       if (!knoepfe[key].gegriffen()) { knoepfe[key].setze(sicht[key]); zeigeWert(key, sicht[key]); }
     }
     hinweisHalten.textContent = gehalten.size ? `Editing ${gehalten.size} held trig${gehalten.size > 1 ? 's' : ''}` : 'Defaults for new trigs';
+    artFeld.zeichne();
     takt();
     licht();
   }
@@ -639,7 +681,8 @@ export function baueTaktFace(slot, ctx) {
     /** True when UNDO ('zurueck') or REDO ('vor') of the edited cell has a step. */
     kann: (aktion) => (aktion === 'zurueck' ? verlauf.kannZurueck(vKey()) : verlauf.kannVor(vKey())),
     gehalten: gehaltenListe,
-    vorgabe: () => ({ ...vorgabe(), laenge: vorgabeLaenge() }),   // the TRIG defaults of the selected track (the REC pads play its note and velocity)
-    schliesse() { zu = true; for (const i of [...pads.keys()]) padLos(i); leereHalten(); if (abo) { abo(); abo = null; } wurzel.remove(); },
+    // the TRIG defaults of the selected track (the REC pads play its note and velocity: the picked drum of a kit, the picked slice of a break)
+    vorgabe: () => ({ ...vorgabe(), ...(art() && art().kind !== 'poly' ? { ton: artFeld.toeneNeu(0)[0] } : {}), laenge: vorgabeLaenge() }),
+    schliesse() { zu = true; for (const i of [...pads.keys()]) padLos(i); leereHalten(); if (abo) { abo(); abo = null; } artFeld.schliesse(); wurzel.remove(); },
   };
 }

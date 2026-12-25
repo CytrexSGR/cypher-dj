@@ -4,6 +4,7 @@
 import { $, $$, jsonPost } from './page_state.js';
 import { instanzen } from './instanzen.js';
 import { ROLLEN, ROLLEN_TEXT, RITT_TAKTE, stufeText, zustandText, basisFuer, drossel, kopplungText } from './strudel_verhalten_logic.js';
+import { inHand } from './slider_hand.js';
 
 let lage = null;   // the last state body
 const zuletztRolle = new Map();   // stream -> role of the last shown state (a change refreshes the editor)
@@ -70,7 +71,7 @@ export function baueKopplung() {
   return k;
 }
 
-const gehalten = (e) => typeof document !== 'undefined' && document.activeElement === e;   // a slider under the hand is not moved by the server
+const gehalten = (e) => typeof document !== 'undefined' && document.activeElement === e;   // an open choice list is not changed by the server; sliders: inHand
 
 /** Shows a state body on the strip and every stream block. */
 export function zeigeVerhalten(f) {
@@ -83,7 +84,7 @@ export function zeigeVerhalten(f) {
     const h = $('.vh-haupt', k);
     h.setAttribute('aria-pressed', String(f.an === true)); h.classList.toggle('an', f.an === true);
     const r = $('.vh-kopplung', k);
-    if (!gehalten(r) && Number.isFinite(Number(f.kopplung))) r.value = String(f.kopplung);
+    if (!inHand(r) && Number.isFinite(Number(f.kopplung))) r.value = String(f.kopplung);
     $('.vh-kopplung-wert', k).textContent = kopplungText(f);
     k.dataset.ritt = f.ritt ? '1' : '0';
   }
@@ -97,7 +98,7 @@ export function zeigeVerhalten(f) {
     const a = $('.vh-an', b);
     a.setAttribute('aria-pressed', String(an)); a.classList.toggle('an', an);
     const eigen = $('.vh-eigen', b);
-    if (!gehalten(eigen)) eigen.value = String(s?.eigensinn ?? EIGENSINN_STANDARD);
+    if (!inHand(eigen)) eigen.value = String(s?.eigensinn ?? EIGENSINN_STANDARD);
     b.dataset.rolle = rolle;
     b.dataset.zustand = s?.zustand ?? 'aus';
     const zeigStufe = s && rolle !== 'aus' && s.zustand !== 'aus' && s.zustand !== 'pausiert';

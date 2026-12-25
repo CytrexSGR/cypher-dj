@@ -145,7 +145,8 @@ export interface Studio {
   ansageSetzen(text: string): Promise<void>;
   mitschnittStand(): Promise<{ laeuft: boolean; dateien: string[] } | null>;
   mitschnittStart(name: string): Promise<{ ok: boolean; text?: string; datei?: string }>;
-  mitschnittStopp(): Promise<void>;
+  /** Ends the recording started under `name`, and only that one. */
+  mitschnittStopp(name: string): Promise<void>;
 }
 
 const STUDIO_FRIST_MS = 10_000;   // the studio calls of the listener never hang longer than this
@@ -164,7 +165,7 @@ export const echtesStudio: Studio = {
     const r = await http('POST', '/mitschnitt/start', { name, segment_min: 1 }, false, AbortSignal.timeout(STUDIO_FRIST_MS)).catch((e: Error) => ({ code: 0, j: { text: e.message } as Json }));
     return { ok: r.code === 200, ...(r.code === 200 ? (typeof r.j.datei === 'string' ? { datei: r.j.datei } : {}) : { text: String(r.j.text ?? r.j.fehler ?? `http ${r.code}`) }) };
   },
-  async mitschnittStopp() { await http('POST', '/mitschnitt/stopp', {}, false, AbortSignal.timeout(STUDIO_FRIST_MS)).catch(() => null); },
+  async mitschnittStopp(name) { await http('POST', '/mitschnitt/stopp', { name }, false, AbortSignal.timeout(STUDIO_FRIST_MS)).catch(() => null); },
 };
 
 // ---------- context and question ----------
@@ -278,13 +279,20 @@ export class Ohr {
     return { ok: false, fehler: grund, text };
   }
 
-  private async raeumeAufnahme(): Promise<void> {
-    if (this.eigeneAufnahme === null) return;
-    const name = this.eigeneAufnahme; this.eigeneAufnahme = null;
+  private raeumung: Promise<void> = Promise.resolve();   // the clean-up under way: a second caller (a second end signal) waits for it too
+
+  private raeumeAufnahme(): Promise<void> {
+    const name = this.eigeneAufnahme;
+    if (name === null) return this.raeumung;
+    this.eigeneAufnahme = null;
+    return (this.raeumung = this.entferneAufnahme(name));
+  }
+
+  private async entferneAufnahme(name: string): Promise<void> {
     const stand = await this.d.studio.mitschnittStand().catch(() => null);
     const dateien = stand?.dateien ?? [];
     // stop the recorder only while it still records this listener's file: the human may have stopped it and started another one
-    if (stand?.laeuft === true && dateien.some((f) => path.basename(f).startsWith(name))) await this.d.studio.mitschnittStopp().catch(() => null);
+    if (stand?.laeuft === true && dateien.some((f) => path.basename(f).startsWith(name))) await this.d.studio.mitschnittStopp(name).catch(() => null);
     // only the files of this listener's own recording: the WAV files and what the recorder writes beside them
     const weg = new Set<string>();
     for (const f of dateien) if (path.basename(f).startsWith(name)) { weg.add(f); weg.add(`${f}.json`); weg.add(`${f}.log`); weg.add(path.join(path.dirname(f), `${name}.segmente.json`)); weg.add(path.join(path.dirname(f), `${name}.wav.json`)); weg.add(path.join(path.dirname(f), `${name}.wav.log`)); weg.add(`${f}.start.json`); weg.add(path.join(path.dirname(f), `${name}.wav.start.json`)); }

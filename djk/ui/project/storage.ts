@@ -236,16 +236,18 @@ export class Projekte {
   }
 
   // Browser plan 5 (import of a project zip): takes in an unpacked project folder that lies under the projects root (same filesystem). Reads and
-  // checks <ordner>/project.json as opening does (409 projekt_ungueltig), claims a free slug from the project's own name (as lege() and
-  // kopiere() do), MOVES the children of the folder (no second copy), writes the project as `umschreiben` returns it with wiedergabe_rev 0
-  // and an empty undo.jsonl. A failure removes the new folder; the unpacked folder stays the caller's to remove.
+  // checks <ordner>/project.json as opening does (409 projekt_ungueltig), gives it a name no other project has (the lists show names only),
+  // claims a free slug from that name (as lege() and kopiere() do), MOVES the children of the folder (no second copy), writes the project as
+  // `umschreiben` returns it with wiedergabe_rev 0 and an empty undo.jsonl. A failure removes the new folder; the unpacked folder stays the
+  // caller's to remove.
   nimmAuf(ordner: string, umschreiben: (p: Projekt) => Projekt): { slug: string; projekt: Projekt } {
     let j: unknown;
     try { j = JSON.parse(fs.readFileSync(path.join(ordner, 'project.json'), 'utf8')); } catch { throw new AblageFehler(409, 'projekt_ungueltig',
       'project.json is not readable JSON'); }
     const g = pruefeProjekt(j);
     if ('fehler' in g) throw new AblageFehler(409, 'projekt_ungueltig', g.fehler);
-    const basis = projektSlug(g.projekt.name);
+    const name = this.freeName(g.projekt.name);
+    const basis = projektSlug(name);
     let slug = basis;
     fs.mkdirSync(this.wurzel, { recursive: true });
     for (let i = 2; ; i++) {
@@ -259,7 +261,7 @@ export class Projekte {
         if (weg.has(e) || e.endsWith('.teil')) continue;
         fs.renameSync(path.join(ordner, e), path.join(nach, e));
       }
-      const projekt: Projekt = { ...umschreiben(structuredClone(g.projekt)), wiedergabe_rev: 0 };
+      const projekt: Projekt = { ...umschreiben(structuredClone(g.projekt)), name, wiedergabe_rev: 0 };
       this.schreibe(slug, projekt);
       fs.writeFileSync(path.join(nach, 'undo.jsonl'), '', { flag: 'wx' });
       fsyncVerzeichnis(nach); fsyncVerzeichnis(this.wurzel);
@@ -268,6 +270,14 @@ export class Projekte {
       fs.rmSync(nach, { recursive: true, force: true });
       throw e;
     }
+  }
+
+  // `name` while no project has it, else "name 2", "name 3" ... (80 characters at most)
+  private freeName(name: string): string {
+    const taken = new Set(this.liste().map((e) => e.name));
+    let free = name;
+    for (let i = 2; taken.has(free); i++) free = `${name.slice(0, 80 - ` ${i}`.length)} ${i}`;
+    return free;
   }
 
   // Removes a project from the list: its folder moves to <wurzel>/.papierkorb/<slug>-<time> (a dot folder, never listed), so nothing is lost and it can
@@ -369,6 +379,7 @@ export class Projekte {
     try { j = JSON.parse(this.versionen.lies(slug, id).toString('utf8')); } catch { throw new AblageFehler(409, 'version_ungueltig', 'not JSON'); }
     const g = pruefeProjekt(j);
     if ('fehler' in g) throw new AblageFehler(409, 'version_ungueltig', g.fehler);
+    this.versionen.mitKitFassungen(slug, id, g.projekt);   // a kit edited since plays here as the version had it
     return g;
   }
   stelleWiederHer(slug: string, id: string, quelle: string): { gesichert_als: string } {
@@ -379,7 +390,7 @@ export class Projekte {
       const gesichert_als = this.versionen.sichereBenannt(slug, 'before restore', fs.readFileSync(this.datei(slug)));
       const alt = o.projekt;
       const neu: Projekt = { ...g.projekt, rev: alt.rev, wiedergabe_rev: alt.wiedergabe_rev };
-      aendereStand(o.verlauf, alt, neu, { quelle: quelle as 'andreas' | 'cypher', label: 'version zurueck' },
+      aendereStand(o.verlauf, alt, neu, { quelle: quelle as 'andreas' | 'cypher', label: 'Version restored' },
         { speichere: (p) => this.speichere(slug, { ...p, wiedergabe_rev: 0 }) });
       return { gesichert_als };
     } finally { o.verlauf.schliesse(); }

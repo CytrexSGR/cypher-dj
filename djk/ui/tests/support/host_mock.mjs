@@ -34,7 +34,7 @@ export function hostAttrappe({ ordner } = {}) {
   });
   A.abstuerzen = (h, { leer = true } = {}) => {              // systemd restarts the unit: a new pid, an EMPTY rack
     const x = A.hosts.get(h);
-    x.pid = ++A.pid; x.starts += 1; x.bereit = leer ? 'leer' : x.bereit; x.puls = 1;
+    x.pid = ++A.pid; x.starts += 1; x.bereit = leer ? 'leer' : x.bereit; x.puls = 1; x.datei = null;
   };
   const aufruf = (z) => { A.folge.push({ ...z, t: Date.now() }); };
   A.aufrufe = (art, befehl) => A.folge.filter((z) => z.art === art && (befehl === undefined || z.befehl === befehl));
@@ -84,7 +84,7 @@ export function hostAttrappe({ ordner } = {}) {
     if (A.hosts.get(h) !== x || x.pid !== stand) throw new Error('sock_verbindung');
     if (x.bereit !== 'geladen') return { ok: false, fehler: 'leer' };
     switch (befehl.befehl) {
-      case 'info': return { ok: true, ...x.info };
+      case 'info': return { ok: true, ...x.info, ...(x.datei ? { zustand_datei: x.datei } : {}) };   // the state file it is in step with
       case 'latenz': return { ok: true, latenz: x.info.latenz };
       case 'params': return { ok: true, werte: { ...x.werte } };
       case 'params_setzen': {
@@ -101,12 +101,14 @@ export function hostAttrappe({ ordner } = {}) {
         x.zustandAnzahl += 1;
         fs.mkdirSync(path.dirname(befehl.pfad), { recursive: true });
         fs.writeFileSync(befehl.pfad, `<Info><Name>${x.name}</Name></Info><V>${JSON.stringify(x.werte)}</V>`);
+        x.datei = befehl.datei ?? null;
         return { ok: true };
       case 'zustand_setzen': {
         x.zustandSetzen += 1;
         if (A.zustandSetzenFehler) return { ok: false, fehler: 'zustand_lesen' };
         const t = fs.readFileSync(befehl.pfad, 'utf8');
         if (!t.includes(`<Name>${x.name}</Name>`)) return { ok: false, fehler: 'zustand_passt_nicht' };
+        x.datei = befehl.datei ?? null;
         return { ok: true };
       }
       default: return { ok: false, fehler: 'unbekannter Befehl' };

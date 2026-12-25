@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "name": "Pump / bar swell",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-pump",
+ "werte": {
+  "knob1": 0.92,
+  "knob2": 1.0,
+  "knob3": 0.8,
+  "knob4": 0.0,
+  "knob5": 0.5,
+  "knob6": 0.0,
+  "knob7": 0.3979,
+  "knob8": 1.0,
+  "knob9": 0.625
+ },
+ "beschreibung": {
+  "art": "compressor",
+  "unterart": "sidechain",
+  "charakter": [
+   "airy",
+   "evolving"
+  ],
+  "genre": [
+   "techno",
+   "trance",
+   "ambient"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro",
+   "build"
+  ],
+  "energie": 2,
+  "text": "Falls away on the one and swells up through the whole bar: a reversed breath for pads, noise and risers."
+ },
+ "tags": [
+  "fx-pump"
+ ],
+ "notiz": "Set from the musical job and measured on rendered loops (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "name": "Exit / Sink Under",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-exit",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.6667,
+  "knob3": 0.6667,
+  "knob4": 0.6695,
+  "knob5": 0.4,
+  "knob6": 0.15,
+  "knob7": 0.4,
+  "knob8": 1.0
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "sweep",
+  "charakter": [
+   "dark",
+   "tight",
+   "smooth"
+  ],
+  "genre": [
+   "techno",
+   "tech_house",
+   "minimal"
+  ],
+  "einsatz": [
+   "transition",
+   "outro"
+  ],
+  "energie": 2,
+  "text": "Four bars: filter and level go down together, the track slides under the next one."
+ },
+ "tags": [
+  "fx-exit"
+ ],
+ "notiz": "Measured by rendering against drums, bass and a chord at 145 BPM, Quick Swap at 172 (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

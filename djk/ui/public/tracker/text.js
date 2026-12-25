@@ -55,11 +55,12 @@ export function bindeText(ctx) {
 
   async function lese() {
     if (!st.projekt || st.abschnitt_id === null) { feld.value = ''; sag(TEXT_TEXT.keinAbschnitt, true); return false; }
-    const m = ++marke, id = st.abschnitt_id;
+    const m = ++marke, id = st.abschnitt_id, vorher = feld.value;
     sag('');
     const r = await ctx.holeGet(textPfad(id));
     if (m !== marke || !offen) return false;
     if (r.status !== 200 || typeof r.j?.text !== 'string') { sag(textFehler(r, ctx.antwortText), true); return false; }
+    if (feld.value !== vorher) return false;   // typed while the answer was on its way: that text stays, with the rev it was read at
     feld.value = r.j.text; geaendert = false; geladenFuer = id; gelesen = { text: r.j.text, rev: r.j.rev ?? st.projekt.rev };
     return true;
   }
@@ -80,18 +81,18 @@ export function bindeText(ctx) {
     if (feld.value.trim() === '') { sag(TEXT_TEXT.leer, true); return; }
     beschaeftigt = true; zeige();
     try {
-      const slug = st.slug;
+      const slug = st.slug, gesendet = feld.value;
       let rev = gelesen?.rev ?? st.projekt.rev;
       // the project moved on since the read: if the section still reads the same, nothing under the typed text changed and the write is safe
       if (rev !== st.projekt.rev && geladenFuer !== null) {
         const n = await ctx.holeGet(textPfad(geladenFuer));
         if (n.status === 200 && n.j?.text === gelesen.text) rev = n.j.rev;
       }
-      const r = await ctx.holeJson('/tracker/text', { text: feld.value, rev });
+      const r = await ctx.holeJson('/tracker/text', { text: gesendet, rev });
       if (r.status !== 200) { sag(textFehler(r, ctx.antwortText), true); return; }
       if (r.j?.rev !== undefined) gelesen = { text: gelesen?.text, rev: r.j.rev };
       if (r.j?.projekt && slug === st.slug) ctx.uebernimm(slug, r.j.projekt); else if (!r.j?.ohne_aenderung) ctx.ladeAktuell();
-      geaendert = false;
+      geaendert = feld.value !== gesendet;   // typed while APPLY was under way: not written yet, so no read may replace it
       sag(anwendenText(r.j));
     } finally { beschaeftigt = false; zeige(); }
   });

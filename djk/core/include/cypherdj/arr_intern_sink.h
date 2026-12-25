@@ -19,6 +19,7 @@ class ArrInternSenke final : public ArrSenke {
   void note(int spur, int64_t ziel, uint8_t ton, uint8_t vel, bool an) noexcept override;
   void alle_aus(int spur, int64_t ziel) noexcept override;
   void transport_start(int spur, int64_t ziel) noexcept override;
+  void transport_abbruch(int spur) noexcept override;   // to all three sinks: a waiting start is cancelled wherever the track's device stood
   void block(int spur, int64_t s0, int m, float* l, float* r) noexcept override;
   // forwards the lane struct to the inner sink; same body as block() (device-change handling included)
   void block_bahn(int spur, int64_t s0, int m, float* l, float* r, ArrArbeit& a) noexcept override;

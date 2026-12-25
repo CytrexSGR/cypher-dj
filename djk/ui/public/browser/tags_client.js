@@ -40,11 +40,12 @@ export const gespeichert = () => ruf('GET', '/tags/gespeichert');
 export const merke = (s) => ruf('POST', '/tags/gespeichert', { name: s.name, tags: s.tags ?? [], text: s.text ?? '', ...(s.art ? { art: s.art } : {}) });
 export const vergiss = (name) => ruf('POST', '/tags/gespeichert/weg', { name });
 
-export function suche({ tags = [], text = '', art = '' } = {}) {
+export function suche({ tags = [], text = '', art = '', limit = 0 } = {}) {
   const q = [];
   if (tags.length > 0) q.push(`tags=${tags.map(kodiere).join(',')}`);
   if (text) q.push(`text=${kodiere(text)}`);
   if (art) q.push(`art=${kodiere(art)}`);
+  if (limit) q.push(`limit=${limit}`);
   return ruf('GET', `/tags/suche${q.length ? `?${q.join('&')}` : ''}`);
 }
 

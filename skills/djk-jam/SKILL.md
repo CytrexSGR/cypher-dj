@@ -45,7 +45,7 @@ starts from a ready kit: drums and a bass, four bars, 130 BPM. Refusals of `neu`
 - `transport_laeuft`: a transport the human started runs. Wait until it stops.
 - `deck_laeuft`: a deck plays and a `vorlage` or a `tempo` was asked. With `tempo` the module already exists (the answer holds `modul_angelegt`) and only the tempo is missing: set it when the deck stops.
 - `beschaeftigt`: a freeze or another switch is running. Try again in a moment.
-- `zu_schnell` (429): your writes run too fast (a budget of 20, refilled at 2 per second; stop and destructive calls have a budget of their own, 3, refilled one per 20 seconds). The answer says how long to wait.
+- `zu_schnell` (429): your writes run too fast (a budget of 20, refilled at 2 per second; destructive calls have a budget of their own, 3, refilled one per 20 seconds; a stop is never held back). The answer says how long to wait.
 
 **The start rule.** When the human names a pairing ("reggae Mozart", "<genre> <composer>"), resolve it with
 `djk-craft/references/pairings.md` and say in one sentence what you took from each side. When the human gives no style at all,
@@ -60,6 +60,8 @@ jam {spur: 2, instrument: "rb338"}
 jam {spur: 2, muster: "note(\"c2 [~ c2] eb2 g2\")", bezeichnung: "bass"}
 jam {start: true}
 ```
+
+Before you take the same instrument again, look at the device cards: `graphen {art: "instrument", role: "bass"}` (or a `genre`) lists each device with one line on what it is for. `graphen {name}` answers its card with the knobs to ride, settings to start from and a pattern.
 
 Instruments are `bk:<graph>` (a Baukasten graph from `graphen`), `kit:<name>` (`proj_kits`; `proj_kits {name}` answers the sound names of that kit and their variants, so read it before you write an `s("...")` line), `rb338` and `surge:<patch>` (needs
 its production host: `instrumente {produktion: [1]}`, else `wirt_fehlt`; `presets_suchen` finds patches). Track `n` is the next free number or an existing

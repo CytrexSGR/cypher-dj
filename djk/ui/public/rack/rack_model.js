@@ -2,6 +2,7 @@
 // conversions, the request bodies. The state it works on is the answer of GET /rack/zustand (areas/rack/contract.ts: RackZustand, RackPad); a browser cannot
 // load the contract file (TypeScript), so the route paths are repeated here and tests/rack_model.test.mjs holds them against RACK_ROUTEN.
 import { skaliere, entskaliere, formatiereWert } from '../panel_skala.js';
+import { deviceShort } from '../device_names.js';
 
 export const RACK_PFADE = {
   zustand: '/rack/zustand', kit_waehlen: '/rack/kit_waehlen', pad_setzen: '/rack/pad_setzen', pad_einstellen: '/rack/pad_einstellen',
@@ -178,7 +179,7 @@ export const GRUPPEN = [
 /** The reason a knob is deaf (a send while SENDS_AKTIV is false), or null. */
 export const taubGrund = (def) => (def?.taub && !SENDS_AKTIV ? SEND_GRUND : null);
 /** The text of a send under the knobs: its channel and the graph that is loaded there (`geladen` = the `geladen` of GET /graphen). */
-export const sendText = (def, geladen) => `${def.kanal}: ${geladen?.[def.kanal] || 'no graph'}`;
+export const sendText = (def, geladen) => `${def.kanal}: ${deviceShort(geladen?.[def.kanal]) || 'no graph'}`;
 /** `kein_graph` when the effect channel of a send has no graph loaded (the send is silent then), else null; a knob without a channel has none. */
 export const sendGrund = (def, geladen) => (def?.kanal && !geladen?.[def.kanal] ? 'kein_graph' : null);
 export const alleSchluessel = () => GRUPPEN.flatMap((g) => [...g.knoepfe.map((k) => k.schluessel), ...(g.typ ? [g.typ.schluessel] : []), ...(g.schalter ? [g.schalter.schluessel] : []), ...(g.wahl ? [g.wahl.schluessel] : [])]);

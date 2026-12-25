@@ -8,6 +8,7 @@ import type { Clip, Geraet, Insert, Projekt, Send } from './model.ts';
 import { zaehlText } from '../public/format_text.js';
 import { tonartText } from '../public/harmonie.js';
 import { type Op, unterschied } from './patch.ts';
+import { EXTERN_OPTIONS } from './external.ts';
 
 export const VERGLEICH_BYTES = 4096;
 const ARTEN: Record<string, string> = { spuren: 'track', gruppen: 'group', returns: 'return', master: 'master' };   // top level key -> strand kind
@@ -38,8 +39,16 @@ type Knoepfe = { parameter?: Record<string, number> };
 function geraetText(g: Geraet | undefined): string {
   if (!g) return 'none';
   if (g.art === 'rack') return `rack of ${g.glieder.length}`;
+  if (g.art === 'external') return `ext:${g.device}${EXTERN_OPTIONS.filter((k) => k in g).map((k) => ` ${k} ${String(g[k as keyof typeof g])}`).join('')}`;
   if (g.art === 'wirt') return g.name === 'surge' ? `surge${g.patch ? `:${g.patch}` : ''}` : `plugin${g.plugin ? `:${g.plugin.uid}` : ''}`;
   return g.name === 'kit' ? `kit:${g.kit}` : g.name === 'bk' ? `bk:${g.graph}` : g.name;
+}
+/** The title of a graph, the name itself when it has none of its own. */
+export type TitleOf = (graph: string) => string;
+// an instrument graph with a title is called by it; every other device keeps its one word (rb338, kit:<name>, bk:<graph>)
+function called(g: Geraet | undefined, titleOf: TitleOf): string {
+  if (g?.art === 'intern' && g.name === 'bk' && titleOf(g.graph) !== g.graph) return titleOf(g.graph);
+  return geraetText(g);
 }
 // how many device knobs differ (same device, other values)
 function knoepfeUnterschied(a: Geraet | undefined, b: Geraet | undefined): number {
@@ -59,12 +68,12 @@ const neuWeg = <T>(neu: readonly T[], weg: readonly T[], grenze: number, feld: s
 });
 
 /** What changed from `alt` to `neu`. The answer is cut (shorter lists, counts in `mehr`) until it fits VERGLEICH_BYTES. */
-export function vergleicheVersionen(alt: Projekt, neu: Projekt): Vergleich {
+export function vergleicheVersionen(alt: Projekt, neu: Projekt, titleOf: TitleOf = (g) => g): Vergleich {
   const ops = unterschied(alt, neu);
-  let v = bauen(alt, neu, ops, GRENZEN[0]);
+  let v = bauen(alt, neu, ops, GRENZEN[0], titleOf);
   for (const g of GRENZEN.slice(1)) {
     if (JSON.stringify(v).length <= VERGLEICH_BYTES) break;
-    v = bauen(alt, neu, ops, g);
+    v = bauen(alt, neu, ops, g, titleOf);
   }
   return v;
 }
@@ -77,7 +86,7 @@ const straenge = (p: Projekt): Map<string, { art: string; strang: Strang }> => n
   ...(p.master ? [['master', { art: 'master', strang: p.master as unknown as Strang }] as [string, { art: string; strang: Strang }]] : []),
 ]);
 
-function bauen(alt: Projekt, neu: Projekt, ops: readonly Op[], grenze: number): Vergleich {
+function bauen(alt: Projekt, neu: Projekt, ops: readonly Op[], grenze: number, titleOf: TitleOf): Vergleich {
   const mehr: Mehr = {}, posten: Posten[] = [], weiteres = new Set<string>();
   const sa = straenge(alt), sn = straenge(neu);
   const felder = new Map<string, Set<string>>();   // strand id -> the fields below it that differ ('+' added, '-' removed)
@@ -117,7 +126,7 @@ function bauen(alt: Projekt, neu: Projekt, ops: readonly Op[], grenze: number): 
       continue;
     }
     if (!a || !n) continue;
-    const e = strangAenderung(alt, neu, id, a, n, f, grenze, mehr, posten);
+    const e = strangAenderung(alt, neu, id, a, n, f, grenze, mehr, posten, titleOf);
     if (e.umbenannt) umbenannt.push(e.umbenannt);
     if (e.eintrag) geaendert.push(e.eintrag);
   }
@@ -169,7 +178,7 @@ function markerBericht(alt: Projekt, neu: Projekt, aus: Vergleich, grenze: numbe
 
 // what changed on one strand that exists in both states: values with old and new, the insert chain, sends, device, automation lanes, clips
 function strangAenderung(alt: Projekt, neu: Projekt, id: string, a: { art: string; strang: Strang }, n: { art: string; strang: Strang }, f: Set<string>,
-    grenze: number, mehr: Mehr, posten: Posten[]): { eintrag: Eintrag | null; umbenannt: { id: string; alt: string; neu: string } | null } {
+    grenze: number, mehr: Mehr, posten: Posten[], titleOf: TitleOf): { eintrag: Eintrag | null; umbenannt: { id: string; alt: string; neu: string } | null } {
   const name = n.strang.name ?? id;
   const e: Eintrag = {};
   let umbenannt: { id: string; alt: string; neu: string } | null = null;
@@ -203,8 +212,9 @@ function strangAenderung(alt: Projekt, neu: Projekt, id: string, a: { art: strin
   const sp = alt.spuren.find((s) => s.id === id), sq = neu.spuren.find((s) => s.id === id);
   if (sp && sq && f.has('geraet')) {
     const ga = geraetText(sp.geraet), gn = geraetText(sq.geraet), k = ga === gn ? knoepfeUnterschied(sp.geraet, sq.geraet) : 0;
-    e.geraet = { alt: ga, neu: gn, ...(k ? { parameter_geaendert: k } : {}) };
-    posten.push({ punkte: 5, text: ga === gn ? `${name} sound changed (${zaehlText(k, 'knob')})` : `${name} device ${ga} to ${gn}` });
+    const sa = called(sp.geraet, titleOf), sb = called(sq.geraet, titleOf);   // what a person reads; the difference is decided on the ids
+    e.geraet = { alt: sa, neu: sb, ...(k ? { parameter_geaendert: k } : {}) };
+    posten.push({ punkte: 5, text: ga === gn ? `${name} sound changed (${zaehlText(k, 'knob')})` : `${name} device ${sa} to ${sb}` });
   }
   if (sp && sq && f.has('clips')) {
     const c = clipsBericht(sp.clips, sq.clips, grenze, `${id}.clips`, mehr);

@@ -186,3 +186,18 @@ test('learn flow: a knob that carries a controller macro is refused with the sen
   assert.equal(x.sendet.filter((s) => s.a === '/k/mapping').length, 0);
   await assert.rejects(x.a.setze('deck/1/fader', 1, 74, 1), (er) => er.grund === 'lernen_makro_auf_knopf' && er.code === 409);
 });
+
+test('ablauf: a switch or action is armed for keys; a captured pad (nr 128 + note) or button is written with art taste', async (t) => {
+  const x = aufbau(t);
+  x.a.scharf('modul/throw/deck/1/send/1');
+  assert.deepEqual(x.sendet[0], { a: '/k/lernen', f: { an: 2 } });
+  x.a.ereignis('/e/gelernt', gelernt(101, { kanal: 10, nr: 128 + 36, wert: 100 }));
+  await still();
+  assert.deepEqual(x.speicher.lies().zuordnungen, [{ pfad: 'modul/throw/deck/1/send/1', kanal: 10, nr: 36, platz: 1, typ: 'note', art: 'taste' }]);
+  assert.deepEqual(x.verteilt.at(-1), { a: 'lernen', f: { stand: 'fertig', pfad: 'modul/throw/deck/1/send/1', kanal: 10, nr: 36, platz: 1 } });
+  x.a.scharf('deck/1/pfl');   // a button that sends a CC
+  x.a.ereignis('/e/gelernt', gelernt(x.sendet.filter((s) => s.a === '/k/lernen').length + 101, { nr: 65, wert: 127 }));
+  await still();
+  const pfl = JSON.parse(fs.readFileSync(x.datei, 'utf8')).eintraege.find((e) => e.ziel === 'deck/1/pfl');
+  assert.deepEqual([pfl?.nachricht.typ, pfl?.nachricht.nr, pfl?.art], ['cc', 65, 'taste']);
+});

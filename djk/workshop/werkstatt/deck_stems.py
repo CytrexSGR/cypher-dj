@@ -248,7 +248,8 @@ def main(argv=None):
     ap.add_argument("--bestand", required=True)
     ap.add_argument("--material-id", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--residual", choices=("share", "none"), default="share")
+    ap.add_argument("--residual", choices=("share", "none"), default="share",
+                    help="share (default): the stems add up to the base file, which the silent swap on a loaded deck assumes")
     ap.add_argument("--weights")
     ap.add_argument("--device", choices=("gpu", "cpu", "auto"), default="gpu")
     ap.add_argument("--separator", default="modell", help="handed to werkstatt.stems --trenner (identitaet for a run without a model)")

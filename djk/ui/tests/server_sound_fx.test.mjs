@@ -445,7 +445,8 @@ test('Keylock 3 (Fassung 4): EIN Knopf keylock für alle Quellen: POST /regler k
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.equal(r.j.felder.pfad, 'keylock'); assert.equal(r.j.felder.quelle, 'cypher'); assert.equal(r.j.felder.dauer_beats, 0);
   assert.equal(r.j.felder.politik, 1);   // 3b: zu spät heißt sofort, nicht verworfen
-  assert.ok([1, 2, 3].includes(r.j.quittung?.status), JSON.stringify(r.j.quittung));
+  // 5 = executed late, a positive answer: with politik 1 a command that reaches the core after its beat (a starved machine) runs at once
+  assert.ok([1, 2, 3, 5].includes(r.j.quittung?.status) && r.j.quittung.grund === '', JSON.stringify(r.j.quittung));
   for (let i = 0; i < 200 && o.stand.regler.keylock !== 0; i++) await warte(20);
   assert.equal(o.stand.regler.keylock, 0);
   lage = await (await fetch(url + '/lage')).json();

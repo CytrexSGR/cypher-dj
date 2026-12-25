@@ -2,7 +2,8 @@
 // transport_start() hands the start sample to every sink; the stop in the waiting state (Arrangement::stopp) used to leave it there, so a
 // live note played afterwards was faded out one block before the abandoned start sample and cut (reset + all notes off) at it, although
 // the transport was standing. Per sink: start with quant 2 (the start waits for the next bar), stop before the entry, hold a live note,
-// run past the abandoned start sample: the note must sound as loud right after that sample as right before it.
+// run past the abandoned start sample: the note must sound as loud right after that sample as right before it. The kern does not attach those
+// sinks to the arrangement itself: internal tracks go through ArrInternSenke and rack members through ArrRackSenke, so both are run as well.
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -13,7 +14,9 @@
 #include "arr_build.h"
 #include "bk_help.h"
 #include "cypherdj/arr_bk_sink.h"
+#include "cypherdj/arr_intern_sink.h"
 #include "cypherdj/arr_kit_sink.h"
+#include "cypherdj/arr_rack_sink.h"
 #include "cypherdj/arr_rb_sink.h"
 #include "cypherdj/kit.h"
 #include "check.h"
@@ -68,9 +71,79 @@ std::unique_ptr<cdj::Kit> dc_kit(const char* name, int noten, int64_t frames, fl
   return k;
 }
 
+// the sinks wired as core.cpp wires them
+struct Verdrahtet {
+  cdj::ArrRbSenke rb;
+  std::unique_ptr<cdj::ArrBkSenke> bk;
+  cdj::ArrKitSenke kit;
+  cdj::ArrInternSenke intern;
+  cdj::ArrRackSenke rack;
+  explicit Verdrahtet(cdj::Arrangement& a)
+      : rb(a), bk(std::make_unique<cdj::ArrBkSenke>(a)), kit(a), intern(a, &rb, bk.get(), &kit), rack(a, &intern, nullptr, nullptr) {
+    a.setze_senke_intern(&intern);
+    a.setze_senke_rack(&rack);
+  }
+};
+
+void kit_geraet(cdj::ArrSpur& sp, const cdj::Kit& k) {
+  std::snprintf(sp.geraet, sizeof sp.geraet, "kit");
+  std::snprintf(sp.kit, sizeof sp.kit, "%s", k.name.c_str());
+  sp.kit_ptr = &k;
+  sp.kit_gen = 1;
+}
+
+void durch_die_verteiler() {
+  {  // RB-338 behind the dispatcher
+    Treiber t;
+    Verdrahtet v(t.arr);
+    t.laden(Bau(1).spur(1, ArrArt::intern).fertig());
+    pruefe("intern rb", abbruch_lauf(t, 40));
+  }
+  {  // Baukasten graph behind the dispatcher
+    Treiber t;
+    CypherBk* h = bkt::neu(bkt::beispiel("juno-pad"));
+    {
+      Verdrahtet v(t.arr);
+      cdj::ArrSnapshot* s = Bau(1).spur(1, ArrArt::intern).fertig();
+      bkt::spur(s, 1, h, 1, {{"k1", 0.4f}});
+      t.laden(s);
+      pruefe("intern bk", abbruch_lauf(t, 50));
+    }
+    cypher_bk_frei(h);
+  }
+  auto dc = dc_kit("dc", 8, 400000, 1.0f / 32.0f);
+  {  // Kit behind the dispatcher
+    Treiber t;
+    Verdrahtet v(t.arr);
+    cdj::ArrSnapshot* s = Bau(1).spur(1, ArrArt::intern).fertig();
+    kit_geraet(s->spur[0], *dc);
+    t.laden(s);
+    pruefe("intern kit", abbruch_lauf(t, 3));
+  }
+  {  // a rack track with one kit member
+    Treiber t;
+    Verdrahtet v(t.arr);
+    cdj::ArrSnapshot* s = Bau(1).spur(1, ArrArt::rack).fertig();
+    cdj::ArrSpur& sp = s->spur[0];
+    std::snprintf(sp.geraet, sizeof sp.geraet, "rack");
+    sp.n_glieder = 1;
+    cdj::ArrGlied& g = sp.glied[0];
+    g.id = cdj::arr_id(std::string("m0"));
+    g.platz = cdj::ARR_SPUREN;
+    g.art = ArrArt::intern;
+    cdj::ArrSpur& dev = s->glied_spur[0];
+    dev.nr = g.platz + 1;
+    dev.art = ArrArt::intern;
+    kit_geraet(dev, *dc);
+    t.laden(s);
+    pruefe("rack kit", abbruch_lauf(t, 3));
+  }
+}
+
 }  // namespace
 
 int main() {
+  durch_die_verteiler();
   {  // RB-338
     Treiber t;
     cdj::ArrRbSenke rb(t.arr);

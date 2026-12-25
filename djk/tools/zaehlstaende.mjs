@@ -9,6 +9,8 @@
 // (written by routes_golden.test.mjs from the real router, so run the route golden first); routen_nur_agent = registrations with a
 // `nurAgent: '...'` mark (ui/**/*.ts, not router.ts); ui_luecken = lines of djk/tools/ui_luecken.txt (the frozen list of routes without a UI caller,
 // ui/tests/ui_aufrufer_pflicht.test.mjs): both are meant to move, ui_luecken only down.
+// The shipped sound stock: graphs (demos and recipes), graphs_with_knobs (the demos that have regler nodes), fx_panels, devices (geraete.json), block_types
+// (src/uebersetzen/arten.rs), factory_presets and the modular ones among them.
 // Doc numbers: a count in a document is wrapped as `<!-- zahl:KEY -->120<!-- /zahl -->` (KEY = a key of the json). --schreiben fills every marker
 // of ZAHL_DOKUMENTE from the json; the compare mode names a stale one. The public export strips the markers (docs/veroeffentlichung/export.py). Every marked
 // document is written in place; there are no translation copies.
@@ -28,6 +30,22 @@ function nurAgentMarken(ordner) {
     else if (e.name.endsWith('.ts') && p !== path.join(DJK, 'ui', 'http', 'router.ts')) n += (fs.readFileSync(p, 'utf8').match(/\bnurAgent:\s*['"`]/g) ?? []).length;
   }
   return n;
+}
+const MODULAR = path.join(DJK, 'instruments', 'modular_dsp');
+const files = (dir, end) => fs.readdirSync(dir).filter((x) => x.endsWith(end) && x !== 'MANIFEST.json');
+const FACTORY = path.join(DJK, 'ui', 'presets', 'factory');
+function stock() {
+  const demos = files(path.join(MODULAR, 'demos'), '.json');
+  const knobs = (d) => JSON.parse(fs.readFileSync(path.join(MODULAR, 'demos', d), 'utf8')).knoten?.some((k) => k.art === 'regler');
+  return {
+    graphs: demos.length + files(path.join(MODULAR, 'demos', 'recipes'), '.json').length,
+    graphs_with_knobs: demos.filter(knobs).length,
+    fx_panels: files(path.join(MODULAR, 'paneele'), '.json').filter((x) => x.startsWith('fx-')).length,
+    devices: JSON.parse(fs.readFileSync(path.join(MODULAR, 'geraete.json'), 'utf8')).length,
+    block_types: (fs.readFileSync(path.join(MODULAR, 'src', 'uebersetzen', 'arten.rs'), 'utf8').match(/ArtDef \{ art: "/g) ?? []).length,
+    factory_presets: fs.readdirSync(FACTORY, { recursive: true }).filter((x) => String(x).endsWith('.preset.json')).length,
+    modular_presets: files(path.join(FACTORY, 'modular'), '.preset.json').length,
+  };
 }
 const luecken = () => fs.readFileSync(path.join(DJK, 'tools', 'ui_luecken.txt'), 'utf8').split('\n').filter((z) => z.trim() && !z.startsWith('#')).length;
 
@@ -49,12 +67,13 @@ export async function berechne() {
     routen_probe: routen.n,
     routen_nur_agent: nurAgentMarken(path.join(DJK, 'ui')),
     ui_luecken: luecken(),
+    ...stock(),
   };
 }
 
 const REPO = path.resolve(DJK, '..');
 export const ZAHL_DOKUMENTE = ['djk/hand/AUFRUF.md',
-  'docs/veroeffentlichung/public/README.md', 'docs/veroeffentlichung/public/docs/features.md'];
+  ...['README.md', 'docs/features.md', 'docs/production.md', 'docs/reference.md', 'docs/cypher-modular.md'].map((d) => `docs/veroeffentlichung/public/${d}`)];
 const MARKE = /<!-- zahl:([a-z_]+) -->(.*?)<!-- \/zahl -->/g;
 
 /** Every marker of the document files against `soll`: [{datei, key, ist, soll}] for the stale ones; `schreibe` rewrites the files. */

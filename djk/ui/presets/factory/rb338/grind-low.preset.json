@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "name": "Grind Low",
+ "geraet_typ": "instrument",
+ "geraet": "rb338",
+ "werte": {
+  "lautstaerke": 0.93,
+  "tune": 0,
+  "wellenform": false,
+  "cutoff": 150,
+  "resonanz": 0.82,
+  "env_mod": 0.42,
+  "decay": 0.26,
+  "accent": 0.95
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "acid",
+  "charakter": [
+   "aggressive",
+   "dark",
+   "punchy"
+  ],
+  "genre": [
+   "acid",
+   "techno",
+   "hard_techno"
+  ],
+  "einsatz": [
+   "drop",
+   "intro"
+  ],
+  "energie": 4,
+  "text": "A nearly closed saw line that only the accents tear open, menacing and low."
+ },
+ "tags": [
+  "acid",
+  "low"
+ ],
+ "notiz": "Level and spectrum compared with the other RB-338 presets by offline render (2026-12-24); not heard by a person yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

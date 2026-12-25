@@ -111,11 +111,12 @@ export class InstrumentWirte {
     w.weg = true;
     this.fensterStopp(w);
     if (this.wirte.get(w.slot) === w) this.wirte.delete(w.slot);
+    const ordner = this.dep.ordner();   // now: the open project still owns this host; when the queued job runs, another one may be open
     this.inKette(w.slot, async () => {
       if (geraetWechsel && sichern) {
-        await this.sichereEins(w);   // bounded by the socket timeout; a late write must not land after the file was moved
-        this.legeBeiseite(w);
-      } else if (sichern && w.status === 'bereit' && !w.gesperrt) await Promise.race([this.sichereEins(w), pause(this.z.endeMs)]);
+        await this.sichereEins(w, ordner);   // bounded by the socket timeout; a late write must not land after the file was moved
+        this.legeBeiseite(w, ordner);
+      } else if (sichern && w.status === 'bereit' && !w.gesperrt) await Promise.race([this.sichereEins(w, ordner), pause(this.z.endeMs)]);
       if (zuSurge && this.dep.stand(w.slot).art === 'plugin') {
         try { await this.dep.start(w.slot, 'surge'); } finally { this.dep.surgeNeu?.(w.slot); }   // also after a failed start: not the host the mirror knew
       }
@@ -123,15 +124,14 @@ export class InstrumentWirte {
   }
 
   /** the state file of the track, written by the plugin `w` hosted, goes to `<track>.<hash of the plugin>.carxs.alt` (a name no state restore reads) */
-  private beiseitePfad(w: Wirt, plugin: HostPlugin): string | null {
-    const ordner = this.dep.ordner();
+  private beiseitePfad(w: Wirt, plugin: HostPlugin, ordner: string | null = this.dep.ordner()): string | null {
     if (!ordner) return null;
     const datei = zustandDatei(ordner, w.zustandRel);
     return `${datei.replace(/\.carxs$/, '')}.${createHash('sha1').update(hostSpec(plugin)).digest('hex').slice(0, 12)}.carxs.alt`;
   }
-  private legeBeiseite(w: Wirt): void {
+  private legeBeiseite(w: Wirt, ordner: string | null): void {
     try {
-      const ordner = this.dep.ordner(), ziel = this.beiseitePfad(w, w.plugin);
+      const ziel = this.beiseitePfad(w, w.plugin, ordner);
       if (!ordner || !ziel) return;
       const datei = zustandDatei(ordner, w.zustandRel);
       if (zustandDa(datei)) fs.renameSync(datei, ziel);
@@ -162,23 +162,27 @@ export class InstrumentWirte {
         this.dep.log({ typ: 'instrument_start_fehler', slot: w.slot, code: r.code, fehler: r.fehler.slice(0, 300) });
         return;
       }
+      await this.herstellen(w);
+      return;
     }
-    await this.herstellen(w);
+    await this.herstellen(w, true);
   }
 
-  /** the host is up: its state back (before any note), then `panik`; the track is ready only after that */
-  private async herstellen(w: Wirt): Promise<void> {
+  /** the host is up: its state back (before any note), then `panik`; the track is ready only after that. `adoptiert`: the host ran before this server
+   *  did; when it is in step with the project's file its sound is the newer one, so nothing is loaded or cut and the file catches up instead */
+  private async herstellen(w: Wirt, adoptiert = false): Promise<void> {
     if (w.sequenz || w.weg) return;
     w.sequenz = true;
     try {
       const st = this.dep.stand(w.slot);
       if (!st.lebt) { w.status = 'ausfall'; w.grund = 'host_tot'; return; }
       const ordner = this.dep.ordner();
-      if (ordner) {
-        const datei = zustandDatei(ordner, w.zustandRel);
+      const datei = ordner ? zustandDatei(ordner, w.zustandRel) : null;
+      const imTakt = adoptiert && datei !== null && (await this.rufe(w, 'info')).zustand_datei === datei;
+      if (datei !== null && !imTakt) {
         this.holeBeiseite(w, datei);
         if (zustandDa(datei)) {
-          const r = await this.rufe(w, 'zustand_setzen', { pfad: datei });
+          const r = await this.rufe(w, 'zustand_setzen', { pfad: datei, datei });
           if (!r.ok) {   // never play with defaults and then overwrite the user's file: locked until the user acts (a new plugin in the track starts clean: the old plugin's file is put aside by a device change)
             this.dep.log({ typ: 'instrument_zustand_fehler', slot: w.slot, fehler: r.fehler });
             w.gesperrt = true; w.status = 'ausfall'; w.grund = r.fehler === 'zustand_passt_nicht' ? 'zustand_passt_nicht' : 'zustand_fehler';
@@ -186,11 +190,12 @@ export class InstrumentWirte {
           }
         }
       }
-      await this.rufe(w, 'panik');
+      if (!imTakt) await this.rufe(w, 'panik');   // a restore or a new process may leave a note of before hanging; a kept sound keeps its notes
       const info = await this.rufe(w, 'info');
       if (info.ok) w.anzeige = typeof info.anzeige === 'boolean' ? info.anzeige : typeof info.editor === 'boolean' ? info.editor : null;
       w.pid = this.dep.stand(w.slot).pid;
       w.status = 'bereit'; delete w.grund; w.gesperrt = false;
+      if (imTakt && !w.weg) void this.sichereEins(w, ordner);   // a project left while the host was asked: `entferne` saves, in its own folder
     } catch (e) {
       w.status = 'ausfall'; w.grund = (e as Error).message === 'sock_timeout' ? 'haengt' : 'host_fehlt';
       this.dep.log({ typ: 'instrument_sequenz_fehler', slot: w.slot, fehler: (e as Error).message });
@@ -274,15 +279,14 @@ export class InstrumentWirte {
   private fensterStopp(w: Wirt): void { w.fenster = false; }
 
   // --- state ------------------------------------------------------------------------------------------------------------------------
-  private async sichereEins(w: Wirt): Promise<void> {
+  private async sichereEins(w: Wirt, ordner: string | null = this.dep.ordner()): Promise<void> {
     if (w.sichert) return w.sichert;
-    const ordner = this.dep.ordner();
     if (!ordner || w.status !== 'bereit' || w.gesperrt) return;
     const datei = zustandDatei(ordner, w.zustandRel);
     w.sichert = (async () => {
       try {
         zustandOrdner(datei);
-        const r = await this.rufe(w, 'zustand_holen', { pfad: zustandNeu(datei) });
+        const r = await this.rufe(w, 'zustand_holen', { pfad: zustandNeu(datei), datei });
         if (r.ok) zustandUebernehmen(datei); else { zustandVerwerfen(datei); this.dep.log({ typ: 'instrument_zustand_holen_fehler', slot: w.slot, fehler: r.fehler }); }
       } catch (e) { zustandVerwerfen(datei); this.dep.log({ typ: 'instrument_zustand_holen_fehler', slot: w.slot, fehler: (e as Error).message }); }
     })().finally(() => { w.sichert = null; });

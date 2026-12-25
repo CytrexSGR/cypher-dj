@@ -125,7 +125,7 @@ export function resampleKern(dep: ResampleDeps): { nimm: (d: Record<string, unkn
 }
 
 /** Starts the take and waits until its loop folder is there; ends at once when the core gave the take up. */
-async function nimmAuf(haken: AufnahmeHaken, a: { beats: number; name: string; quelle: string }, takte: number, lauf: { abgebrochen: boolean }): Promise<void> {
+export async function nimmAuf(haken: AufnahmeHaken, a: { beats: number; name: string; quelle: string }, takte: number, lauf: { abgebrochen: boolean }): Promise<void> {
   const start = await haken.starte(a);
   if (start.code !== 200) throw fehler(start.code, String(start.j.fehler ?? 'aufnahme_fehler'), String(start.j.text ?? start.j.fehler ?? 'the recorder refused'));
   const q = start.j.quittung as { status?: number; grund?: string } | null | undefined;

@@ -14,6 +14,7 @@ import { PLUGIN_ZIEL } from './lanes.js';
 import { baueModFeld, insertModZiel, pluginModZiel, pluginModIndizes, modKnopfZustand } from './mod_line.js';
 import { knopfAnBereich } from '../bedien/button_field.js';
 import { esc } from '../util.js';
+import { learnNames } from '../device_names.js';
 import { SC_EIGEN, schluesselGruppen, schluesselBefehl, schluesselWert, schluesselLabel, hostHatSchluessel, ohneSpurPre } from './key_choice.js';
 
 // a continuous parameter is a CELL of the master knob (knob, value, name; bedien/button_field.js turns the range input into the knob); a menu or a switch keeps its row
@@ -57,6 +58,7 @@ export function stufenZustand(ctx) {
     // a plain fetch: a missing list must neither throw nor change the connection state the project calls keep (holeGet does)
     let j = null;
     try { const r = await fetch('/graphen'); if (r.ok) j = await r.json(); } catch { /* no list: the popover shows k1..k8 */ }
+    learnNames(j?.graphen);
     for (const g of j?.graphen ?? []) if (g && typeof g.name === 'string') { z.graphNamen.set(g.name, g.regler_namen); merkeGraphKnoepfe(g.name, g.regler_namen); if (Number.isFinite(g.latenz)) z.graphLatenzen[g.name] = g.latenz; }
   };
   zustaende.set(ctx, z);

@@ -80,7 +80,7 @@ test('the tool text carries the definition: weights, thresholds, what counts, th
   const { c } = await aufbau(t, () => [200, STAND]);
   const x = (await c.listTools()).tools.find((y) => y.name === 'gewissen');
   assert.ok(x);
-  assert.deepEqual(Object.keys(x.inputSchema.properties), ['aktion', 'strom', 'rolle', 'wert', 'takte']);
+  assert.deepEqual(Object.keys(x.inputSchema.properties), ['aktion', 'strom', 'rolle', 'wert', 'takte', 'parts', 'bpm']);
   for (const wort of ['geruest 0.4', 'textur 0.6', 'perkussion 0.8', 'bass 1.0', 'figur 1.5', 'lead 3.0', '24', '48', '72', 'nie_aus', 'lowering is not resting', 'gelobt', 'zu_viel', 'faktor', 'ueberfaellig', 'seit_start', 'lassen', 'gelassen', 'gelassen_bis', 'sound ride']) {
     assert.ok(voll(x).includes(wort), `the description names ${wort}`);
   }

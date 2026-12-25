@@ -7,6 +7,7 @@ import path from 'node:path';
 import { stapel } from './support/media_library.mjs';
 import { ruf, CYPHER } from './support/proj_stack.mjs';
 import { tmpOrdner } from './support/project.mjs';
+import { stockFolder } from './support/stock_graphs.mjs';
 import { MAX_SPUREN } from '../project/model.ts';
 import { GM_BELEGUNG } from '../areas/proj/gm_kit.ts';
 import { smf, spur, nameMeta, tempoMeta, taktMeta, programm, note } from './helpers/smf_build.mjs';
@@ -49,6 +50,18 @@ test('preview: report without a project change; the kit folder stays as it is', 
   const akt = await ruf(url, 'GET', '/proj/aktuell');
   assert.equal(akt.j.projekt.rev, 0); assert.equal(akt.j.projekt.spuren.length, 0);
   assert.equal(fs.existsSync(path.join(wurzel, 'gm')), false, 'the preview builds no kit');
+});
+
+test('preview: a part on a Modular graph names the instrument by its title, not by its file name', async (t) => {
+  await mitKitOrdner(t);
+  const graphs = stockFolder('djk-midigraphs-'), before = process.env.CYPHERDJ_BK_ORDNER;
+  process.env.CYPHERDJ_BK_ORDNER = graphs;
+  t.after(() => { if (before === undefined) delete process.env.CYPHERDJ_BK_ORDNER; else process.env.CYPHERDJ_BK_ORDNER = before; fs.rmSync(graphs, { recursive: true, force: true }); });
+  const { url } = await stapel(t);
+  await ruf(url, 'POST', '/proj/neu', { name: 'Titles' });
+  const r = await ruf(url, 'POST', '/proj/midi_import', { daten_b64: b64(datei()), name: 'test.mid', vorschau: true, zuordnung: { '1.1': 'bk:saite-klavier' } });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(r.j.bericht.spuren[0].geraet_text, 'String Piano');
 });
 
 test('import: one history step, tracks with clips, tempo, GM kit built from techno; one undo takes everything back', async (t) => {

@@ -165,13 +165,14 @@ test('inserts that key on a track, return or group the copy does not have lose t
   const q = lauf(p, ...[0, 1, 2, 3].map((n) => ({ befehl: 'insert_setzen', strang_id: p.spuren[0].id, pos: n, art: 'komp' })),
     { befehl: 'insert_setzen', strang_id: gid, pos: 0, art: 'komp' });
   const [i1, i2, i3, i4] = q.spuren[0].inserts;
-  i1.sc = bassNr; i2.key = { quelle: 'spur', nr: bassNr, punkt: 'post' }; i3.key = { quelle: 'ret', nr: 1, punkt: 'post' }; i4.key = { quelle: 'spur', nr: kickNr, punkt: 'post' };
+  i1.sc = bassNr; i1.duck = 'free'; i2.key = { quelle: 'spur', nr: bassNr, punkt: 'post' }; i3.key = { quelle: 'ret', nr: 1, punkt: 'post' }; i4.key = { quelle: 'spur', nr: kickNr, punkt: 'post' };
   const i5 = q.gruppen[0].inserts[0]; i5.key = { quelle: 'grp', nr: 7, punkt: 'pre' };
   p.spuren[0].inserts = q.spuren[0].inserts; p.gruppen[0].inserts = q.gruppen[0].inserts;
   const vorher = kopie(p);
   const c = seqExportPlan(p, 2).projekt;
   const ins = c.spuren[0].inserts;
   assert.deepEqual(ins.map((i) => [i.id, i.sc, i.key?.nr]), [[i1.id, undefined, undefined], [i2.id, undefined, undefined], [i3.id, undefined, undefined], [i4.id, undefined, kickNr]]);
+  assert.deepEqual(ins.map((i) => i.an), [false, true, true, true], 'a DUCK without its key track is off: it would press down its own track');
   assert.equal(c.gruppen[0].inserts[0].key, undefined);
   gueltig(c);
   assert.deepEqual(kopie(p), vorher, 'the input is unchanged');

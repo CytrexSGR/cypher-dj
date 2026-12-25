@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "name": "Shift Echo / Ring Bell",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-shift-echo",
+ "werte": {
+  "knob1": 0.6667,
+  "knob2": 0.5,
+  "knob3": 0.5794,
+  "knob4": 0.387,
+  "knob5": 0.935,
+  "knob6": 0.6135,
+  "knob7": 0.5625,
+  "knob8": 0.6134,
+  "knob9": 0.3333,
+  "knob10": 0.5,
+  "knob11": 0.5
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "dub",
+  "charakter": [
+   "metallic",
+   "wet",
+   "evolving"
+  ],
+  "genre": [
+   "techno",
+   "electro",
+   "dubstep"
+  ],
+  "einsatz": [
+   "breakdown",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "Quarter echo through the ring modulator at 540 Hz: the repeats ring like struck metal, the dry hit stays clean."
+ },
+ "tags": [
+  "fx-shift-echo"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

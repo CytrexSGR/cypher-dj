@@ -3,6 +3,7 @@
 // (POST /presets/anwenden {id, ziel}, spec 4.2) or gives the reason why there is none. What the preset does to the target (values, skipped
 // parameters, refusals such as art_nicht_aktiv, kein_ziel, graph_anders) is the server's plan; the page never maps values itself.
 import { MAX_PLAETZE, freieKomp, straenge } from './inserts.js';
+import { deviceName } from '../device_names.js';
 
 export const PRESET_TYP = 'application/x-djk-preset';
 export const PRESET_ZIEL_TEXT = {
@@ -80,7 +81,7 @@ export function speicherZiele(projekt, g) {
   if (!projekt) return [];
   if (g in INSTRUMENT) {
     return (projekt.spuren ?? []).filter((s) => traegt(s, g))
-      .map((s) => ({ wert: `spur:${s.id}`, text: `Track ${s.nr} ${s.name}${g === 'baukasten' ? ` (${s.geraet.graph})` : ''}`, ziel: { art: 'spur', spur_id: s.id } }));
+      .map((s) => ({ wert: `spur:${s.id}`, text: `Track ${s.nr} ${s.name}${g === 'baukasten' ? ` (${deviceName(s.geraet.graph)})` : ''}`, ziel: { art: 'spur', spur_id: s.id } }));
   }
   if (g !== 'komp') return [];
   return straenge(projekt).flatMap((x) => x.inserts.map((i, pos) => ({ i, pos, x })).filter(({ i }) => i.art === 'komp')

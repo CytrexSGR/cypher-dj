@@ -51,6 +51,13 @@ std::vector<Msg> lies(Gegenstelle& g, int ms = 30) {
     if (x.adr == "/e/graph") {
       x.s0 = m.werte[0].s;
       x.s1 = m.werte[1].s;
+    } else if (x.adr == "/zustand/chain") {
+      x.s0 = m.werte[0].s;
+      x.s1 = std::to_string(m.werte[1].i) + " " + std::to_string(m.werte[2].i) + " " + std::to_string(m.werte[3].i) + " " + std::to_string(m.werte[4].f) + " " +
+             std::to_string(m.werte[5].i) + " " + std::to_string(m.werte[6].i) + " " + std::to_string(m.werte[7].f);
+    } else if (x.adr == "/e/chain_overload") {
+      x.s0 = m.werte[0].s;
+      x.s1 = std::to_string(m.werte[1].i) + " " + std::to_string(m.werte[2].f) + " " + std::to_string(m.werte[3].f);
     } else if (x.adr == "/q") {
       x.id = m.werte[0].h;
       x.s0 = m.werte[1].s;
@@ -161,9 +168,10 @@ int main() {
       frage(netz, 7, "andreas");
       const auto l = lies(g);
       const Liste gr = graphen_aus(l);
-      // one slot per place, per stream send, the master and per instrument stream (pult.json)
+      // one slot per place, per stream send, the master and per instrument stream, then slots 2.. of every effect chain (pult.json)
       const size_t slots = v::werte::graph_platz.size();
-      PRUEF(slots == static_cast<size_t>(cdj::PULT_PLACES + cdj::PULT_STREAM_SENDS + 1 + cdj::PULT_INSTRUMENT_STREAMS_N));
+      PRUEF(slots == static_cast<size_t>(cdj::PULT_PLACES + cdj::PULT_STREAM_SENDS + 1 + cdj::PULT_INSTRUMENT_STREAMS_N +
+                                         (cdj::PULT_PLACES + 1) * (cdj::PULT_CHAIN_SLOTS - 1)));
       PRUEF(gr.size() == slots);
       for (size_t i = 0; i < gr.size() && i < v::werte::graph_platz.size(); ++i)
         PRUEF(gr[i].first == v::werte::graph_platz[i] && gr[i].second.empty());
@@ -304,6 +312,71 @@ int main() {
       bool q6 = false;
       for (const auto& m : l) q6 = q6 || (m.adr == "/q" && m.id == 140 && m.status == 6 && m.s1 == "ausserhalb_bereich");
       PRUEF(q6);
+    }
+
+    // 13. effect chains: the latencies of the slots of one chain add up (waiting entries count too), another strip has its own sum, the master takes none
+    {
+      const auto lim = [&](const char* name, double ms) {
+        std::ofstream(dir / "bk" / (std::string(name) + ".json"))
+            << R"({"format":"baukasten/2","name":"lim","stimmen":1,"knoten":[{"id":"e","art":"eingang"},{"id":"d","art":"limiter","decke":0,"vorlauf":)" << ms
+            << R"(,"release":100},{"id":"o","art":"ausgang"}],"kanten":[{"von":"e.l","nach":"d.l"},{"von":"e.r","nach":"d.r"},{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}]})";
+      };
+      lim("lim47", 1.0);
+      lim("lim95", 2.0);
+      lies(g);
+      const auto grund = [&](int64_t id, const char* slot, const char* name) {   // "" = taken into the queue
+        kanal_graph(netz, id, "andreas", slot, name);
+        std::string r;
+        for (const auto& m : lies(g))
+          if (m.adr == "/q" && m.id == id && m.status == 6) r = m.s1;
+        cdj::Befehl x;
+        PRUEF(hole_und_frei(bef, x) == r.empty());
+        return r;
+      };
+      PRUEF(grund(300, "deck/1", "lim47") == "");
+      PRUEF(grund(301, "deck/1.2", "lim95") == "latenz");   // 47 (waiting) + 95 > 128
+      PRUEF(grund(302, "deck/1.2", "lim47") == "");         // 94
+      PRUEF(grund(303, "deck/1.3", "lim47") == "latenz");   // 141
+      PRUEF(grund(304, "deck/2.2", "lim95") == "");         // another strip
+      PRUEF(grund(305, "master.2", "lim47") == "latenz");
+      PRUEF(grund(306, "master.2", "eff") == "");
+      for (const int64_t id : {300, 302, 304, 306}) quitt(ere, netz, id, "andreas", 1);
+      lies(g);
+      PRUEF(grund(307, "deck/1.3", "lim47") == "latenz");   // applied entries count the same
+      PRUEF(grund(308, "deck/1", "lim47") == "");           // replacing a slot does not count its own old graph
+      PRUEF(grund(309, "deck/1", "") == "");
+      PRUEF(grund(310, "deck/1.3", "lim47") == "");         // the empty entry of deck/1 waits: 47 + 47
+      for (const int64_t id : {308, 309, 310}) quitt(ere, netz, id, "andreas", 1);
+      lies(g);
+    }
+
+    // 14. /zustand/chain and /e/chain_overload as the callback reports them
+    {
+      const std::string strip = cdj::PULT_CONTAINER_PFAD[0];
+      cdj::Ereignis e{};
+      e.art = cdj::Ereignis::CHAIN_STATE;
+      std::strncpy(e.pfad, strip.c_str(), sizeof e.pfad - 1);
+      e.status = 6;
+      e.deck = 2;
+      e.pegel[0] = 1.0f;
+      e.pegel[1] = 0.5f;
+      e.pegel[3] = 1.0f;
+      e.pegel[4] = 2.5f;
+      ere->schiebe(e);
+      e = cdj::Ereignis{};
+      e.art = cdj::Ereignis::CHAIN_OVERLOAD;
+      std::strncpy(e.pfad, "master", sizeof e.pfad - 1);
+      e.deck = 3;
+      e.pegel[0] = 12.5f;
+      e.pegel[1] = 91.0f;
+      ere->schiebe(e);
+      netz.ereignisse_senden();
+      const auto l = lies(g);
+      PRUEF(l.size() == 2);
+      if (l.size() == 2) {
+        PRUEF(l[0].adr == "/zustand/chain" && l[0].s0 == strip && l[0].s1 == "6 2 1 0.500000 0 1 2.500000");
+        PRUEF(l[1].adr == "/e/chain_overload" && l[1].s0 == "master" && l[1].s1 == "3 12.500000 91.000000");
+      }
     }
 
     // 12. the slot table equals the contract: the graph_kanal entries plus strom/<n> for the instrument streams of pult.json

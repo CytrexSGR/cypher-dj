@@ -29,7 +29,7 @@ import { erlaubteWurzeln, type Wurzel } from '../../importe.ts';
 import { instanz, referenzOrdnerVorgabe, renderProgramm, wirtOrdnerVorgabe } from '../../paths.ts';
 import { wirtStand } from './instrument_host.ts';
 import {
-  BK_PARAMETER, KENNUNG_MAX, kanonisch, spurSicht, sucheSpur, sucheStrang, wirtSlots, type Freeze, type Gruppe, type Projekt, type Spur,
+  BK_PARAMETER, KENNUNG_MAX, kanonisch, spurSicht, sucheSpur, sucheStrang, tonartEingang, wirtSlots, type Freeze, type Gruppe, type Projekt, type Spur,
 } from '../../project/model.ts';
 import type { Meta } from '../../project/history.ts';
 import type { ResonanzStrang } from '../../project/sound_measurement.ts';
@@ -55,7 +55,7 @@ import {
 } from './loudness_kurve.ts';
 import { abZeilen } from '../../project/master_ab.ts';
 import { MasterAB } from './master_ab.ts';
-import { ROLLEN, istRefQuelle, quellenSchluessel, type AnalyseQuelle, type RefQuelle } from '../../project/sound_contract.ts';
+import { ANALYSE_MAX_BEATS, ROLLEN, istRefQuelle, quellenSchluessel, type AnalyseQuelle, type RefQuelle } from '../../project/sound_contract.ts';
 import { KlangAnalyse } from './sound_analysis.ts';
 import { baueRunden } from './runden.ts';
 import { TaktUhr } from './sound_bar.ts';
@@ -251,7 +251,7 @@ export class Ausgabe {
   gib(): void { this.lauf = null; this.zugang.ausgabeLauf(null); }
   private sicht(p: Projekt, spurId: string): string | null {
     const s = sucheSpur(p, spurId);
-    return s ? `${kanonisch(spurSicht(s, false))}@${p.tempo_bpm}${hatKarte(p) ? `@${JSON.stringify(p.tempo_karte)}` : ''}` : null;
+    return s ? `${kanonisch([spurSicht(s, false), tonartEingang(p, s)])}@${p.tempo_bpm}${hatKarte(p) ? `@${JSON.stringify(p.tempo_karte)}` : ''}` : null;
   }
 
   async freeze(d: Record<string, unknown>): Promise<{ rev: number; projekt: Projekt }> {
@@ -687,6 +687,7 @@ export class Ausgabe {
     if (v && quellenSchluessel(v) === quellenSchluessel(q)) fehl('argument_ungueltig',
       'vergleich: the comparison must be another strip than quelle; a strip against itself has nothing to compare');
     const { von, bis } = this.pruefeBereich({ von_beat: d.von_beat, bis_beat: d.bis_beat }, ['von_beat', 'bis_beat'], undefined, false, false);
+    if (bis - von > ANALYSE_MAX_BEATS) fehl('export_bereich', `beat ${von} to ${bis}: an analysis covers at most ${ANALYSE_MAX_BEATS} beats`);
     const o = this.offen(), p = o.projekt;
     for (const x of v ? [q, v] : [q]) {
       if (x.art === 'spur' && !sucheSpur(p, x.id!)) fehl('spur_unbekannt', `there is no track ${x.id}`);
@@ -828,6 +829,7 @@ export class Ausgabe {
         }
         ({ jetzt, p, w } = await this.friereEinUndSchreibe('analysis'));
       }
+      const frei = w ? haltePlayback(this.zugang.arbeitsordner(), w.nr) : null;   // several renders read `w`: edits made meanwhile must not sweep it
       try {
         if (opt.signal?.aborted) fehl('abgebrochen', 'the analysis was cancelled');
         const dir = tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-analyse-'));
@@ -846,6 +848,7 @@ export class Ausgabe {
         return await lauf({ jetzt, p, w, render });
       } finally {
         this.renderAbbruch = null;
+        frei?.();
         if (w) fs.rmSync(w.datei, { force: true });                      // die Export-Wiedergabe verdrängt sonst die geladene (BEHALTE 5)
         if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
       }

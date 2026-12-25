@@ -28,7 +28,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { KernAnbindung } from '../conductor/src/core.ts';
-import { KernWeg } from './areas/proj/core_path.ts';
+import { HAND_GRIP, KernWeg } from './areas/proj/core_path.ts';
+import { handGrip } from './areas/live/controls.ts';
 import { json as sendeJson, koerper as leseKoerper } from './http/transport.ts';
 import { Seitenfehler } from './seitenfehler.ts';
 import { Kopplung, type TabletHandler } from './http/coupling.ts';
@@ -41,9 +42,13 @@ import { HandLog } from './http/hand_log.ts';
 import { Router, type Route, type Bereich } from './http/router.ts';
 import { projBereich } from './areas/proj/area.ts';
 import { KollektionSpeicher } from './collections/store.ts';
+import type { NmlTakeover } from './nml/takeover.ts';
 import { ausgabeBereich } from './areas/proj/output.ts';   // Paket S3
 import type { MaschinenBereich } from './areas/live/machine.ts';
+import type { RunArea } from './areas/live/run.ts';
 import type { RackBereich } from './areas/rack/area.ts';
+import type { HistoryArea } from './areas/history/area.ts';
+import type { PracticeArea } from './areas/practice/area.ts';
 import { aufnahmeBereich } from './areas/proj/recording.ts';   // 1.8 Slice 1
 import { stemsBereich } from './areas/proj/stems.ts';   // 1.13 Slice 6
 import { notenBereich } from './areas/proj/notes.ts';   // note editor (slice 1, B2)
@@ -66,7 +71,7 @@ import { ZIEL_KURVEN } from './public/curves.js';
 const TASTEN = ['annehmen', 'verwerfen', 'stopp', 'freigabe'];
 import { HAND_PRUEFMODUS_TEXT } from './public/messages.js';
 import { WelleCache } from './wave_cache.ts';
-import { REPO, REPO_PFADE, instanz, ports, shmOrdner, musterOrdnerVorgabe, loopOrdnerVorgabe, welleCacheVorgabe, arbeitsbestandVorgabe, ablageOrdner, heimPruefen } from './paths.ts';
+import { REPO, REPO_PFADE, instanz, ports, shmOrdner, musterOrdnerVorgabe, loopOrdnerVorgabe, welleCacheVorgabe, arbeitsbestandVorgabe, ablageOrdner, heimPruefen, inhaltOrdnerVorgabe } from './paths.ts';
 import { sprungDelta, type Fassung, rasterErbe } from './deck_operation.ts';
 // @ts-expect-error reines .mjs ohne Typen (djk/loops)
 import { kanalOffen } from './hand_operation.ts';
@@ -98,13 +103,14 @@ import { findeGraph, graphenNachNeustart, INSTRUMENT_KANAELE } from './graphs.ts
 import { GraphenGedaechtnis, gedaechtnisDatei } from './graphs_gedaechtnis.ts';   // t_383b9499: instrument graphs and their rows survive djk-stop
 import { STUDIO_STREAMS } from './public/pult_derived.js';
 
-import { handOrdnerVon, handLogOrdnerVon, kopplungPfadVon, pythonVorgabe, STROM_MAX_BYTES, DROSSEL_MS, INS_GR_FRIST_MS, DURCHREICHEN, leseBestand, kompAbweichend, OFFENE_DECKS, istOffenesDeck, WERKZEUG_PFAD, werkzeugAbweichend, bkAbweichend, type BkVorgabe, LAGE_KANALZUG, LAGE_PFL, LAGE_SEND, LAGE_FARBE, LAGE_ABWEICHEND, NEUSTART_STAND_ADRESSEN, containerLage, PEAK_MERGE, mergePeaks, seedFaderDefaults, NEUSTART_FRISCH_FRAMES, type NeustartStand } from './server_kopf.ts';
+import { handOrdnerVon, handLogOrdnerVon, kopplungPfadVon, pythonVorgabe, STROM_MAX_BYTES, METER_EVENTS, METER_WRITE_MS, DROSSEL_MS, INS_GR_FRIST_MS, DURCHREICHEN, leseBestand, kompAbweichend, OFFENE_DECKS, istOffenesDeck, WERKZEUG_PFAD, werkzeugAbweichend, bkAbweichend, kettenAbweichend, type BkVorgabe, LAGE_KANALZUG, LAGE_PFL, LAGE_SEND, LAGE_FARBE, LAGE_ABWEICHEND, NEUSTART_STAND_ADRESSEN, containerLage, PEAK_MERGE, mergePeaks, seedFaderDefaults, NEUSTART_FRISCH_FRAMES, type NeustartStand } from './server_kopf.ts';
 import type { ServerOptionen, Pruefmodus, SpurLauf } from './server_kopf.ts';
 import * as ST from './areas/bibliothek/browse.ts';
 import { jobPython, workshopMissing, withJobPython } from './workshop.ts';
 import { WORKSHOP_MISSING_TEXT } from './workshop_text.ts';
 import * as SL from './areas/spur/run.ts';
 import * as SW from './areas/live/schwarm.ts';
+import * as SK from './areas/live/schwarm_button.ts';
 import * as VH from './areas/live/verhalten.ts';
 import type { VerhaltenStand } from './areas/live/verhalten.ts';
 import type { SchwarmLauf } from './areas/live/schwarm.ts';
@@ -116,6 +122,9 @@ import * as SH from './areas/live/schuss.ts';
 import * as AB from './areas/live/abschnitte.ts';
 import { AbschnittLauf } from './abschnitt_run.ts';
 import * as GF from './areas/live/graph_fx.ts';
+import * as CH from './areas/live/chain.ts';
+import type { ChainReport, ChainOverload } from './areas/live/chain.ts';
+import { BuildRuns, type BuildRun } from './areas/live/build_run.ts';
 import * as NS from './areas/live/restart.ts';
 import * as TS from './areas/live/tempo_state.ts';
 import * as SD from './areas/live/strudel.ts';
@@ -134,6 +143,7 @@ import { KernLeben } from './areas/live/core_leben.ts';
 import * as AN from './areas/server/anfrage.ts';
 import * as KX from './areas/server/context.ts';
 import * as BE from './areas/server/areas.ts';
+import type { SnapArea } from './areas/snap_back/area.ts';
 export { hauptCheckout, pythonVorgabe, INS_GR_FRIST_MS, leseBestand, istOffenesDeck } from './server_kopf.ts';
 export type { TabletOptionen, ServerOptionen, Pruefmodus } from './server_kopf.ts';
 
@@ -153,6 +163,8 @@ export class Oberflaeche {
   readonly seitenfehler: Seitenfehler;
   readonly link: LinkBruecke;   // LINK: the talk to the Link bridge (areas/live/link_bridge.ts)
   hostSlot: (erzPfad: string) => boolean = () => false;   // host learn: the slot erz/2|3/bk/<k> has a host mapping (set in verdrahteBereiche), the alias resolves it without a graph
+  handWrote: (path: string) => void = () => {};   // POST /regler by his hand wrote this control row (set in verdrahteBereiche): the desk's morph counts it as touched
+  snap: SnapArea | null = null;   // tweak and snap back (areas/snap_back): the write routes tell it what is turned (set in verdrahteBereiche)
   readonly stroeme = new Set<http.ServerResponse>();
   readonly letzte = new Map<string, number>();
   readonly bewegung = new BewegungsBuch(Date.now());   // standstill reading (GET /bewegung)
@@ -174,7 +186,12 @@ export class Oberflaeche {
     spurPool: null as { an: boolean; modus: 'aus' | 'an' | 'auto'; blocks_parallel: number; einheiten_worker: number; einheiten_caller: number; seriell: number; haengt: number; spaet: number; zurueck: number; bk_schlafend: number; bk_geschlafen_bloecke: number } | null,   // mehrkern slice 3.2 Task 8: the kern's /zustand/spur_pool (2 Hz and on change); null until it came, i.e. no pool or an old kern
     kanalLimiter: null as { gebaut: boolean; latenz_samples: number } | null,   // 1.15 A5c: the kern's own word (/e/kanal_limiter); null until it came, a new kern says it again on its first hallo
     fxRouting: 'post_fader' as 'post_fader' | 'insert',   // Ohr T18: wo der Beat-FX in den Kanalzügen sitzt (Stand des Kerns)
-    graphen_geladen: {} as Record<string, string> };   // Baukasten S12/S16: channel -> graph as the kern reports it (/e/graph); optimistic after a POST
+    graphen_geladen: {} as Record<string, string>,   // Baukasten S12/S16: channel -> graph as the kern reports it (/e/graph); optimistic after a POST
+    chains: {} as Record<string, ChainReport>,   // effect chains: the last /zustand/chain per slot name (areas/live/chain.ts)
+    chain_overload: {} as Record<string, ChainOverload>,   // ... and why the overload protection switched a slot off, until it is on again
+    build_runs: {} as Record<string, BuildRun> };   // Build Up: per chain slot the build that waits or runs (areas/live/build_run.ts)
+  rowsReplayed = false;   // the core has sent this server its remembered rows: a row it did not report stands at its default (not part of the SSE start picture)
+  readonly buildRuns = new BuildRuns();
   // Ohr T18: Andreas' letzte Wahl. Der Kern behält das Routing über einen Neustart nicht (Rev. 5); der Server sendet sie
   // nach /e/neustart erneut, wenn sie nicht die Vorgabe ist. Nur im Speicher: ein Server-Neustart kehrt zur Vorgabe zurück.
   fxRoutingWunsch: 'post_fader' | 'insert' = 'post_fader';
@@ -188,6 +205,8 @@ export class Oberflaeche {
   ohrTakt: NodeJS.Timeout | null = null;
   fassungsFrist: NodeJS.Timeout | null = null;   // t_9f6d310c: pending clean-up of the working stock (lebenslauf.ts raeumeFassungen)
   graphenVomKernMs: number | null = null;   // Baukasten S16: when the kern last reported a graph slot (null: not known yet)
+  graphenVorNeustart: Record<string, string> = {};   // graphen_geladen as it was when the last core restart cleared it
+  readonly graphEmptied = new Set<string>();   // channels whose graph was taken off on purpose, with no load since: a plain sound save drops only those
   graphTakt: ReturnType<typeof setInterval> | null = null;   // Baukasten S16: asks the kern every 30 s
   static readonly GRAPH_FRAGE_MS = 30000;
   // Effekt-Sektion Schritt 4: je Box die geplante Loop-Automation (Name, bis wohin geplant, nächste Teilnummer)
@@ -223,6 +242,7 @@ export class Oberflaeche {
   readonly workshopHint: () => Promise<string | null>;   // the sentence a refusal carries while preparing is not set up, else null
   readonly auftrag: VorbereitungAuftrag;   // library plan task 11: prepared tracks and sets go on into the preparation queue
   readonly abschnittLauf: AbschnittLauf;   // task 7: recomputes the sections after FIX (low priority, one child at a time)
+  readonly einsImport: AbschnittLauf;   // bar one set by hand goes on into the content store (CDJ stick, a new warp)
   readonly vorhoeren: Vorhoeren;
   readonly sammlungen: Sammlungen;
   readonly muster: MusterBibliothek;
@@ -245,7 +265,8 @@ export class Oberflaeche {
     const inst = instanz();
     const shm = shmOrdner(inst);
     this.vorhoeren = opt.vorhoeren ?? new Vorhoeren({ kopfhoererDa: () => Vorhoeren.kopfhoererDaVorgabe(inst), kernNurCue: () => kernNurCueVorgabe(shm),
-      klient: () => vorhoeerKlientVorgabe(REPO, inst, opt.log), kantenDatei: path.join(shm, 'kanten'), instanz: inst });
+      klient: () => vorhoeerKlientVorgabe(REPO, inst, opt.log), standby: () => vorhoeerKlientVorgabe(REPO, inst, opt.log, true),
+      kantenDatei: path.join(shm, 'kanten'), instanz: inst });
     this.sammlungen = new Sammlungen(opt.sammlungen ?? ablageOrdner('sammlungen'));
     this.muster = new MusterBibliothek({ eigen: opt.musterBibliothek ?? ablageOrdner('muster'), sets: opt.musterSets ?? REPO_PFADE.musterSets, starter: opt.musterStarter ?? REPO_PFADE.musterStarter });
     // Only `auftragStart: null` (the test stack) switches the real hand-off off; an interpreter option does not.
@@ -256,6 +277,8 @@ export class Oberflaeche {
     this.vorbereiter = new Vorbereiter(withJobPython({ cwd: REPO_PFADE.werkstatt, bestand: opt.bestand, modul: opt.einleserModul,
       bei: this.auftrag.nachErfolg, log: opt.log }, this.jobPython));
     this.abschnittLauf = new AbschnittLauf(withJobPython({ cwd: REPO_PFADE.werkstatt, bestand: opt.bestand, log: opt.log }, this.jobPython));
+    this.einsImport = new AbschnittLauf(withJobPython({ cwd: path.join(REPO, 'djk'), bestand: opt.bestand, modul: 'inhalt.import_korrekturen',
+      args: () => ['--inhalt', inhaltOrdnerVorgabe()], typ: 'eins_import', log: opt.log }, this.jobPython));
     this.ohr = new OhrLeser(this.huellenPfad(), [OHR_K.deck1, OHR_K.deck2, OHR_K.deck3, OHR_K.deck4, OHR_K.master]);
     this.pruefmodus = this.pruefmodusAusKonfig();
     // frischAnmelden: back within the core's 5 s window after a crash, the hello would count as a heartbeat and nothing would be replayed
@@ -264,6 +287,7 @@ export class Oberflaeche {
       gesendet: (adresse, felder) => {
         if (adresse !== '/k/hallo') opt.log?.({ typ: 'an_kern', adresse, felder });
         this.tempoGesendet(adresse, felder);
+        if (adresse === '/k/teil' && felder.hoerschein === HAND_GRIP) handGrip.call(this, String(felder.pfad));   // his hand, whichever route wrote it
         if (adresse === '/k/teil') this.proj?.sitzung.lage.wrote(String(felder.pfad));
         this.proj?.sitzung.playMemory.sent(adresse, felder);   // a STOP ordered while a new core is restored counts
       },
@@ -324,6 +348,7 @@ export class Oberflaeche {
       if ((this.generation !== null && g !== this.generation) || lebenNeu) {
         this.setzePruefmodus(this.pruefmodusAusKonfig(), 'neue_generation');
         AB.vergissKernHotcues.call(this);
+        this.rowsReplayed = false;
         this.stand.regler = {};   // Bug t_bffc3708: the values of the old kern are not the new kern's; it reports its own on its first hallo (before: /lage showed the old ones)
       }
       this.generation = g;
@@ -332,6 +357,9 @@ export class Oberflaeche {
     if (erstkontakt) void this.graphGedaechtnis.stelleWieder().catch((e: Error) => this.opt.log?.({ typ: 'graph_gedaechtnis_fehler', text: e.message }));   // t_383b9499: a fresh kern life gets the remembered instrument graphs back
     if (d.adresse === '/takt') this.lerneKernTaktart(Number(f.takt), Number(f.beat));   // time signature phase 2: what the core counts after a restart of this server
     if (d.adresse === '/e/graph') this.merkeGraph(String(f.kanal), String(f.name));   // Baukasten S16: the kern's word
+    if (d.adresse === '/zustand/chain') this.chainReport(f);
+    if (d.adresse === '/e/chain_overload') this.chainOverload(f);
+    if (d.adresse === '/e/regler' && f.wert as number >= 0.5) { const m = /^(.+)\/on$/.exec(String(f.pfad)); if (m) delete this.stand.chain_overload[m[1]]; }   // switched on again
     if (d.adresse === '/e/regler') {
       this.stand.regler[f.pfad as string] = f.wert as number;
       this.graphGedaechtnis.zeileGesehen(String(f.pfad));
@@ -340,7 +368,8 @@ export class Oberflaeche {
         this.stand.regler[alias] = f.wert as number;
       }
     }
-    if (d.adresse === '/e/halter' && f.halter === 'mensch') this.schleifenHandgriff(String(f.pfad));   // 1.12 S7 MAJOR 3
+    if (d.adresse === '/e/regler' || d.adresse === '/uhr') this.buildFromKern(d.adresse, f);
+    if (d.adresse === '/e/halter' && f.halter === 'mensch') handGrip.call(this, String(f.pfad));   // a controller grip
     if (d.adresse === '/e/regler' && f.pfad === 'spektrum/kanal') this.spektrumLetzt = null;   // 1.15 A7b: a frame of the old source must not be served for the new one
     if (d.adresse === '/zustand/spektrum') this.spektrumLetzt = { kanal: String(f.kanal), rahmen: Number(f.rahmen), pegel: String(f.pegel), zeit: Date.now() };   // before the throttle
     if (d.adresse === '/q') { this.merkeQuittung(f); this.tempoQuittung(f); }
@@ -408,14 +437,16 @@ export class Oberflaeche {
     if (d.adresse === '/zustand/hall_pool') this.stand.hallPool = { an: Number(f.an) === 1, faeden: Number(f.faeden), spaet: Number(f.spaet), zurueck: Number(f.zurueck) };   // mehrkern Task 5: real boolean for /lage
     if (d.adresse === '/e/kanal_limiter') this.stand.kanalLimiter = { gebaut: Number(f.gebaut) === 1, latenz_samples: Number(f.latenz_samples) };   // A5c: real boolean for the page (=== true)
     // the core sends /e/kanal_limiter exactly when its remembered rows follow (first hello of a generation): only then does an unreported row mean "at its default"
-    if (d.adresse === '/e/kanal_limiter') seedFaderDefaults(this.stand.regler);
+    if (d.adresse === '/e/kanal_limiter') { seedFaderDefaults(this.stand.regler); this.rowsReplayed = true; }
     if (d.adresse === '/e/fx/routing') this.stand.fxRouting = Number(f.routing) === 1 ? 'insert' : 'post_fader';
     if (neuerKern || gebremst) {   // Ohr T18: der neue Kern steht auf Post Fader; Andreas' Wahl geht erneut hin
       this.stand.fxRouting = 'post_fader';
       if (this.fxRoutingWunsch !== 'post_fader') this.fxRoutingSenden(this.fxRoutingWunsch, 'andreas');
     }
     if (neuerKern || gebremst) this.fahrtEnde.clear();                 // Plan Glanz 1.2: ob ein gebremster Start den Beat auf 0 setzt, ist ungeprüft
+    if (neuerKern || gebremst) this.graphenVorNeustart = { ...this.stand.graphen_geladen };
     if ((neuerKern || gebremst) && Object.keys(this.stand.graphen_geladen).length) this.setzeGraphenGeladen({});   // S12: the kern keeps no graph over a restart
+    if (neuerKern || gebremst) { this.stand.chains = {}; this.stand.chain_overload = {}; }   // effect chains: a new kern reports its own
     if (neuerKern || gebremst) { this.graphenVomKernMs = null; this.fragGraphen('neustart'); }   // Baukasten S16: ask the new kern
     if (neuerKern || gebremst) { this.letzteKernTaktart = 4; this.kernTaktartBekannt = true; this.meldeTaktartAnKern(); }   // time signature phase 2: the new kern counts 4, a 3/4 project tells it again
     if (neuerKern || gebremst || erstkontakt || NEUSTART_STAND_ADRESSEN.has(d.adresse)) this.merkeNeustartStand();   // t_7f487235
@@ -468,14 +499,26 @@ export class Oberflaeche {
   }
 
   ansageZeile: { text: string; art: string; von: string; zeit: number; ziel?: Record<string, unknown>; in_takten?: number } | null = null;   // demo overlay (POST /ansage)
+  s8View: () => import('./areas/controller/s8_view.ts').S8View | null = () => null;   // set by the areas (areas/server/areas.ts)
 
+  private meters = '';   // level events that wait for the next write
+  private metersDue: NodeJS.Timeout | undefined;
+  /** Sends an event to every listener of GET /strom. Level events come by the hundred per second (each channel ten times): they wait for each other, at most
+   *  METER_WRITE_MS or until the next event of another kind, and go out in one write. Order and framing stay, a reader sees the same events. */
   verteile(n: Record<string, unknown>): void {
     const text = `data: ${JSON.stringify(n)}\n\n`;
+    if (METER_EVENTS.has(String(n.a))) { this.meters += text; this.metersDue ??= setTimeout(() => this.schreibeStrom(''), METER_WRITE_MS).unref(); return; }
+    this.schreibeStrom(text);
+  }
+  private schreibeStrom(text: string): void {
+    const alles = this.meters + text;
+    clearTimeout(this.metersDue); this.metersDue = undefined; this.meters = '';
+    if (!alles) return;
     for (const s of this.stroeme) {
       // a client that does not read (a stuck tab, a paired device gone to sleep) must not make this process buffer without bound: past the cap its stream is closed;
       // EventSource reconnects on its own and starts again with the full state
       if (s.writableLength > STROM_MAX_BYTES || s.destroyed) { this.stroeme.delete(s); s.destroy(); continue; }
-      s.write(text);
+      s.write(alles);
     }
   }
 
@@ -485,8 +528,8 @@ export class Oberflaeche {
     const basis = this.opt.musterOrdner ?? musterOrdnerVorgabe();
     return strom === 1 ? basis : `${basis}${strom}`;
   }
-  // S18: is the multi-stream erzeuger of this Baukasten stream alive? Its heartbeat (lebt.json) is written once per bar, so 6 s
-  // (about 3 bars at 120 BPM, 2.5 at 60) separates "serving" from "stopped". Only after the first /uhr does the process write it.
+  // S18: is the multi-stream erzeuger of this Baukasten stream alive? Its heartbeat (lebt.json) is written per bar and every 2 s
+  // between the bars, so 6 s separates "serving" from "stopped" at any tempo. Only after the first /uhr does the process write it.
   static readonly LEBT_FRIST_MS = 6000;
   erzeugerLebt(strom: number): boolean {
     const l = leseLebt(this.musterOrdner(strom));
@@ -548,13 +591,13 @@ export class Oberflaeche {
   // Plan Hand D4: Quittungen je Befehls-id (Ring 200), damit eine Anfrage von Cypher ihr Ergebnis mitbekommt
   readonly quittungen = new Map<number, Felder[]>();
   kernKiGestoppt = false;
-  handBremse = false;
+  handBremse = false; abbruchZahl = 0;   // abbruchZahl: raised by /abbruch and Stop Cypher (cypherSpurenAbbrechen); a ramp the page server drives itself for Cypher ends when it changed
   get kiGestoppt(): boolean { return this.kernKiGestoppt || this.handBremse; }
   // Andreas 2026-10-05 (Hommage-Take): ein fester Wert fiel 0,19 Beat in die eigene laufende Fahrt, der Kern lehnte ab.
   // Je Pfad das Ende von Cyphers letzter Fahrt; ein neuer Cypher-Teil beginnt frühestens dort. Andreas' Teile nie.
   // Je Pfad ALLE offenen Cypher-Teile (id, ab, dauer). Gelöscht bei Quittung 4/6/7/8, nach ihrem Ende (nächster Aufruf),
   // bei Stop Cypher, /abbruch und neuem Kern.
-  readonly fahrtEnde = new Map<string, { id: number; ab: number; dauer: number }[]>();
+  readonly fahrtEnde = new Map<string, { id: number; ab: number; dauer: number; press?: number }[]>();   // press: the release of a held action, by its press id
   handRegeln: HandRegel[] = [bremsRegel(() => this.kiGestoppt), stufenRegel(), spielRegel(() => this.musikLaeuft()), eimerRegel()];
   readonly cypherQuittungen: Felder[] = [];   // die letzten 20 mit Quelle cypher, für /lage
   felderWacht: (() => void)[] = [];   // stop functions of the watchers on the host status files (stoppe)
@@ -659,8 +702,8 @@ export class Oberflaeche {
     });
     const bkVorgabe = new Map<string, BkVorgabe>();
     const regler: Record<string, number | null> = Object.fromEntries(Object.entries(this.stand.regler)
-      .filter(([p, w]) => LAGE_KANALZUG.test(p) || (LAGE_PFL.test(p) && w >= 0.5) || /^(xfader|master\/pegel)$/.test(p) || (p in LAGE_ABWEICHEND && w !== LAGE_ABWEICHEND[p]) || (LAGE_SEND.test(p) && w !== -200) || (LAGE_FARBE.test(p) && w !== -1) || kompAbweichend(p, w) || bkAbweichend(p, w, this.stand.graphen_geladen, bkVorgabe) || werkzeugAbweichend(p, w))   // erst abweichend von der Vorgabe sichtbar (K2: Kleber, Duck, Hall-Rückweg und -Send)ar
-      .map(([p, w]) => [p, p === 'master/kleber' || p === 'color/param' || p.includes('/bk/') || WERKZEUG_PFAD.test(p) ? Math.round(w * 100) / 100 : Math.round(w * 10) / 10]));
+      .filter(([p, w]) => LAGE_KANALZUG.test(p) || (LAGE_PFL.test(p) && w >= 0.5) || /^(xfader|master\/pegel)$/.test(p) || (p in LAGE_ABWEICHEND && w !== LAGE_ABWEICHEND[p]) || (LAGE_SEND.test(p) && w !== -200) || (LAGE_FARBE.test(p) && w !== -1) || kompAbweichend(p, w) || bkAbweichend(p, w, this.stand.graphen_geladen, bkVorgabe) || werkzeugAbweichend(p, w) || kettenAbweichend(p, w, this.stand.graphen_geladen))   // erst abweichend von der Vorgabe sichtbar (K2: Kleber, Duck, Hall-Rückweg und -Send)ar
+      .map(([p, w]) => [p, p === 'master/kleber' || p === 'color/param' || p.includes('/bk/') || p.endsWith('/mix') || WERKZEUG_PFAD.test(p) ? Math.round(w * 100) / 100 : Math.round(w * 10) / 10]));
     // Keylock 3b (Prüfung MINOR 4): der Knopf steht immer da, 1 an, 0 aus, null unbekannt (noch keine Meldung vom Kern; der Kern
     // schickt sie jedem neuen Abonnenten beim ersten /k/hallo)
     regler.keylock = typeof this.stand.regler.keylock === 'number' ? this.stand.regler.keylock : null;
@@ -691,6 +734,9 @@ export class Oberflaeche {
   inhalt: ReturnType<typeof inhaltBereich>;   // content model slice 1 (task 6): Bereich inhalt (/inhalt/*, /proj/clip/:id/inhalt); .analyse is the job (task 9)
   notenRender: NotenRender;           // note editor (slice 1, B4): render cache and queue of the note edits
   tagsStopp: () => void = () => {};
+  padStop: () => void = () => {};     // the XY pad puts back what it holds (areas/xy_pad)
+  planHalt: (grund: 'stopp_cypher' | 'abbruch') => void = () => {};   // the visible plan stands still (areas/fahrplan)
+  planNachNeustart: () => void = () => {};   // ... and takes back a block the stored tracks would still start
   gewissenRolle: (strom: number) => import('./areas/live/gewissen.ts').Rolle = () => 'figur';   // the role of a stream until the agent sets one (for the hint of a pattern write)
   gewissenSehen: (ausser: number | null) => void = () => {};   // set by the gewissen Bereich: the streams' pattern files as the counter of material age sees them
   aufnahme: ReturnType<typeof aufnahmeBereich>;   // 1.8: Bereich proj-aufnahme
@@ -699,7 +745,11 @@ export class Oberflaeche {
   importDienst: ImportDienst;   // browser plan 1
   katalogJob: KatalogJob;   // browser plan 1: the catalogue build as a background job
   maschine?: MaschinenBereich;
+  runArea?: RunArea;   // the run over all places (areas/live/run.ts)
   rack?: RackBereich;                      // the kits of the kit streams for the stored setups (areas/spur/szene.ts)
+  history?: HistoryArea;   // play history (areas/history)
+  setWatch?: import('./areas/live/set_watch_run.ts').SetWatchRun;   // the set watch (areas/live/set_watch*.ts)
+  practice?: PracticeArea;   // practice room (areas/practice)
   ausgabe: ReturnType<typeof ausgabeBereich>;   // Paket S3: Bereich proj-ausgabe (schliesst beim Stoppen, Fix-Runde R7)
   readonly router = new Router();   // Plan d1-s1 Task 9: Bereiche melden hier ihre Routen (oberflaeche zuerst, dann proj)
   meldeBereich(b: Bereich): void { this.router.melde(b); }
@@ -716,6 +766,8 @@ export class Oberflaeche {
     a.write(`data: ${JSON.stringify({ a: 'stand', f: { ...this.stand, kern: this.kern.zustand, pruefmodus: this.pruefmodus, link: this.link.anzeige() } })}\n\n`);
     if (this.ansageZeile) a.write(`data: ${JSON.stringify({ a: 'ansage', f: this.ansageZeile })}\n\n`);   // demo overlay
     a.write(`data: ${JSON.stringify({ a: 'hand', f: this.handStand() })}\n\n`);
+    const s8 = this.s8View();   // what the S8 screens show, without `pressed`: a window that connects only marks it
+    if (s8) a.write(`data: ${JSON.stringify({ a: 's8', f: s8 })}\n\n`);
     this.stroeme.add(a);
     q.on('close', () => this.stroeme.delete(a));
   }
@@ -745,6 +797,7 @@ export class Oberflaeche {
   }
 
   kollektionLeser?: KollektionSpeicher;
+  nmlTakeover?: NmlTakeover;   // the import of a collection.nml file (nml/takeover.ts)
 
   // `schutz=aus` hides protected rows, `vorrang=1` switches on the priority order; an empty value counts as absent
   static schutzAus(p: URLSearchParams): boolean {
@@ -797,7 +850,7 @@ export class Oberflaeche {
 
 // Methods of Oberflaeche: per area module the names of its `this: Oberflaeche` functions, installed on the prototype below.
 // The interface merge keeps the typing of this.<name>.
-const BEREICHE = { ST, SL, SW, VH, SZ, KL, SC, DK, SH, AB, GF, NS, TS, SD, RS, RG, WI, WT, LW, LB, AN, KX };
+const BEREICHE = { ST, SL, SW: { ...SW, ...SK }, VH, SZ, KL, SC, DK, SH, AB, GF, CH, NS, TS, SD, RS, RG, WI, WT, LW, LB, AN, KX };
 const METHODEN = {
   ST: [
     'katalogEintrag', 'katalogFehler', 'klaengeKarte', 'klaengeSuche', 'kollektionSpeicher', 'laden', 'mediathekFehler', 'mediathekSuche',
@@ -809,7 +862,7 @@ const METHODEN = {
     'aktionPasst', 'bogenInfo', 'bogenStart', 'cypherSpurenAbbrechen', 'innenAntwort', 'musterTimer', 'spurAbbrechen', 'spurAbgelehnt',
     'spurAendern', 'spurListe', 'spurMuster', 'spurStart', 'spurStopp', 'spurenAufraeumen', 'spurenLaden', 'spurenSichern'
   ],
-  SW: ['schwarmAntwort', 'schwarmLage', 'schwarmLaden', 'schwarmSichern', 'schwarmStopp'],
+  SW: ['schwarmAntwort', 'schwarmKnopf', 'schwarmKnopfAntwort', 'schwarmKnopfGreife', 'schwarmKnopfLage', 'schwarmLage', 'schwarmLaden', 'schwarmSichern', 'schwarmStopp'],
   VH: ['verhaltenAntwort', 'verhaltenGreife', 'verhaltenLage', 'verhaltenLaden', 'verhaltenRolle', 'verhaltenSetze', 'verhaltenSichern', 'verhaltenStopp'],
   SZ: ['aufbau', 'aufbauLaden', 'szene', 'szeneAnkerTakt', 'szeneFxLaden', 'szeneLaden', 'szenePlan', 'szeneSammeln'],
   KL: ['klang', 'klangSperre', 'reglerNamen'],
@@ -818,7 +871,7 @@ const METHODEN = {
     'schleifenWaechter', 'sendeDurchlauf'
   ],
   DK: [
-    'aktiveLoopsDatei', 'deckAb', 'deckHotcue', 'deckLoop', 'deckLoopAusschnitt', 'deckLoopSichern', 'deckRoll', 'deckScrub', 'deckSlip', 'deckSlipAus',
+    'aktiveLoopsDatei', 'deckAb', 'deckHotcue', 'deckLoop', 'deckLoopAusschnitt', 'deckLoopSichern', 'deckPatternInput', 'deckRoll', 'deckScrub', 'deckSlip', 'deckSlipAus',
     'deckSprung', 'deckStand', 'deckStartStopp', 'deckTeil', 'hotcueOrdner', 'hotcuesAus', 'hotcuesErbeVon', 'hotcuesWieder', 'ladeAktiveLoops',
     'loopStartFrame', 'loopVon', 'masterTonart', 'merkeLoop', 'moduleHerkunft', 'rasterAus', 'rasterFassung', 'setzeAktivenLoop', 'sichereAktiveLoops',
     'tonartQuelleVon', 'tonartVon', 'vergissSlip', 'zeitRaster', 'zieheGeladenNach'
@@ -830,6 +883,7 @@ const METHODEN = {
     'graphLaden', 'graphPlaetze', 'graphPlatzSetzen', 'graphSetzen', 'kernWeg', 'merkeGraph', 'schiebeVorgaben', 'setzeGraphenGeladen',
     'stromSpurDa'
   ],
+  CH: ['buildFromKern', 'buildLoaded', 'buildSync', 'chainGet', 'chainLatenzAndere', 'chainOverload', 'chainReport', 'chainSet', 'chainView', 'chainViews'],
   NS: [
     'boxFxPlanen', 'boxFxSchnappschuss', 'boxFxWieder', 'graphWieder', 'ladeNeustartStand', 'leseOffenesProjektDatei', 'merkeNeustartStand',
     'merkeOffenesProjekt', 'neustartStandDatei', 'offenesProjektDatei', 'planFuerPlatte', 'planNachholen', 'planWartetFuehren',
@@ -862,9 +916,9 @@ type Bereichsmethoden<K extends keyof typeof METHODEN> = {
 };
 export interface Oberflaeche extends
   Bereichsmethoden<'ST'>, Bereichsmethoden<'SL'>, Bereichsmethoden<'SW'>, Bereichsmethoden<'VH'>, Bereichsmethoden<'SZ'>, Bereichsmethoden<'KL'>, Bereichsmethoden<'SC'>,
-  Bereichsmethoden<'DK'>, Bereichsmethoden<'SH'>, Bereichsmethoden<'AB'>, Bereichsmethoden<'GF'>, Bereichsmethoden<'NS'>, Bereichsmethoden<'TS'>,
+  Bereichsmethoden<'DK'>, Bereichsmethoden<'SH'>, Bereichsmethoden<'AB'>, Bereichsmethoden<'GF'>, Bereichsmethoden<'CH'>, Bereichsmethoden<'NS'>, Bereichsmethoden<'TS'>,
   Bereichsmethoden<'SD'>, Bereichsmethoden<'RS'>, Bereichsmethoden<'RG'>, Bereichsmethoden<'WI'>, Bereichsmethoden<'WT'>,
-  Bereichsmethoden<'LW'>, Bereichsmethoden<'LB'>, Bereichsmethoden<'AN'>, Bereichsmethoden<'KX'> {}
+  Bereichsmethoden<'LW'>, Bereichsmethoden<'LB'>, Bereichsmethoden<'AN'>, Bereichsmethoden<'KX'>, Bereichsmethoden<'CH'> {}
 for (const kuerzel of Object.keys(METHODEN) as (keyof typeof METHODEN)[]) {
   for (const n of METHODEN[kuerzel]) {
     const f = (BEREICHE[kuerzel] as Record<string, unknown>)[n];
@@ -925,6 +979,6 @@ async function main(): Promise<void> {
   process.on('SIGINT', () => void ende());
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e: Error) => { process.stderr.write(`oberflaeche: Startfehler: ${e.message}\n`); process.exit(2); });
 }

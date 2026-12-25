@@ -209,7 +209,7 @@ async function zeigeSet() {
   const r = await fetch(`/sammlungen/${encodeURIComponent(slug)}`);
   const j = await r.json();
   if (n !== setAufbau) return;
-  if (!r.ok) { tb.replaceChildren(); return melde(`Set: ${j.fehler}`, true); }
+  if (!r.ok) { tb.replaceChildren(); return melde(`Set: ${j.text ?? j.fehler}`, true); }
   zustand.set = j;
   tb.replaceChildren(...j.posten.map((p) => setZeile(p)));
   const u = j.uebersicht;
@@ -240,7 +240,7 @@ function setZeile(p) {
   weg.className = 'laden tb tb-klein tb-gefahr weg'; weg.textContent = '✕'; weg.title = 'Remove from set';
   weg.addEventListener('click', async () => {
     const r = await postJson(`/sammlungen/${encodeURIComponent(zustand.set.slug)}/posten/entfernen`, { id: p.id });
-    if (!r.ok) return melde(`Remove: ${r.j.fehler}`, true);
+    if (!r.ok) return melde(`Remove: ${r.j.text ?? r.j.fehler}`, true);
     zeigeSet();
   });
   td.append(weg);
@@ -251,7 +251,7 @@ async function neuesSet() {
   const name = $('#set-name').value.trim();
   if (!name) return melde('Give the set a name', true);
   const r = await postJson('/sammlungen', { name });
-  if (!r.ok) return melde(`New set: ${r.j.fehler}`, true);
+  if (!r.ok) return melde(`New set: ${r.j.text ?? r.j.fehler}`, true);
   $('#set-name').value = '';
   setzeAktivesSet(r.j.slug);
   await ladeSetListe();
@@ -277,7 +277,7 @@ export function bindeSets() {
     if (!v) return;
     const r = await postJson('/sammlungen/import', { liste_id: Number(v) });
     $('#set-import').value = '';
-    if (!r.ok) return melde(`Import: ${r.j.fehler}`, true);
+    if (!r.ok) return melde(`Import: ${r.j.text ?? r.j.fehler}`, true);
     setzeAktivesSet(r.j.slug);
     await ladeSetListe();
     melde(`Imported ${zaehlText(r.j.posten, 'track')}`);
@@ -294,7 +294,7 @@ export function bindeSets() {
     const slug = $('#set-wahl').value;
     if (!slug || !(await bestaetige(`Move set “${$('#set-wahl').selectedOptions[0].textContent}” to the trash?`, { ok: 'MOVE' }))) return;
     const r = await postJson(`/sammlungen/${encodeURIComponent(slug)}/loeschen`, {});
-    if (!r.ok) return melde(`Delete set: ${r.j.fehler}`, true);
+    if (!r.ok) return melde(`Delete set: ${r.j.text ?? r.j.fehler}`, true);
     setzeAktivesSet(''); ladeSetListe();
   });
   $('#set-wahl').addEventListener('change', () => { setzeAktivesSet($('#set-wahl').value); zeigeSet(); });

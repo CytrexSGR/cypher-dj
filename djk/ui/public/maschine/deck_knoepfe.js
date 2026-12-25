@@ -21,8 +21,9 @@ import { zeile, vorgabePos, bogenOpt, wertText as rwWertText } from './rawline_k
 // the knobs of a row: [parameter, label on the place, full name for the tooltip]
 export const RAWLINE_DECK = [['k9', 'CUTOFF'], ['k10', 'RESO'], ['k3', 'ENV MOD'], ['k4', 'DECAY'], ['k5', 'ACCENT'], ['k23', 'VOLUME']];
 export const LOWLINE_DECK = [['k9', 'CUTOFF'], ['k10', 'RESO'], ['k8', 'ENV AMT'], ['k11', 'F.DECAY'], ['k1', 'DRIVE'], ['k23', 'VOLUME']];
-// the master controls of a TAKT-16 / free box
-export const MASTER_FELDER = ['dist', 'pcf', 'pcf-freq', 'pcf-reso', 'komp', 'delay', 'delay_fb'];
+// the master controls of a TAKT-16 / free box in one row; the length and cuts of the hall and the key of DUCK are in the large window only (a second row
+// would push the steps out of the place)
+export const MASTER_FELDER = ['dist', 'pcf', 'pcf-freq', 'pcf-reso', 'komp', 'delay', 'delay_fb', 'rev'];
 const zahl = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 export function baueDeckKnoepfe(slot, opt) {

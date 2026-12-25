@@ -23,7 +23,7 @@ const VORHER = `(() => {
     if (w === '/graphen') return json({ graphen: ${JSON.stringify(GRAPHEN)}, geladen: {} });
     if (w.startsWith('/graphen/panel')) return json({ panel: null });
     if (/^\\/(regler|griff|controller\\/fokus)$/.test(w)) return json({ quittung: { status: 0 } });
-    if (w === '/graph') return json({ quittung: { status: 0 } });
+    if (w === '/graph' || (w === '/graph/chain' && o.method === 'POST')) return json({ quittung: { status: 0 } });
     return f(u, o);
   };
 })();`;
@@ -86,7 +86,7 @@ test('COMP: the chip opens the face; key, preset and history from the chip menu'
   await sei(s, `document.querySelectorAll('#live-fenster [data-fenster-id="live:verlauf:deck/1"] canvas.live-verlauf').length`, 1);
 });
 
-test('graph slot: CHANGE of BASS, OPEN of BASS, + INSERT on A, Remove of the effect chip', { skip: !CHROME && 'no google-chrome' }, async (t) => {
+test('graph slot: CHANGE of BASS, OPEN of BASS, + FX on A, Remove from the chip menu',{ skip: !CHROME && 'no google-chrome' }, async (t) => {
   const s = await seite(t);
   await s.w(`document.querySelector('#live-dock [data-strang="erz/2"] [data-w="karte-wechsel"]').click()`);
   const punkte = await bis(s, `[...document.querySelectorAll('.iw .iw-zeile .iw-name')].map((x) => x.textContent.trim())`, (v) => v.some((p) => p === 'bass-acid'));
@@ -98,14 +98,15 @@ test('graph slot: CHANGE of BASS, OPEN of BASS, + INSERT on A, Remove of the eff
   await s.w(`document.querySelector('#live-dock [data-strang="erz/2"] [data-w="karte-auf"]').click()`);
   await sei(s, `document.querySelectorAll('#live-fenster [data-fenster-id="live:inst:erz/2"] [data-graphplatz="erz/2"]').length`, 1, 'OPEN shows the picker and knob area');
   await leere(s);
-  await s.w(`document.querySelector('#live-dock [data-strang="deck/1"] [data-w="karte-plus"]').click()`);
-  await bis(s, `(() => { const b = [...document.querySelectorAll('.p-menue button')].find((x) => x.textContent.startsWith('echo-tape')); if (b) b.click(); return !!b; })()`);
+  await s.w(`document.querySelector('#live-dock [data-strang="deck/1"] [data-w="chain-add"]').click()`);
+  await bis(s, `(() => { const b = [...document.querySelectorAll('.iw .iw-zeile .iw-name')].find((x) => x.textContent === 'echo-tape'); if (b) b.click(); return !!b; })()`);
   assert.deepEqual(await gesendet(s, '/graph'), [{ kanal: 'deck/1', name: 'echo-tape' }]);
   await sse(s, 'graphen', { geladen: { 'deck/1': 'echo-tape' } });
-  await sei(s, `${chip('deck/1', 'insert')}?.textContent`, 'echo-tape', 'the effect is a chip named like the effect');
+  const name = `document.querySelector('#live-dock [data-strang="deck/1"] [data-w="chain-name"]')`;
+  await sei(s, `${name}?.textContent`, '1echo-tape', 'the effect is a chip named like the effect');
   await leere(s);
-  await menue(s, chip('deck/1', 'insert'), 'Remove');
-  assert.deepEqual(await gesendet(s, '/graph'), [{ kanal: 'deck/1', name: '' }]);
+  await menue(s, name, 'Remove');
+  assert.deepEqual(await gesendet(s, '/graph/chain'), [{ channel: 'deck/1', slot: 1, remove: true }]);
 });
 
 test('MASTER: bus window and menu, spectrum window moves the view and back, Spectrum of B, GLUE knob', { skip: !CHROME && 'no google-chrome' }, async (t) => {

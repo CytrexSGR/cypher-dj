@@ -22,6 +22,9 @@ const projekt = (extra = {}) => ({ loop: { an: false, von_beat: 0, bis_beat: 32 
 ], ...extra });
 const nach = (punkte) => Object.fromEntries(punkte.map((p) => [p.id, p]));
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+const { installiere } = await import('./helpers/pages_mock.mjs');
+
 test('3.1 bounceHuelle (spec D4): floor/ceil with EPS, null without clips', () => {
   assert.deepEqual(bounceHuelle([au('a', 0.5, 7), au('b', 4, 4 + 1e-12)]), { von_beat: 0, bis_beat: 8 });
   assert.equal(bounceHuelle([]), null);
@@ -52,7 +55,7 @@ test('3.1 both menus side by side, two tracks: Merge Tracks (enabled), Bounce Tr
   assert.deepEqual(nach(b).kopieren.ablage.spur_ids, ['s1', 's2']);
 });
 
-test('3.1 disabled reasons: instrument track, a running run, an undecoded clip, a hull over 1024 beats', () => {
+test('3.1 disabled reasons: instrument track, a running run, an undecoded clip, a hull over 2048 beats', () => {
   const p = projekt();
   const inst = nach(bouncePunkte(p, ['m1'], p.spuren[2].clips[0], null));
   assert.equal(inst.an_ort.aus, true, 'instrument track in place');
@@ -62,9 +65,9 @@ test('3.1 disabled reasons: instrument track, a running run, an undecoded clip, 
   assert.deepEqual([lauf.an_ort.aus, lauf.neue_spur.aus], [true, true]);
   const roh = projekt(); roh.spuren[0].clips[1].dekodiert = 'laeuft';
   assert.equal(nach(bouncePunkte(roh, ['c1'], roh.spuren[0].clips[0], null)).an_ort.aus, true, 'undecoded clip on the track');
-  const lang = projekt(); lang.spuren[0].clips.push(au('c9', 2000, 4));
+  const lang = projekt(); lang.spuren[0].clips.push(au('c9', 3000, 4));
   const l = nach(bouncePunkte(lang, ['c1'], lang.spuren[0].clips[0], null));
-  assert.equal(l.an_ort.aus, true, 'hull over 1024 beats'); assert.match(l.an_ort.grund, /1024/);
+  assert.equal(l.an_ort.aus, true, 'hull over 2048 beats'); assert.match(l.an_ort.grund, /2048/);
   const surge = projekt(); surge.spuren[2].geraet = { art: 'wirt' };
   assert.match(nach(bouncePunkte(surge, ['m1'], surge.spuren[2].clips[0], null)).neue_spur.grund, /Freeze/);
 });
@@ -93,6 +96,12 @@ test('3.2 einfuegenBeiMaus: the row from the row table, the beat from the view a
   const x = einfuegenBeiMaus(p, ablage, zeilen, ansicht, 72, 3 * SPUR_HOEHE + 5, 'beat', null);
   assert.deepEqual([x.koerper.ziel_spur_id, x.koerper.ziel_beat], ['s4', 23], 'x 72 px = beat 23.2, snapped to 23');
   assert.equal(einfuegenBeiMaus(p, ablage, zeilen, ansicht, 72, 100 * SPUR_HOEHE, 'beat', null), null, 'below the last row');
+});
+
+test('einfuegenBeiMaus: GRID BAR snaps to the bar of the project meter, not to four beats', () => {
+  const p = projekt({ taktart: [3, 4] }), ablage = { spur_ids: ['s1'], von_beat: 4, bis_beat: 12 };
+  const x = einfuegenBeiMaus(p, ablage, zeilenTabelle(p.spuren.length), { beat0: 0, pxProBeat: 10 }, 62, 3 * SPUR_HOEHE + 5, 'takt', null);
+  assert.equal(x.koerper.ziel_beat, 6, 'beat 6.2 in 3/4 is bar 3 (beat 6), not beat 8');
 });
 
 test('3.2 bounceAktion: one call per item, the texts, the reason text (never Rejected), Copy only stores', async () => {
@@ -143,7 +152,6 @@ test('3.1 every new reason has a page text', () => {
 });
 
 // ---- Use Whole Lane on the take heads (DOM stand-in of production_takes.test.mjs) ----
-const { installiere } = await import('./helpers/pages_mock.mjs');
 const koepfe = () => {
   installiere();
   const aenderungen = [], menues = [];

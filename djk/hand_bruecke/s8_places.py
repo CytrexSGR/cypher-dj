@@ -66,7 +66,7 @@ def unit_name(typ, nr, unit):
     if sound:
         if sound.startswith("tk-"):  # a TAKT track that plays a sample: the sample names it, not the graph
             return unit.get("sample") or f"T{nr}"
-        return f"T{nr}" if sound == TAKT_VOICE else sound
+        return f"T{nr}" if sound == TAKT_VOICE else unit.get("klang_titel") or sound
     if typ in ("rb338", "frei"):  # a track without a graph is a 303 of the RB-338
         return f"303 {nr}"
     return name or f"unit {nr}"

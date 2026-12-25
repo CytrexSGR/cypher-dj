@@ -34,6 +34,7 @@ function feld(klasse, wert, beiWert, { art = 'text', titel = '', min, max, schri
   let alt = wert;
   const commit = async () => {   // a refusal (the write returns null or false) puts the old text back
     if (e.value === alt) return;
+    if (art === 'number' && e.value.trim() === '') { e.value = alt; return; }   // emptied or half typed ('-'): Number('') would write 0
     const vorher = alt; alt = e.value;
     const r = await beiWert(e.value);
     if (r === null || r === false) { alt = vorher; e.value = vorher; }
@@ -151,7 +152,9 @@ export function baueEditor(wurzel, ctx) {
       if (!r || r.ok === false) { ctx.melde?.(r?.text ?? `${weg} refused`, true); return null; }
       return r;
     };
-    innenTabs(z, { zustand: ansicht.zustand, zelle: z, spalte, index, schreibe, sende, sendeZelle: (felder) => sende('/session/zelle', felder), melde: ctx.melde, waehle: ctx.waehle });
+    // the column as it is at click time: a filter or send move does not redraw this cell, and `spalte` is the one of the last redraw
+    const spalteJetzt = () => (auswahl?.spalte?.spur_id === spalte.spur_id ? auswahl.spalte : spalte);
+    innenTabs(z, { zustand: ansicht.zustand, zelle: z, spalte, spalteJetzt, index, schreibe, sende, sendeZelle: (felder) => sende('/session/zelle', felder), melde: ctx.melde, waehle: ctx.waehle });
   }
 
   function innenTabs(z, c) {

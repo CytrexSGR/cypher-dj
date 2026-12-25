@@ -9,7 +9,7 @@ from . import paths as pfade
 
 KOMMANDOS = ("auftrag", "lauf", "stand", "pflege")
 USAGE = ("usage: python3 -m vorbereitung pfad [--json] | " + " | ".join(KOMMANDOS)
-         + " | umbuchen-ohne-takt [--auftrag F] [--probe] | nachholen [--stufen a,b] [--probe] | storage [--apply|--restore]"
+         + " | umbuchen-ohne-takt [--auftrag F] [--probe] | nachholen [--stufen a,b] [--probe] | storage [--apply [--when-quiet]|--restore]"
          + " | stems --material-id M [--bestand B] | service install|remove [--dry-run]")
 
 

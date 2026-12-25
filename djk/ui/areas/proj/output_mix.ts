@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import type { Projekt } from '../../project/model.ts';
 import { sucheSpur } from '../../project/model.ts';
 import { pfadVonGruppe, reglerAusProjekt, schluesselPlan, schluesselReturns } from '../../project/render.ts';
+import { haltePlayback } from '../../project/playback.ts';
 import {
   AusgabeFehler, STILLE_DB, belegteSpuren, exportSicht, gruppeStummImMix, hatLane, mitgliederVon, ohneFremdeLanen, reglerEinzeln, reglerGruppe,
   reglerReturn, returnGespeist, returnStummImMix, stummImMix, type Ausgabe,
@@ -54,8 +55,8 @@ async function rendereEinStreifen(
  *  renders to silence is `{stumm: true}`. `streifen` (one entry per model, slice 2) asks for a strip of each model as well; `streifenA` (also one entry per
  *  model) asks for a strip of model 0 for each model: the same strip as the candidate touches, to measure against. A strip the model does not have is null;
  *  without `streifen` both results are `[]`. */
-export async function rendereMixVarianten<T>(a: Ausgabe, zugang: Pick<ProjZugang, 'schreibeWiedergabe' | 'maschinenLauf'>, modelle: readonly Projekt[],
-  von: number, bis: number,
+export async function rendereMixVarianten<T>(a: Ausgabe, zugang: Pick<ProjZugang, 'schreibeWiedergabe' | 'maschinenLauf' | 'arbeitsordner'>,
+  modelle: readonly Projekt[], von: number, bis: number,
   nimm: (r: { rev: number; slug: string; teile: MixTeil[]; streifen: (MixTeil | null)[]; streifenA: (MixTeil | null)[] }) => Promise<T>,
   streifen?: readonly MixStreifenWahl[], streifenA?: readonly MixStreifenWahl[]): Promise<T> {
   if (modelle.length < 1 || modelle.length > MAX_MIX_MODELLE) {
@@ -70,6 +71,7 @@ export async function rendereMixVarianten<T>(a: Ausgabe, zugang: Pick<ProjZugang
     for (const [i, m] of modelle.entries()) {
       const q = exportSicht(m);
       const w = zugang.schreibeWiedergabe(q);
+      const frei = haltePlayback(zugang.arbeitsordner(), w.nr);   // the master and the strips read it one after another: edits made meanwhile must not sweep it
       try {
         const r = await render(`mix-${i}`, reglerAusProjekt(q), w.nr);
         teile.push(r.spitze_db <= STILLE_DB ? { stumm: true } : r);
@@ -80,7 +82,7 @@ export async function rendereMixVarianten<T>(a: Ausgabe, zugang: Pick<ProjZugang
             if (sa) ausA[k] = await rendereEinStreifen(zugang, m, w.nr, sa, `mixa-${k}`, von, bis, render);
           }
         }
-      } finally { fs.rmSync(w.datei, { force: true }); }
+      } finally { frei(); fs.rmSync(w.datei, { force: true }); }
     }
     return nimm({ rev: p.rev, slug: jetzt.slug, teile, streifen: aus, streifenA: ausA });
   }, von, bis);

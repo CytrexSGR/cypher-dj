@@ -167,4 +167,4 @@ export function main(argv: string[]): void {
     `driver_jumps=${t.driver_jumps} check: counter=${counter} events=${events} lost=${lost}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) main(process.argv.slice(2));
+if (import.meta.main) main(process.argv.slice(2));

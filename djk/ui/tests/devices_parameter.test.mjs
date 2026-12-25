@@ -91,10 +91,7 @@ test('every shipped graph with regler nodes gets an auto panel that passes pruef
       assert.deepEqual(pruefePanel(p, name, regler), [], name);
       n++;
     }
-    // 155: + synth-golem (the physical flagship, 2026-12); 154: + rawline-stimme (the RAWLINE voice, 2026-12); 153: + pad-jitter (the jitter pad, 2026-12); 152: + lowline-stimme (the LOWLINE voice, 2026-12)
-    // + synth-hydra, bass-wobble-mod, fx-micropitch, fx-harmonizer, fx-shimmer, the two equalisers fx-eq4 and fx-eq-pult, + Cypher Drive, Echo, Tremolo,
-    // Chorus, Flanger, Phaser, Space and its three rooms
-    assert.equal(n, 155);
+    assert.equal(n, JSON.parse(fs.readFileSync(path.join(REPO, 'djk/tests/zaehlstaende.json'), 'utf8')).graphs_with_knobs);   // written by djk/tools/zaehlstaende.mjs
   });
 });
 
@@ -174,4 +171,17 @@ test('the wobble bass on the modulation matrix is in the device register, with t
   const panel = JSON.parse(fs.readFileSync(path.join(pfadeVon(REPO).paneele, 'bass-wobble-mod.json'), 'utf8'));
   assert.equal(e.akzent, panel.akzent);
   assert.ok(fs.existsSync(path.join(REPO, e.doku)), 'its device document exists');
+});
+
+test('the panel route says where a device starts when the panel does not start where the graph does', () => {
+  const dir = ordner({ g: graphMitKnobs(3) });
+  fs.mkdirSync(path.join(dir, 'panels'));
+  fs.writeFileSync(path.join(dir, 'panels', 'g.json'), JSON.stringify({ format: 'cypherdj-panel/2', geraet: { art: 'bk', graph: 'g' }, title: 'G', akzent: 'orange', sections: [{ id: 's', title: 'S', cols: 3, controls: [
+    { id: 'a', type: 'knob', label: 'A', bind: { param: 'k1' }, default: 1 }, { id: 'b', type: 'selector', label: 'B', bind: { param: 'k2' }, options: ['X', 'Y', 'Z'], default: 0 },
+    { id: 'c', type: 'knob', label: 'C', bind: { param: 'k3' }, default: 0.5 }] }] }));
+  mitOrdner(dir, () => {
+    const r = geraetePanel({ art: 'bk', graph: 'g' });
+    assert.deepEqual(r.fehler, []);
+    assert.deepEqual(r.parameter.map((p) => [p.vorgabe, p.start]), [[0.5, 1], [0.5, 0], [0.5, undefined]]);
+  });
 });

@@ -22,7 +22,9 @@ test('factory presets: all valid, all described, no duplicate sound', (t) => {
   assert.deepEqual(doppelt, []);
   const je = {};
   for (const e of register.eintraege) je[e.geraet] = (je[e.geraet] ?? 0) + 1;
-  assert.deepEqual(je, { komp: 6, eq: 11, hall: 11, saett: 10, rb338: 10, baukasten: 548 });
+  const files = fs.readdirSync(WERK_VORGABE, { recursive: true }).filter((f) => f.endsWith('.preset.json')).length;
+  assert.equal(register.eintraege.length, files, 'every preset file is an entry');
+  assert.ok(je.baukasten >= 688 && je.rb338 >= 13, 'none got lost');
 });
 
 test('factory register is up to date (after changing a factory preset: node presets/tool.ts bauen)', (t) => {

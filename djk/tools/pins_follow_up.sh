@@ -157,6 +157,9 @@ else FEHLER=1; echo "FAILED MAP.md (edit it by hand; a new djk/ directory needs 
 # prose counts: every count phrase of the documents is in the baseline with the value of its pult.json key (checked only, there is no rewrite)
 if out=$("$PY" djk/tools/count_words_check.py 2>&1); then echo "ok     prose counts (djk/tools/count_words_check.py)"
 else FEHLER=1; echo "FAILED prose counts (djk/tools/count_words_check.py; edit the prose or djk/tools/count_words/baseline.txt by hand; findings below)"; printf '%s\n' "$out" | tail -20; fi
+# test files: no top-level await behind a registered test; under --test-force-exit such a file loses tests and stays green (checked only)
+if out=$(node djk/tools/registration_check.mjs 2>&1); then echo "ok     test files register every test before they await (djk/tools/registration_check.mjs)"
+else FEHLER=1; echo "FAILED test registration (djk/tools/registration_check.mjs; findings below)"; printf '%s\n' "$out" | tail -20; fi
 # seconds per serial page test: a new serial file gets a line with the default, a line without a file goes (measured values come from a run, see the tool)
 if [ "$PRUEFEN" = 1 ]; then
   if out=$("$PY" djk/tools/serial_times_off_run.py --check 2>&1); then echo "ok     djk/ui/tests/serial_zeiten.txt covers every serial test"

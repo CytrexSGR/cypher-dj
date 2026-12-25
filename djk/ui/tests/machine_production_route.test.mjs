@@ -194,8 +194,8 @@ test('sources: a live machine with its slots and runs, and a module machine; a m
     ab_beat: 16 }], fill: [] }]);
   const r = maschinenQuellen(z.zugang);
   assert.deepEqual(r.quellen, [
-    { art: 'live', platz: 2, typ: 'rb338', name: 'Live B', muster: [2, 7], laeufe: 2 },
-    { art: 'modul', slug, typ: 'rb338', name: 'Hats', muster: [1, 4] },
+    { art: 'live', platz: 2, typ: 'rb338', name: 'Live B', muster: [2, 7], laeufe: 2, form: 'club' },
+    { art: 'modul', slug, typ: 'rb338', name: 'Hats', muster: [1, 4], form: 'club' },
   ]);
 });
 
@@ -356,4 +356,38 @@ test('to deck with ersetzen: the machine of an occupied place goes in the same u
   assert.equal(z.bereich.boxen().j.boxen.filter((b) => /\(removed\)$/.test(b.name)).length, 1, 'its patterns are kept in a box');
   assert.equal((await z.s.umkehr('undo', { rev: z.projekt().rev }, 'andreas')).code, 200);
   assert.equal(z.bereich.stand().j[2].gruppe_id, alt, 'one undo brings the old machine back');
+});
+
+test('sketch: a box becomes a whole track in one undo step; the sources name the forms; exactly one of kette, lauf and form', async (t) => {
+  const z = await aufbau(t);
+  await z.neu(2);
+  await z.zelle(2, 1, 1, vier(36));
+  await z.zelle(2, 1, 2, vier(38));
+  const s = maschinenQuellen(z.zugang);
+  assert.deepEqual(s.forms.map((f) => f.id), ['club', 'tech-house', 'schranz', 'dnb', 'dub']);
+  assert.deepEqual(s.minutes, [4, 6, 7]);
+  assert.ok(s.forms.some((f) => f.id === s.quellen[0].form), 'a form suits the source');
+  const o = await produktion(z);
+  const n0 = o.verlauf.liste().length;
+  const ask = async (d) => {
+    try { return await maschineArrangementSchreiben(z.zugang, { rev: z.zugang.offen().projekt.rev, quelle: { art: 'live', platz: 2 }, ...d }, 'andreas'); }
+    catch (e) { return alsAntwort(e, z.ctx); }
+  };
+  for (const d of [{}, { form: 'club', kette: [1] }, { form: 'polka' }, { form: 'club', minutes: 5 }, { kette: [1], minutes: 4 },
+    { form: 'club', gruppe_id: 'g1' }]) assert.equal(fehler(await ask(d)), 'argument_ungueltig', JSON.stringify(d));
+  assert.equal(o.verlauf.liste().length, n0, 'nothing was written');
+  const a = await ask({ form: 'club', minutes: 4 });
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  assert.equal(a.j.bericht.form_name, 'Club techno');
+  assert.equal(a.j.bericht.ab_beat, 0);
+  assert.equal(a.j.bericht.sections[0].name, 'INTRO');
+  assert.equal(z.zugang.offen().verlauf.liste().length, n0 + 1, 'one undo step');
+  const p = z.zugang.offen().projekt;
+  assert.ok(p.marker.some((m) => m.name === 'DROP'));
+  assert.ok(p.spuren.some((x) => x.clips.length > 0));
+  assert.equal((await z.s.umkehr('undo', { rev: p.rev }, 'andreas')).code, 200);
+  const back = z.zugang.offen().projekt;
+  assert.equal(back.spuren.some((x) => x.clips.length > 0), false, 'undo takes the whole sketch out');
+  assert.equal((back.marker ?? []).length, 0);
+  assert.equal((back.returns ?? []).length, (o.projekt.returns ?? []).length);
 });

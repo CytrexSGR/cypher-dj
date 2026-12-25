@@ -1,0 +1,68 @@
+{
+ "machine": "fx-grain-cloud",
+ "schemas": {
+  "fx-grain-cloud.catch": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "freeze": {"label": "Freeze", "kind": "switch", "role": "play", "prio": 1, "short": "FREEZE",
+               "note": "Holds what was just played as a cloud; off records the running signal again"},
+    "mix": {"label": "Mix", "kind": "continuous", "role": "play", "prio": 2, "short": "MIX",
+            "note": "Level of the cloud against the input; at full a caught cloud replaces the input"},
+    "smear": {"label": "Smear", "kind": "continuous", "role": "play", "prio": 9, "short": "SMEAR",
+              "note": "How much of the cloud is heard while the track runs; zero leaves the input untouched"},
+    "fade": {"label": "Fade", "kind": "continuous", "role": "play", "prio": 10, "short": "FADE",
+             "note": "How long a released freeze takes to leave and hand the track back"}
+   }
+  },
+  "fx-grain-cloud.grain": {
+   "extends": "source",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "size": {"label": "Size", "kind": "continuous", "role": "play", "prio": 3, "short": "SIZE",
+             "note": "Length of one grain; short is grainy and rhythmic, long is a pad"},
+    "density": {"label": "Density", "kind": "continuous", "role": "play", "prio": 8, "short": "DENSITY",
+                "note": "Grains per second; few pulse, many blur into one sound"},
+    "pos": {"label": "Position", "kind": "continuous", "role": "play", "prio": 4, "short": "POSITION",
+            "note": "How far back from the newest sound the grains are read"},
+    "spray": {"label": "Spray", "kind": "continuous", "role": "play", "prio": 7, "short": "SPRAY",
+              "note": "Random spread of the position; more spray moves more and keeps less identity"},
+    "reverse": {"label": "Reverse", "kind": "continuous", "role": "setup",
+                "note": "Share of the grains that play backwards"},
+    "stereo": {"label": "Stereo", "kind": "continuous", "role": "setup",
+               "note": "Random place of each grain in the stereo field; zero is mono"}
+   }
+  },
+  "fx-grain-cloud.pitch": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "pitch": {"label": "Pitch", "kind": "stages", "display": "select", "steps": 8, "role": "play", "prio": 5, "short": "PITCH",
+              "note": "Pitch of the grains in octaves, a fourth down or fifths up"},
+    "space": {"label": "Space", "kind": "continuous", "role": "play", "prio": 6, "short": "SPACE",
+              "note": "Hall fed by the cloud; its tail rings on after the cloud has gone"},
+    "tone": {"label": "Tone", "kind": "continuous", "role": "setup",
+             "note": "Low-pass on the cloud and on the feedback; darker falls back in the mix"},
+    "feedback": {"label": "Feedback", "kind": "continuous", "role": "setup",
+                 "note": "Records the cloud again so it echoes and climbs; only while the track runs"}
+   }
+  }
+ },
+ "boxes": {
+  "catch": {
+   "schema": "fx-grain-cloud.catch"
+  },
+  "grain": {
+   "schema": "fx-grain-cloud.grain"
+  },
+  "pitch": {
+   "schema": "fx-grain-cloud.pitch"
+  }
+ }
+}

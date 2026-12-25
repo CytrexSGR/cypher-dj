@@ -30,6 +30,7 @@ import { baueSpaceKopf } from './space_kopf.js';
 import { baueStufenPopover } from '../production/insert_popover.js';
 import { geraetText } from '../seq_field.js';
 import { effektKachel } from './stages.js';
+import { deviceName } from '../device_names.js';
 import { ersatzPanel } from './panel_source.js';
 import { hostMitVorgaben } from './dock.js';
 import { fokus } from '../controller_fokus.js';
@@ -116,12 +117,19 @@ export function montiereFenster(hostRoh) {
     flaeche.append(e);
     offene.set(def.id, f);
     f.handle = def.bauen(f.koerper, leiste, f) ?? null;
+    // a window that grows wide (a panel with all its pages open, dock.css) moves left so that it stays inside the area
+    const Beobachter = globalThis.ResizeObserver;
+    if (Beobachter) {
+      f.wache = new Beobachter(() => { const frei = (flaeche.getBoundingClientRect().width || 1200) - (f.e.offsetWidth ?? 0) - 20; if (frei >= 0 && f.x > frei) setzeLage(f, frei, f.y); });
+      f.wache.observe(e);
+    }
     return f;
   }
   function schliesse(id) {
     const f = offene.get(id);
     if (!f) return;
     offene.delete(id); f.zu = true;
+    f.wache?.disconnect();
     f.handle?.zerstoere?.();
     f.def.nachSchliessen?.();
     f.e.remove();
@@ -265,12 +273,12 @@ export function montiereFenster(hostRoh) {
   }
   function stufenFenster(strang, insert, voll = false) {
     const aktuell = () => { const s = strangVon(strang.id); return s?.inserts.find((i) => i.id === insert.id) ?? null; };
-    const kopf = effektKachel(insert).text;
+    const kopf = (i) => (i.art === 'bk' && i.graph ? deviceName(i.graph) : effektKachel(i).text);   // the title bar has room for the full title
     return oeffne({
-      id: `stufe:${strang.id}:${insert.id}`, titel: `${strang.name} · ${kopf}`, untertitel: insert.art === 'bk' ? 'Cypher Modular' : String(insert.art).toUpperCase(), voll,
+      id: `stufe:${strang.id}:${insert.id}`, titel: `${strang.name} · ${kopf(insert)}`, untertitel: insert.art === 'bk' ? 'Cypher Modular' : String(insert.art).toUpperCase(), voll,
       art: insert.art === 'bk' ? `bk:${insert.graph}` : String(insert.art),
       pruefe: () => aktuell() !== null,
-      beschrifte: () => { const i = aktuell(); return i ? { titel: `${strangVon(strang.id).name} · ${effektKachel(i).text}`, untertitel: i.art === 'bk' ? 'Cypher Modular' : String(i.art).toUpperCase() } : null; },
+      beschrifte: () => { const i = aktuell(); return i ? { titel: `${strangVon(strang.id).name} · ${kopf(i)}`, untertitel: i.art === 'bk' ? 'Cypher Modular' : String(i.art).toUpperCase() } : null; },
       bauen: (koerper, leiste, f) => {
         const frisch = stufenLeiste(leiste, strang.id, insert.id, voll);
         f.frisch.push(frisch); frisch();

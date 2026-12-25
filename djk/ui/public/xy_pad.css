@@ -1,0 +1,45 @@
+/* The XY pad of the effect centre (xy_pad.js): KNOBS | XY PAD swaps FX1, FX2 and COLOR for the field; FX3 stays. */
+#fxmitte .xy-wahl { display: grid; grid-template-columns: 1fr 1.3fr; gap: 3px; flex: 0 0 auto; }
+#fxmitte .xy-wahl .chip { padding: 1px 0; font-size: 9px; letter-spacing: .08em; }
+body:is(.produktion, .werkbank, .tracker, .graph) :is(.xy-wahl, #xypad) { display: none; }
+body:not(.studio) #pult #fxmitte.xy-an > .fxeinheit:not(.remixeinheit) { display: none; }   /* the FX units and COLOR; FX3 (Remix) stays */
+
+#xypad { --xy-farbe: var(--a, #2fd6c3);display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-height: 0; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+#xypad[hidden] { display: none; }
+/* every effect of every chain has its chip: from the fourth row on the chips scroll, so that the field and HOLD keep their place */
+#xypad .xy-ziele { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 2px; flex: 0 0 auto; max-height: 70px; overflow-y: auto; }
+#xypad .xy-ziele .chip { padding: 2px 0; font-size: 10px; font-weight: 700; }
+#xypad .xy-name { flex: 0 0 auto; min-height: 11px; font-size: 9px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .06em; }
+#xypad .xy-achse { display: flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: var(--dim); }
+#xypad .xy-achse select { flex: 1; min-width: 0; font-size: 10px; }
+#xypad .xy-feld { position: relative; flex: 1 1 auto; min-height: 90px; border: 1px solid var(--line); border-radius: 6px; background: #0e0f12; cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
+#xypad.xy-laeuft .xy-feld { border-color: var(--xy-farbe); }
+#xypad .xy-feld canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#xypad .xy-wert { position: absolute; font-size: 9px; letter-spacing: .06em; color: var(--text); pointer-events: none; white-space: nowrap; text-shadow: 0 0 3px #0e0f12, 0 0 3px #0e0f12; }
+#xypad .xy-wx { right: 4px; bottom: 2px; }
+#xypad .xy-wy { left: 4px; top: 2px; }
+#xypad .xy-unten { display: grid; grid-template-columns: 1fr auto; gap: 3px; }
+#xypad .xy-unten button { padding: 2px 4px; font-size: 10px; }
+#xypad [data-xy-hold] { font-weight: 700; }
+#xypad .xy-midi { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+#xypad [data-xy-midi].wartet { animation: xy-wartet .6s steps(2, start) infinite; border-color: var(--xy-farbe); }
+@keyframes xy-wartet { to { opacity: .4; } }
+
+/* a 1080 px screen: the switch is slim and COLOR a few pixels flatter (measured at 1920 x 1080), so FX3 still ends inside the column */
+@media (max-height: 1150px) {
+  body:not(.studio) #pult .fxmitte { gap: 2px; }
+  body:not(.studio) #pult .fxmitte > .fxeinheit:not(.remixeinheit) { padding-top: 2px; padding-bottom: 2px; }
+  #fxmitte .xy-wahl .chip { height: 15px; min-height: 0; line-height: 13px; font-size: 8.5px; padding-top: 0; padding-bottom: 0; }
+  body:not(.studio) #pult .fxmitte .colorfx :is(button, .chip) { height: 19px; min-height: 0; padding-top: 0; padding-bottom: 0; }
+  body:not(.studio) #pult .fxmitte .colorfx select { height: 20px; min-height: 0; padding-top: 0; padding-bottom: 0; }
+  body:not(.studio) #pult .fxmitte .colorfx .colorknopf { width: 24px; height: 24px; }
+  #xypad:not(.xy-gross) .xy-ziele { max-height: 46px; }   /* two rows, the rest scrolls: what two rows of chips left room for stays */
+}
+
+/* the large field: over the lower right of the screen, a finger's size; the mixer stays where it is */
+#xypad.xy-gross { position: fixed; z-index: 60; right: 16px; bottom: 16px; width: min(560px, calc(100vw - 32px)); height: min(640px, calc(100vh - 32px)); box-shadow: 0 12px 40px rgb(0 0 0 / .6); }
+#xypad.xy-gross .xy-ziele { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); max-height: 40%; }
+#xypad.xy-gross .xy-ziele .chip { font-size: 14px; padding: 6px 0; }
+#xypad.xy-gross :is(.xy-achse, .xy-achse select, .xy-name) { font-size: 13px; }
+#xypad.xy-gross .xy-wert { font-size: 13px; }
+#xypad.xy-gross .xy-unten button { font-size: 13px; padding: 6px 8px; }

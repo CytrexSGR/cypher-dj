@@ -40,6 +40,49 @@ void ArrSpurPlan::baue(const ArrSenke* const* senken, int bahnen, const bool* re
   }
 }
 
+void ArrSpurPlan::ausgleichen(const int64_t* kosten) noexcept {
+  if (bahnen_ < 2) return;
+  int alle[ARR_SPUREN];
+  int n = 0;
+  int64_t alt = 0;   // the most loaded lane now
+  for (int b = 0; b < bahnen_; ++b) {
+    int64_t last = 0;
+    for (int k = 0; k < n_[b]; ++k) {
+      last += kosten[liste_[b][k]];
+      alle[n++] = liste_[b][k];
+    }
+    alt = last > alt ? last : alt;
+  }
+  const auto vor = [&](int a, int b) { return kosten[a] != kosten[b] ? kosten[a] > kosten[b] : a < b; };
+  for (int k = 1; k < n; ++k) {   // insertion sort: the order hardly changes, and it does not allocate
+    const int x = alle[k];
+    int j = k;
+    for (; j > 0 && vor(x, alle[j - 1]); --j) alle[j] = alle[j - 1];
+    alle[j] = x;
+  }
+  int8_t neu[ARR_SPUREN];
+  int64_t last[BAHNEN] = {};
+  int64_t best = 0;
+  int zahl[BAHNEN] = {};
+  for (int k = 0; k < n; ++k) {
+    int b = 0;
+    for (int c = 1; c < bahnen_; ++c)
+      if (last[c] < last[b] || (last[c] == last[b] && zahl[c] < zahl[b])) b = c;
+    last[b] += kosten[alle[k]];
+    ++zahl[b];
+    neu[k] = static_cast<int8_t>(b);
+    best = last[b] > best ? last[b] : best;
+  }
+  const bool umziehen = alt - best > alt / 8;
+  for (int b = 0; b < BAHNEN; ++b) n_[b] = 0;
+  for (int k = 0; k < n; ++k) {
+    const int i = alle[k];
+    const int b = umziehen ? neu[k] : bahn_von_[i];
+    bahn_von_[i] = static_cast<int8_t>(b);
+    liste_[b][n_[b]++] = i;
+  }
+}
+
 namespace {
 
 // Seam spin: bounded by a wall-clock cap so a failing test ends red instead of hanging. Only ever reached with a SpurHaken attached.
@@ -146,6 +189,13 @@ constexpr int64_t START_PLAUSIBEL_NS = 1000000000LL;   // a cycle stamp more tha
 void ArrSpurLauf::setze_haken(SpurHaken* h) {
   haken_ = h;
   g_haken_aufgegeben.store(false, std::memory_order_relaxed);
+}
+
+void ArrSpurLauf::ausgleichen(ArrSpurPlan& plan) const {
+  if (haken_ || test_.jetzt_ns != 0) return;   // a test names the lane of a unit
+  int64_t k[ARR_SPUREN];
+  for (int i = 0; i < ARR_SPUREN; ++i) k[i] = kosten_ns_[i].load(std::memory_order_relaxed);
+  plan.ausgleichen(k);
 }
 
 int64_t ArrSpurLauf::einheit_zeit() const {

@@ -42,7 +42,11 @@ constexpr int PLUG_ZEILEN = REGLER_PLUG_HOSTS * REGLER_PLUG_KNOEPFE;
 constexpr int STROM_KOMP_ZEILEN = STROM_BK_STROEME * STROM_KOMP_FELDER;
 // groove machines K4: maschine/<platz>/fill, 4 places, the very last block (behind strom/16/komp/sc)
 constexpr int MASCHINE_ZEILEN = MASCHINE_PLAETZE;
-constexpr int SPUR_ZEILEN_HINTEN = SPUR_ZEILEN_K7 + SPUR_FX_ZEILEN + SPUR_ZEILEN_NEU + PLUG_ZEILEN + STROM_KOMP_ZEILEN + MASCHINE_ZEILEN + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN);   // everything behind ret/8/* (with the plug rows, the stream compressor rows and the machine rows)
+// effect chains: per place strip and the master on and mix per slot, the graph knobs of the further slots and the order row; the very last block (behind plugi/2/k16)
+constexpr int CHAIN_STRIPS = cdj::PULT_PLACES + 1;
+constexpr int CHAIN_STRIP_ZEILEN = 2 * cdj::PULT_CHAIN_SLOTS + (cdj::PULT_CHAIN_SLOTS - 1) * BK_REGLER_N + 1;
+constexpr int CHAIN_ZEILEN = CHAIN_STRIPS * CHAIN_STRIP_ZEILEN;
+constexpr int SPUR_ZEILEN_HINTEN = SPUR_ZEILEN_K7 + SPUR_FX_ZEILEN + SPUR_ZEILEN_NEU + PLUG_ZEILEN + STROM_KOMP_ZEILEN + MASCHINE_ZEILEN + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) + CHAIN_ZEILEN;   // everything behind ret/8/* (with the plug rows, the stream compressor rows and the machine rows)
 // The insert block (ins/komp/1/an up to the last ins/bild row) is laid out from docs/interfaces/insert_module.json:
 // iz::<KIND>_START is the offset of a kind inside the block, iz::ZEILEN_GESAMT its size (insert_zahlen.h, generated).
 // The tests below only pin where the block starts (VOR_INS) and the layout inside one instance.
@@ -254,7 +258,8 @@ FALL(kapazitaet_hat_luft_fuer_k2) {
   // Package 1.10 slice 4 T0: the capacity of package 1.15 A1a (2048) was the start state of the insert rows; arr-bk (2026-11-11) raised it to 4096 for the bk pool (the table was at 2036); container core K2 raised it to 8192 for the 1024 strom/<n>/bk/<k> rows;
   // strand 1 slice 3 raised it to 16384 for an EQ and a compressor per strip (96 + 96 pool slots); slice 3b raised it to 24576 for 128 tracks
   // (18 278 rows with pools 160 + 160, gate, mb, 8 hosts and the rows of tracks 33..128; row indices stay int16_t)
-  PRUEFE(cypherdj::stellwerk::MAX_REGLER == 26624);
+  // effect chains: 26624 -> 28672 for the slot rows of the live strips and the master
+  PRUEFE(cypherdj::stellwerk::MAX_REGLER == 28672);
   // D1 K1 (Spec 2.3) verlangte 512 − 468 >= 44. E1 (2026-10-20): Reserve gegen 1024. 32 Spuren statt 8 brauchen
   // 24 · 4 = 96 Regler mehr (468 → 564, Paket E3), dazu dieselbe Luft von 44. Bei MAX_REGLER 512 sind es nur 44: rot.
   // 1.10 Slice 3: the 96 of E3 are spent and 204 send/return/hall controls took more of the 1024; the reserve is 127 now (S14: 111 with the 16 send-return knobs), so the
@@ -773,7 +778,7 @@ FALL(container_zeilen_wie_vorher) {
   PRUEFE_GLEICH(tab().suche("deck/3/fader"), -1);
   PRUEFE_GLEICH(tab().suche("deck/4/pfl"), -1);
   // strand 1 slice 3b: + 9876 rows of the 160 + 160 pools (5460 for 96 + 96 in slice 3); 16 bk slots x 64 knobs (was 8: 4576)
-  PRUEFE_GLEICH(tab().anzahl(), NACH_INS + 3052 + BK_BREIT_MEHR + SPUR_FX_ZEILEN + SPUR_ZEILEN_NEU + PLUG_ZEILEN + STROM_KOMP_ZEILEN + MASCHINE_ZEILEN + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));
+  PRUEFE_GLEICH(tab().anzahl(), NACH_INS + 3052 + BK_BREIT_MEHR + SPUR_FX_ZEILEN + SPUR_ZEILEN_NEU + PLUG_ZEILEN + STROM_KOMP_ZEILEN + MASCHINE_ZEILEN + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) + CHAIN_ZEILEN);
   PRUEFE_GLEICH(std::strcmp(tab().def(609 + VORN_BK + WERKZEUG_REGLER - 1).pfad, "spektrum/kanal"), 0);
   PRUEFE_GLEICH(std::strcmp(tab().def(VOR_INS).pfad, "ins/komp/1/an"), 0);   // the insert block starts right behind the tool block
   PRUEFE_GLEICH(std::strcmp(tab().def(VOR_INS + iz::KOMP_ZEILEN - 1).pfad, "ins/komp/160/auto"), 0);
@@ -791,7 +796,7 @@ FALL(bk_regler_9_bis_64_haengen_am_tabellenende) {
   // 3); live override for all 16 bk slots: 1024 spur/<slot>/bk/<k> rows (512 with 8 slots: 4576; 3924 of 4096 before the table moved to 8192), 428 with 32
   // knobs; production plan task 8: 256 rows, 684 before ("Regler 3412 von 4096, Reserve 684"); "Regler 3412 von 4096, Reserve 684" (master insert graph: 64
   // master/bk rows; 748 and 3348 before) (live modules task 6: 16 grp/<n>/cue rows; 764 before, 3268 and 828 before nested groups task 1)
-  PRUEFE_GLEICH(cypherdj::stellwerk::MAX_REGLER - n, 26624 - NACH_INS - 3052 - BK_BREIT_MEHR - SPUR_FX_ZEILEN - SPUR_ZEILEN_NEU - PLUG_ZEILEN - STROM_KOMP_ZEILEN - MASCHINE_ZEILEN - SPUR_BK_HINTEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));   // live stream compressor: reserve 810 (938 before)
+  PRUEFE_GLEICH(cypherdj::stellwerk::MAX_REGLER - n, 28672 - NACH_INS - 3052 - BK_BREIT_MEHR - SPUR_FX_ZEILEN - SPUR_ZEILEN_NEU - PLUG_ZEILEN - STROM_KOMP_ZEILEN - MASCHINE_ZEILEN - SPUR_BK_HINTEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - CHAIN_ZEILEN);   // live stream compressor: reserve 810 (938 before)
   // rows 9..32: 4 channels x 24 knobs, then fx/3 and fx/4 x 24, at 2036..2179
   PRUEFE_GLEICH(tab().suche("deck/1/bk/9"), NACH_INS);
   PRUEFE_GLEICH(tab().suche("deck/1/bk/32"), NACH_INS + 23);
@@ -845,7 +850,7 @@ FALL(bk_regler_9_bis_64_haengen_am_tabellenende) {
   // 64 rows of the role for every place strip, fx/3, fx/4 and master
   int bk = 0;
   for (int r = 0; r < n; r++) bk += tab().def(r).rolle == Rolle::bk_regler;
-  PRUEFE_GLEICH(bk, (cdj::PULT_PLACES + RET_MIT_GRAPH + 1) * 64);
+  PRUEFE_GLEICH(bk, (cdj::PULT_PLACES + RET_MIT_GRAPH + 1 + CHAIN_STRIPS * (cdj::PULT_CHAIN_SLOTS - 1)) * 64);   // plus slots 2.. of every effect chain
   // the channel set is unchanged: deck/3, deck/4, bus/1 have no two-digit row either; the number forms are checked (no 0, no leading zero, no 65, no three digits)
   for (const char* p : {"deck/3/bk/9", "deck/4/bk/9", "bus/1/bk/9", "deck/3/bk/33", "deck/4/bk/64", "deck/1/bk/65", "deck/1/bk/0", "deck/1/bk/033", "deck/1/bk/09", "deck/1/bk/640",
                         "deck/1/bk/100", "fx/1/bk/9", "fx/5/bk/9", "fx/3/bk/65", "fx/4/bk/033", "ins/bk/1/k65", "ins/bk/1/k033", "ins/bk/1/k640"})
@@ -896,7 +901,7 @@ FALL(spur_eq_zeilen_haengen_hinter_spur_filter) {
   const int n = tab().anzahl() - STROM_BK_ZEILEN - RETURNS_ACHT_ZEILEN - SPUR_ZEILEN_HINTEN;   // the strom/<n>/bk/<k> rows follow (container core K2)
   PRUEFE_GLEICH(n, NACH_INS + 1632 + BK_BREIT_MEHR);   // strand 1 slice 3: + 5460 pool rows;   // 3156 with 8 bk slots (512 rows fewer)
   // the ceiling is 24576 rows since strand 1 slice 3b (16384 since task 3.1), the pools 160 + 160 take 9876 of them (5460 for 96 + 96)
-  PRUEFE_GLEICH(cypherdj::stellwerk::MAX_REGLER - tab().anzahl(), 26624 - NACH_INS - 3052 - BK_BREIT_MEHR - SPUR_FX_ZEILEN - SPUR_ZEILEN_NEU - PLUG_ZEILEN - STROM_KOMP_ZEILEN - MASCHINE_ZEILEN - SPUR_BK_HINTEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));   // live stream compressor: reserve 810 (938 before)
+  PRUEFE_GLEICH(cypherdj::stellwerk::MAX_REGLER - tab().anzahl(), 28672 - NACH_INS - 3052 - BK_BREIT_MEHR - SPUR_FX_ZEILEN - SPUR_ZEILEN_NEU - PLUG_ZEILEN - STROM_KOMP_ZEILEN - MASCHINE_ZEILEN - SPUR_BK_HINTEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - CHAIN_ZEILEN);   // live stream compressor: reserve 810 (938 before)
   PRUEFE_GLEICH(tab().suche("spur/1/eq/tief"), tab().suche("spur/32/filter") + 1);   // the first sits right after the last filter row
   PRUEFE_GLEICH(tab().suche("spur/1/eq/tief"), n - SPUR_EQ_ZEILEN);
   PRUEFE_GLEICH(tab().suche("spur/1/eq/mitte"), n - SPUR_EQ_ZEILEN + 1);
@@ -1005,7 +1010,7 @@ FALL(spur_zeilen_kz2) {
 // Loop lane strip K1: spur/<n>/fx/{1,2,3} of the 32 arrangement tracks, 96 rows, the very last rows (behind the K7 rows; n outer, 3 rows each). Switches 0/1 without a ramp.
 FALL(spur_zeilen_fx) {
   PRUEFE_GLEICH(SPUR_FX_ZEILEN, 96);
-  const int n = tab().anzahl() - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - SPUR_BK_HINTEN - MASCHINE_ZEILEN - STROM_KOMP_ZEILEN - PLUG_ZEILEN - SPUR_ZEILEN_NEU - SPUR_FX_ZEILEN;
+  const int n = tab().anzahl() - CHAIN_ZEILEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - SPUR_BK_HINTEN - MASCHINE_ZEILEN - STROM_KOMP_ZEILEN - PLUG_ZEILEN - SPUR_ZEILEN_NEU - SPUR_FX_ZEILEN;
   PRUEFE_GLEICH(tab().suche("spur/1/fx/1"), n);
   PRUEFE_GLEICH(tab().suche("spur/1/fx/2"), n + 1);
   PRUEFE_GLEICH(tab().suche("spur/1/fx/3"), n + 2);
@@ -1026,7 +1031,7 @@ FALL(spur_zeilen_fx) {
 FALL(spur_zeilen_33_bis_128) {
   PRUEFE_GLEICH(SPUR_REGLER_SPUREN, 128);
   PRUEFE_GLEICH(SPUR_ZEILEN_NEU, 96 * 24);
-  const int ende = tab().anzahl() - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - SPUR_BK_HINTEN - MASCHINE_ZEILEN - STROM_KOMP_ZEILEN - PLUG_ZEILEN;   // strand 2 slice 2: the plug rows follow, then the stream compressor rows
+  const int ende = tab().anzahl() - CHAIN_ZEILEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - SPUR_BK_HINTEN - MASCHINE_ZEILEN - STROM_KOMP_ZEILEN - PLUG_ZEILEN;   // strand 2 slice 2: the plug rows follow, then the stream compressor rows
   PRUEFE_GLEICH(tab().suche("spur/33/fader"), ende - SPUR_ZEILEN_NEU);   // first row of the block
   PRUEFE_GLEICH(tab().suche("spur/128/fx/3"), ende - 1);                  // last row of the track block
   PRUEFE(tab().suche("spur/129/fader") < 0 && tab().suche("spur/129/fx/1") < 0 && tab().suche("spur/129/send/1") < 0);
@@ -1050,8 +1055,8 @@ FALL(spur_zeilen_33_bis_128) {
 // the core. Values as ins/bk/<n>/k<m> (linear 0..1, no ramp, everybody may), default 0.
 FALL(plug_zeilen_am_tabellenende) {
   PRUEFE_GLEICH(PLUG_ZEILEN, 128);
-  PRUEFE_GLEICH(tab().anzahl(), NACH_INS + 3052 + BK_BREIT_MEHR + SPUR_FX_ZEILEN + SPUR_ZEILEN_NEU + PLUG_ZEILEN + STROM_KOMP_ZEILEN + MASCHINE_ZEILEN + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));
-  const int ende = tab().anzahl() - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - SPUR_BK_HINTEN - MASCHINE_ZEILEN - STROM_KOMP_ZEILEN;   // the live stream compressor rows follow the plug rows
+  PRUEFE_GLEICH(tab().anzahl(), NACH_INS + 3052 + BK_BREIT_MEHR + SPUR_FX_ZEILEN + SPUR_ZEILEN_NEU + PLUG_ZEILEN + STROM_KOMP_ZEILEN + MASCHINE_ZEILEN + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) + CHAIN_ZEILEN);
+  const int ende = tab().anzahl() - CHAIN_ZEILEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - SPUR_BK_HINTEN - MASCHINE_ZEILEN - STROM_KOMP_ZEILEN;   // the live stream compressor rows follow the plug rows
   PRUEFE_GLEICH(tab().suche("plug/1/k1"), ende - PLUG_ZEILEN);
   PRUEFE_GLEICH(tab().suche("spur/128/fx/3"), ende - PLUG_ZEILEN - 1);   // plug/1/k1 sits right behind the previous last row
   PRUEFE_GLEICH(tab().suche("plug/1/k16"), ende - PLUG_ZEILEN + 15);
@@ -1075,7 +1080,7 @@ FALL(plug_zeilen_am_tabellenende) {
 // no index in front of them moves.
 FALL(plugi_zeilen_am_tabellenende) {
   PRUEFE_GLEICH(PLUGI_ZEILEN, 32);
-  const int ende = tab().anzahl();
+  const int ende = tab().anzahl() - CHAIN_ZEILEN;   // the chain rows follow
   PRUEFE_GLEICH(tab().suche("plugi/1/k1"), ende - PLUGI_ZEILEN);
   PRUEFE_GLEICH(tab().suche("spur/128/color/art"), ende - PLUGI_ZEILEN - 1);   // right behind the previous last row
   PRUEFE_GLEICH(tab().suche("plugi/1/k16"), ende - PLUGI_ZEILEN + 15);
@@ -1102,7 +1107,7 @@ constexpr int SPUR_1_FILTER_INDEX_VOR_K5 = 20082, SPUR_1_BK_1_INDEX_VOR_K5 = 190
 FALL(spur_bk_slots_17_bis_32_am_tabellenende) {
   PRUEFE_GLEICH(SPUR_BK_SLOTS, 32);
   PRUEFE_GLEICH(SPUR_BK_HINTEN, 1024);
-  const int ende = tab().anzahl() - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN);   // Link and clock task 6: the row clock follows the last bk row
+  const int ende = tab().anzahl() - CHAIN_ZEILEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN);   // Link and clock task 6: the row clock follows the last bk row
   PRUEFE_GLEICH(tab().suche("spur/17/bk/1"), ende - SPUR_BK_HINTEN);
   PRUEFE_GLEICH(tab().suche("spur/17/bk/64"), ende - SPUR_BK_HINTEN + 63);
   PRUEFE_GLEICH(tab().suche("spur/18/bk/1"), ende - SPUR_BK_HINTEN + 64);
@@ -1114,7 +1119,7 @@ FALL(spur_bk_slots_17_bis_32_am_tabellenende) {
   PRUEFE_GLEICH(tab().suche("spur/1/filter"), SPUR_1_FILTER_INDEX_VOR_K5 + VORN_WERKZEUG + BK_BREIT_MEHR);   // the new rows moved nothing
   PRUEFE_GLEICH(tab().suche("spur/1/bk/1"), SPUR_1_BK_1_INDEX_VOR_K5 + VORN_WERKZEUG + BK_BREIT_MEHR);
   PRUEFE_GLEICH(tab().suche("maschine/1/fill"), MASCHINE_1_FILL_INDEX_VOR_K5 + VORN_WERKZEUG + BK_BREIT_MEHR);
-  PRUEFE_GLEICH(tab().anzahl(), REGLER_N_VOR_K5 + VORN_WERKZEUG + BK_BREIT_MEHR + (cdj::PULT_MACHINE_PLACES - MASCHINEN_BEIM_PIN) + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN));
+  PRUEFE_GLEICH(tab().anzahl(), REGLER_N_VOR_K5 + VORN_WERKZEUG + BK_BREIT_MEHR + (cdj::PULT_MACHINE_PLACES - MASCHINEN_BEIM_PIN) + SPUR_BK_HINTEN + (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) + CHAIN_ZEILEN);
   for (int slot = 17; slot <= 32; slot++) {
     char p[32];
     std::snprintf(p, sizeof p, "spur/%d/bk/7", slot);
@@ -1128,11 +1133,11 @@ FALL(spur_bk_slots_17_bis_32_am_tabellenende) {
 FALL(color_art_je_kanal_zeilen_am_tabellenende) {
   std::vector<const char*> strips(std::begin(cdj::PULT_CONTAINER_PFAD), std::end(cdj::PULT_CONTAINER_PFAD));
   strips.insert(strips.end(), std::begin(cdj::PULT_BUS_PFAD), std::end(cdj::PULT_BUS_PFAD));
-  PRUEFE_GLEICH(tab().suche("clock"), tab().anzahl() - PLUGI_ZEILEN - 1 - FARBE_ZEILEN);
+  PRUEFE_GLEICH(tab().suche("clock"), tab().anzahl() - CHAIN_ZEILEN - PLUGI_ZEILEN - 1 - FARBE_ZEILEN);
   for (int i = 0; i < (int)strips.size(); i++) {
     char p[32];
     std::snprintf(p, sizeof p, "%s/color/art", strips[i]);
-    PRUEFE_GLEICH(tab().suche(p), tab().anzahl() - PLUGI_ZEILEN - FARBE_ZEILEN + i);
+    PRUEFE_GLEICH(tab().suche(p), tab().anzahl() - CHAIN_ZEILEN - PLUGI_ZEILEN - FARBE_ZEILEN + i);
     const ReglerDef& x = d(p);
     PRUEFE(x.rolle == Rolle::color_art_kanal && x.kanal >= 0 && std::strcmp(tab().kanal_name(x.kanal), strips[i]) == 0 && !x.nur_hand && !x.db && x.keine_rampe && x.ganzzahlig && !x.transport);
     PRUEFE_NAH(x.min, -1, 0);
@@ -1144,7 +1149,7 @@ FALL(color_art_je_kanal_zeilen_am_tabellenende) {
   for (int n = 1; n <= 128; n++) {   // the same per arrangement track, behind the strip rows
     char p[32];
     std::snprintf(p, sizeof p, "spur/%d/color/art", n);
-    PRUEFE_GLEICH(tab().suche(p), tab().anzahl() - PLUGI_ZEILEN - FARBE_SPUR_ZEILEN + n - 1);
+    PRUEFE_GLEICH(tab().suche(p), tab().anzahl() - CHAIN_ZEILEN - PLUGI_ZEILEN - FARBE_SPUR_ZEILEN + n - 1);
     const ReglerDef& x = d(p);
     PRUEFE(x.rolle == Rolle::color_art_spur && x.kanal == -1 && !x.nur_hand && !x.db && x.keine_rampe && x.ganzzahlig && !x.transport);
     PRUEFE_NAH(x.min, -1, 0);
@@ -1161,8 +1166,8 @@ FALL(color_art_je_kanal_zeilen_am_tabellenende) {
 // Link and clock task 6: the switch `clock` is the very last row of the table (no index moves), global, default off, everybody may write, no ramp, like keylock but off.
 FALL(clock_schalter_am_tabellenende) {
   const ReglerDef& k = d("clock");
-  PRUEFE_GLEICH(tab().suche("clock"), tab().anzahl() - PLUGI_ZEILEN - 1 - FARBE_ZEILEN);
-  PRUEFE_GLEICH(tab().suche("spur/32/bk/64"), tab().anzahl() - PLUGI_ZEILEN - 2 - FARBE_ZEILEN);
+  PRUEFE_GLEICH(tab().suche("clock"), tab().anzahl() - CHAIN_ZEILEN - PLUGI_ZEILEN - 1 - FARBE_ZEILEN);
+  PRUEFE_GLEICH(tab().suche("spur/32/bk/64"), tab().anzahl() - CHAIN_ZEILEN - PLUGI_ZEILEN - 2 - FARBE_ZEILEN);
   PRUEFE(k.rolle == Rolle::clock && k.kanal == -1 && k.deck == 0);
   PRUEFE_NAH(k.min, 0, 0);
   PRUEFE_NAH(k.max, 1, 0);
@@ -1176,7 +1181,7 @@ FALL(clock_schalter_am_tabellenende) {
 // Groove machines K4: maschine/<platz>/fill, platz = 1..the machine places of the table, the very last block (behind strom/16/komp/sc): global switch rows, default off, everybody may write, no ramp.
 FALL(maschine_fill_zeilen_am_tabellenende) {
   PRUEFE_GLEICH(MASCHINE_PLAETZE, cdj::PULT_MACHINE_PLACES);
-  const int ende = tab().anzahl() - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - SPUR_BK_HINTEN;   // the bk rows of slots 17..32 follow
+  const int ende = tab().anzahl() - CHAIN_ZEILEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - SPUR_BK_HINTEN;   // the bk rows of slots 17..32 follow
   PRUEFE_GLEICH(tab().suche("maschine/1/fill"), ende - MASCHINE_ZEILEN);
   const std::string letzter = "maschine/" + std::to_string(MASCHINE_PLAETZE) + "/fill", danach = "maschine/" + std::to_string(MASCHINE_PLAETZE + 1) + "/fill";
   PRUEFE_GLEICH(tab().suche(letzter.c_str()), ende - 1);
@@ -1195,7 +1200,7 @@ FALL(maschine_fill_zeilen_am_tabellenende) {
 FALL(strom_komp_zeilen_am_tabellenende) {
   PRUEFE_GLEICH(STROM_KOMP_ZEILEN, 128);
   PRUEFE_GLEICH(STROM_KOMP_FELDER, 8);
-  const int ende = tab().anzahl() - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - SPUR_BK_HINTEN - MASCHINE_ZEILEN;   // the machine fill rows follow
+  const int ende = tab().anzahl() - CHAIN_ZEILEN - (CLOCK_ZEILEN + FARBE_ZEILEN + PLUGI_ZEILEN) - SPUR_BK_HINTEN - MASCHINE_ZEILEN;   // the machine fill rows follow
   PRUEFE_GLEICH(tab().suche("strom/1/komp/an"), ende - STROM_KOMP_ZEILEN);
   PRUEFE_GLEICH(tab().suche("strom/1/komp/sc"), ende - STROM_KOMP_ZEILEN + 7);
   PRUEFE_GLEICH(tab().suche("strom/2/komp/an"), ende - STROM_KOMP_ZEILEN + 8);
@@ -1255,4 +1260,42 @@ FALL(tool_rows_and_machine_rows_follow_the_places) {
   }
   // the table holds the channels of the strips, master and cue and no more
   PRUEFE_GLEICH(tab().kanaele(), cdj::PULT_PLACES + cdj::PULT_BUSSE + KANAELE_NACH_STRIPS);
+}
+
+// Effect chains: appended behind plugi/2/k16, strip by strip (places in order, then master): slot 1 on and mix; slot n: bk/1..64, on, mix; then order. Global rows, everybody may write.
+FALL(chain_rows_at_the_end_of_the_table) {
+  PRUEFE_GLEICH(CHAIN_ZEILEN, 2010);   // ten strips x (4 x 2 switches and mixes + 3 x 64 knobs + 1 order)
+  const int first = tab().anzahl() - CHAIN_ZEILEN;
+  PRUEFE_GLEICH(tab().suche("plugi/2/k16"), first - 1);
+  int at = first;
+  for (int s = 0; s < CHAIN_STRIPS; ++s) {
+    const char* strip = s < cdj::PULT_PLACES ? cdj::PULT_CONTAINER_PFAD[s] : "master";
+    for (int n = 1; n <= cdj::PULT_CHAIN_SLOTS; ++n) {
+      char slot[24], p[40];
+      if (n == 1) std::snprintf(slot, sizeof slot, "%s", strip);
+      else std::snprintf(slot, sizeof slot, "%s.%d", strip, n);
+      if (n > 1)
+        for (int k = 1; k <= BK_REGLER_N; ++k) {
+          std::snprintf(p, sizeof p, "%s/bk/%d", slot, k);
+          PRUEFE_GLEICH(tab().suche(p), at++);
+          const ReglerDef& x = d(p);
+          PRUEFE(x.rolle == Rolle::bk_regler && x.kanal == -1 && x.vorgabe == 0.5f && x.min == 0.0f && x.max == 1.0f && !x.nur_hand && x.schalt_samples == 0);
+        }
+      std::snprintf(p, sizeof p, "%s/on", slot);
+      PRUEFE_GLEICH(tab().suche(p), at++);
+      const ReglerDef& on = d(p);
+      PRUEFE(on.rolle == Rolle::chain_on && on.kanal == -1 && on.vorgabe == 1.0f && on.min == 0.0f && on.max == 1.0f && on.ganzzahlig && on.keine_rampe && !on.nur_hand && on.schalt_samples == 0);
+      std::snprintf(p, sizeof p, "%s/mix", slot);
+      PRUEFE_GLEICH(tab().suche(p), at++);
+      const ReglerDef& mix = d(p);
+      PRUEFE(mix.rolle == Rolle::chain_mix && mix.kanal == -1 && mix.vorgabe == 1.0f && mix.min == 0.0f && mix.max == 1.0f && !mix.ganzzahlig && !mix.keine_rampe && !mix.nur_hand && mix.schalt_samples > 0);
+    }
+    char p[40];
+    std::snprintf(p, sizeof p, "%s/order", strip);
+    PRUEFE_GLEICH(tab().suche(p), at++);
+    const ReglerDef& o = d(p);
+    PRUEFE(o.rolle == Rolle::chain_order && o.kanal == -1 && o.vorgabe == 0.0f && o.min == 0.0f && o.max == 23.0f && o.ganzzahlig && o.keine_rampe && !o.nur_hand && o.schalt_samples == 0);
+  }
+  PRUEFE_GLEICH(at, tab().anzahl());
+  for (const char* p : {"deck/1.1/on", "deck/1.5/on", "deck/1.2/order", "bus/1/on", "fx/3/on", "master.1/mix", "deck/1.2/fader"}) PRUEFE_GLEICH(tab().suche(p), -1);
 }

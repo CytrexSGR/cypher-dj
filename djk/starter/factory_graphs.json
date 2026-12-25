@@ -1,0 +1,610 @@
+{
+ "amiga": [
+  "52e6524bbdebcc5c8504aca8087850b8559bbf02deadc5d8ee9365f5facc8ba7"
+ ],
+ "bass-acid": [
+  "f355396e66d2aed379b97d709eb6e652daa7ed0b22c274891a3d51db2f96c755"
+ ],
+ "bass-analog": [
+  "25a5b7cd863f2653c6d215f39424044521104f229c945901bb88fd3298fb1571"
+ ],
+ "bass-banddrive": [
+  "e14f450d0413ef33645063c544b9375b8efe30fbf5ea4f2ea4f053143acefd6f"
+ ],
+ "bass-fm": [
+  "a4bc772686d0e8ef8317df543f16c1d628141cb8f81e64837636b244b9018662"
+ ],
+ "bass-pluck": [
+  "c9cf6f40a0c50ea77516dd9da3e8b74f0291075716c82571022996ac1f66f749"
+ ],
+ "bass-reese": [
+  "0e5c2f45f959f753b52711a710358b771c402a218a1e00f2aea05207cb8d2ddd"
+ ],
+ "bass-rolling": [
+  "1c0000ec6dfb3828fc6b4c37bb68796730623e9f0c4f13000660b21b20628d28"
+ ],
+ "bass-sub": [
+  "26eff28f30a0bb30a56050d5a57646740396b3508eb50d1437d537d0caec300f"
+ ],
+ "bass-wobble": [
+  "0040d302401557267b4aa1dc7937fe7023cea3bce4fb3075fcb03e1c47ad33cf"
+ ],
+ "bass-wobble-mod": [
+  "fd918177763f1d47b8a4cda645c32d43cf9dda9deda2086c6d7918cb3300ef01"
+ ],
+ "bassmusik": [
+  "a6d8795d2977db8f527ef303da4df2d99c1d998ad304c86ff7febe9f617ae906"
+ ],
+ "chip-dreieck": [
+  "357e8c59bfddf8e09be6d1f7540e2f47dd6197fb864b6143350a9602bf14a5ae"
+ ],
+ "chip-puls": [
+  "732e653726e5700a137eb00d0ce90d4fd92cdd506b596d395fd461e426906476"
+ ],
+ "chip-rauschen": [
+  "476360bb664b8e427e0e068fe0fc688c1d6f07eb8c755efbc79a08e9b7c3c842"
+ ],
+ "diode-acid-bass": [
+  "d7e738d551b15bb4b42cc433c9f381c82617af2c3112ed4b36516579968e09ba"
+ ],
+ "diode-goa-linie": [
+  "30684d229ef0b6612189445f811704ded266ebf8ae852e6f6b1c037474222801"
+ ],
+ "drum-synth": [
+  "ce7910315b134cb39b1c4b605c7df6ed090046d3a6830e93a5fb52dd1909071f"
+ ],
+ "drums-808": [
+  "8de39bfab32a93302e57c14b66186472aa0806f71df473283322be0dd3630daf"
+ ],
+ "drums-909": [
+  "d92204595f1400e059cde9e70e735d6e5938b9c99283864d4a677a1cd2bd57d3"
+ ],
+ "drums-clap": [
+  "fd5eefe299cc1af80391e68a9e3b47ce7f09314fb7f35c1221295505dcdac923"
+ ],
+ "drums-cymbal": [
+  "73bfef6e8739ec238e16c83ef80547fa617a639df237f71e66eef8c9934bc650"
+ ],
+ "drums-hihat": [
+  "4a0671101a9207820f719965989f8b905276a0cc0be8bb300ead9576cc5f636b"
+ ],
+ "drums-kick": [
+  "9681289db497d39073fb48e84e92df05b215b874345b5bb0b61b24f13581475f"
+ ],
+ "drums-snare": [
+  "a90fb9bd58bf54e07e18de9767edbdc53da2ad126df8d0696672108677eeb66b"
+ ],
+ "falter-demo": [
+  "408f08741c1f39f27be07ed00f08af04304ed73bec2ae6dfaf15d011c1463a12"
+ ],
+ "fm-bass": [
+  "3b54f2f6e0f1d0656da32563cfcbd1981460eb89be5fa6c5bad32a77f9a44c45"
+ ],
+ "fm-epiano": [
+  "3b24a9dcde56282de2b5b5256484afd2d7775aab39943e333f45f35b9863847e"
+ ],
+ "fm-glocke": [
+  "96e1f2d29ac8f5cd3fbb0a705b71c6a5d78a1f6eb7d8216ec47641fca1dcaa32"
+ ],
+ "fm-lead": [
+  "3b548b6d767584be901bb8948b57525827215121c803f986a9c0bdd78902e7c3"
+ ],
+ "formant-neuro-bass": [
+  "31d0899a87d1626c5185b00dff1a40c83df116482c440b074f72b32b16ef2d77"
+ ],
+ "fx-bandecho": [
+  "c3ddeeae0d6afc08f5788ac80d9106a6b2f1d8692292c05be13edd24350b7642"
+ ],
+ "fx-breite": [
+  "7f123cd0b933c42daa6ace3aaa9d563cdbebaeecdb14d2dcd543772b897dbf9e"
+ ],
+ "fx-chor-drei": [
+  "93e74e8fd1f89578c52a797f58f29c173ffdd941661ad4607b7af20f42d25d6e"
+ ],
+ "fx-chorus": [
+  "63948744c68244f800ca47ac52fea86f81b6ab4575b098c95cff4e62be85c77e"
+ ],
+ "fx-crunch": [
+  "e5b9f02f63ed459664a30d90f4bd95fa4e026c5172bab272f94bcfca1e85d662"
+ ],
+ "fx-delay-sync": [
+  "715711266c4247bb1d1096bae0dc428994478aef748aa7cfd67b610213ecb93c"
+ ],
+ "fx-diatonik-acht": [
+  "359aa29421dd3cd415b8c3a5cafe8a049d7d8c5f40c0de9d11c54e7739720c04"
+ ],
+ "fx-diatonik-vier": [
+  "6ee5bcedc92968e8b0d102ee7e655db0534372eaa02d6c447bfd2895f675ce33"
+ ],
+ "fx-diode-acid": [
+  "70bd8366e9ac38858f31a3c687a03b8b1f4018d864269bd0a9133f9a7f45c8cc"
+ ],
+ "fx-downlifter": [
+  "5dd2cabf62d2c9c8219ebc080dcef7ea2c6094d2eaa85965ee9ccb89ec7fa5bb"
+ ],
+ "fx-drei-mikro": [
+  "9bdb39f2e6ec8de0b791fc59667fb9fac8009a8ff364df34ed7dc32fa2539adb"
+ ],
+ "fx-drive": [
+  "9dfbe63ad30e0d1022625aa2d2a5e2e4b992b05f7b2e7af248838ee99572ae0a"
+ ],
+ "fx-dynamik-wende": [
+  "e7ea2e4b0988d98a3e7d855c5368ed027af7b7c5380420d9a4c959ebbdbd5cca"
+ ],
+ "fx-echo": [
+  "a368b449199f602b20bf37a60d3b06518730b42a2f0ac9f2f1cfeb00b54fd248"
+ ],
+ "fx-echo-achtel": [
+  "5ee26a4a886287b1b1d47f9d37fcf4a2dba45d55060f24282d25fbc571335b00"
+ ],
+ "fx-eq-kerb": [
+  "6eaa615e4b8429590e575393ec1f7bc9c9f37731a68631bcffd577fb4f726567"
+ ],
+ "fx-eq-para": [
+  "4316b4db0fb58db9c6ecc67b1f4a79d407183ed8839fd24db06660c089419bcb"
+ ],
+ "fx-eq-pult": [
+  "c88cab4fa3580f9221f369eb92cc2056fc59eb41c09c3b6b688065a4812db961"
+ ],
+ "fx-eq4": [
+  "e1f4b7608256f750a8e283796451c4e3a4958888ea30c6906bf368940d89815c"
+ ],
+ "fx-fdn": [
+  "e8adcc7c04c6b0270755965ae0575f2cbac48a3d37fe04bd86bf12ff2eab3ed3"
+ ],
+ "fx-feder-physik": [
+  "10d26e62387508bad784fce6e55fb61c726834177f52b5aeda2b9a9c9d49ded8"
+ ],
+ "fx-federhall": [
+  "b8888ae7c5f8db975c2b10de2f02575f0bf3ad2e6097e0a0bcd0b3f4180ced1d"
+ ],
+ "fx-federtank": [
+  "8e083ad6150b121764205181698f3df8577bfe256ccd9dd7dd4627ba0d960a41"
+ ],
+ "fx-feinpitch": [
+  "443f76121d53b405dcc1aec36eb4f28891ecc83284c4dd2e0bf85fd1f4bf1e2c"
+ ],
+ "fx-filter-chaos": [
+  "5b1564380c07fbc2496709286ee3fb7e0bd24dcdd2e4ee9f75b96b76b2721ded"
+ ],
+ "fx-filter-fahrt": [
+  "0f8f40e7e1a7e90ad1ac985745bda0473b0d12e4aadece7d3a3ae4740d4e5541"
+ ],
+ "fx-filter-regler": [
+  "279717c08d13e6f6e024a64322df37326330781f89c0cdfb9e70a6b03182a7bc"
+ ],
+ "fx-filter-wobble": [
+  "e7525ddf7566701c2cab9157c0b20c49a569224d033d67c69dea06c8f634467e"
+ ],
+ "fx-filterbox": [
+  "4d795027d55636252f6cd53fa3670934a3517dfcd25fd16791aee609a2bcb257"
+ ],
+ "fx-filterstimmen": [
+  "54166ac5e8301b2013bf4f4261a8b546e71a40e5be65e34ff37a8b6a8e506eaf"
+ ],
+ "fx-flanger": [
+  "465addc461c5fb5b6da30f79315d1c4bca2a57c1cbbbff2d77c09e40ad7d3ada"
+ ],
+ "fx-flanger-klassik": [
+  "676c535b8857a713464e4f63d713da26b5e97a2d7611b487b981282f1ca587d3"
+ ],
+ "fx-flanger-sync": [
+  "3cf8ba4b709f4a87b467effc052bbf23aaf237c5074b49598d436ffd88298004"
+ ],
+ "fx-folger-filter": [
+  "38963fb65195b56c7ff3e44f7eab720954b111e0ed03e66681822fa7d2371b89"
+ ],
+ "fx-formant-sprech": [
+  "43a54f57678408493f499ebf5101285a2de728230d60198109943c3f76156d14"
+ ],
+ "fx-hall-schimmer": [
+  "15edba63806f387f0a19899d8ad9616730afe6656fa294d5ce4c83b87469c110"
+ ],
+ "fx-hall-stereoraum": [
+  "19ad0c7df722fd5a5f899f9d8e7f2547d974f620cfbfe612253cb6b73417cdab"
+ ],
+ "fx-hall-typen": [
+  "86c52b85d23e1e07a4fd634476553db5c8089720824854acf5d689033c6fc4c0"
+ ],
+ "fx-hall-weit": [
+  "25a1e2b4802f34f817a56742bc05c6debcbe2590e5e71e9a124a9b3035805628"
+ ],
+ "fx-hall-zerr": [
+  "ca0c3251b13b7bfea95e57a77dcf980436da68fd7170f32d5241f566da2909ae"
+ ],
+ "fx-harmonizer": [
+  "e2cad0b39f3662f7e6ce18e080834d85f8c297bc7750b58feaf30bee47cb1a08"
+ ],
+ "fx-impact": [
+  "4fff8dbb37682317afc86dba5c4ba21931c4d9c14f869aa50c1097a396193eba"
+ ],
+ "fx-kamm-metall": [
+  "dab9fe07fe1a0df7e441f4311e4af7ca9e952e9edfd870fbe86da50848f5fffb"
+ ],
+ "fx-kanalzug": [
+  "1dd186c21fcf08f6b2e227fac2b8bb664a7f7a8a164fec190fc212f980aa3d94"
+ ],
+ "fx-kanalzug-gross": [
+  "2e620b6f98010fd7215ca994214a5ba8dcba61f9df53ee2fdec4fcfd0c080bac"
+ ],
+ "fx-kennlinie": [
+  "265398f4664aee8969d9d4b77ecdede838db9a8dc32e505bd2cda777cbb5267e"
+ ],
+ "fx-labor": [
+  "e79d7a137eb53e5ec49e5dc7c06b33433b2b5a487f081d8691a62705bfcbd616"
+ ],
+ "fx-lofi-sp1200": [
+  "e1db4c0a2b19107ad0cf6ce69a98eca194cff20204026b526332fba1675026b7"
+ ],
+ "fx-micropitch": [
+  "d2c0b6f6551fe15678c409304d88bd83bcd24f4601ab5b6cb84f4bb64cb345ef"
+ ],
+ "fx-ms20-schrei": [
+  "a97efb2a544d163b9198adeb16de75d9e4a1e9d8ae10cb18ecdc499448a4a2de"
+ ],
+ "fx-multitap": [
+  "3c88af19a857991cd474b976f3ca49e730cc24727a6773188af37a6541b18cd7"
+ ],
+ "fx-noise": [
+  "1ab9ba205370392f9bbd35e3002f860a2e57ea536e581d95e8669cb57907babe"
+ ],
+ "fx-phaser": [
+  "eada0b8a5e56dd290e13ce1e2a6685a142af2594f6a73ca7070b97b3b0500bfc"
+ ],
+ "fx-phaser-klassik": [
+  "4cc3eda593e05ecaaa47be308f3c583173750ede595ccea3689b56d7a7d7fbcd"
+ ],
+ "fx-phaser-sync": [
+  "880d3c553d132a105b0d828663967a988b1e61b92be82e817591ec6350db8104"
+ ],
+ "fx-pitch-glatt": [
+  "5266b7cc9ef48ce3aaa122df32961fc245afbaaeb37390c465060153d2ddf692"
+ ],
+ "fx-pitch-glatt-dual": [
+  "f4c140d92280e085c6d96ff01a4af39b88072d96c2ce7a9bb12cf439c8ff3cda"
+ ],
+ "fx-pitch-roh": [
+  "5bc695e131cf6f6560ed4906fdbb0c1f290e0a0a3df7c7a4547c98c950a98399"
+ ],
+ "fx-pitch-roh-dual": [
+  "6d252764a9de249d0ec7840d6d64fe8b56e61c7a69ee56593f41d80fa70ca7c3"
+ ],
+ "fx-polaritaet": [
+  "c20452e1f797765b3f93eacdb047cbad7ea830effc7c3a3af8280c12f22676dc"
+ ],
+ "fx-remix": [
+  "e85f649fa9f7e3a257f3c464dcf0a96a6c39a73c6cbc28a9a5b3c8dbbf3dcf02"
+ ],
+ "fx-resonator": [
+  "3126a156fd5585296f8fe1a2d913c911df27a2d2eecfcdff0209dda08ea6044c"
+ ],
+ "fx-riser": [
+  "ce63ca8d80007379b0ce45a50a1b402e9644947abbec8e7f6fbb766c4d9ccfd2"
+ ],
+ "fx-roehre": [
+  "2a26292caca742d02d8792bafa1b169d562515c578de2e2a9096e518d45e4ed9"
+ ],
+ "fx-rotor": [
+  "40ee003dc79add46c47e3a69d04c2d94305aad86d38edf6841ff333d3b191408"
+ ],
+ "fx-rueck-pitch": [
+  "b1b2012f77977b5550f83224b504afaf4797ad41f142649fedf852ad75edf7ba"
+ ],
+ "fx-rueckwaerts": [
+  "8801df92af28ed5505db32a7944a94e1091f1db9d71d4e1247ad90665d6e0007"
+ ],
+ "fx-sem-fahrt": [
+  "00817f401ff0b7c6ddcce6826de4ccc0907da46940b5de3c505a80685b990dc6"
+ ],
+ "fx-sh-filter": [
+  "f9d1fd250f0749686c4ee90090ef89e998852a426f6768342b33c82e8957697e"
+ ],
+ "fx-shimmer": [
+  "a1a324318c6e2b86099b00b8837eb33600cea3c3ef8d2bb96369c8f42eb2e1a1"
+ ],
+ "fx-space": [
+  "5318f25a53299a173a74169de795b38e420511928e4abda02af3f99f358ac1cb"
+ ],
+ "fx-takt-pump": [
+  "8f8d8aae2158e0429166f3feb6180bf56668188cc1cac275b71a6c6ea7baec9e"
+ ],
+ "fx-taps": [
+  "9e9ff5d4b17b8bfb3a57345a2482a6f101c5086efad9b025c8f4f3652d491846"
+ ],
+ "fx-texture": [
+  "244bc6d0a777ea7d914b41ce46c8d5cc03ebae02457c89dfead3f7f3b4845126"
+ ],
+ "fx-tremolo": [
+  "1b4f042c05d94af00f8292cd2360146902bdf595ef62c8390ad1484dde21fb8b"
+ ],
+ "fx-tremolo-fm": [
+  "88346d3a950ad65dc9900774303da84df7d79551e025b26510f6ab7b147d512c"
+ ],
+ "fx-vocoder-robot": [
+  "bfa14e2ee53c7961aacb75b1e86106484a74b87ba7bc07721c30ef45e486f508"
+ ],
+ "fx-wahl-filter": [
+  "67a96fc26c9a228e16356b7494f7de409b87a85e7784bcedddf5d09a896200df"
+ ],
+ "fx-werkbank": [
+  "a6029edafa0d697f4ca15c7ad06f9bcefa5190120322d01c6c9a5704cff83a33"
+ ],
+ "fx-zeitausgleich": [
+  "2215357883f8a08e31c9e8f2f42714e9489ef76db759d18536a5ab064cfaa849"
+ ],
+ "fx-zerrstufe": [
+  "fbc153b85d0af6f8f72427c9327b33eed85c4a644f00924c807c7331dae08532"
+ ],
+ "gated-hall-snare": [
+  "b7b41938e2e1cc4e497491e440ae44ccecbbf9b506e9228ecc82dd5be2f04b72"
+ ],
+ "goa-blubber-lead": [
+  "e546765e542f2e94b07462994f6f08900f2845e2e76735dc0e1ca476e0616eaf"
+ ],
+ "granular-drone": [
+  "ae4efa99c337343127466554a4da82cd6006b4df4e2a3bd5f8e2a7c388480745"
+ ],
+ "granular-pad": [
+  "a0207908643ee9ce0836873958888208b8e47063908580cc111576432187de13"
+ ],
+ "granular-textur": [
+  "dadec2fa2183668cacad8065f12d730f40a826c4479a3031e67c53bd5f568123"
+ ],
+ "hartsync-bass": [
+  "ef1d1126055ab14bbe91c4a3ba77d5d1cfbbc6539f9582a056f8d682dad9ae13"
+ ],
+ "hartsync-lead": [
+  "79d063c71d220c974c228651f82020d50c4abdb4df623886222d5b25dafd98bd"
+ ],
+ "hartsync-pad": [
+  "25e4506f756b15d320c34c1ab5aefc966e8a377431288df31d0513e6fba03082"
+ ],
+ "juno-pad": [
+  "f56c37a7ca9400f73d50f9c8963af24581994bdbf641202f2734353d8c1099cf"
+ ],
+ "juno-pad-dyn": [
+  "cf132e20a85ffdd8d79077702acc1f66e9df3cbd6f7ae69678a009b3e1d216a6"
+ ],
+ "juno-pad-echo": [
+  "96a57b054e57a2504ad154dc3c9354ce5e810d6849d51825d11266f1e1f4f66e"
+ ],
+ "juno-pad-hall": [
+  "9b70f7938f7dd64d021d0f4e988acb3943690c96d957d679a77525f4b9c133d5"
+ ],
+ "kamm-goa-zupf": [
+  "3080cd7e33eb1a6ef64425b7d0b69d33bdf17c3799949d6468e70103e1578c7e"
+ ],
+ "keys-bell": [
+  "bccdc41e168edda456d12444af2818f8374ab00ad79f4a789e001f423c231144"
+ ],
+ "keys-chord": [
+  "1e8076712d7923cab88306fbe84c198622449d048d91d2e3dc02f816330a85bc"
+ ],
+ "keys-electric-piano": [
+  "da59f32475e71caa878ae3d9f6fce39b8568fe5d7b3155187ccdac2e776c8f27"
+ ],
+ "keys-mallet": [
+  "dfeb52f8a09c38203ac64986ca22834a5b44cff6a42c324645ebe71cbcbe74a6"
+ ],
+ "keys-organ": [
+  "735c55860d795b3dc65c46035f5d2fce0e063c6e3bd9c1460958217d33de37c2"
+ ],
+ "keys-piano": [
+  "91064c99ed845f3c0a989266374141e55b0ced0cea38605f0917749635c7ecf9"
+ ],
+ "kick-synth": [
+  "d9bd8c584e30cc0bda2337b5355570936a15af5c5749730eaff97cb6e9a57408"
+ ],
+ "labor": [
+  "5a6797ae20123b3fee2867ca1777af18eac08ee2820dbecb99bd43f8eac5c6f0"
+ ],
+ "lead": [
+  "16e0b76db280ea497ee6b0f66c1ea35096569b4a1773c61056700f9972f0ee4d"
+ ],
+ "lead-acid": [
+  "71ce43d3c367d7469468a5b319aa49d3595e7f3cbb74188fc4dd756a411d2993"
+ ],
+ "lead-arp": [
+  "f53b4706168dd2e6f286592402111e392aaf83a4569d80241b267259b46a0db8"
+ ],
+ "lead-fm": [
+  "0fe36a208e510ab9858bb93ec969d456f5d163abaa3a436726bdba67e9c1921f"
+ ],
+ "lead-mono": [
+  "33bd0645e49914d7bb47b161f8cd6bce080cf8a45ad3a2a89513642fd593e4fd"
+ ],
+ "lead-poly": [
+  "c01fabf6a6972bcc34cad39d3ffd9f765f472a82f771519be60142396c856e23"
+ ],
+ "lead-supersaw": [
+  "a1bfb707be680e8aa0f944942ce40ecb6656befba527961443e9e42f3062fff1"
+ ],
+ "lead-sync": [
+  "a91a147fc20485da44811aeaa7f972cc37e5bfbf43e0a2c8fe2e39b2c8f927b7"
+ ],
+ "lowline-stimme": [
+  "b78b0b92cceaba1b8fe0c614d81b7a17cf3da17e9e080a9316ebb37d345f13d5"
+ ],
+ "metall-crash": [
+  "725bda863d4ca6c682d67ed535b5893f67e1e0370fe93999fcc1fbec112898c5"
+ ],
+ "metall-hihat": [
+  "2c3c545cb8c8c1599b43311e648562662d3ab4cf6d6b2c04d9a4ee4f12cbc122"
+ ],
+ "metall-ride": [
+  "9895d729e84b97ca83b61b37e10a493d1a2664aae03d84e1ba7a1d724b88b22b"
+ ],
+ "ms20-bass": [
+  "7e4a8a3cffcf1349650a37c3b3e976315e739d95e7a37a0a8daa50dba35df76a"
+ ],
+ "ms20-goa-lead": [
+  "71f4a1256cb1d106b99278e27529e2001c67601c5a0929a3c37bc37a4e0405a8"
+ ],
+ "mseg-neuro-bass": [
+  "1f6971279b22118877c57a81d0fdb01f73e89d6c07c147e74050c49ffceb6417"
+ ],
+ "pad-analog": [
+  "ed4f2a89a58a2ebd6794c2576ab5ce662c2a39c26fbccbc77332e5252a9300a3"
+ ],
+ "pad-atmosphere": [
+  "d7d8b4fa237c430bddaef74a3a9386a327c14c488f2ee68172fcb08e4b2d27c2"
+ ],
+ "pad-choir": [
+  "eb56c1045db01e802e8df190b119e632d677f1e73915b684c805a3ad46ce9dac"
+ ],
+ "pad-drone": [
+  "99f4e18820ba46e219a0d50ddb35a052dd40ce4114c408e2e231efb570c71fa8"
+ ],
+ "pad-granular": [
+  "78fb3f7c0ccc9ea8568c1ec4aa5458c4d49c05fd5dbd7cff4e9d9cb52ca65647"
+ ],
+ "pad-jitter": [
+  "51222a28c3376572bd4a258b7ac155b3f7f4e897690f2c6007988c7ddd3f3d58"
+ ],
+ "pad-strings": [
+  "827af83a1380bf7ec29283e8f507f5b71293ad2ede0704afd0b5bb66ee9654e3"
+ ],
+ "percussion-conga": [
+  "423de0c180f4b1a3b7c268461a15cb0caeec4f52e659b490f7d71fe05cbbc3a0"
+ ],
+ "percussion-metallic": [
+  "4b74cd331d8689017fbb6e11f6783ccf1c941c5493e1b9b342f479d44a9ac590"
+ ],
+ "percussion-rim": [
+  "30fc928c06ff7b85f07cdbb564388ab9c02e14aec6da20f65b94353a5b07ddc8"
+ ],
+ "percussion-shaker": [
+  "abc8ca346820426238617caf0ba30fa924e4ed01fec4bbf109fa8af4f219ea02"
+ ],
+ "percussion-tom": [
+  "c06e260c801db47adc210f5bc5844b85fbd81c32b4566995d13365e18557409d"
+ ],
+ "pluck-mallet": [
+  "4e2b63689ee7fb30b262ece58f624bdb30b579657b1e70a7206033b646a0dc01"
+ ],
+ "pluck-stab": [
+  "f663034e1895827315c9209c895b78effa76f25bc882787c146efbce9f056855"
+ ],
+ "pluck-string": [
+  "a97c3359d0a3557e1b56c1f06389dbd15c6de4907fe3cc5e5224a700da05c219"
+ ],
+ "pluck-synth": [
+  "dce79bf737e327125411680b1fbafc58c1d62e16906c7c39e6743c749327b3e5"
+ ],
+ "rawline-stimme": [
+  "0c200bbb7664e916c36993a461cad84d1583c3db46b81bf454a6fae86d215420"
+ ],
+ "resonator-conga": [
+  "dfa679cc59a0877dc63e069275f4cece77539ac5cc2a252b06947a112eda31d4"
+ ],
+ "resonator-glocke": [
+  "a76925406ee655bef0cd776975bacdd999eff1f48b1577abc93181bc59716704"
+ ],
+ "resonator-marimba": [
+  "03076c0c2a7047bfcc115cd47bbba54208f175f29600e898fae24c8bf0a4745e"
+ ],
+ "resonator-metall": [
+  "00d6c90ba651bc573e906fd2e16d1be3737376ba195baea731319ec6d11c45fb"
+ ],
+ "roehre-lead": [
+  "192036e53774c1cc0cb5fd9576f3ea19f4d9400a10a03284b9d27c56e3e48aea"
+ ],
+ "rueckkopplung": [
+  "d98107fa7562f7bf5cbb9fbaa9d6a19c192cb74a2ddabc85475f0810ab694802"
+ ],
+ "saege-ladder": [
+  "aa4d8a720e331cc6bb8aa8181225e46e0734de4d76d776497a812ab43eb3a61e"
+ ],
+ "saite": [
+  "bc8c4f63416398a4ea5d05bffd9809485f3eba8ccdb130fddfa87cd9cd662607"
+ ],
+ "saite-gitarre": [
+  "ad18fa9b1a0bb48b3dce891631843c8ad5f7158aefadce2c187da0588a3af26f"
+ ],
+ "saite-harfe": [
+  "52c0bb052b1051e2dfaafa4299d98c31bf897b6950d9eb51a2813d4e355378fe"
+ ],
+ "saite-karplus": [
+  "6088b9a524da5319873c6adb734128da23aa2490318874e328819d9670eb16fd"
+ ],
+ "saite-klavier": [
+  "1cd2ada118aa5beb743bbd9b798156cf77bfbc4c1ce15573015247c84c7e5b51"
+ ],
+ "sampler-fairlight": [
+  "924712468ccce0265c8253d714d4af05c18c75cb55a27137ae96f886cd9389b9"
+ ],
+ "sem-house-akkord": [
+  "090b190d497a14fce06e92502f3d5083db11bf689a40cb2854d492a1e3561844"
+ ],
+ "sem-pad": [
+  "c6a59d6f3ba283dfd04d0439aabed7f8633b4df897446340f6e364ec1ac0f7df"
+ ],
+ "space-kammer": [
+  "01c77092de5112fbf33c516b3ae214b8e9abbffe3238b34546bb1de136539cad"
+ ],
+ "space-platte": [
+  "b8de39ddefb07be01c49922960ae38ab7b2f31de402b68f1ab7f9922701fa4b4"
+ ],
+ "space-raum": [
+  "b64c4963685c06c26e72bc78479bff7993894f84f5e080dc935bc82fa410cdc8"
+ ],
+ "synth-golem": [
+  "cda696748bdbf90ff4e76b913cd87f56162a076a645ffcc2649636626af19e3d"
+ ],
+ "synth-greif": [
+  "efc011ac0c5eb33d1cba28ca4d078ca4d916d01b508a3d673ed3e8d1fed554ba"
+ ],
+ "synth-greif2": [
+  "4d60ed0efa19e4a8813239043277ddbf30b4eb986c9806743c449b594865f6d6"
+ ],
+ "synth-hydra": [
+  "e51203b56ba576c3825a9e153ea53eb9a5c18b38c35e930b7c6a67f4d9b51a61"
+ ],
+ "synth-kraken": [
+  "95102628e45eb785c44ec83e037b7c1d925c38ff43463da3c2b5436eae03ea2a"
+ ],
+ "synth-mono": [
+  "b7fa9de709f94b6f4bde1e67cc7d2d3fca7b09fd4608f9974a87e49defacf813",
+  "b129eed61345a18def7bd4b06df64034b69ec2f4eb0bc8725596a7ba025ec0ae"
+ ],
+ "synth-neuro": [
+  "ce426f449128073266b3be10889f96aba85a9eab446689ce7c59581ebf1ee429",
+  "ebc30a1399f857ecb6bfc61265234c9ca9f38252265add7cbfbc45b9b46be216"
+ ],
+ "synth-phoenix": [
+  "72f54271863bde898d5177ce3fbf59a85e6c10adee324701aa2f5f6d5d294d40"
+ ],
+ "synth-poly": [
+  "c7c06167c2176de235c923c91aa091ab03e92cb9214f7d46b26a74d2994b95fd"
+ ],
+ "synth-sylphe": [
+  "f2b1b60d83fe77dc975c66f06a58cde1853eb38580d0d70e5b922fb53bdc7075"
+ ],
+ "takt-stimme": [
+  "f4c40d3aa48382979fe65886628a387158d809197ea3cb9bca5c48a48ff75497"
+ ],
+ "vcsl-grand-piano": [
+  "4a964261560c0147976692040549a1aa6d6773fbfb267264f4676eef50822030"
+ ],
+ "vcsl-harpsichord": [
+  "7589748cb7f2ba7b7ac03f9bb87b5a76e18d78e63da826dc27a67ea1b363a691"
+ ],
+ "vcsl-pipe-organ": [
+  "6c5a801d8b36fb8b1da6e2f9c4dbe82febed8889a116e13512555e6b07581969"
+ ],
+ "vcsl-upright-piano": [
+  "2c33ea34f3e01bc70ddb97b9250c0cc9928c030cf11ab5983119fdeec233311c"
+ ],
+ "vcsl-vibraphone": [
+  "64d655c4e123ab3554b05fddfaae0b53c0d2953ed8b182df9002f47939bbe1a9"
+ ],
+ "wavetable-chor": [
+  "7c31a1cb8f393669af1f6f8f931e104b245eaccc634e326924b2d0240eaf5564"
+ ],
+ "wavetable-reese": [
+  "5e91ea05a084d0c099e1f7cc4b3ad00fb97d6c0a8d1e43c09c23a27d0e45321f"
+ ],
+ "wavetable-supersaw": [
+  "601a0fe1ed94534aaefb1da477c8df41d2ec54aa204f9a5109b4e1eee246c4d8"
+ ]
+}

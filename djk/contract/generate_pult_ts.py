@@ -5,7 +5,8 @@ import json
 import re
 
 from generate_pult_page import page_lines
-from generate_pult_source import FADER_CLOSED_DB, FIXED_PLACE_KINDS, KOPF, PultFehler, _q, kanten_liste, range_max
+from generate_pult_source import (CHAIN_SEPARATOR, FADER_CLOSED_DB, FIXED_PLACE_KINDS, KOPF, PultFehler, _q, chain_extra_slots, chain_strips, kanten_liste,
+                                 range_max)
 from generate_pult_tables import ALIAS_PREFIX, INPUT_PAIR_PREFIX, STREAM_PREFIX, _enumerator, _mix_starts, envelope_slots, mask_layouts, rec_table
 
 
@@ -217,6 +218,8 @@ def _ts_additions(d: dict, typed: bool) -> list[str]:
           export_const("pultPlayerNumbers", list(range(1, d["players"]["count"] + 1)))]
     for a in kinds:
         z.append(export_const(f"pult{a.capitalize()}Places", [i for i, x in enumerate(c, 1) if x["kind"] == a]))
+    z += [f"export const pultChainSlots = {d['chain_slots']};", export_const("pultChainSeparator", CHAIN_SEPARATOR),
+          export_const("pultChainStrips", chain_strips(d)), export_const("pultChainExtraSlots", chain_extra_slots(d))]
     z += [export_const("pultBusNumbers", list(range(1, len(d["busse"]) + 1))), export_const("pultSendNumbers", list(range(1, len(d["sends"]) + 1))),
           export_const("pultServices", d["dienste"]), export_const("pultStreamNumbers", numbers),
           export_const("pultStreamKind", {str(n): kind_of[n] for n in numbers}),

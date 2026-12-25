@@ -40,13 +40,15 @@ that was taken away.
 
 `szene sichern {name}` stores the whole live state (patterns with their phase offset, mixer, graphs, Surge sounds, FX, your
 loops, the groove machines); `szene laden {name, takte}` brings it back on the next bar (`takte` 0..16 ramps the continuous mixer values) and
-saves `_vor_laden` first, so `szene laden _vor_laden` is the undo.
+saves `_vor_laden` first, so `szene laden _vor_laden` is the undo. Effects and instruments the scene does not have are taken
+off their channels and named in `graphen_entfernt`: tell the human. After a restart of the studio one load brings everything
+back; `later {rows, takt}` in the answer counts the knobs that follow from that bar.
 
 **Groove machines in a scene** (`aufbau` holds them too): the save says in `machines_text` what it has, per place the box, the
 running pattern, the knobs and the strips. A load leaves a machine that lies and runs as saved running without a break,
 writes edited patterns back into the same machine, puts a missing machine on its place, and launches only what differs, on
 the next downbeat. It never swaps or removes a sounding place (strip open and a pattern running): that place is listed under
-`ausgelassen` as `maschine/<place>` with `platz_offen`, machine and strip stay as they are. To get the stored machine
+`ausgelassen` as `maschine/<place>` with `platz_offen`, machine and strip stay as they are, the effects on the strip too. To get the stored machine
 there, close the strip (a ramp) and load again. A closed strip of a restored machine opens with the load (over one bar when
 `takte` is 0). A running track that still holds machine targets on those places is named in `hinweise`: it will change what
 you just restored, so `spur_stopp` it first if the scene should stay. A scene saved before this has no machines and leaves

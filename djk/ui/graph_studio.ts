@@ -32,8 +32,8 @@ export function studioPult(projekt: Projekt | null, regler: Record<string, numbe
   const knoten: StudioKnoten[] = pultContainerPfad.map((pfad, i) => {
     const p = plaetze?.[i];
     const g = p && 'gruppe' in p ? sucheGruppe(projekt!, p.gruppe) : undefined;
-    const typ = p?.typ ?? 'leer';
-    return { id: CONTAINER_IDS[i], art: 'container', name: typ === 'leer' ? 'empty' : g ? `${typ} ${g.name}` : typ, platz_ids: [pfad],
+    const typ = p?.typ ?? 'leer', word = typ === 'maschine' ? 'machine' : typ;   // stored values stay, the person reads English
+    return { id: CONTAINER_IDS[i], art: 'container', name: typ === 'leer' ? 'empty' : g ? `${word} ${g.name}` : word, platz_ids: [pfad],
       info: { pfad, typ, ...(g ? { gruppe: g.id } : {}) } };
   });
   pultBusPfad.forEach((b, i) => knoten.push({ id: b, art: 'bus', name: `Bus ${i + 1}` }));

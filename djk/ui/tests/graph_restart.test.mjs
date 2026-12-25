@@ -422,3 +422,21 @@ test('kern restart: restarts inside the guard keep the plan and restore it once 
   assert.equal(log.filter(fx3Zuweisung).length, 2);
   assert.equal(log.filter(fxEinheit).at(-1).felder.art, 5);
 });
+
+// The project restore loads the saved sound of a project channel itself. A channel whose graph was swapped since the save is not the saved sound:
+// it is in the server's plan, so the swapped graph comes back, and the server keeps the map from before it cleared it for the project restore.
+test('kern restart: a project channel that holds another graph than the saved one is restored from the server\'s own map', async (t) => {
+  const s = await stapel(t);
+  s.neustart(1);
+  lebt(s.muster, 5); lebt(s.muster, 6);
+  await s.lade({ kanal: 'erz/5', name: 'inst' });
+  await s.lade({ kanal: 'erz/6', name: 'inst2' });
+  const offen = s.o.proj.zugang.offen;
+  t.after(() => { s.o.proj.zugang.offen = offen; });
+  s.o.proj.zugang.offen = () => ({ projekt: { baukasten: [{ id: 'erz5', graph: 'inst' }, { id: 'erz6', graph: 'inst' }] } });
+  assert.deepEqual(s.o.boxFxSchnappschuss().graphen.map((g) => [g.kanal, g.name]), [['erz/6', 'inst2']]);
+  s.o.proj.zugang.offen = offen;
+  s.neustart(2);
+  assert.deepEqual(s.o.graphenVorNeustart, { 'erz/5': 'inst', 'erz/6': 'inst2' });
+  assert.deepEqual(await s.geladen(), {}, 'the live map is cleared as before');
+});

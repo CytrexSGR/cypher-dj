@@ -74,7 +74,7 @@ test('KI-Stopp (Spec 2.12, 3.5): Cypher legt kein Projekt an und öffnet keins (
 
 // --- P2 (Spec 6.21): Wiedergabe-Nummer entscheidet, wer beim Mixer gewinnt -----------------------------------------------------------------
 
-test('P2 Wiederanlauf (gleiche Nummer): keine neue Wiedergabe, bekannte Spur-Regler nicht gesetzt; Ist-Werte als EINE Änderung "Mixer nach Wiederanlauf" (Quelle andreas), undo-fähig', async (t) => {
+test('P2 Wiederanlauf (gleiche Nummer): keine neue Wiedergabe, bekannte Spur-Regler nicht gesetzt; Ist-Werte als EINE Änderung "Mixer after restart" (Quelle andreas), undo-fähig', async (t) => {
   const { z, nr } = neustart(t);
   z.s.ereignis('/zustand/arr', arrNr(nr));
   ist(z.s, 'spur/1/fader', -12); ist(z.s, 'spur/1/mute', 1); ist(z.s, 'spur/2/pan', 0.25);   // Handgriffe während des Server-Ausfalls
@@ -86,8 +86,8 @@ test('P2 Wiederanlauf (gleiche Nummer): keine neue Wiedergabe, bekannte Spur-Reg
   const sp = r.j.projekt.spuren;
   assert.deepEqual([sp[0].fader_db, sp[0].mute, sp[0].solo, sp[1].pan, sp[1].fader_db], [-12, true, false, 0.25, 0], 'unbekannte Ist-Werte (solo) bleiben, wie sie sind');
   const v = z.s.verlaufListe().j;
-  assert.deepEqual(v.map((x) => [x.art, x.quelle, x.label]), [['aendern', 'andreas', 'Mixer nach Wiederanlauf']], 'genau ein Eintrag');
-  assert.ok(z.k.verteilt.some((x) => x.a === 'proj' && x.f.label === 'Mixer nach Wiederanlauf' && x.f.quelle === 'andreas'));
+  assert.deepEqual(v.map((x) => [x.art, x.quelle, x.label]), [['aendern', 'andreas', 'Mixer after restart']], 'genau ein Eintrag');
+  assert.ok(z.k.verteilt.some((x) => x.a === 'proj' && x.f.label === 'Mixer after restart' && x.f.quelle === 'andreas'));
   // Negativ-Kontrolle: stimmen die Ist-Werte mit dem Projekt überein, entsteht kein Eintrag
   const { z: z2, nr: nr2 } = neustart(t);
   z2.s.ereignis('/zustand/arr', arrNr(nr2)); ist(z2.s, 'spur/1/fader', 0);

@@ -66,7 +66,7 @@ export function pluginsBereich(ctx: BereichKontext, index: PluginIndex, zugang: 
     return [...eigen.filter((r) => r.quelle !== 'paket'), ...datei, ...eigen.filter((r) => r.quelle === 'paket')];
   };
   const eigner = (q: http.IncomingMessage, a: http.ServerResponse): boolean => {
-    if (ctx.quelle() !== 'andreas') { abgelehnt(a, 403, 'nur_andreas', 'Only Andreas may change the plugin folders.'); return false; }
+    if (ctx.quelle() !== 'andreas') { abgelehnt(a, 403, 'nur_andreas', 'Only the human may change the plugin folders.'); return false; }
     if (pfadeOpt.port !== undefined) {   // a POST has passed the Origin check (fremdePost); the Host check closes DNS rebinding
       const host = String(q.headers.host ?? ''), p = typeof pfadeOpt.port === 'function' ? pfadeOpt.port() : pfadeOpt.port;
       if (host !== `127.0.0.1:${p}` && host !== `localhost:${p}`) { abgelehnt(a, 421, 'falscher_host', 'Open the page as http://127.0.0.1:<port>/ to change plugin folders.'); return false; }

@@ -13,6 +13,10 @@ import { json } from '../http/transport.ts';
 import { registerBereich } from '../areas/controller/register.ts';
 import { REGLER } from '../../conductor/src/controls_info.ts';
 import { VERHALTEN_PFADE } from '../verhalten/targets.ts';
+import { GRAB_PATHS, LIFE_PATHS, LOOP_EDGE_PFADE, PLAN_NOT, SWARM_KNOB_PATHS } from '../areas/learn/targets.ts';
+import { SNAP_TARGETS } from '../areas/snap_back/targets.ts';
+import { DESK_TARGETS } from '../areas/desk/targets.ts';
+import { THROW_PATHS } from '../areas/lernziele/send_throw.ts';
 
 const kern = (geraet, eintraege, leds = []) => JSON.stringify({ version: 1, geraet, quelle_port: 'x', eintraege, ...(leds.length ? { leds } : {}) });
 const cc = (kanal, nr, ziel, kurve) => ({ nachricht: { typ: 'cc', kanal, nr }, ziel, art: 'absolut', ...(kurve ? { kurve } : {}) });
@@ -37,6 +41,8 @@ const hole = async (url, p) => { const r = await fetch(url + p); return { code: 
 
 // a module sits on a place with a player only
 const MODUL_PLAETZE = pultPlaceIds.filter((_, i) => pultContainerPlayer[i] !== null);
+
+const LIFE_KEYS = LIFE_PATHS.filter((p) => !p.endsWith('/amount'));   // LIFE itself is a knob, KEEP and AGAIN are keys
 
 test('register: roles, order, edges, LEDs and the broken fixtures of the folder', async (t) => {
   const { url, ordner } = await stapel(t);
@@ -167,10 +173,13 @@ test('register/ziele prefix: switches and deck actions come with their art, the 
   assert.deepEqual(d1.slice(0, 18).map((z) => z.pfad), ['play', 'cue', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `hotcue/${n}`),
     'loop', 'sprung_plus', 'sprung_minus', 'roll/0.25', 'roll/0.5', 'roll/1', 'roll/2', 'slip'].map((x) => `deck/1/${x}`));
   const alle = (await hole(url, '/register/ziele?prefix=')).j;
-  assert.equal(alle.ziele.filter((z) => z.art === 'aktion').length, 78);
+  assert.equal(alle.ziele.filter((z) => z.art === 'aktion').length, 78 + LOOP_EDGE_PFADE.length + DESK_TARGETS.length - 1 + LIFE_KEYS.length + THROW_PATHS.length + GRAB_PATHS.length + SNAP_TARGETS.length + [PLAN_NOT].length,
+    'every dub desk target but the morph fader is a held key, and KEEP, AGAIN, the held send throws, GRAB, SNAP BACK and the NOT of the plan are keys');
   assert.equal(alle.ziele.filter((z) => z.art === 'aktion').map((z) => z.pfad).slice(0, 3).join(), 'deck/1/play,deck/1/cue,deck/1/hotcue/1');
-  assert.equal(alle.gesamt, REGLER.size + 72 + 2 * MODUL_PLAETZE.length + 6 + VERHALTEN_PFADE.length, 'every control of the table plus the 18 deck actions of four decks plus the two blend targets per place plus the 6 live recorder actions plus the behaviour targets');
-  assert.deepEqual((await hole(url, '/register/ziele?prefix=master')).j.ziele.filter((z) => z.art === 'schalter').map((z) => z.pfad), ['master/pfl']);
+  assert.equal(alle.gesamt, REGLER.size + 72 + 2 * MODUL_PLAETZE.length + LOOP_EDGE_PFADE.length + 6 + VERHALTEN_PFADE.length + DESK_TARGETS.length + LIFE_PATHS.length + THROW_PATHS.length + GRAB_PATHS.length + SNAP_TARGETS.length + SWARM_KNOB_PATHS.length + [PLAN_NOT].length,
+    'every control of the table plus the 18 deck actions of four decks plus the two blend targets and loop IN / OUT per place plus the 6 live recorder actions plus the behaviour targets, the dub desk, LIFE, the held send throws, GRAB, SNAP BACK, the two knobs of the swarm and the NOT of the plan');
+  assert.deepEqual((await hole(url, '/register/ziele?prefix=master')).j.ziele.filter((z) => z.art === 'schalter').map((z) => z.pfad), ['master/pfl', 'master/on'],
+    'on: the switch of the first slot of the effect chain');
   assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2/pfl')).j.ziele.map((z) => [z.pfad, z.art]), [['deck/2/pfl', 'schalter']], 'a single switch is its own prefix');
   assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2&q=cue')).j.ziele.map((z) => z.pfad), ['deck/2/cue', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `deck/2/hotcue/${n}`)], 'q still filters inside a prefix');
 });
@@ -178,7 +187,8 @@ test('register/ziele prefix: switches and deck actions come with their art, the 
 test('register/ziele prefix=modul lists the blend targets of Drums and Bass for every place that holds a module, found by q too', async (t) => {
   const { url } = await stapel(t);
   const roh = (await hole(url, '/register/ziele?prefix=modul')).j;
-  assert.equal(roh.gesamt, 2 * MODUL_PLAETZE.length + VERHALTEN_PFADE.length, 'the blend targets plus the behaviour layer under modul/strudel (verhalten_learn.test.mjs)');
+  assert.equal(roh.gesamt, 2 * MODUL_PLAETZE.length + LOOP_EDGE_PFADE.length + VERHALTEN_PFADE.length + DESK_TARGETS.length + LIFE_PATHS.length + THROW_PATHS.length + GRAB_PATHS.length + SNAP_TARGETS.length + SWARM_KNOB_PATHS.length + [PLAN_NOT].length,
+    'the blend targets, loop IN / OUT, the behaviour layer under modul/strudel (verhalten_learn.test.mjs), the dub desk, LIFE, the held send throws, GRAB, SNAP BACK, the swarm and the NOT of the plan');
   const z = { ziele: roh.ziele.filter((x) => x.einheit === 'blend') };
   assert.deepEqual(z.ziele.map((x) => x.pfad), MODUL_PLAETZE.flatMap((p) => ['drums', 'bass'].map((s) => `modul/${p}/blend/${s}`)));
   assert.deepEqual(z.ziele[0], { pfad: 'modul/A/blend/drums', einheit: 'blend', min: 0, max: 1, art: 'regler', name: 'Blend Drums, module A' });
@@ -186,7 +196,7 @@ test('register/ziele prefix=modul lists the blend targets of Drums and Bass for 
   assert.equal(z.ziele.at(-1).name, `Blend Bass, module ${MODUL_PLAETZE.at(-1)}`);
   const q = (await hole(url, '/register/ziele?q=blend')).j.ziele.filter((x) => x.pfad.startsWith('modul/'));
   assert.equal(q.length, 2 * MODUL_PLAETZE.length, 'the continuous list without a prefix carries them');
-  assert.equal((await hole(url, '/register/ziele?prefix=modul/B')).j.ziele.length, 2);
+  assert.deepEqual((await hole(url, '/register/ziele?prefix=modul/B')).j.ziele.map((x) => x.pfad).sort(), ['modul/B/blend/bass', 'modul/B/blend/drums', ...LIFE_PATHS.filter((p) => p.startsWith('modul/B/')).sort(), 'modul/B/loop_in', 'modul/B/loop_out']);
 });
 
 test('register/ziele: a rack macro row carries "<macro name> (<strip>)" from the project', async (t) => {

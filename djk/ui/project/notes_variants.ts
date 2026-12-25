@@ -55,26 +55,40 @@ interface Aenderung { setze: Map<string, Partial<Note>>; weg: Set<string>; neu: 
 const leer = (): Aenderung => ({ setze: new Map(), weg: new Set(), neu: [] });
 const leerer = (a: Aenderung): boolean => a.setze.size === 0 && a.weg.size === 0 && a.neu.length === 0;
 
-/** One MIDI clip as the moves see it: the notes inside the window [w0, w1) (clip beats) that sound, and the bar grid of the window. */
-interface Ansicht { clip: MidiClip; inhalt: number; w0: number; w1: number; takt: number; takte: number; aktiv: Note[]; start: number }
+/** One MIDI clip as the moves see it: the notes inside the window [w0, w1) (clip beats) that sound, and the bar grid of the window.
+ * `ort` gives the project beat where a content beat of the window sounds (harmony and tempo are looked up there). */
+interface Ansicht { clip: MidiClip; inhalt: number; w0: number; w1: number; takt: number; takte: number; aktiv: Note[]; ort: (beat: number) => number }
 const takt = (p: Projekt): number => (p.taktart[0] * 4) / p.taktart[1];
 const takteVon = (a: Ansicht, n: Note): number => Math.floor((n.beat - a.w0 + EPS) / a.takt);
 const nachBeat = (n: Note[]): Note[] => [...n].sort((x, y) => x.beat - y.beat || x.ton - y.ton);
+
+/** The part [w0, w1) of the clip content that the project loop plays (null = none of it). A looped clip folds the range by its loop length; a range
+ * that runs over the loop end takes the whole loop. */
+function fenster(p: Projekt, c: MidiClip): Pick<Ansicht, 'inhalt' | 'w0' | 'w1' | 'ort'> | null {
+  const inhalt = c.loop_beats ?? c.laenge_beats;
+  const ab = (versatz: number) => (beat: number): number => c.start_beat + versatz + beat;
+  if (!p.loop.an) return { inhalt, w0: 0, w1: inhalt, ort: ab(0) };
+  const a = Math.max(0, p.loop.von_beat - c.start_beat), b = Math.min(c.laenge_beats, p.loop.bis_beat - c.start_beat);
+  if (b <= a) return null;
+  if (c.loop_beats == null) return { inhalt, w0: a, w1: b, ort: ab(0) };
+  const r = a % inhalt, durch = ab(a - r);                                    // the pass in which the range starts
+  if (r + (b - a) <= inhalt + EPS) return { inhalt, w0: r, w1: r + (b - a), ort: durch };
+  return { inhalt, w0: 0, w1: inhalt, ort: (beat) => durch(beat < r - EPS ? beat + inhalt : beat) };   // what lies before r sounds in the next pass
+}
 
 /** The clips of the track that sound in the loop range (the whole clip when the loop is off), linked pattern members once (a content command fans out). */
 function ansichten(p: Projekt, s: Spur): Ansicht[] {
   const aus: Ansicht[] = [], gesehen = new Set<string>();
   for (const c of s.clips) {
-    if (c.art !== 'midi' || c.ruht) continue;
-    if (c.verbund !== undefined) { if (gesehen.has(c.verbund)) continue; gesehen.add(c.verbund); }
-    const inhalt = c.loop_beats ?? c.laenge_beats;
-    const w0 = p.loop.an ? Math.max(0, p.loop.von_beat - c.start_beat) : 0;
-    const w1 = p.loop.an ? Math.min(inhalt, p.loop.bis_beat - c.start_beat) : inhalt;
-    if (w1 <= w0) continue;
+    if (c.art !== 'midi' || c.ruht || (c.verbund !== undefined && gesehen.has(c.verbund))) continue;
+    const f = fenster(p, c);
+    if (!f) continue;
+    const { inhalt, w0, w1, ort } = f;
     const aktiv = nachBeat(c.noten.filter((n) => n.beat >= w0 - EPS && n.beat < w1 - EPS));
     if (aktiv.length === 0) continue;
+    if (c.verbund !== undefined) gesehen.add(c.verbund);
     const t = takt(p);
-    aus.push({ clip: c, inhalt, w0, w1, takt: t, takte: Math.max(1, Math.ceil((w1 - w0) / t - EPS)), aktiv, start: c.start_beat });
+    aus.push({ clip: c, inhalt, w0, w1, takt: t, takte: Math.max(1, Math.ceil((w1 - w0) / t - EPS)), aktiv, ort });
   }
   return aus;
 }
@@ -90,7 +104,7 @@ const beiBeat = (n: Note[], beat: number): Note[] => n.filter((x) => gleich(x.be
 // ---- the scale at a place ----
 interface Skala { klassen: Set<number>; wurzel: number }
 function skalaVon(p: Projekt, a: Ansicht, beat: number): Skala {
-  const abs = a.start + beat;
+  const abs = a.ort(beat);
   let t: Tonart | undefined = p.tonart;
   const lane = p.harmonie?.eintraege.filter((e) => e.beat <= abs + EPS) ?? [];
   if (lane.length > 0) { const e = lane.reduce((x, y) => (y.beat >= x.beat ? y : x)); t = { grundton: e.grundton, skala: e.skala }; }
@@ -238,7 +252,7 @@ const referenz = (bars: GrooveBar[][]): Zug => (p, _s, a) => {
   const neu: Omit<Note, 'id'>[] = [];
   proBar.forEach((noten, b) => {
     if (noten.length === 0) return;
-    const schrittMs = 15000 / clipBpm(p, a.start + a.w0 + b * a.takt);   // a 16th in ms at the tempo of this bar
+    const schrittMs = 15000 / clipBpm(p, a.ort(a.w0 + b * a.takt));   // a 16th in ms at the tempo of this bar
     const ereignisse: Note[][] = [];                                    // notes that start together
     for (const n of noten) {
       const e = ereignisse[ereignisse.length - 1];

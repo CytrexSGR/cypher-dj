@@ -40,10 +40,12 @@ import device_access  # noqa: E402
 import hand_link  # noqa: E402
 import loopdeck_page as loopdeck_seite  # noqa: E402
 import s8_loopdeck  # noqa: E402
+import s8_loops_hand  # noqa: E402
 import s8_deckkeys  # noqa: E402
 import s8_desk  # noqa: E402
 import s8_fx  # noqa: E402
 import s8_view as s8_sicht  # noqa: E402
+import s8_window_follow  # noqa: E402
 import s8_library  # noqa: E402
 import s8_lights  # noqa: E402
 import s8_places  # noqa: E402
@@ -54,8 +56,12 @@ import launchkey  # noqa: E402
 import apc_production as apc_produktion  # noqa: E402
 import apc_session  # noqa: E402
 import apc_record  # noqa: E402
+import practice_lamp  # noqa: E402
+import apc_pages  # noqa: E402
 import konsole  # noqa: E402
 import cue_licht  # noqa: E402
+import clean_stop  # noqa: E402
+import throw_keys  # noqa: E402
 
 try:
     import mk2  # noqa: E402  (needs numpy and Pillow)
@@ -70,6 +76,8 @@ except ImportError as e:  # the controls work without the screens
     _ANZEIGE_FEHLER = e
 
 APC = "Akai APC20:0"
+# the momentary keys of the APC20 (clip stop, the clip grid, stop all, scenes); the track keys above them may be toggle keys, whose note off is a press
+APC_MOMENTARY = frozenset((apc_session.STOPP, apc_session.ALLE_STOPP) + apc_session.GITTER) | frozenset(apc_produktion.SZENEN)
 S8_PID = 0x1370
 S8_IFACE = 5
 ZAEHLER_JE_RASTE = 40  # screen encoder counts per relative step (no detents, see 02-UEBERGABE §2.4)
@@ -94,8 +102,10 @@ def log(*a):
     print(time.strftime("%H:%M:%S"), *a, file=sys.stderr, flush=True)
 
 
-class Bruecke:
-    log = staticmethod(log)
+class Bruecke(s8_loops_hand.LoopsHand):
+    log, apc_pages, apc, apc_session = staticmethod(log), None, None, None   # the APC20 parts are made in __init__
+    view_report = s8_window_follow.Silent()  # what the S8 screens show, told to the page (s8_window_follow.py); set in __init__
+    throws = throw_keys.Silent()  # the held throw keys of the S8 (throw_keys.py); set in __init__
 
     def __init__(self, monitor=False):
         self.monitor = monitor
@@ -104,6 +114,7 @@ class Bruecke:
         self.p_led = self.seq.port_in("led")
         self.p_apc_ein = self.seq.port_in("apc_ein")
         self.p_apc_aus = self.seq.port_out("apc_aus")
+        self.apc_konsole = set()  # (channel, note): keys down that went to the kern on press; their release goes there too
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.refusals = device_access.Refusals(log)  # one line for a device that is plugged in but cannot be opened
@@ -113,6 +124,8 @@ class Bruecke:
         self.apc_session = apc_session.ApcSession(log, self.zum_apc, ansicht=lambda: self.apc.lage.get("ansicht"),
                                                   wiederhole=lambda: list(self.apc.dj_leds.values()))
         self.apc_record = apc_record.ApcRecord(log, self.zum_apc)   # the record arm keys record the places into the loop player (apc_record.py)
+        self.apc_pages = apc_pages.ApcPages(log, self.zum_apc, ansicht=lambda: self.apc.lage.get("ansicht"),   # the desk and machine pages
+                                            kern_leds=lambda: list(self.apc.dj_leds.values()))
         self.loops = {1: s8_loopdeck.LoopSicht(0), 2: s8_loopdeck.LoopSicht(1)}  # loops view state per side; left starts on tracks 1..4
         self.strip_zeit = {}  # side -> time of the last needle-search jump
         self.strip_griff = {}  # side -> grip state while the strip holds the deck without SHIFT (bend or scratch)
@@ -124,6 +137,7 @@ class Bruecke:
         self.stand = {"ansicht": {1: "deck", 2: "deck"}, "loop_groesse": self.loop_groesse, "sicht": self.sicht,
                       "zoom": {1: ZOOM_BEATS[2], 2: ZOOM_BEATS[2]},  # beats of the waveform window per side
                       "rolls": self.rolls}
+        self.view_report = s8_window_follow.ViewReporter(log, self.sicht, self.stand["ansicht"])
         self.loopdeck = loopdeck_seite.LoopdeckSeite(log, self.stand["ansicht"], sichten=self.loops)  # loop player requests and stand
         self.stand["loopdeck"], self.stand["loops_sicht"] = self.loopdeck, self.loops  # the loops screen reads both
         self.library = s8_library.Library(log)  # search and load on a screen (s8_library.py)
@@ -132,6 +146,7 @@ class Bruecke:
         self.stand["places"] = self.places
         self.fx = s8_fx.Fx(log, core=self.fx_core, clock=self.core_clock)  # the two beat FX units (s8_fx.py)
         self.stand["fx"] = self.fx
+        self.throws = throw_keys.ThrowKeys("s8", log)  # held: FX key 4 above a screen, the FILTER key of a mixer channel
         self.tempo_nibble = K.tempo()          # (byte, shift) of the TEMPO knob in report 0x01; None until the probe named it
         self.tempo_asked = (None, 0.0)         # master tempo last asked for, and when
         self.fills = {}  # side -> the machine place whose fill its FREEZE holds
@@ -160,9 +175,47 @@ class Bruecke:
         with self.lock:
             self.seq.send(self.p_apc_aus, data)
 
+    def vom_apc20(self, data):
+        """One APC20 message: the release of a key that went down on the DJ console goes back there; else PRODUCTION, the page he chose, the loop player
+        grid of SESSION, record arm, and what none of them takes goes the DJ console way."""
+        momentary = None
+        if len(data) == 3 and data[0] & 0xF0 in (0x80, 0x90) and data[1] in APC_MOMENTARY:
+            momentary = (data[0] & 0x0F, data[1])
+            down = data[0] & 0xF0 == 0x90 and data[2] > 0
+            if momentary in self.apc_konsole:
+                self.apc_konsole.discard(momentary)
+                if not down:
+                    self.senden(data)
+                    return
+        if data and data[0] & 0xF0 == 0xB0:
+            self.apc.merke_fader(data)   # in every mode: PRODUCTION tells the core where they stand when they change hands
+        if data and self.apc_pages:
+            self.apc_pages.hear_shift(data)
+        if data and self.apc.an():
+            self.apc.vom_apc(data)
+            return
+        try:   # first the page he chose (apc_pages.py), then the loop player grid of SESSION; the rest goes the DJ console way
+            if data and (self.apc_pages and self.apc_pages.vom_apc(data) or self.apc_session.vom_apc(data)):
+                return
+        except Exception as e:   # a malformed stand must not end the MIDI loop
+            log("APC20:", repr(e))
+            return
+        if data and self.apc_record.vom_apc(data):
+            return   # record arm: REC of the place (apc_record.py)
+        if data and (data[0] & 0x0F) < apc_record.SPALTEN and not apc_record.deck_rows(data, self):
+            self.senden(data)
+            if momentary and down:
+                self.apc_konsole.add(momentary)
+
+    def konsole_los(self):
+        """The APC20 or the bridge goes: let go of what is down on the console, no release will come for it."""
+        for ch, note in sorted(self.apc_konsole):
+            self.senden(bytes([0x80 | ch, note, 0]))
+        self.apc_konsole.clear()
+
     def led_vom_kern(self, data):
         """A kern LED message on channels 1..8 for the APC20: sent unless PRODUCTION or SESSION owns the grid."""
-        if self.apc.vom_kern(bytes(data)) and not self.apc_session.haelt_zurueck(bytes(data)):
+        if self.apc.vom_kern(bytes(data)) and not self.apc_session.haelt_zurueck(bytes(data)) and not (self.apc_pages and self.apc_pages.haelt_zurueck(bytes(data))):
             with self.lock:
                 self.seq.send(self.p_apc_aus, data)
 
@@ -185,6 +238,7 @@ class Bruecke:
             self.gesendet.clear()
             self.uebernahme.neu()
             self.keys.claimed(self.jetzt())
+            self.view_report.claimed(True)
             ende = threading.Event()
             try:
                 usb = s8_usb.S8Usb(t, log)
@@ -202,6 +256,7 @@ class Bruecke:
                 ende.set()
                 t.close()
                 self.release_all()
+                self.view_report.claimed(False)
             time.sleep(1)
 
     def s8_cue(self, t, ende, hz=10.0):
@@ -264,6 +319,13 @@ class Bruecke:
                 if jetzt and alt is not None:
                     self.fx.toggle_channel(s8_fx.MIXER_KEYS[note], MIXER_CHANNELS[kanal])
                 continue
+            if kanal in MIXER_CHANNELS and note == K.MIX_NOTES["filter_on"]:  # FILTER of a mixer channel: held, it throws the channel
+                if not jetzt:
+                    self.throws.up(name)
+                elif alt is not None:
+                    at = konsole.PLACE_LETTERS[konsole.PLACE_STRIPS.index(MIXER_CHANNELS[kanal])]
+                    self.throws.down(name, "spring" if any(shift.values()) else "echo", at)
+                continue
             d = kanal - 12  # deck A left, B right
             modus = self.mode(d) if d in self.sicht else None   # the mixer channels have no side
             if belegung.faengt_ab(kanal, note, shift.get(kanal, False), modus, d in self.sicht and bool(self.desk.kind(d))):
@@ -277,11 +339,17 @@ class Bruecke:
                     if note == s8_loopdeck.FX_NOTEN[0]:
                         self.fx.release_on(d)
                     self.roll_los(d, note)
+                    self.throws.up(name)
                     continue
+                elif note == s8_loopdeck.NOTE_THROW and self.stand["ansicht"].get(d) != "loops":  # held: the shown place is thrown
+                    if alt is not None:
+                        self.throws.down(name, "spring" if shift[kanal] else "echo", s8_sicht.LETTERS[self.sicht[d].place - 1])
                 elif shift[kanal] and note in s8_sicht.NOTE_DISPLAY:  # SHIFT + a key around the screen: pre-listen of that place
                     self.note_down(name, s8_sicht.place_of_key(note), s8_sicht.NOTE_PFL)
                 else:
+                    before = self.view_report.shows(d)
                     self.bridge_key(d, note, shift[kanal])
+                    self.view_report.after(d, note, before)
             elif jetzt:
                 self.note_down(name, kanal, note)
         if alt is not None:  # a held switch position at the claim is not a move: only changes set the crossfader side
@@ -363,7 +431,10 @@ class Bruecke:
             self.freeze_halten(nr, False)
             self.library.close(nr)  # ends a pre-listening
             self.fx.release(nr)     # ends a held FX ON
+        self.throws.drop()
+        self.throws.work()          # said at once: the bridge may be on its way out
         self.desk.forget()
+        self.abholung.clear()   # loop faders and dials may move while it is away; in place, the screens read this dict
 
     def mode(self, d):
         """What side d is right now: the loop player, its own deck, or the kind of the place its screen shows."""
@@ -519,9 +590,12 @@ class Bruecke:
 
     def roll_los(self, d, note):
         """A pad was let go. When it was the roll that sounds, the roll still held on that deck comes back, else the roll ends."""
-        active = next(reversed(self.rolls), None)
-        gone = self.rolls.pop((d, note), None)
-        if gone and active == (d, note):
+        gone = self.rolls.get((d, note))
+        if not gone:
+            return
+        active = next(k for k in reversed(self.rolls) if self.rolls[k][0] == gone[0])  # by deck: the other side's roll is its own
+        del self.rolls[d, note]
+        if active == (d, note):
             held = [beats for deck, beats in self.rolls.values() if deck == gone[0]]
             self.deck.roll(gone[0], held[-1] if held else 0)
 
@@ -647,93 +721,6 @@ class Bruecke:
         path = self.zeilen.get(((message[0] & 0x0F) + 1, message[1]))
         if path:
             self.deck.overtaken(path)
-
-    def haelfte_wechseln(self, d):
-        """Show the other half of the player on side d. Every control of the side loses its pickup and picks up again on its new track."""
-        for name in [n for n, a in self.abholung.items() if a.deck == d]:
-            a = self.abholung.pop(name)
-            self.loopdeck.vergessen(d, s8_loopdeck.track_von(self.loops[d], a.spur), a.feld)
-        s8_loopdeck.haelfte_kippen(self.loops[d])
-
-    def loops_regler(self, d, name, cc, v):
-        """Loops view: a fader (CC 24..27) is the volume of track 1..4 of the side's half; an fx dial (CC 20..23) is the value of the side's knob
-        layer (filter, EQ band or send) of the same tracks. Soft takeover: the control posts only once its value has reached or
-        crossed the model value of the stand (s8_loopdeck.Abholung), per layer. Without a loop player nothing is posted."""
-        stand = self.loopdeck.deck(d)
-        if cc >= s8_loopdeck.CC_FADER:
-            spur, feld = cc - s8_loopdeck.CC_FADER + 1, "fader_db"
-        else:
-            spur = cc - s8_loopdeck.CC_REGLER + 1
-            gruppe, key = s8_loopdeck.schicht_feld(self.loops[d].schicht)
-            feld = gruppe if key is None else f"{gruppe}:{key}"
-        try:
-            sp = stand["spuren"][spur - 1]
-            modell = float(sp[feld]) if cc >= 24 else s8_loopdeck.modell_wert(sp, self.loops[d].schicht)
-            kennung = (stand.get("gruppe_id"), sp.get("spur_id"))
-            if modell is None:
-                raise ValueError(feld)
-        except (TypeError, KeyError, IndexError, ValueError):
-            self.abholung.pop(name, None)
-            return
-        track = s8_loopdeck.track_von(self.loops[d], spur)
-        ab = self.abholung.get(name)
-        if ab is not None and ab.feld != feld:  # the layer changed: the knob has to pick up again
-            self.loopdeck.vergessen(d, track, ab.feld)
-            ab = None
-        if ab is None:
-            ab = self.abholung[name] = s8_loopdeck.Abholung(d, spur, feld)
-        if ab.schritt(v, modell, kennung, self.jetzt()):
-            self.loopdeck.regeln(d, track, feld, ab.wert(v))
-        else:
-            self.loopdeck.vergessen(d, track, feld)
-
-    def loops_taste(self, d, note, shift):
-        """A bridge-owned press in the loops view of side d: pads 20..27, fx buttons 31..34 (knob layer), buttons under the knobs
-        35..38 (mutes; with SHIFT the layer's reset or kill), CAPTURE 49, FREEZE 16 (slice mode: pads jump to slices, on 1..4 pick
-        the focus)."""
-        befehle = []
-        sicht = self.loops[d]
-        if note == s8_deckkeys.NOTE_FREEZE:
-            s8_loopdeck.freeze_umschalten(sicht)
-        elif note in s8_loopdeck.FX_NOTEN:
-            if s8_loopdeck.schicht_waehlen(sicht, note, shift):
-                self.schicht_gewechselt(d)
-        elif note in s8_loopdeck.ON_NOTEN and sicht.slice:  # slice mode: the buttons under the knobs pick the focus track
-            s8_loopdeck.fokus_waehlen(sicht, s8_loopdeck.ON_NOTEN.index(note) + 1)
-        elif note in s8_loopdeck.ON_NOTEN and shift:  # SHIFT + on_n: the layer's kill (LO/MID/HI), filter reset or send off
-            try:
-                sp = self.loopdeck.deck(d)["spuren"][s8_loopdeck.ON_NOTEN.index(note)]
-            except (TypeError, KeyError, IndexError):
-                sp = None
-            befehle = [s8_loopdeck.schicht_druck(sicht, s8_loopdeck.ON_NOTEN.index(note) + 1, sicht.schicht, sp, self.loopdeck.streifen)]
-        elif note in s8_loopdeck.ON_NOTEN:
-            befehle = [s8_loopdeck.mute_befehl(sicht, s8_loopdeck.ON_NOTEN.index(note) + 1, self.loopdeck.deck(d), self.loopdeck.mute)]
-        elif note in s8_loopdeck.PAD_NOTEN and sicht.slice:
-            befehle = [s8_loopdeck.slice_befehl(sicht, s8_loopdeck.PAD_NOTEN.index(note) + 1, self.loopdeck.deck(d))]
-        elif note in s8_loopdeck.PAD_NOTEN:
-            befehle = [s8_loopdeck.pad_befehl(sicht, s8_loopdeck.PAD_NOTEN.index(note) + 1, shift, self.loopdeck.deck(d))]
-        elif note == s8_deckkeys.NOTE_CAPTURE:
-            befehle = [s8_loopdeck.capture_befehl(sicht, self.sicht[d].deck, self.loopdeck.deck(d))]
-        for befehl in befehle:
-            if befehl:
-                self.loopdeck.senden(*befehl)
-
-    def schicht_gewechselt(self, d):
-        """The knob layer of side d changed: the dials (not the faders) lose their pickup and pick up again in the new layer."""
-        for name in [n for n, a in self.abholung.items() if a.deck == d and a.feld != "fader_db"]:
-            a = self.abholung.pop(name)
-            self.loopdeck.vergessen(d, s8_loopdeck.track_von(self.loops[d], a.spur), a.feld)
-
-    def raster_drehen(self, d, schritt):
-        """Loops view: the loop encoder steps the grid (1/4 .. 4 bars). No loop player yet: nothing to change."""
-        stand = self.loopdeck.deck(d)
-        if not stand:
-            return
-        alt = self.loopdeck.raster or stand.get("raster")
-        neu = s8_loopdeck.raster_drehen(alt, schritt)
-        if neu != alt:
-            self.loopdeck.raster = neu  # builds further turns on the request until the next poll
-            self.loopdeck.senden("/loopdeck/raster", {"raster": neu})
 
     LOOP_LEITER = [1, 2, 4, 8, 16, 32, 64]  # beats the page server accepts for a deck loop
 
@@ -898,7 +885,13 @@ class Bruecke:
     def verbinden(self):
         with self.lock:
             self.seq.connect_from(self.p_apc_ein, APC)
-            self.seq.connect_to(self.p_apc_aus, APC)
+            gone = self.seq.connect_to_state(self.p_apc_aus, APC) != "kept"   # gone or plugged in again: no release will come for what was held
+        # outside the lock: the pages hold their own lock while they send their lamps through zum_apc(), which takes this one
+        for lampen in (self.apc_pages, self.apc, self.apc_session) if gone else ():
+            if lampen:
+                lampen.weg()   # a replugged device is dark: what it showed is sent again
+        if gone and self.apc_konsole:
+            self.konsole_los()
         hand_link.link(self.p_hand, log)
 
     def launchpad_kwargs(self):
@@ -907,15 +900,18 @@ class Bruecke:
                 "auftraege": lambda: self.apc_record.auftraege, "gebraucht": lambda an: setattr(self.loopdeck, "launchpad", an)}
 
     def lauf(self):
+        self.throws.start(self.stop)
         threading.Thread(target=self.s8_schleife, daemon=True).start()
         threading.Thread(target=self.anzeige_schleife, daemon=True).start()
-        threading.Thread(target=self.mk2_schleife, daemon=True).start()
+        threading.Thread(target=self.mk2_schleife, daemon=True, name=clean_stop.MK2_THREAD).start()
         threading.Thread(target=lc3.lauf, args=(self.stop, log), daemon=True).start()   # Launch Control 3: LEDs and display follow the learn table
         threading.Thread(target=launchpad.lauf, args=(self.stop, log), daemon=True, kwargs=self.launchpad_kwargs()).start()   # Launchpad Mini MK3
         threading.Thread(target=launchkey.lauf, args=(self.stop, log), daemon=True).start()   # Launchkey Mini MK4: RAWLINE play controller (launchkey.py)
         self.apc.starte(self.stop)   # APC20: DJ console or, while the main window shows PRODUCTION, the project mixer (apc_production.py)
         self.apc_session.starte(self.stop)   # ... or, while it shows SESSION, the launch grid (apc_session.py)
-        self.apc_record.starte(self.stop, an=lambda: not self.apc.an())
+        self.apc_record.starte(self.stop, an=lambda: not self.apc.an() and not (self.apc_pages and self.apc_pages.machine()))
+        practice_lamp.PracticeLamp(self.zum_apc).starte(self.stop, an=lambda: practice_lamp.ours(self.apc, self.apc_pages, self.apc_session))
+        self.apc_pages and self.apc_pages.starte(self.stop)
         threading.Thread(target=self.apc_cue, daemon=True).start()
         naechste = 0.0
         while not self.stop.is_set():
@@ -929,25 +925,7 @@ class Bruecke:
                 continue
             for port, data in ein:
                 if port == self.p_apc_ein:
-                    if data and self.apc.an():
-                        self.apc.vom_apc(bytes(data))
-                        continue
-                    try:
-                        if data and self.apc_session.vom_apc(bytes(data)):
-                            continue
-                    except Exception as e:   # a malformed stand must not end the MIDI loop
-                        log("APC20 session:", repr(e))
-                        continue   # SESSION: grid, clip stop, scenes, stop all and Shift + arrows are taken; the rest goes the DJ console way
-                    if data and self.apc_record.vom_apc(bytes(data)):
-                        continue   # record arm: REC of the place (apc_record.py)
-                    if data and (data[0] & 0x0F) < apc_record.SPALTEN:
-                        if len(data) == 3 and data[0] & 0xF0 == 0x90 and data[2] and (data[0] & 0x0F) < konsole.PLAYERS and data[1] in (55, 56, 57):
-                            d = (data[0] & 0x0F) + 1  # APC20 deck columns (the players): rows 3/4 = hot cue 1/2, row 5 = loop
-                            (self.deck.loop(d) if data[1] == 57 else self.deck.hotcue(d, data[1] - 54))
-                            continue
-                        if len(data) == 3 and data[0] & 0xF0 in (0x80, 0x90) and (data[0] & 0x0F) < konsole.PLAYERS and data[1] in (55, 56, 57):
-                            continue
-                        self.senden(data)
+                    self.vom_apc20(bytes(data))
                 elif port == self.p_led and data and (data[0] & 0x0F) < apc_record.SPALTEN:
                     self.led_vom_kern(data)
 
@@ -984,14 +962,7 @@ def main():
     belegung.schreibe(belegung.DATEI)  # the register lists these controls (they are in no mapping file)
     b = device_access.wait_for_sequencer(lambda: Bruecke(monitor=a.monitor), log)
     log("cypherdj-pult up, ALSA client", b.seq.id)
-    hand_link.unplug_when_stopped()
-    try:
-        b.lauf()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        b.stop.set()
-        hand_link.unplug()
+    clean_stop.run_until_stopped(b)   # SIGTERM from systemd included: held MK2 pads get their note off, then the cables of the bridge come off
 
 
 if __name__ == "__main__":

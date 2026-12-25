@@ -323,6 +323,25 @@ test('laengeKlickBefehle: note limit of the project leaves the copies out; a cli
   assert.deepEqual(laengeKlick(p(clip({ loop_beats: 64 })), 1).befehle.at(-1), { befehl: 'clip_aendern', clip_id: 'c', loop_beats: 4 });
 });
 
+test('a second click on a LENGTH button before the answer does not copy the pattern into the new bars twice', async () => {
+  const stand = (rev, bis, noten) => modul({
+    rev, loop: { an: true, von_beat: 0, bis_beat: bis },
+    spuren: [{ id: 's1', name: 'Drums', art: 'instrument', clips: [{ id: 'c1', art: 'midi', start_beat: 0, laenge_beats: 64, loop_beats: bis, noten }] }],
+  });
+  const note = { id: 'n1', beat: 0, laenge: 0.25, ton: 36, vel: 100 };
+  Object.assign(attrappe.antworten, MODUL_ANTWORTEN(stand(3, 16, [note])));
+  w.zeige(); await ruhe();
+  let antworte;
+  attrappe.antworten['POST /proj/aendern'] = { j: new Promise((ok) => { antworte = ok; }) };
+  klick($w('laenge-8'));
+  klick($w('laenge-8'));
+  await ruhe();
+  const neu = stand(4, 32, [note, { ...note, id: 'n2', beat: 16 }]);
+  attrappe.antworten['POST /proj/aendern'] = { j: { rev: 5, projekt: { ...neu, rev: 5 } } };
+  antworte({ rev: 4, projekt: neu }); await ruhe();
+  assert.equal(POSTS('/proj/aendern').length, 1, 'the second click finds the length already set');
+});
+
 test('PLAY on a module whose loop was switched off restores the loop over the longest pattern before it starts', async () => {
   const clips = (loop_beats) => [{ id: 'c1', art: 'midi', start_beat: 0, laenge_beats: 64, loop_beats, noten: [] }];
   const aus = modul({ loop: { an: false, von_beat: 0, bis_beat: 4 }, spuren: [{ id: 's1', name: 'Drums', art: 'instrument', clips: clips(64) }, { id: 's2', name: 'Bass', art: 'instrument', clips: clips(16) }] });

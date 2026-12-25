@@ -77,8 +77,9 @@ test('zeit_entfernen: the range is cut out, lane points inside go and the value 
   p = lauf(p, { befehl: 'loop_setzen', an: true, von_beat: 8, bis_beat: 24 });
   p = lauf(p, { befehl: 'zeit_entfernen', beat: 16, beats: 16 });
   assert.deepEqual(starts(p), { c1: 0, c3: 16 });
-  // the pan lane: 20 (0.5) is dropped; at 32 the lane had 0.5 + (-0.5 - 0.5) * 12/16 = -0.25
-  assert.deepEqual(lane(p, 's1'), [[4, 0.2], [16, -0.25], [20, -0.5]]);
+  // the pan lane: 20 (0.5) is dropped; up to the cut the ramp stays as it was (0.425 at 16), from the cut on holds what 32 had:
+  // 0.5 + (-0.5 - 0.5) * 12/16 = -0.25
+  assert.deepEqual(lane(p, 's1'), [[4, 0.2], [16, 0.425], [16, -0.25], [20, -0.5]]);
   assert.deepEqual([p.loop.von_beat, p.loop.bis_beat, p.loop.an], [8, 16, true]);
   assert.equal(pruefeFehler(p), null);
   // a loop that lay inside the removed time is switched off
@@ -105,8 +106,8 @@ test('time.ts: zeitEinfuegen and zeitEntfernen mutate a draft, a lane point at t
   const q = kopie(drei());
   for (const sp of q.spuren) sp.clips = [];
   q.spuren[0].automation[0].punkte = [{ beat: 4, wert: 0 }, { beat: 10, wert: 1 }, { beat: 20, wert: 0.5 }];
-  zeitEntfernen(q, 12, 8);                       // the point at 10 stays; 20 lands exactly on the cut 12: no extra point
-  assert.deepEqual(q.spuren[0].automation[0].punkte.map((x) => [x.beat, x.wert]), [[4, 0], [10, 1], [12, 0.5]]);
+  zeitEntfernen(q, 12, 8);                       // the ramp ends at the cut with the value it had there (0.9), then 0.5 as on beat 20
+  assert.deepEqual(q.spuren[0].automation[0].punkte.map((x) => [x.beat, x.wert]), [[4, 0], [10, 1], [12, 0.9], [12, 0.5]]);
 });
 
 test('a project without sections: the first section command writes the default list the page shows', () => {
@@ -176,8 +177,8 @@ test('abschnitt_loeschen: clips inside go, time is removed, lanes and loop follo
   assert.deepEqual(laenge(p), [['a1', 16], ['a3', 16]]);
   assert.deepEqual(starts(p), { c1: 0, c3: 16 });
   assert.equal(clip(p, 'c4'), undefined);
-  // pan lane: the point at 20 is inside the section and goes; 36 -> 20; the value at 32 (-0.25) stays at the cut 16
-  assert.deepEqual(lane(p, 's1'), [[4, 0.2], [16, -0.25], [20, -0.5]]);
+  // pan lane: the point at 20 is inside the section and goes; 36 -> 20; up to the cut 16 the ramp stays (0.425), from there on what 32 had (-0.25)
+  assert.deepEqual(lane(p, 's1'), [[4, 0.2], [16, 0.425], [16, -0.25], [20, -0.5]]);
   assert.equal(p.loop.an, false);
   assert.equal(pruefeFehler(p), null);
   assert.equal(fehler(neuesProjekt('y'), { befehl: 'abschnitt_loeschen', id: 'a1' }).grund, 'abschnitt_letzter');
@@ -213,8 +214,9 @@ test('abschnitt_verschieben: clips and lane points of both sections swap places,
   const p = lauf(drei(), { befehl: 'abschnitt_verschieben', id: 'a2', richtung: -1 });
   assert.deepEqual(laenge(p), [['a2', 16], ['a1', 16], ['a3', 16]]);
   assert.deepEqual(starts(p), { c1: 16, c2: 0, c3: 32, c4: 0 });
-  assert.deepEqual(lane(p, 's1'), [[4, 0.5], [20, 0.2], [36, -0.5]]);
-  assert.deepEqual(lane(p, 'g1').map((x) => x[0]), [4, 20, 36]);
+  // each stretch keeps its curve: cut at 0, 16 and 32 (the old ramp 4..20 reaches 0.425 on beat 16, the ramp 20..36 -0.25 on beat 32), then swapped
+  assert.deepEqual(lane(p, 's1'), [[0, 0.425], [4, 0.5], [16, -0.25], [16, 0.2], [20, 0.2], [32, 0.425], [32, -0.25], [36, -0.5]]);
+  assert.deepEqual(lane(p, 'g1'), [[0, -32.5], [4, -30], [16, -22.5], [16, -40], [20, -40], [32, -32.5], [32, -22.5], [36, -20]]);
   assert.deepEqual([p.loop.von_beat, p.loop.bis_beat, p.loop.an], [16, 32, true]);
   assert.equal(pruefeFehler(p), null);
   const q = lauf(drei(), { befehl: 'abschnitt_laenge', id: 'a1', zeilen: 32 }, { befehl: 'abschnitt_verschieben', id: 'a1', richtung: 1 });
@@ -231,7 +233,8 @@ test('abschnitt_laenge: the covering clips change with the section, everything b
   assert.equal(clip(kurz, 'c2').laenge_beats, 8);
   assert.equal(clip(kurz, 'c4').laenge_beats, 8);
   assert.equal(starts(kurz).c3, 24);
-  assert.deepEqual(lane(kurz, 's1').map((x) => x[0]), [4, 20, 24, 28]);   // removed time 24..32: the ramp 20..36 keeps its value at the cut by a point at 24
+  // removed time 24..32: the ramp 20..36 runs on up to beat 24 and jumps there to what it had on beat 32
+  assert.deepEqual(lane(kurz, 's1').map((x) => x[0]), [4, 20, 24, 24, 28]);
   assert.equal(pruefeFehler(kurz), null);
   const lang = lauf(drei(), { befehl: 'abschnitt_laenge', id: 'a2', zeilen: 96 });         // 24 beats
   assert.deepEqual(laenge(lang), [['a1', 16], ['a2', 24], ['a3', 16]]);

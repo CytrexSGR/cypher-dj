@@ -2,8 +2,10 @@
 // first fresh frame and answers it in the same call. Without `kanal` nothing is switched. The answer of an analyser that is off names the one call.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { pultMixMaster } from '../../contract/pult.ts';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -103,6 +105,19 @@ test('G1 a refused switch is the tool error of the page, with no poll', async (t
   assert.equal(r.isError, true);
   assert.match(r.content[0].text, /ki_gestoppt/);
   assert.equal(gets(gesehen), 0);
+});
+
+test('the tool text and the skills name the numbers of contract/pult.json', async (t) => {
+  const { c } = await aufbau(t, () => [200, AUS]);
+  const w = (await c.listTools()).tools.find((x) => x.name === 'spektrum');
+  assert.match(w.description, new RegExp(`kanal ${pultMixMaster + 1} for the master`));
+  assert.doesNotMatch(w.description, /kanal 9 /);
+  const skills = path.resolve(path.dirname(HAND), '..', '..', 'docs', 'veroeffentlichung', 'public', 'skills');
+  const lies = (p) => fs.readFileSync(path.join(skills, p), 'utf8').replace(/\s+/g, ' ');
+  const measure = lies('djk-measure/SKILL.md'), meters = lies('djk-measure/references/meters.md'), gotchas = lies('djk-live/references/studio-gotchas.md');
+  assert.match(measure, new RegExp(`spektrum \\{kanal: ${pultMixMaster + 1}\\}\` switches it to the master`));
+  for (const [name, text] of [['meters', meters], ['gotchas', gotchas]]) assert.match(text, new RegExp(`${pultMixMaster + 1} (=|the) master sum`), name);
+  for (const text of [measure, meters, gotchas]) assert.doesNotMatch(text, /9 the master|kanal: 9\b|5\.\.8 (a )?`?bus/);
 });
 
 test('G1 the read stays a read for a read-only key, the switch is a write', () => {

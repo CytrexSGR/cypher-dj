@@ -78,6 +78,23 @@ for (const [breite, hoehe, reihen] of [[2560, 1440, 5], [1920, 1080, 2]]) {
   });
 }
 
+// STRIP adds a row to the flat player. On a high screen it fits into the band, on a low one the band grows; the middle of the mixer is never cut for it.
+for (const [breite, hoehe, zu] of [[2560, 1390, false], [2560, 1440, false], [2560, 1300, true], [1920, 1080, true]]) {
+  test(`at ${breite} x ${hoehe}, library ${zu ? 'closed' : 'open'}: STRIP leaves clip rows in view and the mixer as it was`, { skip: !CHROME && 'no Chrome' }, async () => {
+    await mitSeite(async (s) => {
+      await libZu(s, zu);
+      await ruhe();
+      const before = await s.w(PLAYER);
+      await s.w(`[...document.querySelectorAll('.loopdeck button')].find((b) => b.textContent === 'STRIP').click(), 0`);
+      await ruhe();
+      await bild(s, `lp-${breite}-${hoehe}-strip`);
+      const m = await s.w(PLAYER);
+      assert.ok(m.rows >= 1, `rows in view: ${m.rows}`);
+      assert.ok(m.zugCut <= before.zugCut, `strips or the mixer's middle cut off: ${before.zugCut} before, ${m.zugCut} with STRIP`);
+    }, { breite, hoehe });
+  });
+}
+
 test('STRIP opens the track strips and the large view shows the eight tracks',{ skip: !CHROME && 'no Chrome' }, async () => {
   await mitSeite(async (s) => {
     await libZu(s, true);

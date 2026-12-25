@@ -1,0 +1,57 @@
+{
+ "schema": 1,
+ "name": "Stab / Dub Chord",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "stab",
+ "werte": {
+  "knob1": 0.125,
+  "knob2": 0.4259,
+  "knob3": 0.4941,
+  "knob4": 0.4333,
+  "knob5": 0.4486,
+  "knob6": 0.55,
+  "knob7": 0.6889,
+  "knob8": 0.4167,
+  "knob9": 0.0,
+  "knob10": 0.0,
+  "knob11": 0.0,
+  "knob12": 0.5,
+  "knob13": 0.5,
+  "knob14": 0.0,
+  "knob15": 0.0,
+  "knob16": 0.0,
+  "knob17": 0.2,
+  "knob18": 0.3333,
+  "knob19": 0.3802,
+  "knob20": 0.25,
+  "knob21": 0.4833
+ },
+ "beschreibung": {
+  "art": "pluck",
+  "unterart": "stab",
+  "charakter": [
+   "dark",
+   "wet",
+   "deep"
+  ],
+  "genre": [
+   "dub",
+   "techno",
+   "minimal",
+   "deep_house"
+  ],
+  "einsatz": [
+   "drop",
+   "breakdown"
+  ],
+  "energie": 3,
+  "text": "Dub techno minor seventh: short and dark, into dotted-eighth echo and spring; play the off-beat and ride Cutoff and Feedback."
+ },
+ "tags": [
+  "stab"
+ ],
+ "notiz": "Measured offline in context (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

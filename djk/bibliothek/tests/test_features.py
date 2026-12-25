@@ -1,4 +1,5 @@
 import builtins
+import json
 import sys
 from pathlib import Path
 
@@ -269,3 +270,47 @@ def test_starter_kit_files_keep_their_instrument(tmp_path):
             p.write_bytes(b"x")
             d = felder(_datei(p, tmp_path / "klaenge"), "oneshot", Merkmale("a" * 64, 0.3, {}))
             assert d["instrument"] == erwartet[k["name"].split(":")[0]], name
+
+
+def _riff(p: Path, form: str) -> Path:
+    """A WAV or AIFF carrying ID3 frames, as tag editors write them."""
+    p.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(p, (np.sin(np.arange(22050) / 20) * 0.3).astype("float32"), 44100, format=form, subtype="PCM_16")
+    return p
+
+
+def _id3(p: Path):
+    id3 = pytest.importorskip("mutagen.id3")
+    modul = pytest.importorskip("mutagen.wave" if p.suffix == ".wav" else "mutagen.aiff")
+    f = (modul.WAVE if p.suffix == ".wav" else modul.AIFF)(p)
+    f.add_tags()
+    for rahmen, wert in (("TIT2", "Song"), ("TPE1", "Art"), ("TALB", "Alb"), ("TCON", "Techno"), ("TPUB", "Lab"),
+                         ("TSRC", "DE123"), ("TDRC", "2019-05-01"), ("TBPM", "128"), ("TKEY", "Am")):
+        f.tags.add(getattr(id3, rahmen)(encoding=3, text=[wert]))
+    f.save()
+
+
+ID3_TAGS = {"title": "Song", "artist": "Art", "release": "Alb", "genre": "Techno", "label": "Lab", "isrc": "DE123",
+            "jahr": "2019", "bpm": "128", "camelot": "8A"}
+
+
+@pytest.mark.parametrize("name,form", [("s.wav", "WAV"), ("s.aif", "AIFF"), ("s.aiff", "AIFF")])
+def test_id3_tags_of_wav_and_aiff_are_read(tmp_path, name, form):
+    p = _riff(tmp_path / "Music" / name, form)
+    _id3(p)
+    assert merkmale(_datei(p, tmp_path), MerkmalCache()).tags == ID3_TAGS
+
+
+def test_a_wav_cached_without_its_tags_is_read_again_and_keeps_the_analysis(tmp_path):
+    p = _riff(tmp_path / "Music" / "old.wav", "WAV")
+    _id3(p)
+    d = _datei(p, tmp_path)
+    c = MerkmalCache()
+    merkmale(d, c)
+    analyse = {"bpm": "99", "bpm_sicher": "0", "cypher_analyse": "1", "energie": "7"}
+    c._db.execute("UPDATE merkmale SET tags=?, tags_gelesen=1", (json.dumps(analyse),))  # as the previous version cached it
+    c._db.commit()
+    m = merkmale(d, c)
+    assert c.gehasht == 1                                                                 # no second hash
+    assert m.tags == {**ID3_TAGS, "energie": "7"}                                          # the file's tempo is a fact
+    assert merkmale(d, c) == m and c.hole(d)[1]

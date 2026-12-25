@@ -434,3 +434,15 @@ def test_loop_refused_step_write_flashes_the_pad_red_and_drops_the_selection():
     stop.set()
     t.join(3)
     assert geteilt.GETEILT.schritt() is None
+
+
+def test_a_held_fill_is_switched_off_on_the_place_it_was_held_on():
+    for front in (vorn(nr=2, modell="rb"), vorn(platz=3), None):
+        m = neu()
+        m.druck(cc(93))
+        assert m.setze_vorn(front) == [("/maschine/fill", {"platz": 2, "an": 0})], front
+        assert m.druck(cc(93, 0))[0] == []
+    assert neu().setze_vorn(vorn(nr=2)) == [], "nothing held, nothing to switch off"
+    m = neu()
+    m.druck(cc(93))
+    assert m.setze_vorn(vorn()) == [], "the same front keeps the fill"

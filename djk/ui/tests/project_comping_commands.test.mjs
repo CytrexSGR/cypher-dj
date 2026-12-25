@@ -35,6 +35,12 @@ const mitTakeClip = () => {
   return g.projekt;
 };
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+const { stapel } = await import('./support/media_library.mjs');
+const { ruf, CYPHER } = await import('./support/proj_stack.mjs');
+const { MAX_BEAT } = await import('../project/model.ts');
+const { COMP_FADE_S } = await import('../project/commands.ts');
+
 test('take_neu: new project gets Take 1 with id t1, empty clips, neutral for playback', () => {
   const p = projekt();
   const r = fuehreAus(p, { befehl: 'take_neu', spur_id: 's1' });
@@ -141,8 +147,6 @@ test('undo of take_loeschen restores the take with its clips deep-equal', (t) =>
 });
 
 // --- routes: takes_zahl in the short answers, HTTP codes over POST /proj/aendern (session harness) ---
-const { stapel } = await import('./support/media_library.mjs');
-const { ruf, CYPHER } = await import('./support/proj_stack.mjs');
 
 test('takes_zahl: short open answer and ?noten=zahl report a count per track, no key without takes, never the list', { timeout: 60_000 }, async (t) => {
   const { url } = await stapel(t);
@@ -180,8 +184,6 @@ test('HTTP codes over POST /proj/aendern: take_unbekannt 404, take_name_unguelti
 });
 
 // --- Task 3: comp_waehlen (spec R4, R5, R6, AK5 to AK7) -------------------------------------------------------------------------------
-const { MAX_BEAT } = await import('../project/model.ts');
-const { COMP_FADE_S } = await import('../project/commands.ts');
 const BPM = 120, FADE = 0.004 * BPM / 60, SEK = 60 / BPM;   // one beat is 0.5 s at 120 bpm
 const SHA = (c) => c.toLowerCase().repeat(64);   // the letters A, B, C stand for the hex digits a, b, c
 const au = (id, sha, start, laenge, offset, extra = {}) => ({ id, art: 'audio', name: id, start_beat: start, laenge_beats: laenge,

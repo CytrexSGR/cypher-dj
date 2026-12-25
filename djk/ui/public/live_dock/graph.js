@@ -1,6 +1,6 @@
 // Live dock: the graph slot of a channel and the returns FX3 and FX4 (plan 2026-11-19-one-dock-stage-5a, task 7). An instrument is changed by CHANGE
-// and opened by OPEN; an effect is added by + INSERT, opened by its chip and changed or removed from the chip menu; FX3 and FX4 change and open their
-// effect the same way. The window shows today's knob area of the channel (bindeBkKnobs: front panel or sliders with LEARN, preset header, host areas)
+// and opened by OPEN; FX3, FX4 and the one effect of a stream channel change and open their effect the same way; the effect chains of the strips and the
+// master are worked in their chip row (chain_row.js, chain_actions.js), which opens the window here. The window shows today's knob area of the channel (bindeBkKnobs: front panel or sliders with LEARN, preset header, host areas)
 // under the picker of the channel; the page rebuilds every .sendzeile row itself when a graph changes (baueSendKnobs), this window included.
 // ctx = { host, fenster, popover, tick(), stand(), karte(id) } (host.js).
 import { oeffneInstrumentWahl } from '../instrument_choice.js';
@@ -9,6 +9,9 @@ import { bindeBkKnobs } from '../learn_view.js';
 import { fokus, istSynthKanal, neueKanalQuelle } from '../controller_fokus.js';
 import { wechselQuellen, effektWahl } from './model.js';
 import { channelWetPicture } from '../face/wet_stage.js';
+import { chainSlotOf, orderDecode, orderRow } from '../chain_names.js';
+import { zustand } from '../page_state.js';
+import { deviceName } from '../device_names.js';
 
 const unten = (anker) => { const r = anker?.getBoundingClientRect?.() ?? { left: 0, bottom: 0 }; return [r.left, r.bottom]; };
 /** Whether the channel plays an instrument now: a stream of the page, or a strip with an instrument graph loaded (an effect graph on a strip is no synth). */
@@ -20,11 +23,10 @@ fokus.registriere('live-fenster', () => fensterQuelle.auswahl());
 const meldeFenster = (ctx, kanal) => { if (!istSynth(kanal)) return; fensterCtx = ctx; fensterQuelle.merke(kanal); fokus.melde({ kanal }, 'live-fenster'); };
 const nachher = async (ctx, p) => { await p; ctx.tick(); };
 
-/** The flat effect menu of a slot at the anchor: the loaded one greyed, Remove last (not from + INSERT). */
-function effektMenue(ctx, kanal, anker, mitWeg = true) {
+/** The flat effect menu of a return or a stream channel at the anchor: the loaded one greyed, Remove last. */
+function effektMenue(ctx, kanal, anker) {
   const stand = ctx.stand();
-  const punkte = effektWahl(kanal, stand).filter((x) => mitWeg || x.wert !== '')
-    .map((x) => ({ text: x.text, aus: x.aus, aktion: () => nachher(ctx, waehleGraph(kanal, x.wert)) }));
+  const punkte = effektWahl(kanal, stand).map((x) => ({ text: x.text, aus: x.aus, aktion: () => nachher(ctx, waehleGraph(kanal, x.wert)) }));
   if (!punkte.length) { ctx.host.melde('No effect graph to load here'); return; }
   ctx.host.oeffneMenue(punkte, ...unten(anker));
 }
@@ -39,13 +41,16 @@ export function wechsel(ctx, karte, anker) {
   oeffneInstrumentWahl({ ...q, behalte: stand.geladen?.[kanal] || undefined, x, y, beiWahl: (e) => nachher(ctx, waehleGraph(kanal, e.name)) });
 }
 
-/** The window of a slot: picker on top, the knob area below. id `live:inst:<kanal>` for an instrument, `live:fx:<kanal>` for an effect. */
+/** The window of a slot: picker on top, the knob area below. id `live:inst:<kanal>` for an instrument, `live:fx:<kanal>` for an effect. A slot of an
+ *  effect chain (deck/1.2) is named by its strip and its position in the chain. */
 function slotFenster(ctx, kanal, art) {
-  const karte = ctx.karte(kanal);
-  const name = () => graphenGeladen[kanal] || karte?.untertitel || kanal;
+  const slot = art === 'live-fx' ? chainSlotOf(kanal) : null;
+  const karte = ctx.karte(slot?.strip ?? kanal);
+  const name = () => (graphenGeladen[kanal] ? deviceName(graphenGeladen[kanal]) : slot ? 'No effect' : karte?.untertitel || kanal);
+  const wo = slot ? `${karte?.name ?? slot.strip} · FX ${orderDecode(zustand.regler[orderRow(slot.strip)] ?? 0).indexOf(slot.slot) + 1}` : karte?.name ?? kanal;
   if (art === 'live-inst') meldeFenster(ctx, kanal);   // opening the instrument window puts it in front
   return ctx.fenster?.oeffne({
-    id: `live:${art === 'live-inst' ? 'inst' : 'fx'}:${kanal}`, titel: name(), untertitel: karte?.name ?? kanal, art,
+    id: `live:${art === 'live-inst' ? 'inst' : 'fx'}:${kanal}`, titel: name(), untertitel: wo, art,
     bauen(koerper) {
       const zeile = document.createElement('div');
       zeile.className = 'sendzeile live-graph';
@@ -99,8 +104,4 @@ export function effektFlaeche(ctx, kanal, anker) {
 export function effektAktion(ctx, kanal, punkt, anker) {
   if (punkt.aktion === 'effekt-wechsel') effektMenue(ctx, kanal, anker);
   else if (punkt.aktion === 'effekt-weg') nachher(ctx, waehleGraph(kanal, ''));
-}
-/** + INSERT: the effects to load into the slot of the channel. */
-export function plus(ctx, kanal, anker) {
-  effektMenue(ctx, kanal, anker, false);
 }

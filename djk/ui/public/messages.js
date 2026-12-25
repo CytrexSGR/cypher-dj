@@ -6,6 +6,7 @@ export const KOPIE_TEXT = {
   nicht_im_index: 'is not in the library index (index.sqlite), nothing was loaded',
   material_fehlt: 'is missing its audio file (or fassung.json) in the library folder, nothing was loaded',
   unbekanntes_deck: 'unknown deck',
+  superseded: 'was not loaded: a newer load into this deck replaced it',
 };
 
 // Der Kern nimmt /test/hand nur im Prüfmodus an (§19.0), bis Scheibe 35 hand_osc bringt

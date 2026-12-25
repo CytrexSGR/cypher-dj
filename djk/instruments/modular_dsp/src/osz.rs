@@ -166,6 +166,15 @@ pub(crate) fn blamp(t: f32, dt: f32) -> f32 {
 #[inline]
 fn bruch(x: f32) -> f32 { x - x.floor() }
 
+/// `phase` (0..1) after `n` samples of `inc` cycles each, kept in 0..1
+fn phase_nach(phase: f32, n: u64, inc: f32) -> f32 {
+    if !inc.is_finite() {
+        return phase;
+    }
+    let p = (f64::from(phase) + n as f64 * f64::from(inc)).rem_euclid(1.0) as f32;
+    if p < 1.0 { p } else { 0.0 }
+}
+
 /// Phase 0..1 mit Merker für den Überlauf; gemeinsam für Säge, Puls und Dreieck.
 #[derive(Clone, Copy)]
 pub struct Osz {
@@ -232,6 +241,13 @@ impl Osz {
     /// Output `hart` of the sample just computed: 1 + τ if the phase wraps τ ∈ (0, 1] samples after it, else 0.
     #[inline]
     pub fn hart(&self) -> f32 { self.hart }
+
+    /// The graph slept `n` samples at the step `inc` per sample: the phase moves on in one step (O(1)). A hard-synced slave finds
+    /// its master again at the master's next wrap.
+    pub(crate) fn ueberspringe(&mut self, n: u64, inc: f32) {
+        self.phase = phase_nach(self.phase, n, inc);
+        (self.zyklus, self.hart, self.nach, self.nach_gilt) = (0.0, 0.0, 0.0, false);
+    }
 
     /// Saw with band-limited hard sync: `hart` is the master's `hart` output of this sample (see the module doc).
     #[inline]
@@ -536,6 +552,12 @@ impl Sinus {
     #[inline]
     pub fn hart(&self) -> f32 { self.hart }
 
+    /// The graph slept `n` samples at the carrier step `inc` (linear FM averages out over a pause, so it is left out).
+    pub(crate) fn ueberspringe(&mut self, n: u64, inc: f32) {
+        self.phase = phase_nach(self.phase, n, inc).min(0.999_999_9);
+        (self.zyklus, self.hart) = (0.0, 0.0);
+    }
+
     /// Phase only (a skipped branch, zweige.rs): the phase arithmetic of `sample` without the sine.
     #[inline]
     pub fn phase_nur(&mut self, inc: f32, sync: f32) {
@@ -563,8 +585,46 @@ pub struct Rauschen {
     s: u32,
 }
 
+/// The state after 2^k steps of xorshift32, as a matrix over GF(2): entry `[k][b]` is what a state with only bit `b` becomes
+fn spruenge() -> &'static [[u32; 32]; 64] {
+    static T: std::sync::OnceLock<Box<[[u32; 32]; 64]>> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let mut t = Box::new([[0u32; 32]; 64]);
+        for (b, e) in t[0].iter_mut().enumerate() {
+            let mut r = Rauschen { s: 1 << b };
+            r.weiter();
+            *e = r.s;
+        }
+        for k in 1..64 {
+            let halb = t[k - 1];
+            for (e, h) in t[k].iter_mut().zip(halb) {
+                *e = anwenden(&halb, h);
+            }
+        }
+        t
+    })
+}
+
+#[inline]
+fn anwenden(m: &[u32; 32], s: u32) -> u32 {
+    m.iter().enumerate().fold(0, |x, (b, e)| x ^ (e & (s >> b & 1).wrapping_neg()))
+}
+
 impl Rauschen {
-    pub fn neu(stimme: usize) -> Self { Self { s: 0x9E37_79B9 ^ (stimme as u32 + 1).wrapping_mul(0x85EB_CA6B) } }
+    /// The jump table of `ueberspringe` is built here, at translation, so that the audio path never allocates.
+    pub fn neu(stimme: usize) -> Self {
+        let _ = spruenge();
+        Self { s: 0x9E37_79B9 ^ (stimme as u32 + 1).wrapping_mul(0x85EB_CA6B) }
+    }
+
+    /// The stream `n` samples further, as `n` calls of `sample` leave it (at most 64 table steps).
+    pub(crate) fn ueberspringe(&mut self, n: u64) {
+        for (k, m) in spruenge().iter().enumerate() {
+            if n >> k & 1 == 1 {
+                self.s = anwenden(m, self.s);
+            }
+        }
+    }
 
     #[inline]
     pub fn sample(&mut self) -> f32 {

@@ -198,9 +198,12 @@ export function bindeKopf(ctx) {
     $(`laenge-${n}`).addEventListener('click', () => {
       if (!st.projekt) return;
       // one history step: range off, loop, and the pattern of every track (laengeKlickBefehle)
-      const { befehle, zuViele } = laengeKlickBefehle(st.projekt, n);
-      if (zuViele) ctx.melde(`The notes would pass the limit of ${MAX_NOTEN} notes: the pattern was not copied into the new bars`, true);
-      if (befehle.length) ctx.aendere(`Length ${n} bar${n === 1 ? '' : 's'}`, befehle);
+      // worked out when the writer's turn comes: a second click before the answer finds the length set and copies nothing
+      ctx.aendereAus((p) => {
+        const { befehle, zuViele } = laengeKlickBefehle(p, n);
+        if (zuViele) ctx.melde(`The notes would pass the limit of ${MAX_NOTEN} notes: the pattern was not copied into the new bars`, true);
+        return befehle.length ? { label: `Length ${n} bar${n === 1 ? '' : 's'}`, befehle } : null;
+      });
     });
   }
 

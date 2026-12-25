@@ -64,8 +64,50 @@ function aufbauen(t, extra = {}) {
     assert.ok(await warteBis(() => verw.lage()[0]?.status === 'bereit'), JSON.stringify(verw.lage()));
     return p;
   };
-  return { verw, lage, datei, holeVerzoegerung, wechsle, start, geraetA, geraetB, kennungen: { A: `PLUGIN=${hostSpec(geraetA.plugin)}`, B: `PLUGIN=${hostSpec(geraetB.plugin)}` } };
+  return { verw, dep, d, ordner, lage, datei, holeVerzoegerung, wechsle, start, geraetA, geraetB, kennungen: { A: `PLUGIN=${hostSpec(geraetA.plugin)}`, B: `PLUGIN=${hostSpec(geraetB.plugin)}` } };
 }
+
+test('a plugin change queued behind a loading host never touches the state file of the project opened meanwhile', async (t) => {
+  const jetzt = {};
+  const z = aufbauen(t, { ordner: () => jetzt.ordner });
+  jetzt.ordner = z.ordner;
+  const starte = z.dep.start;
+  z.dep.start = async (slot, art) => { await new Promise((ok) => setTimeout(ok, 60)); return starte(slot, art); };
+  const anderes = path.join(z.d, 'other');
+  fs.mkdirSync(path.join(anderes, 'plugins'), { recursive: true });
+  fs.writeFileSync(path.join(anderes, 'plugins', 's1.carxs'), 'the other project');
+  const p = lauf(neuesProjekt('P'), { befehl: 'spur_neu', art: 'instrument', geraet: z.geraetA });
+  z.verw.abgleich(p);
+  await new Promise((ok) => setTimeout(ok, 10));
+  z.verw.abgleich(lauf(p, { befehl: 'spur_aendern', spur_id: 's1', geraet: z.geraetB }));
+  z.verw.abgleich(null);                                       // the project closes ...
+  jetzt.ordner = anderes;                                      // ... and another one is opened while the host still loads
+  await z.verw.slotFertig(1);
+  assert.deepEqual(fs.readdirSync(path.join(anderes, 'plugins')), ['s1.carxs']);
+});
+
+test('an adopted instrument host that is in step with the project file keeps its sound and its held notes, and is saved', async (t) => {
+  const z = aufbauen(t);
+  const befehle = [], inStep = new Map();
+  const roh = z.dep.sock;
+  z.dep.sock = async (slot, b) => {
+    befehle.push(b.befehl);
+    const r = await roh(slot, b);
+    if (r.ok && (b.befehl === 'zustand_holen' || b.befehl === 'zustand_setzen') && b.datei) inStep.set(slot, b.datei);
+    return b.befehl === 'info' && inStep.has(slot) ? { ...r, zustand_datei: inStep.get(slot) } : r;
+  };
+  const p = await z.start(z.geraetA);
+  await z.verw.zustandSichern('export');
+  z.verw.halt();                                               // the server dies; the host keeps playing
+  befehle.length = 0;
+  const zwei = new InstrumentWirte(z.dep, { pollMs: 15, zustandRuheMs: 60, fensterMs: 100, endeMs: 300, sockMs: 600 });
+  t.after(() => zwei.halt());
+  zwei.abgleich(p);
+  assert.ok(await warteBis(() => zwei.lage()[0]?.status === 'bereit'), JSON.stringify(zwei.lage()));
+  await warteBis(() => befehle.includes('zustand_holen'), 1000);
+  assert.deepEqual(befehle.filter((b) => b === 'zustand_setzen' || b === 'panik'), []);
+  assert.ok(befehle.includes('zustand_holen'), 'the file catches up');
+});
 
 test('plugin A -> plugin B on the same track: B becomes ready (not ausfall zustand_passt_nicht)', async (t) => {
   const z = aufbauen(t);
@@ -129,4 +171,36 @@ test('a later VST3 class starts its host with @<klasse>', async (t) => {
   await z.start(z.geraetA);
   assert.deepEqual(z.lage(), [['s1', 'bereit', null]]);
   assert.deepEqual(gestartet, [`plugin:${hostSpec(z.geraetA.plugin)}@5`]);
+});
+
+test('an adopted instrument host whose project is left while it is asked saves into the folder it belongs to', async (t) => {
+  const jetzt = {}, befehle = [], inStep = new Map();
+  const z = aufbauen(t, { ordner: () => jetzt.ordner });
+  jetzt.ordner = z.ordner;
+  const roh = z.dep.sock;
+  let traege = false;
+  z.dep.sock = async (slot, b) => {
+    befehle.push(b.befehl);
+    if (b.befehl === 'info' && traege) await new Promise((ok) => setTimeout(ok, 60));
+    const r = await roh(slot, b);
+    if (r.ok && (b.befehl === 'zustand_holen' || b.befehl === 'zustand_setzen') && b.datei) inStep.set(slot, b.datei);
+    return b.befehl === 'info' && inStep.has(slot) ? { ...r, zustand_datei: inStep.get(slot) } : r;
+  };
+  const anderes = path.join(z.d, 'other');
+  fs.mkdirSync(path.join(anderes, 'plugins'), { recursive: true });
+  fs.writeFileSync(path.join(anderes, 'plugins', 's1.carxs'), 'the other project');
+  const p = await z.start(z.geraetA);
+  await z.verw.zustandSichern('export');
+  z.verw.halt();
+  befehle.length = 0;
+  traege = true;
+  const zwei = new InstrumentWirte(z.dep, { pollMs: 15, zustandRuheMs: 60, fensterMs: 100, endeMs: 300, sockMs: 600 });
+  t.after(() => zwei.halt());
+  zwei.abgleich(p);
+  assert.ok(await warteBis(() => befehle.includes('info'), 1000));
+  zwei.abgleich(null);                                          // the project closes ...
+  jetzt.ordner = anderes;                                       // ... and another one is opened while the host is still asked
+  await zwei.slotFertig(1);
+  await new Promise((ok) => setTimeout(ok, 30));
+  assert.equal(fs.readFileSync(path.join(anderes, 'plugins', 's1.carxs'), 'utf8'), 'the other project');
 });

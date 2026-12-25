@@ -9,6 +9,7 @@ import { START_ARTEN, type MaschinenAufnahme, type StartArt } from './machine_re
 
 export type Quelle = 'andreas' | 'cypher';
 import { platzVon, type PlatzNr } from './machine_arg.ts';
+import { rollenVon, rollLength } from './machine_roll.ts';
 export type { PlatzNr };
 export interface NotenHost {
   schreibe(platz: PlatzNr, quelle: Quelle, label: string, plane: (p: Projekt) => Record<string, unknown>[], schlank?: boolean): Promise<Antwort>;
@@ -68,13 +69,37 @@ export interface AufnahmeHost extends NotenHost {
   quittung(id: number): Promise<number>;
 }
 
-// POST /maschine/note {platz, spur, ton: 0..127, vel: 0..127}: one played note (vel 0 = off) through the unit, recorded when the unit is armed. The beat is
-// taken before anything is awaited, so a late receipt does not move the note.
+// POST /maschine/note {platz, spur, ton: 0..127, vel: 0..127, repeat?}: one played note (vel 0 = off) through the unit, recorded when the unit is armed. The beat
+// is taken before anything is awaited, so a late receipt does not move the note. With `repeat` (spacing in beats, 0 ends) the note is a roll the core keeps on the
+// grid (machine_roll.ts); the caller repeats the request while the pad is held, which also sets the velocity.
 export async function noteRoute(d: Record<string, unknown>, host: AufnahmeHost, quelle: Quelle): Promise<Antwort> {
   const beat = host.beatJetzt();
-  nurFelder(d, ['platz', 'spur', 'ton', 'vel']);
+  nurFelder(d, ['platz', 'spur', 'ton', 'vel', 'repeat']);
   const platz = platzVon(d), nr = ganz(d, 'spur', MASCHINEN_ZELLEN), ton = ganz(d, 'ton', 127, 0), vel = ganz(d, 'vel', 127, 0);
+  const len = d.repeat === undefined ? undefined : rollLength(d.repeat);
+  if (len === null) return ungueltig('repeat: the spacing in beats (1, 0.5, 0.3333, 0.25, 0.1667, 0.125, 0.0833, 0.0625) or 0 to end');
   const s = host.einheit(platz, nr, quelle);
+  const rolls = rollenVon(host);
+  const ende = (): Promise<number> => host.quittung(host.sende('/k/arr/roll', { spur: s.nr, ton, vel: 0, laenge_beats: 0, ab_beat: 0, swing: 0.5 }));
+  if (len !== undefined && len > 0 && vel > 0) {
+    if (beat === null) throw new ProjFehler(409, 'keine_uhr', { text: 'the core clock is not known yet' });
+    const swing = host.aufnahme.swingVon(platz, s.id) / 100;
+    const ab = rolls.set(platz, s.id, ton, vel, len, swing, beat);
+    try {
+      await host.quittung(host.sende('/k/arr/roll', { spur: s.nr, ton, vel, laenge_beats: len, ab_beat: ab, swing }));
+    } catch (e) {
+      rolls.end(platz, s.id, ton);
+      throw e;
+    }
+    rolls.tick();   // a first hit just behind the clock is in an armed take at once
+    return { code: 200, j: { ok: true, ab_beat: ab } };
+  }
+  if (len !== undefined) {   // the end of a roll (repeat 0, or vel 0 with a spacing)
+    rolls.end(platz, s.id, ton);
+    await ende();
+    return { code: 200, j: { ok: true } };
+  }
+  if (vel === 0 && rolls.end(platz, s.id, ton)) await ende();   // a plain off ends a roll of the note too
   await host.quittung(host.sende('/k/arr/note', { spur: s.nr, ton, vel }));
   return { code: 200, j: { ok: true, aufgenommen: beat !== null && host.aufnahme.note(platz, s.id, ton, vel, beat) } };
 }

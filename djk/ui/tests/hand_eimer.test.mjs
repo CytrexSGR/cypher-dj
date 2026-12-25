@@ -45,6 +45,27 @@ test('destructive bucket is separate: 3 pass, 4th refused after 20 s retry', () 
   assert.equal(regel(zerstoer({ aufruf: 'd4' })), null);
 });
 
+test('a stop is never held back: both buckets empty, every stopping tool passes at once and costs nothing', () => {
+  const { regel } = neu();
+  for (let i = 0; i < 3; i++) assert.equal(regel(zerstoer({ aufruf: `d${i}` })), null);
+  for (let i = 0; i < 20; i++) assert.equal(regel(schreib({ aufruf: `a${i}` })), null);
+  const stops = [['deck_stopp', null], ['stille', null], ['spur_stopp', null], ['loopdeck', 'stopp'], ['maschine', 'stopp'], ['session', 'stopp'],
+    ['box', 'stopp'], ['proj_transport', 'stopp'], ['jam', 'stopp']];
+  for (let i = 0; i < 5; i++) for (const [werkzeug, aktion] of stops) {
+    assert.equal(regel(schreib({ werkzeug, aktion, aufruf: `s${i}${werkzeug}` })), null, `${werkzeug} ${aktion}`);
+  }
+  assert.equal(regel(schreib({ aufruf: 'w' })).code, 429, 'the stops gave nothing back');
+  assert.equal(regel(schreib({ werkzeug: 'maschine', aktion: 'start', aufruf: 'm' })).code, 429, 'the other actions of the same tool wait');
+});
+
+test('emptying a place and going back to a version stay in the destructive bucket', () => {
+  for (const werkzeug of ['modul_leeren', 'proj_version_zurueck']) {
+    const { regel } = neu();
+    for (let i = 0; i < 3; i++) assert.equal(regel(schreib({ werkzeug, aufruf: `x${i}` })), null);
+    assert.equal(regel(schreib({ werkzeug, aufruf: 'x3' })).code, 429, werkzeug);
+  }
+});
+
 test('keys are separate; GET, /abbruch, the person and reading POST are never charged', () => {
   const { regel } = neu();
   for (let i = 0; i < 20; i++) regel(schreib({ aufruf: `a${i}` }));

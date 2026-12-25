@@ -5,7 +5,7 @@
 // The file arrives as `daten_b64` (the page) or `pfad` (a local path the server reads, for the hand). Spec: docs/superpowers/specs/2026-11-10-midi-import.md
 import fs from 'node:fs';
 import path from 'node:path';
-import { findeGraph } from '../../graphs.ts';
+import { findeGraph, graphTitel } from '../../graphs.ts';
 import { MidiImportFehler, planeImport, type ImportEingabe, type ImportKontext } from '../../project/midi_import.ts';
 import { SmfFehler, leseSmf } from '../../project/smf.ts';
 import { gmKitVorschau, nimmGmKitZurueck, sorgeFuerGmKit } from './gm_kit.ts';
@@ -72,7 +72,7 @@ export async function midiImport(s: ProjSitzung, d: Koerper, quelle: 'andreas' |
   // the drum kit: planning only LOOKS (the preview model of the kit); the folder `gm` is built once the import is sure to be tried (below)
   const braucht = datei.teile.some((t) => t.kanal === 9 && eingabe.zuordnung?.[`${t.spur}.${t.kanal + 1}`] === undefined);
   const kit = gmKitVorschau();
-  const ctx: ImportKontext = { gmKit: kit ? { name: kit.name, noten: kit.noten } : null, graphArt, kitDa };
+  const ctx: ImportKontext = { gmKit: kit ? { name: kit.name, noten: kit.noten } : null, graphArt, graphTitel: (n) => graphTitel(n), kitDa };
   let plan;
   try { plan = planeImport(datei, offen?.projekt ?? null, eingabe, ctx); } catch (e) {
     if (e instanceof MidiImportFehler) throw new ProjFehler(e.code, e.grund, { detail: e.message, ...e.extra });

@@ -15,6 +15,9 @@ import type { OutputMemory } from './bench_output.ts';
 import type { PresetSpeicher } from './store.ts';
 import { PresetVorhoerFehler, type VorhoerErgebnis } from './prelisten.ts';
 import { regionOf } from './effect_preview.ts';
+import { geraetVon } from './devices.ts';
+import { graphTitel } from '../graphs.ts';
+import { shortTitle } from '../public/device_names.js';
 import { klangHash, istUrteil, type HoerbankUrteile, type Urteil } from './hoerbank_urteile.ts';
 
 export class HoerbankFehler extends Error {
@@ -95,6 +98,15 @@ export class Hoerbank {
   }
   private klang(p: Posten): string | null {
     try { return klangHash(this.lies(p)); } catch { return null; }
+  }
+
+  /** What a person reads of a place: the preset's name and its device (the graph's title for a graph preset), not the slug and the device id. */
+  private names(p: Posten): { name: string; titel: string; graph?: string } {
+    const device = geraetVon(p.geraet)?.titel ?? p.geraet;
+    try {
+      const g = this.lies(p);
+      return { name: g.name, titel: shortTitle(g.graph ? graphTitel(g.graph) : device), ...(g.graph ? { graph: g.graph } : {}) };
+    } catch { return { name: p.slug, titel: shortTitle(device) }; }
   }
 
   /** The ids a start would queue, in list order. Unknown ids are returned apart, never silently dropped. */
@@ -490,7 +502,7 @@ export class Hoerbank {
         const b = g.beschreibung, k = klangHash(g);
         const u = this.o.urteile.roh(p.id);
         const f = this.gerendert(p, k);
-        aktuell = { id: p.id, name: g.name, geraet: p.geraet, herkunft: p.herkunft, art: b.art, unterart: b.unterart, genre: [...b.genre], charakter: [...b.charakter], text: b.text,
+        aktuell = { id: p.id, ...this.names(p), geraet: p.geraet, herkunft: p.herkunft, art: b.art, unterart: b.unterart, genre: [...b.genre], charakter: [...b.charakter], text: b.text,
           urteil: u === null ? null : { urteil: u.urteil, notiz: u.notiz, wann: u.wann, aktuell: u.klang_hash === k },
           bereit: f !== undefined && 'ok' in f, ...(f && 'ok' in f ? { bpm: f.ok.bpm ?? null, takte: f.ok.takte ?? null, phrase_genre: f.ok.genre ?? null, lufs_i: f.ok.lufs_i ?? null, true_peak_dbtp: f.ok.true_peak_dbtp ?? null } : {}),
           ...(f && 'ok' in f && f.ok.effect ? { effect: { dry: this.dryId === p.id, material: f.ok.effect.title, vs_dry_lu: f.ok.effect.vs_dry_lu, vs_dry_peak_db: f.ok.effect.vs_dry_peak_db } } : {}) };
@@ -498,9 +510,10 @@ export class Hoerbank {
     }
     // a window of the queue around the current place for the page's jump list (a click sends `gehe`): a few places before, the rest ahead
     const von = Math.max(0, Math.min(this.index, this.liste.length - 1) - WARTESCHLANGE_VOR), bis = Math.min(this.liste.length, von + WARTESCHLANGE_FENSTER);
-    const warteschlange = this.liste.slice(von, bis).map((x, i) => ({ index: von + i, id: x.id, name: x.slug, urteil: urteilVon[von + i] }));
+    const warteschlange = this.liste.slice(von, bis).map((x, i) => ({ index: von + i, id: x.id, ...this.names(x), urteil: urteilVon[von + i] }));
+    const uebersprungen = this.uebersprungen.slice(-20).map((u) => { const x = postenVon(u.id); return x && u.grund !== 'preset_unbekannt' ? { ...u, name: this.names(x).name } : u; });
     return { ...basis, index: Math.min(this.index, this.liste.length), anzahl: this.liste.length, fertig: this.fertigeListe, bewertet, zaehlung: zaehl, aktuell,
-      vorrat, rendert: this.rendert, uebersprungen: this.uebersprungen.slice(-20), warteschlange };
+      vorrat, rendert: this.rendert, uebersprungen, warteschlange };
   }
 
   /** The ids of the queue (for the page's list view and for tests). */

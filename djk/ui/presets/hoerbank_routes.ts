@@ -16,7 +16,7 @@
 // A refusal is { ok: false, grund, fehler, text } (the route contract's error shape); a success carries the state.
 import type http from 'node:http';
 import type { Route } from '../http/router.ts';
-import { json, koerper } from '../http/transport.ts';
+import { json, koerper, KoerperZuGross } from '../http/transport.ts';
 import { BANK_ID } from './preset_id.ts';
 import { FrageFehler } from './register.ts';
 import { PresetFehler, type Filter } from './model.ts';
@@ -58,8 +58,12 @@ export function hoerbankRouten(ctx: Ctx, o: HoerbankRoutenOptionen): Route[] {
     ctx.log({ typ: 'presets_fehler', fehler: (e as Error)?.message ?? String(e), route });
     abgelehnt(a, 500, 'intern', 'internal error in the listening bench');
   };
+  // start names every preset of the page's list and entwurf carries up to 24 whole drafts (a thousand ids are some 50 kB)
   const body = async (q: http.IncomingMessage): Promise<Record<string, unknown>> => {
-    try { return await koerper(q); } catch { throw new HoerbankFehler(400, 'koerper_ungueltig', 'the request body must be a JSON object'); }
+    try { return await koerper(q); } catch (e) {
+      if (e instanceof KoerperZuGross) throw new HoerbankFehler(413, 'koerper_zu_gross', 'the request body is larger than 1 MiB');
+      throw new HoerbankFehler(400, 'koerper_ungueltig', 'the request body must be a JSON object');
+    }
   };
   const post = (pfad: string, f: (d: Record<string, unknown>) => Promise<Record<string, unknown>>): Route => ({
     methode: 'POST', pfad, schutz: 'fremdePost', handler: async (q, a) => {

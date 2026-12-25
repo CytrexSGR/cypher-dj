@@ -18,6 +18,7 @@
 //  - keine liegengebliebenen Zwischendateien: alles in EINEM Arbeitsordner, der im finally verschwindet; ein Server-Absturz
 //    hinterlässt ihn, raeumeImportReste() (beim Start) holt ihn nach.
 import { spawn } from 'node:child_process';
+import { probeDateiAsync } from './sampler/file.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { LOOP_NAME, leseLoops } from './loops.ts';
@@ -112,7 +113,7 @@ const alsFloat = (b: Buffer): Float32Array => (b.byteOffset % 4 === 0 ? new Floa
 export function nahtSprung(f32: string): { sprung: number; typisch: number; verhaeltnis: number } { return nahtVon(alsFloat(fs.readFileSync(f32))); }
 
 // frames Frames ab Position von (darf negativ sein oder über das Ende gehen) aus q (n Frames, stereo float32), zyklisch gelesen
-function zyklisch(q: Buffer, n: number, von: number, frames: number): Buffer {
+export function zyklisch(q: Buffer, n: number, von: number, frames: number): Buffer {
   const aus = Buffer.alloc(frames * 8);
   for (let i = 0, p = ((von % n) + n) % n; i < frames;) {
     const k = Math.min(n - p, frames - i);
@@ -122,7 +123,7 @@ function zyklisch(q: Buffer, n: number, von: number, frames: number): Buffer {
   return aus;
 }
 // WAV (float32, stereo, 48 kHz) um rohe Frames — rubberband liest Wav
-function wavVon(daten: Buffer): Buffer {
+export function wavVon(daten: Buffer): Buffer {
   const kopf = Buffer.alloc(44);
   kopf.write('RIFF', 0, 'latin1'); kopf.writeUInt32LE(36 + daten.length, 4); kopf.write('WAVEfmt ', 8, 'latin1');
   kopf.writeUInt32LE(16, 16); kopf.writeUInt16LE(3, 20); kopf.writeUInt16LE(2, 22); kopf.writeUInt32LE(48000, 24); kopf.writeUInt32LE(48000 * 8, 28);
@@ -143,7 +144,7 @@ export interface ImportOptionen {
   bericht?: (b: { naht_vorher: number; naht_nachher: number; naht_lokal_vorher: number; naht_lokal_nachher: number; repariert: boolean; gedehnt: boolean }) => void;   // Messwerte der Naht (Log, Tests)
 }
 
-function starte(befehl: string[], args: string[], signal: AbortSignal, fehlerName: string): Promise<void> {
+export function starte(befehl: string[], args: string[], signal: AbortSignal, fehlerName: string): Promise<void> {
   return new Promise((ok, fehler) => {
     // nice/ionice exec'en das Werkzeug: die PID ist die des Werkzeugs; detached → eigene Gruppe, kill(-pid) trifft auch Kinder
     const p = spawn('nice', ['-n', '19', 'ionice', '-c', '3', ...befehl, ...args], { stdio: ['ignore', 'ignore', 'pipe'], detached: true });
@@ -172,7 +173,11 @@ export async function importiereLoop(o: ImportOptionen): Promise<string> {
     fs.mkdirSync(o.dir, { recursive: true });
     arbeit = fs.mkdtempSync(path.join(o.dir, `.import-${process.pid}-`));
     const roh = path.join(arbeit, 'roh.f32'), ein = path.join(arbeit, 'ein.wav'), gedehnt = path.join(arbeit, 'gedehnt.wav'), f32 = path.join(arbeit, 'gedehnt.f32');
-    await starte(ffmpeg, ['-nostdin', '-v', 'error', '-y', '-i', o.pfad, '-map', '0:a:0', '-t', String(MAX_QUELLE_S + 2), '-ac', '2', '-ar', '48000', '-f', 'f32le', roh], signal, 'dekodierung');
+    // a mono file goes to both channels at its own level: ffmpeg's `-ac 2` alone puts 3 dB less on each side
+    let kanaele: number;
+    try { kanaele = (await probeDateiAsync(o.pfad)).kanaele; } catch (e) { throw new LoopImportFehler(422, 'dekodierung', (e as Error).message); }
+    const beide = kanaele === 1 ? ['-af', 'pan=stereo|c0=c0|c1=c0'] : [];
+    await starte(ffmpeg, ['-nostdin', '-v', 'error', '-y', '-i', o.pfad, '-map', '0:a:0', '-t', String(MAX_QUELLE_S + 2), ...beide, '-ac', '2', '-ar', '48000', '-f', 'f32le', roh], signal, 'dekodierung');
     const quelle = fs.readFileSync(roh), n = Math.floor(quelle.length / 8), dauer = n / 48000;
     if (dauer > MAX_QUELLE_S) throw new LoopImportFehler(409, 'zu_lang');
     if (dauer < 0.05) throw new LoopImportFehler(422, 'dekodierung', 'kein Audio');

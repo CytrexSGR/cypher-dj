@@ -1,5 +1,5 @@
 // Wave 4 lane A (D1): the pure builder of the graph slot table. No server: inputs are built by hand.
-import { pultContainerPfad } from '../../contract/pult.ts';
+import { pultChainExtraSlots, pultContainerPfad } from '../../contract/pult.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { baueGraphPlaetze, parsePlatzId, knopfPraefix, plaetzeVonStrang, KONSOLE_PLAETZE, LATENZ_INSERT_MAX, latenzMaxVonKanal } from '../graph_slots.ts';
@@ -11,7 +11,7 @@ const GRAPHEN = {
 };
 const graph = (n) => GRAPHEN[n] ?? null;
 const leer = (extra = {}) => ({ projekt: null, geladen: {}, regler: {}, graph, ...extra });
-const KONSOLE = [...pultContainerPfad, 'fx/3', 'fx/4', 'master'];
+const KONSOLE = [...pultContainerPfad, 'fx/3', 'fx/4', 'master', ...pultChainExtraSlots];   // the further slots of the effect chains follow the strips
 const STROEME = ['strom/1', 'strom/2', 'strom/3', 'strom/5', 'strom/6', 'strom/7', 'strom/9', 'strom/10'];
 const nach = (liste, id) => liste.find((p) => p.id === id);
 const spur = (id, nr, extra = {}) => ({ id, nr, name: id, farbe: '#fff', art: 'instrument', fader_db: 0, pan: 0, mute: false, solo: false, clips: [], ...extra });

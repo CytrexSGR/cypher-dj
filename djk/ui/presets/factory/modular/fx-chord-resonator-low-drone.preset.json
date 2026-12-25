@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Chord Resonator / Low Drone",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-chord-resonator",
+ "werte": {
+  "knob1": 0.8182,
+  "knob2": 0.8571,
+  "knob12": 0.0,
+  "knob3": 0.9433,
+  "knob4": 0.4,
+  "knob5": 0.25,
+  "knob6": 0.0,
+  "knob9": 0.0,
+  "knob7": 0.0,
+  "knob8": 0.6,
+  "knob10": 0.2591,
+  "knob11": 0.65
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "bandpass",
+  "charakter": [
+   "deep",
+   "dark",
+   "wet"
+  ],
+  "genre": [
+   "techno",
+   "dnb",
+   "ambient"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Kick and bass feed an A drone over three octaves that ducks on every hit and fills the space between."
+ },
+ "tags": [
+  "fx-chord-resonator"
+ ],
+ "notiz": "Built 2026-12-23, rendered against drum loops at 132, 145 and 170 BPM and measured; no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

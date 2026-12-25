@@ -41,3 +41,18 @@ test('after the own ramp is over, a value back at its start is taken as it is', 
   zustand.bpm = 128;   // someone moved it back
   assert.equal(await plus(), 129);
 });
+
+// A change of direction while a ramp runs: the tempo is still on the first ramp, above or below start..target of the second order.
+test('+, then - during the ramp, then - again during the next: still from the ordered target', async () => {
+  const minus = async () => {
+    document.querySelector('#bpm-minus').click();
+    await ruhe();
+    return a.anrufe.filter((c) => c.methode === 'POST').at(-1).koerper.bpm;
+  };
+  uhrMs += 60000; zustand.bpm = 128;
+  assert.equal(await plus(), 129);
+  uhrMs += 1500; zustand.bpm = 128.5;   // the first ramp 128 -> 129 runs
+  assert.equal(await minus(), 128);     // queued for the next bar: 129 -> 128
+  uhrMs += 1500; zustand.bpm = 128.8;   // above the value the second order was given at
+  assert.equal(await minus(), 127);
+});

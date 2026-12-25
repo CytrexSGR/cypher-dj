@@ -190,11 +190,13 @@ class Netz {
   // S16 (net_graph.cpp): which graph sits on each graph-capable slot (osc.json graph_platz), net thread only. Changed only when
   // the callback's quittung for the command arrives (1, 2, 3, 5), published as /e/graph; /k/graph/frage answers every slot.
   bool graph_paket(const cypherdj::osc::Adresse* a, const osc::Nachricht& m);  // /k/graph/frage (false: other address)
-  void graph_vormerken(int64_t id, const char* quelle, const char* kanal, const char* name, int strom);
+  void graph_vormerken(int64_t id, const char* quelle, const char* kanal, const char* name, int strom, uint32_t latenz = 0);
+  uint32_t graph_kette_latenz(int strip, int slot) const;   // effect chains: latency of the other slots of the chain (waiting entry, else applied)
   void graph_quittung(const Ereignis& e);
   std::string graph_platz_name(const std::string& kanal) const;
   void sende_graph(const char* kanal, const std::string& name);
-  struct GraphWartend { int64_t id; std::string quelle, kanal, name; int strom; };
+  struct GraphWartend { int64_t id; std::string quelle, kanal, name; int strom; uint32_t latenz = 0; };
+  std::map<std::string, uint32_t> graph_lat_;           // effect chains: latency of the graph applied on a chain slot
   void graph_anwenden(const GraphWartend& w);  // apply one confirmed entry to the mirror, send every changed slot
   std::deque<GraphWartend> graph_wartend_;
   std::map<std::string, std::string> graph_insert_;     // deck/1..4, fx/3, fx/4 -> name

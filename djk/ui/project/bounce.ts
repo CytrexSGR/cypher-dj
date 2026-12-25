@@ -13,7 +13,7 @@ import {
   type Projekt, type Spur,
 } from './model.ts';
 import {
-  EPS, MergeFehler, baueMergeProjekt, mergePlan,mergeRegler, mergeSicht, mergeWiedergabe, pruefeMergeNochGleich, type MergePlan,
+  EPS, MergeFehler, baueMergeProjekt, mergePlan, mergeRegler, mergeSicht, mergeWiedergabe, ohneModZiele, pruefeMergeNochGleich, type MergePlan,
 } from './merge.ts';
 
 export type BounceArt = 'an_ort' | 'neue_spur' | 'einfuegen';
@@ -27,7 +27,7 @@ export interface BouncePlan {
 export const BOUNCE_LANE_NAME = 'Before bounce';
 export const BOUNCE_PRAEFIX = 'Bounce: ';
 // the export range rule (R3): equal to EXPORT_MAX_BEATS of areas/proj/output.ts (pinned by tests/project_bounce_plan.test.mjs)
-export const BOUNCE_MAX_BEATS = 1024;
+export const BOUNCE_MAX_BEATS = 2048;
 
 const ab = (grund: string, text: string): never => { throw new MergeFehler(grund, text); };
 const FELDER: Record<BounceArt, readonly string[]> = {
@@ -174,21 +174,23 @@ export function bounceRegler(p: Projekt, z: BouncePlan): Record<string, number> 
   return r;
 }
 
-// R5: the render snapshot holds only the sources. For an_ort everything that stays live on the track goes (it would act twice): its lanes (an audio
-// track only carries mixer lanes), the blend lane of its stem group and the fader and pan modulation of the track
+// R5: the render snapshot holds only the sources. What moves the strip the result plays on stays live there and would act twice: a modulator that moves
+// the fader (pan) of that strip has its fader (pan) targets taken out on it and on every source. For an_ort the strip is the track itself, its lanes (an audio
+// track only carries mixer lanes) and the blend lane of its stem group go too; for einfuegen it is the paste target.
 export function bounceWiedergabe(p: Projekt, z: BouncePlan): Projekt {
   const q = mergeWiedergabe(p, z.spurIds, z.merge?.unter);
+  const auf = z.art === 'an_ort' ? z.spurIds[0] : z.art === 'einfuegen' ? z.ziel!.spurId : null;
+  if (auf === null) return q;
+  const live = new Set((p.modulatoren ?? []).flatMap((m) => m.ziele
+    .filter((x) => x.strang_id === auf && (x.ziel === 'fader' || x.ziel === 'pan')).map((x) => `${m.id}/${x.ziel}`)));
+  const drin = new Set([auf, ...z.spurIds]);
+  ohneModZiele(q, (x, mod) => drin.has(x.strang_id) && live.has(`${mod}/${x.ziel}`));
   if (z.art !== 'an_ort') return q;
   for (const s of q.spuren) delete s.automation;
   for (const g of q.gruppen ?? []) {
     if (!g.automation?.some((l) => istBlendZiel(l.ziel))) continue;
     g.automation = g.automation.filter((l) => !istBlendZiel(l.ziel));
     if (g.automation.length === 0) delete g.automation;
-  }
-  if (q.modulatoren) {
-    const rest = q.modulatoren.map((m) => ({ ...m, ziele: m.ziele.filter((x) => x.strang_id !== z.spurIds[0] || (x.ziel !== 'fader' && x.ziel !== 'pan')) }))
-      .filter((m) => m.ziele.length > 0);
-    if (rest.length > 0) q.modulatoren = rest; else delete q.modulatoren;
   }
   return q;
 }

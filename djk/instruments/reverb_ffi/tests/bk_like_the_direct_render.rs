@@ -1,6 +1,8 @@
 //! The preset guard (`baukasten_dsp::preset_guard`) renders a graph directly, the studio plays it through `cypher_bk_*`. A
 //! protected preset only keeps its sound in the studio while the two are the same signal: bit for bit, with note velocities
-//! between 0 and 1, knobs off their defaults, pins, and audio through an effect.
+//! between 0 and 1, knobs off their defaults, pins, and audio through an effect. That holds while every voice is computed. The studio
+//! also lets silent voices and graphs rest (`docs/architecture/stand/graph-sleep.md`): a voice that wakes for a new note takes its oscillator phase from a closed form
+//! instead of a sum over every sample, a rounding difference far below hearing, and bounded here.
 use baukasten_dsp::{je_breite, uebersetze_breit_mit_wurzel};
 use hall_ffi::baukasten::*;
 use std::ffi::CString;
@@ -37,12 +39,13 @@ fn direct(json: &str) -> (Vec<f32>, Vec<f32>) {
     })
 }
 
-/// the studio's way: the C interface of the core, one block with the events at their samples
-fn through_the_core_interface(json: &str) -> (Vec<f32>, Vec<f32>) {
+/// the studio's way: the C interface of the core, one block with the events at their samples; `rest`: silent voices may rest, as in the studio
+fn through_the_core_interface(json: &str, rest: bool) -> (Vec<f32>, Vec<f32>) {
     let text = CString::new(json).unwrap();
     let mut error = [0 as std::ffi::c_char; 256];
     let h = cypher_bk_neu(text.as_ptr(), SR, error.as_mut_ptr(), error.len());
     assert!(!h.is_null());
+    if !rest { cypher_bk_allow_sleep(h, 0); }
     cypher_bk_takt(h, 0.0, BPS);
     for (nr, w) in KNOBS { assert_eq!(cypher_bk_regler_sofort(h, nr, w), 0); }
     if cypher_bk_stifte_grund(h, 0, 1) == 0 {
@@ -63,16 +66,42 @@ fn through_the_core_interface(json: &str) -> (Vec<f32>, Vec<f32>) {
     (l, r)
 }
 
+/// what the difference may hold against the signal, in dB (measured 2026-12-25: synth-greif2 -87, synth-poly -105, stab -154, the other two bit for bit)
+const REST_DB: f64 = -80.0;
+
+fn demo(graph: &str) -> String {
+    std::fs::read_to_string(format!("{}/../modular_dsp/demos/{graph}.json", env!("CARGO_MANIFEST_DIR"))).unwrap()
+}
+
 #[test]
 fn the_core_interface_plays_a_graph_as_the_preset_guard_renders_it() {
     // an instrument, a graph with a patch field (pins), an effect
     for graph in ["synth-poly", "synth-kraken", "fx-echo"] {
-        let json = std::fs::read_to_string(format!("{}/../modular_dsp/demos/{graph}.json", env!("CARGO_MANIFEST_DIR"))).unwrap();
-        let (want, got) = (direct(&json), through_the_core_interface(&json));
+        let json = demo(graph);
+        let (want, got) = (direct(&json), through_the_core_interface(&json, false));
         assert!(want.0.iter().any(|x| x.abs() > 0.001), "{graph}: the render is silent");
         for (side, a, b) in [("left", &want.0, &got.0), ("right", &want.1, &got.1)] {
             let first = a.iter().zip(b.iter()).position(|(x, y)| x.to_bits() != y.to_bits());
             assert_eq!(first, None, "{graph}, {side}: the studio path differs from the guard's render from this sample on");
         }
     }
+}
+
+#[test]
+fn resting_voices_stay_far_below_hearing_against_the_guards_render() {
+    let mut parked = false;
+    for graph in ["synth-poly", "synth-kraken", "fx-echo", "stab", "synth-greif2"] {
+        let json = demo(graph);
+        let (want, got) = (direct(&json), through_the_core_interface(&json, true));
+        for (side, a, b) in [("left", &want.0, &got.0), ("right", &want.1, &got.1)] {
+            // from the last note on (the woken voice), and over the whole render
+            for from in [0, NOTES[5].0] {
+                let level: f64 = a[from..].iter().map(|x| f64::from(*x).powi(2)).sum();
+                let off: f64 = a[from..].iter().zip(&b[from..]).map(|(x, y)| (f64::from(*x) - f64::from(*y)).powi(2)).sum();
+                parked |= off > 0.0;
+                assert!(off <= level * 10f64.powf(REST_DB / 10.0), "{graph}, {side}, from {from}: {:.1} dB", 10.0 * (off / level).log10());
+            }
+        }
+    }
+    assert!(parked, "no voice rested: the case tests nothing");
 }

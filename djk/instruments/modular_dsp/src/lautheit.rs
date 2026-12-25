@@ -199,7 +199,7 @@ pub struct Messung {
 /// drum devices that are one sound, not a kit (their pitch follows the note, the recipes' probe note is C3): that note on every quarter.
 /// `drums-909`, `drums-808` and `drum-synth` are kits (GM map) and play kick 36, snare 38, closed hat 42.
 const EINZELTON: &[&str] = &["kick-synth", "gated-hall-snare", "metall-hihat", "metall-crash", "metall-ride", "resonator-conga",
-    "chip-rauschen", "takt-stimme"];
+    "chip-rauschen", "takt-stimme", "rumble-kick"];
 
 /// `lautheit.json` of the crate
 pub fn daten() -> Value {

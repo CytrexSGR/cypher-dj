@@ -115,7 +115,17 @@ export function baueParameterListe(el, { holeListe, sende, fehler, lane = null, 
     if (!b || !mod || b.disabled) return;
     Promise.resolve(mod.knopf(Number(b.dataset.index))).then(() => zeige());
   });
-  // while a row waits for its controller the list is asked again (knopf/gelernt only: a slider under the hand keeps its value)
+  // while a row waits for its controller the list is asked again (knopf/gelernt only: a slider under the hand keeps its value). Only the MIDI
+  // buttons are written: a redraw of the rows would take the knob away from the mouse.
+  const midiTasten = () => {
+    for (const b of liste.querySelectorAll('.p-hp-midi')) {
+      const q = alle.find((x) => x.index === Number(b.dataset.index));
+      if (!q) continue;
+      const z = midiKnopfZustand(q, midiZustand.get(q.index));
+      b.className = `p-hp-midi${z.klasse}`; b.setAttribute('title', z.titel);
+      if (b.textContent !== z.text) b.textContent = z.text;
+    }
+  };
   const midiFrage = async () => {
     midiTimer = null;
     if (!el.isConnected || ![...midiZustand.values()].includes('wartet')) return;
@@ -129,7 +139,7 @@ export function baueParameterListe(el, { holeListe, sende, fehler, lane = null, 
       }
     }
     if (Date.now() > midiBis) { for (const [k, v] of midiZustand) if (v === 'wartet') midiZustand.delete(k); }
-    zeige();
+    midiTasten();
     if ([...midiZustand.values()].includes('wartet')) midiTimer = setTimeout(midiFrage, MIDI_WARTEN_MS);
   };
   liste.addEventListener('click', async (e) => {

@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Chord Resonator / Jungle Air",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-chord-resonator",
+ "werte": {
+  "knob1": 0.1818,
+  "knob2": 0.2857,
+  "knob12": 1.0,
+  "knob3": 0.9074,
+  "knob4": 0.3,
+  "knob5": 0.33,
+  "knob6": 1.0,
+  "knob9": 0.0,
+  "knob7": 0.0,
+  "knob8": 0.8,
+  "knob10": 0.6091,
+  "knob11": 0.7
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "bandpass",
+  "charakter": [
+   "airy",
+   "wide",
+   "evolving"
+  ],
+  "genre": [
+   "jungle",
+   "dnb",
+   "breaks",
+   "ambient"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "A long, high minor ninth that floats over a break and gets out of the way of every drum hit."
+ },
+ "tags": [
+  "fx-chord-resonator"
+ ],
+ "notiz": "Built 2026-12-23, rendered against drum loops at 132, 145 and 170 BPM and measured; no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

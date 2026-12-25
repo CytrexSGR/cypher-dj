@@ -1,0 +1,57 @@
+{
+ "schema": 1,
+ "name": "Ping / Glass Bleep",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "ping",
+ "werte": {
+  "knob1": 0.9233,
+  "knob2": 0.4,
+  "knob3": 0.0,
+  "knob4": 0.7179,
+  "knob5": 0.0,
+  "knob6": 0.45,
+  "knob7": 0.15,
+  "knob8": 0.4,
+  "knob9": 0.7143,
+  "knob10": 0.2,
+  "knob11": 0.8126,
+  "knob12": 0.4307,
+  "knob13": 0.05,
+  "knob14": 0.0,
+  "knob15": 0.75,
+  "knob16": 1.0,
+  "knob17": 1.0,
+  "knob18": 0.5882,
+  "knob19": 0.2083
+ },
+ "beschreibung": {
+  "art": "pluck",
+  "unterart": "synth",
+  "charakter": [
+   "bright",
+   "wide",
+   "airy",
+   "wet"
+  ],
+  "genre": [
+   "hypnotic",
+   "minimal",
+   "ambient",
+   "trance"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown",
+   "build"
+  ],
+  "energie": 2,
+  "text": "Clear glassy bleep with long echoes; sparse hits over a bar, for the space between kick and hats."
+ },
+ "tags": [
+  "ping"
+ ],
+ "notiz": "Factory preset of the Ping device; measured offline, not heard by a person.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

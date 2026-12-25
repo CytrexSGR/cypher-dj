@@ -187,6 +187,53 @@ fn e_kurvenwechsel_knackt_nicht() {
     assert!(spitze > 0.97, "hard clip reached, peak {spitze}");
 }
 
+/// Settles at `von_db`, then glides to `nach_db` under a 50 Hz sine; returns the largest output sample during the glide.
+fn peak_while_the_ceiling_glides(mut s: Saett, von_db: f64, nach_db: f64) -> f32 {
+    let einst = |decke_db| Einstellung { ausgang_db: 0.0, decke_db, ..Einstellung::default() };
+    s.setze(&einst(von_db));
+    s.leeren();
+    let x = sinus(50.0, 0.7, 48_000);
+    lauf(&mut s, &x[..24_000]);
+    s.setze(&einst(nach_db));
+    lauf(&mut s, &x[24_000..]).iter().fold(0f32, |m, v| m.max(v.abs()))
+}
+
+#[test]
+fn g_a_gliding_ceiling_does_not_spike() {
+    for (von, nach) in [(0.0, -6.0), (0.0, -12.0), (0.0, -1.0), (-6.0, 0.0)] {
+        for (name, s) in [("vst", Saett::neu(FS)), ("pool", Saett::neu_pool(FS))] {
+            let peak = peak_while_the_ceiling_glides(s, von, nach);
+            assert!(peak < 1.5, "{name} {von} -> {nach} dB: peak {peak}");
+        }
+    }
+}
+
+/// With a steady ceiling the tanh path is bit for bit `c * ADAA1(v / c)` between the two half-band stages.
+#[test]
+fn h_a_steady_ceiling_is_bit_identical() {
+    use eq_dsp::ueberabtastung::{Hoch, Pfad, Runter, LATENZ};
+    let x = rausch(24_000);
+    let mut s = Saett::mit_pfad(FS, Pfad::Skalar);
+    s.setze(&Einstellung { decke_db: -6.0, ..Einstellung::default() });
+    s.leeren();
+    let y = lauf(&mut s, &x);
+    let (drive, ausgang, c) = (10f64.powf(12.0 / 20.0), 10f64.powf(-6.0 / 20.0), 10f64.powf(-6.0 / 20.0));
+    let r = (-2.0 * PI * saett_dsp::DC_ECKE_HZ / FS).exp();
+    let (mut hoch, mut runter, mut adaa) = (Hoch::mit_pfad(Pfad::Skalar), Runter::mit_pfad(Pfad::Skalar), saett_dsp::Adaa1::default());
+    let (mut xp, mut yp) = (0.0f64, 0.0f64);
+    for (i, &e) in x.iter().enumerate() {
+        let [a, b] = hoch.verarbeite(f64::from(e) * drive);
+        let n = runter.verarbeite([c * adaa.verarbeite(a / c), c * adaa.verarbeite(b / c)]) * ausgang;
+        let mut w = n - xp + r * yp;
+        if w.abs() < 1e-30 {
+            w = 0.0;
+        }
+        (xp, yp) = (n, w);
+        let t = if i >= LATENZ { f64::from(x[i - LATENZ]) } else { 0.0 };
+        assert_eq!(y[i].to_bits(), ((t + 1.0 * (w - t)) as f32).to_bits(), "sample {i}");
+    }
+}
+
 #[test]
 fn f_block_allokiert_nicht() {
     let mut s = Saett::neu(FS);

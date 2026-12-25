@@ -1,0 +1,797 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-pump",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Depth",
+  "2": "Rate",
+  "3": "Curve",
+  "4": "Hold",
+  "5": "Offset",
+  "6": "Band",
+  "7": "Crossover",
+  "8": "Mix",
+  "9": "Output"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "depth",
+   "art": "regler",
+   "nr": 1,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "rate",
+   "art": "regler",
+   "nr": 2,
+   "min": 0,
+   "max": 7
+  },
+  {
+   "id": "curve",
+   "art": "regler",
+   "nr": 3,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "hold",
+   "art": "regler",
+   "nr": 4,
+   "min": 0,
+   "max": 0.5
+  },
+  {
+   "id": "holdpos",
+   "art": "regler",
+   "nr": 4,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "offset",
+   "art": "regler",
+   "nr": 5,
+   "min": -0.25,
+   "max": 0.25
+  },
+  {
+   "id": "band",
+   "art": "regler",
+   "nr": 6,
+   "min": 0,
+   "max": 2
+  },
+  {
+   "id": "xover",
+   "art": "regler",
+   "nr": 7,
+   "min": 80,
+   "max": 800,
+   "log": 1
+  },
+  {
+   "id": "mix",
+   "art": "regler",
+   "nr": 8,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "out",
+   "art": "regler",
+   "nr": 9,
+   "min": -12,
+   "max": 12
+  },
+  {
+   "id": "period0",
+   "art": "konst",
+   "wert": 0.25
+  },
+  {
+   "id": "period1",
+   "art": "konst",
+   "wert": 0.3333333333333333
+  },
+  {
+   "id": "period2",
+   "art": "konst",
+   "wert": 0.5
+  },
+  {
+   "id": "period3",
+   "art": "konst",
+   "wert": 0.75
+  },
+  {
+   "id": "period4",
+   "art": "konst",
+   "wert": 1
+  },
+  {
+   "id": "period5",
+   "art": "konst",
+   "wert": 1.5
+  },
+  {
+   "id": "period6",
+   "art": "konst",
+   "wert": 2
+  },
+  {
+   "id": "period7",
+   "art": "konst",
+   "wert": 4
+  },
+  {
+   "id": "period",
+   "art": "wahl",
+   "n": 8,
+   "norm": 0,
+   "blende": 0
+  },
+  {
+   "id": "late",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "clock",
+   "art": "lfo",
+   "form": 2
+  },
+  {
+   "id": "half",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "u",
+   "art": "add",
+   "b": 0.5
+  },
+  {
+   "id": "stretch0",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "stretch1",
+   "art": "konst",
+   "wert": 1.0769230769230769
+  },
+  {
+   "id": "stretch2",
+   "art": "konst",
+   "wert": 1.1666666666666665
+  },
+  {
+   "id": "stretch3",
+   "art": "konst",
+   "wert": 1.2727272727272727
+  },
+  {
+   "id": "stretch4",
+   "art": "konst",
+   "wert": 1.4
+  },
+  {
+   "id": "stretch5",
+   "art": "konst",
+   "wert": 1.5555555555555558
+  },
+  {
+   "id": "stretch6",
+   "art": "konst",
+   "wert": 1.75
+  },
+  {
+   "id": "stretch7",
+   "art": "konst",
+   "wert": 2.0
+  },
+  {
+   "id": "stretch",
+   "art": "wahl",
+   "n": 8,
+   "norm": 1,
+   "modus": 1
+  },
+  {
+   "id": "minus_hold",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "past",
+   "art": "add"
+  },
+  {
+   "id": "raw",
+   "art": "mul"
+  },
+  {
+   "id": "past_at",
+   "art": "add",
+   "b": 0.5
+  },
+  {
+   "id": "zero",
+   "art": "konst",
+   "wert": 0
+  },
+  {
+   "id": "rise",
+   "art": "wahl",
+   "n": 2,
+   "norm": 0,
+   "blende": 0
+  },
+  {
+   "id": "left_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "left",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "left2",
+   "art": "mul"
+  },
+  {
+   "id": "left3",
+   "art": "mul"
+  },
+  {
+   "id": "early_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "early",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "rise2",
+   "art": "mul"
+  },
+  {
+   "id": "late4",
+   "art": "mul"
+  },
+  {
+   "id": "shape",
+   "art": "wahl",
+   "n": 3,
+   "norm": 1,
+   "modus": 1
+  },
+  {
+   "id": "amount",
+   "art": "mul"
+  },
+  {
+   "id": "shape_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "missing",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "dip",
+   "art": "mul"
+  },
+  {
+   "id": "dip_smooth",
+   "art": "glatt",
+   "zeit": 0.003
+  },
+  {
+   "id": "dip_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "gain",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "out_st",
+   "art": "mul",
+   "b": 1.993157
+  },
+  {
+   "id": "one",
+   "art": "konst",
+   "wert": 1
+  },
+  {
+   "id": "outgain",
+   "art": "transponiere"
+  },
+  {
+   "id": "alll",
+   "art": "mul"
+  },
+  {
+   "id": "splitl",
+   "art": "kreuz",
+   "baender": 2
+  },
+  {
+   "id": "lol",
+   "art": "mul"
+  },
+  {
+   "id": "lowl",
+   "art": "add"
+  },
+  {
+   "id": "hil",
+   "art": "mul"
+  },
+  {
+   "id": "highl",
+   "art": "add"
+  },
+  {
+   "id": "sell",
+   "art": "wahl",
+   "n": 3,
+   "norm": 0,
+   "blende": 20
+  },
+  {
+   "id": "ol",
+   "art": "mul"
+  },
+  {
+   "id": "allr",
+   "art": "mul"
+  },
+  {
+   "id": "splitr",
+   "art": "kreuz",
+   "baender": 2
+  },
+  {
+   "id": "lor",
+   "art": "mul"
+  },
+  {
+   "id": "lowr",
+   "art": "add"
+  },
+  {
+   "id": "hir",
+   "art": "mul"
+  },
+  {
+   "id": "highr",
+   "art": "add"
+  },
+  {
+   "id": "selr",
+   "art": "wahl",
+   "n": 3,
+   "norm": 0,
+   "blende": 20
+  },
+  {
+   "id": "or",
+   "art": "mul"
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "rate.aus",
+   "nach": "period.wahl"
+  },
+  {
+   "von": "period0.aus",
+   "nach": "period.e1"
+  },
+  {
+   "von": "period1.aus",
+   "nach": "period.e2"
+  },
+  {
+   "von": "period2.aus",
+   "nach": "period.e3"
+  },
+  {
+   "von": "period3.aus",
+   "nach": "period.e4"
+  },
+  {
+   "von": "period4.aus",
+   "nach": "period.e5"
+  },
+  {
+   "von": "period5.aus",
+   "nach": "period.e6"
+  },
+  {
+   "von": "period6.aus",
+   "nach": "period.e7"
+  },
+  {
+   "von": "period7.aus",
+   "nach": "period.e8"
+  },
+  {
+   "von": "offset.aus",
+   "nach": "late.a"
+  },
+  {
+   "von": "period.aus",
+   "nach": "clock.takt"
+  },
+  {
+   "von": "late.aus",
+   "nach": "clock.phase"
+  },
+  {
+   "von": "clock.aus",
+   "nach": "half.a"
+  },
+  {
+   "von": "half.aus",
+   "nach": "u.a"
+  },
+  {
+   "von": "holdpos.aus",
+   "nach": "stretch.wahl"
+  },
+  {
+   "von": "stretch0.aus",
+   "nach": "stretch.e1"
+  },
+  {
+   "von": "stretch1.aus",
+   "nach": "stretch.e2"
+  },
+  {
+   "von": "stretch2.aus",
+   "nach": "stretch.e3"
+  },
+  {
+   "von": "stretch3.aus",
+   "nach": "stretch.e4"
+  },
+  {
+   "von": "stretch4.aus",
+   "nach": "stretch.e5"
+  },
+  {
+   "von": "stretch5.aus",
+   "nach": "stretch.e6"
+  },
+  {
+   "von": "stretch6.aus",
+   "nach": "stretch.e7"
+  },
+  {
+   "von": "stretch7.aus",
+   "nach": "stretch.e8"
+  },
+  {
+   "von": "hold.aus",
+   "nach": "minus_hold.a"
+  },
+  {
+   "von": "u.aus",
+   "nach": "past.a"
+  },
+  {
+   "von": "minus_hold.aus",
+   "nach": "past.b"
+  },
+  {
+   "von": "past.aus",
+   "nach": "raw.a"
+  },
+  {
+   "von": "stretch.aus",
+   "nach": "raw.b"
+  },
+  {
+   "von": "past.aus",
+   "nach": "past_at.a"
+  },
+  {
+   "von": "past_at.aus",
+   "nach": "rise.wahl"
+  },
+  {
+   "von": "zero.aus",
+   "nach": "rise.e1"
+  },
+  {
+   "von": "raw.aus",
+   "nach": "rise.e2"
+  },
+  {
+   "von": "rise.aus",
+   "nach": "left_neg.a"
+  },
+  {
+   "von": "left_neg.aus",
+   "nach": "left.a"
+  },
+  {
+   "von": "left.aus",
+   "nach": "left2.a"
+  },
+  {
+   "von": "left.aus",
+   "nach": "left2.b"
+  },
+  {
+   "von": "left2.aus",
+   "nach": "left3.a"
+  },
+  {
+   "von": "left.aus",
+   "nach": "left3.b"
+  },
+  {
+   "von": "left3.aus",
+   "nach": "early_neg.a"
+  },
+  {
+   "von": "early_neg.aus",
+   "nach": "early.a"
+  },
+  {
+   "von": "rise.aus",
+   "nach": "rise2.a"
+  },
+  {
+   "von": "rise.aus",
+   "nach": "rise2.b"
+  },
+  {
+   "von": "rise2.aus",
+   "nach": "late4.a"
+  },
+  {
+   "von": "rise2.aus",
+   "nach": "late4.b"
+  },
+  {
+   "von": "curve.aus",
+   "nach": "shape.wahl"
+  },
+  {
+   "von": "early.aus",
+   "nach": "shape.e1"
+  },
+  {
+   "von": "rise.aus",
+   "nach": "shape.e2"
+  },
+  {
+   "von": "late4.aus",
+   "nach": "shape.e3"
+  },
+  {
+   "von": "depth.aus",
+   "nach": "amount.a"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "amount.b"
+  },
+  {
+   "von": "shape.aus",
+   "nach": "shape_neg.a"
+  },
+  {
+   "von": "shape_neg.aus",
+   "nach": "missing.a"
+  },
+  {
+   "von": "amount.aus",
+   "nach": "dip.a"
+  },
+  {
+   "von": "missing.aus",
+   "nach": "dip.b"
+  },
+  {
+   "von": "dip.aus",
+   "nach": "dip_smooth.x"
+  },
+  {
+   "von": "dip_smooth.aus",
+   "nach": "dip_neg.a"
+  },
+  {
+   "von": "dip_neg.aus",
+   "nach": "gain.a"
+  },
+  {
+   "von": "out.aus",
+   "nach": "out_st.a"
+  },
+  {
+   "von": "one.aus",
+   "nach": "outgain.hz"
+  },
+  {
+   "von": "out_st.aus",
+   "nach": "outgain.st"
+  },
+  {
+   "von": "ein.l",
+   "nach": "alll.a"
+  },
+  {
+   "von": "gain.aus",
+   "nach": "alll.b"
+  },
+  {
+   "von": "ein.l",
+   "nach": "splitl.x"
+  },
+  {
+   "von": "xover.aus",
+   "nach": "splitl.fc1"
+  },
+  {
+   "von": "splitl.lo",
+   "nach": "lol.a"
+  },
+  {
+   "von": "gain.aus",
+   "nach": "lol.b"
+  },
+  {
+   "von": "lol.aus",
+   "nach": "lowl.a"
+  },
+  {
+   "von": "splitl.hi",
+   "nach": "lowl.b"
+  },
+  {
+   "von": "splitl.hi",
+   "nach": "hil.a"
+  },
+  {
+   "von": "gain.aus",
+   "nach": "hil.b"
+  },
+  {
+   "von": "splitl.lo",
+   "nach": "highl.a"
+  },
+  {
+   "von": "hil.aus",
+   "nach": "highl.b"
+  },
+  {
+   "von": "band.aus",
+   "nach": "sell.wahl"
+  },
+  {
+   "von": "alll.aus",
+   "nach": "sell.e1"
+  },
+  {
+   "von": "lowl.aus",
+   "nach": "sell.e2"
+  },
+  {
+   "von": "highl.aus",
+   "nach": "sell.e3"
+  },
+  {
+   "von": "sell.aus",
+   "nach": "ol.a"
+  },
+  {
+   "von": "outgain.aus",
+   "nach": "ol.b"
+  },
+  {
+   "von": "ein.r",
+   "nach": "allr.a"
+  },
+  {
+   "von": "gain.aus",
+   "nach": "allr.b"
+  },
+  {
+   "von": "ein.r",
+   "nach": "splitr.x"
+  },
+  {
+   "von": "xover.aus",
+   "nach": "splitr.fc1"
+  },
+  {
+   "von": "splitr.lo",
+   "nach": "lor.a"
+  },
+  {
+   "von": "gain.aus",
+   "nach": "lor.b"
+  },
+  {
+   "von": "lor.aus",
+   "nach": "lowr.a"
+  },
+  {
+   "von": "splitr.hi",
+   "nach": "lowr.b"
+  },
+  {
+   "von": "splitr.hi",
+   "nach": "hir.a"
+  },
+  {
+   "von": "gain.aus",
+   "nach": "hir.b"
+  },
+  {
+   "von": "splitr.lo",
+   "nach": "highr.a"
+  },
+  {
+   "von": "hir.aus",
+   "nach": "highr.b"
+  },
+  {
+   "von": "band.aus",
+   "nach": "selr.wahl"
+  },
+  {
+   "von": "allr.aus",
+   "nach": "selr.e1"
+  },
+  {
+   "von": "lowr.aus",
+   "nach": "selr.e2"
+  },
+  {
+   "von": "highr.aus",
+   "nach": "selr.e3"
+  },
+  {
+   "von": "selr.aus",
+   "nach": "or.a"
+  },
+  {
+   "von": "outgain.aus",
+   "nach": "or.b"
+  },
+  {
+   "von": "ol.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "or.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

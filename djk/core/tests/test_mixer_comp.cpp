@@ -20,7 +20,9 @@ constexpr int N = 256;
 constexpr double PI = 3.14159265358979323846;
 
 struct Lauf {
-  sw::ReglerTabelle tab;
+  // on the heap: one table is about 4 MB, two runs side by side would not fit on the stack
+  std::unique_ptr<sw::ReglerTabelle> table = std::make_unique<sw::ReglerTabelle>();
+  sw::ReglerTabelle& tab = *table;
   std::unique_ptr<cdj::Mixer> m;
   float ml[N], mr[N], cl[N], cr[N];
   long t = 0;

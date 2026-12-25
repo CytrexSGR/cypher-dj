@@ -3,10 +3,13 @@
 // patterns (the same rule as Clear module in leeren.ts). The module holds the machine at its place 1; the live container is not changed.
 import { maschineAlsModul, type BefehlsKontext } from '../../project/machine_module.ts';
 import { TYP_WORT } from '../../project/machine_arrangement.ts';
+import { ownMachineName } from '../../project/machine_name.ts';
 import { platzVonGruppe, neuesProjekt, type Gruppe, type Herkunft, type Projekt, type Spur } from '../../project/model.ts';
 import { BefehlFehler } from '../../project/commands.ts';
 import type { ProjZugang } from '../proj/area.ts';
 import type { Hinweis } from '../proj/session_helpers.ts';
+import { maschineAm } from './machine_am.ts';
+import type { PlatzNr } from './machine_arg.ts';
 import fs from 'node:fs';
 
 export interface SichernHost {
@@ -14,13 +17,14 @@ export interface SichernHost {
   zugang: Pick<ProjZugang, 'legeModul' | 'speichereProjekt' | 'projektOrdner' | 'projektListe'>;
   grenze?: number;   // the most "(removed)" boxes that may exist; absent = MAX_ENTFERNT_BOXEN
   nurLive(bereich: string, s: Spur): Record<string, number>;   // the knob values only turned live (the project does not hold them)
+  unchanged?(p: Projekt, g: Gruppe): boolean;   // still exactly what a box, module or scene brought (machine_origin.ts): it needs no backup
   log?(o: Record<string, unknown>): void;
 }
 
 // The backup boxes of removed machines pile up (every swap of a machine with patterns leaves one), so there is a cap. At the cap no further box is made and
 // nothing is deleted (a box is the user's data): the change goes on with the hint maschine_nicht_gesichert / box_grenze, and undo brings the machine back.
 export const MAX_ENTFERNT_BOXEN = 32;
-const ENTFERNT = /\(removed( \d+)?\)$/;
+export const REMOVED_BOX = /\(removed( \d+)?\)$/;
 
 // A box name that is free: `<base> (removed)`, then `<base> (removed 2)`, `(removed 3)` ... The base is cut so that the suffix always fits into 64 characters.
 export function freierBoxName(basis: string, belegt: ReadonlySet<string>): string {
@@ -50,6 +54,13 @@ function blankModule(name: string): Projekt {
   const p = neuesProjekt(name);
   p.werkbank = { schema: 1 }; p.loop = { an: true, von_beat: 0, bis_beat: 16 };
   return p;
+}
+
+/** The box of the machine on `platz` with the knob values as they sound now, in memory: CUE renders one of its patterns (areas/cue). */
+export function cueKopie(h: SichernHost, bereich: string, live: Projekt, platz: number, quelle: Herkunft): Projekt {
+  const e = maschineAm(live, platz as PlatzNr);
+  if (!e) throw new BefehlFehler('maschine_fehlt', `place ${platz} holds no machine`);
+  return boxVonPlatz(mitLiveWerten(h, bereich, live, e.spuren), platz, h.kontext(), quelle);
 }
 
 /** The machine on `platz` of the live container in box format, in memory (a live scene stores it). */
@@ -85,7 +96,7 @@ export function entfernteMaschinen(alt: Projekt, neu: Projekt): Gruppe[] {
 // The hook of the session (ProjSitzung.maschinenSichern): one box per machine the change takes away. A failed backup is logged and the change goes on
 // (undo brings the machine back; the same as Clear module); the answer carries one hint per box.
 export function sichereEntfernte(h: SichernHost, bereich: string, alt: Projekt, neu: Projekt, quelle: Herkunft): Hinweis[] {
-  const weg = entfernteMaschinen(alt, neu);
+  const weg = entfernteMaschinen(alt, neu).filter((g) => !h.unchanged?.(alt, g));
   if (weg.length === 0) return [];   // the common case (every live change calls this hook): no folder is read
   const aus: Hinweis[] = [];
   const namen = new Set<string>();
@@ -95,7 +106,7 @@ export function sichereEntfernte(h: SichernHost, bereich: string, alt: Projekt, 
     for (const e of h.zugang.projektListe()) {
       if (e.fehler !== undefined || !e.werkbank) continue;
       namen.add(e.name);
-      if (ENTFERNT.test(e.name)) anzahl++;
+      if (REMOVED_BOX.test(e.name)) anzahl++;
     }
   } catch (e) { listeFehler = e as Error; }   // an unreadable folder must not fail the change: every removed machine is then reported as not backed up
   const grenze = h.grenze ?? MAX_ENTFERNT_BOXEN;
@@ -105,7 +116,7 @@ export function sichereEntfernte(h: SichernHost, bereich: string, alt: Projekt, 
       if (anzahl >= grenze) {
         throw new BefehlFehler('box_grenze', `there are already ${anzahl} boxes of removed machines (the limit is ${grenze})`);
       }
-      const name = freierBoxName(`${g.name} ${TYP_WORT[g.maschine!.typ] ?? g.maschine!.typ}`, namen);
+      const name = freierBoxName(ownMachineName(g.name, g.maschine!.typ) ?? `${g.name} ${TYP_WORT[g.maschine!.typ] ?? g.maschine!.typ}`, namen);
       const r = maschineAlsBox(h, bereich, alt, g.id, name, quelle);
       namen.add(r.name); anzahl++;
       aus.push({ index: 0, hinweis: 'maschine_gesichert', gruppe_id: g.id, box: r.slug, name: r.name,

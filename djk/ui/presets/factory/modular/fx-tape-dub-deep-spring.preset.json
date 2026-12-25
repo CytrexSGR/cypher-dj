@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Tape Dub / Deep Spring",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-tape-dub",
+ "werte": {
+  "knob1": 0.75,
+  "knob2": 0.6053,
+  "knob3": 0.5,
+  "knob4": 0.8333,
+  "knob5": 0.2982,
+  "knob6": 0.8214,
+  "knob7": 0.5568,
+  "knob8": 0.4286,
+  "knob9": 0.5333,
+  "knob10": 0.2925
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "tape",
+  "charakter": [
+   "deep",
+   "dark",
+   "wet"
+  ],
+  "genre": [
+   "dub",
+   "dubstep",
+   "dnb",
+   "downtempo",
+   "ambient"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Long slow repeats, rolled off and drowned in the spring: the tail for a valley."
+ },
+ "tags": [
+  "fx-tape-dub"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

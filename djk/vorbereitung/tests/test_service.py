@@ -53,6 +53,13 @@ def test_the_service_runs_one_job_at_the_lowest_priority_in_the_slice():
     assert "--bis" not in u["ExecStart"]
 
 
+def test_every_run_first_holds_the_storage_limits():
+    u = _unit(DJK / "units" / "cypherdj-vorbereitung.service")["Service"]
+    # before the run, not beside it: a Type=exec unit would start an ExecStartPost together with the run
+    assert u["ExecStartPre"] == "-@PYTHON@ -m vorbereitung storage --apply --when-quiet", "a failed eviction never stops the preparation"
+    assert u["TimeoutStartSec"] == "30min", "hashing the sources of many units takes longer than the default start timeout"
+
+
 def test_the_timer_starts_after_login_and_again_after_every_run():
     t = _unit(DJK / "units" / "cypherdj-vorbereitung.timer")
     assert t["Timer"]["OnStartupSec"] == "2min" and t["Timer"]["OnUnitInactiveSec"] == "5min"

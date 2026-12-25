@@ -392,6 +392,24 @@ void ArrInserts::lin_freigeben(int e) {
   lat_[INS_G_EQ0 + e] = ins_latenz(ArrInsArt::eq);
 }
 
+// AM-2: see arr_inserts.h (at_). A stage that leaves, and a tail that still runs, goes right before the first stage that followed it and stays on its strip; without one, behind the chain.
+// Tails that land in front of the same stage keep their order (the fraction grows with the old position).
+void ArrInserts::place(const ArrKette* ketten, const int* anspruch) {
+  for (int s = 0; s < ARR_INS_ALLE; ++s) {
+    const int c = besitzer_[s];
+    if (c < 0 || anspruch[s] >= 0) continue;   // nothing there, or the slot stays or is cut: no tail
+    int j = 0;
+    for (; ketten && j < ketten[c].n && j < ARR_KETTE; ++j) {
+      const int g = ins_global(ketten[c].st[j].art, ketten[c].st[j].slot);
+      if (g >= 0 && anspruch[g] == c && besitzer_[g] == c && in_kette_[g] && at_[g] > at_[s]) break;
+    }
+    at_[s] = static_cast<float>(j - 1) + (at_[s] + 2.0f) / static_cast<float>(ARR_KETTE + 3);
+  }
+  for (int c = 0; ketten && c < ARR_KETTEN; ++c)
+    for (int j = 0; j < ketten[c].n && j < ARR_KETTE; ++j)
+      if (const int g = ins_global(ketten[c].st[j].art, ketten[c].st[j].slot); g >= 0 && anspruch[g] == c) at_[g] = static_cast<float>(j);
+}
+
 void ArrInserts::tausche(const ArrKette* ketten) {
   ruhig_ = false;   // the swap gives owners, keys and latencies: the next quiet block resets again
   int anspruch[ARR_INS_ALLE];
@@ -472,6 +490,7 @@ void ArrInserts::tausche(const ArrKette* ketten) {
     leere(s);
     gesetzt_[s] = false;   // the first block gives the rows to the design
   }
+  place(ketten, anspruch);
   maske_.leeren();
   for (int s = 0; s < ARR_INS_ALLE; ++s) {
     if (anspruch[s] >= 0) {
@@ -874,19 +893,18 @@ void ArrInserts::kette(int streifen, const ArrKette* k, float* l, float* r, int 
 void ArrInserts::kette_bahn(int streifen, const ArrKette* k, float* l, float* r, int m, ArrArbeit& a) {
   ArrSlotMaske eigen = slot_eigen_[streifen];
   const bool tapped = scope_ && scope_->stages();   // live tap: the block in front of and behind a tapped stage
-  if (k)
-    for (int j = 0; j < k->n && j < ARR_KETTE; ++j) {
-      const ArrStufe& x = k->st[j];
-      const int g = ins_global(x.art, x.slot);
-      if (g < 0 || !eigen.test(g)) continue;
-      if (tapped) scope_->capture_stage(g, SCOPE_PRE, l, r, m);
-      stage_crossed(g, x.an && eff(g, 0, m) >= 0.5f, l, r, m, a);
-      if (tapped) scope_->capture_stage(g, SCOPE_POST, l, r, m);
-    }
-  bool noch = false;
-  const ArrSlotMaske eigen_kopie = eigen;   // the tail walk reads the bits as the chain pass left them (it writes none); the walk clears only the bit it is on
-  eigen_kopie.je_bit([&](int s) {
-    if (!in_kette_[s]) {   // a tail: the stage left the chain and fades out on its strip
+  ArrSlotMaske tails;   // the stages that left the chain and still fade out on this strip, each where it stood (at_)
+  eigen.je_bit([&](int s) {
+    if (!in_kette_[s]) tails.setze(s);
+  });
+  const auto run_tails = [&](float below) {   // those standing in front of `below`, front to back
+    while (!tails.leer()) {
+      int s = -1;
+      tails.je_bit([&](int i) {
+        if (at_[i] < below && (s < 0 || at_[i] < at_[s])) s = i;
+      });
+      if (s < 0) return;
+      tails.loesche(s);
       if (tapped) scope_->capture_stage(s, SCOPE_PRE, l, r, m);
       stage_crossed(s, false, l, r, m, a);
       if (tapped) scope_->capture_stage(s, SCOPE_POST, l, r, m);
@@ -894,13 +912,22 @@ void ArrInserts::kette_bahn(int streifen, const ArrKette* k, float* l, float* r,
         if (lief_[s]) leere(s);
         eigen.loesche(s);   // own mirror bit now; the shared owner entry is cleared by nach_join
         a.slot_frei.setze(s);
-        return;
       }
     }
-    noch = true;
-  });
+  };
+  if (k)
+    for (int j = 0; j < k->n && j < ARR_KETTE; ++j) {
+      run_tails(static_cast<float>(j));
+      const ArrStufe& x = k->st[j];
+      const int g = ins_global(x.art, x.slot);
+      if (g < 0 || !eigen.test(g)) continue;
+      if (tapped) scope_->capture_stage(g, SCOPE_PRE, l, r, m);
+      stage_crossed(g, x.an && eff(g, 0, m) >= 0.5f, l, r, m, a);
+      if (tapped) scope_->capture_stage(g, SCOPE_POST, l, r, m);
+    }
+  run_tails(static_cast<float>(ARR_KETTE));   // behind the chain: the highest place is below ARR_KETTE
   slot_eigen_[streifen] = eigen;
-  if (!noch) a.maske_loeschen.setze(streifen);
+  if (eigen.leer()) a.maske_loeschen.setze(streifen);
 }
 
 void ArrInserts::nach_join(ArrArbeit* lanes, int n) {

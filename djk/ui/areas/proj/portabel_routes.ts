@@ -62,6 +62,8 @@ export function portabelBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, zug
       const zip = path.join(tmp, `${slug}.cypherdj.zip`);
       await exportiereProjekt({ ordner: o.ordner, zip, ...(opt.kitsOrdner !== undefined ? { kitsOrdner: opt.kitsOrdner } : {}),
         ...(opt.frei ? { frei: opt.frei } : {}) });
+      // the page dropped the download while the zip was written: that 'close' has passed and no later listener hears it
+      if (a.destroyed) { fs.rmSync(tmp, { recursive: true, force: true }); tmp = null; return; }
       const groesse = fs.statSync(zip).size;
       const aufraeumen = tmp;
       a.writeHead(200, { 'content-type': 'application/zip', 'content-length': groesse,

@@ -34,6 +34,10 @@ export interface HostAbhaengig {
   transportSteht(): boolean;        // the core's transport is stopped (a round trip can only be measured then)
   neuLaden(): void;                 // the playback must be written and loaded again
   onBereit?(insertId: string): void;   // strand 2 task 2.3: a host stage turned `bereit` (its knob rows are set to the plugin's values)
+  verworfen?(insertId: string, indizes: string[]): void;   // lane values that did not reach the plugin: the lane player sends them again
+  onParam?(insertId: string, werte: Record<string, number>, abbildung: 0 | 1): void;   // a hand value arrived: the modulation swings around it
+  /** a hand value is about to be sent: the modulation of the `halten` indices rests until `fertig` (the host answered or did not) */
+  vorParam?(insertId: string, werte: Record<string, number>, abbildung: 0 | 1): { halten: string[]; fertig(): void } | undefined;
   log(zeile: Record<string, unknown>): void;
   /** the class position of the plugin in its VST3 bundle (index entry `klasse`); absent or 0 = the first class, loaded directly */
   klasse?(plugin: HostPlugin): number;
@@ -107,7 +111,8 @@ export class HostVerwaltung {
   private neuAusstehend = false;
   private transportStatus: number | null = null;
   // lane playback (plan strand 2, slice 1): per host stage at most one automation command in flight, the newest values wait (latest wins per index)
-  private readonly lauf = new Map<string, { laeuft: boolean; wartet: Record<string, number>; skip: Set<string> }>();
+  // `verloren`: indices of a command that failed; the watchdog reports them once the host is healthy (a resend at once would keep a hung host "busy")
+  private readonly lauf = new Map<string, { laeuft: boolean; wartet: Record<string, number>; skip: Set<string>; verloren: Set<string> }>();
 
   constructor(dep: HostAbhaengig, zeiten: Partial<HostZeiten> = {}) {
     this.dep = dep; this.z = { ...HOST_ZEITEN, ...zeiten };
@@ -135,7 +140,8 @@ export class HostVerwaltung {
     for (const [h, s] of soll) {
       const host = this.hosts.get(h);
       if (!host) { this.lege(h, s); continue; }
-      if (host.sperre && s.an && !host.an) {   // the user switched the stage on again: the one way out of a restart loop or a failed restore
+      // the user switched the stage on again: the way out of a restart loop, a failed restore, a failed start and a hung plugin
+      if ((host.sperre || host.status === 'ausfall') && s.an && !host.an) {
         this.entferne(host, false); this.lege(h, s); continue;
       }
       host.an = s.an;
@@ -210,8 +216,9 @@ export class HostVerwaltung {
     host.weg = true;
     this.fensterUhrStopp(host);
     if (this.hosts.get(host.h) === host) this.hosts.delete(host.h);
+    const ordner = this.dep.ordner();   // now: the open project still owns this host; when the queued save runs, another one may be open
     this.inKette(host.h, async () => {
-      if (sichern && host.status === 'bereit' && !host.gesperrt) await Promise.race([this.sichereEins(host), pause(this.z.endeMs)]);
+      if (sichern && host.status === 'bereit' && !host.gesperrt) await Promise.race([this.sichereEins(host, ordner), pause(this.z.endeMs)]);
       if (host.flag !== 0) { host.flag = 0; await this.dep.kern.insHost(host.h, 0); }
       await this.dep.insert(['stop', String(host.h)]);
     });
@@ -319,7 +326,7 @@ export class HostVerwaltung {
       const st = await this.status(host.h);
       if (!st?.laeuft) { host.status = 'ausfall'; host.grund = 'host_tot'; return; }
       host.sockPfad = st.sock;
-      const adoptiert = st.bereit === 'geladen';   // a host that kept its plugin over a restart of the server: nothing to measure on, nothing to restore
+      const adoptiert = st.bereit === 'geladen';   // a host that kept its plugin over a restart of the server: nothing to measure on
       let messung: number | null = null;
       if (!adoptiert) {
         if (this.dep.transportSteht() && !host.schluessel) {   // key mode: the client has no ports before `lade`, the empty rack cannot be measured
@@ -349,17 +356,17 @@ export class HostVerwaltung {
         host.anzeige = typeof info.anzeige === 'boolean' ? info.anzeige : typeof info.editor === 'boolean' ? info.editor : null;
       }
       const ordner = this.dep.ordner();
-      if (ordner) {
-        const datei = zustandDatei(ordner, host.zustandRel);
-        if (zustandDa(datei)) {
-          const z = await this.rufe(host, 'zustand_setzen', { pfad: datei });
-          if (z.fehler === 'zustand_passt_nicht') { host.gesperrt = true; host.grund = 'zustand_passt_nicht'; }   // never overwrite the other plugin's state file
-          else if (!z.ok) {   // the stage must not play with defaults and then overwrite the user's file: dry, locked until the user acts
-            this.dep.log({ typ: 'host_zustand_fehler', h: host.h, fehler: z.fehler });
-            host.gesperrt = true; host.sperre = 'zustand_fehler'; host.status = 'ausfall'; host.grund = 'zustand_fehler';
-            await this.flag(host, 0); this.neuLadenAnfordern();
-            return;
-          }
+      const datei = ordner ? zustandDatei(ordner, host.zustandRel) : null;
+      // an adopted host that is in step with this very file has the newer sound (turned since the last save): the file catches up instead
+      const imTakt = adoptiert && datei !== null && info.zustand_datei === datei;
+      if (datei !== null && !imTakt && zustandDa(datei)) {
+        const z = await this.rufe(host, 'zustand_setzen', { pfad: datei, datei });
+        if (z.fehler === 'zustand_passt_nicht') { host.gesperrt = true; host.grund = 'zustand_passt_nicht'; }   // never overwrite the other plugin's state file
+        else if (!z.ok) {   // the stage must not play with defaults and then overwrite the user's file: dry, locked until the user acts
+          this.dep.log({ typ: 'host_zustand_fehler', h: host.h, fehler: z.fehler });
+          host.gesperrt = true; host.sperre = 'zustand_fehler'; host.status = 'ausfall'; host.grund = 'zustand_fehler';
+          await this.flag(host, 0); this.neuLadenAnfordern();
+          return;
         }
       }
       const lz = await this.rufe(host, 'latenz');
@@ -374,6 +381,7 @@ export class HostVerwaltung {
       await this.flag(host, 1, true);
       if (host.insertId) this.dep.onBereit?.(host.insertId);
       this.neuLadenAnfordern();
+      if (imTakt) void this.sichereEins(host);
     } catch (e) {
       host.status = 'ausfall'; host.grund = (e as Error).message === 'sock_timeout' ? 'haengt' : 'host_fehlt';
       this.dep.log({ typ: 'host_sequenz_fehler', h: host.h, fehler: (e as Error).message });
@@ -416,7 +424,7 @@ export class HostVerwaltung {
     if (host.status === 'bereit') {
       if (!gleicherLauf || veraltet) {
         await this.ausfall(host, !gleicherLauf ? 'neustart' : 'haengt');
-      }
+      } else this.meldeVerlorene(host);
     } else if (host.status === 'ausfall' && gleicherLauf && !veraltet && host.grund === 'haengt') {   // the hung host recovered: same process, pulse back
       if (!host.fertig) { if (!host.sequenz) this.inKette(host.h, () => this.sequenz(host)); return; }   // it hung inside the sequence: run the rest of it
       host.status = 'bereit'; delete host.grund;
@@ -479,6 +487,13 @@ export class HostVerwaltung {
     if (!host || host.status !== 'bereit') return { ok: false, fehler: 'host_fehlt' };
     const klemmt: Record<string, number> = {};
     for (const [k, v] of Object.entries(werte)) klemmt[k] = Math.min(1, Math.max(0, v));
+    const griff = this.dep.vorParam?.(insertId, klemmt, abbildung);
+    const wartet = this.lauf.get(insertId)?.wartet;
+    for (const i of griff?.halten ?? []) if (wartet) delete wartet[i];   // a modulation value still waiting would land after the hand value
+    try { return await this.paramSenden(host, insertId, klemmt, abbildung); } finally { griff?.fertig(); }
+  }
+
+  private async paramSenden(host: Host, insertId: string, klemmt: Record<string, number>, abbildung: 0 | 1): ReturnType<HostVerwaltung['param']> {
     let r: Record<string, unknown>;
     try { r = await this.rufe(host, 'params_setzen', { werte: klemmt, ...(abbildung === 1 ? { abbildung: 1 } : {}) }); } catch {
       const st = await this.status(host.h);
@@ -487,6 +502,7 @@ export class HostVerwaltung {
     }
     if (!r.ok) return { ok: false, fehler: r.fehler === 'param_unbekannt' ? 'param_unbekannt' : r.fehler === 'wert_ungueltig' ? 'wert_ungueltig' : 'host_fehlt' };
     this.plan.param();
+    this.dep.onParam?.(insertId, klemmt, abbildung);
     void this.latenzPruefen(host);
     return { ok: true, werte: klemmt };
   }
@@ -495,14 +511,22 @@ export class HostVerwaltung {
    *  index. No state save and no latency read per call (the lane player calls this at 50 Hz). An unknown index is logged once and skipped until the next abgleich. */
   automation(insertId: string, werte: Record<string, number>): void {
     const host = [...this.hosts.values()].find((x) => x.insertId === insertId);
-    if (!host || host.status !== 'bereit') return;
+    if (!host || host.status !== 'bereit') { this.dep.verworfen?.(insertId, Object.keys(werte)); return; }
     let l = this.lauf.get(insertId);
-    if (!l) { l = { laeuft: false, wartet: {}, skip: new Set() }; this.lauf.set(insertId, l); }
+    if (!l) { l = { laeuft: false, wartet: {}, skip: new Set(), verloren: new Set() }; this.lauf.set(insertId, l); }
     for (const [k, v] of Object.entries(werte)) if (!l.skip.has(k) && Number.isFinite(v)) l.wartet[k] = Math.min(1, Math.max(0, v));
     if (!l.laeuft) void this.automationSenden(host, l);
   }
 
-  private async automationSenden(host: Host, l: { laeuft: boolean; wartet: Record<string, number>; skip: Set<string> }): Promise<void> {
+  private meldeVerlorene(host: Host): void {
+    const l = host.insertId ? this.lauf.get(host.insertId) : undefined;
+    if (!l || l.laeuft || l.verloren.size === 0) return;
+    const indizes = [...l.verloren];
+    l.verloren.clear();
+    this.dep.verworfen?.(host.insertId!, indizes);
+  }
+
+  private async automationSenden(host: Host, l: { laeuft: boolean; wartet: Record<string, number>; skip: Set<string>; verloren: Set<string> }): Promise<void> {
     l.laeuft = true;
     try {
       while (Object.keys(l.wartet).length > 0 && host.status === 'bereit') {
@@ -514,8 +538,10 @@ export class HostVerwaltung {
           l.skip.add(k);
           this.dep.log({ typ: 'plugin_lane_param_unbekannt', insert: host.insertId, index: k });
           for (const [i, v] of Object.entries(batch)) if (i !== k && !(i in l.wartet)) l.wartet[i] = v;   // a rejected batch changed nothing: the rest goes again
-        }
+        } else if (!r?.ok) for (const i of Object.keys(batch)) l.verloren.add(i);
       }
+      for (const i of Object.keys(l.wartet)) l.verloren.add(i);   // the host left `bereit` with values still waiting
+      l.wartet = {};
     } finally { l.laeuft = false; }
   }
 
@@ -582,15 +608,14 @@ export class HostVerwaltung {
   }
 
   // --- state --------------------------------------------------------------------------------------------------------------------------
-  private async sichereEins(host: Host): Promise<void> {
+  private async sichereEins(host: Host, ordner: string | null = this.dep.ordner()): Promise<void> {
     if (host.sichert) return host.sichert;
-    const ordner = this.dep.ordner();
     if (!ordner || host.status !== 'bereit' || host.gesperrt) return;
     const datei = zustandDatei(ordner, host.zustandRel);
     host.sichert = (async () => {
       try {
         zustandOrdner(datei);
-        const r = await this.rufe(host, 'zustand_holen', { pfad: zustandNeu(datei) });
+        const r = await this.rufe(host, 'zustand_holen', { pfad: zustandNeu(datei), datei });
         if (r.ok) zustandUebernehmen(datei); else { zustandVerwerfen(datei); this.dep.log({ typ: 'host_zustand_holen_fehler', h: host.h, fehler: r.fehler }); }
       } catch (e) { zustandVerwerfen(datei); this.dep.log({ typ: 'host_zustand_holen_fehler', h: host.h, fehler: (e as Error).message }); }
     })().finally(() => { host.sichert = null; });

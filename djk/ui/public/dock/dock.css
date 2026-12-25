@@ -96,6 +96,8 @@
 /* a window leaves the dock visible below it, so the cards stay in reach while a device is open */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster { max-height: calc(100% - 230px); }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster { width: fit-content; min-width: 420px; max-width: min(980px, calc(100% - 40px)); }
+/* a panel with pages takes the width of the screen, so that every page lies open (panel_pages.js) */
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster:has(.frontplatte.fp-mit-seiten) { width: min(1860px, calc(100% - 40px)); max-width: calc(100% - 40px); }
 /* the FROM chip keeps its width, so a card does not change size while a send is turned */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-chip-teil[data-w="karte-von"] { min-width: 92px; text-align: center; justify-content: center; box-sizing: border-box; }
 /* PRODUCTION cards: the group card (indent bars before the colour field), the latency text right of the name */

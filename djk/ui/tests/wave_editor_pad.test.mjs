@@ -34,3 +34,28 @@ test('the page has the pad field and both keys, and no own look: the field is th
   for (const id of ['wl-padnote', 'wl-pad', 'wl-pad-alle']) assert.ok(html.includes(`id="${id}"`), id);
   assert.match(html, /<input type="number" id="wl-padnote" min="0" max="255" value="36"/);
 });
+
+test('an analysis that answers after another source was loaded is dropped: no markers and no slices of the old source', async () => {
+  const { installiere } = await import('./helpers/pages_mock.mjs');
+  const { baueSeite } = await import('../public/wave-editor/wave-editor.js');
+  installiere({ html: fs.readFileSync(path.join(UI, 'public/wave-editor/index.html'), 'utf8') });
+  let antworte;
+  const wege = [];
+  const fetchFn = async (url) => {
+    const weg = url.split('?')[0];
+    wege.push(weg);
+    const j = weg === '/wave/marker' ? await new Promise((ok) => { antworte = ok; })
+      : weg === '/wave/lies' ? { frames: 48000, name: '' } : weg === '/wave/huelle' ? { min: [], max: [] } : { scheiben: [{ von: 0, bis: 100 }], text: 'ok' };
+    return { ok: true, text: async () => JSON.stringify(j) };
+  };
+  const s = baueSeite({ doc: document, fetchFn, fensterBreite: () => 1000 }).start();
+  await s.setzeQuelle('clip_id', 'a');
+  const lauf = s.analysiere();
+  await s.setzeQuelle('clip_id', 'b');
+  antworte({ marker: [{ art: 'anschlag', frame: 10 }], text: '1 hit' });
+  await lauf;
+  assert.deepEqual(s.z.marker, []);
+  assert.deepEqual(s.z.scheiben, []);
+  assert.ok(!wege.includes('/wave/scheiben'));
+  assert.equal(document.getElementById('wl-analyse').disabled, false, 'the key is free again');
+});

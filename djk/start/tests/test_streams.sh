@@ -14,6 +14,7 @@
 #   P7 djk-stroeme stopp (stub systemctl on PATH, nothing real): stops and resets cypherdj-erzeuger-bk of the instance, starts nothing, touches no other unit
 #   P8 instance with a known studio set gets -p CPUAffinity off it
 #   P9 no CPU off the studio: runs unpinned with a note
+#   P10 DJK reached through a symbolic link: read grant and script are the real path
 set -uo pipefail
 HIER=$(cd "$(dirname "$0")" && pwd)
 START=$(cd "$HIER/.." && pwd)
@@ -115,6 +116,14 @@ E=$(CYPHERDJ_STUDIO_CPUS="0-15" CYPHERDJ_SYSFS_CPU="$SYS" "$START/djk-stroeme" -
 [ "$RC" = 0 ] && ok "P9 exit 0" || fehl "P9 exit $RC: $E"
 nicht "P9" "$E" "CPUAffinity"
 nicht "P9" "$E" "--slice="
+
+# P10: a djk folder handed in through a symbolic link: node --permission refuses to walk a link outside its grant, so the line carries the real path
+ln -s "$(dirname "$DJK")" "$SD/linked"
+F=$(DJK="$SD/linked/djk" CYPHERDJ_STUDIO_CPUS="" "$START/djk-stroeme" --instanz f --trocken 2>&1); RC=$?
+[ "$RC" = 0 ] && ok "P10 exit 0" || fehl "P10 exit $RC: $F"
+hat "P10" "$F" "--allow-fs-read=$(cd "$DJK" && pwd -P) "
+hat "P10" "$F" " $(cd "$DJK" && pwd -P)/generator/generator_bk.mjs"
+nicht "P10" "$F" "$SD/linked"
 
 [ "$FEHL" = 0 ] && echo "ALL OK" || echo "FAILED"
 exit "$FEHL"

@@ -79,8 +79,9 @@ start() {
     echo "djk-demo: the set recording did not start" >&2; exit 1; }
   local obs_ns=null obs_ok=false
   if [ "$obs" = 1 ]; then
-    obs_anschluss
-    if $OBS_WS StartRecord >/dev/null; then obs_ns=$(jetzt_ns); obs_ok=true; else echo "djk-demo: OBS did not start recording" >&2; fi
+    # OBS out of reach must not end the script here: the set recording already runs and has to be noted for `stopp`
+    if obs_anschluss && $OBS_WS StartRecord >/dev/null; then obs_ns=$(jetzt_ns); obs_ok=true
+    else echo "djk-demo: OBS did not start recording; the set recording runs, end it with djk-demo stopp" >&2; fi
   fi
   printf '{"ordner":"%s","instanz":"%s","wav_start_unix_ns":%s,"obs_start_unix_ns":%s,"obs":%s}\n' "$d" "$I" "$wav_ns" "$obs_ns" "$obs_ok" > "$d/demo.json"
   echo "$d" > "$AKTUELL"
@@ -104,7 +105,7 @@ d = json.load(open(p)); d["obs_datei"] = v or None
 json.dump(d, open(p, "w"), ensure_ascii=False); print(json.dumps(d, ensure_ascii=False))
 PY
   cat "$d/master.wav.json" 2>/dev/null || echo "djk-demo: master.wav.json missing" >&2
-  [ -n "$pfad" ] && zusammen "$d"
+  if [ -n "$pfad" ]; then zusammen "$d"; fi
 }
 
 zusammen() {

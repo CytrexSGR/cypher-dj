@@ -733,3 +733,211 @@ of 10; from a loose start only 1 brings all home. A ride of 16 bars from 1 to 0 
 10 runs); switch the main switch off once and hear that the original groove is back.
 
 **Pitfall:** `kopplung` left at 1 and the roles set: nothing moves, and the human hears no change. Turn it down first, to 0.5 or lower.
+
+## A25: From 138 to 172 and back
+
+**When:** A set should change its tempo world in the middle: from techno or tech house (around 138) to drum and bass or jungle
+(170 to 172), or the other way, without the floor stopping to wonder. A20 is about changing genre in stages; this card is about
+the tempo.
+
+**What the studio does on a tempo change:** `tempo {bpm}` (60 to 200) is a ramp of 4 beats that starts on the next bar.
+Strudel streams, groove boxes, the loop player, REC and decks follow. A box keeps the studio tempo when loaded, so set the
+tempo yourself. It is refused while the human holds Stop Cypher (`ki_gestoppt`), while a tempo map plays (`tempo_karte`) and
+while a freeze runs (`beschaeftigt`).
+
+**Before every way:** load the target in advance, silent, on a second place (`maschine {aktion: "modul", platz: 6, werk:
+"breaks-roller-172"}`). A break made for another tempo needs Repitch (track knob `k6`): 0.5 + log2(studio tempo / break
+tempo) / 4, so a 172 break at 138 is 0.42 and a 142 break at 172 is 0.57. A long sample on a deck stretched by a quarter
+sounds stretched: mix the deck out first. Say what is coming (`ansage`, or one sentence to the human).
+
+**Play:** five ways.
+
+**1. The staircase.** Six steps of 5 to 6 BPM, four or eight bars each, the kick straight until the last one. The safest way;
+it takes about half a minute to a minute.
+
+```text
+tempo {bpm: 144}        then warte {takte: 4}
+tempo {bpm: 150}        then warte {takte: 4}     hats in sixteenths
+tempo {bpm: 156}        then warte {takte: 4}
+tempo {bpm: 161}        then warte {takte: 4}     clap on 2 and 4
+tempo {bpm: 166}        then warte {takte: 4}
+tempo {bpm: 172}        and on the same bar line: maschine {aktion: "start", platz: 6, muster: 1, raster: "takt"}
+                        maschine {aktion: "stopp", platz: 5, raster: "takt"}
+back:  the same steps downward, the broken beat becoming straight at 156
+```
+
+A break made for 172 that already runs on the climb wants its `k6` moved with each step: 0.42 at 138, 0.44 at 144, 0.45 at
+150, 0.47 at 156, 0.48 at 161, 0.49 at 166, 0.5 at 172.
+
+**2. The drumless break, then the drop.** A break of 32 bars hides the whole jump.
+
+```text
+bar 1    drums out (mute or thin with place/5/eq/tief and filter), a pad or one long bass note stays, a dub return on fx/3
+bar 8    tempo {bpm: 172}, sent in this bar: it starts on bar 9; nothing rhythmic plays, so nothing is heard to speed up
+bar 13   siren or one stab on the new grid
+bar 24   send the new box in with its low end killed: regler {pfad: "place/6/kill/tief", nach: 1}, regler {pfad: "place/6/fader",
+         nach: -24}, maschine {aktion: "start", platz: 6, muster: 1, raster: "takt"}
+bar 25   send regler {pfad: "place/6/fader", nach: 0, takte: 6}
+bar 32   one beat of silence, sent during beat 3: regler {griffe: [{pfad: "place/5/fader", nach: -200, ab: "schlag"},
+         {pfad: "place/6/fader", nach: -200, ab: "schlag"}]}
+         then at once, for the drop: regler {griffe: [{pfad: "place/6/fader", nach: 0, ab: "takt"},
+         {pfad: "place/6/kill/tief", nach: 0, ab: "takt"}]} and maschine {aktion: "stopp", platz: 5, raster: "takt"}
+back:    the same bars with tempo {bpm: 138} and the four on the floor at bar 33
+```
+
+A call is easily a beat late. Where the silent beat matters, have it in a pattern of the new box (pattern 3 of G21) instead.
+
+**3. The half-time carry.** Change the tempo inside half time: with one snare per bar a tempo ramp is heard as a lift, not as a
+new beat. At 138, put the frame below on a kit stream and on the same bar line stop the old four on the floor (`maschine
+{aktion: "stopp", platz: 5, raster: "takt"}`, or the old drum code of the stream replaced by this one). The bass stays: one
+long held note of the key, on its own stream. Then ramp with `tempo {bpm: 172}`, hold four bars and switch to the two-step on
+a bar line. The snare rate doubles at 172, and that is the drop.
+
+```strudel
+// kit
+// bars: 1
+// half time: the frame that travels between the tempos
+stack(
+  s("bd ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~"),
+  s("~ ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~"),
+  s("hh*8").velocity(0.3)
+)
+```
+
+```strudel
+// kit
+// bars: 1
+// the two-step it opens into
+stack(
+  s("bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~"),
+  s("~ sd ~ sd"),
+  s("hh*16").velocity("[0.35 0.16 0.45 0.16]*4")
+)
+```
+
+Back: two-step, then the half-time frame for eight bars at 172, `tempo {bpm: 138}`, then `bd*4`.
+
+**4. The dotted pulse.** 129 times 4/3 is 172: at 129 a hit every third sixteenth has exactly the period of one beat at 172.
+Come down from 138 to 129 over a break (`tempo {bpm: 129}`), bring the figure in over the kick for 16 bars, loud enough to be
+followed, then `tempo {bpm: 172}` with the two-step on the next bar line: the ear takes the old rim as the new beat.
+
+```strudel
+// kit
+// bars: 3
+// seam-ok
+// at 129: kick on the beat, the rim every third sixteenth (which is 172), running across the bar lines. Right on a
+// stream; a jam track would jump at the wrap of this three bar cycle.
+stack(
+  s("bd*4"),
+  s("<[rim ~ ~ rim ~ ~ rim ~ ~ rim ~ ~ rim ~ ~ rim] [~ ~ rim ~ ~ rim ~ ~ rim ~ ~ rim ~ ~ rim ~] [~ rim ~ ~ rim ~ ~ rim ~ ~ rim ~ ~ rim ~ ~]>").velocity(0.8)
+)
+```
+
+```strudel
+// kit
+// bars: 1
+// at 172, going back: three hits a bar are a pulse of 129; then tempo {bpm: 129} and the kick takes them over
+stack(
+  s("bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~"),
+  s("~ sd ~ sd"),
+  s("rim*3").velocity(0.8)
+)
+```
+
+The jump from 129 to 172 is a ramp of one bar; start the new pattern on the bar after it, not inside it.
+
+**5. The hard cut.** Stop the old world on purpose and start the new one on a one. Two forms:
+
+```text
+a) scene:  session {aktion: "szene_aendern", zeile: 3, bpm: 172} once, ahead of time; then session {aktion: "szene", zeile: 3}
+           the tempo ramps over one beat on the launch grid, the loop player columns of the row start with it
+b) tape stop: presets_anwenden {id: "werk:baukasten/fx-mangler-dub-stop", ziel: {art: "kanal", kanal: "place/5"}, graph_laden: true}
+           on the last bar: regler {pfad: "place/5/bk/14", nach: 1, hold_beats: 4}     (Hold Stop)
+           then tempo {bpm: 172}, one bar of echo tail or a siren, and maschine {aktion: "start", platz: 6, muster: 1, raster: "takt"}
+```
+
+Back: the same with `bpm: 138` and a 138 box (`acid-138-rawline`, `maschine {aktion: "modul", platz: 7, werk:
+"acid-138-rawline"}`).
+
+**Why it works:** the ear forgives a tempo change when nothing that marks the pulse is changing at that moment (ways 2 and 3),
+when the change is small enough to read as excitement (way 1), when the new pulse was already there (way 4), or when the old
+music has plainly ended (way 5).
+
+**Vary:** ways 2 and 4 combine: the rim figure through the last eight bars of the break. Keep the key across the jump and move
+it later (A19), never both.
+
+**Check:** `lage` shows the new tempo; `pegel` shows which places still sound, so nothing from the old world runs on at the new
+speed by accident. Listen to the first eight bars after the drop before adding anything.
+
+**Pitfall:** a tempo call in the middle of a phrase (it starts at the next bar, not at your phrase end: send it in the bar
+before). Breaks left at Repitch 0.5 after a jump (holes, or cut tails). Stopping several machines at once again and again:
+stops are rate limited (3, then one per 20 seconds).
+
+More: A9 and A20, `genres-broken.md` (G20 to G22) for the other side, `mix.md` for the echo sends.
+
+## A26: Two hours with him: three acts
+
+**When:** a long session on the hard side, he plays with his hands and you play next to him.
+
+**Play:** plan in phrases of 32 bars (at 140 BPM one phrase is 55 seconds, so an hour is about 65 phrases). The table is a
+plan to leave as soon as his hand goes somewhere else.
+
+| Act | Time | Tempo | Cards | What grows | It ends with |
+|---|---|---|---|---|---|
+| 1, lock in | 0 to 40 min | 130 to 138, +1 every few phrases | G27, G19 | one part per phrase: kick, hats, sub, one figure, one percussion wheel; nothing is loud yet | a 32-bar break on the figure alone, then the drop |
+| 2, pressure | 40 to 85 min | 138 to 150 | G28, then G5, then G25; G26 as the signal of the second peak | the figure becomes the acid line (138 to 142), the kick gets its tail (143 to 147), the loop takes over (148 to 150); three peaks, each harder | the longest break of the night, 32 bars, and the hardest drop |
+| 3, the turn | 85 to 120 min | stay at 145 to 150 and strip, or cross to 170 (A20) | G25 stripped, with the echo and dub moves of G13; or G14 at 170 | parts leave one by one, echo and dub come in; at 170 the break beat and a low bass replace the four | a written ending (A23), not a fade |
+
+**One root all night: F.** The pattern blocks of the hard cards (`genres-hard.md`) already sit on F. Move the `.scale()` of any
+other card's block to F (phrygian or minor) before you play it, and move a block to the box's key when you play over a factory
+box. Change key only across a full break, never inside a blend.
+
+Inside an act, three clocks run:
+
+| Every | One thing |
+|---|---|
+| 8 bars | a small written change: a note, a hit, a knob step |
+| 16 bars | one part in or out, or one filter ride turns round |
+| 32 bars | a new section: what carried the last one steps back and something else speaks |
+
+About every 6 to 10 minutes a real break: 32 bars, and on bar 33 the drop must come, with kick and bass on the one and nothing
+new on top. Prepare the drop before the break starts: what returns, at which level, written and checked.
+
+Start with `mix_aufnahme {aktion: "start"}` if the night should be kept. Load the next act's sounds on free streams while
+this one plays (`presets_anwenden` on a closed stream, pattern written, fader opened later).
+
+**When to leave him alone:**
+
+- AUTO of a stream is off (`studio`): he holds it. Do not write there and do not build a second voice in the same register.
+- A control he touched: your ramp stops there (status 7 hand). Do not send it again. It is his until the section is over.
+- He is in the middle of a move (a filter going down, a part coming out): wait, `warte {takte: 16, kurz: true}`, and let the
+  phrase finish.
+- He moved twice within one phrase: he is playing. Your job is the floor: kick and bass steady, nothing else.
+- He says nothing for a long time: that is not a complaint. Keep the plan, one change at a time.
+
+**How to answer his hand:** read `lage {kurz: true}` before each write; it names what moved.
+
+| He | You |
+|---|---|
+| takes the low end out (kick or bass strip) | add nothing low; have the return ready and let him bring it |
+| closes or opens a filter | keep yours still; answer in the next phrase, with another part |
+| brings a new layer | thin your own layer in that register: his shaker in, your open hat out |
+| mutes or pulls down something of yours | it stays out; do not bring it back |
+| turns a knob of one of your graphs | that knob is his; use another one |
+| changes the tempo | follow and rewrite nothing |
+| builds up (roll, high-pass rising) | stop your own changes and meet him on the one with the full low end |
+| says one word ("harder", "too much") | one move on one part, at once (`djk-live`, complaints) |
+| says "stop" | `stille {alles: true}` first, everything else after |
+
+**Why it works:** two hours hold when they have one direction and the small changes never stop. Three clocks keep the floor from
+noticing repetition without ever giving it something to think about. Both of you on the same control, or both bringing
+something new in the same phrase, sounds like a mistake; a move from one side while the other holds sounds like a band.
+
+**Vary:** one hour: acts of 20, 25 and 15 minutes, one peak less. If he is at 170 from the start, the three acts stay and the
+tempo column goes: G14 throughout, dub in act 3 (G13).
+
+**Check:** every ten minutes: has something audible changed in the last two phrases (`lage {kurz: true}`), is the peak of act 2
+still ahead, and do the levels leave room for it (`pegel`, `mischung`)?
+
+**Pitfall:** playing the peak in act 1. Then there is nowhere to go, and the night gets louder instead of harder. The other one:
+answering every move of his with a move of your own.

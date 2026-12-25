@@ -26,3 +26,22 @@ test('export_spuren: a track file is rendered with its returns muted, the fx fil
   assert.equal(rows(trackFile)[`ret/${ret.nr}/mute`], 1, 'the track file is dry');
   assert.equal(rows(fxFile)[`ret/${ret.nr}/mute`] ?? 0, 0, 'the fx file has it');
 });
+
+test('export_spuren: a track muted through its group gets no file, like a track muted by itself', async (t) => {
+  const a = await aufbau(t);
+  const s = a.b.sitzung;
+  const change = async (befehle) => {
+    const r = await s.aendern({ rev: s.aktuell().j.projekt.rev, label: 'group', befehle }, 'andreas');
+    assert.equal(r.code, 200, JSON.stringify(r.j));
+  };
+  await change([{ befehl: 'gruppenspur_neu', name: 'outer', mitglieder: ['s2'] }]);
+  const group = s.aktuell().j.projekt.gruppen[0].id;
+  await change([{ befehl: 'gruppenspur_aendern', gruppe_id: group, mute: true }]);
+  const before = { TMPDIR: process.env.TMPDIR };
+  process.env.TMPDIR = a.tmp;
+  t.after(() => { if (before.TMPDIR === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = before.TMPDIR; });
+  const out = await a.ausgabe.exportiereSpuren({ von_beat: 0, bis_beat: 8 });
+  const row = out.dateien.find((d) => d.art === 'spur' && d.spur_id === 's2');
+  assert.deepEqual([row.datei, row.stumm], [null, true], JSON.stringify(out.dateien));
+  assert.ok(out.dateien.filter((d) => d.art === 'spur' && d.spur_id !== 's2').every((d) => d.datei !== null), 'the others keep their files');
+});

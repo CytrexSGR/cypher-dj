@@ -89,15 +89,15 @@ test('instrument channel without any host name: No instrument', () => {
   assert.ok(k.wechsel && k.auf);
 });
 
-test('deck A: effect chip first, plus.aus follows the loaded effect, subtitle is what plays, COMP knobs', () => {
-  const mit = karte(modell(stand({ geladen: { 'deck/1': 'echo-tape' } })), 'deck/1');
-  assert.deepEqual(teile(mit), ['insert', 'gate', 'komp', 'util']);
-  assert.equal(mit.plus.aus, true);
-  assert.match(mit.plus.titel, /one effect/);
+test('deck A: the effects sit in the chain row (no chip, no + INSERT in the head), subtitle is what plays, COMP knobs', () => {
+  const mit = karte(modell(stand({ geladen: { 'deck/1': 'echo-tape', 'deck/1.2': 'a-very-long-effect-name' } })), 'deck/1');
+  assert.deepEqual(teile(mit), ['gate', 'komp', 'util']);
+  assert.equal(mit.plus, null);
+  assert.deepEqual(mit.chain.cells.map((c) => [c.id, c.graph, c.state]), [
+    ['deck/1', 'echo-tape', 'on'], ['deck/1.2', 'a-very-long-effect-name', 'on'], ['deck/1.3', '', 'empty'], ['deck/1.4', '', 'empty']]);
   const leer = karte(modell(stand()), 'deck/1');
   assert.deepEqual(teile(leer), ['gate', 'komp', 'util']);
-  assert.equal(leer.plus.aus, false);
-  assert.equal(leer.plus.titel, 'Add an effect to this channel');
+  assert.ok(leer.chain.cells.every((c) => c.state === 'empty'));
   assert.equal(leer.untertitel, 'Song A');
   assert.equal(leer.untertitelArt, 'inhalt');
   assert.equal(leer.inhalt, null);
@@ -108,10 +108,11 @@ test('deck A: effect chip first, plus.aus follows the loaded effect, subtitle is
   assert.equal(karte(modell(stand()), 'deck/2').untertitel, '–');
 });
 
-test('an effect graph name is cut for the chip', () => {
-  const k = karte(modell(stand({ geladen: { 'deck/1': 'a-very-long-effect-name' } })), 'deck/1');
-  assert.equal(k.teile[0].text, 'a-very-lon…');
+test('an effect graph name is cut for the chip of a stream channel, which holds one effect', () => {
+  const k = karte(modell(stand({ geladen: { 'erz/5': 'a-very-long-effect-name' } })), 'erz/5');
+  assert.equal(k.teile[0].text, 'a-very-long-effect-name');   // up to the length of a short title nothing is cut
   assert.match(k.teile[0].titel, /a-very-long-effect-name/);
+  assert.equal(k.chain, undefined);
 });
 
 test('DRUMS has no plus and no wechsel', () => {
@@ -165,17 +166,18 @@ test('FX3 and FX4: effect cards without chips', () => {
   assert.deepEqual([a.meter, a.pegelText, a.menue], [null, false, false]);
 });
 
-test('MASTER: effect chip, GLUE, LIMITER, four bus chips in a BUS section, glue knob', () => {
+test('MASTER: the chain row, GLUE, LIMITER, four bus chips in a BUS section, glue knob', () => {
   const m = modell(stand({ geladen: { master: 'echo-tape' }, regler: { 'master/kleber': 0.3, 'bus/2/mb/an': 1 } }));
   const k = m.master[0];
-  assert.deepEqual(teile(k), ['insert', 'glue', 'limiter', 'bus/1', 'bus/2', 'bus/3', 'bus/4']);
+  assert.deepEqual(teile(k), ['glue', 'limiter', 'bus/1', 'bus/2', 'bus/3', 'bus/4']);
+  assert.deepEqual(k.chain.cells.map((c) => c.graph), ['echo-tape', '', '', '']);
   assert.equal(k.kurz, '');
   assert.equal(k.teile.find((t) => t.teil === 'glue').an, true);
   const lim = k.teile.find((t) => t.teil === 'limiter');
   assert.deepEqual([lim.an, lim.gr, lim.grSkala], [true, true, 24]);
   assert.deepEqual(k.teile.filter((t) => t.teil.startsWith('bus/')).map((t) => [t.text, t.abschnitt, t.an, t.art]),
     [['BUS 1', 'BUS', false, 'bus'], ['BUS 2', 'BUS', true, 'bus'], ['BUS 3', 'BUS', false, 'bus'], ['BUS 4', 'BUS', false, 'bus']]);
-  assert.equal(k.plus.aus, true);
+  assert.equal(k.plus, null);
   assert.deepEqual(k.knoepfe, [
     { param: 'pegel', name: 'LEVEL', titel: 'Master level', vorgabe: 1 },
     { param: 'kleber', name: 'GLUE', titel: 'Master glue compressor', vorgabe: 0 },
@@ -184,7 +186,6 @@ test('MASTER: effect chip, GLUE, LIMITER, four bus chips in a BUS section, glue 
   const leer = modell(stand()).master[0];
   assert.equal(leer.teile.find((t) => t.teil === 'glue').an, false);
   assert.ok(!leer.teile.some((t) => t.teil === 'insert'));
-  assert.equal(leer.plus.aus, false);
   const lim2 = modell(stand({ regler: { 'bus/3/lim/an': 1 } })).master[0].teile.find((t) => t.teil === 'bus/3');
   assert.equal(lim2.an, true);
 });
@@ -203,7 +204,8 @@ test('gestaltLive: values do not change it, a loaded graph does', () => {
   assert.equal(typeof a, 'string');
   const werte = stand({ regler: { 'deck/1/komp/an': 1, 'deck/1/gate/an': 1, 'master/kleber': 0.5 }, gewaehlt: 'pad/1', inhalt: { 'deck/1': '▶ other' } });
   assert.equal(gestaltLive(modell(werte)), a);
-  assert.equal(gestaltLive(modell(stand({ geladen: { 'deck/1': 'echo-tape' } }))) === a, false);
+  assert.equal(gestaltLive(modell(stand({ geladen: { 'deck/1': 'echo-tape', 'deck/1.2': 'echo-tape' } }))), a, 'the chain row refreshes in place');
+  assert.equal(gestaltLive(modell(stand({ geladen: { 'erz/5': 'echo-tape' } }))) === a, false);
   assert.equal(gestaltLive(modell(stand({ geladen: { 'erz/5': 'lead-saw' } }))) === a, false);
 });
 

@@ -100,9 +100,29 @@ void Mixer::lim_block(int k, int n, bool an, const float* ein_l, const float* ei
   }
 }
 
+// Switching the strip compressor or the gate fades over STUFE_BLENDE_SAMPLES (S-curve) between the dry tap, kept in mb_tr_ (free here: the multiband
+// runs on the buses, after the stages of its strip), and the processed one in l, r. `an` false fades out; at pos 0 the samples are the dry ones exactly.
+void Mixer::stufe_blende(int n, bool an, int& pos, float* l, float* r) noexcept {
+  for (int i = 0; i < n; ++i) {
+    if (an) {
+      if (pos < STUFE_BLENDE_SAMPLES) ++pos;
+    } else if (pos > 0) {
+      --pos;
+    }
+    const float w = s_kurve(static_cast<float>(pos) / static_cast<float>(STUFE_BLENDE_SAMPLES));
+    l[i] = mb_tr_l_[i] + w * (l[i] - mb_tr_l_[i]);
+    r[i] = mb_tr_r_[i] + w * (r[i] - mb_tr_r_[i]);
+  }
+}
+
 // Kompressor des Quellkanals k auf dem Abgriff (nach EQ/Filter, vor dem Fader); Werte am Blockende wie duck/*, das Knie
 // fest 6 dB, kein Sidechain im Kern
-void Mixer::komp_block(int k, int n) {
+void Mixer::komp_block(int k, int n, bool an) {
+  const bool blende = !(an && komp_pos_[k] == STUFE_BLENDE_SAMPLES);
+  if (blende) {
+    std::memcpy(mb_tr_l_, kz_[k]->abgriff_schreibbar(0), sizeof(float) * static_cast<size_t>(n));
+    std::memcpy(mb_tr_r_, kz_[k]->abgriff_schreibbar(1), sizeof(float) * static_cast<size_t>(n));
+  }
   const Wert* w = komp_w_[k];
   CypherKompEinstellung e{w[1].w, w[2].w, 6.0, w[3].w, w[4].w, w[5].w, w[6].w, 0.0};
   komp_[k]->setze(e);
@@ -123,9 +143,17 @@ void Mixer::komp_block(int k, int n) {
     komp_[k]->block_sc(kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1), ein_l_[sc], ein_r_[sc], n);
   else
     komp_[k]->block(kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1), n);
+  if (blende) stufe_blende(n, an, komp_pos_[k], kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1));
   komp_aus_[k].store(spitze(kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1), komp_aus_[k].load(std::memory_order_relaxed)), std::memory_order_relaxed);
   komp_lief_[k] = true;
   komp_gr_[k].store(komp_[k]->gr_db(), std::memory_order_relaxed);
+  if (!an && komp_pos_[k] == 0) {   // faded out: the next switching on starts without the old reduction
+    komp_[k]->leeren();
+    komp_lief_[k] = false;
+    komp_gr_[k].store(0.0f, std::memory_order_relaxed);
+    komp_ein_[k].store(0.0f, std::memory_order_relaxed);   // T9: no stale peak when the stage comes back
+    komp_aus_[k].store(0.0f, std::memory_order_relaxed);
+  }
 }
 
 // 1.15 A3: a mix-tool slot (D9): the value w, and with a per-sample course its last sample vl[n-1] (the value this block ends on).
@@ -166,7 +194,7 @@ void Mixer::util_block(int k, int n, const dsp::UtilityParameter& p, bool neutra
 // Gate of source channel k on the tap, after the utility and before the compressor. Sidechain (gate/sc) as komp/sc: the INPUT of
 // the source channel sc - 1 (before trim and EQ, there for all channels before the channel loop runs); 0 or the own index: the
 // own signal.
-void Mixer::gate_block(int k, int n) {
+void Mixer::gate_block(int k, int n, bool an) {
   dsp::GateParameter p;
   p.schwelle_db = wz_wert(k, V_GATE + G_SCHWELLE, n);
   p.hysterese_db = wz_wert(k, V_GATE + G_HYSTERESE, n);
@@ -188,8 +216,18 @@ void Mixer::gate_block(int k, int n) {
     scl = ein_l_[sc];
     scr = ein_r_[sc];
   }
+  const bool blende = !(an && gate_pos_[k] == STUFE_BLENDE_SAMPLES);
+  if (blende) {
+    std::memcpy(mb_tr_l_, l, sizeof(float) * static_cast<size_t>(n));
+    std::memcpy(mb_tr_r_, r, sizeof(float) * static_cast<size_t>(n));
+  }
   gate_[k]->verarbeite(l, r, l, r, n, scl, scr);
+  if (blende) stufe_blende(n, an, gate_pos_[k], l, r);
   gate_lief_[k] = true;
+  if (!an && gate_pos_[k] == 0) {   // faded out: reset, not called any more (D6)
+    gate_[k]->leeren();
+    gate_lief_[k] = false;
+  }
 }
 
 // Multiband of bus k on the tap (l, r), after the utility and the compressor, before the graph and the fader. The object is called while the

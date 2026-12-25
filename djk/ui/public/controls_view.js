@@ -21,7 +21,8 @@ async function pumpe() {
   while (schlange.length) {
     const g = schlange.shift();
     try {
-      const r = await fetch('/griff', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pfad: g.pfad, u: g.u }) });
+      // stellung goes along: the server hands it to the core as a position only, so a click never moves a control that somebody else moved last
+      const r = await fetch('/griff', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pfad: g.pfad, u: g.u, stellung: g.stellung || undefined }) });
       const j = await r.json();
       window.djkGesendet.push({ ...g, code: r.status, antwort: j });
       if (r.status === 409 && j.fehler === 'pruefmodus_aus') zeigePruefmodus('aus');
@@ -32,7 +33,11 @@ async function pumpe() {
 }
 
 // Senders for hosts outside the handles (the dock): x is the handle position 0..1 as in neuerRegler, converted by griffZuMidi like every mixer knob.
-export function sendeGriff(pfad, x, stellung = false) { sende(pfad, griffZuMidi(pfad, x), stellung); }
+// The first move of a gesture (erster) names the current position before it, as a handle does at pointerdown.
+export function sendeGriff(pfad, x, erster = false) {
+  if (erster) sende(pfad, griffZuMidi(pfad, griffStellung(pfad)), true);
+  sende(pfad, griffZuMidi(pfad, x));
+}
 export function griffStellung(pfad) { return GRIFF[art(pfad)].stellung(zustand.regler[pfad] ?? vorgabe(pfad)); }
 
 // ---------- Regler: Knopf (senkrecht ziehen), Fader (senkrecht), Crossfader (waagrecht) ----------

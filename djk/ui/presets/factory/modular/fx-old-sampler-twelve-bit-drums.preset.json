@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "name": "Old Sampler / Twelve Bit Drums",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-old-sampler",
+ "werte": {
+  "knob1": 0.6256,
+  "knob2": 1.0,
+  "knob3": 0.4167,
+  "knob4": 0.8413,
+  "knob5": 0.05,
+  "knob6": 0.0,
+  "knob7": 1.0,
+  "knob8": 1.0
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "bitcrush",
+  "charakter": [
+   "punchy",
+   "warm",
+   "thick"
+  ],
+  "genre": [
+   "techno",
+   "tech_house",
+   "house",
+   "hard_techno",
+   "schranz"
+  ],
+  "einsatz": [
+   "drop",
+   "mixdown"
+  ],
+  "energie": 4,
+  "text": "For the drum loop as a whole: a little weight, softer top, the grit of a 12 bit box."
+ },
+ "tags": [
+  "fx-old-sampler"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-24); not yet heard by a person.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

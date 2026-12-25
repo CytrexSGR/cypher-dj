@@ -143,7 +143,7 @@ test('refusals come before the first write: not one POST for any of them', async
     ['auto_aus', E(), (st) => { st.stroeme[2].autonom = false; }],
     ['kein_projekt', E(), (st) => { st.kein_projekt = true; }],
     ['falsche_art', E({ graph: 'fx-bandecho' })],
-    ['unbekannt', E({ graph: 'nix' })],
+    ['graph_unbekannt', E({ graph: 'nix' }), undefined, /nearest: /],   // the hand refuses an unknown graph name itself, with the nearest ones
     ['aufnahme_laeuft', E(), (st) => { st.lauf = { kennung: 9 }; }],
     ['andere_scharf', E(), (st) => { st.projekt.spuren.push({ id: 's9', nr: 9, name: 'Andreas', art: 'audio', clips: [], aufnahme: { scharf: true, eingang: { art: 'intern', name: 'erz/1' } } }); }, /s9/],
     ['spur_belegt', E(), (st) => { st.projekt.spuren[0].clips.push({ id: 'c1', art: 'audio', start_beat: 2, laenge_beats: 4 }); }, /c1/],
@@ -152,7 +152,7 @@ test('refusals come before the first write: not one POST for any of them', async
     ['takte', E({ takte: 0 })], ['takte', E({ takte: 65 })], ['takte', E({ takte: 1.5 })],
     ['code_zu_lang', E({ code: 'a'.repeat(20001) })],
     ['code', E({ code: '' })],
-    ['graph', E({ graph: 'Juno Pad' })],
+    ['graph_unbekannt', E({ graph: 'Juno Pad' }), undefined, /juno-pad/],   // a title is welcome, this one no graph carries here
     ['spur', E({ spur: '' })],
     ['von_beat', E({ von_beat: -1 })],
   ];

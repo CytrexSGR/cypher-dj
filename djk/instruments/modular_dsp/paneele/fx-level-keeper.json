@@ -1,0 +1,117 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-level-keeper"
+ },
+ "title": "Level Keeper",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "hand"
+   ],
+   [
+    "aus"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "hand",
+   "title": "HAND",
+   "cols": 4,
+   "schema": "fx-level-keeper.hand",
+   "controls": [
+    {
+     "id": "target",
+     "type": "knob",
+     "label": "Target",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "range",
+     "type": "knob",
+     "label": "Range",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "speed",
+     "type": "knob",
+     "label": "Speed",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "hold",
+     "type": "knob",
+     "label": "Hold",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "aus",
+   "title": "OUT",
+   "cols": 4,
+   "schema": "fx-level-keeper.aus",
+   "controls": [
+    {
+     "id": "low",
+     "type": "knob",
+     "label": "Low weight",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "ceiling",
+     "type": "knob",
+     "label": "Ceiling",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "trim",
+     "type": "knob",
+     "label": "Trim",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 1.0
+    }
+   ]
+  }
+ ]
+}

@@ -1,6 +1,7 @@
 // Panel header: preset picker, step buttons and SAVE for a channel front panel. Pure helpers first (tests/panel_kopf.test.mjs), then
 // baueKopf, which renders into a host element and talks to the app through callbacks (so the page's own fetch/melde stay in app.js).
 import { esc } from './util.js';
+import { deviceName } from './device_names.js';
 
 /** The preset tag of a graph name: the tag rule of the store is narrower than the graph name rule (lower case, a-z 0-9 space -, at most 24), so `_` becomes `-`
  *  and the name is cut to 24. '' when nothing valid is left. Two graphs whose names agree up to that cut share a tag (an apply then answers graph_anders). */
@@ -49,7 +50,7 @@ export function kopfHtml({ titel, akzent, presets = [], aktiv = '', lernen = fal
     + `<select class="fp-preset" aria-label="Preset"${presets.length ? '' : ' disabled'}>${opts}</select>`
     + '<button type="button" class="fp-knopf-klein tb tb-klein" data-fp-vor aria-label="Next preset" title="Next preset">&rsaquo;</button>'
     + '<button type="button" class="fp-knopf-klein tb tb-klein" data-fp-sichern title="Save the current knob values as a preset">SAVE</button>'
-    + (lernen ? `<button type="button" class="fp-knopf-klein tb tb-klein${lernAn ? ' an' : ''}" data-fp-lernen aria-pressed="${lernAn ? 'true' : 'false'}" title="MIDI learn: click a control, then move a knob on your controller (right click forgets)">LEARN</button>` : '')
+    + (lernen ? `<button type="button" class="fp-knopf-klein tb tb-klein${lernAn ? ' an' : ''}" data-fp-lernen aria-pressed="${lernAn ? 'true' : 'false'}" title="MIDI learn: click a control, then move a knob or press a pad on your controller (right click forgets)">LEARN</button>` : '')
     + `<span class="fp-aktiv">${esc(gewaehlt?.name ?? '')}</span></div>`;
 }
 
@@ -72,7 +73,8 @@ export function standardBeschreibung(graph, kanal, inhalt) {
 }
 /** The same for a project track: the RB-338 is a bass synth (bass/acid when the vocabulary has the words, else its first sub-kind of bass); a bk track uses the graph name rule. */
 export function spurBeschreibung(geraet, inhalt) {
-  const text = `Saved from the ${geraet?.art === 'bk' ? geraet.graph : 'RB-338'} panel.`;   // no track name: a name like "Bass. Lead" would break the one-sentence rule
+  const title = geraet?.art === 'bk' ? deviceName(geraet.graph) : 'RB-338';
+  const text = `Saved from the ${title.includes('.') ? geraet.graph : title} panel.`;   // no track name, no title with a dot: "Bass. Lead" would break the one-sentence rule
   if (geraet?.art === 'bk') return { ...standardBeschreibung(geraet.graph, '', inhalt), text };
   return beschreibungAus(['bass', 'acid'], text, inhalt);
 }

@@ -19,7 +19,7 @@ VOC = eb.vokabular()
 
 
 def test_every_graph_has_a_valid_profile():
-    assert len(KAT) == 124
+    assert len(KAT) >= 127   # a new instrument adds one, none may get lost
     for name, k in KAT.items():
         assert "eignung" in k, name
         assert eb.pruefe_profil(name, k["eignung"], VOC) == [], name
@@ -106,3 +106,8 @@ def test_rb338_profile_covers_what_its_factory_presets_say():
     for f in (REPO / "djk" / "ui" / "presets" / "factory" / "rb338").glob("*.preset.json"):
         b = json.loads(f.read_text(encoding="utf8"))["beschreibung"]
         assert f"{b['art']}.{b['unterart']}" in d["kann"], f.name
+
+
+def test_the_organ_presets_do_not_take_techno_from_the_hydra():
+    # three house organ presets outweigh the derived count; the hand table keeps the synth where the finder had it
+    assert "techno" in KAT["synth-hydra"]["eignung"]["genre"]["stark"]

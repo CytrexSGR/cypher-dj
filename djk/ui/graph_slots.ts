@@ -10,6 +10,7 @@ import { ALLE_STROEME, INSTRUMENT_STROEME, kanalVonStrom } from '../contract/str
 import { alleInserts, bkSlot, bkSpuren, BK_LIVE_SLOTS, MAX_INS_BK, type Insert, type Projekt, type Spur } from './project/model.ts';
 import type { GraphArt } from './graphs.ts';
 import { stromEffekt } from './graph_belegt.ts';
+import { chainSlotOf } from './chain.ts';
 
 export type { PlatzArt };
 export { KONSOLE_PLAETZE };
@@ -33,6 +34,9 @@ export interface GraphPlatz {
   /** `strom/<n>` only, when the strom track of the stream carries an effect insert: the slot that holds it (`ins/bk/<slot>`) and its graph, `weitere` the slots of further bk inserts of that track. `graph` above is the
    *  instrument half of the channel, so null with `effekt` set means the channel is taken by the effect (one graph per channel). */
   effekt?: { platz: string; graph: string; weitere?: string[] };
+  /** slots 2.. of an effect chain only: the strip the chain belongs to and the slot number (slot 1 is the strip's own record) */
+  strip?: string;
+  slot?: number;
 }
 
 /** What the builder needs from the page server. All inputs are plain data or a lookup, so a test builds them by hand. */
@@ -52,10 +56,11 @@ export const LATENZ_INSERT_MAX = 128;
 export const LATENZ_BK_SPUR_MAX = 4096;
 /** D4: the console channel inserts (deck/1, deck/2, pad/1, pad/2, fx/3, fx/4) and the effect insert of every stream channel (erz/<n>: a bk insert of the strom track, INS_LAT_MAX) take a graph with up to LATENZ_INSERT_MAX samples of latency,
  *  uncompensated (the core keeps no latency account: the strip sounds that many samples late). The master insert stays at 0: recording, the limiter chain and the published beat
- *  are sample exact. Anything else (an unknown channel) takes none. One function for the table, POST /graph and the pickers. */
+ *  are sample exact. Anything else (an unknown channel) takes none. One function for the table, POST /graph and the pickers.
+ *  On a strip with an effect chain the bound holds for the SUM of the chain's slots. */
 const STROM_KANAELE: string[] = ALLE_STROEME.map((n) => kanalVonStrom(n) as string);
 export function latenzMaxVonKanal(kanal: string): number {
-  if (kanal === 'master') return 0;
+  if (kanal === 'master' || chainSlotOf(kanal)?.strip === 'master') return 0;
   return KONSOLE_PLAETZE.some((p) => p.id === kanal) || STROM_KANAELE.includes(kanal) ? LATENZ_INSERT_MAX : 0;
 }
 const KNOPF_VORGABE = 0.5;
@@ -80,7 +85,8 @@ export function baueGraphPlaetze(e: PlatzEingabe): GraphPlatz[] {
     const graph = e.geladen[p.id] || null;
     const praefix = `${p.id}/bk/`;
     aus.push({ id: p.id, ebene: 'pult', ort: { art: p.art, ref: p.ref }, arten: ['effekt'], latenz_max: latenzMaxVonKanal(p.id), besitzer: 'kern', graph,
-      knopf_praefix: praefix, knoepfe: knoepfe(graph, e.graph, (k) => e.regler[`${praefix}${k}`]) });
+      knopf_praefix: praefix, knoepfe: knoepfe(graph, e.graph, (k) => e.regler[`${praefix}${k}`]),
+      ...(p.slot !== undefined && p.slot > 1 ? { strip: p.strip, slot: p.slot } : {}) });
   }
   for (const n of PULT_ALIAS_STROEME) {
     const kanal = kanalVonStrom(n) as string;   // the channel key the page server and POST /graph use (erz/<n>)

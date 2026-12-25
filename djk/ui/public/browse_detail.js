@@ -67,7 +67,7 @@ export async function zeigeDetail(i, scrollen = true) {
       r.title = a.gilt ? `Wins · seen ${a.erhoben_am}` : `Overridden by a higher-ranked source · seen ${a.erhoben_am}`;
       for (const x of [feldText(a.feld), a.wert, a.quelle]) r.insertCell().textContent = x;
     }
-    if (j.angaben.length) d.append(tab); else d.append(el('div', 'st-hinweis', 'No Mediathek tags for this file.'));
+    if (j.angaben.length) d.append(tab); else d.append(el('div', 'st-hinweis', 'No library tags for this file.'));
     // Welle: erst nach kurzer Ruhe (↑/↓ im Schnelldurchlauf rechnet nicht jede Datei an), und nur, wenn sie gelingen kann
     const ws = welleStatus(e);
     feld.textContent = ws.grund ?? '';
@@ -209,7 +209,7 @@ async function zeichneListen(nav, nr) {
     neu.addEventListener('click', () => {
       const f = neuesFeld(`New ${LISTEN_TEXT[art].toLowerCase().replace(/s$/, '')}…`, async (name) => {
         const rr = await postJson('/sammlungen', { name, art });
-        if (!rr.ok) return melde(`New list: ${rr.j.fehler}`, true);
+        if (!rr.ok) return melde(`New list: ${rr.j.text ?? rr.j.fehler}`, true);
         melde(`“${name}” created`); ladeBaum();
       }, () => ladeBaum());
       neu.replaceWith(f); f.focus();
@@ -224,7 +224,7 @@ async function zeichneListen(nav, nr) {
       sel.addEventListener('change', async () => {
         if (!sel.value) return;
         const rr = await postJson('/sammlungen/import', { liste_id: Number(sel.value), art: 'playlist' });
-        if (!rr.ok) return melde(`Import: ${rr.j.fehler}`, true);
+        if (!rr.ok) return melde(`Import: ${rr.j.text ?? rr.j.fehler}`, true);
         melde(`Imported ${zaehlText(rr.j.posten, 'track')} as a playlist`); ladeBaum();
       });
       nav.append(sel);
@@ -238,7 +238,7 @@ function waehleListe(slug, art) {
 function benenneListe(e, knoten) {
   const f = neuesFeld('Name', async (name) => {
     const rr = await postJson(`/sammlungen/${encodeURIComponent(e.slug)}/umbenennen`, { name });
-    if (!rr.ok) return melde(`Rename: ${rr.j.fehler}`, true);
+    if (!rr.ok) return melde(`Rename: ${rr.j.text ?? rr.j.fehler}`, true);
     ladeBaum(); if (stz.liste === e.slug) stoebernLaden();
   }, () => ladeBaum());
   f.value = e.name; knoten.textContent = ''; knoten.append(f); f.focus(); f.select();
@@ -246,7 +246,7 @@ function benenneListe(e, knoten) {
 async function loescheListe(e) {
   if (!(await bestaetige(`Move list “${e.name}” to the trash?`, { ok: 'MOVE' }))) return;
   const rr = await postJson(`/sammlungen/${encodeURIComponent(e.slug)}/loeschen`, {});
-  if (!rr.ok) return melde(`Delete list: ${rr.j.fehler}`, true);
+  if (!rr.ok) return melde(`Delete list: ${rr.j.text ?? rr.j.fehler}`, true);
   if (stz.liste === e.slug) { Object.assign(stz, { liste: null, listeArt: null }); markiereTyp(); stoebernLaden(); }
   ladeBaum(); melde(`“${e.name}” moved to the trash`);
 }
@@ -256,7 +256,7 @@ export const postenKoerper = (t) => (t.typ === 'strudel' ? { art: 'muster', ref:
 export function schliesseListenMenue() { const m = $('#listen-menue'); m.hidden = true; m.textContent = ''; }
 async function legeInListe(slug, name, t) {
   const rr = await postJson(`/sammlungen/${encodeURIComponent(slug)}/posten`, postenKoerper(t));
-  if (!rr.ok) return melde(`Add to list: ${rr.j.fehler}`, true);
+  if (!rr.ok) return melde(`Add to list: ${rr.j.text ?? rr.j.fehler}`, true);
   melde(rr.j.schon_drin ? `“${t.titel ?? t.name}” is already in “${name}”` : `“${t.titel ?? t.name}” added to “${name}”`);
   if (stz.liste === slug) stoebernLaden();
   ladeBaum();
@@ -272,7 +272,7 @@ export async function oeffneListenMenue(t, knopf) {
   const platz = document.createElement('div'); platz.className = 'listen-eintraege';
   const neu = neuesFeld('New list…', async (name) => {
     const rr = await postJson('/sammlungen', { name, art });
-    if (!rr.ok) return melde(`New list: ${rr.j.fehler}`, true);
+    if (!rr.ok) return melde(`New list: ${rr.j.text ?? rr.j.fehler}`, true);
     schliesseListenMenue();
     await legeInListe(rr.j.slug, name, t);
   }, schliesseListenMenue);
@@ -295,7 +295,7 @@ export async function ladeListe() {
   const r = await fetch(`/sammlungen/${encodeURIComponent(stz.liste)}`);
   const j = await r.json();
   if (nr !== stz.lauf) return;
-  if (!r.ok) { melde(`List: ${j.fehler}`, true); Object.assign(stz, { liste: null, listeArt: null }); markiereTyp(); return stoebernLaden(); }
+  if (!r.ok) { melde(`List: ${j.text ?? j.fehler}`, true); Object.assign(stz, { liste: null, listeArt: null }); markiereTyp(); return stoebernLaden(); }
   const art = j.art ?? stz.listeArt ?? 'playlist';
   const spalten = LISTEN_SPALTEN[art] ?? LISTEN_SPALTEN.playlist;
   stz.listeArt = art;
@@ -339,11 +339,11 @@ export async function ladeListe() {
 }
 async function verschiebePosten(id, nach) {
   const rr = await postJson(`/sammlungen/${encodeURIComponent(stz.liste)}/posten/verschieben`, { id, nach });
-  if (!rr.ok) return melde(`Reorder: ${rr.j.fehler}`, true);
+  if (!rr.ok) return melde(`Reorder: ${rr.j.text ?? rr.j.fehler}`, true);
   stoebernLaden();
 }
 async function entfernePosten(id) {
   const rr = await postJson(`/sammlungen/${encodeURIComponent(stz.liste)}/posten/entfernen`, { id });
-  if (!rr.ok) return melde(`Remove: ${rr.j.fehler}`, true);
+  if (!rr.ok) return melde(`Remove: ${rr.j.text ?? rr.j.fehler}`, true);
   stoebernLaden(); ladeBaum();
 }

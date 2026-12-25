@@ -10,7 +10,8 @@
 // Erasable syntax only (node type stripping).
 
 import {
-  PULT_ALIAS_STROEME, pultAliasSuffixe, pultArrReturns, pultArrTracks, pultBkN, pultBusPfad, pultBusse, pultContainerPfad, pultFaderDefault,
+  PULT_ALIAS_STROEME, pultAliasSuffixe, pultArrReturns, pultArrTracks, pultBkN, pultBusPfad, pultBusse, pultChainSeparator, pultChainSlots,
+  pultChainStrips, pultContainerPfad, pultFaderDefault,
   pultContainerPlayer,pultGroups, pultInsertHosts, pultMixIndexListe, pultPlaces, pultPlayerNumbers, pultReglerBus, pultReglerPlayer,
   pultReglerZug, pultSendNumbers, pultSendPfad, pultStroeme,
 } from './pult.ts';
@@ -164,12 +165,25 @@ const BLOECKE: Record<string, Block> = {
   plugi: function* () {   // plugi/<s>/k<m> (ADR 052): knob m of plugin instrument host s, appended at the very end of the core table; 0..1, default 0
     for (const s of bis(PLUGI_HOSTS)) for (const m of bis(PLUG_KNOEPFE)) yield z(`plugi/${s}/k${m}`, null, r('linear', 0, 1, 0));
   },
+  // Effect chains (INTERFACES §1.5), appended at the very end of the core table: per chain strip the slots (slot 1 has its bk rows above) and the order.
+  chain: function* () {
+    const reihenfolgen = bis(pultChainSlots).reduce((p, n) => p * n, 1);
+    for (const strip of pultChainStrips) {
+      for (const n of bis(pultChainSlots)) {
+        const platz = n === 1 ? strip : `${strip}${pultChainSeparator}${n}`;
+        if (n > 1) for (const m of bis(pultBkN)) yield z(`${platz}/bk/${m}`, null, BK);
+        yield z(`${platz}/on`, null, r('schalter', 0, 1, 1));
+        yield z(`${platz}/mix`, null, r('linear', 0, 1, 1));
+      }
+      yield z(`${strip}/order`, null, r('stufe', 0, reihenfolgen - 1, 0));
+    }
+  },
 };
 const REIHENFOLGE: Record<Ziel, readonly string[]> = {
   attrappe: ['stem', 'zugContainer', 'zugBus', 'global', 'spur', 'grp', 'ret', 'ins', 'bkContainer', 'bkStrom', 'kompStrom', 'bkSend', 'bkMaster',
-    'werkzeug', 'spektrum', 'plug', 'plugi'],
+    'werkzeug', 'spektrum', 'plug', 'plugi', 'chain'],
   info: ['zugContainer', 'zugBus', 'stem', 'alias', 'global', 'spur', 'grp', 'ret', 'bkContainer', 'bkAlias', 'bkStrom', 'kompStrom', 'bkSend',
-    'bkMaster', 'bkSpur', 'werkzeug', 'spektrum', 'ins', 'plug', 'plugi'],
+    'bkMaster', 'bkSpur', 'werkzeug', 'spektrum', 'ins', 'plug', 'plugi', 'chain'],
 };
 
 /** All rows of one mirror in its insertion order. `ins` are the insert rows of that mirror's generated file. */

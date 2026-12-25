@@ -145,6 +145,8 @@ MUTATIONEN = [
      "Regler: attrappe REGLER kennt deck/1/pfl, R06 hand_bedienung.PFAD lehnt es ab"),
     (SOFTCONTROLLER, '"ziel":"xfader"', '"ziel":"xfaderx"',
      "Mapping softcontroller.json: Regler-Ziel xfaderx kennt die Attrappe nicht"),
+    ("djk/config/controller/pult.json", '"ziel": "modul/practice/key"', '"ziel": "modul/practice/keyx"',
+     "Mapping pult.json: Regler-Ziel modul/practice/keyx kennt die Attrappe nicht"),
 ]
 
 
@@ -228,18 +230,19 @@ MUTATIONEN += [
      "bk-Regler: R06 hand_bedienung.PFAD nimmt erz/4/bk/1 an"),
     ("djk/ui/hand_operation.ts", "|^(${entityAlternation('place')}|${entityAlternation('alias_stream')}|", "|^(${entityAlternation('alias_stream')}|",
      "bk-Regler: R06 hand_bedienung.PFAD lehnt deck/1/bk/1 ab"),
-    ("djk/contract/schemas/defs.schema.json", "|(" + PLAETZE_MUSTER + "|fx/[34]|master)/bk/([1-9]|[1-5][0-9]|6[0-4])|strom/", "|(" + PLAETZE_MUSTER + "|fx/[34]|master)/bk/([1-9]|[1-5][0-9]|6[0-5])|strom/",
+    # the bk knobs of the place strips and the master share their alternative with the other rows of the effect chains
+    ("djk/contract/schemas/defs.schema.json", "|(" + PLAETZE_MUSTER + "|master)((\\\\.[2-4])?/(bk/([1-9]|[1-5][0-9]|6[0-4])|", "|(" + PLAETZE_MUSTER + "|master)((\\\\.[2-4])?/(bk/([1-9]|[1-5][0-9]|6[0-5])|",
      "bk-Regler: R07 defs.schema.json regler_pfad nimmt deck/1/bk/65 an"),
-    ("djk/contract/schemas/defs.schema.json", "|(" + PLAETZE_MUSTER + "|fx/[34]|master)/bk/([1-9]|[1-5][0-9]|6[0-4])|strom/", "|(" + PLAETZE_MUSTER + "|erz/[1-8]|fx/[34]|master)/bk/([1-9]|[1-5][0-9]|6[0-4])|strom/",
+    ("djk/contract/schemas/defs.schema.json", "|(" + PLAETZE_MUSTER + "|master)((\\\\.[2-4])?/(bk/", "|(" + PLAETZE_MUSTER + "|erz/[1-8]|master)((\\\\.[2-4])?/(bk/",
      "bk-Regler: R07 defs.schema.json regler_pfad nimmt erz/4/bk/1 an"),
 ]
 
 
 # ---- S14: graph knobs of the send returns fx/3/bk/1..64, fx/4/bk/1..64 (global controls) in all locations
 MUTATIONEN += [
-    ("djk/contract/schemas/defs.schema.json", "|(" + PLAETZE_MUSTER + "|fx/[34]|master)/bk/([1-9]|[1-5][0-9]|6[0-4])|strom/", "|(" + PLAETZE_MUSTER + "|master)/bk/([1-9]|[1-5][0-9]|6[0-4])|strom/",
+    ("djk/contract/schemas/defs.schema.json", "|fx/[34]/bk/", "|fx/x/bk/",
      "bk-Regler: R07 defs.schema.json regler_pfad lehnt fx/3/bk/1 ab"),
-    ("djk/contract/schemas/defs.schema.json", "|(" + PLAETZE_MUSTER + "|fx/[34]|master)/bk/([1-9]|[1-5][0-9]|6[0-4])|strom/", "|(" + PLAETZE_MUSTER + "|fx/[1-4]|master)/bk/([1-9]|[1-5][0-9]|6[0-4])|strom/",
+    ("djk/contract/schemas/defs.schema.json", "|fx/[34]/bk/", "|fx/[1-4]/bk/",
      "bk-Regler: R07 defs.schema.json regler_pfad nimmt fx/1/bk/1 an"),
     ("djk/ui/hand_operation.ts", "|(?:${pultStreamSendTargets.join('|')})|master)", "|master)",
      "bk-Regler: R06 hand_bedienung.PFAD lehnt fx/3/bk/1 ab"),
@@ -586,6 +589,7 @@ def _pult_pfade(d, ohne_transport=True):
 def _erwartet_bk(d):
     aus = {p for p in _pult_pfade(d) if "/bk/" in p}
     aus |= {f"{k}/bk/{n}" for k in ("fx/3", "fx/4", "master") for n in range(1, d["bk_n"] + 1)}
+    aus |= {f"{k}/bk/{n}" for k in ep.chain_extra_slots(d) for n in range(1, d["bk_n"] + 1)}   # effect chains: slots 2..
     return sorted(aus)
 
 
@@ -789,7 +793,7 @@ def test_cache_mutation_in_namen_cpp_aendert_keinen_schluessel(kopie, monkeypatc
     z = _NodeZaehler(monkeypatch)
     assert pn.pruefe_roh(pn.Quelle(kopie)) == []
     erste, n0 = list(z.schluessel), z.aufrufe
-    assert len(erste) == 14 and all(erste), erste   # 13 module evaluations plus the one of hand_bedienung.PFAD
+    assert len(erste) == 15 and all(erste), erste   # 14 module evaluations (one of the effect chains) plus the one of hand_bedienung.PFAD
     z.schluessel.clear()
     mutiere(kopie, NAMEN_CPP, '"kiste_laden", ', "")
     f = pn.pruefe_roh(pn.Quelle(kopie))

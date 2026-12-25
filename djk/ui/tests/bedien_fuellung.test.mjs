@@ -9,6 +9,9 @@ const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 const { fuellung, zeichneFuellung } = await import('../public/bedien/fuellung.js');
 const lies = (p) => fs.readFileSync(path.join(PUBLIC, p), 'utf8');
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+const { starteFuellung } = await import('../public/bedien/fuellung.js');
+
 test('fuellung: position from value, min and max; clamped; browser defaults 0..100', () => {
   assert.deepEqual(fuellung(0.25, 0, 1), { k: 0.25, k0: 0 });
   assert.deepEqual(fuellung(-60, -60, 6), { k: 0, k0: 0 });
@@ -59,7 +62,6 @@ test('index.html loads the helper once, as a module', () => {
 });
 
 // ---- starteFuellung() against a small fake DOM: setter wrap, step, events, reset, observer, start once ----
-const { starteFuellung } = await import('../public/bedien/fuellung.js');
 
 function baueUmgebung() {
   class Stil { constructor() { this.m = new Map(); } getPropertyValue(k) { return this.m.get(k) ?? ''; } setProperty(k, v) { this.m.set(k, v); } }

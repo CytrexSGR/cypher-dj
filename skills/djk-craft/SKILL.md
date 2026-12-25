@@ -15,7 +15,7 @@ the file you need; do not read them all.
 
 **Your own notes:** read `references/own-notes.md` if it has entries; write what you learn there, not into the other files: an update keeps this file and replaces the others.
 
-**A new piece always takes two files:** the genre card in `references/genres.md`, and `references/motion.md` before you
+**A new piece always takes two files:** the genre card in `references/genres.md` (the hard side: `references/genres-hard.md`), and `references/motion.md` before you
 save the first scene or build a draft. A groove that is right for eight bars is boring after two minutes when nothing in it
 moves; measured drafts that skipped this changed in one bar out of forty.
 
@@ -33,11 +33,18 @@ resolve it with `references/pairings.md`: the first word is the groove (its card
 all, do not start neutral: pick a pairing yourself that fits the time of day and the last thing played, say it in one sentence
 and start. A neutral start gives you no measure for the next decision.
 
+**Which device:** before you take the same instrument again, look at the device cards. `graphen {role, genre}` lists each device with one line on what it is for, and `graphen {name}` answers its card with the knobs to ride and settings to start from.
+
 ## Where to look
 
 | The request is about | Read |
 |---|---|
 | a genre or a mood ("hypnotic techno", "deep house", "tech house", "dub", "acid", "drum and bass", "ambient", "drone", "hip hop", "boom bap", "trap", "pop", "liquid") | `references/genres.md` first (drum and bass is G14, ambient and drone is G15, hip hop with boom bap and trap is G16, pop with verse and chorus is G17, liquid drum and bass is G18, tech house is G19), then the files it points to |
+| jungle, dark rollers or techstep at 170, half time: break chops by slice, sub against kick, a 32-bar break into the drop | `references/genres-broken.md` G20 (jungle), G21 (dark rollers, techstep), G22 (half time) |
+| dub steppers, or the rolling kind of tech house from about 1998 to 2010 | `references/genres-rolling.md` G23 (dub, steppers), G24 (rolling tech house) |
+| changing the tempo world in the middle of a set, from 138 to 172 and back | `references/arrangement.md` A25 |
+| the hard side: hard techno, hardgroove, schranz, rave and hoover, a rolling hypnotic figure, acid with one figure | `references/genres-hard.md` (hard techno is G5, schranz is G25, rave is G26, hypnotic is G27, acid is G28) |
+| a long session next to the human: three acts, when to leave him alone, how to answer his hand | `references/arrangement.md` A26 |
 | "what do I have for <genre>?", which graphs, presets and kits fit it and what is missing | `presets_suchen {genre: ["<genre>"], by_role: true}`; the factory part is the genre's section of the generated `references/studio-stock.md` |
 | a pairing of two styles ("reggae Mozart", "techno Bach", "dub techno Satie"), or no style given at all | `references/pairings.md` first, then the groove's card in `references/genres.md` |
 | a written subject and its development ("compose", "be the <genre> Mozart") | `references/pairings.md`, "Reggae Mozart": the theme-and-development recipe is not tied to dub |
@@ -55,6 +62,8 @@ and start. A neutral start gives you no measure for the next decision.
 | a track that goes out as a release: how it ends, the tail, the loudness posture | `references/arrangement.md` A23 |
 | lock a groove in over an intro or let it fall apart over an outro with the coupling knob | `references/arrangement.md` A24 |
 | a named instrument for a job (a reese, a jittering pad, a plucked string, a wavetable lead, a sampled piano) | `references/sound.md` K23 |
+| a chord from one key or step (stab, dub chord, organ bubble, string machine), a chord change per step | `references/sound.md` K39 |
+| a voice (microphone, spoken clip, vocal stem, voice pads) as part of the track: robot, shadow, dub shout, radio | `references/sound.md` K40 |
 | choosing and shaping a sound (patch, envelope, filter, saturation) | `references/sound.md` |
 | which of the newer instruments and effects fits a sound (resynthesis, FM, grains, reverbs, EQs, detune), or a dub chord found by ear | `references/sound.md` K23, K24 |
 | levels, EQ, space, sidechain, loudness, "muddy", "thin" | `references/mix.md` |
@@ -79,7 +88,7 @@ When the human describes a problem in their words, start here:
 | "stumbling", "off", "it trips" | a part sits on the wrong grid positions or its notes are too long for the gaps | `rhythm.md`, `harmony.md` (stabs) |
 | "stiff", "no groove" | every hit at the same velocity, no offbeat or syncopation, no swing on the hats | `rhythm.md` |
 | "boring", "gets old", "only a loop" | nothing changes at the end of 8 or 16 bars, no ride under the sections, a draft stitched from scenes | `motion.md`, `arrangement.md` |
-| "monotonous", "the bass line is always the same", "no filter movement" | the notes may be fine; the timbre never moves with the groove: no knob lane in the pattern | `motion.md` M20, `knobs.md` for the knob to move |
+| "monotonous", "the bass line is always the same", "no filter movement" | the notes may be fine; the timbre never moves with the groove: no knob lane in the pattern | `motion.md` M20, `knobs.md` for the knob to move; `motion.md` M38 where there is no lane to write |
 | "cheesy", "too happy" | wide major intervals, too many notes; try minor, the flat second, fewer tones | `harmony.md`, `sequences.md` |
 | "muddy" | two parts share the low end, or reverb on the bass | `mix.md`, `bass.md` |
 | "too busy" | too many elements or every part plays every step | `arrangement.md`, `rhythm.md` |

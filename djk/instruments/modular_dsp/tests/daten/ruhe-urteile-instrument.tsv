@@ -10,6 +10,8 @@ diode-goa-linie.json	true	1
 drum-synth.json	true	1		
 drums-808.json	true	1		
 drums-909.json	true	1		
+dub-siren.json	false	0		a source that runs on its own reaches the output `aus.l`
+engine-room.json	false	0		block kind `resonator` (node re149): audio memory unknown
 falter-demo.json	true	1		
 fm-bass.json	true	1		
 fm-epiano.json	true	512	chorus (chorus)	
@@ -17,6 +19,7 @@ fm-glocke.json	true	37985	hall (hall)
 fm-lead.json	true	65536	delay (echo)	
 formant-neuro-bass.json	true	1		
 gated-hall-snare.json	true	37985	hall (hall)	
+glide-sub.json	false	0		block kind `funktion` (node lang): its `halt` keeps it running without a note (a cycle, a hold or a followed input), so it is not at rest with the voice silent
 goa-blubber-lead.json	true	1		
 granular-drone.json	false	0		block kind `granular` (node korn): audio memory unknown
 granular-pad.json	false	0		block kind `granular` (node korn): audio memory unknown
@@ -40,12 +43,13 @@ ms20-bass.json	true	1
 ms20-goa-lead.json	true	1		
 mseg-neuro-bass.json	true	1		
 pad-jitter.json	true	512	chorus (chorus)	
+ping.json	false	0		block kind `lpg` (node gate): audio memory unknown
 rawline-stimme.json	true	262144	delay (ec_d)	
 recipes/bass-acid.json	true	65536	delay (delay)	
 recipes/bass-analog.json	true	512	chorus (chorus)	
-recipes/bass-fm.json	true	1		
+recipes/bass-fm.json	false	0		block kind `sinus` (node op1): another oscillator modulates its frequency and no note restarts it, a sleep would break the phase lock
 recipes/bass-pluck.json	true	65536	delay (delay)	
-recipes/bass-reese.json	false	0		block kind `wavetable` (node saws): its trig does not come from the voice, so a note-on does not restart its phases, position and modes after a sleep
+recipes/bass-reese.json	true	37985	hall (hall)	
 recipes/bass-rolling.json	true	1		
 recipes/bass-sub.json	true	98	limiter (limiter)	
 recipes/bass-wobble.json	true	37985	hall (hall)	
@@ -58,26 +62,26 @@ recipes/fx-downlifter.json	true	65536	delay (delay)
 recipes/fx-impact.json	true	37985	hall (hall)	
 recipes/fx-noise.json	true	37985	hall (hall)	
 recipes/fx-riser.json	true	37985	hall (hall)	
-recipes/fx-texture.json	false	0		block kind `phaser` (node phaser): its time-driven state cannot be caught up after a sleep
-recipes/keys-bell.json	true	65536	delay (delay)	
+recipes/fx-texture.json	false	0		block kind `faltung` (node faltung): audio memory unknown
+recipes/keys-bell.json	false	0		block kind `sinus` (node c1): another oscillator modulates its frequency and no note restarts it, a sleep would break the phase lock
 recipes/keys-chord.json	true	65536	delay (delay)	
-recipes/keys-electric-piano.json	false	0		block kind `phaser` (node phaser): its time-driven state cannot be caught up after a sleep
+recipes/keys-electric-piano.json	true	37985	hall (hall)	
 recipes/keys-mallet.json	true	65536	delay (delay)	
 recipes/keys-organ.json	true	37985	hall (hall)	
 recipes/keys-piano.json	true	37985	hall (hall)	
 recipes/lead-acid.json	true	65536	delay (delay)	
 recipes/lead-arp.json	true	65536	delay (delay)	
-recipes/lead-fm.json	true	65536	delay (delay)	
+recipes/lead-fm.json	false	0		block kind `sinus` (node carrier): another oscillator modulates its frequency and no note restarts it, a sleep would break the phase lock
 recipes/lead-mono.json	true	65536	delay (delay)	
 recipes/lead-poly.json	true	65536	delay (delay)	
 recipes/lead-supersaw.json	true	65536	delay (delay)	
 recipes/lead-sync.json	true	65536	delay (delay)	
-recipes/pad-analog.json	false	0		block kind `phaser` (node phaser): its time-driven state cannot be caught up after a sleep
+recipes/pad-analog.json	true	37985	hall (hall)	
 recipes/pad-atmosphere.json	true	65536	delay (delay)	
 recipes/pad-choir.json	true	37985	hall (hall)	
 recipes/pad-drone.json	true	37985	hall (hall)	
 recipes/pad-granular.json	true	37985	hall (hall)	
-recipes/pad-strings.json	false	0		block kind `phaser` (node phaser): its time-driven state cannot be caught up after a sleep
+recipes/pad-strings.json	true	37985	hall (hall)	
 recipes/percussion-conga.json	true	37985	hall (hall)	
 recipes/percussion-metallic.json	true	37985	hall (hall)	
 recipes/percussion-rim.json	true	37985	hall (hall)	
@@ -93,6 +97,7 @@ resonator-marimba.json	false	0		block kind `resonator` (node stab): audio memory
 resonator-metall.json	false	0		block kind `resonator` (node platte): audio memory unknown
 roehre-lead.json	true	1		
 rueckkopplung.json	true	4096	leitung (schleife)	
+rumble-kick.json	false	0		block kind `glatt` (node rh_g): it smooths a chain behind an LFO, whose state cannot be rebuilt at the wake
 saege-ladder.json	true	1		
 saite-gitarre.json	false	0		block kind `saite` (node saite): audio memory unknown
 saite-harfe.json	false	0		block kind `saite` (node saite): audio memory unknown
@@ -102,15 +107,16 @@ saite.json	true	4096	leitung (saite)
 sampler-fairlight.json	false	0		block kind `sampler` (node smp_ab): audio memory unknown
 sem-house-akkord.json	true	1		
 sem-pad.json	true	1		
+stab.json	true	262144	delay (echo)	
 synth-golem.json	false	0		block kind `saite` (node o0): audio memory unknown
-synth-greif.json	false	0		block kind `chaos` (node chaos): its time-driven state cannot be caught up after a sleep
-synth-greif2.json	false	0		block kind `chaos` (node chaos): its time-driven state cannot be caught up after a sleep
+synth-greif.json	true	65536	delay (delay)	
+synth-greif2.json	true	65536	delay (delay)	
 synth-hydra.json	true	512	chorus (chor)	
 synth-kraken.json	false	0		block kind `matrix` (node feld): audio memory unknown
-synth-mono.json	false	0		block kind `chaos` (node chaos_node): its time-driven state cannot be caught up after a sleep
-synth-neuro.json	false	0		block kind `wavetable` (node osc): its trig does not come from the voice, so a note-on does not restart its phases, position and modes after a sleep
+synth-mono.json	true	65536	delay (fx_dl0)	
+synth-neuro.json	true	65536	delay (fx_dl1)	
 synth-phoenix.json	true	1		
-synth-poly.json	false	0		block kind `wavetable` (node uc): phase modulation keeps a step follower that a note-on does not reset
+synth-poly.json	true	512	chorus (ch1)	
 synth-sylphe.json	false	0		block kind `granular` (node korn): audio memory unknown
 takt-stimme.json	false	0		block kind `takt` (node takt): audio memory unknown
 vcsl-grand-piano.json	false	0		block kind `sampler` (node smp): audio memory unknown
@@ -118,6 +124,6 @@ vcsl-harpsichord.json	false	0		block kind `sampler` (node smp): audio memory unk
 vcsl-pipe-organ.json	false	0		block kind `sampler` (node smp): audio memory unknown
 vcsl-upright-piano.json	false	0		block kind `sampler` (node smp): audio memory unknown
 vcsl-vibraphone.json	false	0		block kind `sampler` (node smp): audio memory unknown
-wavetable-chor.json	false	0		block kind `wavetable` (node osz): phase modulation keeps a step follower that a note-on does not reset
-wavetable-reese.json	false	0		block kind `wavetable` (node osz): phase modulation keeps a step follower that a note-on does not reset
-wavetable-supersaw.json	false	0		block kind `chaos` (node chaos): its time-driven state cannot be caught up after a sleep
+wavetable-chor.json	true	512	chorus (fx_ch0)	
+wavetable-reese.json	true	1		
+wavetable-supersaw.json	true	512	chorus (fx_ch0)	

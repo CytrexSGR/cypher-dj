@@ -23,7 +23,7 @@ from pathlib import Path
 
 # The generator is split into modules beside this file; every name that other files reach as erzeuge_pult.<name> is re-exported here.
 from generate_pult_source import (  # noqa: F401
-    BK, ENUMERABLE, expand, HEADER_KEYS, HIER, KANTEN_ARTEN, kanten_liste, KOPF, laden, members, PATH_FORM, PATH_PLACEHOLDERS, PLACEHOLDER,
+    BK, chain_extra_slots, CHAIN_SEPARATOR, chain_strips, ENUMERABLE, expand, HEADER_KEYS, HIER, KANTEN_ARTEN, kanten_liste, KOPF, laden, members, PATH_FORM, PATH_PLACEHOLDERS, PLACEHOLDER,
     PULT_JSON, PultFehler, range_max, read_raw, REC_KINDS, regler_pfade, RING_KINDS, STROM_KOMP, SUFFIX, validate, WURZEL, ZIELE,
 )
 from generate_pult_tables import (  # noqa: F401

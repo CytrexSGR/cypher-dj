@@ -14,6 +14,7 @@ import { beiGrossOffen, meldeGross } from './gross_einer.js';
 import { grossLesen, grossSchreiben, grossGilt, grossEscape, editorZustand, landung, gelandet, uhrText, jetztText, playTaste,
   gruppenAuswahl, gruppenText, gruppenFehler, KOPF_MS } from './strudel_gross_logic.js';
 import { taktSichtbar } from './sichtbar_bar.js';
+import { platzFensterAn } from './platz_target.js';
 
 const ANDERE_ANSICHT = ['produktion', 'werkbank', 'tracker', 'graph', 'geraeteseite'];
 let offen = false;         // the stored choice
@@ -55,6 +56,7 @@ function wende() {
   if (!k) return;
   lies();
   if (offen && layoutJetzt && !layoutJetzt.includes('strudel')) { offen = false; speichere(); }   // no Strudel place: the choice is dropped (as SEQ does)
+  if (platzFensterAn) offen = true;   // a window of one place: the large view whenever its place is the Strudel one (urteil: the deck shows)
   const war = gross;
   gross = urteil();
   k.classList.toggle('gross', gross);
@@ -73,7 +75,7 @@ function setze(an) { lies(); offen = an; speichere(); wende(); }
 
 // Escape closes the large view: not under a menu or the list menu, not in an input field, not over PRODUCTION or another view.
 function taste(e) {
-  if (e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey || platzFensterAn) return;
   lies();
   const eingabe = !!e.target?.closest?.('input, textarea, select, [contenteditable]'), menue = menueOffen() || $('#listen-menue')?.hidden === false;
   if (!grossEscape({ gross: urteil(), menue, eingabe })) return;

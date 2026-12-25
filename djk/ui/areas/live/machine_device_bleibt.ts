@@ -8,7 +8,7 @@ import { ungueltig } from './machine_arg.ts';
 export function pruefeSpurBefehl(spuren: Spur[], c: Record<string, unknown>, i: number): void {
   const s = spuren.find((x) => x.id === c.spur_id);
   if (!s) return ungueltig(`befehle[${i}]: spur_id ${String(c.spur_id)} is no track of this machine`);
-  if (c.befehl !== 'spur_aendern') return;
+  if (c.befehl !== 'spur_aendern' || (c.geraet === undefined && typeof c.mute === 'boolean')) return;   // a mute alone (SOLO of a controller)
   const neu = c.geraet as { art?: unknown; name?: unknown; graph?: unknown } | null | undefined, alt = s.geraet as { art?: unknown; name?: unknown; graph?: unknown } | undefined;
   if (!neu || typeof neu !== 'object' || neu.art !== alt?.art || neu.name !== alt?.name || (neu.graph ?? null) !== (alt?.graph ?? null)) {
     ungueltig(`befehle[${i}]: spur_aendern keeps the device of the track (same kind and graph)`);

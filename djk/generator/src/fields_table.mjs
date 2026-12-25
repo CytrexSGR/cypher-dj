@@ -87,7 +87,7 @@ function graphTabelle(i) {
     if (klassen[nr]) zeile.klasse = klassen[nr];
     felder[rolle] = zeile;
   }
-  return { v: 1, instrument: { art: 'graph', id: i.id }, felder, knoepfe };
+  return { v: 1, instrument: { art: 'graph', id: i.id, ...(i.titel ? { titel: i.titel } : {}) }, felder, knoepfe };
 }
 
 function surgeTabelle(i) {
@@ -112,7 +112,7 @@ export function felderVon(instrument) {
 }
 
 const zielVon = (zeile) => (zeile.knopf !== undefined ? { knopf: zeile.knopf } : { cc: zeile.cc });
-const nameDes = (t) => (t.instrument.art === 'graph' ? `graph ${t.instrument.id}` : 'Surge');
+const nameDes = (t) => (t.instrument.art === 'graph' ? t.instrument.titel ?? `graph ${t.instrument.id}` : 'Surge');   // titel: the name a person reads
 
 // the names an unknown role could have been meant as: the roles and aliases the instrument has, and (graph) its knob labels
 function naechsteVon(feld, t) {

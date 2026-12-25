@@ -6,6 +6,11 @@ import { autoPanelAusListe, parameterAusListe, pluginAdapter } from './plugin_pa
 export const GERAET_FENSTER_TEXT = { kein_fenster: 'This plugin has no window', keine_anzeige: 'The studio machine has no display for a plugin window',
   host_fehlt: 'The plugin host is not ready' };
 export const geraetWeg = (spurId) => `/proj/spur/${encodeURIComponent(spurId)}/geraet`;
+// The panel writes parameter positions of one plugin, and track ids repeat across projects: it closes when the project or the plugin on its track is
+// another one. One project hook per page context looks after the open panel; a page whose context has no such hook (the SESSION dock) finds it out at
+// the next write.
+let offenesPanel = null;   // {ctx, el, gilt(projekt)}
+const mitHaken = new WeakSet();
 // a small panel under the page body; one at a time, closed by a second pick. Default view: the automatic front panel built from the parameter list;
 // the "List" toggle shows the searchable list (and "Panel" brings the panel back). `bau` lets a test replace the two builders.
 export function oeffnePluginGeraet(ctx, s, wurzel = document, bau = { liste: baueParameterListe, platte: baueFrontplatte }) {
@@ -18,8 +23,16 @@ export function oeffnePluginGeraet(ctx, s, wurzel = document, bau = { liste: bau
   // ui-ruft: GET /proj/spur/:spur/geraet/parameter
   // ui-ruft: POST /proj/spur/:spur/geraet/param
   const holeListe = async () => alsListe(await ctx.holeGet(`${weg}/parameter`));
-  const sende = (w) => ctx.holeJson(`${weg}/param`, { werte: w });                       // the list: positions of the older mapping (its text and its lanes)
-  const sendePanel = (w) => ctx.holeJson(`${weg}/param`, { werte: w, abbildung: 1 });   // the panel: stage selectors and log knobs send the positions of the described mapping (ADR 049)
+  // the project (slug and name) and the plugin on the track, as far as the context tells; null: it tells nothing
+  const wessen = (p) => (p ? JSON.stringify([ctx.st?.slug, p.name, p.spuren?.find((x) => x.id === s.id)?.geraet?.plugin]) : null);
+  const beimOeffnen = wessen(ctx.st?.projekt);
+  const gilt = (p) => beimOeffnen === null || wessen(p) === beimOeffnen;
+  const schreibe = (koerper) => {
+    if (!gilt(ctx.st?.projekt)) { el.schliesse(); return Promise.resolve(null); }
+    return ctx.holeJson(`${weg}/param`, koerper);
+  };
+  const sende = (w) => schreibe({ werte: w });                       // the list: positions of the older mapping (its text and its lanes)
+  const sendePanel = (w) => schreibe({ werte: w, abbildung: 1 });   // the panel: stage selectors and log knobs send the positions of the described mapping (ADR 049)
   const fehler = (r) => ctx.melde(ctx.antwortText(r), true);
   const d = wurzel.createElement ? wurzel : document;
   let listeAn = false, platte = null, stand = 0;
@@ -59,6 +72,11 @@ export function oeffnePluginGeraet(ctx, s, wurzel = document, bau = { liste: bau
   zu.addEventListener('click', () => el.schliesse());
   d.addEventListener?.('keydown', taste);
   el.append(zu, umschalter, inhalt);
+  offenesPanel = { ctx, el, gilt };
+  if (ctx.beimProjekt && !mitHaken.has(ctx)) {
+    mitHaken.add(ctx);
+    ctx.beimProjekt.push((p, wechsel) => { if (offenesPanel?.ctx === ctx && (wechsel || !p || !offenesPanel.gilt(p))) offenesPanel.el.schliesse(); });
+  }
   zeige();
   (wurzel.body ?? document.body).append(el);
   return el;

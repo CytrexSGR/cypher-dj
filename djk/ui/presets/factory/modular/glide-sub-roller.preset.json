@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "name": "Glide Sub / Roller",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "glide-sub",
+ "werte": {
+  "knob1": 0.3333,
+  "knob2": 0.12,
+  "knob3": 0.3786,
+  "knob4": 0.0,
+  "knob5": 0.35,
+  "knob6": 0.35,
+  "knob7": 0.5455,
+  "knob8": 0.55,
+  "knob9": 0.5341,
+  "knob10": 0.4745,
+  "knob11": 0.3717,
+  "knob12": 0.6
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "sub",
+  "charakter": [
+   "deep",
+   "tight",
+   "mono",
+   "warm"
+  ],
+  "genre": [
+   "dnb",
+   "jungle"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 4,
+  "text": "Rolling bass at 170: every note knocks, then holds; turn Glide up for slides."
+ },
+ "tags": [
+  "glide-sub"
+ ],
+ "notiz": "Glide Sub factory preset (bau_glide_sub.py). Measured on renders, not heard yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

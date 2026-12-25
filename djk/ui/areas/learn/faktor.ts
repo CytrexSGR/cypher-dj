@@ -8,9 +8,8 @@
 import { KATALOG } from '../controller/catalog.ts';
 import { reglerInfo } from '../../../conductor/src/controls_info.ts';
 import { rackLernziel } from '../rack/lernziel.ts';
-import { riserLernziel } from '../lernziele/riser.ts';
 import { encoderFaktorEigen, controllerPlaetze, type Konfig } from '../devices/store.ts';
-import { BLEND, zielArt } from './targets.ts';
+import { zielArt } from './targets.ts';
 import type { EncoderFelder, Eintrag } from './store.ts';
 
 /** The catalogue model of a place (the catalogue's MIDI port name part occurs in the port), or undefined. */
@@ -30,7 +29,8 @@ export function platzEndlos(k: Konfig, platz: number): boolean { return modellVo
 const ERZ_BK = /^erz\/\d+\/bk\/\d+$/;
 export function faktorZiel(pfad: string): boolean {
   if (ERZ_BK.test(pfad)) return true;
-  if (zielArt(pfad) !== 'regler' || pfad.startsWith('erz/') || BLEND.test(pfad) || rackLernziel(pfad) || riserLernziel(pfad)) return false;
+  // every `modul/` and `aufnahme/` target is run by the page server, not by the core
+  if (zielArt(pfad) !== 'regler' || pfad.startsWith('erz/') || pfad.startsWith('modul/') || pfad.startsWith('aufnahme/') || rackLernziel(pfad)) return false;
   const i = reglerInfo(pfad);
   return i === null || (i.einheit !== 'schalter' && i.einheit !== 'stufe');
 }

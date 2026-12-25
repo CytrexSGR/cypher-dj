@@ -80,7 +80,7 @@ test('1a.3 bouncePlan refusals with their codes (R2, R3, D8, D11, D12)', () => {
   const E = { art: 'einfuegen', spur_ids: ['s1'], von_beat: 0, bis_beat: 4, ziel_spur_id: 's5', ziel_beat: 8 };
   const voll = structuredClone(p);
   voll.spuren[0].takes = Array.from({ length: 32 }, (_, i) => ({ id: `t${i + 1}`, name: `Take ${i + 1}`, clips: [] }));
-  const lang = lauf(p, [{ befehl: 'clip_neu', spur_id: 's3', art: 'audio', start_beat: 1000, laenge_beats: 40, sha256: SHA, name: 'weit' }]);
+  const lang = lauf(p, [{ befehl: 'clip_neu', spur_id: 's3', art: 'audio', start_beat: 2040, laenge_beats: 40, sha256: SHA, name: 'weit' }]);
   const leer = lauf(p, [{ befehl: 'gruppenspur_neu', name: 'H' }]);
   const faelle = [
     [p, {}, 'argument_ungueltig', 'no art'],
@@ -91,14 +91,14 @@ test('1a.3 bouncePlan refusals with their codes (R2, R3, D8, D11, D12)', () => {
     [p, { art: 'an_ort', spur_id: 's4' }, 'bounce_nur_audio', 'instrument track in place (D8)'],
     [p, { art: 'an_ort', spur_id: 's5x' }, 'spur_unbekannt', 'unknown track'],
     [lauf(p, [{ befehl: 'spur_neu', art: 'audio', name: 'Leer' }]), { art: 'an_ort', spur_id: 's6' }, 'merge_leer', 'no clips: nothing to bounce'],
-    [lang, { art: 'an_ort', spur_id: 's3' }, 'export_bereich', 'hull over 1024 beats'],
+    [lang, { art: 'an_ort', spur_id: 's3' }, 'export_bereich', 'hull over 2048 beats'],
     [voll, { art: 'an_ort', spur_id: 's1' }, 'takes_voll', '32 take lanes (D7)'],
     [p, { art: 'neue_spur' }, 'argument_ungueltig', 'neither spur_ids nor gruppe_id'],
     [p, { art: 'neue_spur', spur_ids: ['s1'], gruppe_id: 'g1' }, 'argument_ungueltig', 'both spur_ids and gruppe_id'],
     [p, { art: 'neue_spur', gruppe_id: 'g9' }, 'gruppe_unbekannt', 'unknown group'],
     [leer, { art: 'neue_spur', gruppe_id: 'g2' }, 'merge_leer', 'group without members'],
     [p, { art: 'neue_spur', spur_ids: ['s1', 's3'] }, 'merge_gruppen', 'group and master (merge rule)'],
-    [p, { art: 'neue_spur', spur_ids: ['s1'], von_beat: 0, bis_beat: 2000 }, 'export_bereich', 'range over 1024 beats'],
+    [p, { art: 'neue_spur', spur_ids: ['s1'], von_beat: 0, bis_beat: 2100 }, 'export_bereich', 'range over 2048 beats'],
     [p, { art: 'neue_spur', spur_ids: ['s1'], von_beat: -1, bis_beat: 4 }, 'export_bereich', 'range before beat 0'],
     [p, { art: 'neue_spur', spur_ids: ['s1'], ziel_beat: 3 }, 'argument_ungueltig', 'neue_spur takes no target'],
     [p, { ...E, spur_ids: [] }, 'argument_ungueltig', 'no source'],

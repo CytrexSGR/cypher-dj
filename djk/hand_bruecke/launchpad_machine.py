@@ -90,18 +90,23 @@ class MaschinenRaster:
 
     # -- state in ------------------------------------------------------------------------------------------------------------------------
     def setze_vorn(self, v):
+        """Returns [(path, body)] to post: a FILL held on the machine or unit that leaves the front ends on its place."""
         alt = (self.v.get("platz"), self.v.get("nr")) if self.v else None
         self.v = v if v and v.get("typ") in TYPEN else None
+        posts = []
         if ((self.v.get("platz"), self.v.get("nr")) if self.v else None) != alt:
+            if self.fill_gehalten:   # the release of the key will not find it any more
+                posts.append(("/maschine/fill", {"platz": alt[0], "an": 0}))
             # the other machine or unit: nothing of the one before is armed, held or shown any more
             self.s, self.kopieren, self.fill_gehalten, self.blatt, self.halt, self.rot = None, False, False, 0, False, {}
             self._slot_gesehen = None
         GETEILT.vorn(self.v["platz"] if self.v else None, self.v.get("nr") if self.v else None)
         if self.v is None:
             self.s, self.kopieren = None, False
-            return
+            return posts
         self.halt = bool(self.v.get("fill")) and not self.fill_gehalten
         self._folge_slot()
+        return posts
 
     def setze_schritte(self, s):
         self.s = s

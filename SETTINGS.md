@@ -61,7 +61,7 @@ Generated from djk/config/einstellungen.json, do not edit.
 | id | title | help | type | default | stored in | takes effect |
 |---|---|---|---|---|---|---|
 | audio.master | Audio output | The output the studio master plays on (a sink name). Without a value, cypher-dj start plays on the system's default output; a direct djk-start without --master stays on the silent sink. | senke | unset | `CYPHERDJ_MASTER` | studio restart |
-| audio.cue | Headphones | Where you pre-listen (PFL, library preview). Without a value, cypher-dj start takes outputs 3 and 4 of the audio output when it has them, else there are no headphones. off = none, a sink name = its outputs 1 and 2, <sink>:rear = its outputs 3 and 4. A direct djk-start reads it only with --cue-auto. | headphones | unset | `CYPHERDJ_CUE` | studio restart |
+| audio.cue | Headphones | Where you pre-listen (PFL, library preview). Without a value, cypher-dj start takes outputs 3 and 4 of the audio output when it has them and is no surround output, else there are no headphones. off = none, a sink name = its outputs 1 and 2, <sink>:rear = its outputs 3 and 4. A direct djk-start reads it only with --cue-auto. | headphones | unset | `CYPHERDJ_CUE` | studio restart |
 | audio.aufnahme_eingaenge | Recording inputs | Which inputs the studio records from (geraete.json); edited on the devices page. | text | unset | editor /geraete | immediately |
 | audio.kern_start_bpm | Start tempo | Tempo in BPM the core starts with. | zahl | `128.0` | kern.toml: start_bpm | studio restart |
 | audio.kern_ziel_lufs | Target loudness | Target loudness of the master in LUFS. | zahl | `-16.0` | kern.toml: ziel_lufs | studio restart |
@@ -92,6 +92,7 @@ Generated from djk/config/einstellungen.json, do not edit.
 | leistung.worte_gpu_frei | GPU memory needed for word detection | Free GPU memory in MB the word detection needs before it starts. | ganzzahl | `5000` | `CYPHERDJ_WORTE_GPU_FREI_MB` | immediately |
 | leistung.insert_ruhe | Insert stage sleep | Idle insert stages of the arrangement cost nothing; set 0 to turn the sleep off. | schalter | `True` | `CYPHERDJ_INSERT_RUHE` | studio restart |
 | leistung.spur_ruhe | Instrument track sleep | Idle instrument tracks sleep during playback; set 0 to turn the sleep off. | schalter | `True` | `CYPHERDJ_SPUR_RUHE` | studio restart |
+| leistung.chain_pool | Effect chains on several cores | Effect chains of several channels compute at the same time; set 0 to compute them one after the other. | schalter | `True` | `CYPHERDJ_CHAIN_POOL` | studio restart |
 | leistung.kern_speicher_budget_mib | Locked memory budget | Locked memory the core may use, in MiB. | ganzzahl | `3800` | kern.toml: speicher_budget_mib | studio restart |
 | leistung.kern_max_stretcher | Time stretchers | Largest number of time stretchers the core builds. | ganzzahl | `4` | kern.toml: max_stretcher | studio restart |
 | leistung.kern_stretcher_threads | Stretcher threads | Worker threads of the time stretchers. | ganzzahl | `2` | kern.toml: stretcher_threads | studio restart |
@@ -190,4 +191,4 @@ Generated from djk/config/einstellungen.json, do not edit.
 
 ## Internal settings
 
-160 internal settings (test, build and diagnosis switches) are not listed here; see djk/config/einstellungen.json.
+161 internal settings (test, build and diagnosis switches) are not listed here; see djk/config/einstellungen.json.

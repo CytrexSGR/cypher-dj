@@ -70,7 +70,7 @@ test('proj_export_midi: von_beat, bis_beat and stufen are passed on, nothing els
 for (const [code, grund, text] of [
   [409, 'ki_gestoppt', 'Stop Cypher is set'], [409, 'kein_projekt', 'no project is open'],
   [400, 'export_leer', 'no unmuted instrument track has a note in this range'],
-  [400, 'export_bereich', 'beat 0 to 0.5: the export starts at beat 0 or later and is 1 to 1024 beats long'],
+  [400, 'export_bereich', 'beat 0 to 0.5: the export starts at beat 0 or later and is 1 to 2048 beats long'],
 ]) {
   test(`proj_export_midi: the refusal ${grund} reaches the caller as a tool error with its code and text`, async (t) => {
     const { c } = await aufbau(t, (m, u) => (u === '/proj/export_midi' ? [code, { fehler: grund, text }] : null));

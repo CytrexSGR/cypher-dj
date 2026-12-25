@@ -120,3 +120,17 @@ test('33 passes: 32 lanes kept, one dropped', () => {
   assert.equal(abs(t[0].clips)[0][2], 61, 'the oldest pass is the one dropped');
   assert.equal(pruefeFehler(n), null);
 });
+
+test('a second MIDI version of the same bars gets its own Original lane, and the first comps back alone', () => {
+  let { p, sid } = projekt();
+  p = fuehreListeAus(p, [{ befehl: 'clip_neu', spur_id: sid, art: 'midi', start_beat: 0, laenge_beats: 4, noten: [{ beat: 0, laenge: 1, ton: 50, vel: 100 }] }]).projekt;
+  const eins = nimm(p, sid, passEv(0), { endeBeat: 4 });
+  const haupt = sucheSpur(eins, sid).clips[0];
+  const korrigiert = fuehreListeAus(eins, [{ befehl: 'noten_aendern', clip_id: haupt.id, noten: [{ id: haupt.noten[0].id, ton: 72 }] }]).projekt;
+  const zwei = nimm(korrigiert, sid, [an(2, 65), aus(3, 65)], { endeBeat: 4 });
+  const originale = (sucheSpur(zwei, sid).takes ?? []).filter((t) => t.art === 'original');
+  assert.deepEqual(originale.map((t) => [t.name, abs(t.clips).map((x) => x[2])]), [['Original', [50]], ['Original 2', [72]]]);
+  const zurueck = fuehreListeAus(zwei, [{ befehl: 'comp_waehlen', spur_id: sid, take_id: originale[0].id, von_beat: 0, bis_beat: 4 }]).projekt;
+  assert.deepEqual(abs(sucheSpur(zurueck, sid).clips).map((x) => x[2]), [50]);
+  assert.equal(pruefeFehler(zwei), null);
+});

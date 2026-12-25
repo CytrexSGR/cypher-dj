@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stapel, warte } from './support/media_library.mjs';
 import { innen } from './support/inside.mjs';
+import { Oberflaeche } from '../server.ts';
 
 async function oeffneStrom(t) {
   const { o, url } = await stapel(t);
@@ -51,4 +52,16 @@ test('other addresses are unchanged: /pegel keeps the last message of the window
   const { i, bis } = await oeffneStrom(t);
   for (const spitze_db of [-40, -3, -30]) i.vomKern('/pegel', { kanal: 'deck/1', spitze_db });
   assert.equal((await bis('/pegel', 'deck/1', 2))[1].spitze_db, -30);
+});
+
+test('level events wait for each other and leave in one write; an event of another kind takes them along, so the order stays', async () => {
+  const writes = [], o = Object.assign(Object.create(Oberflaeche.prototype), { meters: '', stroeme: new Set([{ writableLength: 0, destroyed: false, write: (x) => writes.push(x) }]) });
+  const frame = (n) => `data: ${JSON.stringify(n)}\n\n`, level = (kanal) => ({ a: '/pegel', f: { kanal, spitze_db: -9 } }), beat = { a: '/uhr', f: { beat: 1 } };
+  o.verteile(level('deck/1')); o.verteile(level('deck/2'));
+  assert.equal(writes.length, 0);
+  o.verteile(beat);
+  assert.deepEqual(writes, [frame(level('deck/1')) + frame(level('deck/2')) + frame(beat)]);
+  o.verteile(level('deck/1'));
+  await warte(60);
+  assert.deepEqual(writes.slice(1), [frame(level('deck/1'))], 'alone they leave after a moment, once');
 });

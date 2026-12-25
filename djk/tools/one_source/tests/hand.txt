@@ -51,6 +51,9 @@ djk/hand/tests/hand_rack.test.mjs	path_class	pads[42]	test
 djk/hand/tests/hand_rack.test.mjs	path_class	pads[42]	test
 djk/hand/tests/hand_rack.test.mjs	path_class	pads[42]	test
 djk/hand/tests/hand_rack.test.mjs	path_class	pads[42]	test
+djk/hand/tests/hand_sheet.test.mjs	array_size	spuren[2]	test
+djk/hand/tests/hand_sheet.test.mjs	array_size	spuren[2]	test
+djk/hand/tests/hand_sheet.test.mjs	array_size	spuren[2]	test
 djk/hand/tests/hand_signal_master_still.test.mjs	member_key	'spur/2': -10	test
 djk/hand/tests/hand_signal_master_still.test.mjs	member_key	'strom/1': -10	test
 djk/hand/tests/hand_signal_master_still.test.mjs	member_key	'strom/1': -20	test

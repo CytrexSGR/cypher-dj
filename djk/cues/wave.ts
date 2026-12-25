@@ -139,7 +139,7 @@ export async function rechneUndCache(datei: string, ziel: string, opt: { nice?: 
   return b;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [datei, ziel] = process.argv.slice(2);
   rechneUndCache(datei, ziel).then(() => process.exit(0), (e: Error) => { process.stderr.write(`${e.message}\n`); process.exit(1); });
 }

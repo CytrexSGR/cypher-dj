@@ -389,3 +389,46 @@ test('--lauf: an unnamed marker or a fresh folder takes the stick id before the 
     `${JSON.stringify({ ...marke, id: 'ein-anderer-stick' })}\n`);
   await assert.rejects(stickLauf(LAUF(st, plan.id), fixtur, { kontext: kontextSeam }), (e) => e instanceof CdjFehler && e.code === 'kein_stick');
 });
+
+// ---------------------------------------------------------------- tracks that stay, interrupted waveform, read-only source
+
+test('mirroring off: a track on the stick whose source is gone keeps its row and its playlist place, refused at plan time or at run time', async () => {
+  const st = neuerStick(w);
+  const o = { optionen: { spiegeln: false }, listen: [fixtur.liste] };
+  await fuehreAus(await plane(fixtur, st, [], o), kontext(fixtur, st), echteDateien(st.wurzel), ohneFortschritt, keinAbbruch());
+  const vorher = lies(st);
+  const p1 = fixtur.tracks[0].pfad;
+  const weg = { ...fixtur, datei: (p) => (p === p1 ? null : fixtur.datei(p)) };
+  for (const [zPlan, zLauf, was] of [[weg, weg, 'gone at plan time'], [fixtur, weg, 'gone between plan and run']]) {
+    const plan = await plane(zPlan, st, [], o);
+    const b = await fuehreAus(plan, kontext(zLauf, st), echteDateien(st.wurzel), ohneFortschritt, keinAbbruch());
+    assert.ok(b.abgelehnt.some((a) => a.sha === S1), `${was}: still reported as refused`);
+    const jetzt = lies(st);
+    assert.deepEqual(jetzt.tracks.map((t) => [t.id, t.titel, t.groesse, t.bpm_x100]), vorher.tracks.map((t) => [t.id, t.titel, t.groesse, t.bpm_x100]), was);
+    assert.ok(vorher.listen.some((l) => l.tracks.includes(1)));
+    assert.deepEqual(jetzt.listen, vorher.listen, `${was}: playlist places`);
+    assert.ok(liesStick(st.wurzel).tracks.every((t) => t.gesund.audio && t.gesund.anlz), was);
+  }
+});
+
+test('the run is stopped while a waveform is computed: that track is not recorded as done, the next run computes it', async () => {
+  const st = neuerStick(w);
+  const ohneCache = { ...fixtur, welleLesen: () => null };
+  const plan = await plane(ohneCache, st, [S1, S2]);
+  const ac = new AbortController();
+  const stirbt = { ...ohneCache, welleRechnen: async () => { ac.abort('musik'); throw new Error('ffmpeg killed'); } };
+  const b = await fuehreAus(plan, kontext(stirbt, st), echteDateien(st.wurzel), ohneFortschritt, ac.signal);
+  assert.equal(b.ende, 'unterbrochen_musik');
+  assert.deepEqual(liesManifest(st.reg, STICK, st.wurzel).tracks, [], 'not recorded');
+  assert.deepEqual(b.abgelehnt, []);
+});
+
+test('a read-only source file is exported like any other', { skip: process.getuid?.() === 0 }, async () => {
+  const dir = w.neuerOrdner('ro');
+  const quelle = path.join(dir, 'quelle.bin');
+  fs.writeFileSync(quelle, 'audio bytes', { mode: 0o444 });
+  const stick = w.neuerOrdner('rostick');
+  echteDateien(stick).kopiere(quelle, '/Contents/a/b.bin');
+  assert.equal(fs.readFileSync(path.join(stick, 'Contents/a/b.bin'), 'utf8'), 'audio bytes');
+  echteDateien(stick).kopiere(quelle, '/Contents/a/b.bin');       // and written again over the read-only copy
+});

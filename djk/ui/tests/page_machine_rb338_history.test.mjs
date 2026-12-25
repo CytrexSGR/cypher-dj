@@ -104,11 +104,11 @@ const taste = (nr, key, art = 'keydown', extra = {}) => einheit(nr).dispatch(art
 async function recAufbau() { await aufbauEinheiten([{}, { 3: 36 }], [nullLauf(), spielt(3)]); fokusIds.length = 0; }
 
 // ---------- the tests ----------
-// like the server: CLEAR empties the pattern, COPY puts a copy of the source there
+// like the server: CLEAR empties the pattern, COPY puts a copy of the source there; the answer names the changed cell
 function serverMuster(k) {
-  const m = proj.spuren[k.spur - 1].mzellen;
-  if (k.aktion === 'leeren') m[k.muster - 1] = null; else m[k.nach - 1] = structuredClone(m[k.muster - 1]);
-  return { j: { ok: true } };
+  const m = proj.spuren[k.spur - 1].mzellen, slot = k.aktion === 'leeren' ? k.muster : k.nach;
+  m[slot - 1] = k.aktion === 'leeren' ? null : structuredClone(m[k.muster - 1]);
+  return { j: { ok: true, zellen: [{ spur: k.spur, slot, zelle: structuredClone(m[slot - 1]) }] } };
 }
 const zelleVon = (nr, slot) => proj.spuren[nr - 1].mzellen[slot - 1];
 const tonListe = (z) => z.noten.map((n) => n.ton).sort((a, b) => a - b);
@@ -230,6 +230,31 @@ test('CLEAR and COPY of a pattern of the unit keep the cell before them', async 
   assert.equal(U(2).disabled, false, 'the target keeps a step');
   U(2).click(); await warte();
   assert.deepEqual(tonListe(zelleVon(2, 5)), tonListe(zelleMit(5, 40)), 'the target as it was before the copy');
+});
+
+// Audit G2: what a recording or an agent wrote after a step edit or a CLEAR stays.
+const eingespielt = (nr, slot) => {
+  const z = zelleVon(nr, slot);
+  proj.spuren[nr - 1].mzellen[slot - 1] = { ...zelleMit(slot, 36), noten: [...(z?.noten ?? []), { id: 'r', ton: 52, vel: 100, beat: 3, laenge: 0.125 }] };
+  face.zeichne(); attrappe.anrufe.length = 0;
+};
+const geschrieben = () => notenPosts().length + recPosts('/maschine/zelle').length;
+
+test('UNDO of a step edit writes nothing over a note recorded afterwards', async () => {
+  await recAufbau();
+  await schreibeSchritt();
+  eingespielt(2, 3);
+  U(2).click(); await warte();
+  assert.equal(geschrieben(), 0);
+});
+
+test('UNDO of a CLEAR writes nothing over a note recorded afterwards', async () => {
+  await aufbauEinheiten([{}, { 3: 36 }], [nullLauf(), spielt(3)]);
+  feld(2, 'button.rb-leeren').click(); bankTaste(2, 3).click(); await warte();
+  eingespielt(2, 3);
+  U(2).click(); await warte();
+  assert.equal(geschrieben(), 0);
+  assert.deepEqual(tonListe(zelleVon(2, 3)), [52]);
 });
 
 test('a refused whole-cell write leaves no undo step behind', async () => {

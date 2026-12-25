@@ -1,0 +1,50 @@
+{
+ "schema": 1,
+ "name": "Grain Cloud / Octave Down Dub",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-grain-cloud",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.6,
+  "knob3": 0.6997,
+  "knob4": 0.0125,
+  "knob5": 0.1875,
+  "knob6": 0.1429,
+  "knob7": 0.55,
+  "knob8": 0.438,
+  "knob9": 0.0,
+  "knob10": 0.6,
+  "knob11": 0.6111,
+  "knob12": 0.45,
+  "knob13": 0.3406,
+  "knob14": 0.8107
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "dub",
+  "charakter": [
+   "dark",
+   "warm",
+   "wet"
+  ],
+  "genre": [
+   "dub",
+   "techno",
+   "minimal",
+   "downtempo"
+  ],
+  "einsatz": [
+   "breakdown",
+   "transition"
+  ],
+  "energie": 2,
+  "text": "A dim shadow an octave below the stab, fed back into itself and the hall; Freeze keeps one shadow."
+ },
+ "tags": [
+  "fx-grain-cloud"
+ ],
+ "notiz": "Built 2026-12-23, rendered against drum loops and a chord stab and measured; no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

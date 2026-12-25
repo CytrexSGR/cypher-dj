@@ -4,6 +4,7 @@ import { MAX_HOST } from '../production/limits.js';
 import { pluginGrund } from '../production/devices_browser.js';
 import { duckKicks, duckBefehl } from '../production/key_choice.js';
 import { knopfEl } from './blocks.js';
+import { entryName, deviceName } from '../device_names.js';
 
 const PLUS_ARTEN = [['komp', 'Compressor'], ['eq', 'EQ'], ['saett', 'Saturator'], ['lim', 'Limiter']];
 const PLUS_MISCH = [['gate', 'Gate'], ['mb', 'Multiband'], ['trans', 'Transient shaper'], ['bild', 'Imager']];   // after the Utility when the list has one
@@ -85,7 +86,8 @@ export function plusEintraege(p, strangId, graphen, opt = {}) {
   };
   const aus = [
     ...arten.flatMap(([art, text]) => (art === 'komp' ? [eintrag(text, art), glue()] : art === 'saett' ? [eintrag(text, art), klipper()] : art === 'eq' ? [eintrag(text, art), deesser()] : [eintrag(text, art)])),
-    ...(graphen ?? []).filter((g) => g?.art === 'effekt' && typeof g.name === 'string').map((g) => eintrag(g.name, 'bk', g.name)),
+    ...(graphen ?? []).filter((g) => g?.art === 'effekt' && typeof g.name === 'string').sort((a, b) => entryName(a).localeCompare(entryName(b)))
+      .map((g) => ({ ...eintrag(entryName(g), 'bk', g.name), ...(g.card_line ? { card_line: g.card_line } : {}) })),
   ];
   const effekte = (opt.plugins ?? []).filter((e) => e?.art === 'effekt');
   if (effekte.length > 0) {
@@ -131,8 +133,8 @@ export async function plusMenue(werk, id, anker) {
   };
   const punkte = [
     ...(werk.returnVon(id)?.hall?.an === false ? [{ text: 'Hall', aktion: () => schreibe(`Hall on return ${werk.returnVon(id).name}`, { befehl: 'return_aendern', return_id: id, hall: { an: true } }) }] : []),
-    ...plusEintraege(host.projekt(), id, graphen, opt).map((e) => (e.gruppe ? e : { text: e.text, aus: e.befehl === null, titel: e.grund,
-      aktion: () => schreibe(e.label ?? (e.befehl.art === 'bk' ? `Add ${e.befehl.graph} to ${name}` : insertLabels(name, s.inserts.length + 1, e.befehl.art).neu), e.befehl) })),
+    ...plusEintraege(host.projekt(), id, graphen, opt).map((e) => (e.gruppe ? e : { text: e.text, aus: e.befehl === null, titel: e.grund ?? e.card_line ?? (e.befehl?.art === 'bk' ? e.befehl.graph : undefined),
+      aktion: () => schreibe(e.label ?? (e.befehl.art === 'bk' ? `Add ${deviceName(e.befehl.graph)} to ${name}` : insertLabels(name, s.inserts.length + 1, e.befehl.art).neu), e.befehl) })),
   ];
   const q = anker.getBoundingClientRect();
   host.oeffneMenue(punkte, q.left, q.bottom);

@@ -37,7 +37,8 @@ function faceFuer(typ) {
 
 /**
  * opt: { frage?(text, vorgabe) -> name | '' | null (null = cancel; default window.prompt), projekt() -> live project | null,
-   beiOffen?(offen) (the page key handler stands down while open), melde?, live?(platz, spur, key, wert), dokument? (where Esc is caught;
+   beiOffen?(offen) (the page key handler stands down while open), melde?, fest? (the pop-up is its window: neither Esc nor a click beside it
+   closes it), live?(platz, spur, key, wert), dokument? (where Esc is caught;
      tests pass their own) }.
  * Returns { oeffne(platz, anker), schliesse(), istOffen(), ereignis(a, f) }.
  */
@@ -83,7 +84,7 @@ export function bindeMaschineGross(opt = {}) {
       'Name of the box', (n) => `Saved as ${n}`, 'SAVE BOX');
     panel.append(zuTaste, rahmenWurzel);
     wurzel.append(panel);
-    wurzel.addEventListener('click', (e) => { if (e.target === wurzel) schliesse(); });
+    wurzel.addEventListener('click', (e) => { if (e.target === wurzel && !opt.fest) schliesse(); });
 
     const seite = maschinenSeite(platz);
     // ONE pattern history for the frame and the housing of this place: a row COPY / CLEAR of the frame is a step of every track it touches
@@ -95,16 +96,13 @@ export function bindeMaschineGross(opt = {}) {
       const spuren = (opt.projekt?.()?.spuren ?? []).filter((s) => s.ausgang?.art === 'gruppe' && s.ausgang.id === gid).sort((a, b) => a.nr - b.nr);
       const eine = daten.aktion === 'kopieren' ? (daten.nach_spur ?? daten.spur) : daten.spur;
       const nrn = Number.isInteger(eine) ? [eine] : spuren.map((_, i) => i + 1);
-      const weg = nrn.map((nr) => {
-        const k = verlaufSchluessel(platz, nr, ziel, gid), e = verlauf.merke(k, spuren[nr - 1]?.mzellen?.[ziel - 1] ?? null);
-        return () => verlauf.verwirf(k, e);
-      });
-      return () => weg.forEach((f) => f());
+      const schritte = nrn.map((nr) => verlauf.merkeServer(verlaufSchluessel(platz, nr, ziel, gid), spuren[nr - 1]?.mzellen?.[ziel - 1] ?? null));
+      return (r) => schritte.forEach((beantwortet) => beantwortet(r));
     }
     // the track the pop-up shows is the controller focus: on open, on a touch of the face and on a track key of the frame
     const meldeSpur = (nr = null) => meldeMaschine(fokus, platz, spurDesPlatzes(maschinenStand(), platz, seite, nr));
     const rahmen = baueRahmen(rahmenWurzel, platz, { kompakt: false, sende: maschinenSende(platz), seite, beiAenderung: () => maschinenAenderung(platz),
-      merkeMuster, fokus: meldeSpur, scopeChannel: pfadVonPlatz(platz) });
+      merkeMuster, fokus: meldeSpur, scopeChannel: pfadVonPlatz(platz), beat: () => maschinenBeat() });
     // a touch anywhere on the frame (head, pattern keys, face) reports the chosen track; a unit of an RB-338, a unit row and a track key report their own track
     // (rb_unit.js, frame.js), so the capture leaves them alone
     rahmenWurzel.addEventListener('pointerdown', (e) => { if (e?.target?.closest?.('.rb-einheit, .ma-einheit, .ma-spuren')) return; meldeSpur(rahmen.spur()); }, true);
@@ -156,7 +154,7 @@ export function bindeMaschineGross(opt = {}) {
       wurzel.remove();
     }
     function beiTaste(e) {
-      if (e.key !== 'Escape' || tippFeld(e.target)) return;
+      if (e.key !== 'Escape' || tippFeld(e.target) || opt.fest) return;
       e.preventDefault?.(); e.stopPropagation?.();
       schliesse();
     }

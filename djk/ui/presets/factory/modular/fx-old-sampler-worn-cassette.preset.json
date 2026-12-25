@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "name": "Old Sampler / Worn Cassette",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-old-sampler",
+ "werte": {
+  "knob1": 0.8305,
+  "knob2": 0.9208,
+  "knob3": 0.375,
+  "knob4": 0.6739,
+  "knob5": 0.55,
+  "knob6": 0.3,
+  "knob7": 0.6,
+  "knob8": 1.0
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "tape",
+  "charakter": [
+   "warm",
+   "evolving",
+   "dirty"
+  ],
+  "genre": [
+   "dub",
+   "downtempo",
+   "hypnotic",
+   "dnb"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Swimming pitch, dull top and hiss: chords, pads and voices like an old copy of a copy."
+ },
+ "tags": [
+  "fx-old-sampler"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-24); not yet heard by a person.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

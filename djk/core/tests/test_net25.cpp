@@ -58,6 +58,14 @@ int main() {
     s.h(42).s("leitstand").s("p1").i(-1).s("deck/2/fader").d(64.0).d(0.0).f(0.0f).i(0).i(0).s("").s(""); g.sende(s); }
   PRUEF(g.warte("/q", 500) && g.h(0) == 42 && g.i(2) == 6);
   PRUEF(!bef->hole(b));
+  // /k/hand/stellung and /k/hand/shown: the same command; `an` says that no device was given the position
+  for (int shown = 0; shown < 2; ++shown) {
+    { cdj::osc::Schreiber s(shown ? v::k_hand_shown : v::k_hand_stellung);
+      s.h(43 + shown).s("andreas").s("deck/2/fader").f(0.25f); g.sende(s); }
+    PRUEF(eins_im_ring(bef, b));
+    PRUEF(b.art == cdj::Befehl::HAND_STELLUNG && b.id == 43 + shown && !std::strcmp(b.pfad, "deck/2/fader") && b.wert == 0.25f &&
+          b.an == shown);
+  }
   // Ohr T12: /k/hoerschein mit allen dreizehn Feldern, inhalt zerlegt in material_id/bpm_milli/fassung
   { cdj::osc::Schreiber s(v::k_hoerschein);
     s.h(50).s("leitstand").s("h1").s("deck/2").s("3fa1c09b2e7d4410/128000_r1").s("ok").d(128.001).d(120.0).d(64.0)

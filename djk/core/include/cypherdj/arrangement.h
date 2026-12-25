@@ -71,6 +71,11 @@ class Arrangement {
   void setze_senke_wirt(int slot, ArrSenke* s);
   void setze_senke_strom(ArrSenke* s) { senke_strom_ = s; spur_plan_gueltig_ = false; }   // container core K7: the sink of the strom tracks (ArrArt::strom)
   void setze_senke_rack(ArrSenke* s) { senke_rack_ = s; spur_plan_gueltig_ = false; }   // 1.9 U6: the sink of the instrument-rack tracks (ArrArt::rack)
+  void setze_senke_extern(int d, ArrSenke* s) { senke_ext_[d] = s; spur_plan_gueltig_ = false; }   // external instruments: one sink per device port (arr_extern_sink.h)
+  void ext_vorschau_leeren() noexcept { n_ext_plan_ = 0; }
+  void ext_vorschau(int regler, double beat, float nach) noexcept;   // an accepted, not yet started step of a regulator (mute and solo rows count)
+  bool ext_stumm(int spur, const Karte& k, int64_t s) const noexcept;   // is the 0-based track silent by mute or solo (lanes, rows, its groups') at Kern sample s?
+  bool auto_wert_bei(int spur, int feld, const Karte& k, int64_t s, float& wert) const noexcept;   // what the lane of a track field plays at sample s; false: none speaks
   void setze_filter_guete(double q) { for (cypherdj::dsp::DjFilter& f : filt_) f.setze_guete(q); }   // K7b: the Q of the track filters (kern.toml filter_guete, as the channel filters); not in the callback
   // Loop lane strip K2: the SOUND COLOR FX of the track filter stage. The core hands every sub-block the same art (0 FILTER = the DjFilter, 1..5 = ColorFx), parameter and samples per beat that the mixer gives its Kanalzug
   // objects (Mixer::color_art_ganz and friends). Pointer-free stores, callback thread, no allocation.
@@ -485,6 +490,7 @@ class Arrangement {
   void spur_plan_bauen();
   int spur_bahnen() const;
   void senken_wechsel(const ArrSnapshot* neu, int64_t s);   // Fix F2: Spuren, die ihre Senke verlassen (arrangement.cpp)
+  void noten_karte_neu(const Karte& k);
   void noten_block(const Karte& k, int64_t s0, int m);
   // vorab: only the per-note device values (note_regler) of the notes in [von, bis), one window ahead of their note-on (ArrSenke::regler_vorlauf); no note, no open-note entry
   void noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t von, int64_t bis, bool vorab = false);
@@ -844,6 +850,7 @@ class Arrangement {
   void ziele_pruefen();                         // am Blockanfang: Ziel-Wechsel aus dem Schnappschuss einleiten
   ArrSenke* senke_intern_ = nullptr;
   ArrSpurPlan spur_plan_;
+  int spur_ausgleich_ = 0;                      // forks until the lanes are balanced again (SPUR_AUSGLEICH)
   bool spur_plan_gueltig_ = false;              // false: rebuilt at the start of the next block (pool, lane count, sink set, a transition ended)
   int spur_bahnen_soll_ = 0;
   HallPool* spur_pool_ = nullptr;               // the pool of the Halls (not owned), only for the lane count
@@ -893,6 +900,11 @@ class Arrangement {
   ArrSenke* senke_wirt_[ARR_WIRT_SLOTS] = {};
   ArrSenke* senke_rack_ = nullptr;
   ArrSenke* senke_strom_ = nullptr;   // container core K7
+  ArrSenke* senke_ext_[PULT_DEVICE_PORTS_N] = {};
+  static constexpr int ARR_EXT_PLAN = 64;
+  struct ExtPlan { int16_t streifen; int8_t feld; float nach; double beat; };
+  ExtPlan ext_plan_[ARR_EXT_PLAN];
+  int n_ext_plan_ = 0;
   // Fix F2 und K2b-Rest (a): je Senke, die eine Spur beim Tausch verlassen hat, ein Eintrag (Senke, Spur); im nächsten
   // Block blendet jede dieser Senken die Spur einmal aus. Wechselt eine Spur in einem Zyklus mehrmals (zwei /k/arr/laden vor
   // demselben Block), bleibt jede verlassene Senke stehen, nicht nur die letzte. Feste Größe, keine Allokation; ein Paar

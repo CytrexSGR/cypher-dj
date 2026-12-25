@@ -977,3 +977,15 @@ test('AUTO aus, zwei Einheiten unabhängig: Cyphers laufender Effekt je Einheit 
   assert.equal((await postJson(url, '/strudel/autonom', { an: false })).code, 200);
   assert.equal(aus(1).length, 1, 'kein zweites Aus');
 });
+
+test('a named version that the stem clean-up removed loads the newest one of that track; an unknown track is still refused', async (t) => {
+  const tmpB = fs.mkdtempSync(path.join(TMP, 'djk-gone-'));
+  t.after(() => fs.rmSync(tmpB, { recursive: true, force: true }));
+  const MID = 'f0000000000000c7';
+  baueBestand(tmpB, [{ material_id: MID, titel: 'Its stems are gone' }]);
+  const { url } = await stapel(t, [], { bestand: tmpB });
+  const a = await postJson(url, '/laden', { deck: 1, material_id: MID, basis_bpm: 128, fassung: 2 });   // the history and the S8 may still name r2
+  assert.deepEqual([a.code, a.j.felder?.fassung], [200, 1], JSON.stringify(a.j));
+  const b = await postJson(url, '/laden', { deck: 1, material_id: 'f0000000000000ee', basis_bpm: 128, fassung: 2 });
+  assert.deepEqual([b.code, b.j.fehler], [400, 'nicht_im_index']);
+});

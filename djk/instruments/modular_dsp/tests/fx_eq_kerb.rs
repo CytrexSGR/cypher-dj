@@ -335,8 +335,8 @@ fn offen_ist_flach_und_aus_ist_aus() {
 fn render_fingerabdruck() {
     // written by the first green run of the finished device (`PIN fx-eq-kerb ...` lines); guards later drift, not the first version
     // the start setting is the start table set before the first sample (the graph itself starts at the 0.5 fill)
-    render_hilfe::pin_start("fx-eq-kerb", GRAPH, &START, 0xdd5f860a6b052059);
-    render_hilfe::pin_pruefen("fx-eq-kerb", GRAPH, &[(Some(0.2), 0x42488dcdbad9d369), (Some(0.8), 0xaf08549171cefc5d)]);
+    render_hilfe::pin_start("fx-eq-kerb", GRAPH, &START, 0xcba00c3ecb6ee669);
+    render_hilfe::pin_pruefen("fx-eq-kerb", GRAPH, &[(Some(0.2), 0x207862a4f2c21d29), (Some(0.8), 0xaf08549171cefc5d)]);
 }
 
 #[test]

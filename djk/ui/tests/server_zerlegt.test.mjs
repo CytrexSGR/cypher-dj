@@ -31,6 +31,7 @@ const METHODEN = [
   'anfrageInnen',
   'anschlussAus',
   'bereichKontext',
+  'chainGet', 'chainLatenzAndere', 'chainOverload', 'chainReport', 'chainSet', 'chainView', 'chainViews',   // effect chains (areas/live/chain.ts)
   'boxFxPlanen',
   'boxFxWieder',
   'constructor',

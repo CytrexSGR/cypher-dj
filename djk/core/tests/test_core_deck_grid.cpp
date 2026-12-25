@@ -307,6 +307,87 @@ int main() {
   a.zyklen(52 * SPB);
   PRUEF(a.quittung(leer, 6) && a.quittung(leer, 6)->grund == "nicht_geladen");
 
+  // 5) Live stems 1a: the swap to the stems of the same base keeps what the hand set (grid offset, cue, hot cue, loop,
+  //    position); a version with another base still converts the cue and drops the offset.
+  klick("--material-id 9a9a000000000002 --beats 96 --stems --stem-version");
+  klick("--material-id 9a9a000000000003 --beats 96 --stems --stem-version");
+  {
+    const std::string tmp = AB + "_other";
+    const std::string c = "python3 " + DJK + "/core/tests/deck/click_rendition.py --ziel " + tmp +
+                          " --material-id 9a9a000000000003 --beats 97 --fassung 3 > /dev/null && mv " + tmp +
+                          "/9a9a000000000003/fassungen/128000_r3 " + AB + "/9a9a000000000003/fassungen/ && rm -rf " + tmp;
+    PRUEF(std::system(c.c_str()) == 0);
+  }
+  // the runs: the stem version of the same base, the same scenario without a swap (reference), a version with another base
+  enum { SAME, NONE, OTHER };
+  std::vector<float> with_swap, without;
+  for (const int run : {SAME, NONE, OTHER}) {
+    const bool same_base = run != OTHER;
+    const char* mid = same_base ? "9a9a000000000002" : "9a9a000000000003";
+    Lauf s;
+    s.zyklen(10 * N);
+    s.laden(1, mid);
+    s.zyklen(20 * N);
+    s.fader(1, 0.0f, 2.0);
+    s.raster_setzen(1, mid, 137);
+    s.zyklen(3 * SPB);
+    s.sprung(1, 4.0, 1.3, 1, 0.0);
+    s.zyklen(5 * SPB);
+    s.test_hand("deck/1/cue", 1.0f, 5 * SPB + 10);
+    s.test_hand("deck/1/cue", 0.0f, 5 * SPB + 20);
+    s.zyklen(6 * SPB);
+    const int64_t cue = s.kern->cue_punkt(1);
+    PRUEF(cue == 137 + SPB);
+    s.hotcue_setzen(1, 1, 16.0);
+    s.start(1, 8.0, 0.0);
+    const int64_t lp = s.loop(1, 9.0, 4.0, 1, 0.0);
+    s.zyklen(14 * SPB);
+    PRUEF(s.quittung(lp, 2));
+    const double q_before = s.letzter_zustand(1)->quell_beat;
+    const int64_t len = s.kern->deck(1).loop_laenge(), at = s.kern->deck(1).loop_anfang();
+    PRUEF(len > 0);
+    cdj::Befehl b = s.neu(cdj::Befehl::DECK_TAUSCH, "andreas");
+    b.deck = 1;
+    b.bpm = 128.0;
+    b.fassung = same_base ? 2 : 3;
+    b.ab_beat = 15.0;
+    if (run != NONE) s.sende(b);
+    s.zyklen(14 * SPB + 4 * N);
+    s.zyklen(20 * SPB);
+    if (run != NONE) {
+      PRUEF(s.quittung(b.id, 2) && s.quittung(b.id, 3) && !s.quittung(b.id, 6));
+      PRUEF(s.kern->deck(1).material()->fassung == b.fassung);
+    }
+    const double moved = s.letzter_zustand(1)->quell_beat - q_before;
+    std::fprintf(stderr, "INFO swap run=%d cue=%ld->%ld off=%ld moved=%.6f loop=%ld+%ld\n", run, (long)cue,
+                 (long)s.kern->cue_punkt(1), (long)s.kern->deck(1).raster_versatz(), moved,
+                 (long)s.kern->deck(1).loop_anfang(), (long)s.kern->deck(1).loop_laenge());
+    if (same_base) {
+      PRUEF(s.kern->deck(1).raster_versatz() == 137);
+      PRUEF(s.kern->cue_punkt(1) == cue);
+      PRUEF(s.kern->deck(1).loop_laenge() == len && s.kern->deck(1).loop_anfang() == at);
+    } else {
+      PRUEF(s.kern->deck(1).raster_versatz() == 0);
+      PRUEF(s.kern->cue_punkt(1) == SPB);
+    }
+    s.loop(1, 21.0, 0.0, 1, 0.0);
+    const int64_t h = s.hotcue(1, 24.0, 1, 2, 1.0);
+    s.zyklen(30 * SPB);
+    PRUEF(s.quittung(h, 2));
+    if (run == SAME) with_swap = s.master;
+    if (run == NONE) without = s.master;
+  }
+  {  // grid offset, cue, loop and hot cue sound the same with and without the swap
+    PRUEF(with_swap.size() == without.size() && with_swap.size() >= static_cast<size_t>(29 * SPB));
+    float d = 0.0f, peak = 0.0f;
+    for (size_t i = 8 * SPB; i < with_swap.size() && i < without.size(); ++i) {
+      d = std::max(d, std::fabs(with_swap[i] - without[i]));
+      peak = std::max(peak, std::fabs(without[i]));
+    }
+    std::fprintf(stderr, "INFO swap with/without: max %g, peak %g\n", (double)d, (double)peak);
+    PRUEF(peak > 0.2f && d <= 1e-4f);
+  }
+
   fs::remove_all(AB);
   PRUEF_ENDE();
 }

@@ -19,6 +19,7 @@ const z = {
   alle: [], listen: [], sicht: [], sort: { feld: 'titel', ab: false }, rel: null, track: null,
   welle: null, dauer: 0, raster: null, cues: new Map(), traktor: null, quant: true, zoomI: 2, pos: 0, letzterSlot: null,
   speichernTimer: null, laedt: 0, ladezeiten: [], popSlot: null, aktivLoop: null, zeichenzeiten: [],
+  leftLoop: null, // slot of the loop just left: it arms again only after the playhead was outside of it
 };
 window.__cues = z; // für die Prüfung (check/image.mjs)
 
@@ -122,7 +123,7 @@ async function oeffne(rel) {
   if (!t) return;
   const nr = ++z.laedt;
   const t0 = performance.now();
-  spieler.setzeLoop(null, null); z.aktivLoop = null;
+  spieler.setzeLoop(null, null); z.aktivLoop = null; z.leftLoop = null;
   spieler.pause();
   if (z.speichernTimer) { clearTimeout(z.speichernTimer); await speichern(); }
   z.rel = rel; z.track = t; z.welle = null; z.cues = new Map(); z.traktor = null; z.pos = 0; z.letzterSlot = null; z.raster = null;
@@ -385,6 +386,7 @@ function aktPos() { return spieler.paused ? z.pos : spieler.position(); }
 function setzePos(s) {
   if (!z.welle) return;
   if (z.aktivLoop) { verlasseLoop(); }
+  z.leftLoop = null; // a jump into a loop arms it
   z.pos = Math.min(Math.max(0, s), z.dauer - 0.01);
   spieler.springe(z.pos);
   zeichneAlles();
@@ -405,6 +407,7 @@ function loopCueBei(s) {
 }
 function aktiviereLoop(cue, einstieg = aktPos()) {
   if (!cue || !cue.laenge_takte) return;
+  z.leftLoop = null;
   z.aktivLoop = { slot: cue.slot, start: cue.s, ende: cue.ende_s };
   spieler.setzeLoop(cue.s, cue.ende_s);
   z.pos = Math.min(Math.max(einstieg, cue.s), cue.ende_s - 0.001);
@@ -415,6 +418,7 @@ function aktiviereLoop(cue, einstieg = aktPos()) {
 function verlasseLoop() {
   if (!z.aktivLoop) return;
   spieler.setzeLoop(null, null);
+  z.leftLoop = z.aktivLoop.slot;
   z.aktivLoop = null;
   z.pos = aktPos();
   zeichneAlles();
@@ -435,7 +439,11 @@ function schleife() {
   const t0 = performance.now();
   if (!spieler.paused) {
     zeichneAlles();
-    if (!z.aktivLoop) { const c = loopCueBei(spieler.position()); if (c) aktiviereLoop(c, spieler.position()); }
+    if (!z.aktivLoop) {
+      const c = loopCueBei(spieler.position());
+      if (c?.slot !== z.leftLoop) z.leftLoop = null;
+      if (c && c.slot !== z.leftLoop) aktiviereLoop(c, spieler.position());
+    }
   }
   z.zeichenzeiten.push(performance.now() - t0);
   if (z.zeichenzeiten.length > 600) z.zeichenzeiten.shift();
@@ -454,6 +462,7 @@ function setzeCue(slot, s = aktPos(), extra = {}) {
 }
 function loescheCue(slot) {
   if (z.aktivLoop?.slot === slot) verlasseLoop();
+  if (z.leftLoop === slot) z.leftLoop = null;
   if (!z.cues.delete(slot)) return;
   if (z.letzterSlot === slot) z.letzterSlot = null;
   nachAenderung();
@@ -486,7 +495,7 @@ async function speichern() {
   z.speichernTimer = null;
   if (!z.rel || !z.raster) return;
   const rel = z.rel;
-  const koerper = { raster: z.raster, cues: [...z.cues.values()].map(({ slot, s, name, farbe, quantisiert, gesetzt }) => ({ slot, s, name, farbe, quantisiert, gesetzt })) };
+  const koerper = { raster: z.raster, cues: [...z.cues.values()].map(({ slot, s, name, farbe, quantisiert, gesetzt, laenge_takte }) => ({ slot, s, name, farbe, quantisiert, gesetzt, laenge_takte })) };
   try {
     const r = await fetch(`/api/cues?rel=${encodeURIComponent(rel)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(koerper) });
     const d = await r.json();

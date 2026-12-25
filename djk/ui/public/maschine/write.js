@@ -12,6 +12,7 @@ export function neuerSchreiber({ melde, nachher }) {
       r = { ok: a.ok && j?.ok !== false, j: j ?? {} };
     } catch (e) { r = { ok: false, j: { text: `page server unreachable: ${e.message}` } }; }
     if (!r.ok) melde(String(r.j.text ?? r.j.fehler ?? 'refused'), true);
+    else if (r.j.tempo_note) melde(r.j.tempo_note);   // a box or starting set made for another tempo
     try { await nachher?.(r.ok); } catch { /* the next event reads again */ }
     return r;
   }

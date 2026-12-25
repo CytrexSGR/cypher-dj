@@ -51,7 +51,7 @@ const SEITE = Number(opt['seite-port'] ?? PORT_BASIS.seite + V);
 const ERZ = opt['erzeuger-ordner'] ?? `/dev/shm/cypherdj${I ? `-${I}` : ''}/erzeuger`;
 const anteil = (x) => x >= 0 && x <= 1;
 
-if (!autonomAn(ERZ)) raus('AUTO ist aus, Andreas hat übernommen; nichts gesetzt', 4);
+if (!autonomAn(ERZ)) raus('AUTO ist aus, der Mensch hat übernommen; nichts gesetzt', 4);
 
 // von wem die Einheit ist (je Einheit ein Schlüssel, wie server.ts fxVon)
 function fxVonCypher() {

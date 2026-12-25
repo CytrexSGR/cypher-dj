@@ -581,10 +581,12 @@ def _pruefe_regler(q: Quelle, befunde: list[str]) -> None:
     # container core V6: the Attrappe carries exactly the rows pult.json describes (minus KERN_NUR) in its families; every other family
     # (master, cue, fx, spur, grp, ret, ins, rack, ...) is not described there and is read by the checks below
     familien = familien_anfang(_pult(q))
-    _diff(befunde, "Regler=pult.json", sorted(pult_pfade(_pult(q))),
+    soll = pult_pfade(_pult(q)) + [r for r in nlu.chain_rows(_pult(q)) if r.split("/", 1)[0] in familien]   # plus the effect-chain rows
+    _diff(befunde, "Regler=pult.json", sorted(soll),
           sorted(r for r in regler if r.split("/", 1)[0] in familien), "R03 Attrappe REGLER")
     arr_ziele = set(re.findall(r"'([a-z_/]+)'", _such(r"const ARR_ZIELE = new Set\(\[(.*?)\]\)",
                                                        q.lies("djk/contract/mock_core/hand.mjs"), "hand.mjs ARR_ZIELE").group(1)))
+    practice_key = _such(r"export const PRACTICE_KEY = '(modul/[a-z_/]+)';", q.lies("djk/ui/areas/practice/area.ts"), "practice/area.ts PRACTICE_KEY").group(1)
     for rel in q.mappings():
         for eintrag in _mapping_json(q, rel):
             ziel = eintrag["ziel"]
@@ -594,6 +596,8 @@ def _pruefe_regler(q: Quelle, befunde: list[str]) -> None:
                 continue   # hand target kind of the arrangement (mock_core/hand.mjs ARR_ZIELE), not a control row
             if ist_alias(d_alias, ziel):
                 continue   # alias row of the page server (checked against alias_suffixe), the controller maps address streams through it
+            if ziel == practice_key:
+                continue   # page target: the core only reports it (/e/seitenziel), the practice room of the page server acts on it
             if ziel != "tempo" and ziel not in regler:
                 befunde.append(f"Mapping {Path(rel).name}: Regler-Ziel {ziel} kennt die Attrappe nicht")
 
@@ -712,7 +716,10 @@ def _bk_aus_spec(teil: str, d: dict) -> list[str]:
     zs = _such(r"^\| `strom/<n>/bk/<k>` \(n = 1 to (\d+), k = 1 to (\d+)\) \|", teil, "INTERFACES §1.5 strom bk row", re.M)
     zf = _such(r"^\| `fx/<n>/bk/<m>` \(n = (\d+(?: and \d+)*), m = 1 to (\d+)\) \|", teil, "INTERFACES §1.5 bk-Sendezeile", re.M)   # S14
     zm = _such(r"^\| `master/bk/<m>` \(m = 1 to (\d+)\) \|", teil, "INTERFACES §1.5 bk master row", re.M)
-    aus = [f"{k}/bk/{n}" for k in container for n in range(1, int(z.group(1)) + 1)]
+    zk = _such(r"^\| `<slot>/bk/<m>` \(slot `<strip>\.<n>`, n from 2 to the slot count; [^)]*; m = 1 to (\d+)\) \|", teil,
+               "INTERFACES §1.5 effect chain bk row", re.M)
+    aus = [f"{s}/bk/{m}" for s in erzeuge_pult.chain_extra_slots(d) for m in range(1, int(zk.group(1)) + 1)]
+    aus += [f"{k}/bk/{n}" for k in container for n in range(1, int(z.group(1)) + 1)]
     aus += [f"strom/{n}/bk/{k}" for n in range(1, int(zs.group(1)) + 1) for k in range(1, int(zs.group(2)) + 1)]
     aus += [f"fx/{n}/bk/{m}" for n in zf.group(1).split(" and ") for m in range(1, int(zf.group(2)) + 1)]
     aus += [f"master/bk/{m}" for m in range(1, int(zm.group(1)) + 1)]
@@ -741,7 +748,8 @@ def bk_regler_listen(q: Quelle) -> dict[str, list[str]]:
         "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
         "const s=(m)=>[...m].filter((p)=>/\\/bk\\/[0-9]+$/.test(p)&&!p.startsWith('spur/'));"
         "console.log(JSON.stringify({a:s(v.REGLER.keys()),z:s(k.ZIELE),l:s(l.REGLER.keys())}))")
-    soll = sorted({p for p in pult_pfade(d) if "/bk/" in p} | set(alle(senden + ["master"])))
+    ketten = set(nlu.chain_bk_rows(d))   # effect chains: slots 2..
+    soll = sorted({p for p in pult_pfade(d) if "/bk/" in p} | set(alle(senden + ["master"])) | ketten)
     # The pages and the conductor address the streams through the alias rows erz/<n>/bk/<k> (page server, decision X1), and only the alias
     # streams (D-U5). The pages (R04) are compared as the strom row an alias row stands for, against the core rows of the alias streams; the
     # conductor (R05) also lists the global rows strom/<1..16>/bk/<k> and is compared against the whole set.
@@ -911,6 +919,7 @@ from check_name_lists_reasons import (  # noqa: E402,F401
     zielart_listen,
     _pruefe_zielarten,
 )
+from check_name_lists_chain import _pruefe_ketten  # noqa: E402
 
 
 def pruefe(q: Quelle) -> list[str]:
@@ -935,6 +944,7 @@ def pruefe_roh(q: Quelle) -> list[str]:
         _pruefe_kanten(q, befunde)   # wave 4: topology of the graph view
         _pruefe_bk_regler(q, befunde)     # S5r, container core V6 (also the controls.cpp markers)
         _pruefe_alias_und_kanal(q, befunde)   # container core V6
+        _pruefe_ketten(q, befunde)   # effect chains: the rows of the chain slots
         _pruefe_spur_bk_regler(q, befunde)   # controller targets spur/<slot>/bk/<k>
         _pruefe_werkzeug_regler(q, befunde)   # 1.15 A2
         _pruefe_sc_bereiche(q, befunde)   # D-V3

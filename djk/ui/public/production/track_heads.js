@@ -24,6 +24,8 @@ import { fokus } from '../controller_fokus.js';
 import { kannGeraetFenster, oeffneGeraetFenster, GERAET_FENSTER_TEXT } from '../device_open.js';
 import { recEingaenge } from '../kanaele.js';
 import { arpKopfText } from './midi_stufe.js';
+import { deviceShort } from '../device_names.js';
+import { geraetTip } from '../seq_field.js';
 
 // S18: the inputs a track can record, built from the channel tables of kanaele.js (the page cannot import the .ts table); tests/proj_inputs_s18.test.mjs
 // binds it to INTERNE_EINGAENGE of contract/stroeme.ts. Streams 4, 8, 9, 10 are missing on purpose: the kern has no tap for them.
@@ -37,11 +39,12 @@ export const panText = (p) => (Math.abs(p) < 0.005 ? 'C' : `${p < 0 ? 'L' : 'R'}
 export function geraetText(s) {
   if (s.art === 'audio') return 'AUDIO';
   if (s.geraet?.art === 'intern' && s.geraet.name === 'rb338') return 'RB-338';
-  if (s.geraet?.art === 'intern' && s.geraet.name === 'bk') return `BK · ${s.geraet.graph}`;   // S20: a Baukasten graph plays the notes of the track
+  if (s.geraet?.art === 'intern' && s.geraet.name === 'bk') return `BK · ${deviceShort(s.geraet.graph)}`;   // S20: a Baukasten graph plays the notes of the track
   if (s.geraet?.art === 'intern' && s.geraet.name === 'kit') return `KIT · ${s.geraet.kit}`;   // 1.9 (L25): a core kit plays the notes of the track
   if (s.geraet?.art === 'wirt' && s.geraet.plugin) return `PLUGIN · ${s.geraet.plugin.name} · ${s.geraet.slot}`;   // plan 1.11 task 17: a foreign instrument
   if (s.geraet?.art === 'wirt') return `${String(s.geraet.name).toUpperCase()} · ${s.geraet.slot}${s.geraet.patch ? ` · ${s.geraet.patch}` : ''}`;   // the stored patch name follows
   if (s.geraet?.art === 'rack') return `RACK · ${s.geraet.glieder.length}`;   // 1.9 U7: the number of members
+  if (s.geraet?.art === 'external') return `HARDWARE · ${s.geraet.device}`;
   return String(s.geraet?.name ?? '?').toUpperCase();
 }
 export { naechsteFarbe };   // lives in layout.js (a leaf): context_menu.js needs it too and must not import this module (import cycle through lanes_operation.js)
@@ -566,7 +569,8 @@ export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new 
     const ih = s.geraet?.plugin ? instrumente().find((x) => x.spur_id === s.id) : null;
     const fehlt = ih && ih.status === 'fehlt';
     q('.p-geraet').textContent = geraetText(s) + arpKopfText(s) + (pm ? ` · ${pm.text}` : '') + (s.freeze ? ' · FROZEN' : '') + (fehlt ? ' · MISSING' : '');
-    const ge = q('.p-geraet');
+    const ge = q('.p-geraet'), tip = geraetTip(s);
+    if (tip) ge.title = tip; else ge.removeAttribute?.('title');   // the file name of a graph
     // the narrow head shows the name over two columns and not the device label (style: .p-geraet is hidden); the title starts with the name and then names the device
     q('.p-spurname').title = `${s.name}${ge.textContent ? ` · ${ge.textContent}` : ''} (double click, Enter or F2 to rename)`;
     el.classList.toggle('fehlt', !!fehlt);

@@ -10,12 +10,27 @@ export const GRUPPE_MUSTER = /^[a-z0-9-]{1,40}$/;
 const gueltigerZiel = (z) => typeof z === 'number' && Number.isFinite(z) && z >= 0;
 const gueltigeGruppe = (g) => typeof g === 'string' && GRUPPE_MUSTER.test(g);
 
+/** The fade start a shifted rewrite carried over (`anker`, a beat), or null. */
+export function leseAnker(ordner) {
+  try {
+    const a = JSON.parse(fs.readFileSync(path.join(ordner, 'strom1.von.json'), 'utf8'))?.anker;
+    return gueltigerZiel(a) ? a : null;
+  } catch { return null; }
+}
+
+/** The beat .rein(n)/.raus(n)/ANKER count from: the carried fade start, else the switch bar. Not on the first read after a start, and never a
+ * start later than the switch bar (the core may count from zero again): both mean the stored beat is stale. */
+export function blendBeginn(ordner, wechsel, erstes) {
+  const a = erstes ? null : leseAnker(ordner);
+  return a !== null && a < wechsel ? a : wechsel;
+}
+
 /** Writes strom1.von.json (with the landing beat), then strom1.js: the same two writes and order as schreibeMuster. */
-export function legeGruppeAb(ordner, { text, von, zeit, bezeichnung = null, versatz = 0, ziel_beat, gruppe, schreiber = null }) {
+export function legeGruppeAb(ordner, { text, von, zeit, bezeichnung = null, versatz = 0, ziel_beat, gruppe, schreiber = null, anker = null }) {
   if (!gueltigerZiel(ziel_beat)) throw new Error(`ziel_beat must be a finite number >= 0, got ${ziel_beat}`);
   if (!gueltigeGruppe(gruppe)) throw new Error(`gruppe must match ${GRUPPE_MUSTER}, got ${gruppe}`);
   const von_json = { von, zeit, ...(versatz ? { versatz } : {}), ...(bezeichnung !== null && bezeichnung !== undefined ? { bezeichnung } : {}),
-    ziel_beat, gruppe, ...(typeof schreiber === 'string' && schreiber !== '' ? { schreiber } : {}) };
+    ziel_beat, gruppe, ...(typeof schreiber === 'string' && schreiber !== '' ? { schreiber } : {}), ...(gueltigerZiel(anker) ? { anker } : {}) };
   atomar(path.join(ordner, 'strom1.von.json'), JSON.stringify(von_json));
   atomar(path.join(ordner, 'strom1.js'), `${text.trim()}\n`);
 }
@@ -33,7 +48,7 @@ export function leseLandung(ordner) {
 }
 
 /** Writes the previous pattern back, marked `bleibt_nr`. `text === null`: removes both files (von.json first, the text last). */
-export function stellWiederHer(ordner, { text, von, zeit, bezeichnung = null, versatz = 0, bleibt_nr, schreiber = null }) {
+export function stellWiederHer(ordner, { text, von, zeit, bezeichnung = null, versatz = 0, bleibt_nr, schreiber = null, anker = null }) {
   const von_datei = path.join(ordner, 'strom1.von.json'), text_datei = path.join(ordner, 'strom1.js');
   if (text === null) {
     fs.rmSync(von_datei, { force: true });
@@ -41,6 +56,6 @@ export function stellWiederHer(ordner, { text, von, zeit, bezeichnung = null, ve
     return;
   }
   atomar(von_datei, JSON.stringify({ von, zeit, ...(versatz ? { versatz } : {}), ...(bezeichnung !== null && bezeichnung !== undefined ? { bezeichnung } : {}), bleibt_nr,
-    ...(typeof schreiber === 'string' && schreiber !== '' ? { schreiber } : {}) }));
+    ...(typeof schreiber === 'string' && schreiber !== '' ? { schreiber } : {}), ...(gueltigerZiel(anker) ? { anker } : {}) }));
   atomar(text_datei, text);
 }

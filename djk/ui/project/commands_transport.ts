@@ -9,6 +9,7 @@ import { tonartFehler } from '../public/harmonie.js';
 import { META_FELDER, metaWertFehler } from './abgabe_meta.ts';
 import { ab, erlaube, zahlOk, zahl, flagge, idArg, type Args, type Handler } from './commands_helpers.ts';
 import { ordneMarker } from './marker.ts';
+import { duckTempo } from './machine_room.ts';
 import { ordneTempoKarte, TEMPO_KARTE_EINTRAEGE_MAX, rampeBeats } from './tempo_map_model.ts';
 import type { AbgabeMeta, Projekt, TempoPunkt } from './model.ts';
 import { MARKER_FARBE_MAX, MARKER_MAX, markerNameFehler } from '../public/production/marker.js';
@@ -48,6 +49,7 @@ export const TRANSPORT = {
     if (!zahlOk(a.bpm)) ab('argument_ungueltig', 'bpm: number expected');
     if (a.bpm < TEMPO_MIN || a.bpm > TEMPO_MAX) ab('tempo_bereich', `${a.bpm} (${TEMPO_MIN}..${TEMPO_MAX})`);
     p.tempo_bpm = a.bpm;
+    duckTempo(p);
   },
 
   // Tempo map (project field `tempo_karte`, stored sorted by beat, never empty, project beats only; `tempo_setzen` stays the tempo at beat 0).

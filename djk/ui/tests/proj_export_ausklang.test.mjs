@@ -29,7 +29,7 @@ test('Export: ausklang_beats extends only the end of the render; without it the 
 
 test('Export: ausklang_beats invalid (negative, not a number, over 64) or a total length over the maximum is refused', async (t) => {
   const a = await aufbau(t, { tempo: 120 });
-  for (const d of [{ ausklang_beats: -1 }, { ausklang_beats: 'vier' }, { ausklang_beats: 65 }, { ausklang_beats: null }, { bis_beat: 1000, ausklang_beats: 64 }]) {
+  for (const d of [{ ausklang_beats: -1 }, { ausklang_beats: 'vier' }, { ausklang_beats: 65 }, { ausklang_beats: null }, { bis_beat: 2000, ausklang_beats: 64 }]) {
     const r = await ruf(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 8, ...d }));
     assert.equal(r.code, 400, JSON.stringify(d) + JSON.stringify(r.body));
   }

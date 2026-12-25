@@ -4,14 +4,17 @@ import http from 'node:http';
 import path from 'node:path';
 import { type Bereich } from '../../http/router.ts';
 import { alsAntwort } from '../proj/area.ts';
+import { HAND_GRIP } from '../proj/core_path.ts';
 import { stromSpur } from '../../project/model.ts';
 import { type Takte } from './harmonie.ts';
+import { startValue } from '../proj/mapping.ts';
 import type { Felder } from '../../../conductor/src/addresses.ts';
 import { GRUND_TEXT } from '../../http/reasons.ts';
 import { vorlaufBeats } from '../../tempo_ramp.ts';
 import { takteProLive } from '../../project/taktart_live.ts';
 import { veroeffentlicheTaktart } from '../proj/taktart_output.ts';
 import { abBeat } from '../../deck_operation.ts';
+import { chainSlotOf } from '../../chain.ts';
 import { AB, abRaster, PFAD, oeffnet, kanalOffen, containerFrei, containerVonPfad, ersterFreierBeat } from '../../hand_operation.ts';
 import { loeseAlias, istStromZeile, type AliasErgebnis } from '../../stream_alias.ts';
 import { type Fahrt } from '../../track.ts';
@@ -21,7 +24,8 @@ import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { ALLE_STROEME } from '../../../contract/streams.ts';
 import { PULT_ALIAS_STROEME, pultContainerPfad, pultPlaceNumbers, playerOfPlace, pultPlayerPraefix } from '../../../contract/pult.ts';
 import { findeGraph } from '../../graphs.ts';
-import { ueberProjekt, ueberProjektText } from '../../server_kopf.ts';
+import { ueberProjekt, ueberProjektText, LAGE_ABWEICHEND } from '../../server_kopf.ts';
+import { reglerInfo } from '../../../conductor/src/controls_info.ts';
 import { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
 import { reglerBewegtHinweise, farbeGlobalHinweis } from './path_hints.ts';
@@ -38,7 +42,7 @@ export function merkeQuittung(this: Oberflaeche, f: Felder): void {
   const id = Number(f.id), l = this.quittungen.get(id) ?? [];
   if ([4, 6, 7, 8].includes(Number(f.status))) {   // abgelehnt, abgebrochen: das Ende dieser Fahrt gibt es nicht
     for (const [pfad, teile] of this.fahrtEnde) {
-      const rest = teile.filter((e) => e.id !== id);
+      const rest = teile.filter((e) => e.id !== id && e.press !== id);
       if (rest.length) this.fahrtEnde.set(pfad, rest); else this.fahrtEnde.delete(pfad);
     }
   }
@@ -172,16 +176,92 @@ export function rampePflicht(this: Oberflaeche, pfad: string, nach: number, takt
 // owner on a stem key (measured: 2 of 200 presses were dropped as zu_spaet, the click was lost).
 const spaetAusfuehren = (pfad: string, takte: number, quelle: string): boolean => pfad === 'keylock' || pfad === 'clock' || /(^|\/)color\/art$/.test(pfad)
   || (takte === 0 && /\/(komp|gate)\/an$/.test(pfad))
-  || (takte === 0 && quelle === 'andreas' && pfad.includes('/stem/'));   // only the player rows have stems
+  || (takte === 0 && quelle === 'andreas' && pfad.includes('/stem/'))   // only the player rows have stems
+  || (takte === 0 && istKettenSchalter(pfad));
+// order, on and mix of an effect chain (measured on a real core: 2 of 6 mix writes arrived after their beat and were dropped)
+const istKettenSchalter = (pfad: string): boolean => {
+  const m = /^(.+)\/(on|mix|order)$/.exec(pfad);
+  return m !== null && chainSlotOf(m[1]) !== null;
+};
+// Holds of the agent (hold_beats): per server and row, the value to go back to until its release beat has passed. Stop Cypher and abbrechen cancel
+// the agent's pending release in the core, so the page server writes it then: a momentary action never stays on.
+interface Hold { back: number; nach: number; from: number; until: number; gripped?: boolean }
+const holds = new WeakMap<Oberflaeche, Map<string, Hold>>();
+export const HOLD_MIN_BEATS = 0.25, HOLD_MAX_BEATS = 64;
+// THE ONE PLACE WHERE HIS GRIP ON A ROW IS KNOWN: every /k/teil marked HAND_GRIP that leaves the server (server.ts `gesendet`) and the core's holder
+// `mensch` (a controller). It ends Cypher's loop on the row and marks a hold of Cypher there as one he has had his hand on.
+export function handGrip(this: Oberflaeche, pfad: string): void {
+  const h = holds.get(this)?.get(pfad);
+  if (h) h.gripped = true;
+  this.schleifenHandgriff(pfad);
+}
+// A row he has set elsewhere since the hold is his: there is nothing of Cypher's left to take back
+const his = (server: Oberflaeche, pfad: string, h: Hold): boolean => h.gripped === true && Math.abs((server.stand.regler[pfad] ?? h.nach) - h.nach) > 1e-3;
+// The abort takes back what has not begun, so the row stands where it was: writing the way back would move it (and the entry of a clock that started
+// anew would come back). The clock here runs behind the core: a hold due within two beats, or one whose value is reported, counts as begun.
+const begun = (server: Oberflaeche, pfad: string, h: Hold, beat: number): boolean => h.from <= beat + 2
+  || Math.abs((server.stand.regler[pfad] ?? h.back) - h.nach) <= 1e-3;
+// A held key of his hands on a row the agent holds takes the row over: it goes back to the value from before the agent's hold, and the agent's
+// pending release ends in the core (his write carries the grip mark). The other way round, a hold on a row he holds is refused (handHolds).
+const HOLD_JUST_OVER_BEATS = 0.5;   // the report of the release can still be on its way
+export function takeAgentHold(server: Oberflaeche, pfad: string): number | undefined {
+  const offen = holds.get(server), h = offen?.get(pfad), beat = server.kern.uhr?.beat ?? 0;
+  if (!offen || !h || h.until + HOLD_JUST_OVER_BEATS < beat) return undefined;
+  offen.delete(pfad);
+  return begun(server, pfad, h, beat) ? h.back : undefined;
+}
+const handHolds = new WeakMap<Oberflaeche, (pfad: string) => boolean>();
+export const setHandHolds = (server: Oberflaeche, f: (pfad: string) => boolean): void => { handHolds.set(server, f); };
+/** Writes the way back of every running hold now (Stop Cypher as the human, abbrechen as the agent) and names what it wrote. */
+export function releaseHolds(this: Oberflaeche, quelle: 'andreas' | 'cypher' = 'andreas'): { pfad: string; wert: number }[] {
+  const offen = holds.get(this), released: { pfad: string; wert: number }[] = [];
+  if (!offen) return released;
+  const beat = this.kern.uhr?.beat ?? 0;
+  for (const [pfad, h] of offen) {
+    if (h.until < beat || !begun(this, pfad, h, beat) || his(this, pfad, h)) continue;
+    this.kern.sende('/k/teil', { id: Number(++this.id), quelle, plan: this.planVon(), teil: 0, pfad, ab_beat: beat, dauer_beats: 0, nach: h.back, form: 1,
+      politik: 1, gruppe: '', hoerschein: '' });
+    this.gesendet++;
+    released.push({ pfad, wert: h.back });
+  }
+  offen.clear();
+  return released;
+}
+// The value a hold returns to: the one before the running hold of the row, else the last reported one; a graph knob nobody moved stands at 0. A row
+// the core never reported stands at its default, once the core has sent its remembered rows (a row of the project has its value there, not here).
+function wayBack(server: Oberflaeche, pfad: string, beat: number): number | undefined {
+  const offen = holds.get(server)?.get(pfad);
+  if (offen && offen.until >= beat && !his(server, pfad, offen)) return offen.back;
+  const untouched = server.rowsReplayed && !ueberProjekt(pfad) ? LAGE_ABWEICHEND[pfad] ?? reglerInfo(pfad)?.vorgabe : undefined;
+  const known = server.stand.regler[pfad] ?? (/\/bk\/\d+$/.test(pfad) ? 0 : untouched);
+  if (known !== undefined || !ueberProjekt(pfad)) return known;
+  // a row of a strom track: what the project set went to the core, a row the page never wrote stands at its start value (kill and trim are no
+  // project rows: their default)
+  return server.proj.sitzung.lage.reglerImKern(pfad, (p) => startValue(p) ?? reglerInfo(p)?.vorgabe ?? null) ?? undefined;
+}
+const pfadText = (pfad: unknown): string => `${String(pfad)} is no control path. A strip row is <strip>/<row>: the strip one of ${pultContainerPfad.join(', ')}, or erz/<n> for stream n; `
+  + `the row for example fader, trim, eq/tief, kill/tief, filter, send/1 or pfl (deck/1/fader). Also master/pegel, xfader and fx/1/rueckweg.`;
+const FELDER = ['pfad', 'nach', 'takte', 'ab', 'form', 'hold_beats'];
+// A move without a usable target: name the field, and the fields of the call that are none of a move's (a guessed name such as ziel).
+function nachText(d: Record<string, unknown>): string {
+  if (d.nach !== undefined) return `the field nach must be a number, not ${JSON.stringify(d.nach)}`;
+  const fremd = Object.keys(d).filter((k) => !FELDER.includes(k));
+  return `the field nach is missing: the value to move to, a number. A move takes pfad, nach and optionally ${FELDER.slice(2).join(', ')}`
+    + (fremd.length ? `; ${fremd.join(', ')} is no field of it` : '');
+}
 export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, werkzeug: string | null = null): Promise<void> {
-  const pfad = d.pfad, nach = d.nach, takte = d.takte ?? 0, ab = d.ab ?? 'takt', form = d.form ?? 's';
-  if (typeof pfad !== 'string' || !PFAD.test(pfad)) return this.json(a, 400, { fehler: 'pfad' });
+  const hold = d.hold_beats;
+  const pfad = d.pfad, nach = d.nach, takte = d.takte ?? 0, ab = d.ab ?? (hold === undefined ? 'takt' : 'schlag'), form = d.form ?? 's';
+  if (typeof pfad !== 'string' || !PFAD.test(pfad)) return this.json(a, 400, { fehler: 'pfad', text: pfadText(pfad) });
+  if (hold !== undefined && !(typeof hold === 'number' && hold >= HOLD_MIN_BEATS && hold <= HOLD_MAX_BEATS && takte === 0)) {
+    return this.json(a, 400, { fehler: 'hold_beats', text: `hold_beats: ${HOLD_MIN_BEATS}..${HOLD_MAX_BEATS} beats, without a ramp (takte 0)` });
+  }
   const projekt = this.proj.zugang.offen()?.projekt ?? null;
   // D1 S2-Integration (Spec 6.22): Spur-Regler ändern sich nur über das Projekt (/proj/aendern, spur_aendern) und über den Rückweg /e/regler
   // mit Halter mensch; PFAD bleibt Vokabular (Vertragstest), aber hier kommt nichts durch, sonst fuhre Cypher am Projekt vorbei.
   // The rows of a strom track are the one exception (C1 carve-out): they take direct writes and ramps, the project follows (sitzung.rueckweg).
   if (ueberProjekt(pfad) && !istStromZeile(projekt, pfad)) return this.json(a, 409, { fehler: 'ueber_projekt', text: ueberProjektText(pfad) });
-  if (typeof nach !== 'number' || !Number.isFinite(nach)) return this.json(a, 400, { fehler: 'nach' });
+  if (typeof nach !== 'number' || !Number.isFinite(nach)) return this.json(a, 400, { fehler: 'nach', text: nachText(d) });
   if (typeof takte !== 'number' || !(takte >= 0 && takte <= 64)) return this.json(a, 400, { fehler: 'takte' });
   if (typeof ab !== 'string' || !(ab in AB)) return this.json(a, 400, { fehler: 'ab' });
   if (form !== 's' && form !== 'linear') return this.json(a, 400, { fehler: 'form' });
@@ -201,6 +281,7 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
     const strom = aliasStrom;
     return this.json(a, 409, { fehler: alias.code, text: alias.text, ...(alias.code === 'kein_strudel_modul' ? { strom } : {}) });
   }
+  if (alias.art === 'insert' && hold !== undefined) return this.json(a, 409, { fehler: 'rampe_ueber_projekt', text: `${pfad} is a project insert value: it cannot be held for a length` });
   if (alias.art === 'insert') return await this.aliasInsert(alias, pfad, nach, takte, a);
   const kernPfad = alias.art === 'zeile' ? alias.pfad : pfad;
   const kernWert = nach;
@@ -237,12 +318,22 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
       hoerscheinId = schein.hs_id;
     }
   }
+  if (hold !== undefined && this.quelle() === 'cypher' && handHolds.get(this)?.(kernPfad)) {
+    return this.json(a, 409, { fehler: 'hold_beats', text: `${pfad}: the human holds it on a key right now; his release puts it back, ask again after that` });
+  }
+  const back = hold === undefined ? undefined : wayBack(this, kernPfad, this.kern.uhr?.beat ?? 0);
+  if (hold !== undefined && back === undefined) {
+    return this.json(a, 409, { fehler: 'hold_beats', text: `${pfad}: its value is not known yet, so there is nothing to return to; set it once first` });
+  }
   const proTakt = this.proTakt();   // read once per request
   let abBeat = this.abVon(ab), verschobenAuf: number | undefined;
   const id = Number(++this.id);
   if (this.quelle() === 'cypher') {
     const beat = this.kern.uhr?.beat ?? 0;
     const offen = (this.fahrtEnde.get(pfad) ?? []).filter((e) => e.ab + e.dauer >= beat);   // Abgelaufenes räumt sich hier ab (keyed by the path as asked: the alias for erz/<n>)
+    // a hold is taken until its release: that release would cut a second hold short, so the second one is refused
+    const held = hold === undefined ? undefined : offen.find((e) => e.press !== undefined && abBeat < e.ab);
+    if (held) return this.json(a, 409, { fehler: 'hold_beats', frei_ab: held.ab, text: `${pfad} is held until beat ${held.ab}: that release would cut a second hold short; ask again after it, or for one longer hold` });
     const frei = ersterFreierBeat(offen, abBeat, takte * proTakt);
     if (frei !== abBeat) { abBeat = frei; verschobenAuf = frei; }
     offen.push({ id, ab: abBeat, dauer: takte * proTakt });
@@ -250,9 +341,24 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
   }
   // Keylock 3b (NITPICK): der Knopf mit Politik 1 (zu spät -> sofort ausgeführt, Quittung 5 statt 4 zu_spaet)
   const felder = { id, quelle: this.quelle(), plan: this.planVon(), teil: 0, pfad: kernPfad, ab_beat: abBeat,
-    dauer_beats: takte * proTakt, nach: kernWert, form: form === 's' ? 1 : 0, politik: spaetAusfuehren(pfad, takte, this.quelle()) ? 1 : 0, gruppe: '', hoerschein: hoerscheinId };
+    dauer_beats: takte * proTakt, nach: kernWert, form: form === 's' ? 1 : 0, politik: spaetAusfuehren(pfad, takte, this.quelle()) ? 1 : 0, gruppe: '',
+    hoerschein: this.quelle() === 'cypher' ? hoerscheinId : HAND_GRIP };   // a control he operates: cypher's ramps on it end
+  if (hold === undefined) this.snap?.row(kernPfad, kernWert, this.quelle() as 'andreas' | 'cypher', takte * proTakt, abBeat);   // tweak and snap back: before the send
   this.kern.sende('/k/teil', felder);
   this.gesendet++;
+  if (this.quelle() !== 'cypher') this.handWrote(kernPfad);
+  let release: { nach: number; ab_beat: number } | undefined;
+  if (typeof hold === 'number' && back !== undefined) {   // the way back, scheduled with it; politik 1: a late release is carried out, never dropped
+    release = { nach: back, ab_beat: abBeat + hold };
+    const zurueck = { ...felder, id: Number(++this.id), ab_beat: release.ab_beat, nach: back, politik: 1, hoerschein: '' };
+    if (this.quelle() === 'cypher') {
+      const offen = holds.get(this) ?? new Map<string, Hold>();
+      holds.set(this, offen.set(kernPfad, { back, nach: kernWert, from: abBeat, until: release.ab_beat }));
+      this.fahrtEnde.get(pfad)?.push({ id: zurueck.id, ab: release.ab_beat, dauer: 0, press: id });
+    }
+    this.kern.sende('/k/teil', zurueck);
+    this.gesendet++;
+  }
   // W25 F1: where the path stands when the ramp starts, as far as the page server knows (the value the core last reported). Not for a ramp that waits behind
   // another one (it starts from the end of that one) and not without a known value: then the field is absent.
   const standJetzt = this.stand.regler[kernPfad] ?? this.stand.regler[pfad];
@@ -268,7 +374,7 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
   if (ritt) hinweise.push(ritt);
   const trimPlatz = /\/trim$/.test(pfad) ? containerVonPfad(pfad) : null;
   if (trimPlatz !== null) this.trimMerken(trimPlatz, werkzeug, kernWert, takte, quittung);   // W26 E6b: only weiter's own trim write is remembered
-  this.json(a, 200, { ok: true, felder, ...(von !== undefined ? { von } : {}), ...(verschobenAuf !== undefined ? { verschoben_auf: verschobenAuf } : {}), quittung,
+  this.json(a, 200, { ok: true, felder, ...(von !== undefined ? { von } : {}), ...(release ? { release } : {}), ...(verschobenAuf !== undefined ? { verschoben_auf: verschobenAuf } : {}), quittung,
     ...(hinweise.length > 0 ? { hinweise } : {}) });
 }
 // erz/<n>/komp/* and the knobs of a bk effect graph live in a project insert of the strom track: the value goes through the project as the caller's
@@ -280,7 +386,8 @@ export async function aliasInsert(this: Oberflaeche, al: Extract<AliasErgebnis, 
   if (!o || !ins) return this.json(a, 409, { fehler: al.insert === 'komp' ? 'keine_komp_stufe' : 'kein_graph', text: 'the insert is gone' });
   const befehl = al.param === 'an' ? { befehl: 'insert_an', insert_id: ins.id, an: nach >= 0.5 }
     : { befehl: 'insert_param_setzen', insert_id: ins.id, param: al.param, wert: nach };
-  const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `Strom ${al.strom} ${pfad.split('/').slice(2).join('/')}`, befehle: [befehl] }, this.quelle() as 'andreas' | 'cypher');
+  this.snap?.insert(pfad, al.spur_id, al.insert, al.param, al.param === 'an' ? (nach >= 0.5 ? 1 : 0) : nach, this.quelle() as 'andreas' | 'cypher');
+  const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `Stream ${al.strom} ${pfad.split('/').slice(2).join('/')}`, befehle: [befehl] }, this.quelle() as 'andreas' | 'cypher');
   if (r.code !== 200) return this.json(a, r.code, r.j);
   this.json(a, 200, { ok: true, insert_id: ins.id, param: al.param, wert: nach });
 }
@@ -350,12 +457,11 @@ export function seqDeckAufraeumen(this: Oberflaeche, n: number, quelle: string, 
   this.opt.log?.({ typ: 'seq_aufgeraeumt', deck: n });
   return true;
 }
-// Plan seq-fader-frei D4: a SEQ deck sits on place n and a part of Cypher on deck/n/fader or deck/n/trim is planned or running
+// Plan seq-fader-frei D4: a SEQ deck sits on place n and a part of Cypher on the fader or trim of that place's strip is planned or running
 // (fahrtEnde holds Cypher's parts only)
 export function seqRampeLaeuft(this: Oberflaeche, n: number): boolean {
   if (!this.seqPlaetzeOffen().seq.has(n)) return false;
   const beat = this.kern.uhr?.beat ?? 0;
-  const deck = playerOfPlace(n);
-  if (deck === null) return false;
-  return [`${pultPlayerPraefix}/${deck}/fader`, `${pultPlayerPraefix}/${deck}/trim`].some((pfad) => (this.fahrtEnde.get(pfad) ?? []).some((e) => e.ab + e.dauer >= beat));
+  if (playerOfPlace(n) === null) return false;
+  return [`${pultContainerPfad[n - 1]}/fader`, `${pultContainerPfad[n - 1]}/trim`].some((pfad) => (this.fahrtEnde.get(pfad) ?? []).some((e) => e.ab + e.dauer >= beat));
 }

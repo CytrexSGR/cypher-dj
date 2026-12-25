@@ -37,7 +37,7 @@ export async function ladeSeq(dep: SeqLadeAbhaengig, ordner: string, kennung: st
     } catch (e) {
       if (e instanceof RenderDateiFehler) {
         if (e.grund === 'render_fehlt') throw new LadenFehler(503, 'render_fehlt', e.message);
-        throw new LadenFehler(500, 'render_fehlgeschlagen', e.message);
+        throw new LadenFehler(500, 'render_fehlgeschlagen', e.text);
       }
       throw e;
     }

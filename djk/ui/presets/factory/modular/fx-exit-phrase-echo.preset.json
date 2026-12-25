@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "name": "Exit / Phrase Echo",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-exit",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.6667,
+  "knob3": 0.0,
+  "knob4": 0.5,
+  "knob5": 0.7,
+  "knob6": 0.35,
+  "knob7": 0.5,
+  "knob8": 1.0
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "dub",
+  "charakter": [
+   "clean",
+   "wet",
+   "evolving"
+  ],
+  "genre": [
+   "techno",
+   "tech_house",
+   "house"
+  ],
+  "einsatz": [
+   "transition",
+   "outro"
+  ],
+  "energie": 3,
+  "text": "End of a phrase: the last beat repeats for four bars, gets thinner and falls behind the next track."
+ },
+ "tags": [
+  "fx-exit"
+ ],
+ "notiz": "Measured by rendering against drums, bass and a chord at 145 BPM, Quick Swap at 172 (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

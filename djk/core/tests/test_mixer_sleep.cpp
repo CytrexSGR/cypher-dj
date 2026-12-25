@@ -513,7 +513,9 @@ int main() {
       }
       if (!std::strcmp(f.name, "bk")) PRUEF(a.nicht_null_master());   // positive control: the graph sounds from zero input
       ein(false);
-      for (int k = 0; k < 30; ++k) { a.lauf(); b.lauf(); }
+      // Effect chains: a removed graph rings out; KONST never gets silent, so it is faded out after CHAIN_TAIL_MAX and only then the strip sleeps
+      const int aus = std::strcmp(f.name, "bk") ? 30 : cdj::CHAIN_TAIL_MAX / N + 40;
+      for (int k = 0; k < aus; ++k) { a.lauf(); b.lauf(); }
       if (!a.m->schlaeft(f.k)) std::fprintf(stderr, "holder %s (k=%d, latency %d): not asleep again\n", f.name, f.k, f.latenz);
       PRUEF(a.m->schlaeft(f.k));
       for (int k = 0; k < 40; ++k) { a.sinus(f.k < 4 ? f.k : 2); b.sinus(f.k < 4 ? f.k : 2); a.lauf(); b.lauf(); }

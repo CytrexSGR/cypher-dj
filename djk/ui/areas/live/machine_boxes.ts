@@ -10,17 +10,19 @@ import type { ProjZugang } from '../proj/area.ts';
 import { maschineAm } from './machine_am.ts';
 import { WERKBOX_TYPEN, werkBoxen, werkBoxProjekt, type WerkboxTyp } from './machine_werkboxen.ts';
 import { nurFelder, ungueltig } from './machine_arg.ts';
+import { REMOVED_BOX } from './machine_sichern.ts';
 
-// BOXES: the workbench modules that hold a machine (a module that cannot be read is left out), newest first
+// BOXES: the workbench modules that hold a machine (a module that cannot be read is left out), newest first, the copies of removed machines
+// (machine_sichern.ts, `removed: true`) after all others
 export function boxenListe(zugang: ProjZugang): Antwort {
-  const boxen: { slug: string; name: string; typ: string; einheiten: number; geaendert: string }[] = [];
+  const boxen: { slug: string; name: string; typ: string; einheiten: number; geaendert: string; removed?: true }[] = [];
   for (const e of zugang.projektListe()) {
     if (e.fehler !== undefined || !e.werkbank) continue;
     let m: ReturnType<typeof maschineAm> = null;
     try { m = maschineAm(zugang.liesProjekt(e.slug), 1); } catch { /* an unreadable module is not a box */ }
-    if (m) boxen.push({ slug: e.slug, name: e.name, typ: m.m.typ, einheiten: m.spuren.length, geaendert: e.geaendert });
+    if (m) boxen.push({ slug: e.slug, name: e.name, typ: m.m.typ, einheiten: m.spuren.length, geaendert: e.geaendert, ...(REMOVED_BOX.test(e.name) ? { removed: true } : {}) });
   }
-  boxen.sort((a, b) => (a.geaendert < b.geaendert ? 1 : a.geaendert > b.geaendert ? -1 : 0));
+  boxen.sort((a, b) => Number(a.removed ?? false) - Number(b.removed ?? false) || (a.geaendert < b.geaendert ? 1 : a.geaendert > b.geaendert ? -1 : 0));
   return { code: 200, j: { boxen } };
 }
 

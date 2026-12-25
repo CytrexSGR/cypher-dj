@@ -1,6 +1,7 @@
 # The waveform bands of the S8 screens against a plain column by column drawing of the same data, so that the fast drawing keeps the
 # picture. No device, no network.
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -69,3 +70,23 @@ def test_the_overview_is_the_one_drawn_column_by_column(head):
             expected[height // 2 - high:height // 2 + high + 1, x] = w.ueber_farbe[x] * (1.0 if x < pos else 0.45)
     plain = [x for x in range(width) if x not in (pos - 1, pos)]
     assert np.array_equal(img[1:-1, plain], expected[1:-1, plain])
+
+
+def test_a_waveform_that_failed_to_load_is_asked_for_again(monkeypatch):
+    asked = []
+
+    def load(*key):
+        asked.append(key)
+        if len(asked) == 1:
+            raise OSError("timed out")
+        return "wave"
+
+    monkeypatch.setattr(s8_anzeige, "Welle", load)
+    monkeypatch.setattr(s8_anzeige, "WAVE_RETRY_S", 0.01, raising=False)
+    stand = s8_anzeige.Stand.__new__(s8_anzeige.Stand)
+    stand.wellen, stand.log = {}, lambda *a: None
+    fields = {"material_id": "m", "basis_bpm": 126, "fassung": 1}
+    end = time.monotonic() + 3
+    while stand.welle(fields) != "wave" and time.monotonic() < end:
+        time.sleep(0.01)
+    assert stand.welle(fields) == "wave" and len(asked) == 2

@@ -11,14 +11,13 @@ import { HAND_PRUEFMODUS_TEXT } from '../public/messages.js';
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 async function bis(s, pruef, ms = 30000) { for (let t = 0; t < ms && !pruef(); t += 20) await warte(20); return pruef(); }
 
-test('SSE Anfangsbild: erstes Ereignis stand mit genau den Schlüsseln decks, fx, fxRouting, fxZuweisung, geladen, graphen_geladen, hallPool, kanalLimiter, kern, link, pruefmodus, regler, spurPool', async (t) => {
+test('SSE Anfangsbild: erstes Ereignis stand mit genau den Schlüsseln build_runs, chain_overload,chains, decks, fx, fxRouting, fxZuweisung, geladen, graphen_geladen, hallPool, kanalLimiter, kern, link, pruefmodus, regler, spurPool', async (t) => {
   const { url } = await stapel(t);
   const s = sse(url); t.after(s.zu);
-  // a stand-in starved for over 100 ms is rightly 'suche' for that moment: ask until the picture shows the connected core
-  const e = await s.anfangsbild({ waechter: (b) => b.f.kern === 'verbunden' });
+  const e = await s.anfangsbild();
   assert.ok(e, 'kein Ereignis auf /strom');
   assert.equal(e.a, 'stand');
-  assert.deepEqual(Object.keys(e.f).sort(), ['decks', 'fx', 'fxRouting', 'fxZuweisung', 'geladen', 'graphen_geladen', 'hallPool', 'kanalLimiter', 'kern', 'link', 'pruefmodus', 'regler', 'spurPool']);
+  assert.deepEqual(Object.keys(e.f).sort(), ['build_runs', 'chain_overload','chains', 'decks', 'fx', 'fxRouting', 'fxZuweisung', 'geladen', 'graphen_geladen', 'hallPool', 'kanalLimiter', 'kern', 'link', 'pruefmodus', 'regler', 'spurPool']);
   // 1.15 A5c: null until the kern sent /e/kanal_limiter, else the kern's own word with a real boolean
   assert.ok(e.f.kanalLimiter === null || typeof e.f.kanalLimiter.gebaut === 'boolean', `kanalLimiter ${JSON.stringify(e.f.kanalLimiter)}`);
   assert.ok(e.f.hallPool === null || typeof e.f.hallPool.an === 'boolean', `hallPool ${JSON.stringify(e.f.hallPool)}`);   // mehrkern Task 5: null until /zustand/hall_pool came

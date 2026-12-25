@@ -38,18 +38,18 @@ function serverNotenDiff(k) {
   return { j: { ok: true, rev: 1, zellen: [{ spur: k.spur, slot: k.slot, zelle: structuredClone(spur.mzellen[k.slot - 1]) }] } };
 }
 
-// like the server: CLEAR empties the pattern, COPY puts a copy of the source there
+// like the server: CLEAR empties the pattern, COPY puts a copy of the source there; the answer names the changed cell
 function serverMuster(k) {
-  const m = proj.spuren[k.spur - 1].mzellen;
-  if (k.aktion === 'leeren') m[k.muster - 1] = null; else m[k.nach - 1] = structuredClone(m[k.muster - 1]);
-  return { j: { ok: true } };
+  const m = proj.spuren[k.spur - 1].mzellen, slot = k.aktion === 'leeren' ? k.muster : k.nach;
+  m[slot - 1] = k.aktion === 'leeren' ? null : structuredClone(m[k.muster - 1]);
+  return { j: { ok: true, zellen: [{ spur: k.spur, slot, zelle: structuredClone(m[slot - 1]) }] } };
 }
 
 async function aufbau() {
   face?.schliesse(); antwort = null; edit = 1;
   const n = 16;
   proj = { spuren: Array.from({ length: n }, (_, i) => ({ id: `s${i + 1}`, nr: i + 1, ausgang: { art: 'gruppe', id: 'g1' }, mzellen: Array(16).fill(null) })) };
-  proj.spuren[3].mzellen[0] = frischeZelle();
+  proj.spuren.at(3).mzellen[0] = frischeZelle();
   stand = { gruppe_id: 'g1', typ: 'takt16', raster: 'takt', lauf: { muster: null, ab_beat: 0, wartend: null, durchlauf: 0 },
     spuren: Array.from({ length: n }, (_, i) => ({ spur_id: `s${i + 1}`, name: `M1.${i + 1}`, zellen: [], werte: {} })),
     kanal: { ...Object.fromEntries(Array.from({ length: n }, (_, i) => [String(i + 1), kanalStand()])), master: kanalStand({ delay_fb: 0.4 }) } };
@@ -155,7 +155,7 @@ test('REC lit: UNDO and REDO are off and the keys do nothing; UNDO PASS stays it
   assert.equal(eins('button.tg-undo-pass').disabled, false);
   eins('button.tg-undo-pass').click(); await warte();
   assert.equal(posts('/maschine/aufnahme_zurueck').length, 1);
-  delete stand.spuren[3].aufnahme; face.zeichne();
+  delete stand.spuren.at(3).aufnahme; face.zeichne();
   assert.equal(eins('button.tg-undo').disabled, false);
 });
 
@@ -197,13 +197,39 @@ test('CLEAR and COPY of a pattern of the track keep the cell before them', async
   eins('button.tg-undo').click(); await warte();
   assert.deepEqual(beats(zelle()), [0, 1], 'the pattern is back'); assert.equal(zelle() !== null, true);
   // COPY 1 -> 2: the target (empty, so no step there) ... and a filled target keeps its cell
-  proj.spuren[3].mzellen[1] = { ...frischeZelle(), id: 'z2', noten: [{ id: 'q', ton: 50, vel: 100, beat: 0, laenge: 0.25 }] };
+  proj.spuren.at(3).mzellen[1] = { ...frischeZelle(), id: 'z2', noten: [{ id: 'q', ton: 50, vel: 100, beat: 0, laenge: 0.25 }] };
   eins('button.tg-kopie').click(); alle('button.tg-muster')[0].click(); alle('button.tg-muster')[1].click(); await warte();
   assert.equal(posts('/maschine/muster').at(-1).koerper.aktion, 'kopieren');
   edit = 2; face.zeichne();
   assert.equal(eins('button.tg-undo').disabled, false, 'the target keeps a step');
   eins('button.tg-undo').click(); await warte();
   assert.deepEqual(zelle(4, 2).noten.map((n) => n.ton), [50], 'the target as it was before the copy');
+});
+
+// Audit G2: what a recording or an agent wrote after a CLEAR stays.
+test('UNDO of a CLEAR writes nothing over a note recorded afterwards', async () => {
+  await aufbau();
+  eins('button.tg-leeren').click(); alle('button.tg-muster')[0].click(); await warte();
+  proj.spuren.at(3).mzellen[0] = { ...frischeZelle(), noten: [{ id: 'r', ton: 50, vel: 100, beat: 2, laenge: 0.25 }] };
+  face.zeichne(); attrappe.anrufe.length = 0;
+  eins('button.tg-undo').click(); await warte();
+  assert.equal(posts('/maschine/zelle').length + posts('/maschine/noten').length, 0);
+  assert.deepEqual(zelle().noten.map((n) => n.ton), [50]);
+});
+
+test('UNDO of a trig edit and of an overview edit writes nothing over a note recorded afterwards', async () => {
+  await aufbau();
+  druecke(trig(2)); await warte();
+  zelle().noten.push({ id: 'r', ton: 50, vel: 100, beat: 2, laenge: 0.25 });
+  proj.spuren.at(3).mzellen[0] = structuredClone(zelle()); face.zeichne(); attrappe.anrufe.length = 0;
+  eins('button.tg-undo').click(); await warte();
+  assert.equal(posts('/maschine/zelle').length + posts('/maschine/noten').length, 0);
+  proj.spuren[1].mzellen[0] = { ...frischeZelle(), id: 'z2' };
+  eins('.tu-uebersicht').querySelectorAll('button.sz').find((b) => b.dataset.zeile === '1' && b.dataset.schritt === '2').click(); await warte();
+  proj.spuren[1].mzellen[0] = { ...zelle(2), noten: [...zelle(2).noten, { id: 's', ton: 51, vel: 100, beat: 3, laenge: 0.25 }] };
+  await waehle(2); attrappe.anrufe.length = 0;
+  eins('button.tg-undo').click(); await warte();
+  assert.equal(posts('/maschine/zelle').length + posts('/maschine/noten').length, 0);
 });
 
 test('a refused whole-cell write leaves no undo step behind', async () => {

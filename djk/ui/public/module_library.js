@@ -18,6 +18,13 @@ export function modulZeilen(liste) {
     + `<td><button type="button" class="tb tb-klein" data-modul-setzen="${esc(m.id)}" title="Place this module into the open project">PLACE</button></td></tr>`).join('');
 }
 
+/** What the placed module could not take over, for the message line; "no free place" only when that was the reason for all of them. */
+function weggelassen(j) {
+  const teil = (n, was, grund) => (n ? ` (${n} ${was}${n === 1 ? '' : 's'} left out: ${grund} ${n === 1 ? 'it' : 'them'})` : '');
+  const weg = j.modulatoren_weggelassen, kann = 'this project cannot take';
+  return teil(weg, 'modulator', j.modulatoren_ohne_platz === weg ? 'no free place for' : kann) + teil(j.modulator_ziele_weggelassen, 'modulator target', kann);
+}
+
 /** Binds the tab. ruf(methode, pfad, body?) -> {code, j}, melde(text) shows a message; both default to fetch and nothing. */
 export function bindeModule({ reiter, tabelle, ruf, melde = () => {}, laden = null }) {   // laden(quelle): into the loop player (ladeInPlayer of the player view)
   const http = ruf ?? standardRuf;
@@ -32,7 +39,8 @@ export function bindeModule({ reiter, tabelle, ruf, melde = () => {}, laden = nu
   };
   const setze = async (id) => {
     const a = await http('POST', '/modul/einsetzen', { modul_id: id });
-    melde(a.code === 200 ? `Module placed as group ${a.j.name}${a.j.audio_fehlt ? ' (some audio is missing)' : ''}${a.j.hinweis ? `; ${a.j.hinweis}` : ''}`
+    melde(a.code === 200 ? `Module placed as group ${a.j.name}${a.j.audio_fehlt ? ' (some audio is missing)' : ''}`
+      + `${weggelassen(a.j)}${a.j.hinweis ? `; ${a.j.hinweis}` : ''}`
       : (a.j?.text ?? 'The module was not placed'));
   };
   reiter.addEventListener('click', lade);

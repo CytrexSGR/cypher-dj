@@ -1,0 +1,178 @@
+{
+ "id": "dnb-tops-tool-172",
+ "name": "Change Tool",
+ "genre": "drum and bass tool",
+ "bpm": 172,
+ "bpm_range": [
+  168,
+  176
+ ],
+ "key": "none (unpitched)",
+ "idea": "No kick and no bass: broken tops, ghost snares, one riser and one falling sweep to lay over any 170 box while the next one comes in.",
+ "tracks": [
+  {
+   "nr": 1,
+   "role": "top",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-dnb-tight",
+   "knobs": {
+    "k31": 0.78,
+    "k37": 0.85,
+    "k20": 0.45,
+    "k23": 0.25
+   },
+   "strip": {
+    "fader_db": -2,
+    "pan": 0,
+    "delay": -200,
+    "pcf": {
+     "an": true,
+     "modus": "hp",
+     "freq": 300,
+     "reso": 0.1
+    }
+   },
+   "why": "Hats, ride and the landing crash, high passed so they sit on top of anything."
+  },
+  {
+   "nr": 2,
+   "role": "ghost",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-dnb-tight",
+   "knobs": {
+    "k5": 0.6,
+    "k31": 0.6
+   },
+   "strip": {
+    "fader_db": 3,
+    "pan": 0,
+    "delay": -200,
+    "pcf": {
+     "an": true,
+     "modus": "hp",
+     "freq": 220,
+     "reso": 0.1
+    }
+   },
+   "why": "Ghost snares, rim and the rolls; a separate kit so one mute removes the chatter."
+  },
+  {
+   "nr": 3,
+   "role": "shuffle",
+   "device": "bk:drums-808",
+   "preset": "werk:baukasten/drums-808-tight-funk",
+   "knobs": {
+    "k21": 0.55
+   },
+   "strip": {
+    "fader_db": 3,
+    "pan": 0.25,
+    "delay": -200,
+    "pcf": {
+     "an": true,
+     "modus": "hp",
+     "freq": 500,
+     "reso": 0.1
+    }
+   },
+   "why": "Clave and ticks on a seven beat loop that never lines up the same way."
+  },
+  {
+   "nr": 4,
+   "role": "riser",
+   "device": "bk:fx-riser",
+   "preset": "werk:baukasten/fx-riser-riser-long-climb",
+   "knobs": {
+    "k2": 0.87
+   },
+   "strip": {
+    "fader_db": -16,
+    "pan": 0,
+    "delay": -200
+   },
+   "why": "Rises over exactly eight bars at this tempo; only in the build and the last pass of the break."
+  },
+  {
+   "nr": 5,
+   "role": "fall",
+   "device": "bk:fx-downlifter",
+   "preset": "werk:baukasten/fx-downlifter-downlifter-fall",
+   "knobs": {
+    "k2": 0.62
+   },
+   "strip": {
+    "fader_db": -15,
+    "pan": 0,
+    "delay": -200
+   },
+   "why": "Falls for about four bars after the change has landed."
+  }
+ ],
+ "box_strip": {
+  "dist": 0,
+  "komp": 0,
+  "delay": -10,
+  "delay_fb": 0.35
+ },
+ "patterns": [
+  {
+   "slot": 1,
+   "name": "carry",
+   "role": "main",
+   "bars": 2,
+   "text": "muster 1 2bar\nspur 1\nnoten hat 42  1/16  x.x. x.x. x.x. x.xx | x.x. x.x. x.x. x.xx\nwerte vel@hat  1/16  84 . 56 . 80 . 52 . 86 . 58 . 79 . 51 33 | 84 . 56 . 80 . 52 . 86 . 58 . 79 . 51 33\nspur 2\nnoten ghost 38  1/16  .... ...o .o.. ...o | .o.. ...o .o.. ....\nwerte vel@ghost  1/16  . . . . . . . 36 . 36 . . . . . 35 | . 34 . . . . . 36 . 36 . . . . . .\nnoten rim 37  1/16  .... x... .... x... | .... x... .... x...\nwerte vel@rim  1/16  . . . . 60 . . . . . . . 60 . . . | . . . . 60 . . . . . . . 60 . . .\nspur 3  7b\nnoten clave 75  1/16  x.....x.....x.....x.....x...\nwerte vel@clave  1/16  56 . . . . . 40 . . . . . 62 . . . . . 40 . . . . . 50 . . .\nnoten tick 42  1/16  ..x...xx..x..x.x..x..xx...x.\nwerte vel@tick  1/16  . . 66 . . . 34 48 . . 58 . . 30 . 72 . . 40 . . 62 36 . . . 54 .\n"
+  },
+  {
+   "slot": 2,
+   "name": "ride",
+   "role": "variation",
+   "bars": 2,
+   "text": "muster 2 2bar\nspur 1\nnoten ride 51  1/16  x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x.\nwerte vel@ride  1/16  76 . 52 . 72 . 48 . 78 . 54 . 71 . 47 . | 76 . 52 . 72 . 48 . 78 . 54 . 71 . 47 .\nnoten hat 42  1/16  ...x ...x ...x ...x | ...x ...x ...x ...x\nwerte vel@hat  1/16  . . . 58 . . . 54 . . . 60 . . . 53 | . . . 58 . . . 54 . . . 60 . . . 53\nspur 2\nnoten ghost 38  1/16  .... ...o .o.. ...o | .o.. ...o .o.. ....\nwerte vel@ghost  1/16  . . . . . . . 36 . 36 . . . . . 35 | . 34 . . . . . 36 . 36 . . . . . .\nspur 3  7b\nnoten clave 75  1/16  x.....x.....x.....x.....x...\nwerte vel@clave  1/16  56 . . . . . 40 . . . . . 62 . . . . . 40 . . . . . 50 . . .\nnoten tick 42  1/16  ..x...xx..x..x.x..x..xx...x.\nwerte vel@tick  1/16  . . 66 . . . 34 48 . . 58 . . 30 . 72 . . 40 . . 62 36 . . . 54 .\n"
+  },
+  {
+   "slot": 3,
+   "name": "thin air",
+   "role": "intro",
+   "bars": 4,
+   "text": "muster 3 4bar\nspur 1\nnoten hat 42  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@hat  1/16  . . 52 . . . 46 . . . 56 . . . 46 . | . . 52 . . . 46 . . . 56 . . . 46 . | . . 52 . . . 46 . . . 56 . . . 46 . | . . 52 . . . 46 . . . 56 . . . 46 .\nspur 2\nnoten rim 37  1/16  .... .... .... x... | .... .... .... x... | .... .... .... x... | .... .... .... x...\nwerte vel@rim  1/16  . . . . . . . . . . . . 58 . . . | . . . . . . . . . . . . 44 . . . | . . . . . . . . . . . . 64 . . . | . . . . . . . . . . . . 40 . . .\nspur 3  7b\nnoten clave 75  1/16  x.....x.....x.....x.....x...\nwerte vel@clave  1/16  56 . . . . . 40 . . . . . 62 . . . . . 40 . . . . . 50 . . .\nnoten tick 42  1/16  ..x...xx..x..x.x..x..xx...x.\nwerte vel@tick  1/16  . . 66 . . . 34 48 . . 58 . . 30 . 72 . . 40 . . 62 36 . . . 54 .\n"
+  },
+  {
+   "slot": 4,
+   "name": "ramp",
+   "role": "build",
+   "bars": 8,
+   "text": "muster 4 8bar\nspur 1\nnoten hat 42  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx\nwerte vel@hat  1/16  . . 31 . . . 33 . . . 35 . . . 37 . | . . 39 . . . 41 . . . 43 . . . 45 . | 56 . 47 . 58 . 49 . 60 . 51 . 62 . 53 . | 64 . 55 . 66 . 57 . 68 . 59 . 70 . 61 . | 72 62 63 63 74 64 65 65 76 66 67 67 78 68 69 69 | 80 70 71 71 82 72 73 73 84 74 75 75 86 76 77 77 | 88 78 79 79 90 80 81 81 92 82 83 83 94 84 85 85 | 96 86 87 87 98 88 89 89 100 90 91 91 102 92 93 93\nspur 2\nnoten snare 38  1/16  .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... x... x... x.x. | x.x. x.x. xxxx xxxx\nwerte vel@snare  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . 22 . . . 25 . . . 29 . 31 . | 24 . 27 . 29 . 31 . 33 35 39 42 45 48 53 57\nspur 4\nnoten riser  1/16  c3 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~\n"
+  },
+  {
+   "slot": 5,
+   "name": "land",
+   "role": "drop",
+   "bars": 4,
+   "text": "muster 5 4bar\nspur 1\nnoten hat 42  1/16  xxx. xxxx xxx. xxxx | xxx. xxxx xxx. xxxx | xxx. xxxx xxx. xxxx | xxx. xxxx xxx. xxxx\nwerte vel@hat  1/16  98 36 64 . 94 32 60 42 100 38 66 . 93 31 59 41 | 98 36 64 . 94 32 60 42 100 38 66 . 93 31 59 41 | 98 36 64 . 94 32 60 42 100 38 66 . 93 31 59 41 | 98 36 64 . 94 32 60 42 100 38 66 . 93 31 59 41\nnoten ride 51  1/16  x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x.\nwerte vel@ride  1/16  80 . 56 . 76 . 52 . 82 . 58 . 75 . 51 . | 80 . 56 . 76 . 52 . 82 . 58 . 75 . 51 . | 80 . 56 . 76 . 52 . 82 . 58 . 75 . 51 . | 80 . 56 . 76 . 52 . 82 . 58 . 75 . 51 .\nnoten crash 49  1/16  x... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... ....\nwerte vel@crash  1/16  61 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nbed crash  1/16  1:4 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 2\nnoten ghost 38  1/16  .... ...o .o.. ...o | .o.. ...o .o.. .... | .... ...o .o.. ...o | .o.. ...o .o.. ....\nwerte vel@ghost  1/16  . . . . . . . 36 . 36 . . . . . 35 | . 34 . . . . . 36 . 36 . . . . . . | . . . . . . . 36 . 36 . . . . . 35 | . 34 . . . . . 36 . 36 . . . . . .\nnoten rim 37  1/16  .... x... .... x... | .... x... .... x... | .... x... .... x... | .... x... .... x...\nwerte vel@rim  1/16  . . . . 60 . . . . . . . 60 . . . | . . . . 60 . . . . . . . 60 . . . | . . . . 60 . . . . . . . 60 . . . | . . . . 60 . . . . . . . 60 . . .\nspur 3  7b\nnoten clave 75  1/16  x.....x.....x.....x.....x...\nwerte vel@clave  1/16  56 . . . . . 40 . . . . . 62 . . . . . 40 . . . . . 50 . . .\nnoten tick 42  1/16  ..x...xx..x..x.x..x..xx...x.\nwerte vel@tick  1/16  . . 66 . . . 34 48 . . 58 . . 30 . 72 . . 40 . . 62 36 . . . 54 .\nspur 5\nnoten fall  1/16  c3 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~\nbed fall  1/16  1:4 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\n"
+  },
+  {
+   "slot": 6,
+   "name": "hollow",
+   "role": "break",
+   "bars": 8,
+   "text": "muster 6 8bar\nspur 2\nnoten rim 37  1/16  .... x... .... x..x | .... x... .... x... | .... x... .... x..x | .... x... .... x... | .... x... .... x..x | .... x... .... x... | .... x... .... x..x | .... x... .... x...\nwerte vel@rim  1/16  . . . . 62 . . . . . . . 62 . . 32 | . . . . 62 . . . . . . . 62 . . . | . . . . 62 . . . . . . . 62 . . 32 | . . . . 62 . . . . . . . 62 . . . | . . . . 62 . . . . . . . 62 . . 32 | . . . . 62 . . . . . . . 62 . . . | . . . . 62 . . . . . . . 62 . . 32 | . . . . 62 . . . . . . . 62 . . .\nspur 3  7b\nnoten clave 75  1/16  x.....x.....x.....x.....x...\nwerte vel@clave  1/16  56 . . . . . 40 . . . . . 62 . . . . . 40 . . . . . 50 . . .\nnoten tick 42  1/16  ..x...xx..x..x.x..x..xx...x.\nwerte vel@tick  1/16  . . 66 . . . 34 48 . . 58 . . 30 . 72 . . 40 . . 62 36 . . . 54 .\nspur 4\nnoten riser  1/16  c3 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~\nbed riser  1/16  4:4 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 5\nnoten fall  1/16  c3 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nbed fall  1/16  1:4 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\n"
+  },
+  {
+   "slot": 7,
+   "name": "short roll",
+   "role": "fill",
+   "bars": 1,
+   "text": "muster 7 1bar\nspur 1\nnoten hat 42  1/16  x.x. x.x. x.x. ....\nwerte vel@hat  1/16  84 . 56 . 80 . 52 . 86 . 58 . . . . .\nspur 2\nnoten snare 38  1/16  .... x..x .x.. xxxx\nwerte vel@snare  1/16  . . . . 51 . . 39 . 49 . . 56 68 80 92\nretrig snare  1/16  . . . . . . . . . . . . . . r9 r10\n"
+  },
+  {
+   "slot": 8,
+   "name": "half step",
+   "role": "contrast",
+   "bars": 2,
+   "text": "muster 8 2bar\nspur 1\nnoten hat 42  1/16  x... x.x. x... x.x. | x... x.x. x... x...\nwerte vel@hat  1/16  66 . . . 62 . 36 . 68 . . . 61 . 35 . | 66 . . . 62 . 36 . 68 . . . 61 . . .\nnoten open 46  1/16  .... .... .... .... | .... .... .... ..x.\nwerte vel@open  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 58 .\nspur 2\nnoten rim 37  1/16  .... .... x... .... | .... .... x... ....\nwerte vel@rim  1/16  . . . . . . . . 82 . . . . . . . | . . . . . . . . 74 . . . . . . .\nnoten ghost 38  1/16  .... .... .... ..o. | .... .o.. .... ..o.\nwerte vel@ghost  1/16  . . . . . . . . . . . . . . 34 . | . . . . . 44 . . . . . . . . 28 .\nspur 3  7b\nnoten clave 75  1/16  x.....x.....x.....x.....x...\nwerte vel@clave  1/16  56 . . . . . 40 . . . . . 62 . . . . . 40 . . . . . 50 . . .\nnoten tick 42  1/16  ..x...xx..x..x.x..x..xx...x.\nwerte vel@tick  1/16  . . 66 . . . 34 48 . . 58 . . 30 . 72 . . 40 . . 62 36 . . . 54 .\n"
+  }
+ ],
+ "play": "Knobs: the filter frequency of track 1 thins the tops away or lets them in, the snare tune of track 2 (k5) lifts the ghosts, the cymbal level of track 1 (k38) opens the ride. Mutes: bring the shuffle in first, then the tops, ghosts last. Launch pattern 4 eight bars before the change and pattern 5 on the one.",
+ "agent": "Run this beside another 170 box, never alone for long: 3 while the old box plays out, 1 for 16, 4 once for eight bars before the change, 5 on the change and then mute track by track over 16 bars. Use 8 over a half time box, 6 for a long break (the riser only comes on its fourth pass).",
+ "upgrade": "The step shaper can chop the tops in eighths, fx-shift-echo can sit on the ghost kit for one throw before the change, dub-siren as a sixth track can call into pattern 4."
+}

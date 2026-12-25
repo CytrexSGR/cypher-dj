@@ -113,7 +113,7 @@ test('too many points: thinned under the limit with a hint', () => {
   assert.match(hinweise[0], /s1 fader.*tolerance/);
 });
 
-test('too many lanes: fader first, a hint per dropped lane', () => {
+test('too many lanes: fader first, one hint names the dropped rides', () => {
   const p = projekt([spur('s1', 1, { geraet: bk('synth-mono') })]);
   const fahrten = [];
   for (let k = 1; k <= 14; k++) fahrten.push({ spur: 's1', ziel: `geraet.k${k}`, start: 0, punkte: Array.from({ length: k + 2 }, (_, i) => ({ beat: 1 + i, wert: i % 2 ? 0.9 : 0.1 })) });
@@ -122,7 +122,8 @@ test('too many lanes: fader first, a hint per dropped lane', () => {
   const lanen = g.spuren[0].automation;
   assert.equal(lanen.length, 12);
   assert.ok(lanen.some((l) => l.ziel === 'fader'));
-  assert.equal(hinweise.length, 3);
+  assert.equal(hinweise.length, 1);
+  for (const k of ['geraet.k1', 'geraet.k2', 'geraet.k3']) assert.ok(hinweise[0].includes(k), hinweise[0]);
   assert.ok(!lanen.some((l) => l.ziel === 'geraet.k1' || l.ziel === 'geraet.k2' || l.ziel === 'geraet.k3'));
   passt(g);
 });

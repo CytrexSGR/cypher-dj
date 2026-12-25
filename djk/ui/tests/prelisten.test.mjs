@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { Vorhoeren, kopfhoererAus, kantenZeilen, nurCueAus } from '../prelisten.ts';
+import { VorhoererKlient } from '../../cues/previewer-client.ts';
 import { stapel, post, hole } from './support/media_library.mjs';
 import { standardKatalog, ksha } from './support/catalog.mjs';
 
@@ -433,4 +434,34 @@ test('plan 6: one click sequence for every caller: a click number taken earlier 
   await assert.rejects(v.spiele(el('/late.wav'), n2), (e) => e.fehler === 'ueberholt');
   const n3 = v.neuerKlick();                           // the newest click number is accepted (it goes on to load; a failing stand-in load is not the point)
   await v.spiele(el('/ok.wav'), n3).catch((e) => assert.notEqual(e.fehler, 'ueberholt'));
+});
+
+test('a previewer that does not answer within 5 s is killed: it must not keep the port and the JACK name', { timeout: 30000 }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vh-stumm-'));
+  const pidDatei = path.join(dir, 'pid');
+  // a previewer that hangs before it answers; SIGTERM only sets a flag in the real one while it hangs in jack_client_open
+  fs.writeFileSync(path.join(dir, 'pw-jack'), `#!/usr/bin/env bash\ntrap '' TERM\necho $$ > '${pidDatei}'\nwhile :; do sleep 0.2; done\n`, { mode: 0o755 });
+  const PATH = process.env.PATH;
+  process.env.PATH = `${dir}:${PATH}`;
+  const k = new VorhoererKlient({ bin: '/bin/false', ausgang: 'x:playback_', port: 45999 });
+  const lebt = () => { try { process.kill(Number(fs.readFileSync(pidDatei, 'utf8')), 0); return true; } catch { return false; } };
+  t.after(() => { process.env.PATH = PATH; if (lebt()) process.kill(Number(fs.readFileSync(pidDatei, 'utf8')), 'SIGKILL'); k.proc?.kill('SIGKILL'); try { k.sock.close(); } catch { /* closed */ } });
+  await assert.rejects(k.starte(), /antwortet nicht/);
+  for (let i = 0; i < 40 && lebt(); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal(lebt(), false, 'the child is gone');
+});
+
+test('a previewer whose start failed is given up: its socket is closed, the next click starts a new one', async () => {
+  const klienten = [];
+  const kd = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vh-')), 'kanten');
+  const v = new Vorhoeren({ kopfhoererDa: async () => true, kernNurCue: () => true, kantenDatei: kd, instanz: '', klient: () => {
+    const k = attrappe();
+    k.gestoppt = 0; k.stoppe = async () => { k.gestoppt++; };
+    if (!klienten.length) k.starte = async () => { throw new Error('Vorhörer antwortet nicht (5 s)'); };
+    klienten.push(k); return k;
+  } });
+  await assert.rejects(v.spiele({ pfad: '/a.wav', typ: 'oneshot', sha: 'a' }), (e) => e.code === 503);
+  assert.equal(klienten[0].gestoppt, 1);
+  await v.spiele({ pfad: '/a.wav', typ: 'oneshot', sha: 'a' });
+  assert.equal(klienten.length, 2);
 });

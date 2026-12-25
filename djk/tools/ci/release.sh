@@ -12,7 +12,8 @@
 #   - the tag already exists locally or on origin,
 #   - the export sieve (docs/veroeffentlichung/export.py, the call the local export uses, default project folders) reports any finding
 #     or checked no project name at all (an empty or missing project folder must not pass the privacy gate),
-#   - CHANGELOG.md (docs/veroeffentlichung/public/CHANGELOG.md) has no section for the version.
+#   - CHANGELOG.md (docs/veroeffentlichung/public/CHANGELOG.md) has no section for the version,
+#   - djk/starter/factory_graphs.json does not know the device graphs of the last release (an update could not refresh the untouched ones).
 # Then: annotated tag v<version> on HEAD, `git push origin refs/tags/v<version>` (nothing else). --trocken stops before the tag.
 # Exit 0 done (or dry run passed), 1 refused, 2 usage.
 set -uo pipefail
@@ -43,6 +44,8 @@ NAMEN=$(sed -n 's/^project names checked \([0-9][0-9]*\).*/\1/p' "$TMP/export.ou
 python3 -I "$HERE/paket/changelog_abschnitt.py" "$REPO/docs/veroeffentlichung/public/CHANGELOG.md" "$PKGV" > "$TMP/abschnitt.md" \
   || nein "CHANGELOG.md has no section for version $PKGV"
 echo "changelog section: $(head -1 "$TMP/abschnitt.md")"
+LAST=$(g tag -l 'v[0-9]*' --sort=-v:refname | grep -v -- - | head -1)
+[ -z "$LAST" ] || python3 -I "$REPO/djk/tools/factory_graphs.py" --check "$LAST" || nein "device graphs of $LAST are missing in djk/starter/factory_graphs.json; run djk/tools/factory_graphs.py $LAST and commit"
 
 if [ "$TROCKEN" = 1 ]; then echo "dry run passed: would tag $TAG at $(g rev-parse --short HEAD) (package $PKGV) and push only that tag"; exit 0; fi
 g tag -a "$TAG" -m "cypher-dj $PKGV" || nein "could not create the tag"

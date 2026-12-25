@@ -114,6 +114,9 @@ synthetic one designed from a text description, with no recording of a person be
 The three drum kits of the TAKT-16 (`djk/starter/takt/`) are rendered from this repository's own instruments and presets by
 `djk/starter/bar_render.py`; no recording and no sample from elsewhere is in them.
 
+The drum breaks in `djk/starter/takt/breaks/` are computed by `djk/starter/break_render.py` (synthesised drums, own rhythms); no
+recording, no sample pack and no pattern copied from a record is in them.
+
 ## Sounds you generate
 
 The kits, loops and the demo that `djk-starter` renders on your machine come from this project's own graphs and code.

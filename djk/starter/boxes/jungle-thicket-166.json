@@ -1,0 +1,115 @@
+{
+ "id": "jungle-thicket-166",
+ "name": "Thicket Knife",
+ "genre": "jungle",
+ "bpm": 166,
+ "bpm_range": [160, 170],
+ "key": "c minor",
+ "idea": "Set the tempo to 166 BPM first. One ragga break runs through in its own order and a second lane of slices jumps in by chance, so no two bars are cut the same while the snare on two and four stays where it is. Under it a dub sub, above it one stab with a long echo and a siren.",
+ "tracks": [
+  {
+   "nr": 1,
+   "role": "break",
+   "sample": {"factory": "breaks/ragga-165-a.flac", "slices": 32},
+   "strip": {"fader_db": 4, "pan": 0, "delay": -200, "komp": 0.3, "dist": 0.12, "pcf": {"an": true, "modus": "hp", "freq": 100, "reso": 0.1}},
+   "why": "Note n plays slice n, n+64 plays it backwards. The chance lane never touches the beats that carry the two and the four."
+  },
+  {
+   "nr": 2,
+   "role": "kick",
+   "device": "bk:drums-808",
+   "preset": null,
+   "knobs": {"k1": 0.3, "k2": 0.32, "k3": 0.6, "k7": 0.25, "k10": 0.4},
+   "strip": {"fader_db": 2, "pan": 0, "delay": -200, "komp": 0.2},
+   "why": "A short kick under the two kicks of the break, so the floor feels them. In the drop it adds a snare on two and four and open hats off the beat."
+  },
+  {
+   "nr": 3,
+   "role": "sub",
+   "device": "bk:synth-mono",
+   "preset": "werk:baukasten/synth-mono-dnb-sub",
+   "knobs": {},
+   "strip": {"fader_db": 2, "pan": 0, "delay": -200, "duck": 0.5},
+   "why": "Starts between the kicks and moves in long steps while the break chatters."
+  },
+  {
+   "nr": 4,
+   "role": "stab",
+   "device": "bk:stab",
+   "preset": "werk:baukasten/stab-deep-dub",
+   "knobs": {"k6": 0.62, "k7": 0.66, "k18": 0.72},
+   "strip": {"fader_db": -3, "pan": -0.12, "delay": -200, "pcf": {"an": true, "modus": "hp", "freq": 260, "reso": 0.15}, "rev": -14},
+   "why": "The one long echo of the box: a single chord and then its repeats fill the next bars."
+  },
+  {
+   "nr": 5,
+   "role": "siren",
+   "device": "bk:dub-siren",
+   "preset": "werk:baukasten/dub-siren-slow-sweep",
+   "knobs": {"k15": 0.18},
+   "strip": {"fader_db": -3, "pan": 0.22, "delay": -200, "pcf": {"an": true, "modus": "hp", "freq": 180, "reso": 0.1}, "rev": -10},
+   "why": "Sounds rarely and dry of echo, a call before a change."
+  }
+ ],
+ "box_strip": {"fader_db": 3, "dist": 0.05, "komp": 0.18, "delay": -200, "delay_fb": 0.3, "rev": -9, "rev_decay": 1.6, "rev_lowcut": 350, "rev_highcut": 5500},
+ "patterns": [
+  {
+   "slot": 1,
+   "name": "thicket",
+   "role": "main",
+   "bars": 4,
+   "text": "muster 1 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0 | c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0\nnoten alt  1/16  . . . . . . a-2 . . c#-1 . . . . e4 c#0 | . . a-1 . . . . c#0 . . . c5 . . . g#5 | . . . . . . a-2 g-1 . . a-1 . . c#-1 . c#0 | . . a-1 . . . c#0 . . c#-1 . . . . g#5 g#5\nchance alt  1/16  . . . . . . 35 . . 45 . . . . 30 60 | . . 40 . . . . 50 . . . 30 . . . 45 | . . . . . . 55 35 . . 40 . . 40 . 50 | . . 45 . . . 40 . . 60 . . . . 70 40\nretrig alt  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . r8\nspur 2\nnoten kick 36  1/16  x... .... ..x. ....\nwerte vel@kick  1/16  110 . . . . . . . . . 98 . . . . .\nspur 3\nnoten sub  1/16  . . c1 ~ ~ ~ ~ ~ . . . . eb1 ~ ~ . | . . . . . . . . . . . . g1 ~ ~ ~ | . . c1 ~ ~ ~ ~ ~ . . . . eb1 ~ ~ . | . . . . bb1 ~ ~ ~ ~ ~ . . . . g1 ~\nwerte vel  1/16  . . 106 . . . . . . . . . 92 . . . | . . . . . . . . . . . . 96 . . . | . . 106 . . . . . . . . . 92 . . . | . . . . 100 . . . . . . . . . 90 .\nspur 4\nnoten stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . c3 . . . . .\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . 104 . . . . .\nspur 5\n"
+  },
+  {
+   "slot": 2,
+   "name": "second path",
+   "role": "variation",
+   "bars": 4,
+   "text": "muster 2 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 c0 c#0 d0 d#0 e0 f0 f#0 g0 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0 | c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 g#-1 a-1 a#-1 b-1\nnoten alt  1/16  . . c#0 . . . . c#0 . c#-1 . . . . . c#0 | . a-2 . . . . . c#0 . . . c5 . . . g#5 | . . a-1 . . . . c#0 . . g#5 . . e4 . . | . . . . . . a-2 . . c#-1 a-1 . . c#0 e4 g#5\nchance alt  1/16  . . 40 . . . . 50 . 30 . . . . . 55 | . 35 . . . . . 45 . . . 40 . . . 50 | . . 45 . . . . 40 . . 35 . . 30 . . | . . . . . . 50 . . 45 40 . . 55 40 60\nretrig alt  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . r8 | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . r9 r9\nspur 2\nnoten kick 36  1/16  x... .... ..x. ....\nwerte vel@kick  1/16  110 . . . . . . . . . 98 . . . . .\nspur 3\nnoten sub  1/16  . . c1 ~ ~ ~ . . . . . . g1 ~ ~ . | . . . . eb1 ~ ~ ~ ~ ~ . . . . . . | . . c1 ~ ~ ~ . . . . . . bb1 ~ ~ . | . . . . g1 ~ ~ ~ . . . . c1 ~ ~ .\nwerte vel  1/16  . . 106 . . . . . . . . . 92 . . . | . . . . 100 . . . . . . . . . . . | . . 106 . . . . . . . . . 92 . . . | . . . . 100 . . . . . . . 94 . . .\nspur 4\nnoten stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . eb3 . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . c3 . . . . .\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . 90 . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . 104 . . . . .\nspur 5\nnoten siren  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | c4 ~ ~ ~ ~ ~ . . . . . . . . . .\n"
+  },
+  {
+   "slot": 3,
+   "name": "edge",
+   "role": "intro",
+   "bars": 4,
+   "text": "muster 3 4bar\nspur 1  kit k6 .5 k8 .2 k9 .6 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0 | c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0\nnoten alt  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . e4 g#5\nchance alt  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 60 60\nspur 2\nspur 3\nspur 4\nnoten stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . c3 . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . 92 . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 5\nnoten siren  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | c4 ~ ~ ~ ~ ~ ~ ~ . . . . . . . . | . . . . . . . . . . . . . . . .\n"
+  },
+  {
+   "slot": 4,
+   "name": "closing in",
+   "role": "build",
+   "bars": 4,
+   "text": "muster 4 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0 | c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 e-2 f-2 f#-2 g-2 e-2 f-2 f#-2 g-2 | e-2 f-2 e-2 f-2 e-2 f-2 e-2 f-2 e-2 e-2 e-2 e-2 e-2 e-2 e-2 e-2\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 66 . 70 . 74 . 78 . 82 86 90 96 102 108 114 122\nretrig slice  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . r9 r9\nspur 2\nnoten kick 36  1/16  x... .... ..x. .... | x... .... ..x. .... | x... .... x... .... | x... x... x... ....\nwerte vel@kick  1/16  108 . . . . . . . . . 98 . . . . . | 108 . . . . . . . . . 98 . . . . . | 110 . . . . . . . 104 . . . . . . . | 108 . . . 110 . . . 114 . . . . . . .\nspur 3\nnoten sub  1/16  . . c1 ~ ~ ~ . . . . . . eb1 ~ ~ . | . . . . . . . . . . . . g1 ~ ~ ~ | . . c1 ~ ~ ~ . . . . . . . . . . | . . . . . . . . . . . . . . . .\nwerte vel  1/16  . . 102 . . . . . . . . . 94 . . . | . . . . . . . . . . . . 96 . . . | . . 100 . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 4\nnoten stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . c3 . . . . . | . . . . . . . . . . eb3 . . . . . | . . . . . . . . . . . . . . . .\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . 90 . . . . . | . . . . . . . . . . 104 . . . . . | . . . . . . . . . . . . . . . .\nspur 5\nnoten siren  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . c4 ~ ~ ~ ~ ~ ~ ~ | ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . . .\n"
+  },
+  {
+   "slot": 5,
+   "name": "blade out",
+   "role": "drop",
+   "bars": 4,
+   "text": "muster 5 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .56\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0 | c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0\nnoten alt  1/16  . . c#0 . . . a-2 . . c#-1 . . . . . c#0 | . . a-1 . . . . c#0 . . . . . . . g#5 | . a-2 . . . . c#0 g-1 . . a-1 . . c#-1 . . | . . a-1 . . . c#0 . . c#-1 . . . e4 g#5 g#5\nchance alt  1/16  . . 30 . . . 45 . . 50 . . . . . 60 | . . 40 . . . . 50 . . . . . . . 40 | . 35 . . . . 55 35 . . 40 . . 45 . . | . . 45 . . . 40 . . 50 . . . 55 60 50\nretrig alt  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . r8 | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . r8 r9\nspur 2\nnoten kick 36  1/16  x... .... ..x. ....\nwerte vel@kick  1/16  124 . . . . . . . . . 112 . . . . .\nnoten snare 38  1/16  .... x... .... x...\nwerte vel@snare  1/16  . . . . 98 . . . . . . . 94 . . .\nnoten open 46  1/16  ..x. ..x. ..x. ..x.\nwerte vel@open  1/16  . . 66 . . . 58 . . . 66 . . . 58 .\nspur 3\nnoten sub  1/16  . . c1 ~ ~ ~ ~ ~ . . . . c1 ~ eb1 ~ | ~ ~ . . g1 ~ ~ ~ . . . . bb1 ~ ~ ~ | . . c1 ~ ~ ~ ~ ~ . . . . c1 ~ eb1 ~ | ~ ~ . . f1 ~ ~ ~ . . . . eb1 ~ g1 ~\nwerte vel  1/16  . . 122 . . . . . . . . . 110 . 104 . | . . . . 112 . . . . . . . 116 . . . | . . 122 . . . . . . . . . 110 . 104 . | . . . . 116 . . . . . . . 108 . 104 .\nspur 4\nnoten stab  1/16  . . c3 . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . eb3 . . . . .\nwerte vel  1/16  . . 116 . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . 100 . . . . .\nspur 5\nnoten siren  1/16  . . . . . . . . . . . . . . . . | c4 ~ ~ ~ . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\n"
+  },
+  {
+   "slot": 6,
+   "name": "clearing",
+   "role": "break",
+   "bars": 4,
+   "text": "muster 6 4bar\nspur 1\nspur 2\nspur 3\nspur 4\nnoten stab  1/16  c3 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . eb3 . . . . . . . | . . . . . . . . . . . . . . . .\nwerte vel  1/16  110 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . 86 . . . . . . . | . . . . . . . . . . . . . . . .\nspur 5\nnoten siren  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . c4 ~ ~ ~ ~ ~ ~ ~ | . . . . . . . . . . . . . . . . | . . . . . . . . g4 ~ ~ ~ . . . .\n"
+  },
+  {
+   "slot": 7,
+   "name": "snag",
+   "role": "fill",
+   "bars": 1,
+   "text": "muster 7 1bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#5 g5 f#5 f5 e-2 e-2 e-2 e-2\nwerte vel  1/16  . . . . . . . . . . . . 82 94 108 124\nretrig slice  1/16  . . . . . . . . . . . . . . r9 r9\nspur 2\nnoten kick 36  1/16  x... .... .... ....\nwerte vel@kick  1/16  112 . . . . . . . . . . . . . . .\nspur 3\nnoten sub  1/16  . . c1 ~ ~ ~ . . . . . . . . . .\nspur 4\nspur 5\n"
+  },
+  {
+   "slot": 8,
+   "name": "bare bark",
+   "role": "contrast",
+   "bars": 4,
+   "text": "muster 8 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 ~ . . e-2 ~ . . . . a#-2 ~ c-1 ~ . . | e-1 ~ . . g#-1 ~ . . . . d0 ~ e0 ~ . . | c-2 ~ . . e-2 ~ . . . . a#-2 ~ c-1 ~ . . | e-1 ~ . . g#-1 ~ . . . . d0 ~ e0 ~ e4 g#5\nspur 2\nnoten kick 36  1/16  x... .... ..x. ....\nwerte vel@kick  1/16  118 . . . . . . . . . 106 . . . . .\nspur 3\nnoten sub  1/16  . . c1 ~ ~ ~ ~ ~ . . . . c1 ~ ~ ~ | . . . . . . . . . . . . . . . . | . . eb1 ~ ~ ~ ~ ~ . . . . eb1 ~ ~ ~ | . . . . g1 ~ ~ ~ ~ ~ ~ ~ . . . .\nwerte vel  1/16  . . 110 . . . . . . . . . 98 . . . | . . . . . . . . . . . . . . . . | . . 110 . . . . . . . . . 98 . . . | . . . . 106 . . . . . . . . . . .\nspur 4\nspur 5\n"
+  }
+ ],
+ "play": "Turn LIFE up on this machine after loading (a box cannot store it): its break rules swap slices only with slices of the same kind, so the backbeat stays. Keep sub, kick, stab and siren out of LIFE, or it rewrites the sub line as well. Beyond that: the break filter (k9 on track 1) for the way in, the echo feedback of the stab (k7) for the clearing.",
+ "agent": "Sixty four bars: 3 twice, 1 four times, 2 twice, 1 twice, 4 once, then 5 four times with 7 before the last repeat. The break is pattern 6 eight times, then 4 and 5. Answer his filter moves with the siren, never with more drums."
+}

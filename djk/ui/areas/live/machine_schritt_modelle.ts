@@ -36,7 +36,8 @@ export interface SchrittModell {
   /** The step the playing pass is at (0-based) or null. */
   laeufer(st: { muster: number; ab_beat: number }, zelle: Zelle, beat: number | null): number | null;
   /** One press on step `schritt` (1-based): the commands to run (empty: nothing changes) and the step as it is afterwards. */
-  aendere(a: { spur: Spur; slot: number; zelle: Zelle | null; l: number; schritt: number; art: Art; ton?: number }): { befehle: Befehle; jetzt: Sicht };
+  aendere(a: { spur: Spur; slot: number; zelle: Zelle | null; l: number; schritt: number; art: Art; ton?: number; vorgabeTon?: number }):
+    { befehle: Befehle; jetzt: Sicht };
 }
 
 const klemme = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
@@ -119,13 +120,13 @@ const taktModell: SchrittModell = {
   laenge: (z) => zellSchritte(z, 128) as number,
   lesen: (z, l) => (takt.trigsAusZelle(z ?? undefined, l) as (Trig | null)[]).map(taktSicht),
   laeufer: (st, z, beat) => laufSchritt(st, z, beat) as number | null,
-  aendere({ spur, slot, zelle, l, schritt, art, ton }) {
+  aendere({ spur, slot, zelle, l, schritt, art, ton, vorgabeTon }) {
     if (art === 'okt' || art === 'slide') throw new ProjFehler(409, 'art_nicht_unterstuetzt', { text: `a TAKT trig has no ${art}` });
     const z = zelle ?? TAKT_ZELLE(slot);
     if (euklidSchluessel(z) !== null) throw new ProjFehler(409, 'euklid_an', { text: 'euclid is on for this track: switch it off to edit trigs' });
     const i = schritt - 1, trig = (takt.trigsAusZelle(z, l) as (Trig | null)[])[i];
     const sb = schrittBeats(z);
-    const neu = { beat: i * sb, ...takt.trigVorgabe(z) };
+    const neu = { beat: i * sb, ...takt.trigVorgabe(z), ...(vorgabeTon === undefined ? {} : { ton: vorgabeTon }) };
     // the commands: a trig that goes is removed, a trig that changes is replaced by the same note with the new field (the id is new), a new trig is added
     const setze = (felder: Record<string, unknown>): { befehle: Befehle; jetzt: Sicht } => {
       const basis = trig ? { ...trig.note } : neu;

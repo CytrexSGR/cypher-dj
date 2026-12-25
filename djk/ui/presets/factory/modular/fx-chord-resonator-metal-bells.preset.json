@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Chord Resonator / Metal Bells",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-chord-resonator",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.7143,
+  "knob12": 0.5,
+  "knob3": 0.6566,
+  "knob4": 0.5,
+  "knob5": 0.6,
+  "knob6": 0.5,
+  "knob9": 0.0,
+  "knob7": 1.0,
+  "knob8": 0.35,
+  "knob10": 0.5739,
+  "knob11": 0.1
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "bandpass",
+  "charakter": [
+   "metallic",
+   "bright",
+   "wide"
+  ],
+  "genre": [
+   "techno",
+   "minimal",
+   "idm"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "Inharmonic all the way: hits turn into struck metal and bells in C, for industrial breaks."
+ },
+ "tags": [
+  "fx-chord-resonator"
+ ],
+ "notiz": "Built 2026-12-23, rendered against drum loops at 132, 145 and 170 BPM and measured; no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

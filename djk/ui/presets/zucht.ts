@@ -38,7 +38,7 @@ interface Satz { knobs: number[]; pins?: number[][] }
 export interface ZuchtErgebnis { children: { a: number; b: number; near: number; pins_of: number; distance: number; lufs: number; chord_db: number; values: number[] }[]; tried: number; clean: number; min_distance: number; strikes?: number; timed_out?: boolean }
 export interface ZuchtOptionen {
   speicher: PresetSpeicher; urteile: HoerbankUrteile; lager: EntwurfLager; graphenOrdner?: string;
-  graphen?: () => readonly Pick<GraphEintrag, 'name' | 'art' | 'kategorie' | 'anzeige' | 'verborgen'>[];
+  graphen?: () => readonly Pick<GraphEintrag, 'name' | 'art' | 'kategorie' | 'anzeige' | 'verborgen' | 'titel'>[];
   klingt?: () => boolean;                                      // a live set runs: breed on fewer cores
   laufe?: (a: ZuchtAuftrag) => Promise<ZuchtErgebnis>;         // tests replace the program
   surgeBreeder?: SurgeBreeder;                                 // tests replace the Surge program
@@ -113,9 +113,9 @@ export class Zucht {
   constructor(o: ZuchtOptionen) { this.o = o; }
 
   private ordner(): string { return this.o.graphenOrdner ?? standardOrdner(); }
-  private instrumente(): { name: string; titel: string; anzeige: boolean; drums: boolean }[] {
+  private instrumente(): { name: string; titel: string; named: boolean; drums: boolean }[] {
     return (this.o.graphen?.() ?? listeGraphen(this.ordner()).graphen).filter((g) => g.art === 'instrument' && g.verborgen !== true && !OHNE_KATEGORIE.includes(g.kategorie ?? ''))
-      .map((g) => ({ name: g.name, titel: g.anzeige ?? g.name, anzeige: g.anzeige !== undefined, drums: g.kategorie === 'drums' }));
+      .map((g) => ({ name: g.name, titel: g.titel ?? g.anzeige ?? g.name, named: g.titel !== undefined || g.anzeige !== undefined, drums: g.kategorie === 'drums' }));
   }
   /** Every readable preset of a device in the library (Baukasten or Surge), with whether it is a parent. */
   private bestand(geraet = 'baukasten'): { p: Preset; origin: 'werk' | 'nutzer'; urteil: string | null; elter: boolean }[] {
@@ -145,7 +145,7 @@ export class Zucht {
   // the name on the front panel, for a graph without a display name of its own
   private titel(name: string): string { const t = ladePanel(name, this.ordner())?.panel?.title; return typeof t === 'string' && t.trim() ? t.trim().slice(0, 40) : name; }
 
-  private effectGraphs(): { name: string; anzeige?: string }[] {
+  private effectGraphs(): { name: string; anzeige?: string; titel?: string }[] {
     return (this.o.graphen?.() ?? listeGraphen(this.ordner()).graphen).filter((g) => g.art === 'effekt' && g.verborgen !== true && !OHNE_KATEGORIE.includes(g.kategorie ?? ''));
   }
 
@@ -159,8 +159,8 @@ export class Zucht {
       return { graph, titel, eltern: n, bereit: true, fx: true, ...(n < ELTERN_MIN ? { vary: true as const } : {}) };
     };
     const all = [...EFFECT_PLUGINS.filter((g) => kept.has(g)).map((g) => zeile(g, geraetVon(g)?.titel ?? g)),
-      ...this.effectGraphs().filter((g) => kept.has(g.name)).map((g) => zeile(g.name, g.anzeige ?? this.titel(g.name)))];
-    // several graphs carry one title ("Cypher Space"): the graph name tells them apart
+      ...this.effectGraphs().filter((g) => kept.has(g.name)).map((g) => zeile(g.name, g.titel ?? g.anzeige ?? this.titel(g.name)))];
+    // a host effect and a graph may carry one title: the graph name tells them apart
     const twice = new Set(all.map((z) => z.titel).filter((t, i, l) => l.indexOf(t) !== i));
     return all.map((z) => (twice.has(z.titel) ? { ...z, titel: `${z.titel} (${z.graph})` } : z)).sort((a, b) => b.eltern - a.eltern || (a.titel < b.titel ? -1 : 1));
   }
@@ -169,7 +169,7 @@ export class Zucht {
   liste(): ZuchtZeile[] {
     const zahl = new Map<string, number>();
     for (const { p, elter } of this.bestand()) if (elter && p.graph) zahl.set(p.graph, (zahl.get(p.graph) ?? 0) + 1);
-    const aus = this.instrumente().filter((g) => zahl.has(g.name)).map((g) => ({ graph: g.name, titel: g.anzeige ? g.titel : this.titel(g.name), eltern: zahl.get(g.name) ?? 0, bereit: (zahl.get(g.name) ?? 0) >= ELTERN_MIN }));
+    const aus = this.instrumente().filter((g) => zahl.has(g.name)).map((g) => ({ graph: g.name, titel: g.named ? g.titel : this.titel(g.name), eltern: zahl.get(g.name) ?? 0, bereit: (zahl.get(g.name) ?? 0) >= ELTERN_MIN }));
     const surge = this.bestand(SURGE_GERAET).filter((x) => x.elter).length;
     if (surge > 0) aus.push({ graph: SURGE_GERAET, titel: SURGE_TITLE, eltern: surge, bereit: surge >= ELTERN_MIN });
     return [...aus.sort((a, b) => b.eltern - a.eltern || (a.titel < b.titel ? -1 : 1)), ...this.effects()];

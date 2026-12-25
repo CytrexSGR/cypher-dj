@@ -18,7 +18,7 @@ const MASTER_TITLE = 'Records the master after the limiter. Loop player cells th
 let orders = { auftraege: [], belegt: false };
 let lastSync = 0;
 const results = new Map();        // source -> { state: 'done' | 'refused', reason, short, track, cell }: what an ended order or a refused press shows for 4 s
-const seen = new Set();           // ids of ended orders that are already on a strip
+const seen = new Set();           // id:name of ended orders already on a strip (the ids start at 1 again after a server restart, the name has the time)
 const chosen = new Map();         // source -> { track?, tap? } of this page run (also when storage is blocked)
 let menu = null;                  // the open target menu: { node, source }
 
@@ -177,8 +177,8 @@ function draw(beat = letzterBeat) {
 export function showRecordOrders(f) {
   orders = { auftraege: f?.auftraege ?? [], belegt: !!f?.belegt };
   for (const a of orders.auftraege) {
-    if ((a.zustand !== 'fertig' && a.zustand !== 'gescheitert') || seen.has(a.id)) continue;
-    seen.add(a.id);
+    if ((a.zustand !== 'fertig' && a.zustand !== 'gescheitert') || seen.has(`${a.id}:${a.name}`)) continue;
+    seen.add(`${a.id}:${a.name}`);
     if (a.zustand === 'fertig' && a.titel) melde(`Loop “${a.titel}” recorded (${taktText(a.beats, proTaktJetzt())})`);
     show(a.quelle, a.zustand === 'fertig' ? { state: 'done', track: a.track, cell: a.zelle } : { state: 'refused', reason: a.grund, short: a.grund ?? 'failed' });
   }

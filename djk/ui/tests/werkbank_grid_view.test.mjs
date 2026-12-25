@@ -595,3 +595,132 @@ test('the look: the region takes the track colour, a tied step keeps its strengt
   assert.match(schritt, /\.sz\.halten \{\s*background: var\(--sz-halten-grund, /, 'the master reads the token');
   assert.match(css, /#werkbank \.w-rkopf, #werkbank \.w-werte \{[^}]*--chip-hoehe: 20px/, 'chips and keys of a head row have one height');
 });
+
+// ---- writes that must be computed from the answer of the one before (gestures faster than a round trip) ----
+// a server that really keeps what is written (notes and envelopes), so that a command computed from an old state shows
+function merkenderServer(p) {
+  let stand = structuredClone(p), n = 0;
+  attrappe.antworten['POST /proj/aendern'] = (k) => {
+    const q = structuredClone(stand), clips = q.spuren.flatMap((s) => s.clips);
+    for (const b of k.befehle) {
+      const c = clips.find((x) => x.id === b.clip_id);
+      if (b.befehl === 'noten_neu') c.noten.push(...b.noten.map((x) => ({ id: `neu${++n}`, ...x })));
+      else if (b.befehl === 'noten_loeschen') c.noten = c.noten.filter((x) => !b.ids.includes(x.id));
+      else if (b.befehl === 'noten_aendern') for (const a of b.noten) Object.assign(c.noten.find((x) => x.id === a.id), a);
+      else if (b.befehl === 'huellkurve_setzen') c.huellkurven = [...(c.huellkurven ?? []).filter((h) => h.ziel !== b.ziel), { ziel: b.ziel, punkte: b.punkte }];
+      else if (b.befehl === 'huellkurve_loeschen') c.huellkurven = (c.huellkurven ?? []).filter((h) => h.ziel !== b.ziel);
+      else if (b.befehl === 'clip_aendern') { if (b.loop_beats !== undefined) c.loop_beats = b.loop_beats; if (b.laenge_beats !== undefined) c.laenge_beats = b.laenge_beats; }
+      else if (b.befehl === 'werkbank_laenge' || b.takte !== undefined) q.loop = { an: true, von_beat: 0, bis_beat: b.takte * 4 };
+    }
+    stand = { ...q, rev: stand.rev + 1 };
+    return { j: { rev: stand.rev, projekt: structuredClone(stand) } };
+  };
+  return () => stand;
+}
+const lange = async () => { for (let i = 0; i < 8; i++) await ruhe(); };
+
+test('a sweep across a knob lane keeps every painted step, also when the answers come later than the pointer moves', async () => {
+  aufbau(projektMit([spuren().bass]));
+  attrappe.antworten['GET /seq/geraet'] = { j: { art: 'bk', regler: [{ nr: 2, name: 'Cutoff', vorgabe: 0.5 }], klaenge: [] } };
+  const stand = merkenderServer(projekt);
+  await zeigen();
+  const wahl = $w('r-lane-neu');
+  wahl.value = '2'; wahl.dispatch('change'); await ruhe();
+  const lane = () => alle('wert');
+  const zellen = [0, 1, 2, 3, 4].map((s) => lane().find((z) => Number(z.dataset.schritt) === s));
+  zellen[0].dispatch('pointerdown', { button: 0, clientY: 2 });
+  for (const z of zellen.slice(1)) z.dispatch('pointermove', { buttons: 1, clientY: 2 });
+  zellen.at(-1).dispatch('pointerup');
+  await lange();
+  const punkte = stand().spuren[0].clips[0].huellkurven.find((h) => h.ziel === 'geraet.k2').punkte;
+  assert.deepEqual(punkte.map((q) => [q.beat, q.wert]), [[0, 0.4], [1.25, 0]], 'steps 1 to 5 hold the painted value (knob 0.5 + 0.4)');
+  assert.ok(schreibt().length <= 2, `a sweep is not one history step per pointer move (${schreibt().length})`);
+});
+
+test('a second click on a step before the answer takes the note off again instead of stacking a second one', async () => {
+  aufbau(projektMit([spuren().drums]), { klaenge: KLAENGE });
+  const stand = merkenderServer(projekt);
+  await zeigen();
+  const z = zelle(36, 1);
+  z.dispatch('click'); z.dispatch('click');
+  await lange();
+  assert.deepEqual(stand().spuren[0].clips[0].noten.filter((n) => n.ton === 36 && n.beat === 0.25), []);
+  assert.deepEqual(schreibt().map((s) => s.koerper.befehle[0].befehl), ['noten_neu', 'noten_loeschen']);
+});
+
+test('Alt and an arrow twice before the answer move the selected note twice, not only once', async () => {
+  const s = spuren().bass;
+  s.clips[0].noten = [{ id: 'a', beat: 0, laenge: 0.25, ton: 40, vel: 100 }, { id: 'b', beat: 0, laenge: 0.25, ton: 45, vel: 100 }];
+  aufbau(projektMit([s]));
+  const stand = merkenderServer(projekt);
+  await zeigen();
+  const host = $w('noten');
+  zelle(40, 0).dispatch('click', { ctrlKey: true });
+  host.dispatch('keydown', { key: 'ArrowUp', altKey: true });
+  host.dispatch('keydown', { key: 'ArrowUp', altKey: true });
+  await lange();
+  assert.deepEqual(stand().spuren[0].clips[0].noten.map((n) => [n.id, n.ton]), [['a', 42], ['b', 45]]);
+});
+
+test('a knob lane sweep whose waiting write is dropped (the project changed elsewhere) goes on painting after the reload', async () => {
+  aufbau(projektMit([spuren().bass]));
+  attrappe.antworten['GET /seq/geraet'] = { j: { art: 'bk', regler: [{ nr: 2, name: 'Cutoff', vorgabe: 0.5 }], klaenge: [] } };
+  let antworte;
+  attrappe.antworten['POST /proj/aendern'] = { code: 409, j: new Promise((ok) => { antworte = ok; }) };
+  await zeigen();
+  const wahl = $w('r-lane-neu');
+  wahl.value = '2'; wahl.dispatch('change'); await ruhe();
+  const zelleAn = (s) => alle('wert').find((z) => Number(z.dataset.schritt) === s);
+  zelleAn(0).dispatch('pointerdown', { button: 0, clientY: 2 });
+  zelleAn(1).dispatch('pointermove', { buttons: 1, clientY: 2 });   // waits behind the first write
+  const stand = merkenderServer(projekt);
+  antworte({ fehler: 'rev_veraltet' });
+  await lange();
+  zelleAn(4).dispatch('pointermove', { buttons: 1, clientY: 2 });
+  zelleAn(4).dispatch('pointerup');
+  await lange();
+  const punkte = stand().spuren[0].clips[0].huellkurven?.find((h) => h.ziel === 'geraet.k2')?.punkte ?? [];
+  assert.deepEqual(punkte.map((q) => [q.beat, q.wert]), [[0, 0], [1, 0.4], [1.25, 0]], 'the step painted after the refusal is written');
+});
+
+test('Delete, a NOTES key and Ctrl+D act on the notes selected at the press, also when the selection changes before their turn', async () => {
+  for (const [taste, erwartet] of [
+    [{ key: 'Delete' }, [['b', 0, 45]]],
+    [{ key: 'ArrowUp', altKey: true }, [['a', 0, 41], ['b', 0, 45]]],
+    [{ key: 'd', ctrlKey: true }, [['a', 0, 40], ['b', 0, 45], [null, 0.25, 40]]],
+  ]) {
+    const s = spuren().bass;
+    s.clips[0].noten = [{ id: 'a', beat: 0, laenge: 0.25, ton: 40, vel: 100 }, { id: 'b', beat: 0, laenge: 0.25, ton: 45, vel: 100 }];
+    aufbau(projektMit([s]));
+    const stand = merkenderServer(projekt);
+    const echt = attrappe.antworten['POST /proj/aendern'];
+    let los, erste = true;
+    const tor = new Promise((ok) => { los = ok; });
+    attrappe.antworten['POST /proj/aendern'] = (k) => { const a = echt(k); if (!erste) return a; erste = false; return { j: tor.then(() => a.j) }; };
+    await zeigen();
+    const host = $w('noten');
+    zelle(45, 8).dispatch('click'); await ruhe();   // another write is on its way
+    zelle(40, 0).dispatch('click', { ctrlKey: true });
+    host.dispatch('keydown', taste);
+    host.dispatch('keydown', { key: 'Escape' });
+    zelle(45, 0).dispatch('click', { ctrlKey: true });   // another note is selected before the answer
+    los();
+    await lange();
+    const noten = stand().spuren[0].clips[0].noten.filter((n) => n.beat < 1);
+    assert.deepEqual(noten.map((n) => [n.id.startsWith('neu') ? null : n.id, n.beat, n.ton]), erwartet, taste.key);
+  }
+});
+
+test('Delete right after Ctrl+D, before the answer, removes the copy, not the original', async () => {
+  const s = spuren().bass;
+  s.clips[0].noten = [{ id: 'a', beat: 0, laenge: 0.25, ton: 40, vel: 100 }];
+  aufbau(projektMit([s]));
+  const stand = merkenderServer(projekt);
+  await zeigen();
+  const host = $w('noten');
+  zelle(40, 0).dispatch('click', { ctrlKey: true });
+  host.dispatch('keydown', { key: 'd', ctrlKey: true });
+  host.dispatch('keydown', { key: 'Delete' });
+  await lange();
+  assert.deepEqual(stand().spuren[0].clips[0].noten.map((n) => [n.id, n.beat]), [['a', 0]]);
+});

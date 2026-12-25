@@ -6,11 +6,13 @@
 // Every other control (RB-338, Surge) moves the display at once and sends nothing until the end of the gesture (panel.js calls adapter.ende): ONE
 // spur_aendern goes out with the whole device and the new values: one write, one undo step, and the graph instance of the track stays (the general path of spur_aendern).
 import { bkSpuren } from '../bk_slot.js';
+import { knownTitle } from '../device_names.js';
 import { baueFrontplatte, steuerungen, parameterVon } from '../panel.js';
 import { bestaetige } from '../dock/bestaetigen.js';
 import { baueKopf, spurBeschreibung, tagVonGraph } from '../panel_kopf.js';
 import { parameterNachName } from '../panel_display.js';
 import { wendePresetAn } from './preset_apply.js';
+import { baueExternMidi } from './external_midi.js';
 import { surgeAnzeige, surgeNorm } from '../surge_adapter.js';
 import { modAnzeigeAnschluss, normModWert } from '../mod_display.js';
 import { bindeModulation } from './modulation_view.js';
@@ -31,16 +33,19 @@ export const GERAET_TEXT = {
   fehler: 'The device panel could not be loaded',
 };
 
-/** 'bk:<graph>' | 'rb338' | 'surge' | null: what a device view needs to be rebuilt for. Plug-in hosts, kit, rack and audio have no view here. */
+/** 'bk:<graph>' | 'rb338' | 'surge' | 'ext:<device>:<controllers>' | null: what a device view needs to be rebuilt for. Plug-in hosts, kit, rack and audio have no view here. */
 export function geraetSchluessel(g) {
   if (istSurge(g)) return 'surge';
+  if (g?.art === 'external') return `ext:${g.device}:${(g.cc ?? []).join(',')}`;
   if (g?.art !== 'intern') return null;
   if (g.name === 'bk') return `bk:${g.graph}`;
   return g.name === 'rb338' ? 'rb338' : null;
 }
 const istSurge = (g) => g?.art === 'wirt' && g.name === 'surge' && !g.plugin;
 export const kannGeraetAnsicht = (spur) => geraetSchluessel(spur?.geraet) !== null;
-const anfrage = (g) => (istSurge(g) ? '/geraete/panel?art=surge' : g.name === 'bk' ? `/geraete/panel?art=bk&graph=${encodeURIComponent(g.graph)}` : '/geraete/panel?art=rb338');
+/** The panel request of a device with a view. */
+export const panelAnfrage = (g) => (g?.art === 'external' ? `/geraete/panel?art=external&device=${encodeURIComponent(g.device)}${g.cc ? `&cc=${g.cc.join(',')}` : ''}`
+  : istSurge(g) ? '/geraete/panel?art=surge' : g.name === 'bk' ? `/geraete/panel?art=bk&graph=${encodeURIComponent(g.graph)}` : '/geraete/panel?art=rb338');
 
 /**
  * The panel adapter of one track. `parameter` is the table of GET /geraete/panel (vorgabe per name). set() keeps the value locally, ende() sends the
@@ -91,7 +96,7 @@ export function spurAdapter(ctx, spur, parameter = [], opt = {}) {
   let abgelehnt = false;                  // a 33rd name was refused during the running gesture
   const angezeigt = new Map();   // param -> value shown until the server answered
   const offen = new Set();       // params set by the running gesture, not sent yet (the release path)
-  const bk = typeof schluessel === 'string' && schluessel.startsWith('bk:');
+  const bk = typeof schluessel === 'string' && (schluessel.startsWith('bk:') || schluessel.startsWith('ext:'));   // hardware knobs have the same live rows
   // the slot is the running number among the bk tracks by ascending nr (bkSlot in project/model.ts), read from the project as it is NOW: a bk track
   // beyond BK_LIVE_SLOTS would have no core row, its knobs take the release path (one spur_aendern); a track the project does not list yet keeps the live path
   const slotLive = () => {
@@ -356,7 +361,7 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
     jetzt = { spurId: spur.id, schluessel: geraetSchluessel(g), fp: null, adapter: null, nr };
     abmelden?.(); abmelden = zeilenAbo(zeileBewegt);
     text(GERAET_TEXT.laedt);
-    const r = await ctx.holeGet(anfrage(g));
+    const r = await ctx.holeGet(panelAnfrage(g));
     if (nr !== zaehler) return;   // another track or none was opened meanwhile
     const j = r?.j;
     if (r?.status !== 200 || !j) { jetzt.fehler = true; text(`${GERAET_TEXT.fehler}: ${j?.text ?? j?.fehler ?? `HTTP ${r?.status ?? 'none'}`}`); return; }
@@ -393,7 +398,7 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
     };
     const kopf = (kz) => {
       kopfHandle = kopfBauer(kz, {
-        titel: j.panel.title ?? spur.name, akzent: j.panel.akzent, geraet,
+        titel: knownTitle(geraet.graph) ?? j.panel.title ?? spur.name, akzent: j.panel.akzent, geraet,
         register: () => register,
         aktiv: () => zuletzt.get(spur.id) ?? '',
         melde,
@@ -411,14 +416,16 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
     jetzt.adapter = adapter;
     const jetztMs = () => globalThis.performance?.now?.() ?? Date.now();
     // what the instrument itself sounds like, in front of trim and inserts: its waveform above the panel, its spectrum behind a filter curve
-    const heard = Number.isInteger(spur.nr) ? `spur/${spur.nr}:pre` : null;
+    const heard = Number.isInteger(spur.nr) && g.art !== 'external' ? `spur/${spur.nr}:pre` : null;   // hardware sounds on its input, not in the track: nothing to draw here
     jetzt.wave?.destroy();
     jetzt.wave = heard && pageTapFeed() ? createWave(wurzel,{ tap: heard, label: `${spur.name} · THE INSTRUMENT, BEFORE TRIM AND INSERTS`, size: opt.breit === true ? 'large' : 'compact', front: true }) : null;
     jetzt.fp = baueFrontplatte(wurzel, { panel: j.panel, steckfeld: j.steckfeld, ...(heard ? { spektrum: { tap: heard } } : {}),
-...(!istSurge(g) ? { modKnopf: (pn) => bkModKnopf(ctx.st?.projekt, spur.id, pn, adapter.get(pn) ?? 0.5, jetztMs()) } : {}), regler: reglerBereiche(j.parameter), parameter: g.name === 'bk' ? undefined : parameterNachName(j.parameter), adapter, dokument: d, kopf: istSurge(g) ? undefined : kopf, breit: opt.breit === true,
+...(!istSurge(g) ? { modKnopf: (pn) => bkModKnopf(ctx.st?.projekt, spur.id, pn, adapter.get(pn) ?? 0.5, jetztMs()) } : {}), regler: reglerBereiche(j.parameter), parameter: g.name === 'bk' ? undefined : parameterNachName(j.parameter), adapter, dokument: d, kopf: istSurge(g) || g.art === 'external' ? undefined : kopf, breit: opt.breit === true,
       ...(lernen ? { lernen: lernen.stand(), beiLernen: (pfad) => lernen.lerne(pfad), beiVergessen: (pfad) => lernen.vergiss(pfad) } : {}),
       ...(typeof opt.beiSeite === 'function' ? { beiSeite: (id) => opt.beiSeite(spur.id, id) } : {}) });
     if (jetzt.wave) wurzel.prepend?.(jetzt.wave.node);   // the panel build empties its host: the picture goes back to the top
+    jetzt.midi = null;
+    if (g.art === 'external') { jetzt.midi = baueExternMidi(d, ctx, spur.id); wurzel.append(jetzt.midi.node); }   // channel, transpose, offset, program, controller numbers: folded until opened
     jetzt.kopfNeu = () => kopfHandle?.neu();   // Surge has no preset header
     // modulation view (modulation_view.js): the MOD button, the table, the badges and rings on the knobs; Baukasten tracks only. The sources and targets come from the
     // graph (GET /graphen/modulation_katalog), the factory list from GET /graphen/modulation; without them the panel stays as it was.
@@ -441,7 +448,7 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
     zeige(spur) {
       if (!spur || !kannGeraetAnsicht(spur)) { if (jetzt) weg(); return false; }
       const schluessel = geraetSchluessel(spur.geraet);
-      if (jetzt && jetzt.spurId === spur.id && jetzt.schluessel === schluessel) { jetzt.fp?.aktualisiere(); jetzt.mod?.aktualisiere(); return true; }
+      if (jetzt && jetzt.spurId === spur.id && jetzt.schluessel === schluessel) { jetzt.fp?.aktualisiere(); jetzt.mod?.aktualisiere(); jetzt.midi?.refresh(); return true; }
       if (jetzt) weg();
       baue(spur).catch((e) => { if (jetzt) jetzt.fehler = true; text(`${GERAET_TEXT.fehler}: ${e.message}`); });
       return true;

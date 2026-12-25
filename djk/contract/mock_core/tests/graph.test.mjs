@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { fahre } from '../sequences_fast.mjs';
 import { arbeitsbestand, sende, erwarte, q } from './help.mjs';
 import { SLOTS } from '../graph.mjs';
-import { pultPlaces } from '../../pult.ts';
+import { pultChainExtraSlots, pultPlaces } from '../../pult.ts';
 
 const gruen = (r) => assert.ok(r.ok, r.fehler.join('\n'));
 const cfg = { arbeitsbestand: arbeitsbestand() };
@@ -22,7 +22,7 @@ test('graph: /k/graph/frage from andreas answers one /e/graph per slot, all empt
   ], { cfg });
   gruen(r);
   const g = r.log.filter((m) => m.adresse === '/e/graph');
-  assert.equal(g.length, pultPlaces + SENDS_MIT_GRAPH + 1 + 7);   // the place strips, fx/3, fx/4, master, 7 instrument streams
+  assert.equal(g.length, pultPlaces + SENDS_MIT_GRAPH + 1 + 7 + pultChainExtraSlots.length);   // place strips, fx/3, fx/4, master, 7 instrument streams, chain slots 2..4
   assert.deepEqual(g.map((m) => m.werte[0]), osc.werte.graph_platz.liste);
   assert.ok(g.every((m) => m.werte[1] === ''));
 });
@@ -38,7 +38,7 @@ test('graph: a bad quelle gets 6 ausserhalb_bereich and no /e/graph', () => {
 
 test('graph: the slot list equals osc.json graph_platz', () => {
   assert.deepEqual(SLOTS, osc.werte.graph_platz.liste);
-  assert.equal(SLOTS.length, pultPlaces + SENDS_MIT_GRAPH + 1 + 7);
+  assert.equal(SLOTS.length, pultPlaces + SENDS_MIT_GRAPH + 1 + 7 + pultChainExtraSlots.length);
 });
 
 // D4 latency rule of /k/kanal/graph (mirrors core net_erz.cpp): the channel inserts take an effect graph with up to 128 samples of latency (uncompensated),
@@ -75,6 +75,25 @@ test('graph: /k/kanal/graph keeps the other refusals: no input node, unknown gra
   grund('deck/1', 'unbekannt', 'pruefung');
   grund('erz/2', 'frei', 'ausserhalb_bereich');
   grund('deck/1', 'Gross', 'ausserhalb_bereich');
+});
+
+// Effect chains: deck/1 and deck/1.2 .. .4 are one chain, their latencies add up; /zustand/chain reports one message per slot.
+test('chain: the latencies of the slots of one strip add up, another strip has its own sum, the master takes none', () => {
+  const ok = fahre([sende(1000, laden(60, 'deck/1', 'kurz')), sende(2000, laden(61, 'deck/1.2', 'kurz')), sende(3000, laden(62, 'deck/2.4', 'grenze')),
+    sende(4000, laden(63, 'deck/1', 'grenze')), erwarte(6000, q(63, 'andreas', 6, null, 'latenz')), erwarte(6000, q(62, 'andreas', 3))], { cfg: { ...cfg, graphen } });
+  gruen(ok);
+  assert.ok(ok.log.some((m) => m.adresse === '/e/graph' && m.werte[0] === 'deck/1.2' && m.werte[1] === 'kurz'));
+  const m = fahre([sende(1000, laden(64, 'master.2', 'kurz')), erwarte(3000, q(64, 'andreas', 6, null, 'latenz'))], { cfg: { ...cfg, graphen } });
+  gruen(m);
+});
+
+test('chain: a slot with a graph is reported per slot, and once more when the chain is empty', () => {
+  const r = fahre([sende(1000, laden(65, 'pad/2.3', 'frei')), sende(60000, laden(66, 'pad/2.3', '')), erwarte(62000, q(66, 'andreas', 3))], { cfg: { ...cfg, graphen } });
+  gruen(r);
+  const z = r.log.filter((x) => x.adresse === '/zustand/chain');
+  assert.ok(z.length >= 3 * 4, `at load, periodically and after removal: ${z.length}`);
+  assert.equal(z.length % 4, 0);
+  assert.deepEqual(z.slice(0, 4).map((x) => x.werte.slice(0, 5)), [1, 2, 3, 4].map((slot) => ['pad/2', 0, slot, 1, 1]));
 });
 
 test('graph: an empty name takes the graph off and the mirror says so', () => {

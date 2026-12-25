@@ -85,8 +85,8 @@ def pruefe_kit(ordner: Path) -> str | None:
         j = json.loads((ordner / "kit.json").read_text())
     except (OSError, ValueError) as e:
         return f"kit.json: {e}"
-    if not isinstance(j, dict) or j.get("schema") not in (1, 2):
-        return "kit.json: schema is not 1 or 2"
+    if not isinstance(j, dict) or j.get("schema") not in (1, 2, 3):   # 3 adds pad defaults, humanize and round-robin groups: read by the core alone
+        return "kit.json: schema is not 1, 2 or 3"
     schema = j["schema"]
     klaenge = j.get("klaenge")
     if not isinstance(klaenge, list) or not klaenge:
@@ -250,9 +250,12 @@ LOOP_BEATS = (1, 2, 4, 8, 16, 32)
 LOOP_BEAT_FRAMES = 22500  # loops.ts:15, loop.cpp: 128 BPM at 48 kHz
 
 
-def schreibe_loop(wurzel: Path, name: str, beats: int, x: np.ndarray, quelle: str) -> str:
+def schreibe_loop(wurzel: Path, name: str, beats: int, x: np.ndarray, quelle: str, titel: str | None = None,
+                  data: dict | None = None) -> str:
     """Writes loop `name` in the core's loop format (loop_build.py:43-55): loop.json schema 1 plus loop.f32 (interleaved
-    float32 stereo, beats * 22500 frames). "neu", or "behalten" when the folder exists. Refuses what the core refuses."""
+    float32 stereo, beats * 22500 frames). "neu", or "behalten" when the folder exists. Refuses what the core refuses.
+    `titel` is the name a person reads in the loop list (loops.ts); `data` are further keys that describe the loop.
+    The core looks at neither."""
     if not re.fullmatch(r"[a-z0-9_-]{1,32}", name):
         raise ValueError(f"loop name {name!r}: allowed is [a-z0-9_-]{{1,32}}")
     if beats not in LOOP_BEATS:
@@ -267,6 +270,6 @@ def schreibe_loop(wurzel: Path, name: str, beats: int, x: np.ndarray, quelle: st
     def schreibe(tmp: Path) -> None:
         (tmp / "loop.f32").write_bytes(x.tobytes())
         (tmp / "loop.json").write_text(json.dumps(
-            {"schema": 1, "name": name, "beats": beats, "bpm": 128, "frames": frames, "datei": "loop.f32",
-             "quelle": quelle, "erstellt": time.strftime("%Y-%m-%d %H:%M")}, indent=1) + "\n")
+            {**(data or {}), "schema": 1, "name": name, "beats": beats, "bpm": 128, "frames": frames, "datei": "loop.f32",
+             "quelle": quelle, "erstellt": time.strftime("%Y-%m-%d %H:%M"), **({"titel": titel} if titel else {})}, indent=1) + "\n")
     return _veroeffentliche(wurzel, name, schreibe)

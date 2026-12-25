@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import os from 'node:os';
 import { aufbau } from './support/output_setup.mjs';
 import { warteBis } from './support/proj_context.mjs';
 import { alsAntwort } from '../areas/proj/output.ts';
@@ -470,4 +471,18 @@ test('cover without abgabe: the master gets its copy, nothing else changes', asy
   assert.equal(r.code, 200, JSON.stringify(r.body));
   assert.equal(r.body.cover, r.body.datei.replace(/\.wav$/, '.cover.png'));
   assert.equal('abgaben' in r.body, false);
+});
+
+test('a cover copy that fails is said in the answer, not only in the journal: the export itself stays', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-cover-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const ffmpeg = path.join(dir, 'ffmpeg');                     // stands for the loudness run: it takes the cover away between render and copy
+  const a = await mitMeta(t, { opt: { ffmpeg: [ffmpeg] } });
+  const bild = mitBild(a);
+  fs.writeFileSync(ffmpeg, `#!/bin/sh\nrm -f '${bild}'\nexit 1\n`, { mode: 0o755 });
+  await a.vorbei([{ befehl: 'abgabe_meta_setzen', cover: bild }]);
+  const r = await ruf(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 8 }));
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.equal('cover' in r.body, false);
+  assert.match(r.body.cover_fehler, /could not be written: ENOENT/);
 });

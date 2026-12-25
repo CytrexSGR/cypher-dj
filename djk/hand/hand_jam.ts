@@ -25,9 +25,10 @@ const ungueltig = (text: string): Antwort => fehlerAntwort(400, 'argument_unguel
 const istText = (x: unknown): x is string => typeof x === 'string' && x.trim() !== '';
 const istSpurNr = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 1;
 
-// The instrument text of the tool as the device of a project command: bk:<graph>, kit:<name>, rb338, surge[:<patch>]
+// The instrument text of the tool as the device of a project command: bk:<graph>, kit:<name>, rb338, surge[:<patch>], ext:<device> (hardware)
 export function geraetVon(text: unknown): { geraet: Json; name: string } | null {
   if (typeof text !== 'string') return null;
+  if (text.startsWith('ext:') && text.length > 4) return { geraet: { art: 'external', device: text.slice(4), parameter: {} }, name: text.slice(4) };
   if (text === 'rb338') return { geraet: { art: 'intern', name: 'rb338' }, name: 'RB338' };
   if (text === 'surge') return { geraet: { art: 'wirt', name: 'surge' }, name: 'Surge' };
   const m = /^(bk|kit|surge):(.+)$/.exec(text);
@@ -86,7 +87,7 @@ function pruefe(p: Json): Antwort | null {
   if (p.spur !== undefined) {
     if (p.instrument === undefined && p.muster === undefined && p.stumm === undefined) return ungueltig('spur: give instrument, muster or stumm');
     if (p.muster !== undefined && p.stumm !== undefined) return ungueltig('muster and stumm in one call: one step at a time');
-    if (p.instrument !== undefined && geraetVon(p.instrument) === null) return ungueltig('instrument: bk:<graph>, kit:<name>, rb338 or surge:<patch> expected');
+    if (p.instrument !== undefined && geraetVon(p.instrument) === null) return ungueltig('instrument: bk:<graph>, kit:<name>, rb338, surge:<patch> or ext:<device> expected');
     if ((p.bezeichnung !== undefined || p.ueberschreiben !== undefined) && p.muster === undefined) return ungueltig('bezeichnung and ueberschreiben belong to muster');
     if (pruefen && p.muster === undefined) return ungueltig('pruefen belongs to muster');
     if (pruefen && p.instrument !== undefined) return ungueltig('pruefen writes nothing: not together with instrument (it would make the track)');
@@ -211,7 +212,7 @@ export const WERKZEUGE_JAM: Werkzeug[] = [
     + 'Calls (one per call): {} reads the module (name, tempo, loop length, transport, take and jam bar, per track: number, name, instrument, source strudel/hand/leer, '
     + 'code or note count, label, author, pending change; the scenes and which one sounds); without an open module it says so. '
     + '{neu: name, tempo?, vorlage?} creates and opens a workbench module (vorlage techno-130-start), refused with live_laeuft while the live set sounds. '
-    + '{spur: n, instrument: bk:<graph> | kit:<name> | rb338 | surge:<patch>, name?} adds track n (the next free number) or changes the instrument of track n (1 to 8; a ninth is spur_voll; '
+    + '{spur: n, instrument: bk:<graph> | kit:<name> | rb338 | surge:<patch> | ext:<device>, name?} (ext: a hardware instrument of the human, by the name it was set up with; it has no knobs for words like lpf, its controllers are k1 to k8) adds track n (the next free number) or changes the instrument of track n (1 to 8; a ninth is spur_voll; '
     + 'a Surge track without its host is wirt_fehlt, start it with instrumente {produktion}). '
     + '{spur: n, muster: code, bezeichnung?, ueberschreiben?} writes a Strudel pattern into track n (label every write); answers takt_ab (the bar it lands on, null with sofort true when the transport stands), '
     + 'periode_takte, loop_takte, naht, ohne_ziel, hinweise (Strudel warnings such as a skipped arithmetic on a control pattern: the pattern plays unchanged there; then up to 3 hints on the step map '
@@ -234,9 +235,9 @@ export const WERKZEUGE_JAM: Werkzeug[] = [
     inputSchema: { type: 'object', additionalProperties: false, properties: {
       neu: { type: 'string', description: 'create and open a workbench module of this name' },
       tempo: { type: 'number', description: 'with neu: project tempo in BPM, set after the module is created' },
-      vorlage: { type: 'string', description: 'with neu: a module template, techno-130-start (Drums 909 and Bass Banddrive, 4 bars, 130 BPM)' },
+      vorlage: { type: 'string', description: 'with neu: a module template, techno-130-start (Drums 909 and Band Drive Bass, 4 bars, 130 BPM)' },
       spur: { type: 'integer', minimum: 1, maximum: MAX_SPUREN, description: 'track number 1 to 8, in the order of the tracks of jam {}' },
-      instrument: { type: 'string', description: 'with spur: bk:<graph>, kit:<name>, rb338 or surge:<patch>; track n = count + 1 is added, an existing n gets the new instrument' },
+      instrument: { type: 'string', description: 'with spur: bk:<graph>, kit:<name>, rb338, surge:<patch> or ext:<device>; track n = count + 1 is added, an existing n gets the new instrument' },
       name: { type: 'string', description: 'with spur and instrument: the track name (default: from the instrument)' },
       muster: { type: 'string', description: 'with spur: Strudel code of the pattern (at most 8192 characters)' },
       bezeichnung: { type: 'string', description: 'with muster: a short label of this write, shown to the person and kept in the jam log' },

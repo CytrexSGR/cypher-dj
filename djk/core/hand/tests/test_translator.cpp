@@ -156,6 +156,32 @@ FALL(stufen_taste_nur_beim_druck_cc_und_note) {
   PRUEFE_GLEICH(ein(0x80, 51, 64), 0);    // note-off
 }
 
+FALL(hold_reports_press_and_release) {
+  // "hold": the control is on while the button or pad is held; press and release are both reported, unlike a toggle or a stepped button
+  const char* const M = R"({"version":1,"geraet":"h","quelle_port":"q","ziel_port":"z","eintraege":[
+    {"nachricht":{"typ":"note","kanal":1,"nr":60},"ziel":"deck/1/bk/11","art":"taste","hold":true},
+    {"nachricht":{"typ":"cc","kanal":1,"nr":61},"ziel":"deck/1/kill/tief","art":"taste","hold":true}]})";
+  auto m = std::make_unique<Mapping>();
+  Fehler f;
+  PRUEFE(lade(M, stellwerk::ReglerTabelle(), m.get(), &f));
+  Uebersetzer u(m.get());
+  Ausgabe x{};
+  auto ein = [&](uint8_t s, uint8_t a, uint8_t b) {
+    const uint8_t d[3] = {s, a, b};
+    return u.ereignis(d, 3, 0, 0, 256, &x);
+  };
+  PRUEFE_GLEICH(ein(0x90, 60, 100), 1);
+  PRUEFE(x.art == AusgabeArt::regler_hold && x.wert == 1 && x.eintrag == 0);
+  PRUEFE_GLEICH(ein(0x80, 60, 0), 1);
+  PRUEFE(x.art == AusgabeArt::regler_hold && x.wert == 0);
+  PRUEFE_GLEICH(ein(0x90, 60, 0), 1);    // note-on with velocity 0 is a release too
+  PRUEFE(x.art == AusgabeArt::regler_hold && x.wert == 0);
+  PRUEFE_GLEICH(ein(0xB0, 61, 127), 1);
+  PRUEFE(x.art == AusgabeArt::regler_hold && x.wert == 1 && x.eintrag == 1);
+  PRUEFE_GLEICH(ein(0xB0, 61, 0), 1);
+  PRUEFE(x.art == AusgabeArt::regler_hold && x.wert == 0);
+}
+
 FALL(kanal_0_trifft_jeden_kanal_exakt_gewinnt) {
   const char* const M = R"({"version":1,"geraet":"k","quelle_port":"q","ziel_port":"z","eintraege":[
     {"nachricht":{"typ":"cc","kanal":0,"nr":1},"ziel":"deck/1/fader","art":"absolut"},

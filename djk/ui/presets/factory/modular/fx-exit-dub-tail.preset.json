@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "name": "Exit / Dub Tail",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-exit",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 1.0,
+  "knob3": 0.0,
+  "knob4": 0.3207,
+  "knob5": 0.9,
+  "knob6": 0.65,
+  "knob7": 0.25,
+  "knob8": 1.0
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "dub",
+  "charakter": [
+   "deep",
+   "dark",
+   "wet"
+  ],
+  "genre": [
+   "dub",
+   "dnb",
+   "hypnotic"
+  ],
+  "einsatz": [
+   "transition",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Eight bars of dark echo in a room: a long dub goodbye that stays under whatever comes next."
+ },
+ "tags": [
+  "fx-exit"
+ ],
+ "notiz": "Measured by rendering against drums, bass and a chord at 145 BPM, Quick Swap at 172 (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

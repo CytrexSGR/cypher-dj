@@ -151,8 +151,11 @@ export function baueBeatFxBild(host, quelle, { feed = pageFeed(), tapFeed = page
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Beat FX on the beat grid: computed model over the measured envelope of the channel');
   const text = mk('div', 'bfx-text'), measured = mk('div', 'bfx-measured'), wetHost = mk('div', 'bfx-wet');
-  top.append(head, mk('span', 'bfx-key bfx-key-computed', 'computed'), mk('span', 'bfx-key bfx-key-measured', 'measured'));
-  root.append(top, wetHost, canvas, text, measured);
+  // the legend right above the picture it explains: white and grey mean something else in the measured picture of the sample tap above it
+  const keys = mk('div', 'bfx-keys');
+  top.append(head);
+  keys.append(mk('span', 'bfx-key bfx-key-computed', 'computed'), mk('span', 'bfx-key bfx-key-measured', 'measured'));
+  root.append(top, wetHost, keys, canvas, text, measured);
   host.append(root);
 
   // the measured picture of the echo and reverb types; built for the kind the unit has, its point follows the channels and the routing

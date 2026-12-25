@@ -279,6 +279,13 @@ export function katalogFehler(this: Oberflaeche, e: unknown, a: http.ServerRespo
   this.json(a, 500, { fehler: 'katalog_abfrage', text: (e as Error).message });
 }
 // Sets (Plan 2026-10-03-sets-mit-tracks). Kein Kern-Befehl; Dateien unter opt.sammlungen.
+// What the page shows for a refusal of collection.ts (its codes are contract names)
+const SET_TEXTS: Record<string, string> = {
+  name_ungueltig: 'a set or list name needs 1 to 80 characters', unbekannt: 'there is no such set or list',
+  liste_busy: 'another change to this list was being written; try again', json_kaputt: 'the file of this set or list is damaged',
+  art_unbekannt: 'that kind of entry or list is not known', art_passt_nicht_zur_liste: 'that kind of entry does not go into this list',
+  posten_unbekannt: 'that entry is not in the list', slug_ungueltig: 'that is not a valid set or list name',
+};
 export async function sammlungRoute(this: Oberflaeche, q: http.IncomingMessage, url: URL, a: http.ServerResponse): Promise<void> {
   try {   // fremdePost für POST: Router (Task 9)
     if (url.pathname === '/sammlungen') {
@@ -322,7 +329,7 @@ export async function sammlungRoute(this: Oberflaeche, q: http.IncomingMessage, 
     if (q.method === 'POST' && was === '/loeschen') { this.sammlungen.loesche(slug); return this.json(a, 200, { ok: true }); }
     return this.json(a, 404, { fehler: 'nicht_gefunden' });
   } catch (e) {
-    if (e instanceof SammlungFehler) return this.json(a, e.code, { fehler: e.fehler });
+    if (e instanceof SammlungFehler) return this.json(a, e.code, { fehler: e.fehler, text: SET_TEXTS[e.fehler] ?? e.fehler });
     this.mediathekFehler(e, a);
   }
 }
@@ -409,13 +416,19 @@ export async function vorbereiten(this: Oberflaeche, d: Record<string, unknown>,
     this.json(a, 202, { material_id: mid, status: 'laeuft' });
   } catch (e) { this.mediathekFehler(e, a); }
 }
+// Per deck: the number of the newest load request and the material last sent to the core. A copy into the working stock takes seconds for one
+// track and nothing for another, so loads finish in any order; only the newest one may reach the deck.
+const deckLoads = new WeakMap<Oberflaeche, Map<unknown, { newest: number; sent?: unknown }>>();
 // Laden: Eintrag aus dem Index, dann Kopie in den Arbeitsbestand (geprüft), erst dann /k/deck/laden.
 export async function laden(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
   const deck = d.deck;
   // Ohne genannte Fassung die neueste derselben Basis: der Index ist nach Fassung aufsteigend sortiert, ein find()
   // nahm r1 und ließ jede Korrektur (r2, r3 … aus `korrigieren`) liegen (gemessen 2026-10-09, Phase-Korrektur).
-  const passend = leseBestand(this.opt.bestand).filter((e) => e.material_id === d.material_id
-    && e.fassung === (d.fassung ?? e.fassung) && e.basis_bpm === (d.basis_bpm ?? e.basis_bpm));
+  const gleich = leseBestand(this.opt.bestand).filter((e) => e.material_id === d.material_id && e.basis_bpm === (d.basis_bpm ?? e.basis_bpm));
+  let passend = gleich.filter((e) => e.fassung === (d.fassung ?? e.fassung));
+  // The stem clean-up removes old stem versions; the history or the S8 stock list may still name one. The track then loads from the newest there is.
+  if (!passend.length && Number(d.fassung) > 1 && gleich.length && !fs.existsSync(path.join(this.opt.bestand, gleich[0].material_id, 'fassungen',
+    `${Math.round(gleich[0].basis_bpm * 1000)}_r${Number(d.fassung)}`))) passend = gleich;
   const eintrag = passend.filter((e) => e.basis_bpm === passend[0].basis_bpm)
     .reduce<typeof passend[number] | undefined>((m, e) => (m === undefined || e.fassung > m.fassung ? e : m), undefined);
   if (!istOffenesDeck(deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck', deck });
@@ -427,6 +440,12 @@ export async function laden(this: Oberflaeche, d: Record<string, unknown>, a: ht
   }
   // Befund 4: nicht im Index ist ein anderer Fall als eine fehlende Datei der Fassung (material_fehlt aus der Kopie)
   if (!eintrag) return this.json(a, 400, { fehler: 'nicht_im_index', material_id: d.material_id });
+  let perDeck = deckLoads.get(this);
+  if (!perDeck) deckLoads.set(this, perDeck = new Map());
+  let slot = perDeck.get(deck);
+  if (!slot) perDeck.set(deck, slot = { newest: 0 });
+  const mine = ++slot.newest;
+  const before = this.stand.geladen[String(deck)]?.material_id;
   let kopie;
   try {
     kopie = await inArbeitsbestand(this.opt.bestand, this.opt.arbeitsbestand, eintrag.material_id, eintrag.basis_bpm, eintrag.fassung);
@@ -437,6 +456,12 @@ export async function laden(this: Oberflaeche, d: Record<string, unknown>, a: ht
   }
   // last use of the track, read by the eviction of the store (djk/vorbereitung/storage_cap.py): the longest unused goes first
   try { fs.writeFileSync(path.join(this.opt.bestand, eintrag.material_id, 'used'), ''); } catch { /* a read-only store: the mark is optional */ }
+  // a newer load of the page or the hand, or a track the deck got without this server (hardware load key) while the copy ran
+  const now = this.stand.geladen[String(deck)]?.material_id;
+  if (slot.newest !== mine || (now !== undefined && now !== before && now !== slot.sent && now !== eintrag.material_id)) {
+    return this.json(a, 409, { fehler: 'superseded', material_id: eintrag.material_id, text: `a newer load into deck ${deck} replaced this one` });
+  }
+  slot.sent = eintrag.material_id;
   this.opt.log?.({ typ: 'kopie', material_id: eintrag.material_id, kopiert: kopie.kopiert, bytes: kopie.bytes, dauer_ms: kopie.dauer_ms });
   this.kiste.anlass();   // rollslip task 18: the working stock changed (a no-op while the crate file already says the same)
   const id = Number(++this.id);

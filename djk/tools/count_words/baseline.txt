@@ -211,3 +211,7 @@ docs/veroeffentlichung/public/skills/djk-production/references/mix-and-master.md
 docs/veroeffentlichung/public/skills/djk-production/references/mix-and-master.md	two Surge host places	none:arrangement host slots, no key for them in the list
 docs/veroeffentlichung/public/skills/djk-production/references/sound-and-machines.md	one place	none:a single one, not a console count
 docs/veroeffentlichung/public/skills/djk-production/references/sound-and-machines.md	two Surge host places	none:arrangement host slots, no key for them in the list
+djk/hand/hand_machine.ts	one return	none:one hall per machine, not a console count
+docs/architecture/INTERFACES.md	8 returns	arr_returns
+docs/veroeffentlichung/public/docs/features.md	eight returns	arr_returns
+docs/veroeffentlichung/public/skills/djk-live/references/groovebox.md	eight returns	arr_returns

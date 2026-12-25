@@ -5,7 +5,10 @@ import { passSchritte, reihenfolge, schrittBeats } from './machine_direction.ts'
 
 export type AufModus = 'overdub' | 'ersetzen';
 // `versatz`: whole percent of one cell step, -95..95 without 0 (project/einspiel.ts); absent = on the step
-export interface AufNote { schritt: number; durchlauf: number; ton: number; vel: number; schritte: number; versatz?: number }
+// `retrig`: the hits of a note repeat finer than the step; the note then covers exactly its `schritte`
+export interface AufNote {
+  schritt: number; durchlauf: number; ton: number; vel: number; schritte: number; versatz?: number; retrig?: { rate: number; vfad: number };
+}
 
 export const RB_VEL = 100;
 export const RB_AKZENT_VEL = 127;
@@ -58,15 +61,19 @@ export function flushBefehl(o: {
   // the later note wins: same step (rb) or same step and pitch (other tracks)
   const sb = schrittBeats(o.zelle);
   const letzte = new Map<string, AufNote>();
-  for (const n of o.noten) letzte.set(o.rb ? `${n.schritt}` : `${n.schritt}/${n.ton}`, n);
+  for (const n of o.noten) {
+    const k = o.rb ? `${n.schritt}` : `${n.schritt}/${n.ton}`;
+    const a = letzte.get(k);   // a plain hit on a roll of the same pass keeps the roll and only adds its velocity
+    letzte.set(k, a?.retrig && !n.retrig && a.ton === n.ton && a.durchlauf === n.durchlauf ? { ...a, vel: Math.max(a.vel, n.vel) } : n);
+  }
   const neu = [...letzte.values()];
   // an overdub over a note keeps its loop roll (`schleife`): the played note takes the field of the note it replaces (same step; same pitch unless rb)
   const behalten = (n: AufNote): number | undefined => (o.ersetzen ? undefined : o.zelle.noten.find((x) => x.schleife !== undefined
     && schrittVon(x.beat, sb) === n.schritt && (o.rb || x.ton === n.ton))?.schleife);
   const dazu = neu.map((n) => {
     const s = behalten(n);
-    return { beat: n.schritt * sb, laenge: n.schritte * sb - sb / 2, ton: n.ton, vel: aufVel(n.vel, o.rb), ...(n.versatz ? { versatz: n.versatz } : {}),
-      ...(s !== undefined ? { schleife: s } : {}) };
+    return { beat: n.schritt * sb, laenge: n.schritte * sb - (n.retrig ? 0 : sb / 2), ton: n.ton, vel: aufVel(n.vel, o.rb),
+      ...(n.versatz ? { versatz: n.versatz } : {}), ...(n.retrig ? { retrig: n.retrig } : s !== undefined ? { schleife: s } : {}) };
   });
   const schritte = new Set(neu.map((n) => n.schritt)), paare = new Set(neu.map((n) => `${n.schritt}/${n.ton}`));
   const bereiche = new Map<number, { von: number; bis: number }>();   // pass -> first and last played step

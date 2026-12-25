@@ -23,12 +23,13 @@ function aufnahme(antworten = {}) {
   return { rufe, http };
 }
 
-test('the deck module carries loop and pad, and hand_live still lists them in the old order', () => {
-  assert.deepEqual(WERKZEUGE_DECK.map((w) => w.name), ['loop', 'pad']);
+test('the deck module carries loop, pad and deck_stems, and hand_live still lists them in the old order', () => {
+  assert.deepEqual(WERKZEUGE_DECK.map((w) => w.name), ['loop', 'pad', 'deck_stems']);
   const namen = WERKZEUGE_LIVE.map((w) => w.name);
   assert.equal(namen.indexOf('pad'), namen.indexOf('loop') + 1);
   assert.equal(namen[namen.indexOf('loop') - 1], 'sprung');
-  assert.equal(namen[namen.indexOf('pad') + 1], 'loop_nach_box');
+  assert.equal(namen[namen.indexOf('pad') + 1], 'deck_stems');
+  assert.equal(namen[namen.indexOf('deck_stems') + 1], 'loop_nach_box');
   for (const w of WERKZEUGE_DECK) assert.ok(WERKZEUGE_LIVE.includes(w), `${w.name} is the same object`);
 });
 
@@ -283,6 +284,16 @@ test('setzen while a loop runs makes that loop the cue', async () => {
   const { rufe, http } = aufnahme({ '/deck/loop?deck=1': { code: 200, j: { laenge: 8 } } });
   await hotcueLauf({ deck: 1, nr: 4, aktion: 'setzen', art: 'loop' }, http);
   assert.deepEqual(rufe.at(-1), ['POST', '/deck/hotcue', { deck: 1, nr: 4, aktion: 'setzen', raster: 1, aus_loop: true, laenge: 8 }]);
+});
+
+test('setzen without art while a loop runs takes the loop, art shot still sets a shot at the playhead', async () => {
+  const antworten = { '/deck/loop?deck=1': { code: 200, j: { laenge: 4 } }, '/lage': { code: 200, j: { decks: [{ deck: 1, quell_beat: 9 }] } } };
+  const ohne = aufnahme(antworten);
+  await hotcueLauf({ deck: 1, nr: 3, aktion: 'setzen' }, ohne.http);
+  assert.deepEqual(ohne.rufe.at(-1), ['POST', '/deck/hotcue', { deck: 1, nr: 3, aktion: 'setzen', raster: 1, aus_loop: true, laenge: 4 }]);
+  const schuss = aufnahme(antworten);
+  await hotcueLauf({ deck: 1, nr: 3, aktion: 'setzen', art: 'shot' }, schuss.http);
+  assert.deepEqual(schuss.rufe.at(-1), ['POST', '/deck/hotcue', { deck: 1, nr: 3, aktion: 'setzen', raster: 1, quell_beat: 9, art: 'shot' }]);
 });
 
 // Over MCP the pad tool with a shot action reaches the page route with the right body

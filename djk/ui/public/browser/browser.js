@@ -41,19 +41,20 @@ export function bindeBrowser(opt = {}) {
   // plan 7 vocabulary: undefined = not asked yet, null = the route is not there (no chips, no RELATED, no multi-select; the field still filters by name)
   let vokabular, vokLaeuft = null;
   let leiste = null, suchStand = { text: '', tags: [] };
+  // the library and the presets pick their rows themselves (by words a row does not show); the other sections are filtered by what their rows say,
+  // and INSTRUMENTS AND EFFECTS redraws its own list besides
+  const nachZeilen = () => sektionen.filter((x) => x.id !== 'bibliothek' && x.id !== 'presets');
   const wende = () => {
-    for (const x of sektionen) {
-      if (x.id === 'bibliothek') x.s.filtere?.(suchStand.text, suchStand.tags);
-      else filtereZeilen(x.s.wurzel, suchStand.text);
-    }
+    for (const x of sektionen) x.s.filtere?.(suchStand.text, suchStand.tags);
+    for (const x of nachZeilen()) filtereZeilen(x.s.wurzel, suchStand.text);
   };
   // the sections fill their rows asynchronously: every change of a section body re-applies the name filter (one observer, no polling)
   let beobachter = null, wendeUhr = 0;
   const beobachte = () => {
     beobachter?.disconnect();
     if (typeof MutationObserver === 'undefined') return;
-    beobachter = new MutationObserver(() => { if (!suchStand.text.trim()) return; clearTimeout(wendeUhr); wendeUhr = setTimeout(() => { for (const x of sektionen) if (x.id !== 'bibliothek') filtereZeilen(x.s.wurzel, suchStand.text); }, 30); });
-    for (const x of sektionen) if (x.id !== 'bibliothek') beobachter.observe(x.s.wurzel, { childList: true, subtree: true });
+    beobachter = new MutationObserver(() => { if (!suchStand.text.trim()) return; clearTimeout(wendeUhr); wendeUhr = setTimeout(() => { for (const x of nachZeilen()) filtereZeilen(x.s.wurzel, suchStand.text); }, 30); });
+    for (const x of nachZeilen()) beobachter.observe(x.s.wurzel, { childList: true, subtree: true });
   };
   // a row of the browser by name (RELATED: a click on a related item scrolls to it where it is listed, else only its name shows)
   const zeigeItem = (item, text) => {
@@ -106,6 +107,7 @@ export function bindeBrowser(opt = {}) {
     document.body.classList.toggle('browser-offen', ansicht !== 'produktion' && an);
     knopf?.setAttribute('aria-pressed', String(an));
     knopf?.classList.toggle('an', an);   // key master: open = lit
+    if (knopf) knopf.title = `Show or hide the browser${ansicht === 'produktion' ? '' : ' (B)'}`;   // B folds it in PRODUCTION only without a project
     wurzel.hidden = !an;
     if (!an) return;
     if (vokabular === undefined) {   // asked once before the first build, so the chip row, RELATED and multi-select exist from the start
@@ -123,7 +125,7 @@ export function bindeBrowser(opt = {}) {
   document.addEventListener('keydown', (e) => {
     if (istGrossOffen()) return;   // the loop deck pop-up owns the keys while it is open
     if (document.querySelector('.b-dialog-huelle')) return;   // a modal (the folder picker) is open
-    if (tasteB(e)) { e.preventDefault(); umschalten(); return; }
+    if (!e.defaultPrevented && tasteB(e)) { e.preventDefault(); umschalten(); return; }   // in an open PRODUCTION project B is the draw mode
     // Esc closes the drawer only when focus sits in the drawer, and in no field
     if (e.key === 'Escape' && !wurzel.hidden && ansichtVon(document.body) !== 'produktion' && wurzel.contains(e.target) && !e.target?.closest?.('input, textarea, select, [contenteditable]')) umschalten();
   });

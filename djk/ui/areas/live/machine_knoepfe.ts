@@ -29,6 +29,7 @@ import { ProjFehler, type Antwort } from '../proj/session.ts';
 import { ganz, knopfIndex, nurFelder, platzVon, ungueltig, type PlatzNr } from './machine_arg.ts';
 import { klingenderWert, type WerteKarte } from './machine_values.ts';
 import type { NotenHost, Quelle } from './machine_notes.ts';
+import { padsLesen } from './machine_pads.ts';
 
 export const KNOEPFE_JE_SEITE = 8, SEITEN_MAX = 8;
 export interface KnopfSeite { titel: string; params: (string | null)[] }
@@ -252,11 +253,13 @@ export async function knopfSpeichern(h: KnopfHost, d: Objekt, quelle: Quelle): P
 type Post = (pfad: string, f: (d: Objekt, q: Quelle) => Antwort | Promise<Antwort>) => Route;
 type Antworte = (r: Parameters<Route['handler']>[1], f: () => Antwort | Promise<Antwort>) => Promise<void>;
 
-/** The two routes, with the POST and answer helpers of the machine area. */
+/** The routes of the hand controller with displays, with the POST and answer helpers of the machine area. */
 export function knopfRouten(h: KnopfHost, post: Post, antworte: Antworte): Route[] {
   return [
     { methode: 'GET', pfad: '/maschine/knoepfe', schutz: 'offen', nurAgent: 'Brücke: the Maschine MK2 bridge reads the knob page of the selected track with names and printed values',
       handler: async (_q, r, url) => antworte(r, () => knoepfeLesen(h, url)) },
     { ...post('/maschine/knopf', (d, q) => knopfSpeichern(h, d, q)), nurAgent: 'Brücke: the Maschine MK2 bridge stores a finished knob grip; the page writes cells through /maschine/zelle' },
+    { methode: 'GET', pfad: '/maschine/pads', schutz: 'offen', nurAgent: 'Brücke: the Maschine MK2 bridge reads how the pads of each track are laid out (drum map, slices, keys)',
+      handler: async (_q, r, url) => antworte(r, () => padsLesen(h, url)) },
   ];
 }

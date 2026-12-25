@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "name": "Voice Box / Whisper Far Behind",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-voice-box",
+ "werte": {
+  "knob1": 0.35,
+  "knob2": 0.8182,
+  "knob3": 0.0,
+  "knob4": 0.1,
+  "knob5": 0.6071,
+  "knob6": 0.8929,
+  "knob7": 0.4,
+  "knob8": 0.3,
+  "knob9": 0.5,
+  "knob10": 0.7143,
+  "knob11": 0.0,
+  "knob12": 0.8333,
+  "knob13": 0.55,
+  "knob14": 0.6176,
+  "knob15": 0.875,
+  "knob16": 0.6667
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "hall",
+  "charakter": [
+   "soft",
+   "wet",
+   "wide",
+   "airy"
+  ],
+  "genre": [
+   "minimal",
+   "techno",
+   "downtempo",
+   "hypnotic"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 1,
+  "text": "Far back and quiet: long hall, half note echo, some robot, a presence under the groove, not a line in front; sets Root to A."
+ },
+ "tags": [
+  "fx-voice-box"
+ ],
+ "notiz": "Rendered and measured offline with synthetic speech (2026-12-23); no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

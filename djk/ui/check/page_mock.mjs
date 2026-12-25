@@ -40,9 +40,11 @@ export async function sei(s, ausdruck, soll, text) {
 }
 
 // pultJs (optional): the text served as /pult.js instead of the page's own, so a test can show the page against another pult table (check/target_pult.mjs)
-function statisch(pultJs = null) {
+// antworten (optional): { path: value } answered as JSON to a GET of that path, for what a test wants the page server to hold (graph list, places)
+function statisch(pultJs = null, antworten = {}) {
   const srv = http.createServer((q, a) => {
     const u = new URL(q.url, 'http://x');
+    if (q.method === 'GET' && Object.hasOwn(antworten, u.pathname)) { a.writeHead(200, { 'content-type': 'application/json' }); a.end(JSON.stringify(antworten[u.pathname])); return; }
     if (pultJs !== null && u.pathname === '/pult.js') { a.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); a.end(pultJs); return; }
     if (u.pathname === '/strom') { a.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); a.write(': open\n\n'); return; }   // the stub mixes its events in
     if (u.pathname === '/lage') { a.writeHead(200, { 'content-type': 'application/json' }); a.end(JSON.stringify(LAGE_ATTRAPPE)); return; }
@@ -56,8 +58,8 @@ function statisch(pultJs = null) {
 }
 
 // browser: false starts only the page and the stub (for a real look with another browser)
-export async function starteSeite({ breite = 1280, hoehe = 900, browser = true, port = 0, pultJs = null } = {}) {
-  const oben = await statisch(pultJs);
+export async function starteSeite({ breite = 1280, hoehe = 900, browser = true, port = 0, pultJs = null, antworten = {} } = {}) {
+  const oben = await statisch(pultJs, antworten);
   const at = await starteProjAttrappe({ oben: `http://127.0.0.1:${oben.address().port}/`, port });
   const b = browser ? await starteBrowser({ breite, hoehe }) : null;
   const w = (x) => b.werte(x);

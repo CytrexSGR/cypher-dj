@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 from ablage.track_lock import store_lock, track_lock
-from vorbereitung import storage_cap as cap
+from vorbereitung import quiet as ruhe
+from vorbereitung import stem_cleanup, stems_make, storage_cap as cap
 
 MB = 1 << 20
 TIGHT = cap.Limits(cap_bytes=0, min_free_bytes=0)      # everything that may go has to go
@@ -409,6 +410,22 @@ def test_pressure_from_outside_removes_nothing(w):
     assert r.removed == 0 and r.unreachable and r.short_bytes > 29 * cap.GB and len(r.eligible) == 5
 
 
+def test_within_the_limits_a_run_reads_no_reference_and_no_source(w, monkeypatch):
+    """The preparation service applies before every run: with nothing to free that must cost no more than the size of the store."""
+    mid, _ = w.track()
+
+    def never(*a, **kw):
+        raise AssertionError("within the limits nothing is read")
+    monkeypatch.setattr(cap, "_collect", never)
+    monkeypatch.setattr(cap, "_sha256", never)
+    r = cap.apply_when_needed(w.places(), cap.Limits(10**15, 0), enabled=True)
+    assert r.need_bytes == 0 and r.removed == 0 and r.store_bytes > 0 and (w.store / mid).exists()
+    with pytest.raises(AssertionError):                       # over the limit the references are read again
+        cap.apply_when_needed(w.places(), TIGHT, enabled=True)
+    with pytest.raises(cap.Disabled):
+        cap.apply_when_needed(w.places(), cap.Limits(10**15, 0), enabled=False)
+
+
 # ---- a load in progress -----------------------------------------------------------------------------------------------------------------
 
 def test_a_track_that_is_being_loaded_is_skipped(w):
@@ -586,6 +603,20 @@ def test_what_a_killed_run_left_in_the_trash_comes_back(w, monkeypatch):
     assert (w.store / mid / "material.json").exists() and w.rows(mid) == [1]
 
 
+def test_before_a_run_the_command_waits_while_the_studio_sounds(tmp_path, monkeypatch, capsys):
+    """The unit runs it before every preparation run: over the limit it hashes sources, which must not happen while music plays."""
+    env = {"HOME": str(tmp_path), "CYPHERDJ_BESTAND": str(tmp_path / "store"), "CYPHERDJ_STORAGE_EVICTION": "1"}
+    ran = []
+    monkeypatch.setattr(cap, "apply_when_needed", lambda *a, **kw: ran.append(1) or cap.Report())
+    verdict = [ruhe.Urteil(False, "musik")]
+    monkeypatch.setattr(ruhe, "pruefe", lambda *a, **kw: verdict[0])
+    assert cap.cli(["--apply", "--when-quiet"], env) == 0 and ran == []
+    assert json.loads(capsys.readouterr().out)["waiting"] == "musik"
+    assert cap.cli(["--apply"], env) == 0 and ran == [1], "asked for by hand it does not wait"
+    verdict[0] = ruhe.Urteil(True)
+    assert cap.cli(["--apply", "--when-quiet"], env) == 0 and ran == [1, 1]
+
+
 def test_the_command_reads_the_places_of_the_settings_file(tmp_path):
     f = tmp_path / ".config" / "cypherdj" / "umgebung.env"
     f.parent.mkdir(parents=True)
@@ -606,3 +637,243 @@ def test_the_default_places_read_the_storage_table(tmp_path):
     assert (tmp_path / "dj" / "bibliothek" / "sets", "set") in paths, "the sets beside an old store are read too"
     required = {r.reason for r in p.references if r.required}
     assert required >= {"set", "collection", "project", "module", "loop", "hand_edit"}, "the place of now must be there"
+
+
+# ---- the stem versions' own clean-up, before new stems are made: only ever a stem version ----------------------------------------------------
+
+ROOM = 10**15
+
+
+def stemmed(w, age=1000, **kw):
+    """A track with r1 and a generated stem version r2 that shares the basis file."""
+    mid, sha = w.track(age=age, **kw)
+    w.version(mid, 2, source="stems", link_from="128000_r1")
+    return mid, sha
+
+
+def stem_dir(w, mid, r=2):
+    return w.store / mid / "fassungen" / f"128000_r{r}"
+
+
+def clean(w, stems=0, cap_bytes=ROOM, incoming=0, **kw):
+    keep = kw.pop("keep", frozenset())
+    return stem_cleanup.apply(w.places(**kw), cap.Limits(cap_bytes, 0, stems_bytes=stems), incoming, keep=keep)
+
+
+def files(w):
+    """Everything outside the stem versions and the bookkeeping of the store."""
+    out = {}
+    for p in sorted(w.root.rglob("*")):
+        if p.is_file() and "_r2" not in str(p) and ".trash" not in str(p) and p.name not in ("index.sqlite", ".storage.lock") \
+                and not p.name.startswith("cypherdj-"):
+            out[str(p.relative_to(w.root))] = p.read_bytes()
+    return out
+
+
+def test_the_stems_limit_is_40_gb():
+    assert cap.limits({}).stems_bytes == 40 * 10**9
+
+
+def test_only_the_stem_version_goes_and_the_track_stays_whole(w):
+    mid, _ = stemmed(w)
+    plain, _ = w.track(age=9000)                                  # nothing protects it: the switched eviction would take it
+    before = files(w)
+    r = clean(w)
+    assert r.removed == 1 and not stem_dir(w, mid).exists() and w.rows(mid) == [1] and w.rows(plain) == [1]
+    assert files(w) == before, "not one other file changed"
+
+
+@pytest.mark.parametrize("reason", ["set", "collection", "project", "hand_edit", "source_missing"])
+def test_what_protects_a_track_does_not_protect_its_stem_version(w, reason):
+    mid, sha = stemmed(w, source=reason != "source_missing")
+    if reason == "set":
+        w.write("sets", "a/set.json", {"posten": [{"material_id": mid}]})
+    if reason == "collection":
+        w.write("collections", "a.json", {"posten": [mid]})
+    if reason == "project":
+        w.write("projects", "p/projekt.json", {"info": {"decks": [{"material_id": mid}]}})
+    if reason == "hand_edit":
+        (w.store / mid / "korrekturen.jsonl").write_text('{"art": "eins"}\n')
+    before = files(w)
+    assert clean(w).removed == 1 and not stem_dir(w, mid).exists() and stem_dir(w, mid, 1).is_dir()
+    assert files(w) == before
+
+
+def test_a_damaged_reference_or_a_missing_library_does_not_stop_it(w):
+    mid, _ = stemmed(w)
+    w.write("sets", "a/set.json", "{")
+    w.library.unlink()
+    assert clean(w).removed == 1 and stem_dir(w, mid, 1).is_dir()
+
+
+@pytest.mark.parametrize("folder", ["hotcues", "raster"])
+def test_cues_and_grid_of_the_stem_version_move_to_r1(w, folder):
+    mid, _ = stemmed(w)
+    w.write(folder, f"{mid}_128000_r2.json", {"mine": 1})
+    assert clean(w).removed == 1
+    assert json.loads((w.folders[folder] / f"{mid}_128000_r1.json").read_text()) == {"mine": 1}
+    assert not (w.folders[folder] / f"{mid}_128000_r2.json").exists()
+
+
+@pytest.mark.parametrize("newer", ["r1", "r2"])
+def test_the_newer_cue_file_wins_and_the_older_one_is_kept_aside(w, newer):
+    mid, _ = stemmed(w)
+    one = w.write("hotcues", f"{mid}_128000_r1.json", {"from": "r1"})
+    two = w.write("hotcues", f"{mid}_128000_r2.json", {"from": "r2"})
+    os.utime(one, (2000, 2000) if newer == "r1" else (1000, 1000))
+    os.utime(two, (2000, 2000) if newer == "r2" else (1000, 1000))
+    assert clean(w).removed == 1
+    assert json.loads(one.read_text()) == {"from": newer} and not two.exists()
+    aside = [p for p in w.folders["hotcues"].iterdir() if p != one]
+    assert [json.loads(p.read_text())["from"] for p in aside] == ["r1" if newer == "r2" else "r2"]
+    assert not aside[0].name.endswith(".json"), "no version may read it as its own"
+
+
+def test_stems_made_from_a_corrected_version_hand_their_cues_to_that_version(w):
+    mid, _ = w.track()
+    w.version(mid, 2)                                             # a corrected grid
+    w.version(mid, 3, source="stems", link_from="128000_r2")
+    w.write("hotcues", f"{mid}_128000_r3.json", {"mine": 3})
+    assert clean(w).removed == 1 and stem_dir(w, mid, 2).is_dir() and not stem_dir(w, mid, 3).exists()
+    assert json.loads((w.folders["hotcues"] / f"{mid}_128000_r2.json").read_text()) == {"mine": 3}
+    assert not (w.folders["hotcues"] / f"{mid}_128000_r1.json").exists()
+
+
+def one_byte_over(w):
+    """A stems limit that one version has to go for: whatever is protected and older would be first."""
+    return stem_cleanup.stems_size(w.store) - 1
+
+
+def test_a_loaded_track_keeps_its_stems_and_so_does_the_one_being_made(w):
+    mid, _ = stemmed(w, age=9000)
+    making, _ = stemmed(w, age=5000)
+    free, _ = stemmed(w, age=10)
+    (w.loaded / mid / "fassungen").mkdir(parents=True)
+    w.write("hotcues", f"{mid}_128000_r2.json", {"mine": 1})
+    assert clean(w, stems=one_byte_over(w), keep={making}).removed == 1
+    assert stem_dir(w, mid).is_dir() and stem_dir(w, making).is_dir() and not stem_dir(w, free).exists()
+    assert (w.folders["hotcues"] / f"{mid}_128000_r2.json").exists(), "nothing moves for a version that stays"
+
+
+def add(folder, name, data):
+    for d in (folder, folder / "schuesse"):
+        if d.exists():
+            os.chmod(d, 0o755)
+    (folder / "schuesse").mkdir(exist_ok=True)
+    (folder / "schuesse" / name).write_bytes(data)
+
+
+def test_a_pad_shot_that_only_the_stem_version_holds_keeps_it(w):
+    own, _ = stemmed(w, age=9000)
+    add(stem_dir(w, own), "1.f32", b"cut while the stems were on the deck")
+    copied, _ = stemmed(w, age=10)
+    add(stem_dir(w, copied), "1.f32", b"the same shot")
+    add(stem_dir(w, copied, 1), "1.f32", b"the same shot")
+    assert clean(w, stems=one_byte_over(w)).removed == 1
+    assert stem_dir(w, own).is_dir() and not stem_dir(w, copied).exists()
+
+
+def test_cues_inside_the_stem_version_that_r1_lacks_keep_it(w):
+    mid, _ = stemmed(w, age=9000)
+    other, _ = stemmed(w, age=10)
+    f = stem_dir(w, mid) / "fassung.json"
+    os.chmod(f, 0o644)
+    f.write_text(json.dumps({"analyse_quelle": "stems", "hotcues": [{"slot": 1}], "loops": []}))
+    assert clean(w, stems=one_byte_over(w)).removed == 1 and stem_dir(w, mid).is_dir() and not stem_dir(w, other).exists()
+
+
+def test_an_unreadable_track_keeps_everything(w):
+    mid, _ = stemmed(w, age=9000)
+    other, _ = stemmed(w, age=10)
+    os.chmod(w.store / mid / "material.json", 0o644)
+    (w.store / mid / "material.json").write_text("{")
+    assert clean(w, stems=one_byte_over(w)).removed == 1 and stem_dir(w, mid).is_dir() and not stem_dir(w, other).exists()
+
+
+def test_within_the_limit_nothing_goes(w):
+    mid, _ = stemmed(w)
+    assert clean(w, stems=10 * MB, incoming=MB).removed == 0 and stem_dir(w, mid).is_dir()
+
+
+def test_over_the_limit_the_oldest_go_first_and_tracks_of_a_set_last(w):
+    in_set, _ = stemmed(w, age=9000)
+    old, _ = stemmed(w, age=5000)
+    young, _ = stemmed(w, age=10)
+    w.write("sets", "a/set.json", {"posten": [{"material_id": in_set}]})
+    one = sum(u.bytes for u in cap._units(w.store) if u.kind == "stems" and u.mid == old)
+    assert clean(w, stems=3 * one, incoming=1).removed == 1
+    assert not stem_dir(w, old).exists() and stem_dir(w, young).is_dir() and stem_dir(w, in_set).is_dir()
+    assert clean(w, stems=one, incoming=1).removed == 2, "the set's track goes too when the limit asks for it"
+    assert not stem_dir(w, young).exists() and not stem_dir(w, in_set).exists()
+
+
+def test_when_all_stems_together_would_not_make_room_none_goes(w):
+    mid, _ = stemmed(w)
+    w.track(size=4 * MB)
+    r = clean(w, stems=ROOM, cap_bytes=MB)
+    assert r.removed == 0 and r.unreachable and stem_dir(w, mid).is_dir()
+
+
+def test_a_copy_in_progress_or_a_track_somebody_computes_keeps_the_stems(w):
+    mid, _ = stemmed(w)
+    with track_lock(mid, env={"XDG_RUNTIME_DIR": str(w.root)}):
+        assert clean(w).removed == 0
+    (w.loaded / f".kopie-{os.getpid()}-1").mkdir(parents=True)
+    r = clean(w)
+    assert r.removed == 0 and r.blockers and stem_dir(w, mid).is_dir()
+
+
+def test_a_track_loaded_while_its_stems_are_being_removed_gets_them_back(w, monkeypatch):
+    mid, _ = stemmed(w)
+    w.write("hotcues", f"{mid}_128000_r2.json", {"mine": 1})
+    real = cap._move_to_trash
+
+    def move_then_load(*a):
+        out = real(*a)
+        (w.loaded / mid / "fassungen").mkdir(parents=True)
+        return out
+    monkeypatch.setattr(cap, "_move_to_trash", move_then_load)
+    assert clean(w).removed == 0 and stem_dir(w, mid).is_dir() and w.rows(mid) == [1, 2]
+    assert (w.folders["hotcues"] / f"{mid}_128000_r2.json").exists()
+
+
+def test_cues_that_cannot_be_moved_keep_the_stem_version(w, monkeypatch):
+    mid, _ = stemmed(w)
+    w.write("hotcues", f"{mid}_128000_r2.json", {"mine": 1})
+
+    def no(*a):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(stem_cleanup, "_move_hand_files", no)
+    assert clean(w).removed == 0 and stem_dir(w, mid).is_dir() and w.rows(mid) == [1, 2]
+
+
+def test_the_clean_up_of_a_test_instance_touches_only_its_own_store(w):
+    mid, _ = stemmed(w)
+    with pytest.raises(cap.Refused):
+        clean(w, instance="zz")
+    assert stem_dir(w, mid).is_dir()
+
+
+def test_making_stems_over_the_limit_removes_the_oldest_and_makes_the_new_ones(w):
+    old, _ = stemmed(w, age=5000)
+    young, _ = stemmed(w, age=10)
+    plain, _ = w.track(age=9000)
+    fj = stem_dir(w, plain, 1) / "fassung.json"
+    os.chmod(fj, 0o644)
+    fj.write_text(json.dumps({"analyse_quelle": "basis", "frames": MB // 32}))          # the new stems take one MB
+    one = sum(u.bytes for u in cap._units(w.store) if u.kind == "stems" and u.mid == old)
+    made = []
+    r = stems_make.make(w.store, plain, cap.Limits(ROOM, 0, stems_bytes=one + MB), places=w.places(), env={"XDG_RUNTIME_DIR": str(w.root)},
+                        generate=lambda store, mid: made.append(mid) or {"status": "new"})
+    assert r["status"] == "new" and made == [plain]
+    assert not stem_dir(w, old).exists() and stem_dir(w, young).is_dir()
+
+
+def test_stems_that_cannot_fit_below_their_limit_are_refused(w):
+    plain, _ = w.track()
+    fj = stem_dir(w, plain, 1) / "fassung.json"
+    os.chmod(fj, 0o644)
+    fj.write_text(json.dumps({"analyse_quelle": "basis", "frames": 1000}))
+    r = stems_make.make(w.store, plain, cap.Limits(ROOM, 0, stems_bytes=0), places=w.places(), env={"XDG_RUNTIME_DIR": str(w.root)},
+                        generate=lambda store, mid: pytest.fail("nothing may be made"))
+    assert r["grund"] == "platz_voll" and "stem" in r["text"]

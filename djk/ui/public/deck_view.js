@@ -6,6 +6,7 @@ import { Laufansicht, Uebersicht, Kopf, SR, leseWelle, ersteVolleEins } from './
 import { einsHinweis, EINS_HINWEIS_TEXT, KOPIE_TEXT, variText, keylockStand, kisteText } from './messages.js';
 import { $, $$, BUCHSTABE, LADE_DECKS, deckAnsicht, klasseLaden, ladeFarbe, ladeWort, melde, zustand } from './page_state.js';
 import { bindeDeckBedienung, holeHotcues, holeLoop, holeRaster, holeSlip, loopAktiv } from './deck_griffe.js';
+import { showLoopKeys } from './deck_wave_drag.js';
 import { filtere, zeigeReiterInfo } from './seitenrahmen.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { zeigeExport } from './live_view.js';
@@ -24,10 +25,10 @@ export function baueDecks() {
     deckAnsicht[n] = { sektion: d, lauf: new Laufansicht($('[data-lauf]', d)), ueber: new Uebersicht($('[data-ueber]', d)), kopf: new Kopf(), id: null, raster: null };
     $('[data-lauf]', d).addEventListener('wheel', (e) => {   // Mausrad zoomt 2 bis 64 Takte (Andreas 2026-09-27)
       e.preventDefault();
-      if (deckAnsicht[n].zieh) return;   // Review E9 F10: während des Ziehens nicht zoomen, sonst ändert sich die Sprungweite
+      if (deckAnsicht[n].zieh || deckAnsicht[n].welleZug) return;   // Review E9 F10: während des Ziehens nicht zoomen, sonst ändert sich die Sprungweite
       const l = deckAnsicht[n].lauf;
       l.takte = Math.min(64, Math.max(2, e.deltaY > 0 ? l.takte * 2 : l.takte / 2));
-      $('[data-lauf]', d).title = `${zaehlText(l.takte, 'bar')} · mouse wheel zooms`;
+      $('[data-lauf]', d).title = `${zaehlText(l.takte, 'bar')} · mouse wheel zooms · Shift+drag: move the beat grid`;
     }, { passive: false });
     bindeDeckBedienung(n, d);   // Plan E9
     buildStemRow(n, d);   // the four stems of the track, or MAKE STEMS
@@ -135,8 +136,13 @@ export function eintragVon(id) { return zustand.bestand.find((e) => e.material_i
 // sofort, nach jedem await wird geprüft, ob noch dieselbe Fassung gemeint ist; Fehler lassen das Deck leer statt alt.
 async function ladeDeckWelle(n, f) {
   const a = deckAnsicht[n], schluessel = `${f.material_id}|${f.basis_bpm}|${f.fassung}`;
-  a.id = schluessel; a.raster = null; a.flaechen = null;
-  a.lauf.setzeWelle(null, null); a.ueber.setzeWelle(null);
+  // Another version of the same track at the same tempo (the stems swapped in under it): the same sound, so the picture and a set IN stay.
+  const sameSound = !!a.raster && String(a.id).startsWith(`${f.material_id}|${f.basis_bpm}|`);
+  a.id = schluessel;
+  if (!sameSound) {
+    a.raster = null; a.flaechen = null; a.loop = null; showLoopKeys(n);   // a remembered IN belongs to the old track
+    a.lauf.setzeWelle(null, null); a.ueber.setzeWelle(null);
+  }
   try {
     const q = `material=${f.material_id}&bpm=${f.basis_bpm}&fassung=${f.fassung}`;
     const [rw, rf] = await Promise.all([fetch(`/welle?${q}`), fetch(`/fassung?${q}`)]);
@@ -149,6 +155,7 @@ async function ladeDeckWelle(n, f) {
     holeHotcues(n);   // Plan E9: marks and pads of the loaded version; it also fetches the section bands (holeAbschnitte)
     holeSlip(n);      // the SLIP key follows the version on the deck (the core clears slip on load)
     holeRaster(n);    // Plan Grid
+    holeLoop(n);      // a waiting IN survives a reload of the page
   } catch (err) { if (a.id === schluessel) melde(`Waveform deck ${BUCHSTABE[n]}: ${err.message}`, true); }
 }
 
@@ -168,7 +175,7 @@ export function zeigeDeck(n) {
   zeigeExport(n);
   showStemRow(n);
   $('[data-loopan]', d)?.classList.toggle('an', la);
-  if (deckAnsicht[n] && deckAnsicht[n].loopWar !== la) { deckAnsicht[n].loopWar = la; if (la) holeLoop(n); else deckAnsicht[n].loop = null; }
+  if (deckAnsicht[n] && deckAnsicht[n].loopWar !== la) { deckAnsicht[n].loopWar = la; if (la) holeLoop(n); else { deckAnsicht[n].loop = null; showLoopKeys(n); } }
   $('.taste.play', d).classList.toggle('an', status >= 2);
   d.classList.toggle('ohne-track', !id);   // the empty line inside the waveform area shows with this (style.css, compact deck container)
   if (!id) return;

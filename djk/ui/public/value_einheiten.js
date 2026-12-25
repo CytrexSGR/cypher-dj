@@ -9,8 +9,8 @@ export const EINHEIT_ARTEN = ['percent', 'time', 'hz', 'db', 'st', 'ct', 'count'
 
 /** The names of the sync divisions of an LFO rate knob, 1/32 .. 4 bars (the same knob position runs through them). */
 export const SYNC_NAMEN = ['1/32', '1/16', '1/8', '1/4', '1/2', '1 bar', '2 bars', '4 bars'];
-/** The division a rate knob at position `pos` (0..1) shows while its sync switch is on. */
-export const teilerName = (pos) => SYNC_NAMEN[Math.round(Math.min(1, Math.max(0, Number.isFinite(pos) ? pos : 0)) * (SYNC_NAMEN.length - 1))];
+/** The division a rate knob at position `pos` (0..1) shows while its sync switch is on: eight equal zones, as the graph switches them. */
+export const teilerName = (pos) => SYNC_NAMEN[Math.min(SYNC_NAMEN.length - 1, Math.floor(Math.min(1, Math.max(0, Number.isFinite(pos) ? pos : 0)) * SYNC_NAMEN.length))];
 
 const vorzeichen = (min, v, text) => (min < 0 && v > 0 ? `+${text}` : text);
 const plus = (v, text) => `${v >= 0 ? '+' : ''}${text}`;

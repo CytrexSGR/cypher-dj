@@ -222,5 +222,7 @@ export function bauePresetsAbschnitt(host) {
     await zucht.lade();
     await zaehleNeu();
   }
-  return { wurzel: a.wurzel, laden, panel };
+  // "Search everything": the panel picks its own rows, by the words of its own field (genre, character, device ...) and by the tag chips
+  const filtere = (text, tags) => panel.setzeFilter({ alle: text.trim() || tags.length ? { text, tags } : null });
+  return { wurzel: a.wurzel, laden, panel, filtere };
 }

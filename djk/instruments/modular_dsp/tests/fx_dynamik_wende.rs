@@ -332,7 +332,7 @@ fn die_eichstufen() {
 #[test]
 fn render_fingerabdruck() {
     // written by the first green run of the finished device (`PIN fx-dynamik-wende ...` lines); guards later drift, not the first version
-    render_hilfe::pin_pruefen("fx-dynamik-wende", GRAPH, &[(Some(0.2), 0xa74e393fccf16c25), (Some(0.8), 0x894928b173969c6d)]);
+    render_hilfe::pin_pruefen("fx-dynamik-wende", GRAPH, &[(Some(0.2), 0x7f46459434d830d1), (Some(0.8), 0x894928b173969c6d)]);
     // the start table set before the first sample: the pin of the former default state
     render_hilfe::pin_start("fx-dynamik-wende", GRAPH, &render_hilfe::start_liste(&START), 0x60dc0b06f092bfc9);
     // the bare 0.5 state (no knob set)

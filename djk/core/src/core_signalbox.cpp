@@ -105,7 +105,7 @@ void Kern::audio(int64_t n0, int n) {
     // Hand am Versatz (§7.3 Punkt 1, ADR 023 Punkt 2): jeder Griff wirkt an seinem Sample, nicht am Blockanfang
     HandGriff g;
     while (hand_.raus_vor(s0 + m, g)) {
-      sw::Griff gr{g.sample, g.regler, static_cast<sw::GriffArt>(g.art), g.x, g.kurve};  // 35: Art und Kurve
+      sw::Griff gr{g.sample, g.regler, static_cast<sw::GriffArt>(g.art), g.x, g.kurve, g.herkunft};  // 35: Art und Kurve
       sw_->hand(gr);
     }
     sw_->prozess(s0, m);

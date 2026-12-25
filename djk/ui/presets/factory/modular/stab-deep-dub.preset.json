@@ -1,0 +1,57 @@
+{
+ "schema": 1,
+ "name": "Stab / Deep Dub",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "stab",
+ "werte": {
+  "knob1": 0.25,
+  "knob2": 0.3752,
+  "knob3": 0.5882,
+  "knob4": 0.4,
+  "knob5": 0.6371,
+  "knob6": 0.65,
+  "knob7": 0.7778,
+  "knob8": 0.3333,
+  "knob9": 0.0,
+  "knob10": 0.0,
+  "knob11": 0.3333,
+  "knob12": 0.5,
+  "knob13": 0.3333,
+  "knob14": 0.0,
+  "knob15": 0.0,
+  "knob16": 0.0,
+  "knob17": 0.1,
+  "knob18": 1.0,
+  "knob19": 0.2449,
+  "knob20": 0.35,
+  "knob21": 0.2917
+ },
+ "beschreibung": {
+  "art": "pluck",
+  "unterart": "stab",
+  "charakter": [
+   "dark",
+   "wet",
+   "deep",
+   "warm"
+  ],
+  "genre": [
+   "dub",
+   "techno",
+   "ambient"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "A slow, sunk minor ninth with long dotted-quarter echoes and spring; one hit every bar or two is enough."
+ },
+ "tags": [
+  "stab"
+ ],
+ "notiz": "Measured offline in context (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

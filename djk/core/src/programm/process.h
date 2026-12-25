@@ -39,6 +39,7 @@ extern std::atomic<int> g_jack_pin;
 void jack_faden_init(void*);
 extern std::atomic<uint64_t> g_graph_ereignisse;  // Fixup M1: Zähler für die Diagnosezeile im Verbinder
 extern cdj::WaechterSeite* g_ws;  // Scheibe 18: Selbst-Wächter, nullptr wenn aus
+extern cdj::CallbackMark* g_mark;  // "inside the callback" (stall.h): in g_ws with the self-watchdog on, else this process's own
 extern jack_port_t* g_hand_led;   // slice 35 B3: LED feedback to the controller (§7.1)
 extern jack_port_t* g_hand_in;    // Scheibe 35: JACK-MIDI vom Controller (§7.1)
 extern jack_port_t* g_ein[cdj::EIN_PAARE][2];  // I08: ein_<k>_L/R
@@ -68,6 +69,8 @@ extern std::atomic<uint64_t> g_arr_midi_verloren[cdj::ARR_WIRT_SLOTS];
 extern std::atomic<uint64_t> g_arr_rb_verloren, g_arr_rb_abgelehnt;
 
 void on_signal(int);
+// jack_on_shutdown: the server closed the connection, the process ends (ADR 016 addendum 2026-12-24)
+void server_gone(void*);
 
 // inline (was file-static in main.cpp): process() keeps calling it without a call through another translation unit
 inline int64_t mono_ns() {

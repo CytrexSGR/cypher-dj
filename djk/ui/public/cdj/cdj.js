@@ -315,6 +315,7 @@ export function baueSeite({ doc, wurzel, api, bestaetige, zeit = globalThis, jet
     zeigeDetail();
     let r;
     try { r = await api.post('/cdj/plan', { stick: s.id }); } finally { zeit.clearTimeout(t); planLaeuft = false; spinner = false; }
+    if (gewaehlt !== s.id) { zeigeDetail(); return; }   // another stick is selected by now: this plan or error is not about it
     if (r.code === 200) { plan = r.j.plan; planVeraltet = false; lauf = null; } else fehlerMeldung(r);
     zeigeDetail();
   }

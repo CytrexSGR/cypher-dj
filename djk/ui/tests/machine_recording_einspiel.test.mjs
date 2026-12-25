@@ -233,6 +233,7 @@ test('LOOP and VORZ need a playing pattern; SOFORT does not', async (t) => {
   for (const start of ['loop', 'vorz']) {
     const a = await z.arm({ start });
     assert.deepEqual([a.code, fehler(a)], [409, 'kein_muster_laeuft'], start);
+    assert.match(a.j.text, /^LOOP and COUNT-IN need/, 'the chips of the play-in bar are named');
   }
   assert.equal((await z.arm({ start: 'sofort' })).code, 200);
 });

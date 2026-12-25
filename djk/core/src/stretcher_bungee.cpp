@@ -131,9 +131,19 @@ class DehnerBungee final : public DehnerBasis {
   uint32_t epoche() const override { return epoche_.load(std::memory_order_acquire); }
 
   // Im ersten Schritt immer „verfehlt“ (Plan Abschnitt 2): das Deck nimmt dann den sicheren Weg, einen neuen Ansatz.
-  uint32_t wechsel(const WechselAuftrag&) override {
+  // Live stems 1a, the one exception: a source that is the same everywhere (p_gleich_bis = INT64_MAX, the silent swap) is
+  // taken at once in the running epoch. All calls come from the callback, so the old source is not read after this returns
+  // and the change is confirmed in the same call. With an attach waiting, another epoch or an empty one it stays missed.
+  uint32_t wechsel(const WechselAuftrag& a) override {
     const uint32_t nr = w_naechste_++;
     if (w_naechste_ == 0) w_naechste_ = 1;
+    if (a.p_gleich_bis == INT64_MAX && a.neu && aktiv_ && !leer_ && !wartend_da_ && a.epoche == akt_epoche_) {
+      akt_.quelle = a.neu;
+      letzter_.quelle = a.neu;  // no attach is waiting, so the last one is the active one: a renewal reads the new source too
+      w_n_ok_.fetch_add(1, std::memory_order_relaxed);
+      w_ok_.store(nr, std::memory_order_release);
+      return nr;
+    }
     w_n_verf_.fetch_add(1, std::memory_order_relaxed);
     w_verfehlt_.store(nr, std::memory_order_release);
     return nr;
@@ -145,12 +155,12 @@ class DehnerBungee final : public DehnerBasis {
   uint64_t auffuellen_zwang() const override { return 0; }
   uint64_t ring_voll() const override { return ring_voll_.load(std::memory_order_relaxed); }
   bool ansatz_wartet() const override { return wartend_da_; }
-  uint32_t wechsel_gelesen() const override { return 0; }
+  uint32_t wechsel_gelesen() const override { return w_ok_.load(std::memory_order_acquire); }
   uint32_t wechsel_verfehlt() const override { return w_verfehlt_.load(std::memory_order_acquire); }
-  uint64_t wechsel_n_angenommen() const override { return 0; }
+  uint64_t wechsel_n_angenommen() const override { return w_n_ok_.load(std::memory_order_relaxed); }
   uint64_t wechsel_n_verfehlt() const override { return w_n_verf_.load(std::memory_order_relaxed); }
   uint64_t wechsel_ueberschrieben() const override { return 0; }
-  uint32_t wechsel_bestaetigt() const override { return 0; }
+  uint32_t wechsel_bestaetigt() const override { return w_ok_.load(std::memory_order_acquire); }
   uint32_t wechsel_zurueckgenommen() const override { return 0; }
   uint64_t wechsel_n_zurueckgenommen() const override { return 0; }
 
@@ -246,8 +256,8 @@ class DehnerBungee final : public DehnerBasis {
 
   std::atomic<uint32_t> epoche_{EPOCHE_KEINE}, quittiert_{EPOCHE_KEINE};
   std::atomic<int> erneuert_{0};
-  std::atomic<uint64_t> ring_voll_{0}, w_n_verf_{0};
-  std::atomic<uint32_t> w_verfehlt_{0};
+  std::atomic<uint64_t> ring_voll_{0}, w_n_verf_{0}, w_n_ok_{0};
+  std::atomic<uint32_t> w_verfehlt_{0}, w_ok_{0};
   uint32_t naechste_epoche_ = 1;
   uint32_t w_naechste_ = 1;
   bool naechster_intern_ = false;

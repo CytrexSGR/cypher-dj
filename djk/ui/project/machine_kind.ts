@@ -4,6 +4,7 @@
 import type { Maschine, Spur } from './model.ts';
 import { istBkGeraet, istRbGeraet } from './model_types.ts';
 import { istBassGraph } from './machine_bass_punkte.ts';
+import { istExtern } from './external.ts';
 
 export type SpurArt = 'rb' | 'bk' | 'bass';
 
@@ -14,6 +15,7 @@ export const SPUR_ART_WORT: Record<SpurArt, string> = { rb: 'RB-338 unit', bk: '
  *  The voice graph is `bass` also inside a free box. */
 export function spurArt(s: Pick<Spur, 'geraet'>): SpurArt | null {
   if (istRbGeraet(s.geraet)) return 'rb';
+  if (istExtern(s.geraet)) return 'bk';   // a hardware instrument: notes like a graph voice, eight latched knobs (its controller values)
   if (istBkGeraet(s.geraet)) return istBassGraph((s.geraet as { graph?: string }).graph) ? 'bass' : 'bk';
   return null;
 }

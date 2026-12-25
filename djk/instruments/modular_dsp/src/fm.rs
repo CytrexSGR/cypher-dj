@@ -853,6 +853,15 @@ impl Stimme {
         self.huelle[..ops].iter().fold(0.0f32, |m, h| m.max(h.wert))
     }
 
+    /// The graph slept `n` samples: the operator phases, which run on behind closed envelopes, move on by that time at the steps of
+    /// the last pitch (integer accumulators, bit for bit at a constant pitch; two steps per sample with oversampling). O(1).
+    pub(crate) fn ueberspringe(&mut self, n: u64, e: &Einstellung) {
+        let schritte = (n as u32).wrapping_mul(if e.os { 2 } else { 1 });
+        for (p, inc) in self.phase.iter_mut().zip(self.inc) {
+            *p = p.wrapping_add(inc.wrapping_mul(schritte));
+        }
+    }
+
     /// One sample of the voice: the carrier sum divided by the number of carriers.
     #[inline]
     pub fn prozess(&mut self, e: &Einstellung, sr: f32, x: Eingabe) -> f32 {

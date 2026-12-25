@@ -122,7 +122,7 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
   const dieseWellen = [...frueher, ...g3Text, ...(g5 ? [g5] : [])].slice(0, 3);
   // W31 G2: a voice that is far overdue gets its own line instead of the plain hint, at most once per 16 bars (the agent's write only; a human's answer is not read by it)
   const gewissen = d.text.trim() === 'silence' || dieseWellen.length >= 3 ? null
-    : (von === 'cypher' ? this.gewissen.ruf(this.gewissenRolle, strom)?.zeile : undefined) ?? this.gewissen.hinweis(strom, this.gewissenRolle);
+    : (von === 'cypher' ? this.setWatch?.nudge() ?? this.gewissen.ruf(this.gewissenRolle, strom)?.zeile : undefined) ?? this.gewissen.hinweis(strom, this.gewissenRolle);
   const hinweise = [...warnungen, ...dieseWellen, ...(gewissen ? [gewissen] : [])];
   this.json(a, 200, { ok: true, strom_spur: spur.id, ...(spur.neu ? { strom_spur_neu: true } : {}), hinweise });
 }
@@ -166,7 +166,7 @@ async function sorgeFuerStromSpurEinzeln(this: Oberflaeche, strom: number, quell
   const da = o && stromSpur(o.projekt, strom);
   if (o && da) return { id: da.id, neu: false };
   if (!o) throw new ProjFehler(409, 'kein_liveprojekt');
-  const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `Strom track ${strom}`, befehle: [{ befehl: 'strom_spur_neu', strom }] }, quelle);
+  const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `Stream track ${strom}`, befehle: [{ befehl: 'strom_spur_neu', strom }] }, quelle);
   if (r.code !== 200) throw new ProjFehler(r.code, String(r.j.fehler ?? 'intern'));
   const neu = this.proj.zugang.offen()?.projekt && stromSpur(this.proj.zugang.offen()!.projekt, strom);
   return { id: neu ? neu.id : '', neu: true };

@@ -17,11 +17,11 @@ test('S7 page: mergeSpuren = tracks of the chosen clips, a click outside the sel
   assert.deepEqual(mergeSpuren(p, ['c1', 'c2'], 'c1'), ['s1'], 'two clips of one track');
 });
 
-test('S7 page: mergeBereich = loop bracket when on and 1..1024 beats, else the hull of the clips', () => {
+test('S7 page: mergeBereich = loop bracket when on and 1..2048 beats, else the hull of the clips', () => {
   const sp = ['s1', 's2'];
   assert.deepEqual(mergeBereich(projekt({ loop: { an: true, von_beat: 4.123, bis_beat: 12 } }), sp), { von_beat: 4.12, bis_beat: 12 });
   assert.deepEqual(mergeBereich(projekt(), sp), { von_beat: 4, bis_beat: 24 }, 'no loop: hull');
-  assert.deepEqual(mergeBereich(projekt({ loop: { an: true, von_beat: 0, bis_beat: 2000 } }), sp), { von_beat: 4, bis_beat: 24 }, 'loop over 1024 beats: hull');
+  assert.deepEqual(mergeBereich(projekt({ loop: { an: true, von_beat: 0, bis_beat: 3000 } }), sp), { von_beat: 4, bis_beat: 24 }, 'loop over 2048 beats: hull');
 });
 
 test('S7 page: mergePunkte text with numbers, aus in each of the six cases, the normal case is not aus', () => {

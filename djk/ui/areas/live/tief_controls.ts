@@ -7,6 +7,7 @@ import { kanalVonStrom, ALLE_STROEME } from '../../../contract/streams.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { tiefKnoepfeVonDatei, type TiefKnopf } from '../../graphs_tief.ts';
 import { schritteKarte } from './schritte_route.ts';
+import { graphTitel } from '../../graphs.ts';
 
 const gesagt = new WeakMap<Oberflaeche, Map<number, string>>();
 const wert = (x: number): number => Number(x.toPrecision(3));
@@ -52,6 +53,6 @@ export async function tiefReglerHinweis(this: Oberflaeche, strom: number): Promi
   mem.set(strom, schluessel);
   const [k, pos] = offen[0]!;
   const alle = offen.length > 1 ? ` (and ${offen.length - 1} more sub knob${offen.length > 2 ? 's' : ''})` : '';
-  return `stream ${strom} plays ${graph} with its ${k.name} knob (${k.nr}) at ${wert(k.anzeige(pos))}${alle} while stream ${anderer.strom} ${anderer.wie}: `
+  return `stream ${strom} plays ${graphTitel(graph)} with its ${k.name} knob (${k.nr}) at ${wert(k.anzeige(pos))}${alle} while stream ${anderer.strom} ${anderer.wie}: `
     + `the graph adds low content that the kick and the bass already own. Close it with regler erz/${strom}/bk/${k.nr} 0.`;
 }

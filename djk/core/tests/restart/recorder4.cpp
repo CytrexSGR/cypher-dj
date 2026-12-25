@@ -22,6 +22,15 @@ static jack_port_t* ein[4];
 static jack_ringbuffer_t* rb;
 static std::atomic<uint64_t> ueberlauf{0}, luecken{0};
 static std::atomic<int64_t> erster_mono_ns{0};
+// 2026-12-24 (standstill.py): the time in which the graph gave this recorder no cycle at all: wall-clock gaps of more than
+// 20 ms between two callbacks, minus one period each. The driver's own time is no measure: it may catch up after a stall.
+static std::atomic<int64_t> no_cycle_ns{0}, longest_gap_ns{0};
+static int64_t prev_call_ns = 0;  // callback only
+static int64_t mono_now_ns() {
+  timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return static_cast<int64_t>(t.tv_sec) * 1000000000LL + t.tv_nsec;
+}
 static std::atomic<uint32_t> erster_frame{0};
 static std::atomic<bool> aktiv{false};
 static volatile sig_atomic_t stop = 0;
@@ -46,6 +55,13 @@ static int process(jack_nframes_t n, void*) {
   letzt = cf;
   letzt_n = n;
   if (!aktiv.load(std::memory_order_relaxed)) return 0;
+  const int64_t now_ns = mono_now_ns();
+  if (prev_call_ns && now_ns - prev_call_ns > 20000000LL) {
+    const int64_t gap = now_ns - prev_call_ns - static_cast<int64_t>(n) * 1000000000LL / 48000;
+    no_cycle_ns.fetch_add(gap, std::memory_order_relaxed);
+    if (gap > longest_gap_ns.load(std::memory_order_relaxed)) longest_gap_ns.store(gap, std::memory_order_relaxed);
+  }
+  prev_call_ns = now_ns;
   const float* p[4];
   for (int k = 0; k < 4; ++k) p[k] = static_cast<const float*>(jack_port_get_buffer(ein[k], n));
   if (jack_ringbuffer_write_space(rb) < n * 4 * sizeof(float)) {
@@ -141,10 +157,11 @@ int main(int argc, char** argv) {
   FILE* j = std::fopen((datei + ".json").c_str(), "w");
   std::fprintf(j,
                "{\"erster_mono_ns\":%lld,\"erster_jack_frame\":%u,\"frames\":%llu,\"luecken\":%llu,\"luecken_bei\":%s,"
-               "\"ueberlauf\":%llu,\"quantum\":%u,\"quelle\":\"%s\"}\n",
+               "\"ueberlauf\":%llu,\"quantum\":%u,\"quelle\":\"%s\",\"no_cycle_ns\":%lld,\"longest_gap_ns\":%lld}\n",
                static_cast<long long>(erster_mono_ns.load()), erster_frame.load(),
                static_cast<unsigned long long>(geschrieben), static_cast<unsigned long long>(luecken.load()), bei.c_str(),
-               static_cast<unsigned long long>(ueberlauf.load()), quantum, quelle.c_str());
+               static_cast<unsigned long long>(ueberlauf.load()), quantum, quelle.c_str(),
+               static_cast<long long>(no_cycle_ns.load()), static_cast<long long>(longest_gap_ns.load()));
   std::fclose(j);
   std::fprintf(stderr, "aufnahme %s: %llu Frames, %llu Lücken, %llu Überläufe\n", datei.c_str(),
                static_cast<unsigned long long>(geschrieben), static_cast<unsigned long long>(luecken.load()),

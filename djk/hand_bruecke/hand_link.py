@@ -1,7 +1,5 @@
 # hand_link.py: links the bridge's "hand" MIDI port to the core, and takes the bridge's cables off before it goes. The sound server names that port
 # differently by version, so every known name is tried.
-import os
-import signal
 import subprocess
 
 CLIENT = "cypherdj-pult"   # the ALSA client of the bridge
@@ -42,11 +40,3 @@ def unplug():
             subprocess.run(["pw-link", "-d", *pair], capture_output=True, timeout=2)
     except (OSError, subprocess.TimeoutExpired):
         pass   # no sound server that answers: nothing to unplug from
-
-
-def unplug_when_stopped():
-    """systemd stops the bridge with SIGTERM; without a handler it was gone at once, with its cables still in."""
-    def leave(*_):
-        unplug()
-        os._exit(0)
-    signal.signal(signal.SIGTERM, leave)

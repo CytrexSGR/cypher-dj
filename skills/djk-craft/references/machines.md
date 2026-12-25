@@ -43,6 +43,9 @@ shorter, a slide holds the pitch across the step. Written as lanes they stay in 
   `alles`; the pitches come from the studio key, else minor pentatonic on the first note); the same `seed` gives the same cell.
   `maschine mutiere {platz, spur, slot, seed, staerke}` changes about a fifth of the steps by one small step (`staerke` 0 to 1).
   Treat a drawn cell as a start: read it back with `maschine text {platz, muster}` and cut it to the rules of the genre.
+- *A loop that lives:* `maschine life {platz, amount: 20, every: 2}` varies what plays without touching the pattern (ghosts and
+  drops on drums, accent and slide on lines, further up octave and passing notes); `keep` writes a variation you like into the
+  pattern and holds it until `life` is set again.
 - *Movement:* `maschine live {platz, spur, param: "k1", wert, takte}` turns a knob over bars; a lane `werte k7 ...` does it per step.
 
 **Check:** `maschine stand` shows the track playing; `pegel` of the place's strip (a machine sounds through its strip, A to D). The

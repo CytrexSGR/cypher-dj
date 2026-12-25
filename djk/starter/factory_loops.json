@@ -1,0 +1,100 @@
+{"loops": [
+  {"name": "tool-shaker-128", "title": "Shaker Sixteenths 128", "category": "tops", "bpm": 128, "bars": 2, "key": "", "lufs": -21, "highpass": 600, "layers": [
+    {"preset": "percussion-shaker-shaker", "note": 60, "off": 0.15, "swing_ms": 9, "steps": "ogxg ogxg ogxg ogxq ogxg ogxg ogxg oxXo"}
+  ]},
+
+  {"name": "tool-hats-128", "title": "Rolling House Tops 128", "category": "tops", "bpm": 128, "bars": 2, "key": "", "lufs": -21, "highpass": 350, "drive_db": 4, "layers": [
+    {"preset": "drums-909-house-classic", "note": 46, "off": 0.45, "gain_db": -2, "steps": "..x. ..x. ..x. ..x."},
+    {"preset": "drums-909-house-classic", "note": 42, "off": 0.15, "gain_db": 0, "swing_ms": 11, "steps": "xg.o xg.o xg.o xgqo xg.o xg.o xg.o xgxo"},
+    {"preset": "percussion-rim-rim-progressive-click", "note": 60, "off": 0.15, "gain_db": -11, "swing_ms": 11, "pan": 0.3, "steps": ".... ...o ..g. .... .... ...o ..g. .o.."}
+  ]},
+
+  {"name": "tool-shaker-134", "title": "Shaker Push 134", "category": "tops", "bpm": 134, "bars": 2, "key": "", "lufs": -21, "highpass": 600, "layers": [
+    {"preset": "percussion-shaker-shaker-trance-open", "note": 60, "off": 0.4, "gain_db": 0, "steps": "..x. ..x. ..x. ..x."},
+    {"preset": "percussion-shaker-shaker", "note": 60, "off": 0.15, "gain_db": -5, "swing_ms": 6, "pan": -0.2, "steps": "og.o og.o og.o og.q og.o og.o og.o ogxx"}
+  ]},
+
+  {"name": "tool-hats-140", "title": "Hard Tops 140", "category": "tops", "bpm": 140, "bars": 4, "key": "", "lufs": -20.5, "highpass": 400, "drive_db": 9, "layers": [
+    {"preset": "drums-909-hard-industrial", "note": 46, "off": 0.45, "gain_db": -2, "steps": "..X. ..X. ..X. ..X. ..X. ..X. ..X. ..X. ..X. ..X. ..X. ..X. ..X. ..X. ..X. ..XX"},
+    {"preset": "drums-909-hard-industrial", "note": 42, "off": 0.15, "gain_db": 0, "steps": "xo.g xo.g xo.g xo.g xo.g xo.g xo.g xo.g xo.g xo.g xo.g xo.g xo.g xo.g xo.g xox."},
+    {"preset": "drums-909-hard-industrial", "note": 51, "off": 0.2, "gain_db": -12, "pan": 0.25, "steps": "o... o... o... o..."}
+  ]},
+
+  {"name": "tool-toms-134", "title": "Tribal Toms 134", "category": "percussion", "bpm": 134, "bars": 4, "key": "", "lufs": -18, "highpass": 110, "drive_db": 7, "layers": [
+    {"preset": "percussion-tom-tom-techno-low", "note": 60, "off": 0.2, "knobs": {"1": 0.52}, "gain_db": -1, "swing_ms": 7, "steps":"...x ..x. ...x .... ...x ..x. ...x ..o. ...x ..x. ...x .... ...x ..x. .x.x ..x."},
+    {"preset": "percussion-tom-tom-techno-low", "note": 60, "off": 0.2, "knobs": {"1": 0.56}, "gain_db": -4, "swing_ms": 7, "pan": -0.25, "steps": ".... .... .o.. x..o .... .... .o.. x... .... .... .o.. x..o .... .g.. .o.. x.oo"},
+    {"preset": "percussion-tom-tom-trance-fill", "note": 60, "off": 0.15, "knobs": {"1": 0.76}, "gain_db": -9, "swing_ms": 7, "pan": 0.3, "steps": ".g.. .... .... ..g. .g.. .... .... ..go .g.. .... .... ..g. .g.. .... ..o. ox.o"}
+  ]},
+
+  {"name": "tool-conga-134", "title": "Conga Roll 134", "category": "percussion", "bpm": 134, "bars": 2, "key": "", "lufs": -19, "highpass": 140, "drive_db": 6, "layers": [
+    {"preset": "percussion-conga-conga-dry-break", "note": 60, "off": 0.15, "knobs": {"1": 0.36}, "gain_db": 0, "swing_ms": 9, "steps": "...o ..x. .g.o ..x. ...o ..x. .g.o x..x"},
+    {"preset": "percussion-conga-conga", "note": 60, "off": 0.15, "knobs": {"1": 0.64}, "gain_db": -4, "swing_ms": 9, "pan": 0.3, "steps": ".g.. g... o... .g.g .g.. g... o... .go."}
+  ]},
+
+  {"name": "tool-dist-148", "title": "Distorted Perc 148", "category": "percussion", "bpm": 148, "bars": 2, "key": "", "lufs": -17, "highpass": 130, "drive_db": 20, "lowpass": 9000, "layers": [
+    {"preset": "percussion-tom-tom-techno-low", "note": 60, "off": 0.2, "knobs": {"1": 0.38}, "gain_db": 0, "steps": "..x. .o.. ..x. ...x ..x. .o.. ..x. .x.x"},
+    {"preset": "percussion-rim-rim-snap-break", "note": 60, "off": 0.15, "gain_db": -8, "steps": "...x .... ...x ..x. ...x .... .x.. x..."}
+  ]},
+
+  {"name": "tool-clank-148", "title": "Metal Clank 148", "category": "percussion", "bpm": 148, "bars": 2, "key": "", "lufs": -18, "highpass": 250, "drive_db": 16, "lowpass": 10000, "layers": [
+    {"preset": "percussion-metallic-metallic-percussion", "note": 60, "off": 0.15, "knobs": {"1": 0.2, "2": 0.25}, "gain_db": 0, "steps": "x..o ..x. ...g .... x..o ..x. .o.. ..x."},
+    {"preset": "synth-hydra-metal-hit", "note": 52, "off": 0.2, "gain_db": -5, "steps": ".... .... .... o... .... .... .... o.o."}
+  ]},
+
+  {"name": "tool-ride-134", "title": "Ride Offbeat 134", "category": "ride", "bpm": 134, "bars": 2, "key": "", "lufs": -21, "highpass": 500, "layers": [
+    {"preset": "drums-909-berlin-techno", "note": 51, "off": 0.45, "gain_db": 0, "steps": "..x. ..x. ..x. ..x."},
+    {"preset": "drums-909-berlin-techno", "note": 51, "off": 0.15, "gain_db": -7, "swing_ms": 6,"steps": "q... q..g q... q... q... q..g q... q.g."}
+  ]},
+
+  {"name": "tool-ride-140", "title": "Ride Drive 140", "category": "ride", "bpm": 140, "bars": 2, "key": "", "lufs": -21, "highpass": 500, "drive_db": 6, "layers": [
+    {"preset": "drums-909-hard-industrial", "note": 51, "off": 0.4, "gain_db": 0, "steps": "o.X. o.x. o.X. o.x. o.X. o.x. o.X. o.xg"}
+  ]},
+
+  {"name": "tool-bleep-130", "title": "Hypnotic Bleep 130", "category": "synth", "bpm": 130, "bars": 2, "key": "A minor", "lufs": -21, "highpass": 200, "warmup": 3, "fade_ms": 30, "layers": [
+    {"preset": "dub-siren-echo-pip", "note": 69, "off": 0.18, "knobs": {"3": 0.0, "6": 0.35, "11": 0.5, "12": 0.0, "15": 0.45}, "gain_db": 0, "steps": "x..x ..x. .... .... x..x ..x. .... x..."}
+  ]},
+
+  {"name": "tool-dubchord-126", "title": "Dub Chord Echo 126", "category": "chord", "bpm": 126, "bars": 4, "key": "A minor", "lufs": -20, "highpass": 140, "warmup": 3, "fade_ms": 40, "layers": [
+    {"preset": "stab-deep-dub", "note": 57, "off": 0.25, "knobs": {"7": 0.88},"steps": "..x. .... .... .... .... .... .... .... ..x. .... .... .... .... .... ..o. ...."}
+  ]},
+
+  {"name": "tool-dubchord-140", "title": "Dub Chord Push 140", "category": "chord", "bpm": 140, "bars": 2, "key": "G minor", "lufs": -20, "highpass": 140, "warmup": 3, "fade_ms": 40, "layers": [
+    {"preset": "stab-dub-chord", "note": 55, "off": 0.2, "steps": "..x. .... ...o .... ..x. .... ...o ...."}
+  ]},
+
+  {"name": "tool-skank-140", "title": "Steppers Skank 140", "category": "chord", "bpm": 140, "bars": 2, "key": "G minor", "lufs": -20, "highpass": 220, "warmup": 2, "layers": [
+    {"preset": "stab-organ-bubble", "note": 67, "off": 0.2, "steps": "..x. ..x. ..x. ..x. ..x. ..x. ..x. ..xo"}
+  ]},
+
+  {"name": "tool-noise-130", "title": "Noise Machine 130", "category": "texture", "bpm": 130, "bars": 2, "key": "", "lufs": -23, "highpass": 700, "drive_db": 3, "layers": [
+    {"preset": "synth-hydra-noise-perc", "note": 60, "off": 0.15, "knobs": {"5": 1.0}, "gain_db": 0, "steps": "x.og .x.o x.og .xg. x.og .x.o x.og .xox"},
+    {"preset": "synth-hydra-noise-perc", "note": 60, "off": 0.6, "gain_db": -6, "steps": ".... x... .... x..."}
+  ]},
+
+  {"name": "tool-machine-134", "title": "Machine Texture 134", "category": "texture", "bpm": 134, "bars": 4, "key": "", "lufs": -23, "highpass": 180, "drive_db": 6, "warmup": 2, "fade_ms": 400, "gate": "x.og .x.. x.o. .xg. x.og .x.. xxo. .x.o", "layers": [
+    {"preset": "synth-hydra-metal-texture", "note": 45, "drone": true}
+  ]},
+
+  {"name": "tool-ghost-172", "title": "Ghost Note Tops 172", "category": "tops", "bpm": 172, "bars": 2, "key": "", "lufs": -21, "highpass": 300, "layers": [
+    {"preset": "drums-909-dnb-tight", "note": 42, "off": 0.15, "gain_db": -2, "swing_ms": 5, "steps": "x.og x.oq x.og xgog x.og x.oq x.og xgxg"},
+    {"preset": "drums-909-dnb-tight", "note": 38, "off": 0.12, "gain_db": -5, "swing_ms": 5, "lag_ms": 5, "steps": ".... ...g .g.. g..g .... ..qg .g.. g.gg"},
+    {"preset": "percussion-rim-rim-progressive-click", "note": 60, "off": 0.12, "gain_db": -9, "lag_ms": 3, "pan": -0.3, "steps": ".... ..g. .... .... ...g .... .... ..o."}
+  ]},
+
+  {"name": "tool-reese-172", "title": "Reese Drone 172", "category": "bass", "bpm": 172, "bars": 4, "key": "F minor", "lufs": -18, "highpass": 55, "lowpass": 3000, "drive_db": 15, "warmup": 2, "fade_ms": 900, "layers": [
+    {"preset": "bass-reese-reese", "note": 29, "drone": true}
+  ]},
+
+  {"name": "tool-rumble-134", "title": "Rolling Rumble 134", "category": "bass", "bpm": 134, "bars": 2, "key": "A", "lufs": -19, "highpass": 32, "lowpass": 180, "drive_db": 6, "duck_db": 8, "warmup": 2, "fade_ms": 250, "gate": ".oox .oox .oox .oox .oox .oox .oox .oxx", "gate_floor_db": -8, "layers": [
+    {"preset": "synth-neuro-deep-rumble", "note": 33, "knobs": {"6": 0.0}, "drone": true}
+  ]},
+
+  {"name": "tool-siren-140", "title": "Siren Call 140", "category": "fx", "bpm": 140, "bars": 8, "key": "F", "lufs": -20, "highpass": 200, "warmup": 2, "fade_ms": 40, "layers": [
+    {"preset": "dub-siren-two-tone", "note": 60, "off": 2.5, "knobs": {"6": 0.72}, "steps": "x... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... ...."},
+    {"preset": "dub-siren-two-tone", "note": 60, "off": 0.6, "knobs": {"6": 0.6}, "gain_db": -8, "steps": ".... .... .... .... .... .... .... .... .... .... .... .... .... .... .... .... o... .... .... .... .... .... .... .... .... .... .... .... .... .... .... ...."}
+  ]},
+
+  {"name": "tool-acid-134", "title": "Acid Filter Rise 134", "category": "acid", "bpm": 134, "bars": 8, "key": "A minor", "lufs": -19, "highpass": 90, "drive_db": 8, "layers": [
+    {"preset": "bass-acid-acid", "note": 33, "off": 0.16, "knobs": {"2": 0.82, "4": 0.7}, "notes": [33, 33, 45, 33, 36, 33, 43, 45], "ride": {"knob": 1, "from": 0.05, "to": 1.0, "positions": 8, "peak": 0.82}, "steps": "x.oX ..x. o.x. .xX."}
+  ]}
+]}

@@ -39,6 +39,17 @@ test('the large pop-up is open: Delete does not clear the selection under it', a
   assert.deepEqual(posts(a), []);
 });
 
+for (const klasse of ['ma-overlay', 'b-dialog-huelle', 'hb-huelle', 'w-frage-huelle']) {
+  test(`another pop-up or dialog (.${klasse}) lies over the page: Delete does not clear the selection under it`, async () => {
+    const pop = document.createElement('div'); pop.className = klasse;
+    document.body.append(pop);
+    const r = await taste();
+    pop.remove();
+    assert.equal(r, false);
+    assert.deepEqual(posts(a), []);
+  });
+}
+
 test('control: with the player in view Delete clears the selected cell', async () => {
   assert.equal(await taste(), true);
   assert.deepEqual(posts(a).map((p) => p.koerper), [{ track: 1, zelle: 1, leeren: true }]);

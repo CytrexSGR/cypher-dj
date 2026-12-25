@@ -1,9 +1,10 @@
 // The machine block of the project check (spec 3.2), moved out of model_check_project.ts: live container or workbench module (at most one
 // machine there); layout per type (rb338: 1..RB_EINHEITEN tracks with the intern rb338, takt16: MASCHINEN_ZELLEN tracks with the TAKT voice,
-// lowline: one track with the LOWLINE voice, rawline: one track with the RAWLINE voice, frei: 1..MASCHINE_SPUREN_MAX tracks, each the intern rb338 or the
-// intern bk with any graph);
+// lowline: one track with the LOWLINE voice, rawline: one track with the RAWLINE voice, frei: 0..MASCHINE_SPUREN_MAX tracks, each the intern rb338 or the
+// intern bk with any graph; a new free box is empty until tracks are added);
 // `mzellen` required on, and only on, the member tracks; cell ids unique over the project (the loop deck cells share the id space).
 import { werfe } from './model_check_parts.ts';
+import { istExtern } from './external.ts';
 import {
   LOWLINE_GRAPH, MASCHINE_SPUREN_MAX, MASCHINEN_ZELLEN, RAWLINE_GRAPH, RB_EINHEITEN, TAKT_GRAPH, istBkGeraet, istRbGeraet, istTaktGraph,
   type Gruppe, type Platz, type Spur,
@@ -31,9 +32,9 @@ export function pruefeMaschinen(o: Record<string, unknown>, zellenIds: Set<strin
     const rb = g.maschine.typ === 'rb338', frei = g.maschine.typ === 'frei', roh = g.maschine.typ === 'rawline', bass = g.maschine.typ === 'lowline' || roh;
     const mitglieder = sp.filter((s) => s.ausgang?.id === g.id);
     const n = mitglieder.length;
-    const zahlOk = frei ? n >= 1 && n <= MASCHINE_SPUREN_MAX : rb ? n >= 1 && n <= RB_EINHEITEN : bass ? n === 1 : n === MASCHINEN_ZELLEN;
+    const zahlOk = frei ? n <= MASCHINE_SPUREN_MAX : rb ? n >= 1 && n <= RB_EINHEITEN : bass ? n === 1 : n === MASCHINEN_ZELLEN;
     if (!zahlOk || gr.some((m) => m.ausgang?.id === g.id)) werfe(wo, frei
-      ? `a free box has 1 to ${MASCHINE_SPUREN_MAX} member tracks and no nested group`
+      ? `a free box has at most ${MASCHINE_SPUREN_MAX} member tracks and no nested group`
       : `a ${g.maschine.typ} machine has ${rb ? `1 or ${RB_EINHEITEN} member tracks` : `exactly ${bass ? 1 : MASCHINEN_ZELLEN} member track${bass ? '' : 's'}`}`
         + ' and no nested group');
     const platz = imModul ? 1 : Array.isArray(o.plaetze) ? (o.plaetze as Platz[]).findIndex((e) => e.typ === 'maschine' && e.gruppe === g.id) + 1 : 0;
@@ -41,7 +42,7 @@ export function pruefeMaschinen(o: Record<string, unknown>, zellenIds: Set<strin
       if (s.art !== 'instrument') werfe(wo, `track ${s.id} is not an instrument track`);
       const d = s.geraet;
       if (frei) {
-        if (!istRbGeraet(d) && !istBkGeraet(d))
+        if (!istRbGeraet(d) && !istBkGeraet(d) && !istExtern(d))   // hardware plays cells too: its notes and knob values leave on the cable
           werfe(wo, `track ${s.id}: a free box takes RB-338 and Cypher Modular tracks (a kit track cannot play machine cells yet)`);
       } else if (rb) {
         if (!istRbGeraet(d)) werfe(wo, `track ${s.id}: the device of an rb338 machine is the intern rb338`);

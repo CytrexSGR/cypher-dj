@@ -56,11 +56,11 @@ test('every function sends the route method and path and returns the parsed answ
   try {
     await ladeVokabular(); await tagsVon('datei:ab'); await setzen(['a', 'b'], ['typ:kick'], true); await verwandt('loop:x y');
     await gespeichert(); await merke({ name: 'n', tags: ['typ:kick'], text: 't', art: 'loop' }); await vergiss('n');
-    await suche({ tags: ['typ:kick', 'frei:a b'], text: 'dark kick', art: 'loop' }); await suche({});
+    await suche({ tags: ['typ:kick', 'frei:a b'], text: 'dark kick', art: 'loop' }); await suche({}); await suche({ art: 'datei', limit: 201 });
     assert.deepEqual(f.gesehen.map((g) => [g.methode, g.url]), [
       ['GET', '/tags/vokabular'], ['GET', '/tags?item=datei%3Aab'], ['POST', '/tags/setzen'], ['GET', '/tags/verwandt?item=loop%3Ax%20y'],
       ['GET', '/tags/gespeichert'], ['POST', '/tags/gespeichert'], ['POST', '/tags/gespeichert/weg'],
-      ['GET', '/tags/suche?tags=typ%3Akick,frei%3Aa%20b&text=dark%20kick&art=loop'], ['GET', '/tags/suche']]);
+      ['GET', '/tags/suche?tags=typ%3Akick,frei%3Aa%20b&text=dark%20kick&art=loop'], ['GET', '/tags/suche'], ['GET', '/tags/suche?art=datei&limit=201']]);
     assert.deepEqual(f.gesehen[2].koerper, { items: ['a', 'b'], tags: ['typ:kick'], an: true });
     assert.equal(f.gesehen[2].typ, 'application/json');
     assert.deepEqual(f.gesehen[5].koerper, { name: 'n', tags: ['typ:kick'], text: 't', art: 'loop' });

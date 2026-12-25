@@ -32,7 +32,8 @@ async function bis(bedingung, text, ms = 15000) {
 }
 
 /**
- * `admin(anfrage, n)`: what the admin GET gets: `[status, text]`, or 'kappe' to cut the connection without an answer.
+ * `admin(anfrage, n)`: what the admin GET gets: `[status, text]`, 'kappe' to cut the connection without an answer, or 'halte' to keep it open until
+ * `anfrage.antworte()`.
  * `f.titel` lists every title call ({ konto, song, mount, charset, url }); `konto` is 'quelle', 'admin' or 'fremd'.
  */
 async function fake(t, admin = () => [200, 'ok'], { antwortPut = 'HTTP/1.0 200 OK\r\n\r\n' } = {}) {
@@ -50,6 +51,7 @@ async function fake(t, admin = () => [200, 'ok'], { antwortPut = 'HTTP/1.0 200 O
       titel.push(a);
       const r = admin(a, titel.length);
       if (r === 'kappe') { v.socket.destroy(); return ''; }
+      if (r === 'halte') { a.antworte = () => v.socket.write('HTTP/1.1 200 X\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok'); return ''; }
       return `HTTP/1.1 ${r[0]} X\r\nContent-Length: ${Buffer.byteLength(r[1])}\r\nConnection: close\r\n\r\n${r[1]}`;
     },
   });
@@ -62,7 +64,7 @@ const ziel = (name, port, o = {}) => ({
   tls: false, profil: { ...PROFIL_VORGABE, kbit: 128 }, ausgewaehlt: true, agent_darf_starten: false, ...o,
 });
 
-function baue(t, ziele, { geheim, vorTitel = null, abgriffArgs, takt = TAKT } = {}) {
+function baue(t, ziele, { geheim, vorTitel = null, abgriffArgs, takt = TAKT, rueckStufen } = {}) {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'sendung-titel-'));
   const dateien = { standDatei: path.join(ordner, 'shm', 'stand.json'), steuerDatei: path.join(ordner, 'shm', 'steuer.json'),
     titelDatei: path.join(ordner, 'shm', 'titel.json') };
@@ -73,7 +75,7 @@ function baue(t, ziele, { geheim, vorTitel = null, abgriffArgs, takt = TAKT } = 
     ziele,
     geheim: geheim ?? ((k) => (k.art === 'quelle' ? QUELL : k.art === 'admin' ? ADMIN : null)),
     abgriff: { programm: process.execPath, args: abgriffArgs ?? [FALSCH] },
-    ffmpeg: 'ffmpeg', ...dateien, takt, titelAbstandMs: ABSTAND,
+    ffmpeg: 'ffmpeg', ...dateien, takt, titelAbstandMs: ABSTAND, rueckStufen,
   });
   const gesehen = [];
   let letzter = '';
@@ -259,6 +261,22 @@ test('nachLive keeps one update per target in flight: three immediate calls make
   await bis(() => f.titel.length >= 2, 'a resend');
   await warte(ABSTAND + 4 * TAKT);
   assert.equal(f.titel.length, 2, 'one resend, the two calls that met an update in flight add nothing');
+});
+
+test('a reconnect while a title call is still in flight: the new connection gets the title once that call is answered', async (t) => {
+  const f = await fake(t, (a, n) => (n === 1 ? 'halte' : [200, 'ok']));
+  const b = baue(t, [ziel('lokal', f.port)], { rueckStufen: [0.02] });   // back again long before the held call times out
+  await b.s.start();
+  await live(b, 'lokal');
+  b.schreibeTitel('Der Titel');
+  await bis(() => f.titel.length === 1, 'the title call is at the server, not answered');
+  f.puts[0].socket.destroy();                                            // the source connection is lost
+  await bis(() => f.puts.length === 2 && b.stand().ziele.lokal.zustand === 'live', 'live again on a second connection');
+  f.titel[0].antworte();
+  await bis(() => f.titel.length === 2, 'the title goes to the new connection');
+  assert.equal(f.titel[1].song, 'Der Titel');
+  await warte(2 * ABSTAND);
+  assert.equal(f.titel.length, 2, 'only once');
 });
 
 test('an Opus target never gets a title call (its titles travel in the stream) and the state shows the title', async (t) => {

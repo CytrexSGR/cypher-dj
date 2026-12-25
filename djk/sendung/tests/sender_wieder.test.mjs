@@ -6,6 +6,7 @@ import { IcecastQuelle } from '../icecast.ts';
 import { ShoutcastQuelle } from '../shoutcast.ts';
 import { fakeIcecast } from './support/fake_icecast.mjs';
 import { SCHNELL, TAKT, baue, bis, warte, ziel } from './support/sender_setup.mjs';
+import { PROFIL_VORGABE } from '../profile.ts';
 
 // Reconnect, dropout counting and the studio wait of the sender: fake tap, real ffmpeg, fake Icecast servers on loopback port 0.
 // The backoff steps and the long limits are shortened through SenderOptionen; the logic under test is the same as with the real constants.
@@ -369,6 +370,44 @@ test('IcecastQuelle and ShoutcastQuelle tell what is still queued for a server t
   assert.equal(typeof ShoutcastQuelle.prototype.ausstehend, 'function');
 });
 
+test('what the kernel has taken but the server has not received counts as queued', async (t) => {
+  const f = await fakeIcecast(t, { antwort: (v) => { v.socket.pause(); return OK; } });
+  const q = new IcecastQuelle(ziel('lokal', f.port), { benutzer: 'source', passwort: 'x' }, { name: 'n', oeffentlich: false });
+  await q.verbinde();
+  t.after(() => q.schliesse());
+  // 4 MiB: the server's kernel takes about 1 MiB, the rest fits into our send buffer. The node queue alone stays empty then: at audio bit rates
+  // a stall would be seen only when that buffer is full.
+  for (let i = 0; i < 128; i++) q.schreibe(Buffer.alloc(32 << 10));
+  await warte(400);
+  assert.ok(q.ausstehend() > 2 << 20, `${q.ausstehend()} bytes queued`);
+});
+
 test('Sender is exported with the new timing options (type check by use)', () => {
   assert.equal(typeof Sender, 'function');
+});
+
+// A new source connection of an Ogg Opus mount needs the header pages (OpusHead, OpusTags), which the encoder writes only when it starts.
+const opusZiel = (port) => ziel('lokal', port, { mount: '/o.opus', profil: { ...PROFIL_VORGABE, format: 'opus', kbit: 96 } });
+
+test('an Opus target gets the Ogg header pages again after a reconnect', async (t) => {
+  const f = await fakeIcecast(t);
+  const b = baue(t, [opusZiel(f.port)], { opt: SCHNELL });
+  await b.s.start();
+  await bis(() => f.puts[0]?.body.includes('OpusHead'), 'the first connection has the headers');
+  await warte(2500);                                  // longer than the buffer holds
+  f.trenne();
+  await bis(() => f.puts.length === 2 && b.stand()?.ziele.lokal?.zustand === 'live', 'live again');
+  await bis(() => f.puts[1].body.includes('OpusHead'), 'the second connection has the headers', 8000);
+  assert.equal(f.puts[1].body.subarray(0, 4).toString(), 'OggS', 'and starts with a page, not with the middle of the old stream');
+});
+
+test('an Opus target whose first connect takes longer than the buffer holds still gets the header pages', async (t) => {
+  const f = await fakeIcecast(t, { halten: true });
+  const b = baue(t, [opusZiel(f.port)], { opt: SCHNELL });
+  await b.s.start();
+  await bis(() => f.puts.length === 1, 'the PUT is at the server');
+  await warte(3500);
+  f.antworte();
+  await bis(() => f.puts[0].body.includes('OpusHead'), 'the headers arrive', 8000);
+  assert.equal(f.puts[0].body.subarray(0, 4).toString(), 'OggS');
 });

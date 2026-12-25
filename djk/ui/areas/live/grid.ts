@@ -13,6 +13,7 @@ import { OhrLeser, ringKanal, takteMessen, oszi, hoerAntwort, hoerLage, partnerV
 import { seqGruppe } from '../../project/seq.ts';
 import { pultContainerPfad } from '../../../contract/pult.ts';
 import { OFFENE_DECKS, istOffenesDeck } from '../../server_kopf.ts';
+import { ohneStand } from './deck.ts';
 import { Oberflaeche } from '../../server.ts';
 
 const TRIM_GRENZE_DB = 9;   // W26 E6: the most a trim suggestion may ask for, either way
@@ -51,6 +52,7 @@ export function einsZurueck(this: Oberflaeche, st: { f: Fassung; eins: number },
     const k = Math.round(v / fpb);
     haengeKorrekturAn(mo, einsZeile(st.f, ziel, k, quelle));
     this.abschnittLauf.starte(st.f.material_id);   // task 7: the sections follow the new bar one (a failing child only logs)
+    this.einsImport.starte(st.f.material_id);   // and the content store: the CDJ stick and a new warp read it
     this.opt.log?.({ typ: 'eins_korrektur', quelle, material_id: st.f.material_id, fassung: st.f.fassung, eins: ziel, beats: k });
   } catch (e) { this.opt.log?.({ typ: 'eins_korrektur_fehler', material_id: st.f.material_id, fehler: (e as Error).message }); }
 }
@@ -64,7 +66,7 @@ export function rasterSenden(this: Oberflaeche, deck: number, f: Fassung, v: num
 export function deckRaster(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
   if (!istOffenesDeck(d.deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck' });
   const st = this.deckStand(d.deck);
-  if (!st) return this.json(a, 409, { fehler: 'kein_kernstand' });
+  if (!st) return this.json(a, 409, ohneStand(this, d.deck));
   if (d.set === true) return this.deckRasterSet(st, a);
   let v: number;
   if (typeof d.versatz_frames === 'number' && Number.isInteger(d.versatz_frames) && Math.abs(d.versatz_frames) <= RASTER_MAX) {
@@ -111,13 +113,13 @@ export function hoerenAus(this: Oberflaeche, url: URL, a: http.ServerResponse): 
     r.j.sync = { sync_ms: s.sync_ms, deck_gegen_deck_ms: s.deck_gegen_deck_ms, n: s.n, partner: partnerDeck, validiert: false };
     r.j.hoerschein = this.hoerscheinstelle.letzter(deck);   // Ohr T10
     // Task 1.5: der Mess-Abgriff liegt NACH dem Trim (adr/008), also relativ korrigieren, nicht absolut.
-    // Einheit dB; absoluter Soll für deck/N/trim (derselbe Pfad wie /regler), geklemmt auf ±9 dB (W26 E6; die Reglertabelle ginge bis ±24).
+    // Einheit dB; absoluter Soll für den Trim des Platz-Streifens (deck/1, deck/2, pad/1, pad/2; derselbe Pfad wie /regler), geklemmt auf ±9 dB (W26 E6; die Reglertabelle ginge bis ±24).
     // Kein Vorschlag, wenn der alte Trim unbekannt ist (stand.regler startet nach Seiten-Neustart leer, der Kern
     // schickt Neuabonnenten keine Regler: `trim_unbekannt`) oder wenn eine Seite stumm ist (ohr db10 −200).
     const v = r.j.vergleich;
     const pd = v.pegel_diff_db;
     if (typeof pd === 'number' && Number.isFinite(pd) && v.neu.lufs > -200 && v.laufend.lufs > -200) {
-      const trimAlt = this.stand.regler[`deck/${deck}/trim`];
+      const trimAlt = this.stand.regler[`${pultContainerPfad[deck - 1]}/trim`];
       if (typeof trimAlt === 'number' && Number.isFinite(trimAlt)) {
         // W26 E6: a suggestion beyond +-9 dB is no trim, it is a listen that went wrong (a quiet or half-measured window): cut it and say so
         const roh = Math.round((trimAlt - pd) * 10) / 10;
@@ -252,7 +254,7 @@ export function deckRasterSet(this: Oberflaeche, st: NonNullable<ReturnType<Ober
 export function deckRasterFix(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
   if (!istOffenesDeck(d.deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck' });
   const st = this.deckStand(d.deck);
-  if (!st) return this.json(a, 409, { fehler: 'kein_kernstand' });
+  if (!st) return this.json(a, 409, ohneStand(this, d.deck));
   const v = this.rasterWert(st.deck, st.f).versatz_frames;
   // Review F1: ein nur geerbter Satz hängt an der Audio-Stelle (rechnet mit dem gespeicherten Raster), ein eigener an der
   // Raster-Position. Vor dem neuen Raster mit dem alten Versatz festschreiben, sonst hängt das Ergebnis von der Reihenfolge ab.

@@ -7,6 +7,7 @@
 import { htmlText, werkzeugAnfrage } from './effects.js';
 import { entityAlternation, pultStreamKind, pultStreamNumbers } from './pult.js';
 import { anzeigeVon } from './instrument_groups.js';
+import { deviceName, deviceShort, deviceTip, knownTitle, learnNames } from './device_names.js';
 import { stromKanal } from './kanaele.js';
 import { oeffneInstrumentWahl } from './instrument_choice.js';   // the graph of a Baukasten preset is chosen in the shared picker (it hides the hidden duplicates itself)
 import { planMitFrage } from './preset_graph_frage.js';   // D28: a sound of another instrument asks to load it
@@ -48,11 +49,17 @@ export function falte(s) {
   return String(s ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
     .normalize('NFKD').replace(/[̀-ͯ]/g, '');
 }
+// A tag of a graph preset (device baukasten) that names a graph: the person reads that graph's title, the tag itself stays the value
+const namesGraph = (e, tag) => e.geraet === 'baukasten' && (knownTitle(tag) ?? tag) !== tag;
+const tagHtml = (tag) => (tag.graph ? htmlText(deviceShort(tag.tag)) : htmlText(tag.tag));
+const tagTip = (tag) => (tag.graph ? ` title="${htmlText(deviceTip(tag.tag))}"` : '');
+
 // Same search rule as presets/model.ts suchWoerter() and heuhaufen() (the list from the server carries no note)
 const suchWoerter = (q) => falte(q).replace(/_/g, ' ').split(/\s+/).filter(Boolean);
 function heuhaufen(e, geraete) {
   const b = e.beschreibung;
-  const teile = [e.name, ...(e.tags ?? []), e.geraet, geraete.find((g) => g.id === e.geraet)?.titel ?? ''];
+  const titles = [e.graph, ...(e.tags ?? []).filter((t) => namesGraph(e, t))].map((g) => knownTitle(g) ?? '');   // the preset is found by the title of its graph as well
+  const teile = [e.name, ...(e.tags ?? []), ...titles, e.geraet, geraete.find((g) => g.id === e.geraet)?.titel ?? ''];
   if (b) teile.push(b.text, b.art, b.unterart, ...b.charakter, ...b.genre, ...b.einsatz);
   return falte(teile.join(' ')).replace(/_/g, ' ');
 }
@@ -72,15 +79,25 @@ export const STERNE_FILTER = [['1', '★ and up'], ['2', '★★ and up'], ['3',
 const sterneDurch = (e, f) => (f === 'ohne' ? !e.sterne : f === '1' ? e.sterne !== undefined : (e.sterne ?? 0) >= Number(f));
 const hatBeschreibungsFilter = (f) => !!(f.art || f.charakter || f.genre || f.einsatz || f.energie);
 
-// Instant filter in the page over the list the server sent (same rule as passt() in presets/model.ts, without the note)
+// A tag chip of "Search everything" on a preset, the rule of tags/bezuege.ts presetTags()
+function traegtTag(e, tag) {
+  const art = tag.slice(0, tag.indexOf(':')), wort = tag.slice(art.length + 1), b = e.beschreibung;
+  if (art === 'frei') return (e.tags ?? []).includes(wort);
+  if (art === 'typ') return b?.art === wort || b?.unterart === wort;
+  if (art === 'energie') return String(b?.energie) === wort;
+  return ['charakter', 'genre', 'einsatz'].includes(art) && !!b?.[art]?.includes(wort);
+}
+// Instant filter in the page over the list the server sent (same rule as passt() in presets/model.ts, without the note). `f.alle` = {text, tags} is the
+// search field at the top of the browser, on top of the section's own filters.
 export function filtere(liste, f, geraete = []) {
-  const woerter = suchWoerter(f.q);
+  const woerter = [...suchWoerter(f.q), ...suchWoerter(f.alle?.text)], chips = f.alle?.tags ?? [];
   return liste.filter((e) => {
     if (f.geraet && e.geraet !== f.geraet) return false;
     if (f.herkunft && e.herkunft !== f.herkunft) return false;
     if (f.sterne && !sterneDurch(e, f.sterne)) return false;
-    if (e.fehler && (woerter.length || f.tag)) return false;   // a damaged file has no searchable content (as store.ts liste)
+    if (e.fehler && (woerter.length || f.tag || chips.length)) return false;   // a damaged file has no searchable content (as store.ts liste)
     if (f.tag && !(e.tags ?? []).includes(f.tag)) return false;
+    if (!chips.every((t) => traegtTag(e, t))) return false;
     if (hatBeschreibungsFilter(f)) {
       const b = e.beschreibung;
       if (!b) return false;
@@ -136,7 +153,7 @@ const tagTasteHtml = (offen, n) => (offen ? 'Fewer tags <span aria-hidden="true"
 // stays, so that it can be let go: a key for "the rest" would stand there alone.
 function tagLeisteHtml(tags, gewaehlt, offen) {
   const treffer = tags.some((t) => t.anzahl > 0);
-  const chips = (treffer ? tags : tags.filter((t) => t.tag === gewaehlt)).map(({ tag: t, anzahl }) => `<button data-preset-aktion="tag" data-preset-tag="${htmlText(t)}" data-preset-n="${anzahl}" class="chip chip-klein${t === gewaehlt ? ' an' : ''}" aria-pressed="${t === gewaehlt}">${htmlText(t)}</button>`);
+  const chips = (treffer ? tags : tags.filter((t) => t.tag === gewaehlt)).map((e) => { const { tag: t, anzahl } = e; return `<button data-preset-aktion="tag" data-preset-tag="${htmlText(t)}" data-preset-n="${anzahl}" class="chip chip-klein${t === gewaehlt ? ' an' : ''}" aria-pressed="${t === gewaehlt}"${tagTip(e)}>${tagHtml(e)}</button>`; });
   const taste = treffer ? `<button type="button" data-preset-aktion="tags-mehr" class="preset-tags-mehr tb tb-klein" aria-expanded="${offen}" title="${offen ? 'Show only the most frequent tags' : 'Show all tags'}">${tagTasteHtml(offen, tags.length)}</button>` : '';
   return `<div class="preset-tagleiste${offen && treffer ? ' offen' : ''}" role="group" aria-label="Tags">${chips.length ? `<div class="preset-tagkasten">${chips.join('')}</div>${taste}` : ''}</div>`;
 }
@@ -241,7 +258,7 @@ export async function kanalPlanHolen(senden, id, kanal, opt = {}) {
   if (!/^(werk|nutzer):[a-z0-9-]+\/[a-z0-9][a-z0-9-]{0,47}$/.test(String(id))) return { ok: false, text: 'not a preset id', anfragen: [] };
   // D28: a sound of another instrument asks once whether to load it (opt: presetName, zielName, bestaetige); the answer then carries `graph` ({kanal, name}) to send first
   const { r, graph, abgelehnt } = await planMitFrage((body) => senden('/presets/anwenden', body), { id, ziel: { art: 'kanal', kanal } }, { presetName: opt.presetName, zielName: opt.zielName, bestaetige: opt.bestaetige });
-  if (abgelehnt) return { ok: false, text: `${graph} was not loaded`, anfragen: [] };
+  if (abgelehnt) return { ok: false, text: `${deviceName(graph)} was not loaded`, anfragen: [] };
   // D30: a Surge preset is no knob list but one state the bass or melody instrument loads
   if (r?.code === 200 && r.j?.weg === 'klang') return { ok: true, klang: { gruppe: r.j.gruppe, name: r.j.name }, anfragen: [], uebersprungen: [] };
   if (r?.code !== 200 || r.j?.weg !== 'regler' || !Array.isArray(r.j.anfragen)) return { ok: false, text: fehlerText(r), anfragen: [] };
@@ -261,16 +278,16 @@ export async function kanalAnwenden({ senden, regler, id, kanal, kanalName, pres
   }
   if (plan.graph) {
     let r;
-    try { r = await senden('/graph', plan.graph); } catch (e) { return { ok: false, text: `${plan.graph.name} was not loaded, no knob was set: ${e.message}` }; }
+    try { r = await senden('/graph', plan.graph); } catch (e) { return { ok: false, text: `${deviceName(plan.graph.name)} was not loaded, no knob was set: ${e.message}` }; }
     const status = r?.j?.quittung?.status;
     if (r?.code !== 200 || ![2, 3, 5].includes(status)) {
       const grund = r?.code !== 200 ? (r?.j?.text ?? r?.j?.fehler ?? `HTTP ${r?.code}`) : (r?.j?.text ?? r?.j?.quittung?.grund ?? (r?.j?.quittung ? `status ${status}` : 'the core did not answer'));
-      return { ok: false, text: `${plan.graph.name} was not loaded, no knob was set: ${grund}` };
+      return { ok: false, text: `${deviceName(plan.graph.name)} was not loaded, no knob was set: ${grund}` };
     }
   }
   for (const a of plan.anfragen) { const r = await regler(a.pfad, a.nach); if (!r.ok) return { ok: false, text: r.text }; }
   const uebrig = plan.uebersprungen;
-  return { ok: true, text: `channel ${kanalName ?? kanal}${plan.graph ? `; loaded ${plan.graph.name}` : ''}${uebrig.length ? `; not in the table: ${uebrig.join(', ')}` : ''}` };
+  return { ok: true, text: `channel ${kanalName ?? kanal}${plan.graph ? `; loaded ${deviceName(plan.graph.name)}` : ''}${uebrig.length ? `; not in the table: ${uebrig.join(', ')}` : ''}` };
 }
 export function presetAusKernKomp(lies) {   // lies(feld) → number | undefined
   const werte = {};
@@ -291,7 +308,9 @@ export function panelHtml(z) {
   const geraete = z.geraete ?? [];
   const vok = z.vok ?? null;
   const sichtbar = filtere(z.liste ?? [], z.filter, geraete);
-  const tags = tagsNachHaeufigkeit(z.liste ?? [], z.filter, geraete);
+  // the bar shows a title only when every preset that carries the tag means the graph ("lead" on an EQ preset is the word)
+  const wordTags = new Set((z.liste ?? []).flatMap((e) => (e.tags ?? []).filter((t) => !namesGraph(e, t))));
+  const tags = tagsNachHaeufigkeit(z.liste ?? [], z.filter, geraete).map((t) => ({ ...t, graph: !wordTags.has(t.tag) && knownTitle(t.tag) !== null }));
   const g = geraete.find((x) => x.id === z.filter.geraet);
   const kannSpeichern = !!(g && z.kannSpeichern?.(g.id));
   const ziehbar = !!z.ziehbar?.();                       // 1.16 rest U7: PRODUCTION (host.ziehbar)
@@ -310,7 +329,7 @@ export function panelHtml(z) {
       <span class="preset-geraet">${htmlText(titel)}</span>
       <span class="preset-herkunft ${e.herkunft}">${HERKUNFT_TEXT[e.herkunft]}</span>${e.autor === 'cypher' ? '<span class="preset-autor" title="Saved by Cypher">by Cypher</span>' : ''}
       <span class="preset-beschreibung">${beschreibungKurz(b)}</span>
-      <span class="preset-tags">${(e.tags ?? []).map((t) => `<i class="chip-fest chip-klein">${htmlText(t)}</i>`).join('')}${e.fehler ? `<i class="chip-fest chip-klein preset-fehler">${htmlText(FEHLER_TEXT[e.fehler] ?? e.fehler)}</i>` : ''}</span>
+      <span class="preset-tags">${(e.tags ?? []).map((t) => { const tag = { tag: t, graph: namesGraph(e, t) }; return `<i class="chip-fest chip-klein"${tagTip(tag)}>${tagHtml(tag)}</i>`; }).join('')}${e.fehler ? `<i class="chip-fest chip-klein preset-fehler">${htmlText(FEHLER_TEXT[e.fehler] ?? e.fehler)}</i>` : ''}</span>
       <span class="preset-knoepfe">
         ${ziehbar ? '' : `<button class="tb tb-klein" data-preset-aktion="anwenden" data-preset-id="${htmlText(id)}" ${e.fehler || !z.kannAnwenden?.(e.geraet) ? 'disabled' : ''} title="Apply to the selected channel">APPLY</button>`}
         ${e.herkunft === 'nutzer' ? `<button class="tb tb-klein" data-preset-aktion="umbenennen" data-preset-id="${htmlText(id)}" ${e.fehler ? 'disabled' : ''} title="Rename">✎</button><button class="tb tb-klein tb-gefahr" data-preset-aktion="loeschen" data-preset-id="${htmlText(id)}" title="Delete (moved to the trash folder)">✕</button>` : ''}${z.zeilenZusatz?.(e, id) ?? ''}
@@ -400,7 +419,7 @@ const VORGABE_HOST = {
 };
 
 /** The label of the graph button of the save panel: the display name of the chosen graph, or the prompt. */
-const graphText = (z) => { const g = (z.graphen ?? []).find((x) => x.name === z.graph); return g ? anzeigeVon(g) : (z.graph || 'graph…'); };
+const graphText = (z) => { const g = (z.graphen ?? []).find((x) => x.name === z.graph); return g ? anzeigeVon(g) : (z.graph ? deviceName(z.graph) : 'graph…'); };
 
 export class PresetPanel {
   constructor(wurzel, host = {}) {
@@ -516,6 +535,7 @@ export class PresetPanel {
       if (!this.z.graphen) {
         const gr = await this.host.holen('/graphen');
         this.z.graphen = gr.code === 200 && Array.isArray(gr.j?.graphen) ? gr.j.graphen.filter((x) => x.art === 'instrument') : [];
+        learnNames(gr.j?.graphen);
       }
       const r = await this.host.holen('/presets');
       if (r.code !== 200) return this.melde(`Presets: ${fehlerText(r)}`, true);

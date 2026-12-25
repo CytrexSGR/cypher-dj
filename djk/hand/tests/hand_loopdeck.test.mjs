@@ -52,6 +52,7 @@ const FAELLE = [
   [{ aktion: 'aufnehmen', track: 8, quelle: 'master', beats: 0 }, 'POST', '/loopdeck/mitschnitt', { track: 8, quelle: 'master', beats: 0 }],
   [{ aktion: 'aufnahme_ende', id: 7 }, 'POST', '/loopdeck/mitschnitt_ende', { id: 7 }],
   [{ aktion: 'aufnahmen' }, 'GET', '/loopdeck/mitschnitt', null],
+  [{ aktion: 'cue', track: 2, zelle: 3 }, 'POST', '/cue', { loop: { track: 2, zelle: 3 } }],
 ];
 
 test('loopdeck: the track and cell ranges come from the console table, there is no deck or spur argument', async (t) => {

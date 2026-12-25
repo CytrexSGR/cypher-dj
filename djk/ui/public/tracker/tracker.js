@@ -13,6 +13,7 @@ import { kopfStand } from '../production/transport.js';
 import { istTextFeld } from '../production/history_display.js';
 import { Kopf } from '../wave.js';
 import { abschnitte, rollenVonGraphen } from './grid_model.js';
+import { learnNames } from '../device_names.js';
 import { bindeKopf } from './kopf.js';
 import { bindeRaster } from './grid_view.js';
 import { bindeBedienung } from './operation.js';
@@ -177,6 +178,7 @@ export function bindeTracker({ post, wurzel = document.querySelector('#tracker')
   async function ladeRollen() {
     const r = await holeGet('/graphen');
     if (r.status !== 200) return;
+    learnNames(r.j?.graphen);
     ctx.rollenVon = rollenVonGraphen(r.j?.graphen);
     ctx.zeichne();
   }

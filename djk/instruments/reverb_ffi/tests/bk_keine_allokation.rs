@@ -209,3 +209,33 @@ fn bk_block_allokiert_nicht() {
         assert!(klang, "Positivkontrolle: der Zonen-Sampler klingt");
     }
 }
+
+/// The wake of a rested instrument (the catch-up of everything that counts time) allocates nothing.
+#[test]
+fn bk_wake_after_a_rest_allocates_nothing() {
+    for graph in [include_str!("../../modular_dsp/demos/synth-poly.json"), include_str!("../../modular_dsp/demos/synth-neuro.json"),
+                  include_str!("../../modular_dsp/demos/synth-mono.json")] {
+        let json = CString::new(graph).unwrap();
+        let mut fehler = [0 as std::ffi::c_char; 256];
+        let h = cypher_bk_neu(json.as_ptr(), 48_000.0, fehler.as_mut_ptr(), fehler.len());
+        assert!(!h.is_null());
+        let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
+        let start = angefordert();
+        for tone in [45u8, 52, 45] {
+            cypher_bk_note_an(h, 3, tone, 0.9);
+            cypher_bk_note_aus(h, 4_000, tone);
+            let mut blocks = 0;
+            while blocks < 40 || cypher_bk_slept(h) == 0 {
+                assert_eq!(cypher_bk_block(h, l.as_mut_ptr(), r.as_mut_ptr(), 256), 0);
+                blocks += 1;
+                assert!(blocks < 20_000, "never rested");
+            }
+            for _ in 0..2_000 {
+                cypher_bk_block(h, l.as_mut_ptr(), r.as_mut_ptr(), 256);
+            }
+        }
+        let allocations = angefordert() - start;
+        cypher_bk_frei(h);
+        assert_eq!(allocations, 0, "allocations on the audio path across rest and wake");
+    }
+}

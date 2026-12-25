@@ -181,7 +181,8 @@ export function nachNeustart(this: ProjSitzung): void {
     const [regler, loop, metronom, ki] = await Promise.all([this.kern.setzeRegler(alleRegler(o.projekt, held), 'andreas'),
       this.kern.loop(o.projekt, 'andreas'), this.kern.metronom(o.projekt, 'andreas'), this.leereKiMaske()]);
     // S17: the sound snapshot again (a new kern knows no graph); source andreas like the controls above (Spec 6.35 E-a)
-    const baukasten = o.projekt.baukasten ? await this.bk.wiederherstellen(o.projekt, 'andreas', { schonGeladenUeberspringen: false }) : undefined;
+    const baukasten = o.projekt.baukasten
+      ? await this.bk.wiederherstellen(o.projekt, 'andreas', { schonGeladenUeberspringen: false, nachNeustart: true }) : undefined;
     // last, when levels and graphs stand: the cells and the transport that played when the old core died
     const lost = this.playMemory.claim(generation);   // taken only now: a STOP ordered while this restore ran has already left it
     const resumed = lost ? await resumePlaying.call(this, o, lost, transportWas) : undefined;

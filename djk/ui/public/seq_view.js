@@ -24,6 +24,7 @@ import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { oeffneMenue, menueOffen } from './production/context_menu.js';
 import { berichtText, modulListe } from './module_after_seq.js';
 import { meldeGross, beiGrossOffen } from './gross_einer.js';
+import { platzFensterAn, platzFensterZiel } from './platz_target.js';
 import { SeqFehler, zelleBefehle, zeileNeuBefehle, zeileWegBefehle, zeileAendernBefehle, laengeBefehle, TEILER } from './seq_logic.js';
 import { setzeAnsicht, produktion } from './seitenrahmen.js';
 import { zeigeSzenen } from './seq_szenen.js';
@@ -35,6 +36,7 @@ import { pultPlaceNumbers } from './pult.js';
 import { platzWort } from './slots.js';
 import { SEITE, platzKoerperFarbe } from './page_layout.js';
 import { baueSeqExport } from './seq_export.js';
+import { bindeCueSeq, cueMarke, cueTaste } from './cue.js';
 import { kannGeraetFenster, oeffneGeraetFenster, GERAET_FENSTER_TEXT } from './device_open.js';
 import {
   seqAnsicht, deckAnsicht, infosAusCache, fehlendeInfos, ladeInfos, wahlQuellen, behalteVon, wechselBefehle, anlegenZustand, zellKlassen, zellText, zellTitel, zeileTitel, kopfZelle, kopfPos,
@@ -42,7 +44,7 @@ import {
   sende, legeAn, leereDeck, ladeModul, neueFolge, laengenWahl, sichtbarBeats, linealZellen, freierName, holeMitFrist, pruefeReglerInfo, vergissLeereInfos, grossLesen, grossSchreiben, grossUmschalten, grossGilt, grossEscape,
   ueberlagere, wertAusPos, wertBruch, wertText, wertSchreibe, wiederholZellen, kurveBeatAusX, kurveWertAusY, kurveY, kurvePunkte, kurveMarken, kurveNeu, kurveVerschiebe, kurveWeg, kurvePunktBei,
   kurveSchreibe, FORM_ARTEN, formAus, formSchreibe, eigenLaengen, eigenLaengeText, eigenAusSchritten, laengeZeileBefehle, zielWahl, zielUmhaengen, sprungZiel, leereZeilen, zeileBenutzt,
-  deckSpielt, deckSpielSchritt, msBisTakt,
+  deckSpielt, deckSpielSchritt, msBisTakt, wahlName, geraetTip,
 } from './seq_field.js';
 
 const PLAETZE = pultPlaceNumbers;
@@ -268,7 +270,7 @@ function bauePlatz(n) {
   const menue = el('div', 'sq-menue');
   menue.hidden = true; menue.setAttribute('role', 'menu');
   menue.append(modul, leeren, leerAus, alleZu, sprung);
-  rechts.append(spiel, neu, bereich.knoten, gross, mehr, menue);
+  rechts.append(spiel, cueTaste(`seq:${n}`), neu, bereich.knoten, gross, mehr, menue);
   kopf.append(el('span', 'buchstabe', BUCHSTABE[n]), el('span', 'decktitel', `SEQ ${platzWort(n)}`), el('span', 'sq-zahl'), el('span', 'sq-baukasten'), el('span', 'sq-stand'), rechts);
   const leer = el('div', 'sq-leer');
   const anlegen = el('button', 'sq-anlegen', 'CREATE');
@@ -282,6 +284,7 @@ function bauePlatz(n) {
   knoten.set(n, k);
   seqKopfMenue(k);
   bindePlatz(k, n, feld, anlegen, leeren, neu, sprung, modul);
+  bindeCueSeq(feld, n);
   gross.addEventListener('click', () => { grossWahl = grossUmschalten(grossWahl, n); wendeGross(); if (grossJetzt().platz !== null) meldeGross('seq'); });
   spiel.addEventListener('click', () => deckSpiel(n, spiel));
   alleZu.addEventListener('click', () => {
@@ -325,7 +328,11 @@ function baueFeld(k, feld, a, px, sichtbar) {
   feld.style.setProperty('--sq-beat', String(px));
   k._zeilen = new Map();
   if (!a.folgen.length) feld.append(el('div', 'sq-keine', 'No pattern yet: + pattern adds one'));
-  a.folgen.forEach((f, i) => feld.append(f.editierbar ? baueFolge(k, f, i, px, sichtbar) : baueFremd(f, i)));
+  a.folgen.forEach((f, i) => {
+    const block = f.editierbar ? baueFolge(k, f, i, px, sichtbar) : baueFremd(f, i);
+    cueMarke(block, { seq: { platz: Number(k.dataset.seq), spur_id: f.spur_id } });
+    feld.append(block);
+  });
   fokusZurueck(feld, fokus);
 }
 
@@ -346,7 +353,7 @@ function baueFolge(k, f, i, px, sichtbar) {
   const kopf = el('div', 'sq-folgenkopf');
   const name = el('input', 'sq-folgenname');
   name.type = 'text'; name.value = f.name; name.maxLength = 80; name.dataset.sqName = ''; name.setAttribute('aria-label', 'Pattern name');
-  const geraet = knopf('chip sq-geraet', `${f.geraet_text} ▾`, 'sqGeraet'); geraet.title = 'Instrument of this pattern';
+  const geraet = knopf('chip sq-geraet', `${f.geraet_text} ▾`, 'sqGeraet'), tip = geraetTip(f.spur); geraet.title = `Instrument of this pattern${tip ? `: ${tip}` : ''}`;
   const laenge = knopf('chip', `${laengeText(sicht.laenge_beats, proTaktJetzt())} ▾`, 'sqLaenge'); laenge.title = 'Pattern length';
   const stumm = knopf(f.stumm ? 'sq-stumm tb tb-mute tb-klein an' : 'sq-stumm tb tb-mute tb-klein', 'M', 'sqStumm'); stumm.title = 'Mute this pattern'; stumm.setAttribute('aria-pressed', String(f.stumm));
   const zuKnopf = knopf('chip sq-zu', zu ? '▸' : '▾', 'sqZu'); zuKnopf.title = 'Collapse or expand this pattern'; zuKnopf.setAttribute('aria-expanded', String(!zu));
@@ -571,9 +578,9 @@ function bindePlatz(k, n, feld, anlegen, leeren, neu, sprung, modul) {
   });
   neu.addEventListener('click', async () => {
     const r = neu.getBoundingClientRect();
-    const [g, kits] = await Promise.all([holeGet('/graphen'), holeGet('/proj/kits')]);
-    oeffneInstrumentWahl({ ...wahlQuellen(g.j?.graphen, kits.j?.kits), x: r.left, y: r.bottom,
-      beiWahl: (e) => schreibe((p) => neueFolge(n, freierName(e.name, seqAnsicht(p, n).folgen.map((f) => f.name)), e.geraet, undefined, p, holeJsonFrist)) });
+    const [g, kits, hw] = await Promise.all([holeGet('/graphen'), holeGet('/proj/kits'), holeGet('/geraete')]);
+    oeffneInstrumentWahl({ ...wahlQuellen(g.j?.graphen, kits.j?.kits, undefined, hw.j?.eingaenge), x: r.left, y: r.bottom,
+      beiWahl: (e) => schreibe((p) => neueFolge(n, freierName(wahlName(e), seqAnsicht(p, n).folgen.map((f) => f.name)), e.geraet, undefined, p, holeJsonFrist)) });
   });
 
   // The jump: the clip of the pattern touched last, in PRODUCTION (the view switches, the group unfolds, the clip is selected once the project is loaded).
@@ -799,11 +806,11 @@ async function knopfGedrueckt(n, b) {
       } }], r.left, r.bottom);
   } else if ('sqGeraet' in d) {
     holeGet('/graphen').then(async (g) => {
-      const kits = await holeGet('/proj/kits');
+      const [kits, hw] = await Promise.all([holeGet('/proj/kits'), holeGet('/geraete')]);
       const aktuell = ansicht(n, live.projekt).folgen.find((x) => x.spur_id === folgeId)?.spur?.geraet;
       const behalte = behalteVon(aktuell);   // the graph or kit this pattern plays: listed even when hidden
       // the instrument picker (instrument_choice.js): search, Recent, Favourites, groups by type or role; kits and the RB-338 as sections of their own
-      oeffneInstrumentWahl({ ...wahlQuellen(g.j?.graphen, kits.j?.kits, behalte), behalte, x: r.left, y: r.bottom, beiWahl: (e) => schreibe(async (p) => {
+      oeffneInstrumentWahl({ ...wahlQuellen(g.j?.graphen, kits.j?.kits, behalte, hw.j?.eingaenge), behalte, x: r.left, y: r.bottom, beiWahl: (e) => schreibe(async (p) => {
         const f = seqFolge(n, p, folgeId), w = wechselBefehle(f.spur, f.clip, e.geraet, infosAusCache(p, n)[folgeId]);
         if (w.meldung) { melde(w.meldung, true); return { ok: false, projekt: p, neuLesen: false, text: '' }; }
         if (w.frage && !(await bestaetige(w.frage, { ok: 'OK' }))) return { ok: true, projekt: p, neuLesen: false, text: '' };
@@ -921,7 +928,7 @@ function wendeGross() {
 }
 // Escape closes the large view: not under a menu or the list menu, not in an input field, not over the device page or in PRODUCTION where the node is not shown, and never in TRACKER (its grid owns Escape).
 function grossTaste(e) {
-  if (e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey || platzFensterAn) return;
   const b = document.body.classList;
   const gross = grossJetzt().platz !== null && !b.contains('produktion') && !b.contains('werkbank') && !b.contains('tracker') && !b.contains('graph') && !b.contains('geraeteseite');
   const eingabe = !!e.target?.closest?.('input, textarea, select, [contenteditable]'), menue = menueOffen() || $('#listen-menue')?.hidden === false;
@@ -933,6 +940,7 @@ function grossTaste(e) {
 // The Studio view places the nodes of the SEQ places itself (style.css): their order (data-seq-sp) and their number (#pult data-seq-n) pick the grid areas.
 export function ordneSeqStudio(layout) {
   layoutJetzt = layout;
+  if (platzFensterAn) grossWahl = { [platzFensterZiel.platz]: true };   // a window of one place: large whenever it is a SEQ place (grossGilt)
   wendeGross();   // the large view follows the layout: a place that is no SEQ place or is hidden is never large
   let i = 0;
   for (const n of PLAETZE) {

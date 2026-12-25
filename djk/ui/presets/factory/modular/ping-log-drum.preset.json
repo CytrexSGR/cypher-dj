@@ -1,0 +1,56 @@
+{
+ "schema": 1,
+ "name": "Ping / Log Drum",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "ping",
+ "werte": {
+  "knob1": 0.4285,
+  "knob2": 0.38,
+  "knob3": 0.12,
+  "knob4": 0.5257,
+  "knob5": 0.0,
+  "knob6": 0.7,
+  "knob7": 0.2,
+  "knob8": 0.14,
+  "knob9": 0.4286,
+  "knob10": 0.15,
+  "knob11": 0.375,
+  "knob12": 0.4673,
+  "knob13": 0.2,
+  "knob14": 0.0556,
+  "knob15": 0.25,
+  "knob16": 1.0,
+  "knob17": 0.3333,
+  "knob18": 0.4706,
+  "knob19": 0.3958
+ },
+ "beschreibung": {
+  "art": "percussion",
+  "unterart": "conga",
+  "charakter": [
+   "warm",
+   "deep",
+   "dark"
+  ],
+  "genre": [
+   "deep_house",
+   "downtempo",
+   "dnb",
+   "hypnotic"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown",
+   "drop"
+  ],
+  "energie": 2,
+  "text": "A low hollow log: an octave under the keys, woody and round, for slow tuned percussion lines."
+ },
+ "tags": [
+  "ping"
+ ],
+ "notiz": "Factory preset of the Ping device; measured offline, not heard by a person.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

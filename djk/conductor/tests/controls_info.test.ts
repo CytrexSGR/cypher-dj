@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { PLUG_HOSTS, PLUG_KNOEPFE, REGLER, imBereich, kanalVon, machtLeiser, reglerInfo, SPUR_BK_SLOTS } from '../src/controls_info.ts';
 import { SCHEMA_ORDNER } from '../src/contract.ts';
-import { pultContainerPfad, pultMixIndexListe, pultPlaces } from '../../contract/pult.ts';
+import { pultChainSlots, pultChainStrips, pultContainerPfad, pultMixIndexListe, pultPlaces } from '../../contract/pult.ts';
 import { insZeilen, zeilen } from './support/insert_source.ts';
 
 const muster = new RegExp(JSON.parse(fs.readFileSync(path.join(SCHEMA_ORDNER, 'defs.schema.json'), 'utf8'))
@@ -94,8 +94,10 @@ test('1.15 A2: the table holds exactly the 281 tool paths of section 3 (gate on 
   // strand 5: the 4048 of the 13-channel table held 1178 ins/ rows (the first 8 compressors and EQs, 4 saturators, ...); every ins/ row is now counted
   // by kind in one sum (INS_ZEILEN, pinned per kind above), so the base is taken without them
   const INS_ZEILEN = insZeilen();
+  // effect chains (2026-12-23): per strip 64 knobs on each further slot, on and mix of every slot, and the order
+  const chainRows = pultChainStrips.length * ((pultChainSlots - 1) * 64 + pultChainSlots * 2 + 1);
   // places E to H and L: 5 strips x (41 strip rows + 64 bk rows)
-  assert.equal(REGLER.size, 5 * (41 + 64) + 4048 - 1178 + 512 - 432 - 688 + 224 + 712 + 1024 + 128 + 160 + 128 + 64 + 44 + 32 * 3 + 96 * 24 + 8 * 16 + 16 * 64 + INS_ZEILEN + 8 + 128 + 8 + 2 * 16 + 8 * 3);   // + 24 erz/<n>/fx/1..3 alias rows (beat FX on streams, 8 streams x 3); + 32 plugi rows (ADR 052); + 8 strip, 128 spur and 8 erz alias rows color/art (colour type per channel); + 1024 rows spur/17..32/bk/1..64 (groove machines K5, the core slots 16 -> 32)
+  assert.equal(REGLER.size, 5 * (41 + 64) + 4048 - 1178 + 512 - 432 - 688 + 224 + 712 + 1024 + 128 + 160 + 128 + 64 + 44 + 32 * 3 + 96 * 24 + 8 * 16 + 16 * 64 + INS_ZEILEN + 8 + 128 + 8 + 2 * 16 + 8 * 3 + chainRows);   // + 24 erz/<n>/fx/1..3 alias rows (beat FX on streams, 8 streams x 3); + 32 plugi rows (ADR 052); + 8 strip, 128 spur and 8 erz alias rows color/art (colour type per channel); + 1024 rows spur/17..32/bk/1..64 (groove machines K5, the core slots 16 -> 32)
   for (const p of soll) assert.equal(muster.test(p), true, `schema takes ${p}`);
 });
 
@@ -181,7 +183,8 @@ test('1.15 A2: tool rows are never "leiser machen" for Cypher (D16, default deny
 test('S5r: <kanal>/bk/<1..64> on the containers and the alias streams, 0..1, default 0.5, everybody may', () => {
   const mit = [...pultContainerPfad, 'erz/1', 'erz/2', 'erz/3', 'erz/5', 'erz/6', 'erz/7', 'erz/9', 'erz/10'];
   const bk = [...REGLER.keys()].filter((p) => /\/bk\/\d+$/.test(p));
-  assert.equal(bk.length, (mit.length + 3) * 64 + SPUR_BK_SLOTS * 64 + 16 * 64);   // + fx/3, fx/4, master; + spur/1..32/bk/1..64 (test below); + strom/1..16/bk/1..64
+  // + fx/3, fx/4, master; + spur/1..32/bk/1..64 (test below); + strom/1..16/bk/1..64; + the further slots of the effect chains
+  assert.equal(bk.length, (mit.length + 3) * 64 + SPUR_BK_SLOTS * 64 + 16 * 64 + pultChainStrips.length * (pultChainSlots - 1) * 64);
   for (const k of ['deck/3', 'deck/4', 'erz/4', 'erz/8', 'bus/1']) assert.equal(REGLER.has(`${k}/bk/1`), false, k);
   assert.equal(kanalVon('master/bk/3'), null);   // the master sum is no channel
   for (const k of mit) assert.equal(kanalVon(`${k}/bk/3`), k);

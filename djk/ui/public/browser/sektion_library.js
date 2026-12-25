@@ -265,7 +265,7 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
     rescan.disabled = s.phase !== 'ruht' || t.hinweis === 'fremd';
   }
   const rescan = taste('RESCAN', 'Scan the library folders again', (b) => aus(b, async () => { const x = await baueNeu(host); if (x.status === 'ok') planeStand(true, true); return x; }));
-  const importKnopf = taste('IMPORT', 'Add audio and MIDI files from this computer', () => dienste.waehleDateien?.('bibliothek'));
+  const importKnopf = taste('IMPORT', 'Add audio and MIDI files, or a collection.nml file, from this computer', () => dienste.waehleDateien?.('bibliothek'));
   const ordnerTitel = 'Use a folder of your music as a library source (the files stay where they are)';
   const ordnerKnopf = taste('ADD FOLDER', ordnerTitel, (b) => aus(b, () => ordnerHinzu(false)));
   einlesen.setAttribute('role', 'status'); einlesen.hidden = true;
@@ -403,12 +403,13 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
   async function ladeTagListe(mein) {
     tabs.hidden = true;
     let r;
-    try { r = await tagSuche({ tags: z.tags, text: z.text.trim() }); } catch (e) { if (mein === nr) liste.append(el('div', 'b-zeile b-leer', e.text ?? 'The tag search failed')); return; }
+    // files only, asked of the server (its cap counts every kind otherwise); one more than is shown tells that there are more
+    try { r = await tagSuche({ tags: z.tags, text: z.text.trim(), art: 'datei', limit: 201 }); } catch (e) { if (mein === nr) liste.append(el('div', 'b-zeile b-leer', e.text ?? 'The tag search failed')); return; }
     if (mein !== nr) return;
     const treffer = (r.treffer ?? []).filter((t) => String(t.item).startsWith('datei:'));
-    z.gesamt = treffer.length;
+    z.gesamt = Math.min(treffer.length, 200);
     if (treffer.length === 0) { liste.append(el('div', 'b-zeile b-leer', 'No file has all of these tags')); return; }
-    liste.append(el('div', 'b-zeile b-leer', `${dateien(treffer.length)} with ${z.tags.join(', ')}`));
+    liste.append(el('div', 'b-zeile b-leer', `${treffer.length > 200 ? 'first 200 files' : dateien(treffer.length)} with ${z.tags.join(', ')}`));
     const platz = [];
     for (const t of treffer.slice(0, 200)) {
       const sha = String(t.item).slice(6);

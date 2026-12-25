@@ -11,6 +11,7 @@ import type { TaktZugang } from './sound_bar.ts';
 import { KlangStation } from './sound_station.ts';
 import { anzeigeWert, parameterTabelle, type Parameter } from '../../devices_parameter.ts';
 import { sucheSpur, type Projekt, type Spur } from '../../project/model.ts';
+import { graphTitel } from '../../graphs.ts';
 import { STILLE_DB } from '../../project/sound_contract.ts';
 import type { Teilmessung } from '../../project/sound_measurement.ts';
 import {
@@ -293,7 +294,7 @@ export class KlangRunde {
     const s = sucheSpur(o.projekt, d.spur_id as string) ?? fehl('spur_unbekannt', `there is no track ${String(d.spur_id)}`);
     if (!istBk(s)) fehl('geraet_falsch', `${s.id} is not a Cypher Modular track`);
     const graph = graphDer(s), tabelle = this.tabelleVon(graph);
-    if (!tabelle.length) fehl('argument_ungueltig', `the graph ${graph} has no knobs`);
+    if (!tabelle.length) fehl('argument_ungueltig', `the graph ${graphTitel(graph)} has no knobs`);
     this.a.ausgabe.pruefeOfflineSpielbar?.();   // a machine place or a missing graph file: refused here, not as a render failure later
     // the old round goes first: its override is taken off, its background run stops at the next step
     const alt = this.r;

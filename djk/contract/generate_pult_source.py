@@ -54,6 +54,20 @@ def members(d: dict, over: str) -> list[tuple[int, str | None]]:
     raise PultFehler(f"unknown enumerable {over}")
 
 
+CHAIN_SLOTS_MAX = 9
+CHAIN_SEPARATOR = "."   # slot n of a strip chain is <strip>.<n> (n from 2); slot 1 keeps the strip name
+
+
+def chain_strips(d: dict) -> list[str]:
+    """The strips that carry an effect chain: the places, then the master."""
+    return [c["pfad"] for c in d["container"]] + [d["master"]]
+
+
+def chain_extra_slots(d: dict) -> list[str]:
+    """The names of the chain slots behind slot 1, strip by strip."""
+    return [f"{p}{CHAIN_SEPARATOR}{n}" for p in chain_strips(d) for n in range(2, d["chain_slots"] + 1)]
+
+
 def _path_from_template(d: dict, template: str, number: int, path: str | None) -> str:
     """A path template (`<pfad>`, `<member>`, `<n>`, `<player_praefix>`) filled for one member."""
     return (template.replace("<pfad>", str(path)).replace("<member>", str(path)).replace("<n>", str(number))
@@ -130,7 +144,7 @@ def expand(raw: dict) -> dict:
     return d
 
 
-HEADER_KEYS = ("container", "place_kinds", "players", "busse", "sends", "master", "cue", "dienste", "bk_n", "strom_n", "player_praefix",
+HEADER_KEYS = ("container", "place_kinds", "players", "busse", "sends", "master", "cue", "dienste", "bk_n", "strom_n", "chain_slots", "player_praefix",
                    "streams", "returns", "inputs", "outputs", "ring", "rec_codes", "masks", "pools", "machines", "fenced",
                    "strip_families", "regler_families", "templates", "edge_classes", "regler", "alias", "alias_suffixe",
                    "alias_stroeme", "mix_index", "kanten", "page")
@@ -190,7 +204,7 @@ def range_max(d: dict, name: str) -> int:
             "machines.cells": lambda: d["machines"]["cells"],
             "machines.places": lambda: sum(1 for c in d["container"] if c.get("kind") not in FIXED_PLACE_KINDS) * d["machines"]["per_place"],   # D12: a place of a fixed kind holds no groove machine
             "fenced.launcher_tracks": lambda: d["fenced"]["loop_decks"] * d["fenced"]["loop_tracks"],
-            "rec_codes": lambda: max(c["code"] for c in d["rec_codes"]), "bk": lambda: d["bk_n"],
+            "rec_codes": lambda: max(c["code"] for c in d["rec_codes"]), "bk": lambda: d["bk_n"], "chain_slots": lambda: d["chain_slots"],
             "outputs.channels": lambda: sum(o["channels"] for o in d["outputs"])}
     if name in fixed:
         return fixed[name]()
@@ -261,6 +275,8 @@ def _check_places(raw: dict) -> None:
     for k in ("bk_n", "strom_n"):
         if not _is_positive(raw[k]):
             raise PultFehler(f"{k} must be a positive integer")
+    if not _is_positive(raw["chain_slots"]) or raw["chain_slots"] > CHAIN_SLOTS_MAX:   # a slot number is one digit in the slot name
+        raise PultFehler(f"chain_slots must be a positive integer up to {CHAIN_SLOTS_MAX}")
 
 
 def _check_streams(raw: dict) -> None:

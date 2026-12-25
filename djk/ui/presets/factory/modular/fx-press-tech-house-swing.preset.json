@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Press / Tech House Swing",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-press",
+ "werte": {
+  "knob1": 0.4,
+  "knob2": 0.8,
+  "knob3": 0.4319,
+  "knob4": 0.2083,
+  "knob5": 0.8134,
+  "knob6": 0.55,
+  "knob7": 1.0,
+  "knob8": 0.5278,
+  "knob9": 0.5,
+  "knob10": 0.3,
+  "knob11": 0.45,
+  "knob12": 0.5
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "distortion",
+  "charakter": [
+   "punchy",
+   "warm",
+   "wide"
+  ],
+  "genre": [
+   "tech_house",
+   "techno",
+   "house"
+  ],
+  "einsatz": [
+   "drop",
+   "mixdown"
+  ],
+  "energie": 3,
+  "text": "A light press that thickens dry tech house drums and lets them breathe with the kick without flattening the swing."
+ },
+ "tags": [
+  "fx-press"
+ ],
+ "notiz": "Measured by offline render with drum machines at 132, 145 and 170 BPM (2026-12-23); not heard by a person yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

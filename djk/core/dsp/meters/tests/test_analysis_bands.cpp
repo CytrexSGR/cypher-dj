@@ -152,7 +152,87 @@ static void test_waechter_sieht_allokation() {
   PRUEFE(zahl >= 2);
 }
 
+// The plain form of the arithmetic, one channel after the other and every sample filtered: the side-by-side channels and the
+// silence shortcut of verarbeite() must give the same bits.
+struct Einfach {
+  double z[kBaender + 1][kMaxSektionen][2][2] = {};
+  double summe[kBaender + 1] = {};
+  float spitze = 0.0f;
+  int im_fenster = 0;
+
+  void block(const float* l, const float* r, int n, std::vector<HuellenWerte>& aus) {
+    const BaenderKoeff& k = vertrag_baender();
+    for (int i = 0; i < n; ++i) {
+      spitze = std::max(spitze, std::max(std::fabs(l[i]), std::fabs(r[i])));
+      for (int c = 0; c < 2; ++c)
+        for (int b = 0; b <= kBaender; ++b) {
+          const BandKoeff& band = b < kBaender ? k.band[b] : k.k_filter;
+          double v = c == 0 ? l[i] : r[i];
+          for (int s = 0; s < (b < kBaender ? band.n_sektionen : 2); ++s) {
+            const double* q = band.sos[s];
+            double* u = z[b][s][c];
+            const double y = q[0] / q[3] * v + u[0];
+            u[0] = q[1] / q[3] * v - q[4] / q[3] * y + u[1];
+            u[1] = q[2] / q[3] * v - q[5] / q[3] * y;
+            v = y;
+          }
+          summe[b] += v * v;
+        }
+      if (++im_fenster == kFenster) {
+        HuellenWerte h{};
+        for (int b = 0; b < kBaender; ++b) {
+          const double v = std::sqrt(summe[b] / (2 * kFenster));
+          h.band[b] = v < 1e-30 ? 0.0f : static_cast<float>(v);
+        }
+        const double kl = summe[kBaender] / kFenster;
+        h.k_leistung = kl < 1e-30 ? 0.0f : static_cast<float>(kl);
+        h.spitze = spitze;
+        h.ende_offset = i;
+        aus.push_back(h);
+        for (double& v : summe) v = 0.0;
+        spitze = 0.0f;
+        im_fenster = 0;
+      }
+    }
+    for (auto& band : z)
+      for (auto& sek : band)
+        for (auto& kanal : sek)
+          for (double& v : kanal)
+            if (std::fabs(v) < 1e-30) v = 0.0;
+  }
+};
+
+static void test_bitgleich_mit_der_einfachen_rechnung() {
+  // bursts of noise on one or both channels, silence long enough for every filter to run out, a single sample, block lengths that
+  // do not fit the window
+  const int sekunden = 40, sr = 48000;
+  std::vector<float> l(sekunden * sr, 0.0f), r(l);
+  uint32_t saat = 7;
+  const auto rausch = [&saat] { saat = saat * 1664525u + 1013904223u; return static_cast<float>(static_cast<int32_t>(saat)) / 2147483648.0f; };
+  for (int i = sr; i < 2 * sr; ++i) l[i] = 0.7f * rausch(), r[i] = 0.4f * rausch();
+  for (int i = 14 * sr + 11; i < 14 * sr + 900; ++i) r[i] = rausch();
+  l[26 * sr + 5] = 1.0f;
+  for (const int block : {256, 100, 1024}) {
+    AnalyseBaender a(vertrag_baender());
+    Einfach e;
+    const std::vector<HuellenWerte> ist = lauf(a, l, r, block);
+    std::vector<HuellenWerte> soll;
+    for (size_t p = 0; p < l.size(); p += block) e.block(&l[p], &r[p], static_cast<int>(std::min<size_t>(block, l.size() - p)), soll);
+    PRUEFE(ist.size() == soll.size() && ist.size() == l.size() / kFenster);
+    size_t anders = 0, laut = 0;
+    for (size_t i = 0; i < std::min(ist.size(), soll.size()); ++i) {
+      bool gleich = ist[i].k_leistung == soll[i].k_leistung && ist[i].spitze == soll[i].spitze && ist[i].ende_offset == soll[i].ende_offset;
+      for (int b = 0; b < kBaender; ++b) gleich = gleich && ist[i].band[b] == soll[i].band[b];
+      anders += !gleich;
+      laut += soll[i].k_leistung > 0.0f;
+    }
+    PRUEFE(anders == 0);
+    PRUEFE(laut > 1000 && laut < soll.size());   // sound and exact silence both occur
+  }
+}
+
 int main() {
+  test_bitgleich_mit_der_einfachen_rechnung();
   test_stille_ist_null();
   test_sinus_je_band_gegen_frequenzgang();
   test_bloecke_egal();

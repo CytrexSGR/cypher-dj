@@ -59,7 +59,7 @@ export function takes(d: ProduktionDeps): Antwort {
 // The notes of a pattern text on one track as the jam looped them (the cycles 0 .. loop, as `clip_aus_muster` of a draft clip makes them again).
 // Every text was evaluated before (vorlauf), so this only reads the cache. A refusal names the track.
 export function strudelNotenVon(modul: Projekt, lies: (a: Anfrage) => MusterAntwort = uebersetzeAusCache): StrudelNoten {
-  return (code, loopTakte, spur?: Spur) => {
+  return (code, loopTakte, spur, sieb) => {
     if (!spur) throw new Error('the track of the pattern is missing');
     const abweisen = (grund: string, detail: string): never => { throw new ProjFehler(grundCode(grund), grund, { detail, spur_id: spur.id }); };
     const erg = lies({ code, takte: JAM_TAKTE });
@@ -68,7 +68,9 @@ export function strudelNotenVon(modul: Projekt, lies: (a: Anfrage) => MusterAntw
     let klaenge: KitKlang[] | null = null;
     if (kit !== null) { klaenge = kitKlaenge(kit); if (klaenge === null) return abweisen('kit_unbekannt', kit); }
     const loop = loopTakte === 0 ? jamSchleife(erg).loop_takte : loopTakte;
-    const r = wendeMusterAn(schleifenErgebnis(erg, loop), spur, klaenge, kit, (ziel) => laneStart(spur, ziel as Ziel), undefined,
+    const rund = schleifenErgebnis(erg, loop);
+    if (sieb) rund.ereignisse = sieb(rund.ereignisse);
+    const r = wendeMusterAn(rund, spur, klaenge, kit, (ziel) => laneStart(spur, ziel as Ziel), undefined,
       musterZiele(modul, spur, bkReglerVon));
     if ('grund' in r) return abweisen(r.grund, r.text);
     const noten = r.noten.map((n) => ({ beat: n.beat, laenge: n.laenge, ton: n.ton, vel: n.vel }));

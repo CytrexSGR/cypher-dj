@@ -55,10 +55,10 @@ function erwartet(name) {
 }
 const art = (name) => (JSON.parse(fs.readFileSync(path.join(ORDNER, `${name}.json`), 'utf8')).knoten.some((k) => k.art === 'eingang') ? 'effekt' : 'instrument');
 
-test('the walk covers 74 shipped graphs, the 46 recipe graphs and the four fixtures', () => {
-  assert.equal(NAMEN.length, 123);
+test('the walk covers the shipped graphs, the recipe graphs and the four fixtures', () => {
+  assert.equal(NAMEN.length, 129);
   assert.equal(BK_REGLER_ZAHL, 64);
-  assert.equal(listeGraphen(ORDNER).graphen.length, 127);
+  assert.equal(listeGraphen(ORDNER).graphen.length, NAMEN.length + 4);
 });
 
 // ---- (h) Drift ----
@@ -191,13 +191,15 @@ const PANEL_TRAEGT_STARTWERTE = ['fx-eq-pult', 'fx-eq-para', 'fx-eq-kerb', 'fx-z
   'fx-chor-drei', 'fx-tremolo-fm', 'fx-rotor', 'fx-kanalzug', 'fx-kanalzug-gross', 'fx-taps', 'fx-filterstimmen', 'fx-pitch-roh', 'fx-pitch-roh-dual',
   'fx-pitch-glatt', 'fx-pitch-glatt-dual', 'fx-feinpitch', 'fx-rueck-pitch', 'fx-diatonik-acht', 'fx-diatonik-vier', 'fx-werkbank', 'fx-hall-weit',
   'fx-hall-stereoraum', 'fx-hall-typen', 'fx-drei-mikro', 'fx-hall-zerr', 'fx-hall-schimmer', 'fx-feder-physik',
-  'fx-filter-chaos'];
+  'fx-filter-chaos', 'fx-filter-motion', 'fx-pump', 'fx-rumble', 'fx-press', 'fx-mangler', 'fx-chord-resonator', 'fx-grain-cloud',
+  'fx-build-up', 'fx-old-sampler', 'fx-talker', 'fx-exit',
+  'fx-level-keeper', 'fx-punch'];   // Mix at 100 %, and Punch's buttons rest at 0 while the 0.5 fill already reads them up
 // where the plan's own knobs start: from this number on (and the Drift knob) the panel default must EQUAL the graph's vorgabe
 const ERWEITERT = { 'synth-mono': { ab: 33, extra: [32] }, 'synth-poly': { ab: 29, extra: [28] }, 'synth-neuro': { ab: 25, extra: [] } };
 
 test('panel defaults: every shipped panel control bound to a knob equals the graph vorgabe, except the 16 listed selector and touch pairs (same position, not the same number)', () => {
   assert.equal(PANEL_ERLAUBT.length, 16);
-  assert.equal(PANEL_TRAEGT_STARTWERTE.length, 32);   // the thirty of wave 32, fx-eq-pult (its four gains start flat) and fx-filter-chaos
+  assert.equal(new Set(PANEL_TRAEGT_STARTWERTE).size, PANEL_TRAEGT_STARTWERTE.length);   // the thirty of wave 32, fx-eq-pult (its four gains start flat), the effects since
   const benutzt = new Set();
   let geprueft = 0;
   for (const f of fs.readdirSync(path.join(BK, 'paneele')).filter((x) => x.endsWith('.json'))) {
@@ -284,7 +286,7 @@ const zeilen = (gesendet) => Object.fromEntries(gesendet.filter((z) => z.adresse
 const ladeIndex = (gesendet) => gesendet.findIndex((z) => LADEN_ADR.has(z.adresse));
 const LADEN_ADR = new Set(['/erz/strom', '/k/kanal/graph']);
 
-test('(c) POST /graph on the 53 graphs and the fixtures: one batch of /k/teil with the graph vorgabe for every knob the graph defines, all before the load message', async (t) => {
+test('(c) POST /graph on the 53 graphs and the fixtures: one batch of /k/teil with the graph vorgabe for every knob the graph defines, right behind the load', async (t) => {
   const { lade } = await stapel(t);
   let letzteArt = { instrument: null, effekt: null };
   for (const n of ALLE) {
@@ -294,8 +296,8 @@ test('(c) POST /graph on the 53 graphs and the fixtures: one batch of /k/teil wi
     assert.equal(r.code, 200, `${n}: ${JSON.stringify(r.j)}`);
     const i = ladeIndex(r.gesendet);
     assert.ok(i >= 0, `${n}: load message sent`);
-    assert.ok(r.gesendet.slice(i + 1).every((z) => z.adresse !== '/k/teil'), `${n}: no row after the load message (accepted load)`);
-    const teile = r.gesendet.slice(0, i);
+    assert.ok(r.gesendet.slice(0, i).every((z) => z.adresse !== '/k/teil'), `${n}: no row before the load message, the graph that sits there would hear it`);
+    const teile = r.gesendet.slice(i + 1);
     assert.ok(teile.every((z) => z.adresse === '/k/teil'));
     const e = erwartet(n);
     const soll = Object.fromEntries(Object.entries(e).map(([nr, v]) => [`${kanal === 'erz/3' ? 'strom/3' : kanal}/bk/${nr}`, v]));
@@ -377,7 +379,7 @@ test('(d) vorgaben:false skips the push (POST /graph and the bridge of the proje
   assert.deepEqual(ohne.map((z) => z.adresse), ['/erz/strom'], 'restore path: the load message and nothing else, the saved rows stay');
   const mit = await antwort(() => bruecke.setzeGraph('erz/3', 'fix-inst', 'andreas'));
   assert.equal(mit.filter((z) => z.adresse === '/k/teil').length, 4, 'without the option the bridge pushes like POST /graph');
-  assert.equal(mit.at(-1).adresse, '/erz/strom');
+  assert.equal(mit[0].adresse, '/erz/strom', 'the rows follow the load');
 });
 
 test('(e) Cypher: a hand load of a different graph pushes, reloading the same graph pushes nothing and leaves a changed knob where it was', async (t) => {
@@ -393,67 +395,53 @@ test('(e) Cypher: a hand load of a different graph pushes, reloading the same gr
   assert.equal(o.stand.regler['deck/1/bk/1'], 0.8);
 });
 
-test('(g) a load refused with status 6 sends the previous row values back; the pushed rows stay for an accepted load', async (t) => {
+test('(g) a load refused with status 6 puts the rows back, the running graph keeps its knobs; an accepted load writes them', async (t) => {
   const { lade, reglerSetzen } = await stapel(t);
   await lade({ kanal: 'erz/3', name: 'fix-inst' });                    // loaded: rows at the vorgabe
   reglerSetzen('strom/3/bk/3', 0.77);                                    // the running graph has its own value on knob 3
   const r = await lade({ kanal: 'erz/3', name: 'fix-inst2' }, 6);     // fix-inst2 defines knob 3 at 0.6; the kern refuses the load
   assert.equal(r.code, 200);
-  const i = ladeIndex(r.gesendet);
-  const davor = r.gesendet.slice(0, i), danach = r.gesendet.slice(i + 1);
-  assert.deepEqual(zeilen(davor), { 'strom/3/bk/3': 0.6 });
-  assert.deepEqual(zeilen(danach), { 'strom/3/bk/3': 0.77 }, 'rollback: the value before the push goes back');
-  // positive control: an accepted load sends nothing after the load message
+  assert.deepEqual(r.gesendet.filter((z) => z.adresse === '/k/teil').map((z) => [z.felder.pfad, z.felder.nach]), [['strom/3/bk/3', 0.6], ['strom/3/bk/3', 0.77]]);
+  // positive control: an accepted load sends the rows after the load message
   const ok = await lade({ kanal: 'erz/3', name: 'fix-inst2' }, 3);
-  assert.equal(ok.gesendet.slice(ladeIndex(ok.gesendet) + 1).length, 0);
+  assert.deepEqual(zeilen(ok.gesendet.slice(ladeIndex(ok.gesendet) + 1)), { 'strom/3/bk/3': 0.6 });
 });
 
-test('(g) a refused load whose knob the page never heard of rolls back to the kern table default 0.5; status 2, 3 and 5 are positive answers', async (t) => {
+test('(g) status 2, 3 and 5 are positive answers: the rows follow the load', async (t) => {
   const { lade } = await stapel(t);
-  const r = await lade({ kanal: 'deck/1', name: 'fix-eff' }, 6);
-  assert.deepEqual(zeilen(r.gesendet.slice(ladeIndex(r.gesendet) + 1)), { 'deck/1/bk/1': 0.5 });
   for (const status of [2, 3, 5]) {
-    const x = await lade({ kanal: 'deck/1', name: status === 2 ? 'fix-eff' : 'fix-eff' }, status);
-    assert.equal(x.gesendet.slice(ladeIndex(x.gesendet) + 1).length, 0, `status ${status}: no rollback`);
+    const x = await lade({ kanal: 'deck/1', name: 'fix-eff' }, status);
+    assert.deepEqual(zeilen(x.gesendet.slice(ladeIndex(x.gesendet) + 1)), { 'deck/1/bk/1': 0.35 }, `status ${status}`);
     await lade({ kanal: 'deck/1', name: '' }, 3);   // unload so that the next round is a changed name again
   }
 });
 
-test('(g) a load without any answer keeps the pushed rows (no rollback); an unload pushes nothing', { timeout: 20000 }, async (t) => {
-  const { lade } = await stapel(t);
+test('(g) a load without any answer has its rows out behind it, the report of the kern writes nothing more; an unload pushes nothing', { timeout: 20000 }, async (t) => {
+  const { o, lade, meldungen } = await stapel(t);
   const r = await lade({ kanal: 'erz/3', name: 'fix-inst' }, null);   // the wait ends after 4 s without an answer
   assert.equal(r.code, 200); assert.equal(r.j.quittung, null);
-  const i = ladeIndex(r.gesendet);
-  assert.equal(r.gesendet.slice(0, i).length, 4, 'pushed');
-  assert.equal(r.gesendet.slice(i + 1).length, 0, 'and kept: the load may still happen');
+  assert.equal(r.gesendet.filter((z) => z.adresse === '/k/teil').length, 4, 'the rows wait in the queue of the core behind the load');
+  const n0 = meldungen().length;
+  o.vomKern({ adresse: '/e/graph', felder: { kanal: 'strom/3', name: 'fix-inst' } });
+  await new Promise((ok) => setTimeout(ok, 150));
+  assert.equal(meldungen().slice(n0).filter((z) => z.adresse === '/k/teil').length, 0);
   const u = await lade({ kanal: 'erz/3', name: '' }, 3);
   assert.equal(u.gesendet.filter((z) => z.adresse === '/k/teil').length, 0);
 });
 
-test('(c) the load message leaves only after the end status of the LAST row; 64 rows on the stub, time noted', async (t) => {
+test('(c) POST /graph returns only after the end status of the LAST row, the rows leave after the load; 64 rows on the stub, time noted', async (t) => {
   const { lade, antworten } = await stapel(t);
   const t0 = performance.now();
   const r = await lade({ kanal: 'erz/3', name: 'fix-64' });
-  const dauer = performance.now() - t0;
+  const dauer = performance.now() - t0, zurueck = performance.now();
   const i = ladeIndex(r.gesendet);
-  const zeilenAus = r.gesendet.slice(0, i);
+  const zeilenAus = r.gesendet.slice(i + 1);
   assert.equal(zeilenAus.length, 64);
   assert.deepEqual(Object.values(zeilen(zeilenAus)).slice(0, 9), [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 0], 'vorgabe per knob');
   const ids = new Set(zeilenAus.map((z) => z.felder.id));
   const spaetesteAntwort = Math.max(...antworten.filter((a) => ids.has(a.id)).map((a) => a.t));
-  assert.equal(antworten.filter((a) => ids.has(a.id)).length, 64, 'every row was answered before the load went out');
-  assert.ok(r.gesendet[i].t >= spaetesteAntwort, `load message at ${r.gesendet[i].t.toFixed(1)} ms, last row answered at ${spaetesteAntwort.toFixed(1)} ms`);
-  console.log(`# 64 rows on the stub: POST /graph answered after ${dauer.toFixed(0)} ms (rows acknowledged 20 ms after sending; includes the 64 sends, the wait and the load)`);
+  assert.equal(antworten.filter((a) => ids.has(a.id)).length, 64, 'every row was answered when POST /graph returned');
+  assert.ok(zurueck >= spaetesteAntwort, `POST /graph returned at ${zurueck.toFixed(1)} ms, last row answered at ${spaetesteAntwort.toFixed(1)} ms`);
+  console.log(`# 64 rows on the stub: POST /graph answered after ${dauer.toFixed(0)} ms (rows acknowledged 20 ms after sending; includes the load, the 64 sends and the wait)`);
   assert.ok(dauer < 2000, `batch of 64 rows took ${dauer} ms`);
-});
-
-test('(g) the rollback of a refused load is waited for as well (rows acknowledged before the call returns)', async (t) => {
-  const { lade, reglerSetzen, antworten } = await stapel(t);
-  await lade({ kanal: 'erz/3', name: 'fix-inst' });
-  reglerSetzen('strom/3/bk/3', 0.77);
-  const n0 = antworten.length;
-  const r = await lade({ kanal: 'erz/3', name: 'fix-inst2' }, 6);
-  const danach = r.gesendet.slice(ladeIndex(r.gesendet) + 1);
-  assert.equal(danach.length, 1);
-  assert.ok(antworten.length >= n0 + 2 && antworten.some((a) => a.id === danach[0].felder.id), 'the rollback row has its answer when POST /graph returns');
 });

@@ -15,14 +15,13 @@ import math
 import ctypes
 import os
 import re
-import select
-import socket
 import sys
 import time
 
 import fade as blende
 import surge_sound as klang
 import parameter_description as pb
+from zeilenserver import Zeilenserver, sende  # noqa: F401  (the socket side of the protocol; instrument_host.py, tone_sample.py and the tests take it from here)
 
 sys.path.insert(0, "/usr/share/carla")
 from carla_backend import BINARY_NATIVE, PLUGIN_HAS_CUSTOM_UI, PLUGIN_LV2, PLUGIN_VST3  # noqa: E402
@@ -619,6 +618,7 @@ class EffektSteuerung:
         self.grund = None
         self.zaehler = 0
         self.letzter_puls = None
+        self.zustand_datei = None  # the state file this run was last restored from or saved to; `info` reports it to a restarted server
         self.bereiche = {}  # index -> (min, max)
         self.abbildung = {}  # index -> pb.abbildung_von (a stage list, an integer, a log curve); read at the first call that asks for it, not at load
         self.abbildung_da = False
@@ -769,7 +769,8 @@ class EffektSteuerung:
                     parameter.append({"index": i, "name": h.get_parameter_info(0, i)["name"], "min": r["min"], "max": r["max"],
                                       "vorgabe": r["def"], "einheit": h.get_parameter_info(0, i).get("unit", "")})
                 return {"ok": True, "name": pi["name"], "hersteller": pi["maker"], "audio_ein": ports["ins"],
-                        "audio_aus": ports["outs"], "latenz": int(self.latenz_fn()), "parameter": parameter}
+                        "audio_aus": ports["outs"], "latenz": int(self.latenz_fn()), "parameter": parameter,
+                        **({"zustand_datei": self.zustand_datei} if self.zustand_datei else {})}
             if art == "beschreibung":  # ADR 049: kind, stages, curve, group, symbol of every parameter (additive to `info`)
                 if self.beschrieben is None:
                     self.beschrieben = pb.beschreibung(h)
@@ -818,6 +819,7 @@ class EffektSteuerung:
             if art == "zustand_holen":
                 if not h.save_plugin_state(0, befehl["pfad"]):
                     raise RuntimeError("save_plugin_state: " + str(h.get_last_error()))
+                self.zustand_datei = befehl.get("datei")  # `pfad` is the temporary file the server renames onto `datei`
                 return {"ok": True}
             if art == "zustand_setzen":
                 if not self._zustand_passt(befehl["pfad"]):
@@ -826,6 +828,7 @@ class EffektSteuerung:
                 h.set_active(0, self.aktiv_an)  # Carla applies <Active> from the file: restore the current state
                 if not ok:
                     raise RuntimeError("load_plugin_state: " + str(h.get_last_error()))
+                self.zustand_datei = befehl.get("datei")
                 return {"ok": True}
             return {"ok": False, "fehler": f"unbekannter Befehl {art!r}"}
         except Exception as e:
@@ -896,89 +899,6 @@ class InstrumentSteuerung(EffektSteuerung):
         for n in faellig:
             self.host.send_midi_note(0, 0, n, 0)
         super().takt(jetzt)
-
-
-class Zeilenserver:
-    """Non-blocking line server for the host loop: one JSON line in, one answer out. Reads from every connection through the
-    same select as accept, so a client that connects and stays silent (or aborts mid-line) never stalls the main loop and
-    its heartbeat. A connection that has not completed a line within LEERLAUF seconds is dropped."""
-
-    LEERLAUF = 2.0
-    MAX_ZEILE = 1 << 20
-
-    def __init__(self, srv):
-        self.srv = srv
-        self.clients = {}  # conn -> [buffer, time of last data]
-
-    def bediene(self, timeout: float, fn) -> None:
-        """Wait up to timeout for socket activity and serve it. fn(line: bytes) -> dict is the answer sent back."""
-        try:
-            lesbar, _, _ = select.select([self.srv, *self.clients], [], [], timeout)
-        except InterruptedError:
-            return
-        jetzt = time.monotonic()
-        for c in lesbar:
-            if c is self.srv:
-                try:
-                    conn, _ = self.srv.accept()
-                except BlockingIOError:
-                    continue
-                conn.setblocking(False)
-                self.clients[conn] = [b"", jetzt]
-                continue
-            try:
-                daten = c.recv(65536)
-            except BlockingIOError:
-                continue
-            except OSError:
-                daten = b""
-            puffer = self.clients[c]
-            if not daten:  # closed (possibly mid-line): drop
-                self._zu(c)
-                continue
-            puffer[0] += daten
-            puffer[1] = jetzt
-            if b"\n" in puffer[0] or len(puffer[0]) >= self.MAX_ZEILE:
-                zeile = puffer[0].split(b"\n", 1)[0]
-                try:
-                    antwort = fn(zeile)
-                except Exception as e:
-                    antwort = {"ok": False, "fehler": f"{type(e).__name__}: {e}"}
-                try:
-                    c.settimeout(0.5)
-                    c.sendall((json.dumps(antwort, ensure_ascii=False) + "\n").encode())
-                except OSError:
-                    pass
-                self._zu(c)
-        for c, (_, t) in list(self.clients.items()):
-            if jetzt - t > self.LEERLAUF:
-                self._zu(c)
-
-    def _zu(self, c) -> None:
-        self.clients.pop(c, None)
-        try:
-            c.close()
-        except OSError:
-            pass
-
-
-def sende(sock_pfad: str, befehl: dict, timeout: float = 10.0) -> dict:
-    """Client-Seite desselben Protokolls (djk-klang, tonprobe)."""
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    s.settimeout(timeout)
-    try:
-        s.connect(sock_pfad)
-        s.sendall((json.dumps(befehl) + "\n").encode())
-        daten = b""
-        while not daten.endswith(b"\n"):
-            t = s.recv(1 << 20)
-            if not t:
-                break
-            daten += t
-    finally:
-        s.close()
-    return json.loads(daten)
-
 
 
 def cc_in_status(status: dict, st) -> bool:

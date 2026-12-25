@@ -1,0 +1,54 @@
+{
+ "schema": 1,
+ "name": "Ping / Minimal Blip",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "ping",
+ "werte": {
+  "knob1": 0.6646,
+  "knob2": 0.3,
+  "knob3": 0.3,
+  "knob4": 0.2864,
+  "knob5": 0.0,
+  "knob6": 0.2,
+  "knob7": 0.25,
+  "knob8": 0.25,
+  "knob9": 0.4286,
+  "knob10": 0.05,
+  "knob11": 0.4152,
+  "knob12": 0.5438,
+  "knob13": 0.0,
+  "knob14": 0.0,
+  "knob15": 0.75,
+  "knob16": 1.0,
+  "knob17": 0.3333,
+  "knob18": 0.5294,
+  "knob19": 0.625
+ },
+ "beschreibung": {
+  "art": "pluck",
+  "unterart": "synth",
+  "charakter": [
+   "tight",
+   "clean",
+   "bright"
+  ],
+  "genre": [
+   "minimal",
+   "hypnotic",
+   "techno",
+   "tech_house"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 3,
+  "text": "Short folded blip with a dotted echo: one note, sixteenths, and ride Fold and Decay slowly."
+ },
+ "tags": [
+  "ping"
+ ],
+ "notiz": "Factory preset of the Ping device; measured offline, not heard by a person.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

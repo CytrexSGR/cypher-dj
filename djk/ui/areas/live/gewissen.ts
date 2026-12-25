@@ -210,6 +210,8 @@ export class GewissenBuch {
     else if (playing && (other || (edited && !m.edited))) { m.seit = t; m.changed = 'pattern'; }
     m.slots = slots; m.edited = edited; m.playing = playing;
   }
+  /** How many tracks of the machine on this place run a pattern (0: stopped or never heard of). The set watch counts them as things. */
+  machineTracks(place: number): number { return this.machines.get(place)?.slots.filter((s) => s !== null).length ?? 0; }
   /** Knobs of one track were written (a hand, a ramp, a kit, a controller): a value that differs is a change of sound. */
   machineKnobs(place: number, track: number, values: Record<string, number>): void {
     const t = this.jetzt();
@@ -472,8 +474,15 @@ export interface GewissenRoutenOptionen {
   sehen(): void;
   /** W31 G2: Stop Cypher is on: GET /gewissen/ruf says nothing and marks nothing. */
   gestoppt?(): boolean;
+  /** The set watch (set_watch_run.ts): its line when something is over, the line for an answer (marks it as said), the whole count, a planned set. */
+  set?: {
+    line(): string | null;
+    nudge(): string | null;
+    report(): unknown;
+    plan(d: Record<string, unknown>): Promise<Record<string, unknown>>;
+  };
 }
-const AKTIONEN = ['rolle', 'gelobt', 'zu_viel', 'faktor', 'lassen'] as const;
+const AKTIONEN = ['rolle', 'gelobt', 'zu_viel', 'faktor', 'lassen', 'plan'] as const;
 
 /** S6b: does this write to POST /klang ride the sound of a stream? A fade (`fahre`) of any parameter but the volume, or a set of a filter parameter. */
 export function istKlangFahrt(d: Record<string, unknown>): boolean {
@@ -482,7 +491,9 @@ export function istKlangFahrt(d: Record<string, unknown>): boolean {
   return false;
 }
 
-/** GET /gewissen: the counter per stream. GET /gewissen/ruf (W31 G2): `{zeile, strom, rolle, takte_alt, gewissen, grenze_takte}` of a far overdue voice, else `{zeile: null}`. POST /gewissen {aktion: rolle {strom, rolle} | gelobt | zu_viel {strom} | faktor {wert} | lassen {strom, takte?}}: the human's words that move it. */
+/** GET /gewissen: the counter per stream. GET /gewissen/ruf (W31 G2): `{zeile, strom, rolle, takte_alt, gewissen, grenze_takte}` of a far overdue voice, else `{zeile: null}`. POST /gewissen {aktion: rolle {strom, rolle} | gelobt | zu_viel {strom} | faktor {wert} | lassen {strom, takte?}}: the human's words that move it.
+ *  The set watch rides on the same routes: GET /gewissen carries `set_watch` (one line) while something is over, GET /gewissen?set=1 is its whole count,
+ *  GET /gewissen/ruf gives its line first, POST {aktion: 'plan', parts, bpm?} counts a set before it is played. It refuses nothing. */
 export function gewissenBereich(ctx: BereichKontext, o: GewissenRoutenOptionen): Bereich {
   const antwort = (): GewissenStand => { o.sehen(); return o.buch.stand(o.vorschlag); };
   const strom = (x: unknown): number => {
@@ -490,10 +501,16 @@ export function gewissenBereich(ctx: BereichKontext, o: GewissenRoutenOptionen):
     return x;
   };
   const routen = (): Route[] => [
-    { methode: 'GET', pfad: '/gewissen', schutz: 'offen', handler: (_q, a) => json(a, 200, antwort()) },
+    { methode: 'GET', pfad: '/gewissen', schutz: 'offen', handler: (q, a) => {
+      if (o.set && new URL(q.url ?? '/', 'http://page').searchParams.get('set') === '1') return json(a, 200, { set: o.set.report() });
+      const line = o.set?.line() ?? null;
+      json(a, 200, { ...antwort(), ...(line ? { set_watch: line } : {}) });
+    } },
     // W31 G2: the line of a far overdue voice for the hand's `warte`; it marks the voice as called (once per RUF_TAKTE bars), so it is not a plain read
     { methode: 'GET', pfad: '/gewissen/ruf', schutz: 'offen', nurAgent: 'Absicht: the line of a far overdue voice for the hands warte; it marks the voice as called, the page has no use for it', handler: (_q, a) => {
       if (o.gestoppt?.() === true) return json(a, 200, { zeile: null });
+      const watch = o.set?.nudge() ?? null;
+      if (watch) return json(a, 200, { zeile: watch });
       o.sehen();
       const r = o.buch.ruf(o.vorschlag, null);
       json(a, 200, r ?? { zeile: null });
@@ -503,6 +520,11 @@ export function gewissenBereich(ctx: BereichKontext, o: GewissenRoutenOptionen):
       try { d = await koerper(q); } catch { return json(a, 400, { fehler: 'koerper', text: 'the body is not a JSON object' }); }
       const kopf = q.headers['x-djk-aktion'];
       if (typeof kopf === 'string' && kopf !== d.aktion) return json(a, 403, { fehler: 'aktion_passt_nicht', kopf, aktion: typeof d.aktion === 'string' ? d.aktion : null, text: 'the aktion header and the body differ' });
+      if (d.aktion === 'plan' && o.set) {
+        try { return json(a, 200, { ok: true, aktion: 'plan', ...await o.set.plan(d) }); } catch (e) {
+          return json(a, 400, { fehler: 'plan', text: e instanceof Error ? e.message : String(e) });
+        }
+      }
       try {
         o.sehen();
         if (d.aktion === 'rolle') o.buch.rolle(strom(d.strom), d.rolle);

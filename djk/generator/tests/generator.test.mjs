@@ -392,6 +392,29 @@ test('after a kern restart the stream is announced once per generation', { timeo
   assert.equal(strom(), start + 3, 'after a /k/willkommen of another generation the same number announces again');
 });
 
+// t_0bd1b391: a core on a new time axis (generation 0) sends /k/willkommen and a clock near 0, never /e/neustart
+test('the clock goes back without /e/neustart: the next bars come at once and a pattern change stays small', { timeout: 20000 }, async (t) => {
+  const e = await starteErzeuger(t, { vorMuster: 's("bd*4")' });
+  e.uhr(146000);
+  await warte(300);
+  const windows = () => e.eingang.filter((m) => m.bundle).map((b) => ({ ab: b.elemente[0].werte[4], bis: b.elemente[0].werte[5], n: b.elemente.length - 1 }));
+  assert.ok(windows()[0].ab >= 146000, e.log());
+  const before = windows().length;
+  e.senden(kodiere('/k/willkommen', 'iihdds', [1, 0, 0n, 0, 128, 'test']));
+  e.uhr(6.0);
+  await warte(200);
+  const after = windows().slice(before);
+  assert.deepEqual([after[0]?.ab, after[0]?.n], [8, 8], e.log());
+  assert.ok(after.some((w) => w.n === 0 && w.bis > 1e9), 'the queue of the core is cleared behind the two bars');
+  const changed = windows().length;
+  fs.writeFileSync(`${e.muster}.neu`, 's("hh*4")');
+  fs.renameSync(`${e.muster}.neu`, e.muster);
+  await warte(600);
+  const change = windows().slice(changed);
+  assert.ok(change.length >= 1 && change.length <= 6, `${change.length} windows for one pattern change`);
+  assert.ok(change.every((w) => w.ab < 100), JSON.stringify(change));
+});
+
 // ---- Plan studio-taktart T1: the bar length comes from the file `taktart` beside strom1.js (absent = 4) ----
 async function starteTaktart(t, taktart, muster = 's("bd*3")', vorher = () => {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'erz-takt-'));

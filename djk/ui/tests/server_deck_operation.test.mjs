@@ -720,6 +720,20 @@ test('Ohr T5: GET /hoeren -> 400 unbekanntes Deck, 409 ohne geladenes Deck', asy
   assert.equal((await rLeer.json()).fehler, 'kein_kernstand');
 });
 
+// An empty deck is not a core that is late: the code stays, the sentence says there is no track, so nobody keeps retrying.
+test('every deck action on a deck without a track says so', async (t) => {
+  const { o, url } = await stapel(t);
+  assert.ok(o.kern.uhr, 'the core reports its clock');
+  const empty = { code: 409, j: { fehler: 'kein_kernstand', text: 'No track on that deck.' } };
+  for (const [pfad, d] of [['/deck/start', { deck: 4 }], ['/deck/stopp', { deck: 4 }], ['/deck/sprung', { deck: 4, delta: 4 }],
+    ['/deck/loop', { deck: 4, laenge: 4 }], ['/deck/roll', { deck: 4, an: true, laenge: 1 }]]) {
+    const r = await postJson(url, pfad, d, CYPHER);
+    assert.deepEqual({ code: r.code, j: r.j }, empty, pfad);
+  }
+  assert.equal(o.deckPatternInput(4).text, 'No track on that deck.', 'from_audio');
+  assert.equal(o.deckLoopAusschnitt(4).text, 'No track on that deck.', 'the loop of the deck as a cut');
+});
+
 // Ohr T8 (Plan Rev. 4): /hoeren trägt zusätzlich sync (sync_ms, deck_gegen_deck_ms, n), fest validiert:false
 // (Befund Slice 2: anschlagPhase instabil an Mischungen, geht nicht ins Urteil). Eigene Ring-Datei je Fall, mit
 // dem live gemeldeten Beat/BPM der Attrappe zentriert (schreibeRing importiert aus support/ring.mjs). Periodischer
@@ -808,6 +822,23 @@ test('Ohr 1.5: /hoeren trägt vergleich.trim_vorschlag_db = round1(trim_alt − 
   const j0 = await (await fetch(url + '/hoeren?deck=1&takte=1')).json();
   assert.ok(!('trim_vorschlag_db' in j0.vergleich), JSON.stringify(j0.vergleich));
   assert.equal(j0.vergleich.trim_unbekannt, true);
+});
+
+test('Ohr 1.5: on places 3 and 4 the trim suggestion starts from the trim of the place strip', async (t) => {
+  const ringPfad = path.join(fs.mkdtempSync(path.join(TMP, 'djk-huellen-t15p-')), 'huellen');
+  const { o, url } = await geladenesDeck(t, { huellen: ringPfad });
+  assert.equal((await postJson(url, '/laden', { deck: 3, material_id: NIGHTSHIFT })).code, 200);
+  for (let i = 0; i < 50 && !o.stand.decks['3']; i++) await warte(20);
+  o.stand.regler['pad/1/trim'] = -3;
+  const mitte = o.kern.uhr.beat;
+  const deck = saetzeMitSchlag(mitte - 8, mitte + 8, o.kern.uhr.bpm).map((x) => ({ ...x, k: 4e-3 }));
+  const master = saetzeMitSchlag(mitte - 8, mitte + 8, o.kern.uhr.bpm);
+  schreibeRing(ringPfad, { [2]: deck, [KMASTER]: master });
+  await warte(200);
+  const r = await fetch(url + '/hoeren?deck=3&takte=1');
+  const j = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(j));
+  assert.equal(j.vergleich.trim_vorschlag_db, Math.round((-3 - j.vergleich.pegel_diff_db) * 10) / 10, JSON.stringify(j.vergleich));
 });
 
 async function hoerenMitK(t, kDeck, kMaster, trim = -3) {

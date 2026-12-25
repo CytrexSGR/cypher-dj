@@ -32,7 +32,7 @@ import type { ProjSitzung } from './session.ts';
 export async function vollziehe(this: ProjSitzung, o: Offen, quelle: Quelle, regler: Soll[], schreibe: (h: Haken) => Wirkung, quellen: Map<string, string>,
     betrifftWiedergabe: boolean, stifte: StiftAenderung[] = [], ziel?: Projekt): Promise<Antwort> {
   const alt = o.projekt;
-  const gesetzt = await this.kern.setzeRegler(regler, quelle);
+  const gesetzt = await this.kern.setzeRegler(regler, quelle, true);   // an edit or undo of his: a grip on these rows
   const stiftQ = stifte.length ? await this.kern.stifte(stifte, quelle) : [];
   const zurueck = async (stand: Projekt): Promise<void> => {
     await this.reglerZurueck(stand, gesetzt, quelle); await this.stifteZurueck(stand, stifte, stiftQ, quelle);

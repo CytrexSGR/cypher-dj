@@ -59,6 +59,18 @@ int main() {
     PRUEF(abgelehnt(817, "ausserhalb_bereich"));
     sende(818, "gibtsnicht", 1, 60, 100);
     PRUEF(abgelehnt(818, "ausserhalb_bereich"));
+    // note repeat, /k/arr/roll: the eight fields reach the command in their places, and the same two refusals apply
+    auto rolle = [&](int64_t id, int32_t spur, int32_t ton, int32_t vel) {
+      cdj::osc::Schreiber s(v::k_arr_roll);
+      s.h(id).s("andreas").i(spur).i(ton).i(vel).d(0.25).d(17.5).f(0.5625f);
+      netz.paket(s.daten(), s.groesse());
+    };
+    rolle(831, 7, 36, 110);
+    PRUEF(bef->hole(b) && b.art == cdj::Befehl::ARR_ROLL && b.id == 831 && b.nr == 7 && b.politik == 36 && b.fassung == 110 && b.wert_beats == 0.25 && b.ab_beat == 17.5 && b.wert == 0.5625f);
+    rolle(832, 129, 36, 110);
+    PRUEF(abgelehnt(832, "spur_bereich"));
+    rolle(833, 1, 36, 128);
+    PRUEF(abgelehnt(833, "ausserhalb_bereich"));
     // (c) AI stop
     {
       cdj::Ereignis ki{};

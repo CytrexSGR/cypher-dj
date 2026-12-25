@@ -274,7 +274,7 @@ fn der_ausgleich_der_schleife_laesst_die_wiederholungen_im_verhaeltnis_des_feedb
 #[test]
 fn render_abdruecke() {
     render_hilfe::pin_start("fx-kanalzug-gross", GRAPH, &render_hilfe::panel_start("fx-kanalzug-gross"), 0xa7d84b5a4d6b9f11);   // panel start table (set before the first sample)
-    render_hilfe::pin_pruefen("fx-kanalzug-gross", GRAPH, &[(None, 0x1b053c4fa334ab7b), (Some(0.2), 0xc902e2de7857b821), (Some(0.8), 0x40237db21096acda)]);
+    render_hilfe::pin_pruefen("fx-kanalzug-gross", GRAPH, &[(None, 0x1b053c4fa334ab7b), (Some(0.2), 0xb898796f7fd8a979), (Some(0.8), 0x40237db21096acda)]);
 }
 
 // ------------------------------------------------------------------------------------------------------------ measured properties

@@ -262,6 +262,36 @@ static void fall_nur_cc() {
   PRUEF(g.size() == 1 && g[0].teil == 74 && g[0].neu == 33);
 }
 
+// 10b) armed for keys (an 2, a switch or action is being learned): the next pad or button is captured, a note as nr + 128; releases and pitch bend are not
+static void fall_tasten() {
+  Arbeitsbestand ab("test_kern_lernen_10b");
+  Lauf x(ab.pfad);
+  x.zyklen(2 * N);
+  const int64_t id = scharf(x, 510, 2);
+  x.midi_ein_bei(4 * N + 3, 0x80, 61, 0);      // the release of an earlier key
+  x.midi_ein_bei(4 * N + 4, 0x90, 61, 0);      // the same as a note on with velocity 0
+  x.midi_ein_bei(4 * N + 5, 0xB0, 64, 0);      // the release of a button that sends a CC
+  x.midi_ein_bei(4 * N + 6, 0xE0, 0, 64);
+  x.zyklen(6 * N);
+  PRUEF(x.quittung(id, 3) && x.alle(cdj::Ereignis::GELERNT).empty());
+  x.midi_ein_bei(8 * N + 3, 0x99, 36, 100);    // the pad, on channel 10
+  x.midi_ein_bei(8 * N + 9, 0x99, 37, 100);    // the next one is played, not captured
+  x.zyklen(10 * N);
+  auto g = x.alle(cdj::Ereignis::GELERNT);
+  PRUEF(g.size() == 1);
+  if (g.size() == 1) PRUEF(g[0].deck == 1 && g[0].fassung == 10 && g[0].teil == 128 + 36 && g[0].neu == 100);
+  const auto noten = x.alle(cdj::Ereignis::NOTE);
+  bool gefangene_gespielt = false;
+  for (const auto& e : noten) if (e.teil == 36 && e.status != 0) gefangene_gespielt = true;
+  PRUEF(!gefangene_gespielt);                  // consumed
+  scharf(x, 511, 2);
+  x.midi_ein_bei(12 * N + 3, 0xB0, 65, 127);   // a CC button is a key too
+  x.zyklen(14 * N);
+  g = x.alle(cdj::Ereignis::GELERNT);
+  PRUEF(g.size() == 2 && g[1].teil == 65 && g[1].neu == 127);
+  std::printf("tasten: %zu captures, first nr %d\n", g.size(), g.empty() ? -1 : g[0].teil);
+}
+
 // 11) the 20 s countdown: a CC just before it is captured, one after it is not; /k/set/neu does not restart it
 static void fall_frist() {
   constexpr int64_t FRIST = 20 * 48000;
@@ -552,6 +582,7 @@ int main() {
   fall_faengt_erstes_cc();
   fall_belegt();
   fall_nur_cc();
+  fall_tasten();
   fall_frist();
   fall_abbrechen();
   fall_neu_scharf();

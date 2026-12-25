@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "cypherdj/chain_names.h"
 #include "cypherdj/net.h"
 #include "cypherdj/net_help.h"
 #include "cypherdj/pult_table.h"
@@ -40,8 +41,23 @@ bool Netz::graph_paket(const v::Adresse* a, const osc::Nachricht& m) {
   return true;
 }
 
-void Netz::graph_vormerken(int64_t id, const char* quelle, const char* kanal, const char* name, int strom) {
-  GraphWartend w{id, quelle, kanal, name, strom};
+uint32_t Netz::graph_kette_latenz(int strip, int slot) const {
+  uint32_t summe = 0;
+  for (int s = 0; s < CHAIN_SLOTS; ++s) {
+    if (s == slot) continue;
+    std::string name = chain_strip_path(strip);
+    if (s > 0) name += PULT_CHAIN_SEPARATOR + std::to_string(s + 1);
+    const auto it = graph_lat_.find(name);
+    uint32_t latenz = it == graph_lat_.end() ? 0 : it->second;
+    for (const GraphWartend& w : graph_wartend_)
+      if (w.strom == 0 && w.kanal == name) latenz = w.latenz;   // the newest entry that waits for its quittung
+    summe += latenz;
+  }
+  return summe;
+}
+
+void Netz::graph_vormerken(int64_t id, const char* quelle, const char* kanal, const char* name, int strom, uint32_t latenz) {
+  GraphWartend w{id, quelle, kanal, name, strom, latenz};
   graph_wartend_.push_back(std::move(w));
   while (graph_wartend_.size() > GRAPH_WARTEND_MAX) graph_wartend_.pop_front();
 }
@@ -64,6 +80,8 @@ void Netz::graph_anwenden(const GraphWartend& w) {
   if (w.strom == 0) {  // insert slot (deck/1..4, fx/3, fx/4)
     if (w.name.empty()) graph_insert_.erase(w.kanal);
     else graph_insert_[w.kanal] = w.name;
+    if (w.name.empty()) graph_lat_.erase(w.kanal);
+    else graph_lat_[w.kanal] = w.latenz;
   } else if (is_stream(w.strom)) {  // stream: channel and the graph it carries ("" = none)
     graph_strom_[w.strom - 1] = GraphStrom{w.kanal, w.name};
   }

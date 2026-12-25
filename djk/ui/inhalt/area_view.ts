@@ -14,6 +14,8 @@
 //  - Segment kinds (tonarten, akkorde) have no end: the last segment that started before a copy and still sounds at its start is carried, with
 //    beat = the copy start and `angeschnitten: true`. An entry exactly on the copy start leaves nothing to carry.
 //  - Single-value kinds (stimmung, lautheit, kurve, groove) have no position: the entry passes through unchanged, placed at the clip start, once.
+//  - Entries of takte, tonarten and akkorde say which range of the SOURCE a correction of them replaces (`stueck_von_s`, `stueck_bis_s`): the view
+//    is cut to the clip and repeats per loop copy, so its own neighbours are not the entry's neighbours.
 import { beatBeiQuelle } from '../project/warp.ts';
 import { stempelBeat } from '../public/production/tempo_map.js';
 import { kopienVon } from '../project/playback.ts';
@@ -25,6 +27,8 @@ import type { TempoEintrag } from './time.ts';
 
 const EPS = 1e-9;
 const SEGMENT_ARTEN: ReadonlySet<string> = new Set(['tonarten', 'akkorde']);
+const STUECK_ARTEN: ReadonlySet<string> = new Set(['takte', 'tonarten', 'akkorde']);
+const BIS_ENDE = 1e9;   // the rest of the source, as in public/inhalt/operation.js
 const VIERTEL_UMSCHLAG_ARTEN: ReadonlySet<string> = new Set(['takte', 'tonarten', 'akkorde', 'abschnitte']);
 
 export type RegionEintrag = Record<string, unknown> & { grad: Grad; beat: number; kopie: number; quell_s?: number; angeschnitten?: true };
@@ -50,7 +54,10 @@ export function bereichsSicht(clip: AudioClip, tempoBpm: number, u: Umschlag, qu
   }
   const w = clip.warp?.an && clip.warp.marker.length >= 2 ? clip.warp : null;
   const clipBeat = (s: number): number => (w ? beatBeiQuelle(w.marker, s) - w.versatz_beats : clip.karten_stempel ? stempelBeat(clip.karten_stempel, s - clip.offset_s) : (s - clip.offset_s) * tempoBpm / 60);
-  const lage = eintraege.map((e) => { const s = position(u.art, e); return { e, s, b: clipBeat(s) }; });   // ascending in s, so ascending in b
+  const orte = eintraege.map((e) => ({ e, s: position(u.art, e) }));   // ascending in s
+  const lage = orte.map(({ e, s }, i) => ({   // the whole source, so also ascending in b
+    e: STUECK_ARTEN.has(u.art) ? { ...e, stueck_von_s: i === 0 ? 0 : s, stueck_bis_s: orte[i + 1]?.s ?? BIS_ENDE } : e, s, b: clipBeat(s),
+  }));
   const segmente = SEGMENT_ARTEN.has(u.art);
   const kopien = kopienVon(clip);
   for (let k = 0; k < kopien.length; k++) {

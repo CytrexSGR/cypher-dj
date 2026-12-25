@@ -223,3 +223,27 @@ test('streams 5 and 6 get group pairs with one ziel_beat: both statuses carry it
   assert.equal(st5.ab_beat, vorher5.ab_beat);
   assert.equal(status(6).verpasst, undefined);
 });
+
+// The page reads a heartbeat older than 6 s as "no generator" (server.ts LEBT_FRIST_MS): a bar longer than that must not make it stale.
+test('lebt.json stays fresh inside a bar that is longer than the page limit', { timeout: 20000 }, async (t) => {
+  const x = await starte(t);
+  x.uhr(6.0, 10);                       // 10 BPM: a bar of four beats lasts 24 s
+  await warte(5000);
+  for (const s of STROEME) {
+    const alter = Date.now() - fs.statSync(path.join(x.tmp, `erzeuger${s}`, 'lebt.json')).mtimeMs;
+    assert.ok(alter < 3000, `stream ${s}: heartbeat ${Math.round(alter)} ms old`);
+  }
+});
+
+test('the clock goes back without /e/neustart (t_0bd1b391): every stream plans from the new clock', { timeout: 20000 }, async (t) => {
+  const x = await starte(t);
+  fs.writeFileSync(path.join(x.tmp, 'erzeuger6/strom1.js'), 'note("c3 e3")');
+  x.uhr(146000);
+  await warte(300);
+  const before = x.eingang.length;
+  x.uhr(6.0);
+  await warte(300);
+  const heads = x.eingang.slice(before).filter((m) => m.bundle).map((b) => b.elemente[0].werte);
+  for (const s of STROEME) assert.ok(heads.some((h) => h[0] === s && h[4] === 8), `stream ${s}: ${x.log}`);
+  assert.ok(heads.every((h) => h[4] < 100), JSON.stringify(heads.map((h) => h[4])));
+});

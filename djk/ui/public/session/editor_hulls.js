@@ -2,7 +2,7 @@
 // cell length with the lane gestures of PRODUCTION's envelope editor, which are imported (lanes.js, lanes_operation.js), not copied: PRODUCTION needs no
 // change, the lanes here work on a plain 0..1 row and map to the target range themselves (as production/envelopes.js does for clip envelopes).
 // A change posts ONE /session/huelle { ziel, punkte } with the whole point list (cell beats, absolute values, at most 64 points); remove posts punkte null.
-// Registered by editor.js; does not import it. ctx: { zelle, spalte, sende(weg, daten), melde } of editor.js.
+// Registered by editor.js; does not import it. ctx: { zelle, spalte, spalteJetzt(), sende(weg, daten), melde } of editor.js.
 import { lanePfad, punkteNach, trefferPunkt, wertZuY } from '../production/lanes.js';
 import { LaneGeste, loeschBefehl } from '../production/lanes_operation.js';
 
@@ -127,8 +127,9 @@ export const huellenTab = {
       bt.addEventListener('click', () => {
         if (da) return;
         if (!neueLaneErlaubt(huellen, t.ziel)) { c.melde?.(VIER_TEXT, true); return; }
-        const start = t.ziel === 'gain' ? 0 : t.ziel === 'filter' ? (Number.isFinite(c.spalte?.filter) ? c.spalte.filter : 0)
-          : (Number.isFinite(c.spalte?.send?.[t.art]) ? c.spalte.send[t.art] : -200);
+        const sp = c.spalteJetzt?.() ?? c.spalte;
+        const start = t.ziel === 'gain' ? 0 : t.ziel === 'filter' ? (Number.isFinite(sp?.filter) ? sp.filter : 0)
+          : (Number.isFinite(sp?.send?.[t.art]) ? sp.send[t.art] : -200);
         c.sende('/session/huelle', { ziel: t.ziel, punkte: [{ beat: 0, wert: start }] });
       });
       wahl.append(bt);

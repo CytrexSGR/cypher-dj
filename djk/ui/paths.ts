@@ -107,6 +107,10 @@ export function welleCacheVorgabe(i: string): string {
   return `/dev/shm/cypherdj-${i}/welle`;
 }
 // Preset preview cache (rendered two-bar phrases), same scheme as welleCacheVorgabe: a test instance never writes into the live cache.
+// The computed loops of CUE (areas/cue/render.ts, capped): a test instance keeps them with its other files in /dev/shm.
+export function cueCacheVorgabe(i: string): string {
+  return i === '' ? path.join(os.homedir(), '.cache', 'cypherdj', 'cue') : `${shmOrdner(i)}/cue`;
+}
 export function vorhoerCacheVorgabe(i: string): string {
   if (i === '') return path.join(os.homedir(), '.cache', 'cypherdj', 'vorhoeren');
   if (!/^[a-m]$/.test(i)) throw new Error(`Instanz ${i}: erlaubt sind a bis m`);

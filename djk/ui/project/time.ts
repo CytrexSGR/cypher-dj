@@ -1,13 +1,16 @@
 // Tracker time and sections (task 8): inserting and removing time on the whole project timeline, and the section commands built on it.
 // zeitEinfuegen / zeitEntfernen mutate a draft: clips and take clips, the lanes of every strip and the project loop. The section functions work on the
 // section list of the tracker marker (`abschnitte`); a project without the list gets the default list first (the one the page shows, D10).
-import { alleStraenge, neueId, HARMONIE_MAX, MAX_BEAT, type Clip, type HarmonieEintrag, type Lane, type MidiClip, type Projekt, type Spur } from './model.ts';
-import { laneWert } from './lane.ts';
+import {
+  alleStraenge, neueId, HARMONIE_MAX, MAX_BEAT, type Clip, type HarmonieEintrag, type Lane, type MidiClip, type Projekt, type Spur, type TempoPunkt,
+} from './model.ts';
+import { laneWert, type Punkt } from './lane.ts';
 import { ABSCHNITT_BEATS_MAX, ABSCHNITTE_MAX, type TrackerAbschnitt } from './tracker.ts';
 import { ab, runde9 } from './commands_helpers.ts';
 import { mitglieder } from './verbund.ts';
 import { bewegeMarker, ordneMarker } from './marker.ts';
-import { bewegeTempoKarte } from './tempo_map_model.ts';
+import { bewegeTempoKarte, tempoKarteFehler } from './tempo_map_model.ts';
+import { tempoImClipPruefung } from './tempo_check.ts';
 
 const EPS = 1e-9;
 /** The length of a default section in beats (the page shows a project without `abschnitte` in sections of this length). */
@@ -73,6 +76,19 @@ function tempoBewegen(p: Projekt, ziel: (beat: number) => number | null): void {
   const f = bewegeTempoKarte(p, ziel, MAX_BEAT);
   if (f !== null) ab('tempo_karte', f);
 }
+// The map holds entries, not stretches. A section command that moves, drops or copies material notes the tempi at the borders before and writes them
+// back afterwards where a stretch would now start at another one.
+const tempoBei = (p: Projekt, x: number): number => (p.tempo_karte ?? []).filter((e) => e.beat <= x + EPS).at(-1)?.bpm ?? p.tempo_bpm;
+/** In beat order. Where there is no room (a ramp, the 31st entry, an unwarped clip on the border) the map stays as moved: nothing is refused. */
+function halteTempo(p: Projekt, kanten: TempoPunkt[]): void {
+  for (const punkt of kanten) {
+    if (tempoBei(p, punkt.beat) === punkt.bpm) continue;
+    const neu = [...(p.tempo_karte ?? []).filter((e) => Math.abs(e.beat - punkt.beat) > EPS), punkt].sort((a, b) => a.beat - b.beat);
+    if (tempoKarteFehler(neu, MAX_BEAT) !== null) continue;
+    if (tempoImClipPruefung({ ...p, tempo_karte: neu }) && !tempoImClipPruefung(p)) continue;
+    p.tempo_karte = neu;
+  }
+}
 
 /** Insert `beats` of empty time at `beat`: everything at or after it moves later. A clip that crosses `beat` is refused (zeit_schnitt). */
 export function zeitEinfuegen(p: Projekt, beat: number, beats: number): void {
@@ -124,15 +140,40 @@ function bereiche(p: Projekt): [{ von_beat: number; bis_beat: number }, string][
   return r;
 }
 
-/** D12: the points of a lane inside [b, e) go; the value the lane had at `e` stays at the cut `b` by a point there; the points from `e` on move by `n`. */
+// A cut through a lane at beat x has two sides: the left point ends the segment that leads to x (value and form as there), the right one jumps to what
+// holds from x on. With both, the curve on either side stays as it was wherever the two stretches end up.
+function linksBei(pk: readonly Punkt[], x: number, ziel: string): Punkt {
+  const i = pk.findIndex((q) => q.beat >= x - EPS);
+  if (i <= 0) return { beat: x, wert: pk[i < 0 ? pk.length - 1 : 0].wert, form: 'sprung' };
+  const a = pk[i - 1], q = pk[i];
+  if (q.beat <= x + EPS) return q.form === 'sprung' ? { beat: x, wert: a.wert, form: 'sprung' } : { ...q, beat: x };
+  return { beat: x, wert: q.form === 'sprung' ? a.wert : laneWert(pk, x, ziel), ...(q.form === undefined ? {} : { form: q.form }) };
+}
+const rechtsBei = (pk: readonly Punkt[], x: number, ziel: string): Punkt => ({ beat: x, wert: laneWert(pk, x, ziel), form: 'sprung' });
+const zwischen = (pk: readonly Punkt[], a: number, b: number, d: number): Punkt[] =>
+  pk.filter((q) => q.beat > a + EPS && q.beat < b - EPS).map((q) => ({ ...q, beat: runde9(q.beat + d) }));
+/** `punkte` without those of the points `neu` (added at cuts) that change nothing; a point of the lane itself always stays. */
+function ohneLeere(punkte: Punkt[], neu: Punkt[]): Punkt[] {
+  const aus: Punkt[] = [];
+  punkte.forEach((k, i) => {
+    const vor = aus.at(-1), nach = punkte[i + 1];
+    const leer = neu.includes(k) && (vor === undefined ? nach?.wert === k.wert
+      : vor.wert === k.wert && (vor.beat === k.beat || nach === undefined || nach.wert === k.wert || nach.form === 'sprung'));
+    if (!leer) aus.push(k);
+  });
+  return aus;
+}
+
+/** D12: the points of a lane inside [b, e) go and the ones from `e` on move by `n`; what sounded before `b` and from `e` on stays. */
 function entferneAusLane(l: Lane, b: number, e: number, n: number): void {
   const vorn = l.punkte.filter((q) => q.beat < b - EPS);
   const drin = l.punkte.filter((q) => q.beat >= b - EPS && q.beat < e - EPS);
   const hinten = l.punkte.filter((q) => q.beat >= e - EPS);
-  const treffer = hinten.length > 0 && hinten[0].beat - e < EPS;      // a point right at `e` lands on the cut itself
-  const schnitt = !treffer && (drin.length > 0 || (vorn.length > 0 && hinten.length > 0));
-  const wert = schnitt ? laneWert(l.punkte, e, l.ziel) : 0;
-  l.punkte = [...vorn, ...(schnitt ? [{ beat: b, wert }] : []), ...hinten.map((q) => ({ ...q, beat: runde9(q.beat - n) }))];
+  const weiter = (q: Punkt): Punkt => ({ ...q, beat: runde9(q.beat - n) });
+  if (drin.length === 0 && (vorn.length === 0 || hinten.length === 0)) { l.punkte = [...vorn, ...hinten.map(weiter)]; return; }
+  const links = b > EPS ? [linksBei(l.punkte, b, l.ziel)] : [];
+  const rechts = { ...rechtsBei(l.punkte, e, l.ziel), beat: b };
+  l.punkte = ohneLeere([...vorn, ...links, rechts, ...hinten.filter((q) => q.beat > e + EPS).map(weiter)], [...links, rechts]);
 }
 
 /**
@@ -247,7 +288,24 @@ export function abschnittNeu(p: Projekt, nach: string | undefined, zeilen: numbe
 
 const innen = (c: Clip, von: number, bis: number): boolean => c.start_beat >= von - EPS && ende(c) <= bis + EPS;
 
-/** A new section behind `id` of the same length; the clips inside are copied to the same offset, as members of their pattern (`verknuepft`) or unique. */
+/** The automation of [von, bis) once more behind `bis`, after zeitEinfuegen has made the room; call the result then. Neither neighbour changes. */
+function kopiereAutomation(p: Projekt, von: number, bis: number): () => void {
+  const laenge = runde9(bis - von), doppelt = runde9(bis + laenge);
+  const alt = alleStraenge(p).flatMap(({ strang }) => (strang.automation ?? []).filter((l) => l.punkte.length > 0).map((l) => ({
+    l, start: { ...rechtsBei(l.punkte, von, l.ziel), beat: bis }, drin: zwischen(l.punkte, von, bis, laenge),
+    links: linksBei(l.punkte, bis, l.ziel), rechts: rechtsBei(l.punkte, bis, l.ziel),
+  })));
+  return () => {
+    for (const { l, start, drin, links, rechts } of alt) {
+      const ende1 = { ...links }, ende2 = { ...links, beat: doppelt }, weiter = { ...rechts, beat: doppelt };
+      l.punkte = ohneLeere([...l.punkte.filter((q) => q.beat < bis - EPS), ende1, start, ...drin, ende2, weiter,
+        ...l.punkte.filter((q) => q.beat > doppelt + EPS)], [ende1, start, ende2, weiter]);
+    }
+  };
+}
+
+/** A new section behind `id` of the same length; the clips inside are copied to the same offset, as members of their pattern (`verknuepft`) or unique,
+ * and so is the automation. */
 export function abschnittDuplizieren(p: Projekt, id: string, als: 'verknuepft' | 'kopie'): string {
   const l = holeListe(p);
   const i = suche(l, id), von = vonBeat(l, i), laenge = l[i].laenge_beats, bis = runde9(von + laenge);
@@ -256,7 +314,12 @@ export function abschnittDuplizieren(p: Projekt, id: string, als: 'verknuepft' |
   const quellen = p.spuren.flatMap((s) => s.clips.filter((c) => innen(c, von, bis)).map((c) => ({ s, c })));
   const ton = p.harmonie?.eintraege ?? [], start = tonBei(ton, von) ?? grundTon(p);
   const wechsel = ton.filter((h) => h.beat > von + EPS && h.beat < bis - EPS).map((h) => ({ ...h, beat: runde9(h.beat + laenge) }));
+  const automation = kopiereAutomation(p, von, bis);
+  const tempi = [{ beat: bis, bpm: tempoBei(p, von) },
+    ...(p.tempo_karte ?? []).filter((e) => e.beat > von + EPS && e.beat < bis - EPS).map((e) => ({ ...e, beat: runde9(e.beat + laenge) })),
+    ...(i < l.length - 1 ? [{ beat: runde9(bis + laenge), bpm: tempoBei(p, bis) }] : [])];
   zeitEinfuegen(p, bis, laenge);
+  automation();
   if (p.harmonie) schreibeHarmonie(p, [...p.harmonie.eintraege, ...wechsel], [[bis, start]]);   // the copy plays in the keys of its section
   for (const { s, c } of quellen) {
     const kopie = { ...structuredClone(c), id: neueId(p, 'clip'), start_beat: runde9(c.start_beat + laenge) };
@@ -266,6 +329,7 @@ export function abschnittDuplizieren(p: Projekt, id: string, als: 'verknuepft' |
     }
     s.clips.splice(s.clips.indexOf(c) + 1, 0, kopie);
   }
+  halteTempo(p, tempi);                             // the copy plays at the tempi of its section
   const neu = neueAbschnittId(l);
   l.splice(i + 1, 0, { id: neu, ...(l[i].name === undefined ? {} : { name: l[i].name }), laenge_beats: laenge });
   return neu;
@@ -279,7 +343,9 @@ export function abschnittLoeschen(p: Projekt, id: string): void {
   const von = vonBeat(l, i), laenge = l[i].laenge_beats, bis = runde9(von + laenge);
   pruefeGrenzen(p, [von, bis]);
   for (const o of alleClips(p)) if (innen(o.clip, von, bis)) o.liste.splice(o.liste.indexOf(o.clip), 1);
+  const danach = i < l.length - 1 ? [{ beat: von, bpm: tempoBei(p, bis) }] : [];
   zeitEntfernen(p, von, laenge);
+  halteTempo(p, danach);                            // what follows keeps its tempo
   l.splice(i, 1);
 }
 
@@ -298,10 +364,17 @@ export function abschnittVerschieben(p: Projekt, id: string, richtung: number): 
     return null;
   };
   for (const o of alleClips(p)) { const d = lage(o.clip.start_beat, o.clip); if (d !== null) o.clip.start_beat = runde9(o.clip.start_beat + d); }
-  for (const { strang } of alleStraenge(p)) {
+  for (const { strang } of alleStraenge(p)) {      // each stretch of a lane keeps its curve: cut at the three borders, then swapped
     for (const lane of strang.automation ?? []) {
-      for (const q of lane.punkte) { const d = lage(q.beat); if (d !== null) q.beat = runde9(q.beat + d); }
-      lane.punkte.sort((x, y) => x.beat - y.beat);
+      const pk = lane.punkte, z = lane.ziel;
+      if (pk.length === 0) continue;
+      const links = (x: number, neu: number): Punkt => ({ ...linksBei(pk, x, z), beat: neu });
+      const rechts = (x: number, neu: number): Punkt => ({ ...rechtsBei(pk, x, z), beat: neu });
+      const nahtA = runde9(von + lb);
+      const vorn = von > EPS ? [links(von, von)] : [];
+      const a = [rechts(mitte, von)], b = [links(bis, nahtA), rechts(von, nahtA)], c = [links(mitte, bis), rechts(bis, bis)];
+      lane.punkte = ohneLeere([...pk.filter((q) => q.beat < von - EPS), ...vorn, ...a, ...zwischen(pk, mitte, bis, -la), ...b,
+        ...zwischen(pk, von, mitte, lb), ...c, ...pk.filter((q) => q.beat > bis + EPS)], [...vorn, ...a, ...b, ...c]);
     }
   }
   for (const m of p.marker ?? []) { const d = lage(m.beat); if (d !== null) m.beat = runde9(m.beat + d); }
@@ -315,7 +388,10 @@ export function abschnittVerschieben(p: Projekt, id: string, richtung: number): 
     schreibeHarmonie(p, [...e.filter((h) => h.beat < von - EPS || h.beat > bis + EPS), ...drin(von, mitte, lb), ...drin(mitte, bis, -la)],
       [[von, tonBei(e, mitte) ?? grundTon(p)], [runde9(von + lb), tonBei(e, von) ?? grundTon(p)], [bis, tonBei(e, bis) ?? grundTon(p)]]);
   }
+  const tempi = [{ beat: von, bpm: tempoBei(p, mitte) }, { beat: runde9(von + lb), bpm: tempoBei(p, von) },
+    ...(k + 2 < l.length ? [{ beat: bis, bpm: tempoBei(p, bis) }] : [])];
   tempoBewegen(p, (b) => runde9(b + (lage(b) ?? 0)));      // tempo map entries move with their section
+  halteTempo(p, tempi);                             // both stretches and what follows keep their tempo
   [l[k], l[k + 1]] = [l[k + 1], l[k]];
 }
 
@@ -356,7 +432,9 @@ export function abschnittLaenge(p: Projekt, id: string, zeilen: number): void {
     }
   };
   // growing: make room first (the covering clips end at the border and do not cross it); shrinking: the covering clips shrink first, so they leave the range
+  const danach = neu < alt && i < l.length - 1 ? [{ beat: runde9(von + neu), bpm: tempoBei(p, bis) }] : [];   // what follows keeps its tempo
   if (neu > alt) { zeitEinfuegen(p, bis, neu - alt); passe(); } else { passe(); zeitEntfernen(p, runde9(von + neu), alt - neu); }
+  halteTempo(p, danach);
   l[i].laenge_beats = neu;
 }
 

@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Shift Echo / Rising Dub",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-shift-echo",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.6081,
+  "knob3": 0.6518,
+  "knob4": 0.4035,
+  "knob5": 0.5,
+  "knob6": 0.5,
+  "knob7": 0.5832,
+  "knob8": 0.4224,
+  "knob9": 0.5556,
+  "knob10": 0.5714,
+  "knob11": 0.5
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "dub",
+  "charakter": [
+   "dark",
+   "evolving",
+   "wet"
+  ],
+  "genre": [
+   "dub",
+   "dubstep",
+   "dnb",
+   "techno"
+  ],
+  "einsatz": [
+   "breakdown",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "Every repeat climbs by 14 Hz, dark and driven; a chord or a snare rises out of the mix."
+ },
+ "tags": [
+  "fx-shift-echo"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

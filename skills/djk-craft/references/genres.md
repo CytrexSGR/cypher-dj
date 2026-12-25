@@ -10,6 +10,9 @@ to add by hand between scenes. Details of each technique live in the other files
 **What the studio has:** graphs, presets, kits, mix target and gaps per genre are in `studio-stock.md` (generated; each card
 names its section). With your own presets, installed kits and listening verdicts: `presets_suchen {genre: ["<genre>"], by_role: true}`.
 
+**The hard side is in `genres-hard.md`:** G5 hard techno and hardgroove, G25 schranz, G26 rave and hoover, G27 hypnotic
+rolling techno, G28 acid with one figure.
+
 Studio stock (generated): no card yet for "dubstep", "electro", "downtempo", "breaks", "hardstyle", "disco", "garage", "IDM": take the groove from the nearest card and the sounds from their sections of `studio-stock.md`.
 
 ## G1: Detroit techno
@@ -240,65 +243,9 @@ sounds the same, the velocities are flat.
 **Pitfall:** a different line every bar. The repeat is what makes it hypnotic.
 
 More: `sequences.md` for the repeating figure, `sound.md` for cutoff, resonance and distortion, `rhythm.md` for the frame.
+Acid with one figure that never changes is G28 in `genres-hard.md`.
 
 Studio stock (generated): section "acid" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
-
-## G5: Hard techno and hardgroove
-
-**When:** "hard", "driving", "peak time", "rumble", or a pushing groove with swung 16ths.
-
-- Tempo: hard techno usually 140 to 155 BPM; hardgroove lower, around 135 to 145 BPM.
-- Key: minor, often the flat second; short riffs, very few notes.
-- Tonal centre: the kick with its tail tuned to the key, plus a rumble bass.
-- Elements: heavy kick, offbeat rumble, claps, ride or open hat, shuffled 16ths, a short stab riff.
-
-**Play:**
-
-```strudel
-// kit
-// bars: 8
-stack(
-  s("bd*4"),
-  s("<[~ cp ~ cp]!7 [~ cp [cp cp] [cp*2 cp*4]]>"),
-  s("<[~ oh]*4!3 [~ oh ~ oh ~ oh ~ ~] [~ oh]*4!3 ~>").velocity(0.7),
-  s("<rim(5,16,2)!3 rim(7,16,2) rim(5,16,2)!4>").velocity(0.6),
-  s("hh*16").velocity("[0.5 0.3 0.9 0.4]*4")
-)
-```
-
-```strudel
-// key: F:minor
-// bars: 8
-n("<[~ 0]*4!7 [~ 0 ~ 0 ~ 0 ~ ~]>").scale("F1:minor").clip(0.55)
-```
-
-```strudel
-// key: F:minor
-// bars: 8
-n("<[0 ~ ~ 1 ~ ~ 0 ~]*2!3 [0 ~ ~ 1 ~ ~ 0 ~ 0 ~ ~ 1 ~ ~ 1 ~] [0 ~ ~ 1 ~ ~ 0 ~]*2!3 [0 ~ ~ 1 ~ ~ 0 ~ 0 ~ ~ 1 ~ 0 1 0]>").scale("F2:minor").clip(0.3)
-```
-
-**Why it works:** the kick and the rumble alternate, so the low end pushes on every beat and every offbeat without two
-sounds sharing a step. The riff sits on two notes a semitone apart, which gives tension without a melody. Bar 4 drops the last open hat and moves the rim; bar 8 thins the rumble and the open hat
-and speeds the clap roll up, so the next downbeat lands hard.
-
-**Vary:** build by adding the riff and then a second percussion layer; break by cutting the rumble first, then the kick,
-then returning on a snare roll that doubles in speed. Hardgroove: more swing on the hats and ride instead of the open hat.
-
-**Keep it moving:**
-
-- Every 4 to 8 bars: the written rim shift, riff note and roll; add a crash or a rim on the first downbeat after a roll.
-- Every 16 to 32 bars: cut the rumble for one bar or the kick for the last beat with `jam {spur, stumm: true}`, then return with the roll; swap the riff for a second version with one note moved.
-- Long ride: ride the riff's filter or drive with `geraet_param_setzen` upward over a build and pull it down for the break, so each drop starts a little harder. See `motion.md`.
-
-**Check:** `mischung` with `ziel` `techno`: `peak_db` below 0 with margin, and `lufs_s` steady between sections. Listen for
-the rumble: it must start after the kick hit, not on top.
-
-**Pitfall:** loud everywhere. Without a gap between the sections the drop has nothing to land on.
-
-More: `bass.md` for kick and rumble, `rhythm.md` for swing and fills, `arrangement.md` for the build and the drop.
-
-Studio stock (generated): section "techno" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
 ## G6: Hypnotic and raw techno
 
@@ -348,6 +295,7 @@ the change was too large.
 **Pitfall:** adding a lead to make it "more". The repetition is the lead.
 
 More: `sequences.md` for the figure and its variations, `rhythm.md` for three against four, `arrangement.md` for slow change.
+The rolling kind with one unchanged figure is G27 in `genres-hard.md`.
 
 **Book check:**
 
@@ -536,6 +484,7 @@ step. Listen: the drop has to feel like a release.
 **Pitfall:** a drop without a break. If the energy does not fall first, the peak has nothing to rise from.
 
 More: `arrangement.md` for builds and drops, `sequences.md` for arpeggios, `harmony.md` for the lift chord.
+Rave signals and the hoover without a trance lift are G26 in `genres-hard.md`.
 
 Studio stock (generated): section "trance" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
@@ -854,6 +803,8 @@ Landing on industrial techno works the same way; a distorted riff over four-on-t
 
 More: `bass.md` for a melodic bass, `rhythm.md` R17 for a percussion layer that does not go monotonous, `harmony.md` for the
 two-chord vamp, `mix.md` for the echo sends and the low end.
+
+Studio stock (generated): section "dub" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
 ## G14: Drum and bass (techstep)
 

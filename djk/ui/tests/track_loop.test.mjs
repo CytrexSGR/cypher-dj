@@ -461,6 +461,19 @@ test('S7 loop T13.1 AK32: /spur/aendern applies from the next unplanned pass, ex
   await postJson(url, '/spur/stopp', { name: 'band-2-fader' });
 });
 
+test('S7 loop T13.1: /spur/aendern with probe checks and answers, the loop and a waiting change stay as they were', async (t) => {
+  const { o, url, log } = await stapel(t);
+  assert.equal((await postJson(url, '/spur', { spur: fader('band-2-fader', 1, -30) })).code, 200);
+  const trocken = await postJson(url, '/spur/aendern', { name: 'band-2-fader', spur: fader('band-2-fader', 1, -5), probe: true });
+  assert.equal(trocken.code, 200, JSON.stringify(trocken.j));
+  assert.deepEqual([trocken.j.probe, typeof trocken.j.ab_beat, typeof trocken.j.ab_takt], [true, 'number', 'number']);
+  assert.ok(!o.spuren.get('band-2-fader').schleife.naechste, 'nothing waits');
+  assert.ok(!log.some((z) => z.typ === 'spur_aendern'));
+  const falsch = await postJson(url, '/spur/aendern', { name: 'band-2-fader', spur: fader('band-2-fader', 1, -5), probe: 'yes' });
+  assert.equal(falsch.code, 400, 'probe is a boolean');
+  await postJson(url, '/spur/stopp', { name: 'band-2-fader' });
+});
+
 test('S7 loop T13.1 AK32: a change during the sending of the next pass applies from the pass after, and the answer says so', async (t) => {
   const wo = fs.mkdtempSync(path.join(TMP, 'w-'));
   const { o, url, log } = await stapel(t, { wirtOrdner: wo });

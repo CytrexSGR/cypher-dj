@@ -76,6 +76,7 @@ export class ReglerZurueck {
     if (vorher !== undefined && Math.abs(vorher - wert) < EPS) return;        // a touch without a move, a repeated report
     const alt = this.wartend.get(pfad);
     if (alt) clearTimeout(alt.timer);
+    this.griff(pfad, wert);
     this.zeigeHand(pfad, wert);
     const timer = setTimeout(() => {
       this.wartend.delete(pfad);
@@ -101,6 +102,12 @@ export class ReglerZurueck {
     if (!z || !mw.istMaschinenSpur(z.id)) return null;
     const param = `k${Number(m[2])}`;
     return laneTreibt(z.spur, param, mw.bearbeiteteZelle(z.id)) ? null : { mw, id: z.id, param };
+  }
+  // a machine knob is his from the first move, also one a lane leads: what Cypher moves there ends now, not when the grip rests
+  private griff(pfad: string, wert: number): void {
+    const m = ZEILE.exec(pfad), mw = this.ctx.maschine, o = this.zugang.offen();
+    const z = m && mw && o ? spurDerZeile(o.projekt, Number(m[1])) : null;
+    if (m && mw && z && mw.istMaschinenSpur(z.id)) mw.griff?.(z.id, `k${Number(m[2])}`, wert);
   }
   private zeigeHand(pfad: string, wert: number): void { const h = this.handZiel(pfad); if (h) h.mw.zeigeHand(h.id, h.param, Math.min(1, Math.max(0, wert))); }
   private vergissHand(pfad: string): void { const h = this.handZiel(pfad); if (h) h.mw.vergissHand(h.id, h.param); }

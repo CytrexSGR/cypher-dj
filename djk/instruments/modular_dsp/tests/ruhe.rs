@@ -353,6 +353,47 @@ fn takt_lfo_tremolo_nach_dem_schlaf_gleich_dem_zwilling() {
     lfo_zwilling(r#"{"id":"m","art":"lfo","form":0,"takt":1}"#, true);
 }
 
+/// A beat-synced LFO with a phase shift into a glide (LOWLINE's MOD into its FM smoother): the glide is rebuilt over the wave the LFO plays,
+/// shifted once. The host sets beat and tempo of the waking block, then tells the slept samples.
+#[test]
+fn glide_over_a_shifted_synced_lfo_wakes_like_the_twin() {
+    let g = graph(
+        r#"{"id":"n","art":"note"},{"id":"o","art":"ausgang"},{"id":"m","art":"lfo","form":0,"takt":4,"phase":0.5},
+{"id":"g","art":"glatt","zeit":0.318},{"id":"neg","art":"mul","b":-1},{"id":"d","art":"add"},{"id":"x","art":"mul"}"#.replace('\n', "").as_str(),
+        r#"{"von":"m.aus","nach":"g.x"},{"von":"g.aus","nach":"neg.a"},{"von":"m.aus","nach":"d.a"},{"von":"neg.aus","nach":"d.b"},
+{"von":"d.aus","nach":"x.a"},{"von":"n.gate","nach":"x.b"},{"von":"x.aus","nach":"o.x"}"#.replace('\n', "").as_str(),
+    );
+    let (mut a, mut b) = (uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap());
+    let bps = 140.0 / 60.0 / f64::from(SR);
+    let at = |p: &mut Programm, n: usize| p.setze_takt(n as f64 * bps, bps);
+    let mut n = 0usize;
+    while n < 2 * SR as usize {
+        at(&mut a, n); at(&mut b, n);
+        rechne(&mut a, &mut stille, n);
+        rechne(&mut b, &mut stille, n);
+        n += BLOCK;
+    }
+    // slept over a time that ends elsewhere in the LFO's cycle
+    let schlaf = (5.3 * f64::from(SR)) as usize / BLOCK * BLOCK;
+    for k in 0..schlaf / BLOCK {
+        at(&mut a, n + k * BLOCK);
+        rechne(&mut a, &mut stille, n + k * BLOCK);
+    }
+    n += schlaf;
+    at(&mut b, n);
+    b.schlaf_vorbei(schlaf as u64);
+    a.note_an(40, 1.0);
+    b.note_an(40, 1.0);
+    let mut abstand = 0.0f32;
+    for k in 0..(SR as usize / 2 / BLOCK) {
+        at(&mut a, n + k * BLOCK); at(&mut b, n + k * BLOCK);
+        let (_, _, _, ya) = rechne(&mut a, &mut stille, n + k * BLOCK);
+        let (_, _, _, yb) = rechne(&mut b, &mut stille, n + k * BLOCK);
+        for (x, y) in ya.iter().zip(&yb) { abstand = abstand.max((x.0 - y.0).abs()); }
+    }
+    assert!(abstand < 1e-2, "the sleeper's glide differs from the twin's by {abstand}");
+}
+
 /// LOWLINE task 9: a gain that glides (`glatt`) towards a knob, its time from a second knob (`zeit` wired, in beats when `takt` is 1). The
 /// gain target moves 0.9 -> 0.3 when the silence begins, the time constant is 20 ms in both modes (a one-pole of f32 stops about 1e-4 short of
 /// its target at 0.25 s, which would be the twin's own error, not the sleeper's). A sleeper that was told how long it slept (`Springt`: the
@@ -1324,13 +1365,14 @@ fn hoerprobe_urteile_sind_festgehalten() {
     let soll: &[(&str, bool, u64, &str, &str)] = &[
         // the fm voice and its envelopes are driven by the voice alone; the chorus sits after the voice product (ring of 512)
         ("synth-hydra", true, 512, "chorus (chor)", ""),
-        // the reverb and the wavetable no longer keep these two awake (instrument mode, task t_39cc74af); the next kind does
-        ("synth-mono", false, 0, "", "block kind `chaos` (node chaos_node): its time-driven state cannot be caught up after a sleep"),
-        ("pad-strings", false, 0, "", "block kind `phaser` (node phaser): its time-driven state cannot be caught up after a sleep"),
+        // chaos is admitted, a heard one reports itself as sound at run time; the longest ring is the delay's
+        ("synth-mono", true, 65536, "delay (fx_dl0)", ""),
+        ("pad-strings", true, 37985, "hall (hall)", ""),
         ("synth-sylphe", false, 0, "", "block kind `granular` (node korn): audio memory unknown"),
         // the reverb reports its inner peak in instrument mode: the longest ring is the delay's (65536)
         ("pluck-stab", true, 65536, "delay (delay)", ""),
-        ("pad-analog", false, 0, "", "block kind `phaser` (node phaser): its time-driven state cannot be caught up after a sleep"),
+        // the phaser's LFO is moved on at the wake
+        ("pad-analog", true, 37985, "hall (hall)", ""),
         // a released voice runs on for `ausklang` (8 s): the step's inner peak shows it
         ("synth-phoenix", true, 1, "", ""),
         // saw and square die in the product with the envelope (vca1) before the compressor and the chorus
@@ -1646,8 +1688,8 @@ fn taugliche_hoerprobe_graphen_schlafen_und_wachen() {
         if !u.tauglich { continue; }
         let lade = || uebersetze_mit_wurzel(json, SR, Some(&wurzel)).unwrap_or_else(|e| panic!("{name}: {e}"));
         let halte = halte_samples(u.grenze, SR) as usize;
-        // phoenix: a released voice runs for `ausklang` (8 s) before the hold starts
-        let wieder = s(1.0) + halte + s(if *name == "synth-phoenix" { 12.0 } else { 4.0 });
+        // phoenix: a released voice runs for `ausklang` (8 s) before the hold starts; the tails of delay and reverb take longer
+        let wieder = s(1.0) + halte + s(match *name { "synth-phoenix" | "pad-analog" => 12.0, "synth-mono" | "pad-strings" => 8.0, _ => 4.0 });
         let noten = [(0, 48, 0.8), (s(0.5), 48, 0.0), (wieder, 55, 0.8), (wieder + s(0.5), 55, 0.0)];
         let l = instrument_zwilling(lade(), lade(), u.grenze, wieder + s(2.0), &noten);
         println!("WACH\t{name}\thold {:.1} s\tlast sound {:.2} s\tfirst sleep {:?}\tskipped {}\tdistance {:e}\tnext note peak {:.3}",
@@ -1818,7 +1860,8 @@ fn zensus_der_instrumentgraphen() {
 /// The graphs this task freed: eligible instruments with a `hall` or a `wavetable`, each against a twin that ran through the silence.
 /// A note, a pause of 16 s after the hold (the longest bell and reverb tails of the shipped graphs are long gone), the next note, two seconds after it.
 ///
-/// Wavetable only: the sleeper plays bit for bit what the twin plays (a trig from the voice rebuilds every state a sleep left stale).
+/// Wavetable only: the sleeper plays bit for bit what the twin plays (integer phases moved on by the slept samples; a trig from the
+/// voice rebuilds what a sleep left stale).
 /// With a reverb: the dry path, the early reflections, the smoothers and the frame grid are the twin's, the diffuse tail is another
 /// realisation of the same noise (the random phase of every bin is drawn per frame and a sleep draws none, hall_dsp `nach_schlaf`):
 /// not bit for bit, but the same energy. The distance is printed, the energy of the whole stretch after the wake is held within 10 %.
@@ -1881,18 +1924,46 @@ fn wavetable_allein_schlaeft_gleich_dem_zwilling() {
     }
 }
 
-/// The wavetable is only admitted with a trig from the voice and without phase modulation (see `ruhe::TON`)
+/// The wavetable is admitted with any trig and with phase modulation: the wake moves its phases on and decays the peak follower of
+/// the modulation step
 #[test]
-fn wavetable_ohne_stimmen_trig_oder_mit_pm_ist_untauglich() {
+fn wavetable_mit_und_ohne_stimmen_trig_ist_tauglich() {
     let mit = |kanten: &str| pruefe(&instr(r#"{"id":"w","art":"wavetable"},{"id":"env","art":"adsr"},{"id":"vca","art":"mul"},{"id":"l","art":"lfo"}"#,
         &format!(r#"{{"von":"n.hz","nach":"w.hz"}},{{"von":"n.gate","nach":"env.gate"}},{{"von":"n.trig","nach":"env.trig"}},{{"von":"w.aus","nach":"vca.a"}},{{"von":"env.aus","nach":"vca.b"}},{{"von":"vca.aus","nach":"o.x"}}{kanten}"#)), SR);
-    assert!(mit(r#",{"von":"n.trig","nach":"w.trig"}"#).tauglich);
-    let u = mit("");
-    assert!(!u.tauglich && u.grund.contains("trig"), "{u:?}");
-    let u = mit(r#",{"von":"n.gate","nach":"w.trig"}"#);
-    assert!(!u.tauglich && u.grund.contains("trig"), "{u:?}");
-    let u = mit(r#",{"von":"n.trig","nach":"w.trig"},{"von":"l.aus","nach":"w.pm"}"#);
-    assert!(!u.tauglich && u.grund.contains("phase modulation"), "{u:?}");
+    for kanten in ["", r#",{"von":"n.trig","nach":"w.trig"}"#, r#",{"von":"n.gate","nach":"w.trig"}"#, r#",{"von":"l.aus","nach":"w.pm"}"#] {
+        let u = mit(kanten);
+        assert!(u.tauglich, "{kanten}: {}", u.grund);
+    }
+}
+
+/// What the wake cannot move on keeps the instrument awake, each with its own reason
+#[test]
+fn was_sich_nicht_nachholen_laesst_haelt_wach() {
+    let stimme = r#"{"von":"n.gate","nach":"env.gate"},{"von":"n.trig","nach":"env.trig"},{"von":"env.aus","nach":"vca.b"},{"von":"vca.aus","nach":"o.x"}"#;
+    let urteil = |knoten: &str, kanten: &str| pruefe(&instr(&format!(r#"{knoten},{{"id":"env","art":"adsr"}},{{"id":"vca","art":"mul"}}"#),
+        &format!("{kanten},{stimme}")), SR);
+    // an LFO whose rate another LFO moves
+    let u = urteil(r#"{"id":"a","art":"lfo"},{"id":"b","art":"lfo"},{"id":"s","art":"saege"}"#,
+        r#"{"von":"a.aus","nach":"b.rate"},{"von":"b.aus","nach":"s.hz"},{"von":"s.aus","nach":"vca.a"}"#);
+    assert!(!u.tauglich && u.grund.contains("its rate moves"), "{u:?}");
+    // a glide over a chain behind an LFO; straight from the LFO it is fine
+    let kette = |x: &str| urteil(r#"{"id":"a","art":"lfo"},{"id":"m","art":"mul","b":200.0},{"id":"g","art":"glatt","zeit":0.3},{"id":"s","art":"saege"}"#,
+        &format!(r#"{{"von":"a.aus","nach":"m.a"}},{{"von":"{x}","nach":"g.x"}},{{"von":"g.aus","nach":"s.hz"}},{{"von":"s.aus","nach":"vca.a"}}"#));
+    assert!(kette("a.aus").tauglich);
+    let u = kette("m.aus");
+    assert!(!u.tauglich && u.grund.contains("chain behind an LFO"), "{u:?}");
+    // sample and hold of an LFO on its own clock; on the voice trigger it takes a new value with the note
+    let halten = |extra: &str| urteil(r#"{"id":"a","art":"lfo"},{"id":"h","art":"sh","rate":0.5},{"id":"s","art":"saege"}"#,
+        &format!(r#"{{"von":"a.aus","nach":"h.x"}},{{"von":"h.aus","nach":"s.hz"}},{{"von":"s.aus","nach":"vca.a"}}{extra}"#));
+    assert!(halten(r#",{"von":"n.trig","nach":"h.trig"}"#).tauglich);
+    let u = halten("");
+    assert!(!u.tauglich && u.grund.contains("on its own clock"), "{u:?}");
+    // an oscillator that frequency-modulates another one which no note restarts
+    let fm = |extra: &str| urteil(r#"{"id":"m","art":"sinus","hz":110},{"id":"s","art":"sinus"}"#,
+        &format!(r#"{{"von":"m.aus","nach":"s.hz"}},{{"von":"s.aus","nach":"vca.a"}}{extra}"#));
+    assert!(fm(r#",{"von":"n.trig","nach":"s.sync"}"#).tauglich);
+    let u = fm("");
+    assert!(!u.tauglich && u.grund.contains("phase lock"), "{u:?}");
 }
 
 /// The reverb behind a deterministic voice (fm with a sync): a note, a long pause, the next note, with the mix knob turned while the

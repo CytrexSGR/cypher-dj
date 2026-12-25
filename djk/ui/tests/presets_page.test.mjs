@@ -17,6 +17,7 @@ import { GERAETE } from '../presets/devices.ts';
 import { Router } from '../http/router.ts';
 import { json, postAbgewiesen } from '../http/transport.ts';
 import { presetsBereich } from '../presets/area.ts';
+import { presetTags } from '../tags/bezuege.ts';
 
 const vok = ladeVokabular();
 const GLUE = { art: 'compressor', unterart: 'glue', charakter: ['smooth', 'warm'], genre: [], einsatz: ['mixdown'], energie: 2, text: 'Gentle glue.' };
@@ -192,7 +193,7 @@ test('panel: load, filter, save current, overwrite after asking, apply, rename, 
   assert.deepEqual(Object.keys(w.ereignisse).sort(), ['change', 'click', 'dragstart', 'input', 'keydown', 'scroll']);
   await p.lade();
   assert.equal(p.z.geraete.length, 11);   // six plugin devices + the four kern mix tools (A8) + the Surge host (D30)
-  assert.equal(p.z.vok.version, 2);
+  assert.equal(p.z.vok.version, ladeVokabular().version);
   assert.deepEqual(p.z.liste.map(presetId), ['werk/komp/test-glue']);
   assert.match(w.innerHTML, /compressor · glue/, 'the list shows kind and sub-kind');
   assert.match(w.innerHTML, /Test Glue/);
@@ -718,4 +719,27 @@ test('D28 panel: applying a sound of another instrument shows the instrument tha
   p.z.geraete = GERAETE;
   await p.anwenden('nutzer/baukasten/neu-sound');
   assert.deepEqual(p.z.meldung, { text: 'Applied Neu Sound (channel Synth 6; loaded neu-a)', fehler: false });
+});
+
+// "Search everything" of the browser column: the words of the section's own field, and the chips of the top field, on the same list
+test('search everything: a genre word the row does not show finds the preset; a tag chip keeps the presets that carry it', () => {
+  const nur = (alle, f = {}) => filtere(LISTE, { ...f, alle }, GERAETE).map((e) => e.slug);
+  assert.deepEqual(nur({ text: 'deep_house', tags: [] }), ['acid']);
+  assert.deepEqual(nur({ text: 'deep house', tags: [] }), ['acid']);
+  assert.deepEqual(nur({ text: 'drop', tags: [] }, { q: 'drums' }), ['drum-bus'], 'both fields count');
+  assert.deepEqual(nur({ text: '', tags: ['genre:techno'] }), ['drum-bus']);
+  assert.deepEqual(nur({ text: '', tags: ['einsatz:drop', 'energie:5'] }), ['acid']);
+  assert.deepEqual(nur({ text: '', tags: ['frei:bus', 'typ:glue'] }), ['glue']);
+  assert.deepEqual(nur({ text: '', tags: ['tonart:8A'] }), [], 'a preset has no key');
+  assert.equal(nur(null).length, LISTE.length);
+});
+
+test('search everything: a chip keeps exactly the presets the tag store gives that tag (tags/bezuege.ts presetTags)', () => {
+  const liste = new PresetSpeicher({ nutzer: '/nonexistent-preset-chips' }).liste().filter((e) => !e.fehler);
+  const tags = new Map(liste.map((e) => [e, presetTags({ id: e.slug, name: e.name, geraet: e.geraet, sig: '', beschreibung: e.beschreibung, tags: e.tags })]));
+  const alle = [...new Set([...tags.values()].flat())];
+  assert.ok(alle.length > 50);
+  for (const t of alle) {
+    assert.deepEqual(filtere(liste, { alle: { text: '', tags: [t] } }, GERAETE).map((e) => e.slug), liste.filter((e) => tags.get(e).includes(t)).map((e) => e.slug), t);
+  }
 });

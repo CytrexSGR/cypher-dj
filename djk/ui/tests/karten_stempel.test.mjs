@@ -161,3 +161,14 @@ test('the playback file of a project with a stamped clip equals that of the same
   const f1 = schreibeWiedergabe(path.join(d, 'a'), a), f2 = schreibeWiedergabe(path.join(d, 'b'), uebersetze(ohneFeld, optW));
   assert.equal(fs.readFileSync(f1, 'utf8'), fs.readFileSync(f2, 'utf8'));
 });
+
+test('a left trim dragged back out takes the map\'s stamp again', async () => {
+  const { stempelNachAenderung } = await import('../project/karten_stempel.ts');
+  const q = { tempo_bpm: 120, tempo_karte: [{ beat: 8, bpm: 140 }] };
+  const voll = kartenStempel(q, 0, 16);
+  const kurz = stempelNachAenderung(q, voll, { start: 0, laenge: 16 }, { start: 4, laenge: 12 }, true);
+  assert.deepEqual(stempelNachAenderung(q, kurz, { start: 4, laenge: 12 }, { start: 0, laenge: 16 }, true), voll);
+  // rendered under another map: the old stamp stays and the checker decides
+  const fremd = { bpm: 120, punkte: [{ beat: 4, bpm: 99 }] };
+  assert.equal(stempelNachAenderung(q, fremd, { start: 4, laenge: 12 }, { start: 0, laenge: 16 }, true), fremd);
+});

@@ -87,3 +87,17 @@ test('the table sentence of tempo_im_clip names the stamp', () => {
   const g = readFileSync(new URL('../http/reasons.ts', import.meta.url), 'utf8');
   assert.match(g, /tempo_im_clip: 'An unwarped audio clip cannot cross a tempo change unless it was rendered under the same tempo map; warp the clip, move it back, or render it again after the edit\.'/);
 });
+
+test('a left trim dragged back out returns to the audio it came from, by the project map', async () => {
+  const { schneideStempel } = await import('../project/karten_stempel.ts');
+  const c = audio('c1', 56, 76, 2, { karten_stempel: STEMPEL });
+  const [b] = kuerzeLinks(c, 12, 1, P);
+  const kurz = { ...c, start_beat: b.start_beat, laenge_beats: b.laenge_beats, offset_s: b.offset_s, karten_stempel: schneideStempel(STEMPEL, 12, 76) };
+  const [z] = kuerzeLinks(kurz, -12, 1, P);
+  assert.equal(z.start_beat, 56);
+  nah(z.offset_s, 2, 1e-5);
+  // the source start limits the drag, measured with the same map (2 s at 120 bpm are 4 beats before beat 56)
+  const [weit] = kuerzeLinks(kurz, -100, 0.001, P);
+  nah(weit.start_beat, 52, 1e-2);
+  nah(weit.offset_s, 0, 1e-2);
+});

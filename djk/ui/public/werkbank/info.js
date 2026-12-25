@@ -13,6 +13,7 @@ export function geraetSchluessel(spur) {
     if (g.name === 'kit') return `kit:${g.kit}`;
     if (g.name === 'rb338') return 'rb338';
   }
+  if (g?.art === 'external') return `ext:${spur.id}:${g.device}:${(g.cc ?? []).join('.')}`;   // knob names follow the controller numbers
   return `anderes:${spur?.id}`;
 }
 

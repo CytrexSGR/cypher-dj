@@ -1,5 +1,5 @@
-// The page model of the DJ view (plan U2): which fields the place grid has, which places form a bank, which bank is shown, in which field each
-// place of the shown bank sits, the chips of the hidden banks, the player band, the colour of each place and its body, the side columns.
+// The page model of the DJ view (plan U2): which fields the place grid has, which places form a bank, which place each field shows (a bank or a
+// free mix), the partner of a place, the chips of the hidden places, the player band, the colour of each place and its body, the side columns.
 // Pure: no DOM, the pult table is an argument (the page passes its pult.js, a test passes the table of another source). Nothing here names a
 // place or counts places; the table says.
 import * as tabelleHeute from './pult.js';
@@ -28,29 +28,58 @@ export function gewaehlteBank(m, gespeichert) {
   return n < m.banks.length ? n : 0;
 }
 
-// The places of a bank by field, the field of a place in the shown bank (null when the bank does not show it).
-export function platzeImFeld(m, bank) { return m.banks[bank] ?? []; }
-export function feldVonPlatz(m, bank, platz) {
-  const i = platzeImFeld(m, bank).indexOf(platz);
+// What the fields show (`auswahl`): a bank by its index, or a free choice with one place per field (null: the field is empty).
+export function platzeImFeld(m, auswahl) { return Array.isArray(auswahl) ? auswahl : m.banks[auswahl] ?? []; }
+export function feldVonPlatz(m, auswahl, platz) {
+  const i = platzeImFeld(m, auswahl).indexOf(platz);
   return i < 0 ? null : m.fields[i] ?? null;
 }
 
-// The places of one side column of the shown bank, top place first: { l: [...], r: [...] }.
-export function seitenSpalten(m, bank) {
+export const bankVon = (m, platz) => m.banks.findIndex((b) => b.includes(platz));
+// The partner of a place: the same field of the next bank (the first after the last), null without a second bank.
+export function partnerVon(m, platz) {
+  const b = bankVon(m, platz);
+  return b < 0 || m.banks.length < 2 ? null : m.banks[(b + 1) % m.banks.length][m.banks[b].indexOf(platz)] ?? null;
+}
+// The field (index) a called place goes to: the one it is in, else the one its partner is in, else its own field in its bank.
+export function zielFeld(m, gezeigt, platz) {
+  for (const p of [platz, partnerVon(m, platz)]) if (p !== null && gezeigt.includes(p)) return gezeigt.indexOf(p);
+  const b = bankVon(m, platz);
+  return b < 0 ? -1 : m.banks[b].indexOf(platz);
+}
+// The fields after `platz` went into field `feld`. A place that was shown elsewhere changes places with the one in `feld`: no place shows twice.
+export function belege(gezeigt, feld, platz) {
+  const neu = [...gezeigt], alt = neu.indexOf(platz);
+  if (alt >= 0) neu[alt] = neu[feld];
+  neu[feld] = platz;
+  return neu;
+}
+// The fields for the stored texts of this browser: the free choice when it is whole, else the bank stored before there were free fields.
+export function gewaehlteFelder(m, gespeichert, alteBank) {
+  let f = null;
+  try { f = JSON.parse(gespeichert ?? 'null'); } catch { /* not a choice */ }
+  const ganz = Array.isArray(f) && f.length === m.fields.length && new Set(f).size === f.length && f.every((p) => bankVon(m, p) >= 0);
+  return [...(ganz ? f : m.banks[gewaehlteBank(m, alteBank)])];
+}
+
+// The places of one side column, top place first: { l: [...], r: [...] }.
+export function seitenSpalten(m, auswahl) {
   const out = {};
   for (const f of m.fields) out[f.side] ??= [];
-  platzeImFeld(m, bank).forEach((p, i) => { const f = m.fields[i]; if (f) out[f.side].push({ row: f.row, p }); });
+  platzeImFeld(m, auswahl).forEach((p, i) => { const f = m.fields[i]; if (f && p !== null) out[f.side].push({ row: f.row, p }); });
   return Object.fromEntries(Object.entries(out).map(([s, l]) => [s, l.sort((a, b) => a.row - b.row).map((x) => x.p)]));
 }
 
-// One chip per place of every bank that is not shown: { platz, id, farbe, bank }.
-export function chipsVersteckt(m, bank) {
-  return m.banks.flatMap((b, i) => (i === bank ? [] : b.map((platz) => ({ platz, id: m.ids[platz - 1], farbe: platzFarbe(m, platz), bank: i }))));
+// One chip per place that is not shown, bank by bank: { platz, id, farbe, bank }.
+export function chipsVersteckt(m, auswahl) {
+  const gezeigt = platzeImFeld(m, auswahl);
+  return m.banks.flatMap((b, i) => b.filter((p) => !gezeigt.includes(p)).map((platz) => ({ platz, id: m.ids[platz - 1], farbe: platzFarbe(m, platz), bank: i })));
 }
 
-// The keys of the bank row: the first and the last place of each bank ("A - D"), `an` for the shown bank.
-export function banksTasten(m, bank) {
-  return m.banks.map((b, i) => ({ bank: i, an: i === bank,
+// The keys of the bank row: the first and the last place of each bank ("A - D"), `an` while the fields show exactly that bank.
+export function banksTasten(m, auswahl) {
+  const gezeigt = platzeImFeld(m, auswahl);
+  return m.banks.map((b, i) => ({ bank: i, an: b.every((p, k) => gezeigt[k] === p),
     text: b.length > 1 ? `${m.ids[b[0] - 1]} - ${m.ids[b[b.length - 1] - 1]}` : m.ids[b[0] - 1] }));
 }
 

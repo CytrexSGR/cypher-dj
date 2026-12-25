@@ -1,7 +1,7 @@
 // strudel-clip: the page side of the PATTERN field (pure parts) and the texts of its answers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { musterBefehl, musterInfo, attr, MUSTER_TEXT } from '../public/production/pattern_field.js';
+import { musterBefehl, musterInfo, attr, MUSTER_TEXT, bindeMusterFeld } from '../public/production/pattern_field.js';
 import { fehlerText, musterMeldung, meldeNachSchreiben } from '../public/production/production.js';
 
 const clip = { id: 'c3', art: 'midi', name: 'x', start_beat: 0, laenge_beats: 4, noten: [] };
@@ -63,6 +63,63 @@ test('the hints of the PATTERN field survive as HTML attributes: no double quote
   assert.deepEqual(attrs, ['title', 'placeholder']);
   const titel = /title="([^"]*)"/.exec(html)[1].replace(/&quot;/g, '"');
   assert.equal(titel, MUSTER_TEXT.hilfe);
+});
+
+// A stand-in for the field: the four controls bindeMusterFeld looks up, and document.activeElement.
+function musterFeld(aendere = async () => true) {
+  const teile = {};
+  const teil = () => ({ value: '', checked: false, textContent: '', ev: {}, addEventListener(t, f) { this.ev[t] = f; } });
+  const wurzel = { hidden: false, innerHTML: '', querySelector: (s) => (teile[/data-m="(\w+)"/.exec(s)[1]] ??= teil()) };
+  const ctx = { st: { slug: 'a' }, aendere, melde() {} };
+  globalThis.document = { activeElement: null };
+  const feld = bindeMusterFeld(ctx, wurzel);
+  return { ctx, feld, m: (n) => wurzel.querySelector(`[data-m="${n}"]`), generiere: () => wurzel.querySelector('[data-m="erzeugen"]').ev.click() };
+}
+const mitMuster = (id, code) => ({ clip: { ...clip, id, muster: { code } } });
+
+test('BARS and OVERWRITE belong to one clip: another clip or project starts empty, a tab change and back keeps them, an accepted GENERATE unticks', async (t) => {
+  t.after(() => { delete globalThis.document; });
+  let ok = false;
+  const x = musterFeld(async () => ok);
+  const setze = () => { x.m('takte').value = '4'; x.m('ueberschreiben').checked = true; };
+  const stand = () => [x.m('takte').value, x.m('ueberschreiben').checked];
+  x.feld.zeige(mitMuster('c1', 'a'));
+  setze();
+  x.feld.zeige(null); x.feld.zeige(mitMuster('c1', 'a'));
+  assert.deepEqual(stand(), ['4', true], 'the same clip after a tab change');
+  x.generiere(); await Promise.resolve(); await Promise.resolve();
+  assert.deepEqual(stand(), ['4', true], 'a refused GENERATE leaves the tick');
+  ok = true;
+  x.generiere(); await Promise.resolve(); await Promise.resolve();
+  assert.equal(x.m('ueberschreiben').checked, false, 'after an accepted GENERATE');
+  setze();
+  x.feld.zeige(null); x.feld.zeige(mitMuster('c2', 'b'));
+  assert.deepEqual(stand(), ['', false], 'another clip');
+  setze();
+  x.ctx.st.slug = 'b'; x.feld.zeige(mitMuster('c2', 'b'));
+  assert.deepEqual(stand(), ['', false], 'the same clip id in another project');
+});
+
+test('a typed pattern survives a project update while the focus is elsewhere; a changed stored pattern and another clip replace it', (t) => {
+  t.after(() => { delete globalThis.document; });
+  const x = musterFeld();
+  x.feld.zeige(mitMuster('c1', 'alt'));
+  assert.equal(x.m('code').value, 'alt');
+  x.m('code').value = 'typed';
+  x.feld.zeige(mitMuster('c1', 'alt'));
+  assert.equal(x.m('code').value, 'typed');
+  x.feld.zeige(null); x.feld.zeige(mitMuster('c1', 'alt'));
+  assert.equal(x.m('code').value, 'typed', 'after a tab change');
+  x.feld.zeige(mitMuster('c1', 'neu'));
+  assert.equal(x.m('code').value, 'neu', 'the stored pattern changed (undo, the AI hand)');
+  x.feld.zeige(mitMuster('c1', 'neuer'));
+  assert.equal(x.m('code').value, 'neuer', 'an untouched field follows');
+  x.m('code').value = 'typed';
+  x.feld.zeige(mitMuster('c2', 'other'));
+  assert.equal(x.m('code').value, 'other');
+  x.m('code').value = 'typed';
+  x.feld.zeige(mitMuster('c2', 'other'), true);
+  assert.equal(x.m('code').value, 'other', 'forced');
 });
 
 test('the pattern report and the core hint are both shown (the core hint no longer hides the fields without a target)', () => {

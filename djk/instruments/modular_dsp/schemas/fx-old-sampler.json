@@ -1,0 +1,115 @@
+{
+ "machine": "fx-old-sampler",
+ "schemas": {
+  "fx-old-sampler.converter": {
+   "extends": "crush",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "rate": {
+     "label": "Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "RATE",
+     "note": "Sample rate of the converter; lower folds the highs back as grit"
+    },
+    "bits": {
+     "label": "Bits",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "BITS",
+     "note": "Word length; below 8 the noise and the crunch come up"
+    },
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "DRIVE",
+     "note": "Saturation of the input before the converter, level matched on drum loops"
+    }
+   }
+  },
+  "fx-old-sampler.tone": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "filter": {
+     "label": "Filter",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "FILTER",
+     "note": "Soft 24 dB low-pass behind the converter"
+    }
+   }
+  },
+  "fx-old-sampler.worn": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "wobble": {
+     "label": "Wobble",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "WOBBLE",
+     "note": "Wow and flutter of a worn tape: the pitch swims"
+    },
+    "dust": {
+     "label": "Dust",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "DUST",
+     "note": "Hiss and ticks that follow the level; silence stays silent"
+    }
+   }
+  },
+  "fx-old-sampler.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "width": {
+     "label": "Width",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "WIDTH",
+     "note": "Stereo width from mono to that of the input; the bass stays in the middle"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is the input unchanged"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "converter": {
+   "schema": "fx-old-sampler.converter"
+  },
+  "tone": {
+   "schema": "fx-old-sampler.tone"
+  },
+  "worn": {
+   "schema": "fx-old-sampler.worn"
+  },
+  "out": {
+   "schema": "fx-old-sampler.out"
+  }
+ }
+}

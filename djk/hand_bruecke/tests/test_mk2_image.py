@@ -210,3 +210,12 @@ def test_rawline_title_shows_the_type_name():
     links, _ = G.bilder(sicht(stand("rawline", 1)))
     assert hat_pixel(links, 0, 0, 256, 14)
     assert hat_pixel(links, 0, 16, 62, 28) and not hat_pixel(links, 64, 16, 126, 28)     # the one track only
+
+
+def test_a_track_goes_by_the_word_of_the_step_windows():
+    wort = G.spur_wort
+    assert wort({"name": "B.1", "label": "kick"}, 1) == "1 KICK"                # the default name says nothing: what it plays
+    assert wort({"name": "M2.3", "label": "snare"}, 3) == "3 SNARE"             # the default name of an older project
+    assert wort({"name": "Ride 2", "label": "ride"}, 7) == "7 Ride 2"           # his own name wins
+    assert wort({"name": "B.4"}, 4) == "T4"                                     # nothing to say: T<nr>, as the page
+    assert wort({}, 5) == "T5"

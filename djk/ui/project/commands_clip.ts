@@ -14,11 +14,12 @@ import { rasteEin } from '../public/harmonie.js';
 import {
   ROLL_RASTER, rasterBeatsRolle, quantisiereNoten, humanisiereNoten,
 } from '../public/production/notes_tools.js';
-import { huellkurvePruefung, teileHuellkurve } from './envelope.ts';
+import { huellkurvePruefung, teileHuellkurve, sendHkVon } from './envelope.ts';
+import { Fehl, pruefeClip } from './model_check_parts.ts';
 import { abHierGerade, einsHier, handWarp, markerAendern, tempoSkalieren, type MarkerSetze, type MarkerVerschiebe } from './warp.ts';
 import {
   ab, erlaube, zahlOk, zahl, flagge, text, idArg, spurVon, laneStart, clipVon, midiVon, runde9, SHA, warpArg, WARP_FELDER, warpClip, mitWarp, gueltig,
-  objekte, notenFelder, listeArg, fuegeNotenEin, fuegeNotenEinMitIds, type Args, type Handler,
+  objekte, notenFelder, listeArg, fuegeNotenEin, fuegeNotenEinMitIds, PRO_BEFEHL, type Args, type Handler,
 } from './commands_helpers.ts';
 import { clipBpm, clipSek } from './tempo_rechnung.ts';
 import { kartenStempel, schneideStempel, stempelNachAenderung } from './karten_stempel.ts';
@@ -110,7 +111,7 @@ function aendereGewaehlt(clip: MidiClip, a: Args): void {
 export const CLIP = {
   clip_neu(p, a, ctx) {
     erlaube(a, 'spur_id', 'art', 'start_beat', 'laenge_beats', 'loop_beats', 'sha256', 'name', 'pfad_hinweis', 'noten', 'warp', 'seq', 'offset_s',
-      'bearbeitung');
+      'bearbeitung', 'fx');
     const s = spurVon(p, idArg(a, 'spur_id'));
     if (a.art !== 'audio' && a.art !== 'midi') ab('argument_ungueltig', 'art: audio or midi expected');
     if (a.art !== (s.art === 'audio' ? 'audio' : 'midi')) ab('art_passt_nicht', `${a.art}-Clip auf ${s.art}-Spur`);
@@ -122,6 +123,7 @@ export const CLIP = {
     if (a.art === 'audio') {
       if (a.noten !== undefined) ab('argument_ungueltig', 'noten: only for MIDI clips');
       if (a.seq !== undefined) ab('argument_ungueltig', 'seq: only for MIDI clips');
+      if (a.fx !== undefined) ab('argument_ungueltig', 'fx: only for MIDI clips');
       const warp = warpArg(a.warp);
       // wave edit core (Befund 21): a clip may start in the middle of its source; same range as clip_aendern, a warped clip reads versatz_beats instead
       const offset = zahl(a, 'offset_s', 0, 1e7, { opt: true }) ?? 0;
@@ -152,6 +154,8 @@ export const CLIP = {
         ...(loop === null ? {} : { loop_beats: loop }), noten: [], ...(sicht === null ? {} : { seq: sicht }) };
       if (a.noten !== undefined) fuegeNotenEin(p, clip, listeArg(a, 'noten'));
       s.clips.push(clip);
+      // effect commands of the new clip (pasting in the TRACKER makes clip and commands in one command)
+      if (a.fx !== undefined) PRO_BEFEHL.fx_setzen(p, { befehl: 'fx_setzen', clip_id: id, eintraege: a.fx }, ctx);
     }
   },
 
@@ -533,6 +537,30 @@ export const CLIP = {
     }
     const kopie = { ...structuredClone(clip), id: neueId(p, 'clip'), start_beat: ziel };
     if (zielSpur === spur) spur.clips.splice(spur.clips.indexOf(clip) + 1, 0, kopie); else zielSpur.clips.push(kopie);
+  },
+
+  // Paste of the page's clipboard snapshot (the source was cut, or edited since): `clip` as stored, so no field of a clip gets lost on the way, with a
+  // new id (MIDI: new note ids) on spur_id at start_beat; the model check says whether it is a clip of that track. Left behind: the pattern link
+  // (verbund, as before) and send envelopes of a return this project does not have. The source of an audio clip is checked by the session.
+  clip_einfuegen(p, a) {
+    erlaube(a, 'spur_id', 'start_beat', 'clip');
+    const spur = spurVon(p, idArg(a, 'spur_id'));
+    const start = zahl(a, 'start_beat', 0, MAX_BEAT)!;
+    if (!istObjekt(a.clip)) ab('argument_ungueltig', 'clip: a stored clip expected');
+    const { verbund: _verbund, naechste_noten_id: _zaehler, ...rest } = structuredClone(a.clip) as Record<string, unknown>;
+    if (rest.art !== (spur.art === 'audio' ? 'audio' : 'midi')) ab('art_passt_nicht', `${String(rest.art)}-Clip auf ${spur.art}-Spur`);
+    const clip: Record<string, unknown> = { ...rest, id: neueId(p, 'clip'), start_beat: start };
+    if (clip.art === 'audio') clip.dekodiert = 'nein';
+    else if (Array.isArray(clip.noten)) clip.noten = clip.noten.map((n) => ({ ...(n as Note), id: neueNotenId(p) }));
+    if (Array.isArray(clip.huellkurven)) {
+      const da = clip.huellkurven.filter((h) => {
+        const r = sendHkVon(String((h as { ziel?: unknown } | null)?.ziel));
+        return r === null || (p.returns ?? []).some((x) => x.id === r);
+      });
+      if (da.length > 0) clip.huellkurven = da; else delete clip.huellkurven;
+    }
+    try { spur.clips.push(pruefeClip(clip, 'clip', spur.art, spur)); }
+    catch (e) { if (e instanceof Fehl) ab(e.grund ?? 'argument_ungueltig', e.message); throw e; }
   },
 
   // Glue: clip_ids (two or more clips of ONE track, any order, no repeats) become one clip from the first start to the last end, on the place and with

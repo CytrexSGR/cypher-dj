@@ -5,7 +5,7 @@
 // The password is only written to the socket and the title URL; no error, detail or message of this module carries it.
 import { EventEmitter } from 'node:events';
 import net from 'node:net';
-import { ANTWORT_MS, VERBINDE_MS, QuellFehler, adminGet, queryWert } from './icecast.ts';
+import { ANTWORT_MS, VERBINDE_MS, QuellFehler, adminGet, ausstehendAuf, queryWert } from './icecast.ts';
 import type { Quelle, QuellKopf, QuellOptionen, QuellZugang, TitelErgebnis } from './icecast.ts';
 import { contentType } from './profile.ts';
 import type { Ziel } from './target.ts';
@@ -196,7 +196,7 @@ export class ShoutcastQuelle extends EventEmitter implements Quelle {
     return this.socket.write(daten);
   }
 
-  ausstehend(): number { return this.socket?.writableLength ?? 0; }
+  ausstehend(): number { return ausstehendAuf(this.socket); }
 
   /** Close our end. `ende` then reports null. Safe to call more than once and before the connect finished. */
   schliesse(): void {

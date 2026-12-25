@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "name": "Dub Siren / Echo Pip",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "dub-siren",
+ "werte": {
+  "knob1": 0.75,
+  "knob2": 0.6006,
+  "knob3": 0.0,
+  "knob4": 0.5,
+  "knob5": 0.4,
+  "knob6": 0.859,
+  "knob7": 0.4481,
+  "knob8": 0.25,
+  "knob9": 0.0,
+  "knob10": 0.0,
+  "knob11": 0.5,
+  "knob12": 0.0,
+  "knob13": 0.0555,
+  "knob14": 0.5,
+  "knob15": 0.9,
+  "knob16": 0.5667
+ },
+ "beschreibung": {
+  "art": "fx",
+  "unterart": "texture",
+  "charakter": [
+   "tight",
+   "warm",
+   "wet"
+  ],
+  "genre": [
+   "dub",
+   "dubstep",
+   "dnb",
+   "downtempo",
+   "minimal"
+  ],
+  "einsatz": [
+   "breakdown",
+   "transition"
+  ],
+  "energie": 2,
+  "text": "A single short pip into a long echo, close to self-oscillation: one tap is a whole bar of dotted eighths."
+ },
+ "tags": [
+  "dub-siren"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

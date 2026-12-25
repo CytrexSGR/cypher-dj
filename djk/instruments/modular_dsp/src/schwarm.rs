@@ -133,6 +133,19 @@ impl Schwarm {
         }
     }
 
+    /// The graph slept `n` samples: the saws move on as in `schritt` (not at all for `pegel` 0 or no note), O(1).
+    pub(crate) fn ueberspringe(&mut self, n: u64, hz: f32, stimmen: f32, verstimmung: f32, breite: f32, pegel: f32) {
+        let (hz, pegel) = (endlich(hz, 0.0), endlich(pegel, 0.0).clamp(0.0, 1.0));
+        if pegel == 0.0 || hz <= 0.0 {
+            return;
+        }
+        let zahl = endlich(stimmen, 1.0).round().clamp(1.0, MAX_STIMMEN as f32) as usize;
+        self.tabellen(zahl, endlich(verstimmung, 0.0).clamp(0.0, 50.0), endlich(breite, 0.0).clamp(0.0, 1.0));
+        for i in 0..zahl {
+            self.osz[i].ueberspringe(n, (hz * self.verhaeltnis[i] / self.sr).clamp(0.0, 0.5));
+        }
+    }
+
     /// Phases (0..1) of the seven saws, for the retrig test.
     pub fn phasen(&self) -> [f32; MAX_STIMMEN] { std::array::from_fn(|i| self.osz[i].phase()) }
 

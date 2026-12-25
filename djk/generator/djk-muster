@@ -38,7 +38,7 @@ const ziel = opt.ziel ?? path.join(basis, strom === 1 ? 'erzeuger' : `erzeuger${
 const ordner = path.dirname(ziel);
 if (path.basename(ziel) !== 'strom1.js') { process.stderr.write('djk-muster: --ziel muss auf strom1.js enden\n'); process.exit(2); }
 const abweisen = () => {
-  process.stderr.write('djk-muster: AUTO ist aus, Andreas hat übernommen; nichts gesetzt\n');
+  process.stderr.write('djk-muster: AUTO ist aus, der Mensch hat übernommen; nichts gesetzt\n');
   process.exit(4);
 };
 const gestoppt = () => {

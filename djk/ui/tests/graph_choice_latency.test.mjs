@@ -26,10 +26,10 @@ test('latenzMaxAusPlaetzen reads GET /graph/plaetze', () => {
 
 test('graphWahlOptionen: on the master every device with latency is disabled with its reason, on a strip only the one over 128', () => {
   const master = graphWahlOptionen('master', GRAPHEN, '', undefined, 0).filter((o) => o.wert !== '');
-  assert.deepEqual(master.map((o) => [o.wert, !!o.gesperrt]), [['plain', false], ['werkbank', true], ['lang', true]], 'the instrument is not an effect choice');
+  assert.deepEqual(master.map((o) => [o.wert, !!o.gesperrt]), [['lang', true], ['plain', false], ['werkbank', true]], 'the instrument is not an effect choice; ordered by the title');
   assert.equal(master.find((o) => o.wert === 'werkbank').text, 'werkbank (0.5 ms latency: not on the master)');
   const deck = graphWahlOptionen('deck/1', GRAPHEN, '', undefined, 128).filter((o) => o.wert !== '');
-  assert.deepEqual(deck.map((o) => [o.wert, !!o.gesperrt]), [['plain', false], ['werkbank', false], ['lang', true]]);
+  assert.deepEqual(deck.map((o) => [o.wert, !!o.gesperrt]), [['lang', true], ['plain', false], ['werkbank', false]]);
   const ohne = graphWahlOptionen('deck/1', GRAPHEN, '', undefined, undefined).filter((o) => o.wert !== '');
   assert.ok(ohne.every((o) => !o.gesperrt), 'no bound known: nothing greyed');
 });
@@ -51,10 +51,10 @@ test('graphWahlHtml: the select of the panel window marks the unfit device disab
 test('effektWahl (dock CHANGE and + INSERT menus): a device over the place is greyed (aus) with the reason in its text', () => {
   const stand = { graphen: GRAPHEN, geladen: { master: 'plain' }, latenzMax: { master: 0, 'deck/1': 128 } };
   const m = effektWahl('master', stand);
-  assert.deepEqual(m.map((x) => [x.wert, x.aus]), [['plain', true], ['werkbank', true], ['lang', true], ['', false]], 'plain is the loaded one; Remove stays last');
-  assert.equal(m[1].text, 'werkbank (0.5 ms latency: not on the master)');
+  assert.deepEqual(m.map((x) => [x.wert, x.aus]), [['lang', true], ['plain', true], ['werkbank', true], ['', false]], 'plain is the loaded one; Remove stays last');
+  assert.equal(m[2].text, 'werkbank (0.5 ms latency: not on the master)');
   const d = effektWahl('deck/1', { ...stand, geladen: {} });
-  assert.deepEqual(d.map((x) => [x.wert, x.aus]), [['plain', false], ['werkbank', false], ['lang', true]]);
+  assert.deepEqual(d.map((x) => [x.wert, x.aus]), [['lang', true], ['plain', false], ['werkbank', false]]);
 });
 
 test('graphAblehnung: the text of the answer, never a bare reason code', () => {

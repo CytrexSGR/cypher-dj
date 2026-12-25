@@ -80,6 +80,9 @@ export function neuerFokusSender(opt = {}) {
   let wartet = null;        // a selection made before a send function was connected
   let zuletzt = null;       // id of the source that spoke last
   const quellen = [];
+  let erlaubt = null, darf = () => true;   // a window of one place: which sources count, and whether this window may speak now (nur)
+  const zaehlt = (id) => !erlaubt || erlaubt.has(id);
+  const gezeigte = () => fokusVon(waehleQuelle(quellen.filter(([id]) => zaehlt(id)), zuletzt));
   function schick(f) {
     if (!senden) { wartet = f; return true; }
     letzte = schluessel(f);
@@ -94,8 +97,9 @@ export function neuerFokusSender(opt = {}) {
     /** A selection changed. Sends when it names a synth and differs from the last focus (opt.erzwingen: also when it does not); returns whether something went out. */
     melde(auswahl, quelle = null, opt = {}) {
       const f = fokusVon(auswahl);
-      if (!f) return false;
+      if (!f || !zaehlt(quelle)) return false;
       if (quelle) zuletzt = quelle;
+      if (!darf()) return false;
       if (fehlt) return false;                    // no spam against a server that does not know the route; erneut() asks again
       if (!opt?.erzwingen && schluessel(f) === letzte) return false;   // erzwingen: a click on the tab that is chosen already (the focus may have moved elsewhere)
       return schick(f);
@@ -103,10 +107,18 @@ export function neuerFokusSender(opt = {}) {
     /** The window got the browser focus (or loaded): send what this page shows, whatever was sent last (another window may have moved the focus). */
     erneut() {
       if (schritt !== null && schritt === letzte) return false;   // the controller stepped to another synth: that stays, whatever this page shows (a selection here sends again)
-      const f = fokusVon(waehleQuelle(quellen, zuletzt));
+      const f = darf() ? gezeigte() : null;
       if (!f) return false;
       return schick(f);
     },
+    /** A click into a window of one place: it takes the focus, also back from a ring step; nothing goes out when the server has it already. */
+    klick() {
+      const f = darf() && !fehlt ? gezeigte() : null;
+      if (!f || schluessel(f) === letzte) return false;
+      return schick(f);
+    },
+    /** From now on only the sources `ids` count, and only while `wenn()` holds (a window of one place: what it shows, while it has the focus). */
+    nur(ids, wenn) { erlaubt = new Set(ids); darf = wenn; },
     /** controller_fokus event or GET /controller/fokus: what the server has now. */
     vomServer(stand) {
       const f = stand?.fokus;

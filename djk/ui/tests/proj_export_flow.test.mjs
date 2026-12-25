@@ -134,7 +134,7 @@ test('Export: Gründe (Argumente, Bereich, KI-Stopp, Transport, Audio nicht deko
   assert.deepEqual(await grund({ bis: 4 }), [400, 'argument_ungueltig']);
   assert.deepEqual(await grund({ von_beat: 4, bis_beat: 4.5 }), [400, 'export_bereich']);
   assert.deepEqual(await grund({ von_beat: -1, bis_beat: 4 }), [400, 'export_bereich']);
-  assert.deepEqual(await grund({ von_beat: 0, bis_beat: 1025 }), [400, 'export_bereich']);
+  assert.deepEqual(await grund({ von_beat: 0, bis_beat: 2049 }), [400, 'export_bereich']);
   a.zustand.quelle = 'cypher'; a.zustand.ki = true;
   assert.deepEqual(await grund({}), [409, 'ki_gestoppt']);
   a.zustand.quelle = 'andreas'; a.zustand.ki = false;

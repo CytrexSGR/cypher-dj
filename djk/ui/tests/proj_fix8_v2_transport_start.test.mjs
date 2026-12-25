@@ -35,7 +35,7 @@ for (const status of [2, 1]) {
       assert.equal(r.code, 409);
       assert.equal(r.j.fehler, 'transport_laeuft');
       assert.match(r.j.text ?? '', /^[\x20-\x7e]+$/, 'englischer text');
-      assert.match(r.j.text, /Andreas/);
+      assert.match(r.j.text, /the human started/);
       assert.deepEqual(transportBefehle(z), [], 'nichts gesendet');
       const s = await transport(z, 'stopp', 'cypher');
       assert.equal(s.code, 409, 'sein Lauf bleibt seiner: Cyphers Stopp danach weiter 409');

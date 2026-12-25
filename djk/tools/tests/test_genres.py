@@ -32,6 +32,7 @@ VOC = lese(REPO / "djk" / "ui" / "presets" / "vokabular.json")["inhalt"]
 SOURCE = lese(REPO / "djk" / "ui" / "presets" / "genres.json")
 STOCK = lese(REPO / "djk" / "ui" / "presets" / "genre_stock.json")
 CARDS = gc.skill_folder(REPO) / "references" / "genres.md"
+CARD_FILES = [CARDS, *sorted(CARDS.parent.glob("genres-*.md"))]
 KAT = lese(REPO / "djk" / "instruments" / "modular_dsp" / "kategorien.json")
 
 
@@ -71,23 +72,26 @@ def test_generated_files_are_current():
 
 
 def test_the_generated_stock_has_its_own_file_and_every_card_one_pointer_line():
-    text = CARDS.read_text(encoding="utf8")
+    text = "\n".join(p.read_text(encoding="utf8") for p in CARD_FILES)
     stock = (CARDS.parent / "studio-stock.md").read_text(encoding="utf8")
     assert "### Studio stock" not in text and "<!-- genre-stock" not in text
     for g in VOC["genre"]:
         label, cards = SOURCE["genres"][g]["label"], SOURCE["genres"][g]["cards"]
         assert stock.count(f"\n## {label}\n") == 1, g
         for card in cards:
-            section = gc.card_section(text, card)
+            # a card lives in genres.md or in a sibling genres-*.md
+            files = [CARDS, *sorted(CARDS.parent.glob("genres-*.md"))]
+            section = next(s for s in (gc.card_section(f.read_text(encoding="utf8"), card) for f in files) if s)
             lines = [z for z in section.splitlines() if z.startswith("Studio stock (generated):")]
             assert len(lines) == 1 and f'"{label}"' in lines[0] and "studio-stock.md" in lines[0], (g, card, lines)
         if not cards:
             assert label in next(z for z in text.splitlines() if z.startswith("Studio stock (generated):") and "no card yet" in z), g
 
 
-def test_the_card_file_still_fits_one_read():
+def test_the_card_files_still_fit_one_read():
     # an agent reads genres.md first (SKILL.md); with the stock sections inside it was 152423 characters = 72406 tokens, over one Read
-    assert len(CARDS.read_text(encoding="utf8")) < 105_000
+    for p in CARD_FILES:
+        assert len(p.read_text(encoding="utf8")) < 105_000, p.name
 
 
 def test_a_roles_own_graphs_come_before_the_broad_ones():
@@ -108,7 +112,7 @@ def test_a_church_instrument_is_not_offered_where_it_does_not_belong():
 
 def test_tech_house_stock_answers_by_role():
     t = STOCK["genres"]["tech_house"]
-    assert t["cards"] == ["G19"]
+    assert t["cards"] == ["G19", "G24"]
     for name in ("kick", "clap", "hats", "percussion", "bass", "chords", "vocal"):
         assert rolle("tech_house", name)["sounds"], name
     bass = rolle("tech_house", "bass")
@@ -228,6 +232,23 @@ def test_stock_text_pasted_into_the_cards_is_an_error(tree, leftover):
     r = lauf(tree, "--pruefen")
     assert r.returncode == 2 and "genres.md" in r.stderr, (r.returncode, r.stderr)
     assert lauf(tree).returncode == 2 and leftover in cards_of(tree).read_text(encoding="utf8"), "nothing is written over a source error"
+
+
+def test_the_second_card_file_is_generated_and_checked_like_the_first(tree):
+    hard = cards_of(tree).parent / "genres-hard.md"
+    original = hard.read_text(encoding="utf8")
+    hard.write_text(original.replace(pointer_line(original, "schranz"), ""), encoding="utf8")
+    r = lauf(tree, "--pruefen")
+    assert r.returncode == 1 and "genres-hard.md" in r.stderr, (r.returncode, r.stderr)
+    assert lauf(tree).returncode == 0
+    assert pointer_line(hard.read_text(encoding="utf8"), "schranz") and "no card yet" not in hard.read_text(encoding="utf8")
+
+
+def test_a_card_number_written_in_both_card_files_is_an_error(tree):
+    text = cards_of(tree).read_text(encoding="utf8")
+    cards_of(tree).write_text(text.replace("\n## G19:", "\n## G20: A second one\n\n## G19:", 1), encoding="utf8")
+    r = lauf(tree, "--pruefen")
+    assert r.returncode == 2 and "G20 is written twice" in r.stderr, (r.returncode, r.stderr)
 
 
 def test_a_kit_on_a_graph_that_does_not_exist_is_an_error(tree):

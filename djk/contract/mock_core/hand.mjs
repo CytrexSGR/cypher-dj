@@ -125,6 +125,13 @@ export default {
       r.physisch = a.wert;
       r.punkt = a.wert;
     },
+    // §4.3 /k/hand/shown: the same for a screen's handle (the stand-in core has no encoder counters to leave alone)
+    '/k/hand/shown': (K, a, b) => {
+      const r = K.r.get(a.pfad);
+      if (!r) return K.q(b, 6, 'ausserhalb_bereich');
+      r.physisch = a.wert;
+      r.punkt = a.wert;
+    },
     '/test/hand': (K, a, b, von) => {
       const pfad = a.pfad;
       if (!REGLER.has(pfad) && !pfad.startsWith('taste/') && !DECK_AKTION.test(pfad) && !ARR_ZIELE.has(pfad))

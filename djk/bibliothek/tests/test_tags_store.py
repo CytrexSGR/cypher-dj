@@ -310,3 +310,36 @@ def test_erbe_incremental_matches_full_run_on_a_long_chain(con):
     ts.erbe(con, ["n3"])                              # a recompute in the middle must not extend the chain
     assert [i for i in range(6) if wirksam(con, f"n{i}")] == [0, 1, 2, 3]
     assert ts.erbe(con) == 0
+
+
+@pytest.mark.parametrize("meldung", ["disk I/O error", "database or disk is full", "attempt to write a readonly database",
+                                     "unable to open database file"])
+def test_a_machine_error_does_not_set_the_store_aside(tmp_path, monkeypatch, meldung):
+    p = tmp_path / "tags.sqlite"
+    p.write_bytes(b"kept")
+    wal = tmp_path / "tags.sqlite-wal"
+    wal.write_bytes(b"newest rows")
+
+    def scheitert(pfad, busy_ms):
+        raise sqlite3.OperationalError(meldung)
+
+    monkeypatch.setattr(ts, "_verbinde", scheitert)
+    with pytest.raises(sqlite3.OperationalError):
+        ts.oeffne(p)
+    assert p.read_bytes() == b"kept" and wal.read_bytes() == b"newest rows"
+    assert sorted(f.name for f in tmp_path.glob("tags*")) == ["tags.sqlite", "tags.sqlite-wal"]
+
+
+def test_a_returning_track_is_measured_again(con):
+    ts.schreibe_gemessen(con, "datei:abc", "loop", "l", "k", [], katalog=True)
+    con.execute("INSERT INTO merkmal(sha, v, daten, zeit) VALUES ('abc', 1, '{}', 1.0)")
+    assert ts.raeume_verwaiste(con, set()) == 1
+    assert con.execute("SELECT count(*) FROM merkmal").fetchone()[0] == 0     # else pass B takes it as done
+
+
+def test_a_kept_track_keeps_its_features(con):
+    ts.schreibe_gemessen(con, "datei:abc", "loop", "l", "k", [], katalog=True)
+    tag(con, "datei:abc", "genre:techno", "nutzer")
+    con.execute("INSERT INTO merkmal(sha, v, daten, zeit) VALUES ('abc', 1, '{}', 1.0)")
+    assert ts.raeume_verwaiste(con, set()) == 0
+    assert con.execute("SELECT count(*) FROM merkmal").fetchone()[0] == 1

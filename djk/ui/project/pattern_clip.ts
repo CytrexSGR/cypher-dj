@@ -15,6 +15,8 @@ export interface MusterErgebnis {
   ereignisse: MusterEreignis[]; stetig: string[]; komplex: string[]; hinweise: string[];
 }
 export interface MusterFehlschlag { ok: false; grund: string; fehler: string }
+/** Takes the events a track does not play out of an evaluation before the notes are made. */
+export type EreignisSieb = (ereignisse: readonly MusterEreignis[]) => MusterEreignis[];
 export interface KitKlang { note: number; name: string; tasten?: [number, number] }
 
 // --- the mapping table (muster_zuordnung.json) --------------------------------------------------------------------------------------

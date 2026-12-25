@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { KR_NAME, graphenOrdner, reglerBereiche } from '../graphs.ts';
+import { pickedTitle } from '../graph_titles.ts';
 import { graphHash, type BkGraph } from './graph_umbau.ts';
 import { autoPanel, parameterTabelle, type Geraet } from '../devices_parameter.ts';
 import { einsFile, json } from '../sampler/instrument.ts';
@@ -63,11 +64,11 @@ export function schreibeGeraet(g: object, basis: string, ordner: string = graphe
       const alt = JSON.parse(fs.readFileSync(path.join(ordner, 'panels', `${basis}.json`), 'utf8')) as Record<string, unknown>;
       const gebunden = reglerNummern(alt.sections);
       if (alt.format === 'cypherdj-panel/2' && Object.keys(reglerBereiche(g)).every((n) => gebunden.has(Number(n))))
-        panel = { ...alt, geraet, title: name.slice(0, 40) };
+        panel = { ...alt, geraet, title: pickedTitle(name, ordner) ?? name };
     } catch { /* no panel of the base: automatic panel */ }
     if (panel === null) {
       // the knob table is read from a graph file: give it a scratch folder with the graph, so the real graph file is still written last
-      panel = autoPanel(geraet, tabelleVon(g, name), name);
+      panel = autoPanel(geraet, tabelleVon(g, name), pickedTitle(name, ordner) ?? name);
     }
     einsFile(panelDatei, json(panel));
   }

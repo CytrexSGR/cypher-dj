@@ -1,0 +1,544 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-filter-motion"
+ },
+ "title": "Filter Motion",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "s1",
+    "s2"
+   ],
+   [
+    "ride",
+    "filter",
+    "pattern",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "s1",
+   "title": "STEPS 1-8",
+   "cols": 8,
+   "controls": [
+    {
+     "id": "s1",
+     "type": "fader",
+     "label": "1",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "percent",
+     "default": 0.15,
+     "draw": "steps"
+    },
+    {
+     "id": "s2",
+     "type": "fader",
+     "label": "2",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "percent",
+     "default": 0.35,
+     "draw": "steps"
+    },
+    {
+     "id": "s3",
+     "type": "fader",
+     "label": "3",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "percent",
+     "default": 0.8,
+     "draw": "steps"
+    },
+    {
+     "id": "s4",
+     "type": "fader",
+     "label": "4",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "percent",
+     "default": 0.2,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.0385
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    },
+    {
+     "id": "s5",
+     "type": "fader",
+     "label": "5",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "percent",
+     "default": 0.15,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.1154
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    },
+    {
+     "id": "s6",
+     "type": "fader",
+     "label": "6",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "percent",
+     "default": 0.45,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.1923
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    },
+    {
+     "id": "s7",
+     "type": "fader",
+     "label": "7",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "percent",
+     "default": 1.0,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.2692
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    },
+    {
+     "id": "s8",
+     "type": "fader",
+     "label": "8",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "percent",
+     "default": 0.25,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.3462
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    }
+   ],
+   "schema": "fx-filter-motion.s1"
+  },
+  {
+   "id": "s2",
+   "title": "STEPS 9-16",
+   "cols": 8,
+   "controls": [
+    {
+     "id": "s9",
+     "type": "fader",
+     "label": "9",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "percent",
+     "default": 0.15,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.4231
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    },
+    {
+     "id": "s10",
+     "type": "fader",
+     "label": "10",
+     "bind": {
+      "param": "k26"
+     },
+     "format": "percent",
+     "default": 0.35,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.5
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    },
+    {
+     "id": "s11",
+     "type": "fader",
+     "label": "11",
+     "bind": {
+      "param": "k27"
+     },
+     "format": "percent",
+     "default": 0.7,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.5769
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    },
+    {
+     "id": "s12",
+     "type": "fader",
+     "label": "12",
+     "bind": {
+      "param": "k28"
+     },
+     "format": "percent",
+     "default": 0.3,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.6538
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    },
+    {
+     "id": "s13",
+     "type": "fader",
+     "label": "13",
+     "bind": {
+      "param": "k29"
+     },
+     "format": "percent",
+     "default": 0.2,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.7308
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    },
+    {
+     "id": "s14",
+     "type": "fader",
+     "label": "14",
+     "bind": {
+      "param": "k30"
+     },
+     "format": "percent",
+     "default": 0.55,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.8077
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    },
+    {
+     "id": "s15",
+     "type": "fader",
+     "label": "15",
+     "bind": {
+      "param": "k31"
+     },
+     "format": "percent",
+     "default": 0.9,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.8846
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    },
+    {
+     "id": "s16",
+     "type": "fader",
+     "label": "16",
+     "bind": {
+      "param": "k32"
+     },
+     "format": "percent",
+     "default": 0.4,
+     "draw": "steps",
+     "wirkt": {
+      "ueber": [
+       "length",
+       0.9615
+      ]
+     },
+     "wirkt_text": "Past the Steps count: not played"
+    }
+   ],
+   "schema": "fx-filter-motion.s2"
+  },
+  {
+   "id": "filter",
+   "title": "FILTER",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "cutoff",
+     "type": "knob",
+     "label": "Cutoff",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "hz",
+     "default": 0.35
+    },
+    {
+     "id": "reso",
+     "type": "knob",
+     "label": "Resonance",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.55
+    },
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "db",
+     "default": 0.25
+    },
+    {
+     "id": "type",
+     "type": "selector",
+     "label": "Type",
+     "bind": {
+      "param": "k9"
+     },
+     "options": [
+      "Ladder",
+      "Diode",
+      "SEM",
+      "Band"
+     ],
+     "default": 0,
+     "span": 3
+    }
+   ],
+   "schema": "fx-filter-motion.filter"
+  },
+  {
+   "id": "pattern",
+   "title": "PATTERN",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "depth",
+     "type": "knob",
+     "label": "Depth",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "gate",
+     "type": "knob",
+     "label": "Gate",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "glide",
+     "type": "knob",
+     "label": "Glide",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.2
+    },
+    {
+     "id": "rate",
+     "type": "selector",
+     "label": "Step length",
+     "bind": {
+      "param": "k10"
+     },
+     "options": [
+      "1/8",
+      "1/16",
+      "1/16T"
+     ],
+     "default": 1,
+     "span": 2
+    },
+    {
+     "id": "length",
+     "type": "knob",
+     "label": "Steps",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "raw",
+     "default": 1.0,
+     "einheitlos": true,
+     "scale": {
+      "labels": [
+       "3",
+       "4",
+       "5",
+       "6",
+       "7",
+       "8",
+       "9",
+       "10",
+       "11",
+       "12",
+       "13",
+       "14",
+       "15",
+       "16"
+      ]
+     }
+    }
+   ],
+   "schema": "fx-filter-motion.pattern"
+  },
+  {
+   "id": "ride",
+   "title": "RIDE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "ride",
+     "type": "switch",
+     "label": "Ride",
+     "bind": {
+      "param": "k4"
+     },
+     "default": 0
+    },
+    {
+     "id": "rdepth",
+     "type": "knob",
+     "label": "Ride depth",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "default": 0.5714286,
+     "unit": "st"
+    },
+    {
+     "id": "rreso",
+     "type": "knob",
+     "label": "Ride reso",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "rbars",
+     "type": "selector",
+     "label": "Ride bars",
+     "bind": {
+      "param": "k12"
+     },
+     "options": [
+      "4",
+      "8",
+      "16",
+      "32",
+      "48",
+      "64"
+     ],
+     "default": 2,
+     "span": 3
+    },
+    {
+     "id": "rmode",
+     "type": "selector",
+     "label": "Ride mode",
+     "bind": {
+      "param": "k16"
+     },
+     "options": [
+      "Once",
+      "Loop",
+      "Up/down"
+     ],
+     "default": 0,
+     "span": 3
+    }
+   ],
+   "schema": "fx-filter-motion.ride"
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "percent",
+     "default": 1.0
+    },
+    {
+     "id": "output",
+     "type": "knob",
+     "label": "Output",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ],
+   "schema": "fx-filter-motion.outsec"
+  }
+ ]
+}

@@ -81,6 +81,18 @@ impl EqBlock {
         self.zuletzt = [[f32::NAN; 3]; BAENDER];
     }
 
+    /// `n` samples of a graph at rest were skipped (`Band::skip`).
+    pub fn skip(&mut self, n: usize) {
+        for b in self.baender.iter_mut() {
+            b.skip(n);
+        }
+    }
+
+    /// A band still rings, also where the output does not show it (`Band::rings`).
+    pub fn rings(&self) -> bool {
+        self.baender.iter().any(Band::rings)
+    }
+
     /// One stereo sample. `p[i]` = `[freq, gain_db, q]` of band `i`; a non-finite entry reads `vorgabe[i]`. Non-finite input
     /// resets the bands and returns silence.
     #[inline]

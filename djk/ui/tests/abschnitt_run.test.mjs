@@ -103,3 +103,42 @@ test('FIX with whole beats starts exactly one run for the material; a fine offse
   assert.equal(a.starts()[0].split(' ')[0], NIGHTSHIFT);
   assert.equal(a.starts()[0].split(' ')[2], dir);
 });
+
+// Bar one set by hand reaches the content store: that is what the CDJ stick and a new warp read.
+async function mitKarte(t) {
+  const dir = fs.mkdtempSync(path.join(TMP, 'djk-einsstore-'));
+  baueBestand(dir, [{ material_id: NIGHTSHIFT, titel: 'nightshift', frames: 48000 * 100 }]);
+  const sha = NIGHTSHIFT + 'ab'.repeat(24);
+  fs.writeFileSync(path.join(dir, NIGHTSHIFT, 'material.json'), JSON.stringify({ schema: 1, material_id: NIGHTSHIFT,
+    quelle: { sha256: sha, dauer_s: 100, sr: 48000, kanaele: 2 }, raster: { erste_eins_quell_beat: 0 },
+    tempo_karte_quelle: Array.from({ length: 64 }, (_, i) => [0.5 + i * 0.5, i]) }));
+  const inhalt = fs.mkdtempSync(path.join(TMP, 'djk-inhalt-'));
+  const alt = process.env.CYPHERDJ_INHALT;
+  process.env.CYPHERDJ_INHALT = inhalt;
+  t.after(() => { if (alt === undefined) delete process.env.CYPHERDJ_INHALT; else process.env.CYPHERDJ_INHALT = alt; });
+  const ro = fs.mkdtempSync(path.join(TMP, 'djk-raster-'));
+  const { o, url } = await geladenesDeck(t, { rasterOrdner: ro, bestand: dir });
+  const a = attrappe(t);
+  o.abschnittLauf = new AbschnittLauf({ python: 'python3', cwd: a.d, bestand: dir, modul: 'attrappe.standin' });
+  t.after(() => o.abschnittLauf.stoppe());
+  const datei = path.join(inhalt, sha.slice(0, 2), sha, 'beats.korrektur.json');
+  return { dir, sha, o, url, datei };
+}
+
+test('FIX with whole beats writes the new bar one into the content store', async (t) => {
+  const { url, datei } = await mitKarte(t);
+  await postJson(url, '/deck/raster', { deck: 1, versatz_frames: -45480 });
+  assert.equal((await postJson(url, '/deck/raster/fix', { deck: 1 })).code, 200);
+  await bis(() => fs.existsSync(datei), 60000);
+  assert.equal(JSON.parse(fs.readFileSync(datei, 'utf8')).stuecke[0].von, 'andreas');
+});
+
+test('Set 1.1.1 Here writes the new bar one into the content store', async (t) => {
+  const { o, dir, sha, datei } = await mitKarte(t);
+  fs.mkdirSync(path.join(dir, sha.slice(0, 16), 'fassungen', '128000_r1'), { recursive: true });
+  o.proj.sitzung.bestand = dir;   // a test instance has none of its own
+  const projekt = { spuren: [{ clips: [{ id: 'c1', art: 'audio', quelle: { sha256: sha } }] }] };
+  const h = o.proj.sitzung.einsRueckweg({ projekt }, [{ befehl: 'eins_hier', clip_id: 'c1', quell_s: 3 }], 'andreas');
+  assert.deepEqual(h, [{ index: 0, hinweis: 'eins_gemeldet' }]);
+  await bis(() => fs.existsSync(datei), 60000);
+});

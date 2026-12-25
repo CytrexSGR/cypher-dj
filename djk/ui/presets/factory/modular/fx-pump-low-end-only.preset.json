@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "name": "Pump / low end only",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-pump",
+ "werte": {
+  "knob1": 0.95,
+  "knob2": 0.5714,
+  "knob3": 0.6,
+  "knob4": 0.16,
+  "knob5": 0.5,
+  "knob6": 0.5,
+  "knob7": 0.3274,
+  "knob8": 1.0,
+  "knob9": 0.375
+ },
+ "beschreibung": {
+  "art": "compressor",
+  "unterart": "sidechain",
+  "charakter": [
+   "deep",
+   "clean"
+  ],
+  "genre": [
+   "techno",
+   "tech_house",
+   "dnb"
+  ],
+  "einsatz": [
+   "drop",
+   "mixdown",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "Only what lies under 170 Hz gets out of the way of the beat, the rest stays still: for a bass or a record under your own kick, 3 dB down."
+ },
+ "tags": [
+  "fx-pump"
+ ],
+ "notiz": "Set from the musical job and measured on rendered loops (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "name": "Rumble / Dark Roll",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-rumble",
+ "werte": {
+  "knob1": 0.5385,
+  "knob2": 0.4029,
+  "knob3": 0.33,
+  "knob4": 0.5524,
+  "knob5": 0.4286,
+  "knob6": 0.4444,
+  "knob7": 0.8333,
+  "knob8": 0.4841,
+  "knob9": 0.5,
+  "knob10": 0.5,
+  "knob11": 0.5
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "room",
+  "charakter": [
+   "dark",
+   "deep"
+  ],
+  "genre": [
+   "techno",
+   "hypnotic"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 3,
+  "text": "Puts three dark sixteenths behind whatever kick is playing, the standard rolling floor of hypnotic techno."
+ },
+ "tags": [
+  "fx-rumble"
+ ],
+ "notiz": "Measured by offline render with drum machines at 132, 145 and 170 BPM (2026-12-23); not heard by a person yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

@@ -19,7 +19,7 @@
 import { geraetText } from '../seq_field.js';
 import { geraetArt } from '../seq_logic.js';
 import { neuerInfoSpeicher } from './info.js';
-import { wahlQuellen, freierName } from '../seq_field.js';
+import { wahlQuellen, freierName, wahlName } from '../seq_field.js';
 import { REGLER_MAX, REGLER_SCHRITT, reglerVonDb, dbVonRegler, tasteMerke, tasteWert } from '../production/fader_curve.js';
 import { oeffneInstrumentWahl } from '../instrument_choice.js';
 import { modulTakte } from './kopf.js';
@@ -41,13 +41,13 @@ const anzahlInstrument = (p) => (p?.spuren ?? []).filter((s) => s.art === 'instr
 export function neueSpurBefehl(p, eintrag) {
   if (anzahlInstrument(p) >= MAX_SPUREN_MODUL) return null;
   const takte = modulTakte(p);
-  return { befehl: 'werkbank_spur_neu', name: freierName(eintrag.name, (p?.spuren ?? []).map((s) => s.name)), geraet: eintrag.geraet, loop_beats: takte === null ? 16 : takte * 4 };
+  return { befehl: 'werkbank_spur_neu', name: freierName(wahlName(eintrag), (p?.spuren ?? []).map((s) => s.name)), geraet: eintrag.geraet, loop_beats: takte === null ? 16 : takte * 4 };
 }
 
 // The instrument picker of the workbench (new track and CHANGE): the shared surface (instrument_choice.js) over wahlQuellen of seq_field.js. `aktion(eintrag)` runs on a
 // choice with the entry ({name, geraet}); `ort` = {x, y} where the button is.
-export function oeffneInstrumentMenue(graphen, kits, behalte, aktion, ort) {
-  oeffneInstrumentWahl({ ...wahlQuellen(graphen, kits, behalte), behalte, x: ort.x, y: ort.y, beiWahl: aktion });
+export function oeffneInstrumentMenue(graphen, kits, behalte, aktion, ort, eingaenge) {
+  oeffneInstrumentWahl({ ...wahlQuellen(graphen, kits, behalte, eingaenge), behalte, x: ort.x, y: ort.y, beiWahl: aktion });
 }
 
 // D8: a kit, or an instrument whose info lists sounds, is a drum grid; anything else a note grid. A sampler cut (info.schnitt, D11) is a slice grid,
@@ -218,8 +218,8 @@ export function bindeSpuren(ctx) {
   async function neuMenue(anker) {
     if (!st.projekt || anzahlInstrument(st.projekt) >= MAX_SPUREN_MODUL) return;
     const r = anker.getBoundingClientRect();
-    const [g, kits] = await Promise.all([ctx.holeGet('/graphen'), ctx.holeGet('/proj/kits')]);
-    oeffneInstrumentMenue(g?.j?.graphen, kits?.j?.kits, undefined, legeAn, { x: r.left, y: r.bottom });
+    const [g, kits, hw] = await Promise.all([ctx.holeGet('/graphen'), ctx.holeGet('/proj/kits'), ctx.holeGet('/geraete')]);
+    oeffneInstrumentMenue(g?.j?.graphen, kits?.j?.kits, undefined, legeAn, { x: r.left, y: r.bottom }, hw?.j?.eingaenge);
   }
   ctx.spurNeuMenue = neuMenue;
   neuKnopf.addEventListener('click', () => { if (!neuKnopf.disabled) neuMenue(neuKnopf); });

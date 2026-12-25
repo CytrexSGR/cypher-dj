@@ -61,6 +61,7 @@ const ERLAUBT = [
   { datei: 'hand/hand_live.ts', fragment: 'ins/saett/1..32', grund: 'tool text: saturator pool of 32' },
   { datei: 'hand/hand_live.ts', fragment: 'ins/trans/1..32', grund: 'tool text: transient shaper pool of 32' },
   { datei: 'ui/areas/controller/sequences.ts', fragment: 'liste.length > 32', grund: 'POST /controller/stellung takes at most 32 positions in one request, not a knob limit' },
+  { datei: 'ui/areas/live/run_model.ts', fragment: 'x.moves.length > 32', grund: 'a RUN entry takes at most 32 moves, not a knob limit' },
   // comments that describe the 8 -> 32 -> 64 history
   { datei: 'ui/project/model_types.ts', fragment: 'bk k9..k32', grund: 'comment: the index space of the rack members, k33..k64 follow' },
   { datei: 'ui/project/model_types.ts', fragment: 'k9..k32 = 17..40', grund: 'comment: GLIED_PARAM_BK9 range, GLIED_PARAM_BK33 follows' },

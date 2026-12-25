@@ -1,4 +1,4 @@
-// SNAP (live head bar): a popover with two tabs. SNAPSHOTS keep the live set as it is (streams, graphs, controls, Beat FX, instrument patches, loops) inside
+// SNAP (live head bar): a popover with two tabs. SNAPSHOTS keep the live set as it is (streams, graphs, controls, Beat FX, instrument patches, loops, groove machines) inside
 // the open live project (POST /szene); SETUPS keep tempo, the four container faders and the graphs outside any project (POST /aufbau). Each tab lists,
 // saves, replaces, deletes, previews and loads. A load changes what plays, so while anything plays the window first lists what will change and asks.
 // The structure comes from the bedien masters (chip tabs, .tb keys, field.css input); snap.css only places the window.
@@ -13,7 +13,7 @@ import {
 const ARTEN = {
   szene: {
     reiter: 'SNAPSHOTS', platzhalter: 'snapshot name', zeilen: szenenZeilen,
-    hinweis: 'A snapshot keeps the live set as it is now: streams, graphs, controls, Beat FX, instrument patches and loops. LOAD moves the studio back to it from the next bar.',
+    hinweis: 'A snapshot keeps the live set as it is now: streams, graphs, controls, Beat FX, instrument patches, loops and groove machines. LOAD moves the studio back to it from the next bar.',
     leer: 'No snapshots yet. Name one and press SAVE.',
     ersetzeFrage: (n) => `Replace "${n}" with the studio as it is now?`,
     loescheFrage: (n) => `Delete "${n}"? The snapshot is removed from the live set for good and cannot be undone.`,
@@ -37,7 +37,7 @@ const ok = (r) => r?.code === 200 && r.j?.ok !== false;
  *  Returns {oeffne, schliesse, offen}. */
 export function bindeSnap({ knopf, fenster, ruf = standardRuf, lage = () => ({}), doc = document }) {
   const post = (art, body) => sicher(() => (art === 'szene' ? ruf('POST', '/szene', body) : ruf('POST', '/aufbau', body)));
-  let art = 'szene', istOffen = false, beschaeftigt = false, gesperrt = false, marke = 0, zeilen = [];
+  let art = 'szene', istOffen = false, beschaeftigt = false, gesperrt = false, geladen = false, marke = 0, zeilen = [];   // geladen: the list has arrived
 
   // ---- structure ----
   fenster.setAttribute('role', 'dialog');
@@ -79,7 +79,7 @@ export function bindeSnap({ knopf, fenster, ruf = standardRuf, lage = () => ({})
   // ---- list ----
   function zeichneListe() {
     liste.replaceChildren();
-    if (!zeilen.length && !gesperrt) liste.append(el('li', 'snap-leer', ARTEN[art].leer));
+    if (!zeilen.length && !gesperrt) liste.append(el('li', 'snap-leer', geladen ? ARTEN[art].leer : 'Loading…'));
     for (const z of zeilen) {
       const li = el('li', z.automatisch ? 'snap-zeile snap-auto' : 'snap-zeile');
       li.dataset.name = z.name;
@@ -98,13 +98,14 @@ export function bindeSnap({ knopf, fenster, ruf = standardRuf, lage = () => ({})
     const m = marke;
     const r = await post(art, { aktion: 'liste' });
     if (!gueltig(m)) return;
+    geladen = true;
     if (ok(r)) { zeilen = ARTEN[art].zeilen(r.j); gesperrt = false; } else { zeilen = []; gesperrt = r.j?.fehler === 'kein_liveprojekt'; meldung(grundText(r), true); }
     zeichneListe();
   }
 
   function waehleReiter(w) {
     if (!ARTEN[w]) return;
-    art = w; marke++; gesperrt = false; zeilen = [];
+    art = w; marke++; gesperrt = false; geladen = false; zeilen = [];
     hinweis.textContent = ARTEN[art].hinweis; name.placeholder = ARTEN[art].platzhalter; name.value = '';
     meldung(''); leereDetail(); zeichneListe();
     ladeListe();

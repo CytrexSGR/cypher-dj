@@ -88,3 +88,24 @@ test('R8: GET /deck/raster folgt einem Materialwechsel aus /zustand/deck und ein
   zd(C, 1);
   assert.equal(await v(), 333);
 });
+
+// A page server restarted while the decks were loaded never got /e/geladen (the core sends it only on a real load). /zustand/deck alone has to fill
+// stand.geladen, else a later core restart sends no hotcues and no raster to the new core, which has none of its own.
+test('restart: after a page server restart a core restart still sends the hotcues and the raster of the loaded decks', async (t) => {
+  const { schreibeRaster, rasterDatei, schreibeHotcues, hotcueDatei } = await import('../deck_operation.ts');
+  const { o } = await ohneKern(t);
+  const i = innen(o);
+  schreibeRaster(rasterDatei(o.opt.rasterOrdner, FASSUNG), 111);
+  schreibeHotcues(hotcueDatei(o.hotcueOrdner(), FASSUNG), { 1: { art: 'shot', quell_beat: 8 } });
+  const gesendet = [];
+  i.kern.sende = (adresse, felder) => { gesendet.push({ adresse, felder }); };
+  i.vomKern('/zustand/deck', { deck: 1, status: 2, ...FASSUNG, quell_beat: 3, beats_bis_ende: 64, faktor: 1, vorlauf_ms: 0 });
+  assert.equal(o.stand.geladen['1']?.material_id, FASSUNG.material_id);
+  assert.deepEqual(gesendet.filter((s) => s.adresse.startsWith('/k/deck/')), [], 'filling the entry sends nothing');
+  i.vomKern('/zustand/deck', { deck: 2, status: 0, material_id: '', basis_bpm: 0, fassung: 0, quell_beat: 0, beats_bis_ende: 0, faktor: 1, vorlauf_ms: 0 });
+  assert.equal(o.stand.geladen['2'], undefined, 'an empty deck gets no entry');
+  i.vomKern('/e/neustart', { generation: 8, sample: 0 });
+  await new Promise((ok) => setTimeout(ok, 700));
+  assert.deepEqual(gesendet.filter((s) => s.adresse === '/k/deck/hotcue_setzen').map((s) => [s.felder.deck, s.felder.nr, s.felder.quell_beat]), [[1, 1, 8]]);
+  assert.equal(gesendet.filter((s) => s.adresse === '/k/deck/raster' && s.felder.deck === 1).length, 1);
+});

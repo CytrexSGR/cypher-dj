@@ -587,11 +587,11 @@ void Arrangement::stimmen_tauschen(const ArrSnapshot* neu, int64_t s, const Kart
   }
 }
 
-// Nachbesserung 4 (Nebenbefund N2): eine neue Karten-Generation verschiebt das End-Sample eines gewarpten Clips. Eine RE-PITCH-Stimme (Modus RE-PITCH, oder ein Clip
-// des Werks ohne Platz) liest ihre Quellposition schon aus der Karte des Blocks, endete aber am End-Sample der alten Karte: hier rechnet sie es neu (Ausblende mit).
+// A new tempo map moves the end sample of every clip: a clip voice without the werk (re-pitch, a warped clip the werk had no slot for, or an unwarped clip) ends on
+// a beat, so its end sample and fade-out are computed again from the new map.
 void Arrangement::stimmen_karte_neu(const Karte& k) {
   for (Stimme& v : st_) {
-    if (!v.aktiv || v.werk >= 0 || !v.clip || !v.clip->warp) continue;
+    if (!v.aktiv || v.werk >= 0 || !v.clip) continue;
     const ArrClip& c = *v.clip;
     const double urs = start_beat_ - v.p_off;
     v.ende = sample_von_p(k, c.start_beat + c.laenge_beats, urs);

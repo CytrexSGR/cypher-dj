@@ -1,0 +1,50 @@
+{
+ "machine": "fx-rumble",
+ "schemas": {
+  "fx-rumble.main": {
+   "extends": "filter",
+   "hide": ["*"],
+   "add": {
+    "rumble": {"label": "Rumble", "kind": "continuous", "role": "play", "prio": 1, "short": "RUMBLE",
+     "note": "Level of the added tail; at zero the input passes unchanged"},
+    "rtone": {"label": "Tone", "kind": "continuous", "role": "play", "prio": 2, "short": "TONE",
+     "note": "Low-pass of the tail; low is a sub floor, high carries on small speakers"},
+    "rhythm": {"label": "Rhythm", "kind": "stages", "display": "select", "steps": 4, "role": "play", "prio": 3, "short": "RHYTHM",
+     "note": "Figure of the tail in every beat: flat, three sixteenths, offbeat or gallop"}
+   }
+  },
+  "fx-rumble.room": {
+   "extends": "echo",
+   "hide": ["*"],
+   "add": {
+    "tail": {"label": "Tail", "kind": "continuous", "role": "play", "prio": 4, "short": "TAIL",
+     "note": "Decay time of the short room that makes the tail"},
+    "room": {"label": "Room", "kind": "continuous", "role": "setup",
+     "note": "Size of the room behind the tail; small is dense, large is slow"},
+    "dirt": {"label": "Dirt", "kind": "continuous", "role": "play", "prio": 5, "short": "DIRT",
+     "note": "Saturation of the tail; harmonics make it readable on small speakers"},
+    "duck": {"label": "Duck", "kind": "continuous", "role": "play", "prio": 6, "short": "DUCK",
+     "note": "How deep the kick of the input pushes its tail away"},
+    "dtime": {"label": "Duck time", "kind": "continuous", "role": "play", "prio": 7, "short": "DUCK TIME",
+     "note": "How long the tail stays away after a kick before it swells back"}
+   }
+  },
+  "fx-rumble.io": {
+   "extends": "output",
+   "hide": ["*"],
+   "add": {
+    "focus": {"label": "Focus", "kind": "continuous", "role": "setup",
+     "note": "How much of the input feeds the room; low takes only the kick"},
+    "lowcut": {"label": "Low cut", "kind": "continuous", "role": "setup",
+     "note": "Below this frequency the tail has nothing"},
+    "dry": {"label": "Dry", "kind": "continuous", "role": "play", "prio": 8, "short": "DRY",
+     "note": "Level of the input itself; the middle is as it came, zero leaves only the tail"}
+   }
+  }
+ },
+ "boxes": {
+  "main": {"schema": "fx-rumble.main"},
+  "room": {"schema": "fx-rumble.room"},
+  "io": {"schema": "fx-rumble.io"}
+ }
+}

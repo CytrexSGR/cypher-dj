@@ -697,3 +697,19 @@ def test_the_command_line_runs_an_empty_queue_on_a_test_instance_and_writes_the_
     finally:
         if kind.benutzerverwaltung():
             kind.scheibe_aufraeumen("lt")
+
+
+def test_pause_pressed_during_a_run_counts_only_the_time_since_the_press(tmp_path, d):
+    l = _lauf(tmp_path, [stub_stufe(d, "analyse")])
+    (tmp_path / "zustand").mkdir(exist_ok=True)
+    (tmp_path / "zustand" / pfade.PAUSE).write_text("")
+    l._takt()                                                       # a beat of the main loop while the workers wind down
+    assert 0.0 <= l.bisherige()["pausiert_s"] < 5.0
+
+
+def test_a_run_started_with_the_pause_file_present_has_not_waited_longer_than_it_ran(tmp_path, d):
+    (tmp_path / "zustand").mkdir(exist_ok=True)
+    (tmp_path / "zustand" / pfade.PAUSE).write_text("")
+    assert _lauf(tmp_path, [stub_stufe(d, "analyse")]).laufe() == 0
+    ende = [z for z in _journal(tmp_path) if z["ereignis"] == "ende"]
+    assert 0 <= ende[0]["pausiert_s"] < 5

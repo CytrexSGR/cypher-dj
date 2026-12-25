@@ -2,7 +2,8 @@
 same step as a write-through: the workshop calls `importiere_material` after it appended a line.
 
 Mapping per line (schema contract/schemas/korrektur.schema.json); the full sha comes from `material.json` `quelle.sha256`, a material without one
-is skipped and counted. Positions are source beats; the beat times come from `material.json` `tempo_karte_quelle` (`[[s, beat], ...]`).
+is skipped and counted. Positions are source beats; `material.json` `tempo_karte_quelle` (`[[s, beat], ...]`) places them in time. Where the store
+has detected beats, a line changes those (flags, or a shift of the range); only without them the pieces are built from the map's beat times.
 - `raster`: a `beats` piece over the range with the beat seconds shifted by `versatz_ms` (the workshop's rule, werkstatt/chain.py
   `wende_raster_an`: the shift is scaled by the local source period over the period of the named version's base tempo).
 - `eins`: a `takte` piece (bar 1 at the declared beat, then every fourth beat) and a `beats` piece (downbeat flags moved) over the whole track, as the workshop applies it.
@@ -11,7 +12,8 @@ Grade `justiert`, `von` from the line. Lines are replayed in order, so the beat 
 Idempotent: `<inhalt>/.import_korrekturen.json` records `{mid: lines handled}`; a run imports only the lines after that. A line that the store
 refuses stops that material (counted in `fehler`) and is tried again on the next run.
 
-CLI: `python -m inhalt.import_korrekturen [--bestand D] [--trocken]` (cwd djk) prints one JSON summary line.
+CLI: `python -m inhalt.import_korrekturen [--bestand D] [--material MID] [--trocken]` (cwd djk) prints one JSON summary line. The page server runs it
+with `--material` after it wrote a bar one correction.
 """
 from __future__ import annotations
 
@@ -78,15 +80,14 @@ class _Zustand:
         self.s0 = self.s.copy()
         self.per = np.gradient(self.s, self.q) if len(self.s) >= 2 else np.full(len(self.s), 0.5)
         self.eins = int(material["raster"]["erste_eins_quell_beat"]) % 4
-        self.ende = max(float(material["quelle"]["dauer_s"]), float(self.s[-1]) if len(self.s) else 0.0) + 1.0
 
     def maske(self, ab, bis):
         return (self.q >= (-np.inf if ab is None else ab)) & (self.q < (np.inf if bis is None else bis))
 
     def grenzen(self, ab, bis):
-        """The source seconds of the range's edges (original map; None is the whole side)."""
-        von = 0.0 if ab is None else float(np.interp(ab, self.q, self.s0))
-        bis_s = self.ende if bis is None else float(np.interp(bis, self.q, self.s0))
+        """The source seconds of the range's edges (original map; None is the whole side of the map and never beyond it: a map can start late)."""
+        von = max(0.0, float(self.s0[0]) - 1e-3) if ab is None else float(np.interp(ab, self.q, self.s0))
+        bis_s = float(self.s0[-1]) + 1e-3 if bis is None else float(np.interp(bis, self.q, self.s0))
         return von, bis_s
 
     def ist_eins(self, q) -> bool:
@@ -98,9 +99,73 @@ def _stueck(art, bereich, eintraege, grad_von, wurzel, sha):
     return _zugang.schreibe_korrektur(sha, art, bereich, eintraege, "justiert", grad_von, wurzel)
 
 
+def _vorhandene_beats(sha: str, wurzel) -> list | None:
+    """The merged beats of the store (detected or inherited layer plus the pieces so far); None when nothing was detected."""
+    m = _zugang.lies(sha, "beats", wurzel=wurzel)
+    if not m or not (m.get("geerbt") or _zugang.lies(sha, "beats", "erkannt", wurzel)):
+        return None
+    return m["eintraege"] or None
+
+
+def _viertel_je_beat(t, st: _Zustand):
+    """The quarter position of every beat of the store: read off the map inside its span, counted on beat by beat outside it (the store can hold
+    a longer analysis than the material's map). None when the map covers fewer than two of the beats."""
+    if len(st.s) < 2:
+        return None
+    halb = float(np.median(np.diff(st.s))) / 2.0
+    ii = np.nonzero((t >= st.s[0] - halb) & (t <= st.s[-1] + halb))[0]
+    if len(ii) < 2:
+        return None
+    roh = np.interp(t[ii], st.s, st.q)
+    schritt = float(roh[-1] - roh[0]) / (len(ii) - 1)
+    teil = 0.5 if schritt < 0.75 else 1.0
+    v = np.zeros(len(t))
+    v[ii] = np.round(roh / teil) * teil
+    schritt = round(schritt / teil) * teil
+    a, b = ii[0], ii[-1]
+    v[:a] = v[a] - (a - np.arange(a)) * schritt
+    v[b + 1:] = v[b] + np.arange(1, len(t) - b) * schritt
+    return v
+
+
+def _takte(z: dict, st: _Zustand, sha: str, wurzel, bereich, sekunden, viertel) -> None:
+    takte = [{"zaehler": 4, "nenner": 4, "s": round(float(s), 6), "viertel": float(q)} for s, q in zip(sekunden, viertel) if st.ist_eins(q)]
+    if takte:
+        _stueck("takte", bereich, takte, z["von"], wurzel, sha)
+
+
+def _auf_vorhandene(z: dict, st: _Zustand, sha: str, wurzel, trocken: bool, beats: list, v) -> bool:
+    """A line applied to the beats the store already has: `eins` only moves their downbeat flags, `raster` only shifts those of its range. Taking the
+    map's beat times instead leaves the old beat a few milliseconds beside the new one where the two differ."""
+    t = np.array([e["s"] for e in beats], dtype=float)
+    if z["art"] == "eins":
+        idx, neu = np.arange(len(t)), t
+        eins = [st.ist_eins(q) for q in v]
+    else:
+        ab, bis = z["ab_quell_beat"], z["bis_quell_beat"]
+        idx = np.nonzero((v >= (-np.inf if ab is None else ab)) & (v < (np.inf if bis is None else bis)))[0]
+        versatz = z["versatz_ms"] / 1000.0 * np.interp(v[idx], st.q, st.per) / (60.0 / _basis_bpm(z["fassung"]))
+        neu = np.maximum(0.0, t[idx] + versatz)
+        eins = [bool(beats[i]["eins"]) for i in idx]
+    if len(idx) == 0:
+        return False
+    if trocken:
+        return True
+    rand = 1e-3 if z["art"] == "eins" else _EPS
+    bereich = [max(0.0, float(min(t[idx[0]], neu[0])) - rand), float(max(t[idx[-1]], neu[-1])) + rand]
+    stueck = [{"s": round(float(s), 6), "eins": e, "konf": beats[i].get("konf")} for i, s, e in zip(idx, neu, eins)]
+    _stueck("beats", bereich, stueck, z["von"], wurzel, sha)
+    if z["art"] == "eins":
+        _takte(z, st, sha, wurzel, bereich, t, v)
+    return True
+
+
 def _eine_zeile(z: dict, st: _Zustand, sha: str, wurzel, trocken: bool) -> bool:
     """Applies one line to the state and writes its pieces. True: imported, False: not content or not mappable."""
     art = z["art"]
+    # the store's beats and their quarter positions, taken before a raster line moves the map
+    beats = None if trocken or art not in ("raster", "eins") else _vorhandene_beats(sha, wurzel)
+    v = None if beats is None else _viertel_je_beat(np.array([e["s"] for e in beats], dtype=float), st)
     if art == "raster":
         if z["versatz_ms"] is None:
             return False
@@ -117,20 +182,22 @@ def _eine_zeile(z: dict, st: _Zustand, sha: str, wurzel, trocken: bool) -> bool:
         drin = st.maske(None, None)
     else:
         return False
+    if v is not None:
+        return _auf_vorhandene(z, st, sha, wurzel, trocken, beats, v)
     idx = np.nonzero(drin)[0]
     if len(idx) == 0:
         return False
     von, bis = st.grenzen(None, None) if art == "eins" else st.grenzen(z["ab_quell_beat"], z["bis_quell_beat"])
-    von = min(von, float(st.s[idx[0]]))
-    bis = max(bis, float(st.s[idx[-1]]) + _EPS)
+    # the times as they are written (rounded, never before the file's start): the range has to hold exactly these
+    sek = np.maximum(0.0, np.round(st.s[idx], 6))
+    von = max(0.0, min(von, float(sek[0])))
+    bis = max(bis, float(sek[-1]) + _EPS)
     if trocken:
         return True
-    beats = [{"s": round(float(st.s[i]), 6), "eins": st.ist_eins(st.q[i]), "konf": None} for i in idx]
+    beats = [{"s": float(s), "eins": st.ist_eins(st.q[i]), "konf": None} for s, i in zip(sek, idx)]
     _stueck("beats", [von, bis], beats, z["von"], wurzel, sha)
     if art == "eins":
-        takte = [{"zaehler": 4, "nenner": 4, "s": round(float(st.s[i]), 6), "viertel": float(st.q[i])} for i in idx if st.ist_eins(st.q[i])]
-        if takte:
-            _stueck("takte", [von, bis], takte, z["von"], wurzel, sha)
+        _takte(z, st, sha, wurzel, [von, bis], sek, st.q[idx])
     return True
 
 
@@ -200,10 +267,17 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m inhalt.import_korrekturen", description=__doc__.split("\n")[0])
     ap.add_argument("--bestand", help="the analysis store (default: the storage table's `bestand`)")
     ap.add_argument("--inhalt", help="the content store (default: the storage table's `inhalt`)")
+    ap.add_argument("--material", help="only this material of the analysis store (16 hex characters)")
     ap.add_argument("--trocken", action="store_true", help="count only, write nothing")
     a = ap.parse_args(argv)
     bestand = a.bestand or str(_ablage._tabelle.ordner("bestand"))
-    print(json.dumps(importiere_bestand(bestand, a.inhalt, a.trocken), sort_keys=True))
+    if a.material is None:
+        r = importiere_bestand(bestand, a.inhalt, a.trocken)
+    elif _MID.match(a.material):
+        r = importiere_material(Path(bestand) / a.material, a.inhalt, a.trocken)
+    else:
+        ap.error("--material: 16 hex characters")
+    print(json.dumps(r, sort_keys=True))
     return 0
 
 

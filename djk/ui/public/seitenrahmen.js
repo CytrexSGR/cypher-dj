@@ -12,10 +12,13 @@ import { instanzen } from './instanzen.js';
 import { zaehlText } from './format_text.js';
 import { taktSichtbar } from './sichtbar_bar.js';
 import { bindeStromZeilen } from './strudel_module.js';
+import { platzFensterAn } from './platz_target.js';
+import { loadHistory } from './history_view.js';
 // Tablet view (#tablet, task 10): the device page is the whole page and has no way out; bindeTablet() sets it, setzeGeraeteseite keeps the layer open.
 export let tabletModus = false;
 
 export function zeigeReiterInfo() {
+  if ($('[data-tabelle="history"]')?.hidden === false) { $('#bestand-info').textContent = 'What played: a line after 30 seconds on the master'; return; }
   if (!$('[data-tabelle="sets"]').hidden) { $('#bestand-info').textContent = 'Sets: a free collection, prepared ahead'; return; }
   if (!$('[data-tabelle="library"]').hidden) { $('#bestand-info').textContent = zustand.libraryInfo ?? 'Browse the whole library'; return; }
   const loops = !$('[data-tabelle="loops"]').hidden;
@@ -28,7 +31,7 @@ export function bindeReiter() {
     if (document.body.classList.contains('lib-zu')) schublade(true);   // Reiter bei eingeklappter Schublade: aufklappen statt still nichts zeigen
     for (const x of $$('[data-reiter]')) x.classList.toggle('an', x === b);
     for (const t of $$('[data-tabelle]')) t.hidden = t.dataset.tabelle !== b.dataset.reiter;
-    if (b.dataset.reiter === 'loops') ladeLoops(); else if (b.dataset.reiter === 'library') { if (!stz.treffer.length) { stoebernLaden(); ladeBaum(); } zeigeReiterInfo(); $('#lib-suche').focus({ preventScroll: true }); } else if (b.dataset.reiter === 'sets') { ladeSetListe(); zeigeReiterInfo(); } else zeigeReiterInfo();
+    if (b.dataset.reiter === 'loops') ladeLoops(); else if (b.dataset.reiter === 'library') { if (!stz.treffer.length) { stoebernLaden(); ladeBaum(); } zeigeReiterInfo(); $('#lib-suche').focus({ preventScroll: true }); } else if (b.dataset.reiter === 'sets') { ladeSetListe(); zeigeReiterInfo(); } else if (b.dataset.reiter === 'history') { loadHistory(); zeigeReiterInfo(); } else zeigeReiterInfo();
   });
 }
 
@@ -53,6 +56,13 @@ function schublade(auf, merken = location.hash !== '#controller') {
   $('#schublade').textContent = auf ? '▾' : '▸';
   if (merken) try { localStorage.setItem('djk-lib', auf ? 'auf' : 'zu'); } catch { /* ohne Speicher: nur jetzt */ }
 }
+/** Close the front device window of the live dock, if one is on screen. */
+function schliesseGeraetFenster() {
+  if (document.body.classList.contains('lib-zu')) return false;   // the drawer clips them away
+  const offen = [...document.querySelectorAll('#live-fenster [data-w="fenster"]')].filter((f) => f.getClientRects().length && f.querySelector('[data-w="fenster-zu"]'));
+  offen.sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex))[0]?.querySelector('[data-w="fenster-zu"]').click();
+  return offen.length > 0;
+}
 export function bindeSchublade() {
   $('#schublade').addEventListener('click', () => schublade(document.body.classList.contains('lib-zu')));
   $('#gross').addEventListener('click', () => gross(!document.body.classList.contains('lib-gross')));
@@ -63,6 +73,7 @@ export function bindeSchublade() {
     if (document.body.classList.contains('graph')) return;   // GRAPH has no library drawer either: L, G, S and Space would act on a hidden library
     if (document.body.classList.contains('tracker')) return;   // TRACKER has no library drawer; its grid owns L, G, S, Space, Escape and the arrows (tracker/grid_view.js)
     if (e.key === 'Escape' && istGeraeteseite()) { if (!lernen.wartet) { e.preventDefault(); setzeGeraeteseite(false); } return; }   // an armed learn: Escape only cancels that (listener in bindeEffekte); the production selection skips an Escape the page used   // the device page first, then the library branches below
+    if (document.body.classList.contains('werkbank')) return;   // STUDIO hides the drawer: its note grid keys would load, preview or add in the hidden library
     // LIBRARY > LOOPS: the arrow keys move the row, Enter loads the selected row (the same LOAD as the button)
     if (['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key) && !document.body.classList.contains('lib-zu') && !e.target.closest('select') && loopListeTaste(e)) { e.preventDefault(); return; }
     if (e.key === 'l' || e.key === 'L') schublade(document.body.classList.contains('lib-zu'));
@@ -78,6 +89,7 @@ export function bindeSchublade() {
       if (e.key === 'ArrowRight' && stz.hoert) { e.preventDefault(); vorhoerenSpringe(1); return; }
       if (e.key === 'ArrowLeft' && stz.hoert) { e.preventDefault(); vorhoerenSpringe(-1); return; }
     }
+    if (e.key === 'Escape' && schliesseGeraetFenster()) return;   // an open device window first; the drawer with its chips stays
     if (e.key === 'Escape') { if (document.body.classList.contains('lib-gross')) gross(false); else schublade(false); }
   });
   $('#suche').addEventListener('input', filtere);
@@ -112,18 +124,33 @@ export let werkbank = null;   // the workbench view (werkbank/werkbank.js), the 
 // The main window tells the page server which view it shows: the APC20 is the project mixer while it is PRODUCTION (areas/controller/pult_production.ts,
 // djk/hand_bruecke/apc_production.py). Only the main window (no address); the Remix, Controllers and device windows have one of their own.
 const istHauptfenster = () => (globalThis.location?.hash ?? '') === '';
-let gemeldeteAnsicht = null, gezeigteAnsicht = null, grossOffen = false;
+let gemeldeteAnsicht = null, gezeigteAnsicht = null, grossOffen = false, loopFenster = false;
 // While the loop deck pop-up is open the main window reports `studio` (the contract value the APC20 session mode follows: the grid launches cells);
 // on close it reports the view that shows again. A re-report (focus, 20 s interval) keeps saying `studio` while the pop-up is open.
+// A loop player window of its own (platz_window.js) does the same while it lives, only PRODUCTION goes first there.
 export const istGrossOffen = () => grossOffen;   // the browser's key B stays quiet while the pop-up is open
 export function setzeGrossOffen(offen) { grossOffen = !!offen; meldeAnsicht(); }
+export const loopFensterLebt = () => loopFenster;
+export function setzeLoopFenster(an) { if (loopFenster !== !!an) { loopFenster = !!an; if (zuletztVorn()) meldeAnsicht(); } }
+// Several main windows: only the one that has the focus repeats its view. While a loop player window lives the focus is in that window, which reports
+// nothing; then the main window that had it last repeats, and no other (two views repeating made the APC20 flip between DJ and PRODUCTION).
+const FENSTER_ID = `${Date.now()}-${Math.random()}`, VORN = 'djk-hauptfenster-vorn';
+const zuletztVorn = () => { try { const g = localStorage.getItem(VORN); return g === null || g === FENSTER_ID; } catch { return true; } };
+const merkeVorn = () => { if (istHauptfenster()) try { localStorage.setItem(VORN, FENSTER_ID); } catch { /* without storage every window counts */ } };
+export function bindeHauptfenster() {
+  merkeVorn();
+  window.addEventListener('focus', () => { merkeVorn(); meldeAnsicht(undefined, true); });
+  window.addEventListener('pagehide', () => { try { if (localStorage.getItem(VORN) === FENSTER_ID) localStorage.removeItem(VORN); } catch { /* nothing stored */ } });
+  setInterval(() => { if (document.hasFocus() || (loopFenster && zuletztVorn())) meldeAnsicht(undefined, true); }, 20000);
+}
 export function meldeAnsicht(a = gezeigteAnsicht, erneut = false) {
-  if (grossOffen && a) a = 'studio';
+  if (a && (grossOffen || (loopFenster && a !== 'produktion'))) a = 'studio';
   if (!a || !istHauptfenster() || (a === gemeldeteAnsicht && !erneut)) return;
   gemeldeteAnsicht = a;
   try { void fetch('/controller/ansicht', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ansicht: a }) }).catch(() => { gemeldeteAnsicht = null; }); } catch { gemeldeteAnsicht = null; }
 }
 export function setzeAnsicht(a, merken = true) {
+  if (platzFensterAn) a = 'dj';   // a window of one place never turns into another view
   setzeGeraeteseite(false);   // the layer sits on the page of one view; another view never keeps it
   for (const k of ['produktion', 'werkbank', 'tracker', 'graph']) document.body.classList.toggle(k, a === k);
   for (const b of $$('[data-ansicht]')) { const an = b.dataset.ansicht === a; b.classList.toggle('an', an); b.setAttribute('aria-pressed', String(an)); }
@@ -169,7 +196,7 @@ export function bindeAnsicht() {
   // The Remix window (#remix) is a page instance of its own that shows only the Remix plate of the DJ page. It shares localStorage with the main
   // window: with STUDIO or PRODUCTION remembered there it showed that whole view instead of the plate (found 2026-11-16). It always takes the DJ view
   // and never writes the remembered one.
-  if (location.hash === '#remix') { setzeAnsicht('dj', false); return; }
+  if (location.hash === '#remix' || platzFensterAn) { setzeAnsicht('dj', false); return; }
   let a = 'dj';
   try { const g = localStorage.getItem('djk-ansicht'); a = ANSICHTEN.includes(g) ? g : 'dj'; } catch { /* Vorgabe */ }
   setzeAnsicht(a);

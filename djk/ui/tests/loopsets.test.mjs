@@ -48,16 +48,25 @@ test('save overwrites the same name atomically and keeps the old set when saving
   await z.fuelle(['groove']);
   await z.speichern({ name: 'x' });
   await z.fuelle(['long']);
-  assert.equal((await z.speichern({ name: 'x' })).code, 200);
+  const b = await z.speichern({ name: 'x' });
+  assert.deepEqual([b.code, b.j], [200, { ok: true, name: 'x', ersetzt: true }]);
   assert.equal(z.sets.liste().j.sets[0].zellen, 2);
-  assert.deepEqual(KOMPLETT(z), ['x']);
+  // the replaced set lies whole in the bin of the store, set.json and audio
+  assert.deepEqual(KOMPLETT(z), ['.papierkorb', 'x']);
+  const korb = path.join(z.store, '.papierkorb');
+  const [alt] = fs.readdirSync(korb);
+  assert.match(alt, /^x-/);
+  const war = JSON.parse(fs.readFileSync(path.join(korb, alt, 'set.json'), 'utf8'));
+  assert.equal(war.spuren[0].zellen.filter(Boolean).length, 1);
+  assert.ok(fs.statSync(path.join(korb, alt, war.spuren[0].zellen[0].datei)).size > 0);
   // a cell whose audio is gone from the project: refused, the stored set stays as it was, no temp folder
   const c = z.zelle(1, 2);
   fs.rmSync(path.join(z.ordner(), c.pfad_hinweis));
   const f = await z.speichern({ name: 'x' });
   assert.deepEqual([f.code, f.j.grund], [409, 'audio_fehlt']);
   assert.equal(z.sets.liste().j.sets[0].zellen, 2);
-  assert.deepEqual(KOMPLETT(z), ['x']);
+  assert.deepEqual(KOMPLETT(z), ['.papierkorb', 'x']);
+  assert.equal(fs.readdirSync(korb).length, 1);
 });
 
 test('load into an empty and a filled player; one undo restores the old cells', async (t) => {

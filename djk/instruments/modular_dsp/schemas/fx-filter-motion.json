@@ -1,0 +1,270 @@
+{
+ "machine": "fx-filter-motion",
+ "schemas": {
+  "fx-filter-motion.s1": {
+   "extends": "pan_steps",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "s1": {
+     "label": "1",
+     "kind": "continuous",
+     "note": "Step 1 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s2": {
+     "label": "2",
+     "kind": "continuous",
+     "note": "Step 2 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s3": {
+     "label": "3",
+     "kind": "continuous",
+     "note": "Step 3 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s4": {
+     "label": "4",
+     "kind": "continuous",
+     "note": "Step 4 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s5": {
+     "label": "5",
+     "kind": "continuous",
+     "note": "Step 5 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s6": {
+     "label": "6",
+     "kind": "continuous",
+     "note": "Step 6 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s7": {
+     "label": "7",
+     "kind": "continuous",
+     "note": "Step 7 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s8": {
+     "label": "8",
+     "kind": "continuous",
+     "note": "Step 8 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    }
+   }
+  },
+  "fx-filter-motion.s2": {
+   "extends": "pan_steps",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "s9": {
+     "label": "9",
+     "kind": "continuous",
+     "note": "Step 9 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s10": {
+     "label": "10",
+     "kind": "continuous",
+     "note": "Step 10 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s11": {
+     "label": "11",
+     "kind": "continuous",
+     "note": "Step 11 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s12": {
+     "label": "12",
+     "kind": "continuous",
+     "note": "Step 12 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s13": {
+     "label": "13",
+     "kind": "continuous",
+     "note": "Step 13 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s14": {
+     "label": "14",
+     "kind": "continuous",
+     "note": "Step 14 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s15": {
+     "label": "15",
+     "kind": "continuous",
+     "note": "Step 15 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    },
+    "s16": {
+     "label": "16",
+     "kind": "continuous",
+     "note": "Step 16 of the pattern: how far it opens the filter, and with Gate how loud it is"
+    }
+   }
+  },
+  "fx-filter-motion.filter": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "cutoff": {
+     "label": "Cutoff",
+     "kind": "continuous",
+     "note": "Where the filter sits under the pattern; every step opens it from here",
+     "role": "play",
+     "prio": 1,
+     "short": "CUTOFF"
+    },
+    "reso": {
+     "label": "Resonance",
+     "kind": "continuous",
+     "note": "Emphasis at the cutoff; high values make every step speak, near the top it rings",
+     "role": "play",
+     "prio": 2,
+     "short": "RESONANCE"
+    },
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "note": "Saturation behind the filter; thicker and rounder, tames resonant peaks",
+     "role": "play",
+     "prio": 8,
+     "short": "DRIVE"
+    },
+    "type": {
+     "label": "Type",
+     "kind": "stages",
+     "note": "Filter circuit: two ladders, a softer state variable or a band pass",
+     "display": "select",
+     "steps": 4
+    }
+   }
+  },
+  "fx-filter-motion.pattern": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "depth": {
+     "label": "Depth",
+     "kind": "continuous",
+     "note": "How far the drawn steps open the filter, in semitones above the cutoff",
+     "role": "play",
+     "prio": 3,
+     "short": "DEPTH"
+    },
+    "gate": {
+     "label": "Gate",
+     "kind": "continuous",
+     "note": "The same steps also set the volume; at full, low steps fall silent",
+     "role": "play",
+     "prio": 6,
+     "short": "GATE"
+    },
+    "glide": {
+     "label": "Glide",
+     "kind": "continuous",
+     "note": "How softly one step slides into the next; at zero it jumps",
+     "role": "play",
+     "prio": 7,
+     "short": "GLIDE"
+    },
+    "rate": {
+     "label": "Step length",
+     "kind": "stages",
+     "note": "Length of one step: an eighth, a sixteenth or a sixteenth triplet",
+     "display": "select",
+     "steps": 3
+    },
+    "length": {
+     "label": "Steps",
+     "kind": "stages",
+     "note": "How many steps play before the pattern starts over, from 3 to 16",
+     "display": "knob",
+     "steps": 14
+    }
+   }
+  },
+  "fx-filter-motion.ride": {
+   "extends": "envelope",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "ride": {
+     "label": "Ride",
+     "kind": "switch",
+     "note": "On starts a long opening at the next bar line; off closes it at once",
+     "role": "play",
+     "prio": 4,
+     "short": "RIDE"
+    },
+    "rdepth": {
+     "label": "Ride depth",
+     "kind": "continuous",
+     "note": "How far the ride has opened the filter when it reaches the top",
+     "role": "play",
+     "prio": 5,
+     "short": "RIDE DEPTH"
+    },
+    "rreso": {
+     "label": "Ride reso",
+     "kind": "continuous",
+     "note": "Resonance the ride adds on its way up"
+    },
+    "rbars": {
+     "label": "Ride bars",
+     "kind": "stages",
+     "note": "How many bars the ride takes to reach the top",
+     "display": "select",
+     "steps": 6
+    },
+    "rmode": {
+     "label": "Ride mode",
+     "kind": "stages",
+     "note": "Once climbs and stays; Loop starts over; Up/down climbs and falls",
+     "display": "select",
+     "steps": 3
+    }
+   }
+  },
+  "fx-filter-motion.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "note": "Balance of dry and filtered sound; at zero the signal is untouched",
+     "role": "play",
+     "prio": 9,
+     "short": "MIX"
+    },
+    "output": {
+     "label": "Output",
+     "kind": "continuous",
+     "note": "Level behind the effect, to match the loudness with the effect off"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "s1": {
+   "schema": "fx-filter-motion.s1"
+  },
+  "s2": {
+   "schema": "fx-filter-motion.s2"
+  },
+  "filter": {
+   "schema": "fx-filter-motion.filter"
+  },
+  "pattern": {
+   "schema": "fx-filter-motion.pattern"
+  },
+  "ride": {
+   "schema": "fx-filter-motion.ride"
+  },
+  "outsec": {
+   "schema": "fx-filter-motion.outsec"
+  }
+ }
+}

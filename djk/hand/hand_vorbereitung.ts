@@ -95,6 +95,24 @@ const nein = (text: string): { code: number; j: Json } => fehlerAntwort(400, 'ar
 const nameOk = (x: unknown): x is string => typeof x === 'string' && x.length >= 1 && x.length <= NAME_MAX && !x.includes('/') && !/^[-\s]/.test(x);
 
 export const WERKZEUGE_VORBEREITUNG: Werkzeug[] = [
+  { name: 'bibliothek_nml',
+    description: 'Take over the collection of another DJ program from its collection.nml file (cues, loops, playlists, keys, comments, ratings). '
+      + 'Without uebernehmen: only reads {pfad} and answers what is in it (tracks, found = in the library here, elsewhere, cues, loops, playlists, broken, '
+      + 'sentence); nothing is written. With uebernehmen true (after the human said so): takes it over. Playlists and 4 and 5 star tracks become '
+      + 'collections, keys and short comments fill empty tags, cues and loops land on our grid when the hot cues of a prepared track are read. '
+      + 'Nothing set here is overwritten; reading the same file again adds only what is new. Tracks are matched by file name, size and length. '
+      + 'Refusals: not_a_collection_file (400), pfad_fehlt (404), pfad_ausserhalb (403: only below home, /media/<user> and /mnt), nml_too_large (413).',
+    inputSchema: { type: 'object', required: ['pfad'], properties: {
+      pfad: { type: 'string', minLength: 1, description: 'absolute path of the collection.nml file on this machine' },
+      uebernehmen: { type: 'boolean', description: 'true: take it over; default false: only say what is in it' } },
+      additionalProperties: false },
+    lauf: async (p) => {
+      const { pfad, uebernehmen } = p as { pfad?: unknown; uebernehmen?: unknown };
+      if (typeof pfad !== 'string' || pfad === '') return fehlerAntwort(400, 'argument_fehlt', 'bibliothek_nml needs pfad');
+      const read = await httpGrund('POST', '/nml/read', { pfad });
+      if (read.code !== 200 || uebernehmen !== true) return read;
+      return httpGrund('POST', '/nml/apply', { id: (read.j as { id?: unknown }).id });
+    } },
   { name: 'bibliothek_ordner',
     description: 'Folders of the media library (the tracks) and their scan. '
       + 'aktion dazu {pfad, name?, art?}: registers a folder (absolute path on this machine) as a source and reads its new tracks at once; '

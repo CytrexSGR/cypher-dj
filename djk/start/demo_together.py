@@ -14,17 +14,33 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 import numpy as np
 
 R = 8000
 
 
-def lies(pfad, ab_s, dauer_s):
-    roh = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(0.0, ab_s):.3f}", "-t", f"{dauer_s:.3f}", "-i", pfad,
+def lies(eingang, ab_s, dauer_s):
+    roh = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(0.0, ab_s):.3f}", "-t", f"{dauer_s:.3f}", *eingang,
                           "-map", "a:0", "-ac", "1", "-ar", str(R), "-f", "f32le", "-"], check=True,
                          capture_output=True).stdout
     return np.frombuffer(roh, dtype=np.float32)
+
+
+def aufnahme(wav, ordner):
+    """The ffmpeg input of the recording: the WAV itself, or its segments read as one. The recorder renames <stem>.wav to <stem>-01.wav
+    at the first cut and lists the files in <stem>.segmente.json. The list for ffmpeg is written into `ordner`; no audio is copied."""
+    liste = os.path.splitext(wav)[0] + ".segmente.json"
+    teile = json.load(open(liste))["segmente"] if os.path.exists(liste) else []
+    if not teile or (len(teile) == 1 and os.path.exists(wav)):
+        return ["-i", wav]
+    pfad = os.path.join(ordner, "teile.txt")
+    with open(pfad, "w") as f:
+        for t in teile:
+            datei = os.path.abspath(os.path.join(os.path.dirname(wav), t["datei"])).replace("'", "'\\''")
+            f.write(f"file '{datei}'\nduration {t['samples'] / 48000:.6f}\n")   # the durations make the joined input seekable
+    return ["-f", "concat", "-safe", "0", "-i", pfad]
 
 
 def dauer(pfad):
@@ -40,6 +56,11 @@ def dauer(pfad):
 
 
 def main():
+    with tempfile.TemporaryDirectory() as ordner:
+        return zusammen(ordner)
+
+
+def zusammen(ordner):
     ap = argparse.ArgumentParser()
     ap.add_argument("video")
     ap.add_argument("wav")
@@ -61,9 +82,10 @@ def main():
     v_dauer = dauer(a.video)
     fenster = min(a.fenster, max(2.0, v_dauer - 2.0))
     v_ab = min(5.0, max(0.0, v_dauer - fenster - 1.0))
-    v = lies(a.video, v_ab, fenster)
+    v = lies(["-i", a.video], v_ab, fenster)
     w_ab = schaetz + v_ab - a.suche
-    w = lies(a.wav, w_ab, fenster + 2 * a.suche)
+    ton = aufnahme(a.wav, ordner)
+    w = lies(ton, w_ab, fenster + 2 * a.suche)
     w_ab = max(0.0, w_ab)
     if len(v) < R or len(w) < len(v) or float(np.max(np.abs(v))) < 1e-4:
         print(json.dumps({"fehler": "zu_wenig_signal", "video_s": len(v) / R, "wav_s": len(w) / R}))
@@ -90,10 +112,10 @@ def main():
         print(json.dumps(ergebnis))
         return 1
     if versatz_s >= 0:
-        audio = ["-ss", f"{versatz_s:.4f}", "-i", a.wav]
+        audio = ["-ss", f"{versatz_s:.4f}", *ton]
         filt = []
     else:
-        audio = ["-i", a.wav]
+        audio = ton
         ms = round(-versatz_s * 1000)
         filt = ["-af", f"adelay={ms}|{ms}"]
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", a.video, *audio, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",

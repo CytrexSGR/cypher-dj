@@ -212,15 +212,18 @@ test('master writes the group and the return', () => {
 
 test('kanalStand reads back what was written, unit and master', () => {
   const dflt = kanalStand(live(), 1, 1);
+  // unit 1 of an RB-338 (no kick by name, no drum machine) is the key of DUCK
+  const raum = { rev: -200, rev_free: true };
   assert.deepEqual(dflt, { fader_db: 0, pan: 0, mute: false, dist: 0, pcf: { an: false, modus: 'lp', freq: 2000, reso: 0.2 }, komp: 0, delay: -200,
-    delay_frei: true });
+    delay_frei: true, ...raum, duck: 0, duck_off: 'source' });
   const a = { fader_db: -4.5, pan: -0.5, mute: true, dist: 0.25, pcf: { an: true, modus: 'bp', freq: 1200, reso: 0.4 }, komp: 0.75, delay: -12 };
   const p = schreibe(live(), 1, a);
-  assert.deepEqual(kanalStand(p, 1, 1), { ...a, delay_frei: true });
+  assert.deepEqual(kanalStand(p, 1, 1), { ...a, delay_frei: true, ...raum, duck: 0, duck_off: 'source' });
   assert.equal(kanalStand(p, 1, 2).delay, -200, 'the other unit has no send');
   const m = { fader_db: -3, pan: 0.5, mute: false, dist: 0.5, pcf: { an: true, modus: 'hp', freq: 300, reso: 1 }, komp: 0.5, delay: -10, delay_fb: 0.5 };
   const q = schreibe(p, 'master', m);
-  assert.deepEqual(kanalStand(q, 1, 'master'), { ...m, delay_frei: true });
+  assert.deepEqual(kanalStand(q, 1, 'master'), { ...m, delay_frei: true, ...raum, rev_decay: 2, rev_lowcut: 200, rev_highcut: 6000, duck_from: 0,
+    duck_release: 0, duck_key: 1, duck_release_ms: Math.round(7500 / q.tempo_bpm), duck_tracks: 2 });
   assert.equal(kanalStand(live(), 1, 'master').delay_fb, 0.3889, 'no return: the default feedback of the delay');
 });
 

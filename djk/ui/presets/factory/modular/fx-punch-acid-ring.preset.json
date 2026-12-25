@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "name": "Punch / Acid Ring",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-punch",
+ "werte": {
+  "knob1": 0.5853,
+  "knob2": 0.85,
+  "knob3": 0.2,
+  "knob4": 0.55,
+  "knob5": 0.3,
+  "knob6": 1.0,
+  "knob9": 0.0,
+  "knob10": 0.0,
+  "knob11": 0.0,
+  "knob12": 0.0,
+  "knob13": 0.0,
+  "knob14": 0.0,
+  "knob15": 0.0,
+  "knob16": 0.0
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "bandpass",
+  "charakter": [
+   "metallic",
+   "bright",
+   "evolving"
+  ],
+  "genre": [
+   "acid",
+   "techno",
+   "hypnotic"
+  ],
+  "einsatz": [
+   "build",
+   "drop"
+  ],
+  "energie": 4,
+  "text": "For one figure that stays: strong resonance on the cuts and a long ringing comb, to be ridden with Freq while a button is down."
+ },
+ "tags": [
+  "fx-punch"
+ ],
+ "notiz": "Set by rendering against the repository drums at 132, 145 and 172 BPM (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

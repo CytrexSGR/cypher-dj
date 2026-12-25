@@ -135,6 +135,7 @@ def test_damaged_loop_json_is_reported_and_returns_4(tmp_path, monkeypatch, caps
                                                           if b["name"] == "starter-909-groove"])
     r = loops.baue_loops(wurzel)
     assert r == {"starter-909-groove": "beschaedigt"}
+    monkeypatch.setattr(starter_main.factory_loops, "baue", lambda *a, **k: {})
     assert starter_main.stufe_loops() == 4
     cap = capsys.readouterr()
     assert "kept loop starter-909-groove" not in cap.out

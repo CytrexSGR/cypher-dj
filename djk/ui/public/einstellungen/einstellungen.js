@@ -79,7 +79,7 @@ export function baueSeite({ doc, wurzel, api, speicher, zeit = { setze: (f, ms) 
       case 'headphones': {
         const outputs = await senkenHolen();
         const choices = headphoneChoices(headphones, outputs, audioOutput());
-        const s = h('select', { attr: { 'aria-label': m.titel } }, h('option', { text: 'Automatic (outputs 3 and 4 of the audio output, if it has them)', eig: { value: '' } }),
+        const s = h('select', { attr: { 'aria-label': m.titel } }, h('option', { text: 'Automatic (outputs 3 and 4 of the audio output, if it has them; not on surround)', eig: { value: '' } }),
           h('option', { text: 'No headphones', eig: { value: 'off' } }), ...choices.map((k) => h('option', { text: k.titel, eig: { value: k.name, disabled: k.disabled } })));
         if (m.wert && m.wert !== 'off' && !headphones.some((k) => k.name === m.wert)) s.append(h('option', { text: `${m.wert} (not available now)`, eig: { value: m.wert } }));
         s.value = m.wert ?? '';

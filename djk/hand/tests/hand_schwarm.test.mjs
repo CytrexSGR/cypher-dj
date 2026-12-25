@@ -69,7 +69,7 @@ test('the tool is listed, closed to unknown fields and bad values, and its text 
   for (const f of ['fuehrer', 'heim', 'zurueck', 'setze', 'unruhe', 'meidet_fuehrer', 'ferne', 'dichte', 'schwarm_laeuft', 'auto_aus', 'stille', 'verlauf']) assert.match(voll(w), new RegExp(f), f);
   assert.doesNotMatch(voll(w), /—/, 'no em dash');
   assert.equal(w.inputSchema.additionalProperties, false);
-  assert.deepEqual(w.inputSchema.properties.aktion.enum, ['start', 'setze', 'heim', 'zurueck', 'stopp', 'lage']);
+  assert.deepEqual(w.inputSchema.properties.aktion.enum, ['start', 'setze', 'heim', 'zurueck', 'stopp', 'lage', 'knopf']);
   assert.deepEqual(w.inputSchema.required, ['aktion']);
   // the hand refuses an unknown top-level field itself; value ranges are in the schema the client sees
   const r = await rufe(c, 'schwarm', { aktion: 'start', tempo: 1 });
@@ -83,6 +83,16 @@ test('the tool is listed, closed to unknown fields and bad values, and its text 
   assert.deepEqual(w.inputSchema.properties.takte.enum, [1, 2, 4, 8]);
   assert.deepEqual([w.inputSchema.properties.stimmen.minItems, w.inputSchema.properties.stimmen.maxItems], [1, 8]);
   assert.equal(gesehen.filter((g) => g.pfad === '/schwarm').length, 0, 'nothing reached the page');
+});
+
+test('aktion knopf turns the two knobs of the human over its own route', async (t) => {
+  const { c, gesehen } = await aufbau(t, () => [200, { ok: true, an: true }]);
+  const r = await rufe(c, 'schwarm', { aktion: 'knopf', menge: 0.4 });
+  assert.equal(r.fehler, false);
+  const g = gesehen.filter((x) => x.pfad === '/schwarm/knopf');
+  assert.equal(g.length, 1);
+  assert.equal(g[0].methode, 'POST');
+  assert.match(JSON.stringify(g[0].koerper), /menge/);
 });
 
 const STILLE = (schwarm) => (m, u) => {

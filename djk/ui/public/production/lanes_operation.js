@@ -252,14 +252,15 @@ export function bindeLanen(ctx) {
   };
   const geste = (t) => new LaneGeste({ lane: t.lane, zeile: t.z, beatZuX: (b) => beatZuX(st.ansicht, b), xZuBeat: (x) => xZuBeat(st.ansicht, x), raster: rasterBeats(st.raster, beatsProTakt(st.projekt?.taktart)),
     bereich: wahl.fuer(t.lane.id), zeichnen: zeichenModus.an });
-  let inLane = false;                         // the last press was in a lane row: Delete and Cut are the lane's then (audit PS-3)
+  let inLane = false;                         // the last press was in a lane: Delete and Cut are the lane's then (audit PS-3)
+  const CLIP_TASTEN = new Set(['a', 'v', 'd', 'e', 'j']);   // with Ctrl they select clips (all, pasted, copies, halves, glued): the keys are theirs again
   flaeche.addEventListener('pointerdown', (e) => {
     const t = laneAn(e);
-    // a press outside the lane rows (a clip, a ruler) ends the point selection and the range: Delete is then the clips'
-    if (!t) { if (e.button === 0) { auswahl = null; inLane = false; wahl.leere(); } return; }
+    // a press outside the lane rows (a clip, a ruler; a right press too, its menu pastes) ends the point selection and the range: Delete is then the clips'
+    if (!t) { if (e.button === 0 || e.button === 2) { auswahl = null; inLane = false; wahl.leere(); } return; }
     if (e.button !== 0) return;
     e.stopImmediatePropagation();
-    inLane = true;
+    inLane = !!t.lane;                                   // a row without a lane has nothing a key could act on
     auswahl = null;
     if (!t.lane) return;
     const schutz = laneSchutz(t.lane);
@@ -324,7 +325,7 @@ export function bindeLanen(ctx) {
   ueber.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && wahl.taste('Escape')) { e.stopImmediatePropagation(); return; }
     const strg = e.ctrlKey || e.metaKey, taste = String(e.key).toLowerCase();
-    if (strg && taste === 'a') { inLane = false; auswahl = null; wahl.leere(); return; }   // Ctrl+A selects the clips: the keys are theirs again
+    if (strg && CLIP_TASTEN.has(taste)) { inLane = false; auswahl = null; wahl.leere(); return; }
     const weg = e.key === 'Delete' || e.key === 'Backspace', schnitt = strg && taste === 'x';
     if (!(weg || schnitt) || !(auswahl || inLane) || !st.projekt) return;
     e.preventDefault(); e.stopImmediatePropagation();   // the lane owns the key, also when nothing can go: it must not reach the clip handling and delete the selected clips

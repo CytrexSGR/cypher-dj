@@ -1,0 +1,165 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-tape-dub"
+ },
+ "title": "Tape Dub",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "tape",
+    "heads"
+   ],
+   [
+    "tone",
+    "out"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "tape",
+   "title": "TAPE",
+   "cols": 3,
+   "schema": "fx-tape-dub.tape",
+   "controls": [
+    {
+     "id": "time",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "beat"
+    },
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "send",
+     "type": "knob",
+     "label": "Send",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "heads",
+   "title": "HEADS",
+   "cols": 4,
+   "schema": "fx-tape-dub.heads",
+   "controls": [
+    {
+     "id": "heads",
+     "type": "selector",
+     "label": "Heads",
+     "bind": {
+      "param": "k4"
+     },
+     "options": [
+      "1",
+      "2",
+      "1+2",
+      "3",
+      "2+3",
+      "1+3",
+      "All"
+     ],
+     "default": 3,
+     "span": 3
+    },
+    {
+     "id": "wow",
+     "type": "knob",
+     "label": "Wow",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "tone",
+   "title": "TONE",
+   "cols": 3,
+   "schema": "fx-tape-dub.tone",
+   "controls": [
+    {
+     "id": "tone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "lowcut",
+     "type": "knob",
+     "label": "Low cut",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "out",
+   "title": "OUT",
+   "cols": 2,
+   "schema": "fx-tape-dub.out",
+   "controls": [
+    {
+     "id": "spring",
+     "type": "knob",
+     "label": "Spring",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

@@ -12,6 +12,7 @@ from page_url import SEITE  # CYPHERDJ_SEITE, else the page of CYPHERDJ_INSTANZ,
 QUELLE = {"x-djk-quelle": "andreas"}
 POST_TIMEOUT = 1.0
 STALE = 2.0   # seconds after which the last /uhr event no longer counts
+AUS_FRIST = 60.0   # seconds a note off that did not arrive is tried again
 
 
 class Netz:
@@ -25,6 +26,8 @@ class Netz:
         self._ende = threading.Event()
         self.uhr = Uhr()
         self.lage = Lage(self)
+        self._offen = {}              # (platz, spur, ton) -> (off not yet delivered, give up at)
+        self._naechster_versuch = 0.0
         self._faden = threading.Thread(target=self._sender, daemon=True)
         self._faden.start()
 
@@ -50,17 +53,24 @@ class Netz:
         """One page of knobs of a machine track: names, values, printed texts."""
         return self._get(f"/maschine/knoepfe?platz={platz}&spur={spur}&slot={slot}&seite={seite}")
 
+    def pads(self, platz):
+        """How the pads of each track of the machine on `platz` are laid out."""
+        return self._get(f"/maschine/pads?platz={platz}")
+
+    def harmonie(self):
+        return self._get("/harmonie")
+
     # -- writes ----------------------------------------------------------------------------------------------------
-    def post(self, pfad, body):
+    def post(self, pfad, body, timeout=POST_TIMEOUT):
         """Synchronous POST with a short timeout; returns the JSON answer, raises on a transport error or an HTTP error status."""
         req = urllib.request.Request(self.basis + pfad, data=json.dumps(body).encode(), method="POST",
                                      headers={"content-type": "application/json", **QUELLE})
-        with urllib.request.urlopen(req, timeout=POST_TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read() or b"{}")
 
-    def note(self, platz, spur, ton, vel):
-        """Queue one note for /maschine/note; the sender thread posts them in order."""
-        self._q.put((platz, spur, ton, vel))
+    def note(self, platz, spur, ton, vel, repeat=None):
+        """Queue one note for /maschine/note; the sender thread posts them in order. `repeat` = the spacing of a roll in beats, 0 ends it."""
+        self._q.put((platz, spur, ton, vel) if repeat is None else (platz, spur, ton, vel, repeat))
 
     def _senden(self, daten):
         self._verbindung.request("POST", "/maschine/note", body=daten, headers={"content-type": "application/json", **QUELLE})
@@ -69,26 +79,54 @@ class Netz:
         if r.status >= 400:
             raise OSError(f"HTTP {r.status}")
 
+    def _einmal(self, item):
+        """One note to the server; True when it arrived. A broken persistent connection is opened anew once."""
+        felder = dict(zip(("platz", "spur", "ton", "vel", "repeat"), item))
+        daten = json.dumps(felder).encode()
+        try:
+            try:
+                self._senden(daten)
+            except (http.client.HTTPException, ConnectionError, OSError):
+                self._verbindung.close()   # broken persistent connection: reconnect once
+                self._senden(daten)
+            return True
+        except Exception as e:
+            self.log("MK2: note not sent", *item, e)
+            self._verbindung.close()
+            return False
+
+    def _schicke(self, item):
+        """A lost note on stays lost (it would sound late); a lost off is tried again until it arrives, so no key hangs after a restart of the page."""
+        schluessel = item[:3]
+        aus = item[3] == 0 or item[4:] == (0,)
+        if self._einmal(item):
+            self._offen.pop(schluessel, None)
+        elif aus:
+            self._offen[schluessel] = (item, time.monotonic() + AUS_FRIST)
+
+    def _nachholen(self):
+        jetzt = time.monotonic()
+        if not self._offen or jetzt < self._naechster_versuch:
+            return
+        self._naechster_versuch = jetzt + 1.0
+        for schluessel, (item, bis) in list(self._offen.items()):
+            if self._einmal(item) or jetzt > bis:
+                self._offen.pop(schluessel, None)
+
     def _sender(self):
-        while not self._ende.is_set():
+        while True:
             try:
-                platz, spur, ton, vel = self._q.get(timeout=0.2)
+                item = self._q.get(timeout=0.05 if self._ende.is_set() else 0.2)
             except queue.Empty:
+                if self._ende.is_set():   # everything queued is out: the offs of a closing box arrive
+                    return
+                self._nachholen()
                 continue
-            daten = json.dumps({"platz": platz, "spur": spur, "ton": ton, "vel": vel}).encode()
-            try:
-                try:
-                    self._senden(daten)
-                except (http.client.HTTPException, ConnectionError, OSError):
-                    self._verbindung.close()   # broken persistent connection: reconnect once
-                    self._senden(daten)
-            except Exception as e:
-                self.log("MK2: note not sent", platz, spur, ton, vel, e)
-                self._verbindung.close()
+            self._schicke(item)
 
     def schliessen(self):
         self._ende.set()
-        self._faden.join(1.0)
+        self._faden.join(2.0)
         self._verbindung.close()
 
 
@@ -106,6 +144,10 @@ class Uhr:
         if z is None or jetzt - z[2] > STALE:
             return None
         return z[0] + (jetzt - z[2]) * z[1] / 60.0
+
+    def bpm(self, jetzt):
+        z = self.letzte
+        return None if z is None or jetzt - z[2] > STALE or z[1] <= 0 else z[1]
 
     def strom(self, stop, basis=SEITE):
         while not stop.is_set():
@@ -138,11 +180,41 @@ class Lage:
         self.netz = netz
         self._lock = threading.Lock()
         self._stand = self._fokus_spur = self._projekt = None
-        self._rev = None
+        self._rev = self._slug = None
         self._naechst_stand = self._naechst_fokus = 0.0
         self._wunsch, self._eilig = None, False
         self._knoepfe = None      # (wished key, answer or None, time it was asked)
         self._knopf_gefragt = 0.0
+        self._pads_platz = None
+        self._pads = None          # (platz, answer of /maschine/pads)
+        self._harmonie = None
+        self._naechst_pads = 0.0
+
+    def pads_wunsch(self, platz):
+        """The machine place whose pad layouts are wanted."""
+        with self._lock:
+            if platz != self._pads_platz:
+                self._pads_platz, self._naechst_pads = platz, 0.0
+
+    def _pads_schritt(self, jetzt):
+        """The layouts follow the tracks of the place (and the slice mode of a TAKT voice); the key follows the harmony lane."""
+        with self._lock:
+            platz, faellig = self._pads_platz, jetzt >= self._naechst_pads
+        if platz is None or not faellig:
+            return
+        self._naechst_pads = jetzt + 1.0
+        try:
+            antwort = self.netz.pads(platz)
+        except Exception:
+            antwort = None
+        try:
+            harmonie = self.netz.harmonie()
+        except Exception:
+            harmonie = None
+        with self._lock:
+            if antwort is not None:
+                self._pads = (platz, antwort)
+            self._harmonie = harmonie
 
     def knopf_wunsch(self, key, eilig=False):
         """(platz, spur, slot, seite) whose knobs are wanted, or None."""
@@ -151,7 +223,8 @@ class Lage:
 
     def sicht(self):
         with self._lock:
-            return {"stand": self._stand, "fokus_spur_id": self._fokus_spur, "projekt": self._projekt, "knoepfe": self._knoepfe}
+            return {"stand": self._stand, "fokus_spur_id": self._fokus_spur, "projekt": self._projekt, "knoepfe": self._knoepfe,
+                    "pads": self._pads, "harmonie": self._harmonie, "slug": self._slug}
 
     def _knopf_schritt(self, jetzt):
         with self._lock:
@@ -179,14 +252,18 @@ class Lage:
                 pass
             try:
                 r = self.netz.rev() or {}
+                with self._lock:
+                    self._slug = r.get("slug")
                 marke = (r.get("slug"), r.get("rev"))
                 if marke != self._rev:
                     p = self.netz.projekt()   # {slug, projekt: {...}, kern, ...}: the box reads the inner project
                     with self._lock:
                         self._projekt = (p or {}).get("projekt")
+                        self._naechst_pads = 0.0
                     self._rev = marke
             except Exception:
                 pass
+        self._pads_schritt(jetzt)
         if jetzt >= self._naechst_fokus:
             self._naechst_fokus = jetzt + 1.0
             try:

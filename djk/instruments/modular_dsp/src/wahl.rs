@@ -58,6 +58,14 @@ impl Stimme {
         *self = Stimme::default();
     }
 
+    /// Switch mode: the state as the next sample finds it. After `springen` it holds no position until that sample; a catch-up that
+    /// reads the selector before then (`programm/nachholen.rs`) takes the one the input asks for, not candidate 1.
+    pub(crate) fn eingerastet(&self, e: &Einstellung, wahl: f32) -> Stimme {
+        let mut s = *self;
+        if !s.gesetzt { s.aktualisiere(e, wahl); }
+        s
+    }
+
     /// Switch mode: the weights are crossfading right now. While false, a sample with unchanged inputs changes nothing.
     #[inline]
     pub(crate) fn blendet(&self) -> bool { self.blendet }

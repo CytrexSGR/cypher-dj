@@ -29,6 +29,10 @@ const gleichInJederWiederholung = (h, loop, P) => {
   }
 };
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+const { formPunkte } = await import('../public/seq_logic.js');
+const { hkPunktePruefung } = await import('../project/envelope.ts');
+
 test('LENGTH 1 -> 2 keeps a linked PITCH step lock sounding as bar 1 in bar 2', () => {
   const clip = clipMit([{ ziel: 'geraet.k3', punkte: pitchPunkte(new Map([[0, 5 / 24]]), 16) }]);   // +5 st on step 0 only
   const { befehle } = laengeKlickBefehle(projekt(clip), 2);
@@ -75,8 +79,6 @@ test('LENGTH sends no envelope for a shortening, an unlinked envelope, one that 
 
 // An envelope that closes at the old loop end (SEQ shapes sinus, dreieck, saege, saege_ab, rampe, or a drawn one) is copied as well: the closing point stays the end
 // of bar 1, every copy starts at k * P (two points at that beat, the model allows two) and ends with its own closing point.
-const { formPunkte } = await import('../public/seq_logic.js');
-const { hkPunktePruefung } = await import('../project/envelope.ts');
 const proBeat = (punkte) => { const n = new Map(); for (const q of punkte) n.set(q.beat, (n.get(q.beat) ?? 0) + 1); return Math.max(...n.values()); };
 const gleichInJederWiederholungFein = (h, loop, P) => {
   for (let b = 0; b < P - 1e-9; b += 0.125) for (let k = 1; k * P < loop - 1e-9; k++) {

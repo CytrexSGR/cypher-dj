@@ -13,7 +13,7 @@ import { mitEinzelheit } from './output_controls.ts';
 import type { KlangRundeAbhaengig } from './sound_runde.ts';
 import type { TaktZugang } from './sound_bar.ts';
 import { analysiereImWerk } from './sound_analysis.ts';
-import { graphenOrdner } from '../../graphs.ts';
+import { graphTitel, graphenOrdner } from '../../graphs.ts';
 import { FADER_MAX, FADER_MIN, sucheSpur, type Insert, type Projekt, type Spur } from '../../project/model.ts';
 import type { ReglerAenderung } from '../../project/commands_helpers.ts';
 import type { Quelle } from '../../project/history.ts';
@@ -294,7 +294,7 @@ export class KlangStation {
       const gName = (s.geraet as { graph: string }).graph;
       try { trackGraph = JSON.parse(fs.readFileSync(path.join(this.ordner(), `${gName}.json`), 'utf8')) as BkGraph; } catch { /* the check below reports it */ }
       if (trackGraph) {
-        const passt = bauwegPasst(pfad, { graph: trackGraph, graphName: gName, spurName: s.name,
+        const passt = bauwegPasst(pfad, { graph: trackGraph, graphName: graphTitel(gName), spurName: s.name,
           offen: new Set(pfad.stationen.filter((x) => !bereits.has(x.id)).map((x) => x.id)) });
         if (passt) fehl('bauweg_passt_nicht', 'this build path does not fit the graph of this track', passt);
       }

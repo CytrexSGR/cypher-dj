@@ -1,7 +1,7 @@
 // Loop deck K5: the launcher follows snapshot swaps by track id, ends with /k/set/neu, unload and KI stop, and counts lost receipts.
 // 128 BPM: 22 500 samples per beat; 4-beat cells of 90 000 frames. Blocks of 256. The track buses (spur_bus_l 0..3) are recorded per block.
 //   1  tracks reordered (nr 1 -> 4): the playing voice continues bit-equal in the bus of the new index, stand shows the same cell
-//   2  the track is gone from the new snapshot (or has no cells left): its voice ends at the swap sample with no fade tail, the state is gone
+//   2  the track is gone from the new snapshot: its voice ends at the swap sample with no fade tail, the state is gone. 2b: a track that keeps its id without cells plays on
 //   3  the playing cell replaced by other audio: the old audio plays on, verwaist; a new launch of that index plays the new audio
 //   4  the playing cell cleared: plays on, verwaist
 //   5  pending start whose cell is cleared by the swap: the track stops at ab_beat
@@ -30,7 +30,8 @@
 bool g_waechter = false;
 
 namespace cdj {
-struct ArrPruefZugang {   // friend of Arrangement: the cell copy of the current voice of a deck track
+struct ArrPruefZugang {   // friend of Arrangement: the cell copy of the current voice of a deck track, and the effect slot of a track index
+  static int fx_slot(const Arrangement& a, int i) { return a.fx_slot_[i]; }
   static const ArrZelle* stimme_z(const Arrangement& a, uint64_t kennung) {
     for (const auto& t : a.ls_)
       if (t.belegt && t.kennung == kennung)
@@ -219,16 +220,24 @@ int main() {
     PRUEF(stand(x.t.arr, st) == 0);
     PRUEF(x.t.arr.launch_stimmen() == 0);
   }
-  {  // 2b: the track keeps its id but has no cell left (n_zellen 0): it is gone for the launcher too, no tail
+  {  // 2b: the track keeps its id but has no cell left (n_zellen 0, a set without a cell on it): the playing loop goes on as an orphan and keeps its effect slot
     Lauf x;
     x.t.laden(bauen({{1, "s1", {zelle(*g50)}}}));
     PRUEF(x.t.arr.launch_start(ID, 1, 0.0, 0.0, 1, false) == LaunchGrund::ok);
     x.bis(2 * SPB);
     const int64_t s = x.t.s;
+    const int slot = cdj::ArrPruefZugang::fx_slot(x.t.arr, 0);
     x.t.laden(bauen({{1, "s1", {}}}));
     x.bis(s + 4 * BLK);
     PRUEF_NAH(x.at(0, s - 1), 0.5, 1e-6);
-    PRUEF(x.spitze(0, s, s + 4 * BLK) == 0.0f);
+    PRUEF_NAH(x.at(0, s), 0.5, 1e-6);
+    PRUEF_NAH(x.at(0, s + 4 * BLK - 1), 0.5, 1e-6);
+    PRUEF(slot >= 0 && cdj::ArrPruefZugang::fx_slot(x.t.arr, 0) == slot);
+    LaunchStand st[8];
+    PRUEF(stand(x.t.arr, st) == 1 && st[0].zelle == 1 && st[0].verwaist && st[0].kennung == ID);
+    PRUEF(x.t.arr.launch_stopp(ID, 3.0, 2, false) == LaunchGrund::ok);
+    x.bis(4 * SPB);
+    PRUEF(x.spitze(0, 3 * SPB + 4 * BLK, 4 * SPB) == 0.0f);
     PRUEF(x.t.arr.launch_stimmen() == 0);
   }
   {  // 3: cell replaced

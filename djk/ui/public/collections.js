@@ -97,7 +97,7 @@ export function kollektionenHtml(z) {
     + `${o.autor === 'cypher' ? '<span class="koll-autor">by Cypher</span>' : ''}`
     + (istFest(o.slug) ? '' : '<button data-koll-aktion="umbenennen">RENAME</button><button data-koll-aktion="loeschen">DELETE</button>') + '</div>'
     + (o.zeilen.length ? `<ul class="koll-posten">${o.zeilen.map(zeile).join('')}</ul>`
-      : '<p class="koll-leer">Empty. Right click a row in LIBRARY, PRESETS or DEVICES to add it here.</p>');
+      : '<p class="koll-leer">Empty. Right click a row in LIBRARY, PRESETS or INSTRUMENTS AND EFFECTS to add it here.</p>');
 }
 
 // ---- T8.3 context menu ----

@@ -202,6 +202,7 @@ def test_lage_fetches_the_project_again_only_when_the_rev_changes():
         assert [g[0] for g in s.gets].count("/proj/aktuell") == 1
         sicht = lage.sicht()
         assert sicht["fokus_spur_id"] == "a" and sicht["stand"]["2"]["typ"] == "takt16" and sicht["projekt"]["rev"] == 1
+        assert sicht["slug"] == "p"   # which project the stand belongs to (the SOLO memory is kept per project)
         rev["v"] = 2
         lage.schritt(2.0)
         assert [g[0] for g in s.gets].count("/proj/aktuell") == 2

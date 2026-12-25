@@ -11,6 +11,7 @@
 // SHUFFLE keeps the cell before it (place + unit + slot); the knobs of the cell stay as the hand left them; recorded passes stay with UNDO PASS.
 // Knobs: while dragged, `ctx.live(key, value, nr)` (optional, one call per move) lets the sound follow; the cell (`regler`) is written once at gesture end.
 import { el } from '../page_state.js';
+import { cueMarke, cueMusterKlick } from '../cue.js';
 import { baueLaengenWahl, zeigeLaenge, gewaehlteLaenge } from './length_choice.js';
 import { knopf } from '../session/strip.js';
 import { starteTakt } from '../session/waves.js';
@@ -86,8 +87,8 @@ export function baueRbEinheit(slot, ctx, nr) {
   const kopie = baueMusterTasten({ klasse: 'rb-kopie tb', beiAn: () => kette.escape(), beiAenderung: () => zeichne(),
     sende: (daten) => {
       // CLEAR or COPY onto a pattern of this unit: the cell before it is kept for UNDO (taken out again when the server refuses)
-      const zurueck = merkeMuster(daten.aktion === 'leeren' ? daten.muster : daten.nach, daten.aktion);
-      return Promise.resolve(ctx.sende('/maschine/muster', { platz: ctx.platz, ...daten, spur: nr, nach_spur: nr })).then((r) => { if (!r?.ok) zurueck?.(); return r; });
+      const beantwortet = merkeMuster(daten.aktion === 'leeren' ? daten.muster : daten.nach, daten.aktion);
+      return Promise.resolve(ctx.sende('/maschine/muster', { platz: ctx.platz, ...daten, spur: nr, nach_spur: nr })).then((r) => { beantwortet?.(r); return r; });
     },
     markiere: (r) => bankTasten?.forEach((b, i) => b.classList.toggle('quelle', r === i + 1)) });
   kopie.leeren.classList.add('rb-leeren', 'tb-gefahr');
@@ -96,7 +97,7 @@ export function baueRbEinheit(slot, ctx, nr) {
     const r = i + 1, b = taste('rb-muster tb tb-fuellt', String(r), `Pattern ${r} of unit ${nr}`);
     b.dataset.muster = String(r);
     b.addEventListener('click', (e) => {
-      if (kopie.nimm(r) || kette.nimm(r)) return;
+      if (kopie.nimm(r) || kette.nimm(r) || cueMusterKlick(e, ctx, r, ansichtEinheit()?.muster?.[i]?.zustand ?? 'leer', nr)) return;
       const zustand = ansichtEinheit()?.muster?.[i]?.zustand ?? 'leer';
       const startet = !e?.shiftKey && zustand !== 'leer';
       einheitSeite().gewaehlt = startet ? null : r;   // a launch hands the edit target to the play state; shift or an empty key pins
@@ -289,12 +290,11 @@ export function baueRbEinheit(slot, ctx, nr) {
     const z = verlauf[art](vKey(), zelleJetzt(), () => neueZelle(schritteAusZelle(null, 16)));
     if (z) schreibeZelle(z, { verlauf: false });
   }
-  // COPY / CLEAR of pattern `slot` of this unit (the server writes the cell): keep it for UNDO; returns the function that takes it back out, or null
+  // COPY / CLEAR of pattern `slot` of this unit (the server writes the cell): keep it for UNDO; returns what takes the answer of the request, or null
   function merkeMuster(slot, aktion) {
     const vorher = slot === mSlot() ? zelleJetzt() : (spurObjekt()?.mzellen?.[slot - 1] ?? null);
     if (aktion === 'leeren' && !vorher) return null;
-    const e = verlauf.merke(vKey(slot), vorher ?? null);
-    return () => verlauf.verwirf(vKey(slot), e);
+    return verlauf.merkeServer(vKey(slot), vorher ?? null);
   }
   // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y on the unit (not in a field, not while REC is lit)
   verlaufTasten(wurzel, { aus: () => ctx.projektUndo === true, bereit: (a) => !rec() && (a === 'zurueck' ? verlauf.kannZurueck(vKey()) : verlauf.kannVor(vKey())),
@@ -439,6 +439,7 @@ export function baueRbEinheit(slot, ctx, nr) {
       b.title = wartetAuf ? 'Your edit sounds from the next pass' : `Pattern ${i + 1} of unit ${nr}`;
       b.setAttribute('aria-pressed', String(m?.zustand === 'spielt'));
       if (m?.farbe) b.style.setProperty('--ma-farbe', m.farbe);
+      if (!ctx.keinCue) cueMarke(b, { maschine: { platz: ctx.platz, muster: i + 1, spur: nr } });
     });
     const z = zelleJetzt();
     const s = schritteAusZelle(z, zelleLaenge(z));

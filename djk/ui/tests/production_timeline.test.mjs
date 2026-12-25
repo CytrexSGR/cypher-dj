@@ -210,3 +210,10 @@ test('task 17: a clip shows its length in seconds, over the map', async () => {
   assert.equal(clipSekText(clip(60, 8), KARTE17, 120), '3.7 s');                       // 2 s at 120, then 0.46 + 1.29 s
   assert.equal(clipSekText(clip(60, 8), [{ beat: 66, bpm: 140 }], 120), '3.9 s');    // the step moved under the clip: 3 s, then 0.46 + 0.43 s
 });
+
+test('a new or newly opened project starts at bar 1 with the zoom kept; the same project keeps its place', async () => {
+  const { viewForProject } = await import('../public/production/timeline_operation.js');
+  const view = { beat0: 152, pxProBeat: 24 };
+  assert.deepEqual(viewForProject(view, true), { beat0: 0, pxProBeat: 24 });
+  assert.equal(viewForProject(view, false), view);
+});

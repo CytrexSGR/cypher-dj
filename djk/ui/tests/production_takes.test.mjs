@@ -15,6 +15,10 @@ const audioSpur = (id, extra = {}) => ({
 });
 const mitTakes = (id, n) => audioSpur(id, { takes: Array.from({ length: n }, (_, i) => ({ id: `t${i + 1}`, name: `Take ${i + 1}`, clips: [] })) });
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+const { installiere, El } = await import('./helpers/pages_mock.mjs');
+const { bindeKoepfe } = await import('../public/production/track_heads.js');
+
 test('T7 rows: 3 takes + open automation: order track, t1, t2, t3, automation; heights 64/40/40/40/48', () => {
   assert.equal(TAKE_HOEHE, 40);
   const st = { projekt: projektMit([mitTakes('s1', 3)]), takeOffen: new Set(['s1']) };
@@ -121,7 +125,6 @@ test('T7 audition: the body toggles the lit take off and any other on', () => {
 });
 
 // ---- the heads on the DOM stand-in ----
-const { installiere, El } = await import('./helpers/pages_mock.mjs');
 const baueKoepfe = (opt = {}) => {
   installiere();
   const gesendet = [], aenderungen = [], menues = [];
@@ -198,7 +201,6 @@ test('T7 heads: the heads follow the takes of the track and are reused, a remove
 });
 
 // ---- the heads in the head column: order and the T button ----
-const { bindeKoepfe } = await import('../public/production/track_heads.js');
 const koepfeAufbau = (st) => {
   installiere();
   const behaelter = new El('div');

@@ -94,10 +94,20 @@ the one machine of a workbench module (place 1; a second one is `platz_belegt`).
   a `platz`) with a `kette` of pattern numbers, or a `lauf` from `verlauf` for a live source. It makes one instrument track per sounding machine track in
   one undo step; chance, conditions, swing and retrigs are already rendered into notes; silent tracks are listed in the report and not created. It refuses
   the live project (`kein_produktionsprojekt`) and an empty history (`verlauf_leer`).
+- Each track of a machine has `rev` (into the hall of the machine) and `duck` (pumped by the kick or the chosen key track), set with
+  `maschine {aktion: "kanal"}`. The arrangement gets them as a hall return `REV <group>`, the sends and a keyed compressor per ducked
+  track; its release is fixed at the tempo of the song, so set it again after a tempo change. Fader, pan, mute and DELAY of the machine
+  strips are not carried over: mix them in the song. A key track that is muted in the machine therefore arrives audible, and the report
+  says so. To hide a key in the song, pull its fader down (one value for the whole song), never use mute: a muted instrument track plays no
+  notes there and keys nothing, live and in the export. A track that already has a keyed compressor keeps it; if no stage is free the
+  report says which one is missing.
 - A TAKT-16 starts with a factory drum kit (track 1 kick, 3 snare, 5 and 6 hats, 7 ride; trigger notes on 60). `maschine {aktion: "kit", platz, kit}`
   or `folder` changes all sixteen sounds, `klang {platz, spur, path | cut | step | start/end ...}` one of them, one undo step each; notes, knobs and
   strip stay. The sounds have not been judged by ear.
-- `boxen` lists the saved boxes (every module that holds a machine); `ins_studio` saves the machine of a place as a new module.
+- `boxen` lists the saved boxes (every module that holds a machine); `ins_studio` saves the machine of a place as a new module. `werkboxen` without
+  `typ` lists the factory boxes by genre, `modul {platz, werk}` loads one.
+- A free box starts empty (`neu {typ: "frei"}`): `satz` fills it with a starting set, `spur {was: "neu" | "tauschen" | "weg"}` adds, swaps (notes
+  stay) and removes tracks; `klang {slices: 16 | 32 | 0}` makes the sample of a track a break track or one hit again.
 - A TAKT-16 and any free box with Baukasten tracks count against the limit of 32 Baukasten tracks (`zu_viele_bk`).
 
 ## Sound snapshot of the project: proj_bk

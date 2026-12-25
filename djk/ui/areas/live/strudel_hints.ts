@@ -3,6 +3,7 @@
 // (notes), stream 1 through its kit (s(...)). The facts of the pattern come from the evaluation (generator/src/pattern_fakten.mjs), never from the text.
 import { istBkStrom, kanalVonStrom } from '../../../contract/streams.ts';
 import { tonhoeheVonDatei, type TonhoeheAntwort } from '../../graphs_tonhoehe.ts';
+import { graphTitel } from '../../graphs.ts';
 
 /** taub (wave 26 V5): the fields of the pattern that do nothing on a stream, for an instrument stream (midi) and for a kit stream; a kind is only there when it has some. */
 /** toene (wave 28 G2): the number of different pitches, only from two on. */
@@ -67,11 +68,11 @@ export function stromHinweise(strom: number, f: MusterFakten | null, z: StromZus
     // in kit mode the erzeuger sends kit indices (a graph load there is warned about elsewhere): whether a pitch is missing is not known
     if (!ohneTon || z.noten === 'kit') return [];
     const was = f.klaenge.length > 0 ? 's(...) triggers nothing here' : 'this pattern has no pitch, so nothing will sound';
-    return [`stream ${strom} carries the instrument graph ${z.instrument}: it is played by note(...), ${was}. Write the pattern with note(...), or n(...) with a scale.`];
+    return [`stream ${strom} carries the instrument graph ${graphTitel(z.instrument)}: it is played by note(...), ${was}. Write the pattern with note(...), or n(...) with a scale.`];
   }
   if (istBkStrom(strom)) {
     if (z.effekt) {
-      return [`stream ${strom} carries the effect graph ${z.effekt} and no instrument: nothing will sound. Take the effect off with graph {kanal: "${kanal}", name: ""}, then load an instrument graph.`];
+      return [`stream ${strom} carries the effect graph ${graphTitel(z.effekt)} and no instrument: nothing will sound. Take the effect off with graph {kanal: "${kanal}", name: ""}, then load an instrument graph.`];
     }
     return [`stream ${strom} has no instrument: nothing will sound. Load one with graph {kanal: "${kanal}", name}.`];
   }
@@ -90,7 +91,7 @@ export function tonhoeheHinweise(strom: number, f: MusterFakten | null, z: Strom
   const t = lese(z.instrument, z.regler);
   if (!t) return [];
   const kanal = kanalVonStrom(strom) ?? `erz/${strom}`;
-  const wo = `stream ${strom} carries the graph ${z.instrument}, which plays every note at one pitch`;
+  const wo = `stream ${strom} carries the graph ${graphTitel(z.instrument)}, which plays every note at one pitch`;
   const zahl = `this pattern writes ${f.toene} different pitches`;
   if (t.knopf) return [`${wo} until knob ${t.knopf.nr} ${t.knopf.name} is opened: ${zahl}. Open the knob with regler ${kanal}/bk/${t.knopf.nr} 1, or write one pitch.`];
   return [`${wo} and has no knob that changes it: ${zahl}. Write one pitch, or load a graph that follows the keys for a melody.`];

@@ -57,7 +57,7 @@ test('every plate in #instrumente gets breit from the state and the header butto
   assert.match(funktion('breitFuer'), /istGeraeteseite\(\)[\s\S]*closest\('#instrumente'\)/);   // the EFFECTS plates never go wide
   const platte = funktion('platteBauen');
   assert.match(platte, /const breit = breitFuer\(liste\)/);
-  assert.match(platte, /baueFrontplatte\(liste, \{ \.\.\.opt, breit/);
+  assert.match(platte, /baueFrontplatte\(liste, \{ beat, \.\.\.opt, breit/);
   assert.match(platte, /geraeteknopfHtml\(false\)/);   // the plate button opens; while open the tab strip carries the closer
   assert.match(platte, /!istGeraeteseite\(\)/);
   assert.match(platte, /closest\('#instrumente'\)/);

@@ -1,0 +1,59 @@
+{
+ "schema": 1,
+ "name": "Rumble Kick / Hypnotic Roll",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "rumble-kick",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.4156,
+  "knob3": 0.4286,
+  "knob4": 0.4489,
+  "knob5": 0.5962,
+  "knob6": 0.4029,
+  "knob7": 0.33,
+  "knob8": 0.45,
+  "knob9": 0.2,
+  "knob10": 0.2,
+  "knob11": 0.5,
+  "knob12": 0.5,
+  "knob13": 0.5,
+  "knob14": 0.5,
+  "knob15": 0.5,
+  "knob16": 0.5,
+  "knob17": 0.5,
+  "knob18": 0.4286,
+  "knob19": 0.5987,
+  "knob20": 0.4444,
+  "knob21": 0.95,
+  "knob22": 0.457,
+  "knob23": 0.0,
+  "knob24": 0.8467
+ },
+ "beschreibung": {
+  "art": "drums",
+  "unterart": "kick",
+  "charakter": [
+   "deep",
+   "dark",
+   "smooth"
+  ],
+  "genre": [
+   "hypnotic",
+   "techno",
+   "minimal"
+  ],
+  "einsatz": [
+   "drop",
+   "mixdown"
+  ],
+  "energie": 3,
+  "text": "A rolling tail of three quiet sixteenths behind every kick, dark and even, made to run for many minutes at 132."
+ },
+ "tags": [
+  "rumble-kick"
+ ],
+ "notiz": "Measured by offline render with drum machines at 132, 145 and 170 BPM (2026-12-23); not heard by a person yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

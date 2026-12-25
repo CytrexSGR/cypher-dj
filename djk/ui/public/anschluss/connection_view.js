@@ -38,6 +38,7 @@ export function bindeAnschluss({ knopf, fenster, deck, ruf = standardRuf, laden,
       const meta = el('span', 'an-meta', zeilenMeta(z));
       const b = el('button', 'tb tb-klein', 'LOAD');
       b.setAttribute('type', 'button'); b.dataset.aktion = 'laden';
+      b.dataset.bereit = z.bereit ? '1' : '';
       b.disabled = !z.bereit || beschaeftigt;
       b.title = z.bereit ? `Load it on deck ${buchstabe(ZIEL_DECK[deck])}` : z.vorbereitung ? 'Being prepared: it can be loaded when that is done' : 'Not in the working set yet: prepare it in the library first';
       b.addEventListener('click', () => ladeZeile(z));
@@ -63,7 +64,7 @@ export function bindeAnschluss({ knopf, fenster, deck, ruf = standardRuf, laden,
       meldung(r?.text ?? '', r?.ok === false);
     } finally {
       beschaeftigt = false;
-      for (const b of liste.querySelectorAll('button')) b.disabled = false;
+      for (const b of liste.querySelectorAll('button')) b.disabled = !b.dataset.bereit;
     }
   }
 

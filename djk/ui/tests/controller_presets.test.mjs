@@ -191,3 +191,30 @@ test('lpd8 pads: a target another place already holds skips the pad once (ziel_v
   const lc3 = loese(fest('b', [{ regler: 'Btn 1', pfad: 'deck/1/pfl' }]), null);
   assert.deepEqual(lc3.eintraege, [{ pfad: 'deck/1/pfl', kanal: 0, nr: 37, art: 'taste' }], 'Launch Control 3 has no banks');
 });
+
+test('store: a fest preset whose name gives the slug of a synth does not replace the synth preset, in either order', (t) => {
+  const x = aufbau(t);
+  const synth = x.s.speichere(instrument('synth-poly', [{ regler: 'Enc 1', knopf: 9 }]));
+  const set = x.s.speichere(fest('Synth Poly', [{ regler: 'Enc 1', pfad: 'deck/1/fader' }]));
+  assert.notEqual(set, synth);
+  assert.equal(x.s.findeInstrument('lc3', 'synth-poly').preset.eintraege[0].knopf, 9);
+  assert.equal(x.s.speichere(fest('synth  poly', [{ regler: 'Enc 1', pfad: 'deck/2/fader' }])), set, 'the same name replaces');
+  const y = aufbau(t);
+  y.s.speichere(fest('Synth Poly', [{ regler: 'Enc 1', pfad: 'deck/1/fader' }]));
+  y.s.speichere(instrument('synth-poly', [{ regler: 'Enc 1', knopf: 3 }]));
+  assert.equal(y.s.findeInstrument('lc3', 'synth-poly').preset.eintraege[0].knopf, 3);
+  assert.deepEqual(y.s.liste().map((p) => [p.name, p.art]).sort(), [['Synth Poly', 'fest'], ['synth-poly', 'instrument']]);
+});
+
+test('store: two fest names that differ only in umlauts are two presets', (t) => {
+  const x = aufbau(t);
+  const a = x.s.speichere(fest('Bässe', [])), b = x.s.speichere(fest('Büsse', []));
+  assert.notEqual(a, b);
+  assert.deepEqual(x.s.liste().map((p) => p.name).sort(), ['Bässe', 'Büsse']);
+  assert.equal(x.s.speichere(fest('büsse', [])), b);
+  x.s.loesche(a);
+  assert.equal(x.s.speichere(fest('Büsse', [])), b, 'a gap before it does not make a second one');
+  const lang = 'a'.repeat(60);
+  assert.equal(x.s.lies(x.s.speichere(fest(lang, []))).preset.name, lang);
+  assert.equal(x.s.lies(x.s.speichere(fest(`${'a'.repeat(59)}b`, []))).preset.name, `${'a'.repeat(59)}b`);
+});

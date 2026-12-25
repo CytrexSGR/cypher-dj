@@ -139,11 +139,13 @@ async function stilleGrund(strom: number, code: string, lage: Json, spur: number
   return { grund: `no level on stream ${strom} in the ${sek} s after the switch bar, although the fader is open and a sound source reports in; a note that starts later than that is not seen`, pruefen: `the pattern (does a note fall in the first ${sek} s?), then the fader, the instrument and AUTO` };
 }
 
-// W31 G6 follow-up: the master is silent and the strip of the place that holds the stream is closed: the level read on the stream is not heard. One plain
-// sentence with the wording of `ueberblick` (streifenZuHinweis). The place is found from the stream's track: its group, up the nesting, to a place that holds it.
+// W31 G6 follow-up: the strip of the place that holds the stream is closed: the level read on the stream is not heard, whether the master is silent or
+// plays something else. One plain sentence with the wording of `ueberblick` (streifenZuHinweis). The place is found from the stream's track: its group, up
+// the nesting, to a place that holds it.
 export function streifenZuSatz(strom: number, pegel: Json, lage: Json, projekt: Json | null): string | null {
+  if (projekt === null || !Array.isArray(projekt.plaetze) || !isObj(lage.regler)) return null;
   const master = isObj(pegel.master) && zahl(pegel.master.max_db) ? pegel.master.max_db : null;
-  if (master === null || master > STILL_DB || projekt === null || !Array.isArray(projekt.plaetze) || !isObj(lage.regler)) return null;
+  const lead = master !== null && master <= STILL_DB ? 'the master is silent, so this level is not heard' : 'this stream is not heard on the master';
   const spur = Array.isArray(projekt.spuren) ? projekt.spuren.find((x) => isObj(x) && x.art === 'strom' && x.strom === strom) : undefined;
   const gruppen = Array.isArray(projekt.gruppen) ? projekt.gruppen.filter(isObj) : [];
   let id: unknown = isObj(spur) && isObj(spur.ausgang) && spur.ausgang.art === 'gruppe' ? spur.ausgang.id : undefined;
@@ -152,7 +154,7 @@ export function streifenZuSatz(strom: number, pegel: Json, lage: Json, projekt: 
     if (i >= 0 && i < PLACES) {
       const db = lage.regler[`${PLACE_STRIPS[i]}/fader`];
       const typ = String((projekt.plaetze[i] as Json).typ);
-      return zahl(db) && db <= FADER_ZU_DB ? `the master is silent, so this level is not heard: ${streifenZuHinweis(PLACE_LETTERS[i], PLACE_STRIPS[i], typ, db)}` : null;
+      return zahl(db) && db <= FADER_ZU_DB ? `${lead}: ${streifenZuHinweis(PLACE_LETTERS[i], PLACE_STRIPS[i], typ, db)}` : null;
     }
     const g = gruppen.find((x) => x.id === id);
     id = g !== undefined && isObj(g.ausgang) ? g.ausgang.id : undefined;

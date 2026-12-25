@@ -11,8 +11,8 @@ The patterns here are descriptions of musical idioms written as our own figures.
 
 1. **The first word is usually the groove, the second the language.** "Reggae Mozart": reggae is the groove, Mozart the
    language. "Dub techno Satie", "techno Bach": the same. If the order is reversed ("Mozart techno") or both words could be
-   either, the one that names a genre with a card in `genres.md` is the groove.
-2. **Take the groove from its genre card** (`genres.md`): tempo, the drum block, the role of the bass, the build order and the
+   either, the one that names a genre with a card in `genres.md` or `genres-hard.md` is the groove.
+2. **Take the groove from its genre card** (`genres.md`; G5 and G25 to G28 are in `genres-hard.md`): tempo, the drum block, the role of the bass, the build order and the
    tonal centre. The groove card decides what stays fixed: in G13 the bass starts on step 2 and leads, in G6 the kick and the
    one figure carry the track. Do not rewrite these to make room for the language.
 3. **Take the language from the entry below:** the chord order, the figure, the phrase length. It replaces the harmony and the
@@ -40,10 +40,13 @@ First word to groove card:
 | dub techno | G3 |
 | acid | G4 |
 | hard techno, hardgroove | G5 |
-| hypnotic, raw, techno (no other word) | G6 |
+| raw, techno (no other word) | G6 |
+| hypnotic | G27 |
+| schranz | G25 |
 | industrial | G7 |
 | melodic, progressive | G8 |
-| rave, trance | G9 |
+| trance | G9 |
+| rave, hoover | G26 |
 | deep house | G10 |
 | house | G11 |
 | tech house | G19 |

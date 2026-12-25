@@ -15,7 +15,11 @@ const THIRTY = ['fx-eq-para', 'fx-eq-kerb', 'fx-zeitausgleich', 'fx-dynamik-wend
   'fx-chor-drei', 'fx-tremolo-fm', 'fx-rotor', 'fx-kanalzug', 'fx-kanalzug-gross', 'fx-taps', 'fx-filterstimmen', 'fx-pitch-roh', 'fx-pitch-roh-dual',
   'fx-pitch-glatt', 'fx-pitch-glatt-dual', 'fx-feinpitch', 'fx-rueck-pitch', 'fx-diatonik-acht', 'fx-diatonik-vier', 'fx-werkbank', 'fx-hall-weit',
   'fx-hall-stereoraum', 'fx-hall-typen', 'fx-drei-mikro', 'fx-hall-zerr', 'fx-hall-schimmer', 'fx-feder-physik',
-  'fx-filter-chaos'];   // the last one of 2026-12-08: Mix starts at 100 %, so its panel carries the start values like the thirty
+  'fx-filter-chaos',   // the last one of 2026-12-08: Mix starts at 100 %, so its panel carries the start values like the thirty
+  'fx-filter-motion', 'fx-pump', 'fx-rumble', 'fx-press', 'fx-mangler', 'fx-chord-resonator', 'fx-grain-cloud',
+  'fx-build-up', 'fx-talker', 'fx-exit',
+  // of 2026-12-24: knobs that start at an end of their range (Mix, Width, Dust, Bits) cannot sit at the graph's 0.5, so the panel carries the start
+  'fx-old-sampler', 'fx-level-keeper', 'fx-punch'];
 
 // the graph folder as djk-start installs it: demos and recipes side by side, the panels in panels/
 const ORDNER = fs.mkdtempSync(path.join(os.tmpdir(), 'startw-'));

@@ -35,7 +35,8 @@ const zeigt = async (s) => {
   assert.equal(ok, true, 'the moment M8 shows');
 };
 const sichtbar = (s, sel) => s.w(`(() => { const r = document.querySelector(${JSON.stringify(sel)})?.getBoundingClientRect(); return !!r && r.width > 0 && r.height > 0; })()`);
-const bankWahl = async (s, n) => { await s.b.klick(`[data-bank-taste="${n}"]`); await bis(s, `localStorage.getItem('djk-place-bank') ?? '0'`, (v) => v === String(n)); };
+const FELDER = `localStorage.getItem('djk-place-fields')`;
+const bankWahl = async (s, n) => { await s.b.klick(`[data-bank-taste="${n}"]`); await bis(s, `${FELDER} ?? '${JSON.stringify(VORN)}'`, (v) => v === JSON.stringify(pultPageBanks[n])); };
 const libZu = async (s, zu) => { if ((await s.w(`document.body.classList.contains('lib-zu')`)) !== zu) await s.b.klick('#schublade'); await sei(s, `document.body.classList.contains('lib-zu')`, zu, 'library'); };
 const ruhe = () => new Promise((r) => setTimeout(r, 400));
 
@@ -249,7 +250,7 @@ test('a fader drag survives a bank switch by a chip, and switching re-parents no
     await s.b.maus('mouseMoved', m.x, m.y - 10);
     assert.equal(await s.w(`document.querySelector('${fader}').classList.contains('gegriffen')`), true, 'the drag runs');
     await s.w(`document.querySelector('[data-bank-chip]').click(), 0`);   // the chip, while the mouse holds the fader
-    await bis(s, `localStorage.getItem('djk-place-bank')`, (v) => v === '1');
+    await bis(s, FELDER, (v) => v === JSON.stringify([HINTEN[0], ...VORN.slice(1)]));
     assert.equal(await s.w(`document.querySelector('${fader}').classList.contains('gegriffen')`), true, 'the drag still runs after the switch');
     const vorher = await s.w(`document.querySelector('${fader} .kappe').style.bottom`);
     await s.b.maus('mouseMoved', m.x, m.y - 60);

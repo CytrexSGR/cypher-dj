@@ -40,7 +40,7 @@ test('proj_aufnahme: the internal input names in the short and the long text', (
 test('proj_bk: the strips of the graph slots in the description', () => {
   const t = tool(WERKZEUGE_PROJ_CLIPS, 'proj_bk');
   assert.ok(t.description.includes('sits on erz/2, erz/3, deck/1|2, pad/1|2, place/5|6|7|8, loops/1 (fx/3, fx/4 on request)'));
-  assert.ok(t.description.includes('default erz/2, erz/3, deck/1|2 that have a graph'));
+  assert.ok(t.description.includes('default every effect chain, erz/2 and erz/3 that have a graph'));
   assert.ok(t.description.includes('one undo step "Cypher Modular: save sound"'));
 });
 

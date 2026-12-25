@@ -121,3 +121,34 @@ test('a saved copy of the live container in an old format is refused with the fo
   assert.equal(fs.readFileSync(`${t.stamm}.set.live.json`, 'utf8'), drei);
   assert.deepEqual(fs.readdirSync(t.projekte.wurzelPfad).sort(), vorher);
 });
+
+// The launch history keeps LIFE and the cells that were replaced in a running run (rows): a set converts what was heard, not the stored patterns.
+test('a run with LIFE and a cell replaced in the middle converts to the notes that were heard', async () => {
+  const roh = fuehreListeAus(liveProjekt(), [{ befehl: 'maschine_neu', platz: 1, typ: 'rb338' }]).projekt;
+  const spur = roh.spuren.find((s) => s.mzellen);
+  const zelle = (ton) => ({ name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, noten: [0, 1, 2, 3].map((b) => ({ id: `n${ton}_${b}`, beat: b, laenge: 0.25, ton, vel: 100 })) });
+  const live = fuehreListeAus(roh, [{ befehl: 'maschine_zelle_setzen', spur_id: spur.id, slot: 1, zelle: zelle(43) }]).projekt;
+  const vorher = live.spuren.find((s) => s.id === spur.id).mzellen[0];
+  const alt = { ...vorher, noten: vorher.noten.map((n) => ({ ...n, ton: 41 })) };
+  const lauf = { start_beat: 16, eintraege: [{ muster: 1, ab_beat: 16 }], fill: [], stopp_beat: 80 };
+  const wandle = async (extra) => {
+    const t = aufbau();
+    fs.writeFileSync(`${t.stamm}.set.live.json`, rep(live));
+    const z = fs.readFileSync(`${t.stamm}.set.jsonl`, 'utf8').trim().split('\n').map((x) => JSON.parse(x));
+    z[1].maschinen_verlauf = { 1: [{ ...lauf, ...extra }] };
+    fs.writeFileSync(`${t.stamm}.set.jsonl`, z.map(rep).join('\n') + '\n');
+    const r = await setProjekt(t.o, {});
+    assert.equal(r.code, 200, rep(r.j));
+    const p = t.projekte.lies(r.j.slug);
+    return p.spuren.flatMap((s) => (s.clips ?? []).flatMap((c) => (c.noten ?? []).filter((n) => [41, 43].includes(n.ton))
+      .map((n) => ({ beat: c.start_beat + n.beat, ton: n.ton, vel: n.vel }))));
+  };
+  const rows = [{ muster: 1, bis_beat: 48, zellen: [alt, null] }];
+  const gehoert = await wandle({ rows, life: [{ beat: 16, state: null }] });
+  assert.ok(gehoert.some((n) => n.beat < 32 && n.ton === 41), `the first half plays the replaced cell: ${rep(gehoert.slice(0, 8))}`);
+  assert.ok(gehoert.some((n) => n.beat >= 32 && n.ton === 43), 'the second half plays the stored cell');
+  assert.ok(!gehoert.some((n) => n.beat < 32 && n.ton === 43));
+  const still = await wandle({});
+  const belebt = await wandle({ life: [{ beat: 16, state: { amount: 100 } }] });
+  assert.notEqual(rep(belebt), rep(still), 'LIFE changes the converted notes');
+});

@@ -129,7 +129,7 @@ test('Vorbereiten: Doppel-POST → ein Lauf; Befehlszeile ohne Shell; Stand laeu
   assert.deepEqual(await hole(s.url, `/mediathek/vorbereiten?material_id=${mid(5)}`), { code: 200, j: { status: 'neu' } });
   assert.equal(e.laeufe().length, 1, 'genau ein Prozess für zwei POST');
   const argv = e.laeufe()[0].split('\n').filter(Boolean);
-  assert.deepEqual(argv, ['-m', 'werkstatt.single', '--quelle', m.dateien.v4, '--titel', 'Gamma – $(touch PWNED); "x" \'y\'', '--bestand', s.bestandDir],
+  assert.deepEqual(argv, ['-m', 'werkstatt.single', '--quelle', m.dateien.v4, '--titel', 'Gamma – $(touch PWNED); "x" \'y\'', '--bestand', s.bestandDir, '--faeden', '2'],
     'Argumente unverändert, Titel mit Shell-Zeichen kommt als EIN Argument an');
   assert.equal(fs.existsSync(path.join(REPO, 'djk', 'workshop', 'PWNED')), false, 'keine Shell: $(…) wurde nicht ausgeführt');
   assert.equal((await hole(s.url, '/mediathek?text=gamma')).j.treffer[0].vorbereitung, null, 'fertig: Anzeige wieder leer');

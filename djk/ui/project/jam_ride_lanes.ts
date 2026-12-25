@@ -62,7 +62,8 @@ export function legeFahrtenAn(p: Projekt, q: EntwurfQuelle): string[] {
     const eigene = bahnen.filter((b) => b.spur === s).sort((a, b) => rang(a) - rang(b) || (rang(a) === 2 ? b.punkte.length - a.punkte.length : 0));
     const frei = Math.max(0, MAX_LANES_PRO_SPUR - (s.automation?.length ?? 0));
     behalten.push(...eigene.slice(0, frei));
-    for (const b of eigene.slice(frei)) hinweise.push(`${s.name} ${b.ziel}: the track has ${MAX_LANES_PRO_SPUR} lanes already; the ride was dropped`);
+    const zuViel = eigene.slice(frei).map((b) => b.ziel);
+    if (zuViel.length) hinweise.push(`${s.name}: a track holds ${MAX_LANES_PRO_SPUR} lanes; the rides of ${zuViel.join(', ')} were dropped`);
   }
 
   // the whole playback: lanes plus clip envelopes at most MAX_AUTO_PUNKTE; the largest ride lanes get a coarser tolerance first

@@ -25,6 +25,8 @@ export interface LivePluginAbhaengig {
   /** the write lock of Cypher's hand for this group (Stop Cypher, AUTO off), null = free */
   sperre(gruppe: string): Record<string, unknown> | null;
   kiGestoppt(): boolean;
+  /** how often Cypher's abort has run (/abbruch, Stop Cypher) */
+  abbruchZahl?(): number;
   log?(e: Record<string, unknown>): void;
   /** test seam: clock cadence of the ramp */
   rampe?: Partial<Pick<RampeAuftrag, 'warte' | 'jetzt' | 'pollMs' | 'stillMs'>>;
@@ -133,9 +135,10 @@ export class LivePlugin {
     const bpm = this.d.kern.uhr()?.bpm ?? 120;
     // 30 writes per second at most: a step is a quarter beat, or more beats when the tempo would make that faster
     const schritt = Math.max(0.25, bpm / 60 / RAMPE_MAX_PRO_SEKUNDE);
+    const abbrueche = this.d.abbruchZahl?.();
     const ende = await fahreRampe({ kern: this.d.kern, von: 0, nach: 1, beats: takte * this.d.proTakt(), schrittBeats: schritt,
       schreibe: (t) => { neu = t; void leere(); },
-      abbruch: () => lauf.aktiv.size === 0 || (quelle === 'cypher' && this.d.kiGestoppt()), ...this.d.rampe });
+      abbruch: () => lauf.aktiv.size === 0 || (quelle === 'cypher' && (this.d.kiGestoppt() || this.d.abbruchZahl?.() !== abbrueche)), ...this.d.rampe });
     // the last step is written by the loop above (its newest t = 1); wait until it is out
     while (schreibt || neu !== null) await new Promise((r) => setTimeout(r, 5));
     this.d.log?.({ typ: 'plugin_rampe_ende', gruppe: g, ende });

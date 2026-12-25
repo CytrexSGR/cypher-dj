@@ -11,6 +11,7 @@ import { CONTAINER_ART, istOffenesDeck, pythonVorgabe } from '../../server_kopf.
 import { REPO_PFADE } from '../../paths.ts';
 import { placeOfPad } from '../../../contract/pult.ts';
 import { inArbeitsbestand, KopieFehler } from '../../working_inventory.ts';
+import { ohneStand } from './deck.ts';
 import { Oberflaeche } from '../../server.ts';
 
 const SCHNITT_ZEITLIMIT_MS = 60_000;
@@ -50,7 +51,7 @@ export async function schussSchneiden(this: Oberflaeche, d: Record<string, unkno
   if (typeof d.von_beat !== 'number' || !Number.isFinite(d.von_beat) || d.von_beat < 0) return this.json(a, 400, { fehler: 'von_beat' });
   if (typeof d.laenge_beats !== 'number' || !Number.isFinite(d.laenge_beats) || d.laenge_beats <= 0) return this.json(a, 400, { fehler: 'laenge_beats' });
   const st = this.deckStand(d.deck);
-  if (!st) return this.json(a, 409, { fehler: 'kein_kernstand' });
+  if (!st) return this.json(a, 409, ohneStand(this, d.deck));
   const f = st.f;
   const r = await schneide(['--bestand', this.opt.bestand, '--material-id', f.material_id, '--bpm', String(f.basis_bpm), '--fassung', String(f.fassung),
     '--von-beat', String(d.von_beat), '--beats', String(d.laenge_beats), '--versatz-frames', String(this.rasterWert(st.deck, f).versatz_frames)]);

@@ -260,7 +260,7 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
       const d = await koerperLesen(q);
       const wert = d.tonart ?? opt.tonart?.() ?? null;
       if (wert === null) throw new KitFehler(400, 'argument_ungueltig', 'give tonart (a note name or 0..11): the open project has no key');
-      const r = await stimmeKit(name(d), wert, kitOpt());
+      const r = await stimmeKit(name(d), wert, verwOpt({}));
       ctx.log({ typ: 'kit_gestimmt', gestimmt: r.gestimmt, ueberschrieben: r.ueberschrieben });
       json(a, 200, { ok: true, ...r });
     } catch (e) { unerwartet(q, a, e); }

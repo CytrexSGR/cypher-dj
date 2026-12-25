@@ -43,6 +43,7 @@ PLACES_S = 2.0                     # machines and SEQ decks of a shown place are
 SCOPE_S = 0.1                      # the envelope of a shown channel (GET /scope/live, 10 Hz)
 SCOPE_OLD_S = 1.0                  # an envelope older than this is not drawn
 WAVES_KEPT = 16                    # waveforms held at once (the four decks and what was last browsed)
+WAVE_RETRY_S = 5.0                 # a waveform that failed to load (slow or restarting page server) is asked for again after this
 RECEIPTS_KEPT = 32                 # refused commands held for the library
 OPEN_STATES = ("wartet", "laeuft")
 FRESH_S = 1.0                      # a /zustand/deck older than this says nothing about the deck
@@ -330,7 +331,11 @@ class Stand:
         a, f = ev.get("a"), ev.get("f") or {}
         if a == "/zustand/deck":
             with self.lock:
+                before = self.deck.get(f.get("deck"), ({},))[0]
                 self.deck[f.get("deck")] = (f, self.jetzt())
+            # a later version of the same track on the deck: stems swapped in under it, no /e/geladen says so
+            if (before.get("material_id"), before.get("basis_bpm")) == (f.get("material_id"), f.get("basis_bpm")) and (f.get("fassung") or 0) > (before.get("fassung") or 0):
+                self.stock.renew()
         elif a == "/pegel":
             kanal, db = f.get("kanal"), f.get("spitze_db")
             if kanal is not None and db is not None:
@@ -492,13 +497,16 @@ class Stand:
             return None
         if k not in self.wellen:
             while len(self.wellen) >= WAVES_KEPT:   # browsing the library asks for many: the oldest goes
-                del self.wellen[next(iter(self.wellen))]
+                self.wellen.pop(next(iter(self.wellen)), None)
             self.wellen[k] = None
             def laden():
                 try:
                     self.wellen[k] = Welle(*k)
                 except Exception as e:
                     self.log("S8 screens: waveform", k, e)
+                    time.sleep(WAVE_RETRY_S)   # then forget the failure: the next frame asks again
+                    if self.wellen.get(k) is None:
+                        self.wellen.pop(k, None)
             threading.Thread(target=laden, daemon=True).start()
         return self.wellen.get(k)
 

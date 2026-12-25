@@ -21,6 +21,7 @@ import { beatJetzt } from './strudel_group_bar.ts';
 // As schwarm.ts: the step starts in the last bar before the boundary; the group write picks the bar line itself. Do not raise above one bar.
 export const VORLAUF_BEATS = 4;
 const TICK_MS = 50;
+const FERN_BEATS = 32;   // a stored boundary is at most a few beats ahead of the clock it was made on
 const DATEI = 'verhalten.json';
 const SICHERN_MS = 250;
 const ROLLEN: readonly Rolle[] = ['aus', 'anker', 'folgt', 'frei'];
@@ -32,7 +33,7 @@ export type StromLauf = { basis: string; pausiert: Pause | null; von: Quelle };
 export type VerhaltenStand = {
   an: boolean; modell: VerhaltenZustand; stroeme: Record<number, StromLauf>;
   ritt: { von: number; ziel: number; takte: number; schon: number } | null; naechsteGrenze: number | null;
-  verpasst: number; laeuftSchritt: boolean; schrittLauf?: Promise<void> | null; timer: ReturnType<typeof setInterval> | null; nachLaden?: boolean;
+  verpasst: number; laeuftSchritt: boolean; schrittLauf?: Promise<void> | null; timer: ReturnType<typeof setInterval> | null; nachLaden?: boolean; letzterBeat?: number;
   /** Knob values save at most every SICHERN_MS: time of the last save and the timer of the trailing save. */
   sichernZeit?: number; sichernTimer?: ReturnType<typeof setTimeout> | null;
 };
@@ -175,9 +176,10 @@ export async function verhaltenAntwort(this: Oberflaeche, d: Record<string, unkn
 
 // ---------- base patterns ----------
 
-/** The base of a stream from its file, or `null` when the file stays as it is (ours, or the base unchanged). Checks the wrapper once. */
+/** The base of a stream from its file, or `null` when the file stays as it is (ours, or the base unchanged). Checks the wrapper once;
+ * `'later'`: the check did not finish (time limit, no child), which says nothing about the pattern. */
 type NeueBasis = { basis: string; von: Quelle; pausiert: Pause | null };
-async function liesBasis(o: Oberflaeche, strom: number, alt: StromLauf | undefined): Promise<NeueBasis | null | 'ungueltig'> {
+async function liesBasis(o: Oberflaeche, strom: number, alt: StromLauf | undefined): Promise<NeueBasis | null | 'ungueltig' | 'later'> {
   const stand = leseMusterStand(o.musterOrdner(strom));
   const text: string = stand.text;
   if (alt) {
@@ -187,7 +189,7 @@ async function liesBasis(o: Oberflaeche, strom: number, alt: StromLauf | undefin
   const von = quelleVon(stand.von);
   if (leer(text)) return { basis: text, von, pausiert: 'kein_muster' };
   const r = await pruefeAlle.call(o, [{ strom, text: umhuelle(text, { stufe: 1, mikro: 0 }), bezeichnung: null }]);
-  if ('code' in r) return 'ungueltig';
+  if ('code' in r) return r.vorlaeufig ? 'later' : 'ungueltig';
   return { basis: text, von, pausiert: null };
 }
 
@@ -198,7 +200,7 @@ type Auftrag = { strom: number; text: string; gelesen: string };
 async function schreibeGruppe(o: Oberflaeche, liste: Auftrag[], quelle: Quelle, marke: boolean): Promise<Schreibe> {
   const fang: Fang = o.innenAntwort();
   await o.qs.run(quelle, () => strudelGruppe.call(o, { muster: liste.map((x) => ({ strom: x.strom, text: x.text })), ...(marke ? { schreiber: 'verhalten' } : {}) },
-    fang as unknown as http.ServerResponse, new Map(liste.map((x) => [x.strom, x.gelesen]))));
+    fang as unknown as http.ServerResponse, new Map(liste.map((x) => [x.strom, x.gelesen])), true, !marke));   // the layer only shifts the pattern; without the marker it is the write-back
   const j = fang.j();
   if (fang.code !== 200) return { ok: false, code: fang.code, j };
   const stroeme = Array.isArray(j.stroeme) ? j.stroeme as Record<string, unknown>[] : [];
@@ -208,7 +210,7 @@ async function schreibeGruppe(o: Oberflaeche, liste: Auftrag[], quelle: Quelle, 
 }
 
 /** Writes the bases back once: the streams of `liste` whose stand carries the marker, without it, under the source of whoever wrote the base (decision 6).
- * One group write per source. Errors are logged, never thrown. */
+ * One group write per source. It restores what stood there, so Stop Cypher and AUTO off do not hold it. Errors are logged, never thrown. */
 async function basisZurueck(o: Oberflaeche, liste: number[]): Promise<void> {
   const nachQuelle = new Map<Quelle, Auftrag[]>();
   for (const strom of liste) {
@@ -266,6 +268,14 @@ async function tick(o: Oberflaeche, v: VerhaltenStand): Promise<void> {
   if (beat === null) return;
   if (o.proTakt() !== 4) { await o.verhaltenStopp('taktart_nicht_4_4', true); return; }
   if (v.naechsteGrenze === null) { v.naechsteGrenze = Math.ceil((beat + VORLAUF_BEATS) / 4) * 4; return; }
+  // The core clock only falls back when it began again. The stored boundary then lies far ahead, so it is anchored on the new clock.
+  const zurueck = (v.letzterBeat !== undefined && beat < v.letzterBeat - 4) || (v.nachLaden === true && v.naechsteGrenze - beat > FERN_BEATS);
+  v.letzterBeat = beat;
+  if (zurueck) {
+    v.naechsteGrenze = Math.ceil((beat + VORLAUF_BEATS) / 4) * 4;
+    o.verhaltenSichern();
+    o.opt.log?.({ typ: 'verhalten_neu_verankert', grenze_beat: v.naechsteGrenze });
+  }
   if (v.nachLaden) {
     v.nachLaden = false;
     let n = 0;
@@ -296,6 +306,7 @@ async function schritt(o: Oberflaeche, v: VerhaltenStand): Promise<void> {
   const vorSicht = sicht(v);
   // (1) AUTO and foreign writes, per stream that takes part (the awaits come first, the model moves without an await in between)
   const gelesen = new Map<number, string>();   // the pattern each base was taken from
+  const unchecked = new Set<number>();   // a new pattern whose check did not finish: not written this bar, asked again on the next
   for (const s of v.modell.stroeme.filter(aktivEintrag)) {
     const l = v.stroeme[s.strom];
     if (!l) continue;
@@ -303,7 +314,8 @@ async function schritt(o: Oberflaeche, v: VerhaltenStand): Promise<void> {
     gelesen.set(s.strom, stand.text);
     const neu = await liesBasis(o, s.strom, l);
     if (o.verhalten !== v) return;
-    if (neu === 'ungueltig') { l.basis = stand.text; l.von = quelleVon(stand.von); l.pausiert = 'nicht_umhuellbar'; }
+    if (neu === 'later') unchecked.add(s.strom);
+    else if (neu === 'ungueltig') { l.basis = stand.text; l.von = quelleVon(stand.von); l.pausiert = 'nicht_umhuellbar'; }
     else if (neu) { l.basis = neu.basis; l.von = neu.von; l.pausiert = neu.pausiert; }
     if (stand.autonom === false) l.pausiert = 'auto_aus';
     else if (l.pausiert === 'auto_aus') l.pausiert = null;
@@ -320,7 +332,7 @@ async function schritt(o: Oberflaeche, v: VerhaltenStand): Promise<void> {
   // (3) the texts that differ from the files
   const noetig: Auftrag[] = [];
   for (const s of v.modell.stroeme) {
-    if (!aktiv.has(s.strom) || !s.an) continue;
+    if (!aktiv.has(s.strom) || !s.an || unchecked.has(s.strom)) continue;
     const text = umhuelle(v.stroeme[s.strom].basis, s);
     if (leseMusterStand(o.musterOrdner(s.strom)).text.trim() !== text) noetig.push({ strom: s.strom, text, gelesen: gelesen.get(s.strom) });
   }
@@ -411,6 +423,7 @@ export async function verhaltenSetze(this: Oberflaeche, d: Record<string, unknow
     if (neu === 'ungueltig') {
       return fehler(400, 'nicht_umhuellbar', `stream ${e.strom}: write the pattern as one expression so that it can be shifted (several statements or $: lines cannot be wrapped)`, { strom: e.strom });
     }
+    if (neu === 'later') return fehler(503, 'check_unfinished', `stream ${e.strom}: the check of the pattern did not finish: nothing was changed, try again`, { strom: e.strom });
     if (neu) basen.set(e.strom, neu);
   }
   // --- apply

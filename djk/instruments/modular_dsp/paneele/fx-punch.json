@@ -1,0 +1,192 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-punch"
+ },
+ "title": "Punch",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "hold"
+   ],
+   [
+    "main"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "hold",
+   "title": "HOLD",
+   "cols": 4,
+   "schema": "fx-punch.hold",
+   "controls": [
+    {
+     "id": "hlow",
+     "type": "switch",
+     "label": "Low Cut",
+     "bind": {
+      "param": "k9"
+     },
+     "hold": true,
+     "default": 0,
+     "mitte_aus": true
+    },
+    {
+     "id": "hhigh",
+     "type": "switch",
+     "label": "High Cut",
+     "bind": {
+      "param": "k10"
+     },
+     "hold": true,
+     "default": 0,
+     "mitte_aus": true
+    },
+    {
+     "id": "hphone",
+     "type": "switch",
+     "label": "Phone",
+     "bind": {
+      "param": "k11"
+     },
+     "hold": true,
+     "default": 0,
+     "mitte_aus": true
+    },
+    {
+     "id": "hcrush",
+     "type": "switch",
+     "label": "Crush",
+     "bind": {
+      "param": "k12"
+     },
+     "hold": true,
+     "default": 0,
+     "mitte_aus": true
+    },
+    {
+     "id": "hmetal",
+     "type": "switch",
+     "label": "Metal",
+     "bind": {
+      "param": "k13"
+     },
+     "hold": true,
+     "default": 0,
+     "mitte_aus": true
+    },
+    {
+     "id": "hwash",
+     "type": "switch",
+     "label": "Wash",
+     "bind": {
+      "param": "k14"
+     },
+     "hold": true,
+     "default": 0,
+     "mitte_aus": true
+    },
+    {
+     "id": "hthrow",
+     "type": "switch",
+     "label": "Throw",
+     "bind": {
+      "param": "k15"
+     },
+     "hold": true,
+     "default": 0,
+     "mitte_aus": true
+    },
+    {
+     "id": "hsmash",
+     "type": "switch",
+     "label": "Smash",
+     "bind": {
+      "param": "k16"
+     },
+     "hold": true,
+     "default": 0,
+     "mitte_aus": true
+    }
+   ]
+  },
+  {
+   "id": "main",
+   "title": "PUNCH",
+   "cols": 6,
+   "schema": "fx-punch.main",
+   "controls": [
+    {
+     "id": "freq",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "amount",
+     "type": "knob",
+     "label": "Amount",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "time",
+     "type": "selector",
+     "label": "Echo time",
+     "bind": {
+      "param": "k3"
+     },
+     "options": [
+      "1/16",
+      "1/8",
+      "3/16",
+      "1/4",
+      "3/8",
+      "1/2"
+     ],
+     "default": 2
+    },
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "room",
+     "type": "knob",
+     "label": "Room",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 1.0
+    }
+   ]
+  }
+ ]
+}

@@ -62,6 +62,7 @@ struct HandGriff {
   // 3 freigabe) und eigene Kurve aus dem Mapping (nullptr: Standard-Kurve des Reglers). /test/hand: 0 und nullptr.
   uint8_t art = 0;
   const cypherdj::stellwerk::Kurve* kurve = nullptr;
+  uint8_t herkunft = 0;   // the device of an absolute value (cypherdj::stellwerk::HERKUNFT_*, herkunft_midi)
 };
 
 class HandSchlange {

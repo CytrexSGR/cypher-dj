@@ -165,13 +165,33 @@ def vollstaendig(slug: str, ziel: Path) -> bool:
         return False
 
 
+def breaks_vollstaendig(ziel: Path) -> bool:
+    try:
+        liste = json.loads((ziel / "breaks" / "breaks.json").read_text())["breaks"]
+        return all((ziel / "breaks" / e["file"]).is_file() for e in liste)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def ergaenze_breaks(ziel: Path) -> None:
+    """The factory breaks (break_render.py). Loaded only when a file is missing: it needs scipy."""
+    if breaks_vollstaendig(ziel):
+        return
+    try:
+        from . import break_render
+    except ImportError as e:
+        raise werkzeuge.WerkzeugFehlt("scipy", "python3-scipy is needed to render the drum breaks (INSTALL.md section 1)") from e
+    break_render.ergaenze(ziel / "breaks")
+
+
 def ergaenze(ziel: Path = ZIEL, programm=lambda: werkzeuge.cargo_beispiel("render_kit")) -> list[str]:
-    """Renders the kits whose files are not there (a checkout without audio files); returns their names."""
+    """Renders the kits and breaks whose files are not there (a checkout without audio files); returns the names of the rendered kits."""
     fehlt = [slug for slug in KITS if not vollstaendig(slug, ziel)]
     if fehlt:
         werkzeug = programm()
         for slug in fehlt:
             baue(slug, werkzeug, ziel, False)
+    ergaenze_breaks(ziel)
     return fehlt
 
 

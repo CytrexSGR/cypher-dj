@@ -110,8 +110,8 @@ def test_rust_matches_headers():
 def test_the_scan_sees_everything():
     # a parser that finds nothing would pass the test above
     rust, kopf = echt()
-    assert sum(len(rust_fns(t)) for t in rust.values()) == 89
-    assert sum(len(c_fns(t)) for t in kopf.values()) == 87
+    assert sum(len(rust_fns(t)) for t in rust.values()) == 91
+    assert sum(len(c_fns(t)) for t in kopf.values()) == 89
     assert {n for t in rust.values() for n in rust_structs(t)} == {"CypherKompEinstellung", "CypherHallEinstellung", "CypherEqBand"}
     assert {n for t in kopf.values() for n in c_structs(t)} == {"CypherKompEinstellung", "CypherHallEinstellung", "CypherEqBand"}
 

@@ -7,6 +7,7 @@ import { folgeEditierbar, folgeSicht, zielName, reglerSchluessel, reglerZiel, zi
 import { tonName } from './production/pianoroll.js';
 import { gruppeVon, typVon } from './slots.js';
 import { pultPlaceNumbers } from './pult.js';
+import { deviceShort, deviceTip, entryName } from './device_names.js';
 
 export const AKZENT_VEL = 110;    // a note above this velocity is drawn as an accent
 export const ANLEGEN_HINWEIS = 'open the live container';
@@ -28,11 +29,16 @@ export { folgeEditierbar };
 // The head text of the instrument of a pattern.
 export function geraetText(spur) {
   const g = spur?.geraet;
-  if (g?.art === 'intern') return g.name === 'bk' ? `Cypher Modular · ${g.graph}` : g.name === 'kit' ? `Kit · ${g.kit}` : 'RB-338';
+  if (g?.art === 'intern') return g.name === 'bk' ? `Cypher Modular · ${deviceShort(g.graph)}` : g.name === 'kit' ? `Kit · ${g.kit}` : 'RB-338';
   if (g?.art === 'wirt') return g.plugin?.name ?? 'Surge';
   if (g?.art === 'rack') return 'Rack';
+  if (g?.art === 'external') return `Hardware · ${g.device}`;
   return '–';
 }
+// The tooltip of an instrument head: title and file name of the graph it plays, '' for any other device.
+export const geraetTip = (spur) => (spur?.geraet?.art === 'intern' && spur.geraet.name === 'bk' ? deviceTip(spur.geraet.graph) : '');
+// The name a new track or pattern takes from a chosen entry of the picker (and the history label says): a graph its short title, else the entry's name.
+export const wahlName = (e) => (e?.geraet?.name === 'bk' && e.name === e.geraet.graph ? deviceShort(e.geraet.graph) : e?.name);   // a choice named after its graph file takes the title
 const istBk = (spur) => spur?.geraet?.art === 'intern' && spur.geraet.name === 'bk';
 
 // The SEQ group of a place: the group the project's `plaetze[platz - 1]` names, when that place is typed seq (the place table is the only truth)
@@ -261,9 +267,10 @@ export const leereInfoCache = () => { infoCache.clear(); infoLaeuft.clear(); };
 const geraetSchluessel = (spur) => {
   const g = spur?.geraet;
   if (g?.art === 'intern') return g.name === 'bk' ? `bk:${g.graph}` : g.name === 'kit' ? `kit:${g.kit}` : 'rb338';
+  if (g?.art === 'external') return `ext:${g.device}:${(g.cc ?? []).join('.')}`;   // the knob names follow the controller numbers
   return `anderes:${spur?.id}`;
 };
-const artVon = (spur) => { const g = spur?.geraet; if (g?.art === 'wirt' && g.name === 'surge') return 'surge'; return g?.art === 'intern' && ['bk', 'kit', 'rb338'].includes(g.name) ? g.name : 'anderes'; };
+const artVon = (spur) => { const g = spur?.geraet; if (g?.art === 'wirt' && g.name === 'surge') return 'surge'; if (g?.art === 'external') return 'bk'; return g?.art === 'intern' && ['bk', 'kit', 'rb338'].includes(g.name) ? g.name : 'anderes'; };
 const instrumentSpuren = (projekt, platz) => seqAnsicht(projekt, platz).folgen.filter((f) => f.spur.art === 'instrument').map((f) => f.spur);
 // The empty entries (a failed request keeps one for INFO_WARTEN) of the devices of the place are forgotten: the next draw asks again.
 export function vergissLeereInfos(projekt, platz) {
@@ -306,7 +313,7 @@ export async function ladeInfos(projekt, platz, holeGet, jetzt = Date.now()) {
 export function geraetWahl(graphen, kits, behalte) {
   const nach = (a, b) => a.text.localeCompare(b.text);
   const bk = (graphen ?? []).filter((g) => g && g.art === 'instrument' && typeof g.name === 'string' && (!(g.latenz > 0) || g.name === behalte))
-    .map((g) => ({ gruppe: 'Cypher Modular', text: g.name, name: g.name, geraet: { art: 'intern', name: 'bk', graph: g.name } })).sort(nach);
+    .map((g) => ({ gruppe: 'Cypher Modular', text: entryName(g), name: g.name, geraet: { art: 'intern', name: 'bk', graph: g.name } })).sort(nach);
   const kit = (kits ?? []).filter((k) => k && typeof k.name === 'string')
     .map((k) => ({ gruppe: 'Kit', text: `${k.name} (${k.klaenge})`, name: k.name, geraet: { art: 'intern', name: 'kit', kit: k.name } })).sort(nach);
   return [...bk, ...kit, { gruppe: 'RB-338', text: 'RB-338', name: 'RB-338', geraet: { art: 'intern', name: 'rb338', parameter: {} } }];
@@ -314,17 +321,27 @@ export function geraetWahl(graphen, kits, behalte) {
 
 // The name a picker keeps listed (and marks as current) for the device a track plays: the graph of a Baukasten device, the kit of a kit track; the RB-338 is not in the
 // hidden lists, so it has none. Both exchange menus (SEQ deck, workbench) take it from here.
-export const behalteVon = (geraet) => (geraet?.art === 'intern' ? (geraet.name === 'bk' ? geraet.graph : geraet.name === 'kit' ? geraet.kit : undefined) : undefined);
+export const behalteVon = (geraet) => (geraet?.art === 'intern' ? (geraet.name === 'bk' ? geraet.graph : geraet.name === 'kit' ? geraet.kit : undefined)
+  : geraet?.art === 'external' ? geraet.device : undefined);
+
+/** The hardware a track can play: the set-up instruments with a MIDI cable (`eingaenge` of GET /geraete), each once. */
+export function hardwareWahl(eingaenge) {
+  const namen = [...new Set((eingaenge ?? []).filter((e) => e?.audio && e.midi_out && typeof e.name === 'string').map((e) => e.name))];
+  return namen.map((name) => ({ gruppe: 'Hardware', text: name, name, geraet: { art: 'external', device: name, parameter: {} } }));
+}
 
 // The sources of the shared instrument picker (instrument_choice.js) for a SEQ or workbench menu: `eintraege` = the Baukasten instruments of geraetWahl as the
 // catalog rows of GET /graphen (so the picker can group, search and star them), each with the `geraet` the commands take; `zusatz` = the kits and the RB-338 as
 // sections of their own. A chosen entry carries `geraet` and `name`, so `beiWahl` of every caller works on it as before. Hidden instruments are the picker's business.
-export function wahlQuellen(graphen, kits, behalte) {
+// `eingaenge` (of GET /geraete) adds the hardware instruments as a section of their own.
+export function wahlQuellen(graphen, kits, behalte, eingaenge) {
   const w = geraetWahl(graphen, kits, behalte);
   const bk = new Map(w.filter((e) => e.gruppe === 'Cypher Modular').map((e) => [e.name, e.geraet]));
   const eintraege = (graphen ?? []).filter((g) => g && bk.has(g.name)).map((g) => ({ ...g, geraet: bk.get(g.name) }));
   const kit = w.filter((e) => e.gruppe === 'Kit').map((e) => ({ ...e, kit: true }));
   const zusatz = [];
+  const hardware = hardwareWahl(eingaenge);
+  if (hardware.length) zusatz.push({ id: 'hardware', name: 'Hardware', eintraege: hardware });
   if (kit.length) zusatz.push({ id: 'kits', name: 'Kits', eintraege: kit });
   zusatz.push({ id: 'rb338', name: 'Drum machine', eintraege: w.filter((e) => e.gruppe === 'RB-338') });
   return { eintraege, zusatz };
@@ -340,9 +357,10 @@ export function freierName(basis, namen) {
 
 // ---------- instrument exchange (spec 5, review focus 4) ----------
 export const AUTOMATION_MELDUNG = 'This track has an automation lane on a device knob. Remove it in PRODUCTION first.';
-const geraetArtNeu = (g) => (g?.name === 'bk' ? 'bk' : g?.name === 'kit' ? 'kit' : 'rb338');
-const geraetNeuName = (g) => (g.name === 'bk' ? g.graph : g.name === 'kit' ? g.kit : 'RB-338');
-const gleich = (alt, neu) => !!alt && alt.art === 'intern' && alt.name === neu.name && (neu.name === 'bk' ? alt.graph === neu.graph : neu.name === 'kit' ? alt.kit === neu.kit : true);
+const geraetArtNeu = (g) => (g?.name === 'bk' || g?.art === 'external' ? 'bk' : g?.name === 'kit' ? 'kit' : 'rb338');   // hardware has knobs k1..k8
+const geraetNeuName = (g) => (g.art === 'external' ? g.device : g.name === 'bk' ? deviceShort(g.graph) : g.name === 'kit' ? g.kit : 'RB-338');
+const gleich = (alt, neu) => !!alt && (neu.art === 'external' ? alt.art === 'external' && alt.device === neu.device
+  : alt.art === 'intern' && alt.name === neu.name && (neu.name === 'bk' ? alt.graph === neu.graph : neu.name === 'kit' ? alt.kit === neu.kit : true));
 // The commands that switch the pattern's track to `geraetNeu`: { befehle, frage, meldung }. The model refuses an exchange while the clip holds geraet.* envelopes
 // the new device does not have (geraet_huellkurven): then the list is their deletions and spur_aendern (one undo step) and `frage` says what goes. The same
 // holds for automation lanes of the track, which no allowed command removes: `meldung`, nothing to send. A Baukasten graph to another keeps its knob lanes.

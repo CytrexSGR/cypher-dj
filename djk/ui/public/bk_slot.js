@@ -15,7 +15,8 @@ export function gruppeGeparkt(projekt, gruppeId) {
   return spitze !== undefined && !(projekt.plaetze ?? []).some((x) => 'gruppe' in x && x.gruppe === spitze);
 }
 
-/** The bk tracks the core numbers, in slot order (slot n is entry n - 1). `spuren` defaults to the tracks of the project. */
+/** The bk tracks the core numbers, in slot order (slot n is entry n - 1). An external instrument counts too: its eight controller knobs are such rows. `spuren` defaults to the tracks of the project. */
 export function bkSpuren(projekt, spuren = projekt?.spuren) {
-  return (spuren ?? []).filter((s) => s?.geraet?.art === 'intern' && s.geraet.name === 'bk' && !gruppeGeparkt(projekt, s.ausgang?.id)).sort((a, b) => a.nr - b.nr);
+  const zaehlt = (g) => (g?.art === 'intern' && g.name === 'bk') || g?.art === 'external';
+  return (spuren ?? []).filter((s) => zaehlt(s?.geraet) && !gruppeGeparkt(projekt, s.ausgang?.id)).sort((a, b) => a.nr - b.nr);
 }

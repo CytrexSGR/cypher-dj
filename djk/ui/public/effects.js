@@ -3,7 +3,9 @@ import { CONTAINER, STROEME, fxIndex, stromKanal, stromVonKanal, platzVonPfad, B
 import { pultPlaceNumbers, pultPlaces, pultStreamSendTargets } from './pult.js';
 import { KIT_STREAMS } from './pult_derived.js';
 import { typVon, gruppeVon as platzGruppeVon } from './slots.js';
+import { chainSlotOf, stripOfSlot } from './chain_names.js';
 import { GRAPH_KATEGORIEN, ohneVerborgene, anzeigeVon } from './instrument_groups.js';
+import { entryName, deviceName, deviceTip } from './device_names.js';
 
 // Startpunkte wie die Presets des VST3 (djk/instruments/comp/presets/presets.json). Der Sidechain heißt im Kern komp/sc
 // (0 = own signal, 1..4 = the containers A..D, the contract range 0..4); „Kick Sidechain“ hört auf den Container, der den Kick spielt
@@ -68,8 +70,8 @@ export function fxInhaltText(k, lage) {
       if (!x?.status) return 'track';
       return `${x.status >= 2 ? '▶ ' : ''}${x.titel ?? x.material_id ?? 'loaded'}${x.camelot ? ` · ${x.camelot}` : ''}`;
     }
-    const gruppe = platzGruppeVon(lage.plaetze, platz);
-    return gruppe ? `${typ} · ${gruppe}` : typ;
+    const gruppe = platzGruppeVon(lage.plaetze, platz), word = typ === 'maschine' ? 'machine' : typ;   // stored values stay, the person reads English
+    return gruppe ? `${word} · ${gruppe}` : word;
   }
   const st = (lage.studio?.stroeme ?? []).find((y) => y.strom === stromVonKanal(k));
   const klang = k === stromKanal(2) ? lage.studio?.klang?.bass : k === stromKanal(3) ? lage.studio?.klang?.melodie : null;
@@ -117,7 +119,7 @@ export function bkLernNummern(kanal, zuordnungen) {
  *  No graph, no knobs, except a knob that still carries a MIDI assignment (opt.zuordnungen): it stays in the list so the assignment can be seen and removed. */
 export function bkKnobListe(kanal, reglerStand, opt) {
   const graph = opt?.graph ?? null;
-  if (!(BK_KNOB_KANAELE.includes(kanal) || BK_KNOB_MIT_GRAPH.includes(kanal))) return [];
+  if (!(BK_KNOB_KANAELE.includes(kanal) || BK_KNOB_MIT_GRAPH.includes(kanal) || chainSlotOf(kanal))) return [];   // an effect chain: every slot, also on the master
   const nummern = [...new Set([...bkKnobNummern(graph), ...bkLernNummern(kanal, opt?.zuordnungen)])].sort((x, y) => x - y);
   return nummern.map((nr) => {
     const pfad = `${kanal}/bk/${nr}`, w = reglerStand?.[pfad], n = graph?.regler_namen?.[nr], b = graph?.regler?.[nr];
@@ -180,27 +182,29 @@ export function latenzMaxAusPlaetzen(plaetze) {
 /** `latenzMax`: samples this channel takes (undefined = no limit known). An effect graph over it stays in the list, disabled, with the reason after its name
  *  (`gesperrt`, `grund`); the loaded graph is never disabled. */
 export function graphWahlOptionen(kanal, graphen, geladenName, host, latenzMax) {
-  const art = GRAPH_KANAL_ART[kanal];
+  const art = GRAPH_KANAL_ART[stripOfSlot(kanal)];   // a slot of an effect chain (deck/1.2) takes what its strip takes
   if (!art) return [];
   const gewaehlt = geladenName ?? '';
   const alle = (graphen ?? []).filter((g) => g.art === art);
   const namen = alle.map((g) => g.name);
-  const eintraege = ohneVerborgene(alle, gewaehlt);   // a hidden duplicate is not offered, but stays as the selected one where it is loaded
+  const eintraege = ohneVerborgene(alle, gewaehlt).sort((a, b) => entryName(a).localeCompare(entryName(b)));   // a hidden duplicate is not offered, but stays as the selected one where it is loaded
   const inst = art === 'instrument';
   const leer = GRAPH_HOST_KANAELE.includes(kanal) ? { wert: '', text: host || 'Surge XT', gewaehlt: gewaehlt === '', host: true } : { wert: '', text: inst ? 'Off' : '—', gewaehlt: gewaehlt === '' };
   // kategorie and prinzip stay as the file gave them (possibly absent or unknown): gruppeVon decides the group, so no graph drops out of a picker
   const sperre = (g) => (inst || g.name === gewaehlt ? '' : latenzGrund(g.latenz, kanal, latenzMax));
-  const aus = [leer, ...eintraege.map((g) => ({ wert: g.name, text: sperre(g) ? `${g.name} (${sperre(g)})` : g.name, gewaehlt: g.name === gewaehlt, ...(sperre(g) ? { gesperrt: true, grund: sperre(g) } : {}), ...(inst ? { kategorie: g.kategorie || 'sonst', ...(g.prinzip ? { prinzip: g.prinzip } : {}), ...(g.stufe ? { stufe: g.stufe } : {}), ...(g.text ? { beschreibung: g.text } : {}) } : {}) }))];
-  if (gewaehlt !== '' && !namen.includes(gewaehlt)) aus.push({ wert: gewaehlt, text: gewaehlt, gewaehlt: true, ...(inst ? { kategorie: 'sonst' } : {}) });   // loaded but not in the list: do not lie
+  const aus = [leer, ...eintraege.map((g) => ({ wert: g.name, text: sperre(g) ? `${entryName(g)} (${sperre(g)})` : entryName(g), gewaehlt: g.name === gewaehlt, ...(sperre(g) ? { gesperrt: true, grund: sperre(g) } : {}), ...(inst ? { kategorie: g.kategorie || 'sonst', ...(g.prinzip ? { prinzip: g.prinzip } : {}), ...(g.stufe ? { stufe: g.stufe } : {}), ...(g.text ? { beschreibung: g.text } : {}) } : {}), ...(g.card_line ? { card_line: g.card_line } : {}) }))];
+  if (gewaehlt !== '' && !namen.includes(gewaehlt)) aus.push({ wert: gewaehlt, text: deviceName(gewaehlt), gewaehlt: true, ...(inst ? { kategorie: 'sonst' } : {}) });   // loaded but not in the list: do not lie
   return aus;
 }
-const optionHtml = (x) => `<option value="${htmlText(x.wert)}"${x.gewaehlt ? ' selected' : ''}${x.gesperrt ? ' disabled' : ''}>${htmlText(x.text)}</option>`;
+// tooltip of a choice: the graph name where the shown text differs from it, and the line of the device card
+const optionTitle = (x) => [x.wert && !x.host && !x.text.startsWith(x.wert) ? x.wert : '', x.card_line ?? ''].filter(Boolean).join(': ');
+const optionHtml = (x) => `<option value="${htmlText(x.wert)}"${x.gewaehlt ? ' selected' : ''}${x.gesperrt ? ' disabled' : ''}${optionTitle(x) ? ` title="${htmlText(optionTitle(x))}"` : ''}>${htmlText(x.text)}</option>`;
 /** The label of the picker button of an instrument channel: the display name of the loaded graph, else the empty choice (Off, or the name of the host that plays). */
 export function instrumentKnopfText(kanal, graphen, geladenName, host) {
   const geladen = geladenName ?? '';
   if (geladen === '') return graphWahlOptionen(kanal, graphen, '', host).find((x) => x.wert === '')?.text ?? 'Off';
   const g = (graphen ?? []).find((x) => x && x.name === geladen);
-  return g ? anzeigeVon(g) : geladen;
+  return g ? anzeigeVon(g) : deviceName(geladen);
 }
 /** The sources of the instrument picker (instrument_choice.js) for an instrument channel: every instrument graph as its catalog row (the picker hides the hidden ones
  *  except the loaded one) and the empty choice (Off, or the host) as a section above them. A chosen entry has `name` (the graph, '' for the empty choice). */
@@ -214,7 +218,7 @@ export function instrumentQuellen(kanal, graphen, geladenName, host) {
   return { eintraege, zusatz: [{ id: 'keiner', name: leer?.host ? 'Host' : 'Off', oben: true, eintraege: [{ name: '', text: leer?.text ?? 'Off' }] }] };
 }
 /** The picker button of an instrument channel: the loaded name and an arrow; a click opens the shared picker (effects_bindung.js). */
-export const instrumentKnopfHtml = (kanal, graphen, geladenName, host) => `<button type="button" class="graphwahl-knopf" data-graphwahl-knopf="${htmlText(kanal)}" aria-haspopup="dialog" aria-label="Instrument on ${htmlText(kanal)}" title="Choose an instrument"><span class="gw-name">${htmlText(instrumentKnopfText(kanal, graphen, geladenName, host))}</span><span class="gw-pfeil" aria-hidden="true">▾</span></button>`;
+export const instrumentKnopfHtml = (kanal, graphen, geladenName, host) => `<button type="button" class="graphwahl-knopf" data-graphwahl-knopf="${htmlText(kanal)}" aria-haspopup="dialog" aria-label="Instrument on ${htmlText(kanal)}" title="Choose an instrument${geladenName ? ` (now ${htmlText(deviceTip(geladenName))})` : ''}"><span class="gw-name">${htmlText(instrumentKnopfText(kanal, graphen, geladenName, host))}</span><span class="gw-pfeil" aria-hidden="true">▾</span></button>`;
 /** The single picker (effects, strips, send returns, detail): effects are a flat <select>; an instrument channel is the picker button (instrument_choice.js). */
 export function graphWahlHtml(kanal, graphen, geladenName, host, achse = 'prinzip', latenzMax) {
   const o = graphWahlOptionen(kanal, graphen, geladenName, host, latenzMax);
@@ -230,7 +234,7 @@ export function instrumentWahlHtml(kanal, graphen, geladenName, host) {
   const aktiv = o.find((x) => x.gewaehlt);
   let text = '';
   if (aktiv?.wert === '') text = hostKanal ? `${aktiv.text} plays this channel; no Cypher Modular graph is loaded.` : 'No instrument loaded on this channel.';
-  else if (aktiv) text = aktiv.beschreibung ?? '';
+  else if (aktiv) text = aktiv.card_line ?? aktiv.beschreibung ?? '';
   return `${instrumentKnopfHtml(kanal, graphen, geladenName, host)}<span class="graphtext" data-graphtext="${htmlText(kanal)}">${htmlText(text)}</span>`;
 }
 

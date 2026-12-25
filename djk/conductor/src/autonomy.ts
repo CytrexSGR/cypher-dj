@@ -45,7 +45,7 @@ export function torFuer(stufe: number, methode: string, kiGestoppt: boolean): { 
     return { code: 'autonomie', text: autonomieText(stufe, methode) };
   }
   if (kiGestoppt && !(METHODEN_LESEN as readonly string[]).includes(methode) && methode !== 'plan_abbrechen') {
-    return { code: 'ki_gestoppt', text: `${methode}: Andreas hat Cypher gestoppt; nichts einreichen, laden oder erzeugen, bis er Freigabe drückt` };
+    return { code: 'ki_gestoppt', text: `${methode}: der Mensch hat Cypher gestoppt; nichts einreichen, laden oder erzeugen, bis er Freigabe drückt` };
   }
   return null;
 }

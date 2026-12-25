@@ -77,13 +77,34 @@ export function createTapFeed({ fetchJson, release, observe, hidden, onVisibilit
     if (s.held) { s.held = false; release(`/scope/samples?release=1&holder=${s.holder}`); }
   }
 
-  function arrange() {
-    const list = ranked(shown());
+  // the points the slots go to, the one that ranks highest first
+  function wantedTaps(list) {
     const wanted = [];
     for (const v of list) {
       const t = v.tap();
       if (t !== null && t !== undefined && !wanted.includes(t) && wanted.length < TAP_SLOTS) wanted.push(t);
     }
+    return wanted;
+  }
+
+  // The server has no tap for the point of this slot while a point of this page that ranks below it holds one: that one gives its tap back and
+  // asks again later, after this one.
+  function makeRoom(s) {
+    const order = wantedTaps(ranked(shown()));
+    const low = slots.find((o) => o !== s && o.snap !== null && o.snap.state !== 'busy' && order.indexOf(o.tap) > order.indexOf(s.tap));
+    if (!low) return false;
+    stopSlot(low);
+    low.held = false;
+    release(`/scope/samples?release=1&holder=${low.holder}`);
+    low.snap = { state: 'busy', tap: low.tap, taps: [s.tap] };
+    for (const v of shown()) if (v.tap() === low.tap) tell(v, low.snap);   // never the old data
+    plan(low, AWAY_MS);
+    return true;
+  }
+
+  function arrange() {
+    const list = ranked(shown());
+    const wanted = wantedTaps(list);
     const free = slots.filter((s) => !wanted.includes(s.tap));
     const fresh = wanted.filter((t) => !slots.some((s) => s.tap === t));
     for (const s of free) {
@@ -100,7 +121,8 @@ export function createTapFeed({ fetchJson, release, observe, hidden, onVisibilit
       else if (v.point !== t) tell(v, s.snap ?? { state: 'connecting', tap: t });
       v.point = s ? t : null;
     }
-    for (const s of slots) if (s.tap !== null) plan(s, 0);
+    // asked in the order of their rank: the server lends a tap to whoever asks first
+    for (const t of wanted) { const s = slots.find((x) => x.tap === t); if (s) plan(s, 0); }
   }
 
   function plan(s, ms) {
@@ -125,7 +147,7 @@ export function createTapFeed({ fetchJson, release, observe, hidden, onVisibilit
       for (const v of shown()) if (v.envelope && v.tap() === tap) v.envelope({ tap, ...j.env, slot: j.slot, ring: j.ring });
     }
     let snap = null, wait = POLL_MS;
-    if (status === 409) { snap = { state: 'busy', tap, taps: (j?.taps ?? []).map((t) => t.tap) }; wait = AWAY_MS; s.since = null; }
+    if (status === 409) { snap = { state: 'busy', tap, taps: (j?.taps ?? []).map((t) => t.tap) }; wait = makeRoom(s) ? POLL_MS : AWAY_MS; s.since = null; }
     else if (status !== 200 || !j) { snap = { state: 'unavailable', tap }; wait = AWAY_MS; s.since = null; }
     else if (j.state === 'live') {
       if (!j.unchanged) {

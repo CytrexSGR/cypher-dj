@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "name": "Stab / Rave",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "stab",
+ "werte": {
+  "knob1": 0.875,
+  "knob2": 0.7991,
+  "knob3": 0.4118,
+  "knob4": 0.3667,
+  "knob5": 0.5639,
+  "knob6": 0.25,
+  "knob7": 0.4444,
+  "knob8": 0.6389,
+  "knob9": 0.0,
+  "knob10": 0.0,
+  "knob11": 0.0,
+  "knob12": 0.5,
+  "knob13": 0.7742,
+  "knob14": 0.0,
+  "knob15": 0.2083,
+  "knob16": 0.0,
+  "knob17": 0.55,
+  "knob18": 0.0,
+  "knob19": 0.7706,
+  "knob20": 0.15,
+  "knob21": 0.4042
+ },
+ "beschreibung": {
+  "art": "pluck",
+  "unterart": "stab",
+  "charakter": [
+   "bright",
+   "dirty",
+   "aggressive",
+   "thick"
+  ],
+  "genre": [
+   "rave",
+   "techno",
+   "breaks",
+   "hardstyle"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 5,
+  "text": "Loud rave chord in stacked fourths, detuned, crushed, dropping into pitch at the strike."
+ },
+ "tags": [
+  "stab"
+ ],
+ "notiz": "Measured offline in context (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

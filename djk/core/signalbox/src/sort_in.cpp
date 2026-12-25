@@ -53,14 +53,21 @@ void Stellwerk::teil(const TeilBefehl& b) {
     verspaetet = true;      // zustand -> am nächsten Zyklus
   }
   // §17 I4: gegen jeden angenommenen (wartenden oder laufenden) Teil am selben Regler, auch im selben Plan
+  // The human wins against the agent: a grip of andreas (§4.3 field 12 `hand`) takes its control. cypher's parts on it do not count
+  // for the overlap; they end below. A part of andreas without the mark is the page server restoring or tidying up: nobody touched anything.
+  const bool griff = b.quelle == Quelle::andreas && b.hoerschein && std::strcmp(b.hoerschein, "hand") == 0;
+  const auto weicht = [&](const Teil& x) { return griff && x.quelle == Quelle::cypher && !x.intern; };
   const char* plan = b.plan ? b.plan : "";
   for (int j = 0; j < MAX_TEILE; j++) {
     const Teil& x = teil_[j];
-    if (!x.belegt || x.regler != r) continue;
+    if (!x.belegt || x.regler != r || weicht(x)) continue;
     const bool gleicher_plan = plan[0] && std::strcmp(x.plan, plan) == 0;
     if (ueberlappt(x.ab_beat, x.dauer_beats, gleicher_plan ? x.nr : -1, b.ab_beat, b.dauer_beats, b.nr))
       return ablehnen(Grund::ueberlappung);
   }
+  // Running and waiting ones alike (a booked ramp would run over his value later), with their group, as a grip of the hand does (hand.cpp uebernehmen)
+  for (int j = 0; j < MAX_TEILE; j++)
+    if (teil_[j].belegt && teil_[j].regler == r && weicht(teil_[j])) beenden_mit_gruppe(j, Status::abgebrochen, Grund::hand, jetzt, HalterArt::frei);
   const int idx = neuer_teil();
   if (idx < 0) {
     z_.teile_voll++;

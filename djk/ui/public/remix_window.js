@@ -111,8 +111,10 @@ async function remixSchritte(schritte) {
     let grund;
     try {
       // the panel's start values first, then the graph (as the effects view does): the switches of the device start off
-      if (sch.name) { const info = await holePanel(sch.name); if (info) await schickeVorgaben(sch.kanal, panelVorgaben(info.panel)); }
+      let vorher = {};
+      if (sch.name) { const info = await holePanel(sch.name); if (info) vorher = await schickeVorgaben(sch.kanal, panelVorgaben(info.panel)); }
       const r = await postJson('/graph', { kanal: sch.kanal, name: sch.name }); window.djkGesendet?.push({ graph: sch, code: r.code, antwort: r.j }); grund = remixAblehnung(r);
+      if (grund) await schickeVorgaben(sch.kanal, vorher);   // refused: what was on the channel gets its values back
     }
     catch (e) { grund = `page server unreachable: ${e.message}`; }
     if (grund) { remixFehler = `${sch.kanal} ${sch.name ? 'load' : 'unload'} refused: ${grund}`; melde(remixFehler, true); break; }

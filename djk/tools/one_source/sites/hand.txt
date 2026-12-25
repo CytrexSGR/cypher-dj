@@ -37,5 +37,4 @@ djk/hand/hand_schwarm.ts	site	(1 to 8, on 1 to 4 streams)	not-a-count:other-mean
 djk/hand/hand_schwarm.ts	site	1 to 8 voices on 1 to 4 streams	not-a-count:other-meaning
 djk/hand/hand_schwarm.ts	site	It owns 1 to 4 streams and 1 to 8 voices	not-a-count:other-meaning
 djk/hand/hand_schwarm.ts	site	stimmen: { type: 'array', minItems: 1, maxItems: 8	not-a-count:other-meaning
-djk/hand/hand_spectrum.ts	site	a kanal from 1 to 9	not-a-count:prose
 djk/hand/hand_weiter.ts	site	(deck outside 1..4)	not-a-count:prose

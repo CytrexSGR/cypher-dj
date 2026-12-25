@@ -1,6 +1,7 @@
 // PRODUCTION (D1 V1): Ziehen aus LIBRARY auf eine Audio-Spur (Spec 2.11, M25 Grundform). Reine Funktionen.
 // Nur Zeilen der Typen oneshot, loop, track mit Katalog-sha; die Nutzlast ist der sha (und der Titel als Clip-Name), den Pfad löst der Server selbst
 // (Spec 3.4 clip_neu). Was der Server ohnehin ablehnte (pfad_da=false, Ableton-geschützt), bietet die Seite gar nicht an.
+import { shortTitle } from '../device_names.js';
 import { rasten } from './timeline.js';
 import { beatZuSek, sekZuBeat } from './tempo_map.js';
 
@@ -53,15 +54,17 @@ export function geraetNutzlast(e) {
   if (!e || typeof e !== 'object' || typeof e.titel !== 'string') return null;
   if (e.ziel === 'spur_neu' && (e.geraet === 'rb338' || e.geraet === 'surge')) return { geraet: e.geraet, titel: e.titel, ziel: e.ziel };
   if (e.ziel === 'spur_neu' && e.geraet === 'bk' && typeof e.graph === 'string' && GRAPH.test(e.graph)) return { geraet: 'bk', titel: e.titel, ziel: e.ziel, graph: e.graph };
+  if (e.ziel === 'spur_neu' && e.geraet === 'external' && e.titel.length >= 1 && e.titel.length <= 40) return { geraet: e.geraet, titel: e.titel, ziel: e.ziel };   // hardware by its name
   if (e.ziel === 'insert' && typeof e.geraet === 'string') return { geraet: e.geraet, titel: e.titel, ziel: e.ziel, aktiv: e.aktiv === true, ...(e.grund ? { grund: e.grund } : {}),
     ...(e.geraet === 'bk' && typeof e.graph === 'string' && GRAPH.test(e.graph) ? { graph: e.graph } : {}) };   // an effect graph is a bk stage and carries its graph
   return null;
 }
 // rb338 as track_heads.js NEU['neu-rb'], surge as NEU['neu-surge'] (one host slot), a graph as a bk device
 export function instrumentBefehl(n) {
-  const geraet = n.geraet === 'rb338' ? { art: 'intern', name: 'rb338', parameter: {} }
+  const geraet = n.geraet === 'external' ? { art: 'external', device: n.titel, parameter: {} } : n.geraet === 'rb338' ? { art: 'intern', name: 'rb338', parameter: {} }
     : n.geraet === 'surge' ? { art: 'wirt', name: 'surge', slot: 1 } : { art: 'intern', name: 'bk', graph: n.graph, parameter: {} };
-  return { label: `Add ${n.titel} track`, befehl: { befehl: 'spur_neu', art: 'instrument', name: n.titel.slice(0, 80), geraet } };
+  const name = n.geraet === 'bk' ? shortTitle(n.titel) : n.titel;   // a track head is narrow: without the word "Cypher"
+  return { label: `Add ${name} track`, befehl: { befehl: 'spur_neu', art: 'instrument', name: name.slice(0, 80), geraet } };
 }
 export function effektBefehl(projekt, strangId, n) {
   if (!n.aktiv) return { fehler: 'art_nicht_aktiv', text: n.grund ?? 'not available yet' };

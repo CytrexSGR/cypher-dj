@@ -10,6 +10,7 @@
 //! - `passend` (Betrieb): Pole impulsinvariant, Gleichanteil exakt, die übrigen zwei Freiheitsgrade
 //!   des Betrags per Least-Squares über ein logarithmisches Raster (relativer Fehler). Zusammen
 //!   mit doppelter interner Abtastrate ≤ 0,35 dB Abweichung bis 20 kHz für alle Arten (gemessen).
+//!   Far below the rate the fit runs out of digits; there `bilinear` takes over (`BILINEAR_BELOW_REL`).
 
 use std::f64::consts::PI;
 
@@ -134,7 +135,22 @@ pub fn passend(an: &Analog, f0: f64, fs: f64) -> Biquad {
     passend_mit(an, f0, fs, &Raster::neu(fs))
 }
 
+/// Below this frequency (relative to fs: 154 Hz at 96 kHz) the bilinear design takes over from the fit. The fit solves for the
+/// numerator in absolute terms while |1 + a1 + a2|² falls with f0⁴, so below about 100 Hz at 96 kHz its rounding error is larger
+/// than the filter itself (measured: a low cut at 10 Hz 53 dB above its curve, a bell of Q 18 up to 88 dB off). The bilinear
+/// design has no such loss, and its own error, the cramping near Nyquist, is at most 0.01 dB for the cuts, 0.03 dB for the
+/// shelves and 0.1 dB for bells here.
+const BILINEAR_BELOW_REL: f64 = 0.0016;
+/// The same border for a bandpass: it loses its digits later, and a wide one feels the cramping earlier.
+const BILINEAR_BELOW_REL_BANDPASS: f64 = 0.0003;
+
 pub fn passend_mit(an: &Analog, f0: f64, fs: f64, raster: &Raster) -> Biquad {
+    let bandpass = an.n[0] == 0.0 && an.n[2] == 0.0;
+    let border = if bandpass { BILINEAR_BELOW_REL_BANDPASS } else { BILINEAR_BELOW_REL };
+    let notch = an.n == [1.0, 0.0, 1.0]; // its zeros are exact at any frequency (`kerbe`)
+    if f0 < border * fs && !notch {
+        return bilinear(an, f0, fs);
+    }
     // Jeder Entwurf wird geprüft; scheitert er, gilt der nächstrobuste. Bilinear ist für jeden
     // stabilen Prototyp gültig und bei tiefen Frequenzen ohnehin praktisch exakt.
     let lsq = orientiert(an, f0, fs, |a, f, s| passend_direkt(a, f, s, raster));

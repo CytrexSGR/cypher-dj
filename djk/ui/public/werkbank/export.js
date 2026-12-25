@@ -1,6 +1,7 @@
 // Workbench file export (top bar): EXPORT WAV (the mix, every track alone, every fed return wet) and EXPORT MIDI (the notes, all parts in one file and
 // one file per part). Both write a new folder into the export/ folder of the module; the result panel under the top bar shows the folder and the files.
 // Pure helpers first (tested), the binder below. It appends to the top bar, so it runs after bindeKopf.
+import { ausgabeFehler } from '../production/output.js';
 
 export const EXPORT_TEXT = {
   wav: 'EXPORT WAV',
@@ -108,7 +109,7 @@ export function bindeExport(ctx) {
         if (!(await warteBis(() => !st.arr || st.arr.status === 0))) { ctx.melde(EXPORT_TEXT.stoppt, true); return; }
       }
       const r = await ctx.holeJson(art === 'wav' ? '/proj/export_spuren' : '/proj/export_midi', {});
-      if (r.status !== 200) { ctx.melde(ctx.antwortText(r), true); return; }
+      if (r.status !== 200) { ctx.melde(ausgabeFehler(r, ctx.antwortText), true); return; }   // the reason, as in PRODUCTION
       zeigeErgebnis(art, r.j);
     } finally {
       knopf.textContent = text; laeuft = false; zeigeKnoepfe();

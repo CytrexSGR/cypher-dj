@@ -1,0 +1,6 @@
+{"schema":1,"name":"engine-room","modell":"lc3","art":"instrument","graph":"engine-room",
+"eintraege":[{"regler":"Enc 1","knopf":1},{"regler":"Enc 2","knopf":2},{"regler":"Enc 3","knopf":3},{"regler":"Enc 4","knopf":4},{"regler":"Enc 5","knopf":5},{"regler":"Enc 6","knopf":6},{"regler":"Enc 7","knopf":7},{"regler":"Enc 8","knopf":8},{"regler":"Enc 9","knopf":9},{"regler":"Enc 10","knopf":10},{"regler":"Enc 11","knopf":11}],
+"seiten":{"main":[{"regler":"Enc 1","knopf":1},{"regler":"Enc 2","knopf":2},{"regler":"Enc 3","knopf":3},{"regler":"Enc 4","knopf":4},{"regler":"Enc 5","knopf":5},{"regler":"Enc 6","knopf":6},{"regler":"Enc 7","knopf":7},{"regler":"Enc 8","knopf":8},{"regler":"Enc 9","knopf":9},{"regler":"Enc 10","knopf":10},{"regler":"Enc 11","knopf":11}]},
+"programme":[
+{"name":"MACHINE \u00b7 EVENTS \u00b7 SPACE \u00b7 OUT","seite":"main",
+"eintraege":[{"regler":"Enc 1","knopf":1},{"regler":"Enc 2","knopf":2},{"regler":"Enc 3","knopf":3},{"regler":"Enc 4","knopf":4},{"regler":"Enc 5","knopf":5},{"regler":"Enc 6","knopf":6},{"regler":"Enc 7","knopf":7},{"regler":"Enc 8","knopf":8},{"regler":"Enc 9","knopf":9},{"regler":"Enc 10","knopf":10},{"regler":"Enc 11","knopf":11}]}]}

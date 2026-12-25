@@ -4,12 +4,15 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { type DeckLoopAusschnitt } from './export.ts';
+import { deckPatternInput as inputOfDeck, type PatternInput } from './drum_pattern.ts';
 import { tonartWahl, type TonartAntwort, type TonartHerkunft } from './key.ts';
 import { dominanteTonart } from '../../inhalt/leser.ts';
 import type { InhaltZugang } from '../../inhalt/access.ts';
 import type { Umschlag } from '../../inhalt/envelope.ts';
 import type { Felder } from '../../../conductor/src/addresses.ts';
 import { schreibeLoopAusFassung, setzeLoopTitel, takeTitle } from '../../loops.ts';
+import { deckLoopEdge, forgetLoopIn } from './loop_edges.ts';
+import { LOOP_BEATS_KERN } from '../../project/taktart_live.ts';
 import { fassungQuelle } from '../../wave_cache.ts';
 import { hotcueOrdnerVorgabe } from '../../paths.ts';
 import { RASTER_WAHL, abBeat, sprungDelta, loopStart, rasterRunden, hotcueDatei, schreibeHotcues, type Hotcue, type Fassung, hotcuesErbe } from '../../deck_operation.ts';
@@ -25,7 +28,14 @@ import { schreibeAtomar } from '../../atomar.ts';
 export function hotcueOrdner(this: Oberflaeche): string { return this.opt.hotcueOrdner ?? hotcueOrdnerVorgabe(); }
 export function zieheGeladenNach(this: Oberflaeche, z: Record<string, unknown>): void {
   const n = String(z.deck), g = this.stand.geladen[n] as Record<string, unknown> | undefined;
-  if (!g) return;
+  const uebernehmen = (): void => {
+    this.stand.geladen[n] = { deck: z.deck, material_id: z.material_id, basis_bpm: z.basis_bpm, fassung: z.fassung } as Felder;
+    this.geladenSeit[n] = { vorher: null, bestaetigt: true };
+  };
+  if (!g) {   // a loaded deck without /e/geladen (the page server restarted): without the entry a core restart would get no hotcues and no raster
+    if (Number(z.status) >= 1) uebernehmen();
+    return;
+  }
   const seit = this.geladenSeit[n] ?? { vorher: null, bestaetigt: true }, kz = Oberflaeche.deckSchluessel(z), leer = !(Number(z.status) >= 1);
   if (kz === Oberflaeche.deckSchluessel(g)) {
     if (leer) { delete this.stand.geladen[n]; delete this.geladenSeit[n]; } else this.geladenSeit[n] = { vorher: null, bestaetigt: true };
@@ -33,8 +43,7 @@ export function zieheGeladenNach(this: Oberflaeche, z: Record<string, unknown>):
   }
   if (!seit.bestaetigt && kz === seit.vorher) return;                   // noch das vorige Material: das neue Laden gilt
   if (leer) { delete this.stand.geladen[n]; delete this.geladenSeit[n]; return; }
-  this.stand.geladen[n] = { deck: z.deck, material_id: z.material_id, basis_bpm: z.basis_bpm, fassung: z.fassung } as Felder;
-  this.geladenSeit[n] = { vorher: null, bestaetigt: true };
+  uebernehmen();
 }
 export function rasterFassung(this: Oberflaeche, deck: number): Fassung | null {
   if (!istOffenesDeck(deck)) return null;
@@ -43,6 +52,13 @@ export function rasterFassung(this: Oberflaeche, deck: number): Fassung | null {
   const fassung = (x: Record<string, unknown>): Fassung => ({ material_id: String(x.material_id), basis_bpm: Number(x.basis_bpm), fassung: Number(x.fassung) });
   if (g && (!z || String(z.material_id) !== String(g.material_id))) return fassung(g);
   return z && Number(z.status) >= 1 ? fassung(z) : null;
+}
+/** What a route answers when deckStand is null. The code stays (the page and the tools know it); with the core there and nothing on the deck the
+ *  sentence says that, instead of the one about a core that has not reported yet. */
+export function ohneStand(o: Oberflaeche, deck: unknown): { fehler: 'kein_kernstand'; text?: string } {
+  const z = o.stand.decks[String(deck)] as { status?: unknown } | undefined;
+  const empty = !!o.kern.uhr && !o.stand.geladen[String(deck)] && !(Number(z?.status) >= 1);
+  return { fehler: 'kein_kernstand', ...(empty ? { text: 'No track on that deck.' } : {}) };
 }
 // Kern-Stand eines geladenen Decks (1, 2): /zustand/deck, /uhr, Fassung und ihre Takt-Eins. null: nicht bedienbar.
 export function deckStand(this: Oberflaeche, deck: unknown): { deck: number; z: Record<string, unknown>; beat: number; bpm: number; f: Fassung; eins: number; erster: number } | null {
@@ -90,7 +106,7 @@ export async function deckSprung(this: Oberflaeche, d: Record<string, unknown>, 
   if (raster === null) return this.json(a, 400, { fehler: 'raster' });
   if (!istOffenesDeck(d.deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck' });
   const st = this.deckStand(d.deck);
-  if (!st) return this.json(a, 409, { fehler: 'kein_kernstand' });
+  if (!st) return this.json(a, 409, ohneStand(this, d.deck));
   const ab = this.deckAb(st, raster);
   let delta: number;
   if (typeof d.ziel === 'number' && Number.isFinite(d.ziel)) {
@@ -112,9 +128,12 @@ export async function deckSprung(this: Oberflaeche, d: Record<string, unknown>, 
   }
   const felder = this.deckTeil('/k/deck/sprung', st, ab, raster, { delta_beats: delta });
   if (l) {
+    // every page draws the loop flags from its own copy: it is told that the loop moved (and moved back)
+    const tell = (): void => this.verteile({ a: 'deck_loop', f: { deck: st.deck } });
+    tell();
     void this.warteBisAb(Number(felder.id), ab).then((q) => {
       const jetzt = this.aktiverLoop[String(st.deck)];
-      if (q && GRAPH_ABGELEHNT.includes(q.status) && jetzt) this.setzeAktivenLoop(st.deck, { ...jetzt, start: jetzt.start - schritt });
+      if (q && GRAPH_ABGELEHNT.includes(q.status) && jetzt) { this.setzeAktivenLoop(st.deck, { ...jetzt, start: jetzt.start - schritt }); tell(); }
     });
   }
   if (d.quittung === true && delta !== 0) {
@@ -157,13 +176,15 @@ export function sichereAktiveLoops(this: Oberflaeche): void {
 export function ladeAktiveLoops(this: Oberflaeche): void {
   try { this.aktiverLoop = JSON.parse(fs.readFileSync(this.aktiveLoopsDatei(), 'utf8')); } catch { this.aktiverLoop = {}; }
 }
-export function deckLoop(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
+export function deckLoop(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void | Promise<void> {
   const raster = this.rasterAus(d);
   if (raster === null) return this.json(a, 400, { fehler: 'raster' });
   if (!istOffenesDeck(d.deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck' });
+  if (d.edge !== undefined) return deckLoopEdge(this, d, raster, a);   // IN / OUT by hand (areas/live/loop_edges.ts)
+  forgetLoopIn(this, d.deck);   // LOOP on or off drops a half-made loop
   if (typeof d.laenge !== 'number' || !(d.laenge === 0 || Oberflaeche.LOOP_LAENGEN.includes(d.laenge))) return this.json(a, 400, { fehler: 'laenge' });
   const st = this.deckStand(d.deck);
-  if (!st) return this.json(a, 409, { fehler: 'kein_kernstand' });
+  if (!st) return this.json(a, 409, ohneStand(this, d.deck));
   const ab = this.deckAb(st, raster);
   // behalte_start (Längenknöpfe, Traktor): bei scharfem Loop nur die Länge ändern, der Start bleibt (/k/deck/loop_laenge, Kern setzt
   // den Loop bei start_beat statt am Kopf). Ohne gemerkten scharfen Loop (oder Länge 0) der gewöhnliche Weg.
@@ -232,6 +253,18 @@ export function vergissSlip(this: Oberflaeche, deck?: number): void {
   for (const k of weg) delete slip[k];
   sichereSlip(this);
 }
+/** The stem version of a track was swapped in under its deck: what the page server keeps per version (grid offset, armed loop, slip) follows. */
+export function versionSwapped(o: Oberflaeche, deck: number, from: Fassung, to: Fassung): void {
+  const key = String(deck), was = Oberflaeche.fassungSchluessel(from), now = Oberflaeche.fassungSchluessel(to);
+  const move = (m: { schluessel: string } | undefined): boolean => {
+    if (m?.schluessel !== was) return false;
+    m.schluessel = now;
+    return true;
+  };
+  move(o.rasterLive[key]);
+  if (move(o.aktiverLoop[key])) o.sichereAktiveLoops();
+  if (move(rollSlip(o).slip[key])) sichereSlip(o);
+}
 // POST /deck/roll {deck 1..4, laenge 0 | 0.25 | 0.5 | 1 | 2, raster?}: laenge > 0 rolls from the playhead (the page sends raster 0.25), laenge 0 ends the roll
 export function deckRoll(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
   const raster = this.rasterAus(d);
@@ -239,7 +272,7 @@ export function deckRoll(this: Oberflaeche, d: Record<string, unknown>, a: http.
   if (!istOffenesDeck(d.deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck' });
   if (typeof d.laenge !== 'number' || !(d.laenge === 0 || ROLL_LAENGEN.includes(d.laenge))) return this.json(a, 400, { fehler: 'laenge' });
   const st = this.deckStand(d.deck);
-  if (!st) return this.json(a, 409, { fehler: 'kein_kernstand' });
+  if (!st) return this.json(a, 409, ohneStand(this, d.deck));
   // A tap shorter than the wait for the grid beat must not plan the release before its own press: the core would end nothing and the roll stayed on
   const stand = rollSlip(this).an, merke = String(st.deck);
   let ab = this.deckAb(st, raster);
@@ -272,16 +305,29 @@ export function loopStartFrame(this: Oberflaeche, st: { deck: number; f: Fassung
   return Math.round(st.erster + this.rasterWert(st.deck, st.f).versatz_frames + l.start * (48000 * 60 / st.f.basis_bpm));
 }
 // The deck's active loop as a cut of its rendering, for the live module export (areas/live/export.ts): the same frames deck/loop/sichern writes
-export function deckLoopAusschnitt(this: Oberflaeche, deck: unknown): DeckLoopAusschnitt | { code: number; fehler: string } {
+export function deckLoopAusschnitt(this: Oberflaeche, deck: unknown): DeckLoopAusschnitt | { code: number; fehler: string; text?: string } {
   if (!istOffenesDeck(deck)) return { code: 400, fehler: 'unbekanntes_deck' };
   const st = this.deckStand(deck);
-  if (!st) return { code: 409, fehler: 'kein_kernstand' };
+  if (!st) return { code: 409, ...ohneStand(this, deck) };
   const l = this.loopVon(st);
   if (!l) return { code: 409, fehler: 'kein_loop' };
   let basis: string;
   try { basis = fassungQuelle(this.opt.bestand, st.f.material_id, st.f.basis_bpm, st.f.fassung).datei; } catch { return { code: 409, fehler: 'kein_bibliothekstrack' }; }
+  // the loop player and the modules count in quarter beats, at most 64: a loop set by hand without snap is cut to the nearest quarter beat
+  if (l.laenge > 64) return { code: 409, fehler: 'loop_zu_lang' };
+  const beats = Math.max(0.25, Math.round(l.laenge * 4) / 4);
   return { deck: st.deck, material_id: st.f.material_id, basis_bpm: st.f.basis_bpm, fassung: st.f.fassung, basisDatei: basis,
-    eins: st.eins, startFrame: this.loopStartFrame(st, l), frames: Math.round(l.laenge * 48000 * 60 / st.f.basis_bpm), laenge_beats: l.laenge, von_beat: l.start };
+    eins: st.eins, startFrame: this.loopStartFrame(st, l), frames: Math.round(beats * 48000 * 60 / st.f.basis_bpm), laenge_beats: beats, von_beat: l.start,
+    ...(beats !== l.laenge ? { gerundet_von: l.laenge } : {}) };
+}
+// What the drum pattern tool reads of a deck: its loop, else the bars from the playhead, out of the rendering (areas/live/drum_pattern.ts)
+export function deckPatternInput(this: Oberflaeche, deck: number): PatternInput | { code: number; fehler: string; text?: string } {
+  const st = this.deckStand(deck);
+  if (!st) return { code: 409, ...ohneStand(this, deck) };
+  let datei: string;
+  try { datei = fassungQuelle(this.opt.bestand, st.f.material_id, st.f.basis_bpm, st.f.fassung).datei; } catch { return { code: 409, fehler: 'kein_bibliothekstrack' }; }
+  return inputOfDeck({ folder: path.dirname(datei), datei, basis_bpm: st.f.basis_bpm, quell_beat: Number(st.z.quell_beat), eins: st.eins,
+    grid0: st.erster + this.rasterWert(st.deck, st.f).versatz_frames, loop: this.loopVon(st), title: this.moduleHerkunft(st.f.material_id)?.titel ?? '' });
 }
 // Task 11 (decision 19): the key of the deck on the master. Candidates: the playing decks (status 2+) with an open channel. The loudest channel on the
 // master wins (peak of the last 3 s in the unthrottled buffer, channel 'deck/<n>'); without a reading the lowest deck number. The key is the catalogue's
@@ -332,9 +378,14 @@ export function deckLoopSichern(this: Oberflaeche, d: Record<string, unknown>, a
   if (!istOffenesDeck(d.deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck' });
   if (d.box !== undefined) return this.json(a, 400, { fehler: 'unbekannte_box' });   // the loop boxes are gone
   const st = this.deckStand(d.deck);
-  if (!st) return this.json(a, 409, { fehler: 'kein_kernstand' });
+  if (!st) return this.json(a, 409, ohneStand(this, d.deck));
   const l = this.loopVon(st);
   if (!l) return this.json(a, 409, { fehler: 'kein_loop' });
+  // a loop of another length would be written and never listed (leseLoops): say it instead
+  if (!LOOP_BEATS_KERN.includes(l.laenge)) {
+    return this.json(a, 409, { fehler: 'laenge_nicht_speicherbar', text: `This loop is ${Math.round(l.laenge * 100) / 100} beats long: the loop library keeps `
+      + `whole beats only (1 to 12, 14, 16, 18, 20, 22, 24, 28, 32, 40, 48, 56, 64). EXPORT puts it into the loop player.` });
+  }
   const fpb = 48000 * 60 / st.f.basis_bpm;
   const start = this.loopStartFrame(st, l);
   const jetzt = new Date(), z = (n: number) => String(n).padStart(2, '0');
@@ -349,10 +400,20 @@ export function deckLoopSichern(this: Oberflaeche, d: Record<string, unknown>, a
   this.json(a, 200, { ok: true, name, titel });
 }
 // Hotcues der Fassung; fehlt ihre Datei, die der nächstälteren, auf dieselbe Audio-Stelle verschoben (hotcuesErbe)
-export function hotcuesErbeVon(this: Oberflaeche, f: Fassung): { hotcues: Record<string, Hotcue>; von: number | null } {
-  return hotcuesErbe(this.hotcueOrdner(), f, { fpb: 48000 * 60 / f.basis_bpm,
+export function hotcuesErbeVon(this: Oberflaeche, f: Fassung, landed?: Record<string, Hotcue>): { hotcues: Record<string, Hotcue>; von: number | null } {
+  const read = (): { hotcues: Record<string, Hotcue>; von: number | null } => hotcuesErbe(this.hotcueOrdner(), f, { fpb: 48000 * 60 / f.basis_bpm,
     esf: (r) => this.einsDerFassung(f.material_id, f.basis_bpm, r)?.esf ?? null,
     rasterV: (r) => this.rasterErbeVon({ ...f, fassung: r }).v });
+  // cues waiting from a collection.nml import land on free pads; without an import this returns at once
+  try {
+    this.nmlTakeover?.landCues(f, () => read().hotcues, () => this.rasterErbeVon(f).v, (pads) => {
+      const before = read().hotcues;
+      schreibeHotcues(hotcueDatei(this.hotcueOrdner(), f), pads);
+      for (const [nr, h] of Object.entries(pads)) if (landed && before[nr]?.quell_beat !== h.quell_beat) landed[nr] = h;
+    }, () => Object.fromEntries(Object.values(this.kernHotcues).filter((k) => k.material_id === f.material_id)
+      .flatMap((k) => Object.entries(k.pads).map(([nr, q]) => [nr, { quell_beat: q, art: 'shot' } as Hotcue]))));
+  } catch (e) { this.opt.log?.({ typ: 'nml_cues', text: (e as Error).message }); }
+  return read();
 }
 // Hotcues (D5, D6): {deck, nr, aktion: setzen|spielen|loeschen, quell_beat?, art?, laenge?, raster}
 export function deckHotcue(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
@@ -361,7 +422,7 @@ export function deckHotcue(this: Oberflaeche, d: Record<string, unknown>, a: htt
   if (!istOffenesDeck(d.deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck' });
   if (typeof d.nr !== 'number' || !Number.isInteger(d.nr) || d.nr < 1 || d.nr > 8) return this.json(a, 400, { fehler: 'nr' });
   const st = this.deckStand(d.deck);
-  if (!st) return this.json(a, 409, { fehler: 'kein_kernstand' });
+  if (!st) return this.json(a, 409, ohneStand(this, d.deck));
   const datei = hotcueDatei(this.hotcueOrdner(), st.f);
   const alle = this.hotcuesErbeVon(st.f).hotcues;   // neue Fassung ohne eigene Datei: der geerbte Satz wird beim Schreiben ihre eigene
   const setze = (q: number) => {
@@ -433,7 +494,7 @@ export async function deckStartStopp(this: Oberflaeche, start: boolean, d: Recor
   const ab = d.ab ?? (start ? 'takt' : 'jetzt');
   if (typeof ab !== 'string' || !(ab in AB)) return this.json(a, 400, { fehler: 'ab' });
   const st = this.deckStand(d.deck);
-  if (!st) return this.json(a, 409, { fehler: 'kein_kernstand' });
+  if (!st) return this.json(a, 409, ohneStand(this, d.deck));
   const q = d.quell_beat === undefined ? st.eins : d.quell_beat;
   if (typeof q !== 'number' || !Number.isFinite(q)) return this.json(a, 400, { fehler: 'quell_beat' });
   const basis = { id: Number(++this.id), quelle: this.quelle(), plan: this.planVon(), gruppe: '', hoerschein: '', deck: d.deck, ab_beat: this.abVon(ab) };

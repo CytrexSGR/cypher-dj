@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "name": "Exit / Quick Swap",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-exit",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.0,
+  "knob3": 0.0,
+  "knob4": 0.6214,
+  "knob5": 0.6,
+  "knob6": 0.45,
+  "knob7": 0.65,
+  "knob8": 1.0
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "bright",
+   "punchy",
+   "wet"
+  ],
+  "genre": [
+   "schranz",
+   "hard_techno",
+   "dnb"
+  ],
+  "einsatz": [
+   "transition",
+   "drop"
+  ],
+  "energie": 4,
+  "text": "One bar for a fast change: a bright echo of the last beat while the next track takes over."
+ },
+ "tags": [
+  "fx-exit"
+ ],
+ "notiz": "Measured by rendering against drums, bass and a chord at 145 BPM, Quick Swap at 172 (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

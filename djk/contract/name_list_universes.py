@@ -30,6 +30,35 @@ def bk_strip_counts(d: dict) -> list[tuple[str, int]]:
     return [("deck", player_count(d)), ("pad", one_past(d, "places.pad")), ("bus", erzeuge_pult.range_max(d, "busses"))]
 
 
+def chain_slots(d: dict) -> list[str]:
+    """Every effect-chain slot name: the strips (slot 1), then slots 2.. strip by strip."""
+    return erzeuge_pult.chain_strips(d) + erzeuge_pult.chain_extra_slots(d)
+
+
+def chain_bk_rows(d: dict) -> list[str]:
+    """The knob rows of chain slots 2.. (slot 1 has the bk rows of its strip)."""
+    return [f"{s}/bk/{m}" for s in erzeuge_pult.chain_extra_slots(d) for m in range(1, d["bk_n"] + 1)]
+
+
+def chain_rows(d: dict) -> list[str]:
+    """Every control row of the effect chains (INTERFACES section 1.5)."""
+    return (chain_bk_rows(d) + [f"{s}/{f}" for s in chain_slots(d) for f in ("on", "mix")]
+            + [f"{s}/order" for s in erzeuge_pult.chain_strips(d)])
+
+
+def chain_row_pattern(d: dict) -> str:
+    """Matches every path that claims to be a chain row, the wrong ones too (slot number outside the range)."""
+    strips = "|".join(erzeuge_pult.chain_strips(d))
+    sep = "\\" + erzeuge_pult.CHAIN_SEPARATOR
+    return rf"(?:{strips})(?:{sep}[0-9]+)?/(?:on|mix|order)|(?:{strips}){sep}[0-9]+/.*"
+
+
+def chain_refused(d: dict) -> list[str]:
+    past = d["chain_slots"] + 1
+    return ["deck/1.1/on", f"deck/1.{past}/on", f"master.{past}/mix", f"deck/1.{past}/bk/1", "deck/1.2/fader", "deck/1.2/order", "bus/1/on",
+            "bus/1.2/mix", "fx/3.2/bk/1", "fx/3/on", f"deck/1.2/bk/{one_past(d, 'bk')}"]
+
+
 def bk_send_refused(d: dict) -> list[str]:
     return ["fx/1/bk/1", "fx/2/bk/1", f"fx/{one_past(d, 'sends')}/bk/1", "fx/3/bk/0", f"fx/3/bk/{one_past(d, 'bk')}", "fx/4/bk/70",
             "fx/4/bk/100"]

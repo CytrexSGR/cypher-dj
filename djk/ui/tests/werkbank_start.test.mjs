@@ -44,7 +44,7 @@ test('an empty module shows the first step instead of the empty note grid', asyn
   assert.ok(!$w('start').textContent.includes('No instrument track is selected'));
   assert.equal($w('start-spur').textContent, '+ INSTRUMENT TRACK');
   assert.deepEqual($w('start').querySelectorAll('[data-w="start-maschine"]').map((b) => b.textContent),
-    ['NEW MACHINE RB-338', 'NEW MACHINE TAKT-16', 'NEW MACHINE LOWLINE', 'NEW MACHINE RAWLINE']);
+    ['NEW MACHINE RB-338', 'NEW MACHINE TAKT-16', 'NEW MACHINE LOWLINE', 'NEW MACHINE RAWLINE', 'NEW MACHINE FREE BOX']);
 });
 
 test('a module with a track or a machine, and no module at all, show no first step', async () => {

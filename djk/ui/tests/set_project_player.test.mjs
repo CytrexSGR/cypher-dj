@@ -30,7 +30,7 @@ const audio = (inhalt, v) => {
   const sha = (inhalt.sha256.slice(0, 60) + (v.doppelt ? 'd' : '0') + (v.backen ? 'b' : '0') + '00').slice(0, 64);
   return { sha256: sha, pfad_hinweis: `audio/${inhalt.name}-${sha.slice(0, 8)}.wav`, frames: (inhalt.frames ?? 115200) * (v.doppelt ? 2 : 1) };
 };
-const deps = { strudelNoten, loopVon, audio };
+const deps = { strudelNoten, loopVon, audio, kitKlaenge: () => KLAENGE };
 
 // 100 BPM loop of 4 beats in a 128 BPM set: 115200 frames
 const inhalt = (name, o = {}) => ({ name, art: 'loop', sha256: name.charCodeAt(0).toString(16).padStart(2, '0').repeat(32), pfad_hinweis: `loops/${name}.wav`,

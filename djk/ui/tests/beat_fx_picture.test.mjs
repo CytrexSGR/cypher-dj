@@ -72,6 +72,16 @@ test('the measured envelope is laid on the beat grid: a point lands where its be
   assert.equal(cols[Math.floor(((8 - 1e-9) % 8) / 8 * 80)], 100);   // beat 8 = the end of the sweep before
 });
 
+test('the legend computed / measured stands right above the picture it explains, not above the measured picture of the sample tap', () => {
+  const doc = neuesDokument(), host = doc.createElement('div');
+  baueBeatFxBild(host, { unit: () => ({ art: 1, beats: 1, wet: 0.5, param1: 0.5, an: true, channels: [], insert: false }), beat: () => 0, bpm: () => 128, perBar: () => 4,
+    hidden: () => false }, { feed: null, tapFeed: null });
+  const parts = host.finde('bfx')[0].kinder, canvas = parts.findIndex((e) => e.klassen.has('bfx-canvas')), wet = parts.findIndex((e) => e.klassen.has('bfx-wet'));
+  const legend = parts.findIndex((e) => e.finde('bfx-key-computed').length > 0);
+  assert.equal(legend, canvas - 1);
+  assert.ok(wet >= 0 && wet < legend, `measured picture at ${wet}, legend at ${legend}`);
+});
+
 test('the builder reads the unit at every frame, names computed and measured, and drops the measured sound without a channel', () => {
   const doc = neuesDokument(), host = doc.createElement('div');
   const unit = { art: 1, beats: 1, wet: 0.5, param1: 0.5, an: true, channels: [], insert: false };

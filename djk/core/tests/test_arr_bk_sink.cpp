@@ -451,6 +451,10 @@ float spitze13(const std::vector<float>& l, int64_t von, int64_t bis) {
 const char* G_LFO =
     R"({"format":"baukasten/2","name":"lfo","stimmen":2,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"v","art":"mul"},{"id":"m","art":"lfo","rate":0.7},{"id":"y","art":"mul"},{"id":"o","art":"ausgang"}],)"
     R"("kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"v.a"},{"von":"n.gate","nach":"v.b"},{"von":"v.aus","nach":"y.a"},{"von":"m.aus","nach":"y.b"},{"von":"y.aus","nach":"o.x"}]})";
+// chaos x 0.5 x gate: the attractor itself is heard and has no closed form, so it has to walk on through the sleep (cypher_bk_rest_block)
+const char* G_CHAOS =
+    R"({"format":"baukasten/2","name":"chaos","stimmen":2,"knoten":[{"id":"n","art":"note"},{"id":"c","art":"chaos","rate":3,"saat":3},{"id":"k","art":"konst","wert":0.5},{"id":"m","art":"mul"},{"id":"v","art":"mul"},{"id":"o","art":"ausgang"}],)"
+    R"("kanten":[{"von":"c.aus","nach":"m.a"},{"von":"k.aus","nach":"m.b"},{"von":"m.aus","nach":"v.a"},{"von":"n.gate","nach":"v.b"},{"von":"v.aus","nach":"o.x"}]})";
 // G_T plus a free sine at 1e-9 on the output: never exact zero, always below the threshold, and not eligible (a tone source reaches the output)
 const char* G_LEISE =
     R"({"format":"baukasten/2","name":"leise","stimmen":2,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"v","art":"mul"},{"id":"q","art":"sinus","hz":3},{"id":"k","art":"konst","wert":1e-9},)"
@@ -828,6 +832,13 @@ int main() {
       const Lauf13 y = lauf13(g, true, true, 500, {{100, 57, 100}, {4000, 57, 0}});   // counters: asleep now
       PRUEF(y.schlafend == 1 && y.geschlafen_bloecke > 0);
     }
+  }
+  {  // 14b: a heard chaos source walks on alone through the sleep: bit for bit the track that never slept
+    const Noten noten = {{100, 57, 100}, {4000, 57, 0}, {610 * 256 + 77, 57, 100}};
+    const Lauf13 x = lauf13(G_CHAOS, true, true, 700, noten), wach = lauf13(G_CHAOS, false, true, 700, noten);
+    PRUEF(x.geschlafen_bloecke >= 200 && wach.geschlafen_bloecke == 0);
+    PRUEF(spitze13(x.l, 610 * 256, 700 * 256) > 1e-3f);
+    PRUEF(x.l == wach.l);
   }
   {  // 15: switch off: every block computed, bit for bit the FFI, nothing sleeps
     const Noten noten = {{100, 57, 100}, {4000, 57, 0}, {610 * 256 + 77, 57, 100}};

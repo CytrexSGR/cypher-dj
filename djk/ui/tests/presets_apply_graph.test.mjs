@@ -142,6 +142,65 @@ test('a channel that cannot carry an instrument graph (deck, container pad, bus,
   for (const kanal of ['erz/2', 'erz/3', 'erz/5', 'erz/7', 'erz/9', 'erz/10']) assert.deepEqual(planeAnwendung(PRESET, { art: 'kanal', kanal }, null, 'alt', MIT).graph, { kanal, name: 'neu-a' });
 });
 
+// One step to put a sound on a strip: an effect preset loads its own effect graph on a console place (strip, loop player, send), like an instrument
+// preset does on a stream channel. Without the flag every refusal stays.
+test('an effect preset on a console place with the flag: graph {kanal, name} first, then the knobs; the loop player, a send and the master are places too', () => {
+  const fx = { ...PRESET, graph: 'fx-x', werte: { knob1: 0.9, knob9: 0.5 } };
+  for (const kanal of ['deck/1', 'pad/1', 'place/5', 'loops/1', 'fx/3', 'master', 'master.2']) {
+    const plan = planeAnwendung(fx, { art: 'kanal', kanal }, null, undefined, MIT);
+    assert.deepEqual(plan.graph, { kanal, name: 'fx-x' }, kanal);
+    assert.equal(plan.weg, 'regler');
+    assert.equal(plan.anfragen[0].pfad, `${kanal}/bk/1`);
+    assert.equal(plan.anfragen[0].nach, 0.9);
+    // the graph is already there: the knobs only
+    assert.equal('graph' in planeAnwendung(fx, { art: 'kanal', kanal }, null, 'fx-x', MIT), false);
+  }
+});
+
+test('an effect preset on a place without the flag keeps kein_graph and graph_anders; an instrument preset on a strip stays kanal_art', () => {
+  const fx = { ...PRESET, graph: 'fx-x' };
+  const opt = { graphGibt, graphLatenz };
+  assert.equal(fehler(() => planeAnwendung(fx, { art: 'kanal', kanal: 'place/5' }, null, undefined, opt), 'kein_graph').zusatz.graph, 'fx-x');
+  assert.deepEqual(fehler(() => planeAnwendung(fx, { art: 'kanal', kanal: 'loops/1' }, null, 'fx-y', opt), 'graph_anders').zusatz, { graph: 'fx-x', loaded: 'fx-y' }, 'the page says what would go');
+  fehler(() => planeAnwendung(PRESET, { art: 'kanal', kanal: 'loops/1' }, null, undefined, MIT), 'kanal_art');
+  fehler(() => planeAnwendung(PRESET, { art: 'kanal', kanal: 'fx/3' }, null, undefined, MIT), 'ziel_unbekannt');   // a send is a place for an effect graph only
+  fehler(() => planeAnwendung(PRESET, { art: 'kanal', kanal: 'deck/1' }, null, undefined, MIT), 'kanal_art');
+});
+
+// Effect chains: a strip carries up to four effects. A preset of an effect that already sits in the chain is for that one; the first slot (which shares
+// its name with the strip) must not be replaced by a second copy.
+test('a preset of an effect that sits further down the chain of the strip goes to that slot, nothing is loaded or asked', () => {
+  const fx = { ...PRESET, graph: 'fx-x', werte: { knob1: 0.9 } };
+  for (const [strip, slot] of [['deck/2', 'deck/2.3'], ['pad/2', 'pad/2.2'], ['place/5', 'place/5.4'], ['loops/1', 'loops/1.3']]) {
+    const spielt = { [strip]: 'fx-y', [slot]: 'fx-x' };
+    for (const opt of [MIT, { graphGibt, graphLatenz }]) {
+      const plan = planeAnwendung(fx, { art: 'kanal', kanal: strip }, null, spielt[strip], { ...opt, graphVon: (k) => spielt[k] });
+      assert.equal('graph' in plan, false, `${strip}: no graph is loaded`);
+      assert.equal(plan.anfragen[0].pfad, `${slot}/bk/1`);
+      assert.equal(plan.anfragen[0].nach, 0.9);
+      assert.ok(plan.anfragen.every((a) => a.pfad.startsWith(`${slot}/bk/`)));
+    }
+  }
+  // an empty first slot changes nothing about it
+  assert.equal(planeAnwendung(fx, { art: 'kanal', kanal: 'deck/2' }, null, undefined, { graphGibt, graphVon: (k) => (k === 'deck/2.2' ? 'fx-x' : undefined) }).anfragen[0].pfad, 'deck/2.2/bk/1');
+  // the first slot holds it too: it stays the target
+  assert.equal(planeAnwendung(fx, { art: 'kanal', kanal: 'deck/2' }, null, 'fx-x', { graphGibt, graphVon: () => 'fx-x' }).anfragen[0].pfad, 'deck/2/bk/1');
+});
+
+test('a slot of a chain named directly (the preset list of its window) is that slot, with and without a graph in it', () => {
+  const fx = { ...PRESET, graph: 'fx-x', werte: { knob1: 0.9 } };
+  const spielt = { 'deck/2': 'fx-x', 'deck/2.3': 'fx-x' };
+  const da = planeAnwendung(fx, { art: 'kanal', kanal: 'deck/2.3' }, null, 'fx-x', { graphGibt, graphVon: (k) => spielt[k] });
+  assert.equal(da.anfragen[0].pfad, 'deck/2.3/bk/1');
+  assert.equal('graph' in da, false);
+  assert.equal(fehler(() => planeAnwendung(fx, { art: 'kanal', kanal: 'deck/2.3' }, null, 'fx-y', { graphGibt }), 'graph_anders').zusatz.graph, 'fx-x');
+  assert.deepEqual(planeAnwendung(fx, { art: 'kanal', kanal: 'deck/2.3' }, null, 'fx-y', MIT).graph, { kanal: 'deck/2.3', name: 'fx-x' });
+  // only effect graphs have slots: the channel tools and instruments keep the strip names
+  const komp = { id: 'nutzer:komp/x', name: 'K', geraet: 'komp', werte: { thresh: -18 } };
+  fehler(() => planeAnwendung(komp, { art: 'kanal', kanal: 'deck/2.3' }, null, undefined, MIT), 'ziel_unbekannt');
+  fehler(() => planeAnwendung(PRESET, { art: 'kanal', kanal: 'deck/2.3' }, null, undefined, MIT), 'ziel_unbekannt');
+});
+
 test('the flag changes nothing for other devices: komp channel and rb338 track plans are identical with it', () => {
   const p = projekt();
   const rb = { id: 'nutzer:rb338/x', name: 'X', geraet: 'rb338', werte: { cutoff: 800 } };
@@ -226,6 +285,16 @@ test('POST /presets/anwenden: a latency graph on a SEQ pattern track is refused 
   const r = await ruf(s.url, 'POST', '/presets/anwenden', { id: 'nutzer:baukasten/latenz-sound', ziel: { art: 'spur', spur_id: pattern.id }, graph_laden: true });
   assert.deepEqual([r.code, r.j.fehler, typeof r.j.text], [409, 'graph_latenz', 'string']);
   assert.match(r.j.text, /SEQ/);
+});
+
+test('POST /presets/anwenden: an effect preset on a strip finds its effect in the chain', async (t) => {
+  const geladen = { 'deck/2': 'fx-y', 'deck/2.3': 'fx-x' };
+  const s = await stapel(t, { graphVon: (k) => geladen[k] });
+  assert.equal((await speichere(s, 'fx-x', 'Effekt Sound')).code, 201);
+  const r = await ruf(s.url, 'POST', '/presets/anwenden', { id: 'nutzer:baukasten/effekt-sound', ziel: { art: 'kanal', kanal: 'deck/2' } });
+  assert.equal(r.code, 200, JSON.stringify(r.j).slice(0, 200));
+  assert.equal(r.j.anfragen[0].pfad, 'deck/2.3/bk/1');
+  assert.equal('graph' in r.j, false);
 });
 
 // A hidden duplicate (kategorien.json `verborgen`) is only left out of the pickers: its sound is listed and loads the graph.

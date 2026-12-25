@@ -1,0 +1,181 @@
+{
+ "id": "hypnotic-132-fm",
+ "name": "Tunnel",
+ "genre": "hypnotic minimal techno",
+ "bpm": 132,
+ "bpm_range": [
+  128,
+  134
+ ],
+ "key": "f minor",
+ "idea": "One three-beat sequence runs forwards and then backwards over itself, with only a short echo behind it, while a tuned tom circles it in fives and sevens.",
+ "tracks": [
+  {
+   "nr": 1,
+   "role": "kick",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-berlin-techno",
+   "knobs": {
+    "k1": 0.24,
+    "k2": 0.4,
+    "k10": 0.45,
+    "k32": 0.6,
+    "k7": 0.3,
+    "k33": 0.875
+   },
+   "strip": {
+    "fader_db": 0,
+    "pan": 0,
+    "delay": -200,
+    "dist": 0.2
+   },
+   "why": "Kick tuned to F1, firm and not long."
+  },
+  {
+   "nr": 2,
+   "role": "hats",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-berlin-techno",
+   "knobs": {
+    "k22": 0.32,
+    "k30": 0.5,
+    "k20": 0.6,
+    "k6": 0.28,
+    "k7": 0.2,
+    "k37": 1,
+    "k35": 0.833
+   },
+   "strip": {
+    "fader_db": 1,
+    "pan": 0.14,
+    "delay": -200
+   },
+   "why": "Shaker-like sixteenths with a moving accent and a light swing; clap, rim and roll on the same strip."
+  },
+  {
+   "nr": 3,
+   "role": "tom",
+   "device": "bk:synth-golem",
+   "preset": "werk:baukasten/synth-golem-membrane-tom",
+   "knobs": {
+    "k9": 0.25,
+    "k17": 0.5,
+    "k26": 0.4
+   },
+   "strip": {
+    "fader_db": -2,
+    "pan": -0.3,
+    "delay": -13
+   },
+   "why": "A pitched skin two octaves above the kick, in odd lengths, the hypnotic wheel."
+  },
+  {
+   "nr": 4,
+   "role": "sub",
+   "device": "bk:lowline-stimme",
+   "preset": "werk:baukasten/lowline-stimme-deep-saw-sub",
+   "knobs": {
+    "k4": 0.0,
+    "k9": 0.25,
+    "k8": 0.18,
+    "k6": 0.05,
+    "k23": 0.38
+   },
+   "strip": {
+    "fader_db": 5,
+    "pan": 0,
+    "delay": -200
+   },
+   "why": "Sparse syncopated low pulses that never meet the kick."
+  },
+  {
+   "nr": 5,
+   "role": "sequence",
+   "device": "bk:synth-mono",
+   "preset": "werk:baukasten/synth-mono-dub-bass",
+   "knobs": {
+    "k1": 0.34,
+    "k2": 0.3,
+    "k9": 0.0,
+    "k53": 0.0,
+    "k57": 0.12,
+    "k59": 0.0,
+    "k3": 0.45
+   },
+   "strip": {
+    "fader_db": -0.5,
+    "pan": 0,
+    "delay": -200
+   },
+   "why": "The one sequence without sub, chorus or hall; only a short echo behind it."
+  }
+ ],
+ "box_strip": {
+  "fader_db": 4.0,
+  "komp": 0.0,
+  "dist": 0.29,
+  "delay": -10,
+  "delay_fb": 0.4
+ },
+ "patterns": [
+  {
+   "slot": 1,
+   "name": "tunnel main",
+   "role": "main",
+   "bars": 2,
+   "text": "muster 1 2bar\nspur 1\nnoten kick 36 1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick 1/16  107 . . . 100 . . . 104 . . . 99 . . . | 107 . . . 100 . . . 104 . . . 99 . . .\nspur 2  shuffle 54\nnoten ch 42 1/16  x.xx x.xx x.xx x.x. | x.xx x.x. x.xx x.xx\nwerte vel@ch 1/16  43 . 95 62 37 . 89 56 47 . 99 66 40 . 92 . | 43 . 95 62 37 . 89 . 47 . 99 66 40 . 92 59\nnoten oh 46 1/16  .... .... .... ..x. | .... ..x. .... ..x.\nwerte vel@oh 1/16  . . . . . . . . . . . . . . 68 . | . . . . . . 55 . . . . . . . 80 .\nspur 3  5/16bar\nnoten tom 1/16  f2 . . c3 .\nwerte vel@tom 1/16  96 . . 62 .\nspur 4\nnoten sub 1/16  . . f0 . . . . f0 . . f0 . . . . f0 | . . f0 . . . . f0 . . f0 . . . g#0 .\nwerte acc 1/16  . . .6 . . . . .2 . . .4 . . . . . | . . .6 . . . . .2 . . .4 . . . .5 .\nspur 5  12/16bar\nrichtung pp\nnoten seq 1/16  f2 . . g#2 c2 . f2 . . c#2 . .\nwerte vel@seq 1/16  118 . . 70 92 . 104 . . 64 . ."
+  },
+  {
+   "slot": 2,
+   "name": "one tooth moved",
+   "role": "variation",
+   "bars": 2,
+   "text": "muster 2 2bar\nspur 1\nnoten kick 36 1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick 1/16  107 . . . 100 . . . 104 . . . 99 . . . | 107 . . . 100 . . . 104 . . . 99 . . .\nspur 2  shuffle 54\nnoten ch 42 1/16  x.x. xxx. x.x. xxx. | x.x. xxx. x.x. xxx.\nwerte vel@ch 1/16  42 . 68 . 36 28 63 . 46 . 72 . 39 31 66 . | 42 . 68 . 36 28 63 . 46 . 72 . 39 31 66 .\nnoten oh 46 1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@oh 1/16  . . 63 . . . 49 . . . 66 . . . 53 . | . . 63 . . . 49 . . . 66 . . . 53 .\nspur 3  7/16bar\nnoten tom 1/16  f2 . c3 . . g#2 .\nwerte vel@tom 1/16  92 . 58 . . 74 .\nspur 4\nnoten sub 1/16  . . f0 . . . f0 . . . f0 . . f0 . . | . . f0 . . . f0 . . . f0 . . . c1 .\nwerte acc 1/16  . . .6 . . . .2 . . . .4 . . .2 . . | . . .6 . . . .2 . . . .4 . . . .6 .\nspur 5  12/16bar\nrichtung pp\nnoten seq 1/16  f2 . . g#2 c2 . f2 . . c#2 . c2\nwerte vel@seq 1/16  112 . . 68 96 . 100 . . 60 . 84"
+  },
+  {
+   "slot": 3,
+   "name": "mouth of the tunnel",
+   "role": "intro",
+   "bars": 2,
+   "text": "muster 3 2bar\nspur 1\nnoten kick 36 1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick 1/16  114 . . . 104 . . . 110 . . . 102 . . . | 114 . . . 104 . . . 110 . . . 102 . . .\nspur 3  10/16bar\nnoten tom 1/16  f2 . . . . f2 . . . .\nwerte vel@tom 1/16  78 . . . . 54 . . . .\nspur 5  12/16bar\nrichtung pp\nnoten seq 1/16  f2 . . . c2 . f2 . . . . .\nwerte vel@seq 1/16  84 . . . 56 . 70 . . . . ."
+  },
+  {
+   "slot": 4,
+   "name": "the walls close",
+   "role": "build",
+   "bars": 8,
+   "text": "muster 4 8bar\nspur 1\nnoten kick 36 1/16  x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x.x.\nwerte vel@kick 1/16  127 . . . 118 . . . 122 . . . 117 . . . | 127 . . . 118 . . . 122 . . . 117 . . . | 127 . . . 118 . . . 122 . . . 117 . . . | 127 . . . 118 . . . 122 . . . 117 . . . | 127 . . . 118 . . . 122 . . . 117 . . . | 127 . . . 118 . . . 122 . . . 117 . . . | 127 . . . 118 . . . 122 . . . 117 . . . | 127 . . . 118 . . . 122 . . . 117 . 127 .\nspur 2  shuffle 54\nnoten ch 42 1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..xx ..xx ..xx ..xx | ..xx ..xx ..xx ..xx | x.xx x.xx x.xx x.xx | x.xx x.xx x.xx x.xx | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx\nwerte vel@ch 1/16  . . 36 . . . 28 . . . 44 . . . 30 . | . . 36 . . . 28 . . . 44 . . . 30 . | . . 40 30 . . 48 34 . . 40 30 . . 48 34 | . . 40 30 . . 48 34 . . 40 30 . . 48 34 | 46 . 32 58 36 . 46 32 58 . 36 46 32 . 58 36 | 46 . 32 58 36 . 48 34 62 . 40 30 70 . 48 34 | 62 40 30 70 48 34 62 40 30 70 52 38 52 38 52 38 | 56 42 72 48 56 42 72 48 56 42 72 48 56 42 72 48\nnoten oh 46 1/16  .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. .... ....\nwerte vel@oh 1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 50 . . . 44 . . . 56 . . . 48 . | . . 62 . . . 52 . . . 68 . . . 56 . | . . 74 . . . 60 . . . 80 . . . 66 . | . . 86 . . . 72 . . . . . . . . .\nnoten snare 38 1/16  .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | xxxx xxxx xxxx ....\nwerte vel@snare 1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 44 50 56 62 68 74 80 88 96 104 112 122 . . . .\nspur 3  5/16bar\nnoten tom 1/16  f2 . . c3 .\nwerte vel@tom 1/16  96 . . 62 .\nspur 4\nnoten sub 1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . f0 . . . . f0 . . f0 . . . . f0 | . . f0 . . . . f0 . . f0 . . . . f0 | . . f0 . . . . f0 . . f0 . . . . f0 | . . f0 . . . . f0 . . . . . . . .\nwerte acc 1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . .4 . . . . . . . . . . . . . | . . .6 . . . . . . . .4 . . . . . | . . .8 . . . . .3 . . .6 . . . . . | . . 1 . . . . .6 . . . . . . . .\nspur 5  12/16bar\nrichtung pp\nnoten seq 1/16  f2 . . g#2 c2 . f2 . . c#2 . .\nwerte vel@seq 1/16  100 . . 58 78 . 90 . . 52 . ."
+  },
+  {
+   "slot": 5,
+   "name": "full speed",
+   "role": "drop",
+   "bars": 2,
+   "text": "muster 5 2bar\nspur 1\nnoten kick 36 1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick 1/16  127 . . . 123 . . . 127 . . . 121 . . . | 127 . . . 123 . . . 127 . . . 121 . . .\nspur 2  shuffle 54\nnoten clap 39 1/16  .... x... .... x... | .... x... .... x...\nwerte vel@clap 1/16  . . . . 82 . . . . . . . 93 . . . | . . . . 78 . . . . . . . 97 . . .\nnoten oh 46 1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@oh 1/16  . . 102 . . . 84 . . . 108 . . . 90 . | . . 102 . . . 84 . . . 108 . . . 90 .\nnoten ch 42 1/16  xxx. xxx. xxx. xxx. | xxx. xxx. xxx. xxx.\nwerte vel@ch 1/16  52 68 92 . 46 62 86 . 56 72 96 . 49 65 89 . | 52 68 92 . 46 62 86 . 56 72 96 . 49 65 89 .\nspur 3  7/16bar\nnoten tom 1/16  f2 c3 . f2 . . g#2\nwerte vel@tom 1/16  110 70 . 92 . . 58\nspur 4\nnoten sub 1/16  . . f0 f0 . . f0 f0 . . f0 f0 . . f0 f0 | . . f0 f0 . . f0 f0 . . f0 f0 . . f0 g#0\nwerte acc 1/16  . . .5 1 . . .4 1 . . .5 1 . . .4 1 | . . .5 1 . . .4 1 . . .5 1 . . 1 1\nspur 5  12/16bar\nrichtung pp\nnoten seq 1/16  f2 . f3 g#2 c2 . f2 . d#2 c#2 . c3\nwerte vel@seq 1/16  114 . 67 86 101 . 59 . 79 92 . 114"
+  },
+  {
+   "slot": 6,
+   "name": "lights out",
+   "role": "break",
+   "bars": 8,
+   "text": "muster 6 8bar\nspur 2\nnoten ch 42 1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@ch 1/16  . . 34 . . . 26 . . . 44 . . . 28 . | . . 38 . . . 30 . . . 50 . . . 32 . | . . 34 . . . 26 . . . 44 . . . 28 . | . . 38 . . . 30 . . . 50 . . . 32 . | . . 34 . . . 26 . . . 44 . . . 28 . | . . 38 . . . 30 . . . 50 . . . 32 . | . . 34 . . . 26 . . . 44 . . . 28 . | . . 38 . . . 30 . . . 50 . . . 32 .\nnoten snare 38 1/16  .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | x.x. x.x. x.x. x.x. | xxxx xxxx xxxx ....\nwerte vel@snare 1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 44 . 48 . 52 . 56 . 60 . 64 . 68 . 72 . | 70 74 80 86 92 98 104 110 116 120 124 127 . . . .\nbed snare 1/4  . . . . . . . . . . . . . . . . . . . . . . . . 4:4 4:4 4:4 4:4 4:4 4:4 4:4 .\nspur 5  24/16bar\nrichtung pp\nnoten seq 1/16  f2 . . g#2 c2 . f2 . . c#2 . . d#2 . c2 . | . . f2 . . . . .\nwerte vel@seq 1/16  108 . . 64 84 . 96 . . 56 . . 76 . 90 . | . . 108 . . . . ."
+  },
+  {
+   "slot": 7,
+   "name": "switch points",
+   "role": "fill",
+   "bars": 1,
+   "text": "muster 7 1bar\nspur 1\nnoten kick 36 1/16  x... x... x... x.x.\nwerte vel@kick 1/16  107 . . . 100 . . . 104 . . . 99 . 107 .\nspur 2\nnoten clap 39 1/16  .... .... .... x.xx\nwerte vel@clap 1/16  . . . . . . . . . . . . 90 . 104 124\nnoten ch 42 1/16  xxxx xxxx .... ....\nwerte vel@ch 1/16  50 34 62 40 50 34 62 40 . . . . . . . .\nspur 3\nnoten tom 1/16  . . . . . . . . f2 . c3 f2 . c3 g#2 c3\nwerte vel@tom 1/16  . . . . . . . . 72 . 82 92 . 102 112 124\nspur 4\nnoten sub 1/16  . . f0 . . . . f0 . . . . . . . .\nwerte acc 1/16  . . 1 . . . . .6 . . . . . . . .\nspur 5\nnoten seq 1/16  f2 . . g#2 c2 . f2 . . . . . . . . .\nwerte vel@seq 1/16  112 . . 70 92 . 104 . . . . . . . . ."
+  },
+  {
+   "slot": 8,
+   "name": "side tunnel",
+   "role": "contrast",
+   "bars": 2,
+   "text": "muster 8 2bar\nspur 1\nnoten kick 36 1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick 1/16  102 . . . 95 . . . 100 . . . 93 . . . | 102 . . . 95 . . . 100 . . . 93 . . .\nspur 2\nnoten rim 37 1/16  ..x. .x.. x..x ..x. | ..x. .x.. x..x ..x.\nwerte vel@rim 1/16  . . 78 . . 56 . . 92 . . 50 . . 68 . | . . 78 . . 56 . . 92 . . 50 . . 68 .\nnoten oh 46 1/16  .... ..x. .... ..x. | .... ..x. .... ..x.\nwerte vel@oh 1/16  . . . . . . 70 . . . . . . . 86 . | . . . . . . 70 . . . . . . . 86 .\nspur 4\nnoten sub 1/16  . . c#1 . . . c#1 . . . c1 . . . . . | . . c1 . . . c1 . . . d#1 . . . c1 .\nwerte acc 1/16  . . .5 . . . .2 . . . .3 . . . . . | . . .3 . . . .1 . . . .5 . . . . .\nspur 5  1bar  speed 1/2\nrichtung pp\nnoten seq 1/16  c#2 . . . f2 . . c2 . . . g#1 . . . .\nwerte vel@seq 1/16  108 . . . 76 . . 94 . . . 66 . . . ."
+  }
+ ],
+ "play": "Turn the sequence cutoff (track 5 k1) for the story, its echo mix (track 5 k57) to throw it into the room and back, and the tom decay (track 3 k9) from tick to drum. Mute the tom to empty the space and the sub to lift it, one at a time. Press 7 for one bar before 5.",
+ "agent": "Bars 1-16 pattern 3, 17-32 pattern 1, 33-40 pattern 2, 41-48 pattern 8, 49-56 pattern 4, 57-64 pattern 5 while ramping track 5 k1 from 0.34 to 0.52; pattern 6 held four passes is the 32 bar break and 5 follows it. To leave the box, stay on pattern 3 and bring the next box in over it, muting the tom last.",
+ "upgrade": "Track 1 takes rumble-kick and the sub goes silent in main and variation; fx-tape-dub on track 5 instead of its built-in echo; a step shaper on track 2 to gate the sixteenths; fx-shift-echo on the tom."
+}

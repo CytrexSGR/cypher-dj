@@ -90,14 +90,21 @@ shorten the notes.
 **When:** Dark, hard and hypnotic techno where the kick has a tail that fills the space between hits and there is no separate
 bass line.
 
-**Play:** The rumble is the kick, treated. Studio steps first:
+**Play:** The rumble is the kick, treated. Two devices do it in one step:
+
+- **A new kick:** graph `rumble-kick` on the kick's channel or track. It plays the kick and its tail in one voice; ride `Rumble`
+  and `Rumble tone`, choose the figure with `Rhythm`, and pick a preset from dull minimal to hard tech.
+- **A kick that already plays** (a machine, a sample, a record): effect `fx-rumble` on its channel. `Rumble` sets the floor,
+  `Focus` how much of a full loop goes into it.
+
+A tail of your own (another reverb, another duck) is built by hand:
 
 1. Send the kick track to a return with a dark reverb, fully wet (`return_neu`, `send_setzen`).
 2. Put a low-pass on the return (an `eq` stage, `insert_setzen`); start around 100 Hz and listen.
 3. Put a compressor on the return keyed by the dry kick track (the `key` of an insert), so the tail ducks while the kick plays
    and swells in the gap.
 
-Until the chain is built, play a stand-in note that grows into each gap:
+Where neither is at hand, a stand-in note that grows into each gap does a part of the job:
 
 ```strudel
 // key: F:minor

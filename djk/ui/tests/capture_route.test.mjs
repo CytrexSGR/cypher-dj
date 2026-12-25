@@ -93,6 +93,7 @@ async function stapel(t, o = {}) {
   };
   const rufer = (port) => ({
     stand: async () => { const r = await fetch(`http://127.0.0.1:${port}/mitschnitt/stand`); return { code: r.status, j: await r.json() }; },
+    schau: async () => { const r = await fetch(`http://127.0.0.1:${port}/mitschnitt/stand?peek=1`); return { code: r.status, j: await r.json() }; },
     post: async (pfad, body) => { const r = await fetch(`http://127.0.0.1:${port}${pfad}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }); return { code: r.status, j: await r.json() }; },
   });
   const port = await server(bau());
@@ -143,6 +144,18 @@ test('stand before the first peak line has no spitze_db', async (t) => {
   assert.equal(st.j.laeuft, true);
   assert.equal('spitze_db' in st.j, false);
   await s.post('/mitschnitt/stopp');
+});
+
+test('a failed write shows in stand, also when other lines follow it; a clean recording has no such field', async (t) => {
+  const s = await stapel(t, { skript: GUT.replace('echo "setmitschnitt: 10 s, peak -12.5 dBFS" >&2\n',
+    'echo "setmitschnitt: WRITE ERROR at 1200.0 s" >&2\necho "setmitschnitt: 1210 s, peak -12.5 dBFS" >&2\necho "setmitschnitt: ueberlauf at 1211.0 s" >&2\n') });
+  await s.post('/mitschnitt/start', {});
+  assert.equal((await s.stand()).j.schreibfehler, true);
+  await s.post('/mitschnitt/stopp');
+  const k = await stapel(t);
+  await k.post('/mitschnitt/start', {});
+  assert.equal('schreibfehler' in (await k.stand()).j, false);
+  await k.post('/mitschnitt/stopp');
 });
 
 test('a core reported as not running: 503 kern_fehlt and no unit started', async (t) => {
@@ -266,6 +279,22 @@ test('a recorder that stopped by itself (disk full): stand says why, once; stopp
   assert.equal((await s.post('/mitschnitt/stopp')).j.grund, 'kein_mitschnitt');
 });
 
+// A page that only watches must not take the one-time notice from the page that follows the recording.
+test('stand?peek=1 says why a recording ended and takes nothing: the next plain stand still tells it, and calls beiStopp', async (t) => {
+  const ruf = [];
+  const s = await stapel(t, { skript: PLATTE_VOLL, haken: { beiStopp: (d) => ruf.push(d) } });
+  const a = await s.post('/mitschnitt/start', { name: 'voll' });
+  await new Promise((ok) => setTimeout(ok, 600));
+  for (let i = 0; i < 2; i++) {
+    const p = await s.schau();
+    assert.deepEqual([p.j.laeuft, p.j.beendet?.ende], [false, 'platte_voll'], `peek ${i + 1}`);
+  }
+  assert.deepEqual(ruf, []);
+  assert.equal((await s.stand()).j.beendet.datei, a.j.datei);
+  assert.deepEqual(ruf, [a.j.datei]);
+  assert.equal('beendet' in (await s.schau()).j, false);
+});
+
 test('a name whose segments exist is not reused after a crash (no end file, the plain name is gone)', async (t) => {
   const s = await stapel(t);
   const roh = path.join(s.d, 'aufnahmen');
@@ -376,4 +405,55 @@ test('a recording of the ear (ohr-<time>) makes way for a real one; a second ear
   const nochmal = await s.post('/mitschnitt/start', {});
   assert.deepEqual([nochmal.code, nochmal.j.grund], [409, 'mitschnitt_laeuft']);
   await s.post('/mitschnitt/stopp');
+});
+
+test('while a real start takes the recorder from the ear, stand waits and never says that nothing runs', async (t) => {
+  const s = await stapel(t);
+  await s.post('/mitschnitt/start', { name: 'ohr-20261223150000', segment_min: 1 });
+  let fertig = false;
+  const start = s.post('/mitschnitt/start', {}).then((r) => { fertig = true; return r; });
+  const proben = [];
+  while (!fertig) { proben.push((await s.stand()).j.laeuft); await new Promise((ok) => setTimeout(ok, 20)); }
+  const set = await start;
+  assert.equal(set.code, 200, JSON.stringify(set.j));
+  assert.ok(!proben.includes(false), `${proben.filter((x) => !x).length} of ${proben.length} polls said that nothing runs`);
+  assert.equal((await s.stand()).j.datei, set.j.datei);
+  await s.post('/mitschnitt/stopp');
+});
+
+test('stopp with a name ends only the recording started under that name: a late stop of the ear cannot end a set', async (t) => {
+  const s = await stapel(t);
+  await s.post('/mitschnitt/start', { name: 'ohr-20261223150000', segment_min: 1 });
+  const start = s.post('/mitschnitt/start', {});
+  await new Promise((ok) => setTimeout(ok, 50));
+  // sent while the start is still being served: it runs after it
+  const spaet = await s.post('/mitschnitt/stopp', { name: 'ohr-20261223150000' });
+  const set = await start;
+  assert.deepEqual([spaet.code, spaet.j.grund], [409, 'kein_mitschnitt']);
+  assert.equal((await s.stand()).j.datei, set.j.datei, 'the set keeps recording');
+  const falsch = await s.post('/mitschnitt/stopp', { name: 'No Name' });
+  assert.deepEqual([falsch.code, falsch.j.grund], [400, 'name_ungueltig']);
+  assert.equal((await s.post('/mitschnitt/stopp', { name: '2026-11-23_14-05-09' })).code, 200);
+  // a name that was taken gets a number: the name it was started under still stops it
+  assert.equal(path.basename((await s.post('/mitschnitt/start', { name: '2026-11-23_14-05-09' })).j.datei), '2026-11-23_14-05-09-2.wav');
+  assert.equal((await s.post('/mitschnitt/stopp', { name: '2026-11-23_14-05-09' })).code, 200);
+});
+
+test('marke: a line in the journal of the running recording with the position; refused without one', async (t) => {
+  const marken = [];
+  const s = await stapel(t, { haken: { beiMarke: (text, datei) => { marken.push([text, path.basename(datei)]); return true; } } });
+  const ohne = await s.post('/mitschnitt/marke', { text: 'x' });
+  assert.deepEqual([ohne.code, ohne.j.grund], [409, 'kein_mitschnitt']);
+  assert.equal(marken.length, 0);
+  await s.post('/mitschnitt/start', { name: 'set' });
+  const a = await s.post('/mitschnitt/marke', { text: 'that was good' });
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  assert.equal(a.j.ok, true);
+  assert.equal(typeof a.j.s, 'number');
+  assert.equal((await s.post('/mitschnitt/marke')).code, 200);
+  assert.deepEqual(marken, [['that was good', 'set.wav'], ['', 'set.wav']]);
+  assert.equal((await s.post('/mitschnitt/marke', { text: 7 })).j.grund, 'argument_ungueltig');
+  assert.equal((await s.post('/mitschnitt/marke', { note: 'x' })).j.grund, 'argument_ungueltig');
+  await s.post('/mitschnitt/stopp');
+  assert.equal((await s.post('/mitschnitt/marke', {})).code, 409);
 });

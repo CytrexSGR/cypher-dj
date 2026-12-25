@@ -1,6 +1,6 @@
 // Read helpers of the machine area (moved out of machine.ts in groovebox plan 2 task 7): the machine that sits on a place, its pass lengths, the cell
 // summary of the stand.
-import type { Gruppe, Maschine, Projekt, Spur } from '../../project/model.ts';
+import { MASCHINEN_ZELLEN, type Gruppe, type Maschine, type MaschinenZelle, type Projekt, type Spur } from '../../project/model.ts';
 import { masterBeats } from '../../project/machine_ausrollen.ts';
 import type { Richtung } from '../../project/model_types.ts';
 import type { PlatzNr } from './machine_notes.ts';
@@ -37,4 +37,17 @@ export function passLaenge(m: Maschine, spuren: Spur[], muster: number): number 
 export function einheitPass(m: Maschine, s: Spur, muster: number): number | null {
   const z = muster > 0 ? s.mzellen?.[muster - 1] ?? null : null;
   return z ? masterBeats({ ...m, laenge_steps: undefined }, [z]) : null;
+}
+// The cells that differ between two states of a project, on the machine of `platz`: [{spur: 1-based unit, slot: 1..16, zelle: the cell now | null}].
+// This is what a slim write answer carries instead of the project; empty when the machine is gone or nothing changed.
+export function zellenAenderung(vor: Projekt, nach: Projekt, platz: PlatzNr): { spur: number; slot: number; zelle: MaschinenZelle | null }[] {
+  const a = maschineAm(vor, platz)?.spuren ?? [], b = maschineAm(nach, platz)?.spuren ?? [];
+  const aus: { spur: number; slot: number; zelle: MaschinenZelle | null }[] = [];
+  b.forEach((s, k) => {
+    for (let i = 0; i < MASCHINEN_ZELLEN; i++) {
+      const neu = s.mzellen?.[i] ?? null, alt = a[k]?.mzellen?.[i] ?? null;
+      if (JSON.stringify(neu) !== JSON.stringify(alt)) aus.push({ spur: k + 1, slot: i + 1, zelle: neu });
+    }
+  });
+  return aus;
 }

@@ -1,0 +1,59 @@
+{
+ "schema": 1,
+ "name": "Rumble Kick / Room Swell",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "rumble-kick",
+ "werte": {
+  "knob1": 0.3735,
+  "knob2": 0.5294,
+  "knob3": 0.3571,
+  "knob4": 0.3938,
+  "knob5": 0.7308,
+  "knob6": 0.3177,
+  "knob7": 0.0,
+  "knob8": 0.4,
+  "knob9": 0.1,
+  "knob10": 0.1,
+  "knob11": 0.5,
+  "knob12": 0.5,
+  "knob13": 0.5,
+  "knob14": 0.5,
+  "knob15": 0.5,
+  "knob16": 0.5,
+  "knob17": 0.5,
+  "knob18": 0.9,
+  "knob19": 0.9124,
+  "knob20": 0.3333,
+  "knob21": 1.0,
+  "knob22": 0.7169,
+  "knob23": 0.0,
+  "knob24": 0.67
+ },
+ "beschreibung": {
+  "art": "drums",
+  "unterart": "kick",
+  "charakter": [
+   "deep",
+   "dark",
+   "wet"
+  ],
+  "genre": [
+   "dub",
+   "hypnotic",
+   "techno"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 3,
+  "text": "A large, slow room that swells up between the hits, for long intros and for turning a lone kick into a whole floor."
+ },
+ "tags": [
+  "rumble-kick"
+ ],
+ "notiz": "Measured by offline render with drum machines at 132, 145 and 170 BPM (2026-12-23); not heard by a person yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

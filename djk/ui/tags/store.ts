@@ -133,6 +133,8 @@ export class TagSpeicher {
   private oeffne(): DatabaseSync {
     const auf = (): DatabaseSync => {
       const d = new DatabaseSync(this.pfad as string);
+      // `klein`: SQLite lower() and LIKE fold ASCII only; names with umlauts are compared composed and in JavaScript's lower case (as catalog.ts does)
+      d.function('klein', { deterministic: true }, (x) => (x === null ? null : String(x).normalize('NFC').toLowerCase()));
       try { d.exec(`PRAGMA busy_timeout = ${BUSY_MS}`); d.exec('PRAGMA journal_mode = WAL'); d.exec('PRAGMA synchronous = NORMAL'); schemaAnlegen(d); return d; }
       catch (e) { try { d.close(); } catch { /* ignore */ } throw e; }
     };
@@ -193,7 +195,7 @@ export class TagSpeicher {
     for (const t of roh) if (!pruefeTag(t, vok)) throw new TagFehler(400, 'tag_ungueltig', String(t).slice(0, 80));
     const tags = [...new Set(roh)];
     const limit = zahl ? Number(o.limit) : Math.min(SUCHE_MAX, Math.max(1, Math.floor(Number(o.limit ?? SUCHE_VORGABE)) || SUCHE_VORGABE));
-    const woerter = String(o.text ?? '').toLowerCase().split(/\s+/).filter((w) => w.length > 0);
+    const woerter = String(o.text ?? '').normalize('NFC').toLowerCase().split(/\s+/).filter((w) => w.length > 0);
     const maske = (w: string): string => `%${w.replace(/[\\%_]/g, '\\$&')}%`;
     return this.lesend((d) => {
       const bedingung: string[] = ['i.weg = 0'];
@@ -207,11 +209,13 @@ export class TagSpeicher {
         vorPar.push(seltenster);
         for (const t of tags) bedingung.push(wirksamBedingung(par, [t]));
       }
-      if (o.art !== undefined && o.art !== '') { bedingung.push('i.art = ?'); par.push(String(o.art)); }
+      // 'datei' means the files (their id kind): a measured file carries the catalogue's kind (track, loop, ...) as its item.art
+      if (o.art === 'datei') bedingung.push("i.id >= 'datei:' AND i.id < 'datei;'");
+      else if (o.art !== undefined && o.art !== '') { bedingung.push('i.art = ?'); par.push(String(o.art)); }
       for (const w of woerter) {
         const passend = this.tagsMitWort(d, vok, w);
-        if (passend.length === 0) { bedingung.push("lower(i.name) LIKE ? ESCAPE '\\'"); par.push(maske(w)); continue; }
-        bedingung.push("(lower(i.name) LIKE ? ESCAPE '\\' OR i.id IN (SELECT item FROM wirksam_roh WHERE tag IN (SELECT value FROM json_each(?))))");
+        if (passend.length === 0) { bedingung.push("klein(i.name) LIKE ? ESCAPE '\\'"); par.push(maske(w)); continue; }
+        bedingung.push("(klein(i.name) LIKE ? ESCAPE '\\' OR i.id IN (SELECT item FROM wirksam_roh WHERE tag IN (SELECT value FROM json_each(?))))");
         par.push(maske(w), JSON.stringify(passend));
       }
       if (zahl) return (d.prepare(`SELECT count(*) AS n FROM (SELECT 1 FROM ${von} WHERE ${bedingung.join(' AND ')} LIMIT ?)`).get(...vorPar, ...par, limit) as { n: number }).n;

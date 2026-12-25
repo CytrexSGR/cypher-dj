@@ -1,0 +1,55 @@
+{
+ "schema": 1,
+ "name": "Ping / Mallet",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "ping",
+ "werte": {
+  "knob1": 0.5767,
+  "knob2": 0.34,
+  "knob3": 0.0,
+  "knob4": 0.669,
+  "knob5": 0.0,
+  "knob6": 0.6,
+  "knob7": 0.12,
+  "knob8": 0.22,
+  "knob9": 0.7143,
+  "knob10": 0.0,
+  "knob11": 0.25,
+  "knob12": 0.4307,
+  "knob13": 0.12,
+  "knob14": 0.0,
+  "knob15": 0.5,
+  "knob16": 1.0,
+  "knob17": 0.3333,
+  "knob18": 0.4118,
+  "knob19": 0.3125
+ },
+ "beschreibung": {
+  "art": "pluck",
+  "unterart": "mallet",
+  "charakter": [
+   "warm",
+   "soft",
+   "clean"
+  ],
+  "genre": [
+   "minimal",
+   "deep_house",
+   "ambient",
+   "downtempo"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Soft mallet on wooden bars for melodies and two-note figures; harder notes ring brighter and longer."
+ },
+ "tags": [
+  "ping"
+ ],
+ "notiz": "Factory preset of the Ping device; measured offline, not heard by a person.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

@@ -12,6 +12,7 @@ import { ProjFehler } from '../proj/session_helpers.ts';
 import { quittungOk, type Quittung } from '../proj/core_path.ts';
 import { setzeLead } from '../devices/change.ts';
 import { findInput, type InputOfPlace } from '../devices/place_input.ts';
+import { istExtern } from '../../project/external.ts';
 import { GeraeteFehler, GeraeteSpeicher, type Konfig, type Lead } from '../devices/store.ts';
 import { pultDevicePorts, pultPlaces } from '../../../contract/pult.ts';
 import type { Projekt } from '../../project/model_types.ts';
@@ -66,6 +67,12 @@ export function instrumentBereich(ctx: BereichKontext, zugang: { offen(): { proj
     return i?.midi?.port === port ? [i] : [];
   });
 
+  // the instruments on the cable that a track of the open project plays (the device as the sound of a track, project/external.ts)
+  const playedOn = (k: Konfig, port: number): InputOfPlace[] => (zugang.offen()?.projekt.spuren ?? []).flatMap((s) => {
+    const i = istExtern(s.geraet) ? findInput(k, s.geraet.device) : null;
+    return i?.midi?.port === port ? [i] : [];
+  });
+
   // `again`: everything is told once more, also what the core is believed to know (a restart that went unnoticed leaves the mirror wrong)
   function sync(again = false): void {
     const k = config();
@@ -73,9 +80,13 @@ export function instrumentBereich(ctx: BereichKontext, zugang: { offen(): { proj
     for (const port of pultDevicePorts) {
       const placed = instrumentsOn(k, port);
       const is = ports.get(port);
-      if (placed.length) {
-        const lead = Math.max(0, ...placed.map((i) => i.lead?.samples ?? 0));
+      // a track that plays an instrument needs its lead too, also without the device on a place (the clock runs only for a placed one)
+      const used = [...placed, ...playedOn(k, port)];
+      if (used.length) {
+        const lead = Math.max(0, ...used.map((i) => i.lead?.samples ?? 0));
         if (again || !is || is.lead !== lead) tell('/k/ext/lead', { port, samples: lead });
+      }
+      if (placed.length) {
         if (again || !is?.uhr) tell('/k/ext/clock', { port, an: 1 });
       } else if (is?.uhr) tell('/k/ext/clock', { port, an: 0 });
     }

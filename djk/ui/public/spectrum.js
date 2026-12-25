@@ -12,8 +12,8 @@ export const SPEKTRUM_MIN_DB = -90;      // bottom of the plot
 export const SPEKTRUM_MAX_DB = 6;        // top of the plot (a full-scale sine reads 0 dB)
 export const SPEKTRUM_FRIST_MS = 500;    // a reading older than this counts as "no reading" (25 Hz expected)
 
-// The selector values of spektrum/kanal: 0 off, then the console strips in the wire order of pult.json (D-V3): 1..4 the containers A..D,
-// 5..8 the buses, 9 the master sum (INTERFACES section 1.5, osc.json).
+// The selector values of spektrum/kanal: 0 off, then the console strips in the wire order of pult.json (D-V3): the containers A..L,
+// the buses, then the master sum (INTERFACES section 1.5, osc.json).
 export const SPEKTRUM_QUELLEN = ['off', ...pultMixIndexListe];
 const SCHOENE_NAMEN = Object.fromEntries([...CONTAINER.map((c) => [c.pfad, `CONTAINER ${c.id}`]),
   ...BUSSE.map((b) => [b, b.toUpperCase().replace('/', ' ')]), ['master', 'MASTER'], ['off', 'OFF']]);

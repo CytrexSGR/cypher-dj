@@ -172,7 +172,7 @@ def ladefehler(groesse, e):
         return WorteFehler("paket_fehlt", f"a library of the whisper runtime is missing or cannot be loaded ({text})")
     if "localentrynotfound" in type(e).__name__.lower() or "cached snapshot" in low or "local cache" in low or "local_files_only" in low:
         return WorteFehler("modell_fehlt", f"the whisper model {groesse} is not in the local cache ({MODELL_GROESSE} for large-v3); "
-                                           f"a download needs Andreas' OK: {text}")
+                                           f"a download needs the human's OK: {text}")
     return WorteFehler("laden_fehler", f"the whisper model {groesse} could not be loaded ({text})")
 
 

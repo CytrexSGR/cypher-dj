@@ -508,10 +508,12 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
       return;
     }
     einreihen(b);
-  } else if (a->pfad == v::k_hand_stellung.pfad) {  // §4.3 /k/hand/stellung: the position a bridge gave a device control (value feedback)
+  } else if (a->pfad == v::k_hand_stellung.pfad || a->pfad == v::k_hand_shown.pfad) {
+    // §4.3 /k/hand/stellung: the position a bridge gave a device control (value feedback). /k/hand/shown (same fields): a screen's handle
     namespace f = v::feld::k_hand_stellung;
     Befehl b{};
     b.art = Befehl::HAND_STELLUNG;
+    b.an = a->pfad == v::k_hand_shown.pfad ? 1 : 0;
     b.id = m.werte[f::id].h;
     kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
     kopiere(b.pfad, m.werte[f::pfad].s, sizeof b.pfad);

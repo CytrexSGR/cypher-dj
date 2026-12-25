@@ -185,6 +185,12 @@ impl Eq {
     }
 
     pub fn reset(&mut self) {
+        // the detectors first: a band is designed from its dynamic gain
+        for (d, b) in self.detektoren.iter_mut().zip(self.baender.iter_mut()) {
+            d.ruhe();
+            d.max_db = 0.0;
+            b.setze_dyn_zusatz(0.0);
+        }
         for b in self.baender.iter_mut() {
             b.reset();
         }

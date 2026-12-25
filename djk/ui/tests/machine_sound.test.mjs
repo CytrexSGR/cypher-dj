@@ -282,3 +282,23 @@ test('a box whose sound is gone still loads: that track plays the placeholder an
   const graphen = z.projekt().spuren.filter((s) => s.ausgang?.id === zwei.id).map((s) => s.geraet.graph);
   assert.deepEqual(graphen.slice(0, 2), ['takt-stimme', 'takt-stimme']);
 });
+
+test('a sound dragged to another track plays there as it plays on its own: slices stay slices, one hit stays one hit', async (t) => {
+  const z = await aufbau(t);
+  await z.neu();
+  await z.ok({ spur: 1, path: wav(path.join(z.toene, 'break.wav'), 48000), slices: 16 });
+  await z.ok({ spur: 3, path: wav(path.join(z.toene, 'hit.wav'), 4800) });
+  for (const spur of [2, 3]) assert.equal((await z.bereich.zelle({ platz: 1, spur, slot: 1, zelle: Z }, 'andreas')).code, 200);
+  const sliced = (nr) => z.spuren()[nr - 1].geraet.parameter.k1 === 1;
+  const tones = (nr) => z.spuren()[nr - 1].mzellen[0].noten.map((n) => n.ton);
+  await z.ok({ spur: 2, from: 1 });
+  assert.deepEqual([sliced(2), tones(2)], [true, [0, 8]], 'the break plays its slices on the new track too');
+  await z.ok({ spur: 1, from: 3 });
+  assert.equal(sliced(1), false, 'a one-hit on a break track leaves slice mode');
+  assert.ok(tones(1).every((ton) => ton === 60), String(tones(1)));
+  // between two one-hit tracks the notes, and the pitches he gave them, stay
+  const tuned = { ...Z, noten: Z.noten.map((n) => ({ ...n, ton: 48 })) };
+  assert.equal((await z.bereich.zelle({ platz: 1, spur: 4, slot: 1, zelle: tuned }, 'andreas')).code, 200);
+  await z.ok({ spur: 4, from: 3 });
+  assert.deepEqual(tones(4), [48, 48]);
+});

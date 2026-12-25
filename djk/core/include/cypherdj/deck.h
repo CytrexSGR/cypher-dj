@@ -193,6 +193,12 @@ class Deck {
   // die Frames der neuen Fassung umgerechnet, das Raster der alten (Versatz) gilt nicht weiter. Das alte Material geht
   // nach der Blende über rueckgabe() zurück.
   void tausche(int64_t s, const Material* neu) noexcept;
+  // Live stems 1a: neu sounds the same as the loaded material (same_signal, loader.h). From sample s the deck reads neu and
+  // nothing else changes: no blend, no keylock event, position, grid offset, loop and anchor stay. A live ring takes the new
+  // band in its running epoch (DehnerBasis::wechsel); a stretcher that misses it gets a fresh attach, as after any event.
+  void tausche_gleich(int64_t s, const Material* neu) noexcept;
+  // false while a scratch, a planned start or jump, a keylock request in flight or a full return list would be disturbed
+  bool tausch_gleich_frei() const noexcept;
   double anker_b() const noexcept { return anker_b_; }
   bool direkt() const noexcept { return direkt_; }
   void setze_position(int64_t f) noexcept;
@@ -475,6 +481,14 @@ class Deck {
   };
   KlFrei kl_frei_[DECK_KEYLOCK_BAENDER];
   int kl_n_frei_ = 0;
+  struct KlSwap {  // live stems 1a: the wechsel of the silent swap, until the stretcher took or missed it
+    bool active = false;
+    const DeckBand* old_band = nullptr;  // stays lent until then
+    uint32_t wnr = 0, request = 0;
+  };
+  KlSwap kl_swap_;
+  void kl_swap_band(int64_t s, const Material* old) noexcept;  // the live ring takes the band of m_
+  void kl_swap_care(int64_t s) noexcept;                       // per block while kl_swap_.active
   uint64_t kl_abbr_ausblende_ = 0;
   uint64_t kl_abbr_zurueck_ = 0, kl_abbr_bruecke_ = 0, kl_abbr_gespielt_ = 0, kl_abbr_frei_ = 0, kl_plan_abgelehnt_ = 0;
   uint64_t kl_plan_grund_[16] = {};

@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "name": "Mangler / Ghost Repeats",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-mangler",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.25,
+  "knob3": 0.375,
+  "knob4": 0.6,
+  "knob5": 0.7,
+  "knob6": 0.5,
+  "knob7": 0.9,
+  "knob8": 1.0,
+  "knob9": 0.0,
+  "knob10": 0.0,
+  "knob11": 0.0,
+  "knob12": 0.0,
+  "knob13": 0.0,
+  "knob14": 0.0,
+  "knob15": 0.0,
+  "knob16": 0.0,
+  "knob17": 0.0,
+  "knob18": 0.0,
+  "knob19": 0.0,
+  "knob20": 0.0,
+  "knob21": 0.0,
+  "knob22": 0.0,
+  "knob23": 0.3333,
+  "knob24": 0.3333,
+  "knob25": 0.0,
+  "knob26": 0.0,
+  "knob27": 0.0,
+  "knob28": 0.0,
+  "knob29": 0.0,
+  "knob30": 0.0,
+  "knob31": 0.3333,
+  "knob32": 0.3333
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "multitap",
+  "charakter": [
+   "subtle",
+   "tight",
+   "clean"
+  ],
+  "genre": [
+   "minimal",
+   "tech_house"
+  ],
+  "einsatz": [
+   "drop",
+   "mixdown"
+  ],
+  "energie": 2,
+  "text": "Short falling echoes of single hits at the end of each half bar, sometimes there and sometimes not; groove without a new part."
+ },
+ "tags": [
+  "fx-mangler"
+ ],
+ "notiz": "Set by rendering against the repository drums at 132, 145 and 170 BPM (2026-12-23); no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

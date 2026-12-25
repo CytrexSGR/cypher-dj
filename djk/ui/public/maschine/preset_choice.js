@@ -2,10 +2,12 @@
 // this unit (same graph; an RB-338 unit: the RB-338 presets), plus SAVE AS PRESET. A pick applies the preset to exactly this machine track: the server plans it
 // (POST /presets/anwenden, target spur), the housing sends the plan as ONE POST /maschine/befehle (device values + cell kits of the sounding patterns, one
 // undo step). The knobs on the screen and the controller read-back follow the stand like after any write. Rules without DOM: preset_choice_model.js.
-// bauePresetWahl({ ctx, nr(), slots(), speichern?, holen?, frage? }) -> { knoten, zeichne(), schliesse() }
+// bauePresetWahl({ ctx, nr(), slots(), speichern?, holen?, frage?, grund? }) -> { knoten, zeichne(), schliesse() }
 //   ctx: the face context of gross.js (platz, stand(), projekt(), sende, melde, beiAenderung?); nr() the 1-based unit; slots() the patterns whose kit follows
 //   speichern false: no SAVE AS PRESET (an RB-338 unit); holen(methode, pfad, body) -> {status, j} (tests inject it); frage(text, vorgabe) -> name | null
+//   grund(graph) -> {k<n>: default}: a face with locks per step (TAKT) gives it, so the steps without a lock follow the preset
 import { el } from '../page_state.js';
+import { deviceTip } from '../device_names.js';
 import { presetArt, presetZeilen, aktuelleId, sollWerte, geaendert, planZuBefehle, speicherKoerper } from './preset_choice_model.js';
 
 async function holeStandard(methode, pfad, body) {
@@ -17,7 +19,7 @@ async function holeStandard(methode, pfad, body) {
 const ID = /^(werk|nutzer):([a-z0-9-]+)\/(.+)$/;
 const presetPfad = (id) => { const m = ID.exec(id); return m ? `/presets/${m[1]}/${m[2]}/${m[3]}` : null; };
 
-export function bauePresetWahl({ ctx, nr, slots, speichern = true, holen = holeStandard, frage }) {
+export function bauePresetWahl({ ctx, nr, slots, speichern = true, holen = holeStandard, frage, grund = null }) {
   let zu = false, liste = null, laedt = null, offen = false, flug = false, versucht = false;
   const soll = new Map();      // `<track>|<preset id>` -> {knob: position} the preset sets (null while unknown / unreadable)
   const werteCache = new Map();   // preset id -> preset file
@@ -65,7 +67,7 @@ export function bauePresetWahl({ ctx, nr, slots, speichern = true, holen = holeS
       const plan = await holen('POST', '/presets/anwenden', { id: z.id, ziel: { art: 'spur', spur_id: sp.id } });
       if (plan.status !== 200) return ctx.melde(`Not applied: ${plan.j?.text ?? plan.j?.fehler ?? `HTTP ${plan.status}`}`, true);
       const datei = await presetDatei(z.id);
-      const befehle = planZuBefehle(plan.j, sp, slots(), datei?.werte ?? {});
+      const befehle = planZuBefehle(plan.j, sp, slots(), datei?.werte ?? {}, grund ? await grund(sp.geraet?.graph) : null);
       if (!befehle) return ctx.melde('The preset gives nothing to change here', true);
       const r = await ctx.sende('/maschine/befehle', { platz: ctx.platz, label: plan.j.label ?? `Preset ${z.name}`, befehle });
       if (r?.ok) { soll.set(`${sp.id}|${z.id}`, sollWerte(plan.j, datei?.werte ?? {})); ctx.melde(`Preset ${z.name} applied`, false); }
@@ -94,7 +96,9 @@ export function bauePresetWahl({ ctx, nr, slots, speichern = true, holen = holeS
   const taste = (e) => { if (offen && e.key === 'Escape') { zu_(); e.stopPropagation?.(); } };
   knopf.addEventListener('click', () => {
     if (offen) return zu_();
-    liste = null; versucht = false; ladeListe();   // read again on every open: a preset saved elsewhere shows at once
+    // read again on every open: a preset saved elsewhere shows at once. The old list stays until the answer: without rows and without SAVE AS PRESET
+    // zeichne() would hide the whole chooser and close it again
+    versucht = false; ladeListe();
     offen = true; menue.hidden = false; knopf.setAttribute('aria-expanded', 'true'); zeichne();
   });
   globalThis.document?.addEventListener?.('pointerdown', aussen, true);
@@ -114,7 +118,7 @@ export function bauePresetWahl({ ctx, nr, slots, speichern = true, holen = holeS
       if (geaendert(soll.get(`${sp.id}|${id}`), standSpur()?.werte)) text += ' *';
     }
     name.textContent = text;
-    knopf.title = id ? `Preset of this ${art.graph ?? 'RB-338'} voice (* = a knob was turned since)` : 'Pick a preset for this voice';
+    knopf.title = id ? `Preset of this ${art.graph ? deviceTip(art.graph) : 'RB-338'} voice (* = a knob was turned since)` : 'Pick a preset for this voice';
     knopf.disabled = flug;
     if (!offen) return;
     menue.replaceChildren();

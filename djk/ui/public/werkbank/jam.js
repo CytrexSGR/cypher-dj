@@ -218,12 +218,13 @@ export function bindeJam(ctx) {
   const szeneSichern = (name) => einmal(`szene:${name}`, async () => { const r = await szeneSenden({ aktion: 'sichern', name }); if (r.status === 200) leseLage(); });
   let feldOffen = false, nachzeichnen = false;   // while the rename field is open the row is not rebuilt
   function umbenennen(name) {
-    const b = szenenEl.querySelectorAll('[data-w="jam-szene"]').find((k) => k.getAttribute('data-name') === name);
+    const b = [...szenenEl.querySelectorAll('[data-w="jam-szene"]')].find((k) => k.getAttribute('data-name') === name);   // a NodeList has no find
     if (!b || feldOffen) return;
     const f = document.createElement('input');
     f.type = 'text'; f.className = 'w-szenenname'; f.setAttribute('data-w', 'jam-szene-name'); f.setAttribute('maxlength', '32'); f.setAttribute('aria-label', 'Scene name');
     f.value = name;
-    const zu = () => { if (!feldOffen) return false; feldOffen = false; if (nachzeichnen || f.parent) zeigeSzenen(); return true; };
+    // the button comes back in the place of the field (a click-away keeps the rest of the row); a redraw that waited follows
+    const zu = () => { if (!feldOffen) return false; feldOffen = false; szenenEl.insertBefore(b, f); f.remove(); if (nachzeichnen) zeigeSzenen(); return true; };
     f.addEventListener('keydown', async (e) => {
       e.stopPropagation?.();
       if (e.key === 'Escape') { e.preventDefault?.(); zu(); return; }

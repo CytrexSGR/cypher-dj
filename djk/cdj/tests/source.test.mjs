@@ -408,3 +408,16 @@ test('echterZugang: without a studio cache folder only the export-owned folder i
   fs.writeFileSync(f, 'abc');
   assert.equal(z.welleLesen(SHA1, f, z.datei(f)), null);
 });
+
+test('a corrected key and tempo win over the catalog row on the stick; a detected one leaves the row', async () => {
+  const tonart = (grad) => [{ s: 0, grundton: 0, intervalle: [1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0], name: 'Cm', grad }];
+  const tempo = (grad) => [{ s: 0, viertel: 0, grad }, { s: 60, viertel: 174, grad }];
+  const satz = async (grad) => {
+    const z = zugang({ zeilen: [zeile(1, { bpm: 87, camelot: '8A' })], inhalt: { [sha(1)]: { beats: beats(8, 174), tonarten: tonart(grad), tempo: tempo(grad) } } });
+    return baueSatz(z, sha(1), kontext());
+  };
+  const roh = await satz('erkannt');
+  assert.deepEqual([roh.tonart, roh.bpm_x100], ['8A', 8700]);
+  const hand = await satz('justiert');
+  assert.deepEqual([hand.tonart, hand.bpm_x100], ['5A', 17400]);
+});

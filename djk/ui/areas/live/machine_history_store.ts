@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ProjZugang } from '../proj/area.ts';
 import type { Antwort } from '../proj/session.ts';
-import { leseDatei, leereDatei, stoppEintrag, type VerlaufDatei } from '../../project/machine_history.ts';
+import { leseDatei, leereDatei, lifeEintrag, rowEintrag, stoppEintrag, type Lauf, type VerlaufDatei } from '../../project/machine_history.ts';
+import type { MaschinenZelle } from '../../project/model.ts';
+import type { LifeState } from '../../project/machine_life.ts';
+import { maschineAm } from './machine_am.ts';
 import { verlaufDatei } from '../proj/machine_arrangement.ts';
 import { PLACE_EXPECTED, ungueltig, type PlatzNr } from './machine_arg.ts';
 import { isPlace, pultPlaceNumbers } from '../../../contract/pult.ts';
@@ -25,7 +28,62 @@ export class VerlaufSpeicher {
   private stand: Stand | null = null;
   private gewarnt = false;
   private readonly h: VerlaufHost;
-  constructor(h: VerlaufHost) { this.h = h; }
+  /** What AGAIN holds on a place (set by the server wiring). */
+  hold: ((platz: number) => (number | null)[] | undefined) | null = null;
+  /** Told after every change of the run history of a place with its newest run (set journal); it must not throw. */
+  beiLauf: ((platz: number, lauf: Lauf | null) => void) | null = null;
+
+  /** The run of `platz` that is open, or whose stop is still ahead: what plays when a recording starts. */
+  offenerLauf(platz: PlatzNr): Lauf | null {
+    const l = (this.von()?.datei ?? verlaufDatei(this.h.zugang)).plaetze[String(platz)]?.at(-1), jetzt = this.h.beatJetzt();
+    return l && (l.stopp_beat === undefined || (jetzt !== null && l.stopp_beat > jetzt)) ? l : null;
+  }
+  constructor(h: VerlaufHost) {
+    this.h = h;
+    // LIFE turned or a cell replaced while a run is open
+    h.zugang.beiStand?.(() => { for (const platz of PLAETZE) { this.noteLife(platz); this.noteRows(platz); } });
+  }
+
+  // the cells of the patterns the open run has launched, as last seen (by folder, place, run and pattern)
+  private readonly seen = new Map<string, { text: string; zellen: (MaschinenZelle | null)[] }>();
+
+  /** A change of the cells of a launched pattern keeps the old ones in a living run: the export writes what played. */
+  private noteRows(platz: PlatzNr): void {
+    const o = this.h.zugang.offen(), v = this.stand;
+    if (!o || v?.ordner !== o.ordner) return;
+    const run = v.datei.plaetze[String(platz)]?.at(-1);
+    const e = run && run.stopp_beat === undefined ? maschineAm(o.projekt, platz) : null;
+    if (!run || !e) return;
+    for (const muster of new Set(run.eintraege.map((x) => x.muster))) {
+      const key = `${v.ordner}|${platz}|${run.start_beat}|${muster}`;
+      const zellen = e.spuren.map((s) => s.mzellen?.[muster - 1] ?? null), text = JSON.stringify(zellen), was = this.seen.get(key);
+      if (was?.text === text) continue;
+      this.seen.set(key, { text, zellen: structuredClone(zellen) });
+      const bis_beat = this.h.beatJetzt();
+      if (was && bis_beat !== null) this.merke(platz, (l) => rowEintrag(l, { muster, bis_beat, zellen: was.zellen }));
+    }
+  }
+
+  // the LIFE setting of the machine on `platz` as it is now; null = the stored patterns play
+  private lifeNow(platz: PlatzNr): LifeState | null {
+    const life = maschineAm(this.h.zugang.offen()?.projekt, platz)?.m.life;
+    if (!life || life.amount <= 0) return null;
+    const hold = this.hold?.(platz);
+    return { ...life, ...(hold ? { hold } : {}) };
+  }
+
+  /** LIFE or AGAIN of a place changed: the open run of the place records it. */
+  noteLife(platz: PlatzNr): void {
+    const now = this.lifeNow(platz);
+    // without LIFE and without a history that is already loaded there is nothing to record: the file is not read for that
+    if (now === null && this.stand?.ordner !== this.h.zugang.offen()?.ordner) return;
+    const v = this.von();
+    if (!v) return;
+    const alt = v.datei.plaetze[String(platz)] ?? [];
+    if (alt.length === 0 || alt.at(-1)!.stopp_beat !== undefined) return;
+    const neu = lifeEintrag(alt, now, this.h.beatJetzt());
+    if (JSON.stringify(neu.at(-1)!.life) !== JSON.stringify(alt.at(-1)!.life)) this.merke(platz, () => neu);
+  }
 
   // the history state of the open live container; null in a module or without a project (they record nothing)
   private von(): Stand | null {
@@ -54,7 +112,9 @@ export class VerlaufSpeicher {
   merke(platz: PlatzNr, f: (l: VerlaufDatei['plaetze'][string]) => VerlaufDatei['plaetze'][string], sofort = false): void {
     const v = this.von();
     if (!v) return;
-    v.datei.plaetze[String(platz)] = f(v.datei.plaetze[String(platz)] ?? []);
+    v.datei.plaetze[String(platz)] = lifeEintrag(f(v.datei.plaetze[String(platz)] ?? []), this.lifeNow(platz), this.h.beatJetzt());   // a new run starts with its LIFE
+    this.noteRows(platz);   // and with the cells of what it launched
+    this.beiLauf?.(platz, v.datei.plaetze[String(platz)].at(-1) ?? null);
     v.schmutzig = true;
     const warte = v.zuletztMs + VERLAUF_TAKT_MS - this.h.jetzt();
     if (sofort || warte <= 0) { this.schreibe(v); return; }
@@ -72,6 +132,7 @@ export class VerlaufSpeicher {
       if (letzter && letzter.stopp_beat === undefined) {
         v.datei.plaetze[String(platz)] = stoppEintrag(l, jetzt ?? letzter.eintraege.at(-1)!.ab_beat);
         geaendert = true;
+        this.beiLauf?.(platz, v.datei.plaetze[String(platz)].at(-1) ?? null);
       }
     }
     if (geaendert) { v.schmutzig = true; this.schreibe(v); }

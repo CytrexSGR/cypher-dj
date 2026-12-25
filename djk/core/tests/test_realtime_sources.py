@@ -84,6 +84,8 @@ ECHTZEIT = [
     "src/core_sources.cpp",
     "src/core_signalbox.cpp",
     "src/mixer.cpp",                # W2-G: Mixer::rack_route (the send share after trim, fader and crossfader weight)
+    "src/mixer_chain_pool.cpp",     # the effect chains on the pool workers: callback and FIFO workers
+    "include/cypherdj/reverb_pool.h",
     "src/core_hand.cpp",            # 1.8 T7a: Kern::midi_ein_stempeln hands the MIDI of the cycle to the recorder (callback)
     "include/cypherdj/recording.h",  # 1.8 S2a.5: the recording module runs in the callback (taps, channel modes); its record thread is recording_thread.cpp (not listed)
 ]

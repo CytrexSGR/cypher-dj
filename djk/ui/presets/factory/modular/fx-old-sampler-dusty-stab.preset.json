@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "name": "Old Sampler / Dusty Stab",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-old-sampler",
+ "werte": {
+  "knob1": 0.7186,
+  "knob2": 1.0,
+  "knob3": 0.2917,
+  "knob4": 0.5693,
+  "knob5": 0.22,
+  "knob6": 0.6,
+  "knob7": 1.0,
+  "knob8": 1.0
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "tape",
+  "charakter": [
+   "warm",
+   "deep",
+   "dirty"
+  ],
+  "genre": [
+   "dub",
+   "techno",
+   "deep_house",
+   "hypnotic"
+  ],
+  "einsatz": [
+   "drop",
+   "breakdown"
+  ],
+  "energie": 3,
+  "text": "Stabs that sound lifted off a worn record: ticks and hiss breathe with every hit."
+ },
+ "tags": [
+  "fx-old-sampler"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-24); not yet heard by a person.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

@@ -139,7 +139,7 @@ inline bool arr_schluessel_rechnen(ArrSnapshot& s, std::string* meldung = nullpt
 // Arrival (samples after the raw input of a track) of the input of the strip `streifen` (tracks 0..127, groups 128..143, PM 144, returns 145..152) in front
 // of its chain.
 inline int arr_schluessel_streifen_ankunft(const ArrSnapshot& s, int streifen) {
-  if (streifen < ARR_SPUREN) return arr_instrument_latenz(s, streifen);   // a track: the latency of its instrument graph or rack (0 for every other device)
+  if (streifen < ARR_SPUREN) return s.spur[streifen].bk_latenz;   // a track: the latency of its instrument graph (0 for every other device)
   if (streifen < ARR_KETTE_PM) return s.pdc.ein_g[streifen - ARR_SPUREN];   // a group: its sum waits for the direct tracks and the child outputs (ein(g), arr_pdc.h)
   if (streifen == ARR_KETTE_PM) return s.pdc.p_in;
   return s.pdc.in_r;
@@ -157,7 +157,7 @@ inline int arr_schluessel_quelle_ankunft(const ArrSnapshot& s, const ArrSchluess
   switch (k.quelle) {
     case ARR_SCHL_SPUR:
       if (k.punkt == ARR_SCHL_POST) return s.pdc.t_trk;
-      return k.nr >= 1 && k.nr <= ARR_SPUREN ? arr_instrument_latenz(s, k.nr - 1) : 0;   // pre: the track's instrument output, delayed by its graph latency
+      return k.nr >= 1 && k.nr <= ARR_SPUREN ? s.spur[k.nr - 1].bk_latenz : 0;   // pre: the track's instrument output, delayed by its graph latency
     case ARR_SCHL_GRP:
       if (k.nr < 1 || k.nr > ARR_GRUPPEN) return k.punkt == ARR_SCHL_PRE ? s.pdc.t_trk : s.pdc.t_g;
       return k.punkt == ARR_SCHL_PRE ? s.pdc.ein_g[k.nr - 1] : s.pdc.ank_g[k.nr - 1];

@@ -337,6 +337,12 @@ impl Band {
         self.nass > 0.0 || self.ziel.an
     }
 
+    /// The filter still rings. At 0 dB a bell or a shelf passes its input unchanged, so the output does not show it. A band that is off
+    /// does not count: its state is cleared before it fades in.
+    pub fn rings(&self) -> bool {
+        self.aktiv() && self.zustand.iter().any(|z| z[..self.n].iter().any(|s| s.ic1 != 0.0 || s.ic2 != 0.0))
+    }
+
     /// After a bypass in which this band was not run: catch the design up to the target in one step (what the
     /// smoothing would have reached). Only a silent band (`nass == 0`) is touched; it fades in from there. The
     /// filter state is not touched: it is reset when the fade starts.
@@ -413,6 +419,12 @@ impl Band {
             self.ist[i] = plus(&self.ist[i], &self.delta[i]);
             self.abg[i] = vorbereite(&self.ist[i]);
         }
+    }
+
+    /// `n` internal samples were not run (the host skipped a graph at rest): the control-rate counter stays where a band that ran
+    /// them has it, so the next knob move is picked up at the same sample.
+    pub fn skip(&mut self, n: usize) {
+        self.takt = (self.takt + n % NACHFUEHR_TAKT) % NACHFUEHR_TAKT;
     }
 
     /// Ein internes Sample; `stereo == false` → nur Kanal 0 wird gerechnet.

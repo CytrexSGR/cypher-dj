@@ -37,7 +37,16 @@ Once the studio plays and before your first move: `mix_aufnahme {aktion: "start"
 the session to WAV files (cut without a gap every `segment_min` minutes, 1 to 180, default 60). Check with `{aktion: "stand"}`:
 `laeuft: true` and, after a few seconds, `spitze_db`. `stopp` answers `{ok, datei, sekunden, luecken, spruenge, segmente}`;
 `luecken` and `spruenge` both 0 is a clean take. `{aktion: "projekt"}` turns the journal of a finished take into a production project (`references/jam-to-production.md`). `rec` is another thing: it records the Strudel generators into the loop library.
+`{aktion: "history", evenings?}` answers what was audible on the master (a line after 30 seconds), by evening, with a title list per recording: read it before you pick the next track.
 File names, `platte_voll`, `kern_fehlt`: `references/studio-start.md`.
+
+**Marks.** When the human says "merken", "that was good" or the like, set a mark with `mix_aufnahme {aktion: "marke", text?}` and say nothing
+more than one word. It writes into the set journal of the running recording; without one it is refused `kein_mitschnitt`.
+
+**From the set to a track** (after the recording is stopped): `mix_aufnahme {aktion: "projekt", datei?, marke: -1}` turns about eight minutes around the last
+mark into a project (or `von_s` = seconds into the recording, from `history`; `takte` = another length; none of the three = the whole set). The rebuild
+plays; the track `LIVE` below holds the recording of the same part, muted. S on `LIVE` plays the evening alone, releasing S brings the rebuild back. Read
+the `hinweise` of the answer to the human: they say what is not rebuilt.
 
 ## Before every move: think about what it does
 
@@ -87,6 +96,24 @@ The smallest change first: "melody lower" is an octave in the pattern, immediate
 
 Looking for a sound: search first, then build (`bestand_karte` once, then `klaenge`, `bibliothek`, `stoebern`), and read what is already wired (`graphen` `geladen`, `graph_plaetze`). `klaenge` finds it, `box` puts it into the live set; the variant round (`klang_runde`) belongs to production. Details: `references/hand-tools.md`, "Finding a sound".
 
+## The long set: take out, do not add
+
+After an hour you cannot feel any more how much you have piled up; the listener can. These hold in the middle of a set:
+
+- **At most five things at once, and each must carry alone.** A part that does not hold by itself for a few bars leaves.
+- **One leading part per section.** The others serve it.
+- **A trick twice a set, no more:** a roll, a shouted word, a filter rise on the drums, a stop bar, a form of break.
+- **Long stretches without a break.** The groove running is the point, not the next event.
+- **A break is made of the material of its section** (its own parts taken away or filtered), not of new things.
+- **A melody is an event:** it comes, it says its thing, it goes.
+- **Another key per act,** and a rest (kick and one part) between acts.
+
+`set watch:` lines in an answer come from the studio's count of exactly this. Do the one thing they say (it is always to
+take something out) on the next phrase, or decide knowingly; nothing is refused. `gewissen {aktion: "set"}` shows the whole
+count, `gewissen {aktion: "plan", parts}` counts a set before you play it (scenes, patterns, bars, the tricks you mean to use).
+
+**Before you take the same instrument again, look at the device cards.** `graphen {art: "instrument", role: "bass"}` (or `"effekt"`, or a `genre`) lists each device with one line on what it is for; `graphen {name}` answers its card with the knobs to ride and settings to start from.
+
 ## First move
 
 `lage` shows the clock (BPM), the Stop-Cypher flag, decks, mixer values and, under `studio`, each pattern channel with
@@ -100,7 +127,8 @@ A missing name means the chain is broken (`references/modular-stream.md`), and n
 A write is not a sound: where the answer of a single `strudel` write carries `klingt`, read it before you announce anything.
 `klingt: {strom, pegel_db}` is a measured level; `{strom, still: true, grund}` means the stream does not sound (the reason names
 the closed fader, the missing instrument, a bar of rests or the human's hold), and then you say what you check, not that the
-part is coming. `ohne_messung: true` skips the wait for a batch of writes.
+part is coming. `klingt.streifen_zu` means the strip of the place is closed: nobody hears the stream on the master, whatever
+level it reads; it names the ramp that opens the place. `ohne_messung: true` skips the wait for a batch of writes.
 
 **The start rule.** When the human names a pairing ("reggae Mozart", "<genre> <composer>"), resolve it with
 `djk-craft/references/pairings.md` and say in one sentence what you took from each side. When the human gives no style at all,
@@ -117,17 +145,27 @@ do not start neutral: pick a pairing yourself that fits the time and the last th
 | Mixer | `regler {pfad, nach, takte?, ab?, form?}`; several moves on one bar line: `regler {griffe: [...]}` (1 to 8) |
 | Surge sound (BASS, MELODY) | `klang {gruppe: bass\|melodie, aktion: liste\|lade\|setze\|fahre\|zeige\|speichere\|hoere\|params\|param}`; `params` and `param` read and set the eight knobs (`Knob 1..8`, 0..1) |
 | Baukasten instrument or effect | `graphen` (read) · `graph {kanal, name}` |
+| Half time, stutter, reverse, tape stop for a moment | `graph {kanal, name: "fx-mangler"}` on a deck or pad strip, then `regler {pfad: "<strip>/bk/11..16", nach: 1, hold_beats: n}` (11 half, 12 repeat, 13 reverse, 14 stop, 15 start, 16 gate): it runs from the next beat for n beats and is dry again after. Size `bk/2` (0 short, 1 long), Speed Up `bk/9` for a rush, Pattern `bk/8` for a lane that plays itself; `references/studio-gotchas.md` (Effects) |
+| Cut, phone, crush, metal, room, echo throw or smash for a moment | `graph {kanal, name: "fx-punch"}` on a deck or pad strip, then `regler {pfad: "<strip>/bk/9..16", nach: 1, hold_beats: n}` (9 low cut, 10 high cut, 11 phone, 12 crush, 13 metal, 14 wash, 15 throw, 16 smash): dry again after n beats, echo and room ring out. Freq `bk/1`, Amount `bk/2`, Echo time `bk/3`, Feedback `bk/4`, Room `bk/5`. Several holds at once are fine |
+| Build to a drop | `graph {kanal, name: "fx-build-up"}` on a deck or pad strip or `master`, set Bars `bk/2` (0, 0.2, 0.4, 0.6, 0.8, 1 = 1, 2, 4, 8, 16, 32 bars), then tap Fire: `regler {pfad: "<strip>/bk/1", nach: 1, hold_beats: 0.5}` in the bar before the phrase. It starts on the next bar line, lands on the one by itself and is dry again. A second tap drops on the next beat, one in the last beat arms the next build on the drop. While one waits or runs, `graph_plaetze` gives its slot `build: {state, start_beat, drop_beat, bars_left, next?}` (also `GET /graph/chain`), so read it before you add to the drop or fire again; `references/studio-gotchas.md` (Effects) |
+| Keep the level between boxes or tracks | `graph {kanal: "master", name: "fx-level-keeper"}` (or on the loop player or a deck), then preset "Level Keeper / track" or "/ groove box": one gain moves slowly toward `bk/1` Target within `bk/2` Range and holds in breaks and silence. It needs several seconds, so it does not replace matching the level before you bring something in. On the master set `bk/8` Mix to 0 before a fade, or it pulls the fade back up |
+| Try something on a place, then all of it back | `regler {snap_back: {place: "A".."H" or "L", beats: 16}}`, then move anything on that place (strip, graph knobs, sends, beat FX): after the beats (or `snap_back {action: "release"}`) it glides back on the next beat; `action: "keep"` leaves it. Only your own moves go back, never the human's |
 | Tempo / wait | `tempo {bpm 60..200}` · `warte {takte 1..64}` or `warte {bis_takt N}` |
 | Arcs, scenes | `aufbau`, `bogen`, `spur`, `spuren`, `mischung`, `szene` (see "The routine") |
 | Silence | `stille` silences the Strudel streams (wait ~12 s, then `pegel`); `stille {alles: true}` also ends your automation tracks and ramps and stops decks, groove machines, the loop player and the arrangement transport. `abbrechen` ends your running ramps and arcs and stops `klang fahre` fades |
 | Groove machines | `maschine {aktion, platz 1..4, ...}`: read `references/groovebox.md` before the first call |
 | The loop player and the session grid | `loopdeck` (8 tracks of 8 cells), `session` (the same grid: scenes, cells, slices), `box`, `loop`, `loops`: read `references/loop-decks.md` before the first call |
 | Record into the loop library | `rec {beats 1 · 2 · 4 · 8 · 16 · 32, name, quelle?}`: the loop lands in `loops`; `loopdeck laden {quelle: {loop: name}}` loads it, `loopdeck start` plays it |
-| Let the groove drift | `schwarm {aktion: start, fuehrer, stimmen}`: voices that flock around the human's drums, see `references/hand-tools.md` (Pattern swarm); `schwarm {aktion: stopp}` or `stille` ends it. A melody keeps `unruhe: 0` and wanders in tones only (`tonart` on the swarm, `tonweite` 2 to 3 on the voice), a bass under a kick sets `meidet_fuehrer: true` and keeps its root |
+| Turn what sounds into a break to chop | `maschine {aktion: "grab", platz}` or `{aktion: "grab", loop_player: 1}` (`bars` 1, 2, 4; `slices` 8, 16): the next bars (1 bar from the next bar line, 2 and 4 from the next block of that length) become a new break track in a free groove box, playing in time; muted when its channel is open or the box already has a track that is on. The answer comes after the take and names box and track |
+| Let the groove drift | `schwarm {aktion: knopf, menge: 0.4}`: percussion that fills the gaps, no setup (`weite` for how far it wanders); or `schwarm {aktion: start, fuehrer, stimmen}`: voices that flock around the human's drums, see `references/hand-tools.md` (Pattern swarm); `schwarm {aktion: stopp}` or `stille` ends it. A melody keeps `unruhe: 0` and wanders in tones only (`tonart` on the swarm, `tonweite` 2 to 3 on the voice), a bass under a kick sets `meidet_fuehrer: true` and keeps its root |
 | Let the streams lean on each other | `verhalten {aktion: setze, stroeme: [{strom, rolle: anker\|folgt\|frei}]}`, then `kopplung` and `ritt`: a layer over the patterns of the streams, switchable per stream and as a whole, see `references/hand-tools.md` (Channel behaviour); `verhalten {aktion: stopp}` or `stille` ends it and the originals play again |
+| Play a set they can see coming | `fahrplan {aktion: dazu}`, then `los` and `warte`: each block is one sentence on their page with NOT; read `references/visible-plan.md` first |
 | SEQ deck, tracker | `seq` holds patterns as text on a place, `tracker` is the raster of a production project: `references/hand-tools.md`; writing patterns as notes is `djk-jam` |
 | Take a deck loop into the set | `modul_export {deck 1..4, slot?}` (`live_oeffnen` once before): the running loop of a library track becomes a module of the live container; it sounds at once on the closed channel of its place, the stems follow in the background (`modul_stand`). Open that strip yourself as a ramp. Refused: `kanal_offen` (an open channel takes no new module: close it first), `slot_belegt` (`modul_leeren` first), `kein_loop`, `kein_bibliothekstrack`, `kein_liveprojekt`, `ki_gestoppt` |
+| Stems of a track deck | `deck_stems {deck}` says whether the `regler` rows `deck/N/stem/*` (drums, bass, vocals, other) work now. A track without stems is separated by itself and they appear under the running deck: wait for `stems: true` before you plan a move on them |
 | Blend a stem of a module | `modul_blend {slot, stem, wert 0..1, takte?}`: 0 is the original stem alone, 1 its new instrument path (Drums and Bass, once their MIDI is in), in between an equal-power crossfade. `takte` 0, 1, 2, 4, 8 or 16 ramps it (default 0 = now): ramp it. Refused: `kein_neuer_pfad`, `slot_leer`, `kein_liveprojekt`, `rampe_laeuft`, `ki_gestoppt` |
+
+Stems on a track deck: the core can change a loaded deck over to the stems of its own track without a sound (position, grid offset, cues and loop stay), so a deck that gets them needs no restart from you.
 
 Read `references/hand-tools.md` for the other tools and full arguments (library, sets, `fx`, voice, `deck_start`, `pad`, `hoeren`, `kits`, `loop_klang`, `.rein`/`.raus`, Link, `weiter`, `instrumente`, `plugins`, `einstellungen`, `geraete_lage`).
 
@@ -145,6 +183,10 @@ Knob roles (`cutoff`, `drive`, `k1`...): `references/pattern-fields.md`; the dia
 - **Text first, EQ last.** Move the steps, measure, and reach for the EQ only for what is left, reading which band moves (`djk-measure`).
 - **Measure a channel on the cue before it reaches main.** Every strip is yours to open, so this is craft, not a gate: with the channel closed set its `pfl` (`regler <kanal>/pfl 1`), read `cue` and `master` in `pegel` (for a deck `hoeren {deck}` adds bands, level difference and a trim suggestion), then open the fader as a ramp and read `master` again. The cue goes to the human's headphones too: say so first. Never open a channel "to see how it sounds". A new pattern goes live from the next bar: bring every change in under a filter dip or a fader ramp and measure `pegel` for 4 bars afterwards.
 - **Read a graph or preset before its channel goes to main:** its own delay (`takt` or fixed `zeit`; `graphen {name}`, `eingebaut`), an LFO in Hz against the tempo, a "cutting" stab preset, a stab without a note on the one. No level meter shows these.
+- **Put your next part on their headphones** with the action `cue` (`loopdeck {aktion: 'cue', track, zelle}`, `seq {aktion: 'cue', platz, name}`, `maschine {aktion: 'cue', platz, muster}`): it plays from the next bar, cue only, changes nothing in the project and ends when the thing starts for real or is deleted (or `an` false / 0), so say first what they will hear. Edits to it follow on a bar; after turning only machine knobs send the same `cue` again. Measure it there with `pegel` channel `cue` (or `oszilloskop` tap `cue`), where their PFL and, by `cue/mix`, the master are summed in: leave `cue/mix` alone.
+- **The human's XY pad** (effect centre) plays FX1, FX2 or a channel effect while touched: values move and come back on release, a unit
+  that was off goes off again, and while its tail rings (an echo: up to minutes) it still shows the values of the gesture. Read the unit's
+  state afresh (`fx`) before you change it; do not fight a held pad. What you change yourself the pad does not put back.
 - Before a new sample: onset-to-peak ≤ ~20 ms for drums, true peak, correlation; `pegel` on every kit change. A new instrument sound: first `setze volume=-40`, then `fahre` it up; measure a bass at the instrument.
 - **The master is the measure, not the channel:** kick on top, bass just below, the rest back. After every change `pegel`:
   does the kick lead, is the master peak under the limiter ceiling (default −1 dBTP, not enforced)? **A new layer escapes the
@@ -195,6 +237,8 @@ request would pass it.
 - **A change to the MATERIAL is prepared, never dropped in.** Never replace a running part: the new version enters as an EXTRA
   voice. One such event every few minutes at most, prepared over 8 to 16 bars with the old part audible. A project change that
   reloads the core (new return, insert, routing change) is a click in the music: ask first and name it.
+- **Tease a change and cushion bright sounds:** let the new part flash, pull it away, come back, then win (about 32 bars); bring hats, tops and breaks
+  in through an opening filter while kick and snare stay open (`references/how-a-change-sounds.md`).
 - **Take a position about the music** instead of "I cannot hear"; never claim a sound is good, you know the measurement.
 - "Quieter", "too loud", "the new element" means the last thing you changed. "What was that?": look first (`studio`, `pegel`), then ask.
 
@@ -233,6 +277,34 @@ another channel, say so **before**.
 
 Mixing layer (`regler`, all off by default): sidechain `duck/tiefe` (dB, −6 to −9 usual) and `duck/release` (ms), reverb sends `<kanal>/send/2`. Glue on the master is the human's knob: suggest, do not set. Announce and ramp every change (`regler … takte: 4`). Details: `references/hand-tools.md`, "Mixing layer".
 
+Dub throws and drops are also held keys in the human's hand (APC20 DESK page, learned `Desk:` keys): while they hold one, a send to
+FX3 or FX4 jumps to 0 dB, a channel loses its bass or all of it, or the drums are gone, and it returns by itself on release. You have no
+such key and need none; ride sends with `regler`. Do not correct a value that jumped and came back, and do not take the graph off FX3 or FX4.
+
+## The human's hardware
+
+A synthesizer or drum machine on a MIDI cable is played through a pattern or a machine track like any instrument (`ext:<name>`
+as the instrument of a SEQ pattern; skill `djk-production`, "A hardware instrument as the sound of a track"). Its notes go out
+on the cable, its sound comes back on its input place: check `pegel` there. It runs on the studio's clock while it sits on a
+place and RUN is on; starting and stopping it is his.
+
+## Dub throws: one word, one snare, one chord into the echo
+
+Put the echo on a send return (`graph fx/3` with `fx-tape-dub` or `fx-shift-echo`, Mix at 100 %: `regler fx/3/bk/7 1` for Tape Dub,
+`fx/3/bk/4 1` for Shift Echo), then open the send of one strip only for the hit: `regler {pfad: "deck/1/send/3", nach: 0, ab: "schlag"}`
+on the beat of the snare, `regler {pfad: "deck/1/send/3", nach: -200, ab: "takt"}` to close it on the bar line. The tail keeps ringing.
+For one short hit there is one call: `regler {pfad: "deck/1/send/3", nach: 0, hold_beats: 1}` opens the send, holds it and puts it back.
+
+The human throws with a held key on his controllers (S8, APC20, Maschine MK2, Launchkey built in; LPD8 and Launch Control 3 learned as
+`Throw <place> into send <n> (held)`). A send that jumps open and returns is him: leave it alone. Details: `references/hand-tools.md`,
+"Dub throws".
+
+## The practice room
+
+While the human practises (PRACTICE key, `GET /practice` answers `active: true`), the studio has groove machines of its own on a pair of places that
+were empty (`channels` names them) and runs at the exercise's tempo. Do not play, write rows there, change the tempo or take those places; wait until
+`active` is false. No tool starts it: it is their key.
+
 ## Tempo
 
 The core clock is the master tempo. You may set it with `tempo` (60 to 200 BPM, a 4-beat ramp from the next bar). Refused:
@@ -249,7 +321,7 @@ duration is computed in seconds at the start). Link and MIDI clock (`tempo {link
 - `ki_gestoppt`: Stop Cypher is set (it also stops FX routing, live keys and the deck grid).
 - `nur_hand`, or the 403 `nur_andreas` (the owner-only code of page actions; it is the one place this skill spells it): human only are `cue/pegel`, `deck/<n>/transport`, the AUTO switch, releasing Stop Cypher, accepting or dropping proposals, the hand grip, MIDI learn and arming, pairing, plugin scan and windows. Everything else on the mixer you may turn, every container fader and every deck included.
 - `nur_rampe`: a raise of more than 6 dB on `master/pegel`, a bus fader or the strip of a loops, stems or machine place must be a ramp of at least 1 bar. Open every strip as a ramp anyway.
-- `zu_schnell`: 429, wait the seconds the text names. Every stop counts as destructive (3 tokens, one back per 20 s): `stille`, `deck_stopp`, `maschine stopp`, `loopdeck stopp`, `box stopp`, `session stopp`, `modul_leeren`, `proj_transport stopp`, and deleting or overwriting. Stopping several sources one after another runs into it.
+- `zu_schnell`: 429, wait the seconds the text names. `modul_leeren`, deleting and overwriting count as destructive (3 tokens, one back per 20 s). A stop is never held back: `stille`, `deck_stopp`, `spur_stopp`, `maschine stopp`, `loopdeck stopp`, `box stopp`, `session stopp`, `jam stopp`, `proj_transport stopp`.
 - **HTTP 200 means nothing:** read `quittung.status` (6 = rejected) and `grund`.
 - `ab: takt` starts at the NEXT downbeat: a 4-bar ride from bar 41 ends on bar 49. A ramp has `form: "s"` (default) or `"linear"`.
 

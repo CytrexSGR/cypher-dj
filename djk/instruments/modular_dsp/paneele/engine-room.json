@@ -1,0 +1,161 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "engine-room"
+ },
+ "title": "Cypher Engine Room",
+ "akzent": "orange",
+ "layout": {
+  "rows": [
+   [
+    "machine",
+    "events",
+    "space",
+    "fade"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "machine",
+   "title": "MACHINE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "motor",
+     "type": "knob",
+     "label": "Motor",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.65
+    },
+    {
+     "id": "load",
+     "type": "knob",
+     "label": "Load",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.35
+    }
+   ]
+  },
+  {
+   "id": "events",
+   "title": "EVENTS",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "relay",
+     "type": "knob",
+     "label": "Relay",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.45
+    },
+    {
+     "id": "steam",
+     "type": "knob",
+     "label": "Steam",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.4
+    },
+    {
+     "id": "metal",
+     "type": "knob",
+     "label": "Metal",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.4
+    }
+   ]
+  },
+  {
+   "id": "space",
+   "title": "SPACE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "distance",
+     "type": "knob",
+     "label": "Distance",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "movement",
+     "type": "knob",
+     "label": "Movement",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "sub",
+     "type": "knob",
+     "label": "Sub",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "fade",
+   "title": "OUT",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "rise",
+     "type": "knob",
+     "label": "Rise",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.531692,
+     "unit": "s"
+    },
+    {
+     "id": "fall",
+     "type": "knob",
+     "label": "Fall",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.661412,
+     "unit": "s"
+    },
+    {
+     "id": "level",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

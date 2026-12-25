@@ -18,6 +18,8 @@ import { modellFuer, oktWeiter, type Art, type Sicht, type SchrittModell } from 
 import { maschineAm } from './machine_am.ts';
 import type { AufnahmeEinheitSicht } from './machine_recording_unit.ts';
 import type { MEintrag } from './machine.ts';
+import { faceOf, trigPitch } from './machine_face.ts';
+import type { KlangOrdner } from '../../sampler/bar_sound.ts';
 
 export { oktWeiter };
 export interface RawlineHost extends NotenHost {
@@ -25,6 +27,7 @@ export interface RawlineHost extends NotenHost {
   /** The run state of the track (the pattern slot that plays and the beat it started at), and the project beat now; absent in tests without a clock. */
   laeufer?(spurId: string): { muster: number | null; ab_beat: number } | null;
   beat?(): number | null;
+  ordner?(): KlangOrdner;   // where the cuts lie: a break track has as many slices as its cut
 }
 
 const ARTEN: Art[] = ['an', 'acc', 'slide', 'okt', 'ton'];
@@ -72,7 +75,9 @@ export async function schrittAendern(d: Record<string, unknown>, host: RawlineHo
     const zelle = s.mzellen?.[slot - 1] ?? null;
     const l = m.laenge(zelle);
     if (schritt > l) return ungueltig(`schritt: this cell has ${l} steps`);
-    const r = m.aendere({ spur: s, slot, zelle, l, schritt, art, ton: d.ton as number | undefined });
+    // the pitch a new trig gets on this track (the kick of a kit, the slice of its place in a break), as the page's step entry writes it
+    const vorgabeTon = trigPitch(faceOf(host.typ(p, platz), s, host.ordner?.()), schritt - 1);
+    const r = m.aendere({ spur: s, slot, zelle, l, schritt, art, ton: d.ton as number | undefined, vorgabeTon });
     jetzt = r.jetzt;
     return r.befehle;
   }, true);

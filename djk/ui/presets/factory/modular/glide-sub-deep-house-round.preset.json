@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Glide Sub / Deep House Round",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "glide-sub",
+ "werte": {
+  "knob1": 0.1389,
+  "knob2": 0.0,
+  "knob3": 0.4481,
+  "knob4": 0.0,
+  "knob5": 0.12,
+  "knob6": 0.45,
+  "knob7": 0.3762,
+  "knob8": 0.65,
+  "knob9": 0.3333,
+  "knob10": 0.4745,
+  "knob11": 0.4874,
+  "knob12": 0.7
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "sub",
+  "charakter": [
+   "warm",
+   "smooth",
+   "soft",
+   "mono"
+  ],
+  "genre": [
+   "deep_house",
+   "house"
+  ],
+  "einsatz": [
+   "drop",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Round bass without click for deep house; the octave above keeps the line readable."
+ },
+ "tags": [
+  "glide-sub"
+ ],
+ "notiz": "Glide Sub factory preset (bau_glide_sub.py). Measured on renders, not heard yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

@@ -67,6 +67,19 @@ test('bad query: unknown tag word, too many tags; empty query gives the newest 1
   assert.equal(r[99].item, dat(51));
 });
 
+test('art datei means files by their id, measured or not, and the cap counts only files', (t) => {
+  const items = Array.from({ length: 120 }, (_, i) => ({ id: `preset:surge/${i}`, art: 'preset', name: `A ${String(i).padStart(3, '0')}`, tags: ['genre:techno'] }));
+  items.push({ id: dat(1), art: 'loop', name: 'Zenith', tags: ['genre:techno'] }, { id: dat(2), art: 'datei', name: 'Zulu', tags: ['genre:techno'] });
+  const { s } = stapel(t, items);
+  assert.deepEqual(ids(s.suche({ tags: ['genre:techno'], art: 'datei' })), [dat(1), dat(2)]);
+});
+
+test('text finds names with umlauts in any case and in decomposed form', (t) => {
+  const { s } = stapel(t, [{ id: dat(1), name: 'Über den Wolken' }, { id: dat(2), name: 'Ärger'.normalize('NFD') }, { id: dat(3), name: 'Ubung' }]);
+  for (const text of ['über', 'ÜBER', 'Über'.normalize('NFD')]) assert.deepEqual(ids(s.suche({ tags: [], text })), [dat(1)], text);
+  assert.deepEqual(ids(s.suche({ tags: [], text: 'ärger' })), [dat(2)]);
+});
+
 test('limit is clamped to 500; weg items never appear', (t) => {
   const items = Array.from({ length: 600 }, (_, i) => ({ id: dat(i + 1), name: `n${String(i).padStart(3, '0')}`, tags: ['typ:kick'], weg: i === 0 }));
   const { s } = stapel(t, items);

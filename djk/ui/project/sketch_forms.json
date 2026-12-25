@@ -1,0 +1,101 @@
+{
+  "about": "SKETCH: how a groove box becomes the first version of a track (project/machine_sketch.ts). A section plays one pattern role for `bars` to `max` bars (grown to reach the length, `from` = only from that many minutes on). `layers`: which kinds of tracks play, one list after the other in equal parts of the section; \"all\" = every track. `fill`: the last bar of each 16 bar phrase plays the fill pattern. Kinds: kick, hats, perc, bass, acid, lead, keys, fx. `moves` are the slow knob moves: points are [section id, 0..1 inside it, value]; `filter` in Hz (high cut), `space` in dB (reverb send), `lift` in dB (gain of a low shelf on the whole group, 0 = untouched; no form uses it, it has not been rendered). A point of a section that is not in the song is left out.",
+  "minutes": [4, 6, 7],
+  "grow": ["drop", "drop2", "groove", "variation", "peak", "intro", "outro", "breather", "build", "build2", "break", "break2"],
+  "forms": {
+    "club": {
+      "name": "Club techno",
+      "sections": [
+        { "id": "intro", "name": "INTRO", "pattern": "intro", "bars": 16, "max": 32, "layers": [["kick"], ["kick", "hats"], ["kick", "hats", "perc", "fx"]] },
+        { "id": "groove", "name": "GROOVE", "pattern": "main", "bars": 16, "max": 32, "fill": true, "layers": [["kick", "hats", "perc", "bass", "fx"], ["all"]] },
+        { "id": "variation", "name": "VARIATION", "pattern": "variation", "bars": 16, "max": 32, "from": 5, "fill": true, "layers": [["all"]] },
+        { "id": "build", "name": "BUILD", "pattern": "build", "bars": 8, "max": 16, "layers": [["all"]] },
+        { "id": "drop", "name": "DROP", "pattern": "drop", "bars": 16, "max": 48, "fill": true, "layers": [["all"]] },
+        { "id": "breather", "name": "BREATHER", "pattern": "contrast", "bars": 8, "max": 16, "from": 6, "layers": [["all"]] },
+        { "id": "break", "name": "BREAK", "pattern": "break", "bars": 32, "max": 32, "layers": [["all"]] },
+        { "id": "build2", "name": "BUILD 2", "pattern": "build", "bars": 8, "max": 8, "from": 6, "layers": [["all"]] },
+        { "id": "drop2", "name": "DROP 2", "pattern": "drop", "bars": 16, "max": 48, "fill": true, "layers": [["all"]] },
+        { "id": "peak", "name": "PEAK", "pattern": "variation", "bars": 16, "max": 32, "from": 6, "fill": true, "layers": [["all"]] },
+        { "id": "outro", "name": "OUTRO", "pattern": "main", "bars": 16, "max": 32, "layers": [["kick", "hats", "perc", "fx"], ["kick", "hats", "perc"], ["kick", "hats"]] }
+      ],
+      "moves": [
+        { "id": "filter", "points": [["intro", 0, 20000], ["intro", 1, 20000], ["groove", 0, 900],["groove", 1, 5000], ["build", 0, 5000], ["build", 1, 14000], ["drop", 0, 20000], ["break", 0, 20000], ["break", 0, 500], ["break", 1, 9000], ["build2", 1, 14000], ["drop2", 0, 20000], ["outro", 0, 20000], ["outro", 1, 700]] },
+        { "id": "space", "points": [["break", 0, "base"], ["break", 0.85, -8], ["break", 1, -8], ["build2", 0, -8], ["drop2", 0, -8], ["drop2", 0, "base"]] }      ]
+    },
+    "tech-house": {
+      "name": "Tech house",
+      "sections": [
+        { "id": "intro", "name": "INTRO", "pattern": "intro", "bars": 16, "max": 32, "layers": [["kick", "hats"], ["kick", "hats", "perc", "fx"]] },
+        { "id": "groove", "name": "GROOVE", "pattern": "main", "bars": 16, "max": 32, "fill": true, "layers": [["kick", "hats", "perc", "bass", "fx"], ["all"]] },
+        { "id": "variation", "name": "VARIATION", "pattern": "variation", "bars": 16, "max": 32, "from": 5, "fill": true, "layers": [["all"]] },
+        { "id": "build", "name": "BUILD", "pattern": "build", "bars": 8, "max": 8, "layers": [["all"]] },
+        { "id": "drop", "name": "DROP", "pattern": "drop", "bars": 16, "max": 48, "fill": true, "layers": [["all"]] },
+        { "id": "breather", "name": "BREATHER", "pattern": "contrast", "bars": 8, "max": 16, "from": 6, "layers": [["all"]] },
+        { "id": "break", "name": "BREAK", "pattern": "break", "bars": 32, "max": 32, "layers": [["all"]] },
+        { "id": "build2", "name": "BUILD 2", "pattern": "build", "bars": 8, "max": 8, "from": 6, "layers": [["all"]] },
+        { "id": "drop2", "name": "DROP 2", "pattern": "drop", "bars": 16, "max": 48, "fill": true, "layers": [["all"]] },
+        { "id": "peak", "name": "PEAK", "pattern": "variation", "bars": 16, "max": 32, "from": 6, "fill": true, "layers": [["all"]] },
+        { "id": "outro", "name": "OUTRO", "pattern": "main", "bars": 16, "max": 32, "layers": [["kick", "hats", "perc", "fx"], ["kick", "hats", "perc"], ["kick", "hats"]] }
+      ],
+      "moves": [
+        { "id": "filter", "points": [["intro", 0, 20000], ["intro", 1, 20000], ["groove", 0, 1500],["groove", 1, 8000], ["drop", 0, 20000], ["break", 0, 20000], ["break", 0, 800], ["break", 1, 12000], ["drop2", 0, 20000], ["outro", 0, 20000], ["outro", 1, 1200]] },
+        { "id": "space", "points": [["break", 0, "base"], ["break", 0.85, -10], ["break", 1, -10], ["build2", 0, -10], ["drop2", 0, -10], ["drop2", 0, "base"]] }      ]
+    },
+    "schranz": {
+      "name": "Schranz",
+      "sections": [
+        { "id": "intro", "name": "INTRO", "pattern": "intro", "bars": 16, "max": 32, "layers": [["kick"], ["kick", "hats", "perc", "fx"]] },
+        { "id": "groove", "name": "GROOVE", "pattern": "main", "bars": 16, "max": 48, "fill": true, "layers": [["kick", "hats", "perc", "bass", "fx"], ["all"]] },
+        { "id": "variation", "name": "VARIATION", "pattern": "variation", "bars": 16, "max": 32, "from": 5, "fill": true, "layers": [["all"]] },
+        { "id": "build", "name": "BUILD", "pattern": "build", "bars": 8, "max": 16, "layers": [["all"]] },
+        { "id": "drop", "name": "DROP", "pattern": "drop", "bars": 32, "max": 48, "fill": true, "layers": [["all"]] },
+        { "id": "breather", "name": "BREATHER", "pattern": "contrast", "bars": 8, "max": 16, "from": 6, "layers": [["all"]] },
+        { "id": "break", "name": "BREAK", "pattern": "break", "bars": 32, "max": 32, "layers": [["all"]] },
+        { "id": "build2", "name": "BUILD 2", "pattern": "build", "bars": 8, "max": 8, "from": 6, "layers": [["all"]] },
+        { "id": "drop2", "name": "DROP 2", "pattern": "drop", "bars": 16, "max": 48, "fill": true, "layers": [["all"]] },
+        { "id": "peak", "name": "PEAK", "pattern": "variation", "bars": 16, "max": 48, "from": 6, "fill": true, "layers": [["all"]] },
+        { "id": "outro", "name": "OUTRO", "pattern": "main", "bars": 16, "max": 32, "layers": [["kick", "hats", "perc", "fx"], ["kick", "hats"]] }
+      ],
+      "moves": [
+        { "id": "filter", "points": [["intro", 0, 20000], ["intro", 1, 20000], ["groove", 0, 1200],["groove", 1, 9000], ["drop", 0, 20000], ["break", 0, 20000], ["break", 0, 600], ["break", 1, 12000], ["drop2", 0, 20000], ["outro", 0, 20000], ["outro", 1, 900]] },
+        { "id": "space", "points": [["break", 0, "base"], ["break", 0.85, -12], ["break", 1, -12], ["build2", 0, -12], ["drop2", 0, -12], ["drop2", 0, "base"]] }      ]
+    },
+    "dnb": {
+      "name": "Drum and bass",
+      "sections": [
+        { "id": "intro", "name": "INTRO", "pattern": "intro", "bars": 16, "max": 32, "layers": [["hats", "perc", "fx"], ["kick", "hats", "perc", "fx"]] },
+        { "id": "build", "name": "BUILD", "pattern": "build", "bars": 8, "max": 16, "layers": [["kick", "hats", "perc", "fx"], ["all"]] },
+        { "id": "drop", "name": "DROP", "pattern": "drop", "bars": 32, "max": 48, "fill": true, "layers": [["all"]] },
+        { "id": "groove", "name": "ROLL", "pattern": "main", "bars": 16, "max": 32, "fill": true, "layers": [["all"]] },
+        { "id": "variation", "name": "VARIATION", "pattern": "variation", "bars": 16, "max": 32, "from": 5, "fill": true, "layers": [["all"]] },
+        { "id": "breather", "name": "HALF TIME", "pattern": "contrast", "bars": 8, "max": 16, "from": 6, "layers": [["all"]] },
+        { "id": "break", "name": "BREAK", "pattern": "break", "bars": 32, "max": 32, "layers": [["all"]] },
+        { "id": "build2", "name": "BUILD 2", "pattern": "build", "bars": 8, "max": 16, "layers": [["all"]] },
+        { "id": "drop2", "name": "DROP 2", "pattern": "drop", "bars": 32, "max": 48, "fill": true, "layers": [["all"]] },
+        { "id": "peak", "name": "PEAK", "pattern": "variation", "bars": 16, "max": 48, "from": 6, "fill": true, "layers": [["all"]] },
+        { "id": "outro", "name": "OUTRO", "pattern": "main", "bars": 16, "max": 32, "layers": [["kick", "hats", "perc", "fx"], ["kick", "hats", "perc"], ["hats", "perc", "kick"]] }
+      ],
+      "moves": [
+        { "id": "filter", "points": [["intro", 0, 20000], ["intro", 1, 20000], ["build", 0, 700],["build", 1, 16000], ["drop", 0, 20000], ["break", 0, 20000], ["break", 0, 500], ["break", 1, 8000], ["build2", 1, 16000], ["drop2", 0, 20000], ["outro", 0, 20000], ["outro", 1, 900]] },
+        { "id": "space", "points": [["break", 0, "base"], ["break", 0.75, -8], ["break", 1, -8], ["build2", 0.5, -12], ["drop2", 0, "base"]] }      ]
+    },
+    "dub": {
+      "name": "Dub",
+      "sections": [
+        { "id": "intro", "name": "INTRO", "pattern": "intro", "bars": 16, "max": 32, "layers": [["hats", "perc", "fx"], ["kick", "hats", "perc", "fx"]] },
+        { "id": "groove", "name": "RIDDIM", "pattern": "main", "bars": 16, "max": 48, "fill": true, "layers": [["kick", "hats", "perc", "bass", "fx"], ["all"]] },
+        { "id": "variation", "name": "VERSION", "pattern": "variation", "bars": 16, "max": 32, "fill": true, "layers": [["all"]] },
+        { "id": "breather", "name": "BREATHER", "pattern": "contrast", "bars": 8, "max": 16, "from": 6, "layers": [["all"]] },
+        { "id": "break", "name": "ECHO BREAK", "pattern": "break", "bars": 32, "max": 32, "layers": [["all"]] },
+        { "id": "build", "name": "BUILD", "pattern": "build", "bars": 8, "max": 8, "layers": [["all"]] },
+        { "id": "drop", "name": "PRESSURE", "pattern": "drop", "bars": 16, "max": 48, "fill": true, "layers": [["all"]] },
+        { "id": "break2", "name": "ECHO BREAK 2", "pattern": "break", "bars": 16, "max": 16, "from": 6, "layers": [["all"]] },
+        { "id": "drop2", "name": "LAST DROP", "pattern": "variation", "bars": 16, "max": 48, "from": 6, "fill": true, "layers": [["all"]] },
+        { "id": "outro", "name": "OUTRO", "pattern": "main", "bars": 16, "max": 32, "layers": [["kick", "hats", "perc", "fx"], ["kick", "hats", "perc"], ["hats", "perc", "fx"]] }
+      ],
+      "moves": [
+        { "id": "filter", "points": [["intro", 0, 20000], ["intro", 1, 20000], ["groove", 0, 1000],["groove", 1, 4000], ["variation", 1, 7000], ["break", 0, 7000], ["break", 0, 600], ["break", 1, 5000], ["drop", 0, 20000], ["outro", 0, 20000], ["outro", 1, 700]] },
+        { "id": "space", "points": [["break", 0, "base"], ["break", 0.6, -6], ["break", 1, -10], ["drop", 0, "base"], ["break2", 0, "base"], ["break2", 0.75, -6], ["drop2", 0, -6], ["drop2", 0, "base"]] }      ]
+    }
+  }
+}

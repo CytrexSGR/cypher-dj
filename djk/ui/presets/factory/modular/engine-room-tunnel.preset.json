@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "name": "Engine Room / Tunnel",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "engine-room",
+ "werte": {
+  "knob1": 0.6,
+  "knob2": 0.25,
+  "knob3": 0.2,
+  "knob4": 0.15,
+  "knob5": 0.8,
+  "knob6": 0.93,
+  "knob7": 0.7,
+  "knob8": 0.25,
+  "knob9": 0.7833,
+  "knob10": 0.901,
+  "knob11": 0.5625
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "atmosphere",
+  "charakter": [
+   "deep",
+   "wet",
+   "airy"
+  ],
+  "genre": [
+   "techno",
+   "ambient",
+   "dnb"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Everything far down a long tunnel: metal hits with long rooms, little detail up close."
+ },
+ "tags": [
+  "engine-room"
+ ],
+ "notiz": "Cypher Engine Room factory preset. Hold one low key; measured by render, not yet heard.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

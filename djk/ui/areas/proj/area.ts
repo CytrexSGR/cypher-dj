@@ -76,11 +76,12 @@ export interface ProjZugang {
   wirtSpiegel?(): Promise<string[] | void>;
   aufnahmeAktiv?(): boolean;   // 1.8 T9: a recording is starting or running (lock held or run set)
   aufnahmeLauf(l: unknown): void;                                                                        // 1.8: laufende Aufnahme (sperrt Tempo-Änderungen)
-  // 1.8 S3 (D13): ruft f(projekt) synchron nach jeder Zuweisung des offenen Projekts (Öffnen, Ändern, Undo/Redo, Hand-Rückweg, Mixer nach Wiederanlauf,
+  // 1.8 S3 (D13): ruft f(projekt) synchron nach jeder Zuweisung des offenen Projekts (Öffnen, Ändern, Undo/Redo, Hand-Rückweg, Mixer after restart,
   // Übernahme von Freeze und Aufnahme) und am Ende von nachNeustart. f darf nicht werfen; ein Fehler wird protokolliert.
   beiStand(f: (p: Projekt) => void): void;
   // the valid live knob values of a machine track (those only turned live, not in the project); set by the machine area, so the arrangement can carry them
   liveWerte?(s: Spur): Record<string, number>;
+  uhrBpm?(): number | null;   // the tempo the studio runs at; absent or null without a core
   // what a controller asks of a machine track (sounding value, hand write, kit write); set by the machine area, handed on as BereichKontext.maschine
   maschinenWerte?: MaschinenWerte;
   beiNeustart?(f: () => void): void;   // f() at the start of the handling of a core restart (the core then gets the project's values anyway)
@@ -132,7 +133,9 @@ export function alsAntwort(e: unknown, ctx: BereichKontext): Antwort {
     (detail ? { fehler, text: grundText(fehler), detail } : { fehler, text: grundText(fehler) });
   if (e instanceof ProjFehler) return { code: e.code, j: { fehler: e.fehler, text: grundText(e.fehler), ...e.extra } };
   if (e instanceof BefehlFehler) {
-    return { code: grundCode(e.grund), j: { ...mit(e.grund, e.detail), ...(e.index !== undefined ? { index: e.index } : {}) } };
+    // a full pool: the detail says who holds the tracks and what to do, the page shows `text`
+    const text = e.grund === 'zu_viele_bk' && e.detail ? { text: e.detail } : {};
+    return { code: grundCode(e.grund), j: { ...mit(e.grund, e.detail), ...text, ...(e.index !== undefined ? { index: e.index } : {}) } };
   }
   if (e instanceof VerlaufFehler) return { code: grundCode(e.grund), j: mit(e.grund, e.message) };
   if (e instanceof AblageFehler) {

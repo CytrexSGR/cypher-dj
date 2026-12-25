@@ -1,5 +1,5 @@
 //! Accessors and host-facing setters of `Programm` (moved out of programm.rs, pure move; a second impl block).
-use super::{Fehlerprobe, Programm, Quelle, REGLER, hz};
+use super::{Fehlerprobe, Programm, REGLER, hz};
 use super::schritt::Schritt;
 
 impl<const N: usize> Programm<N> {
@@ -15,6 +15,8 @@ impl<const N: usize> Programm<N> {
         let mut p = Self {
             name,
             stimmen,
+            aktiv: stimmen,
+            lanes: super::parken::Lanes::neu(),
             sr,
             k_reso: 1.0 - (-1.0 / (0.005 * sr)).exp(),
             schritte,
@@ -103,38 +105,35 @@ impl<const N: usize> Programm<N> {
         v
     }
 
-    /// The device slept `n` samples (V3): call it before the block that wakes it. O(1) per step: free-running phases move on, smoothers
-    /// take their targets, a sleeping delay time does not glide. Allocates nothing.
-    pub fn schlaf_vorbei(&mut self, n: u64) {
-        let (sr, falten) = (self.sr, self.falten);
-        self.kette.nach_schlaf();
-        for s in self.schritte.iter_mut() {
-            // a free-running LFO moves on at the rate its knob has NOW when that value is at hand (a fixed value, or the slot of a folded
-            // `regler`, which `setze_regler` keeps current); a rate from anywhere else is not known without running the graph, so the
-            // phase keeps the last increment (`Schritt::nach_schlaf`)
-            if let Schritt::Lfo { rate, takt, l, .. } = s {
-                let (quelle, tq) = (*rate, *takt);
-                for (v, lv) in l.iter_mut().enumerate() {
-                    let bekannt = |q: Quelle| match q {
-                        Quelle::Fest(x) => Some(x),
-                        Quelle::Slot(i) if falten && Self::ist_gefaltet(&self.gefaltet, i) => Some(self.slots[i][v]),
-                        _ => None,
-                    };
-                    // beat-synced (a known `takt` > 0): the phase comes from the host beat at the next sample, nothing to move on
-                    if bekannt(tq).is_some_and(|t| t > 0.0) { continue; }
-                    lv.weiter_mit(n, bekannt(quelle), sr);
-                }
-                continue;
-            }
-            s.nach_schlaf(n);
-        }
-    }
-
-    /// Exact sleep (`ruhe::exakt`): the host beat moves on by `n` skipped samples with the same additions as `n` computed ones.
+    /// Exact sleep (`ruhe::exact`): the host beat moves on by `n` skipped samples with the same additions as `n` computed ones, and
+    /// the control-rate counters of equaliser and formant filter move with it (`n` need not be a multiple of their rate).
     pub fn takt_weiter(&mut self, n: usize) {
         for _ in 0..n {
             self.beat += self.bps;
         }
+        for s in self.schritte.iter_mut() {
+            match s {
+                Schritt::Eq { e, .. } => e.skip(n),
+                Schritt::Formant { f, .. } => f.iter_mut().for_each(|v| v.skip(n)),
+                _ => {}
+            }
+        }
+    }
+
+    /// The graph holds a Build Up: it makes its own sound over a run, so switching its effect slot off (or taking the effect out) closes its
+    /// output with its input and the run ends, instead of ringing out like a tail.
+    pub fn closes_with_input(&self) -> bool {
+        self.schritte.iter().any(|s| matches!(s, super::Schritt::BuildUp { .. }))
+    }
+
+    /// Exact sleep: a filter behind a silent output still rings (a formant filter at mix 0, an equaliser band at 0 dB). A skip would freeze the ring and bring
+    /// it back when a knob opens the filter again.
+    pub fn hidden_ring(&self) -> bool {
+        self.schritte.iter().any(|s| match s {
+            Schritt::Formant { f, .. } => f.iter().any(|v| v.rings()),
+            Schritt::Eq { e, .. } => e.rings(),
+            _ => false,
+        })
     }
 
     /// Switches the inner peak off (false) or on (true, the default): for tests and the cost measurement; the sleep needs it on.
@@ -247,9 +246,10 @@ impl<const N: usize> Programm<N> {
         // beim Akkordwechsel kurz selbst aus (Andreas 2026-10-28 „bei 4s stockt was“). Die Hüllkurve setzt beim Ist-Wert an.
         let haelt = (0..n).find(|&v| self.gate[v] > 0.5 && self.note[v] == note);
         let v = haelt
-            .or_else(|| (0..n).filter(|&v| self.gespielt[v] && self.note[v] == note).max_by_key(|&v| self.alter[v]))
-            .or_else(|| (0..n).filter(|&v| self.gate[v] <= 0.5).min_by_key(|&v| self.alter[v]))
-            .unwrap_or_else(|| (0..n).min_by_key(|&v| self.alter[v]).unwrap_or(0));
+            .or_else(|| (0..n).filter(|&v| self.gespielt[v] && self.note[v] == note).max_by_key(|&v| (self.alter[v], self.lanes.platz[v])))
+            .or_else(|| (0..n).filter(|&v| self.gate[v] <= 0.5).min_by_key(|&v| (self.alter[v], self.lanes.platz[v])))
+            .unwrap_or_else(|| (0..n).min_by_key(|&v| (self.alter[v], self.lanes.platz[v])).unwrap_or(0));
+        let v = if v < self.aktiv { v } else { self.wecke(v) };
         // Merker nur, wenn die gewählte Stimme die gehaltene gleiche Note ist; jede andere gewählte Stimme (Klau, freie
         // Stimme) löscht einen alten Merker, sonst hinge ihr Ton am Note-off desselben Samples fest
         self.wieder[v] = haelt.is_some();
@@ -339,6 +339,8 @@ impl<const N: usize> Programm<N> {
         self.wieder = [false; N];
         self.alter = [0; N];
         self.uhr = 0;
+        self.aktiv = self.stimmen;
+        self.lanes.zuruecksetzen();
         for s in self.schritte.iter_mut() {
             s.zuruecksetzen();
         }

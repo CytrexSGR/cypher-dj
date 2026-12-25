@@ -11,6 +11,8 @@
 //   g) a note on a modul/ taste entry gives 1 then 0 (presses are never coalesced)
 //   h) 16 different knobs plus one more in a cycle give 16 events and seite_verworfen() == 1
 //   i) live capture K3 (aufnahme/<aktion>, art taste): the six record actions are reported like modul/ keys, press 1 then release 0, never coalesced
+//   j) a controller unplugged with pads held (the midi_ein connection bit falls): every held learned key is released as if the pad had been let go: a page
+//      target reports 0, a hold switch goes back to 0; a pad already let go, a plain switch and a knob are left alone; a second unplug releases nothing
 #include <cmath>
 #include <string>
 
@@ -223,6 +225,47 @@ int main() {
     }
     PRUEF(x.kern->seite_verworfen() == 0);
     std::printf("i: %zu events\n", v.size());
+  }
+  {  // j) unplugged while held
+    Lauf x(ab.pfad, nullptr);
+    auto halt = [](int nr, const char* ziel) {
+      return "{\"nachricht\":{\"typ\":\"note\",\"kanal\":1,\"nr\":" + std::to_string(nr) + "},\"ziel\":\"" + ziel + "\",\"art\":\"taste\",\"hold\":true}";
+    };
+    const std::string cc_taste = "{\"nachricht\":{\"typ\":\"cc\",\"kanal\":1,\"nr\":80},\"ziel\":\"modul/throw/deck/1/send/2\",\"art\":\"taste\"}";
+    PRUEF(tabelle(x, note(36, "modul/throw/deck/1/send/1") + "," + note(37, "modul/desk/echo/A") + "," + halt(38, "deck/1/kill/tief") + "," +
+                         note(39, "deck/1/pfl") + "," + cc(21, "modul/A/blend/drums") + "," + cc_taste));
+    x.kern->midi_ein_extern(true);
+    x.kern->ein_verbunden(1u << 8);
+    x.zyklen(2 * N);
+    const auto& tab = x.kern->stellwerk().tabelle();
+    const int16_t tief = tab.suche("deck/1/kill/tief"), pfl = tab.suche("deck/1/pfl");
+    const int64_t Z = (x.kern->sample() / N + 3) * N;
+    x.midi_ein_bei(Z + 1, 0x90, 36, 100);
+    x.midi_ein_bei(Z + 2, 0x90, 37, 100);
+    x.midi_ein_bei(Z + 3, 0x80, 37, 0);     // let go before the unplug
+    x.midi_ein_bei(Z + 4, 0x90, 38, 100);
+    x.midi_ein_bei(Z + 5, 0x90, 39, 100);
+    x.midi_ein_bei(Z + 6, 0xB0, 21, 90);    // a knob: stays where it is
+    x.midi_ein_bei(Z + 7, 0xB0, 80, 127);
+    x.zyklen(Z + 4 * N);
+    PRUEF(x.kern->stellwerk().wert(tief) == 1.0f && x.kern->stellwerk().wert(pfl) == 1.0f);
+    const size_t vor = seite(x).size();
+    x.kern->ein_verbunden(0);
+    x.zyklen(x.kern->sample() + 8 * N);
+    auto v = seite(x);
+    PRUEF(v.size() == vor + 2);
+    int los = 0;
+    for (size_t i = vor; i < v.size(); ++i)
+      if (v[i].status == 0 && v[i].deck == 1 && (!std::strcmp(v[i].pfad, "modul/throw/deck/1/send/1") || !std::strcmp(v[i].pfad, "modul/throw/deck/1/send/2"))) ++los;
+    PRUEF(los == 2);
+    PRUEF(x.kern->stellwerk().wert(tief) == 0.0f);
+    PRUEF(x.kern->stellwerk().wert(pfl) == 1.0f);   // a switch that toggles on press keeps what the press did
+    x.kern->ein_verbunden(1u << 8);
+    x.zyklen(x.kern->sample() + 3 * N);
+    x.kern->ein_verbunden(0);
+    x.zyklen(x.kern->sample() + 3 * N);
+    PRUEF(seite(x).size() == v.size());
+    std::printf("j: %d page keys released on the unplug, hold switch %.0f\n", los, x.kern->stellwerk().wert(tief));
   }
   PRUEF_ENDE();
 }

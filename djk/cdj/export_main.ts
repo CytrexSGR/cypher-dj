@@ -316,6 +316,6 @@ async function haupt(argv: string[]): Promise<number> {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   haupt(process.argv.slice(2)).then((rc) => process.exit(rc), (e: Error) => { process.stderr.write(`${e.stack ?? e.message}\n`); process.exit(1); });
 }

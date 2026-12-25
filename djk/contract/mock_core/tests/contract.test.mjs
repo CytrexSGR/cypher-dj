@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { BEFEHLE, AUSGABEN, REGLER } from '../contract.mjs';
+import { pultChainStrips } from '../../pult.ts';
 
 const PFAD = process.env.OSC_JSON ?? new URL('../../osc.json', import.meta.url).pathname;
 const osc = JSON.parse(fs.readFileSync(PFAD, 'utf8'));
@@ -61,7 +62,8 @@ const FAMILIE = /^((deck\/[12]|pad\/[12]|bus\/[1-4])\/|deck\/[1-4]\/(stem|transp
 test('REGLER: every pult path except the core-only transport rows is a mock row, and the mock has no other row in those families', () => {
   assert.equal(liste.status, 0, liste.stderr);
   assert.ok(PULT.length > 1000, 'pult list parsed empty');
-  const soll = new Set(PULT.filter((p) => !/^deck\/[1-4]\/transport$/.test(p)));
+  // the pult list plus the chain rows of slot 1 (effect chains; slots 2.. are no family path)
+  const soll = new Set([...PULT.filter((p) => !/^deck\/[1-4]\/transport$/.test(p)), ...pultChainStrips.flatMap((s) => [`${s}/on`, `${s}/mix`, `${s}/order`])]);
   const fehlt = [...soll].filter((p) => !REGLER.has(p));
   const zuviel = [...REGLER.keys()].filter((p) => FAMILIE.test(p) && !soll.has(p));
   assert.deepEqual([fehlt.slice(0, 5), zuviel.slice(0, 5)], [[], []]);

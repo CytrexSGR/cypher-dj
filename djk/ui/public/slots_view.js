@@ -5,7 +5,9 @@ import { PLATZ_WORT, plaetzeAusLage, typVon, gruppeVon, erlaubt, platzWort, stil
 import { pfadVonPlatz } from './kanaele.js';
 import { pultPlaceNumbers, pultPlaceIds, pultContainerPlayer, pultFixedPlaces } from './pult.js';
 import { SEITE, seitenSpalten, feldVonPlatz, platzFarbe } from './page_layout.js';
-import { aktuelleBank, setzeBankHaken } from './bank_switch.js';
+import { gezeigteFelder, setzeBankHaken } from './bank_switch.js';
+import { s8Marke } from './s8_view.js';
+import { platzFensterAn } from './platz_target.js';
 import { bindeTypMenue } from './page_build.js';
 import { ladeMini, speichereMini, ordneSpalten, wendeMiniAn, umschalten } from './platz_mini.js';
 import { DECKS } from './curves.js';
@@ -21,12 +23,16 @@ import { ordneStrudelGross } from './strudel_gross.js';
 import { zeigeLoopPlayer } from './loopdeck/view.js';
 import { zeichneStems } from './stems_view.js';
 import { zeigeStromZeilen } from './strudel_module.js';
-import { zeigeMaschinen, maschinenKopf, oeffneWahl, schliesseWahl } from './maschine/platz.js';
+import { zeigeMaschinen, maschinenKopf, maschinenName, oeffneWahl, schliesseWahl } from './maschine/platz.js';
 import { zeichneInputs, oeffneEingangsWahl, schliesseEingangsWahl } from './input_view.js';
+import { openGrabMenu } from './grab.js';
 
 const STUMM_DB = -60;   // a chip of a place with its fader this low is dimmed
 const speicherOderNull = () => { try { return localStorage; } catch { return null; } };
-let platzMini = ladeMini(speicherOderNull());   // the fold state of a Track place is a view preference of this browser, not a place layout
+// the fold state of a Track place is a view preference of this browser, not a place layout; a window of a place shows the whole deck
+let platzMini = platzFensterAn ? new Set() : ladeMini(speicherOderNull());
+let fensterHaken = null;   // the window mode follows the type of its place (platz_window.js)
+export function setzeFensterHaken(f) { fensterHaken = typeof f === 'function' ? f : null; }
 const PLAETZE = pultPlaceNumbers;
 // The player of place n and the place of player n, both from the pult table (a module place has no player).
 const playerVon = (n) => pultContainerPlayer[n - 1];
@@ -75,8 +81,8 @@ function ordneKnoten() {
     if (!k) continue;
     const p = platz.get(k);
     if (p === undefined) { delete k.dataset.platz; k.hidden = true; k.classList.add('platz-aus'); }
-    else {   // a place of a bank that is not shown keeps its node (state, listeners) but is hidden
-      const gezeigt = !!feldVonPlatz(SEITE, aktuelleBank(), p);
+    else {   // a place that no field shows keeps its node (state, listeners) but is hidden
+      const gezeigt = !!feldVonPlatz(SEITE, gezeigteFelder(), p);
       k.dataset.platz = String(p); k.style.setProperty('--platz-farbe', platzFarbe(SEITE, p)); k.hidden = !gezeigt; k.classList.remove('platz-aus'); k.classList.toggle('bank-aus', !gezeigt);
       if (k.id === 'deck-c') zeigeStrudelOrt(k, p);
     }
@@ -105,7 +111,7 @@ export function wendePlaetzeAn() {
   ordneKnoten();
   ordneSeqStudio(typen());   // the Studio view places the SEQ nodes by their order
   ordneStrudelGross(zustand.plaetze ? typen() : null);   // the large Strudel deck follows the layout; before /lage answered there is none (the stored choice stays)
-  ordneSpalten($, knotenAmPlatz, seitenSpalten(SEITE, aktuelleBank()));
+  ordneSpalten($, knotenAmPlatz, seitenSpalten(SEITE, gezeigteFelder()));
   zeigeMini();
   zeigeZugKoepfe();
   zeigeLoopsSperre();
@@ -119,6 +125,7 @@ export function wendePlaetzeAn() {
   folgeGeraeteSpektrum();   // the device page of a stream follows the place of the Strudel module
   if (remixFenster) { const r = $('#platz-remix'); r.hidden = false; r.classList.remove('platz-aus'); }   // the Remix window shows the plate
   zeigeRemix();
+  fensterHaken?.(zustand.plaetze);   // after the views drew: a window of a place opens the large one of the type
 }
 
 // ---------- heads ----------
@@ -149,14 +156,20 @@ function zeigeLiveZu(offen) {
   $('[data-live-text]', b).textContent = z.text;
   $('[data-live-oeffnen]', b).textContent = z.knopf;
 }
+// Which side of the S8 shows the place (s8_view.js), on its head or chip: page_build.css writes it from data-s8.
+function zeigeS8Marke(knoten, platz) {
+  const marke = s8Marke(platz);
+  if (marke) knoten.dataset.s8 = marke; else delete knoten.dataset.s8;
+}
 export function zeigePlaetze() {
   zeigeLadeSperre();
   const offen = !!zustand.plaetze;
   zeigeLiveZu(offen);
   for (const c of $$('[data-bank-chip]')) {   // a place that is not shown: its type, dimmed while it is empty or its fader is down
     const n = Number(c.dataset.bankChip), typ = typVon(zustand.plaetze, n), t = $('[data-bank-typ]', c);
-    if (t) t.textContent = PLATZ_WORT[typ] ?? '';
+    if (t) t.textContent = (typ === 'maschine' && maschinenName(n)) || (PLATZ_WORT[typ] ?? '');   // a machine by its name, as its head
     c.classList.toggle('dim', typ === 'leer' || (zustand.regler[`${pfadVonPlatz(n)}/fader`] ?? 0) <= STUMM_DB);
+    zeigeS8Marke(c, n);
   }
   for (const platz of PLAETZE) {
     const k = fest(platz) ? null : $(`.platzkopf[data-platz-kopf="${platz}"]`);   // a place of a fixed kind (the loop player) has no head
@@ -164,8 +177,10 @@ export function zeigePlaetze() {
     const kt = $('[data-platz-text]', k); kt.textContent = kopfText(platz); kt.title = kt.textContent;   // a cut head keeps its full text
     const s = still(zustand.plaetze, platz, zustand.regler), frei = s.still || parkt(platz);
     const hinweis = $('[data-platz-hinweis]', k);
-    hinweis.textContent = !offen ? '' : frei ? '' : `${s.text}: close it to switch`; hinweis.title = hinweis.textContent;   // it is the part that gets cut
+    hinweis.textContent = hinweis.title = !offen || frei ? '' : `${s.text}: close it to switch`;   // the title: a narrow head cuts the text
     const aktuell = typVon(zustand.plaetze, platz);
+    const grabKey = $('[data-platz-grab]', k);   // nothing to take from an empty place; a track deck has its key beside BEAT (its head has no room left)
+    if (grabKey) grabKey.hidden = !offen || aktuell === 'leer' || aktuell === 'track';
     for (const b of $$('[data-platz-typ]', k)) {
       const typ = b.dataset.platzTyp, an = offen && typ === aktuell;
       // an input is heard the moment it sits on the strip: it needs a closed one, also where a SEQ deck or a machine would be parked
@@ -178,6 +193,7 @@ export function zeigePlaetze() {
         : !erlaubt(zustand.plaetze, platz, typ) ? `${wort} is already shown in another place`
         : !bereit ? `Not silent: ${s.text}` : `Show ${wort} here`;
     }
+    zeigeS8Marke(k, platz);
   }
 }
 // The library's load buttons and the deck export load through /loopdeck/laden; only the busy state of the imports is shown here
@@ -256,6 +272,7 @@ export function bindePlaetze() {
       speichereMini(speicherOderNull(), platzMini);
       zeigeMini();
     };
+    $('[data-platz-grab]', k)?.addEventListener('click', (e) => openGrabMenu(e.currentTarget, platz));
     $('[data-platz-mini]', k)?.addEventListener('click', falte);
     $('[data-platz-text]', k)?.addEventListener('dblclick', falte);
   }

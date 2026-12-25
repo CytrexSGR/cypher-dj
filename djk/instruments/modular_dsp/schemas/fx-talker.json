@@ -1,0 +1,173 @@
+{
+ "machine": "fx-talker",
+ "schemas": {
+  "fx-talker.mouth": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "from": {
+     "label": "From",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "role": "play",
+     "prio": 5,
+     "short": "FROM",
+     "note": "The vowel the mouth starts on; only heard with Mode on Talk"
+    },
+    "to": {
+     "label": "To",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "role": "play",
+     "prio": 6,
+     "short": "TO",
+     "note": "The vowel the mouth moves to; only heard with Mode on Talk"
+    },
+    "sharp": {
+     "label": "Sharp",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "SHARP",
+     "note": "How narrow the vowel peaks are; higher speaks more clearly, lower is softer"
+    },
+    "size": {
+     "label": "Size",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "SIZE",
+     "note": "Moves all vowel peaks up or down in semitones; a smaller or a bigger mouth"
+    }
+   }
+  },
+  "fx-talker.move": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "move": {
+     "label": "Move",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "MOVE",
+     "note": "Goes by hand from the first vowel to the second"
+    },
+    "follow": {
+     "label": "Follow",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "FOLLOW",
+     "note": "How far the level of the input opens the mouth"
+    },
+    "release": {
+     "label": "Release",
+     "kind": "continuous",
+     "role": "setup",
+     "note": "How slowly the mouth closes again after a note"
+    },
+    "rate": {
+     "label": "Rate",
+     "kind": "stages",
+     "display": "select",
+     "steps": 8,
+     "role": "play",
+     "prio": 7,
+     "short": "RATE",
+     "note": "Moves the mouth in time with the beat; Off leaves it to the hand and the input level"
+    },
+    "shape": {
+     "label": "Shape",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "role": "setup",
+     "note": "The form of the movement on the beat; needs a Rate"
+    }
+   }
+  },
+  "fx-talker.tone": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mode": {
+     "label": "Mode",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "role": "play",
+     "prio": 11,
+     "short": "MODE",
+     "note": "Talk speaks with vowels, Envelope is a filter that follows the level"
+    },
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "DRIVE",
+     "note": "Drive before the mouth; more overtones make the vowels clearer"
+    },
+    "low": {
+     "label": "Low",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 10,
+     "short": "LOW",
+     "note": "How much of the low end goes round the mouth, so a bass or a kick keeps its weight"
+    },
+    "air": {
+     "label": "Air",
+     "kind": "continuous",
+     "role": "setup",
+     "note": "How much of the highs goes round the mouth, so hats keep their top"
+    }
+   }
+  },
+  "fx-talker.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 9,
+     "short": "MIX",
+     "note": "Balance between the untouched sound and the talking one"
+    },
+    "output": {
+     "label": "Output",
+     "kind": "continuous",
+     "role": "setup",
+     "note": "Level of the talking sound after the mouth"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "mouth": {
+   "schema": "fx-talker.mouth"
+  },
+  "move": {
+   "schema": "fx-talker.move"
+  },
+  "tone": {
+   "schema": "fx-talker.tone"
+  },
+  "outsec": {
+   "schema": "fx-talker.outsec"
+  }
+ }
+}

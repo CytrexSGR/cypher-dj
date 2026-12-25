@@ -14,4 +14,4 @@
 .ma-bereich { display: inline-flex; gap: 6px; align-items: center; }
 .ma-bereich .sq-breite-wort { font-size: 11px; opacity: .7; }
 .tu-seiten::before, .gs-seiten::before { content: 'page'; font-size: 11px; opacity: .7; align-self: center; margin-right: 4px; }
-.tu-gitter .sz-kopf { font-size: 11px; min-width: 34px; }
+.tu-gitter .sz-kopf { font-size: 11px; width: 80px; letter-spacing: 0; padding: 0 4px; overflow: hidden; white-space: nowrap; }

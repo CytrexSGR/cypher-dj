@@ -82,7 +82,7 @@ export async function hotcueLauf(p: Json, senden: Http = http): Promise<Antwort>
   const d: Json = { deck: p.deck, nr: p.nr, aktion: p.aktion, raster: p.raster ?? 1 };
   if (p.aktion === 'setzen') {
     const l = await senden('GET', `/deck/loop?deck=${p.deck}`);
-    if (p.art === 'loop' && (l.j as Json).laenge) Object.assign(d, { aus_loop: true, laenge: (l.j as Json).laenge });
+    if (p.art !== 'shot' && (l.j as Json).laenge) Object.assign(d, { aus_loop: true, laenge: (l.j as Json).laenge });
     else {
       const lage = (await senden('GET', '/lage')).j as { decks: Json[] };
       const q = lage.decks.find((x) => x.deck === p.deck)?.quell_beat;
@@ -90,6 +90,18 @@ export async function hotcueLauf(p: Json, senden: Http = http): Promise<Antwort>
     }
   }
   return senden('POST', '/deck/hotcue', d);
+}
+
+/** The `fx` tool (here for room, hand_live.ts is at its ceiling). POST /fx writes the whole unit: a param the agent leaves out keeps what the
+ *  unit holds for the same effect (GET /lage `fx`, the kern's word), else 0.5. */
+export async function fxLauf(p: Json, senden: Http = http): Promise<Antwort> {
+  const namen = ['param1', 'param2', 'param3'];
+  let halten: Json = {};
+  if (namen.some((k) => p[k] === undefined)) {
+    const einheit = ((await senden('GET', '/lage')).j as { fx?: (Json | null)[] }).fx?.[Number(p.einheit) - 1];
+    if (einheit && einheit.art === p.art) halten = einheit;
+  }
+  return senden('POST', '/fx', { ...Object.fromEntries(namen.map((k) => [k, typeof halten[k] === 'number' ? halten[k] : 0.5])), ...p });
 }
 
 /** The `pad` tool: the shot actions go to schussLauf, everything else is a hotcue action. */
@@ -110,7 +122,7 @@ export const WERKZEUGE_DECK: Werkzeug[] = [
       roll: { type: 'boolean', description: 'true: beats is a roll length (the track keeps running underneath, the deck returns to it)' },
       slip: { type: 'boolean', description: 'true or false: the slip switch of the deck, alone' }, raster } },
     lauf: (p) => loopLauf(p) },
-  { name: 'pad', description: 'Hotcue pads 1-8: setzen (shot or loop cue at the playhead, or while a loop runs: that loop), spielen (jump in; refused on an open deck), loeschen; vorschlaege (no nr: the suggested cues of the sections of the deck as {takt, name, quell_beat, da}, da = already set), uebernehmen (no nr: puts the suggested cues into the free pads, set pads stay). Sections are a reading of loudness and bass share by bar against the track\'s own full level, not a listening model (names: intro, break, drop, outro, and voll for the full stretches between); a correction by hand in the content store wins. '
+  { name: 'pad', description: 'Hotcue pads 1-8: setzen (shot or loop cue at the playhead, or while a loop runs and art is not shot: that loop), spielen (jump in; refused on an open deck), loeschen; vorschlaege (no nr: the suggested cues of the sections of the deck as {takt, name, quell_beat, da}, da = already set), uebernehmen (no nr: puts the suggested cues into the free pads, set pads stay). Sections are a reading of loudness and bass share by bar against the track\'s own full level, not a listening model (names: intro, break, drop, outro, and voll for the full stretches between); a correction by hand in the content store wins. '
     + 'PAD SHOTS (deck and nr are for the hotcue actions above, the fields below for these two): schuss_schneiden cuts a piece of the version on a deck '
     + 'into a shot (von_beat default the playhead, beats default 1; answers material_id, fassung, schuss_nr), '
     + 'schuss fires it on pad ' + orList(PAD_NUMBERS, ' or ') + ' at the next raster beat (default one bar; schuss_nr from the cut, pegel_db -60 to 6, default 0; '
@@ -129,4 +141,7 @@ export const WERKZEUGE_DECK: Werkzeug[] = [
       fassung: { type: 'integer', minimum: 1, description: 'schuss: default the version of the last cut, else 1' },
       pegel_db: { type: 'number', minimum: -60, maximum: 6, description: 'schuss: level in dB, default 0' }, raster } },
     lauf: (p) => padLauf(p) },
+  { name: 'deck_stems', description: 'The four stems of the track on a DJ deck (drums, bass, vocals, other), read only: stems true means the rows deck/N/stem/* work (regler). Without stems the studio separates the track by itself and swaps them in under the running deck: swapping, job {state, stage, part, seconds, reason, waiting_gpu}, ready (only a new load takes them), swap_failed.',
+    inputSchema: { type: 'object', required: ['deck'], properties: { deck } },
+    lauf: (p) => http('GET', `/deck/stems?deck=${Number(p.deck)}`) },
 ]

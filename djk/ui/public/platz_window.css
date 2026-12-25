@@ -1,0 +1,50 @@
+/* A window of one place (#platz=E, platz_window.js): only that place, as large as the window. The other places are `hidden` by the layout itself
+   (bank_switch.js gives the window one field); here the rest of the page goes and the view of the type fills the window. Loaded last. */
+.platzfenster-auf { flex: 0 0 auto; white-space: nowrap; }   /* look: the key master (.tb .tb-klein) */
+#kopf > #fenster-zurueck { order: 8; white-space: nowrap; }   /* behind the connections: it shows only while a window is missing and must not push a key */
+#kopf > #fenster-zurueck[hidden] { display: none; }
+/* from 2100 px the head is one row and the SCENES keys leave about 120 px: the key takes two short lines, a second row would push the whole desk down */
+@media (min-width: 2100px) { #kopf > #fenster-zurueck { --tb-hoehe: 32px; width: min-content; white-space: normal; font-size: 9px; line-height: 1.15; padding: 0 5px; } }
+html:has(> body.platzfenster) { height: 100%; overflow: hidden; }
+body.platzfenster.platzfenster { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); height: 100vh; overflow: hidden; padding: 8px; }
+body.platzfenster > :is(#kopf, #bestand, #produktion, #werkbank, #tracker, #browser, #graph, #geraet-fenster) { display: none !important; }
+body.platzfenster #pult { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; overflow: hidden; }
+body.platzfenster #pult > :not(.seitenspalte, #live-zu, [data-platz]) { display: none !important; }
+body.platzfenster #pult > .seitenspalte { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-height: 0; }
+body.platzfenster #pult > .seitenspalte:not(:has(> :not([hidden], .bank-aus, .platz-aus))) { display: none; }
+body.platzfenster #pult [data-platz]:not(.platzkopf, [hidden]) { flex: 1 1 0; min-height: 0; }
+body.platzfenster :is([data-platz-fenster], [data-platz-tausch], [data-platz-mini], [data-sq-gross], [data-sq-produktion], [data-strudel-gross]) { display: none; }
+body.platzfenster .platzkopf { flex: 0 0 auto; min-height: 30px; }
+
+/* The CORE lamp sits in the head row, which a window does not show: without the core or the page server a strip says so. The delay keeps a short reconnect
+   (and the moment before the first state) quiet. */
+body.platzfenster:has(#v-kern:not(.an))::after { content: 'NO CONNECTION TO THE STUDIO: this window shows an old picture'; position: fixed; top: 0; left: 0; right: 0;
+  z-index: 100; padding: 8px 12px; background: var(--gefahr); color: var(--bg); font-size: 15px; font-weight: 800; letter-spacing: .08em; text-align: center;
+  pointer-events: none; animation: pf-spaet 0s 2s both; }
+@keyframes pf-spaet { from { visibility: hidden; } to { visibility: visible; } }
+/* "WINDOW ↗" was pressed for a place whose window is open already (window_remember.js): this one shows where it is */
+body.platzfenster.pf-ruf::before { content: ''; position: fixed; inset: 0; z-index: 101; border: 10px solid var(--text); pointer-events: none;
+  animation: pf-blink .25s steps(1) 8 alternate; }
+@keyframes pf-blink { to { visibility: hidden; } }
+
+/* Track: the deck as large as the window, the running waveform takes the height that is left. */
+body.platzfenster #pult .deck > .lauf { flex: 1 1 0; min-height: 120px; }
+body.platzfenster #pult .deck > .titel { font-size: 30px; }
+body.platzfenster #pult .deck > .ueber { height: 72px; flex: 0 0 auto; }
+
+/* Stems: the rows spread over the height, larger names and longer faders. */
+body.platzfenster #pult .stemsplatz { display: flex; flex-direction: column; }
+body.platzfenster #pult .stemsplatz .st-liste { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; font-size: 22px; }
+body.platzfenster #pult .stemsplatz .st-liste .st-fader { height: 40px; }
+
+/* Input: the device and its level, large (an input has no waveform). */
+body.platzfenster #pult .inputplatz { display: flex; flex-direction: column; justify-content: center; gap: 24px; }
+body.platzfenster #pult .inputplatz > .deckkopf { align-self: stretch; margin-bottom: auto; }
+body.platzfenster #pult .inputplatz > .in-name { font-size: 44px; text-align: center; }
+body.platzfenster #pult .inputplatz > .in-meter { height: 56px; flex: 0 0 auto; margin-bottom: auto; }
+
+/* The machine and the loop player: their pop-up is the window, without the key that would close it. */
+body.platzfenster .ma-overlay, body.platzfenster .ldg-overlay { background: var(--bg); }
+body.platzfenster .ma-panel { inset: 0; border-radius: 0; }
+body.platzfenster .ldg-panel { width: 100vw; height: 100vh; border-radius: 0; }
+body.platzfenster :is(.ma-zu, .ldg-zu) { display: none; }

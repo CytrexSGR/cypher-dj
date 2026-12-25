@@ -7,6 +7,7 @@
 //             quittiert; ab dem Ring in jedem Zyklus keylock_hoerweg() = 1, Unterläufe 0, aufgegeben 0, Tonhöhe je 100-ms-Fenster
 //             ±2 ct, kein Null-Lauf (die Gegenprobe ist der Fehlerfall: ohne Antrieb spielt das Deck Varispeed, +90 ct)
 //   rueckfall keylock_maschine r3: derselbe Weg startet die Fäden (keylock_faeden_laufen() true), Bungee nicht
+//   swap      live stems 1a: the silent swap with Bungee, and with the R3 stretcher driven by hand (see test_swap)
 #include <unistd.h>
 
 #include <algorithm>
@@ -62,12 +63,17 @@ struct Lauf {
   std::unique_ptr<cdj::Kern> kern;
   std::vector<float> L;  // Master links je Kern-Sample (um den Vorhalt des Limiters zurückgerechnet)
   int64_t id = 100;
-  Lauf(cdj::DehnerMaschine m, bool fein = false) : lader(AB, 3800LL << 20) {
+  bool by_hand = false;  // R3 without threads: the worker parts are driven after every cycle, so the run is repeatable
+  Lauf(cdj::DehnerMaschine m, bool fein = false, bool hand_driven = false) : lader(AB, 3800LL << 20), by_hand(hand_driven) {
     kern.reset(new cdj::Kern(128.0, ring.k, bef.get(), ere.get()));
     kern->verbinde_lader(lr.get());
     kern->setze_keylock_maschine(m, fein);
-    PRUEF(kern->keylock_ankuendigen());
-    PRUEF(kern->keylock_bauen(0));  // wie main.cpp (ohne JACK-Priorität und ohne Sperre)
+    if (by_hand) {
+      PRUEF(kern->setze_keylock_vorgabe(true));
+    } else {
+      PRUEF(kern->keylock_ankuendigen());
+      PRUEF(kern->keylock_bauen(0));  // wie main.cpp (ohne JACK-Priorität und ohne Sperre)
+    }
     L.reserve(48000 * 20);
   }
   cdj::Befehl neu(int art, const char* quelle = "pruefstand") {  // nie als Andreas' Hand
@@ -112,6 +118,10 @@ struct Lauf {
     const int64_t n0 = kern->sample();
     const uint64_t w0 = cdj_lade(&ring.k->w);
     kern->zyklus(B, n0 * 20833);  // monotone Zeit in ns (nur für die Kern-Uhr)
+    if (by_hand) {
+      kern->keylock_vorbereiten();
+      for (int d = 1; d <= cdj::KEYLOCK_QUELLEN; ++d) kern->keylock_fuellen(d);
+    }
     lader.einmal(*lr);
     const float* x = cdj_ring_daten_c(ring.k);
     const int vh = kern->mixer().limiter_vorhalt();
@@ -197,6 +207,96 @@ void test_deck() {
   PRUEF(ueber == 0 && null_laeufe == 0);
 }
 
+// Live stems 1a: the silent swap. Deck 1 plays the base r1 of material 3502; run B swaps to the stem version r2 of the same
+// base, run A does not. The two master signals differ by at most 1e-4 (-80 dBFS) on every sample, at the base tempo and above
+// it, with key lock on and off, playing, looping and cued (standing with a planned start, the swap asked before it). With
+// the ring audible the stretcher takes the new band in its running epoch: no new attach, the ring stays in every cycle, the
+// old band is released. A planned start stays planned: the swap waits for it.
+// cued_late: the swap arrives 3000 samples before the planned start, too short to plan that start a second time.
+enum class Mode { playing, looping, cued, cued_late };
+
+void test_swap() {
+  std::printf("-- swap\n");
+  constexpr const char* M = "c1c0000000003502";
+  klick(std::string("--material-id ") + M + " --beats 64 --stems --stem-version");
+  for (const bool r3 : {false, true})
+  for (const double bpm : {128.0, 150.0, 172.0})
+    for (const bool keylock : {true, false})
+      for (const Mode mode : {Mode::playing, Mode::looping, Mode::cued, Mode::cued_late}) {
+        const bool standing = mode == Mode::cued || mode == Mode::cued_late;
+        if (r3 && !(keylock && bpm == 150.0 && !standing)) continue;  // R3 is slow: only with its ring audible
+        std::unique_ptr<Lauf> run[2];
+        const bool ring = keylock && bpm != 128.0 && !standing;
+        bool ring_before = false;
+        uint64_t epoch_before = 0, epoch_after = 0;
+        int lost = 0;
+        int64_t from = 0, to = 0;
+        for (int i = 0; i < 2; ++i) {
+          run[i] = std::make_unique<Lauf>(r3 ? cdj::DehnerMaschine::R3 : cdj::DehnerMaschine::Bungee, false, r3);
+          Lauf& k = *run[i];
+          Karte map(128.0, 0);
+          k.laden(1, M);
+          if (!keylock) k.teil("keylock", 0.0f, 1.0);
+          k.teil("deck/1/fader", 0.0f, 2.0);
+          if (bpm != 128.0) {
+            k.rampe(4.0, bpm, 2.0);
+            PRUEF(map.rampe(4.0, bpm, 2.0));
+          }
+          k.start(1, standing ? 16.0 : 8.0, 0.0);
+          if (mode == Mode::looping) {
+            cdj::Befehl b = k.neu(cdj::Befehl::DECK_LOOP);
+            b.deck = 1;
+            b.ab_beat = 12.0;
+            b.wert_beats = 4.0;
+            b.politik = 1;
+            k.sende(b);
+          }
+          const double swap_beat = mode == Mode::cued ? 12.0 : mode == Mode::cued_late ? 15.0 : 24.0;
+          from = static_cast<int64_t>(map.sample_at(6.0));
+          to = static_cast<int64_t>(map.sample_at(40.0));
+          k.bis(mode == Mode::cued_late ? static_cast<int64_t>(map.sample_at(16.0)) - 3000
+                                        : static_cast<int64_t>(map.sample_at(swap_beat - 1.0)));
+          if (i == 1) {
+            cdj::Befehl b = k.neu(cdj::Befehl::DECK_TAUSCH);
+            b.deck = 1;
+            b.bpm = 128.0;
+            b.fassung = 2;
+            b.ab_beat = swap_beat;
+            k.sende(b);
+            ring_before = k.kern->deck(1).keylock_hoerweg() == 1;
+            epoch_before = k.kern->keylock_dehner(1)->epoche();
+          }
+          while (k.kern->sample() < static_cast<int64_t>(map.sample_at(standing ? 18.0 : swap_beat + 2.0))) {
+            k.zyklus();
+            if (i == 1 && ring && k.kern->deck(1).keylock_hoerweg() != 1) ++lost;
+          }
+          if (i == 1) epoch_after = k.kern->keylock_dehner(1)->epoche();
+          k.bis(to);
+        }
+        const cdj::Deck& dk = run[1]->kern->deck(1);
+        double d = 0.0, peak = 0.0;
+        for (int64_t s = from; s < to; ++s) {
+          d = std::max(d, static_cast<double>(std::fabs(run[0]->L[s] - run[1]->L[s])));
+          peak = std::max(peak, static_cast<double>(std::fabs(run[0]->L[s])));
+        }
+        const uint64_t taken = run[1]->kern->keylock_dehner(1)->wechsel_n_angenommen();
+        std::printf("   %s %.0f BPM keylock %d mode %d: max |with - without| %g (peak %g), ring %d lost %d taken %llu lent %d\n",
+                    r3 ? "R3" : "Bungee", bpm, keylock, static_cast<int>(mode), d, peak, ring_before, lost,
+                    static_cast<unsigned long long>(taken), dk.keylock_verliehen());
+        PRUEF(dk.material() && dk.material()->mit_stems == 1 && dk.laeuft());
+        PRUEF(peak > 0.05);
+        PRUEF(d <= 1e-4);
+        PRUEF(dk.keylock_verliehen() <= 1);  // the old band is back
+        PRUEF(dk.keylock_unterlauf() == 0);
+        PRUEF(dk.keylock_geplant_ok() == run[0]->kern->deck(1).keylock_geplant_ok());
+        if (standing && keylock && bpm != 128.0) PRUEF(dk.keylock_geplant_ok() == 1);
+        if (ring) {
+          PRUEF(ring_before && lost == 0);
+          PRUEF(taken == 1 && epoch_before == epoch_after);
+        }
+      }
+}
+
 void test_rueckfall() {
   std::printf("-- rueckfall\n");
   Lauf k(cdj::DehnerMaschine::R3);  // der alte Weg: Vorbereiter, Arbeits-Threads, Wächter
@@ -214,6 +314,7 @@ int main(int argc, char** argv) {
   const std::string was = argc > 1 ? argv[1] : "alle";
   if (was == "alle" || was == "deck") test_deck();
   if (was == "alle" || was == "rueckfall") test_rueckfall();
+  if (was == "alle" || was == "swap") test_swap();
   fs::remove_all(AB);
   PRUEF_ENDE();
 }

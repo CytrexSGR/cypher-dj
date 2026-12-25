@@ -3,7 +3,7 @@
 // als zuruf an den Leitstand (§9.4). Fällt der Leitstand weg, verbindet sie sich jede Sekunde neu.
 // Aufruf: node djk/announcement/announcement.ts [--konfig <leitstand.toml>] [--port <ws>]; CYPHERDJ_INSTANZ wie beim Leitstand.
 // Die Abhängigkeiten (ws, ajv, smol-toml) kommen aus djk/conductor/node_modules über die Importe von dort.
-import path from 'node:path';
+import fs from 'node:fs';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -65,6 +65,6 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => { c.schliesse(); process.exit(0); });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e: Error) => { process.stderr.write(`ansage: ${e.message}\n`); process.exit(2); });
 }

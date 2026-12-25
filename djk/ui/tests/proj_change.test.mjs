@@ -144,5 +144,5 @@ test('P2 Wiederanlauf: die übernommenen Ist-Werte sind ein Undo-Schritt (Fader,
   const u = await z.s.umkehr('undo', { rev: 1 }, 'andreas');
   assert.deepEqual([u.j.projekt.spuren[0].fader_db, u.j.projekt.spuren[0].mute, u.j.projekt.spuren[1].pan], [0, false, 0], 'in einem Zug rückgängig');
   assert.deepEqual(z.k.teile().map((x) => [x.felder.pfad, x.felder.nach]).sort(), [['spur/1/fader', 0], ['spur/1/mute', 0], ['spur/2/pan', 0]]);
-  assert.deepEqual(z.s.verlaufListe().j.map((x) => [x.art, x.label]), [['aendern', 'Mixer nach Wiederanlauf'], ['undo', 'Undo: Mixer nach Wiederanlauf']]);
+  assert.deepEqual(z.s.verlaufListe().j.map((x) => [x.art, x.label]), [['aendern', 'Mixer after restart'], ['undo', 'Undo: Mixer after restart']]);
 });

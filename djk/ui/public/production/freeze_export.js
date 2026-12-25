@@ -6,7 +6,7 @@
 import { resampleBefehl, strangName } from './resample.js';
 import { brauchtSlot } from './rack_device.js';
 import { bindeExportDialog } from './export_dialog.js';
-import { freezeKnopf, laufText, exportErgebnisText, ergebnisOrdner, istExportAntwort, einsammelText, ausgabeFehler, echtzeitHinweis, echtzeitFortschritt } from './output.js';
+import { freezeKnopf, laufText, exportErgebnisText, exportProblem, ergebnisOrdner, istExportAntwort, einsammelText, ausgabeFehler, echtzeitHinweis, echtzeitFortschritt } from './output.js';
 
 export function bindeAusgabe(ctx) {
   const { st, $ } = ctx;
@@ -75,7 +75,13 @@ export function bindeAusgabe(ctx) {
     try { r = await ctx.holeJson(weg, koerper); } finally { clearInterval(uhr); }
     st.lauf = null; st.fremdLauf = null;
     knoepfe();
-    if (r.status !== 200) { ctx.melde(ausgabeFehler(r, ctx.antwortText), true); return null; }   // V2 Fix F3: 5xx ohne Grund wie der Schreibweg
+    if (r.status !== 200) {
+      const satz = ausgabeFehler(r, ctx.antwortText);   // V2 Fix F3: 5xx ohne Grund wie der Schreibweg
+      // the message line goes away after a moment: a failed export also stays next to the EXPORT key
+      if (art === 'export' && st.slug === slug) st.exportErgebnis = { gescheitert: satz };
+      ctx.melde(satz, true);
+      return null;
+    }
     return st.slug === slug ? r.j : null;    // anderes Projekt geöffnet: die Antwort gehört nicht mehr hierher
   }
   async function schalte(spurId) {
@@ -113,7 +119,11 @@ export function bindeAusgabe(ctx) {
     const nurLoop = st.projekt.loop?.an === true;   // the loop bracket is what the export writes while it is on
     const j = await lauf('export', anfrage.weg, anfrage.koerper, {});
     // the per-track set answers {ordner, dateien} instead of {datei}: istExportAntwort checks the shape of the route that was asked
-    if (j && istExportAntwort(anfrage.weg, j)) { st.exportErgebnis = j; ctx.melde(nurLoop ? 'Export finished: only the loop bracket, because LOOP is on' : 'Export finished'); }
+    if (!j || !istExportAntwort(anfrage.weg, j)) return;
+    st.exportErgebnis = j;
+    const fehlt = exportProblem(j);
+    if (fehlt) ctx.melde(`Export finished, but ${fehlt}`, true, 'stays');
+    else ctx.melde(nurLoop ? 'Export finished: only the loop bracket, because LOOP is on' : 'Export finished');
   }
   const exportDialog = bindeExportDialog(ctx, exportiere);
   $('export').addEventListener('click', () => {

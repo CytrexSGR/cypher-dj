@@ -135,7 +135,7 @@ impl CypherBk {
 
     /// Bend, level and mod wheel back to neutral (0 semitones, factor 1, wheel 0), glides stopped.
     fn bend_pegel_neutral(&mut self) {
-        self.sleep.disturb(); // also the reset paths (`alle_aus`, `zuruecksetzen`, panic) end here
+        self.sleep.reset(); // also the reset paths (`alle_aus`, `zuruecksetzen`, panic) end here
         self.mod_w = 0.0;
         self.mod_rest = 0;
         je_breite!(mut self.p, p => p.setze_mod(0.0));
@@ -327,7 +327,8 @@ pub extern "C" fn cypher_bk_neu_wurzel(json: *const c_char, fs: f64, wurzel: *co
         Ok(p)
     });
     match r {
-        Ok(Ok(p)) => Box::into_raw(Box::new(CypherBk {
+        Ok(Ok(p)) => {
+            let mut bk = Box::new(CypherBk {
             // the text was valid UTF-8 and a graph above: the check cannot fail to read it; a panic inside counts as "not eligible"
             ruhe: catch_unwind(|| text.to_str().ok().map(|s| baukasten_dsp::ruhe::pruefe(s, fs as f32)))
                 .ok().flatten().filter(|u| u.tauglich).map_or(0, |u| u.grenze.max(1)),
@@ -358,7 +359,10 @@ pub extern "C" fn cypher_bk_neu_wurzel(json: *const c_char, fs: f64, wurzel: *co
             mod_rest: 0,
             sleep: catch_unwind(|| text.to_str().ok().map(|s| sleep::Sleep::new(s, fs as f32))).ok().flatten().unwrap_or_default(),
             frisch: false,
-        })),
+            });
+            bk.park(true);
+            Box::into_raw(bk)
+        }
         Ok(Err(e)) => {
             schreibe_fehler(fehler, fehler_laenge, &e);
             std::ptr::null_mut()
@@ -675,6 +679,13 @@ pub extern "C" fn cypher_bk_latenz(h: *const CypherBk) -> u32 {
     unsafe { h.as_ref() }.map_or(0, |b| je_breite!(b.p, p => p.latenz()) as u32)
 }
 
+/// 1: the graph's output closes with its input (Programm::closes_with_input), 0: its tail rings out, or h null
+#[no_mangle]
+pub extern "C" fn cypher_bk_closes_with_input(h: *const CypherBk) -> u32 {
+    // SAFETY: like cypher_bk_latenz
+    unsafe { h.as_ref() }.map_or(0, |b| u32::from(je_breite!(b.p, p => p.closes_with_input())))
+}
+
 /// Sleep bound of the graph in samples (see `CypherBk::ruhe`): 0 = not eligible for sleeping (or h null), else the length of the
 /// longest single audio-holding buffer (not the sum: the buffers run in parallel). Fixed at load; the host reads it once per take-over.
 #[no_mangle]
@@ -695,6 +706,17 @@ pub extern "C" fn cypher_bk_innere_spitze(h: *mut CypherBk) -> f32 {
     unsafe { h.as_mut() }.map_or(0.0, |b| b.take_inner_peak())
 }
 
+/// The host skips a block of `samples` samples of an instrument at rest: call it in place of the block. A chaos source that someone hears
+/// has no closed form and walks on alone (`Programm::rest_block`); a graph without one does nothing here. h null: no effect.
+/// Allokiert nicht; nicht nebenläufig mit block.
+#[no_mangle]
+pub extern "C" fn cypher_bk_rest_block(h: *mut CypherBk, samples: usize) {
+    // SAFETY: wie cypher_bk_note_an
+    if let Some(b) = unsafe { h.as_mut() } {
+        je_breite!(mut b.p, p => p.rest_block(samples));
+    }
+}
+
 /// The graph slept `samples` samples (the host skipped its blocks): call before the block that wakes it. Moves the free-running phases
 /// (LFO, clocks, chorus, reverb modulation, pitch heads) on by that time, lets smoothers (delay time, gains, modulation matrix) take their
 /// targets, puts the dynamics at rest. O(1), h null: no effect. Allokiert nicht; nicht nebenläufig mit block.
@@ -709,6 +731,8 @@ pub extern "C" fn cypher_bk_schlaf_vorbei(h: *mut CypherBk, samples: u64) {
                 b.setze_sofort(i, b.ziel[i]);
             }
         }
+        // blocks the handle itself skipped before the host stopped calling count on top
+        let samples = samples.saturating_add(b.sleep.take_owed());
         je_breite!(mut b.p, p => p.schlaf_vorbei(samples));
     }
 }

@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "name": "Talker / loop hook",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-talker",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.5,
+  "knob3": 0.0,
+  "knob4": 0.2857,
+  "knob5": 0.0,
+  "knob6": 0.85,
+  "knob7": 0.7083,
+  "knob8": 1.0,
+  "knob9": 0.4167,
+  "knob10": 0.0,
+  "knob11": 1.0,
+  "knob12": 0.5,
+  "knob13": 0.7,
+  "knob14": 0.15,
+  "knob15": 0.4375
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "sweep",
+  "charakter": [
+   "metallic",
+   "evolving"
+  ],
+  "genre": [
+   "techno",
+   "hypnotic",
+   "rave"
+  ],
+  "einsatz": [
+   "build",
+   "breakdown"
+  ],
+  "energie": 4,
+  "text": "A new sharp vowel every eighth from a small mouth: a dull loop becomes a talking hook whose order repeats with the beat clock."
+ },
+ "tags": [
+  "fx-talker"
+ ],
+ "notiz": "Set and measured offline (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

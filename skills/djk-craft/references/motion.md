@@ -896,6 +896,26 @@ human does not hear a pattern.
 Source: Snoman 2025, techno hi-hats and snares: low-pass on the open hats from an offset sine or a sample and hold, over three bars;
 other parts on another period; odd counts chosen against the structural downbeat.
 
+## M38: A filter figure drawn on the effect, and the ride
+
+**When:** a part has no knob lane to write (a deck, a loop, a box, a foreign record), or the human says the line is monotonous and
+wants to hear the filter repeat; a build where the filter should open over a whole section or tear open at the end of one.
+
+**Play:** put `fx-filter-motion` on the place (`graph {kanal: "deck/1", name: "fx-filter-motion"}`) and take a preset near the job
+(acid offbeat, three against four, trance gate, dub sweep, half-time wobble). The sixteen bars are knobs 17 to 32 (`regler`
+`<place>/bk/17` onwards, 0 to 1); Steps (knob 11) sets how many of them play, so three or twelve run against the bar. For the long
+arc set Ride depth and Ride bars, then write `<place>/bk/4` to 1 one bar before the section: it starts on the next bar line.
+Ride bars is taken at that start: a change during the ride waits for the next one.
+Write it to 0 on the one of the drop: it closes at once. `fx-pump` does the same for volume, without a kick to key from.
+
+**Why it works:** a figure that returns is heard as a part of the groove; the ride on top keeps the fourth repeat from being the
+same as the first.
+
+**Vary:** change one bar of the figure every eight bars; change Steps from 16 to 12 for one section and back.
+
+**Check:** `spektrum` on the place at an open and at a shut step differs clearly. A graph on a channel replaces the graph that sat
+there, so read `studio` before you load it over an effect the human chose.
+
 ## The rule behind this file
 
 Every 4 bars the material varies a little (see below), every 8 bars one audible small event, every 16 or 32 a bigger one (a

@@ -13,6 +13,8 @@
 // project is never changed. Playback frame: a pattern with `fx` or `platz` makes the deck remember lpb and ticks of the source (Gruppe.seq).
 import { fuehreListeAus } from './commands.ts';
 import { istKettenZiel, MAX_BK_SPUREN, type FxEintrag, type Geraet, type Herkunft, type MidiClip, type Note, type Projekt, type Spur } from './model.ts';
+import { hkStrecke, istModulation, sendHkVon } from './envelope.ts';
+import type { Punkt } from './lane.ts';
 import { SEQ_BEATS, seqGruppe } from './seq.ts';
 import { isPlace, pultPlaces } from '../../contract/pult.ts';
 import { abschnitte, trackerEinstellung } from '../public/tracker/grid_model.js';
@@ -23,6 +25,7 @@ export interface NachSeqBericht {
   patterns: { name: string; spur_id: string; quelle_spur: string }[];
   weggelassen: {
     sends: number; inserts: number; master_inserts: number; returns: number; gruppen: number; kettenautomation: number; tonart: boolean;
+    modulatoren?: number;          // modulators that move a carried track (a SEQ deck takes none); absent = none
     spuren_uebersprungen: { name: string; grund: string }[]; gekuerzt: { name: string; noten: number; punkte: number }[];
   };
   abschnitt?: { id: string; nr: number; von_beat: number; laenge_beats: number };   // TO DJ only
@@ -51,10 +54,32 @@ interface Inhalt {
   kurz?: { noten: number; punkte: number };
 }
 
-// The window [von, bis) of a track as pattern content: the loop copies of every MIDI clip are unrolled for notes and effects (an envelope is taken as stored),
-// beats are relative to `von`, a note is cut at the window end, at the end of its clip copy.
+// The envelope pieces of one target, one per clip copy in the window, as one curve over the window. Modulations and transpose are neutral (0) where no
+// clip carries them; null = nothing but neutral.
+type Stueck = { von: number; bis: number; punkte: Punkt[] };
+function kurveAus(ziel: string, stuecke: Stueck[], laenge: number): Kurve | null {
+  const neutral = istModulation(ziel) || ziel === 'transpose';
+  const aus: Punkt[] = [];
+  const dazu = (q: Punkt): void => {          // at most two points per beat: the value up to it and the value from it on
+    const l = aus.at(-1);
+    if (l && l.beat === q.beat) { if (l.wert === q.wert) return; if (aus.at(-2)?.beat === q.beat) aus.pop(); }
+    aus.push(q);
+  };
+  let ende = 0;
+  for (const s of stuecke.sort((a, b) => a.von - b.von)) {
+    if (neutral && s.von > ende + EPS) dazu({ beat: ende, wert: 0, form: 'sprung' });
+    s.punkte.forEach((q, i) => dazu(i === 0 && aus.length > 0 ? { ...q, form: 'sprung' } : q));
+    ende = s.bis;
+  }
+  if (neutral && ende < laenge - EPS) dazu({ beat: ende, wert: 0, form: 'sprung' });
+  while (aus.length > 1 && aus.at(-1)!.wert === aus.at(-2)!.wert) aus.pop();
+  return neutral && aus.every((q) => q.wert === 0) ? null : { ziel, punkte: aus };
+}
+
+// The window [von, bis) of a track as pattern content: the loop copies of every MIDI clip are unrolled for notes, effects and envelopes (as the core
+// plays them), beats are relative to `von`, a note is cut at the window end, at the end of its clip copy.
 function fensterInhalt(s: Spur, von: number, bis: number): Inhalt {
-  const noten: NotenOhneId[] = [], fx = new Map<string, FxEintrag>(), kurven = new Map<string, Kurve>();
+  const noten: NotenOhneId[] = [], fx = new Map<string, FxEintrag>(), stuecke = new Map<string, Stueck[]>();
   for (const c of s.clips) {
     if (c.art !== 'midi') continue;
     const ende = c.start_beat + c.laenge_beats;
@@ -77,17 +102,18 @@ function fensterInhalt(s: Spur, von: number, bis: number): Inhalt {
         const r = rund(abs - von);
         fx.set(`${r}/${e.spalte}`, { ...e, beat: r });
       }
-    }
-    for (const h of c.huellkurven ?? []) {
-      const pk = h.punkte.filter((q) => c.start_beat + q.beat >= von - EPS && c.start_beat + q.beat < bis - EPS && c.start_beat + q.beat < ende - EPS)
-        .map((q) => ({ ...q, beat: rund(c.start_beat + q.beat - von) }));
-      if (pk.length === 0) continue;
-      const alt = kurven.get(h.ziel);
-      if (alt) alt.punkte.push(...pk); else kurven.set(h.ziel, { ziel: h.ziel, punkte: pk, ...(h.verknuepft === false ? { verknuepft: false } : {}) });
+      const s0 = Math.max(basis, von), s1 = Math.min(kopieEnde, bis);
+      if (s1 - s0 <= EPS) continue;
+      for (const h of c.huellkurven ?? []) {
+        const punkte = hkStrecke(h, rund(s0 - c.start_beat), rund(s1 - s0), loop).map((q) => ({ ...q, beat: rund(q.beat + s0 - von) }));
+        const liste = stuecke.get(h.ziel) ?? [];
+        liste.push({ von: rund(s0 - von), bis: rund(s1 - von), punkte });
+        stuecke.set(h.ziel, liste);
+      }
     }
   }
-  for (const k of kurven.values()) k.punkte.sort((a, b) => a.beat - b.beat);
-  return { noten: noten.sort((a, b) => a.beat - b.beat), kurven: [...kurven.values()],
+  const kurven = [...stuecke].flatMap(([ziel, l]) => kurveAus(ziel, l, rund(bis - von)) ?? []);
+  return { noten: noten.sort((a, b) => a.beat - b.beat), kurven,
     fx: [...fx.values()].sort((a, b) => a.beat - b.beat || a.spalte - b.spalte) };
 }
 // a workbench track: the first MIDI clip up to beat 64, as before
@@ -183,6 +209,9 @@ export function setzeModulNachSeq(p0: Projekt, modul: Projekt, platz: number, o:
     gruppen: modul.gruppen.length, kettenautomation: kette0,
     tonart: modul.tonart !== undefined, spuren_uebersprungen: uebersprungen, gekuerzt: [] }, ...(abschnitt ? { abschnitt } : {}) };
   const w = bericht.weggelassen;
+  const ids = new Set(dabei.map((s) => s.id));
+  const bewegt = (modul.modulatoren ?? []).filter((m) => m.ziele.some((z) => ids.has(z.strang_id))).length;
+  if (bewegt > 0) w.modulatoren = bewegt;
   const rahmen = trackerEinstellung(modul) as { lpb: number; ticks: number };
   for (const s of dabei) {
     w.sends += s.sends?.length ?? 0; w.inserts += s.inserts?.length ?? 0; w.kettenautomation += kettenLanen(s);
@@ -191,10 +220,13 @@ export function setzeModulNachSeq(p0: Projekt, modul: Projekt, platz: number, o:
     for (let n = 2; belegt.has(name.toLowerCase()); n++) name = `${s.name.slice(0, NAME_MAX - ` ${n}`.length)} ${n}`;
     belegt.add(name.toLowerCase());
     if (i.kurz) w.gekuerzt.push({ name, ...i.kurz });
+    // a send envelope whose return the live project does not have cannot come along: counted with the sends
+    const kurven = i.kurven.filter((k) => sendHkVon(k.ziel) === null || (p0.returns ?? []).some((r) => r.id === sendHkVon(k.ziel)));
+    w.sends += i.kurven.length - kurven.length;
     p = lauf(p, { befehl: 'seq_folge_neu', gruppe_id: gruppeId, name, geraet: structuredClone(s.geraet as Geraet),
       ...(i.loop !== undefined ? { loop_beats: i.loop } : {}),
       ...(i.noten.length > 0 ? { noten: i.noten } : {}), ...(i.seq !== undefined ? { seq: structuredClone(i.seq) } : {}),
-      ...(i.kurven.length > 0 ? { huellkurven: i.kurven } : {}),
+      ...(kurven.length > 0 ? { huellkurven: kurven } : {}),
       ...(i.fx.length > 0 ? { fx: i.fx } : {}), ...(ab !== undefined && braucht(i) ? { raster: { lpb: rahmen.lpb, ticks: rahmen.ticks } } : {}) });
     const neu = p.spuren[p.spuren.length - 1];
     for (const [ton, z] of Object.entries(i.zeilen ?? {})) {

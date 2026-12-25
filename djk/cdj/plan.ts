@@ -219,6 +219,7 @@ export async function planen(ctx: PlanKontext): Promise<Plan> {
     if ('grund' in t) {
       abgelehnt.push(lehnAb(sha, null, t.grund, t.text));
       if (t.grund === 'kein_raster') zaehle('kein_raster');
+      if (!opt.spiegeln && alt) idVon.set(sha, alt.id);                     // it stays on the stick: it keeps its playlist place
       continue;
     }
     benutzteIds.add(id);

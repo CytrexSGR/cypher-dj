@@ -1,7 +1,7 @@
 {
  "_zweck": "Closed vocabulary for preset descriptions (presets/DECISIONS.md, P-V1..P-V6). Validation rejects every word not listed here. Changing any list is a deliberate edit: raise version, append a verlauf entry and set pruefsumme (node presets/tool.ts pruefsumme prints it).",
- "version": 2,
- "pruefsumme": "e78925bea504cdb1",
+ "version": 3,
+ "pruefsumme": "e81c2280a817d6a5",
  "verlauf": [
   {
    "version": 1,
@@ -14,6 +14,12 @@
    "pruefsumme": "e78925bea504cdb1",
    "datum": "2026-11-02",
    "aenderung": "Character words checked against the sound-vocabulary study: dropped loose, organic, gritty, glassy, static (no source), heavy (loudness or size, not timbre), analog, digital (origin, not timbre; analog stays a sub-kind of bass and pad); added bedeutung with meaning, measure, move and source per word; warm means fullness around 100-200 Hz"
+  },
+  {
+   "version": 3,
+   "pruefsumme": "e81c2280a817d6a5",
+   "datum": "2026-12-23",
+   "aenderung": "Genre words for the hard side and for dub: hard_techno, schranz, hypnotic, rave, dub, jungle (presets could not be found by them)"
   }
  ],
  "inhalt": {
@@ -215,7 +221,13 @@
    "acid",
    "disco",
    "garage",
-   "idm"
+   "idm",
+   "hard_techno",
+   "schranz",
+   "hypnotic",
+   "rave",
+   "dub",
+   "jungle"
   ],
   "einsatz": [
    "intro",

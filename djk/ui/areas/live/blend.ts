@@ -185,15 +185,17 @@ export class ModulBlend {
     const zurueck = (): void => this.zeilenZurueck(gleich(), kindId);              // the rows go back to what the model says
     if (takte > 0) this.setze(slot, stem, { zustand: 'rampe', stem, wert: nach, takte });
     const proTakt = takteProLive(gleich()?.taktart);                                // beats per bar of the project at the start of the ramp (4 in 4/4)
+    const abbrueche = this.ctx.abbruchZahl?.();
+    const abbestellt = (): boolean => quelle === 'cypher' && this.ctx.abbruchZahl?.() !== abbrueche;   // /abbruch during the ramp
     try {
       let ende: RampeEnde | undefined;
       if (takte > 0 && this.o.kern) {
         ende = await fahreRampe({ kern: this.o.kern, von, nach, beats: takte * proTakt, schreibe: zeilen,
-          abbruch: () => gleich() === null || (quelle === 'cypher' && this.ctx.kiGestoppt()), ...this.o.rampe });
+          abbruch: () => gleich() === null || abbestellt() || (quelle === 'cypher' && this.ctx.kiGestoppt()), ...this.o.rampe });
         if (ende === 'abgebrochen') {
           zurueck();
           const ki = quelle === 'cypher' && this.ctx.kiGestoppt();
-          return this.setze(slot, stem, { zustand: 'abgebrochen', stem, wert: nach, takte, ende, grund: ki ? 'ki_gestoppt' : 'projekt_gewechselt' });
+          return this.setze(slot, stem, { zustand: 'abgebrochen', stem, wert: nach, takte, ende, grund: ki ? 'ki_gestoppt' : abbestellt() ? 'ki_abbruch' : 'projekt_gewechselt' });
         }
       }
       const p = gleich();

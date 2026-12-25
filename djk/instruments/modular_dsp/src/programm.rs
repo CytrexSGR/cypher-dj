@@ -11,6 +11,8 @@ use crate::saite::Eingabe as SaEingabe;
 mod schritt;
 mod zugriff;
 mod falten;
+mod nachholen;
+mod parken;
 pub use schritt::Schritt;
 use schritt::{spur, lese_spur, kandidaten, summe_lr, key_lr, in_stimme0, phase_weiter};
 
@@ -22,6 +24,8 @@ pub type SpurN<const N: usize> = [f32; N];
 /// Number of knobs a graph may define (`regler` nodes `nr` 1..=REGLER). Widened from 8 to 32 and then to 64 on 2026-11-11;
 /// the hosts (core tables, VST3 parameters, page) follow in their own sweep.
 pub const REGLER: usize = 64;
+/// Inputs of the `mangler` block: audio x, l, r, ten knobs, six holds, sixteen steps
+pub const MANGLER_IN: usize = 35;
 
 /// Woher ein Eingang liest: aus einem Slot dieses Samples, aus einem Slot des vorigen Samples, oder fest 0.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,6 +39,9 @@ pub enum Quelle {
 pub struct Programm<const N: usize = MAX_STIMMEN> {
     pub name: String,
     pub stimmen: usize,
+    /// the lanes that are computed: all voices, or fewer while voices at rest are parked (parken.rs)
+    aktiv: usize,
+    lanes: parken::Lanes<N>,
     sr: f32,
     /// Glättungsfaktor der Resonanz (einpolig, 5 ms; Spec E10)
     k_reso: f32,
@@ -134,7 +141,8 @@ impl<const N: usize> Programm<N> {
     /// beiden Seiten dasselbe, `sample` ist dann bitgleich mit Slice 2.
     #[inline]
     pub fn sample_stereo(&mut self) -> (f32, f32) {
-        let n = self.stimmen;
+        // the lanes to compute; `alle` also holds the parked voices (parken.rs)
+        let (n, alle) = (self.aktiv, self.stimmen);
         let sr = self.sr;
         let k_reso = self.k_reso;
         let (beat, bps) = (self.beat, self.bps);
@@ -146,10 +154,11 @@ impl<const N: usize> Programm<N> {
         } = self;
         let nullen_an = *nullen_an;
         if !*falten {
-            Self::werte_gefaltet_je_sample(gefaltet, slots, regler, n);
+            Self::werte_gefaltet_je_sample(gefaltet, slots, regler, alle);
             kette.alle_schmutzig();
         }
-        kette.lauf(slots, n);
+        kette.lauf(slots, alle);
+        let mut chaos_lief = false;
         let (mut links, mut rechts) = (0.0f32, 0.0f32);
         let laenge = schritte.len();
         let mut pc = 0;
@@ -375,11 +384,11 @@ impl<const N: usize> Programm<N> {
                         slots[a[j]] = o[j];
                     }
                 }
-                Schritt::Chaos { rate, trig: t, aus, aus2, form, betrag, c, .. } => {
+                Schritt::Chaos { rate, trig: t, aus, aus2, form, alone, betrag, c, .. } => {
                     let (r, t) = (spur(*rate, slots, vorher), spur(*t, slots, vorher));
                     // every `mul` that reads this step multiplies by exactly 0 in every voice (nullen.rs): its product is 0 whatever the
                     // attractor does, so only the note edges are kept and the slots stay as they are (the product is +-0 either way)
-                    if nullen_an && !betrag.is_empty() && betrag.iter().all(|q| spur(*q, slots, vorher)[..n].iter().all(|&b| b == 0.0)) {
+                    if nullen_an && schritt::unheard(betrag, slots, vorher, n) {
                         for i in 0..n {
                             c[i].nur_trigger(t[i]);
                         }
@@ -388,8 +397,13 @@ impl<const N: usize> Programm<N> {
                         continue;
                     }
                     let (mut a, mut b) = ([0.0; N], [0.0; N]);
+                    chaos_lief |= !*alone;
                     for i in 0..n {
                         (a[i], b[i]) = c[i].prozess(r[i], t[i], *form, sr);
+                    }
+                    // an attractor has no closed form to catch up with: it walks on for the parked voices too
+                    for c in &mut c[n..alle] {
+                        c.prozess(r[0], 0.0, *form, sr);
                     }
                     slots[*aus] = a;
                     slots[*aus2] = b;
@@ -473,6 +487,8 @@ impl<const N: usize> Programm<N> {
                 Schritt::Stromsvf { .. } | Schritt::Rchuelle { .. } | Schritt::Subpumpe { .. } | Schritt::Klemme { .. }
                 | Schritt::Lfo { .. } | Schritt::Glatt { .. } => s.lowline(n, sr, (beat, bps), slots, vorher),
                 Schritt::Delay { .. } => s.delay(n, sr, bps, slots, vorher),
+                Schritt::Mangler { .. } => s.mangler(n, beat, bps, slots, vorher),
+                Schritt::BuildUp { .. } => s.buildup(n, beat, bps, slots, vorher),
                 Schritt::Akzentkreis { .. } | Schritt::Schwarm { .. } | Schritt::Dreiband { .. } | Schritt::Dichte { .. } => s.rawline(n, sr, bps, slots,
                     vorher),
                 Schritt::Mul { a, b, aus } => {
@@ -542,6 +558,12 @@ impl<const N: usize> Programm<N> {
                         g.prozess(s.0, s.1)
                     };
                     in_stimme0(slots, *wl, *wr, o);
+                }
+                Schritt::LevelMatch { x, l, r, kl, kr, mode, wl, wr, m } => {
+                    let (a, b) = summe_lr(&spur(*x, slots, vorher), &spur(*l, slots, vorher), &spur(*r, slots, vorher), n);
+                    let (ka, kb) = key_lr(&spur(*kl, slots, vorher), &spur(*kr, slots, vorher), n);
+                    let how = spur(*mode, slots, vorher)[0];
+                    in_stimme0(slots, *wl, *wr, m.process(a, b, ka, kb, how));
                 }
                 Schritt::Komp { x, l, r, kl, kr, key, wl, wr, k } => {
                     let (a, b) = summe_lr(&spur(*x, slots, vorher), &spur(*l, slots, vorher), &spur(*r, slots, vorher), n);
@@ -750,13 +772,14 @@ impl<const N: usize> Programm<N> {
                     if spitze.an() { for s in v[..n].iter() { spitze.merke(s.huelle_max()); } }
                     slots[*aus] = o;
                 }
-                Schritt::Granular { hz, trig, gate, x, groesse, dichte, pos, pos_zufall, tonhoehe, ton_zufall, breite, fenster, frieren, streuung, quelle, fenster_form, budget, wl, wr, e, m, g } => {
+                Schritt::Granular { hz, trig, gate, x, groesse, dichte, pos, pos_zufall, tonhoehe, ton_zufall, breite, fenster, frieren, streuung, quelle, fenster_form, reverse, budget, wl, wr, e, m, g } => {
                     let (xs, fr) = (spur(*x, slots, vorher), spur(*frieren, slots, vorher));
                     m.schreibe(xs.iter().take(n).sum(), fr[0] > 0.5);
                     let (h, tr, ga, gr) = (spur(*hz, slots, vorher), spur(*trig, slots, vorher), spur(*gate, slots, vorher), spur(*groesse, slots, vorher));
                     let (di, po, pz) = (spur(*dichte, slots, vorher), spur(*pos, slots, vorher), spur(*pos_zufall, slots, vorher));
                     let (th, tz, br, fe) = (spur(*tonhoehe, slots, vorher), spur(*ton_zufall, slots, vorher), spur(*breite, slots, vorher), spur(*fenster, slots, vorher));
                     let (st, qu, ff) = (spur(*streuung, slots, vorher), spur(*quelle, slots, vorher), spur(*fenster_form, slots, vorher));
+                    let rv = spur(*reverse, slots, vorher);
                     // grain budget: the playing voices (gate high, pitch above 0) share `budget` grains, a whole number each
                     let erlaubt = if *budget > 0.0 {
                         let spielend = (0..n).filter(|&i| ga[i] > 0.5 && h[i] > 0.0).count().max(1);
@@ -767,7 +790,7 @@ impl<const N: usize> Programm<N> {
                     let (mut ol, mut or) = ([0.0; N], [0.0; N]);
                     for i in 0..n {
                         let ein = GrEingabe { hz: h[i], trig: tr[i], gate: ga[i], groesse: gr[i], dichte: di[i], pos: po[i], pos_zufall: pz[i], tonhoehe: th[i],
-                                              ton_zufall: tz[i], breite: br[i], fenster: fe[i], frieren: fr[i], streuung: st[i], quelle: qu[i], form: ff[i], erlaubt };
+                                              ton_zufall: tz[i], breite: br[i], fenster: fe[i], frieren: fr[i], streuung: st[i], quelle: qu[i], form: ff[i], erlaubt, reverse: rv[i] };
                         (ol[i], or[i]) = g[i].prozess(m, e, sr, ein);
                     }
                     slots[*wl] = ol;
@@ -941,14 +964,7 @@ impl<const N: usize> Programm<N> {
         *erste = [0.0; N];
         self.wieder = [false; N];
         if self.messen {
-            // integer max of the absolute bit patterns: branch-free, a NaN lies above infinity and stays (see spitze.rs)
-            let mut m = self.innen.to_bits() & 0x7fff_ffff;
-            for &s in self.wache.iter() {
-                for &v in self.slots[s as usize][..n].iter() {
-                    m = m.max(v.to_bits() & 0x7fff_ffff);
-                }
-            }
-            self.innen = f32::from_bits(m);
+            self.miss_spitze(chaos_lief);
         }
         for &s in self.verzoegert.iter() {
             self.vorher[s] = self.slots[s];
@@ -957,6 +973,9 @@ impl<const N: usize> Programm<N> {
             self.rettungen = self.rettungen.saturating_add(1);
             self.zuruecksetzen();
             return (0.0, 0.0);
+        }
+        if self.lanes.an {
+            self.lanes_weiter();
         }
         (links, rechts)
     }

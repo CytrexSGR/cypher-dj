@@ -2,10 +2,13 @@
 // ordered list of core rows knob 1, 2, 3 ... drive, a name for the display and the key of a saved mapping. Nothing here touches a file or the core.
 // Stage 3: effect stages (`ins:`), groups (`grp:`), returns (`ret:`) and the project master (`master`); other targets answer `keine_zeilen`.
 // A project track without instrument pages has the same strip as a group (`spurStreifenZeilen`, told as a track id, not as a target).
+import { graphTitel } from '../../graphs.ts';
+import { shortTitle } from '../../public/device_names.js';
 import type { Projekt } from '../../project/model_types.ts';
 import { alleInserts, makroVon } from '../../project/model_ids.ts';
 import { parseZiel } from '../../public/dock/target.js';
-import { insertWertParameter, gruppeGeparkt, type InsertPoolArt } from '../../project/model.ts';
+import { insertWertParameter, gruppeGeparkt, bkSlot, BK_LIVE_SLOTS, type InsertPoolArt } from '../../project/model.ts';
+import { EXTERN_KNOBS, istExtern } from '../../project/external.ts';
 import { returnEigner, spitze } from '../../project/playback.ts';
 
 /** `zeilen`: the front rows (at most 8, free ones). `alle`: every row of the kind in a fixed order, so a saved knob n is row n of any stage of that kind.
@@ -110,6 +113,15 @@ export function pluginSpurZeilen(p: Projekt | null, spurId: string, karte: Plugi
   return { ziel: `spur:${s.id}`, name: `${k.name} · Track ${s.name}`, basis, schluessel: k.schluessel, zeilen: alle.slice(0, MAX_ZEILEN), alle, frei: alle, etikett: k.name };
 }
 
+/** A project track on a hardware instrument: its eight knobs are the live rows `spur/<slot>/bk/1..8` of its bk slot; null for every other track or without a row. */
+export function externSpurZeilen(p: Projekt | null, spurId: string): ZielZeilen | null {
+  const s = p?.spuren.find((x) => x.id === spurId);
+  const slot = p && s && istExtern(s.geraet) ? bkSlot(p, spurId) : null;
+  if (!s || !istExtern(s.geraet) || slot === null || slot > BK_LIVE_SLOTS) return null;
+  const basis = `spur/${slot}/bk/`, zeilen = Array.from({ length: EXTERN_KNOBS }, (_, i) => `${basis}${i + 1}`);
+  return { ziel: `spur:${s.id}`, name: `${s.geraet.device} · Track ${s.name}`, basis, schluessel: `ext:${s.geraet.device}`, zeilen, alle: zeilen, frei: zeilen, etikett: s.geraet.device };
+}
+
 /** Group, return and master cards: the strip's own front, its sends or stage knobs, then its level. */
 function streifenZeilen(p: Projekt | null, ziel: string, art: 'grp' | 'ret' | 'master', id: string, panel: PanelLader): ZielZeilen | ZielGrund {
   if (!p) return { grund: 'ziel_weg' };
@@ -160,7 +172,7 @@ export function zeilenVonZiel(p: Projekt | null, ziel: string, panel: PanelLader
     const basis = `ins/bk/${insert.slot}/k`;
     const alle = Array.from({ length: BK_ALLE }, (_, i) => `${basis}${i + 1}`);
     const zeilen = k.map((n) => `${basis}${n}`);
-    const etikett = insert.graph ?? 'Effect';
+    const etikett = insert.graph ? shortTitle(graphTitel(insert.graph)) : 'Effect';
     return { ziel, name: `${etikett} · ${streifen}`, basis, schluessel: insert.graph ?? 'bk', zeilen, alle, frei: alle, etikett };
   }
   if (!(art in KIND_NAME)) return { grund: 'keine_zeilen' };

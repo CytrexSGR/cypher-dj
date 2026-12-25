@@ -15,16 +15,18 @@
 # Re-measured 2026-12-23, lane arr32ins only (f63e547a5: a stage with latency that is switched on in a running mix waits until its module has filled, then blends in; the lane
 # switches its stages on after the start). Ryzen: measured here; both arr32ins pins came out again as the old values with that commit reverted, so nothing else moved a bit, and the rack
 # and bk lanes kept theirs. i9-13900HX: the values CI run 859 printed (the Ryzen values of that commit and of the release state are equal).
+# Re-measured 2026-12-25, lane arr32ins only (5cd20155f: equaliser bands below about 150 Hz use the bilinear design, at most 0.1 dB apart at usual settings). Ryzen: measured here; all
+# arr32ins variants came out again as the old values with that commit reverted, so nothing else moved a bit. i9-13900HX: the values CI run 887 printed (all variants agree per block size).
 host ryzen-7800x3d 7800X3D
 host i9-13900hx i9-13900HX
-pin ryzen-7800x3d arr32ins 256 cad707ea185e7157 2e4e7c38b1ca5eb6
-pin ryzen-7800x3d arr32ins 128 51d6128462e0b041 e548d7f5f4ef5397
+pin ryzen-7800x3d arr32ins 256 f1a41783351486ba 8172e35fea01a979
+pin ryzen-7800x3d arr32ins 128 d82e71cf5be0981c 6bc333c599a016ab
 pin ryzen-7800x3d arr32rack 256 80680477d028c5db c345f04481e91347
 pin ryzen-7800x3d arr32rack 128 c8ee78a3f65c5e53 bcd9f1b1c258103f
 pin ryzen-7800x3d arr32bk 256 6789f7dba03f604b 123053eb898d8e47
 pin ryzen-7800x3d arr32bk 128 785ec87a54459d07 4b4a980184421b73
-pin i9-13900hx arr32ins 256 38956a81d67945f9 335584468bb2a102
-pin i9-13900hx arr32ins 128 975d8dbbe578f118 411de4a0a158cee2
+pin i9-13900hx arr32ins 256 93ee4e7812abe97d e000bab9f71b2ceb
+pin i9-13900hx arr32ins 128 89ee40a092d6ff51 4f1d0a8a8ea8ab13
 pin i9-13900hx arr32rack 256 80680477d028c5db c345f04481e91347
 pin i9-13900hx arr32rack 128 c8ee78a3f65c5e53 bcd9f1b1c258103f
 pin i9-13900hx arr32bk 256 6789f7dba03f604b 123053eb898d8e47

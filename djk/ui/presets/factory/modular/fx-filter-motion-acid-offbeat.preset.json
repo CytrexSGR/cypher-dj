@@ -1,0 +1,68 @@
+{
+ "schema": 1,
+ "name": "Filter Motion / acid offbeat",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-filter-motion",
+ "werte": {
+  "knob1": 0.3533,
+  "knob2": 0.78,
+  "knob3": 0.5556,
+  "knob4": 0.0,
+  "knob5": 0.5714,
+  "knob6": 0.0,
+  "knob7": 0.3,
+  "knob8": 0.4167,
+  "knob9": 0.3333,
+  "knob10": 0.5,
+  "knob11": 1.0,
+  "knob12": 0.4,
+  "knob13": 1.0,
+  "knob14": 0.3333,
+  "knob15": 0.0,
+  "knob16": 0.0,
+  "knob17": 0.1,
+  "knob18": 0.3,
+  "knob19": 0.85,
+  "knob20": 0.2,
+  "knob21": 0.15,
+  "knob22": 0.4,
+  "knob23": 1.0,
+  "knob24": 0.25,
+  "knob25": 0.1,
+  "knob26": 0.3,
+  "knob27": 0.75,
+  "knob28": 0.35,
+  "knob29": 0.2,
+  "knob30": 0.55,
+  "knob31": 0.95,
+  "knob32": 0.45
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "sweep",
+  "charakter": [
+   "aggressive",
+   "dirty",
+   "bright"
+  ],
+  "genre": [
+   "acid",
+   "techno",
+   "hardstyle",
+   "hard_techno"
+  ],
+  "einsatz": [
+   "build",
+   "drop"
+  ],
+  "energie": 4,
+  "text": "Acid diode ladder with high resonance and a little glide, off-beats tearing open: for a riff that stays the same while the filter talks."
+ },
+ "tags": [
+  "fx-filter-motion"
+ ],
+ "notiz": "Set from the musical job and measured on rendered loops (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

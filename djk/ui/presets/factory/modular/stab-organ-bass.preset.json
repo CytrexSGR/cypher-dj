@@ -1,0 +1,55 @@
+{
+ "schema": 1,
+ "name": "Stab / Organ Bass",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "stab",
+ "werte": {
+  "knob1": 1.0,
+  "knob2": 0.4259,
+  "knob3": 0.2353,
+  "knob4": 0.3333,
+  "knob5": 0.393,
+  "knob6": 0.0,
+  "knob7": 0.0,
+  "knob8": 0.5556,
+  "knob9": 1.0,
+  "knob10": 0.0,
+  "knob11": 0.0,
+  "knob12": 0.5,
+  "knob13": 0.1667,
+  "knob14": 0.55,
+  "knob15": 0.0,
+  "knob16": 0.0,
+  "knob17": 0.05,
+  "knob18": 0.3333,
+  "knob19": 0.5,
+  "knob20": 0.0,
+  "knob21": 0.4125
+ },
+ "beschreibung": {
+  "art": "keys",
+  "unterart": "organ",
+  "charakter": [
+   "warm",
+   "punchy",
+   "dry"
+  ],
+  "genre": [
+   "house",
+   "garage",
+   "deep_house"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 4,
+  "text": "Organ bass in octaves with a click of filter at the front: play it low, one note per step."
+ },
+ "tags": [
+  "stab"
+ ],
+ "notiz": "Measured offline in context (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

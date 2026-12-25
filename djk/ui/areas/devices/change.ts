@@ -6,7 +6,7 @@ import { pultDevicePorts } from '../../../contract/pult.ts';
 
 export type Quelle = 'andreas' | 'cypher';
 const ungueltig = (t: string): never => { throw new GeraeteFehler('argument_ungueltig', 400, t); };
-const nurAndreas = (q: Quelle, grund = 'nur_andreas'): void => { if (q !== 'andreas') throw new GeraeteFehler(grund, 403, 'only Andreas changes devices and releases inputs for Cypher'); };
+const nurAndreas = (q: Quelle, grund = 'nur_andreas'): void => { if (q !== 'andreas') throw new GeraeteFehler(grund, 403, 'only the human changes devices and releases inputs for Cypher'); };
 
 function ports(d: Record<string, unknown>): string[] | null {
   if (d.ports === undefined) return null;

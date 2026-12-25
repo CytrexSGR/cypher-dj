@@ -5,6 +5,7 @@
 // Kanäle und Decks sind für Cypher frei, nur die Rampenregel bleibt).
 // Aufruf: node hand.ts [--seite http://127.0.0.1:47300]
 import { bereichVon, bereichText } from './hand_areas.ts';
+import { runNamed } from './hand_graph_names.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +40,8 @@ import { WERKZEUGE_VORBEREITUNG } from './hand_vorbereitung.ts';
 import { WERKZEUGE_OHR, OHR } from './hand_ear.ts';
 import { WERKZEUGE_HOERBANK } from './hand_hoerbank.ts';
 import { WERKZEUGE_RACK } from './hand_rack.ts';
+import { WERKZEUGE_SHEET } from './hand_sheet.ts';
+import { WERKZEUGE_FAHRPLAN } from './hand_fahrplan.ts';
 
 let aufrufZaehler = 0;
 const W: Werkzeug[] = [
@@ -67,6 +70,8 @@ const W: Werkzeug[] = [
   ...WERKZEUGE_OHR,
   ...WERKZEUGE_HOERBANK,
   ...WERKZEUGE_RACK,
+  ...WERKZEUGE_SHEET,
+  ...WERKZEUGE_FAHRPLAN,
 ];
 
 // Ergebnis → MCP: HTTP ≥ 400 oder eine Quittung mit Fehlerstatus ist ein Werkzeugfehler mit Grund
@@ -130,7 +135,8 @@ const INSTRUCTIONS = [
 // and would write on until the disk is nearly full.
 const ohrBeenden = (): Promise<unknown> => OHR.stopp().catch(() => undefined);
 process.stdin.once('end', () => void ohrBeenden());
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(signal, () => void ohrBeenden().finally(() => process.exit(0)));
+// `on`, not `once`: a second signal would otherwise end the process by default before the stop is sent; stopp() makes it wait for the same clean-up
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => void ohrBeenden().finally(() => process.exit(0)));
 
 // serveStdio picks the era from the opening exchange: 2026-07-28 (server/discover) or 2025 (initialize), one instance per connection
 serveStdio(() => {
@@ -143,7 +149,7 @@ serveStdio(() => {
     const kopf = { werkzeug: w.name, aktion: w.aktion?.(args) ?? (typeof args.aktion === 'string' ? args.aktion : null), aufruf: `${AUFRUF_PRAEFIX}-${++aufrufZaehler}` };
     const fremd = unbekanntesFeld(w, args);
     if (fremd !== null) return antwort(fremd);
-    try { return antwort(await AUFRUF.run(kopf, () => w.lauf(args)), w.name); }
+    try { return antwort(await AUFRUF.run(kopf, () => runNamed(w.name, args, (named) => w.lauf(named))), w.name); }
     catch (e) { return { content: [{ type: 'text', text: JSON.stringify({ fehler: 'seite_nicht_erreichbar', text: (e as Error).message, seite: SEITE }) }], isError: true }; }
   });
   skille?.attach(mcp);

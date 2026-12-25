@@ -2,12 +2,13 @@
 // the page sends the commands of a 'proj' plan as ONE change through ctx.aendere (one write, one undo step) or shows the refusal. Same rule as the
 // plan consumer check/b116_send.mjs and the hand: a refused plan sends nothing. A channel plan ('regler') belongs to the DJ view and is not taken here.
 import { planMitFrage } from '../preset_graph_frage.js';
+import { deviceName } from '../device_names.js';
 
 export const PLAN_TEXT = {
   freeze_geht: 'The sound of this frozen track changes: its freeze is dropped, freeze it again afterwards',
 };
 // D28: the track played another instrument; the old knob values mean other things in the new one and were not carried over
-export const graphGewechseltText = (graph) => `${graph ? `Loaded ${graph} on this track` : 'The instrument of this track was exchanged'}; its old knob values were not carried over`;
+export const graphGewechseltText = (graph) => `${graph ? `Loaded ${deviceName(graph)} on this track` : 'The instrument of this track was exchanged'}; its old knob values were not carried over`;
 
 /** A server answer {status, j} -> {label, befehle, hinweise: [text]} to write, or {fehler: true, text} to show. */
 export function planAktion(r) {
@@ -28,7 +29,7 @@ export function planAktion(r) {
 export async function wendePresetAn(ctx, n, ziel, opt = {}) {
   const zielName = ziel?.spur_id ? (ctx.st?.projekt?.spuren ?? []).find((s) => s.id === ziel.spur_id)?.name ?? 'this track' : 'this target';
   const { r, graph, abgelehnt } = await planMitFrage((body) => ctx.holeJson('/presets/anwenden', body), { id: n.id, ziel }, { presetName: n.name, zielName, bestaetige: opt.bestaetige });
-  if (abgelehnt) { ctx.melde(`Not applied: ${graph} was not loaded`, true); return false; }
+  if (abgelehnt) { ctx.melde(`Not applied: ${deviceName(graph)} was not loaded`, true); return false; }
   const a = planAktion(r);
   if (a.fehler) { ctx.melde(a.text, true); return false; }
   if (a.hinweise.length) ctx.melde(`${n.name}: ${a.hinweise.join(' · ')}`, false);

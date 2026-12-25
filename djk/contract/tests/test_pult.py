@@ -895,7 +895,7 @@ def test_osc_rewrite_of_the_committed_file_is_a_noop():
 def test_osc_annotated_fields_equal_their_range_maximum():
     d = erzeuge_pult.laden()
     annotated = [(a, f) for a, f in osc_fields(json.loads(osc_text())) if "entity" in f]
-    assert len(annotated) == 68
+    assert len(annotated) >= 71   # none of the annotations of 2026-12-24 may get lost; a new message brings its own
     for address, f in annotated:
         expected = max(erzeuge_pult.range_max(d, n) for n in entity_names(f))
         assert f["bereich"][1] == expected, (address, f["name"])
@@ -908,13 +908,13 @@ def test_osc_template_expansion_equals_the_list():
     assert sorted(with_template) == ["fx_kanal", "fx_kanal_12", "fx_kanal_3", "graph_kanal", "graph_platz", "mitschnitt_abgriff"]
     for name, v in with_template.items():
         assert erzeuge_pult.osc_expand_template(d, v["template"]) == v["liste"], name
-    assert with_template["graph_platz"]["template"] == ["<place_strip>", "fx/3", "fx/4", "master", "strom/<instrument_stream>"]
+    assert with_template["graph_platz"]["template"] == ["<place_strip>", "fx/3", "fx/4", "master", "strom/<instrument_stream>", "<chain_slot>"]
 
 
 def test_osc_key_counts_and_groups():
     text = osc_text()
-    assert text.count('"entity":') == 68 and text.count('"template":') == 6
     doc = json.loads(text)
+    assert text.count('"entity":') == sum("entity" in f for _a, f in osc_fields(doc)) and text.count('"template":') == 6
     by_entity = {}
     for address, f in osc_fields(doc):
         if "entity" in f:
@@ -927,7 +927,7 @@ def test_osc_key_counts_and_groups():
     assert by_entity['"places.pad"'] == [("/k/schuss", "pad")]
     assert len(by_entity['"streams"']) == 7 and by_entity['"streams.alias"'] == [("/k/live/tasten", "strom")]
     assert len(by_entity['"inputs.midi_in_ports"']) == 5 and len(by_entity['"fenced.beat_units"']) == 2
-    assert len(by_entity['"pools.insert_hosts"']) == 4 and len(by_entity['"pools.arr_tracks"']) == 11
+    assert len(by_entity['"pools.insert_hosts"']) == 4 and len(by_entity['"pools.arr_tracks"']) == 12
     assert len(by_entity['["pools.arr_tracks", "pools.groups", "returns.arrangement"]']) == 2
     assert len(by_entity['["fenced.loop_cells", "machines.cells"]']) == 3
     assert by_entity['"rec_codes"'] == [("/k/rec/spur", "eingang")]

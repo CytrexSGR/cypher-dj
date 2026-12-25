@@ -57,13 +57,16 @@ class AnalyseBaender {
   };
   Sektion sek_[kBaender][kMaxSektionen];
   int n_sek_[kBaender];
-  double z_[kBaender][kMaxSektionen][2][2];  // [band][sektion][kanal][zustand], Direktform II transponiert
+  alignas(16) double z_[kBaender][kMaxSektionen][2][2];  // [band][section][state][channel], direct form II transposed; both channels run side by side
   Sektion ksek_[2];                          // K-Filter
-  double kz_[2][2][2];                       // K-Filter [sektion][kanal][zustand]
+  alignas(16) double kz_[2][2][2];           // K filter [section][state][channel]
   double summe_band_[kBaender];
   double summe_k_;
   float spitze_;
   int im_fenster_;                           // Samples im laufenden Fenster (0..47)
+  bool leer_;                                // every filter state is 0: silence in gives exactly 0 out, nothing to filter
+
+  void fenster_schliessen(int i, HuellenWerte* aus, int max_aus, int& geschrieben, bool& ueberlauf);
 };
 
 }  // namespace cypherdj::dsp

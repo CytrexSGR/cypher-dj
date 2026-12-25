@@ -66,6 +66,15 @@ test('LOAD puts the track on the other deck of the pair; a track outside the wor
   assert.equal(t.fenster.hidden, false, 'the window stays open: the next suggestion may be wanted too');
 });
 
+test('after a LOAD the LOAD keys of tracks that are not ready stay off', async () => {
+  const t = studio();
+  await t.oeffnen();
+  const [a, b] = [...t.zeilen()].map((z) => z.querySelector('[data-aktion="laden"]'));
+  a.click(); await fertig();
+  assert.equal(a.disabled, false, 'the ready one can be loaded again');
+  assert.equal(b.disabled, true, 'the one outside the working set stays off');
+});
+
 test('a load that is refused or answers with text is told in the window', async () => {
   const t = studio({ ladeAntwort: { ok: false, text: 'That track is not in the working set yet.' } });
   await t.oeffnen();

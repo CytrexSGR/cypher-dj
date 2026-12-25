@@ -33,9 +33,16 @@ export interface Bereich { name: string; routen(): Route[]; ereignis?(adresse: s
 // S17: what the proj Bereich may do with Baukasten graphs: the same checks as POST /graph, without the HTTP response
 export interface BkBruecke {
   geladen(): Record<string, string>;
-  setzeGraph(kanal: string, name: string, quelle: 'andreas' | 'cypher', opt?: { vorgaben?: boolean }): Promise<{ code: number; j: Record<string, unknown> }>;
+  // `zeilen`: control rows written once the graph is in place (the answer then carries `zeilen` {gesendet, abgelehnt})
+  setzeGraph(kanal: string, name: string, quelle: 'andreas' | 'cypher', opt?: { vorgaben?: boolean; zeilen?: { pfad: string; wert: number }[] }): Promise<{ code: number; j: Record<string, unknown> }>;
+  // samples of latency of a graph file (absent counts as 0): the order in which the slots of one effect chain are loaded
+  latenz?(name: string): number;
   autoAus(kanal: string): boolean;
   graphHash(name: string): string | null;
+  // the channels whose graph was taken off on purpose, with no load since (absent: every empty slot counts as taken off)
+  entleert?(): Set<string>;
+  // the server's map of loaded graphs as it was before the last core restart cleared it
+  vorNeustart?(): Readonly<Record<string, string>>;
   // S17: false while the page server has no kern (KernAnbindung.zustand 'suche'); absent counts as true
   kernDa?(): boolean;
 }
@@ -64,6 +71,7 @@ export interface BereichKontext {
   warteQuittung(id: number, abBeat?: number, bisEnde?: boolean, maxMs?: number, ersteGenuegt?: boolean): Promise<{ status: number; grund: string } | null>;
   quelle(): 'andreas' | 'cypher';
   kiGestoppt(): boolean;
+  abbruchZahl?(): number;   // how often Cypher's abort (/abbruch, Stop Cypher) has run; optional: absent in a test context
   verteile(ereignis: { a: string; f: unknown }): void;
   log(zeile: Record<string, unknown>): void;
   host?: HostBruecke;   // host learn: only the server provides it

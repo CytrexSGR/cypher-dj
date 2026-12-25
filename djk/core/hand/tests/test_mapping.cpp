@@ -187,6 +187,26 @@ FALL(stufen_nur_taste_an_stetigem_regler_2_bis_16) {
   PRUEFE(std::strstr(f.text, "0..1") != nullptr);
 }
 
+FALL(hold_only_taste_at_a_switch_or_a_0_to_1_control) {
+  auto m = std::make_unique<Mapping>();
+  Fehler f;
+  const std::string kopf = R"({"version":1,"geraet":"s","quelle_port":"q","ziel_port":"z","eintraege":[)";
+  auto e = [&](const char* ziel, const char* art, const char* extra) {
+    return kopf + R"({"nachricht":{"typ":"cc","kanal":1,"nr":60},"ziel":")" + ziel + R"(","art":")" + art + "\"" + extra + "}]}";
+  };
+  PRUEFE(lade(e("strom/5/bk/3", "taste", ",\"hold\":true").c_str(), tab(), m.get(), &f));
+  PRUEFE(m->eintrag[0].hold);
+  PRUEFE(lade(e("deck/1/kill/tief", "taste", ",\"hold\":true").c_str(), tab(), m.get(), &f));
+  PRUEFE(lade(e("deck/1/kill/tief", "taste", ",\"hold\":false").c_str(), tab(), m.get(), &f));
+  PRUEFE(!m->eintrag[0].hold);
+  // refused: not a boolean, wrong art, together with stufen, a control that is not 0..1, a target that is no control
+  PRUEFE(!lade(e("strom/5/bk/3", "taste", ",\"hold\":1").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::feld_typ);
+  PRUEFE(!lade(e("strom/5/bk/3", "absolut", ",\"hold\":true").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+  PRUEFE(!lade(e("strom/5/bk/3", "taste", ",\"hold\":true,\"stufen\":3").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+  PRUEFE(!lade(e("deck/1/fader", "taste", ",\"hold\":true").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+  PRUEFE(!lade(e("deck/1/play", "taste", ",\"hold\":true").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+}
+
 FALL(faktor_nur_an_reglern_absolut_oder_relativ_0_25_bis_8) {
   auto m = std::make_unique<Mapping>();
   Fehler f;

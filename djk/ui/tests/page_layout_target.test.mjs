@@ -63,8 +63,9 @@ test('the target page: places, bank row, band and the bank switch', { skip: !CHR
     for (const p of hinten) assert.equal(await sichtbar(p), false, `place ${p} of the other bank is not shown`);
     if (bilder) { fs.mkdirSync(bilder, { recursive: true }); await s.b.bild(path.join(bilder, 'target-abcd.png')); }
 
+    const felder = `localStorage.getItem('djk-place-fields')`, bank = (n) => JSON.stringify(t.pultPageBanks[n]);
     await s.b.klick('[data-bank-taste="1"]');
-    await bis(s, `localStorage.getItem('djk-place-bank')`, (v) => v === '1');
+    await bis(s, felder, (v) => v === bank(1));
     for (const p of t.pultPageBanks[1]) assert.equal(await sichtbar(p), true, `place ${p} of the second bank is shown after the key`);
     for (const p of t.pultPageBanks[0]) assert.equal(await sichtbar(p), false, `place ${p} of the first bank is hidden after the key`);
     assert.equal(await zaehle('[data-bank-chip]'), t.pultPageBanks[0].length, 'the chips now name the places of the first bank');
@@ -74,9 +75,10 @@ test('the target page: places, bank row, band and the bank switch', { skip: !CHR
     await bis(s, `document.querySelectorAll('.platzkopf').length`, (v) => v === nichtFest.length, 20000);
     assert.equal(await sichtbar(t.pultPageBanks[1][0]), true, 'the stored bank is shown after a reload');
 
-    await s.b.klick('[data-bank-chip]');   // a chip of a place that is not shown brings its bank back
-    await bis(s, `localStorage.getItem('djk-place-bank')`, (v) => v === '0');
-    assert.equal(await sichtbar(t.pultPageBanks[0][0]), true, 'a chip shows the bank of its place');
+    await s.b.klick('[data-bank-chip]');   // a chip of a place that is not shown brings that one place into the field of its partner
+    await bis(s, felder, (v) => v === JSON.stringify([t.pultPageBanks[0][0], ...t.pultPageBanks[1].slice(1)]));
+    assert.equal(await sichtbar(t.pultPageBanks[0][0]), true, 'a chip shows its place');
+    assert.equal(await sichtbar(t.pultPageBanks[1][1]), true, 'the other fields stay');
 
     const fehler = s.b.konsole.filter((k) => k.typ === 'error' || k.typ === 'exception').map((k) => k.text);
     if (fehler.length) process.stdout.write(`# console errors under the target table (not judged): ${[...new Set(fehler)].slice(0, 6).join(' | ')}\n`);
@@ -100,14 +102,15 @@ test('the target page with a live set of nine places: bodies follow the shown ba
     const vornKoerper = await masse(koerper(vorn[0])), vornKopf = await masse(kopf(vorn[0]));
     assert.ok(vornKoerper && vornKopf, 'the body and the head of the first field are shown');
     assert.equal(await masse(koerper(hinten[0])), null, 'the body of the other bank is hidden');
+    const felder = `localStorage.getItem('djk-place-fields')`;
     await s.b.klick('[data-bank-taste="1"]');
-    await bis(s, `localStorage.getItem('djk-place-bank')`, (v) => v === '1');
+    await bis(s, felder, (v) => v === JSON.stringify(hinten));
     assert.deepEqual(await masse(koerper(hinten[0])), vornKoerper, 'field 1 shows the body of the place of the other bank');
     assert.deepEqual(await masse(kopf(hinten[0])), vornKopf);
     assert.equal(await masse(koerper(vorn[0])), null);
     if (bilder) { if (!(await s.w(`document.body.classList.contains('lib-zu')`))) await s.b.klick('#schublade'); await s.b.bild(path.join(bilder, 'target-efgh-live.png')); }
     await s.b.klick('[data-bank-taste="0"]');
-    await bis(s, `localStorage.getItem('djk-place-bank')`, (v) => v === '0');
+    await bis(s, felder, (v) => v === JSON.stringify(vorn));
     assert.ok(await masse(koerper(vorn[0])), 'back on the first bank');
     if (bilder) await s.b.bild(path.join(bilder, 'target-abcd-live.png'));
   } finally { await s.stoppe(); }

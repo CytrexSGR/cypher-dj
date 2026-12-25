@@ -8,6 +8,7 @@ import { stapel } from './support/media_library.mjs';
 import { ruf, CYPHER } from './support/proj_stack.mjs';
 
 const HASH = 'b'.repeat(64);
+const ZEILEN = BK_KANAELE.filter((d) => (d.slot ?? 1) === 1).length;   // bkLage without anything in a further chain slot
 const acht = (x) => Array(8).fill(x);
 const alle = (x) => Array(64).fill(x);
 // the kern mirror (KernLage) holds core rows: a stream's knobs live under strom/<n>/bk/<k>, never under the page alias erz/<n>
@@ -115,7 +116,7 @@ test('S17 T3.6 bkLage compares saved and live per channel', async (t) => {
   await s.bkMerken({}, 'andreas');
   const zeile = (j, kanal) => j.kanaele.find((x) => x.kanal === kanal);
   let j = s.bkLage().j;
-  assert.equal(j.kanaele.length, BK_KANAELE.length, 'every table row present');
+  assert.equal(j.kanaele.length, ZEILEN, 'every table row present; a further chain slot only when something is saved or loaded there');
   assert.equal(zeile(j, 'erz/2').gleich, true);
   assert.equal(zeile(j, 'erz/2').gespeichert, 'juno-pad-dyn'); assert.equal(zeile(j, 'erz/2').live, 'juno-pad-dyn');
   ist(s, 'strom/2/bk/3', 0.2);
@@ -150,7 +151,7 @@ test('S17 T3.8 routes answer like the session methods; a foreign origin is refus
   assert.deepEqual(await ruf(url, 'GET', '/proj/bk'), { code: 409, j: { fehler: 'kein_projekt', text: GRUND_TEXT.kein_projekt } });
   assert.equal((await ruf(url, 'POST', '/proj/neu', { name: 'B' })).code, 200);
   const l = await ruf(url, 'GET', '/proj/bk');
-  assert.equal(l.code, 200); assert.equal(l.j.kanaele.length, BK_KANAELE.length); assert.deepEqual(l.j.gespeichert, []);
+  assert.equal(l.code, 200); assert.equal(l.j.kanaele.length, ZEILEN); assert.deepEqual(l.j.gespeichert, []);
   const m = await ruf(url, 'POST', '/proj/bk/merken', {});
   assert.deepEqual([m.code, m.j.fehler, m.j.text], [409, 'bk_nichts_geladen', GRUND_TEXT.bk_nichts_geladen]);
   const c = await ruf(url, 'POST', '/proj/bk/merken', {}, CYPHER);

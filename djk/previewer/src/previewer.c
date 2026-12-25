@@ -450,6 +450,15 @@ static int name_gueltig(const char* n) {
   return 1;
 }
 
+// The server has ended (stopped, restarted, PipeWire gone): no callback runs any more, and the process would keep answering on its port and
+// holding its JACK name. Ending lets the caller start a new one.
+static void server_gone(void* arg) {
+  (void)arg;
+  static const char text[] = "the JACK server is gone, the previewer ends\n";
+  if (write(2, text, sizeof text - 1) < 0) { /* nothing left to report to */ }
+  _exit(1);
+}
+
 int main(int argc, char** argv) {
   const char* inst = cdj_instanz();
   if (cdj_instanz_k(inst) < 0) { fprintf(stderr, "CYPHERDJ_INSTANZ='%s' ungültig\n", inst); return 2; }
@@ -506,6 +515,7 @@ int main(int argc, char** argv) {
   aus[1] = jack_port_register(cl, "aus_R", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput, 0);
   jack_set_process_callback(cl, process, NULL);
   jack_set_xrun_callback(cl, on_xrun, NULL);
+  jack_on_shutdown(cl, server_gone, NULL);
   if (jack_activate(cl)) return 1;
   mlockall(MCL_CURRENT);
   for (int k = 0; k < 2 && ausgang; k++)

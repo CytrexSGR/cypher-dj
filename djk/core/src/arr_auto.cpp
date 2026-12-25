@@ -295,6 +295,23 @@ void Arrangement::auto_send(int m) {
   send_spielte_ = status_ == ArrStatus::spielt;
 }
 
+// The value the lane of a track's field 0..3 plays at Kern sample s, for a sender that decides ahead of the block (external instruments). false: no lane speaks there: no lane on
+// the field, the transport does not run at s, or the hand has taken the field over. s + 1: a note on the beat a lane jumps at is judged by the new value, whatever the rounding of
+// its sample. A fresh cursor, the mixer's keeps its place. Callback thread: no allocation.
+bool Arrangement::auto_wert_bei(int spur, int feld, const Karte& k, int64_t s, float& wert) const noexcept {
+  if (!snap_ || spur < 0 || spur >= ARR_SPUREN || feld < 0 || feld >= AUTO_FELDER || auto_ueber_[spur][feld]) return false;
+  const ArrAutoLane* l = feld_lane(snap_->spur[spur], feld);
+  if (!l) return false;
+  double p;
+  if (status_ == ArrStatus::spielt) p = projekt_beat_bei(k, s + 1);
+  else if (status_ == ArrStatus::wartet && s >= start_s_) p = start_beat_ + k.beat_at(static_cast<double>(s + 1)) - k.beat_at(static_cast<double>(start_s_));
+  else return false;
+  AutoLane al(l->p, l->n);
+  al.neu_suchen(p);
+  wert = al.wert_bei(p);
+  return true;
+}
+
 // sampler A2: one device lane value at an arbitrary project beat, on fresh cursors (the Arrangement's own cursors keep their place).
 bool arr_geraet_lane_wert(const ArrSpur& sp, int param, double beat, float* wert, bool* relativ) noexcept {
   const ArrAutoLane* a = geraet_lane(sp, param);

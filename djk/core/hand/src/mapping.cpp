@@ -209,6 +209,14 @@ bool art_passt(const Eintrag& e, const stellwerk::ReglerTabelle& tab, std::strin
   switch (e.ziel_art) {
     case ZielArt::regler: {
       const stellwerk::KurvenTyp k = tab.def(e.regler).kurve.typ;
+      if (e.hold) {   // on and off are the whole range: a switch, or a continuous control whose value is its position (bk rows)
+        const stellwerk::ReglerDef& d = tab.def(e.regler);
+        if (!e.schalter && (k != stellwerk::KurvenTyp::linear || d.min != 0.0f || d.max != 1.0f || d.db || d.ganzzahlig)) {
+          *warum = "hold only at switches and continuous controls with the range 0..1";
+          return false;
+        }
+        return true;
+      }
       if (e.stufen > 0) {
         // stufen: a button cycles a continuous control through N positions. The step arithmetic works on the position
         // 0..1, so it needs a control whose value is that position: range 0..1, linear default curve (bk rows).
@@ -333,8 +341,9 @@ bool eintrag_lesen(Pruefung& p, const Wert& v, const stellwerk::ReglerTabelle& t
   e->zeile = v.zeile;
   if (v.art != Wert::objekt) return p.fehl(FehlerArt::feld_typ, v.zeile, "Eintrag muss ein Objekt sein");
   // name: free text of the page server (a controller macro's label); the core ignores it
-  static const char* const F[] = {"nachricht", "ziel", "art", "kodierung", "kurve", "kill_unter_min", "quant", "stufen", "ziele", "name", "faktor", "endlos"};
-  if (!p.nur_felder(v, F, 12)) return false;
+  static const char* const F[] = {"nachricht", "ziel", "art", "kodierung", "kurve", "kill_unter_min", "quant", "stufen", "ziele", "name", "faktor", "endlos",
+                                  "hold"};
+  if (!p.nur_felder(v, F, 13)) return false;
   const Wert* n = p.pflicht(v, "nachricht", Wert::objekt);
   if (!n || !p.nachricht(*n, &e->nachricht)) return false;
   const Wert* ziel = p.pflicht(v, "ziel", Wert::text);
@@ -372,6 +381,13 @@ bool eintrag_lesen(Pruefung& p, const Wert& v, const stellwerk::ReglerTabelle& t
     if (e->ziel_art != ZielArt::regler)
       return p.fehl(FehlerArt::falsche_art, st->zeile, std::string("stufen nur an Reglern (Ziel ") + e->ziel + ")");
     e->stufen = static_cast<uint8_t>(n);
+  }
+  // hold: a button or pad that holds a switch or a 0..1 control at 1 while it is down; read before art_passt, which lets a taste at such a control pass
+  if (const Wert::Feld* h = v.feld("hold")) {
+    if (h->wert.art != Wert::wahr_falsch) return p.fehl(FehlerArt::feld_typ, h->wert.zeile, "\"hold\" muss true oder false sein");
+    if (h->wert.b && (e->ziel_art != ZielArt::regler || e->art != Art::taste || e->stufen > 0))
+      return p.fehl(FehlerArt::falsche_art, h->zeile, std::string("\"hold\" only on a control with art taste and without stufen (target ") + e->ziel + ")");
+    e->hold = h->wert.b;
   }
   // faktor: 0.25..8 for an endless encoder (art absolut or relativ at a regler); default 1
   if (const Wert::Feld* fk = v.feld("faktor")) {

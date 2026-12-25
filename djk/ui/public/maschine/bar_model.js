@@ -30,11 +30,11 @@ export const seitenZahl = (L) => Math.min(8, Math.ceil(L / 16));
 
 // ---- trigs ------------------------------------------------------------------------------------------------------------
 
-// The first note on a step (earliest beat, then array order) is the trig.
-function trigNoten(zelle, L) {
+// The first note on a step (earliest beat, then array order) is the trig. With `ton` only the notes of that pitch count (one drum lane).
+function trigNoten(zelle, L, ton) {
   const karte = new Map(), sb = schrittBeats(zelle);
   for (const n of zelle?.noten || []) {
-    if (!(n.beat >= 0)) continue;
+    if (!(n.beat >= 0) || (ton !== undefined && n.ton !== ton)) continue;
     const i = schrittVon(n.beat, sb);
     if (i >= L) continue;
     const alt = karte.get(i);
@@ -43,10 +43,10 @@ function trigNoten(zelle, L) {
   return karte;
 }
 
-export function trigsAusZelle(zelle, L) {
+export function trigsAusZelle(zelle, L, ton) {
   const len = laengeSchritte(zelle, L);
   const aus = Array.from({ length: len }, () => null);
-  for (const [i, n] of trigNoten(zelle, len)) {
+  for (const [i, n] of trigNoten(zelle, len, ton)) {
     const t = { ton: n.ton, vel: n.vel, laenge: n.laenge, note: n };
     if (n.chance !== undefined) t.chance = n.chance;
     if (n.bed !== undefined) t.bed = n.bed;
@@ -56,7 +56,7 @@ export function trigsAusZelle(zelle, L) {
   return aus;
 }
 
-function wendeFelder(note, felder) {
+export function wendeFelder(note, felder) {
   const n = { ...note };
   if ('ton' in felder) n.ton = klemme(Math.round(felder.ton), 0, 127);
   if ('vel' in felder) n.vel = klemme(Math.round(felder.vel), 1, 127);
@@ -82,11 +82,11 @@ function wendeFelder(note, felder) {
 
 // felder null removes every note of step i; otherwise the trig is updated (id and unknown fields kept) or added at beat i * step of the cell.
 // An invalid `bed` is ignored (field left as it was).
-export function setzeTrig(zelle, i, felder, vorgabe) {
+export function setzeTrig(zelle, i, felder, vorgabe, ton) {
   const noten = zelle?.noten || [], sb = schrittBeats(zelle);
-  const aufSchritt = (n) => n.beat >= 0 && schrittVon(n.beat, sb) === i;
+  const aufSchritt = (n) => n.beat >= 0 && schrittVon(n.beat, sb) === i && (ton === undefined || n.ton === ton);
   if (felder === null) return { ...zelle, noten: noten.filter((n) => !aufSchritt(n)) };
-  const trig = trigNoten(zelle, Infinity).get(i);
+  const trig = trigNoten(zelle, Infinity, ton).get(i);
   if (trig) return { ...zelle, noten: noten.map((n) => (n === trig ? wendeFelder(n, felder) : n)) };
   const basis = { beat: i * sb, ...trigVorgabe(zelle), ...(vorgabe || {}) };
   return { ...zelle, noten: [...noten, wendeFelder(basis, felder)] };
@@ -95,6 +95,16 @@ export function setzeTrig(zelle, i, felder, vorgabe) {
 // ---- panel pages ------------------------------------------------------------------------------------------------------
 
 const SEITEN = { SRC: ['src'], FLTR: ['fltr', 'filter'], AMP: ['amp'], FX: ['fx'], MOD: ['mod'] };
+// The box of a section on a page with another name (Main, East, Operators), by what the section is called. Everything else makes the sound: SRC.
+const SECTION_BOX = [['FLTR', /filter|vcf/], ['AMP', /\bamp|\bout\b|output|master|\bgate\b/], ['FX', /\bfx\b|chorus|delay|echo|reverb|phaser/],
+  ['MOD', /lfo|\bmod|\benv|envelope|motion|velocity|chaos|drift|\bfunc|\bs&h/]];
+const boxOfSection = (s) => { const name = `${s.title ?? s.id ?? ''}`.toLowerCase(); return SECTION_BOX.find(([, rx]) => rx.test(name))?.[0] ?? 'SRC'; };
+// the choices of a control that is picked instead of turned (a selector, a switch), or null
+const wahlVon = (c) => (c.type === 'switch' ? ['OFF', 'ON'] : c.type === 'selector' && c.options?.length > 1 ? c.options : null);
+const istRegler = (c) => c.type === 'knob' || c.type === 'fader';
+/** The controls of a section one by one: an XY field is two knobs (its label names both, "Cutoff / Depth"). */
+export const einzelRegler = (s) => (s.controls || []).flatMap((c) => (c.type !== 'xy' ? [c] : ['x', 'y'].map((a, i) => ({
+  type: 'knob', label: String(c.label ?? '').split('/')[i]?.trim() || undefined, bind: c.bind?.[a], format: c[`${a}format`] }))));
 const reglerNr = (c) => {
   const m = /^k(\d+)$/.exec(c?.bind?.param ?? '');
   return m ? +m[1] : null;
@@ -107,43 +117,65 @@ export function seitenAusPanel(panel, regler, namen) {
   const reg = regler || {};
   const seiten = panel.pages || [];
   const eintrag = (c, nr) => {
-    const r = reg[nr] ?? reg['k' + nr];
+    const r = reg[nr] ?? reg['k' + nr], wahl = wahlVon(c);
+    // a choice sits at i / (n - 1); its default in the panel is an index
+    const start = wahl && typeof c.default === 'number' ? c.default / (wahl.length - 1) : 0.5;
     return {
       nr,
       name: c.label ?? namen?.['k' + nr] ?? namen?.[nr] ?? 'Param ' + nr,
       rastet: r?.rastet === 1,
-      vorgabe: r?.vorgabe ?? 0.5,
+      vorgabe: r?.vorgabe ?? start,
+      ...(wahl ? { wahl } : {}),
+      ...(c.mitte_aus ? { mitteAus: true } : {}),
     };
   };
-  for (const [key, namenListe] of Object.entries(SEITEN)) {
-    const ids = new Set(seiten
-      .filter((p) => namenListe.includes(String(p.id).toLowerCase()) || namenListe.includes(String(p.title ?? '').toLowerCase()))
-      .map((p) => p.id));
-    if (!ids.size) continue;
-    for (const s of panel.sections || []) {
-      if (!ids.has(s.page)) continue;
-      for (const c of s.controls || []) {
-        if (c.type !== 'knob' && c.type !== 'fader') continue;
-        const nr = reglerNr(c);
-        if (nr === null) continue;   // every knob of a named page (rule 4: no live knob is left out; takt-stimme FLTR has ten)
-        aus[key].push(eintrag(c, nr));
+  const gesehen = new Set(), sektionVon = new Map(), sections = panel.sections || [];
+  const nimm = (key, s, c, nr) => { const e = eintrag(c, nr); gesehen.add(nr); sektionVon.set(e, s); aus[key].push(e); };
+  const setze = (key, s) => {
+    for (const c of einzelRegler(s)) {
+      const nr = istRegler(c) || wahlVon(c) ? reglerNr(c) : null;
+      if (nr === null || gesehen.has(nr)) continue;   // every control of a page (rule 4: no live knob is left out; takt-stimme FLTR has ten)
+      nimm(key, s, c, nr);
+    }
+  };
+  // two sections of one box with the same word (the Rate of LFO, LFO 2 and Chaos): their knobs carry the name of the section
+  const trenne = () => {
+    for (const liste of Object.values(aus)) {
+      const mitWort = new Map();   // name -> the sections that use it in this box
+      for (const e of liste) mitWort.set(e.name, new Set(mitWort.get(e.name)).add(sektionVon.get(e)));
+      const doppelt = new Set([...mitWort.values()].filter((x) => x.size > 1).flatMap((x) => [...x]));
+      for (const e of liste) {
+        const s = sektionVon.get(e), titel = String(s?.title ?? '').split(' / ')[0];
+        if (titel && doppelt.has(s) && !e.name.toLowerCase().startsWith(titel.toLowerCase())) e.name = `${titel} ${e.name}`;
       }
     }
+  };
+  const seiteVon = new Map();   // page id -> box
+  for (const [key, namenListe] of Object.entries(SEITEN)) {
+    for (const p of seiten) if (namenListe.includes(String(p.id).toLowerCase()) || namenListe.includes(String(p.title ?? '').toLowerCase())) seiteVon.set(p.id, key);
+  }
+  const knoepfeZahl = sections.reduce((n, s) => n + einzelRegler(s).filter((c) => istRegler(c) && reglerNr(c) !== null).length, 0);
+  const keys = Object.keys(SEITEN), JE_SEITE = 8;
+  // A panel with some of the five page names, or with more knobs than five pages of eight: a section on any other page goes into the box its name
+  // says (a big synthesizer has Main, Mod and FX: its oscillators, filter and envelopes stand on Main).
+  if (seiteVon.size || knoepfeZahl > keys.length * JE_SEITE) {
+    for (const s of sections) if (!seiteVon.has(s.page)) setze(boxOfSection(s), s);
+    for (const s of sections) if (seiteVon.has(s.page)) setze(seiteVon.get(s.page), s);
+    trenne();
+    return aus;
   }
   // A panel without any of the five page names (bass-acid, drums-808, an automatic panel without pages): its knobs in panel order, eight per page.
-  if (Object.values(aus).every((l) => !l.length)) {
-    const keys = Object.keys(SEITEN), alle = [], gesehen = new Set();
-    for (const s of panel.sections || []) {
-      for (const c of s.controls || []) {
-        if (c.type !== 'knob' && c.type !== 'fader') continue;
-        const nr = reglerNr(c);
-        if (nr === null || gesehen.has(nr)) continue;
-        gesehen.add(nr);
-        alle.push(eintrag(c, nr));
-      }
+  // A selector or switch takes none of the eight places: it goes to the page of the knob before it.
+  let knoepfe = 0, seite = keys[0];
+  for (const s of sections) {
+    for (const c of einzelRegler(s)) {
+      const nr = istRegler(c) || wahlVon(c) ? reglerNr(c) : null;
+      if (nr === null || gesehen.has(nr)) continue;
+      if (istRegler(c)) seite = keys[Math.floor(knoepfe++ / JE_SEITE)];
+      nimm(seite, s, c, nr);
     }
-    alle.slice(0, keys.length * 8).forEach((e, i) => aus[keys[Math.floor(i / 8)]].push(e));
   }
+  trenne();
   return aus;
 }
 

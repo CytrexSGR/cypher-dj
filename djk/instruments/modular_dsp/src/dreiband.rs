@@ -527,6 +527,16 @@ impl Dreiband {
     /// The device slept `n` samples of silence (the stage was idle): the first `STILLE_LAUF` samples run for real (the filter histories
     /// are at rest after that), the followers move on in closed form for the rest. A bypassed block (`mix` 0) has nothing to advance.
     pub fn nach_stille(&mut self, n: u64) {
+        self.nach(n, STILLE_LAUF);
+    }
+
+    /// The voice rest of an instrument: the block ran on silence for the whole hold before it was skipped, so its filters are at rest
+    /// and only the followers move on, in closed form. O(1), the waking block costs a normal block.
+    pub(crate) fn nach_ruhe(&mut self, n: u64) {
+        self.nach(n, 0);
+    }
+
+    fn nach(&mut self, n: u64, lauf_max: u64) {
         let Some(w) = self.werte else { return };
         if self.w == 0.0 && w.mix == 0.0 {
             return;
@@ -540,7 +550,7 @@ impl Dreiband {
             p[AN1 + i] = w.an[i];
             p[G1 + i] = w.g[i] as f32;
         }
-        let lauf = n.min(STILLE_LAUF);
+        let lauf = n.min(lauf_max);
         for _ in 0..lauf {
             self.schritt(0.0, 0.0, &p);
         }

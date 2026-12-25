@@ -1,0 +1,3 @@
+/* The GRAB key of a place head (grab.js). Its menu has the look of the BEAT menu (drum_pattern.css). Place only. */
+.platzgrab { flex: 0 0 auto; }
+.platzgrab[hidden] { display: none; }

@@ -1,0 +1,356 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-grain-cloud"
+ },
+ "title": "Grain Cloud",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "catch",
+    "grain",
+    "pitch"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "catch",
+   "title": "CATCH",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "freeze",
+     "type": "switch",
+     "label": "Freeze",
+     "bind": {
+      "param": "k1"
+     },
+     "default": 0.0
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.8
+    },
+    {
+     "id": "smear",
+     "type": "knob",
+     "label": "Smear",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "fade",
+     "type": "knob",
+     "label": "Fade",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "s"
+    }
+   ],
+   "schema": "fx-grain-cloud.catch"
+  },
+  {
+   "id": "grain",
+   "title": "GRAINS",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "size",
+     "type": "knob",
+     "label": "Size",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "ms",
+     "default": 0.5,
+     "wirkt": {
+      "eine": [
+       {
+        "ueber": [
+         "freeze",
+         0.5
+        ]
+       },
+       {
+        "ueber": [
+         "smear",
+         0.01
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Heard while Freeze is on or Smear is up"
+    },
+    {
+     "id": "density",
+     "type": "knob",
+     "label": "Density",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "/s",
+     "wirkt": {
+      "eine": [
+       {
+        "ueber": [
+         "freeze",
+         0.5
+        ]
+       },
+       {
+        "ueber": [
+         "smear",
+         0.01
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Heard while Freeze is on or Smear is up"
+    },
+    {
+     "id": "pos",
+     "type": "knob",
+     "label": "Position",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "s",
+     "wirkt": {
+      "eine": [
+       {
+        "ueber": [
+         "freeze",
+         0.5
+        ]
+       },
+       {
+        "ueber": [
+         "smear",
+         0.01
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Heard while Freeze is on or Smear is up"
+    },
+    {
+     "id": "spray",
+     "type": "knob",
+     "label": "Spray",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.3,
+     "wirkt": {
+      "eine": [
+       {
+        "ueber": [
+         "freeze",
+         0.5
+        ]
+       },
+       {
+        "ueber": [
+         "smear",
+         0.01
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Heard while Freeze is on or Smear is up"
+    },
+    {
+     "id": "reverse",
+     "type": "knob",
+     "label": "Reverse",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.0,
+     "wirkt": {
+      "eine": [
+       {
+        "ueber": [
+         "freeze",
+         0.5
+        ]
+       },
+       {
+        "ueber": [
+         "smear",
+         0.01
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Heard while Freeze is on or Smear is up"
+    },
+    {
+     "id": "stereo",
+     "type": "knob",
+     "label": "Stereo",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.6,
+     "wirkt": {
+      "eine": [
+       {
+        "ueber": [
+         "freeze",
+         0.5
+        ]
+       },
+       {
+        "ueber": [
+         "smear",
+         0.01
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Heard while Freeze is on or Smear is up"
+    }
+   ],
+   "schema": "fx-grain-cloud.grain"
+  },
+  {
+   "id": "pitch",
+   "title": "PITCH AND SPACE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "pitch",
+     "type": "selector",
+     "label": "Pitch",
+     "bind": {
+      "param": "k6"
+     },
+     "options": [
+      "-2 oct",
+      "-1 oct",
+      "-4th",
+      "Unison",
+      "+5th",
+      "+1 oct",
+      "+oct 5th",
+      "+2 oct"
+     ],
+     "default": 3,
+     "span": 2,
+     "wirkt": {
+      "eine": [
+       {
+        "ueber": [
+         "freeze",
+         0.5
+        ]
+       },
+       {
+        "ueber": [
+         "smear",
+         0.01
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Heard while Freeze is on or Smear is up"
+    },
+    {
+     "id": "space",
+     "type": "knob",
+     "label": "Space",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.35,
+     "wirkt": {
+      "eine": [
+       {
+        "ueber": [
+         "freeze",
+         0.5
+        ]
+       },
+       {
+        "ueber": [
+         "smear",
+         0.01
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Heard while Freeze is on or Smear is up"
+    },
+    {
+     "id": "tone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "hz",
+     "default": 0.5,
+     "wirkt": {
+      "eine": [
+       {
+        "ueber": [
+         "freeze",
+         0.5
+        ]
+       },
+       {
+        "ueber": [
+         "smear",
+         0.01
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Heard while Freeze is on or Smear is up"
+    },
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.0,
+     "wirkt": {
+      "ueber": [
+       "smear",
+       0.01
+      ]
+     },
+     "wirkt_text": "Feedback records the cloud again: needs Smear, and nothing is recorded while frozen"
+    }
+   ],
+   "schema": "fx-grain-cloud.pitch"
+  }
+ ]
+}

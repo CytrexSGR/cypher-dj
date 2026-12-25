@@ -103,6 +103,17 @@ struct KitLeser {
     const double m = std::fabs(rate) * f;
     const double rest = rate > 0.0 ? (static_cast<double>(b) - ph) / m : (ph - static_cast<double>(a)) / m + 1.0;
     laenge = t + (rest > 0.0 ? static_cast<int64_t>(std::ceil(rest)) : 0);
+    if (!beschl_an || rest <= 0.0) return;
+    // With accelerate, `rest` is what the factor bes still has to sum up to, not a number of samples. A gliding bend covers less on the way:
+    // add that back, then solve for the samples k (factor still gliding up to kg samples from here, constant afterwards).
+    const double g = static_cast<double>(gleit > 0 ? gleit : 0);
+    const double x = std::max(rest + (bend_ziel - bend) / f * g * (bes / 2.0 + (bes != bes_ziel ? bes_d * g / 6.0 : 0.0)), 0.0);
+    double k = x / bes;
+    if (bes != bes_ziel) {
+      const double kg = (bes_ziel - bes) / bes_d, bis_dahin = bes * kg + bes_d * kg * kg / 2.0;
+      k = x <= bis_dahin ? (std::sqrt(std::max(bes * bes + 2.0 * bes_d * x, 0.0)) - bes) / bes_d : kg + (x - bis_dahin) / bes_ziel;
+    }
+    laenge = t + static_cast<int64_t>(std::ceil(k)) + 2;   // as in setze_beschleunigung: the position test in schritt() ends the voice exactly
   }
 
   // Amplitude envelope with decay (call right after starte(), before the first schritt()): attack and release in output samples, the decay

@@ -246,3 +246,13 @@ test('the default liveness check knows pid units: our own pid lives, a dead pid 
   fs.writeFileSync(path.join(m, 'PIONEER', 'cdj-lock'), JSON.stringify({ unit: `pid:${tot}` }));
   sperre(m, `pid:${process.pid}`)();
 });
+
+test('a leftover lock that names the own unit is stale: systemd runs one instance per unit name', () => {
+  const m = neuerOrdner();
+  const unit = 'cypherdj-cdj-lauf-stick-a';
+  sperre(m, unit, () => true);                       // never released: the stick was pulled
+  const frei = sperre(m, unit, () => true);           // the next run has the same unit name, and that unit is alive (it is us)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(m, 'PIONEER', 'cdj-lock'), 'utf8')).unit, unit);
+  frei();
+  assert.equal(fs.existsSync(path.join(m, 'PIONEER', 'cdj-lock')), false);
+});

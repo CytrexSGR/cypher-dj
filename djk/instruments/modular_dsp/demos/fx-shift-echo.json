@@ -1,0 +1,1149 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-shift-echo",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Time",
+  "2": "Feedback",
+  "3": "Shift",
+  "4": "Mix",
+  "5": "Ring",
+  "6": "Ring freq",
+  "7": "Low cut",
+  "8": "High cut",
+  "9": "Drive",
+  "10": "Duck",
+  "11": "Split"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "time",
+   "art": "regler",
+   "nr": 1,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "feedback",
+   "art": "regler",
+   "nr": 2,
+   "min": 0,
+   "max": 0.97,
+   "mitte": 0.6
+  },
+  {
+   "id": "shift",
+   "art": "regler",
+   "nr": 3,
+   "min": -1,
+   "max": 1
+  },
+  {
+   "id": "mix",
+   "art": "regler",
+   "nr": 4,
+   "min": 0,
+   "max": 1,
+   "mitte": 0.333333
+  },
+  {
+   "id": "ring",
+   "art": "regler",
+   "nr": 5,
+   "min": -1,
+   "max": 1
+  },
+  {
+   "id": "ring_pos",
+   "art": "regler",
+   "nr": 5,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "ringf",
+   "art": "regler",
+   "nr": 6,
+   "min": 20,
+   "max": 4000,
+   "log": 1,
+   "mitte": 300
+  },
+  {
+   "id": "lowcut",
+   "art": "regler",
+   "nr": 7,
+   "min": 20,
+   "max": 1500,
+   "log": 1,
+   "mitte": 150
+  },
+  {
+   "id": "highcut",
+   "art": "regler",
+   "nr": 8,
+   "min": 500,
+   "max": 16000,
+   "log": 1,
+   "mitte": 4500
+  },
+  {
+   "id": "drive",
+   "art": "regler",
+   "nr": 9,
+   "min": 0,
+   "max": 24,
+   "mitte": 6
+  },
+  {
+   "id": "drive_ag",
+   "art": "regler",
+   "nr": 9,
+   "min": 1,
+   "max": 0.063096,
+   "log": 1,
+   "mitte": 0.501187
+  },
+  {
+   "id": "duck",
+   "art": "regler",
+   "nr": 10,
+   "min": 0,
+   "max": 1,
+   "mitte": 0.3
+  },
+  {
+   "id": "split",
+   "art": "regler",
+   "nr": 11,
+   "min": -1,
+   "max": 1
+  },
+  {
+   "id": "tw",
+   "art": "wahl",
+   "n": 7,
+   "blende": 5
+  },
+  {
+   "id": "beat0",
+   "art": "konst",
+   "wert": 0.125
+  },
+  {
+   "id": "beat1",
+   "art": "konst",
+   "wert": 0.25
+  },
+  {
+   "id": "beat2",
+   "art": "konst",
+   "wert": 0.5
+  },
+  {
+   "id": "beat3",
+   "art": "konst",
+   "wert": 0.75
+  },
+  {
+   "id": "beat4",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "beat5",
+   "art": "konst",
+   "wert": 1.5
+  },
+  {
+   "id": "beat6",
+   "art": "konst",
+   "wert": 2.0
+  },
+  {
+   "id": "s2",
+   "art": "mul"
+  },
+  {
+   "id": "s3",
+   "art": "mul"
+  },
+  {
+   "id": "hz_base",
+   "art": "mul",
+   "b": 500
+  },
+  {
+   "id": "split2",
+   "art": "mul"
+  },
+  {
+   "id": "split_neg2",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "split_flat",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "side_l",
+   "art": "add"
+  },
+  {
+   "id": "hz_l",
+   "art": "mul"
+  },
+  {
+   "id": "split_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "side_r",
+   "art": "add"
+  },
+  {
+   "id": "hz_r",
+   "art": "mul"
+  },
+  {
+   "id": "ringosc",
+   "art": "sinus"
+  },
+  {
+   "id": "ring_amt",
+   "art": "mul"
+  },
+  {
+   "id": "ring_half",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "ring_side",
+   "art": "add",
+   "b": 0.5
+  },
+  {
+   "id": "ring_side_n",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "ring_drop",
+   "art": "mul"
+  },
+  {
+   "id": "ring_keep",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "ring_side_g",
+   "art": "wahl",
+   "n": 3,
+   "modus": 1
+  },
+  {
+   "id": "ring_side_g_k0",
+   "art": "konst",
+   "wert": 0.4
+  },
+  {
+   "id": "ring_side_g_k1",
+   "art": "konst",
+   "wert": 1.4
+  },
+  {
+   "id": "ring_side_g_k2",
+   "art": "konst",
+   "wert": 1.4
+  },
+  {
+   "id": "ring_g",
+   "art": "mul"
+  },
+  {
+   "id": "in_l",
+   "art": "add"
+  },
+  {
+   "id": "d_l",
+   "art": "delay",
+   "fb": 0.0,
+   "mix": 1.0,
+   "max": 4000,
+   "daempf": 0,
+   "glatt": 120,
+   "zeit_beats": 1
+  },
+  {
+   "id": "tap_neg_l",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "tap_l",
+   "art": "add"
+  },
+  {
+   "id": "fs_l",
+   "art": "schieber"
+  },
+  {
+   "id": "hp_l",
+   "art": "svf",
+   "reso": 0.0
+  },
+  {
+   "id": "lp_l",
+   "art": "svf",
+   "reso": 0.0
+  },
+  {
+   "id": "sat_l",
+   "art": "saett"
+  },
+  {
+   "id": "ag_l",
+   "art": "mul"
+  },
+  {
+   "id": "fb_l",
+   "art": "mul"
+  },
+  {
+   "id": "rm_l",
+   "art": "mul"
+  },
+  {
+   "id": "ring_dry_l",
+   "art": "mul"
+  },
+  {
+   "id": "ring_wet_l",
+   "art": "mul"
+  },
+  {
+   "id": "ringmix_l",
+   "art": "add"
+  },
+  {
+   "id": "in_r",
+   "art": "add"
+  },
+  {
+   "id": "d_r",
+   "art": "delay",
+   "fb": 0.0,
+   "mix": 1.0,
+   "max": 4000,
+   "daempf": 0,
+   "glatt": 120,
+   "zeit_beats": 1
+  },
+  {
+   "id": "tap_neg_r",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "tap_r",
+   "art": "add"
+  },
+  {
+   "id": "fs_r",
+   "art": "schieber"
+  },
+  {
+   "id": "hp_r",
+   "art": "svf",
+   "reso": 0.0
+  },
+  {
+   "id": "lp_r",
+   "art": "svf",
+   "reso": 0.0
+  },
+  {
+   "id": "sat_r",
+   "art": "saett"
+  },
+  {
+   "id": "ag_r",
+   "art": "mul"
+  },
+  {
+   "id": "fb_r",
+   "art": "mul"
+  },
+  {
+   "id": "rm_r",
+   "art": "mul"
+  },
+  {
+   "id": "ring_dry_r",
+   "art": "mul"
+  },
+  {
+   "id": "ring_wet_r",
+   "art": "mul"
+  },
+  {
+   "id": "ringmix_r",
+   "art": "add"
+  },
+  {
+   "id": "mid_s",
+   "art": "add"
+  },
+  {
+   "id": "mid",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "dif_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "dif_s",
+   "art": "add"
+  },
+  {
+   "id": "dif",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "sidehp",
+   "art": "svf",
+   "cutoff": 200,
+   "reso": 0.0
+  },
+  {
+   "id": "wl",
+   "art": "add"
+  },
+  {
+   "id": "sidehp_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "wr",
+   "art": "add"
+  },
+  {
+   "id": "mono_s",
+   "art": "add"
+  },
+  {
+   "id": "mono",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "fol",
+   "art": "folger",
+   "an": 5,
+   "ab": 180
+  },
+  {
+   "id": "fsat",
+   "art": "saett"
+  },
+  {
+   "id": "fk",
+   "art": "konst",
+   "wert": 12
+  },
+  {
+   "id": "duck_t",
+   "art": "mul"
+  },
+  {
+   "id": "duck_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "duck_g",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "dry_g",
+   "art": "wahl",
+   "n": 3,
+   "modus": 1
+  },
+  {
+   "id": "dry_g_k0",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "dry_g_k1",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "dry_g_k2",
+   "art": "konst",
+   "wert": 0.0
+  },
+  {
+   "id": "wet_g",
+   "art": "wahl",
+   "n": 3,
+   "modus": 1
+  },
+  {
+   "id": "wet_g_k0",
+   "art": "konst",
+   "wert": 0.0
+  },
+  {
+   "id": "wet_g_k1",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "wet_g_k2",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  },
+  {
+   "id": "ducked_l",
+   "art": "mul"
+  },
+  {
+   "id": "nass_l",
+   "art": "mul"
+  },
+  {
+   "id": "tr_l",
+   "art": "mul"
+  },
+  {
+   "id": "sum_l",
+   "art": "add"
+  },
+  {
+   "id": "ducked_r",
+   "art": "mul"
+  },
+  {
+   "id": "nass_r",
+   "art": "mul"
+  },
+  {
+   "id": "tr_r",
+   "art": "mul"
+  },
+  {
+   "id": "sum_r",
+   "art": "add"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "beat0.aus",
+   "nach": "tw.e1"
+  },
+  {
+   "von": "beat1.aus",
+   "nach": "tw.e2"
+  },
+  {
+   "von": "beat2.aus",
+   "nach": "tw.e3"
+  },
+  {
+   "von": "beat3.aus",
+   "nach": "tw.e4"
+  },
+  {
+   "von": "beat4.aus",
+   "nach": "tw.e5"
+  },
+  {
+   "von": "beat5.aus",
+   "nach": "tw.e6"
+  },
+  {
+   "von": "beat6.aus",
+   "nach": "tw.e7"
+  },
+  {
+   "von": "time.aus",
+   "nach": "tw.wahl"
+  },
+  {
+   "von": "shift.aus",
+   "nach": "s2.a"
+  },
+  {
+   "von": "shift.aus",
+   "nach": "s2.b"
+  },
+  {
+   "von": "s2.aus",
+   "nach": "s3.a"
+  },
+  {
+   "von": "shift.aus",
+   "nach": "s3.b"
+  },
+  {
+   "von": "s3.aus",
+   "nach": "hz_base.a"
+  },
+  {
+   "von": "split.aus",
+   "nach": "split2.a"
+  },
+  {
+   "von": "split.aus",
+   "nach": "split2.b"
+  },
+  {
+   "von": "split2.aus",
+   "nach": "split_neg2.a"
+  },
+  {
+   "von": "split_neg2.aus",
+   "nach": "split_flat.a"
+  },
+  {
+   "von": "split_flat.aus",
+   "nach": "side_l.a"
+  },
+  {
+   "von": "split.aus",
+   "nach": "side_l.b"
+  },
+  {
+   "von": "hz_base.aus",
+   "nach": "hz_l.a"
+  },
+  {
+   "von": "side_l.aus",
+   "nach": "hz_l.b"
+  },
+  {
+   "von": "split.aus",
+   "nach": "split_neg.a"
+  },
+  {
+   "von": "split_flat.aus",
+   "nach": "side_r.a"
+  },
+  {
+   "von": "split_neg.aus",
+   "nach": "side_r.b"
+  },
+  {
+   "von": "hz_base.aus",
+   "nach": "hz_r.a"
+  },
+  {
+   "von": "side_r.aus",
+   "nach": "hz_r.b"
+  },
+  {
+   "von": "ringf.aus",
+   "nach": "ringosc.hz"
+  },
+  {
+   "von": "ring.aus",
+   "nach": "ring_amt.a"
+  },
+  {
+   "von": "ring.aus",
+   "nach": "ring_amt.b"
+  },
+  {
+   "von": "ring.aus",
+   "nach": "ring_half.a"
+  },
+  {
+   "von": "ring_half.aus",
+   "nach": "ring_side.a"
+  },
+  {
+   "von": "ring_side.aus",
+   "nach": "ring_side_n.a"
+  },
+  {
+   "von": "ring_amt.aus",
+   "nach": "ring_drop.a"
+  },
+  {
+   "von": "ring_side_n.aus",
+   "nach": "ring_drop.b"
+  },
+  {
+   "von": "ring_drop.aus",
+   "nach": "ring_keep.a"
+  },
+  {
+   "von": "ring_side_g_k0.aus",
+   "nach": "ring_side_g.e1"
+  },
+  {
+   "von": "ring_side_g_k1.aus",
+   "nach": "ring_side_g.e2"
+  },
+  {
+   "von": "ring_side_g_k2.aus",
+   "nach": "ring_side_g.e3"
+  },
+  {
+   "von": "ring_pos.aus",
+   "nach": "ring_side_g.wahl"
+  },
+  {
+   "von": "ring_amt.aus",
+   "nach": "ring_g.a"
+  },
+  {
+   "von": "ring_side_g.aus",
+   "nach": "ring_g.b"
+  },
+  {
+   "von": "ein.l",
+   "nach": "in_l.a"
+  },
+  {
+   "von": "in_l.aus",
+   "nach": "d_l.l"
+  },
+  {
+   "von": "in_l.aus",
+   "nach": "d_l.r"
+  },
+  {
+   "von": "tw.aus",
+   "nach": "d_l.zeit"
+  },
+  {
+   "von": "in_l.aus",
+   "nach": "tap_neg_l.a"
+  },
+  {
+   "von": "d_l.l",
+   "nach": "tap_l.a"
+  },
+  {
+   "von": "tap_neg_l.aus",
+   "nach": "tap_l.b"
+  },
+  {
+   "von": "tap_l.aus",
+   "nach": "fs_l.x"
+  },
+  {
+   "von": "hz_l.aus",
+   "nach": "fs_l.hz"
+  },
+  {
+   "von": "fs_l.auf",
+   "nach": "hp_l.x"
+  },
+  {
+   "von": "lowcut.aus",
+   "nach": "hp_l.cutoff"
+  },
+  {
+   "von": "hp_l.hp",
+   "nach": "lp_l.x"
+  },
+  {
+   "von": "highcut.aus",
+   "nach": "lp_l.cutoff"
+  },
+  {
+   "von": "lp_l.tp",
+   "nach": "sat_l.x"
+  },
+  {
+   "von": "drive.aus",
+   "nach": "sat_l.antrieb"
+  },
+  {
+   "von": "sat_l.aus",
+   "nach": "ag_l.a"
+  },
+  {
+   "von": "drive_ag.aus",
+   "nach": "ag_l.b"
+  },
+  {
+   "von": "ag_l.aus",
+   "nach": "fb_l.a"
+  },
+  {
+   "von": "feedback.aus",
+   "nach": "fb_l.b"
+  },
+  {
+   "von": "fb_l.aus",
+   "nach": "in_l.b",
+   "verzoegerung": 1
+  },
+  {
+   "von": "ag_l.aus",
+   "nach": "rm_l.a"
+  },
+  {
+   "von": "ringosc.aus",
+   "nach": "rm_l.b"
+  },
+  {
+   "von": "ag_l.aus",
+   "nach": "ring_dry_l.a"
+  },
+  {
+   "von": "ring_keep.aus",
+   "nach": "ring_dry_l.b"
+  },
+  {
+   "von": "rm_l.aus",
+   "nach": "ring_wet_l.a"
+  },
+  {
+   "von": "ring_g.aus",
+   "nach": "ring_wet_l.b"
+  },
+  {
+   "von": "ring_dry_l.aus",
+   "nach": "ringmix_l.a"
+  },
+  {
+   "von": "ring_wet_l.aus",
+   "nach": "ringmix_l.b"
+  },
+  {
+   "von": "ein.r",
+   "nach": "in_r.a"
+  },
+  {
+   "von": "in_r.aus",
+   "nach": "d_r.l"
+  },
+  {
+   "von": "in_r.aus",
+   "nach": "d_r.r"
+  },
+  {
+   "von": "tw.aus",
+   "nach": "d_r.zeit"
+  },
+  {
+   "von": "in_r.aus",
+   "nach": "tap_neg_r.a"
+  },
+  {
+   "von": "d_r.l",
+   "nach": "tap_r.a"
+  },
+  {
+   "von": "tap_neg_r.aus",
+   "nach": "tap_r.b"
+  },
+  {
+   "von": "tap_r.aus",
+   "nach": "fs_r.x"
+  },
+  {
+   "von": "hz_r.aus",
+   "nach": "fs_r.hz"
+  },
+  {
+   "von": "fs_r.auf",
+   "nach": "hp_r.x"
+  },
+  {
+   "von": "lowcut.aus",
+   "nach": "hp_r.cutoff"
+  },
+  {
+   "von": "hp_r.hp",
+   "nach": "lp_r.x"
+  },
+  {
+   "von": "highcut.aus",
+   "nach": "lp_r.cutoff"
+  },
+  {
+   "von": "lp_r.tp",
+   "nach": "sat_r.x"
+  },
+  {
+   "von": "drive.aus",
+   "nach": "sat_r.antrieb"
+  },
+  {
+   "von": "sat_r.aus",
+   "nach": "ag_r.a"
+  },
+  {
+   "von": "drive_ag.aus",
+   "nach": "ag_r.b"
+  },
+  {
+   "von": "ag_r.aus",
+   "nach": "fb_r.a"
+  },
+  {
+   "von": "feedback.aus",
+   "nach": "fb_r.b"
+  },
+  {
+   "von": "fb_r.aus",
+   "nach": "in_r.b",
+   "verzoegerung": 1
+  },
+  {
+   "von": "ag_r.aus",
+   "nach": "rm_r.a"
+  },
+  {
+   "von": "ringosc.aus",
+   "nach": "rm_r.b"
+  },
+  {
+   "von": "ag_r.aus",
+   "nach": "ring_dry_r.a"
+  },
+  {
+   "von": "ring_keep.aus",
+   "nach": "ring_dry_r.b"
+  },
+  {
+   "von": "rm_r.aus",
+   "nach": "ring_wet_r.a"
+  },
+  {
+   "von": "ring_g.aus",
+   "nach": "ring_wet_r.b"
+  },
+  {
+   "von": "ring_dry_r.aus",
+   "nach": "ringmix_r.a"
+  },
+  {
+   "von": "ring_wet_r.aus",
+   "nach": "ringmix_r.b"
+  },
+  {
+   "von": "ringmix_l.aus",
+   "nach": "mid_s.a"
+  },
+  {
+   "von": "ringmix_r.aus",
+   "nach": "mid_s.b"
+  },
+  {
+   "von": "mid_s.aus",
+   "nach": "mid.a"
+  },
+  {
+   "von": "ringmix_r.aus",
+   "nach": "dif_neg.a"
+  },
+  {
+   "von": "ringmix_l.aus",
+   "nach": "dif_s.a"
+  },
+  {
+   "von": "dif_neg.aus",
+   "nach": "dif_s.b"
+  },
+  {
+   "von": "dif_s.aus",
+   "nach": "dif.a"
+  },
+  {
+   "von": "dif.aus",
+   "nach": "sidehp.x"
+  },
+  {
+   "von": "mid.aus",
+   "nach": "wl.a"
+  },
+  {
+   "von": "sidehp.hp",
+   "nach": "wl.b"
+  },
+  {
+   "von": "sidehp.hp",
+   "nach": "sidehp_neg.a"
+  },
+  {
+   "von": "mid.aus",
+   "nach": "wr.a"
+  },
+  {
+   "von": "sidehp_neg.aus",
+   "nach": "wr.b"
+  },
+  {
+   "von": "ein.l",
+   "nach": "mono_s.a"
+  },
+  {
+   "von": "ein.r",
+   "nach": "mono_s.b"
+  },
+  {
+   "von": "mono_s.aus",
+   "nach": "mono.a"
+  },
+  {
+   "von": "mono.aus",
+   "nach": "fol.x"
+  },
+  {
+   "von": "fol.aus",
+   "nach": "fsat.x"
+  },
+  {
+   "von": "fk.aus",
+   "nach": "fsat.antrieb"
+  },
+  {
+   "von": "fsat.aus",
+   "nach": "duck_t.a"
+  },
+  {
+   "von": "duck.aus",
+   "nach": "duck_t.b"
+  },
+  {
+   "von": "duck_t.aus",
+   "nach": "duck_neg.a"
+  },
+  {
+   "von": "duck_neg.aus",
+   "nach": "duck_g.a"
+  },
+  {
+   "von": "dry_g_k0.aus",
+   "nach": "dry_g.e1"
+  },
+  {
+   "von": "dry_g_k1.aus",
+   "nach": "dry_g.e2"
+  },
+  {
+   "von": "dry_g_k2.aus",
+   "nach": "dry_g.e3"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "dry_g.wahl"
+  },
+  {
+   "von": "wet_g_k0.aus",
+   "nach": "wet_g.e1"
+  },
+  {
+   "von": "wet_g_k1.aus",
+   "nach": "wet_g.e2"
+  },
+  {
+   "von": "wet_g_k2.aus",
+   "nach": "wet_g.e3"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "wet_g.wahl"
+  },
+  {
+   "von": "wl.aus",
+   "nach": "ducked_l.a"
+  },
+  {
+   "von": "duck_g.aus",
+   "nach": "ducked_l.b"
+  },
+  {
+   "von": "ducked_l.aus",
+   "nach": "nass_l.a"
+  },
+  {
+   "von": "wet_g.aus",
+   "nach": "nass_l.b"
+  },
+  {
+   "von": "ein.l",
+   "nach": "tr_l.a"
+  },
+  {
+   "von": "dry_g.aus",
+   "nach": "tr_l.b"
+  },
+  {
+   "von": "tr_l.aus",
+   "nach": "sum_l.a"
+  },
+  {
+   "von": "nass_l.aus",
+   "nach": "sum_l.b"
+  },
+  {
+   "von": "sum_l.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "wr.aus",
+   "nach": "ducked_r.a"
+  },
+  {
+   "von": "duck_g.aus",
+   "nach": "ducked_r.b"
+  },
+  {
+   "von": "ducked_r.aus",
+   "nach": "nass_r.a"
+  },
+  {
+   "von": "wet_g.aus",
+   "nach": "nass_r.b"
+  },
+  {
+   "von": "ein.r",
+   "nach": "tr_r.a"
+  },
+  {
+   "von": "dry_g.aus",
+   "nach": "tr_r.b"
+  },
+  {
+   "von": "tr_r.aus",
+   "nach": "sum_r.a"
+  },
+  {
+   "von": "nass_r.aus",
+   "nach": "sum_r.b"
+  },
+  {
+   "von": "sum_r.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

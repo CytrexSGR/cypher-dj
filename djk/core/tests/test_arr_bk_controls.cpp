@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "arr_build.h"
+#include "cypherdj/chain_names.h"
 #include "cypherdj/core.h"
 #include "cypherdj/signalbox/insert_zahlen.h"
 #include "cypherdj/state.h"
@@ -269,7 +270,7 @@ int main() {
           (cypherdj::stellwerk::SPUR_REGLER_SPUREN - cypherdj::stellwerk::SPUR_REGLER_SPUREN_ALT) * 24 +
           cypherdj::stellwerk::REGLER_PLUG_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE + cypherdj::stellwerk::REGLER_PLUGI_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE + cypherdj::stellwerk::STROM_BK_STROEME * cypherdj::stellwerk::STROM_KOMP_FELDER + cypherdj::stellwerk::MASCHINE_PLAETZE +
           (cypherdj::stellwerk::SPUR_BK_SLOTS - cypherdj::stellwerk::SPUR_BK_SLOTS_VORN) * 64 +
-          1 + 8 + 128);   // groove machines K5: spur/17..32/bk/1..64 at the table end; + 1 the clock switch (link and clock task 6); + 8 strip and 128 track rows color/art (colour type per channel)
+          1 + 8 + 128 + cdj::CHAIN_STRIPS * ((cdj::CHAIN_SLOTS - 1) * 64 + 2 * cdj::CHAIN_SLOTS + 1));   // groove machines K5: spur/17..32/bk/1..64 at the table end; + 1 the clock switch (link and clock task 6); + 8 strip and 128 track rows color/art (colour type per channel); + the effect chains per strip: slots 2 to 4 with 64 knobs each, on and mix per slot, the order
     PRUEF(cypherdj::stellwerk::MAX_REGLER - tab->anzahl() >= 44);   // reserve
     PRUEF(tab->suche("spur/1/bk/1") == 1290 + 104 * (cdj::PULT_PLACES - PLAETZE_BEIM_PIN) + iz::ZEILEN_GESAMT);   // the row sits behind the insert block (1290 rows outside it come before at four places, 104 more for every further place: 48 in front of the inserts and bk/9..64 behind); slot-major
   }

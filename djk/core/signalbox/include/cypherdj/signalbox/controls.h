@@ -9,7 +9,7 @@
 
 namespace cypherdj::stellwerk {
 
-constexpr int MAX_REGLER = 26624;   // 2026-10-11: 384 → 512 für komp/* je Quellkanal (98 Regler); 2026-10-20 (E1): 512 → 1024, Deckel
+constexpr int MAX_REGLER = 28672;   // 2026-10-11: 384 → 512 für komp/* je Quellkanal (98 Regler); 2026-10-20 (E1): 512 → 1024, Deckel
                                    // für 32 Spuren (564 Regler), gemessen: Median und p99,9 des Zyklus unverändert
                                    // (~/messungen/2026-10-20-e1-deckel/BERICHT.md). CDJ_Z_REGLER (state.h) muss mit.
                                    // 2026-11-03 (1.15 A1a): 1024 -> 2048, room for the 96 insert controls of slice 4 plus margin; cost measured (A0).
@@ -33,6 +33,8 @@ constexpr int MAX_REGLER = 26624;   // 2026-10-11: 384 → 512 für komp/* je Qu
                                    // groove machines K5: + 1024 rows spur/17..32/bk/1..64 (ARR_BK_MAX 32): the reserve was 806, so 24576 -> 26624; CDJ_Z_REGLER moves with it and
                                    // CDJ_ZUSTAND_VERSION 6 -> 7 (a 24576-row version 6 file is taken over, state_file.cpp).
                                    // ADR 052: + 32 rows plugi/<s>/k<m> (2 instrument hosts x 16 knobs) at the very end; the ceiling, CDJ_Z_REGLER and the version stay.
+                                   // effect chains: + 2010 rows (per place strip and the master the on, mix, knob and order rows of the chain slots, 28 022 rows), 26624 -> 28672;
+                                   // CDJ_Z_REGLER moves with it and CDJ_ZUSTAND_VERSION 7 -> 8 (a version 7 file is taken over).
 constexpr int MAX_KANAELE = 20;     // the place strips and the bus strips of pult.json, master, cue; controls.cpp checks it at build time (tripwire regler-table-channels)
 
 enum class Rolle : uint8_t {
@@ -151,7 +153,10 @@ enum class Rolle : uint8_t {
   // (the default), 0..5 is the channel's own type. Stored in the restart state with the other channel rows.
   color_art_kanal,
   // Colour type per arrangement track (appended after color_art_kanal, now the last role: the order stays). spur/<n>/color/art, n = 1..128: -1 follows the global color/art, 0..5 own type.
-  color_art_spur
+  color_art_spur,
+  // Effect chains (appended after color_art_spur, now the last role: the order stays). Per chain slot (<strip> for slot 1, <strip>.<n> behind it): <slot>/on (0/1, default 1) and <slot>/mix
+  // (0..1, default 1); per strip <strip>/order (the permutation of the slots as a Lehmer code, 0 = slot order). The knob rows of the further slots are bk_regler. Global rows (channel -1).
+  chain_on, chain_mix, chain_order
 };
 // strand 2 slice 2: plug/<h>/k<m>. The hosts are ARR_INS_HOST of arr_playback.h (8), which this library cannot include; the knob count is
 // MAX_PLUGIN_REGLER of djk/ui/project/model.ts (16).

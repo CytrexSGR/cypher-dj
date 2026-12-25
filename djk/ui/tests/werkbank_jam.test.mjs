@@ -45,6 +45,10 @@ const feld = () => $w('jam-text');
 const chip = (id) => alle('spur').find((r) => r.dataset.spurId === id).querySelector('[data-w="spur-quelle"]');
 const strg = (text) => { feld().value = text; feld().dispatch('keydown', { key: 'Enter', ctrlKey: true }); };
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+const { takeZeile, zeitKurz } = await import('../public/werkbank/jam_logic.js');
+const { zurueckTakt, zurueckAntwort } = await import('../public/werkbank/jam_logic.js');
+
 // ----- pure -----
 test('statusZeile: playing, pending, error and ignored parts', () => {
   const l = lageSpur('s1', { bezeichnung: 'kick', autor: 'andreas' });
@@ -407,6 +411,23 @@ test('Rename: Enter sends umbenennen, Escape sends nothing, a re-read does not r
   assert.deepEqual(POSTS('/proj/jam/szene')[0].koerper, { aktion: 'umbenennen', name: 'A', neu: 'Drop' });
 });
 
+test('Rename in a real browser (a field has no property `parent`): Escape, click-away and Enter without a change bring the scene button back', async () => {
+  aufbau(projektMit([spur('s1', 1, clip({ noten: NOTEN }))]), { antworten: { 'POST /proj/jam/szene': { j: { ok: true } } } });
+  lage = szeneLage([SZ('A')]);
+  await zeigen();
+  const enden = [(f) => f.dispatch('keydown', { key: 'Escape' }), (f) => f.dispatch('blur'), (f) => f.dispatch('keydown', { key: 'Enter' })];
+  for (const ende of enden) {
+    szeneKnopf('A').dispatch('contextmenu'); menue('jam-szene-umbenennen').dispatch('click'); await ruhe();
+    const f = $w('jam-szene-name'), reihe = f.parentElement;
+    f.remove = () => reihe.entferne(f);
+    Object.defineProperty(f, 'parent', { value: undefined, configurable: true });   // as in a browser element
+    ende(f); await ruhe();
+    assert.ok(!$w('jam-szene-name'), 'the field is gone');
+    assert.ok(szeneKnopf('A'), 'the scene button is back');
+  }
+  assert.equal(POSTS('/proj/jam/szene').length, 0);
+});
+
 test('16 scenes: + is disabled and sends nothing', async () => {
   aufbau(projektMit([spur('s1', 1, clip({ noten: NOTEN }))]), { antworten: { 'POST /proj/jam/szene': { j: { ok: true } } } });
   lage = szeneLage('ABCDEFGHIJKLMNOP'.split('').map((c) => SZ(c)));
@@ -607,6 +628,18 @@ test('minor: the status line tells a pending scene from a pending pattern', () =
 });
 
 // ----- review round 2 -----
+test('Rename opens its field in a real browser too: there querySelectorAll gives a NodeList, which has no find', async () => {
+  aufbau(projektMit([spur('s1', 1, clip({ noten: NOTEN }))]));
+  lage = szeneLage([SZ('A'), SZ('B')]);
+  await zeigen();
+  const reihe = szeneKnopf('A').parentElement ?? szeneKnopf('A').parent, alt = reihe.querySelectorAll.bind(reihe);
+  reihe.querySelectorAll = (sel) => { const l = alt(sel); return { length: l.length, item: (i) => l[i] ?? null, forEach: (f) => l.forEach(f), [Symbol.iterator]: () => l[Symbol.iterator]() }; };
+  szeneKnopf('B').dispatch('contextmenu'); menue('jam-szene-umbenennen').dispatch('click'); await ruhe();
+  assert.equal($w('jam-szene-name')?.value, 'B');
+  $w('jam-szene-name').dispatch('keydown', { key: 'Escape' }); await ruhe();
+  delete reihe.querySelectorAll;
+});
+
 test('R2-1 Rename from a menu that was open while the row was rebuilt still works and the row keeps updating', async () => {
   aufbau(projektMit([spur('s1', 1, clip({ noten: NOTEN }))]), { antworten: { 'POST /proj/jam/szene': { j: { ok: true } } } });
   lage = szeneLage([SZ('A')]);
@@ -805,7 +838,6 @@ test('R3 a waiting scene keeps its bar when other tracks swap, and ends with its
 });
 
 // ----- stage 2, E5: TO PRODUCTION and the list of takes -----
-const { takeZeile, zeitKurz } = await import('../public/werkbank/jam_logic.js');
 const TAKES = [
   { take: 1, zeit: new Date(2026, 10, 27, 9, 5).toISOString(), takte: 1, wer: ['andreas'], laeuft: false },
   { take: 2, zeit: new Date(2026, 10, 28, 14, 30).toISOString(), takte: 24, wer: ['andreas', 'cypher'], laeuft: false },
@@ -975,7 +1007,6 @@ test('E5 Escape and a click beside the list close it; a click inside does not; a
 });
 
 // ----- BACK: the bar field under the take list (POST /proj/jam/zurueck) -----
-const { zurueckTakt, zurueckAntwort } = await import('../public/werkbank/jam_logic.js');
 
 test('zurueckTakt: a whole bar number from 1, nothing else; zurueckAntwort says where it goes back to and when it lands', () => {
   assert.deepEqual(['3', ' 12 ', '0', '', 'x', '2.5', '-1', null].map(zurueckTakt), [3, 12, null, null, null, null, null, null]);

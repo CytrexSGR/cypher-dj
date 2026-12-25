@@ -6,6 +6,7 @@ import { kopfImLoop } from './production/timeline.js';
 import { DECKS } from './curves.js';
 import { $$, melde, zustand } from './page_state.js';
 import { loopAktiv } from './deck_griffe.js';
+import { setBeatProject } from './drum_pattern.js';
 import { zeigeSichern } from './deck_loop_sichern.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { folgeGeraeteSpektrum } from './effects_gemeinsam.js';
@@ -52,6 +53,7 @@ export async function liveOeffnen() {
   return r;
 }
 setzeLiveHaken({ liveOffen, oeffneLive: liveOeffnen });   // the loop player view opens the container this way after its own question (projekt_offen)
+setBeatProject(() => live.projekt);   // the BEAT menu offers a machine only when it is a drum box
 // ---------- Transport clock of the live container (the 'arr' events) ----------
 const arrKopf = new Kopf();
 let arr = null, arrZeit = 0;

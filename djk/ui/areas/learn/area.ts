@@ -1,6 +1,6 @@
-// S19 (MIDI learn): bereich lernen. GET /lernen (assignments with their controller place, what is waiting, the controller places, state of the files), POST /lernen (arm a graph
-// knob, pfad null cancels), POST /lernen/setzen (assign a CC or a note to a target directly), POST /lernen/loeschen (remove an assignment). Learning needs a hand on the hardware: only Andreas arms or deletes
-// (Cypher gets 403 nur_andreas). The capture takes a graph knob bk/1..64 or any continuous control of the table (controls_info.ts, unit not a switch), CC only.
+// S19 (MIDI learn): bereich lernen. GET /lernen (assignments with their controller place, what is waiting, the controller places, state of the files), POST /lernen (arm a
+// target for a knob, pad or button, pfad null cancels), POST /lernen/setzen (assign a CC or a note to a target directly), POST /lernen/loeschen (remove an assignment). Learning needs a hand on the hardware: only Andreas arms or deletes
+// (Cypher gets 403 nur_andreas). The capture takes every target of targets.ts: a CC for a continuous one, a note or a CC button for a switch or action.
 // The direct assignment also takes a switch or a deck action (targets.ts) from a button or pad; the server picks the art of the entry from the target.
 import type http from 'node:http';
 import { faktorFuerPlatz } from './faktor.ts';
@@ -12,7 +12,7 @@ import { leseKoerper } from '../proj/area.ts';
 import { ProjFehler } from '../proj/session.ts';
 import { GeraeteFehler, GeraeteSpeicher, controllerPlaetze, type ControllerZeile } from '../devices/store.ts';
 import { anzeigeName, beschriftung } from './beschriftung.ts';
-import { boxVon } from './box.ts';
+import { boxVon, holdKnob } from './box.ts';
 import { boxFarben, stelleVon } from './box_farbe.ts';
 import { wertVon } from './value.ts';
 import { zuordnungsText } from './value_text.ts';
@@ -25,11 +25,9 @@ import { MAX_MAKRO_NAME, MAX_MAKRO_ZIELE, STEUERMAKRO, eintragsArt, makroZielFeh
 export interface LernenOptionen { seitenziele?: () => Record<string, number>; ordner?: string; geraeteKonfig?: string; fristMs?: number; zeit?: Zeit; werkOrdner?: string; presetOrdner?: string; kartenName?: (name: string) => string | Promise<string> }
 
 // What the capture can arm: a continuous target (a graph knob bk/1..64 or any control of the table whose unit is not a switch). A switch needs a button.
-const erfassbar = (p: unknown): p is string => zielArt(p) === 'regler';
-const zielFehler = (p: unknown, mitNull: boolean): LernFehler => zielArt(p) === 'schalter'
-  ? new LernFehler('argument_ungueltig', 400, 'pfad: a switch needs a button; only knobs can be learned (notes are not learnable yet)')
-  : new LernFehler('argument_ungueltig', 400, `pfad: a continuous target such as deck/1/fader or erz/5/bk/3${mitNull ? ', or null to cancel' : ''}`);
-// What a direct assignment or a delete takes: any of the three kinds of targets.ts.
+const zielFehler = (): LernFehler => new LernFehler('argument_ungueltig', 400,
+  'pfad: a target such as deck/1/fader, erz/5/bk/3, deck/1/pfl or deck/1/play, or null to cancel');
+// What the capture, a direct assignment or a delete takes: any of the three kinds of targets.ts.
 const setzbar = (p: unknown): p is string => zielArt(p) !== null;
 // A delete also takes a controller macro (steuermakro/<n>), which is never assigned through /lernen/setzen.
 const loeschbar = (p: unknown): p is string => setzbar(p) || (typeof p === 'string' && STEUERMAKRO.test(p));
@@ -58,7 +56,7 @@ export interface LernenBereich extends Bereich {
 export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): LernenBereich {
   const speicher = new LernSpeicher(opt.ordner ?? controllerOrdner());
   const geraete = new GeraeteSpeicher(opt.geraeteKonfig ?? geraeteDatei());
-  const ablauf = new LernAblauf(ctx, speicher, { fristMs: opt.fristMs, zeit: opt.zeit, kartenName: opt.kartenName });
+  const ablauf = new LernAblauf(ctx, speicher, { fristMs: opt.fristMs, zeit: opt.zeit, kartenName: opt.kartenName, holdKnob: (p) => holdKnob(ctx, p) });
   const midiPort = (): string | null => { try { return geraete.lies().midi.port; } catch { return null; } };   // a damaged devices file means: no port known
   const controller = (): ControllerZeile[] => { try { return controllerPlaetze(geraete.lies()); } catch { return []; } };
 
@@ -164,7 +162,7 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
       } },
       schreib('/lernen', (d) => {
         if (d.pfad === null) { ablauf.abbrechen(); return; }
-        if (!erfassbar(d.pfad)) throw zielFehler(d.pfad, true);
+        if (!setzbar(d.pfad)) throw zielFehler();
         pruefeBereit();
         ablauf.scharf(d.pfad);
       }),
@@ -174,7 +172,11 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
         if (!setzbar(d.pfad)) throw setzFehler();
         if (d.typ !== undefined && d.typ !== 'cc' && d.typ !== 'note') throw new LernFehler('argument_ungueltig', 400, "typ: 'cc' or 'note'");
         const typ = d.typ === 'note' ? 'note' : 'cc';
-        const art = eintragsArt(zielArt(d.pfad)!, typ);
+        // a held control: the hold switches of a panel by themselves, any other switch when the body says so
+        if (d.hold !== undefined && typeof d.hold !== 'boolean') throw new LernFehler('argument_ungueltig', 400, 'hold: true or false');
+        const hold = d.hold === true || holdKnob(ctx, d.pfad);
+        if (hold && zielArt(d.pfad) === 'aktion') throw new LernFehler('argument_ungueltig', 400, 'hold: a deck or recorder action cannot be held');
+        const art = hold ? 'taste' as const : eintragsArt(zielArt(d.pfad)!, typ);
         if (art === null) throw new LernFehler('argument_ungueltig', 400, 'typ: a note has no value for a continuous target; pick a switch or a deck action for a pad, or a CC for a knob');
         const ganz = (x: unknown, lo: number, hi: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi;
         if (!ganz(d.kanal, 1, 16)) throw new LernFehler('argument_ungueltig', 400, 'kanal: a MIDI channel 1..16');
@@ -182,7 +184,7 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
         if (!ganz(d.platz, 1, PLAETZE)) throw new LernFehler('argument_ungueltig', 400, `platz: a controller place 1..${PLAETZE}`);
         pruefeBereit();
         if (!controller().some((c) => c.platz === d.platz)) throw new LernFehler('argument_ungueltig', 400, `platz: no controller on place ${d.platz}`);
-        await ablauf.setze(d.pfad, d.kanal, d.nr, d.platz, { typ, art });
+        await ablauf.setze(d.pfad, d.kanal, d.nr, d.platz, { typ, art, ...(hold ? { hold: true as const } : {}) });
       }),
       // One controller macro (steuermakro/<n>): one knob (place, channel, CC) drives up to eight core rows, each from `von` to `bis` (spec control-macros 2).
       // Without `ziel` the lowest free number is taken; with `ziel` that macro is replaced.

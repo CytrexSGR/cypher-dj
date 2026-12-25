@@ -43,11 +43,13 @@ def schreibe_wav_f32(x: np.ndarray, rate: int = 48000) -> bytes:
 
 
 def render_hits(graph: Path, aus: Path, hits: list[tuple[int, float, float]], dauer_s: float, off_s: float,
-                knobs: dict[int, float] | None = None, stifte: list | None = None, wurzel: Path | None = None) -> None:
+                knobs: dict[int, float] | None = None, stifte: list | None = None, wurzel: Path | None = None,
+                program: Path | None = None) -> None:
     """Plays `hits` (note, seconds, velocity) through `graph`; writes a 48 kHz stereo float WAV to `aus`.
     `knobs` maps a knob number to its travel 0..1, set before playing. `stifte` is the `stifte` array of a preset (pins
-    `[set, row, column, value]`, applied the way the studio does); `wurzel` is the sample root of graphs with file nodes."""
-    programm = werkzeuge.cargo_beispiel("render_kit")
+    `[set, row, column, value]`, applied the way the studio does); `wurzel` is the sample root of graphs with file nodes;
+    `program` is a render_kit that is already built (default: cargo)."""
+    programm = program or werkzeuge.cargo_beispiel("render_kit")
     liste = ",".join(f"{n}@{t}:{v}" for n, t, v in hits)
     regler = [f"{nr}={w}" for nr, w in sorted((knobs or {}).items())]
     extra: list[str] = []

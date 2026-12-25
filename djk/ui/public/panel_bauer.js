@@ -7,6 +7,7 @@ import { diskretWert, diskretIndex, klemme01 } from './panel_skala.js';
 import { GEO, knopfTeile, zeichneKnopf } from './bedien/button.js';   // the master knob and fader: one look for the whole page
 import { neuerFader } from './bedien/fader.js';
 import { spectrumBehind } from './scope/behind_curve.js';
+import { bigKey } from './build_key.js';
 const K_H_GEMESSEN = 96;   // the height of a filter curve with the measured spectrum behind it
 // The CABLES toggle of the Cabinet view, remembered per device in localStorage ("0" = hidden); no storage, or one that throws: on, and only for this window.
 function kabelGemerkt(schluessel) {
@@ -30,6 +31,7 @@ export function bauer(ctx) {
       svg.setAttribute('viewBox', sc ? '-14 -14 92 92' : '0 0 64 64');   // a scale needs room outside the arc
       svg.setAttribute('aria-hidden', 'true');
       if (sc) dreh.classList.add('fp-skaliert');
+      if (sc?.labels?.some((t) => String(t).length > 3)) zelle.classList.add('fp-lange-namen');   // hidden in a cell too narrow for them (panel.css)
       if (sc?.labels?.length > 2) dreh.classList.add('fp-beschriftet');   // step names stand above the knob (a middle step is at the top): no negative top margin into the title; two steps only hang at the lower ends, the knob keeps the row height of the others
       if (modSchleife) { const mp = el('path', 'fp-mod', undefined, true); svg.append(mp); modKnoepfe.push({ nr, pfad: mp }); }
       dreh.append(svg);
@@ -63,10 +65,13 @@ export function bauer(ctx) {
       });
       aria(bahn, c, nr);
       lernHaken(zelle, c);
+      const stroke = c.draw && !waagrecht ? ctx.strokes.join(c.draw, nr, bahn) : null;   // a drawn row (panel_draw.js): the drag paints it
       ziehbar(bahn, {
-        nr, achse: waagrecht ? 'x' : 'y', px: laenge, vorgabe: () => vorgabeK(c),
+        nr, achse: waagrecht ? 'x' : 'y', px: laenge, vorgabe: () => vorgabeK(c), zeichne: stroke?.move,
         beiStart: (e) => {   // a press on the groove jumps there; a press with shift grabs where it is
-          if (e.shiftKey || e.target === griff) return;
+          if (e.shiftKey) return;
+          if (stroke) { stroke.start(e); return; }
+          if (e.target === griff) return;
           const r = bahn.getBoundingClientRect();
           setze(nr, waagrecht ? (e.clientX - r.left) / (r.width || 1) : 1 - (e.clientY - r.top) / (r.height || 1));
         },
@@ -78,10 +83,17 @@ export function bauer(ctx) {
       b.type = 'button';
       b.setAttribute('role', 'switch');
       b.setAttribute('aria-label', c.label ?? c.id);
-      b.append(el('i', 'fp-led'), el('span', 'fp-name', c.label ?? c.id));
+      const name = el('span', 'fp-name', c.label ?? c.id);
+      b.append(el('i', 'fp-led'), name);
       let gl = null;   // glyphs: [off, on]; the glyph of the current state sits in the button
       if (c.glyphs) { gl = el('span', 'fp-glyphenplatz'); b.append(gl); }
       zelle.append(b);
+      if (c.big) {   // a key over the whole width of its section; with `run` it shows the run of the device (build_key.js)
+        const of = c.run?.length ? alle.find((x) => x.id === c.run.length) : null;
+        const length = () => (of ? of.options[diskretIndex(k[parameterVon(of)[0]], of.options.length)] : undefined);
+        zelle.classList.add('fp-zelle-bigkey');
+        zeiger.push(bigKey({ d, b, name, label: c.label ?? c.id, length, opt: c.run ? opt : {}, el, aufraeumen }));
+      }
       zeiger.push(() => {
         const an = schalterAn(c, k[nr]);
         b.setAttribute('aria-checked', String(an)); b.classList.toggle('an', an);
@@ -89,7 +101,17 @@ export function bauer(ctx) {
         if (gl) gl.replaceChildren(...(id ? [glyphe(id, an ? 'ON' : 'OFF')] : []));
       });
       lernHaken(zelle, c);
-      b.addEventListener('click', () => { setze(nr, schalterAn(c, k[nr]) ? 0 : 1); fertig(); });
+      if (!c.hold) { b.addEventListener('click', () => { setze(nr, schalterAn(c, k[nr]) ? 0 : 1); fertig(); }); return; }
+      // held: on while the finger, the mouse button or the space bar is down, off on release; while learning a press only arms the learn.
+      // Both are edges the adapter sends at once (panel_send.js), and while it is down no echo moves it
+      let down = false;
+      const press = () => { if (down || lernAn()) return; down = true; setze(nr, 1, { edge: true }); halte(nr, true); };
+      const lift = () => { if (!down) return; down = false; setze(nr, 0, { edge: true }); halte(nr, false); fertig(); };
+      b.style.touchAction = 'none';
+      b.addEventListener('pointerdown', (e) => { if (e.button === undefined || e.button === 0) { b.setPointerCapture?.(e.pointerId); press(); } });
+      for (const ende of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(ende, lift);
+      b.addEventListener('keydown', (e) => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); if (!e.repeat) press(); });
+      b.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); lift(); } });
     },
     selector(c, zelle) {
       const nr = parameterVon(c)[0], n = c.options.length;

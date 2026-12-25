@@ -1,5 +1,5 @@
 {
- "n": 258,
+ "n": 270,
  "tabelle": [
   "POST /seite/fehler",
   "GET /strom",
@@ -35,6 +35,8 @@
   "POST /bogen",
   "POST /schwarm",
   "GET /schwarm",
+  "POST /schwarm/knopf",
+  "GET /schwarm/knopf",
   "POST /verhalten",
   "GET /verhalten",
   "POST /spur/aendern",
@@ -72,6 +74,8 @@
   "POST /graph",
   "GET /graph/plaetze",
   "POST /graph/platz",
+  "GET /graph/chain",
+  "POST /graph/chain",
   "GET /fx/routing",
   "POST /fx/routing",
   "POST /fx|/fx/zuweisung",
@@ -275,6 +279,7 @@
   "POST /riser/einstellen",
   "POST /riser/rendern",
   "GET /riser/stand",
+  "GET /history",
   "GET /maschine/stand",
   "POST /maschine/neu",
   "POST /maschine/leeren",
@@ -305,6 +310,7 @@
   "POST /maschine/live",
   "GET /maschine/knoepfe",
   "POST /maschine/knopf",
+  "GET /maschine/pads",
   "POST /maschine/kanal",
   "POST /maschine/text",
   "POST /maschine/modul",
@@ -312,11 +318,25 @@
   "POST /maschine/werkboxen",
   "POST /maschine/klang",
   "POST /maschine/kit",
+  "POST /maschine/spur",
+  "POST /maschine/satz",
+  "GET /maschine/saetze",
+  "GET /maschine/werkboxen",
   "GET /maschine/klang",
   "GET /maschine/kits",
   "GET /maschine/boxen",
   "GET /maschine/verlauf",
   "GET /maschine/text",
+  "GET /practice",
+  "POST /practice",
+  "POST /pattern/from_audio",
+  "POST /grab",
+  "GET /cue",
+  "POST /cue",
+  "GET /maschine/life",
+  "POST /maschine/life",
+  "POST /maschine/keep",
+  "POST /maschine/again",
   "GET /session/stand",
   "POST /session/start",
   "POST /session/stopp",
@@ -427,6 +447,7 @@
   "POST /mitschnitt/start",
   "POST /mitschnitt/stopp",
   "GET /mitschnitt/stand",
+  "POST /mitschnitt/marke",
   "GET (muster)",
   "GET (muster)",
   "POST (muster)",
@@ -505,9 +526,21 @@
   "POST /controller/pult/bank",
   "POST /controller/pult/laden",
   "POST /controller/pult/arm",
+  "POST /controller/s8/view",
   "GET /lernen/host",
   "POST /lernen/host",
   "POST /lernen/host/loeschen",
+  "GET /xy-pad",
+  "POST /xy-pad",
+  "GET /fahrplan",
+  "POST /fahrplan",
+  "POST /fahrplan/taste",
+  "GET /controller/desk",
+  "POST /controller/desk/hold",
+  "POST /controller/desk/arm",
+  "POST /controller/desk/morph",
+  "GET /snap-back",
+  "POST /snap-back",
   "GET /register/ziele",
   "GET /register",
   "POST /presets/hoerbank/start",
@@ -535,8 +568,13 @@
   "* (muster)",
   "* (muster)",
   "* (muster)",
+  "POST /import/nml",
+  "POST /nml/read",
+  "POST /nml/apply",
   "GET /suche",
   "GET /bewegung",
+  "GET /run",
+  "POST /run",
   "POST /mitschnitt/projekt",
   "GET /gewissen",
   "GET /gewissen/ruf",
@@ -559,6 +597,9 @@
    "form": {
     "a": "string",
     "f": {
+     "build_runs": {},
+     "chain_overload": {},
+     "chains": {},
      "decks": {},
      "fx": [
       "null"
@@ -825,7 +866,8 @@
    "art": "application/json; charset=utf-8",
    "fehler": "unbekannt",
    "form": {
-    "fehler": "string"
+    "fehler": "string",
+    "text": "string"
    }
   },
   {
@@ -1357,6 +1399,57 @@
    }
   },
   {
+   "m": "GET",
+   "p": "/cue",
+   "code": 200,
+   "art": "application/json; charset=utf-8",
+   "form": {
+    "cue": "null"
+   }
+  },
+  {
+   "m": "GET",
+   "p": "/xy-pad",
+   "code": 200,
+   "art": "application/json; charset=utf-8",
+   "form": {
+    "held": "boolean",
+    "ok": "boolean",
+    "params": [
+     {
+      "key": "string",
+      "label": "string",
+      "steps": "[..]"
+     }
+    ],
+    "phase": "string",
+    "pos": {
+     "x": "number",
+     "y": "number"
+    },
+    "target": "string",
+    "targets": [
+     {
+      "id": "string",
+      "label": "string",
+      "short": "string"
+     }
+    ],
+    "x": "string",
+    "y": "string"
+   }
+  },
+  {
+   "m": "GET",
+   "p": "/snap-back",
+   "code": 200,
+   "art": "application/json; charset=utf-8",
+   "form": {
+    "held": "[]",
+    "ok": "boolean"
+   }
+  },
+  {
    "m": "POST",
    "p": "/hand/bremse",
    "kopf": "json",
@@ -1608,7 +1701,8 @@
    "art": "application/json; charset=utf-8",
    "fehler": "name_ungueltig",
    "form": {
-    "fehler": "string"
+    "fehler": "string",
+    "text": "string"
    }
   },
   {
@@ -1678,7 +1772,8 @@
    "art": "application/json; charset=utf-8",
    "fehler": "art_unbekannt",
    "form": {
-    "fehler": "string"
+    "fehler": "string",
+    "text": "string"
    }
   },
   {
@@ -1713,7 +1808,8 @@
    "art": "application/json; charset=utf-8",
    "fehler": "unbekannt",
    "form": {
-    "fehler": "string"
+    "fehler": "string",
+    "text": "string"
    }
   },
   {
@@ -1748,7 +1844,8 @@
    "art": "application/json; charset=utf-8",
    "fehler": "unbekannt",
    "form": {
-    "fehler": "string"
+    "fehler": "string",
+    "text": "string"
    }
   },
   {
@@ -1783,7 +1880,8 @@
    "art": "application/json; charset=utf-8",
    "fehler": "name_ungueltig",
    "form": {
-    "fehler": "string"
+    "fehler": "string",
+    "text": "string"
    }
   },
   {
@@ -1818,7 +1916,8 @@
    "art": "application/json; charset=utf-8",
    "fehler": "unbekannt",
    "form": {
-    "fehler": "string"
+    "fehler": "string",
+    "text": "string"
    }
   },
   {
@@ -1853,7 +1952,8 @@
    "art": "application/json; charset=utf-8",
    "fehler": "unbekannt",
    "form": {
-    "fehler": "string"
+    "fehler": "string",
+    "text": "string"
    }
   },
   {
@@ -2243,7 +2343,8 @@
    "art": "application/json; charset=utf-8",
    "fehler": "pfad",
    "form": {
-    "fehler": "string"
+    "fehler": "string",
+    "text": "string"
    }
   },
   {
@@ -2522,7 +2623,8 @@
    "art": "application/json; charset=utf-8",
    "fehler": "ausserhalb_bereich",
    "form": {
-    "fehler": "string"
+    "fehler": "string",
+    "text": "string"
    }
   },
   {
@@ -3683,6 +3785,135 @@
   {
    "m": "POST",
    "p": "/rack/rueckgaengig",
+   "kopf": "fremd",
+   "code": 403,
+   "art": "application/json; charset=utf-8",
+   "fehler": "fremde_herkunft",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/cue",
+   "kopf": "json",
+   "code": 400,
+   "art": "application/json; charset=utf-8",
+   "form": {
+    "grund": "string",
+    "ok": "boolean",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/cue",
+   "kopf": "text",
+   "code": 415,
+   "art": "application/json; charset=utf-8",
+   "fehler": "nur_json",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/cue",
+   "kopf": "fremd",
+   "code": 403,
+   "art": "application/json; charset=utf-8",
+   "fehler": "fremde_herkunft",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/xy-pad",
+   "kopf": "json",
+   "code": 200,
+   "art": "application/json; charset=utf-8",
+   "form": {
+    "held": "boolean",
+    "ok": "boolean",
+    "params": [
+     {
+      "key": "string",
+      "label": "string",
+      "steps": "[..]"
+     }
+    ],
+    "phase": "string",
+    "pos": {
+     "x": "number",
+     "y": "number"
+    },
+    "target": "string",
+    "targets": [
+     {
+      "id": "string",
+      "label": "string",
+      "short": "string"
+     }
+    ],
+    "x": "string",
+    "y": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/xy-pad",
+   "kopf": "text",
+   "code": 415,
+   "art": "application/json; charset=utf-8",
+   "fehler": "nur_json",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/xy-pad",
+   "kopf": "fremd",
+   "code": 403,
+   "art": "application/json; charset=utf-8",
+   "fehler": "fremde_herkunft",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/snap-back",
+   "kopf": "json",
+   "code": 400,
+   "art": "application/json; charset=utf-8",
+   "fehler": "place",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/snap-back",
+   "kopf": "text",
+   "code": 415,
+   "art": "application/json; charset=utf-8",
+   "fehler": "nur_json",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/snap-back",
    "kopf": "fremd",
    "code": 403,
    "art": "application/json; charset=utf-8",

@@ -276,6 +276,7 @@ const modul = {
       export: { ungesund: 0, luecken: 0 },   // plan 1.11 T12: the numbers the stand-in reports for /k/arr/export_lauf
       host: { gesund: new Array(pultInsertHosts).fill(0) },   // plan 1.11 T5: the server's health flag per effect host (the stand-in has no edge check: health = the flag)
       noten: [],           // sampler plan A1 task 7: the notes /k/arr/note was asked to play, [{ spur, ton, vel }] in order (the stand-in has no sink, nothing sounds)
+      rollen: [],          // note repeat: every accepted /k/arr/roll, [{ spur, ton, vel, laenge_beats, ab_beat, swing }] in order (the stand-in plays no hits)
       stifte: [],          // Kraken patch field task 1: the pins /k/arr/stift was asked to set, [{ spur, satz, zeile, spalte, wert }] in order (the stand-in has no sink, nothing sounds)
       geraetWerte: new Map(),   // groove machines: live knob values by `<track id>/<param index>` (/k/arr/geraet_wert)
       maschinen: new Map(),   // groove machines: the machine tracks of the loaded playback file (see maschinenAusDatei); empty without a file
@@ -450,6 +451,15 @@ const modul = {
       if (!(a.ton >= 0 && a.ton <= 127) || !(a.vel >= 0 && a.vel <= 127)) return K.q(b, 6, 'ausserhalb_bereich');
       K.q(b, 1);
       K.sofortQ.push(() => { K.arr.noten.push({ spur: a.spur, ton: a.ton, vel: a.vel }); K.q(b, 3); });
+    },
+    // Note repeat (§4.11 /k/arr/roll): refusals as the core; the stand-in records the command in K.arr.rollen and plays nothing.
+    '/k/arr/roll': (K, a, b) => {
+      if (!(a.spur >= 1 && a.spur <= 128)) return K.q(b, 6, 'spur_bereich');
+      const aus = a.vel === 0 || a.laenge_beats === 0;
+      if (!(a.ton >= 0 && a.ton <= 127) || !(a.vel >= 0 && a.vel <= 127)) return K.q(b, 6, 'ausserhalb_bereich');
+      if (!aus && !(a.laenge_beats >= 1 / 16 - 1e-9 && a.laenge_beats <= 1 + 1e-9 && Number.isFinite(a.ab_beat) && a.swing >= 0.5 && a.swing <= 0.8001)) return K.q(b, 6, 'ausserhalb_bereich');
+      K.q(b, 1);
+      K.sofortQ.push(() => { K.arr.rollen.push({ spur: a.spur, ton: a.ton, vel: a.vel, laenge_beats: a.laenge_beats, ab_beat: a.ab_beat, swing: a.swing }); K.q(b, 3); });
     },
     // Kraken patch field task 1 (§4.11): one pin of the matrix block of a project track. Like the core: spur, then satz/zeile/spalte/wert (a NaN or inf wert is out of range); acknowledged 1 then 3.
     // (cypher in the AI stop is refused by core.mjs before any handler.) The stand-in has no sink: it only records the pin in K.arr.stifte.

@@ -21,6 +21,23 @@ Counts that tests pin (commands, hand tools, routes) live in `djk/tests/zaehlsta
 The router table is pinned once, in `djk/ui/tests/support/routen_golden.json`. A new golden test honours `CYPHERDJ_PINS_SCHREIBEN=1`
 (see `djk/ui/tests/support/pins.mjs`), fails with a message from `pinText(...)`, and is added to `pins_follow_up.sh`.
 
+## File size ceiling
+
+The export sieve step also fails a source file over 1000 lines (tests and generated files excepted). Files already over are listed with a reason in
+`djk/tools/grosse_dateien.txt`; a listed file must not grow and leaves the list when it drops under 1000.
+
+## Before every commit: `python3 djk/tools/check.py`
+
+Runs the tests and fixed checks that the branch and the working tree touch against the merge base with origin/main, with the selection of the
+quick run. `check.py FILE...` runs only those test files (a source: its tests), `--list` shows the selection, `--static` only the fixed checks,
+`--core` also builds (`djk/core/build-own`) and runs the affected ctest targets; without it they are only named, like other compiled suites.
+Every run is sealed by `djk/tools/test_box.sh` (own network, `/tmp` and `/dev/shm`, no sound device, controller or container daemon, the owner's
+settings hidden, only the worktree writable), at most 4 boxes per call and a fixed number per machine (`MAX` in the script);
+`bash djk/tools/test_box.sh CMD` boxes any other test command. Without bwrap or a systemd user manager it runs unboxed, one file at a time, and
+says so; where both are there and the box cannot be built, nothing runs. At most 25 lines come out, the whole output is in
+`~/.cache/cypherdj-check/`. A red file runs once more alone (green then: flaky, counts as green). Exit 0 green, 1 red, 2 usage, 3 nothing failed
+but not all was tested (the `NOT RUN` lines say what). A change that reaches hundreds of page tests takes longer than one tool call.
+
 ## Core builds shared between worktrees
 
     djk/tools/core_build.sh [target...]      # default cypherdj-kern; folder djk/core/build, the gate's settings, nice 19
@@ -29,11 +46,6 @@ Ends with one line: seconds, ccache hits, and whether `libhall_ffi.a` came from 
 `hash_dir = false` in `~/.config/ccache/ccache.conf`; the gate sets both by environment), the Rust library by `djk/tools/cargo_cache.py` (what its
 key covers and when it refuses to store is in its head; `~/.cache/cypherdj-cargo`, 6 GB, off in the gate's container). A test source that uses
 `CYPHERDJ_DJK` is compiled again in every worktree (the define is an absolute path); one that only receives the define is still a hit.
-
-## File size ceiling
-
-The export sieve step also fails a source file over 1000 lines (tests and generated files excepted). Files already over are listed with a reason in
-`djk/tools/grosse_dateien.txt`; a listed file must not grow and leaves the list when it drops under 1000.
 
 ## UI caller guard (no new agent-only routes)
 

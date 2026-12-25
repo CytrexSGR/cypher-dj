@@ -2,9 +2,10 @@
 // setup would make on the running studio. No DOM, no fetch. The streams come from the server's own plan (aktion plan: the same planeLaden the load runs,
 // with phase offset, label and fades); the page compares only what it can read itself (graphs, controls, tempo). The server stays the authority.
 import { CONTAINER, stromName } from '../kanaele.js';
+import { deviceName } from '../device_names.js';
 import { playerAnsicht } from '../loopdeck/model.js';
 import { maschineAnsicht } from '../maschine/model.js';
-import { pultPlaceNumbers, pultPlaceIds } from '../pult.js';
+import { pultPlaceNumbers, pultPlaceIds, pultContainerPfad } from '../pult.js';
 
 const NAME_REGEL = /^[a-z0-9_-]{1,32}$/;
 const MAX_REGLER_ZEILEN = 12;
@@ -78,7 +79,7 @@ const GRUND_TEXT = {
   transport_laeuft: 'A transport is running on the project that is open. Stop it first, then load',
   projekt_offen: 'Another project is open. Open the live container first (LIVE), then load',
 };
-const FUER_CYPHER = /\bCypher\b|\bAndreas\b/;
+const FUER_CYPHER = /\bCypher\b|\bAndreas\b|\bthe human\b/i;
 
 /** Plain words for a refused or failed call: `{code, j}` as `standardRuf` answers it. The server text wins for the cases that carry a decision. */
 export function grundText(antwort) {
@@ -116,7 +117,7 @@ function machineRows(machines) {
     if (!m) return { art: 'maschine', text: `${machineName(platz)}: not stored` };
     const runs = m.kette ? `chain ${m.kette.join('-')}`
       : [...new Set((m.units ?? []).map((u) => (u.kette ? `chain ${u.kette.join('-')}` : u.muster === null ? 'stopped' : `pattern ${u.muster}`)))].join(' / ');
-    return { art: 'maschine', text: `${machineName(platz)}: ${MACHINE_TYPE[m.typ] ?? m.typ}, ${runs}, ${plural(m.cells ?? 0, 'cell', 'cells')}` };
+    return { art: 'maschine', text: `${machineName(platz)}: ${m.name ?? MACHINE_TYPE[m.typ] ?? m.typ}, ${runs}, ${plural(m.cells ?? 0, 'cell', 'cells')}` };
   });
 }
 
@@ -211,15 +212,19 @@ export function aenderungen(ziel, jetzt, plan = null) {
     }
   }
   zeilen.push(...machineChanges(plan?.machines));
+  // a place whose machine is refused or left alone keeps its strip: no graph, control or fader of it moves (as szeneLaden does it)
+  const kept = (plan?.machines ?? []).filter((m) => m.action === 'refused' || m.action === 'left').map((m) => m.platz);
+  const keptStrips = new Set(kept.map((platz) => pultContainerPfad[platz - 1]));
+  const stays = (ziel) => keptStrips.has(ziel.split('/').slice(0, 2).join('/').replace(/\.\d+$/, '')) || kept.some((platz) => ziel.startsWith(`maschine/${platz}/`));
   // graphs: the setup's graphs win over the scene's
   const sg = { ...nutzerOhne(s.graphen), ...(a ? nutzerOhne(a.graphen) : {}) };
-  for (const [k, name] of Object.entries(sg)) if ((jg[k] ?? '') !== name) zeilen.push({ art: 'graph', text: `${k}: graph ${name || 'removed'}` });
-  for (const [k, name] of Object.entries(jg)) if (name && !(k in sg)) zeilen.push({ art: 'graph', text: `${k}: graph removed` });
+  for (const [k, name] of Object.entries(sg)) if (!stays(k) && (jg[k] ?? '') !== name) zeilen.push({ art: 'graph', text: `${k}: graph ${name ? deviceName(name) : 'removed'}` });
+  for (const [k, name] of Object.entries(jg)) if (!stays(k) && name && !(k in sg)) zeilen.push({ art: 'graph', text: `${k}: graph removed` });
   // controls: a setup moves the four container faders itself, so they leave the scene's rows
   const faderPfade = new Set(a ? CONTAINER.map(faderPfad) : []);
   // a snapshot also holds the rows at their default, which the page never heard of: the plan says which rows really move
   const wandert = genau && Array.isArray(plan.regler) ? (p) => plan.regler.includes(p) : (p, w) => jr[p] !== w;
-  const bewegt = Object.entries(nutzerOhne(s.regler)).filter(([p, w]) => zahl(w) && !nieZurueck(p) && !faderPfade.has(p) && wandert(p, w)).sort(([x], [y]) => x.localeCompare(y));
+  const bewegt = Object.entries(nutzerOhne(s.regler)).filter(([p, w]) => zahl(w) && !nieZurueck(p) && !faderPfade.has(p) && !stays(p) && wandert(p, w)).sort(([x], [y]) => x.localeCompare(y));
   if (bewegt.length) {
     const titel = bewegt.slice(0, MAX_REGLER_ZEILEN).map(([p, w]) => `${p}: ${zahl(jr[p]) ? rund(jr[p], 2) : '?'} → ${rund(w, 2)}`);
     if (bewegt.length > MAX_REGLER_ZEILEN) titel.push(`… and ${bewegt.length - MAX_REGLER_ZEILEN} more`);
@@ -228,7 +233,7 @@ export function aenderungen(ziel, jetzt, plan = null) {
   if (a) {
     for (const c of CONTAINER) {
       const nach = nutzerOhne(a.kanaele)[c.pfad] ?? nutzerOhne(s.regler)[faderPfad(c)];
-      if (!zahl(nach) || nach <= GESCHLOSSEN_DB) continue;
+      if (stays(c.pfad) || !zahl(nach) || nach <= GESCHLOSSEN_DB) continue;
       const ist = jr[faderPfad(c)];
       if (ist === nach) continue;
       zeilen.push({ art: 'fader', text: `Container ${c.id} fader: ${zahl(ist) ? rund(ist) : '?'} → ${rund(nach)} dB` });
@@ -256,6 +261,7 @@ export function ergebnisText(art, j) {
   if (anz(j.muster)) teile.push(plural(anz(j.muster), 'stream', 'streams'));
   if (anz(j.regler)) teile.push(plural(anz(j.regler), 'control', 'controls'));
   if (anz(j.graphen)) teile.push(plural(anz(j.graphen), 'graph', 'graphs'));
+  if (anz(j.graphen_entfernt)) teile.push(plural(anz(j.graphen_entfernt), 'graph removed', 'graphs removed'));
   if (anz(j.fx)) teile.push(plural(anz(j.fx), 'FX unit', 'FX units'));
   if (anz(j.klang)) teile.push(plural(anz(j.klang), 'instrument patch', 'instrument patches'));
   const takt = zahl(j.anker_takt) ? `, takes effect at bar ${j.anker_takt}` : '';
@@ -316,7 +322,7 @@ export function inhaltZeilen(art, j) {
     if (klingt(t)) zeilen.push({ art: 'strom', text: `${stromName(Number(n))}: ${kurz(t)}`, titel: t });
   }
   const graphen = { ...nutzerOhne(s.graphen), ...(block ? nutzerOhne(block.graphen) : {}) };
-  for (const [k, name] of Object.entries(graphen)) if (name) zeilen.push({ art: 'graph', text: `${k}: graph ${name}` });
+  for (const [k, name] of Object.entries(graphen)) if (name) zeilen.push({ art: 'graph', text: `${k}: graph ${deviceName(name)}` });
   if (block) {
     for (const c of CONTAINER) {
       const w = nutzerOhne(block.kanaele)[c.pfad];

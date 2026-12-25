@@ -3,7 +3,9 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { KernWeg } from '../proj/core_path.ts';
+import { KernWeg, quittungAbgelehnt } from '../proj/core_path.ts';
+import { CHAIN_NUMBERS, CHAIN_STRIPS, chainSlotOf, mixRow, onRow } from '../../chain.ts';
+export type Zeile = { pfad: string; wert: number };
 import type { KernLage } from '../proj/state.ts';
 import { type Bereich } from '../../http/router.ts';
 import { alsAntwort } from '../proj/area.ts';
@@ -16,13 +18,15 @@ import { baueGraphPlaetze, parsePlatzId, type GraphPlatz } from '../../graph_slo
 import { KIT_STREAMS } from '../../public/pult_derived.js';
 import { kanalBelegung, stromEffekt } from '../../graph_belegt.ts';   // Wave 4: graph slots as data
 import { startwerteVon } from '../../graph_startwerte.ts';
-import { findeGraph, reglerVonGraph, GRAPH_NAME, GRAPH_KANAELE, INSTRUMENT_KANAELE, EFFEKT_KANAELE } from '../../graphs.ts';
+import { findeGraph, graphTitel, reglerVonGraph, GRAPH_NAME,GRAPH_KANAELE, INSTRUMENT_KANAELE, EFFEKT_KANAELE } from '../../graphs.ts';
 import { GRAPH_ABGELEHNT } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 import { FX_BEATS_KERN } from '../../project/taktart_live.ts';
 import { autoAusText } from '../../auto_off_text.ts';
 import { PULT_ALIAS_STROEME } from '../../../contract/pult.ts';
 import { kernAblehnungText, latenzAblehnung } from '../../graph_latency.ts';   // D4: latency of a graph against the place
+import { shortTitle } from '../../public/device_names.js';
+const title = (graph: string): string => shortTitle(graphTitel(graph));   // what the history list says of a graph
 
 export function fx(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
   const anteil = (x: unknown) => typeof x === 'number' && x >= 0 && x <= 1;
@@ -32,6 +36,8 @@ export function fx(this: Oberflaeche, d: Record<string, unknown>, a: http.Server
   if (!anteil(d.wet) || !anteil(d.param1) || !anteil(d.param2) || !anteil(d.param3)) return this.json(a, 400, { fehler: 'wet_param' });
   if (typeof d.an !== 'boolean') return this.json(a, 400, { fehler: 'an' });
   const felder = { id: Number(++this.id), quelle: this.quelle(), einheit: d.einheit, art: d.art, beats: d.beats, wet: d.wet, param1: d.param1, param2: d.param2, param3: d.param3, an: d.an ? 1 : 0 };
+  this.snap?.fxUnit(d.einheit, { art: d.art, beats: d.beats, wet: d.wet as number, param1: d.param1 as number, param2: d.param2 as number, param3: d.param3 as number, an: felder.an },
+    this.quelle() as 'andreas' | 'cypher');   // tweak and snap back: before the send
   this.kern.sende('/k/fx', felder);
   this.angefasst.add(`fx:${d.einheit}`);
   this.fxVon(d.einheit as 1 | 2, this.quelle() as 'andreas' | 'cypher');
@@ -62,8 +68,11 @@ export function fragGraphen(this: Oberflaeche, grund: string): void {
 }
 // Baukasten S12: set the loaded-graph map and push it to the pages
 export function setzeGraphenGeladen(this: Oberflaeche, neu: Record<string, string>): void {
+  // effect chains: the reason of the overload protection belongs to the graph that was in the slot
+  for (const id of Object.keys(this.stand.chain_overload)) if (neu[id] !== this.stand.graphen_geladen[id]) delete this.stand.chain_overload[id];
   this.stand.graphen_geladen = neu;
   this.verteile({ a: 'graphen', f: { geladen: neu } });
+  this.buildSync(neu);   // Build Up: the run of a slot goes with its graph
   this.felderDatei.veroeffentliche();   // spec regler-ueberall: the instrument of a stream changed, so did where its fields go
 }
 // POST /graph {kanal, name, vorgaben?}: put a Baukasten graph on a channel or take it off (name ""). Instruments: erz/2, erz/3 through
@@ -76,17 +85,21 @@ export async function graphLaden(this: Oberflaeche, d: Record<string, unknown>, 
 // S17: the body of POST /graph as a function with an explicit source, shared with the Bereich bridge (bereichKontext().baukasten)
 // `wieder` (restore after a kern restart, graphWieder): the graph was sounding before the restart, so Cypher's pre-checks for a NEW load (kit mode, Stop
 // Cypher, AUTO off) do not apply here; the caller decides about Stop Cypher. The channel is not marked as set again either.
+// `zeilen`: control rows the caller wants on the graph (a scene's values); they go out with the start rows, right behind the load.
 // Wave 25 S2: after a removal the Baukasten streams (5, 6, 7, 9, 10) have no sound of their own: the answer says so (streams 1 to 3 fall back to Surge, the synth or the kit)
 export function ohneInstrument(this: Oberflaeche, kanal: string): Record<string, unknown> {
   const strom = stromVonKanal(kanal);
   if (strom === null || !istBkStrom(strom) || this.stand.graphen_geladen[kanal]) return {};
   return { ohne_instrument: true, text: `stream ${strom} has no instrument now: nothing sounds there until one is loaded (graph {kanal: "${kanal}", name})` };
 }
-export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>, quelle: string, o: { wieder?: boolean } = {}): Promise<{ code: number; j: Record<string, unknown> }> {
+const kanalText = (kanal: unknown): string => `${String(kanal)} takes no graph. A graph goes on a strip (${CHAIN_STRIPS.join(', ')}), on a further effect slot of one, `
+  + `<strip>.${CHAIN_NUMBERS[1]} to <strip>.${CHAIN_NUMBERS.at(-1)} (slot 1 is the strip name itself), or on ${GRAPH_KANAELE.filter((k) => !chainSlotOf(k)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).join(', ')}`;
+export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>, quelle: string, o: { wieder?: boolean; zeilen?: Zeile[] } = {}): Promise<{ code: number; j: Record<string, unknown> }> {
   const kanal = d.kanal, name = d.name;
-  if (typeof kanal !== 'string' || !GRAPH_KANAELE.includes(kanal)) return { code: 400, j: { fehler: 'ausserhalb_bereich' } };
+  if (typeof kanal !== 'string' || !GRAPH_KANAELE.includes(kanal)) return { code: 400, j: { fehler: 'ausserhalb_bereich', text: kanalText(kanal) } };
   if (typeof name !== 'string' || (name !== '' && !GRAPH_NAME.test(name))) return { code: 400, j: { fehler: 'name' } };
   if (d.vorgaben !== undefined && typeof d.vorgaben !== 'boolean') return { code: 400, j: { fehler: 'vorgaben' } };
+  if (name !== '') this.graphEmptied.delete(kanal);   // a load attempt, refused or not: the slot was not left empty on purpose
   // Container core M9 (D2): the stream channels erz/<n> take an instrument graph (the stream of the Erzeuger) or an effect graph (a bk insert on the strom
   // track); pad/1, pad/2 are container strips now and take effects only. The kind decides the way: the graph being loaded, on removal the one loaded now
   // (an instrument graph of the stream, else the bk insert of its strom track).
@@ -109,11 +122,12 @@ export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>,
     const art = istInstrument(jetzt) ? 'instrument' : 'effekt', platz = b?.platz ?? kanal;
     const alle = stromKanal !== null && art === 'effekt' ? stromEffekt(this.proj.zugang.offen()?.projekt ?? null, stromKanal)?.alle ?? [platz] : [platz];
     const wo = platz === kanal ? '' : art === 'effekt' && stromKanal !== null ? ` (${alle.length > 1 ? 'slots' : 'slot'} ${alle.join(', ')}, the insert${alle.length > 1 ? 's' : ''} of the strom track of stream ${stromKanal}; graph_plaetze lists ${alle.length > 1 ? 'them' : 'it'} there)` : ` (slot ${platz})`;
-    return { code: 409, j: { fehler: 'belegt', kanal, graph: jetzt, art, platz, text: `${kanal} carries the ${instrument ? 'effect' : 'instrument'} graph ${jetzt}${wo}: take it off first with graph {kanal: "${kanal}", name: ""}` } };
+    return { code: 409, j: { fehler: 'belegt', kanal, graph: jetzt, art, platz, text: `${kanal} carries the ${instrument ? 'effect' : 'instrument'} graph ${graphTitel(jetzt)}${wo}: take it off first with graph {kanal: "${kanal}", name: ""}` } };
   }
   // D4: an effect graph whose latency exceeds the place is refused before anything reaches the core (no default rows, no load message). The strips, the sends and the effect
-  // insert of every stream channel erz/<n> take up to 128 samples uncompensated, the master none (latenzMaxVonKanal).
-  if (neuG && !instrument) { const l = latenzAblehnung(kanal, name, neuG.latenz); if (l) return l; }
+  // insert of every stream channel erz/<n> take up to 128 samples uncompensated, the master none (latenzMaxVonKanal). A strip with an effect chain takes that for the SUM of its slots.
+  const andere = this.chainLatenzAndere(kanal);
+  if (neuG && !instrument) { const l = latenzAblehnung(kanal, name, neuG.latenz, andere); if (l) return l; }
   const strom = erz ? (stromKanal as number) : 0;
   // S15 (break 7): a stream whose erzeuger runs in kit mode sends kit indices, a graph would get wrong or no notes. Unknown mode passes.
   // Cypher is refused; Andreas's own page loads and gets a warning (no lock in his tools without his yes).
@@ -137,41 +151,53 @@ export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>,
   }
   // An effect graph on a stream channel is a project edit (bk insert on the strom track), not a message to the core
   if (!instrument && stromKanal !== null) return this.graphAlsInsert(stromKanal, kanal, name, quelle === 'cypher' ? 'cypher' : 'andreas');
-  // Graph defaults: the rows of the knobs the graph defines go to the kern, at their `vorgabe`, in ONE batch (KernWeg.setzeRegler, like the project restore) and
-  // the load message follows only after the end status of the last row: a part carries a start beat a few ms ahead, the load message none, so without the wait the
-  // kern would hand the old rows to the new graph at attach time. Only when the graph name changes (reloading the same graph or unloading leaves every
-  // knob alone) and not when the caller sets its own rows (project restore: vorgaben false). `vorher` = the channel's current values, for the rollback below.
-  let vorher: { pfad: string; wert: number }[] = [];
-  if (name !== '' && d.vorgaben !== false && name !== this.stand.graphen_geladen[kanal] && this.kern.zustand === 'verbunden') vorher = await this.schiebeVorgaben(kanal, name, quelle);
+  // Graph defaults: the rows of the knobs the graph defines go to the kern, at their `vorgabe`, in ONE batch RIGHT BEHIND the load message: the core puts
+  // the new graph in 10 ms after the load and leaves the knobs of the graph that sits there alone until then, so the old one never hears them and the new
+  // one never plays with the old ones. A refused load puts the rows back. Only when the graph name changes (reloading the same graph or unloading leaves
+  // every knob alone) and not when the caller sets its own rows (project restore, scene: vorgaben false). An effect-chain slot that was empty also
+  // starts switched on and fully wet; so does a new effect on a slot the overload protection holds off.
+  const zeilen: Zeile[] = [];
+  if (name !== '' && d.vorgaben !== false && name !== this.stand.graphen_geladen[kanal] && this.kern.zustand === 'verbunden') {
+    zeilen.push(...startZeilen(kanal, name));
+    if (jetzt === '' && chainSlotOf(kanal)) {
+      for (const pfad of [onRow(kanal), mixRow(kanal)]) if ((this.stand.regler[pfad] ?? 1) !== 1) zeilen.push({ pfad, wert: 1 });
+    } else if (this.stand.chain_overload[kanal] && (this.stand.regler[onRow(kanal)] ?? 1) < 0.5) zeilen.push({ pfad: onRow(kanal), wert: 1 });
+  }
+  zeilen.push(...(o.zeilen ?? []));
+  const vorher = zeilen.map((z) => ({ pfad: z.pfad, wert: this.stand.regler[z.pfad] ?? rowDefault(z.pfad) }));
   const id = Number(++this.id);
   if (!o.wieder) this.angefasst.add(`graph:${kanal}`);   // set again since the last restore plan: a pending restore leaves this channel alone
   if (erz) this.kern.sende('/erz/strom', { id, quelle, strom, ziel: `bk:${name}` });
   else this.kern.sende('/k/kanal/graph', { id, quelle, kanal, name });
   this.gesendet++;
+  const rows = zeilen.length ? this.schiebeVorgaben(zeilen, quelle) : null;   // sent within the call, before the receipt of the load
   const quittung = await this.warteQuittung(id, undefined, false, 4000);   // a sampler graph loads up to 64 MiB in the net thread before it answers
+  const r = rows ? await rows : null;
+  const geschrieben = r ? { gesendet: r.length, abgelehnt: r.filter((x) => quittungAbgelehnt(x.quittung)).length } : null;
   if (quittung && [2, 3, 5].includes(quittung.status)) {   // /k/kanal/graph answers 1, 2, 3 at once and the wait can return on the 2 (measured on d)
     const neu = { ...this.stand.graphen_geladen };
-    if (name === '') delete neu[kanal]; else neu[kanal] = name;
+    if (name === '') { delete neu[kanal]; this.graphEmptied.add(kanal); } else neu[kanal] = name;
     this.setzeGraphenGeladen(neu);
+    this.buildLoaded(kanal, name);
     if (name === '') delete this.graphBesitzer[kanal]; else this.graphBesitzer[kanal] = quelle;   // after the push: merkeGraph is not involved here
     this.merkeNeustartStand();
     this.graphGedaechtnis.graphGesetzt(kanal, name, quelle);   // t_383b9499: survives djk-stop
   } else if (quittung && GRAPH_ABGELEHNT.includes(quittung.status) && vorher.length) {
-    // an explicit refusal: the running graph keeps its own values, not the defaults of the graph that was refused (no answer at all keeps the pushed rows:
-    // the load may still happen, the page's graph list shows the truth)
-    await this.kernWeg().setzeRegler(vorher.map((z) => ({ pfad: z.pfad, wert: z.wert })), quelle === 'cypher' ? 'cypher' : 'andreas');   // waits for the end status as well
+    await this.schiebeVorgaben(vorher, quelle);   // the graph that stays keeps its own values (no answer at all keeps the new rows: the load may still happen)
   }
   // a refusal of the core: `latenz` (the core's word beats the page's measurement: an older page server state, a race) is the same 409 as the pre-check, every other reason
   // keeps the 200 with the quittung like /regler and carries a `text` a player understands
   if (quittung && GRAPH_ABGELEHNT.includes(quittung.status)) {
     const grund = typeof quittung.grund === 'string' ? quittung.grund : '';
     const samples = neuG?.latenz ?? 0;
-    if (grund === 'latenz') return { code: 409, j: { fehler: 'latenz_zu_hoch', kanal, graph: name, latenz_samples: samples, text: kernAblehnungText('latenz', kanal, name, samples) } };
-    return { code: 200, j: { ok: true, kanal, name, quittung, text: kernAblehnungText(grund, kanal, name, samples) } };
+    if (grund === 'latenz') return { code: 409, j: { fehler: 'latenz_zu_hoch', kanal, graph: name, latenz_samples: samples, text: kernAblehnungText('latenz', kanal, graphTitel(name), samples, andere) } };
+    return { code: 200, j: { ok: true, kanal, name, quittung, text: kernAblehnungText(grund, kanal, graphTitel(name), samples) } };
   }
   // an instrument graph sounds in a container only through a strom track that reads its stream: say so when none does (a hint, not a refusal)
   const ohneSpur = erz && name !== '' && !this.stromSpurDa(strom);
-  return { code: 200, j: { ok: true, kanal, name, quittung, ...(warnung ? { warnung } : {}), ...(ohneSpur ? { hinweis: 'kein_strudel_modul' } : {}), ...(name === '' && erz ? ohneInstrument.call(this, kanal) : {}) } };
+  const offen = this.proj.zugang.offen()?.projekt, modulDa = offen?.live ? strudelGruppe(offen) : null;
+  const spurHinweis = modulDa && platzVonGruppe(offen!, modulDa.id) !== null ? 'loaded; the stream gets its track with the first pattern' : 'kein_strudel_modul';
+  return { code: 200, j: { ok: true, kanal, name, quittung, ...(o.zeilen && geschrieben ? { zeilen: geschrieben } : {}), ...(warnung ? { warnung } : {}), ...(ohneSpur ? { hinweis: spurHinweis } : {}), ...(name === '' && erz ? ohneInstrument.call(this, kanal) : {}) } };
 }
 // The strom track of stream n in a placed strudel module of the open live project (none: no strudel module, or no track for the stream yet)
 export function stromSpurDa(this: Oberflaeche, strom: number): boolean {
@@ -200,7 +226,7 @@ export async function graphAlsInsert(this: Oberflaeche, strom: number, kanal: st
     if (!da) return { code: 200, j: { ok: true, kanal, name: '', entfernt: false, ...ohneInstrument.call(this, kanal) } };
     // the channel holds one graph: taking it off removes every bk insert of the strom track (a track can carry several through project edits), as ONE step
     const weg = (stromSpur(o.projekt, strom)?.inserts ?? []).filter((i) => i.art === 'bk');
-    const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `Strom ${strom} graph off`, befehle: weg.map((i) => ({ befehl: 'insert_entfernen', insert_id: i.id })) }, quelle);
+    const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `Stream ${strom} effect off`, befehle: weg.map((i) => ({ befehl: 'insert_entfernen', insert_id: i.id })) }, quelle);
     return r.code === 200 ? { code: 200, j: { ok: true, kanal, name: '', entfernt: true, ...(weg.length > 1 ? { inserts_entfernt: weg.length } : {}), ...ohneInstrument.call(this, kanal) } } : { code: r.code, j: r.j };
   }
   if (da?.graph === name) return { code: 200, j: { ok: true, kanal, name, insert_id: da.id, unveraendert: true } };
@@ -210,22 +236,24 @@ export async function graphAlsInsert(this: Oberflaeche, strom: number, kanal: st
   const bk = this.bkInsertVonStrom(strom);
   const befehl = bk ? { befehl: 'insert_setzen', strang_id: spur.id, pos: bk.pos, art: 'bk', graph: name, ersetzen: true }
     : { befehl: 'insert_setzen', strang_id: spur.id, pos: (spur.inserts ?? []).length, art: 'bk', graph: name };
-  const r = await this.proj.sitzung.aendern({ rev: jetztOffen.projekt.rev, label: `Strom ${strom} graph ${name}`, befehle: [befehl] }, quelle);
+  const r = await this.proj.sitzung.aendern({ rev: jetztOffen.projekt.rev, label: `Stream ${strom} effect ${title(name)}`, befehle: [befehl] }, quelle);
   if (r.code !== 200) return { code: r.code, j: r.j };
   return { code: 200, j: { ok: true, kanal, name, insert_id: this.bkInsertVonStrom(strom)?.id ?? null } };
 }
-// The start rows of graph `name` on `kanal` (panel default, else `vorgabe`) as one batch, waited for until the end status of every row; returns the channel's current values of these rows
-// (0.5 = the kern's table default where the page has no report yet), empty when nothing was sent.
-export async function schiebeVorgaben(this: Oberflaeche, kanal: string, name: string, quelle: string): Promise<{ pfad: string; wert: number }[]> {
+// The start rows of graph `name` on `kanal`: every knob the graph defines at the panel default, else its `vorgabe`: a graph sounds as its panel shows it,
+// loaded by the page or by a tool.
+export function startZeilen(kanal: string, name: string): Zeile[] {
   const b = reglerVonGraph(name);
   if (!b) return [];
-  const start = startwerteVon(name);   // the panel default per knob, else the graph's vorgabe: a graph sounds as its panel shows it, loaded by the page or by a tool
+  const start = startwerteVon(name);
   const strom = stromVonKanal(kanal);   // the knobs of a stream's instrument graph are the rows strom/<n>/bk/<k> (container core M9)
-  const neu = Object.entries(b).map(([nr, r]) => ({ pfad: `${strom !== null ? `strom/${strom}` : kanal}/bk/${nr}`, wert: start?.[Number(nr) - 1] ?? r.vorgabe })).filter((z) => PFAD.test(z.pfad));
-  if (!neu.length) return [];
-  const alt = neu.map((z) => ({ pfad: z.pfad, wert: this.stand.regler[z.pfad] ?? 0.5 }));
-  await this.kernWeg().setzeRegler(neu, quelle === 'cypher' ? 'cypher' : 'andreas');
-  return alt;
+  return Object.entries(b).map(([nr, r]) => ({ pfad: `${strom !== null ? `strom/${strom}` : kanal}/bk/${nr}`, wert: start?.[Number(nr) - 1] ?? r.vorgabe })).filter((z) => PFAD.test(z.pfad));
+}
+// The value a control row has that the core has not reported (it reports a row once it has left its default)
+const rowDefault = (pfad: string): number => (pfad.endsWith('/on') || pfad.endsWith('/mix') ? 1 : pfad.endsWith('/order') ? 0 : 0.5);
+// Writes the rows of a graph, as ONE batch due at once, waited for until the end status of every row
+export function schiebeVorgaben(this: Oberflaeche, zeilen: Zeile[], quelle: string): ReturnType<KernWeg['setzeRegler']> {
+  return this.kernWeg().setzeReglerSofort(zeilen, quelle === 'cypher' ? 'cypher' : 'andreas');
 }
 export function kernWeg(this: Oberflaeche): KernWeg {
   // KernWeg only reads the clock (beat, bpm) of its lage: this server keeps it in kern.uhr
@@ -270,6 +298,7 @@ export async function fxZuweisung(this: Oberflaeche, d: Record<string, unknown>,
     return this.json(a, fang.code, fang.j());
   }
   const felder = { id: Number(++this.id), quelle: this.quelle(), einheit: d.einheit, kanal: d.kanal, an: d.an ? 1 : 0 };
+  this.snap?.fxAssign(d.einheit, d.kanal, d.an, this.quelle() as 'andreas' | 'cypher');
   this.kern.sende('/k/fx/zuweisung', felder);
   this.angefasst.add(`fx:${d.einheit}`);
   this.gesendet++;
@@ -342,12 +371,12 @@ export async function graphPlatzSetzen(this: Oberflaeche, d: Record<string, unkn
     const da = alleInserts(o.projekt).find((x) => x.insert.art === 'bk' && x.insert.slot === platz.slot);
     if (!da) return { code: 404, j: { fehler: 'unbekannter_platz', id } };
     if (neu === '') {
-      const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `${id} graph off`, befehle: [{ befehl: 'insert_entfernen', insert_id: da.insert.id }] }, projektQuelle);
+      const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `${id} effect off`, befehle: [{ befehl: 'insert_entfernen', insert_id: da.insert.id }] }, projektQuelle);
       return r.code === 200 ? { code: 200, j: { ok: true, id, name: '', entfernt: true } } : { code: r.code, j: r.j };
     }
     if (da.insert.graph === neu) return { code: 200, j: { ok: true, id, name: neu, insert_id: da.insert.id, unveraendert: true } };
     const pos = (da.strang.inserts ?? []).findIndex((i) => i.id === da.insert.id);
-    const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `${id} graph ${neu}`, befehle: [{ befehl: 'insert_setzen', strang_id: da.strangId, pos, art: 'bk', graph: neu, ersetzen: true }] }, projektQuelle);
+    const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `${id} effect ${title(String(neu))}`, befehle: [{ befehl: 'insert_setzen', strang_id: da.strangId, pos, art: 'bk', graph: neu, ersetzen: true }] }, projektQuelle);
     if (r.code !== 200) return { code: r.code, j: r.j };
     const jetzt = this.proj.zugang.offen();   // `ersetzen` makes a new stage (new id, maybe a new pool slot) at the same position
     const neuer = jetzt ? alleInserts(jetzt.projekt).filter((x) => x.strangId === da.strangId)[pos]?.insert : undefined;
@@ -358,6 +387,6 @@ export async function graphPlatzSetzen(this: Oberflaeche, d: Record<string, unkn
   if (!spur) return { code: 404, j: { fehler: 'unbekannter_platz', id } };
   if (neu === '') return { code: 400, j: { fehler: 'nicht_leerbar', text: `${id} is the device of an instrument track: switch the device or delete the track` } };
   if ((spur.geraet as { graph: string }).graph === neu) return { code: 200, j: { ok: true, id, name: neu, spur_id: spur.id, unveraendert: true } };
-  const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `${id} graph ${neu}`, befehle: [{ befehl: 'spur_aendern', spur_id: spur.id, geraet: { art: 'intern', name: 'bk', graph: neu } }] }, projektQuelle);
+  const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `${id} instrument ${title(String(neu))}`, befehle: [{ befehl: 'spur_aendern', spur_id: spur.id, geraet: { art: 'intern', name: 'bk', graph: neu } }] }, projektQuelle);
   return r.code === 200 ? { code: 200, j: { ok: true, id, name: neu, spur_id: spur.id } } : { code: r.code, j: r.j };
 }

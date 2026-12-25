@@ -31,6 +31,12 @@ bool zu_griff(const Ausgabe& a, const Mapping& m, float wert_jetzt, stellwerk::G
       g->x = wert_jetzt >= 0.5f ? -1.0f : 1.0f;
       g->kurve = nullptr;
       return true;
+    case AusgabeArt::regler_hold:
+      // a relative grip over the whole range, clamped by the Stellwerk: no takeover scaling and no first value that only sets a position
+      g->art = stellwerk::GriffArt::relativ;
+      g->x = a.wert != 0 ? 1.0f : -1.0f;
+      g->kurve = nullptr;
+      return true;
     case AusgabeArt::regler_stufe: {
       // stufen: position i = round(clamp01(value) * (N - 1)), next j = (i + 1) % N, new value j / (N - 1). The mapping
       // check only admits controls whose value is the position (range 0..1, linear), so the step is a relative grip of

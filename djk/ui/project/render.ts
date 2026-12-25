@@ -53,10 +53,13 @@ export class RenderFehler extends Error {
   readonly grund = 'render_fehler';
   readonly rc: number | null;
   readonly text: string;
+  /** The English part of `text` alone, for a render that is not an export (CUE preview, pattern to the loop player). */
+  readonly reason: string;
   constructor(meldung: string, rc: number | null = null, text = '') {
     super(`render_fehler: ${meldung}`);
     this.rc = rc;
-    this.text = `the export render failed${text ? `: ${text}` : rc !== null && RC_TEXT[rc] ? `: ${RC_TEXT[rc][1]}` : ''}`;
+    this.reason = text || (rc !== null && RC_TEXT[rc] ? RC_TEXT[rc][1] : '');
+    this.text = `the export render failed${this.reason ? `: ${this.reason}` : ''}`;
   }
 }
 
@@ -85,7 +88,9 @@ export function reglerAusProjekt(p: Projekt): Record<string, number> {
 // sends are zeroed); the tracks and groups that send to a key-source return are `:sends` (they keep their sends, their target is zeroed). A track that
 // must keep BOTH ends (a member of a key group that also sends into a key return) is left out of the list: it needs no mask, because its target is a masked
 // key group and its sends go only into masked key returns, so it stays inaudible. The closure is transitive: the stages of a key source are keyed
-// by sources too. A `pre` track key (row sc) needs none (taken before the mute); DJ keys are ignored (an export has no deck signal, E7); a source that
+// by sources too. A `pre` track key (row sc) is taken before the mute, so an audio track needs none. A muted INSTRUMENT track starts no voice
+// (arr_notes.cpp note_stumm) and would key nothing: it is listed bare and is also in `vor`, so that it runs with its own mute only (the fader and
+// a solo elsewhere do not stop its voices in the sum). DJ keys are ignored (an export has no deck signal, E7); a source that
 // does not exist is ignored. Real limit: a key taken from the measured track's OWN group or
 // return sees only the measured track (the other members and senders stay muted by the isolation; they cannot run silently inside an audible strip).
 // 1.10 T10: what sounds in one measured entry. A track entry: the track and its group. A group entry: all members of the group and the group. The key plan, the
@@ -108,7 +113,7 @@ export function pfadVonGruppe(p: Projekt, g: Gruppe): Pfad {
 }
 export const pfadVon = (p: Projekt, s: Spur): Pfad => ({ spuren: [s], gruppen: s.ausgang ? gruppenKette(p, s.ausgang.id) : [] });
 const alsPfad = (p: Projekt, nur: Spur | Pfad): Pfad => ('spuren' in nur ? nur : pfadVon(p, nur));
-export interface SchluesselPlan { ids: string[]; spuren: Spur[]; gruppen: Gruppe[]; returns: Return[] }
+export interface SchluesselPlan { ids: string[]; spuren: Spur[]; gruppen: Gruppe[]; returns: Return[]; vor: Spur[] }
 const SEND_AUS_DB = -120;
 export function schluesselPlan(p: Projekt, nur: Spur | Pfad): SchluesselPlan {
   const gruppen = p.gruppen ?? [], returns = p.returns ?? [];
@@ -123,9 +128,15 @@ export function schluesselPlan(p: Projekt, nur: Spur | Pfad): SchluesselPlan {
     bedarf.set(id, { ziel: b.ziel || art === 'ziel', sends: b.sends || art === 'sends' });
   };
   const sendetAn = (sends: { id: string; db: number }[] | undefined, r: Return): boolean => (sends ?? []).some((sd) => sd.id === r.id && sd.db > SEND_AUS_DB);
+  const vor = new Set<Spur>(), nach = new Set<Spur>();   // listed through the row `sc` / through any other key
   const spurQuelle = (t: Spur, art: '' | 'ziel' | 'sends'): void => {
     if (pfad.spuren.includes(t)) return;
-    sp.set(t.nr, t); vermerke(`spur/${t.nr}`, art); reihe(t);
+    nach.add(t); sp.set(t.nr, t); vermerke(`spur/${t.nr}`, art); reihe(t);
+  };
+  const vorQuelle = (nr: number): void => {   // tapped before the key's own chain: its stages and their keys do not matter
+    const t = p.spuren.find((x) => x.nr === nr);
+    if (!t || t.art !== 'instrument' || t.geraet?.art === 'external' || pfad.spuren.includes(t)) return;   // hardware: in no render
+    vor.add(t); sp.set(t.nr, t); vermerke(`spur/${t.nr}`, '');
   };
   // the members of a key group: its tracks and, nested, the tracks and groups below it; they keep feeding it (`:ziel`)
   const mitglieder = (gg: Gruppe): void => {
@@ -149,7 +160,9 @@ export function schluesselPlan(p: Projekt, nur: Spur | Pfad): SchluesselPlan {
   const strang = (st: InsertTraeger): void => {
     for (const i of st.inserts ?? []) {
       const k = i.key;
-      if (!k || (i.art !== 'komp' && i.art !== 'eq' && i.art !== 'mb')) continue;
+      if (i.art !== 'komp' && i.art !== 'eq' && i.art !== 'mb') continue;
+      if (i.sc) vorQuelle(i.sc);
+      if (!k) continue;
       if (k.quelle === 'spur' && k.punkt === 'post') { const t = p.spuren.find((x) => x.nr === k.nr); if (t) spurQuelle(t, ''); }
       else if (k.quelle === 'grp') { const gg = gruppen.find((x) => x.nr === k.nr); if (gg) gruppeQuelle(gg, '', k.punkt === 'post'); }
       else if (k.quelle === 'ret') { const r = returns.find((x) => x.nr === k.nr); if (r) returnQuelle(r, k.punkt === 'post'); }
@@ -169,7 +182,7 @@ export function schluesselPlan(p: Projekt, nur: Spur | Pfad): SchluesselPlan {
     }
   };
   liste('spur', [...sp.keys()]); liste('grp', [...gr.keys()]); liste('ret', [...rt.keys()]);
-  return { ids, spuren: [...sp.values()], gruppen: [...gr.values()], returns: [...rt.values()] };
+  return { ids, spuren: [...sp.values()], gruppen: [...gr.values()], returns: [...rt.values()], vor: [...vor].filter((t) => !nach.has(t)) };
 }
 // 1.10 T10 fix 1: the key returns of the stages that sound in the entry of return `x`. All tracks and groups run live there, so their keys need no mask;
 // the other returns are muted, which would silence a return key (it sits behind the mute fade). The key returns are instead un-muted (the project's
@@ -330,14 +343,18 @@ export function rendere(a: RenderAufruf): Promise<RenderAntwort> {
     const uhr = setTimeout(() => ende(() => {
       toeteGruppe();
       k.stdout.destroy(); k.stderr.destroy();                              // nicht auf Daten eines Enkels warten
-      fehl(new RenderFehler(`Zeitlimit ${a.zeitlimitMs} ms überschritten`, null, `no result within ${a.zeitlimitMs} ms`));
+      fehl(new RenderFehler(`Zeitlimit ${a.zeitlimitMs} ms überschritten`, null, `it took too long (no result within ${Math.ceil(a.zeitlimitMs / 1000)} s)`));
     }), a.zeitlimitMs);
     const abbrechen = (): void => ende(() => { toeteGruppe(); k.stdout.destroy(); k.stderr.destroy(); fehl(ABGEBROCHEN()); });
     a.abbruch?.addEventListener('abort', abbrechen, { once: true });
     k.once('error', (e) => ende(() => fehl(new RenderFehler(`Start: ${e.message}`, null, 'the render program could not be started'))));
-    k.once('close', (rc) => ende(() => {
+    k.once('close', (rc, signal) => ende(() => {
       const letzte = err.split('\n').map((z) => z.trim()).filter(Boolean).at(-1) ?? '';
-      if (rc !== 0) return fehl(new RenderFehler(`Rückgabe ${rc} (${RC_TEXT[rc ?? -1]?.[0] ?? 'unbekannt'}): ${letzte}`, rc));
+      if (rc !== 0) {
+        const ende = rc === null ? `was killed (${signal}), often for lack of memory` : `ended with code ${rc}`;
+        const ohne = RC_TEXT[rc ?? -1] ? '' : `the render program ${ende}`;
+        return fehl(new RenderFehler(`Rückgabe ${rc} (${RC_TEXT[rc ?? -1]?.[0] ?? 'unbekannt'}): ${letzte}`, rc, ohne));
+      }
       try { ok(leseRenderAntwort(aus, a.abgriff)); } catch (e) { fehl(e); }
     }));
   });

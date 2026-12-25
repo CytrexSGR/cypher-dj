@@ -117,7 +117,7 @@ export const defaultNames = (k: Konfig): Record<Kind, string> => Object.fromEntr
 
 export function setUpDevice(alt: Konfig, quelle: Quelle, d: Record<string, unknown>, erk: Erkennung, reserved: readonly number[],
   echte: boolean): { konfig: Konfig; k: number; name: string } {
-  if (quelle !== 'andreas') throw new GeraeteFehler('nur_andreas', 403, 'only Andreas sets a device up');
+  if (quelle !== 'andreas') throw new GeraeteFehler('nur_andreas', 403, 'only the human sets a device up');
   const bad = (text: string): never => { throw new GeraeteFehler('argument_ungueltig', 400, text); };
   const kind = d.kind as Kind;
   if (!KINDS.includes(kind)) bad(`kind: ${KINDS.join(', ')}`);

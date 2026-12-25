@@ -87,3 +87,20 @@ test('the default follows the view: DJ closed, PRODUCTION open, back in DJ close
   rahmen.setzeAnsicht('dj', false);
   assert.equal(attrappe.body.classList.contains('lib-zu'), false, 'the choice stays');
 });
+
+test('STUDIO hides the drawer: the library keys of the page stay silent there and work again in DJ', () => {
+  mitSpeicher({ 'djk-lib': 'auf' }, 1080);
+  const tasten = [], alt = document.addEventListener;
+  document.addEventListener = (art, f) => { if (art === 'keydown') tasten.push(f); };
+  try { rahmen.bindeSchublade(); } finally { document.addEventListener = alt; }
+  const druecke = (key) => { for (const f of tasten) f({ key, target: { closest: () => null }, preventDefault() {} }); };
+  attrappe.body.classList.add('werkbank');
+  for (const key of ['l', 'g', 'Escape', 'ArrowDown', 'Enter', ' ', 's']) {
+    druecke(key);   // checked after every key: g would open again what l has closed
+    assert.equal(attrappe.body.classList.contains('lib-zu'), false, `${key} leaves the drawer open`);
+    assert.equal(attrappe.body.classList.contains('lib-gross'), false, `${key} does not enlarge the hidden drawer`);
+  }
+  attrappe.body.classList.remove('werkbank');
+  druecke('l');
+  assert.equal(attrappe.body.classList.contains('lib-zu'), true, 'in DJ the key works');
+});

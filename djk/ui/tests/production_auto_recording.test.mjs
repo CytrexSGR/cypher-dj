@@ -13,6 +13,10 @@ const bau = (arm = ['s1']) => {
 };
 const leere = () => new Promise((r) => setImmediate(r));
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+const { bindeKoepfe } = await import('../public/production/track_heads.js');
+const { installiereDom, neuesElement } = await import('./support/mock_dom.mjs');
+
 test('modes and arm state', () => {
   assert.deepEqual(MODI, ['touch', 'latch', 'write']);
   assert.deepEqual(armStand({ modus: 'latch', spuren: ['s2'] }), { modus: 'latch', spuren: ['s2'] });
@@ -95,8 +99,6 @@ test('arm and recording events do not trigger a project reload (the state is in 
 });
 
 // ---- the heads (bindeKoepfe) with a fake DOM: keyboard, pan, M/S, and the end behind the page's own writes (fixup) ----
-const { bindeKoepfe } = await import('../public/production/track_heads.js');
-const { installiereDom, neuesElement } = await import('./support/mock_dom.mjs');
 
 function kopf({ arm = ['s1'] } = {}) {
   const dom = installiereDom();

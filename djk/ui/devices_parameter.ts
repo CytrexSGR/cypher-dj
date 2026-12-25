@@ -6,6 +6,7 @@ import path from 'node:path';
 import { skaliere } from './public/panel_skala.js';
 import { findeGraph, graphenOrdner, panelOrdner, ladePanel, reglerBereiche, type ReglerBereich, pruefePanel, normalisierePanel, GRAPH_NAME, AKZENTE, GERAET_ARTEN, steckfeldVon } from './graphs.ts';
 import { REPO, REPO_PFADE } from './paths.ts';
+import { startwerteVon } from './graph_startwerte.ts';
 import { RB_DEFS, RB_VORGABE_NORM7 } from './project/rb_mapping.ts';
 import type { Steckfeld } from './steckfeld.ts';
 
@@ -13,7 +14,7 @@ import type { Steckfeld } from './steckfeld.ts';
  *  (`geraet.parameter` of a Surge track) and POST /klang fahre hold DISPLAY values (ranges of surge_bereiche.json); the page maps the travel through `punkte`. `stufen`: the parameter is a discrete choice.
  *  `skew` (nih-plug skew factor): display = norm^(1/skew) * (max - min) + min instead of linear or log; `gainDb`: min/max are dB and the skewed range
  *  runs over the linear gain (display = 20 log10 of that gain). `punkte` (Surge): display values at norm 0, 1/4 .. 1 (surge_bereiche.json), linear between them. `anzeigeWert` is the one place that turns a normalised value into display units. */
-export type Parameter = { name: string; label: string; min: number; max: number; log: boolean; einheit?: string; vorgabe: number; mitte?: number; stufen?: string[]; skew?: number; gainDb?: boolean; punkte?: number[] };
+export type Parameter = { name: string; label: string; min: number; max: number; log: boolean; einheit?: string; vorgabe: number; mitte?: number; stufen?: string[]; skew?: number; gainDb?: boolean; punkte?: number[]; /** bk: where a freshly loaded device puts the knob, when its panel says another place than `vorgabe` (the graph's). */ start?: number };
 
 /** Normalised 0..1 -> display units of a parameter (the same maths as the plug-in and as project/rb_mapping.ts rbPlain). */
 export function anzeigeWert(p: Parameter, norm: number): number {
@@ -190,13 +191,23 @@ function ladeGeraetePanelDatei(geraet: { art: 'rb338' | 'surge' }, parameter: Pa
   return { panel: fehler.length ? null : normal, fehler };
 }
 
+// A loaded device takes the panel's defaults (graph_startwerte.ts), which need not be the graph's `vorgabe`.
+function mitStartwerten(graph: string, parameter: Parameter[]): Parameter[] {
+  const start = startwerteVon(graph);
+  return parameter.map((p) => {
+    const s = start?.[Number(p.name.slice(1)) - 1];
+    return s === undefined || s === p.vorgabe ? p : { ...p, start: s };
+  });
+}
+
 /** Answer of GET /geraete/panel. A valid hand panel file wins (quelle 'datei'): bk from the graph's panels/<name>.json, rb338 and surge from
  *  panels/<art>.json. Missing or invalid: the automatic panel (quelle 'auto'), `fehler` lists the file's problems. panel is null only when the device
  *  exposes no parameter. */
 export function geraetePanel(geraet: Geraet, titel?: string): GeraetePanel {
-  const parameter = parameterTabelle(geraet);
+  let parameter = parameterTabelle(geraet);
   let fehler: string[] = [];
   if (geraet.art === 'bk') {
+    parameter = mitStartwerten(geraet.graph, parameter);
     const sf = steckfeldVon(geraet.graph);
     const mit = sf ? { steckfeld: sf } : {};
     const datei = ladePanel(geraet.graph);

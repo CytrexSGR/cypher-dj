@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>STAGE</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+  canvas{display:block;width:100vw;height:100vh}
+  #hint{position:fixed;left:0;right:0;bottom:24px;text-align:center;font:14px monospace;letter-spacing:.08em;color:#667;display:none}
+  body.maus{cursor:default}
+  body.maus #hint{display:block}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="hint">1 to 6 scene, 0 auto, F full screen</div>
+<script type="module" src="stage.js"></script>
+</body>
+</html>

@@ -378,12 +378,13 @@ export class Leitstand {
   }
 
   // Heartbeat cause: the core answers every /k/hallo (every 1.5 s) with /k/willkommen. LED state, KI track and level go to the core
-  // only when the connection was really (re)established: the first willkommen of this process or after the watcher left
-  // verbunden (neuVerbunden), or a new generation (a restarted core knows nothing of it). A heartbeat answer of the same
-  // generation while connected does nothing. Everything else that was repeated before stays correct without it: each LED,
-  // the proposal channel, the KI level and the plan LED are sent when they change (Annahme.setzeLed, vorschlagAnzeige,
-  // setzeStufe, planStatus) and the proposal and listening-ticket LEDs on every /uhr (Annahme.tick).
+  // only when the connection was really (re)established: when the watcher says verbunden (the first willkommen of this process or
+  // the first /uhr after a loss, neuVerbunden), or with a new generation while connected (a restarted core knows nothing of it). A
+  // heartbeat answer of the same generation while connected does nothing. Everything else that was repeated before stays correct
+  // without it: each LED, the proposal channel, the KI level and the plan LED are sent when they change (Annahme.setzeLed,
+  // vorschlagAnzeige, setzeStufe, planStatus) and the proposal and listening-ticket LEDs on every /uhr (Annahme.tick).
   private kernVerbunden(generation: number): void {
+    if (this.kern.zustand !== 'verbunden') return;   // no /uhr yet: the return sends it (kernZustand)
     const neu = this.neuVerbunden || this.verbundenGeneration !== generation;
     this.neuVerbunden = false;
     this.verbundenGeneration = generation;
@@ -408,7 +409,6 @@ export class Leitstand {
   }
 
   private kernZustand(neu: KernZustand, t: number): void {
-    if (neu === 'verbunden') this.neuVerbunden = true;   // the willkommen that caused it follows in vomKern
     this.recorder?.coreState(neu === 'suche' ? 'gone' : 'back');
     const z = this.blockanfang();
     this.zeile('leitstand', neu === 'suche' ? 'kern_weg' : 'kern_da', { generation: this.kern.generation }, t, z);
@@ -417,6 +417,12 @@ export class Leitstand {
       ? `T ${takt}: Kern antwortet nicht (100 ms ohne /uhr), suche alle 50 ms`
       : `T ${takt}: Kern da, Generation ${this.kern.generation}`;
     this.hub.sende('ansage', { text, art: neu === 'suche' ? 'warnung' : 'info' }, ANSAGE_AN, z ?? undefined);
+    if (neu === 'verbunden') {
+      this.neuVerbunden = true;
+      // The first time the willkommen that caused it follows in vomKern. After a loss it came before the /uhr that brought the core
+      // back: the state goes out now.
+      if (this.verbundenGeneration !== null) this.kernVerbunden(this.kern.generation!);
+    }
   }
 
   private taktSenden(z: TaktZustand, zeit: Zeitpunkt, mono: number): void {
@@ -687,7 +693,7 @@ async function main(): Promise<void> {
   process.on('SIGINT', () => void ende());
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e: Error) => {
     process.stderr.write(`leitstand: Startfehler: ${e.message}\n`);
     process.exit(2);

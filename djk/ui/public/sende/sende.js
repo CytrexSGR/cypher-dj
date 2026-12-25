@@ -30,6 +30,12 @@ store.onEreignis((e) => regie.eingang(e, z, Date.now()));
 let vorne = null;   // { szene, schicht }
 function schicht() { const d = document.createElement('div'); d.className = 'schicht'; buehne.appendChild(d); return d; }
 function wechsle(akt) {
+  // a scene is one module object with one state: cut to itself (another target), the old picture has to go BEFORE the new one mounts (no
+  // crossfade), else its delayed unmount() takes the new content off the stage
+  if (vorne?.szene === akt.szene) {
+    try { vorne.szene.unmount(); } catch (e) { console.error('scene unmount', e); }
+    vorne.schicht.remove(); vorne = null;
+  }
   const alt = vorne, d = schicht();
   try { akt.szene.mount(d, z, akt.ereignis); } catch (e) { console.error('scene mount', akt.szene.id, e); d.remove(); return; }
   vorne = { szene: akt.szene, schicht: d };

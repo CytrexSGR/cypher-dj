@@ -23,6 +23,7 @@ test('regie: a dry run (pruefen) and a read produce nothing', () => {
 
 test('regie: preparing or discarding a track is no show event', () => {
   assert.equal(klassiere(ein('/spur', { prepare: true, spur: { name: 'a', fahrten: [] } }), W), null);
+  assert.equal(klassiere(ein('/spur/aendern', { probe: true, id: 3, spur: { name: 'a', fahrten: [] } }), W), null, 'a dry run is no event');
   assert.equal(klassiere(ein('/spur', { discard: 'a' }), W), null);
   assert.equal(klassiere(ein('/spur', { start: 'a' }), W).art, 'spur');
 });
@@ -40,6 +41,15 @@ test('regie: a regler write carries path, previous value, target, ramp length an
   assert.equal(x.label, 'Deck 2: Low EQ');
   assert.equal('von' in x, false, 'no previous value known: no von');
   assert.equal('takte' in x, false, 'no ramp: no takte');
+});
+
+test('regie: a knob, switch or order of an effect-chain slot belongs to its strip', () => {
+  const e = klassiere(ein('/regler', { pfad: 'deck/1.2/bk/1', nach: 1 }), W);
+  assert.deepEqual([e.ziel, e.label], [{ pfad: 'deck/1.2/bk/1', kanal: 'deck/1', platz: 1 }, 'Deck 1: Knob']);
+  assert.deepEqual(['deck/1.2/on', 'deck/1/mix', 'deck/1/order', 'deck/1/komp/mix'].map(reglerName), ['Effect on', 'Effect mix', 'Effect order', 'Compressor']);
+  assert.equal(klassiere(ein('/graph', { kanal: 'deck/1.2' }), W).ziel.kanal, 'deck/1');
+  const k = klassiere(ein('/graph/chain', { channel: 'master.3', on: false }), W);
+  assert.deepEqual([k.art, k.ziel, k.label], ['graph', { kanal: 'master' }, 'Master: effect chain']);
 });
 
 test('regie: every place of the console table gets its channel, its place and its letter', () => {

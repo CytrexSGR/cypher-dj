@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Glide Sub / Hard Tail",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "glide-sub",
+ "werte": {
+  "knob1": 0.6,
+  "knob2": 0.35,
+  "knob3": 0.4162,
+  "knob4": 0.0,
+  "knob5": 0.95,
+  "knob6": 0.3,
+  "knob7": 0.6967,
+  "knob8": 0.4056,
+  "knob9": 0.5341,
+  "knob10": 0.5014,
+  "knob11": 0.3445,
+  "knob12": 0.3
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "sub",
+  "charakter": [
+   "aggressive",
+   "dirty",
+   "thick",
+   "mono"
+  ],
+  "genre": [
+   "hard_techno",
+   "schranz",
+   "rave"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 5,
+  "text": "Distorted kick tail played as a bass at 145 to 160, the sine stays clean underneath."
+ },
+ "tags": [
+  "glide-sub"
+ ],
+ "notiz": "Glide Sub factory preset (bau_glide_sub.py). Measured on renders, not heard yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

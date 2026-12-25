@@ -151,13 +151,14 @@ int main(int argc, char** argv) {
   if (!ring) return 4;
   cdj_huellen_kopf* huellen = oeffne_huellen(inst);  // Ohr (§6.2): nicht lebenswichtig, kein Abbruch bei Fehlschlag
   // Scheibe 18: Selbst-Wächter als eigener Prozess, bevor Fäden existieren (self_guard.h): tötet den Kern, wenn w
-  // waechter_ms lang steht, auch bei SIGSTOP; systemd (WatchdogSec) bleibt die zweite Linie
+  // waechter_ms lang steht und der Kern schuld ist (stall.h), auch bei SIGSTOP; systemd (WatchdogSec) bleibt die zweite Linie
   g_ws = waechter_ms > 0 ? cdj::waechter_seite() : nullptr;
   if (waechter_ms > 0) {
-    const pid_t wp = g_ws ? cdj::starte_selbstwaechter(&g_ws->zaehler, &g_ws->ende, waechter_ms, ring, CDJ_RING_BYTES,
-                                                       &g_ws->scharf_ab) : -1;
+    const pid_t wp = g_ws ? cdj::starte_selbstwaechter(g_ws, waechter_ms, ring, CDJ_RING_BYTES, true) : -1;
     if (wp <= 0) { std::fprintf(stderr, "Selbst-Wächter startet nicht\n"); return 1; }
-    std::fprintf(stderr, "Selbst-Wächter %d: SIGKILL, wenn w %d ms steht\n", (int)wp, waechter_ms);
+    std::fprintf(stderr, "Selbst-Wächter %d: SIGKILL when w stands %d ms and the core is at fault, %lld ms when the audio server calls nobody\n",
+                 (int)wp, waechter_ms, (long long)(cdj::kServerStallLimitNs / 1000000));
+    g_mark = &g_ws->callback;  // before jack_set_process_callback
   }
 
   char gruppe[64], props[160], name[64];
@@ -203,6 +204,7 @@ int main(int argc, char** argv) {
   }
   g_kern = new cdj::Kern(start_bpm, ring, befehle, ereignisse);
   g_kern->setze_pruef_cue(pruef_cue);
+  g_kern->setze_chain_schutz(true);   // effect chains: under overload one slot is switched off (INTERFACES section 5.5j)
   {   // stage sleep of the Baukasten inserts: a stage with nothing to do costs nothing. CYPHERDJ_INSERT_RUHE=0 turns it off (the render and the tests never turn it on; a freeze, tap or export run suspends it while it runs)
     const char* ruhe = std::getenv("CYPHERDJ_INSERT_RUHE");
     g_kern->setze_arr_insert_ruhe(!(ruhe && std::strcmp(ruhe, "0") == 0));
@@ -402,6 +404,12 @@ int main(int argc, char** argv) {
     const char* grund = konf.hall_faeden == 0 ? HALL_FAEDEN_NULL : (hall_e.faeden == 0 ? hall_aus_grund.c_str() : "workers not created");
     std::fprintf(stderr, "Hall pool off (%s)\n", grund);
   }
+  {   // effect chains of several strips on the workers. CYPHERDJ_CHAIN_POOL=0 keeps them in the callback, and so does spur_pool = aus
+    const char* chains = std::getenv("CYPHERDJ_CHAIN_POOL");
+    const bool on = !(chains && std::strcmp(chains, "0") == 0) && konf.spur_pool != "aus" && hall_pool->faeden() > 0;
+    g_kern->setze_chain_pool(on);
+    std::fprintf(stderr, "Effect chains: %s\n", on ? "several strips at a time on the Hall pool" : "one after the other in the callback");
+  }
   {   // mehrkern slice 3.2 task 7: kern.toml spur_pool (aus | an | auto) goes to the arrangement; without a pool there is nothing to fork onto: aus, said at start (no silent no-op)
     const int spur_modus = konf.spur_pool == "aus" ? 0 : (konf.spur_pool == "auto" ? 2 : 1);
     if (hall_pool->faeden() > 0) {
@@ -479,6 +487,7 @@ int main(int argc, char** argv) {
   // Alle Callbacks kommen aus dem JACK-Benachrichtigungsfaden (jack.h: "separated non RT thread"); nur Atomics, kein I/O.
   jack_set_port_registration_callback(g_client, [](jack_port_id_t, int, void*) { graph_ereignis(); }, nullptr);
   jack_set_port_connect_callback(g_client, [](jack_port_id_t, jack_port_id_t, int, void*) { graph_ereignis(); }, nullptr);
+  jack_on_shutdown(g_client, server_gone, nullptr);  // the server closed the connection: a fresh start at once (process.cpp)
   std::signal(SIGINT, on_signal);
   std::signal(SIGTERM, on_signal);
   {  // S7 (Review S7 M5): Fähigkeiten-Datei {pid, nur_cue}, atomar (Temp + rename), vor jack_activate. Der Seiten-Server
@@ -815,17 +824,23 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "Hand: %s -> %s verbunden (mono_ns %lld, Verbindung %llu)\n", quelle.c_str(),
                  jack_port_name(g_hand_in), (long long)mono_ns(), (unsigned long long)neuverbindungen);
   };
-  verbinde();
   int64_t naechster_verbinder = mono_ns() + 500'000'000LL;
-  // Scheibe 18, ADR 016 Entscheidung 2: WATCHDOG=1 nur, wenn der Callback seit dem letzten Blick weitergelaufen ist
-  cdj::Wachhund wachhund(cdj::Wachhund::aus_umgebung());
-  int64_t naechster_wachhund = mono_ns();
+  // Scheibe 18, ADR 016 Entscheidung 2: WATCHDOG=1 from a thread of its own (watchdog.h, SystemdWatch): only while the callback
+  // runs, or while it stands without the core being at fault; the loop below may hang in jack_connect while the server stands
+  cdj::SystemdWatch systemd(cdj::Wachhund::aus_umgebung());
+  std::atomic<int64_t> loop_beat{mono_ns()};
+  std::thread systemd_thread([&] {
+    while (!g_stop.load()) {
+      const uint64_t seq = __atomic_load_n(&g_mark->seq, __ATOMIC_ACQUIRE);  // before w (StallJudge::look)
+      systemd.look(mono_ns(), seq, cdj_lade(&g_ring->w), g_betrieb->zyklen(), loop_beat.load(),
+                   [] { return cdj::probe_core(getpid(), __atomic_load_n(&g_mark->tid, __ATOMIC_RELAXED)); });
+      usleep((useconds_t)systemd.takt_us());
+    }
+  });
+  verbinde();  // the first connector turn, after the thread: it may block too
   while (!g_stop.load()) {
     const int64_t jetzt = mono_ns();
-    if (jetzt >= naechster_wachhund) {
-      wachhund.pruefe(g_betrieb->zyklen());
-      naechster_wachhund = jetzt + wachhund.takt_us() * 1000;
-    }
+    loop_beat.store(jetzt);
     if (jetzt >= naechster_verbinder) {
       verbinde();
       // MVP 2 Scheibe 3 (E4, Review Scheibe 2 Fund 1): verlorene Ereignisse im Betrieb sichtbar (Journal), nicht erst
@@ -901,9 +916,10 @@ int main(int argc, char** argv) {
       naechster_verbinder += 500'000'000LL;
       if (naechster_verbinder < jetzt) naechster_verbinder = jetzt + 500'000'000LL;
     }
-    const int64_t bis = std::min(naechster_wachhund, naechster_verbinder) - mono_ns();
+    const int64_t bis = std::min(mono_ns() + systemd.takt_us() * 1000, naechster_verbinder) - mono_ns();
     if (bis > 0) usleep((useconds_t)(bis / 1000));
   }
+  systemd_thread.join();
   if (g_ws) __atomic_store_n(&g_ws->ende, 1, __ATOMIC_RELEASE);  // geordnetes Ende: Wächter geht still
   long long cb_minflt = -1, cb_majflt = -1;  // Scheibe 31: vor dem Abmelden, solange der Faden lebt
   seitenfehler(g_cb_tid.load(), cb_minflt, cb_majflt);
@@ -911,8 +927,11 @@ int main(int argc, char** argv) {
   if (wk_prio.joinable()) wk_prio.join();
   if (gr_prio.joinable()) gr_prio.join();
   if (hall_prio.joinable()) hall_prio.join();
+  g_kern->ext_schluss();   // no further note on while the callback still runs, and the offs of what sounds (drum parts ignore the all off)
+  for (int d = 0; d < cdj::PULT_DEVICE_PORTS_N; ++d) g_allaus_plan[cdj::PULT_DEVICE_PORT[d] - 1].sofort(mono_ns());   // hardware holds what sounds: all off before we go
+  usleep(50'000);
   jack_deactivate(g_client);
-  g_kern->setze_hall_pool(nullptr);   // mehrkern Task 4: the callback is stopped; the pool goes with the end of main. Task 2.2: waits for every worker the track phase left behind and collects it first (Arrangement::setze_hall_pool)
+  g_kern->setze_hall_pool(nullptr);  // mehrkern Task 4: the callback is stopped; the pool goes with the end of main. Task 2.2: waits for every worker the track phase left behind and collects it first (Arrangement::setze_hall_pool)
   g_kern->keylock_faeden_stoppen();  // Keylock Task 2.5: Join (Wecker plus höchstens 20 ms Warten je Faden)
   {   // mehrkern Task 5: the pool's end state, like the Graph-Werk line below: an 0 with counters means it switched itself off (more than 4 late events in 64 blocks)
     std::fprintf(stderr, "Hall pool: on %d, %d workers, %llu late, %llu taken back%s\n", hall_pool->an() ? 1 : 0, hall_pool->faeden(), (unsigned long long)hall_pool->spaet(),

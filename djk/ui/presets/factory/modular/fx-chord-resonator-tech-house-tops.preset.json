@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Chord Resonator / Tech House Tops",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-chord-resonator",
+ "werte": {
+  "knob1": 0.6364,
+  "knob2": 0.4286,
+  "knob12": 1.0,
+  "knob3": 0.353,
+  "knob4": 0.3,
+  "knob5": 0.3,
+  "knob6": 0.0,
+  "knob9": 0.0,
+  "knob7": 0.0,
+  "knob8": 0.2,
+  "knob10": 0.8106,
+  "knob11": 0.0
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "bandpass",
+  "charakter": [
+   "bright",
+   "tight",
+   "clean"
+  ],
+  "genre": [
+   "tech_house",
+   "house",
+   "techno"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 4,
+  "text": "Short high G sus4 ringing on hats only: rolling tops get a note without getting longer or muddier."
+ },
+ "tags": [
+  "fx-chord-resonator"
+ ],
+ "notiz": "Built 2026-12-23, rendered against drum loops at 132, 145 and 170 BPM and measured; no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

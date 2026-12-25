@@ -1,0 +1,160 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-pump"
+ },
+ "title": "Pump",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "pumpsec",
+    "bandsec",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "pumpsec",
+   "title": "PUMP",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "depth",
+     "type": "knob",
+     "label": "Depth",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.75
+    },
+    {
+     "id": "curve",
+     "type": "knob",
+     "label": "Curve",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "hold",
+     "type": "knob",
+     "label": "Hold",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "offset",
+     "type": "knob",
+     "label": "Offset",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "rate",
+     "type": "selector",
+     "label": "Rate",
+     "bind": {
+      "param": "k2"
+     },
+     "options": [
+      "1/16",
+      "1/8T",
+      "1/8",
+      "1/8.",
+      "1/4",
+      "1/4.",
+      "1/2",
+      "1 bar"
+     ],
+     "default": 4,
+     "span": 4
+    }
+   ],
+   "schema": "fx-pump.pumpsec"
+  },
+  {
+   "id": "bandsec",
+   "title": "BAND",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "band",
+     "type": "selector",
+     "label": "Band",
+     "bind": {
+      "param": "k6"
+     },
+     "options": [
+      "All",
+      "Low",
+      "High"
+     ],
+     "default": 0,
+     "span": 2
+    },
+    {
+     "id": "xover",
+     "type": "knob",
+     "label": "Crossover",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "hz",
+     "default": 0.4,
+     "wirkt": {
+      "ist": [
+       "band",
+       [
+        1,
+        2
+       ]
+      ]
+     },
+     "wirkt_text": "Pick Low or High to split the signal",
+     "span": 2
+    }
+   ],
+   "schema": "fx-pump.bandsec"
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 1.0
+    },
+    {
+     "id": "output",
+     "type": "knob",
+     "label": "Output",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ],
+   "schema": "fx-pump.outsec"
+  }
+ ]
+}

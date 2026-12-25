@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "name": "Razor Square",
+ "geraet_typ": "instrument",
+ "geraet": "rb338",
+ "werte": {
+  "lautstaerke": 0.7,
+  "tune": 0,
+  "wellenform": true,
+  "cutoff": 260,
+  "resonanz": 0.89,
+  "env_mod": 0.72,
+  "decay": 0.22,
+  "accent": 1.0
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "acid",
+  "charakter": [
+   "aggressive",
+   "tight",
+   "dirty"
+  ],
+  "genre": [
+   "acid",
+   "hard_techno",
+   "schranz"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 5,
+  "text": "A hollow square with short hard sweeps and full accent: cuts through a distorted kick."
+ },
+ "tags": [
+  "acid",
+  "square"
+ ],
+ "notiz": "Level and spectrum compared with the other RB-338 presets by offline render (2026-12-24); not heard by a person yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

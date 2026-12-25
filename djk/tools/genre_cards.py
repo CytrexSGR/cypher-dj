@@ -10,8 +10,8 @@ Source (kept by hand): djk/ui/presets/genres.json (genre -> sound types, where e
 Read, never copied: vokabular.json (the genre and sound words), kategorien.json (graph suitability, written by eignung_build.py), the factory
 presets, the starter kits, mischung_ziele.json (mix curves), hoerbank_phrasen.json (listening tempo) and the djk-craft cards.
 Generated: genre_stock.json (read by the page server: presets_suchen {by_role: true}), references/studio-stock.md (the whole file, one
-section per genre) and in references/genres.md the lines that start with "Studio stock (generated):", nothing else: the cards are hand
-text and stay short enough for one read. Only factory content goes in, so every machine generates the same; the user's own presets, the
+section per genre) and in the card files (references/genres.md and its siblings genres-*.md) the lines that start with "Studio stock
+(generated):", nothing else: the cards are hand text and each file stays short enough for one read. Only factory content goes in, so every machine generates the same; the user's own presets, the
 installed kits and the listening verdicts are added by the page server when it answers.
 """
 from __future__ import annotations
@@ -89,8 +89,12 @@ class Sources:
     cards: dict[str, str]          # card id -> reference file name
     recipes: set[str]
     graphs: set[str]               # every graph name a card may use (instruments and effects)
-    genres_md: str
+    card_files: dict[str, str]     # genre card file name (genres.md first) -> text as it is on disk
     skill_texts: dict[str, str]    # file name -> hand text (without the generated lines; the generated stock file is not read)
+
+
+def is_card_file(name: str) -> bool:
+    return name == "genres.md" or (name.startswith("genres-") and name.endswith(".md"))
 
 
 def hand_text(text: str) -> str:
@@ -118,7 +122,7 @@ def load(root: Path) -> Sources:
         cards=cards,
         recipes=set(re.findall(r"^### ([a-z]+\.[a-z_]+):", (root / RECIPES).read_text(encoding="utf8"), re.M)),
         graphs=graphs,
-        genres_md=texts["genres.md"],
+        card_files={n: texts[n] for n in ["genres.md", *sorted(n for n in texts if is_card_file(n) and n != "genres.md")]},
         skill_texts={n: hand_text(t) for n, t in texts.items()},
     )
 
@@ -152,8 +156,8 @@ def check_source(q: Sources) -> list[str]:
         if not isinstance(e.get("label"), str) or not e["label"]:
             err.append(f"{g}: label is missing")
         for c in e.get("cards", []):
-            if q.cards.get(c) != "genres.md":
-                err.append(f"{g}: card {c} is not a card of genres.md")
+            if not is_card_file(q.cards.get(c, "")):
+                err.append(f"{g}: card {c} is not a card of genres.md or genres-*.md")
             if claimed.setdefault(c, g) != g:
                 err.append(f"{g}: card {c} is already claimed by {claimed[c]}")
         mix = e.get("mix") or {}
@@ -188,12 +192,15 @@ def check_graphs(q: Sources) -> list[str]:
 def check_texts(q: Sources) -> list[str]:
     """Every id the hand text names exists, and the genre to card mapping of the skill agrees with the source."""
     err: list[str] = []
-    if STRAY.search(q.genres_md):
-        err.append(f"genres.md: generated stock text inside the cards (it belongs into {STOCK_DOC}): remove it")
+    err += [f"{name}: generated stock text inside the cards (it belongs into {STOCK_DOC}): remove it"
+            for name, text in q.card_files.items() if STRAY.search(text)]
+    heads = [c for t in q.card_files.values() for c in CARD_HEAD.findall(t)]
+    err += [f"card {c} is written twice in {' and '.join(q.card_files)}" for c in sorted(set(heads)) if heads.count(c) > 1]
     families = {n.split("-")[0] for n in q.graphs if "-" in n}
+    sounds = {i.split("/", 1)[1][len(p["graph"]) + 1:] for i, p in q.presets.items() if p.get("graph") and i.split("/", 1)[1].startswith(p["graph"] + "-")}
     for name, text in q.skill_texts.items():
         err += [f"{name}: preset {i} does not exist" for i in PRESET_ID.findall(text) if i not in q.presets]
-        named = {x for x in QUOTED.findall(text) if x.split("-")[0] in families}
+        named = {x for x in QUOTED.findall(text) if x.split("-")[0] in families and x not in sounds}   # `dub-shout` is a sound of a device, not a graph
         for run in GRAPH_NAMES.findall(text):
             named |= set(re.findall(r"`([a-z0-9-]+)`", run))
         err += [f"{name}: graph {x} does not exist" for x in sorted(named - q.graphs)]
@@ -256,7 +263,7 @@ def card_section(text: str, card: str) -> str:
 
 
 def card_blocks(q: Sources, card: str) -> int:
-    return card_section(q.skill_texts["genres.md"], card).count("```strudel")
+    return card_section(q.skill_texts[q.cards[card]], card).count("```strudel")
 
 
 def build_stock(q: Sources) -> dict:
@@ -368,8 +375,8 @@ def role_line(r: dict) -> str:
     return f"- **{r['role']}** ({', '.join(r['sounds']) or 'not a listed need'}): {'; '.join(parts)}"
 
 
-def section(genre: str, e: dict) -> str:
-    patterns = [f"`genres.md` {c} ({n} block{'s' if n != 1 else ''})" for c, n in e["patterns"].items()]
+def section(genre: str, e: dict, files: dict[str, str]) -> str:
+    patterns = [f"`{files[c]}` {c} ({n} block{'s' if n != 1 else ''})" for c, n in e["patterns"].items()]
     if e["phrase_bpm"]:
         patterns.append(f"listening-bench phrases at {e['phrase_bpm']} BPM")
     mix = e["mix"]
@@ -392,13 +399,13 @@ def section(genre: str, e: dict) -> str:
     return "\n".join(lines)
 
 
-def stock_doc(stock: dict) -> str:
+def stock_doc(stock: dict, files: dict[str, str]) -> str:
     """references/studio-stock.md, a generated file as a whole."""
     head = ["# Studio stock per genre", "",
             f"Generated by {SELF} from {SOURCE}: do not edit. One section per genre, named after it: graphs and factory presets per role,",
-            "kits, mix target and what is missing. How the genre is played is in its card in `genres.md`; a genre without a card takes the",
-            "groove of the nearest card."]
-    return "\n".join(head + [x for g, e in stock.items() for x in ("", section(g, e))]) + "\n"
+            "kits, mix target and what is missing. How the genre is played is in its cards (the file is named with each); a genre without",
+            "a card takes the groove of the nearest card."]
+    return "\n".join(head + [x for g, e in stock.items() for x in ("", section(g, e, files))]) + "\n"
 
 
 def pointer(label: str) -> str:
@@ -417,11 +424,11 @@ def with_pointer(part: str, line: str | None) -> str:
     return f"{body}\n\n{line}{part[len(body):]}"
 
 
-def render_cards(text: str, stock: dict) -> str:
-    """The pointer lines are the only generated text of the cards: one in every card of a genre, and before the first card one that names
-    the genres without a card. No other line is touched."""
+def render_cards(text: str, stock: dict, main_file: bool = True) -> str:
+    """The pointer lines are the only generated text of the cards: one in every card of a genre, and before the first card of genres.md
+    (`main_file`) one that names the genres without a card. No other line is touched."""
     wanted = {c: pointer(e["label"]) for e in stock.values() for c in e["cards"]}
-    without = ", ".join(f'"{e["label"]}"' for e in stock.values() if not e["cards"])
+    without = ", ".join(f'"{e["label"]}"' for e in stock.values() if not e["cards"]) if main_file else ""
     nocard = (f"{POINTER_HEAD} no card yet for {without}: take the groove from the nearest card and the sounds from their sections of "
               f"`{STOCK_DOC}`.") if without else None
     parts = re.split(r"(?m)^(?=## )", text)
@@ -446,8 +453,8 @@ def main(argv: list[str]) -> int:
         return 2
     stock = build_stock(q)
     refs = skill_folder(a.root) / "references"
-    wanted = {a.root / STOCK: stock_text(stock, q.source["roles"]), refs / STOCK_DOC: stock_doc(stock),
-              refs / "genres.md": render_cards(q.genres_md, stock)}
+    wanted = {a.root / STOCK: stock_text(stock, q.source["roles"]), refs / STOCK_DOC: stock_doc(stock, q.cards),
+              **{refs / n: render_cards(text, stock, n == "genres.md") for n, text in q.card_files.items()}}
     stale = [p for p, text in wanted.items() if not p.exists() or p.read_text(encoding="utf8") != text]
     if a.pruefen:
         if stale:

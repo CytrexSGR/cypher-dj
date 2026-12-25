@@ -8,6 +8,7 @@ import { BK_KANAELE, BK_GRAPH_NAME, bkKanalVon, bkDefVonId } from '../project/mo
 import { GRAPH_NAME } from '../graphs.ts';
 import { KONSOLE_PLAETZE } from '../graph_platz_table.ts';
 import { INSTRUMENT_STROEME } from '../../contract/streams.ts';
+import { pultChainExtraSlots, pultChainStrips } from '../../contract/pult.ts';
 import { Projekte } from '../project/storage.ts';
 import { specProjekt, tmpOrdner } from './support/project.mjs';
 
@@ -72,8 +73,10 @@ test('S17 T1.5 the BK_KANAELE table', () => {
   }
   // wave 4 lane A (D3): the table derives from the graph slot table (console slots + the instrument streams), no deck/3, deck/4 any more, master present
   assert.deepEqual(BK_KANAELE.filter((d) => !d.regler).map((d) => d.id), [], 'every channel has kern knob rows (fx/3, fx/4, master too)');
-  assert.deepEqual(BK_KANAELE.filter((d) => d.vorgabe).map((d) => d.id), ['deck1', 'deck2', 'erz2', 'erz3']);
-  assert.deepEqual(ids.slice().sort(), ['deck1', 'deck2', 'erz10', 'erz2', 'erz3', 'erz5', 'erz6', 'erz7', 'erz9', 'fx3', 'fx4', 'loops1', 'master', 'pad1', 'pad2', 'place5', 'place6', 'place7', 'place8'].sort());
+  // a plain "save sound" takes every effect chain (all slots of the strips and the master) and the two melodic streams
+  assert.deepEqual(BK_KANAELE.filter((d) => d.vorgabe).map((d) => d.kanal), [...pultChainStrips, ...pultChainExtraSlots, 'erz/2', 'erz/3']);
+  assert.deepEqual(ids.slice().sort(), ['deck1', 'deck2', 'erz10', 'erz2', 'erz3', 'erz5', 'erz6', 'erz7', 'erz9', 'fx3', 'fx4', 'loops1', 'master', 'pad1', 'pad2', 'place5', 'place6', 'place7', 'place8',
+    ...pultChainExtraSlots.map((s) => s.replace('/', ''))].sort());
   assert.deepEqual(BK_KANAELE.map((d) => d.kanal), [...KONSOLE_PLAETZE.map((p) => p.id), ...INSTRUMENT_STROEME.map((n) => `erz/${n}`)], 'one table: the slot table');
   for (const k of ['deck/3', 'deck/4', 'erz/1', 'erz/4', 'bus/1']) assert.equal(bkKanalVon(k), null, k);
   assert.equal(BK_GRAPH_NAME.source, GRAPH_NAME.source, 'the two name rules cannot drift');

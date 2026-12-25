@@ -46,6 +46,11 @@ const codes = (e) => e.param.map((p) => p[0]);
 
 // --- the five tests of the spec (8 B) ---------------------------------------------------------------------------------------------------
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+const core = await import(`${process.env.STRUDEL_PAKETE ?? `${strudelOrdner()}/packages`}/core/index.mjs`);
+const tonal = await import(`${process.env.STRUDEL_PAKETE ?? `${strudelOrdner()}/packages`}/tonal/index.mjs`);
+const mini = await import(`${process.env.STRUDEL_PAKETE ?? `${strudelOrdner()}/packages`}/mini/index.mjs`);
+
 test('B1: .drive("0 1") on a graph with Drive on knob 3 gives the tail [18,0] / [18,1] and is not deaf', () => {
   const r = ereignisse(plan('note("c2 c2").drive("0 1")'), MIDI, 0, 4, 4, GRAPH);
   assert.equal(r.evs.length, 2);
@@ -108,9 +113,6 @@ test('B4: .k3(sine...) and the role controls are steady (stetig) exactly like cu
 });
 
 // the Strudel registry before this build adds anything: core, its controls, the tonal functions, the pattern methods
-const core = await import(`${process.env.STRUDEL_PAKETE ?? `${strudelOrdner()}/packages`}/core/index.mjs`);
-const tonal = await import(`${process.env.STRUDEL_PAKETE ?? `${strudelOrdner()}/packages`}/tonal/index.mjs`);
-const mini = await import(`${process.env.STRUDEL_PAKETE ?? `${strudelOrdner()}/packages`}/mini/index.mjs`);
 const vorhanden = (n) => Object.hasOwn(core, n) || Object.hasOwn(core.controls, n) || Object.hasOwn(tonal, n) || Object.hasOwn(mini, n);
 
 test('B5: no name this build registers (k1..k64, the extra roles) collides with a control, function or controls alias that Strudel has', () => {

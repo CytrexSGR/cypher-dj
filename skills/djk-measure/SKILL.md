@@ -21,8 +21,8 @@ skill tells you which meter gives the reading, what it costs, and when the readi
    (tracks, groups, returns, rendered offline). Live meters see one moment or a few bars; project meters see a range.
 3. **Check freshness** before you read a single value. A meter answers from a buffer, and a buffer can be old or empty:
    `steht: true` (analyse_live: the engine wrote nothing new), `veraltet: true` (spektrum: a stale frame), `leer: true` (spektrum: no frame; with
-   `grund: "aus"` the analyser is off, which is normal after every start: `spektrum {kanal: 9}` switches it to the master
-   sum and answers the first fresh frame in the same call, 1..4 a container, 5..8 a bus, 0 off), `luecke_s`
+   `grund: "aus"` the analyser is off, which is normal after every start: `spektrum {kanal: 14}` switches it to the master
+   sum and answers the first fresh frame in the same call, 1..9 a container, 10..13 a bus, 0 off), `luecke_s`
    above 0 (master meter: seconds it did not see), `-200` (silence or a closed fader, never "very quiet"), `kein_ring`
    (the core is off), `unter_messgrenze` (below -70 LUFS). `pegel` on a silent master names a closed container fader
    (read `lage pad/1/fader`): open it as a ramp, do not wait. `still: true` with `kanaele_gesamt` means the studio runs and

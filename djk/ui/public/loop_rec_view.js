@@ -80,6 +80,10 @@ export function baueRec() {
   sorgeFuerStand();
 }
 
+// what the core's refusal of a recording means (quittung.grund); a code without a text is shown as it is
+const REC_GRUND = { ausserhalb_bereich: 'the tempo is changing, wait for the ramp to finish', ueberlappung: 'all recording slots are busy',
+  zu_lang: 'the take would be longer than 60 s at this tempo', ki_gestoppt: 'Stop Cypher is set' };
+
 async function starteRec() {
   if (recLaeuft) return;
   recLaeuft = true;
@@ -99,7 +103,7 @@ async function starteRec() {
     const j = await r.json();
     window.djkGesendet.push({ loop: koerper, code: r.status, antwort: j });
     if (!r.ok) { melde(`Recording refused: ${j.fehler}`, true); recEnde(false); }
-    else if (j.quittung?.status === 6) { melde(`Recording refused: ${j.quittung.grund === 'ausserhalb_bereich' ? 'the tempo is changing, wait for the ramp to finish' : (LOOP_GRUND[j.quittung.grund] ?? j.quittung.grund)}`, true); recEnde(false); }
+    else if (j.quittung?.status === 6) { melde(`Recording refused: ${REC_GRUND[j.quittung.grund] ?? j.quittung.grund}`, true); recEnde(false); }
   } catch (e) { melde(`Page server unreachable: ${e.message}`, true); recEnde(false); }
 }
 

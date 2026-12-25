@@ -59,6 +59,7 @@ test('editor values: bpm and ramp as typed, empty ramp = step, bad input refused
   assert.deepEqual(tempoEditorBefehle(p, 16, '150', '4').befehle, [{ befehl: 'tempo_punkt', beat: 16, bpm: 150, rampe_beats: 4 }]);
   assert.deepEqual(tempoEditorBefehle(p, 32, '100', '').befehle, [{ befehl: 'tempo_punkt', beat: 32, bpm: 100 }], 'an emptied ramp field makes the ramp a step');
   assert.deepEqual(tempoEditorBefehle(p, 32, '100', '8').befehle, [], 'unchanged values send nothing');
+  assert.deepEqual(tempoEditorBefehle(p, 16, '132,5', '4,0').befehle, [{ befehl: 'tempo_punkt', beat: 16, bpm: 132.5, rampe_beats: 4 }], 'a decimal comma works too');
   assert.match(tempoEditorBefehle(p, 16, '59', '').fehler, /bpm: number 60..200/);
   assert.match(tempoEditorBefehle(p, 16, 'abc', '').fehler, /bpm/);
   assert.match(tempoEditorBefehle(p, 16, '140', '0.5').fehler, /ramp/);

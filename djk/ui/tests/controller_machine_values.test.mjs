@@ -143,6 +143,19 @@ test('a grip shows at once: the learn value and the knob event follow every move
   assert.equal(werteEv().at(-1), 0.62);
 });
 
+test('a controller grip ends a running ramp on a machine knob at its first move, not only when it rests', async (t) => {
+  const x = await aufbau(t);
+  const step = (wert, rampe) => x.roh.live({ platz: 1, spur: 2, param: 'k7', wert, rampe }, 'cypher');
+  const first = await step(0.2, 0);
+  assert.equal(first.code, 200, JSON.stringify(first.j));
+  const z = new ReglerZurueck({ ...x.ctx, maschine: { ...x.maschine, griff: (i, k) => x.zugang.maschinenWerte?.griff(i, k) } },
+    { offen: () => x.zugang.offen(), aendern: async () => assert.fail('no write through the project access') }, 5000);
+  z.ereignis({ pfad: `spur/${x.slot(2)}/bk/7`, wert: 0.75, halter: 'mensch' });
+  const next = await step(0.3, first.j.rampe);
+  assert.deepEqual([next.code, next.j.fehler], [409, 'knopf_gedreht'], JSON.stringify(next.j));
+  z.verwirf();
+});
+
 test('a grip on a knob a cell lane leads is not shown: the lane drives it', async (t) => {
   const x = await aufbau(t);
   await x.zelle(2, 1, { huellkurven: [{ ziel: 'geraet.k1', punkte: [{ beat: 0, wert: 0.2 }, { beat: 2, wert: 0.9 }] }] });

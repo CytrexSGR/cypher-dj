@@ -784,3 +784,17 @@ def test_two_send_presses_before_a_poll_restore_the_value(pult):
     druecke_mit_shift(b, "left", "left_on_1")
     b.loopdeck.leeren()
     assert [p[1]["send"] for p in pult.posts] == [{"hall": -200}, {"hall": -9.0}]
+
+
+def test_a_reconnected_device_has_to_pick_up_the_loop_fader_again(pult):
+    pult.b.stand["ansicht"][1] = "loops"
+    pult.deck()["spuren"][0]["fader_db"] = -20.0       # v7 40
+    pult.melde(left_fader_1=30)
+    pult.melde(left_fader_1=50)                        # crossed it: picked up
+    assert pult.tick()
+    held = pult.b.abholung
+    pult.b.release_all()                               # the S8 is gone
+    pult.alt = None                                    # claimed again: a first report, the fader was moved to the top meanwhile
+    pult.melde(dt=30.0, left_fader_1=127)
+    assert pult.tick() == []
+    assert pult.b.abholung is held, "the screens read this very dict"

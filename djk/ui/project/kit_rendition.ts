@@ -9,12 +9,15 @@ import path from 'node:path';
 import { schreibeAtomar } from '../atomar.ts';
 import { KitFehler, kitBenutzer, kitInhaltHash, type VerwaltungsOpt } from './kit_storage.ts';
 import { schreibeKitBezuege } from './kit_bezug.ts';
+import { Versionen } from './versionen.ts';
 
 /** How the freeze reaches the saved projects. The page server brings one that knows the open project; without one the project files are read and written. */
 export interface ProjektZugriff {
-  /** The slugs of the saved projects that name the kit. */
+  /** Reads the stored versions in slices, so the synchronous calls below do not stall the page server. */
+  readAhead?(): Promise<void>;
+  /** The slugs of the saved projects that name the kit, in the project or in one of its versions. */
   benutzer(name: string): string[];
-  /** Repoints every reference to `alt` to `neu` in each of those projects and saves them; returns the slugs. */
+  /** Repoints every reference to `alt` to `neu` in each of those projects and saves them; their versions play `neu` when restored; returns the slugs. */
   zeigeUm(alt: string, neu: string): string[];
   /** Records the base kit a stream plays in the open project (`strom_kits`); absent when there is no project to record in. */
   merkeStrom?(strom: number, kit: string): void;
@@ -24,17 +27,28 @@ export interface ProjektZugriff {
 
 /** The project files below `projekteWurzel`, read and written directly (tests, and a server without an open project). */
 export function dateiZugriff(projekteWurzel: string): ProjektZugriff {
+  const versionen = new Versionen(projekteWurzel);
+  const ordner = (): string[] => {
+    try { return fs.readdirSync(projekteWurzel, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name); }
+    catch { return []; }
+  };
+  const benutzer = (name: string): string[] => {
+    const jetzt = new Set(kitBenutzer(name, projekteWurzel));
+    return ordner().filter((s) => jetzt.has(s) || versionen.nenntKit(s, name)).sort();
+  };
   return {
-    benutzer: (name) => kitBenutzer(name, projekteWurzel),
+    async readAhead() { for (const s of ordner()) await versionen.readAhead(s); },
+    benutzer,
     zeigeUm(alt, neu) {
-      const slugs = kitBenutzer(alt, projekteWurzel);
-      for (const slug of slugs) {
+      const getroffen = benutzer(alt);
+      for (const slug of kitBenutzer(alt, projekteWurzel)) {
         const datei = path.join(projekteWurzel, slug, 'project.json');
         const p = JSON.parse(fs.readFileSync(datei, 'utf8')) as unknown;
         schreibeKitBezuege(p, alt, neu);
         schreibeAtomar(datei, JSON.stringify(p, null, 1) + '\n', { endung: 'tmp', schema: 'zufall', mkdir: false, aufraeumen: true });
       }
-      return slugs;
+      for (const slug of getroffen) versionen.friereKit(slug, alt, neu);
+      return getroffen;
     },
   };
 }
@@ -64,7 +78,9 @@ export function brauchtKeineFassung(ordner: string, name: string): void {
  *  projects on the original (a frozen kit nobody names is harmless and found again by its hash). */
 export async function friereEin(name: string, fund: { ordner: string; wurzel: string }, o: VerwaltungsOpt): Promise<string | null> {
   const zugriff = zugriffVon(o);
-  if (zugriff === null || zugriff.benutzer(name).length === 0) return null;
+  if (zugriff === null) return null;
+  await zugriff.readAhead?.();
+  if (zugriff.benutzer(name).length === 0) return null;
   const fassung = fassungsName(name, (await kitInhaltHash(fund.ordner)).slice(0, 6));
   const ziel = path.join(fund.wurzel, fassung);
   if (!fs.existsSync(ziel)) {

@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "name": "Press / Steel Metal",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-press",
+ "werte": {
+  "knob1": 0.75,
+  "knob2": 1.0,
+  "knob3": 0.6958,
+  "knob4": 0.6667,
+  "knob5": 0.7017,
+  "knob6": 0.45,
+  "knob7": 1.0,
+  "knob8": 0.2857,
+  "knob9": 0.0,
+  "knob10": 0.6875,
+  "knob11": 0.6,
+  "knob12": 0.5
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "distortion",
+  "charakter": [
+   "aggressive",
+   "metallic",
+   "bright"
+  ],
+  "genre": [
+   "schranz",
+   "techno"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 5,
+  "text": "Folds percussion into clanging metal with a hard mid bite, for loops that need to cut through a thick kick."
+ },
+ "tags": [
+  "fx-press"
+ ],
+ "notiz": "Measured by offline render with drum machines at 132, 145 and 170 BPM (2026-12-23); not heard by a person yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

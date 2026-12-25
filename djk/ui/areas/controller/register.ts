@@ -10,11 +10,15 @@ import { json } from '../../http/transport.ts';
 import { kernToml } from '../proj/config.ts';
 import { REGLER, reglerInfo } from '../../../conductor/src/controls_info.ts';
 import type { HostZiel } from '../hostlernen/store.ts';
+import { holdKnob } from '../learn/box.ts';
 import { KATALOG, usbGeraete, usbPasst } from './catalog.ts';
 import { echteGeraeteErlaubt } from '../devices/lock.ts';
 import { knopfName } from '../learn/beschriftung.ts';
-import { AKTIONS_PFADE, AUFNAHME_PFADE, BLEND_PFADE, aufnahmeText, blendName, zielArt } from '../learn/targets.ts';
+import { AKTIONS_PFADE, AUFNAHME_PFADE, BLEND_PFADE, GRAB_PATHS, LIFE_PATHS, LOOP_EDGE_PFADE, PLAN_NOT, SWARM_KNOB_PATHS, aufnahmeText, blendName, grabName, lifeName, loopEdgeName, planName, swarmKnobName, zielArt } from '../learn/targets.ts';
 import { VERHALTEN_PFADE, verhaltenZiel } from '../../verhalten/targets.ts';
+import { DESK_TARGETS, deskName } from '../desk/targets.ts';
+import { SNAP_TARGETS, snapName } from '../snap_back/targets.ts';
+import { THROW_PATHS, throwName } from '../lernziele/send_throw.ts';
 import { FOKUS_DATEI } from './fokus_store.ts';
 import { AUFGELOEST } from './pult_map.ts';   // <device>.aufgeloest.json is a generated copy of the desk map, not a device
 
@@ -112,11 +116,17 @@ export function registerBereich(ctx: BereichKontext, opt: RegisterOptionen): Ber
         const passt = (pfad: string): boolean => pfad.toLowerCase().includes(q) && (vorn === null || vorn === '' || pfad === vorn || pfad.startsWith(`${vorn}/`));
         const aktionen = vorn === null ? [] : [
           ...AKTIONS_PFADE.filter(passt).map((pfad) => ({ pfad, einheit: 'aktion', art: 'aktion' as const })),
+          ...LOOP_EDGE_PFADE.filter(passt).map((pfad) => ({ pfad, einheit: 'aktion', art: 'aktion' as const, name: loopEdgeName(pfad)! })),   // loop IN / OUT of a deck
           ...AUFNAHME_PFADE.filter(passt).map((pfad) => ({ pfad, einheit: 'aktion', art: 'aktion' as const, name: aufnahmeText(pfad)! })),   // the live recorder of the machine in front
+          ...LIFE_PATHS.filter((p) => passt(p) && zielArt(p) === 'aktion').map((pfad) => ({ pfad, einheit: 'aktion', art: 'aktion' as const, name: lifeName(pfad)! })),
+          ...THROW_PATHS.filter(passt).map((pfad) => ({ pfad, einheit: 'aktion', art: 'aktion' as const, name: throwName(pfad)! })),   // held send throws
+          ...GRAB_PATHS.filter(passt).map((pfad) => ({ pfad, einheit: 'aktion', art: 'aktion' as const, name: grabName(pfad)! })),   // one bar of a place into a groove box
+          ...[PLAN_NOT].filter(passt).map((pfad) => ({ pfad, einheit: 'aktion', art: 'aktion' as const, name: planName(pfad)! })),   // NOT of the visible plan
         ];
         const regler = [...REGLER.values()].filter((r) => (vorn !== null || r.einheit !== 'schalter') && passt(r.pfad)).map((r) => {
           const name = knopfName(ctx, r.pfad);
-          return { pfad: r.pfad, einheit: r.einheit, min: r.min, max: r.max, art: zielArt(r.pfad), ...(name ? { name } : {}) };
+          const art = holdKnob(ctx, r.pfad) ? 'schalter' as const : zielArt(r.pfad);   // a held switch of a loaded graph is picked by a pad or button
+          return { pfad: r.pfad, einheit: r.einheit, min: r.min, max: r.max, art, ...(name ? { name } : {}) };
         });
         const blend = BLEND_PFADE.filter(passt).map((pfad) => ({ pfad, einheit: 'blend', min: 0, max: 1, art: 'regler' as const, name: blendName(pfad)! }));
         const verhalten = VERHALTEN_PFADE.filter(passt).flatMap((pfad) => {   // the stream behaviour layer (switches only with a prefix, like the other switches)
@@ -125,7 +135,15 @@ export function registerBereich(ctx: BereichKontext, opt: RegisterOptionen): Ber
           if (vorn === null && art !== 'regler') return [];
           return [{ pfad, einheit: 'verhalten', art, name: `Behaviour: ${v.strom === null ? 'all streams' : `stream ${v.strom}`} ${v.name}` }];
         });
-        const alle = [...aktionen, ...regler, ...blend, ...verhalten];
+        const desk = DESK_TARGETS.filter(passt).flatMap((pfad) => {   // dub desk and morph fader: held keys (only with a prefix, like the actions) and one fader
+          const art = zielArt(pfad) as 'regler' | 'aktion';
+          return vorn === null && art !== 'regler' ? [] : [{ pfad, einheit: 'desk', art, name: deskName(pfad)! }];
+        });
+        const life = LIFE_PATHS.filter((p) => passt(p) && zielArt(p) === 'regler').map((pfad) => ({ pfad, einheit: 'life', min: 0, max: 1, art: 'regler' as const, name: lifeName(pfad)! }));
+        // tweak and snap back: a held key per place (only with a prefix, like the actions)
+        const snap = vorn === null ? [] : SNAP_TARGETS.filter(passt).map((pfad) => ({ pfad, einheit: 'snap', art: 'aktion' as const, name: snapName(pfad)! }));
+        const swarm = SWARM_KNOB_PATHS.filter(passt).map((pfad) => ({ pfad, einheit: 'schwarm', min: 0, max: 1, art: 'regler' as const, name: swarmKnobName(pfad)! }));
+        const alle = [...aktionen, ...regler, ...blend, ...verhalten, ...life, ...desk, ...snap, ...swarm];
         json(a, 200, { ziele: vorn === null ? alle.slice(0, limit) : alle, gesamt: alle.length });
       } },
       { methode: 'GET', pfad: '/register', schutz: 'offen', handler: (_q: http.IncomingMessage, a: http.ServerResponse) => {

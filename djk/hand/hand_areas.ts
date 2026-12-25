@@ -1,6 +1,7 @@
 // The range a regler path takes, for the refusal ausserhalb_bereich (core receipt status 6): the core answers only the status, so the
 // hand names the range from the table of the tool description and of the core (signalbox controls.cpp, tool_controls.h). Only rows whose range one of them
 // states; others stay without. The ins/* stages are not here: regler refuses them with ueber_projekt before the core sees them.
+import { chainSlotOf } from '../ui/chain.ts';
 export interface Bereich { min: number; max: number; einheit: string }
 const TABELLE: [RegExp, Bereich][] = [
   [/\/fader$/, { min: -200, max: 0, einheit: 'dB' }],
@@ -48,7 +49,8 @@ const TABELLE: [RegExp, Bereich][] = [
 ];
 export function bereichVon(pfad: string): Bereich | null {
   for (const [re, b] of TABELLE) if (re.test(pfad)) return b;
-  return null;
+  const kette = /^(.+)\/(on|mix)$/.exec(pfad);   // the switch and the dry/wet of an effect-chain slot
+  return kette && chainSlotOf(kette[1]) ? { min: 0, max: 1, einheit: kette[2] === 'on' ? 'switch' : '' } : null;
 }
 export function bereichText(pfad: string, nach: unknown, b: Bereich): string {
   return `${pfad} takes ${b.min}..${b.max}${b.einheit ? ` ${b.einheit}` : ''}, ${nach} is outside`;

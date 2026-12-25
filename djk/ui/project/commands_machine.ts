@@ -3,16 +3,23 @@
 // Playback is not touched here (the translator reads the cells). The model check runs at the end of every command list; the cell handler runs the
 // cell check itself first, so a malformed cell is refused `argument_ungueltig` with the model's text instead of `projekt_ungueltig`.
 import {
-  LOOP_RASTER_BEATS, MASCHINEN_TYPEN, MASCHINEN_ZELLEN, MAX_BK_SPUREN, RB_EINHEITEN, TAKT_GRAPH, TAKT_KICK_PARAMETER, istObjekt, istTaktGraph, neueId,
-  neueNotenId, type Geraet, type Gruppe, type MaschinenRaster, type MaschinenTyp, type MaschinenZelle, type Projekt, type Spur,
+  LOOP_RASTER_BEATS, MASCHINEN_TYPEN, MASCHINEN_ZELLEN, MAX_BK_SPUREN, MAX_SPUREN, RB_EINHEITEN, TAKT_GRAPH, TAKT_KICK_PARAMETER, istObjekt,
+  istTaktGraph, kanonisch, neueId, neueNotenId, type Geraet, type Gruppe, type MaschinenRaster, type MaschinenTyp, type MaschinenZelle, type Projekt,
+  type Spur,
 } from './model.ts';
+import { PatchFehler, wende } from './patch.ts';
 import { Fehl, pruefeMaschinenZelle } from './model_check_parts.ts';
-import { ab, BefehlFehler, erlaube, idArg, PRO_BEFEHL, spurVon, zahl, type Args, type Handler, type Kontext } from './commands_helpers.ts';
-import { pruefeMaschinenZeile } from './machine_ausrollen.ts';
+import { ab, baueGeraet, BefehlFehler, erlaube, idArg, PRO_BEFEHL, spurVon, zahl, type Args, type Handler, type Kontext } from './commands_helpers.ts';
+import { pruefeMaschinenZeile, soundingNotes } from './machine_ausrollen.ts';
+import { mergeLife } from './machine_life.ts';
+import { hitsOfCell, mergeGroove } from './groove.ts';
+import { schrittBeats } from './machine_direction.ts';
 import { artenVon, graphenVon } from './machine_kind.ts';
 import { kanalAnlegen } from './machine_channel_anlegen.ts';
+import { DUCK_RELEASE_MAX, DUCK_RELEASE_MIN, DUCK_WERTE, duckStage, rekeyDuck } from './machine_room.ts';
 import { geraetVonText } from './seq_text.ts';
-import { AKZENT_VEL, bassProfilOderLowline, gleicheBassBahnenAb, setzeAkzentBahn } from './machine_bass_punkte.ts';
+import { istExtern } from './external.ts';
+import { AKZENT_VEL, bassProfilOderLowline, gleicheBassBahnenAb, istBassGraph, setzeAkzentBahn } from './machine_bass_punkte.ts';
 import { mutierteZelle, zufallsZelle, ZUFALL_D20, ZUFALL_MODI, type ZufallsKontext, type ZufallsModus } from './machine_random.ts';
 import { midiNotenZuZelle, MIDI_NOTEN_MAX } from './machine_midi_zelle.ts';
 import { LOWLINE_GRAPH, MASCHINE_SPUREN_MAX, RAWLINE_GRAPH, type PlaceNumber } from './model_types.ts';
@@ -24,7 +31,7 @@ import { istMaschinenSpurName, maschinenSpurName } from './model_check_machine.t
 function bkBelegung(p: Projekt): string {
   const zaehl = new Map<string, number>();
   for (const s of p.spuren) {
-    if (!(s.geraet?.art === 'intern' && s.geraet.name === 'bk')) continue;
+    if (!(s.geraet?.art === 'intern' && s.geraet.name === 'bk' || istExtern(s.geraet))) continue;
     const g = s.ausgang?.id ? (p.gruppen ?? []).find((x) => x.id === s.ausgang!.id) : undefined;
     const wo = g?.maschine ? `machine ${g.name}` : `track ${s.name}`;
     zaehl.set(wo, (zaehl.get(wo) ?? 0) + 1);
@@ -36,11 +43,27 @@ function bkBelegung(p: Projekt): string {
 export const MASCHINE_LABEL = {
   maschine_neu: 'New machine', maschine_einheit_neu: 'Add unit', maschine_leeren: 'Clear machine', maschine_aendern: 'Change machine',
   maschine_zelle_setzen: 'Set machine cell', maschine_noten_setzen: 'Edit pattern notes', maschine_zufall: 'Random pattern', maschine_mutiere: 'Mutate pattern',
-  maschine_midi_herein: 'Pattern from MIDI', maschine_klang: 'Sound on a drum track',
+  maschine_midi_herein: 'Pattern from MIDI', maschine_klang: 'Sound on a drum track', maschine_spur_neu: 'Add track', maschine_spur_weg: 'Remove track',
+  maschine_spur_tauschen: 'Swap instrument', maschine_spur_zurueck: 'Bring back track', maschine_duck: 'Duck',
 } as const;
 
 const RASTER = [...Object.keys(LOOP_RASTER_BEATS), 'ende'] as MaschinenRaster[];
 const ZELLE_FELDER = ['id', 'name', 'farbe', 'art', 'laenge_beats', 'tempo_faktor', 'swing', 'noten', 'huellkurven', 'zeilen', 'regler', 'richtung', 'schritt'];
+
+// `{from: track id, slot?}` of a groove change becomes the hits of that written pattern (the first filled one without a slot)
+function grooveChange(p: Projekt, x: unknown): unknown {
+  if (x === null || typeof x !== 'object' || !('from' in x)) return x;
+  const { from, slot, ...rest } = x as { from: unknown; slot?: unknown; amount?: unknown };
+  const s = spurVon(p, typeof from === 'string' ? from : '');
+  const z = slot === undefined ? (s.mzellen ?? []).find((c) => c && soundingNotes(c).length > 0) : s.mzellen?.[slotArg(slot) - 1];
+  const m = (p.gruppen ?? []).find((g) => g.id === s.ausgang?.id)?.maschine;
+  const notes = z ? soundingNotes(z) : [];
+  if (!m || !z || notes.length === 0) ab('argument_ungueltig', 'groove.from: a track of a groove machine with a written pattern expected');
+  // the machine swing is on every track already: only what the cell swings differently is part of the feel
+  const swing = 50 + (z!.swing ?? m!.swing ?? 50) - (m!.swing ?? 50);
+  const track = p.spuren.filter((t) => t.ausgang?.id === s.ausgang?.id && t.mzellen).findIndex((t) => t.id === s.id) + 1;
+  return { ...rest, name: `track ${s.name}`, track, hits: hitsOfCell(notes, schrittBeats(z!), swing) };
+}
 
 function platzArg(a: Args): PlaceNumber {
   const x = a.platz;
@@ -66,6 +89,7 @@ const mitglieder = (p: Projekt, g: Gruppe): Spur[] => p.spuren.filter((s) => s.a
 const ALLE_KNOEPFE = new Set(Array.from({ length: 64 }, (_, i) => i));
 function rastendeKnoepfe(s: Spur | undefined, ctx: Kontext | undefined): Set<number> {
   const ge = s?.geraet as { art?: string; name?: string; graph?: string } | undefined;
+  if (ge?.art === 'external') return new Set([0, 1, 2, 3, 4, 5, 6, 7]);   // a knob value of a step goes out with its note (as the translator says)
   if (!ge || ge.name !== 'bk' || !ge.graph) return new Set();
   return ctx?.rastend?.(ge.graph) ?? ALLE_KNOEPFE;
 }
@@ -78,16 +102,45 @@ export function benenneMaschine(p: Projekt, g: Gruppe, platz: number): void {
 // The devices of a free box from its track list (`rb338` or `bk:<graph>` per track, the token form of seq_text.ts): an rb338 entry is today's unit,
 // a bk entry the intern bk with that graph. Refused argument_ungueltig: not a list of 1..MASCHINE_SPUREN_MAX tokens, a kit or any other token.
 const FREI_KIT = 'a free box takes RB-338 and Cypher Modular tracks (a kit track cannot play machine cells yet)';
-function freieGeraete(x: unknown): Geraet[] {
+const FREI_TOKEN = "'rb338', 'bk:<graph>' or 'ext:<device>'";
+// `feld` names the field of a call that takes one device (spur_neu, spur_tauschen: geraet); a list names spuren[i].
+function freieGeraete(x: unknown, feld?: string): Geraet[] {
   if (!Array.isArray(x) || x.length < 1 || x.length > MASCHINE_SPUREN_MAX)
-    return ab('argument_ungueltig', `spuren: a list of 1..${MASCHINE_SPUREN_MAX} tracks ('rb338' or 'bk:<graph>') expected`);
+    return ab('argument_ungueltig', `spuren: a list of 1..${MASCHINE_SPUREN_MAX} tracks (${FREI_TOKEN}) expected`);
   return x.map((t, i) => {
-    if (typeof t !== 'string') return ab('argument_ungueltig', `spuren[${i}]: 'rb338' or 'bk:<graph>' expected`);
+    const wo = feld ?? `spuren[${i}]`;
+    if (typeof t !== 'string') return ab('argument_ungueltig', `${wo}: ${FREI_TOKEN} expected`);
     let g: Geraet;
-    try { g = geraetVonText(t); } catch { return ab('argument_ungueltig', `spuren[${i}]: 'rb338' or 'bk:<graph>' expected, not ${t}`); }
+    try { g = geraetVonText(t); } catch { return ab('argument_ungueltig', `${wo}: ${FREI_TOKEN} expected, not ${t}`); }
+    if (istExtern(g)) return g;
     const d = g as { name?: string; graph?: string };
-    if (d.name === 'kit') return ab('argument_ungueltig', `spuren[${i}]: ${FREI_KIT}`);
+    if (d.name === 'kit') return ab('argument_ungueltig', `${wo}: ${FREI_KIT}`);
     return (d.name === 'bk' ? { art: 'intern', name: 'bk', graph: d.graph } : { art: 'intern' }) as Geraet;
+  });
+}
+
+// The Cypher Modular tracks a project can still take; `dazu` more refuse zu_viele_bk in one sentence that says what to do.
+function brauchePool(p: Projekt, dazu: number): void {
+  const bk = p.spuren.filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk').length;
+  if (bk + dazu > MAX_BK_SPUREN)
+    ab('zu_viele_bk', `All ${MAX_BK_SPUREN} Cypher Modular tracks of the studio are in use: remove a track or clear a machine to add another.`);
+}
+// The free box a track command works on: the machine of the place, and it must be a free box (every other type has a fixed layout).
+function freieBox(p: Projekt, g: Gruppe | undefined): Gruppe {
+  if (!g) return ab('maschine_fehlt', 'no free box there');
+  if (g.maschine!.typ !== 'frei') ab('argument_ungueltig', 'tracks are added, removed and swapped on a free box only');
+  return g;
+}
+const boxVonSpur = (p: Projekt, s: Spur): Gruppe => freieBox(p, s.mzellen ? (p.gruppen ?? []).find((x) => x.id === s.ausgang?.id && x.maschine) : undefined);
+// The place a machine group sits on (1 in a module or for a group on no place)
+const platzVonGruppe = (p: Projekt, g: Gruppe): number => Math.max(1, (p.plaetze ?? []).findIndex((x) => 'gruppe' in x && x.gruppe === g.id) + 1);
+const geraetArt = (g: unknown): string => { const d = g as { name?: string; graph?: string } | undefined; return `${d?.name ?? 'rb338'}:${d?.graph ?? ''}`; };
+// Every row of the box is checked once more at the end of the list: a new device may not play what a cell holds.
+function pruefeAlleZeilen(p: Projekt, g: Gruppe, s: Spur, ctx: Kontext | undefined): void {
+  (s.mzellen ?? []).forEach((z, i) => {
+    if (!z) return;
+    if (ctx?.maschinenZeilen) ctx.maschinenZeilen.set(`${g.id}/${i + 1}`, { gruppe: g.id, slot: i + 1, index: ctx.befehlIndex ?? 0 });
+    else pruefeZeile(p, g, i + 1, ctx);
   });
 }
 
@@ -107,7 +160,8 @@ export function legeMaschineAn(p: Projekt, platz: PlaceNumber, typ: MaschinenTyp
     PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name: maschinenSpurName(platz, i), geraet }, ctx);
     ids.push(p.spuren[p.spuren.length - 1].id);
   }
-  PRO_BEFEHL.gruppenspur_neu(p, { befehl: 'gruppenspur_neu', name: `MACHINE ${pultPlaceIds[platz - 1]}`, mitglieder: ids }, ctx);
+  // an empty free box has no track yet: its group is made without members and tracks come with maschine_spur_neu
+  PRO_BEFEHL.gruppenspur_neu(p, { befehl: 'gruppenspur_neu', name: `MACHINE ${pultPlaceIds[platz - 1]}`, ...(ids.length > 0 ? { mitglieder: ids } : {}) }, ctx);
   const g = p.gruppen![p.gruppen!.length - 1];
   g.maschine = { typ, raster: 'takt' };
   for (const id of ids) spurVon(p, id).mzellen = Array.from({ length: MASCHINEN_ZELLEN }, () => null);
@@ -221,7 +275,8 @@ export const MASCHINE = {
     if (!(MASCHINEN_TYPEN as readonly unknown[]).includes(a.typ)) ab('argument_ungueltig', "typ: 'rb338', 'takt16', 'lowline', 'rawline' or 'frei' expected");
     const typ = a.typ as MaschinenTyp;
     if (typ !== 'frei' && a.spuren !== undefined) ab('argument_ungueltig', 'spuren: only a free box takes a track list');
-    const geraete = typ === 'frei' ? freieGeraete(a.spuren) : undefined;
+    // a free box may start empty (no spuren, or an empty list): tracks are added one by one
+    const geraete = typ !== 'frei' ? undefined : a.spuren === undefined || (Array.isArray(a.spuren) && a.spuren.length === 0) ? [] : freieGeraete(a.spuren);
     const klaenge = a.klaenge as unknown;
     if (klaenge !== undefined && (typ !== 'takt16' || !Array.isArray(klaenge) || klaenge.length !== MASCHINEN_ZELLEN || !klaenge.every(istTaktGraph)))
       ab('argument_ungueltig', `klaenge: ${MASCHINEN_ZELLEN} sample graphs tk-<cut id> of a takt16 expected`);
@@ -237,9 +292,9 @@ export const MASCHINE = {
     }
     // the bk tracks the new machine adds count against MAX_BK_SPUREN (takt16: all 16, lowline and rawline: their one, frei: its bk entries)
     const dazu = typ === 'takt16' ? MASCHINEN_ZELLEN : typ === 'lowline' || typ === 'rawline' ? 1
-      : (geraete ?? []).filter((d) => (d as { name?: string }).name === 'bk').length;
+      : (geraete ?? []).filter((d) => (d as { name?: string }).name === 'bk' || istExtern(d)).length;
     if (dazu > 0) {
-      const bk = p.spuren.filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk').length;
+      const bk = p.spuren.filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk' || istExtern(s.geraet)).length;
       const wer = typ === 'takt16' ? 'a takt16 machine' : typ === 'lowline' ? 'a lowline machine' : typ === 'rawline' ? 'a rawline machine' : 'this free box';
       if (bk + dazu > MAX_BK_SPUREN)
         ab('zu_viele_bk', `${wer} takes ${dazu} Cypher Modular track${dazu === 1 ? '' : 's'}; ${bk} of ${MAX_BK_SPUREN} are used (${bkBelegung(p)})`);
@@ -248,11 +303,122 @@ export const MASCHINE = {
     if (!imModul) p.plaetze![platz - 1] = { typ: 'maschine', gruppe: g.id };
   },
 
+  // A free box gets one more track at its end (`rb338` or `bk:<graph>`); the other tracks stay as they are.
+  maschine_spur_neu(p, a, ctx) {
+    erlaube(a, 'platz', 'geraet');
+    const platz = platzArg(a);
+    const g = freieBox(p, maschineAmPlatz(p, platz));
+    const n = mitglieder(p, g).length;
+    if (n >= MASCHINE_SPUREN_MAX) ab('maschine_voll', `A box holds ${MASCHINE_SPUREN_MAX} tracks: remove one to add another.`);
+    const [geraet] = freieGeraete([a.geraet], 'geraet');
+    if ((geraet as { name?: string }).name === 'bk') brauchePool(p, 1);
+    PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name: maschinenSpurName(platz, n + 1), geraet }, ctx);
+    const s = p.spuren[p.spuren.length - 1];
+    PRO_BEFEHL.ziel_setzen(p, { befehl: 'ziel_setzen', strang_id: s.id, ausgang: { art: 'gruppe', id: g.id } }, ctx);
+    s.mzellen = Array.from({ length: MASCHINEN_ZELLEN }, () => null);
+    if ((geraet as { name?: string }).name !== 'bk') kanalAnlegen(p, g, (b) => PRO_BEFEHL[b.befehl as string](p, b, ctx), platz);   // an RB-338 gets its stages
+    rekeyDuck(p, g);   // a new kick becomes the key
+  },
+
+  // A track leaves a free box with its patterns and strip; the tracks behind it move up and keep their names in order.
+  maschine_spur_weg(p, a, ctx) {
+    erlaube(a, 'spur_id');
+    const s = spurVon(p, idArg(a, 'spur_id'));
+    const g = boxVonSpur(p, s);
+    PRO_BEFEHL.spur_loeschen(p, { befehl: 'spur_loeschen', spur_id: s.id }, ctx);
+    benenneMaschine(p, g, platzVonGruppe(p, g));
+    if (g.maschine!.duck?.from === s.id) { delete g.maschine!.duck.from; if (g.maschine!.duck.release === undefined) delete g.maschine!.duck; }
+    rekeyDuck(p, g);
+  },
+
+  // A track a removal took comes back, whatever else changed since: `rev` names the step of the undo history that removed it. It takes its old place in
+  // the box with its patterns and strip; its number too, unless another track has it by now. What the removal dropped elsewhere (the duck source of the
+  // box, a side chain keyed on the track, a modulator on it) comes back where nothing newer stands in its place.
+  maschine_spur_zurueck(p, a, ctx) {
+    erlaube(a, 'platz', 'rev');
+    const platz = platzArg(a);
+    const g = freieBox(p, maschineAmPlatz(p, platz));
+    const step = typeof a.rev === 'number' ? ctx.historyStep?.(a.rev) : undefined;
+    const taken = step?.zurueck.find((o) => o.op === 'add' && /^\/spuren\/[^/]+$/.test(o.pfad) && (o.wert as Spur).ausgang?.id === g.id);
+    if (!step || !taken) return ab('argument_ungueltig', 'rev: that step removed no track of this box');
+    const s = structuredClone(taken.wert as Spur);
+    if (p.spuren.some((x) => x.id === s.id)) ab('spur_bereich', 'That track is back already.');
+    const spuren = mitglieder(p, g);
+    if (spuren.length >= MASCHINE_SPUREN_MAX) ab('maschine_voll', `A box holds ${MASCHINE_SPUREN_MAX} tracks: remove one to get this one back.`);
+    if ((s.geraet as { name?: string } | undefined)?.name === 'bk') brauchePool(p, 1);
+    const oldNr = s.nr;
+    if (p.spuren.some((x) => x.nr === oldNr)) {
+      s.nr = Array.from({ length: MAX_SPUREN }, (_, i) => i + 1).find((n) => !p.spuren.some((x) => x.nr === n)) ?? ab('spur_bereich', 'no free number');
+    }
+    if (s.sends) s.sends = s.sends.filter((x) => (p.returns ?? []).some((r) => r.id === x.id));
+    for (const i of s.inserts ?? []) if (i.sc && i.sc !== s.nr && !p.spuren.some((x) => x.nr === i.sc)) delete i.sc;
+    const behind = spuren[Number(/\d+$/.exec(s.name)?.[0] ?? 0) - 1];
+    p.spuren.splice(behind ? p.spuren.indexOf(behind) : spuren.length ? p.spuren.indexOf(spuren[spuren.length - 1]) + 1 : p.spuren.length, 0, s);
+    benenneMaschine(p, g, platzVonGruppe(p, g));
+
+    const duck = `/gruppen/${g.id}/maschine/duck`;
+    const wasSource = step.zurueck.some((o) => (o.pfad === `${duck}/from` && o.wert === s.id)
+      || (o.pfad === duck && (o.wert as { from?: string }).from === s.id));
+    if (wasSource && !g.maschine!.duck?.from) g.maschine!.duck = { ...g.maschine!.duck, from: s.id };
+    for (const o of step.zurueck) {
+      const keyed = o.op === 'add' && /\/inserts\/[^/]+\/(sc|key)$/.test(o.pfad);
+      if (!keyed && !o.pfad.startsWith('/modulatoren')) continue;
+      // a value the removal replaced goes back only while it is still what the removal left
+      const left = o.op === 'replace' ? step.vor.find((v) => v.op === 'replace' && v.pfad === o.pfad) : undefined;
+      const value = keyed && o.pfad.endsWith('/sc') && o.wert === oldNr ? s.nr
+        : keyed && o.pfad.endsWith('/key') && (o.wert as { nr?: number }).nr === oldNr ? { ...(o.wert as object), nr: s.nr } : o.wert;
+      try {
+        if (left && kanonisch(wende(p, [left])) !== kanonisch(p)) continue;
+        const q = wende(p, [{ ...o, ...(value === undefined ? {} : { wert: value }) }]);
+        if (new Set((q.modulatoren ?? []).map((m) => m.nr)).size !== (q.modulatoren ?? []).length) continue;
+        Object.assign(p, q);
+      } catch (e) {
+        if (!(e instanceof PatchFehler)) throw e;   // the place of that value is gone or holds something newer
+      }
+    }
+    rekeyDuck(p, p.gruppen!.find((x) => x.id === g.id)!);
+  },
+
+  // Another instrument on a track of a free box. The notes stay; the knob kits and locks of the cells belong to the old instrument and go.
+  maschine_spur_tauschen(p, a, ctx) {
+    erlaube(a, 'spur_id', 'geraet');
+    const s = spurVon(p, idArg(a, 'spur_id'));
+    const g = boxVonSpur(p, s);
+    const [neu] = freieGeraete([a.geraet], 'geraet');
+    if (geraetArt(neu) === geraetArt(s.geraet)) return;
+    const bk = (x: unknown) => (x as { name?: string } | undefined)?.name === 'bk';
+    if (bk(neu) && !bk(s.geraet)) brauchePool(p, 1);
+    if (bk(neu) && !bk(s.geraet)) {   // the stages of the RB-338 unit would act unseen on a Cypher Modular track
+      for (const i of [...(s.inserts ?? [])]) {
+        if (i.duck === undefined && (i.art === 'saett' || i.art === 'eq' || i.art === 'komp')) {   // DUCK stays: it belongs to the track
+          PRO_BEFEHL.insert_entfernen(p, { befehl: 'insert_entfernen', insert_id: i.id }, ctx);
+        }
+      }
+    }
+    s.geraet = baueGeraet(p, neu, s.id, ctx, undefined, s.id);   // a new instrument starts at its panel, as on a new track
+    const platz = platzVonGruppe(p, g);
+    const graph = bk(neu) ? (neu as { graph: string }).graph : null;
+    for (const z of s.mzellen ?? []) {
+      if (!z) continue;
+      delete z.regler;
+      delete z.huellkurven;
+      if (graph === null || !istBassGraph(graph)) continue;
+      const profil = bassProfilOderLowline(graph, g.maschine!.typ);   // the bass voice reads a point per note in each of its step lanes
+      const zelle = z as unknown as Record<string, unknown>;
+      gleicheBassBahnenAb(zelle, z.noten.map((n) => n.beat), [], profil.bahnen);
+      if (profil.akzentBahnAusVel) setzeAkzentBahn(zelle, z.noten.filter((n) => n.vel >= AKZENT_VEL).map((n) => n.beat), profil.bahnen);
+    }
+    if (!bk(neu)) kanalAnlegen(p, g, (b) => PRO_BEFEHL[b.befehl as string](p, b, ctx), platz);
+    rekeyDuck(p, g);
+    pruefeAlleZeilen(p, g, s, ctx);
+  },
+
   // The sound of one TAKT track (project route POST /maschine/klang and /maschine/kit): only the graph changes; notes, knobs, pins, modulation and
   // strip stay. Leaving the placeholder, the knob values that made a kick out of its noise go (those still at TAKT_KICK_PARAMETER): on a real
   // sample they would turn a kick into a thud.
   maschine_klang(p, a, ctx) {
-    erlaube(a, 'spur_id', 'graph');
+    erlaube(a, 'spur_id', 'graph', 'modus');
+    if (a.modus !== undefined && a.modus !== 'slice' && a.modus !== 'hit') ab('argument_ungueltig', "modus: 'slice' or 'hit' expected");
     const s = spurVon(p, idArg(a, 'spur_id'));
     if (!s.mzellen || !(p.gruppen ?? []).some((x) => x.id === s.ausgang?.id && x.maschine)) ab('maschine_fehlt', `${s.id} is not a track of a machine`);
     const ge = s.geraet as { art?: string; name?: string; graph?: string; parameter?: Record<string, number> } | undefined;
@@ -264,6 +430,9 @@ export const MASCHINE = {
     if (ge!.graph === TAKT_GRAPH && graph !== TAKT_GRAPH) {
       for (const [k, v] of Object.entries(TAKT_KICK_PARAMETER)) if (parameter[k] === v) delete parameter[k];
     }
+    // the Mode knob of the TAKT voice at its end plays the slice of the note (a break track); 'hit' puts it back to one-shot
+    if (a.modus === 'slice') parameter.k1 = 1;
+    if (a.modus === 'hit') delete parameter.k1;
     s.geraet = { ...ge, graph, parameter } as Geraet;
   },
 
@@ -293,10 +462,21 @@ export const MASCHINE = {
 
   // null removes an optional field (swing 50 is the absent field and is never written); raster cannot be removed
   maschine_aendern(p, a) {
-    erlaube(a, 'platz', 'raster', 'swing', 'perform', 'laenge_steps');
+    erlaube(a, 'platz', 'raster', 'swing', 'perform', 'laenge_steps', 'life', 'groove');
     const m = maschineAmPlatz(p, platzArg(a)).maschine!;
-    if (['raster', 'swing', 'perform', 'laenge_steps'].every((k) => a[k] === undefined)) ab('argument_ungueltig', 'no change given');
+    if (['raster', 'swing', 'perform', 'laenge_steps', 'life', 'groove'].every((k) => a[k] === undefined)) ab('argument_ungueltig', 'no change given');
     const neu = { ...m };
+    if (a.life !== undefined) {   // LIFE: {amount?, every?, seed?, off?} merged into the setting, null removes it
+      const r = mergeLife(m.life, a.life);
+      if (typeof r === 'string') ab('argument_ungueltig', r);
+      else if (r.life) neu.life = r.life; else delete neu.life;
+    }
+    // GROOVE: {amount?, name?} a factory groove, {hits} a feel read from audio, {from: track id, slot?} the feel of a written pattern; null removes it
+    if (a.groove !== undefined) {
+      const r = mergeGroove(m.groove, grooveChange(p, a.groove));
+      if (typeof r === 'string') ab('argument_ungueltig', r);
+      else if (r.groove) neu.groove = r.groove; else delete neu.groove;
+    }
     if (a.raster !== undefined) {
       if (typeof a.raster !== 'string' || !RASTER.includes(a.raster as MaschinenRaster))
         ab('argument_ungueltig', `raster: one of ${RASTER.join(' ')} expected`);
@@ -316,7 +496,35 @@ export const MASCHINE = {
       else neu.laenge_steps = zahl(a, 'laenge_steps', 2, 128, { ganz: true })!;
     }
     Object.assign(m, neu);
-    for (const k of ['swing', 'perform', 'laenge_steps'] as const) if (!(k in neu)) delete m[k];
+    for (const k of ['swing', 'perform', 'laenge_steps', 'life', 'groove'] as const) if (!(k in neu)) delete m[k];
+  },
+
+  // DUCK (machine_room.ts): `spur_id` with `amount` sets one track's depth (the stage is made with the first amount above 0); `from` chooses the key
+  // track of the machine, `release` holds a time in ms. null for `from` or `release` gives the default back (the kick; the tempo). One command: every
+  // duck stage of the machine follows the settings.
+  maschine_duck(p, a, ctx) {
+    erlaube(a, 'platz', 'spur_id', 'amount', 'from', 'release');
+    const g = maschineAmPlatz(p, platzArg(a));
+    const spuren = mitglieder(p, g);
+    const spur = (id: unknown, k: string): Spur => spuren.find((s) => s.id === id) ?? ab('argument_ungueltig', `${k}: a track of this machine expected`);
+    if ((a.spur_id === undefined) !== (a.amount === undefined)) ab('argument_ungueltig', 'spur_id and amount go together');
+    if (a.spur_id === undefined && a.from === undefined && a.release === undefined) ab('argument_ungueltig', 'no change given');
+    const duck = { ...g.maschine!.duck };
+    if (a.from === null) delete duck.from; else if (a.from !== undefined) duck.from = spur(a.from, 'from').id;
+    if (a.release === null) delete duck.release;
+    else if (a.release !== undefined) duck.release = zahl(a, 'release', DUCK_RELEASE_MIN, DUCK_RELEASE_MAX)!;
+    if (a.spur_id !== undefined) {
+      const s = spur(a.spur_id, 'spur_id'), amount = zahl(a, 'amount', 0, 1)!;
+      let stufe = duckStage(s);
+      if (!stufe && amount > 0) {   // at the end of the chain: after COMP, which would otherwise level the pumping out again
+        PRO_BEFEHL.insert_setzen(p, { befehl: 'insert_setzen', strang_id: s.id, pos: (s.inserts ?? []).length, art: 'komp', werte: { ...DUCK_WERTE } }, ctx);
+        stufe = s.inserts![s.inserts!.length - 1];
+        stufe.duck = 'sync';
+      }
+      if (stufe) stufe.werte.mix = amount;
+    }
+    if (duck.from !== undefined || duck.release !== undefined) g.maschine!.duck = duck; else delete g.maschine!.duck;
+    rekeyDuck(p, g);
   },
 
   // One cell, whole replace; `zelle: null` empties the slot. A cell and its notes without `id` get ids here.

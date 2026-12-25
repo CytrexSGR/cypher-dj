@@ -406,10 +406,11 @@ test('routes: the table of the area, writes are fremdePost, the reads are offen'
     'POST /maschine/midi_hinaus fremdePost', 'POST /maschine/midi_herein fremdePost', 'POST /maschine/note fremdePost',
     'POST /maschine/aufnahme fremdePost', 'POST /maschine/aufnahme_zurueck fremdePost', 'POST /maschine/aufnahme_quant fremdePost',
     'POST /maschine/aufnahme_nachquant fremdePost', 'POST /maschine/aufnahme_taste fremdePost', 'POST /maschine/schritt_aendern fremdePost', 'GET /maschine/schritte_lesen offen', 'GET /maschine/vorn offen', 'GET /maschine/schritt_tasten offen', 'POST /maschine/schritt_tasten fremdePost',
-    'POST /maschine/befehle fremdePost', 'POST /maschine/live fremdePost', 'GET /maschine/knoepfe offen', 'POST /maschine/knopf fremdePost',
+    'POST /maschine/befehle fremdePost', 'POST /maschine/live fremdePost', 'GET /maschine/knoepfe offen', 'POST /maschine/knopf fremdePost', 'GET /maschine/pads offen',
     'POST /maschine/kanal fremdePost', 'POST /maschine/text fremdePost',
     'POST /maschine/modul fremdePost',
       'POST /maschine/ins_studio fremdePost', 'POST /maschine/werkboxen fremdePost', 'POST /maschine/klang fremdePost', 'POST /maschine/kit fremdePost',
+    'POST /maschine/spur fremdePost', 'POST /maschine/satz fremdePost', 'GET /maschine/saetze offen', 'GET /maschine/werkboxen offen',
     'GET /maschine/klang offen', 'GET /maschine/kits offen', 'GET /maschine/boxen offen', 'GET /maschine/verlauf offen', 'GET /maschine/text offen']);
 });
 
@@ -844,7 +845,8 @@ test('neu takes spuren for a free box', async (t) => {
   assert.deepEqual(e.spuren.map((s) => s.name), ['C.1', 'C.2', 'C.3']);
   assert.deepEqual(z.spuren().map((s) => s.geraet.name ?? 'rb338'), ['rb338', 'bk', 'bk']);
   assert.equal(fehler(await z.bereich.neu({ platz: 1, typ: 'rb338', spuren: ['rb338'] }, 'andreas')), 'argument_ungueltig');
-  assert.equal(fehler(await z.bereich.neu({ platz: 1, typ: 'frei' }, 'andreas')), 'argument_ungueltig');
+  assert.equal((await z.bereich.neu({ platz: 1, typ: 'frei' }, 'andreas')).code, 200);   // an empty box: tracks are added by hand
+  assert.equal(z.bereich.stand().j[1].spuren.length, 0);
 });
 
 test('live refusals name the track kind on a free box and keep their wording on rb338 and takt16', async (t) => {

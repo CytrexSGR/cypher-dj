@@ -431,6 +431,13 @@ const GLIED_RB_PARAMETER = [['lautstaerke', 'Volume'], ['cutoff', 'Cutoff'], ['r
 const graphKnoepfe = new Map();
 export const merkeGraphKnoepfe = (graph, namen) => { if (typeof graph === 'string' && namen && typeof namen === 'object') graphKnoepfe.set(graph, namen); };
 export const bkKnopfName = (graph, nr) => { const n = graphKnoepfe.get(graph)?.[nr] ?? graphKnoepfe.get(graph)?.[String(nr)]; return typeof n === 'string' && n.trim() !== '' ? n.trim() : `Knob ${nr}`; };
+/** The knob numbers a graph has, for the automation menu: the ones it names, the first eight of a graph without names, all 64 while the names are not loaded. */
+export function bkKnoepfe(graph) {
+  const namen = graphKnoepfe.get(graph);
+  if (!namen) return BK_PARAMETER.map((_, i) => i + 1);
+  const mit = BK_PARAMETER.map((_, i) => i + 1).filter((nr) => bkKnopfName(graph, nr) !== `Knob ${nr}`);
+  return mit.length ? mit : BK_PARAMETER.slice(0, BK_ZAHL_MIN).map((_, i) => i + 1);
+}
 const GLIED_BK_PARAMETER = (graph) => Array.from({ length: 64 }, (_, i) => [`k${i + 1}`, bkKnopfName(graph, i + 1)]);
 const GLIED_GAIN = ['gain_db', 'Gain'];
 export function gliedParameter(g) {
@@ -517,7 +524,8 @@ export const baueInsertAdapter = (ctx, s, insertId) => ({
     return typeof x?.werte?.[param] === 'number' ? x.werte[param] : x ? 0.5 : undefined;
   },
   gesperrt: (param) => { const strang = straenge(ctx.st.projekt).find((t) => t.id === s.id); return !!strang && gemapptVon(strang, insertId, param) !== null; },
-  set: (param, v) => ctx.aendere(`${param.toUpperCase()} ${ARTEN.bk.name} on ${s.name}`, [paramBefehl(insertId, param, v)], `${insertId}:${param}`),
+  // an edge of a held switch is a write of its own: merged with the next one, a short press would never reach the stage
+  set: (param, v, how) => ctx.aendere(`${param.toUpperCase()} ${ARTEN.bk.name} on ${s.name}`, [paramBefehl(insertId, param, v)], how?.edge ? null : `${insertId}:${param}`),
 });
 
 export function bindeInsertDienste(ctx) {

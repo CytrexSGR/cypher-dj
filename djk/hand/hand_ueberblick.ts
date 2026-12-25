@@ -6,6 +6,7 @@ import { type Json, http, isObj, SEITE, INSTANZ, type Werkzeug, PLACE_STRIPS, PL
 import { ALLE_STROEME, BK_STROEME } from '../contract/streams.ts';
 import { gewissenFeld } from './hand_gewissen.ts';
 import { langText } from './commands_help.ts';
+import { withTitles, type GraphName } from './hand_graph_names.ts';
 
 // color/art 0..5 (DEVICES.md): the names the human sees on the Colour FX
 const FARB_EFFEKTE = ['FILTER', 'SPACE', 'DUB ECHO', 'SWEEP', 'NOISE', 'CRUSH'];   // names only; the chosen kind is read from color/art
@@ -216,7 +217,7 @@ export function baueUeberblick(q: Quellen): Json {
   if (fehlt.length > 0) aus.fehlt = fehlt;
   if (hinweise.length > 0) aus.hinweise = hinweise;
   aus.weiter = 'skills: djk-live to play over streams and decks, djk-jam for a jam that becomes a song, djk-production, djk-craft for what to play, djk-measure before you say how something sounds, djk-set for library, USB stick and broadcast, djk-release to hand a finished track out; tools: lage, studio, graph_plaetze, bestand_karte';
-  return aus;
+  return withTitles('ueberblick', aus, (graphen !== null && liste(graphen.graphen) !== null ? graphen.graphen : []) as GraphName[]);   // the title beside every graph id
 }
 
 // a route that answers with an error or not at all is null, never a thrown error
@@ -236,7 +237,7 @@ export const WERKZEUGE_UEBERBLICK: Werkzeug[] = [
       'Read this once at the start of a session, before anything else: what the studio holds right now, in one read-only call (it changes nothing). '
       + 'stroeme: the Strudel streams 1, 2, 3, 5, 6, 7, 9, 10 (eight in all, there is no ninth), each with kanal, kind (kit, surge, plugin, baukasten, midi, keins; plugin = the bass or melody host plays a foreign plugin instrument, instrument says which, e.g. Vital), name or graph (a drum stream on a composite kit says kit_teile, the parts of techno+rec: kits {aktion: zeige, name: "techno+rec"} lists their sounds), the pattern kind to write (spielt_mit), who holds it (autonom false = the human holds it, my writes are refused), whether it plays something (muster, false for silence or an empty text), fader_db and trim_db, and signal_vor_fader: the output BEFORE the fader over the last 3 s, so true is not yet sound in the room and false can be a pattern that rarely plays. A Baukasten stream without a graph says art keins and spielt_mit null (one hint names them all: it carries no instrument, load one with graph); a stream without generator says erzeuger false (and appears under fehlt with what starts it); a stream on an effect graph says graph_art effekt (an instrument pattern stays silent there). '
       + 'plaetze: the ' + PLACES_WORD + ' DJ places ' + LETTERS_TO + ' (strips ' + STRIPS_LIST + ') with typ, inhalt, fader_db, trim_db when not 0, and signal (the strip AFTER its fader, that one is what the place sounds); maschinen and loopplayer (the loop player, always there beside the places: its place, tracks, filled cells zellen of von) carry the signal of their place. '
-      + 'gewissen {hoechster: {strom, rolle, takte_alt, gewissen, urteil}, faellige}: only when a stream has held the same material long enough to be due (the counter per voice, tool gewissen). '
+      + 'gewissen {hoechster: {strom, rolle, takte_alt, gewissen, urteil}, faellige}: only when a stream has held the same material long enough to be due (the counter per voice, tool gewissen); set_watch in it: one line of the set watch, only while something is over its line (too much at once, a trick too often, no rest, one key too long). '
       + 'effekte: send returns with graph and kind, which stream sends where, the Colour FX kind chosen now. graphen: which place carries a graph. vorrat: counts of tracks, loops, kits, graphs, presets and Surge sounds, each with the tool that lists it. '
       + 'hinweise: what to know before the first note (Stop Cypher, AUTO off with a pattern, a trim far from 0, a level above 0 dBFS, a closed fader). fehlt: what did not answer or does not run, and what starts it. weiter names the skills. Only fields that say something are present.'),
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },

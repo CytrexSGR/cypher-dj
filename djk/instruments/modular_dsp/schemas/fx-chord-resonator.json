@@ -1,0 +1,64 @@
+{
+ "machine": "fx-chord-resonator",
+ "schemas": {
+  "fx-chord-resonator.chord": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "root": {"label": "Root", "kind": "stages", "display": "knob", "steps": 12, "role": "play", "prio": 1, "short": "ROOT",
+             "note": "Root note of the chord in semitones; set it to the key of the track"},
+    "chord": {"label": "Chord", "kind": "stages", "display": "select", "steps": 8, "role": "play", "prio": 2, "short": "CHORD",
+              "note": "Which five notes ring; can be stepped while it plays"},
+    "octave": {"label": "Octave", "kind": "stages", "display": "select", "steps": 3, "role": "setup",
+               "note": "Register of the chord, from deep to high"},
+    "inversion": {"label": "Inversion", "kind": "stages", "display": "select", "steps": 4, "role": "setup",
+                  "note": "Moves the lowest voices up an octave"},
+    "spread": {"label": "Spread", "kind": "stages", "display": "select", "steps": 3, "role": "play", "prio": 6, "short": "SPREAD",
+               "note": "Octave placement of the voices, from tight to wide"}
+   }
+  },
+  "fx-chord-resonator.ring": {
+   "extends": "resonator",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "decay": {"label": "Decay", "kind": "continuous", "role": "play", "prio": 3, "short": "DECAY",
+              "note": "How long the chord rings; short gives tops a pitch, long makes a bed"},
+    "bright": {"label": "Brightness", "kind": "continuous", "role": "play", "prio": 5, "short": "BRIGHT",
+               "note": "Damping of the ring, from dark and round to bright and wiry"},
+    "inharm": {"label": "Inharmonic", "kind": "continuous", "role": "play", "prio": 7, "short": "METAL",
+               "note": "From ringing strings to struck bells and metal"},
+    "move": {"label": "Movement", "kind": "continuous", "role": "play", "prio": 8, "short": "MOVE",
+             "note": "Slow drift of pitch and place of each voice; zero is exactly in tune"}
+   }
+  },
+  "fx-chord-resonator.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "excite": {"label": "Excite HP", "kind": "continuous", "role": "play", "prio": 9, "short": "EXCITE",
+               "note": "Only what lies above excites the resonators; keeps the kick out of the chord"},
+    "duck": {"label": "Duck", "kind": "continuous", "role": "play", "prio": 10, "short": "DUCK",
+             "note": "The input pushes the resonance down, so it swells in the gaps"},
+    "mix": {"label": "Mix", "kind": "continuous", "role": "play", "prio": 4, "short": "MIX",
+            "note": "Balance of resonance and input; zero is the input unchanged"}
+   }
+  }
+ },
+ "boxes": {
+  "chord": {
+   "schema": "fx-chord-resonator.chord"
+  },
+  "ring": {
+   "schema": "fx-chord-resonator.ring"
+  },
+  "outsec": {
+   "schema": "fx-chord-resonator.outsec"
+  }
+ }
+}

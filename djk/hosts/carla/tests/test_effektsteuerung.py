@@ -2,6 +2,7 @@
 import json
 import re
 import socket
+import threading
 import time
 from pathlib import Path
 
@@ -413,3 +414,38 @@ def test_fenster_an_muss_bool_sein(monkeypatch):
     monkeypatch.setenv("DISPLAY", ":9")
     host, st = geladen()
     assert not st.bearbeite({"befehl": "fenster", "an": "ja"}, 0.0)["ok"] and host.ui_aufrufe == []
+
+
+# --- the state file the host is in step with, and long command lines ----------------------------------------------------------------
+
+
+def test_info_reports_the_state_file_the_host_is_in_step_with(tmp_path):
+    host, st = geladen()
+    assert "zustand_datei" not in st.bearbeite({"befehl": "info"}, 0.0), "nothing restored or saved yet"
+    echt, neu = str(tmp_path / "z.carxs"), str(tmp_path / "z.carxs.neu")
+    assert st.bearbeite({"befehl": "zustand_holen", "pfad": neu, "datei": echt}, 0.0)["ok"]
+    assert st.bearbeite({"befehl": "info"}, 0.0)["zustand_datei"] == echt
+    fremd = tmp_path / "fremd.carxs"
+    fremd.write_text("<CARLA-PRESET><Info><Name>Other Plugin</Name></Info></CARLA-PRESET>")
+    assert not st.bearbeite({"befehl": "zustand_setzen", "pfad": str(fremd), "datei": str(fremd)}, 0.0)["ok"]
+    assert st.bearbeite({"befehl": "info"}, 0.0)["zustand_datei"] == echt, "a refused file changes nothing"
+    assert st.bearbeite({"befehl": "zustand_setzen", "pfad": neu, "datei": neu}, 0.0)["ok"]
+    assert st.bearbeite({"befehl": "info"}, 0.0)["zustand_datei"] == neu
+
+
+def test_a_command_line_over_one_mebibyte_arrives_whole(tmp_path):
+    host, st = geladen()
+    pfad, zs = _server(tmp_path, st)
+    zeile = json.dumps({"befehl": "patch", "daten": "x" * (3 << 19)}).encode() + b"\n"   # 1.5 MiB: a large Surge patch
+    gesehen = []
+    c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    c.connect(pfad)
+    sender = threading.Thread(target=lambda: c.sendall(zeile), daemon=True)
+    sender.start()
+    ende = time.monotonic() + 10
+    while not gesehen and time.monotonic() < ende:
+        zs.bediene(0.02, lambda z: gesehen.append(z) or {"ok": True})
+    sender.join(timeout=2)
+    c.close()
+    assert [len(z) for z in gesehen] == [len(zeile) - 1]
+    assert json.loads(gesehen[0])["befehl"] == "patch"

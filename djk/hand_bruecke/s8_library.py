@@ -103,7 +103,7 @@ class Shelf:
 
     def __init__(self, place, sources, ref):
         self.place = place
-        self.sources = sources
+        self.sources = tuple(s for s in sources if ref or s != "NEXT")   # NEXT needs a track to go by
         self.source = sources[0] if ref or sources[0] != "NEXT" else "READY"
         self.ref = ref
         self.path = []          # levels below the source: {"kind", "key", "title", "cursor"}

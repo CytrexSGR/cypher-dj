@@ -81,21 +81,24 @@ def _verbinde(pfad: Path, busy_ms: int) -> sqlite3.Connection:
 def oeffne(pfad: Path, *, busy_ms: int = 30000) -> sqlite3.Connection:
     """Open (creating the folder and the schema) the store at `pfad`; autocommit, WAL, row factory.
 
-    A damaged file is renamed to `<name>.defekt-<epoch>` and an empty store takes its place. A locked file is a plain
-    OperationalError after `busy_ms`, never a reason to rename.
+    A damaged file is renamed to `<name>.defekt-<epoch>` and an empty store takes its place. Every other error (locked
+    after `busy_ms`, full disk, I/O, permissions) is raised and leaves the store and its WAL as they are.
     """
     pfad = Path(pfad)
     pfad.parent.mkdir(parents=True, exist_ok=True)
     try:
         return _verbinde(pfad, busy_ms)
     except sqlite3.DatabaseError as e:
-        msg = str(e).lower()
-        if "locked" in msg or "busy" in msg:
-            raise
-        if not pfad.exists():
+        if not _beschaedigt(e) or not pfad.exists():
             raise
     _beiseite(pfad)
     return _verbinde(pfad, busy_ms)
+
+
+def _beschaedigt(e: sqlite3.DatabaseError) -> bool:
+    """The file itself is broken: SQLITE_CORRUPT (11) or SQLITE_NOTADB (26), the same test as ui/tags/speicher.ts."""
+    msg = str(e).lower()
+    return (getattr(e, "sqlite_errorcode", 0) or 0) & 0xFF in (11, 26) or "malformed" in msg or "not a database" in msg
 
 
 @contextlib.contextmanager
@@ -197,5 +200,7 @@ def raeume_verwaiste(con: sqlite3.Connection, vorhandene: set[str]) -> int:
             else:
                 con.execute("DELETE FROM item_tag WHERE item = ?", (i,))
                 con.execute("DELETE FROM item WHERE id = ?", (i,))
+                # its cached features go with it, else pass B takes a returning file as done and never gives it its words
+                con.execute("DELETE FROM merkmal WHERE sha = ?", (i.removeprefix("datei:"),))
                 geloescht += 1
     return geloescht

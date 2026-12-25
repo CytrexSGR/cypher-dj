@@ -619,7 +619,7 @@ int compare() {
 
   // 1 fixture integrity
   PRUEF(want_size == 5267296);
-  PRUEF(sizeof(cdj_z_datei) == 5267296);
+  PRUEF(sizeof(cdj_z_datei) > FILE_SIZE);   // version 8 (effect chains) has a longer control table; version 7 is read through the takeover
   PRUEF(bytes.size() == FILE_SIZE);
   PRUEF(fnv64(bytes) == want_fnv);
   if (pruef_fehler) {
@@ -684,7 +684,7 @@ int compare() {
     cdj::ZustandDatei z;
     PRUEF(z.oeffne(path));
     PRUEF(!z.neu());
-    PRUEF(z.meldung() == "vorhanden");
+    PRUEF(z.meldung() == "version 7 taken over (control table 26624 -> 28672)");
     PRUEF(cdj::z_neuestes(z.daten()->echtzeit, *newer) == 0);
     const Verdict v = compare_subject(*newer);
     if (!v.ok) std::fprintf(stderr, "image differs from the frozen expectation: %s\n", v.what.c_str());
@@ -758,11 +758,19 @@ int compare() {
 
   // 6 control: one flipped byte of the first row's value is seen by check 3 and names that row
   {
-    auto copy = std::make_unique<cdj_z_datei>();
-    std::memcpy(copy.get(), bytes.data(), sizeof(cdj_z_datei));
-    reinterpret_cast<unsigned char*>(copy.get())[SUBJECT_0 + OFF_ROWS + 88] ^= 0x01;
+    std::vector<unsigned char> flipped = bytes;
+    flipped[SUBJECT_0 + OFF_ROWS + 88] ^= 0x01;
+    const std::string other = ab.pfad + "/zustand-flipped";
+    std::FILE* out = std::fopen(other.c_str(), "wb");
+    PRUEF(out != nullptr);
+    if (out) {
+      PRUEF(std::fwrite(flipped.data(), 1, flipped.size(), out) == flipped.size());
+      std::fclose(out);
+    }
+    cdj::ZustandDatei copy;   // through the takeover, as the image is read above
+    PRUEF(copy.oeffne(other));
     auto f = std::make_unique<cdj_z_echtzeit>();
-    PRUEF(cdj::z_neuestes(copy->echtzeit, *f) == 0);
+    PRUEF(cdj::z_neuestes(copy.daten()->echtzeit, *f) == 0);
     const Verdict v = compare_subject(*f);
     PRUEF(!v.ok);
     PRUEF(v.what == std::string("row ") + kExpectedRows[0].pfad + " differs");

@@ -1,0 +1,17 @@
+{
+ "id": "break",
+ "name": "Break",
+ "genre": "drum and bass",
+ "idea": "A dry two-step break cut into 32 slices, a sub and a dub chord. Change the slice numbers in the steps to rearrange it. 170 BPM, A minor.",
+ "bpm": 170,
+ "box_strip": {"fader_db": 2},
+ "tracks": [
+  {"nr": 1, "role": "break", "sample": {"factory": "breaks/dust-170-a.flac", "slices": 32}, "strip": {"fader_db": -2, "komp": 0.25}},
+  {"nr": 2, "role": "sub", "device": "bk:synth-mono", "preset": "werk:baukasten/synth-mono-dnb-sub", "strip": {"fader_db": 3}},
+  {"nr": 3, "role": "chord", "device": "bk:synth-poly", "preset": "werk:baukasten/synth-poly-house-chord-stab", "knobs": {"k1": 0.4}, "strip": {"fader_db": -3, "delay": -9}}
+ ],
+ "patterns": [
+  {"slot": 1, "name": "straight", "text": "muster 1  2bar\nspur 1\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0\nspur 2\nnoten bass  1/16  a0 ~ ~ . . . . . . . . . . . g0 ~ | a0 ~ ~ . . . . . . . c1 ~ . . . .\nspur 3\nnoten chord  1/16  . . . . . . . . a2+c3+e3+g3 . . . . . . . | . . . . . . . . . . . . . . . ."},
+  {"slot": 2, "name": "rearranged", "text": "muster 2  2bar\nspur 1\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 e-2 e-2 c-2 c#-2 a#-2 b-2 c-1 c#-1 c-1 d-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 g#-1 g#-1 e0 f0 f#0 g0 e0 f#0 g0 g0\nspur 2\nnoten bass  1/16  a0 ~ ~ . . . a0 . . . . . . . g0 ~ | f0 ~ ~ . . . . . g0 ~ ~ . . . . .\nspur 3\nnoten chord  1/16  . . . . . . . . a2+c3+e3+g3 . . . . . . . | . . . . . . . . f2+a2+c3+e3 . . . . . . ."}
+ ]
+}

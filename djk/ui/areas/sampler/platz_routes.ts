@@ -6,7 +6,7 @@ import type http from 'node:http';
 import type { BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
 import { geraetFx } from '../../devices_parameter.ts';
-import { graphenOrdner } from '../../graphs.ts';
+import { graphTitel, graphenOrdner } from '../../graphs.ts';
 import { ladeDatei } from '../../sampler/file.ts';
 import {
   BANK_NAME, FEIN_MAX, FEIN_MIN, GRUND_MAX, GRUND_MIN, GRUND_VORGABE, PLATZ_MAX, PLATZ_NAME_MAX, RATE_MAX, RATE_MIN, RATE_VORGABE,
@@ -77,7 +77,7 @@ export function platzLogik(ctx: BereichKontext, opt: SamplerOptionen) {
     if (g?.art !== 'intern' || g.name !== 'bk' || !(g.graph === 'amiga' || BANK_NAME.test(g.graph)) || geraetFx(g.graph).rollen.slot === undefined) throw new ProjFehler(409, 'keine_plaetze', { text: `Track ${sp.name} plays no device with a slot bank` });
     const graph = leseGraphDatei(g.graph);
     const plaetze = graph ? plaetzeVon(graph) : [];
-    if (plaetze.length === 0) throw new ProjFehler(409, 'keine_plaetze', { text: `The graph ${g.graph} of track ${sp.name} holds no slots` });
+    if (plaetze.length === 0) throw new ProjFehler(409, 'keine_plaetze', { text: `The graph ${graphTitel(g.graph)} of track ${sp.name} holds no slots` });
     return { o, sp, g, plaetze, bank: BANK_NAME.test(g.graph) };
   };
   type Z = ReturnType<typeof spurMitBank>;

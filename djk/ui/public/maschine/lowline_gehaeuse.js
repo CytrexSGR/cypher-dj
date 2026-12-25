@@ -8,6 +8,7 @@
 // offers one between two stages. A selector of n options writes its position i/(n-1). Locks: a knob marked `lock` is led by points of the pattern (a lane
 // of its own in the cell; the accent switch k25 when a step has an accent), `lock` in its title says so.
 import { el } from '../page_state.js';
+import { cueMarke, cueMusterKlick } from '../cue.js';
 import { bkSpuren } from '../bk_slot.js';
 import { knopf } from '../session/strip.js';
 import { steuerungen, parameterVon, vorgabeK, wertText } from '../panel.js';
@@ -96,8 +97,8 @@ export function baueLowlineGehaeuse(slot, ctx) {
       // CLEAR or COPY onto a pattern of this track: the cell before it is kept for UNDO of that pattern (taken out again when the server refuses)
       const ziel = daten.aktion === 'leeren' ? daten.muster : daten.nach;
       const vorher = ziel === mSlot() ? w.zelle() : (w.spurObjekt()?.mzellen?.[ziel - 1] ?? null);
-      const zurueck = daten.aktion === 'leeren' && !vorher ? null : hist.merke(verlaufSchluessel(ctx.platz, 1, ziel, ctx.stand?.()?.gruppe_id), vorher);
-      return Promise.resolve(ctx.sende('/maschine/muster', { platz: ctx.platz, ...daten, spur: 1, nach_spur: 1 })).then((r) => { if (!r?.ok) zurueck?.(); return r; });
+      const beantwortet = daten.aktion === 'leeren' && !vorher ? null : hist.merke(verlaufSchluessel(ctx.platz, 1, ziel, ctx.stand?.()?.gruppe_id), vorher);
+      return Promise.resolve(ctx.sende('/maschine/muster', { platz: ctx.platz, ...daten, spur: 1, nach_spur: 1 })).then((r) => { beantwortet?.(r); return r; });
     },
     markiere: (r) => bankTasten?.forEach((b, i) => b.classList.toggle('quelle', r === i + 1)) });
   kopie.kopieren.classList.add('ll-kopie'); kopie.leeren.classList.add('ll-leeren', 'tb-gefahr');
@@ -105,7 +106,7 @@ export function baueLowlineGehaeuse(slot, ctx) {
     const r = i + 1, b = taste('ll-muster tb tb-fuellt', String(r), `Pattern ${r}`);
     b.dataset.muster = String(r);
     b.addEventListener('click', (e) => {
-      if (kopie.nimm(r) || kette.nimm(r)) return;
+      if (kopie.nimm(r) || kette.nimm(r) || cueMusterKlick(e, ctx, r, ansicht()?.muster?.[i]?.zustand ?? 'leer', 1)) return;
       const startet = !e?.shiftKey && (ansicht()?.muster?.[i]?.zustand ?? 'leer') !== 'leer';
       pin().gewaehlt = startet ? null : r;   // a launch hands the edit target to the play state; shift or an empty key pins
       if (startet) ctx.sende('/maschine/start', { platz: ctx.platz, muster: r, spur: 1 });
@@ -267,6 +268,7 @@ export function baueLowlineGehaeuse(slot, ctx) {
       b.title = wartetAuf ? 'Your edit sounds from the next pass' : `Pattern ${i + 1}`;
       b.setAttribute('aria-pressed', String(m?.zustand === 'spielt'));
       if (m?.farbe) b.style.setProperty('--ma-farbe', m.farbe);
+      if (!ctx.keinCue) cueMarke(b, { maschine: { platz: ctx.platz, muster: i + 1, spur: 1 } });
     });
     startTaste.disabled = (ans?.muster?.[be - 1]?.zustand ?? 'leer') === 'leer';
     kette.zeichne(); kopie.zeichne();

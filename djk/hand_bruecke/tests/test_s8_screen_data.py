@@ -149,6 +149,22 @@ def test_whether_a_loaded_version_has_stems_comes_from_the_stock_list(stand, mon
     assert load("m9", 1) is False and calls == ["/bestand", "/bestand"]
 
 
+def test_stems_swapped_in_under_a_deck_are_read_from_the_stock_list_at_once(stand, monkeypatch):
+    calls = []
+    stock = [{"material_id": "m1", "basis_bpm": 126, "fassung": 1, "stems": False}]
+    monkeypatch.setattr(s8_anzeige, "holen", lambda pfad, **k: calls.append(pfad) or stock)
+
+    def shows(version):
+        stand.take({"a": "/zustand/deck", "f": {"deck": 1, "material_id": "m1", "basis_bpm": 126, "fassung": version}})
+        return stand.has_stems(1)
+
+    assert shows(1) is False
+    stock.append({"material_id": "m1", "basis_bpm": 126, "fassung": 2, "stems": True})   # made meanwhile; a swap sends no /e/geladen
+    assert shows(1) is False and calls == ["/bestand"]
+    assert shows(2) is True and calls == ["/bestand", "/bestand"]
+    assert shows(2) is True and len(calls) == 2, "not again for every picture of the deck"
+
+
 def test_the_open_recordings_and_the_core_beat_come_from_the_event_stream(stand):
     assert stand.open_orders() == [] and stand.beat_now() is None
     order = {"id": 1, "quelle": "container/5", "beats": 16, "zustand": "laeuft", "ab_beat": 32}

@@ -1,0 +1,632 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-mangler"
+ },
+ "title": "Mangler",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "main"
+   ],
+   [
+    "hold"
+   ],
+   [
+    "lanesec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "main",
+   "title": "MANGLE",
+   "cols": 6,
+   "schema": "fx-mangler.main",
+   "controls": [
+    {
+     "id": "action",
+     "type": "selector",
+     "label": "Action",
+     "bind": {
+      "param": "k1"
+     },
+     "options": [
+      "THRU",
+      "HALF",
+      "REPEAT",
+      "REVERSE",
+      "STOP",
+      "START",
+      "GATE"
+     ],
+     "default": 0,
+     "span": 6
+    },
+    {
+     "id": "size",
+     "type": "knob",
+     "label": "Size",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "steps": 5,
+     "scale": {
+      "labels": [
+       "1/64",
+       "1/32",
+       "1/16",
+       "1/8",
+       "1/4"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "pitch",
+     "type": "knob",
+     "label": "Pitch",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "decay",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "chance",
+     "type": "knob",
+     "label": "Chance",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 1.0
+    },
+    {
+     "id": "filter",
+     "type": "knob",
+     "label": "Filter",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 1.0
+    },
+    {
+     "id": "pattern",
+     "type": "selector",
+     "label": "Pattern",
+     "bind": {
+      "param": "k8"
+     },
+     "options": [
+      "OFF",
+      "HALF",
+      "ROLL",
+      "REVERSE",
+      "STOP",
+      "CHOPS",
+      "BROKEN",
+      "STEPS"
+     ],
+     "default": 0,
+     "span": 6
+    },
+    {
+     "id": "speed",
+     "type": "knob",
+     "label": "Speed up",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "lane",
+     "type": "knob",
+     "label": "Lane",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 4,
+     "scale": {
+      "labels": [
+       "1 bar",
+       "2 bar",
+       "4 bar",
+       "8 bar"
+      ]
+     },
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "hold",
+   "title": "HOLD",
+   "cols": 6,
+   "schema": "fx-mangler.hold",
+   "controls": [
+    {
+     "id": "hhalf",
+     "type": "switch",
+     "label": "Half",
+     "bind": {
+      "param": "k11"
+     },
+     "hold": true,
+     "default": 0
+    },
+    {
+     "id": "hrepeat",
+     "type": "switch",
+     "label": "Repeat",
+     "bind": {
+      "param": "k12"
+     },
+     "hold": true,
+     "default": 0
+    },
+    {
+     "id": "hreverse",
+     "type": "switch",
+     "label": "Reverse",
+     "bind": {
+      "param": "k13"
+     },
+     "hold": true,
+     "default": 0
+    },
+    {
+     "id": "hstop",
+     "type": "switch",
+     "label": "Stop",
+     "bind": {
+      "param": "k14"
+     },
+     "hold": true,
+     "default": 0
+    },
+    {
+     "id": "hstart",
+     "type": "switch",
+     "label": "Start",
+     "bind": {
+      "param": "k15"
+     },
+     "hold": true,
+     "default": 0
+    },
+    {
+     "id": "hgate",
+     "type": "switch",
+     "label": "Gate",
+     "bind": {
+      "param": "k16"
+     },
+     "hold": true,
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "lanesec",
+   "title": "STEPS",
+   "cols": 8,
+   "schema": "fx-mangler.lanesec",
+   "stepgrid": {
+    "play": {
+     "of": "pattern",
+     "at": 7
+    },
+    "rate": {
+     "of": "lane",
+     "beats": [
+      0.25,
+      0.5,
+      1,
+      2
+     ]
+    }
+   },
+   "controls": [
+    {
+     "id": "s1",
+     "type": "knob",
+     "label": "1",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s2",
+     "type": "knob",
+     "label": "2",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s3",
+     "type": "knob",
+     "label": "3",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s4",
+     "type": "knob",
+     "label": "4",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s5",
+     "type": "knob",
+     "label": "5",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s6",
+     "type": "knob",
+     "label": "6",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s7",
+     "type": "knob",
+     "label": "7",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s8",
+     "type": "knob",
+     "label": "8",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s9",
+     "type": "knob",
+     "label": "9",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s10",
+     "type": "knob",
+     "label": "10",
+     "bind": {
+      "param": "k26"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s11",
+     "type": "knob",
+     "label": "11",
+     "bind": {
+      "param": "k27"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s12",
+     "type": "knob",
+     "label": "12",
+     "bind": {
+      "param": "k28"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s13",
+     "type": "knob",
+     "label": "13",
+     "bind": {
+      "param": "k29"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s14",
+     "type": "knob",
+     "label": "14",
+     "bind": {
+      "param": "k30"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s15",
+     "type": "knob",
+     "label": "15",
+     "bind": {
+      "param": "k31"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "s16",
+     "type": "knob",
+     "label": "16",
+     "bind": {
+      "param": "k32"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "steps": 7,
+     "scale": {
+      "labels": [
+       "-",
+       "HALF",
+       "RPT",
+       "REV",
+       "STOP",
+       "UP",
+       "GATE"
+      ]
+     },
+     "einheitlos": true
+    }
+   ]
+  }
+ ]
+}

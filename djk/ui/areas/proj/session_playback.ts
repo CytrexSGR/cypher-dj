@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { type AudioClip, HALL_FELDER, type Projekt, alleInserts } from '../../project/model.ts';
+import { type AudioClip, HALL_FELDER, type Projekt, alleInserts, neuesProjekt } from '../../project/model.ts';
 import { aendere } from '../../project/history.ts';
 import { type Quelle, type Quittung, quittungAbgelehnt, quittungOk } from './core_path.ts';
 import { ursachenVon } from './core_laedt_nicht.ts';
@@ -19,6 +19,7 @@ import type { StartLauf } from '../../project/machine_render.ts';
 // nur die mit unbekanntem Ist-Wert (für genau diese gewinnt das Projekt).
 export async function synchronisiere(this: ProjSitzung, quelle: Quelle, wiederanlauf = false): Promise<Record<string, unknown>> {
   const o = this.brauchOffen();
+  if (wiederanlauf) this.geladenSlug = o.slug;   // the core still plays this project
   // a control the core already holds at that value is left out (mapping.ts alleRegler)
   const soll: Soll[] = wiederanlauf ? this.unbekannteSpurRegler(o.projekt)
     : alleRegler(o.projekt, (pfad) => this.lage.reglerImKern(pfad, startValue));
@@ -92,7 +93,7 @@ export function uebernimmMixer(this: ProjSitzung, o: Offen, ausnahmen?: Readonly
     if (b) befehle.push(b.befehl);
   }
   if (!befehle.length) return 0;
-  const meta = { quelle: 'andreas' as const, label: 'Mixer nach Wiederanlauf' };
+  const meta = { quelle: 'andreas' as const, label: 'Mixer after restart' };
   try {
     const w = aendere(o.verlauf, o.projekt, befehle as never, meta, this.haken(o), { transienten: this.transienten });
     if (!w.eintrag) return 0;
@@ -163,6 +164,8 @@ export function uebersetzeFuer(this: ProjSitzung, p: Projekt, nr: number, vorhoe
     ...(this.notenRender ? { notenDatei: (c: AudioClip) => this.notenRender!.datei(c, notenLive) } : {}),
     ...(live && this.offen?.merk.stummStart.length ? { stummStart: new Set(this.offen.merk.stummStart) } : {}),
     ...(maschinenLauf ? { maschinenLauf } : {}),
+    ...(live ? { extern: (device: string) => this.inputOf(device)?.midi ?? null } : {}),   // where the notes of a hardware instrument go here
+    ...(live && this.lifeHold ? { lifeHold: this.lifeHold } : {}),   // AGAIN holds what the core hears now; an export plays the stored setting
     ...(live ? { host: (slot: number) => this.hosts.stufe(slot), ...(ohne.size ? { ohneHost: ohne } : {}) } : {}) });
   for (const text of hinweise) this.ctx.log({ typ: 'warp_ziel_hinweis', nr, text });
   return w;
@@ -203,12 +206,28 @@ export async function ladeNr(this: ProjSitzung, ladeNr: number, quelle: Quelle, 
   // E5: a refused load (receipt 6) is remembered with its likely cause; a load the core accepted clears it; no receipt (no core) changes nothing
   if (q && q.status === 6) {
     const p = this.offen?.projekt;
-    this.ladeAblehnung = { nr: schluessel, slug: this.offen?.slug, status: q.status, grund: q.grund, ursachen: p ? ursachenVon(p) : [] };
-  } else if (q && quittungOk(q)) this.ladeAblehnung = null;
+    const before = this.ladeAblehnung;   // refused again: the core still holds the silence it was given then
+    this.ladeAblehnung = { nr: schluessel, slug: this.offen?.slug, status: q.status, grund: q.grund, ursachen: p ? ursachenVon(p) : [],
+      ...(before?.silent && before.slug === this.offen?.slug ? { silent: true as const } : {}) };
+    if (p && this.geladenSlug !== this.offen!.slug && await ladeStille.call(this, p, quelle)) this.ladeAblehnung.silent = true;
+  } else if (q && quittungOk(q)) { this.ladeAblehnung = null; this.geladenSlug = this.offen?.slug; }
   if (v) for (const s of v.geraeumt) this.hostFreiMs.set(s, Date.now());
   // PD10: a jam snapshot that waits in the kern for its bar is sent again from this project; a failure here must not fail the load that succeeded
   try { await this.jam.nachLaden(); } catch (x) { this.ctx.log({ typ: 'jam_nachladen_fehler', fehler: (x as Error).message }); }
   return q;
+}
+
+// A refused load leaves the core with the playback it had. When that belongs to another project (a project was just opened), PLAY would sound the
+// other one: the core gets an empty playback of this project instead. A refused change of the same project keeps the version before it playing.
+export async function ladeStille(this: ProjSitzung, p: Projekt, quelle: Quelle): Promise<boolean> {
+  const leer = neuesProjekt(p.name);
+  Object.assign(leer, { tempo_bpm: p.tempo_bpm, taktart: p.taktart, loop: structuredClone(p.loop) });
+  const nr = this.zaehler.naechste();
+  schreibeWiedergabe(this.arbeitsordner, this.uebersetzeFuer(leer, nr, undefined, false));
+  const q = await this.kern.laden(nr, quelle);
+  if (!q || !quittungOk(q)) { this.ctx.log({ typ: 'proj_stille_fehler', quittung: q }); return false; }
+  this.geladenSlug = this.offen?.slug;
+  return true;
 }
 
 // Wiedergabe-Datei zum Stand p mit der nächsten Nummer schreiben und p.wiedergabe_rev setzen (ohne Speichern, ohne Laden). Gibt die Nummer zurück

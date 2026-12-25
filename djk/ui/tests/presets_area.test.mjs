@@ -14,6 +14,7 @@ import { presetsBereich, istPresetPfad, beschreibungsFilter, katalog } from '../
 import { liesRegister, schreibeRegister, bauen } from '../presets/register.ts';
 import { PresetSpeicher } from '../presets/store.ts';
 import { HoerbankUrteile } from '../presets/hoerbank_urteile.ts';
+import { stockFolder } from './support/stock_graphs.mjs';
 
 const FIX = path.join(import.meta.dirname, 'fixtures', 'presets');
 const ACID = { art: 'bass', unterart: 'acid', charakter: ['dirty', 'aggressive'], genre: ['acid', 'techno'], einsatz: ['drop'], energie: 4, text: 'Squelchy acid line for the tests.' };
@@ -215,7 +216,7 @@ test('vocabulary, register, register query and tool schema over HTTP', async (t)
   const s = await stapel(t);
   await post(s.url, '/presets', { name: 'Acid One', geraet: 'rb338', werte: { cutoff: 700 }, beschreibung: ACID });
   const v = (await hole(s.url, '/presets/vokabular')).j;
-  assert.equal(v.version, 2); assert.ok(v.inhalt.charakter.includes('warm')); assert.deepEqual(v.anzahl.charakter, [1, 6]);
+  assert.equal(v.version, 3); assert.ok(v.inhalt.charakter.includes('warm')); assert.deepEqual(v.anzahl.charakter, [1, 6]);
   const reg = (await hole(s.url, '/presets/register')).j;
   assert.deepEqual(reg.register.eintraege.map((e) => e.id), ['nutzer:rb338/acid-one', 'werk:komp/test-glue']);
   assert.deepEqual([reg.ungueltig, reg.doppelt], [[], []]);
@@ -228,6 +229,18 @@ test('vocabulary, register, register query and tool schema over HTTP', async (t)
   assert.equal(fremd.code, 403);
   const schema = (await hole(s.url, '/presets/suche/schema')).j;
   assert.equal(schema.name, 'presets_suchen'); assert.equal(schema.input_schema.additionalProperties, false);
+});
+
+test('register query: a graph preset without a tag of its graph is found by the title of the graph', async (t) => {
+  const graphs = stockFolder('presets-titles-'), before = process.env.CYPHERDJ_BK_ORDNER;
+  process.env.CYPHERDJ_BK_ORDNER = graphs;
+  t.after(() => { if (before === undefined) delete process.env.CYPHERDJ_BK_ORDNER; else process.env.CYPHERDJ_BK_ORDNER = before; fs.rmSync(graphs, { recursive: true, force: true }); });
+  const s = await stapel(t);
+  await post(s.url, '/presets', { name: 'Wall', geraet: 'baukasten', graph: 'bass-wobble', werte: { knob1: 0.5 }, beschreibung: ACID });
+  for (const text of ['saw wobble', 'Saw Wobble Bass']) {
+    assert.deepEqual((await post(s.url, '/presets/suche', { text })).j.treffer.map((x) => x.id), ['nutzer:baukasten/wall'], text);
+    assert.deepEqual((await hole(s.url, `/presets?q=${encodeURIComponent(text)}`)).j.map((x) => x.slug), ['wall'], text);
+  }
 });
 
 test('drift of the committed factory register over HTTP', async (t) => {
@@ -322,8 +335,8 @@ test('save over HTTP carries graph for baukasten', async (t) => {
 test('katalog: effect graphs are listed under effekte as bk stages, instrument graphs only under instrumente', () => {
   const k = katalog([{ name: 'fx-labor', art: 'effekt' }, { name: 'labor', art: 'instrument' }, { name: 'fx-filterbox', art: 'effekt' }]);
   assert.deepEqual(k.effekte.filter((e) => e.geraet === 'bk'), [
-    { geraet: 'bk', titel: 'fx-labor', ziel: 'insert', graph: 'fx-labor', aktiv: true },
-    { geraet: 'bk', titel: 'fx-filterbox', ziel: 'insert', graph: 'fx-filterbox', aktiv: true }]);
+    { geraet: 'bk', titel: 'fx-filterbox', ziel: 'insert', graph: 'fx-filterbox', aktiv: true },   // ordered by the title
+    { geraet: 'bk', titel: 'fx-labor', ziel: 'insert', graph: 'fx-labor', aktiv: true }]);
   assert.deepEqual(k.instrumente.filter((e) => e.geraet === 'bk').map((e) => e.graph), ['labor']);
   assert.ok(k.effekte.every((e) => e.graph === undefined || e.geraet === 'bk'));
 });

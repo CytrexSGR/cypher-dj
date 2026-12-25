@@ -44,7 +44,7 @@ function lstatOderNull(p: string): fs.Stats | null {
 }
 
 function flush(datei: string): void {
-  const fd = fs.openSync(datei, 'r+');
+  const fd = fs.openSync(datei, 'r');   // fsync needs no write access, and a copy of a read-only source is read-only too
   try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
 }
 

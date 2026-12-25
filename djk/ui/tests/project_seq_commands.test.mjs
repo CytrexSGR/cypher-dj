@@ -133,7 +133,7 @@ test('seq_folge_neu: the 33rd Cypher Modular track is refused with the model tex
   for (let i = 0; i < 32; i++) p = folge(p, { name: `B${i}` });
   valide(p);
   const vorher = kopie(p);
-  assert.match(fehler(p, { befehl: 'seq_folge_neu', gruppe_id: gruppen(p)[0].id, name: 'B33', geraet: bk() }).message, /at most 32 Cypher Modular tracks/);
+  assert.match(fehler(p, { befehl: 'seq_folge_neu', gruppe_id: gruppen(p)[0].id, name: 'B33', geraet: bk() }).message, /at most 32 Cypher Modular and external instrument tracks/);
   assert.deepEqual(kopie(p), vorher);
   valide(folge(p, { name: 'Drums', geraet: KIT }));
 });

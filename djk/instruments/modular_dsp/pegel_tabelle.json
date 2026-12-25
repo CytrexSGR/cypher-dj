@@ -287,5 +287,11 @@
    "volm"
   ],
   "b": 1.127
+ },
+ "glide-sub": {
+  "knoten": [
+   "pegel_aus_x"
+  ],
+  "b": 0.34
  }
 }

@@ -9,14 +9,14 @@ Read this when you need a tool that `SKILL.md` does not list, or the exact argum
 | Set a pattern (from the next bar) | `strudel {strom: 1 DRUMS · 2 BASS · 3 MELODY, code}`; the streams 5, 6, 7, 9, 10 too, but they sound only through a Baukasten graph (`graph`) and need the extra generator, see `references/modular-stream.md` |
 | Read patterns and AUTO | `studio` (or `lage.studio`); `status.taub` lists Strudel fields that do not sound in this studio, with its reason in `status.taub_gruende` (`kein_knopf`, `nur_kit`, `nur_instrument`, `nur_strom_fx` or `kein_weg`; a lower bound, valid once `taub_muster` equals `nr`): do not rely on them |
 | Baukasten instrument or effect | `graphen` (read) · `graph {kanal, name}` (`name: ""` takes it off): see `references/modular-stream.md` |
-| Drifting voices around the human's drums | `schwarm {aktion: start \| setze \| heim \| zurueck \| stopp \| lage, ...}`: see Pattern swarm below |
+| Drifting voices around the human's drums | `schwarm {aktion: knopf \| start \| setze \| heim \| zurueck \| stopp \| lage, ...}`: see Pattern swarm below |
 | Surge sound (BASS, MELODY) | `klang {gruppe: bass\|melodie, aktion: liste\|lade\|setze\|fahre\|zeige\|speichere\|hoere}`, e.g. `fahre parameter:"volume" ziel:-16 sekunden:15 von:-40` |
 | Add instruments while running | `instrumente` (`melodie: surge\|fluegel\|plugin`, `bass: surge\|plugin`; `plugin` plays a foreign VST3 or LV2 instrument and takes a `plugin_id` from `plugins {aktion: liste, art: instrument}`; only that host is swapped, the pattern keeps playing from the next bar, say so first; `klang` does not work on a plugin host, its knobs are `plugins param {gruppe, werte}`). `instrumente {produktion: [1\|2]}` starts the Surge hosts a production project needs for freeze, export and loudness; nothing live is touched |
 | RB-338 on BASS, Cypher Modular on MELODY | `djk/start/djk-instrumente --bass rb338` / `--melodie baukasten` (swaps only that host). Their knobs go through `klang … param` / `params`; RB-338 names: `Volume`, `Square`, `Cutoff`, `Resonance`, `Env Mod`, `Decay`, `Accent`, `Tune` (0..1). Surge names (`a_filter1_*`) do not apply. A smooth ride: 8 steps per bar |
 | Find a track | `bibliothek {text?, camelot?, bpm:"124-130"?, genre?}`, then `laden`, or `vorbereiten` (about a minute) if not yet rendered. `bestand {suche?, max?}` lists the tracks that can be loaded with their key and original BPM: read it before you pick a track for `laden` |
 | Sets | `sets` · `set_zeige` · `set_lege` · `set_vorbereiten` · `weiter {set?, energie?, wahl?}` (next set track on a free closed deck) |
 | Levels | `pegel {sek 1..10}`: per channel `max_db`, `median_db` |
-| Several mixer moves on one bar | `regler {griffe: [{pfad, nach, takte?, ab?, form?}, ...]}` (1 to 8 moves): they land on the same bar line, so a drop of four moves costs one bar and not four. The answer has one entry per move and `gleicher_takt`; a refused move does not stop the others and the call ends as `teilweise`. Fader and trim of one container strip go in separate calls (`streifen_getrennt`) |
+| Several mixer moves on one bar | `regler {griffe: [{pfad, nach, takte?, ab?, form?}, ...]}` (1 to 8 moves): they land on the same bar line, so a drop of four moves costs one bar and not four. The answer has one entry per move and `gleicher_takt`; a refused move does not stop the others and the call ends as `teilweise` |
 | Did anything change lately? | `analyse_live`: its `stillstand` answers `still: true` and one sentence when no pattern, sound (`klang`, scene load) or mixer move was seen for 8 bars at the current tempo; `stroeme` and `mischer` give the bars since each last changed. It reads the DJ streams and the mixer, not the tracks of a jam |
 | Sound names of a drum kit | `kits {aktion: "zeige", name}` (or `proj_kits {name}`): the names a pattern may use, with their variants. An unknown name in a pattern is dropped silently, so look before you write |
 | Silence the Strudel streams | `stille`, wait ~12 s, then `pegel`. Alone it silences only the Strudel streams (it makes no stream track for a stream that never sounded). For "stop everything" use `stille {alles: true}`: it also ends your automation tracks and ramps (as `abbrechen`), stops running track decks, groove machines, the loop player and the arrangement transport (SEQ decks, jam tracks), and answers `gestoppt`, `nicht_gestoppt` (with the reason) and `master_pegel`. Read `nicht_gestoppt`: a transport the human started stays running, and `transport` can appear under `gestoppt` although nothing was playing. Then check `pegel` |
@@ -37,7 +37,7 @@ Read this when you need a tool that `SKILL.md` does not list, or the exact argum
 | Tempo | `tempo {bpm 60..200}`: a 4-beat ramp from the next bar |
 | Tempo for other programs and devices | `tempo {link: true\|false}` switches Ableton Link, `tempo {clock: true\|false}` the MIDI clock output (`bpm` is optional then); `lage` shows `uhr.link {an, teilnehmer}` and `regler.clock`. The studio always leads: a tempo change made in another Link program is overwritten and never reaches the studio. `link_bruecke_fehlt` = the Link program is not running, say so instead of retrying |
 | Where a deck is in its track | `lage`, field `abschnitt` of the deck: the section the playhead is in and the bars until the next change (`bis_wechsel_takte`, `danach`); only on a prepared track with sections. `pad {deck, aktion: vorschlaege}` lists the suggested cue places, `pad {deck, aktion: uebernehmen}` puts them into the free pads (set pads stay). Sections are a reading of loudness and bass share per bar, not a listening model: a continuous track can show none, and a band edge can sit a bar or two early |
-| Listen behind a closed fader | `hoeren {deck}`: `vergleich.trim_vorschlag_db` is the absolute target for `deck/N/trim`, clamped to -9..+9 (`trim_begrenzt` and `trim_hinweis` say when the clamp bit: then the listen was far off, check what you heard before you trust the trim; the trim itself moves -24..+24); `trim_unbekannt` means no suggestion. A pre-listen, not a condition: nothing waits for it |
+| Listen behind a closed fader | `hoeren {deck}`: `vergleich.trim_vorschlag_db` is the absolute target for the trim of the strip of that place (`deck/1`, `deck/2`, `pad/1`, `pad/2` for deck 1 to 4), clamped to -9..+9 (`trim_begrenzt` and `trim_hinweis` say when the clamp bit: then the listen was far off, check what you heard before you trust the trim; the trim itself moves -24..+24); `trim_unbekannt` means no suggestion. A pre-listen, not a condition: nothing waits for it |
 | Start, stop and jump a deck | `deck_start {deck, ab?, quell_beat?}` starts on the next bar by default, on a closed deck (how you pre-listen) and on an open one · `deck_stopp {deck, ab?}` stops (default: now) · `sprung {deck, ziel \| delta, raster?}` jumps to a source beat or by beats, snapped to the raster, phase kept, on a closed and on an open deck; `raster` is 0 (none), 0.25, 1, 4 (a bar, the default) or 16 (a phrase): where listeners hear it, jump by a bar or a phrase (`raster` 4 or 16) so the cut lands on the grid |
 | Stop what you started | `abbrechen` (also stops running `klang fahre` fades) |
 | Wait on the clock | `warte {takte 1..64}` (a count from now) or `warte {bis_takt N}` (until bar N begins, counted from 1 as in `lage.uhr`; a bar that has begun answers at once, `schon_da`; at most 128 bars ahead). A stopped clock ends `bis_takt` only at its deadline (`warte_frist`), so look at `lage` when it takes long |
@@ -82,6 +82,12 @@ once per evening. It needs a prepared set (`set_vorbereiten` before the evening)
 it makes at most one small move by three rules: do not strike where the others strike, keep the distance to the leader hits that its
 home pattern has, stay near home. A hit that arrived in this generation plays softer until the next one. The rhythm wanders; the tones
 stay fixed unless the swarm has a `tonart` and a voice a `tonweite` (see Wandering tones below).
+
+**The two knobs.** `schwarm {aktion: knopf, menge: 0.4, weite: 0.4}` is the quickest way and moves the same knobs the human has in the
+SWARM row. With no swarm running, `menge` above 0.05 starts four percussion voices on a free stream by itself; they never strike on
+the kick and only fill free steps, so it needs no `schritte`, no `heim` and no free stream of your choosing. `menge` 0 is silent (after
+32 bars the swarm ends), `weite` below 0.15 brings the voices home. The answer's `hinweis` says why nothing sounds. When the human has
+the knob in his hand, leave it there.
 
 **Start it over the human's groove.**
 
@@ -158,6 +164,31 @@ ride (`ritt` with `takte_rest`), and per stream `rolle`, `stufe`, `mikro`, `zust
 `basis`. Refusals name the way out: `strom_im_schwarm` (stop the swarm or pick another stream), `ki_gestoppt` (the layer writes as Cypher),
 `taktart_nicht_4_4`, `nicht_umhuellbar` (write the pattern as one expression, so that it can be shifted), `aktion` (names the field).
 A melody of one bar that drifts through the half beat can jump by a whole beat: keep melodies as `aus`, or keep `kopplung` at 0.9 or above.
+
+## Dub throws
+
+A throw is a send that is open only for one hit. The send rows are `<strip>/send/1..4` (dB, 0 = fully open, -200 = off) on the places
+(`deck/1|2`, `pad/1|2`, `place/5..8`), the loop player (`loops/1`) and the busses (`bus/1..4`); `send/3` and `send/4` feed `fx/3` and
+`fx/4`, the returns that take a Cypher Modular effect graph. For a dub return: `graph` on `fx/3` with `fx-tape-dub` (or
+`fx-shift-echo`), its Mix at 100 % (Tape Dub knob 7, Shift Echo knob 4), then `fx/3/rueckweg` to taste.
+
+- **Agent:** open on the beat (`regler {pfad: "deck/1/send/3", nach: 0, ab: "schlag"}`), close on the bar line
+  (`regler {pfad: "deck/1/send/3", nach: -200, ab: "takt"}`). A phrase-long throw: `ab: "takt"` to open, `takte` to ramp it shut.
+  One call for a short hit: `regler {pfad: "deck/1/send/3", nach: 0, hold_beats: 1}` (opens, holds, returns to the old value; on a
+  row whose value the server does not know yet it refuses: set it once, `nach: -200`). While the human holds that row on a key the
+  call is refused too (`hold_beats`): wait for his release.
+  On a stream alias `erz/<n>` the module's `send/1|2` are hall and delay; `send/3|4` are not there: throw on the strip of its place.
+- **Human:** in the CONTROLLERS window pick the LPD8 or the Launch Control 3, click a free pad or button and give it the target
+  `Throw <place> into send <n> (held)` (view DJ or LIVE, module `Send throws`): the send is fully open while the key is held and
+  returns to where it was on release (also when the controller is pulled). Only this tile way works; the LEARN text field refuses the
+  target. S8, APC20, Maschine MK2 and Launchkey cannot learn it, they have built-in throw keys, held = into the echo return, SHIFT =
+  spring: S8 FILTER key of channel A to D and the 4th key above a screen (shown place); APC20 DJ console CLIP STOP of column 1 to 6
+  (A to F); MK2 SCENE (machine in front); Launchkey in DAW mode the two buttons right of the pads (upper echo, lower spring, machine
+  in front). They go through the dub desk (`POST /controller/desk/hold`), which puts the echo on FX4 and the spring on FX3 when free.
+  On the S8, FX ON is the other held throw: held longer than 0.35 s the beat FX unit sounds only while held, on every channel
+  assigned to it.
+- **One knob instead of a send:** `fx-tape-dub` as an insert has Send (knob 3): closed, nothing new goes onto the tape while the
+  echoes go on; opening it for a hit throws that hit.
 
 ## Mixing layer
 

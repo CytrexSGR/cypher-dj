@@ -112,7 +112,7 @@ export class NotenAnalyse {
     if (this.o.stemsLaeuft?.()) throw new ProjFehler(409, 'stems_laeuft');
     if (quelle === 'cypher' && this.ctx.kiGestoppt()) throw new ProjFehler(409, 'ki_gestoppt');
     if (quelle === 'cypher' && herkunft(g.spur) === 'andreas') throw new ProjFehler(409, 'nur_andreas_spur',
-      { text: 'this track belongs to Andreas; Cypher may not detect notes on it' });
+      { text: 'this track belongs to the human; Cypher may not detect notes on it' });
     if (clip.audio_noten && clip.audio_noten.liste.length > 0 && d.neu !== true) throw new ProjFehler(409, 'noten_vorhanden', { clip_id: clip.id });
     if (this.o.programm.includes('/') && !fs.existsSync(this.o.programm)) throw new ProjFehler(503, 'noten_programm_fehlt');
     const frames = Math.floor(fs.statSync(quellDatei).size / 8);

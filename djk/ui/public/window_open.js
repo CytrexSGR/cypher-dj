@@ -14,11 +14,15 @@ export function fensterMass(schirm, breite, hoehe, klemme0 = false) {
 }
 
 /** Opens `adresse` as a pop-up named `name` and focuses it. Returns the window, or null when the browser blocked it (then `meldung` is said through `melde` as an
- *  error when both are given). `anpassen`: size and place the window again, because a window of the same name keeps the size it had. opt: { schirm, fenster } (tests). */
-export function oeffneFensterRoh({ adresse, name, breite, hoehe, melde, meldung, anpassen = false, klemme0 = false, schirm, fenster }) {
+ *  error when both are given). `anpassen`: size and place the window again, because a window of the same name keeps the size it had. `lage` = {x, y, w, h}: this
+ *  place and size instead of the centred one (a window that comes back where it was). `ohneGriff`: the window gets no opener and so a main thread of its own
+ *  (noopener); the browser then returns null whether it opened or not, so the result is null and nothing is said: the caller has to see the window itself.
+ *  opt: { schirm, fenster } (tests). */
+export function oeffneFensterRoh({ adresse, name, breite, hoehe, melde, meldung, anpassen = false, klemme0 = false, lage, ohneGriff = false, schirm, fenster }) {
   const f = fenster ?? globalThis.window, s = schirm ?? globalThis.screen;
-  const { B, H, x, y } = fensterMass(s, breite, hoehe, klemme0);
-  const w = f.open(adresse, name, `popup,width=${B},height=${H},left=${x},top=${y}`);
+  const { B, H, x, y } = lage ? { B: lage.w, H: lage.h, x: lage.x, y: lage.y } : fensterMass(s, breite, hoehe, klemme0);
+  const w = f.open(adresse, name, `popup,width=${B},height=${H},left=${x},top=${y}${ohneGriff ? ',noopener' : ''}`);
+  if (ohneGriff) return null;
   if (!w) { if (meldung) melde?.(meldung, true); return null; }
   if (anpassen) { try { w.resizeTo(B, H); w.moveTo(x, y); } catch { /* the window manager decides */ } }
   try { w.focus(); } catch { /* the window manager decides */ }

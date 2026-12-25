@@ -61,6 +61,7 @@ NODE=$(orte_node)
 PAKETE_ENV=(--setenv=STRUDEL_PAKETE="${STRUDEL_PAKETE:-$STRUDEL_ORDNER/packages}")
 FS=()
 for s in "${STROEME[@]}"; do FS+=("--allow-fs-read=$BASIS$s" "--allow-fs-write=$BASIS$s"); done
+DJK=$(readlink -f -- "$DJK")   # a studio folder behind a symbolic link: node --permission will not walk a link outside its grant
 CMD=(systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U" ${I:+--setenv=CYPHERDJ_INSTANZ=$I}
      -p Restart=always -p RestartSec=1 -p RestartPreventExitStatus=2 -p PartOf=cypherdj.target
      "${PAKETE_ENV[@]}"

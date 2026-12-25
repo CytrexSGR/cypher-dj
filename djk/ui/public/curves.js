@@ -9,7 +9,7 @@
 // über den §1.5-Bereich rechnet (djk/contract/mock_core/hand.mjs, Kopf). Für die Seite wählt der Server:
 // server.ts --ziel-kurve (Vorgabe kern) meldet sie in /konfig, app.js ruft setzeZielKurve (live binding).
 import { CONTAINER, STROEME, stromKanal, bkKanaele, ALIAS_SUFFIXE, playerKanal } from './kanaele.js';
-import { pultPlayerNumbers, pultArrTracks, pultGroups, pultArrReturns, pultBkN, pultStreamSendTargets, pultBusPfad, pultPlayerBand, numberPattern, entityAlternation, pultFaderDefault } from './pult.js';
+import { pultPlayerNumbers, pultArrTracks, pultGroups, pultArrReturns, pultBkN, pultStreamSendTargets, pultBusPfad, pultPlayerBand, numberPattern, entityAlternation, pultFaderDefault, pultChainStrips, pultChainExtraSlots } from './pult.js';
 import { uncaptured } from './pult_derived.js';
 
 export let ZIEL_KURVE = 'kern';
@@ -58,6 +58,8 @@ export const ZIELE = new Set([
   ...BK_KANAELE.flatMap((k) => Array.from({ length: pultBkN }, (_, i) => `${k}/bk/${i + 1}`)),   // S5r: graph knobs 1..64
   ...BK_SEND_KANAELE.flatMap((k) => Array.from({ length: pultBkN }, (_, i) => `${k}/bk/${i + 1}`)),   // S14: graph knobs 1..64 of fx/3, fx/4
   ...Array.from({ length: pultBkN }, (_, i) => `master/bk/${i + 1}`),   // graph knobs 1..64 of the effect graph on the DJ master sum
+  ...pultChainExtraSlots.flatMap((k) => Array.from({ length: pultBkN }, (_, i) => `${k}/bk/${i + 1}`)),   // effect chains: the knobs of slots 2..
+  ...[...pultChainStrips, ...pultChainExtraSlots].flatMap((k) => [`${k}/on`, `${k}/mix`]),   // effect chains: on and dry/wet of every slot
 ]);
 
 // §1.5-Bereich je Regler-Art (Einheit wie im Vertrag)
@@ -66,10 +68,12 @@ const BEREICH = {
   pfl: [0, 1], pegel: [-200, 0], mix: [-1, 1], xseite: [0, 2], kleber: [0, 1],
   send: [-200, 6], hall: [0, 1],   // 1.10 Slice 3: send level (own kind: it defaults to off), hall values normalised
   bk: [0, 1], pan: [-1, 1], schalter: [0, 1], spur_fader: [-200, 6],   // D1 K1: spur/<n>/pan, spur/<n>/mute|solo, spur/<n>/fader (Spec 6.16)
+  anteil: [0, 1],   // effect chains: <slot>/mix, default 1
 };
 
-const maske = (pfade) => pfade.map((k) => k.replace(/\//g, '\\/')).join('|');
-const BK_ART = new RegExp(`^(?:${maske([...BK_KANAELE, ...BK_SEND_KANAELE])})\\/bk\\/${numberPattern(1, pultBkN)}$`);   // S5r: linear 0..1, default 0.5
+const maske = (pfade) => pfade.map((k) => k.replace(/[/.]/g, '\\$&')).join('|');
+const BK_ART = new RegExp(`^(?:${maske([...BK_KANAELE, ...BK_SEND_KANAELE, ...pultChainExtraSlots])})\\/bk\\/${numberPattern(1, pultBkN)}$`);   // S5r: linear 0..1, default 0.5
+const KETTE_ART = new RegExp(`^(?:${maske([...pultChainStrips, ...pultChainExtraSlots])})\\/(on|mix)$`);   // effect chains: a switch (default 1) and a share (default 1)
 const KANALZUG_ART = new RegExp(`^(?:${entityAlternation('player')}|${maske([...CONTAINER_PFADE, ...STROM_KANAELE, ...BAND_BUSSE])})\\/(fader|trim|eq|kill|filter|pfl|xseite|play|cue)(\\/|$)`);
 /** The strip fader of a Strudel stream (alias erz/<n>/fader). */
 export const STROM_FADER = new RegExp(`^(?:${maske(STROM_KANAELE)})\\/fader$`);
@@ -97,6 +101,8 @@ export function art(pfad) {
   if (rt) return rt[1] === 'fader' ? 'spur_fader' : rt[1] === 'pan' ? 'pan' : rt[1] === 'mute' || rt[1] === 'solo' || rt[2] === 'an' ? 'schalter' : 'hall';
   if (BK_ART.test(pfad)) return 'bk';   // S5r: linear 0..1, Vorgabe 0,5
   if (STROM_FADER.test(pfad)) return 'spur_fader';   // the server resolves erz/<n>/fader onto the strom track fader: its curve (+6 dB) and default (0 dB)
+  const k = KETTE_ART.exec(pfad);
+  if (k) return k[1] === 'on' ? 'schalter' : 'anteil';
   const m = KANALZUG_ART.exec(pfad);
   if (!m) return null;
   return m[1] === 'play' || m[1] === 'cue' ? 'taste' : m[1];
@@ -119,6 +125,7 @@ export const KERN = {
   bk: { typ: 'linear', min: 0, max: 1, kill: false },              // S5r: <kanal>/bk/<n>, linear(0, 1)
   send: { typ: 'fader_db', min: -200, max: 6, kill: false },       // 1.10 Slice 3: K_SPUR_FADER, default -200
   hall: { typ: 'linear', min: 0, max: 1, kill: false },            // 1.10 Slice 3: ret/<r>/hall/*, linear(0, 1)
+  anteil: { typ: 'linear', min: 0, max: 1, kill: false },          // effect chains: <slot>/mix
 };
 KERN.pegel = KERN.fader;
 const klemme = (x) => Math.min(1, Math.max(0, x));
@@ -141,7 +148,7 @@ export function kernAusX(k, x) {
 
 // Griff-Kurven: Stellung 0..1 in der Hand ↔ Wert, den der Kern daraus macht (Anzeige = Kern-Wert)
 export const GRIFF = {};
-for (const a of ['fader', 'pegel', 'eq', 'trim', 'filter', 'xfader', 'mix', 'kleber', 'pan', 'spur_fader', 'bk', 'send', 'hall']) {
+for (const a of ['fader', 'pegel', 'eq', 'trim', 'filter', 'xfader', 'mix', 'kleber', 'pan', 'spur_fader', 'bk', 'send', 'hall', 'anteil']) {
   GRIFF[a] = { wert: (x) => kernAusX(KERN[a], x), stellung: (w) => kernZuX(KERN[a], w) };
 }
 // EQ-Griff geteilt wie am Pioneer (Andreas 2026-09-28: „die eq an den kanälen sollten grundsätzlich alle immer erstmal
@@ -187,7 +194,7 @@ export function griffZuMidi(pfad, x) {
 
 // Vorgaben aus §1.5 (Fader nach dem Laden −200, Kanalzüge je Platz-Art: vorgabe(); cue/mix −1, cue/pegel −12, master/pegel 0)
 export const VORGABE = { fader: -200, trim: 0, eq: 0, kill: 0, filter: 0, xfader: 0, pfl: 0, mix: -1, pegel: 0, xseite: 1, kleber: 0,
-  pan: 0, schalter: 0, spur_fader: 0, bk: 0.5, send: -200, hall: 0.5 };   // spur_fader: 0 dB (die Gruppe regelt erz/4); send: off
+  pan: 0, schalter: 0, spur_fader: 0, bk: 0.5, send: -200, hall: 0.5, anteil: 1 };   // spur_fader: 0 dB (die Gruppe regelt erz/4); send: off
 // 1.10 Slice 3: the hall values default to different points (mapping to units: djk/core/src/arr_returns.cpp), hall/an to on
 const VORGABE_HALL = { an: 1, pre: 0.04, decay: 0.5252, groesse: 0.282, tief: 0.5658, highcut: 0.8039, fahne: 0.66667 };
 export function vorgabe(pfad) {
@@ -195,6 +202,7 @@ export function vorgabe(pfad) {
   const h = /^ret\/[1-8]\/hall\/(\w+)$/.exec(pfad);
   if (h && VORGABE_HALL[h[1]] !== undefined) return VORGABE_HALL[h[1]];
   if (art(pfad) === 'fader') return pultFaderDefault(pfad.slice(0, -'/fader'.length));   // by place kind: the loop player's strip starts open
+  if (KETTE_ART.exec(pfad)?.[1] === 'on') return 1;   // a chain slot starts switched on
   return VORGABE[art(pfad)];
 }
 
@@ -203,7 +211,7 @@ export function formatiere(pfad, w) {
   const a = art(pfad);
   if (w === undefined || w === null || Number.isNaN(w)) return '–';
   if (a === 'kill') return w >= 0.5 ? 'KILL' : '';
-  if (a === 'schalter') return w >= 0.5 ? (pfad.endsWith('/mute') ? 'MUTE' : pfad.endsWith('/hall/an') ? 'ON' : 'SOLO') : '';
+  if (a === 'schalter') return w >= 0.5 ? (pfad.endsWith('/mute') ? 'MUTE' : pfad.endsWith('/hall/an') || pfad.endsWith('/on') ? 'ON' : 'SOLO') : '';
   if (a === 'pan') return Math.abs(w) < 0.005 ? 'C' : `${w < 0 ? 'L' : 'R'} ${Math.round(Math.abs(w) * 100)}`;
   if (a === 'pfl') return w >= 0.5 ? 'PFL' : '';
   if (a === 'xseite') return ['A', 'THRU', 'B'][Math.round(w)] ?? '–';
@@ -214,7 +222,7 @@ export function formatiere(pfad, w) {
     return w < 0 ? `CUE ${Math.round(((1 - w) / 2) * 100)}%` : `MST ${Math.round(((1 + w) / 2) * 100)}%`;
   }
   if (a === 'kleber') return w < 0.005 ? 'OFF' : `${Math.round(w * 100)}%`;
-  if (a === 'bk' || a === 'hall') return `${Math.round(w * 100)}%`;   // hall: percent for now, units come from hallEinheit (1.10 Slice 3 Task 12)
+  if (a === 'bk' || a === 'hall' || a === 'anteil') return `${Math.round(w * 100)}%`;   // hall: percent for now, units come from hallEinheit (1.10 Slice 3 Task 12)
   if (a === 'filter') return Math.abs(w) < 0.005 ? 'OFF' : `${w < 0 ? 'LP' : 'HP'} ${Math.round(Math.abs(w) * 100)}`;
   if (a === 'xfader') return Math.abs(w) < 0.005 ? 'CENTER' : `${w < 0 ? 'A' : 'B'} ${Math.round(Math.abs(w) * 100)}`;
   if (w <= -199.5) return '−∞ dB';

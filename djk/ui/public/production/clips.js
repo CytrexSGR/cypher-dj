@@ -3,7 +3,7 @@
 // Projektstand: den rechnet der Server, die Seite zeigt ihn (während eines Zugs über draft.js). Lagen rasten auf das
 // GRID der Transportleiste (timeline.js rasten); Fades rasten nicht (frei wie in jeder DAW).
 import { rasten } from './timeline.js';
-import { stempelBeat, stempelSek } from './tempo_map.js';
+import { beatZuSek, dauerSek, sekZuBeat, stempelBeat, stempelSek } from './tempo_map.js';
 import { CLIP_KOPF, clipKasten, spurIndexBeiTabelle, zeilenFuer, spurZeile, lokalBpm } from './layout.js';
 import { beatBeiQuelle, warpAn } from './warp.js';
 
@@ -106,8 +106,12 @@ export function kuerzeLinks(clip, dBeat, raster, tempo) {   // tempo: one bpm or
   start = Math.max(0, start);
   // Paket 1.13: gewarpt wandert der Inhalt in Beats (versatz_beats), nicht in Sekunden; nie vor den Anfang der Quelle (Beat der Quellsekunde 0)
   const gewarpt = warpAn(clip);
+  // a stamped clip that grows to the left again lies under the project map there, not under the tempo its stamp begins with
+  const karte = clip.karten_stempel && tempo?.tempo_karte?.length ? tempo.tempo_karte : null;
   if (clip.art === 'audio') {
-    const frei = gewarpt ? clip.warp.versatz_beats - beatBeiQuelle(clip.warp.marker, 0) : clip.karten_stempel ? stempelBeat(clip.karten_stempel, clip.offset_s) : (clip.offset_s * bpm) / 60;
+    const frei = gewarpt ? clip.warp.versatz_beats - beatBeiQuelle(clip.warp.marker, 0)
+      : karte ? clip.start_beat - sekZuBeat(karte, tempo.tempo_bpm, beatZuSek(karte, tempo.tempo_bpm, clip.start_beat) - clip.offset_s)
+      : clip.karten_stempel ? stempelBeat(clip.karten_stempel, clip.offset_s) : (clip.offset_s * bpm) / 60;
     start = Math.max(start, clip.start_beat - frei);
   }
   start = runde(start);
@@ -115,7 +119,9 @@ export function kuerzeLinks(clip, dBeat, raster, tempo) {   // tempo: one bpm or
   if (d === 0) return [];
   const laenge = runde(ende - start);
   if (clip.art === 'audio') {
-    const inhalt = gewarpt ? { versatz_beats: runde(clip.warp.versatz_beats + d) } : { offset_s: Math.max(0, runde(clip.offset_s + (clip.karten_stempel ? stempelSek(clip.karten_stempel, d) : (d * 60) / bpm))) };
+    const sek = () => (karte && d < 0 ? -dauerSek(karte, tempo.tempo_bpm, start, clip.start_beat)
+      : clip.karten_stempel ? stempelSek(clip.karten_stempel, d) : (d * 60) / bpm);
+    const inhalt = gewarpt ? { versatz_beats: runde(clip.warp.versatz_beats + d) } : { offset_s: Math.max(0, runde(clip.offset_s + sek())) };
     const b = nurAnders(clip, { start_beat: start, laenge_beats: laenge, ...inhalt, ...fadesFuer(clip, laenge) });
     return b ? [b] : [];
   }
@@ -209,48 +215,19 @@ export function kopiere(projekt, ids) {
   return { clips, einSpur: new Set(clips.map((e) => e.spurId)).size === 1 };
 }
 const inhalt = (c) => { const { start_beat, dekodiert, ...rest } = c; return JSON.stringify(rest); };
-const clipNr = (id) => (/^c\d+$/.test(id) ? Number(id.slice(1)) : 0);
-// the id the next clip of the project gets: the counter, or one above the highest live id (project/model.ts neueId); takes count
-const naechsteClipNr = (projekt) => {
-  const ids = (projekt?.spuren ?? []).flatMap((s) => [...s.clips, ...(s.takes ?? []).flatMap((t) => t.clips)].map((c) => c.id));
-  return Math.max(projekt?.naechste_id?.clip ?? 1, Math.max(0, ...ids.map(clipNr)) + 1);
-};
-// Commands that make a clip from its snapshot (clip_neu takes the content; fields it does not take follow as clip_aendern and huellkurve_setzen on
-// the predicted id). Not carried over: the strudel origin (muster) and the stream origin (entstehung).
-function neuAusAbzug(clip, spurId, start, id) {
-  const b = { befehl: 'clip_neu', spur_id: spurId, art: clip.art, start_beat: start, laenge_beats: clip.laenge_beats, name: clip.name };
-  if (clip.loop_beats != null) b.loop_beats = clip.loop_beats;
-  const aus = [b];
-  if (clip.art === 'audio') {
-    b.sha256 = clip.quelle.sha256; b.pfad_hinweis = clip.quelle.pfad_hinweis ?? '';
-    if (clip.warp) b.warp = clip.warp;
-    const extra = {};
-    if (clip.offset_s) extra.offset_s = clip.offset_s;
-    if (clip.gain_db) extra.gain_db = clip.gain_db;
-    if (clip.fade_ein_beats) extra.fade_ein_beats = clip.fade_ein_beats;
-    if (clip.fade_aus_beats) extra.fade_aus_beats = clip.fade_aus_beats;
-    if (clip.stumm) extra.stumm = true;
-    if (Object.keys(extra).length) aus.push({ befehl: 'clip_aendern', clip_id: id, ...extra });
-  } else {
-    b.noten = clip.noten.map(({ beat, laenge, ton, vel }) => ({ beat, laenge, ton, vel }));
-    if (clip.seq) b.seq = clip.seq;
-  }
-  for (const h of clip.huellkurven ?? []) aus.push({ befehl: 'huellkurve_setzen', clip_id: id, ...h });
-  return aus;
-}
 // Paste: the copied clips at beat (the first one there, the others at their offsets). zielSpurIndex: the lane under the pointer; it counts only when the
 // copy came from ONE track, else every clip goes back to its own track. A clip whose track is gone or cannot carry it is skipped (uebersprungen).
-// A source that still exists unchanged is duplicated (clip_duplizieren with spur_id); otherwise the clip is made from the snapshot.
+// A source that still exists unchanged is duplicated (clip_duplizieren with spur_id); otherwise the server inserts the snapshot as a whole
+// (clip_einfuegen), so no field of the clip is lost.
 export function fuegeEin(projekt, ablage, beat, zielSpurIndex = null) {
   const befehle = [];
-  let uebersprungen = 0, nr = naechsteClipNr(projekt);
+  let uebersprungen = 0;
   for (const e of ablage?.clips ?? []) {
     const spur = ablage.einSpur && zielSpurIndex != null ? projekt?.spuren?.[zielSpurIndex] : projekt?.spuren?.find((s) => s.id === e.spurId);
     if (!spur || !artPasst(e.clip, spur)) { uebersprungen++; continue; }
     const start = runde(Math.max(0, beat) + e.rel), lebend = (projekt.spuren.flatMap((s) => s.clips)).find((c) => c.id === e.id);
     if (lebend && inhalt(lebend) === inhalt(e.clip)) befehle.push({ befehl: 'clip_duplizieren', clip_id: e.id, ziel_beat: start, spur_id: spur.id });
-    else befehle.push(...neuAusAbzug(e.clip, spur.id, start, `c${nr}`));
-    nr++;
+    else befehle.push({ befehl: 'clip_einfuegen', spur_id: spur.id, start_beat: start, clip: e.clip });
   }
   return { befehle, uebersprungen };
 }
@@ -262,7 +239,7 @@ export function verbinde(projekt, ids) {
   return [{ befehl: 'clips_verbinden', clip_ids: cs.sort((a, b) => a.start_beat - b.start_beat).map((c) => c.id) }];
 }
 export const einfuegeLabel = (befehle) => {
-  const n = befehle.filter((b) => b.befehl === 'clip_duplizieren' || b.befehl === 'clip_neu').length;
+  const n = befehle.filter((b) => b.befehl === 'clip_duplizieren' || b.befehl === 'clip_einfuegen').length;
   return n === 1 ? 'Paste clip' : `Paste ${n} clips`;
 };
 

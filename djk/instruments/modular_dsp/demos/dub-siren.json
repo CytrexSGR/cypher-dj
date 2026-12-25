@@ -1,0 +1,1456 @@
+{
+ "format": "baukasten/2",
+ "name": "dub-siren",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Pitch",
+  "2": "Rate",
+  "3": "Depth",
+  "4": "Shape",
+  "5": "Time",
+  "6": "Feedback",
+  "7": "Cutoff",
+  "8": "Spring",
+  "9": "Mode",
+  "10": "Wave",
+  "11": "Sweep",
+  "12": "Fall",
+  "13": "Release",
+  "14": "Drive",
+  "15": "Echo",
+  "16": "Level"
+ },
+ "knoten": [
+  {
+   "id": "note",
+   "art": "note"
+  },
+  {
+   "id": "pitch",
+   "art": "regler",
+   "nr": 1,
+   "min": -24,
+   "max": 24
+  },
+  {
+   "id": "rate",
+   "art": "regler",
+   "nr": 2,
+   "min": 0.2,
+   "max": 30,
+   "log": 1,
+   "mitte": 4
+  },
+  {
+   "id": "depth",
+   "art": "regler",
+   "nr": 3,
+   "min": 0,
+   "max": 36,
+   "mitte": 10
+  },
+  {
+   "id": "shape",
+   "art": "regler",
+   "nr": 4,
+   "min": 0.51,
+   "max": 5.49,
+   "rastet": 1
+  },
+  {
+   "id": "time",
+   "art": "regler",
+   "nr": 5,
+   "min": 0,
+   "max": 1,
+   "vorgabe": 0.4
+  },
+  {
+   "id": "feedback",
+   "art": "regler",
+   "nr": 6,
+   "min": 0,
+   "max": 0.99,
+   "mitte": 0.6
+  },
+  {
+   "id": "cutoff",
+   "art": "regler",
+   "nr": 7,
+   "min": 200,
+   "max": 16000,
+   "log": 1,
+   "mitte": 3500
+  },
+  {
+   "id": "spring",
+   "art": "regler",
+   "nr": 8,
+   "min": 0,
+   "max": 1,
+   "mitte": 0.3,
+   "vorgabe": 0.5
+  },
+  {
+   "id": "mode",
+   "art": "regler",
+   "nr": 9,
+   "min": 0,
+   "max": 1,
+   "rastet": 1,
+   "vorgabe": 0.0
+  },
+  {
+   "id": "wave",
+   "art": "regler",
+   "nr": 10,
+   "min": 0,
+   "max": 1,
+   "vorgabe": 0.0
+  },
+  {
+   "id": "sweep",
+   "art": "regler",
+   "nr": 11,
+   "min": -36,
+   "max": 36
+  },
+  {
+   "id": "fall",
+   "art": "regler",
+   "nr": 12,
+   "min": 0,
+   "max": 36,
+   "mitte": 12
+  },
+  {
+   "id": "release",
+   "art": "regler",
+   "nr": 13,
+   "min": 0.03,
+   "max": 3,
+   "log": 1,
+   "mitte": 0.4
+  },
+  {
+   "id": "drive",
+   "art": "regler",
+   "nr": 14,
+   "min": 0,
+   "max": 24,
+   "mitte": 8
+  },
+  {
+   "id": "drive_comp",
+   "art": "regler",
+   "nr": 14,
+   "min": 1,
+   "max": 0.35,
+   "log": 1,
+   "mitte": 0.62
+  },
+  {
+   "id": "echo",
+   "art": "regler",
+   "nr": 15,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "level",
+   "art": "regler",
+   "nr": 16,
+   "min": 0,
+   "max": 1,
+   "mitte": 0.7
+  },
+  {
+   "id": "base",
+   "art": "transponiere"
+  },
+  {
+   "id": "sweepenv",
+   "art": "adsr",
+   "a": 4.0,
+   "d": 0.001,
+   "s": 1.0,
+   "r": 10.0
+  },
+  {
+   "id": "sweep_st",
+   "art": "mul"
+  },
+  {
+   "id": "rate_eff",
+   "art": "transponiere"
+  },
+  {
+   "id": "lfo",
+   "art": "lfo",
+   "form": 3,
+   "takt": 0,
+   "neustart": 1
+  },
+  {
+   "id": "wheel",
+   "art": "mul",
+   "b": 12
+  },
+  {
+   "id": "depth_eff",
+   "art": "add"
+  },
+  {
+   "id": "mod_st",
+   "art": "mul"
+  },
+  {
+   "id": "fallenv",
+   "art": "adsr",
+   "a": 0.0005,
+   "d": 0.001,
+   "s": 1.0,
+   "r": 0.1
+  },
+  {
+   "id": "fall_m",
+   "art": "add",
+   "b": -1
+  },
+  {
+   "id": "drop_st",
+   "art": "mul"
+  },
+  {
+   "id": "siren_st",
+   "art": "add"
+  },
+  {
+   "id": "siren_hz",
+   "art": "transponiere"
+  },
+  {
+   "id": "env",
+   "art": "adsr",
+   "a": 0.004,
+   "d": 0.001,
+   "s": 1.0,
+   "r": 0.1
+  },
+  {
+   "id": "env_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "inv",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "inv2",
+   "art": "mul"
+  },
+  {
+   "id": "inv4",
+   "art": "mul"
+  },
+  {
+   "id": "inv4_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "amp",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "zap_t",
+   "art": "regler",
+   "nr": 2,
+   "min": 0.7,
+   "max": 0.04,
+   "log": 1,
+   "mitte": 0.17
+  },
+  {
+   "id": "zap_d",
+   "art": "regler",
+   "nr": 3,
+   "min": 12,
+   "max": 60,
+   "mitte": 36
+  },
+  {
+   "id": "zapenv",
+   "art": "adsr",
+   "a": 0.0005,
+   "d": 0.1,
+   "s": 0.0,
+   "r": 0.1
+  },
+  {
+   "id": "zap_deep",
+   "art": "mul"
+  },
+  {
+   "id": "zap_wob",
+   "art": "mul",
+   "b": 0.15
+  },
+  {
+   "id": "zap_st",
+   "art": "add"
+  },
+  {
+   "id": "zap_hz",
+   "art": "transponiere"
+  },
+  {
+   "id": "zap_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "zinv",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "zinv2",
+   "art": "mul"
+  },
+  {
+   "id": "zinv_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "zamp",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "scoop",
+   "art": "adsr",
+   "a": 0.07,
+   "d": 0.001,
+   "s": 1.0,
+   "r": 1.0
+  },
+  {
+   "id": "scoop_m",
+   "art": "add",
+   "b": -1
+  },
+  {
+   "id": "scoop_st",
+   "art": "mul",
+   "b": 3
+  },
+  {
+   "id": "horn_vib",
+   "art": "mul",
+   "b": 0.05
+  },
+  {
+   "id": "horn_st",
+   "art": "add"
+  },
+  {
+   "id": "horn_hz",
+   "art": "transponiere"
+  },
+  {
+   "id": "hz",
+   "art": "wahl",
+   "n": 4,
+   "blende": 15
+  },
+  {
+   "id": "sq",
+   "art": "puls"
+  },
+  {
+   "id": "saw",
+   "art": "saege"
+  },
+  {
+   "id": "sin",
+   "art": "sinus"
+  },
+  {
+   "id": "osc",
+   "art": "wahl",
+   "n": 3,
+   "modus": 1
+  },
+  {
+   "id": "sq_g",
+   "art": "mul",
+   "b": 0.62
+  },
+  {
+   "id": "saw_g",
+   "art": "mul",
+   "b": -0.9
+  },
+  {
+   "id": "sin_g",
+   "art": "mul",
+   "b": 0.95
+  },
+  {
+   "id": "h1_hz",
+   "art": "transponiere",
+   "st": 3.93
+  },
+  {
+   "id": "h1",
+   "art": "saege"
+  },
+  {
+   "id": "h2_hz",
+   "art": "transponiere",
+   "st": 7.04
+  },
+  {
+   "id": "h2",
+   "art": "saege"
+  },
+  {
+   "id": "horn_sum",
+   "art": "add"
+  },
+  {
+   "id": "horn_extra",
+   "art": "mul",
+   "b": 0.55
+  },
+  {
+   "id": "horn_all",
+   "art": "add"
+  },
+  {
+   "id": "horn_mix",
+   "art": "mul",
+   "b": 0.6
+  },
+  {
+   "id": "noise_st",
+   "art": "add",
+   "c": 24
+  },
+  {
+   "id": "noise_hz",
+   "art": "transponiere"
+  },
+  {
+   "id": "noise",
+   "art": "rauschen"
+  },
+  {
+   "id": "nbp",
+   "art": "svf",
+   "reso": 0.62
+  },
+  {
+   "id": "nbp_g",
+   "art": "mul",
+   "b": 1.3
+  },
+  {
+   "id": "noise_tone",
+   "art": "mul",
+   "b": 0.3
+  },
+  {
+   "id": "noise_sig",
+   "art": "add"
+  },
+  {
+   "id": "nenv",
+   "art": "adsr",
+   "a": 0.001,
+   "d": 1.2,
+   "s": 0.3,
+   "r": 0.1
+  },
+  {
+   "id": "voice_w",
+   "art": "wahl",
+   "n": 4,
+   "blende": 15
+  },
+  {
+   "id": "v_siren",
+   "art": "mul"
+  },
+  {
+   "id": "v_zap",
+   "art": "mul"
+  },
+  {
+   "id": "v_horn",
+   "art": "mul"
+  },
+  {
+   "id": "v_noise",
+   "art": "mul"
+  },
+  {
+   "id": "lp",
+   "art": "svf",
+   "reso": 0.22
+  },
+  {
+   "id": "drv",
+   "art": "saett"
+  },
+  {
+   "id": "vel_s",
+   "art": "mul",
+   "b": 0.4
+  },
+  {
+   "id": "vel_g",
+   "art": "add",
+   "b": 0.6
+  },
+  {
+   "id": "mg",
+   "art": "wahl",
+   "n": 4,
+   "blende": 15
+  },
+  {
+   "id": "mgk0",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "mgk1",
+   "art": "konst",
+   "wert": 2.5
+  },
+  {
+   "id": "mgk2",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "mgk3",
+   "art": "konst",
+   "wert": 2.0
+  },
+  {
+   "id": "voice_c",
+   "art": "mul"
+  },
+  {
+   "id": "voice_v",
+   "art": "mul"
+  },
+  {
+   "id": "voice_m",
+   "art": "mul"
+  },
+  {
+   "id": "voice",
+   "art": "mul"
+  },
+  {
+   "id": "tw",
+   "art": "wahl",
+   "n": 6,
+   "blende": 5
+  },
+  {
+   "id": "beat0",
+   "art": "konst",
+   "wert": 0.25
+  },
+  {
+   "id": "beat1",
+   "art": "konst",
+   "wert": 0.5
+  },
+  {
+   "id": "beat2",
+   "art": "konst",
+   "wert": 0.75
+  },
+  {
+   "id": "beat3",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "beat4",
+   "art": "konst",
+   "wert": 1.5
+  },
+  {
+   "id": "beat5",
+   "art": "konst",
+   "wert": 2.0
+  },
+  {
+   "id": "esum",
+   "art": "add"
+  },
+  {
+   "id": "send",
+   "art": "mul"
+  },
+  {
+   "id": "dly",
+   "art": "delay",
+   "fb": 0.0,
+   "mix": 1.0,
+   "max": 3000,
+   "daempf": 0,
+   "glatt": 130,
+   "zeit_beats": 1
+  },
+  {
+   "id": "esum_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "wet",
+   "art": "add"
+  },
+  {
+   "id": "ehp",
+   "art": "svf",
+   "cutoff": 180,
+   "reso": 0.0
+  },
+  {
+   "id": "elp",
+   "art": "svf",
+   "cutoff": 3400,
+   "reso": 0.0
+  },
+  {
+   "id": "esat",
+   "art": "saett"
+  },
+  {
+   "id": "efb",
+   "art": "mul"
+  },
+  {
+   "id": "dry",
+   "art": "add"
+  },
+  {
+   "id": "spr",
+   "art": "feder",
+   "mix": 1.0,
+   "decay": 2.4,
+   "spannung": 0.55,
+   "hoch": 4200,
+   "tief": 220,
+   "nass": 2.4,
+   "federn": 2
+  },
+  {
+   "id": "dry_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "swl",
+   "art": "add"
+  },
+  {
+   "id": "shpl",
+   "art": "svf",
+   "cutoff": 180,
+   "reso": 0.0
+  },
+  {
+   "id": "spgl",
+   "art": "mul"
+  },
+  {
+   "id": "suml",
+   "art": "add"
+  },
+  {
+   "id": "clipl",
+   "art": "saett"
+  },
+  {
+   "id": "outl",
+   "art": "mul",
+   "b": 0.176
+  },
+  {
+   "id": "swr",
+   "art": "add"
+  },
+  {
+   "id": "shpr",
+   "art": "svf",
+   "cutoff": 180,
+   "reso": 0.0
+  },
+  {
+   "id": "spgr",
+   "art": "mul"
+  },
+  {
+   "id": "sumr",
+   "art": "add"
+  },
+  {
+   "id": "clipr",
+   "art": "saett"
+  },
+  {
+   "id": "outr",
+   "art": "mul",
+   "b": 0.176
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "note.hz",
+   "nach": "base.hz"
+  },
+  {
+   "von": "pitch.aus",
+   "nach": "base.st"
+  },
+  {
+   "von": "note.gate",
+   "nach": "sweepenv.gate"
+  },
+  {
+   "von": "note.trig",
+   "nach": "sweepenv.trig"
+  },
+  {
+   "von": "sweepenv.aus",
+   "nach": "sweep_st.a"
+  },
+  {
+   "von": "sweep.aus",
+   "nach": "sweep_st.b"
+  },
+  {
+   "von": "rate.aus",
+   "nach": "rate_eff.hz"
+  },
+  {
+   "von": "sweep_st.aus",
+   "nach": "rate_eff.st"
+  },
+  {
+   "von": "rate_eff.aus",
+   "nach": "lfo.rate"
+  },
+  {
+   "von": "note.trig",
+   "nach": "lfo.trig"
+  },
+  {
+   "von": "shape.aus",
+   "nach": "lfo.form"
+  },
+  {
+   "von": "note.mod",
+   "nach": "wheel.a"
+  },
+  {
+   "von": "depth.aus",
+   "nach": "depth_eff.a"
+  },
+  {
+   "von": "wheel.aus",
+   "nach": "depth_eff.b"
+  },
+  {
+   "von": "lfo.aus",
+   "nach": "mod_st.a"
+  },
+  {
+   "von": "depth_eff.aus",
+   "nach": "mod_st.b"
+  },
+  {
+   "von": "note.gate",
+   "nach": "fallenv.gate"
+  },
+  {
+   "von": "note.trig",
+   "nach": "fallenv.trig"
+  },
+  {
+   "von": "release.aus",
+   "nach": "fallenv.r"
+  },
+  {
+   "von": "fallenv.aus",
+   "nach": "fall_m.a"
+  },
+  {
+   "von": "fall_m.aus",
+   "nach": "drop_st.a"
+  },
+  {
+   "von": "fall.aus",
+   "nach": "drop_st.b"
+  },
+  {
+   "von": "mod_st.aus",
+   "nach": "siren_st.a"
+  },
+  {
+   "von": "drop_st.aus",
+   "nach": "siren_st.b"
+  },
+  {
+   "von": "base.aus",
+   "nach": "siren_hz.hz"
+  },
+  {
+   "von": "siren_st.aus",
+   "nach": "siren_hz.st"
+  },
+  {
+   "von": "note.gate",
+   "nach": "env.gate"
+  },
+  {
+   "von": "note.trig",
+   "nach": "env.trig"
+  },
+  {
+   "von": "release.aus",
+   "nach": "env.r"
+  },
+  {
+   "von": "env.aus",
+   "nach": "env_neg.a"
+  },
+  {
+   "von": "env_neg.aus",
+   "nach": "inv.a"
+  },
+  {
+   "von": "inv.aus",
+   "nach": "inv2.a"
+  },
+  {
+   "von": "inv.aus",
+   "nach": "inv2.b"
+  },
+  {
+   "von": "inv2.aus",
+   "nach": "inv4.a"
+  },
+  {
+   "von": "inv2.aus",
+   "nach": "inv4.b"
+  },
+  {
+   "von": "inv4.aus",
+   "nach": "inv4_neg.a"
+  },
+  {
+   "von": "inv4_neg.aus",
+   "nach": "amp.a"
+  },
+  {
+   "von": "note.gate",
+   "nach": "zapenv.gate"
+  },
+  {
+   "von": "note.trig",
+   "nach": "zapenv.trig"
+  },
+  {
+   "von": "zap_t.aus",
+   "nach": "zapenv.d"
+  },
+  {
+   "von": "zap_t.aus",
+   "nach": "zapenv.r"
+  },
+  {
+   "von": "zapenv.aus",
+   "nach": "zap_deep.a"
+  },
+  {
+   "von": "zap_d.aus",
+   "nach": "zap_deep.b"
+  },
+  {
+   "von": "mod_st.aus",
+   "nach": "zap_wob.a"
+  },
+  {
+   "von": "zap_deep.aus",
+   "nach": "zap_st.a"
+  },
+  {
+   "von": "zap_wob.aus",
+   "nach": "zap_st.b"
+  },
+  {
+   "von": "drop_st.aus",
+   "nach": "zap_st.c"
+  },
+  {
+   "von": "base.aus",
+   "nach": "zap_hz.hz"
+  },
+  {
+   "von": "zap_st.aus",
+   "nach": "zap_hz.st"
+  },
+  {
+   "von": "zapenv.aus",
+   "nach": "zap_neg.a"
+  },
+  {
+   "von": "zap_neg.aus",
+   "nach": "zinv.a"
+  },
+  {
+   "von": "zinv.aus",
+   "nach": "zinv2.a"
+  },
+  {
+   "von": "zinv.aus",
+   "nach": "zinv2.b"
+  },
+  {
+   "von": "zinv2.aus",
+   "nach": "zinv_neg.a"
+  },
+  {
+   "von": "zinv_neg.aus",
+   "nach": "zamp.a"
+  },
+  {
+   "von": "note.gate",
+   "nach": "scoop.gate"
+  },
+  {
+   "von": "note.trig",
+   "nach": "scoop.trig"
+  },
+  {
+   "von": "scoop.aus",
+   "nach": "scoop_m.a"
+  },
+  {
+   "von": "scoop_m.aus",
+   "nach": "scoop_st.a"
+  },
+  {
+   "von": "mod_st.aus",
+   "nach": "horn_vib.a"
+  },
+  {
+   "von": "scoop_st.aus",
+   "nach": "horn_st.a"
+  },
+  {
+   "von": "horn_vib.aus",
+   "nach": "horn_st.b"
+  },
+  {
+   "von": "drop_st.aus",
+   "nach": "horn_st.c"
+  },
+  {
+   "von": "base.aus",
+   "nach": "horn_hz.hz"
+  },
+  {
+   "von": "horn_st.aus",
+   "nach": "horn_hz.st"
+  },
+  {
+   "von": "siren_hz.aus",
+   "nach": "hz.e1"
+  },
+  {
+   "von": "zap_hz.aus",
+   "nach": "hz.e2"
+  },
+  {
+   "von": "horn_hz.aus",
+   "nach": "hz.e3"
+  },
+  {
+   "von": "siren_hz.aus",
+   "nach": "hz.e4"
+  },
+  {
+   "von": "mode.aus",
+   "nach": "hz.wahl"
+  },
+  {
+   "von": "hz.aus",
+   "nach": "sq.hz"
+  },
+  {
+   "von": "hz.aus",
+   "nach": "saw.hz"
+  },
+  {
+   "von": "hz.aus",
+   "nach": "sin.hz"
+  },
+  {
+   "von": "sq.aus",
+   "nach": "sq_g.a"
+  },
+  {
+   "von": "sq_g.aus",
+   "nach": "osc.e1"
+  },
+  {
+   "von": "saw.aus",
+   "nach": "saw_g.a"
+  },
+  {
+   "von": "saw_g.aus",
+   "nach": "osc.e2"
+  },
+  {
+   "von": "sin.aus",
+   "nach": "sin_g.a"
+  },
+  {
+   "von": "sin_g.aus",
+   "nach": "osc.e3"
+  },
+  {
+   "von": "wave.aus",
+   "nach": "osc.wahl"
+  },
+  {
+   "von": "hz.aus",
+   "nach": "h1_hz.hz"
+  },
+  {
+   "von": "h1_hz.aus",
+   "nach": "h1.hz"
+  },
+  {
+   "von": "hz.aus",
+   "nach": "h2_hz.hz"
+  },
+  {
+   "von": "h2_hz.aus",
+   "nach": "h2.hz"
+  },
+  {
+   "von": "h1.aus",
+   "nach": "horn_sum.a"
+  },
+  {
+   "von": "h2.aus",
+   "nach": "horn_sum.b"
+  },
+  {
+   "von": "horn_sum.aus",
+   "nach": "horn_extra.a"
+  },
+  {
+   "von": "osc.aus",
+   "nach": "horn_all.a"
+  },
+  {
+   "von": "horn_extra.aus",
+   "nach": "horn_all.b"
+  },
+  {
+   "von": "horn_all.aus",
+   "nach": "horn_mix.a"
+  },
+  {
+   "von": "mod_st.aus",
+   "nach": "noise_st.a"
+  },
+  {
+   "von": "drop_st.aus",
+   "nach": "noise_st.b"
+  },
+  {
+   "von": "base.aus",
+   "nach": "noise_hz.hz"
+  },
+  {
+   "von": "noise_st.aus",
+   "nach": "noise_hz.st"
+  },
+  {
+   "von": "noise.aus",
+   "nach": "nbp.x"
+  },
+  {
+   "von": "noise_hz.aus",
+   "nach": "nbp.cutoff"
+  },
+  {
+   "von": "nbp.bp",
+   "nach": "nbp_g.a"
+  },
+  {
+   "von": "osc.aus",
+   "nach": "noise_tone.a"
+  },
+  {
+   "von": "nbp_g.aus",
+   "nach": "noise_sig.a"
+  },
+  {
+   "von": "noise_tone.aus",
+   "nach": "noise_sig.b"
+  },
+  {
+   "von": "note.gate",
+   "nach": "nenv.gate"
+  },
+  {
+   "von": "note.trig",
+   "nach": "nenv.trig"
+  },
+  {
+   "von": "release.aus",
+   "nach": "nenv.r"
+  },
+  {
+   "von": "osc.aus",
+   "nach": "v_siren.a"
+  },
+  {
+   "von": "amp.aus",
+   "nach": "v_siren.b"
+  },
+  {
+   "von": "osc.aus",
+   "nach": "v_zap.a"
+  },
+  {
+   "von": "zamp.aus",
+   "nach": "v_zap.b"
+  },
+  {
+   "von": "horn_mix.aus",
+   "nach": "v_horn.a"
+  },
+  {
+   "von": "amp.aus",
+   "nach": "v_horn.b"
+  },
+  {
+   "von": "noise_sig.aus",
+   "nach": "v_noise.a"
+  },
+  {
+   "von": "nenv.aus",
+   "nach": "v_noise.b"
+  },
+  {
+   "von": "v_siren.aus",
+   "nach": "voice_w.e1"
+  },
+  {
+   "von": "v_zap.aus",
+   "nach": "voice_w.e2"
+  },
+  {
+   "von": "v_horn.aus",
+   "nach": "voice_w.e3"
+  },
+  {
+   "von": "v_noise.aus",
+   "nach": "voice_w.e4"
+  },
+  {
+   "von": "mode.aus",
+   "nach": "voice_w.wahl"
+  },
+  {
+   "von": "voice_w.aus",
+   "nach": "lp.x"
+  },
+  {
+   "von": "cutoff.aus",
+   "nach": "lp.cutoff"
+  },
+  {
+   "von": "lp.tp",
+   "nach": "drv.x"
+  },
+  {
+   "von": "drive.aus",
+   "nach": "drv.antrieb"
+  },
+  {
+   "von": "note.vel",
+   "nach": "vel_s.a"
+  },
+  {
+   "von": "vel_s.aus",
+   "nach": "vel_g.a"
+  },
+  {
+   "von": "mgk0.aus",
+   "nach": "mg.e1"
+  },
+  {
+   "von": "mgk1.aus",
+   "nach": "mg.e2"
+  },
+  {
+   "von": "mgk2.aus",
+   "nach": "mg.e3"
+  },
+  {
+   "von": "mgk3.aus",
+   "nach": "mg.e4"
+  },
+  {
+   "von": "mode.aus",
+   "nach": "mg.wahl"
+  },
+  {
+   "von": "drv.aus",
+   "nach": "voice_c.a"
+  },
+  {
+   "von": "drive_comp.aus",
+   "nach": "voice_c.b"
+  },
+  {
+   "von": "voice_c.aus",
+   "nach": "voice_v.a"
+  },
+  {
+   "von": "vel_g.aus",
+   "nach": "voice_v.b"
+  },
+  {
+   "von": "voice_v.aus",
+   "nach": "voice_m.a"
+  },
+  {
+   "von": "level.aus",
+   "nach": "voice_m.b"
+  },
+  {
+   "von": "voice_m.aus",
+   "nach": "voice.a"
+  },
+  {
+   "von": "mg.aus",
+   "nach": "voice.b"
+  },
+  {
+   "von": "beat0.aus",
+   "nach": "tw.e1"
+  },
+  {
+   "von": "beat1.aus",
+   "nach": "tw.e2"
+  },
+  {
+   "von": "beat2.aus",
+   "nach": "tw.e3"
+  },
+  {
+   "von": "beat3.aus",
+   "nach": "tw.e4"
+  },
+  {
+   "von": "beat4.aus",
+   "nach": "tw.e5"
+  },
+  {
+   "von": "beat5.aus",
+   "nach": "tw.e6"
+  },
+  {
+   "von": "time.aus",
+   "nach": "tw.wahl"
+  },
+  {
+   "von": "voice.aus",
+   "nach": "send.a"
+  },
+  {
+   "von": "echo.aus",
+   "nach": "send.b"
+  },
+  {
+   "von": "send.aus",
+   "nach": "esum.a"
+  },
+  {
+   "von": "esum.aus",
+   "nach": "dly.l"
+  },
+  {
+   "von": "esum.aus",
+   "nach": "dly.r"
+  },
+  {
+   "von": "tw.aus",
+   "nach": "dly.zeit"
+  },
+  {
+   "von": "esum.aus",
+   "nach": "esum_neg.a"
+  },
+  {
+   "von": "dly.l",
+   "nach": "wet.a"
+  },
+  {
+   "von": "esum_neg.aus",
+   "nach": "wet.b"
+  },
+  {
+   "von": "wet.aus",
+   "nach": "ehp.x"
+  },
+  {
+   "von": "ehp.hp",
+   "nach": "elp.x"
+  },
+  {
+   "von": "elp.tp",
+   "nach": "esat.x"
+  },
+  {
+   "von": "esat.aus",
+   "nach": "efb.a"
+  },
+  {
+   "von": "feedback.aus",
+   "nach": "efb.b"
+  },
+  {
+   "von": "efb.aus",
+   "nach": "esum.b",
+   "verzoegerung": 1
+  },
+  {
+   "von": "voice.aus",
+   "nach": "dry.a"
+  },
+  {
+   "von": "esat.aus",
+   "nach": "dry.b"
+  },
+  {
+   "von": "dry.aus",
+   "nach": "spr.l"
+  },
+  {
+   "von": "dry.aus",
+   "nach": "spr.r"
+  },
+  {
+   "von": "dry.aus",
+   "nach": "dry_neg.a"
+  },
+  {
+   "von": "spr.l",
+   "nach": "swl.a"
+  },
+  {
+   "von": "dry_neg.aus",
+   "nach": "swl.b"
+  },
+  {
+   "von": "swl.aus",
+   "nach": "shpl.x"
+  },
+  {
+   "von": "shpl.hp",
+   "nach": "spgl.a"
+  },
+  {
+   "von": "spring.aus",
+   "nach": "spgl.b"
+  },
+  {
+   "von": "dry.aus",
+   "nach": "suml.a"
+  },
+  {
+   "von": "spgl.aus",
+   "nach": "suml.b"
+  },
+  {
+   "von": "suml.aus",
+   "nach": "clipl.x"
+  },
+  {
+   "von": "clipl.aus",
+   "nach": "outl.a"
+  },
+  {
+   "von": "spr.r",
+   "nach": "swr.a"
+  },
+  {
+   "von": "dry_neg.aus",
+   "nach": "swr.b"
+  },
+  {
+   "von": "swr.aus",
+   "nach": "shpr.x"
+  },
+  {
+   "von": "shpr.hp",
+   "nach": "spgr.a"
+  },
+  {
+   "von": "spring.aus",
+   "nach": "spgr.b"
+  },
+  {
+   "von": "dry.aus",
+   "nach": "sumr.a"
+  },
+  {
+   "von": "spgr.aus",
+   "nach": "sumr.b"
+  },
+  {
+   "von": "sumr.aus",
+   "nach": "clipr.x"
+  },
+  {
+   "von": "clipr.aus",
+   "nach": "outr.a"
+  },
+  {
+   "von": "outl.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "outr.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

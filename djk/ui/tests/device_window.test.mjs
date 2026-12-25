@@ -188,7 +188,8 @@ test('app.js: the device window starts before the focus sender, and is one of th
   assert.match(app, /if \(!controllerFenster && !remixFenster\) \{ fokus\.verbinde\(\(f\) => jsonPost\('\/controller\/fokus', f\)\); bindeFensterFokus\(\); \}/,
     'the gate excludes the Controllers and Remix windows; instrument, stage and strip windows send the focus (one dock stage 3)');
   assert.ok(app.indexOf('starteGeraetFenster(jsonPost)') > 0 && app.indexOf('starteGeraetFenster(jsonPost)') < app.indexOf('fokus.verbinde'), 'its source is registered before the page asks its sources');
-  assert.match(app, /if \(!geraetFensterAn\) try \{ setzeProduktion/, 'no second project writer in the window');
+  assert.match(app, /const nurEineSache = geraetFensterAn \|\| platzFensterAn;/, 'a device window and a place window build one thing only');
+  assert.match(app, /if \(!nurEineSache\) try \{ setzeProduktion/, 'no second project writer in the window');
   assert.match(quelle('stream.js'), /geraetFensterEreignis\(a, f\)/, 'the stream reaches the window mode');
 });
 test('every OPEN ↗ control calls the one opener', () => {
@@ -272,10 +273,12 @@ test('the strip folds: the class on the root hides its rows and the knob numbers
 });
 
 
-test('controller state: a program of another page turns the panel there, but never away from the Cabinet page (all: true); stepping still works', async () => {
+test('controller state: a program of another page turns the panel there, but never away from the Cabinet page (all: true); stepping still works', async (t) => {
   const panel = { format: 'cypherdj-panel/2', geraet: { art: 'bk', graph: 'synth-mono' }, title: 'T', pages: [{ id: 'rack', title: 'Cabinet', all: true }, { id: 'east', title: 'East' }, { id: 'mod', title: 'Mod' }],
     sections: [{ id: 'a', title: 'A', page: 'east', controls: [{ id: 'c5', type: 'knob', label: 'c5', bind: { param: 'k5' } }] },
       { id: 'b', title: 'B', page: 'mod', controls: [{ id: 'c6', type: 'knob', label: 'c6', bind: { param: 'k6' } }] }] };
+  K.prototype.clientWidth = 700;   // a narrow window: the pages are tabs
+  t.after(() => { delete K.prototype.clientWidth; });
   const a = aufbau(BK, [], panel);
   await warte(20);
   const alle = (e, aus = []) => { aus.push(e); for (const k of e.kinder ?? []) alle(k, aus); return aus; };
@@ -288,4 +291,17 @@ test('controller state: a program of another page turns the panel there, but nev
   assert.deepEqual([aus('a'), aus('b')], [false, true], 'positive control: on the page East the sections of other pages are off');
   a.f.ereignis('controller_fokus', { fokus: { spur_id: 's1', seite: 'mod' }, plaetze: [] });
   assert.deepEqual([aus('a'), aus('b')], [true, false], 'on any other page the program still turns the panel to its page');
+});
+
+test('controller state in a wide window: every page stays open, a program of another page moves the mark, also away from the Cabinet', async () => {
+  const panel = { format: 'cypherdj-panel/2', geraet: { art: 'bk', graph: 'synth-mono' }, title: 'T', pages: [{ id: 'east', title: 'East' }, { id: 'mod', title: 'Mod' }],
+    sections: [{ id: 'a', title: 'A', page: 'east', controls: [{ id: 'c5', type: 'knob', label: 'c5', bind: { param: 'k5' } }] },
+      { id: 'b', title: 'B', page: 'mod', controls: [{ id: 'c6', type: 'knob', label: 'c6', bind: { param: 'k6' } }] }] };
+  const a = aufbau(BK, [], panel);
+  await warte(20);
+  const alle = (e, aus = []) => { aus.push(e); for (const k of e.kinder ?? []) alle(k, aus); return aus; };
+  const gruppe = (id) => alle(a.wurzel).find((e) => e.attr?.class === 'fp-gruppe' && e.dataset?.seite === id);
+  a.f.ereignis('controller_fokus', { fokus: { spur_id: 's1', seite: 'mod' }, plaetze: [] });
+  assert.ok(gruppe('mod').klassen.has('fp-greift') && !gruppe('east').klassen.has('fp-greift'));
+  assert.equal(alle(a.wurzel).filter((e) => e.klassen.has('fp-aus')).length, 0);
 });

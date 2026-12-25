@@ -55,6 +55,7 @@ export function bindeProjektwahl(ctx) {
     if (!slug) return;
     const r = await mitBestaetigung(ctx.holeJson, '/proj/oeffnen', { slug }, frageAndreas);
     if (r.abgelehnt) return;
-    if (r.status === 200 && r.j?.projekt) ctx.uebernimm(r.j.slug, r.j.projekt); else ctx.melde(ctx.antwortText(r), true);
+    if (r.status === 200 && r.j?.projekt) { ctx.st.notLoaded = r.j.kern?.nicht_geladen ?? null; ctx.uebernimm(r.j.slug, r.j.projekt); }
+    else ctx.melde(ctx.antwortText(r), true);
   });
 }

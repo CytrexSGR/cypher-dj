@@ -2,7 +2,7 @@
    `body:not(.studio) #deck-c:not(.gross)` like strudel_kompakt.css, so the large view is not touched. The strip is as high as the mixer strip beside it (about 60 px):
    one row (page keys, kit menu, PADS mark), then eight pads: two rows of four, or one row of eight on a wide band and a tall screen. The pad is bedien/pad.css, the keys key.css, the menu field.css. */
 body:not(.studio) #deck-c:not(.gross) .rack-kompakt[hidden] { display: none; }
-body:not(.studio) #deck-c:not(.gross) .sound-stimme > .rack-kompakt:not([hidden]) { grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-rows: 18px auto; gap: 2px; min-width: 0; }
+body:not(.studio) #deck-c:not(.gross) .sound-stimme > .rack-kompakt:not([hidden]) { grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-rows: 18px auto; gap: 2px; min-width: 0; }   /* :not([hidden]): without it this rule beat the one above and the hidden strip of an instrument stream lay over its knobs */
 /* the card gives the strip its whole height, so the band stays as high as with the kit hint */
 body:not(.studio) #deck-c:not(.gross) .sound-stimme:has(> .rack-kompakt:not([hidden])) { padding-top: 0; padding-bottom: 0; row-gap: 0; }
 /* while the strip shows, the old card content (the kit hint) is gone */

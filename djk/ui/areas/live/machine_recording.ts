@@ -2,7 +2,7 @@
 // on the cell that plays through the play-in engine (project/einspiel.ts: raster, strength, swing, `versatz`, latency), kept per (track, slot) and written
 // ONCE per pass with one `maschine_noten_setzen`, so one pass is one undo step. A note played after the flush point waits for the flush of the next pass; a
 // unit that stops or is relaunched flushes into the slot the notes were played into. A new core generation and a cleared machine end the takes without a
-// write. machine.ts keeps the mirror and feeds `tick` on every /uhr and every mirror change.
+// write; closing the project ends them too. machine.ts keeps the mirror and feeds `tick` on every /uhr and every mirror change.
 //
 // Live play-in (plan 2026-12-16 live-einspielen, S2):
 // - SETTINGS per track (`einspiel`: raster, staerke, swing, vel; `start`; the continuous `klick`): they outlive a take. The defaults (ZELLE, 100, =M, roh, SOFORT)
@@ -24,6 +24,7 @@ import {
   durchlaufBeats, EINSPIEL_VORGABE, einspielNote, einzaehlStart, einzaehlZahl, latenzBeats, latenzSamples, naechsterDurchlauf, rasterBeats, tragbar,
   zellSchrittBeats, type EinspielEinstellung, type RohEreignis,
 } from '../../project/einspiel.ts';
+import { RETRIG_D } from '../../project/machine_ausrollen.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
 import type { Spiegel } from './machine_run.ts';
 import type { NotenHost, PlatzNr, Quelle } from './machine_notes.ts';
@@ -63,7 +64,7 @@ export interface AufHost {
 const STUFEN_MAX = 16;
 const EPS = 1e-9;
 /** One played note as it was heard: the raw event, the anchor of the cell it was played on and the latency that was in force. Enough to quantise it again. */
-type Roh = { ev: RohEreignis; anker: number; swingM?: number; typ?: string; latenz?: { rate: number; bpm: number; vorhalt_samples: number } };
+type Roh = { ev: RohEreignis; anker: number; swingM?: number; typ?: string; latenz?: { rate: number; bpm: number; vorhalt_samples: number }; fest?: true };   // fest: a roll hit, never quantised again
 type Eintrag = { note: AufNote; roh: Roh };
 type Offen = { eintrag: Eintrag; anBeat: number; slot: number; pad: boolean; quelle: NotenQuelle };   // pad: put in by a pad hit (/e/pad), not a key: only its own kind of off closes it
 /** A unit of a call: the machine place, its 1-based number and the track id. */
@@ -75,6 +76,12 @@ type Kopie = Omit<Note, 'id'> & { alt: string };   // a removed note with the id
 type Stufe = { slot: number; hinzu: string[]; entfernt: Kopie[]; lauf: number; gruppen: Gruppe[] };
 const ohneAlt = ({ alt: _alt, ...rest }: Kopie): Omit<Note, 'id'> => rest;
 const inhalt = (n: Omit<Note, 'id'>): string => JSON.stringify(Object.entries(n).sort(([a], [b]) => (a < b ? -1 : 1)));
+// the removed copies that are not back in `noten` already (a project undo or anyone else may have restored them): a note of the cell stands for one copy
+const fehlende = (noten: readonly Note[], entfernt: readonly Kopie[]): Kopie[] => {
+  const da = new Map<string, number>();
+  for (const { id: _id, ...rest } of noten) da.set(inhalt(rest), (da.get(inhalt(rest)) ?? 0) + 1);
+  return entfernt.filter((k) => { const key = inhalt(ohneAlt(k)), n = da.get(key) ?? 0; da.set(key, n - 1); return n <= 0; });
+};
 interface Take {
   platz: PlatzNr; nr: number; spur_id: string; modus: AufModus; quelle: Quelle; lauf: number;
   pend: Map<number, Eintrag[]>;      // slot -> notes waiting for their flush
@@ -162,7 +169,7 @@ export class MaschinenAufnahme {
     const neu: EinspielEinstellung = { ...(this.einst.get(spur_id) ?? EINSPIEL_VORGABE), ...teil };
     const z = this.pruefZelle(spur_id);
     if (z && !tragbar(neu.raster, z)) {
-      throw new ProjFehler(409, 'raster_nicht_tragbar', { text: `raster ${neu.raster} does not fit the cell (${Math.round(1 / zellSchrittBeats(z) * 100) / 100} steps per beat); pick a coarser raster or ZELLE` });
+      throw new ProjFehler(409, 'raster_nicht_tragbar', { text: `raster ${neu.raster} does not fit the cell (${Math.round(1 / zellSchrittBeats(z) * 100) / 100} steps per beat); pick a coarser raster or CELL` });
     }
   }
 
@@ -213,7 +220,7 @@ export class MaschinenAufnahme {
         if (w && z) spielt.push({ id: e.spur_id, anker: w.ab, pb: this.h.pass(e.platz, e.spur_id, w.slot) ?? durchlaufBeats(z) });
       }
     }
-    if (jetzt === null || spielt.length === 0) throw new ProjFehler(409, 'kein_muster_laeuft', { text: 'LOOP and PRE need a pattern that is playing on this unit (launch a cell first)' });
+    if (jetzt === null || spielt.length === 0) throw new ProjFehler(409, 'kein_muster_laeuft', { text: 'LOOP and COUNT-IN need a pattern that is playing on this unit (launch a cell first)' });
     const erster = (u: { anker: number; pb: number }, von: number): number => (art === 'loop' ? naechsterDurchlauf(von, u.anker, u.pb) : einzaehlStart({ jetzt: von, anker: u.anker, durchlaufBeat: u.pb, proTakt }).ab_beat);
     const naechster = (u: { anker: number; pb: number }, von: number): number => naechsterDurchlauf(von, u.anker, u.pb);
     let ab = Math.max(...spielt.map((u) => erster(u, jetzt)));
@@ -340,7 +347,7 @@ export class MaschinenAufnahme {
   // `anBeat`), the same two beats einspielNote measures when the take is quantised again.
   private schliesse(t: Take, o: Offen, beat: number): void {
     const z = this.zelle(t.spur_id, o.slot);
-    if (z) {
+    if (z && !o.eintrag.note.retrig) {   // a note a roll made dense keeps the window of the roll
       const l = this.h.latenz?.(o.quelle) ?? null;
       const gehoert = l ? beat - latenzBeats(latenzSamples(l.vorhalt_samples, l.versatz_samples), l.rate, l.bpm) : beat;
       o.eintrag.note.schritte = laengeSchritte(o.anBeat, gehoert, z);
@@ -421,6 +428,59 @@ export class MaschinenAufnahme {
     return true;
   }
 
+  /** The swing (50..80) that moves the hits of a note repeat on this unit: that of the playing cell, else the machine's. */
+  swingVon(platz: PlatzNr, spur_id: string): number {
+    const x = this.h.spiegel(spur_id), w = x ? wirksam(x, this.h.beatJetzt()) : null;
+    const z = w ? this.zelle(spur_id, w.slot) : null;
+    let m: number | undefined;
+    try { const p = this.h.projekt(); m = p ? this.h.maschineDa(p, platz).m.swing : undefined; } catch { m = undefined; }
+    return z?.swing ?? m ?? 50;
+  }
+
+  // One hit of a note repeat (machine_roll.ts) at its own grid beat: no latency and no play-in raster (it is on the grid already). Hits finer than the step of
+  // the cell share one note with a retrig: the window is the shortest run of steps that holds a whole number of hits.
+  rollHit(spur_id: string, ton: number, vel: number, beat: number, len: number): boolean {
+    const t = this.takes.get(spur_id);
+    if (!t || t.zu || !Number.isFinite(beat)) return false;
+    const x = this.h.spiegel(spur_id), w = x ? wirksam(x, beat) : null;
+    if (!w) return false;
+    const z = this.zelle(spur_id, w.slot);
+    if (!z) return false;
+    try {
+      const sb = zellSchrittBeats(z);
+      if (t.ab !== null && beat < t.ab - Math.max(sb, len) / 2 - EPS) return false;
+      const einst: EinspielEinstellung = { ...this.wirkEinst(spur_id, z, this.istRb(t.platz, spur_id)), raster: 'off' };
+      let swingM: number | undefined, typ: string | undefined;
+      try { const p = this.h.projekt(); const m = p ? this.h.maschineDa(p, t.platz).m : undefined; swingM = m?.swing; typ = m?.typ; } catch { swingM = undefined; typ = undefined; }
+      const fein = len < sb - EPS;
+      let fenster = sb;
+      if (fein) while (Math.abs(fenster / len - Math.round(fenster / len)) > 1e-4 && fenster < 8 * sb) fenster += sb;
+      const at = fein ? w.ab + Math.floor((beat - w.ab) / fenster + 1e-4) * fenster : beat;
+      const ev: RohEreignis = { beat: Math.max(at, w.ab), ton, vel };
+      const n = einspielNote(ev, einst, { anker: w.ab, zelle: z, swingM, typ });
+      const rate = fein ? RETRIG_D.indexOf(Math.round(4 / (len * (z.tempo_faktor ?? 1)))) : -1;   // the table counts in beats of the cell
+      const note: AufNote = { schritt: n.schritt, durchlauf: n.durchlauf, ton, vel: n.vel, schritte: rate >= 0 ? Math.max(1, Math.round(fenster / sb)) : 1,
+        ...(n.versatz ? { versatz: n.versatz } : {}), ...(rate >= 0 ? { retrig: { rate, vfad: 0 } } : {}) };
+      const li = t.pend.get(w.slot) ?? [];
+      const da = li.find((e) => e.note.schritt === note.schritt && e.note.durchlauf === note.durchlauf && e.note.ton === ton);
+      if (da) {   // one note per step: it keeps the louder velocity and the denser retrig, on the roll's grid
+        const { retrig, schritte, versatz } = note;
+        if (retrig && (!da.note.retrig || retrig.rate > da.note.retrig.rate)) {
+          da.note = Object.assign(da.note, { retrig, schritte, versatz });
+          if (!versatz) delete da.note.versatz;
+          da.roh.fest = true;   // a hit played by hand on this step is not quantised again, that would drop the retrig
+        }
+        da.note.vel = Math.max(da.note.vel, note.vel); return true;
+      }
+      li.push({ note, roh: { ev, anker: w.ab, swingM, typ, fest: true } }); t.pend.set(w.slot, li);
+    } catch (e) {
+      if (e instanceof RangeError) return false;
+      throw e;
+    }
+    this.melde(t);
+    return true;
+  }
+
   // flush what is due: once per pass of the track while it plays the slot, at once when it no longer does
   tick(): void {
     if (this.takes.size === 0) return;
@@ -473,6 +533,7 @@ export class MaschinenAufnahme {
       a = await this.h.schreibe(t.platz, t.quelle, `Machine ${pultPlaceIds[t.platz - 1]}: record unit ${t.nr}`, (p) => {
         t.eigen = true;
         vorher = new Set(); entfernt = []; geplant = false;
+        if (t.verworfen) return [];   // ended while this write was queued (another project, the machine gone)
         const e = this.h.maschineDa(p, t.platz);
         const s = e.spuren.find((x) => x.id === t.spur_id), z = s?.mzellen?.[slot - 1];
         if (!s || !z) return [];
@@ -539,12 +600,14 @@ export class MaschinenAufnahme {
         a = await this.h.schreibe(platz, quelle, `Machine ${pultPlaceIds[platz - 1]}: undo recorded pass`, (p) => {
         t.eigen = true;
         vorher = new Set();
+        if (t.verworfen) return [];
         const s = this.h.maschineDa(p, platz).spuren.find((x) => x.id === spur_id), z = s?.mzellen?.[st.slot - 1];
         if (!s || !z) return [];
         const da = new Set(z.noten.map((n) => n.id)), weg = st.hinzu.filter((id) => da.has(id));
-        if (weg.length === 0 && st.entfernt.length === 0) return [];
+        const dazu = fehlende(z.noten.filter((n) => !weg.includes(n.id)), st.entfernt);
+        if (weg.length === 0 && dazu.length === 0) return [];
         vorher = da;
-        return [{ befehl: 'maschine_noten_setzen', spur_id: s.id, slot: st.slot, weg, dazu: st.entfernt.map(ohneAlt) }];
+        return [{ befehl: 'maschine_noten_setzen', spur_id: s.id, slot: st.slot, weg, dazu: dazu.map(ohneAlt) }];
         });
       } finally { t.eigen = false; }
       if (a.code === 200) {
@@ -587,6 +650,7 @@ export class MaschinenAufnahme {
         a = await this.h.schreibe(platz, quelle, `Machine ${pultPlaceIds[platz - 1]}: requantise recorded take`, (p) => {
           t.eigen = true;
           basis = []; geplant = false;
+          if (t.verworfen) return [];
           const e = this.h.maschineDa(p, platz), s = e.spuren.find((x) => x.id === spur_id), z = s?.mzellen?.[st.slot - 1];
           if (!s || !z) return [];
           const rb = artenVon(e.m as Parameters<typeof artenVon>[0], [s])[0] === 'rb';
@@ -594,10 +658,12 @@ export class MaschinenAufnahme {
           let b: Note[] = z.noten.map((n) => ({ ...n }));
           for (const x of [...schwanz].reverse()) {
             const hin = new Set(x.hinzu);
-            b = [...b.filter((n) => !hin.has(n.id)), ...x.entfernt.map((k) => ({ ...ohneAlt(k), id: k.alt }))];
+            b = b.filter((n) => !hin.has(n.id));
+            b.push(...fehlende(b, x.entfernt).map((k) => ({ ...ohneAlt(k), id: k.alt })));
           }
           const einst = this.wirkEinst(spur_id, z, rb);
           const plan = gruppen.map((g) => ({ ersetzen: g.ersetzen, noten: g.eintraege.map((en): AufNote => {
+            if (en.roh.fest) return { ...en.note };
             const n = einspielNote(en.roh.ev, einst, { anker: en.roh.anker, zelle: z, swingM: en.roh.swingM, typ: en.roh.typ ?? e.m.typ, latenz: en.roh.latenz });
             return { schritt: n.schritt, durchlauf: n.durchlauf, ton: n.ton, vel: n.vel, schritte: n.schritte, ...(n.versatz ? { versatz: n.versatz } : {}) };
           }) }));

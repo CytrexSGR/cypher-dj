@@ -7,13 +7,13 @@ use crate::programm::SpurN;
 /// One-pole coefficient of the `glatt` step for a time of `t` seconds (`t` <= 0 or NaN: no glide, coefficient 1). The expression is the one
 /// the step used before `zeit` was an input, so a graph without an edge on `zeit` renders bit for bit as it did.
 #[inline]
-fn glatt_k_s(t: f32, sr: f32) -> f32 {
+pub(crate) fn glatt_k_s(t: f32, sr: f32) -> f32 {
     if t > 0.0 { 1.0 - (-1.0 / (t * sr)).exp() } else { 1.0 }
 }
 
 /// The same for a time of `t` beats at the host tempo `bps` (beats per sample), the conversion of the `delay` block's note value.
 #[inline]
-fn glatt_k_beats(t: f32, bps: f64) -> f32 {
+pub(crate) fn glatt_k_beats(t: f32, bps: f64) -> f32 {
     let samples = t as f64 / bps;
     if samples > 0.0 { (1.0 - (-1.0 / samples).exp()) as f32 } else { 1.0 }
 }

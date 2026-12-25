@@ -216,7 +216,7 @@ else
     [ -n "$w" ] && ENVS+=("--setenv=$v=$w")
   done
   systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U" -p Restart=always -p RestartSec=2 -p RestartPreventExitStatus=2 \
-    -p PartOf=cypherdj.target "${ENVS[@]}" \
+    -p PartOf=cypherdj.target -p TimeoutStopSec=5 "${ENVS[@]}" \
     --setenv=PIPEWIRE_PROPS="{ node.async = true node.group = cypherdj$SFX node.lock-quantum = true }" \
     /usr/bin/pw-jack -p 256 /usr/bin/python3 "$DJK/hosts/carla/instrument_host.py" --name "$U" --effekt "$SPEC" "${KEYARG[@]}" --sock "$SOCK" --status "$ST" \
     || { weg "$U"; kanten_weg; aufraeumen_dateien; fehler "host $H: systemd-run failed"; }

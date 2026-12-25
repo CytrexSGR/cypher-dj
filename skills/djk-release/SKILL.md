@@ -74,7 +74,8 @@ lets a reverb or delay tail finish. `ordner` keeps the files out of the project 
 three exports. Formats, names and tags: `references/delivery.md`. Refusals: `transport_laeuft` (stop it), `beschaeftigt` (wait,
 another export or freeze runs), `export_bereich` (fix the loop range), `audio_fehlt` (an audio clip is still being prepared),
 `argument_ungueltig` (cover or `ordner`: nothing rendered), `wirt_fehlt` (the instrument host is down: `djk-production`).
-An unfrozen Surge track is frozen first, one undo step each.
+An unfrozen Surge track is frozen first, one undo step each. `render_fehler` carries the reason in `text`: tell the human that sentence.
+A failed delivery has `fehler` in its entry, a failed cover copy `cover_fehler` instead of `cover`.
 Done when: every entry of `abgaben[]` has a `datei` (not null), `ziel_ok` is true, `tp_ueber` is false in every entry, and you read
 `lufs_i` and `true_peak_dbtp` of each delivery file.
 

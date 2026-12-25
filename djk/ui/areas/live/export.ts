@@ -34,10 +34,11 @@ export interface DeckLoopAusschnitt {
   deck: number; material_id: string; basis_bpm: number; fassung: number; basisDatei: string;
   startFrame: number; frames: number; laenge_beats: number; von_beat: number;
   eins?: number;   // first downbeat of the rendering (beat axis of von_beat); absent or 0 = beat 0
+  gerundet_von?: number;   // the length of the loop on the deck when the cut was rounded to a quarter beat
 }
 export interface KatalogZeile { sha: string; typ: string; titel: string | null; kuenstler: string | null; bpm: number | null; camelot: string | null }
 export interface ExportOptionen {
-  deckLoop(deck: unknown): DeckLoopAusschnitt | { code: number; fehler: string };
+  deckLoop(deck: unknown): DeckLoopAusschnitt | { code: number; fehler: string; text?: string };
   herkunft(materialId: string): KatalogZeile | null;
   jetzt?: () => Date;
   // Hooks of the module store (task 3): nachExport runs once after the loop-only module is in the project, never for a failed export; nachStems runs
@@ -70,7 +71,7 @@ export async function exportiereDeckLoop(dep: { deckLoop: ExportOptionen['deckLo
   let a = o.ausschnitt;
   if (!a) {
     const r = dep.deckLoop(deck);
-    if ('fehler' in r) throw new ProjFehler(r.code, r.fehler, { text: text(r.fehler) });
+    if ('fehler' in r) throw new ProjFehler(r.code, r.fehler, { text: r.text ?? text(r.fehler) });
     a = r;
   }
   const tmp = path.join(dep.zugang.arbeitsordner(), `live-export-${dep.zugang.naechsteNummer()}.f32`);
@@ -135,7 +136,7 @@ export class Modulexport {
     if (!o0 || !o0.projekt.live) throw new ProjFehler(409, 'kein_liveprojekt');
     const slot = waehleModulSlot(o0.projekt, d.slot as Slot | undefined, this.o.kanalOffen, this.imBau);
     const a = this.o.deckLoop(d.deck);
-    if ('fehler' in a) throw new ProjFehler(a.code, a.fehler, { text: text(a.fehler) });
+    if ('fehler' in a) throw new ProjFehler(a.code, a.fehler, { text: a.text ?? text(a.fehler) });
     const z = this.o.herkunft(a.material_id);
     if (!z || z.typ !== 'track') throw new ProjFehler(409, 'kein_bibliothekstrack');
     this.imBau.add(slot);

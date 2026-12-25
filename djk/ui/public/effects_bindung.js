@@ -9,9 +9,10 @@ import { channelHistory, collect } from './face/history.js';
 import { FX_KANAELE, istGeraeteseite, instrumenteSichtbar, kompGr, kompPegel, kompWert,setzeBereich, setzeGeraeteseite, folgeGeraeteSpektrum } from './effects_gemeinsam.js';
 import { fokus } from './controller_fokus.js';
 import { produktion } from './seitenrahmen.js';
-import { graphVon, graphenGeladen, holeBk, holeGraphen, holeHostNamen, hostNamen, ladeSound, oeffneGraphWahl, speichereSound, waehleGraph, zeigeGraphWahl } from './graphs_view.js';
+import { graphVon, graphenGeladen, graphenInfo, holeBk, holeGraphen, holeHostNamen, hostNamen, ladeSound, oeffneGraphWahl, speichereSound, waehleGraph, zeigeGraphWahl } from './graphs_view.js';
 import { bindeBkKnobs, holeLernen, lernAbbrechenFuer, lernSchicken, lernen } from './learn_view.js';
 import { taktSichtbar } from './sichtbar_bar.js';
+import { chainSlotOf } from './chain_names.js';
 export let instrumenteAnsicht = null;   // INSTRUMENTS area (instruments_view.js), bound in bindeEffekte
 
 // 1.16 preset browser (public/presets.js). The page reads and sets the kern's channel compressor (komp) and, since A8, the kern mix tools
@@ -23,10 +24,17 @@ export const presetSenden = async (pfad, daten) => { const r = await fetch(pfad,
 // D28: a sound of another instrument asks once, then sends the graph first (the knobs follow only after the core accepted it): presets.js kanalAnwenden.
 // Used by the EFFECTS preset browser and by the preset header of an instrument panel. Returns {ok, text}.
 export async function wendeKanalPresetAn(id, kanal, opt = {}) {
-  const name = FX_KANAELE.find(([p]) => p === kanal)?.[1] ?? kanal;
+  const slot = chainSlotOf(kanal), strip = slot?.strip ?? kanal, where = FX_KANAELE.find(([p]) => p === strip)?.[1] ?? strip;
+  const name = slot && slot.slot > 1 ? `${where}, FX ${slot.slot}` : where;
   return kanalAnwenden({ senden: presetSenden, regler: sendeWerkzeug, id, kanal, kanalName: name, presetName: opt.presetName, bestaetige: opt.bestaetige });
 }
 const presetGeraet = (id) => presetPanel?.z.geraete.find((x) => x.id === id);
+// Where APPLY of the browser goes. A Surge sound and a Baukasten INSTRUMENT go to the instrument channel chosen in INSTRUMENTS; a preset of an
+// EFFECT graph goes to the channel picked in EFFECTS, like the compressor and the mix tools.
+function presetKanal(preset) {
+  const effect = preset?.geraet === 'baukasten' && graphenInfo.graphen.some((g) => g.name === preset.graph && g.art === 'effekt');
+  return !effect && (preset?.geraet === 'baukasten' || preset?.geraet === 'surge') ? instrumenteAnsicht.gewaehlt() : fxGewaehlt;
+}
 export function zeigePresets() {
   if (presetPanel) { presetPanel.lade(); return; }
   // 1.16 rest U7: the same panel sits in the PRODUCTION browser; while the page is in PRODUCTION the production host answers (hostWechsel)
@@ -37,11 +45,11 @@ export function zeigePresets() {
       if (istKernGeraet(d)) return kernGeraetWerte(d, fxGewaehlt, (pfad) => zustand.regler?.[pfad]);
       return g === 'komp' ? presetAusKernKomp((feld) => kompWert(fxGewaehlt, feld, undefined)) : null;
     },
-    // a Baukasten sound goes on the instrument channel chosen in INSTRUMENTS (not on the EFFECTS channel): it loads its instrument there when another one
-    // (or none) plays, after one question (D28). A Surge sound goes the same way, and SAVE CURRENT names the instrument it is taken from (D30)
+    // a Baukasten sound loads its graph on the target (presetKanal) when another one (or none) plays there, after one question (D28). A Surge sound
+    // goes to an instrument, and SAVE CURRENT names the instrument it is taken from (D30)
     ziele: surgeZiele,
     kannAnwenden: (g) => g === 'komp' || (g === 'baukasten' || g === 'surge' ? !!instrumenteAnsicht : kernGeraetAnfragen(presetGeraet(g), {}, fxGewaehlt).fehler === undefined),
-    anwenden: (preset, g, id) => wendeKanalPresetAn(id, preset?.geraet === 'baukasten' || preset?.geraet === 'surge' ? instrumenteAnsicht.gewaehlt() : fxGewaehlt, { presetName: preset?.name }),   // g is the device object here, the preset names its device
+    anwenden: (preset, g, id) => wendeKanalPresetAn(id, presetKanal(preset), { presetName: preset?.name }),   // g is the device object here, the preset names its device
   }, () => produktion?.presetHost, () => document.body.classList.contains('produktion')));
 }
 

@@ -1,0 +1,244 @@
+{
+ "id": "tribal-137",
+ "name": "Iron Ring",
+ "genre": "tribal loop techno",
+ "bpm": 137,
+ "bpm_range": [
+  134,
+  140
+ ],
+ "key": "d minor",
+ "idea": "Toms in a three-beat loop and a rolling bass work as one engine under a single filtered loop chord.",
+ "tracks": [
+  {
+   "nr": 1,
+   "role": "kick",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-berlin-techno",
+   "knobs": {
+    "k1": 0.52,
+    "k2": 0.38,
+    "k10": 0.5,
+    "k32": 0.7,
+    "k7": 0.35,
+    "k33": 0.908
+   },
+   "strip": {
+    "fader_db": 0,
+    "pan": 0,
+    "delay": -200,
+    "dist": 0.2
+   },
+   "why": "Short hard kick on A1, the fifth of the key."
+  },
+  {
+   "nr": 2,
+   "role": "toms",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-berlin-techno",
+   "knobs": {
+    "k15": 0.874,
+    "k16": 0.706,
+    "k17": 0.371,
+    "k18": 0.22,
+    "k19": 0.55,
+    "k7": 0.45,
+    "k36": 0.833
+   },
+   "strip": {
+    "fader_db": -6,
+    "pan": -0.16,
+    "delay": -16
+   },
+   "why": "The engine with the bass: three tuned toms in a loop shorter than the bar, tuned up out of the bass."
+  },
+  {
+   "nr": 3,
+   "role": "percussion",
+   "device": "bk:drums-808",
+   "preset": "werk:baukasten/drums-808-electro-clave",
+   "knobs": {
+    "k39": 1,
+    "k35": 0.875,
+    "k27": 0.4,
+    "k28": 0.449
+   },
+   "strip": {
+    "fader_db": -8,
+    "pan": 0.34,
+    "delay": -12
+   },
+   "why": "Clave and rim on their own length, the wheel that keeps the loop from closing."
+  },
+  {
+   "nr": 4,
+   "role": "hats and clap",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-berlin-techno",
+   "knobs": {
+    "k22": 0.38,
+    "k6": 0.32,
+    "k13": 0.4,
+    "k7": 0.3,
+    "k37": 1,
+    "k35": 0.875,
+    "k38": 0.855
+   },
+   "strip": {
+    "fader_db": -7,
+    "pan": 0.1,
+    "delay": -200
+   },
+   "why": "Backbeat, hats, ride; one mute takes the top off and leaves toms and bass."
+  },
+  {
+   "nr": 5,
+   "role": "bass",
+   "device": "bk:lowline-stimme",
+   "preset": "werk:baukasten/lowline-stimme-short-envelope",
+   "knobs": {
+    "k4": 0.0,
+    "k7": 0.0,
+    "k9": 0.26,
+    "k10": 0.2,
+    "k8": 0.36,
+    "k6": 0.04,
+    "k1": 0.3,
+    "k23": 0.6
+   },
+   "strip": {
+    "fader_db": -0.5,
+    "pan": 0,
+    "delay": -200
+   },
+   "why": "Rolling sixteenths around the kick that answer the toms."
+  },
+  {
+   "nr": 6,
+   "role": "loop chord",
+   "device": "bk:synth-poly",
+   "preset": "werk:baukasten/synth-poly-house-chord-stab",
+   "knobs": {
+    "k1": 0.34,
+    "k7": 0.12,
+    "k10": 0.45,
+    "k14": 0.2,
+    "k19": 0.2,
+    "k20": 0.05,
+    "k21": 0.24,
+    "k56": 0.76
+   },
+   "strip": {
+    "fader_db": 3,
+    "pan": 0,
+    "delay": -10,
+    "pcf": {
+     "an": true,
+     "modus": "hp",
+     "freq": 220,
+     "reso": 0.1
+    }
+   },
+   "why": "One D minor chord as a loop; how hard a note is played opens the filter."
+  },
+  {
+   "nr": 7,
+   "role": "riser",
+   "device": "bk:synth-greif2",
+   "preset": "werk:baukasten/synth-greif2-shift-drone",
+   "knobs": {
+    "k6": 0.0,
+    "k12": 0.0,
+    "k17": 0.0,
+    "k26": 0.0,
+    "k27": 1.0,
+    "k28": 0.0,
+    "k29": 0.3,
+    "k30": 0.45,
+    "k32": 0.667,
+    "k41": 0.2,
+    "k43": 0.9,
+    "k44": 0.3,
+    "k55": 0.0,
+    "k56": 0.0,
+    "k58": 0.0,
+    "k59": 0.2,
+    "k61": 0.15
+   },
+   "strip": {
+    "fader_db": -12,
+    "pan": 0,
+    "delay": -12
+   },
+   "why": "Oscillators off, noise only, the filter follows the pitch: a rising run that sweeps into the drop, silent in all other patterns."
+  }
+ ],
+ "box_strip": {
+  "fader_db": 2.9,
+  "komp": 0.0,
+  "dist": 0.22,
+  "delay": -10,
+  "delay_fb": 0.35
+ },
+ "patterns": [
+  {
+   "slot": 1,
+   "name": "ring main",
+   "role": "main",
+   "bars": 2,
+   "text": "muster 1 2bar\nspur 1\nnoten kick 36 1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick 1/16  98 . . . 93 . . . 96 . . . 92 . . . | 98 . . . 93 . . . 96 . . . 92 . . .\nspur 2  12/16bar\nnoten lt 41 1/16  ...x .... ....\nwerte vel@lt 1/16  . . . 89 . . . . . . . .\nnoten mt 45 1/16  ..x. ..x. .x..\nwerte vel@mt 1/16  . . 58 . . . 85 . . 48 . .\nnoten ht 48 1/16  .... .... .x.x\nwerte vel@ht 1/16  . . . . . . . . . 76 . 51\nspur 3  7/16bar\nnoten clave 75 1/16  x..x ...\nwerte vel@clave 1/16  72 . . 45 . . .\nspur 4\nnoten clap 39 1/16  .... x... .... x... | .... x... .... x...\nwerte vel@clap 1/16  . . . . 83 . . . . . . . 92 . . . | . . . . 80 . . . . . . . 96 . . .\nnoten oh 46 1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@oh 1/16  . . 68 . . . 56 . . . 74 . . . 61 . | . . 68 . . . 56 . . . 74 . . . 61 .\nspur 5\nnoten bass 1/16  . . d1 d1 . d1 . d1 . . d1 d1 . d1 . a0 | . . d1 d1 . d1 . d1 . . d1 d1 . c1 . d1\nwerte acc 1/16  . . .2 .6 . .3 . .6 . . .2 .6 . .3 . .4 | . . .2 .6 . .3 . .6 . . .2 .6 . .6 . .2\nspur 6\nnoten stab 1/16  . . . . . . d2+f2+a2 . . . . . . . . . | . . . d2+f2+a2 . . . . . . d2+f2+a2 . . . . .\nwerte vel@stab 1/16  . . . . . . 96 . . . . . . . . . | . . . 78 . . . . . . 108 . . . . ."
+  },
+  {
+   "slot": 2,
+   "name": "second ring",
+   "role": "variation",
+   "bars": 2,
+   "text": "muster 2 2bar\nspur 1\nnoten kick 36 1/16  x... x... x... x... | x... x... x... x.x.\nwerte vel@kick 1/16  98 . . . 93 . . . 96 . . . 92 . . . | 98 . . . 93 . . . 96 . . . 92 . 60 .\nspur 2  10/16bar\nnoten lt 41 1/16  .... ..x. ..\nwerte vel@lt 1/16  . . . . . . 89 . . .\nnoten mt 45 1/16  .x.. x... x.\nwerte vel@mt 1/16  . 58 . . 85 . . . 48 .\nnoten ht 48 1/16  ...x .... .x\nwerte vel@ht 1/16  . . . 76 . . . . . 51\nspur 3  9/16bar\nnoten clave 75 1/16  ...x .x.. .\nwerte vel@clave 1/16  . . . 72 . 45 . . .\nnoten rim 37 1/16  x... .... x\nwerte vel@rim 1/16  55 . . . . . . . 79\nspur 4  shuffle 55\nnoten clap 39 1/16  .... x... .... x... | .... x... .... x.x.\nwerte vel@clap 1/16  . . . . 85 . . . . . . . 94 . . . | . . . . 81 . . . . . . . 96 . 50 .\nnoten ch 42 1/16  xxx. xxx. xxx. xxx. | xxx. xxx. xxx. xxx.\nwerte vel@ch 1/16  35 46 69 . 30 41 64 . 38 50 73 . 33 44 67 . | 35 46 69 . 30 41 64 . 38 50 73 . 33 44 67 .\nspur 5\nnoten bass 1/16  . d1 . d1 . . d1 d1 . d1 . d1 . . f1 d1 | . d1 . d1 . . d1 d1 . a0 . a0 . c1 . c1\nwerte acc 1/16  . .3 . .6 . . .2 .6 . .3 . .6 . . .6 .2 | . .3 . .6 . . .2 .6 . .3 . .6 . .2 . .6\nspur 6\nnoten stab 1/16  . . d2+f2+a2 . . . . . . . d2+f2+a2 . . . . . | . . d2+f2+a2 . . . . . . . d2+f2+a2 . . d2+f2+a2 . .\nwerte vel@stab 1/16  . . 104 . . . . . . . 72 . . . . . | . . 92 . . . . . . . 66 . . 110 . ."
+  },
+  {
+   "slot": 3,
+   "name": "bare ring",
+   "role": "intro",
+   "bars": 2,
+   "text": "muster 3 2bar\nspur 1\nnoten kick 36 1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick 1/16  114 . . . 104 . . . 110 . . . 102 . . . | 114 . . . 104 . . . 110 . . . 102 . . .\nspur 2  12/16bar\nnoten lt 41 1/16  ...x .... ....\nwerte vel@lt 1/16  . . . 88 . . . . . . . .\nnoten mt 45 1/16  ..x. .... .x..\nwerte vel@mt 1/16  . . 60 . . . . . . 82 . .\nspur 3  7/16bar\nnoten clave 75 1/16  x..x ...\nwerte vel@clave 1/16  84 . . 52 . . .\nnoten rim 37 1/16  .... .x.\nwerte vel@rim 1/16  . . . . . 64 .\nspur 4\nnoten oh 46 1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@oh 1/16  . . 78 . . . 62 . . . 84 . . . 66 . | . . 78 . . . 62 . . . 84 . . . 66 .\nnoten ch 42 1/16  .x.x .x.x .x.x .x.x | .x.x .x.x .x.x .x.x\nwerte vel@ch 1/16  . 92 . 112 . 88 . 106 . 96 . 118 . 90 . 108 | . 92 . 112 . 88 . 106 . 96 . 118 . 90 . 108"
+  },
+  {
+   "slot": 4,
+   "name": "the ring closes",
+   "role": "build",
+   "bars": 8,
+   "text": "muster 4 8bar\nspur 1\nnoten kick 36 1/16  x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... ....\nwerte vel@kick 1/16  127 . . . 120 . . . 125 . . . 119 . . . | 127 . . . 120 . . . 125 . . . 119 . . . | 127 . . . 120 . . . 125 . . . 119 . . . | 127 . . . 120 . . . 125 . . . 119 . . . | 117 . . . 110 . . . 115 . . . 109 . . . | 117 . . . 110 . . . 115 . . . 109 . . . | 117 . . . 110 . . . 115 . . . 109 . . . | 117 . . . 110 . . . 115 . . . . . . .\nspur 2\nnoten lt 41 1/16  ...x .... ...x .... | ...x .... ...x .... | ...x .... ...x .... | ...x .... ...x .... | ...x ..x. ...x ..x. | ...x ..x. ...x ..x. | x... x... x... x... | .... .... .... ....\nwerte vel@lt 1/16  . . . 70 . . . . . . . 58 . . . . | . . . 76 . . . . . . . 64 . . . . | . . . 82 . . . . . . . 70 . . . . | . . . 88 . . . . . . . 76 . . . . | . . . 94 . . 82 . . . . 100 . . 90 . | . . . 108 . . 100 . . . . 116 . . 70 . | 58 . . . 76 . . . 64 . . . 82 . . . | . . . . . . . . . . . . . . . .\nnoten mt 45 1/16  ..x. .... ..x. .... | ..x. .... ..x. .... | ..x. .... ..x. .... | ..x. .... ..x. .... | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | .xx. .xx. .xx. .xx. | xxxx xxxx .... ....\nwerte vel@mt 1/16  . . 52 . . . . . . . 44 . . . . . | . . 58 . . . . . . . 48 . . . . . | . . 62 . . . . . . . 52 . . . . . | . . 68 . . . . . . . 56 . . . . . | . . 74 . . . 62 . . . 80 . . . 68 . | . . 86 . . . 74 . . . 92 . . . 80 . | . 98 88 . . 104 96 . . 112 104 . . 120 112 . | 52 44 58 48 62 52 68 56 . . . . . . . .\nnoten ht 48 1/16  .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .x.x .... | .... .... .x.x .... | ...x ...x ...x ...x | .... .... xxxx ....\nwerte vel@ht 1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . 58 . 72 . . . . | . . . . . . . . . 64 . 80 . . . . | . . . 72 . . . 90 . . . 84 . . . 100 | . . . . . . . . 96 112 108 127 . . . .\nspur 3  7/16bar\nnoten clave 75 1/16  x..x ...\nwerte vel@clave 1/16  84 . . 52 . . .\nnoten rim 37 1/16  .... .x.\nwerte vel@rim 1/16  . . . . . 64 .\nspur 4\nnoten ch 42 1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx\nwerte vel@ch 1/16  . . 36 . . . 28 . . . 44 . . . 30 . | . . 36 . . . 28 . . . 44 . . . 30 . | . . 36 . . . 28 . . . 44 . . . 30 . | . . 36 . . . 28 . . . 44 . . . 30 . | 40 . 32 . 52 . 36 . 40 . 32 . 52 . 36 . | 40 . 32 . 52 . 36 . 40 . 32 . 52 . 36 . | 46 36 60 40 46 36 60 40 46 36 60 40 46 36 60 40 | 52 40 68 46 52 40 68 46 52 40 68 46 52 40 68 46\nspur 5\nnoten bass 1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . d1 . . . d1 . . . d1 . . . d1 . | . . d1 . . . d1 . . . d1 . . . d1 . | . . d1 d1 . d1 . d1 . . d1 d1 . d1 . d1 | . . d1 d1 . d1 . d1 . . d1 d1 . d1 . d1 | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nwerte acc 1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . .3 . . . .3 . . . .3 . . . .3 . | . . .3 . . . .3 . . . .3 . . . .3 . | . . .3 1 . .5 . 1 . . .3 1 . .5 . 1 | . . .3 1 . .5 . 1 . . .3 1 . .5 . 1 | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 6\nnoten stab 1/16  . . . . . . d2+f2+a2 . . . . . . . . . | . . . . . . d2+f2+a2 . . . . . . . . . | . . . . . . d2+f2+a2 . . . . . . . . . | . . . . . . d2+f2+a2 . . . . . . . . . | . . . d2+f2+a2 . . d2+f2+a2 . . . . . . . . . | . . . d2+f2+a2 . . d2+f2+a2 . . . . . . . . . | . . d2+f2+a2 . . . d2+f2+a2 . . . d2+f2+a2 . . . d2+f2+a2 . | d2+f2+a2 . d2+f2+a2 . d2+f2+a2 . d2+f2+a2 . d2+f2+a2 . d2+f2+a2 . . . . .\nwerte vel@stab 1/16  . . . . . . 30 . . . . . . . . . | . . . . . . 32 . . . . . . . . . | . . . . . . 35 . . . . . . . . . | . . . . . . 39 . . . . . . . . . | . . . 43 . . 47 . . . . . . . . . | . . . 53 . . 58 . . . . . . . . . | . . 64 . . . 70 . . . 76 . . . 83 . | 90 . 97 . 104 . 111 . 119 . 127 . . . . .\nspur 7\nnoten riser 1/16  d2 ~ d2 ~ e2 ~ e2 ~ e2 ~ f2 ~ f2 ~ f2 ~ | g2 ~ g2 ~ g2 ~ a2 ~ a2 ~ a2 ~ a#2 ~ a#2 ~ | a#2 ~ c3 ~ c3 ~ c3 ~ d3 ~ d3 ~ d3 ~ e3 ~ | e3 ~ e3 ~ f3 ~ f3 ~ f3 ~ g3 ~ g3 ~ g3 ~ | a3 ~ a3 ~ a3 ~ a#3 ~ a#3 ~ a#3 ~ c4 ~ c4 ~ | c4 ~ d4 ~ d4 ~ d4 ~ e4 ~ e4 ~ e4 ~ f4 ~ | f4 ~ f4 ~ g4 ~ g4 ~ g4 ~ a4 ~ a4 ~ a4 ~ | a#4 ~ a#4 ~ a#4 ~ c5 ~ c5 ~ c5 ~ d5 ~ d5 ~\nwerte vel@riser 1/16  24 . 24 . 25 . 25 . 26 . 27 . 28 . 29 . | 30 . 31 . 32 . 33 . 34 . 35 . 37 . 38 . | 39 . 40 . 42 . 43 . 45 . 46 . 48 . 49 . | 51 . 52 . 54 . 55 . 57 . 59 . 60 . 62 . | 64 . 66 . 67 . 69 . 71 . 73 . 75 . 77 . | 79 . 80 . 82 . 84 . 86 . 88 . 90 . 92 . | 94 . 96 . 99 . 101 . 103 . 105 . 107 . 109 . | 111 . 114 . 116 . 118 . 120 . 122 . 125 . 127 ."
+  },
+  {
+   "slot": 5,
+   "name": "all hands",
+   "role": "drop",
+   "bars": 2,
+   "text": "muster 5 2bar\nspur 1\nnoten kick 36 1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick 1/16  127 . . . 124 . . . 127 . . . 122 . . . | 127 . . . 124 . . . 127 . . . 122 . . .\nspur 2  12/16bar\nnoten lt 41 1/16  ...x .... .x..\nwerte vel@lt 1/16  . . . 125 . . . . . 96 . .\nnoten mt 45 1/16  x.x. ..xx ..x.\nwerte vel@mt 1/16  116 . 71 . . . 100 87 . . 108 .\nnoten ht 48 1/16  .... x... x..x\nwerte vel@ht 1/16  . . . . 92 . . . 121 . . 75\nspur 3  7/16bar\nnoten clave 75 1/16  x..x .x.\nwerte vel@clave 1/16  80 . . 49 . 66 .\nnoten rim 37 1/16  ..x. .x.\nwerte vel@rim 1/16  . . 61 . . 87 .\nspur 4\nnoten clap 39 1/16  .... x... .... x... | .... x... .... x...\nwerte vel@clap 1/16  . . . . 123 . . . . . . . 127 . . . | . . . . 119 . . . . . . . 127 . . .\nnoten ch 42 1/16  xxx. xxx. xxx. xxx. | xxx. xxx. xxx. xxx.\nwerte vel@ch 1/16  52 67 96 . 46 60 89 . 56 71 100 . 49 63 93 . | 52 67 96 . 46 60 89 . 56 71 100 . 49 63 93 .\nnoten oh 46 1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@oh 1/16  . . 112 . . . 96 . . . 121 . . . 100 . | . . 112 . . . 96 . . . 121 . . . 100 .\nnoten ride 51 1/16  x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x.\nwerte vel@ride 1/16  58 . 104 . 52 . 98 . 62 . 110 . 48 . 94 . | 58 . 104 . 52 . 98 . 62 . 110 . 48 . 94 .\nnoten crash 49 1/16  x... .... .... .... | .... .... .... ....\nwerte vel@crash 1/16  92 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nbed crash 1/4  1:4 . . . . . . .\nspur 5\nnoten bass 1/16  . d1 d1 d1 . d1 . d1 . . d1 d1 . d1 a0 c1 | . d1 d1 d1 . d1 . d1 . . f1 d1 . a0 c1 d1\nwerte acc 1/16  . 1 .5 1 . .8 . 1 . . .5 1 . 1 .5 1 | . 1 .5 1 . .8 . 1 . . .5 1 . 1 .5 1\nspur 6\nnoten stab 1/16  . . . d2+f2+a2 . . d2+f2+a2 . . . d2+f2+a2 . . . . . | . . . d2+f2+a2 . . d2+f2+a2 . . . . . . d2+f2+a2 . .\nwerte vel@stab 1/16  . . . 120 . . 84 . . . 104 . . . . . | . . . 70 . . 126 . . . . . . 92 . ."
+  },
+  {
+   "slot": 6,
+   "name": "ring opens",
+   "role": "break",
+   "bars": 8,
+   "text": "muster 6 8bar\nspur 2\nnoten lt 41 1/16  .... .... ..x. .... | .... .... ..x. .... | .... .... ..x. .... | .... .... ..x. .... | .... .... ..x. .... | .... .... ..x. .... | x..x ..x. .x.. x.x. | x.x. x.x. xxxx ....\nwerte vel@lt 1/16  . . . . . . . . . . 58 . . . . . | . . . . . . . . . . 64 . . . . . | . . . . . . . . . . 70 . . . . . | . . . . . . . . . . 76 . . . . . | . . . . . . . . . . 82 . . . . . | . . . . . . . . . . 88 . . . . . | 60 . . 66 . . 72 . . 78 . . 84 . 90 . | 92 . 96 . 100 . 104 . 108 112 118 124 . . . .\nbed lt 1/4  . . . . . . . . . . . . . . . . . . . . . . . . 4:4 4:4 4:4 4:4 4:4 4:4 4:4 .\nnoten mt 45 1/16  ...x .... .... .... | ...x .... .... .... | ...x .... .... .... | ...x .... .... .... | ...x .... .... .... | ...x .... .... .... | ...x .... .... .... | ...x .... .... ....\nwerte vel@mt 1/16  . . . 56 . . . . . . . . . . . . | . . . 44 . . . . . . . . . . . . | . . . 64 . . . . . . . . . . . . | . . . 50 . . . . . . . . . . . . | . . . 56 . . . . . . . . . . . . | . . . 44 . . . . . . . . . . . . | . . . 64 . . . . . . . . . . . . | . . . 50 . . . . . . . . . . . .\nspur 3  15/16bar\nnoten clave 75 1/16  x... .... x... ...\nwerte vel@clave 1/16  70 . . . . . . . 46 . . . . . .\nspur 4\nnoten ch 42 1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@ch 1/16  . . 44 . . . 34 . . . 57 . . . 39 . | . . 47 . . . 36 . . . 62 . . . 42 . | . . 44 . . . 34 . . . 57 . . . 39 . | . . 47 . . . 36 . . . 62 . . . 42 . | . . 44 . . . 34 . . . 57 . . . 39 . | . . 47 . . . 36 . . . 62 . . . 42 . | . . 44 . . . 34 . . . 57 . . . 39 . | . . 47 . . . 36 . . . 62 . . . 42 .\nspur 6\nnoten stab 1/16  d2+f2+a2 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . . . | . . . . . . . . . . . . . . . . | d2+f2+a2 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . . . | . . . . . . . . . . . . . . . . | d2+f2+a2 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . . . | . . . . . . . . . . . . . . . . | d2+f2+a2 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . . . | d2+f2+a2 . . . . . . . d2+f2+a2 . . . . . . .\nwerte vel@stab 1/16  54 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 80 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 106 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 127 . . . . . . . . . . . . . . . | 127 . . . . . . . 127 . . . . . . .\nspur 7\nnoten riser 1/16  d2 ~ d2 ~ e2 ~ e2 ~ e2 ~ f2 ~ f2 ~ f2 ~ | g2 ~ g2 ~ g2 ~ a2 ~ a2 ~ a2 ~ a#2 ~ a#2 ~ | a#2 ~ c3 ~ c3 ~ c3 ~ d3 ~ d3 ~ d3 ~ e3 ~ | e3 ~ e3 ~ f3 ~ f3 ~ f3 ~ g3 ~ g3 ~ g3 ~ | a3 ~ a3 ~ a3 ~ a#3 ~ a#3 ~ a#3 ~ c4 ~ c4 ~ | c4 ~ d4 ~ d4 ~ d4 ~ e4 ~ e4 ~ e4 ~ f4 ~ | f4 ~ f4 ~ g4 ~ g4 ~ g4 ~ a4 ~ a4 ~ a4 ~ | a#4 ~ a#4 ~ a#4 ~ c5 ~ c5 ~ c5 ~ d5 ~ d5 ~\nwerte vel@riser 1/16  20 . 20 . 21 . 22 . 22 . 23 . 24 . 25 . | 26 . 27 . 28 . 29 . 30 . 32 . 33 . 34 . | 36 . 37 . 39 . 40 . 41 . 43 . 45 . 46 . | 48 . 49 . 51 . 53 . 54 . 56 . 58 . 60 . | 61 . 63 . 65 . 67 . 69 . 71 . 73 . 75 . | 77 . 79 . 81 . 83 . 85 . 87 . 89 . 91 . | 93 . 95 . 97 . 100 . 102 . 104 . 106 . 108 . | 111 . 113 . 115 . 118 . 120 . 122 . 125 . 127 .\nbed riser 1/4  4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4\nspur 5\nnoten bass 1/16  d3 ~ ~ ~ ~ ~ ~ ~ . . . . . . . . | . . . . . . . . . . . . . . . . | a#2 ~ ~ ~ ~ ~ ~ ~ . . . . . . . . | . . . . . . . . . . . . . . . . | c3 ~ ~ ~ ~ ~ ~ ~ . . . . . . . . | . . . . . . . . . . . . . . . . | d3 ~ ~ ~ ~ ~ ~ ~ . . . . . . . . | . . . . . . . . . . . . . . . ."
+  },
+  {
+   "slot": 7,
+   "name": "hands off",
+   "role": "fill",
+   "bars": 1,
+   "text": "muster 7 1bar\nspur 1\nnoten kick 36 1/16  x... x... x... ....\nwerte vel@kick 1/16  98 . . . 93 . . . 96 . . . . . . .\nspur 2\nnoten lt 41 1/16  .... .... .... ..xx\nwerte vel@lt 1/16  . . . . . . . . . . . . . . 108 124\nnoten mt 45 1/16  .... .... x.xx x...\nwerte vel@mt 1/16  . . . . . . . . 68 . 80 92 104 . . .\nnoten ht 48 1/16  ..x. .x.. .... ....\nwerte vel@ht 1/16  . . 76 . . 92 . . . . . . . . . .\nspur 4\nnoten clap 39 1/16  .... .... .... x...\nwerte vel@clap 1/16  . . . . . . . . . . . . 118 . . .\nnoten oh 46 1/16  ..x. ..x. ..x. ....\nwerte vel@oh 1/16  . . 88 . . . 74 . . . 96 . . . . .\nspur 5\nnoten bass 1/16  . . d1 d1 . d1 . d1 . a0 c1 . . . . .\nwerte acc 1/16  . . .3 1 . .5 . 1 . .6 1 . . . . ."
+  },
+  {
+   "slot": 8,
+   "name": "sunken floor",
+   "role": "contrast",
+   "bars": 2,
+   "text": "muster 8 2bar\nspur 1\nnoten kick 36 1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick 1/16  95 . . . 89 . . . 93 . . . 87 . . . | 95 . . . 89 . . . 93 . . . 87 . . .\nspur 3\nnoten clave 75 1/16  x..x ..x. ..x. .x.. | x..x ..x. ..x. .x..\nwerte vel@clave 1/16  84 . . 52 . . 70 . . . 84 . . 52 . . | 70 . . 84 . . 52 . . . 70 . . 84 . .\nnoten rim 37 1/16  .... ..x. .... ..x. | .... ..x. .... ..x.\nwerte vel@rim 1/16  . . . . . . 64 . . . . . . . 92 . | . . . . . . 48 . . . . . . . 64 .\nspur 4\nnoten rim 37 1/16  ..x. .x.. ..x. .x.. | ..x. .x.. ..x. .x..\nwerte vel@rim 1/16  . . 86 . . 60 . . . . 96 . . 70 . . | . . 78 . . 86 . . . . 60 . . 96 . .\nnoten oh 46 1/16  .... ..x. .... ..x. | .... ..x. .... ..x.\nwerte vel@oh 1/16  . . . . . . 84 . . . . . . . 100 . | . . . . . . 84 . . . . . . . 100 .\nspur 5\nnoten bass 1/16  . . d1 . . . d1 . . . d1 . . . c1 . | . . a#0 . . . a#0 . . . c1 . . . c1 .\nwerte acc 1/16  . . 1 . . . .6 . . . 1 . . . .6 . | . . 1 . . . .6 . . . 1 . . . .6 .\nspur 6\nnoten stab 1/16  . . d2+f2+a2 . . . . . . . . . . . . . | . . d2+f2+a2 . . . . . . . d2+f2+a2 . . . . .\nwerte vel@stab 1/16  . . 92 . . . . . . . . . . . . . | . . 70 . . . . . . . 104 . . . . ."
+  }
+ ],
+ "play": "Play the loop chord's cutoff (track 6 k1) in 1, 2, 5 and 8, the tom decay (track 2 k18) from tight to ringing and the bass cutoff (track 5 k9). Mute hats and clap to leave toms and bass alone, mute the toms to hear the bass alone, and bring each back on a one. In 4 and 6 the chord opens by itself through its velocities; 6 is left 32 bars, the noise and the tom run arrive in its last pass, then 5.",
+ "agent": "Bars 1-8 pattern 3, 9-24 pattern 1, 25-32 pattern 2, 33-40 pattern 8, 41-48 pattern 4, 49-63 pattern 5, bar 64 pattern 7; open track 5 k9 from 0.26 to 0.4 in the drop and put it back with pattern 1. To leave the box, stay on pattern 3 and bring the next box in over the drums.",
+ "upgrade": "Track 6 takes the stab device (one note D, chord type locked to minor); track 7 can give way to fx-downlifter or fx-rumble after the drop; a step shaper on track 2 to gate the toms; fx-press on the box master."
+}

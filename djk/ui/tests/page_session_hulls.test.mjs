@@ -181,3 +181,14 @@ test('E4 fix: neuePunkte clamps a point at the right edge before the replace rul
   assert.deepEqual(p.map((q) => q.beat), [0, 7.938], 'three clicks at the edge are one point');
   assert.equal(new Set(p.map((q) => q.beat)).size, p.length);
 });
+
+test('a new envelope starts at the control value of now, not at the one of the last editor redraw', async () => {
+  const { ed, oeffne, rufe } = await baue(zelleV());
+  const w = oeffne();
+  // the player read the stand again after a filter and send move: the cell is the same, so the editor is not redrawn
+  ed.zeige({ spalte: spalteE(zelleV(), { filter: -0.5, send: { hall: -6, delay: -18 } }), index: 2 });
+  w.querySelector('.hl-ziel [data-wert="filter"]').click(); await ruhe();
+  assert.deepEqual(rufe.sende.at(-1).daten.punkte, [{ beat: 0, wert: -0.5 }]);
+  w.querySelector('.hl-ziel [data-wert="send.hall"]').click(); await ruhe();
+  assert.deepEqual(rufe.sende.at(-1).daten.punkte, [{ beat: 0, wert: -6 }]);
+});

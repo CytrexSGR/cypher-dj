@@ -625,9 +625,13 @@ def test_a_track_in_flight_when_the_brake_fires_goes_back_by_a_journal_event_and
     gehalten = threading.Event()
 
     def ruhe():
-        if wer.get(threading.current_thread()) == shas[2] and aufrufe.get(shas[2]) == 1 and threading.current_thread() is not threading.main_thread():
-            gehalten.set()                              # the first attempt of track 3 is over and journalled; the second waits for the brake
-            assert _warte_bis(lambda: l._serie_info is not None, 20.0)
+        sha = wer.get(threading.current_thread())
+        if aufrufe.get(sha) == 1 and threading.current_thread() is not threading.main_thread():
+            if sha == shas[2]:
+                gehalten.set()                          # the first attempt of track 3 is over and journalled; the second waits for the brake
+                assert _warte_bis(lambda: l._serie_info is not None, 20.0)
+            else:
+                assert gehalten.wait(20.0)              # tracks 1 and 2 pull the brake only then, however busy the computer is
         return schalter()
 
     l = _lauf(tmp_path, [stufe], jobs=3, serie=2, code=lambda: "gleich", ruhe=ruhe)

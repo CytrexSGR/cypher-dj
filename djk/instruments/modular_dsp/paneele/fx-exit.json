@@ -1,0 +1,144 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-exit"
+ },
+ "title": "Exit",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "exit",
+    "sound",
+    "out"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "exit",
+   "title": "EXIT",
+   "cols": 4,
+   "schema": "fx-exit.exit",
+   "controls": [
+    {
+     "id": "go",
+     "type": "switch",
+     "label": "Go",
+     "bind": {
+      "param": "k1"
+     },
+     "hold": true,
+     "default": 0,
+     "span": 4,
+     "big": true
+    },
+    {
+     "id": "way",
+     "type": "selector",
+     "label": "Way",
+     "bind": {
+      "param": "k3"
+     },
+     "options": [
+      "Echo",
+      "Wash",
+      "Sink",
+      "Radio"
+     ],
+     "default": 0,
+     "span": 4
+    },
+    {
+     "id": "bars",
+     "type": "selector",
+     "label": "Bars",
+     "bind": {
+      "param": "k2"
+     },
+     "options": [
+      "1",
+      "2",
+      "4",
+      "8"
+     ],
+     "default": 2,
+     "span": 4
+    },
+    {
+     "id": "hint",
+     "type": "label",
+     "span": 4,
+     "text": "Hold: the sound leaves from the next bar and ends silent. Let go: back on the next beat."
+    }
+   ]
+  },
+  {
+   "id": "sound",
+   "title": "SOUND",
+   "cols": 2,
+   "schema": "fx-exit.sound",
+   "controls": [
+    {
+     "id": "lowcut",
+     "type": "knob",
+     "label": "Low cut",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.7
+    },
+    {
+     "id": "space",
+     "type": "knob",
+     "label": "Space",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.4
+    },
+    {
+     "id": "tone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "out",
+   "title": "OUT",
+   "cols": 1,
+   "schema": "fx-exit.out",
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 1.0
+    }
+   ]
+  }
+ ]
+}

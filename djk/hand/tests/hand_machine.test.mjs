@@ -72,6 +72,9 @@ const FAELLE = [
     { platz: 1, ziel: 1, dist: 0.5, pcf: { an: true, modus: 'lp', freq: 800, reso: 0.3 }, delay: -6 }],
   [{ aktion: 'kanal', platz: 2, ziel: 'master', fader_db: -3, pan: 0.5, mute: false, komp: 0.4, delay: -10, delay_fb: 0.5 }, 'POST', '/maschine/kanal',
     { platz: 2, ziel: 'master', fader_db: -3, pan: 0.5, mute: false, komp: 0.4, delay: -10, delay_fb: 0.5 }],
+  [{ aktion: 'kanal', platz: 1, ziel: 2, rev: -18, duck: 0.6 }, 'POST', '/maschine/kanal', { platz: 1, ziel: 2, rev: -18, duck: 0.6 }],
+  [{ aktion: 'kanal', platz: 1, ziel: 'master', rev: -4, rev_decay: 3, rev_lowcut: 300, rev_highcut: 5000, duck_from: 2, duck_release: 120 }, 'POST', '/maschine/kanal',
+    { platz: 1, ziel: 'master', rev: -4, rev_decay: 3, rev_lowcut: 300, rev_highcut: 5000, duck_from: 2, duck_release: 120 }],
   // RAWLINE task 19: random and mutate, a cell to MIDI and back
   [{ aktion: 'zufall', platz: 1, spur: 1, slot: 2, seed: 7, modus: 'alles', label: 'Dice' }, 'POST', '/maschine/zufall',
     { platz: 1, spur: 1, slot: 2, seed: 7, modus: 'alles', label: 'Dice' }],
@@ -80,6 +83,14 @@ const FAELLE = [
   [{ aktion: 'midi_hinaus', platz: 1, spur: 1, slot: 2 }, 'POST', '/maschine/midi_hinaus', { platz: 1, spur: 1, slot: 2 }],
   [{ aktion: 'midi_herein', platz: 1, spur: 1, slot: 3, datei: 'm1-1-2-a01.mid', name: 'From file' }, 'POST', '/maschine/midi_herein',
     { platz: 1, spur: 1, slot: 3, datei: 'm1-1-2-a01.mid', name: 'From file' }],
+  [{ aktion: 'cue', platz: 1, muster: 3 }, 'POST', '/cue', { maschine: { platz: 1, muster: 3 } }],
+  // the drum pattern tool: platz goes along only when something is written
+  [{ aktion: 'from_audio', deck: 1, platz: 3 }, 'POST', '/pattern/from_audio', { deck: 1 }],
+  [{ aktion: 'from_audio', loop_track: 2, cell: 5, bars: 4, to: 'machine', platz: 3 }, 'POST', '/pattern/from_audio',
+    { loop_track: 2, cell: 5, bars: 4, to: 'machine', place: 3 }],
+  // GRAB: the audio of a place or the loop player as a break track
+  [{ aktion: 'grab', platz: 2 }, 'POST', '/grab', { place: 2 }],
+  [{ aktion: 'grab', loop_player: 1, bars: 2, slices: 8, box: 6 }, 'POST', '/grab', { place: 9, bars: 2, slices: 8, box: 6 }],
   // TAKT-16 sounds: a source loads it, step and start/end change it, without them the track is read; kit fills all tracks or lists the factory kits
   [{ aktion: 'klang', platz: 1, spur: 3, path: '/music/kick.wav' }, 'POST', '/maschine/klang', { platz: 1, spur: 3, path: '/music/kick.wav' }],
   [{ aktion: 'klang', platz: 1, spur: 3, step: -1 }, 'POST', '/maschine/klang', { platz: 1, spur: 3, step: -1 }],
@@ -91,6 +102,23 @@ const FAELLE = [
   [{ aktion: 'kit', platz: 1, kit: 'hard' }, 'POST', '/maschine/kit', { platz: 1, kit: 'hard' }],
   [{ aktion: 'kit', platz: 1, folder: '/music/drums' }, 'POST', '/maschine/kit', { platz: 1, folder: '/music/drums' }],
   [{ aktion: 'kit' }, 'GET', '/maschine/kits', null],
+  // LIFE: a call with nothing to set reads, keep and again write
+  [{ aktion: 'life', platz: 1, amount: 25, every: 4, off: [1], seed: 3 }, 'POST', '/maschine/life', { platz: 1, amount: 25, every: 4, seed: 3, off: [1] }],
+  [{ aktion: 'life', platz: 2 }, 'GET', '/maschine/life?platz=2', null],
+  [{ aktion: 'life', platz: 2, muster: 3 }, 'GET', '/maschine/life?platz=2&muster=3', null],
+  [{ aktion: 'keep', platz: 1, next: true }, 'POST', '/maschine/keep', { platz: 1, next: true }],
+  [{ aktion: 'again', platz: 1, an: 1 }, 'POST', '/maschine/again', { platz: 1, an: 1 }],
+  [{ aktion: 'spur', platz: 1, was: 'neu', geraet: 'bk:synth-poly' }, 'POST', '/maschine/spur', { platz: 1, aktion: 'neu', geraet: 'bk:synth-poly' }],
+  [{ aktion: 'spur', platz: 1, was: 'tauschen', spur: 2, factory: 'breaks/dust-170-a.flac', slices: 32 }, 'POST', '/maschine/spur',
+    { platz: 1, aktion: 'tauschen', spur: 2, factory: 'breaks/dust-170-a.flac', slices: 32 }],
+  [{ aktion: 'spur', platz: 1, was: 'weg', spur: 3 }, 'POST', '/maschine/spur', { platz: 1, aktion: 'weg', spur: 3 }],
+  [{ aktion: 'satz', platz: 1, satz: 'acid' }, 'POST', '/maschine/satz', { platz: 1, satz: 'acid' }],
+  [{ aktion: 'satz' }, 'GET', '/maschine/saetze', null],
+  [{ aktion: 'werkboxen' }, 'GET', '/maschine/werkboxen', null],
+  [{ aktion: 'modul', platz: 2, werk: 'acid-136-rb338' }, 'POST', '/maschine/modul', { werk: 'acid-136-rb338', platz: 2 }],
+  [{ aktion: 'klang', platz: 1, spur: 3, slices: 16 }, 'POST', '/maschine/klang', { platz: 1, spur: 3, slices: 16 }],
+  [{ aktion: 'run' }, 'GET', '/run', null],
+  [{ aktion: 'run_do', run: { do: 'set', line: '2x1 1x2' } }, 'POST', '/run', { line: '2x1 1x2', aktion: 'set' }],
 ];
 
 test('start with kette posts it', async (t) => {
@@ -99,6 +127,20 @@ test('start with kette posts it', async (t) => {
   assert.ok(!r.isError, JSON.stringify(r.content));
   assert.deepEqual(gesehen.at(-1), { methode: 'POST', pfad: '/maschine/start', quelle: 'cypher',
     koerper: { platz: 1, kette: [1, 1, 2, 3], raster: 'ende', spur: 2 } });
+});
+
+test('an agent asks for the breaks with kit {} and the tool text sends it there, to no single file', async (t) => {
+  const breaks = [{ factory: 'breaks/dust-170-a.flac', label: 'Dust Step A', bpm: 170, slices: 32, genre: 'dnb', part: 'A', feel: 'Dry.' }];
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/maschine/kits' ? [200, { standard: 'techno', kits: [], breaks }] : null));
+  const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'kit' } });
+  assert.ok(!r.isError, JSON.stringify(r.content));
+  assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad]), [['GET', '/maschine/kits']]);
+  assert.match(JSON.stringify(r.content), /Dust Step A/);
+  const w = (await c.listTools()).tools.find((x) => x.name === 'maschine');
+  for (const text of [w.description, voll(w)]) assert.match(text, /kit \{\} lists[^.]*breaks/);
+  assert.match(voll(w), /breaks\/<slug>\.flac/);
+  assert.match(w.inputSchema.properties.factory.description, /breaks\/<slug>\.flac/);
+  assert.doesNotMatch(w.description + voll(w), /two-step/);
 });
 
 test('noten aktion posts the route', async (t) => {
@@ -157,6 +199,8 @@ test('maschine: every aktion hits its route with the right body and the cypher h
   assert.deepEqual(e.raster.enum, ['1/4', '1/2', '1', 'takt', '4takte', 'ende']);
   assert.deepEqual([e.platz.minimum, e.platz.maximum, e.muster.maximum, e.spur.maximum, e.slot.maximum], [1, pultMachinePlaces, 16, 16, 16]);
   assert.deepEqual([e.wert.minimum, e.wert.maximum, e.takte.maximum], [0, 1, 64]);
+  // `rev` is two things: the project revision of `arrangement` (0 upwards, no limit) and the REV send of `kanal` (-200..0 dB)
+  assert.deepEqual([e.rev.type, e.rev.minimum, e.rev.maximum], ['number', -200, undefined]);
   for (const wort of ['rb338', 'takt16', 'next pass', 'maschine_fehlt', 'zu_viele_durchlaeufe', 'zu_viele_ereignisse', 'ki_gestoppt', 'kanal_offen',
     'deck_laeuft', 'vel 127', 'slide', 'one undo step', 'euklid', 'retrig', 'lock lane', '30 values per second']) {
     assert.ok(voll(w).includes(wort) || JSON.stringify(e).includes(wort), `description names ${wort}`);
@@ -260,6 +304,20 @@ test('maschine live: the steps of a ramp carry the number the first answer named
   const k = live(gesehen).map((x) => x.koerper.rampe);
   assert.equal(k[0], 0);
   assert.ok(k.length > 2 && k.slice(1).every((x) => x === 7), JSON.stringify(k));
+});
+
+test('maschine live with takte against a page server from before the ramp number: the ramp runs, without it', async (t) => {
+  let g = [];
+  const alt = (m, u) => (u === '/maschine/live' && 'rampe' in g.at(-1).koerper ? [400, { fehler: 'argument_unbekannt', detail: 'rampe' }] : null);
+  const { c, gesehen } = await aufbau(t, alt);
+  g = gesehen;
+  const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'live', platz: 1, spur: 1, param: 'cutoff', wert: 1, takte: 1, von: 0 } });
+  assert.ok(!r.isError, JSON.stringify(r.content));
+  await warte(900);
+  const w = live(gesehen).filter((x) => !('rampe' in x.koerper)).map((x) => x.koerper.wert);
+  assert.equal(w.length, 12);
+  assert.equal(w.at(-1), 1);
+  assert.equal(live(gesehen).length, 13, 'the one refused write and the twelve steps');
 });
 
 test('maschine live: a refused step ends the ramp', async (t) => {
@@ -370,6 +428,33 @@ test('C5 neu answers a short receipt (place, typ, tracks by machine position), n
   assert.ok(!r.isError, JSON.stringify(r.content));
   assert.deepEqual(JSON.parse(r.content[0].text), { ok: true, platz: 1, typ: 'takt16', rev: 5, gruppe_id: 'g1',
     spuren: [{ nr: 1, spur_id: 's1', name: 'M1.1' }, { nr: 2, spur_id: 's2', name: 'M1.2' }], kanal_ausgelassen: ['delay'] });
+});
+
+// The page answers every machine write with the whole project (the page draws from it): the agent gets a receipt, and what was refused comes first,
+// so no cut of a long answer can lose it.
+test('a write that answers the project is cut to a receipt; abgelehnt and its sentence come first', async (t) => {
+  const gross = { notizen: 'x'.repeat(100_000), spuren: [{ nr: 2, id: 's2', name: 'F.2', ausgang: { id: 'g1' } }, { nr: 1, id: 's1', name: 'F.1', ausgang: { id: 'g1' } }] };
+  const antworten = {
+    '/maschine/kanal': { ok: true, rev: 7, projekt: gross, kern: { regler: 'ok' }, gruppe_id: 'g1', abgelehnt: ['duck'], text: 'DUCK needs a second track' },
+    '/maschine/leeren': { rev: 8, projekt: gross, gruppe_id: 'g1' },
+    '/maschine/modul': { ok: true, rev: 9, projekt: gross, gruppe_id: 'g1', bericht: { gruppe_id: 'g1', zellen: 4 } },
+    '/maschine/befehle': { rev: 10, projekt: gross, gruppe_id: 'g1', hinweise: ['gain'] },
+  };
+  const { c } = await aufbau(t, (m, u) => (antworten[u] ? [200, antworten[u]] : null));
+  const ruf = async (a) => {
+    const r = await c.callTool({ name: 'maschine', arguments: a });
+    assert.ok(!r.isError, JSON.stringify(r.content).slice(0, 300));
+    assert.ok(r.content[0].text.length < 1000, `${a.aktion}: ${r.content[0].text.length} characters`);
+    return r.content[0].text;
+  };
+  const kanal = await ruf({ aktion: 'kanal', platz: 6, ziel: 1, duck: 0.7 });
+  assert.ok(kanal.startsWith('{"ok":true,"abgelehnt":["duck"],"text":"DUCK needs a second track"'), kanal);
+  assert.deepEqual(JSON.parse(kanal), { ok: true, abgelehnt: ['duck'], text: 'DUCK needs a second track', rev: 7, kern: { regler: 'ok' }, gruppe_id: 'g1' });
+  assert.deepEqual(JSON.parse(await ruf({ aktion: 'leeren', platz: 6 })), { ok: true, rev: 8, gruppe_id: 'g1' });
+  assert.deepEqual(JSON.parse(await ruf({ aktion: 'modul', platz: 6, werk: 'acid' })), { ok: true, rev: 9, gruppe_id: 'g1', bericht: { gruppe_id: 'g1', zellen: 4 },
+    spuren: [{ nr: 1, spur_id: 's1', name: 'F.1' }, { nr: 2, spur_id: 's2', name: 'F.2' }] });
+  assert.deepEqual(JSON.parse(await ruf({ aktion: 'befehle', platz: 6, befehle: [{ befehl: 'maschine_aendern', swing: 60 }] })),
+    { ok: true, rev: 10, gruppe_id: 'g1', hinweise: ['gain'] });
 });
 
 test('lowline: neu takes the type, the schema lists it, and the text with the bass notation is sent unchanged', async (t) => {

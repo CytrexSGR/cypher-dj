@@ -84,6 +84,8 @@ int main() {
     }
     PRUEF(anders_ohne == 0);
     CypherBk* f[8] = {};
+    PRUEF(b.frei(f) == 0);   // effect chains: the removed graph rings out until it was silent for its hold (2 s)
+    for (int k = 0; k < 400; ++k) b.block();
     PRUEF(b.frei(f) == 1);   // the removed graph comes back exactly once
     cypher_bk_frei(f[0]);
   }
@@ -129,13 +131,13 @@ int main() {
       }
       return g;
     };
-    PRUEF(cdj::MIX_BK_MASTER_ZEILE == cdj::MIX_BK_ZEILEN - 1);
+    PRUEF(cdj::MIX_BK_MASTER_ZEILE == cdj::MIX_BK_CHAIN_ZEILE - 1);   // the rows of the chain slots 2.. follow
     PRUEF(std::fabs(gewinn(cdj::MIX_BK_MASTER_ZEILE, 0.25f) - 0.25f) < 0.01f);
     PRUEF(std::fabs(gewinn(cdj::MIX_BK_MASTER_ZEILE, 1.0f) - 1.0f) < 0.01f);
     PRUEF(std::fabs(gewinn(0, 0.25f) - 0.5f) < 0.01f);   // deck/1/bk/2 is not the master knob: it stays at its 0.5
     PRUEF(std::fabs(gewinn(cdj::MIX_BK_SEND_ZEILE, 0.25f) - 0.5f) < 0.01f);
   }
-  // (e) a replacement: the old graph is freed after the blend and handed back once
+  // (e) a replacement: the old graph rings out, is freed once it was silent for its hold and handed back once
   {
     Lauf b;
     CypherBk* g1 = graph(HALB);
@@ -145,12 +147,12 @@ int main() {
     CypherBk* f[8] = {};
     PRUEF(b.frei(f) == 0);
     b.m->setze_master_graph(g2);
-    for (int k = 0; k < 4; ++k) b.block();
+    for (int k = 0; k < 400; ++k) b.block();
     int n = b.frei(f);
     PRUEF(n == 1 && f[0] == g1);
     for (int i = 0; i < n; ++i) cypher_bk_frei(f[i]);
     b.m->setze_master_graph(nullptr);
-    for (int k = 0; k < 4; ++k) b.block();
+    for (int k = 0; k < 400; ++k) b.block();
     n = b.frei(f);
     PRUEF(n == 1 && f[0] == g2);
     for (int i = 0; i < n; ++i) cypher_bk_frei(f[i]);

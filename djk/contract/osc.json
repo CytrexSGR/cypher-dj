@@ -30,7 +30,7 @@
     "lufs": "Lautheit in LUFS",
     "regler": "Wert in der Einheit des Reglers aus §1.5",
     "faktor": "dimensionsloser Faktor",
-    "anteil": "0 bis 1",
+    "anteil": "0 bis 1", "prozent": "per cent",
     "schalter": "0 oder 1",
     "code": "Aufzählung, Bedeutung unter werte",
     "nummer": "laufende Nummer (Deck, Pad, Strom, Hotcue, Takt, Teil)",
@@ -52,8 +52,8 @@
     "fx_kanal": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "master"], "template": ["<place_strip>", "master"], "notiz": "union of fx_kanal_12 and fx_kanal_3; which channel a unit takes is in the two lists below"},
     "fx_kanal_12": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "master"], "template": ["<place_strip>", "master"], "notiz": "channels of Beat FX units 1 and 2"},
     "fx_kanal_3": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1"], "template": ["<place_strip>"], "notiz": "channels of unit 3 (insert on fx/3): the four containers, never master"},
-    "graph_kanal": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "fx/3", "fx/4", "master"], "template": ["<place_strip>", "fx/3", "fx/4", "master"]},
-    "graph_platz": {"abschnitt": "5.12", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "fx/3", "fx/4", "master", "strom/2", "strom/3", "strom/5", "strom/6", "strom/7", "strom/9", "strom/10"], "template": ["<place_strip>", "fx/3", "fx/4", "master", "strom/<instrument_stream>"]},
+    "graph_kanal": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "fx/3", "fx/4", "master", "deck/1.2", "deck/1.3", "deck/1.4", "deck/2.2", "deck/2.3", "deck/2.4", "pad/1.2", "pad/1.3", "pad/1.4", "pad/2.2", "pad/2.3", "pad/2.4", "place/5.2", "place/5.3", "place/5.4", "place/6.2", "place/6.3", "place/6.4", "place/7.2", "place/7.3", "place/7.4", "place/8.2", "place/8.3", "place/8.4", "loops/1.2", "loops/1.3", "loops/1.4", "master.2", "master.3", "master.4"], "template": ["<place_strip>", "fx/3", "fx/4", "master", "<chain_slot>"]},
+    "graph_platz": {"abschnitt": "5.12", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "place/5", "place/6", "place/7", "place/8", "loops/1", "fx/3", "fx/4", "master", "strom/2", "strom/3", "strom/5", "strom/6", "strom/7", "strom/9", "strom/10", "deck/1.2", "deck/1.3", "deck/1.4", "deck/2.2", "deck/2.3", "deck/2.4", "pad/1.2", "pad/1.3", "pad/1.4", "pad/2.2", "pad/2.3", "pad/2.4", "place/5.2", "place/5.3", "place/5.4", "place/6.2", "place/6.3", "place/6.4", "place/7.2", "place/7.3", "place/7.4", "place/8.2", "place/8.3", "place/8.4", "loops/1.2", "loops/1.3", "loops/1.4", "master.2", "master.3", "master.4"], "template": ["<place_strip>", "fx/3", "fx/4", "master", "strom/<instrument_stream>", "<chain_slot>"]},
     "roll_art": {"abschnitt": "4.4", "codes": {"0": "band_schatten", "1": "puffer_keylock"}},
     "auto_ziel": {"abschnitt": "4.11", "liste": ["fader", "pan", "mute", "solo"]},
     "urteil": {"abschnitt": "4.5", "liste": ["ok"]},
@@ -277,6 +277,11 @@
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "pfad", "typ": "s", "einheit": "text", "notiz": "regulator path whose control (encoder, knob) was told its position"},
       {"name": "wert", "typ": "f", "einheit": "faktor", "bereich": [0, 1], "notiz": "the physical position of that control now (the value a bridge sent to the device); position only: no value, no holder, no event, no quittung on success"}]},
+    {"adresse": "/k/hand/shown", "typen": ",hssf", "abschnitt": "4.3", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "pfad", "typ": "s", "einheit": "text", "notiz": "regulator path whose handle a screen shows"},
+      {"name": "wert", "typ": "f", "einheit": "faktor", "bereich": [0, 1], "notiz": "the position of that handle; like /k/hand/stellung, but no device was given it, so endless encoders keep counting from their own"}]},
     {"adresse": "/k/ki/stopp", "typen": ",hs", "abschnitt": "4.7", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"}]},
@@ -310,7 +315,7 @@
     {"adresse": "/k/lernen", "typen": ",hsi", "abschnitt": "4.7", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "an", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "1 arm, 0 disarm"}]},
+      {"name": "an", "typ": "i", "einheit": "schalter", "bereich": [0, 2], "notiz": "0 disarm; 1 arm for a knob (the next CC); 2 arm for a pad or button (the next note on, or CC above 0)"}]},
     {"adresse": "/k/live/tasten", "typen": ",hsi", "abschnitt": "4.7", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
@@ -527,7 +532,16 @@
       {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": "pools.arr_tracks", "notiz": "the project track (its nr) that plays the note"},
       {"name": "ton", "typ": "i", "einheit": "note", "bereich": [0, 127], "notiz": "MIDI note number; a sampler cut plays slice i on note i"},
       {"name": "vel", "typ": "i", "einheit": "code", "bereich": [0, 127], "notiz": "velocity; 0 is the off of that note"}]},
-    {"adresse": "/k/arr/stift", "typen": ",hsiiiif", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
+    {"adresse": "/k/arr/roll", "typen": ",hsiiiddf", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": "pools.arr_tracks", "notiz": "the project track (its nr) that plays the roll"},
+      {"name": "ton", "typ": "i", "einheit": "note", "bereich": [0, 127], "notiz": "MIDI note number; one roll per track and note"},
+      {"name": "vel", "typ": "i", "einheit": "code", "bereich": [0, 127], "notiz": "velocity of the hits from now on; 0 ends the roll"},
+      {"name": "laenge_beats", "typ": "d", "einheit": "beat", "notiz": "spacing of the hits, 1/16 to 1 beat (1/64 to 1/4 note); 0 ends the roll"},
+      {"name": "ab_beat", "typ": "d", "einheit": "beat", "notiz": "grid beat of the first hit; read when the roll starts or its spacing changes"},
+      {"name": "swing", "typ": "f", "einheit": "faktor", "bereich": [0.5, 0.8], "notiz": "0.5 = straight; moves every second sixteenth of a roll at 0.25 beats"}]},
+    {"adresse": "/k/arr/stift","typen": ",hsiiiif", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "entity": "pools.arr_tracks", "notiz": "the project track (its nr) whose matrix block gets the pin"},
@@ -665,6 +679,20 @@
     {"adresse": "/e/graph_late", "typen": ",ii", "abschnitt": "5.5h", "richtung": "vom_kern", "felder": [
       {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16], "entity": "streams"},
       {"name": "blocks", "typ": "i", "einheit": "anzahl", "notiz": "blocks since the last report in which the Baukasten graph of the stream stayed silent because it was not computed in time; 20 Hz with the levels, only when there were any"}]},
+    {"adresse": "/zustand/chain", "typen": ",siiifiif", "abschnitt": "5.5i", "richtung": "vom_kern", "felder": [
+      {"name": "strip", "typ": "s", "einheit": "pfad", "notiz": "the strip of the chain: a place strip or master"},
+      {"name": "order", "typ": "i", "einheit": "nummer", "bereich": [0, 23], "notiz": "value of the row <strip>/order: the permutation of the slots as a Lehmer code, 0 = the slot order"},
+      {"name": "slot", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "chain_slots"},
+      {"name": "on", "typ": "i", "einheit": "schalter", "bereich": [0, 1]},
+      {"name": "mix", "typ": "f", "einheit": "anteil", "bereich": [0, 1]},
+      {"name": "asleep", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "the graph of the slot is not computed (silent input and output for the hold)"},
+      {"name": "leaving", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "a removed or replaced graph of the slot still rings out"},
+      {"name": "cost", "typ": "f", "einheit": "prozent", "notiz": "smoothed maximum of the thread time of the slot, per cent of the period"}]},
+    {"adresse": "/e/chain_overload", "typen": ",siff", "abschnitt": "5.5j", "richtung": "vom_kern", "felder": [
+      {"name": "strip", "typ": "s", "einheit": "pfad", "notiz": "the strip of the chain: a place strip or master"},
+      {"name": "slot", "typ": "i", "einheit": "nummer", "bereich": [1, 4], "entity": "chain_slots", "notiz": "the slot the protection switched off (<slot>/on = 0)"},
+      {"name": "cost", "typ": "f", "einheit": "prozent", "notiz": "thread time of that slot, per cent of the period"},
+      {"name": "load", "typ": "f", "einheit": "prozent", "notiz": "time of the callback that tripped the protection, per cent of the period"}]},
     {"adresse": "/zustand/spektrum", "typen": ",sis", "abschnitt": "5.5e", "richtung": "vom_kern", "felder": [
       {"name": "kanal", "typ": "s", "einheit": "pfad", "notiz": "selected source of the spectrum (mixer channel or master); sent by the net thread at 25 Hz, only while spektrum/kanal > 0"},
       {"name": "rahmen", "typ": "i", "einheit": "nummer", "notiz": "laufende Nummer des Rahmens seit der letzten Quellenwahl"},

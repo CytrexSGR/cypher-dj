@@ -33,11 +33,11 @@ test('a long set of pattern changes keeps only what can still sound, and after a
   w.bundles.length = 0;
   w.p.takt(499);   // beats 2000 to 2008: bd up to 2004, hh from there
   assert.deepEqual(w.fenster().flatMap((x) => x.evs.map((e) => e.note)), [0, 0, 0, 0, 1, 1, 1, 1]);
-  w.p.setze(hh, 3000);
+  w.p.setze(bd, 3000);   // current: bd, the one before: hh, with its change bar still ahead of a clock that starts again
   w.p.vergiss();   // the kern counts from 0 again
   w.bundles.length = 0;
   w.p.takt(0);
-  assert.deepEqual(w.fenster().flatMap((x) => x.evs.map((e) => e.note)), Array(8).fill(1), 'the current pattern, not silence or an old one');
+  assert.deepEqual(w.fenster().flatMap((x) => x.evs.map((e) => e.note)), Array(8).fill(0), 'the current pattern, not silence or an old one');
 });
 
 test('takt(0) schickt die Takte 2 und 3 (Beats 4 bis 12) lückenlos', () => {
@@ -462,4 +462,48 @@ test('the mock core takes the planer bundles with CCs and counts every CC as ins
   const quittungen = aus.filter((x) => x.adresse === '/erz/quittung').map((x) => x.werte);
   assert.ok(quittungen.length >= 2);
   assert.equal(quittungen.reduce((s, w) => s + w[4], 0), 48, 'eight notes and 40 CCs inserted (insert counter is the fifth field)');
+});
+
+test('more notes on one beat than a bundle holds: the rest is dropped and counted, the stream process does not throw', () => {
+  const w = welt();
+  w.p.setze(m('s("bd*4")'), -Infinity);
+  w.p.takt(0);
+  w.bundles.length = 0;
+  w.p.setze(m(`stack(${Array(30).fill('s("bd")').join(', ')})`), 4);
+  w.p.takt(8);
+  assert.ok(w.p.ueberzaehligNoten > 0, 'counted');
+  assert.ok(w.fenster().every((f) => f.groesse <= 1400));
+  assert.ok(w.fenster().some((f) => f.evs.length > 10), 'the notes that fit still sound');
+});
+
+// t_0bd1b391 (24 Dec 2026, live): the core came back on a new time axis without /e/neustart; the horizon stayed at beat ~146,940
+test('the clock goes back far: a pattern change sends a few windows, not every bar up to the old horizon', () => {
+  const w = welt();
+  w.p.setze(m('s("bd*4")'), -Infinity);
+  w.p.takt(36500);   // beats 146,004 to 146,012
+  w.bundles.length = 0;
+  assert.equal(w.p.clockWentBack(18.5), true);
+  w.p.takt(4);
+  const f = w.fenster();
+  assert.deepEqual([f[0].ab, f.at(-1).ab, f.at(-1).evs.length], [20, 28, 0], 'two bars, then the empty window');
+  assert.ok(f.at(-1).bis > 1e9, 'it clears whatever the old clock left in the queue of the core');
+  assert.deepEqual(f.flatMap((x) => x.evs.map((e) => e.beat)), [20, 21, 22, 23, 24, 25, 26, 27]);
+  w.bundles.length = 0;
+  w.p.setze(m('s("hh*4")'), 18.6);
+  assert.ok(w.bundles.length <= 3, `${w.bundles.length} windows after a pattern change`);
+  assert.equal(w.p.clockWentBack(18.7), false, 'told once');
+  w.bundles.length = 0;
+  w.p.takt(5);
+  assert.ok(w.fenster().every((x) => x.bis < 100), 'the clearing window goes out once');
+});
+
+test('the clock check stays quiet in normal running, also right after the longest bar became the shortest', () => {
+  const w = welt();
+  w.p.setze(m('s("bd*4")'), -Infinity);
+  assert.equal(w.p.clockWentBack(0), false, 'nothing sent yet');
+  for (let n = 0; n < 50; n++) { w.p.takt(n); assert.equal(w.p.clockWentBack(4 * n - 0.25), false); }
+  w.p.setzeTaktart(12, 200);
+  w.p.takt(17);
+  w.p.setzeTaktart(2, 204);
+  assert.equal(w.p.clockWentBack(204), false);
 });

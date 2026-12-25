@@ -4,14 +4,18 @@
 // { get(param) -> 0..1 | undefined, set(param, k), lernPfad?(param) -> control path }.
 // Pure helpers first (tested without a browser in tests/panel.test.mjs), then the DOM renderer baueFrontplatte.
 import { AKZENTE } from './panel_kopf.js';
+import { knownTitle, deviceTip } from './device_names.js';
 import { spektrumFlaeche } from './spectrum.js';
 import { anzeigeText, anzeigeWert, zeitInSekunden } from './panel_display.js';
 import { huellPunkte, lfoPunkte, filterPunkte, cutoffX, nullDbY, wtRahmen, wtGewarpt, wtLage, wtLinie, wtNull, wtTiefe } from './panel_curves.js';
 import { GLYPHEN_PFAD } from './panel_glyphen.js';
+import { stepGrid } from './panel_steps.js';
 import { skaliere, diskretWert, diskretIndex, formatiereWert, klemme01, bereichTexte } from './panel_skala.js';
 import { ruhendeSteuerungen } from './panel_wirkung.js';
 import { markenWinkel, neueSchleife } from './mod_display.js';
 import { bauer as bauerBauen } from './panel_bauer.js';
+import { passtOffen, seitenPlan, ordneSektionen, baueSprungmarken, stelleSeite, sprungZiel } from './panel_pages.js';
+import { strokeGroups } from './panel_draw.js';
 
 const WIE_BEI_REGLERN = 0.5;   // the control table starts every knob at 0.5 (core/signalbox/src/controls.cpp)
 
@@ -162,7 +166,8 @@ const SPERRE_MS = 400;   // after the last own movement incoming values wait thi
 /** Build the panel into `host`. opt: { panel, regler, adapter, dokument?, umschalter?: {text, beiKlick}, kopf?: (element, {lernen}) => void,
  *  breit?: boolean: the device page. Modules sit side by side in their rows and every knob without `scale` gets 11 ticks; without it the
  *  modules of a layout stack in one column and a scale is drawn only where the file asks for one.
- *  lernen?: {an, wartet, gelernt: Set<path>}, beiLernen?(pfad), beiVergessen?(pfad), beiSeite?(id): the page (tab) that is shown, told at build and at every switch }.
+ *  lernen?: {an, wartet, gelernt: Set<path>}, beiLernen?(pfad), beiVergessen?(pfad), beiSeite?(id): the page that is chosen, told at build and at every switch,
+ *  beobachter?: ResizeObserver (tests) }. A host at least OFFEN_AB wide shows every page at once (panel_pages.js), its pages being jump marks; narrower, they are tabs.
  *  MIDI learn: with `lernen.an` (and an adapter that has lernPfad) a click on a control calls beiLernen(adapter.lernPfad(param)) instead of moving it,
  *  a right click calls beiVergessen(pfad). A control addresses ONE path: for xy that is the x parameter. Cells carry `fp-gelernt` (path assigned) and
  *  `fp-wartet` (path armed). `kopf` hears {lernen: bool}: whether the header should offer a LEARN toggle.
@@ -260,13 +265,13 @@ export function baueFrontplatte(host, opt) {
   // a parameter the adapter blocks (a macro drives it): its control is greyed, shows adapter.get() (the macro value) and sends nothing
   const gesperrtP = (nr) => adapter.gesperrt?.(nr) === true;
   const sperrZellen = [];       // [{ zelle, nrs }]: the cells that show the blocked state
-  const setze = (nr, v) => {
+  const setze = (nr, v, how) => {
     if (lernAn() || gesperrtP(nr)) return;   // learn mode and blocked parameters: controls do not move
     const w = klemme01(v);
     gesperrt[nr] = Math.max(gesperrt[nr] ?? 0, jetzt() + SPERRE_MS);
     if (w === k[nr]) return;
     k[nr] = w;
-    adapter.set(nr, w);
+    adapter.set(nr, w, how);
     zeige();
   };
   // End of a gesture (pointer up, key up, wheel idle, click, double click): an adapter with `ende` gets one call and may send what the gesture collected.
@@ -324,6 +329,12 @@ export function baueFrontplatte(host, opt) {
     });
     e0.addEventListener('pointermove', (e) => {
       if (!st || fremder(st, e)) return;
+      if (o.zeichne && !e.shiftKey && !fein()) {   // a drawn row: the pointer's place is the value (shift drags the grabbed one finely)
+        o.zeichne(e);
+        st = { ...st, x: e.clientX, y: e.clientY, t: jetzt() };
+        roh = k[o.nr];
+        return;
+      }
       const dz = o.achse === 'y' ? st.y - e.clientY : e.clientX - st.x;
       st = { ...st, x: e.clientX, y: e.clientY, t: jetzt() };
       roh += dz / (o.px() * (e.shiftKey || fein() ? REGLER_FEIN : 1));
@@ -466,14 +477,17 @@ export function baueFrontplatte(host, opt) {
     modBilder.push({ nrs: refs.map(nrVon).filter((n) => n !== undefined), stand: '', zeichne: (w) => linie.setAttribute('d', w ? pfad(w) : '') });
   };
   const aufraeumen = [];       // what zerstoere() lets go of (a running wheel gesture of the patch field)
-  const alleSeiteId = (panel.pages ?? []).find((p) => p.all === true && opt.breit)?.id ?? null;   // the page that shows every section (only in a wide host)
+  let offen = passtOffen(host, opt.breit);   // every page lies open (a wide host), else the pages are tabs
+  const breit = !!opt.breit || (offen && (panel.pages ?? []).length > 1);   // modules side by side
+  const alleSeiteId = (panel.pages ?? []).find((p) => p.all === true && breit)?.id ?? null;   // the page that shows every section (only in a wide host)
   let seite;                   // the page in front (id)
   const zellenVonId = new Map(), titelVon = new Map(), namenVon = new Map();   // control id -> cell, section id -> title element, cell -> its label element (jacks go there)
   let matrixKabel = null;      // set by the matrix control: (aufbau) => void, called once the plate stands; kabelSeite() follows the page
   let kabelSeite = () => {};
+  let beobachter = null;
   const bauer = bauerBauen({   // the control builders live in panel_bauer.js; what they assign here goes through the setters
     d, opt, host, regler, adapter, parameter, k, alle, zeiger, el, jetzt, lernAn, modKnoepfe, modMarken, modKurve, modSchleife, zeige, gesperrtP, setze, fertig, halte, besetzt, fein, fremder, tippErkennung, ziehbar, beschrifte, glyphe, aria, lernHaken, skala, K_B, K_H, K_RAND, pfadVon, echterWert, kurve, aufraeumen, alleSeiteId, zellenVonId, titelVon, namenVon, parameterVon, SKALA_STRICHE, bogenPfad, KNOB_START, KNOB_BOGEN, knobWinkel, punkt, wertText, vorgabeK, schalterAn, STEHEN_MS, REGLER_FEIN, TIPP_PX, vorgabeXY, tastenSchritt, HEBEL_GRENZEN, hebelWeg, hebelBereich, WIE_BEI_REGLERN, feldZone, STIFT_N, stiftWert, stiftSatz, stiftGroesse, STIFT_ZIEH_PX, stiftRunde, STIFT_KLICK, STIFT_RAD, RAD_MS, KABEL_FARBEN,
-    seite: () => seite, setzeMatrixKabel: (f) => { matrixKabel = f; }, setzeKabelSeite: (f) => { kabelSeite = f; }, kabelSeite: () => kabelSeite(),
+    seite: () => seite, setzeMatrixKabel: (f) => { matrixKabel = f; }, setzeKabelSeite: (f) => { kabelSeite = f; }, kabelSeite: () => kabelSeite(), strokes: strokeGroups(setze),
     kabelSchluessel: `cdj.panel.kabel.${panel.geraet?.graph ?? panel.title ?? ''}`,   // localStorage key of the CABLES toggle, one per device
   });
 
@@ -481,7 +495,9 @@ export function baueFrontplatte(host, opt) {
   platte = el('div', 'frontplatte');
   if (AKZENTE.includes(panel.akzent)) platte.dataset.akzent = panel.akzent;   // whitelist: the colour comes from panel.css tokens, never from the file
   const kopf = el('div', 'fp-kopf');
-  kopf.append(el('b', 'fp-titel', panel.title ?? panel.geraet?.graph ?? ''));
+  const graph = panel.geraet?.graph, titel = el('b', 'fp-titel', knownTitle(graph) ?? panel.title ?? graph ?? '');
+  if (graph) titel.title = deviceTip(graph);
+  kopf.append(titel);
   if (opt.umschalter) {
     const u = el('button', 'fp-umschalter tb tb-klein', opt.umschalter.text);
     u.type = 'button';
@@ -492,6 +508,7 @@ export function baueFrontplatte(host, opt) {
   if (opt.kopf) { const kz = el('div', 'fp-kopfpresets'); platte.append(kz); opt.kopf(kz, { lernen: kannLernen }); }   // the preset header (public/panel_kopf.js) above the sections
   const koerper = el('div', 'fp-koerper');
   const modulMode = !!panel.layout?.rows;
+  const holdNotes = [];   // [{ note, cells }]: learning a held switch says where a pad that sends notes goes
   const baueSektion = (s) => {
     const sek = el('section', modulMode ? 'fp-sektion fp-modul' : 'fp-sektion');
     sek.dataset.sektion = s.id;
@@ -499,6 +516,8 @@ export function baueFrontplatte(host, opt) {
     const gitter = el('div', 'fp-gitter');
     gitter.style.setProperty('--spalten', String(s.cols ?? Math.min(4, s.controls.length)));
     if (modulMode) sek.style.setProperty('--spalten', String(s.cols ?? Math.min(4, s.controls.length)));   // the row sizes its modules by this
+    const grid = s.stepgrid ? stepGrid({ d, opt, el, k, zeiger, setze, fertig, lernAn, lernHaken, parameterVon, alle, aufraeumen }, s, gitter) : null;   // panel_steps.js
+    if (grid) sek.classList.add('fp-stepsektion');
     for (const c of s.controls) {
       const zelle = el('div', 'fp-zelle');
       zelle.dataset.typ = c.type;
@@ -507,7 +526,8 @@ export function baueFrontplatte(host, opt) {
       if (parameterVon(c)[0] !== undefined) zelle.dataset.param = parameterVon(c)[0];   // the device window marks the cell of a knob a controller drives (device_window.js)
       if (c.span) zelle.style.gridColumn = `span ${c.span}`;
       if (c.type === 'matrix') sek.classList.add('fp-matrixsektion');   // the section takes the room of the field (panel.css)
-      bauer[c.type]?.(c, zelle);
+      if (c.draw) sek.classList.add('fp-drawsektion');   // a row of bars stands side by side in narrow columns (panel.css)
+      (grid ?? bauer)[c.type]?.(c, zelle);
       const lernNr = parameterVon(c)[0];
       if (kannLernen && lernNr !== undefined) markiert.push({ zelle, nr: lernNr });
       if (parameterVon(c).length) sperrZellen.push({ zelle, nrs: parameterVon(c) });
@@ -515,62 +535,54 @@ export function baueFrontplatte(host, opt) {
       gitter.append(zelle);
     }
     sek.append(gitter);
+    grid?.finish(sek);
+    if (kannLernen && s.controls.some((c) => c.hold)) {
+      const note = el('p', 'fp-holdnote', 'Move a button now. A pad that sends notes is not caught here: assign it in CONTROLLERS (click the pad, pick this hold).');
+      note.hidden = true;
+      sek.append(note);
+      holdNotes.push({ note, cells: s.controls.filter((c) => c.hold).map((c) => zellenVonId.get(c.id)) });
+    }
     return sek;
   };
   const sektionen = new Map(panel.sections.map((s) => [s.id, baueSektion(s)]));   // built once; rows only place them
-  const seiten = (panel.pages ?? []).filter((p) => !p.all || opt.breit);   // the page that shows everything only where there is room for it
-  const seiteVon = new Map(panel.sections.map((s) => [s.id, s.page ?? seiten[0]?.id]));
-  const reihen = [];   // [{ el, ids }]
-  if (modulMode) {
-    const benannt = new Set(panel.layout.rows.flat());
-    const zeilen = panel.layout.rows.map((r) => [...r]);
-    const rest = panel.sections.map((s) => s.id).filter((id) => !benannt.has(id));
-    if (rest.length) zeilen.push(rest);   // sections the layout does not name follow in a last row
-    for (const ids of zeilen) {
-      const r = el('div', 'fp-reihe');
-      ids.forEach((id, i) => { const m = sektionen.get(id); if (i > 0) m.classList.add('fp-teiler'); r.append(m); });
-      // the voices of a device (ids with one stem and a number: voice1..voice4, v1..v4; four or more in a row, one column count): the row is a grid of equal cells, so a voice
-      // that wraps alone onto a new line keeps the width and the knob grid of its neighbours instead of growing across the whole row (panel.css .fp-gleich). Other rows stay flex.
-      const sp = new Set(ids.map((id) => { const s = panel.sections.find((x) => x.id === id); return s ? String(s.cols ?? Math.min(4, s.controls.length)) : ''; }));
-      const staemme = new Set(ids.map((id) => /^(.*\D)?\d+$/.test(id) ? id.replace(/\d+$/, '') : null));
-      if (ids.length >= 4 && sp.size === 1 && !sp.has('') && staemme.size === 1 && !staemme.has(null)) { r.classList.add('fp-gleich'); r.style.setProperty('--spalten', [...sp][0]); }
-      reihen.push({ el: r, ids });
-      koerper.append(r);
-    }
-  } else for (const sek of sektionen.values()) koerper.append(sek);
+  const seiten = (panel.pages ?? []).filter((p) => !p.all || breit);   // the page that shows everything only where there is room for it
+  const plan = seitenPlan(panel, seiten);
+  const { reihen, gruppen } = ordneSektionen({ panel, plan, sektionen, koerper, el, beiKopf: (id) => zeigeSeite(id, true) });
+  const marken = baueSprungmarken({ seiten, el, beiKlick: (id) => zeigeSeite(id, true) });
   seite = seiten[0]?.id;
-  const tabs = [];
-  const zeigeSeite = (id) => {
+  const stelle = () => {
+    platte.classList.toggle('fp-offen', offen && seiten.length > 1);
+    platte.classList.toggle('fp-eng', offen && seiten.length > 1);
+    stelleSeite({ id: seite, offen, seiten, alleSeiteId, plan, sektionen, reihen, gruppen, tabs: marken.tabs, platte });
+    kabelSeite();
+  };
+  /** Chooses page `id`; `springen`: bring its group into sight (a jump mark or a controller, not the build). */
+  function zeigeSeite(id, springen = true) {
     if (!seiten.some((p) => p.id === id)) return;
     seite = id;
-    const alle = id === alleSeiteId;   // the page with `all` shows every section and every row
-    for (const [sid, sek] of sektionen) sek.classList.toggle('fp-aus', !alle && seiteVon.get(sid) !== id);
-    for (const r of reihen) r.el.classList.toggle('fp-aus', !alle && r.ids.every((sid) => seiteVon.get(sid) !== id));
-    platte.classList.toggle('fp-schrank', alle);
-    tabs.forEach((t, i) => { const an = seiten[i].id === id; t.setAttribute('aria-selected', String(an)); t.classList.toggle('an', an); });
-    kabelSeite();
+    stelle();
     try { opt.beiSeite?.(id); } catch { /* the listener's business */ }   // the page in front, also the first one (a controller that follows takes the mapping of the page)
-  };
-  if (seiten.length) {
-    const leiste = el('div', 'fp-seiten');
-    leiste.setAttribute('role', 'tablist');
-    for (const p of seiten) {
-      const t = el('button', 'fp-seite', p.title);
-      t.type = 'button';
-      t.setAttribute('role', 'tab');
-      t.addEventListener('click', () => zeigeSeite(p.id));
-      tabs.push(t);
-      leiste.append(t);
-    }
-    platte.append(leiste);
-    zeigeSeite(seite);
+    if (offen && springen) sprungZiel(id, { gruppen, sektionen, plan })?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
-  if (opt.breit) platte.classList.add('fp-breit');
+  if (marken.el) { platte.append(marken.el); zeigeSeite(seite, false); }
+  if (breit) platte.classList.add('fp-breit');
+  if (seiten.length > 1) platte.classList.add('fp-mit-seiten');   // a floating window gives such a plate the width of the screen (dock/dock.css)
   if (modulMode) platte.classList.add('fp-mit-reihen');
   platte.append(koerper);
   host.append(platte);
   matrixKabel?.({ platte, sektionen });   // jacks and the cable overlay of the patch field, now that every section and control stands
   kabelSeite();
+  const neuMessen = () => {
+    if (!seiten.length || !(host.clientWidth > 0) || passtOffen(host, opt.breit) === offen) return;
+    offen = !offen;
+    stelle();
+  };
+  neuMessen();   // a host that takes its width from the plate (a floating window) knows it only now
+  const Beobachter = opt.beobachter ?? d.defaultView?.ResizeObserver;
+  if (Beobachter && seiten.length) {
+    beobachter = new Beobachter(neuMessen);
+    beobachter.observe(host);
+  }
   const markiere = () => {
     platte.classList.toggle('fp-lernmodus', lernAn());
     for (const m of markiert) {
@@ -578,6 +590,7 @@ export function baueFrontplatte(host, opt) {
       m.zelle.classList.toggle('fp-gelernt', lern.gelernt.has(p));
       m.zelle.classList.toggle('fp-wartet', lern.wartet !== null && lern.wartet === p);
     }
+    for (const h of holdNotes) h.note.hidden = !h.cells.some((z) => z.classList.contains('fp-wartet'));
   };
   markiere();
   zeige();
@@ -595,16 +608,17 @@ export function baueFrontplatte(host, opt) {
       zeige();
     },
     werte() { return { ...k }; },
-    /** Shows the modules of page `id` (pages of the panel file); an unknown id changes nothing. */
+    /** Chooses page `id` (pages of the panel file): open, its group is marked and brought into sight; narrow, only its modules show. An unknown id changes nothing. */
     zeigeSeite,
-    /** Whether the page in front is the one with `all` (the Cabinet): it shows every module, so a controller program of another page has nothing to turn to. */
-    zeigtAlles: () => alleSeiteId !== null && seite === alleSeiteId,
+    /** Whether a controller program of another page must leave the panel alone: a narrow view on the page with `all` (the Cabinet) would hide modules. Open, the program moves the mark. */
+    zeigtAlles: () => !offen && alleSeiteId !== null && seite === alleSeiteId,
     /** stand = {an?, wartet, gelernt}: re-marks the controls without rebuilding; an absent `an` keeps the mode. */
     setzeLernen(stand) {
       lern = { an: stand?.an ?? lern.an, wartet: stand?.wartet ?? null, gelernt: stand?.gelernt ?? new Set() };
       markiere();
     },
     zerstoere() {
+      beobachter?.disconnect?.();
       modSchleife?.aus();
       for (const f of aufraeumen.splice(0)) f();
       if (radTimer !== null) { clearTimeout(radTimer); radTimer = null; fertig(); }

@@ -150,7 +150,20 @@ def test_reader_accepts_schema_2_and_names_schema_2_keys_in_schema_1(tmp_path):
     assert ablage.pruefe_kit(_kit(tmp_path / "s1")) is None
     grund = ablage.pruefe_kit(_kit(tmp_path / "alt", lambda j: j["klaenge"][0].update(choke=2)))
     assert grund is not None and "choke" in grund
-    assert ablage.pruefe_kit(_kit(tmp_path / "s3", schema=3)) is not None
+    assert ablage.pruefe_kit(_kit(tmp_path / "s4", schema=4)) is not None
+
+
+def test_reader_accepts_a_kit_the_owner_edited_in_the_studio(tmp_path):
+    """The sampler writes schema 3 (pad defaults, humanize, groups): an update must keep such a starter kit and not call it damaged."""
+    def edited(j):
+        j["klaenge"][0].update(halbton=-2, choke=1)
+        j["klaenge"][1].update(ton=0.4)
+        j.update(humanize_ms=3, gruppen=[])
+    assert ablage.pruefe_kit(_kit(tmp_path / "s3", edited, schema=3)) is None
+    kit = _kit(tmp_path / "kits" / "starter-808", edited, schema=3)
+    before = (kit / "kit.json").read_bytes()
+    assert kits.baue_kits(tmp_path / "kits", nur=("starter-808",)) == {"starter-808": "behalten"}
+    assert (kit / "kit.json").read_bytes() == before
 
 
 @pytest.mark.parametrize("aendere", [

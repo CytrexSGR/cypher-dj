@@ -6,6 +6,7 @@ import { baueAbschnitt, holeAbschnitt } from './abschnitt.js';
 import { bestaetige } from '../dock/bestaetigen.js';
 import { routeFuerDatei, echterSender } from './einwurf.js';
 import { zaehlText } from '../format_text.js';
+import { deviceShort } from '../device_names.js';
 
 const KOPF = { audio: 'AUDIO', midi: 'MIDI', take: 'TAKES', export: 'EXPORTS', stem: 'STEMS', bounce: 'BOUNCES', resample: 'RESAMPLES', instrument: 'INSTRUMENTS', kit: 'KITS', preset: 'PRESETS' };
 
@@ -24,7 +25,7 @@ export function projektZeilen(d) {
   for (const [art, liste] of [['export', d.exporte], ['stem', d.stems], ['bounce', d.bounces], ['resample', d.resamples]]) {
     for (const e of liste ?? []) z.push({ art, text: e.datei, datei: e.datei, zusatz: (e.zeit ?? '').slice(0, 16).replace('T', ' ') });
   }
-  for (const i of d.instrumente ?? []) z.push({ art: 'instrument', text: i.spur_name, zusatz: i.geraet, spur_id: i.spur_id });
+  for (const i of d.instrumente ?? []) z.push({ art: 'instrument', text: i.spur_name, zusatz: i.geraet?.startsWith('bk:') ? deviceShort(i.geraet.slice(3)) : i.geraet, spur_id: i.spur_id });
   for (const k of d.kits ?? []) z.push({ art: 'kit', text: k });
   for (const p of d.presets ?? []) z.push({ art: 'preset', text: p });
   return z;

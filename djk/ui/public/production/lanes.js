@@ -2,7 +2,7 @@
 // formula as the core arr_auto.h and the server project/lane.ts, bound by core/tests/data/lane_ref.json), the drawing path, hit testing, and the limits
 // of a drag. The gestures live in lanes_operation.js.
 import { posVonDb, dbVonPos } from './fader_curve.js';
-import { ARTEN, parameterNamen, parameterVon, parameterLabel, makroFaehig, gemapptVon, hostName, bkKnopfName } from './inserts.js';
+import { ARTEN, parameterNamen, parameterVon, parameterLabel, makroFaehig, gemapptVon, hostName, bkKnopfName, bkKnoepfe } from './inserts.js';
 import { klemme } from '../util.js';
 export const LANE_HOEHE = 48;
 export const WERT_MIN = -200, WERT_MAX = 6;          // project limits of the fader (dB); -200 is mute
@@ -99,9 +99,18 @@ export function kettenZieleVon(strang) {
   const aus = new Map();
   (strang?.inserts ?? []).forEach((st, pos) => {
     if (st.art === 'host') return;
-    for (const name of parameterNamen(st.art)) {
+    const knoepfe = st.art === 'bk' ? bkKnoepfe(st.graph).map((nr) => `k${nr}`) : null;   // a Baukasten effect: only the knobs its graph has
+    for (const name of knoepfe ?? parameterNamen(st.art)) {
       const q = parameterVon(st.art, name);
-      if (makroFaehig(q)) aus.set(`insert.${st.id}.${name}`, { ...kettenAnzeige(q, `${ARTEN[st.art].kurz} ${pos + 1} · ${parameterLabel(st.art, name)}`), insert: st.id, param: name });
+      if (!makroFaehig(q)) continue;
+      const d = { ...kettenAnzeige(q, `${ARTEN[st.art].kurz} ${pos + 1} · ${parameterLabel(st.art, name)}`), insert: st.id, param: name };
+      // a named knob reads "Mix · Fx 1" (the name first: the lane head is narrow); the name is looked up on every read, it may load after the project
+      if (knoepfe) {
+        const nr = Number(name.slice(1)), ohne = d.label;
+        Object.defineProperty(d, 'label', { enumerable: true, get: () => (bkKnopfName(st.graph, nr) === `Knob ${nr}` ? ohne
+          : `${bkKnopfName(st.graph, nr)} · ${ARTEN.bk.kurz} ${pos + 1}`) });
+      }
+      aus.set(`insert.${st.id}.${name}`, d);
     }
   });
   if (strang?.rack) for (let m = 1; m <= 4; m++) aus.set(`rack.m${m}`, kettenAnzeige({ min: 0, max: 1, einheit: '' }, `Macro ${m}`));
@@ -319,8 +328,13 @@ export const gezeigteLane = (spur, wahl) => laneFuer(spur, wahl) ?? faderLane(sp
 // 1.12 slice 6: then the chain targets of the track's own stages and rack that have no lane and are not driven by a macro (one writer per parameter)
 // the chain part alone: the targets of the strand's own stages and rack that have no lane and are not driven by a macro
 const freieKettenZiele = (strang) => [...kettenZieleVon(strang)].filter(([z, d]) => !laneFuer(strang, z) && (d.insert === undefined || gemapptVon(strang, d.insert, d.param) === null)).map(([z]) => z);
+// a Baukasten track offers only the knobs its graph has (a lane on another one still shows and plays, it is only not offered)
+const gibtEs = (spur, z) => {
+  const m = /^geraet\.k(\d+)$/.exec(z);
+  return !m || bkKnoepfe(spur.geraet?.graph).includes(Number(m[1]));
+};
 export const freieZiele = (spur) => [
-  ...ZIELE.filter((z) => !laneFuer(spur, z) && (!istGeraetZiel(z) || passtGeraetZiel(z, spur))),
+  ...ZIELE.filter((z) => !laneFuer(spur, z) && (!istGeraetZiel(z) || (passtGeraetZiel(z, spur) && gibtEs(spur, z)))),
   ...freieKettenZiele(spur),
   ...sendZieleVon(spur).filter((z) => !laneFuer(spur, z)),   // one per existing send that has no lane yet (a lane needs the send, the server refuses it otherwise)
 ];

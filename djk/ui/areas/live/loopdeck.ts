@@ -135,6 +135,7 @@ export class LoopdeckBereich {
   // start, and the model no longer knows the length of a voice whose cell was swapped under it
   private readonly starts = new Map<string, Start[]>();
   private readonly tauschKette = new Map<string, Promise<unknown>>();   // track id -> the swap in flight
+  private readonly cellLoads = new Map<string, number>();   // "track:row" -> number of the newest load that named this cell
   private readonly lauscher: ((spurId: string, lauf: Lauf | null) => void)[] = [];
   private readonly ctx: BereichKontext;
   private readonly zugang: ProjZugang;
@@ -419,10 +420,12 @@ export class LoopdeckBereich {
     const m = new Map(spuren.map((s, i) => [s.id, i + 1]));
     return (id) => m.get(id)!;
   }
-  // Stops the given tracks at `ab`. A track without any cell is unknown to the core's launcher (spur_bereich): nothing can play there, so nothing is sent.
+  // A track the core's launcher knows: it holds a cell, or a loop from before its last cell went away (a set without a cell on it) still plays or waits there.
+  private known(s: Spur): boolean { return (s.zellen ?? []).some((z) => z && !istHalten(z)) || this.plays(s); }
+  // Stops the given tracks at `ab`. Any other track is unknown to the launcher (spur_bereich): nothing can play there, so nothing is sent.
   // One refused track is listed in abgelehnt; when every track that was sent is refused it throws the first refusal.
   async spurStoppen(spuren: Spur[], ab: number, quelle: Quelle): Promise<{ gestoppt: string[]; abgelehnt: { spur_id: string; grund: string }[] }> {
-    const ziel = spuren.filter((s) => (s.zellen ?? []).some((z) => z && !istHalten(z)));
+    const ziel = spuren.filter((s) => this.known(s));
     const r = await this.ergebnisse(ziel.map((s) => this.sendeStopp(quelle, s, ab)), ziel.map((s) => s.id));
     const nein = new Set(r.abgelehnt.map((x) => x.spur));
     return { gestoppt: ziel.map((s) => s.id).filter((id) => !nein.has(id)), abgelehnt: r.abgelehnt.map((x) => ({ spur_id: x.spur, grund: x.grund })) };
@@ -451,7 +454,7 @@ export class LoopdeckBereich {
     for (const ende = Date.now() + (this.o.tauschWarteMs ?? 2000); offen() && Date.now() < ende;) await new Promise((r) => setTimeout(r, 25));
   }
   // Row `zeile` of the given tracks at one `ab`: a filled cell starts, an empty one stops its track, a hold slot gets nothing (gehalten). A cell that is not
-  // decoded yet is skipped like an empty one (its track stops, `laedt` lists it); a track without any cell is unknown to the launcher and gets nothing.
+  // decoded yet is skipped like an empty one (its track stops, `laedt` lists it); a track the launcher does not know (`known`) gets nothing.
   // Refusals of single tracks are listed in `abgelehnt`; when every command that was sent is refused it throws the first one.
   async zeileStarten(spuren: Spur[], zeile: number, ab: number, quelle: Quelle): Promise<{ gestartet: string[]; gestoppt: string[]; gehalten: string[];
     laedt: string[]; abgelehnt: { spur_id: string; grund: string }[] }> {
@@ -461,7 +464,7 @@ export class LoopdeckBereich {
       if (z && istHalten(z)) { gehalten.push(s.id); return []; }
       if (z && !this.laedt(this.sicht(z))) { start.push(s.id); return [this.sendeStart(quelle, s, zeile, ab, 0)]; }
       if (z) laedt.push(s.id);
-      if (!(s.zellen ?? []).some((c) => c && !istHalten(c))) return [];   // no cell at all: unknown to the launcher, nothing to stop
+      if (!this.known(s)) return [];   // nothing to stop
       stopp.push(s.id); return [this.sendeStopp(quelle, s, ab)];
     });
     const gesendet = [...start, ...stopp].sort((a, b) => spuren.findIndex((s) => s.id === a) - spuren.findIndex((s) => s.id === b));
@@ -566,6 +569,10 @@ export class LoopdeckBereich {
     await this.container(wer);
     const vorher = this.zugang.offen()!;
     this.waehleZiel(this.brauche().player, tracks, zelle);   // a full player is known before any audio is written
+    // a named cell takes the newest load, whichever source arrives first (without a row the free cell is chosen after the wait)
+    const cell = tracks.length === 1 && zelle !== undefined ? `${tracks[0]}:${zelle}` : null;
+    const mine = cell === null ? 0 : (this.cellLoads.get(cell) ?? 0) + 1;
+    if (cell !== null) this.cellLoads.set(cell, mine);
     const dep: LadeAbhaengig = { loopOrdner: this.o.loopOrdner, modulBasis: this.o.modulBasis, katalogLoop: this.o.katalogLoop,
       deckLoop: this.o.deckLoop, seqRender: this.o.seqRender, zugang: this.zugang, ...(abbruch ? { abbruch } : {}) };
     const zuLang = (f: number): void => { if (f > LOOP_MAX_FRAMES) throw new LoopFehler(409, 'zu_lang'); };
@@ -579,6 +586,7 @@ export class LoopdeckBereich {
       // the state after the await: the target is chosen on it and nothing awaits up to the command
       const o = this.zugang.offen();
       if (!o || o.slug !== vorher.slug || !o.projekt.live) throw new LoopFehler(409, 'projekt_gewechselt', 'The live container changed while the audio was written.');
+      if (cell !== null && this.cellLoads.get(cell) !== mine) throw new LoopFehler(409, 'superseded', 'A newer load into this cell replaced this one.');
       const { player, spuren } = this.brauche();
       const z = this.waehleZiel(player, tracks, zelle);
       const zellenwert = { name: geladen.name, farbe: ((z.track - 1) * HALF_TRACKS + (z.zelle - 1)) % LOOP_FARBEN, art: geladen.art, sha256: geladen.sha256,

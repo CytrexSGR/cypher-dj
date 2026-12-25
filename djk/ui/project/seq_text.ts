@@ -12,9 +12,10 @@
 // Cell numbers in messages count from 0, like the cells of the logic.
 //
 // Grammar notes (the spec fixes the first three; the rest is the reader's decision):
-//  - head `folge <name> [<instrument>] [<length>]`: a name with spaces is in double quotes; instrument `bk:<graph>`, `kit:<kit>`, `rb338`; length `2bar`,
-//    `3/4bar`, `6b`. For a pattern that exists, instrument and length are optional: another length acts like the pattern length control, another
-//    instrument is refused.
+//  - head `folge <name> [<instrument>] [<length>]`: a name with spaces is in double quotes; instrument `bk:<graph>`, `kit:<kit>`, `rb338`, `ext:<device>`
+//    (hardware; quoted as a whole when the device name has spaces); length `2bar`, `3/4bar`, `6b`.
+//    For a pattern that exists, instrument and length are optional: another length acts like the pattern length control, another instrument is
+//    refused.
 //  - a `werte` line on an envelope target may end in `je <length>` (the own length of the envelope, like `kurve`); `werte vel` and `werte len` (with
 //    `@<lane id>` when the pattern has several note lanes) are fields of the notes of a note lane and are merged into its cells.
 //  - `kurve <target> <shape> <from> <to> [stufen N] [saat N] [je <length>]` or `kurve <target> punkte <beat>:<value>[@s|@sprung] ... [je <length>]`.
@@ -22,6 +23,7 @@
 import { fuehreListeAus, BefehlFehler } from './commands.ts';
 import { seqFolgen, seqRegion } from './seq.ts';
 import { liveBeats, takteProLive } from './taktart_live.ts';
+import { EXTERN_PREFIX, istExtern } from './external.ts';
 import type { Geraet, MidiClip, Projekt, Spur } from './model.ts';
 import {
   SeqFehler, abgeleiteteZeilen, folgeSicht, kurveBefehle, formPunkte, laengeBefehle, musterLaenge, neueZeilenId, zeileBefehle, zeilenSetzenBefehle,
@@ -54,7 +56,7 @@ const NOTEN_NAME = /^([a-gA-G])([#b]?)(-?\d+)$/;
 const SEMITON: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
 const ZAHL = /^-?(\d+\.?\d*|\.\d+)$/;
 const LAENGE = /^(\d+(?:\.\d+)?)(bar|b)$|^(\d+)\/(\d+)bar$/;
-const INSTRUMENT = /^(bk:[a-z0-9_-]{1,32}|kit:[a-z0-9_-]{1,32}|rb338|surge|plugin|rack|none)$/i;
+const INSTRUMENT = /^(bk:[a-z0-9_-]{1,32}|kit:[a-z0-9_-]{1,32}|ext:[^"]{1,40}|rb338|surge|plugin|rack|none)$/i;
 const FORMEN_TEXT = ['sinus', 'dreieck', 'saege', 'saege_ab', 'rechteck', 'rampe', 'zufall'];
 const EPS = 1e-9;
 
@@ -65,14 +67,18 @@ export function geraetText(g: Geraet | undefined): string {
   if (g?.art === 'intern') return g.name === 'bk' ? `bk:${g.graph}` : g.name === 'kit' ? `kit:${g.kit}` : 'rb338';
   if (g?.art === 'wirt') return g.name === 'surge' ? 'surge' : 'plugin';
   if (g?.art === 'rack') return 'rack';
+  if (istExtern(g)) return EXTERN_PREFIX + g.device;
   return 'none';
 }
-// `bk:<graph>`, `kit:<kit>`, `rb338` as the device a new pattern gets (what seq_folge_neu takes); other instruments are not made from text.
+// `bk:<graph>`, `kit:<kit>`, `rb338`, `ext:<device>` as the device a new pattern gets (what seq_folge_neu takes); other instruments are not made from text.
 export function geraetVonText(t: string): Geraet {
+  if (t.toLowerCase().startsWith(EXTERN_PREFIX) && t.length > EXTERN_PREFIX.length) {
+    return { art: 'external', device: t.slice(EXTERN_PREFIX.length), parameter: {} } as Geraet;
+  }
   const x = /^(bk|kit):(.+)$/i.exec(t);
   if (x) return (x[1].toLowerCase() === 'bk' ? { art: 'intern', name: 'bk', graph: x[2], parameter: {} } : { art: 'intern', name: 'kit', kit: x[2] }) as Geraet;
   if (t.toLowerCase() === 'rb338') return { art: 'intern', name: 'rb338', parameter: {} } as Geraet;
-  throw new SeqFehler('argument_ungueltig', `instrument ${t}: a pattern is made with bk:<graph>, kit:<kit> or rb338`);
+  throw new SeqFehler('argument_ungueltig', `instrument ${t}: a pattern is made with bk:<graph>, kit:<kit>, rb338 or ext:<device>`);
 }
 
 function zahlText(x: number, stellen: number): string {
@@ -126,7 +132,7 @@ function zielText(ziel: string): string {
 
 // The pattern as text: head and every lane of the clip (explicit and derived, ids as the page shows them). A pattern without a clip is its head.
 export function schreibeFolgeText(spur: Spur, clip: MidiClip | null, info: FolgeInfo, proTakt = 4): string {
-  const kopf = `folge ${namenText(spur.name)}  ${geraetText(spur.geraet)}  ${laengeTextTakt(musterLaenge(clip), proTakt)}`;
+  const kopf = `folge ${namenText(spur.name)}  ${namenText(geraetText(spur.geraet))}  ${laengeTextTakt(musterLaenge(clip), proTakt)}`;
   if (!clip) return kopf;
   const sicht = folgeSicht(spur, clip, info);
   const zeilen = sicht.zeilen.map((z: any) => {
@@ -244,7 +250,7 @@ export function leseFolgeText(text: string, proTakt = 4): GeparsteFolge[] | Urte
       for (const x of w.slice(2)) {
         if (INSTRUMENT.test(x.t) && kopf.instrument === null) kopf.instrument = x.t;
         else if (laengeVon(x.t, proTakt) !== null && kopf.beats === null) kopf.beats = laengeVon(x.t, proTakt) as number;
-        else return vorLane(`pattern ${name}: ${x.t} is neither an instrument (bk:<graph>, kit:<kit>, rb338) nor a length (2bar, 3/4bar, 6b)`);
+        else return vorLane(`pattern ${name}: ${x.t} is neither an instrument (bk:<graph>, kit:<kit>, rb338, ext:<device>) nor a length (2bar, 3/4bar, 6b)`);
       }
       const maxBeats = Math.max(64, liveBeats(proTakt));
       if (kopf.beats !== null && (!(kopf.beats >= 0.125) || kopf.beats > maxBeats || Math.abs(kopf.beats * 8 - Math.round(kopf.beats * 8)) > EPS)) {
@@ -738,7 +744,7 @@ export function folgeBefehle(p: Projekt, gruppeId: string, folgen: GeparsteFolge
       const laenge = f.kopf.beats !== null && Math.abs(f.kopf.beats - musterLaenge(clip)) > EPS ? f.kopf.beats : null;
       out.push(...planeFolge(st, spur.id, f, info, laenge, opt.hinweise));
     } else {
-      if (f.kopf.instrument === null) fehl(`pattern ${name}: a new pattern needs an instrument in its head (bk:<graph>, kit:<kit> or rb338)`);
+      if (f.kopf.instrument === null) fehl(`pattern ${name}: a new pattern needs an instrument in its head (bk:<graph>, kit:<kit>, rb338 or ext:<device>)`);
       const geraet = geraetVonText(f.kopf.instrument as string);
       const kopf: Befehl = { befehl: 'seq_folge_neu', gruppe_id: gruppeId, name, geraet, ...(f.kopf.beats !== null ? { loop_beats: f.kopf.beats } : {}),
         ...(opt.stumm ? { stumm: true } : {}) };

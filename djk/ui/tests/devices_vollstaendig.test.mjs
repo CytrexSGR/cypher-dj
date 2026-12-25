@@ -129,7 +129,8 @@ test('pruefen reports an instrument graph without a category; neu copies the cat
     const kat = JSON.parse(fs.readFileSync(k.P.kategorien, 'utf8'));
     assert.equal(kat['test-geraet'].kategorie, kat['synth-mono'].kategorie);
     assert.ok(kat['test-geraet'].text.startsWith('Copy of synth-mono: ') && kat['test-geraet'].text.length <= 90, kat['test-geraet'].text);
-    assert.equal(Object.keys(kat).length, 79 + 46, '77 demo instruments, fm-glocke-hoch (a user-made graph), the 46 recipe graphs and the new one');
+    const before = Object.keys(JSON.parse(fs.readFileSync(path.join(REPO, 'djk/instruments/modular_dsp/kategorien.json'), 'utf8'))).length;
+    assert.equal(Object.keys(kat).length, before + 1, 'every graph of the repo and the new one');
   } finally { fs.rmSync(k.dir, { recursive: true, force: true }); }
 });
 

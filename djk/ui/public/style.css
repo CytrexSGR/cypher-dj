@@ -337,7 +337,26 @@ body.lib-zu #bestand .tabelle { display: none; }
 .pad.shot, .pad.loop { background: var(--tb-farbe); border-color: var(--tb-farbe); color: var(--tb-text-an); }
 [data-cuesvorschlag] { min-width: 24px; white-space: nowrap; }
 [data-cuesvorschlag]:disabled { opacity: 0.35; }
+.loopreihe { flex-wrap: wrap; row-gap: 4px; }
 .loopreihe [data-loopan] { margin-left: 4px; }
+.loopreihe [data-loopedge="in"] { margin-left: 4px; }
+.loopreihe .loop-out { position: relative; display: inline-flex; }
+.loopreihe .loop-len { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 1px 4px; border: 1px solid #ffd23f; border-radius: 6px;
+  background: var(--bg); font: 9px/1.1 var(--mono, monospace); white-space: nowrap; color: #ffd23f; pointer-events: none; }   /* a pill like the LAB mark: out of the flow, a press goes to the key below */
+.loopreihe .loop-len[hidden] { display: none; }
+/* HISTORY tab (history_view.js): one block per evening, the newest on top */
+.history-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px 2px; font-size: 13px; }
+.history-head b { letter-spacing: .06em; text-transform: uppercase; }
+.history > .dim { padding: 12px 10px; }
+.history td.history-time, .history td.history-place { width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; color: #c8cad2; }
+.history td.history-mix { color: var(--dim); min-width: 44px; text-align: right; }
+.history td.history-name { font-weight: 650; }
+.history td.history-load { text-align: right; white-space: nowrap; width: 1%; }
+.history td.history-load button { margin-left: 4px; }
+/* the hand on the wave (deck_wave_drag.js): the readout of a grid or loop flag drag */
+.deck { position: relative; }
+.wave-drag { position: absolute; z-index: 3; pointer-events: none; padding: 2px 8px; border-radius: 3px; background: rgba(11, 13, 17, .88); border: 1px solid var(--farbe);
+  font: 700 13px var(--mono, monospace); white-space: nowrap; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; }
 .rollreihe { align-items: center; }
 .rollreihe > label { color: var(--dim); font-weight: 700; letter-spacing: 0.1em; font-size: 10px; margin-right: 2px; }
 .rollreihe button { touch-action: none; user-select: none; }
@@ -407,6 +426,10 @@ body.bereich-effekte #bestand .reiter, body.bereich-effekte #bestand #suche, bod
 .instanz-editor { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .strom-plus { align-self: flex-start; margin-top: 6px; font-weight: 800; letter-spacing: .08em; --feld-hoehe: 22px; --feld-schrift: 10px; }   /* a menu of the master (bedien/field.css) */
 .slotzeile { display: flex; flex-wrap: wrap; gap: 4px; grid-column: 1 / -1; }
+/* The held throw key at a send knob (throw_key.js): it sits in the free corner beside the knob and takes no room of its own. */
+.slotzeile .knopfzeile { position: relative; }
+.zug .slotzeile .throw-key { position: absolute; right: -3px; bottom: -2px; width: 15px; height: 15px; min-height: 0; padding: 0; border-radius: 50%; font-size: 9px; font-weight: 700; line-height: 13px; touch-action: none; user-select: none; }
+.zug .slotzeile .throw-key.held { background: var(--warn); border-color: var(--warn); color: #000; }
 .instanzname { font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--farbe); }
 
 /* View switch (DJ, STUDIO, PRODUCTION, TRACKER). The SESSION view (view id `studio`) is gone since 2026-11-22: the loop deck pop-up replaces it. */
@@ -734,6 +757,11 @@ body:not(.studio) #pult .zug .knopfzeile:nth-child(2) { grid-column: 2; grid-row
 body:not(.studio) #pult .zug .knopfzeile:nth-child(3) { grid-column: 2; grid-row: 3; }   /* MID */
 body:not(.studio) #pult .zug .knopfzeile:nth-child(4) { grid-column: 2; grid-row: 4; }   /* LO */
 body:not(.studio) #pult .zug .pfl { grid-row: 4; grid-column: 1; align-self: start; height: 20px; }
+body:not(.studio) #pult .zug .snaphalt { grid-row: 4; grid-column: 1; align-self: end; height: 18px; min-height: 0; padding: 0; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 9px; }   /* snap back: under PFL, in the free half of the LOW row */
+.snaphalt { touch-action: none; user-select: none; }
+.zug .snaphalt { order: 1; }   /* STUDIO: the strip is a column, the key comes last */
+@media (max-width: 1899px) { body:not(.studio) #pult .zug .snaphalt { height: 13px; font-size: 8px; line-height: 1; } }   /* the LOW row is lower there */
+.snaphalt.snap-ai { border-style: dashed; }   /* the agent holds this place */
 body:not(.studio) #pult .zug .fxzuweisung { grid-row: 7; grid-column: 1 / -1; align-self: end; }
 body:not(.studio) #pult .zug .fxzuweisung button { padding: 2px 0; }
 body:not(.studio) #pult .zug .regler.senkrecht { grid-row: 5; grid-column: 1 / -1; }
@@ -755,6 +783,12 @@ body:not(.studio) #pult .zug .meter.senkrecht { max-height: 260px; align-self: e
 #kopf { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; padding: 6px 10px; }
 #kopf::before { content: ''; order: 9; flex: 0 0 100%; height: 0; }
 #kopf > .marke { order: 1; } #kopf > .ansicht { order: 2; } #kopf > .uhr { order: 3; } #kopf > .ansage { order: 8; flex: 1 1 0; text-align: center; }
+/* from 2100 px the head is one row and the scene keys leave the event line about 120 px: up to three small lines inside the height of the row */
+@media (min-width: 2100px) { #kopf > .ansage { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; min-width: 0; font-size: 11px; line-height: 1.1; } }
+#kopf > .mitschnitt-projekt { order: 8; }   /* behind the connections, before the message line: it comes and goes and must not push a key */
+/* one row from 2100 px: TO PROJECT takes two short lines (as RESTORE WINDOWS, platz_window.css); while both are offered the word SCENES makes room for them */
+@media (min-width: 2100px) { #kopf > .mitschnitt-projekt { --tb-hoehe: 32px; width: min-content; white-space: normal; font-size: 9px; line-height: 1.15; padding: 0 5px; }
+  #kopf:has(> .mitschnitt-projekt:not([hidden])):has(> #fenster-zurueck:not([hidden])) .szenen-titel { display: none; } }
 #kopf > #kopplung-knopf { order: 5; } #kopf > .snap { order: 5; } #kopf > .cypher { order: 6; } #kopf > .verbindungen { order: 7; }
 #kopf > #fx { order: 10; } #kopf > .kopfmix { order: 11; margin-left: auto; }
 body:not(.studio):not(.produktion) #kopf > #fx { order: 4; }   /* DJ view: only ROUTING stays in the header (FX1, FX2, COLOR sit under the master), it joins row 1 */
@@ -865,7 +899,7 @@ body:not(.studio) #pult .deck:not(.mini) > .lauf { grid-row: 3; height: 100%; }
 .seqplatz .sq-stand, .seqplatz .sq-zahl, .seqplatz .sq-baukasten { color: var(--dim); font-size: 12px; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
 body:not(.studio) .seqplatz .sq-zahl { display: none; }   /* the DJ view has the pattern count in the place head */
 .sq-rechts { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.sq-breite-wort { color: var(--dim); font-size: 10px; letter-spacing: .1em; margin-right: -4px; white-space: nowrap; }
+.sq-breite-wort { color: var(--dim); font-size: 10px; letter-spacing: .1em; white-space: nowrap; }
 .sq-menue { position: fixed; z-index: 40; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, .55); }
 .sq-menue[hidden] { display: none; }
 .sq-menue .chip { height: 24px; text-align: left; }
@@ -976,7 +1010,6 @@ body.lib-zu #bestand .register { display: none; }
 .register .reg-ziele-tabelle td { white-space: normal; vertical-align: middle; }
 .register .reg-ziele-tabelle td.reg-tat { white-space: nowrap; width: 1%; }
 .register .reg-ziele-tabelle .reg-zielzelle span { display: block; }
-.register .reg-ziele-tabelle .reg-pfad { color: var(--dim); font-weight: 400; font-size: 10px; }
 .register .reg-ziele-tabelle .reg-frei td { color: var(--dim); }
 .register .reg-ziele-tabelle .reg-frei .reg-zielzelle { color: var(--text); }
 .register .reg-tat { text-align: right; white-space: nowrap; }
@@ -1037,6 +1070,7 @@ body.controller-fenster > :not(#bestand) { display: none !important; }
 body.controller-fenster #bestand { display: flex !important; min-height: 0; grid-area: auto !important; }
 body.controller-fenster #bestand > :not(#register) { display: none !important; }
 body.controller-fenster #bestand .register { display: flex !important; font-size: 13px; }
+body.controller-fenster .register .reg-wahlen { max-height: max(104px, 32vh); }   /* its own window: the chips get their rows, not three of them */
 .register .reg-lernen { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .register .reg-ziel { min-width: 24ch; }
 .register .reg-gelernt { display: flex; flex-wrap: wrap; gap: 4px 16px; }
@@ -1058,7 +1092,16 @@ body.werkbank:not(.djfx-auf) #kopf > #fx, body.produktion:not(.djfx-auf) #kopf >
 body.werkbank:not(.djfx-auf) #kopf > #seq-szenen, body.produktion:not(.djfx-auf) #kopf > #seq-szenen { display: none; }
 /* PRODUCTION with the DJ FX folded: nothing sits below the forced line break any more but the DJ FX key and the headphone mix, so the break goes and they join the lights row (two header rows instead of three) */
 body.produktion:not(.djfx-auf) #kopf::before, body.werkbank:not(.djfx-auf) #kopf::before, body.tracker:not(.djfx-auf) #kopf::before, body.graph:not(.djfx-auf) #kopf::before { display: none; }
-body.produktion:not(.djfx-auf) #kopf, body.werkbank:not(.djfx-auf) #kopf, body.tracker:not(.djfx-auf) #kopf, body.graph:not(.djfx-auf) #kopf { row-gap: 2px; padding-top: 4px; padding-bottom: 4px; }
+body.produktion:not(.djfx-auf) #kopf, body.werkbank:not(.djfx-auf) #kopf, body.tracker:not(.djfx-auf) #kopf, body.graph:not(.djfx-auf) #kopf { row-gap: 2px; padding-top: 4px; padding-bottom: 4px; column-gap: 10px; }
+/* BAR and PHRASE keep their width whatever they count: one more digit must not push a group into a second row and the page down with it. Five and four
+   digits, because a studio that stays on passes bar 10000 within a night. */
+#kopf #takt { min-width: 5ch; font-variant-numeric: tabular-nums; }
+#kopf #phrase { min-width: 4ch; font-variant-numeric: tabular-nums; }
+/* the event line in full, under the head, when the head row has no room for it (event_line.js) */
+.ansage-voll { position: fixed; right: 16px; z-index: 40; max-width: min(80ch, 90vw); padding: 6px 12px; pointer-events: none;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; color: var(--dim); font-size: 14px; line-height: 1.4; }
+.ansage-voll.warnung { color: var(--warn); border-color: var(--warn); }
+.ansage-voll[hidden] { display: none; }
 #seq-szenen .szenen-titel { font-size: 11px; letter-spacing: .1em; font-weight: 700; color: var(--dim); margin-right: 2px; }
 #seq-szenen .szeneplatz { position: relative; display: inline-flex; }
 /* the scene numbers and SAVE are master keys (.tb, bedien/key.css: colour, states); here only the size */
@@ -1224,6 +1267,22 @@ body:not(.studio) #pult > #live-zu { grid-column: 1; grid-row: calc(3 + var(--ve
 /* Nr. 3: the place head keeps its text (full text in the title, set in slots_view.js), the type keys give back room at compact width. */
 .platztext { flex: 1 1 auto; min-width: 12ch; }
 .platzhinweis { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* the hint gives way first: the track name stays whole */
+/* a narrow head has room for a dot only; the whole sentence is its tooltip */
+.platzkopf { container-type: inline-size; }
+@container (max-width: 900px) {
+  .platzhinweis:not(:empty) { flex: 0 0 auto; font-size: 0; }
+  .platzhinweis:not(:empty)::after { content: '●'; font-size: 9px; }
+  .platzkopf .platzfenster-auf { font-size: 0; padding: 0 6px; }
+  .platzkopf .platzfenster-auf::after { content: '↗'; font-size: 11px; }
+  .platzwahl .chip { padding: 0 5px; letter-spacing: .03em; }
+}
+@media (max-width: 2100px) { .platzkopf { gap: 6px; } }
+/* a wide head shows the hint whole or not at all (it wraps out of its one line), never as a stray first letter */
+@container (min-width: 900.02px) {
+  .platztext { flex: 0 1 auto; }
+  .platzhinweis { flex: 1 1 0; display: flex; flex-wrap: wrap; align-content: flex-start; height: 1.4em; line-height: 1.4em; }
+  .platzhinweis::before { content: ''; width: 1px; height: 1.4em; }
+}
 @media (max-width: 1500px) {
   .platzkopf { gap: 6px; }
   .platzwahl .chip { padding: 0 4px; letter-spacing: .02em; font-weight: 700; }   /* the 1366 head holds title + its chips: the chips stay inside their column */

@@ -47,7 +47,7 @@ const barsText = (beats) => { const b = beats / 4; return Number.isInteger(b) ? 
 const ZUSTAENDE = ['leer', 'halten', 'voll', 'spielt', 'wartet', 'stopp_wartet'];
 
 export function baueSpalte(wurzel, opt = {}) {
-  const { beiStart, beiStopp, beiWahl, beiAblegen, beiWelleKlick, beiMenue, beiZiehen } = opt, daumen = opt.daumen ?? daumenStandard;
+  const { beiStart, beiStopp, beiWahl, beiAblegen, beiWelleKlick, beiMenue, beiZiehen, vorhoeren } = opt, daumen = opt.daumen ?? daumenStandard;
   const variante = opt.variante === 'kompakt' ? 'kompakt' : 'voll';
   const spalteKnoten = el('div', 'spalte'); spalteKnoten.dataset.variante = variante;
   const kopf = el('div', 'kopf-spalte');
@@ -81,6 +81,8 @@ export function baueSpalte(wurzel, opt = {}) {
     const aktiviere = (ziel, taste) => {
       const in_ = (sel) => !!ziel?.closest?.(sel), zu = zellen[i].zustand;
       if (in_('.griff') || zu === 'halten') return;
+      // CUE mode (`vorhoeren`): a click on a filled cell previews it instead of starting; selecting by name (kompakt) and empty cells stay as they are
+      if (vorhoeren?.an() && zu !== 'leer' && !(variante !== 'voll' && in_('.nm'))) { vorhoeren.klick(i + 1); return; }
       if (variante === 'voll') {
         if (zu === 'leer' || (!in_('.go') && !taste)) { beiWahl?.(i + 1); return; }
         starte(); return;
@@ -90,7 +92,7 @@ export function baueSpalte(wurzel, opt = {}) {
     };
     k.addEventListener('click', (e) => aktiviere(e.target));
     k.addEventListener('dblclick', (e) => {
-      if (variante !== 'voll' || e.target?.closest?.('.griff') || e.target?.closest?.('.go') || !istZelle(aktuell?.zellen?.[i])) return;
+      if (variante !== 'voll' || vorhoeren?.an() || e.target?.closest?.('.griff') || e.target?.closest?.('.go') || !istZelle(aktuell?.zellen?.[i])) return;
       starte();
     });
     k.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault?.(); aktiviere(k, true); } });
@@ -104,6 +106,7 @@ export function baueSpalte(wurzel, opt = {}) {
     bindeAblage(k, (inhalt) => { if (beiAblegen) beiAblegen(i + 1, inhalt); });
     zellenKnoten.append(k);
     zellen.push({ k, go, mw, art, nm, kd, griff, prog, zustand: 'leer', farbe: null, sha: null });
+    vorhoeren?.marke(k, i + 1);
   }
   const stopp = el('button', 'stopp', 'STOP'); stopp.type = 'button'; stopp.setAttribute('type', 'button'); stopp.title = 'Stop this track on the next grid point';
   stopp.addEventListener('click', () => { if (beiStopp) beiStopp(); });

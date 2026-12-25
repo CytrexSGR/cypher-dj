@@ -1,0 +1,1773 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-filter-motion",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Cutoff",
+  "2": "Resonance",
+  "3": "Depth",
+  "4": "Ride",
+  "5": "Ride depth",
+  "6": "Gate",
+  "7": "Glide",
+  "8": "Drive",
+  "9": "Type",
+  "10": "Step length",
+  "11": "Steps",
+  "12": "Ride bars",
+  "13": "Mix",
+  "14": "Output",
+  "15": "Ride reso",
+  "16": "Ride mode",
+  "17": "Step 1",
+  "18": "Step 2",
+  "19": "Step 3",
+  "20": "Step 4",
+  "21": "Step 5",
+  "22": "Step 6",
+  "23": "Step 7",
+  "24": "Step 8",
+  "25": "Step 9",
+  "26": "Step 10",
+  "27": "Step 11",
+  "28": "Step 12",
+  "29": "Step 13",
+  "30": "Step 14",
+  "31": "Step 15",
+  "32": "Step 16"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "cut",
+   "art": "regler",
+   "nr": 1,
+   "min": 40,
+   "max": 8000,
+   "log": 1
+  },
+  {
+   "id": "res",
+   "art": "regler",
+   "nr": 2,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "depth",
+   "art": "regler",
+   "nr": 3,
+   "min": 0,
+   "max": 72
+  },
+  {
+   "id": "ride",
+   "art": "regler",
+   "nr": 4,
+   "min": 0,
+   "max": 1,
+   "rastet": 1
+  },
+  {
+   "id": "rdep",
+   "art": "regler",
+   "nr": 5,
+   "min": 0,
+   "max": 84
+  },
+  {
+   "id": "gate",
+   "art": "regler",
+   "nr": 6,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "glide",
+   "art": "regler",
+   "nr": 7,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "drive",
+   "art": "regler",
+   "nr": 8,
+   "min": 0,
+   "max": 24
+  },
+  {
+   "id": "type",
+   "art": "regler",
+   "nr": 9,
+   "min": 0,
+   "max": 3
+  },
+  {
+   "id": "rate",
+   "art": "regler",
+   "nr": 10,
+   "min": 0,
+   "max": 2
+  },
+  {
+   "id": "len",
+   "art": "regler",
+   "nr": 11,
+   "min": 0,
+   "max": 13
+  },
+  {
+   "id": "bars",
+   "art": "regler",
+   "nr": 12,
+   "min": 0,
+   "max": 5
+  },
+  {
+   "id": "mix",
+   "art": "regler",
+   "nr": 13,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "out",
+   "art": "regler",
+   "nr": 14,
+   "min": -12,
+   "max": 12
+  },
+  {
+   "id": "rres",
+   "art": "regler",
+   "nr": 15,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "mode",
+   "art": "regler",
+   "nr": 16,
+   "min": 0,
+   "max": 2
+  },
+  {
+   "id": "s1",
+   "art": "regler",
+   "nr": 17,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s2",
+   "art": "regler",
+   "nr": 18,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s3",
+   "art": "regler",
+   "nr": 19,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s4",
+   "art": "regler",
+   "nr": 20,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s5",
+   "art": "regler",
+   "nr": 21,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s6",
+   "art": "regler",
+   "nr": 22,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s7",
+   "art": "regler",
+   "nr": 23,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s8",
+   "art": "regler",
+   "nr": 24,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s9",
+   "art": "regler",
+   "nr": 25,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s10",
+   "art": "regler",
+   "nr": 26,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s11",
+   "art": "regler",
+   "nr": 27,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s12",
+   "art": "regler",
+   "nr": 28,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s13",
+   "art": "regler",
+   "nr": 29,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s14",
+   "art": "regler",
+   "nr": 30,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s15",
+   "art": "regler",
+   "nr": 31,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s16",
+   "art": "regler",
+   "nr": 32,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "steplen0",
+   "art": "konst",
+   "wert": 0.5
+  },
+  {
+   "id": "steplen1",
+   "art": "konst",
+   "wert": 0.25
+  },
+  {
+   "id": "steplen2",
+   "art": "konst",
+   "wert": 0.16666666666666666
+  },
+  {
+   "id": "steplen",
+   "art": "wahl",
+   "n": 3,
+   "norm": 0,
+   "blende": 0
+  },
+  {
+   "id": "lenlo0",
+   "art": "konst",
+   "wert": 3
+  },
+  {
+   "id": "lenlo1",
+   "art": "konst",
+   "wert": 4
+  },
+  {
+   "id": "lenlo2",
+   "art": "konst",
+   "wert": 5
+  },
+  {
+   "id": "lenlo3",
+   "art": "konst",
+   "wert": 6
+  },
+  {
+   "id": "lenlo4",
+   "art": "konst",
+   "wert": 7
+  },
+  {
+   "id": "lenlo5",
+   "art": "konst",
+   "wert": 8
+  },
+  {
+   "id": "lenlo6",
+   "art": "konst",
+   "wert": 9
+  },
+  {
+   "id": "lenlo7",
+   "art": "konst",
+   "wert": 10
+  },
+  {
+   "id": "lenlo",
+   "art": "wahl",
+   "n": 8,
+   "norm": 0,
+   "blende": 0
+  },
+  {
+   "id": "lenhi_at",
+   "art": "add",
+   "b": -8
+  },
+  {
+   "id": "lenhi0",
+   "art": "konst",
+   "wert": 11
+  },
+  {
+   "id": "lenhi1",
+   "art": "konst",
+   "wert": 12
+  },
+  {
+   "id": "lenhi2",
+   "art": "konst",
+   "wert": 13
+  },
+  {
+   "id": "lenhi3",
+   "art": "konst",
+   "wert": 14
+  },
+  {
+   "id": "lenhi4",
+   "art": "konst",
+   "wert": 15
+  },
+  {
+   "id": "lenhi5",
+   "art": "konst",
+   "wert": 16
+  },
+  {
+   "id": "lenhi",
+   "art": "wahl",
+   "n": 6,
+   "norm": 0,
+   "blende": 0
+  },
+  {
+   "id": "lensel_at",
+   "art": "add",
+   "b": -7
+  },
+  {
+   "id": "length",
+   "art": "wahl",
+   "n": 2,
+   "norm": 0,
+   "blende": 0
+  },
+  {
+   "id": "period",
+   "art": "mul"
+  },
+  {
+   "id": "clock",
+   "art": "lfo",
+   "form": 2
+  },
+  {
+   "id": "half",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "u",
+   "art": "add",
+   "b": 0.5
+  },
+  {
+   "id": "u_in",
+   "art": "mul",
+   "b": 0.999999
+  },
+  {
+   "id": "pos",
+   "art": "mul"
+  },
+  {
+   "id": "at_a",
+   "art": "add",
+   "b": -0.5
+  },
+  {
+   "id": "at_b",
+   "art": "add",
+   "b": -8
+  },
+  {
+   "id": "at_bank",
+   "art": "add",
+   "b": -7
+  },
+  {
+   "id": "bank_a",
+   "art": "wahl",
+   "n": 8,
+   "norm": 0,
+   "blende": 0
+  },
+  {
+   "id": "bank_b",
+   "art": "wahl",
+   "n": 8,
+   "norm": 0,
+   "blende": 0
+  },
+  {
+   "id": "step",
+   "art": "wahl",
+   "n": 2,
+   "norm": 0,
+   "blende": 0
+  },
+  {
+   "id": "gl_a",
+   "art": "mul"
+  },
+  {
+   "id": "gl_beats",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "glided",
+   "art": "glatt",
+   "takt": 1
+  },
+  {
+   "id": "v",
+   "art": "glatt",
+   "zeit": 0.0015
+  },
+  {
+   "id": "go_at",
+   "art": "add",
+   "b": -0.01
+  },
+  {
+   "id": "go0",
+   "art": "konst",
+   "wert": 0
+  },
+  {
+   "id": "go1",
+   "art": "konst",
+   "wert": 1
+  },
+  {
+   "id": "go",
+   "art": "wahl",
+   "n": 2,
+   "norm": 1,
+   "blende": 0
+  },
+  {
+   "id": "go_late",
+   "art": "leitung",
+   "zeit": 1.0,
+   "max": 2
+  },
+  {
+   "id": "bar",
+   "art": "lfo",
+   "form": 2,
+   "takt": 4
+  },
+  {
+   "id": "bar_late",
+   "art": "leitung",
+   "zeit": 1.0,
+   "max": 2
+  },
+  {
+   "id": "bar_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "bar_drop",
+   "art": "add"
+  },
+  {
+   "id": "drop_at",
+   "art": "mul",
+   "b": 1000000.0
+  },
+  {
+   "id": "tick0",
+   "art": "konst",
+   "wert": 0
+  },
+  {
+   "id": "tick1",
+   "art": "konst",
+   "wert": 1
+  },
+  {
+   "id": "bar_tick",
+   "art": "wahl",
+   "n": 2,
+   "norm": 0,
+   "blende": 0
+  },
+  {
+   "id": "go_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "held_trig",
+   "art": "add",
+   "c": 1
+  },
+  {
+   "id": "held_x",
+   "art": "mul"
+  },
+  {
+   "id": "held",
+   "art": "sh"
+  },
+  {
+   "id": "barbeats_set0",
+   "art": "konst",
+   "wert": 16
+  },
+  {
+   "id": "barbeats_set1",
+   "art": "konst",
+   "wert": 32
+  },
+  {
+   "id": "barbeats_set2",
+   "art": "konst",
+   "wert": 64
+  },
+  {
+   "id": "barbeats_set3",
+   "art": "konst",
+   "wert": 128
+  },
+  {
+   "id": "barbeats_set4",
+   "art": "konst",
+   "wert": 192
+  },
+  {
+   "id": "barbeats_set5",
+   "art": "konst",
+   "wert": 256
+  },
+  {
+   "id": "barbeats_set",
+   "art": "wahl",
+   "n": 6,
+   "norm": 0,
+   "blende": 0
+  },
+  {
+   "id": "barbeats",
+   "art": "sh"
+  },
+  {
+   "id": "once",
+   "art": "lfo",
+   "form": 2,
+   "einmal": 1,
+   "taktneustart": 1
+  },
+  {
+   "id": "loop",
+   "art": "lfo",
+   "form": 2
+  },
+  {
+   "id": "updown",
+   "art": "lfo",
+   "form": 1
+  },
+  {
+   "id": "ride_wave",
+   "art": "wahl",
+   "n": 3,
+   "norm": 0,
+   "blende": 10
+  },
+  {
+   "id": "ride_half",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "ride01",
+   "art": "add",
+   "b": 0.5
+  },
+  {
+   "id": "ride_on",
+   "art": "mul"
+  },
+  {
+   "id": "ride_now",
+   "art": "mul"
+  },
+  {
+   "id": "r",
+   "art": "glatt",
+   "zeit": 0.008
+  },
+  {
+   "id": "st_steps",
+   "art": "mul"
+  },
+  {
+   "id": "st_ride",
+   "art": "mul"
+  },
+  {
+   "id": "st",
+   "art": "add"
+  },
+  {
+   "id": "fc",
+   "art": "transponiere"
+  },
+  {
+   "id": "rr",
+   "art": "mul"
+  },
+  {
+   "id": "rr_res",
+   "art": "mul"
+  },
+  {
+   "id": "rr_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "reso",
+   "art": "add"
+  },
+  {
+   "id": "reso_ladder",
+   "art": "mul",
+   "b": 0.93
+  },
+  {
+   "id": "reso_diode",
+   "art": "mul",
+   "b": 0.92
+  },
+  {
+   "id": "fc_diode",
+   "art": "mul",
+   "b": 2
+  },
+  {
+   "id": "mk_l0",
+   "art": "mul",
+   "b": 1.2
+  },
+  {
+   "id": "mk_ladder",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "mk_d0",
+   "art": "mul",
+   "b": 0.6
+  },
+  {
+   "id": "mk_diode",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "mk_sem",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "mk_band",
+   "art": "konst",
+   "wert": 3.2
+  },
+  {
+   "id": "makeup",
+   "art": "wahl",
+   "n": 4,
+   "norm": 0,
+   "blende": 20
+  },
+  {
+   "id": "antrieb",
+   "art": "add",
+   "b": -4
+  },
+  {
+   "id": "post_half",
+   "art": "mul",
+   "b": -0.5
+  },
+  {
+   "id": "post_db",
+   "art": "add",
+   "b": 4
+  },
+  {
+   "id": "post_st",
+   "art": "mul",
+   "b": 1.993157
+  },
+  {
+   "id": "one",
+   "art": "konst",
+   "wert": 1
+  },
+  {
+   "id": "post",
+   "art": "transponiere"
+  },
+  {
+   "id": "out_st",
+   "art": "mul",
+   "b": 1.993157
+  },
+  {
+   "id": "outgain",
+   "art": "transponiere"
+  },
+  {
+   "id": "v_down",
+   "art": "add",
+   "b": -1
+  },
+  {
+   "id": "gate_cut",
+   "art": "mul"
+  },
+  {
+   "id": "vca",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "wetgain",
+   "art": "mul"
+  },
+  {
+   "id": "wetmix",
+   "art": "mul"
+  },
+  {
+   "id": "drymix_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "drymix",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "ladderl",
+   "art": "ladder"
+  },
+  {
+   "id": "diodel",
+   "art": "diode",
+   "antrieb": 0,
+   "bass": 0.5
+  },
+  {
+   "id": "seml",
+   "art": "sem",
+   "form": 0
+  },
+  {
+   "id": "bandl",
+   "art": "sem",
+   "form": 0
+  },
+  {
+   "id": "filtl",
+   "art": "wahl",
+   "n": 4,
+   "norm": 0,
+   "blende": 20
+  },
+  {
+   "id": "mkl",
+   "art": "mul"
+  },
+  {
+   "id": "satl",
+   "art": "saett"
+  },
+  {
+   "id": "postl",
+   "art": "mul"
+  },
+  {
+   "id": "wetl",
+   "art": "mul"
+  },
+  {
+   "id": "dryl",
+   "art": "mul"
+  },
+  {
+   "id": "suml",
+   "art": "add"
+  },
+  {
+   "id": "ladderr",
+   "art": "ladder"
+  },
+  {
+   "id": "dioder",
+   "art": "diode",
+   "antrieb": 0,
+   "bass": 0.5
+  },
+  {
+   "id": "semr",
+   "art": "sem",
+   "form": 0
+  },
+  {
+   "id": "bandr",
+   "art": "sem",
+   "form": 0
+  },
+  {
+   "id": "filtr",
+   "art": "wahl",
+   "n": 4,
+   "norm": 0,
+   "blende": 20
+  },
+  {
+   "id": "mkr",
+   "art": "mul"
+  },
+  {
+   "id": "satr",
+   "art": "saett"
+  },
+  {
+   "id": "postr",
+   "art": "mul"
+  },
+  {
+   "id": "wetr",
+   "art": "mul"
+  },
+  {
+   "id": "dryr",
+   "art": "mul"
+  },
+  {
+   "id": "sumr",
+   "art": "add"
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "rate.aus",
+   "nach": "steplen.wahl"
+  },
+  {
+   "von": "steplen0.aus",
+   "nach": "steplen.e1"
+  },
+  {
+   "von": "steplen1.aus",
+   "nach": "steplen.e2"
+  },
+  {
+   "von": "steplen2.aus",
+   "nach": "steplen.e3"
+  },
+  {
+   "von": "len.aus",
+   "nach": "lenlo.wahl"
+  },
+  {
+   "von": "lenlo0.aus",
+   "nach": "lenlo.e1"
+  },
+  {
+   "von": "lenlo1.aus",
+   "nach": "lenlo.e2"
+  },
+  {
+   "von": "lenlo2.aus",
+   "nach": "lenlo.e3"
+  },
+  {
+   "von": "lenlo3.aus",
+   "nach": "lenlo.e4"
+  },
+  {
+   "von": "lenlo4.aus",
+   "nach": "lenlo.e5"
+  },
+  {
+   "von": "lenlo5.aus",
+   "nach": "lenlo.e6"
+  },
+  {
+   "von": "lenlo6.aus",
+   "nach": "lenlo.e7"
+  },
+  {
+   "von": "lenlo7.aus",
+   "nach": "lenlo.e8"
+  },
+  {
+   "von": "len.aus",
+   "nach": "lenhi_at.a"
+  },
+  {
+   "von": "lenhi_at.aus",
+   "nach": "lenhi.wahl"
+  },
+  {
+   "von": "lenhi0.aus",
+   "nach": "lenhi.e1"
+  },
+  {
+   "von": "lenhi1.aus",
+   "nach": "lenhi.e2"
+  },
+  {
+   "von": "lenhi2.aus",
+   "nach": "lenhi.e3"
+  },
+  {
+   "von": "lenhi3.aus",
+   "nach": "lenhi.e4"
+  },
+  {
+   "von": "lenhi4.aus",
+   "nach": "lenhi.e5"
+  },
+  {
+   "von": "lenhi5.aus",
+   "nach": "lenhi.e6"
+  },
+  {
+   "von": "len.aus",
+   "nach": "lensel_at.a"
+  },
+  {
+   "von": "lensel_at.aus",
+   "nach": "length.wahl"
+  },
+  {
+   "von": "lenlo.aus",
+   "nach": "length.e1"
+  },
+  {
+   "von": "lenhi.aus",
+   "nach": "length.e2"
+  },
+  {
+   "von": "length.aus",
+   "nach": "period.a"
+  },
+  {
+   "von": "steplen.aus",
+   "nach": "period.b"
+  },
+  {
+   "von": "period.aus",
+   "nach": "clock.takt"
+  },
+  {
+   "von": "clock.aus",
+   "nach": "half.a"
+  },
+  {
+   "von": "half.aus",
+   "nach": "u.a"
+  },
+  {
+   "von": "u.aus",
+   "nach": "u_in.a"
+  },
+  {
+   "von": "u_in.aus",
+   "nach": "pos.a"
+  },
+  {
+   "von": "length.aus",
+   "nach": "pos.b"
+  },
+  {
+   "von": "pos.aus",
+   "nach": "at_a.a"
+  },
+  {
+   "von": "at_a.aus",
+   "nach": "at_b.a"
+  },
+  {
+   "von": "at_a.aus",
+   "nach": "at_bank.a"
+  },
+  {
+   "von": "at_a.aus",
+   "nach": "bank_a.wahl"
+  },
+  {
+   "von": "s1.aus",
+   "nach": "bank_a.e1"
+  },
+  {
+   "von": "s2.aus",
+   "nach": "bank_a.e2"
+  },
+  {
+   "von": "s3.aus",
+   "nach": "bank_a.e3"
+  },
+  {
+   "von": "s4.aus",
+   "nach": "bank_a.e4"
+  },
+  {
+   "von": "s5.aus",
+   "nach": "bank_a.e5"
+  },
+  {
+   "von": "s6.aus",
+   "nach": "bank_a.e6"
+  },
+  {
+   "von": "s7.aus",
+   "nach": "bank_a.e7"
+  },
+  {
+   "von": "s8.aus",
+   "nach": "bank_a.e8"
+  },
+  {
+   "von": "at_b.aus",
+   "nach": "bank_b.wahl"
+  },
+  {
+   "von": "s9.aus",
+   "nach": "bank_b.e1"
+  },
+  {
+   "von": "s10.aus",
+   "nach": "bank_b.e2"
+  },
+  {
+   "von": "s11.aus",
+   "nach": "bank_b.e3"
+  },
+  {
+   "von": "s12.aus",
+   "nach": "bank_b.e4"
+  },
+  {
+   "von": "s13.aus",
+   "nach": "bank_b.e5"
+  },
+  {
+   "von": "s14.aus",
+   "nach": "bank_b.e6"
+  },
+  {
+   "von": "s15.aus",
+   "nach": "bank_b.e7"
+  },
+  {
+   "von": "s16.aus",
+   "nach": "bank_b.e8"
+  },
+  {
+   "von": "at_bank.aus",
+   "nach": "step.wahl"
+  },
+  {
+   "von": "bank_a.aus",
+   "nach": "step.e1"
+  },
+  {
+   "von": "bank_b.aus",
+   "nach": "step.e2"
+  },
+  {
+   "von": "glide.aus",
+   "nach": "gl_a.a"
+  },
+  {
+   "von": "steplen.aus",
+   "nach": "gl_a.b"
+  },
+  {
+   "von": "gl_a.aus",
+   "nach": "gl_beats.a"
+  },
+  {
+   "von": "step.aus",
+   "nach": "glided.x"
+  },
+  {
+   "von": "gl_beats.aus",
+   "nach": "glided.zeit"
+  },
+  {
+   "von": "glided.aus",
+   "nach": "v.x"
+  },
+  {
+   "von": "ride.aus",
+   "nach": "go_at.a"
+  },
+  {
+   "von": "go_at.aus",
+   "nach": "go.wahl"
+  },
+  {
+   "von": "go0.aus",
+   "nach": "go.e1"
+  },
+  {
+   "von": "go1.aus",
+   "nach": "go.e2"
+  },
+  {
+   "von": "go.aus",
+   "nach": "go_late.x"
+  },
+  {
+   "von": "bar.aus",
+   "nach": "bar_late.x"
+  },
+  {
+   "von": "bar.aus",
+   "nach": "bar_neg.a"
+  },
+  {
+   "von": "bar_late.aus",
+   "nach": "bar_drop.a"
+  },
+  {
+   "von": "bar_neg.aus",
+   "nach": "bar_drop.b"
+  },
+  {
+   "von": "bar_drop.aus",
+   "nach": "drop_at.a"
+  },
+  {
+   "von": "drop_at.aus",
+   "nach": "bar_tick.wahl"
+  },
+  {
+   "von": "tick0.aus",
+   "nach": "bar_tick.e1"
+  },
+  {
+   "von": "tick1.aus",
+   "nach": "bar_tick.e2"
+  },
+  {
+   "von": "go.aus",
+   "nach": "go_neg.a"
+  },
+  {
+   "von": "bar_tick.aus",
+   "nach": "held_trig.a"
+  },
+  {
+   "von": "go_neg.aus",
+   "nach": "held_trig.b"
+  },
+  {
+   "von": "go.aus",
+   "nach": "held_x.a"
+  },
+  {
+   "von": "go_late.aus",
+   "nach": "held_x.b"
+  },
+  {
+   "von": "held_x.aus",
+   "nach": "held.x"
+  },
+  {
+   "von": "held_trig.aus",
+   "nach": "held.trig"
+  },
+  {
+   "von": "bars.aus",
+   "nach": "barbeats_set.wahl"
+  },
+  {
+   "von": "barbeats_set0.aus",
+   "nach": "barbeats_set.e1"
+  },
+  {
+   "von": "barbeats_set1.aus",
+   "nach": "barbeats_set.e2"
+  },
+  {
+   "von": "barbeats_set2.aus",
+   "nach": "barbeats_set.e3"
+  },
+  {
+   "von": "barbeats_set3.aus",
+   "nach": "barbeats_set.e4"
+  },
+  {
+   "von": "barbeats_set4.aus",
+   "nach": "barbeats_set.e5"
+  },
+  {
+   "von": "barbeats_set5.aus",
+   "nach": "barbeats_set.e6"
+  },
+  {
+   "von": "barbeats_set.aus",
+   "nach": "barbeats.x"
+  },
+  {
+   "von": "held.aus",
+   "nach": "barbeats.trig"
+  },
+  {
+   "von": "held.aus",
+   "nach": "once.trig"
+  },
+  {
+   "von": "barbeats.aus",
+   "nach": "once.takt"
+  },
+  {
+   "von": "barbeats.aus",
+   "nach": "loop.takt"
+  },
+  {
+   "von": "barbeats.aus",
+   "nach": "updown.takt"
+  },
+  {
+   "von": "mode.aus",
+   "nach": "ride_wave.wahl"
+  },
+  {
+   "von": "once.aus",
+   "nach": "ride_wave.e1"
+  },
+  {
+   "von": "loop.aus",
+   "nach": "ride_wave.e2"
+  },
+  {
+   "von": "updown.aus",
+   "nach": "ride_wave.e3"
+  },
+  {
+   "von": "ride_wave.aus",
+   "nach": "ride_half.a"
+  },
+  {
+   "von": "ride_half.aus",
+   "nach": "ride01.a"
+  },
+  {
+   "von": "ride01.aus",
+   "nach": "ride_on.a"
+  },
+  {
+   "von": "held.aus",
+   "nach": "ride_on.b"
+  },
+  {
+   "von": "ride_on.aus",
+   "nach": "ride_now.a"
+  },
+  {
+   "von": "go.aus",
+   "nach": "ride_now.b"
+  },
+  {
+   "von": "ride_now.aus",
+   "nach": "r.x"
+  },
+  {
+   "von": "v.aus",
+   "nach": "st_steps.a"
+  },
+  {
+   "von": "depth.aus",
+   "nach": "st_steps.b"
+  },
+  {
+   "von": "r.aus",
+   "nach": "st_ride.a"
+  },
+  {
+   "von": "rdep.aus",
+   "nach": "st_ride.b"
+  },
+  {
+   "von": "st_steps.aus",
+   "nach": "st.a"
+  },
+  {
+   "von": "st_ride.aus",
+   "nach": "st.b"
+  },
+  {
+   "von": "cut.aus",
+   "nach": "fc.hz"
+  },
+  {
+   "von": "st.aus",
+   "nach": "fc.st"
+  },
+  {
+   "von": "r.aus",
+   "nach": "rr.a"
+  },
+  {
+   "von": "rres.aus",
+   "nach": "rr.b"
+  },
+  {
+   "von": "rr.aus",
+   "nach": "rr_res.a"
+  },
+  {
+   "von": "res.aus",
+   "nach": "rr_res.b"
+  },
+  {
+   "von": "rr_res.aus",
+   "nach": "rr_neg.a"
+  },
+  {
+   "von": "res.aus",
+   "nach": "reso.a"
+  },
+  {
+   "von": "rr.aus",
+   "nach": "reso.b"
+  },
+  {
+   "von": "rr_neg.aus",
+   "nach": "reso.c"
+  },
+  {
+   "von": "reso.aus",
+   "nach": "reso_ladder.a"
+  },
+  {
+   "von": "reso.aus",
+   "nach": "reso_diode.a"
+  },
+  {
+   "von": "fc.aus",
+   "nach": "fc_diode.a"
+  },
+  {
+   "von": "reso.aus",
+   "nach": "mk_l0.a"
+  },
+  {
+   "von": "mk_l0.aus",
+   "nach": "mk_ladder.a"
+  },
+  {
+   "von": "reso.aus",
+   "nach": "mk_d0.a"
+  },
+  {
+   "von": "mk_d0.aus",
+   "nach": "mk_diode.a"
+  },
+  {
+   "von": "type.aus",
+   "nach": "makeup.wahl"
+  },
+  {
+   "von": "mk_ladder.aus",
+   "nach": "makeup.e1"
+  },
+  {
+   "von": "mk_diode.aus",
+   "nach": "makeup.e2"
+  },
+  {
+   "von": "mk_sem.aus",
+   "nach": "makeup.e3"
+  },
+  {
+   "von": "mk_band.aus",
+   "nach": "makeup.e4"
+  },
+  {
+   "von": "drive.aus",
+   "nach": "antrieb.a"
+  },
+  {
+   "von": "drive.aus",
+   "nach": "post_half.a"
+  },
+  {
+   "von": "post_half.aus",
+   "nach": "post_db.a"
+  },
+  {
+   "von": "post_db.aus",
+   "nach": "post_st.a"
+  },
+  {
+   "von": "one.aus",
+   "nach": "post.hz"
+  },
+  {
+   "von": "post_st.aus",
+   "nach": "post.st"
+  },
+  {
+   "von": "out.aus",
+   "nach": "out_st.a"
+  },
+  {
+   "von": "one.aus",
+   "nach": "outgain.hz"
+  },
+  {
+   "von": "out_st.aus",
+   "nach": "outgain.st"
+  },
+  {
+   "von": "v.aus",
+   "nach": "v_down.a"
+  },
+  {
+   "von": "gate.aus",
+   "nach": "gate_cut.a"
+  },
+  {
+   "von": "v_down.aus",
+   "nach": "gate_cut.b"
+  },
+  {
+   "von": "gate_cut.aus",
+   "nach": "vca.a"
+  },
+  {
+   "von": "vca.aus",
+   "nach": "wetgain.a"
+  },
+  {
+   "von": "outgain.aus",
+   "nach": "wetgain.b"
+  },
+  {
+   "von": "wetgain.aus",
+   "nach": "wetmix.a"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "wetmix.b"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "drymix_neg.a"
+  },
+  {
+   "von": "drymix_neg.aus",
+   "nach": "drymix.a"
+  },
+  {
+   "von": "ein.l",
+   "nach": "ladderl.x"
+  },
+  {
+   "von": "fc.aus",
+   "nach": "ladderl.cutoff"
+  },
+  {
+   "von": "reso_ladder.aus",
+   "nach": "ladderl.reso"
+  },
+  {
+   "von": "ein.l",
+   "nach": "diodel.x"
+  },
+  {
+   "von": "fc_diode.aus",
+   "nach": "diodel.cutoff"
+  },
+  {
+   "von": "reso_diode.aus",
+   "nach": "diodel.reso"
+  },
+  {
+   "von": "ein.l",
+   "nach": "seml.x"
+  },
+  {
+   "von": "fc.aus",
+   "nach": "seml.cutoff"
+  },
+  {
+   "von": "reso.aus",
+   "nach": "seml.reso"
+  },
+  {
+   "von": "ein.l",
+   "nach": "bandl.x"
+  },
+  {
+   "von": "fc.aus",
+   "nach": "bandl.cutoff"
+  },
+  {
+   "von": "reso.aus",
+   "nach": "bandl.reso"
+  },
+  {
+   "von": "type.aus",
+   "nach": "filtl.wahl"
+  },
+  {
+   "von": "ladderl.aus",
+   "nach": "filtl.e1"
+  },
+  {
+   "von": "diodel.aus",
+   "nach": "filtl.e2"
+  },
+  {
+   "von": "seml.aus",
+   "nach": "filtl.e3"
+  },
+  {
+   "von": "bandl.bp",
+   "nach": "filtl.e4"
+  },
+  {
+   "von": "filtl.aus",
+   "nach": "mkl.a"
+  },
+  {
+   "von": "makeup.aus",
+   "nach": "mkl.b"
+  },
+  {
+   "von": "mkl.aus",
+   "nach": "satl.x"
+  },
+  {
+   "von": "antrieb.aus",
+   "nach": "satl.antrieb"
+  },
+  {
+   "von": "satl.aus",
+   "nach": "postl.a"
+  },
+  {
+   "von": "post.aus",
+   "nach": "postl.b"
+  },
+  {
+   "von": "postl.aus",
+   "nach": "wetl.a"
+  },
+  {
+   "von": "wetmix.aus",
+   "nach": "wetl.b"
+  },
+  {
+   "von": "ein.l",
+   "nach": "dryl.a"
+  },
+  {
+   "von": "drymix.aus",
+   "nach": "dryl.b"
+  },
+  {
+   "von": "dryl.aus",
+   "nach": "suml.a"
+  },
+  {
+   "von": "wetl.aus",
+   "nach": "suml.b"
+  },
+  {
+   "von": "ein.r",
+   "nach": "ladderr.x"
+  },
+  {
+   "von": "fc.aus",
+   "nach": "ladderr.cutoff"
+  },
+  {
+   "von": "reso_ladder.aus",
+   "nach": "ladderr.reso"
+  },
+  {
+   "von": "ein.r",
+   "nach": "dioder.x"
+  },
+  {
+   "von": "fc_diode.aus",
+   "nach": "dioder.cutoff"
+  },
+  {
+   "von": "reso_diode.aus",
+   "nach": "dioder.reso"
+  },
+  {
+   "von": "ein.r",
+   "nach": "semr.x"
+  },
+  {
+   "von": "fc.aus",
+   "nach": "semr.cutoff"
+  },
+  {
+   "von": "reso.aus",
+   "nach": "semr.reso"
+  },
+  {
+   "von": "ein.r",
+   "nach": "bandr.x"
+  },
+  {
+   "von": "fc.aus",
+   "nach": "bandr.cutoff"
+  },
+  {
+   "von": "reso.aus",
+   "nach": "bandr.reso"
+  },
+  {
+   "von": "type.aus",
+   "nach": "filtr.wahl"
+  },
+  {
+   "von": "ladderr.aus",
+   "nach": "filtr.e1"
+  },
+  {
+   "von": "dioder.aus",
+   "nach": "filtr.e2"
+  },
+  {
+   "von": "semr.aus",
+   "nach": "filtr.e3"
+  },
+  {
+   "von": "bandr.bp",
+   "nach": "filtr.e4"
+  },
+  {
+   "von": "filtr.aus",
+   "nach": "mkr.a"
+  },
+  {
+   "von": "makeup.aus",
+   "nach": "mkr.b"
+  },
+  {
+   "von": "mkr.aus",
+   "nach": "satr.x"
+  },
+  {
+   "von": "antrieb.aus",
+   "nach": "satr.antrieb"
+  },
+  {
+   "von": "satr.aus",
+   "nach": "postr.a"
+  },
+  {
+   "von": "post.aus",
+   "nach": "postr.b"
+  },
+  {
+   "von": "postr.aus",
+   "nach": "wetr.a"
+  },
+  {
+   "von": "wetmix.aus",
+   "nach": "wetr.b"
+  },
+  {
+   "von": "ein.r",
+   "nach": "dryr.a"
+  },
+  {
+   "von": "drymix.aus",
+   "nach": "dryr.b"
+  },
+  {
+   "von": "dryr.aus",
+   "nach": "sumr.a"
+  },
+  {
+   "von": "wetr.aus",
+   "nach": "sumr.b"
+  },
+  {
+   "von": "suml.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "sumr.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

@@ -24,8 +24,8 @@ import { geraetText } from './seq_field.js';
 import { fokus as geteilterFokus } from './controller_fokus.js';
 import { GERAET_FENSTER_TEXT, geraetFensterSpur, geraetFensterSpurId, kannGeraetFenster } from './device_open.js';
 import { neuesGeraetLernen } from './device_learn.js';
+import { passePlatte } from './panel_fit.js';
 
-export const GERAET_ZOOM_MAX = 1.8;   // the plate grows at most this much to use the window width
 
 // ---------- what the window shows ----------
 /** The state of the window from the project: { art: 'ok' | 'kein_projekt' | 'anderes_projekt' | 'spur_weg', spur, text }. `slug0` is the project the window
@@ -135,21 +135,11 @@ export function bindeGeraetFenster(opt) {
   const lernen = neuesGeraetLernen({ holeJson, holeGet, melde, beiStand: () => { ansicht?.lernenNeu(); zeigeBelegung(); } });   // MIDI learn on the knobs of this panel
   let seiteJetzt = null;   // the page (tab) of the panel that is shown: told with the focus, a following controller takes the mapping of that page
   const beiSeite = (_spur, id) => { seiteJetzt = id; passeGroesse(); fokus.melde({ spur_id: spurId, seite: id }, 'geraet-fenster'); };
-  // Big: the plate is scaled up to use the window width (CSS zoom, 1 .. 1.8). Natural width = what the plate needs at max-content width; narrower than that it wraps as before.
-  // Applied after the plate is built, on a page switch and on a window resize; the page (body) scrolls when the scaled plate is taller than the window.
+  // The plate uses the window: scaled up to its width, scaled down when an open plate would reach below it (panel_fit.js).
+  // Applied after the plate is built, on a page switch and on a window resize.
   const fenster = d.defaultView ?? null;
   function passeGroesse() {
-    const platteEl = typeof ansichtHost.querySelector === 'function' ? ansichtHost.querySelector('.frontplatte') : null;
-    if (!platteEl?.style) return;
-    const frei = ansichtHost.clientWidth;
-    if (!(frei > 0)) return;   // no layout (a test DOM, a hidden window)
-    platteEl.style.zoom = ''; platteEl.style.width = 'max-content';
-    const natuerlich = platteEl.offsetWidth;
-    platteEl.style.width = '';
-    if (!(natuerlich > 0) || frei <= natuerlich) return;
-    const faktor = Math.max(1, Math.min(GERAET_ZOOM_MAX, frei / natuerlich));
-    platteEl.style.zoom = String(Number(faktor.toFixed(3)));
-    platteEl.style.width = `${Math.floor(frei / faktor)}px`;   // the layout width inside the zoom: the plate fills the host exactly
+    passePlatte(ansichtHost, typeof ansichtHost.querySelector === 'function' ? ansichtHost.querySelector('.frontplatte') : null);
   }
   fenster?.addEventListener?.('resize', () => passeGroesse());
   try { if (typeof fenster?.MutationObserver === 'function') new fenster.MutationObserver(() => passeGroesse()).observe(ansichtHost, { childList: true }); } catch { /* no observer: page switch and resize still apply it */ }

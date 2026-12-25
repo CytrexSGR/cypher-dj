@@ -33,6 +33,11 @@ void ArrInternSenke::transport_start(int spur, int64_t z) noexcept {
   if (ArrSenke* s = innen(spur)) s->transport_start(spur, z);
 }
 
+void ArrInternSenke::transport_abbruch(int spur) noexcept {
+  for (ArrSenke* s : {rb_, bk_, kit_})   // a sink without a waiting start does nothing
+    if (s) s->transport_abbruch(spur);
+}
+
 bool ArrInternSenke::spur_weg(int spur, int64_t s, bool andere_spur) noexcept {
   ArrSenke* a = ziel(spur);
   if (!a) return false;

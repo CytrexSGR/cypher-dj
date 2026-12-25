@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { MAX_BEAT, stromSpur } from '../project/model.ts';
 import { livePlayer } from './support/project.mjs';
 import { pruefeProjekt } from '../project/model_check_project.ts';
-import { fuehreListeAus } from '../project/commands.ts';
+import { fuehreListeAus, pruefeGrenzen } from '../project/commands.ts';
+import { passendeLaenge } from '../project/set_project_passend.ts';
 import { wendeMusterAn } from '../project/pattern_clip.ts';
 import { JAM_TAKTE, jamSchleife, schleifenErgebnis } from '../project/jam_loop.ts';
-import { journalLeser, leseJournal, setZuProjekt, zeitachse, SetFehler } from '../project/set_project.ts';
+import { abschnittTakte, journalLeser, leseJournal, setZuProjekt, zeitachse, SetFehler } from '../project/set_project.ts';
 import { musterZuEreignissen } from '../../generator/src/pattern_ereignisse.mjs';
 import { kompiliere } from '../../generator/src/compile.mjs';
 import { ereignisse } from '../../generator/src/window.mjs';
@@ -36,7 +37,7 @@ const strudelNoten = (code, loop, spur) => {
   assert.ok(!('grund' in r), JSON.stringify(r));
   return { noten: r.noten.map((n) => ({ beat: n.beat, laenge: n.laenge, ton: n.ton, vel: n.vel })), loop_takte: l, huellkurven: r.huellkurven, ohne_ziel: r.ohne_ziel };
 };
-const deps = { strudelNoten, loopVon };
+const deps = { strudelNoten, loopVon, kitKlaenge: () => KLAENGE };
 
 const stromRow = (strom, text, o = {}) => ({ strom, text, versatz: 0, von: 'cypher', bezeichnung: null, nr: 1, ab_beat: 0, ...o });
 function kopf(o = {}) {
@@ -226,9 +227,82 @@ test('sections: boundaries closer than four bars merge, an announcement names th
   assert.equal(r.projekt.kommentare[0].beat, 0);
 });
 
+test('a Surge stream gives a legal project track', () => {
+  const live = fuehreListeAus(liveProjekt(), [{ befehl: 'strom_spur_neu', strom: 2 }]).projekt;
+  const k = kopf({ wirt: { bass: { klang: 'Rumble' } }, stroeme: [stromRow(2, 'note("c2")')] });
+  const r = setZuProjekt({ journal: journal(k, ende(80)), live, endeDatei: DATEI }, deps);
+  assert.ok(r.projekt.spuren.some((s) => s.geraet?.name === 'surge' && s.freeze === null), JSON.stringify(r.spuren));
+  const g = pruefeProjekt(JSON.parse(JSON.stringify(r.projekt)));
+  assert.equal(g.fehler, undefined);
+});
+
+// found on the owner's own sets: every one of them was refused
+test('a long evening has more boundaries than a project has markers: sections join, announcements stay', () => {
+  const T = 1200, zeilen = Array.from({ length: T / 8 }, (_, i) => ({ art: 'muster', beat: 16 + 32 * i, strom: 5, nr: 2 + i, text: i % 2 ? 'note("g3")' : 'note("c3")', versatz: 0 }));
+  zeilen.push({ art: 'ansage', beat: 16 + 4 * 804, text: 'Peak' });
+  zeilen.sort((a, b) => a.beat - b.beat);
+  const e = { s0: 0, rate: 48000, frames: T * 4 * 60 / 128 * 48000 };
+  const r = setZuProjekt({ journal: journal(kopf(), ...zeilen, ende(16 + T * 4)), live: liveProjekt(), endeDatei: e }, deps);
+  assert.ok(r.projekt.marker.length <= 64 && r.projekt.marker.length > 32, `${r.projekt.marker.length} markers`);
+  assert.ok(r.abschnitte.some((a) => a.name === 'Peak' && a.von_takt === 805), JSON.stringify(r.abschnitte.slice(0, 3)));
+  assert.equal(r.abschnitte[0].von_takt, 1);
+  assert.ok(r.hinweise.some((h) => /64 markers/.test(h)), r.hinweise.join('; '));
+  // announcements alone can be too many as well
+  const alle = Array.from({ length: 500 }, (_, i) => 1 + 4 * i);
+  assert.ok(abschnittTakte(alle, new Set(alle)).behalten.length <= 64);
+});
+
+test('a send that stood closed at the start is a legal project send', () => {
+  const live = liveProjekt(), id = live.returns[0].id;
+  for (const s of live.spuren) if (s.art === 'strom') s.sends = [{ id, db: -200 }];
+  const r = setZuProjekt({ journal: journal(kopf(), ende(80)), live, endeDatei: DATEI }, deps);
+  const sends = r.projekt.spuren.flatMap((s) => s.sends ?? []);
+  assert.ok(sends.length > 0 && sends.every((x) => x.db > -200), JSON.stringify(sends));
+  assert.ok('projekt' in pruefeProjekt(JSON.parse(JSON.stringify(r.projekt))));
+});
+
 test('the fader of the container strip that holds the streams goes onto the streams group', () => {
   // the live project puts the strudel module on place C = strip pad/1
   const r = lauf([], { kopf: { regler: { 'pad/1/fader': -6, 'pad/2/fader': -12 } } });
   assert.equal(r.projekt.gruppen[0].fader_db, -6);
   assert.equal(lauf([]).projekt.gruppen[0].fader_db, 0, 'without a head value the group keeps its fader');
+});
+
+// The set ends where the recording ends. The end line ties beats to samples; the head tempo alone is wrong once the tempo changed.
+test('the end of a set comes from the end line, taken back to the last recorded sample', () => {
+  const kopfZeile = { uhr: { beat: 16, bpm: 120, sample: 0 } };
+  const datei = { s0: 0, rate: 48000, frames: 48000 * 60 };
+  // one minute, most of it at 150 BPM: the end line is written two seconds after the last sample
+  const schluss = { uhr: { beat: 16 + 145 + 5, bpm: 150, sample: 48000 * 62 } };
+  assert.equal(zeitachse(kopfZeile, schluss, datei, 4).endBeat, 161);
+  // a kern restart breaks the tie between beats and samples: the length from the samples, never short of the last event
+  assert.equal(zeitachse(kopfZeile, schluss, datei, 4, 40, true).endBeat, 16 + 120);
+  assert.equal(zeitachse(kopfZeile, schluss, datei, 4, 150, true).endBeat, 150);
+  // an end line with no usable sample count
+  assert.equal(zeitachse(kopfZeile, { uhr: { beat: 80, bpm: 120, sample: 0 } }, datei, 4, 40).endBeat, 16 + 120);
+});
+
+test('a set with more notes than a project holds is converted as far as it fits, and a hint names the bar', async () => {
+  const takte = 2000;
+  const mit = (text, o = {}) => (hoechstens) => setZuProjekt({ journal: journal(kopf({ stroeme: [stromRow(5, text)] }), ende(16 + takte * 4)), live: liveProjekt(),
+    endeDatei: { s0: 0, rate: 48000, frames: Math.round(takte * 4 * 60 / 128 * 48000) }, ...(hoechstens ? { hoechstens } : {}) }, { ...deps, ...o });
+  const dicht = mit('note("c3*64")');
+  assert.throws(() => pruefeGrenzen(dicht().projekt), { grund: 'zu_gross' }, 'the whole set would be a project that takes no edit');
+  const r = await passendeLaenge(dicht);
+  assert.doesNotThrow(() => pruefeGrenzen(r.projekt));
+  assert.ok(r.takte > 700 && r.takte < 1024, `${r.takte} bars`);
+  assert.equal(r.abschnitte.at(-1).bis_takt, r.takte);
+  assert.equal(r.hinweise.filter((h) => h.includes(`up to bar ${r.takte} of ${takte}`)).length, 1);
+  // a set that fits is built once and says nothing
+  let mal = 0;
+  const klein = await passendeLaenge((h) => { mal++; return mit('note("c3")')(h); });
+  assert.deepEqual([mal, klein.takte, klein.hinweise.some((h) => h.includes('up to bar'))], [1, takte, false]);
+  // a machine run that was left out for the limit shortens the set too
+  const maschinen = (projekt, z) => ({ projekt, hinweise: [], spuren: [], ...(z.takte > 1200 ? { zu_gross: true } : {}) });
+  assert.equal((await passendeLaenge(mit('note("c3")', { maschinen }))).takte, 1125);
+});
+
+test('many tempo lines give one hint', () => {
+  const r = lauf([{ art: 'tempo', beat: 40, bpm: 130, dauer_beats: 0 }, { art: 'tempo', beat: 41, bpm: 131, dauer_beats: 0 }]);
+  assert.equal(r.hinweise.filter((h) => h.includes('tempo changed')).length, 1);
 });

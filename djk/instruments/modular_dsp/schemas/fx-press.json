@@ -1,0 +1,52 @@
+{
+ "machine": "fx-press",
+ "schemas": {
+  "fx-press.main": {
+   "extends": "dynamics",
+   "hide": ["*"],
+   "add": {
+    "press": {"label": "Press", "kind": "continuous", "role": "play", "prio": 1, "short": "PRESS",
+     "note": "The main knob: drive, density, bite, room, width and pump together"},
+    "mix": {"label": "Mix", "kind": "continuous", "role": "play", "prio": 2, "short": "MIX",
+     "note": "Balance between the loop as it came and the pressed sound"},
+    "lowcut": {"label": "Low cut", "kind": "continuous", "role": "play", "prio": 7, "short": "LOW CUT",
+     "note": "Everything below this frequency is left alone"}
+   }
+  },
+  "fx-press.shape": {
+   "extends": "crush",
+   "hide": ["*"],
+   "add": {
+    "bite": {"label": "Bite", "kind": "continuous", "role": "play", "prio": 5, "short": "BITE",
+     "note": "Mid boost at 1.9 kHz that grows with Press"},
+    "tone": {"label": "Tone", "kind": "continuous", "role": "play", "prio": 4, "short": "TONE",
+     "note": "High cut over the pressed sound"},
+    "char": {"label": "Character", "kind": "stages", "display": "select", "steps": 3, "role": "play", "prio": 9, "short": "CHARACTER",
+     "note": "Kind of drive: folded, tape or crushed"},
+    "drive": {"label": "Drive", "kind": "continuous", "role": "play", "prio": 6, "short": "DRIVE",
+     "note": "Drive reached at full Press"}
+   }
+  },
+  "fx-press.move": {
+   "extends": "stereo",
+   "hide": ["*"],
+   "add": {
+    "pump": {"label": "Pump", "kind": "continuous", "role": "play", "prio": 3, "short": "PUMP",
+     "note": "Depth of the pump on the beat at full Press"},
+    "prate": {"label": "Pump rate", "kind": "stages", "display": "select", "steps": 2, "role": "setup",
+     "note": "The pump ducks every quarter or every eighth"},
+    "room": {"label": "Room", "kind": "continuous", "role": "play", "prio": 8, "short": "ROOM",
+     "note": "Share of the short room at full Press"},
+    "width": {"label": "Width", "kind": "continuous", "role": "setup",
+     "note": "Spread of the highs; cancels completely in mono"},
+    "out": {"label": "Output", "kind": "continuous", "role": "setup",
+     "note": "Level of the pressed sound; bass and the dry share of Mix stay as they are"}
+   }
+  }
+ },
+ "boxes": {
+  "main": {"schema": "fx-press.main"},
+  "shape": {"schema": "fx-press.shape"},
+  "move": {"schema": "fx-press.move"}
+ }
+}

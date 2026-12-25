@@ -20,9 +20,11 @@ import { baueSchrittekarte, auffrischeSchrittekarte } from './schritte_map.js';
 import { gewissenMarkeHtml, bindeGewissenMarke, auffrischeGewissen, starteGewissen } from './strudel_gewissen.js';
 import { baueVerhaltenBereich, bindeBasis, bindeVerhalten } from './strudel_verhalten.js';
 import { taktSichtbar } from './sichtbar_bar.js';
+import { bindeSchwarmLeiste } from './schwarm_leiste.js';
 import { neuerMeter } from './bedien/meter.js';
 import { zeigeKurzName } from './kanalband.js';
 import { markDoor } from './face/wet_door.js';
+import { throwKey } from './throw_key.js';
 
 const geoeffnet = new Set();   // streams opened by the picker (rows without a track)
 // A stream above 3 shows its tab only while it holds a pattern, or once it held one or was picked in this page session (Andreas 2026-12-18: eight
@@ -85,14 +87,15 @@ export function baueStromZeile(n) {
   const zug = document.createElement('div');
   zug.className = 'zug'; zug.dataset.kanalzug = stromKanal(n); zug.setAttribute('style', `--farbe:${farbe(n)}`);
   const name = document.createElement('div');
-  name.className = 'zugname'; name.textContent = stromName(n); name.title = `Strudel stream ${n}`;
+  name.className = 'zugname'; name.textContent = stromName(n); name.title = `Strudel stream ${n}: show its code (a controller follows it)`;
+  name.addEventListener('click', () => { waehleTab(n); meldeStimme(stromKanal(n)); });   // in the strip bank the name is the jump mark of its row
   zug.append(name);
   koerper.append(zug);
   baueZug(zug, stromKanal(n));
   for (const x of $$('.xzuweisung', zug)) x.remove();   // the crossfader side is not a row of the alias
   // The strip's FX buttons assign a CORE channel (/fx/zuweisung), and a stream is none: on a stream they lit up and did nothing (2026-12-18).
   // The stream's own switches are the row buttons 1, 2, 3 of zeigeSlotRegler (spur/<nr>/fx/<u>, the beat FX of its strom track).
-  for (const x of $$('[data-fxzuweisung]', zug)) x.remove();
+  for (const x of $$('.fxzuweisung', zug)) x.remove();
   if (!STROEME.includes(n)) {   // a stream without alias rows: the strip shows, nothing is bound (the server would refuse every path)
     zug.dataset.ohneAlias = '1';
     for (const e of $$('[data-pfad]', zug)) e.removeAttribute('data-pfad');
@@ -129,7 +132,11 @@ function zeigeSlotRegler(z, n) {
     + `<button class="schalter tb tb-mute tb-klein" data-pfad="spur/${spur.nr}/mute" title="Mute this stream">M</button>`
     + [1, 2, 3].map((u) => `<button class="schalter fx-schalter" data-pfad="spur/${spur.nr}/fx/${u}" title="Beat FX ${u} on this stream">${u}</button>`).join('');
   zug.append(s);
-  for (const r of rets) markDoor($(`[data-pfad="spur/${spur.nr}/send/${r.nr}"]`, s).parentElement.querySelector('label'), r.strudel.art, 'strudel');
+  for (const r of rets) {
+    const zeile = $(`[data-pfad="spur/${spur.nr}/send/${r.nr}"]`, s).parentElement, art = r.strudel.art === 'hall' ? 'HALL' : 'DELAY';
+    markDoor(zeile.querySelector('label'), r.strudel.art, 'strudel');
+    zeile.append(throwKey(`spur/${spur.nr}/send/${r.nr}`, art));
+  }
   bindeKnoepfe(s);
   for (const o of $$('[data-wert]', s)) zeigeWert(o.dataset.wert);
   for (const k of $$('.schalter[data-pfad]', s)) zeigeWert(k.dataset.pfad);
@@ -168,12 +175,43 @@ function zeigeMarken() {
   }
 }
 
-/** Shows the row of the selected tab and hides the others (hidden, never rebuilt or moved: editors keep text, focus history and bindings). */
+// The strip bank (bedien/README.md rule 4: live knobs are never behind a tab). A compact module at least BANK_AB wide shows the strip and the
+// sound knobs of EVERY stream as one row each, in stream order; the tabs are jump marks then: they choose whose code stands above, and the row
+// of that stream is marked (the controller follows it). Narrower, the tabs show one stream at a time. Only classes change, no node moves.
+export const BANK_AB = 700;          // px of the module's width from which every strip shows
+const BANK_ZWEI_AB = 1400, BANK_KLANG_AB = 680;   // two banks side by side from that width (or with more than four streams); a bank this wide keeps the sound knobs (236 px of them and 440 of strip)
+export function bankLage(breite, streams) {
+  if (!(breite >= BANK_AB)) return null;
+  const spalten = breite >= BANK_ZWEI_AB || streams > 4 ? 2 : 1;
+  return { spalten, eng: breite / spalten < BANK_KLANG_AB };
+}
+function legeBank(w, aktiv) {
+  const reihen = $$('.instanz', w).filter((z) => !ruht(z));
+  const bank = strudelGrossOffen() ? null : bankLage(w.clientWidth, reihen.length);
+  w.classList.toggle('sb-offen', !!bank);
+  w.classList.toggle('sb-zwei', bank?.spalten === 2);
+  w.classList.toggle('sb-eng', !!bank?.eng);
+  for (const z of $$('.instanz', w)) z.classList.toggle('sb-weg', !!bank && Number(z.dataset.strom) !== aktiv);
+  if (bank) reihen.forEach((z, i) => { z.style.setProperty('--sb-zeile', String(Math.floor(i / bank.spalten))); z.style.setProperty('--sb-spalte', String(i % bank.spalten)); });
+  return !!bank;
+}
+let breiteWache = null;
+function bewacheBreite(w) {
+  const Beobachter = globalThis.ResizeObserver;
+  if (breiteWache || !Beobachter) return;
+  let zuletzt = 0;
+  breiteWache = new Beobachter(() => { if (w.clientWidth !== zuletzt) { zuletzt = w.clientWidth; zeigeAuswahl(); } });
+  breiteWache.observe(w);
+}
+
+/** Shows the row of the selected tab and hides the others (hidden, never rebuilt or moved: editors keep text, focus history and bindings).
+ *  A wide module keeps every row, the unchosen ones reduced to their sound knobs and strip (legeBank). */
 export const zeigeAuswahlJetzt = () => zeigeAuswahl();   // the large view re-runs the row choice when it opens or closes
 function zeigeAuswahl() {
   const w = wurzel();
   const aktiv = gewaehlterStrom();
-  const alle = strudelGrossOffen();   // the large view shows every row (the same nodes), the tab choice is back when it closes
+  const gross = strudelGrossOffen();   // the large view shows every row (the same nodes), the tab choice is back when it closes
+  const alle = legeBank(w, aktiv) || gross;
   for (const z of $$('.instanz', w)) z.hidden = ruht(z) || (!alle && Number(z.dataset.strom) !== aktiv);
   for (const b of $$('.strom-reiter-tab', w)) {
     const an = Number(b.dataset.stromReiter) === aktiv;
@@ -275,10 +313,12 @@ export function schliesseGeoeffnete() { geoeffnet.clear(); gesehen.clear(); zeig
 /** Page start: the default rows, then the follow-up of generator hint and sound column (4 times a second, cheap). */
 export function bindeStromZeilen() {
   zeigeStromZeilen();
+  if (wurzel()) bewacheBreite(wurzel());
   bindeStrudelGross();
   baueSchrittekarte();
   starteGewissen();
   bindeVerhalten();   // the global strip (main switch, coupling, ride) and the first read of GET /verhalten
+  bindeSchwarmLeiste();   // the SWARM row with its two knobs
   const auffrischen = () => { auffrischeSound(); auffrischeGrossKlang(); auffrischeGrossHilfe(); auffrischeStreifen(); auffrischeGewissen(); auffrischeSchrittekarte(); zeigeGrossJetzt(); for (const z of $$('.instanz', wurzel())) $('.erzeuger-hinweis', z).hidden = mitErzeuger(Number(z.dataset.strom)); zeigeMarken(); };
   taktSichtbar(auffrischen, 250);   // quiet while the tab is hidden, one refresh when it comes back
 }

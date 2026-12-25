@@ -8,6 +8,7 @@ import { istHalten, loopRueckgang } from '../../project/model.ts';
 import { playerOf } from '../live/loop_view.ts';
 import { mitschnittLaeuft } from './area.ts';
 import { journalPfad, SetBuch, type KopfStand, type PlayerKopf, type SetUhr, type ZellInhalt } from './set_buch.ts';
+import { liesZiel } from '../rack/target.ts';
 
 export interface SetBuchServerDeps {
   uhr(): SetUhr | null;
@@ -24,6 +25,8 @@ export interface SetBuchServerDeps {
   liveOrdner(): string | null;
   zustandsDatei: string;
   instanz: string;
+  /** The head state of the machine on a place of the live container (areas/live/machine_journal.ts). */
+  maschine?(p: Projekt, platz: number): Record<string, unknown>;
   jetztMs?(): number;
   log?(z: Record<string, unknown>): void;
 }
@@ -51,7 +54,8 @@ function zellInhalt(p: Projekt | null, spurId: string, n: number): ZellInhalt | 
   return structuredClone(rest) as ZellInhalt;
 }
 
-export function baueSetBuch(d: SetBuchServerDeps): { buch: SetBuch; beiStart(datei: string): void; beiStopp(datei: string): void; aufnahme(): { datei: string } | null } {
+export function baueSetBuch(d: SetBuchServerDeps): {
+  buch: SetBuch; beiStart(datei: string): void; beiStopp(datei: string): void; beiMarke(text: string, datei: string): boolean; aufnahme(): { datei: string } | null } {
   let kopfBeat = 0;
   const kopfStand = (): KopfStand => {
     const live = d.liveProjekt();
@@ -60,21 +64,22 @@ export function baueSetBuch(d: SetBuchServerDeps): { buch: SetBuch; beiStart(dat
       const klang = (w as { klang?: unknown } | null)?.klang;
       if (typeof klang === 'string' && (g === 'bass' || g === 'melodie')) wirt[g] = { klang };
     }
-    let kit: { name: string } | null = null;
-    try {
-      const j = JSON.parse(fs.readFileSync(path.join(d.musterOrdner(1), 'kit.json'), 'utf8')) as { name?: unknown };
-      if (typeof j.name === 'string' && j.name !== '') kit = { name: j.name };
-    } catch { /* no kit file: the converter says so */ }
+    const ziel = liesZiel(d.musterOrdner(1));
+    const kit = ziel === null ? null : { name: ziel };
     const player = playerKopf(live);
     return {
       ...(player ? { player } : {}),
       taktart: d.taktart(), live: live?.live === true ? { slug: 'live', rev: live.rev } : null,
       graphen: { ...d.graphen() }, regler: { ...d.regler() }, wirt, kit,
-      maschinen: (live?.plaetze ?? []).flatMap((p, i) => (p.typ === 'maschine' ? [{ platz: i + 1 }] : [])),
+      maschinen: (live?.plaetze ?? []).flatMap((p, i) => (p.typ === 'maschine' ? [{ platz: i + 1, ...maschinenKopf(live!, i + 1) }] : [])),
     };
   };
+  // a failure in the machine part must not cost the journal its head
+  const maschinenKopf = (p: Projekt, platz: number): Record<string, unknown> => {
+    try { return d.maschine?.(p, platz) ?? {}; } catch (e) { d.log?.({ typ: 'set_buch_fehler', fehler: `machine head: ${(e as Error).message}` }); return {}; }
+  };
   const buch = new SetBuch({
-    uhr: d.uhr, jetztMs: d.jetztMs ?? Date.now, stroeme: d.stroeme, musterOrdner: d.musterOrdner, kopfStand, ...(d.log ? { log: d.log } : {}),
+    uhr: d.uhr, jetztMs: d.jetztMs ?? Date.now, stroeme: d.stroeme, musterOrdner: d.musterOrdner, kopfStand, kit: () => liesZiel(d.musterOrdner(1)), ...(d.log ? { log: d.log } : {}),
     zelle: (spurId, n) => zellInhalt(d.liveProjekt(), spurId, n),
   });
   /** The launch history of the groove machines, as far as it can belong to the recording (a run still open or ended after the head). */
@@ -89,6 +94,12 @@ export function baueSetBuch(d: SetBuchServerDeps): { buch: SetBuch; beiStart(dat
   };
   return {
     buch,
+    beiMarke(text, datei) {
+      if (!buch.laeuft()) buch.fortsetze(datei);   // the page server restarted and no kern event has reopened the journal yet
+      if (!buch.marke(text)) return false;
+      if (!buch.flush()) throw new Error('the set journal could not be written');   // the route answers 500 with this
+      return true;
+    },
     beiStart(datei) { kopfBeat = d.uhr()?.beat ?? 0; buch.beginne(datei); },
     beiStopp(datei) {
       if (!buch.laeuft()) return;

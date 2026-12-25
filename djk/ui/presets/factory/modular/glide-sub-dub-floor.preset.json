@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Glide Sub / Dub Floor",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "glide-sub",
+ "werte": {
+  "knob1": 0.1944,
+  "knob2": 0.0,
+  "knob3": 0.7755,
+  "knob4": 0.0,
+  "knob5": 0.1,
+  "knob6": 0.12,
+  "knob7": 0.2396,
+  "knob8": 0.3639,
+  "knob9": 0.6023,
+  "knob10": 0.6596,
+  "knob11": 0.5661,
+  "knob12": 0.4
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "sub",
+  "charakter": [
+   "deep",
+   "clean",
+   "mono",
+   "soft"
+  ],
+  "genre": [
+   "dub",
+   "dnb",
+   "downtempo"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Nearly pure sine under a dub break: no click, soft drop, long tail."
+ },
+ "tags": [
+  "glide-sub"
+ ],
+ "notiz": "Glide Sub factory preset (bau_glide_sub.py). Measured on renders, not heard yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

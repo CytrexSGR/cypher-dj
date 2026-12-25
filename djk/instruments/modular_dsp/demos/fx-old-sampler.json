@@ -1,0 +1,1236 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-old-sampler",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Rate",
+  "2": "Bits",
+  "3": "Drive",
+  "4": "Filter",
+  "5": "Wobble",
+  "6": "Dust",
+  "7": "Width",
+  "8": "Mix"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "rate",
+   "art": "regler",
+   "nr": 1,
+   "min": 3000.0,
+   "max": 48000.0,
+   "log": 1
+  },
+  {
+   "id": "bits",
+   "art": "regler",
+   "nr": 2,
+   "min": 4.0,
+   "max": 12.0,
+   "log": 1
+  },
+  {
+   "id": "drive",
+   "art": "regler",
+   "nr": 3,
+   "min": 0,
+   "max": 24.0
+  },
+  {
+   "id": "drive_pos",
+   "art": "regler",
+   "nr": 3,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "filter",
+   "art": "regler",
+   "nr": 4,
+   "min": 800.0,
+   "max": 20000.0,
+   "log": 1
+  },
+  {
+   "id": "wobble",
+   "art": "regler",
+   "nr": 5,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "dust",
+   "art": "regler",
+   "nr": 6,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "width",
+   "art": "regler",
+   "nr": 7,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "mix",
+   "art": "regler",
+   "nr": 8,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "sat_a",
+   "art": "wahl",
+   "n": 5,
+   "modus": 1
+  },
+  {
+   "id": "sat_a_k0",
+   "art": "konst",
+   "wert": 0.0
+  },
+  {
+   "id": "sat_a_k1",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "sat_a_k2",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "sat_a_k3",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "sat_a_k4",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "sat_l",
+   "art": "saett"
+  },
+  {
+   "id": "minus_l",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "diff_l",
+   "art": "add"
+  },
+  {
+   "id": "teil_l",
+   "art": "mul"
+  },
+  {
+   "id": "pre_l",
+   "art": "add"
+  },
+  {
+   "id": "kr_l",
+   "art": "krume"
+  },
+  {
+   "id": "sat_r",
+   "art": "saett"
+  },
+  {
+   "id": "minus_r",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "diff_r",
+   "art": "add"
+  },
+  {
+   "id": "teil_r",
+   "art": "mul"
+  },
+  {
+   "id": "pre_r",
+   "art": "add"
+  },
+  {
+   "id": "kr_r",
+   "art": "krume"
+  },
+  {
+   "id": "env",
+   "art": "folger",
+   "an": 3,
+   "ab": 300
+  },
+  {
+   "id": "mono_s",
+   "art": "add"
+  },
+  {
+   "id": "mono",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "rau",
+   "art": "rauschen"
+  },
+  {
+   "id": "hiss",
+   "art": "svf",
+   "cutoff": 1500,
+   "reso": 0.0
+  },
+  {
+   "id": "kl",
+   "art": "klemme",
+   "pegel_ein": 1,
+   "knie": 0.9996,
+   "gain": 1,
+   "os": 1,
+   "mix": 0
+  },
+  {
+   "id": "tick_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "tick_roh",
+   "art": "add"
+  },
+  {
+   "id": "tick",
+   "art": "svf",
+   "cutoff": 4500,
+   "reso": 0.35
+  },
+  {
+   "id": "tick_laut",
+   "art": "mul",
+   "b": 2500.0
+  },
+  {
+   "id": "dust_q",
+   "art": "mul",
+   "b": 0.3
+  },
+  {
+   "id": "dust_h",
+   "art": "add",
+   "b": 0.08
+  },
+  {
+   "id": "dust2",
+   "art": "mul"
+  },
+  {
+   "id": "hiss_g",
+   "art": "mul"
+  },
+  {
+   "id": "dust_t",
+   "art": "mul",
+   "b": 2.2
+  },
+  {
+   "id": "tick_g",
+   "art": "mul"
+  },
+  {
+   "id": "schmutz_s",
+   "art": "add"
+  },
+  {
+   "id": "schmutz",
+   "art": "mul"
+  },
+  {
+   "id": "wow_hz",
+   "art": "konst",
+   "wert": 0.6
+  },
+  {
+   "id": "wow",
+   "art": "lfo",
+   "form": 0,
+   "takt": 0
+  },
+  {
+   "id": "flut_hz",
+   "art": "konst",
+   "wert": 7.3
+  },
+  {
+   "id": "flut",
+   "art": "lfo",
+   "form": 0,
+   "takt": 0
+  },
+  {
+   "id": "wow_up",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "wow_ms",
+   "art": "mul",
+   "b": 4.5
+  },
+  {
+   "id": "flut_up",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "flut_ms",
+   "art": "mul",
+   "b": 0.18
+  },
+  {
+   "id": "wob_sum",
+   "art": "add"
+  },
+  {
+   "id": "wob_ms",
+   "art": "mul"
+  },
+  {
+   "id": "tp_l",
+   "art": "svf",
+   "pole": 4,
+   "reso": 0.0
+  },
+  {
+   "id": "nass_ein_l",
+   "art": "add"
+  },
+  {
+   "id": "dc_l",
+   "art": "svf",
+   "cutoff": 8,
+   "reso": 0.0
+  },
+  {
+   "id": "wl",
+   "art": "leitung",
+   "max": 12,
+   "zeit": 0,
+   "glatt": 24
+  },
+  {
+   "id": "tp_r",
+   "art": "svf",
+   "pole": 4,
+   "reso": 0.0
+  },
+  {
+   "id": "nass_ein_r",
+   "art": "add"
+  },
+  {
+   "id": "dc_r",
+   "art": "svf",
+   "cutoff": 8,
+   "reso": 0.0
+  },
+  {
+   "id": "wr",
+   "art": "leitung",
+   "max": 12,
+   "zeit": 0,
+   "glatt": 24
+  },
+  {
+   "id": "mid_s",
+   "art": "add"
+  },
+  {
+   "id": "mid",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "mid_ap",
+   "art": "svf",
+   "pole": 4,
+   "reso": 0.0,
+   "cutoff": 170
+  },
+  {
+   "id": "mid_ap_s",
+   "art": "add"
+  },
+  {
+   "id": "neg_r",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "seite_s",
+   "art": "add"
+  },
+  {
+   "id": "seite",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "seite_hp",
+   "art": "svf",
+   "pole": 4,
+   "cutoff": 170,
+   "reso": 0.0
+  },
+  {
+   "id": "breit",
+   "art": "mul"
+  },
+  {
+   "id": "breit_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "pegel",
+   "art": "komp",
+   "match": 1,
+   "margin": 0,
+   "window": 400,
+   "ref_window": 400,
+   "boost": 6
+  },
+  {
+   "id": "ms_l",
+   "art": "add"
+  },
+  {
+   "id": "ms_r",
+   "art": "add"
+  },
+  {
+   "id": "an",
+   "art": "folger",
+   "an": 8,
+   "ab": 8
+  },
+  {
+   "id": "an_steil",
+   "art": "mul",
+   "b": 1000
+  },
+  {
+   "id": "an_stufe",
+   "art": "wahl",
+   "n": 2,
+   "modus": 1
+  },
+  {
+   "id": "an_stufe_k0",
+   "art": "konst",
+   "wert": 0.0
+  },
+  {
+   "id": "an_stufe_k1",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "halt",
+   "art": "regler",
+   "nr": 1,
+   "min": 0.16666666666666666,
+   "max": 0.010416666666666666,
+   "log": 1
+  },
+  {
+   "id": "halt_ms",
+   "art": "add",
+   "b": 0.010417
+  },
+  {
+   "id": "mix_neg",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "trocken",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  },
+  {
+   "id": "tr_ap_l",
+   "art": "svf",
+   "pole": 4,
+   "reso": 0.0,
+   "cutoff": 170
+  },
+  {
+   "id": "tr_ap_l_s",
+   "art": "add"
+  },
+  {
+   "id": "tr_apf_l",
+   "art": "svf",
+   "pole": 4,
+   "reso": 0.0
+  },
+  {
+   "id": "tr_apf_l_s",
+   "art": "add"
+  },
+  {
+   "id": "tr_d_l",
+   "art": "leitung",
+   "max": 1,
+   "zeit": 0,
+   "glatt": 24
+  },
+  {
+   "id": "key_l",
+   "art": "leitung",
+   "max": 12,
+   "zeit": 0,
+   "glatt": 24
+  },
+  {
+   "id": "tr_minus_l",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "tr_diff_l",
+   "art": "add"
+  },
+  {
+   "id": "tr_an_l",
+   "art": "mul"
+  },
+  {
+   "id": "tr_x_l",
+   "art": "add"
+  },
+  {
+   "id": "tr_l",
+   "art": "mul"
+  },
+  {
+   "id": "nm_l",
+   "art": "mul"
+  },
+  {
+   "id": "sum_l",
+   "art": "add"
+  },
+  {
+   "id": "tr_ap_r",
+   "art": "svf",
+   "pole": 4,
+   "reso": 0.0,
+   "cutoff": 170
+  },
+  {
+   "id": "tr_ap_r_s",
+   "art": "add"
+  },
+  {
+   "id": "tr_apf_r",
+   "art": "svf",
+   "pole": 4,
+   "reso": 0.0
+  },
+  {
+   "id": "tr_apf_r_s",
+   "art": "add"
+  },
+  {
+   "id": "tr_d_r",
+   "art": "leitung",
+   "max": 1,
+   "zeit": 0,
+   "glatt": 24
+  },
+  {
+   "id": "key_r",
+   "art": "leitung",
+   "max": 12,
+   "zeit": 0,
+   "glatt": 24
+  },
+  {
+   "id": "tr_minus_r",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "tr_diff_r",
+   "art": "add"
+  },
+  {
+   "id": "tr_an_r",
+   "art": "mul"
+  },
+  {
+   "id": "tr_x_r",
+   "art": "add"
+  },
+  {
+   "id": "tr_r",
+   "art": "mul"
+  },
+  {
+   "id": "nm_r",
+   "art": "mul"
+  },
+  {
+   "id": "sum_r",
+   "art": "add"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "sat_a_k0.aus",
+   "nach": "sat_a.e1"
+  },
+  {
+   "von": "sat_a_k1.aus",
+   "nach": "sat_a.e2"
+  },
+  {
+   "von": "sat_a_k2.aus",
+   "nach": "sat_a.e3"
+  },
+  {
+   "von": "sat_a_k3.aus",
+   "nach": "sat_a.e4"
+  },
+  {
+   "von": "sat_a_k4.aus",
+   "nach": "sat_a.e5"
+  },
+  {
+   "von": "drive_pos.aus",
+   "nach": "sat_a.wahl"
+  },
+  {
+   "von": "ein.l",
+   "nach": "sat_l.x"
+  },
+  {
+   "von": "drive.aus",
+   "nach": "sat_l.antrieb"
+  },
+  {
+   "von": "ein.l",
+   "nach": "minus_l.a"
+  },
+  {
+   "von": "sat_l.aus",
+   "nach": "diff_l.a"
+  },
+  {
+   "von": "minus_l.aus",
+   "nach": "diff_l.b"
+  },
+  {
+   "von": "diff_l.aus",
+   "nach": "teil_l.a"
+  },
+  {
+   "von": "sat_a.aus",
+   "nach": "teil_l.b"
+  },
+  {
+   "von": "ein.l",
+   "nach": "pre_l.a"
+  },
+  {
+   "von": "teil_l.aus",
+   "nach": "pre_l.b"
+  },
+  {
+   "von": "pre_l.aus",
+   "nach": "kr_l.x"
+  },
+  {
+   "von": "bits.aus",
+   "nach": "kr_l.bits"
+  },
+  {
+   "von": "rate.aus",
+   "nach": "kr_l.rate"
+  },
+  {
+   "von": "ein.r",
+   "nach": "sat_r.x"
+  },
+  {
+   "von": "drive.aus",
+   "nach": "sat_r.antrieb"
+  },
+  {
+   "von": "ein.r",
+   "nach": "minus_r.a"
+  },
+  {
+   "von": "sat_r.aus",
+   "nach": "diff_r.a"
+  },
+  {
+   "von": "minus_r.aus",
+   "nach": "diff_r.b"
+  },
+  {
+   "von": "diff_r.aus",
+   "nach": "teil_r.a"
+  },
+  {
+   "von": "sat_a.aus",
+   "nach": "teil_r.b"
+  },
+  {
+   "von": "ein.r",
+   "nach": "pre_r.a"
+  },
+  {
+   "von": "teil_r.aus",
+   "nach": "pre_r.b"
+  },
+  {
+   "von": "pre_r.aus",
+   "nach": "kr_r.x"
+  },
+  {
+   "von": "bits.aus",
+   "nach": "kr_r.bits"
+  },
+  {
+   "von": "rate.aus",
+   "nach": "kr_r.rate"
+  },
+  {
+   "von": "pre_l.aus",
+   "nach": "mono_s.a"
+  },
+  {
+   "von": "pre_r.aus",
+   "nach": "mono_s.b"
+  },
+  {
+   "von": "mono_s.aus",
+   "nach": "mono.a"
+  },
+  {
+   "von": "mono.aus",
+   "nach": "env.x"
+  },
+  {
+   "von": "rau.aus",
+   "nach": "hiss.x"
+  },
+  {
+   "von": "rau.aus",
+   "nach": "kl.x"
+  },
+  {
+   "von": "kl.roh",
+   "nach": "tick_neg.a"
+  },
+  {
+   "von": "rau.aus",
+   "nach": "tick_roh.a"
+  },
+  {
+   "von": "tick_neg.aus",
+   "nach": "tick_roh.b"
+  },
+  {
+   "von": "tick_roh.aus",
+   "nach": "tick_laut.a"
+  },
+  {
+   "von": "tick_laut.aus",
+   "nach": "tick.x"
+  },
+  {
+   "von": "dust.aus",
+   "nach": "dust_q.a"
+  },
+  {
+   "von": "dust_q.aus",
+   "nach": "dust_h.a"
+  },
+  {
+   "von": "dust.aus",
+   "nach": "dust2.a"
+  },
+  {
+   "von": "dust_h.aus",
+   "nach": "dust2.b"
+  },
+  {
+   "von": "hiss.hp",
+   "nach": "hiss_g.a"
+  },
+  {
+   "von": "dust2.aus",
+   "nach": "hiss_g.b"
+  },
+  {
+   "von": "dust.aus",
+   "nach": "dust_t.a"
+  },
+  {
+   "von": "tick.tp",
+   "nach": "tick_g.a"
+  },
+  {
+   "von": "dust_t.aus",
+   "nach": "tick_g.b"
+  },
+  {
+   "von": "hiss_g.aus",
+   "nach": "schmutz_s.a"
+  },
+  {
+   "von": "tick_g.aus",
+   "nach": "schmutz_s.b"
+  },
+  {
+   "von": "schmutz_s.aus",
+   "nach": "schmutz.a"
+  },
+  {
+   "von": "env.aus",
+   "nach": "schmutz.b"
+  },
+  {
+   "von": "wow_hz.aus",
+   "nach": "wow.rate"
+  },
+  {
+   "von": "flut_hz.aus",
+   "nach": "flut.rate"
+  },
+  {
+   "von": "wow.aus",
+   "nach": "wow_up.a"
+  },
+  {
+   "von": "wow_up.aus",
+   "nach": "wow_ms.a"
+  },
+  {
+   "von": "flut.aus",
+   "nach": "flut_up.a"
+  },
+  {
+   "von": "flut_up.aus",
+   "nach": "flut_ms.a"
+  },
+  {
+   "von": "wow_ms.aus",
+   "nach": "wob_sum.a"
+  },
+  {
+   "von": "flut_ms.aus",
+   "nach": "wob_sum.b"
+  },
+  {
+   "von": "wob_sum.aus",
+   "nach": "wob_ms.a"
+  },
+  {
+   "von": "wobble.aus",
+   "nach": "wob_ms.b"
+  },
+  {
+   "von": "kr_l.aus",
+   "nach": "nass_ein_l.a"
+  },
+  {
+   "von": "schmutz.aus",
+   "nach": "nass_ein_l.b"
+  },
+  {
+   "von": "nass_ein_l.aus",
+   "nach": "tp_l.x"
+  },
+  {
+   "von": "filter.aus",
+   "nach": "tp_l.cutoff"
+  },
+  {
+   "von": "tp_l.tp",
+   "nach": "dc_l.x"
+  },
+  {
+   "von": "dc_l.hp",
+   "nach": "wl.x"
+  },
+  {
+   "von": "wob_ms.aus",
+   "nach": "wl.zeit"
+  },
+  {
+   "von": "kr_r.aus",
+   "nach": "nass_ein_r.a"
+  },
+  {
+   "von": "schmutz.aus",
+   "nach": "nass_ein_r.b"
+  },
+  {
+   "von": "nass_ein_r.aus",
+   "nach": "tp_r.x"
+  },
+  {
+   "von": "filter.aus",
+   "nach": "tp_r.cutoff"
+  },
+  {
+   "von": "tp_r.tp",
+   "nach": "dc_r.x"
+  },
+  {
+   "von": "dc_r.hp",
+   "nach": "wr.x"
+  },
+  {
+   "von": "wob_ms.aus",
+   "nach": "wr.zeit"
+  },
+  {
+   "von": "wl.aus",
+   "nach": "mid_s.a"
+  },
+  {
+   "von": "wr.aus",
+   "nach": "mid_s.b"
+  },
+  {
+   "von": "mid_s.aus",
+   "nach": "mid.a"
+  },
+  {
+   "von": "mid.aus",
+   "nach": "mid_ap.x"
+  },
+  {
+   "von": "mid_ap.tp",
+   "nach": "mid_ap_s.a"
+  },
+  {
+   "von": "mid_ap.hp",
+   "nach": "mid_ap_s.b"
+  },
+  {
+   "von": "wr.aus",
+   "nach": "neg_r.a"
+  },
+  {
+   "von": "wl.aus",
+   "nach": "seite_s.a"
+  },
+  {
+   "von": "neg_r.aus",
+   "nach": "seite_s.b"
+  },
+  {
+   "von": "seite_s.aus",
+   "nach": "seite.a"
+  },
+  {
+   "von": "seite.aus",
+   "nach": "seite_hp.x"
+  },
+  {
+   "von": "seite_hp.hp",
+   "nach": "breit.a"
+  },
+  {
+   "von": "width.aus",
+   "nach": "breit.b"
+  },
+  {
+   "von": "breit.aus",
+   "nach": "breit_neg.a"
+  },
+  {
+   "von": "mid_ap_s.aus",
+   "nach": "ms_l.a"
+  },
+  {
+   "von": "breit.aus",
+   "nach": "ms_l.b"
+  },
+  {
+   "von": "ms_l.aus",
+   "nach": "pegel.l"
+  },
+  {
+   "von": "mid_ap_s.aus",
+   "nach": "ms_r.a"
+  },
+  {
+   "von": "breit_neg.aus",
+   "nach": "ms_r.b"
+  },
+  {
+   "von": "ms_r.aus",
+   "nach": "pegel.r"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "an_steil.a"
+  },
+  {
+   "von": "an_stufe_k0.aus",
+   "nach": "an_stufe.e1"
+  },
+  {
+   "von": "an_stufe_k1.aus",
+   "nach": "an_stufe.e2"
+  },
+  {
+   "von": "an_steil.aus",
+   "nach": "an_stufe.wahl"
+  },
+  {
+   "von": "an_stufe.aus",
+   "nach": "an.x"
+  },
+  {
+   "von": "halt.aus",
+   "nach": "halt_ms.a"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "mix_neg.a"
+  },
+  {
+   "von": "mix_neg.aus",
+   "nach": "trocken.a"
+  },
+  {
+   "von": "ein.l",
+   "nach": "tr_ap_l.x"
+  },
+  {
+   "von": "tr_ap_l.tp",
+   "nach": "tr_ap_l_s.a"
+  },
+  {
+   "von": "tr_ap_l.hp",
+   "nach": "tr_ap_l_s.b"
+  },
+  {
+   "von": "tr_ap_l_s.aus",
+   "nach": "tr_apf_l.x"
+  },
+  {
+   "von": "filter.aus",
+   "nach": "tr_apf_l.cutoff"
+  },
+  {
+   "von": "tr_apf_l.tp",
+   "nach": "tr_apf_l_s.a"
+  },
+  {
+   "von": "tr_apf_l.hp",
+   "nach": "tr_apf_l_s.b"
+  },
+  {
+   "von": "tr_apf_l_s.aus",
+   "nach": "tr_d_l.x"
+  },
+  {
+   "von": "halt_ms.aus",
+   "nach": "tr_d_l.zeit"
+  },
+  {
+   "von": "tr_d_l.aus",
+   "nach": "key_l.x"
+  },
+  {
+   "von": "wob_ms.aus",
+   "nach": "key_l.zeit"
+  },
+  {
+   "von": "key_l.aus",
+   "nach": "pegel.kl"
+  },
+  {
+   "von": "ein.l",
+   "nach": "tr_minus_l.a"
+  },
+  {
+   "von": "tr_d_l.aus",
+   "nach": "tr_diff_l.a"
+  },
+  {
+   "von": "tr_minus_l.aus",
+   "nach": "tr_diff_l.b"
+  },
+  {
+   "von": "tr_diff_l.aus",
+   "nach": "tr_an_l.a"
+  },
+  {
+   "von": "an.aus",
+   "nach": "tr_an_l.b"
+  },
+  {
+   "von": "ein.l",
+   "nach": "tr_x_l.a"
+  },
+  {
+   "von": "tr_an_l.aus",
+   "nach": "tr_x_l.b"
+  },
+  {
+   "von": "tr_x_l.aus",
+   "nach": "tr_l.a"
+  },
+  {
+   "von": "trocken.aus",
+   "nach": "tr_l.b"
+  },
+  {
+   "von": "pegel.l",
+   "nach": "nm_l.a"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "nm_l.b"
+  },
+  {
+   "von": "tr_l.aus",
+   "nach": "sum_l.a"
+  },
+  {
+   "von": "nm_l.aus",
+   "nach": "sum_l.b"
+  },
+  {
+   "von": "sum_l.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "ein.r",
+   "nach": "tr_ap_r.x"
+  },
+  {
+   "von": "tr_ap_r.tp",
+   "nach": "tr_ap_r_s.a"
+  },
+  {
+   "von": "tr_ap_r.hp",
+   "nach": "tr_ap_r_s.b"
+  },
+  {
+   "von": "tr_ap_r_s.aus",
+   "nach": "tr_apf_r.x"
+  },
+  {
+   "von": "filter.aus",
+   "nach": "tr_apf_r.cutoff"
+  },
+  {
+   "von": "tr_apf_r.tp",
+   "nach": "tr_apf_r_s.a"
+  },
+  {
+   "von": "tr_apf_r.hp",
+   "nach": "tr_apf_r_s.b"
+  },
+  {
+   "von": "tr_apf_r_s.aus",
+   "nach": "tr_d_r.x"
+  },
+  {
+   "von": "halt_ms.aus",
+   "nach": "tr_d_r.zeit"
+  },
+  {
+   "von": "tr_d_r.aus",
+   "nach": "key_r.x"
+  },
+  {
+   "von": "wob_ms.aus",
+   "nach": "key_r.zeit"
+  },
+  {
+   "von": "key_r.aus",
+   "nach": "pegel.kr"
+  },
+  {
+   "von": "ein.r",
+   "nach": "tr_minus_r.a"
+  },
+  {
+   "von": "tr_d_r.aus",
+   "nach": "tr_diff_r.a"
+  },
+  {
+   "von": "tr_minus_r.aus",
+   "nach": "tr_diff_r.b"
+  },
+  {
+   "von": "tr_diff_r.aus",
+   "nach": "tr_an_r.a"
+  },
+  {
+   "von": "an.aus",
+   "nach": "tr_an_r.b"
+  },
+  {
+   "von": "ein.r",
+   "nach": "tr_x_r.a"
+  },
+  {
+   "von": "tr_an_r.aus",
+   "nach": "tr_x_r.b"
+  },
+  {
+   "von": "tr_x_r.aus",
+   "nach": "tr_r.a"
+  },
+  {
+   "von": "trocken.aus",
+   "nach": "tr_r.b"
+  },
+  {
+   "von": "pegel.r",
+   "nach": "nm_r.a"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "nm_r.b"
+  },
+  {
+   "von": "tr_r.aus",
+   "nach": "sum_r.a"
+  },
+  {
+   "von": "nm_r.aus",
+   "nach": "sum_r.b"
+  },
+  {
+   "von": "sum_r.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

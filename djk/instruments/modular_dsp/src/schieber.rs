@@ -69,6 +69,13 @@ impl Schieber {
         (auf as f32, ab as f32)
     }
 
+    /// The graph slept `n` samples: the shift oscillator moves on at `hz` (O(1)); the all-pass chains keep their states.
+    pub(crate) fn ueberspringe(&mut self, n: u64, hz: f32, sr: f32) {
+        let hz = if hz.is_finite() { hz.clamp(-MAX_HZ, MAX_HZ) } else { 0.0 } as f64;
+        self.phase += n as f64 * (hz / sr as f64);
+        self.phase -= self.phase.floor();
+    }
+
     /// largest state magnitude (for the silence test)
     pub fn zustand(&self) -> Vec<f64> {
         self.k1.h.iter().chain(self.k2.h.iter()).flatten().copied().chain([self.i_verz]).collect()

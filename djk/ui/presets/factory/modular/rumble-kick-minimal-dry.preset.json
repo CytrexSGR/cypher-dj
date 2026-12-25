@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "name": "Rumble Kick / Minimal Dry",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "rumble-kick",
+ "werte": {
+  "knob1": 0.5833,
+  "knob2": 0.2851,
+  "knob3": 0.2857,
+  "knob4": 0.5631,
+  "knob5": 0.0857,
+  "knob6": 0.5,
+  "knob7": 0.0,
+  "knob8": 0.5357,
+  "knob9": 0.35,
+  "knob10": 0.15,
+  "knob11": 0.5,
+  "knob12": 0.3237,
+  "knob13": 0.2857,
+  "knob14": 0.5,
+  "knob15": 0.5,
+  "knob16": 0.5,
+  "knob17": 0.5,
+  "knob18": 0.5,
+  "knob19": 0.2234,
+  "knob20": 0.5,
+  "knob21": 0.9,
+  "knob22": 0.4066,
+  "knob23": 0.0,
+  "knob24": 1.0
+ },
+ "beschreibung": {
+  "art": "drums",
+  "unterart": "kick",
+  "charakter": [
+   "tight",
+   "dry",
+   "punchy"
+  ],
+  "genre": [
+   "minimal",
+   "tech_house"
+  ],
+  "einsatz": [
+   "drop",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "A short, tight kick with a small click and hardly any tail, so that a minimal groove stays open between the hits."
+ },
+ "tags": [
+  "rumble-kick"
+ ],
+ "notiz": "Measured by offline render with drum machines at 132, 145 and 170 BPM (2026-12-23); not heard by a person yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

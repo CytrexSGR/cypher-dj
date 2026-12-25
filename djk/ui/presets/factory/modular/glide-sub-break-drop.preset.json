@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Glide Sub / Break Drop",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "glide-sub",
+ "werte": {
+  "knob1": 1.0,
+  "knob2": 0.1,
+  "knob3": 0.9342,
+  "knob4": 0.625,
+  "knob5": 0.3,
+  "knob6": 0.3,
+  "knob7": 0.5079,
+  "knob8": 0.2833,
+  "knob9": 0.6591,
+  "knob10": 1.0,
+  "knob11": 0.8963,
+  "knob12": 0.0
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "sub",
+  "charakter": [
+   "deep",
+   "evolving",
+   "thick",
+   "mono"
+  ],
+  "genre": [
+   "techno",
+   "hard_techno",
+   "dnb"
+  ],
+  "einsatz": [
+   "breakdown",
+   "transition"
+  ],
+  "energie": 5,
+  "text": "One key in the break: the pitch falls four octaves slowly onto the note and rings out."
+ },
+ "tags": [
+  "glide-sub"
+ ],
+ "notiz": "Glide Sub factory preset (bau_glide_sub.py). Measured on renders, not heard yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

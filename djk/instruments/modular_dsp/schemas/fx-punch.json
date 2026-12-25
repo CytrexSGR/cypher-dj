@@ -1,0 +1,49 @@
+{
+ "machine": "fx-punch",
+ "schemas": {
+  "fx-punch.hold": {
+   "extends": "echo",
+   "hide": ["*"],
+   "add": {
+    "hlow": {"label": "Low Cut", "kind": "switch", "role": "play", "prio": 7, "short": "LOW CUT",
+     "note": "While held everything below Freq is gone; learn it to a pad or button"},
+    "hhigh": {"label": "High Cut", "kind": "switch", "role": "play", "prio": 8, "short": "HIGH CUT",
+     "note": "While held everything above Freq is gone; learn it to a pad or button"},
+    "hphone": {"label": "Phone", "kind": "switch", "role": "play", "prio": 9, "short": "PHONE",
+     "note": "While held only a narrow driven band is left, like a telephone; Freq moves the band"},
+    "hcrush": {"label": "Crush", "kind": "switch", "role": "play", "prio": 10, "short": "CRUSH",
+     "note": "While held the sound loses bits and sample rate; Amount sets how far"},
+    "hmetal": {"label": "Metal", "kind": "switch", "role": "play", "prio": 11, "short": "METAL",
+     "note": "While held a tuned comb rings through the sound; Freq tunes it, Amount makes it ring longer"},
+    "hwash": {"label": "Wash", "kind": "switch", "role": "play", "prio": 12, "short": "WASH",
+     "note": "While held the sound floods a big room; the tail rings on after the release"},
+    "hthrow": {"label": "Throw", "kind": "switch", "role": "play", "prio": 13, "short": "THROW",
+     "note": "What plays while this is held goes into an echo on the beat; the echoes ring on after the release"},
+    "hsmash": {"label": "Smash", "kind": "switch", "role": "play", "prio": 14, "short": "SMASH",
+     "note": "While held hard compression and drive; Amount sets how hard"}
+   }
+  },
+  "fx-punch.main": {
+   "extends": "echo",
+   "hide": ["*"],
+   "add": {
+    "freq": {"label": "Freq", "kind": "continuous", "role": "play", "prio": 1, "short": "FREQ",
+     "note": "Corner of Low Cut and High Cut; Phone and Metal follow it"},
+    "amount": {"label": "Amount", "kind": "continuous", "format": "percent", "role": "play", "prio": 2, "short": "AMOUNT",
+     "note": "How hard the held effect works: resonance, phone drive, crush, metal ring and smash"},
+    "time": {"label": "Echo time", "kind": "stages", "display": "select", "steps": 6, "role": "play", "prio": 3, "short": "TIME",
+     "note": "Note length of the Throw echo"},
+    "feedback": {"label": "Feedback", "kind": "continuous", "format": "percent", "role": "play", "prio": 4, "short": "FEEDBACK",
+     "note": "How long the Throw echoes go on"},
+    "room": {"label": "Room", "kind": "continuous", "format": "percent", "role": "play", "prio": 5, "short": "ROOM",
+     "note": "Size and length of the Wash room"},
+    "mix": {"label": "Mix", "kind": "continuous", "format": "percent", "role": "play", "prio": 6, "short": "MIX",
+     "note": "How much of the worked sound replaces the dry one while something is held; at rest the sound is untouched"}
+   }
+  }
+ },
+ "boxes": {
+  "hold": {"schema": "fx-punch.hold"},
+  "main": {"schema": "fx-punch.main"}
+ }
+}

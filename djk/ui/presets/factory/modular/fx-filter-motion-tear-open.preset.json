@@ -1,0 +1,69 @@
+{
+ "schema": 1,
+ "name": "Filter Motion / tear open",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-filter-motion",
+ "werte": {
+  "knob1": 0.2731,
+  "knob2": 0.6,
+  "knob3": 0.2222,
+  "knob4": 0.0,
+  "knob5": 0.7381,
+  "knob6": 0.0,
+  "knob7": 0.1,
+  "knob8": 0.375,
+  "knob9": 0.3333,
+  "knob10": 0.5,
+  "knob11": 1.0,
+  "knob12": 0.0,
+  "knob13": 1.0,
+  "knob14": 0.3958,
+  "knob15": 0.45,
+  "knob16": 0.0,
+  "knob17": 0.3,
+  "knob18": 0.55,
+  "knob19": 0.3,
+  "knob20": 0.75,
+  "knob21": 0.3,
+  "knob22": 0.55,
+  "knob23": 0.3,
+  "knob24": 0.75,
+  "knob25": 0.3,
+  "knob26": 0.55,
+  "knob27": 0.3,
+  "knob28": 0.75,
+  "knob29": 0.3,
+  "knob30": 0.55,
+  "knob31": 0.3,
+  "knob32": 0.75
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "sweep",
+  "charakter": [
+   "aggressive",
+   "dark",
+   "evolving"
+  ],
+  "genre": [
+   "acid",
+   "techno",
+   "hardstyle",
+   "hard_techno",
+   "rave"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 5,
+  "text": "Low and nervous until Ride is on: from the next bar it tears open in four bars, resonance rising, and switched off it is shut at once."
+ },
+ "tags": [
+  "fx-filter-motion"
+ ],
+ "notiz": "Set from the musical job and measured on rendered loops (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

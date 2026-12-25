@@ -8,6 +8,7 @@
 // Markup: div[data-w="phoenix"] (inserted after the strip host, hidden until an answer) holding span[data-w="phoenix-text"] and
 // button[data-w="phoenix-spur"].
 import { neueSpurBefehl, NEU_TEXT } from './tracks.js';
+import { learnNames, deviceName, deviceTip } from '../device_names.js';
 
 export const PHOENIX_TEXT = {
   knopf: 'PHOENIX',
@@ -70,14 +71,17 @@ export function bindePhoenix(ctx, streifenHost) {
       if (q.art === 'katalog') { ctx.melde(PHOENIX_TEXT.katalog, true); return; }   // the route takes no catalogue source (as TO TONE)
       const r = await ctx.holeJson('/sampler/phoenix', { quelle: q });
       if (r.status !== 200 || typeof r.j?.graph !== 'string') { ctx.melde(refusalText(ctx, r), true); return; }
+      try { learnNames((await ctx.holeGet('/graphen'))?.j?.graphen); } catch { /* the new device keeps its file name until a list is read */ }
+      const name = deviceName(r.j.graph), kopf = name.startsWith('Phoenix') ? name : `Phoenix ${name}`;
       if (st.slug !== slug || st.wahl !== wahl.spur_id) {   // another module or track meanwhile: the device exists, the box would belong to nothing
-        ctx.melde(`Phoenix ${r.j.graph}: ${phoenixZeile(r.j)} (${PHOENIX_TEXT.andereWahl})`);
+        ctx.melde(`${kopf}: ${phoenixZeile(r.j)} (${PHOENIX_TEXT.andereWahl})`);
         return;
       }
       ergebnis = { slug, spur_id: wahl.spur_id, antwort: r.j };
-      text.textContent = `${r.j.graph}: ${phoenixZeile(r.j)}`;
+      text.textContent = `${name}: ${phoenixZeile(r.j)}`;
+      text.title = deviceTip(r.j.graph);
       box.hidden = false;
-      ctx.melde(`Phoenix ${r.j.graph}: ${phoenixZeile(r.j)}`);
+      ctx.melde(`${kopf}: ${phoenixZeile(r.j)}`);
     } finally { laeuft = false; ctx.zeichneSchnitt(); }
   }
   // inactive while it runs and for a cut of a catalogue file (the strip knows the cut's source once it is loaded; unknown counts as fine, the route decides)

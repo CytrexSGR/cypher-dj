@@ -19,7 +19,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
-const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stopp', 'sprung', 'loop', 'pad', 'loop_nach_box', 'box',
+const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stems', 'deck_stopp', 'sprung', 'loop', 'pad', 'loop_nach_box', 'box',
   'regler', 'fx', 'fx_zuweisung', 'strudel', 'harmonie', 'abbrechen', 'warte', 'hoeren',
   'studio', 'loops', 'rec', 'loop_klang', 'spur', 'bogen', 'spur_stopp', 'spuren', 'stille', 'szene', 'aufbau', 'mischung', 'stimme', 'pegel', 'graphen', 'graph', 'graph_plaetze', 'klang', 'instrumente', 'bibliothek', 'anschluss', 'stoebern', 'klaenge', 'bestand_karte', 'vorbereiten',
   'sets', 'set_zeige', 'set_lege', 'set_vorbereiten', 'weiter', 'tempo', 'ansage',
@@ -30,7 +30,7 @@ const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stopp', 'sprung',
   'module_suchen', 'modul_einsetzen', 'modul_speichern',
   'oszilloskop', 'seq', 'tracker', 'sampler', 'proj_analyse', 'analyse_live', 'analyse_referenz', 'klang_runde', 'mix_runde', 'steckfeld', 'modulation', 'loopdeck', 'graph_studio', 'session', 'einstellungen',
   'cdj_sticks', 'cdj_stick_lesen', 'cdj_benennen', 'cdj_zuordnung', 'cdj_plan', 'cdj_export', 'cdj_bericht', 'cdj_leeren',
-  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'schwarm', 'verhalten', 'mix_aufnahme', 'ohr', 'sendung', 'obs', 'vox', 'wave', 'inhalt', 'maschine', 'ueberblick', 'gewissen', 'schritte', 'bibliothek_ordner', 'vorbereitung', 'bibliothek_pflege', 'hoerbank', 'hoerbank_urteile', 'rack', 'riser'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
+  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'schwarm', 'verhalten', 'mix_aufnahme', 'ohr', 'sendung', 'obs', 'vox', 'wave', 'inhalt', 'maschine', 'ueberblick', 'gewissen', 'schritte', 'bibliothek_ordner', 'vorbereitung', 'bibliothek_pflege', 'hoerbank', 'hoerbank_urteile', 'rack', 'riser', 'bibliothek_nml', 'proj_sheet', 'fahrplan'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
   //   // 1.16 rest U5; 1.9 T2.5 proj_kits; 1.14 comping S1 T9; D1 S2 (Spec 3.5), Paket 1.18 E-b, Paket 1.13 Warp, Slice 6 Stems
 
 async function aufbau(t, antworten, env) {
@@ -900,7 +900,7 @@ test('djk-hand (Paket 1.18 S3-Fix): wirt_fehlt bei Freeze und Export, unter_mess
   for (const n of ['proj_freeze', 'proj_export']) assert.match(text(n), /above the longest run the server allows/);
   assert.doesNotMatch(la, /above the longest run the server allows/, 'für proj_lautheit stimmt der Satz nicht');
   assert.match(la, /waits at most 80 min \(tool limit, DJK_HAND_FRIST_PROJ_LAUTHEIT_MS;/);
-  assert.match(la, /hand_frist/); assert.match(la, /about 153.3 h/);
+  assert.match(la, /hand_frist/); assert.match(la, /about 300 h/);
   // die Rechnung hinter der Zahl: Freeze (≈ 291 s) + 129 Renders zu 4 · 1024 s + 60 s + 129 ffmpeg-Messungen zu 120 s
   const grenzfallMin = (291 + 129 * (4 * 1024 + 60) + 129 * 120) / 60;
   assert.ok(grenzfallMin > 9190 && grenzfallMin < 9205, `Grenzfall ${grenzfallMin} min`);
@@ -1249,29 +1249,29 @@ test('djk-hand proj_zusammenfuehren (Automation Slice 2): lanes_verworfen from t
   assert.equal(JSON.parse(r.content[0].text).lanes_verworfen, 2);
 });
 
-const PANEL_PAD = { geraet: { art: 'bk', graph: 'juno-pad' }, parameter: [{ name: 'k1', label: 'Attack', min: 0, max: 1, log: false, vorgabe: 0.5 }], panel: { sections: [] }, quelle: 'datei', fehler: [] };
+const PANEL_PAD = { geraet: { art: 'bk', graph: 'pad-warm' },parameter: [{ name: 'k1', label: 'Attack', min: 0, max: 1, log: false, vorgabe: 0.5 }], panel: { sections: [] }, quelle: 'datei', fehler: [] };
 test('djk-hand graphen: short list by default, art and text narrow it and add the text, name gives one full entry, an unknown name is graph_unbekannt', async (t) => {
   const katalog = { graphen: [
     { name: 'bass-acid', art: 'instrument', kategorie: 'bass', text: 'Acid bass with a squelchy filter.', regler_namen: { 1: 'Cutoff' } },
-    { name: 'juno-pad', art: 'instrument', kategorie: 'pad', text: 'Warm string pad.', regler_namen: { 1: 'Attack' } },
+    { name: 'pad-warm', art: 'instrument', kategorie: 'pad', text: 'Warm string pad.', regler_namen: { 1: 'Attack' } },
     { name: 'fx-hall', art: 'effekt', kategorie: 'raum', text: 'Plate reverb.', regler_namen: { 1: 'Size' } },
   ], uebersprungen: [], geladen: { 'erz/5': 'bass-acid' }, geladen_geprueft_vor_ms: 40 };
-  const { c } = await aufbau(t, (m, u) => (u === '/graphen' ? [200, katalog] : u.startsWith('/geraete/panel?art=bk&graph=juno-pad') ? [200, PANEL_PAD] : null));
+  const { c } = await aufbau(t, (m, u) => (u === '/graphen' ? [200, katalog] : u.startsWith('/geraete/panel?art=bk&graph=pad-warm') ? [200, PANEL_PAD] : null));
   const ruf = async (a) => { const r = await c.callTool({ name: 'graphen', arguments: a }); return { fehler: r.isError === true, j: JSON.parse(r.content[0].text) }; };
   const kurz = await ruf({});
-  assert.deepEqual(kurz.j.graphen, [{ name: 'bass-acid', art: 'instrument', kategorie: 'bass' }, { name: 'juno-pad', art: 'instrument', kategorie: 'pad' },
+  assert.deepEqual(kurz.j.graphen, [{ name: 'bass-acid', art: 'instrument', kategorie: 'bass' }, { name: 'pad-warm', art: 'instrument', kategorie: 'pad' },
     { name: 'fx-hall', art: 'effekt', kategorie: 'raum' }]);
   assert.deepEqual([kurz.j.zahl, kurz.j.gesamt, kurz.j.geladen], [3, 3, { 'erz/5': 'bass-acid' }]);
   const eff = await ruf({ art: 'effekt' });
   assert.deepEqual(eff.j.graphen, [{ name: 'fx-hall', art: 'effekt', kategorie: 'raum', text: 'Plate reverb.' }]);
   assert.deepEqual((await ruf({ text: 'SQUELCHY' })).j.graphen.map((x) => x.name), ['bass-acid']);
-  assert.deepEqual((await ruf({ text: 'pad warm' })).j.graphen.map((x) => x.name), ['juno-pad'], 'every word must match');
+  assert.deepEqual((await ruf({ text: 'pad warm' })).j.graphen.map((x) => x.name), ['pad-warm'], 'every word must match');
   assert.deepEqual((await ruf({ text: 'bass', art: 'effekt' })).j.graphen, []);
-  const eins = await ruf({ name: 'juno-pad' });
+  const eins = await ruf({ name: 'pad-warm' });
   const { knoepfe, ...einsRest } = eins.j.graphen[0];
   assert.deepEqual(einsRest, katalog.graphen[1], 'the catalogue entry is unchanged, knoepfe is added to it');
   assert.deepEqual(knoepfe.map((x) => [x.k, x.name, x.min, x.max]), [['k1', 'Attack', 0, 1]]);
-  const weg = await ruf({ name: 'juno' });
+  const weg = await ruf({ name: 'pad' });
   assert.equal(weg.fehler, true); assert.match(JSON.stringify(weg.j), /graph_unbekannt/);
 });
 
@@ -1730,6 +1730,9 @@ test('djk-hand spur: schleife_takte goes into the body, aendern posts /spur/aend
   // negative control: without schleife_takte the body is exactly the one-shot body of before
   await c.callTool({ name: 'spur', arguments: { name: 'x', fahrten } });
   assert.deepEqual(gesehen[2].koerper, { spur: { name: 'x', fahrten }, ab: 'takt' });
+  // a dry run of a change is a dry run: probe goes along
+  await c.callTool({ name: 'spur', arguments: { name: 'seam', fahrten, schleife_takte: 4, aendern: true, probe: true } });
+  assert.deepEqual(gesehen[3].koerper, { name: 'seam', spur: { name: 'seam', fahrten, schleife_takte: 4 }, probe: true });
   const werkzeuge = (await c.listTools()).tools;
   assert.equal(werkzeuge.length, WERKZEUGE_IM_CODE, 'tool count = the entries in hand.ts');
   const w = werkzeuge.find((x) => x.name === 'spur');
@@ -1763,7 +1766,7 @@ test('djk-hand proj_bounce (1.14 slice 4): exact body per art, source cypher, an
   const w = (await c.listTools()).tools.find((x) => x.name === 'proj_bounce');
   assert.deepEqual(w.inputSchema.required, ['art']);
   assert.deepEqual(w.inputSchema.properties.art.enum, ['an_ort', 'neue_spur', 'einfuegen']);
-  for (const g of ['Before bounce', 'comp_waehlen', 'pre-mixer', 'One undo', 'audio clip at 0 dB', 'hand_frist', 'DJK_HAND_FRIST_PROJ_BOUNCE_MS', 'up to 80 min',
+  for (const g of ['Before bounce', 'comp_waehlen', 'pre-mixer', 'One undo', 'audio clip at 0 dB', 'hand_frist', 'DJK_HAND_FRIST_PROJ_BOUNCE_MS', 'up to 150 min',
     'bounce_nur_audio', 'bounce_ziel_art', 'takes_voll', 'ersetzen_loop', 'gruppe_unbekannt', 'merge_andreas_spur', 'merge_leer', 'veraltet']) {
     assert.ok(voll(w).includes(g), `proj_bounce names ${g}`);
   }
@@ -2297,10 +2300,10 @@ test('djk-hand seq: stand, anlegen, folge (text and name) and leeren use the /se
   const w = werkzeuge.find((x) => x.name === 'seq');
   assert.deepEqual(w.inputSchema.required, ['aktion']);
   assert.deepEqual(w.inputSchema.properties.aktion.enum,
-    ['stand', 'anlegen', 'leeren', 'folge', 'modul', 'szene_speichern', 'szene_starten', 'szene_loeschen', 'szenen']);
+    ['stand', 'anlegen', 'leeren', 'folge', 'modul', 'szene_speichern', 'szene_starten', 'szene_loeschen', 'szenen', 'cue']);
   assert.deepEqual(w.inputSchema.properties.platz.enum, FREI);
   for (const k of ['text', 'name', 'slug']) assert.ok(w.inputSchema.properties[k], `property ${k}`);
-  for (const k of ['zeile', 'schritt', 'an', 'vel', 'ton', 'laenge']) assert.ok(!w.inputSchema.properties[k], `property ${k} is gone`);
+  for (const k of ['zeile', 'schritt', 'vel', 'ton', 'laenge']) assert.ok(!w.inputSchema.properties[k], `property ${k} is gone`);   // `an` belongs to cue: false ends it
   for (const wort of ['folge <name> <instrument> <length>', 'noten <lane id>', 'werte <target>', 'kurve <target>', 'bk:<graph>', 'kit:<kit>', 'rb338', '1/16', 'c1+g1', 'je <length>', 'stumm', 'kanal_offen', 'deck_laeuft', 'ki_gestoppt', 'deck/<platz>', 'argument_ungueltig', 'seq_fehlt', 'huellkurve_ziel', 'ohne_aenderung', 'editierbar', 'ONE write']) {
     assert.ok(voll(w).includes(wort), `the description names ${wort}`);
   }
@@ -2474,6 +2477,17 @@ test('djk-hand mix_aufnahme (wave 28 K2): segment_min goes to the start route, t
   for (const wort of ['segment_min', '-01.wav', 'segmente', 'platte_voll', '2 GiB', 'beendet']) assert.ok(voll(werkzeug).includes(wort), wort);
 });
 
+test('djk-hand mix_aufnahme: aktion history reads GET /history (what played, per evening, with the title list), evenings optional', async (t) => {
+  const { c, gesehen } = await aufbau(t, () => [200, { running: null, evenings: [{ date: '2026-12-23', lines: [], exports: [{ recording: null, text: '23:14 Someone - Nightshift\n' }] }] }]);
+  const r = await c.callTool({ name: 'mix_aufnahme', arguments: { aktion: 'history' } });
+  assert.match(r.content[0].text, /23:14 Someone - Nightshift/);
+  await c.callTool({ name: 'mix_aufnahme', arguments: { aktion: 'history', evenings: 3 } });
+  assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad]), [['GET', '/history'], ['GET', '/history?evenings=3']]);
+  const w = (await c.listTools()).tools.find((x) => x.name === 'mix_aufnahme');
+  assert.ok(w.inputSchema.properties.aktion.enum.includes('history'));
+  assert.ok(w.description.includes('history'), 'the short text says that the history is read here');
+});
+
 test('djk-hand mix_aufnahme (set to project): aktion projekt posts to /mitschnitt/projekt with the optional datei, the schema lists it', async (t) => {
   const { c, gesehen } = await aufbau(t, () => [200, { slug: 'set-x', takte: 16 }]);
   await c.callTool({ name: 'mix_aufnahme', arguments: { aktion: 'projekt' } });
@@ -2495,7 +2509,7 @@ test('the hand lists proj_export_spuren with abgabe in its schema and passes the
   assert.deepEqual(Object.keys(a.properties).sort(), ['bits', 'dither', 'format', 'rate_hz']);
   assert.match(voll(w), /host_insert_echtzeit/);
   assert.match(voll(w), /every unmuted track alone/);
-  assert.match(voll(w), /The call waits at most 80 min/);
+  assert.match(voll(w), /The call waits at most 150 min/);
   const abgabe = { format: 'flac', bits: 24, rate_hz: 44100 };
   const r = await c.callTool({ name: 'proj_export_spuren', arguments: { von_beat: 0, bis_beat: 8, abgabe } });
   assert.ok(!r.isError, r.content[0].text);

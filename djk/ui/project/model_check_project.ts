@@ -1,4 +1,5 @@
 import { INSERT_ARTEN } from './insert_key.ts';
+import { grooveFault } from './groove.ts';
 import { SKALEN, akkordSymbol, tonartFehler } from '../public/harmonie.js';
 import { bkInsertAuffuellen, pruefeBkListe } from './modular.ts';
 import { ersterUngueltigerSchluessel } from './routing_verdict.ts';
@@ -6,8 +7,11 @@ import { insertSpaeterAuffuellen } from './insert_spaeter.ts';
 import { markerFehler } from './marker.ts';
 import { tempoKarteFehler } from './tempo_map_model.ts';
 import { kommentareFehler } from './kommentar.ts';
+import { sheetError } from './sheet.ts';
 import { metaFehler } from './abgabe_meta.ts';
 import { pruefeMaschinen } from './model_check_machine.ts';
+import { lifeFault } from './machine_life.ts';
+import { DUCK_RELEASE_MAX, DUCK_RELEASE_MIN } from './machine_room.ts';
 import { pruefeStammbaum } from './sound_runde_contract.ts';
 import { seqPruefung } from './seq.ts';
 import { INTERNE_EINGAENGE } from '../../contract/streams.ts';
@@ -337,7 +341,16 @@ function pruefeGruppe(g: unknown, wo: string): Gruppe {
     if ('maschine' in o) werfe(`${wo}.loopdeck`, 'a group holds the loop player, a module, a SEQ deck or a machine, not several');
   }
   if ('maschine' in o) {
-    const m = felder(o.maschine, `${wo}.maschine`, ['typ', 'raster'], ['swing', 'perform', 'laenge_steps']);
+    const m = felder(o.maschine, `${wo}.maschine`, ['typ', 'raster'], ['swing', 'perform', 'laenge_steps', 'life', 'groove', 'duck']);
+    if ('duck' in m) {
+      const d = felder(m.duck, `${wo}.maschine.duck`, [], ['from', 'release']);
+      if ('from' in d && typeof d.from !== 'string') werfe(`${wo}.maschine.duck.from`, 'track id expected');
+      if ('release' in d) zahlIn(d.release, `${wo}.maschine.duck.release`, DUCK_RELEASE_MIN, DUCK_RELEASE_MAX);
+    }
+    const lf = 'life' in m ? lifeFault(m.life) : null;
+    if (lf) werfe(`${wo}.maschine.life${lf[0]}`, lf[1]);
+    const gf = 'groove' in m ? grooveFault(m.groove) : null;
+    if (gf) werfe(`${wo}.maschine.groove${gf[0]}`, gf[1]);
     if (!(MASCHINEN_TYPEN as readonly unknown[]).includes(m.typ)) werfe(`${wo}.maschine.typ`, "'rb338', 'takt16', 'lowline', 'rawline' or 'frei' expected");
     if (m.raster !== 'ende') loopRasterPruefen(m.raster, `${wo}.maschine.raster`);
     if ('swing' in m) { zahlIn(m.swing, `${wo}.maschine.swing`, 50, 80);
@@ -447,7 +460,12 @@ function pruefeAlles(x: unknown): void {
   const pflicht = ['format', 'name', 'rev', 'wiedergabe_rev', 'tempo_bpm', 'taktart', 'loop', 'metronom', 'spuren', 'gruppen', 'master'];
   const o = felder(x, 'projekt', pflicht, ['naechste_id', 'naechste_noten_id', 'returns', 'baukasten', 'aufnahme', 'live', 'werkbank', 'tracker',
     'tonart', 'harmonie', 'abgabe_meta', 'marker', 'tempo_karte', 'kommentare', 'szenen', 'plaetze', 'session', 'modulatoren', 'strom_kits',
-    'loopplayer']);
+    'loopplayer', 'sheet']);
+  if ('sheet' in o) {
+    const f = sheetError(o.sheet);
+    if (f) throw new Fehl(f);
+    if (o.live === true) werfe('sheet', 'unknown field (the live container has no production sheet)');
+  }
   if ('szenen' in o) pruefeSzenen(o.szenen);
   if ('strom_kits' in o) { const f = stromKitsFehler(o.strom_kits); if (f) werfe('strom_kits', f); }
   if ('session' in o) {
@@ -538,7 +556,9 @@ function pruefeAlles(x: unknown): void {
     // 1.9 U7: the kit and bk limits count tracks plus rack members (the core counts every device it builds); racks have their own limit
     if (istRack(s) && ++racks > MAX_RACK_GERAETE) werfe('spuren', `at most ${MAX_RACK_GERAETE} rack devices`);
     for (const d of [s.geraet, ...glieder(s).map((m) => m.geraet)]) {
-      if (d?.art === 'intern' && d.name === 'bk' && ++bkSpuren > MAX_BK_SPUREN) werfe('spuren', `at most ${MAX_BK_SPUREN} Cypher Modular tracks (bk)`);
+      if ((d?.art === 'intern' && d.name === 'bk' || d?.art === 'external') && ++bkSpuren > MAX_BK_SPUREN) {
+        werfe('spuren', `at most ${MAX_BK_SPUREN} Cypher Modular and external instrument tracks`);
+      }
       if (d?.art === 'intern' && d.name === 'kit' && ++kitGeraete > MAX_KIT_GERAETE) werfe('spuren', `at most ${MAX_KIT_GERAETE} kit devices`);
     }
     const wirtAn = (slot: number, wo: string): void => {      // one slot, one Surge: over tracks and rack members

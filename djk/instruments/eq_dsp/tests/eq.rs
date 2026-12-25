@@ -135,6 +135,51 @@ fn alle_arten_folgen_der_sollkurve() {
     assert!(schlimmst.0 < 0.5, "{:.3} dB: {}", schlimmst.0, schlimmst.1);
 }
 
+/// The design itself (no signal path) for bands from 10 to 300 Hz, at every internal rate the instruments use. Found on 2026-12-24:
+/// the least-squares fit loses all digits when f0 is tiny against the rate; at 96 kHz a low cut at 10 Hz stood 53 dB above
+/// its curve and a bell of Q 18 up to 88 dB off.
+#[test]
+fn low_frequencies_follow_the_prototype() {
+    let mut worst = (0.0f64, String::new());
+    for fs in [44100.0, 48000.0, 88200.0, 96000.0, 192000.0] {
+        let raster = entwurf::Raster::neu(fs);
+        for (art, gains) in [
+            (Art::Hochpass, &[0.0][..]),
+            (Art::Tiefpass, &[0.0][..]),
+            (Art::Bandpass, &[0.0][..]),
+            (Art::Kerbe, &[0.0][..]),
+            (Art::LowShelf, &[-24.0, -6.0, 0.5, 6.0, 24.0][..]),
+            (Art::HighShelf, &[-24.0, -6.0, 0.5, 6.0, 24.0][..]),
+            (Art::Glocke, &[-24.0, -6.0, 0.5, 6.0, 24.0][..]),
+        ] {
+            for f0 in log_raster(24, 10.0, 300.0) {
+                for &g in gains {
+                    for &q in &[0.1, 0.5412, 0.7071, 1.3066, 3.0, 10.0, 18.0] {
+                        let an = prototyp(art, g, q);
+                        let bq = entwurf::passend_mit(&an, f0, fs, &raster);
+                        // one octave around f0 finely, then from four octaves below it up to 20 kHz
+                        let wide = (16.0 * 20000.0 / f0).log2();
+                        for i in 0..82 {
+                            let oct = if i < 41 { (i as f64 - 20.0) / 20.0 } else { -4.0 + (i - 41) as f64 / 40.0 * wide };
+                            let f = f0 * oct.exp2();
+                            let want = an.betrag_db(f / f0);
+                            if want < -30.0 {
+                                continue; // below -30 dB the design does not fit either (`passend_direkt`)
+                            }
+                            let d = (bq.betrag_db(f, fs) - want).abs();
+                            if !(d <= worst.0) {
+                                worst = (d, format!("{art:?} fs {fs} f0 {f0:.1} G {g} Q {q} at {f:.1} Hz"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    println!("worst deviation of the design {:.3} dB: {}", worst.0, worst.1);
+    assert!(worst.0 < 0.5, "{:.3} dB: {}", worst.0, worst.1);
+}
+
 #[test]
 fn steilheiten_folgen_der_sollkurve() {
     for art in [BandArt::LowCut, BandArt::HighCut] {

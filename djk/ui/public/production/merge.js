@@ -1,7 +1,7 @@
 // Paket 1.13 Slice 7 (D14): "Merge Tracks" on the page. Pure functions only (the only import is the pure brauchtSlot: texts and the sender come in as parameters), like stems.js.
 // The server stays the truth (every reason also comes from there); the page only saves the detour.
 import { brauchtSlot } from './rack_device.js';
-const MAX_BEATS = 1024;
+const MAX_BEATS = 2048;
 const rund = (x) => Math.round(x * 100) / 100;
 
 // Track ids in track order: the tracks of the chosen clips. A right click outside the selection selects anew (as everywhere): [clicked].
@@ -24,7 +24,7 @@ export function mergeBereich(projekt, spuren) {
 }
 
 // Menu items: [] for a MIDI clip without a second track; else one item { id: 'merge', text, aus, grund?, koerper }.
-// aus is true for: a running run, fewer than two tracks, a range over 1024 or under 1 beat, an audio clip in the range that is not decoded,
+// aus is true for: a running run, fewer than two tracks, a range over 2048 or under 1 beat, an audio clip in the range that is not decoded,
 // a Surge track with notes and no freeze, solo on only some of the tracks.
 // 1.14 slice 4 (plan 3.1): with one track there is no merge item (Bounce to New Track takes its place, bounce.js).
 export function mergePunkte(projekt, auswahl, clip, lauf) {
@@ -37,7 +37,7 @@ export function mergePunkte(projekt, auswahl, clip, lauf) {
   let grund = null;
   if (lauf) grund = 'A run is going on';
   else if (spuren.length < 2) grund = 'Select clips on at least two tracks';
-  else if (!(n >= 1) || n > MAX_BEATS) grund = 'The range must be 1 to 1024 beats';
+  else if (!(n >= 1) || n > MAX_BEATS) grund = 'The range must be 1 to 2048 beats';
   else if (gewaehlt.some((s) => s.clips.some((c) => c.art === 'audio' && imBereich(c) && c.dekodiert !== 'fertig'))) {
     grund = 'An audio clip is still being prepared';
   }

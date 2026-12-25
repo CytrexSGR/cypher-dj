@@ -8,7 +8,7 @@ import { abBeat } from '../../deck_operation.ts';
 import { wirtRuf } from '../../track.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { stromVonKanal } from '../../../contract/streams.ts';
-import { graphHash, INSTRUMENT_KANAELE } from '../../graphs.ts';
+import { findeGraph, graphHash, INSTRUMENT_KANAELE } from '../../graphs.ts';
 import type { Oberflaeche } from '../../server.ts';
 
 // Learn page targets: run a deck route method against a stub response and answer its status and JSON body (json() calls writeHead, then end)
@@ -31,6 +31,7 @@ export function bereichKontext(this: Oberflaeche): BereichKontext {
     warteQuittung: (id, abBeat, bisEnde, maxMs, ersteGenuegt) => this.warteQuittung(id, abBeat, bisEnde, maxMs, ersteGenuegt),
     quelle: () => (this.quelle() === 'cypher' ? 'cypher' : 'andreas'),
     kiGestoppt: () => this.kiGestoppt,
+    abbruchZahl: () => this.abbruchZahl,
     verteile: (ereignis) => this.verteile(ereignis),
     log: (zeile) => { this.opt.log?.(zeile); },
     host: {   // host learn: the wirt sockets of the instrument hosts and the control rows
@@ -55,15 +56,19 @@ export function bereichKontext(this: Oberflaeche): BereichKontext {
       istMaschinenSpur: (id) => this.proj.zugang.maschinenWerte?.istMaschinenSpur(id) ?? false,
       klingenderWert: (id, key, ohneHand) => this.proj.zugang.maschinenWerte?.klingenderWert(id, key, ohneHand),
       zeigeHand: (id, key, wert) => this.proj.zugang.maschinenWerte?.zeigeHand(id, key, wert),
+      griff: (id, key, wert) => this.proj.zugang.maschinenWerte?.griff(id, key, wert),
       vergissHand: (id, key) => this.proj.zugang.maschinenWerte?.vergissHand(id, key),
       bearbeiteteZelle: (id) => this.proj.zugang.maschinenWerte?.bearbeiteteZelle(id),
       schreibeHand: (id, key, wert, q) => this.proj.zugang.maschinenWerte?.schreibeHand(id, key, wert, q) ?? Promise.resolve(false),
     },
     baukasten: {   // S17: the proj Bereich restores and captures graphs through the same checks as POST /graph
       geladen: () => ({ ...this.stand.graphen_geladen }),
-      setzeGraph: (kanal, name, quelle, opt) => this.graphSetzen({ kanal, name, ...(opt?.vorgaben === false ? { vorgaben: false } : {}) }, quelle),
+      setzeGraph: (kanal, name, quelle, opt) => this.graphSetzen({ kanal, name, ...(opt?.vorgaben === false ? { vorgaben: false } : {}) }, quelle, { zeilen: opt?.zeilen }),
+      latenz: (name) => findeGraph(name)?.latenz ?? 0,
       autoAus: (kanal) => { const st = stromVonKanal(kanal); return INSTRUMENT_KANAELE.includes(kanal) && typeof st === 'number' && !leseMusterStand(this.musterOrdner(st)).autonom; },   // S17+S18: stream from the shared table (pad/N is stream 8+N)
       graphHash: (name) => graphHash(name),
+      entleert: () => this.graphEmptied,
+      vorNeustart: () => this.graphenVorNeustart,
       kernDa: () => this.kern.zustand === 'verbunden',   // S17: without a kern the restore sends nothing and answers kein_kern at once
     },
   };

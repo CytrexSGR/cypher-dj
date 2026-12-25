@@ -135,6 +135,7 @@ class AllAusPlan {
     f_[0].store(jetzt_ns + VERZUG1_NS, std::memory_order_release);
     f_[1].store(jetzt_ns + VERZUG2_NS, std::memory_order_release);
   }
+  void sofort(int64_t jetzt_ns) { f_[0].store(jetzt_ns, std::memory_order_release); }   // due at once: the orderly end of the core
   enum Ergebnis { NICHTS = 0, GESENDET = 1, PUFFER_VOLL = -1 };
   template <class Schreibe>
   Ergebnis zyklus(int64_t jetzt_ns, Schreibe&& schreibe) {

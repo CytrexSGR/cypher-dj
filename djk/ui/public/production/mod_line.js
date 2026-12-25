@@ -156,6 +156,8 @@ export function baueModZeile(ctx) {
   const weg = mk('button', 'p-mod-weg tb', '✕'); weg.title = MOD_TEXT.weg; weg.setAttribute('aria-label', MOD_TEXT.weg);
   box.append(artWahl, ...folgerBox, form, rate, hz, tiefe, einheit, live, pol, an, weg);
   el.append(neu, box);
+  // the row is wider than the lane head: a plain wheel moves it sideways
+  el.addEventListener('wheel', (e) => { const x = el.scrollLeft; el.scrollLeft += e.deltaY || e.deltaX; if (el.scrollLeft !== x) e.preventDefault(); }, { passive: false });
   let gestalt = null;   // the target and modulator the row shows right now
   const aktuell = () => { const s = ctx.stand(); const m = s ? modFuer(s.projekt, s.strangId, s.ziel) : undefined; return { s, m }; };
   const sende = async (label, befehl) => { const ok = await ctx.aendere(label, [befehl]); if (!ok) zeige(); return ok; };   // a refusal: draw the row from the project again

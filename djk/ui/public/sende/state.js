@@ -32,7 +32,8 @@ export function uebernimm(z, a, f, jetzt = Date.now()) {
       const beat = Number(f.beat);
       const takt = Number.isFinite(f.takt) ? f.takt : Math.floor(beat / (n > 0 ? n : 4));
       // bar 1 of the broadcast = the first bar this page saw (the studio counts bars since its start: 52135 means nothing on screen)
-      const takt0 = Number.isFinite(z.uhr.takt0) ? z.uhr.takt0 : takt;
+      // a bar before the first one seen: the studio was restarted while the page stayed open, the broadcast counts from here again
+      const takt0 = Number.isFinite(z.uhr.takt0) && takt >= z.uhr.takt0 ? z.uhr.takt0 : takt;
       z.uhr = { bpm: Number(f.bpm) || z.uhr.bpm, beat, takt, takt0, taktart };
       return false;
     }
@@ -55,10 +56,9 @@ export function uebernimm(z, a, f, jetzt = Date.now()) {
       if (spektrumAus(z)) z.spektrum = null;   // source 0: the core sends no more frames, the last one would stand frozen
       return f.halter === 'andreas';   // a human hand on a control is news for the director (scene regler); Cypher's moves come as regie
     case 'maschine':   // a live knob event {platz, spur, werte}: merged at once; anything else asks the caller to read the stand again
-      if (f.platz !== undefined && f.spur !== undefined && f.werte && z.maschinen[f.platz]) {
-        const m = z.maschinen[f.platz];
-        m.werte = { ...(m.werte ?? {}), [f.spur]: { ...((m.werte ?? {})[f.spur] ?? {}), ...f.werte } };
-        return false;
+      if (f.platz !== undefined && f.spur !== undefined && f.werte) {
+        const sp = z.maschinen[f.platz]?.spuren?.find((x) => x.nr === Number(f.spur));
+        if (sp) sp.werte = { ...sp.werte, ...f.werte };
       }
       return false;
     case 'loopdeck': {   // {track, lauf}: replaces the run state of one track
@@ -96,13 +96,11 @@ export function maschinenAusStand(j) {
   const aus = {};
   for (const [platz, m] of Object.entries(j ?? {})) {
     if (!m || typeof m !== 'object') continue;
-    const werte = {};
-    const spuren = (Array.isArray(m.spuren) ? m.spuren : []).map((s, i) => {
-      if (s?.werte && typeof s.werte === 'object') werte[i + 1] = s.werte;
-      return { nr: i + 1, name: sauber(s?.name) ?? `Track ${i + 1}`, zellen: Array.isArray(s?.zellen) ? s.zellen : [], laeuft: s?.lauf ?? null,
-        muster: null };
-    });
-    aus[platz] = { typ: m.typ ?? null, raster: m.raster ?? null, klang: typeof m.spuren?.[0]?.klang === 'string' ? m.spuren[0].klang : null, laenge_steps: m.laenge_steps ?? null, lauf: m.lauf ?? null, spuren, werte };
+    const spuren = (Array.isArray(m.spuren) ? m.spuren : []).map((s, i) => ({
+      nr: i + 1, name: sauber(s?.name) ?? `Track ${i + 1}`, zellen: Array.isArray(s?.zellen) ? s.zellen : [], laeuft: s?.lauf ?? null,
+      muster: null, werte: s?.werte && typeof s.werte === 'object' ? s.werte : {},
+    }));
+    aus[platz] = { typ: m.typ ?? null, raster: m.raster ?? null, klang: typeof m.spuren?.[0]?.klang === 'string' ? m.spuren[0].klang : null, laenge_steps: m.laenge_steps ?? null, lauf: m.lauf ?? null, spuren };
   }
   return aus;
 }
@@ -196,8 +194,8 @@ export function erzeugeZustand(opt = {}) {
     const ende = (liste.length ? liste[liste.length - 1].nach_ms : 0) + 1500;
     // the fixture replays; the stream/machine entries are synthetic as well
     z.stroeme[3] = { text: '', name: 'Grand piano', rolle: null, autonom: true, kanal: stromKanal(3) };
-    z.maschinen[2] = { typ: 'rb338', raster: null, laenge_steps: 16, lauf: null, werte: { 1: { cutoff: 0.2 } },
-      spuren: [{ nr: 1, name: 'Unit 1', zellen: [], laeuft: true, muster: 1 }] };
+    z.maschinen[2] = { typ: 'rb338', raster: null, laenge_steps: 16, lauf: null,
+      spuren: [{ nr: 1, name: 'Unit 1', zellen: [], laeuft: true, muster: 1, werte: { cutoff: 0.2 } }] };
     let t0 = performance.now(), i = 0;
     const takt = () => {
       if (!laeuft) return;

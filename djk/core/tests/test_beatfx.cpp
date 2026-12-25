@@ -410,6 +410,38 @@ int main() {
     std::printf("RO4 ROLL %.0f beats: deviation from the captured slice after the line wrapped: %.2e\n", beats, d);
     PRUEF(d < 1e-6f);
   }
+  // RO5) 16 beats do not fit the line below 128 BPM: ROLL and DELAY halve the length and stay on the beat grid; at 128 BPM 16 stays 16 (RO4)
+  for (double bpm : {126.0, 100.0}) {
+    const double bps = bpm / 60.0 / 48000.0;
+    const int L = static_cast<int>(std::llround(8.0 / bps));
+    auto rechne = [&](cdj::BeatFx& fx, std::vector<float>& l, std::vector<float>& r) {
+      for (size_t i = 0; i < l.size(); i += 256) {
+        const int n = static_cast<int>(std::min<size_t>(256, l.size() - i));
+        fx.block(l.data() + i, r.data() + i, n, static_cast<double>(i) * bps, bps);
+      }
+    };
+    cdj::BeatFx roll;
+    roll.setze(cdj::BeatFx::ROLL, 16.0, 1.0f, 0.5f, true);
+    std::vector<float> l(3 * L), r(3 * L);
+    for (int i = 0; i < 3 * L; ++i) l[i] = r[i] = chirp(i);
+    rechne(roll, l, r);
+    float d = 0.0f;
+    for (int i = L + 64; i < 3 * L; ++i) {
+      const int ph = i % L;
+      if (ph < 66 || ph > L - 64) continue;
+      d = std::max(d, std::fabs(l[i] - chirp(ph)));
+    }
+    cdj::BeatFx dl;
+    dl.setze(cdj::BeatFx::DELAY, 16.0, 1.0f, 1.0f, true);
+    std::vector<float> e(2 * L, 0.0f), er(2 * L, 0.0f);
+    e[1000] = er[1000] = 1.0f;
+    rechne(dl, e, er);
+    float spitze = 0.0f;
+    for (int i = 1000 + L - 4; i <= 1000 + L + 4; ++i) spitze = std::max(spitze, std::fabs(e[i]));
+    std::printf("RO5 16 beats at %.0f BPM: ROLL off its 8-beat slice by %.2e, DELAY repeat at 8 beats %.3f\n", bpm, d, spitze);
+    PRUEF(d < 1e-6f);
+    PRUEF(spitze > 0.5f);
+  }
   // V1) VINYL BRAKE 4 Beats (T = 90 000): 1 kHz wird zur Mitte hin ~500 Hz (halbe Geschwindigkeit), nach T still
   {
     cdj::BeatFx fx;
@@ -458,6 +490,35 @@ int main() {
     std::printf("S2 SPIRAL: Energie direkt nach dem Wechsel %.4f, Wiederholung bei neuer Zeit %.4f\n", e_durch, b[40000 + 11250]);
     PRUEF(e_durch > 1e-3);                      // Fahne nicht geleert
     PRUEF(std::fabs(b[40000 + 11250]) > 0.5f);  // neue Verzögerung ½ Beat erreicht
+  }
+  // A unit that was closed at wet 0 forgets its tail: the callers stop computing it (klingt() false), so a line or hall that still
+  // holds audio would come out again at the next ON, minutes later. Both orders: depth down then OFF, and OFF then depth down.
+  for (int art : {(int)cdj::BeatFx::ECHO, (int)cdj::BeatFx::DELAY, (int)cdj::BeatFx::PINGPONG, (int)cdj::BeatFx::SPIRAL, (int)cdj::BeatFx::REVERB}) {
+    for (int off_first = 0; off_first < 2; ++off_first) {
+      cdj::BeatFx fx;
+      int64_t s = 0;
+      auto weiter = [&](int n, bool mit_signal) {
+        std::vector<float> l(n, 0.0f), r(n, 0.0f);
+        if (mit_signal) for (int i = 0; i < n; ++i) l[i] = r[i] = signal(s + i);
+        if (fx.klingt()) lauf(fx, l, r, s);   // as the mixer does
+        s += n;
+        double p = 0.0;
+        for (int i = 0; i < n; ++i) p = std::max<double>(p, std::max(std::fabs(l[i]), std::fabs(r[i])));
+        return p;
+      };
+      fx.setze(art, 1.0, 0.8f, 0.7f, true);
+      weiter(96000, true);
+      fx.setze(art, 1.0, off_first ? 0.8f : 0.0f, 0.7f, !off_first);
+      weiter(4800, off_first == 0);
+      fx.setze(art, 1.0, 0.0f, 0.7f, false);
+      weiter(48000, true);
+      PRUEF(!fx.klingt());
+      fx.setze(art, 1.0, 0.8f, 0.7f, false);   // depth up again while OFF
+      fx.setze(art, 1.0, 0.8f, 0.7f, true);
+      const double rest = weiter(96000, false);
+      std::printf("closed at wet 0, art %d, %s: peak at the next ON %.6f\n", art, off_first ? "OFF first" : "depth first", rest);
+      PRUEF(rest == 0.0);
+    }
   }
   PRUEF_ENDE();
 }

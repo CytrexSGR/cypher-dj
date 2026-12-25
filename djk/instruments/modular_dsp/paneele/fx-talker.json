@@ -1,0 +1,294 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-talker"
+ },
+ "title": "Talker",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "mouth",
+    "move"
+   ],
+   [
+    "tone",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "mouth",
+   "title": "MOUTH",
+   "cols": 2,
+   "schema": "fx-talker.mouth",
+   "controls": [
+    {
+     "id": "from",
+     "type": "selector",
+     "label": "From",
+     "bind": {
+      "param": "k1"
+     },
+     "options": [
+      "A",
+      "E",
+      "I",
+      "O",
+      "U"
+     ],
+     "default": 4,
+     "span": 2,
+     "wirkt": {
+      "ist": [
+       "mode",
+       [
+        0
+       ]
+      ]
+     },
+     "wirkt_text": "Mode Envelope has no mouth: From and To rest"
+    },
+    {
+     "id": "to",
+     "type": "selector",
+     "label": "To",
+     "bind": {
+      "param": "k2"
+     },
+     "options": [
+      "A",
+      "E",
+      "I",
+      "O",
+      "U"
+     ],
+     "default": 0,
+     "span": 2,
+     "wirkt": {
+      "ist": [
+       "mode",
+       [
+        0
+       ]
+      ]
+     },
+     "wirkt_text": "Mode Envelope has no mouth: From and To rest"
+    },
+    {
+     "id": "sharp",
+     "type": "knob",
+     "label": "Sharp",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "size",
+     "type": "knob",
+     "label": "Size",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    }
+   ]
+  },
+  {
+   "id": "move",
+   "title": "MOVE",
+   "cols": 3,
+   "schema": "fx-talker.move",
+   "controls": [
+    {
+     "id": "move",
+     "type": "knob",
+     "label": "Move",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "follow",
+     "type": "knob",
+     "label": "Follow",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "release",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "rate",
+     "type": "selector",
+     "label": "Rate",
+     "bind": {
+      "param": "k4"
+     },
+     "options": [
+      "Off",
+      "1/16",
+      "1/8",
+      "3/16",
+      "1/4",
+      "1/2",
+      "1 bar",
+      "2 bars"
+     ],
+     "default": 0,
+     "span": 3
+    },
+    {
+     "id": "shape",
+     "type": "selector",
+     "label": "Shape",
+     "bind": {
+      "param": "k11"
+     },
+     "options": [
+      "Smooth",
+      "Up",
+      "Down",
+      "Step",
+      "Random"
+     ],
+     "default": 0,
+     "span": 3,
+     "wirkt": {
+      "ist": [
+       "rate",
+       [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+       ]
+      ]
+     },
+     "wirkt_text": "Shape follows the beat: pick a Rate"
+    }
+   ]
+  },
+  {
+   "id": "tone",
+   "title": "TONE",
+   "cols": 3,
+   "schema": "fx-talker.tone",
+   "controls": [
+    {
+     "id": "mode",
+     "type": "selector",
+     "label": "Mode",
+     "bind": {
+      "param": "k10"
+     },
+     "options": [
+      "Talk",
+      "Envelope"
+     ],
+     "default": 0,
+     "span": 3
+    },
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.25,
+     "unit": "dB"
+    },
+    {
+     "id": "low",
+     "type": "knob",
+     "label": "Low",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "percent",
+     "default": 1.0,
+     "wirkt": {
+      "ist": [
+       "mode",
+       [
+        0
+       ]
+      ]
+     },
+     "wirkt_text": "Mode Envelope keeps the lows by itself"
+    },
+    {
+     "id": "air",
+     "type": "knob",
+     "label": "Air",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "percent",
+     "default": 0.25,
+     "wirkt": {
+      "ist": [
+       "mode",
+       [
+        0
+       ]
+      ]
+     },
+     "wirkt_text": "Mode Envelope has no air path"
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "schema": "fx-talker.outsec",
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 1.0
+    },
+    {
+     "id": "output",
+     "type": "knob",
+     "label": "Output",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    }
+   ]
+  }
+ ]
+}

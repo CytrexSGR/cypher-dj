@@ -126,7 +126,7 @@ test('the same on a place without a SEQ deck is free too (2026-12-16); an andrea
     const a = await setze(pfad, 0, ANDREAS);
     assert.equal(a.code, 200, JSON.stringify(a.j));
     assert.equal(teile(pfad).at(-1).felder.quelle, 'andreas');
-    assert.equal(teile(pfad).at(-1).felder.hoerschein, '');
+    assert.equal(teile(pfad).at(-1).felder.hoerschein, 'hand');   // no certificate: the mark of his grip on the control
   }
   assert.equal(log.filter((z) => z.typ === 'seq_frei').length, 0);
 });

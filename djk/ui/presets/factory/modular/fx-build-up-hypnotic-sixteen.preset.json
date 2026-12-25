@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "name": "Build Up / Hypnotic Sixteen",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-build-up",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.8,
+  "knob3": 0.2,
+  "knob4": 0.0,
+  "knob5": 0.0,
+  "knob6": 0.55,
+  "knob7": 0.25,
+  "knob8": 1.0,
+  "knob9": 0.65,
+  "knob10": 0.0
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "highpass",
+  "charakter": [
+   "deep",
+   "smooth",
+   "subtle"
+  ],
+  "genre": [
+   "hypnotic",
+   "minimal",
+   "techno"
+  ],
+  "einsatz": [
+   "build",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Sixteen bars without a riser or a roll: the floor drains away slowly, the room grows, and the loop stays the loop."
+ },
+ "tags": [
+  "fx-build-up"
+ ],
+ "notiz": "Set by rendering against drums, bass and a chord at 134, 145 and 172 BPM (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

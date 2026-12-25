@@ -4,6 +4,7 @@
 // Applying is the server's plan (POST /presets/anwenden {id, ziel: {art: 'spur', spur_id}}) sent as ONE POST /maschine/befehle: the device change
 // (`spur_aendern`) and the cell kits (`maschine_zelle_setzen`) of the patterns that sound, so a launched pattern does not bring the old knobs back.
 import { presetNutzlast } from '../production/preset_target.js';
+import { setzeKit } from './bar_model.js';
 
 const EPS = 0.005;   // knob positions closer than this count as equal (the preset files carry 5 decimals, the live write 1/127 steps)
 
@@ -60,15 +61,21 @@ export function geaendert(soll, werte) {
 /**
  * The command list of ONE write: the plan's `spur_aendern` plus, for every pattern in `slots` that holds a cell, the cell with the preset's knobs in its kit
  * (the notes and the other kit values stay). A slot without a cell gets nothing: a preset does not create patterns. null when the plan has no device change.
+ * `grund` ({k<n>: default}, a face with locks): the lane of a locked knob holds a value for every step; the steps that stand at the old sound go with the preset.
  */
-export function planZuBefehle(plan, spur, slots, presetWerte) {
+export function planZuBefehle(plan, spur, slots, presetWerte, grund = null) {
   const befehle = (plan?.befehle ?? []).filter((b) => b?.befehl === 'spur_aendern');
   if (befehle.length === 0) return null;
   const kit = sollWerte(plan, presetWerte);
   const aus = [...befehle];
   for (const slot of new Set(slots.filter((s) => Number.isInteger(s) && s >= 1 && s <= 16))) {
     const z = spur?.mzellen?.[slot - 1];
-    if (z) aus.push({ befehl: 'maschine_zelle_setzen', spur_id: spur.id, slot, zelle: { ...z, regler: { ...(z.regler ?? {}), ...kit } } });
+    if (!z) continue;
+    let zelle = z;
+    if (grund) {
+      for (const [k, wert] of Object.entries(kit)) if (/^k\d+$/.test(k)) zelle = setzeKit(zelle, Number(k.slice(1)), wert, spur.geraet?.parameter?.[k] ?? grund[k]);
+    }
+    aus.push({ befehl: 'maschine_zelle_setzen', spur_id: spur.id, slot, zelle: { ...zelle, regler: { ...(zelle.regler ?? {}), ...kit } } });
   }
   return aus;
 }

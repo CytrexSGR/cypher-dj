@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import type { Katalog, Zeile } from '../../catalog.ts';
 import type { Hinweis, Koerper, ProjOptionen } from './session.ts';
@@ -17,6 +18,10 @@ import type { AnalyseListe, Anforderung } from './analysis.ts';
 import { brauchtAnalyse } from '../../project/warp_analysis.ts';
 import { findeImport } from '../../loop_import.ts';
 import { zeileAusDatei, type ImportRegister } from './import_register.ts';
+
+const dateiSha = (pfad: string): string | null => {
+  try { return crypto.createHash('sha256').update(fs.readFileSync(pfad)).digest('hex'); } catch { return null; }
+};
 
 // The part of ProjSitzung that the source resolution of a command list reaches (the rest stays with the session).
 export interface QuellenHost {
@@ -177,6 +182,23 @@ export class SitzungQuellen {
         }
         const { clip_id, ...rest } = x;
         return { ...rest, befehl: 'warp_setzen', clip_id, warp: r.warp };
+      }
+      // Paste of a snapshot: its source may be a file the catalogue never saw (a wave edit, a recording, a bounce). A path out of the request counts
+      // only when the file behind it carries the clip's sha256; the clip keeps its quelle as it was copied.
+      if (x && typeof x === 'object' && x.befehl === 'clip_einfuegen') {
+        const c = x.clip as { art?: unknown; quelle?: { sha256?: unknown; pfad_hinweis?: unknown } } | null | undefined;
+        const sha = c?.quelle?.sha256, hinweis = c?.quelle?.pfad_hinweis;
+        if (c?.art !== 'audio' || typeof sha !== 'string' || typeof hinweis !== 'string') return b;     // the model check judges it
+        const z = this.h.katalog?.eintrag(sha) ?? this.registerZeile(sha);
+        if (z?.schutz === 'ableton') throw new ProjFehler(409, 'nur_live', { index });
+        let pfad = z?.pfad && fs.existsSync(z.pfad) ? z.pfad : null;
+        if (pfad === null) {
+          const da = this.h.quellPfad(sha, hinweis);
+          if (da !== null && dateiSha(da) === sha) pfad = da;
+        }
+        if (pfad === null) throw new ProjFehler(409, 'quelle_fehlt', { index });
+        quellen.set(sha, pfad);
+        return b;
       }
       if (!x || typeof x !== 'object' || x.befehl !== 'clip_neu' || x.art !== 'audio' || typeof x.sha256 !== 'string') return b;
       const z = this.zeile(x.sha256, index);

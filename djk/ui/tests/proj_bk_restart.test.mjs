@@ -52,3 +52,30 @@ test('S17 T3.19 a project without a snapshot sends nothing after a kern restart'
   await schlaf(50);
   assert.equal(k.bk.aufrufe.length, 0); assert.equal(k.teile(/^(deck|erz|pad|fx)\/\d+\/bk\//).length, 0);
 });
+
+// His live state wins over the saved sound after a core restart: the core restored the rows, the server knows what sat where before it cleared its map.
+test('after a core restart a removed or swapped graph does not come back and the rows the core restored are not overwritten', async (t) => {
+  const k = pruefKontext({ baukasten: true });
+  const e = sitzung(t, { arrFristMs: 30 }, k);
+  const pr = new Projekte(e.wurzel);
+  const { slug, projekt } = pr.lege('Neu');
+  projekt.baukasten = [['deck1', 'fx-a'], ['deck2', 'fx-b'], ['erz3', 'sampler-fairlight']].map(([id, graph]) => ({ id, graph, regler: [...K9], sha256: HASH }));
+  pr.speichere(slug, projekt);
+  for (const g of ['fx-a', 'fx-b', 'sampler-fairlight']) k.bk.hash[g] = HASH;
+  e.s.ereignis('/k/willkommen', { generation: 1 });
+  await e.s.oeffnen(slug, 'andreas');
+  // since the save: deck/1 emptied, deck/2 swapped, erz/3 still the saved graph with knobs turned since (held by the core)
+  k.bk.emptied.add('deck/1');
+  k.bk.vorher = { 'deck/2': 'fx-x', 'erz/3': 'sampler-fairlight' };
+  k.bk.geladen = {};
+  k.leere(); k.bk.aufrufe.length = 0;
+  e.s.ereignis('/e/neustart', { generation: 2 });
+  e.s.ereignis('/e/replay', { running: 1, rows: 0 });
+  e.s.ereignis('/e/replay', { running: 0, rows: 0 });
+  assert.ok(await warteBis(() => k.protokoll.some((z) => z.typ === 'proj_neustart'), 3000), 'the restart handler ran');
+  await schlaf(30);
+  assert.deepEqual(k.bk.aufrufe.map(({ kanal, name }) => [kanal, name]), [['erz/3', 'sampler-fairlight']]);
+  assert.deepEqual(k.teile(/^(deck\/\d+|strom\/3)\/bk\//).map((x) => x.felder.pfad), []);
+  assert.deepEqual(k.bk.aufrufe[0].opt?.zeilen ?? [], []);
+  assert.ok(k.bk.emptied.has('deck/1'), 'the removal stays remembered for the next restart');
+});

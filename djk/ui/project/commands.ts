@@ -11,7 +11,7 @@ import { aehnlicheNamen } from './aehnlich.ts';
 import {
   MAX_AUTO_PUNKTE, MAX_FX_PUNKTE, MAX_LANE_PUNKTE, alleStraenge, FADER_MIN, MAX_CLIPS, MAX_NOTEN, MAX_RETURNS, HALL_FELDER, HALL_VORGABE, type InsertPoolArt,
   alleInserts, notenZaehler, sucheStrang, alleRacks, MAX_MAKROS, type Rack, bkSlot, bkLive, istObjekt, kanonisch, pruefeFehler, spurSicht, wiedergabeSicht,
-  type AudioClip, EQ_BAENDER, eqZeilenWert, FX_NUMMERN, fxZeilenWert,
+  tonartEingang, type AudioClip,EQ_BAENDER, eqZeilenWert, FX_NUMMERN, fxZeilenWert,
   type Gruppe, type Herkunft, type Insert, type Projekt, type Return, type Spur, type DekodiertZustand,
 } from './model.ts';
 import { INSERT_ARTEN } from './insert_key.ts';
@@ -40,10 +40,12 @@ import { LOOPDECK } from './commands_loopdeck.ts';
 import { SESSION } from './commands_session.ts';
 import { CONTAINER } from './commands_container.ts';
 import { MASCHINE, pruefeMaschinenZeilen } from './commands_machine.ts';
+import { hasSyncDuck } from './machine_room.ts';
 import { AUDIO_NOTEN } from './commands_audio_notes.ts';
 import { JAM } from './commands_jam.ts';
 import { KOMMENTAR } from './commands_kommentar.ts';
 import { SCHEIBEN } from './commands_scheiben.ts';
+import { SHEET } from './commands_sheet.ts';
 export { BefehlFehler, bereinigeGliedZiele, DUCK_DURCH_KICK_WERTE, laneStart, COMP_FADE_S, teileClipsAn, compFade } from './commands_helpers.ts';
 export type {
   ReglerAenderung, StiftAenderung, BefehlErgebnis, LaneHinweis, Befehl, PresetInhalt, MusterMeldung, ClipMeldung, PluginEintrag,
@@ -51,24 +53,26 @@ export type {
 export { PRO_BEFEHL } from './commands_helpers.ts';
 
 mergeTabellen(PRO_BEFEHL, SPUR, CLIP, GRUPPE, INSERT, AUTO, TRANSPORT, SZENEN, TRACKER,
-  LOOPDECK, CONTAINER, MASCHINE, SESSION, AUDIO_NOTEN, JAM, KOMMENTAR, SCHEIBEN);
+  LOOPDECK, CONTAINER, MASCHINE, SESSION, AUDIO_NOTEN, JAM, KOMMENTAR, SCHEIBEN, SHEET);
 export const BEFEHL_NAMEN: readonly string[] = Object.keys(PRO_BEFEHL);
 
 // Ein eingefrorener Wirt-Spur-Klang gilt nur zu genau den Noten, dem Gerät und dem Tempo, mit denen er entstanden ist
 // (Spec 3.3: Noten oder Gerät; Tempo ergänzt, weil das Audio in Sekunden fest ist und die Noten in Beats wandern).
 // `Vorher` hält nur, was dafür nötig ist: Tempo und die Klang-Sicht der eingefrorenen Spuren. Ohne Freeze im Projekt kostet das nichts.
 interface Vorher { tempo: number; karte: string; sichten: Map<string, string> }
+// the track view plus, for a scale that follows the project, the key and the harmony lane
+const klangSicht = (p: Projekt, s: Spur): string => kanonisch([spurSicht(s, false), tonartEingang(p, s)]);
 function merkeFreezes(p: Projekt): Vorher | null {
   const frozen = p.spuren.filter((s) => s.freeze);
   if (frozen.length === 0) return null;
-  return { tempo: p.tempo_bpm, karte: kanonisch(p.tempo_karte ?? null), sichten: new Map(frozen.map((s) => [s.id, kanonisch(spurSicht(s, false))])) };
+  return { tempo: p.tempo_bpm, karte: kanonisch(p.tempo_karte ?? null), sichten: new Map(frozen.map((s) => [s.id, klangSicht(p, s)])) };
 }
 function verwerfeFreezes(vorher: Vorher, neu: Projekt): void {
   for (const s of neu.spuren) {
     if (!s.freeze) continue;
     const alt = vorher.sichten.get(s.id);
     const tempoGleich = vorher.tempo === neu.tempo_bpm && vorher.karte === kanonisch(neu.tempo_karte ?? null);   // the base tempo and the map (D3)
-    if (alt === undefined || !tempoGleich || alt !== kanonisch(spurSicht(s, false))) s.freeze = null;
+    if (alt === undefined || !tempoGleich || alt !== klangSicht(neu, s)) s.freeze = null;
   }
 }
 
@@ -293,7 +297,8 @@ function istLeicht(projekt: Projekt, b: unknown): boolean {
       return sp.geraet.stifte !== undefined && !sp.freeze;
     }
     case 'rack_makro': case 'makro_variation_laden': return true;   // slice 4c: the live macro value is a control change
-    case 'tempo_setzen': return !projekt.spuren.some((s) => s.freeze);        // Tempo verwirft Freezes und ändert deren Länge in Beats
+    // Tempo verwirft Freezes und ändert deren Länge in Beats; a duck release that follows the tempo is rewritten in its stage
+    case 'tempo_setzen': return !projekt.spuren.some((s) => s.freeze) && !hasSyncDuck(projekt);
     default: return false;
   }
 }
@@ -325,8 +330,9 @@ function leichterUnterschied(von: Projekt, nach: Projekt): Patch {
   // production plan task 9: the knob values of a Baukasten device (geraet_param_setzen): a knob that is new is added, one that changed is replaced,
   // one that is gone is removed
   const bkKnoepfe = (a: Spur, b: Spur, pfad: string): void => {
-    if (a.geraet === b.geraet || a.geraet?.art !== 'intern' || a.geraet.name !== 'bk' || b.geraet?.art !== 'intern' || b.geraet.name !== 'bk') return;
-    const x = a.geraet.parameter, y = b.geraet.parameter;
+    const knoepfe = (g: Spur['geraet']) => (g?.art === 'external' || (g?.art === 'intern' && g.name === 'bk') ? g.parameter : null);
+    const x = knoepfe(a.geraet)!, y = knoepfe(b.geraet)!;
+    if (a.geraet === b.geraet || !x || !y) return;
     for (const k of Object.keys(y)) {
       if (!(k in x)) aus.push({ op: 'add', pfad: `${pfad}/geraet/parameter/${pfadSegment(k)}`, wert: y[k] });
       else if (x[k] !== y[k]) aus.push({ op: 'replace', pfad: `${pfad}/geraet/parameter/${pfadSegment(k)}`, wert: y[k] });
@@ -335,7 +341,8 @@ function leichterUnterschied(von: Projekt, nach: Projekt): Patch {
     // Kraken patch field: the pin list is replaced as a whole by ONE patch (geraet_stift_setzen on the light path always had a list before), so a
     // drag of one pin stays
     // one patch and the undo coalescing (r.vor.length === 1) holds
-    if (a.geraet.stifte !== b.geraet.stifte && a.geraet.stifte !== undefined && b.geraet.stifte !== undefined
+    if (a.geraet?.art === 'intern' && a.geraet.name === 'bk' && b.geraet?.art === 'intern' && b.geraet.name === 'bk'
+      && a.geraet.stifte !== b.geraet.stifte && a.geraet.stifte !== undefined && b.geraet.stifte !== undefined
       && kanonisch(a.geraet.stifte) !== kanonisch(b.geraet.stifte)) {
       aus.push({ op: 'replace', pfad: `${pfad}/geraet/stifte`, wert: b.geraet.stifte });
     }
@@ -415,7 +422,8 @@ function fuehreLeichtAus(projekt: Projekt, befehle: unknown[]): BefehlErgebnis {
         const k = entwurf.spuren.findIndex((s) => s.id === a.spur_id);
         const g = k >= 0 ? entwurf.spuren[k].geraet : undefined;
         if (k >= 0) {
-          entwurf.spuren[k] = { ...entwurf.spuren[k], ...(g?.art === 'intern' && g.name === 'bk' ? { geraet: { ...g, parameter: { ...g.parameter } } } : {}) };
+          const mitKnoepfen = g?.art === 'external' || (g?.art === 'intern' && g.name === 'bk');
+          entwurf.spuren[k] = { ...entwurf.spuren[k], ...(mitKnoepfen ? { geraet: { ...g, parameter: { ...g.parameter } } } : {}) };
           kopiert.add(`geraet:${a.spur_id}`);
         }
       }
@@ -538,7 +546,7 @@ export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
     bkRegler?: Kontext['bkRegler']; musterMeldung?: Kontext['musterMeldung']; clipMeldung?: Kontext['clipMeldung'];
     geraetFx?: GeraetFxFn; steckfeldVon?: Kontext['steckfeldVon']; graphKnoten?: Kontext['graphKnoten'];
     ordner?: Kontext['ordner']; karteStempeln?: Kontext['karteStempeln'];
-    stempelVon?: Kontext['stempelVon'] } = {}): BefehlErgebnis {
+    stempelVon?: Kontext['stempelVon']; historyStep?: Kontext['historyStep'] } = {}): BefehlErgebnis {
   if (!Array.isArray(befehle) || befehle.length === 0) ab('argument_ungueltig', 'befehle: a non-empty list expected');
   if (!o.voll && befehle.every((b) => istLeicht(projekt, b))) return fuehreLeichtAus(projekt, befehle);
   const entwurf = (o.voll ? null : notenEntwurf(projekt, befehle)) ?? structuredClone(projekt);
@@ -553,7 +561,7 @@ export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
     ...(o.musterMeldung ? { musterMeldung: o.musterMeldung } : {}), ...(o.clipMeldung ? { clipMeldung: o.clipMeldung } : {}),
     ...(o.steckfeldVon ? { steckfeldVon: o.steckfeldVon } : {}), ...(o.graphKnoten ? { graphKnoten: o.graphKnoten } : {}),
     ...(o.ordner ? { ordner: o.ordner } : {}), ...(o.karteStempeln ? { karteStempeln: o.karteStempeln } : {}),
-    ...(o.stempelVon ? { stempelVon: o.stempelVon } : {}) };
+    ...(o.stempelVon ? { stempelVon: o.stempelVon } : {}), ...(o.historyStep ? { historyStep: o.historyStep } : {}) };
   const hinweise: (LaneHinweis | TempoHinweis)[] = [];
   ctx.maschinenZeilen = new Map();                         // groove machines: the rows the list touches are checked once, against the final draft
   befehle.forEach((b, i) => {

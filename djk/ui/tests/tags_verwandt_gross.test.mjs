@@ -60,6 +60,7 @@ test('the passt_zu probe and saved-search count plan: no full scan of item_tag o
     speicher.zaehle({ tags: ['genre:techno'] });
   } finally { DatabaseSync.prototype.prepare = orig; }
   const d = new DatabaseSync(pfad);
+  d.function('klein', { deterministic: true }, (x) => (x === null ? null : String(x).normalize('NFC').toLowerCase()));   // as tags/store.ts
   try {
     const gesehen = new Set();
     for (const sql of sqls) {

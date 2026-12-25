@@ -17,6 +17,7 @@ use crate::format::{Graph, PaulaPlatz, FORMATE};
 use crate::gate::Gate;
 use crate::krume::Krume;
 use crate::leitung::Leitung;
+use crate::level_match::{LevelMatch, Settings as MatchSettings};
 use crate::lfo::Lfo;
 use crate::sh::Sh;
 use crate::mseg::{Mseg, MsegSatz};
@@ -307,6 +308,7 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "jitter" if !(0.0..=crate::jitter::MAX_CT).contains(&w("ct")) => return falsch("ct", "0..100 cents"),
             "jitter" if !(0.0..=crate::jitter::MAX_DB).contains(&w("db")) => return falsch("db", "0..12 dB"),
             "jitter" if !ganz(w("saat"), 0.0, 65_535.0) => return falsch("saat", "integer 0..65535"),
+            "mangler" if !ganz(w("saat"), 0.0, 65_535.0) => return falsch("saat", "integer 0..65535"),
             "folger" if !(0.0..=10_000.0).contains(&w("an")) => return falsch("an", "0..10000 ms"),
             "folger" if !(0.0..=10_000.0).contains(&w("ab")) => return falsch("ab", "0..10000 ms"),
             "mseg" if !ganz(w("stufen"), 1.0, 8.0) => return falsch("stufen", "integer 1..8"),
@@ -360,6 +362,12 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "komp" if !(-12.0..=24.0).contains(&w("makeup")) => return falsch("makeup", "-12..24 dB"),
             "komp" if !(0.0..=1.0).contains(&w("mix")) => return falsch("mix", "0..1"),
             "komp" if !(w("schp") == 0.0 || (20.0..=500.0).contains(&w("schp"))) => return falsch("schp", "0 off or 20..500 Hz"),
+            "komp" if !ganz(w("match"), 0.0, 1.0) => return falsch("match", "0 or 1"),
+            "komp" if !(-24.0..=24.0).contains(&w("margin")) => return falsch("margin", "-24..24 dB"),
+            "komp" if !(1.0..=2000.0).contains(&w("window")) => return falsch("window", "1..2000 ms"),
+            "komp" if !(1.0..=5000.0).contains(&w("ref_window")) => return falsch("ref_window", "1..5000 ms"),
+            "komp" if !(0.0..=20_000.0).contains(&w("ref_hold")) => return falsch("ref_hold", "0..20000 ms"),
+            "komp" if !(0.0..=36.0).contains(&w("boost")) => return falsch("boost", "0..36 dB"),
             "eq" if !(1..=4).all(|i| ganz(w(&format!("t{i}")), 0.0, 6.0)) => return falsch("t1..t4", "integer 0..6 (0 off, 1 bell, 2 low shelf, 3 high shelf, 4 notch, 5 high-pass, 6 low-pass)"),
             "eq" if !(1..=4).all(|i| ganz(w(&format!("s{i}")), 0.0, 3.0)) => return falsch("s1..s4", "integer 0..3 (12, 24, 36, 48 dB/oct)"),
             "eq" if !(1..=4).all(|i| (10.0..=22_000.0).contains(&w(&format!("f{i}")))) => return falsch("f1..f4", "10..22000 Hz"),
@@ -561,6 +569,8 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "granular" if !(0.0..=crate::granular::MAX_TON_ZUFALL).contains(&w("ton_zufall")) => return falsch("ton_zufall", "0..1200 cent"),
             "granular" if !(0.0..=1.0).contains(&w("breite")) => return falsch("breite", "0..1"),
             "granular" if !(0.0..=1.0).contains(&w("fenster")) => return falsch("fenster", "0..1"),
+            "granular" if !(0.0..=1.0).contains(&w("reverse")) => return falsch("reverse", "0..1"),
+            "granular" if !ganz(w("shadow"), 0.0, 1.0) => return falsch("shadow", "0 or 1"),
             "saite" if !ganz(w("anreger"), 0.0, (ANREGER.len() - 1) as f32) => return falsch("anreger", "0 rauschen, 1 zupfen, 2 hammer, 3 keiner"),
             "saite" if !ganz(w("koerper"), 0.0, (KOERPER.len() - 1) as f32) => return falsch("koerper", "0 keiner, 1 gitarre, 2 harfe, 3 klavier"),
             "saite" if !ganz(w("saat"), 0.0, 65_535.0) => return falsch("saat", "integer 0..65535"),
@@ -785,7 +795,7 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "svf" => Schritt::Svf { x: q("x"), cutoff: q("cutoff"), reso: q("reso"), tp: aus(k, "tp"), bp: aus(k, "bp"), hp: aus(k, "hp"), vier: w("pole") == 4.0, f: [Svf::default(); N] },
             "allpass" => Schritt::Allpass { x: q("x"), fc: q("fc"), fc2: q("fc2"), aus: aus(k, "aus"), ordnung: w("ordnung") as u8, f: [Allpass::default(); N] },
             "kreuz" => Schritt::Kreuz { x: q("x"), fc1: q("fc1"), fc2: q("fc2"), lo: aus(k, "lo"), mid: aus(k, "mid"), hi: aus(k, "hi"), baender: w("baender") as u8, f: [Kreuz::default(); N] },
-            "chaos" => Schritt::Chaos { rate: q("rate"), trig: q("trig"), aus: aus(k, "aus"), aus2: aus(k, "aus2"), form: w("form") as u8, saat: w("saat") as u32, betrag: Box::new([]), c: std::array::from_fn(|i| crate::chaos::Chaos::neu(i, w("saat") as u32, w("form") as u8)) },
+            "chaos" => Schritt::Chaos { rate: q("rate"), trig: q("trig"), aus: aus(k, "aus"), aus2: aus(k, "aus2"), form: w("form") as u8, saat: w("saat") as u32, alone: messen && !effekt && crate::rest_chaos::walks_alone(&g, k), betrag: Box::new([]), c: std::array::from_fn(|i| crate::chaos::Chaos::neu(i, w("saat") as u32, w("form") as u8)) },
             "schieber" => Schritt::Schieber { x: q("x"), hz: q("hz"), auf: aus(k, "auf"), ab: aus(k, "ab"), f: Box::new([crate::schieber::Schieber::default(); N]) },
             "paula" => {
                 let wz = wurzel.ok_or_else(|| Fehler::Datei { knoten: k.to_string(), grund: "no sample root".to_string() })?;
@@ -970,9 +980,24 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             }
             "limiter" => Schritt::Limiter { x: q("x"), l: q("l"), r: q("r"), wl: aus(k, "l"), wr: aus(k, "r"),
                                             b: Limiter::neu(w("decke"), vorlauf(w("vorlauf"), sr), w("release"), sr) },
+            "mangler" => Schritt::Mangler {
+                ein: Box::new(std::array::from_fn(|i| q(def.ein[i]))),
+                wl: aus(k, "l"),
+                wr: aus(k, "r"),
+                m: Box::new(crate::mangler::Mangler::new(sr, w("saat") as u32)),
+            },
             "gate" => Schritt::Gate { x: q("x"), l: q("l"), r: q("r"), kl: schluessel_quelle(k, "kl", &mut q), kr: schluessel_quelle(k, "kr", &mut q), key: schluessel_aktiv(k),
                                       wl: aus(k, "l"), wr: aus(k, "r"),
                                       g: Gate::neu(w("schwelle"), w("hyst"), w("tiefe"), w("attack"), w("release"), sr) },
+            "komp" if w("match") == 1.0 => {
+                if !schluessel_aktiv(k) {
+                    return Err(Fehler::Wert { knoten: k.to_string(), wert: "match".to_string(), grund: "needs a key on kl or kr" });
+                }
+                let m = LevelMatch::new(&MatchSettings { margin_db: w("margin"), window_ms: w("window"), ref_window_ms: w("ref_window"),
+                                                         ref_hold_ms: w("ref_hold"), boost_db: w("boost") }, sr);
+                Schritt::LevelMatch { x: q("x"), l: q("l"), r: q("r"), kl: schluessel_quelle(k, "kl", &mut q), kr: schluessel_quelle(k, "kr", &mut q), mode: q("mode"),
+                                      wl: aus(k, "l"), wr: aus(k, "r"), m }
+            }
             "komp" => {
                 let mut kp = komp_dsp::Komp::neu(sr as f64);
                 kp.setze(&komp_dsp::Einstellung {
@@ -1261,6 +1286,7 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
                     streuung: q("streuung"),
                     quelle: q("quelle"),
                     fenster_form: q("fenster_form"),
+                    reverse: q("reverse"),
                     budget: w("kornbudget") as f32,
                     hz: q("hz"),
                     trig: q("trig"),
@@ -1279,7 +1305,13 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
                     wr: aus(k, "r"),
                     e,
                     // the table or the ring buffer is allocated here, at translation
-                    m: Box::new(crate::granular::Material::neu_mit(&e, w("tabelle") as usize, w("puffer"), sr, daten.as_deref())),
+                    m: {
+                        let mut m = Box::new(crate::granular::Material::neu_mit(&e, w("tabelle") as usize, w("puffer"), sr, daten.as_deref()));
+                        if w("shadow") == 1.0 {
+                            m.add_shadow();
+                        }
+                        m
+                    },
                     g: Box::new(std::array::from_fn(|i| crate::granular::Stimme::neu(i, &e))),
                 }
             }
@@ -1312,6 +1344,12 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "jitter" => Schritt::Jitter { rate: q("rate"), ct: q("ct"), db: q("db"), cent: aus(k, "cent"), dezibel: aus(k, "dezibel"), ratio: aus(k, "ratio"), gain: aus(k, "gain"), j: Box::new(std::array::from_fn(|i| crate::jitter::Jitter::neu(i, w("saat") as u32))), saat: w("saat") as u32 },
             "labor" => Schritt::Labor { x: q("x"), l: q("l"), r: q("r"), st: std::array::from_fn(|i| q(crate::labor::EIN[3 + i])), wl: aus(k, "l"), wr: aus(k, "r"), b: Box::new(crate::labor::Block::neu(sr, w("ueber"))) },
             "remix" => Schritt::Remix { x: q("x"), l: q("l"), r: q("r"), st: std::array::from_fn(|i| q(crate::remix::EIN[3 + i])), wl: aus(k, "l"), wr: aus(k, "r"), b: Box::new(crate::remix::Block::neu(sr)) },
+            "buildup" => Schritt::BuildUp {
+                ein: Box::new(std::array::from_fn(|i| q(crate::buildup::EIN[i]))),
+                wl: aus(k, "l"),
+                wr: aus(k, "r"),
+                b: Box::new(crate::buildup::BuildUp::new(sr)),
+            },
             "eingang" => Schritt::Eingang { wl: aus(k, "l"), wr: aus(k, "r") },
             "ausgang" => Schritt::Ausgang { x: q("x"), l: q("l"), r: q("r") },
             andere => unreachable!("Art {andere} ist oben geprüft"),

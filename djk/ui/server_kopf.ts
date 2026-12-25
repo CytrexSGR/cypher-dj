@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { reglerInfo } from '../conductor/src/controls_info.ts';
-import { pultMixIndexListe, pultPlayerNumbers, isPlayer, entityAlternation, listPattern, numberPattern, pultBkN, playerOfPlace, pultStreamSendTargets, pultSendNumbers, PULT_ALIAS_STROEME, pultStreamReturns, pultContainerPfad, pultFaderDefault, pultFaderClosedDb } from '../contract/pult.ts';
+import { pultMixIndexListe, pultPlayerNumbers, isPlayer, entityAlternation, listPattern, numberPattern, pultBkN, playerOfPlace, pultStreamSendTargets, pultSendNumbers, PULT_ALIAS_STROEME, pultStreamReturns, pultContainerPfad, pultFaderDefault, pultFaderClosedDb, pultChainExtraSlots } from '../contract/pult.ts';
+import { chainSlotOf } from './chain.ts';
 import { uncaptured } from './public/pult_derived.js';
 import { SLUG } from './collection.ts';
 import type { ProjOptionen } from './areas/proj/area.ts';
@@ -57,8 +58,10 @@ export function pythonVorgabe(repo: string = REPO, env: NodeJS.ProcessEnv = proc
 // Mixer-Regler des Projekts (spur/*, grp/*, pm/fader) ändern sich nur über das Projekt (Spec 6.22), auf keinem Weg am Projekt vorbei
 // 1.10 slice 3: also the sends (spur|grp/<n>/send/<r>) and the return strips (ret/*, Hall values included)
 // 1.10 slice 4a/4b/4c: also the insert stages (ins/komp|eq|saett|lim|utility|bk/<n>/*) and the rack macros (rack/<k>/m1..m4)
-// The headphone cue of a group (grp/<n>/cue, live modules task 6) is no project value: it is a hand-only row like PFL and goes to the core (Cypher gets its nur_hand refusal)
-export const ueberProjekt = (pfad: string): boolean => !/^grp\/\d+\/cue$/.test(pfad) && (pfad.startsWith('spur/') || pfad.startsWith('grp/') || pfad.startsWith('ret/') || pfad.startsWith('ins/') || pfad.startsWith('rack/') || pfad === 'pm/fader');
+// The headphone cue of a group (grp/<n>/cue, live modules task 6) and of a track (spur/<n>/pfl, CUE) is no project value: a headphone switch goes to the core,
+// from the person and from the agent.
+export const ueberProjekt = (pfad: string): boolean => !/^grp\/\d+\/cue$/.test(pfad) && !/^spur\/\d+\/pfl$/.test(pfad)
+  && (pfad.startsWith('spur/') || pfad.startsWith('grp/') || pfad.startsWith('ret/') || pfad.startsWith('ins/') || pfad.startsWith('rack/') || pfad === 'pm/fader');
 export const ueberProjektText = (pfad: string): string => (pfad.startsWith('rack/')
   ? 'rack macros are changed through the project (/proj/aendern: rack_makro for the value, rack_setzen for the mapping)'
   : pfad.startsWith('ins/')
@@ -79,6 +82,8 @@ export const handOrdnerVon = (vorgabe: string | undefined, inst: string): string
 export const handLogOrdnerVon = (vorgabe: string | undefined, inst: string): string =>
   vorgabe ?? (inst === '' ? path.join(os.homedir(), '.local', 'state', 'cypherdj') : `/dev/shm/cypherdj-${inst}`);
 export const STROM_MAX_BYTES = 4 * 1024 * 1024;   // unsent bytes per event stream before the stream is closed
+export const METER_EVENTS: ReadonlySet<string> = new Set(['/pegel', '/e/ins_gr', '/e/stufe_pegel', '/zustand/komp', '/zustand/mix']);   // the many of the stream
+export const METER_WRITE_MS = 25;                 // they leave in one write per this time (server.ts verteile)
 export const STRUDEL_ZEITLIMIT_MS = 2000;   // Plan-Review M3
 // Wall-clock limit of the pattern check child; tests on a loaded runner raise it via the env (default unchanged).
 export const strudelZeitlimitMs = (): number => Number(process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS) || STRUDEL_ZEITLIMIT_MS;
@@ -124,6 +129,7 @@ export interface ServerOptionen {
   scopeRing?: string;  // GET /scope/samples: the live tap ring of the core, default <shmOrdner>/scope
   wirtOrdner?: string;  // Studio S6: Ordner der Wirt-Sockets (Vorgabe /dev/shm/cypherdj[-i])
   preparedDir?: string;   // prepared automation tracks (areas/spur/prepared.ts; default: spuren/ next to the stored session setups)
+  fahrplanDatei?: string;   // the visible plan (areas/fahrplan; default: fahrplan.json next to the stored session setups)
   baukastenOrdner?: string;  // Baukasten S2: Ordner der Graphen baukasten-<gruppe>.json (Vorgabe ~/.config/cypherdj[-i])
   sammlungen?: string;   // Sets: folder, default from the storage table (kind sammlungen)
   musterBibliothek?: string;   // S2b: eigene Strudel-Muster, default from the storage table (kind muster)
@@ -192,6 +198,7 @@ export const INS_GR_FRIST_MS = 500;   // 1.10 slice 4a: as the page's meters (MI
 export const DURCHREICHEN = new Set(['/uhr', '/zustand/deck', '/pegel', '/e/regler', '/e/hand', '/e/geladen', '/e/hotcue', '/e/fx',
   '/e/fx/zuweisung', '/e/fx/routing', '/e/container/quelle', '/q', '/e/protokollfehler', '/e/halter', '/e/neustart', '/k/willkommen', '/e/ki', '/e/mitschnitt', '/e/raster',
   '/zustand/komp',   // Effekt-Sektion 2026-10-11: Absenkung je aktivem Kompressor (10 Hz)
+  '/zustand/chain', '/e/chain_overload',   // effect chains (§5.5i, §5.5j): slot state about twice a second, and a slot the protection switched off
   '/zustand/arr', '/zustand/arr/midi', '/zustand/arr/tempo_karte', '/e/freeze', '/zustand/ein', '/zustand/rec', '/e/aufnahme',   // D1 S2 (Spec 3.4); I08 (§5.14)
   '/e/ins_gr',   // 1.10 slice 4a (§5.5f): gain reduction per running insert stage, 20 Hz from the kern, throttled per kanal
   '/e/stufe_pegel',   // device faces T9 (§5.5g): input and output peak per running compressor or limiter stage, 20 Hz from the kern, throttled per kanal
@@ -253,6 +260,7 @@ export interface SpurLauf { quelle: string; anker: number; ende: number; fahrten
   schleife?: SchleifenStand; planend?: number;
   maschine?: MachinePlan[]; maschineFehler?: { teil: number; pfad: string; status: number; grund: string }[];   // machine moves still to do, and the refused ones
   sent?: MachineSent[];   // launches handed to the core; a stop takes back those that still wait
+  nach?: string;   // started with ab: "nach:<name>": the run it follows
   bogen?: { name: string; takte: number; plan: { takt: number; strom: number | null; text: string }[] } }   // strand 11 task 7.5: set by POST /bogen   // 1.12 S7: only for a loop track; planend = end beat of the pass the watcher is sending (MAJOR 1)
 // 1.12 S7 (M13): state of a loop track. anker_naechster = start beat of the next pass not yet sent (MINOR 5: the one name for it),
 // durchlauf = its number k, teilNr = its first part number, n = its length in bars; durchlaeufe = the last two sent passes (MINOR 6).
@@ -294,7 +302,7 @@ export const werkzeugAbweichend = (p: string, w: number): boolean => {
   return vorgabe !== undefined && Math.fround(w) !== Math.fround(vorgabe);
 };
 // S5r: graph knobs <channel>/bk/1..64 (default 0.5) show in lage only once they differ, like komp; S14: fx/3, fx/4 /bk/1..64 too; master/bk/1..64 (master insert graph)
-export const BK_ZEILE = new RegExp(String.raw`^((?:${entityAlternation('player')}|erz\/${uncaptured(listPattern(PULT_ALIAS_STROEME))}|${uncaptured(entityAlternation('place'))}|(?:${pultStreamSendTargets.join('|')})|master))\/bk\/${numberPattern(1, pultBkN)}$`);
+export const BK_ZEILE = new RegExp(String.raw`^((?:${pultChainExtraSlots.map((s) => s.replace('.', '\\.')).join('|')}|${entityAlternation('player')}|erz\/${uncaptured(listPattern(PULT_ALIAS_STROEME))}|${uncaptured(entityAlternation('place'))}|(?:${pultStreamSendTargets.join('|')})|master))\/bk\/${numberPattern(1, pultBkN)}$`);
 /** Per graph name: the start position per knob and the knob numbers the graph has (a `regler` node); null = the graph file cannot be read. */
 export type BkVorgabe = { vorgabe: number[]; knoepfe: ReadonlySet<number> } | null;
 /** A graph knob row differs from where its graph starts it (the panel default, else the graph's `vorgabe`, 0.5 where it has none) AND belongs to a graph that sits on the channel: the core keeps
@@ -320,6 +328,13 @@ export const LAGE_PFL = /\/pfl$/;
 export const LAGE_FARBE = new RegExp(`^(?:${LAGE_KANAL}|${entityAlternation('bus')})\\/color\\/art$`);
 export const LAGE_SEND = new RegExp(`^${LAGE_KANAL}\\/send\\/${numberPattern(1, pultSendNumbers.length)}$`);
 export const LAGE_ABWEICHEND: Record<string, number> = { 'master/kleber': 0, 'duck/tiefe': 0, 'duck/release': 200, 'fx/2/rueckweg': 0, 'color/art': 0, 'color/param': 0.5 };
+
+/** Effect chains: a slot that holds a graph and is switched off (<slot>/on) or mixed below 1 (<slot>/mix) shows in lage, like a knob off its start. The
+ *  order row never shows there (it is a code; GET /graph/chain gives the order). */
+export const kettenAbweichend = (p: string, w: number, geladen: Record<string, string>): boolean => {
+  const m = /^(.+)\/(on|mix)$/.exec(p);
+  return m !== null && chainSlotOf(m[1]) !== null && Boolean(geladen[m[1]]) && w !== 1;
+};
 
 /** The core reports a row only when it leaves its default. When it is about to replay its remembered rows, a strip fader whose default is not
  *  "closed" (the loop player's) stands at that default until a report says otherwise; a reported value is never overwritten. So /lage, scenes,

@@ -21,6 +21,8 @@ export interface MaschinenWerteHost {
   log(o: Record<string, unknown>): void;
   zeige(platz: PlatzNr, nr: number, s: Spur, werte: Record<string, number>): void;   // the event {platz, spur, werte} of the knob display
   startwerte?(graph: string): number[] | null;    // absent = graph_startwerte.ts
+  gehoert(platz: PlatzNr, nr: number, s: Spur, werte: Record<string, number>): void;   // a grip that sounds through its core row (set journal)
+  beiHand?(platz: PlatzNr, nr: number, key: string, wert: number): void;   // a knob write that is not an automation track's own (machine.ts)
 }
 
 // the machine of the open project that holds the track: its place, its 1-based unit number, the track
@@ -57,6 +59,13 @@ export function maschinenWerteFuer(h: MaschinenWerteHost): MaschinenWerte {
       if (!x) return;
       h.werte.setzeHand(h.bereich(), x.s, key, wert);
       h.zeige(x.platz, x.nr, x.s, { [key]: wert });
+      h.gehoert(x.platz, x.nr, x.s, { [key]: wert });
+    },
+    griff: (id, key, wert) => {
+      const x = maschinenSpur(h, id);
+      if (!x) return;
+      h.werte.rampe(h.bereich(), x.s, key, undefined);   // counts the knob on: the steps of a running ramp are refused from here
+      h.beiHand?.(x.platz, x.nr, key, wert);
     },
     vergissHand: (id, key) => {
       const x = maschinenSpur(h, id);

@@ -1,0 +1,179 @@
+{
+ "id": "breaks-roller-172",
+ "name": "Night Grinder",
+ "genre": "techstep drum and bass",
+ "bpm": 172,
+ "bpm_range": [
+  170,
+  175
+ ],
+ "key": "e minor (phrygian colour, F against E)",
+ "idea": "Set the tempo to 172 BPM first: a loaded box keeps the studio tempo, and far below the box tempo the break plays with holes. A dry break with a kit kick and snare layered under its hits for weight, a reese that grinds on one note, a clean sub and one cold stab.",
+ "tracks": [
+  {
+   "nr": 1,
+   "role": "break",
+   "sample": {
+    "factory": "breaks/techstep-172-a.flac",
+    "slices": 32
+   },
+   "strip": {
+    "fader_db": 3,
+    "pan": 0,
+    "delay": -200,
+    "komp": 0.25,
+    "dist": 0.1
+   },
+   "why": "The movement: chopped per pattern. Note n plays slice n, n+64 plays it backwards."
+  },
+  {
+   "nr": 2,
+   "role": "drums",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-dnb-tight",
+   "knobs": {
+    "k1": 0.664,
+    "k4": 0.65,
+    "k5": 0.42,
+    "k7": 0.55,
+    "k11": 0.55,
+    "k31": 0.66,
+    "k33": 0.61,
+    "k34": 0.6
+   },
+   "strip": {
+    "fader_db": 2,
+    "pan": 0,
+    "delay": -200,
+    "komp": 0.3,
+    "dist": 0.1
+   },
+   "why": "Kick and snare under the break's own hits, on the same sixteenths: the weight the chops alone do not have."
+  },
+  {
+   "nr": 3,
+   "role": "sub",
+   "device": "bk:synth-mono",
+   "preset": "werk:baukasten/synth-mono-dnb-sub",
+   "knobs": {
+    "k9": 0.65,
+    "k22": 0.3
+   },
+   "strip": {
+    "fader_db": 1.5,
+    "pan": 0,
+    "delay": -200
+   },
+   "why": "Stays out of the kick's sixteenth and holds the floor under the reese."
+  },
+  {
+   "nr": 4,
+   "role": "reese",
+   "device": "bk:wavetable-reese",
+   "preset": "werk:baukasten/wavetable-reese-sine-collapse",
+   "knobs": {
+    "k1": 0.5,
+    "k2": 0.35,
+    "k3": 0.75,
+    "k4": 0.15,
+    "k15": 0.0,
+    "k16": 0.0
+   },
+   "strip": {
+    "fader_db": 3,
+    "pan": 0,
+    "delay": -200,
+    "dist": 0.25,
+    "komp": 0.5,
+    "pcf": {
+     "an": true,
+     "modus": "hp",
+     "freq": 170,
+     "reso": 0.2
+    }
+   },
+   "why": "The grit over the sub: high passed, so it never fights the low end."
+  },
+  {
+   "nr": 5,
+   "role": "stab",
+   "device": "bk:stab",
+   "preset": "werk:baukasten/stab-jungle-dub",
+   "knobs": {},
+   "strip": {
+    "fader_db": -1,
+    "pan": 0.1,
+    "delay": -12
+   },
+   "why": "One chord, seldom enough to stay a threat."
+  }
+ ],
+ "box_strip": {
+  "dist": 0.22,
+  "komp": 0,
+  "delay": -6,
+  "delay_fb": 0.4,
+  "fader_db": 1.6
+ },
+ "patterns": [
+  {
+   "slot": 1,
+   "name": "grinder",
+   "role": "main",
+   "bars": 2,
+   "text": "muster 1 2bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .48\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-2 b-2 c0 c#0 d0 d#0 e0 f0 f#0 g0\nspur 2\nnoten kick 36  1/16  x... .... ..x. .... | x... ..x. ..x. ....\nwerte vel@kick  1/16  104 . . . . . . . . . 94 . . . . . | 104 . . . . . 78 . . . 96 . . . . .\nnoten snare 38  1/16  .... x... .... x... | .... x... .... x...\nwerte vel@snare  1/16  . . . . 96 . . . . . . . 92 . . . | . . . . 96 . . . . . . . 92 . . .\nnoten ghost 38  1/16  .... .... .... ..o. | .... .... .o.. ..o.\nwerte vel@ghost  1/16  . . . . . . . . . . . . . . 26 . | . . . . . . . . . 30 . . . . 24 .\nchance ghost  1/16  . . . . . . . . . . . . . . 60 . | . . . . . . . . . . . . . . . .\nspur 3\nnoten sub  1/16  . . e1 ~ ~ ~ ~ ~ . . . e1 ~ ~ f1 . | . . e1 ~ ~ . . . . . . e1 ~ g1 ~ .\nwerte vel  1/16  . . 96 . . . . . . . . 86 . . 90 . | . . 96 . . . . . . . . 84 . 88 . .\nspur 4  kit k1 .5\nnoten reese  1/16  . . e1 ~ ~ ~ . e1 ~ . . e1 ~ ~ f1 ~ | . . e1 ~ ~ . e1 ~ . . . e1 ~ g1 ~ .\nspur 5\nnoten stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . e2 ~\n"
+  },
+  {
+   "slot": 2,
+   "name": "cross cut",
+   "role": "variation",
+   "bars": 2,
+   "text": "muster 2 2bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .425\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 a#-2 b-2 a#-2 b-2 a#-2 b-2 c-1 c#-1 e4 d#-1 | e-1 f-1 c-2 c#-2 g#-1 a-1 f#-1 g-1 d0 d#0 d0 d#0 e0 f0 g#5 g0\nwerte vel  1/16  . . . . . . . . . . . . . . 76 . | . . . . . . . . . . . . . . 82 .\nspur 2\nnoten kick 36  1/16  x... .... x.x. .... | x... .... ..x. ....\nwerte vel@kick  1/16  100 . . . . . . . 82 . 88 . . . . . | 100 . . . . . . . . . 92 . . . . .\nnoten snare 38  1/16  .... x... .... x... | .... x... .... x..x\nwerte vel@snare  1/16  . . . . 92 . . . . . . . 88 . . . | . . . . 92 . . . . . . . 88 . . 60\nnoten ghost 38  1/16  .... ...o .o.. .... | .... ...o .o.. ....\nwerte vel@ghost  1/16  . . . . . . . 28 . 38 . . . . . . | . . . . . . . 30 . 42 . . . . . .\nchance ghost  1/16  . . . . . . . . . 60 . . . . . . | . . . . . . . . . 70 . . . . . .\nspur 3\nnoten sub  1/16  . . e1 ~ ~ ~ ~ ~ . . . b1 ~ . b1 . | . . e1 ~ ~ ~ ~ . . . . f1 ~ ~ ~ .\nwerte vel  1/16  . . 96 . . . . . . . . 82 . . 76 . | . . 96 . . . . . . . . 92 . . . .\nspur 4  kit k1 .44\nnoten reese  1/16  . . e1 ~ . e1 ~ . . . . b1 ~ ~ . . | . . e1 ~ . . e1 ~ d2 ~ . f1 ~ ~ . .\nspur 5\nnoten stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . f2 ~\n"
+  },
+  {
+   "slot": 3,
+   "name": "cold start",
+   "role": "intro",
+   "bars": 4,
+   "text": "muster 3 4bar\nspur 1  kit k6 .5 k8 .2 k9 .64 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0 | c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 g#5 g0\nwerte k42  1/16  .5 . . . .51 . . . .52 . . . .53 . . . | .54 . . . .55 . . . .57 . . . .59 . . . | .61 . . . .63 . . . .65 . . . .67 . . . | .69 . . . .71 . . . .73 . . . .75 . . .\nspur 2\nnoten rim 37  1/16  .... x... .... x... | .... x... .... x... | .... x... .... x... | .... x... .... x..x\nwerte vel@rim  1/16  . . . . 88 . . . . . . . 74 . . . | . . . . 96 . . . . . . . 70 . . . | . . . . 88 . . . . . . . 74 . . . | . . . . 96 . . . . . . . 82 . . 60\nnoten kick 36  1/16  x... .... .... .... | x... .... .... .... | x... .... .... .... | x... .... ..x. ....\nwerte vel@kick  1/16  100 . . . . . . . . . . . . . . . | 96 . . . . . . . . . . . . . . . | 100 . . . . . . . . . . . . . . . | 104 . . . . . . . . . 90 . . . . .\nspur 3\nspur 4  kit k1 .36\nnoten reese  1/16  . . . . . . . . . . . . . . . . | . . e2 ~ ~ ~ ~ ~ ~ ~ . . . . . . | . . . . . . . . . . . . . . . . | . . f2 ~ ~ ~ ~ ~ ~ ~ . . . . . .\nspur 5\nnoten stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . e2 ~\n"
+  },
+  {
+   "slot": 4,
+   "name": "pressure",
+   "role": "build",
+   "bars": 4,
+   "text": "muster 4 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .45\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-2 b-2 c0 c#0 d0 d#0 e0 f0 e0 f0 | c-1 c#-1 c-1 c#-1 c-1 c#-1 c-1 c#-1 e0 f0 e0 f0 e0 f0 e0 f0 | e0 e0 e0 e0 e0 e0 e0 e0 e0 e0 e0 e0 . . . .\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 70 . 74 . 78 . 82 . 86 . 90 . 94 . 98 . | 76 80 84 88 92 96 101 106 111 116 122 127 . . . .\nwerte k3  1/16  .5 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | .514 . .528 . .542 . .556 . .569 . .583 . . . .\nspur 2\nnoten kick 36  1/16  x... .... ..x. .... | x... ..x. ..x. .... | x... x... x... x... | .... .... .... ....\nwerte vel@kick  1/16  90 . . . . . . . . . 82 . . . . . | 92 . . . . . 78 . . . 86 . . . . . | 86 . . . 90 . . . 94 . . . 98 . . . | . . . . . . . . . . . . . . . .\nnoten snare 38  1/16  .... x... .... x... | .... x... .... x... | ..x. ..x. ..x. ..x. | xxxx xxxx xxxx ....\nwerte vel@snare  1/16  . . . . 78 . . . . . . . 76 . . . | . . . . 80 . . . . . . . 82 . . . | . . 72 . . . 76 . . . 80 . . . 84 . | 62 66 70 74 78 82 87 92 98 104 112 120 . . . .\nspur 3\nnoten sub  1/16  . . e1 ~ . . e1 ~ . . e1 ~ . . e1 ~ | . . e1 ~ . . e1 ~ . . e1 ~ . . e1 ~ | . . f1 ~ . . f1 ~ . . f1 ~ . . f1 ~ | . . . . . . . . . . . . . . . .\nwerte vel  1/16  . . 80 . . . 80 . . . 80 . . . 80 . | . . 86 . . . 86 . . . 86 . . . 86 . | . . 92 . . . 92 . . . 92 . . . 92 . | . . . . . . . . . . . . . . . .\nspur 4  kit k1 .45\nnoten reese  1/16  . . e1 ~ ~ ~ . e1 ~ . . e1 ~ ~ ~ . | . . e1 ~ ~ ~ . e1 ~ . . e1 ~ ~ ~ . | . . f1 ~ ~ . f1 ~ ~ . f1 ~ ~ . f1 ~ | . . f1 ~ f1 ~ f1 ~ g1 ~ g2 ~ . . . .\nspur 5\n"
+  },
+  {
+   "slot": 5,
+   "name": "full press",
+   "role": "drop",
+   "bars": 4,
+   "text": "muster 5 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .59\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-2 b-2 c0 c#0 d0 d#0 e0 f0 f#0 g0 | c-2 c#-2 d-2 d#-2 e-2 f-2 a#-2 b-2 a#-2 b-2 g#-2 a-2 c-1 c#-1 e4 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-2 b-2 c-2 c#-2 d0 d#0 e0 e0 g#5 f0\nwerte vel  1/16  127 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 2\nnoten kick 36  1/16  x... .... ..x. .... | x... ..x. ..x. .... | x... .... x.x. .... | x... ..x. ..x. ....\nwerte vel@kick  1/16  127 . . . . . . . . . 116 . . . . . | 127 . . . . . 102 . . . 118 . . . . . | 127 . . . . . . . 108 . 118 . . . . . | 127 . . . . . 102 . . . 118 . . . . .\nnoten snare 38  1/16  .... X... .... X... | .... X... .... X... | .... X... .... X... | .... X... .... X...\nwerte vel@snare  1/16  . . . . 127 . . . . . . . 122 . . . | . . . . 127 . . . . . . . 122 . . . | . . . . 127 . . . . . . . 122 . . . | . . . . 127 . . . . . . . 124 . . .\nnoten clap 39  1/16  .... x... .... x... | .... x... .... x... | .... x... .... x... | .... x... .... x...\nwerte vel@clap  1/16  . . . . 96 . . . . . . . 84 . . . | . . . . 96 . . . . . . . 84 . . . | . . . . 96 . . . . . . . 84 . . . | . . . . 100 . . . . . . . 92 . . .\nnoten ride 51  1/16  x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x.\nwerte vel@ride  1/16  72 . 56 . 68 . 54 . 74 . 58 . 67 . 52 . | 72 . 56 . 68 . 54 . 74 . 58 . 67 . 52 . | 72 . 56 . 68 . 54 . 74 . 58 . 67 . 52 . | 72 . 56 . 68 . 54 . 74 . 58 . 67 . 52 .\nnoten crash 49  1/16  x... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... ....\nwerte vel@crash  1/16  96 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nbed crash  1/16  1:2 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 3\nnoten sub  1/16  . . e1 ~ ~ ~ ~ ~ . . . e1 ~ ~ f1 . | . . e1 ~ ~ . . . . . . e1 ~ g1 ~ . | . . e1 ~ ~ ~ ~ ~ . . . e1 ~ ~ f1 . | . . e1 ~ ~ . . . . . . f1 ~ d2 ~ .\nwerte vel  1/16  . . 127 . . . . . . . . 114 . . 120 . | . . 127 . . . . . . . . 112 . 116 . . | . . 127 . . . . . . . . 114 . . 120 . | . . 127 . . . . . . . . 118 . 104 . .\nspur 4  kit k1 .6\nnoten reese  1/16  . . e1 ~ e1 ~ e2 ~ . . . e1 ~ ~ f1 ~ | . . e1 ~ ~ . e2 ~ . . . e1 ~ g1 ~ . | . . e1 ~ e1 ~ e2 ~ . . . e1 ~ ~ f1 ~ | . . e1 ~ ~ . e2 ~ . . . f1 ~ d2 ~ .\nspur 5\nnoten stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . e2 ~ | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . f2 ~\n"
+  },
+  {
+   "slot": 6,
+   "name": "vacuum",
+   "role": "break",
+   "bars": 8,
+   "text": "muster 6 8bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 .4 k23 .5\nnoten slice  1/16  . . d-2 d#-2 e-2 f-2 . . g#-2 a-2 . . c-1 c#-1 d-1 . | . . f#-1 g-1 g#-1 a-1 . . c0 c#0 . . e0 f0 . . | . . d-2 d#-2 e-2 f-2 . . g#-2 a-2 . . c-1 c#-1 g#3 . | . . f#-1 g-1 g#-1 a-1 . . c0 c#0 d0 d#0 e0 f0 g#5 . | c-2 ~ c#-2 ~ d-2 ~ d#-2 ~ e-2 ~ f-2 ~ f#-2 ~ g-2 ~ | . . . . g#-1 a-1 . . . . . . e0 f0 . . | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0 | c-1 c#-1 c-1 c#-1 c-1 c#-1 c-1 c#-1 e0 e0 e0 e0 . . . .\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 70 . 76 . 84 . 92 . 100 110 118 127 . . . .\nwerte k6  1/16  .5 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | .25 . . . . . . . . . . . . . . . | .5 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 2\nnoten rim 37  1/16  .... x... .... x..x | .... x... .... x... | .... x... .... x..x | .... x... .... x... | .... x... .... x..x | .... x... .... x... | .... x... .... x..x | .... x... .... ....\nwerte vel@rim  1/16  . . . . 90 . . . . . . . 74 . . 52 | . . . . 86 . . . . . . . 68 . . . | . . . . 90 . . . . . . . 74 . . 52 | . . . . 86 . . . . . . . 68 . . . | . . . . 90 . . . . . . . 74 . . 52 | . . . . 86 . . . . . . . 68 . . . | . . . . 90 . . . . . . . 74 . . 52 | . . . . 86 . . . . . . . . . . .\nspur 3\nspur 4  kit k1 .4\nnoten reese  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | e2 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | f2 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ | e2 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . . .\nspur 5\nnoten stab  1/16  . . . . . . . . . . . . . . e2 ~ | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . c2 ~ | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . e2 ~ | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . f2 ~ | . . . . . . . . . . . . . . . .\n"
+  },
+  {
+   "slot": 7,
+   "name": "shear",
+   "role": "fill",
+   "bars": 1,
+   "text": "muster 7 1bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 a#-2 b-2 e-2 f-2 a#-2 a#-2 e-2 e-2 e-2 e-2 c-1 c-1 c-1 c-1\nwerte vel  1/16  . . . . . . . . 70 82 94 106 80 94 110 127\nwerte k3  1/16  .5 . . . . . . . . . . . .514 .542 .569 .597\nspur 2\nnoten kick 36  1/16  x... ..x. .... ....\nwerte vel@kick  1/16  110 . . . . . 96 . . . . . . . . .\nnoten snare 38  1/16  .... x... .... xxxx\nwerte vel@snare  1/16  . . . . 104 . . . . . . . 78 92 108 124\nspur 3\nnoten sub  1/16  . . e1 ~ ~ . . . . . f1 ~ ~ ~ . .\nwerte vel  1/16  . . 110 . . . . . . . 102 . . . . .\nspur 4  kit k1 .55\nnoten reese  1/16  . . e1 ~ e1 ~ . . f1 ~ f1 ~ . . . .\nspur 5\n"
+  },
+  {
+   "slot": 8,
+   "name": "half step",
+   "role": "contrast",
+   "bars": 2,
+   "text": "muster 8 2bar\nspur 1  kit k6 .25 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 ~ c#-2 ~ d-2 ~ d#-2 ~ e-2 ~ f-2 ~ f#-2 ~ g-2 ~ | g#-2 ~ a-2 ~ a#-2 ~ b-2 ~ c-1 ~ c#-1 ~ d-1 ~ g#3 ~\nspur 2\nnoten kick 36  1/16  x... .... .... .... | x... .... .... ..x.\nwerte vel@kick  1/16  108 . . . . . . . . . . . . . . . | 106 . . . . . . . . . . . . . 80 .\nchance kick  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 50 .\nnoten snare 38  1/16  .... .... x... .... | .... .... x... ....\nwerte vel@snare  1/16  . . . . . . . . 104 . . . . . . . | . . . . . . . . 102 . . . . . . .\nspur 3\nnoten sub  1/16  . . e1 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ . . | . . c2 ~ ~ ~ ~ ~ . . b1 ~ ~ ~ . .\nwerte vel  1/16  . . 98 . . . . . . . . . . . . . | . . 92 . . . . . . . 90 . . . . .\nspur 4  kit k1 .44\nnoten reese  1/16  . . e1 e1 . e1 . . . . e2 e1 . . . . | . . c2 c2 . c2 . . . . b1 b1 . f1 ~ ~\nspur 5\n"
+  }
+ ],
+ "play": "Knobs: reese cutoff (track 4 k1) is the tension, the break filter (track 1 k8 Lowpass 4 with k9) takes it under water, the break Tune (k3) bends it. Mutes: take the sub out before a change and drop it back on the one, mute the kit and the break turns thin and fast, mute the break and the kit stands naked.",
+ "agent": "64 bars: 3 for 8, 1 for 16, 2 for 8, 4 for 4, 5 for 16 (7 as a one bar turn), 8 for 8, then 4 and back into 5; the long break is 6 for 16 bars and straight to 5. Ride the reese cutoff up over 16 bars of 5 and pull it back in 6.",
+ "upgrade": "fx-press on the kit strip for the snare, a second break (liquid-172) high passed over the drop, the step shaper on the reese to chop it in pattern 8, fx-shift-echo on the stab."
+}

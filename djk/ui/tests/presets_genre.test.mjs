@@ -52,7 +52,7 @@ test('by_role: one answer per role with graphs, presets, kits, cards, mix target
   const { code, j } = await s.post({ genre: ['tech_house'], by_role: true });
   assert.equal(code, 200);
   assert.equal(j.genre, 'tech_house');
-  assert.deepEqual(j.cards, ['G19']);
+  assert.deepEqual(j.cards, ['G19', 'G24']);
   assert.deepEqual(j.mix, { target: 'house', own: false });
   assert.deepEqual(j.roles.map((r) => r.role), STOCK.genres.tech_house.roles.map((r) => r.role));
   const bass = role(j, 'bass');

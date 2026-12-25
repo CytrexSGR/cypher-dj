@@ -54,7 +54,7 @@ import { type Wiedergabe, WiedergabeZaehler, containerQuellen, schreibeWiedergab
 import { analyseVorgabe } from '../../paths.ts';
 import { arrOrdner, zaehlerDateiVorgabe } from './config.ts';
 import { kanalOffen } from '../../hand_operation.ts';
-import { vorgabenVon } from '../../graphs.ts';
+import { graphTitel, vorgabenVon } from '../../graphs.ts';
 import { startwerteVon } from '../../graph_startwerte.ts';
 import { setzeStartwerteQuelle } from '../../project/modular.ts';
 import { takteProLive } from '../../project/taktart_live.ts';
@@ -119,6 +119,8 @@ export class ProjSitzung {
   offen: Offen | null = null;
   // machine offline render (R1): what the machine of the open module runs in the Studio; set by the server wiring (areas/server/areas.ts), null = pattern 1
   maschinenLauf: (() => StartLauf | null) | null = null;
+  // LIFE AGAIN: the variations a held machine repeats (areas/live/machine_life.ts); set by the server wiring, null in tests
+  lifeHold: ((groupId: string) => (number | null)[] | undefined) | null = null;
   // a box backup of every machine a change takes away from the live container (areas/live/machine_sichern.ts); set by the server wiring, null in tests
   maschinenSichern: ((alt: Projekt, neu: Projekt, quelle: Quelle) => Hinweis[]) | null = null;
   // takes the boxes back that a refused or failed change made (the hints `maschine_gesichert` of maschinenSichern)
@@ -164,6 +166,7 @@ export class ProjSitzung {
   readonly kanalHaken: ProjOptionen['kanalOffen'];
   gainHaken: ProjOptionen['gainForNewContent'];   // the GAIN of a place with a new content goes to 0 dB (page server)
   readonly inhaltPlatziert: ProjOptionen['inhaltPlatziert'];   // content model slice 1 (task 9): the page server's trigger of the analysis job
+  readonly einsImport: ProjOptionen['einsImport'];   // Set 1.1.1 Here: takes the written correction on into the content store
   liveFaderKette: Promise<unknown> = Promise.resolve();   // the module fader migrations run one after the other
   readonly liveFaderWartend = new Set<string>();   // module groups at -200 that wait for a closed channel and a stopped live playback
   readonly liveFaderGemeldet = new Set<string>();   // groups whose refused raise was logged (one entry each)
@@ -183,6 +186,7 @@ export class ProjSitzung {
   ladeWarnungen = new Map<number, { grund: string; text: string }>();
   /** E5: the last playback the core refused (receipt 6), null after a load it accepted; the revision is the project's wiedergabe_rev */
   ladeAblehnung: LadeAblehnung | null = null;
+  geladenSlug: string | undefined;   // the project whose playback the core holds (undefined: not known)
   readonly hostVorab = new Map<number, { zwischen: number | null; konflikt: number[]; eintritt: number[]; geraeumt: number[];
     span: Map<number, number> }>();
 
@@ -199,6 +203,7 @@ export class ProjSitzung {
     this.inputOf = opt.inputOf ?? (() => null);
     this.gainHaken = opt.gainForNewContent;
     this.inhaltPlatziert = opt.inhaltPlatziert;
+    this.einsImport = opt.einsImport;
     this.surge = new SurgeSpiegel({ ordner: opt.wirtOrdner, log: (e) => ctx.log(e), slotBereit: (slot) => this.instrumente.slotFertig(slot),
       wirtPid: (slot) => this.instrumente.pid(slot) });
     this.hosts = new HostVerwaltung({
@@ -213,7 +218,10 @@ export class ProjSitzung {
       transportSteht: () => this.lage.arr !== null && this.lage.arr.status === 0,
       neuLaden: () => this.hostNeuLaden(),
       log: (z) => ctx.log(z),
-      onBereit: (id) => { void this.reglerWeiter.pickup(id).catch(() => undefined); },
+      onBereit: (id) => { this.laneSpieler.vergiss(id); void this.reglerWeiter.pickup(id).catch(() => undefined); },   // the lanes send again
+      verworfen: (id, indizes) => this.laneSpieler.vergiss(id, indizes),
+      onParam: (id, werte, abbildung) => this.laneSpieler.handGriff(id, werte, abbildung),   // panel, agent and knob alike
+      vorParam: (id, werte, abbildung) => this.laneSpieler.griffKommt(id, werte, abbildung),
       klasse: (pl) => this.pluginIndex?.(pluginIdVon(pl))?.klasse ?? 0,   // a later class of a VST3 bundle starts through the shim (`@<klasse>`)
       ...opt.host?.abhaengig,
     }, opt.host?.zeiten);
@@ -221,6 +229,7 @@ export class ProjSitzung {
       projekt: () => this.offen?.projekt ?? null,
       beatsProSekunde: () => (this.lage.uhr?.bpm ?? this.offen?.projekt.tempo_bpm ?? 128) / 60,
       senden: (id, w) => this.hosts.automation(id, w),
+      kennung: () => this.offen?.slug ?? null,
       parameterWert: async (id, index) => {   // strand 6 task 4.3: the base of a modulated parameter that has no lane
         const r = await this.hosts.parameter(id);
         const q = r.ok ? r.parameter.find((x) => Number(x.index) === index) : undefined;
@@ -230,7 +239,7 @@ export class ProjSitzung {
     this.reglerWeiter = new ReglerWeiterleitung({
       projekt: () => this.offen?.projekt ?? null,
       // a knob move is the new centre of the modulation; the base of a modulator is a position of the older mapping,
-      // a page's knob (abbildung 1) sends the described one and sets none
+      // a page's knob (abbildung 1) sends the described one and sets none here (hosts.onParam asks the plugin once it rests)
       param: (id, w, abbildung) => { if (abbildung !== 1) this.laneSpieler.basisSetzen(id, w); return this.hosts.param(id, w, abbildung === 1 ? 1 : 0); },
       parameter: (id) => this.hosts.parameter(id),
       paramSpur: (id, w, abbildung) => this.instrumente.param(id, w, abbildung === 1 ? 1 : 0),   // ADR 052: the plugin instrument of a track
@@ -474,7 +483,7 @@ export class ProjSitzung {
   versionVergleich(von: string, nach: string): { von: string; nach: string } & Vergleich {
     const o = this.brauchOffen();
     const hole = (id: string) => (id === 'jetzt' ? o.projekt : this.projekte.pruefeVersion(o.slug, id).projekt);
-    return { von, nach, ...vergleicheVersionen(hole(von), hole(nach)) };
+    return { von, nach, ...vergleicheVersionen(hole(von), hole(nach), (g) => graphTitel(g)) };
   }
   versionSichern(name: string, quelle: string): Promise<{ id: string }> { return versionSichern.call(this, name, quelle); }
   versionZurueck(id: string, quelle: string): Promise<{ gesichert_als: string }> { return versionZurueck.call(this, id, quelle); }

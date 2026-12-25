@@ -98,13 +98,15 @@ export class ModulLeeren {
     try {
       const kern = this.o.kern;
       const proTakt = takteProLive(gleich()?.taktart);                              // beats per bar of the project at the start of the ramp (4 in 4/4)
+      const abbrueche = this.ctx.abbruchZahl?.();
+      const abbestellt = (): boolean => quelle === 'cypher' && this.ctx.abbruchZahl?.() !== abbrueche;   // /abbruch during the removal
       const ende = kern ? await fahreRampe({ kern, von, nach: -200, beats: takte * proTakt, schreibe: (db) => this.schreibeZeile(nr, db),
-        abbruch: () => gleich() === null || (quelle === 'cypher' && this.ctx.kiGestoppt()), ...this.o.rampe })
+        abbruch: () => gleich() === null || abbestellt() || (quelle === 'cypher' && this.ctx.kiGestoppt()), ...this.o.rampe })
         : (this.schreibeZeile(nr, -200), 'sofort' as const);
       if (ende === 'abgebrochen') {
         zurueck();
         const ki = quelle === 'cypher' && this.ctx.kiGestoppt();
-        return this.setze(slot, { zustand: 'abgebrochen', takte, ende, grund: ki ? 'ki_gestoppt' : 'projekt_gewechselt' });
+        return this.setze(slot, { zustand: 'abgebrochen', takte, ende, grund: ki ? 'ki_gestoppt' : abbestellt() ? 'ki_abbruch' : 'projekt_gewechselt' });
       }
       const p0 = gleich();
       if (!this.zugang.offen() || !p0) return this.setze(slot, { zustand: 'abgebrochen', takte, ende, grund: 'projekt_gewechselt' });

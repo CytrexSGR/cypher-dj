@@ -311,6 +311,18 @@ fn minimalgraph(art: &str) -> Option<String> {
             r#",{"id":"p","art":"dichte","menge":0.6}"#,
             r#",{"von":"s.aus","nach":"p.x"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#,
         ),
+        // the beat mangler with a latched repeat on the saw: a forgotten reset of the ring, the slices, the latched press or the
+        // read head shows as a different second run
+        "mangler" => um(
+            r#",{"id":"p","art":"mangler","action":2,"saat":1}"#,
+            r#",{"von":"s.aus","nach":"p.x"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#,
+        ),
+        // Build Up pressed by a slow square (a press needs an edge): riser, high-pass and room run; a forgotten reset of the switch, the
+        // level follower, the noise or the tail shows as a different second run
+        "buildup" => um(
+            r#",{"id":"f","art":"lfo","form":3,"takt":1},{"id":"p","art":"buildup","riser":1,"space":1,"bars":0,"gap":0}"#,
+            r#",{"von":"f.aus","nach":"p.fire"},{"von":"s.aus","nach":"p.x"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#,
+        ),
         _ => return None,
     })
 }
@@ -343,6 +355,8 @@ fn zuruecksetzen_gleich_frisch() {
         let mut benutzt = uebersetze(&g, SR).unwrap();
         lauf(&mut benutzt);
         benutzt.zuruecksetzen();
+        // a reset leaves the host clock running; blocks locked to the beat grid are compared from the same beat
+        benutzt.setze_takt(0.0, 128.0 / 60.0 / SR as f64);
         let (soll, ist) = (lauf(&mut frisch), lauf(&mut benutzt));
         let abweichend = soll.iter().zip(&ist).filter(|(s, i)| s.0.to_bits() != i.0.to_bits() || s.1.to_bits() != i.1.to_bits()).count();
         assert_eq!(abweichend, 0, "Art {a}: {abweichend} Samples weichen nach zuruecksetzen ab");
@@ -513,6 +527,12 @@ fn arten_nur_angehaengt_allpass() {
 #[test]
 fn arten_nur_angehaengt_remix() {
     assert_eq!(ARTEN.iter().position(|a| a.art == "remix"), Some(51), "remix is type 51 and must not move");
+}
+/// The build-up block is appended directly after the mangler.
+#[test]
+fn arten_nur_angehaengt_buildup() {
+    let m = ARTEN.iter().position(|a| a.art == "mangler").expect("mangler in ARTEN");
+    assert_eq!(ARTEN.get(m + 1).map(|a| a.art), Some("buildup"), "buildup follows mangler and must not move");
 }
 /// The labor block is type 50, appended after drift.
 #[test]
@@ -691,6 +711,13 @@ fn arten_nur_angehaengt_rawline() {
     for (i, n) in ["akzentkreis", "schwarm", "dreiband", "dichte"].into_iter().enumerate() {
         assert_eq!(pos(n), base + 1 + i, "{n} is appended directly after jitter, in the order akzentkreis, schwarm, dreiband, dichte");
     }
+}
+
+/// The beat mangler is appended directly after the last RAWLINE block (`dichte`).
+#[test]
+fn arten_nur_angehaengt_mangler() {
+    let pos = |n: &str| ARTEN.iter().position(|a| a.art == n).unwrap_or_else(|| panic!("{n} missing"));
+    assert_eq!(pos("mangler"), pos("dichte") + 1, "mangler is appended directly after dichte");
 }
 
 /// The interface of the four RAWLINE blocks as fixed by the plan ("Shared interfaces"): later tasks fill the bodies, they do not rename ports.

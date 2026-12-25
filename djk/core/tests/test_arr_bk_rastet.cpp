@@ -93,6 +93,7 @@ struct Plan {
   std::vector<Ton> noten;
   double beats = 1.0;
   int vorhalt = 537;
+  bool ruhe = true;      // false: every voice is computed in every block (a fingerprint from before voices could rest)
   float ueber = -1.0f;   // >= 0: a live override of k1 (spur/1/bk/1) set after the snapshot is loaded
 };
 struct Lauf {
@@ -116,6 +117,7 @@ Lauf spiele(const Plan& p) {
   Treiber t;
   Sinken sk(t.arr);
   CypherBk* h = bkt::neu(p.graph);
+  if (!p.ruhe) cypher_bk_allow_sleep(h, 0);
   t.laden(baue(p, h));
   if (p.ueber >= 0.0f) {
     const int zeile = t.tab.suche("spur/1/bk/1");
@@ -178,6 +180,7 @@ int main() {
     p.lanen = {{0, {{0.0, 0.2f, 0}, {4.0, 1.0f, 0}}}};
     for (int i = 0; i < 8; ++i) p.noten.push_back({0.5 * i, 0.4, 45 + i});
     p.beats = 4.5;
+    p.ruhe = false;
     const Lauf f = spiele(p);
     uint64_t fp = 1469598103934665603ull;
     fp = fnv(f.l, fp);

@@ -40,7 +40,7 @@ fn granular_ist_art_36_mit_ein_und_ausgaengen() {
     assert_eq!(ARTEN[32].art, "wavetable", "existing type numbers must not move");
     let a = &ARTEN[i];
     assert_eq!(a.ein, &["hz", "trig", "gate", "x", "groesse", "dichte", "pos", "pos_zufall", "tonhoehe", "ton_zufall", "breite", "fenster", "frieren",
-                      "streuung", "quelle", "fenster_form"]);
+                      "streuung", "quelle", "fenster_form", "reverse"]);
     assert_eq!(a.aus, &["l", "r"]);
     assert!(a.werte.is_empty());
     for f in [("quelle", 0.0), ("tabelle", 0.0), ("puffer", 2.0), ("streuung", 0.0), ("saat", 0.0), ("gate", 1.0), ("groesse", 80.0), ("dichte", 20.0)] {

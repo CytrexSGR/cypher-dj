@@ -11,6 +11,52 @@
 
 namespace cdj {
 
+namespace {
+
+// The fader loop of a strip whose gains stand still over the block: the products and sums of the sample loop in mischen_spur in the same order, so the result is
+// bit-equal, without a branch per sample (the compiler runs it four samples wide). Most of the 128 strips take this way in most blocks.
+void summe_fest(const float* bl, const float* br, int m, float lin, float gl, float gr, float g_ms, float gz, float* zl, float* zr) {
+  for (int t = 0; t < m; ++t) zl[t] += bl[t] * lin * gl * g_ms * gz;
+  for (int t = 0; t < m; ++t) zr[t] += br[t] * lin * gr * g_ms * gz;
+}
+
+float spitze_fest(const float* bl, const float* br, int m, float lin, float gl, float gr, float g_ms, float sp) {
+  constexpr int B = 8;
+  float a[B];
+  for (int k = 0; k < B; ++k) a[k] = sp;
+  int t = 0;
+  for (; t + B <= m; t += B)
+    for (int k = 0; k < B; ++k) {
+      const float l = std::fabs(bl[t + k] * lin * gl * g_ms), r = std::fabs(br[t + k] * lin * gr * g_ms);
+      const float x = l < r ? r : l;
+      a[k] = a[k] < x ? x : a[k];
+    }
+  for (int k = 0; k < B; ++k) sp = std::max(sp, a[k]);
+  for (; t < m; ++t) sp = std::max(sp, std::max(std::fabs(bl[t] * lin * gl * g_ms), std::fabs(br[t] * lin * gr * g_ms)));
+  return sp;
+}
+
+// One send of such a strip. The blend between post and pre is monotonous over the block: equal ends are a constant.
+template <class PrePost>
+void send_fest(const float* b, int m, float lin, float g, float g_ms, float k_lin, const float* gb, float gs, const float* pre, PrePost pp, float* ein) {
+  const bool nur_post = pre[0] <= 0.0f && pre[m - 1] <= 0.0f, nur_pre = pre[0] >= 1.0f && pre[m - 1] >= 1.0f;
+  if (nur_post && gb) {
+    for (int t = 0; t < m; ++t) ein[t] += b[t] * lin * g * g_ms * (k_lin * gb[t] * gs);
+  } else if (nur_post) {
+    const float k = k_lin * 1.0f * gs;
+    for (int t = 0; t < m; ++t) ein[t] += b[t] * lin * g * g_ms * k;
+  } else if (nur_pre && gb) {
+    for (int t = 0; t < m; ++t) ein[t] += b[t] * g_ms * (k_lin * gb[t] * gs);
+  } else if (nur_pre) {
+    const float k = k_lin * 1.0f * gs;
+    for (int t = 0; t < m; ++t) ein[t] += b[t] * g_ms * k;
+  } else {
+    for (int t = 0; t < m; ++t) ein[t] += pp(b[t] * lin * g * g_ms, b[t] * g_ms, pre[t]) * (k_lin * (gb ? gb[t] : 1.0f) * gs);
+  }
+}
+
+}  // namespace
+
 void Arrangement::mischen_spur(const MischLage& L, int i) {
   const int m = L.m;
   const bool solo_vl = L.solo_vl, solo_fest = L.solo_fest;
@@ -266,7 +312,22 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
   // 1.10 T9: render-only key mask. Live nur_schl_ is false: one branch per strip and block, the gains stay 1.0f (x * 1.0f is bit-equal)
   const float gz = nur_schl_ && (nur_ziel_aus_[i] || (trocken_aus_ && zg == 0)) ? 0.0f : 1.0f, gs = nur_schl_ && nur_sends_aus_[i] ? 0.0f : 1.0f;   // T10: dry-out too
   const bool abg_post = abg_ && abg_->art == 0 && abg_->punkt == 1 && abg_->nr == i + 1;   // 1.10 slice 7: the tap of this track's post, mostly none
-  for (int t = 0; t < m; ++t) {
+  bool fest = m > 0 && !fa.vl && !pa.vl && !mu.vl && !so.vl && !solo_vl && !blende && !puffer && !rk && nc == 0 && !abg_post;
+  if (fest) {   // the mute/solo fade stands on its target
+    const bool solo = so.w >= 0.5f;
+    fest = g_ms == ((mu.w >= 0.5f || (solo_fest && !solo && !gso_f)) ? 0.0f : 1.0f);
+  }
+  for (int q = 0; fest && n_sends && q < ARR_RETURNS; ++q) fest = !sd[q].aktiv || (!sd[q].rampe && !sd[q].vl);
+  if (fest) {
+    summe_fest(bl, br, m, lin, gl, gr, g_ms, gz, zl, zr);
+    sp = spitze_fest(bl, br, m, lin, gl, gr, g_ms, sp);
+    for (int q = 0; n_sends && q < ARR_RETURNS; ++q) {
+      if (!sd[q].aktiv) continue;
+      send_fest(bl, m, lin, gl, g_ms, sd[q].lin, gbl, gs, ret_pre_t_[q], MischLage::pre_post, ret_.ein_l(q));
+      send_fest(br, m, lin, gr, g_ms, sd[q].lin, gbl, gs, ret_pre_t_[q], MischLage::pre_post, ret_.ein_r(q));
+    }
+  }
+  for (int t = fest ? m : 0; t < m; ++t) {
     if (!fader_schon && fa.vl && (t == 0 || fa.vl[t] != fa.vl[t - 1])) lin = db_lin(fa.vl[t]);   // the same value gives the same gain: pow only on a change
     if (pa.vl && (t == 0 || pa.vl[t] != pa.vl[t - 1])) balance_gain(pa.vl[t], gl, gr);   // the same pan gives the same gains: computed only on a change (E8)
     const bool solo_irgendwo = solo_vl ? solo_t_[t] : solo_fest;

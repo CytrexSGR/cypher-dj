@@ -13,6 +13,7 @@
 import { PLAYER_TRACKS, HALVES, HALF_TRACKS, halfOfTrack } from './loop_address.ts';
 import { RAWLINE_KNOPF_NAMEN } from './rawline_knopfnamen.ts';
 import { containerVonPfad, memberOfPath, pultBusPfad, pultContainerPfad, pultContainerPlayer, pultMachinePlaces, pultPlaceIds, pultPlaceKinds } from '../../../contract/pult.ts';
+import { chainSlotOf } from '../../chain.ts';
 export type RegieArt = 'muster' | 'regler' | 'maschine' | 'fx' | 'loop' | 'szene' | 'spur' | 'graph' | 'klang' | 'tempo' | 'auto' | 'sonst';
 export interface RegieZiel { strom?: number; kanal?: string; platz?: number; spur?: number; pfad?: string; einheit?: number }
 export interface RegieEreignis {
@@ -72,14 +73,20 @@ export function reglerName(pfad: string): string {
     [/^master\/kleber$/, 'Master glue'], [/^spektrum\/kanal$/, 'Analyser source'], [/\/komp\//, 'Compressor'], [/\/gate\//, 'Gate'],
     [/\/lim\//, 'Limiter'], [/\/mb\//, 'Multiband'], [/\/util\//, 'Utility'], [/^fx\/\d\/notenwert$/, 'Note value'], [/^fx\/\d\/rueckkopplung$/, 'Feedback'],
     [/^fx\/\d\/rueckweg$/, 'Return'], [/\/hall\//, 'Reverb'], [/\/bk\/\d+$/, 'Knob'], [/^keylock$/, 'Keylock'], [/^duck\//, 'Ducking'],
+    [/\/on$/, 'Effect on'], [/\/mix$/, 'Effect mix'], [/\/order$/, 'Effect order'],   // effect chains; last, the compressor's mix is taken above
   ];
   for (const [re, n] of t) { const m = re.exec(pfad); if (m) return n === 'Send' && m[1] ? `Send ${m[1]}` : n; }
   return 'Control';
 }
 function artVonPfad(pfad: string): 'fx' | 'regler' { return /^fx\/|^color\/|\/color\/|\/fx\/\d$/.test(pfad) ? 'fx' : 'regler'; }
+// a knob or switch of an effect-chain slot (deck/1.2/bk/3, master.2/on) belongs to its strip: the same path on the strip itself
+const aufStreifen = (pfad: string): string => {
+  const m = /^(.+?)\/(bk\/\d+|on|mix)$/.exec(pfad), s = m ? chainSlotOf(m[1]) : null;
+  return m && s ? `${s.strip}/${m[2]}` : pfad;
+};
 // the place a control path belongs to: a strip of the console table, or a player row (deck/3 is the player of place C)
-function platzVonRegler(pfad: string): number | null {
-  const spieler = memberOfPath('player', pfad);
+function platzVonRegler(voll: string): number | null {
+  const pfad = aufStreifen(voll), spieler = memberOfPath('player', pfad);
   return containerVonPfad(pfad) ?? (spieler ? (pultContainerPlayer as readonly (number | null)[]).indexOf(spieler.member) + 1 : null);
 }
 /** a place as the page names it: by its letter, the loop player by its name */
@@ -95,7 +102,8 @@ function zielVonPfad(pfad: string): RegieZiel {
   else if ((m = /^fx\/(\d)\//.exec(pfad))) z.einheit = Number(m[1]);
   return z;
 }
-function wer(pfad: string, w: RegieWissen): string {
+function wer(voll: string, w: RegieWissen): string {
+  const pfad = aufStreifen(voll);
   let m: RegExpExecArray | null;
   if ((m = /^(?:erz|strom)\/(\d+)\//.exec(pfad))) return w.stromName(Number(m[1])) ?? `Stream ${m[1]}`;
   if ((m = /^deck\/(\d+)\//.exec(pfad))) return `Deck ${m[1]}`;
@@ -141,7 +149,7 @@ const TABELLE: Eintrag[] = [
   { test: exakt('/strudel/gruppe'), bau: () => ({ art: 'muster', ziel: {}, label: 'Stream group: new pattern' }) },
   { test: exakt('/regler'), bau: (e, w) => {
     const d = e.koerper ?? {}, pfad = d.pfad;
-    if (typeof pfad !== 'string' || pfad.length > 80 || !/^[a-z0-9_/]+$/.test(pfad)) return null;
+    if (typeof pfad !== 'string' || pfad.length > 80 || !/^[a-z0-9_/.]+$/.test(pfad)) return null;
     const nach = num(d.nach), takte = num(d.takte), von = w.reglerAlt(pfad), param = reglerName(pfad);
     return { art: artVonPfad(pfad), ziel: zielVonPfad(pfad), ...(von !== null ? { von } : {}), ...(nach !== undefined ? { nach } : {}),
       ...(takte !== undefined && takte > 0 ? { takte } : {}), ...(abBeatVon(e.antwort) !== undefined ? { ab_beat: abBeatVon(e.antwort) } : {}),
@@ -200,11 +208,11 @@ const TABELLE: Eintrag[] = [
     return { art: 'loop', ziel: {}, label: 'Loop library: edit' };
   } },
   { test: exakt('/loops/aus-katalog'), bau: () => ({ art: 'loop', ziel: {}, label: 'Loop library: new loop' }) },
-  { test: exakt('/szene', '/aufbau'), bau: (e) => ({ art: 'szene', ziel: {}, ...(abBeatVon(e.antwort) !== undefined ? { ab_beat: abBeatVon(e.antwort) } : {}),
-    label: e.pfad === '/szene' ? 'Scene change' : 'Build-up' }) },
+  { test: exakt('/szene', '/aufbau'), bau: (e) => (/^(liste|zeige|plan)$/.test(String(e.koerper?.aktion)) ? null : {   // a read is no show event
+    art: 'szene', ziel: {}, ...(abBeatVon(e.antwort) !== undefined ? { ab_beat: abBeatVon(e.antwort) } : {}), label: e.pfad === '/szene' ? 'Scene change' : 'Build-up' }) },
   { test: exakt('/spur', '/spur/aendern', '/spur/stopp', '/bogen'), bau: (e) => {
     const d = e.koerper ?? {};
-    if (d.prepare === true || d.discard !== undefined) return null;   // stored for later: nothing plays
+    if (d.prepare === true || d.discard !== undefined || d.probe === true) return null;   // stored for later or a dry run: nothing plays
     const sp = (typeof d.spur === 'object' && d.spur !== null ? d.spur : {}) as { fahrten?: unknown };
     const fahrten = Array.isArray(sp.fahrten) ? sp.fahrten : [];
     let takte: number | undefined;
@@ -215,12 +223,17 @@ const TABELLE: Eintrag[] = [
     return { art: 'spur', ziel: {}, ...(takte !== undefined && takte > 0 ? { takte } : {}), ...(ab !== undefined ? { ab_beat: ab } : {}), label };
   } },
   { test: exakt('/graph', '/graph/platz', '/graphen/modulation', '/presets/anwenden'), bau: (e, w) => {
-    const d = e.koerper ?? {}, k = typeof d.kanal === 'string' ? d.kanal : '';
+    const d = e.koerper ?? {}, genannt = typeof d.kanal === 'string' ? d.kanal : '', slot = chainSlotOf(genannt);
+    const k = slot && slot.slot > 1 ? slot.strip : genannt;
     const kanal = /^(erz|strom|deck|bus)\/\d{1,2}$/.test(k) || (pultContainerPfad as readonly string[]).includes(k) ? k : undefined;
     const strom = kanal && /^(erz|strom)\//.test(kanal) ? Number(kanal.split('/')[1]) : undefined;
     const wo = strom !== undefined ? (w.stromName(strom) ?? `Stream ${strom}`) : 'Instrument';
     return { art: 'graph', ziel: { ...(kanal ? { kanal: strom !== undefined ? `erz/${strom}` : kanal } : {}), ...(strom !== undefined ? { strom } : {}) },
       label: e.pfad === '/graphen/modulation' ? `${wo}: modulation` : `${wo}: instrument graph` };
+  } },
+  { test: exakt('/graph/chain'), bau: (e, w) => {
+    const s = chainSlotOf(String(e.koerper?.channel ?? ''));
+    return s ? { art: 'graph', ziel: { kanal: s.strip }, label: `${wer(`${s.strip}/on`, w)}: effect chain` } : null;
   } },
   { test: exakt('/klang'), bau: (e, w) => {
     const d = e.koerper ?? {};

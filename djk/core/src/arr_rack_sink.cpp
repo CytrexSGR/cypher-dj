@@ -173,6 +173,17 @@ void ArrRackSenke::transport_start(int spur, int64_t ziel) noexcept {
   }
 }
 
+void ArrRackSenke::transport_abbruch(int spur) noexcept {
+  if (spur < 0 || spur >= ARR_SPUREN) return;
+  for (const Rec& r : sp_[spur].rec) {
+    if (r.art == 2) {
+      if (ArrSenke* w = r.slot >= 1 && r.slot <= ARR_WIRT_SLOTS ? wirt_[r.slot - 1] : nullptr) w->transport_abbruch(spur);
+    } else if (r.art == 1 && intern_) {
+      intern_->transport_abbruch(r.platz);
+    }
+  }
+}
+
 void ArrRackSenke::bend_rad(int spur, int64_t ziel, int wert14) noexcept {
   if (spur < 0 || spur >= ARR_SPUREN) return;
   const ArrSnapshot* s = arr_.snapshot();
@@ -417,8 +428,8 @@ bool ArrRackSenke::abgaenge_faellig_() const noexcept {
   return arr_.snapshot_generation() != gesehen_;
 }
 
-void ArrRackSenke::align_(int spur, int slot, int delay, bool leaving, int64_t s0, int m, float* l, float* r, float* tmp) noexcept {
-  Align& st = align_st_[slot];
+void ArrRackSenke::align_(int spur, int i, int delay, bool leaving, int64_t s0, int m, float* l, float* r, float* tmp) noexcept {
+  Align& st = align_st_[i];
   if (st.spur != spur || st.end != s0) st = Align{spur, -1, leaving ? 0 : delay, 0, 0, 0, 0};
   if (leaving) delay = st.delay;
   delay = std::clamp(delay, 0, ARR_PDC_RING - 1);
@@ -428,7 +439,7 @@ void ArrRackSenke::align_(int spur, int slot, int delay, bool leaving, int64_t s
     st.fade = PDC_BLENDE;
   }
   const bool runs = delay > 0 || st.fade > 0;
-  float* const ring = align_ring_.get() + static_cast<size_t>(2 * slot) * ARR_PDC_RING;
+  float* const ring = align_ring_.get() + static_cast<size_t>(2 * i) * ARR_PDC_RING;
   ArrPdc::kanal(ring, l, m, delay, st.old, st.fade, st.valid, st.wp, tmp, runs);
   ArrPdc::kanal(ring + ARR_PDC_RING, r, m, delay, st.old, st.fade, st.valid, st.wp, tmp, runs);
   st.fade = std::max(0, st.fade - m);
@@ -470,7 +481,9 @@ void ArrRackSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float
       }
     }
   faelliges_weitergeben(p, s0 + m);   // internal events whose target sample lies in this block go to their sink now
-  const int track_latency = sp ? arr_instrument_latenz(*snap, spur) : 0;   // AM-3: every member arrives this late
+  int latest = 0;   // AM-3: the latency of the latest member; every member arrives this late
+  if (sp)
+    for (int i = 0; i < sp->n_glieder; ++i) latest = std::max(latest, snap->platz(sp->glied[i].platz).bk_latenz);
   // one member: render into the scratch buffers, align it (rampe false: a member that left), add with the gain (a changed gain ramps over the block)
   auto addiere = [&](Rec& x, float g1, bool rampe) {
     std::fill(sl, sl + m, 0.0f);
@@ -483,8 +496,9 @@ void ArrRackSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float
     } else if (ArrSenke* w = x.slot >= 1 && x.slot <= ARR_WIRT_SLOTS ? wirt_[x.slot - 1] : nullptr) {
       w->block(spur, s0, m, sl, sr);   // a Surge member: the rack is never a lane unit then, a == nullptr
     }
-    if (const int slot = x.platz - ARR_SPUREN; slot >= 0 && slot < ARR_GLIED_PLAETZE)
-      align_(spur, slot, rampe && snap ? track_latency - snap->platz(x.platz).bk_latenz : 0, !rampe, s0, m, sl, sr, a ? a->pdc_tmp : align_tmp_);
+    const int slot = x.art == 1 ? x.platz - ARR_SPUREN : (x.slot >= 1 && x.slot <= ARR_WIRT_SLOTS ? ARR_GLIED_PLAETZE + x.slot - 1 : -1);
+    if (slot >= 0 && slot < ALIGN_RINGS)
+      align_(spur, slot, rampe && snap ? latest - snap->platz(x.platz).bk_latenz : 0, !rampe, s0, m, sl, sr, a ? a->pdc_tmp : align_tmp_);
     const float g0 = rampe && x.gain_da ? x.gain : g1;
     if (g0 == g1) {
       for (int i = 0; i < m; ++i) {

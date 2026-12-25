@@ -102,3 +102,20 @@ test('BROWSER section: the same search, folding and star as PRODUCTION; the fiel
   assert.ok(JSON.stringify(aendere.at(-1)[1]).includes('ms20-bass'));
   s.ab?.();
 });
+
+test('BROWSER section: "Search everything" filters instruments and effects too, together with the own field', async () => {
+  const host = { ...ctx, projekt: () => ({}), spurWahl: () => new Set() };
+  const s = sektion.baueGeraeteAbschnitt(host);
+  attrappe.body.append(s.wurzel);
+  await s.laden(); await sleep(30);
+  const teil = s.wurzel.querySelector('.b-geraete'), suche = s.wurzel.querySelector('.geraete-suche');
+  s.filtere('perc');
+  assert.deepEqual(zeilenNamen(teil), ['Perc 3'], 'a hit opens its group, everything else is gone, effects too');
+  s.filtere('compr');
+  assert.deepEqual(zeilenNamen(teil), ['Compressor']);
+  suche.value = 'piano'; suche.dispatch('input');
+  assert.deepEqual(zeilenNamen(teil), []);
+  s.filtere('');
+  assert.deepEqual(zeilenNamen(teil), ['Grand Piano (VCSL)']);
+  s.ab?.();
+});

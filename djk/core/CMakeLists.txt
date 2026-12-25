@@ -212,7 +212,7 @@ foreach(pfad ${KERN_TESTS})
   # 1.8 T3: the recording threads (callback, net thread swapping RecSpur, AufnahmeFaden) and the monitor of the external inputs run under TSan too; only names in this list
   # start through setarch -R and carry the failure pattern, any other test would run plain and could abort with "unexpected memory mapping" or hide TSan lines
   # mehrkern plan: the HallPool and its callers run under TSan too (test_reverb_pool, test_arr_returns, test_reverb_state)
-  if(CYPHERDJ_TSAN AND (t STREQUAL "test_freeze_tsan" OR t STREQUAL "test_arr_tap" OR t STREQUAL "test_arr_tap_pool" OR t STREQUAL "test_core_arr_tap" OR t STREQUAL "test_net_arr_tap" OR t STREQUAL "test_arr_auto_tsan" OR t STREQUAL "test_reverb_pool" OR t STREQUAL "test_arr_returns" OR t STREQUAL "test_reverb_state" OR t STREQUAL "test_arr_track_path" OR t STREQUAL "test_arr_inserts_path" OR t STREQUAL "test_arr_host_stufe" OR t STREQUAL "test_arr_host_ausfall" OR t STREQUAL "test_arr_host_measurement" OR t STREQUAL "test_arr_track_phase" OR t STREQUAL "test_arr_track_pool" OR t STREQUAL "test_arr_rack_path" OR t STREQUAL "test_arr_rack_macro" OR t STREQUAL "test_arr_auto_chain" OR t STREQUAL "test_arr_auto_send" OR t STREQUAL "test_arr_auto_return" OR t STREQUAL "test_arr_auto_group" OR t STREQUAL "test_arr_auto_ret_pan" OR t STREQUAL "test_arr_auto_bk_button" OR t STREQUAL "test_arr_bk_sink" OR t STREQUAL "test_core_track_time" OR t STREQUAL "test_track_state" OR t STREQUAL "test_recording_tsan" OR t STREQUAL "test_recording_thread" OR t STREQUAL "test_core_rec" OR t STREQUAL "test_arr_monitor" OR t STREQUAL "test_render_nur_key" OR t STREQUAL "test_arr_export_run" OR t STREQUAL "test_net_arr_export_run" OR t STREQUAL "test_core_container" OR t STREQUAL "test_arr_swap_path"))
+  if(CYPHERDJ_TSAN AND (t STREQUAL "test_freeze_tsan" OR t STREQUAL "test_arr_tap" OR t STREQUAL "test_arr_tap_pool" OR t STREQUAL "test_core_arr_tap" OR t STREQUAL "test_net_arr_tap" OR t STREQUAL "test_arr_auto_tsan" OR t STREQUAL "test_reverb_pool" OR t STREQUAL "test_arr_returns" OR t STREQUAL "test_reverb_state" OR t STREQUAL "test_arr_track_path" OR t STREQUAL "test_arr_inserts_path" OR t STREQUAL "test_arr_host_stufe" OR t STREQUAL "test_arr_host_ausfall" OR t STREQUAL "test_arr_host_measurement" OR t STREQUAL "test_arr_track_phase" OR t STREQUAL "test_arr_track_pool" OR t STREQUAL "test_arr_rack_path" OR t STREQUAL "test_arr_rack_macro" OR t STREQUAL "test_arr_auto_chain" OR t STREQUAL "test_arr_auto_send" OR t STREQUAL "test_arr_auto_return" OR t STREQUAL "test_arr_auto_group" OR t STREQUAL "test_arr_auto_ret_pan" OR t STREQUAL "test_arr_auto_bk_button" OR t STREQUAL "test_arr_bk_sink" OR t STREQUAL "test_core_track_time" OR t STREQUAL "test_track_state" OR t STREQUAL "test_recording_tsan" OR t STREQUAL "test_recording_thread" OR t STREQUAL "test_core_rec" OR t STREQUAL "test_arr_monitor" OR t STREQUAL "test_render_nur_key" OR t STREQUAL "test_arr_export_run" OR t STREQUAL "test_net_arr_export_run" OR t STREQUAL "test_core_container" OR t STREQUAL "test_arr_swap_path" OR t STREQUAL "test_chain_tsan" OR t STREQUAL "test_mixer_chain_pool"))
     add_test(NAME ${t} COMMAND ${TSAN_START} $<TARGET_FILE:${t}>)
     set_tests_properties(${t} PROPERTIES FAIL_REGULAR_EXPRESSION "ThreadSanitizer")   # jede TSan-Zeile ist ein Befund
   elseif(DEFINED KERN_TEILE_${t})
@@ -261,7 +261,7 @@ set_tests_properties(test_net_self_subscription PROPERTIES TIMEOUT 20)
 # The deck translation units (split out of deck.cpp, W1-K5); every target that names deck.cpp takes all three.
 set(DECK_QUELLEN src/deck.cpp src/deck_keylock.cpp src/deck_scrub.cpp)
 # The mixer translation units (split out of mixer.cpp, W2-K6); every target that names mixer.cpp takes all five.
-set(MIXER_QUELLEN src/mixer.cpp src/mixer_setup.cpp src/mixer_dynamik.cpp src/mixer_graph.cpp src/mixer_spectrum.cpp)
+set(MIXER_QUELLEN src/mixer.cpp src/mixer_setup.cpp src/mixer_dynamik.cpp src/mixer_graph.cpp src/mixer_chain_pool.cpp src/mixer_spectrum.cpp src/chain.cpp)
 
 # D1 K1: Quellen des Moduls Arrangement (arrangement.h); die Ziele mit eigener Quellenliste brauchen sie, sobald der Kern
 # das Modul hält (Slice 8). Wächst mit den Slices 4 bis 7.
@@ -296,7 +296,8 @@ set(ARR_QUELLEN src/arrangement.cpp src/arr_voices.cpp src/arr_output.cpp src/ar
     src/midi_stufe.cpp)     # strand 7 task 1.1: the MIDI stage of an instrument track (arp)
 list(APPEND ARR_QUELLEN src/arr_bk_sink.cpp src/arr_kit_sink.cpp src/arr_intern_sink.cpp src/arr_rb_sink.cpp src/arr_instrument_host_sink.cpp
      src/arr_rack_sink.cpp
-     src/arr_stream_sink.cpp)   # container core K7: the strom tracks read the stream buffers. 1.9 U6: instrument rack. D1 K2b: Senken (RB-338 über cypherdj::dsp -> libhall_ffi.a, Wirt-Slots)
+     src/arr_extern_sink.cpp   # external instruments: notes, CCs and program changes on the device ports
+     src/arr_stream_sink.cpp)   # container core K7:the strom tracks read the stream buffers. 1.9 U6: instrument rack. D1 K2b: Senken (RB-338 über cypherdj::dsp -> libhall_ffi.a, Wirt-Slots)
 # Fall 5 fährt in ctest 5000 statt 50 000 Zyklen (CYPHERDJ_GW_ZYKLEN); ein hängender Stub (halt ohne los) hängt ctest nicht bis zum Vorgabe-Timeout.
 foreach(t test_graph_factory)
   if(TEST ${t})
@@ -357,7 +358,7 @@ foreach(t test_mixer_net_digest test_defaults_digest)
   endif()
 endforeach()
 # Scheibe 25: test_mixer am Mixer ohne Limiter (siehe oben beim Einsammeln der Tests); kein WILL_FAIL.
-add_executable(test_mixer tests/test_mixer.cpp ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+add_executable(test_mixer tests/test_mixer.cpp ${MIXER_QUELLEN} src/reverb_pool.cpp src/stream_comp.cpp src/beatfx.cpp)
 target_include_directories(test_mixer PRIVATE include tests)
 # CYPHERDJ_MUTATION_OHNE_LIMITER is a build variant here (the mixer without its master limiter), not a failure case: the switch stays in mixer.cpp.
 target_compile_definitions(test_mixer PRIVATE CYPHERDJ_MUTATION_OHNE_LIMITER=1)
@@ -373,7 +374,7 @@ target_link_libraries(test_render_produktion_fremde_kette PRIVATE cypherdj_kernb
 add_test(NAME test_render_produktion_fremde_kette COMMAND test_render_produktion_fremde_kette)   # judged by its exit code (no PASS_REGULAR_EXPRESSION: it would hide the sums check)
 # Scheibe 25: Master-Limiter an einer echten Fassung (Werkzeug, kein Test; tests/limiter/measure.sh)
 foreach(v IN ITEMS kern_limiter_fassung kern_limiter_fassung_ohne)
-  add_executable(${v} tests/limiter/limiter_rendition.cpp ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+  add_executable(${v} tests/limiter/limiter_rendition.cpp ${MIXER_QUELLEN} src/reverb_pool.cpp src/stream_comp.cpp src/beatfx.cpp)
   target_include_directories(${v} PRIVATE include)
   target_link_libraries(${v} PRIVATE cypherdj::dsp cypherdj::stellwerk cypherdj_dsp_messer)
 endforeach()
@@ -771,6 +772,7 @@ add_executable(cypherdj-stimme src/tools/voice_main.cpp)
 target_link_libraries(cypherdj-stimme PRIVATE PkgConfig::JACK Threads::Threads)
 target_include_directories(cypherdj-stimme PRIVATE include)
 target_compile_options(cypherdj-stimme PRIVATE -Wall -Wextra)
+add_test(NAME test_stimme_start COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_voice_start.py $<TARGET_FILE:cypherdj-stimme>)
 add_executable(cypherdj-mitschnitt src/tools/capture_main.cpp)
 target_link_libraries(cypherdj-mitschnitt PRIVATE cypherdj_kernbib)
 target_compile_options(cypherdj-mitschnitt PRIVATE -Wall -Wextra)

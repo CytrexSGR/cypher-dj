@@ -342,9 +342,7 @@ add_test(NAME test_haertung_kanalzug_befund_color_bloecke COMMAND test_hardening
 # (propagated from cypherdj_dsp) instruments it too; cypherdj_dsp_messer supplies the rest (baender.json data).
 # analysis_bands: denormal flush threshold raised to an audible level
 haertung_test(test_hardening_analysis_bands QUELLEN meters/src/analysis_bands.cpp LIBS cypherdj_dsp_messer)
-haertung_mutation(m analyse_flush meters/src/analysis_bands.cpp "if (std::fabs(v) < 1e-30) v = 0.0;
-  for (auto& sek : kz_)" "if (std::fabs(v) < 1e-3) v = 0.0;
-  for (auto& sek : kz_)")
+haertung_mutation(m analyse_flush meters/src/analysis_bands.cpp "if (std::fabs(v) < 1e-30) v = 0.0;" "if (std::fabs(v) < 1e-3) v = 0.0;")
 if(m)
   haertung_mut_test(test_hardening_analysis_bands flush QUELLEN ${m} LIBS cypherdj_dsp_messer)
 else()

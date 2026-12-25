@@ -1,6 +1,7 @@
 // Wave 22 lane C: helpers of the live hand that hand_live.ts calls (several regler moves in one call, the full stop of stille, warte until a bar).
 import { vorabLauteste, nachLauteste } from './hand_klingt.ts';
 import { bricheAlleRampen } from './hand_machine.ts';
+import { stopVoice } from './hand_voice_box.ts';
 import { type Json, http, AUFRUF, lageForm, proTaktVon, FEHL_STATUS, WARTE_FRIST_MAX_MS, PLACE_STRIPS, STUDIO_STREAMS } from './hand_core.ts';
 
 const isObj = (x: unknown): x is Json => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -14,23 +15,13 @@ const gescheitert = (r: { code: number; j: Json }): boolean => r.code >= 400 || 
 export async function reglerGriffe(p: Json): Promise<{ code: number; j: Json }> {
   const liste = p.griffe;
   if (!Array.isArray(liste) || liste.length < 1 || liste.length > GRIFFE_MAX) return ungueltig(`griffe: a list of 1..${GRIFFE_MAX} moves {pfad, nach, takte?, ab?, form?}`);
-  if (p.pfad !== undefined || p.nach !== undefined || p.takte !== undefined || p.ab !== undefined || p.form !== undefined) {
+  if (p.pfad !== undefined || p.nach !== undefined || p.takte !== undefined || p.ab !== undefined || p.form !== undefined || p.hold_beats !== undefined) {
     return ungueltig('griffe: give either griffe or a single move (pfad, nach, ...), not both');
   }
   for (const [i, g] of liste.entries()) {
     if (!isObj(g) || typeof g.pfad !== 'string' || g.pfad === '' || typeof g.nach !== 'number') return ungueltig(`griffe[${i}]: pfad (text) and nach (number) are needed`);
     const fremd = Object.keys(g).filter((k) => !['pfad', 'nach', 'takte', 'ab', 'form'].includes(k));
     if (fremd.length) return ungueltig(`griffe[${i}]: unknown field ${fremd.join(', ')} (allowed: pfad, nach, takte, ab, form)`);
-  }
-  // The hearing-check gate of the page judges each move against the level standing BEFORE the call, so fader and trim of one container strip sent
-  // together could each look like "not opening" while both together open it. Such a pair goes in separate calls (the second then sees the first).
-  const streifen = new Map<string, string[]>();
-  for (const g of liste as Json[]) {
-    const m = /^((?:deck|pad)\/\d+)\/(fader|trim)$/.exec(g.pfad as string);
-    if (m) streifen.set(m[1], [...(streifen.get(m[1]) ?? []), m[2]]);
-  }
-  for (const [strip, welche] of streifen) {
-    if (new Set(welche).size > 1) return { code: 409, j: { fehler: 'streifen_getrennt', text: `griffe: fader and trim of ${strip} in one call could open the strip past the hearing check; send them as separate regler calls` } };
   }
   // Every move is its own write for the rate limit: each request carries its own call id (else the bucket would count the whole call once).
   const aufruf = AUFRUF.getStore();
@@ -92,7 +83,8 @@ export async function stilleAlles(): Promise<{ gestoppt: Json[]; nicht_gestoppt:
       ?.some((s) => s.lauf?.muster != null || s.lauf?.wartend?.muster != null);
     if (spielt) ziele.push({ art: 'maschine', nr: Number(platz), pfad: '/maschine/stopp', koerper: { platz: Number(platz) } });
   }
-  const spielt = ((loopdecks?.player as { tracks?: { lauf?: { zelle?: number | null } }[] } | null | undefined)?.tracks ?? []).some((s) => s.lauf?.zelle != null);
+  const spielt = ((loopdecks?.player as { tracks?: { lauf?: { zelle?: number | null; wartend?: { zelle?: number | null } | null } }[] } | null | undefined)?.tracks ?? [])
+      .some((s) => s.lauf?.zelle != null || s.lauf?.wartend?.zelle != null);   // a start that waits for its bar sounds unless it is stopped too
   if (spielt) ziele.push({ art: 'loopdeck', pfad: '/loopdeck/stopp', koerper: {} });   // no address: every track of the player
   // The project transport is listed under gestoppt only when it ran: kern.status of GET /proj/aktuell?noten=zahl (the narrow ?nur=rev view carries no kern) is 0 stopped, 1 waiting for its downbeat, 2 playing.
   // A stopped transport gets no stop (it would answer ok and read like a stop). A state that cannot be read (no project, no core pair yet) keeps the stop,
@@ -136,15 +128,36 @@ export async function stilleGesperrt(stroeme: number[]): Promise<{ gesperrt: Jso
     + 'Then tell the human which stream it is: only the AUTO button of that stream on the studio page gives it back.' };
 }
 
+// stille without alles leaves the automation tracks running: the ones that still write a pattern over this silence, with the bar and how to end them.
+async function schreibtWieder(): Promise<Json[]> {
+  try {
+    const [r, l] = await Promise.all([http('GET', '/spur'), http('GET', '/lage')]);
+    const beat = (l.j.uhr as { beat?: number } | undefined)?.beat ?? 0, proTakt = proTaktVon(l.j);
+    return (Array.isArray(r.j) ? r.j as Json[] : []).flatMap((s) => {
+      const schleife = Number(s.schleife_takte ?? 0) * proTakt;
+      const starts = ((s.fahrten ?? []) as Json[]).filter((f) => String(f.ziel).startsWith('strom:')).map((f) => {
+        const start = Number(s.anker_beat) + (Number(f.ab_takt) - 1) * proTakt;
+        return start > beat ? start : schleife ? start + schleife : null;
+      }).filter((x): x is number => x !== null);
+      if (!starts.length) return [];
+      const takt = Math.floor(Math.min(...starts) / proTakt) + 1, name = String(s.name);
+      const ende = s.quelle === 'cypher' ? `spur_stopp {name: "${name}"} or stille {alles: true} ends it` : "it is the human's track";
+      return [{ name, quelle: s.quelle, takt, text: `track ${name} writes a pattern again at bar ${takt}: ${ende}` }];
+    });
+  } catch { return []; }   // the silence itself is done; this is a hint
+}
+
 // The answer of stille: the streams, the snapshot, with alles what was stopped, and for streams with AUTO off what stilleGesperrt found.
 // A refused stream makes the call an error, and the error form of the hand keeps only fehler, text and detail: what the agent needs goes there.
 export async function stilleAntwort(code: number, stroeme: Json[], sicherung: Json | string, fehler: string[], spuren: Awaited<ReturnType<typeof spurenBeenden>> | null): Promise<{ code: number; j: Json }> {
   const rest = spuren ? await stilleAlles() : null;
-  const mehr = spuren && rest ? { ...rest, gestoppt: [...spuren.gestoppt, ...rest.gestoppt], nicht_gestoppt: [...spuren.nicht_gestoppt, ...rest.nicht_gestoppt] } : {};
+  const stimme: Json[] = spuren && stopVoice() ? [{ art: 'stimme' }] : [];   // my spoken clips are part of "everything"
+  const mehr = spuren && rest ? { ...rest, gestoppt: [...spuren.gestoppt, ...rest.gestoppt, ...stimme], nicht_gestoppt: [...spuren.nicht_gestoppt, ...rest.nicht_gestoppt] } : {};
   const zu = stroeme.filter((s) => s.fehler === 'auto_aus').map((s) => s.strom as number);
   const sperre = zu.length ? await stilleGesperrt(zu) : null;
-  const detail = fehler.length ? { detail: { ...(sperre ? { gesperrt: sperre.gesperrt } : {}), ...mehr } } : {};
-  return { code, j: { stroeme, szene_vorher: sicherung, ...mehr, ...(fehler.length ? { fehler: 'teilweise: ' + fehler.join('; ') } : {}), ...(sperre ? { text: sperre.text } : {}), ...detail } };
+  const wieder = spuren ? [] : await schreibtWieder();
+  const detail = fehler.length ? { detail: { ...(sperre ? { gesperrt: sperre.gesperrt } : {}), ...mehr, ...(wieder.length ? { writes_again: wieder } : {}) } } : {};
+  return { code, j: { stroeme, szene_vorher: sicherung, ...mehr, ...(wieder.length ? { writes_again: wieder } : {}),...(fehler.length ? { fehler: 'teilweise: ' + fehler.join('; ') } : {}), ...(sperre ? { text: sperre.text } : {}), ...detail } };
 }
 
 export const WARTE_TAKTE_MAX = 64;

@@ -3,7 +3,9 @@
 // each with its kern beat (the master clock of the core, the same axis as /e/regler.beat, status.json.ab_beat and the machine history). All meaning is
 // decided later by project/set_project.ts, so a journal written today can be read by later slices.
 //
-// Lines (`art`): kopf (first line), muster, regler, graph, klang, tempo, ansage, fx, deck, zelle, neustart, weiter, voll, ende (last line).
+// Lines (`art`): kopf (first line), muster, kit (the kit of stream 1 changed), regler, graph, klang, tempo, ansage, fx, deck, zelle, neustart, weiter, voll, ende (last line), and
+// uhr (the clock: tempo moved by UHR_BPM or more, at least every UHR_BEATS), maschine_wert (knob values of a groove machine, thinned like regler),
+// maschine_lauf (the run entry of a place when it changes), maschine_inhalt (a machine that goes away) and marke (the human liked this).
 // The loop player (plan L-P7): the head carries its tracks with their strip values and what plays at the start; every change of /zustand/zelle writes one
 // `zelle` line with the landing beat (not the time of the report) and the content of the cell at the launch (a cell may be replaced while the set runs).
 // Patterns come from the polled status.json of each stream folder (every writer is caught, and ab_beat is the true landing beat); controls come raw
@@ -18,6 +20,11 @@ export const REGLER_SCHRITT_MS = 20;       // at most one line per path per 20 m
 // the kern reports). The lines go to disk with every flush, none stay in memory; a full journal is about 1.2 GB beside some 16 GB of WAV.
 export const REGLER_ZEILEN_MAX = 12 * 3600 * 200;
 export const REPLAY_MS = 2000;             // after a hello of the kern its reports are the replay of known controls, not moves
+export const UHR_BPM = 0.05;               // a tempo move of this much writes a clock line ...
+export const UHR_BEATS = 16;               // ... and so does this many beats without one
+const UHR_ABSTAND_MS = 240;                // at most 4 clock lines a second (the poll is 250 ms, a timer may fire a little early)
+export const LAUF_ABSTAND_MS = 1000;       // a run entry grows with its run: at most one line a second per place, the last state always
+const GLEICH_MS = 2000;                    // the same knob value again within this time is the same move (a grip and its write at rest)
 
 export interface SetUhr { beat: number; bpm: number; sample: number }
 export interface KopfStand {
@@ -50,6 +57,8 @@ export interface SetBuchDeps {
   stroeme(): number[];
   musterOrdner(strom: number): string;
   kopfStand(): KopfStand;
+  /** The kit stream 1 plays on now (`techno+rec`); null when the stream folder does not say. */
+  kit?(): string | null;
   /** The content of cell `n` of a player track of the live container now; null for any other track or an empty cell. */
   zelle?(spurId: string, n: number): ZellInhalt | null;
   /** Appends text to a file; the default is fs.appendFileSync. */
@@ -64,6 +73,14 @@ export const journalPfad = (wav: string): string => `${wav.replace(/\.wav$/, '')
 type Zeile = Record<string, unknown>;
 const zahl = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const runde = (x: number, n = 6): number => Math.round(x * 10 ** n) / 10 ** n;
+/** A run entry as the launch history holds it (project/machine_history.ts); the book only compares its start and writes it. */
+type LaufEintrag = { start_beat: number; life?: unknown[]; rows?: unknown[] } | null;
+// what of a run is already in the file: `life` and `rows` grow (rows hold whole cells), so a line carries only what was added since the last one
+type LaufStand = { text: string; ms: number; offen: { beat: number; lauf: LaufEintrag } | null; start?: number; life?: string; row?: string };
+const neuSeit = (liste: unknown[], letzter: string | undefined): unknown[] => {
+  for (let i = liste.length - 1; i >= 0 && letzter !== undefined; i--) if (JSON.stringify(liste[i]) === letzter) return liste.slice(i + 1);
+  return liste;
+};
 
 /** The mirror of one launcher track: what sounds (spielt, null = nothing) and what waits (zelle 0 = a stop). */
 interface ZellSpur { spielt: Spielt | null; wartet: { zelle: number; ab: number; inhalt: ZellInhalt | null } | null }
@@ -85,6 +102,11 @@ export class SetBuch {
   private readonly zellen = new Map<string, ZellSpur>();   // track id -> mirror (always tracked, also while nothing is recorded)
   private spielerSpuren = new Set<string>();               // the player tracks of the recording that runs
   private readonly erstmelden = new Set<string>();         // after `weiter`: the next report of these tracks is written as it is
+  private uhrZuletzt: { beat: number; bpm: number; ms: number } | null = null;
+  private kitZuletzt: string | null = null;
+  private tempoZuletzt: number | null = null;
+  private readonly knoepfe = new Map<string, { beat: number; wert: number; ms: number; offen: Zeile | null }>();   // track id|parameter
+  private readonly laeufe = new Map<number, LaufStand>();   // per place
 
   constructor(d: SetBuchDeps) { this.d = d; this.wiederholungBis = d.jetztMs() + REPLAY_MS; }
 
@@ -112,6 +134,7 @@ export class SetBuch {
     this.gedaempft.clear();
     this.nrVon.clear();
     this.reglerZeilen = 0; this.voll = false;
+    this.uhrZuletzt = null; this.tempoZuletzt = null; this.knoepfe.clear(); this.laeufe.clear();
     for (const st of this.d.stroeme()) {
       const s = leseMusterStand(this.d.musterOrdner(st)).status as { nr?: unknown } | null;
       if (zahl(s?.nr)) this.nrVon.set(st, s.nr);
@@ -124,6 +147,7 @@ export class SetBuch {
     this.puffer = [];
     this.seed();
     const k = this.d.kopfStand();
+    this.kitZuletzt = k.kit?.name ?? null;
     this.graphen.clear();
     for (const [kanal, name] of Object.entries(k.graphen ?? {})) this.graphen.set(kanal, name);
     for (const [pfad, w] of Object.entries(k.regler ?? {})) if (zahl(w) && !this.reglerWert.has(pfad)) this.reglerWert.set(pfad, w);
@@ -137,6 +161,9 @@ export class SetBuch {
       graphen: k.graphen ?? {}, regler: k.regler ?? {}, wirt: k.wirt ?? {}, kit: k.kit ?? null, maschinen: k.maschinen ?? [],
       ...(player ? { player } : {}) };
     this.puffer.push(kopf);
+    for (const m of (k.maschinen ?? []) as { platz: number; lauf?: LaufEintrag }[]) if (m.lauf) this.kenneLauf(m.platz, m.lauf);
+    const u = this.d.uhr();
+    if (u) { this.uhrZuletzt = { beat: u.beat, bpm: u.bpm, ms: this.d.jetztMs() }; this.tempoZuletzt = u.bpm; }
     this.flush();
   }
 
@@ -150,6 +177,7 @@ export class SetBuch {
     for (const [kanal, name] of Object.entries(k.graphen ?? {})) this.graphen.set(kanal, name);
     // what played before the gap is unknown here: every player track reports once, and that report is written
     this.spielerSpuren = new Set((k.player?.tracks ?? []).map((t) => t.spur_id));
+    this.kitZuletzt = null;   // the first poll writes the kit again
     this.zellen.clear();
     for (const id of this.spielerSpuren) this.erstmelden.add(id);
     this.puffer.push({ art: 'weiter', beat: this.jetztBeat(), zeit: new Date(this.d.jetztMs()).toISOString() });
@@ -256,22 +284,131 @@ export class SetBuch {
     }
   }
 
-  /** Writes the buffered lines (and the last value of every gesture that was thinned). */
-  flush(): void {
+  /** The kit of stream 1, asked by the poll: a change is a line of the journal. */
+  pruefeKit(): void {
     if (this.datei === null) return;
+    const name = this.d.kit?.();
+    if (!name || name === this.kitZuletzt) return;
+    this.kitZuletzt = name;
+    this.zeile({ art: 'kit', beat: runde(this.jetztBeat()), strom: 1, name });
+  }
+
+  /** The clock line, asked by the poll: the tempo map of the set, and the tie between beats and samples. No clock, no line. */
+  pruefeUhr(): void {
+    if (this.datei === null) return;
+    const u = this.d.uhr();
+    if (!u || !zahl(u.beat) || !zahl(u.bpm) || !zahl(u.sample)) return;
+    const ms = this.d.jetztMs(), z = this.uhrZuletzt;
+    // the kern sends no tempo event: a change is seen here
+    if (this.tempoZuletzt !== null && Math.abs(u.bpm - this.tempoZuletzt) >= UHR_BPM - 1e-9) {
+      this.zeile({ art: 'tempo', beat: runde(u.beat), bpm: u.bpm, dauer_beats: 0 });
+    }
+    if (this.tempoZuletzt === null || Math.abs(u.bpm - this.tempoZuletzt) >= UHR_BPM - 1e-9) this.tempoZuletzt = u.bpm;
+    if (z) {
+      const bewegt = Math.abs(u.bpm - z.bpm) >= UHR_BPM - 1e-9 && ms - z.ms >= UHR_ABSTAND_MS;
+      // a beat before the last one: the core started again
+      if (!bewegt && u.beat - z.beat < UHR_BEATS && u.beat >= z.beat) return;
+    }
+    this.uhrZuletzt = { beat: u.beat, bpm: u.bpm, ms };
+    this.zeile({ art: 'uhr', beat: runde(u.beat), bpm: u.bpm, sample: u.sample });
+  }
+
+  /** Knob values of a groove machine that the page server accepted (`spur` the track id, `nr` its unit 1..16), thinned per track and parameter. */
+  maschineWert(platz: number, spur: string, nr: number, werte: Record<string, number>, bereich?: string): void {
+    if (this.datei === null || this.voll) return;
+    const jetzt = this.d.jetztMs(), beat = runde(this.jetztBeat()), bpm = this.d.uhr()?.bpm;
+    const kopf = { art: 'maschine_wert', beat, platz, spur, nr, ...(bereich ? { bereich } : {}) };
+    const sofort: Record<string, number> = {};
+    for (const [param, wert] of Object.entries(werte)) {
+      if (!zahl(wert)) continue;
+      const key = `${bereich ?? ''}|${spur}|${param}`, alt = this.knoepfe.get(key);
+      if (alt && alt.wert === wert && jetzt - alt.ms < GLEICH_MS) continue;
+      if (!alt || (beat - alt.beat) * 60000 / (bpm && bpm > 0 ? bpm : 120) >= REGLER_SCHRITT_MS - 0.01) {
+        sofort[param] = wert;
+        this.knoepfe.set(key, { beat, wert, ms: jetzt, offen: null });
+      } else {
+        alt.wert = wert; alt.ms = jetzt; alt.offen = { ...kopf, werte: { [param]: wert } };
+      }
+    }
+    if (Object.keys(sofort).length > 0) this.gezaehlt({ ...kopf, werte: sofort });
+  }
+
+  // a line under the cap of the control moves: past it one `voll` line and no more
+  private gezaehlt(z: Zeile): void {
+    if (this.voll) return;
+    if (this.reglerZeilen >= (this.d.zeilenMax ?? REGLER_ZEILEN_MAX)) { this.voll = true; this.zeile({ art: 'voll', beat: z.beat }); return; }
+    this.reglerZeilen++;
+    this.zeile(z);
+  }
+
+  /** The run entry of a place as it is now (null: none left). Written by a later flush; a run that is followed by another one is written at once. */
+  maschineLauf(platz: number, lauf: LaufEintrag): void {
+    if (this.datei === null) return;
+    const s = this.laeufe.get(platz) ?? { text: '', ms: -Infinity, offen: null };
+    this.laeufe.set(platz, s);
+    if (s.offen && s.offen.lauf?.start_beat !== lauf?.start_beat) this.schreibeLauf(platz, s);
+    s.offen = { beat: runde(this.jetztBeat()), lauf };
+  }
+
+  // the head tells an open run in full: the file holds it from the first line on
+  private kenneLauf(platz: number, lauf: NonNullable<LaufEintrag>): void {
+    const s: LaufStand = { text: JSON.stringify(lauf), ms: -Infinity, offen: null, start: lauf.start_beat };
+    const l = lauf.life?.at(-1), r = lauf.rows?.at(-1);
+    if (l !== undefined) s.life = JSON.stringify(l);
+    if (r !== undefined) s.row = JSON.stringify(r);
+    this.laeufe.set(platz, s);
+  }
+
+  private schreibeLauf(platz: number, s: LaufStand): void {
+    const o = s.offen;
+    if (!o) return;
+    s.offen = null;
+    const text = JSON.stringify(o.lauf);
+    if (text === s.text) return;   // the whole entry is compared, not the added part
+    let lauf = o.lauf;
+    if (lauf && lauf.start_beat !== s.start) { s.start = lauf.start_beat; s.life = undefined; s.row = undefined; }
+    if (lauf) {
+      const { life, rows, ...rest } = lauf, l = neuSeit(life ?? [], s.life), r = neuSeit(rows ?? [], s.row);
+      if (life?.length) s.life = JSON.stringify(life.at(-1));
+      if (rows?.length) s.row = JSON.stringify(rows.at(-1));
+      lauf = { ...rest, ...(l.length ? { life: l } : {}), ...(r.length ? { rows: r } : {}) };
+    }
+    s.text = text; s.ms = this.d.jetztMs();
+    this.zeile({ art: 'maschine_lauf', beat: o.beat, platz, lauf });
+  }
+
+  /** The human marks this moment. false: nothing is recorded. */
+  marke(text = ''): boolean {
+    if (this.datei === null) return false;
+    this.vermerke('marke', { text });
+    return true;
+  }
+
+  /** Writes the buffered lines (and the last value of every gesture that was thinned); `alles`: also the run entries that still wait for their second.
+   *  false: the file did not take them (logged, the lines are lost). */
+  flush(alles = false): boolean {
+    if (this.datei === null) return true;
+    for (const [platz, s] of this.laeufe) if (s.offen && (alles || this.d.jetztMs() - s.ms >= LAUF_ABSTAND_MS)) this.schreibeLauf(platz, s);
+    for (const g of this.knoepfe.values()) {
+      if (g.offen) { g.beat = g.offen.beat as number; this.gezaehlt(g.offen); g.offen = null; }
+    }
     for (const g of this.gedaempft.values()) {
       if (g.offen) { this.puffer.push(g.offen); this.reglerZeilen++; g.beat = g.offen.beat as number; g.offen = null; }
     }
-    if (this.puffer.length === 0) return;
+    if (this.puffer.length === 0) return true;
     const text = this.puffer.map((z) => JSON.stringify(z)).join('\n') + '\n';
     this.puffer = [];
-    try { (this.d.schreibe ?? ((p, t) => fs.appendFileSync(p, t)))(this.datei, text); } catch (e) { this.d.log?.({ typ: 'set_buch_fehler', fehler: (e as Error).message }); }
+    try { (this.d.schreibe ?? ((p, t) => fs.appendFileSync(p, t)))(this.datei, text); return true; } catch (e) {
+      this.d.log?.({ typ: 'set_buch_fehler', fehler: (e as Error).message });
+      return false;
+    }
   }
 
   /** The recording ended: the last lines and the end line, then nothing more is written. Returns the path of the journal (null when none was open). */
   beende(extra: Zeile = {}): string | null {
     if (this.datei === null) return null;
     this.pruefeMuster();
+    this.flush(true);
     this.zeile({ art: 'ende', zeit: new Date(this.d.jetztMs()).toISOString(), uhr: this.d.uhr(), ...extra });
     this.flush();
     const d = this.datei;
@@ -294,6 +431,8 @@ export function setBuchBereich(ctx: Pick<BereichKontext, 'log'>, o: SetBuchBerei
     try {
       if (!o.buch.laeuft()) return;
       o.buch.pruefeMuster();
+      o.buch.pruefeKit();
+      o.buch.pruefeUhr();
       o.buch.flush();
     } catch (e) { ctx.log({ typ: 'set_buch_fehler', fehler: (e as Error).message }); }
   }, o.intervallMs ?? 250);

@@ -184,7 +184,8 @@ class Mk2Pult:
     def knopf_namen(self):
         kanal = PLAETZE[self.platz][0]
         g = self.graphen.get(self.geladen.get(kanal) or "", {})
-        return g.get("name"), g.get("regler_namen") or {}
+        title = g.get("titel") or g.get("name")   # the display is narrow: the title without the leading word "Cypher"
+        return title.removeprefix("Cypher ") if title else title, g.get("regler_namen") or {}
 
     # -- input --------------------------------------------------------------------------------------------------
     def ereignis(self, ev):
@@ -195,6 +196,9 @@ class Mk2Pult:
                 self.neu_zeichnen.set()
             elif ev.name.startswith("top_"):
                 self.seite = int(ev.name[-1]) - 1
+                self.neu_zeichnen.set()
+        elif ev.kind == "wheel" and self.box is not None and hasattr(self.box, "rad"):   # the big wheel: rate, swing or tempo
+            if self.box.rad(ev.value):
                 self.neu_zeichnen.set()
         elif ev.kind == "encoder" and self.box is not None and not self.box.desk:   # groove mode: the knobs drive the selected track
             self.box.dreh(ev.index, ev.value)
@@ -328,6 +332,8 @@ class Mk2Pult:
         self.leds()   # before the loops start: the box loop compares the button LEDs with what this sent
         if self.box is not None:
             threading.Thread(target=self.box_schleife, args=(ende,), daemon=True).start()
+            if hasattr(self.box, "throws"):
+                self.box.throws.start(ende)
         if self.netz is not None:   # the box's reads: stand, focus, project, and the clock from the event stream
             threading.Thread(target=self.netz.lage.schleife, args=(ende,), daemon=True).start()
             threading.Thread(target=self.netz.uhr.strom, args=(ende,), daemon=True).start()
@@ -347,9 +353,9 @@ class Mk2Pult:
                             self.box.pad(ev)
         finally:
             ende.set()
+            if self.box is not None and hasattr(self.box, "schliessen"):
+                self.box.schliessen()   # first: it ends the held notes through the netz below (unplugged, stopped or restarted)
             if self.netz is not None:
                 self.netz.schliessen()
-            if self.box is not None and hasattr(self.box, "schliessen"):
-                self.box.schliessen()
             if self.t is not None:
                 self.t.close()

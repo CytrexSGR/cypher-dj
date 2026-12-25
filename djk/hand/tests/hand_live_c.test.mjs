@@ -56,7 +56,8 @@ test('C1 regler: one refused move is named, the others stay; the call is a tool 
 test('C1 regler: griffe is refused with argument_ungueltig when empty, over 8, mixed with pfad, or an entry has no pfad/nach', async (t) => {
   const { c, gesehen } = await aufbau(t, () => [200, { ok: true }]);
   const neun = Array.from({ length: 9 }, () => ({ pfad: 'pad/1/trim', nach: 0 }));
-  for (const args of [{ griffe: [] }, { griffe: neun }, { griffe: [{ pfad: 'pad/1/trim', nach: 0 }], pfad: 'pad/1/trim', nach: 0 }, { griffe: [{ pfad: 'pad/1/trim' }] }, { griffe: 'x' }]) {
+  for (const args of [{ griffe: [] }, { griffe: neun }, { griffe: [{ pfad: 'pad/1/trim', nach: 0 }], pfad: 'pad/1/trim', nach: 0 }, { griffe: [{ pfad: 'pad/1/trim' }] }, { griffe: 'x' },
+    { griffe: [{ pfad: 'deck/1/bk/14', nach: 1 }], hold_beats: 2 }]) {
     const r = await rufe(c, 'regler', args);
     assert.equal(r.fehler, true, JSON.stringify(args));
     assert.equal(r.j.fehler, 'argument_ungueltig');
@@ -135,6 +136,13 @@ test('C3 stille alles also stops a machine that only waits for its start', async
   assert.ok(r.j.gestoppt.some((x) => x.art === 'maschine' && x.nr === 1), JSON.stringify(r.j.gestoppt));
   const posts = gesehen.filter((g) => g.methode === 'POST').map((g) => g.pfad);
   assert.ok(posts.indexOf('/maschine/stopp') < posts.indexOf('/strudel'), `the waiting start goes before the slow part: ${posts.join(' ')}`);
+});
+
+test('C3 stille alles also stops a loop player start that is still waiting', async (t) => {
+  const { c, gesehen } = await aufbau(t, stilleStub({ '/loopdeck/stand': [200, { player: { tracks: [{ lauf: { zelle: null, wartend: { zelle: 1, ab_beat: 32 } } }] } }] }));
+  const r = await rufe(c, 'stille', { alles: true });
+  assert.equal(gesehen.filter((g) => g.pfad === '/loopdeck/stopp').length, 1);
+  assert.ok(r.j.gestoppt.some((x) => x.art === 'loopdeck'), JSON.stringify(r.j.gestoppt));
 });
 
 test('C3 stille alles leaves a running track of the human alone and names it under nicht_gestoppt', async (t) => {
@@ -232,14 +240,11 @@ test('C1 regler: a core-refused move (HTTP 200, receipt 6) is a refused move, no
   assert.match(r.j.text, /1 of 2 moves refused: pad\/1\/trim/);
 });
 
-test('C1 regler: fader and trim of one container strip in one call are refused before anything is sent', async (t) => {
+test('C1 regler: fader and trim of one container strip go out together in one call', async (t) => {
   const { c, gesehen } = await aufbau(t, () => [200, { ok: true, felder: { id: 1, ab_beat: 8 }, quittung: { status: 2 } }]);
-  const r = await rufe(c, 'regler', { griffe: [{ pfad: 'deck/1/fader', nach: 0 }, { pfad: 'deck/1/trim', nach: 0 }] });
-  assert.equal(r.fehler, true);
-  assert.equal(r.j.fehler, 'streifen_getrennt');
-  assert.equal(gesehen.filter((g) => g.pfad === '/regler').length, 0);
-  const ok = await rufe(c, 'regler', { griffe: [{ pfad: 'deck/1/fader', nach: 0 }, { pfad: 'deck/2/trim', nach: 0 }] });
-  assert.equal(ok.fehler, false);
+  const r = await rufe(c, 'regler', { griffe: [{ pfad: 'deck/1/fader', nach: 0 }, { pfad: 'deck/1/trim', nach: -4 }] });
+  assert.equal(r.fehler, false, JSON.stringify(r.j));
+  assert.deepEqual(gesehen.filter((g) => g.pfad === '/regler').map((g) => g.koerper.pfad).sort(), ['deck/1/fader', 'deck/1/trim']);
 });
 
 test('C1 regler: every move of griffe carries its own call id (one rate-limit token each)', async (t) => {

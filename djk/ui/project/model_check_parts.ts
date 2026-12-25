@@ -11,6 +11,7 @@ import { seqSichtPruefung } from './seq.ts';
 import { kartenStempelFehler } from './karten_stempel.ts';
 import { bearbeitungPruefung } from '../wave/core.ts';
 import { stiftFehler } from '../steckfeld.ts';
+import { externFehler } from './external.ts';
 import { INSTRUMENT_KIND_STREAMS } from '../public/pult_derived.js';
 import { modulationFehler } from '../modulation_slots.ts';
 import { type InsertTraeger, makroVon } from './model_ids.ts';
@@ -395,6 +396,12 @@ function pruefePluginGeraet(g: Record<string, unknown>, wo: string): Geraet {
 export function pruefeGeraet(g: unknown, wo: string, imGlied = false): Geraet {
   if (!istObjekt(g)) return werfe(wo, 'Objekt erwartet');
   if (g.art === 'rack') return pruefeRackGeraet(g, wo);
+  if (g.art === 'external') {   // hardware on a MIDI cable (external.ts); never a rack member
+    if (imGlied) werfe(wo, 'an external instrument is no rack member');
+    const fehler = externFehler(g);
+    if (fehler) werfe(wo, fehler.text);
+    return g as unknown as Geraet;
+  }
   if (g.art === 'intern') {
     if (g.name === 'kit') {                                                    // 1.9 (L25)
       const k = felder(g, wo, ['art', 'name', 'kit']);
@@ -646,8 +653,10 @@ export function pruefeInserts(x: unknown, wo: string): Insert[] {
   if (x.length > MAX_INSERTS_PRO_STRANG) werfe(wo, `höchstens ${MAX_INSERTS_PRO_STRANG} Stufen`);
   x.forEach((ix, i) => {
     const w = `${wo}[${i}]`;
-    const o = felder(ix, w, ['id', 'art', 'slot', 'an', 'werte'], ['sc', 'key', 'preset', 'plugin', 'zustand', 'latenz_extra', 'graph', 'regler', 'linear']);
+    const o = felder(ix, w, ['id', 'art', 'slot', 'an', 'werte'],
+      ['sc', 'key', 'preset', 'plugin', 'zustand', 'latenz_extra', 'graph', 'regler', 'linear', 'duck']);
     if ('preset' in o) presetIdIn(o.preset, `${w}.preset`);
+    if ('duck' in o && (o.art !== 'komp' || (o.duck !== 'sync' && o.duck !== 'free'))) werfe(`${w}.duck`, "'sync' or 'free', on a compressor stage only");
     if (typeof o.id !== 'string' || !ID.test(o.id)) werfe(`${w}.id`, 'ID erwartet');
     if (o.art !== 'host' && !(INSERT_ARTEN_AKTIV as readonly unknown[]).includes(o.art)) {
       werfe(`${w}.art`, `${[...INSERT_ARTEN_AKTIV, 'host'].join(' | ')} erwartet`);

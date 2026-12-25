@@ -32,7 +32,7 @@ def gebunden(s):
 
 def test_every_effect_panel_is_described_by_a_machine_and_every_section_names_its_schema():
     b = sb.bibliothek()
-    assert len(FX) == 81
+    assert len(FX) == json.loads((HIER.parents[1] / "tests" / "zaehlstaende.json").read_text())["fx_panels"]
     for g in FX:
         p = panel(g)
         assert g in b.maschinen, g
@@ -121,6 +121,17 @@ def test_the_element_index_the_page_server_reads_has_every_effect_box():
         assert g in el["machines"], g
         for sid, box in el["machines"][g].items():
             assert box["schema"] and isinstance(box["elements"], list), (g, sid)
+
+
+def test_a_step_grid_needs_one_stepped_element_in_every_column():
+    b = sb.bibliothek()
+    p = panel("fx-mangler")
+    assert ef.beschreibe_generisch(p, "fx-mangler", b)[1] == []
+    lane = next(s for s in p["sections"] if s["id"] == "lanesec")
+    assert "stepgrid" in lane
+    knoepfe = next(s for s in p["sections"] if s["id"] == "main")
+    knoepfe["stepgrid"] = {}   # a section of different elements is no grid
+    assert [x[0] for x in ef.beschreibe_generisch(p, "fx-mangler", b)[1]] == ["SCHEMA_DISAGREE"]
 
 
 # ---- the built-in insert kinds -------------------------------------------------------------------------------------------------------------------------

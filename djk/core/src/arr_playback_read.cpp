@@ -59,6 +59,7 @@ ArrMzStrom* lese_mstrom(const json& sj, const std::string& wz, bool bk, int64_t*
       ++n_kit;
     }
   }
+  if (sj.contains("by_beat")) ganz_in(sj.at("by_beat"), "by_beat", 0, 1);
   // one pass: the lists n, f, l. `fuell` is called per event (checked) after the list is validated: pass 0 counts, pass 1 stores
   struct ListeRef {
     const json* l;
@@ -143,6 +144,7 @@ ArrMzStrom* lese_mstrom(const json& sj, const std::string& wz, bool bk, int64_t*
     ArrMzEreignis* ev = const_cast<ArrMzEreignis*>(s->ereignisse);
     ArrMzRegler* rg = const_cast<ArrMzRegler*>(s->regler);
     s->pass_beats = P;
+    s->by_beat = sj.value("by_beat", 0) != 0;
     s->n_kit = n_kit;
     for (int i = 0; i < n_kit; ++i) {
       const json& k = sj.at("regler")[static_cast<size_t>(i)];
@@ -719,6 +721,35 @@ double midi_zahl(const json& o, const char* name, const std::string& wm, double 
   return v;
 }
 }  // namespace
+// {"port": 0 | a device port, "channel": 1..16, "transpose": -48..48, "offset_ms": -50..50, "program": -1 | 0..127, "bank": -1 | 0..16383, "cc": [eight of -1 | 0..119]}
+void lese_extern(const json& x, const std::string& wx, ArrExtern& e) {
+  if (!x.is_object()) format(wx + ": not an object");
+  const auto zahl_in = [&](const char* k, int64_t lo, int64_t hi) {
+    const int64_t v = ganz(x, k, wx + ".");
+    if (v < lo || v > hi) format(wx + "." + k + " outside " + std::to_string(lo) + " to " + std::to_string(hi));
+    return v;
+  };
+  const int64_t port = zahl_in("port", 0, ERZ_MIDI_PORTS);
+  bool geraeteport = port == 0;
+  for (int d = 0; d < PULT_DEVICE_PORTS_N; ++d) geraeteport = geraeteport || PULT_DEVICE_PORT[d] == port;
+  if (!geraeteport) format(wx + ".port is no device port");
+  e.port = static_cast<int8_t>(port);
+  e.kanal = static_cast<uint8_t>(zahl_in("channel", 1, 16));
+  e.transpose = static_cast<int8_t>(zahl_in("transpose", -48, 48));
+  const json& off = x.contains("offset_ms") ? x.at("offset_ms") : json(0);
+  if (!off.is_number() || !(off.get<double>() >= -50.0 && off.get<double>() <= 50.0)) format(wx + ".offset_ms must be a number from -50 to 50");
+  e.versatz = static_cast<int32_t>(std::llround(off.get<double>() * 48.0));
+  e.program = static_cast<int16_t>(zahl_in("program", -1, 127));
+  e.bank = static_cast<int16_t>(zahl_in("bank", -1, 16383));
+  if (!x.contains("cc") || !x.at("cc").is_array() || x.at("cc").size() != 8) format(wx + ".cc must be a list of 8 controller numbers");
+  for (size_t i = 0; i < 8; ++i) {
+    const json& c = x.at("cc")[i];
+    if (!c.is_number_integer() || c.get<int64_t>() < -1 || c.get<int64_t>() > 119) format(wx + ".cc: -1 or 0 to 119");
+    e.cc[i] = static_cast<int16_t>(c.get<int64_t>());
+  }
+  e.an = true;
+}
+
 void lese_midi(const json& m, const std::string& wm, ArrMidiParam& p) {
   if (!m.is_object()) format(wm + ": not an object");
   midi_nur(m, wm, {"akkord", "skala", "arp", "velocity", "chance", "saat", "groove"});

@@ -47,7 +47,7 @@ def main(argv=None):
     n = groesse_im_netz(URL)
     print(f"GROESSE {n} Bytes ({n / 2**20:.1f} MiB), Grenze {GRENZE} Bytes")
     if n > GRENZE:
-        print("HALT: Download ueber der Grenze, nichts geladen. Andreas fragen (G3).")
+        print("HALT: Download ueber der Grenze, nichts geladen. Ask the human first.")
         return 3
     if a.nur_pruefen:
         return 0

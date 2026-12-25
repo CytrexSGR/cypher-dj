@@ -4,16 +4,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWetPicture, fallText } from '../public/face/wet_picture.js';
 import { stageWetPicture, channelWetPicture } from '../public/face/wet_stage.js';
-import { returnBehind } from '../public/face/wet_open.js';
+import { returnBehind, returnPicture } from '../public/face/wet_open.js';
+import { createTapFeed, sharedObserver } from '../public/scope/tap_feed.js';
 import { envelopeColumns } from '../project/tap_envelope.ts';
 import { syncDelayEcho } from '../public/face/wet_model.js';
 import { neuesDokument } from './support/face_dom.mjs';
 
 function rig(t, opt = {}) {
-  const doc = neuesDokument(), stand = { pictures: 0, texts: [], dashed: 0, pen: 0, strides: [] };
-  const ctx = new Proxy({}, { get: (_o, k) => (k === 'clearRect' ? () => {} : k === 'fillRect' ? (x, y, w, h) => { if (x === 0 && y === 0) { stand.pictures++; stand.texts = []; stand.dashed = 0; stand.strides = []; } }
+  const doc = neuesDokument(), stand = { pictures: 0, texts: [], dashed: 0, pen: 0, strides: [], ink: [] };
+  const style = {};   // what the picture set on its context last
+  const ctx = new Proxy({}, { get: (_o, k) => (k === 'clearRect' ? () => {} : k === 'fillRect' ? (x, y, w, h) => { if (x === 0 && y === 0) { stand.pictures++; stand.texts = []; stand.dashed = 0; stand.strides = []; stand.ink = []; } }
     : k === 'fillText' ? (s) => stand.texts.push(s) : k === 'strokeRect' ? () => { stand.dashed++; } : k === 'moveTo' ? (x) => { stand.pen = x; }
-      : k === 'lineTo' ? (x) => { stand.strides.push(Math.abs(x - stand.pen)); stand.pen = x; } : () => {}), set: () => true });
+      // ink: the steps drawn in the text colour, the line of what went in
+      : k === 'lineTo' ? (x) => { stand.strides.push(Math.abs(x - stand.pen)); if (style.strokeStyle === '#e8e9ee') stand.ink.push(style.lineWidth); stand.pen = x; }
+        : () => {}), set: (_o, k, v) => { style[k] = v; return true; } });
   const create = doc.createElement;
   doc.createElement = (tag) => {
     const e = create(tag);
@@ -35,16 +39,60 @@ function rig(t, opt = {}) {
   };
   const host = doc.createElement('div');
   const pic = createWetPicture(host, { title: 'MEASURED', feed, ...opt });
-  const [inView, outView] = views;
+  const [outView, inView] = views;
   const one = (cls) => host.finde(cls)[0];
-  return { doc, host, pic, stand, views, inView, outView, one, at: (ms) => { clock = ms; }, read: () => one('wet-read').textContent };
+  const keys = () => one('wet-keys').kinder.map((k) => k.textContent);
+  return { doc, host, pic, stand, feed, views, inView, outView, one, keys, at: (ms) => { clock = ms; }, read: () => one('wet-read').textContent };
 }
+
+/** The real feed of the page against a server with `free` sample taps for it: the visibility of an element reaches its pictures in the order they
+ *  were added (scope/tap_feed.js sharedObserver), and a tap goes to whoever asks first. */
+function lentServer(free, at) {
+  const leases = new Map();   // holder -> tap
+  let clock = 0, timers = [], report = null, frames = 0;
+  class IO { constructor(cb) { report = cb; } observe() {} unobserve() {} }
+  const tone = new Float32Array(48000).map((_, i) => (i % 24000 < 960 ? 0.5 * Math.sin(i / 8) : 0));
+  const feed = createTapFeed({
+    fetchJson: async (url) => {
+      const q = new URLSearchParams(url.split('?')[1]), tap = q.get('tap'), holder = q.get('holder');
+      if (leases.get(holder) !== tap) leases.delete(holder);
+      if (!leases.has(holder) && ![...leases.values()].includes(tap) && leases.size >= free) {
+        return { status: 409, j: { fehler: 'no_free_slot', tap, taps: [{ tap: 'ret/9:pre' }, ...[...leases.values()].map((t) => ({ tap: t }))] } };
+      }
+      leases.set(holder, tap);
+      frames += 1920;
+      const env = q.has('env') ? envelopeColumns(tone, tone, 48000 + frames, Number(q.get('env'))) : undefined;
+      return { status: 200, j: { tap, state: 'live', w: 48000 + frames, slot: 0, ring: [48000 + frames, 48000 + frames], env } };
+    },
+    release: (url) => { leases.delete(new URLSearchParams(url.split('?')[1]).get('holder')); },
+    observe: sharedObserver(IO), hidden: () => false, onVisibility: () => {},
+    setTimer: (fn, ms) => { const h = { fn, at: clock + ms }; timers.push(h); return h; },
+    clearTimer: (h) => { timers = timers.filter((x) => x !== h); },
+    now: () => clock, holder: 'pg',
+  });
+  return {
+    feed, leases,
+    show: (el) => report([{ target: el, isIntersecting: true }]),
+    async run(ms) {
+      const end = clock + ms;
+      for (;;) {
+        const next = [...timers].sort((a, b) => a.at - b.at)[0];
+        if (!next || next.at > end) break;
+        timers = timers.filter((x) => x !== next);
+        clock = next.at; at(clock);
+        await next.fn();
+      }
+    },
+  };
+}
+const echoPicture = { mode: 'echo', out: () => 'ins/bk/1:out', input: () => 'ins/bk/1:in', clock: { bpm: () => 120, beat: () => 8, perBar: () => 4 } };
+const delayModel = () => ({ echo: syncDelayEcho({ k1: 0.3889, k2: 0.5 }) });
 const burst = (w, from, amp = 0.5) => Float32Array.from({ length: w }, (_, i) => (i >= from && i < from + 960 ? amp * Math.sin(i / 8) : 0));
 const chunk = (tap, l, r, w, slot, cursor = 0, ring = [w, w]) => ({ tap, ...envelopeColumns(l, r, w, cursor), slot, ring });
 
-test('it asks for the point in front of the effect and the one behind it, both on purpose, and gives them back', (t) => {
+test('it asks for the point behind the effect and the one in front of it, both on purpose, and gives them back', (t) => {
   const r = rig(t, { mode: 'echo', out: () => 'ins/bk/1:out', input: () => 'ins/bk/1:in' });
-  assert.deepEqual(r.views.map((v) => [v.tap(), v.front]), [['ins/bk/1:in', true], ['ins/bk/1:out', true]]);
+  assert.deepEqual(r.views.map((v) => [v.tap(), v.front]), [['ins/bk/1:out', true], ['ins/bk/1:in', true]]);
   r.pic.destroy();
   assert.deepEqual(r.views.map((v) => v.removed), [true, true]);
 });
@@ -163,13 +211,13 @@ test('a modular stage: only echo and reverb graphs get a picture, the DJ channel
   const feed = { add: (v) => { taps.push(v); return { remove() {}, promote() {}, changed() {} }; } };
   let stage = { graph: 'fx-delay-sync', slot: 4, an: true, werte: { k1: 0.5, k2: 0.5 } };
   assert.ok(stageWetPicture(host, { insert: () => stage, feed }));
-  assert.deepEqual(taps.map((v) => v.tap()), ['ins/bk/4:in', 'ins/bk/4:out']);
+  assert.deepEqual(taps.map((v) => v.tap()), ['ins/bk/4:out', 'ins/bk/4:in']);
   stage = { ...stage, an: false };
   assert.deepEqual(taps.map((v) => v.tap()), [null, null], 'a stage that is off claims no tap');
   assert.equal(stageWetPicture(host, { insert: () => ({ graph: 'fx-eq4', slot: 1 }), feed }), null);
   taps.length = 0;
   assert.ok(channelWetPicture(host, { kanal: 'deck/1', graph: 'fx-hall-weit', feed }));
-  assert.deepEqual(taps.map((v) => v.tap()), [null, 'deck/1'], 'a channel has one point, behind the whole strip');
+  assert.deepEqual(taps.map((v) => v.tap()), ['deck/1', null], 'a channel has one point, behind the whole strip');
   assert.ok(channelWetPicture(host, { kanal: 'master', graph: 'fx-echo', feed }));
   for (const [kanal, graph] of [['fx/3', 'fx-echo'], ['fx/4', 'fx-hall-weit'], ['deck/1', 'fx-eq4'], ['deck/1', '']]) {
     assert.equal(channelWetPicture(host, { kanal, graph, feed }), null, `${kanal} ${graph}`);
@@ -187,8 +235,74 @@ test('the return behind a send: of the strudel module, the loop player and a mac
   assert.equal(returnBehind(null, { art: 'hall', owner: 'strudel' }), null);
 });
 
+test('a return that is switched off while its picture is open drops the old sound and says so', (t) => {
+  for (const art of ['hall', 'delay']) {
+    const r = rig(t, { mode: 'tail', out: () => null });
+    let hallOn = true, stageOn = true;
+    const find = () => ({ id: 'r1', nr: 1, hall: art === 'hall' ? { an: hallOn } : undefined,
+      inserts: art === 'delay' ? [{ id: 'i1', art: 'bk', graph: 'fx-delay-sync', slot: 2, an: stageOn, werte: {} }] : [] });
+    const before = r.views.length;
+    const pic = returnPicture(r.doc.createElement('div'), { art, find, feed: r.feed });
+    const out = r.views.slice(before).find((v) => /:(pre|out)$/.test(v.tap() ?? ''));
+    assert.ok(out, art);
+    out.draw({ state: 'live', tap: out.tap() });
+    r.at(100);
+    out.envelope(chunk(out.tap(), burst(9600, 2000), burst(9600, 2000), 9600, 0));
+    assert.ok(!r.stand.texts.some((s) => / IS OFF/.test(s)), art);
+    hallOn = false; stageOn = false;
+    r.at(200);
+    pic.follow();
+    assert.equal(out.tap(), null, art);
+    assert.equal(out.changed, 1, `${art}: the feed is told that the point is another one`);
+    const words = art === 'hall' ? 'HALL IS OFF · THE RETURN PASSES ITS INPUT DRY' : 'THE STAGE IS OFF';
+    assert.ok(r.stand.texts.includes(words), `${art}: ${r.stand.texts.join('|')}`);
+  }
+});
+
+test('one sample tap free: it goes to what leaves the delay, and the picture names the input it cannot show', async (t) => {
+  let r = null;
+  const server = lentServer(1, (ms) => r.at(ms));
+  r = rig(t, { ...echoPicture, model: delayModel, feed: server.feed });
+  server.show(r.one('wet-canvas'));
+  await server.run(3000);
+  assert.deepEqual([...server.leases.values()], ['ins/bk/1:out']);
+  assert.ok(!r.stand.texts.some((s) => /SAMPLE TAPS|CONNECTING/.test(s)), r.stand.texts.join('|'));
+  assert.equal(r.read(), 'last 8 beats · input not shown: no free sample tap · peaks in dB');
+  assert.deepEqual(r.keys(), ['out left', 'out right']);
+});
+
+test('no sample tap free at all: the picture says who holds them', async (t) => {
+  let r = null;
+  const server = lentServer(0, (ms) => r.at(ms));
+  r = rig(t, { ...echoPicture, feed: server.feed });
+  server.show(r.one('wet-canvas'));
+  await server.run(2000);
+  assert.ok(r.stand.texts.includes('BOTH SAMPLE TAPS LENT ELSEWHERE: RETURN 9 IN'), r.stand.texts.join('|'));
+});
+
+test('echo with a steady beat: no repeat is named and none computed behind it, the input shows only where its hits start', (t) => {
+  const beat = 24000, n = 8 * beat;
+  // a hit every half beat that dies down to a sustained level: the input never leaves the floor
+  const busy = Float32Array.from({ length: n }, (_, i) => Math.sin(i / 8) * (i % (beat / 2) < 960 ? 0.5 : 0.08));
+  const r = rig(t, { ...echoPicture, model: delayModel });
+  r.inView.draw({ state: 'live', tap: 'ins/bk/1:in' });
+  r.outView.draw({ state: 'live', tap: 'ins/bk/1:out' });
+  r.at(100);
+  r.inView.envelope(chunk('ins/bk/1:in', busy, busy, n, 0));
+  r.at(200);
+  r.outView.envelope(chunk('ins/bk/1:out', busy, busy, n, 1));
+  assert.deepEqual(r.stand.texts.filter((s) => /^\+/.test(s)), []);
+  assert.equal(r.stand.dashed, 0);
+  assert.equal(r.read(), 'last 8 beats · hits too close to name the repeats');
+  assert.deepEqual(r.keys(), ['in', 'out left', 'out right']);
+  const hits = 16, columns = 7;   // the column in front of a hit and its first 50 ms
+  assert.ok(r.stand.ink.length > 0 && r.stand.ink.length <= 2 * hits * columns, `${r.stand.ink.length} steps of the input line`);
+  assert.ok(r.stand.ink.every((w) => w <= 1), `widths ${[...new Set(r.stand.ink)]}`);
+});
+
 test('the fall in words', () => {
   assert.equal(fallText(null), '');
   assert.equal(fallText({ drop: { lo: null, mid: null, hi: null } }), 'ringing: not yet 20 dB under its peak');
   assert.equal(fallText({ drop: { lo: 1.2, mid: 0.8, hi: null } }), '20 dB down after LOW 1.20 s · MID 0.80 s · HIGH –');
+  assert.equal(fallText({ drop: { lo: null, mid: null, hi: null }, gap: true }), 'samples missing: no fall time');
 });

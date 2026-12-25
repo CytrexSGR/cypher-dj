@@ -26,7 +26,8 @@ export type Art = 'absolut' | 'taste';
 // typ and art are left out while they are the default ('cc', 'absolut'): a knob assignment reads and prints as it always did; a button or pad carries both.
 // stufen: a button or pad that steps a continuous target through N equidistant positions and wraps (art taste + stufen N, core/hand mapping.cpp); a
 // selector of a synth panel with N options is driven this way. Absent on every other entry.
-export interface Zuordnung { pfad: string; kanal: number; nr: number; platz: number; typ?: Typ; art?: Art; stufen?: number }
+// hold: a button or pad that keeps a switch or a 0..1 knob on while it is down (art taste + hold true, core/hand mapping.cpp).
+export interface Zuordnung { pfad: string; kanal: number; nr: number; platz: number; typ?: Typ; art?: Art; stufen?: number; hold?: true }
 export type Eintrag = Record<string, unknown>;
 /** What a place's encoder setting adds to an entry (INTERFACES 7.2): `endlos` (an endless encoder) and/or `faktor` (sensitivity, never 1). */
 export interface EncoderFelder { endlos?: true; faktor?: number }
@@ -67,8 +68,13 @@ function alsZuordnung(e: Eintrag, platz: number): Zuordnung | null {
   if (n.typ === 'note' && e.art !== 'taste') return null;
   if (!Number.isInteger(n.kanal) || !Number.isInteger(n.nr)) return null;
   const stufen = e.art === 'taste' && Number.isInteger(e.stufen) && (e.stufen as number) >= 2 && (e.stufen as number) <= 16 ? { stufen: e.stufen as number } : {};
-  return { pfad: e.ziel, kanal: n.kanal as number, nr: n.nr as number, platz, ...(n.typ === 'note' ? { typ: 'note' as const } : {}), ...(e.art === 'taste' ? { art: 'taste' as const } : {}), ...stufen };
+  const hold = e.art === 'taste' && e.hold === true ? { hold: true as const } : {};
+  return { pfad: e.ziel, kanal: n.kanal as number, nr: n.nr as number, platz, ...(n.typ === 'note' ? { typ: 'note' as const } : {}), ...(e.art === 'taste' ? { art: 'taste' as const } : {}), ...stufen, ...hold };
 }
+
+/** The fields of a button entry beyond its art: the stepping positions or the hold */
+const tasteFelder = (z: { art?: Art; stufen?: number; hold?: true }): { stufen?: number; hold?: true } =>
+  (z.art !== 'taste' ? {} : z.hold ? { hold: true } : z.stufen ? { stufen: z.stufen } : {});
 
 export class LernSpeicher {
   readonly ordner: string;
@@ -154,7 +160,7 @@ export class LernSpeicher {
     alle.forEach((p, i) => {
       const platz = i + 1;
       const rest = p.eintraege.filter((e) => e.ziel !== z.pfad && !(platz === ziel && gleicheQuelle(e, typ, z.kanal, z.nr)));
-      if (platz === ziel) rest.push({ nachricht: { typ, kanal: z.kanal, nr: z.nr }, ziel: z.pfad, art, ...(art === 'taste' && z.stufen ? { stufen: z.stufen } : {}) });
+      if (platz === ziel) rest.push({ nachricht: { typ, kanal: z.kanal, nr: z.nr }, ziel: z.pfad, art, ...tasteFelder({ ...z, art }) });
       else if (rest.length === p.eintraege.length) return;
       this.schreibe(platz, rest);
       geaendert.push(platz);
@@ -204,7 +210,7 @@ export class LernSpeicher {
       if (typ === 'note') notenZiel.add(z.pfad);
       gesetzt.push(z);
     }
-    const eintraegeNeu = this.mitFaktor(platz, [...bleibt, ...gesetzt.map((z) => ({ nachricht: { typ: z.typ ?? 'cc', kanal: z.kanal, nr: z.nr }, ziel: z.pfad, art: z.art ?? 'absolut', ...(z.art === 'taste' && z.stufen ? { stufen: z.stufen } : {}) }))]);
+    const eintraegeNeu = this.mitFaktor(platz, [...bleibt, ...gesetzt.map((z) => ({ nachricht: { typ: z.typ ?? 'cc', kanal: z.kanal, nr: z.nr }, ziel: z.pfad, art: z.art ?? 'absolut', ...tasteFelder(z) }))]);
     const geaendert: number[] = [];
     alle.forEach((p, i) => {
       const nr = i + 1;

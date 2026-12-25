@@ -7,6 +7,7 @@
 import { nutzlast } from '../production/drag.js';
 import { meldeKitGeaendert } from '../rack/rack_storage.js';
 import { zaehlText } from '../format_text.js';
+import { istNml, zeigeNml } from './nml_box.js';
 export const ERLAUBT = ['wav', 'aif', 'aiff', 'flac', 'ogg', 'mp3', 'm4a', 'opus', 'mid', 'midi', 'zip'];   // .json is accepted too, as a preset file
 export const MAX_BYTES = 2147483648;
 const AUDIO = new Set(['wav', 'aif', 'aiff', 'flac', 'ogg', 'mp3', 'm4a', 'opus']);
@@ -313,6 +314,9 @@ export function bindeRackEinwurf(a) {
 export function bindeEinwurf(a) {
   const status = document.createElement('div');
   status.className = 'b-einwurf-status'; status.hidden = true; status.setAttribute('role', 'status');
+  const lines = document.createElement('div');   // the upload line and the collection.nml lines: the browser re-appends it on a rebuild
+  lines.className = 'b-einwurf-zeilen';
+  lines.append(status);
   const zeige = (s) => {
     const z = zusammenfassung(s);
     status.hidden = s.gesamt === 0;
@@ -321,7 +325,12 @@ export function bindeEinwurf(a) {
   };
   const q = neueWarteschlange({ sende: a.sende ?? echterSender(), beiAenderung: zeige });
   const nachBatch = () => { q.sobaldLeer().then(() => { const e = q.ergebnisse(); if (e.length) a.beiBatch(e); }); };
-  const nimm = (dateien, ziel = 'bibliothek') => { q.fuegeHinzu(dateien, ziel); nachBatch(); };
+  const nimm = (dateien, ziel = 'bibliothek') => {   // a collection.nml file is not uploaded as a sound: it gets its own line
+    for (const file of dateien.filter((d) => istNml(d.name))) zeigeNml({ file, host: a.host, done: () => a.beiBatch([]), place: (box) => { if (!lines.parentNode) a.wurzel.append(lines); lines.append(box); } });
+    const rest = dateien.filter((d) => !istNml(d.name));
+    q.fuegeHinzu(rest, ziel);
+    if (rest.length) nachBatch();
+  };
 
   let tiefe = 0;
   const weg = () => { tiefe = 0; a.wurzel.classList.remove('einwurf-an', 'einwurf-kits'); };
@@ -340,11 +349,11 @@ export function bindeEinwurf(a) {
   return {
     waehleDateien(ziel = 'bibliothek') {
       const f = document.createElement('input');
-      f.type = 'file'; f.multiple = true; f.accept = [...ERLAUBT, 'json'].map((x) => `.${x}`).join(',');
+      f.type = 'file'; f.multiple = true; f.accept = [...ERLAUBT, 'json', 'nml'].map((x) => `.${x}`).join(',');
       f.addEventListener('change', () => { nimm([...f.files], ziel); });
       f.click();
     },
     nimm,
-    ziel: () => status,
+    ziel: () => lines,
   };
 }

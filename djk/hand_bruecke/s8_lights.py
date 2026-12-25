@@ -59,7 +59,7 @@ def pad_colours(bridge, side):
 
 
 def _fx_keys(bridge, side, mode):
-    """The four keys above the screen: the layers in the loop player, else FX ON, FX HERE, 1 BAR and the dead fourth."""
+    """The four keys above the screen: the layers in the loop player, else FX ON, FX HERE, 1 BAR (the fourth: throw_level)."""
     if mode == "loops":
         view = bridge.loops[side]
         layers = s8_loopdeck.SCHICHTEN[4:] if bridge.keys.shift.get(side) else s8_loopdeck.SCHICHTEN[:4]
@@ -72,6 +72,11 @@ def _fx_keys(bridge, side, mode):
     bar = bridge.fx.bar_state(side)
     sounds = bool(fields["an"]) and s8_fx.audible(channels, bridge.stand.get("session"))
     return [sounds, here, bool(bar) if bar or not fields["an"] else None, None]
+
+
+def throw_level(bridge, side):
+    """The fourth key above a screen outside the loop player: dim = hold it and the shown place goes into the echo, bright while held."""
+    return bridge.throws.holds(f"{'left' if side == 1 else 'right'}_fx_4")
 
 
 def key_levels(bridge, side):
@@ -95,6 +100,8 @@ def key_levels(bridge, side):
     }
     for n, level in enumerate(_fx_keys(bridge, side, mode), 1):
         levels[f"fx_{n}"] = level
+    if not loops:
+        levels["fx_4"] = throw_level(bridge, side)
     if loops:  # the keys under the screen mute the tracks of the half; lit: the track is heard
         tracks = ((bridge.loopdeck.deck(side) or {}).get("spuren") or [])[:s8_loopdeck.HALF]
         on = [not t.get("mute") for t in tracks] + [None] * (s8_loopdeck.HALF - len(tracks))

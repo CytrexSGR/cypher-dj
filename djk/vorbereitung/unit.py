@@ -96,7 +96,8 @@ def kind_argumente(befehl: list[str], *, nr: int, instanz: str = "", speicher_mb
     a = ["systemd-run", "--user", "--collect", "--wait", "--pipe", f"--slice={scheibe(instanz)}", f"--unit={kind_einheit(nr, instanz)}"]
     if cwd:
         a.append(f"--working-directory={cwd}")
-    return a + _umgebung(umgebung) + _eigenschaften(eig) + ["--"] + list(befehl)
+    # systemd expands `$$` and `${x}` in the words behind the program of a service: a library path has to arrive as it is
+    return a + _umgebung(umgebung) + _eigenschaften(eig) + ["--", befehl[0], *(w.replace("$", "$$") for w in befehl[1:])]
 
 
 def laeufer_argumente(art: str, befehl: list[str], *, instanz: str = "", cwd: str | None = None,

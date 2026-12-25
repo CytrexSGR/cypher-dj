@@ -210,6 +210,10 @@ def beschreibe_generisch(p, graph, bib=None):
         for e in box.schema.elemente.values():
             if e["knob_id"] not in gesehen:
                 melde("SCHEMA_UNBOUND", s, None, f"the schema `{box.schema.id}` has the element `{e['knob_id']}`, no control of section `{s['id']}` binds it")
+        if "stepgrid" in s:   # a click matrix has one set of rows: every column must be the same stepped element
+            zeilen = {((box.element(c["id"]) or {}).get("kind"), (box.element(c["id"]) or {}).get("steps")) for c in gebunden}
+            if len(zeilen) != 1 or next(iter(zeilen))[0] != "stages":
+                melde("SCHEMA_DISAGREE", s, None, f"section `{s['id']}` has a `stepgrid`: every element must be the same stepped element, found {sorted(zeilen, key=str)}")
         rolle = "play" if any(c.get("role") == "play" for c in s["controls"]) else "setup"
         if "role" not in s:
             s["role"] = rolle

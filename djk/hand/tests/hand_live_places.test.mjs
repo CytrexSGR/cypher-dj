@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WERKZEUGE_LIVE } from '../hand_live.ts';
 import { langTextVon } from '../commands_help.ts';
-import { pultContainerPfad, pultContainerPlayer, pultFixedPlaces, pultPlaceIds, pultPlaces } from '../../contract/pult.ts';
+import { pultChainExtraSlots, pultContainerPfad, pultContainerPlayer, pultFixedPlaces, pultPlaceIds, pultPlaces } from '../../contract/pult.ts';
 
 // the places a module or a deck can take: every place but the fixed one of the loop player
 const FREI = pultPlaceIds.map((id, i) => ({ id, nr: i + 1, pfad: pultContainerPfad[i] })).filter((p) => !pultFixedPlaces.includes(p.nr));
@@ -41,7 +41,8 @@ test('seq platz enum, graph kanal enum, rec quelle enum and the ansage maxima ke
   const seq = tool('seq').inputSchema.properties.platz;
   assert.deepEqual(seq, { type: 'integer', enum: FREI.map((p) => p.nr), description: 'the DJ place of the deck; needed by anlegen, leeren, folge and modul' });
   assert.deepEqual(tool('graph').inputSchema.properties.kanal.enum,
-    ['erz/2', 'erz/3', 'erz/5', 'erz/6', 'erz/7', 'erz/9', 'erz/10', 'pad/1', 'pad/2', 'deck/1', 'deck/2', ...pultContainerPfad.filter((p) => !/^(deck|pad)\//.test(p)), 'fx/3', 'fx/4', 'master', 'erz/1']);
+    ['erz/2', 'erz/3', 'erz/5', 'erz/6', 'erz/7', 'erz/9', 'erz/10', 'pad/1', 'pad/2', 'deck/1', 'deck/2', ...pultContainerPfad.filter((p) => !/^(deck|pad)\//.test(p)), 'fx/3', 'fx/4', 'master', 'erz/1',
+      ...pultChainExtraSlots]);   // the further slots of the effect chains
   assert.deepEqual(tool('rec').inputSchema.properties.quelle.enum,
     ['strom1', 'strom_summe', ...pultContainerPfad.map((_, i) => `container/${i + 1}`), 'master']);
   const ziel = tool('ansage').inputSchema.properties.ziel.properties;
@@ -69,7 +70,7 @@ const FRAGMENTE = [
   ['seq', 'The SEQ decks of the DJ places (platz 1 to 8, A to H)'],
   ['mischung', 'pad/1..2, place/5..8, loops/1, master, cue'],
   ['graph', 'Effects (art effekt) go on the container strips deck/1|2 and pad/1|2 and place/5|6|7|8 and loops/1, the send returns fx/3, fx/4 o'],
-  ['graph', 'as an insert of the container strips (pad/1 and pad/2 are the strips of places C and D), knobs <kanal>/bk/1..64; a ch'],
+  ['graph', 'as an insert of the container strips (pad/1 and pad/2 are the strips of places C and D), knobs <kanal>/bk/1..64; a channel holds one graph (a chain slot <strip>.<n> is a channel of its own here)'],
   ['graph', 'is at most 128 goes on deck/1|2, pad/1|2, place/5|6|7|8, loops/1, fx/3, fx/4 and as the insert of any stre'],
   ['rec', 'container/1..9 = the strip of container A..L (deck/1, deck/2, pad/1, pad/2, place/5, place/6, place/7, place/8, loops/1) after its fader, EQ and FX an'],
   ['aufbau', 'plus the tempo, the nine container faders (deck/1, deck/2, pad/1, pad/2, place/5, place/6, place/7, place/8, loops/1) and the graphs of the Baukast'],

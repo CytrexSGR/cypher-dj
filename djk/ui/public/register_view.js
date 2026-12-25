@@ -19,6 +19,7 @@ import { CONTAINER, STROEME, stromKanal } from './kanaele.js';
 import { kindOfPlace, pultContainerPfad } from './pult.js';
 import { makroBereich, makroKacheln, fokussiereMakro } from './register_macro.js';
 import { stufenSpeicherAngebot, stufenVorn } from './register_stufe.js';
+import { deviceName, deviceShort, deviceTip } from './device_names.js';
 const FEHLER_TEXT = { json: 'does not parse', form: 'not a mapping file (version 1 with eintraege)' };
 const SOFTWARE = (q) => /^bluez_midi\./.test(q.port) || /Midi Through/i.test(`${q.port} ${q.alias ?? ''}`);
 const quelleName = (q) => String(q.alias || '').split(':')[0].trim() || q.port;
@@ -29,12 +30,12 @@ const TYP_TEXT = { cc: 'CC', note: 'Note' };
 const kanalWort = (k) => (k === 0 ? 'any' : k);
 const ART_TEXT = { absolut: 'knob', relativ: 'encoder', taste: 'button', beruehrung: 'touch', umschalten: 'toggle' };
 
-export { spurSlotNamen, setzeSpurNamen, modulVon } from './register_module.js';
-import { setzeSpurNamen, modulVon } from './register_module.js';
+export { spurSlotNamen, setzeSpurNamen, modulVon, zielLabel } from './register_module.js';
+import { setzeSpurNamen, modulVon, zielLabel } from './register_module.js';
 
 // Which modules a view of the page shows (the module ids of modulVon; a trailing "/" is a prefix).
 export const SICHTEN = [
-  { id: 'dj', name: 'DJ', module: [...CONTAINER.map((c) => c.pfad), 'fx/', 'color', 'duck', 'xfader', 'master', 'ansicht'] },
+  { id: 'dj', name: 'DJ', module: [...CONTAINER.map((c) => c.pfad), 'fx/', 'color', 'duck', 'xfader', 'master', 'ansicht', 'modul/desk', 'modul/snap', 'modul/throw', 'modul/practice'] },
   { id: 'live', name: 'LIVE', module: [...STROEME.map(stromKanal), ...CONTAINER.filter((c) => kindOfPlace(c.platz) === 'pad').map((c) => c.pfad), 'fx/', 'color', 'duck', 'master', 'graph', 'modul/', 'aufnahme'] },
   { id: 'production', name: 'PRODUCTION', module: ['spur/', 'rack/', 'master'] },
 ];
@@ -52,31 +53,6 @@ function knopf(text, titel, beiKlick) {
   b.setAttribute('title', titel);
   b.addEventListener('click', (e) => { e?.stopPropagation?.(); beiKlick(); });
   return b;
-}
-
-// Readable names of the path parts after the module ("deck/1/eq/tief" -> "EQ low"); unknown parts stay as they are.
-const TEIL = { fader: 'fader', trim: 'trim', eq: 'EQ', tief: 'low', mitte: 'mid', hoch: 'high', filter: 'filter', send: 'send', xseite: 'crossfader side', ziel: 'target',
-  komp: 'comp', schwelle: 'threshold', ratio: 'ratio', attack: 'attack', release: 'release', makeup: 'makeup', mix: 'mix', sc: 'sidechain', stem: 'stem', gate: 'gate',
-  hysterese: 'hysteresis', bereich: 'range', hold: 'hold', util: 'utility', balance: 'balance', breite: 'width', bassmono: 'bass mono', mb: 'multiband',
-  grenze_tief: 'split low', grenze_hoch: 'split high', knie: 'knee', lim: 'limiter', decke: 'ceiling', abklingen: 'decay', pan: 'pan', pegel: 'level', kleber: 'glue',
-  notenwert: 'note length', rueckkopplung: 'feedback', rueckweg: 'return', tiefe: 'depth', art: 'type', param: 'parameter', pre: 'pre-delay', decay: 'decay',
-  groesse: 'size', highcut: 'high cut', fahne: 'tail', hall: 'reverb', blend: 'blend', drums: 'drums', bass: 'bass', vocals: 'vocals', other: 'other',
-  // switches and deck actions (a button or pad drives them)
-  kill: 'kill', pfl: 'PFL', split: 'split', mute: 'mute', solo: 'solo', an: 'on', umgehen: 'bypass', phase_l: 'phase L', phase_r: 'phase R', tausch: 'swap', dc: 'DC filter', propq: 'proportional Q',
-  play: 'play', cue: 'cue', hotcue: 'hotcue', hotcue_setzen: 'set hotcue', loop: 'loop', loop_laenge: 'loop length', sprung_plus: 'jump +', sprung_minus: 'jump -', nudge: 'nudge',
-  tap: 'tap', slip: 'slip', laden: 'load', roll: 'roll' };
-// the modules whose path has a number after the name (the strips of the console among them): both parts name the module, not the control
-const MIT_NUMMER = new Set([...pultContainerPfad.map((p) => p.split('/')[0]), 'erz', 'fx', 'spur', 'grp', 'ret', 'bus', 'modul', 'rack']);
-/** What a target is called inside its module: the knob name of a graph where one is known, "Param n" for a graph knob without one, else the path parts in words. */
-export function zielLabel(pfad, knopfName) {
-  if (knopfName) return knopfName;
-  const t = String(pfad).split('/');
-  const rest = MIT_NUMMER.has(t[0]) ? t.slice(2) : t.slice(1);
-  if (rest.length === 0) return modulVon(pfad).name;
-  if (rest[0] === 'bk' && rest.length === 2) return `Param ${rest[1]}`;
-  if (t[0] === 'rack' && /^m[1-4]$/.test(rest[0])) return `Macro ${rest[0][1]}`;
-  const text = rest.map((x) => TEIL[x] ?? x).join(' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**
@@ -122,9 +98,9 @@ export function modulZaehler(ziele, daten, opt = {}) {
   return [...m.values()].filter((e) => !opt.nurFrei || e.frei > 0).sort((a, b) => rang(a.id) - rang(b.id) || a.id.localeCompare(b.id, 'en', { numeric: true }))
     .map((e) => ({ id: e.id, name: e.name, frei: e.frei, gesamt: e.gesamt, anzahl: e.gesamt ? `${e.frei} of ${e.gesamt} free` : `${e.belegt} assigned` }));
 }
-const FAMILIE = { spur: 'Tracks', grp: 'Groups', ret: 'Returns', bus: 'Buses' };
+const FAMILIE = { spur: 'Tracks', grp: 'Groups', ret: 'Returns', bus: 'Buses', strom: 'Stream instruments', plug: 'Plugins', plugi: 'Plugin instruments' };
 /**
- * Folds the big module families of the chip row (tracks, groups, returns, buses: more than four chips of one kind) into one chip each, "Tracks 1–32 ·
+ * Folds the big module families of the chip row (tracks, groups, returns, buses, stream instruments, plugins: more than four chips of one kind) into one chip each, "Tracks 1–32 ·
  * 190 of 192 free" with the id "familie:<kind>". A family in `offen` (a Set of kinds) or holding the picked module `gewaehlt` stays unfolded, its
  * family chip then reads "Tracks ▾" and folds it again.
  */
@@ -148,7 +124,7 @@ export function falteModule(chips, offen = new Set(), gewaehlt = null) {
   }
   return aus;
 }
-const MODUL_REIHE = ['deck', 'pad', 'erz', 'fx', 'color', 'duck', 'xfader', 'master', 'cue', 'keylock', 'spur', 'grp', 'ret', 'bus', 'ins', 'pm', 'spektrum', 'ansicht', 'graph', 'modul'];
+const MODUL_REIHE = ['deck', 'pad', 'erz', 'strom', 'fx', 'color', 'duck', 'xfader', 'master', 'cue', 'keylock', 'spur', 'grp', 'ret', 'bus', 'ins', 'pm', 'spektrum', 'ansicht', 'graph', 'modul', 'plug', 'plugi', 'arr'];
 
 /**
  * The tiles of a device from its control layout (`regler`, catalog.ts) and the learn table (`zuordnungen`: GET /lernen). `opt.platz` is the
@@ -305,7 +281,7 @@ export function folgenAnsicht(stand, platz, opt = {}) {
   if (!f.basis) return { verfuegbar: true, folgt: true, text: `follows: ${(GRUND_FOLGEN[f.grund] ?? ((o) => `${o} cannot be followed`))(ort)}`, titel };
   const dazu = p.preset ? ` · ${p.preset === 'bank' ? 'default bank' : `preset ${presetName(p.preset, opt.presets)}`}` : '';
   if (f.spur_id && Array.isArray(f.zeilen)) return { verfuegbar: true, folgt: true, text: `follows ${ort} strip${f.grund === 'geparkt' ? ' (parked: it does not sound)' : ''}${dazu}`, titel };   // a track without instrument pages: its mixer strip
-  return { verfuegbar: true, folgt: true, text: `follows ${f.ziel ? ort : `${f.graph} on ${ort}`}${dazu}`, titel };
+  return { verfuegbar: true, folgt: true, text: `follows ${f.ziel ? ort : `${deviceShort(f.graph)} on ${ort}`}${dazu}`, titel };
 }
 const GRUND_TASTEN = {
   kein_fokus: 'no synth in front',
@@ -349,7 +325,7 @@ export function baueTasten(el, ansicht, opt = {}) {
 /** The SAVE FOR button: only with a synth in front that has a base to save the assignments of. */
 export function speicherAngebot(stand) {
   const f = stand?.fokus;
-  if (f?.basis && f.graph) return { an: true, graph: f.graph, text: `SAVE FOR ${f.graph}`, titel: `Save the assignments that point at ${f.graph} as its preset for this device` };
+  if (f?.basis && f.graph) return { an: true, graph: f.graph, text: `SAVE FOR ${deviceShort(f.graph)}`, titel: `Save the assignments that point at ${deviceTip(f.graph)} as its preset for this device` };
   return { an: false, graph: null, text: 'SAVE FOR SYNTH', titel: 'Needs a synth in front that has Cypher Modular knobs: pick one in INSTRUMENTS, the workbench, PRODUCTION or a SEQ deck' };
 }
 /** The LOAD list of one device model: { id, name, text, art, herkunft, aktiv, aus, grund, loeschbar }. An instrument preset waits (aus) while no synth with
@@ -361,7 +337,7 @@ export function praesetAnsicht(liste, modell, stand, platz) {
     let grund = '';
     if (p.art === 'instrument') {
       if (!f?.basis) grund = 'Needs a synth in front';
-      else if (f.graph !== p.graph) grund = `For ${p.graph}; the synth in front is ${f.graph}`;
+      else if (f.graph !== p.graph) grund = `For ${deviceName(p.graph)}; the synth in front is ${deviceName(f.graph)}`;
     }
     return { id: p.id, name: p.name, text: `${p.name} · ${p.herkunft === 'werk' ? 'factory' : 'yours'}`, art: p.art, herkunft: p.herkunft, aktiv: p.id === angewandt, aus: grund !== '', grund, loeschbar: p.herkunft === 'nutzer' };
   });
@@ -535,7 +511,7 @@ export function baueKacheln(el, ks, opt = {}) {
     t.setAttribute('title', k.ziel ? `${k.name}: ${k.ziel}` : k.zuweisbar ? `${k.name}: free, click to assign ${kachelArten(k)[0] === 'regler' ? 'a target' : 'a switch or deck action'}` : `${k.name}: cannot be assigned`);
     if (k.ziel) {
       t.setAttribute('data-ziel', k.ziel);
-      t.setAttribute('data-info', `${opt.geraet ?? ''} · ${k.name} → ${k.modul} · ${k.ziel}`);
+      t.setAttribute('data-info', `${opt.geraet ?? ''} · ${k.name} → ${k.modul} · ${k.label}`);
     }
     const kopf = document.createElement('div');
     kopf.classList.add('reg-kachel-kopf');
@@ -604,10 +580,10 @@ export function baueWaehler(el, kachel, opt) {
 }
 
 /**
- * Fills `el` with the targets of ONE module (zielZeilen rows). An assigned row names device and control (DELETE when learned); a free continuous row has
- * LEARN (`opt.lerne(pfad)`; while it is the armed one `opt.wartet` it reads "move a knob…" and a click cancels) and, when a device with free knobs is picked,
- * ASSIGN: a menu of those knobs (`opt.freie` = tiles, `opt.menue` = the path whose menu is open, `opt.oeffneMenue(pfad)`, `opt.zuweisen(pfad, kachel)`).
- * A free switch or action row has no LEARN (the capture hears CCs only): its ASSIGN menu lists the free buttons and pads (`opt.freieTasten`, tiles).
+ * Fills `el` with the targets of ONE module (zielZeilen rows). An assigned row names device and control (DELETE when learned); a free row has
+ * LEARN (`opt.lerne(pfad)`; while it is the armed one `opt.wartet` it reads "move a knob…", on a switch or action row "press a pad…", and a click cancels)
+ * and, when a device with free knobs is picked, ASSIGN: a menu of those knobs (`opt.freie` = tiles, `opt.menue` = the path whose menu is open,
+ * `opt.oeffneMenue(pfad)`, `opt.zuweisen(pfad, kachel)`). On a switch or action row the ASSIGN menu lists the free buttons and pads (`opt.freieTasten`).
  * `opt.mehr` = {text, titel, klick} adds one button under the table (the unnamed graph knobs).
  */
 export function baueZiele(el, zeilen, opt = {}) {
@@ -622,25 +598,22 @@ export function baueZiele(el, zeilen, opt = {}) {
     tr.classList.add('reg-zeile');
     tr.classList.add(z.frei ? 'reg-frei' : 'reg-belegt');
     tr.setAttribute('data-ziel', z.pfad);
-    if (!z.frei) tr.setAttribute('data-info', `${z.geraet} · ${z.quelle} → ${z.modul} · ${z.pfad}`);
+    if (!z.frei) tr.setAttribute('data-info', `${z.geraet} · ${z.quelle} → ${z.modul} · ${z.label}`);
     const name = document.createElement('td');
     name.classList.add('reg-zielzelle');
     name.setAttribute('title', z.pfad);
-    name.append(zelle('span', z.label), zelle('span', z.pfad, 'reg-pfad'));
+    name.append(zelle('span', z.label));
     const tat = document.createElement('td');
     tat.classList.add('reg-tat');
     if (!z.frei && z.loeschbar) tat.append(knopf('DELETE', `Remove the assignment of ${z.pfad}`, () => opt.loesche?.(z.pfad)));
     const taste = !!z.art && z.art !== 'regler';
     const menueListe = taste ? opt.freieTasten : opt.freie;
     if (z.frei) {
-      if (!taste) {
-        const scharf = opt.wartet === z.pfad;
-        const b = knopf(scharf ? 'move a knob…' : 'LEARN', scharf ? 'Click to cancel' : `Arm ${z.pfad}, then move a knob on your controller`, () => opt.lerne?.(z.pfad));
-        if (scharf) b.classList.add('an');
-        tat.append(b);
-      }
+      const scharf = opt.wartet === z.pfad, tu = taste ? 'press a pad or button' : 'move a knob';
+      const b = knopf(scharf ? (taste ? 'press a pad…' : 'move a knob…') : 'LEARN', scharf ? 'Click to cancel' : `Arm ${z.pfad}, then ${tu} on your controller`, () => opt.lerne?.(z.pfad));
+      if (scharf) b.classList.add('an');
+      tat.append(b);
       if (menueListe?.length) tat.append(knopf('ASSIGN', `Pick one of the free ${taste ? 'buttons and pads' : 'knobs'} of ${opt.geraet ?? 'the device'}`, () => opt.oeffneMenue?.(z.pfad)));
-      else if (taste) tat.append(zelle('span', opt.geraet ? 'no free button or pad' : 'pick a device', 'reg-dim'));
     }
     tr.append(name, zelle('td', z.frei ? 'free' : `${z.geraet} · ${z.quelle}`, z.frei ? 'reg-dim' : undefined), tat);
     tabelle.append(tr);
@@ -672,10 +645,12 @@ export function baueRegister(el, zeilen, opt) {
     const tr = document.createElement('tr');
     tr.classList.add('reg-zeile');
     tr.setAttribute('data-ziel', z.ziel);
-    tr.setAttribute('data-info', `${z.geraet} · ${z.quelle} → ${z.modul} · ${z.ziel}`);
+    tr.setAttribute('data-info', `${z.geraet} · ${z.quelle} → ${z.modul} · ${zielLabel(z.ziel, z.name)}`);
     const tat = document.createElement('td');
     if (z.loeschbar) tat.append(knopf('DELETE', `Remove the assignment of ${z.ziel}`, () => opt?.loesche?.(z.ziel)));
-    tr.append(zelle('td', z.geraet), zelle('td', z.quelle), zelle('td', z.modul), zelle('td', z.name ? `${z.ziel}  (${z.name})` : z.ziel, 'reg-zielzelle'), zelle('td', z.art), tat);
+    const ziel = zelle('td', zielLabel(z.ziel, z.name), 'reg-zielzelle');
+    ziel.setAttribute('title', z.ziel);
+    tr.append(zelle('td', z.geraet), zelle('td', z.quelle), zelle('td', z.modul), ziel, zelle('td', z.art), tat);
     tabelle.append(tr);
   }
   el.replaceChildren(...kinder, tabelle);
@@ -691,7 +666,7 @@ export function baueLernen(el, lern, opt) {
   const eingabe = document.createElement('input');
   eingabe.setAttribute('type', 'text');
   eingabe.setAttribute('list', 'reg-ziele');
-  eingabe.setAttribute('placeholder', 'New: target to learn, e.g. deck/1/filter');
+  eingabe.setAttribute('placeholder', 'New: target to learn, e.g. deck/1/filter or deck/1/pfl');
   eingabe.setAttribute('aria-label', 'Target to learn');
   eingabe.classList.add('reg-ziel');
   eingabe.value = opt?.wert ?? '';
@@ -707,7 +682,7 @@ export function baueLernen(el, lern, opt) {
   b.setAttribute('type', 'button');
   b.addEventListener('click', () => opt?.schicken('/lernen', { pfad: wartet ? null : eingabe.value.trim() }));
   const namen = (lern?.controller ?? []).map((c) => c.name);
-  const status = zelle('span', wartet ? `Now move a knob on your controller for ${wartet}` : namen.length ? `then move a knob on ${namen.join(' or ')}` : 'No controller on a place: ADD one on the left', 'reg-status');
+  const status = zelle('span', wartet ? `Now move a knob or press a pad on your controller for ${opt?.name?.(wartet) ?? zielLabel(wartet)}` : namen.length ? `then move a knob or press a pad on ${namen.join(' or ')}` : 'No controller on a place: ADD one on the left', 'reg-status');
   zeile.append(eingabe, liste, b, status);
   el.replaceChildren(zeile);
 }
@@ -855,7 +830,7 @@ function zeichne(erzwingen = false) {
   const zielNamen = new Map((lernHolen?.stand?.()?.zuordnungen ?? []).filter((z) => z.name).map((z) => [z.pfad, z.name]));
   baueRegister(inhalt, registerZeilen(stand, filter, { besitzer: auswahl, sicht, namen, zielNamen }), {
     fehler: (stand.geraete ?? []).filter((g) => g.fehler),
-    leer: filter || sicht ? 'Nothing matches what is picked' : gewaehlt ? `${gewaehlt.name} has no assignments yet${gewaehlt.art === 'platz' ? ': type a target above, press LEARN and move a knob' : ''}` : 'No assignments',
+    leer: filter || sicht ? 'Nothing matches what is picked' : gewaehlt ? `${gewaehlt.name} has no assignments yet${gewaehlt.art === 'platz' ? ': type a target above, press LEARN and move a knob or press a pad' : ''}` : 'No assignments',
     loesche: async (pfad) => { await lernHolen?.schicken('/lernen/loeschen', { pfad }); await holeRegister(); zeichne(true); },
   });
 }
@@ -879,7 +854,7 @@ async function praesetSchicken(pfad, daten, fertig) {
 }
 const uebersprungenText = (l) => (Array.isArray(l) && l.length ? `, ${l.length} skipped (${l.slice(0, 4).map((x) => (typeof x === 'string' ? x : x?.regler ?? x?.pfad ?? '?')).join(', ')}${l.length > 4 ? ', ...' : ''})` : '');
 const praesetAktionen = (platz) => ({
-  speichereFuer: () => praesetSchicken('/controller/presets/speichern', { platz, art: 'instrument' }, (j) => `Saved ${j?.preset?.name ?? 'the preset'} for ${folgenStand?.fokus?.graph ?? 'the synth in front'}`),
+  speichereFuer: () => praesetSchicken('/controller/presets/speichern', { platz, art: 'instrument' }, (j) => `Saved ${j?.preset?.name ?? 'the preset'} for ${folgenStand?.fokus?.graph ? deviceName(folgenStand.fokus.graph) : 'the synth in front'}`),
   speichereAls: () => {
     const name = (globalThis.prompt?.('Name for these assignments') ?? '').trim();
     if (name) praesetSchicken('/controller/presets/speichern', { platz, art: 'fest', name }, (j) => `Saved ${j?.preset?.name ?? name}`);
@@ -969,7 +944,7 @@ export async function zeigeRegister(wurzel, lern, mehr = {}) {
     frei.addEventListener('click', () => { nurFrei = !nurFrei; zeichne(true); });
     lernEl = document.createElement('div');
     lernEl.classList.add('reg-lernzeile');
-    lernOpt = { wert: '', ziele, schicken: async (p, d) => { await lern?.schicken(p, d); zeichneLernen(); } };
+    lernOpt = { wert: '', ziele, name: (p) => `${modulVon(p).name}: ${zielLabel(p, knopfNamen.get(p))}`, schicken: async (p, d) => { await lern?.schicken(p, d); zeichneLernen(); } };
     leiste.append(eingabe, frei, lernEl);
     spurEl = zelle('div', 'Move a control on a controller to find it in the list', 'reg-spur');
     inhalt = document.createElement('div');

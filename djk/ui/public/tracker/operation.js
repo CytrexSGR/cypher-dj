@@ -62,8 +62,10 @@ export function bindeBedienung(ctx) {
     if (st.edit && st.editHinweis) { st.editHinweis = false; ctx.zeigeStatus?.(); }   // EDIT is on now: the status line drops the reminder
     setze('play', st.arr?.status === 2);
     $('modus').textContent = st.modus === 'song' ? 'SONG' : 'PATTERN';
-    $('okt').value = String(st.okt); $('schritt').value = String(st.schritt);
+    for (const f of ['okt', 'schritt']) if (document.activeElement !== $(f)) zeigeWert(f);   // a redraw leaves a field alone while it is typed in
   }
+  // the real value of a typed field: after its entry (taken or refused) and when it is left
+  const zeigeWert = (f) => { $(f).value = String(f === 'bpm' ? st.projekt?.tempo_bpm ?? '' : st[f === 'okt' ? 'okt' : 'schritt']); };
   const abschnittNummer = (a) => (st.zahlen === 'dec' ? zwei(a.nr) : a.nr.toString(16).toUpperCase().padStart(2, '0'));
 
   // --- selection marks ---
@@ -284,13 +286,14 @@ export function bindeBedienung(ctx) {
   $('okt').addEventListener('change', () => {
     const text = String($('okt').value).trim(), n = /^-\d$/.test(text) && Number(text) >= OKT_MIN_KIT ? Number(text) : ganz(text, OKT_MAX);
     if (n === null) ctx.melde(BEDIENUNG_TEXT.okt, true); else st.okt = n;
-    zeigeKopf();
+    zeigeKopf(); zeigeWert('okt');
   });
   $('schritt').addEventListener('change', () => {
     const n = ganz($('schritt').value, SCHRITT_MAX);
     if (n === null) ctx.melde(BEDIENUNG_TEXT.schritt, true); else st.schritt = n;
-    zeigeKopf();
+    zeigeKopf(); zeigeWert('schritt');
   });
+  for (const f of ['bpm', 'okt', 'schritt']) $(f).addEventListener('blur', () => zeigeWert(f));
   $('ticks').addEventListener('change', async () => {
     const neu = Number($('ticks').value);
     if (!st.projekt || !Number.isInteger(neu) || neu < 1 || neu > TICKS_MAX) { ctx.melde(BEDIENUNG_TEXT.ticks, true); ctx.zeichne(); return; }
@@ -300,8 +303,8 @@ export function bindeBedienung(ctx) {
   $('bpm').addEventListener('change', async () => {
     const text = String($('bpm').value).trim().replace(',', '.');
     const bpm = /^\d{2,3}(\.\d{1,2})?$/.test(text) ? Number(text) : NaN;
-    if (!(bpm >= 60 && bpm <= 200)) { ctx.melde(BEDIENUNG_TEXT.tempo, true); ctx.zeichne(); return; }
-    try { await ctx.aendere(`Tempo ${bpm}`, [{ befehl: 'tempo_setzen', bpm }]); } finally { ctx.zeichne(); }
+    if (!(bpm >= 60 && bpm <= 200)) { ctx.melde(BEDIENUNG_TEXT.tempo, true); ctx.zeichne(); zeigeWert('bpm'); return; }
+    try { await ctx.aendere(`Tempo ${bpm}`, [{ befehl: 'tempo_setzen', bpm }]); } finally { ctx.zeichne(); zeigeWert('bpm'); }
   });
   $('lpb').addEventListener('change', async () => {
     const neu = Number($('lpb').value), r = ctx.raster();

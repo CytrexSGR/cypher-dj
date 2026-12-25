@@ -59,6 +59,20 @@ test('rows: index, name, range in display units, default in both units, unit and
   assert.deepEqual(r.j.geladen, {});
 });
 
+test('where the panel starts a knob elsewhere than the graph, the row says the panel value; a knob with steps names its choices', () => {
+  const panel = { code: 200, j: {
+    parameter: [{ name: 'k1', label: 'Bars', min: 0, max: 5, log: false, vorgabe: 0.5, start: 0.4 }, { name: 'k2', label: 'Size', min: 0, max: 1, log: false, vorgabe: 0.5 },
+      { name: 'k3', label: 'Hold', min: 0, max: 1, log: false, vorgabe: 0.5, start: 0 }, { name: 'k4', label: 'Filter', min: 0, max: 1, log: false, vorgabe: 0.5 }],
+    panel: { sections: [{ controls: [{ type: 'selector', bind: { param: 'k1' }, options: ['1', '2', '4', '8', '16', '32'] }, { type: 'knob', bind: { param: 'k2' }, steps: 2, scale: { labels: ['1/8', '1/4'] } },
+      { type: 'switch', bind: { param: 'k3' } }, { type: 'knob', bind: { param: 'k4' }, scale: { labels: ['LP', 'off', 'HP'] } }] }] } } };
+  const k = knoepfeForm(eintrag({ graphen: [{ name: 'g', regler_namen: {} }] }), panel).j.graphen[0].knoepfe;
+  assert.deepEqual([k[0].vorgabe_norm, k[0].vorgabe, k[0].choices], [0.4, 2, ['1', '2', '4', '8', '16', '32']]);
+  assert.deepEqual([k[1].vorgabe_norm, k[1].choices], [0.5, ['1/8', '1/4']]);
+  assert.deepEqual([k[2].vorgabe_norm, k[2].vorgabe, 'choices' in k[2]], [0, 0, false]);
+  // the words around a knob without steps are marks of its scale, never positions of a switch
+  assert.deepEqual([k[3].marks, 'choices' in k[3], 'marks' in k[1]], [['LP', 'off', 'HP'], false, false]);
+});
+
 test('a centre value (mitte) goes through the same display maths as the page', () => {
   const p = { ...PANEL, parameter: [{ name: 'k1', label: 'Pitch', min: -12, max: 12, log: false, vorgabe: 0.5, mitte: 0 }], panel: { sections: [] } };
   const r = knoepfeForm(eintrag({ graphen: [{ name: 'g', regler_namen: { 1: 'Pitch' } }] }), { code: 200, j: p });

@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "name": "Punch / Dub Throw",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-punch",
+ "werte": {
+  "knob1": 0.389,
+  "knob2": 0.35,
+  "knob3": 0.4,
+  "knob4": 0.82,
+  "knob5": 0.65,
+  "knob6": 1.0,
+  "knob9": 0.0,
+  "knob10": 0.0,
+  "knob11": 0.0,
+  "knob12": 0.0,
+  "knob13": 0.0,
+  "knob14": 0.0,
+  "knob15": 0.0,
+  "knob16": 0.0
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "dub",
+  "charakter": [
+   "deep",
+   "warm",
+   "wet"
+  ],
+  "genre": [
+   "dub",
+   "dnb",
+   "techno"
+  ],
+  "einsatz": [
+   "breakdown",
+   "transition"
+  ],
+  "energie": 2,
+  "text": "Tap Throw on a snare and it walks away in dotted eighths; a long dark room behind Wash."
+ },
+ "tags": [
+  "fx-punch"
+ ],
+ "notiz": "Set by rendering against the repository drums at 132, 145 and 172 BPM (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

@@ -17,10 +17,12 @@
 //  - jump (sample_minus_w changed: the kern restarted with a new time axis): a new reader starts, nothing is filled (the
 //    length of the pause is unknown in kern samples), noted as a jump with the wall clock time.
 //  - the ring stands still (no kern): the recorder waits and notes it; when the kern comes back it goes on.
+//  - a failed write: one line "WRITE ERROR" at once, the file is closed and the recording goes on in the next one (the blocks
+//    that could not be written are missing); the end file says ok false and the return code is 5.
 // Stop: SIGINT, SIGTERM, the file given with --stopp appearing, or less than --min-frei-mb (default 2048 = 2 GiB) free on
 // the disk of the file (end reason platte_voll; there is no length limit in minutes any more). While it runs, the ring
-// stays mapped: djk-start then refuses to start the same instance (fuser sees the mapping), so stop the recording before a
-// deliberate djk-stop / djk-start.
+// stays mapped, and djk-start refuses to start the same instance (fuser sees the mapping). A deliberate djk-stop therefore
+// stops the recorder first; it closes its file as for any SIGTERM.
 //
 // Call: cypherdj-setmitschnitt --aus <file.wav> [--ring path] [--stopp file] [--segment-minuten N] [--min-frei-mb N]
 // Start sidecar: <file.wav>.start.json = {s0, start_unix_ns, rate} is written (atomically) as soon as the first read of the ring
@@ -268,6 +270,7 @@ int main(int argc, char** argv) {
   };
   std::thread schreiber([&] {
     auto letzter_kopf = std::chrono::steady_clock::now();
+    auto letzter_neuversuch = letzter_kopf - std::chrono::seconds(1);
     for (;;) {
       Posten p;
       {
@@ -285,7 +288,20 @@ int main(int argc, char** argv) {
         letzter_kopf = std::chrono::steady_clock::now();
         continue;
       }
-      if (!schreibfehler && !wav.schreibe(p.b.data(), p.b.size() / 2)) schreibfehler = true;
+      if (!wav.schreibe(p.b.data(), p.b.size() / 2)) {
+        if (!schreibfehler.exchange(true)) std::fprintf(stderr, "setmitschnitt: WRITE ERROR, going on in a new file\n");
+        // a passing error costs this file, not the rest of the set; at most one try a second
+        const auto nun = std::chrono::steady_clock::now();
+        if (nun - letzter_neuversuch >= std::chrono::seconds(1)) {
+          letzter_neuversuch = nun;
+          if (wav.frames() > 0) {
+            schnitt_ausfuehren(true);
+          } else {   // nothing in the open file yet: open it again, no further segment
+            wav.schliessen();
+            wav.oeffne(seg_pfad);
+          }
+        }
+      }
       if (std::chrono::steady_clock::now() - letzter_kopf > std::chrono::seconds(1)) {
         wav.kopf();
         letzter_kopf = std::chrono::steady_clock::now();

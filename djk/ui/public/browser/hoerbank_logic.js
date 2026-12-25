@@ -28,7 +28,7 @@ export const SKIP_TEXT = {
 /** The skipped presets as a list: the name from the id, the reason in words. */
 export function uebersprungenHtml(liste) {
   if (!liste?.length) return '';
-  const zeilen = liste.map((u) => `<li><b>${esc(String(u.id).replace(/^.*\//, ''))}</b>: ${esc(SKIP_TEXT[u.grund] ?? wort(u.grund))}</li>`).join('');
+  const zeilen = liste.map((u) => `<li><b>${esc(u.name ?? String(u.id).replace(/^.*\//, ''))}</b>: ${esc(SKIP_TEXT[u.grund] ?? wort(u.grund))}</li>`).join('');
   return `<div class="hb-hinweis">${liste.length} skipped (could not be rendered)<ul class="hb-skip">${zeilen}</ul></div>`;
 }
 
@@ -107,7 +107,8 @@ export function schlangeHtml(s, ui = {}) {
   const chips = f.map((e) => {
     const v = e.urteil ? ` <i class="hb-v hb-v-${esc(e.urteil)}">${esc(URTEIL_TEXT[e.urteil] ?? e.urteil)}</i>` : '';
     const hier = e.index === aktuellIndex;
-    return `<button type="button" class="chip chip-klein hb-platz${hier ? ' an' : ''}" data-hb-gehe="${Number(e.index)}" aria-pressed="${hier}"${hier ? ' aria-current="true"' : ''}${ui.busy ? ' disabled' : ''} title="Jump to place ${Number(e.index) + 1}"><b>${Number(e.index) + 1}</b> ${esc(e.name)}${v}</button>`;
+    const named = e.titel ? `${e.titel} · ${e.name}` : e.name;   // the device first: a chip that runs out of room still says it
+    return `<button type="button" class="chip chip-klein hb-platz${hier ? ' an' : ''}" data-hb-gehe="${Number(e.index)}" aria-pressed="${hier}"${hier ? ' aria-current="true"' : ''}${ui.busy ? ' disabled' : ''} title="Jump to place ${Number(e.index) + 1}: ${esc(named)}"><b>${Number(e.index) + 1}</b> ${esc(named)}${v}</button>`;
   }).join('');
   return `<div class="hb-schlange chip-gruppe" role="group" aria-label="Queue">${chips}</div>`;
 }
@@ -147,7 +148,8 @@ export function karteHtml(s, ui = {}) {
   }
   const a = s.aktuell;
   if (a.fehler) return `${kopf}<div class="hb-name">${esc(a.name ?? a.id)}</div><div class="hb-fehler">${esc(SKIP_TEXT[a.fehler] ?? a.fehler)}</div>${transportHtml(s, ui)}${skip}`;
-  const meta = [a.geraet, [a.art, a.unterart].filter(Boolean).map(wort).join(' / '), (a.genre ?? []).map(wort).join(', ')].filter((x) => x).map(esc).join(' · ');
+  const device = a.titel ? `<span${a.graph ? ` title="${esc(a.graph)}"` : ''}>${esc(a.titel)}</span>` : esc(a.geraet ?? '');
+  const meta = [device, ...[[a.art, a.unterart].filter(Boolean).map(wort).join(' / '), (a.genre ?? []).map(wort).join(', ')].map(esc)].filter((x) => x).join(' · ');
   const phrase = [a.bpm ? `${Math.round(a.bpm)} bpm` : '', a.takte ? zaehlText(a.takte, 'bar') : '', a.phrase_genre ? esc(wort(a.phrase_genre)) : '',
     typeof a.lufs_i === 'number' ? `${a.lufs_i.toFixed(1)} LUFS` : ''].filter((x) => x).join(' · ');
   const status = statusText(s);

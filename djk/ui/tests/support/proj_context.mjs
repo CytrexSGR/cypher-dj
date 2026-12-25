@@ -41,15 +41,23 @@ export function pruefKontext({ quittung = () => ({ status: 3, grund: '' }), teil
     leere() { k.gesendet.length = 0; k.porId.clear(); k.verteilt.length = 0; },
   };
   if (baukasten) {
-    k.bk = { geladen: {}, auto: {}, hash: {}, antwort: () => ({ code: 200, j: { ok: true, quittung: { status: 3, grund: '' } } }), aufrufe: [] };
+    k.bk = { geladen: {}, auto: {}, hash: {}, emptied: new Set(), antwort: () => ({ code: 200, j: { ok: true, quittung: { status: 3, grund: '' } } }),
+      aufrufe: [] };
     k.baukasten = {
       geladen: () => ({ ...k.bk.geladen }),
+      // like the server's graphSetzen: a load attempt takes the "taken out" mark away, an accepted removal sets it
       setzeGraph: async (kanal, name, quelle, opt) => {
         k.bk.aufrufe.push({ kanal, name, quelle, opt, nach_id: k.id });
+        if (name !== '') k.bk.emptied.delete(kanal);
         const r = await k.bk.antwort(kanal, name, quelle);
-        if (r.code === 200 && r.j.quittung?.status === 3) k.bk.geladen[kanal] = name;
+        if (r.code === 200 && r.j.quittung?.status === 3) {
+          k.bk.geladen[kanal] = name;
+          if (name === '') k.bk.emptied.add(kanal);
+        }
         return r;
       },
+      entleert: () => k.bk.emptied,
+      vorNeustart: () => ({ ...(k.bk.vorher ?? {}) }),
       autoAus: (kanal) => !!k.bk.auto[kanal],
       graphHash: (n) => k.bk.hash[n] ?? null,
       kernDa: () => k.bk.kernDa !== false,

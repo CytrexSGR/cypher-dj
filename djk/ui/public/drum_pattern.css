@@ -1,0 +1,5 @@
+/* The BEAT menu (drum_pattern.js): a popup menu of the master (bedien/menue.css) with rows of keys. Place and layout only. */
+.beat-menue { position: fixed; z-index: 60; min-width: 220px; max-width: min(380px, calc(100vw - 8px)); padding: 6px 8px; }
+.beat-zeile { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 4px; align-items: center; }
+.beat-zeile .tb { min-width: 30px; }
+.beat-text { width: 100%; box-sizing: border-box; min-height: 130px; margin-top: 4px; font-family: monospace; font-size: 11px; white-space: pre; }

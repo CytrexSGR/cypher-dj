@@ -307,7 +307,7 @@ export class CueServer {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({ options: {
     port: { type: 'string' }, wurzel: { type: 'string' }, nml: { type: 'string' }, daten: { type: 'string' }, cache: { type: 'string' },
     ausgang: { type: 'string' }, 'ton-frei': { type: 'boolean' }, 'ohne-blende': { type: 'boolean' },

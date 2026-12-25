@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "name": "Dub Siren / Slow Sweep",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "dub-siren",
+ "werte": {
+  "knob1": 0.3958,
+  "knob2": 0.1353,
+  "knob3": 0.5385,
+  "knob4": 0.0984,
+  "knob5": 0.8,
+  "knob6": 0.5256,
+  "knob7": 0.4341,
+  "knob8": 0.6071,
+  "knob9": 0.0,
+  "knob10": 1.0,
+  "knob11": 0.5,
+  "knob12": 0.5,
+  "knob13": 0.7726,
+  "knob14": 0.25,
+  "knob15": 0.5,
+  "knob16": 0.5833
+ },
+ "beschreibung": {
+  "art": "fx",
+  "unterart": "texture",
+  "charakter": [
+   "smooth",
+   "deep",
+   "wet"
+  ],
+  "genre": [
+   "dub",
+   "dubstep",
+   "dnb",
+   "downtempo",
+   "ambient"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "A slow sine that swings up and down over a bar, long release and spring: the calm one under a valley."
+ },
+ "tags": [
+  "dub-siren"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

@@ -5,16 +5,36 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
 
 ## Effects
 
-- **Beat FX 1 and 2 cannot be put on one Strudel stream of a container.** `fx_zuweisung {einheit: 1, kanal: "erz/3"}`
-  came back with status 6, `ausserhalb_bereich`; `kanal: "strom/3"` with `fehler: kanal`. The pattern streams of one
-  container share its strip. `fx` still answers `ok` for the unrouted unit, so an `ok` from `fx` is no proof that
-  anything is audible: check `lage.quittungen` for the refused assignment. For texture on ONE stream use its hall
-  send, `regler erz/<n>/send/1` (audible on the return once `strom_send` created the module returns; `send/2` is the delay).
+- **A beat FX on one Strudel stream goes on the stream, not on its container.** `fx_zuweisung {einheit: 1, kanal: "erz/3", an: true}`
+  switches the beat FX of that stream's own track (units 1, 2 and 3); then `fx` sets unit 1 or 2 (unit 3 needs a graph on
+  `fx/3`). A stream assignment is a control row (`erz/<n>/fx/<einheit>`) and is not listed in `lage.fx_zuweisung`, which
+  holds the channels of the core only. `fx` answers `ok` also for a unit nothing is routed to, so check the answer of the
+  assignment for a refusal. For reverb texture on ONE stream the hall send stays an option, `regler erz/<n>/send/1` (audible on the
+  return once `strom_send` created the module returns; `send/2` is the delay).
 - **Beat FX unit 3 is not a beat FX.** `fx_zuweisung {einheit: 3, kanal, an: true}` sends a source channel (`deck/1|2`, `pad/1|2`,
   `place/5..8`, `loops/1`, `erz/1..3`, `erz/5..7`, never `master`) into the insert on `fx/3`; what it does is decided by the graph on `fx/3`
   (for example `graph {kanal: "fx/3", name: "fx-remix"}`), steered with `regler fx/3/bk/1..64`. `fx` takes the units 1 and 2 only, so
   no `fx` call exists for unit 3. What unit 3 does while `fx/3` holds no graph was not checked.
 - Switch a dead FX unit off again (`fx {..., an: false, wet: 0}`) so it surprises nobody later.
+- **Build Up (`fx-build-up`) for a build and drop in one press.** `bk/1` Fire is a switch that must be let go to fire again:
+  send it as a tap (`nach: 1, hold_beats: 0.5`). Held until a beat or more into the build, letting go drops on the next
+  beat, so a long `hold_beats` cuts the build short, it never lengthens it: the length is `bk/2`. Set `bk/2` to `bk/10`
+  before the tap. The drop is the start bar line plus the length: fire in the bar before the phrase you want to start. A tap
+  in the last beat of a build arms the next one.
+  A slot that is switched off (`on: false`) does not hear Fire: switch it on first. Switching it off ends a running build.
+- **Exit (`fx-exit`) to leave a track.** Put it on the strip that is leaving, never on `master`. `bk/1` Go must stay down:
+  `regler {pfad: "<strip>/bk/1", nach: 1, hold_beats: <beats>}` in the bar before the line, with more beats than the run
+  (bars x 4, plus the beats to the line, plus room to close the fader), because letting go brings the dry sound back on the
+  next beat. Set `bk/2` (0, 0.333, 0.667, 1 = 1, 2, 4, 8 bars) and `bk/3` (0, 0.333, 0.667, 1 = Echo, Wash, Sink, Radio)
+  before the press. A human needs Go under a finger: tell them to learn it to a pad for that channel (held: on while the
+  pad is down).
+- **The Mangler (`fx-mangler`) for half time, stutter, reverse and tape stop.** Put it on a deck or pad strip with `graph`. A
+  momentary trick is `regler {pfad: "<strip>/bk/<n>", nach: 1, hold_beats: <beats>}` with n 11 half, 12 repeat, 13 reverse,
+  14 stop, 15 start, 16 gate; it starts on the next beat (the device lands it on the sixteenth) and is dry again after the beats,
+  also when Stop Cypher falls in between. A second hold on a `bk` that is still held is refused (`hold_beats`, `frei_ab` = the
+  beat it is free). `bk/1` is the latched Action (thru 0, then 1/6 steps) and stays until you set it
+  back to 0. All other knobs are 0..1: `bk/2` Size, `bk/3` Pitch (0.5 none), `bk/5` Chance, `bk/6` Filter (0.5 off), `bk/8`
+  Pattern. `hold_beats` needs a strip or return graph: on a stream insert (`erz/<n>/bk`) it is refused.
 - **A master Beat FX throw adds level, not just space.** An echo assigned to `master` at `wet 0.55` pushed the master peak
   from -6.5 to -4.9 dBFS with the drums muted. Keep a master throw at or below `wet 0.35`, or pull `master/pegel` down for
   its length; step the wet up and down, then unassign the unit (`fx_zuweisung {einheit, kanal, an: false}`).
@@ -119,7 +139,7 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
 - **`spektrum` can stay `{"leer": true}` although the master sounds.** In one session every `spektrum` call answered
   `leer` for the whole run while `pegel` read the master at -5.7 dBFS. So `leer` alone is no proof of a silent master:
   confirm the level with `pegel` (and `mischung`, which worked once the master sounded). `spektrum` reads the source
-  chosen with `regler spektrum/kanal` (0 off, 1..4 the containers, 9 the master sum): check that it is not 0 and that it
+  chosen with `regler spektrum/kanal` (0 off, 1..9 the containers, 10..13 the buses, 14 the master sum): check that it is not 0 and that it
   is the strip that carries the sound.
 - **A later `bogen` or `spur` ride on the same mixer path silently undoes an earlier channel EQ.** A ride value is an absolute
   dB: in a chained hour, arcs riding `erz/1/eq/hoch` back towards 0 dB removed a -5 dB shelf set by hand, and `mischung`

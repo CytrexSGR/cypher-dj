@@ -1,0 +1,16 @@
+/* CUE (cue.js): what plays on the headphones is marked in the cue colour with a dashed rim, so it never reads as running (solid, green). While the
+   audio is computed or waits for the bar the rim blinks. */
+[data-cue] { outline: 2px dashed var(--tb-cue); outline-offset: -2px; }
+[data-cue="rendering"], [data-cue="waiting"] { animation: cue-blinken .5s steps(2) infinite; }
+@keyframes cue-blinken { 50% { outline-color: transparent; } }
+/* a loop cell (a selected one keeps its place as load target, the preview rim wins) says it in words too */
+.spalte .zelle[data-cue] { outline: 2px dashed var(--tb-cue); outline-offset: -2px; background: color-mix(in srgb, var(--tb-cue) 24%, var(--panel2, #1a1d24)); }
+.spalte .zelle[data-cue]::after { content: 'CUE'; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); padding: 0 3px; border-radius: 3px;
+  background: var(--tb-cue); color: var(--tb-text-an); font-size: 9px; font-weight: 800; letter-spacing: .06em; line-height: 12px; pointer-events: none; }
+/* a pattern key of a machine: the rim wins over the ring of the edit pattern and the key is tinted, unless the pattern really runs */
+:is(.ma-muster, .rb-muster, .tg-muster, .ll-muster)[data-cue] { outline: 2px dashed var(--tb-cue); outline-offset: 0; }
+:is(.ma-muster, .rb-muster, .tg-muster, .ll-muster)[data-cue]:not(.spielt) { background: color-mix(in srgb, var(--tb-cue) 45%, var(--tb-grund)); border-color: var(--tb-cue); color: var(--tb-text); }
+/* a SEQ pattern: the whole block is rimmed, the tag sits at its head */
+.sq-folge[data-cue] > .sq-folgenkopf::before, .sq-folge.fremd[data-cue]::before { content: 'CUE'; padding: 0 4px; border-radius: 3px; background: var(--tb-cue);
+  color: var(--tb-text-an); font-size: 10px; font-weight: 800; letter-spacing: .06em; }
+@media (prefers-reduced-motion: reduce) { [data-cue="rendering"], [data-cue="waiting"] { animation: none; } }

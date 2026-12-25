@@ -31,9 +31,10 @@ export const hatDelay = (r: Return): boolean => (r.inserts ?? []).some((i) => i.
 export function delayReturn(p: Projekt, g: Gruppe): Return | undefined {
   return (p.returns ?? []).find((r) => hatDelay(r) && (p.live ? r.gruppe === g.id : r.name === 'DELAY'));
 }
-// where a new stage of `art` goes: before the first managed stage that comes later in the order, else at the end of the chain
-export function stufenPos(inserts: readonly Pick<Insert, 'art'>[], art: StufenArt): number {
-  const i = inserts.findIndex((x) => x.art in RANG && RANG[x.art as StufenArt] > RANG[art]);
+// where a new stage of `art` goes: before the first managed stage that comes later in the order, else at the end of the chain. A DUCK stage
+// (machine_room.ts, a compressor too) is none of the three and stays last.
+export function stufenPos(inserts: readonly Pick<Insert, 'art' | 'duck'>[], art: StufenArt): number {
+  const i = inserts.findIndex((x) => x.duck !== undefined || (x.art in RANG && RANG[x.art as StufenArt] > RANG[art]));
   return i < 0 ? inserts.length : i;
 }
 function platzDerGruppe(p: Projekt, g: Gruppe): number {
@@ -61,7 +62,7 @@ export function kanalAnlegen(p: Projekt, g: Gruppe, tu: (b: Befehl) => void, pla
   const strang = (id: string): Strang => p.spuren.find((s) => s.id === id) ?? p.gruppen!.find((x) => x.id === id)!;
   for (const id of [...spuren.map((s) => s.id), g.id]) {
     for (const art of STUFEN) {
-      if ((strang(id).inserts ?? []).some((i) => i.art === art)) continue;
+      if ((strang(id).inserts ?? []).some((i) => i.art === art && i.duck === undefined)) continue;
       const pos = stufenPos(strang(id).inserts ?? [], art);
       try { tu({ befehl: 'insert_setzen', strang_id: id, pos, art, ...(art === 'eq' ? { werte: { ...PCF_WERTE } } : {}) }); } catch (e) {
         if (!(e instanceof BefehlFehler) || !VOLL.includes(e.grund)) throw e;

@@ -18,7 +18,7 @@ import {
 import { schreibeWavAusF32Stueckweise } from '../../project/recording.ts';
 import { baueBounceProjekt, bouncePlan, bounceRegler, bounceWiedergabe, pruefeBounceNochGleich } from '../../project/bounce.ts';
 import {
-  type BounceAntwort, type ResampleAntwort, type ZusammenfuehrAntwort, abgriffAbgelehnt, belegteSpuren, fehl, sha256Datei, spitzeDbVonF32,
+  type BounceAntwort, type ResampleAntwort, type ZusammenfuehrAntwort, abgriffAbgelehnt, belegteSpuren, fehl, ohneHardware, sha256Datei, spitzeDbVonF32,
 } from './output_controls.ts';
 import type { Ausgabe } from './output.ts';
 
@@ -33,6 +33,7 @@ export async function zusammenfuehre(ag: Ausgabe, d: Record<string, unknown>): P
   const { von, bis } = ag.pruefeBereich(d, ['spur_ids', 'von_beat', 'bis_beat'], ids);
   const o0 = ag.offen();
   const z = mergePlan(o0.projekt, d, quelle);                                // wirft MergeFehler
+  ohneHardware(o0.projekt, z.spurIds);
   const belegt = new Set(belegteSpuren(o0.projekt, von, bis, ag.zugang.maschinenLauf?.()).map((s) => s.id));
   if (!z.spurIds.some((id) => belegt.has(id))) fehl('merge_leer', 'none of the tracks plays in this range');
   ag.belege({ art: 'merge' });
@@ -99,6 +100,7 @@ export async function bounce(ag: Ausgabe, d: Record<string, unknown>): Promise<B
   await ag.warteNachEigenemFreeze();
   if (ag.arr && ag.arr.status !== 0) fehl('transport_laeuft', 'stop the transport first');
   const z = bouncePlan(o0.projekt, d, quelle);                               // argument_ungueltig, export_bereich and the plan refusals (MergeFehler)
+  ohneHardware(o0.projekt, z.spurIds);
   ag.pruefeBereich({ von_beat: z.von, bis_beat: z.bis }, ['von_beat', 'bis_beat'], z.spurIds);   // audio_fehlt of the sources only
   const belegt = new Set(belegteSpuren(o0.projekt, z.von, z.bis, ag.zugang.maschinenLauf?.()).map((s) => s.id));
   if (!z.spurIds.some((id) => belegt.has(id))) fehl('merge_leer', 'none of the tracks plays in this range');

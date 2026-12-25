@@ -128,7 +128,7 @@ void HallPool::arbeit(int i) {
 }
 
 bool HallPool::schicke(int w, Job f, void* ctx, int arg, Konto k, uint32_t mxcsr) {
-  if (w < 0 || w >= n_ || !f || (k != HALL && k != SPUR) || !an_[k].load(std::memory_order_acquire)) return false;
+  if (w < 0 || w >= n_ || !f || k < 0 || k >= N_KONTEN || !an_[k].load(std::memory_order_acquire)) return false;
   W& x = w_[w];
   // A decoupled worker is never frei (laeuft or fertig until einsammeln); the flag check states the rule on its own
   if (x.abgekoppelt.load(std::memory_order_relaxed) || x.st.load(std::memory_order_acquire) != FREI) return false;

@@ -7,9 +7,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pruefKontext, sitzung } from './support/proj_context.mjs';
-import { ursachenVon, ladeAblehnungText, geltendeAblehnung } from '../areas/proj/core_laedt_nicht.ts';
+import { tmpOrdner } from './support/project.mjs';
+import { ursachenVon, ladeAblehnungText, geltendeAblehnung, kitFault } from '../areas/proj/core_laedt_nicht.ts';
 import { neuesProjekt } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
+import { notLoadedText } from '../public/production/core_refusal.js';
 
 const fehlerVon = async (p) => { try { await p; } catch (e) { return e; } return null; };
 const bk = (graph) => ({ art: 'intern', name: 'bk', graph, parameter: {} });
@@ -96,4 +98,72 @@ test('geltendeAblehnung: stale after the core reports that revision loaded, afte
   assert.equal(geltendeAblehnung(a, 'p1', 6, 4), null, 'the project moved on');
   assert.equal(geltendeAblehnung(null, 'p1', 5, 4), null);
   for (const grund of ['ki_gestoppt', 'datei_fehlt', 'ausserhalb_bereich']) assert.doesNotMatch(ladeAblehnungText({ nr: 5, status: 6, grund, ursachen: [] }), /journal/, grund);
+});
+
+// ---- acceptance finding PROD-2: the kit case, the silence, the note on the page ----------------------------------------------------------------
+
+test('a kit track whose folder has no readable kit.json is named as the likely cause', () => {
+  const p = fuehreListeAus(neuesProjekt('K'), [{ befehl: 'spur_neu', art: 'instrument', geraet: { art: 'intern', name: 'kit', kit: 'marschbefehl' }, name: 'Kick' }],
+    { kitDa: () => true }).projekt;
+  const u = ursachenVon(p, () => [], (kit) => kit === 'marschbefehl');
+  assert.deepEqual(u, [{ spur_id: 's1', spur: 'Kick', kit: 'marschbefehl' }]);
+  assert.deepEqual(ursachenVon(p, () => [], () => false), [], 'negative control');
+  assert.match(ladeAblehnungText({ nr: 4, status: 6, grund: 'format', ursachen: u }), /kit marschbefehl/);
+  assert.equal(notLoadedText({ kern_grund: 'format', ursachen: u, silent: true }),
+    'This project is silent: the core could not load it. The kit "marschbefehl" of track "Kick" is missing or damaged.');
+  assert.match(notLoadedText({ kern_grund: 'format' }), /last change.*version before it.*log of the core/);
+});
+
+test('a kit that lost a sound file, or holds one that was cut short, names the file', (t) => {
+  const dir = tmpOrdner(t);
+  const kit = (files) => { fs.writeFileSync(path.join(dir, 'kit.json'), JSON.stringify({ schema: 1, name: 'k', klaenge: files.map(([datei, frames], i) => ({ note: 36 + i, name: datei, datei, frames })) })); };
+  fs.writeFileSync(path.join(dir, 'kick.f32'), Buffer.alloc(80)); fs.writeFileSync(path.join(dir, 'snare.f32'), Buffer.alloc(40));
+  kit([['kick.f32', 10], ['snare.f32', 5]]);
+  assert.equal(kitFault('k', dir), false);
+  kit([['kick.f32', 10], ['snare.f32', 10]]);
+  assert.equal(kitFault('k', dir), 'snare.f32', 'cut short');
+  kit([['kick.f32', 10], ['clap.f32', 5]]);
+  assert.equal(kitFault('k', dir), 'clap.f32', 'gone');
+  fs.rmSync(path.join(dir, 'kit.json'));
+  assert.equal(kitFault('k', dir), true);
+  const u = [{ spur_id: 's1', spur: 'Drums', kit: 'starter', datei: 'clap.f32' }];
+  assert.match(ladeAblehnungText({ nr: 4, status: 6, grund: 'format', ursachen: u }), /plays kit starter, whose sound file clap\.f32 is missing or damaged/);
+  assert.match(notLoadedText({ ursachen: u, silent: true }), /The sound file clap\.f32 in the kit "starter" of track "Drums" is missing or damaged\.$/);
+});
+
+test('opening a project the core refuses: it gets silence instead of the project before, and the answer says why', async (t) => {
+  const k = pruefKontext();
+  const { s } = sitzung(t, {}, k);
+  await s.neu('A', 'andreas');
+  await s.neu('B', 'andreas');
+  await s.aendern({ rev: 0, label: 'Track', befehle: [{ befehl: 'spur_neu', art: 'instrument' }] }, 'andreas');
+  await s.oeffnen('a', 'andreas');
+  k.leere();
+  let erste = true;                                              // the core refuses the playback of B, then takes the empty one
+  k.regel = (adresse) => {
+    if (adresse !== '/k/arr/laden' || !erste) return { status: 3, grund: '' };
+    erste = false;
+    return { status: 6, grund: 'format' };
+  };
+  const r = await s.oeffnen('b', 'andreas');
+  assert.equal(r.code, 200);
+  assert.equal(r.j.kern.nicht_geladen.silent, true, JSON.stringify(r.j.kern.nicht_geladen));
+  assert.equal(k.an('/k/arr/laden').length, 2, 'the refused playback, then the empty one');
+  assert.equal(s.aktuell('noten_zahl').j.kern.nicht_geladen.silent, true);
+  assert.match(s.aktuell('noten_zahl').j.kern.nicht_geladen.text, /plays silence/);
+  // an edit that is refused as well: the project is still silent, and the note still says so
+  k.regel = (adresse) => (adresse === '/k/arr/laden' ? { status: 6, grund: 'format' } : { status: 3, grund: '' });
+  assert.equal((await s.aendern({ rev: s.aktuell('rev').j.rev, label: 'Track', befehle: [{ befehl: 'spur_neu', art: 'instrument' }] }, 'andreas')).code, 200);
+  assert.equal(s.aktuell('noten_zahl').j.kern.nicht_geladen.silent, true, 'after an edit');
+  // a refused change of the project the core holds keeps the version before it: no silence
+  k.regel = (adresse) => (adresse === '/k/arr/laden' ? { status: 6, grund: 'format' } : { status: 3, grund: '' });
+  await s.oeffnen('a', 'andreas');
+  k.regel = () => ({ status: 3, grund: '' });
+  await s.oeffnen('a', 'andreas');
+  k.leere();
+  k.regel = (adresse) => (adresse === '/k/arr/laden' ? { status: 6, grund: 'format' } : { status: 3, grund: '' });
+  const c = await s.aendern({ rev: s.aktuell('rev').j.rev, label: 'Track', befehle: [{ befehl: 'spur_neu', art: 'instrument' }] }, 'andreas');
+  assert.equal(c.code, 200);
+  assert.equal(k.an('/k/arr/laden').length, 1, 'no empty playback over his own work');
+  assert.equal(s.aktuell('noten_zahl').j.kern.nicht_geladen.silent, undefined);
 });

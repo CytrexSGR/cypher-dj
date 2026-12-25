@@ -10,6 +10,7 @@ import { pultPlaceNumbers } from './pult.js';
 import { SEITE, platzKoerperFarbe } from './page_layout.js';
 import { chipGruppe } from './bedien/chip.js';
 import { stemsSteuerung, passeTonartAn, blendeAus, sichereModul, trenneNeu, setzeBlend, FADE_TAKTE, FADE_VORGABE, BLEND_TAKTE } from './stems_steuerung.js';
+import { inHand } from './slider_hand.js';
 
 const PLAETZE = pultPlaceNumbers;
 const FARBE = Object.fromEntries(pultPlaceNumbers.map((n) => [n, platzKoerperFarbe(SEITE, n)]));   // the colour of the body of each place (the pult table)
@@ -51,7 +52,7 @@ function zeigeZeile(z, spur) {
   z._spur = spur;
   $('.st-name', z).textContent = spur.name;
   const fader = $('.st-fader', z);
-  if (document.activeElement !== fader) fader.value = String(Math.max(FADER_MIN, Math.min(FADER_MAX, spur.fader_db ?? 0)));
+  if (!inHand(fader)) fader.value = String(Math.max(FADER_MIN, Math.min(FADER_MAX, spur.fader_db ?? 0)));
   $('.st-wert', z).textContent = dbText(spur.fader_db ?? 0);
   const m = $('.st-mute', z);
   m.classList.toggle('an', spur.mute === true);
@@ -130,7 +131,7 @@ function zeichneBlend(k, n, s) {
   }
   $$('.st-blend-zeile', liste).forEach((z, i) => {
     const b = zeilen[i], regler = $('.st-blend-regler', z);
-    if (document.activeElement !== regler) regler.value = String(Math.round(b.wert * 100));
+    if (!inHand(regler)) regler.value = String(Math.round(b.wert * 100));
     $('.st-blend-wert', z).textContent = `${regler.value}%`;
     regler.disabled = b.laeuft;
     regler.title = b.laeuft ? 'A blend ramp is running' : 'Left: the original stem. Right: the new instrument path';

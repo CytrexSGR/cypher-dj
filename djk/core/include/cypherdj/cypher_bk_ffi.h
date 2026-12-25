@@ -47,12 +47,17 @@ int32_t cypher_bk_pegel_bei(CypherBk* h, uint32_t versatz, float faktor, uint32_
 int32_t cypher_bk_mod_bei(CypherBk* h, uint32_t versatz, float wert, uint32_t gleit);
 uint32_t cypher_bk_hat_eingang(const CypherBk* h);            // 1 Effekt-Graph, 0 Instrument oder null
 uint32_t cypher_bk_latenz(const CypherBk* h);
+uint32_t cypher_bk_closes_with_input(const CypherBk* h);       // 1: switched off or taken out, the output closes with the input (a Build Up run ends); 0: tails ring out; null: 0
 uint64_t cypher_bk_ruhe(const CypherBk* h);                    // 0 muss in jedem Block laufen, sonst Laenge des laengsten einzelnen Puffers in Samples (>= 1); null: 0
 float cypher_bk_innere_spitze(CypherBk* h);                   // inner peak since the last call (largest |value| in the graph's audio memory and on its audio nodes; in an instrument graph also its hidden voice state: fm operator envelopes, running phoenix voices, trommeln voices; NaN/inf when non-finite); starts over; call once after each block run (insert stage sleep, instrument track sleep); null: 0; no allocation
-void cypher_bk_schlaf_vorbei(CypherBk* h, uint64_t samples);   // the graph slept `samples` samples: call before the block that wakes it; moves free phases on, smoothers take their targets; O(1); null: no effect; no allocation
-// Exact sleep (baukasten_dsp::ruhe::exact): a graph at rest (input, output and inner peak exactly zero for 2 s, knobs on their targets, no
-// event waiting, no glide) of an admitted kind is not computed by block/effekt; its blocks are zeros and nothing that follows differs by a
-// bit. slept: 1 when the last block was skipped (0 for h null). allow_sleep 0: compute every block (tests). No allocation.
+void cypher_bk_rest_block(CypherBk* h, size_t samples);        // in place of a skipped block of an instrument at rest: a heard chaos source walks on alone (it has no closed form)
+void cypher_bk_schlaf_vorbei(CypherBk* h, uint64_t samples);   // the graph slept `samples` samples: call before the block that wakes it; moves everything that counts time on (oscillator and LFO phases, drift, noise; an instrument's glides too), an effect's smoothers take their targets; O(1); null: no effect; no allocation
+// Sleep inside block/effekt, two rules, one per graph (baukasten/sleep.rs): a skipped block comes out as zeros. Exact sleep
+// (baukasten_dsp::ruhe::exact: filters, shapers, arithmetic, drum kit): input, output and inner peak exactly zero for 2 s, knobs on their
+// targets, no event waiting, no glide, no formant ring behind a mix of 0; nothing that follows differs by a bit, whatever the block lengths.
+// Voice rest (baukasten_dsp::ruhe::stimmruhe: instrument graphs): no held or releasing voice, output and inner peak below -140 dBFS for the
+// hold (at least 2 s), no glide on its way; the next computed block runs the program forward first. Not bit for bit (docs: graph-sleep.md).
+// slept: 1 when the last block was skipped (0 for h null). allow_sleep 0: compute every block (tests). No allocation.
 uint32_t cypher_bk_slept(const CypherBk* h);
 void cypher_bk_allow_sleep(CypherBk* h, uint32_t allow);
 uint32_t cypher_bk_rettungen(const CypherBk* h);

@@ -271,10 +271,19 @@ impl Dichte {
     /// the followers and envelopes decay in closed form for the rest and the second gain settles on its target. Same state as running
     /// the silence, in O(1).
     pub fn nach_schlaf(&mut self, n: u64) {
+        self.nach(n, STILLE_LAUF);
+    }
+
+    /// The voice rest of an instrument: the filters are already at rest after the hold, only the closed form (see `dreiband::nach_ruhe`).
+    pub(crate) fn nach_ruhe(&mut self, n: u64) {
+        self.nach(n, 0);
+    }
+
+    fn nach(&mut self, n: u64, lauf_max: u64) {
         if self.frisch {
             return;
         }
-        let lauf = if self.aktiv { n.min(STILLE_LAUF) } else { 0 };
+        let lauf = if self.aktiv { n.min(lauf_max) } else { 0 };
         let m = self.m_zuletzt;
         for _ in 0..lauf {
             self.schritt(0.0, 0.0, m);

@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "name": "Grain Cloud / Shimmer Rise",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-grain-cloud",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.55,
+  "knob3": 0.6009,
+  "knob4": 0.025,
+  "knob5": 0.25,
+  "knob6": 0.7143,
+  "knob7": 0.85,
+  "knob8": 0.7381,
+  "knob9": 0.0,
+  "knob10": 0.9,
+  "knob11": 0.6667,
+  "knob12": 0.55,
+  "knob13": 0.7527,
+  "knob14": 0.8107
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "shimmer",
+  "charakter": [
+   "bright",
+   "airy",
+   "evolving"
+  ],
+  "genre": [
+   "trance",
+   "techno",
+   "ambient"
+  ],
+  "einsatz": [
+   "build",
+   "breakdown"
+  ],
+  "energie": 4,
+  "text": "The last moments climb in octaves into a hall while the track runs; Freeze holds the climb."
+ },
+ "tags": [
+  "fx-grain-cloud"
+ ],
+ "notiz": "Built 2026-12-23, rendered against drum loops and a chord stab and measured; no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

@@ -1,0 +1,108 @@
+{
+ "machine": "fx-exit",
+ "schemas": {
+  "fx-exit.exit": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "go": {
+     "label": "Go",
+     "kind": "switch",
+     "role": "play",
+     "prio": 1,
+     "short": "GO",
+     "note": "Hold it: the sound leaves from the next bar and ends silent; let go and it is back on the next beat"
+    },
+    "way": {
+     "label": "Way",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "role": "play",
+     "prio": 2,
+     "short": "WAY",
+     "note": "How the sound leaves: as an echo, in a wash of room, sinking under a filter or as a small radio"
+    },
+    "bars": {
+     "label": "Bars",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "role": "play",
+     "prio": 3,
+     "short": "BARS",
+     "note": "How many bars the way out takes; it is read when the exit starts"
+    }
+   }
+  },
+  "fx-exit.sound": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "lowcut": {
+     "label": "Low cut",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "LOW CUT",
+     "note": "High-pass on the leaving sound; higher takes the bass out of the way of the next track"
+    },
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "FEEDBACK",
+     "note": "How long the echo holds on while the sound leaves"
+    },
+    "space": {
+     "label": "Space",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "SPACE",
+     "note": "How much room is laid over the leaving sound"
+    },
+    "tone": {
+     "label": "Tone",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "TONE",
+     "note": "How bright the leaving sound stays; lower is darker"
+    }
+   }
+  },
+  "fx-exit.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "MIX",
+     "note": "How much of the exit is heard; below full some of the untouched sound stays"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "exit": {
+   "schema": "fx-exit.exit"
+  },
+  "sound": {
+   "schema": "fx-exit.sound"
+  },
+  "out": {
+   "schema": "fx-exit.out"
+  }
+ }
+}

@@ -9,8 +9,9 @@ import type { ReglerBereiche } from '../graphs.ts';
 import { felderVon, pruefeFelder, rolleVon } from '../../generator/src/fields_table.mjs';
 
 export type { MusterZiele };
-/** What the resolver needs of a bk graph: the labels of its knobs and their ranges (`Kontext.bkRegler`). */
-export type BkRegler = (graph: string) => { namen: Record<string, string>; bereiche: ReglerBereiche } | null;
+/** What the resolver needs of a bk graph: the labels of its knobs, their ranges and the name a person reads (`Kontext.bkRegler`). */
+export type BkRegler = (graph: string) => { namen: Record<string, string>; bereiche: ReglerBereiche; titel?: string } | null;
+const called = (graph: string, bkRegler?: BkRegler): string => bkRegler?.(graph)?.titel ?? `graph ${graph}`;
 
 // G stays the literal, so each resolver's declared refusal type fits
 const kein = <G extends 'kein_filter' | 'kein_send' | 'kein_knopf'>(grund: G, text: string) => ({ grund, text });
@@ -31,7 +32,7 @@ function filter(spur: Spur, feld: 'cutoff' | 'resonance', bkRegler?: BkRegler): 
   if (g === undefined) return undefined;   // a track without a device: the table row, as before
   if (g.art === 'intern' && g.name === 'rb338') return undefined;   // RB-338 keeps its rows
   if (istSurge(spur)) return surgeZiel(spur, feld);
-  const wo = g.art === 'intern' && g.name === 'bk' ? `graph ${g.graph}` : `track ${spur.id} (${g.art === 'intern' ? g.name : g.art})`;
+  const wo = g.art === 'intern' && g.name === 'bk' ? called(g.graph, bkRegler) : `track ${spur.id} (${g.art === 'intern' ? g.name : g.art})`;
   const knopf = feld === 'cutoff' ? 'Cutoff' : 'Resonance';
   const ohne = (was: string) => kein('kein_filter', `${feld} has no target: ${wo} has ${was}; use an RB-338 track or a modular graph with a ${knopf} knob`);
   if (g.art !== 'intern' || g.name !== 'bk') {   // kit, Surge, plugin: the wording of the table path stays
@@ -98,7 +99,7 @@ function generisch(spur: Spur, feld: string, bkRegler?: BkRegler): Zuordnung | {
   if (g.art !== 'intern') return kein('kein_knopf', `${feld} has no target: track ${spur.id} is a ${g.art} track (${LAUFZEIT}); use a modular graph track`);
   const r = bkRegler?.(g.graph);
   if (!r) return kein('kein_knopf', `${feld} has no target: graph ${g.graph} has no known knobs`);
-  const tabelle = felderVon({ art: 'graph', id: g.graph, namen: r.namen, bereiche: r.bereiche });
+  const tabelle = felderVon({ art: 'graph', id: g.graph, titel: r.titel, namen: r.namen, bereiche: r.bereiche });
   const fund = (pruefeFelder([feld], tabelle, 'graph') as { feld: string; grund: string; text: string }[]).find((f) => f.grund === 'kein_knopf');
   if (fund) return kein('kein_knopf', fund.text);
   if (nr0) return { ziel: `geraet.k${nr0[1]}`, umrechnung: POSITION, basis: 'spur', ...startVon(g.parameter, nr0[1], r.bereiche[nr0[1]]?.vorgabe) };

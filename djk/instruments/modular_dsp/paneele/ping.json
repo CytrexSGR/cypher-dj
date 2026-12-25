@@ -1,0 +1,298 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "ping"
+ },
+ "title": "Cypher Ping",
+ "akzent": "blau",
+ "layout": {
+  "rows": [
+   [
+    "voicesec",
+    "gatesec",
+    "livesec"
+   ],
+   [
+    "fmsec",
+    "strikesec",
+    "tunesec",
+    "echosec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "voicesec",
+   "title": "VOICE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "tone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "index",
+     "type": "knob",
+     "label": "Index",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.35
+    },
+    {
+     "id": "fold",
+     "type": "knob",
+     "label": "Fold",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.15
+    }
+   ]
+  },
+  {
+   "id": "gatesec",
+   "title": "GATE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "decay",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "s"
+    },
+    {
+     "id": "open",
+     "type": "knob",
+     "label": "Open",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "livesec",
+   "title": "BODY + SPACE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "body",
+     "type": "knob",
+     "label": "Body",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "drift",
+     "type": "knob",
+     "label": "Drift",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.2
+    },
+    {
+     "id": "space",
+     "type": "knob",
+     "label": "Space",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.15
+    }
+   ]
+  },
+  {
+   "id": "fmsec",
+   "title": "FM",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "ratio",
+     "type": "knob",
+     "label": "Ratio",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.428571,
+     "einheitlos": true,
+     "steps": 8,
+     "display": "select",
+     "scale": {
+      "labels": [
+       "0.5",
+       "1",
+       "1.41",
+       "2",
+       "2.76",
+       "3.5",
+       "5.4",
+       "7.1"
+      ]
+     }
+    },
+    {
+     "id": "detune",
+     "type": "knob",
+     "label": "Detune",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.066667,
+     "unit": "ct"
+    },
+    {
+     "id": "idec",
+     "type": "knob",
+     "label": "Index decay",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "strikesec",
+   "title": "STRIKE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "strike",
+     "type": "knob",
+     "label": "Strike",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "click",
+     "type": "knob",
+     "label": "Click",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "percent",
+     "default": 0.15
+    },
+    {
+     "id": "knock",
+     "type": "knob",
+     "label": "Knock",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "st"
+    }
+   ]
+  },
+  {
+   "id": "tunesec",
+   "title": "TUNE + LEVEL",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "pitch",
+     "type": "knob",
+     "label": "Pitch",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st",
+     "steps": 49,
+     "readout": "st_int"
+    },
+    {
+     "id": "vel",
+     "type": "knob",
+     "label": "Velocity",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "percent",
+     "default": 1.0
+    },
+    {
+     "id": "level",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "echosec",
+   "title": "ECHO",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "etime",
+     "type": "knob",
+     "label": "Echo time",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "raw",
+     "default": 0.333333,
+     "einheitlos": true,
+     "steps": 4,
+     "display": "select",
+     "scale": {
+      "labels": [
+       "1/8",
+       "3/16",
+       "1/4",
+       "3/8"
+      ]
+     }
+    },
+    {
+     "id": "fb",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "percent",
+     "default": 0.470588
+    }
+   ]
+  }
+ ]
+}

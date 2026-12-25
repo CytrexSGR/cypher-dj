@@ -79,6 +79,16 @@ impl Stimme {
         Stimme { s: [Stufe::default(); ANZAHL], p: [(0.0, 0.0, 0.0); ANZAHL], koef: [(0.0, 1.0, 0.0); ANZAHL], erst: true, zaehler: 0, vokal: 0.0 }
     }
 
+    /// `n` samples of a graph at rest were skipped: the control-rate counter stays where a voice that ran them has it.
+    pub fn skip(&mut self, n: usize) {
+        self.zaehler = (self.zaehler + (n % SCHRITT as usize) as u32) % SCHRITT;
+    }
+
+    /// The filters still ring. At mix 0 the output does not show it.
+    pub fn rings(&self) -> bool {
+        self.s.iter().any(|s| s.zustand() != [0.0; 2])
+    }
+
     /// One sample. `vokal` 0..4, `versatz` semitones, `q` 0..1, `mix` 0..1.
     #[inline]
     pub fn prozess(&mut self, x: f32, vokal: f32, versatz: f32, q: f32, mix: f32, sr: f32) -> f32 {
@@ -90,6 +100,8 @@ impl Stimme {
         let q = if q.is_finite() { q as f64 } else { 0.5 };
         let mix = if mix.is_finite() { mix.clamp(0.0, 1.0) } else { 1.0 };
         if self.zaehler == 0 {
+            // a decayed ring ends at exactly 0 (-400 dB), so `rings` turns false
+            self.s.iter_mut().for_each(Stufe::flush);
             let z = ziel(self.vokal, versatz, q);
             let c = if self.erst { 1.0 } else { 1.0 - (-(SCHRITT as f64) / (GLATT_S * srf)).exp() };
             let grenze = (0.45 * srf).ln();

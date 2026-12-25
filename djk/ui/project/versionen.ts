@@ -3,7 +3,9 @@
 // Writes are atomic (tmp + fsync + rename); sichereAuto never fails the caller: it logs and swallows its own errors.
 import fs from 'node:fs';
 import path from 'node:path';
+import { schreibeAtomar } from '../atomar.ts';
 import { SLUG } from '../collection.ts';
+import { kitNamenImProjekt, schreibeKitBezuegeKarte } from './kit_bezug.ts';
 import { AblageFehler } from './storage.ts';   // import cycle by design: only used inside methods, never at module load
 
 export const VERSIONEN_ORDNER = '.versionen';
@@ -11,6 +13,11 @@ export interface VersionEintrag { id: string; zeit: string; name?: string; auto:
 export interface VersionenOptionen { jetzt?: () => number; behalten?: number; abstandMs?: number }
 
 const DATEI = /^(\d{8}T\d{9}Z)(?:--(.+))?\.json$/;
+// The freeze of a kit (kit_rendition.ts) and the versions: a version file is never rewritten. Which frozen kit stands for a name of a version is kept
+// beside the versions, { "<version id>": { "<name in the file>": "<frozen name>" } }, and applied when the version is read.
+export const FASSUNGEN_DATEI = 'kit-fassungen.json';
+type KitKarte = Record<string, Record<string, string>>;
+const namenGemerkt = new Map<string, { stand: string; namen: string[] }>();   // the kit names of a version file, read once
 
 // 20261123T100000000Z
 export const stempel = (ms: number): string => new Date(ms).toISOString().replace(/[-:.]/g, '');
@@ -111,6 +118,54 @@ export class Versionen {
     if (n === '') throw new AblageFehler(400, 'version_name_leer');
     const inhalt = bytes ?? fs.readFileSync(path.join(this.wurzel, slug, 'project.json'));
     return this.schreibe(slug, this.jetzt(), n, inhalt);
+  }
+
+  private kitKarte(slug: string): KitKarte {
+    try { return JSON.parse(fs.readFileSync(path.join(this.ordner(slug), FASSUNGEN_DATEI), 'utf8')) as KitKarte; } catch { return {}; }
+  }
+
+  // Points the kit names of the parsed version `id` at the frozen kits that keep its sound.
+  mitKitFassungen(slug: string, id: string, projekt: unknown): void {
+    const k = this.kitKarte(slug)[id];
+    if (k) schreibeKitBezuegeKarte(projekt, new Map(Object.entries(k)));
+  }
+
+  private kitNamen(datei: string): string[] {
+    try {
+      const st = fs.statSync(datei), stand = `${st.mtimeMs}:${st.size}`;
+      let e = namenGemerkt.get(datei);
+      if (e?.stand !== stand) { e = { stand, namen: kitNamenImProjekt(JSON.parse(fs.readFileSync(datei, 'utf8'))) }; namenGemerkt.set(datei, e); }
+      return e.namen;
+    } catch { return []; }   // unreadable: it cannot be restored either
+  }
+
+  // Reads the kit names of the project's versions ahead, one file per turn of the event loop: years of versions take seconds to parse, and the check
+  // before a kit edit then answers from memory (namenGemerkt) instead of stopping the page server.
+  async readAhead(slug: string): Promise<void> {
+    if (!SLUG.test(slug)) return;
+    for (const v of this.liste(slug)) {
+      const datei = path.join(this.ordner(slug), `${v.id}.json`), known = namenGemerkt.has(datei);
+      this.kitNamen(datei);
+      if (!known) await new Promise<void>((ok) => setImmediate(ok));
+    }
+  }
+
+  // the versions that play the kit `name` when restored, each with the names its file holds that stand for it
+  private mitKit(slug: string, name: string, karte: KitKarte): { id: string; roh: string[] }[] {
+    if (!SLUG.test(slug)) return [];
+    return this.liste(slug).map((v) => ({ id: v.id,
+      roh: this.kitNamen(path.join(this.ordner(slug), `${v.id}.json`)).filter((n) => (karte[v.id]?.[n] ?? n) === name) })).filter((v) => v.roh.length > 0);
+  }
+
+  nenntKit(slug: string, name: string): boolean { return this.mitKit(slug, name, this.kitKarte(slug)).length > 0; }
+
+  // The freeze of `alt` as `neu`: every version that plays `alt` plays the frozen kit from now on.
+  friereKit(slug: string, alt: string, neu: string): void {
+    const karte = this.kitKarte(slug), treffer = this.mitKit(slug, alt, karte);
+    if (treffer.length === 0) return;
+    for (const t of treffer) for (const n of t.roh) (karte[t.id] ??= {})[n] = neu;
+    schreibeAtomar(path.join(this.ordner(slug), FASSUNGEN_DATEI), JSON.stringify(karte, null, 1) + '\n',
+      { endung: 'tmp', schema: 'zufall', mkdir: false, aufraeumen: true });
   }
 
   // keeps the newest `behalten` automatic copies, named ones stay

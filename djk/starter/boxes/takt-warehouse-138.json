@@ -1,0 +1,27 @@
+{
+ "id": "takt-warehouse-138",
+ "name": "Sixteen Lamps",
+ "genre": "techno",
+ "typ": "takt16",
+ "kit": "techno",
+ "bpm": 138,
+ "bpm_range": [134, 142],
+ "key": "c",
+ "idea": "The TAKT-16 with its techno kit: kick, offbeat hat, clap, ride and a rim figure that shifts against the bar.",
+ "box_strip": {"fader_db": 3},
+ "tracks": [
+  {"nr": 1, "role": "kick", "strip": {"fader_db": 2}},
+  {"nr": 4, "role": "clap", "strip": {"fader_db": -4, "delay": -18}},
+  {"nr": 5, "role": "closed hat", "knobs": {"k7": 0.4}, "strip": {"fader_db": -8, "pan": 0.15}},
+  {"nr": 6, "role": "open hat", "strip": {"fader_db": -7}},
+  {"nr": 7, "role": "ride", "strip": {"fader_db": -10, "pan": -0.15}},
+  {"nr": 13, "role": "rim", "knobs": {"k3": 0.58}, "strip": {"fader_db": -9, "pan": -0.25, "delay": -12}},
+  {"nr": 14, "role": "bass", "knobs": {"k9": 0.55}, "strip": {"fader_db": -5}},
+  {"nr": 15, "role": "stab", "knobs": {"k9": 0.6}, "strip": {"fader_db": -11, "delay": -9}}
+ ],
+ "patterns": [
+  {"slot": 1, "name": "drive", "text": "muster 1  1bar\nspur 1\nnoten hit 60  1/16  x... x... x... x...\nspur 4\nnoten hit 60  1/16  .... x... .... x...\nspur 5\nnoten hit 60  1/16  xo.o xo.o xo.o xo.o\nspur 6\nnoten hit 60  1/16  ..x. ..x. ..x. ..x.\nspur 13\nnoten hit 60  1/16  ...x ..x. .x.. x...\nspur 14\nnoten hit 60  1/16  ..x. ..x. ..x. ..x."},
+  {"slot": 2, "name": "ride and stab", "text": "muster 2  1bar\nspur 1\nnoten hit 60  1/16  x... x... x... x..o\nspur 4\nnoten hit 60  1/16  .... x... .... x..o\nspur 5\nnoten hit 60  1/16  xoxo xoxo xoxo xoxo\nspur 6\nnoten hit 60  1/16  ..x. ..x. ..x. ..x.\nspur 7\nnoten hit 60  1/16  x.x. x.x. x.x. x.x.\nspur 13\nnoten hit 60  1/16  ...x ..x. .x.. x.x.\nspur 14\nnoten hit 60  1/16  ..x. ..x. ..x. .xx.\nspur 15\nnoten hit 60  1/16  .... .... ..x. ...."},
+  {"slot": 3, "name": "break", "text": "muster 3  1bar\nspur 4\nnoten hit 60  1/16  .... x... .... x...\nspur 13\nnoten hit 60  1/16  ...x ..x. .x.. x...\nspur 15\nnoten hit 60  1/16  x... .... .... ...."}
+ ]
+}

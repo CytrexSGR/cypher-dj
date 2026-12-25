@@ -30,6 +30,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   warte: L, graphen: L, graph_plaetze: L, graph_studio: L, bibliothek: L, anschluss: L, stoebern: L, klaenge: L, bestand_karte: L, sets: L, set_zeige: L,
   proj_liste: L, module_suchen: L, proj_kits: L, proj_befehl: L, proj_lage: L, insert_info: L, proj_routing: L, proj_verlauf: L, proj_versionen: L, proj_kommentare: L,
   proj_warp: L, proj_auto: L, geraete_lage: L, presets_suchen: L, presets_lesen: L, kollektionen: L, verwandt: L,
+  deck_stems: L,
   // read, but sends a POST that only measures or resets a meter
   proj_analyse: { ...L, lesendePost: ['/proj/analyse'] },
   proj_lautheit: { ...L, lesendePost: ['/proj/lautheit'] },
@@ -47,7 +48,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   // the analyser: the read is a read, the kanal argument sets the analyser source (a mixer control, like regler spektrum/kanal)
   spektrum: { ...S, aktionen: { lesen: L } },
   // a live recording: a new file, never overwrites
-  mix_aufnahme: { ...S, aktionen: { stand: L } },
+  mix_aufnahme: { ...S, aktionen: { stand: L, history: L } },
   // the live broadcast: reading targets and state is a read; start and stop are writes (the page's agent gate decides who may start which target)
   sendung: { ...S, aktionen: { ziele: L, stand: L, verlauf: L } },
   // OBS next to the studio: the state is a read; the stream, the recording and the scene are writes (the page's OBS switch gates an agent's stream start)
@@ -58,8 +59,9 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   hoerbank: { ...S, aktionen: { stand: L } }, hoerbank_urteile: L,
   // the live ear: lesen reads the timeline; start spends money and may start a recording (a new file, never overwrites), stopp ends it
   ohr: { ...S, aktionen: { lesen: L } },
-  // the counter per voice: the read is a read, the four actions (rolle, gelobt, zu_viel, faktor) are writes of the class the stream write has
-  gewissen: { ...S, aktionen: { stand: L } },
+  // the counter per voice: the reads (stand, set) are reads, the actions that move it are writes of the class the stream write has; plan counts only, but is
+  // a POST on the same path, so a read token does not get it
+  gewissen: { ...S, aktionen: { stand: L, set: L } },
   // destructive: stops sound
   deck_stopp: stoppt('stops the deck, which silences the loop that is playing'),
   stille: stoppt('releases the generators and silences what plays'),
@@ -81,7 +83,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   },
   tracker: { ...S, aktionen: { song: L, lesen: L } },
   loopdeck: { ...S, aktionen: { stand: L, sets: L, effekte: L, stopp: stoppt('stops the cell of the loop player that plays') } },
-  maschine: { ...S, aktionen: { stand: L, verlauf: L, stopp: stoppt('stops every track of the machine, the notes that sound end') } },
+  maschine: { ...S, aktionen: { stand: L, verlauf: L, run: L, stopp:stoppt('stops every track of the machine, the notes that sound end') } },
   session: {
     ...S,
     aktionen: {
@@ -135,9 +137,13 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   // pattern swarm: start/setze/heim/zurueck write patterns (transient), stopp leaves the patterns playing, lage only reads
   schwarm: { ...S, aktionen: { lage: L } },
   verhalten: { ...S, aktionen: { lage: L } },
+  // the visible plan: lies and warte read; dazu, los, halt, weg and leer write the plan (its blocks run as automation tracks of the AI's)
+  fahrplan: { ...S, aktionen: { lies: L, warte: L } },
   klang_runde: { ...S, aktionen: { lage: L } },
   mix_runde: { ...S, aktionen: { lage: L, noten_vorschlag: L } },
   proj_transport: { ...S, aktionen: { stopp: stoppt('stops the transport of the open project') } },
+  // the production sheet: read and check only read (the energy check of `check` renders through the analysis route and writes nothing)
+  proj_sheet: { ...S, aktionen: { read: L, check: L }, lesendePost: ['/proj/analyse'] },
   proj_bk: { ...L, aktionen: { merken: S, laden: S } },
   plugins: { ...L, aktionen: { param: S } },
   kollektion_aendern: { ...S, aktionen: { loeschen: loescht('deletes a collection') } },
@@ -165,6 +171,8 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   cdj_benennen: S, cdj_zuordnung: S,
   cdj_export: exportiert('copies music and writes a USB stick database; runs in its own unit'),
   cdj_leeren: loescht('removes the studio-written library from a stick'),
+  // the collection.nml import: /nml/read only reads; with uebernehmen it adds collections, tags and waiting cues and overwrites nothing
+  bibliothek_nml: { ...S, lesendePost: ['/nml/read'] },
 };
 
 /** The class of a tool call: the aktion override if there is one, else the entry of the tool, else null (unknown tool). */

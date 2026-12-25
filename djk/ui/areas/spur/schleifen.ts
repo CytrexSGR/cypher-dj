@@ -127,7 +127,8 @@ export function schleifenHandgriff(this: Oberflaeche, pfad: string): void {
   for (const [name, l] of this.spuren) {
     if (!l.schleife || l.quelle !== 'cypher') continue;
     const ziele = [...l.fahrten, ...(l.schleife.naechste?.fahrten ?? [])].map((f) => f.ziel);
-    if (ziele.includes(pfad)) void this.schleifeBeenden(name, l, { grund: 'hand', pfad });
+    // a target is kept as written (erz/<n>/...), the grip names the core row
+    if (ziele.some((z) => z === pfad || this.kernPfadVon(z) === pfad)) void this.schleifeBeenden(name, l, { grund: 'hand', pfad });
   }
 }
 export async function schleifeBeenden(this: Oberflaeche, name: string, lauf: SpurLauf, grund: Record<string, unknown>): Promise<void> {

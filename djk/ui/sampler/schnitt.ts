@@ -197,13 +197,14 @@ export function worteDerQuelle(q: QuellAudio, o: Ordner = {}): WortFrames[] | nu
 }
 
 /** Default grid count: the finest of 1/16, 1/8, 1/4, 1/2 and 1 note (0.25, 0.5, 1, 2, 4 beats) that divides the loop into at most 64 whole slices; a
- *  length that none divides (a multiple of 0.125 beat) falls back to 1/32 notes. */
+ *  length that none divides (a multiple of 0.125 beat) falls back to 1/32 notes, and where those are more than 64 to the largest count of equal slices
+ *  that are at least that long (the slices then do not sit on the beat: a length that is not whole cannot). */
 export function standardZahl(beats: number): number {
   for (const einheit of [0.25, 0.5, 1, 2, 4, 0.125]) {
     const n = beats / einheit;
     if (Math.abs(n - Math.round(n)) < 1e-9 && n >= 1 && n <= 64) return Math.round(n);
   }
-  throw new SchnittFehler(422, 'kein_raster', `no grid for ${beats} beats`);
+  return [64, 32, 16, 8, 4].find((n) => n <= beats * 8) ?? 4;
 }
 
 /** `worte`: the words of the audio in its frames (only for the method `wort`; undefined = none known). */

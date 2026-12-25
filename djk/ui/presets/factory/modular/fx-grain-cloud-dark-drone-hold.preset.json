@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "name": "Grain Cloud / Dark Drone Hold",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-grain-cloud",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 1.0,
+  "knob3": 0.9412,
+  "knob4": 0.0125,
+  "knob5": 0.375,
+  "knob6": 0.2857,
+  "knob7": 0.8,
+  "knob8": 0.3865,
+  "knob9": 0.4,
+  "knob10": 0.9,
+  "knob11": 0.0,
+  "knob12": 0.0,
+  "knob13": 0.3217,
+  "knob14": 0.8662
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "hall",
+  "charakter": [
+   "dark",
+   "deep",
+   "evolving"
+  ],
+  "genre": [
+   "dnb",
+   "ambient",
+   "dubstep"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Freeze anything: long dim grains a fourth down in a long hall, a drone to put under a drum and bass break."
+ },
+ "tags": [
+  "fx-grain-cloud"
+ ],
+ "notiz": "Built 2026-12-23, rendered against drum loops and a chord stab and measured; no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

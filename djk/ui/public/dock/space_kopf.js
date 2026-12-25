@@ -6,6 +6,7 @@ import { raumKopfHtml, raumNameAusPanel, raumTauschBefehle } from '../panel_kopf
 import { straenge } from '../production/inserts.js';
 import { listenUrl, zeilenModell, krumen } from '../werkbank/regal_samples.js';
 import { esc } from '../util.js';
+import { deviceShort } from '../device_names.js';
 
 const fehlerText = (r) => r?.j?.text ?? r?.j?.fehler ?? `HTTP ${r?.status ?? 'none'}`;
 
@@ -31,11 +32,11 @@ export function baueSpaceKopf(host, kz, { strangId, insertId, panel, beiGetausch
     if (!s || s.insert.graph === graph || beschaeftigt) return false;
     beschaeftigt = true;
     try {
-      const label = `Room ${graph} on ${s.strang.name ?? strangId}`;
+      const label = `Room ${deviceShort(graph)} on ${s.strang.name ?? strangId}`;
       const ok = await host.aendere(label, raumTauschBefehle({ strangId, pos: s.pos, graph, werte: s.insert.werte ?? {} }));
       if (ok === false) return false;
       const neu = strangNeu()?.inserts?.[s.pos];
-      if (neu && s.insert.an === false) await host.aendere(`Bypass ${graph}`, [{ befehl: 'insert_an', insert_id: neu.id, an: false }]);
+      if (neu && s.insert.an === false) await host.aendere(`Bypass ${deviceShort(graph)}`, [{ befehl: 'insert_an', insert_id: neu.id, an: false }]);
       if (neu) beiGetauscht?.(neu);
       return true;
     } finally { beschaeftigt = false; }

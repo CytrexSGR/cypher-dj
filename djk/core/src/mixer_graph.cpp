@@ -1,4 +1,4 @@
-// Mixer (mixer.h): graph places (deck, send and master insert) and the send return path (moved verbatim from mixer.cpp).
+// Mixer (mixer.h): graph places (the effect chains of strips and master, chain.h, and the two send slots) and the send return path.
 #include "mixer_intern.h"
 #include "cypherdj/cypher_bk_ffi.h"
 #include <cypherdj/dsp/denormal.h>
@@ -17,7 +17,48 @@ void Mixer::bk_zur_freigabe(CypherBk* g) noexcept {
 
 void Mixer::setze_kanal_graph(int k, CypherBk* g) noexcept {
   if (k < 0 || k >= MIX_GRAPH_KANAELE) { bk_zur_freigabe(g); return; }
-  graph_platz_setze({bk_[k], bk_alt_[k], bk_blende_[k]}, g);
+  setze_chain_graph(k, 0, g);
+}
+
+void Mixer::setze_chain_graph(int strip, int slot, CypherBk* g, int wait) noexcept {
+  if (strip < 0 || strip >= MIX_CHAINS || slot < 0 || slot >= CHAIN_SLOTS) { bk_zur_freigabe(g); return; }
+  chain_[strip].set(slot, g, wait);
+}
+
+bool Mixer::chain_release(void* mixer, CypherBk* g) noexcept {
+  Mixer& m = *static_cast<Mixer*>(mixer);
+  if (!g) return true;
+  if (m.n_bk_frei_ >= MIX_BK_FREI) return false;   // the chain keeps the graph and tries again next block
+  m.bk_frei_[m.n_bk_frei_++] = g;
+  return true;
+}
+
+void Mixer::chain_drop(void* mixer, CypherBk* g) noexcept { static_cast<Mixer*>(mixer)->bk_zur_freigabe(g); }
+
+ChainBlock Mixer::chain_block(int strip, int n) noexcept {
+  ChainBlock b;
+  b.n = n;
+  b.beat0 = fx_beat0_;
+  b.bps = fx_bps_;
+  auto value = [n](const Wert& w) { return w.vl ? w.vl[n - 1] : w.w; };   // a row with a course: its value at the end of the block
+  b.order = static_cast<int>(value(chain_order_[strip]) + 0.5f);
+  for (int s = 0; s < CHAIN_SLOTS; ++s) {
+    b.slot[s].on = value(chain_on_[strip][s]);
+    b.slot[s].mix = value(chain_mix_[strip][s]);
+    b.slot[s].knobs = bk_wert_ ? bk_wert_[chain_knob_row(strip, s)] : nullptr;
+  }
+  b.sleep = schlaf_an_;
+  b.clock = chain_clock_;
+  b.spent = &chain_ns_;
+  b.scratch = &chain_scratch_[0];
+  return b;
+}
+
+// The chain of a strip or of the master on the signal l/r (in place). Nothing runs while the chain is empty: the signal stays untouched bit for bit.
+void Mixer::chain_run(int strip, float* l, float* r, int n) noexcept {
+  cypherdj::dsp::DenormalSchutz ds;
+  const ChainBlock b = chain_block(strip, n);
+  chain_[strip].process(l, r, b);
 }
 
 void Mixer::setze_send_graph(int s, CypherBk* g) noexcept {
@@ -27,11 +68,7 @@ void Mixer::setze_send_graph(int s, CypherBk* g) noexcept {
   graph_platz_setze({send_bk_[i], send_bk_alt_[i], send_blende_[i]}, g);
 }
 
-void Mixer::setze_master_graph(CypherBk* g) noexcept {
-  graph_platz_setze({master_bk_, master_bk_alt_, master_blende_}, g);
-}
-
-// Switch logic of one graph slot, shared by the deck insert and the send returns (D9).
+// Switch logic of one send slot.
 void Mixer::graph_platz_setze(GraphPlatz p, CypherBk* g) noexcept {
   if (g == p.g) return;
   if (p.blende == MIX_GRAPH_BLENDE) {
@@ -65,17 +102,7 @@ void Mixer::bk_regler_melden(CypherBk* g, int k) noexcept {
   }
 }
 
-// Insert auf dem Abgriff l/r (in place): neuer Weg, während der Blende gemischt mit dem alten. Ausgang geklemmt (±8, NaN 0).
-void Mixer::kanal_graph(int k, float* l, float* r, int n) noexcept {
-  std::memcpy(bk_ein_l_, l, sizeof(float) * n);
-  std::memcpy(bk_ein_r_, r, sizeof(float) * n);
-  cypherdj::dsp::DenormalSchutz ds;
-  GraphOptionen opt;
-  // in = copy of the tap, out = the tap itself; the copy is also the dry fallback (removed graph / blend from dry)
-  graph_platz_block({bk_[k], bk_alt_[k], bk_blende_[k]}, bk_ein_l_, bk_ein_r_, l, r, bk_ein_l_, bk_ein_r_, k, n, opt);
-}
-
-// Shared block logic of one graph slot (deck insert, send return). See mixer.h.
+// Block logic of one send slot. See mixer.h.
 void Mixer::graph_platz_block(GraphPlatz p, const float* in_l, const float* in_r, float* out_l, float* out_r,
                               const float* fb_l, const float* fb_r, int regler_zeile, int n, GraphOptionen opt) noexcept {
   const size_t nn = static_cast<size_t>(n);
@@ -114,18 +141,6 @@ void Mixer::graph_platz_block(GraphPlatz p, const float* in_l, const float* in_r
       out_r[i] = std::isfinite(out_r[i]) ? std::clamp(out_r[i], -8.0f, 8.0f) : 0.0f;
     }
   }
-}
-
-// Master insert on the sum l/r (in place): like the deck insert (dry copy as input and fallback), reports the knob row master/bk/*.
-// Nothing runs while no graph is set and no blend is pending, so the sum stays untouched bit for bit.
-void Mixer::master_graph(float* l, float* r, int n) noexcept {
-  if (!master_bk_ && master_blende_ == 0) return;
-  std::memcpy(master_bk_ein_l_, l, sizeof(float) * n);
-  std::memcpy(master_bk_ein_r_, r, sizeof(float) * n);
-  cypherdj::dsp::DenormalSchutz ds;
-  GraphOptionen opt;
-  graph_platz_block({master_bk_, master_bk_alt_, master_blende_}, master_bk_ein_l_, master_bk_ein_r_, l, r, master_bk_ein_l_, master_bk_ein_r_,
-                    MIX_BK_MASTER_ZEILE, n, opt);
 }
 
 // S6: return of the effect graph on send bus 2 + s (fx/3, fx/4). S14: it reports its own knob row (fx/<n>/bk/1..32). The graph processes the summed send bus, runs every

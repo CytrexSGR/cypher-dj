@@ -51,11 +51,37 @@
 .fp-bahn { position: relative; width: 28px; height: 96px; cursor: ns-resize; }
 .fp-zelle.waagrecht .fp-bahn { width: 96px; height: 28px; cursor: ew-resize; }
 
+/* a drawn row of bars (panel_draw.js): narrow columns side by side, wide grooves that read as bars, no number under each */
+.frontplatte .fp-modul.fp-drawsektion .fp-gitter { grid-template-columns: repeat(var(--spalten, 8), minmax(0, 1fr)) !important; column-gap: 3px; }
+.fp-breit .fp-modul.fp-drawsektion { flex: 8 1 300px; max-width: none; }
+.fp-drawsektion .fp-bahn { width: 100%; max-width: 34px; height: 128px; cursor: crosshair; --fader-schiene-breite: 16px; }
+.fp-drawsektion .fp-wert { display: none; }
+/* two drawn rows of one device (steps 1-8 and 9-16) stand side by side wherever each gets 300 px: sixteen bars in one line, also in a narrow plate
+   and in an effect window. Such a plate takes the width it is given: as wide as its content only (fit-content) it would never offer the 600 px. */
+.bkliste.mit-platte > .frontplatte:not(.fp-breit):has(.fp-drawsektion) { width: 100%; box-sizing: border-box; }
+.frontplatte:not(.fp-breit) .fp-reihe:has(> .fp-drawsektion) { flex-direction: row; flex-wrap: wrap; }
+.frontplatte:not(.fp-breit) .fp-reihe > .fp-modul.fp-drawsektion,
+.w-fenster .bkliste.mit-platte > .frontplatte:not(.fp-breit) .fp-modul.fp-drawsektion { flex: 1 1 300px; }
+
 /* switch and selector */
 .fp-schalter { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 6px; font-size: 10px; white-space: nowrap; }
 .fp-schalter .fp-name { color: inherit; white-space: nowrap; overflow-wrap: normal; }
 .fp-led { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .fp-schalter.an .fp-led { background: var(--a); box-shadow: 0 0 6px var(--a); }
+/* a big switch (`big`): a key over the whole width of its section, finger size, one height in every state; a run is drawn into it (build_key.js) */
+.frontplatte .fp-schalter.fp-bigkey { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0; width: 100%; max-width: 100%; height: clamp(56px, 3vw, 80px); box-sizing: border-box; padding: 2px 6px; }
+.frontplatte .fp-bigkey .fp-led { position: absolute; top: 7px; left: 8px; }
+.frontplatte .fp-bigkey .fp-name { position: relative; z-index: 1; font-size: clamp(17px, 1.1vw, 24px); line-height: 1.2; font-weight: 800; letter-spacing: .06em;
+  text-transform: uppercase; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.frontplatte .fp-bigkey.fp-zahl .fp-name { font-size: clamp(30px, 1.8vw, 42px); line-height: 1; }
+.fp-bigkey-sub { position: relative; z-index: 1; height: 14px; line-height: 14px; font-size: 10px; font-weight: 700; letter-spacing: .14em; white-space: nowrap; opacity: .75; }
+.fp-bigkey-fill { position: absolute; inset: 0; pointer-events: none; transform-origin: left; transform: scaleX(var(--fill, 0));
+  background: color-mix(in srgb, var(--fp-akzent, var(--a)) 40%, transparent); }
+.frontplatte .fp-bigkey[data-lauf="waiting"], .frontplatte .fp-bigkey[data-lauf="building"] { border-color: var(--fp-akzent, var(--a)); color: var(--text); }
+.frontplatte .fp-bigkey[data-lauf="drop"] { border-color: var(--fp-akzent, var(--a)); background: var(--fp-akzent, var(--a)); color: #0e0f12; animation: fp-drop .4s ease-out; }
+@keyframes fp-drop { from { filter: brightness(1.9); } to { filter: none; } }
+@media (prefers-reduced-motion: reduce) { .frontplatte .fp-bigkey[data-lauf="drop"] { animation: none; } }
 .fp-wahl { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 .fp-option { border: 0; border-radius: 0; padding: 5px 9px; font-size: 10px; font-weight: 600; letter-spacing: .08em; background: transparent; color: var(--dim); white-space: nowrap; }
 .fp-option + .fp-option { border-left: 1px solid var(--line); }
@@ -164,8 +190,51 @@ body.bereich-instrumente #bestand .tabelle { display: none !important; }
 /* a row of modules with one column count (fp-gleich, panel.js): a grid of equal cells, so a module that wraps alone onto the next line is as wide as its neighbours and has
    the same knob grid (before: flex-grow made it fill the whole row, its four knobs spread out). On a wide page a module keeps its cap of 200 px a column inside its cell. */
 .fp-breit.fp-mit-reihen .fp-reihe.fp-gleich { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--spalten, 4) * 92px + 20px), 1fr)); }
-/* pages: tab bar between header and body */
-.fp-seiten { display: flex; gap: 4px; margin: -2px 0 10px; }
+/* pages: the bar between header and body. Narrow they are tabs; in a wide plate (fp-offen, panel_pages.js) every page lies open as a labelled
+   group, the bar holds jump marks and the group the eight knobs of a controller grab is marked. */
+.fp-seitenzeile { display: flex; align-items: center; gap: 10px; margin: -2px 0 10px; }
+.fp-seitenwort { display: none; font-size: 9px; font-weight: 700; letter-spacing: .18em; color: var(--dim); }
+.fp-offen .fp-seitenwort { display: inline; }
+.fp-offen .fp-seitenzeile[data-n="1"] { display: none; }
+.fp-seiten { display: flex; gap: 4px; }
+.fp-gruppe { display: contents; }   /* narrow: the groups are not there, the rows are the plate's */
+.fp-gruppenkopf { display: none; }
+.fp-offen .fp-koerper { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 12px 14px; }
+.fp-offen:not(.fp-mit-reihen) .fp-gruppe, .fp-offen .fp-gruppe { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 100%; box-sizing: border-box;
+  flex: var(--gewicht, 1) 1 var(--breite, 300px); border: 1px solid transparent; border-radius: 10px; padding: 0 4px 4px; }
+.fp-offen:not(.fp-mit-reihen) .fp-gruppe { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 12px 22px; }
+.fp-offen:not(.fp-mit-reihen) .fp-gruppenkopf { flex: 1 0 100%; }
+.fp-offen .fp-gruppenkopf { display: flex; align-items: center; gap: 8px; margin: 0 -4px; padding: 4px 10px; border: 0; border-radius: 9px 9px 0 0; background: none; color: var(--dim);
+  font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; text-align: left; cursor: pointer; }
+.fp-offen .fp-gruppenkopf::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.fp-greift-marke { display: none; order: 2; padding: 1px 7px; border-radius: 8px; font-size: 9px; letter-spacing: .14em; color: #0e0f12; background: var(--fp-akzent, var(--a)); }
+/* The mark stands on the chosen group. Once a controller is mapped onto the panel (the numbers on its knobs, data-ctl) it follows the knobs the
+   controller really holds instead: a factory mapping may keep the same knobs whatever page is chosen. */
+.fp-offen:not(:has(.fp-gruppe [data-ctl])) .fp-gruppe.fp-greift, .fp-offen .fp-gruppe:has([data-ctl]) { border-color: var(--fp-akzent, var(--a)); }
+.fp-offen:not(:has(.fp-gruppe [data-ctl])) .fp-greift .fp-gruppenkopf, .fp-offen .fp-gruppe:has([data-ctl]) .fp-gruppenkopf { color: var(--text); }
+.fp-offen:not(:has(.fp-gruppe [data-ctl])) .fp-greift .fp-greift-marke, .fp-offen .fp-gruppe:has([data-ctl]) .fp-greift-marke { display: inline-block; }
+.fp-offen .fp-sektion.fp-gegriffen { box-shadow: inset 0 0 0 1px var(--fp-akzent, var(--a)); }
+/* close (fp-eng): open pages, and a plate that would reach below its window (panel_fit.js), put much on the screen at once. The modules are about
+   as wide as their knobs need. Inside a group they flow as one run in the order of the layout rows, the first at the top left; a plate without
+   pages flows the same way, a plate that shows its whole rack keeps its rows. */
+.fp-offen.fp-mit-reihen .fp-reihe, .fp-eng:not(.fp-offen).fp-mit-reihen:not(.fp-schrank) .fp-reihe { display: contents; }
+.fp-offen.fp-mit-reihen .fp-reihe.fp-aus { display: none !important; }
+.fp-offen.fp-mit-reihen .fp-gruppe { flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 8px; align-content: flex-start; }
+.fp-offen.fp-mit-reihen .fp-gruppenkopf { flex: 1 0 100%; }
+.fp-offen.fp-mit-reihen .fp-koerper > .fp-reihe { display: flex; flex: 1 0 100%; }   /* a plate without groups keeps its rows */
+.fp-eng:not(.fp-offen).fp-mit-reihen:not(.fp-schrank) .fp-koerper { flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.fp-eng.fp-breit .fp-modul, .fp-eng.fp-breit .fp-modul.fp-teiler { flex: var(--spalten, 4) 1 calc(var(--spalten, 4) * 80px + 20px); max-width: calc(var(--spalten, 4) * 124px + 20px); border-width: 1px; border-radius: 8px; padding: 0 8px 8px; }
+.fp-eng .fp-modultitel { margin: 0 -8px 8px; padding: 3px 8px; }
+.fp-eng.fp-breit .fp-modul .fp-gitter { grid-template-columns: repeat(var(--spalten, 4), minmax(72px, 1fr)); gap: 6px 4px; }
+.fp-eng.fp-breit .fp-modul.fp-matrixsektion { flex: 8 1 520px; max-width: none; }
+.fp-eng .fp-knopf.fp-skaliert { width: 76px; height: 76px; margin: -8px 0; }
+.fp-eng .fp-knopf.fp-skaliert.fp-beschriftet { margin-top: 2px; }
+.fp-eng .fp-option { padding: 3px 6px; }
+.fp-eng .fp-option-glyphe { padding: 4px 5px; }
+.fp-eng .fp-schalter { max-width: 100%; box-sizing: border-box; padding: 4px 6px; gap: 5px; }
+.fp-eng .fp-schalter .fp-name { white-space: normal; }
+.frontplatte.fp-eng .fp-kurve { height: 40px; }   /* the drawn displays give way to the knobs */
+.frontplatte.fp-eng .fp-kurve.fp-kurve-hoch, .frontplatte.fp-eng .fp-kurve.fp-kurve-hoch:has(.fp-kurve-spektrum) { height: 68px; }
 .fp-seite { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; padding: 4px 12px; border-radius: 6px; background: none; border: 1px solid var(--line); color: var(--dim); }
 .fp-seite.an { color: var(--text); border-color: var(--fp-akzent, var(--text)); }
 /* knob scale (inside the knob SVG): ticks and range or step texts */
@@ -224,6 +293,7 @@ body.tablet .fp-xy { max-width: 260px; min-height: 160px; }
 /* Pair tablet (main page): the button in the header and the dialog with the QR code */
 .kopplung-knopf { align-self: center; }   /* look: the key master (.tb) */
 .mitschnitt-knopf { min-width: 74px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#kopf > #mitschnitt-knopf { box-sizing: border-box; flex: 0 0 74px; width: 74px; min-width: 74px; padding-left: 3px; padding-right: 3px; }   /* one width in every state: the header never moves */
 .mitschnitt-knopf[hidden] { display: none; }   /* TO PROJECT: the key master's display beats the hidden attribute */
 .mitschnitt-knopf.laeuft { font-variant-numeric: tabular-nums; }   /* running: .an of the key master, the record colour filled */
 .mitschnitt-knopf.meldung { color: var(--tb-text); }
@@ -282,6 +352,23 @@ body.tablet .fp-xy { max-width: 260px; min-height: 160px; }
 .frontplatte.fp-lernmodus .fp-zelle.fp-m { outline: none; cursor: default; }
 body.tablet .fp-zelle.fp-m { --m: 28px; }
 body.tablet .fp-m-leiste .fp-option { min-height: 44px; min-width: 52px; }
+
+/* Step matrix (section key `stepgrid`, panel_steps.js): the stage names once at the left, one column per step, the look of the page's step grids (bedien/schritt.css).
+   It takes the whole width of the plate; the column that plays is lit; while the grid does not play it is dimmed and says what plays it. */
+.frontplatte .fp-modul.fp-stepsektion, .w-fenster .bkliste.mit-platte > .frontplatte .fp-modul.fp-stepsektion { flex: 1 1 100%; max-width: none; }
+.frontplatte .fp-stepsektion .fp-gitter { grid-template-columns: auto repeat(var(--schritte, 16), minmax(0, 1fr)) !important; gap: 2px; align-items: start; --farbe: var(--fp-akzent, var(--a)); }
+.frontplatte .fp-stepsektion .fp-zelle, .fp-steprows { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; grid-column: auto !important; }
+.fp-stepnr, .fp-steprow { height: 15px; line-height: 15px; font-size: 9px; font-weight: 700; color: var(--dim); text-align: center; white-space: nowrap; }
+.fp-steprow { text-align: right; padding-right: 5px; letter-spacing: .06em; }
+.frontplatte .fp-step.sz { width: 100%; height: 15px; min-width: 0; padding: 0; cursor: pointer; }
+.fp-stepsektion .fp-zelle:nth-child(4n+2) .fp-step:not(.an) { background: var(--sz-leer-viertel); }   /* the first step of each four */
+.fp-stepsektion .fp-zelle.lauf .fp-step { box-shadow: inset 0 0 0 100px var(--sz-lauf), 0 0 0 1px var(--farbe); }
+.fp-stepsektion .fp-zelle.lauf .fp-step.an { box-shadow: 0 0 8px 1px var(--farbe); filter: brightness(1.35); }
+.fp-stepsektion .fp-zelle.fp-gelernt::after, .fp-stepsektion .fp-zelle.fp-wartet::after { top: 0; right: 0; }
+.fp-stepnote { display: none; margin: 6px 0 0; font-size: 10px; color: var(--dim); }
+.fp-stepruht .fp-gitter { opacity: .55; }
+.fp-stepruht .fp-stepnote { display: block; }
+.fp-holdnote { margin: 8px 0 0; max-width: 46ch; font-size: 10.5px; line-height: 1.3; color: var(--warn); }
 
 /* Cabinet view (page with `all`, panel.js matrixKabel): every module of the device at once, jacks on the module titles and on the destination labels, and a cable per pin.
    The cable overlay is an SVG next to the plate inside the host (host-relative, so the zoom the device window puts on the plate does not scale the strokes). */
@@ -347,3 +434,24 @@ body.tablet .fp-m-leiste .fp-option { min-height: 44px; min-width: 52px; }
 /* An instrument panel a controller drives (ctl_farben_stream.js faerbePlatte): the arc of a driven knob and the title of its section in the LED colour of its box. */
 .bkliste .fp-zelle[data-ctl-farbe] .fp-bogen { stroke: var(--ctl-led); filter: none; }
 .bkliste .fp-sektion[data-ctl-box] > .fp-sektionstitel { background: var(--ctl-led); color: var(--ctl-ledtext, #000); padding: 1px 6px; border-radius: 3px; }
+
+/* Under the panel of a hardware instrument (production/external_midi.js): the folded MIDI settings, and the line that says when it cannot sound here. */
+.fp-extern { margin-top: 8px; font-size: 11px; color: var(--dim); }
+.fp-extern-note { margin: 0 0 6px; color: var(--ak-orange); }
+.fp-extern-way { margin: 0 0 6px; }
+.fp-extern-fold > summary { cursor: pointer; font-size: 10px; font-weight: 700; letter-spacing: .14em; }
+.fp-extern-row { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 8px 0; }
+.fp-extern-field { display: flex; flex-direction: column; gap: 3px; }
+.fp-extern-field input { width: 68px; }
+.fp-extern-field select { width: 104px; }
+.fp-extern-head { margin: 6px 0 0; }
+
+/* An effect window: the plate takes the whole width and its modules sit side by side where two have room (before: one narrow column, half of the window
+   stayed empty). The names around a stepped knob need about 130 px; in a narrower cell only the value below the knob names the position. */
+.w-fenster .bkliste.mit-platte > .frontplatte:not(.fp-breit) { width: 100%; box-sizing: border-box; }
+.w-fenster .bkliste.mit-platte > .frontplatte.fp-mit-reihen:not(.fp-breit, .fp-offen) > .fp-koerper { flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 10px; }
+.w-fenster .bkliste.mit-platte > .frontplatte.fp-mit-reihen:not(.fp-breit, .fp-offen) .fp-reihe { display: contents; }
+.w-fenster .bkliste.mit-platte > .frontplatte:not(.fp-breit) .fp-modul { flex: var(--spalten, 4) 1 calc(var(--spalten, 4) * 78px + 22px); }
+.w-fenster .bkliste.mit-platte > .frontplatte:not(.fp-breit) .fp-modul .fp-gitter { grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
+.w-fenster .fp-lange-namen { container-type: inline-size; }
+@container (max-width: 130px) { .fp-lange-namen .fp-skalatext { display: none; } }

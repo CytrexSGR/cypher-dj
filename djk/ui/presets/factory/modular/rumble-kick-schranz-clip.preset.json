@@ -1,0 +1,57 @@
+{
+ "schema": 1,
+ "name": "Rumble Kick / Schranz Clip",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "rumble-kick",
+ "werte": {
+  "knob1": 0.6619,
+  "knob2": 0.3272,
+  "knob3": 0.8636,
+  "knob4": 0.7834,
+  "knob5": 0.3929,
+  "knob6": 0.5924,
+  "knob7": 0.33,
+  "knob8": 0.6786,
+  "knob9": 0.45,
+  "knob10": 0.4,
+  "knob11": 0.5437,
+  "knob12": 0.5,
+  "knob13": 0.5,
+  "knob14": 0.5,
+  "knob15": 0.625,
+  "knob16": 0.7273,
+  "knob17": 0.375,
+  "knob18": 0.2857,
+  "knob19": 0.4037,
+  "knob20": 0.7143,
+  "knob21": 0.9,
+  "knob22": 0.3877,
+  "knob23": 0.0,
+  "knob24": 0.92
+ },
+ "beschreibung": {
+  "art": "drums",
+  "unterart": "kick",
+  "charakter": [
+   "aggressive",
+   "dirty",
+   "tight"
+  ],
+  "genre": [
+   "schranz",
+   "hard_techno"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 5,
+  "text": "A short, clipped kick pushed through both saturators, with a gritty sixteenth tail that keeps the floor busy at 150."
+ },
+ "tags": [
+  "rumble-kick"
+ ],
+ "notiz": "Measured by offline render with drum machines at 132, 145 and 170 BPM (2026-12-23); not heard by a person yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

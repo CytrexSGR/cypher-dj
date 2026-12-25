@@ -215,3 +215,27 @@ def test_a_held_fill_is_released_when_the_player_takes_the_grid():
         assert s.warte(lambda: ("/maschine/fill", {"platz": 2, "an": 0}) in s.posts)
     finally:
         s.ende()
+
+
+def test_a_grid_pinned_without_a_player_shows_the_pin_and_can_be_left():
+    r = P.PlayerRaster()
+    r.setze(None, [])
+    r.anheften()
+    assert r.leds(0.0)[P.PIN] == P.ANGEHEFTET
+    assert r.druck(cc(P.PIN), 10.0) == [] and r.druck(cc(P.PIN, 0), 10.1) == [], "a short press stops nothing"
+    assert r.angeheftet
+    r.druck(cc(P.PIN), 20.0)
+    assert r.halten(20.0 + P.HALTEN_S) is True and not r.angeheftet
+
+
+def test_a_held_fill_is_released_when_another_machine_comes_to_the_front():
+    v = {"platz": 2, "typ": "rawline", "nr": 1, "muster": 0, "belegt": [True], "fill": False, "modell": "rawline", "wartend": None}
+    s = Studio(vorn=lambda: dict(v))
+    try:
+        assert s.warte(lambda: geraet_bild(s.g).get(93) not in (None, (0, 0, 0)))
+        s.g.eingang.append(cc(93))
+        assert s.warte(lambda: s.posts)
+        v["platz"] = 3
+        assert s.warte(lambda: ("/maschine/fill", {"platz": 2, "an": 0}) in s.posts)
+    finally:
+        s.ende()

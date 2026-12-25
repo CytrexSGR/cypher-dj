@@ -3,9 +3,10 @@
 // The slot itself is `effekt: { id, graph, an } | null` of the lane in GET /loopdeck/stand. This module owns the list and the two controls; the
 // requests and the stand stay with view.js (the `haken` it passes in).
 import { el } from '../page_state.js';
+import { deviceShort, deviceTip } from '../device_names.js';
 
 const KEIN_FX = 'NO FX';
-const kurzVon = (name) => String(name).replace(/^fx-/, '').slice(0, 6).toUpperCase();
+const kurzVon = (name) => deviceShort(name);   // a graph the effect list does not carry
 
 // The list is read once when the first deck shows and again when a menu is opened (the graph folder may have changed); `null` = never read.
 let liste = null, ladend = false, versucht = false;
@@ -41,8 +42,8 @@ export function baueEffektFach(haken) {
   function baueOptionen() {
     const bekannt = new Set((liste ?? []).map((g) => g.name));
     const o = [option('', KEIN_FX, 'Remove the effect from this lane')];
-    for (const g of liste ?? []) o.push(option(g.name, g.kurz, g.latenz ? `${g.name} (latency ${g.latenz})` : g.name));
-    if (zeigt && !bekannt.has(zeigt)) o.push(option(zeigt, kurzVon(zeigt), zeigt));
+    for (const g of liste ?? []) o.push(option(g.name, g.kurz, g.latenz ? `${deviceTip(g.name)} (latency ${g.latenz})` : deviceTip(g.name)));
+    if (zeigt && !bekannt.has(zeigt)) o.push(option(zeigt, kurzVon(zeigt), deviceTip(zeigt)));
     wahl.replaceChildren(...o);
     wahl.value = zeigt;
   }

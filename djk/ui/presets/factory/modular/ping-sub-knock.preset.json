@@ -1,0 +1,55 @@
+{
+ "schema": 1,
+ "name": "Ping / Sub Knock",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "ping",
+ "werte": {
+  "knob1": 0.2427,
+  "knob2": 0.34,
+  "knob3": 0.1,
+  "knob4": 0.3786,
+  "knob5": 0.0,
+  "knob6": 0.9,
+  "knob7": 0.08,
+  "knob8": 0.0,
+  "knob9": 0.0,
+  "knob10": 0.0,
+  "knob11": 0.25,
+  "knob12": 0.4307,
+  "knob13": 0.2,
+  "knob14": 0.6667,
+  "knob15": 0.0,
+  "knob16": 1.0,
+  "knob17": 0.3333,
+  "knob18": 0.4706,
+  "knob19": 0.4583
+ },
+ "beschreibung": {
+  "art": "pluck",
+  "unterart": "synth",
+  "charakter": [
+   "deep",
+   "punchy",
+   "mono",
+   "dry"
+  ],
+  "genre": [
+   "techno",
+   "minimal",
+   "dnb",
+   "hypnotic"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 4,
+  "text": "A tuned low knock two octaves down: a rolling bass pulse between the kicks, mono and dry."
+ },
+ "tags": [
+  "ping"
+ ],
+ "notiz": "Factory preset of the Ping device; measured offline, not heard by a person.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

@@ -46,6 +46,8 @@
 // when the worker missed frist_um), and never counts in warte: the scheduler reports the join wait itself with spaet_melden. More than 4 late
 // events of an account within the last 64 blocks switch THAT account off (an(k) false; the HALL account stays off, the SPUR account is switched on again by its scheduler, see wieder_an); the switch is taken at the next block_anfang()
 // where every worker is frei. An off account lets schicke return false: the caller computes everything itself. The pool never switches an account on by itself; the scheduler of the track phases does (wieder_an, modes an and auto, after a back-off that doubles per switch-off: arr_track_phase.h).
+// The CHAIN account (the effect chains of the mixer, mixer_chain_pool.cpp) only counts: take-backs that are no late event, and hangs. The pool never
+// switches it off, because block_anfang() does not run while the arrangement rests and the chains do; the mixer pauses the way itself after a hang.
 // Hard limit: warte(w, grenze_ns) reports a job that is still running when the absolute CLOCK_MONOTONIC time grenze_ns passes (false, haengt(k)
 // counts it once); the job is never abandoned, warte keeps waiting. warte_bis(w, grenze_ns) reports the same way (haengt(k) once, for HALL also the late
 // event warte would count on return) but returns false at the limit and leaves the worker decoupled (see above). A hang of the SPUR account switches it off
@@ -92,8 +94,8 @@ class HallPool {
   static constexpr int FENSTER = 64;       // blocks in the lateness window
   static constexpr int SPAET_MAX = 4;      // more late events than this in the window switch the pool off
 
-  enum Konto : int { HALL = 0, SPUR = 1 };
-  static constexpr int N_KONTEN = 2;
+  enum Konto : int { HALL = 0, SPUR = 1, CHAIN = 2 };
+  static constexpr int N_KONTEN = 3;
 
   explicit HallPool(const HallPoolEinstellung& e);
   ~HallPool();
@@ -207,16 +209,16 @@ class HallPool {
   int spin_ns_ = 0;
   std::atomic<int64_t> frist_ns_{0};   // see setze_bloecke_us
   bool frist_fest_ = false;            // the setting carried an explicit frist_us: setze_bloecke_us leaves it alone
-  std::atomic<bool> an_[N_KONTEN] = {{false}, {false}};
+  std::atomic<bool> an_[N_KONTEN] = {{false}, {false}, {false}};
   std::atomic<bool> halt_{false};
   // test seam, read by the workers in their loop: own cache line, away from the fields the caller writes every block
   alignas(64) std::atomic<uint32_t> anhalten_{0};   // bit i: worker i does not start jobs
   // written by the caller every block
-  alignas(64) std::atomic<uint64_t> spaet_[N_KONTEN] = {{0}, {0}}, zurueck_[N_KONTEN] = {{0}, {0}}, haengt_[N_KONTEN] = {{0}, {0}};
-  bool aus_faellig_[N_KONTEN] = {false, false};   // caller only
+  alignas(64) std::atomic<uint64_t> spaet_[N_KONTEN] = {{0}, {0}, {0}}, zurueck_[N_KONTEN] = {{0}, {0}, {0}}, haengt_[N_KONTEN] = {{0}, {0}, {0}};
+  bool aus_faellig_[N_KONTEN] = {false, false, false};   // caller only
   int fenster_pos_ = 0;
   int fenster_[N_KONTEN][FENSTER] = {};     // late events per block and account, caller only
-  int fenster_summe_[N_KONTEN] = {0, 0};
+  int fenster_summe_[N_KONTEN] = {0, 0, 0};
   std::atomic<bool> fifo_test_{false};
   std::atomic<PrioSetzer> prio_test_{nullptr};
   W w_[MAX_W];

@@ -54,7 +54,7 @@ output), or in the first-start guide.
 
 **Headphones** are what you pre-listen on: `PFL` on a channel, the preview in the library and the HEADPHONES key of the
 listening bench. By themselves they work when the audio output has four channels: outputs 1 and 2 are the master, outputs
-3 and 4 the headphones. A DJ controller with a built-in sound card has them only while its profile in your system's sound
+3 and 4 the headphones. A surround output (5.1, 7.1) is left alone: its rear outputs are speakers. A DJ controller with a built-in sound card has them only while its profile in your system's sound
 settings is a four channel one (Analog Surround 4.0); in an analog stereo profile there are no outputs 3 and 4. With any
 other output there are no headphones until you choose them: SETTINGS, Audio, Headphones (or the second choice on the sound step of the first-start
 guide). Choose the outputs of a second sound card or a USB headphone adapter, outputs 3 and 4 of another card, or no
@@ -96,6 +96,11 @@ In a source checkout the command is `tools/convert-1x/convert`. Rebuild the core
 Also new for someone coming from 1.x: everything that plays on an arrangement track (instruments, pattern decks, groove
 machines, Strudel streams, loops) is 3 dB louder against your DJ tracks, and on a Traktor Kontrol S8 the keys and switches
 that used to toggle the solo of arrangement tracks no longer do.
+
+## Upgrading a source checkout from 2.0
+
+After updating to 2.1.0, rebuild the core (section 2), restart the studio and run `djk/start/djk-starter --nur kits --nur loops`
+once for the new breaks and factory loops. Core and page server have to be updated together.
 
 ## 1. System packages (checked)
 
@@ -408,15 +413,17 @@ and reported as `kept`. Steps:
   fails, for example offline, the starter reports it, skips the acoustic keys and goes on; the next run tries again.
 - `kits`: the drum kits `starter` (909 style), `starter-808` and `gm` (a copy of `starter`, written only if you have
   neither `gm` nor `techno`) go into the kit folder (`~/.config/cypherdj/kits/`, a link to `~/cypherdj/werke/kits/`).
-- `loops`: three loops go into `~/.config/cypherdj/loops/` (a link to `~/cypherdj/werke/loops/`).
+- `loops`: three loops go into `~/.config/cypherdj/loops/` (a link to `~/cypherdj/werke/loops/`), and one loop of every factory
+  break (`Break <name>`; needs `ffmpeg` and `rubberband-cli` from section 1), and 21 factory loops (drum tops, percussion,
+  chords, textures, bass and more) rendered from the studio's own devices.
 - `demo`: a small demo project, `demo`, goes into `~/cypherdj/werke/projekte/`.
 - `marschbefehl`: a drum and bass set with its own synthesised sounds (FLAC files that come with the program, decoded with
   `ffmpeg`): three kits, the project `marschbefehl` (13 minutes, 170 BPM, eighteen named sections) and eight session setups in
   `~/.config/cypherdj/aufbau/`. Open the project, or run `cypher-dj demo marschbefehl`. To play it live, open SNAP, SETUPS and load a
   `marsch-` entry: Strudel streams with their drum kit and instruments, and two groove machines (places A and D), everything
   yours to change while it plays.
-  The arrangement is 576 bars long and an export takes at most 1024 beats (256 bars) at a time: set the loop bracket to bars 1 to
-  256, 257 to 512 and 513 to 576 one after the other and export each with LOOP on.
+  The arrangement is 576 bars long and an export takes at most 2048 beats (512 bars) at a time: set the loop bracket to bars 1 to
+  512 and then to 513 to 576 and export each with LOOP on.
 - `loopset`: the same material as the loop set `Marschbefehl` for the loop player, one scene row per style. It is rendered on
   your machine by `cypherdj-render` and that takes minutes, so it is not part of a run without `--nur`: `cypher-dj start` makes it in
   the background after the studio is up, with idle CPU time only, and `cypher-dj stop` ends it (the next start begins again).

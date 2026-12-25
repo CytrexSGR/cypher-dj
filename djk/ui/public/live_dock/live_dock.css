@@ -4,6 +4,7 @@
 @import url('graph.css');
 @import url('master.css');
 @import url('automation.css');
+@import url('chain_row.css');
 
 #effekte { flex-wrap: wrap; }
 #effekte > #live-dock { flex: 1 0 100%; max-height: none; }

@@ -261,11 +261,14 @@ The `+ MACHINE` button, next to `+ KIT` in the corner of the track list, writes 
 project as instrument tracks. The dialog takes a machine of a DJ place or of a module as the source and builds either a chain of
 pattern numbers (the 16 bank keys or typed numbers, 1 to 64 entries) or the launches the machine recorded as a run. You give a start
 position in beats (the playhead snapped to the bar) and choose a new group or one of the groups of an earlier insert. The result is one
-undo step. The button is disabled until a project is open. The dialog was tested; it has not been listened to yet.
+undo step. The mix of the machine comes with it: fader, pan, mute, the insert stages that are on and the delay send of every new track,
+level and stages of a new group, and the delay return (an equal one that is already there is used again). Writing into an earlier group
+leaves the mix of the tracks that are there as it is. What cannot be taken over (no free return, a full stage pool, a plugin effect, a
+sidechain whose source is not written) is named in the report. The button is disabled until a project is open. The dialog was tested; it has not been listened to yet.
 
 ## Presets
 
-A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 596 factory presets,
+A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 808 factory presets,
 your own, and collections of samples, presets and devices. The Hall presets cannot be applied yet: applying one is refused, because the Hall of a return is another device. Presets are described with words from one closed vocabulary,
 and the agent can search them by those words. Drag a preset onto a track, a stage or a strip row, or save the current
 state of a target as a new preset. Every preset can be rated with one to five stars, and the list filters by rating.
@@ -396,7 +399,7 @@ encoder tag.
 FLAC, MP3, AAC, OGG and Opus files and copied next to the master as `<master>.cover.png` or `.jpg`. A WAV carries no
 picture. The cover follows its master into the bin when old exports are tidied.
 
-**One file per track.** The second mode of the dialog writes the mix, every unmuted track alone and every fed return
+**One file per track.** The second mode of the dialog writes the mix, every unmuted track alone (a track muted through its group counts as muted) and every fed return
 (wet only) as one file each into a new folder of the export folder. With a delivery format (WAV or FLAC, one format, no
 MP3) the files of the set are written in that format instead of the float WAV, without tags. It renders offline, so it is
 not available while a plugin stage is on. When old exports are tidied, delivery files move to the bin together with their

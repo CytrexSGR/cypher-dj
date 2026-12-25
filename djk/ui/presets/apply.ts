@@ -18,10 +18,14 @@ import { type Stift } from '../steckfeld.ts';
 import type { ModSlot } from '../modulation_slots.ts';
 import { BK_REGLER_ZAHL } from '../project/modular.ts';
 import { INSTRUMENT_STROEME, kanalVonStrom } from '../../contract/streams.ts';
-import { entityAlternation, pultStreamKind, pultStreamNumbers } from '../../contract/pult.ts';
+import { entityAlternation, pultContainerPfad, pultStreamKind, pultStreamNumbers, pultStreamSendTargets } from '../../contract/pult.ts';
+import { chainSlotNames, chainSlotOf } from '../chain.ts';
 
 // The channels a Baukasten instrument graph can be loaded on (the instrument streams of the contract)
 const INSTRUMENT_KANAELE: readonly string[] = INSTRUMENT_STROEME.map((s) => kanalVonStrom(s));
+// The console places an effect preset may load its own graph on with `graphLaden` (the strips, the loop player, the sends, the master: a graph with
+// more latency than a place takes is refused there when it is loaded). The stream channels keep their own ways (an effect there is an insert of the track).
+const EFFECT_PLACES: readonly string[] = [...pultContainerPfad, ...pultStreamSendTargets, 'master'];
 
 export type Ziel = { art: 'spur'; spur_id: string } | { art: 'insert'; insert_id: string } | { art: 'insert_neu'; strang_id: string } | { art: 'kanal'; kanal: string };
 export interface AnzuwendenPreset { id: string; name: string; geraet: string; graph?: string; werte: Record<string, Wert>; stifte?: Stift[]; modulation?: ModSlot[]; klang?: string }
@@ -32,10 +36,24 @@ export type Plan =
 // DECISIONS.md D28: a sound may load its instrument. `graphLaden` is the caller's yes (POST /presets/anwenden graph_laden: true); without it every
 // refusal below stays what it was. `graphGibt` says what the graph folder holds under a name, `graphLatenz` how many samples that graph delays its signal
 // (both optional: a caller without them skips that check, the route always passes them).
+// `graphVon` says which graph a channel or chain slot plays now: a preset of an effect that sits further down a strip's chain is for that slot.
 export interface AnwendeOptionen {
   graphLaden?: boolean;
   graphGibt?: (name: string) => 'instrument' | 'effekt' | null;
   graphLatenz?: (name: string) => number;
+  graphVon?: (kanal: string) => string | undefined;
+}
+
+// Where an effect preset aimed at `kanal` goes. A strip name is also the name of its first chain slot: when that slot plays something else and another
+// slot of the strip already plays the preset's graph, that slot is meant (never a second copy over the first effect). A slot name is that slot.
+function effectSlot(graph: string, kanal: string, geladen: string | undefined, graphVon: AnwendeOptionen['graphVon']): { kanal: string; strip: string; geladen: string | undefined } {
+  const s = chainSlotOf(kanal);
+  if (!s) return { kanal, strip: kanal, geladen };
+  if (kanal === s.strip && geladen !== graph) {
+    const da = chainSlotNames(s.strip).find((id) => id !== kanal && graphVon?.(id) === graph);
+    if (da) return { kanal: da, strip: s.strip, geladen: graph };
+  }
+  return { kanal, strip: s.strip, geladen };
 }
 
 const INSERT_GERAETE = ['komp', 'eq', 'saett'] as const;
@@ -213,8 +231,11 @@ function bkStufenPlan(preset: AnzuwendenPreset, z: Record<string, unknown>, proj
   return { weg: 'proj', befehle: [{ befehl: 'insert_setzen', strang_id: z.strang_id, pos: (strang.inserts ?? []).length, art: 'bk', graph: preset.graph, werte, preset: preset.id }], label, uebersprungen };
 }
 
-function kanalPlan(preset: AnzuwendenPreset, g: GeraetDef, kanal: string, geladenerGraph: string | undefined, opt: AnwendeOptionen): Plan {
-  const kanalArt = kanalArtVon(kanal);
+function kanalPlan(preset: AnzuwendenPreset, g: GeraetDef, ziel: string, geladen: string | undefined, opt: AnwendeOptionen): Plan {
+  const effect = g.id === 'baukasten' && opt.graphGibt?.(String(preset.graph)) === 'effekt';
+  const { kanal, strip, geladen: geladenerGraph } = effect ? effectSlot(String(preset.graph), ziel, geladen, opt.graphVon) : { kanal: ziel, strip: ziel, geladen };
+  const effectOnPlace = effect && EFFECT_PLACES.includes(strip);
+  const kanalArt = kanalArtVon(strip) ?? (effectOnPlace ? 'quelle' : null);   // a send has no channel kind of its own: a place for an effect graph only
   if (!kanalArt) throw new PresetFehler(404, 'ziel_unbekannt');
   const anfragen: { pfad: string; nach: number }[] = [], uebersprungen: string[] = [];
   if (preset.modulation && g.id !== 'baukasten') uebersprungen.push('modulation');   // only a track device carries a list
@@ -225,11 +246,11 @@ function kanalPlan(preset: AnzuwendenPreset, g: GeraetDef, kanal: string, gelade
     }
     return { weg: 'regler', anfragen, uebersprungen };
   }
-  if (g.id === 'baukasten') {                             // an instrument channel: the 64 graph knobs over /regler <kanal>/bk/<n>, in knob order
+  if (g.id === 'baukasten') {                             // a graph channel or place: the 64 graph knobs over /regler <kanal>/bk/<n>, in knob order
     const tausch = geladenerGraph !== preset.graph;     // another graph or none loaded
-    if (tausch && opt.graphLaden !== true) throw new PresetFehler(409, geladenerGraph ? 'graph_anders' : 'kein_graph', undefined, undefined, { graph: preset.graph });
-    if (tausch && !INSTRUMENT_KANAELE.includes(kanal)) throw new PresetFehler(409, 'kanal_art');   // a deck, a bus, the drum kit stream: no instrument graph goes there
-    if (tausch) pruefeInstrument(preset, opt);
+    if (tausch && opt.graphLaden !== true) throw new PresetFehler(409, geladenerGraph ? 'graph_anders' : 'kein_graph', undefined, undefined, { graph: preset.graph, ...(geladenerGraph ? { loaded: geladenerGraph } : {}) });
+    if (tausch && !effectOnPlace && !INSTRUMENT_KANAELE.includes(kanal)) throw new PresetFehler(409, 'kanal_art');   // a deck, a bus, the drum kit stream: no instrument graph goes there
+    if (tausch && !effectOnPlace) pruefeInstrument(preset, opt);
     // the start position for a knob the preset does not carry is where the graph the knobs will run on starts (panel default, else vorgabe) (0.5 where it defines none or the file is unknown)
     const vorgaben = startwerteVon(String(preset.graph));
     for (let n = 1; n <= BK_REGLER_ZAHL; n++) { const w = preset.werte[`knob${n}`]; anfragen.push({ pfad: `${kanal}/bk/${n}`, nach: typeof w === 'number' ? w : (vorgaben?.[n - 1] ?? 0.5) }); }

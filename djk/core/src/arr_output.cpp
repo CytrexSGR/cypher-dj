@@ -388,7 +388,7 @@ void Arrangement::bk_ueber_melden(int m) {
   if (!snap_) return;
   for (int i = 0; i < ARR_SPUREN; ++i) {
     const int slot = bk_slot_[i];
-    if (slot < 0 || !snap_->spur[i].bk) continue;
+    if (slot < 0 || (!snap_->spur[i].bk && !snap_->spur[i].ext.an)) continue;
     ArrSenke* se = senke_fuer(snap_, i);
     if (!se) continue;
     for (int k = 0; k < BK_UEBER_KNOEPFE; ++k) {

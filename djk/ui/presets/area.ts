@@ -42,7 +42,7 @@ import { fxpAusPatch, istSurgeFxp, legeKlang, SURGE_GERAET } from './surge_state
 import { messeSurge } from './surge_sichern.ts';
 import path from 'node:path';
 import { INSERT_ARTEN_AKTIV, type Projekt } from '../project/model.ts';
-import { listeGraphen, ladePanel, type GraphEintrag } from '../graphs.ts';
+import { listeGraphen, type GraphEintrag } from '../graphs.ts';
 import { austauschRouten } from './austausch_routes.ts';
 import type { PresetVorhoerer } from './prelisten.ts';
 import type { Element } from '../prelisten.ts';
@@ -69,6 +69,7 @@ export interface PresetOptionen extends SpeicherOptionen {
   hoerbank?: HoerbankAnschluss;   // the listening bench: its outputs and the live-set guard (hoerbank.ts); absent = no bench routes (the discard hiding still applies)
   speicher?: PresetSpeicher; register?: string; projekt?: () => Projekt | null; graphVon?: (kanal: string) => string | undefined; graphen?: () => readonly (KatalogGraph & { latenz?: number })[];
   kitsOrdner?: string; projektOrdner?: () => string | null;   // the installed kits of the by_role answer (default: the kit folder of paths.ts, no project)
+  hardware?: () => readonly string[];   // the names of the set-up instruments with a MIDI cable: each is an instrument of the catalogue
   klaenge?: () => string;             // D30: the Surge library an applied state is put into (default the own sounds folder)
   wirtSock?: (gruppe: string) => string;   // D30: the control socket of a Surge host (bass, melodie, arr<slot>), for SAVE CURRENT
   surge?: SurgeRenderer;              // D30: measures a state saved from a running host (default surge_render.ts)
@@ -80,31 +81,24 @@ export type KatalogGraph = Pick<GraphEintrag, 'name' | 'art' | 'kategorie'> & { 
 // User IR copies of the Space device (space-<6 hex>) are derived graphs: reached from the Space panel, not listed in the browser.
 const ABGELEITET = /^space-/;   // room variants of Cypher Space (space-raum, space-platte, space-kammer) and copies with a user impulse response (space-<hex>)
 
-/** The graphs of the folder; effect graphs carry the title of their front panel (non-empty string, cut to 40 characters) as `titel`. */
-function graphenMitTitel(): KatalogGraph[] {
-  return listeGraphen().graphen.map((g) => {
-    if (g.art !== 'effekt') return g;
-    const t = ladePanel(g.name)?.panel?.title;
-    return typeof t === 'string' && t.trim() ? { ...g, titel: t.trim().slice(0, 40) } : g;
-  });
-}
-
 // 1.16 rest (S3): the device catalogue of the PRODUCTION browser. Instruments always make a new track (spur_neu); effects become a
 // stage at the end of a chain (insert), `aktiv` from INSERT_ARTEN_AKTIV. No grand piano device exists in the code; none is listed.
 // An instrument row carries `kategorie` and `prinzip` when the graph has them (the browser groups by them, like every picker).
-export function katalog(graphen: readonly KatalogGraph[]): Record<string, unknown> {
+export function katalog(graphen: readonly KatalogGraph[], hardware: readonly string[] = []): Record<string, unknown> {
   const aktiv = (art: string): boolean => (INSERT_ARTEN_AKTIV as readonly string[]).includes(art);
   const effekt = (geraet: string, titel: string, grund: string): Record<string, unknown> =>
     ({ geraet, titel, ziel: 'insert', aktiv: aktiv(geraet), ...(aktiv(geraet) ? {} : { grund }) });
   return {
     instrumente: [{ geraet: 'rb338', titel: 'RB-338', ziel: 'spur_neu' }, { geraet: 'surge', titel: 'Surge', ziel: 'spur_neu' },
-      ...graphen.filter((g) => g.art === 'instrument').map((g) => ({ geraet: 'bk', titel: g.name, ziel: 'spur_neu', graph: g.name,
+      ...hardware.map((name) => ({ geraet: 'external', titel: name, ziel: 'spur_neu' })),   // the hardware he set up (new device dialog)
+      ...graphen.filter((g) => g.art === 'instrument').map((g) => ({ geraet: 'bk', titel: g.titel ?? g.name, ziel: 'spur_neu', graph: g.name,
         ...(g.kategorie ? { kategorie: g.kategorie } : {}), ...(g.prinzip ? { prinzip: g.prinzip } : {}), ...(g.stufe ? { stufe: g.stufe } : {}), ...(g.verborgen === true ? { verborgen: true } : {}),
         ...(g.sample === true ? { sample: true } : {}), ...(g.anzeige ? { anzeige: g.anzeige } : {}), ...(g.tags?.length ? { tags: g.tags } : {}), ...(g.text ? { text: g.text } : {}) }))],
     effekte: [effekt('komp', 'Compressor', 'not active yet'), effekt('eq', 'EQ', 'comes with slice 4b'), effekt('saett', 'Saturation', 'comes with slice 4b'),
       { geraet: 'hall', titel: 'Hall', ziel: 'insert', aktiv: false, grund: 'the return hall lives on returns' },
       // an effect graph is a bk stage (art bk in INSERT_ARTEN_AKTIV); its presets apply to such a stage (apply.ts bkStufenPlan)
-      ...graphen.filter((g) => g.art === 'effekt' && !ABGELEITET.test(g.name)).map((g) => ({ geraet: 'bk', titel: g.titel ?? g.name, ziel: 'insert', graph: g.name, aktiv: aktiv('bk') }))],
+      ...graphen.filter((g) => g.art === 'effekt' && !ABGELEITET.test(g.name)).map((g) => ({ geraet: 'bk', titel: g.titel ?? g.name, ziel: 'insert', graph: g.name, aktiv: aktiv('bk') }))
+        .sort((a, b) => a.titel.localeCompare(b.titel, 'en'))],
   };
 }
 type Ctx = Pick<BereichKontext, 'log' | 'quelle'>;
@@ -199,7 +193,7 @@ export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { 
       }
       if (p === '/presets/suche' && q.method === 'POST') {
         const reg = bauen(speicher).register;   // the search offers what the list shows: no discarded preset, no factory copy of the user's own file
-        const da = new Set(speicher.liste().map((e) => `${e.herkunft}:${e.geraet}/${e.slug}`));
+        const da = new Map(speicher.liste().map((e) => [`${e.herkunft}:${e.geraet}/${e.slug}`, e.graph]));
         const sichtbar = reg.eintraege.filter((e) => da.has(e.id));
         const frag = await lesen(q);
         if (frag.by_role === true) {
@@ -208,20 +202,22 @@ export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { 
           const kits = listeKitsAlle(opt.projektOrdner?.() ?? null, opt.kitsOrdner !== undefined ? { kitsOrdner: opt.kitsOrdner } : {});
           return json(a, 200, genreOverview((frag.genre as string[])[0], sichtbar, urteile, kits, frag.grenze as number | undefined));
         }
-        return json(a, 200, frage({ ...reg, eintraege: sichtbar }, frag, speicher.vok));
+        return json(a, 200, frage({ ...reg, eintraege: sichtbar }, frag, speicher.vok, (e) => da.get(e.id)));
       }
       if (p === '/presets/suche/schema' && q.method === 'GET') return json(a, 200, frageSchema(speicher.vok));
       if (p === '/presets/register' && q.method === 'GET') return json(a, 200, bauen(speicher));
       if (p === '/presets/register/pruefen' && q.method === 'GET') return json(a, 200, pruefe(liesRegister(registerDatei), speicher, ['werk']));
-      if (p === '/presets/katalog' && q.method === 'GET') return json(a, 200, katalog(opt.graphen?.() ?? graphenMitTitel()));
+      if (p === '/presets/katalog' && q.method === 'GET') return json(a, 200, katalog(opt.graphen?.() ?? listeGraphen().graphen, opt.hardware?.() ?? []));
       if (p === '/presets/anwenden' && q.method === 'POST') {
         const d = await lesen(q);
         if (typeof d.id !== 'string' || !PRESET_ID.test(d.id)) throw new PresetFehler(400, 'preset_id_ungueltig');
         const [, herkunft, geraet, slug] = /^(werk|nutzer):([^/]+)\/(.+)$/.exec(d.id)!;
         const preset = speicher.lies(pruefeHerkunft(herkunft), geraet, slug);
         // graph_laden: true is the caller's yes to load the preset's instrument (D28); anything else keeps the refusals graph_anders / kein_graph
-        const graphen = d.graph_laden === true ? (opt.graphen?.() ?? listeGraphen().graphen) : [];
-        const gegeben = { graphLaden: d.graph_laden === true, graphGibt: (n: string) => graphen.find((g) => g.name === n)?.art ?? null, graphLatenz: (n: string) => graphen.find((g) => g.name === n)?.latenz ?? 0 };
+        // a channel target also needs to know whether the graph is an effect (a console place takes those, with or without the flag)
+        const graphen = d.graph_laden === true || (d.ziel as Ziel | undefined)?.art === 'kanal' ? (opt.graphen?.() ?? listeGraphen().graphen) : [];
+        const gegeben = { graphLaden: d.graph_laden === true, graphGibt: (n: string) => graphen.find((g) => g.name === n)?.art ?? null, graphLatenz: (n: string) => graphen.find((g) => g.name === n)?.latenz ?? 0,
+          graphVon: opt.graphVon };
         // D30: the host loads a file, so the state goes into the Surge library first (named by preset and state, never overwritten by another)
         const klang = preset.geraet === SURGE_GERAET ? legeKlang(opt.klaenge?.() ?? eigeneOrdner(), slug, speicher.zustandVon(pruefeHerkunft(herkunft), preset)) : undefined;
         return json(a, 200, planeAnwendung({ ...preset, id: d.id, ...(klang ? { klang } : {}) }, d.ziel as Ziel, opt.projekt?.() ?? null, typeof (d.ziel as Ziel & { kanal?: string })?.kanal === 'string' ? opt.graphVon?.((d.ziel as { kanal: string }).kanal) : undefined, gegeben));

@@ -3,6 +3,7 @@ import { effektKachel, rackTeile, masterTeile } from './stages.js';
 import { pdcRechnen, msText, streifenText, latenzZeile } from '../production/pdc.js';
 import { returnListe, sendWert, gruppenStreifenFolge, gruppenKette, gruppenEltern, ausgangWert } from '../production/routing.js';
 import { geraetText } from '../seq_field.js';
+import { deviceShort } from '../device_names.js';
 
 const SEND_AUS_DB = -60;   // a send at or below this level counts as off
 
@@ -76,7 +77,7 @@ export function dockModell(p, { zuege, kurz = produktionKurz, schalter = {}, hos
     ...gruppen.map((g) => ({ kurz: g.kurz, strang: gruppeVon.get(g.id) }))];
   const effekte = wirken.map((r) => {
     const teile = rackTeile(r), haupt = teile[0] ?? null;
-    const hauptText = !haupt ? '' : haupt.teil === 'hall' ? 'Hall' : haupt.art === 'bk' ? String((r.inserts ?? []).find((i) => i.id === haupt.teil)?.graph ?? haupt.text) : haupt.text;
+    const hauptText = !haupt ? '' : haupt.teil === 'hall' ? 'Hall' : haupt.art === 'bk' ? deviceShort((r.inserts ?? []).find((i) => i.id === haupt.teil)?.graph ?? haupt.text) : haupt.text;
     return { art: 'ret', id: r.id, nr: r.nr, kurz: kurz(p, r.id), name: r.name, farbe: r.farbe ?? '', teile, haupt, hauptText,
       von: r.loopdeck ? ['L'] :sender.filter((x) => sendWert(x.strang, r.id) > SEND_AUS_DB).map((x) => x.kurz),
       fader_db: r.fader_db, pan: r.pan, mute: r.mute, solo: r.solo, pre: r.pre, latenz: latenzVon(pdc, r.id) };

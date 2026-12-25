@@ -145,9 +145,10 @@ def test_werte_listen_der_container():
     assert w["fx_kanal_12"]["liste"] == c + ["master"]
     assert w["fx_kanal_3"]["liste"] == c
     assert w["fx_kanal"]["liste"] == c + ["master"]
-    assert w["graph_kanal"]["liste"] == c + ["fx/3", "fx/4", "master"]
+    slots = [f"{p}.{n}" for p in c + ["master"] for n in (2, 3, 4)]   # the further slots of the effect chains
+    assert w["graph_kanal"]["liste"] == c + ["fx/3", "fx/4", "master"] + slots
     assert w["graph_platz"]["liste"] == c + ["fx/3", "fx/4", "master", "strom/2", "strom/3", "strom/5", "strom/6",
-                                              "strom/7", "strom/9", "strom/10"]
+                                              "strom/7", "strom/9", "strom/10"] + slots
 
 
 def test_rec_codes_nennen_container_eingaenge():

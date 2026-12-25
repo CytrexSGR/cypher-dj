@@ -1,0 +1,168 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "glide-sub"
+ },
+ "title": "Glide Sub",
+ "akzent": "orange",
+ "layout": {
+  "rows": [
+   [
+    "body",
+    "dirt",
+    "shape"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "body",
+   "title": "BASS",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "drop",
+     "type": "knob",
+     "label": "Drop",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "unit": "st",
+     "default": 0.5
+    },
+    {
+     "id": "click",
+     "type": "knob",
+     "label": "Click",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "length",
+     "type": "knob",
+     "label": "Length",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "glide",
+     "type": "knob",
+     "label": "Glide",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "ms",
+     "default": 0.0
+    },
+    {
+     "id": "body-n",
+     "type": "label",
+     "span": 2,
+     "text": "Glide up: hold new note to slide"
+    }
+   ]
+  },
+  {
+   "id": "dirt",
+   "title": "DIRT + OUT",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "harmonics",
+     "type": "knob",
+     "label": "Harmonics",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "tone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "hz",
+     "default": 0.6069
+    },
+    {
+     "id": "level",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "shape",
+   "title": "SHAPE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "hold",
+     "type": "knob",
+     "label": "Hold",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "drop-time",
+     "type": "knob",
+     "label": "Drop Time",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "ms",
+     "default": 0.5472
+    },
+    {
+     "id": "release",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "ms",
+     "default": 0.4324
+    },
+    {
+     "id": "velocity",
+     "type": "knob",
+     "label": "Velocity",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "percent",
+     "default": 0.6
+    }
+   ]
+  }
+ ]
+}

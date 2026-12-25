@@ -7,14 +7,15 @@
 //   indices into Raster.spuren / Raster rows. 'eine': one note column (`spalte`, with the sub-column `unterspalte` the cursor was in)
 //   or, when `unterspalte` is 'fx', one effect column (`fxspalte`), of one track. 'spur': every column of the tracks spur_von..spur_bis.
 //   'alle': every track of the section.
-// Ablage = { zeilen, spalten, spuren: [{ noten: [{ spalte, zeile, ton, vel, laenge, versatz?, chance?, wdh?, platz? }], knoepfe: [{ zeile, knopf, wert }] }] }
-//   one entry per copied track (relative to the first), rows relative to the first copied row; `spalte` is the note column index
-//   (relative to the copied column for 'eine'); `wert` is the knob value byte 00..FF (D6).
+// Ablage = { zeilen, spalten, spuren: [{ noten: [{ spalte, zeile, ton, vel, laenge, versatz?, chance?, wdh?, platz? }], knoepfe: [{ zeile, knopf, wert }],
+//   fx: [{ zeile, spalte, code, wert }] }] }
+//   one entry per copied track (relative to the first), rows relative to the first copied row; `spalte` is the note column index or, in `fx`,
+//   the effect column (relative to the copied column for 'eine'); the `wert` of a knob is its value byte 00..FF (D6).
 // Cursor (as in task 1's statusText) = { spur, spalte, zeile, unterspalte, fxspalte? }.
 // Ort (a write position, as task 4) = { abschnitt_id, spur_id, spalte, zeile, unterspalte, fxspalte? }.
 
-import { projiziere, klingStart, tonName, byteZuWert } from './grid_model.js';
-import { SCHLEIFENKOPIE } from './eingabe.js';
+import { projiziere, klingStart, tonName, byteZuWert, FX_MAX_SPALTE } from './grid_model.js';
+import { SCHLEIFENKOPIE, clipUeber, fxImFeld, fxBefehle, fxLoeschen } from './eingabe.js';
 
 const EPS = 1e-9;
 const rund = (x) => Math.round(x * 1e9) / 1e9;
@@ -83,7 +84,7 @@ function zellen(raster, a) {
 export function kopiere(p, auswahl) {
   const raster = raster_von(p, auswahl.abschnitt_id);
   const eine = auswahl.spalten === 'eine';
-  const spuren = Array.from({ length: auswahl.spur_bis - auswahl.spur_von + 1 }, () => ({ noten: [], knoepfe: [] }));
+  const spuren = Array.from({ length: auswahl.spur_bis - auswahl.spur_von + 1 }, () => ({ noten: [], knoepfe: [], fx: [] }));
   for (const { si, art, c, z, zelle } of zellen(raster, auswahl)) {
     const t = spuren[si - auswahl.spur_von], zeile = z - auswahl.zeile_von;
     if (art === 'note' && zelle.note) {
@@ -93,6 +94,7 @@ export function kopiere(p, auswahl) {
         ...(n.wdh !== undefined ? { wdh: n.wdh } : {}),
         ...(n.platz !== undefined ? { platz: n.platz } : {}) });
     } else if (art === 'fx' && zelle.knopf !== undefined) t.knoepfe.push({ zeile, knopf: zelle.knopf, wert: zelle.wert });
+    else if (art === 'fx' && zelle.code !== undefined) t.fx.push({ zeile, spalte: eine ? 0 : c, code: zelle.code, wert: zelle.wert });
   }
   for (const t of spuren) {
     t.noten.sort((a, b) => a.zeile - b.zeile || a.spalte - b.spalte);
@@ -100,7 +102,8 @@ export function kopiere(p, auswahl) {
   }
   return { zeilen: auswahl.zeile_bis - auswahl.zeile_von + 1, spalten: auswahl.spalten, spuren };
 }
-const ablage_leer = (a) => !a || !(a.spuren ?? []).some((t) => t.noten.length > 0 || t.knoepfe.length > 0);
+const spur_leer = (t) => t.noten.length === 0 && t.knoepfe.length === 0 && (t.fx?.length ?? 0) === 0;
+const ablage_leer = (a) => !a || !(a.spuren ?? []).some((t) => !spur_leer(t));
 
 // --- writing: notes of one track -----------------------------------------------------------------------------------------------------------------
 // loesche: Map(note id -> clip id). neu: [{ sp (note column index), abs (written beat), ton, vel, laenge (wanted), versatz?, chance?, wdh?, platz? }].
@@ -223,6 +226,29 @@ function knopf_plan(p, raster) {
   };
 }
 
+// --- writing: effect commands of one track ---------------------------------------------------------------------------------------------------------
+// pasted: [{ spalte, zeile, code, wert }] at their target column and row. An entry replaces what stands in its cell. Where no clip covers the row,
+// it goes into the clip the pasted notes make (`neuClip`, their clip_neu, which starts with the section).
+function fx_einfuegen(p, raster, si, eingefuegt, neuClip) {
+  const spur = p.spuren.find((s) => s.id === raster.spuren[si].spur_id);
+  const eintraege = [];
+  for (const q of eingefuegt) {
+    const abs = raster.abschnitt.von_beat + q.zeile / raster.lpb;
+    const clip = clipUeber(spur, abs);
+    if (clip?.fehler) return clip;
+    const eintrag = { spalte: q.spalte, code: q.code, wert: q.wert };
+    if (!clip) {
+      if (!neuClip) return fehler(KEIN_CLIP);
+      (neuClip.fx ??= []).push({ beat: rund(abs - neuClip.start_beat), ...eintrag });
+      continue;
+    }
+    const beat = rund(abs - clip.start_beat);
+    const alt = fxImFeld({ spur, ab: raster.abschnitt, lpb: raster.lpb, zeile: q.zeile }, q.spalte);
+    eintraege.push(...fxLoeschen(alt.filter((x) => x.clip !== clip || Math.abs(x.e.beat - beat) > EPS)), { clip, eintrag: { beat, ...eintrag } });
+  }
+  return { befehle: fxBefehle(eintraege) };
+}
+
 // --- paste ---------------------------------------------------------------------------------------------------------------------------------------
 // Overlay paste: empty clipboard cells leave the target alone, a pasted note replaces the note of its target cell. Notes keep their copied length
 // (cut at the next note of the column), their DLY and the fields CHN and RPT; they sit on row lines.
@@ -240,7 +266,7 @@ export function einsetzen(p, ort, ablage) {
   const befehle = [];
   for (let k = 0; k < ablage.spuren.length; k++) {
     const t = ablage.spuren[k], si = s0 + k, rs = raster.spuren[si];
-    if (t.noten.length === 0 && t.knoepfe.length === 0) continue;
+    if (spur_leer(t)) continue;
     if (rs.art === 'audio') return fehler(`Track ${rs.buchstabe} is an audio track: it holds no notes`);
     const loesche = new Map(), neu = [];
     for (const n of t.noten) {
@@ -253,12 +279,22 @@ export function einsetzen(p, ort, ablage) {
         ...(n.wdh !== undefined ? { wdh: n.wdh } : {}),
         ...(n.platz !== undefined ? { platz: n.platz } : {}) });
     }
+    let neuClip = null;
     if (neu.length > 0) {
       const r = schreibe_noten(p, raster, si, loesche, neu);
       if (r.fehler) return r;
       befehle.push(...r.befehle);
+      neuClip = r.befehle.find((b) => b.befehl === 'clip_neu') ?? null;
     }
     for (const q of t.knoepfe) { const f = plan.setze(si, q.knopf, z0 + q.zeile, q.wert); if (f) return f; }
+    const basisFx = ablage.spalten === 'eine' ? (ort.fxspalte ?? 0) : 0;
+    const fx = (t.fx ?? []).map((q) => ({ ...q, spalte: basisFx + q.spalte, zeile: z0 + q.zeile }));
+    if (fx.some((q) => q.spalte > FX_MAX_SPALTE)) return fehler('Effect commands stand in the first four effect columns');
+    if (fx.length > 0) {
+      const r = fx_einfuegen(p, raster, si, fx, neuClip);
+      if (r.fehler) return r;
+      befehle.push(...r.befehle);
+    }
   }
   befehle.push(...plan.befehle());
   return befehle.length === 0 ? null : { label: 'Paste', befehle };
@@ -278,21 +314,43 @@ function nur_wiederholung(p, raster, gewaehlt) {
 }
 const gewaehlte_noten = (raster, a) => zellen(raster, a).filter((x) => x.art === 'note' && x.zelle.note).map((x) => ({ si: x.si, z: x.z, note: x.zelle.note }));
 
-// the commands that remove every note and knob point of a selection, or { fehler }
+// the same rule for effect commands: a command in a repeated loop copy is the source command itself
+function nur_wiederholung_fx(p, raster, gewaehlt) {
+  const alle = new Set(), quelle = new Set();
+  for (const { si, c, z } of gewaehlt) {
+    const abs = raster.abschnitt.von_beat + z / raster.lpb;
+    const clip = p.spuren.find((s) => s.id === raster.spuren[si].spur_id).clips
+      .find((x) => x.art === 'midi' && abs >= x.start_beat - EPS && abs < x.start_beat + x.laenge_beats - EPS);
+    if (clip?.loop_beats == null) continue;
+    const rel = abs - clip.start_beat;
+    const k = `${clip.id}|${c}|${rund((rel + EPS) % clip.loop_beats)}`;
+    alle.add(k);
+    if (rel < clip.loop_beats - EPS) quelle.add(k);
+  }
+  return quelle.size < alle.size ? fehler(SCHLEIFENKOPIE) : null;
+}
+
+// the commands that remove every note, knob point and effect command of a selection, or { fehler }
 function loesch_befehle(p, raster, auswahl) {
-  const nein = nur_wiederholung(p, raster, gewaehlte_noten(raster, auswahl));
+  const gewaehlt = zellen(raster, auswahl);
+  const nein = nur_wiederholung(p, raster, gewaehlte_noten(raster, auswahl))
+    ?? nur_wiederholung_fx(p, raster, gewaehlt.filter((x) => x.art === 'fx' && x.zelle.code !== undefined));
   if (nein) return nein;
-  const befehle = [];
+  const befehle = [], fxWeg = [];
   const plan = knopf_plan(p, raster);
   const proSpur = new Map();
-  for (const { si, art, z, zelle } of zellen(raster, auswahl)) {
+  for (const { si, art, c, z, zelle } of gewaehlt) {
     if (art === 'note' && zelle.note) {
       if (!proSpur.has(si)) proSpur.set(si, new Map());
       proSpur.get(si).set(zelle.note.id, zelle.note.clip_id);
     } else if (art === 'fx' && zelle.knopf !== undefined) plan.entferne(si, zelle.knopf, z);
+    else if (art === 'fx' && zelle.code !== undefined) {
+      const spur = p.spuren.find((s) => s.id === raster.spuren[si].spur_id);
+      fxWeg.push(...fxLoeschen(fxImFeld({ spur, ab: raster.abschnitt, lpb: raster.lpb, zeile: z }, c)));
+    }
   }
   for (const [si, loesche] of proSpur) befehle.push(...schreibe_noten(p, raster, si, loesche, []).befehle);
-  befehle.push(...plan.befehle());
+  befehle.push(...plan.befehle(), ...fxBefehle(fxWeg));
   return befehle;
 }
 

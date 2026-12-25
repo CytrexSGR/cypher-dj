@@ -209,8 +209,8 @@ test('platz_setzen handles maschine: a parked machine comes back by gruppe_id, n
 
 test('every command has an undo label', () => {
   assert.deepEqual(Object.keys(MASCHINE_LABEL).sort(),
-    ['maschine_aendern', 'maschine_einheit_neu', 'maschine_klang', 'maschine_leeren', 'maschine_midi_herein', 'maschine_mutiere', 'maschine_neu',
-      'maschine_noten_setzen', 'maschine_zelle_setzen', 'maschine_zufall']);
+    ['maschine_aendern', 'maschine_duck', 'maschine_einheit_neu', 'maschine_klang', 'maschine_leeren', 'maschine_midi_herein', 'maschine_mutiere', 'maschine_neu',
+      'maschine_noten_setzen', 'maschine_spur_neu', 'maschine_spur_tauschen', 'maschine_spur_weg', 'maschine_spur_zurueck', 'maschine_zelle_setzen', 'maschine_zufall']);
   assert.equal(MASCHINE_LABEL.maschine_einheit_neu, 'Add unit');
   assert.equal(MASCHINE_LABEL.maschine_noten_setzen, 'Edit pattern notes');
 });
@@ -300,10 +300,11 @@ test('free box with an RB-338 unit and two TAKT voices', (t) => {
 });
 
 test('free box refusals', () => {
-  for (const spurenArg of [[], Array.from({ length: 17 }, () => 'rb338'), ['kit:x'], ['bk:takt-stimme', 'surge'], 'rb338', [3]]) {
+  for (const spurenArg of [Array.from({ length: 17 }, () => 'rb338'), ['kit:x'], ['bk:takt-stimme', 'surge'], 'rb338', [3]]) {
     assert.equal(fehler(live(), { befehl: 'maschine_neu', platz: 1, typ: 'frei', spuren: spurenArg }).grund, 'argument_ungueltig', JSON.stringify(spurenArg));
   }
-  assert.equal(fehler(live(), { befehl: 'maschine_neu', platz: 1, typ: 'frei' }).grund, 'argument_ungueltig');
+  // an empty free box: tracks are added one by one
+  assert.deepEqual(spuren(lauf(live(), { befehl: 'maschine_neu', platz: 1, typ: 'frei' })), []);
   const e = fehler(live(), { befehl: 'maschine_neu', platz: 1, typ: 'takt16', spuren: ['rb338'] });
   assert.deepEqual([e.grund, e.detail], ['argument_ungueltig', 'spuren: only a free box takes a track list']);
   assert.match(fehler(live(), { befehl: 'maschine_neu', platz: 1, typ: 'frei', spuren: ['kit:x'] }).detail, /a kit track cannot play machine cells yet/);
@@ -319,7 +320,7 @@ test('free box refusals', () => {
   // 17 tracks in a free group: refused by the model
   const v = kopie(lauf(live(), { befehl: 'maschine_neu', platz: 1, typ: 'frei', spuren: Array.from({ length: 16 }, () => 'rb338') }));
   v.spuren.push({ ...kopie(v.spuren.at(-1)), id: 'extra17', nr: 99, name: 'M1.17' });
-  assert.match(JSON.stringify(pruefeProjekt(v)), /1 to 16 member tracks/);
+  assert.match(JSON.stringify(pruefeProjekt(v)), /at most 16 member tracks/);
 });
 
 test('free box counts its bk tracks', () => {
@@ -344,4 +345,25 @@ test('stored rb338 and takt16 projects still pass', () => {
   assert.ok('projekt' in u, JSON.stringify(u));
   assert.deepEqual(u.projekt.gruppen.filter((g) => g.maschine).map((g) => g.maschine.typ), ['rb338', 'takt16']);
   assert.equal(JSON.stringify(normalisiere(u.projekt), null, 1) + '\n', bytes, 'checking and saving changes nothing');
+});
+
+test("LIFE's keep-still switches stay with their track when a track leaves the box", (t) => {
+  const frei = lauf(live(), { befehl: 'maschine_neu', platz: 1, typ: 'frei', spuren: ['rb338', 'rb338', 'rb338'] });
+  const still = (off) => lauf(frei, { befehl: 'maschine_aendern', platz: 1, life: { amount: 80, off } });
+  const stillIds = (p) => (gruppeVon(p).maschine.life?.off ?? []).map((n) => spuren(p)[n - 1]?.id);
+  const [first, kick, hats] = spuren(frei).map((s) => s.id);
+  const weg = mitUndo(t, still([2]), { befehl: 'maschine_spur_weg', spur_id: first }).nachher;
+  assert.deepEqual([gruppeVon(weg).maschine.life.off, stillIds(weg)], [[1], [kick]], 'the kick is track 1 now and still keeps still');
+  const own = lauf(still([2]), { befehl: 'maschine_spur_weg', spur_id: kick });
+  assert.equal(gruppeVon(own).maschine.life.off, undefined, 'the switch leaves with its track');
+  // Delete track in the production and workbench views, then a new track
+  const last = lauf(still([3]), { befehl: 'spur_loeschen', spur_id: hats }, { befehl: 'maschine_spur_neu', platz: 1, geraet: 'rb338' });
+  assert.equal(gruppeVon(last).maschine.life.off, undefined, 'a new track does not inherit the switch of a removed one');
+  const other = lauf(still([2]), { befehl: 'spur_neu', art: 'audio', name: 'loose' });
+  const gone = lauf(other, { befehl: 'spur_loeschen', spur_id: other.spuren.at(-1).id });
+  assert.deepEqual(gruppeVon(gone).maschine.life, { amount: 80, off: [2] }, 'a track outside the box changes nothing');
+  // a setting that only held switches goes with the last of them, as when it is switched by hand
+  const only = lauf(frei, { befehl: 'maschine_aendern', platz: 1, life: { off: [2] } }, { befehl: 'maschine_spur_weg', spur_id: kick });
+  assert.equal(gruppeVon(only).maschine.life, undefined);
+  valide(only);
 });

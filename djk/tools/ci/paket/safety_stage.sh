@@ -15,6 +15,7 @@ VERSION=$(dpkg-deb -f "$NEW" Version) || { echo "safety_stage: not a .deb" >&2; 
 CI=${CDJ_CI_DIR:-$HOME/cypherdj-ci}
 RES=$(realpath -m "${2:-$CI/out/safety/stage-$VERSION}"); mkdir -p "$RES"
 export SSH_PORT=${SSH_PORT:-2224}
+say() { echo "$*"; }
 die() { echo "SETUP PROBLEM: $*"; echo "RESULT SETUP $*" > "$RES/verdict.txt"; exit 2; }
 # shellcheck disable=SC1091
 . "$HERE/vmlib.sh"

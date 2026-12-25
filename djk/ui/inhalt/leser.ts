@@ -44,6 +44,26 @@ export function dominanteTonart(u: Umschlag | null | undefined, dauer_s: number)
 }
 
 /**
+ * The key and tempo that his corrections give a track (merged `tonarten` and `tempo` lists; an entry of grade justiert or bestaetigt comes from a
+ * correction piece, producers cannot write these grades). A field without a correction is absent: what the caller had then stays.
+ * The key is the one that holds the longest, the tempo the median of the segments of the tempo map.
+ */
+export function korrigierteWerte(tonarten: Umschlag | null | undefined, tempo: Umschlag | null | undefined, dauer_s: number): { camelot?: string; bpm?: number } {
+  const hand = (g: unknown): boolean => g === 'justiert' || g === 'bestaetigt';
+  const aus: { camelot?: string; bpm?: number } = {};
+  const list = (tonarten?.eintraege ?? []) as Eintrag[];
+  const key = list.some((e) => hand(e.grad)) ? dominanteTonart(tonarten, dauer_s) : null;
+  if (key && hand(key.grad) && key.camelot) aus.camelot = key.camelot;
+  const map = (tempo?.eintraege ?? []) as Eintrag[];
+  if (map.some((e) => hand(e.grad))) {
+    const bpm = map.slice(1).map((e, i) => (60 * ((e.viertel as number) - (map[i].viertel as number))) / ((e.s as number) - (map[i].s as number)))
+      .filter((x) => Number.isFinite(x) && x > 0).sort((x, y) => x - y);
+    if (bpm.length) aus.bpm = Math.round(((bpm[(bpm.length - 1) >> 1] + bpm[bpm.length >> 1]) / 2) * 100) / 100;
+  }
+  return aus;
+}
+
+/**
  * The warp's marker map from a merged `beats` list (D3): `[s, k - k1]` with `k1` the index of the first `eins` beat, so beats before bar one count
  * negative. Null for fewer than two beats or no `eins`. `eins_unsicher` is false when the first `eins` beat comes from a correction piece
  * (grade justiert or bestaetigt), else it is `konf < 0.5` of that beat (no `konf` counts as unsure).

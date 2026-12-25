@@ -290,6 +290,10 @@ test('round trip: collect, export, import gives a new slug with the same clips, 
   const zwei = await importiereProjektZip(x.zip, { projekte: x.projekte, ...x.o });
   assert.equal(zwei.slug, 'song-2', 'a second import claims the next slug');
   assert.deepEqual(x.projekte.liste().map((e) => e.slug).sort(), ['song', 'song-2']);
+  const name = x.projekte.lies('song').name;
+  assert.equal(x.projekte.lies('song-2').name, `${name} 2`, 'the lists show names: the copy has its own');
+  const drei = await importiereProjektZip(x.zip, { projekte: x.projekte, ...x.o });
+  assert.deepEqual([drei.slug, x.projekte.lies(drei.slug).name], ['song-3', `${name} 3`]);
 });
 
 test('import resets freeze to null on a track that had one', async (t) => {
@@ -547,4 +551,33 @@ test('import refuses an audio file whose real sha differs from the one project.j
   // a decoy with the same sha8 next to the right file is refused too
   const mix = schreibeZip(path.join(x.d, 'mix.zip'), { ...e, [`audio/kick-${SHA.slice(0, 8)}.wav`]: 'kick-bytes', [`audio/aaa-${SHA.slice(0, 8)}.wav`]: 'decoy' });
   await assert.rejects(importiereProjektZip(mix, { projekte: x.projekte, ...x.o }), (f) => f.grund === 'audio_sha_falsch');
+});
+
+test('route: an export cancelled while the server is still zipping leaves no temp folder behind', async (t) => {
+  const { d } = aufbau(t);
+  const b = baueProjekt(d, { freeze: false });
+  const kitsOrdner = path.join(d, 'kits-route');
+  schreibeKit(path.join(kitsOrdner, 'drums'));
+  const router = new Router();
+  let port = 0;
+  router.melde(portabelBereich({ log: () => {}, quelle: () => 'andreas' }, { offen: () => offenVon(b) },
+    { projekteWurzel: () => b.wurzel, quellPfad: () => null, kitsOrdner, port: () => port }));
+  const abbruch = new AbortController();
+  let fertig;
+  const handler = new Promise((ok) => { fertig = ok; });
+  // the response closes before the zip is written, as it does when the page drops the download: the handler starts after that 'close'
+  const server = http.createServer(async (q, a) => {
+    const url = new URL(q.url ?? '/', 'http://127.0.0.1');
+    const geschlossen = new Promise((ok) => a.once('close', ok));
+    abbruch.abort();
+    await geschlossen;
+    await router.finde(q.method ?? '', url.pathname).handler(q, a, url);
+    fertig();
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  port = server.address().port;
+  t.after(() => server.close());
+  await assert.rejects(fetch(`http://127.0.0.1:${port}/proj/export_zip?slug=${b.slug}`, { signal: abbruch.signal }));
+  await handler;
+  assert.deepEqual(wurzelListe(b.wurzel), [b.slug]);
 });

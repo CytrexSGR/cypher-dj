@@ -23,7 +23,7 @@ def kennlinie():
           {"von": "attack.aus", "nach": "q.attack"}, {"von": "release.aus", "nach": "q.release"},
           {"von": "daempf_max.aus", "nach": "q.daempf_max"}, {"von": "gain_max.aus", "nach": "q.gain_max"},
           {"von": "q.l", "nach": "aus.l"}, {"von": "q.r", "nach": "aus.r"}]
-    p = panel("fx-kennlinie", "Cypher Kennlinie", [["kurve", "zeit", "grenzen"]], [
+    p = panel("fx-kennlinie", "Cypher Waveshaper", [["kurve", "zeit", "grenzen"]], [
         {"id": "kurve", "title": "CURVE", "cols": 2, "controls": [
          knob("funktion", "Function", 1, "raw", einheitlos=True), knob("schwelle", "Threshold", 2, "db")]},
         {"id": "zeit", "title": "TIME", "cols": 2, "controls": [knob("attack", "Attack", 3, "ms"), knob("release", "Release", 4, "ms")]},

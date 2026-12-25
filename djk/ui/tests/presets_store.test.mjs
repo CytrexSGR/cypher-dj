@@ -89,8 +89,8 @@ test('description: required on save, checked against the vocabulary, family must
   const ein = { name: 'D', geraet: 'komp', werte: KOMP };
   const fehler = (e) => { try { s.speichereRoh(e); return null; } catch (x) { assert.ok(x instanceof PresetFehler && x.code === 400 && x.fehler === 'beschreibung_ungueltig', x.message); return x; } };
   assert.equal(fehler(ein).details[0].feld, 'beschreibung');
-  const x = fehler({ ...ein, beschreibung: { ...BESCHR.effekt, charakter: ['fat'], genre: ['schranz'] } });
-  assert.deepEqual(x.details.map((d) => `${d.feld}:${d.code}:${d.wert}`), ['charakter:unbekanntes_wort:fat', 'genre:unbekanntes_wort:schranz']);
+  const x = fehler({ ...ein, beschreibung: { ...BESCHR.effekt, charakter: ['fat'], genre: ['polka'] } });
+  assert.deepEqual(x.details.map((d) => `${d.feld}:${d.code}:${d.wert}`), ['charakter:unbekanntes_wort:fat', 'genre:unbekanntes_wort:polka']);
   assert.ok(x.details[0].erlaubt.includes('thick'), 'the allowed words come with the error');
   assert.match(x.text, /charakter: unbekanntes_wort \("fat"\) allowed: warm/);
   const f = fehler({ ...ein, beschreibung: BESCHR.instrument });

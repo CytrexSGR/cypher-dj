@@ -82,6 +82,15 @@ LS=$(grep '^ExecStart=/' "$O/v/cypherdj-leitstand.service.d/betrieb.conf" 2>/dev
   && [[ "$OF" == *"--leitstand-ws 56200"* ]] && [[ "$LS" == *"--kern-port 56170"* ]] && [[ "$LS" == *"--kern-konfig $O/kern.toml"* ]]
 pruef $? "A3 Weitergabe udp_port/arbeitsbestand: Rückgabe $R | $OF | $LS"
 
+# A2b a home folder with an umlaut or a blank: the default config files need not exist, and an umlaut path may hold one
+for h in jürgen "with blank"; do
+  mkdir -p "$O/$h"; rm -rf "$O/v"; HOME="$O/$h" lauf "$O/a2b.txt" "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+  pruef $([ "$R" = 0 ]; echo $?) "A2b home '$h' without a config file: Rückgabe $R: $(head -1 "$O/a2b.txt")"
+done
+mkdir -p "$O/jürgen/.config/cypherdj-i"; cp "$DJK/config/kern.toml" "$O/jürgen/.config/cypherdj-i/kern.toml"
+rm -rf "$O/v"; HOME="$O/jürgen" lauf "$O/a2b.txt" "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+pruef $([ "$R" = 0 ]; echo $?) "A2b home with an umlaut and its own kern.toml: Rückgabe $R: $(head -1 "$O/a2b.txt")"
+
 # A4 Prüfmodus als Vorgabe
 rm -rf "$O/v"; lauf "$O/a4.txt" "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
 K1=$(grep '^ExecStart=/' "$O/v/cypherdj-kern.service.d/betrieb.conf" 2>/dev/null)

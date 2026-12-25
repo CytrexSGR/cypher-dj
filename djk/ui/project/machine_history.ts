@@ -4,6 +4,8 @@
 // Nothing here touches the project: the area keeps these runs in a side file (not project data, no undo, not exported).
 
 import type { Abschnitt } from './machine_arrangement.ts';   // one window of the arrangement (D4), defined once there
+import type { MaschinenZelle } from './model_types.ts';
+import { lifeFault, type LifeState } from './machine_life.ts';
 import { pultPlaces } from '../../contract/pult.ts';
 
 export const MAX_LAEUFE = 16;
@@ -11,7 +13,34 @@ export const MAX_STARTS = 64;
 
 export type VerlaufEintrag = { muster: number; ab_beat: number };
 export type VerlaufFill = { an: 0 | 1; beat: number };
-export type Lauf = { start_beat: number; eintraege: VerlaufEintrag[]; fill: VerlaufFill[]; stopp_beat?: number };
+/** The LIFE setting from `beat` on (with what AGAIN held); null = the stored patterns play. */
+export type VerlaufLife = { beat: number; state: LifeState | null };
+/** The cells of pattern `muster`, in machine order, as they were until `bis_beat`: a living run keeps what KEEP, an undo or a hand replaced. */
+export type VerlaufRow = { muster: number; bis_beat: number; zellen: (MaschinenZelle | null)[] };
+export type Lauf = { start_beat: number; eintraege: VerlaufEintrag[]; fill: VerlaufFill[]; stopp_beat?: number; life?: VerlaufLife[];
+  rows?: VerlaufRow[] };
+export const MAX_LIFE = 256;
+export const MAX_ROWS = 64;
+
+/** The open run with the cells of `row` remembered. A run that never lived keeps the stored cells, as before LIFE. */
+export function rowEintrag(laeufe: readonly Lauf[], row: VerlaufRow): Lauf[] {
+  const l = laeufe.map((x) => ({ ...x }));
+  const letzter = l.at(-1);
+  if (offen(letzter) && letzter.life) letzter.rows = [...(letzter.rows ?? []), row].slice(-MAX_ROWS);
+  return l;
+}
+
+/** The run with the setting `state` in force from `beat` on; unchanged when it already is. A run that never lived stays without the field. */
+export function lifeEintrag(laeufe: readonly Lauf[], state: LifeState | null, beat: number | null): Lauf[] {
+  const l = laeufe.map((x) => ({ ...x }));
+  const letzter = l.at(-1);
+  if (!offen(letzter) || (state === null && !letzter.life)) return l;
+  if (letzter.life && JSON.stringify(letzter.life.at(-1)!.state) === JSON.stringify(state)) return l;
+  // the first entry of a run holds from its launch
+  const at = letzter.life ? beat ?? letzter.start_beat : Math.min(beat ?? letzter.start_beat, letzter.start_beat);
+  letzter.life = [...(letzter.life ?? []), { beat: at, state }].slice(-MAX_LIFE);
+  return l;
+}
 
 const offen = (l: Lauf | undefined): l is Lauf => l !== undefined && l.stopp_beat === undefined;
 
@@ -81,7 +110,16 @@ export function laufZuAbschnitten(lauf: Lauf, masterBeats: (muster: number) => n
       const a = Math.max(f0, von), b = Math.min(f1, bis);
       if (b - a > 1e-9) fill.push([r9(a - von), r9(b - von)]);
     }
-    r.push({ muster: x.muster, beats: r9(bis - von), fill });
+    // LIFE as it was played: the setting in force at the window start and every change inside it, in window beats
+    let life: Abschnitt['life'];
+    if (lauf.life) {
+      const vor = [...lauf.life].reverse().find((q) => q.beat <= von + 1e-9);
+      life = [{ ab: 0, state: vor?.state ?? null },
+        ...lauf.life.filter((q) => q.beat > von + 1e-9 && q.beat < bis - 1e-9).map((q) => ({ ab: r9(q.beat - von), state: q.state }))];
+    }
+    const rows = (lauf.rows ?? []).filter((q) => q.muster === x.muster && q.bis_beat > von + 1e-9)
+      .sort((a, b) => a.bis_beat - b.bis_beat).map((q) => ({ bis: r9(q.bis_beat - von), zellen: q.zellen }));
+    r.push({ muster: x.muster, beats: r9(bis - von), fill, ...(life ? { life, ab_beat: von } : {}), ...(rows.length ? { rows } : {}) });
   });
   return r;
 }
@@ -94,7 +132,7 @@ const SCHLUESSEL: readonly string[] = Array.from({ length: pultPlaces }, (_, i) 
 export const leereDatei = (): VerlaufDatei => ({ schema: 2, plaetze: Object.fromEntries(SCHLUESSEL.map((k) => [k, []])) });
 
 const zahl = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
-function lauf(x: unknown): Lauf | null {
+function lauf(x: unknown, ganz: boolean): Lauf | null {
   if (x === null || typeof x !== 'object') return null;
   const o = x as Record<string, unknown>;
   if (!zahl(o.start_beat) || !Array.isArray(o.eintraege) || !Array.isArray(o.fill)) return null;
@@ -105,17 +143,36 @@ function lauf(x: unknown): Lauf | null {
     && zahl((f as VerlaufFill).beat))
     .map((f) => ({ an: f.an, beat: f.beat }));
   if (eintraege.length === 0) return null;
-  return { start_beat: o.start_beat, eintraege, fill, ...(zahl(o.stopp_beat) ? { stopp_beat: o.stopp_beat } : {}) };
+  const life = Array.isArray(o.life) ? o.life.flatMap(lifeLesen).slice(ganz ? 0 : -MAX_LIFE) : [];
+  const rows = Array.isArray(o.rows) ? o.rows.filter(rowGueltig).slice(ganz ? 0 : -MAX_ROWS) : [];
+  return { start_beat: o.start_beat, eintraege, fill, ...(zahl(o.stopp_beat) ? { stopp_beat: o.stopp_beat } : {}), ...(life.length ? { life } : {}),
+    ...(rows.length ? { rows } : {}) };
 }
-// Reads the parsed file leniently: whatever is not usable is dropped, never a refusal.
-export function leseDatei(roh: unknown): VerlaufDatei {
+const rowGueltig = (x: unknown): x is VerlaufRow => x !== null && typeof x === 'object' && Number.isInteger((x as VerlaufRow).muster)
+  && zahl((x as VerlaufRow).bis_beat) && Array.isArray((x as VerlaufRow).zellen)
+  && (x as VerlaufRow).zellen.every((z) => z === null || (typeof z === 'object' && Array.isArray(z.noten) && zahl(z.laenge_beats)));
+function lifeLesen(x: unknown): VerlaufLife[] {
+  if (x === null || typeof x !== 'object') return [];
+  const { beat, state } = x as { beat?: unknown; state?: unknown };
+  if (!zahl(beat)) return [];
+  if (state === null) return [{ beat, state: null }];
+  if (typeof state !== 'object') return [];
+  const { hold, ...stored } = state as { hold?: unknown };
+  if (lifeFault(stored)) return [];
+  const held = Array.isArray(hold) && hold.every((v) => v === null || (Number.isInteger(v) && (v as number) >= 0));
+  return [{ beat, state: { ...(stored as unknown as LifeState), ...(held ? { hold: hold as (number | null)[] } : {}) } }];
+}
+// Reads the parsed file leniently: whatever is not usable is dropped, never a refusal. `ganz`: no caps (the runs a set journal tells, not the side file).
+export function leseDatei(roh: unknown, ganz = false): VerlaufDatei {
   const d = leereDatei();
   if (roh === null || typeof roh !== 'object') return d;
   const pl = (roh as { plaetze?: unknown }).plaetze;
   if (pl === null || typeof pl !== 'object') return d;
   for (const k of SCHLUESSEL) {
     const a = (pl as Record<string, unknown>)[k];
-    if (Array.isArray(a)) d.plaetze[k] = kappe(a.flatMap((x) => { const l = lauf(x); return l ? [l] : []; }));
+    if (!Array.isArray(a)) continue;
+    const l = a.flatMap((x) => { const q = lauf(x, ganz); return q ? [q] : []; });
+    d.plaetze[k] = ganz ? l : kappe(l);
   }
   return d;
 }

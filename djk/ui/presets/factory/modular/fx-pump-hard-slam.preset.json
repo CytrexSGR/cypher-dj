@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "name": "Pump / hard slam",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-pump",
+ "werte": {
+  "knob1": 1.0,
+  "knob2": 0.5714,
+  "knob3": 0.85,
+  "knob4": 0.24,
+  "knob5": 0.5,
+  "knob6": 0.0,
+  "knob7": 0.3979,
+  "knob8": 1.0,
+  "knob9": 0.6667
+ },
+ "beschreibung": {
+  "art": "compressor",
+  "unterart": "sidechain",
+  "charakter": [
+   "aggressive",
+   "punchy",
+   "tight"
+  ],
+  "genre": [
+   "hardstyle",
+   "techno",
+   "hard_techno",
+   "schranz"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 5,
+  "text": "Full depth, stays down and rushes up late: stabs, noise and rumble slam against the beat at 150 and more."
+ },
+ "tags": [
+  "fx-pump"
+ ],
+ "notiz": "Set from the musical job and measured on rendered loops (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

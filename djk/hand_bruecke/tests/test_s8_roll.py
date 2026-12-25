@@ -160,3 +160,17 @@ def test_flux_posts_the_opposite_of_what_the_server_says_and_reports_back(monkey
 def test_the_map_has_no_row_the_play_grips_would_hit():
     rows = s8_fake.pult_rows()
     assert not [k for k in rows if k[0] == "note" and k[1] in (13, 14) and k[2] in (16, 18, 49)]
+
+
+def test_letting_the_older_of_two_sides_rolls_go_ends_that_roll():
+    g = desk(None)   # no live project: both sides show their own deck
+    g.tasten()
+    g.tasten("left_freeze")
+    g.tasten("left_freeze", "left_pad_1")
+    g.tasten("left_freeze", "left_pad_1", "right_freeze")
+    g.tasten("left_freeze", "left_pad_1", "right_freeze", "right_pad_2")
+    g.tasten("left_freeze", "right_freeze", "right_pad_2")   # the left pad first, the right roll is the newer one
+    g.tasten("right_freeze", "right_pad_2")
+    assert [c[1] for c in calls(g, "roll")] == [(1, 0.25), (2, 0.5), (1, 0)]
+    g.tasten()
+    assert [c[1] for c in calls(g, "roll")] == [(1, 0.25), (2, 0.5), (1, 0), (2, 0)]

@@ -3,6 +3,7 @@
 .bfx { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .bfx-top { display: flex; align-items: center; gap: 14px; }
 .bfx-head { margin-right: auto; font-size: 15px; letter-spacing: .08em; color: var(--fa, var(--text)); }
+.bfx-keys { display: flex; justify-content: flex-end; gap: 14px; margin-bottom: -2px; }
 .bfx-key { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--dim); }
 .bfx-key::before { content: ''; width: 10px; height: 10px; border-radius: 2px; }
 .bfx-key-computed::before { background: var(--fa, var(--text)); }

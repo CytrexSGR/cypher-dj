@@ -86,11 +86,14 @@ export function bindeSong(ctx) {
   const aktuell = () => liste_().find((a) => a.id === st.abschnitt_id) ?? null;
   const nummer = (n) => (st.zahlen === 'dec' ? String(n).padStart(2, '0') : n.toString(16).toUpperCase().padStart(2, '0'));
 
+  // the section whose value stands in a field: a typed value goes to it, also when FOLLOW has moved on while it was typed
+  const fuer = new Map();   // field -> section id
   function fuelleFelder(erzwinge = false) {
     const a = aktuell();
     const lpb = st.projekt ? trackerEinstellung(st.projekt).lpb : 4;
-    if (erzwinge || document.activeElement !== zeilenFeld) zeilenFeld.value = a ? String(Math.round(a.laenge_beats * lpb)) : '';
-    if (erzwinge || document.activeElement !== nameFeld) nameFeld.value = a?.name ?? '';
+    const schreibe = (f, wert) => { if (erzwinge || document.activeElement !== f) { f.value = wert; fuer.set(f, a?.id); } };
+    schreibe(zeilenFeld, a ? String(Math.round(a.laenge_beats * lpb)) : '');
+    schreibe(nameFeld, a?.name ?? '');
   }
 
   function zeichneListe() {
@@ -193,12 +196,13 @@ export function bindeSong(ctx) {
     const index = ids().indexOf(a.id);
     await aendereAbschnitt('Delete section', { befehl: 'abschnitt_loeschen', id: a.id }, (v, j) => { if (j.length < v.length && j.length) ctx.waehleAbschnitt(j[Math.min(index, j.length - 1)]); });
   }));
-  zeilenFeld.addEventListener('change', mitAbschnitt(async (a) => {
+  const mitFeldAbschnitt = (feldEl, f) => () => { const a = liste_().find((x) => x.id === fuer.get(feldEl)); if (a) return f(a); fuelleFelder(true); return undefined; };
+  zeilenFeld.addEventListener('change', mitFeldAbschnitt(zeilenFeld, async (a) => {
     const n = Number(String(zeilenFeld.value).trim());
     if (!Number.isInteger(n) || n < 1) { ctx.melde(SONG_TEXT.zeilenFalsch, true); fuelleFelder(true); return; }
     await aendereAbschnitt('Section length', { befehl: 'abschnitt_laenge', id: a.id, zeilen: n });
   }));
-  nameFeld.addEventListener('change', mitAbschnitt((a) => {
+  nameFeld.addEventListener('change', mitFeldAbschnitt(nameFeld, (a) => {
     const t = nameFeld.value.trim();
     return aendereAbschnitt('Rename section', { befehl: 'abschnitt_umbenennen', id: a.id, name: t === '' ? null : t });
   }));

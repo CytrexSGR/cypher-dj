@@ -242,6 +242,7 @@ bool bk_name_ok(const std::string& n);
 bool bk_knopf_ok(const std::string& k);
 bool hex64(const std::string& s);
 void lese_midi(const json& m, const std::string& wm, ArrMidiParam& p);
+void lese_extern(const json& x, const std::string& wx, ArrExtern& e);   // the object `ext` of a track with geraet "ext"
 
 }  // namespace wiedergabe_intern
 }  // namespace cdj

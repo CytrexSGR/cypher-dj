@@ -1,0 +1,174 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-shift-echo"
+ },
+ "title": "Shift Echo",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "echo",
+    "shift"
+   ],
+   [
+    "tone",
+    "out"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "echo",
+   "title": "ECHO",
+   "cols": 5,
+   "schema": "fx-shift-echo.echo",
+   "controls": [
+    {
+     "id": "time",
+     "type": "selector",
+     "label": "Time",
+     "bind": {
+      "param": "k1"
+     },
+     "options": [
+      "1/32",
+      "1/16",
+      "1/8",
+      "3/16",
+      "1/4",
+      "3/8",
+      "1/2"
+     ],
+     "default": 3,
+     "span": 4
+    },
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "shift",
+   "title": "SHIFT",
+   "cols": 4,
+   "schema": "fx-shift-echo.shift",
+   "controls": [
+    {
+     "id": "shift",
+     "type": "knob",
+     "label": "Shift",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "split",
+     "type": "knob",
+     "label": "Split",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "ring",
+     "type": "knob",
+     "label": "Ring",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "ringf",
+     "type": "knob",
+     "label": "Ring freq",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "hz",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "tone",
+   "title": "TONE",
+   "cols": 3,
+   "schema": "fx-shift-echo.tone",
+   "controls": [
+    {
+     "id": "lowcut",
+     "type": "knob",
+     "label": "Low cut",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "highcut",
+     "type": "knob",
+     "label": "High cut",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "out",
+   "title": "OUT",
+   "cols": 2,
+   "schema": "fx-shift-echo.out",
+   "controls": [
+    {
+     "id": "duck",
+     "type": "knob",
+     "label": "Duck",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

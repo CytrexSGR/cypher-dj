@@ -15,6 +15,10 @@ const ruhe = async () => { for (let i = 0; i < 12; i++) await new Promise((ok) =
 const WEG = { sends: 0, inserts: 0, master_inserts: 0, returns: 0, gruppen: 0, kettenautomation: 0, tonart: false, spuren_uebersprungen: [], gekuerzt: [] };
 const BERICHT = (w = {}) => ({ platz: 2, deck_neu: true, patterns: [1, 2, 3, 4].map((i) => ({ name: `P${i}`, spur_id: `s${i}`, quelle_spur: `q${i}` })), weggelassen: { ...WEG, ...w } });
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+const { bindeZuDj, zuDjVorab } = await import('../public/tracker/zu_dj.js');
+const { bindeKopf } = await import('../public/tracker/kopf.js');
+
 test('berichtText: one readable line, what was left out is counted', () => {
   assert.equal(berichtText(BERICHT()), 'loaded 4 patterns into SEQ 2');
   assert.equal(berichtText(BERICHT({ sends: 2, inserts: 1 })), 'loaded 4 patterns into SEQ 2 · left out: 2 sends, 1 insert');
@@ -108,8 +112,6 @@ test('the workbench knows the binder and app.js hands over the DJ view switch', 
 });
 
 // --- TO DJ: the tracker bar (task 24) -------------------------------------------------------------------------------------------
-const { bindeZuDj, zuDjVorab } = await import('../public/tracker/zu_dj.js');
-const { bindeKopf } = await import('../public/tracker/kopf.js');
 
 test('berichtText names the section; ladeModulInSeq and modulZuSeq pass the section id on, and only then', async () => {
   assert.equal(berichtText({ ...BERICHT(), abschnitt: { id: 'a2', nr: 1, von_beat: 16, laenge_beats: 16 } }), 'loaded 4 patterns of section 01 into SEQ 2');

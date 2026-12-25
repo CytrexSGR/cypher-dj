@@ -15,10 +15,12 @@ test('loopFxGraphen keeps low-latency effects, drops instruments, wet-only and s
   const liste = [e('fx-zzz', 'effekt', 0), e('inst-a', 'instrument', 0), e('fx-slow', 'effekt', 69), e('fx-delay-sync', 'effekt', 0),
     e('fx-crunch', 'effekt', 46), e('fx-remix', 'effekt', 0), e('fx-edge', 'effekt', 64), e('fx-over', 'effekt', 65)];
   assert.deepEqual(loopFxGraphen(liste), [
-    { name: 'fx-remix', kurz: 'REMIX', latenz: 0 }, { name: 'fx-crunch', kurz: 'CRUNCH', latenz: 46 },
-    { name: 'fx-edge', kurz: 'EDGE', latenz: 64 }, { name: 'fx-zzz', kurz: 'ZZZ', latenz: 0 }]);
+    { name: 'fx-remix', kurz: 'remix', latenz: 0 }, { name: 'fx-crunch', kurz: 'crunch', latenz: 46 },
+    { name: 'fx-edge', kurz: 'edge', latenz: 64 }, { name: 'fx-zzz', kurz: 'zzz', latenz: 0 }]);
 });
 
-test('kurz is the name without a leading fx-, cut to 6 characters, upper case', () => {
-  assert.deepEqual(loopFxGraphen([e('fx-flanger-long', 'effekt', 0), e('chorus', 'effekt', 0)]).map((g) => g.kurz), ['CHORUS', 'FLANGE']);
+test('kurz is the short title, whole; the effects after the two first ones are ordered by it', () => {
+  const t = (name, titel) => ({ ...e(name, 'effekt', 0), titel });
+  const aus = loopFxGraphen([t('fx-b', 'Cypher Chorus'), t('fx-a', 'Tape Dub'), t('fx-c', 'Cypher Spring Tank'), e('fx-own', 'effekt', 0)]);
+  assert.deepEqual(aus.map((g) => [g.name, g.kurz]), [['fx-b', 'Chorus'], ['fx-own', 'own'], ['fx-c', 'Spring Tank'], ['fx-a', 'Tape Dub']]);
 });

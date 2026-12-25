@@ -65,7 +65,7 @@ const taste = (text, titel, fn) => {
 export function baueGeraeteAbschnitt(host, dienste = {}) {
   const a = baueAbschnitt({ id: 'geraete', titel: 'INSTRUMENTS AND EFFECTS', offen: false });
   const kannPlatzieren = typeof host.aendere === 'function';
-  let katalog = null, achse = leseAchse(), suchText = '', zeigeAlle = false, koll = [], filter = 'alle', plugins = [], pfade = null, pluginsDa = true;
+  let katalog = null, achse = leseAchse(), suchText = '', alleText = '', zeigeAlle = false, koll = [], filter = 'alle', plugins = [], pfade = null, pluginsDa = true;   // alleText: "Search everything"
   try { filter = globalThis.localStorage?.getItem(FILTER_SPEICHER) || 'alle'; } catch { /* no storage: All */ }
 
   const teilG = el('div', 'b-geraete'), geraeteKopf = el('div', 'geraete-kopf'), geraeteSuche = el('input', 'geraete-suche'), achsKnoepfe = el('span', 'geraete-achse'), kopf = el('div', 'b-plugin-kopf'), stand = el('div', 'b-bib-stand'), plListe = el('ul', 'geraete-liste plugin-liste');
@@ -102,7 +102,7 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
     if (filter !== 'alle' && !koll.some((c) => c.slug === filter)) filter = 'alle';
     const keys = filter === 'alle' ? null : koll.find((c) => c.slug === filter)?.keys ?? new Set();
     teilG.innerHTML = filterHtml(koll, filter) + geraeteHtml(katalog, achse, { zeigen: keys ? (e) => keys.has(geraetKey(e)) : undefined, favoriten: favoriten(), stern: true,
-      suche: suchText, zeigeAlle, offen: offenLesen(achse), zuletzt: zuletztLesen() });
+      suche: `${alleText} ${suchText}`.trim(), zeigeAlle, offen: offenLesen(achse), zuletzt: zuletztLesen() });
     markiereAchse(achsKnoepfe, achse);
     if (!kannPlatzieren) for (const li of teilG.querySelectorAll?.('[data-geraet-i]') ?? []) { li.draggable = false; li.title = 'Open PRODUCTION to place devices'; }
   }
@@ -190,7 +190,13 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
       if (p.status === 'blockiert' && typeof p.id === 'string') li.append(taste('UNBLOCK', 'Try this plugin again at the next scan', (b) => aus(b, async () => { const x = await entsperre(host, p.id); if (x.status === 'ok') { host.melde('The plugin is tried again: scanning', false); await ladePlugins(); } return x; })));
       if (!kannPlatzieren && pluginNutzlast(p)) { li.draggable = false; li.title = 'Open PRODUCTION to place devices'; }
     });
+    filterePlugins();
   }
+  function filterePlugins() {
+    const woerter = alleText.toLowerCase().split(/\s+/).filter(Boolean);
+    for (const li of plListe.querySelectorAll?.('[data-plugin-i]') ?? []) li.classList.toggle('b-gefiltert', !woerter.every((w) => li.textContent.toLowerCase().includes(w)));
+  }
+  function filtere(text) { alleText = text.trim(); zeichneGeraete(); filterePlugins(); }
   let scanTimer = 0;
   async function ladePlugins() {
     const q = new URLSearchParams({ text: suche.value.trim(), art: '', format: format.value });
@@ -259,5 +265,5 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
     pfadKopf.hidden = pfadListe.hidden = pfadAdd.hidden = true;   // shown once the route answers
     await Promise.all([ladeKatalog(), ladePlugins(), ladePfade2()]);
   }
-  return { wurzel: a.wurzel, laden, ab: abAchse, get pluginsDa() { return pluginsDa; } };
+  return { wurzel: a.wurzel, laden, filtere, ab: abAchse, get pluginsDa() { return pluginsDa; } };
 }

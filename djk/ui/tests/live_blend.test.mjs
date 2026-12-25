@@ -229,3 +229,17 @@ test('greife on a stem without a new path writes nothing and logs kein_neuer_pfa
   assert.deepEqual(await z.fehl(() => z.bl.blende({ slot: 'A', stem: 'drums', wert: 0.5 }, 'andreas')), { code: 409, fehler: 'kein_neuer_pfad' });
   await assert.doesNotReject(async () => z.bl.greife('B', 'drums', 0.5), 'an empty place is logged, never thrown');
 });
+
+test('the abort of Cypher (abbrechen) ends a blend ramp of Cypher: the model keeps its value', async (t) => {
+  const z = await liveAufbau(t);
+  await z.exportiere('A');
+  await stemsUndPfade(z, z.gruppeVon(z.projekt(), 'A').id);
+  let abbrueche = 0;
+  z.ctx.abbruchZahl = () => abbrueche;
+  const revVor = z.projekt().rev;
+  z.uhr.beiPoll = async (n) => { if (n === 10) abbrueche++; };
+  assert.equal((await z.bl.blende({ slot: 'A', stem: 'drums', wert: 1, takte: 2 }, 'cypher')).code, 200);
+  await z.bl.fertig('A', 'drums');
+  assert.deepEqual([z.bl.stand().A.drums.zustand, z.bl.stand().A.drums.grund], ['abgebrochen', 'ki_abbruch']);
+  assert.equal(z.projekt().rev, revVor);
+});

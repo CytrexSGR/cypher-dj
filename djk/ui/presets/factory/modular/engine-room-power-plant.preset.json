@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "name": "Engine Room / Power Plant",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "engine-room",
+ "werte": {
+  "knob1": 0.9,
+  "knob2": 0.55,
+  "knob3": 0.12,
+  "knob4": 0.2,
+  "knob5": 0.2,
+  "knob6": 0.35,
+  "knob7": 0.3,
+  "knob8": 0.6,
+  "knob9": 0.7833,
+  "knob10": 0.7317,
+  "knob11": 0.2083
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "atmosphere",
+  "charakter": [
+   "thick",
+   "warm",
+   "deep"
+  ],
+  "genre": [
+   "techno",
+   "dnb"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 3,
+  "text": "A heavy hum with its own sub for the break with the kick out; turn Sub down when the kick is in."
+ },
+ "tags": [
+  "engine-room"
+ ],
+ "notiz": "Cypher Engine Room factory preset. Hold one low key; measured by render, not yet heard.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

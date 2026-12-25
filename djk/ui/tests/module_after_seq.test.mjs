@@ -160,7 +160,8 @@ test('TO DJ: a 16 beat section becomes one pattern per track carrying notes, slo
   const [lead, bass] = seqFolgen(projekt, seqGruppe(projekt, 2));
   assert.deepEqual(lead.clip.noten.map(({ id, ...r }) => r), [nt(0, 60, { platz: 5 }), nt(4, 62, { platz: 9, versatz: 10 }), nt(15.75, 64, { laenge: 0.25 })]);
   assert.deepEqual(lead.clip.fx, t.spuren[0].clips[1].fx);
-  assert.deepEqual(lead.clip.huellkurven[0].punkte, t.spuren[0].clips[1].huellkurven[0].punkte);
+  const [erster, ...weitere] = t.spuren[0].clips[1].huellkurven[0].punkte;          // the form of a first point says nothing: none is written
+  assert.deepEqual(lead.clip.huellkurven[0].punkte, [{ beat: erster.beat, wert: erster.wert }, ...weitere]);
   assert.equal(lead.clip.loop_beats, 16);
   assert.equal(bass.clip.noten.length, 2);
   assert.equal(bass.clip.fx, undefined);

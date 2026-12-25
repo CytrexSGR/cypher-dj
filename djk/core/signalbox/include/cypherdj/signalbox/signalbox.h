@@ -43,7 +43,18 @@ struct Griff {
   GriffArt art;
   float x;               // absolut: Stellung 0..1 (midi_roh); relativ: Änderung in Stellungs-Einheiten
   const Kurve* kurve;    // nullptr = Standard-Kurve des Reglers; sonst gültig bis nach dem prozess(), der den Griff anwendet
+  uint8_t herkunft = 0;  // absolut: the device the value comes from (below)
 };
+
+// The device behind an absolute grip. A control keeps ONE physical position, that of the device that sent last: the first absolute value of another device only
+// says where that one stands and leaves the value alone (two faders mapped to one control; the second one used to scale from the position of the first).
+constexpr uint8_t HERKUNFT_OHNE = 0;    // not said: counts as whoever sent last
+constexpr uint8_t HERKUNFT_SEITE = 1;   // /test/hand: the page
+constexpr uint8_t HERKUNFT_GESAGT = 2;  // state only: the position came from a position message (stellung), which names no device
+// A MIDI control: its input (0 hand_in, 1..8 midi_ein_1..8) and the channel (0..15) of its message.
+constexpr uint8_t herkunft_midi(int eingang, int kanal) { return static_cast<uint8_t>(16 + eingang * 16 + kanal); }
+// The first MIDI value after a position message counts as the device that was told only this close to the told position; further away it is another device.
+constexpr float GESAGT_NAH = 8.0f / 128;
 
 // Verlauf eines Reglers im letzten Zyklus: verlauf[i] ist der Wert am Sample s0 + i.
 struct Aenderung {
@@ -105,6 +116,12 @@ class Stellwerk {
 
   // ---- Ausgaben ----
   int aenderungen(const Aenderung** aus) const { *aus = aend_; return n_aend_; }
+  // Every accepted part that has not started yet: f(regler, ab_beat, nach). For a sender that must know a switch before its beat (external instruments, a scene's mutes).
+  template <class F>
+  void wartende(F&& f) const {
+    for (const Teil& t : teil_)
+      if (t.belegt && t.status == Status::angenommen) f(static_cast<int>(t.regler), t.ab_beat, t.nach);
+  }
   float wert(int regler) const { return reg_[regler].wert; }
   // F18 (Welle 2): Wert nach außen (Neustart-Zustand, Tasten-Umschalter, /e/regler, Prüfer-Sicht). Läuft eine
   // Hand-Schaltrampe (kill/*), ihr Ziel 0/1; sonst der Wert. Der Verlauf je Sample (aenderungen) trägt die Rampe.
@@ -162,6 +179,8 @@ class Stellwerk {
     Halter halter;
     float phys, anker, rel_summe;
     bool phys_bekannt;
+    uint8_t phys_herkunft;    // whose position phys is (HERKUNFT_*)
+    float stufen_x;           // stepped curves only: the unrounded position of the last applied grip
     double hand_beat;
     int16_t laufend;          // Index des laufenden Teils oder -1
     int16_t slot;             // Verlaufs-Slot in diesem Zyklus oder -1

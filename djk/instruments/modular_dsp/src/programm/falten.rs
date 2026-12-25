@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 /// A `regler` node taken out of the step list: its output slot and its value rule.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Gefaltet {
-    aus: usize,
+    pub(super) aus: usize,
     nr: usize,
     min: f32,
     max: f32,
@@ -87,6 +87,13 @@ impl<const N: usize> Kette<N> {
     }
 
     pub(crate) fn laenge(&self) -> usize { self.ops.len() }
+
+    /// The slots the folded steps write
+    pub(super) fn ausgaenge(&self) -> impl Iterator<Item = usize> + '_ {
+        self.ops.iter().map(|op| match *op {
+            FaltOp::Konst { aus, .. } | FaltOp::Mul { aus, .. } | FaltOp::Add { aus, .. } | FaltOp::Transponiere { aus, .. } | FaltOp::Wahl { aus, .. } => aus,
+        })
+    }
 
     pub(crate) fn auswertungen(&self) -> u64 { self.auswertungen }
 

@@ -5,6 +5,7 @@
 // Pure helpers (tested in tests/werkbank_mix.test.mjs). The knob, the send taper and the stage lists live in ../dock/.
 import { MAX_RETURNS } from '../production/limits.js';
 import { frei, ARTEN } from '../production/inserts.js';
+import { entryName, shortTitle } from '../device_names.js';
 import { DOCK_TEXT } from '../dock/dock.js';
 
 export const MIX_TEXT = {
@@ -28,36 +29,23 @@ const SCHNELL = [
   { text: 'Flanger', name: 'Flanger', graph: 'fx-flanger' },
   { text: 'Spring reverb', name: 'Spring', graph: 'fx-federhall' },
 ];
-// graph names are contract names and stay; the menu says in English what the German ones are
-const FX_NAMES = {
-  'fx-breite': 'Width', 'fx-chor-drei': 'Triple chorus', 'fx-diatonik-acht': 'Diatonic 8', 'fx-diatonik-vier': 'Diatonic 4', 'fx-drei-mikro': 'Three mics',
-  'fx-dynamik-wende': 'Dynamics turn', 'fx-eq-kerb': 'Notch EQ', 'fx-eq-pult': 'Desk EQ', 'fx-feder-physik': 'Spring (physical)', 'fx-federtank': 'Spring tank',
-  'fx-feinpitch': 'Fine pitch', 'fx-filter-regler': 'Filter knob', 'fx-filterstimmen': 'Filter voices', 'fx-hall-schimmer': 'Shimmer hall',
-  'fx-hall-stereoraum': 'Stereo room', 'fx-hall-typen': 'Hall types', 'fx-hall-weit': 'Wide hall', 'fx-hall-zerr': 'Dirty hall', 'fx-kanalzug': 'Channel strip',
-  'fx-kanalzug-gross': 'Channel strip large', 'fx-kennlinie': 'Waveshaper', 'fx-pitch-glatt': 'Pitch smooth', 'fx-pitch-glatt-dual': 'Pitch smooth dual',
-  'fx-pitch-roh': 'Pitch raw', 'fx-pitch-roh-dual': 'Pitch raw dual', 'fx-polaritaet': 'Polarity', 'fx-rueck-pitch': 'Reverse pitch', 'fx-rueckwaerts': 'Reverse',
-  'fx-werkbank': 'Workbench', 'fx-zeitausgleich': 'Time align', 'fx-zerrstufe': 'Distortion stage',
-  'fx-bandecho': 'Tape echo', 'fx-echo-achtel': 'Eighth echo', 'fx-filter-fahrt': 'Filter sweep', 'fx-flanger-klassik': 'Classic flanger',
-  'fx-folger-filter': 'Envelope filter', 'fx-formant-sprech': 'Talking formant', 'fx-kamm-metall': 'Metal comb', 'fx-ms20-schrei': 'Screaming filter',
-  'fx-phaser-klassik': 'Classic phaser', 'fx-roehre': 'Tube', 'fx-sem-fahrt': 'State filter sweep', 'fx-takt-pump': 'Beat pump', 'fx-wahl-filter': 'Filter select',
-  'space-kammer': 'Space chamber', 'space-platte': 'Space plate', 'space-raum': 'Space room',
-};
-const fxName = (graph) => { if (FX_NAMES[graph]) return FX_NAMES[graph]; const t = String(graph).replace(/^fx-/, '').replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
 /** The entries of "+ EFFECT": [{gruppe: true, text} | {text, befehl | null, grund?}]. befehl is null with the reason when the rack is full or (for a
  *  graph) no Baukasten effect stage is free in the project. */
 export function fxMenue(p, graphen) {
   const voll = (p?.returns?.length ?? 0) >= MAX_RETURNS, bkFrei = frei(p, 'bk') > 0;
-  const effekte = (graphen ?? []).filter((g) => g?.art === 'effekt' && typeof g.name === 'string').map((g) => g.name);
+  const liste = (graphen ?? []).filter((g) => g?.art === 'effekt' && typeof g.name === 'string');
+  const effekte = liste.map((g) => g.name);
   const eintrag = (text, name, graph, werte) => {
     if (voll) return { text, befehl: null, grund: MIX_TEXT.voll };
     if (graph && !bkFrei) return { text, befehl: null, grund: ARTEN.bk.voll };
     return { text, befehl: { befehl: 'return_neu', name, ...(graph ? { effekt: { graph, ...(werte ? { werte } : {}) } } : {}) } };
   };
   const schnell = SCHNELL.filter((e) => !e.graph || effekte.includes(e.graph));
-  const rest = effekte.filter((g) => !SCHNELL.some((e) => e.graph === g));
+  const rest = liste.filter((g) => !SCHNELL.some((e) => e.graph === g.name)).sort((a, b) => entryName(a).localeCompare(entryName(b)));
+  const zeile = (graph) => { const l = liste.find((g) => g.name === graph)?.card_line; return l ? { card_line: l } : {}; };   // line of the device card
   return [
-    ...schnell.map((e) => eintrag(e.text, e.name, e.graph, e.werte)),
+    ...schnell.map((e) => ({ ...eintrag(e.text, e.name, e.graph, e.werte), ...zeile(e.graph) })),
     ...(rest.length ? [{ gruppe: true, text: 'All effects' }] : []),
-    ...rest.map((g) => eintrag(fxName(g), fxName(g), g)),
+    ...rest.map((g) => ({ ...eintrag(entryName(g), shortTitle(entryName(g)), g.name), ...zeile(g.name) })),   // the return is named after the short title
   ];
 }

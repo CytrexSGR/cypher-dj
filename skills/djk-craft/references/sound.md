@@ -30,9 +30,14 @@ one thing: does the part carry the track without any colour?
 **When:** you add a track and must decide what kind of sound it gets.
 
 **Play:** pick by job, then search for it (`graphen {text: "..."}`, K19):
-- **kick:** a tuned sine with a fast pitch fall, or a kit sample (K14).
+- **kick:** a tuned sine with a fast pitch fall, or a kit sample (K14). Hard, hypnotic or dub house kick with its own rumble: graph
+  `rumble-kick` (presets from dull to clipped; `Rumble` and `Rumble tone` are the knobs to ride, `Tone` makes it dull or biting).
+- **rumble under a kick that already plays:** effect `fx-rumble` on its channel. **schranz wall from a percussion loop:** effect
+  `fx-press` on the drum bus, ride `Press`.
 - **sub:** sine or triangle, mono, one voice (K3). **mid bass:** saw or saw plus square through a low-pass (K4).
 - **pluck for a sequence:** short, filter envelope does the work (K5). **pad:** slow attack, long release (K7).
+- **wood, glass, bleep or tuned percussion sequence:** graph `ping` (FM, folder and low-pass gate). Write one note or two and vary
+  the velocity: soft hits are darker. Ride `Tone`, `Index` or `Decay` slowly.
 - **stab:** zero attack, short decay, velocity opens the filter (K8). **lead:** mono, one voice (K9).
 - **hats and percussion:** kit sounds on a kit track, not synth voices.
 
@@ -341,6 +346,11 @@ reads the exported file itself.
 
 **Pitfall:** a long tail that overlaps the next kick, or a kick tuned right next to the bass fundamental.
 
+**A bass line made of that drum:** `glide-sub` follows the note (C1 to C3 is its range). Glide starts at 0: every note drops in pitch
+and clicks. With Glide up, a note that starts while another is held, or exactly where it ends, slides there and does neither, so
+overlap the steps where the line should slide and leave a gap where it should hit again. Its presets start at the same loudness as other instruments, which is loud for a bass beside drums:
+set the channel by ear and check `spektrum`. Measured on renders, not heard yet.
+
 Source: Snoman 2025, techno kick: a kick synth starts from a sine of about 40 to 50 Hz with a positive pitch envelope, a fast
 amplitude attack and a slower decay that makes the body. The same book tunes a TR-808 kick to the key by ear against a held synth
 tone, then lengthens the decay (the weight rises) and compresses with a slow attack so the tail comes up, and so uses it as the bass.
@@ -367,7 +377,13 @@ energy between 300 Hz and 2 kHz. `pegel`: median far below maximum (tails). The 
 
 **Pitfall:** reverb and delay on a bass or sub, or a delay with no filter: the lows pile up.
 
-**More:** to build this sound on a Baukasten chord track by listening to variants, read K24.
+**More:** to build this sound on a Baukasten chord track by listening to variants, read K24. The played echo of a dub: a send return
+with `fx-tape-dub` (three heads, spring) or `fx-shift-echo` (repeats that climb), and throws of single hits into it
+(`djk-live`, "Dub throws").
+
+**The siren:** graph `dub-siren` on a stream, one note per shot (`note("c4")` held a bar, or 16th taps). Presets by moment: `Two Tone` and
+`Rising Wail` on turnarounds, `Spin Up` held into a drop and released on the one, `Laser Zap` or `Sound Horn` between snares, `Noise Crash`
+on the first beat of a new part. Ride Pitch, Rate and Feedback (knobs 1, 2, 6).
 
 ## K16: Detune and width only above the bass
 
@@ -592,6 +608,11 @@ from those tools, not from this list.
 | `synth-golem` | physical models: guitar and harp strings (nylon, steel, palm mute), mallet bars, tuned bells, glass, membranes and plates, struck, bowed or blown, with a coupled body |
 | `takt-stimme` | one sample as a voice with a filter machine, bit reduction, overdrive and three synced LFOs (the voice of the groove box) |
 | `bass-wobble-mod` | a wobble bass: a velocity-scaled LFO and envelope on the cutoff |
+| `dub-siren` | the sound system siren, zap, horn and noise crash, one note per shot, with its own tape echo and spring |
+| `ping` | struck wood, glass, bleeps and tuned percussion without samples; one-note figures that live from velocity and a slow knob ride |
+| `engine-room` | a dark machine hall on one held low key, in time with the studio: hum, relays, steam, far metal; for intros, breaks and between two tracks, low end only with Sub |
+| `fx-tape-dub` | a three head tape echo with spring to ride by hand: Feedback to the edge, Send closes and throws |
+| `fx-shift-echo` | repeats that climb or sink in hertz, barber pole combs, metallic and ring tails, with ducking |
 | `fx-fdn` | a reverb of eight delay lines that stays stable at every setting; Decay sets the length, Mod breaks up metallic ringing |
 | `fx-federtank` | a spring reverb whose echoes fall like a chirp, the "boing" of a real spring |
 | `fx-shimmer` | a reverb whose tail climbs: every round trip stacks one more shifted copy (default plus 12 semitones) |
@@ -605,9 +626,15 @@ from those tools, not from this list.
 | `fx-eq-pult` | the console colour of a passive tube program EQ: low boost and cut, a high bell, a high cut |
 | `fx-rotor` | a rotary speaker with its own rotor and horn speeds, brake and slow-down (K33) |
 | `fx-resonator` | a tuned resonator: Tune, Material, Brightness and Inharmonicity make the input ring like struck metal or wood |
+| `fx-chord-resonator` | percussion or noise sings a chord: Root (k1) and Chord (k2) in the key of the track, Decay (k3) short for ringing tops, seconds for a chord bed; on a return with Duck up it swells in the gaps |
+| `fx-grain-cloud` | a catcher: Freeze (k1) holds what it is pressed on for a breakdown or a held last word, Smear (k12) lets the cloud run along; freeze on the chord or word itself, release on the one |
 | `fx-vocoder-robot` | a robot voice: the input is held to a pitch (Root), with a knob for the hiss (Zisch) |
+| `fx-filter-motion` | a repeating filter or gate figure that can be heard: sixteen drawn steps on the clock (acid off-beats, three against four, trance gate, dub sweep), and a ride that opens the filter over 4 to 64 bars (`regler` k4 = 1 starts it on the next bar, 0 closes at once) |
+| `fx-talker` | a filter that speaks, for acid lines, basses, hats, stabs and dull loops: From and To (k1, k2) pick two vowels, ride Move (k3); Rate (k4) moves them on the beat, Follow (k5) with each note; k10 up = plain envelope filter |
+| `fx-pump` | pumping without a kick key: a pad, a stab, a tail or a whole place breathes with the beat, also in a breakdown; Depth, Rate, Curve, Hold, or only the lows |
 | `fx-takt-pump` | a pump on one knob (Pump depth), the groove box's way to make a part breathe with the beat |
 | `fx-lofi-sp1200` | the lo-fi of an old sampler: Bits and Rate |
+| `fx-old-sampler` | a loop, break, stab or voice should sound sampled and worn: Rate (k1) and Bits (k2) for grit, Drive (k3), Filter (k4), Wobble (k5) and Dust (k6) for tape and record; Mix (k8) 0 is the dry signal |
 
 **Why it works:** each line says what the device does to the sound, so the choice is made by the musical need and the
 search only confirms the name.
@@ -1065,3 +1092,81 @@ Put it low and quiet under a pad (start at about -12 to -18 dB against it; my st
 **Pitfall:** `proj_warp` is not the tool for this. `transpose_st` and `detune_ct` act only in the `complex` and `tones` modes, which keep the length and add the artefacts the book avoids; in `repitch` the pitch follows the project tempo, not a per-clip setting.
 
 Source: van Heerden 2016, primal sound.
+
+## K39: A chord from one key: Stab, organ, strings
+
+**When:** a part should be chords but only one note is at hand (a pad, a step, a one-line pattern): the off-beat stab of house and
+hard tech, the dub chord, a rave chord, an organ skank, a string bed.
+
+**Play:** the graph `stab` turns one note into a chord; write the root only. Its knob 1 is the chord (min, min7, min9, sus4, sus2,
+maj7, 5th, 4ths, oct: counted from 0, position n / 8), 10 the inversion, 11 the spread. Pick a preset by the job first
+(`presets_suchen {geraet: ["baukasten"], unterart: ["stab", "organ"], text: "stab"}`): Dub Chord, Deep Dub, Detroit, Deep House, Offbeat Hard, Tech House Pluck, Rave, Rave Fall,
+Sampled, Jungle Dub, Hypnotic Fourths, Sus Lift, Organ Bubble, Organ Bass.
+
+The three chord knobs are latched, so a lock lane can change the chord inside a pattern. The presets are levelled on a short
+off-beat figure, so a chord held for bars reads about 5 dB under other pads (the two organ presets over them): set the fader by
+`pegel`. Off-beat stabs on A, minor in the first half
+of the bar and sus4 in the second, as machine text for a Cypher Modular track:
+
+```
+muster 1  1bar
+spur 1
+noten a  57 1/8  .x.x .x.x
+werte k1  1/8  0 . . . .375 . . .
+```
+
+A chord that still rings keeps what it was struck with.
+
+Organ and strings need no device of their own: `synth-hydra` presets Hydra / House Organ (percussion and key click), Organ Bass and
+Organ Bubble, with `fx-rotor` (Rotor / chorale or fast spin) as the speaker; `synth-poly` presets Poly / String Machine (and
+Dark), which stand on their own as full keyboard strings; `fx-chor-drei` preset Triple Chorus / String Ensemble on the insert
+widens them with a slow and a fast wobble.
+
+**Why it works:** a sampled stab is one sound, chord included: filter, drive and echo act on the whole chord, and playing another
+root moves it in parallel, which is the sound of the genres that sampled it.
+
+**Vary:** move the root in fourths under one chord type; alternate min7 and sus4 per bar; close Echo (knob 6) before the drop and
+let the tail run.
+
+**Check:** `spektrum` on the stab track: the low end of the chord must leave the kick alone (play the stab above C3, or high-pass
+on the strip). The presets were measured, no person has heard them yet.
+
+**Pitfall:** a chord type on top of a written chord (`a3+c4+e4` on `stab` plays twelve tones). Write one note.
+
+## K40: The voice as part of the track
+
+**When:** someone speaks or sings into the set (a microphone on an input place, a voice clip, a vocal stem, voice pads), or you
+announce something yourself.
+
+**Play:** put `fx-voice-box` on it in one call, with a sound:
+`presets_anwenden {id: "werk:baukasten/fx-voice-box-dub-shout", ziel: {art: "kanal", kanal: "place/5"}, graph_laden: true}`
+(the strips, `loops/1` and `fx/3|4` take it). For voice pads on one track of the loop player use
+`loopdeck {aktion: "effekt", track, graph: "fx-voice-box"}`. Your own spoken clip goes through it with
+`ansage {text, file, voice_box: "machine"}` when the voice player runs; it is queued at -20 LUFS at most and refused while Stop Cypher
+is set.
+
+| Sound | Reach for it when |
+|---|---|
+| `clean-in-the-mix` | the words matter and nothing else should happen |
+| `machine` | peak time, hard and clear robot |
+| `robot-chord` | a breakdown: the words become a chord |
+| `half-human` | a transition between your voice and the machine |
+| `deep-shadow` | one dark word before the drop |
+| `dub-shout` | one shout that should ring on (dub, drum and bass) |
+| `sound-system-mc` | talking over drum and bass or breaks |
+| `radio` | an intro or a sample-like line that cuts through |
+| `telephone-break` | a break with a call in it |
+| `whisper-far-behind` | a presence under a long hypnotic groove |
+
+Every sound sets Root (knob 2) to A: after loading one, set Root to the key of the bass. The lever Throw (knob 9, rest 0.5) is pulled
+to 1 on the last word and let go again. The device has a ceiling, but check the strip fader with `pegel` against the kick.
+
+**Why it works:** the consonants have their own path, so the rhythm of the words survives a full robot, and everything else is colour
+around the word.
+
+**Vary:** less Robot for a line that must be understood, Echo time 1/2 behind a slow groove, Pump up only where the kick is running.
+
+**Check:** measured offline with synthetic speech; no person has heard it yet. Ask the human before you leave it on their voice.
+
+**Pitfall:** an open microphone near the speakers. The device's gate keeps room noise out, not loud bleed from a monitor: use the strip
+gate, the headphones or a close microphone, and watch `pegel` on the strip while nobody speaks.

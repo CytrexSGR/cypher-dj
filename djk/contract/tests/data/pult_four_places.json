@@ -10,6 +10,7 @@
   "busse": ["bus/1","bus/2","bus/3","bus/4"], "sends": ["fx/1","fx/2","fx/3","fx/4"],
   "master": "master", "cue": "cue", "dienste": ["vorhoer","klick","stimme","produktion"],
   "bk_n": 64, "strom_n": 16, "player_praefix": "deck",
+  "chain_slots": 4,
   "streams": {
     "kinds": ["kit","instrument","bk","production","cue_only","reserved"], "graph_kinds": ["instrument","bk"],
     "members": [

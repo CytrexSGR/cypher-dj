@@ -1,10 +1,17 @@
 {
  "insert_pfad_laenge_max": 24,
- "befehle_gesamt": 158,
+ "befehle_gesamt": 165,
  "befehle_main": 82,
- "hand_werkzeuge": 158,
- "routen_tabelle": 548,
- "routen_probe": 258,
- "routen_nur_agent": 56,
- "ui_luecken": 37
+ "hand_werkzeuge": 162,
+ "routen_tabelle": 586,
+ "routen_probe": 270,
+ "routen_nur_agent": 63,
+ "ui_luecken": 37,
+ "graphs": 224,
+ "graphs_with_knobs": 177,
+ "fx_panels": 97,
+ "devices": 160,
+ "block_types": 83,
+ "factory_presets": 808,
+ "modular_presets": 757
 }

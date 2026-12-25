@@ -1,0 +1,18 @@
+/* The run in the head (#run, run.js): folded it is one key, plus the state while it runs; open it takes a row of its own. */
+#kopf > #run { order: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 3px 10px;
+  min-height: 34px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; }
+#kopf > #run[hidden] { display: none; }
+#kopf > #run.open { flex-basis: 100%; }
+@media (max-width: 2100px) { #kopf > #run { order: 8; } }
+body:is(.werkbank, .produktion, .tracker, .graph) #kopf > #run { display: none; }
+#run .tb { --tb-hoehe: 28px; }
+#run .tb[hidden] { display: none; }
+#run .run-status { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#run .run-status.soon { color: var(--warn); }
+#run .run-editor { display: none; flex-basis: 100%; min-width: 0; }
+#run.open .run-editor { display: flex; flex-direction: column; gap: 6px; }
+#run .run-row, #run .run-entries, #run .run-shelf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#run .run-line { flex: 1 1 320px; min-width: 0; height: 28px; padding: 0 8px; font: inherit; }
+#run .run-entry { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; }
+#run .run-entry.now { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn); }
+#run .run-part { min-width: 40px; }

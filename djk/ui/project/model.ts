@@ -63,5 +63,5 @@ export { type StrangArt } from './model_check_parts.ts';
 export {
   formatFehler, harmonieFehler, midiStufeFehler, pruefeFehler, pruefeMidiStufe, pruefeModulFehler, pruefeProjekt,
 } from './model_check_project.ts';
-export { kettenSicht, spurSicht, wiedergabeSicht } from './model_view.ts';
+export { kettenSicht, spurSicht, tonartEingang, wiedergabeSicht } from './model_view.ts';
 export { modulatorPruefung, modulatorenBereinigen, modulatorenPruefung, neuerModulator } from './model_modulator.ts';

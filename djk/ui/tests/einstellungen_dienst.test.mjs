@@ -55,6 +55,7 @@ function bau(t, opt = {}) {
     kernProgramm, klingt: () => false, instanz: '', djk: path.join(d, 'djk'), home: d,
     fuehreAus: async (cmd, env) => {
       if (cmd[0] === kernProgramm) return echteAusfuehrung(cmd, env);
+      if (cmd[1] === 'heim-anlegen') return { code: 0, aus: '' };   // the home step of an orte.heim write: not the restart these tests count
       aufrufe.push({ cmd, env });
       return { code: 0, aus: '' };
     },
@@ -319,7 +320,7 @@ test('anwenden: --master stays when audio.master is not pending', async (t) => {
   studioStand(s, '--master playback_FL --kit 4 ');
   await s.dienst.setze('orte.heim', path.join(s.d, 'neu'), 'andreas');
   await s.dienst.anwenden();
-  assert.ok(skriptVon(s.aufrufe[0].cmd).includes('--master playback_FL'));
+  assert.ok(skriptVon(s.aufrufe.at(-1).cmd).includes('--master playback_FL'));
 });
 
 test('anwenden: without start.env the studio cannot be restarted (start_stand_fehlt)', async (t) => {
@@ -345,7 +346,7 @@ test('anwenden: refused with musik_laeuft while music sounds, nothing run', asyn
 });
 
 test('anwenden: a failing unit start is reported', async (t) => {
-  const s = bau(t, { fuehreAus: async () => ({ code: 1, aus: 'Failed to start' }) });
+  const s = bau(t, { fuehreAus: async (cmd) => (cmd[1] === 'heim-anlegen' ? { code: 0, aus: '' } : { code: 1, aus: 'Failed to start' }) });
   studioStand(s, '--strudel ');
   await s.dienst.setze('orte.heim', path.join(s.d, 'neu'), 'andreas');
   const x = await fehler(s.dienst.anwenden());
@@ -702,6 +703,28 @@ test('anwenden: --cue stays when audio.cue is not pending', async (t) => {
   studioStand(s, '--cue x:playback_F --kit 4 ');
   await s.dienst.setze('orte.heim', path.join(s.d, 'neu'), 'andreas');
   await s.dienst.anwenden();
-  const script = skriptVon(s.aufrufe[0].cmd);
+  const script = skriptVon(s.aufrufe.at(-1).cmd);
   assert.ok(script.includes('--cue x:playback_F') && !script.includes('--cue-auto'), script);
+});
+
+test('orte.heim on the main studio: djk-umzug creates the home with its marker and the source list goes along', async (t) => {
+  const s = bau(t, { djk: path.resolve(import.meta.dirname, '../..'), fuehreAus: echteAusfuehrung2 });
+  const alt = path.join(s.d, 'cypherdj'), neu = path.join(s.d, 'disk', 'cypher');
+  fs.mkdirSync(alt);
+  fs.writeFileSync(path.join(alt, 'quellen.toml'), 'schema = 1\n# chosen in step 1\n');
+  await s.dienst.setze('orte.heim', neu, 'andreas');
+  assert.ok(fs.existsSync(path.join(neu, '.cypherdj-heim')), 'the next start would refuse a home without its marker');
+  assert.equal(fs.readFileSync(path.join(neu, 'quellen.toml'), 'utf8'), 'schema = 1\n# chosen in step 1\n');
+  // a source list that is already there stays as it is
+  fs.writeFileSync(path.join(alt, 'quellen.toml'), 'schema = 1\n# later\n');
+  await s.dienst.setze('orte.heim', neu, 'andreas');
+  assert.equal(fs.readFileSync(path.join(neu, 'quellen.toml'), 'utf8'), 'schema = 1\n# chosen in step 1\n');
+});
+
+test('orte.heim: a home djk-umzug refuses is not saved, its text is the detail', async (t) => {
+  const s = bau(t, { fuehreAus: async () => ({ code: 6, aus: 'is the disk mounted?' }) });
+  const x = await fehler(s.dienst.setze('orte.heim', path.join(s.d, 'neu'), 'andreas'));
+  assert.equal(x.code, 400);
+  assert.match(x.detail, /is the disk mounted/);
+  assert.ok(!fs.existsSync(s.env), 'nothing was saved');
 });

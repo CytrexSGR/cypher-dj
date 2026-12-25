@@ -172,6 +172,30 @@ fn ignored_for_other_band_types() {
     assert!((rms_db(&y[4800 + 69..9600]) - rms_db(&x[4800..9600 - 69])).abs() < 0.2);
 }
 
+/// The host clears the stage after a non-finite block: the detectors must be as fresh as the filters.
+#[test]
+fn reset_heals_the_detectors_after_a_non_finite_block() {
+    for modus in [DynModus::Ueber, DynModus::Unter] {
+        let einrichten = || {
+            let mut eq = Eq::neu(FS);
+            eq.setze_band(0, glocke(1000.0, 0.0, 2.0));
+            eq.setze_dyn(0, mit_dyn(modus, -30.0, -12.0));
+            eq
+        };
+        let x = sinus(1000.0, -10.0, 9600, 0);
+        let mut fresh = einrichten();
+        let soll = lauf(&mut fresh, &x, None);
+        let mut eq = einrichten();
+        lauf(&mut eq, &x, None);
+        lauf(&mut eq, &[f32::NAN; 256], None);
+        eq.reset();
+        assert_eq!(eq.dyn_db(0), 0.0);
+        let y = lauf(&mut eq, &x, None);
+        assert_eq!(eq.dyn_db(0), fresh.dyn_db(0), "{modus:?}");
+        assert_eq!(y, soll, "{modus:?}");
+    }
+}
+
 #[test]
 fn f_no_allocation_in_the_block() {
     let mut eq = Eq::neu(FS);

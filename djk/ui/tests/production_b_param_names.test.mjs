@@ -22,10 +22,9 @@ test('lane targets of a Baukasten track carry the knob names of its graph, else 
   assert.equal(zielLabel('geraet.k1'), 'Knob 1', 'without a track the table label stays');
   assert.equal(zielLabel('geraet.cutoff', bkSpur('wobble')), 'Cutoff', 'a non-knob device target keeps its label');
   assert.equal(zielLabel('pan', bkSpur('wobble')), 'Pan');
-  // the menu of the track offers the 64 knobs; their labels come from zielLabel with the track
+  // the menu of the track offers only the knobs the graph has; their labels come from zielLabel with the track
   const k = freieZiele(bkSpur('wobble')).filter((z) => /^geraet\.k\d+$/.test(z));
-  assert.equal(k.length, 64);
-  assert.deepEqual(k.slice(0, 2).map((z) => zielLabel(z, bkSpur('wobble'))), ['Cutoff', 'Drive']);
+  assert.deepEqual(k.map((z) => zielLabel(z, bkSpur('wobble'))), ['Cutoff', 'Drive']);
 });
 
 test('rack member knobs of a Baukasten member carry the graph names', () => {

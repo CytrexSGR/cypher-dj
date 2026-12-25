@@ -42,6 +42,7 @@
 #include <cypherdj/dsp/utility.h>
 
 #include "cypherdj/beatfx.h"
+#include "cypherdj/chain.h"
 #include "cypherdj/duck.h"
 #include "cypherdj/reverb.h"
 #include "cypherdj/glue.h"
@@ -50,6 +51,10 @@
 #include "cypherdj/signalbox/controls.h"
 
 struct CypherBk;
+
+namespace cdj {
+class HallPool;
+}
 
 namespace cdj {
 
@@ -65,7 +70,14 @@ static_assert(PULT_MIX_PLACE_FIRST == 0 && PULT_MIX_BUS_FIRST == MIX_QUELLEN && 
               "pult.json mix_index: the mixer arrays hold the places from index 0, then the busses; the hidden production strip takes MIX_KANAELE");
 constexpr int MIX_BK_SEND_ZEILE = MIX_KANAELE;       // S14: knob matrix row of fx/3 (fx/4 = +1), after the 8 mixer channels
 constexpr int MIX_BK_MASTER_ZEILE = MIX_KANAELE + 2;  // knob matrix row of the master insert graph (master/bk/1..64), after fx/3 and fx/4
-constexpr int MIX_BK_ZEILEN = MIX_KANAELE + 3;       // S14: rows of the knob matrix bk_wert_ (core.h): 8 channels + fx/3 + fx/4 + master
+// Effect chains (chain.h): a chain per place strip (chain strips 0..PULT_PLACES-1) and one for the DJ master (CHAIN_MASTER). Slot 1 of a chain keeps the
+// knob row of the strip (or MIX_BK_MASTER_ZEILE), slots 2.. have their own rows behind it.
+constexpr int MIX_CHAINS = CHAIN_STRIPS;
+constexpr int MIX_BK_CHAIN_ZEILE = MIX_KANAELE + 3;
+constexpr int MIX_BK_ZEILEN = MIX_BK_CHAIN_ZEILE + MIX_CHAINS * (CHAIN_SLOTS - 1);   // rows of the knob matrix bk_wert_ (core.h): channels, fx/3, fx/4, master, chain slots 2..
+constexpr int chain_knob_row(int strip, int slot) noexcept {   // slot 0-based
+  return slot == 0 ? (strip < PULT_PLACES ? strip : MIX_BK_MASTER_ZEILE) : MIX_BK_CHAIN_ZEILE + strip * (CHAIN_SLOTS - 1) + slot - 1;
+}
 constexpr int MIX_BLOCK = cypherdj::dsp::kMaxFrames;  // größter Block je verarbeite() (1024)
 constexpr int HALL_RUHE_MAX = 1 << 20;             // Sättigung des Stillezählers im Hall (mixer.cpp)
 constexpr float KLEBER_AUS_DB = 60.0f;                   // master/kleber = 0: Schwelle des Summen-Kompressors unerreichbar hoch
@@ -90,7 +102,8 @@ enum class MixRolle : uint8_t {
   color_art, color_param,                                // SOUND COLOR FX (2026-10-11): Art und PARAMETER, global wie am XZ
   color_art_kanal,                                       // <k>/color/art: own colour type of one strip, -1 = follow the global one
   komp,                                                  // Kompressor je Quellkanal (2026-10-11): <k>/komp/<feld>
-  werkzeug                                               // 1.15 A1b: mix-tool rows (gate, utility, multiband, limiter, spectrum source), slots only
+  werkzeug,                                              // 1.15 A1b: mix-tool rows (gate, utility, multiband, limiter, spectrum source), slots only
+  chain_on, chain_mix, chain_order                       // effect chains: <slot>/on, <slot>/mix (kanal = chain strip, feld = slot 0..), <strip>/order
 };
 
 struct MixZuweisung {
@@ -108,20 +121,41 @@ MixZuweisung strom_komp_zuweisung(const char* pfad, int feld) noexcept;
 class Mixer {
  public:
   explicit Mixer(const cypherdj::stellwerk::ReglerTabelle& tab);
-  // Baukasten S3c: Effekt-Graph als Insert im Kanalzug von deck/1..4 (Index 0..3), nach dem Kompressor, vor dem
-  // Beat-FX-Insert. Nur im Callback (Stellwerk) setzen. g null entfernt. Jeder Wechsel blendet MIX_GRAPH_BLENDE Samples
-  // linear vom alten Weg (alter Graph oder trocken) auf den neuen; ein Wechsel in der Blende gibt den ältesten sofort
-  // frei. Ein k außerhalb geht sofort in die Freigabe. Abgelöste Graphen holt der Kern mit bk_frei ab (Netz-Faden gibt frei).
-  // Insert graph slots: every source channel (deck/1..4, erz/1..8, pad/1..2) has one; the network admits only the channels of osc.json graph_kanal
-  // (an instrument graph on erz/pad runs in the stream, not here, and the page server keeps one graph per channel).
+  // Effect chains (chain.h, INTERFACES section 1.5): CHAIN_SLOTS effect graphs in series on every place strip (behind compressor and gate, before the
+  // beat FX insert and the fader) and on the DJ master (the sum, just before the master beat FX). strip = chain strip (chain_names.h), slot 0-based; an
+  // index outside goes straight to the free list. Set only in the callback (Stellwerk). Graphs the chain is done with come back over bk_frei (the net
+  // thread frees them). setze_kanal_graph / setze_master_graph set slot 0 (slot 1) of a place or of the master.
   static constexpr int MIX_GRAPH_KANAELE = MIX_QUELLEN, MIX_GRAPH_BLENDE = 480, MIX_BK_FREI = 8;
+  void setze_chain_graph(int strip, int slot, CypherBk* g, int wait = 0) noexcept;   // wait: chain.h CHAIN_ROWS_WAIT for a load
+  // The overload protection has switched the slot off: it is faded out and not computed until its "on" row is on again.
+  void chain_shed(int strip, int slot) noexcept { chain_[strip].shed(slot); }
   void setze_kanal_graph(int k, CypherBk* g) noexcept;
   // S6: effect graph on a send return. s = bus index (2 = fx/3, 3 = fx/4); any other s goes straight to the free list.
   void setze_send_graph(int s, CypherBk* g) noexcept;
-  // Master insert: an effect graph that REPLACES the master sum (like a deck insert, unlike the additive send return). Runs just
-  // before the master beat FX. Same blend and free logic as the other slots; null removes (no cost, sum untouched bit for bit).
-  void setze_master_graph(CypherBk* g) noexcept;
+  void setze_master_graph(CypherBk* g) noexcept { setze_chain_graph(CHAIN_MASTER, 0, g); }
   int bk_frei(CypherBk** aus, int max) noexcept;
+  // State of a chain slot for the report and the overload protection (callback thread).
+  bool chain_occupied(int strip) const noexcept { return chain_[strip].occupied(); }
+  CypherBk* chain_graph(int strip, int slot) const noexcept { return chain_[strip].graph(slot); }
+  bool chain_asleep(int strip, int slot) const noexcept { return chain_[strip].asleep(slot); }
+  bool chain_leaving(int strip, int slot) const noexcept { return chain_[strip].leaving(slot); }
+  float chain_cost(int strip, int slot) const noexcept { return chain_[strip].cost(slot); }   // thread time, share of the period
+  bool chain_on(int strip, int slot) const noexcept { return aktuell(chain_on_[strip][slot]) >= 0.5f; }
+  float chain_mix(int strip, int slot) const noexcept { return aktuell(chain_mix_[strip][slot]); }
+  int chain_order(int strip) const noexcept { return static_cast<int>(aktuell(chain_order_[strip]) + 0.5f); }
+  // Time of all chain slots since the last call, in ns (the kern takes it once per cycle).
+  int64_t chain_zeit_nehmen() noexcept { const int64_t t = chain_ns_; chain_ns_ = 0; return t; }
+  // The chains of several strips at the same time on the pool workers (mixer_chain_pool.cpp); nullptr: one after the other in the callback, bit-equal.
+  // Not owned; before the first block, or with the callback stopped.
+  void setze_chain_pool(HallPool* p) noexcept { chain_pool_ = p; }
+  uint64_t chain_pool_blocks() const noexcept { return chain_pool_blocks_; }   // blocks that handed chains to a worker
+  uint64_t chain_pool_units() const noexcept;                                  // chains the workers computed (callback thread, between blocks)
+  uint64_t chain_pool_hangs() const noexcept { return chain_pool_hangs_; }     // waits for a worker beyond the limit; each one pauses the way
+  static constexpr int64_t CHAIN_POOL_PAUSE = 10 * 48000;
+  // Test seam: the least cost of the chains (share of the period) for which the workers are asked.
+  void setze_chain_pool_min(float share) noexcept { chain_pool_min_ = share; }
+  // Test seam: the clock of the cost reading (default: thread CPU time).
+  void setze_chain_clock(int64_t (*clock)() noexcept) noexcept { chain_clock_ = clock; }
   // S5r: Werte der Graph-Regler <kanal>/bk/1..32 (Zeile = Mixer-Kanal), vom Kern geführt; nullptr: keine Meldung (K10).
   // S14: the matrix has MIX_BK_ZEILEN rows: 0..17 the mixer channels, MIX_BK_SEND_ZEILE + s the send returns (fx/3, fx/4).
   void setze_bk_wert(const float (*w)[cypherdj::stellwerk::BK_REGLER_N]) noexcept { bk_wert_ = w; }
@@ -369,6 +403,8 @@ class Mixer {
   static constexpr bool ist_bus(int k) noexcept { return bus_of_mix_index(k) != 0; }   // a bus strip, not the hidden production strip behind the busses
   Wert* wert_von(int regler);
   void kanal(int k, int n);
+  enum class Front { asleep, plain, tap };   // kanal_front: the strip sleeps; nothing sits in front of the fader; the tap holds the signal in front of the chain
+  Front kanal_front(int k, int n, int fzi, bool extra);
   void fx_kette(int fzi, float* l, float* r, int n) noexcept;   // FX1 vor FX2 seriell auf [n] Samples, in place
   void fx_routing_fortschritt() noexcept;                       // Blockanfang: Wechsel vollenden, wenn alle bei 0 sind
   void route(int k, int n, const float* l, const float* r);
@@ -401,7 +437,13 @@ class Mixer {
   bool gate_lief_[MIX_QUELLEN] = {}, util_lief_[MIX_ZUEGE] = {};
   float wz_wert(int k, int pos, int n) const;   // slot [k][pos] as the compressor reads it: w, or vl[n - 1] with a course
   bool util_gefordert(int k, int n, cypherdj::dsp::UtilityParameter& p) const;   // parameters from the slots; true if not all neutral
-  void gate_block(int k, int n);
+  void gate_block(int k, int n, bool an);
+  // Switching the strip compressor and the gate fades between dry and processed, as long as the switch ramp of a kill (5 ms). Position 0 = dry,
+  // STUFE_BLENDE_SAMPLES = fully in; a stage that is on in the first block (restart, stored state) is fully in at once (gelaufen_).
+  static constexpr int STUFE_BLENDE_SAMPLES = 240;
+  int komp_pos_[MIX_QUELLEN] = {}, gate_pos_[MIX_QUELLEN] = {};
+  bool gelaufen_ = false;
+  void stufe_blende(int n, bool an, int& pos, float* l, float* r) noexcept;
   // 1.15 A4: multiband compressor on the four buses; objects created in the constructor, never in the callback. mb_lief_: it ran in the last
   // block and has not been reset since; mb_pos_: position of the switching crossfade (0 = dry, MB_BLENDE = fully in). mb_gt_/mb_gh_: the
   // crossovers last handed to the object (coefficients are recomputed only on a change).
@@ -464,7 +506,7 @@ class Mixer {
     const float v = a.exchange(0.0f, std::memory_order_relaxed);
     return v > 1e-10f ? 20.0f * std::log10(v) : -200.0f;
   }
-  void komp_block(int k, int n);
+  void komp_block(int k, int n, bool an);
   float hall_l_[MIX_BLOCK] = {}, hall_r_[MIX_BLOCK] = {};
   int hall_ruhe_ = 0;                                    // Samples seit dem letzten Block mit Send-Signal
   bool hall_wach_ = false;                               // Hall rechnet erst, wenn ein Send ihn gespeist hat
@@ -536,29 +578,58 @@ class Mixer {
   std::array<double, FX_EINHEITEN> fx_param2_ = filled<double, FX_EINHEITEN>(0.5), fx_param3_ = filled<double, FX_EINHEITEN>(0.5);   // reserved, unused
   bool fx_an_[FX_EINHEITEN] = {};
   double fx_beat0_ = 0.0, fx_bps_ = 128.0 / 60.0 / 48000.0;
-  CypherBk* bk_[MIX_GRAPH_KANAELE] = {};
-  CypherBk* bk_alt_[MIX_GRAPH_KANAELE] = {};
-  int bk_blende_[MIX_GRAPH_KANAELE] = {};        // verbleibende Samples der Blende, 0 = keine
+  EffectChain chain_[MIX_CHAINS];
+  Wert chain_on_[MIX_CHAINS][CHAIN_SLOTS], chain_mix_[MIX_CHAINS][CHAIN_SLOTS], chain_order_[MIX_CHAINS];
+  static constexpr int CHAIN_LANES = 4;            // the callback and up to three workers
+  ChainScratch chain_scratch_[CHAIN_LANES]{};
+  int64_t (*chain_clock_)() noexcept = nullptr;
+  int64_t chain_ns_ = 0;
+  static float aktuell(const Wert& w) noexcept { return w.vl ? w.vl[0] : w.w; }
+  ChainBlock chain_block(int strip, int n) noexcept;
+  // Chains on the pool (mixer_chain_pool.cpp). A unit is the chain of one source strip in this block.
+  enum : uint32_t { CHAIN_FREE = 0, CHAIN_DONE = 1, CHAIN_TAKEN = 2 };   // CHAIN_TAKEN + lane while a lane computes it
+  struct alignas(64) ChainLane { int64_t ns = 0; uint64_t units = 0; };
+  HallPool* chain_pool_ = nullptr;
+  float chain_pool_min_ = 0.03f;
+  uint64_t chain_pool_blocks_ = 0;
+  uint64_t chain_pool_hangs_ = 0;
+  int64_t chain_pool_pause_ = 0;                   // samples the chains stay in the callback after a worker hung
+  int64_t chain_wait_ns_ = 0;                      // wall time this block waited for workers
+  int64_t chain_limit_ns_ = 0;                     // a worker that is not done half a block after it was needed has hung
+  int chain_n_ = 0;                                // units of this block, 0: none was started ahead
+  int chain_list_[MIX_QUELLEN] = {};               // the strips, the dearest first
+  bool chain_ahead_[MIX_QUELLEN] = {};             // the front of the strip has run and its chain is a unit
+  bool chain_sent_[CHAIN_LANES] = {};              // a job was handed to worker lane - 1 and is not joined yet
+  std::atomic<uint32_t> chain_state_[MIX_QUELLEN] = {};
+  ChainBlock chain_unit_[MIX_QUELLEN];
+  ChainLane chain_lane_[CHAIN_LANES];
+  void chains_start(int n) noexcept;
+  void chain_finish(int k) noexcept;
+  void chains_join() noexcept;
+  void chain_wait(int lane) noexcept;
+  bool chain_take(int k, int lane) noexcept;
+  static void chain_job(void* mixer, int lane);
+  static bool chain_release(void* mixer, CypherBk* g) noexcept;   // EffectChain::Owner: into the free list, false when it is full
+  static void chain_drop(void* mixer, CypherBk* g) noexcept;
   CypherBk* bk_frei_[MIX_BK_FREI] = {};
   const float (*bk_wert_)[cypherdj::stellwerk::BK_REGLER_N] = nullptr;
   void bk_regler_melden(CypherBk* g, int k) noexcept;
   int n_bk_frei_ = 0;
   uint32_t bk_verloren_ = 0;                     // Ablage voll: Graph verloren (Leck), darf nicht vorkommen
-  float bk_ein_l_[MIX_BLOCK], bk_ein_r_[MIX_BLOCK], bk_alt_l_[MIX_BLOCK], bk_alt_r_[MIX_BLOCK];
+  float bk_alt_l_[MIX_BLOCK], bk_alt_r_[MIX_BLOCK];
   void bk_zur_freigabe(CypherBk* g) noexcept;
-  void kanal_graph(int k, float* l, float* r, int n) noexcept;
-  // One graph slot (deck insert or send return): current graph, the graph being blended out, blend samples left.
+  void chain_run(int strip, float* l, float* r, int n) noexcept;
+  // One graph slot of a send return: current graph, the graph being blended out, blend samples left.
   struct GraphPlatz {
     CypherBk*& g;
     CypherBk*& alt;
     int& blende;
   };
-  void graph_platz_setze(GraphPlatz p, CypherBk* neu) noexcept;   // switch + free logic shared by deck insert and send
-  // Shared block logic: runs p.g on in -> out, blends from p.alt (or fallback) while p.blende > 0, frees the old graph
-  // after the blend, clamps out to +-8 (NaN -> 0). in and out must not overlap (FFI). Decks pass a copy of the tap as
-  // in and fallback (the dry path) and the tap itself as out; sends pass the bus, their own out buffer and a zero
-  // fallback (a send return has no dry path). regler_zeile >= 0 reports the knob row of bk_wert_ (decks: their channel row,
-  // send returns S14: MIX_BK_SEND_ZEILE + s = fx/3, fx/4 /bk/1..32), -1 none.
+  void graph_platz_setze(GraphPlatz p, CypherBk* neu) noexcept;   // switch + free logic of a send slot
+  // Block logic of a send slot: runs p.g on in -> out, blends from p.alt (or fallback) while p.blende > 0, frees the old graph
+  // after the blend, clamps out to +-8 (NaN -> 0). in and out must not overlap (FFI). Sends pass the bus, their own out buffer and a zero
+  // fallback (a send return has no dry path). regler_zeile >= 0 reports the knob row of bk_wert_ (S14: MIX_BK_SEND_ZEILE + s =
+  // fx/3, fx/4 /bk/1..64), -1 none.
   struct GraphOptionen {
     bool takt = true;      // forward the clock to the graphs
     bool klemme = true;    // output clamp
@@ -591,12 +662,6 @@ class Mixer {
   float rueck_g_[MIX_SENDS_GRAPH] = {1.0f, 1.0f};       // gate gain 0..1
   bool rueck_zu_[MIX_SENDS_GRAPH] = {};                 // asleep: graph reset, nothing runs
   float rueck_knopf_[MIX_SENDS_GRAPH][cypherdj::stellwerk::BK_REGLER_N] = {};   // knob row of the block before
-  // Master insert slot (see setze_master_graph). master_bk_ein_* is the dry copy of the sum: input and dry fallback of the slot.
-  CypherBk* master_bk_ = nullptr;
-  CypherBk* master_bk_alt_ = nullptr;
-  int master_blende_ = 0;
-  float master_bk_ein_l_[MIX_BLOCK] = {}, master_bk_ein_r_[MIX_BLOCK] = {};
-  void master_graph(float* l, float* r, int n) noexcept;
   int routing_ = ROUTING_POST_FADER, routing_ziel_ = ROUTING_POST_FADER;   // Ohr T17
   bool routing_wechsel_ = false;                                            // Blende läuft (Einheiten pausiert)
 

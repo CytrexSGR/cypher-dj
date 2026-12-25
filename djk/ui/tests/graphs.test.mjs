@@ -12,6 +12,7 @@ import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support
 import { setzeAutonom, schreibeLebt, schreibeStatus } from '../../generator/src/pattern_state.mjs';
 import { listeGraphen, graphenOrdner, normalisierePanel, graphLatenz, reglerBereiche } from '../graphs.ts';
 import { stromVonZiel } from '../track.ts';
+import { deviceCards } from '../device_cards.ts';
 
 belegeTestInstanz();
 // fresh connection per request: servers of earlier tests sit on the same port and a pooled keep-alive socket would be dead
@@ -78,9 +79,9 @@ test('list: instruments and effects with regler_namen, file name counts, bad nam
   const { url } = await stapel(t);
   const r = await (await hol(`${url}/graphen`)).json();
   assert.deepEqual(r.graphen, [
-    { name: 'eff', art: 'effekt', regler_namen: {}, latenz: 0 },
-    { name: 'inst', art: 'instrument', regler_namen: { 1: 'Rate' }, latenz: 0 },
-    { name: 'lead', art: 'instrument', regler_namen: { 1: 'Rate' }, latenz: 0 },
+    { name: 'eff', art: 'effekt', regler_namen: {}, latenz: 0, titel: 'eff' },   // no panel: the name is the title
+    { name: 'inst', art: 'instrument', regler_namen: { 1: 'Rate' }, latenz: 0, titel: 'inst' },
+    { name: 'lead', art: 'instrument', regler_namen: { 1: 'Rate' }, latenz: 0, titel: 'lead', card_line: deviceCards().get('lead').line },   // a factory name: it has a card
   ]);
   assert.deepEqual([...r.uebersprungen].sort(), ['Lead', NAME_33, 'böse name', 'kaputt'].sort());
   assert.deepEqual(r.geladen, {});
@@ -89,7 +90,7 @@ test('list: instruments and effects with regler_namen, file name counts, bad nam
 test('64 knobs list: regler_namen keys 1..64 are kept (9, 32, 33 and 64 included), 0, 65 and 01 are dropped', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bk32-l-'));
   graphDatei(dir, 'viele.json', { ...INST, regler_namen: { 1: 'a', 9: 'nine', 10: 'ten', 32: 'last', 33: 'upper', 64: 'top', 0: 'zero', 65: 'over', '01': 'padded', x: 'no' } });
-  assert.deepEqual(listeGraphen(dir).graphen, [{ name: 'viele', art: 'instrument', regler_namen: { 1: 'a', 9: 'nine', 10: 'ten', 32: 'last', 33: 'upper', 64: 'top' }, latenz: 0 }]);
+  assert.deepEqual(listeGraphen(dir).graphen, [{ name: 'viele', art: 'instrument', regler_namen: { 1: 'a', 9: 'nine', 10: 'ten', 32: 'last', 33: 'upper', 64: 'top' }, latenz: 0, titel: 'viele' }]);
 });
 
 test('list: pure function and folder override (positive control: a folder with one graph lists exactly it)', () => {
@@ -605,7 +606,7 @@ test('GET /graphen/panel: ranges of the regler nodes and a valid sidecar; refuse
   assert.equal((await hol(`${url}/graphen/panel?name=gibt-es-nicht`)).status, 404);
   assert.equal((await hol(`${url}/graphen/panel`)).status, 404);
   const liste = await (await hol(`${url}/graphen`)).json();
-  assert.ok(liste.graphen.every((g) => Object.keys(g).sort().join() === 'art,latenz,name,regler_namen'), 'the list entries keep their shape plus latenz');
+  assert.ok(liste.graphen.every((g) => Object.keys(g).filter((k) => k !== 'card_line').sort().join() === 'art,latenz,name,regler_namen,titel'), 'the list entries keep their shape plus latenz and titel');
 });
 
 test('GET /graphen/panel: `farben` is the fixed colour of the box of every knob (ADR 048), absent without a schema', async (t) => {

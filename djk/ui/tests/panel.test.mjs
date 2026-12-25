@@ -110,8 +110,8 @@ test('sidecar loading: panels/<name>.json next to the graph, refused ones are na
   fs.writeFileSync(path.join(panelOrdner(dir), 'g.json'), JSON.stringify(PANEL));
   assert.deepEqual(ladePanel('g', dir).panel, normalisierePanel(PANEL), 'the answer carries the panel read as v2');
   assert.equal(ladePanel('g', dir).panel.format, 'cypherdj-panel/2');
-  assert.deepEqual(listeGraphen(dir), { graphen: [{ name: 'g', art: 'effekt', latenz: 0, regler_namen: { 1: 'Cutoff' } }], uebersprungen: [] },
-    'the folder scan does not see panels/');
+  assert.deepEqual(listeGraphen(dir), { graphen: [{ name: 'g', art: 'effekt', latenz: 0, regler_namen: { 1: 'Cutoff' }, titel: 'G' }], uebersprungen: [] },
+    'the folder scan does not see panels/ as graphs; the panel only gives the title');
   fs.writeFileSync(path.join(panelOrdner(dir), 'g.json'), JSON.stringify({ ...PANEL, sections: mitControls([{ id: 'x', type: 'knob', bind: { regler: 5 } }]) }));
   const r = ladePanel('g', dir);
   assert.equal(r.panel, null);
@@ -1198,6 +1198,7 @@ class KL extends K {
 const DOKL = { createElement: (t) => new KL(t), createElementNS: (_n, t) => new KL(t) };
 function schrankBau(opts = {}) {
   const log = [], host = new KL('host'), vorrat = { k1: 0.25 };
+  if (opts.weite !== undefined) host.clientWidth = opts.weite;
   let stifte = (opts.start ?? [[0, 0, 0, 0.25], [0, 3, 1, -0.5], [1, 5, 0, 0.75]]).map((e) => [...e]);
   const adapter = { get: (nr) => vorrat[nr], set: () => {} };
   if (opts.lernPfad) adapter.lernPfad = () => null;
@@ -1219,8 +1220,18 @@ function schrankBau(opts = {}) {
   return { fp, host, log, buchse, pfade, griffe, griff, stifte: () => stifte, text: () => host.finde('fp-m-info')[0].textContent, vorrat };
 }
 
-test('cabinet DOM: the page with all shows every section, the other pages only their own, a narrow host has no such page', () => {
+test('cabinet DOM: wide, the pages lie open and the Cabinet tabs are jump marks that mark their modules', () => {
   const a = schrankBau();
+  const sek = (id) => a.host.alles().find((e) => e.dataset?.sektion === id);
+  a.fp.zeigeSeite('east');
+  for (const id of ['quelle', 'ziel', 'feld', 'morph']) assert.ok(!sek(id).klassen.has('fp-aus'), `${id} stays`);
+  assert.deepEqual(['quelle', 'ziel', 'feld', 'morph'].map((id) => sek(id).klassen.has('fp-gegriffen')), [true, true, false, false]);
+  assert.ok(a.host.finde('frontplatte')[0].klassen.has('fp-schrank'));
+  assert.ok(!a.fp.zeigtAlles(), 'a controller program of another page moves the mark');
+});
+
+test('cabinet DOM: in a narrow window the page with all shows every section, the other pages only their own; a host that is not breit has no such page', () => {
+  const a = schrankBau({ weite: 800 });
   const sek = (id) => a.host.alles().find((e) => e.dataset?.sektion === id);
   assert.deepEqual(a.host.finde('fp-seite').map((t) => t.textContent), ['Cabinet', 'East', 'Patch']);
   assert.ok(a.fp.zeigtAlles());

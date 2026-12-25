@@ -1,0 +1,56 @@
+{
+ "schema": 1,
+ "name": "Stab / Sus Lift",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "stab",
+ "werte": {
+  "knob1": 0.375,
+  "knob2": 0.5764,
+  "knob3": 0.3529,
+  "knob4": 0.5,
+  "knob5": 0.7402,
+  "knob6": 0.35,
+  "knob7": 0.5,
+  "knob8": 0.3333,
+  "knob9": 0.0,
+  "knob10": 0.0,
+  "knob11": 0.3333,
+  "knob12": 0.5,
+  "knob13": 0.6452,
+  "knob14": 0.0,
+  "knob15": 0.0,
+  "knob16": 0.0,
+  "knob17": 0.1,
+  "knob18": 0.6667,
+  "knob19": 0.6313,
+  "knob20": 0.3,
+  "knob21": 0.2708
+ },
+ "beschreibung": {
+  "art": "pluck",
+  "unterart": "stab",
+  "charakter": [
+   "wide",
+   "bright",
+   "wet"
+  ],
+  "genre": [
+   "techno",
+   "trance",
+   "progressive"
+  ],
+  "einsatz": [
+   "build",
+   "breakdown"
+  ],
+  "energie": 3,
+  "text": "Open suspended fourth with a long decay: holds the tension in a break until the drop."
+ },
+ "tags": [
+  "stab"
+ ],
+ "notiz": "Measured offline in context (2026-12-23); not yet heard by a person.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

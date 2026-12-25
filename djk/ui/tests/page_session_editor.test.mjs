@@ -254,3 +254,15 @@ test('E1 a refusal shows its text and the field goes back', async () => {
   flaeche.querySelector('.ed-blende').click(); await ruhe();
   assert.equal(rufe.meldung.length, 2);
 });
+
+test('an emptied number field writes nothing and takes its old value back (not 0 dB, not "no transposition")', async () => {
+  const { ed, rufe, props, flaeche } = await baueEd();
+  ed.zeigeZelle(spalteE({ zellen: [null, zelleV({ gain_db: -12, transponieren: 3 }), null, null, null, null, null, null] }), 2);
+  for (const [sel, alt] of [['.ed-gain', '-12'], ['.ed-transponieren', '3'], ['.ed-loop-laenge', '8'], ['.pr-laenge', '8']]) {
+    const e = flaeche.querySelector(sel) ?? props.querySelector(sel);
+    tippe(e, ''); await ruhe();
+    assert.equal(e.value, alt, sel);
+  }
+  assert.deepEqual(rufe.zelle, []);
+  assert.deepEqual(rufe.sende, []);
+});

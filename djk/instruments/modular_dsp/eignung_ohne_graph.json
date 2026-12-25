@@ -5,7 +5,7 @@
   "kann": ["bass.acid", "bass.rolling", "bass.analog", "bass.sub", "bass.pluck", "lead.mono", "lead.acid"],
   "genre": {
    "stark": ["acid", "techno", "electro"],
-   "brauchbar": ["tech_house", "minimal", "idm", "trance"]
+   "brauchbar": ["tech_house", "minimal", "idm", "trance", "hard_techno", "hypnotic", "rave"]
   },
   "nicht_fuer": ["pad.*", "keys.*", "drums.*", "percussion.*", "fx.*", "lead.supersaw"],
   "quelle": ["doc", "presets", "hand"]
@@ -25,7 +25,7 @@
   "kann": ["drums.kit", "drums.kick", "drums.snare", "drums.clap", "drums.hihat", "drums.cymbal", "percussion.tom", "percussion.shaker", "percussion.conga", "percussion.rim", "percussion.metallic", "percussion.loop"],
   "genre": {
    "stark": ["techno", "house", "tech_house", "electro", "dnb", "breaks"],
-   "brauchbar": ["deep_house", "minimal", "trance", "disco", "garage", "hardstyle", "dubstep", "downtempo"]
+   "brauchbar": ["deep_house", "minimal", "trance", "disco", "garage", "hardstyle", "dubstep", "downtempo", "hard_techno", "schranz", "hypnotic", "rave", "dub", "jungle"]
   },
   "nicht_fuer": ["bass.*", "lead.*", "pad.*", "keys.*", "pluck.*"],
   "quelle": ["hand"]

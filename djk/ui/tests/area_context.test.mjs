@@ -176,12 +176,12 @@ test('Routentabelle: keine POST- oder *-Route ist offen', async (t) => {
   const { o } = await stapel(t);
   const liste = o.routen();
   assert.ok(liste.filter((e) => e.methode === 'POST').length >= 19, 'Kontrolle: die POST-Routen sind in der Liste');
-  // the deliberate exceptions: the raw upload routes of browser plans 1 and 5 carry their own protection (owner only, http/roh.ts, offenErlaubt)
+  // the deliberate exceptions: the raw upload routes of browser plans 1 and 5 and of the collection takeover (/import/nml) carry their own protection (owner only, http/roh.ts, offenErlaubt)
   // and the settings area's one '*' route (PUT /einstellungen/<id>: the router has no PUT, the route takes every method on a setting path and
   // answers 405 for all but PUT). Its path is a matcher function, so the table shows '(muster)'; it is named here by its area. Its own protection:
   // loopback Host check (hostOk) and postAbgewiesen (json only, own origin) before anything is read or written.
   assert.deepEqual(liste.filter((e) => (e.methode === 'POST' || e.methode === '*') && e.schutz === 'offen').map((e) => (e.bereich === 'einstellungen' ? `einstellungen:${e.pfad}` : e.pfad)).sort(),
-    ['/import/datei', '/kits/import', '/proj/import_zip', 'einstellungen:(muster)']);
+    ['/import/datei', '/import/nml', '/kits/import', '/proj/import_zip', 'einstellungen:(muster)']);
 });
 
 // Package 1.16 rest T1.4: through the real server path the header x-djk-quelle reaches ctx.quelle() of the presets Bereich and the

@@ -43,3 +43,20 @@ began, times `faktor`. `urteil`: `frisch` below 24, `faellig` from 24, `ruhen` f
   `ueberblick` and `analyse_live` carry `gewissen: {hoechster, faellige}` once a stream is due. Work the highest first, one
   voice at a time, and let it come before a new colour: the answer to an overdue voice is to take something away. The
   counter lives in the page server and starts again at a restart (`quelle: "seit_start"`).
+
+## The set watch (the whole set, not one voice)
+
+The counter above asks how old one voice is. The set watch asks what the whole set has done to the listener, and its answer
+is nearly always to take something out.
+
+- **Where it shows up.** One line `set watch: <what is over>. Next: <what to take out>.` in the answer of a stream write or a
+  wait (one rule at most every 16 bars), in `gewissen` (stand, field `set_watch`), `ueberblick` and `analyse_live`.
+- **`gewissen {aktion: "set"}`** gives the whole count of the running set: things at once, hits per bar and empty steps, what
+  came back how often, breaks and their forms, minutes without a rest and in one key, who never stood alone.
+- **`gewissen {aktion: "plan", parts: [{name, bars, scene?, patterns?, machine_tracks?, tricks?}], bpm}`** counts a set before
+  it is played. Name in `tricks` what patterns cannot show (a spoken word over the mic, a filter rise you mean to ride by
+  hand). Fix the parts that are over before you start.
+- **What it does not see:** onsets and notes of decks, loops, SEQ and groove machines, mutes inside a machine, what a module
+  plays. A quiet watch is not proof that a set is good; your ears and the human's word come first.
+- **It starts again** when the page server restarts: every count is then zero.
+

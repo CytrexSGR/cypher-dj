@@ -18,7 +18,7 @@ export function transport(this: ProjSitzung, d: Koerper, quelle: Quelle): Promis
       // Spec 6.37 (Andreas 16.10.: „Cypher stoppt nur einen Transport, den sie selbst gestartet hat“): Cyphers Stopp über Andreas' Lauf wird
       // abgelehnt, nichts gestoppt. Andreas' Stopp stoppt immer. Ohne Lauf (status 0) geht Cyphers Stopp durch, er ist ohne Wirkung.
       if (this.fremderLauf(quelle)) {
-        throw new ProjFehler(409, 'transport_laeuft', { text: 'a transport Andreas started is running; Cypher stops only a transport she started' });
+        throw new ProjFehler(409, 'transport_laeuft', { text: 'a transport the human started is running; Cypher stops only a transport she started' });
       }
       const q = await this.kern.stopp(quelle);
       if (quittungOk(q)) this.transportQuelle = null;
@@ -113,7 +113,7 @@ async function gibModuleFrei(this: ProjSitzung, ids: string[], quelle: Quelle): 
 export function sperreFremderStart(this: ProjSitzung, quelle: Quelle): void {
   if (!this.fremderLauf(quelle)) return;
   throw new ProjFehler(409, 'transport_laeuft', {
-    text: 'a transport Andreas started is running; Cypher starts the transport only when none of his is running',
+    text: 'a transport the human started is running; Cypher starts the transport only when none of theirs is running',
   });
 }
 

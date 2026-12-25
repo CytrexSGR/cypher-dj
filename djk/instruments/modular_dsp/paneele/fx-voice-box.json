@@ -1,0 +1,280 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-voice-box"
+ },
+ "title": "Voice Box",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "main",
+    "fx"
+   ],
+   [
+    "voice",
+    "echo"
+   ],
+   [
+    "carrier"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "main",
+   "title": "VOICE",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "robot",
+     "type": "knob",
+     "label": "Robot",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "root",
+     "type": "knob",
+     "label": "Root",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.5,
+     "steps": 12,
+     "display": "select",
+     "scale": {
+      "labels": [
+       "C",
+       "C#",
+       "D",
+       "D#",
+       "E",
+       "F",
+       "F#",
+       "G",
+       "G#",
+       "A",
+       "A#",
+       "B"
+      ]
+     }
+    },
+    {
+     "id": "shadow",
+     "type": "knob",
+     "label": "Shadow",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "dirt",
+     "type": "knob",
+     "label": "Dirt",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ],
+   "schema": "fx-voice-box.main"
+  },
+  {
+   "id": "fx",
+   "title": "PLACE",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "echo",
+     "type": "knob",
+     "label": "Echo",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "space",
+     "type": "knob",
+     "label": "Space",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "pump",
+     "type": "knob",
+     "label": "Pump",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "level",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ],
+   "schema": "fx-voice-box.fx"
+  },
+  {
+   "id": "voice",
+   "title": "TONE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "consonants",
+     "type": "knob",
+     "label": "Consonants",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "band",
+     "type": "knob",
+     "label": "Band",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "width",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "note",
+     "type": "selector",
+     "label": "Shadow note",
+     "bind": {
+      "param": "k11"
+     },
+     "options": [
+      "-12",
+      "-7",
+      "-5"
+     ],
+     "default": 1,
+     "span": 3
+    }
+   ],
+   "schema": "fx-voice-box.voice"
+  },
+  {
+   "id": "echo",
+   "title": "ECHO",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "throw",
+     "type": "lever",
+     "label": "Throw",
+     "zones": [
+      "send",
+      "more",
+      "full"
+     ],
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent"
+    },
+    {
+     "id": "echogap",
+     "type": "spacer"
+    },
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "time",
+     "type": "selector",
+     "label": "Echo time",
+     "bind": {
+      "param": "k12"
+     },
+     "options": [
+      "1/16",
+      "1/8",
+      "1/8.",
+      "1/4",
+      "1/4.",
+      "1/2",
+      "1 bar"
+     ],
+     "default": 3,
+     "span": 3
+    }
+   ],
+   "schema": "fx-voice-box.echo"
+  },
+  {
+   "id": "carrier",
+   "title": "ROBOT CHORD",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "chordgap",
+     "type": "spacer"
+    },
+    {
+     "id": "chord",
+     "type": "knob",
+     "label": "Chord",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "percent",
+     "default": 0.5,
+     "steps": 4,
+     "display": "select",
+     "scale": {
+      "labels": [
+       "Minor",
+       "Major",
+       "Octave",
+       "Fifth"
+      ]
+     }
+    }
+   ],
+   "schema": "fx-voice-box.carrier"
+  }
+ ]
+}

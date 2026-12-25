@@ -20,7 +20,8 @@ export function zeitText(zeit) {
   return Number.isNaN(d.getTime()) ? '–' : `${zwei(d.getHours())}:${zwei(d.getMinutes())}:${zwei(d.getSeconds())}`;
 }
 // History entries written before the rename keep the stored label; the page shows the public name (also behind "Undo: " and "Redo: ").
-export const labelText = (label) => String(label ?? '').replace(/(^|: )Baukasten:/, '$1Cypher Modular:');
+export const labelText = (label) => String(label ?? '').replace(/(^|: )Baukasten:/, '$1Cypher Modular:')
+  .replace(/(^|: )Strom (?=track \d|\d)/, '$1Stream ');
 // Neueste zuerst, höchstens max Zeilen. Das Label zeigt die Seite unverändert: S2 schreibt „Undo: <label>“ und „Redo: <label>“ selbst
 // ins Label (history.ts protokolliere); ein Präfix der Seite machte daraus „Undo: Undo: Tempo 124“.
 export function verlaufZeilen(verlauf, max = 40) {

@@ -1,4 +1,5 @@
 import type { AudioNotenFeld } from './notes_contract.ts';
+import type { Sheet } from './sheet.ts';
 import type { BkKanal } from './modular.ts';
 import type { Huellkurve } from './envelope.ts';
 import { istSurgeCcZiel, istSurgeGeraet } from './surge_cc.ts';
@@ -7,6 +8,7 @@ import type { Punkt } from './lane.ts';
 import type { SeqDeck, SeqSicht } from './seq.ts';
 import type { Stammbaum } from './sound_runde_contract.ts';
 import type { Stift } from '../steckfeld.ts';
+import { istExtern, type ExternGeraet } from './external.ts';
 import type { ModSlot } from '../modulation_slots.ts';
 import type { TrackerMarke } from './tracker.ts';
 import type { WerkbankMarke } from './werkbank.ts';
@@ -168,7 +170,8 @@ export const BK_ZIELE: readonly Ziel[] = Array.from({ length: 64 }, (_, i) => `g
 // does the device lane `ziel` belong to the device of this track? (a track without lanes of that kind never asks)
 export const passtGeraetZiel = (ziel: string, geraet: unknown): boolean =>
   istRbGeraet(geraet) ? (RB_ZIELE as readonly string[]).includes(ziel) : istBkGeraet(geraet) ? (BK_ZIELE as readonly string[]).includes(ziel)
-    : istSurgeGeraet(geraet) ? istSurgeCcZiel(ziel) : false;   // strand F: a Surge track owns the CC targets of surge_cc.ts
+    : istExtern(geraet) ? (BK_ZIELE as readonly string[]).slice(0, 8).includes(ziel)   // the eight controller knobs of a hardware instrument
+      : istSurgeGeraet(geraet) ? istSurgeCcZiel(ziel) : false;   // strand F: a Surge track owns the CC targets of surge_cc.ts
 export const AUTO_FORMEN = ['linear', 's', 'sprung'] as const;
 export const MAX_LANES_PRO_SPUR = 12;
 // 1.12 slice 6: chain lanes in the whole project = ARR_KLANES_MAX in arr_playback.h (the core refuses more: zu_gross)
@@ -418,7 +421,7 @@ export function musterPruefung(x: unknown): { grund: string; text: string } | nu
 }
 export type Clip = AudioClip | MidiClip;
 // 1.14 comping: a take is a named lane of audio clips below its track; it is never played itself (the comp copies clips into the track).
-// art 'original' marks the lane that holds the clips the track had before the first take (the only value). Id t<n>, project wide.
+// art 'original' marks a lane that holds what recordings overwrote (the only value; a second version of the same bars gets one more). Id t<n> (project).
 // D10 (strand 7): clips are AudioClip on an audio track, MidiClip on an instrument track (pruefeTake checks them against the track art)
 export interface Take { id: string; name: string; art?: 'original'; clips: AudioClip[] | MidiClip[] }
 // preset (1.16 rest, F8): the register id of the preset last applied (presets/preset_id.ts); not playback (spurSicht strips it), absent in older files
@@ -455,7 +458,7 @@ export const SURGE_PARAMETER_MAX = 32;
 export type GliedGeraet = InternGeraet | BkGeraet | KitGeraet | WirtGeraet;
 export interface Glied { id: string; geraet: GliedGeraet; ton?: [number, number]; vel?: [number, number]; kette?: [number, number]; gain_db?: number }
 export interface RackGeraet { art: 'rack'; glieder: Glied[]; kette: number }
-export type Geraet = InternGeraet | BkGeraet | KitGeraet | WirtGeraet | RackGeraet;
+export type Geraet = InternGeraet | BkGeraet | KitGeraet | WirtGeraet | RackGeraet | ExternGeraet;
 export const istRack = (s: { geraet?: Geraet }): s is { geraet: RackGeraet } => s.geraet?.art === 'rack';
 export const glieder = (s: { geraet?: Geraet }): Glied[] => (s.geraet?.art === 'rack' ? s.geraet.glieder : []);
 // 1.9 U8 T7: the macro parameters of a member by device, with the parameter index the translator writes (the core's index space:
@@ -526,7 +529,10 @@ export type MaschinenTyp = 'rb338' | 'takt16' | 'lowline' | 'rawline' | 'frei';
 export const MASCHINEN_TYPEN: readonly MaschinenTyp[] = ['rb338', 'takt16', 'lowline', 'rawline', 'frei'];
 export const MASCHINE_SPUREN_MAX = 16;     // tracks of a free box at most
 export type MaschinenRaster = LoopRaster | 'ende';
-export interface Maschine { typ: MaschinenTyp; raster: MaschinenRaster; swing?: number; perform?: true; laenge_steps?: number }
+type MachineLife = import('./machine_life.ts').MachineLife;
+export interface Maschine { typ: MaschinenTyp; raster: MaschinenRaster; swing?: number; perform?: true; laenge_steps?: number; life?: MachineLife
+  groove?: import('./groove.ts').MachineGroove;   // GROOVE: the feel of a loop on the drum tracks (groove.ts)
+  duck?: { from?: string; release?: number } }   // DUCK: the chosen key track (absent = the kick) and a held release in ms (absent = the tempo)
 export const RB_EINHEITEN = 2;             // 303 units (member tracks) of an rb338 machine: the box has two
 export const TAKT_GRAPH = 'takt-stimme';   // the placeholder voice of a takt16 track; a loaded sample plays `tk-<cut id>` (sampler/bar.ts)
 export const istTaktGraph = (graph: unknown): boolean => typeof graph === 'string' && (graph === TAKT_GRAPH || /^tk-[a-z0-9][a-z0-9-]{0,27}$/.test(graph));
@@ -731,7 +737,7 @@ export const MAX_LATENZ_EXTRA = 4096;
 export const MAX_LINEAR = 16, LINEAR_LATENZ = 2048, PDC_RING = 8192;
 export interface Insert {
   id: string; art: InsertSorte; slot: number; an: boolean; werte: Record<string, number>; sc?: number; key?: InsertSchluessel; graph?: string; preset?: string;
-  plugin?: HostPlugin; zustand?: string; latenz_extra?: number; linear?: true;
+  plugin?: HostPlugin; zustand?: string; latenz_extra?: number; linear?: true; duck?: 'sync' | 'free';   // duck: machine_room.ts
   regler?: (number | null)[];   // strand 2 task 2.2: host stages only, see MAX_PLUGIN_REGLER
 }
 export const INSERT_ARTEN_AKTIV: readonly InsertSorte[] = ['komp', 'eq', 'saett', 'lim', 'utility', 'bk', 'gate', 'mb', 'trans', 'bild'];
@@ -885,7 +891,8 @@ export interface Projekt {
   marker?: Marker[];        // arrangement markers (project/marker.ts): not in the live container, never empty; no part of the playback
   // arrangement comments (project/kommentar.ts): not in the live container, never empty; no part of the playback
   kommentare?: Kommentar[];
-  szenen?: (Szene | null)[];   // SEQ scenes (project/commands_szenen.ts): exactly SZENEN_SLOTS entries when present, absent until the first save
+  sheet?: Sheet;            // production sheet (project/sheet.ts): not in the live container; no part of the playback
+  szenen?:(Szene | null)[];   // SEQ scenes (project/commands_szenen.ts): exactly SZENEN_SLOTS entries when present, absent until the first save
   /** drum rack (kit_stream.ts): stream number to the base kit it played when saved; never empty, absent without an entry */
   strom_kits?: Record<string, string>;
   modulatoren?: Modulator[];   // strand 6: project-level modulators (commands_auto.ts mod_*), never empty
@@ -947,7 +954,7 @@ export function bkSlot(projekt: Projekt, spurId: string): number | null {
 // The bk tracks the core numbers, in slot order (slot n is entry n - 1).
 export function bkSpuren(projekt: Projekt): Spur[] {
   return projekt.spuren
-    .filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk' && !gruppeGeparkt(projekt, s.ausgang?.id))
+    .filter((s) => (s.geraet?.art === 'intern' && s.geraet.name === 'bk' || istExtern(s.geraet)) && !gruppeGeparkt(projekt, s.ausgang?.id))
     .sort((a, b) => a.nr - b.nr);
 }
 // true: the track is a bk track whose slot has core rows spur/<slot>/bk/<k> (every bk track up to BK_LIVE_SLOTS), so a knob of it can move live.

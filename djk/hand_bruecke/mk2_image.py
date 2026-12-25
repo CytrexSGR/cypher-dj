@@ -8,6 +8,7 @@ import re
 from PIL import Image, ImageDraw
 
 import mk2_box as B
+import mk2_pads as P
 
 TYPEN = {"takt16": "TAKT-16", "rb338": "RB-338", "lowline": "LOWLINE", "rawline": "RAWLINE", "frei": "BOX"}
 SPALTE = 64                 # width of one track cell and of one knob column
@@ -31,18 +32,49 @@ def _leer():
     return img, ImageDraw.Draw(img)
 
 
-def _spuren_zellen(d, spuren, ab, gewaehlt, m):
-    """Names of tracks ab+1..ab+8 in two rows of four; the selected track is inverted."""
+def _zelle(d, k, text, invertiert, durchgestrichen, m):
+    """One of the eight cells of the middle (two rows of four): a word, inverted, or struck through (muted)."""
+    x, y = (k % 4) * SPALTE, ZEILEN_Y[k // 4]
+    if invertiert:
+        d.rectangle([x + 1, y, x + SPALTE - 3, y + 11], fill=1)
+    text = m.kurzform(d, text, m.F_KLEIN, SPALTE - 7)
+    d.text((x + 3, y - 1), text, font=m.F_KLEIN, fill=0 if invertiert else 1)
+    if durchgestrichen:
+        d.line([x + 2, y + 6, x + SPALTE - 5, y + 6], fill=0 if invertiert else 1)
+
+
+def spur_wort(spur, nr):
+    """Number and name of a track as the step windows of the page write it (rowLabel, public/maschine/tracks_field.js): his own name; the default name
+    <letter>.<nr> says nothing, so what the track plays (`label` of the stand), else T<nr>."""
+    name = (spur.get("name") or "").strip()
+    if name and not re.fullmatch(rf"(?:[A-Z]|M\d+)\.{nr}|T{nr}", name):
+        return f"{nr} {name}"
+    return f"{nr} {spur['label'].upper()}" if spur.get("label") else f"T{nr}"
+
+
+def _spuren_zellen(d, spuren, ab, gewaehlt, m, stumm=()):
+    """Names of tracks ab+1..ab+8 in two rows of four; the selected track is inverted, a muted one struck through."""
     for k in range(8):
         n = ab + k
-        if n >= len(spuren):
-            continue
-        x, y = (k % 4) * SPALTE, ZEILEN_Y[k // 4]
-        gew = n + 1 == gewaehlt
-        if gew:
-            d.rectangle([x + 1, y, x + SPALTE - 3, y + 11], fill=1)
-        text = m.kurzform(d, f"{n + 1} {spuren[n].get('name') or ''}".strip(), m.F_KLEIN, SPALTE - 7)
-        d.text((x + 3, y - 1), text, font=m.F_KLEIN, fill=0 if gew else 1)
+        if n < len(spuren):
+            _zelle(d, k, spur_wort(spuren[n], n + 1), n + 1 == gewaehlt, n + 1 in stumm, m)
+
+
+def _pad_zellen(d, felder, ab, gehalten, m):
+    """The words of pads ab+1..ab+8 in the same cells; a held pad is inverted."""
+    for i, f in enumerate(felder):
+        k = B.PAD_SPUR(i) - 1 - ab
+        if f is not None and 0 <= k < 8:
+            _zelle(d, k, f.label, i in gehalten, False, m)
+
+
+def _raten(d, namen, ab, gewaehlt, m):
+    """NOTE REPEAT held: the rates over the four keys above this display, the picked one inverted."""
+    for j in range(4):
+        x = j * SPALTE
+        if ab + j == gewaehlt:
+            d.rectangle([x + 1, 0, x + SPALTE - 3, 10], fill=1)
+        d.text((x + 3, KOPF_Y), namen[ab + j], font=m.F_KLEIN, fill=0 if ab + j == gewaehlt else 1)
 
 
 def _schritte(d, sicht, spuren, n, m):
@@ -51,7 +83,7 @@ def _schritte(d, sicht, spuren, n, m):
     slot = B.aktuelles_muster(s.get("lauf"), sicht.get("slot"))
     _, zelle = B._spur_zelle(sicht["eintrag"], n, slot)
     laenge = B.zell_schritte(zelle)
-    trigs = B.noten_schritte(sicht.get("projekt"), s.get("spur_id"), slot)
+    trigs = B.noten_schritte(sicht.get("projekt"), s.get("spur_id"), slot, sicht.get("step_tones"))
     lauf = s.get("lauf")
     laeuft = B.lauf_schritt(lauf, zelle, sicht.get("beat")) if lauf and lauf.get("muster") == slot else None
     seite = sicht.get("seite") or 0
@@ -107,28 +139,82 @@ def _knopf_spalten(d, knoepfe, ab, titel, gemeinsam, m):
         d.text((x + 2, WERT_Y), m.kurzform(d, k["text"], m.F_KLEIN, TEXT_BREITE), font=m.F_KLEIN, fill=1)
 
 
+def _titel(sicht, e, step):
+    """The left head line: what a held key does, else a message of the page server, else box, place, pad layout and pattern."""
+    if sicht.get("wipe"):
+        return "ERASE: hold pads while it plays"
+    if sicht.get("mute_held"):
+        return "MUTE: a pad mutes its track"
+    if sicht.get("solo_held"):
+        return "SOLO: a pad solos its track"
+    if sicht.get("message"):
+        return sicht["message"]
+    kasten = TYPEN.get(e.get("typ"), "(no box)")
+    if sicht.get("platz"):
+        kasten += f"  place {sicht['platz']}"
+    modus = "STEP" if step else P.NAMES.get(sicht.get("layout") or "tracks", "PAD")
+    if not step and sicht.get("key_text"):
+        oktave = sicht.get("octave") or 0
+        modus += f" {sicht['key_text']}" + (f" {oktave:+d}" if oktave else "")
+    return f"{'REC  ' if sicht.get('rec') else ''}{kasten}   {modus}   pattern {sicht.get('slot') or 1}"
+
+
+def _umbrochen(d, text, m, breite=250, zeilen=3):
+    """A sentence in whole words on up to `zeilen` lines; what does not fit ends in "..." (a reason squeezed to consonants cannot be read)."""
+    woerter, out = text.replace("_", " ").split(), [""]
+    for n, wort in enumerate(woerter):
+        probe = f"{out[-1]} {wort}".strip()
+        if d.textlength(probe, font=m.F_KLEIN) <= breite:
+            out[-1] = probe
+        elif len(out) < zeilen and out[-1]:
+            out.append(wort)
+        else:
+            rest = " ".join([out[-1], *woerter[n:]]).strip()
+            while rest and d.textlength(rest + "...", font=m.F_KLEIN) > breite:
+                rest = rest[:-1]
+            out[-1] = rest + "..."
+            break
+    return out
+
+
 def bilder(sicht):
-    """(left, right) PIL 1-bit images 256x64 from {eintrag, projekt, beat, gewaehlt, slot, seite, modus, platz, knoepfe}."""
+    """(left, right) PIL 1-bit images 256x64 from the snapshot of `mk2_box.Box.bild_sicht`."""
     m = _mk2()
     e = sicht.get("eintrag") or {}
     spuren = e.get("spuren") or []
     step = sicht.get("modus") == "step"
+    raten, felder = sicht.get("rates"), None if step else sicht.get("felder")
+    stumm = sicht.get("stumm") or ()
+    gewaehlt = sicht.get("gewaehlt")
     links, l = _leer()
     rechts, r = _leer()
-    kasten = TYPEN.get(e.get("typ"), "(no box)")
-    if sicht.get("platz"):
-        kasten += f"  place {sicht['platz']}"
-    titel = f"{kasten}   {'STEP' if step else 'PAD'}   pattern {sicht.get('slot') or 1}"
-    l.text((2, KOPF_Y), m.kurzform(l, titel, m.F_KLEIN, 250), font=m.F_KLEIN, fill=1)
-    _spuren_zellen(l, spuren, 0, sicht.get("gewaehlt"), m)
+    meldung = []
+    if raten:
+        _raten(l, raten, 0, sicht.get("rate"), m)
+    else:
+        titel = _titel(sicht, e, step)
+        if titel == sicht.get("message"):   # a reason of the page server: over two or three lines, in words
+            titel, *meldung = _umbrochen(l, titel, m)
+        l.text((2, KOPF_Y), m.kurzform(l, titel, m.F_KLEIN, 250), font=m.F_KLEIN, fill=1)
+    if felder:
+        _pad_zellen(l, felder, 0, sicht.get("gehalten") or (), m)
+    else:
+        _spuren_zellen(l, spuren, 0, gewaehlt, m, stumm)
+    for y, zeile in zip(ZEILEN_Y, meldung):   # the reason runs on over the names for the three seconds it stands
+        l.rectangle([0, y, 255, y + 11], fill=0)
+        l.text((2, y - 1), zeile, font=m.F_KLEIN, fill=1)
     if not spuren:
         return links, rechts
     n = min(sicht.get("gewaehlt") or 1, len(spuren))
-    kopf = f"{n} {spuren[n - 1].get('name') or ''}".strip()
+    kopf = spur_wort(spuren[n - 1], n)
+    if step and sicht.get("step_name"):
+        kopf += f" {sicht['step_name']}"
     if step:
         kopf += f"   {_schritte(r, {**sicht, 'eintrag': e}, spuren, n, m)}"
+    elif felder:
+        _pad_zellen(r, felder, 8, sicht.get("gehalten") or (), m)
     else:
-        _spuren_zellen(r, spuren, 8, sicht.get("gewaehlt"), m)
+        _spuren_zellen(r, spuren, 8, gewaehlt, m, stumm)
     kn = sicht.get("knoepfe")
     platz_fuer_kopf = 250
     if kn is not None:
@@ -136,10 +222,19 @@ def bilder(sicht):
         if kn["seiten"]:
             vorn = f"knobs {kn['seite'] + 1}/{kn['seiten']}  "
             seite = vorn + m.kurzform(r, kn["titel"], m.F_KLEIN, PAGE_BREITE - int(r.textlength(vorn, font=m.F_KLEIN)))
-        r.text((254, KOPF_Y), seite, font=m.F_KLEIN, fill=1, anchor="ra")
-        platz_fuer_kopf = 244 - int(r.textlength(seite, font=m.F_KLEIN))
+        if sicht.get("wheel"):
+            seite = sicht["wheel"]
+        if not raten:
+            r.text((254, KOPF_Y), seite, font=m.F_KLEIN, fill=1, anchor="ra")
+            platz_fuer_kopf = 244 - int(r.textlength(seite, font=m.F_KLEIN))
         gemeinsam = _gemeinsam(kn["titel"], kn["knoepfe"])
         _knopf_spalten(l, kn["knoepfe"], 0, kn["titel"], gemeinsam, m)
         _knopf_spalten(r, kn["knoepfe"], 4, kn["titel"], gemeinsam, m)
-    r.text((2, KOPF_Y), m.kurzform(r, kopf, m.F_KLEIN, platz_fuer_kopf), font=m.F_KLEIN, fill=1)
+    elif sicht.get("wheel") and not raten:
+        r.text((254, KOPF_Y), sicht["wheel"], font=m.F_KLEIN, fill=1, anchor="ra")
+        platz_fuer_kopf = 244 - int(r.textlength(sicht["wheel"], font=m.F_KLEIN))
+    if raten:
+        _raten(r, raten, 4, sicht.get("rate"), m)
+    else:
+        r.text((2, KOPF_Y), m.kurzform(r, kopf, m.F_KLEIN, platz_fuer_kopf), font=m.F_KLEIN, fill=1)
     return links, rechts

@@ -255,3 +255,46 @@ test('a selection in a loop repetition is refused; with the first copy selected 
   assert.equal(noten(an(p, ausschneiden(p, wahl({ zeile_von: 0, zeile_bis: 31, spalten: 'spur' }))), 's1').length, 0, 'the first copy is in it');
   assert.equal(noten(an(p, transponiere(p, wahl({ zeile_von: 0, zeile_bis: 7, spalten: 'spur' }), 12)), 's1')[0].ton, 48);
 });
+
+// ---- effect commands go with a selection (they were left behind: copy, cut, delete and duplicate took notes and knob values only) ----
+const fxs = (clip_id, eintraege) => ({ befehl: 'fx_setzen', clip_id, eintraege });
+const vib = { beat: 0, spalte: 0, code: 'VIB', wert: 0x46 }, rtg = { beat: 0.25, spalte: 0, code: 'RTG', wert: 3 };
+const wirkung = (p, spur) => p.spuren.find((s) => s.id === spur).clips.flatMap((c) => (c.fx ?? []).map((e) => [c.start_beat + e.beat, e.spalte, e.code, e.wert]))
+  .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+const fxWahl = (o) => ({ abschnitt_id: 'a1', spur_von: 0, spur_bis: 0, zeile_von: 0, zeile_bis: 1, spalten: 'eine', unterspalte: 'fx', fxspalte: 0, ...o });
+const zweiFx = () => frieren(basis([clip('s1', [nt(0, 60)]), fxs('c1', [vib, rtg])]));
+
+test('effect commands: copy and paste into another effect column, replacing what stands there', () => {
+  const p = frieren(basis([clip('s1', [nt(0, 60)]), fxs('c1', [vib, rtg, { beat: 2, spalte: 1, code: 'PAN', wert: 1 }])]));
+  const a = kopiere(p, fxWahl({}));
+  const q = an(p, einsetzen(p, { abschnitt_id: 'a1', spur_id: 's1', zeile: 8, spalte: 0, unterspalte: 'fx', fxspalte: 1 }, a));
+  assert.deepEqual(wirkung(q, 's1'), [[0, 0, 'VIB', 0x46], [0.25, 0, 'RTG', 3], [2, 1, 'VIB', 0x46], [2.25, 1, 'RTG', 3]]);
+});
+
+test('effect commands: delete, cut and duplicate of a selection take them along', () => {
+  const p = zweiFx();
+  const weg = ausschneiden(p, fxWahl({}));
+  assert.deepEqual(wirkung(an(p, weg), 's1'), [], 'delete of an effect column selection');
+  assert.equal(noten(an(p, weg), 's1').length, 1, 'the note stays');
+  const ganz = ausschneiden(p, fxWahl({ spalten: 'spur', zeile_bis: 3 }));
+  const leer = an(p, ganz);
+  assert.deepEqual([noten(leer, 's1').length, wirkung(leer, 's1').length], [0, 0], 'cut of whole rows leaves nothing behind');
+  const zurueck = an(leer, einsetzen(leer, { abschnitt_id: 'a1', spur_id: 's1', zeile: 16, spalte: 0, unterspalte: 'note' }, ganz.ablage));
+  assert.deepEqual(wirkung(zurueck, 's1'), [[4, 0, 'VIB', 0x46], [4.25, 0, 'RTG', 3]]);
+  const doppelt = an(p, duplizieren(p, fxWahl({ spalten: 'spur', zeile_bis: 3 })));
+  assert.deepEqual(wirkung(doppelt, 's1'), [[0, 0, 'VIB', 0x46], [0.25, 0, 'RTG', 3], [1, 0, 'VIB', 0x46], [1.25, 0, 'RTG', 3]]);
+});
+
+test('effect commands: a paste that makes the clip carries them in the new clip; without a clip and without notes it is refused', () => {
+  const p = zweiFx();
+  const q = an(p, einsetzen(p, { abschnitt_id: 'a1', spur_id: 's2', zeile: 8, spalte: 0, unterspalte: 'note' }, kopiere(p, fxWahl({ spalten: 'spur' }))));
+  assert.deepEqual(wirkung(q, 's2'), [[2, 0, 'VIB', 0x46], [2.25, 0, 'RTG', 3]]);
+  assert.equal(einsetzen(p, { abschnitt_id: 'a1', spur_id: 's2', zeile: 8, spalte: 0, unterspalte: 'fx', fxspalte: 0 }, kopiere(p, fxWahl({}))).fehler, 'No clip here: type a note first');
+});
+
+test('effect commands in a repeated loop copy are refused like the notes there', () => {
+  const p = frieren(lauf(basis([clip('s1', [nt(0, 60)]), fxs('c1', [vib])]), [{ befehl: 'clip_aendern', clip_id: 'c1', loop_beats: 4 }]));
+  const meldung = 'This row lies in a repeated loop copy: edit the first copy';
+  assert.equal(ausschneiden(p, fxWahl({ zeile_von: 16, zeile_bis: 17 })).fehler, meldung);
+  assert.deepEqual(wirkung(an(p, ausschneiden(p, fxWahl({ zeile_von: 0, zeile_bis: 17 }))), 's1'), []);
+});

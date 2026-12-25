@@ -302,6 +302,7 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
     p.ruht = false;
     p.still = 0;
     p.neu = h_neu != nullptr;
+    p.mod_halt = 0.0f;   // another instance starts with the wheel at 0
     ruhe_neu(p);
     if (!h_neu) {   // the track is gone: nothing pending applies any more
       std::memset(p.stift_offen, 0, sizeof p.stift_offen);
@@ -316,6 +317,7 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
     p.gen_last = gen_neu;
     lade_vorgaben(p, h_neu);
     p.aktiv.store(h_neu, std::memory_order_release);
+    p.mod_halt = 0.0f;
     p.neu = true;
     p.ruht = false;
     p.still = 0;
@@ -405,6 +407,7 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
     p.ruht = false;
     p.stumm = false;
     p.still = 0;
+    p.mod_halt = 0.0f;
   }
   bool ereignis = p.n > 0 || p.n_fev > 0;
   for (int i = 0; i < p.n; ++i) {
@@ -414,8 +417,10 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
       rc = cypher_bk_note_an(h, versatz(e.ziel), e.ton, static_cast<float>(e.vel) / 127.0f);
     else if (e.art == 1)
       rc = cypher_bk_note_aus(h, versatz(e.ziel), e.ton);
-    else
+    else {
       rc = cypher_bk_alle_aus(h, versatz(e.ziel));
+      p.mod_halt = 0.0f;   // an all-off also returns the wheel: not sent again
+    }
     if (rc != 0) verloren_.fetch_add(1, std::memory_order_relaxed);
   }
   p.n = 0;
@@ -423,6 +428,7 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
   // all-off and note-off and before note-on whatever the order here.
   for (int i = 0; i < p.n_fev; ++i) {
     const Fev& e = p.fev[i];
+    if (e.art == 2) p.mod_halt = e.wert;
     const int32_t rc = e.art == 1 ? cypher_bk_pegel_bei(h, versatz(e.ziel), e.wert, e.gleit)
                      : e.art == 2 ? cypher_bk_mod_bei(h, versatz(e.ziel), e.wert, e.gleit)
                                   : cypher_bk_bend_bei(h, versatz(e.ziel), e.wert, e.gleit);
@@ -470,6 +476,7 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
   bool null = true;   // every output sample below the threshold (a NaN is not)
   if (p.schlaf) {     // task 3.2: asleep, the instance would answer silence: nothing is computed or added, the slept time is counted for the wake
     p.geschlafen += m;
+    cypher_bk_rest_block(h, static_cast<size_t>(m));
     geschlafen_bloecke_.fetch_add(1, std::memory_order_relaxed);
   } else {
     {
@@ -495,6 +502,8 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
   p.still = null ? p.still + m : 0;
   if (p.still >= ARR_BK_RUHE && arr_.status() == ArrStatus::steht && p.start < 0) {
     cypher_bk_zuruecksetzen(h);
+    // the reset returns the mod wheel to 0, the hand has not moved: the value waits in the emptied queue until the next computed block
+    if (p.mod_halt > 0.0f && cypher_bk_mod_bei(h, 0, p.mod_halt, 0) != 0) verloren_.fetch_add(1, std::memory_order_relaxed);
     p.ruht = true;
     p.still = 0;
     p.schlaf = false;   // the rest replaces the sleep: a reset instance needs no catch-up

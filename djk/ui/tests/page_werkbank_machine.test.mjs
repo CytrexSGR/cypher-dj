@@ -252,7 +252,7 @@ test('STOP of the top bar sends no machine stop for a module without a machine',
   assert.equal(POSTS('/maschine/stopp').length, 0);
 });
 
-function MASCHINEN_TYPEN_TEST() { return ['rb338', 'takt16', 'lowline', 'rawline']; }
+function MASCHINEN_TYPEN_TEST() { return ['rb338', 'takt16', 'lowline', 'rawline', 'frei']; }
 
 test('a touch on the unit of the workbench machine makes its track the controller focus (source maschine)', async () => {
   const { fokus } = await import('../public/controller_fokus.js');
@@ -278,4 +278,48 @@ test('a touch on the head of the workbench machine frame reports the chosen trac
   gesendet.length = 0; fokus.vomServer({ fokus: null });
   wurzel.querySelectorAll('.ma-kopf')[0].dispatch('pointerdown', { pointerId: 1 }); await ruhe();
   assert.deepEqual(gesendet, [{ spur_id: 'm1' }]);
+});
+
+// a server that keeps the written cell; its project answers take 60 ms, so the reload planned by the 'proj' event (30 ms) overtakes the writer's own load
+function langsamerServer() {
+  let p = modul();
+  const antworten = {
+    'POST /maschine/zelle': (k) => {
+      const zellen = p.spuren[0].mzellen.slice(); zellen[k.slot - 1] = { id: 'z1', ...k.zelle, noten: k.zelle.noten.map((n, i) => ({ id: `n${i + 1}`, ...n })) };
+      p = { ...p, rev: p.rev + 1, spuren: [{ ...p.spuren[0], mzellen: zellen }] };
+      setTimeout(() => w.ereignis('proj', { slug: 'mach', rev: p.rev }), 0);
+      return { j: { ok: true } };
+    },
+  };
+  const holen = () => { const jetzt = p; return { j: new Promise((ok) => setTimeout(() => ok({ slug: 'mach', projekt: jetzt }), 60)) }; };
+  return { antworten, holen, noten: () => p.spuren[0].mzellen[0].noten };
+}
+const warte = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const bis = async (da) => { for (let i = 0; i < 160 && !da(); i++) await warte(50); };   // a loaded machine is slow: wait for the writes, at most 8 s
+
+test('cell mode: two quick step clicks both stay, also when the reload of the server event overtakes the one of the writer', async () => {
+  const s = langsamerServer();
+  aufbau(modul(), s.antworten);
+  await zeigen();
+  attrappe.antworten['GET /proj/aktuell'] = s.holen;
+  const zelle = (ton, schritt) => alle('zelle').find((z) => Number(z.dataset.ton) === ton && Number(z.dataset.schritt) === schritt);
+  zelle(48, 4).dispatch('click');
+  zelle(48, 8).dispatch('click');
+  await bis(() => s.noten().length === 3);
+  assert.deepEqual(s.noten().map((n) => n.beat), [0, 1, 2]);
+});
+
+test('cell mode: a drag over the value lane does not queue one write per pointer move', async () => {
+  const s = langsamerServer();
+  aufbau(modul(), s.antworten);
+  await zeigen();
+  const z = alle('wert').find((x) => Number(x.dataset.schritt) === 0);
+  z.dispatch('pointerdown', { button: 0, clientY: 15 });
+  for (const y of [13, 11, 9, 7, 5]) z.dispatch('pointermove', { buttons: 1, clientY: y });
+  z.dispatch('pointerup');
+  const zuletzt = Math.round(1 + ((20 - 5) / 20) * 126);
+  await bis(() => s.noten()[0].vel === zuletzt);
+  await warte(200);
+  assert.ok(POSTS('/maschine/zelle').length <= 2, `${POSTS('/maschine/zelle').length} writes`);
+  assert.equal(s.noten()[0].vel, zuletzt, 'the last position counts');
 });

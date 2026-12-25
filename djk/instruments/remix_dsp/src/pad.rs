@@ -87,6 +87,8 @@ pub struct Pad {
     roll_an: bool,
     roll_pos: usize,
     roll_g: Glatt,
+    /// Loop length in samples of the running roll, kept for its fade-out.
+    roll_voll: f64,
     muster: [u8; SCHRITTE],
     schritt: i64,
     sperre: [i64; 4],
@@ -130,6 +132,7 @@ impl Pad {
             roll_an: false,
             roll_pos: 0,
             roll_g: Glatt::neu(sr, 2.0),
+            roll_voll: 0.0,
             muster: [0; SCHRITTE],
             schritt: i64::MIN,
             sperre: [i64::MIN; 4],
@@ -281,11 +284,15 @@ impl Pad {
         self.roll_an = roll;
         let g = self.roll_g.zu(if roll { 1.0 } else { 0.0 });
         let mut aus = PadAus { roll: [l, r], roll_g: g, trommel: self.stimmen() };
-        if roll {
+        // after the release the repeat keeps running until `roll_g` has faded it out; live input here would be a jump
+        if roll || (g > 0.0 && self.roll_pos > 0) {
             self.roll[0].nimm(l);
             self.roll[1].nimm(r);
             let kante = KANTE * self.sr / 48000.0;
-            let voll = (intervall * spb).clamp(2.0 * kante + 2.0, 2.0 * self.sr);
+            if roll {
+                self.roll_voll = (intervall * spb).clamp(2.0 * kante + 2.0, 2.0 * self.sr);
+            }
+            let voll = self.roll_voll;
             let pos = self.roll_pos as f64;
             self.roll_pos += 1;
             let i = pos.rem_euclid(voll);

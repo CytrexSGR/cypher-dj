@@ -457,6 +457,123 @@ int main() {
     PRUEF(d == 0.0f);
   }
 
+  // 12) Live stems 1a: a loaded base takes the stem version of the same base without a sound. Material 309 has the base
+  //     r1 (float32 sum of its stems) and the stem version r2 with the same sha256. The run with the swap equals the run
+  //     without it on every sample; a standing deck takes it too; no /e/geladen; stems of another base are refused.
+  klick("--material-id c1c0000000000309 --beats 96 --stems --stem-version");
+  klick("--material-id c1c000000000030a --beats 96 --stems --stem-version");
+  PRUEF(std::system(("python3 -c \"import json,pathlib; p = next(pathlib.Path('" + AB +
+                     "/c1c000000000030a/fassungen').glob('*_r2/fassung.json')); j = json.loads(p.read_text()); "
+                     "j['sha256'] = 'a' * 64; p.write_text(json.dumps(j))\"")
+                        .c_str()) == 0);
+  auto swap = [](Lauf& l, int deck, int version, double ab) {
+    cdj::Befehl b = l.neu(cdj::Befehl::DECK_TAUSCH, "andreas");
+    b.deck = deck;
+    b.bpm = 128.0;
+    b.fassung = version;
+    b.ab_beat = ab;
+    return l.sende(b);
+  };
+  {
+    Lauf o, t;
+    for (Lauf* l : {&o, &t}) {
+      l->laden(1, "c1c0000000000309");
+      l->laden(2, "c1c0000000000309");  // stands the whole time
+      l->fader(1, 0.0f, 1.0);
+      l->start(1, 4.0, 0.0);
+      l->zyklen(12 * SPB);
+    }
+    const size_t n_geladen = t.geladen.size();
+    PRUEF(t.kern->deck(1).material() && t.kern->deck(1).material()->mit_stems == 0);
+    const int64_t s1 = swap(t, 1, 2, 16.0);
+    const int64_t s2 = swap(t, 2, 2, 16.0);
+    o.zyklen(15 * SPB);
+    t.zyklen(15 * SPB);
+    t.bewachen = true;
+    o.zyklen(40 * SPB);
+    t.zyklen(40 * SPB);
+    t.bewachen = false;
+    PRUEF(g_allokationen == 0);
+    for (int64_t s : {s1, s2}) PRUEF(t.quittung(s, 2) && t.quittung(s, 3) && !t.quittung(s, 6));
+    for (int d = 1; d <= 2; ++d) {
+      const cdj::Material* m = t.kern->deck(d).material();
+      PRUEF(m && m->mit_stems == 1 && m->fassung == 2 && m->n_quellen == 4);
+    }
+    PRUEF(t.geladen.size() == n_geladen);
+    float d = 0.0f;
+    for (int64_t s = 4 * SPB; s < 40 * SPB; ++s) d = std::max(d, std::fabs(o.master[s] - t.master[s]));
+    std::fprintf(stderr, "INFO swap: max |with - without| %g\n", (double)d);
+    PRUEF(d <= 1e-4f);
+    // the stem controls work on the swapped deck
+    cdj::Befehl b = t.neu(cdj::Befehl::TEIL, "pruefstand");
+    std::snprintf(b.pfad, sizeof b.pfad, "deck/1/stem/drums");
+    b.ab_beat = 41.0;
+    b.wert = -200.0f;
+    b.politik = 1;
+    const int64_t mute = t.sende(b);
+    o.zyklen(48 * SPB);
+    t.zyklen(48 * SPB);
+    PRUEF(t.quittung(mute, 3) && !t.quittung(mute, 6));
+    PRUEF(t.spitze(43 * SPB, 47 * SPB) < 0.8f * o.spitze(43 * SPB, 47 * SPB));
+  }
+  {
+    Lauf n;
+    n.laden(1, "c1c000000000030a");
+    n.fader(1, 0.0f, 1.0);
+    n.start(1, 4.0, 0.0);
+    n.zyklen(12 * SPB);
+    const int64_t x = swap(n, 1, 2, 16.0);
+    n.zyklen(20 * SPB);
+    PRUEF(n.quittung(x, 6) && n.quittung(x, 6)->grund == "pruefung");
+    PRUEF(n.kern->deck(1).material()->mit_stems == 0 && n.kern->deck(1).laeuft());
+    PRUEF(n.spitze(17 * SPB, 19 * SPB) > 0.05f);
+  }
+  {  // his hands at the same time: the swap waits for a held roll; a load right after a swap and an unload over a waiting
+     // swap keep the books (receipts, locked memory back)
+    Lauf w;
+    w.laden(1, "c1c0000000000309");
+    w.fader(1, 0.0f, 1.0);
+    w.start(1, 4.0, 0.0);
+    w.zyklen(12 * SPB);
+    auto roll = [&](double ab, double beats) {
+      cdj::Befehl r = w.neu(cdj::Befehl::DECK_ROLL, "andreas");
+      r.deck = 1;
+      r.ab_beat = ab;
+      r.wert_beats = beats;
+      r.politik = 1;
+      return w.sende(r);
+    };
+    roll(13.0, 0.5);
+    w.zyklen(14 * SPB);
+    const int64_t x = swap(w, 1, 2, 15.0);
+    w.zyklen(20 * SPB);
+    PRUEF(!w.quittung(x, 2) && !w.quittung(x, 5) && w.kern->deck(1).material()->mit_stems == 0);
+    roll(21.0, 0.0);
+    w.zyklen(24 * SPB);
+    PRUEF(w.quittung(x, 5) && w.quittung(x, 3) && w.kern->deck(1).material()->mit_stems == 1);
+    const int64_t before = w.lader.gesperrt();
+    // back on a base, a swap, and the next track on the same deck right behind it
+    w.stopp(1, 25.0);
+    w.zyklen(27 * SPB);
+    w.laden(1, "c1c0000000000309");
+    w.zyklen(29 * SPB);
+    const int64_t y = swap(w, 1, 2, 0.0);
+    w.zyklen(31 * SPB);
+    w.laden(1, "c1c0000000000309");
+    w.zyklen(34 * SPB);
+    PRUEF(w.quittung(y, 3) && w.kern->deck(1).material()->mit_stems == 0);
+    PRUEF(w.lader.gesperrt() == before / 4);
+    // a swap that still waits for its beat falls with the unload
+    const int64_t z = swap(w, 1, 2, 60.0);
+    w.zyklen(36 * SPB);
+    cdj::Befehl u = w.neu(cdj::Befehl::DECK_ENTLADEN, "andreas");
+    u.deck = 1;
+    w.sende(u);
+    w.zyklen(62 * SPB);
+    PRUEF(!w.quittung(z, 2) && !w.quittung(z, 3));
+    PRUEF(!w.kern->deck(1).material() && w.lader.gesperrt() == 0);
+  }
+
   fs::remove_all(AB);
   PRUEF_ENDE();
 }

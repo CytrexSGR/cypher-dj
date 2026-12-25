@@ -294,4 +294,4 @@ def test_pult_json_has_no_row_left_for_the_dead_send_knobs():
     for dead in ("fx/1/notenwert", "fx/1/rueckkopplung", "fx/1/rueckweg", "fx/2/notenwert", "fx/2/rueckkopplung"):
         assert dead not in targets, dead
     assert targets.count("fx/2/rueckweg") == 1 and "color/param" in targets and "duck/tiefe" in targets
-    assert len(rows) == 503
+    assert len(rows) == 505   # 504 and the practice key (2026-12-24)

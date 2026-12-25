@@ -342,3 +342,36 @@ test('the pop-up: a touch on the head or the pattern keys of the frame reports t
   assert.deepEqual(fokusPosts(), [], 'a track key reports its own track on the click, not the old one on the press');
   taste('Escape');
 });
+
+// Audit G2: a row CLEAR of the frame is a step of every track; UNDO of the housing takes it back from the cell the answer names, and writes nothing over a
+// note recorded afterwards.
+test('UNDO after a row CLEAR of the frame: from the cell of the answer, and never over a note recorded afterwards', async () => {
+  const note = (ton) => ({ id: `n${ton}`, beat: 0, ton, laenge: 0.25, vel: 100 });
+  const zelleMit = (...noten) => ({ id: 'mz', name: 'P6', farbe: 5, art: 'midi', laenge_beats: 4, noten });
+  // the project as the page holds it: the tracks of machine 2 (earlier tests may have dropped the stand-in of `before`)
+  live.projekt = { gruppen: [{ id: 'g2', name: 'Lead', maschine: { typ: 'takt16', raster: '1' } }], spuren: Array.from({ length: 16 }, (_, i) => (
+    { id: `t${i + 1}`, nr: i + 1, ausgang: { art: 'gruppe', id: 'g2' }, mzellen: Array(16).fill(null), geraet: { art: 'intern', name: 'bk', graph: 'takt-stimme', parameter: {} } })) };
+  const spurS3 = live.projekt.spuren.at(2);
+  attrappe.antworten['POST /maschine/muster'] = () => {
+    spurS3.mzellen[5] = zelleMit();
+    return { j: { ok: true, zellen: [{ spur: 3, slot: 6, zelle: zelleMit() }] } };
+  };
+  // like the server, the answer names the written cell (the note writer sends again while it does not learn what it wrote)
+  const geschrieben = { j: { ok: true, zellen: [{ spur: 3, slot: 6, zelle: zelleMit(note(36)) }] } };
+  attrappe.antworten['POST /maschine/zelle'] = geschrieben;
+  attrappe.antworten['POST /maschine/noten'] = geschrieben;
+  const schreibPosts = () => posts().filter(([u]) => u === '/maschine/zelle' || u === '/maschine/noten');
+  for (const eingespielt of [[], [note(50)]]) {
+    spurS3.mzellen[5] = zelleMit(note(36));
+    platz.maschinenSeite(2).spur = 3;
+    gross(2).click(); await warte();
+    pq('button.ma-muster[data-muster="6"]')[0].click(); await warte();
+    pq('button.ma-kopie').filter((b) => b.textContent === 'CLEAR')[0].click();
+    pq('button.ma-muster[data-muster="6"]')[0].click(); await warte();
+    spurS3.mzellen[5] = zelleMit(...eingespielt);
+    platz.maschinenAenderung(2); frisch();
+    pq('.ma-face button.tg-undo')[0].click(); await warte();
+    assert.equal(schreibPosts().length, eingespielt.length ? 0 : 1, `recorded ${eingespielt.length} note(s)`);
+    taste('Escape'); await warte();
+  }
+});

@@ -57,10 +57,10 @@ static int haupt() {
       aus_ungleich += !gleich(a, b);
       if (blk >= 26 && blk < 40) an_ungleich += !gleich(a, c);   // switched on at 20: open for the hold time (3.75 blocks), then it closes
       if (blk == 30) aktiv_an = c.m->gate_aktiv(DECK2);
-      if (blk >= 41) wieder_ungleich += !gleich(a, c);
+      if (blk >= 42) wieder_ungleich += !gleich(a, c);   // switching off fades 240 samples; the master's look-ahead carries them into block 41
       if (blk == 69) aktiv_ende = c.m->gate_aktiv(DECK2);
     }
-    std::printf("G1: off vs never: %d of 70 differ; on (blocks 26..39) differs in %d of 14 (positive control); on then off differs in %d of 29\n",
+    std::printf("G1: off vs never: %d of 70 differ; on (blocks 26..39) differs in %d of 14 (positive control); on then off differs in %d of 28\n",
                 aus_ungleich, an_ungleich, wieder_ungleich);
     PRUEF(aus_ungleich == 0);
     PRUEF(an_ungleich == 14);

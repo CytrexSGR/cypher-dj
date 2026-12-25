@@ -1,0 +1,164 @@
+{
+ "id": "acid-138-rawline",
+ "name": "Einspur",
+ "genre": "acid techno",
+ "bpm": 138,
+ "bpm_range": [
+  134,
+  142
+ ],
+ "key": "a phrygian",
+ "idea": "One sixteenth figure that never leaves; accents, slides and the filter carry the whole track.",
+ "tracks": [
+  {
+   "nr": 1,
+   "role": "kick",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-berlin-techno",
+   "knobs": {
+    "k1": 0.523,
+    "k2": 0.5,
+    "k7": 0.42,
+    "k32": 0.7
+   },
+   "strip": {
+    "fader_db": 3.0,
+    "pan": 0,
+    "delay": -200,
+    "komp": 0.25,
+    "dist": 0.55
+   },
+   "why": "A plain round kick tuned to A1 (55 Hz); the line does the talking."
+  },
+  {
+   "nr": 2,
+   "role": "tops",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-berlin-techno",
+   "knobs": {
+    "k6": 0.34,
+    "k13": 0.38,
+    "k22": 0.28
+   },
+   "strip": {
+    "fader_db": 3,
+    "pan": 0,
+    "delay": -200,
+    "dist": 0.55
+   },
+   "why": "Clap and hats: a frame, never a second voice."
+  },
+  {
+   "nr": 3,
+   "role": "acid",
+   "device": "bk:rawline-stimme",
+   "preset": "werk:baukasten/rawline-stimme-acid-mid",
+   "knobs": {
+    "k5": 0.72,
+    "k9": 0.12,
+    "k10": 0.78,
+    "k23": 0.3
+   },
+   "strip": {
+    "fader_db": 2,
+    "pan": 0,
+    "delay": -18,
+    "dist": 0.25,
+    "komp": 0.45,
+    "pcf": {
+     "an": true,
+     "modus": "hp",
+     "freq": 90,
+     "reso": 0.0
+    }
+   },
+   "why": "The figure and the story: diode filter nearly closed at the start, accent high."
+  },
+  {
+   "nr": 4,
+   "role": "click",
+   "device": "bk:drums-808",
+   "preset": "werk:baukasten/drums-808-classic-808",
+   "knobs": {
+    "k28": 0.55,
+    "k27": 0.4,
+    "k7": 0.55
+   },
+   "strip": {
+    "fader_db": 4,
+    "pan": 0.25,
+    "delay": -200,
+    "dist": 0.5
+   },
+   "why": "A dry syncopated rim that keeps time against the figure and takes accents."
+  }
+ ],
+ "box_strip": {
+  "komp": 0,
+  "delay": -5,
+  "delay_fb": 0.35,
+  "fader_db": 5.8,
+  "dist": 0.4
+ },
+ "patterns": [
+  {
+   "slot": 1,
+   "name": "main",
+   "role": "main",
+   "bars": 1,
+   "text": "muster 1 1bar\nspur 1  kit k31 0.416\nnoten kick 36  1/16  x... x... x... x...\nwerte vel@kick  1/16  110 . . . 104 . . . 108 . . . 104 . . .\nspur 2  kit k31 0.45\nnoten clap 39  1/16  .... x... .... x...\nwerte vel@clap  1/16  . . . . 112 . . . . . . . 110 . . .\nnoten ohh 46  1/16  ..x. ..x. ..x. ..x.\nwerte vel@ohh  1/16  . . 86 . . . 78 . . . 90 . . . 82 .\nnoten chh 42  1/16  .... .... .... ...o\nwerte vel@chh  1/16  . . . . . . . . . . . . . . . 40\nspur 3  kit k3 0.4 k4 0.3 k29 0 k23 0.26\nnoten bass  1/16  a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1^ bb1 . a1 .\nspur 4\nnoten rim 37  1/16  ...x .... ..x. ....\nwerte vel@rim  1/16  . . . 84 . . . . . . 106 . . . . ."
+  },
+  {
+   "slot": 2,
+   "name": "variation",
+   "role": "variation",
+   "bars": 2,
+   "text": "muster 2 2bar\nspur 1  kit k31 0.416\nnoten kick 36  1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick  1/16  110 . . . 104 . . . 108 . . . 104 . . . | 109 . . . 103 . . . 107 . . . 103 . . .\nspur 2  kit k31 0.45\nnoten clap 39  1/16  .... x... .... x... | .... x... .... x...\nwerte vel@clap  1/16  . . . . 112 . . . . . . . 110 . . . | . . . . 111 . . . . . . . 109 . . .\nnoten ohh 46  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@ohh  1/16  . . 86 . . . 78 . . . 90 . . . 82 . | . . 82 . . . 74 . . . 86 . . . 78 .\nnoten chh 42  1/16  xx.. xx.. xx.. xx.. | xx.. xx.. xx.. xx.x\nwerte vel@chh  1/16  48 34 . . 52 30 . . 50 32 . . 54 36 . . | 47 30 . . 51 26 . . 49 28 . . 53 32 . 52\nspur 3  kit k3 0.45 k4 0.33 k29 0 k23 0.26\nnoten bass  1/16  a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1^ bb1 . a1 . | a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1^ bb1 . e2^ d2!\nspur 4\nnoten rim 37  1/16  ...x .... ..x. .... | ...x .... ..x. .x..\nwerte vel@rim  1/16  . . . 84 . . . . . . 106 . . . . . | . . . 80 . . . . . . 102 . . 62 . ."
+  },
+  {
+   "slot": 3,
+   "name": "intro",
+   "role": "intro",
+   "bars": 2,
+   "text": "muster 3 2bar\nspur 1  kit k31 0.416\nnoten kick 36  1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick  1/16  110 . . . 104 . . . 108 . . . 104 . . . | 109 . . . 103 . . . 107 . . . 103 . . .\nspur 2  kit k31 0.75\nnoten chh 42  1/16  ..o. ..o. ..o. ..o. | ..o. ..o. ..o. ..oo\nwerte vel@chh  1/16  . . 96 . . . 91 . . . 99 . . . 94 . | . . 92 . . . 87 . . . 95 . . . 90 71\nspur 3  kit k3 0.22 k4 0.2 k29 0 k23 0.26\nnoten bass  1/16  a1! . . a2^ a1 . . . a1! . . . . . . . | a1! . . a2^ a1 . . . a1! . . a1^ bb1 . . .\nspur 4"
+  },
+  {
+   "slot": 4,
+   "name": "build",
+   "role": "build",
+   "bars": 8,
+   "text": "muster 4 8bar\nspur 1  kit k31 0.416\nnoten kick 36  1/16  x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x... | .... .... .... ....\nwerte vel@kick  1/16  124 . . . 118 . . . 122 . . . 118 . . . | 123 . . . 117 . . . 121 . . . 117 . . . | 125 . . . 119 . . . 123 . . . 119 . . . | 123 . . . 117 . . . 121 . . . 117 . . . | 124 . . . 118 . . . 122 . . . 118 . . . | 123 . . . 117 . . . 121 . . . 117 . . . | 125 . . . 119 . . . 123 . . . 119 . . . | . . . . . . . . . . . . . . . .\nspur 2  kit k31 0.5\nnoten chh 42  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | .... .... .... ....\nwerte vel@chh  1/16  . . 86 . . . 78 . . . 90 . . . 82 . | . . 82 . . . 74 . . . 86 . . . 78 . | . . 89 . . . 81 . . . 93 . . . 85 . | . . 84 . . . 76 . . . 88 . . . 80 . | 70 . 86 . 70 . 78 . 70 . 90 . 70 . 82 . | 69 . 82 . 69 . 74 . 69 . 86 . 69 . 78 . | 71 . 89 . 71 . 81 . 71 . 93 . 71 . 85 . | . . . . . . . . . . . . . . . .\nnoten clap 39  1/16  .... .... .... .... | .... .... .... .... | .... x... .... x... | .... x... .... x... | .... x... .... x... | .... x... .... x... | x.x. x.x. x.x. x.x. | xxxx xxxx xxxx x...\nwerte vel@clap  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . 113 . . . . . . . 111 . . . | . . . . 111 . . . . . . . 109 . . . | . . . . 112 . . . . . . . 110 . . . | . . . . 111 . . . . . . . 109 . . . | 38 . 41 . 43 . 46 . 49 . 52 . 55 . 58 . | 48 50 53 56 59 62 66 70 74 78 82 86 94 . . .\nspur 3  kit k3 0.6 k4 0.4 k29 0 k23 0.3\nnoten bass  1/16  a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1^ bb1 . a1 . | a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1^ bb1 . e2^ d2! | a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1^ bb1 . a1 . | a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1^ bb1 . e2^ d2! | a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1^ bb1 . a1 . | a1! a1 a1! a2^ a1! a1 a1! c2 a1! a1 a1! a1^ bb1! a1 a1! a1 | a1! a1 a1! a2^ a1! a1 a1! c2 a1! a1 a1! a1^ bb1! a1 a1! a1 | a1! a1 a1! a2^ a1! a1 a1! c2 a1! a1 a1! a1^ a2!L4 . . .\nspur 4\nnoten rim 37  1/16  ...x .... ..x. .... | ...x .... ..x. .... | ...x .... ..x. .... | ...x .... ..x. .... | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | x.x. x.x. x.x. x.x. | xxxx xxxx xxxx ....\nwerte vel@rim  1/16  . . . 84 . . . . . . 106 . . . . . | . . . 80 . . . . . . 102 . . . . . | . . . 87 . . . . . . 109 . . . . . | . . . 82 . . . . . . 104 . . . . . | . . 48 . . . 51 . . . 53 . . . 56 . | . . 59 . . . 62 . . . 64 . . . 67 . | 48 . 51 . 53 . 56 . 59 . 62 . 64 . 67 . | 58 61 63 66 69 72 74 77 80 83 85 88 . . . ."
+  },
+  {
+   "slot": 5,
+   "name": "drop",
+   "role": "drop",
+   "bars": 2,
+   "text": "muster 5 2bar\nspur 1  kit k31 0.48\nnoten kick 36  1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick  1/16  124 . . . 118 . . . 122 . . . 118 . . . | 123 . . . 117 . . . 121 . . . 117 . . .\nspur 2  kit k31 0.6\nnoten clap 39  1/16  .... X... .... X... | .... X... .... X...\nwerte vel@clap  1/16  . . . . 124 . . . . . . . 122 . . . | . . . . 123 . . . . . . . 121 . . .\nnoten ohh 46  1/16  ..X. ..x. ..X. ..x. | ..X. ..x. ..X. ..x.\nwerte vel@ohh  1/16  . . 98 . . . 78 . . . 102 . . . 82 . | . . 94 . . . 74 . . . 98 . . . 78 .\nnoten ride 51  1/16  x... x... x... x... | x... x... x... x...\nwerte vel@ride  1/16  88 . . . 70 . . . 68 . . . 72 . . . | 87 . . . 69 . . . 67 . . . 71 . . .\nnoten crash 49  1/16  x... .... .... .... | .... .... .... ....\nwerte vel@crash  1/16  70 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nbed crash  1/16  1:4 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 3  kit k3 0.66 k4 0.42 k29 0 k23 0.47\nnoten bass  1/16  a1! . a2 a2^ a1 . a1! c2 a1! a1 a2! a1^ bb1 . a1! . | a1! . a2 a2^ a1 . a1! c2 a1! a1 a2! a1^ bb1! a1 e2^ d2!\nspur 4\nnoten rim 37  1/16  ...x ..x. ..x. ..x. | ...x ..x. ..x. .x.x\nwerte vel@rim  1/16  . . . 84 . . 76 . . . 106 . . . 78 . | . . . 80 . . 72 . . . 102 . . 62 . 88\nnoten clave 75  1/16  .... .... .... .... | .... .... .... x...\nwerte vel@clave  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . 71 . . ."
+  },
+  {
+   "slot": 6,
+   "name": "break 32 bars",
+   "role": "break",
+   "bars": 8,
+   "text": "muster 6 8bar\nspur 1  kit k31 0.416\nspur 2  kit k31 0.45\nnoten chh 42  1/16  x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. | xxxx xxxx xxxx xxxx | xxxx xxxx xxxx xxxx\nwerte vel@chh  1/16  40 . 70 . 41 . 74 . 43 . 66 . 44 . 78 . | 46 . 66 . 47 . 70 . 49 . 62 . 50 . 74 . | 52 . 73 . 53 . 77 . 54 . 69 . 56 . 81 . | 57 . 68 . 59 . 72 . 60 . 64 . 62 . 76 . | 63 . 70 . 65 . 74 . 66 . 66 . 67 . 78 . | 69 . 66 . 70 . 70 . 72 . 62 . 73 . 74 . | 75 76 73 78 79 81 77 82 83 85 69 86 88 89 81 91 | 92 94 68 95 96 98 72 99 101 102 64 104 105 107 76 108\nbed chh  1/16  4:4 . !1:4 . 4:4 . !1:4 . 4:4 . !1:4 . 4:4 . !1:4 . | 4:4 . !1:4 . 4:4 . !1:4 . 4:4 . !1:4 . 4:4 . !1:4 . | 4:4 . !1:4 . 4:4 . !1:4 . 4:4 . !1:4 . 4:4 . !1:4 . | 4:4 . !1:4 . 4:4 . !1:4 . 4:4 . !1:4 . 4:4 . !1:4 . | 4:4 . !1:4 . 4:4 . !1:4 . 4:4 . !1:4 . 4:4 . !1:4 . | 4:4 . !1:4 . 4:4 . !1:4 . 4:4 . !1:4 . 4:4 . !1:4 . | 4:4 4:4 !1:4 4:4 4:4 4:4 !1:4 4:4 4:4 4:4 !1:4 4:4 4:4 4:4 !1:4 4:4 | 4:4 4:4 !1:4 4:4 4:4 4:4 !1:4 4:4 4:4 4:4 !1:4 4:4 4:4 4:4 !1:4 4:4\nnoten clap 39  1/16  .... x... .... x... | .... x... .... x... | .... x... .... x... | .... x... .... x... | x... .... x... x... | x... .... x... x... | ..x. x.x. x.x. x.x. | xxxx xxxx xxxx x...\nwerte vel@clap  1/16  . . . . 52 . . . . . . . 110 . . . | . . . . 55 . . . . . . . 109 . . . | . . . . 58 . . . . . . . 111 . . . | . . . . 61 . . . . . . . 109 . . . | 64 . . . . . . . 67 . . . 110 . . . | 70 . . . . . . . 73 . . . 109 . . . | . . 76 . 79 . 82 . 85 . 88 . 111 . 91 . | 94 97 100 103 106 109 112 115 118 121 124 127 109 . . .\nbed clap  1/16  . . . . 4:4 . . . . . . . !1:4 . . . | . . . . 4:4 . . . . . . . !1:4 . . . | . . . . 4:4 . . . . . . . !1:4 . . . | . . . . 4:4 . . . . . . . !1:4 . . . | 4:4 . . . . . . . 4:4 . . . !1:4 . . . | 4:4 . . . . . . . 4:4 . . . !1:4 . . . | . . 4:4 . 4:4 . 4:4 . 4:4 . 4:4 . !1:4 . 4:4 . | 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 4:4 !1:4 . . .\nspur 3  kit k3 0.55 k4 0.62 k29 0.22 k23 0.36\nnoten bass  1/16  a1! . . a2^ a1 . . . a1! . . a1^ bb1 . a1 . | a1! . . a2^ a1 . . . a1! . . a1^ bb1 . a1 . | a1! . . a2^ a1 . . . a1! . . a1^ bb1 . a1 . | a1! . . a2^ a1 . . . a1! . . a1^ bb1 . a1 . | a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1^ bb1 . a1 . | a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1^ bb1 . e2^ d2! | a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1^ bb1 . a1 . | a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1^ bb1 . e2^ d2!\nspur 4\nnoten rim 37  1/16  ...x .... ..x. .... | ...x .... ..x. .... | ...x .... ..x. .... | ...x .... ..x. .... | ...x .... ..x. .... | ...x .... ..x. .... | ...x .... ..x. .... | ...x .... ..x. ....\nwerte vel@rim  1/16  . . . 84 . . . . . . 106 . . . . . | . . . 80 . . . . . . 102 . . . . . | . . . 87 . . . . . . 109 . . . . . | . . . 82 . . . . . . 104 . . . . . | . . . 84 . . . . . . 106 . . . . . | . . . 80 . . . . . . 102 . . . . . | . . . 87 . . . . . . 109 . . . . . | . . . 82 . . . . . . 104 . . . . .\nbed rim  1/16  . . . !1:4 . . . . . . !1:4 . . . . . | . . . !1:4 . . . . . . !1:4 . . . . . | . . . !1:4 . . . . . . !1:4 . . . . . | . . . !1:4 . . . . . . !1:4 . . . . . | . . . !1:4 . . . . . . !1:4 . . . . . | . . . !1:4 . . . . . . !1:4 . . . . . | . . . !1:4 . . . . . . !1:4 . . . . . | . . . !1:4 . . . . . . !1:4 . . . . ."
+  },
+  {
+   "slot": 7,
+   "name": "fill",
+   "role": "fill",
+   "bars": 1,
+   "text": "muster 7 1bar\nspur 1  kit k31 0.416\nnoten kick 36  1/16  x... x... x... ....\nwerte vel@kick  1/16  110 . . . 104 . . . 108 . . . . . . .\nspur 2  kit k31 0.45\nnoten clap 39  1/16  .... x... .... x.xx\nwerte vel@clap  1/16  . . . . 112 . . . . . . . 110 . 90 80\nspur 3  kit k3 0.6 k4 0.4 k29 0 k23 0.26\nnoten bass  1/16  a1! . a1 a2^ a1 . a1 c2 a1! . a1 a1 bb1!L8 . a2! .\nspur 4\nnoten rim 37  1/16  ...x .... ..x. x.x.\nwerte vel@rim  1/16  . . . 84 . . . . . . 106 . 72 . 78 ."
+  },
+  {
+   "slot": 8,
+   "name": "contrast",
+   "role": "contrast",
+   "bars": 2,
+   "text": "muster 8 2bar\nspur 1  kit k31 0.416\nnoten kick 36  1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick  1/16  110 . . . 104 . . . 108 . . . 104 . . . | 109 . . . 103 . . . 107 . . . 103 . . .\nspur 2  kit k31 0.45\nnoten chh 42  1/16  xx.x xx.x xx.x xx.x | xx.x xx.x xx.x xx.x\nwerte vel@chh  1/16  83 69 . 75 87 65 . 79 85 67 . 73 89 71 . 91 | 82 65 . 71 86 61 . 75 84 63 . 69 88 67 . 87\nspur 3  3b  kit k3 0.35 k4 0.26 k29 0 k23 0.26\nnoten bass  1/16  a1! . a1 a2^ a1 . g1 a1 bb1! . a1 .\nspur 4\nnoten rim 37  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@rim  1/16  . . 96 . . . 76 . . . 106 . . . 78 . | . . 92 . . . 72 . . . 102 . . . 74 .\nnoten clave 75  1/16  .... .... .... .... | .... .... ...x ....\nwerte vel@clave  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . 56 . . . ."
+  }
+ ],
+ "play": "The story is on the acid track: cutoff k9, resonance k10, accent k5, turned slowly over 16 bars. Mute the tops to leave kick and line, mute the kick for a hand break. Pattern 6 is eight bars that build over four passes into the 32-bar break: open the cutoff through it and start 5 in bar 32.",
+ "agent": "64 bars: pattern 1 for 8 with acid k9 ramped 0.10 to 0.18, 2 for 7, 7 for 1, 6 for four passes (32 bars) with k9 ramped 0.18 to 0.5, then 5 for 16 with k9 held at 0.45. A short lift without a break: pattern 4 (8 bars), then 5. Next 64: 2 and 1 with k9 back at 0.2, 8 for tension. Out of the box: pattern 3 is kick, hats and half the line.",
+ "upgrade": "dub-siren on a fifth track for single calls in the break; fx-tape-dub or fx-shift-echo on the box instead of the plain delay; fx-press on the box for the drop. The acid track stays as it is."
+}

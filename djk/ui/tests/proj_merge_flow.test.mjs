@@ -133,17 +133,17 @@ test('Merge: Gründe vor dem Render (merge_freeze_noetig, merge_gruppen, merge_t
   await a.aendern([{ befehl: 'spur_aendern', spur_id: 's2', solo: true }]);
   assert.deepEqual(await grund({ spur_ids: ['s2', 's4'], von_beat: 0, bis_beat: 4 }), [409, 'merge_teil_solo']);
   assert.deepEqual(await grund({ spur_ids: ['s1', 's2'], von_beat: 0, bis_beat: 0.5 }), [400, 'export_bereich']);
-  assert.deepEqual(await grund({ spur_ids: ['s1', 's2'], von_beat: 0, bis_beat: 1025 }), [400, 'export_bereich']);
+  assert.deepEqual(await grund({ spur_ids: ['s1', 's2'], von_beat: 0, bis_beat: 2049 }), [400, 'export_bereich']);
   assert.deepEqual(await grund({ spur_ids: ['s1', 's2'], bis_beat: 4 }), [400, 'argument_ungueltig']);
   assert.deepEqual(await grund({ spur_ids: ['s1', 's2'], von_beat: 0, bis_beat: 4, extra: 1 }), [400, 'argument_ungueltig']);
   assert.equal(renderAufrufe(a).length, 0, 'in keinem dieser Fälle lief ein Render');
   assert.equal(a.projekt().spuren.length, 4);
   assert.ok(a.projekt().rev > rev0);
-  // Negativ-Kontrolle: genau 1 und genau 1024 Beats laufen
+  // Negativ-Kontrolle: genau 1 und genau 2048 Beats laufen
   const b = await aufbau(t, { tempo: 120 });
   assert.equal((await merge(b, { spur_ids: ['s1', 's2'], von_beat: 0, bis_beat: 1 })).code, 200);
   const c = await aufbau(t, { tempo: 120 });
-  assert.equal((await merge(c, { spur_ids: ['s1', 's2'], von_beat: 0, bis_beat: 1024 })).code, 200);
+  assert.equal((await merge(c, { spur_ids: ['s1', 's2'], von_beat: 0, bis_beat: 2048 })).code, 200);
 });
 
 // ---- Task 3: Fehlerfälle, Riegel, Abbruch, Neustart (D10 bis D13). Jede Zeile der Tabelle hat ihre Negativ-Kontrolle. ----------------------------------
@@ -472,16 +472,16 @@ test('Merge T3-21: Transport startet NACH dem Start → der Merge endet mit rev+
   assert.equal((await merge(b, S12)).body.fehler, 'transport_laeuft', 'Negativ-Kontrolle: Start bei Status 1');
 });
 
-test('Merge T3-22/23: leerer Bereich / Stille → merge_leer; Bereich genau 1 und genau 1024 Beats laufen, darunter und darüber export_bereich', async (t) => {
+test('Merge T3-22/23: leerer Bereich / Stille → merge_leer; Bereich genau 1 und genau 2048 Beats laufen, darunter und darüber export_bereich', async (t) => {
   const a = await aufbau(t, { tempo: 120 });
   assert.equal((await merge(a, { ...S12, von_beat: 100, bis_beat: 104 })).body.fehler, 'merge_leer');
-  for (const [von, bis, code] of [[0, 0.99, 400], [0, 1025, 400], [-1, 4, 400]]) {
+  for (const [von, bis, code] of [[0, 0.99, 400], [0, 2049, 400], [-1, 4, 400]]) {
     const r = await merge(a, { ...S12, von_beat: von, bis_beat: bis });
     assert.deepEqual([r.code, r.body.fehler], [code, 'export_bereich'], `${von}..${bis}`);
   }
   assert.equal((await merge(a, { ...S12, von_beat: 0, bis_beat: 1 })).code, 200);
   const b = await aufbau(t, { tempo: 120 });
-  assert.equal((await merge(b, { ...S12, von_beat: 0, bis_beat: 1024 })).code, 200);
+  assert.equal((await merge(b, { ...S12, von_beat: 0, bis_beat: 2048 })).code, 200);
 });
 
 test('S2 T5 Merge: muted sources drop only their mute and solo lanes (fader, pan stay), the count is reported, the render keeps all, an unselected track keeps its lanes, Undo restores', async (t) => {

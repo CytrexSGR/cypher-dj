@@ -15,7 +15,7 @@ import { baueZellenSchreiber } from './lowline.js';
 import { RW_BAHNEN } from './rawline.js';
 import { baueKnopfFeld } from './rawline_knoepfe.js';
 import { baueRawlineFlaeche } from './rawline_schritte.js';
-import { verlaufTasten } from './pattern_history.js';
+import { verlaufSchluessel, verlaufTasten } from './pattern_history.js';
 import { baueSeitenRahmen, SEITEN_BAUER } from './rawline_frame.js';
 import { RAWLINE_SEITEN } from './rawline_pages.js';
 import { holeGrundfarben, meldeGehaeuse } from '../ctl_grundfarbe.js';
@@ -68,6 +68,7 @@ function seitenKontext(kontext) {
     wert: (nr) => knoepfe.wert(nr),
     live: (nr, pos) => { knoepfe.hand(nr, pos); ctx.live?.(`k${nr}`, pos, 1); },
     schreibe: (werte) => knoepfe.schreibeMehrere(werte),   // one gesture = one cell write = one undo step of the project
+    schluessel: () => verlaufSchluessel(ctx.platz, 1, kontext.schreiber.mSlot(), ctx.stand?.()?.gruppe_id),   // the cell the page writes: its history ends with it
   };
 }
 // STACK and BANDS are built in rawline_stack.js / rawline_bands.js and found through the registry of rawline_pages.js

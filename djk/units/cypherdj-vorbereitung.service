@@ -10,6 +10,11 @@ Slice=cypherdj-vorbereitung.slice
 WorkingDirectory=@DJK@
 Environment="PATH=@PATH@"
 EnvironmentFile=-%h/.config/cypherdj/umgebung.env
+# Before each run the track store is brought within its limits (into .trash first, only what can be computed again, never what is loaded). It
+# removes nothing until CYPHERDJ_STORAGE_EVICTION=1 stands in umgebung.env; without it the line ends with "eviction is off", which is ignored.
+# Over the limit it reads source files, so it keeps the gate of the run: while the studio sounds or measures it does nothing.
+ExecStartPre=-@PYTHON@ -m vorbereitung storage --apply --when-quiet
+TimeoutStartSec=30min
 ExecStart=@PYTHON@ -m vorbereitung lauf --jobs 1
 Nice=19
 IOSchedulingClass=idle

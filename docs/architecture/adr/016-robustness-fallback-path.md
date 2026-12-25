@@ -56,3 +56,34 @@ Decision changed: **the Notbahn sits alongside at the driver**, not in series. S
 ## Addendum 2026-10-29: edge reversed (--vor instead of --kante)
 
 The edge from the core output to the Notbahn input (addendum 2026-09-25, order core first) made the Notbahn a dependent of the core. After kill -9 it waited until the kernel had cleared the address space of the dead core (exit_mm before exit_files): 2.5 ms on 26.09., 20 ms on 29.10. with 322 MB of locked memory, i.e. 3 blocks of silence instead of 1 (control run +300 MB: 5 blocks). Since then the Notbahn connects its never-written output `vor` to the never-read core input `notbahn_vor`. It always runs before the core, sees w of the previous cycle, and one cycle of stall suffices (without the edge, two would be needed). Measured kill x20: silence 256 samples in 20/20, all bounds of the series green; with +300 MB ballast likewise 256. The same path resolves the finding sigstop-kern 2026-09-26 (Notbahn waited for the hanging core). Evidence: ~/messungen/2026-10-29-neustart/STILLE.md.
+
+## Addendum 2026-12-24: a silent audio server is no hang
+
+**Finding.** In the live studio the core was killed although it did not hang: Bluetooth headphones that drove the graph signed off, PipeWire moved the graph to another driver, nobody was called for 100 ms, the self-watchdog killed the core ("w steht seit 100.4 ms"). Killing does not help while the server calls nobody, and it costs a set half a second and more.
+
+**Decision.** Both watchdogs (self-watchdog and `WATCHDOG=1`) judge a standing w before they act (`djk/core/include/cypherdj/stall.h`):
+
+| The core is | Seen as | Limit |
+|---|---|---|
+| inside its callback and does not come out | callback mark odd and unchanged, thread asleep or spinning | as before (100 ms; 300 ms in the grace after graph changes) |
+| stopped | state T or t in `/proc` | as before |
+| without its callback thread | no `/proc/<pid>/task/<tid>` | as before |
+| calling its callback without moving w | two whole calls, same w | as before |
+| not called: the server is silent | callback mark even | 2 s (`kServerStallLimitNs`), then the restart, because a fresh connection may help |
+| starved: ready but no CPU | inside, state R, less than a quarter of the time on a CPU | 2 s |
+
+The callback marks "inside" as its first statement and "left" as its last (`InCallback`: a sequence counter in the shared page, release order, no lock; one `gettid()` per new thread). The watchdog reads the mark, the thread id and `/proc` (open, read, close; no allocation). One journal line when a standstill of the second kind passes the old limit, a second one with its length when w moves again. `WATCHDOG=1` is sent through such a standstill and stops after 2 s. It comes from a thread of its own (`SystemdWatch`, `watchdog.h`), because a JACK call of the main loop (`jack_connect`, healing a lost edge) does not return while the server stands, and systemd killed the core for that (measured: three stalls with a cut edge, three kills). The thread still speaks for the main loop: when it has not turned for 150 ms and no standstill of the server explains that, the messages stop.
+
+**A server that is gone is not a server that is silent.** When the server closes the connection (PipeWire restarted or stopped, `jack_on_shutdown`), the core ends at once and is started again. Without this it waited the 2 s on a dead client.
+
+**What other programs say.** A standing server leaves the core answering `/k/hallo` without sending `/uhr`. After a loss the conductor and the page server therefore take the core as back with the first `/uhr`, not with the welcome; the first connection still comes with the welcome.
+
+**Why not the Notbahn as a witness** (a second client of the same graph whose cycles go on while the core's stand): it may not be running; it is not called either while the server stands, which is the case found; and it cannot tell a hanging core from a starved one. The mark and `/proc` answer all three from the core's own side. The Notbahn keeps its job unchanged: when the graph runs and the core does not, it loops.
+
+**Limits, accepted.**
+
+- A core that hangs outside our callback (in the JACK library, on the data thread) looks like a silent server and is restarted after 2 s instead of 100 ms (measured 1998 ms). Telling the two apart would need a second witness. If the graph runs meanwhile, the Notbahn covers it.
+- From a period of 1024 frames on, a hang inside the callback is found later after it happens than before, because a callback counts as not coming out only after the limit minus a fixed 10 ms: measured from the hang to the kill 85 to 93 ms at 1024, 68 to 93 ms at 2048, 34 to 93 ms at 4096. Still within 100 ms; the live period of 256 is unchanged (98 ms).
+- The last `WATCHDOG=1` before a hang comes about 50 ms later than before, so systemd, the second line, is that much later.
+
+**Measured** on a private sound server, before and after, restarts per event: server stopped 150 ms 1 and 0, 1.5 s 1 and 0, 3 s 1 and 1 (after 2.0 s); SIGSTOP of the core and an endless loop in the callback 1 and 1 (both at 101 to 102 ms). Removing the driving null sink, changing the default sink and suspend/resume restarted nothing in either version: a null sink does not reproduce the Bluetooth standstill, the stopped server stands in for it. Three times 1.5 s stopped with a master edge cut: 3 restarts with `WATCHDOG=1` from the main loop, 0 from its own thread (three runs each). An endless loop with the self-watchdog off is still killed by systemd. A restart of the sound server: a new core was active after 2.6 to 3.2 s without `jack_on_shutdown`, after 0.6 to 0.8 s with it. Evidence: `djk/core/tests/restart/standstill.py`, `~/messungen/2026-12-24-waechter/`.

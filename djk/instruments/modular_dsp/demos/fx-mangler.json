@@ -1,0 +1,450 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-mangler",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Action",
+  "2": "Size",
+  "3": "Pitch",
+  "4": "Decay",
+  "5": "Chance",
+  "6": "Filter",
+  "7": "Mix",
+  "8": "Pattern",
+  "9": "Speed Up",
+  "10": "Lane",
+  "11": "Hold Half",
+  "12": "Hold Repeat",
+  "13": "Hold Reverse",
+  "14": "Hold Stop",
+  "15": "Hold Start",
+  "16": "Hold Gate",
+  "17": "Step 1",
+  "18": "Step 2",
+  "19": "Step 3",
+  "20": "Step 4",
+  "21": "Step 5",
+  "22": "Step 6",
+  "23": "Step 7",
+  "24": "Step 8",
+  "25": "Step 9",
+  "26": "Step 10",
+  "27": "Step 11",
+  "28": "Step 12",
+  "29": "Step 13",
+  "30": "Step 14",
+  "31": "Step 15",
+  "32": "Step 16"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "action",
+   "art": "regler",
+   "nr": 1,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "size",
+   "art": "regler",
+   "nr": 2,
+   "rastet": 1,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "pitch",
+   "art": "regler",
+   "nr": 3,
+   "min": -12,
+   "max": 12
+  },
+  {
+   "id": "decay",
+   "art": "regler",
+   "nr": 4,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "chance",
+   "art": "regler",
+   "nr": 5,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "filter",
+   "art": "regler",
+   "nr": 6,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "mix",
+   "art": "regler",
+   "nr": 7,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "pattern",
+   "art": "regler",
+   "nr": 8,
+   "rastet": 1,
+   "min": 0,
+   "max": 7
+  },
+  {
+   "id": "speed",
+   "art": "regler",
+   "nr": 9,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "lane",
+   "art": "regler",
+   "nr": 10,
+   "rastet": 1,
+   "min": 0,
+   "max": 3
+  },
+  {
+   "id": "hold_half",
+   "art": "regler",
+   "nr": 11,
+   "rastet": 1,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "hold_repeat",
+   "art": "regler",
+   "nr": 12,
+   "rastet": 1,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "hold_reverse",
+   "art": "regler",
+   "nr": 13,
+   "rastet": 1,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "hold_stop",
+   "art": "regler",
+   "nr": 14,
+   "rastet": 1,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "hold_start",
+   "art": "regler",
+   "nr": 15,
+   "rastet": 1,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "hold_gate",
+   "art": "regler",
+   "nr": 16,
+   "rastet": 1,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "s1",
+   "art": "regler",
+   "nr": 17,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s2",
+   "art": "regler",
+   "nr": 18,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s3",
+   "art": "regler",
+   "nr": 19,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s4",
+   "art": "regler",
+   "nr": 20,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s5",
+   "art": "regler",
+   "nr": 21,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s6",
+   "art": "regler",
+   "nr": 22,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s7",
+   "art": "regler",
+   "nr": 23,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s8",
+   "art": "regler",
+   "nr": 24,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s9",
+   "art": "regler",
+   "nr": 25,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s10",
+   "art": "regler",
+   "nr": 26,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s11",
+   "art": "regler",
+   "nr": 27,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s12",
+   "art": "regler",
+   "nr": 28,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s13",
+   "art": "regler",
+   "nr": 29,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s14",
+   "art": "regler",
+   "nr": 30,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s15",
+   "art": "regler",
+   "nr": 31,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "s16",
+   "art": "regler",
+   "nr": 32,
+   "rastet": 1,
+   "min": 0,
+   "max": 6
+  },
+  {
+   "id": "m",
+   "art": "mangler",
+   "saat": 1
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "ein.l",
+   "nach": "m.l"
+  },
+  {
+   "von": "ein.r",
+   "nach": "m.r"
+  },
+  {
+   "von": "action.aus",
+   "nach": "m.action"
+  },
+  {
+   "von": "size.aus",
+   "nach": "m.size"
+  },
+  {
+   "von": "pitch.aus",
+   "nach": "m.pitch"
+  },
+  {
+   "von": "decay.aus",
+   "nach": "m.decay"
+  },
+  {
+   "von": "chance.aus",
+   "nach": "m.chance"
+  },
+  {
+   "von": "filter.aus",
+   "nach": "m.filter"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "m.mix"
+  },
+  {
+   "von": "pattern.aus",
+   "nach": "m.pattern"
+  },
+  {
+   "von": "speed.aus",
+   "nach": "m.speed"
+  },
+  {
+   "von": "lane.aus",
+   "nach": "m.lane"
+  },
+  {
+   "von": "hold_half.aus",
+   "nach": "m.hold_half"
+  },
+  {
+   "von": "hold_repeat.aus",
+   "nach": "m.hold_repeat"
+  },
+  {
+   "von": "hold_reverse.aus",
+   "nach": "m.hold_reverse"
+  },
+  {
+   "von": "hold_stop.aus",
+   "nach": "m.hold_stop"
+  },
+  {
+   "von": "hold_start.aus",
+   "nach": "m.hold_start"
+  },
+  {
+   "von": "hold_gate.aus",
+   "nach": "m.hold_gate"
+  },
+  {
+   "von": "s1.aus",
+   "nach": "m.s1"
+  },
+  {
+   "von": "s2.aus",
+   "nach": "m.s2"
+  },
+  {
+   "von": "s3.aus",
+   "nach": "m.s3"
+  },
+  {
+   "von": "s4.aus",
+   "nach": "m.s4"
+  },
+  {
+   "von": "s5.aus",
+   "nach": "m.s5"
+  },
+  {
+   "von": "s6.aus",
+   "nach": "m.s6"
+  },
+  {
+   "von": "s7.aus",
+   "nach": "m.s7"
+  },
+  {
+   "von": "s8.aus",
+   "nach": "m.s8"
+  },
+  {
+   "von": "s9.aus",
+   "nach": "m.s9"
+  },
+  {
+   "von": "s10.aus",
+   "nach": "m.s10"
+  },
+  {
+   "von": "s11.aus",
+   "nach": "m.s11"
+  },
+  {
+   "von": "s12.aus",
+   "nach": "m.s12"
+  },
+  {
+   "von": "s13.aus",
+   "nach": "m.s13"
+  },
+  {
+   "von": "s14.aus",
+   "nach": "m.s14"
+  },
+  {
+   "von": "s15.aus",
+   "nach": "m.s15"
+  },
+  {
+   "von": "s16.aus",
+   "nach": "m.s16"
+  },
+  {
+   "von": "m.l",
+   "nach": "aus.l"
+  },
+  {
+   "von": "m.r",
+   "nach": "aus.r"
+  }
+ ]
+}

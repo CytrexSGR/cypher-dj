@@ -495,6 +495,45 @@ int main() {
     }
   }
 
+  // 6b. the pitch wheel on an accelerate voice: the voice still ends where its read position leaves the window (not early, and the release ramp is not skipped)
+  {
+    const int64_t N = 48000;
+    Klang dc(N, [](int64_t) { return 1.0f; });
+    const double hoch = std::pow(2.0, 2.0 / 12.0);
+    for (double acc : {-0.5, 1.0})
+      for (double rate : {1.0, -1.0})
+        for (int64_t wann : {int64_t{0}, int64_t{20000}})
+          for (int64_t gleit : {int64_t{0}, int64_t{480}})
+            for (int zurueck = 0; zurueck < 2; ++zurueck) {   // zurueck: the wheel goes up and back to the centre
+              int64_t n[2] = {0, 0};
+              float letzt = 1.0f;
+              for (int orakel = 0; orakel < 2; ++orakel) {   // 1: the end comes from the read position alone
+                KitEinsatz e = dc.einsatz(rate);
+                e.rel = 480;
+                KitLeser l;
+                PRUEF(l.starte(e));
+                PRUEF(l.setze_beschleunigung(acc));
+                float a = 0.0f, b = 0.0f;
+                auto rad = [&](double f) {
+                  l.setze_bend(f, gleit);
+                  if (orakel) l.laenge = INT64_MAX / 4;
+                };
+                for (int64_t i = 0;; ++i) {
+                  if (i == wann) rad(hoch);
+                  if (zurueck && i == wann + 1000) rad(1.0);
+                  if (!l.schritt(a, b)) break;
+                  ++n[orakel];
+                  if (!orakel) letzt = a;
+                }
+              }
+              const bool gut = std::llabs(n[0] - n[1]) <= 4 && std::fabs(letzt) < 0.05f;
+              if (!gut)
+                std::printf("wheel on accelerate %+.1f rate %+.0f at %lld glide %lld back %d: %lld samples, the position allows %lld, last level %.3f\n", acc, rate,
+                            static_cast<long long>(wann), static_cast<long long>(gleit), zurueck, static_cast<long long>(n[0]), static_cast<long long>(n[1]), letzt);
+              PRUEF(gut);
+            }
+  }
+
   // ---------------------------------------------------------------------------------------------------------------------------------------
   // 7. loop of a held sound: [0.25, 0.5) of the whole buffer repeats with its own length while held, then the release
   {

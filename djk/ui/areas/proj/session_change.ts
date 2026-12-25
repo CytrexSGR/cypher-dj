@@ -50,7 +50,8 @@ export function aenderOptionen(this: ProjSitzung, o: Offen, quelle: Quelle): Non
   return { geraetFx, quelle, ordner: path.resolve(this.projekte.wurzelPfad, o.slug), transienten: this.transienten,
     graphArt, graphDatei, rastend, graphKnoten: graphKnotenLookup, steckfeldVon: steckfeldLookup,
     kitDa, presetLies: this.presetLies, surgeBereich, surgePatchDa, pluginDa: (pl) => pl.format !== 'vst3' || fs.existsSync(pl.pfad),
-    musterUebersetze: uebersetzeAusCache, kitKlaenge, bkRegler: bkReglerVon, ...(this.pluginIndex ? { pluginIndex: this.pluginIndex } : {}) };
+    musterUebersetze: uebersetzeAusCache, kitKlaenge, bkRegler: bkReglerVon, ...(this.pluginIndex ? { pluginIndex: this.pluginIndex } : {}),
+    historyStep: (rev) => o.verlauf.schritt(rev) };
 }
 
 // `erwartet`: the project the caller means (the take collector: this very opening; a controller knob: the slug); checked inside the serialized write,
@@ -228,7 +229,10 @@ export function einsRueckweg(this: ProjSitzung, o: Offen, roh: unknown[], quelle
     try {
       const r = schreibeEinsKorrektur(this.bestand, sha, x.quell_s);
       aus.push({ index, hinweis: r.status === 'geschrieben' ? 'eins_gemeldet' : 'eins_nur_hier' });
-      if (r.status === 'geschrieben') this.ctx.log({ typ: 'eins_korrektur', sha, ab_quell_beat: r.ab_quell_beat, quelle });
+      if (r.status === 'geschrieben') {
+        this.ctx.log({ typ: 'eins_korrektur', sha, ab_quell_beat: r.ab_quell_beat, quelle });
+        this.einsImport?.(this.bestand as string, sha.slice(0, 16));
+      }
     } catch (e) {
       aus.push({ index, hinweis: 'eins_rueckweg_fehler' });
       this.ctx.log({ typ: 'eins_korrektur_fehler', sha, fehler: (e as Error).message });

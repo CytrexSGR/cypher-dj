@@ -14,7 +14,7 @@ const lade = (n) => JSON.parse(fs.readFileSync(path.join(ORDNER, n), 'utf8')).ei
 const ziele = (n) => lade(n).map((e) => e.ziel);
 
 const PLAYER = /^deck\/[1-4]\/(play|cue|loop|loop_laenge|laden|tap|nudge|hotcue\/[1-9][0-9]?)$/;
-const EINZEL = new Set(['xfader', 'tempo', 'arr/start_stopp']);
+const EINZEL = new Set(['xfader', 'tempo', 'arr/start_stopp', 'modul/practice/key']);   // the last one: the practice key (areas/practice)
 const bekannt = (z) => reglerInfo(z) !== null || PLAYER.test(z) || /^taste\/[a-z_]+$/.test(z) || EINZEL.has(z);
 
 test('every ziel of the four maps is a known target (and the check itself rejects what the new core dropped)', () => {
@@ -42,5 +42,5 @@ test('the maps address every place strip and the loop player (S8 dials) by its c
 
 test('the number of entries per map is pinned so a silent edit shows', () => {
   assert.deepEqual(Object.fromEntries(KARTEN.map((n) => [n, lade(n).length])),
-    { 'apc20.json': 45, 'pult.json': 503, 'softcontroller.json': 44, 'lernen-lpd8-remix.json': 8 });
+    { 'apc20.json': 46, 'pult.json': 505, 'softcontroller.json': 44, 'lernen-lpd8-remix.json': 8 });
 });

@@ -2,6 +2,7 @@
 // pins that the text is the string the housing shows: RAWLINE against rawline_knoepfe.js wertText, LOWLINE and TAKT against panel.js wertText (the readout of both
 // housings), for a sample of positions per knob. The documented deviations are listed by name, not skipped silently.
 import test from 'node:test';
+import { SYNC_NAMEN, teilerName } from '../public/value_einheiten.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -158,4 +159,11 @@ test('zuordnungsText hands the path of the sync switch of the same device to the
   assert.equal(zuordnungsText(ctx, 'erz/5/bk/38', 0.5, d, an), rlWertText(38, 0.5, true));
   assert.deepEqual(gefragt, ['erz/5/bk/42']);
   assert.match(zuordnungsText(ctx, 'erz/5/bk/38', 0.5, d), / Hz$/, 'no neighbour value: Hz');
+});
+
+test('the sync division of an LFO rate knob changes where the graph changes it: eight equal zones', () => {
+  for (const [pos, name] of [[0, '1/32'], [0.1, '1/32'], [0.13, '1/16'], [0.23, '1/16'], [3 / 7, '1/4'], [0.64, '1 bar'], [0.78, '2 bars'], [0.9, '4 bars'], [1, '4 bars']]) {
+    assert.equal(teilerName(pos), name, `position ${pos}`);
+  }
+  for (let i = 0; i <= 1000; i++) assert.equal(teilerName(i / 1000), SYNC_NAMEN[Math.min(7, Math.floor((i / 1000) * 8))], `position ${i / 1000}`);
 });

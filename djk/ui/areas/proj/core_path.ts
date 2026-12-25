@@ -18,6 +18,8 @@ export const quittungOk = (q: Quittung): boolean => q !== null && !FEHL_STATUS.h
 // keine Ablehnung, das Projekt bleibt die Wahrheit, beim nächsten Öffnen gilt 6.21.
 export const quittungAbgelehnt = (q: Quittung): boolean => q !== null && FEHL_STATUS.has(q.status);
 export interface ReglerErgebnis { pfad: string; wert: number; quittung: Quittung; ok: boolean }
+/** /k/teil field 12 of a part that is andreas' hand on the control (§4.3): the core ends cypher's ramps there. Only what he operates carries it. */
+export const HAND_GRIP = 'hand';
 // warteQuittung kehrt bei der ersten Quittung ≠ 1 zurück, spätestens bei abBeat + ¼ Beat und nach höchstens 4 s. Laden und Start
 // quittieren erst am Ende des Ladens bzw. am Einsatz: mit einem weiten abBeat wartet der Bereich dann bis zu diesen 4 s.
 const WEIT_BEATS = 16;
@@ -58,20 +60,21 @@ export class KernWeg {
   private bpm(): number { return this.lage.uhr?.bpm ?? 128; }
 
   // Regler setzen (/k/teil, Dauer 0, ab sofort, Politik 1: zu spät heißt sofort ausgeführt, Quittung 5). Alle parallel, Ergebnis je Pfad.
-  async setzeRegler(liste: readonly Soll[], quelle: Quelle): Promise<ReglerErgebnis[]> {
-    return (await this.setzeReglerPakete(liste, quelle)).ergebnis;
+  // `grip`: these rows are his own edit (only counts with quelle andreas); a restore or housekeeping leaves it out
+  async setzeRegler(liste: readonly Soll[], quelle: Quelle, grip = false): Promise<ReglerErgebnis[]> {
+    return (await this.setzeReglerPakete(liste, quelle, grip)).ergebnis;
   }
   // In Paketen zu höchstens `paket` Reglern: jedes Paket geht parallel hinaus und wird bis zum Endstatus abgewartet, erst dann das nächste.
   // Abbruch (die späteren Pakete werden NICHT gesendet): ein Paket mit einer Ablehnung (Status 4, 6, 7, 8: der Kern ist voll oder lehnt ab) oder ein
   // Paket, in dem kein einziger Regler eine Quittung bekam (kein Kern). Heilung: das nächste Öffnen setzt alle Regler neu.
-  async setzeReglerPakete(liste: readonly Soll[], quelle: Quelle): Promise<{ ergebnis: ReglerErgebnis[]; nicht_gesendet: number }> {
+  async setzeReglerPakete(liste: readonly Soll[], quelle: Quelle, grip = false): Promise<{ ergebnis: ReglerErgebnis[]; nicht_gesendet: number }> {
     // audio inputs (spec I12): a restore or a scene of the agent does not raise an input that was not released; those rows are answered as refused
     const zu = quelle === 'cypher' && this.locked ? liste.filter((r) => this.locked!(r.pfad, r.wert)) : [];
     if (zu.length) liste = liste.filter((r) => !zu.includes(r));
     const nein = { status: 6, grund: 'eingang_nicht_frei', text: 'this input is not released for Cypher' } as Quittung;
     const ergebnis: ReglerErgebnis[] = zu.map((r) => ({ pfad: r.pfad, wert: r.wert, quittung: nein, ok: false }));
     for (let von = 0; von < liste.length; von += this.paket) {
-      const teil = await this.teile(liste.slice(von, von + this.paket), abBeatVon(this.beat(), this.bpm(), 'jetzt'), quelle);
+      const teil = await this.teile(liste.slice(von, von + this.paket), abBeatVon(this.beat(), this.bpm(), 'jetzt'), quelle, grip);
       ergebnis.push(...teil);
       if (teil.some((r) => quittungAbgelehnt(r.quittung)) || teil.every((r) => r.quittung === null)) {
         return { ergebnis, nicht_gesendet: liste.length + zu.length - ergebnis.length };
@@ -80,9 +83,10 @@ export class KernWeg {
     return { ergebnis, nicht_gesendet: 0 };
   }
   // Ein Paket als /k/teil, parallel; Quittung je Regler. Cyphers Teile tragen den Plan "cypher" (/k/abbruch trifft sie).
-  private async teile(liste: readonly Soll[], ab: number, quelle: Quelle): Promise<ReglerErgebnis[]> {
+  private async teile(liste: readonly Soll[], ab: number, quelle: Quelle, grip: boolean): Promise<ReglerErgebnis[]> {
+    const mark = grip && quelle === 'andreas' ? HAND_GRIP : '';
     const ids = liste.map((r) => this.ctx.sende('/k/teil', { quelle, plan: quelle === 'cypher' ? 'cypher' : '', teil: 0,
-      pfad: r.pfad, ab_beat: ab, dauer_beats: 0, nach: r.wert, form: 0, politik: 1, gruppe: '', hoerschein: '' }));
+      pfad: r.pfad, ab_beat: ab, dauer_beats: 0, nach: r.wert, form: 0, politik: 1, gruppe: '', hoerschein: mark }));
     return Promise.all(liste.map(async (r, i) => {
       const q = await this.ctx.warteQuittung(ids[i], ab, this.bisEnde);
       return { pfad: r.pfad, wert: r.wert, quittung: q, ok: quittungOk(q) };
@@ -105,6 +109,18 @@ export class KernWeg {
     }
     while (q.length < liste.length) q.push(null);
     return q;
+  }
+
+  // The start rows of a graph, sent right behind its load. Due at the beat the core last reported, so they arrive late and are carried out at once
+  // (politik 1): the core brings the new graph in 10 ms after the load, and its rows have to be there by then. All of them go out within this call.
+  async setzeReglerSofort(liste: readonly Soll[], quelle: Quelle): Promise<ReglerErgebnis[]> {
+    const ab = this.beat();
+    const ids = liste.map((r) => this.ctx.sende('/k/teil', { quelle, plan: quelle === 'cypher' ? 'cypher' : '', teil: 0,
+      pfad: r.pfad, ab_beat: ab, dauer_beats: 0, nach: r.wert, form: 0, politik: 1, gruppe: '', hoerschein: '' }));
+    return Promise.all(liste.map(async (r, i) => {
+      const q = await this.ctx.warteQuittung(ids[i], ab, this.bisEnde);
+      return { pfad: r.pfad, wert: r.wert, quittung: q, ok: quittungOk(q) };
+    }));
   }
 
   // SEQ scenes (D5, D12, D13): one /k/teil per mute row, all at the same ab_beat (the bar `ab` minus the fade lead),

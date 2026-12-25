@@ -7,10 +7,15 @@ import { findeGraph } from '../../graphs.ts';
 import { bkSlot, type Spur } from '../../project/model.ts';
 import { alleInserts, alleRacks } from '../../project/model_ids.ts';
 import { reglerInfo } from '../../../conductor/src/controls_info.ts';
-import { KOPF, EQ_BAND_PARAMETER } from '../../public/production/inserts.js';
+import { KOPF, EQ_BAND_PARAMETER, EQ_DYN_PARAMETER, MB_BAND_PARAMETER, MB_UP_PARAMETER, bandText } from '../../public/production/inserts.js';
 import { rackName } from '../rack/lernziel.ts';
 import { riserName } from '../lernziele/riser.ts';
-import { aufnahmeName, blendName } from './targets.ts';
+import { aufnahmeName, blendName, grabName, lifeName, loopEdgeName, planName, swarmKnobName } from './targets.ts';
+import { padName } from '../xy_pad/lernziel.ts';
+import { deskName } from '../desk/targets.ts';
+import { snapName } from '../snap_back/targets.ts';
+import { EXTERN_KNOBS, externKnopfName, istExtern } from '../../project/external.ts';
+import { throwName } from '../lernziele/send_throw.ts';
 
 type Kontext = Pick<BereichKontext, 'baukasten' | 'projekt'>;
 const RACK_MAKRO = /^rack\/([1-9][0-9]?)\/m([1-4])$/;
@@ -19,7 +24,7 @@ const GRP_ZEILE = /^grp\/([1-9][0-9]*)\/(fader|send\/([1-9][0-9]*))$/;
 const SPUR_STREIFEN = /^spur\/([1-9][0-9]*)\/(fader|send\/([1-9][0-9]*))$/;   // a project track's strip row, by the track NUMBER (spur/<nr>/bk/<k> is the slot's knob, SPUR_KNOPF)
 const RET_ZEILE = /^ret\/([1-9][0-9]*)\/(fader|hall\/(pre|groesse|decay|tief|highcut|fahne))$/;
 const HALL_NAME: Readonly<Record<string, string>> = {
-  pre: 'Pre-delay', groesse: 'Size', decay: 'Decay', tief: 'Low decay', highcut: 'High cut', fahne: 'Level',
+  pre: 'Pre-delay', groesse: 'Size', decay: 'Decay', tief: 'Low decay', highcut: 'High cut', fahne: 'Hall level',
 };
 /** Labels a strip's own rows carry (level, sends, Hall): an effect knob of the same strip with such a label would give two rows one name. */
 const STREIFEN_LABEL = new Set<string>(['Level', ...Object.values(HALL_NAME)]);
@@ -70,7 +75,8 @@ function spurKnopf(ctx: Kontext, pfad: string): { knopf: string; spur: string; n
   if (!m) return null;
   const spur = spurVonSlot(ctx, Number(m[1]));
   const g = spur?.geraet;
-  const knopf = spur && g?.art === 'intern' && g.name === 'bk' ? graphKnopf(g.graph, m[2]) : null;
+  const knopf = spur && g?.art === 'intern' && g.name === 'bk' ? graphKnopf(g.graph, m[2])
+    : spur && istExtern(g) && Number(m[2]) <= EXTERN_KNOBS ? externKnopfName(g, Number(m[2])) : null;
   return spur && knopf ? { knopf, spur: spur.name, nr: spur.nr } : null;
 }
 
@@ -123,7 +129,7 @@ export function knopfName(ctx: Kontext, pfad: string): string | null {
 
 /** What a learned target is called on a controller display: "<channel> <knob name>" for a graph knob with a name ("<track name> <knob name>" for a track knob), else the path. */
 export function beschriftung(ctx: Kontext, pfad: string): string {
-  const b = blendName(pfad) ?? aufnahmeName(pfad) ?? rackName(pfad) ?? riserName(pfad);
+  const b = blendName(pfad) ?? loopEdgeName(pfad) ?? grabName(pfad) ?? aufnahmeName(pfad) ?? rackName(pfad) ?? riserName(pfad) ?? padName(pfad) ?? deskName(pfad) ?? snapName(pfad) ?? lifeName(pfad) ?? throwName(pfad) ?? planName(pfad) ?? swarmKnobName(pfad);
   if (b) return b;
   const sz = streifenZeileVon(ctx, pfad);
   if (sz) return `${sz.strang} ${sz.label}`;
@@ -144,7 +150,8 @@ export function beschriftung(ctx: Kontext, pfad: string): string {
  *  (`vorn`: the base of that card, "spur/<slot>/bk/"; any other base, such as the track strip "spur/<nr>/" which counts tracks by number, is no card of a slot; null or absent: no card in front, so every track row carries its owner). null where the target has no
  *  such name (the path stays the text). */
 export function anzeigeName(ctx: Kontext, pfad: string, vorn: string | null = null): string | null {
-  if (blendName(pfad) || aufnahmeName(pfad) || rackName(pfad) || riserName(pfad)) return null;
+  if (swarmKnobName(pfad)) return swarmKnobName(pfad)!.split(' (')[0];
+  if (blendName(pfad) || loopEdgeName(pfad) || grabName(pfad) || aufnahmeName(pfad) || rackName(pfad) || riserName(pfad) || padName(pfad) || deskName(pfad) || snapName(pfad) || lifeName(pfad) || throwName(pfad) || planName(pfad)) return null;
   const sz = streifenZeileVon(ctx, pfad);
   if (sz) return mitBesitzer(sz.kurz, sz.label);
   const r = rackMakroVon(ctx, pfad);
@@ -157,6 +164,18 @@ export function anzeigeName(ctx: Kontext, pfad: string, vorn: string | null = nu
 }
 
 type ParamTabelle = { name: string; label: string; vorgabe: number }[];
+/** Rows of a stage that no knob table names: its switches and the ones that belong to the whole stage. */
+const FELD_WORT: Readonly<Record<string, string>> = {
+  an: 'On', umgehen: 'Bypass', sc: 'Sidechain', dyn_attack: 'Dynamics attack', dyn_release: 'Dynamics release',
+};
+/** The bands of a stage, `<letter><n>/<name>`: b1..b8 and their dynamic part d1..d8 on the EQ, b1..b3 and the upward part u1..u3 on the multiband. */
+function bandWort(art: string, feld: string): string | null {
+  const m = /^([bdu])([1-8])\/(.+)$/.exec(feld);
+  if (!m) return null;
+  const [, b, n, name] = m;
+  const tabelle = (b === 'u' ? MB_UP_PARAMETER : b === 'd' ? EQ_DYN_PARAMETER : art === 'mb' ? MB_BAND_PARAMETER : EQ_BAND_PARAMETER) as ParamTabelle;
+  return `${bandText(art, Number(n))} ${name === 'gain' ? 'gain' : tabelle.find((e) => e.name === name)?.label ?? FELD_WORT[name] ?? name}`;
+}
 
 /**
  * The stage, parameter label, stored value and core range of an insert row ins/<art>/<slot>/<field> of the open project, or null (no such path, no
@@ -174,13 +193,9 @@ export function insertZeileVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: strin
   if (!x) return null;
   const feld = m[3];
   const bk = /^k([1-9][0-9]*)$/.exec(feld);
-  const band = /^b([1-8])\/(.+)$/.exec(feld);
-  let label = feld, vorgabe = info.vorgabe;
+  let label = bandWort(m[1], feld) ?? FELD_WORT[feld] ?? feld, vorgabe = info.vorgabe;
   if (m[1] === 'bk' && bk) {
     label = (x.insert.graph ? graphKnopf(x.insert.graph, bk[1]) : null) ?? `K${bk[1]}`;
-  } else if (m[1] === 'eq' && band) {
-    const q = (EQ_BAND_PARAMETER as ParamTabelle).find((e) => e.name === band[2]);
-    label = band[2] === 'gain' ? `Band ${band[1]} gain` : `Band ${band[1]} ${q?.label ?? band[2]}`;
   } else {
     const q = ((KOPF as Record<string, ParamTabelle>)[m[1]] ?? []).find((e) => e.name === feld);
     if (q) { label = q.label; vorgabe = q.vorgabe; }

@@ -1,7 +1,7 @@
 // INSTRUMENTS area: one tab per instrument channel, below it the graph picker and the front panel (or the sliders) of the chosen one.
 // Pure markup here; app.js supplies the knob binding (bindeBkKnobs), the picker fill (zeigeGraphWahl) and the loaded graphs (graphVon).
 import { htmlText } from './effects.js';
-import { anzeigeVon } from './instrument_groups.js';
+import { deviceShort, deviceTip } from './device_names.js';
 import { geraeteknopfHtml } from './panel_kopf.js';
 import { containerName, stromAbgriff, stromVonKanal } from './kanaele.js';
 import { reiterZiel } from './bedien/reiter_tasten.js';
@@ -27,11 +27,13 @@ export function instrumentTap(k) {
   return place !== null && k.split('/').length === 2 ? { tap: k, label: `PLACE ${place} · AFTER THE CHANNEL STRIP, BEFORE THE FADER` } : null;
 }
 
-/** kanaele = instrument channels in order, gewaehlt = chosen channel, geladen = channel -> loaded graph name, hosts = channel -> host name shown while no graph is loaded (erz/2, erz/3). */
+/** kanaele = instrument channels in order, gewaehlt = chosen channel, geladen = channel -> loaded graph name (the tab shows its short title, the tooltip title
+ *  and file name), hosts = channel -> host name shown while no graph is loaded (erz/2, erz/3). */
 export function instrumentReiterHtml(kanaele, gewaehlt, geladen = {}, hosts = {}, geraeteseite = false) {
   const tabs = kanaele.map((k) => {
     const an = k === gewaehlt;
-    return `<button type="button" role="tab" tabindex="${an ? 0 : -1}" class="chip chip-tab${an ? ' an' : ''}" data-instrument="${htmlText(k)}" aria-selected="${an}">${htmlText(instrumentLabel(k))} · ${geladen[k] ? htmlText(geladen[k]) : hosts[k] ? htmlText(hosts[k]) : 'empty'}</button>`;
+    const tip = geladen[k] ? ` title="${htmlText(deviceTip(geladen[k]))}"` : '';
+    return `<button type="button" role="tab" tabindex="${an ? 0 : -1}" class="chip chip-tab${an ? ' an' : ''}" data-instrument="${htmlText(k)}" aria-selected="${an}"${tip}>${htmlText(instrumentLabel(k))} · ${geladen[k] ? htmlText(deviceShort(geladen[k])) : hosts[k] ? htmlText(hosts[k]) : 'empty'}</button>`;
   }).join('');
   // while the device page is open the strip carries its closer: the page has an exit whatever the body shows (no plate, sliders, empty channel, host text)
   return `<div class="instrument-reiter chip-gruppe chip-reiter" role="tablist" aria-label="Instrument channels">${tabs}${geraeteseite ? geraeteknopfHtml(true) : ''}</div>`
@@ -49,7 +51,7 @@ export function bindeInstrumente(ctx) {
   let gewaehlt = ctx.kanaele[0];
   try { const s = speicher?.getItem('djk-instrument'); if (s && ctx.kanaele.includes(s)) gewaehlt = s; } catch { /* without storage: first channel */ }
   let gedrueckt = false, offen = false, scope = null, wave = null;
-  const geladen = () => Object.fromEntries(ctx.kanaele.map((k) => [k, ctx.graphVon(k) ? anzeigeVon(ctx.graphVon(k)) : undefined]).filter(([, n]) => n));
+  const geladen = () => Object.fromEntries(ctx.kanaele.map((k) => [k, ctx.graphVon(k)?.name]).filter(([, n]) => n));
   function baue() {
     wurzel.innerHTML = instrumentReiterHtml(ctx.kanaele, gewaehlt, geladen(), Object.fromEntries(ctx.kanaele.map((k) => [k, ctx.hostNameVon?.(k)]).filter(([, n]) => n)), !!ctx.geraeteseite?.());
     const d = wurzel.querySelector('.instrument-koerper');

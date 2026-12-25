@@ -102,7 +102,9 @@ test('presets_suchen: the input schema equals GET /presets/suche/schema of a rea
   assert.ok(j.treffer.every((x) => x.art === 'bass'));
   assert.ok(new Set(j.treffer.map((x) => x.geraet)).size > 1, 'bass presets come from more than one device');
   const rb = JSON.parse(text(await c.callTool({ name: 'presets_suchen', arguments: { art: ['bass'], geraet: ['rb338'] } })));
-  assert.equal(rb.gesamt, 7);
+  const inRegister = JSON.parse(fs.readFileSync(path.resolve(path.dirname(HAND), '../ui/presets/register.json'), 'utf8')).eintraege.filter((x) => x.art === 'bass' && x.geraet === 'rb338').length;
+  assert.ok(inRegister >= 7);
+  assert.equal(rb.gesamt, inRegister);
   assert.ok(rb.treffer.every((x) => x.art === 'bass' && x.geraet === 'rb338'));
   assert.ok(gesehen.some((x) => x.methode === 'POST' && x.pfad === '/presets/suche'));
 });

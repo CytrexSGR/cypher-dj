@@ -31,9 +31,13 @@ use crate::saite::{Einstellung as SaEinstellung, Stimme as SaStimme};
 use rb_dsp::MoogLadder as Ladder; // the "ladder" block stays the Moog-type W1 ladder; rb_dsp::Ladder is now the TB-303 diode ladder
 use saett_dsp::Adaa1;
 use super::{MAX_STIMMEN, Quelle, SpurN};
+mod buildup;
 mod delay;
+mod lanes;
 mod lowline;
+mod mangler;
 mod rawline;
+pub(super) use lowline::{glatt_k_beats, glatt_k_s};
 
 pub enum Schritt<const N: usize = MAX_STIMMEN> {
     Note { hz: usize, gate: usize, vel: usize, trig: usize, erste: usize, modrad: usize },
@@ -74,7 +78,8 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     /// chaos LFO (chaos.rs, type 54): two coordinates of a Lorenz or Roessler attractor per voice, `saat`-seeded, reset by `trig`
     /// `betrag`: the other factor of every `mul` that reads the outputs and nothing else does (`nullen.rs`, empty = no guard). While all
     /// of them are exactly 0 in every voice the output is multiplied by 0 and nobody hears it, so the attractor stands still.
-    Chaos { rate: Quelle, trig: Quelle, aus: usize, aus2: usize, form: u8, saat: u32, betrag: Box<[Quelle]>, c: [crate::chaos::Chaos; N] },
+    /// `alone`: during a rest `Programm::rest_block` moves it on by itself (`rest_chaos.rs`); false: heard, it keeps an instrument awake
+    Chaos { rate: Quelle, trig: Quelle, aus: usize, aus2: usize, form: u8, saat: u32, alone: bool, betrag: Box<[Quelle]>, c: [crate::chaos::Chaos; N] },
     /// frequency shifter (schieber.rs, type 55): `auf` shifted up and `ab` down by `hz`
     Schieber { x: Quelle, hz: Quelle, auf: usize, ab: usize, f: Box<[crate::schieber::Schieber; N]> },
     Svf { x: Quelle, cutoff: Quelle, reso: Quelle, tp: usize, bp: usize, hp: usize, vier: bool, f: [Svf; N] },
@@ -105,6 +110,10 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     /// levels `bp` (p1..p3) to voice 0; `p` = eingang, resonator, charakter, kante1, kante2, an1..3, g1..3, solo, mix.
     Dreiband { x: Quelle, l: Quelle, r: Quelle, p: [Quelle; 13], wl: usize, wr: usize, bp: [usize; 3], d: Box<crate::dreiband::Dreiband> },
     Dichte { x: Quelle, l: Quelle, r: Quelle, menge: Quelle, wl: usize, wr: usize, d: Box<crate::dichte::Dichte> },
+    /// Sum point: the beat mangler (mangler.rs). `ein` in the order of its `ArtDef`: x, l, r, the knob values, the holds, the step lane
+    Mangler { ein: Box<[Quelle; crate::programm::MANGLER_IN]>, wl: usize, wr: usize, m: Box<crate::mangler::Mangler> },
+    /// Sum point: the build to a drop (buildup.rs). `ein` in the order of `buildup::EIN`: x, l, r, the controls
+    BuildUp { ein: Box<[Quelle; crate::buildup::EIN.len()]>, wl: usize, wr: usize, b: Box<crate::buildup::BuildUp> },
     Mul { a: Quelle, b: Quelle, aus: usize },
     Add { a: Quelle, b: Quelle, c: Quelle, d: Quelle, aus: usize },
     /// Per voice (type 38): selector over `ein` (e1..e8), position from `wahl` (wahl.rs); the voices are boxed so the step enum does not grow
@@ -135,6 +144,8 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     Gate { x: Quelle, l: Quelle, r: Quelle, kl: Quelle, kr: Quelle, key: bool, wl: usize, wr: usize, g: Gate },
     /// Summenpunkt (Slice 4c): komp_dsp::Komp je Sample auf Σ(x + l) links und Σ(x + r) rechts, Ergebnis in Stimme 0
     Komp { x: Quelle, l: Quelle, r: Quelle, kl: Quelle, kr: Quelle, key: bool, wl: usize, wr: usize, k: komp_dsp::Komp },
+    /// Sum point (`komp` with `match`): Σ(x + l) and Σ(x + r) follow the level of Σ kl, Σ kr; `mode` from voice 0; result in voice 0
+    LevelMatch { x: Quelle, l: Quelle, r: Quelle, kl: Quelle, kr: Quelle, mode: Quelle, wl: usize, wr: usize, m: crate::level_match::LevelMatch },
     /// Per voice (S7): bit-depth and sample-rate reduction; a non-finite `bits` or `rate` reads the node's own value (`bits0`, `rate0`)
     Krume { x: Quelle, bits: Quelle, rate: Quelle, aus: usize, bits0: f32, rate0: f32, k: [Krume; N] },
     /// Sum point (S7): phaser on Σ(x + l) left and Σ(x + r) right, result in voice 0. `rate`, `tiefe`, `fb`, `mix` are read
@@ -197,7 +208,7 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     /// Per voice: granular engine with a fixed grain pool (granular.rs, type 36). `x` is recorded once per sample as the sum over
     /// the voices into the node's ring buffer (`m`, shared read-only by the voices); `frieren` is read from voice 0 for it.
     Granular { hz: Quelle, trig: Quelle, gate: Quelle, x: Quelle, groesse: Quelle, dichte: Quelle, pos: Quelle, pos_zufall: Quelle, tonhoehe: Quelle,
-               ton_zufall: Quelle, breite: Quelle, fenster: Quelle, frieren: Quelle, streuung: Quelle, quelle: Quelle, fenster_form: Quelle, budget: f32, wl: usize, wr: usize, e: GrEinstellung, m: Box<GrMaterial>,
+               ton_zufall: Quelle, breite: Quelle, fenster: Quelle, frieren: Quelle, streuung: Quelle, quelle: Quelle, fenster_form: Quelle, reverse: Quelle, budget: f32, wl: usize, wr: usize, e: GrEinstellung, m: Box<GrMaterial>,
                g: Box<[GrStimme; N]> },
     /// Per voice: physical string model (saite.rs). Each voice owns its delay lines (allocated at translation); the voices
     /// are boxed so the step enum does not grow by their size.
@@ -276,6 +287,8 @@ impl<const N: usize> Schritt<N> {
             Schritt::Schwarm { s, .. } => s.iter_mut().for_each(|v| v.zuruecksetzen()),
             Schritt::Dreiband { d, .. } => d.zuruecksetzen(),
             Schritt::Dichte { d, .. } => d.zuruecksetzen(),
+            Schritt::Mangler { m, .. } => m.reset(),
+            Schritt::BuildUp { b, .. } => b.reset(),
             Schritt::Chorus { c, .. } => c.zuruecksetzen(),
             Schritt::Hall { h, mix_alt, mix_start, .. } => {
                 // the mix input moves the hall's setting while playing: back to the translated value, as after the load
@@ -288,6 +301,7 @@ impl<const N: usize> Schritt<N> {
             Schritt::Limiter { b, .. } => b.zuruecksetzen(),
             Schritt::Gate { g, .. } => g.zuruecksetzen(),
             Schritt::Komp { k, .. } => k.leeren(),
+            Schritt::LevelMatch { m, .. } => m.reset(),
             Schritt::Krume { k, .. } => *k = [Krume::default(); N],
             Schritt::Phaser { p, .. } => p.zuruecksetzen(),
             Schritt::Vocoder { v, .. } => v.zuruecksetzen(),
@@ -368,6 +382,7 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rueckwaerts { f, .. } => f.spitze_nehmen(),
             Schritt::Multitap { m, .. } => m.spitze_nehmen(),
             Schritt::Feder { f, .. } => f.spitze_nehmen(),
+            Schritt::Mangler { m, .. } => m.spitze_nehmen(),
             Schritt::Hall { h, .. } => h.spitze_nehmen(),
             // instrument mode (ruhe.rs `STIMMGEBUNDEN`): voice state that the output does not show
             Schritt::Fm { spitze, .. } | Schritt::Phoenix { spitze, .. } => spitze.nehmen(),
@@ -389,6 +404,7 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rueckwaerts { .. } => "rueckwaerts",
             Schritt::Multitap { .. } => "multitap",
             Schritt::Feder { .. } => "feder",
+            Schritt::Mangler { .. } => "mangler",
             Schritt::Hall { .. } => "hall",
             // no audio memory, but voice state the output does not show (instrument mode): reported the same way
             Schritt::Fm { .. } => "fm",
@@ -411,6 +427,7 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rueckwaerts { f, .. } => f.spitze_zaehle(ja),
             Schritt::Multitap { m, .. } => m.spitze_zaehle(ja),
             Schritt::Feder { f, .. } => f.spitze_zaehle(ja),
+            Schritt::Mangler { m, .. } => m.spitze_zaehle(ja),
             Schritt::Hall { h, .. } => h.spitze_zaehle(ja),
             Schritt::Fm { spitze, .. } | Schritt::Phoenix { spitze, .. } => spitze.zaehle(ja),
             Schritt::Trommeln { t, .. } => t.spitze.zaehle(ja),
@@ -431,6 +448,7 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rueckwaerts { f, .. } => f.spitze_schalte(an),
             Schritt::Multitap { m, .. } => m.spitze_schalte(an),
             Schritt::Feder { f, .. } => f.spitze_schalte(an),
+            Schritt::Mangler { m, .. } => m.spitze_schalte(an),
             Schritt::Hall { h, .. } => h.spitze_schalte(an),
             Schritt::Fm { spitze, .. } | Schritt::Phoenix { spitze, .. } => spitze.schalte(an),
             Schritt::Trommeln { t, .. } => t.spitze.schalte(an),
@@ -461,9 +479,12 @@ impl<const N: usize> Schritt<N> {
             Schritt::Limiter { b, .. } => b.nach_schlaf(n),
             Schritt::Gate { g, .. } => g.nach_stille(n),
             Schritt::Komp { k, .. } => k.nach_stille(n),
+            Schritt::LevelMatch { m, .. } => m.after_silence(n),
             Schritt::Dreiband { d, .. } => d.nach_stille(n),
             Schritt::Kennlinie { k, .. } => k.nach_stille(n),
             Schritt::Dichte { d, .. } => d.nach_schlaf(n),
+            Schritt::Mangler { m, .. } => m.slept(),
+            Schritt::BuildUp { b, .. } => b.slept(),
             Schritt::Feder { f, .. } => f.nach_schlaf(),
             Schritt::Hall { h, .. } => h.nach_schlaf(n),
             Schritt::Wahl { v, .. } => v.iter_mut().for_each(|x| x.springen()),
@@ -611,4 +632,10 @@ pub(super) fn in_stimme0<const N: usize>(slots: &mut [SpurN<N>], wl: usize, wr: 
     or[0] = b;
     slots[wl] = ol;
     slots[wr] = or;
+}
+
+/// Every factor in `betrag` is exactly 0 in every voice: nobody hears the source that is multiplied by them (empty: no such guard)
+#[inline]
+pub(super) fn unheard<const N: usize>(betrag: &[Quelle], slots: &[SpurN<N>], vorher: &[SpurN<N>], n: usize) -> bool {
+    !betrag.is_empty() && betrag.iter().all(|q| spur(*q, slots, vorher)[..n].iter().all(|&b| b == 0.0))
 }

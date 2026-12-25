@@ -28,6 +28,7 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
   sw_ = std::make_unique<cypherdj::stellwerk::Stellwerk>(uhr_, pruefer_i3_.get());
   mixer_ = std::make_unique<Mixer>(sw_->tabelle());
   clock_regler_ = static_cast<int16_t>(sw_->tabelle().suche("clock"));   // Link and clock task 6
+  chain_init();   // effect chains: the rows of the overload protection
   dj_rack_.reset(new RackPuffer());   // W2-G: zero-initialised, once, not in the callback
   erz_ = std::make_unique<Erzeuger>();  // Plan 2026-09-27: 400 KB, darum hier und nicht im Callback
   quell_mem_.reset(new float[static_cast<size_t>(QP_PUFFER) * MIX_BLOCK]());   // K3 (F2): the 112 source and send buffers, once, not in the callback
@@ -38,7 +39,7 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
     schl_l_[PULT_PLACES + s] = quell_.strom_l[s];
     schl_r_[PULT_PLACES + s] = quell_.strom_r[s];
   }
-  static_assert(KERN_BK_ZEILEN * cypherdj::stellwerk::BK_REGLER_N <= INT16_MAX, "bk_ort_ packs row * BK_REGLER_N + nr - 1 into an int16 (37 * 64 + 63 = 2431 at 64 knobs)");
+  static_assert(KERN_BK_ZEILEN * cypherdj::stellwerk::BK_REGLER_N <= INT16_MAX, "bk_ort_ packs row * BK_REGLER_N + nr - 1 into an int16 (61 * 64 + 63 = 3967 at 64 knobs)");
   static_assert(ERZ_STROEME == cypherdj::stellwerk::STROM_BK_STROEME, "one knob row per stream");
   {  // Baukasten S5r + S14: Graph-Regler <kanal>/bk/<1..64> and fx/3|4/bk/<1..64> -> (row of bk_wert_, nr); start from the control values (default 0.5)
     const auto& tab = sw_->tabelle();
@@ -48,7 +49,11 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
       const bool strom_bk = d.rolle == cypherdj::stellwerk::Rolle::strom_bk;
       if (d.rolle != cypherdj::stellwerk::Rolle::bk_regler && !strom_bk) continue;
       int k = -1;
-      if (strom_bk) {   // container core K2: strom/<n>/bk/<k> -> row KERN_BK_STROM0 + n - 1
+      int strip = -1, slot = 0;
+      const char* bk_teil = std::strstr(d.pfad, "/bk/");
+      if (bk_teil && chain_slot_of(std::string_view(d.pfad, static_cast<size_t>(bk_teil - d.pfad)), strip, slot) && slot > 0) {
+        k = chain_knob_row(strip, slot);   // effect chains: the knob rows of slots 2..
+      } else if (strom_bk) {   // container core K2: strom/<n>/bk/<k> -> row KERN_BK_STROM0 + n - 1
         const int n = std::atoi(d.pfad + 6);
         if (n >= 1 && n <= ERZ_STROEME) k = KERN_BK_STROM0 + n - 1;
       } else if (d.kanal >= 0) {
@@ -93,6 +98,10 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
   arr_->setze_senke_rack(arr_rack_.get());
   arr_strom_ = std::make_unique<ArrStromSenke>(*arr_, quell_);   // container core K7: the strom tracks read the stream buffers (quell_ is bound above)
   arr_->setze_senke_strom(arr_strom_.get());
+  for (int d = 0; d < PULT_DEVICE_PORTS_N; ++d) {   // external instruments: the notes of tracks leave on the device port of their cable, beside its clock
+    arr_ext_[d] = std::make_unique<ArrExternSenke>(PULT_DEVICE_PORT[d], &dev_[d].lead, &sample_, *arr_);
+    arr_->setze_senke_extern(d, arr_ext_[d].get());
+  }
   decks_anlegen();  // Scheibe 31: Decks, Regler-Indizes für offen und hörbar (core_deck.cpp)
   std::memset(cue_l_, 0, sizeof cue_l_);
   std::memset(cue_r_, 0, sizeof cue_r_);
@@ -343,6 +352,7 @@ void Kern::einsortieren(const Befehl& c) {
     case Befehl::ARR_METRONOM:
     case Befehl::ARR_AUTO:   // 1.12 S3: needs the lanes of the playback, so it waits behind a pending load like the rest
     case Befehl::ARR_NOTE:   // sampler plan A1 task 7: needs the sink of the playback, so it waits behind a pending load too
+    case Befehl::ARR_ROLL:   // note repeat: as ARR_NOTE
     case Befehl::ARR_ZELLE_START:   // loop deck K6: the launcher reads the snapshot, so it waits behind a pending load like the rest
     case Befehl::ARR_ZELLE_STOPP:
     case Befehl::ARR_ZELLE_VERWERFEN:   // behind the launch it takes back
@@ -391,6 +401,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   if (freeze_kopf_) freeze_nachreichen();             // Paket K3: Freeze-Rückgaben, die nicht in den Ring passten
   if (abgriff_kopf_) abgriff_nachreichen();           // 1.10 slice 7: the same for the tap
   if (n > MAX_BLOCK) n = MAX_BLOCK;
+  const int64_t chain_t0 = chain_schutz_ ? chain_uhr_() : 0;   // effect chains: the load of this cycle (core_chain.cpp)
   zyklus_n_ = n;  // D1 K1: Start-Regel des Arrangements (Vorhalt 2n und ein Zyklus)
   zyklus_ns_ = mono_ns;  // mehrkern 3.2: the true start of the cycle for the time gates of phase Q (audio() adds the offset of the sub-block)
   erz_->begin_cycle(mono_ns, n);  // time budget of the graph blocks the callback computes itself (graph_factory.h)
@@ -420,6 +431,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   clock_zyklus(karte, n0, n);   // Link and clock task 6: the MIDI clock of this cycle on the final map
   device_zyklus(karte, n0, n);   // external instruments: the clock of each device port, and ALIGN
   const double beat0 = karte.beat_at((double)n0);
+  roll_zyklus(karte, beat0, n0, n);   // note repeat: the hits of this cycle, before the arrangement renders it
 
   // 2) Uhr je Zyklus (§5.2)
   Ereignis u{};
@@ -436,6 +448,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   decks_zustand(n0, n);  // Scheibe 31: /zustand/deck direkt nach /uhr desselben Zyklus (§5.5)
   komp_zustand(n0, n);   // Effekt-Sektion: Absenkung je aktivem Kompressor (§5.5c)
   mix_zustand(n0, n);    // 1.15 A6: Absenkung der Mix-Werkzeuge je Kanal (§5.5d)
+  chain_zustand(n0, n);  // effect chains: /zustand/chain (§5.5i)
   arr_zustand(n0, n);    // D1 K1: /zustand/arr (§5.13)
   warp_zustand(n0, n);   // 1.13 Slice 2: /zustand/warp (§5.13b)
   mod_zustand(n0, n);    // strand 6 task 1.5: /zustand/mod (§5.13)
@@ -470,6 +483,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
 
   // 4) Scheibe 25: Stellwerk, Prüfklicks, Mixer (Kanalzüge, Master, Cue) in Teilblöcken (core_signalbox.cpp)
   audio(n0, n);
+  ext_zyklus(karte, n0, n);
   pegel_melden(n0, n);  // Scheibe 35: /pegel (§5.6)
   decks_frist(n0, n);  // Scheibe 31: /e/frist (§5.9)
   auto_melden(n0);     // 1.12 S3: /e/auto (§5.13), after the grips of this cycle
@@ -508,6 +522,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   keylock_wecken();  // Keylock Task 2.5: Vorbereiter und Arbeits-Threads (Aufträge und Ring-Verbrauch dieses Zyklus)
   keylock_antrieb();  // Bungee S2: statt der Fäden, im Callback selbst (nur mit keylock_maschine = bungee)
   erz_->end_cycle();  // what this cycle cost besides the graphs, for the time budget of the next one
+  chain_wache(chain_t0, n, beat0);  // effect chains: overload protection, after everything this cycle cost
 }
 
 void Kern::mitschnitt_melden(const Mitschnitt* mt, int32_t status) {  // MVP 2 Scheibe 2, §5.11 /e/mitschnitt

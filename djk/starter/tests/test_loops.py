@@ -126,6 +126,7 @@ def test_stage_without_cargo_says_so_and_returns_4(monkeypatch, capsys):
     def fehlt(*a, **k):
         raise WerkzeugFehlt("cargo", "cargo not usable: test")
     monkeypatch.setattr(loops, "baue_loops", fehlt)
+    monkeypatch.setattr(starter_main.factory_loops, "baue", lambda *a, **k: {})
     assert starter_main.stufe_loops() == 4
     assert "cargo not usable" in capsys.readouterr().err
     assert "loops" in starter_main.UMGESETZT

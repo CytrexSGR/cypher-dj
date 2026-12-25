@@ -220,6 +220,11 @@ def test_a_drum_track_is_called_by_its_sample(unit, shown):
     assert s8_places.unit_name("takt16", 3, unit) == shown
 
 
+def test_a_track_with_a_graph_is_called_by_the_title_the_server_gives():
+    assert s8_places.unit_name("frei", 2, {"name": "M1.2", "klang": "dub-siren", "klang_titel": "Dub Siren"}) == "Dub Siren"
+    assert s8_places.unit_name("frei", 2, {"name": "M1.2", "klang": "my-own-graph"}) == "my-own-graph"
+
+
 def test_a_disconnect_forgets_the_held_layers():
     g = desk()
     g.tasten()

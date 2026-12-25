@@ -97,16 +97,6 @@ inline int arr_kette_latenz(const ArrKette& k) {
   return n;
 }
 
-// The latency of the instrument of track i (0-based) in front of its chain: its graph, or for a rack (AM-3) the largest latency of its members. The rack sink delays the other members
-// up to it (ArrRackSenke), so the whole track has this one latency.
-inline int arr_instrument_latenz(const ArrSnapshot& s, int i) {
-  const ArrSpur& sp = s.spur[i];
-  int n = sp.bk_latenz;
-  if (sp.art == ArrArt::rack)
-    for (int g = 0; g < sp.n_glieder && g < ARR_RACK_GLIEDER; ++g) n = std::max(n, s.platz(sp.glied[g].platz).bk_latenz);
-  return n;
-}
-
 // Fills s.pdc from the chains and the routing of the snapshot (see the model above). Returns false when a delay would not fit a ring (the loader refuses the playback).
 inline bool arr_pdc_rechnen(ArrSnapshot& s) {
   ArrPdcTabelle t{};
@@ -118,7 +108,7 @@ inline bool arr_pdc_rechnen(ArrSnapshot& s) {
   bool grp_benutzt[ARR_GRUPPEN] = {};
   for (int i = 0; i < ARR_SPUREN; ++i) {
     if (s.spur[i].nr <= 0) continue;
-    a_spur[i] = arr_instrument_latenz(s, i) + arr_kette_latenz(s.kette[i]);   // an instrument graph's latency sits in front of the chain
+    a_spur[i] = s.spur[i].bk_latenz + arr_kette_latenz(s.kette[i]);   // an instrument graph's latency sits in front of the chain
     t_trk = std::max(t_trk, a_spur[i]);
     if (s.spur[i].ausgang > 0 && s.spur[i].ausgang <= ARR_GRUPPEN) grp_benutzt[s.spur[i].ausgang - 1] = true;
   }

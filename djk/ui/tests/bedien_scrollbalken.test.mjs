@@ -22,6 +22,11 @@ const lum = (hex) => {
 };
 const kontrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
+// imported before the first test: node ends a file whose registered tests are done while a later top-level import is still under way (seen under load)
+installiere();
+const { radSchiebtReihe, baueReihen, mk } = await import('../public/dock/blocks.js');
+const { neuerDrehknopf } = await import('../public/dock/drehknopf.js');
+
 test('the master scrollbar is at least 14 px thick, has a thumb with a minimum length, hover and drag states, and a corner', () => {
   const dicke = Number(/--sb-dicke:\s*(\d+)px/.exec(master)?.[1]);
   assert.ok(dicke >= 14, `--sb-dicke ${dicke}`);
@@ -107,9 +112,6 @@ test('README: the scrollbar has a row in the master table', () => {
 });
 
 // ---- the wheel ----------------------------------------------------------------------------------------------------------------------------------
-installiere();
-const { radSchiebtReihe, baueReihen, mk } = await import('../public/dock/blocks.js');
-const { neuerDrehknopf } = await import('../public/dock/drehknopf.js');
 const reihe = (o = {}) => ({ scrollLeft: 0, scrollWidth: 2000, clientWidth: 500, ...o });
 const rad = (o = {}) => { const e = { deltaX: 0, deltaY: 100, deltaMode: 0, ctrlKey: false, defaultPrevented: false, geprueft: 0, preventDefault() { this.defaultPrevented = true; this.geprueft++; }, ...o }; return e; };
 

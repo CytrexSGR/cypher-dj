@@ -112,6 +112,27 @@ export const PUNCH_FADE_SAMPLES = 96;   // AK20: ARR_NAHT of the core (2 ms at 4
 const EPS = 1e-9;
 const lauf = (p: Projekt, b: unknown): Projekt => fuehreListeAus(p, [b]).projekt;
 export const ORIGINAL_NAME = 'Original';   // 1.14 comping (spec R3): the lane that keeps what a recording overwrote
+// A lane plays what it holds, all of it at once, so two versions of the same bars never go into one: the first Original lane that is free where
+// `neu` lies takes them, else a further one ("Original 2", ...) is made.
+type Bereich = { start_beat: number; laenge_beats: number };
+type Lane = { name: string; art?: string; clips: Bereich[] };
+const freieOriginalLane = <T extends Lane>(lanes: T[] | undefined, neu: Bereich[]): T | undefined => (lanes ?? []).find((t) => t.art === 'original'
+  && !t.clips.some((a) => neu.some((b) => a.start_beat < b.start_beat + b.laenge_beats - EPS && a.start_beat + a.laenge_beats > b.start_beat + EPS)));
+function legeInsOriginal(p0: Projekt, spurId: string, clips: (AudioClip | MidiClip)[]): Projekt {
+  let p = p0, ziel = freieOriginalLane(sucheSpur(p, spurId)!.takes, clips);
+  if (!ziel) {
+    const namen = new Set((sucheSpur(p, spurId)!.takes ?? []).map((t) => t.name));
+    let name = ORIGINAL_NAME;
+    for (let n = 2; namen.has(name); n++) name = `${ORIGINAL_NAME} ${n}`;
+    p = lauf(p, { befehl: 'take_neu', spur_id: spurId, name });
+    ziel = sucheSpur(p, spurId)!.takes!.at(-1)!;
+    ziel.art = 'original';
+  }
+  const liste = ziel.clips as (AudioClip | MidiClip)[];
+  liste.push(...clips);
+  liste.sort((x, y) => x.start_beat - y.start_beat);
+  return p;
+}
 
 // 1.14 comping (spec R3): the take replaces the range [start, start + length) of the main lane as before, but nothing is lost any more.
 // The take clip also goes into a take lane (the newest one without a clip in the range, else a new "Take <n>"). Overlapped main clips are cut at the
@@ -155,22 +176,14 @@ function nehme(projekt: Projekt, a: TakeAngabe): Projekt {
   const takeLanes = (spur.takes ?? []).filter((t) => t.art === undefined);
   const neueste = takeLanes.at(-1);
   const wiederverwenden = neueste !== undefined && !neueste.clips.some(ueberlappt);
-  const hatOriginal = (spur.takes ?? []).some((t) => t.art === 'original');
-  const noetig = (wiederverwenden ? 0 : 1) + (zuOriginal.length > 0 && !hatOriginal ? 1 : 0);
+  const neueOriginal = zuOriginal.length > 0 && !freieOriginalLane(spur.takes, zuOriginal);
+  const noetig = (wiederverwenden ? 0 : 1) + (neueOriginal ? 1 : 0);
   if ((spur.takes ?? []).length + noetig > MAX_TAKES_PRO_SPUR) throw new TakeFehler('takes_voll', `${(spur.takes ?? []).length} lanes + ${noetig}`);
   const verschoben = structuredClone(zuOriginal);
   spur.clips = spur.clips.filter((c) => !drin.includes(c));
   if (!wiederverwenden) p = lauf(p, { befehl: 'take_neu', spur_id: a.spurId });
-  if (verschoben.length > 0 && !hatOriginal) {
-    p = lauf(p, { befehl: 'take_neu', spur_id: a.spurId, name: ORIGINAL_NAME });
-    sucheSpur(p, a.spurId)!.takes!.at(-1)!.art = 'original';
-  }
+  if (verschoben.length > 0) p = legeInsOriginal(p, a.spurId, verschoben);
   spur = sucheSpur(p, a.spurId)!;
-  const original = spur.takes?.find((t) => t.art === 'original');
-  if (original) {
-    original.clips.push(...verschoben);
-    original.clips.sort((x, y) => x.start_beat - y.start_beat);
-  }
   // MAX_CLIPS counts main and take clips; the recording adds two (main and take lane). Named here so the reason is zu_gross, not a model error.
   const vorhanden = p.spuren.reduce((n, x) => n + x.clips.length + (x.takes ?? []).reduce((m, t) => m + t.clips.length, 0), 0);
   if (vorhanden + 2 > MAX_CLIPS) throw new TakeFehler('zu_gross', `${vorhanden + 2} clips (at most ${MAX_CLIPS})`);
@@ -320,11 +333,12 @@ export function midiDurchlaufZahlen(projekt: Projekt, a: MidiTakeAngabe, spurId:
   const platz = takePlatz(s, d);
   return { takes: Math.min(mit.length, platz), verworfen: Math.max(0, mit.length - platz) };
 }
-// how many take lanes fit next to the existing ones (the Original lane is reserved when the main pass overwrites something)
-function takePlatz(spur: { takes?: { art?: string }[]; clips: { start_beat: number; laenge_beats: number }[] }, d: Durchlauf[]): number {
+// how many take lanes fit next to the existing ones (an Original lane is reserved when the main pass overwrites something and none is free there)
+function takePlatz(spur: { takes?: Lane[]; clips: Bereich[] }, d: Durchlauf[]): number {
   const h = hauptDurchlauf(d);
   const vorhanden = (spur.takes ?? []).length;
-  const braucht = !(spur.takes ?? []).some((t) => t.art === 'original') && spur.clips.some((c) => imBereich(c, h.von, h.bis));
+  const drin = spur.clips.filter((c) => imBereich(c, h.von, h.bis));
+  const braucht = drin.length > 0 && !freieOriginalLane(spur.takes, drin);
   return Math.max(0, MAX_TAKES_PRO_SPUR - vorhanden - (braucht ? 1 : 0));
 }
 function hauptDurchlauf(d: Durchlauf[]): Durchlauf {
@@ -355,15 +369,7 @@ function nehmeDurchlaeufe(projekt: Projekt, a: MidiTakeAngabe, d: Durchlauf[]): 
         && t.start_beat + t.laenge_beats >= c.start_beat + c.laenge_beats - EPS && klingtMidiGleich(c, t));
       const retten = drin.filter((c) => !kopie(c)) as MidiClip[];
       spur.clips = spur.clips.filter((c) => !drin.includes(c));
-      if (retten.length > 0) {
-        if (!(spur.takes ?? []).some((t) => t.art === 'original')) {
-          p = lauf(p, { befehl: 'take_neu', spur_id: id, name: ORIGINAL_NAME });
-          sucheSpur(p, id)!.takes!.at(-1)!.art = 'original';
-        }
-        const o = sucheSpur(p, id)!.takes!.find((t) => t.art === 'original')!;
-        (o.clips as MidiClip[]).push(...retten);
-        o.clips.sort((x, y) => x.start_beat - y.start_beat);
-      }
+      if (retten.length > 0) p = legeInsOriginal(p, id, retten);
       // the main clip first: its note ids are the ones a run without takes would have given
       p = lauf(p, { befehl: 'clip_neu', spur_id: id, art: 'midi', start_beat: haupt.von, laenge_beats: runde9(haupt.bis - haupt.von), name,
         noten: alsNoten(haupt.noten, haupt.von, haupt.bis) });

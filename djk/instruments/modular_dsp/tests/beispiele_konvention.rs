@@ -31,6 +31,7 @@ const NASS_ARTEN: &[&str] = &["delay", "hall", "fdn", "rueckwaerts", "multitap",
 /// Graphs whose delay/hall mix is deliberately not a knob, each with its reason.
 const MIX_OHNE_KNOB: &[(&str, &str)] = &[
     ("fx-bandecho", "wet-only send return for fx/3, fx/4: the wet level is the send level, and those channels have no kern knobs yet"),
+    ("fx-voice-box", "send effects: the echo and the hall run wet-only and their knobs (Echo, Space, the lever Throw) ride the send in front, so a tail rings on when they are turned down"),
     ("fx-space", "wet-only algorithmic tail; the blend and the dry/wet are knobs 6 and 1 after it"),
     ("space-raum", "wet-only algorithmic tail; the blend and the dry/wet are knobs 6 and 1 after it"),
     ("space-platte", "wet-only algorithmic tail; the blend and the dry/wet are knobs 6 and 1 after it"),
@@ -51,6 +52,16 @@ const MIX_OHNE_KNOB: &[(&str, &str)] = &[
     ("fx-hall-zerr", "wet-only delay, reverb and reverse nodes at mix 1 inside the tail; the dry/wet is the Mix knob after the tail"),
     ("fx-hall-schimmer", "wet-only hall inside the pitch-shift feedback loop (reverb, delay, band split, two shifters, leitung); the dry/wet is the Mix knob after the loop"),
     ("fx-feder-physik", "wet-only spring tank at mix 1 (the dry is subtracted again); the Mix knob scales the wet after the damping stage, so that Mix 0 leaves the dry path alone"),
+    ("stab", "wet-only sends: the Echo and Spring knobs scale what goes into the delay and the spring, so closing a send lets the tail ring out"),
+    ("rumble-kick", "wet-only room for the rumble tail; the Rumble knob scales it behind the drive and the duck"),
+    ("fx-rumble", "wet-only room for the rumble tail; the Rumble knob is its level and the Dry knob the level of the input"),
+    ("engine-room", "wet-only room: Distance sets the send into the hall and the level of the direct sound"),
+    ("dub-siren", "wet-only delay inside an external feedback loop and a wet-only spring; the echo is turned by the Echo send and Feedback, the spring by its own knob"),
+    ("fx-exit", "wet-only echo of the way out: Feedback and Way feed it and the dry/wet is the Mix knob after it"),
+    ("fx-punch", "wet-only echo and hall behind the Throw and Wash keys; a key opens what goes in and the tail rings on, the dry/wet is the Mix knob after them"),
+    ("ping", "wet-only sends: the Space knob scales what goes into the echo and the room, so closing it lets the tail ring out"),
+    ("fx-shift-echo", "wet-only delay inside an external feedback loop with the frequency shifter; the dry/wet is the Mix knob after the loop"),
+    ("fx-tape-dub", "wet-only heads inside an external feedback loop and a wet-only spring; the spring is its own knob, the dry/wet the Mix knob after both"),
 ];
 
 fn beispiele_dir() -> PathBuf {
@@ -468,6 +479,7 @@ const REGLER_OHNE_WIRKUNG_AUF_DER_PROBE: &[(&str, usize, &str)] = &[
     // slice 1: Cypher Drive
     ("fx-drive", 7, DRIVE_CRUSH_RATE),
     ("fx-breite", 2, BREITE_MONO_PROBE),
+    ("fx-eq-para", 11, EQ_BAND_FLAT),
     ("fx-eq-para", 15, "EQ in scales the four gain knobs, which start at 0 dB; the probe moves one knob, so the product stays 0 and the bells stay neutral. tests/fx_eq_para.rs `eq_aus_nimmt_die_glocken_und_laesst_die_cuts` sweeps it with the gains up"),
     ("fx-drive", 10, DRIVE_BAENDER_VOLL),
     ("fx-drive", 11, DRIVE_BAENDER_VOLL),
@@ -551,13 +563,49 @@ const REGLER_OHNE_WIRKUNG_AUF_DER_PROBE: &[(&str, usize, &str)] = &[
     ("fx-hall-typen", 24, HALL_TYPEN_KOMP_AUS),
     ("fx-hall-typen", 25, HALL_TYPEN_KOMP_AUS),
     ("fx-hall-typen", 26, HALL_TYPEN_KOMP_AUS),
+    ("fx-hall-typen", 28, EQ_BAND_FLAT),
+    ("fx-exit", 2, EXIT_NO_KEY), ("fx-exit", 3, EXIT_NO_KEY), ("fx-exit", 4, EXIT_NO_KEY), ("fx-exit", 5, EXIT_NO_KEY),
+    ("fx-exit", 6, EXIT_NO_KEY), ("fx-exit", 7, EXIT_NO_KEY), ("fx-exit", 8, EXIT_NO_KEY),
+    ("fx-punch", 1, PUNCH_NO_KEY), ("fx-punch", 2, PUNCH_NO_KEY), ("fx-punch", 3, PUNCH_NO_KEY),
+    ("fx-punch", 4, PUNCH_NO_KEY), ("fx-punch", 5, PUNCH_NO_KEY), ("fx-punch", 6, PUNCH_NO_KEY),
+    ("fx-talker", 1, TALKER_MODE), ("fx-talker", 2, TALKER_MODE), ("fx-talker", 13, TALKER_MODE), ("fx-talker", 14, TALKER_MODE),
+    ("fx-old-sampler", 7, OLD_SAMPLER_MONO),
+    ("glide-sub", 11, GLIDE_SUB_LENGTH),
+    ("fx-filter-motion", 5, RIDE_OFF), ("fx-filter-motion", 12, RIDE_OFF), ("fx-filter-motion", 15, RIDE_OFF), ("fx-filter-motion", 16, RIDE_OFF),
+    ("fx-filter-motion", 11, MOTION_FLACH),
+    ("fx-filter-motion", 27, MOTION_ZEHN), ("fx-filter-motion", 28, MOTION_ZEHN), ("fx-filter-motion", 29, MOTION_ZEHN),
+    ("fx-filter-motion", 30, MOTION_ZEHN), ("fx-filter-motion", 31, MOTION_ZEHN), ("fx-filter-motion", 32, MOTION_ZEHN),
+    ("fx-shift-echo", 6, SHIFT_ECHO_RING_AUS),
+    ("fx-shift-echo", 11, SHIFT_ECHO_SPLIT_AUS),
+    ("fx-grain-cloud", 14, GRAIN_CLOUD_FADE),
+    ("fx-mangler", 8, MANGLER_REVERSE), ("fx-mangler", 9, MANGLER_REVERSE), ("fx-mangler", 10, MANGLER_REVERSE), ("fx-mangler", 17, MANGLER_REVERSE),
+    ("fx-mangler", 18, MANGLER_REVERSE), ("fx-mangler", 19, MANGLER_REVERSE), ("fx-mangler", 20, MANGLER_REVERSE), ("fx-mangler", 21, MANGLER_REVERSE),
+    ("fx-mangler", 22, MANGLER_REVERSE), ("fx-mangler", 23, MANGLER_REVERSE), ("fx-mangler", 24, MANGLER_REVERSE), ("fx-mangler", 25, MANGLER_REVERSE),
+    ("fx-mangler", 26, MANGLER_REVERSE), ("fx-mangler", 27, MANGLER_REVERSE), ("fx-mangler", 28, MANGLER_REVERSE), ("fx-mangler", 29, MANGLER_REVERSE),
+    ("fx-mangler", 30, MANGLER_REVERSE), ("fx-mangler", 31, MANGLER_REVERSE), ("fx-mangler", 32, MANGLER_REVERSE),
+    ("fx-build-up", 1, BUILDUP_NO_PRESS), ("fx-build-up", 2, BUILDUP_NO_PRESS), ("fx-build-up", 3, BUILDUP_NO_PRESS), ("fx-build-up", 4, BUILDUP_NO_PRESS),
+    ("fx-build-up", 5, BUILDUP_NO_PRESS), ("fx-build-up", 6, BUILDUP_NO_PRESS), ("fx-build-up", 7, BUILDUP_NO_PRESS), ("fx-build-up", 8, BUILDUP_NO_PRESS),
+    ("fx-build-up", 9, BUILDUP_NO_PRESS), ("fx-build-up", 10, BUILDUP_NO_PRESS),
 ];
+
+const EXIT_NO_KEY: &str = "Exit passes its input until Go (knob 1) is held from a press on, and the probe presses nothing. tests/held_devices.rs `exit_every_knob_does_something_while_go_is_held` sweeps each";
+const PUNCH_NO_KEY: &str = "Punch passes its input until one of its eight keys is held; at the 0.5 fill all keys are up. tests/held_devices.rs `punch_every_knob_does_something_while_a_key_is_held` sweeps each";
+const TALKER_MODE: &str = "From, To, Low and Air belong to the first position of Mode (knob 10); the 0.5 fill reads the second. tests/held_devices.rs `talker_vowels_low_and_air_act_in_their_mode` sweeps each";
+const OLD_SAMPLER_MONO: &str = "Width needs two different sides and the probe is mono. tests/held_devices.rs `old_sampler_width_acts_on_two_different_sides`";
+const GLIDE_SUB_LENGTH: &str = "Release acts on a key let go before Length and Hold have run out; the probe's notes end by themselves first. tests/held_devices.rs `glide_sub_release_acts_on_a_key_let_go_early`";
+const RIDE_OFF: &str = "the ride's depth, length, resonance and mode act only while Ride (knob 4) is on; at the 0.5 fill it is off (nothing opens by itself). tests/fx_filter_motion.rs `every_knob_does_something` sweeps each with the ride running";
+const MOTION_FLACH: &str = "at the 0.5 fill all sixteen steps are equal, so the number of steps in use changes nothing; the panel start draws a figure. tests/fx_filter_motion.rs `step_length_and_pattern_length` pins five lengths";
+const MOTION_ZEHN: &str = "at the 0.5 fill Steps (knob 11) reads ten steps, so steps 11 to 16 are not reached; the panel start plays all sixteen. tests/fx_filter_motion.rs `every_knob_does_something` sweeps them";
+const MANGLER_REVERSE: &str = "at the 0.5 fill Action (knob 1) reads Reverse, which goes before the pattern: Pattern, Lane and the sixteen steps act only while Action is off, Speed Up only on a held Repeat. tests/fx_mangler.rs every_knob_does_something_where_it_applies plays each of them where it acts";
+const BUILDUP_NO_PRESS: &str = "the block passes the input bit for bit until Fire is pressed, and the probe sets one knob before the first sample, which is no press. tests/fx_build_up.rs `every_knob_does_something` fires a build and sweeps each";
+const GRAIN_CLOUD_FADE: &str = "Fade is the time a released freeze takes to leave; the probe plays one pass with the knobs standing, so no freeze is ever released. tests/fx_grain_cloud.rs `jeder_regler_wirkt` releases one and measures Fade";
 
 const DYNAMIK_WENDE_UNTER_SCHWELLE: &str = "at the 0.5 fill the two cal selectors net out and Input cal lowers the detector level to -26 dBFS or less on the probe, under the Threshold of -20 dB, so the curve (Function) is not reached; the panel start (cal at 0 dB) reaches it. tests/fx_dynamik_wende.rs `der_nackte_zustand_laesst_die_kurve_ruhen` pins it, `grundpruefung` sweeps Function at the start table";
 const DYNAMIK_WENDE_NEUTRAL: &str = "Threshold, times, limits and the bass cut (a filter in the detector only) act only while Function (knob 1) is away from its middle; the probe leaves it at 0.5 = constant gain (the neutral start of the device, as on the source). tests/fx_dynamik_wende.rs `grundpruefung` sweeps every knob with Function on a reversal (an expansion for the gain limit)";
 const PHASER_KLASSIK_QUELLE: &str = "Manual (knob 3) acts only with Source Manual, Threshold and Release (knobs 7, 8) only with Source Envelope; the 0.5 fill is Source Oscillator (selector 0.5). tests/fx_phaser_klassik.rs `jeder_regler_wirkt` sets the matching source and measures each";
 const PHASER_KLASSIK_FREI: &str = "Rate (knob 4) and Retrig (knob 6) act only with Sync Free (selector 0); at the 0.5 fill Sync sits on a note value and the sweep follows the beat (the panel start is Free). tests/fx_phaser_klassik.rs `jeder_regler_wirkt` sets the start table (Sync Free) and measures each";
 const FLANGER_KLASSIK_FREI: &str = "Rate (knob 3) and Retrig (knob 15) act only with Sync off, the free oscillator; at the 0.5 fill Sync selects the beat-locked oscillator (the panel start is off). tests/fx_flanger_klassik.rs `jeder_regler_wirkt` sets the start table (Sync off) and measures each";
+const EQ_BAND_FLAT: &str = "the frequency of an equaliser band acts only while its gain is away from 0 dB; the probe leaves the gain at its centre = 0 dB, where the band passes its input bit for bit (its low end was audible in the last bits only while the design below 150 Hz had rounding errors). tests/fx_eq_para.rs `die_gains_stehen_an_den_bandmitten` and tests/fx_hall_typen.rs `jeder_regler_wirkt` move it with the gain up";
 const HALL_TYPEN_GLEITEN: &str = "Glide acts only while Room Size moves away from the middle size, where the smoothers start; the probe sets it once before the first sample. tests/fx_hall_typen.rs `jeder_regler_wirkt` sweeps it next to a Room Size away from the middle";
 const HALL_TYPEN_ECHO_AUS: &str = "the echo times, level and feedback act only while Delay Position (knob 20) is Pre or Post; the 0.5 fill is Off (off by design, so the default is the plain reverb). tests/fx_hall_typen.rs `jeder_regler_wirkt` sweeps them with Delay Position on Pre";
 const HALL_TYPEN_KOMP_AUS: &str = "the compressor knobs act only while Comp Position (knob 21) is Pre or Post; the 0.5 fill is Off (off by design, so the default is the plain reverb). tests/fx_hall_typen.rs `jeder_regler_wirkt` sweeps them with Comp Position on Pre";
@@ -609,7 +657,9 @@ const WT_CHAOS_AUS: &str = "the chaos rate acts only through Chaos to position (
 const WT_SUB_AUS: &str = "the sub octave acts only through Clean sub (knob 15); the probe leaves it at 0 (off by design). `wavetable_freie_regler_wirken_ueber_ihr_tor` sweeps it with the level open";
 const WT_CHORUS_AUS: &str = "the chorus mode acts only through the chorus amount; the probe leaves it at 0 (off by design). `wavetable_freie_regler_wirken_ueber_ihr_tor` sweeps it with the amount open";
 
-const BREITE_MONO_PROBE: &str = "Width scales the side signal; the probe is mono, so the side is 0; tests/fx_breite.rs sweeps it with a stereo input";
+const SHIFT_ECHO_RING_AUS: &str = "Ring freq (knob 6) acts only while Ring (knob 5) is away from its middle, which is off by design. tests/dub_toolbox.rs `ring_freq_and_split_act_once_their_gate_is_open` opens it";
+const SHIFT_ECHO_SPLIT_AUS: &str = "Split (knob 11) turns the direction of the shift on one side, so it needs a Shift (knob 3) away from its middle = no shift. tests/dub_toolbox.rs `ring_freq_and_split_act_once_their_gate_is_open` sets one";
+const BREITE_MONO_PROBE: &str ="Width scales the side signal; the probe is mono, so the side is 0; tests/fx_breite.rs sweeps it with a stereo input";
 const DRIVE_CRUSH_RATE: &str = "the Crush rate is read by the Crush curve only; the 0.5 fill of the curve selector is Hard. tests/fx_drive.rs sweeps it with the Crush curve selected";
 const DRIVE_BAENDER_VOLL: &str = "the crossovers and the band drive offsets act in three-band mode only; the 0.5 fill of Bands is Full (mitte 0.2). tests/fx_drive.rs sweeps them with Bands on Three bands";
 const WAVE_HUELLE_AUS: &str = "the wave envelope times only act while Wave env amount (knob 7) is away from its centre; the probe leaves it at 0.5 = amount 0 (off by design, so old presets keep their sound)";

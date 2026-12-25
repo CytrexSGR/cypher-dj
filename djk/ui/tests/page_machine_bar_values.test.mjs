@@ -29,7 +29,8 @@ async function aufbau() {
     geraet: { art: 'intern', name: 'bk', graph: 'takt-stimme', parameter: {} } })) };
   stand = { gruppe_id: 'g1', typ: 'takt16', raster: 'takt', lauf: { muster: null, ab_beat: 0, wartend: null, durchlauf: 0 },
     spuren: Array.from({ length: 16 }, (_, i) => ({ spur_id: `s${i + 1}`, name: `M1.${i + 1}`, zellen: [], werte: {} })),
-    kanal: { ...Object.fromEntries(Array.from({ length: 16 }, (_, i) => [String(i + 1), kanalStand()])), master: kanalStand({ delay_fb: 0.4, dist: 0.4, komp: 0.5, delay: -12 }) } };
+    kanal: { ...Object.fromEntries(Array.from({ length: 16 }, (_, i) => [String(i + 1), kanalStand()])), master: kanalStand({ delay_fb: 0.4, dist: 0.4, komp: 0.5, delay: -12, rev: -6, rev_free: true, rev_decay: 2.5, rev_lowcut: 250, rev_highcut: 6000,
+      duck_from: 0, duck_release: 0, duck_key: 1, duck_tracks: 16 }) } };
   seite = { gewaehlt: null, spur: 1 };
   attrappe.anrufe.length = 0;
   const schreiber = neuerSchreiber({ melde: () => {}, nachher: async () => {} });
@@ -70,7 +71,8 @@ test('every knob of the master column shows a value text with its unit', async (
   await aufbau();
   const m = eins('.tg-master');
   const boxen = m.querySelectorAll('.kz-box').filter((b) => b.querySelectorAll('.knopf').length > 0);
-  assert.deepEqual(boxen.map((b) => b.dataset.box), ['dist', 'pcf-freq', 'pcf-reso', 'komp', 'delay', 'delay_fb']);
+  assert.deepEqual(boxen.map((b) => b.dataset.box), ['dist', 'pcf-freq', 'pcf-reso', 'komp', 'delay', 'delay_fb', 'rev', 'rev_decay', 'rev_lowcut',
+    'rev_highcut', 'duck_release']);
   const text = (k) => m.querySelectorAll(`[data-box="${k}"] .kz-wert`)[0]?.textContent;
   assert.equal(text('dist'), '40 %');
   assert.equal(text('pcf-freq'), '800 Hz');
@@ -78,6 +80,9 @@ test('every knob of the master column shows a value text with its unit', async (
   assert.equal(text('komp'), '50 %');
   assert.equal(text('delay'), '-12.0 dB');
   assert.equal(text('delay_fb'), '40 %');
+  assert.deepEqual(['rev', 'rev_decay', 'rev_lowcut', 'rev_highcut', 'duck_release'].map(text), ['-6.0 dB', '2.5 s', '250 Hz', '6.00 kHz', 'SYNC']);
+  const key = m.querySelectorAll('[data-kz="duck_from"]')[0];
+  assert.deepEqual([key.querySelectorAll('option').length, key.querySelectorAll('option')[0].textContent], [17, 'KICK']);
 });
 
 test('the strip of the selected track shows PAN and DELAY; a turned knob follows the hand', async () => {

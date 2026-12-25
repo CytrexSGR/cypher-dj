@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Glide Sub / Tech Roll",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "glide-sub",
+ "werte": {
+  "knob1": 0.1944,
+  "knob2": 0.06,
+  "knob3": 0.209,
+  "knob4": 0.0,
+  "knob5": 0.5,
+  "knob6": 0.4,
+  "knob7": 0.4866,
+  "knob8": 0.875,
+  "knob9": 0.25,
+  "knob10": 0.4089,
+  "knob11": 0.2911,
+  "knob12": 1.0
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "sub",
+  "charakter": [
+   "punchy",
+   "tight",
+   "dry",
+   "thick"
+  ],
+  "genre": [
+   "tech_house",
+   "techno",
+   "house"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 4,
+  "text": "Hard rolling sixteenths between the kicks at 132: short, a bit driven, follows the velocity."
+ },
+ "tags": [
+  "glide-sub"
+ ],
+ "notiz": "Glide Sub factory preset (bau_glide_sub.py). Measured on renders, not heard yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

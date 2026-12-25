@@ -1,0 +1,19 @@
+/* The practice room band (practice_view.js): over the bottom of the page, under the alarm line (#meldung), readable from where he stands. */
+.practice-band { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 900; display: grid; grid-template-columns: auto minmax(0, 1fr) 3ch minmax(0, 1.4fr) auto;
+  align-items: center; gap: 0 18px; padding: 10px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 -4px 30px rgba(0, 0, 0, .6); }
+.practice-band[hidden] { display: none; }
+.practice-lamp { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); }
+.practice-band[data-lamp="yellow"] .practice-lamp { background: #ffd23f; border-color: #ffd23f; }
+.practice-band[data-lamp="green"] .practice-lamp { background: #3ddc84; border-color: #3ddc84; }
+.practice-band[data-lamp="red"] .practice-lamp { background: #ff4d4d; border-color: #ff4d4d; }
+.practice-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.practice-name { font-size: 18px; color: var(--text); }
+.practice-how { font-size: 14px; color: var(--dim); }
+.practice-count { font-size: 52px; line-height: 1; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; color: #ffd23f; }
+.practice-say { font-size: 30px; line-height: 1.2; font-weight: 600; color: var(--text); min-width: 0; }
+.practice-say[data-clean="true"] { color: #3ddc84; }
+.practice-say[data-clean="false"] { color: #ff4d4d; }
+.practice-keys { display: flex; gap: 8px; }
+.practice-off .practice-lamp, .practice-off .practice-count, .practice-off .practice-keys, .practice-off .practice-how { visibility: hidden; }
+#t-practice[aria-pressed="true"] { border-color: var(--warn); color: var(--warn); }
+@media (max-width: 1500px) { .practice-say { font-size: 22px; } .practice-count { font-size: 40px; } }

@@ -186,7 +186,8 @@ test('AK10b lane filter: Take 2 deleted, Original holds the range and Take 1 doe
   p = lauf(p, { befehl: 'take_loeschen', spur_id: 's1', take_id: lanes(p)[2].id });
   assert.deepEqual(lanes(p).map((t) => t.name), ['Take 1', auf.ORIGINAL_NAME]);
   const n = nehme(p, 8, 4, 'f'.repeat(64));              // Take 1 does not hold [8,12), Original does
-  assert.deepEqual(lanes(n).map((t) => t.name), ['Take 1', auf.ORIGINAL_NAME], 'Take 1 reused, no Take 2');
+  // the old main part [8,12) lies where Original already holds bars, so it gets a second Original lane
+  assert.deepEqual(lanes(n).map((t) => t.name), ['Take 1', auf.ORIGINAL_NAME, `${auf.ORIGINAL_NAME} 2`], 'Take 1 reused, no Take 2');
   assert.deepEqual(kurz(sortiert(lanes(n)[0].clips)), [[0, 4, 'a'], [8, 4, 'f']]);
 });
 
@@ -195,11 +196,12 @@ test('a copy whose gain or mute Andreas changed is kept in Original (klingtGleic
   const kopie = eins.spuren[0].clips.find((c) => c.start_beat === 4);
   const lauter = lauf(eins, { befehl: 'clip_aendern', clip_id: kopie.id, gain_db: -6 });
   const n = nehme(lauter, 4, 4, 'd'.repeat(64));
-  assert.deepEqual(kurz(sortiert(original(n).clips)), [[4, 4, 'b'], [4, 4, 'a']].sort((x, y) => x[0] - y[0]), 'the changed copy joins the catalog part');
-  assert.equal(original(n).clips.find((c) => c.quelle.sha256[0] === 'a').gain_db, -6, 'his setting survives');
+  const originale = (q) => lanes(q).filter((t) => t.art === 'original');
+  assert.deepEqual(originale(n).map((t) => kurz(t.clips)), [[[4, 4, 'b']], [[4, 4, 'a']]], 'the changed copy is kept too, in a lane of its own');
+  assert.equal(originale(n)[1].clips[0].gain_db, -6, 'his setting survives');
   const stumm = lauf(eins, { befehl: 'clip_aendern', clip_id: kopie.id, stumm: true });
-  assert.equal(original(nehme(stumm, 4, 4, 'd'.repeat(64))).clips.length, 2, 'a muted copy is kept as well');
-  assert.equal(original(nehme(eins, 4, 4, 'd'.repeat(64))).clips.length, 1, 'negative control: the untouched copy is dropped');
+  assert.equal(originale(nehme(stumm, 4, 4, 'd'.repeat(64))).flatMap((t) => t.clips).length, 2, 'a muted copy is kept as well');
+  assert.equal(originale(nehme(eins, 4, 4, 'd'.repeat(64))).flatMap((t) => t.clips).length, 1, 'negative control: the untouched copy is dropped');
 });
 
 test('recording over a fresh comp: the comp copy is a take copy, nothing lands twice in Original', () => {
@@ -345,3 +347,21 @@ for (const fall of ['takes_voll', 'takes_voll_original', 'zu_gross', 'ersetzen_l
     assert.deepEqual([nach.rev, nach.spuren[0].clips, nach.spuren[0].takes], [vor.rev, vor.spuren[0].clips, vor.spuren[0].takes], 'project unchanged');
   });
 }
+
+// Two recordings over the same bars, the first take worked on in between: two versions of those bars must not lie on top of each other in one lane,
+// or choosing that lane would play both.
+test('a second version of the same bars gets its own Original lane, and each lane comps back alone', () => {
+  const eins = nehme(projekt(), 4, 4, 'a'.repeat(64));
+  const t1 = eins.spuren[0].clips.find((c) => c.quelle.sha256[0] === 'a');
+  const leiser = lauf(eins, { befehl: 'clip_aendern', clip_id: t1.id, gain_db: -3 });
+  const zwei = nehme(leiser, 4, 4, 'd'.repeat(64));
+  const originale = lanes(zwei).filter((t) => t.art === 'original');
+  assert.deepEqual(originale.map((t) => [t.name, kurz(t.clips)]), [['Original', [[4, 4, 'b']]], ['Original 2', [[4, 4, 'a']]]]);
+  const zurueck = lauf(zwei, { befehl: 'comp_waehlen', spur_id: 's1', take_id: originale[0].id, von_beat: 4, bis_beat: 8 });
+  assert.deepEqual(kurz(sortiert(zurueck.spuren[0].clips.filter((c) => c.start_beat >= 4 && c.start_beat < 8))), [[4, 4, 'b']]);
+  assert.ok(pruefeProjekt(JSON.parse(JSON.stringify(zwei))).projekt);
+  // bars the first Original lane does not hold yet still go into it
+  const drei = nehme(zwei, 12, 4, 'e'.repeat(64));
+  assert.deepEqual(lanes(drei).filter((t) => t.art === 'original').map((t) => [t.name, kurz(sortiert(t.clips))]),
+    [['Original', [[4, 4, 'b'], [12, 4, 'b']]], ['Original 2', [[4, 4, 'a']]]]);
+});

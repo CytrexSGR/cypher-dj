@@ -35,8 +35,8 @@ def test_hand_is_linked_whatever_the_server_calls_the_port(monkeypatch, server):
 
     monkeypatch.setattr(hand_link.subprocess, "run", pw_link)
     monkeypatch.setattr(pult_bruecke, "log", lambda *a: lines.append(" ".join(map(str, a))))
-    bridge = SimpleNamespace(lock=threading.Lock(), seq=SimpleNamespace(connect_from=lambda *a: False, connect_to=lambda *a: False),
-                             p_hand=0, p_apc_ein=2, p_apc_aus=3)
+    bridge = SimpleNamespace(lock=threading.Lock(), seq=SimpleNamespace(connect_from=lambda *a: False, connect_to_state=lambda *a: None),
+                             p_hand=0, p_apc_ein=2, p_apc_aus=3, apc_pages=None, apc=None, apc_session=None, apc_konsole=set())
     pult_bruecke.Bruecke.verbinden(bridge)
     assert links == [SERVERS[server]]
     assert lines == [f"linked {SERVERS[server]} -> cypherdj-kern:hand_in"]
@@ -101,9 +101,8 @@ def test_the_stop_of_the_unit_takes_the_cables_off_and_ends_the_bridge(monkeypat
             signal.raise_signal(signal.SIGTERM)
             steps.append("ran on")
 
-    def leave(code):
-        steps.append(code)
-        raise SystemExit(code)
+        def konsole_los(self):
+            steps.append("keys released")
 
     monkeypatch.setattr(sys, "argv", ["pult_bridge.py"])
     monkeypatch.setattr(pult_bruecke, "Bruecke", lambda monitor: Bridge())
@@ -112,11 +111,9 @@ def test_the_stop_of_the_unit_takes_the_cables_off_and_ends_the_bridge(monkeypat
     monkeypatch.setattr(pult_bruecke.alsa_seq, "echte_geraete_erlaubt", lambda: True)
     monkeypatch.setattr(pult_bruecke.belegung, "schreibe", lambda *a: None)
     monkeypatch.setattr(pult_bruecke.hand_link, "unplug", lambda: steps.append("cables off"))
-    monkeypatch.setattr(pult_bruecke.os, "_exit", leave)
     before = signal.getsignal(signal.SIGTERM)
     try:
-        with pytest.raises(SystemExit):
-            pult_bruecke.main()
+        pult_bruecke.main()
     finally:
         signal.signal(signal.SIGTERM, before)
-    assert steps[:2] == ["cables off", 0] and "ran on" not in steps
+    assert steps == ["keys released", "cables off"] and Bridge.stop.is_set()

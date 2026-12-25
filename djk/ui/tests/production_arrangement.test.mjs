@@ -62,10 +62,10 @@ test('Arrangement: without a track the empty area says how to add one', async ()
   const projekt = (spuren) => ({ tempo_bpm: 120, loop: { an: false, von_beat: 0, bis_beat: 8 }, spuren });
   const bild = (p) => arr.bild({ ansicht: neueAnsicht(), projekt: p, loop: p.loop, kopfBeat: null, startBeat: 0, geist: null });
   bild(projekt([]));
-  assert.ok(texte.some((t) => /double-click an instrument in DEVICES/i.test(t)), texte.join(' | '));
+  assert.ok(texte.some((t) => /double-click an instrument in INSTRUMENTS AND EFFECTS/i.test(t)), texte.join(' | '));
   texte.length = 0;
   bild(projekt([{ id: 's1', nr: 1, name: 'A', art: 'audio', clips: [] }]));
-  assert.ok(!texte.some((t) => /DEVICES/.test(t)), 'with a track the hint is gone');
+  assert.ok(!texte.some((t) => /INSTRUMENTS AND EFFECTS/.test(t)), 'with a track the hint is gone');
 });
 
 test('Arrangement: an instrument track without any clip says how to make one; not on audio tracks, not with a clip', async () => {

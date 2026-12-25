@@ -51,9 +51,9 @@ test('S19 route: POST /lernen needs a MIDI input (409 kein_midi_eingang), arms w
   assert.equal(anKern(log, '/k/lernen').filter((z) => z.felder.an === 0).length, 1, 'cancel disarms the kern');
   // any continuous target of the control table can be armed
   for (const pfad of ['deck/1/fader', 'master/pegel', 'deck/1/eq/tief', 'xfader', 'erz/5/fader']) assert.equal((await ruf(url, 'POST', '/lernen', { pfad })).code, 200, pfad);
-  // switches and paths that are no knob are refused with a reason, nothing is armed
-  const vorher = anKern(log, '/k/lernen').filter((z) => z.felder.an === 1).length;
-  for (const pfad of ['deck/1/kill/tief', 'deck/1/pfl', 'deck/1/play', 'deck/1/hotcue/1', 'deck/9/fader']) {
+  // a path that is no target is refused with a reason, nothing is armed
+  const vorher = anKern(log, '/k/lernen').length;
+  for (const pfad of ['deck/1/nudge', 'deck/9/fader']) {
     const r = await ruf(url, 'POST', '/lernen', { pfad });
     assert.deepEqual([r.code, r.j.fehler], [400, 'argument_ungueltig'], pfad);
   }
@@ -66,8 +66,7 @@ test('S19 route: POST /lernen needs a MIDI input (409 kein_midi_eingang), arms w
     const l = await ruf(url, 'POST', '/lernen/loeschen', { pfad });
     assert.deepEqual([l.code, l.j.fehler], [404, 'keine_zuordnung'], `delete ${pfad} without an entry`);
   }
-  assert.equal((await ruf(url, 'POST', '/lernen', { pfad: 'deck/1/kill/tief' })).j.text, 'pfad: a switch needs a button; only knobs can be learned (notes are not learnable yet)');
-  assert.equal(anKern(log, '/k/lernen').filter((z) => z.felder.an === 1).length, vorher, 'nothing was armed by the refused paths');
+  assert.equal(anKern(log, '/k/lernen').length, vorher, 'nothing was armed by the refused paths');
   // 64 knobs: knobs 9, 32, 33 and 64 can be armed
   for (const pfad of ['erz/5/bk/9', 'deck/1/bk/32', 'erz/5/bk/33', 'erz/5/bk/64']) assert.equal((await ruf(url, 'POST', '/lernen', { pfad })).code, 200, pfad);
 });
@@ -183,14 +182,13 @@ test('POST /lernen/setzen: a switch or a deck action takes a button (CC) or a pa
   assert.ok(!datei().some((e) => e.ziel === 'pad/1/pfl'));
 });
 
-test('POST /lernen (the capture) stays continuous and CC only: a switch or a deck action is refused with the knob text', async (t) => {
+test('POST /lernen arms a switch or a deck action for a pad or button (an 2), a knob target for a knob (an 1)', async (t) => {
   const { url, log } = await aufbau(t);
   await ruf(url, 'POST', '/geraete/midi', { profil: 'midi-controller', port: 'X:Y' });
-  for (const pfad of ['deck/1/pfl', 'deck/1/kill/tief', 'deck/1/play', 'deck/1/cue']) {
-    const r = await ruf(url, 'POST', '/lernen', { pfad });
-    assert.deepEqual([r.code, r.j.fehler], [400, 'argument_ungueltig'], pfad);
+  for (const pfad of ['deck/1/pfl', 'deck/1/kill/tief', 'deck/1/play', 'modul/throw/deck/1/send/1', 'deck/1/filter']) {
+    assert.equal((await ruf(url, 'POST', '/lernen', { pfad })).code, 200, pfad);
   }
-  assert.equal(anKern(log, '/k/lernen').length, 0, 'nothing was armed');
+  assert.deepEqual(anKern(log, '/k/lernen').map((z) => z.felder.an), [2, 2, 2, 2, 1]);
 });
 
 test('POST /lernen/setzen gives a note a hot cue, a loop and a jump: art taste, written to the table and loaded by the kern', async (t) => {
@@ -303,7 +301,7 @@ test('control macros route: all 32 numbers used gives 409 steuermakro_voll; /ler
   assert.deepEqual([s.code, s.j.fehler], [400, 'argument_ungueltig']);
 });
 
-test('POST /lernen/setzen gives a pad or a key a live recorder action: art taste, written to the table, named, loaded by the kern; an unknown name and the capture are refused', async (t) => {
+test('POST /lernen/setzen gives a pad or a key a live recorder action: art taste, written to the table, named, loaded by the kern; an unknown name is refused, the capture waits for a pad', async (t) => {
   const { url, log, ordner } = await aufbau(t);
   await ruf(url, 'POST', '/geraete/midi', { profil: 'midi-controller', port: 'X:Y' });
   for (const [pfad, nr, typ] of [['aufnahme/rec', 36, 'note'], ['aufnahme/undo', 37, 'note'], ['aufnahme/quant_weiter', 104, 'cc']]) {
@@ -316,7 +314,8 @@ test('POST /lernen/setzen gives a pad or a key a live recorder action: art taste
   const g = (await ruf(url, 'GET', '/lernen')).j.zuordnungen.map((z) => [z.pfad, z.name]);
   assert.deepEqual(g.find(([p]) => p === 'aufnahme/rec'), ['aufnahme/rec', 'Live recorder: Record: arm or end the take']);
   assert.equal((await ruf(url, 'POST', '/lernen/setzen', { pfad: 'aufnahme/stop', platz: 1, kanal: 1, nr: 40, typ: 'note' })).code, 400);
-  assert.equal((await ruf(url, 'POST', '/lernen', { pfad: 'aufnahme/rec' })).code, 400, 'the capture learns continuous targets only: an action is assigned by its key number');
+  assert.equal((await ruf(url, 'POST', '/lernen', { pfad: 'aufnahme/rec' })).code, 200);
+  assert.equal(anKern(log, '/k/lernen').at(-1).felder.an, 2);
 });
 
 test('page targets: a press of aufnahme/* with no machine unit in front is counted as without effect, a release and an unknown name as before', async (t) => {

@@ -25,7 +25,7 @@ export function materialVon(h: Hoerschein | undefined): string | null {
 // Ablehnung wegen der Stufe (§10): was stattdessen geht
 export function autonomieText(stufe: number, methode: string): string {
   return stufe <= 0
-    ? `Stufe 0 erlaubt ${methode} nicht, nur zuhören (lage, warte, bestand, passung, markieren); warte, bis Andreas die Stufe hebt`
+    ? `Stufe 0 erlaubt ${methode} nicht, nur zuhören (lage, warte, bestand, passung, markieren); warte, bis der Mensch die Stufe hebt`
     : `Stufe ${stufe} erlaubt ${methode} nicht; lass es und schlage vor, was die Stufe erlaubt (Einreichungen werden Vorschläge)`;
 }
 
@@ -45,7 +45,7 @@ function hsText(t: Teil | undefined, u: HinweisUmgebung): { id: string; h: Hoers
 // Je Code aus §16.2, den die Vorprüfung (interlock.ts) oder die Annahme (autonomie, ki_gestoppt) meldet.
 export const HINWEISE: Record<string, Bau> = {
   unbekannter_regler: (t) => `Regler ${pfadVon(t)} gibt es nicht; nimm einen Pfad aus der Regler-Tabelle §1.5`,
-  nur_hand: (t) => `${pfadVon(t)} gehört nur Andreas' Hand; lass diesen Teil weg`,
+  nur_hand: (t) => `${pfadVon(t)} gehört nur der Hand des Menschen; lass diesen Teil weg`,
   ausserhalb_bereich: (t) => {
     const i = t && t.art === 'regler' ? reglerInfo(t.pfad) : null;
     const bereich = i ? `${i.min} bis ${i.max}` : 'dem Bereich aus §1.5';
@@ -56,8 +56,8 @@ export const HINWEISE: Record<string, Bau> = {
     return f === undefined ? 'der Start liegt zu nah; plane später'
       : `frühestens ${taktSchlag(f, u.proTakt)}; setze den Start auf Takt ${taktVonBeat(f, u.proTakt)} oder später`;
   },
-  regler_beim_menschen: (t) => `Andreas hält ${pfadVon(t)}; lass diesen Regler, bis er ihn zurückgibt, oder plane einen anderen Kanal`,
-  deck_beruehrt: (t) => `Andreas hält ${pfadVon(t)}; lass dieses Deck in Ruhe oder nimm ein anderes`,
+  regler_beim_menschen: (t) => `der Mensch hält ${pfadVon(t)}; lass diesen Regler, bis er ihn zurückgibt, oder plane einen anderen Kanal`,
+  deck_beruehrt: (t) => `der Mensch hält ${pfadVon(t)}; lass dieses Deck in Ruhe oder nimm ein anderes`,
   ueberlappung: (t) => `zwei Teile deines Plans greifen gleichzeitig an ${pfadVon(t)}; lege sie nacheinander`,
   regler_verplant: (t) => `${pfadVon(t)} ist in diesem Zeitraum schon verplant; plane nach dem laufenden Plan oder brich deinen eigenen erst ab`,
   kein_hoerschein: (t) => {
@@ -93,10 +93,10 @@ export const HINWEISE: Record<string, Bau> = {
     const { id } = hsText(t, u);
     return `der Teil spielt einen Abschnitt, den Hörschein ${id} nicht gemessen hat; starte am vorgehörten Einstieg`;
   },
-  ziel_ungehoert: (t) => `das Ziel von ${pfadVon(t)} ist ungehört; springe nur auf einen vorgehörten Abschnitt oder reiche es als Vorschlag für Andreas ein`,
+  ziel_ungehoert: (t) => `das Ziel von ${pfadVon(t)} ist ungehört; springe nur auf einen vorgehörten Abschnitt oder reiche es als Vorschlag für den Menschen ein`,
   budget_stretcher: () => 'die Tempo-Rampe braucht mehr Stretcher, als frei sind; plane ohne Tempowechsel oder erst, wenn ein Deck gestoppt ist',
   autonomie: (_t, _g, u) => autonomieText(u.stufe, u.methode),
-  ki_gestoppt: () => 'Andreas hat Cypher gestoppt; reiche nichts ein, bis er Freigabe drückt',
+  ki_gestoppt: () => 'der Mensch hat Cypher gestoppt; reiche nichts ein, bis er Freigabe drückt',
 };
 
 // Ein Satz je Grund: „Teil <nr> <code>: <Ausweg>“. Unbekannte Codes bleiben der nackte Code (der Test hält die Liste voll).

@@ -44,7 +44,8 @@ export function returnPicture(host, { art, find, feed }) {
   }
   function follow() {
     const r = find(), next = `${r?.id ?? ''}|${art === 'delay' ? stage()?.id ?? '' : ''}`;
-    if (next === key) return;
+    // the same return and stage: what the picture reads of them may have changed (switched off or on, the knobs of the model)
+    if (next === key) { pic?.refresh(); return; }
     key = next;
     pic?.destroy();
     pic = build();

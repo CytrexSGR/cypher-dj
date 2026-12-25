@@ -29,20 +29,26 @@ test('vocabulary 2: unsourced and non-timbre words are gone, every character wor
   assert.match(vok.inhalt.bedeutung.warm.eingriff, /up/);
 });
 
+test('vocabulary 3: the hard and dub genre words exist, so that sounds can be found by them', () => {
+  for (const w of ['hard_techno', 'schranz', 'hypnotic', 'rave', 'dub', 'jungle']) assert.ok(vok.inhalt.genre.includes(w), w);
+});
+
+const naechste = () => roh().version + 1;
+
 test('a character word without a meaning, or a meaning without a word, is refused', () => {
   const ohne = structuredClone(JSON.parse(fs.readFileSync(VOKABULAR_DATEI, 'utf8')));
   delete ohne.inhalt.bedeutung.punchy;
-  ohne.pruefsumme = inhaltPruefsumme(ohne.inhalt); ohne.verlauf.push({ version: 3, pruefsumme: ohne.pruefsumme }); ohne.version = 3;
+  ohne.pruefsumme = inhaltPruefsumme(ohne.inhalt); ohne.verlauf.push({ version: naechste(), pruefsumme: ohne.pruefsumme }); ohne.version = naechste();
   assert.throws(() => pruefeVokabular(ohne), /punchy has no meaning/);
   const fremd = structuredClone(JSON.parse(fs.readFileSync(VOKABULAR_DATEI, 'utf8')));
   fremd.inhalt.bedeutung.heavy = { sinn: 'x', messgroesse: 'x', eingriff: 'x', beleg: 'x' };
-  fremd.pruefsumme = inhaltPruefsumme(fremd.inhalt); fremd.verlauf.push({ version: 3, pruefsumme: fremd.pruefsumme }); fremd.version = 3;
+  fremd.pruefsumme = inhaltPruefsumme(fremd.inhalt); fremd.verlauf.push({ version: naechste(), pruefsumme: fremd.pruefsumme }); fremd.version = naechste();
   assert.throws(() => pruefeVokabular(fremd), /heavy is not a character word/);
 });
 
-test('vocabulary pinned: version 1 has exactly this checksum (changing a list needs a bump and this line)', () => {
+test('vocabulary pinned: every version has exactly this checksum (changing a list needs a bump and this line)', () => {
   const v = roh();
-  assert.deepEqual(v.verlauf.map((e) => [e.version, e.pruefsumme]), [[1, '78ff33768468f89f'], [2, 'e78925bea504cdb1']]);
+  assert.deepEqual(v.verlauf.map((e) => [e.version, e.pruefsumme]), [[1, '78ff33768468f89f'], [2, 'e78925bea504cdb1'], [3, 'e81c2280a817d6a5']]);
 });
 
 test('vocabulary edited without a version bump is refused with a hint', () => {
@@ -63,20 +69,20 @@ test('vocabulary bump done right loads; reusing an old checksum or a non-rising 
   const v = roh();
   v.inhalt.charakter.push('fat');
   v.inhalt.bedeutung.fat = { sinn: 'Full body.', messgroesse: 'Low-mid energy.', eingriff: 'Low mids up.', beleg: 'test' };
-  const neu = inhaltPruefsumme(v.inhalt);
-  v.version = 3; v.pruefsumme = neu; v.verlauf.push({ version: 3, pruefsumme: neu, datum: '2026-11-03', aenderung: 'add fat' });
+  const neu = inhaltPruefsumme(v.inhalt), jetzt = v.version;
+  v.version = jetzt + 1; v.pruefsumme = neu; v.verlauf.push({ version: jetzt + 1, pruefsumme: neu, datum: '2026-12-24', aenderung: 'add fat' });
   const v2 = pruefeVokabular(structuredClone(v));
-  assert.equal(v2.version, 3);
+  assert.equal(v2.version, jetzt + 1);
   assert.deepEqual(pruefeBeschreibung({ ...gut(), charakter: ['fat'] }, v2), []);
 
-  const zurueck = structuredClone(v);   // content changed back to version 2 under a new version number
+  const zurueck = structuredClone(v);   // content changed back to the current version under a new version number
   zurueck.inhalt.charakter.pop(); delete zurueck.inhalt.bedeutung.fat;
-  zurueck.version = 4; zurueck.pruefsumme = inhaltPruefsumme(zurueck.inhalt);
-  zurueck.verlauf.push({ version: 4, pruefsumme: zurueck.pruefsumme });
+  zurueck.version = jetzt + 2; zurueck.pruefsumme = inhaltPruefsumme(zurueck.inhalt);
+  zurueck.verlauf.push({ version: jetzt + 2, pruefsumme: zurueck.pruefsumme });
   assert.throws(() => pruefeVokabular(zurueck), /appears twice/);
 
   const gleich = structuredClone(v);
-  gleich.verlauf[2].version = 2; gleich.version = 2;
+  gleich.verlauf.at(-1).version = jetzt; gleich.version = jetzt;
   assert.throws(() => pruefeVokabular(gleich), /rise strictly/);
 });
 
@@ -94,7 +100,7 @@ test('description: a valid one has no errors; effect without genre is allowed', 
 });
 
 test('description: unknown tags are rejected in every list, with the allowed words attached', () => {
-  const f = pruefeBeschreibung({ ...gut(), art: 'reverbs', charakter: ['fat', 'bright'], genre: ['schranz'], einsatz: ['peak'] }, vok);
+  const f = pruefeBeschreibung({ ...gut(), art: 'reverbs', charakter: ['fat', 'bright'], genre: ['polka'], einsatz: ['peak'] }, vok);
   assert.deepEqual(codes(f), ['art:unbekanntes_wort', 'charakter:unbekanntes_wort', 'genre:unbekanntes_wort', 'einsatz:unbekanntes_wort']);
   assert.ok(f[1].erlaubt.includes('warm'));
   assert.equal(f[1].wert, 'fat');

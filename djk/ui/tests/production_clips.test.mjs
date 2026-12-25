@@ -284,7 +284,7 @@ test('fuegeEin from a snapshot: a cut audio clip and a cut MIDI clip come back f
   const nachSchnitt = fuehreListeAus(q, loesche(['c1', 'c2']), { quelle: 'andreas' }).projekt;
   assert.equal(alleClips(nachSchnitt).length, 0);
   const r = fuegeEin(nachSchnitt, a, 16, null);
-  assert.ok(r.befehle.some((b) => b.befehl === 'clip_neu'), 'the source ids are gone: clips are created from the snapshot');
+  assert.ok(r.befehle.every((b) => b.befehl === 'clip_einfuegen'), 'the source ids are gone: clips are created from the snapshot');
   const neu = fuehreListeAus(nachSchnitt, r.befehle, { quelle: 'andreas' }).projekt;
   const [audioNeu, midiNeu] = [neu.spuren[0].clips[0], neu.spuren[2].clips[0]];
   assert.deepEqual([audioNeu.start_beat, midiNeu.start_beat], [16, 20], 'relative offsets 0 and 4 from the first start');
@@ -301,13 +301,13 @@ test('fuegeEin: a source that was edited since the copy is recreated from the sn
   const a = kopiere(q, ['c1']);
   const bearbeitet = fuehreListeAus(q, [{ befehl: 'clip_aendern', clip_id: 'c1', gain_db: 0 }], { quelle: 'andreas' }).projekt;
   const r = fuegeEin(bearbeitet, a, 30, null);
-  assert.equal(r.befehle[0].befehl, 'clip_neu', 'the live clip differs from the snapshot: the snapshot wins');
+  assert.equal(r.befehle[0].befehl, 'clip_einfuegen', 'the live clip differs from the snapshot: the snapshot wins');
   const neu = fuehreListeAus(bearbeitet, r.befehle, { quelle: 'andreas' }).projekt;
   assert.deepEqual(ohneIdUndLage(neu.spuren[0].clips.at(-1)), ohneIdUndLage(a.clips[0].clip));
   assert.equal(fuegeEin(q, a, 30, null).befehle[0].befehl, 'clip_duplizieren', 'untouched source: the plain duplicate');
   const g = kopiere(q, ['c1', 'c2']), danach = fuehreListeAus(q, loesche(['c1']), { quelle: 'andreas' }).projekt;
   const gemischt = fuegeEin(danach, g, 50, null);
-  assert.deepEqual(gemischt.befehle.map((b) => b.befehl).filter((x) => x === 'clip_neu' || x === 'clip_duplizieren'), ['clip_neu', 'clip_duplizieren']);
+  assert.deepEqual(gemischt.befehle.map((b) => b.befehl), ['clip_einfuegen', 'clip_duplizieren']);
   const fertig = fuehreListeAus(danach, gemischt.befehle, { quelle: 'andreas' }).projekt;
   assert.deepEqual(ohneIdUndLage(fertig.spuren[0].clips.at(-1)), ohneIdUndLage(g.clips[0].clip), 'the recreated audio clip got its extras on the right clip');
   assert.deepEqual(ohneIdUndLage(fertig.spuren[2].clips.at(-1)), ohneIdUndLage(g.clips[1].clip));
@@ -315,7 +315,50 @@ test('fuegeEin: a source that was edited since the copy is recreated from the sn
 
 test('einfuegeLabel: Paste clip for one, Paste N clips for several (a recreation counts once, not per helper command)', () => {
   assert.equal(einfuegeLabel([{ befehl: 'clip_duplizieren' }]), 'Paste clip');
-  assert.equal(einfuegeLabel([{ befehl: 'clip_neu' }, { befehl: 'clip_aendern' }, { befehl: 'clip_duplizieren' }]), 'Paste 2 clips');
+  assert.equal(einfuegeLabel([{ befehl: 'clip_einfuegen' }, { befehl: 'clip_duplizieren' }]), 'Paste 2 clips');
+});
+
+const lauf = (q, b) => fuehreListeAus(q, b, { quelle: 'andreas' }).projekt;
+const AUDIO_NOTEN = { kurve: 'pyin-1.noten_hmm-1', liste: [{ id: 't1', qa: 1.12, qe: 1.5, qton: 60, p: 0.9 }] };
+const schneideUndFuegeEin = (q, id, beat) => {
+  const a = kopiere(q, [id]), weg = lauf(q, loesche([id]));
+  return { vorher: a.clips[0].clip, nachher: lauf(weg, fuegeEin(weg, a, beat, null).befehle) };
+};
+
+test('cut and paste keeps step conditions, ratchets, micro timing, tracker effects, row settings, rest, mute and audio pitch edits', () => {
+  const q = kernProjekt();
+  const midiClip = q.spuren[2].clips[0], audioClip = q.spuren[0].clips[0];
+  Object.assign(midiClip.noten[0], { chance: 50, wdh: 3, versatz: 20, bed: '1:2' });
+  Object.assign(midiClip.noten[1], { retrig: { rate: 4, vfad: -8 } });
+  Object.assign(midiClip, { fx: [{ beat: 0, spalte: 0, code: 'ARP', wert: 55 }], zeilen: { 36: { schritte: 12 } }, ruht: true, muster: { code: 's("bd")' } });
+  audioClip.audio_noten = AUDIO_NOTEN;
+  audioClip.stumm = true;
+  const au = schneideUndFuegeEin(q, audioClip.id, 40);
+  assert.deepEqual(ohneIdUndLage(au.nachher.spuren[0].clips[0]), ohneIdUndLage(au.vorher), 'audio: mute and pitch edits');
+  const m = schneideUndFuegeEin(q, midiClip.id, 24);
+  const neuMidi = m.nachher.spuren[2].clips[0];
+  assert.deepEqual(ohneIdUndLage(neuMidi), ohneIdUndLage(m.vorher));
+  assert.equal(neuMidi.start_beat, 24);
+  assert.equal(new Set(neuMidi.noten.map((n) => n.id)).size, neuMidi.noten.length);
+  assert.ok(neuMidi.noten.every((n) => Number(n.id.replace(/\D/g, '')) < m.nachher.naechste_noten_id), 'the note counter stays ahead of the new ids');
+});
+
+test('cut and paste of a warped clip with an offset (the right half of a split) succeeds and keeps warp and offset', () => {
+  let q = lauf(kernProjekt(), [{ befehl: 'warp_setzen', clip_id: 'c1', warp: { an: true, modus: 'complex', marker: [[0, 0], [8, 16]], versatz_beats: 0, quelle: 'takte', transpose_st: 0, detune_ct: 0 } }]);
+  q = lauf(q, [{ befehl: 'clip_teilen', clip_id: 'c1', beat: 8 }]);
+  const rechts = q.spuren[0].clips[1];
+  assert.ok(rechts.offset_s > 0 && rechts.warp.an, 'the fixture is the case: warped with an offset');
+  const r = schneideUndFuegeEin(q, rechts.id, 32);
+  assert.deepEqual(ohneIdUndLage(r.nachher.spuren[0].clips.at(-1)), ohneIdUndLage(r.vorher));
+});
+
+test('paste into a project without the return: the send envelope is left out, the rest of the clip comes over', () => {
+  const q = kernProjekt();
+  const a = kopiere(q, ['c2']);
+  a.clips[0].clip.huellkurven = [{ ziel: 'transpose', punkte: [{ beat: 0, wert: 2 }] }, { ziel: 'send.r7', punkte: [{ beat: 0, wert: -12 }] }];
+  const weg = lauf(q, loesche(['c2']));
+  const neu = lauf(weg, fuegeEin(weg, a, 16, null).befehle);
+  assert.deepEqual(neu.spuren[2].clips[0].huellkurven.map((h) => h.ziel), ['transpose']);
 });
 
 test('verbinde: one clips_verbinden with the chosen ids ordered by start (the first one stays); fewer than two existing clips give nothing', () => {

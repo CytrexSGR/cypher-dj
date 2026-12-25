@@ -165,7 +165,7 @@ def test_the_screen_keys_show_the_shown_place():
 def test_the_fx_keys_show_the_unit_and_in_the_loop_player_the_layer():
     g = desk()
     left, right = s8_lights.key_levels(g.b, 1), s8_lights.key_levels(g.b, 2)
-    assert (left["fx_1"], left["fx_2"], left["fx_3"], left["fx_4"]) == (False, True, False, None)
+    assert (left["fx_1"], left["fx_2"], left["fx_3"], left["fx_4"]) == (False, True, False, False), "the fourth: the held throw"
     assert (right["fx_1"], right["fx_3"]) == (True, None), "a unit that is on has no 1 BAR"
     g.druecke("left_deck")
     layers = s8_lights.key_levels(g.b, 1)
@@ -183,7 +183,7 @@ def test_without_a_state_of_the_units_the_fx_keys_are_dark():
     g = desk()
     g.fx_state = None
     levels = s8_lights.key_levels(g.b, 1)
-    assert [levels[f"fx_{n}"] for n in range(1, 5)] == [None] * 4
+    assert [levels[f"fx_{n}"] for n in range(1, 5)] == [None] * 3 + [False], "the throw key needs no FX unit"
     assert s8_lights.mixer_levels(g.b) == {}
 
 

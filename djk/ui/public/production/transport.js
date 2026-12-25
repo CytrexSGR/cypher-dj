@@ -8,6 +8,7 @@
 import { xZuBeat, rasten, rasterBeats, beatsProTakt, positionText, kopfImLoop, folgeFenster } from './timeline.js';
 import { linealZone, zugGriff, linealAbsicht, zieheKlammer, zugVerfolgen, setzeText, loopTakte, loopBefehl } from './layout.js';
 import { Kopf } from '../wave.js';
+import { NOT_LOADED_STATE } from './core_refusal.js';
 
 const STATUS_TEXT = ['stopped', 'waiting', 'playing', 'freeze'];
 // Anzeige des Kern-Standes: Feld nr (Wiedergabe-Nummer) aus /zustand/arr, Spec 3.1 und K1 (osc_addresses.ts)
@@ -134,7 +135,11 @@ export function bindeTransport(ctx) {
   });
   let arrZeit = null, unbekannt = false;
   // the text is cut to 16 characters in a narrow window (production.css): the title keeps all of it
-  const kernAnzeige = (t) => { setzeText($('kern'), t); $('kern').title = t; };   // title equals the text (layout audit)
+  // a refused playback: the core reports the revision it still holds, which is not this project's (core_refusal.js shows the reason)
+  const kernAnzeige = (t) => {
+    const x = st.notLoaded ? NOT_LOADED_STATE : t;
+    setzeText($('kern'), x); $('kern').title = x;   // title equals the text (layout audit)
+  };
   ctx.beimEreignis.push((a, f) => {
     if (a === '/zustand/arr/tempo_karte') {   // tempo map task 18: the core's state of the map (0 no map, 1 aktiv, 2 uebersteuert, 3 aus); kept over every /zustand/arr
       st.tempoKarte = kartenName(f.zustand);

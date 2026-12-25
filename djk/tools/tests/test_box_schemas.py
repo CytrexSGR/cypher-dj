@@ -106,7 +106,7 @@ def test_the_shipped_library_loads_and_its_index_is_current():
     fx = sorted(f.stem for f in (sb.HIER / "paneele").glob("fx-*.json"))
     INS = [f"ins-{a}" for a in ("bild", "eq", "gate", "host", "komp", "lim", "mb", "saett", "trans", "utility")]
     assert sorted(b.maschinen) == sorted(fx + INS + ["lowline", "plugin-ace-delay", "rawline", "strip", "takt"]), "one machine per effect panel and per built-in insert kind (ADR 051)"
-    assert len(fx) == 81
+    assert len(fx) == json.loads((sb.HIER.parents[1] / "tests" / "zaehlstaende.json").read_text())["fx_panels"]
 
 
 def test_every_section_of_every_panel_is_an_instance_of_a_schema_and_every_element_has_a_template():

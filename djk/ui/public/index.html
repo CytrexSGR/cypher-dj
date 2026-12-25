@@ -22,6 +22,8 @@
 <link rel="stylesheet" href="bedien/group.css">
 <link rel="stylesheet" href="bedien/menue.css">
 <link rel="stylesheet" href="bedien/pad.css">
+<link rel="stylesheet" href="drum_pattern.css">
+<link rel="stylesheet" href="grab.css">
 <link rel="stylesheet" href="production/production.css">
 <link rel="stylesheet" href="werkbank/werkbank.css">
 <link rel="stylesheet" href="dock/bestaetigen.css">
@@ -37,6 +39,8 @@
 <link rel="stylesheet" href="loopdeck/szenen.css">
 <link rel="stylesheet" href="strudel_gross.css">
 <link rel="stylesheet" href="strudel_kompakt.css">
+<link rel="stylesheet" href="schwarm_leiste.css">
+<link rel="stylesheet" href="xy_pad.css">
 <link rel="stylesheet" href="rack/rack.css">
 <link rel="stylesheet" href="rack/rack_kompakt.css">
 <link rel="stylesheet" href="rack/rack_einspiel.css">
@@ -48,6 +52,7 @@
 <link rel="stylesheet" href="maschine/rawline.css">
 <link rel="stylesheet" href="maschine/rawline_pages.css">
 <link rel="stylesheet" href="session/editor.css">
+<link rel="stylesheet" href="cue.css">
 <link rel="stylesheet" href="routing.css">
 <link rel="stylesheet" href="presets.css">
 <link rel="stylesheet" href="collections.css">
@@ -60,20 +65,38 @@
 <link rel="stylesheet" href="face/eq_channel.css">
 <link rel="stylesheet" href="scope/scope.css">
 <link rel="stylesheet" href="face/history.css">
+<link rel="stylesheet" href="face/practice.css">
 <link rel="stylesheet" href="face/wet.css">
 <link rel="stylesheet" href="beat_fx_picture.css">
 <script src="page_error.js"></script>
 <link rel="stylesheet" href="lab_marken.css">
 <link rel="stylesheet" href="stems_steuerung.css">
 <link rel="stylesheet" href="deck_stems.css">
+<link rel="stylesheet" href="run.css">
+<link rel="stylesheet" href="fahrplan.css">
+<link rel="stylesheet" href="platz_window.css">   <!-- a window of one place (#platz=E); last: it outweighs the desk layout -->
 <script type="module" src="page_boot.js"></script>   <!-- first: builds the places, strips and heads from the pult table before the others look for them -->
 <script type="module" src="lab_marken.js"></script>
 <script type="module" src="bedien/fuellung.js"></script>   <!-- fill of every range input (--k, --k0) for bedien/bedien.css -->
 <script type="module" src="app.js"></script>
 <script type="module" src="erststart_start.js"></script>
+<script type="module" src="fahrplan.js"></script>   <!-- the visible plan of the AI's next blocks, with NOT -->
 </head>
 <body>
 <header id="kopf">
+  <div id="fahrplan" hidden aria-label="Plan of the next blocks" aria-live="polite">
+    <div id="fpl-akt" hidden></div>
+    <div class="fpl-mitte">
+      <div class="fpl-zeile"><span id="fpl-wann"></span><span id="fpl-satz"></span></div>
+      <div id="fpl-jetzt"></div>
+      <div class="fpl-bahn"><div id="fpl-lauf"></div></div>
+    </div>
+    <div id="fpl-folge"></div>
+    <button type="button" id="fpl-not" title="NOT: the next step is not wanted. A step with a spare is swapped, without one it drops out.">NOT<small></small></button>
+    <span data-lern-platz="modul/cypher/not"></span>
+    <button type="button" id="fpl-start" title="Run the plan from the next phrase" hidden>START</button>
+    <button type="button" id="fpl-leer" class="tb tb-klein" title="Throw the waiting steps away" hidden>CLEAR</button>
+  </div>
   <div class="marke">djk <span>2.0</span></div>
   <div class="ansicht chip-gruppe" role="group" aria-label="View">
     <button data-ansicht="dj" class="chip an" aria-pressed="true" title="DJ view: two decks, mixer, loops">DJ</button>
@@ -156,6 +179,9 @@
     </div>
   </div>
   <section id="seq-szenen" class="kopfszenen" aria-label="SEQ scenes" hidden></section>
+  <section id="run" class="kopfrun" aria-label="Run" hidden></section>
+  <!-- behind the scene keys: where the head has two rows, the key that comes and goes must not push them along -->
+  <button id="fenster-zurueck" class="kopplung-knopf tb" type="button" hidden title="Open your place windows again, each on the screen and at the spot where it was">RESTORE WINDOWS</button>
   <div class="ansage" id="ansage" title="Events reported by the control centre"></div>
   <div class="cypher" id="cypher">
     <span id="vorschlag" class="vorschlag" hidden></span>
@@ -183,7 +209,7 @@
           <button data-recbeats="1" class="chip chip-klein">¼</button><button data-recbeats="2" class="chip chip-klein">½</button><button data-recbeats="4" class="chip chip-klein an">1</button>
           <button data-recbeats="8" class="chip chip-klein">2</button><button data-recbeats="16" class="chip chip-klein">4</button><button data-recbeats="32" class="chip chip-klein">8</button>
         </div>
-        <button id="rec-knopf" class="recknopf tb tb-rec tb-klein" title="Record DRUMS (erz/1, pre-fader) into a new loop">REC</button>
+        <button id="rec-knopf" class="recknopf tb tb-rec tb-klein" title="Record DRUMS (stream 1, pre-fader) into a new loop">REC</button>
       </div>
       <button class="chip chip-schalter sg-gross" data-strudel-gross aria-pressed="false" title="Large view (Esc closes)">⤢</button>
     </div>
@@ -221,7 +247,21 @@
     </div>
   </section>
   <section id="mischer-unten" class="mix-unten">
-    <div class="fxmitte" id="fxmitte" aria-label="Beat FX, COLOR and Remix (DJ view)"></div>
+    <div class="fxmitte" id="fxmitte" aria-label="Beat FX, COLOR and Remix (DJ view)">
+      <div class="xy-wahl" role="group" aria-label="Effect centre shows"><button type="button" class="chip" data-xy-zeigen="knoepfe" title="The two FX units and COLOR">KNOBS</button><button type="button" class="chip" data-xy-zeigen="pad" title="One XY field instead of the FX knobs">XY PAD</button></div>
+      <div id="xypad" hidden>
+        <div class="xy-ziele" role="radiogroup" aria-label="Pad target"></div>
+        <span class="xy-name"></span>
+        <label class="xy-achse">X <select data-xy-achse="x" aria-label="X axis"></select></label>
+        <label class="xy-achse">Y <select data-xy-achse="y" aria-label="Y axis"></select></label>
+        <div class="xy-feld" aria-label="XY pad: hold to play the effect, let go to return" title="Touch: the effect goes there. Let go: it comes back. HOLD keeps it."><canvas></canvas><span class="xy-wert xy-wy"></span><span class="xy-wert xy-wx"></span></div>
+        <div class="xy-unten">
+          <button type="button" class="chip" data-xy-hold aria-pressed="false" title="Keep the point after letting go">HOLD</button>
+          <button type="button" data-xy-gross title="Large field (again, or Esc, closes it)">⤢</button>
+          <div class="xy-midi"><button type="button" data-xy-midi="x">MIDI X</button><button type="button" data-xy-midi="y">MIDI Y</button></div>
+        </div>
+      </div>
+    </div>
   </section>
   <section id="platz-remix" class="deckflaeche" style="--farbe:var(--l2)" aria-label="Remix" hidden>
     <div class="remix-kopf">
@@ -240,7 +280,9 @@
     <button id="schublade" class="tb tb-klein" title="Show or hide the library (L)">▾</button>
     <button id="gross" class="tb tb-klein" title="Big browser (G)" aria-pressed="false">⤢</button>
     <div class="bereich chip-gruppe chip-reiter" role="tablist" aria-label="Bottom panel"><button data-bereich="library" class="chip chip-tab an" role="tab" title="Library: tracks, loops, sets">LIBRARY</button><button data-bereich="effekte" class="chip chip-tab" role="tab" title="Effects: the effect stages of every channel, the send returns and the master">EFFECTS</button><button data-bereich="instrumente" class="chip chip-tab" role="tab" title="Instruments: front panel of each instrument channel">INSTRUMENTS</button><button data-bereich="presets" class="chip chip-tab" role="tab" title="Presets: saved settings of instruments and effects">PRESETS</button><button data-bereich="controller" class="chip chip-tab" role="tab" title="Opens the controller list in its own window">CONTROLLERS ↗</button></div>
-    <div class="reiter chip-gruppe chip-reiter" role="group" aria-label="Library view"><button class="chip chip-tab an" data-reiter="tracks">TRACKS</button><button class="chip chip-tab" data-reiter="loops">LOOPS</button><button class="chip chip-tab" data-reiter="library" title="Browse the whole library by folder, artist and tag">BROWSE</button><button class="chip chip-tab" data-reiter="sets">SETS</button><button class="chip chip-tab" data-reiter="module" title="Saved live modules: place one into the open project">MODULES</button></div>
+    <button id="t-practice" class="tb tb-klein" type="button" aria-pressed="false" title="Practice room: bass on the one, bass swap. Press again for the next exercise">PRACTICE</button>
+    <button id="stage-knopf" class="tb tb-klein" type="button" title="Open STAGE in its own window: moving pictures that follow the music, for a third screen or a projector (1 to 6 scene, 0 automatic, F full screen)">STAGE ↗</button>
+    <div class="reiter chip-gruppe chip-reiter" role="group" aria-label="Library view"><button class="chip chip-tab an" data-reiter="tracks">TRACKS</button><button class="chip chip-tab" data-reiter="loops">LOOPS</button><button class="chip chip-tab" data-reiter="library" title="Browse the whole library by folder, artist and tag">BROWSE</button><button class="chip chip-tab" data-reiter="sets">SETS</button><button class="chip chip-tab" data-reiter="module" title="Saved live modules: place one into the open project">MODULES</button><button class="chip chip-tab" data-reiter="history" title="What played, evening by evening: title list and load again">HISTORY</button></div>
     <input id="suche" type="search" placeholder="Search title or key" aria-label="Search title or key" autocomplete="off">
     <span id="bestand-info"></span>
   </div>
@@ -265,6 +307,7 @@
     </table>
   </div>
   <div class="tabelle" data-tabelle="module" id="module-tabelle" hidden></div>
+  <div class="tabelle" data-tabelle="history" hidden><div id="history-list" class="history"></div></div>
   <div class="tabelle" data-tabelle="loops" hidden>
     <div id="ziel-zeile-loops" class="ziel-zeile" title="The loop player cell LOAD puts the loop into. Click a cell in the loop player to choose it; click it again or press Esc to let go."></div>
     <table>
@@ -300,7 +343,7 @@
   </div>
   <div class="tabelle" data-tabelle="sets" hidden>
     <div class="set-kopf"><select id="set-wahl" aria-label="Set"></select>
-      <input id="set-name" placeholder="New set name" size="16" aria-label="New set name"><button id="set-neu" class="tb">NEW SET</button>
+      <input id="set-name" placeholder="New set name" size="16" aria-label="New set name" maxlength="80"><button id="set-neu" class="tb">NEW SET</button>
       <span id="set-zusammenfassung"></span><select id="set-import" aria-label="Import a Traktor playlist"><option value="">Import Traktor playlist…</option></select><button id="set-alle" class="tb" title="Run all tracks of this set through the workshop">PREPARE ALL</button><button id="set-loeschen" class="tb tb-gefahr" title="Move set to trash">DELETE SET</button></div>
     <table>
       <thead><tr><th>Title</th><th>Artist</th><th>BPM</th><th>Key</th><th title="Energy 1–10: Mixed In Key where present, otherwise our own analysis">Energy</th><th>Genre</th><th>Length</th><th>Status</th><th></th></tr></thead>
@@ -375,8 +418,7 @@
     <div class="regler senkrecht" data-griff="fader" data-teil="fader" role="slider" tabindex="0"><div class="bahn"><div class="kappe"></div></div></div>
     <div class="meter senkrecht" data-kanal><i></i></div>
     <output class="faderwert" data-wert-teil="fader">–</output>
-    <button class="pfl schalter tb tb-pfl" data-teil="pfl" title="Pre-fader listen: send this deck to the headphones">PFL</button>
-    <div class="fxzuweisung">
+    <button class="pfl schalter tb tb-pfl" data-teil="pfl" title="Pre-fader listen: send this deck to the headphones">PFL</button>    <div class="fxzuweisung">
       <button class="tb tb-klein" data-fxzuweisung="1" title="Assign to Beat FX 1">1</button>
       <button class="tb tb-klein" data-fxzuweisung="2" title="Assign to Beat FX 2">2</button>
       <button class="tb tb-klein" data-fxzuweisung="3" title="Assign to FX3 (Remix): this channel passes the Remix together with the other channels on 3">3</button>

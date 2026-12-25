@@ -108,6 +108,10 @@ function katalogQuelle(d: SucheDeps, typ: Typ): Quelle {
 const gefiltert = (liste: Record<string, unknown>[], woerter: string[], feld: (x: Record<string, unknown>) => string): Record<string, unknown>[] =>
   liste.filter((x) => trifftAlle(feld(x), woerter));
 
+// a graph is found by its file name and by its title
+const graphSearchText = (g: GraphEintrag): string => `${g.name} ${g.titel ?? ''} ${g.kategorie ?? ''} ${g.text ?? ''}`;
+const graphHit = (g: GraphEintrag) => ({ name: g.name, ...(g.titel ? { titel: g.titel } : {}), art: g.art, ...(g.kategorie ? { kategorie: g.kategorie } : {}), ...(g.text ? { text: g.text } : {}) });
+
 export function baueQuellen(d: SucheDeps): Quellen {
   return {
     samples: katalogQuelle(d, 'oneshot'),
@@ -116,13 +120,13 @@ export function baueQuellen(d: SucheDeps): Quellen {
       // the sampler's instruments (the rows of the INSTRUMENTS tab, newest first) and the Baukasten instrument graphs
       const smp = gefiltert(d.instrumente(), woerter, (x) => text(x.name))
         .sort((x, y) => text(y.erstellt).localeCompare(text(x.erstellt)) || nach(text(x.name), text(y.name)));
-      const bk = d.graphen().filter((g) => g.art === 'instrument' && (!GENERIERT.test(g.name) || istBreakGeraet(g)) && trifftAlle(`${g.name} ${g.kategorie ?? ''} ${g.text ?? ''}`, woerter))
-        .map((g) => ({ name: g.name, art: g.art, ...(g.kategorie ? { kategorie: g.kategorie } : {}), ...(g.text ? { text: g.text } : {}) }));
+      const bk = d.graphen().filter((g) => g.art === 'instrument' && (!GENERIERT.test(g.name) || istBreakGeraet(g)) && trifftAlle(graphSearchText(g), woerter))
+        .map(graphHit);
       return { zahl: smp.length + bk.length, treffer: [...smp, ...bk] };
     },
     geraete: ({ woerter }) => {
-      const t = d.graphen().filter((g) => g.art === 'effekt' && !GENERIERT.test(g.name) && trifftAlle(`${g.name} ${g.kategorie ?? ''} ${g.text ?? ''}`, woerter))
-        .map((g) => ({ name: g.name, art: g.art, ...(g.kategorie ? { kategorie: g.kategorie } : {}), ...(g.text ? { text: g.text } : {}) }));
+      const t = d.graphen().filter((g) => g.art === 'effekt' && !GENERIERT.test(g.name) && trifftAlle(graphSearchText(g), woerter))
+        .map(graphHit);
       return { zahl: t.length, treffer: t };
     },
     presets: ({ q }) => { const t = d.presets(q); return { zahl: t.length, treffer: t }; },

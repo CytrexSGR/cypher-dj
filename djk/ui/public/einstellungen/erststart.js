@@ -75,7 +75,7 @@ export function baueFuehrung({ doc, wurzel, api, waehle, fertig, aktualisiere = 
           h('input', { eig: { type: 'radio', name: 'senke', checked: s.senke === k.name, value: k.name }, auf: { change: () => { s = setzeSenke(s, k.name); phones.replaceChildren(...headphoneRadios()); } } }),
           h('span', { text: k.standard ? `${k.titel} (system default)` : k.titel })))),
         h('h3', { klasse: 'schrittname', text: 'Headphones' }),
-        h('p', { klasse: 'hilfe', text: 'Where you pre-listen a track before the room hears it. Automatic uses outputs 3 and 4 of the audio output when it has them (a sound card set to a four channel profile such as Surround 4.0).' }),
+        h('p', { klasse: 'hilfe', text: 'Where you pre-listen a track before the room hears it. Automatic uses outputs 3 and 4 of the audio output when it has them (a sound card set to a four channel profile such as Surround 4.0), never the rear speakers of a 5.1 or 7.1 output.' }),
         phones,
       ];
     }

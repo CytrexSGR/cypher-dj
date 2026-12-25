@@ -233,7 +233,7 @@ test('2.2 guards: plan refusals before the render leave rev and bounce/ untouche
   assert.deepEqual(await grund({ art: 'neue_spur', gruppe_id: 'g9' }), [400, 'gruppe_unbekannt']);
   assert.deepEqual(await grund({ art: 'neue_spur', spur_ids: ['s1', 's3'], von_beat: 8, bis_beat: 16 }), [409, 'merge_freeze_noetig']);
   assert.deepEqual(await grund({ art: 'neue_spur', spur_ids: ['s1'], von_beat: 100, bis_beat: 104 }), [409, 'merge_leer'], 'nothing plays there');
-  assert.deepEqual(await grund({ art: 'neue_spur', spur_ids: ['s1'], von_beat: 0, bis_beat: 1025 }), [400, 'export_bereich']);
+  assert.deepEqual(await grund({ art: 'neue_spur', spur_ids: ['s1'], von_beat: 0, bis_beat: 2049 }), [400, 'export_bereich']);
   assert.deepEqual(await grund({ art: 'quer' }), [400, 'argument_ungueltig']);
   assert.deepEqual(await grund({ ...AN_ORT, extra: 1 }), [400, 'argument_ungueltig']);
   const voll = Array.from({ length: 31 }, () => ({ befehl: 'take_neu', spur_id: 's1' }));

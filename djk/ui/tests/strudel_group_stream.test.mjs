@@ -57,3 +57,13 @@ test('the landing check uses the clock after the compile: a target that slipped 
   assert.ok(stand(ordner).verpasst, 'status says verpasst');
   assert.equal(stand(ordner).verpasst.beat, 15.9);
 });
+
+test('a shifted rewrite carries the fade start of its pattern: the stream compiles with it, not with the switch bar', () => {
+  const x = strom(5, 10);
+  fs.writeFileSync(path.join(x.ordner, 'strom1.js'), 'note("c3 e3")');
+  x.lauf.musterLesen(true);
+  legeGruppeAb(x.ordner, { text: 'note("c3").rein(4)', von: 'test', zeit: 1, ziel_beat: 16, gruppe: 'g1', anker: 0 });
+  x.lauf.musterLesen();
+  const [hap] = x.lauf.planer.plan.at(-1).muster.queryArc(4, 5);   // bar 5: four bars after the fade start
+  assert.ok((hap.value.gain ?? hap.value.velocity) > 0.5, JSON.stringify(hap.value));
+});

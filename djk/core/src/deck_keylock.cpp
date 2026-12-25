@@ -113,6 +113,48 @@ void Deck::kl_anfordern(int64_t s, bool mit_band) noexcept {
     if (b) kl_leihe_.abgeben(b, nr);
 }
 
+// ------------------------------------------------------------------------------------------------ Live stems 1a
+// The silent swap: the ring keeps running. A copy of the band with the new material goes to the stretcher as a wechsel that is
+// equal everywhere (p_gleich_bis = INT64_MAX), so no attach, no bridge. Without a live ring the usual event path releases the
+// old band.
+void Deck::kl_swap_band(int64_t s, const Material* old) noexcept {
+  if (!kl_bereit() || !kl_band_ || kl_band_->m != old) return;
+  const uint32_t e = kl_les_.ist_leer() ? EPOCHE_KEINE : kl_les_.epoche();
+  DeckBand* nb = e != EPOCHE_KEINE && kl_offen_ == KlOffen::NICHTS ? kl_nimm() : nullptr;
+  if (!nb) {
+    kl_ereignis(s);
+    return;
+  }
+  *nb = *kl_band_;
+  nb->m = m_;
+  WechselAuftrag w;
+  w.epoche = e;
+  w.neu = nb;
+  w.p_gleich_bis = INT64_MAX;
+  kl_swap_ = KlSwap{true, kl_band_, kl_->wechsel(w), kl_les_.anfrage()};
+  kl_band_ = nb;
+  kl_les_.plan_uebernehmen(nb, false);
+  kl_les_merke(nb);
+  kl_swap_care(s);  // Bungee answers at once, R3 at a later block
+}
+
+void Deck::kl_swap_care(int64_t s) noexcept {
+  const DeckBand* old = kl_swap_.old_band;
+  const uint32_t request = kl_les_.anfrage();
+  if (request != kl_swap_.request) {  // a newer request supersedes the epoch: the old band goes the epoch way
+    kl_leihe_.abgeben(old, request);
+    kl_swap_.active = false;
+  } else if (kl_->wechsel_verfehlt() == kl_swap_.wnr) {  // not taken: attach anew, the old band goes with that request
+    kl_swap_.active = false;
+    kl_ereignis(s);
+    kl_leihe_.abgeben(old, kl_les_.anfrage());
+  } else if (kl_->wechsel_gelesen() == kl_swap_.wnr) {  // taken: free once the preparer confirmed it (or the epoch ends)
+    kl_leihe_.abgeben_wechsel(old, kl_swap_.wnr);
+    if (kl_n_frei_ < DECK_KEYLOCK_BAENDER) kl_frei_[kl_n_frei_++] = KlFrei{old, request};
+    kl_swap_.active = false;
+  }
+}
+
 // ------------------------------------------------------------------------------------------------ Keylock 6a
 // Start aus dem Stand, geplant (Plan Task 6, Detailschnitt 3.8; Muster der früheren LoopBoxen::kl_ansetzen mit Vorlauf, 7b.2, 7c.1 bis 7c.3).
 bool Deck::kl_plane_start(int64_t n0, int64_t s_t, double b_t, int64_t f, uint64_t schluessel) noexcept {
@@ -239,7 +281,7 @@ bool Deck::kl_plane(int64_t n0, const KlAktion& a) noexcept {
   if (a.id == kl_wplan_fehl_id_ && a.ab_beat == kl_wplan_fehl_b_) return nein(0);
   // 2.3 und 3.4: laufend im Ring, ohne Loop (6b-1), kein anderer Plan, kein Gegenwechsel offen (ein Wechsel je Deck zugleich)
   if (!kl_bereit() || !kl_an_ || !m_ || !laeuft_ || stopp_rest_ > 0 || kl_halten_ || loop_l_ != 0 || a.id == 0) return nein(1);
-  if (kl_plan_.aktiv || kl_vor_ || kl_gegen_.aktiv || !kl_band_ || !ein_.offen()) return nein(2);
+  if (kl_plan_.aktiv || kl_vor_ || kl_gegen_.aktiv || kl_swap_.active || !kl_band_ || !ein_.offen()) return nein(2);
   const bool loop_an = a.art == KL_LOOP_AN;
   if (!loop_an && a.art != KL_SPRUNG && a.art != KL_HOTCUE && a.art != KL_START) return nein(3);
   if (loop_an ? a.loop_l <= 0 : a.loop_l != 0) return nein(5);

@@ -29,6 +29,7 @@ import { json } from '../../http/transport.ts';
 import { SEQ_BEATS, seqFolgen, seqGruppe, seqLaengeOk, seqRegion } from '../../project/seq.ts';
 import { takteProLive } from '../../project/taktart_live.ts';
 import { keepIfHeld } from '../../project/level_held.ts';
+import { EXTERN_KNOBS, externKnopfName, istExtern } from '../../project/external.ts';
 import type { Geraet, Gruppe, Projekt, Spur } from '../../project/model.ts';
 import { bandVon, folgeBefehle, geraetText, geraetVonText, leseFolgeText, schreibeFolgeText, type Befehl, type FolgeInfo } from '../../project/seq_text.ts';
 import { SeqFehler, folgeSicht, musterLaenge, reglerSchluessel } from '../../public/seq_logic.js';
@@ -45,7 +46,7 @@ import { ProjFehler, type Antwort } from '../proj/session.ts';
 import { aendereStand, StandFehler } from '../../project/state.ts';
 import { BefehlFehler } from '../../project/commands.ts';
 import { NachSeqFehler, setzeModulNachSeq, type BefehlsKontext } from '../../project/module_after_seq.ts';
-import { findeGraph, reglerVonGraph } from '../../graphs.ts';
+import { findeGraph, graphTitel, reglerVonGraph } from '../../graphs.ts';
 import { ALIASSE, felderVon } from '../../../generator/src/fields_table.mjs';
 import { kitDa } from '../proj/kits.ts';
 import { leseSurgeZeilen, type SurgeZeile } from './fields.ts';
@@ -131,7 +132,7 @@ export function geraetInfo(g: Geraet | undefined, o: Ordner = {}): FolgeInfo {
     const schnitt = schnittVon(g.graph, o);
     // the role names of the field table (spec regler-ueberall 5): the knob that wins a role carries the role and its aliases, `auch` the other knobs of the role
     const bereiche = reglerVonGraph(g.graph);
-    const tabelle = bereiche ? felderVon({ art: 'graph', id: g.graph, namen: findeGraph(g.graph)?.regler_namen ?? {}, bereiche }) : undefined;
+    const tabelle = bereiche ? felderVon({ art: 'graph', id: g.graph, titel: graphTitel(g.graph) === g.graph ? undefined : graphTitel(g.graph), namen: findeGraph(g.graph)?.regler_namen ?? {}, bereiche }) : undefined;
     const rollenVon = (nr: number): { rollen?: string[]; auch?: number[] } => {
       const gewonnen = Object.entries((tabelle?.felder ?? {}) as Record<string, { knopf: number; auch: number[] }>).filter(([, z]) => z.knopf === nr);
       if (!gewonnen.length) return {};
@@ -152,6 +153,8 @@ export function geraetInfo(g: Geraet | undefined, o: Ordner = {}): FolgeInfo {
     return { art: 'kit', regler: [], klaenge: (kitKlaenge(g.kit) ?? []).map((k) => ({ ton: k.note, name: k.name })) };
   }
   if (g?.art === 'wirt' && g.name === 'surge') return surgeInfo();
+  // hardware: eight knobs that are controller values, named after their controller numbers; an untouched one sends nothing, 0.5 is only where its turn starts
+  if (istExtern(g)) return { art: 'bk', klaenge: [], regler: Array.from({ length: EXTERN_KNOBS }, (_, i) => ({ nr: i + 1, name: externKnopfName(g, i + 1), vorgabe: 0.5 })) };
   return { art: 'anderes', regler: [], klaenge: [] };
 }
 
@@ -521,13 +524,13 @@ export class SeqBereich {
   }
 
   // The stale-track eject of a deck a write just created; whatever it does, the write has succeeded
-  private aufraeumen(platz: number, quelle: Quelle): void {
+  aufraeumen(platz: number, quelle: Quelle): void {
     try { this.o.deckAufraeumen?.(platz, quelle); } catch { /* the page server logs a failed unload; it is no error of the write */ }
   }
 
   // One write in the queue: the commands are planned from the project as it is when the write's turn comes (plan is synchronous); rev_veraltet is retried once.
   // A list that comes out empty writes nothing and answers the current state.
-  private schreibe(platz: number, quelle: Quelle, label: string, plane: (p: Projekt) => Befehl[]): Promise<Antwort> {
+  schreibe(platz: number, quelle: Quelle, label: string, plane: (p: Projekt) => Befehl[]): Promise<Antwort> {
     const lauf = this.kette.then(async (): Promise<Antwort> => {
       for (let versuch = 0; ; versuch++) {
         const o = this.brauchLive();

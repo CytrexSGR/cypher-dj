@@ -1,0 +1,156 @@
+{
+ "id": "breaks-techno-140",
+ "name": "Ram Frame",
+ "genre": "hard breakbeat techno",
+ "bpm": 140,
+ "bpm_range": [
+  136,
+  146
+ ],
+ "key": "a phrygian",
+ "idea": "Set the tempo to 140 BPM first: a loaded box keeps the studio tempo, and far below the box tempo the break plays with holes. A heavy broken beat over a straight kick that comes and goes, one acid line that never stops pushing and a rave stab for the drop.",
+ "tracks": [
+  {
+   "nr": 1,
+   "role": "break",
+   "sample": {
+    "factory": "breaks/hard-142-a.flac",
+    "slices": 32
+   },
+   "strip": {
+    "fader_db": 3,
+    "pan": 0,
+    "delay": -200,
+    "komp": 0.3,
+    "dist": 0.15
+   },
+   "why": "The broken beat. Under the straight kick its low end is cut (track filter Base, k13), without the kick it carries the floor."
+  },
+  {
+   "nr": 2,
+   "role": "kick",
+   "device": "bk:drums-909",
+   "preset": "werk:baukasten/drums-909-hard-industrial",
+   "knobs": {
+    "k1": 0.47,
+    "k2": 0.42,
+    "k3": 0.62,
+    "k7": 0.55,
+    "k32": 0.75
+   },
+   "strip": {
+    "fader_db": 2,
+    "pan": 0,
+    "delay": -200,
+    "komp": 0.3,
+    "dist": 0.4
+   },
+   "why": "Four to the floor: in for the main groove and the drop, out for the builds, the break and the contrast."
+  },
+  {
+   "nr": 3,
+   "role": "acid",
+   "device": "bk:rawline-stimme",
+   "preset": "werk:baukasten/rawline-stimme-acid-mid",
+   "knobs": {
+    "k5": 0.72,
+    "k10": 0.76
+   },
+   "strip": {
+    "fader_db": 3.5,
+    "pan": 0,
+    "delay": -18,
+    "dist": 0.25,
+    "komp": 0.45,
+    "pcf": {
+     "an": true,
+     "modus": "hp",
+     "freq": 100,
+     "reso": 0.0
+    }
+   },
+   "why": "One line with accents and slides; the cutoff tells the story, high passed so the kick keeps the bottom."
+  },
+  {
+   "nr": 4,
+   "role": "stab",
+   "device": "bk:stab",
+   "preset": "werk:baukasten/stab-rave",
+   "knobs": {},
+   "strip": {
+    "fader_db": -5,
+    "pan": -0.12,
+    "delay": -12
+   },
+   "why": "The rave hit, only where it means something."
+  }
+ ],
+ "box_strip": {
+  "dist": 0.3,
+  "komp": 0.15,
+  "delay": -6,
+  "delay_fb": 0.42,
+  "fader_db": 3.95
+ },
+ "patterns": [
+  {
+   "slot": 1,
+   "name": "ram",
+   "role": "main",
+   "bars": 2,
+   "text": "muster 1 2bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 .24 k23 .45\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 e-2 f-2 e0 f0 e0 f0\nbed slice  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 1:2 1:2\nnoten alt  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . f#0 g0\nbed alt  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 2:2 2:2\nspur 2\nnoten kick 36  1/16  x... x... x... x... | x... x... x... x...\nwerte vel@kick  1/16  94 . . . 89 . . . 92 . . . 89 . . . | 94 . . . 89 . . . 92 . . . 89 . . .\nspur 3  kit k3 .32 k4 .35 k9 .14 k23 .27 k29 0\nnoten bass  1/16  a1! . a1 . . a2^ a1 . bb1 . a1! . . a1 g1^ . | a1! . a1 . . a2^ a1 . c2 . bb1! . . a1 g1^ .\nspur 4\nnoten stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . a2 .\nchance stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 70 .\n"
+  },
+  {
+   "slot": 2,
+   "name": "gear slip",
+   "role": "variation",
+   "bars": 2,
+   "text": "muster 2 2bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 .24 k23 .45\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 a#-2 b-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 g#3 f-2 | e-1 f-1 c-2 c#-2 g#-1 a-1 a#-1 b-1 d0 d#0 d0 d#0 g#5 g#5 g#5 g#5\nwerte vel  1/16  . . . . . . . . . . . . . . 80 . | . . . . . . . . . . . . 76 92 108 122\nspur 2\nnoten kick 36  1/16  x... x... x... x... | x... x... .... ....\nwerte vel@kick  1/16  94 . . . 89 . . . 92 . . . 89 . . . | 94 . . . 89 . . . . . . . . . . .\nspur 3  kit k3 .36 k4 .35 k9 .18 k23 .27 k29 0\nnoten bass  1/16  a1! . a1 a2^ a1 . . c2 . a1! . a1 bb1^ a1 . . | a1! . a1 a2^ a1 . . d2 . c2! . bb1 a1^ g1 . .\nspur 4\nnoten stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . a2 . . . bb2 .\nchance stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 60 .\n"
+  },
+  {
+   "slot": 3,
+   "name": "chassis",
+   "role": "intro",
+   "bars": 4,
+   "text": "muster 3 4bar\nspur 1  kit k6 .5 k8 .2 k9 .66 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0 | c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 e0 f0\nwerte k42  1/16  .5 . . . .51 . . . .52 . . . .53 . . . | .54 . . . .55 . . . .57 . . . .59 . . . | .61 . . . .63 . . . .65 . . . .67 . . . | .69 . . . .71 . . . .73 . . . .76 . . .\nspur 2\nnoten kick 36  1/16  .... .... .... .... | .... .... .... .... | x... x... x... x... | x... x... x... x...\nwerte vel@kick  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 88 . . . 84 . . . 88 . . . 84 . . . | 94 . . . 88 . . . 94 . . . 90 . . .\nspur 3  kit k3 .2 k4 .3 k9 .06 k23 .23 k29 0\nnoten bass  1/16  a1 . . . . . a1 . . . a1 . . . . . | a1 . . . . . a1 . . . bb1 . . . . . | a1 . a1 . . . a1 . . . a1 . . . a1 . | a1 . a1 . . . a1 . bb1 . a1 . . a1 g1^ .\nspur 4\n"
+  },
+  {
+   "slot": 4,
+   "name": "winch",
+   "role": "build",
+   "bars": 4,
+   "text": "muster 4 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .45\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 e0 f0 e0 f0 e0 f0 e0 f0 | c-1 c#-1 c-1 c#-1 c-1 c#-1 c-1 c#-1 e0 f0 e0 f0 e0 f0 e0 f0 | e0 e0 e0 e0 e0 e0 e0 e0 e0 e0 e0 e0 . . . .\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 68 . 72 . 76 . 80 . 84 . 88 . 92 . 96 . | 78 82 86 90 94 98 103 108 112 117 122 127 . . . .\nwerte k3  1/16  .5 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | .514 . .528 . .542 . .556 . .569 . .583 . . . .\nspur 2\nnoten kick 36  1/16  x... x... x... x... | x... x... x... x... | .... .... .... .... | .... .... .... ....\nwerte vel@kick  1/16  100 . . . 96 . . . 100 . . . 96 . . . | 102 . . . 98 . . . 102 . . . 98 . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nnoten snare 38  1/16  .... .... .... .... | .... .... .... .... | x... x... x... x... | x.x. x.x. xxxx ....\nwerte vel@snare  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 56 . . . 62 . . . 68 . . . 74 . . . | 72 . 78 . 84 . 90 . 96 104 112 122 . . . .\nspur 3  kit k3 .42 k4 .4 k9 .16 k23 .27 k29 0\nnoten bass  1/16  a1! . a1 a2^ a1 . a1 . a1! . a1 a2^ a1 . a1 . | a1! . a1 a2^ a1 . a1 . a1! . a1 a2^ a1 . bb1 . | bb1! . bb1 bb2^ bb1 . bb1 . bb1! . bb1 bb2^ bb1 . c2 . | c2! c2 c2! c2 d2! d2 d2! d2 e2! e2 e2! e2 . . . .\nspur 4\nnoten stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | a2 . . . . . . . a2 . . . . . . . | a2 . . . a2 . . . . . . . . . . .\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 80 . . . . . . . 96 . . . . . . . | 108 . . . 122 . . . . . . . . . . .\n"
+  },
+  {
+   "slot": 5,
+   "name": "ram through",
+   "role": "drop",
+   "bars": 4,
+   "text": "muster 5 4bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 .24 k23 .61\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 e-2 f-2 e0 f0 e0 f0 | c-2 c#-2 d-2 d#-2 e-2 f-2 a#-2 b-2 a#-2 b-2 a#-2 b-2 c-1 c#-1 e4 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 d0 d#0 d0 d#0 e0 e0 g#5 g0\nwerte vel  1/16  127 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 2\nnoten kick 36  1/16  x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x..x\nwerte vel@kick  1/16  127 . . . 121 . . . 125 . . . 121 . . . | 127 . . . 121 . . . 125 . . . 121 . . . | 127 . . . 121 . . . 125 . . . 121 . . . | 127 . . . 121 . . . 125 . . . 121 . . 90\nnoten ohh 46  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nwerte vel@ohh  1/16  . . 92 . . . 78 . . . 96 . . . 82 . | . . 92 . . . 78 . . . 96 . . . 82 . | . . 92 . . . 78 . . . 96 . . . 82 . | . . 92 . . . 78 . . . 96 . . . 82 .\nnoten ride 51  1/16  x... x... x... x... | x... x... x... x... | x... x... x... x... | x... x... x... x...\nwerte vel@ride  1/16  82 . . . 66 . . . 76 . . . 66 . . . | 82 . . . 66 . . . 76 . . . 66 . . . | 82 . . . 66 . . . 76 . . . 66 . . . | 82 . . . 66 . . . 76 . . . 66 . . .\nnoten crash 49  1/16  x... .... .... .... | .... .... .... .... | .... .... .... .... | .... .... .... ....\nwerte vel@crash  1/16  84. . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nbed crash  1/16  1:2 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 3  kit k3 .55 k4 .42 k9 .34 k23 .29 k29 .15\nnoten bass  1/16  a1! . a1 a2^ a1 . a1! c2 bb1 a1 a1! g1 . a1 g1^ . | a1! . a1 a2^ a1 . a1! c2 d2 c2 bb1! bb1 . a1 g1^ . | a1! . a1 a2^ a1 . a1! c2 bb1 a1 a1! g1 . a1 g1^ . | a1! . a2 a2^ a1 . a1! e2 d2 c2 bb1! a1^ g1 . a1! .\nspur 4\nnoten stab  1/16  . . . . . . a2 . . . . . . . . . | . . . . . . . . . . . . . . a2 . | . . . . . . a2 . . . . . . . . . | . . . . . . . . . . bb2 . . . g2 .\nwerte vel  1/16  . . . . . . 122 . . . . . . . . . | . . . . . . . . . . . . . . 100 . | . . . . . . 118 . . . . . . . . . | . . . . . . . . . . 112 . . . 104 .\n"
+  },
+  {
+   "slot": 6,
+   "name": "open bay",
+   "role": "break",
+   "bars": 8,
+   "text": "muster 6 8bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 .42 k23 .5\nnoten slice  1/16  . . d-2 d#-2 e-2 f-2 . . g#-2 a-2 . . c-1 c#-1 . . | . . f#-1 g-1 g#-1 a-1 . . c0 c#0 . . e0 f0 . . | . . d-2 d#-2 e-2 f-2 . . g#-2 a-2 . . c-1 c#-1 g#3 . | . . f#-1 g-1 g#-1 a-1 . . c0 c#0 d0 d#0 e0 f0 g#5 . | c-2 ~ c#-2 ~ d-2 ~ d#-2 ~ e-2 ~ f-2 ~ f#-2 ~ g-2 ~ | g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 . . . . e0 f0 . . | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 d0 d#0 e0 f0 f#0 g0 | c-1 c#-1 c-1 c#-1 c-1 c#-1 c-1 c#-1 e0 e0 e0 e0 . . . .\nwerte vel  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | 70 . 76 . 84 . 92 . 100 110 118 127 . . . .\nwerte k6  1/16  .5 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | .25 . . . . . . . . . . . . . . . | .5 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nspur 2\nnoten rim 37  1/16  .... x... .... x... | .... x... .... x..x | .... x... .... x... | .... x... .... x..x | .... x... .... x... | .... x... .... x..x | .... x... .... x... | .... x... .... ....\nwerte vel@rim  1/16  . . . . 84 . . . . . . . 70 . . . | . . . . 80 . . . . . . . 68 . . 50 | . . . . 84 . . . . . . . 70 . . . | . . . . 80 . . . . . . . 68 . . 50 | . . . . 84 . . . . . . . 70 . . . | . . . . 80 . . . . . . . 68 . . 50 | . . . . 84 . . . . . . . 70 . . . | . . . . 80 . . . . . . . . . . .\nspur 3  kit k3 .4 k4 .45 k9 .2 k23 .23 k29 .3\nnoten bass  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | a2! . . a3^ a2 . . . bb2 . a2 . . . . . | a2! . . a3^ a2 . . . bb2 . a2 . . a2 g2^ . | a2! . . a3^ a2 . . . bb2 . a2 . . . . . | a2! . . a3^ a2 . . . c3 . bb2 . . a2 g2^ . | a2! . a2 a3^ a2 . a2 . bb2! . a2 a3^ a2 . a2 . | a2! a2 a2! a2 bb2! bb2 bb2! bb2 c3! c3 c3! c3 . . . .\nspur 4\nnoten stab  1/16  a2 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | f2 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | a2 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | bb2 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\n"
+  },
+  {
+   "slot": 7,
+   "name": "jolt",
+   "role": "fill",
+   "bars": 1,
+   "text": "muster 7 1bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .5\nnoten slice  1/16  c-2 c#-2 a#-2 b-2 e-2 f-2 a#-2 a#-2 e-2 e-2 e-2 e-2 c-1 c-1 c-1 c-1\nwerte vel  1/16  . . . . . . . . 70 82 94 106 80 94 110 127\nwerte k3  1/16  .5 . . . . . . . . . . . .514 .542 .569 .597\nspur 2\nnoten kick 36  1/16  x... ..x. .... ....\nwerte vel@kick  1/16  110 . . . . . 96 . . . . . . . . .\nnoten snare 38  1/16  .... .... .... xxxx\nwerte vel@snare  1/16  . . . . . . . . . . . . 78 92 108 124\nspur 3  kit k3 .4 k4 .35 k9 .24 k23 .27 k29 0\nnoten bass  1/16  a1! . a1 . . a2^ a1 . bb1! . bb1 . c2! c2 d2! d2\nspur 4\n"
+  },
+  {
+   "slot": 8,
+   "name": "bare frame",
+   "role": "contrast",
+   "bars": 2,
+   "text": "muster 8 2bar\nspur 1  kit k6 .5 k8 0 k9 1 k13 0 k23 .53\nnoten slice  1/16  c-2 c#-2 d-2 d#-2 e-2 f-2 f#-2 g-2 g#-2 a-2 a#-2 b-2 c-1 c#-1 d-1 d#-1 | e-1 f-1 f#-1 g-1 g#-1 a-1 a#-1 b-1 c0 c#0 c-2 c#-2 e0 f0 g#5 g0\nwerte vel  1/16  110 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .\nbed slice  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 2:2 .\nspur 2\nspur 3  kit k3 .42 k4 .65 k9 .3 k23 .27 k29 .2\nnoten bass  1/16  a1! . . a1 . . a1 . . a1 . . a1 . a2^ a1 | a1! . . a1 . . bb1 . . a1 . . g1 . g1^ a1\nspur 4\nnoten stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . a2 .\nchance stab  1/16  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 60 .\n"
+  }
+ ],
+ "play": "Knobs: acid cutoff (track 3 k9), resonance (k10) and accent (k5) turned slowly over 16 bars; the break filter Base (track 1 k13) gives the low end back to the break or takes it away. Mutes: drop the kick for a broken-beat stretch, drop the break for plain four to the floor, bring it back on the one.",
+ "agent": "64 bars: 3 for 8, 1 for 16 (7 as a turn), 2 for 8, 4 for 4, 5 for 16, then 8 for 8, 4 again and 5; the long break is 6 for 16 bars with 5 directly after it. Ride the acid cutoff in 1 and 2 from .10 to .22 before the build takes it up.",
+ "upgrade": "dub-siren for one call in the break, a second break (tops-172) high passed over the drop, fx-press on the box for the drop, the step shaper on the acid track in pattern 8."
+}

@@ -170,10 +170,12 @@ def test_device_manifest_from_fixture(tmp_path):
 
 
 def test_real_repo_counts():
+    with open(os.path.join(REPO, "djk/tests/zaehlstaende.json"), encoding="utf8") as f:
+        counts = json.load(f)
     m = wc.manifest_modular(os.path.join(REPO, "djk/ui/presets/factory/modular"), os.path.join(REPO, "djk/instruments/modular_dsp/demos"))
-    assert len(m) == 548 and all(e["graph_datei"] for e in m)
+    assert len(m) == counts["modular_presets"] and all(e["graph_datei"] for e in m)
     g = wc.manifest_geraete(os.path.join(REPO, "djk/instruments/modular_dsp/geraete.json"), os.path.join(REPO, "djk/instruments/modular_dsp/demos"))
-    assert len(g) == 138
+    assert len(g) == counts["devices"]
     assert sum(e["weg"] == "skip" for e in g) == 1
 
 

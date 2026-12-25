@@ -10,6 +10,14 @@
 .bankchip.dim { opacity: .5; }
 .bankchip b { color: var(--bg); background: var(--farbe); border-radius: 4px; padding: 0 5px; font-size: 12px; }
 .bankchip .meter { width: 38px; height: 6px; }
+.bankchip [data-bank-typ] { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a screen of the Kontrol S8 shows this place: the side (L, R) on the head of a shown place and on the chip of a hidden one */
+.bankchip[data-s8]::after, .platzkopf[data-s8]::before { content: 'S8 ' attr(data-s8); flex: 0 0 auto; white-space: nowrap; font-size: 9px; font-weight: 800;
+  letter-spacing: .08em; color: var(--bg); background: var(--text); border-radius: 3px; padding: 0 3px; }
+.bankchip[data-s8].dim { opacity: .8; }
+/* a chip held over a field (head, body or strip of the place that would give way) */
+#pult .feld-ziel { outline: 2px dashed var(--text); outline-offset: -2px; }
+.platztausch { flex: 0 0 auto; white-space: nowrap; }   /* look: the key master (.tb .tb-klein) */
 :root { --band-hoehe: 372px; }
 .playerband { grid-row: calc(7 + var(--versatz, 0)); grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) var(--zug) 280px; grid-template-rows: minmax(0, 1fr); gap: 6px; min-height: 0; }
 #loop-player { min-width: 0; overflow: hidden; }
@@ -27,11 +35,14 @@ body.lib-gross:not(.studio) #pult :is(.bankzeile, .playerband) { display: none; 
 /* Short place grid (page_build.js sets .band-flach on #pult): the band gives its height away first. The strip of the loops place lies flat (the knobs in one
    row, the fader beside them), the field rows keep the height their strips need, and only when even that does not fit the grid scrolls down. */
 @media (min-width: 1900px) {
-  body:not(.studio) #pult.band-flach { --band-basis: 142px; --band-hoehe: var(--band-basis); --feld-min: 305px; overflow-x: hidden; overflow-y: auto; }
+  body:not(.studio) #pult.band-flach { --band-basis: 142px; --band-hoehe: calc(var(--band-basis) + var(--band-strip, 0px)); --feld-min: 305px; overflow-x: hidden; overflow-y: auto; }
+  /* STRIP in the flat player of a low screen: the strip row (48 px and its gap) comes on top, the cells keep their rows. A higher screen shows both inside
+     the band, and there the row would take its height from the middle of the mixer. */
+  @media (max-height: 1150px) { body:not(.studio) #pult.band-flach:has(.loopdeck.mit-strip) { --band-strip: 50px; } }
   /* a riser bar in the player takes its height from the scrolling page, not from the cells: folded, open, one open in each half */
-  body:not(.studio) #pult.band-flach:has(.rs-leiste:not([hidden])) { --band-hoehe: calc(var(--band-basis) + 32px); }
-  body:not(.studio) #pult.band-flach:has(.rs-leiste:not([hidden], .zu)) { --band-hoehe: calc(var(--band-basis) + 104px); }
-  body:not(.studio) #pult.band-flach:has(.rs-leiste:not([hidden], .zu) ~ .rs-leiste:not([hidden], .zu)) { --band-hoehe: calc(var(--band-basis) + 208px); }
+  body:not(.studio) #pult.band-flach:has(.rs-leiste:not([hidden])) { --band-hoehe: calc(var(--band-basis) + var(--band-strip, 0px) + 32px); }
+  body:not(.studio) #pult.band-flach:has(.rs-leiste:not([hidden], .zu)) { --band-hoehe: calc(var(--band-basis) + var(--band-strip, 0px) + 104px); }
+  body:not(.studio) #pult.band-flach:has(.rs-leiste:not([hidden], .zu) ~ .rs-leiste:not([hidden], .zu)) { --band-hoehe: calc(var(--band-basis) + var(--band-strip, 0px) + 208px); }
   /* The loop player stays on the screen with the library open: the dock takes what the places and the player leave (at least 140 px). */
   body:not(.studio, .werkbank, .produktion, .tracker, .graph, .lib-gross) { --lib: clamp(140px, calc(100vh - 1100px), 30vh); }
   /* The record control takes two rows where the old export keys took one: the fader gives the difference. */
@@ -54,7 +65,8 @@ body.lib-gross:not(.studio) #pult :is(.bankzeile, .playerband) { display: none; 
   body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .pfl { grid-row: 3; grid-column: 1; }
   body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .fxzuweisung { grid-row: 3; grid-column: 2 / span 2; align-self: stretch; }
   body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .xzuweisung { grid-row: 3; grid-column: 4 / span 2; }
-  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .recctl { grid-row: 4 / span 2; grid-column: 1 / span 5; align-self: start; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .recctl { grid-row: 4 / span 2; grid-column: 1 / span 4; align-self: start; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .snaphalt { grid-row: 4; grid-column: 5; align-self: start; height: 18px; }
   body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .regler.senkrecht { grid-row: 2 / span 3; grid-column: 6; }
   body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .meter.senkrecht { grid-row: 2 / span 3; grid-column: 7; }
   body:not(.studio) #pult.band-flach .playerband .zug:not(.bus) .faderwert { grid-row: 5; grid-column: 6 / span 2; }
@@ -103,10 +115,11 @@ body.lib-gross:not(.studio) #pult :is(.bankzeile, .playerband) { display: none; 
    a row of their own under the band, and the type keys of a head fold to the active one with a menu of the others. */
 .platzwahl-auf { display: none; }
 @media (max-width: 1899px) {
-  html:has(> body:not(.werkbank, .produktion, .tracker, .graph, .lib-gross)) { height: auto; overflow-y: auto; }
-  body:not(.werkbank, .produktion, .tracker, .graph, .lib-gross) { height: auto; min-height: 100%; overflow: visible; --lib: 240px;
+  /* not the Remix window: its plate takes the height of the window, with an automatic height it folded to nothing */
+  html:has(> body:not(.werkbank, .produktion, .tracker, .graph, .lib-gross, .remix-fenster)) { height: auto; overflow-y: auto; }
+  body:not(.werkbank, .produktion, .tracker, .graph, .lib-gross, .remix-fenster) { height: auto; min-height: 100%; overflow: visible; --lib: 240px;
     grid-template-rows: var(--kopf) auto var(--lib); }
-  body.lib-zu:not(.werkbank, .produktion, .tracker, .graph, .lib-gross) { grid-template-rows: var(--kopf) auto var(--lib-zu); }
+  body.lib-zu:not(.werkbank, .produktion, .tracker, .graph, .lib-gross, .remix-fenster) { grid-template-rows: var(--kopf) auto var(--lib-zu); }
   body:not(.studio) #pult { --feld-min: 400px; --feld-max: 400px; --band-hoehe: 548px; }
   body:not(.studio) #pult .playerband { grid-template-columns: minmax(0, 1fr) var(--zug); grid-template-rows: 372px 170px; }
   body:not(.studio) #pult .playerband > .zug { height: 372px; }

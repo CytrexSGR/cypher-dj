@@ -66,9 +66,9 @@ test('the drift pin fails on a table with one inverted skew factor (deliberately
   assert.ok(!nah(1 / RB_DEFS.cutoff.faktor, r.cutoff.faktor), 'an inverted cutoff skew factor would be seen');
 });
 
-test('rb338 mapping: plain → normalised → Def::wert round trip within 1e-4 for all 10 factory presets; defaults equal RB_VORGABE_NORM', () => {
+test('rb338 mapping: plain → normalised → Def::wert round trip within 1e-4 for all factory presets; defaults equal RB_VORGABE_NORM', () => {
   const presets = werk.liste({ herkunft: 'werk', geraet: 'rb338' });
-  assert.equal(presets.length, 10);
+  assert.ok(presets.length >= 13);
   for (const e of presets) {
     const p = werk.lies('werk', 'rb338', e.slug);
     for (const [name, w] of Object.entries(p.werte)) {

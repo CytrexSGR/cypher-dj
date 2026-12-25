@@ -58,7 +58,10 @@ export function bibliothekBereich(ctx: BereichKontext, zugang: ProjZugang, o: Bi
       const g = jetzt.gruppen.find((x) => x.id === r.gruppeId)!;
       const slotNeu = platzVonModul(jetzt, r.gruppeId);
       return { code: 200, j: { gruppe_id: r.gruppeId, name: g.name, ...(slotNeu ? { slot: slotNeu } : {}), rev: jetzt.rev,
-        spuren: j.spuren.length, gruppen: j.gruppen.length, ...(r.audio_fehlt.length ? { audio_fehlt: r.audio_fehlt } : {}), ...(hinweis ? { hinweis } : {}) } };
+        spuren: j.spuren.length, gruppen: j.gruppen.length, ...(r.audio_fehlt.length ? { audio_fehlt: r.audio_fehlt } : {}), ...(hinweis ? { hinweis } : {}),
+        ...(r.modulatoren_weggelassen ? { modulatoren_weggelassen: r.modulatoren_weggelassen } : {}),
+        ...(r.modulatoren_ohne_platz ? { modulatoren_ohne_platz: r.modulatoren_ohne_platz } : {}),
+        ...(r.modulator_ziele_weggelassen ? { modulator_ziele_weggelassen: r.modulator_ziele_weggelassen } : {}) } };
     } catch (e) {
       if (e instanceof EinsetzFehler) throw new ProjFehler(e.code, e.fehler, e.extra);
       if (e instanceof StandFehler) throw new ProjFehler(409, e.grund, { text: e.text, detail: e.detail });

@@ -7,7 +7,8 @@ import { liveAufbau } from './support/live_module.mjs';
 import { maschinenGraphen } from './support/machine_graphs.mjs';
 import { maschinenBereich } from '../areas/live/machine.ts';
 import { alsAntwort } from '../areas/proj/area.ts';
-import { maschineArrangementSchreiben, kurzeArrangementAntwort, KURZ_CLIP_IDS } from '../areas/proj/machine_arrangement.ts';
+import { ProjFehler } from '../areas/proj/session.ts';
+import { maschineArrangementSchreiben, kurzeArrangementAntwort, KURZ_CLIP_IDS, songTempo } from '../areas/proj/machine_arrangement.ts';
 
 const note = (beat, ton) => ({ beat, laenge: 0.5, ton, vel: 100 });
 const vier = (ton = 36) => [0, 1, 2, 3].map((b) => note(b, ton));
@@ -52,6 +53,38 @@ test('arrangement answer kurz: ids and report instead of the whole project, and 
   // an error stays an error
   assert.deepEqual(kurzeArrangementAntwort({ code: 409, j: { fehler: 'rev_veraltet' } }), { code: 409, j: { fehler: 'rev_veraltet' } });
   assert.ok(KURZ_CLIP_IDS > 3);
+});
+
+test('an empty new song takes the tempo the live machine runs at, in the same undo step; a song with material keeps its own and says so', async (t) => {
+  const z = await aufbau(t);
+  assert.equal((await z.bereich.neu({ platz: 2, typ: 'rb338' }, 'andreas')).code, 200);
+  assert.equal((await z.bereich.zelle({ platz: 2, spur: 1, slot: 1, zelle: { name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, noten: vier() } }, 'andreas')).code, 200);
+  z.bereich.ereignis('/uhr', { beat: 0, bpm: 143 });
+  const write = () => maschineArrangementSchreiben(z.zugang, { rev: z.zugang.offen().projekt.rev, quelle: { art: 'live', platz: 2 }, kette: [1] }, 'andreas');
+  assert.equal((await z.s.neu('Empty', 'andreas')).code, 200);
+  const first = await write();
+  assert.equal(first.code, 200, JSON.stringify(first.j));
+  assert.equal(first.j.projekt.tempo_bpm, 143);
+  assert.equal(first.j.bericht.hinweise[0], 'The empty song takes the tempo of the machine, 143 BPM');
+  z.bereich.ereignis('/uhr', { beat: 0, bpm: 130 });
+  const second = await write();
+  assert.equal(second.j.projekt.tempo_bpm, 143, 'the song has material now');
+  assert.equal(second.j.bericht.hinweise[0], 'The machine ran at 130 BPM, the song at 143');
+  for (let i = 0; i < 2; i++) assert.equal((await z.s.umkehr('undo', { rev: z.zugang.offen().projekt.rev }, 'andreas')).code, 200);
+  assert.deepEqual([z.zugang.offen().projekt.tempo_bpm, z.zugang.offen().projekt.spuren.length], [120, 0], 'tempo and tracks go together');
+  const aendern = z.zugang.aendern;   // a deck plays: the studio keeps its tempo, the machine is written all the same
+  z.zugang.aendern = async (d, q) => { if (d.befehle[0].befehl === 'tempo_setzen') throw new ProjFehler(409, 'deck_laeuft'); return aendern(d, q); };
+  const third = await write();
+  assert.deepEqual([third.code, third.j.projekt.tempo_bpm], [200, 120]);
+  assert.equal(third.j.bericht.hinweise[0], 'The song stays at 120 BPM while a deck plays, the machine ran at 130');
+});
+
+test('a song nobody touched but whose tempo was set keeps it, and a box of the workbench only leaves a hint', () => {
+  const song = { tempo_bpm: 120, spuren: [] };
+  assert.deepEqual(songTempo(song, 143, true).take, true);
+  assert.deepEqual(songTempo({ ...song, tempo_bpm: 130 }, 143, true), { take: false, hint: 'The machine ran at 143 BPM, the song at 130' });
+  assert.deepEqual(songTempo(song, 143, false), { take: false, hint: 'The machine ran at 143 BPM, the song at 120' });
+  assert.deepEqual(songTempo({ ...song, tempo_bpm: 142.6 }, 143, true), { take: false, hint: null });
 });
 
 test('clip ids of a long track are cut at KURZ_CLIP_IDS with the count and a flag', () => {

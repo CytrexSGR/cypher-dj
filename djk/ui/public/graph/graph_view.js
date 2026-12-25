@@ -6,6 +6,7 @@ import { pultPlaceIds } from '../pult.js';
 import { graphAblehnung } from '../graph_ablehnung.js';
 import { latenzGrund } from '../effects.js';
 import { esc } from '../util.js';
+import { entryName, deviceName, deviceShort, deviceTip, SHORT_MAX } from '../device_names.js';
 import { knopfSvgText } from '../bedien/button.js';   // the master knob
 
 export const GRAPH_TEXT = {
@@ -115,12 +116,13 @@ function kantenPfad(a, c, boxen, versatz = 0, nr = 0, von = 1, belegt = []) {
 export function waehlerOptionen(platz, graphen) {
   const aktuell = platz.graph ?? '';
   const eintraege = (graphen ?? []).filter((g) => platz.arten.includes(g.art));
-  const namen = eintraege.map((g) => g.name).sort();
+  const namen = eintraege.map((g) => g.name).sort((a, b) => deviceName(a).localeCompare(deviceName(b), 'en'));   // by the title
   if (aktuell && !namen.includes(aktuell)) namen.unshift(aktuell);
   return namen.map((name) => {
     const g = eintraege.find((x) => x.name === name);
     const grund = g && g.art === 'effekt' && name !== aktuell ? latenzGrund(g.latenz, platz.id, platz.latenz_max) : '';
-    return { name, text: grund ? `${name} (${grund})` : name, gesperrt: grund !== '' };
+    const text = g ? entryName(g) : deviceName(name);
+    return { name, text: grund ? `${text} (${grund})` : text, gesperrt: grund !== '' };
   });
 }
 export function svgText(antwort, platzNamen = {}) {
@@ -178,11 +180,11 @@ export function svgText(antwort, platzNamen = {}) {
     let bx = b.x + 8;
     for (const pid of k.platz_ids ?? []) {
       const name = platzNamen[pid] || '';
-      const text = name ? kurz(name, 16) : '+';
+      const text = name ? kurz(deviceShort(name), k.platz_ids.length > 1 ? 16 : SHORT_MAX) : '+';   // one badge under its box has room for the whole title
       const w = Math.max(22, 14 + text.length * 6.2);
       badges.push({ id: pid, graph: name });
       teile.push(`<g class="g-badge ${name ? 'g-voll' : 'g-leer'}" data-platz="${esc(pid)}" data-graph="${esc(name)}">`
-        + `<title>${esc(pid)}${name ? `: ${esc(name)}` : `: ${GRAPH_TEXT.leerPlatz}`}</title>`
+        + `<title>${esc(pid)}${name ? `: ${esc(deviceTip(name))}` : `: ${GRAPH_TEXT.leerPlatz}`}</title>`
         + `<rect x="${bx}" y="${b.y + b.h - 7}" width="${w}" height="17" rx="8.5"/>`
         + `<text x="${bx + w / 2}" y="${b.y + b.h + 5}" text-anchor="middle">${esc(text)}</text></g>`);
       bx += w + 4;
@@ -245,7 +247,7 @@ export function bindeGraph({ wurzel = document.querySelector('#graph'), holeJson
     if (st.ebene === 'modul') p.push({ text: st.container, ebene: 'modul', container: st.container });
     if (st.ebene === 'block') {
       if (st.container) p.push({ text: st.container, ebene: 'modul', container: st.container });
-      p.push({ text: st.graphName || GRAPH_TEXT.leerPlatz, waehler: st.platz });
+      p.push({ text: st.graphName ? deviceName(st.graphName) : GRAPH_TEXT.leerPlatz, waehler: st.platz });
     }
     st.pfad = p;
     zeichnePfad();

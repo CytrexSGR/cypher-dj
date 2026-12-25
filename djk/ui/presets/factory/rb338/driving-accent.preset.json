@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "name": "Driving Accent",
+ "geraet_typ": "instrument",
+ "geraet": "rb338",
+ "werte": {
+  "lautstaerke": 0.93,
+  "tune": 0,
+  "wellenform": false,
+  "cutoff": 620,
+  "resonanz": 0.8,
+  "env_mod": 0.55,
+  "decay": 0.42,
+  "accent": 1.0
+ },
+ "beschreibung": {
+  "art": "lead",
+  "unterart": "acid",
+  "charakter": [
+   "aggressive",
+   "bright",
+   "punchy"
+  ],
+  "genre": [
+   "acid",
+   "tech_house",
+   "techno"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 4,
+  "text": "A half open saw with strong accents that pushes a tech house or techno groove forward."
+ },
+ "tags": [
+  "acid",
+  "accent"
+ ],
+ "notiz": "Level and spectrum compared with the other RB-338 presets by offline render (2026-12-24); not heard by a person yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

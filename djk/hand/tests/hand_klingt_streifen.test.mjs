@@ -1,4 +1,4 @@
-// W31 G6 follow-up: the field `klingt` of a stream write says so when the master is silent and the strip of the place that holds the stream is closed.
+// W31 G6 follow-up: the field `klingt` of a stream write says so when the strip of the place that holds the stream is closed, whatever else the master plays.
 // Same fake page server as hand_strudel_klingt.test.mjs. The wording is the one of `ueberblick` (streifenZuHinweis).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,6 +19,7 @@ const projekt = {
   spuren: [{ art: 'strom', strom: 3, nr: 12, id: 'a', ausgang: { art: 'gruppe', id: 'g-s' } }, { art: 'strom', strom: 9, nr: 14, id: 'b', ausgang: { art: 'gruppe', id: 'g-n' } }],
 };
 const SATZ = (db) => `the master is silent, so this level is not heard: ${streifenZuHinweis('C', 'pad/1', 'strudel', db)}`;
+const OTHERS = (letter, strip, type, db) => `this stream is not heard on the master: ${streifenZuHinweis(letter, strip, type, db)}`;
 
 async function verbinde(t, o) {
   const lage = { uhr: { beat: 100, bpm: 240, naechster_takt: 26 }, regler: { 'erz/3/fader': -6, 'erz/9/fader': -6, ...o.regler }, studio: { stroeme: [] } };
@@ -52,13 +53,20 @@ test('master silent, the strip of the Strudel place at -90 dB: klingt keeps its 
   assert.match(j.klingt.streifen_zu, /regler pad\/1\/fader -8 4/);
 });
 
-test('the strip is open, or the master sounds: no sentence', async (t) => {
+test('the strip is closed while something else is on the master: the sentence names the closed place', async (t) => {
+  const laut = await verbinde(t, { regler: { 'pad/1/fader': -200 }, pegel: { master: kanal(-12), 'spur/12': kanal(-14), 'strom/3': kanal(-8) } });
+  const j = await rufe(laut, { code: 'note("c3")', strom: 3 });
+  assert.equal(j.klingt.pegel_db, -14, 'the level stays as it was');
+  assert.equal(j.klingt.streifen_zu, OTHERS('C', 'pad/1', 'strudel', -200));
+  const ohneMaster = await verbinde(t, { regler: { 'pad/1/fader': -90 }, pegel: { 'spur/12': kanal(-14), 'strom/3': kanal(-8) } });
+  assert.equal((await rufe(ohneMaster, { code: 'note("c3")', strom: 3 })).klingt.streifen_zu, OTHERS('C', 'pad/1', 'strudel', -90), 'the fader says it, with or without a master reading');
+});
+
+test('the strip is open: no sentence, silent master or not', async (t) => {
   const offen = await verbinde(t, { regler: { 'pad/1/fader': -6 }, pegel: { master: kanal(-200), 'spur/12': kanal(-14), 'strom/3': kanal(-8) } });
   assert.deepEqual((await rufe(offen, { code: 'note("c3")', strom: 3 })).klingt, { strom: 3, pegel_db: -14 });
-  const laut = await verbinde(t, { regler: { 'pad/1/fader': -90 }, pegel: { master: kanal(-12), 'spur/12': kanal(-14), 'strom/3': kanal(-8) } });
+  const laut = await verbinde(t, { regler: { 'pad/1/fader': -6 }, pegel: { master: kanal(-12), 'spur/12': kanal(-14), 'strom/3': kanal(-8) } });
   assert.deepEqual((await rufe(laut, { code: 'note("c3")', strom: 3 })).klingt, { strom: 3, pegel_db: -14 });
-  const ohneMaster = await verbinde(t, { regler: { 'pad/1/fader': -90 }, pegel: { 'spur/12': kanal(-14), 'strom/3': kanal(-8) } });
-  assert.ok(!('streifen_zu' in (await rufe(ohneMaster, { code: 'note("c3")', strom: 3 })).klingt), 'no master reading: unknown, not silent');
 });
 
 test('the pure function: a nested group is followed up to its place; a stream in no place says nothing', () => {

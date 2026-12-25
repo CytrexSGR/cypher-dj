@@ -21,9 +21,14 @@ saved boxes of the machines are listed by `maschine boxen`.
   `zufall {platz, spur, slot, seed, modus: noten|akzente|alles}` draws a pattern (RAWLINE and LOWLINE; the same seed gives the same cell),
   `mutiere {platz, spur, slot, seed, staerke?}` changes a fifth of it by default,
   `midi_hinaus` and `midi_herein` carry a cell to a `.mid` file and back (`maschine-midi` folder of the open project).
-- **Free box** (`typ: "frei"`): 1 to 16 tracks, each an RB-338 voice or a Cypher Modular graph, named in order:
-  `maschine {aktion: "neu", platz: 2, typ: "frei", spuren: ["rb338", "bk:takt-stimme"]}`. There is no box editor; a free
-  box is made from the hand or from text.
+- **Free box** (`typ: "frei"`): up to 16 tracks, each an RB-338 voice or a Cypher Modular graph:
+  `maschine {aktion: "neu", platz: 2, typ: "frei", spuren: ["rb338", "bk:synth-poly"]}`, or empty (no `spuren`) and then
+  `satz {platz, satz: "drums-bass-chord" | "acid" | "break" | "jungle"}` or `spur {platz, was: "neu", geraet: "bk:drums-909"}`.
+  `spur {was: "tauschen", spur, geraet}` swaps an instrument and keeps the notes, `was: "weg"` removes a track.
+  While the box plays, a new track joins on the next pass of the playing pattern once it has notes there: no second start.
+  `spur {was: "neu", factory, slices: 32}` with a factory break makes a **break track** (see below). On a polyphonic
+  instrument a note rings for its own length, so a pad holds under a moving line.
+- **Factory boxes:** `werkboxen` (no typ) lists them by genre, `modul {platz, werk: "<id>"}` loads one.
 - Each track holds 16 cells (patterns 1..16). Launching pattern r starts row r on every track at one grid point; a track
   whose slot r is empty stops. The grid is the machine's `raster` (`1/4`, `1/2`, `1`, `takt`, `4takte`, `ende`); a launch
   or stop takes `raster` for itself too.
@@ -45,6 +50,22 @@ saved boxes of the machines are listed by `maschine boxen`.
 5. Open the strip of the machine place yourself, as a ramp
    (`regler deck/1/fader -8 4`; a raise of more than 6 dB without a ramp is refused `nur_rampe`). After it is open: `pegel`, as for every new layer.
 
+## A pattern from a record or a loop
+
+`maschine {aktion: "from_audio", deck: 1}` (or `loop_track` with `cell`, or `live_module: <place>`) hears the drums and answers them as a pattern:
+kick, snare, clap, closed and open hat, ride on 16 steps per bar, with velocity and the shift against the grid, `bars` 1, 2 (default) or 4.
+It takes some seconds and nothing sounds. `to: "machine"` with `platz` writes it into the first empty slot of a drum box there (a free place or
+a track deck gets one; a playing deck or an open strip is refused), then `start` it on the grid; `to: "seq"` writes a muted SEQ pattern; without
+`to` take the `strudel` field of the answer for a stream. A drum box is a free box of six `drums-909` tracks; a TAKT-16 takes no pattern. Compare
+`counts` with what you expect before you play it over the source: a dense mix can lose quiet hats, and with foreign drum sounds open hats are often
+written as closed ones or missed. Where snare and clap hit together only one of them is written. The same as the BEAT key of a deck.
+
+`to: "seq"` also writes the bass line of the source, as the muted pattern `bass` on synth-neuro. `notes.bass` says how many notes, `bass_state`
+says `ok`, `none` (no bass there) or `unsure` (there is one, but its notes cannot be told apart for certain, so nothing was written; a line
+that slides from note to note or changes in every pass ends up there) or `full` (all synth tracks of the studio are in use: the beat was written,
+the bass was not). `bass_unclear` counts single notes left out. Say what was left out,
+listen before you open the row, and do not fill the gaps with invented notes.
+
 ## Sounds of a TAKT-16
 
 A new TAKT-16 plays a drum kit: track 1 kick, 2 second kick, 3 snare, 4 clap, 5 closed hat, 6 open hat, 7 ride, 8 crash,
@@ -60,6 +81,32 @@ plays at its own pitch there.
   sound of one track at a time while people are dancing; a whole `kit` changes everything at once.
 - You have not heard any of these sounds. Say what you changed and let the person judge it.
 
+## Break tracks (free box)
+
+A break is a drum loop of two bars made from the studio's own sounds. A break track cuts it into slices of a sixteenth:
+step n plays slice n, so reordering, repeating and reversing the notes rearranges the break (note n plays slice n, n+64
+backwards).
+
+- `maschine {aktion: "kit"}` answers the list as `breaks`: `factory` (what a track takes), `label`, `bpm`, `genre`, `part`,
+  `feel`, `slices`. Part A and part B of one name belong together, B is the variation: A then B is a phrase of four bars.
+- `spur {platz, was: "neu", factory: "<factory of the entry>", slices: 32}` adds the track with the slices in order;
+  `was: "tauschen"` puts a break on a track that is there and keeps its rhythm; it is cut into slices also without
+  `slices`. On a track that already plays a break of the same slicing only the sound changes (notes, chop, knobs stay); on any
+  other instrument every note takes the slice of its sixteenth step, the break playing again in a longer pattern.
+  `klang {platz, spur, step: 1}` (or `-1`)
+  walks the list while the pattern plays: the notes stay, only the break changes.
+- **Tempo.** Each step starts its own slice, so the break follows the studio tempo by itself. `bpm` is the tempo it was
+  made for; there the slices join. A slice is played once, at its own speed:
+  - **Slower than `bpm`, for example 128 for a break of 170:** each slice ends after 88 ms while its step lasts 117 ms, so
+    there is a hole of about 29 ms after every sixteenth and the break sounds chopped. A longer note does not fill it.
+  - **What helps:** knob `k6` (Repitch), the playback speed of the slices. For studio tempo over break tempo set
+    `wert = 0.5 + log2(tempo / bpm) / 4`; 128 for 170 is `live {platz, spur, param: "k6", wert: 0.40}`. The slices then
+    fill their steps and the break sounds about 5 semitones lower.
+  - **Faster than `bpm`:** each step cuts the end of its slice. A few BPM are not heard as a fault.
+- To keep the pitch at any tempo, play the break in the loop player instead of cutting it: every break is also a loop
+  named `Break <name>` (`loops` lists them, A and B as one loop of four bars). It is stretched, not cut, so it cannot be
+  rearranged step by step.
+
 ## Change a pattern while it plays
 
 - A write onto a machine that plays takes effect at the next pass of that track, never in the middle of one; the answer
@@ -67,11 +114,22 @@ plays at its own pitch there.
   never overwrites what another writer put there.
 - To move on, launch the next pattern (`start {platz, muster: 2}`) instead of rewriting the running one. A chain plays
   patterns in order: `start {platz, kette: [1, 1, 2, 3]}` (until the next `start` or `stopp`).
+- A plan over all places is the run: `maschine {aktion: "run_do", run: {do: "set", line: "A 2x, break 1x, B 3x"}}`, then `run: {do: "go"}`. A part
+  named by a number is that pattern on every machine that has it (`"2x1 1x2"`); other parts are set as `parts: {A: {bars: 8, machines: {"1": 2,
+  "3": 0}, streams: {"2": "<pattern>"}, moves: [{ziel, nach, ab: 7, takte: 2}]}}` or taken from what plays with `run: {do: "keep", part: "A"}`.
+  While it runs: `do: "next" | "again" | "out" | "jump"` (always on a bar line), `maschine {aktion: "run"}` says the part, bars left and what comes
+  next. `end: "hold" | "stop" | "first"`. The human sees it in the head and may have written it himself: read before you set.
+  Once you steer his run, its parts have your rights until his next key: streams he holds are left out, Stop Cypher ends it.
 - `muster {platz, was: "kopieren", muster: 1, nach: 2}` copies a pattern to make a variant; `was: "leeren"` keeps the cell
   and its length, so a playing pattern goes on silently.
 - A knob turned at once or as a ramp over bars: `live {platz, spur, param, wert, takte?}` (no project write, no undo step).
   `fill {platz, an: 1}` plays the fill variant until `an: 0`.
 
+- **LIFE: let the pattern live instead of rewriting it.** `life {platz, amount: 25}` (0..100 %) varies what the machine plays, pass by pass, while the stored patterns stay as written; `every: 1|2|4|8` sets how often a new variation comes, `off: [1]` keeps tracks still, `seed` draws other variations. Drums keep kick, backbeat and the offbeat hat below 60, bass and acid lines keep root and rhythm, sliced breaks swap slices of the same kind, chords only turn their inversion. Start at 15 to 30: there it is mostly accent, slide, ghosts and velocity, rarely another pitch. `life {platz}` alone answers which steps differ per variation. Liked what just played? `keep {platz}` writes it into the pattern (one undo step) and that pattern then plays as written until you set `life` again, for example `life {platz, amount: 25}`; `next: true` keeps it into the next free pattern and lets the playing one live on. Pressed within the first beat of a pass it means the pass before. `again {platz, an: 1}` repeats the present variation until `an: 0`. The variations follow the song position, so chains and restarts do not start over (patterns with `1:2`-style conditions or chance do).
+- **GROOVE: the feel of one loop on another.** `befehle {platz, befehle: [{befehl: "maschine_aendern", groove: {name: "shuffle", amount: 60}}]}`: timing
+  and accents on hats, snare, percussion and ghost notes of the drum, percussion and sample tracks; kick, bass, 303, synths and written patterns stay, amount 0 is the original. Names: straight, light-swing, shuffle,
+  pushed-hats, late-clap, rolling-conga, broken-2step, dub-steppers. `{from: track id}` takes the feel of a written track of the machine, `{hits}` the
+  voices that `/pattern/from_audio` answers for a loop. Change the amount, not the pattern, and let the human hear it.
 - Whole-machine settings in one undo step: `befehle {platz, befehle: [{befehl: "maschine_aendern", raster, swing 50..80, perform, laenge_steps 2..128 | null}, {befehl: "maschine_zelle_setzen", spur_id, slot, zelle}, {befehl: "maschine_noten_setzen", spur_id, slot, weg, dazu}], label?}`.
 - Record a take: `aufnahme {platz, spur, an: 1}` arms a unit, `note {platz, spur, ton, vel}` plays one note through it while it runs (quantised into the playing cell, one undo step per pass), `aufnahme_zurueck` takes the newest pass back.
 
@@ -115,6 +173,19 @@ The page offers the pattern length as a choice of 4, 8, 16 or 32 steps (RAWLINE 
 
 The MK2 controller pads play the focused groovebox (RAWLINE too): the focus is the human's, no tool sets it, and `geraete_lage` only reads the inputs. Before you say "play the pads", ask which machine has the focus.
 
+## Room and pumping: rev and duck
+
+- `kanal {platz, ziel: n, duck: 0.6}` pumps track n with the kick of the same machine (0.3 is a breath, 0.6 the usual techno swell,
+  1 nearly closes it on the hit). The key is read before its fader: muting the kick keeps the pumping, so take `duck` down too for a
+  break that should open up. A muted track with its own steps is a ghost kick: give it the key with `kanal {platz, ziel: "master",
+  duck_from: n}`. `duck_release` stays 0 (the tempo) unless the tail must be tighter or longer. A LOWLINE or RAWLINE has one track
+  and no duck. All of this holds in the machine. + MACHINE writes a muted key as an audible track, and a key muted in the song keys
+  nothing: hide it there with its fader.
+- `kanal {platz, ziel: n, rev: -18}` sends track n into the hall of the machine; `ziel: "master"` with `rev` (level), `rev_decay`,
+  `rev_lowcut`, `rev_highcut` shapes it. Keep kick and bass dry; clap, ride and percussion take room. The first send of a machine
+  costs one of the eight returns and is a playback load (between phrases); a send ride afterwards is not.
+- What was not written is in `abgelehnt` and `text`, at the front of the receipt every write answers; say that sentence to the human.
+
 ## Mute a track, stop without touching the rest
 
 - Mute one unit: `kanal {platz, ziel: <unit 1..16>, mute: true}`; `mute: false` brings it back. `ziel: "master"` is the master
@@ -127,6 +198,12 @@ The MK2 controller pads play the focused groovebox (RAWLINE too): the focus is t
 - The page's STOP key in a workbench module ends the transport and the machine of the module (place 1) together; the transport
   stop alone (`proj_transport`) does not end a machine run, it is a launcher cell.
 - Stop Cypher blocks every write (`ki_gestoppt`).
+
+## The player's hands on the Maschine MK2
+
+The player can play the machine from the MK2 while you write patterns: drums, a keyboard in the studio key, slices, note repeat.
+He also mutes and solos tracks from it (the same strip mute as `kanal`), so read the machine before you assume a track sounds, and do
+not undo a mute he set. What he records with REC lands in the pattern that plays; ERASE takes hits out of it.
 
 ## Scenes hold the machines
 

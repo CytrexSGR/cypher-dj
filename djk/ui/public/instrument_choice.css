@@ -17,6 +17,7 @@
 .iw-zeile.aktuell .iw-name { color: var(--a); font-weight: 600; }
 .iw-zeile.iw-verborgen { opacity: .55; }
 .iw-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iw-name.iw-umbruch { white-space: normal; }   /* rows with a description of their own (breaks: name, tempo, feel) show it whole */
 .iw-stern, .iw-stern-platz { flex: 0 0 24px; width: 24px; }
 .iw-stern { padding: 0; border: 0; background: transparent; color: var(--dim); font-size: 15px; line-height: 1; }
 .iw-stern.an { color: var(--warn); }

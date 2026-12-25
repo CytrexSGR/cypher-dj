@@ -118,7 +118,7 @@ function technoBass(): VorlagenNote[] {
 }
 
 export const WERKBANK_VORLAGEN: readonly WerkbankVorlage[] = [{
-  id: 'techno-130-start', name: 'Techno 130 · Start', text: 'Drums 909 and Bass Banddrive, 4 bars, 130 BPM',
+  id: 'techno-130-start', name: 'Techno 130 · Start', text: 'Drums 909 and Band Drive Bass, 4 bars, 130 BPM',
   tempo_bpm: 130, takte: 4,
   spuren: [
     { name: 'Drums', geraet: bkGeraet('drums-909'), noten: technoTrommeln() },

@@ -12,6 +12,12 @@ const NACHFUELLUNG = { schreiben: 2 / 1000, zerstoerend: 1 / 20000 } as const;
 const MAX_AUFRUFE = 256;
 const MAX_SCHLUESSEL = 100;
 
+/** A tool that only makes sound stop. Its turn never waits and costs nothing: a stop is asked for because something plays that must not. The two tools
+ *  that stop sound by emptying a place or reopening the project change more than the sound and stay in the destructive bucket. */
+const CHANGES_MORE = new Set(['modul_leeren', 'proj_version_zurueck']);
+const onlyStops = (tool: string, aktion: string | null): boolean =>
+  tool === 'spur_stopp' || (!CHANGES_MORE.has(tool) && klasseVon(tool, aktion)?.art === 'stoppt_klang');
+
 export function eimerRegel(jetzt: () => number = Date.now): HandRegel {
   const alle = new Map<string, Schluessel>();
 
@@ -30,6 +36,7 @@ export function eimerRegel(jetzt: () => number = Date.now): HandRegel {
 
   return (q: HandAnfrage) => {
     if (!q.wer || q.methode === 'GET' || q.methode === 'HEAD' || q.pfad === '/abbruch') return null;
+    if (q.werkzeug && onlyStops(q.werkzeug, q.aktion)) return null;
     // a call without a known tool (a script's raw curl) is rate-limited as a write: the destructive bucket (3 per 20 s) is for
     // calls the tool table names destructive, else a live script that POSTs /spur every bar would stall
     const art = (q.werkzeug ? klasseVon(q.werkzeug, q.aktion) : null) === null ? 'schreiben' : noetigeStufe(q);

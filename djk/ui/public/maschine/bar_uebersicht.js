@@ -20,9 +20,10 @@ import { baueGitter } from './gross_gitter.js';
 import { fensterVon, spaltenFuer, seiteZuSchritt, seitenImFenster, trigZelle, laengeMax } from './gross_sequenz.js';
 import { geisterSchritte, baueEinzaehler } from './recording_leiste.js';
 import { neuerMusterVerlauf, verlaufSchluessel } from './pattern_history.js';
+import { rowLabel } from './tracks_field.js';
 
 const zelleSchritte = (z) => euklidSchritte(z);   // the steps of the cell at its own step, 2..128
-const KOPF_PX = 64;
+const KOPF_PX = 72;
 
 export function baueTaktUebersicht(slot, ctx, opt) {
   let zu = false, fest = null, gitter = null, gitterKey = '', fenster = { ab: 0, n: 16 }, breite = 0, abo = null, offen = 0;
@@ -56,6 +57,14 @@ export function baueTaktUebersicht(slot, ctx, opt) {
     return projektZelle(nr);
   }
 
+  // the new trig of step i on track nr: the selected track's TRIG defaults; a drum kit starts with its kick, a break track plays the slice of its place
+  function stepVorgabe(nr, i) {
+    const face = spuren()[nr - 1]?.face, v = opt.vorgabe?.(nr) ?? {};
+    if (face?.kind === 'slice') return { ...v, ton: i % face.slices };
+    if (face?.kind === 'drum' && v.ton === undefined) return { ...v, ton: (face.lanes.find((l) => l.ton === 36) ?? face.lanes[0]).ton };
+    return v;
+  }
+
   // ---------- writing: the same edit as the face (setzeTrig on the cell of the track, the whole cell once) ----------
   function schalte(nr, i) {
     const z = zelleVon(nr) ?? { name: `P${slotVon(nr)}`, farbe: slotVon(nr) - 1, art: 'midi', laenge_beats: 4, noten: [] };
@@ -66,7 +75,7 @@ export function baueTaktUebersicht(slot, ctx, opt) {
     let neu;
     if (trigs[i]) neu = setzeTrig(z, i, null);
     else {
-      const v = { ...trigVorgabe(z), ...(opt.vorgabe?.(nr) ?? {}) };
+      const v = { ...trigVorgabe(z), ...stepVorgabe(nr, i) };
       const felder = {};
       for (const k of ['chance', 'bed', 'retrig']) if (v[k] !== undefined) felder[k] = v[k];
       neu = setzeTrig(z, i, felder, { ton: v.ton, vel: v.vel, laenge: v.laenge });
@@ -103,12 +112,12 @@ export function baueTaktUebersicht(slot, ctx, opt) {
     fenster = fensterVon({ bereich, laenge: L, lauf: lichtFenster(), fest, sb });
     const spalten = spaltenFuer({ n: fenster.n, breite: breite || 900, kopf: KOPF_PX, sb });
     const spannen = sp.map((_, i) => spanneVon(i + 1, sb));
-    const key = [sp.map((s, i) => `${s.name ?? i}:${s.sample ?? ''}`).join(','), fenster.ab, fenster.n, spalten, bereich, sb, spannen.join('')].join('/');
+    const key = [sp.map((s, i) => `${s.name ?? i}:${s.sample ?? ''}:${s.label ?? ''}`).join(','), fenster.ab, fenster.n, spalten, bereich, sb, spannen.join('')].join('/');
     if (gitter && key === gitterKey) return;
     gitter?.schliesse();
     gitterKey = key;
     gitter = baueGitter(gitterSlot, {
-      zeilen: sp.map((s, i) => ({ kopf: `T${i + 1}`, titel: s.sample || s.name || `Track ${i + 1}`, beiKopf: () => opt.waehle(i + 1), spanne: spannen[i], sb: schrittBeats(zelleVon(i + 1)) })),
+      zeilen: sp.map((s, i) => ({ kopf: rowLabel(s, i + 1), titel: s.sample || s.name || `Track ${i + 1}`, beiKopf: () => opt.waehle(i + 1), spanne: spannen[i], sb: schrittBeats(zelleVon(i + 1)) })),
       fenster, spalten, sb, dicht: sp.length > 16, beiZelle: (zi, s) => schalte(zi + 1, s),
     });
   }

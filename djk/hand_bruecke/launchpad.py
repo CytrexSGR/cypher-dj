@@ -459,7 +459,8 @@ def lauf(stop, log, geraet=None, hole=hole_stand, schreibe=schreibe_text, takt=N
             if jetzt >= vorn_um:
                 vorn_um = jetzt + 0.25
                 try:
-                    m.setze_vorn(vorn())
+                    for pfad, koerper in m.setze_vorn(vorn()):
+                        schicke(pfad, koerper)
                 except (OSError, ValueError):
                     pass   # page server away: keep the mode
             zeigt = spieler is not None and p.zeigt(ansicht() == "studio", m.aktiv())

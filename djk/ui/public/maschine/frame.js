@@ -1,5 +1,6 @@
 // Machine frame (DOM): the compact frame of a DJ place. Nodes are built once and updated in place.
 import { el } from '../page_state.js';
+import { cueAn, cueKlick, cueMarke, cueTaste } from '../cue.js';
 import { RASTER_M, bearbeitMuster } from './model.js';
 import { knopf as drehknopf } from '../session/strip.js';
 import { baueKanal } from './channel.js';
@@ -12,6 +13,8 @@ import { baueDeckKnoepfe } from './deck_knoepfe.js';
 import { createScope } from '../scope/view.js';
 import { placeWave } from '../scope/machine_wave.js';
 import { pultPlaceIds } from '../pult.js';
+import { baueLife } from './life.js';
+import { baueGroove } from './groove.js';
 
 const EINHEIT_KNOEPFE = [['cutoff', 'CUTOFF'], ['resonanz', 'RESO'], ['env_mod', 'ENV MOD'], ['decay', 'DECAY']];   // live keys of a 303 unit
 const KNOPF_MITTE = 0.5;
@@ -46,7 +49,10 @@ export function baueRahmen(wurzel, platz, opt = {}) {
   if (kompakt) gross.addEventListener('click', () => grossHaken?.(platz, wurzel));
   const ketteKopf = el('span', 'ma-kette');   // compact frame: the running machine chain as text
   ketteKopf.hidden = true;
-  kopf.append(buchstabe, wort, gruppe, ketteKopf, gross);
+  kopf.append(buchstabe, wort, gruppe, ketteKopf);
+  const mitCue = opt.cue !== false;   // the CUE key of this place, the face keys follow it; a workbench module has no place to preview
+  if (mitCue) kopf.append(cueTaste(`maschine:${platz}`));
+  kopf.append(gross);
   // live picture of the sum of the place (scope/view.js); only where the caller names the ring channel (a workbench module has none)
   const scope = opt.scopeChannel ? createScope(kopf) : null;
   if (scope) kopf.insertBefore?.(scope.node, ketteKopf);
@@ -64,9 +70,9 @@ export function baueRahmen(wurzel, platz, opt = {}) {
   const kopie = kompakt ? null : baueMusterTasten({ klasse: 'ma-kopie tb', beiAn: () => kette?.escape(), beiAenderung: () => geaendert(),
     // the cells the row write replaces go into the pattern history first (opt.merkeMuster, gross.js), so UNDO of a housing takes a row COPY / CLEAR back
     sende: async (daten) => {
-      const weg = opt.merkeMuster?.(daten) ?? null;
+      const beantwortet = opt.merkeMuster?.(daten) ?? null;
       const r = await sende('/maschine/muster', { platz, ...daten });
-      if (weg && !r?.ok) weg();
+      beantwortet?.(r);
       return r;
     }, markiere: (r) => muster?.forEach((b, i) => b.classList.toggle('quelle', r === i + 1)) });
   kopie?.leeren.classList.add('tb-gefahr');
@@ -78,9 +84,13 @@ export function baueRahmen(wurzel, platz, opt = {}) {
       if (kopie?.nimm(r) || kette?.nimm(r)) return;
       const zustand = ansicht?.muster?.[i]?.zustand ?? 'leer';
       seite.gewaehlt = r;
-      if (!e?.shiftKey && zustand !== 'leer') sende('/maschine/start', { platz, muster: r });
+      if (!e?.shiftKey && zustand !== 'leer') {
+        if (mitCue && cueAn(`maschine:${platz}`)) cueKlick({ maschine: { platz, muster: r } });
+        else sende('/maschine/start', { platz, muster: r });
+      }
       geaendert();
     });
+    if (mitCue) cueMarke(b, { maschine: { platz, muster: r } });
     bank.append(b);
     return b;
   });
@@ -125,8 +135,19 @@ export function baueRahmen(wurzel, platz, opt = {}) {
     });
   }
   wurzel.append(kopf);
+  // LIFE and KEEP, under the head of every machine (compact, pop-up and workbench)
+  const life = baueLife(platz, { sende, melde: opt.melde, beat: () => opt.beat?.() ?? null, muster: () => (ansicht ? bearbeit() : 1) });
+  // GROOVE (groove.js): at the end of the LIFE row, so the head keeps its height
+  const groove = baueGroove(platz, { sende });
+  life.knoten.append(groove.knoten);
+  wurzel.append(life.knoten);
   if (wave) wurzel.append(wave.box);
   wurzel.append(bank, steuer);
+  // a compact place in a low window (1920 x 1080): LIFE stands at the end of the transport row, so the pattern below keeps its height
+  const low = kompakt ? globalThis.matchMedia?.('(max-height: 1150px)') : null;
+  const placeLife = () => { if (low.matches) steuer.append(life.knoten); else kopf.after(life.knoten); };
+  if (low?.matches) placeLife();
+  low?.addEventListener?.('change', placeLife);
 
   // compact frame of an RB-338: one row per unit with its playing slot, MUTE and MIX (the strip, /maschine/kanal) and four live knobs (/maschine/live)
   const einheitenBox = el('div', 'ma-einheiten');
@@ -222,6 +243,8 @@ export function baueRahmen(wurzel, platz, opt = {}) {
     kopf.dataset.ctlSpuren = a.spuren.map((s) => s.spur_id).filter((id) => typeof id === 'string' && id !== '').join(' ');   // the CTL mark finds the head by track id
     ketteKopf.textContent = ketteText(a.kette); ketteKopf.hidden = !kompakt || !ketteKopf.textContent;
     kette?.zeichne(); kopie?.zeichne();
+    life.zeichne(a);
+    groove.zeichne(a);
     gross.hidden = !kompakt || !grossHaken || !a.da;
     scope?.set(a.da ? opt.scopeChannel : null);
     wave?.set(a.da);

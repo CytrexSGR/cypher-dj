@@ -212,6 +212,9 @@ beat; `kopie` is the loop copy (0 without a loop); `quell_s` is the source secon
 marks a segment of `tonarten` or `akkorde` that started before the copy and is carried to its start). Details that readers rely on:
 
 - Single-value kinds (`stimmung`, `lautheit`, `kurve`, `groove`) come once, with `beat = start_beat` of the clip, `kopie: 0` and **no** `quell_s`.
+- Entries of `takte`, `tonarten` and `akkorde` also carry `stueck_von_s` and `stueck_bis_s`, the source range a correction piece for this entry
+  replaces: from its `s` (0 for the source's first entry) to the `s` of the source's next entry (1e9 for the last). They come from the whole
+  source, not from the entries shown; they are view fields and never part of a piece.
 - Quarter kinds (`takte`, `tonarten`, `akkorde`, `abschnitte`) without a usable source `tempo` are still placed, by `s`, keep their stored
   `viertel`, and the kind carries `grund: 'tempo_fehlt'`.
 - `beats` entries also carry `viertel` (the quarter of the source's tempo map at the entry's `s`) when the source has a tempo map; the lane

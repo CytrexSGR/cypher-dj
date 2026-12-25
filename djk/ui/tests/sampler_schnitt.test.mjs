@@ -150,6 +150,7 @@ for (const v of [100, -100, 0, 22500]) {
 
 test('standardZahl and the explicit counts', () => {
   assert.deepEqual([1, 2, 4, 8, 16, 32, 6].map(standardZahl), [4, 8, 16, 32, 64, 64, 24]);
+  assert.deepEqual([10.125, 20.125, 71].map(standardZahl), [64, 64, 64], 'a file of any length gets a default grid');
   const d = neueDirs();
   schreibeLoop(d, 'l4', 4);
   const q = { art: 'loop', ref: 'l4' };

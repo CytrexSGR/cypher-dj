@@ -32,7 +32,7 @@ const kopieEnde = (cl) => cl.start_beat + (cl.loop_beats ?? cl.laenge_beats);
 export const SCHLEIFENKOPIE = 'This row lies in a repeated loop copy: edit the first copy';
 
 // the first MIDI clip of the track whose time covers a beat; { clip } or { fehler }
-function clipUeber(spur, abs) {
+export function clipUeber(spur, abs) {
   const clip = spur.clips.find((c) => c.art === 'midi' && c.start_beat <= abs + EPS && abs < c.start_beat + c.laenge_beats - EPS);
   if (!clip) return null;
   if (clip.loop_beats != null && abs - clip.start_beat >= clip.loop_beats - EPS) return fehler(SCHLEIFENKOPIE);
@@ -244,7 +244,7 @@ function knopfEntfernen(k, knopf) {
 // --- effect commands -----------------------------------------------------------------------------------------------------------------------
 // the stored entries (first copy of a clip) that the projection shows in the cell of the row and effect column: [{ clip, e }]; an entry off the row
 // line of the current LPB belongs to the row that holds it
-function fxImFeld(k, spalte) {
+export function fxImFeld(k, spalte) {
   const aus = [];
   for (const clip of k.spur.clips) {
     if (clip.art !== 'midi' || !Array.isArray(clip.fx)) continue;
@@ -257,12 +257,12 @@ function fxImFeld(k, spalte) {
   return aus;
 }
 // fx_setzen commands per clip: entries = [{ clip, eintrag }]
-function fxBefehle(eintraege) {
+export function fxBefehle(eintraege) {
   const je = new Map();
   for (const { clip, eintrag } of eintraege) { if (!je.has(clip.id)) je.set(clip.id, []); je.get(clip.id).push(eintrag); }
   return [...je].map(([clip_id, l]) => ({ befehl: 'fx_setzen', clip_id, eintraege: l }));
 }
-const fxLoeschen = (liste) => liste.map(({ clip, e }) => ({ clip, eintrag: { beat: e.beat, spalte: e.spalte, code: null } }));
+export const fxLoeschen = (liste) =>liste.map(({ clip, e }) => ({ clip, eintrag: { beat: e.beat, spalte: e.spalte, code: null } }));
 const hex2 = (w) => w.toString(16).toUpperCase().padStart(2, '0');
 
 // code: a mnemonic of FX_CODES and wert 0..255, or code null (remove the entries of the cell). ort.fxspalte is the effect column 0..3.

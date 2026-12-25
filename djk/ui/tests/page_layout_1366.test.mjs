@@ -119,6 +119,10 @@ test('Review 4 (M7): the track deck row LOOP -> 1 2 3 4 is gone, so are its narr
   assert.doesNotMatch(style, /#pult \.cuewahl \.nachbox/);
 });
 
+test('the deck loop row wraps inside a narrow deck: with IN and OUT it is wider than the deck at 1366 and SAVE was cut off', () => {
+  assert.match(style, /\n\.loopreihe \{ flex-wrap: wrap; row-gap: 4px; \}/);
+});
+
 test('Review 2: the preset name key is at least 20 px high (it was 19.6 px and shows in the low dock now)', () => {
   assert.match(lies('presets.css'), /\.preset-name \{[^}]*min-height: 20px;/);
 });

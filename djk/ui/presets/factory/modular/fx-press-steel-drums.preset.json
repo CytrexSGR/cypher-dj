@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "name": "Press / Steel Drums",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-press",
+ "werte": {
+  "knob1": 0.7,
+  "knob2": 1.0,
+  "knob3": 0.5,
+  "knob4": 0.4167,
+  "knob5": 0.5,
+  "knob6": 0.6,
+  "knob7": 1.0,
+  "knob8": 0.4286,
+  "knob9": 0.5,
+  "knob10": 0.5,
+  "knob11": 0.4,
+  "knob12": 0.5
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "distortion",
+  "charakter": [
+   "dirty",
+   "punchy",
+   "tight"
+  ],
+  "genre": [
+   "schranz",
+   "hard_techno"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 5,
+  "text": "The plain schranz wall on a drum bus: driven, dense and pumping on every quarter, the kick below stays clean."
+ },
+ "tags": [
+  "fx-press"
+ ],
+ "notiz": "Measured by offline render with drum machines at 132, 145 and 170 BPM (2026-12-23); not heard by a person yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

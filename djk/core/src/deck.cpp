@@ -194,6 +194,24 @@ void Deck::tausche(int64_t s, const Material* neu) noexcept {
   kl_ereignis(s);
 }
 
+void Deck::tausche_gleich(int64_t s, const Material* neu) noexcept {
+  if (!m_ || !neu || neu == m_) return;
+  const Material* old = m_;
+  m_ = neu;
+  if (alt_m_ == old) alt_m_ = neu;  // a running blend reads the same signal from neu
+  zurueck(old);                     // handed back once no lent band points at it
+  kl_swap_band(s, old);
+}
+
+bool Deck::tausch_gleich_frei() const noexcept {
+  if (scrub_an_ || !rueck_frei()) return false;
+  if (!kl_bereit()) return true;
+  if (kl_plan_.aktiv || kl_vor_ || kl_wplan_.aktiv || kl_gegen_.aktiv || kl_swap_.active) return false;
+  if (kl_offen_ != KlOffen::NICHTS || kl_leihe_.belegt() >= DECK_KEYLOCK_BAENDER) return false;
+  const uint32_t e = kl_les_.epoche();  // a ring is wanted: its epoch is confirmed and the one the stretcher runs
+  return kl_les_.ist_leer() || (e != EPOCHE_KEINE && kl_->quittiert_e() == e && kl_->epoche() == e);
+}
+
 void Deck::lade(const Material* m, int64_t s) noexcept {
   const Material* alt = m_;
   scrub_ab();
@@ -476,6 +494,7 @@ void Deck::block(int64_t s, int n, float* l, float* r, int vl_off) noexcept {
       kl_einfrieren(s);
       kl_les_.unterlauf(s);
     }
+    if (kl_swap_.active) kl_swap_care(s);
     if (kl_wplan_.aktiv || kl_gegen_.aktiv || kl_n_frei_ > 0) kl_wplan_pflege(s);  // Keylock 6b
 #ifdef CYPHERDJ_PRUEF_GEN
     // Plan 3.6 (L): der Leser hält ein Band, dessen Platz seit der Übergabe freigegeben oder neu verliehen wurde

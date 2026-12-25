@@ -49,7 +49,7 @@ export function katalogQuelle(this: ProjSitzung, sha: string): { pfad: string; n
 }
 
 // storage layout A5: a removable source is copied into the project folder in the background; once after open, once after a change that
-// adds or replaces an audio clip. The collector drops a second report for the same folder while one waits.
+// adds or replaces an audio clip. Reports for a folder whose job waits go into that job, with the newest state.
 export function meldeEinsammeln(this: ProjSitzung, o: Offen): void {
   // fixed slug: a project switch while the job waits must not change the lookup
   const projektOrdner = path.resolve(this.projekte.wurzelPfad, o.slug);

@@ -147,6 +147,12 @@ void Kern::device_zyklus(const Karte& k, int64_t n0, int n) noexcept {
   }
 }
 
+void Kern::ext_zyklus(const Karte& k, int64_t n0, int n) noexcept {
+  arr_->ext_vorschau_leeren();
+  sw_->wartende([&](int regler, double beat, float nach) { arr_->ext_vorschau(regler, beat, nach); });
+  for (auto& s : arr_ext_) s->zyklus_ende(k, n0, n, midi_aus_[s->port() - 1]);
+}
+
 void Kern::device_hoeren(int64_t s0, int m) noexcept {
   if (probe_.state == DeviceProbe::idle) return;
   const int k = probe_.paar - 1;

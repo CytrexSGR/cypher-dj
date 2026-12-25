@@ -871,6 +871,37 @@ void fall21_pegel(int modus) {
 
 }  // namespace
 
+// A tempo change under a sounding keylock pass makes ONE successor: at no sample more than the loop's own level sounds. A second change right after the
+// first (the successor not yet started) does not start the sounding pass a second time.
+void fall22_nachfolger(bool zweimal) {
+  ++g_faelle;
+  auto src = Audio::gleich(FPB125 * 4, 0.5f);
+  Lauf x;
+  x.t.laden(bauen({zelle(*src, 4.0)}));
+  PRUEF(x.t.arr.launch_start(ID, 1, 8.0, 0.0, 1, false) == LaunchGrund::ok);
+  x.bis(static_cast<int64_t>(x.t.k.sample_at(9.0)));
+  const int64_t s0 = x.t.s;
+  PRUEF(x.t.k.rampe(x.t.k.beat_at(static_cast<double>(s0)) + 0.001, 140.0, 0.01));
+  ++x.t.gen;
+  if (zweimal) {
+    x.bis(s0 + 2 * x.t.n);
+    PRUEF(x.t.s - s0 < cdj::ARR_WARP_FRIST);
+    PRUEF(x.t.k.rampe(x.t.k.beat_at(static_cast<double>(x.t.s)) + 0.001, 141.0, 0.01));
+    ++x.t.gen;
+  }
+  x.bis(static_cast<int64_t>(x.t.k.sample_at(15.0)));
+  float hoechst = 0.0f;
+  int64_t wo = 0;
+  for (int64_t i = s0; i < static_cast<int64_t>(x.bus.size()); ++i)
+    if (std::fabs(x.at(i)) > hoechst) {
+      hoechst = std::fabs(x.at(i));
+      wo = i - s0;
+    }
+  std::printf("Fall 22 (%s): largest sample after the change %.3f (loop 0.500), %lld samples after it\n", zweimal ? "two tempo changes" : "one tempo change", hoechst,
+              static_cast<long long>(wo));
+  PRUEF(hoechst < 0.58f);
+}
+
 int main() {
   fall1();
   fall2();
@@ -895,8 +926,10 @@ int main() {
   fall21_pegel(0);
   fall19_blende();
   fall20_faeden_karte();
+  fall22_nachfolger(false);
+  fall22_nachfolger(true);
   std::printf("test_arr_launcher_warp: %d cases executed\n", g_faelle);
-  PRUEF(g_faelle == 23);   // 1, 2, 3, 4, 5 (two runs), 6, 7, 8, 9, 10, 11, 12 to 19, 20
+  PRUEF(g_faelle == 25);   // 1, 2, 3, 4, 5 (two runs), 6, 7, 8, 9, 10, 11, 12 to 19, 20, 21 (two runs), 22 (two runs)
   PRUEF_ENDE();
 }
 

@@ -136,3 +136,46 @@ test('binder: opens with the sources, writes one POST with the chain, shows the 
   assert.match(sel('ma-fehler').textContent, /^The chain is empty/);
   delete globalThis.document;
 });
+
+test('sketch: body without position and group; the report names form, sections and moves', () => {
+  const box = { art: 'modul', slug: 'b', name: 'Box' };
+  assert.deepEqual(arrangementKoerper({ rev: 3, quelle: box, modus: 'sketch', form: 'club', minutes: 6, abBeat: 8, gruppeId: 'g1' }),
+    { rev: 3, quelle: { art: 'modul', slug: 'b' }, form: 'club', minutes: 6 });
+  const r = berichtZeilen({ form: 'club', form_name: 'Club techno', gruppe_name: 'Box', bars: 192, spuren: [{ name: 'T1', clips: 9, verbunde: 2 }], stumm: [],
+    sections: [{ name: 'INTRO', bar: 1, bars: 16 }, { name: 'DROP', bar: 17, bars: 32 }], moves: ['filter on T5'], hinweise: ['x'], beats: 768 });
+  assert.equal(r.zeile, 'Sketch "Club techno" in group "Box": 192 bars, 1 track (one undo step)');
+  assert.deepEqual(r.hinweise, ['INTRO 16, DROP 32', 'Moves: filter on T5', 'x']);
+});
+
+test('binder: the SKETCH key takes the form that suits the box and writes box, form and length', async () => {
+  const { mk, alle } = fakeDom();
+  const posts = [], sektion = [];
+  globalThis.document = { createElement: (t) => { const e = mk(t); sektion.push(e); return e; } };
+  const st = { slug: 'p', projekt: { rev: 2, taktart: [4, 4], gruppen: [] } };
+  const ctx = {
+    st, $: () => mk('x'), beimProjekt: [], schreiber: { leerWarten: async () => {} }, ladeAktuell() {}, fehlerText, melde() {},
+    holeGet: async () => ({ status: 200, j: { quellen: [{ art: 'modul', slug: 'b', typ: 'frei', name: 'Box', muster: [1], form: 'schranz' }],
+      forms: [{ id: 'club', name: 'Club techno' }, { id: 'schranz', name: 'Schranz' }], minutes: [4, 6, 7] } }),
+    holeJson: async (w, k) => { posts.push([w, k]); return { status: 200, j: { rev: 3 } }; },
+  };
+  bindeMaschineArrangement(ctx);
+  ctx.beimProjekt[0]();
+  const knopf = sektion.find((e) => e.dataset.p === 'ma-sketch');
+  const dialog = sektion.find((e) => e.dataset.p === 'ma-dialog');
+  assert.equal(knopf.disabled, false);
+  await knopf.listeners.click[0]();
+  const sel = (p) => alle(dialog, (e) => e.dataset.p === p)[0];
+  assert.equal(sel('ma-form').value, 'schranz');
+  assert.equal(sel('ma-pos'), undefined, 'a sketch asks for no position');
+  sel('ma-min-7').listeners.click[0]();
+  await sel('ma-los').listeners.click[0]();
+  assert.deepEqual(posts, [['/proj/maschine_arrangement', { rev: 2, quelle: { art: 'modul', slug: 'b' }, form: 'schranz', minutes: 7 }]]);
+  assert.equal(dialog.hidden, true);
+  delete globalThis.document;
+});
+
+test('the source list says the box type in English', async () => {
+  const { quellenText } = await import('../public/production/machine_arrangement.js');
+  assert.equal(quellenText({ art: 'live', platz: 1, typ: 'frei', name: 'Live A' }), 'Live A (free box)');
+  assert.equal(quellenText({ art: 'modul', typ: 'takt16', name: 'Break' }), 'Module Break (TAKT-16)');
+});

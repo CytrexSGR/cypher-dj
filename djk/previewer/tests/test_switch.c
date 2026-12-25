@@ -20,6 +20,7 @@ jack_port_t* jack_port_register(jack_client_t* c, const char* n, const char* t, 
 const char* jack_port_name(const jack_port_t* p) { (void)p; return ""; }
 int jack_set_process_callback(jack_client_t* c, JackProcessCallback f, void* a) { (void)c; (void)f; (void)a; return 0; }
 int jack_set_xrun_callback(jack_client_t* c, JackXRunCallback f, void* a) { (void)c; (void)f; (void)a; return 0; }
+void jack_on_shutdown(jack_client_t* c, JackShutdownCallback f, void* a) { (void)c; (void)f; (void)a; }
 int jack_activate(jack_client_t* c) { (void)c; return 0; }
 int jack_deactivate(jack_client_t* c) { (void)c; return 0; }
 int jack_connect(jack_client_t* c, const char* a, const char* b) { (void)c; (void)a; (void)b; return 0; }

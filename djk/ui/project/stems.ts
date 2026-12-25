@@ -98,7 +98,7 @@ export function baueStemsProjekt(p0: Projekt, z: StemsPlan, dateien: Partial<Rec
   const m = clipId(mitteId);
   p = lauf(p, { befehl: 'clip_aendern', clip_id: m.id, stumm: true });
   const index = p.spuren.findIndex((s) => s.id === z.spurId);
-  const spuren: string[] = [];
+  const spuren: string[] = [], bleibt = new Set<string>();       // what of the source's sound the stem tracks do not get
   STEMS.filter((s) => dateien[s] !== undefined).forEach((stem, i) => {
     p = lauf(p, { befehl: 'spur_neu', art: 'audio', name: `${z.clipName.slice(0, 70)} ${STEM_NAME[stem]}` });
     const id = p.spuren[p.spuren.length - 1].id;                                 // spur_neu hängt hinten an (commands.ts:213-230)
@@ -114,9 +114,27 @@ export function baueStemsProjekt(p0: Projekt, z: StemsPlan, dateien: Partial<Rec
     const extra = { ...(m.gain_db !== 0 ? { gain_db: m.gain_db } : {}), ...(m.fade_ein_beats !== 0 ? { fade_ein_beats: m.fade_ein_beats } : {}),
       ...(m.fade_aus_beats !== 0 ? { fade_aus_beats: m.fade_aus_beats } : {}) };
     if (Object.keys(extra).length) p = lauf(p, { befehl: 'clip_aendern', clip_id: c.id, ...extra });
+    // the rest of what shapes the source goes along: the clip envelopes, the sends, the lanes of fader, pan, mute, solo and the sends
+    for (const h of m.huellkurven ?? []) p = lauf(p, { befehl: 'huellkurve_setzen', clip_id: c.id, ...structuredClone(h) });
+    for (const s of q.sends ?? []) p = lauf(p, { befehl: 'send_setzen', strang_id: id, return_id: s.id, db: s.db });
+    for (const l of q.automation ?? []) {
+      if (!['fader', 'pan', 'mute', 'solo'].includes(l.ziel) && !l.ziel.startsWith('send.')) continue;   // chain lanes need the chain
+      try { p = lauf(p, { befehl: 'auto_neu', spur_id: id, ziel: l.ziel, punkte: structuredClone(l.punkte) }); }
+      catch { bleibt.add('some automation (no room for more lane points)'); continue; }   // never lose the separated stems over it
+      if (l.gesperrt) p = lauf(p, { befehl: 'auto_aendern', lane_id: sucheSpur(p, id)!.automation!.find((x) => x.ziel === l.ziel)!.id, gesperrt: true });
+    }
     spuren.push(id);
   });
-  if ((p.gruppen?.length ?? 0) >= MAX_GRUPPEN) return { projekt: p, spuren, hinweis: 'stems_ohne_gruppe' };
+  const q0 = sucheSpur(p0, z.spurId)!;
+  if (q0.inserts?.length) bleibt.add('inserts');
+  if (q0.rack) bleibt.add('the rack');
+  if (p0.modulatoren?.some((x) => x.quelle === z.spurId || x.ziele.some((t) => t.strang_id === z.spurId))) bleibt.add('modulators');
+  const kette = bleibt.size ? `not on the stem tracks, they stay on the source track: ${[...bleibt].join(', ')}` : '';
+  const fertig = (hinweis = kette ? 'stems_ohne_kette' : '', text = ''): ReturnType<typeof baueStemsProjekt> => {
+    const t = [text, kette].filter(Boolean).join('; ');
+    return { projekt: p, spuren, ...(hinweis ? { hinweis } : {}), ...(t ? { hinweisText: t } : {}) };
+  };
+  if ((p.gruppen?.length ?? 0) >= MAX_GRUPPEN) return fertig('stems_ohne_gruppe');
   p = lauf(p, { befehl: 'gruppenspur_neu', name: `Stems: ${z.clipName}`.slice(0, 80), mitglieder: spuren });
   // nested groups: the stems keep the source's bus. The new group plays into the source's own group, so the whole chain above the source applies to them
   // (a source on the master gives a group on the master, as before).
@@ -127,13 +145,11 @@ export function baueStemsProjekt(p0: Projekt, z: StemsPlan, dateien: Partial<Rec
     try { p = lauf(p, { befehl: 'ziel_setzen', strang_id: p.gruppen!.at(-1)!.id, ausgang: { art: 'gruppe', id: ziel.id } }); } catch (e) {
       const grund = (e as { grund?: string }).grund;
       if (typeof grund !== 'string' || !grund.startsWith('sidechain_')) throw e;
-      return {
-        projekt: p, spuren, hinweis: 'stems_nicht_verschachtelt',
-        hinweisText: `the stems group stays on the master: nesting it under ${ziel.id} would break a sidechain key (${grund}: ${(e as Error).message})`,
-      };
+      return fertig('stems_nicht_verschachtelt',
+        `the stems group stays on the master: nesting it under ${ziel.id} would break a sidechain key (${grund}: ${(e as Error).message})`);
     }
   }
-  return { projekt: p, spuren };
+  return fertig();
 }
 
 // D16: null = der Clip ist noch der vom Start; sonst der Grund

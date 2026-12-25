@@ -89,6 +89,22 @@ test('content: head, eight voll columns of eight cells with a now-playing strip,
   assert.ok(w.querySelector('#session-unten'), 'the bottom area keeps the id the dock and editor styles use');
 });
 
+test('a player with the standard group name LOOPS is named once in the head', async () => {
+  await start({ 'GET /session/stand': () => { const s = sStand(); s.container[0].name = 'LOOPS'; return { j: s }; } });
+  knopf().click(); await ruhe();
+  const w = document.body.querySelector('.ldg-overlay');
+  assert.equal(w.querySelector('.ldg-kopf .art').hidden, true, 'no "L LOOPS LOOPS"');
+  assert.equal(w.querySelector('.ldg-kopf .gn').textContent, 'LOOP PLAYER');
+});
+
+test('the HALL and DLY names under a track of the large view are the doors to the return pictures, as in the small view', async () => {
+  await start();
+  knopf().click(); await ruhe();
+  const namen = document.body.querySelector('.ldg-overlay').querySelector('.spalte').querySelectorAll('.zug-name');
+  assert.deepEqual(namen.filter((n) => n.dataset.wetArt).map((n) => [n.textContent, n.dataset.wetArt, n.dataset.wetOwner, n.classList.contains('wet-open')]),
+    [['HALL', 'hall', 'loopdeck', true], ['DLY', 'delay', 'loopdeck', true]]);
+});
+
 test('starting a cell posts what SESSION posted; a column STOP too', async () => {
   await start();
   knopf().click(); await ruhe();

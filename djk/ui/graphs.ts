@@ -3,17 +3,20 @@
 // obviously wrong requests off the wire and tells the page what exists.
 import crypto from 'node:crypto';
 import { ALLE_STROEME, INSTRUMENT_STROEME, kanalVonStrom } from '../contract/streams.ts';
-import { pultContainerPfad, pultStreamSendTargets } from '../contract/pult.ts';
+import { pultChainExtraSlots, pultContainerPfad, pultStreamSendTargets } from '../contract/pult.ts';
 import fs from 'node:fs';
 import { ablageOrdner } from './paths.ts';
 import path from 'node:path';
 import { liesSchnitt, type Ordner } from './sampler/schnitt.ts';
 import { breakText, istBreakSchnitt } from './sampler/schnitt_kind.ts';
 import { instrumentKategorieText } from './sampler/instrument.ts';
+import { TROMMEL_KARTEN } from './project/trommel_map.ts';
 import { tonKategorieText } from './sampler/tone.ts';
 import { geraetFx, type FxRollen } from './devices_parameter.ts';
 import { beschreibePanel } from './panel_schemata.ts';
 import { normaleStifte, stiftEinzelFehler, STIFT_SPALTEN, STIFT_ZEILEN, type Steckfeld, type Stift } from './steckfeld.ts';
+import { assignTitles, panelName } from './graph_titles.ts';
+import { shortTitle } from './public/device_names.js';
 
 export type GraphArt = 'instrument' | 'effekt';
 /** `latenz`: samples the graph delays its signal at 48 kHz (0 = none), see graphLatenz. */
@@ -24,7 +27,8 @@ export type GraphEintrag = { name: string; art: GraphArt; regler_namen: Record<s
   /** Readable name for the pickers (1..40 characters); the file name stays as tooltip and search hit. Absent = the file name. */ anzeige?: string;
   /** Extra search words of the pickers (kategorien.json `tags`). */ tags?: string[];
   /** Tracker (D16), from the device register: the device runs its effect commands as jumps per tick; absent = smooth. */ fx_stufig?: true;
-  /** Tracker (D16), from the device register: knob numbers of the roles slot, start and reverse (latched knobs); absent = no roles. */ rollen?: FxRollen };
+  /** Tracker (D16), from the device register: knob numbers of the roles slot, start and reverse (latched knobs); absent = no roles. */ rollen?: FxRollen;
+  /** The name a person reads, unique in the list (graph_titles.ts); every entry of listeGraphen has one. */ titel?: string };
 /** Instrument categories (ids of kategorien.json). `host` is the Surge/plugin entry the page adds itself, so no graph carries it by default, but it is valid. */
 export const KATEGORIE_IDS = ['drums', 'bass', 'lead', 'pad', 'keys', 'textur', 'host', 'sampler'];
 export const KATEGORIE_TEXT_MAX = 90;
@@ -149,6 +153,18 @@ export function ladeKategorien(ordner: string = graphenOrdner()): Record<string,
   let roh: unknown;
   try { roh = JSON.parse(fs.readFileSync(path.join(ordner, 'panels', 'kategorien.json'), 'utf8')); } catch { return {}; }
   return pruefeKategorien(roh).gueltig;
+}
+let katKnown: { file: string; mtime: number; kat: Record<string, KategorieEintrag> } | null = null;
+/** The category of one instrument, or undefined; the file is read again only when it changed (LIFE and the track labels ask per track). */
+export function categoryOf(name: string, ordner: string = graphenOrdner()): string | undefined {
+  return knownCategories(ordner)[name]?.kategorie;
+}
+function knownCategories(ordner: string): Record<string, KategorieEintrag> {
+  const file = path.join(ordner, 'panels', 'kategorien.json');
+  let mtime: number;
+  try { mtime = fs.statSync(file).mtimeMs; } catch { return {}; }
+  if (katKnown?.file !== file || katKnown.mtime !== mtime) katKnown = { file, mtime, kat: ladeKategorien(ordner) };
+  return katKnown.kat;
 }
 export function pruefeKategorien(roh: unknown): { gueltig: Record<string, KategorieEintrag>; fehler: string[] } {
   const gueltig: Record<string, KategorieEintrag> = {}, fehler: string[] = [];
@@ -282,6 +298,7 @@ export function listeGraphen(ordner: string = graphenOrdner(), o: Ordner = {}, f
     g.sample = true; g.anzeige = gekuerzt(g.text.startsWith('Instrument \u00b7 ') ? g.text.slice('Instrument \u00b7 '.length) : `Instrument \u00b7 ${g.name.slice(4)}`);
   }
   eindeutigeAnzeigen(graphen, stempel);
+  assignTitles(graphen, ordner);
   // tracker D16: the register's description of a device (a graph `amiga-<id>` takes the entry of `amiga`); an entry without the fields stays as it was
   for (const g of graphen) {
     if (g.art !== 'instrument') continue;
@@ -324,6 +341,32 @@ export function graphDateiFehlt(name: string, ordner: string = graphenOrdner()):
   });
 }
 
+/** The title of one graph for a text of the server, without reading the whole folder; the name itself for an unknown graph. A generated sample
+ *  device reads its panel title here (the list names it from the sample store). Kept for two seconds: the displays ask several times a second. */
+export function graphTitel(name: string, ordner: string = graphenOrdner()): string {
+  if (!GRAPH_NAME.test(name)) return name;
+  const key = `${ordner}/${name}`, kept = titleMemo.get(key), now = Date.now();
+  if (kept && now - kept.read < 2000) return kept.title;
+  const title = knownCategories(ordner)[name]?.anzeige ?? panelName(name, ordner) ?? name;
+  titleMemo.set(key, { read: now, title });
+  return title;
+}
+const titleMemo = new Map<string, { read: number; title: string }>();
+/** An answer with `graph_titel` beside every `graph` field that names a graph with a title of its own (for the places and chains the agent reads). */
+export function withGraphTitles<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withGraphTitles) as T;
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).flatMap(([k, v]) => {
+    const title = k === 'graph' && typeof v === 'string' && v ? graphTitel(v) : null;
+    return title !== null && title !== v ? [[k, v], ['graph_titel', title]] : [[k, withGraphTitles(v)]];
+  })) as T;
+}
+/** The short title as an extra field of an answer that names a graph (`klang_titel` beside `klang`); nothing without a title of its own. */
+export function klangTitle(graph: string | null | undefined): { klang_titel?: string } {
+  const title = graph ? shortTitle(graphTitel(graph)) : '';
+  return title && title !== graph ? { klang_titel: title } : {};
+}
+
 export function findeGraph(name: string, ordner: string = graphenOrdner()): GraphEintrag | null {
   if (!GRAPH_NAME.test(name)) return null;
   try { return eintrag(name, fs.readFileSync(path.join(ordner, `${name}.json`), 'utf8')); } catch { return null; }
@@ -341,7 +384,7 @@ export function graphHash(name: string, ordner: string = graphenOrdner()): strin
 // channel erz/<n>, where the effect becomes a bk insert on the strom track of the strudel module (a project edit).
 // A stream channel holds one graph: an instrument graph or the bk insert of its strom track, not both (POST /graph says `belegt`).
 export const INSTRUMENT_KANAELE: string[] = INSTRUMENT_STROEME.map((s) => kanalVonStrom(s) as string);
-export const EFFEKT_KANAELE = [...pultContainerPfad, ...pultStreamSendTargets, 'master', ...ALLE_STROEME.map((s) => kanalVonStrom(s) as string)];
+export const EFFEKT_KANAELE = [...pultContainerPfad, ...pultStreamSendTargets, 'master', ...ALLE_STROEME.map((s) => kanalVonStrom(s) as string), ...pultChainExtraSlots];
 export const GRAPH_KANAELE = [...new Set([...INSTRUMENT_KANAELE, ...EFFEKT_KANAELE])];
 
 // Kern restart (Kanban t_e998388c): the kern keeps no graph over a restart, the page server loads again what was loaded. `vorher` is the server's map
@@ -421,6 +464,25 @@ export function reglerVonGraph(graphName: string, ordner: string = graphenOrdner
   let g: unknown;
   try { g = JSON.parse(fs.readFileSync(path.join(ordner, `${graphName}.json`), 'utf8')); } catch { return null; }
   return reglerBereiche(g);
+}
+
+const klingtCache = new Map<string, { mtimeMs: number; klingt: boolean }>();
+/** True when a note on this graph rings for its own length on a machine track: a polyphonic instrument (several voices, no drum kit of
+ *  trommel_map.ts). False for an unknown graph, which keeps the machine rule (a hit ends at the next start of the track). */
+export function klingtAus(graphName: string, ordner: string = graphenOrdner()): boolean {
+  if (!GRAPH_NAME.test(graphName) || Object.hasOwn(TROMMEL_KARTEN, graphName)) return false;
+  const datei = path.join(ordner, `${graphName}.json`);
+  let mtimeMs: number;
+  try { mtimeMs = fs.statSync(datei).mtimeMs; } catch { klingtCache.delete(datei); return false; }
+  const da = klingtCache.get(datei);
+  if (da && da.mtimeMs === mtimeMs) return da.klingt;
+  let klingt = false;
+  try {
+    const g = JSON.parse(fs.readFileSync(datei, 'utf8')) as { stimmen?: unknown; knoten?: { art?: unknown }[] };
+    klingt = typeof g.stimmen === 'number' && g.stimmen > 1 && !(g.knoten ?? []).some((k) => k.art === 'eingang');
+  } catch { return false; }
+  klingtCache.set(datei, { mtimeMs, klingt });
+  return klingt;
 }
 
 const rastCache = new Map<string, { mtimeMs: number; knoepfe: Set<number> }>();
@@ -504,6 +566,32 @@ export function normalisierePanel(p: unknown): Record<string, unknown> {
   return { format: PANEL_V2, geraet: { art: 'bk', graph }, ...rest, ...(Array.isArray(rest.sections) ? { sections: rest.sections.map(sektion) } : {}) };
 }
 
+/** A section with `stepgrid` is drawn as a click matrix (public/panel_steps.js): its controls are knobs with one and the same list of scale labels (the first
+ *  is the empty step); `play` = {of, at}: the grid plays while control `of` stands at stage `at`; `rate` = {of, beats}: one step lasts beats[stage of `of`]. */
+function pruefeStepgrid(sektionen: unknown[], f: string[]): void {
+  const alle = sektionen.filter(istObjekt).flatMap((s) => (Array.isArray(s.controls) ? s.controls.filter(istObjekt) : []));
+  const namen = (c: Record<string, unknown> | undefined): unknown[] | null => {
+    const l = c?.type === 'selector' ? c.options : istObjekt(c?.scale) ? c.scale.labels : null;
+    return Array.isArray(l) ? l : null;
+  };
+  for (const s of sektionen) {
+    if (!istObjekt(s) || s.stepgrid === undefined) continue;
+    const sw = `section "${String(s.id)}"`, g = s.stepgrid;
+    if (!istObjekt(g)) { f.push(`${sw}: stepgrid must be an object {play?, rate?}`); continue; }
+    const cs = Array.isArray(s.controls) ? s.controls.filter(istObjekt) : [];
+    const listen = cs.map((c) => (c.type === 'knob' ? JSON.stringify(namen(c)) : 'null'));
+    const zahl = namen(cs[0])?.length ?? 0;
+    if (!(zahl >= 2 && zahl <= 8 && listen.every((l) => l === listen[0] && l !== 'null'))) f.push(`${sw}: stepgrid needs knobs with the same scale labels (2..8, the first is the empty step)`);
+    const stufen = (id: unknown): number => namen(alle.find((c) => c.id === id))?.length ?? 0;
+    const p = g.play;
+    if (p !== undefined && !(istObjekt(p) && Number.isInteger(p.at) && (p.at as number) >= 0 && (p.at as number) < stufen(p.of))) f.push(`${sw}: stepgrid.play must be {of: a stepped control, at: one of its stages}`);
+    const r = g.rate;
+    if (r !== undefined && !(istObjekt(r) && Array.isArray(r.beats) && stufen(r.of) > 0 && r.beats.length === stufen(r.of) && r.beats.every((x) => typeof x === 'number' && x > 0))) {
+      f.push(`${sw}: stepgrid.rate must be {of: a stepped control, beats: the length of a step for each of its stages}`);
+    }
+  }
+}
+
 /** Check a parsed panel (v1 is read as v2 first) against the device it belongs to. bk: the graph `graphName` and its `regler` ranges (binds k<n>);
  *  rb338/surge: the binds must be names in `parameterNamen` (the device's parameterTabelle). `steckfeld` (bk): the graph's patch field as steckfeldAusGraph reads it,
  *  null = the graph has none; a `matrix` control needs one (undefined = not known to the caller, not checked). Returns every problem found (empty list: the panel is good). */
@@ -531,6 +619,8 @@ export function pruefePanel(roh: unknown, graphName: string, regler: ReglerBerei
   const sektionSeiten: { sw: string; seite: unknown }[] = [];
   const sektionMit: { sw: string; id: string; mit: string[] }[] = [];   // section.with, checked once every section id is known
   const optionen = new Map<string, number>();   // selector id -> number of options
+  const zahlen = new Set<string>();   // selectors whose options are all numbers: `run.length` names one
+  const laeufe: { wo: string; run: Record<string, unknown> }[] = [];   // `run` of a big switch, checked once every selector is known
   const binde = (param: unknown, wo: string) => {
     if (typeof param !== 'string' || param === '') { f.push(`${wo}: bind.param must be a parameter name`); return; }
     if (geraet?.art === 'rb338' || geraet?.art === 'surge' || geraet?.art === 'plugin') {   // device with a fixed parameter table
@@ -636,8 +726,18 @@ export function pruefePanel(roh: unknown, graphName: string, regler: ReglerBerei
         if (!(Array.isArray(o) && o.length >= 2 && o.length <= 8 && o.every((x) => text(x, 32)))) f.push(`${wo}: options must be 2..8 texts of 1..32 characters`);
         else if (c.default !== undefined && !(Number.isInteger(c.default) && (c.default as number) >= 0 && (c.default as number) < o.length)) f.push(`${wo}: default must be an option index 0..${o.length - 1}`);
       }
-      if (typ === 'selector' && Array.isArray(c.options)) optionen.set(id, c.options.length);
+      if (typ === 'selector' && Array.isArray(c.options)) {
+        optionen.set(id, c.options.length);
+        if (c.options.every((x) => Number(x) > 0)) zahlen.add(id);
+      }
       if (c.mitte_aus !== undefined && (typ !== 'switch' || typeof c.mitte_aus !== 'boolean')) f.push(`${wo}: mitte_aus is only for switch and must be true or false`);
+      if (c.hold !== undefined && (typ !== 'switch' || typeof c.hold !== 'boolean')) f.push(`${wo}: hold is only for switch and must be true or false`);
+      if (c.big !== undefined && (typ !== 'switch' || typeof c.big !== 'boolean')) f.push(`${wo}: big is only for switch and must be true or false`);
+      if (c.run !== undefined) {
+        if (c.big !== true) f.push(`${wo}: run is only for a big switch`);
+        else if (!istObjekt(c.run)) f.push(`${wo}: run must be an object {length?}`);
+        else laeufe.push({ wo, run: c.run });
+      }
       if (c.glyphs !== undefined) {
         const n = typ === 'switch' ? 2 : Array.isArray(c.options) ? c.options.length : -1;
         if (typ !== 'selector' && typ !== 'switch') f.push(`${wo}: glyphs is only for selector and switch`);
@@ -671,6 +771,11 @@ export function pruefePanel(roh: unknown, graphName: string, regler: ReglerBerei
       if (typ === 'label' && !text(c.text, 140)) f.push(`${wo}: text must be a text of 1..140 characters`);
     });
   });
+  pruefeStepgrid(panel.sections, f);
+  for (const { wo, run } of laeufe) {
+    for (const k of Object.keys(run)) if (k !== 'length') f.push(`${wo}: run.${k} is unknown (only run.length)`);
+    if (run.length !== undefined && !(typeof run.length === 'string' && zahlen.has(run.length))) f.push(`${wo}: run.length must name a selector whose options are numbers of bars`);
+  }
   const reihen = istObjekt(panel.layout) ? panel.layout.rows : undefined;
   if (panel.layout !== undefined) {
     if (!istObjekt(panel.layout) || !Array.isArray(reihen) || !reihen.every((r) => Array.isArray(r) && r.every((x) => typeof x === 'string'))) f.push('layout.rows must be a list of lists of section ids');

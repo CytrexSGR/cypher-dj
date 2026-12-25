@@ -98,7 +98,8 @@ test('every route against the player: a track by track, a half by haelfte', asyn
   await ok(z.post('/loopset/laden', { name: 'keep' }), 'set laden');
   await ok(z.post('/loopdeck/leeren', { haelfte: 2 }), 'leeren half 2');
   assert.deepEqual(z.messages().map((m) => [m[0], m[1].spur ?? null]), [['/k/arr/zelle_start', 5], ['/k/arr/zelle_start', 5], ['/k/arr/zelle_start', 5],
-    ['/k/arr/zelle_stopp', 5], ['/k/arr/zelle_start', 2], ['/k/loop/rec', null]]);   // start, sprung, tausch, stop, row 3, record
+    ['/k/arr/zelle_stopp', 5], ['/k/arr/zelle_start', 2], ['/k/loop/rec', null],
+    ['/k/arr/zelle_stopp', 5]]);   // start, sprung, tausch, stop, row 3, record, track 5 lost its cells while it plays
 });
 
 test('answers and events count the tracks of the player, 1 to 8', async (t) => {

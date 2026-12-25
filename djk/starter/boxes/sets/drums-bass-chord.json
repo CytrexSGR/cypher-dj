@@ -1,0 +1,16 @@
+{
+ "id": "drums-bass-chord",
+ "name": "Drums, bass and chord",
+ "genre": "techno",
+ "idea": "A 909 floor, a sub under the offbeat and a minor chord stab. A minor.",
+ "box_strip": {"fader_db": 3},
+ "tracks": [
+  {"nr": 1, "role": "drums", "device": "bk:drums-909", "preset": "werk:baukasten/drums-909-berlin-techno", "strip": {"fader_db": 3, "komp": 0.2}},
+  {"nr": 2, "role": "bass", "device": "bk:lowline-stimme", "preset": "werk:baukasten/lowline-stimme-deep-saw-sub", "strip": {"fader_db": 0}},
+  {"nr": 3, "role": "chord", "device": "bk:synth-poly", "preset": "werk:baukasten/synth-poly-house-chord-stab", "strip": {"fader_db": -5, "delay": -10}}
+ ],
+ "patterns": [
+  {"slot": 1, "name": "main", "text": "muster 1  2bar\nspur 1\nnoten kick 36  1/16  x... x... x... x... | x... x... x... x...\nnoten clap 39  1/16  .... x... .... x... | .... x... .... x...\nnoten chh 42  1/16  xo.o xo.o xo.o xo.o | xo.o xo.o xo.o xo.o\nnoten ohh 46  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nspur 2\nnoten bass  1/16  . . a1 . . . a1 . . . a1 . . . a1 g1 | . . a1 . . . a1 . . . a1 . . . c2 .\nspur 3\nnoten chord  1/16  . . . . . . a2+c3+e3 . . . . . . . . . | . . . . . . . . . . g2+b2+d3 . . . . ."},
+  {"slot": 2, "name": "variation", "text": "muster 2  2bar\nspur 1\nnoten kick 36  1/16  x... x... x... x... | x... x... x... x..x\nnoten clap 39  1/16  .... x... .... x... | .... x... .... x.x.\nnoten chh 42  1/16  xoxo xoxo xoxo xoxo | xoxo xoxo xoxo xoxo\nnoten ohh 46  1/16  ..x. ..x. ..x. ..x. | ..x. ..x. ..x. ..x.\nnoten ride 51  1/16  x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x.\nspur 2\nnoten bass  1/16  . . a1 a1 . . a1 . . . a1 a1 . . g1 . | . . a1 a1 . . a1 . . c2 . . e2 . . .\nspur 3\nnoten chord  1/16  . . . . . . a2+c3+e3 . . . a2+c3+e3 . . . . . | . . . . . . f2+a2+c3 . . . g2+b2+d3 . . . . ."}
+ ]
+}

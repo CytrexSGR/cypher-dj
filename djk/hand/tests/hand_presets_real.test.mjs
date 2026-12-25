@@ -34,17 +34,19 @@ async function aufbau(t) {
   return { url, c, aufruf, log };
 }
 
-test('T5.6 echt: tools/list of the live hand has as many tools as hand.ts has entries; presets_suchen {familie: instrument} returns the 10 rb338 factory presets, {art: [bass]} the 7 bass ones', async (t) => {
+test('T5.6 echt: tools/list of the live hand has as many tools as hand.ts has entries; presets_suchen {familie: instrument} returns the rb338 factory presets of the register, {art: [bass]} its bass ones', async (t) => {
   const { c, aufruf } = await aufbau(t);
   const n = (await c.listTools()).tools.length;
   const imCode = handQuelle().split('\n').filter((z) => z.startsWith("  { name: '")).length;
   assert.deepEqual([n, imCode], [WERKZEUGE_IM_CODE, WERKZEUGE_IM_CODE]);
   const alle = await aufruf('presets_suchen', { familie: 'instrument', geraet: ['rb338'] });
   assert.ok(!alle.r.isError, JSON.stringify(alle.j));
-  assert.equal(alle.j.gesamt, 10);
+  const eigene = JSON.parse(fs.readFileSync(new URL('../../ui/presets/register.json', import.meta.url), 'utf8')).eintraege.filter((x) => x.familie === 'instrument' && x.geraet === 'rb338');
+  assert.ok(eigene.length >= 10);
+  assert.equal(alle.j.gesamt, eigene.length);
   assert.ok(alle.j.treffer.every((x) => x.geraet === 'rb338' && x.herkunft === 'werk'));
   const bass = await aufruf('presets_suchen', { art: ['bass'], geraet: ['rb338'] });
-  assert.equal(bass.j.gesamt, 7);
+  assert.equal(bass.j.gesamt, eigene.filter((x) => x.art === 'bass').length);
   // negative control: a word outside the vocabulary is refused with the allowed words
   const falsch = await aufruf('presets_suchen', { art: ['erfunden'] });
   assert.equal(falsch.r.isError, true);

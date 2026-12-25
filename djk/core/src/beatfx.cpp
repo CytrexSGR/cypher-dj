@@ -247,6 +247,11 @@ void BeatFx::block(float* l, float* r, int n, double beat0, double bps) noexcept
   cypherdj::dsp::DenormalSchutz schutz;
   const float schritt = 1.0f / GLEIT;
   const double spb = bps > 0.0 ? 1.0 / bps : 22500.0;
+  // A length the line cannot hold (16 beats below 128 BPM) is halved until it fits: the repeat stays on the grid instead of being cut to 7.5 s.
+  // 48 samples of tolerance keep the length at 128 BPM whatever the last digit of the tempo says. VINYL has its own bound.
+  double soll = ziel_beats_;
+  if (puffernd(ziel_art_) && ziel_art_ != VINYL)
+    while (std::llround(soll * spb) > ECHO_FRAMES + 48) soll *= 0.5;
   for (int i = 0; i < n; ++i) {
     // Wechsel der Art oder der Beat-Länge: erst Wet und Eingang auf 0, dann umschalten (D3). Die Beat-Länge darf nicht
     // vorher wechseln, sonst springt der Lesekopf der Echo-Leitung bzw. die LFO-Phase (gemessen: Stufe 0,61 am Sinus).
@@ -261,19 +266,19 @@ void BeatFx::block(float* l, float* r, int n, double beat0, double bps) noexcept
           pause_leer_ = true;
         }
         art_ = ziel_art_;
-        beats_ = ziel_beats_;
+        beats_ = soll;
       }
-    } else if (ziel_art_ != art_ || (art_ != AUS && ziel_beats_ != beats_ && !ohne_leeren(art_))) {
+    } else if (ziel_art_ != art_ || (art_ != AUS && soll != beats_ && !ohne_leeren(art_))) {
       wet_ = naeher(wet_, 0.0f, schritt);
       ein_ = naeher(ein_, 0.0f, schritt);
       if (wet_ == 0.0f && ein_ == 0.0f) {
         leeren();
         art_ = ziel_art_;
-        beats_ = ziel_beats_;
+        beats_ = soll;
       }
     } else {
-      if (art_ == SLIPROLL && ziel_beats_ != beats_) neu_ausloesen_ = true;   // Slip Roll: neue Länge, neue Aufnahme
-      beats_ = ziel_beats_;
+      if (art_ == SLIPROLL && soll != beats_) neu_ausloesen_ = true;   // Slip Roll: neue Länge, neue Aufnahme
+      beats_ = soll;
       wet_ = naeher(wet_, ziel_wet_, schritt);
       ein_ = naeher(ein_, ziel_ein_, schritt);
     }
@@ -307,6 +312,11 @@ void BeatFx::block(float* l, float* r, int n, double beat0, double bps) noexcept
       hall_->block(hall_ein_[0], hall_ein_[1], hall_aus_[0], hall_aus_[1], HALL_BLOCK);
     }
   }
+  // Closed at wet 0: the callers stop computing the unit (klingt() false), so whatever still sounds in its line or hall would be
+  // frozen and come out at the next ON. It is forgotten here; leeren() sets still_ high, so this happens once.
+  if (!pause_ && art_ != AUS && art_ == ziel_art_ && ein_ == 0.0f && wet_ == 0.0f && ziel_ein_ == 0.0f &&
+      still_ <= (art_ == PINGPONG ? 2 * echo_d_ : echoartig(art_) ? echo_d_ : NACHHALL))
+    leeren();
 }
 
 }  // namespace cdj

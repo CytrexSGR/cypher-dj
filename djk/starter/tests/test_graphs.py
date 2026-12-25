@@ -11,6 +11,7 @@ from starter import graphs as graphen
 
 DJK = Path(__file__).resolve().parents[2]
 BEISPIELE = DJK / "instruments" / "modular_dsp" / "demos"
+GRAPHS = json.loads((DJK / "tests" / "zaehlstaende.json").read_text(encoding="utf8"))["graphs"]   # written by djk/tools/zaehlstaende.mjs
 
 
 def quellen() -> list[Path]:
@@ -19,15 +20,15 @@ def quellen() -> list[Path]:
 
 def test_quellen_ohne_manifest():
     q = quellen()
-    assert len(q) == 202
+    assert len(q) == GRAPHS
     assert "MANIFEST.json" not in {p.name for p in q}
-    assert len({p.name for p in q}) == 202
+    assert len({p.name for p in q}) == GRAPHS
 
 
 def test_leerer_ordner_bekommt_alle_graphen(tmp_path):
     ziel = tmp_path / "bk"
     r = graphen.installiere_graphen(quellen(), ziel)
-    assert len(r["neu"]) == 202 and r["behalten"] == [] and r["uebersprungen"] == []
+    assert len(r["neu"]) == GRAPHS and r["behalten"] == [] and r["uebersprungen"] == []
     for q in quellen():
         assert (ziel / q.name).read_bytes() == q.read_bytes()
     assert not [p for p in ziel.iterdir() if p.suffix != ".json"], "no temp leftovers"
@@ -39,8 +40,34 @@ def test_geaenderter_graph_bleibt_und_zweiter_lauf_ist_leer(tmp_path):
     (ziel / "drums-909.json").write_text('{"vom":"nutzer"}')
     r = graphen.installiere_graphen(quellen(), ziel)
     assert r["neu"] == []
-    assert len(r["behalten"]) == 202 and "drums-909" in r["behalten"]
+    assert len(r["behalten"]) == GRAPHS and "drums-909" in r["behalten"]
     assert (ziel / "drums-909.json").read_text() == '{"vom":"nutzer"}'
+
+
+def test_untouched_graph_of_an_earlier_release_is_updated(tmp_path):
+    """What a release shipped and nobody changed follows the shipped graph; an edited one, a link and a graph of a sample pack stay."""
+    import hashlib
+    ziel = tmp_path / "bk"
+    ziel.mkdir()
+    old = b'{"factory": "1.0"}'
+    earlier = {n: [hashlib.sha256(old).hexdigest()] for n in ("drums-909", "fm-bass", "lead", "vcsl-grand-piano")}
+    for n in ("drums-909", "vcsl-grand-piano"):
+        (ziel / f"{n}.json").write_bytes(old)
+    (ziel / "fm-bass.json").write_bytes(old + b" ")
+    (tmp_path / "own.json").write_bytes(old)
+    (ziel / "lead.json").symlink_to(tmp_path / "own.json")
+    r = graphen.installiere_graphen(quellen(), ziel, earlier)
+    assert r["updated"] == ["drums-909"]
+    assert (ziel / "drums-909.json").read_bytes() == (BEISPIELE / "drums-909.json").read_bytes()
+    assert (ziel / "fm-bass.json").read_bytes() == old + b" "
+    assert (ziel / "lead.json").is_symlink() and (tmp_path / "own.json").read_bytes() == old
+    assert (ziel / "vcsl-grand-piano.json").read_bytes() == old
+    assert graphen.installiere_graphen(quellen(), ziel, earlier)["updated"] == []
+
+
+def test_the_list_of_earlier_graphs_names_shipped_ones():
+    known = json.loads(graphen.FACTORY_HASHES.read_text(encoding="utf-8"))
+    assert len(known) >= 202 and all(re.fullmatch(r"[0-9a-f]{64}", h) for v in known.values() for h in v)
 
 
 def test_unzulaessiger_name_wird_uebersprungen(tmp_path):
@@ -107,7 +134,7 @@ def test_cli_ohne_cargo_gibt_4_und_graphen_stehen(tmp_path, isoliert):
     assert ("cargo not usable: kits, loops and graph samples need the Rust toolchain (INSTALL.md section 1)"
             in r.stderr)
     ordner = Path(env["HOME"]) / ".config" / "cypherdj" / "baukasten"
-    assert len(list(ordner.glob("*.json"))) == 202
+    assert len(list(ordner.glob("*.json"))) == GRAPHS
     assert "installed drums-909" in r.stdout
     assert "acoustic keys skipped" in r.stderr
 
@@ -240,7 +267,7 @@ def test_stufe_graphen_geht_ohne_vcsl_weiter(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(graphen, "installiere_vcsl", offline)
     assert cli.stufe_graphen() == 4
     assert "acoustic keys skipped: offline" in capsys.readouterr().err
-    assert len(list(graphen.graphen_ordner().glob("*.json"))) == 202   # the graphs are in place
+    assert len(list(graphen.graphen_ordner().glob("*.json"))) == GRAPHS   # the graphs are in place
 
 
 def test_vcsl_manifest_nennt_quellen_und_hashes():

@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "name": "Mangler / Snare Rush",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-mangler",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.5,
+  "knob3": 0.5417,
+  "knob4": 0.0,
+  "knob5": 1.0,
+  "knob6": 0.5,
+  "knob7": 1.0,
+  "knob8": 1.0,
+  "knob9": 1.0,
+  "knob10": 0.6667,
+  "knob11": 0.0,
+  "knob12": 0.0,
+  "knob13": 0.0,
+  "knob14": 0.0,
+  "knob15": 0.0,
+  "knob16": 0.0,
+  "knob17": 0.0,
+  "knob18": 0.0,
+  "knob19": 0.0,
+  "knob20": 0.0,
+  "knob21": 0.0,
+  "knob22": 0.0,
+  "knob23": 0.0,
+  "knob24": 0.0,
+  "knob25": 0.0,
+  "knob26": 0.0,
+  "knob27": 0.0,
+  "knob28": 0.0,
+  "knob29": 0.0,
+  "knob30": 0.0,
+  "knob31": 0.0,
+  "knob32": 0.3333
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "multitap",
+  "charakter": [
+   "punchy",
+   "tight",
+   "bright"
+  ],
+  "genre": [
+   "dnb",
+   "techno",
+   "jungle"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 5,
+  "text": "Beat four of every fourth bar runs away as a snare rush, sixteenths into thirty-seconds, rising; hold Repeat for more."
+ },
+ "tags": [
+  "fx-mangler"
+ ],
+ "notiz": "Set by rendering against the repository drums at 132, 145 and 170 BPM (2026-12-23); no person has heard it yet.",
+ "angelegt": "2026-12-23T00:00:00.000Z",
+ "geaendert": "2026-12-23T00:00:00.000Z"
+}

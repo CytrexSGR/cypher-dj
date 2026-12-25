@@ -1,0 +1,29 @@
+/* The SWARM row of the Strudel deck (schwarm_leiste.js): one flat line under the streams, larger knobs in the large view. The knob cell of
+   button_list.css is turned on its side here (name, knob, value in a row) so the row stays low. */
+.sw-leiste { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 2px 10px; border-top: 1px solid var(--line); font-size: 11px; }
+.sw-titel { font-weight: 800; letter-spacing: .14em; color: var(--a); }
+.sw-knoepfe { display: inline-flex; gap: 14px; flex: none; }
+.sw-leiste .kl { flex-direction: row; width: auto; gap: 5px; }
+.sw-leiste .kl-name { width: auto; min-height: 0; align-items: center; }
+.sw-leiste .kl-knopf { width: 32px; height: 32px; }
+.sw-leiste .kl-wert { min-width: 4ch; }
+.sw-kopf { font-weight: 800; font-size: 13px; white-space: nowrap; }
+.sw-text { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 0; }
+/* the compact deck has no room for another row up to 1300 px window height (289 px box at 1080, every stream control without scrolling): the row is
+   then in the large view only */
+#deck-c:not(.gross) > .sw-leiste { display: none; }
+@media (min-height: 1300px) {
+  #deck-c:not(.gross) > .sw-leiste { display: flex; grid-row: 4; padding: 1px 10px; }
+  #deck-c:not(.gross) > .sw-leiste .kl-knopf { width: 28px; height: 28px; }   /* 31 px in all: at 1440 the open streams just fit above it */
+}
+#deck-c.deckflaeche.gross { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+#deck-c.deckflaeche.gross > .sw-leiste { grid-row: 3; padding: 6px 10px; }
+#deck-c.deckflaeche.gross > .sw-leiste .kl-knopf { width: 56px; height: 56px; }
+#deck-c.deckflaeche.gross > .sw-leiste .sw-kopf { font-size: 20px; }
+#deck-c.deckflaeche.gross > .sg-karte { grid-row: 4; }
+/* a 1080 window: the large view's stream strips need the height, so the row stays low there */
+@media (max-height: 1200px) {
+  #deck-c.deckflaeche.gross > .sw-leiste { padding: 1px 10px; }
+  #deck-c.deckflaeche.gross > .sw-leiste .kl-knopf { width: 34px; height: 34px; }
+  #deck-c.deckflaeche.gross > .sw-leiste .sw-kopf { font-size: 14px; }
+}

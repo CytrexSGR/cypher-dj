@@ -152,6 +152,8 @@ int main() {
     PRUEF(anders_ohne == 0);
     PRUEF(anders_durch == 0);
     CypherBk* f[8] = {};
+    PRUEF(b.frei(f) == 0);   // effect chains: the removed graph rings out until it was silent for its hold (2 s)
+    for (int k = 0; k < 400; ++k) b.block();
     PRUEF(b.frei(f) == 1);
     cypher_bk_frei(f[0]); f[0] = nullptr;
   }
@@ -173,7 +175,7 @@ int main() {
     // 1 kHz bei 0,5: größte Steigung je Sample ≈ 0,5·2π·1000/48000 ≈ 0,065; die Blende darf sie kaum erhöhen
     PRUEF(sprung < 0.07f);
   }
-  // (d) Wechsel: alter Graph erst nach der Blende frei
+  // (d) a replacement: the old graph rings out and is freed only once it was silent for its hold
   {
     Lauf b;
     b.m->setze_kanal_graph(0, graph(HALB));
@@ -181,24 +183,25 @@ int main() {
     CypherBk* f[8] = {};
     PRUEF(b.frei(f) == 0);
     b.m->setze_kanal_graph(0, graph(DURCH));
-    b.block();   // 256 von 480 Samples Blende
+    b.block(); b.block(); b.block();   // input closed, still within the hold
     PRUEF(b.frei(f) == 0);
-    b.block();   // Blende fertig
+    for (int k = 0; k < 400; ++k) b.block();
     PRUEF(b.frei(f) == 1);
     cypher_bk_frei(f[0]); f[0] = nullptr;
   }
-  // (e) Wechsel in der Blende: der älteste sofort frei
+  // (e) a second change while one graph rings out: the older one is faded out at once, the younger one rings out
   {
     Lauf b;
     b.m->setze_kanal_graph(0, graph(HALB));
     b.block(); b.block();
-    b.m->setze_kanal_graph(0, graph(DURCH));   // HALB blendet aus
+    b.m->setze_kanal_graph(0, graph(DURCH));   // HALB rings out
     b.block();
-    b.m->setze_kanal_graph(0, graph(HALB));    // HALB(alt) sofort frei, DURCH blendet aus
+    b.m->setze_kanal_graph(0, graph(HALB));    // HALB(old) fades out quickly, DURCH rings out
     CypherBk* f[8] = {};
+    b.block(); b.block();
     PRUEF(b.frei(f) == 1);
     cypher_bk_frei(f[0]); f[0] = nullptr;
-    b.block(); b.block();
+    for (int k = 0; k < 400; ++k) b.block();
     PRUEF(b.frei(f) == 1);
     cypher_bk_frei(f[0]); f[0] = nullptr;
   }
@@ -274,7 +277,8 @@ int main() {
     int anders = 0;
     for (int k = 0; k < 4; ++k) anders += std::memcmp(ein.block(), zwei.block(), sizeof(float) * N) != 0;
     PRUEF(anders == 0);
-    PRUEF(zwei.frei(f) == 1);                     // HALB nach der Blende
+    for (int k = 0; k < 400; ++k) { ein.block(); zwei.block(); }
+    PRUEF(zwei.frei(f) == 1);                     // HALB once it rang out
     cypher_bk_frei(f[0]); f[0] = nullptr;
     PRUEF(ein.frei(f) == 1);
     cypher_bk_frei(f[0]); f[0] = nullptr;

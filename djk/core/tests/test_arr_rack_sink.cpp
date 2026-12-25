@@ -702,6 +702,42 @@ int main() {
     }
     PRUEF(schlecht == 0);
   }
+  {  // L2 (AM-3): an internal member takes the member slot of a Surge member beside a late member. The fade block of the Surge member comes after the successor's block and must not
+     // touch what aligns the successor: it sounds bit for bit as in a rack that never had the Surge member.
+    struct Stumm : PruefSenke {   // a Surge sink that still wants its fade block, silent
+      bool spur_weg(int, int64_t, bool) noexcept override { return true; }
+      void block(int, int64_t, int, float*, float*) noexcept override {}
+    };
+    constexpr int64_t TAUSCH = 89 * 256;   // a block boundary; the note of the successor lands 10 samples behind it
+    const double beat = static_cast<double>(TAUSCH + 10 - E0) / static_cast<double>(SPB);
+    auto dc = impuls_kit("dc", 0.1f, 60000);
+    const G spaet = kit_g(ka.get(), 0, 0), nachfolger = kit_g(dc.get());   // the late member never sounds (key 0 only)
+    G surge;
+    surge.art = G::SURGE;
+    const auto lauf = [&](bool mit_surge) {
+      TR(t)
+      Stumm wirt;
+      auto sk_p = std::make_unique<Sinken>(t.arr, &wirt); Sinken& sk = *sk_p;
+      t.senken.push_back(&wirt);
+      std::vector<G> vor = {spaet};
+      if (mit_surge) vor.push_back(surge);
+      cdj::ArrSnapshot* a = rack_snap(1, 0, vor, {});
+      a->glied_spur[0].bk_latenz = 69;   // stands for a Baukasten instrument with a look-ahead
+      t.laden(a);
+      t.arr.start(0.0, 0, false, t.s, 537, 256, t.k);
+      bus_lauf(t, TAUSCH);
+      cdj::ArrSnapshot* b = rack_snap(2, 0, {spaet, nachfolger}, {{"n", beat, 1.0, 60, 127}});
+      b->glied_spur[0].bk_latenz = 69;
+      t.laden(b);
+      return bus_lauf(t, TAUSCH + 4096);
+    };
+    const std::vector<float> mit = lauf(true), ohne = lauf(false);
+    const std::vector<int64_t> t = treffer(ohne);
+    PRUEF(!t.empty() && t[0] == 10 + 69);   // positive control: the successor sounds, aligned to the late member
+    std::printf("L2: successor of a Surge member: first sample %lld, largest step after it %.6f (without the Surge member %.6f)\n",
+                static_cast<long long>(t.empty() ? -1 : t[0]), groesster_schritt(mit, 80, 4096), groesster_schritt(ohne, 80, 4096));
+    PRUEF(bitgleich(mit, ohne));
+  }
   {  // R13 (real sinks): a leaving kit member ends its one-shots on the slot its successor takes over, whatever number of keys it holds; the stayer is untouched
     auto lang = impuls_kit("lang", 0.01f, 60000);   // a long one-shot on every key
     G a0 = kit_g(lang.get()), a1 = kit_g(lang.get()), b0 = kit_g(lang.get());

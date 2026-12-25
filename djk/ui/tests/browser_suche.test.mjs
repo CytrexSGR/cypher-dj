@@ -81,11 +81,11 @@ test('the name filter hides preset rows as well as list rows, and leaves other .
   assert.deepEqual(rows.map((r) => r.klassen.has('b-gefiltert')), [false, false, false]);
 });
 
-test('the library tag list asks /tags/suche without an art filter (art is the item kind; files are cut by the datei: prefix)', async () => {
+test('the library tag list asks /tags/suche for files only and for one row more than it shows', async () => {
   const { readFileSync } = await import('node:fs');
   const q = readFileSync(new URL('../public/browser/sektion_library.js', import.meta.url), 'utf8');
   const aufruf = q.split('\n').find((z) => z.includes('await tagSuche('));
   assert.ok(aufruf, 'the tagSuche call is there');
-  assert.ok(!/art\s*:/.test(aufruf), aufruf);
-  assert.ok(q.includes("startsWith('datei:')"));
+  assert.ok(/art: 'datei'/.test(aufruf) && /limit: 201/.test(aufruf), aufruf);   // art 'datei' is the id kind in the store (tags_suche.test.mjs)
+  assert.ok(q.includes('first 200 files'), 'a full answer says that there are more');
 });

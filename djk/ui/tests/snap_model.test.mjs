@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   namePruefen, zeitText, szenenZeilen, aufbauZeilen, grundText, ausgelassenText, spielt, aenderungen, ergebnisText, autoText, gesichertText, inhaltZeilen, vorLadenSatz,
 } from '../public/snap/snap_model.js';
+import { pfadVonPlatz } from '../public/kanaele.js';
 
 const STILL = { 1: 'silence' };
 const JETZT = { muster: STILL, graphen: {}, regler: {}, decks: {}, bpm: 128, liveOffen: true };
@@ -239,6 +240,26 @@ test('ergebnisText: the answer of a load as one sentence and the list of what wa
   assert.equal(leer.text, 'Loaded "b", takes effect at bar 3: nothing differed');
   const a = ergebnisText('aufbau', { ok: true, name: 'c', anker_takt: 4, muster: [1], regler: [], graphen: [], fx: [], klang: [], bpm: 124, live_geoeffnet: true, kanaele: [{ kanal: 'deck/1' }, { kanal: 'deck/2' }], ausgelassen: [] });
   assert.equal(a.text, 'Loaded "c", takes effect at bar 4: opened the live container, tempo 124 BPM, 2 container faders, 1 stream');
+});
+
+test('ergebnisText: effects the load took off are counted, also when nothing else differed', () => {
+  const weg = { kanal: 'deck/1', name: 'fx-echo', titel: 'Echo' };
+  assert.equal(ergebnisText('szene', { name: 'a', anker_takt: 5, graphen_entfernt: [weg] }).text, 'Loaded "a", takes effect at bar 5: 1 graph removed');
+  assert.equal(ergebnisText('aufbau', { name: 'b', graphen: ['deck/2'], graphen_entfernt: [weg, { ...weg, kanal: 'deck/2.1' }] }).text, 'Loaded "b": 1 graph, 2 graphs removed');
+});
+
+test('aenderungen: a strip the load keeps (its machine is refused or left) has no graph, control or fader line', () => {
+  // place 2 is the strip deck/2 and refused, place 5 (place/5) is left alone; place 1 is restored
+  const szene = { muster: {}, graphen: { 'deck/1': 'fx-echo', 'deck/2': 'fx-echo', 'place/5.2': 'fx-echo' }, fx: [], fx_zuweisung: [], klang: {}, spuren: [],
+    regler: { 'deck/1/filter': 1, 'deck/2/filter': 1, 'deck/2.1/mix': 1, 'maschine/2/swing': 1, 'place/5/filter': 1 } };
+  const aufbau = { kanaele: Object.fromEntries([1, 2, 5].map((n) => [pfadVonPlatz(n), -4])), graphen: {} };
+  const jetzt = { ...JETZT, graphen: { 'deck/2.1': 'fx-hall', 'place/5': 'fx-hall' } };
+  const plan = { muster: [], ausgelassen: [], regler: Object.keys(szene.regler),
+    machines: [{ platz: 1, action: 'placed' }, { platz: 2, action: 'refused' }, { platz: 5, action: 'left' }] };
+  const a = aenderungen({ szene, aufbau }, jetzt, plan);
+  assert.deepEqual(a.zeilen.filter((z) => z.art === 'graph').map((z) => z.text), ['deck/1: graph fx-echo']);
+  assert.equal(a.zeilen.find((z) => z.art === 'regler').titel, 'deck/1/filter: ? → 1');
+  assert.deepEqual(a.zeilen.filter((z) => z.art === 'fader').map((z) => z.text), ['Container A fader: ? → -4 dB']);
 });
 
 test('gesichertText: the answer of a save as one sentence; a setup names the strips it could not store', () => {

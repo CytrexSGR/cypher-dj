@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "name": "Old Sampler / Muffled Loop",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-old-sampler",
+ "werte": {
+  "knob1": 0.6462,
+  "knob2": 1.0,
+  "knob3": 0.375,
+  "knob4": 0.3413,
+  "knob5": 0.12,
+  "knob6": 0.12,
+  "knob7": 1.0,
+  "knob8": 1.0
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "tape",
+  "charakter": [
+   "dark",
+   "soft",
+   "warm"
+  ],
+  "genre": [
+   "house",
+   "deep_house",
+   "hypnotic",
+   "downtempo"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "The loop from behind a wall, to open with the Filter knob when the drop comes."
+ },
+ "tags": [
+  "fx-old-sampler"
+ ],
+ "notiz": "Set by the knob ranges of the graph and measured offline (2026-12-24); not yet heard by a person.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

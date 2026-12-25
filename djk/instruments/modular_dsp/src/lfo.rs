@@ -120,6 +120,14 @@ pub const FORMEN: u8 = 15;
 /// Ramp of the chop forms: 1 ms at 48 kHz, in samples; default [D9], not measured at a device.
 const RAMPE_N: f32 = 48.0;
 
+/// A host clock this many beats behind the restart origin has gone back (rounding of the beat from block to block stays far below).
+const ZURUECK: f64 = 0.001;
+/// replay of a glide over an LFO (`Lfo::gleiten_ueber`): step in samples and most steps
+const GLEIT_SCHRITT: u64 = 64;
+/// quadrature points of `mittel`
+const MITTEL_PUNKTE: u32 = 64;
+const GLEIT_PUNKTE: u64 = 4096;
+
 /// A form number from a runtime value: rounded, clamped to 0..14 (a NaN gives 0).
 #[inline]
 pub fn form_aus(w: f32) -> u8 { w.round().clamp(0.0, f32::from(FORMEN - 1)) as u8 }
@@ -310,8 +318,9 @@ impl Lfo {
         }
     }
 
-    /// The device slept `n` samples (V3): a free-running phase moves on by `n` times the last increment (O(1)); one random value is
-    /// drawn when the phase wrapped. Beat-synchronous LFOs need nothing (the phase comes from the host beat).
+    /// The device slept `n` samples (V3): a free-running phase moves on by `n` times the last increment, and the random stream by
+    /// one value per period passed, as the running LFO draws it. Work does not grow with `n`. Beat-synchronous LFOs need nothing (the
+    /// phase comes from the host beat).
     pub fn weiter(&mut self, n: u64) {
         if !self.bekannt {
             self.offen = self.offen.saturating_add(n);
@@ -319,9 +328,69 @@ impl Lfo {
         }
         let neu = self.phase + n as f64 * self.schritt;
         if neu >= 1.0 {
+            self.zufall.ueberspringe(neu.floor() as u64 - 1);
             self.halt = self.zufall.sample();
         }
         self.phase = neu.rem_euclid(1.0);
+    }
+
+    /// The state of a one-pole glide (coefficient `k` per sample) over this LFO's wave after `n` slept samples, from its state `z`
+    /// at the start of the sleep. The LFO stands at the wake (`weiter` done, or `phase_nur_takt`); `schritt` is its phase step per
+    /// sample. The wave is a function of the phase, so the glide is replayed over its own memory (at most about ten time constants)
+    /// in steps of up to `GLEIT_SCHRITT` samples: bounded work, no allocation. None for a random form (the glide keeps `z`).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn gleiten_ueber(&self, z: f32, n: u64, k: f32, schritt: f64, form: u8, ph: f32, bl: bool, spiegel: bool) -> Option<f32> {
+        if matches!(form, 4 | 9) || !(k > 0.0 && k < 1.0) {
+            return None;
+        }
+        let zurueck = (-9.0 / f64::from(1.0 - k).ln()).ceil().max(1.0) as u64;
+        let lauf = n.min(zurueck);
+        let zahl = lauf.div_ceil(GLEIT_SCHRITT).min(GLEIT_PUNKTE);
+        if zahl == 0 {
+            return Some(z);
+        }
+        let d = lauf as f64 / zahl as f64;
+        let rest = f64::from(1.0 - k).powf(d);
+        let dt = (schritt as f32).clamp(0.0, 0.5);
+        let mut probe = *self;
+        let mut wert = |alter: f64| {
+            let t = (self.phase + f64::from(ph) - alter * schritt).rem_euclid(1.0) as f32;
+            f64::from(probe.welle(if spiegel { spiegeln(t) } else { t }, form, dt, bl))
+        };
+        // older than the memory of the glide: it has arrived at the wave there
+        let mut y = if n > zurueck { wert(lauf as f64) } else { f64::from(z) };
+        for i in (0..zahl).rev() {
+            y = y * rest + wert((i as f64 + 0.5) * d) * (1.0 - rest);
+        }
+        Some(y as f32)
+    }
+
+    /// Where the wave stands: phase and step per sample
+    pub(crate) fn stand(&self) -> (f64, f64) { (self.phase, self.schritt) }
+
+    /// Mean of the wave over the `n` samples that end at the current phase, at the current step: what a pitch moved by this LFO
+    /// averaged over a slept stretch. Whole periods count with the mean of one period, the rest by quadrature; bounded work. None
+    /// for a random form.
+    pub(crate) fn mittel(&self, n: u64, form: u8, ph: f32, spiegel: bool) -> Option<f32> {
+        if matches!(form, 4 | 9) {
+            return None;
+        }
+        let mut probe = *self;
+        let mut wert = |p: f64| {
+            let t = p.rem_euclid(1.0) as f32;
+            f64::from(probe.welle(if spiegel { spiegeln(t) } else { t }, form, 0.0, false))
+        };
+        let ende = self.phase + f64::from(ph);
+        let spanne = n as f64 * self.schritt;
+        if !(spanne > 0.0) {
+            return Some(wert(ende) as f32);
+        }
+        let mut teil = |ab: f64, laenge: f64| (0..MITTEL_PUNKTE).map(|i| wert(ab + (f64::from(i) + 0.5) / f64::from(MITTEL_PUNKTE) * laenge)).sum::<f64>()
+            / f64::from(MITTEL_PUNKTE);
+        let ganze = spanne.floor();
+        let rest = spanne - ganze;
+        let eine = if ganze > 0.0 { teil(0.0, 1.0) } else { 0.0 };
+        Some(((ganze * eine + rest * teil(ende - rest, rest)) / spanne) as f32)
     }
 
     /// As `weiter`, with the rate the knob has at the wake when that value is at hand (`Some`, in Hz): the slept samples count at that
@@ -387,9 +456,11 @@ impl Lfo {
     /// The beat-mode phase of this sample, 0..1: the beat since the origin over the period, plus the phase shift. The origin is `versatz`,
     /// and with `neustart` the beat of the rising edge of the trigger (`taktneustart`) is remembered and from then on added to it. With
     /// `einmal` the phase is clamped instead of wrapped. For an old graph (no restart, no shift) this is `(beat - versatz) / takt`.
+    /// A one-shot whose trigger stays high while the host clock goes back behind that origin (the transport starts, a loop wraps) starts
+    /// again at the beat it lands on; without this it would stand at 0 until the clock reaches the old origin again.
     #[inline]
     pub fn takt_phase(&mut self, a: &TaktLage) -> f32 {
-        if a.neustart && !self.trig_hoch {
+        if a.neustart && (!self.trig_hoch || (a.einmal && a.beat < self.ursprung - ZURUECK)) {
             self.ursprung = a.beat;
         }
         self.trig_hoch = a.neustart;

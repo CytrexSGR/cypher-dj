@@ -1,0 +1,22 @@
+{"schema": 1, "breaks": [
+  {"file": "dust-170-a.flac", "name": "Dust Step", "bpm": 170, "bars": 2, "slices": 32, "genre": "dnb", "part": "A", "feel": "Dry two step with late ghost snares in a short, dusty room."},
+  {"file": "dust-170-b.flac", "name": "Dust Step", "bpm": 170, "bars": 2, "slices": 32, "genre": "dnb", "part": "B", "feel": "Dry two step with late ghost snares in a short, dusty room."},
+  {"file": "chop-170-a.flac", "name": "Chop Yard", "bpm": 170, "bars": 2, "slices": 32, "genre": "jungle", "part": "A", "feel": "Jungle chop with a displaced snare, open hat wash and a higher second snare."},
+  {"file": "chop-170-b.flac", "name": "Chop Yard", "bpm": 170, "bars": 2, "slices": 32, "genre": "jungle", "part": "B", "feel": "Jungle chop with a displaced snare, open hat wash and a higher second snare."},
+  {"file": "ragga-165-a.flac", "name": "Rim Talk", "bpm": 165, "bars": 2, "slices": 32, "genre": "jungle", "part": "A", "feel": "Congas and rim answer the backbeat over a swung sixteenth hat."},
+  {"file": "ragga-165-b.flac", "name": "Rim Talk", "bpm": 165, "bars": 2, "slices": 32, "genre": "jungle", "part": "B", "feel": "Congas and rim answer the backbeat over a swung sixteenth hat."},
+  {"file": "liquid-172-a.flac", "name": "Silk Roll", "bpm": 172, "bars": 2, "slices": 32, "genre": "dnb", "part": "A", "feel": "Rolling break under a ride, with brushed ghost notes between the backbeats."},
+  {"file": "liquid-172-b.flac", "name": "Silk Roll", "bpm": 172, "bars": 2, "slices": 32, "genre": "dnb", "part": "B", "feel": "Rolling break under a ride, with brushed ghost notes between the backbeats."},
+  {"file": "techstep-172-a.flac", "name": "Iron Tick", "bpm": 172, "bars": 2, "slices": 32, "genre": "dnb", "part": "A", "feel": "Short, driven and dry, with a struck metal hit answering the snare."},
+  {"file": "techstep-172-b.flac", "name": "Iron Tick", "bpm": 172, "bars": 2, "slices": 32, "genre": "dnb", "part": "B", "feel": "Short, driven and dry, with a struck metal hit answering the snare."},
+  {"file": "halftime-170-a.flac", "name": "Slow Weight", "bpm": 170, "bars": 2, "slices": 32, "genre": "dnb", "part": "A", "feel": "Half time: a huge snare on three, a sparse kick and fast hats."},
+  {"file": "halftime-170-b.flac", "name": "Slow Weight", "bpm": 170, "bars": 2, "slices": 32, "genre": "dnb", "part": "B", "feel": "Half time: a huge snare on three, a sparse kick and fast hats."},
+  {"file": "tops-172-a.flac", "name": "Top Line", "bpm": 172, "bars": 2, "slices": 32, "genre": "dnb", "part": "A", "feel": "Hats, shaker and rim ticks without kick or backbeat, to lay over another break."},
+  {"file": "tops-172-b.flac", "name": "Top Line", "bpm": 172, "bars": 2, "slices": 32, "genre": "dnb", "part": "B", "feel": "Hats, shaker and rim ticks without kick or backbeat, to lay over another break."},
+  {"file": "dub-170-a.flac", "name": "Dry Echo", "bpm": 170, "bars": 2, "slices": 32, "genre": "dub", "part": "A", "feel": "Dry kick and rim with wide holes that leave room for an echo."},
+  {"file": "dub-170-b.flac", "name": "Dry Echo", "bpm": 170, "bars": 2, "slices": 32, "genre": "dub", "part": "B", "feel": "Dry kick and rim with wide holes that leave room for an echo."},
+  {"file": "hard-142-a.flac", "name": "Steel Floor", "bpm": 142, "bars": 2, "slices": 32, "genre": "techno", "part": "A", "feel": "Hard broken beat with a heavy kick, a cracking snare and offbeat hats."},
+  {"file": "hard-142-b.flac", "name": "Steel Floor", "bpm": 142, "bars": 2, "slices": 32, "genre": "techno", "part": "B", "feel": "Hard broken beat with a heavy kick, a cracking snare and offbeat hats."},
+  {"file": "roll-132-a.flac", "name": "Warm Roll", "bpm": 132, "bars": 2, "slices": 32, "genre": "tech_house", "part": "A", "feel": "Rolling broken beat with a lazy swing, ghost snares and a quiet conga."},
+  {"file": "roll-132-b.flac", "name": "Warm Roll", "bpm": 132, "bars": 2, "slices": 32, "genre": "tech_house", "part": "B", "feel": "Rolling broken beat with a lazy swing, ghost snares and a quiet conga."}
+]}

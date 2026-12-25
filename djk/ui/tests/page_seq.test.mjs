@@ -1395,7 +1395,7 @@ test('+ pattern and the instrument of a pattern open the shared picker with the 
 test('the instrument picker names a new pattern after the instrument and numbers a second one with the same instrument', () => {
   const src = lies('seq_view.js');
   assert.match(src, /freierName\(/, 'the + pattern entry asks for a free name');
-  assert.match(src, /neueFolge\(n, freierName\(e\.name, /);
+  assert.match(src, /neueFolge\(n, freierName\(wahlName\(e\), /);   // the title of an instrument, not its file name
 });
 
 test('LOAD MODULE lists the Workbench modules; the pick loads it into this place, the line says what came along and what was left out', async () => {

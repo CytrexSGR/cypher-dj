@@ -192,6 +192,14 @@ test('a playing test kit (behalte = kit name) stays in the Kits section; another
   assert.equal(w.querySelector('.aktuell').querySelector('.iw-name').textContent, 'th-vox');
 });
 
+test('a row of an extra section wraps its description, so name, tempo and feel of a break stay readable', async () => {
+  const breaks = { id: 'breaks', name: 'Breaks', eintraege: [{ name: 'amen.wav', text: 'Amen chopped · 170 BPM · rolling and busy' }] };
+  const w = await oeffne({ zusatz: [breaks] });
+  tippe(w, 'amen');
+  const row = w.querySelectorAll('.iw-zeile').map((z) => z.querySelector('.iw-name')).find((n) => n.textContent.startsWith('Amen chopped'));
+  assert.ok(row.classList.contains('iw-umbruch'));
+});
+
 test('extra sections: Off above everything, kits below the groups and before Samples; choosing one gives its entry and writes no Recent', async () => {
   const w = await oeffne({ zusatz: [OFF, KITS] });
   const k = kopfZeilen(w);

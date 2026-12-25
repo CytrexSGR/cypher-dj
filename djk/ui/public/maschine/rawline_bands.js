@@ -87,7 +87,7 @@ const taste = (klasse, text, titel) => { const b = el('button', `tb ${klasse}`, 
 const BAND_NAMEN = ['Low', 'Mid', 'High'];
 
 export function baueBaenderSeite(slot, kontext) {
-  let zu = false, seedZaehler = 1, verlauf = null;
+  let zu = false, seedZaehler = 1, verlauf = null, verlaufVon = '';
   const wurzel = el('div', 'rl-seite rl-baender'); wurzel.dataset.seite = 'bands';
   const oben = el('div', 'rl-reihe rl-baender-oben'), mitte = el('div', 'rl-baender-mitte'), unten = el('div', 'rl-reihe rl-baender-tasten');
   wurzel.append(oben, mitte, unten);
@@ -97,7 +97,9 @@ export function baueBaenderSeite(slot, kontext) {
   const wertJetzt = (nr) => wertVon(nr, posJetzt(nr));
   const alleWerte = () => Object.fromEntries(BAND_KNOEPFE.map((nr) => [nr, wertJetzt(nr)]));
   const schreibeWerte = (werte) => Promise.resolve(kontext.schreibe(alsPositionen(werte)));
-  const merke = () => { if (!verlauf) verlauf = baenderVerlauf(alleWerte()); return verlauf; };   // the state before the first action
+  const zelleJetzt = () => kontext.schluessel?.() ?? '';
+  const pruefeZelle = () => { if (verlauf && zelleJetzt() !== verlaufVon) verlauf = null; };   // another pattern: its values are not this history's
+  const merke = () => { pruefeZelle(); if (!verlauf) { verlauf = baenderVerlauf(alleWerte()); verlaufVon = zelleJetzt(); } return verlauf; };   // the state before the first action
   const nachher = () => { zeichne(); };
 
   // a write of the page is one history step: the state before the first action is kept, the new state is pushed
@@ -106,7 +108,8 @@ export function baueBaenderSeite(slot, kontext) {
     verlauf.push({ ...alleWerte(), ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, wertVon(Number(k), v)])) });
     return Promise.resolve(kontext.schreibe(p));
   };
-  const kVerlauf = { ...kontext, schreibe: buche };
+  // a knob moves its value (live) before it writes: the state before the gesture is kept at the first movement
+  const kVerlauf = { ...kontext, live: (nr, p) => { merke(); kontext.live?.(nr, p); }, schreibe: buche };
 
   // knobs above the graph
   const regler = {};
@@ -232,6 +235,7 @@ export function baueBaenderSeite(slot, kontext) {
       bb.solo.classList.toggle('an', solo === b + 1); bb.solo.setAttribute('aria-pressed', String(solo === b + 1));
       bb.box.classList.toggle('stumm', solo !== 0 && solo !== b + 1);
     });
+    pruefeZelle();
     undo.disabled = !(verlauf?.kannUndo() ?? false); redo.disabled = !(verlauf?.kannRedo() ?? false);
   }
   zeichne();

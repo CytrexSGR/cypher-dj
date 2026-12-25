@@ -215,3 +215,44 @@ test('a gliding kick: the shift rule lands in the rendered body window (old one-
   assert.ok(altSchlecht >= 1, 'the synthetic kick shows the old rule off by > 50 cents in at least one key');
   assert.ok(geprueft >= 8, `${geprueft} keys tuned`);
 });
+
+test('tuning again after pad edits: the saved project keeps the edited sound frozen, the old folder with its history goes to the kit bin', async (t) => {
+  const d = tmpOrdner(t, 'stimmenf-');
+  const kits = path.join(d, 'kits'), projekte = path.join(d, 'p');
+  fakeKit(path.join(kits, 'techno'));
+  const router = new Router();
+  router.melde(kitsBereich({ log: () => {}, quelle: () => 'cypher' }, { kitsOrdner: kits, projektOrdner: () => null, port: 0, projekteWurzel: () => projekte, tonart: () => null }));
+  const server = http.createServer(async (q, a) => {
+    const url = new URL(q.url ?? '/', 'http://127.0.0.1');
+    await router.finde(q.method ?? '', url.pathname).handler(q, a, url);
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  t.after(() => server.close());
+  const stimme = async () => {
+    const r = await fetch(`http://127.0.0.1:${server.address().port}/kits/stimmen`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'techno', tonart: 'a' }) });
+    assert.equal(r.status, 200);
+  };
+  await stimme();
+  const ziel = path.join(kits, 'techno-a');
+  const j = lies(ziel); j.klaenge[0].gain_db = -7;   // a pad edit on the tuned copy
+  fs.writeFileSync(path.join(ziel, 'kit.json'), JSON.stringify(j));
+  fs.mkdirSync(path.join(ziel, '.verlauf'));
+  fs.writeFileSync(path.join(ziel, '.verlauf', 'schritt'), 'x');
+  const datei = path.join(projekte, 'set', 'project.json');
+  fs.mkdirSync(path.dirname(datei), { recursive: true });
+  fs.writeFileSync(datei, JSON.stringify({ spuren: [{ geraet: { art: 'intern', name: 'kit', kit: 'techno-a' } }] }));
+  await stimme();
+  const name = JSON.parse(fs.readFileSync(datei, 'utf8')).spuren[0].geraet.kit;
+  assert.match(name, /^techno-a-f[0-9a-f]{6}$/, 'the project plays the frozen version');
+  assert.equal(lies(path.join(kits, name)).klaenge[0].gain_db, -7);
+  assert.equal('gain_db' in lies(ziel).klaenge[0], false, 'the new tuning starts from the source');
+  const korb = fs.readdirSync(path.join(kits, '.papierkorb'));
+  assert.equal(korb.length, 1);
+  assert.equal(fs.readFileSync(path.join(kits, '.papierkorb', korb[0], '.verlauf', 'schritt'), 'utf8'), 'x', 'the history is not lost');
+  // the same tuning once more changes nothing: nothing to freeze, nothing to move away
+  fs.writeFileSync(datei, JSON.stringify({ spuren: [{ geraet: { art: 'intern', name: 'kit', kit: 'techno-a' } }] }));
+  await stimme();
+  assert.equal(JSON.parse(fs.readFileSync(datei, 'utf8')).spuren[0].geraet.kit, 'techno-a');
+  assert.equal(fs.readdirSync(path.join(kits, '.papierkorb')).length, 1);
+});

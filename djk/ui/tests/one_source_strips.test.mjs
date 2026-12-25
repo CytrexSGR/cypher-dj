@@ -2,6 +2,7 @@
 // The values below are today's values: the test is green before and after the rewrite.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { pultChainExtraSlots, pultChainStrips } from '../../contract/pult.ts';
 
 test('SLOTS are the place letters and normierePlatz maps letters and place numbers to them', async () => {
   const { SLOTS, normierePlatz, slotPlatz, platzSlot } = await import('../project/live.ts');
@@ -23,7 +24,8 @@ test('EFFEKT_KANAELE start with the container strips, the send returns and the m
   assert.deepEqual(EFFEKT_KANAELE.slice(0, 12), ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'place/5', 'place/6', 'place/7', 'place/8', 'loops/1', 'fx/3', 'fx/4', 'master']);
   assert.equal(EFFEKT_KANAELE[12], 'erz/1');
   const { KONSOLE_PLAETZE } = await import('../graph_platz_table.ts');
-  assert.deepEqual(KONSOLE_PLAETZE.map((x) => x.ref), [...['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'L'], 'fx/3', 'fx/4', 'master']);
+  assert.deepEqual(KONSOLE_PLAETZE.filter((x) => (x.slot ?? 1) === 1).map((x) => x.ref), [...['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'L'], 'fx/3', 'fx/4', 'master']);
+  assert.deepEqual(KONSOLE_PLAETZE.filter((x) => x.slot > 1).map((x) => x.id), [...pultChainExtraSlots]);   // the further slots of the effect chains follow
 });
 
 test('learn targets: deck actions per player, blend targets per place letter', async () => {
@@ -43,9 +45,9 @@ test('learn targets: deck actions per player, blend targets per place letter', a
   }
 });
 
-test('the default sound snapshot captures the two decks and the two melodic streams', async () => {
+test('the default sound snapshot captures every effect chain and the two melodic streams', async () => {
   const { BK_KANAELE } = await import('../project/modular.ts');
-  assert.deepEqual(BK_KANAELE.filter((d) => d.vorgabe).map((d) => d.id), ['deck1', 'deck2', 'erz2', 'erz3']);
+  assert.deepEqual(BK_KANAELE.filter((d) => d.vorgabe).map((d) => d.kanal), [...pultChainStrips, ...pultChainExtraSlots, 'erz/2', 'erz/3']);
 });
 
 test('PLAETZE of the sound round are the place letters', async () => {

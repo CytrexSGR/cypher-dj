@@ -1,7 +1,7 @@
 {
   "format": "cypherdj-panel/2",
   "geraet": {"art": "bk", "graph": "lead"},
-  "title": "Sync Lead",
+  "title": "Classic Sync Lead",
   "akzent": "orange",
   "layout": {"rows": [
     ["osc", "filter", "fenv", "aenv", "vib", "out"]

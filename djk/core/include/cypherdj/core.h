@@ -28,6 +28,7 @@
 #include "cypherdj/arrangement.h"
 #include "cypherdj/auto_pickup.h"
 #include "cypherdj/recording.h"
+#include "cypherdj/chain_guard.h"
 #include "cypherdj/clock_bar.h"
 #include "cypherdj/arr_ab_load.h"
 #include "cypherdj/arr_bk_sink.h"
@@ -36,6 +37,7 @@
 #include "cypherdj/arr_rb_sink.h"
 #include "cypherdj/arr_rack_sink.h"
 #include "cypherdj/arr_stream_sink.h"
+#include "cypherdj/arr_extern_sink.h"
 #include "cypherdj/arr_instrument_host_sink.h"
 #include "cypherdj/generator.h"
 #include "cypherdj/filled.h"
@@ -50,6 +52,7 @@
 #include "cypherdj/ring.h"
 #include "cypherdj/box.h"
 #include "cypherdj/schuss.h"
+#include "cypherdj/roll_table.h"
 #include "cypherdj/scope_tap.h"
 #include "cypherdj/spsc_ring.h"
 #include "cypherdj/signalbox/i3.h"
@@ -128,6 +131,10 @@ class Kern {
   // 1.15 A5b: the channel limiters on bus/1..4 (kern.toml kanal_limiter_vorhalt_ms / kanal_limiter_echtspitze, D8). 0 builds nothing (L = 0). Not in the callback,
   // before the audio starts (it sets the latency account).
   void setze_kanal_limiter(double vorhalt_ms, bool echtspitze) { mixer_->setze_kanal_limiter(vorhalt_ms, echtspitze); }
+  // Effect chains: overload protection (core_chain.cpp, INTERFACES section 5.5j); main.cpp turns it on, the render and the tests leave it off.
+  void setze_chain_schutz(bool an) noexcept { chain_schutz_ = an; }
+  // Test seam: the clock of the callback load and the thread clock of the slot costs.
+  void setze_chain_uhren(int64_t (*last)() noexcept, int64_t (*slot)() noexcept) noexcept { chain_uhr_ = last; mixer_->setze_chain_clock(slot); }
   // D1 K2b (Spec 2.4, 6.24): die RB-338, die der Kern für alle internen Spuren anlegt (setze_arr_senke_intern ersetzt
   // sie); der Render (K3) treibt denselben Kern und bekommt sie damit ohne Zutun
   const ArrRbSenke& arr_rb() const { return *arr_rb_; }
@@ -166,7 +173,8 @@ class Kern {
   }
   // mehrkern task 4: the HallPool for the return Halls of the arrangement; before the first cycle, owner stays with the caller (it stops the
   // callback before it deletes the pool). nullptr: the Halls compute serially in the callback.
-  void setze_hall_pool(HallPool* p) { hall_pool_ = p; arr_->setze_hall_pool(p); }   // task 5: the kern also reports the pool's state (HALL_ZUSTAND)
+  void setze_hall_pool(HallPool* p) { hall_pool_ = p; arr_->setze_hall_pool(p); mixer_->setze_chain_pool(p); }
+  void setze_chain_pool(bool on) { mixer_->setze_chain_pool(on ? hall_pool_ : nullptr); }   // effect chains on the workers (mixer_chain_pool.cpp); after setze_hall_pool   // task 5: the kern also reports the pool's state (HALL_ZUSTAND)
   // mehrkern slice 3.2 task 7 (kern.toml spur_pool): 0 aus, 1 an, 2 auto. Any thread (an atomic in the arrangement). "auto" (2) is the automatic mode of the scheduler (arr_track_phase.h): after a switch-off
   // of the track account both modes an and auto (a synonym) retry after a doubling back-off, never for good; the report follows the pool's account, so `an` goes 1, 0, 1, 0, 1, ... Without a pool (setze_hall_pool(nullptr)) the kern reports modus 0 whatever is set.
   void setze_spur_pool(int modus) { arr_->setze_spur_pool(modus < 0 ? 0 : (modus > 2 ? 2 : modus)); }
@@ -300,6 +308,10 @@ class Kern {
   void hand_midi(const uint8_t* daten, size_t groesse, uint32_t versatz) noexcept;
   // Studio S5: MIDI der Erzeuger-Ströme dieses Zyklus je Port (1..ERZ_MIDI_PORTS), gültig bis zum nächsten zyklus().
   const MidiAus& midi_aus(int port) const { return midi_aus_[std::clamp(port, 1, ERZ_MIDI_PORTS) - 1]; }
+  // The orderly end of the core (any thread): from the next cycle on the hardware instruments get the note off of everything that sounds and no further note on.
+  void ext_schluss() noexcept {
+    for (auto& s : arr_ext_) s->schluss();
+  }
   int fx_latenz(int n) const { return is_send(n) ? fx_latenz_[n - 1] : 0; }   // rollslip task 11: the latency declared for send bus n (n = 1..PULT_SENDS)
   const ClockAus& clock_aus() const { return clock_aus_; }   // Link and clock task 6: the one-byte MIDI clock events of the last cycle (port `clock`)
   // External instruments (core_device.cpp, spec 2026-12-23 I5): the clock, Start and Stop bytes of a device port (pult.json streams.device_ports) in the last cycle,
@@ -532,6 +544,8 @@ class Kern {
   std::atomic<uint32_t> dev_neu_{0};   // bit d: the cable of device port d was (re)connected
   void device_befehl(const Befehl& c, double beat0);
   void device_zyklus(const Karte& k, int64_t n0, int n) noexcept;
+  void ext_zyklus(const Karte& k, int64_t n0, int n) noexcept;   // the notes of the external instrument tracks leave on their device ports (after audio())
+  std::unique_ptr<ArrExternSenke> arr_ext_[PULT_DEVICE_PORTS_N];
   void device_hoeren(int64_t s0, int m) noexcept;   // the probe: the input of this sub-block
   void probe_fertig(int samples) noexcept;
   void midi_zustand(int64_t n0, int n);   // strand 7 task 3.3: /zustand/arr/midi (§5.13) per track with an active MIDI stage at 2 Hz
@@ -617,6 +631,10 @@ class Kern {
   char arr_export_quelle_[48] = {};
   bool dj_laeuft() const noexcept;   // a deck, loop deck cell, groove machine or generator stream runs (spec 2.2: then quant 2)
   std::unique_ptr<Arrangement> arr_;
+  // Note repeat (core_roll.cpp): the held rolls of the pads; their hits of a cycle are played as live notes before the arrangement renders it.
+  void roll_befehl(const Befehl& c, double beat0);   // ARR_ROLL
+  void roll_zyklus(const Karte& karte, double beat0, int64_t n0, int n);
+  RollTable rolls_;
   // Baukasten S5r: die Werte der Graph-Regler <kanal>/bk/1..64, Zeile = Mixer-Kanal. bk_ort_[regler] = zeile * 64 + nr - 1
   // oder -1; einmal im Ctor gebaut, im Callback nur Indexzugriff. Mixer und Erzeuger lesen bk_wert_ über einen Zeiger.
   // S14: rows 0..17 are the mixer channels, row MIX_BK_SEND_ZEILE (18) is fx/3 and 19 is fx/4 (graph knobs of the send returns), 20 the master.
@@ -633,6 +651,15 @@ class Kern {
   char arr_start_quelle_[48] = {}, arr_stopp_quelle_[48] = {};
   void komp_zustand(int64_t n0, int n);   // Effekt-Sektion: /zustand/komp (§5.5c) je aktivem Kompressor, 10 Hz  // Keylock 7b.3: /zustand/box (§5.5b), Takt wie decks_zustand
   void mix_zustand(int64_t n0, int n);    // 1.15 A6: /zustand/mix (§5.5d) je Kanal mit laufendem Werkzeug (Gate, Multiband, Limiter), 10 Hz; core_mix.cpp
+  // effect chains (core_chain.cpp)
+  void chain_init() noexcept;                    // ctor: the <slot>/on rows the protection writes
+  void chain_zustand(int64_t n0, int n);         // /zustand/chain (§5.5i), 2 Hz per chain that holds a graph, once more when it emptied
+  void chain_wache(int64_t t0, int n, double beat0) noexcept;   // end of the cycle: switch one slot off under overload
+  ChainGuard chain_guard_;
+  bool chain_schutz_ = false;
+  int64_t (*chain_uhr_)() noexcept = nullptr;
+  uint32_t chain_gemeldet_ = 0;                  // chain strips reported as occupied
+  int32_t chain_on_zeile_[CHAIN_STRIPS][CHAIN_SLOTS] = {};
   void decks_block(int64_t s0, int m);
   void decks_verlauf(int regler, const float* verlauf);
   void keylock_verlauf(int regler, const float* verlauf, int64_t s0, int m);  // Keylock Task 3: Regler keylock am Sample
@@ -674,6 +701,7 @@ class Kern {
   bool hand_deck(int deck, hand::DeckAktion aktion, hand::Quant quant, int32_t wert, int64_t s);
   bool sync_takt_aus(int d, double q_start, int64_t s_ab, double* aus) const noexcept;  // SYNC: bar-phase shift to the playing deck (core_hand.cpp)
   void hand_ausfuehren(DeckAktion& a, int64_t s);
+  void deck_wartende_verwerfen(int deck, bool nur_cypher, bool auch_tasten) noexcept;   // waiting starts and stops a newer decision overrides
   DeckAktion* hand_aktion_neu(int d, int art, int64_t s, int64_t f);
   bool hand_roll(const HandAktion& a, int quelle);  // rollslip task 3 (core_deck_roll.cpp): controller roll key, press = on, release = off
   bool hand_slip(const HandAktion& a);              // controller slip key: a press toggles
@@ -927,12 +955,18 @@ private:
   HandEin hand_ein_;
   const hand::Mapping* mapping_ = nullptr;
   const hand::Mapping* lern_mapping_[MIDI_EIN_PORTS] = {};
+  // Keys of a learn table (art taste: they act on press and release) that are down on a midi_ein port, one bit per (port, note or CC, channel, number).
+  // A port that goes away releases each of them like a real release: a held throw, dub key or hold switch does not stay on.
+  uint64_t lern_gehalten_[MIDI_EIN_PORTS][2][16][2] = {};
+  void lern_taste_merken(int port, const uint8_t* d) noexcept;
+  void lern_port_weg(int port, int n) noexcept;
+  void lern_ein(int port, const uint8_t* d, size_t groesse, uint32_t versatz, int n) noexcept;   // one message of a port through its learn table
   uint64_t lern_ereignisse_ = 0;
   uint64_t lern_ohne_wirkung_ = 0;
   // S19 capture: armed by Befehl LERNEN; the first CC on any midi_ein port is consumed and reported as GELERNT. The deadline is a
   // countdown in samples (not a sample stamp): /k/set/neu resets sample_ but must not restart or stop it.
   static constexpr int64_t LERN_FRIST = 20 * 48000;
-  bool lern_an_ = false;
+  bool lern_an_ = false, lern_tasten_ = false;   // lern_tasten_: armed for a pad or button (an 2), not for a knob
   int64_t lern_id_ = 0, lern_rest_ = 0;
   void lern_melden(int quelle, const uint8_t* d, uint32_t versatz) noexcept;
   void note_melden(int port, uint8_t ton, uint8_t vel, uint32_t versatz) noexcept;

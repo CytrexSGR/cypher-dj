@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "name": "Build Up / Dub Space",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-build-up",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.4,
+  "knob3": 0.35,
+  "knob4": 0.0,
+  "knob5": 0.0,
+  "knob6": 0.95,
+  "knob7": 0.5,
+  "knob8": 1.0,
+  "knob9": 0.4,
+  "knob10": 0.0
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "highpass",
+  "charakter": [
+   "deep",
+   "wet",
+   "warm"
+  ],
+  "genre": [
+   "dub",
+   "dnb",
+   "downtempo"
+  ],
+  "einsatz": [
+   "breakdown",
+   "transition"
+  ],
+  "energie": 2,
+  "text": "Only low cut and room, no noise and no roll: the bass lifts out and the echo of the room hangs over the gap."
+ },
+ "tags": [
+  "fx-build-up"
+ ],
+ "notiz": "Set by rendering against drums, bass and a chord at 134, 145 and 172 BPM (2026-12-24); no person has heard it yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}

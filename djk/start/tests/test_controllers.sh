@@ -152,6 +152,38 @@ for eigen in '""' '"softcontroller"'; do
 done
 frisch; mkdir -p "$H/controller"; echo '{"own":1}' > "$H/controller/pult.json"; printf 'version = 1\n' > "$H/kern.toml"; seed ""
 [ "$RC" = 0 ] && [ "$(cat "$H/controller/pult.json")" = '{"own":1}' ] && [ "$(geraet)" = "1 - -" ]; pruef $? "C9 an own mapping file: neither it nor kern.toml is touched"
+# a factory change reaches an existing copy: only controls his file does not use, each factory entry is offered once
+eintrag() { python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(" ".join(str(e["nachricht"]["nr"])+"="+e["ziel"] for e in d["eintraege"]))' "$H/controller/pult.json" 2>&1; }
+alt() { mkdir -p "$H/controller"; printf '%s' '{"version":1,"geraet":"pult","eintraege":[{"nachricht":{"typ":"cc","kanal":1,"nr":7},"ziel":"mine","art":"absolut"}]}' > "$H/controller/pult.json"; }
+werk() { mkdir -p "$T/werk/config/controller"; python3 -I -c 'import json,sys; json.dump({"version":1,"geraet":"pult","eintraege":[{"nachricht":{"typ":"cc","kanal":1,"nr":int(n)},"ziel":"f"+n,"art":"absolut"} for n in sys.argv[2:]]},open(sys.argv[1],"w"))' "$T/werk/config/controller/pult.json" "$@"; }
+neu() { "${ENV[@]}" bash -c '. "$1/controller.sh" || exit 9; DJK=$2; controller_seed_mapping ""' _ "$START" "$T/werk" > "$T/out" 2> "$T/err"; RC=$?; }
+frisch; installed; alt; cp "$H/controller/pult.json" "$T/vorher"; werk 7 8; neu
+[ "$RC" = 0 ] && [ "$(eintrag)" = "7=mine 8=f8" ] && cmp -s "$H/controller/pult.json.bak" "$T/vorher"; pruef $? "C9 a new factory entry comes into an existing copy, his own stays, a backup is kept ($(eintrag))"
+printf '%s' '{"version":1,"geraet":"pult","eintraege":[]}' > "$H/controller/pult.json"; werk 7 8 9; neu
+[ "$(eintrag)" = "9=f9" ]; pruef $? "C9 an entry he removed stays removed, the next new one arrives ($(eintrag))"
+[ "$(cd "$H/controller" && ls *.json)" = pult.json ]; pruef $? "C9 the record is no *.json: the page reads every one of those as a mapping ($(ls "$H/controller" | tr '\n' ' '))"
+: > "$H/controller/pult.offered.state"; werk 7 8 9 10; neu
+[ "$RC" = 0 ] && [ "$(eintrag)" = "9=f9 7=f7 8=f8 10=f10" ]; pruef $? "C9 an unreadable record counts as none and does not stop later merges ($(eintrag))"
+frisch; alt; python3 -I - "$H/controller/pult.json" <<'PY'
+import json, sys; d = json.load(open(sys.argv[1])); d["eintraege"] = [{"nachricht": {"typ": "cc", "kanal": 1, "nr": 120}, "ziel": "f8", "art": "absolut"}]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+werk 8 9; neu
+[ "$(eintrag)" = "120=f8 9=f9" ]; pruef $? "C9 first run: a binding he moved does not come back on its old control ($(eintrag))"
+# the core refuses a whole map with more than 512 entries (MAX_EINTRAEGE): the merge fills up to there and says what is left
+voll() { python3 -I -c 'import json,sys; json.dump({"version":1,"geraet":"pult","eintraege":[{"nachricht":{"typ":"note","kanal":1+i//128,"nr":i%128},"ziel":"o%d"%i,"art":"taste"} for i in range(int(sys.argv[2]))]},open(sys.argv[1],"w"))' "$H/controller/pult.json" "$1"; }
+anzahl() { python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["eintraege"]))' "$H/controller/pult.json"; }
+frisch; mkdir -p "$H/controller"; voll 510; werk 7 8 9 10 11; neu
+[ "$RC" = 0 ] && [ "$(anzahl)" = 512 ] && grep -q '^  warning .*3 new factory' "$T/err"; pruef $? "C9 his map never grows past what the core loads ($(anzahl); $(head -1 "$T/err"))"
+voll 500; neu
+[ "$(anzahl)" = 503 ]; pruef $? "C9 what did not fit arrives once there is room, what did stays removed ($(anzahl))"
+frisch; alt; werk 7; python3 -I - "$T/werk/config/controller/pult.json" <<'PY'
+import json, sys; d = json.load(open(sys.argv[1])); d["leds"] = [{"name": "lamp", "nachricht": {"typ": "note", "kanal": 1, "nr": 57}, "werte": {"aus": 0, "an": 1}}]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+neu; neu
+[ "$(python3 -I -c 'import json,sys; print(" ".join(l["name"] for l in json.load(open(sys.argv[1])).get("leds",[])))' "$H/controller/pult.json")" = lamp ]; pruef $? "C9 a new factory lamp comes into an existing copy, once"
+
 frisch; installed; seed ""
 [ "$RC" = 0 ] && [ ! -e "$H/controller" ] && [ ! -e "$H/kern.toml" ]; pruef $? "C9 an installed bridge unit (somebody's own setup): nothing is written"
 frisch; seed h

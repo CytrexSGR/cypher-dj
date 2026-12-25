@@ -73,6 +73,13 @@ sock.on('message', (buf) => {
     if (erste) {
       for (const l of laeufe.values()) { l.stromMelden(); l.musterLesen(true); }
       wecke();
+      setInterval(() => { for (const l of laeufe.values()) l.lebt(); }, 2000).unref();   // a bar can be longer than the page's limit
+    } else {
+      const back = [...laeufe.values()].filter((l) => l.planer.clockWentBack(uhr.beat));   // no /e/neustart comes with it (generation 0)
+      if (back.length) {
+        log(`the clock went back to beat ${uhr.beat.toFixed(1)}: planning starts over (${back.length} streams)`);
+        wecke();
+      }
     }
   } else if (m.adresse === '/k/willkommen') {
     neustartRegel.willkommen(m.werte[1]);
@@ -81,7 +88,7 @@ sock.on('message', (buf) => {
     for (const l of laeufe.values()) l.neustart();
     wecke();
   } else if (m.adresse === '/erz/quittung' && laeufe.has(m.werte[0]) && m.werte[5] > 0) {
-    laeufe.get(m.werte[0]).log(`shipment ${m.werte[1]}: ${m.werte[5]} events late`);
+    laeufe.get(m.werte[0]).log(`shipment ${m.werte[1]}: ${m.werte[5]} events late or queue full`);
   }
 });
 

@@ -62,7 +62,13 @@ void Arrangement::fx_slots_tauschen(const ArrSnapshot* neu) noexcept {
   const auto ident = [&](int i) -> uint64_t {   // 0 = the track holds no slot
     if (!neu) return 0;
     const ArrSpur& sp = neu->spur[i];
-    if (sp.n_zellen > 0 && sp.kennung != 0) return sp.kennung;
+    if (sp.kennung != 0) {
+      if (sp.n_zellen > 0) return sp.kennung;
+      for (const LSpur& t : ls_)   // the last cell is gone but its loop still plays (launch_tauschen ran before this): it keeps its effect
+        if (t.belegt && t.kennung == sp.kennung)
+          for (const LStimme& v : t.v)
+            if (v.aktiv) return sp.kennung;
+    }
     if (sp.art == ArrArt::strom && sp.strom >= 1) return STROM_KENNUNG_TAG + static_cast<uint64_t>(sp.strom);
     return 0;
   };
@@ -210,7 +216,8 @@ const ArrSnapshot* Arrangement::tausche(const ArrSnapshot* neu, int64_t s, const
   if (neu) {
     int slot = 0;   // the running number among the tracks with the device bk (instance or not, tracks only: a rack member is not counted), ascending track index
     for (int i = 0; i < ARR_SPUREN && slot < BK_UEBER_SLOTS; ++i)
-      if (neu->spur[i].art == ArrArt::intern && std::strcmp(neu->spur[i].geraet, "bk") == 0) bk_slot_[i] = static_cast<int8_t>(slot++);
+      if (neu->spur[i].art == ArrArt::intern && (std::strcmp(neu->spur[i].geraet, "bk") == 0 || neu->spur[i].ext.an))   // an external instrument's knobs are such rows too
+        bk_slot_[i] = static_cast<int8_t>(slot++);
   }
   if (!alt)   // first snapshot: the pre/post flag of the returns stands at once, a later flip blends (review echtzeit-1)
     for (int r = 0; r < ARR_RETURNS; ++r) ret_pre_w_[r] = (neu && neu->ret_pre[r]) ? 1.0f : 0.0f;
@@ -278,6 +285,9 @@ bool Arrangement::start(double start_beat, int quant, bool von_cypher, int64_t s
     stopp(0, s, k);
     beende(s);
   }
+  for (int i = 0; i < ARR_SPUREN; ++i)   // an external instrument is sent further ahead: the entry waits for that head start, or its first notes would be lost
+    if (snap_->spur[i].ext.an)
+      if (const ArrSenke* se = senke_fuer(snap_, i)) vorhalt = std::max(vorhalt, se->vorhalt());
   int64_t frueh = s + vorhalt + n;   // Spec 2.2: frühestens jetzt + Vorhalt (2n) + 1 Zyklus
   if (werk_am_start(start_beat)) frueh += ARR_WARP_FRIST;
   if (karte_gen_) karte_gen_gesehen_ = *karte_gen_;
@@ -486,6 +496,7 @@ void Arrangement::spur_plan_bauen() {
     if (weg_[w].spur >= 0 && weg_[w].spur < ARR_SPUREN) weg[weg_[w].spur] = true;
   spur_plan_.baue(senken, spur_bahnen(), weg);
   spur_plan_gueltig_ = true;
+  spur_ausgleich_ = 0;
   for (int i = 0; i < ARR_SPUREN; ++i)   // task 2.2: a fade-in only a commit consumes ends when the track left the lane lists (a rest track renders its bus itself)
     if (!spur_plan_.in_liste(i)) spur_einblenden_[i] = 0;
 }
@@ -521,6 +532,8 @@ void Arrangement::glied_makros_(int64_t s0, int m) {
 // A track of the remainder that has become able to run on a lane (transition over, sink ready, rack clean again) clears the flag in spur_nach_join(); a block with fades
 // rebuilds the plan for the next one. Card t_7458afe1: until then a fade made the whole phase serial, and a project open (which fades the tracks of the project before)
 // computed every track of both projects on the callback in one block.
+static constexpr int SPUR_AUSGLEICH = 64;   // forks between two balances of the lanes, about a third of a second at 256 samples
+
 void Arrangement::spur_quelle(int64_t s0, int m) {
   // Review M1: a freeze, tap or export run must capture every sample: it never drops a unit (laufen below waits at its join as before task 2.2), and a worker an
   // earlier block left behind is waited for here (one unit) before the run's block renders its tracks.
@@ -583,6 +596,10 @@ void Arrangement::spur_quelle(int64_t s0, int m) {
 #if defined(__x86_64__) || defined(__i386__)
   mxcsr = _mm_getcsr();   // the callback has no FTZ/DAZ; the workers run the units under this value
 #endif
+  if (--spur_ausgleich_ < 0) {   // no late worker here (spur_seriell_weil), so nobody reads the plan
+    spur_ausgleich_ = SPUR_AUSGLEICH;
+    spur_lauf_.ausgleichen(spur_plan_);
+  }
   const bool abkoppeln = !sonderlauf();   // review M1: a run that captures waits at the join (the old stall, but no hole in the data)
   spur_lauf_.laufen(spur_plan_, *spur_pool_, spur_arbeit_.get(), &Arrangement::spur_einheit, this, &Arrangement::spur_rest, this, mxcsr, zyklus_start_ns_, m,
                     &Arrangement::spur_festschreiben, abkoppeln);
@@ -807,8 +824,9 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
   cue_r_ = metro_cue_r;
   metro_l_ = metro_ziel_ == 1 ? metro_cue_l : metro_master_l;
   metro_r_ = metro_ziel_ == 1 ? metro_cue_r : metro_master_r;
-  noten_block(k, s0, m);   // Vorausblick: Noten mit Ziel in [s0 + Vorhalt, s0 + m + Vorhalt)
   const bool karte_neu = karte_gen_ && *karte_gen_ != karte_gen_gesehen_;   // Paket 1.13: eine neue Generation der Karte, seit dem letzten Block
+  if (karte_neu) noten_karte_neu(k);   // before noten_block: it sends the offs that are due by the new map
+  noten_block(k, s0, m);   // Vorausblick: Noten mit Ziel in [s0 + Vorhalt, s0 + m + Vorhalt)
   if (karte_neu) {
     karte_gen_gesehen_ = *karte_gen_;
     stimmen_karte_neu(k);   // Nachbesserung 4 (N2): RE-PITCH-Stimmen enden am Clip-Ende der neuen Karte

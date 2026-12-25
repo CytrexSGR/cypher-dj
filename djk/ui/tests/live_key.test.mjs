@@ -149,3 +149,19 @@ test('POST /modul/tonart refusals: no deck, unknown key, empty slot, no live pro
   assert.equal(toene(z.projekt()).length, 0);
   assert.equal(z.projekt().gruppen.find((g) => g.modul).modul.transponiert, undefined, 'nothing changed');
 });
+
+// KEY pressed while the stems are still separating: what arrives afterwards comes in the key the module already has.
+test('stems and instrument paths that arrive after KEY come in the module\'s key', () => {
+  let p = baueModul(live(), 'A', LOOP, {}, herkunft());
+  p = passeModulAn(p, modulAmPlatz(p, 'A'), 3);
+  const { slot: _s, ...h } = p.gruppen.find((g) => g.id === modulAmPlatz(p, 'A')).modul;
+  p = baueModul(p, 'A', LOOP, vier(), h);
+  for (const [name, modus, st] of warps(p)) assert.equal(st, modus === 'repitch' ? 0 : 3, name);
+  p = baueNeuePfade(p, 'A', { drums: [{ beat: 0, laenge: 0.25, ton: 36, vel: 100 }], bass: [{ beat: 4, laenge: 1, ton: 40, vel: 90 }] });
+  const von = (n) => [...new Set(p.spuren.find((s) => s.name === n).clips.flatMap((c) => c.noten.map((x) => x.ton)))];
+  assert.deepEqual(von('Bass new'), [43]);
+  assert.deepEqual(von('Drums new'), [36], 'the drum map picks the drum by the note');
+  valide(p);
+  // adapting again moves nothing
+  assert.deepEqual(warps(passeModulAn(p, modulAmPlatz(p, 'A'), 3)), warps(p));
+});

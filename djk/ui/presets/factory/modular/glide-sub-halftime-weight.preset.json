@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Glide Sub / Halftime Weight",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "glide-sub",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.18,
+  "knob3": 0.7245,
+  "knob4": 0.325,
+  "knob5": 0.25,
+  "knob6": 0.3,
+  "knob7": 0.4376,
+  "knob8": 0.375,
+  "knob9": 0.6818,
+  "knob10": 0.6022,
+  "knob11": 0.4985,
+  "knob12": 0.5
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "sub",
+  "charakter": [
+   "deep",
+   "thick",
+   "mono",
+   "dark"
+  ],
+  "genre": [
+   "dnb",
+   "dubstep",
+   "dub"
+  ],
+  "einsatz": [
+   "drop",
+   "breakdown"
+  ],
+  "energie": 4,
+  "text": "Long halftime note that carries a bar at 170; hold a second note for a slow slide."
+ },
+ "tags": [
+  "glide-sub"
+ ],
+ "notiz": "Glide Sub factory preset (bau_glide_sub.py). Measured on renders, not heard yet.",
+ "angelegt": "2026-12-24T00:00:00.000Z",
+ "geaendert": "2026-12-24T00:00:00.000Z"
+}
