@@ -400,7 +400,7 @@ bool Netz::erz_ereignis(const Ereignis& e) {
   if (e.art != Ereignis::ERZ_QUITTUNG) return false;
   osc::Schreiber s(v::erz_quittung);
   s.i(e.deck).i(e.fassung);
-  for (int k = 0; k < 5; ++k) s.i(e.erz_zahl[k]);
+  for (int k = 0; k < 6; ++k) s.i(e.erz_zahl[k]);
   an_alle(s);
   delete static_cast<const ErzFenster*>(e.zeiger);
   return true;

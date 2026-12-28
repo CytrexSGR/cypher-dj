@@ -1,6 +1,7 @@
 // What the device name of an input place means on this machine right now (spec 2026-12-23 I2, I3): the input assignment of that name in geraete.json. A name is looked
 // up, never a pair number: a pair that now carries another device is not this one. Two entries of one name are told apart by the pair the place was set on.
 // Also what follows from the assignment: the recording offset (I9) and what the agent may not do with a device that was not released for it (I12).
+import { studioQuantum } from '../../../cues/quantum.ts';
 import { GeraeteSpeicher, type Kind, type Konfig, type Lead, type MidiOut } from './store.ts';
 import { pultContainerPfad, pultFaderDefault } from '../../../contract/pult.ts';
 import type { Projekt } from '../../project/model_types.ts';
@@ -11,10 +12,12 @@ export interface InputOfPlace { pair: number; released: boolean; kind?: Kind; la
   run?: 'stopped' | 'waiting' | 'running'; outdated?: boolean }   // run: of its device port; outdated: the lead was measured at another block size
 export type InputResolver = (device: string, hint?: number) => InputOfPlace | null;
 
-export function findInput(k: Konfig, device: string, hint?: number): InputOfPlace | null {
+// A latency counts only at the block size it was measured at: the profile stays in the file, at another block size the
+// input has no measurement until it is measured again.
+export function findInput(k: Konfig, device: string, hint?: number, quantum = studioQuantum()): InputOfPlace | null {
   const entries = k.eingaenge.filter((e) => e.audio !== null && e.name === device);
   const e = entries.find((x) => x.k === hint) ?? entries[0];
-  return e ? { pair: e.k, released: e.frei_fuer_cypher, ...(e.kind ? { kind: e.kind } : {}), latency: e.latenz?.samples ?? null,
+  return e ? { pair: e.k, released: e.frei_fuer_cypher, ...(e.kind ? { kind: e.kind } : {}), latency: e.latenz?.quantum === quantum ? e.latenz.samples : null,
     ...(e.midi_out ? { midi: e.midi_out } : {}), ...(e.lead ? { lead: e.lead } : {}) } : null;
 }
 

@@ -134,6 +134,20 @@ test('a late quittung for stream 7 is logged with the stream number; one for a f
   assert.doesNotMatch(x.log, /shipment 13/);
 });
 
+test('a full queue is said as such, with stream, number and what to do; late events stay late events', { timeout: 20000 }, async (t) => {
+  const x = await starte(t);
+  x.uhr(6.0);
+  await warte(300);
+  x.kern.send(kodiere('/erz/quittung', 'iiiiiiii', [7, 14, 0, 0, 0, 0, 0, 5]), x.abo, '127.0.0.1');
+  await warte(300);
+  assert.match(x.log, /stream 7: shipment 14: 5 events did not fit into the stream's full queue and were not played: use fewer events in this stream or split the part over two streams/);
+  assert.doesNotMatch(x.log, /late/);
+  x.kern.send(kodiere('/erz/quittung', 'iiiiiiii', [7, 15, 0, 0, 0, 2, 0, 0]), x.abo, '127.0.0.1');
+  await warte(300);
+  assert.match(x.log, /stream 7: shipment 15: 2 events late/);
+  assert.doesNotMatch(x.log, /shipment 15: \d+ events did not fit/);
+});
+
 // Bug t_bffc3708 (2): `stille` writes `silence` into the pattern folder of every stream. The erzeuger process must then ship the replacing
 // window with kappe = 1 (4th field of /erz/fenster) for exactly that stream, so the kern ends the note that is still sounding.
 const kappen = (eingang) => eingang.filter((m) => m.bundle).map((b) => ({ strom: b.elemente[0].werte[0], kappe: b.elemente[0].werte[3],

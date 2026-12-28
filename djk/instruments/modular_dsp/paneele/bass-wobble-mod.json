@@ -21,7 +21,8 @@
       {"id": "bits", "type": "knob", "label": "Crush bits", "bind": {"param": "k5"}, "format": "raw", "unit": "bit", "default": 0.5}
     ]},
     { "id": "room", "title": "ROOM", "cols": 1, "controls": [
-      {"id": "rmix", "type": "knob", "label": "Room mix", "bind": {"param": "k6"}, "format": "percent", "default": 0.5}
+      {"id": "rmix", "type": "knob", "label": "Room mix", "bind": {"param": "k6"}, "format": "percent", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k8"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"}
     ]}
   ]
 }

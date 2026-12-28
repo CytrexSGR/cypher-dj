@@ -9,7 +9,9 @@ import { INSTRUMENT_KIND_STREAMS } from '../public/pult_derived.js';
 
 // `on`, `mix`, `order`: a slot of an effect chain only, written only where they differ from the default (switched off, mixed below 1, another playing
 // order than the slot order), so an older project stays as it is. `order` is the order of the whole strip, the same on each of its entries.
-export interface BkKanal { id: string; graph: string; regler: number[]; sha256?: string; on?: 0; mix?: number; order?: number[] }
+// `anfang`: numbers of the graph's `anfang` knobs (Velocity) whose stored value is their own, so it is restored even after the graph file changed;
+// written only for a knob away from its start value, so an entry without one stays as older builds read it.
+export interface BkKanal { id: string; graph: string; regler: number[]; sha256?: string; anfang?: number[]; on?: 0; mix?: number; order?: number[] }
 // regler: the kern has <kanal>/bk/1..64 (the restore sends the knobs; a snapshot holds 8..64 numbers, see bkReglerKanonisch);
 // vorgabe: a plain "save sound" captures this channel. strip/slot: the channel is a slot of an effect chain.
 export interface BkKanalDef { id: string; kanal: string; regler: boolean; vorgabe: boolean; strip?: string; slot?: number }
@@ -61,6 +63,9 @@ export const bkKanalVon = (kanal: string): BkKanalDef | null => BK_KANAELE.find(
 export const bkDefVonId = (id: string): BkKanalDef | null => BK_KANAELE.find((d) => d.id === id) ?? null;
 
 const istObjekt = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const anfangGueltig = (a: unknown): boolean => Array.isArray(a) && a.length > 0 && new Set(a).size === a.length
+  && a.every((n) => Number.isInteger(n) && n >= 1 && n <= BK_REGLER_ZAHL);
+const ANFANG_TEXT = `distinct knob numbers 1..${BK_REGLER_ZAHL} expected`;
 const reglerFehler = (r: unknown, wo: string): string | null => {
   if (!Array.isArray(r) || r.length < BK_REGLER_MIN || r.length > BK_REGLER_ZAHL) return `${wo}: ${BK_REGLER_MIN}..${BK_REGLER_ZAHL} numbers expected`;
   for (let i = 0; i < r.length; i++) {
@@ -143,7 +148,7 @@ export function pruefeBkListe(x: unknown): { wo: string; text: string } | null {
     const wo = `baukasten[${i}]`, e = x[i];
     if (!istObjekt(e)) return { wo, text: 'object expected' };
     const kette = typeof e.id === 'string' && bkDefVonId(e.id)?.strip !== undefined;
-    const felder = ['id', 'graph', 'regler', 'sha256', ...(kette ? ['on', 'mix', 'order'] : [])];
+    const felder = ['id', 'graph', 'regler', 'sha256', 'anfang', ...(kette ? ['on', 'mix', 'order'] : [])];
     for (const k of Object.keys(e)) if (!felder.includes(k)) return { wo: `${wo}.${k}`, text: 'unknown field' };
     const kf = kettenFehler(e);
     if (kf) return { wo: `${wo}.${kf.wo}`, text: kf.text };
@@ -154,18 +159,20 @@ export function pruefeBkListe(x: unknown): { wo: string; text: string } | null {
     if (typeof e.graph !== 'string' || !BK_GRAPH_NAME.test(e.graph)) return { wo: `${wo}.graph`, text: 'graph name (a-z 0-9 _ -, 1..32) expected' };
     const rf = reglerFehler(e.regler, `${wo}.regler`);
     if (rf) return { wo: `${wo}.regler`, text: rf };
+    if ('anfang' in e && !anfangGueltig(e.anfang)) return { wo: `${wo}.anfang`, text: ANFANG_TEXT };
     if ('sha256' in e && (typeof e.sha256 !== 'string' || !SHA.test(e.sha256))) return { wo: `${wo}.sha256`, text: '64 lower-case hex characters expected' };
   }
   return null;
 }
 
-// Command bk_setzen {kanal, graph | null, regler?, sha256?} on the current list. Returns a NEW list, never mutates.
+// Command bk_setzen {kanal, graph | null, regler?, sha256?, anfang?} on the current list. Returns a NEW list, never mutates.
 // graph null removes the entry; regler omitted keeps the old values of the same channel, else the graph's `vorgabe` throughout (0.5 for an unknown graph);
 // the stored array is canonical (bkReglerKanonisch);
-// sha256 omitted is kept only when the graph name is unchanged.
+// sha256 and anfang omitted are kept only when the graph name is unchanged.
 export function bkSetzen(liste: readonly BkKanal[] | undefined, a: Record<string, unknown>): { liste: BkKanal[] } | { grund: string; text: string } {
   const ab = (grund: string, text: string) => ({ grund, text });
-  for (const k of Object.keys(a)) if (!['befehl', 'kanal', 'graph', 'regler', 'sha256', 'on', 'mix', 'order'].includes(k)) return ab('argument_unbekannt', k);
+  const known = ['befehl', 'kanal', 'graph', 'regler', 'sha256', 'anfang', 'on', 'mix', 'order'];
+  for (const k of Object.keys(a)) if (!known.includes(k)) return ab('argument_unbekannt', k);
   const def = typeof a.kanal === 'string' ? bkKanalVon(a.kanal) : null;
   if (!def) return ab('argument_ungueltig', `kanal: one of ${BK_KANAELE.map((d) => d.kanal).join(', ')} expected`);
   for (const k of def.strip === undefined ? ['on', 'mix', 'order'] : []) {
@@ -184,6 +191,7 @@ export function bkSetzen(liste: readonly BkKanal[] | undefined, a: Record<string
   if (a.sha256 !== undefined && (typeof a.sha256 !== 'string' || !SHA.test(a.sha256))) {
     return ab('argument_ungueltig', 'sha256: 64 lower-case hex characters expected');
   }
+  if (a.anfang !== undefined && !anfangGueltig(a.anfang)) return ab('argument_ungueltig', `anfang: ${ANFANG_TEXT}`);
   // omitted `regler`: the old values were cut against the OLD graph's list, so on a graph change they are filled with that list, not the new one
   // (a new graph without a list does not cut, so the stored array stays as it is)
   const neueListe = vorgabenQuelle(a.graph);
@@ -194,6 +202,8 @@ export function bkSetzen(liste: readonly BkKanal[] | undefined, a: Record<string
   };
   const sha = a.sha256 !== undefined ? (a.sha256 as string) : alt && alt.graph === a.graph ? alt.sha256 : undefined;
   if (sha !== undefined) neu.sha256 = sha;
+  const anfang = a.anfang !== undefined ? (a.anfang as number[]) : alt && alt.graph === a.graph ? alt.anfang : undefined;
+  if (anfang !== undefined) neu.anfang = [...anfang];
   Object.assign(neu, bkKettenFelder({ on: a.on ?? alt?.on, mix: a.mix ?? alt?.mix, order: a.order ?? alt?.order }));
   const aus = [...rest, neu];
   aus.sort((x, y) => BK_KANAELE.findIndex((d) => d.id === x.id) - BK_KANAELE.findIndex((d) => d.id === y.id));   // table order, stable files

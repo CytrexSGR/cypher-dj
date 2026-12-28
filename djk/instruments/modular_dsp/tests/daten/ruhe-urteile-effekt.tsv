@@ -1,3 +1,4 @@
+fx-amp.json	true	2048	5632	leitung (ra)	
 fx-bandecho.json	true	65536	131072	delay (echo)	
 fx-breite.json	true	1	1		
 fx-build-up.json	false	0	0		block kind `buildup` (node b): audio memory unknown

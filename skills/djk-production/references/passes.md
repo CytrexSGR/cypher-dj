@@ -15,7 +15,9 @@ memory of the talk.
 - `parts`, one per arrangement marker, same name, same order: `{name, lead, support, bed, level_db, bright_db}`.
   `lead` is one track, `support` and `bed` are lists, every other track is off. `level_db` and `bright_db` are wanted values
   relative to the loudest part (0).
-- `proj_sheet {aktion: "check"}` says what does not fit, one line each. `render: false` leaves the sound out.
+- `proj_sheet {aktion: "check"}` says what does not fit, one line each. `render: false` leaves the sound out: with the sound every track is rendered over the
+  whole length, which takes many minutes in a big project and blocks exports meanwhile.
+- `proj_count {yardstick: "<bars that hit>"}` shows at once where too many tracks or two bass lines play. The human judged a version: skill `session-to-track`.
 
 Four rules, no more:
 

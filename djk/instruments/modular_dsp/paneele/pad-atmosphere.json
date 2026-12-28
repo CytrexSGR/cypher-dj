@@ -14,7 +14,8 @@
     ]},
     { "id": "env", "title": "AMP ENV", "cols": 2, "controls": [
       {"id": "hue", "type": "huelle", "span": 2, "label": "Envelope", "of": {"a": "attack", "d": 5.85, "s": 0, "r": 4.4}},
-      {"id": "attack", "type": "knob", "label": "Attack", "span": 2, "bind": {"param": "k3"}, "format": "raw", "unit": "s", "default": 0.5}
+      {"id": "attack", "type": "knob", "label": "Attack", "span": 2, "bind": {"param": "k3"}, "format": "raw", "unit": "s", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k6"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder", "span": 2}
     ]},
     { "id": "fx", "title": "REVERB + DELAY", "cols": 2, "controls": [
       {"id": "rmix", "type": "knob", "label": "Hall mix", "bind": {"param": "k4"}, "format": "percent", "default": 0.5},

@@ -1,5 +1,5 @@
 // The hand tool `gewissen` (wave 26): the counter per voice, how long each playing stream has held the same material (GET and POST /gewissen), and the
-// set watch on the same routes (how much sounds at once, what came back too often, rest and key; live: aktion set, before a set: aktion plan).
+// set watch on the same routes (how much sounds at once, what came back too often, rest and key; live: aktion set, the sound: aktion sound, before a set: aktion plan).
 // A sibling file of the tool tables, as hand_live.ts is at its size ceiling.
 import { type Json, http, fehlerAntwort, type Werkzeug } from './hand_core.ts';
 import { langText } from './commands_help.ts';
@@ -44,12 +44,12 @@ export function mitGewissensruf(w: Werkzeug): Werkzeug {
   } };
 }
 
-const AKTIONEN = ['stand', 'set', 'plan', 'rolle', 'gelobt', 'zu_viel', 'faktor', 'lassen'] as const;
+const AKTIONEN = ['stand', 'set', 'sound', 'plan', 'rolle', 'gelobt', 'zu_viel', 'faktor', 'lassen'] as const;
 const ROLLEN = ['geruest', 'textur', 'perkussion', 'bass', 'figur', 'lead'] as const;
 
 export const WERKZEUGE_GEWISSEN: Werkzeug[] = [
   { name: 'gewissen', description: langText('gewissen',
-      'The counter per voice: how long has each playing stream and groove machine held the SAME material? Read it when you decide what to change next; it names the one voice that is due. aktion set: the whole set watch (too much at once, repeated tricks, rest, key); plan: the same count over planned parts before a set. aktion: stand | set | plan | rolle | gelobt | zu_viel | faktor | lassen.',
+      'The counter per voice: how long has each playing stream and groove machine held the SAME material? Read it when you decide what to change next; it names the one voice that is due. aktion set: the whole set watch (too much at once, repeated tricks, rest, key, sound); sound: kick against bass and stereo width, also before a set; plan: the same count over planned parts before a set. aktion: stand | set | sound | plan | rolle | gelobt | zu_viel | faktor | lassen.',
       'The counter per voice: how long has each playing stream held the SAME material? Read it when you decide what to change next; it names the one voice that is due. '
     + 'aktion stand (the default, reads GET /gewissen) answers {takt, quelle: "seit_start", zaehlt_seit_takt, faktor, schwellen: {faellig: 24, ruhen: 48, ueberfaellig: 72}, '
     + 'stand: [{strom, rolle, rolle_quelle (vermutet until you set it | gesetzt), gewicht, material_seit_takt, takte_alt, nie_aus, quelle (muster | graph | klang | seit_start | gelobt), gewissen, urteil, gelassen_bis (only while left alone)}] sorted by gewissen downwards, '
@@ -67,10 +67,12 @@ export const WERKZEUGE_GEWISSEN: Werkzeug[] = [
     + 'Refused: strom_still (zu_viel or lassen on a stream that is silent), argument_ungueltig, rolle, strom, faktor, takte. '
     + 'THE SET WATCH counts the whole set, not one voice: how much sounds at once (keep it at five, each has to carry alone), hits per bar and empty steps, how often the same trick, figure, one-shot, kick roll or break form came back (twice is enough), one leading part per section and a melody only as an event, minutes without a rest, minutes in the same key, which element has never stood alone. '
     + 'While something is over its line, stand carries set_watch (one line with the one thing to do next: take out, never add), and the same line comes by itself in the answer of a stream write or a wait, not again for a while. It refuses and changes nothing. '
-    + 'aktion set: the whole count of the running set {set: {since_minutes, bars, now {things, playing, hits, empty_steps}, most, rest_minutes, key {minutes}, repeats [{what, times}], breaks {count, stop_bars, forms}, never_alone [{element, bars}], over [{rule, text, next}], line, limits, not_seen}}; it starts with the first sound and begins anew after ten silent minutes. '
+    + 'aktion set: the whole count of the running set {set: {since_minutes, bars, now {things, playing, hits, empty_steps}, most, rest_minutes, key {minutes}, repeats [{what, times}], breaks {count, stop_bars, forms}, never_alone [{element, bars}], over [{rule, text, next}], line, limits, not_seen, sound}}; the count starts with the first sound and begins anew after ten silent minutes. '
+    + 'set.sound and aktion sound {sound: {low_end, width, lines, basis}} are the SOUND CHECK: low_end {measured, kick, bass, bars, bars_ago, kick_minus_bass_db (sub band 30-90 Hz), leads, faders, advice?}, width {measured, bars, bars_ago, correlation, on (master | cue), advice?}, over the last up to 16 bars that sounded. advice is there only over a line: bass more than 12 dB under or over the kick, correlation above 0.97 over 16 bars (almost mono) or below 0.2 (falls apart in mono). measured false with why means NOT MEASURED, never fine. not_now on a measured part: why the newest bar was not measured, the values are from bars_ago; after 32 such bars it is not measured. A groove machine counts as the kick only while a kick track runs on it. '
+    + 'Before a set: let the planned parts play behind a closed master or on headphones (cue) for 16 bars, then call aktion sound; while nothing is audible on the master it takes the running streams and machines. '
     + 'aktion plan {parts: [{name?, bars, scene? (a scene of the live project), patterns? {"1": "s(...)"} (they replace the scene\'s streams, "silence" takes one out), machine_tracks?, tricks? ["a shouted word before the drop"] (what the bars cannot show, counted once per part)}], bpm?}: the same count before a set is played, per part what is over; nothing is written or started.'),
     inputSchema: { type: 'object', properties: {
-      aktion: { type: 'string', enum: [...AKTIONEN], description: 'stand (default) | set | plan | rolle | gelobt | zu_viel | faktor | lassen' },
+      aktion: { type: 'string', enum: [...AKTIONEN], description: 'stand (default) | set | sound | plan | rolle | gelobt | zu_viel | faktor | lassen' },
       strom: { type: 'integer', description: 'the stream for rolle, zu_viel and lassen (1, 2, 3, 5, 6, 7, 9, 10)' },
       rolle: { type: 'string', enum: [...ROLLEN], description: 'the role for aktion rolle' },
       wert: { type: 'number', minimum: 0.25, maximum: 4, description: 'the factor for aktion faktor' },
@@ -87,6 +89,7 @@ export const WERKZEUGE_GEWISSEN: Werkzeug[] = [
       if (typeof aktion !== 'string' || !(AKTIONEN as readonly string[]).includes(aktion)) return fehlerAntwort(400, 'argument_ungueltig', `aktion: one of ${AKTIONEN.join(', ')}`);
       if (aktion === 'stand') { const r = await http('GET', '/gewissen'); return r.code === 200 ? { ...r, j: ohneGeschlossene(r.j) } : r; }
       if (aktion === 'set') return http('GET', '/gewissen?set=1');
+      if (aktion === 'sound') return http('GET', '/gewissen?sound=1');
       const d: Json = { aktion };
       for (const k of ['strom', 'rolle', 'wert', 'takte', 'parts', 'bpm'] as const) if (p[k] !== undefined) d[k] = p[k];
       return http('POST', '/gewissen', d);

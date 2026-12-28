@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { alleInserts, MAX_HOST, type HostPlugin, type Projekt } from '../project/model.ts';
 import { ZustandPlan, zustandDa, zustandDatei, zustandNeu, zustandOrdner, zustandUebernehmen, zustandVerwerfen, type SicherGrund } from './state.ts';
 import { parameterZeilen } from './parameter_lines.ts';
+import { QUANTUM_DEFAULT, studioQuantum } from '../../cues/quantum.ts';
 
 export type HostLageStatus = 'startet' | 'bereit' | 'fehlt' | 'ausfall';
 export interface HostLage {
@@ -49,7 +50,7 @@ export interface HostZeiten {
   fensterLatenzMs: number;   // while a plugin window is open the latency is read again at this interval (D4)
 }
 export const HOST_ZEITEN: Readonly<HostZeiten> = { pollMs: 200, pulsMs: 200, toleranzMs: 5000, zustandRuheMs: 2000, fensterMs: 30_000, endeMs: 3000,
-  messMs: 2500, ladeMs: 90_000, sockMs: 10_000, quantum: 256, fensterLatenzMs: 2000,
+  messMs: 2500, ladeMs: 90_000, sockMs: 10_000, quantum: QUANTUM_DEFAULT, fensterLatenzMs: 2000,
   schleifeMs: 60_000, schleifeMax: 3 };
 /** the core refuses a playback whose host stage latency is this many samples or more, even for `an: false` (ARR_HOST_LAT_MAX) */
 export const HOST_LAT_MAX = 8192;
@@ -115,7 +116,7 @@ export class HostVerwaltung {
   private readonly lauf = new Map<string, { laeuft: boolean; wartet: Record<string, number>; skip: Set<string>; verloren: Set<string> }>();
 
   constructor(dep: HostAbhaengig, zeiten: Partial<HostZeiten> = {}) {
-    this.dep = dep; this.z = { ...HOST_ZEITEN, ...zeiten };
+    this.dep = dep; this.z = { ...HOST_ZEITEN, quantum: studioQuantum(), ...zeiten };
     this.plan = new ZustandPlan({ ruheMs: this.z.zustandRuheMs, fensterMs: this.z.fensterMs, sichere: (g, id) => this.sichere(g, id) });
   }
 

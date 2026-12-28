@@ -330,6 +330,7 @@
   "GET /practice",
   "POST /practice",
   "POST /pattern/from_audio",
+  "POST /pattern/notes_from_audio",
   "POST /grab",
   "GET /cue",
   "POST /cue",
@@ -379,6 +380,7 @@
   "GET /sampler/datei/hoer",
   "POST /sampler/datei/spur",
   "POST /sampler/datei/pad",
+  "POST /sampler/wavetable",
   "POST /sampler/instrument",
   "GET /sampler/instrument/lauf",
   "GET /sampler/instrumente",
@@ -917,6 +919,7 @@
       "status": "number"
      }
     ],
+    "drum_pattern": "boolean",
     "fx": [
      "null"
     ],
@@ -927,6 +930,7 @@
     "ki": {
      "gestoppt": "boolean"
     },
+    "note_pattern": "boolean",
     "plaetze": "null",
     "quittungen": "[]",
     "regler": {

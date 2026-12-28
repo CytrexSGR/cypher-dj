@@ -9,6 +9,7 @@
   "sections": [
     { "id": "snare", "title": "SNARE", "cols": 5, "controls": [
       {"id": "hue", "type": "huelle", "span": 5, "label": "Body envelope", "of": {"a": 0.001, "d": 0.25, "s": 0, "r": 0.05}},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k3"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"},
       {"id": "s1", "type": "label", "span": 5, "text": "Noise plus sine 180 Hz"},
       {"id": "s2", "type": "label", "span": 5, "text": "A 1 ms, D 250 ms, S 0, R 50 ms"}
     ]},

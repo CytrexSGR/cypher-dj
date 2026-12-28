@@ -1,6 +1,7 @@
 // Workbench region SHELF (plan task 3: the empty state, task 10: the shelf strip below the three columns, sampler A1 task 5: the second tab LOOPS, D13; 2026-11-16: the third tab CUTS). The empty state sits in the `leer` host: the text, one button per
 // template, "+ empty module" (a name field, Enter creates) and "Open module…" (a select of the modules). Opening or creating is the person's click and
 // goes through ctx.oeffneModul / ctx.neuesModul (live-container confirmation, nothing else). Lists are fetched on show and after a module change.
+import { baueWavetable, wavetableKnopf } from './wavetable_key.js';
 import { WERKBANK_TEXT } from './werkbank.js';
 import { SAMPLES_TEXT } from './regal_samples.js';
 import { bindeSamplesReiter } from './regal_samples_modus.js';
@@ -276,6 +277,7 @@ export function bindeRegal(ctx) {
       if (stumm) b.setAttribute('data-stumm', '');
       b.addEventListener('click', () => schneide(quelle));
       k.append(b);
+      if (!stumm && quelle.art === 'loop') k.append(wavetableKnopf('w-schnitt-knopf tb', () => baueWavetable(ctx, quelle, refusalText)));
       return k;
     };
     const karten = [
@@ -342,7 +344,7 @@ export function bindeRegal(ctx) {
     weg.setAttribute('title', 'Delete this cut with its audio and its tones');
     weg.addEventListener('click', () => loesche(s));
     zeile.append(spur, weg);
-    k.append(zeile);
+    k.append(zeile, wavetableKnopf('w-schnitt-knopf tb', () => baueWavetable(ctx, { art: 'cut', ref: s.id }, refusalText)));
     return k;
   }
   function zeichneSchnitte() {

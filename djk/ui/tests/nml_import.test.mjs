@@ -93,6 +93,8 @@ test('MP3 shift: twice the start time when the header names the delay, nothing w
   fs.writeFileSync(path.join(d, 'a.mp3'), Buffer.concat([id3, mp3(576)]));
   fs.writeFileSync(path.join(d, 'b.mp3'), mp3(null));
   assert.ok(Math.abs(shiftSeconds(path.join(d, 'a.mp3')) - SHIFT) < 1e-9);
+  fs.writeFileSync(path.join(d, 'two-tags.mp3'), Buffer.concat([id3, id3, mp3(576)]));   // a second tag program put its own tag in front
+  assert.ok(Math.abs(shiftSeconds(path.join(d, 'two-tags.mp3')) - SHIFT) < 1e-9);
   assert.ok(Math.abs(shiftSeconds(path.join(d, 'a.mp3')) - 0.050114) < 1e-6);
   assert.equal(shiftSeconds(path.join(d, 'b.mp3')), 0);
   assert.equal(shiftSeconds(path.join(d, 'c.flac')), 0);
@@ -216,6 +218,21 @@ test('a second import adds only what is new; what was removed or set here stays'
   s.col.loesche('friday', 'andreas');
   assert.equal(s.takeover.apply(readNml(later), 'andreas').collections, 0);      // a deleted collection is not made again
   assert.equal(s.col.liste().length, 0);
+});
+
+test('a length in whole seconds is cut off, not rounded: a file with rewritten tags is still found', (t) => {
+  const s = studio(t);
+  s.addTrack('one.mp3', 1);   // 240.2 s in the library, 4 KB
+  s.library[0].durationS = 240.9;
+  const file = nml([entry({ file: 'one.mp3', dur: 240, sizeKb: 40 })]);   // PLAYTIME without PLAYTIME_FLOAT, size from before the tags were written
+  assert.equal(readNml(file).tracks[0].durationS, 240.5);
+  assert.equal(s.takeover.preview(readNml(file)).found, 1);
+  s.library[0].durationS = 239.95;   // the other program counts the padding of an MP3, so ours can be a little shorter than its whole seconds
+  assert.equal(s.takeover.preview(readNml(file)).found, 1);
+  s.library[0].durationS = 241.3;
+  assert.equal(s.takeover.preview(readNml(file)).found, 0);
+  assert.equal(readNml(nml([entry({ file: 'one.mp3', dur: 0 })])).tracks[0].durationS, null);   // "0": the length is not known
+  assert.equal(readNml(file.replace('PLAYTIME="240"', 'PLAYTIME="240" PLAYTIME_FLOAT="240.125"')).tracks[0].durationS, 240.125);
 });
 
 test('without an import nothing is touched; a collection of the same name is left alone', (t) => {

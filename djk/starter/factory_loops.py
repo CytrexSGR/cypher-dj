@@ -60,8 +60,12 @@ def voice(layer: dict) -> tuple[Path, dict[int, float], list | None]:
 
 
 def hears_velocity(graph: Path) -> bool:
-    """False when no cable of the graph starts at the velocity of a note: such a voice plays a ghost as loud as an accent."""
-    return any(k["von"] == "note.vel" for k in json.loads(graph.read_text())["kanten"])
+    """False when no cable of the graph starts at the velocity of a note: such a voice plays a ghost as loud as an accent. The velocity law
+    behind the knob `Velocity` of the `anfang` map (instruments/modular_dsp/velocity_law.py) does not count: the knob rests at 0 and no loop
+    turns it. `stab` and `ping` name nodes of their own `vlaw_` too, without that knob: those always work."""
+    g = json.loads(graph.read_text())
+    rests = "Velocity" in g.get("anfang", {})
+    return any(k["von"] == "note.vel" and not (rests and k["nach"].startswith("vlaw_")) for k in g["kanten"])
 
 
 def accents(x: np.ndarray, struck: list[tuple[int, float, float]], ramp: float = 0.001) -> np.ndarray:

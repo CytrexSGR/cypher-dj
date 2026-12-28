@@ -24,6 +24,7 @@ def drums_kick(p):
     k = p.mul(p.mul(p.rauschen(id="noise"), p.env(0.0002, 0.004, 0, 0.004, id="click_env"), id="click_roh"), klick, id="click")
     x = p.saett(p.mul(p.add(x, k, id="mix"), 0.6, id="vor"), drive, id="drive")
     s = komp(p, mono(x), ratio=4, attack=10, schwelle=-20)
+    s = p.velocity(s, dark=400)
     s = hall(p, s, room, decay=0.3, pre=90, groesse=10)
     ausgang(p, s, 1.0)
 
@@ -45,7 +46,7 @@ def drums_snare(p):
     x = p.saett(p.mul(p.add(body, rausch, id="mix"), 0.5, id="vor"), 2, id="drive")
     s = hall(p, mono(x), room, decay=0.9, groesse=20)
     s = komp(p, s, ratio=4, attack=5, schwelle=-18)
-    ausgang(p, s, 1.0)
+    ausgang(p, p.velocity(s, dark=2000), 1.0)
 
 
 @rezept("drums.clap", "exact", None,
@@ -66,7 +67,7 @@ def drums_clap(p):
     x = p.svf(x, 400, 0, aus="hp", id="eq_hp")
     s = hall(p, mono(x), hmix, decay=1.2, pre=20)
     s = komp(p, s, ratio=4, schwelle=-18)
-    ausgang(p, s, 1.0)
+    ausgang(p, p.velocity(s, dark=2000), 1.0)
 
 
 ACHT_NULL_ACHT = (205.3, 304.4, 369.6, 522.7, 540.0, 800.0)
@@ -96,6 +97,7 @@ def drums_hihat(p):
         baender.append(p.vca(b, p.env(0.0003, d, 0, 0.03, id=f"band{i}_env")))
     x = p.svf(p.summe(*baender, id="baender"), hp, 0, aus="hp", id="highpass")
     s = gate(p, mono(x), schwelle=-50, release=20)
+    s = p.velocity(s, dark=7000)
     s = hall(p, s, room, decay=0.4, groesse=10)
     ausgang(p, s, 1.0)
 
@@ -119,5 +121,6 @@ def drums_cymbal(p):
     x = p.vca(x, p.env(0.0005, dec, 0, 1.0, id="env"))
     x = p.svf(x, 400, 0, aus="hp", id="eq_hp")
     x = p.saett(x, drive, id="drive")
+    x = p.velocity(x, dark=6000)
     s = hall(p, mono(x), hmix, decay=3)
     ausgang(p, s, 1.0)

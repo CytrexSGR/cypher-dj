@@ -69,7 +69,7 @@ function fenster(K, m, von) {
     K.erz.cc.push({ strom, ev_id, cc: nr, beat, wert });
     z.eingefuegt++;
   }
-  K.aus('/erz/quittung', [strom, sendung, z.verworfen, z.anderes, z.eingefuegt, z.zu_spaet, z.ungehoert]);
+  K.aus('/erz/quittung', [strom, sendung, z.verworfen, z.anderes, z.eingefuegt, z.zu_spaet, z.ungehoert, 0]);   // voll: the mock has no bounded queue
 }
 
 const schussArt = {

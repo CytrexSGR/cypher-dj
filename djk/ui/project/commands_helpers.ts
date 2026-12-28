@@ -518,7 +518,8 @@ export function presetArg(x: unknown, wo: string): string | undefined {
 // graph folder) an unknown graph and an effect graph are refused here, so Cypher gets the refusal at the command and not at the next load.
 // `neu`: only a device that comes into being now (spur_neu, not a copy) starts at its panel. A stored device has an absent knob = the graph's vorgabe,
 // so an edit (spur_aendern), a copy and a rack member must keep it absent.
-export function baueBkGeraet(g: Args, ctx?: Kontext, imGlied = false, neu = false): Geraet {
+// `frisch`: a person or the agent puts the graph on the track now (a new track or another graph): with ctx.anfang the knobs of its `anfang` map are set.
+export function baueBkGeraet(g: Args, ctx?: Kontext, imGlied = false, neu = false, frisch = false): Geraet {
   erlaube(g, 'art', 'name', 'graph', 'parameter', 'preset', 'stifte', 'modulation');
   const preset = presetArg(g.preset, 'geraet.preset');
   // Kraken patch field (task 9): a whole pin list may ride in the device (a preset applies through spur_aendern); absent = the graph's default pins
@@ -552,6 +553,10 @@ export function baueBkGeraet(g: Args, ctx?: Kontext, imGlied = false, neu = fals
   }
   // the engine starts an absent knob at the graph's vorgabe: only a knob whose panel says otherwise is written
   if (neu) bkStartwerteSetzen(parameter, g.parameter as Record<string, unknown> | undefined, g.graph, vorgabenVonGraph(g.graph));
+  // a preset keeps the start values: a knob it does not carry sounds as it did when the preset was saved
+  if (frisch && preset === undefined) {
+    for (const [k, w] of Object.entries(ctx?.anfang?.(g.graph) ?? {})) if ((g.parameter as Args | undefined)?.[k] === undefined) parameter[k] = w;
+  }
   return { art: 'intern', name: 'bk', graph: g.graph, parameter, ...(preset !== undefined ? { preset } : {}),
     ...(g.stifte !== undefined ? { stifte: (g.stifte as Stift[]).map((e): Stift => [e[0], e[1], e[2], e[3]]) } : {}),
     ...(g.modulation !== undefined ? { modulation: structuredClone(g.modulation) as ModSlot[] } : {}) };
@@ -635,7 +640,11 @@ export function baueGeraet(p: Projekt, g: unknown, eigene?: string, ctx?: Kontex
   const eigenerGeraet = eigene === undefined ? undefined : sucheSpur(p, eigene)?.geraet;
   // Baukasten S20: only a device picked for a new track starts at its panel (a stored device or a copy keeps its values)
   const neu = spurId !== undefined && ctx?.geraetIstKopie !== true;
-  if (g.art === 'intern' && g.name === 'bk') return baueBkGeraet(g, ctx, besetzt !== undefined, neu);
+  if (g.art === 'intern' && g.name === 'bk') {
+    const bisher = eigenerGeraet?.art === 'intern' && eigenerGeraet.name === 'bk' ? eigenerGeraet.graph : null;
+    const frisch = besetzt === undefined && (spurId !== undefined || (eigene !== undefined && bisher !== g.graph));
+    return baueBkGeraet(g, ctx, besetzt !== undefined, neu, frisch);
+  }
   if (g.art === 'intern' && g.name === 'kit') return baueKitGeraet(g, ctx);               // 1.9 (L25)
   if (g.art === 'intern') {
     erlaube(g, 'art', 'name', 'parameter', 'preset');
@@ -788,6 +797,9 @@ export interface Kontext {
   /** the sample files a graph names that are missing from the graph folder (E1); absent = not checked */ graphDatei?: (name: string) => string[];
   /** groove machines: the latched knob indices (0..63) of a graph, null when unknown; absent = unknown */ rastend?: (graph: string) => Set<number> | null;
   presetLies?: (id: string) => PresetInhalt | null;
+  /** only for a gesture that places a device (graph_startwerte.ts anfangParameter): {k<n>: value} of the graph's `anfang` map;
+   *  absent = a stored device is read */
+  anfang?: (graph: string) => Record<string, number>;
   // Kraken patch field: the labels and default pins of the matrix node of a graph, null = no such graph or no matrix node; absent = no lookup (a
   // first pin is refused kein_steckfeld)
   steckfeldVon?: (graph: string) => Steckfeld | null;

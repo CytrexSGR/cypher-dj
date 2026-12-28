@@ -424,3 +424,18 @@ fn hohe_tasten_haben_keine_spiegeltoene() {
         }
     }
 }
+
+#[test]
+fn without_body_mix_or_coupling_the_body_knobs_are_silent_as_the_panel_says() {
+    for obj in 0..8 {
+        for (zu, knoepfe) in [(K_CMIX, &[K_CAMT, K_CTUNE, K_CFINE, K_CMAT, K_CINH][..]), (K_CAMT, &[K_CTUNE, K_CFINE, K_CMAT, K_CINH][..])] {
+            let spiel = |wert: f32| {
+                let mut p = golem(obj, 0);
+                p.setze_regler(zu, 0.0);
+                for &k in knoepfe { p.setze_regler(k, wert); }
+                note(&mut p, 57, 0.8, 0.3, 0.1)
+            };
+            assert!(spiel(0.0) == spiel(1.0), "{}: a body knob is heard with knob {zu} at 0", OBJEKTE[obj]);
+        }
+    }
+}

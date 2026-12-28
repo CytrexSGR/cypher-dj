@@ -39,7 +39,7 @@ test('every graph station applies to the start graph in order, and each alternat
     g = r.graph;
   }
   assert.equal(g.kanten.find((e) => e.nach === 'vca.a').von, 'bits.aus', 'bit reduction sits before the amp, behind the band-pass');
-  assert.ok(g.knoten.some((k) => k.id === 'k_chuff' && k.nr === 8), 'the Chuff knob takes the next free number');
+  assert.ok(g.knoten.some((k) => k.id === 'k_chuff' && k.nr === 9), 'the Chuff knob takes the next free number');
 });
 
 test('knob values of the Dub path are 0..1 and match the graph ranges', () => {

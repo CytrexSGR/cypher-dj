@@ -47,6 +47,7 @@ CMD=${POS[0]:-}; H=${POS[1]-}; SPEC=${POS[2]:-}
 case "$CMD" in start|stop|status|link) ;; *) echo "djk-insert: usage: djk-insert start|stop|status|link <h> ... (see --help)" >&2; exit 2;; esac
 case "$H" in [1-8]) ;; *) echo "djk-insert: host_grenze: host '$H' outside 1..8" >&2; exit 3;; esac
 case "$I" in "") SFX="";; [a-i]) SFX="-$I";; *) echo "djk-insert: instance '$I' invalid, use a..i or empty" >&2; exit 2;; esac
+. "$HIER/quantum.sh"
 . "$HIER/placement.sh"   # SLICE: where the transient units of this script run (production slice or off the studio CPUs)
 placement_args "$I" || exit 2
 U="cypherdj-ins$H$SFX"; KERN="cypherdj-kern$SFX"
@@ -205,6 +206,8 @@ if aktiv "$U"; then
   [ "$LAEUFT_MIT" = "$SPEC" ] || { echo "djk-insert: belegt: host $H already runs '$LAEUFT_MIT', stop it first (djk-insert stop $H)" >&2; exit 4; }
   echo "  host $H    already running"
 else
+  # pw-jack -p forces the whole node.group: the running studio's block size (start.env), else the setting
+  QUANTUM=$(quantum_laufend "$XDG_RUNTIME_DIR/cypherdj$SFX/start.env" djk-insert) || exit 2
   systemctl --user reset-failed "$U.service" 2>/dev/null
   aufraeumen_dateien
   printf '%s' "$SPEC" > "$SPECDATEI"
@@ -218,7 +221,7 @@ else
   systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U" -p Restart=always -p RestartSec=2 -p RestartPreventExitStatus=2 \
     -p PartOf=cypherdj.target -p TimeoutStopSec=5 "${ENVS[@]}" \
     --setenv=PIPEWIRE_PROPS="{ node.async = true node.group = cypherdj$SFX node.lock-quantum = true }" \
-    /usr/bin/pw-jack -p 256 /usr/bin/python3 "$DJK/hosts/carla/instrument_host.py" --name "$U" --effekt "$SPEC" "${KEYARG[@]}" --sock "$SOCK" --status "$ST" \
+    /usr/bin/pw-jack -p "$QUANTUM" /usr/bin/python3 "$DJK/hosts/carla/instrument_host.py" --name "$U" --effekt "$SPEC" "${KEYARG[@]}" --sock "$SOCK" --status "$ST" \
     || { weg "$U"; kanten_weg; aufraeumen_dateien; fehler "host $H: systemd-run failed"; }
   t0=$SECONDS
   while :; do

@@ -27,6 +27,8 @@
 #                   [--kern-konfig DATEI] [--leitstand-konfig DATEI] [--kit-ordner DIR] [--ohne-pruefmodus] [--journal voll|schlank] [--tempo BPM]
 #         djk-start --zustand [--instanz a..i]
 #         djk-start --vorlagen-nach DIR [--master ...]   (füllt die Betriebs-Drop-ins, installiert nichts)
+#   CYPHERDJ_QUANTUM=128|256|512|1024   (environment or umgebung file, no option) audio block size in samples (pw-jack -p) of kern, notbahn, plugin
+#                   hosts, instruments and previewer, default 256; start.env keeps it, so a block started later gets the running studio's value.
 #   --master/--cue  Präfix "<Senke>:<Portbasis>" des Ziels, an das "L" und "R" gehängt werden (INTERFACES §8),
 #                   z. B. alsa_output.pci-0000_16_00.6.iec958-stereo:playback_F. <Senke> darf der node.name (pw-link -i)
 #                   oder die Beschreibung (node.description) sein: target.py löst beides auf; geprüft wird nach node.name,
@@ -109,6 +111,7 @@ VORL=$HIER/templates
 . "$HIER/generator.sh"   # erzeuger_starten: the Strudel generator start, shared with djk-baustein
 . "$HIER/controller.sh"   # controller_bring_up: the controller bridge, shared with djk-stop and djk-baustein
 . "$HIER/autostart.sh"   # autostart_aufloesen: the CYPHERDJ_AUTOSTART_* settings
+. "$HIER/quantum.sh"   # CYPHERDJ_QUANTUM, shared with djk-insert and djk-instrumente
 . "$HIER/pult.sh" || { echo "djk-start: $HIER/pult.sh missing (generated from djk/contract/pult.json)" >&2; exit 2; }   # console counts and member lists
 NODE=$(orte_node)
 # Persönliche Pfade (Musik, Mediathek, Samples ...): Vorlage djk/config/umgebung.env.beispiel, Datei außerhalb des Repos.
@@ -236,6 +239,7 @@ if [ "$STRUDEL" = 1 ] && [ "$MODUS" != zustand ]; then
 fi
 case "$TEMPO" in "") ;; *) awk -v t="$TEMPO" 'BEGIN { exit !(t ~ /^[0-9]+([.][0-9]+)?$/ && t + 0 >= 60 && t + 0 <= 200) }' || { echo "djk-start: --tempo '$TEMPO' invalid, use a number from 60 to 200" >&2; exit 2; };; esac
 case "$JOURNAL" in ""|voll|schlank) ;; *) echo "djk-start: --journal '$JOURNAL' invalid, use voll or schlank" >&2; exit 2;; esac
+QUANTUM=$(quantum_einstellung djk-start) || exit 2
 case "$BASS" in ""|surge|rb338) ;; *) echo "djk-start: --bass '$BASS' invalid, use surge or rb338" >&2; exit 2;; esac
 case "$MELODIE" in surge|fluegel|baukasten) ;; *) echo "djk-start: --melodie '$MELODIE' invalid, use surge, fluegel or baukasten" >&2; exit 2;; esac
 case "$I" in
@@ -488,7 +492,7 @@ else
 fi
 VARS=(--var "MASTER=$KMASTER" --var "CUE_ARG=$CUE_ARG" --var "TON_FREI=$TF_ARG" --var "KERN_ARGS=$KERN_ARGS" --var "KERN_CPUS=$KERN_CPUS" --var "STEMS_CPUS=$STEMS_CPUS"
       --var "NODE=$NODE" --var "KERN_CLIENT=$KERN_CLIENT" --var "LEITSTAND_ARGS=$LS_ARGS" --var "OBERFLAECHE_ARGS=$OF_ARGS"
-      --var "KERN_PORT=$P_KERN" --var "LINK_PORT=$P_LINK" --var "AUSGANG_US=$AUSGANG_US" --var "UMGEBUNG=$UMG_BENUTZT")
+      --var "KERN_PORT=$P_KERN" --var "LINK_PORT=$P_LINK" --var "AUSGANG_US=$AUSGANG_US" --var "UMGEBUNG=$UMG_BENUTZT" --var "QUANTUM=$QUANTUM")
 
 # The page unit reads umgebung.env itself (EnvironmentFile of the template, which beats --setenv) and is told which file in CYPHERDJ_UMGEBUNG (@UMGEBUNG@).
 # A test instance has its own file (created once, kept; see umg_instanz_anlegen at the top), the owner's unit keeps the original file.
@@ -812,7 +816,7 @@ mkdir -p "/dev/shm/cypherdj$SFX" && : > "$KANTEN_DATEI" || { echo "djk-start: ca
 # A kern configuration named with --kern-konfig is the caller's and is left alone.
 [ -n "$KERN_KONFIG" ] || controller_seed_mapping "$I" || :
 _q="'\\''"   # a quote inside the single quoted values of the state file (a device name may carry an apostrophe)
-{ echo "MODID=$MODID"; [ "$CUE_AUTO" = 1 ] && echo "CUE_AUTO=1"; [ "${HP_REFUSED:-0}" = 1 ] && echo "HP_REFUSED=1"; echo "MASTER='${MASTER//\'/$_q}'"; echo "CUE='${CUE//\'/$_q}'"; echo "KERN_MASTER='${KMASTER//\'/$_q}'"; echo "KERN_CUE='${KCUE//\'/$_q}'"; echo "TON_FREI=$TON_FREI"; echo "PRUEF=$PRUEF"; echo "GESTARTET='$(date -Is)'"; } > "$STATE"
+{ echo "MODID=$MODID"; [ "$CUE_AUTO" = 1 ] && echo "CUE_AUTO=1"; [ "${HP_REFUSED:-0}" = 1 ] && echo "HP_REFUSED=1"; echo "MASTER='${MASTER//\'/$_q}'"; echo "CUE='${CUE//\'/$_q}'"; echo "KERN_MASTER='${KMASTER//\'/$_q}'"; echo "KERN_CUE='${KCUE//\'/$_q}'"; echo "TON_FREI=$TON_FREI"; echo "PRUEF=$PRUEF"; echo "QUANTUM=$QUANTUM"; echo "GESTARTET='$(date -Is)'"; } > "$STATE"
 start_stand_schreiben
 
 abbruch() {
@@ -942,7 +946,7 @@ echo "  loops $LOOPS"
 # The output latency behind the core's master port comes from the audio server (latency.py); the core adds its own delay (ausgang_vorhalt).
 systemctl --user stop "$U_LINK.service" 2>/dev/null; systemctl --user reset-failed "$U_LINK.service" 2>/dev/null   # leftover of a run without djk-stop
 if [ -x "$DJK/link/build/cypherdj-link" ]; then
-  if AUSGANG_US=$(python3 "$HIER/latency.py" "$KERN_CLIENT:master_L" 2>/dev/null) && [[ "$AUSGANG_US" =~ ^[0-9]+$ ]]; then :
+  if AUSGANG_US=$(python3 "$HIER/latency.py" "$KERN_CLIENT:master_L" --quantum "$QUANTUM" 2>/dev/null) && [[ "$AUSGANG_US" =~ ^[0-9]+$ ]]; then :
   else AUSGANG_US=0; echo "  warning    output latency of the master unknown: the Link beat is early by it"; fi
   VARS+=(--var "AUSGANG_US=$AUSGANG_US")   # the later --var wins over the 0 of the first list
   mapfile -t LINK_ARGS < <(python3 "$HIER/unit.py" --unit "$DJK/units/cypherdj-link.service" --dropin "$VORL/cypherdj-link.service.d/betrieb.conf" \

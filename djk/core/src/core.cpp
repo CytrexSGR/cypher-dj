@@ -230,6 +230,7 @@ void Kern::einsortieren(const Befehl& c) {
       x.erz_zahl[2] = z.eingefuegt;
       x.erz_zahl[3] = z.zu_spaet;
       x.erz_zahl[4] = z.ungehoert;
+      x.erz_zahl[5] = z.voll;
       x.zeiger = f;
       melde(x);
       break;

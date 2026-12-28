@@ -7,8 +7,8 @@ import { FARBEN } from './model.js';
 const zahl = (t) => { const s = String(t).trim().replace(',', '.'); const x = s === '' ? NaN : Number(s); return Number.isFinite(x) ? x : null; };
 
 // sende(body) is called with { name } | { farbe } | { art } | { gain_db } | { beats } | { leeren: true }.
-// beat(anchor) (optional) opens the drum pattern menu of this cell (drum_pattern.js); the entry shows on loops only.
-export function baueMenue(sende, beat) {
+// beat(anchor) and notes(anchor) (optional) open the drum pattern and the notes menu of this cell (drum_pattern.js); the entries show on loops only.
+export function baueMenue(sende, beat, notes) {
   const knoten = el('div', 'ld-zellmenue'); knoten.hidden = true; knoten.setAttribute('role', 'menu');
   let offen = false;
   const titel = el('div', 'ld-mtitel', '');
@@ -45,8 +45,11 @@ export function baueMenue(sende, beat) {
   const muster = el('button', 'ld-meintrag ld-beat tb tb-klein', 'Drum pattern'); muster.type = 'button'; muster.dataset.eintrag = 'muster';
   muster.title = 'Read the drum pattern of this loop into a groove machine, a SEQ deck or Strudel text';
   muster.addEventListener('click', () => { const z = zelle; schliesse(); beat?.(z); });
+  const harmony = el('button', 'ld-meintrag ld-notes tb tb-klein', 'Chords and melody'); harmony.type = 'button'; harmony.dataset.eintrag = 'notes';
+  harmony.title = 'Read the notes of this loop into a muted SEQ deck pattern. Notes may be wrong or missing: check by ear.';
+  harmony.addEventListener('click', () => { const z = zelle; schliesse(); notes?.(z); });
   // the drum pattern right under the title: in a low deck the menu scrolls, and what stands below the colours is out of sight
-  knoten.append(titel, ...(beat ? [muster] : []), name, farbe, art, gain, beats, leeren);
+  knoten.append(titel, ...(beat ? [muster] : []), ...(notes ? [harmony] : []), name, farbe, art, gain, beats, leeren);
 
   // The menu stays inside the deck container (the place clips what sticks out): below the cell when it fits, else above it; left and top are
   // limited to the visible area; a menu taller than the deck gets max-height and scrolls.
@@ -70,7 +73,7 @@ export function baueMenue(sende, beat) {
     for (const [w, b] of Object.entries(artKnoepfe)) { b.classList.toggle('an', w === z.art); b.setAttribute('aria-pressed', String(w === z.art)); }
     gainFeld.value = String(z.gain_db ?? 0);
     beats.hidden = z.art === 'einmal';   // the length only exists for a loop
-    muster.hidden = z.art === 'einmal'; zelle = anker;
+    muster.hidden = harmony.hidden = z.art === 'einmal'; zelle = anker;
     beatsFeld.value = z.beats ? String(z.beats) : '';
     knoten.hidden = false; offen = true;
     const wurzel = knoten.parentElement;

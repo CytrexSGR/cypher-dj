@@ -6,8 +6,8 @@ use baukasten_dsp::{uebersetze, Programm};
 
 const SR: f32 = 48_000.0;
 const GRAPH: &str = include_str!("../demos/rumble-kick.json");
-const NAMEN: [&str; 24] = ["Tune", "Decay", "Drive", "Tone", "Rumble", "Rumble tone", "Rhythm", "Punch", "Click", "Tok", "Tok pitch",
-    "Punch time", "Fall", "Fall time", "Mid", "Grit", "Sub", "Room", "Tail", "Dirt", "Duck", "Duck time", "Follow note", "Level"];
+const NAMEN: [&str; 25] = ["Tune", "Decay", "Drive", "Tone", "Rumble", "Rumble tone", "Rhythm", "Punch", "Click", "Tok", "Tok pitch",
+    "Punch time", "Fall", "Fall time", "Mid", "Grit", "Sub", "Room", "Tail", "Dirt", "Duck", "Duck time", "Follow note", "Level", "Velocity"];
 const RUMBLE: usize = 5;
 const RHYTHM: usize = 7;
 const PUNCH: usize = 8;

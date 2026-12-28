@@ -94,7 +94,7 @@ export const ADRESSEN = {
   '/k/rec/spur': { typen: ',hsiiiii', abschnitt: '4.12', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'scharf', 'eingang', 'modus', 'monitor'], bereiche: { spur: [1, 128], scharf: [0, 1], eingang: [0, 30], modus: [0, 3], monitor: [0, 2] } },
   '/k/rec/start': { typen: ',hsiiii', abschnitt: '4.12', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'kennung', 'nachlauf_samples', 'frist_samples', 'vorzaehler_takte'], bereiche: { kennung: [0, null], nachlauf_samples: [0, 480000], frist_samples: [0, 1440000], vorzaehler_takte: [0, 4] } },
   '/k/rec/stopp': { typen: ',hs', abschnitt: '4.12', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle'], bereiche: {} },
-  '/erz/quittung': { typen: ',iiiiiii', abschnitt: '4.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['strom', 'sendung', 'verworfen', 'verworfen_anderes_muster', 'eingefuegt', 'zu_spaet', 'ungehoert'], bereiche: { strom: [1, 16] } },
+  '/erz/quittung': { typen: ',iiiiiiii', abschnitt: '4.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['strom', 'sendung', 'verworfen', 'verworfen_anderes_muster', 'eingefuegt', 'zu_spaet', 'ungehoert', 'voll'], bereiche: { strom: [1, 16] } },
   '/q': { typen: ',hsihds', abschnitt: '5.1', richtung: 'vom_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'status', 'ist_sample', 'ist_beat', 'grund'], bereiche: {} },
   '/q/stand': { typen: ',hsihds', abschnitt: '5.1', richtung: 'vom_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'status', 'ist_sample', 'ist_beat', 'grund'], bereiche: {} },
   '/uhr': { typen: ',hhddd', abschnitt: '5.2', richtung: 'vom_kern', nurPruefmodus: false, felder: ['sample', 'mono_ns', 'beat', 'bpm', 'bpm_pro_s'], bereiche: {} },
@@ -255,7 +255,7 @@ export interface Werte {
   '/k/rec/spur': [id: bigint, quelle: string, spur: number, scharf: number, eingang: number, modus: number, monitor: number];
   '/k/rec/start': [id: bigint, quelle: string, kennung: number, nachlauf_samples: number, frist_samples: number, vorzaehler_takte: number];
   '/k/rec/stopp': [id: bigint, quelle: string];
-  '/erz/quittung': [strom: number, sendung: number, verworfen: number, verworfen_anderes_muster: number, eingefuegt: number, zu_spaet: number, ungehoert: number];
+  '/erz/quittung': [strom: number, sendung: number, verworfen: number, verworfen_anderes_muster: number, eingefuegt: number, zu_spaet: number, ungehoert: number, voll: number];
   '/q': [id: bigint, quelle: string, status: number, ist_sample: bigint, ist_beat: number, grund: string];
   '/q/stand': [id: bigint, quelle: string, status: number, ist_sample: bigint, ist_beat: number, grund: string];
   '/uhr': [sample: bigint, mono_ns: bigint, beat: number, bpm: number, bpm_pro_s: number];

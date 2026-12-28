@@ -252,7 +252,8 @@ fn pad_familie_haelt_die_knopfnummern_1_bis_5() {
         for (i, s) in soll.iter().enumerate() {
             assert_eq!(p.regler_namen.iter().find(|(n, _)| *n == i + 1).map(|(_, s)| s.as_str()), Some(*s), "{name}: knob {}", i + 1);
         }
-        assert_eq!(p.regler_namen.len(), 8, "{name}: all 8 knobs of the pad family named");
+        // `Velocity` sits behind the family's eight (tests/velocity.rs)
+        assert_eq!(p.regler_namen.iter().filter(|(_, s)| s.as_str() != "Velocity").count(), 8, "{name}: all 8 knobs of the pad family named");
     }
     assert_eq!(gesehen, 4, "juno-pad, -hall, -echo, -dyn");
 }
@@ -679,7 +680,9 @@ fn jeder_regler_aendert_den_klang_auf_der_probe() {
     for (name, json) in alle_graphen() {
         let j: serde_json::Value = serde_json::from_str(&json).unwrap();
         let regler: BTreeSet<usize> = knoten(&j).iter().filter(|k| k["art"] == "regler").map(|k| k["nr"].as_u64().unwrap() as usize).collect();
-        faelle.extend(regler.into_iter().map(|nr| (name.clone(), json.clone(), nr)));
+        // the probe plays at velocity 100, where the knob `Velocity` does nothing by design: tests/velocity.rs plays it at 40 and 127
+        let velocity = |nr: usize| j["regler_namen"][nr.to_string()].as_str() == Some("Velocity") && j["anfang"]["Velocity"].is_number();
+        faelle.extend(regler.into_iter().filter(|nr| !velocity(*nr)).map(|nr| (name.clone(), json.clone(), nr)));
     }
     let gesehen = faelle.len();
     let tot: Vec<String> = parallel(&faelle, |(name, json, nr)| {

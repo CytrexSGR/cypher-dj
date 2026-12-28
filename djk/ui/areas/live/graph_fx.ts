@@ -17,7 +17,7 @@ import { istBkStrom, kanalVonStrom, stromVonKanal } from '../../../contract/stre
 import { baueGraphPlaetze, parsePlatzId, type GraphPlatz } from '../../graph_slots.ts';
 import { KIT_STREAMS } from '../../public/pult_derived.js';
 import { kanalBelegung, stromEffekt } from '../../graph_belegt.ts';   // Wave 4: graph slots as data
-import { startwerteVon } from '../../graph_startwerte.ts';
+import { frischwerteVon } from '../../graph_startwerte.ts';
 import { findeGraph, graphTitel, reglerVonGraph, GRAPH_NAME,GRAPH_KANAELE, INSTRUMENT_KANAELE, EFFEKT_KANAELE } from '../../graphs.ts';
 import { GRAPH_ABGELEHNT } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
@@ -245,7 +245,8 @@ export async function graphAlsInsert(this: Oberflaeche, strom: number, kanal: st
 export function startZeilen(kanal: string, name: string): Zeile[] {
   const b = reglerVonGraph(name);
   if (!b) return [];
-  const start = startwerteVon(name);
+  // the panel default per knob, else the graph's vorgabe, over them its `anfang` map: these rows go out only when a graph is put on fresh
+  const start = frischwerteVon(name);
   const strom = stromVonKanal(kanal);   // the knobs of a stream's instrument graph are the rows strom/<n>/bk/<k> (container core M9)
   return Object.entries(b).map(([nr, r]) => ({ pfad: `${strom !== null ? `strom/${strom}` : kanal}/bk/${nr}`, wert: start?.[Number(nr) - 1] ?? r.vorgabe })).filter((z) => PFAD.test(z.pfad));
 }
@@ -387,6 +388,6 @@ export async function graphPlatzSetzen(this: Oberflaeche, d: Record<string, unkn
   if (!spur) return { code: 404, j: { fehler: 'unbekannter_platz', id } };
   if (neu === '') return { code: 400, j: { fehler: 'nicht_leerbar', text: `${id} is the device of an instrument track: switch the device or delete the track` } };
   if ((spur.geraet as { graph: string }).graph === neu) return { code: 200, j: { ok: true, id, name: neu, spur_id: spur.id, unveraendert: true } };
-  const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `${id} instrument ${title(String(neu))}`, befehle: [{ befehl: 'spur_aendern', spur_id: spur.id, geraet: { art: 'intern', name: 'bk', graph: neu } }] }, projektQuelle);
+  const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `${id} instrument ${title(String(neu))}`, anfang: true, befehle: [{ befehl: 'spur_aendern', spur_id: spur.id, geraet: { art: 'intern', name: 'bk', graph: neu } }] }, projektQuelle);
   return r.code === 200 ? { code: 200, j: { ok: true, id, name: neu, spur_id: spur.id } } : { code: r.code, j: r.j };
 }

@@ -20,8 +20,12 @@ void Erzeuger::cc_einsetzen(Strom& s, const ErzFenster& f, double lo, ErzZaehler
   s.n_cc = w;
   for (int j = 0; j < f.n_cc; ++j) {  // 2. insert sorted (after equal beats: the window's order stays); the past and an overflow are not played
     const ErzCc& c = f.cc[j];
-    if (c.beat < lo || s.n_cc >= ERZ_SCHLANGE) {
+    if (c.beat < lo) {
       ++z.zu_spaet;
+      continue;
+    }
+    if (s.n_cc >= ERZ_SCHLANGE) {
+      ++z.voll;
       continue;
     }
     int p = s.n_cc;

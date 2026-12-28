@@ -20,7 +20,7 @@ REPO = Path(__file__).resolve().parents[2]
 DJK = REPO / "djk"
 PY = os.environ.get("CYPHERDJ_PYTHON", str(DJK / "workshop/.venv/bin/python"))
 PY_MIK = REPO / "cues/venv-mik/bin/python"
-NODE_PAKETE = ["ui", "hand", "conductor", "cues", "cdj", "loops", "sendung", "player_cli", "generator", "contract/mock_core", "tools"]
+NODE_PAKETE = ["ui", "hand", "conductor", "cues", "cdj", "loops", "sendung", "player_cli", "generator", "contract/mock_core", "tools", "net"]
 
 
 def git(*a):

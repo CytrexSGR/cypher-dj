@@ -14,6 +14,7 @@
     { "id": "amp", "title": "CLAP", "cols": 2, "controls": [
       {"id": "depth", "type": "knob", "label": "Clap depth", "bind": {"param": "k3"}, "format": "percent", "default": 0.5},
       {"id": "decay", "type": "knob", "label": "Decay", "bind": {"param": "k4"}, "format": "raw", "unit": "s", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k6"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"},
       {"id": "hue", "type": "huelle", "span": 2, "label": "Envelope", "of": {"a": 0.0005, "d": "decay", "s": 0, "r": 0.115}}
     ]},
     { "id": "room", "title": "ROOM", "cols": 1, "controls": [

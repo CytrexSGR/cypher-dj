@@ -71,6 +71,7 @@ import { ZIEL_KURVEN } from './public/curves.js';
 const TASTEN = ['annehmen', 'verwerfen', 'stopp', 'freigabe'];
 import { HAND_PRUEFMODUS_TEXT } from './public/messages.js';
 import { WelleCache } from './wave_cache.ts';
+import { drumWeights, noteWeights } from './areas/live/drum_pattern.ts';
 import { REPO, REPO_PFADE, instanz, ports, shmOrdner, musterOrdnerVorgabe, loopOrdnerVorgabe, welleCacheVorgabe, arbeitsbestandVorgabe, ablageOrdner, heimPruefen, inhaltOrdnerVorgabe } from './paths.ts';
 import { sprungDelta, type Fassung, rasterErbe } from './deck_operation.ts';
 // @ts-expect-error reines .mjs ohne Typen (djk/loops)
@@ -718,7 +719,7 @@ export class Oberflaeche {
     return { uhr: { naechster_takt: Math.floor(this.abVon('takt') / proTakt) + 1, naechste_phrase_takt: Math.floor(this.abVon('phrase') / proTakt) + 1,
       beat: Math.round(beat * 100) / 100, takt: Math.floor(beat / proTakt) + 1, schlag: Math.floor(((beat % proTakt) + proTakt) % proTakt) + 1,
       bpm: u?.bpm ?? null, ...this.link.lage() }, ...(proTakt !== 4 ? { taktart: [proTakt, 4] } : {}), ki: { gestoppt: this.kiGestoppt }, ...(this.harmonie.lesen(this.harmonieTakte()) ? { harmonie: this.harmonie.lesen(this.harmonieTakte()) } : {}), decks, regler, fx: this.stand.fx,
-      fx_routing: this.stand.fxRouting, fx_zuweisung: this.stand.fxZuweisung.map((z) => Object.keys(z).filter((k) => z[k])), plaetze: this.plaetzeLage(), ...this.inputsLage(), container:containerLage(this.proj.sitzung.lage.container), ...(Object.keys(insGr).length ? { ins_gr: insGr } : {}), ...(this.stand.kanalLimiter ? { kanal_limiter: { ...this.stand.kanalLimiter } } : {}), ...(this.stand.hallPool ? { hall_pool: { ...this.stand.hallPool } } : {}), ...(this.stand.spurPool ? { spur_pool: { ...this.stand.spurPool } } : {}), quittungen: this.cypherQuittungen.slice(-10), studio: this.studioLage(), ausgang: leseAusgang(this.opt.digitalout) };
+      fx_routing: this.stand.fxRouting, fx_zuweisung: this.stand.fxZuweisung.map((z) => Object.keys(z).filter((k) => z[k])), plaetze: this.plaetzeLage(), ...this.inputsLage(), container:containerLage(this.proj.sitzung.lage.container), ...(Object.keys(insGr).length ? { ins_gr: insGr } : {}), ...(this.stand.kanalLimiter ? { kanal_limiter: { ...this.stand.kanalLimiter } } : {}), ...(this.stand.hallPool ? { hall_pool: { ...this.stand.hallPool } } : {}), ...(this.stand.spurPool ? { spur_pool: { ...this.stand.spurPool } } : {}), quittungen: this.cypherQuittungen.slice(-10), studio: this.studioLage(), ausgang: leseAusgang(this.opt.digitalout), drum_pattern: fs.existsSync(this.opt.drumWeights ?? drumWeights(REPO_PFADE.werkstatt)), note_pattern: fs.existsSync(this.opt.noteWeights ?? noteWeights(REPO_PFADE.werkstatt)) };
   }
 
   // Plan Hand D1: Quelle je Anfrage. Kopf x-djk-quelle: cypher → jeder Kern-Befehl dieser Anfrage (auch über await)

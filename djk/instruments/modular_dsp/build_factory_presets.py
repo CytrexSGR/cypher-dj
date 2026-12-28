@@ -7,6 +7,11 @@ M = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__)
 # a patch entry may carry its own `notiz` and `datum` (default: the 2026-11-11 wording)
 # Only presets this script owns are listed: 'Evolving Lead' and 'Dub Bass' of synth-mono come from build_ausbau_presets_mono.py
 # (this script used to regenerate them differently from the committed files).
+# Reworked after the listening round of 2026-12-16 or levelled afterwards: the shipped file is the source now, this script leaves it alone.
+REWORKED = {
+ 'drums-808-electro-clave', 'drums-808-garage-shuffle-kit', 'drums-808-tape-lo-fi', 'drums-808-tight-funk', 'drums-909-berlin-techno',
+ 'drums-909-dnb-tight', 'drums-909-rave-stab-toms', 'drums-909-zap-kit', 'fx-noise-noise-sweep-slow', 'fx-noise-noise-wind-ocean',
+ 'synth-mono-dnb-sub', 'synth-mono-goa-lead', 'synth-mono-hoover-growl', 'synth-poly-brass'}
 # name -> (art, unterart, charakter, genre, einsatz, energie)
 B = {
  'drums-909': {
@@ -63,6 +68,13 @@ B = {
   'Spring Reverb': ('reverb','spring',['metallic','wet','airy'],['dubstep','downtempo','idm'],['breakdown','transition'],2)},
 }
 ziel = os.path.join(sys.argv[1], 'modular'); os.makedirs(ziel, exist_ok=True)
+def write(slug, doc):
+    """1 = written, 0 = left alone (REWORKED)."""
+    if slug in REWORKED: return 0
+    with open(os.path.join(ziel, slug + '.preset.json'), 'w') as f: f.write(json.dumps(doc, indent=1, ensure_ascii=False) + '\n')
+    return 1
+
+
 n = 0
 for graph, tab in B.items():
     for p in json.load(open(f'{M}/{graph}-patches.json')):
@@ -80,7 +92,7 @@ for graph, tab in B.items():
                'beschreibung': {'art': art, 'unterart': unter, 'charakter': char, 'genre': genre, 'einsatz': eins, 'energie': en, 'text': text},
                'tags': [graph], 'notiz': p.get('notiz', 'Measured by level and pitch on render (2026-11-11); auditioned by the owner 2026-12-16 (Hoerbank).'),
                'angelegt': p.get('datum', '2026-11-11') + 'T00:00:00.000Z', 'geaendert': p.get('datum', '2026-11-11') + 'T00:00:00.000Z'}
-        open(os.path.join(ziel, slug + '.preset.json'), 'w').write(json.dumps(doc, indent=1, ensure_ascii=False) + '\n'); n += 1
+        n += write(slug, doc)
 # recipe presets: patches/recipes-patches.json (build_rezept_presets.py), every entry carries its own graph and description
 for rez in [os.path.join(M, f) for f in ('recipes-patches.json', 'klang-patches.json')]:
   if os.path.exists(rez):
@@ -94,5 +106,5 @@ for rez in [os.path.join(M, f) for f in ('recipes-patches.json', 'klang-patches.
                'angelegt': p['datum'] + 'T00:00:00.000Z', 'geaendert': p['datum'] + 'T00:00:00.000Z'}
         if p.get('stifte'):
             doc['stifte'] = p['stifte']
-        open(os.path.join(ziel, slug + '.preset.json'), 'w').write(json.dumps(doc, indent=1, ensure_ascii=False) + '\n'); n += 1
+        n += write(slug, doc)
 print(n, 'presets in', ziel)

@@ -29,6 +29,7 @@
 # instruments 58 -> 60: kosten_sampler_kalt and kosten_sampler_offline (tests/kosten_messung.rs, 1fc8bee64) are cost measurements of the
 #   zone instrument (first note after a cold page cache, offline render); #[ignore]d on purpose like the other kosten tests (CI 743).
 # instruments 60 -> 62: two tests of bk_rest.rs render every graph for minutes (a few and about ten) and are #[ignore]d on purpose, run by hand (CI 886, 887).
+# instruments 62 -> 63: cost_of_one_instance (tests/fx_amp.rs) is a cost measurement of the new amplifier, #[ignore]d on purpose like the other kosten tests (CI 911, 912).
 # py-carla 50 -> 54: the three tests of test_surge_render.py that load Surge XT (CLAP) skip where it is not installed, and
 #   test_instrument_host_fade.py skips as a module where carla_backend is not importable, both as on the runner.
 # ui-seite 30 -> 32: the corpus tests of project_vier.test.mjs and project_loopplayer.test.mjs open the owner's stored projects under the target
@@ -39,7 +40,7 @@ cdj 14
 core 1
 cues 3
 hand 1
-instruments 62
+instruments 63
 py-carla 57
 py-generator 1
 py-inhalt 2

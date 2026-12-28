@@ -41,16 +41,16 @@ test('knopf_neu takes the lowest free nr and names it', () => {
   assert.ok(!('fehler' in r), JSON.stringify(r));
   const k = r.graph.knoten.find((n) => n.id === 'k_a');
   assert.equal(k.art, 'regler');
-  assert.equal(k.nr, 7);
-  assert.equal(r.graph.regler_namen['7'], 'Alpha');
+  assert.equal(k.nr, 8);
+  assert.equal(r.graph.regler_namen['8'], 'Alpha');
   assert.equal(kanteInto(r.graph, 'pegel.b').von, 'k_a.aus');
   const r2 = wendeAn(r.graph, [{ op: 'knopf_neu', id: 'k_b', name: 'Beta', min: 0, max: 2, log: 1, vorgabe: 0.3, nach: 'p_puls.b' }]);
   assert.ok(!('fehler' in r2), JSON.stringify(r2));
   const k2 = r2.graph.knoten.find((n) => n.id === 'k_b');
-  assert.equal(k2.nr, 8);
+  assert.equal(k2.nr, 9);
   assert.equal(k2.log, 1);
   assert.equal(k2.vorgabe, 0.3);
-  assert.equal(g.regler_namen['7'], undefined);
+  assert.equal(g.regler_namen['8'], undefined);
 });
 
 test('regler_bereich changes every node of the nr', () => {

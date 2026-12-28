@@ -12,7 +12,25 @@ check() { if [ "$1" = 0 ]; then echo "OK   $2"; OK=$((OK + 1)); else echo "FAIL 
 
 mkdir -p "$T/good" "$T/home" "$T/cwd"
 # The test never looks at a real instance port: it picks two free ports itself and hands them over (CYPHERDJ_DOCTOR_PORTS replaces the table).
-freier_port() { python3 -I -c 'import socket,sys; s=socket.socket(socket.AF_INET, socket.SOCK_STREAM if sys.argv[1]=="tcp" else socket.SOCK_DGRAM); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])' "$1"; }
+# They lie below the range the kernel hands out for port 0 (32768 and up): from there another test in the same container could take one while this test runs.
+freier_port() { python3 -I - "$1" <<'PY'
+import random, socket, sys
+kind = socket.SOCK_STREAM if sys.argv[1] == "tcp" else socket.SOCK_DGRAM
+for port in random.sample(range(20000, 32000), 200):
+    with socket.socket(socket.AF_INET, kind) as s:
+        try:
+            s.bind(("127.0.0.1", port))
+        except OSError:
+            continue
+        print(port)
+        break
+PY
+}
+# waits until the test's own holder listens (no `ss` in the gate's container)
+wait_listen() { python3 -I -c 'import socket,sys,time
+for _ in range(50):
+    try: socket.create_connection(("127.0.0.1", int(sys.argv[1])), 0.2).close(); break
+    except OSError: time.sleep(0.1)' "$1"; }
 PT=$(freier_port tcp); PU=$(freier_port udp)
 export CYPHERDJ_DOCTOR_PORTS="tcp:$PT:test page,udp:$PU:test core"
 printf '#!/usr/bin/env bash\necho CUDA\n' > "$T/py-cuda"; printf '#!/usr/bin/env bash\necho CPU\n' > "$T/py-cpu"; printf '#!/usr/bin/env bash\necho NOTORCH\n' > "$T/py-notorch"
@@ -73,7 +91,7 @@ grep -q '^\[OK\].*disk' "$T/out"; check $? "plenty of space: OK on the disk line
 # a bound foreign port (the test's own tcp port), a bound udp port, and the control without either
 python3 -I -c 'import socket,sys,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1",int(sys.argv[1]))); s.listen(1); time.sleep(60)' "$PT" &
 HOLD=$!
-for _ in 1 2 3 4 5 6 7 8 9 10; do ss -Hlnt "sport = :$PT" | grep -q . && break; sleep 0.2; done
+wait_listen "$PT"
 run "$T/good" "$DOCTOR"
 [ "$RC" = 1 ]; check $? "bound port: exit 1 (rc $RC)"
 grep -q "^\[PROBLEM\].*$PT" "$T/out"; check $? "bound port: PROBLEM names the port"

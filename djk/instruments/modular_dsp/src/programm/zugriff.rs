@@ -19,6 +19,10 @@ impl<const N: usize> Programm<N> {
             lanes: super::parken::Lanes::neu(),
             sr,
             k_reso: 1.0 - (-1.0 / (0.005 * sr)).exp(),
+            neutral: None,
+            ruht: false,
+            rampt: false,
+            gelaufen: false,
             schritte,
             gefaltet,
             falt_bereich,
@@ -162,7 +166,10 @@ impl<const N: usize> Programm<N> {
 
     /// Switch the zero-amount shortcuts (nullen.rs: `chaos` behind a zero `mul`, `chorus` at mix 0) on (default) or off. Off runs
     /// every step in full in every sample. Set it before the first sample: a step that stood still keeps its state.
-    pub fn setze_nullen(&mut self, an: bool) { self.nullen = an; }
+    pub fn setze_nullen(&mut self, an: bool) {
+        self.nullen = an;
+        self.neutral_stellen();
+    }
 
     /// Times a `chaos` step stood still for a zero amount plus the samples a `chorus` took its dry shortcut (diagnostic).
     pub fn nullen_uebersprungen(&self) -> u64 {
@@ -203,6 +210,7 @@ impl<const N: usize> Programm<N> {
             // the slots of the folded nodes follow at once, so the next sample sees the value the per-sample step would have made
             if self.falten && alt.to_bits() != neu.to_bits() {
                 self.schreibe_gefaltet(nr - 1);
+                self.neutral_gedreht(nr - 1);
             }
         }
     }
@@ -350,5 +358,6 @@ impl<const N: usize> Programm<N> {
         if self.falten {
             self.schreibe_alle_gefaltet();
         }
+        self.neutral_stellen();
     }
 }

@@ -16,6 +16,7 @@ import { schreibeStatus, schreibeLebt, leseVersatz } from './src/pattern_state.m
 import { blendBeginn, leseLandung } from './src/group_storage.mjs';
 import { entscheide, ankerBeat, standNach, standVerpasst } from './src/landung.mjs';
 import { NeustartRegel } from './src/generation.mjs';
+import { lossLines } from './src/quittung.mjs';
 import { leseTaktart, TAKTART_DATEI } from './src/taktart_file.mjs';
 import { leseHarmonie, HARMONIE_DATEI } from './src/harmonie_file.mjs';
 import { leseFelder, FELDER_DATEI, FILTERZIEL_ALIAS } from './src/fields_file.mjs';
@@ -277,8 +278,8 @@ sock.on('message', (buf) => {
     stromMelden();
     planer.vergiss();
     wecke();
-  } else if (m.adresse === '/erz/quittung' && m.werte[0] === STROM && m.werte[5] > 0) {
-    log(`Sendung ${m.werte[1]}: ${m.werte[5]} Ereignisse zu spät oder Schlange voll`);
+  } else if (m.adresse === '/erz/quittung' && m.werte[0] === STROM) {
+    for (const line of lossLines(m.werte)) log(`stream ${STROM}: ${line}`);
   }
 });
 

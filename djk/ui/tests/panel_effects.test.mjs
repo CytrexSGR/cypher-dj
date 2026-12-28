@@ -22,7 +22,7 @@ const NAMEN = ['fx-bandecho', 'fx-chorus', 'fx-crunch', 'fx-delay-sync', 'fx-dio
   'fx-hall-stereoraum', 'fx-hall-typen', 'fx-drei-mikro', 'fx-hall-zerr', 'fx-hall-schimmer', 'fx-feder-physik', 'fx-filter-chaos',
   // movement on the studio clock
   'fx-filter-motion', 'fx-pump', 'fx-rumble', 'fx-press', 'fx-shift-echo', 'fx-tape-dub', 'fx-voice-box', 'fx-mangler', 'fx-chord-resonator', 'fx-grain-cloud',
-  'fx-build-up', 'fx-old-sampler', 'fx-talker', 'fx-exit', 'fx-level-keeper', 'fx-punch'];
+  'fx-build-up', 'fx-old-sampler', 'fx-talker', 'fx-exit', 'fx-level-keeper', 'fx-punch', 'fx-amp'];
 
 const lies = (name) => JSON.parse(fs.readFileSync(new URL(`${name}.json`, PANEELE), 'utf8'));
 const graph = (name) => JSON.parse(fs.readFileSync(werksgraphPfad(name), 'utf8'));

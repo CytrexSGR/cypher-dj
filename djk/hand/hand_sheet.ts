@@ -53,7 +53,7 @@ export const WERKZEUGE_SHEET: Werkzeug[] = [
     + 'say: one sentence of the human, in their words; it is appended and never replaced. '
     + 'aktion check: what does not fit yet, one line each (parts against markers and clips, one role change per new part, the lead of the loudest part heard before it, '
     + 'a lead that stands still for 16 bars, level and brightness of the parts). The energy numbers render the whole arrangement (transport state does not matter); '
-    + 'render: false skips that. While the run goes on the answer has energy_running: call again with auftrag_id. Measured, not heard.',
+    + 'every track over its whole length, so many tracks take many minutes and block an export meanwhile; render: false skips that. While the run goes on the answer has energy_running: call again with auftrag_id. Measured, not heard.',
     inputSchema: { type: 'object', additionalProperties: false, required: ['aktion'], properties: {
       aktion: { type: 'string', enum: ['read', 'write', 'check'] },
       sheet: { type: 'object', additionalProperties: false, description: 'write: the fields to set', properties: {

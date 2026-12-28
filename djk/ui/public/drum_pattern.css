@@ -3,3 +3,6 @@
 .beat-zeile { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 4px; align-items: center; }
 .beat-zeile .tb { min-width: 30px; }
 .beat-text { width: 100%; box-sizing: border-box; min-height: 130px; margin-top: 4px; font-family: monospace; font-size: 11px; white-space: pre; }
+/* no drum model on this page server (/lage drum_pattern false): no key that would read a pattern */
+.no-drum-pattern .beatknopf, .no-drum-pattern .ld-beat { display: none !important; }
+.no-note-pattern .noteknopf, .no-note-pattern .ld-notes { display: none !important; }

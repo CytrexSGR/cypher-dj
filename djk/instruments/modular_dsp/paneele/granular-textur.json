@@ -27,6 +27,7 @@
       {"id": "hue", "type": "huelle", "span": 4, "label": "Envelope", "of": {"a": "att", "d": 0.3, "s": 0.8, "r": "rel"}},
       {"id": "att", "type": "knob", "label": "Attack", "span": 2, "bind": {"param": "k6"}, "format": "raw", "unit": "s", "default": 0.5},
       {"id": "rel", "type": "knob", "label": "Release", "span": 2, "bind": {"param": "k7"}, "format": "raw", "unit": "s", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k8"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"},
       {"id": "e1", "type": "label", "span": 4, "text": "D 300 ms, S 80 % fixed"}
     ]}
   ]

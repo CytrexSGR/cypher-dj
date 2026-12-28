@@ -27,10 +27,12 @@ function alsZahl(v: bigint, adresse: string, feld: string): number {
 export function dekodiere(n: OscNachricht): Dekodiert {
   const a = ADRESSEN[n.adresse];
   if (!a) throw new Error(`unbekannte Adresse ${n.adresse}`);
-  if (a.typen !== n.typen) throw new Error(`${n.adresse}: Typen ,${n.typen} statt ,${a.typen}`);
+  // /erz/quittung got `voll` appended: a core built before that sends one value less, which reads as voll = 0
+  const olderReceipt = n.adresse === '/erz/quittung' && n.typen === a.typen.slice(0, -1);
+  if (a.typen !== n.typen && !olderReceipt) throw new Error(`${n.adresse}: Typen ,${n.typen} statt ,${a.typen}`);
   const felder: Felder = {};
   a.felder.forEach((f, i) => {
-    const v = n.werte[i];
+    const v = olderReceipt && i === n.werte.length ? 0 : n.werte[i];
     felder[f] = typeof v === 'bigint' ? alsZahl(v, n.adresse, f) : v;
   });
   return { adresse: n.adresse, felder };

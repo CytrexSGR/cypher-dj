@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "name": "Amp / Broken Speaker",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-amp",
+ "werte": {
+  "knob1": 0.9,
+  "knob2": 0.7138,
+  "knob3": 0.25,
+  "knob4": 0.875,
+  "knob5": 0.375,
+  "knob6": 0.9,
+  "knob7": 0.5,
+  "knob8": 0.1,
+  "knob9": 0.6625
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "tube",
+  "charakter": [
+   "dirty",
+   "thin",
+   "aggressive"
+  ],
+  "genre": [
+   "dub",
+   "techno"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 4,
+  "text": "A small box at its end: all mids, hard driven, the power stage choking on every hit."
+ },
+ "tags": [
+  "fx-amp"
+ ],
+ "notiz": "Set and measured offline (2026-12-27); no person has heard it yet.",
+ "angelegt": "2026-12-27T00:00:00.000Z",
+ "geaendert": "2026-12-27T00:00:00.000Z"
+}

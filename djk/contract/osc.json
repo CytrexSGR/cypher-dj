@@ -597,14 +597,15 @@
     {"adresse": "/k/rec/stopp", "typen": ",hs", "abschnitt": "4.12", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"}]},
-    {"adresse": "/erz/quittung", "typen": ",iiiiiii", "abschnitt": "4.8", "richtung": "vom_kern", "felder": [
+    {"adresse": "/erz/quittung", "typen": ",iiiiiiii", "abschnitt": "4.8", "richtung": "vom_kern", "felder": [
       {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16], "entity": "streams"},
       {"name": "sendung", "typ": "i", "einheit": "anzahl"},
       {"name": "verworfen", "typ": "i", "einheit": "anzahl"},
       {"name": "verworfen_anderes_muster", "typ": "i", "einheit": "anzahl"},
       {"name": "eingefuegt", "typ": "i", "einheit": "anzahl"},
       {"name": "zu_spaet", "typ": "i", "einheit": "anzahl"},
-      {"name": "ungehoert", "typ": "i", "einheit": "anzahl"}]},
+      {"name": "ungehoert", "typ": "i", "einheit": "anzahl"},
+      {"name": "voll", "typ": "i", "einheit": "anzahl"}]},
     {"adresse": "/q", "typen": ",hsihds", "abschnitt": "5.1", "richtung": "vom_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},

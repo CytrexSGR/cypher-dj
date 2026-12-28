@@ -268,7 +268,7 @@ sidechain whose source is not written) is named in the report. The button is dis
 
 ## Presets
 
-A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 808 factory presets,
+A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 816 factory presets,
 your own, and collections of samples, presets and devices. The Hall presets cannot be applied yet: applying one is refused, because the Hall of a return is another device. Presets are described with words from one closed vocabulary,
 and the agent can search them by those words. Drag a preset onto a track, a stage or a strip row, or save the current
 state of a target as a new preset. Every preset can be rated with one to five stars, and the list filters by rating.

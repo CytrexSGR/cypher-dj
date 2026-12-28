@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "name": "Amp / Clean Spark",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-amp",
+ "werte": {
+  "knob1": 0.06,
+  "knob2": 0.3746,
+  "knob3": 0.4583,
+  "knob4": 0.4167,
+  "knob5": 0.6667,
+  "knob6": 0.15,
+  "knob7": 1.0,
+  "knob8": 0.3,
+  "knob9": 0.525
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "tube",
+  "charakter": [
+   "clean",
+   "bright"
+  ],
+  "genre": [
+   "house",
+   "downtempo"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "A clean amp with sparkle and a little room: the steel guitar turns electric without any grit."
+ },
+ "tags": [
+  "fx-amp"
+ ],
+ "notiz": "Set and measured offline (2026-12-27); no person has heard it yet.",
+ "angelegt": "2026-12-27T00:00:00.000Z",
+ "geaendert": "2026-12-27T00:00:00.000Z"
+}

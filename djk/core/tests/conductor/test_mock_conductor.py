@@ -250,13 +250,13 @@ def test_buendel(tmp_path, port_frei):
     buendel = {"t": "buendel", "sample": 48000, "nachrichten": [["/erz/fenster", ",iiiiddh", 1, 1, 66, 0, 4.0, 8.0, 0],
                                                                 ev(100, 4.0), ev(101, 5.0), ev(102, 6.0), ev(103, 7.0)]}
     quittung = {"t": "erwarte", "ab_sample": 48000, "bis_sample": 50400,
-                "osc": ["/erz/quittung", ",iiiiiii", 1, 1, 0, 0, 4, 0, 0]}
+                "osc": ["/erz/quittung", ",iiiiiiii", 1, 1, 0, 0, 4, 0, 0, 0]}
     with FakeKern() as k:
         rc, b = fahre(k, folge(tmp_path, kopf() + [buendel, quittung], "b"), tmp_path)
         gesehen = list(k.buendel)
     assert rc == 0, b
     assert len(gesehen) == 1 and gesehen[0][0] == 1 and len(gesehen[0][1]) == 5 and gesehen[0][1][0][2][6] == 0
-    falsch = dict(quittung, osc=["/erz/quittung", ",iiiiiii", 1, 1, 0, 0, 5, 0, 0])
+    falsch = dict(quittung, osc=["/erz/quittung", ",iiiiiiii", 1, 1, 0, 0, 5, 0, 0, 0])
     with FakeKern() as k:
         rc, _ = fahre(k, folge(tmp_path, kopf() + [buendel, falsch], "b_rot"), tmp_path)
     assert rc == 1

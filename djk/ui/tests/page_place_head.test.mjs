@@ -24,7 +24,7 @@ test('place head: GRAB on a SEQ and a module place opens the menu of that place;
   await s.b.oeffne(s.url);
   await bis(s, `document.querySelector('[data-platz-grab="2"]')?.hidden === false`, (v) => v === true);
   assert.deepEqual(await s.w(`[1, 2, 3].map((n) => document.querySelector('[data-platz-grab="' + n + '"]').hidden)`), [true, false, false]);
-  assert.equal(await s.w(`document.querySelector('.grabknopf[data-grab="1"]')?.previousElementSibling?.textContent`), 'BEAT');
+  assert.deepEqual(await s.w(`(() => { const g = document.querySelector('.grabknopf[data-grab="1"]'), n = g?.previousElementSibling; return [n?.previousElementSibling?.textContent, n?.textContent]; })()`), ['BEAT', 'NOTES']);
   await s.b.klick('.grabknopf[data-grab="1"]');   // no track on deck A: a sentence, no menu
   assert.equal(await s.w(`document.querySelectorAll('.grab-menue').length`), 0);
   await s.b.klick('[data-platz-grab="2"]');

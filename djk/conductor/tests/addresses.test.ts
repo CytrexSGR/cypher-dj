@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ADRESSEN as VERTRAG } from '../../contract/osc_addresses.ts';
-import { ADRESSEN, baue, liesUndDekodiere } from '../src/addresses.ts';
+import { ADRESSEN, baue, dekodiere, liesUndDekodiere } from '../src/addresses.ts';
 import { lies } from '../src/osc.ts';
 import { GENUTZT, NICHT_INS_JOURNAL } from '../src/ereignisse.ts';
 
@@ -86,4 +86,12 @@ test('S5: an address with a repeating group (/k/live/pads) carries the tail; an 
   assert.equal(voll.typen, 'hsiiiiiiii');
   assert.deepEqual(voll.werte.slice(4), [36, 5, 36, 37, 6, 60]);
   assert.throws(() => baue('/k/live/pads', { ...kopf, schwanz: [36, 5] }), /Vielfaches von 3/);
+});
+
+test('/erz/quittung of a core built before `voll` still reads, with voll 0; other short messages stay refused', () => {
+  const short = dekodiere({ adresse: '/erz/quittung', typen: 'iiiiiii', werte: [1, 2, 0, 0, 3, 4, 0] });
+  assert.equal(short.felder.zu_spaet, 4);
+  assert.equal(short.felder.voll, 0);
+  assert.equal(dekodiere({ adresse: '/erz/quittung', typen: 'iiiiiiii', werte: [1, 2, 0, 0, 3, 4, 0, 5] }).felder.voll, 5);
+  assert.throws(() => dekodiere({ adresse: '/erz/quittung', typen: 'iiiiii', werte: [1, 2, 0, 0, 3, 4] }), /statt/);
 });

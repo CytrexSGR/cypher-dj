@@ -36,7 +36,7 @@ test('sampler schema: aktion is an enum of the actions, scheiben an enum of the 
   const p = x.inputSchema.properties;
   assert.deepEqual(p.aktion.enum, [
     'quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'bk_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument',
-    'sfz_import', 'sfz_export', 'blenden', 'phoenix',
+    'sfz_import', 'sfz_export', 'blenden', 'phoenix', 'wavetable',
   ]);
   assert.equal(p.wurzel.type, 'string');
   assert.equal(p.ordner.type, 'string');
@@ -57,7 +57,7 @@ test('sampler schema: aktion is an enum of the actions, scheiben an enum of the 
   assert.equal(p.spur.type, 'boolean', 'ton: spur is a flag, not the id of a track');
   assert.deepEqual(x.inputSchema.required, ['aktion']);
   assert.deepEqual(p.scheiben.enum, [4, 8, 16, 32, 64]);
-  assert.deepEqual(p.quelle.properties.art.enum, ['loop', 'modul', 'datei', 'pfad']);
+  assert.deepEqual(p.quelle.properties.art.enum, ['loop', 'modul', 'datei', 'pfad', 'katalog', 'cut']);
   assert.deepEqual(p.quelle.required, ['art', 'ref']);
   assert.equal(p.quelle.properties.ref.type, 'string');
   assert.equal(p.quelle.properties.stem.type, 'string');
@@ -772,4 +772,22 @@ test('sampler phoenix refuses a wrong shape locally and the description names th
   for (const k of ['laeuft_schon', 'phoenix_voll', 'argument_unbekannt', 'harmonic', 'detected', 'given']) assert.ok(werkzeugVoll('sampler', x.description).includes(k), k);
   assert.ok(!/from the file/.test(werkzeugVoll('sampler', x.description)), 'the names of the route only');
   assert.match(x.inputSchema.properties.quelle.description, /phoenix/);
+});
+
+// The action `wavetable` posts the recording with only the given fields to POST /sampler/wavetable and names the action.
+test('sampler wavetable posts the given fields only and refuses a missing source locally', async (t) => {
+  const { c, gesehen } = await verbinde(t, () => [200, { graph: 'wt-pad-1a2b', id: 'wt-pad-1a2b', frames: 64, hz: 110 }]);
+  const q = { art: 'loop', ref: 'pad-a' };
+  const r = await sampler(c, { aktion: 'wavetable', quelle: q });
+  await sampler(c, { aktion: 'wavetable', quelle: { art: 'katalog', ref: 'abc' }, von_s: 1, bis_s: 2.5, name: 'x', spur: true });
+  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.koerper]), [
+    ['POST', '/sampler/wavetable', { quelle: q }],
+    ['POST', '/sampler/wavetable', { quelle: { art: 'katalog', ref: 'abc' }, name: 'x', von_s: 1, bis_s: 2.5, spur: true }],
+  ]);
+  assert.match(r.content.map((x) => x.text).join(''), /wt-pad-1a2b/);
+  const nein = await sampler(c, { aktion: 'wavetable' });
+  assert.equal(nein.isError, true);
+  assert.equal(gesehen.length, 2);
+  const x = (await c.listTools()).tools.find((y) => y.name === 'sampler');
+  assert.match(werkzeugVoll('sampler', x.description), /wavetable \{quelle/);
 });

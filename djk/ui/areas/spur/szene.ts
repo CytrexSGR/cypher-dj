@@ -7,7 +7,8 @@ import { GRUND_TEXT } from '../../http/reasons.ts';
 import { PFAD, containerFrei } from '../../hand_operation.ts';
 import { istStromZeile } from '../../stream_alias.ts';
 import { beatZuMono, wirtRuf, stromVonZiel, MAX_TEILE, type Fahrt } from '../../track.ts';
-import { SZENE_NAME, SZENE_MAX_TAKTE, AUTO_ROTIERT, istAutomatisch, reglerFuerSzene, mischpultStand, schreibeSzene, schreibeAutomatisch, allesStill, leseSzene, szeneDa, loescheSzene, listeSzenen, planeLaden, planeGraphen, klingt, type Szene, type SzeneKlang, type SzeneSpur } from '../../szene.ts';
+import { SZENE_NAME, SZENE_MAX_TAKTE, AUTO_ROTIERT, istAutomatisch, reglerFuerSzene, mischpultStand, schreibeSzene, schreibeAutomatisch, allesStill, leseSzene, szeneDa, loescheSzene, listeSzenen, planeLaden, planeGraphen, mitAnfang, klingt, type Szene, type SzeneKlang, type SzeneSpur } from '../../szene.ts';
+import { anfangZeilen } from '../../graph_startwerte.ts';
 import { loeseAlias } from '../../stream_alias.ts';
 import { AUFBAU_NAME, aufbauBlock, aufbauWarnung, aufbauDa, schreibeAufbau, leseAufbau, listeAufbauten, loescheAufbau, aufbauZumLaden, type Aufbau } from '../../setup.ts';
 import { aufbauOrdnerVorgabe } from '../../paths.ts';
@@ -57,10 +58,12 @@ export async function szeneSammeln(this: Oberflaeche): Promise<Szene> {
     .map(([name, l]) => ({ name, fahrten: l.fahrten, schleife_takte: (l.schleife as { n: number }).n }));
   const lage = this.lage();
   const machines = machineSnapshot.call(this);
+  const graphen = Object.fromEntries(Object.entries(this.stand.graphen_geladen).filter(([, n]) => !!n));
+  const anfang = Object.fromEntries(anfangZeilen(graphen).map((z) => [z.pfad, this.stand.regler[z.pfad] ?? z.vorgabe]));
   return { ...(machines ? { machines } : {}), v: 1, geschrieben: new Date().toISOString(), takt: Math.floor((u?.beat ?? 0) / proTakt) + 1, bpm: u?.bpm ?? null, muster,
     ...(Object.keys(versatz).length ? { versatz } : {}), ...(Object.keys(anker).length ? { anker } : {}), ...(Object.keys(bezeichnung).length ? { bezeichnung } : {}),
     // effect chains: order, on and mix of every loaded slot are written out, also at their defaults (the core reports only rows that have left them)
-    regler: mitKettenZeilen(reglerFuerSzene(mischStand.call(this), ueberProjekt), this.stand.graphen_geladen), graphen: Object.fromEntries(Object.entries(this.stand.graphen_geladen).filter(([, n]) => !!n)),
+    regler: mitKettenZeilen(reglerFuerSzene(mischStand.call(this), ueberProjekt), this.stand.graphen_geladen), graphen, ...(Object.keys(anfang).length ? { anfang } : {}),
     fx: structuredClone(this.stand.fx), fx_zuweisung: structuredClone(this.stand.fxZuweisung), fx_routing: this.stand.fxRouting, klang, spuren,
     info: { plaetze: lage.plaetze ?? null, decks: lage.decks ?? null } };
 }
@@ -187,6 +190,7 @@ export type StromGrund = 'start' | 'text' | 'blende' | 'phase' | 'bezeichnung' |
 export function szenePlan(this: Oberflaeche, s: Szene, takte: number): { anker_takt: number; muster: { strom: number; art: StromGrund }[]; regler: string[]; ausgelassen: { ziel: string; grund: string }[]; machines?: MachineStep[] } {
   const ankerTakt = this.szeneAnkerTakt();
   const jetzt = stromStand.call(this);
+  s = mitAnfang(s, anfangZeilen(s.graphen ?? {}));
   const plan = planeLaden(s, { ...jetzt, regler: mischStand.call(this, this.stand.regler, s.regler), graphen: this.stand.graphen_geladen }, takte, () => false, ankerTakt);
   const machines = s.machines ? machinePlanned.call(this, s.machines, this.proTakt() * (ankerTakt - 1)) : null;
   const muster: { strom: number; art: StromGrund }[] = [], ausgelassen: { ziel: string; grund: string }[] = (machines?.refused ?? []).map(machineLeftOut);
@@ -238,6 +242,7 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
   if (!this.kern.uhr) return this.json(a, 409, { fehler: 'keine_uhr' });
   void this.runArea?.end('scene');   // the loaded scene replaces what the run had set
   if (name !== '_vor_laden') schreibeAutomatisch(ordner, '_vor_laden', await this.szeneSammeln());
+  s = mitAnfang(s, anfangZeilen(s.graphen ?? {}));   // a knob that came after the scene was saved stays off (szene.ts)
   const ausgelassen: { ziel: string; grund: string }[] = [];
   // graphs first, as Cypher (their own pre-checks: AUTO, kit mode, erzeuger), without graph defaults
   const graphen: string[] = [];

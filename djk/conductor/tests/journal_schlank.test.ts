@@ -32,7 +32,7 @@ test('mode voll: every line is journaled, also an exact repeat and the LED comma
     assert.equal(w('voll', 'leitstand', '/k/led', { id: 1, quelle: 'leitstand', name: 'a', zustand: 1 }, m), true);
     assert.equal(w('voll', 'kern', '/zustand/warp', { stimmen: 0, unterlauf: 0, kein_platz: 0, spaet: 0, faeden: 0 }, m), true);
     assert.equal(w('voll', 'kern', '/q', { id: 1, quelle: 'x', status: 1, grund: '' }, m), true);
-    assert.equal(w('voll', 'kern', '/erz/quittung', { strom: 1, sendung: 1, verworfen: 0, verworfen_anderes_muster: 0, eingefuegt: 0, zu_spaet: 0, ungehoert: 0 }, m), true);
+    assert.equal(w('voll', 'kern', '/erz/quittung', { strom: 1, sendung: 1, verworfen: 0, verworfen_anderes_muster: 0, eingefuegt: 0, zu_spaet: 0, ungehoert: 0, voll: 0 }, m), true);
   }
   assert.equal(m.size, 0, 'voll keeps no memory');
 });
@@ -76,11 +76,11 @@ test('mode schlank: /q from the core is journaled for status 4 to 8, with a reas
   assert.equal(w('schlank', 'kern', '/q/stand', q(3), m), true);
 });
 
-test('mode schlank: /erz/quittung only when verworfen, verworfen_anderes_muster, zu_spaet or ungehoert is not 0', () => {
+test('mode schlank: /erz/quittung only when verworfen, verworfen_anderes_muster, zu_spaet, ungehoert or voll is not 0', () => {
   const m = leer();
-  const e = (o: Record<string, number> = {}) => ({ strom: 1, sendung: 9, verworfen: 0, verworfen_anderes_muster: 0, eingefuegt: 0, zu_spaet: 0, ungehoert: 0, ...o });
+  const e = (o: Record<string, number> = {}) => ({ strom: 1, sendung: 9, verworfen: 0, verworfen_anderes_muster: 0, eingefuegt: 0, zu_spaet: 0, ungehoert: 0, voll: 0, ...o });
   assert.equal(w('schlank', 'kern', '/erz/quittung', e(), m), false);
-  for (const f of ['verworfen', 'verworfen_anderes_muster', 'zu_spaet', 'ungehoert']) {
+  for (const f of ['verworfen', 'verworfen_anderes_muster', 'zu_spaet', 'ungehoert', 'voll']) {
     assert.equal(w('schlank', 'kern', '/erz/quittung', e({ [f]: 1 }), m), true, f);
   }
   assert.equal(w('schlank', 'kern', '/erz/quittung', e({ eingefuegt: 5 }), m), false, 'eingefuegt is not a loss counter');
@@ -444,8 +444,8 @@ test('mode schlank: refusals and late executions of any sender, receipts of an o
       // status lines: three identical /zustand/warp, then a change
       for (let i = 0; i < 3; i++) a.kern.sende('/zustand/warp', warp);
       a.kern.sende('/zustand/warp', { ...warp, faeden: 3 });
-      a.kern.sende('/erz/quittung', { strom: 1, sendung: 1, verworfen: 0, verworfen_anderes_muster: 0, eingefuegt: 0, zu_spaet: 0, ungehoert: 0 });
-      a.kern.sende('/erz/quittung', { strom: 1, sendung: 2, verworfen: 0, verworfen_anderes_muster: 0, eingefuegt: 0, zu_spaet: 1, ungehoert: 0 });
+      a.kern.sende('/erz/quittung', { strom: 1, sendung: 1, verworfen: 0, verworfen_anderes_muster: 0, eingefuegt: 0, zu_spaet: 0, ungehoert: 0, voll: 0 });
+      a.kern.sende('/erz/quittung', { strom: 1, sendung: 2, verworfen: 0, verworfen_anderes_muster: 0, eingefuegt: 0, zu_spaet: 1, ungehoert: 0, voll: 0 });
       await warte(400);
       for (let i = 0; i < 3; i++) { a.kern.willkommen(); await warte(20); }
       await warte(200);
@@ -507,7 +507,7 @@ test('mode voll (default): the full lines as before, set_start says voll, the re
     const warp = { stimmen: 1, unterlauf: 0, kein_platz: 0, spaet: 0, faeden: 2 };
     for (let i = 0; i < 3; i++) a.kern.sende('/zustand/warp', warp);
     a.kern.sende('/q', { id: 900, quelle: 'spieler', status: 1, ist_sample: 0, ist_beat: 1, grund: '' });
-    a.kern.sende('/erz/quittung', { strom: 1, sendung: 1, verworfen: 0, verworfen_anderes_muster: 0, eingefuegt: 0, zu_spaet: 0, ungehoert: 0 });
+    a.kern.sende('/erz/quittung', { strom: 1, sendung: 1, verworfen: 0, verworfen_anderes_muster: 0, eingefuegt: 0, zu_spaet: 0, ungehoert: 0, voll: 0 });
     await warte(300);
   } finally {
     await l.stoppe();

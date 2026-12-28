@@ -11,6 +11,7 @@ import { type MusterMeldung, type ClipMeldung, fuehreListeAus } from '../../proj
 import { surgeBereich } from './surge.ts';
 import { ankunftBefehle, klingtGerade } from '../../project/warp_analysis.ts';
 import { geraetFx } from '../../devices_parameter.ts';
+import { anfangParameter } from '../../graph_startwerte.ts';
 import { kitDa, kitKlaenge } from './kits.ts';
 import { bkReglerVon } from './bk_controls.ts';
 import { pultContainerPfad, pultPlaceNumbers } from '../../../contract/pult.ts';
@@ -91,8 +92,9 @@ export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quell
   if (this.offen !== o) throw new ProjFehler(409, 'projekt_gewechselt');
   this.pruefeRev(o, d.rev);
   // quelle: Herkunft für spur_neu (Spec 6.22)
+  // `anfang: true` is set by the routes of a gesture that places a device (the page, a tool): its graph takes its `anfang` map. Stored things never.
   const probe = fuehreListeAus(o.projekt, befehle, { ...aenderOptionen.call(this, o, quelle), musterMeldung: (m) => musterBerichte.push(m),
-    clipMeldung: (m) => clipBerichte.push(m),
+    clipMeldung: (m) => clipBerichte.push(m), ...(d.anfang === true ? { anfang: anfangParameter } : {}),
     ...(surgeIst ? { surgeIst: surgeIst.ist, surgeFilter1An: surgeIst.filter1An } : {}) });
   if (probe.vor.length === 0) {
     this.starteAnalysen(o, quelle, wuensche, alt);

@@ -203,3 +203,34 @@ def test_command_line_names_a_missing_source(tmp_path):
                           "--source-bars", "2"], cwd=HERE, capture_output=True, text=True)
     out = json.loads(run.stdout.strip().splitlines()[-1])
     assert run.returncode != 0 and out["status"] == "fehler" and out["grund"] == "datei"
+
+
+def test_every_training_graph_and_preset_is_a_file_of_this_repository():
+    seen = set()
+    for voice, graph, notes, base in tr.graph_variants():
+        assert voice in (*dp.VOICES, "_other") and notes
+        assert tr.graph_path(graph).is_file(), graph
+        assert all(0 <= low <= high <= 1 for low, high in base.values())
+        seen.add(voice)
+    assert seen == {*dp.VOICES, "_other"}
+
+
+def test_synthesized_and_coloured_hits_are_usable():
+    rng = np.random.default_rng(3)
+    for voice in (*dp.VOICES, "_other"):
+        for _ in range(40):
+            x = tr.colour(tr.synth_hit(voice, rng), rng)
+            assert x.dtype == np.float32 and len(x) > 100, voice
+            assert np.isfinite(x).all() and 0.99 < np.abs(x).max() < 1.01, voice
+
+
+def test_colouring_never_turns_a_ringing_hit_into_a_short_one():
+    """An open hat cut to a tick would be a closed hat with the wrong label."""
+    n = SR // 2
+    ringing = np.random.default_rng(1).standard_normal(n).astype(np.float32) * np.linspace(1, 0.2, n).astype(np.float32)
+    rng = np.random.default_rng(2)
+    for voice in ("openhat", "ride"):
+        for _ in range(200):
+            x = tr.retune(tr.colour(ringing, rng, voice=voice), rng, voice=voice)
+            late = np.sqrt(np.mean(x[int(0.15 * SR):int(0.2 * SR)] ** 2))
+            assert len(x) > 0.3 * SR and late > 0.03, voice

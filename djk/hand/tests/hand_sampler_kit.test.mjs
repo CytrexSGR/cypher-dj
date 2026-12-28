@@ -35,7 +35,7 @@ test('schema: aktion has kit, nummern is an integer array, namen a string array,
   const p = x.inputSchema.properties;
   assert.deepEqual(p.aktion.enum, [
     'quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'bk_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument',
-    'sfz_import', 'sfz_export', 'blenden', 'phoenix',
+    'sfz_import', 'sfz_export', 'blenden', 'phoenix', 'wavetable',
   ]);
   assert.equal(p.nummern.type, 'array');
   assert.equal(p.nummern.items.type, 'integer');
@@ -171,7 +171,7 @@ test('bk_spur: asks the page for the Baukasten variant, numbers from 1 become 0-
 test('neu: a sample file is a source with bpm; bpm and datei are refused where they do not belong, without a request', async (t) => {
   const { c, gesehen } = await verbinde(t, () => [200, { schnitt: { id: 'brk-0001', bpm: 174 } }]);
   const x = (await c.listTools()).tools.find((y) => y.name === 'sampler');
-  assert.deepEqual(x.inputSchema.properties.quelle.properties.art.enum, ['loop', 'modul', 'datei', 'pfad']);
+  assert.deepEqual(x.inputSchema.properties.quelle.properties.art.enum, ['loop', 'modul', 'datei', 'pfad', 'katalog', 'cut']);
   assert.deepEqual([x.inputSchema.properties.bpm.minimum, x.inputSchema.properties.bpm.maximum], [40, 300]);
   const r = await sampler(c, { aktion: 'neu', quelle: { art: 'datei', ref: 'Live Core Library/Loops/Drums/Full/Break Scatty 174 bpm.wav' }, bpm: 174, name: 'Scatty Break', methode: 'anschlag' });
   assert.ok(!r.isError, JSON.stringify(r));

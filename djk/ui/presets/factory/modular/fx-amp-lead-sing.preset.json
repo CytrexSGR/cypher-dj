@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "name": "Amp / Lead Sing",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-amp",
+ "werte": {
+  "knob1": 0.75,
+  "knob2": 0.6408,
+  "knob3": 0.4167,
+  "knob4": 0.75,
+  "knob5": 0.5,
+  "knob6": 0.6,
+  "knob7": 1.0,
+  "knob8": 0.55,
+  "knob9": 0.5625
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "tube",
+  "charakter": [
+   "thick",
+   "smooth"
+  ],
+  "genre": [
+   "electro",
+   "rave"
+  ],
+  "einsatz": [
+   "drop",
+   "breakdown"
+  ],
+  "energie": 4,
+  "text": "A singing lead: pushed mids, a lot of sag and the room around it, single notes hang on."
+ },
+ "tags": [
+  "fx-amp"
+ ],
+ "notiz": "Set and measured offline (2026-12-27); no person has heard it yet.",
+ "angelegt": "2026-12-27T00:00:00.000Z",
+ "geaendert": "2026-12-27T00:00:00.000Z"
+}

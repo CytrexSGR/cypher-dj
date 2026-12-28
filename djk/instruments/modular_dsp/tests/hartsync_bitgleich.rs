@@ -155,8 +155,12 @@ fn alle() -> Vec<(String, u64)> {
         let mut p = lade(name, &json);
         v.push((format!("{name}@0.5"), fingerabdruck(&spiele(&mut p))));
         let mut p = lade(name, &json);
+        // the knob `Velocity` came after the pins were taken: "all knobs 1" leaves it at its start value, where it changes no sample
+        let late: Vec<usize> = p.regler_namen.iter().filter(|(_, n)| n.as_str() == "Velocity").map(|(nr, _)| *nr).collect();
         for k in 1..=REGLER {
-            p.setze_regler(k, 1.0);
+            if !late.contains(&k) {
+                p.setze_regler(k, 1.0);
+            }
         }
         // the wave envelope (knob 7 of the wavetable graphs) is bipolar and +1 at "all knobs 1": keep it off (0.5), so the pin
         // still means "bit-identical to the graph from before the envelope existed"

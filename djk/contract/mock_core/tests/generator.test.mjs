@@ -47,9 +47,9 @@ test('muster_ungehoert (I3c): Ereignisse eines Musters ohne Hörschein auf offen
   K.sendeFn = (m) => { if (m.adresse === '/erz/quittung') erg.push(m.werte); };
   const ev = (muster, i, beat) => ['/erz/ev', 'iiiiddf', [1, muster, i, 60, beat, 0.25, 0.8]];
   K.empfange(kodiereBundle([['/erz/fenster', 'iiiiddh', [1, 1, 66, 0, 8, 12, 0n]], ev(7, 1, 8), ev(7, 2, 9), ev(5, 3, 10), ev(5, 4, 0.5)]));
-  assert.deepEqual(erg[0], [1, 1, 0, 0, 1, 1, 2]);            // eingefuegt 1 (Muster 5), zu_spaet 1, ungehoert 2 (Muster 7)
+  assert.deepEqual(erg[0], [1, 1, 0, 0, 1, 1, 2, 0]);            // eingefuegt 1 (Muster 5), zu_spaet 1, ungehoert 2 (Muster 7)
   K.empfange(kodiereBundle([['/erz/fenster', 'iiiiddh', [1, 2, 66, 0, 8, 12, 0n]], ev(5, 5, 11)]));
-  assert.deepEqual(erg[1], [1, 2, 1, 0, 1, 0, 0]);            // das alte Ereignis von Muster 5 ersetzt
+  assert.deepEqual(erg[1], [1, 2, 1, 0, 1, 0, 0, 0]);            // das alte Ereignis von Muster 5 ersetzt
 });
 
 test('/erz/strom: four arguments are accepted, the old fifth kanal string is a protokoll error, pad:1 is out of range, bk:name is accepted', () => {
@@ -85,9 +85,9 @@ test('/erz/cc: a lone CC is a protocol error; in a bundle it is counted, replace
   assert.deepEqual(fehler(), [['/erz/cc', 'protokoll']], 'a lone /erz/cc is a protocol error');
   assert.deepEqual(quittungen(), []);
   K.empfange(kodiereBundle([kopf(1, 0, 12), cc(1, 74, 9, 0.5), ev(2, 10), cc(3, 71, 8.5, 1), cc(4, 1, 0, 0)]));   // the last one is behind "now"
-  assert.deepEqual(quittungen()[0], [1, 1, 0, 0, 3, 1, 0], 'two CCs and an event inserted, one CC too late');
+  assert.deepEqual(quittungen()[0], [1, 1, 0, 0, 3, 1, 0, 0], 'two CCs and an event inserted, one CC too late');
   K.empfange(kodiereBundle([kopf(2, 8, 12), cc(5, 74, 9, 0.75)]));
-  assert.deepEqual(quittungen()[1], [1, 2, 3, 1, 1, 0, 0], 'the two CCs and the event of [8, 12) are replaced (the event is of another pattern)');
+  assert.deepEqual(quittungen()[1], [1, 2, 3, 1, 1, 0, 0, 0], 'the two CCs and the event of [8, 12) are replaced (the event is of another pattern)');
   const vorher = quittungen().length;
   const schlechte = [cc(6, 128, 9, 0.5), cc(6, -1, 9, 0.5), cc(6, 7, 9, 1.5), cc(6, 7, 9, -0.1), cc(6, 7, 9, NaN), cc(6, 7, 9, 0.5, 2), cc(6, 7, 13, 0.5)];
   for (const schlecht of schlechte) {

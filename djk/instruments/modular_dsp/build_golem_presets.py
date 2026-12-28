@@ -6,8 +6,10 @@
 Each preset gives its knobs by id (see the knob table K of build_golem.py) in the units of that table; a selector is given as its option
 index (`obj`: 0 String .. 7 Plate; `exc`: 0 Strike, 1 Bow, 2 Breath). Everything else stays at the default. The file holds all knobs
 normalised 0..1, so a later change of a default cannot change a preset.
-Level: `vol` is the base value times PEGEL_FAKTOR, the factor from `lautheit_tabelle --presets` (rule of docs/presets/LAUTHEIT.md:
-phrase at -21.4 LUFS +-1.5 dB, chord at velocity 127 at most -3 dBFS).
+Level: `vol` is the Volume default times the square root of PEGEL_FAKTOR, the factor from `lautheit_tabelle --presets` (rule of
+docs/presets/LAUTHEIT.md: phrase at -21.4 LUFS +-1.5 dB, chord at velocity 127 at most -3 dBFS). A preset that the owner had reworked
+after a listening bench carries its new knobs in the table and its remark and date in UEBERARBEITET.
+The shipped files are the reference: tests/test_golem_presets.py holds this generator to them byte for byte.
 """
 import json
 import math
@@ -25,7 +27,14 @@ NOTIZ = "Level matched by render (2026-12-15): about -21.4 LUFS on the test phra
 # they cannot have without squashing the first milliseconds further (the peak control of build_golem.py works above -9 dBFS).
 # Membrane Tom is an exception to that aim: a tom is its attack, so its volume stops at 0.46 (factor 5.29), where the peak control takes at
 # most 1 dB off the first 50 ms (0.76 dB measured on C2, C3, C4 at velocity 0.6 and 1.0); the loudness deficit is an exception in lautheit.json.
-PEGEL_FAKTOR = {"Bowed Cello": 2.0, "Breath Pipe": 1.3803, "Glass Harp": 0.9016, "Harp": 0.9226, "Kalimba": 5.0421, "Marimba Hall": 2.0, "Membrane Tom": 5.29, "Nylon Guitar": 1.777, "Palm Mute": 11.2282, "Plate Shimmer": 2.0, "Singing Bowl": 1.7378, "Steel Bar Bass": 9.7037, "Steel Guitar": 1.0839, "Tuned Bell": 2.0407, "Vibraphone": 1.6434}
+PEGEL_FAKTOR = {"Bowed Cello": 2.0, "Breath Pipe": 1.3803, "Glass Harp": 0.9016, "Harp": 0.9226, "Kalimba": 5.0421, "Marimba Hall": 2.0, "Membrane Tom": 5.29, "Nylon Guitar": 1.777, "Palm Mute": 11.2282, "Plate Shimmer": 2.0, "Singing Bowl": 1.7378, "Steel Bar Bass": 9.7037, "Steel Guitar": 1.0839, "Tuned Bell": 3.24, "Vibraphone": 1.6434}
+# Reworked after the listening bench: {name: (appended to the note, date of the change)}. The text is the one in the shipped file.
+UEBERARBEITET = {
+    "Tuned Bell": ("Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Glocken klingen zu lang (Decay 0,8, Release 3 s): beim nächsten "
+                   "Akkord ist der vorige nur 14-16 dB leiser, die Akkorde überlagern sich zu Tiefmitten-Brei (85 % bei 200-500 Hz, Ausklang über 6 s) "
+                   "-> Decay 0,80 -> 0,55, Release 3,0 -> 0,73 s, Volume 0,29 -> 0,36 (Ausgleich für den kürzeren Ausklang).",
+                   "2026-12-16T16:00:00.000Z"),
+}
 
 
 def norm(kid, wert):
@@ -75,7 +84,7 @@ P = [
      ("bass", "pluck", ["deep", "tight", "mono"], ["deep_house", "downtempo"], ["drop", "mixdown"], 3),
      "Struck steel bar an octave down: a round pluck bass that dies away in half a second."),
     ("Tuned Bell",
-     {"obj": 4, "exc": 0, "hard": 0.5, "pos": 0.6, "decay": 0.8, "damp": 0.25, "inh": 1.0, "c_mix": 0.2, "r": 3, "chorus": 0.2},
+     {"obj": 4, "exc": 0, "hard": 0.5, "pos": 0.6, "decay": 0.55, "damp": 0.25, "inh": 1.0, "c_mix": 0.2, "r": 0.02 * 400 ** 0.6, "chorus": 0.2},
      ("keys", "bell", ["metallic", "transparent", "wide"], ["ambient", "downtempo"], ["intro", "transition"], 2),
      "Church style bell cast to a tuned profile with hum, prime, tierce and nominal: chords stay in tune."),
     ("Glass Harp",
@@ -118,10 +127,11 @@ def main():
         ue["vol"] = ue.get("vol", VOL_VORGABE) * math.sqrt(PEGEL_FAKTOR.get(name, 1.0))
         assert ue["vol"] <= 0.9, (name, ue["vol"])
         werte = {f"knob{k[0]}": round(norm(k[1], ue[k[1]]) if k[1] in ue else vorgabe(k[1]), 5) for k in K}
+        nachtrag, geaendert = UEBERARBEITET.get(name, ("", "2026-12-15T00:00:00.000Z"))
         doc = {"schema": 1, "name": name, "geraet_typ": "instrument", "geraet": "baukasten", "graph": NAME, "werte": werte,
                "beschreibung": {"art": art, "unterart": unter, "charakter": char, "genre": genre, "einsatz": eins, "energie": en, "text": text},
-               "tags": [NAME, "physical-modeling"], "notiz": NOTIZ,
-               "angelegt": "2026-12-15T00:00:00.000Z", "geaendert": "2026-12-15T00:00:00.000Z"}
+               "tags": [NAME, "physical-modeling"], "notiz": f"{NOTIZ} {nachtrag}".rstrip(),
+               "angelegt": "2026-12-15T00:00:00.000Z", "geaendert": geaendert}
         (ZIEL / f"{s}.preset.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     print(len(slugs), "presets in", ZIEL)
 

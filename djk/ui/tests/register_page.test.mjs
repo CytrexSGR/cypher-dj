@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { registerElement as el, mitDokument } from './support/dom_mock.mjs';
 import { pultContainerPfad } from '../public/pult.js';
-import { registerZeilen, baueRegister, baueLernen, baueGeraete, namenVon, kacheln, kachelSicht, kachelZaehler, zielZeilen, modulZaehler, zielLabel, falteModule, baueKacheln, baueWaehler, baueZiele, baueWahl, geraeteZeilen } from '../public/register_view.js';
+import { registerZeilen, baueRegister, baueLernen, baueGeraete, namenVon, kacheln, kachelSicht, kachelZaehler, zielZeilen, modulZaehler, zielLabel, falteModule, baueKacheln, baueWaehler, baueZiele, baueWahl, geraeteZeilen, tempoAnsicht } from '../public/register_view.js';
 
 const daten = {
   geraete: [
@@ -96,6 +96,32 @@ test('baueGeraete: a click picks the device (All devices picks none), the picked
     knoepfe[0].ev.click[0](); knoepfe[1].ev.click[0]();
     assert.deepEqual(gesendet, [{ platz: 2, port: null }, { port: 'a:b' }]);
     assert.deepEqual([...namenVon(zeilen)], [['platz:2', 'Novation Launch Control 3'], ['s8', 'Traktor Kontrol S8']]);
+  });
+});
+
+test('knob speed: only a place with endless knobs has the steps; a step and DEFAULT post the factor of that place without picking the device', () => {
+  const stand = { plaetze: [{ platz: 1, modell: 'lpd8', encoder_faktor: 1 }, { platz: 2, modell: 'lc3', endlos: true, encoder_faktor: 2, encoder_faktor_eigen: true }, { platz: 3, modell: 'lc3', endlos: true, encoder_faktor: 1 }] };
+  assert.equal(tempoAnsicht(stand, 1), null, 'absolute knobs: the factor would do nothing');
+  assert.equal(tempoAnsicht(null, 2), null);
+  assert.deepEqual(tempoAnsicht(stand, 2), { faktor: 2, eigen: true });
+  assert.deepEqual(tempoAnsicht(stand, 3), { faktor: 1, eigen: false });
+  mitDokument(() => {
+    const wurzel = el('div'), gewaehlt = [], gesendet = [];
+    const zeile = (platz) => ({ art: 'platz', schluessel: `platz:${platz}`, platz, name: 'Launch Control', da: true, zustand: 'connected', weg: '', anzahl: '', hinweis: '', entfernen: false, wechsel: null, tempo: tempoAnsicht(stand, platz) });
+    baueGeraete(wurzel, [zeile(1), zeile(2), zeile(3)], { waehle: (s) => gewaehlt.push(s), schicken: (d) => gesendet.push(d) });
+    const reihen = wurzel.alle().filter((x) => x.klassen.has('reg-tempo'));
+    assert.equal(reihen.length, 2, 'place 1 has no control');
+    assert.deepEqual(reihen[0].alle().filter((x) => x.klassen.has('reg-tempo-text')).map((x) => x.textContent), ['Knob speed: slower', 'faster']);
+    const [zwei, drei] = reihen.map((r) => r.alle().filter((x) => x.tag === 'button'));
+    assert.deepEqual(zwei.map((x) => x.textContent), ['0.25', '0.5', '1', '2', '4', '8', 'DEFAULT']);
+    assert.deepEqual(zwei.map((x) => x.klassen.has('an')), [false, false, false, true, false, false, false]);
+    assert.deepEqual(drei.map((x) => x.klassen.has('an')), [false, false, true, false, false, false, true], 'not set by hand: 1 and DEFAULT');
+    let angehalten = 0;
+    const klick = (b) => b.ev.click[0]({ stopPropagation: () => angehalten++ });
+    klick(zwei[1]); klick(zwei[6]); klick(drei[5]);
+    assert.deepEqual(gesendet, [{ platz: 2, encoder_faktor: 0.5 }, { platz: 2, encoder_faktor: null }, { platz: 3, encoder_faktor: 8 }]);
+    assert.equal(angehalten, 3);
+    assert.deepEqual(gewaehlt, []);
   });
 });
 

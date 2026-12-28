@@ -79,6 +79,8 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/signalbox stellwerk)
 # Scheibe 35: Hand-Bibliothek (Scheibe 19, djk/core/hand): Mapping, MIDI-Übersetzer, Naht zum Stellwerk. Ohne ihre Tests.
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/hand hand)
 # Note editor (djk/core/noten, contract djk/contract/notes.md): library cdj_noten and the program cypherdj-noten, built into this folder.
+# enable_testing() here, not only further down: a subdirectory added before it registers none of its add_test calls (the noten tests never ran).
+enable_testing()
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/noten noten)
 # Befund B12 (Scheibe 25): djk/core/dsp/meters legt cypherdj_ebur128 selbst an, djk/third_party ebenso; beide zusammen
 # brechen die Konfiguration ab („another target with the same name already exists“). Solange messer keinen Wächter
@@ -474,6 +476,7 @@ endif()
 # Scheibe 35: Instrument-Kontrolle der Auswertung am Ziel (tests/hand/evaluation_hand.py) an künstlichen Läufen bekannter
 # Wahrheit: richtig, Folgeblock, erster Wert wirkt, 1 ms Versatz, leer, Ruhe mit und ohne Griff.
 add_test(NAME test_auswertung_hand COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/hand/test_evaluation_hand.py)
+add_test(NAME test_restart_auswertung COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/restart/test_evaluation.py)
 
 # L3 (Paket 0.3): alle Namenslisten (Tasten, Deck-Aktionen, Regler) gegeneinander. Der Hand-Unterordner baut seine Tests
 # nur allein (HAND_TESTS), also steht der Test auch hier; rein Text, ohne Build.

@@ -279,8 +279,8 @@ static_assert(k_rec_start.typen.size() - 1 == k_rec_start.felder);
 // §4.12 /k/rec/stopp ,hs
 inline constexpr Adresse k_rec_stopp{"/k/rec/stopp", ",hs", Richtung::an_kern, false, 2};
 static_assert(k_rec_stopp.typen.size() - 1 == k_rec_stopp.felder);
-// §4.8 /erz/quittung ,iiiiiii
-inline constexpr Adresse erz_quittung{"/erz/quittung", ",iiiiiii", Richtung::vom_kern, false, 7};
+// §4.8 /erz/quittung ,iiiiiiii
+inline constexpr Adresse erz_quittung{"/erz/quittung", ",iiiiiiii", Richtung::vom_kern, false, 8};
 static_assert(erz_quittung.typen.size() - 1 == erz_quittung.felder);
 // §5.1 /q ,hsihds
 inline constexpr Adresse q{"/q", ",hsihds", Richtung::vom_kern, false, 6};
@@ -740,7 +740,7 @@ namespace k_arr_geraet_wert_start { enum : std::size_t { id = 0, quelle = 1, spu
 namespace k_rec_spur { enum : std::size_t { id = 0, quelle = 1, spur = 2, scharf = 3, eingang = 4, modus = 5, monitor = 6 }; }
 namespace k_rec_start { enum : std::size_t { id = 0, quelle = 1, kennung = 2, nachlauf_samples = 3, frist_samples = 4, vorzaehler_takte = 5 }; }
 namespace k_rec_stopp { enum : std::size_t { id = 0, quelle = 1 }; }
-namespace erz_quittung { enum : std::size_t { strom = 0, sendung = 1, verworfen = 2, verworfen_anderes_muster = 3, eingefuegt = 4, zu_spaet = 5, ungehoert = 6 }; }
+namespace erz_quittung { enum : std::size_t { strom = 0, sendung = 1, verworfen = 2, verworfen_anderes_muster = 3, eingefuegt = 4, zu_spaet = 5, ungehoert = 6, voll = 7 }; }
 namespace q { enum : std::size_t { id = 0, quelle = 1, status = 2, ist_sample = 3, ist_beat = 4, grund = 5 }; }
 namespace q_stand { enum : std::size_t { id = 0, quelle = 1, status = 2, ist_sample = 3, ist_beat = 4, grund = 5 }; }
 namespace uhr { enum : std::size_t { sample = 0, mono_ns = 1, beat = 2, bpm = 3, bpm_pro_s = 4 }; }

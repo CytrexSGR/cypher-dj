@@ -12,7 +12,7 @@ import { platzVon, type PlatzNr } from './machine_arg.ts';
 import { rollenVon, rollLength } from './machine_roll.ts';
 export type { PlatzNr };
 export interface NotenHost {
-  schreibe(platz: PlatzNr, quelle: Quelle, label: string, plane: (p: Projekt) => Record<string, unknown>[], schlank?: boolean): Promise<Antwort>;
+  schreibe(platz: PlatzNr, quelle: Quelle, label: string, plane: (p: Projekt) => Record<string, unknown>[], schlank?: boolean, anfang?: boolean): Promise<Antwort>;
   maschineDa(p: Projekt, platz: PlatzNr): { spuren: Spur[] };
   ki(quelle: Quelle): void;
   brauchLive(): unknown;

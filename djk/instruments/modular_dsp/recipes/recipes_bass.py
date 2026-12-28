@@ -21,7 +21,7 @@ def bass_sub(p):
     x = p.svf(x, p.mul("note.hz", tone, id="cutoff"), 0, id="filter")
     x = p.vca(x, p.env(0.001, dec, 0.85, rel, id="env"))
     s = limiter(p, mono(x), decke=-1)
-    ausgang(p, s, 1.0)
+    ausgang(p, p.velocity(s), 1.0)
 
 
 @rezept("bass.reese", "exact", None,
@@ -55,7 +55,8 @@ def bass_reese(p):
     p.edge(tief, "komp.x")
     p.edge(s[1], "komp.l")
     p.edge(s[2], "komp.r")
-    s = hall(p, ("s", "komp.l", "komp.r"), hmix, decay=0.6, groesse=25, tief=0.3, hoch=1.0)
+    s = p.velocity(("s", "komp.l", "komp.r"), dark=600)
+    s = hall(p, s, hmix, decay=0.6, groesse=25, tief=0.3, hoch=1.0)
     ausgang(p, s, 1.0)
 
 
@@ -83,7 +84,7 @@ def acid_kern(p, okt):
 def bass_acid(p):
     x = acid_kern(p, 0)
     drive = p.knob_lin(4, "Drive", 6, 6)
-    x = p.saett(x, drive, id="drive")
+    x = p.velocity(p.saett(x, drive, id="drive"), dark=700)
     dmix = p.knob_lin(5, "Delay mix", 0.12, 0.12)
     hmix = p.knob_lin(6, "Hall mix", 0.1, 0.1)
     s = delay(p, mono(x), dmix, takt=0.25, fb=0.3)
@@ -121,7 +122,7 @@ def bass_fm(p):
     x = p.svf(x, 30, 0, aus="hp", id="hp30")
     x = p.saett(x, drive, id="drive")
     s = komp(p, mono(x), ratio=4, schwelle=-18)
-    ausgang(p, s, 1.0)
+    ausgang(p, p.velocity(s, dark=500), 1.0)
 
 
 @rezept("bass.wobble", "approximated", None,
@@ -147,6 +148,7 @@ def bass_wobble(p):
     x = p.krume(x, bits, rate=24000, id="crush")
     x = p.svf(x, 30, 0, aus="hp", id="eq_hp")
     s = komp(p, mono(x), ratio=4, schwelle=-18)
+    s = p.velocity(s, dark=600)
     s = hall(p, s, room, decay=0.4, groesse=15)
     ausgang(p, s, 1.0)
 
@@ -168,7 +170,7 @@ def bass_analog(p):
     x = p.saett(x, drive, id="drive")
     s = komp(p, mono(x), ratio=4, schwelle=-18)
     s = hochpass(p, s, 25, id="eq_hp")
-    l = p.add(s[1], s[2], id="mono")
+    l = p.velocity(p.add(s[1], s[2], id="mono"), dark=600)
     s = chorus(p, mono(l), mix=ch)
     ausgang(p, s, 1.0)
 
@@ -193,7 +195,7 @@ def bass_rolling(p):
     x = p.saett(x, 4, id="drive")
     s = komp(p, mono(x), ratio=9, attack=5, release=200, schwelle=-24)
     s = hochpass(p, s, 30, id="eq_hp")
-    ausgang(p, s, 1.0)
+    ausgang(p, p.velocity(s, dark=500), 1.0)
 
 
 @rezept("bass.pluck", "exact", None,
@@ -211,7 +213,7 @@ def bass_pluck(p):
     x = p.ladder(p.mul(f"{osz}.aus", 0.5, id="vor"), filter_env_cutoff(p, cut, fenv, amt), res, id="filter")
     x = p.vca(x, p.env(0.001, dec, 0, 0.05, id="env"))
     x = p.saett(x, 4, id="drive")
-    x = p.svf(x, 35, 0, aus="hp", id="eq_hp")
+    x = p.velocity(p.svf(x, 35, 0, aus="hp", id="eq_hp"), dark=700)
     s = delay(p, mono(x), dmix, takt=0.25, fb=0.25)
     s = komp(p, s, ratio=4, schwelle=-18)
     ausgang(p, s, 1.0)

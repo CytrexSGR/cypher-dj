@@ -117,7 +117,10 @@ fn knob_nr(key: &str) -> Option<usize> { key.strip_prefix("knob").and_then(|n| n
 
 fn complete_modular(doc: &Value, sheet: &Sheet) -> Vec<String> {
     let mut bad = vec![];
-    let names: Value = serde_json::from_str::<Value>(&sheet.json).map(|g| g["regler_namen"].clone()).unwrap_or_default();
+    let graph: Value = serde_json::from_str(&sheet.json).unwrap_or_default();
+    let names = &graph["regler_namen"];
+    // a knob of the graph's `anfang` map (Velocity) may be left out: applying a preset puts it back to its start value
+    let late = |nr: &usize| names[nr.to_string()].as_str().is_some_and(|n| graph["anfang"].get(n).is_some());
     let knobs = sheet.knobs();
     let empty = Map::new();
     let values = doc["werte"].as_object().unwrap_or(&empty);
@@ -125,7 +128,7 @@ fn complete_modular(doc: &Value, sheet: &Sheet) -> Vec<String> {
     for nr in &knobs {
         let name = names[nr.to_string()].as_str().map_or(String::new(), |n| format!(" ({n})"));
         match values.get(&format!("knob{nr}")) {
-            None if heard.contains(nr) => bad.push(format!("the preset misses knob {nr}{name}: a track would keep its own value")),
+            None if heard.contains(nr) && !late(nr) => bad.push(format!("the preset misses knob {nr}{name}: a track would keep its own value")),
             Some(v) if !v.as_f64().is_some_and(|x| (0.0..=1.0).contains(&x)) => bad.push(format!("knob {nr}{name} is {v}, not a number 0..1")),
             _ => {}
         }

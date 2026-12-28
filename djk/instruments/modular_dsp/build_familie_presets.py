@@ -136,6 +136,10 @@ P = [
 ]
 
 
+# reworked by hand after the listening bench (359ce3154): the shipped file is the source, the table above holds the values before it
+REWORKED = ("mono-current-deep-saw", "mono-current-detune", "neuro-current-drive-half")
+
+
 def schreibe(ziel):
     ziel = pathlib.Path(ziel)
     ziel.mkdir(parents=True, exist_ok=True)
@@ -148,9 +152,12 @@ def schreibe(ziel):
                "werte": {f"knob{nr}": round(werte[nr], 4) for nr in sorted(werte)},
                "beschreibung": {"art": art, "unterart": unter, "charakter": char, "genre": genre, "einsatz": eins, "energie": en, "text": text},
                "tags": [graph, "stromsvf-family"], "notiz": NOTIZ, "angelegt": DATUM, "geaendert": DATUM}
-        datei = ziel / f"{name.lower().replace(' ', '-')}.preset.json"
+        stamm = name.lower().replace(' ', '-')
+        if stamm in REWORKED:
+            continue
+        datei = ziel / f"{stamm}.preset.json"
         datei.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    return len(P)
+    return len(P) - len(REWORKED)
 
 
 if __name__ == "__main__":

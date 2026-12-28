@@ -2,7 +2,8 @@
   "format": "baukasten/2",
   "name": "fm-epiano",
   "stimmen": 8,
-  "regler_namen": {"1": "Brightness", "2": "Decay", "3": "Tremolo", "4": "Chorus"},
+  "regler_namen": {"1": "Brightness", "2": "Decay", "3": "Tremolo", "4": "Chorus", "5": "Velocity"},
+  "anfang": {"Velocity": 1},
   "knoten": [
     {"id": "note", "art": "note"},
     {"id": "k_hell", "art": "regler", "nr": 1, "min": 0, "max": 2},
@@ -31,7 +32,19 @@
     {"id": "mr_f1", "art": "add", "b": -1.0},
     {"id": "mr_d", "art": "mul"},
     {"id": "mr_w", "art": "wahl", "n": 2, "blende": 0},
-    {"id": "mr_in", "art": "add"}
+    {"id": "mr_in", "art": "add"},
+    {"id": "vlaw_amt", "art": "regler", "nr": 5, "min": 0, "max": 1, "vorgabe": 0},
+    {"id": "vlaw_a", "art": "mul", "b": -1.5359},
+    {"id": "vlaw_b", "art": "add", "b": 2.6932},
+    {"id": "vlaw_c", "art": "mul"},
+    {"id": "vlaw_d", "art": "add", "b": 0.101630017},
+    {"id": "vlaw_raw", "art": "mul"},
+    {"id": "vlaw_gain", "art": "glatt", "zeit": 0.0005},
+    {"id": "vlaw_off", "art": "add", "b": -1},
+    {"id": "vlaw_dev", "art": "mul"},
+    {"id": "vlaw_eff", "art": "add", "b": 1},
+    {"id": "vlaw_top", "art": "klemme", "mix": 0, "pegel_ein": 1, "knie": 1, "gain": 1, "os": 1},
+    {"id": "vlaw_mul1", "art": "mul"}
   ],
   "kanten": [
     {"von": "mr_in.aus", "nach": "fm.hz"},
@@ -49,7 +62,7 @@
     {"von": "trem_summe.aus", "nach": "trem_gain.a"},
     {"von": "fm.aus", "nach": "vca.a"},
     {"von": "trem_gain.aus", "nach": "vca.b"},
-    {"von": "vca.aus", "nach": "pegel.a"},
+    {"von": "vlaw_mul1.aus", "nach": "pegel.a"},
     {"von": "pegel.aus", "nach": "chorus.x"},
     {"von": "k_chorus.aus", "nach": "chorus.mix"},
     {"von": "chorus.l", "nach": "pegel_aus_l.a"},
@@ -68,6 +81,22 @@
     {"von": "mr_d.aus", "nach": "mr_w.e2"},
     {"von": "mr_sel.aus", "nach": "mr_w.wahl"},
     {"von": "note.hz", "nach": "mr_in.a"},
-    {"von": "mr_w.aus", "nach": "mr_in.b"}
+    {"von": "mr_w.aus", "nach": "mr_in.b"},
+    {"von": "note.vel", "nach": "vlaw_a.a"},
+    {"von": "vlaw_a.aus", "nach": "vlaw_b.a"},
+    {"von": "note.vel", "nach": "vlaw_c.a"},
+    {"von": "vlaw_b.aus", "nach": "vlaw_c.b"},
+    {"von": "vlaw_c.aus", "nach": "vlaw_d.a"},
+    {"von": "note.vel", "nach": "vlaw_raw.a"},
+    {"von": "vlaw_d.aus", "nach": "vlaw_raw.b"},
+    {"von": "vlaw_raw.aus", "nach": "vlaw_gain.x"},
+    {"von": "note.erste", "nach": "vlaw_gain.setzen"},
+    {"von": "vlaw_off.aus", "nach": "vlaw_dev.a"},
+    {"von": "vlaw_amt.aus", "nach": "vlaw_dev.b"},
+    {"von": "vlaw_dev.aus", "nach": "vlaw_eff.a"},
+    {"von": "vlaw_gain.aus", "nach": "vlaw_top.x"},
+    {"von": "vlaw_top.roh", "nach": "vlaw_off.a"},
+    {"von": "vca.aus", "nach": "vlaw_mul1.a"},
+    {"von": "vlaw_eff.aus", "nach": "vlaw_mul1.b"}
   ]
 }

@@ -258,6 +258,7 @@ const GRAPHEN: &[&str] = &[
     BUILDUP_1,
     include_str!("../demos/fx-build-up.json"),
     include_str!("../demos/fx-talker.json"),
+    include_str!("../demos/fx-amp.json"),
     include_str!("../demos/fx-level-keeper.json"),
     include_str!("../demos/saege-ladder.json"),
     include_str!("../demos/juno-pad.json"),

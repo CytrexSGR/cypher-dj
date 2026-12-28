@@ -124,3 +124,22 @@ test('B5: playUm sends /v/play_um with the CLOCK_MONOTONIC ns as an int64 (exact
   assert.equal(nachrichten[0].adr, '/v/play_um');
   assert.equal(nachrichten[0].werte[0], ns);
 });
+
+test('pw-jack -p is the block size of the studio (CYPHERDJ_QUANTUM, default 256); the option wins', async (t) => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const run = mkdtempSync(join(tmpdir(), 'djk-run-'));
+  const alt = { XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR, CYPHERDJ_QUANTUM: process.env.CYPHERDJ_QUANTUM };
+  t.after(() => {
+    rmSync(run, { recursive: true, force: true });
+    for (const [k, v] of Object.entries(alt)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  });
+  process.env.XDG_RUNTIME_DIR = run;   // never the live studio's start.env
+  delete process.env.CYPHERDJ_QUANTUM;
+  const p = async (opt) => { const a = await stubArgs(t, opt); return a[a.indexOf('-p') + 1]; };
+  assert.equal(await p({}), '256');
+  process.env.CYPHERDJ_QUANTUM = '512';
+  assert.equal(await p({}), '512');
+  assert.equal(await p({ quantum: 1024 }), '1024');
+});

@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 # The building blocks and the recipes live in rezept_basis.py and rezepte_<group>.py (moved unchanged); importing the
 # group modules in this order fills REZEPTE in MANIFEST order.
-from rezept_basis import REZEPTE, Patch, zahl
+from rezept_basis import REZEPTE, Patch, zahl, velocity_law
 import recipes_bass as rezepte_bass  # noqa: F401
 import recipes_lead as rezepte_lead  # noqa: F401
 import recipes_pad as rezepte_pad  # noqa: F401
@@ -69,6 +69,8 @@ def woerter(zeile):
 def json_graph(p):
     zeilen = ["{", f'  "format": "baukasten/2",', f'  "name": {json.dumps(p.name)},', f'  "stimmen": {p.stimmen},']
     zeilen.append('  "regler_namen": ' + json.dumps({str(k): v for k, v in sorted(p.regler.items())}, separators=(", ", ": ")) + ",")
+    if velocity_law.AMOUNT in p.ids:
+        zeilen.append('  "anfang": ' + json.dumps(velocity_law.ANFANG) + ",")
     zeilen.append('  "knoten": [')
     zeilen += ["    " + json.dumps(k, separators=(", ", ": ")) + ("," if i < len(p.knoten) - 1 else "") for i, k in enumerate(p.knoten)]
     zeilen.append("  ],")
@@ -155,6 +157,7 @@ def main():
         poly = r["probe"]["art"] == "akkord"
         p = Patch(name, 8 if poly else 1)
         r["bau"](p)
+        p.velocity_knob()
         trim = round(pegel.get(name, 1.0), 4)
         for k in p.knoten:
             if k["id"] in ("pegel", "pegel_l", "pegel_r"):

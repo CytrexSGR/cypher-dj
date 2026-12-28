@@ -15,7 +15,8 @@
     { "id": "fenv", "title": "FILTER ENV", "cols": 3, "controls": [
       {"id": "fhue", "type": "huelle", "span": 3, "label": "Filter envelope", "of": {"a": "fattack", "d": 0.6, "s": 0.7, "r": 0.6}},
       {"id": "env", "type": "knob", "label": "Amount", "bind": {"param": "k3"}, "format": "raw", "unit": "st", "default": 0.5},
-      {"id": "fattack", "type": "knob", "label": "Attack", "bind": {"param": "k4"}, "format": "raw", "unit": "s", "default": 0.5, "wirkt": {"ueber": ["env", 0.02]}, "wirkt_text": "The filter envelope does nothing: turn up Amount"}
+      {"id": "fattack", "type": "knob", "label": "Attack", "bind": {"param": "k4"}, "format": "raw", "unit": "s", "default": 0.5, "wirkt": {"ueber": ["env", 0.02]}, "wirkt_text": "The filter envelope does nothing: turn up Amount"},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k6"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"}
     ]},
     { "id": "fx", "title": "SPACE", "cols": 1, "controls": [
       {"id": "hall", "type": "knob", "label": "Hall mix", "bind": {"param": "k5"}, "format": "percent", "default": 0.5}

@@ -606,7 +606,7 @@ int main() {
     q.art = cdj::Ereignis::ERZ_QUITTUNG;
     q.deck = 1;
     q.fassung = 9;
-    q.erz_zahl[0] = 2; q.erz_zahl[1] = 1; q.erz_zahl[2] = 3; q.erz_zahl[3] = 4; q.erz_zahl[4] = 0;
+    q.erz_zahl[0] = 2; q.erz_zahl[1] = 1; q.erz_zahl[2] = 3; q.erz_zahl[3] = 4; q.erz_zahl[4] = 0; q.erz_zahl[5] = 7;
     q.zeiger = new cdj::ErzFenster();
     ere->schiebe(q);
     cdj::Ereignis a{};
@@ -615,7 +615,7 @@ int main() {
     ere->schiebe(a);
     netz.ereignisse_senden();  // gibt beide frei (ASan-Bau: kein Leck)
     PRUEF(g.warte("/erz/quittung", 200) && g.m.werte[0].i == 1 && g.m.werte[1].i == 9 && g.m.werte[2].i == 2 &&
-          g.m.werte[3].i == 1 && g.m.werte[4].i == 3 && g.m.werte[5].i == 4 && g.m.werte[6].i == 0);
+          g.m.werte[3].i == 1 && g.m.werte[4].i == 3 && g.m.werte[5].i == 4 && g.m.werte[6].i == 0 && g.m.werte[7].i == 7);
   }
 
   // S12 task 1: `bk:` with an empty name takes an instrument graph off a stream again. The net thread remembers, per

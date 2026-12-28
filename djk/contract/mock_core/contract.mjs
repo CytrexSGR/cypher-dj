@@ -142,7 +142,7 @@ export const AUSGABEN = {
   '/e/tempo': f('dddh', 'bpm ab_beat dauer_beats sample'),
   '/e/neustart': f('ih', 'generation sample'),
   '/e/protokollfehler': f('ss', 'adresse grund'),
-  '/erz/quittung': f('iiiiiii', 'strom sendung verworfen verworfen_anderes_muster eingefuegt zu_spaet ungehoert'),
+  '/erz/quittung': f('iiiiiiii', 'strom sendung verworfen verworfen_anderes_muster eingefuegt zu_spaet ungehoert voll'),
   '/e/fx': f('iidddddi', 'einheit art beats wet param1 param2 param3 an'),   // AUFTRAG 2026-09-28 (§5.12)
   '/e/fx/zuweisung': f('isi', 'einheit kanal an'),                          // AUFTRAG 2026-09-28 (§5.12)
   '/e/fx/routing': f('i', 'routing'),                                       // Ohr Task 15 (§5.12)

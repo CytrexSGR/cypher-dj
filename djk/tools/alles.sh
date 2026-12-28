@@ -77,7 +77,7 @@ UI_SHARDS="ui-seriell-a ui-seriell-b ui-seriell-c ui-seriell-d ui-seriell-e ui-s
 ALLE="instruments ui-seite py-workshop py-contract-1 core hand-1 hand-2 $UI_SHARDS py-tools-1 py-tools-2 py-tools-3 py-key_energy py-contract-2 \
 py-sound start-sh generator conductor typen py-carla mock_core-1 mock_core-2 mock_core-3 py-starter cues cdj sendung core-hand core-dsp link previewer \
 fallback py-bibliothek py-generator tools-node py-start loops py-testbench player_cli py-loops py-quellen py-vorbereitung py-structure_suggestion py-ablage \
-py-inhalt py-hand_bruecke py-third_party core-ruhig ui-ruhig generator-ruhig"
+py-inhalt py-hand_bruecke py-third_party net py-modular_dsp py-loose core-ruhig ui-ruhig generator-ruhig"
 # The long single-process suites run in parts (tools/alles_parts.py: <base>-1..n, assigned by the seconds in tools/teile_zeiten.txt; betroffen.py and the reports keep the base names).
 TEILBAR="mock_core py-contract py-tools hand"
 # The slow stage (--langsam): the tests labelled langsam in core (warp fuzz and the other long ones, see the end of core/CMakeLists.txt). The gate leaves them out.
@@ -208,6 +208,7 @@ suite_befehl() {
     link) ctest_eigen link "" "$(case "$PY" in /*) echo "export PATH='$(dirname "$PY")':\$PATH && " ;; esac)" ;;
     previewer|fallback) ctest_eigen "$s" "" "" ;;
     conductor) echo "node|cd '$D/conductor' && node --test --test-force-exit --test-reporter=tap --test-concurrency=1 $(dateien_oder conductor 'tests/*.test.ts ../announcement/tests/*.test.ts')" ;;
+    net) echo "node|cd '$D/net' && node --test --test-force-exit --test-reporter=tap --test-concurrency=1 $(dateien_oder net 'tests/*.test.ts')" ;;
     player_cli) echo "node|cd '$D/player_cli' && node --test --test-force-exit --test-reporter=tap --test-concurrency=1 $(dateien_oder player_cli 'tests/*.test.ts')" ;;
     # hand's tests default to the test instances c, e and f, which the ui-seriell shards own: it runs on g and takes turns with shard g (lock below).
     # Not on i: with all shards a..h and hand on i at once, py-carla (then without a fixed letter) found none and skipped 52 tests (CI 5148); py-carla now has f.
@@ -231,6 +232,9 @@ suite_befehl() {
       case "$p" in
         # py-carla has its own test instance letter f (no page shard is planned on f: alles_verteilen.py VORLAST). Without CYPHERDJ_TEST_INSTANZ its tests take the first free
         # letter of e d c b a i h g f at import time and skip all of themselves when none is free: with every shard on a letter that was 94 skipped tests (CI 256, ceiling 42).
+        modular_dsp) dir=instruments/modular_dsp ;;
+        # the pytest files listed in pytest_loose.txt, run from djk/
+        loose) echo "pytest|cd '$D' && '$py' -m pytest -q --durations=25 -p no:cacheprovider -rfE $(dateien_oder "$s" "$(grep -v '^#' "$HIER/pytest_loose.txt" | tr '\n' ' ')")"; return 0 ;;
         carla) dir=hosts/carla; py=python3; env="CYPHERDJ_TEST_INSTANZ=f " ;;
         key_energy) [ -x "$PY_MIK" ] && py=$PY_MIK ;;
       esac

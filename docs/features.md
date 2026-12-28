@@ -300,7 +300,7 @@ listed in [Labs](#labs) at the end of this page.
   hand edits unless asked to
 - **Merge and bounce**: merge two or more tracks into one new audio track, or bounce a track in place, to a new track
   or as a copy to paste, by an offline render of the same core. Tracks with insert stages are refused
-- **Presets**: a browser for presets of our own devices (808 factory presets, your own, collections) with names from
+- **Presets**: a browser for presets of our own devices (816 factory presets, your own, collections) with names from
   a closed vocabulary; drag one onto a track, a stage or a strip
 - Tempo, loop range and metronome; the time signature of the project (2/4 to 12/4: bar counter, beat dots, ramps over bars and pattern starts count in that meter, and so do the metronome accent, the count-in, the arrangement quantize, loop REC lengths and the conductor's plans); per track volume, pan, mute, solo and a meter
 - **Tempo map**: a project can carry a tempo map of steps and ramps at chosen beats (at most 31 entries, 60 to 200 BPM), set on a
@@ -698,6 +698,8 @@ Cypher Comp and Cypher Saturation also ship as VST3 plugins (built with nih-plug
   ride that opens over 4 to 64 bars from the next bar line; ten presets. **Pump** (`fx-pump`): tempo-locked volume pumping without a
   kick key, on all of the signal or one band; six presets. Both measured, not yet heard by a person; details in
   [Cypher Modular](cypher-modular.md)
+- **Amp** (`fx-amp`): a guitar amplifier with cabinet and a little room, from clean to a hard rhythm sound, also for a synth bass or a
+  stab; eight presets. Built and measured, not heard by a person yet. Details in [Cypher Modular](cypher-modular.md).
 - **Talker** (`fx-talker`): a filter that speaks: two vowels to choose, moved by hand, by the beat or by the level of the sound, or a
   plain envelope filter; eight presets for acid, bass, drum loops and neuro. Built and measured, not heard by a person yet. Details in
   [Cypher Modular](cypher-modular.md).
@@ -852,7 +854,7 @@ The lists above are the headline. Also in there:
   graph knobs can be learned onto a MIDI controller, and a project remembers which graph sits on which channel
 - **Under load**: when the device graphs cost more than one audio block allows, only the graphs that do not fit fall silent,
   fading out and back without a click, and the level readout names the stream
-- **The agent's side**: 162 tools in the MCP server. Besides playing it can measure a deck behind its
+- **The agent's side**: 163 tools in the MCP server. Besides playing it can measure a deck behind its
   closed fader, read the levels of the last seconds, wait on the master clock for a number of bars, run
   automation tracks and ramps over bars, and cancel everything it started. `maschine` plays and edits the groove machines, and `weiter` makes one move of a prepared set by voice: it picks the next unplayed set track that fits the running deck, loads it on a free closed deck, starts it on the next bar, listens for four bars and sets the trim. The MCP tools have no proposal call: a plan
   is offered as a proposal through the conductor (`djk-spiel plan`), and the human accepts or rejects it with one key.
@@ -1197,7 +1199,7 @@ Labs features without a control in the page (hardware, operations, or only reach
 - Cypher Labor (experimental block)
 - Device tool `geraete_lage` (audio and MIDI inputs)
 - Demo overlay on the page (`ansage`)
-- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`, `djk-set`, `djk-release`)
+- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`, `djk-set`, `djk-release`, `session-to-track`)
 - Hermes Agent profile `music` (`hermes/`): the studio's agent as a ready profile for any model
 - Command-line player for the agent (`player_cli`)
 - Emergency guide (`djk/start/EMERGENCY.md`: no sound, a start that fails, stopping)

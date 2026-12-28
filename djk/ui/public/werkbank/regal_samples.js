@@ -1,9 +1,11 @@
 // Workbench shelf tab SAMPLES (sample player stage 1): the sample folders of the person, a folder browser with search, a click previews a file,
 // TO TRACK puts it on a new instrument track. regal.js builds the tab button and calls bindeSamples; this file owns the body of the tab.
-// Routes (page server): GET /sampler/dateien, GET /sampler/datei/hoer, POST /sampler/datei/spur. All class names carry the prefix w-smp-
+// WAVETABLE makes a synth sound of a file (wavetable_key.js).
+// Routes (page server): GET /sampler/dateien, GET /sampler/datei/hoer, POST /sampler/datei/spur, POST /sampler/wavetable. All class names carry the prefix w-smp-
 // (regal.css and dock.css both style .w-karte*, a collision there caused a bug before).
 import { bindeQuellenDialog, QUELLEN_TEXT } from './sources_dialog.js';
 import { spurGesperrt, spurTitel } from './module_entsteht.js';
+import { baueWavetable, wavetableKnopf } from './wavetable_key.js';
 
 export const SAMPLES_TEXT = {
   hint: 'click plays a file · arrow keys move and play · Enter or TO TRACK puts it on a new track',
@@ -327,7 +329,7 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
       r.append(el('span', 'w-smp-groesse', z.groesse));
       const b = el('button', 'w-smp-knopf tb tb-klein', 'TO TRACK'); b.type = 'button'; markiere(b, 'samples-spur');
       b.addEventListener('click', (ev) => { ev.stopPropagation?.(); zuSpur(z); });
-      r.append(b);
+      r.append(wavetableKnopf('w-smp-knopf tb tb-klein', () => baueWavetable(ctx, { art: 'datei', ref: `${wurzel}/${z.rel}` }, refusalText)), b);
       r.addEventListener('click', (ev) => {
         if (ev.target?.closest?.('button')) return;   // the button has its own click
         setzeCursor(i, false); spiele(z);

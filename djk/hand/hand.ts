@@ -41,6 +41,7 @@ import { WERKZEUGE_OHR, OHR } from './hand_ear.ts';
 import { WERKZEUGE_HOERBANK } from './hand_hoerbank.ts';
 import { WERKZEUGE_RACK } from './hand_rack.ts';
 import { WERKZEUGE_SHEET } from './hand_sheet.ts';
+import { WERKZEUGE_COUNT } from './hand_count.ts';
 import { WERKZEUGE_FAHRPLAN } from './hand_fahrplan.ts';
 
 let aufrufZaehler = 0;
@@ -71,6 +72,7 @@ const W: Werkzeug[] = [
   ...WERKZEUGE_HOERBANK,
   ...WERKZEUGE_RACK,
   ...WERKZEUGE_SHEET,
+  ...WERKZEUGE_COUNT,
   ...WERKZEUGE_FAHRPLAN,
 ];
 

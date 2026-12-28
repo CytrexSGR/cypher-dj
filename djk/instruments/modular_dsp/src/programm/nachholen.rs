@@ -232,8 +232,11 @@ impl<const N: usize> Programm<N> {
     /// `gleitet` for some of the voices
     pub(super) fn gleitet_in(&self, lanes: std::ops::Range<usize>) -> bool {
         let (sr, bps) = (self.sr, self.bps);
-        self.schritte.iter().any(|s| {
+        self.schritte.iter().enumerate().any(|(i, s)| {
             let &Schritt::Glatt { x, setzen, zeit, takt, ref z, .. } = s else { return false };
+            if self.steht(i) {
+                return false;
+            }
             if matches!(x, Quelle::Slot(i) | Quelle::Vorher(i) if self.lfo_stand(i).is_some()) {
                 return false;
             }
@@ -252,6 +255,9 @@ impl<const N: usize> Programm<N> {
         let (sr, bps) = (self.sr, self.bps);
         for i in 0..self.schritte.len() {
             let &Schritt::Glatt { x, setzen, zeit, takt, .. } = &self.schritte[i] else { continue };
+            if self.steht(i) {
+                continue;
+            }
             let lfo = match x {
                 Quelle::Slot(s) | Quelle::Vorher(s) => self.lfo_stand(s),
                 Quelle::Fest(_) => None,

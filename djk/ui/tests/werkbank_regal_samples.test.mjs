@@ -196,6 +196,20 @@ test('a refused TO TRACK shows the text of the answer', async () => {
   assert.ok(meldung().includes('longer than 60 s'));
 });
 
+test('WAVETABLE on a file row posts its path; with a module the sound goes onto a track, a refusal shows its sentence', async () => {
+  const neu = { ...modul('M'), rev: 4, spuren: [{ id: 's1', name: 'Drums', art: 'instrument', clips: [] }, { id: 's2', name: 'a', art: 'instrument', clips: [] }] };
+  let antwort = { j: { graph: 'wt-a-0001', rev: 4, projekt: neu, spur_id: 's2', text: 'Wavetable a: 64 frames' } };
+  aufbau({ aktuell: MODUL_AKTUELL, antworten: { ...dateiAntworten(), 'POST /sampler/wavetable': () => antwort } });
+  w.zeige(); await ruhe();
+  wd('wavetable')[0].dispatch('click'); await ruhe();
+  assert.deepEqual(POSTS('/sampler/wavetable').map((p) => p.koerper), [{ quelle: { art: 'datei', ref: 'Battery 4/a.wav' }, spur: true }]);
+  assert.equal(w.ctx.st.wahl, 's2');
+  assert.ok(meldung().includes('Wavetable a'));
+  antwort = { code: 422, j: { fehler: 'keine_tonhoehe', text: 'no steady pitch found' } };
+  wd('wavetable')[0].dispatch('click'); await ruhe();
+  assert.ok(meldung().toLowerCase().includes('no steady pitch'));
+});
+
 const SFZ_ANTWORT = { ...WURZEL_ANTWORT, ordner_liste: [], dateien: [{ name: 'a.wav', rel: 'a.wav', bytes: 2048 }, { name: 'Piano.sfz', rel: 'Pianos/Piano.sfz', bytes: 900, art: 'sfz' }] };
 
 test('an .sfz row has AS INSTRUMENT and no TO TRACK, no preview; the click posts the path and shows the report', async () => {

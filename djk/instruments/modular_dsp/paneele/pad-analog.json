@@ -15,7 +15,8 @@
     ]},
     { "id": "env", "title": "AMP ENV", "cols": 1, "controls": [
       {"id": "hue", "type": "huelle", "span": 1, "label": "Envelope", "of": {"a": 0.005, "d": 10, "s": 1, "r": "release"}},
-      {"id": "release", "type": "knob", "label": "Release", "bind": {"param": "k4"}, "format": "raw", "unit": "s", "default": 0.5}
+      {"id": "release", "type": "knob", "label": "Release", "bind": {"param": "k4"}, "format": "raw", "unit": "s", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k6"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"}
     ]},
     { "id": "fx", "title": "REVERB", "cols": 1, "controls": [
       {"id": "rmix", "type": "knob", "label": "Hall mix", "bind": {"param": "k5"}, "format": "percent", "default": 0.5}

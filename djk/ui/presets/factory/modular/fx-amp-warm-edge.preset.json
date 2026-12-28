@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "name": "Amp / Warm Edge",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-amp",
+ "werte": {
+  "knob1": 0.3,
+  "knob2": 0.3344,
+  "knob3": 0.5833,
+  "knob4": 0.5417,
+  "knob5": 0.4583,
+  "knob6": 0.45,
+  "knob7": 1.0,
+  "knob8": 0.25,
+  "knob9": 0.475
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "tube",
+  "charakter": [
+   "warm",
+   "smooth"
+  ],
+  "genre": [
+   "downtempo",
+   "dub"
+  ],
+  "einsatz": [
+   "intro",
+   "build"
+  ],
+  "energie": 3,
+  "text": "On the edge of breaking up: soft notes stay clean, hard ones grow a warm skin and the stage gives a little."
+ },
+ "tags": [
+  "fx-amp"
+ ],
+ "notiz": "Set and measured offline (2026-12-27); no person has heard it yet.",
+ "angelegt": "2026-12-27T00:00:00.000Z",
+ "geaendert": "2026-12-27T00:00:00.000Z"
+}

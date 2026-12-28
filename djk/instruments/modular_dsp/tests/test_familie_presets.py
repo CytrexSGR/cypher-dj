@@ -23,9 +23,13 @@ def lade(pfad):
     return json.loads(pfad.read_text(encoding="utf-8"))
 
 
+def stamm(name):
+    return name.lower().replace(" ", "-")
+
+
 def dateien(graph):
-    """The family presets of a graph: their file stems start with the short name and `current`, not with the graph id."""
-    return sorted(p for p in WERK.glob("*-current-*.preset.json") if lade(p)["graph"] == graph)
+    """The family presets of a graph: the files of the builder's table. A glob on `-current-` also takes the presets bred from them (fad01409c)."""
+    return sorted(WERK / f"{stamm(name)}.preset.json" for g, name, *_ in F.P if g == graph)
 
 
 @pytest.mark.parametrize("graph", sorted(SCHALTER))
@@ -66,15 +70,27 @@ def test_the_presets_differ_in_sound():
 
 
 def test_the_builder_writes_the_files_in_the_repo_byte_for_byte(tmp_path):
-    assert F.schreibe(tmp_path) == len(F.P)
+    assert F.schreibe(tmp_path) == len(F.P) - len(F.REWORKED)
     neu = {p.name: p.read_bytes() for p in tmp_path.glob("*.preset.json")}
-    assert neu and len(neu) == len(F.P)
+    assert neu and len(neu) == len(F.P) - len(F.REWORKED)
     for name, inhalt in neu.items():
         assert (WERK / name).read_bytes() == inhalt, name
 
 
-# a pluck with a low amp sustain cannot reach the target over the 2 s of a held note: the only family preset that needs an exception
-AUSNAHMEN = {"mono-current-short-env.preset.json"}
+def test_the_builder_leaves_the_reworked_presets_alone(tmp_path):
+    """359ce3154 reworked these after the listening bench; the shipped file is the source and a run of the builder must not undo it."""
+    for name in F.REWORKED:
+        assert (WERK / f"{name}.preset.json").is_file(), name
+        ziel = tmp_path / f"{name}.preset.json"
+        ziel.write_text("heard", encoding="utf-8")
+    F.schreibe(tmp_path)
+    for name in F.REWORKED:
+        assert (tmp_path / f"{name}.preset.json").read_text(encoding="utf-8") == "heard", name
+
+
+# the graphs have no volume knob, so these two cannot be levelled: a pluck with a low amp sustain over a 2 s held note, and Neuro's full
+# resonance since the limiter change of 2026-12-16 (e23a11544)
+AUSNAHMEN = {"mono-current-short-env.preset.json", "neuro-current-full-reso.preset.json"}
 
 
 def test_both_synths_stay_in_the_loudness_table():
@@ -82,7 +98,7 @@ def test_both_synths_stay_in_the_loudness_table():
     assert {"synth-mono", "synth-neuro"} <= set(d["geprueft"])
     for graph in SCHALTER:
         for p in dateien(graph):
-            hat = any(k.endswith(p.name[: -len(".preset.json")]) for k in d["ausnahmen"])
+            hat = f"{graph}/{p.name[: -len('.preset.json')]}" in d["ausnahmen"]
             assert hat == (p.name in AUSNAHMEN), f"{p.name}: exception entry and the window do not agree"
 
 

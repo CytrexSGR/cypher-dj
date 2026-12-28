@@ -1,0 +1,34 @@
+# Test files no suite of djk/tools/alles.sh runs, each with its reason: <path or glob> <reason>. A line that matches nothing turns the guard red.
+# Seconds: one run each in the sealed test box on 2026-12-27.
+djk/contract/mock_core/template/signalbox.test.mjs template test, 7 s; green on 2026-12-27
+djk/core/tests/conductor/test_mock_conductor.py 107 s, too slow for the gate; green on 2026-12-27
+djk/core/tests/deck/test_stems_load_run.py 16 s, start guards of a measuring script; green on 2026-12-27
+djk/core/tests/target/test_lauf25.py 14 s, evaluation of a measurement at the target; green on 2026-12-27
+djk/sound/check/test_lock_recording.sh 11 s, manual check of the sound bridge
+djk/testbench/source/test_source.c testbench CMake project, built by hand
+djk/third_party/tests/kopf_test.cpp no build file names it
+djk/tools/kill_test.py a tool, not a test
+djk/tools/softcontroller/test_assignment.cpp own CMake project, built by hand
+djk/tools/test_box.sh the sealed box itself, not a test
+djk/ui/check/ak33_evaluation/test_ak33_source.py 12 s together, evaluation check of one acceptance criterion
+djk/ui/check/ak33_evaluation/test_ak33_offset.py 12 s together, evaluation check of one acceptance criterion
+docs/veroeffentlichung/paket/tests/paket_bau.test.mjs publishing scripts, up to 95 s per file; run when an export is made
+docs/veroeffentlichung/paket/tests/paket_skripte.test.mjs publishing scripts, up to 95 s per file; run when an export is made
+docs/veroeffentlichung/paket/tests/release_skript.test.mjs publishing scripts, up to 95 s per file; run when an export is made
+docs/veroeffentlichung/paket/tests/strudel_mindestbaum.test.mjs publishing scripts, up to 95 s per file; run when an export is made
+docs/veroeffentlichung/paket/tests/test_upgrade_vergleich.py publishing scripts, up to 95 s per file; run when an export is made
+docs/veroeffentlichung/tests/test_convert_1x.py publishing scripts, up to 95 s per file; run when an export is made
+docs/veroeffentlichung/tests/test_export_diff.py publishing scripts, up to 95 s per file; run when an export is made
+docs/veroeffentlichung/tests/test_export_names.py publishing scripts, up to 95 s per file; run when an export is made
+docs/veroeffentlichung/tests/test_export_presets.py publishing scripts, up to 95 s per file; run when an export is made
+docs/veroeffentlichung/tests/test_export_sieb.py publishing scripts, up to 95 s per file; run when an export is made
+docs/veroeffentlichung/tests/test_export_starter.py publishing scripts, up to 95 s per file; run when an export is made
+messungen/M21-noten/m21_k_psola_test.py records of finished measurements
+messungen/M21-noten/m21_k_pyin_test.py records of finished measurements
+messungen/M21-noten/m21_teilton_test.py records of finished measurements
+messungen/M21-noten/test_m21_gold.py records of finished measurements
+messungen/M21-noten/test_m21_k_signalsmith.py records of finished measurements
+messungen/M21-noten/test_m21_k_swiftf0.py records of finished measurements
+messungen/M21-noten/test_m21_k_world.py records of finished measurements
+tests/stretch-bench/test_keylock_ton_fenster.py bench of a finished comparison
+djk/testbench/click/test_evaluation.py a script with its own exit status, 3 s; testbench pytest.ini collects tests/ only

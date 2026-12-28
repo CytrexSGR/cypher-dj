@@ -26,6 +26,7 @@
     ]},
     { "id": "env", "title": "AMP ENV", "cols": 3, "controls": [
       {"id": "hue", "type": "huelle", "span": 3, "label": "Envelope", "of": {"a": 0.004, "d": 0.25, "s": 0.7, "r": 0.15}},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k5"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"},
       {"id": "e1", "type": "label", "span": 3, "text": "A 4 ms, D 250 ms, S 70 %, R 150 ms"},
       {"id": "e2", "type": "label", "span": 3, "text": "All four times fixed; level 50 %"}
     ]}

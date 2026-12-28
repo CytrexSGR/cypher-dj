@@ -28,6 +28,7 @@
       {"id": "hue", "type": "huelle", "span": 3, "label": "Envelope", "of": {"a": "attack", "d": 0.6, "s": 0.8, "r": "release"}},
       {"id": "attack", "type": "knob", "label": "Attack", "bind": {"param": "k6"}, "format": "raw", "unit": "s", "default": 0.5},
       {"id": "release", "type": "knob", "label": "Release", "bind": {"param": "k7"}, "format": "raw", "unit": "s", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k9"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"},
       {"id": "en", "type": "label", "span": 3, "text": "Decay 600 ms, sustain 80 % fixed"}
     ]},
     { "id": "chorus", "title": "CHORUS", "cols": 2, "controls": [

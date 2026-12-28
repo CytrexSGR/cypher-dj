@@ -1,12 +1,14 @@
 // The BEAT menu of the page (public/drum_pattern.js): which places it offers, the request a press sends and the words for the answer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { installiere } from './helpers/pages_mock.mjs';
 
 const answer = { ok: true, bars: 2, counts: { kick: 4, hat: 14 }, strudel: '// drum pattern\nstack(\n  s("bd")\n)' };
 const a = installiere({ html: '<body><div id="meldung"></div></body>', antworten: {
+  'POST /pattern/notes_from_audio': () => ({ j: { ok: true, count: 3, bars: 2, written: { to: 'seq', letter: 'D', pattern: 'notes' } } }),
   'POST /pattern/from_audio': (body) => ({ j: body.to === 'show' ? answer : { ...answer, written: { to: body.to, place: body.place, letter: 'C', pattern: '1' } } }) } });
-const { targetsOf, beatText, beatKey, closeBeatMenu } = await import('../public/drum_pattern.js');
+const { targetsOf, beatText, beatKey, closeBeatMenu, notesKey, notesText } = await import('../public/drum_pattern.js');
 const { zustand } = await import('../public/page_state.js');
 const { live } = await import('../public/live_view.js');
 const ready = () => new Promise((ok) => setTimeout(ok, 5));
@@ -107,4 +109,41 @@ test('copy text: into the clipboard; where that fails the text stands in the men
   await ready();
   assert.equal(menu().querySelector('textarea').value, answer.strudel);
   closeBeatMenu();
+});
+
+test('a page server without the drum model (/lage drum_pattern false): the BEAT keys and the loop cell entry are hidden', async () => {
+  const { holeLage } = await import('../public/slots_view.js');
+  const body = document.body ?? document.querySelector('body');
+  const read = async (lage) => { globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => lage }); await holeLage(); };
+  const before = globalThis.fetch;
+  try {
+    await read({ drum_pattern: false });
+    assert.equal(body.classList.contains('no-drum-pattern'), true);
+    await read({ drum_pattern: true });
+    assert.equal(body.classList.contains('no-drum-pattern'), false);
+  } finally { globalThis.fetch = before; }
+  const css = fs.readFileSync(new URL('../public/drum_pattern.css', import.meta.url), 'utf8');
+  assert.match(css, /\.no-drum-pattern \.beatknopf,\s*\.no-drum-pattern \.ld-beat\s*\{\s*display:\s*none !important;/);
+});
+
+test('NOTES: the menu offers SEQ decks only, says that notes may be wrong, and a press asks for a muted pattern', async () => {
+  zustand.plaetze = places;
+  zustand.decks = { 1: { status: 1 }, 2: { status: 0 } };
+  const b = notesKey(1);
+  document.body.append(b);
+  b.click();
+  assert.equal(menu().querySelector('[data-beat-to]'), null);
+  assert.match(menu().textContent, /may be wrong or missing: check by ear/);
+  menu().querySelector('[data-notes-to="seq"][data-place="4"]').click();
+  await ready();
+  assert.deepEqual(a.anrufe.filter((x) => x.url === '/pattern/notes_from_audio').map((x) => x.koerper), [{ deck: 1, bars: 4, to: 'seq', place: 4 }], 'the length chosen last, shared with BEAT');
+  closeBeatMenu();
+});
+
+test('words for the notes: how many, where, the caveat, a key warning, a refusal', () => {
+  const j = { ok: true, count: 12, bars: 2, written: { to: 'seq', letter: 'D', pattern: 'notes' }, key_warning: 'Only 40 % of the notes are in the key.' };
+  assert.equal(notesText({ status: 200, j }),
+    '12 notes, 2 bars in the muted pattern “notes” on the SEQ deck D. Notes may be wrong or missing: check by ear. Only 40 % of the notes are in the key.');
+  assert.equal(notesText({ status: 200, j: { ok: true, empty: true, count: 0 } }), 'No chords or melody found there.');
+  assert.match(notesText({ status: 409, j: { fehler: 'platz_belegt', text: 'place C is in use' } }), /No notes: place C is in use/);
 });

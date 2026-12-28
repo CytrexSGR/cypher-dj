@@ -16,6 +16,7 @@ export class Spiegel {
   private readonly halterMap = new Map<string, string>();
   readonly decks = new Map<number, DeckStand>();
   kiGestoppt = false;
+  quantum = 256; // block size of the running core (/zustand/kern), in samples
   private readonly beatJetzt: () => number;
 
   constructor(beatJetzt: () => number) { this.beatJetzt = beatJetzt; }
@@ -78,6 +79,7 @@ export class Spiegel {
         break;
       case '/zustand/kern':
         this.kiGestoppt = (f.ki_gestoppt as number) === 1;
+        if ((f.quantum as number) > 0) this.quantum = f.quantum as number;
         break;
       default:
         break;

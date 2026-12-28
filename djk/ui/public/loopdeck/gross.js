@@ -11,7 +11,7 @@ import { baueUnten } from '../session/unten.js';
 import { montiereSessionDock } from '../session/dock_host.js';
 import { fokus } from '../controller_fokus.js';
 import { baueMenue } from './menue.js';
-import { openBeatMenu } from '../drum_pattern.js';
+import { openBeatMenu, openNotesMenu } from '../drum_pattern.js';
 import { RASTER, zielLang } from './model.js';
 import { schreibeZelle } from './drag.js';
 import { ladeStand, playerRaster, beiExportAenderung } from './view.js';
@@ -99,7 +99,8 @@ export function bindeLoopdeckGross(opt = {}) {
 
     // ---- the cell menu (the one of the player view, built once per open)
     const zellmenue = baueMenue((koerper) => { const m = zellmenue.ctx; if (m) nach(sende('/loopdeck/zelle', { track: m.track, zelle: m.zelle, ...koerper }).then((j) => !!j)); },
-      (anker2) => { const m = zellmenue.ctx; if (m && anker2) openBeatMenu(anker2, { loop_track: m.track, cell: m.zelle }); });
+      (anker2) => { const m = zellmenue.ctx; if (m && anker2) openBeatMenu(anker2, { loop_track: m.track, cell: m.zelle }); },
+      (anker2) => { const m = zellmenue.ctx; if (m && anker2) openNotesMenu(anker2, { loop_track: m.track, cell: m.zelle }); });
     zellmenue.ctx = null;
     panel.append(zellmenue.knoten);
     panel.addEventListener('pointerdown', (e) => {

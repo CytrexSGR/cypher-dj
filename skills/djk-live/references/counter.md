@@ -56,6 +56,9 @@ is nearly always to take something out.
 - **`gewissen {aktion: "plan", parts: [{name, bars, scene?, patterns?, machine_tracks?, tricks?}], bpm}`** counts a set before
   it is played. Name in `tricks` what patterns cannot show (a spoken word over the mic, a filter rise you mean to ride by
   hand). Fix the parts that are over before you start.
+- **The sound:** `set.sound`, or `gewissen {aktion: "sound"}` alone: kick minus bass in the sub band (advice past 12 dB
+  either way) and the stereo correlation (above 0.97 over 16 bars almost mono, below 0.2 it falls apart in mono), over the
+  last bars that sounded. Read `basis` there for what the numbers leave out.
 - **What it does not see:** onsets and notes of decks, loops, SEQ and groove machines, mutes inside a machine, what a module
   plays. A quiet watch is not proof that a set is good; your ears and the human's word come first.
 - **It starts again** when the page server restarts: every count is then zero.

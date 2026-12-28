@@ -546,7 +546,7 @@ export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
     bkRegler?: Kontext['bkRegler']; musterMeldung?: Kontext['musterMeldung']; clipMeldung?: Kontext['clipMeldung'];
     geraetFx?: GeraetFxFn; steckfeldVon?: Kontext['steckfeldVon']; graphKnoten?: Kontext['graphKnoten'];
     ordner?: Kontext['ordner']; karteStempeln?: Kontext['karteStempeln'];
-    stempelVon?: Kontext['stempelVon']; historyStep?: Kontext['historyStep'] } = {}): BefehlErgebnis {
+    stempelVon?: Kontext['stempelVon']; historyStep?: Kontext['historyStep']; anfang?: Kontext['anfang'] } = {}): BefehlErgebnis {
   if (!Array.isArray(befehle) || befehle.length === 0) ab('argument_ungueltig', 'befehle: a non-empty list expected');
   if (!o.voll && befehle.every((b) => istLeicht(projekt, b))) return fuehreLeichtAus(projekt, befehle);
   const entwurf = (o.voll ? null : notenEntwurf(projekt, befehle)) ?? structuredClone(projekt);
@@ -561,7 +561,8 @@ export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
     ...(o.musterMeldung ? { musterMeldung: o.musterMeldung } : {}), ...(o.clipMeldung ? { clipMeldung: o.clipMeldung } : {}),
     ...(o.steckfeldVon ? { steckfeldVon: o.steckfeldVon } : {}), ...(o.graphKnoten ? { graphKnoten: o.graphKnoten } : {}),
     ...(o.ordner ? { ordner: o.ordner } : {}), ...(o.karteStempeln ? { karteStempeln: o.karteStempeln } : {}),
-    ...(o.stempelVon ? { stempelVon: o.stempelVon } : {}), ...(o.historyStep ? { historyStep: o.historyStep } : {}) };
+    ...(o.stempelVon ? { stempelVon: o.stempelVon } : {}), ...(o.historyStep ? { historyStep: o.historyStep } : {}),
+    ...(o.anfang ? { anfang: o.anfang } : {}) };
   const hinweise: (LaneHinweis | TempoHinweis)[] = [];
   ctx.maschinenZeilen = new Map();                         // groove machines: the rows the list touches are checked once, against the final draft
   befehle.forEach((b, i) => {

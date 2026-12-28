@@ -56,6 +56,8 @@ test('table against clips: a role without sound, and sound without a role; muted
   p.spuren[2].mute = true;
   assert.doesNotMatch(structure(p).findings.join('\n'), /ride/);
   p.spuren[2].mute = false;
+  p.spuren.at(-1).clips = [clip(0, 64, { noten: [] })];   // the notes were deleted, the empty clip stayed
+  assert.doesNotMatch(structure(p).findings.join('\n'), /ride/);
   p.spuren[2].clips = [clip(0, 64, { ruht: true }), clip(48, 8)];   // one short pickup stays under a quarter of the part
   assert.doesNotMatch(structure(p).findings.join('\n'), /ride/);
 });

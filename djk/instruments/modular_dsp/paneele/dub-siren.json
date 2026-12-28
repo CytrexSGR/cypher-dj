@@ -223,7 +223,8 @@
      },
      "format": "percent",
      "default": 0.5
-    }
+    },
+    {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k17"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"}
    ]
   }
  ]

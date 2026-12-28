@@ -6,7 +6,7 @@ import { type Json, http, httpGrund, zahl, deck, raster, isObj, type Werkzeug, f
 // The one table of valid actions: the schema enum and the aktion_unbekannt text both read it.
 const AKTIONEN = [
   'quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'bk_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument',
-  'sfz_import', 'sfz_export', 'blenden', 'phoenix',
+  'sfz_import', 'sfz_export', 'blenden', 'phoenix', 'wavetable',
 ] as const;
 // Stage 2c values of a zone instrument (sampler node): the field, its upper limit and whether only whole numbers are valid
 const BLENDEN = [['taste_blende', 24, true], ['vel_blende', 127, true], ['frei_halte', 60, false]] as const;
@@ -29,7 +29,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
       'Sampler: cut a library loop or the audio of a workbench module into slices and put the slices on a workbench track, into a drum kit, as a playable tone, as a multisample instrument or as a Phoenix sound. '
       + 'aktion: quellen (what can be cut) | liste (the cuts) | neu {quelle, name?, scheiben?} | lies {id} (the cut as text) | spur {id} or {quelle, ...} (the slices on a new instrument track) | kit {id, nummern, namen?, kit?} | kit_spur | bk_spur | '
       + 'ton {id, von, bis?, ...} | schneiden {id, methode: raster | pause | anschlag | wort, ...} | marke {id, art, scheibe?, beat?, einrasten?} | ursprung {spur_id} | loeschen {id} or {ton_graph} | '
-      + 'dateien {wurzel?, ordner?, suche?} | instrument {wurzel, ordner?, ...} | sfz_import | sfz_export | blenden | phoenix {quelle, grund?}. '
+      + 'dateien {wurzel?, ordner?, suche?} | instrument {wurzel, ordner?, ...} | sfz_import | sfz_export | blenden | phoenix {quelle, grund?} | wavetable {quelle, ...}. '
       + 'Slices are numbered from 1; slice n plays on note n - 1 and reversed on note n + 63. spur needs an open workbench module (kein_werkbank otherwise); patterns of slice notes go through proj_aendern (noten_neu, noten_aendern) on that track.',
       'Sampler: cut a library loop or the audio of a workbench module into slices, and put the slices on a workbench track. '
     + 'aktion quellen = what can be cut, {loops: [{name, beats}], module: [{id, titel, beats, bpm, audio: [{stem, name}]}]} (stem null = the module\'s Loop track, else drums, bass, other, vocals, guitar, piano). '
@@ -76,6 +76,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
     + 'Refused: bk_ordner_fehlt, analyse_fehlgeschlagen (500, nothing is left behind; detail names the interpreter when it could not be started), '
     + 'laeuft_schon (409, another analysis is running), phoenix_voll (409, 99 sounds under one name), quelle_unbekannt, argument_ungueltig, '
     + 'argument_unbekannt (400, a field the route does not know), ki_gestoppt (Stop Cypher). '
+    + 'wavetable {quelle, name?, von_s?, bis_s?, spur?} = SYNTH SOUND FROM A RECORDING (POST /sampler/wavetable): quelle {art: loop | modul | datei | pfad | katalog (ref = sha) | cut (ref = cut id), ref, stem?}, optionally only the seconds von_s..bis_s of it (needed when it is longer than 60 s). The pitched, steady stretches become 32 to 64 wavetable frames in time order; the result is a stored 8-voice instrument (graph wt-<name>-xxxx, listed by graphen) whose Position knob moves through the recording. spur true also puts it on a new NOTE track of the open workbench module (default false). Answers {graph, name, frames, hz, note, text}. Refused: keine_tonhoehe (422, drums, noise or silence: no steady pitch; chords and intervals, or a note whose lowest partial is missing: no single note; two notes a semitone apart still pass as one detuned note), zu_kurz, zu_lang, quelle_unbekannt, format_falsch. '
     + 'Refused: argument_ungueltig (400, also locally without a request: spur needs exactly one of id and quelle, lies needs id, neu needs quelle, kit needs id and nummern from 1 and namen of the same length when given, ton needs id and von from 1, bis not before von, grund 16 to 95; schneiden needs id and methode raster, anschlag, pause or wort; marke schieben and weg need scheibe from 2, schieben and neu need beat, weg takes no beat; ursprung needs spur_id; loeschen needs exactly one of id and ton_graph; scheiben only with raster, empfindlichkeit only with anschlag, pause_ms and schwelle_db only with pause, einheit only with wort), aktion_unbekannt, schnitt_unbekannt (404), kein_projekt, kein_werkbank, werkbank_voll, ki_gestoppt (Stop Cypher is set: wait for the human); the kit refusals klang_zu_lang (400) and kit_vorhanden (409); the ton refusals toene_voll (409) and ton_in_gebrauch (409, also from loeschen); the cut refusals zu_lang, kein_raster, quelle_unbekannt and the rest answer with their reason and an English text.'),
     inputSchema: { type: 'object', required: ['aktion'], properties: {
       aktion: { type: 'string', enum: [...AKTIONEN] },
@@ -84,7 +85,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
         type: 'object', required: ['art', 'ref'],
         description: 'what to cut (neu, spur) or to analyse (phoenix): a library loop, the audio of a module, or (neu, phoenix) a sample file',
         properties: {
-          art: { type: 'string', enum: ['loop', 'modul', 'datei', 'pfad'] },
+          art: { type: 'string', enum: ['loop', 'modul', 'datei', 'pfad', 'katalog', 'cut'], description: 'katalog and cut: wavetable only' },
           ref: {
             type: 'string',
             description: 'loop name (art loop), module id (art modul), from quellen, or <root name>/<path> of a sample file '
@@ -115,6 +116,8 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
       scheibe: { type: 'integer', minimum: 2, description: 'marke schieben and weg: the number (from 1, as in lies) of the slice that starts at the marker, 2 to the slice count; slice 1 starts at 0 and has no marker' },
       beat: { type: 'number', description: 'marke schieben and neu: the position in beats from the start of the cut' },
       einrasten: { type: 'boolean', description: 'marke schieben and neu: snap to the nearest hit or 1/16 step within 1/16 beat (default true)' },
+      von_s: { type: 'number', minimum: 0, maximum: 600, description: 'wavetable: the stretch of the recording starts here (seconds)' },
+      bis_s: { type: 'number', minimum: 0, maximum: 600, description: 'wavetable: the stretch ends here (seconds); von_s..bis_s at most 60 s' },
       spur_id: { type: 'string', description: 'ursprung: the id of a track of the open project that plays a cut (from proj_lage)' },
       wurzel: { type: 'string', description: 'dateien, instrument, sfz_import, sfz_export: the name of a sample root (from dateien without wurzel)' },
       ordner: { type: 'string', description: 'dateien, instrument: a folder path inside the root, default the root itself; sfz_export: the target folder inside the root (created when missing), default the root itself' },
@@ -311,6 +314,13 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
         if (typeof p.wurzel !== 'string' || p.wurzel === '') return nein('wurzel must be a non-empty string (the name of a sample root, from dateien without wurzel)');
         if (hat('ordner') && typeof p.ordner !== 'string') return nein('ordner must be a string (a folder path inside the root)');
         return http('POST', '/sampler/instrument/sfz/export', { id: p.id, wurzel: p.wurzel, ...(hat('ordner') ? { ordner: p.ordner } : {}) });
+      }
+      if (p.aktion === 'wavetable') {
+        const q = p.quelle;
+        if (!isObj(q) || typeof q.art !== 'string' || typeof q.ref !== 'string' || q.ref === '') return nein('wavetable needs quelle {art, ref}');
+        const fremd = Object.keys(p).filter((k) => !['aktion', 'quelle', 'name', 'von_s', 'bis_s', 'spur'].includes(k) && p[k] !== undefined);
+        if (fremd.length > 0) return nein(`${fremd.join(', ')}: not a field of wavetable (it takes quelle, name, von_s, bis_s and spur)`);
+        return http('POST', '/sampler/wavetable', { quelle: q, ...Object.fromEntries(['name', 'von_s', 'bis_s', 'spur'].filter(hat).map((k) => [k, p[k]])) });
       }
       if (p.aktion === 'phoenix') {   // Phoenix task 13: one source, an optional root note
         const fremd = Object.keys(p).filter((k) => p[k] !== undefined && !['aktion', 'quelle', 'grund'].includes(k));

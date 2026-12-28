@@ -140,7 +140,7 @@ export async function spurRoute(d: Record<string, unknown>, h: BoxRouteHost, que
     const draft = sicher(() => fuehreListeAus(p, [first], h.kontext()).projekt);
     const s = maschineAm(draft, platz)!.spuren[spur - 1];
     return [first, { befehl: 'maschine_klang', spur_id: s.id, graph: dev!.geraet.slice(3), modus: 'slice' }, ...tonBefehle(s, dev!.slices, 60, true)];
-  }, true).catch(refused);
+  }, true, true).catch(refused);   // an instrument placed now: its `anfang` map applies
   return a.code === 200 ? { code: 200, j: { ...(a.j as object), spur } } : withText(a);
 }
 

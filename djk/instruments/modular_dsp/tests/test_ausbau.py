@@ -306,18 +306,26 @@ def _ref_da(ref):
 braucht_verlauf = pytest.mark.skipif(not _ref_da(M.DRIFT_VOR), reason="needs the git history of the work repo (the commit before the Drift knob)")
 
 
+# Both sides come from the history: synth-poly has been changed on purpose since (ee35a9437 wavetable knobs, f8ad5fca9 level trim, 4d461d006 mod
+# wheel), so the working-tree graph is no longer "the pre-Drift graph plus Drift". The proof is about the harness, not about today's graph.
+def _drift_stand(arbeit, null_zustand):
+    """The harness case of the Drift commit 62dac099: old side = the graph before it, new side = the graph of that commit."""
+    neu = arbeit / "synth-poly-62dac099.json"
+    neu.write_text(M.git_datei(M.DRIFT_VOR.rstrip("^"), M.POLY))
+    return M.Graph(neu=str(neu), alt_pfad=M.POLY, alt_ref=M.DRIFT_VOR, neue=(28,), null_zustand=null_zustand)
+
+
 @braucht_verlauf
 def test_harness_drift_aus_besteht(arbeit):
-    ok, erg = M.laufen("poly-drift-aus", M.GRAPHEN["poly-drift-aus"], arbeit=arbeit / "h1")
+    ok, erg = M.laufen("poly-drift-aus", _drift_stand(arbeit, {28: 0.0}), arbeit=arbeit / "h1")
     assert ok, json.dumps(erg)[:2000]
-    assert len(erg["null"]) >= 10 and all(r["identisch"] for r in erg["null"].values())
+    assert {"standard", "standard-rampe"} <= set(erg["null"]) and all(r["identisch"] for r in erg["null"].values())
 
 
 @braucht_verlauf
 def test_harness_faengt_einen_unterschied(arbeit):
-    # positive control: Drift at 0.25 on the new side against the pre-drift graph must be reported as not equal
-    cfg = M.Graph(neu=M.POLY, alt_ref=M.DRIFT_VOR, neue=(28,), null_zustand={28: 0.25})
-    ok, erg = M.laufen("kontrolle", cfg, arbeit=arbeit / "h2")
+    # positive control: the same pair with Drift at 0.25 on the new side must be reported as not equal
+    ok, erg = M.laufen("kontrolle", _drift_stand(arbeit, {28: 0.25}), arbeit=arbeit / "h2")
     assert not ok and not erg["null"]["standard"]["identisch"]
 
 

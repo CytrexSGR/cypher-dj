@@ -232,8 +232,12 @@ ErzZaehler Erzeuger::fenster(const ErzFenster& f, double jetzt_beat) {
   s.n = w;
   for (int j = 0; j < f.n; ++j) {  // 2. einsetzen, sortiert; Vergangenes und Überlauf werden nicht gespielt
     const ErzEv& e = f.ev[j];
-    if (e.beat < lo || s.n >= ERZ_SCHLANGE) {
+    if (e.beat < lo) {
       ++z.zu_spaet;
+      continue;
+    }
+    if (s.n >= ERZ_SCHLANGE) {
+      ++z.voll;
       continue;
     }
     int p = s.n;

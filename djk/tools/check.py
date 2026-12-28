@@ -86,12 +86,14 @@ def suite_files(suite):
     folder = DJK / "generator" if suite == "generator-ruhig" else betroffen.suite_ordner(suite)
     if folder is None:
         return None
+    if suite == "py-loose":
+        return sorted(f"djk/{t}" for t in betroffen.loose_tests())
     if suite.startswith("py-"):
         return sorted(rel(p) for p in schnell.test_dateien(folder, "test_*.py") if ".venv" not in p.parts)
     quiet = {f"tests/{n}" for n in alles_verteilen.lies_ruhig(folder / "tests/ruhig.txt")}
     if suite == "generator-ruhig":
         return sorted(rel(folder / n) for n in quiet)
-    pattern = "*.test.ts" if suite in ("conductor", "player_cli") else "*.test.mjs"
+    pattern = "*.test.ts" if suite in ("conductor", "player_cli", "net") else "*.test.mjs"
     files = [p for p in (folder / "tests").glob(pattern) if p.relative_to(folder).as_posix() not in quiet]
     if suite == "conductor":
         files += (DJK / "announcement/tests").glob(pattern)
@@ -138,6 +140,13 @@ def select(paths, lines_fn=None):
         sel.tests |= found
         sel.compiled |= {"core"} if core else set()
         sel.untested += [r for r in set_aside if not any(naming_tests([r]))]
+    # a panel, a preset or a data file of modular_dsp that no test names is set aside above: its tests are named here
+    if any(betroffen.modular_datei(r) for r in paths):
+        sel.tests |= set(suite_files("py-modular_dsp"))
+    if any(betroffen.paneel_datei(r) for r in paths):
+        sel.tests |= {rel(t) for t in betroffen.panel_tests()}
+    if betroffen.waechter_noetig(paths):
+        sel.tests.add(betroffen.GUARD_TEST)
     sel.types = "typen" in suites or any(betroffen.typen_datei(r) for r in paths)
     for s in sorted(suites - {"typen"}):
         files = None if s in COMPILED else suite_files(s)
@@ -158,6 +167,8 @@ def select_named(paths):
             sel.compiled.add("core")           # a ctest source or script: it runs through ctest, with --core
         elif r != NOT_A_TEST and schnell.ist_test(Path(r)) and r.endswith((".py", ".mjs", ".ts", ".js", ".sh")):
             sel.tests.add(r)
+            if betroffen.waechter_noetig([r]) and (REPO / betroffen.GUARD_TEST).is_file():
+                sel.tests.add(betroffen.GUARD_TEST)
         else:
             one = select([r])
             compiled = one.compiled | ({"core"} if r.startswith("djk/core/") else set())

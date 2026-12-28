@@ -28,7 +28,7 @@ import { BK_KANAELE, BK_SEND_KANAELE } from '../../../conductor/src/controls_inf
 import { bkSlot, gruppeGeparkt, BK_KNOPF_VORGABE, BK_LIVE_SLOTS } from '../../project/model.ts';
 import { leseKoerper } from '../proj/area.ts';
 import { ProjFehler } from '../proj/session.ts';
-import { platzFaktor } from '../learn/faktor.ts';
+import { platzEndlos, platzFaktor } from '../learn/faktor.ts';
 import { GeraeteFehler, GeraeteSpeicher, controllerPlaetze, encoderFaktorEigen, folgenVon, type Konfig } from '../devices/store.ts';
 import type { LernenBereich } from '../learn/area.ts';
 import { LernFehler, PLAETZE, type Neu, type Zuordnung } from '../learn/store.ts';
@@ -335,13 +335,13 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     if (!gewollt?.length) return 0;
     return gewollt.filter((z) => tabelle.some((t) => t.platz === platz && t.pfad !== z.pfad && (t.typ ?? 'cc') === (z.typ ?? 'cc') && t.nr === z.nr && (t.kanal === z.kanal || t.kanal === 0 || z.kanal === 0))).length;
   };
-  const plaetzeLage = (): { platz: number; modell: string | null; folgen: boolean; preset: string | null; programm?: { nr: number; von: number; name: string }; ausgelassen?: number; encoder_faktor: number; encoder_faktor_eigen?: true }[] => {
+  const plaetzeLage = (): { platz: number; modell: string | null; folgen: boolean; preset: string | null; programm?: { nr: number; von: number; name: string }; ausgelassen?: number; encoder_faktor: number; encoder_faktor_eigen?: true; endlos?: true }[] => {
     const k = konfig();
     if (!k) return [];
     const tabelle = [...angewandt.values()].some((a) => a.gewollt?.length) ? lern.speicher.lies().zuordnungen : [];
     return controllerPlaetze(k).map((c) => {
       const a = angewandt.get(c.platz), aus = ausgelassenJe(c.platz, tabelle);
-      return { platz: c.platz, modell: modellVonPort(c.port), folgen: folgenVon(k, c.platz), encoder_faktor: platzFaktor(k, c.platz), ...(encoderFaktorEigen(k, c.platz) !== undefined ? { encoder_faktor_eigen: true as const } : {}), preset: a?.preset ?? null, ...(a?.programm ? { programm: a.programm } : {}), ...(aus > 0 ? { ausgelassen: aus } : {}) };
+      return { platz: c.platz, modell: modellVonPort(c.port), folgen: folgenVon(k, c.platz), encoder_faktor: platzFaktor(k, c.platz), ...(encoderFaktorEigen(k, c.platz) !== undefined ? { encoder_faktor_eigen: true as const } : {}), ...(platzEndlos(k, c.platz) ? { endlos: true as const } : {}), preset: a?.preset ?? null, ...(a?.programm ? { programm: a.programm } : {}), ...(aus > 0 ? { ausgelassen: aus } : {}) };
     });
   };
   // The program index of a place for a preset, or null when the preset has no programs. A place without one yet, or one whose program is on another

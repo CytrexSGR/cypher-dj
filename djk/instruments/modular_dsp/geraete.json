@@ -155,6 +155,7 @@
   {"name": "glide-sub", "art": "bk", "familie": "mono", "akzent": "orange", "doku": "docs/presets/devices/GERAET-glide-sub.md"},
   {"name": "engine-room", "art": "bk", "familie": "mono", "akzent": "orange", "doku": "docs/presets/devices/GERAET-engine-room.md"},
   {"name": "fx-old-sampler", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-old-sampler.md"},
+  {"name": "fx-amp", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-amp.md"},
   {"name": "fx-talker", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-talker.md"},
   {"name": "fx-exit", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-exit.md"},
   {"name": "fx-level-keeper", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-level-keeper.md"},

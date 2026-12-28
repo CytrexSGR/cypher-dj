@@ -1,6 +1,7 @@
 // Places wiring (container core, lane U, U3): the four places come from GET /lage (`plaetze`, `container`) and change only with POST /plaetze.
 // The page keeps no layout: no browser storage, no channel report, no crossfader write, no deck output. A place switch asks still() first (an early
 // hint, the server judges again), posts, and renders from the next /lage. A refusal of the server is shown and never repeated.
+import { setBeatAvailable, setNotesAvailable } from './drum_pattern.js';
 import { PLATZ_WORT, plaetzeAusLage, typVon, gruppeVon, erlaubt, platzWort, still, wechselKoerper, zugKopf, liveZuText } from './slots.js';
 import { pfadVonPlatz } from './kanaele.js';
 import { pultPlaceNumbers, pultPlaceIds, pultContainerPlayer, pultFixedPlaces } from './pult.js';
@@ -53,6 +54,8 @@ export async function holeLage() {
     zustand.container = Array.isArray(j.container) ? j.container : null;
     zustand.inputs = Array.isArray(j.inputs) ? j.inputs : [];
     lageGelesen = true;
+    setBeatAvailable(j.drum_pattern !== false);
+    setNotesAvailable(j.note_pattern !== false);
     wendePlaetzeAn();
   } catch { /* the next event or the next click reads again */ }
 }

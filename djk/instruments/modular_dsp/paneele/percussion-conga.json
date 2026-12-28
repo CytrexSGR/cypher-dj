@@ -14,7 +14,8 @@
     ]},
     { "id": "amp", "title": "AMP", "cols": 2, "controls": [
       {"id": "hue", "type": "huelle", "span": 2, "label": "Envelope", "of": {"a": 0.0005, "d": "decay", "s": 0, "r": 0.15}},
-      {"id": "decay", "type": "knob", "label": "Decay", "span": 2, "bind": {"param": "k3"}, "format": "raw", "unit": "s", "default": 0.5}
+      {"id": "decay", "type": "knob", "label": "Decay", "span": 2, "bind": {"param": "k3"}, "format": "raw", "unit": "s", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k6"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder", "span": 2}
     ]},
     { "id": "room", "title": "ROOM", "cols": 1, "controls": [
       {"id": "room", "type": "knob", "label": "Room mix", "bind": {"param": "k4"}, "format": "percent", "default": 0.5}

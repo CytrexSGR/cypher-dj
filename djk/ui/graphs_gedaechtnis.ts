@@ -11,11 +11,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { stromVonKanal } from '../contract/streams.ts';
 import { schreibeAtomar } from './atomar.ts';
+import { anfangKnoepfe } from './graph_startwerte.ts';
 
 export const GEDAECHTNIS_DATEI = 'graphen_gedaechtnis.json';
 const KNOEPFE = 64;
 
-export interface GedaechtnisEintrag { name: string; besitzer: string; regler: Record<string, number> }
+/** `anfang`: the rows of the graph's `anfang` knobs (Velocity), saved as theirs; a memory from before such a knob has none, and what stands in `regler`
+ *  at its number is what an earlier graph left there. */
+export interface GedaechtnisEintrag { name: string; besitzer: string; regler: Record<string, number>; anfang?: Record<string, number> }
 export type GedaechtnisKarte = Record<string, GedaechtnisEintrag>;
 
 const istObjekt = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -29,10 +32,16 @@ export function leseGedaechtnis(text: string | null, kanaele: readonly string[])
   const aus: GedaechtnisKarte = {};
   for (const [kanal, e] of Object.entries(j.kanaele)) {
     if (!kanaele.includes(kanal) || !istObjekt(e) || typeof e.name !== 'string' || e.name === '' || typeof e.besitzer !== 'string') continue;
-    const regler: Record<string, number> = {};
-    if (istObjekt(e.regler)) for (const [n, w] of Object.entries(e.regler)) if (/^([1-9]|[1-5][0-9]|6[0-4])$/.test(n) && typeof w === 'number' && Number.isFinite(w)) regler[n] = w;
-    aus[kanal] = { name: e.name, besitzer: e.besitzer, regler };
+    const anfang = zeilenAus(e.anfang);
+    aus[kanal] = { name: e.name, besitzer: e.besitzer, regler: zeilenAus(e.regler), ...(Object.keys(anfang).length ? { anfang } : {}) };
   }
+  return aus;
+}
+
+/** {knob number: value} of a stored object; what is not a row is left out. */
+function zeilenAus(x: unknown): Record<string, number> {
+  const aus: Record<string, number> = {};
+  if (istObjekt(x)) for (const [n, w] of Object.entries(x)) if (/^([1-9]|[1-5][0-9]|6[0-4])$/.test(n) && typeof w === 'number' && Number.isFinite(w)) aus[n] = w;
   return aus;
 }
 
@@ -85,7 +94,7 @@ export class GraphenGedaechtnis {
   graphGesetzt(kanal: string, name: string, besitzer: string): void {
     if (!this.k.kanaele.includes(kanal)) return;
     if (name === '') delete this.karte[kanal];
-    else this.karte[kanal] = { name, besitzer, regler: this.karte[kanal]?.name === name ? this.karte[kanal].regler : {} };
+    else this.karte[kanal] = this.karte[kanal]?.name === name ? { ...this.karte[kanal], besitzer } : { name, besitzer, regler: {} };
     this.plane();
   }
 
@@ -115,6 +124,8 @@ export class GraphenGedaechtnis {
       const zeilen: Record<string, number> = {};
       for (let n = 1; n <= KNOEPFE; n++) { const w = regler[zeilenPfad(kanal, n)]; if (typeof w === 'number' && Number.isFinite(w)) zeilen[String(n)] = w; }
       if (Object.keys(zeilen).length > 0) e.regler = zeilen;
+      const eigene = Object.fromEntries(anfangKnoepfe(e.name).flatMap(([n]) => (zeilen[String(n)] === undefined ? [] : [[String(n), zeilen[String(n)]]])));
+      if (Object.keys(eigene).length > 0) e.anfang = eigene;
     }
   }
 
@@ -161,7 +172,10 @@ export class GraphenGedaechtnis {
     if (projekt.includes(kanal)) return ausgelassen('projekt');
     if (e.besitzer === 'cypher' && this.k.kiGestoppt()) return ausgelassen('ki_gestoppt');
     try {
-      const zeilen = Object.entries(e.regler).map(([n, wert]) => ({ pfad: zeilenPfad(kanal, n), wert }));
+      // an `anfang` knob takes the value saved as its own, else the start value; its row is always written (the kern's default is not the start value)
+      const gemerkt: Record<string, number> = { ...e.regler };
+      for (const [n, vorgabe] of anfangKnoepfe(e.name)) gemerkt[String(n)] = e.anfang?.[String(n)] ?? vorgabe;
+      const zeilen = Object.entries(gemerkt).map(([n, wert]) => ({ pfad: zeilenPfad(kanal, n), wert }));
       if (zeilen.length > 0) await this.k.setzeRegler(zeilen);
       const r = await this.k.graphSetzen(kanal, e.name, e.besitzer);
       if (r.code !== 200) return ausgelassen(String(r.j.fehler ?? r.code));

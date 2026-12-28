@@ -119,7 +119,9 @@ export function readNml(text: string): Nml {
       } else if (cur && name === 'INFO') {
         const a = attributes(m[3]);
         cur.comment = (a.COMMENT ?? '').trim();
-        cur.durationS = num(a.PLAYTIME_FLOAT) ?? num(a.PLAYTIME);
+        // PLAYTIME is the length cut to whole seconds, so its middle is taken; older entries have no PLAYTIME_FLOAT
+        const whole = num(a.PLAYTIME);
+        cur.durationS = num(a.PLAYTIME_FLOAT) ?? (whole !== null && whole > 0 ? whole + 0.5 : null);
         cur.sizeKb = num(a.FILESIZE);
         cur.stars = Math.max(0, Math.min(5, Math.round((num(a.RANKING) ?? 0) / 51)));
         cur.camelot ??= camelotOf(null, a.KEY);

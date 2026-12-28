@@ -18,6 +18,7 @@
       {"id": "drive", "type": "knob", "label": "Drive", "bind": {"param": "k4"}, "format": "db", "default": 0.5},
       {"id": "delay", "type": "knob", "label": "Delay mix", "bind": {"param": "k5"}, "format": "percent", "default": 0.5},
       {"id": "hall", "type": "knob", "label": "Hall mix", "bind": {"param": "k6"}, "format": "percent", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k7"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"},
       {"id": "onote", "type": "label", "span": 3, "text": "Tube drive after the filter"}
     ]}
   ]

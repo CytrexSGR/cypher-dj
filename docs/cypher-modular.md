@@ -102,6 +102,19 @@ to a range, linear or logarithmic. On the page they appear in the INSTRUMENTS ta
 so a new knob can begin at "off" while older projects and presets keep their sound. The VST3 plug-in exposes 64 knob
 parameters.
 
+A graph may also carry `anfang`, a map of knob name to position (`"anfang": {"Velocity": 1}`). The page applies it once, when
+a person or the agent puts the graph fresh onto a channel, a SEQ, a groove machine or a track. A factory box, a starting
+set, anything saved (a scene, a machine, a setup, a project) and a preset never apply it: there a knob without a stored value stays at its `vorgabe`. The engine ignores the field while it
+renders (it only notes which knob came late, so that its steps can rest at 0), and the VST3 plug-in ignores it.
+
+**Velocity.** Instruments you load from now on follow the velocity; what you saved sounds as it did; the knob is called
+`Velocity`. It is the last knob of the instrument graphs that had no velocity answer of their own. At 100 % velocity 40 is
+about 12 dB softer than velocity 100, and percussion, plucks and basses are a little darker when soft. Velocity 127 is up to
+2 dB louder than 100, held under the peak bound of the level rule (-3 dBFS at velocity 127): a graph that already sits at the
+bound plays 127 as loud as 100. At 0 % (the `vorgabe`) the graph renders what it rendered before the knob existed, sample for
+sample, and the engine does not compute the nodes of the law at all. Instruments with a velocity knob or an accent of their own
+keep theirs.
+
 ## Modulation matrix (format `baukasten/3`)
 
 A graph of format `baukasten/3` may carry an optional `modulation` list. Each slot routes a source to one input of a
@@ -373,6 +386,10 @@ Entries that say "Built and measured" were checked for function and cost on synt
   the last beat arms the next build on that line. Mix, Curve (early or late rise). While nothing runs the output is the input
   bit for bit; no latency; tempo changes and a restarted transport keep the drop on a bar line. On a live channel the Fire
   key, the effect's chip and the head line count down to the drop. The agent fires it with `regler <channel>/bk/1`. Eight presets. Measured; not yet heard by a person.
+- **Amp** (`fx-amp`, a graph of existing blocks), eight presets: a guitar amplifier with speaker cabinet and a little room. Gain,
+  Tight, Bass, Middle, Treble, Sag, Cabinet (off, small, big), Room, Output; the loudness stays about equal while Gain turns. From a
+  clean steel guitar to a hard palm-muted rhythm, also dirt for a synth bass or a stab. 80 samples of latency. Measured offline; not
+  yet heard by a person.
 - **Talker** (`fx-talker`), eight presets: a filter that speaks. Choose two vowels, From and To; the mouth moves between them by hand
   (Move), locked to the beat (Rate and Shape) or with the level of the incoming sound (Follow). Sharp, Size of the mouth, Drive, and the
   low end and the top can go round the mouth. A second mode is a plain envelope filter. The first eight knobs: From, To, Move, Rate, Follow,

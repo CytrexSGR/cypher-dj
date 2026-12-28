@@ -92,6 +92,37 @@ fn the_heavy_instruments_keep_their_level() {
     });
 }
 
+/// The knob `Velocity` (the `anfang` map) wakes its steps in every voice when it leaves 0. The voices at rest are needed for that for a
+/// moment, not for the whole time a voice waits before it parks: sixteen voices of the supersaw cost a silent graph six times its block.
+#[test]
+fn a_late_knob_that_leaves_zero_brings_the_parked_voices_back_for_a_moment_only() {
+    let json = demo("wavetable-supersaw");
+    let g: serde_json::Value = serde_json::from_str(&json).unwrap();
+    let nr = g["regler_namen"].as_object().unwrap().iter().find(|(_, n)| *n == "Velocity").unwrap().0.parse().unwrap();
+    let mut heard = vec![];
+    for park in [false, true] {
+        let mut p = uebersetze(&json, SR).unwrap();
+        p.setze_parken(park);
+        let run = |p: &mut Programm, n: usize| (0..n).map(|_| p.sample_stereo().0).collect::<Vec<_>>();
+        p.note_an(48, 0.8);
+        run(&mut p, 24_000);
+        let before = p.gerechnete_stimmen();
+        assert!(!park || before <= 2, "{before} voices computed for one note");
+        p.setze_regler(nr, 1.0);
+        let mut sound = run(&mut p, 64);
+        assert_eq!(p.gerechnete_stimmen(), if park { before } else { 16 }, "after 64 samples");
+        // the held note goes on, and a voice that was parked while the knob moved plays with the law
+        sound.extend(run(&mut p, 9_536));
+        p.note_an(60, 0.3);
+        sound.extend(run(&mut p, 24_000));
+        heard.push(sound);
+    }
+    for (i, (a, b)) in heard[0].chunks(4_800).zip(heard[1].chunks(4_800)).enumerate() {
+        let db = 20.0 * (rms(b) / rms(a)).log10();
+        assert!(rms(a) > 0.01 && db.abs() < 1.0, "{db:.2} dB at {i}");
+    }
+}
+
 /// Switched off, and for a graph that cannot park, every voice is computed and not a bit changes
 #[test]
 fn off_is_the_engine_as_it_was() {

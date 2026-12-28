@@ -31,14 +31,15 @@ export function mp3StartTime(head: Buffer): number | null {
   return null;
 }
 
-/** The start of the audio data: behind an ID3v2 tag, if there is one (cover pictures make it large). */
+/** The start of the audio data: behind the ID3v2 tags, if there are any (cover pictures make them large, some files carry two). */
 function readHead(file: string): Buffer {
   const fd = fs.openSync(file, 'r');
   try {
     const id3 = Buffer.alloc(10);
-    fs.readSync(fd, id3, 0, 10, 0);
     let at = 0;
-    if (id3.toString('latin1', 0, 3) === 'ID3') at = 10 + ((id3[6] & 127) << 21 | (id3[7] & 127) << 14 | (id3[8] & 127) << 7 | (id3[9] & 127)) + (id3[5] & 16 ? 10 : 0);
+    while (fs.readSync(fd, id3, 0, 10, at) === 10 && id3.toString('latin1', 0, 3) === 'ID3') {
+      at += 10 + ((id3[6] & 127) << 21 | (id3[7] & 127) << 14 | (id3[8] & 127) << 7 | (id3[9] & 127)) + (id3[5] & 16 ? 10 : 0);
+    }
     const buf = Buffer.alloc(8192);
     const n = fs.readSync(fd, buf, 0, buf.length, at);
     return buf.subarray(0, n);

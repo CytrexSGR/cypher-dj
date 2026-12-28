@@ -327,3 +327,18 @@ test('seq: with room for only one more Cypher Modular track the beat is written 
   assert.deepEqual([a.j.written.pattern, a.j.written.bass, a.j.bass_state], ['beat', undefined, 'full']);
   assert.deepEqual(deckPatterns(z, 4).map((s) => s.name), ['beat']);
 });
+
+test('without the weights of the detector (the public tree) the route refuses and nothing is read', async (t) => {
+  const z = await setup(t);
+  let runs = 0;
+  const area = new DrumPatternArea(z.ctx, z.zugang, { weights: path.join(z.tmp, 'drum_pattern.npz'), maschine: () => null, seq: () => null,
+    run: async (input) => { runs++; return { ...PATTERN, separated: input.separate }; },
+    deckInput: () => ({ file: '/x', f0: 0, bpm: 174, beats: 32, separate: true, cyclic: false, title: 'Deck 1', kind: 'deck' }) });
+  const call = async () => { try { return await area.fromAudio({ deck: 1 }, 'andreas'); } catch (e) { return alsAntwort(e, z.ctx); } };
+  const no = await call();
+  assert.deepEqual([no.code, no.j.fehler, runs], [409, 'drum_model_missing', 0], JSON.stringify(no.j));
+  assert.match(no.j.text, /drum_pattern\.npz/);
+  fs.writeFileSync(path.join(z.tmp, 'drum_pattern.npz'), 'x');   // the file is there: the detector runs
+  assert.equal((await call()).code, 200);
+  assert.equal(runs, 1);
+});

@@ -3,14 +3,63 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## Unreleased
+
+## 2026-12-28, sixty-eighth update
+
+From a rough version to a finished track, instruments that follow how hard you play, notes and synth sounds from a recording, and two fixes
+to 2.1.0. Source update; the package stays 2.1.0.
+
+**What has been heard and tried:** all of it was measured in software and runs in the maintainer's studio. The way of working in the new skill
+comes from a track a person listened to and accepted. The amp, the velocity answer, NOTES and WAVETABLE have not been judged by ear yet.
+
+**After an update from a source checkout:** rebuild the core, restart the studio and run `djk-starter --nur graphen --nur kits` once.
+
+### Producing with an agent
+
+- **A crowded drop shows in numbers:** the new tool `proj_count` lists how many tracks, bass lines and notes play every four bars, against the bars
+  that hit. It needs no render and names muted tracks.
+- **New agent skill `session-to-track`:** from a rough version to a finished track over several versions. It lists what a listener said
+  ("mechanical", "glued on", "a mess"), what the cause was and what helped, from one hard techno track that took thirteen versions. The
+  Hermes profile carries it too.
+- **Production sheet:** the check no longer says that a track sounds where only an empty clip is left.
+- **Sound check before a set:** `gewissen {aktion: "sound"}` measures kick against bass and the stereo width.
+
+### Sound
+
+- **Velocity:** 85 more instruments follow how hard you play. The last knob, `Velocity`, starts at 100 % on an instrument you load now and at 0 in
+  everything you saved, so your projects sound as before.
+- **Amp** (`fx-amp`), a new effect: a guitar amplifier with cabinet and a little room, nine knobs and eight presets, from a clean steel
+  guitar to a hard rhythm sound, also for a synth bass or a stab.
+- **WAVETABLE:** a steady note in a recording becomes a synth instrument. Drums and chords are refused with a reason.
+- **NOTES:** chords and melody of a deck, a loop or a module are read into a muted SEQ pattern. A sketch, not a transcription: expect about every
+  fourth note to be wrong or missing.
+- **Golem and Talker** reworked: knobs that cannot be heard rest, and three Talker presets are turned down below -1 dBFS.
+
+### Studio
+
+- **Block size** is a setting (`CYPHERDJ_QUANTUM`: 128, 256, 512 or 1024 samples, 256 as before). 128 held only on a quiet computer.
+- **Collection import:** files with stacked ID3 tags and tracks with a length in whole seconds are found.
+- **Controllers:** the speed of endless knobs can be set per place.
+- **Experiment, data rave** (`djk/net`): the earthquakes of the last day play a piece on the studio, the strongest one is the drop. Two pieces, a
+  sketch that is not being worked on at the moment.
+
+### Fixed
+
+- **Listening bench:** the LISTENING BENCH button in PRESETS opens the bench again. In 2.1.0 a click did nothing.
+- **Presets applied by the agent:** a knob that came too late for its beat is sent again, so a preset no longer stays half
+  applied (seen on 2.0 and 2.1).
+- **BEAT** keys are hidden while the drum model they need is not installed.
+
 ## 2026-12-25, sixty-seventh update (2.1.0)
 
 Release 2.1.0: new instruments and effects, tools for playing live (throws, GRAB, LIFE, GROOVE, Build Up), a sketch of a whole
 track from one box, your collection from another program, and real evenings that turn back into projects.
 
-**What no person has heard or tried yet:** this was built and measured in software (offline renders, a core without a sound card,
-tests in a browser and simulated controllers). Nobody has heard the new instruments and effects with their presets, the factory
-boxes and drum kits or LIFE, played hardware tracks with a real instrument, or pressed the new pages and keys of the controllers.
+**What has been heard and tried:** this was built and measured in software (offline renders, a core without a sound card,
+tests in a browser and simulated controllers), and on 25 December a full set was played with it. Not every new instrument, effect,
+preset, factory box, drum kit or pattern tool has been judged by ear one by one; nobody has played hardware tracks with a real
+instrument or pressed the new pages and keys of the controllers.
 
 **After an update from a source checkout:** rebuild the core, restart the studio and run `djk-starter --nur kits --nur loops`
 once. Core and page server have to be updated together.
@@ -129,10 +178,10 @@ once. Core and page server have to be updated together.
 
 - **Less dropping out:** a sound server that pauses for up to two seconds no longer restarts the audio core (not tried with real Bluetooth headphones), a resting synth costs no processor time, and heavy
   helpers (track preparation, stem split) keep off the processors of the audio core.
-- **Full sets with effects:** the audio core needs about 40 % less time for a full set. Effect chains of several channels and heavy
+- **Full sets with effects:** the audio core needs about 40 % less time per block in a full set. Effect chains of several channels and heavy
   instruments are shared between processor cores, and silent voices and tracks rest. A set of three groove machines and the loop
   player with six channel effects had several hundred gaps a minute before; now it ran nine minutes without one. Measured on one
-  computer with eight cores and a silent output, not played live yet. A few factory sounds with detuned oscillators may beat
+  computer with eight cores and a silent output, then played live on 25 December without a gap. A few factory sounds with detuned oscillators may beat
   slightly differently after a rest.
 - Streams no longer lose kicks after the audio core has restarted several times.
 - **Sound fixes:** EQ low cuts, bells and shelves below about 150 Hz follow their curve again; no more old sound from a silent EQ
@@ -150,6 +199,17 @@ once. Core and page server have to be updated together.
 - Factory devices follow an update; devices you changed stay as they are.
 
 ## 2026-12-24, sixty-sixth update (2.0.0)
+- **Instruments answer to how hard you hit.** Instruments you load from now on follow the velocity; what you saved sounds as it
+  did; the knob is called `Velocity`. It is the last knob of the drums, basses, synths and effect instruments that had no answer
+  of their own. Put one onto a channel, a SEQ, a groove machine or a track and it starts at 100 %: velocity 40 is about 12 dB
+  softer than velocity 100, and drums, plucks and basses are also a little darker when soft. A hard note gets up to 2 dB louder
+  only where the instrument has room under the peak limit: drums, percussion and many plucks, pads and leads are already at it,
+  there velocity 127 is as loud as 100. At 0 % the instrument plays as before at every velocity,
+  and that is what your scenes, projects, presets and boxes keep. Turn the knob up wherever you want it. Measured on rendered
+  audio; nobody has listened to it yet.
+- **After the update:** the core has to be rebuilt and the studio restarted, because the instrument files carry a new field.
+
+## 2026-12-23, sixty-sixth update (2.0.0)
 
 Release 2.0.0: eight places and one loop player, recording from any strip, pictures of the real sound inside the devices, presets
 bred from the ones you keep, and groove machines that are part of your scenes. Projects have a new format.

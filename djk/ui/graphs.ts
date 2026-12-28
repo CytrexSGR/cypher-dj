@@ -1,6 +1,7 @@
 // Baukasten S12: the graph folder of the kern ($HOME/.config/cypherdj/baukasten, one folder for all instances) seen from the page
 // server. Pure functions: list the graphs with their art and knob names, check a name. The kern checks again; this only keeps
 // obviously wrong requests off the wire and tells the page what exists.
+import { liesWavetable } from './sampler/wavetable.ts';
 import crypto from 'node:crypto';
 import { ALLE_STROEME, INSTRUMENT_STROEME, kanalVonStrom } from '../contract/streams.ts';
 import { pultChainExtraSlots, pultContainerPfad, pultStreamSendTargets } from '../contract/pult.ts';
@@ -296,6 +297,15 @@ export function listeGraphen(ordner: string = graphenOrdner(), o: Ordner = {}, f
     g.prinzip = 'sampler';
     g.text = instrumentKategorieText(g.name, o);
     g.sample = true; g.anzeige = gekuerzt(g.text.startsWith('Instrument \u00b7 ') ? g.text.slice('Instrument \u00b7 '.length) : `Instrument \u00b7 ${g.name.slice(4)}`);
+  }
+  // WAVETABLE from a recording (wt-<id>): a synth sound, not a sample device; named after its source
+  for (const g of graphen) {
+    if (g.art !== 'instrument' || !g.name.startsWith('wt-')) continue;
+    const w = liesWavetable(g.name, o);
+    g.kategorie = 'lead';
+    g.prinzip = 'wavetable';
+    g.text = w ? `Wavetable of ${w.name}`.slice(0, KATEGORIE_TEXT_MAX) : 'Wavetable of a recording';
+    g.anzeige = gekuerzt(`Wavetable \u00b7 ${w?.name ?? g.name.slice(3)}`);
   }
   eindeutigeAnzeigen(graphen, stempel);
   assignTitles(graphen, ordner);

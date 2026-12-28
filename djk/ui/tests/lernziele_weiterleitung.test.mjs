@@ -259,3 +259,63 @@ test('a rack target that greife refuses counts as refused once per gesture; a th
   const ohne = new LernzielWeiterleitung({ deck: () => undefined, log: () => {} });
   assert.doesNotThrow(() => ohne.ereignis(...ziel('strom/1/rack/halbton', 10)), 'no rack area: nothing happens');
 });
+
+// Eight presses in quick succession (task t_5ae0cb75). A jump answers only when the core has run it on the beat grid; presses that arrive meanwhile are
+// added up into the next jump instead of queueing one grid step each.
+test('eight quick presses of a jump key all reach the deck, added up, in no more than two commands', async () => {
+  const x = sprungStub(2);
+  x.stub.warteBisAb = () => new Promise((ok) => setTimeout(() => ok({ status: 2, grund: '' }), 120));   // the core runs it at the next grid beat
+  const b = aufbau({ antwort: async (art, d) => {
+    await deckSprung.call(x.stub, d, {});
+    return { code: x.antworten.at(-1)[0], j: x.antworten.at(-1)[1] };
+  } });
+  for (let i = 0; i < 8; i++) { b.w.ereignis(...ziel('deck/1/sprung_plus')); await new Promise((r) => setTimeout(r, 5)); }
+  await new Promise((r) => setTimeout(r, 400));
+  assert.equal(x.gesendet.reduce((s, [, f]) => s + f.delta_beats, 0), 32);
+  assert.ok(x.gesendet.length <= 2, `${x.gesendet.length} commands`);
+  assert.deepEqual(b.w.zaehler(), { ausgefuehrt: 8, abgelehnt: 0, ohne_wirkung: 0 });
+});
+
+const offen = () => aufbau({ antwort: (art, d, frei) => new Promise((ok) => frei.push((j = { ok: true }) => ok({ code: 200, j }))) });
+
+test('waiting presses of both directions add up; presses that cancel each other send nothing', async () => {
+  const x = offen();
+  for (const z of ['plus', 'plus', 'plus', 'minus']) { x.w.ereignis(...ziel(`deck/1/sprung_${z}`)); await still(); }
+  x.frei[0]();
+  await still();
+  assert.deepEqual(x.aufrufe.map(([, d]) => d.delta), [4, 4]);
+  for (const z of ['plus', 'minus']) x.w.ereignis(...ziel(`deck/1/sprung_${z}`));
+  x.frei[1]();
+  await still();
+  assert.equal(x.aufrufe.length, 2);
+  assert.deepEqual(x.w.zaehler(), { ausgefuehrt: 6, abgelehnt: 0, ohne_wirkung: 0 });
+});
+
+test('a jump pressed after a loop key does not join a jump pressed before it', async () => {
+  const x = offen();
+  for (const z of ['sprung_plus', 'sprung_plus', 'loop', 'sprung_plus']) { x.w.ereignis(...ziel(`deck/1/${z}`)); await still(); }
+  for (let i = 0; i < 4; i++) { x.frei[i](); await still(); }
+  assert.deepEqual(x.aufrufe.map(([art, d]) => [art, d.delta ?? d.laenge]), [['sprung', 4], ['sprung', 4], ['loop', 4], ['sprung', 4]]);
+});
+
+test('an added-up jump the core refuses is carried out step by step as far as the track goes, the rest says why', async () => {
+  let left = 2;   // jumps of 4 beats left before the end of the track
+  const x = aufbau({ antwort: async (art, d) => {
+    const n = d.delta / 4;
+    if (n > left) return { code: 200, j: { ok: true, bewegt: false, abgelehnt: 'ausserhalb_bereich' } };
+    left -= n;
+    return { code: 200, j: { ok: true, bewegt: true } };
+  } });
+  for (let i = 0; i < 5; i++) x.w.ereignis(...ziel('deck/1/sprung_plus'));   // the first goes at once, four wait and add up
+  await still();
+  assert.deepEqual(x.aufrufe.map(([, d]) => d.delta), [4, 16, 4, 4]);
+  assert.deepEqual(x.w.zaehler(), { ausgefuehrt: 2, abgelehnt: 0, ohne_wirkung: 3 });
+  assert.deepEqual(x.log, [{ typ: 'lernziel_ohne_wirkung', ziel: 'deck/1/sprung_plus', grund: 'ausserhalb_bereich' }]);
+});
+
+test('at the end of the track a learned jump is logged with the reason of the core', async () => {
+  const x = aufbau({ antwort: async () => ({ code: 200, j: { ok: true, bewegt: false, abgelehnt: 'ausserhalb_bereich' } }) });
+  x.w.ereignis(...ziel('deck/1/sprung_plus'));
+  await still();
+  assert.deepEqual(x.log, [{ typ: 'lernziel_ohne_wirkung', ziel: 'deck/1/sprung_plus', grund: 'ausserhalb_bereich' }]);
+});

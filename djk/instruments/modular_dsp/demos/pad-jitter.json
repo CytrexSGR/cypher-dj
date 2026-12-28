@@ -13,7 +13,8 @@
   "8": "Chorus",
   "9": "Jitter rate",
   "10": "Pitch depth",
-  "11": "Amp depth"
+  "11": "Amp depth",
+  "12": "Velocity"
  },
  "knoten": [
   {
@@ -268,6 +269,60 @@
   {
    "id": "jit_amp",
    "art": "mul"
+  },
+  {
+   "id": "vlaw_amt",
+   "art": "regler",
+   "nr": 12,
+   "min": 0,
+   "max": 1,
+   "vorgabe": 0
+  },
+  {
+   "id": "vlaw_a",
+   "art": "mul",
+   "b": -1.5359
+  },
+  {
+   "id": "vlaw_b",
+   "art": "add",
+   "b": 2.6932
+  },
+  {
+   "id": "vlaw_c",
+   "art": "mul"
+  },
+  {
+   "id": "vlaw_d",
+   "art": "add",
+   "b": 0.101630017
+  },
+  {
+   "id": "vlaw_raw",
+   "art": "mul"
+  },
+  {
+   "id": "vlaw_gain",
+   "art": "glatt",
+   "zeit": 0.0005
+  },
+  {
+   "id": "vlaw_off",
+   "art": "add",
+   "b": -1
+  },
+  {
+   "id": "vlaw_dev",
+   "art": "mul"
+  },
+  {
+   "id": "vlaw_eff",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "vlaw_mul1",
+   "art": "mul"
   }
  ],
  "kanten": [
@@ -384,7 +439,7 @@
    "nach": "vca.b"
   },
   {
-   "von": "vca.aus",
+   "von": "vlaw_mul1.aus",
    "nach": "pegel.a"
   },
   {
@@ -498,6 +553,69 @@
   {
    "von": "k_jdb.aus",
    "nach": "jit.db"
+  },
+  {
+   "von": "note.vel",
+   "nach": "vlaw_a.a"
+  },
+  {
+   "von": "vlaw_a.aus",
+   "nach": "vlaw_b.a"
+  },
+  {
+   "von": "note.vel",
+   "nach": "vlaw_c.a"
+  },
+  {
+   "von": "vlaw_b.aus",
+   "nach": "vlaw_c.b"
+  },
+  {
+   "von": "vlaw_c.aus",
+   "nach": "vlaw_d.a"
+  },
+  {
+   "von": "note.vel",
+   "nach": "vlaw_raw.a"
+  },
+  {
+   "von": "vlaw_d.aus",
+   "nach": "vlaw_raw.b"
+  },
+  {
+   "von": "vlaw_raw.aus",
+   "nach": "vlaw_gain.x"
+  },
+  {
+   "von": "note.erste",
+   "nach": "vlaw_gain.setzen"
+  },
+  {
+   "von": "vlaw_gain.aus",
+   "nach": "vlaw_off.a"
+  },
+  {
+   "von": "vlaw_off.aus",
+   "nach": "vlaw_dev.a"
+  },
+  {
+   "von": "vlaw_amt.aus",
+   "nach": "vlaw_dev.b"
+  },
+  {
+   "von": "vlaw_dev.aus",
+   "nach": "vlaw_eff.a"
+  },
+  {
+   "von": "vca.aus",
+   "nach": "vlaw_mul1.a"
+  },
+  {
+   "von": "vlaw_eff.aus",
+   "nach": "vlaw_mul1.b"
   }
- ]
+ ],
+ "anfang": {
+  "Velocity": 1
+ }
 }

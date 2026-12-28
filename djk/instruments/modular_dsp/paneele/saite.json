@@ -22,7 +22,8 @@
     { "id": "out", "title": "OUT", "cols": 3, "controls": [
       {"id": "o1", "type": "label", "span": 3, "text": "Limiter, ceiling -2 dB"},
       {"id": "o2", "type": "label", "span": 3, "text": "Level 2"},
-      {"id": "o3", "type": "label", "span": 3, "text": "4 voices"}
+      {"id": "o3", "type": "label", "span": 3, "text": "4 voices"},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k3"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"}
     ]}
   ]
 }

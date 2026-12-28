@@ -120,6 +120,7 @@ struct ErzFenster {
 
 struct ErzZaehler {  // Felder von /erz/quittung (§4.8) außer strom und sendung
   int32_t verworfen = 0, verworfen_anderes_muster = 0, eingefuegt = 0, zu_spaet = 0, ungehoert = 0;
+  int32_t voll = 0;   // events and CCs that found the stream's queue full (ERZ_SCHLANGE); not part of zu_spaet
 };
 
 // K2 Task 1.2: Kick-Auslöser eines block(): absolute Samples der gespielten Kit-Klänge mit duck = true

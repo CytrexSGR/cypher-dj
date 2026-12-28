@@ -125,7 +125,7 @@ int main() {
     w.erz.setze_strom(1, &kit);
     w.bis(3 * SPB);
     const auto z = w.erz.fenster(fenster(1, 0.0, 8.0, {{2.0, 36, 1, 1.0f}, {6.0, 36, 1, 1.0f}}), w.jetzt());
-    PRUEF(z.zu_spaet == 1 && z.eingefuegt == 1);
+    PRUEF(z.zu_spaet == 1 && z.eingefuegt == 1 && z.voll == 0);   // late is not queue full
     w.bis(8 * SPB);
     PRUEF(einsatz(w.aus_l, 0) == 6 * SPB);
   }
@@ -432,6 +432,23 @@ int main() {
     std::printf("F11 Fix B2: 20 Stimmen im Tausch, groesster Sprung %.5f (Grenze %.5f)\n", s, grenze);
     PRUEF(s <= grenze);
     PRUEF(w.aus_l[t + cdj::ERZ_AUSKLANG] == 0.0f && w.erz.ausklaenge() == 0);
+  }
+  {  // full queue: 17 windows of 64 future events into ERZ_SCHLANGE = 1024 places: 64 do not fit, counted as voll, not as late
+    Welt w;
+    w.erz.setze_strom(1, &kit);
+    int eingefuegt = 0, voll = 0, zu_spaet = 0;
+    for (int j = 0; j < 17; ++j) {
+      cdj::ErzFenster f = fenster(j, 100.0 + j, 101.0 + j, {});
+      for (int i = 0; i < cdj::ERZ_FENSTER_EV; ++i) f.ev[f.n++] = cdj::ErzEv{100.0 + j + i / 128.0, 36, 1, 1.0f};
+      const auto z = w.erz.fenster(f, w.jetzt());
+      eingefuegt += z.eingefuegt, voll += z.voll, zu_spaet += z.zu_spaet;
+    }
+    PRUEF(eingefuegt == cdj::ERZ_SCHLANGE && voll == 17 * cdj::ERZ_FENSTER_EV - cdj::ERZ_SCHLANGE && zu_spaet == 0);
+    PRUEF(w.erz.offen(1) == cdj::ERZ_SCHLANGE);
+    // a late event stays late while the queue is full
+    w.bis(3 * SPB);
+    const auto z = w.erz.fenster(fenster(99, 0.0, 8.0, {{2.0, 36, 1, 1.0f}}), w.jetzt());
+    PRUEF(z.zu_spaet == 1 && z.voll == 0);
   }
   PRUEF_ENDE();
 }

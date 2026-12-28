@@ -153,6 +153,9 @@ impl<const N: usize> Programm<N> {
         for s in self.gefaltet.iter().map(|g| g.aus).chain(self.kette.ausgaenge()) {
             self.slots[s][v] = self.slots[s][0];
         }
+        if self.ruht {
+            self.neutral_fest();
+        }
         self.nachholen(self.lanes.uhr - self.lanes.seit[v], v..v + 1, false);
         let platz = self.aktiv;
         self.tausche(v, platz);
@@ -165,6 +168,14 @@ impl<const N: usize> Programm<N> {
         while self.aktiv < self.stimmen {
             self.wecke(self.aktiv);
         }
+    }
+
+    /// Every voice is computed again, those at rest for a moment only: they have waited long enough before, so the next look (at most
+    /// `RASTER` samples away) parks each of them that still is silent.
+    pub(super) fn wecke_kurz(&mut self) {
+        let ab = self.aktiv;
+        self.wecke_alle();
+        self.lanes.ruhig[ab..self.stimmen].fill((RUHE_S * self.sr) as u32);
     }
 
     /// Two voices change lanes with everything that belongs to them.

@@ -86,6 +86,8 @@ const FAELLE = [
   [{ aktion: 'cue', platz: 1, muster: 3 }, 'POST', '/cue', { maschine: { platz: 1, muster: 3 } }],
   // the drum pattern tool: platz goes along only when something is written
   [{ aktion: 'from_audio', deck: 1, platz: 3 }, 'POST', '/pattern/from_audio', { deck: 1 }],
+  [{ aktion: 'notes_from_audio', deck: 1, platz: 3 }, 'POST', '/pattern/notes_from_audio', { deck: 1 }],
+  [{ aktion: 'notes_from_audio', live_module: 2, bars: 4, to: 'seq', platz: 3 }, 'POST', '/pattern/notes_from_audio', { module: 2, bars: 4, to: 'seq', place: 3 }],
   [{ aktion: 'from_audio', loop_track: 2, cell: 5, bars: 4, to: 'machine', platz: 3 }, 'POST', '/pattern/from_audio',
     { loop_track: 2, cell: 5, bars: 4, to: 'machine', place: 3 }],
   // GRAB: the audio of a place or the loop player as a break track

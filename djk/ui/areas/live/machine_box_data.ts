@@ -125,6 +125,7 @@ export function boxCommands(p: Projekt, platz: PlatzNr, box: Box, h: BoxHost): {
       run([{ befehl: 'spur_aendern', spur_id: id,
         geraet: { ...d, ...(rb ? { name: 'rb338' } : {}), parameter: { ...(d.parameter as Record<string, number> | undefined), ...knobs } } }]);
     }
+    // the graph's `anfang` knobs (Velocity) are not turned on here: the levels of a box were set without them; its author names the knob to use it
   }
   // strips: all at once; a stage or return that does not fit is left out field by field, the rest lands
   const strip = (target: KanalZiel, values: Record<string, unknown> | undefined, name: string): void => {

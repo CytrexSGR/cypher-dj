@@ -52,15 +52,19 @@ import tomllib
 from pathlib import Path
 
 import alles_verteilen
+import betroffen_suites
 import count_words_check
 import one_source_check
 import fast as schnell
+from betroffen_suites import (EIGENE_PROGRAMME, GUARD_TEST, LOOSE_LIST, MODULAR, TEST_NAME_RX, loose_tests, loose_wahl, modular_datei,  # noqa: F401
+                              paneel_datei, panel_tests, waechter_noetig)
 
 DJK = schnell.DJK
 REPO = schnell.REPO
 # test folder of the node packages -> suite name
 NODE_SUITE = {"hand": "hand", "conductor": "conductor", "cues": "cues", "cdj": "cdj", "loops": "loops", "sendung": "sendung", "player_cli": "player_cli",
-              "generator": "generator", "contract/mock_core": "mock_core", "tools": "tools-node"}
+              "generator": "generator", "contract/mock_core": "mock_core", "tools": "tools-node",
+              "net": "net"}
 PY_SUITES = {"tools", "workshop", "contract", "carla", "bibliothek", "sound", "starter", "key_energy", "start", "generator",
              "structure_suggestion", "testbench", "ablage", "inhalt", "hand_bruecke", "loops", "quellen", "vorbereitung", "third_party"}
 # The settings gate (djk/tools/einstellungen_pruefen.py) reads the registry, the building block registry, its schema and the machine path baseline, and its test compares the generated
@@ -107,9 +111,6 @@ def protected_presets(liste=None):
 EINSTELLUNGEN_QUELLEN = ("djk/start/",)
 LOCK_NAMEN = {"package.json", "package-lock.json", "requirements.txt", "Cargo.lock", "pnpm-lock.yaml", "yarn.lock", "pytest.ini", "conftest.py"}
 KERN_KOPF = (".h", ".hpp", ".hh", ".inl", ".cmake")
-# Programs with a CMake project of their own (cmake -S djk/<name>, ctest there; the suite carries the folder's name). Nothing of djk/core links them, so a CMake
-# change in them reaches only their own suite. Their sources and tests are chosen by path prefix (djk/previewer/laeufe holds measurement runs, not tests).
-EIGENE_PROGRAMME = ("djk/link/", "djk/previewer/", "djk/fallback/")
 # What the standalone programs take from the core (found by their CMake files and includes): changed path prefix -> suites. link builds core/src/osc.cpp and
 # clock.cpp and includes core/include; previewer and fallback include core/include. (The generated osc_addresses.h reaches link through the VERTRAG rows.)
 # link's guard kern_ohne_link also reads all of core/src, core/CMakeLists.txt and the page's .ts/.js sources, so those select link too
@@ -642,7 +643,7 @@ def suite_ordner(suite):
         if name == suite:
             return DJK / ordner
     if suite.startswith("py-"):
-        return DJK / ("hosts/carla" if suite == "py-carla" else suite[3:])
+        return DJK / {"py-carla": "hosts/carla", "py-modular_dsp": "instruments/modular_dsp", "py-loose": "."}.get(suite, suite[3:])
     return None
 
 
@@ -702,9 +703,10 @@ def ui_auch_neu_einordnen(auch):
     return neu
 
 
-def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
+def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None, ref=None):
     """-> (eskalation, suites, dateien, nichts). eskalation: list of reasons; suites: set; dateien: {suite: set of paths relative to the suite folder}.
-    zeilen_fn(rel) gives the changed lines of a test list (see git_zeilen); without it a changed test list escalates."""
+    zeilen_fn(rel) gives the changed lines of a test list (see git_zeilen); without it a changed test list escalates.
+    ref: the base of the change, which says which test files are new (waechter_noetig)."""
     if zeilen_fn:
         neu = []
         for rel in dateien:
@@ -727,6 +729,8 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
     alle_pfade = set(dateien)
     dateien = [r for r in dateien if r not in vertrag]
     abgeleitet, worte, extra_node, extra_py = [], [], {}, {}
+    if waechter_noetig(sorted(alle_pfade), ref):
+        extra_py.setdefault(schnell.DJK / "tools", set()).add(REPO / GUARD_TEST)
     if alle_pfade & protected_presets() or any(r.startswith(PROTECTED_LIST) for r in alle_pfade):
         suites.add("instruments")
         extra_node.setdefault(schnell.DJK / "ui", set()).add(REPO / PROTECTED_PAGE_TEST)
@@ -789,6 +793,16 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
             if not ts and rel not in zaehlwort_dokumente:
                 nichts.append(rel)
             dateien = [d for d in dateien if d != rel]
+    # modular_dsp tests run whole (under a minute): its builders, its data, and the factory presets they write. A data file or a preset that no test
+    # names still escalates as before (the whole gate runs the suite, too); check.py selects the suite and the panel tests for it directly.
+    if any(modular_datei(r) for r in alle_pfade):
+        suites.add("py-modular_dsp")
+    if any(loose_wahl(r) for r in alle_pfade):
+        suites.add("py-loose")
+    if any(paneel_datei(r) for r in alle_pfade):
+        extra_node.setdefault(schnell.DJK / "ui", set()).update(panel_tests())
+    if LOOSE_LIST in dateien:
+        dateien.remove(LOOSE_LIST)
     for rel in dateien:
         s = suite_von(rel)
         if s:
@@ -813,7 +827,7 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
                     gruende.append(f"{rel}: no suite covers this path")
     node, py, kern, luecken = auswahl_fn(dateien)
     for rel in luecken:
-        if not harmlos(rel, not (REPO / rel).exists()):
+        if not harmlos(rel, not (REPO / rel).exists()) and not (rel.startswith(MODULAR) and rel.endswith(".py")):
             gruende.append(f"{rel}: no test names it or imports it")
     if gruende:
         return gruende, set(), {}, []
@@ -892,7 +906,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     ref = schnell.basis(a.gegen)
     dateien = schnell.geaendert(ref)
-    gruende, suites, datei, nichts = plane(dateien, zeilen_fn=git_zeilen(ref), auswahl_fn=auswahl_schmal if a.schmal else auswahl_einstieg)
+    gruende, suites, datei, nichts = plane(dateien, zeilen_fn=git_zeilen(ref), auswahl_fn=auswahl_schmal if a.schmal else auswahl_einstieg, ref=ref)
     if gruende:
         print("ESKALATION " + "; ".join(gruende[:3]) + (f" (+{len(gruende) - 3} more)" if len(gruende) > 3 else ""))
         return 0

@@ -28,6 +28,7 @@
       {"id": "ahue", "type": "huelle", "span": 3, "label": "Amp envelope", "of": {"a": 0.002, "d": 0.25, "s": 0.7, "r": "release"}},
       {"id": "release", "type": "knob", "label": "Release", "bind": {"param": "k8"}, "format": "raw", "unit": "s", "default": 0.5},
       {"id": "drive", "type": "knob", "label": "Drive", "bind": {"param": "k7"}, "format": "db", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k9"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"},
       {"id": "an", "type": "label", "span": 3, "text": "A 2 ms, D 250 ms, S 70 % fixed"}
     ]}
   ]

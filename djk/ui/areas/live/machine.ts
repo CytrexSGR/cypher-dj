@@ -187,7 +187,7 @@ export class MaschinenBereich {
   private kette: Promise<unknown> = Promise.resolve();
   // recording takes per unit (machine_recording.ts); fed by every /uhr and every mirror change
   private readonly aufn = new MaschinenAufnahme({
-    schreibe: (pl, q, l, f) => this.schreibe(pl, q, l, f), maschineDa: (p, pl) => this.maschineDa(p, pl), projekt: () => this.zugang.offen()?.projekt,
+    schreibe: (pl, q, l, f, sl, an) => this.schreibe(pl, q, l, f, sl, an), maschineDa: (p, pl) => this.maschineDa(p, pl), projekt: () => this.zugang.offen()?.projekt,
     spiegel: (id) => this.spiegel.get(id), beatJetzt: () => this.beatJetzt(), verteile: (f) => this.ctx.verteile({ a: 'maschine', f }),
     pass: (pl, id, slot) => {
       const e = maschineAm(this.zugang.offen()?.projekt, pl), s = e?.spuren.find((x) => x.id === id);
@@ -598,7 +598,7 @@ export class MaschinenBereich {
     const a = await this.schreibe(platz, quelle, `Machine ${pultPlaceIds[platz - 1]}: new ${String(d.typ)}`,
       // ersetzen: the swap is ONE undo step; a module has no places, so its machine is cleared with maschine_leeren (platz_setzen is live-only)
       (p) => [...(ersetzen && maschineAm(p, platz) ? [imModul ? { befehl: 'maschine_leeren', platz } : { befehl: 'platz_setzen', platz, typ: 'leer' }] : []),
-        { befehl: 'maschine_neu', platz, typ: d.typ, spuren: d.spuren, ...(klaenge ? { klaenge } : {}) }]);
+        { befehl: 'maschine_neu', platz, typ: d.typ, spuren: d.spuren, ...(klaenge ? { klaenge } : {}) }], false, true);   // the devices are placed now: their `anfang` map applies
     // a full pool never stops the machine: what did not fit (a stage, the DELAY return) is listed, the strip makes it on demand
     const neu = (a.j as { projekt?: Projekt }).projekt, m = maschineAm(neu, platz);
     if (a.code === 200 && d.typ === 'rb338' && neu && m) {
@@ -641,7 +641,7 @@ export class MaschinenBereich {
 
   // a note diff in one cell (machine_notes.ts), copy and clear of patterns (machine_pattern_route.ts)
   private notenHost(): NotenHost {
-    return { schreibe: (pl, q, l, f, sl) => this.schreibe(pl, q, l, f, sl), maschineDa: (p, pl) => this.maschineDa(p, pl as PlatzNr), ki: (q) => this.ki(q),
+    return { schreibe: (pl, q, l, f, sl, an) => this.schreibe(pl, q, l, f, sl, an), maschineDa: (p, pl) => this.maschineDa(p, pl as PlatzNr), ki: (q) => this.ki(q),
       brauchLive: () => this.brauchLive() };
   }
   noten(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> { return notenRoute(d, this.notenHost(), quelle); }
@@ -895,7 +895,7 @@ export class MaschinenBereich {
   // One write in the queue: the commands are planned from the project as it is when the write's turn comes; rev_veraltet is retried once.
   // `schlank`: the answer carries `zellen` (the cells this write changed, see zellenAenderung) instead of the whole project (about 50 KB); the callers of
   // those routes hold the project stream already.
-  schreibe(platz: PlatzNr, quelle: Quelle, label: string, plane: (p: Projekt) => Record<string, unknown>[], schlank = false): Promise<Antwort> {
+  schreibe(platz: PlatzNr, quelle: Quelle, label: string, plane: (p: Projekt) => Record<string, unknown>[], schlank = false, anfang = false): Promise<Antwort> {
     const lauf = this.kette.then(async (): Promise<Antwort> => {
       for (let versuch = 0; ; versuch++) {
         const o = this.brauchLive();
@@ -906,7 +906,7 @@ export class MaschinenBereich {
             : { ok: true, rev: o.projekt.rev, projekt: o.projekt, gruppe_id: vorher } };
         }
         let a: Antwort;
-        try { a = await this.zugang.aendern({ rev: o.projekt.rev, label, befehle }, quelle); } catch (e) {
+        try { a = await this.zugang.aendern({ rev: o.projekt.rev, label, befehle, anfang }, quelle); } catch (e) {
           if (versuch === 0 && e instanceof ProjFehler && e.fehler === 'rev_veraltet') continue;
           throw e;
         }

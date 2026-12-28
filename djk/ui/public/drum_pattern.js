@@ -1,6 +1,7 @@
 // BEAT: read the drum pattern of what sounds here. The key of a deck and the entry "Drum pattern" of a loop cell open one small menu: how many bars,
 // and where the pattern goes: a place as groove machine, a place as SEQ deck, or the Strudel text into the clipboard. POST /pattern/from_audio does
 // the work (a few seconds); nothing is started.
+// NOTES: the same for the chords and melody there (POST /pattern/notes_from_audio): a muted pattern on a SEQ deck.
 import { el, melde, zustand } from './page_state.js';
 import { chipGruppe } from './bedien/chip.js';
 import { playerOfPlace, pultFixedPlaces, pultPlaceIds, pultPlaceNumbers } from './pult.js';
@@ -33,6 +34,17 @@ export function targetsOf(places, decks, type, project) {
   const usable = pultPlaceNumbers.filter((n) => !pultFixedPlaces.includes(n));
   return [...usable.filter((n) => has(places[n - 1])).map((n) => ({ place: n, has: true })),
     ...usable.filter(free).map((n) => ({ place: n, has: false }))];
+}
+
+const CHECK = 'Notes may be wrong or missing: check by ear.';
+/** The words for an answer about the notes of chords and melody. */
+export function notesText(r) {
+  if (r?.status !== 200 || !r.j?.ok) return `No notes: ${r?.j?.text ?? r?.j?.fehler ?? 'page server unreachable'}`;
+  const j = r.j;
+  if (j.empty) return 'No chords or melody found there.';
+  const head = `${j.count} note${j.count > 1 ? 's' : ''}, ${j.bars} bar${j.bars > 1 ? 's' : ''}`;
+  const where = j.written ? ` in the muted pattern “${j.written.pattern}” on the SEQ deck ${j.written.letter}` : '';
+  return `${head}${where}. ${CHECK}${j.key_warning ? ` ${j.key_warning}` : ''}`;
 }
 
 /** The words for an answer of the page server. */
@@ -70,9 +82,9 @@ export function closeBeatMenu() {
 }
 function outside(e) { if (open && !open.menu.contains(e.target) && !open.anchor.contains(e.target)) closeBeatMenu(); }
 
-async function post(body) {
+async function post(body, url = '/pattern/from_audio') {
   try {
-    const r = await fetch('/pattern/from_audio', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     return { status: r.status, j: await r.json().catch(() => ({})) };
   } catch (e) { return { status: 0, j: { fehler: `page server unreachable: ${e.message}` } }; }
 }
@@ -100,6 +112,17 @@ async function run(menu, source, to, place) {
       const copied = await copy(menu, r.j.strudel);
       if (copied) { melde(`${beatText(r)}. Strudel text copied.`); closeBeatMenu(); }
     }
+  } finally { busy = false; }
+}
+
+async function readNotes(source, place) {
+  if (busy) { melde('A pattern is being read already.'); return; }
+  busy = true;
+  closeBeatMenu();
+  melde('Reading the notes … (a few seconds)', false, true);
+  try {
+    const r = await post({ ...source, bars, to: 'seq', place }, '/pattern/notes_from_audio');
+    melde(notesText(r), !(r.status === 200 && r.j?.ok === true) || !!r.j?.empty || !!r.j?.key_warning);
   } finally { busy = false; }
 }
 
@@ -141,6 +164,55 @@ function key(text, title, press) {
   return b;
 }
 
+/** /lage note_pattern false: the page server has no note model; the stylesheet then hides every key that would read notes. */
+export function setNotesAvailable(available) {
+  const body = document.body ?? document.querySelector('body');
+  body.classList.toggle('no-note-pattern', !available);
+}
+
+/** /lage drum_pattern false: the page server has no drum model; the stylesheet then hides every key that would read a pattern. */
+export function setBeatAvailable(available) {
+  const body = document.body ?? document.querySelector('body');
+  body.classList.toggle('no-drum-pattern', !available);
+}
+
+// the Length row of both menus
+function lengthRow(menu) {
+  const length = chipGruppe([{ wert: 1, text: '1 bar' }, { wert: 2, text: '2 bars' }, { wert: 4, text: '4 bars' }],
+    { wert: bars, beiWahl: (v) => { bars = v; }, beschriftung: 'Length of the pattern', datenName: 'beatBars' });
+  row(menu, 'Length', [length.knoten]);
+}
+function show(menu, anchor) {
+  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBeatMenu(); });
+  const body = document.body ?? document.querySelector('body');
+  body.append(menu);
+  open = { menu, anchor };
+  place(menu, anchor);
+  globalThis.document?.addEventListener?.('pointerdown', outside, true);
+  return menu;
+}
+
+/** The NOTES menu under `anchor`: how many bars and which SEQ deck. A second press on the same key closes it. */
+export function openNotesMenu(anchor, source) {
+  const again = open?.anchor === anchor;
+  closeBeatMenu();
+  if (again) return null;
+  const menu = el('div', 'menue beat-menue notes-menue');
+  menu.setAttribute('role', 'menu');
+  lengthRow(menu);
+  const keys = targetsOf(zustand.plaetze, zustand.decks, 'seq', liveProject()).map(({ place: n, has }) => {
+    const letter = pultPlaceIds[n - 1];
+    const what = has ? `Add them as the next pattern of the SEQ deck on ${letter}` : `New SEQ deck on ${letter}`;
+    const b = key(letter, `${what}: chords and melody, muted. ${CHECK}`, () => readNotes(source, n));
+    b.dataset.notesTo = 'seq'; b.dataset.place = String(n);
+    if (has) b.classList.add('an');
+    return b;
+  });
+  row(menu, 'SEQ deck', keys.length ? keys : [el('span', 'dim', 'no free place')]);
+  menu.append(el('div', 'dim', CHECK));
+  return show(menu, anchor);
+}
+
 /** Opens the menu under `anchor` for a source: {deck} or {loop_track, cell} or {module}. A second press on the same key closes it. */
 export function openBeatMenu(anchor, source) {
   const again = open?.anchor === anchor;
@@ -148,9 +220,7 @@ export function openBeatMenu(anchor, source) {
   if (again) return null;
   const menu = el('div', 'menue beat-menue');
   menu.setAttribute('role', 'menu');
-  const length = chipGruppe([{ wert: 1, text: '1 bar' }, { wert: 2, text: '2 bars' }, { wert: 4, text: '4 bars' }],
-    { wert: bars, beiWahl: (v) => { bars = v; }, beschriftung: 'Length of the pattern', datenName: 'beatBars' });
-  row(menu, 'Length', [length.knoten]);
+  lengthRow(menu);
   for (const [to, title, word] of [['machine', 'Groove machine', 'machine'], ['seq', 'SEQ deck', 'SEQ deck']]) {
     const keys = targetsOf(zustand.plaetze, zustand.decks, to, liveProject()).map(({ place, has }) => {
       const letter = pultPlaceIds[place - 1];
@@ -175,13 +245,7 @@ export function openBeatMenu(anchor, source) {
   const text = key('Copy text', 'The pattern as Strudel code into the clipboard', () => run(menu, source, 'show'));
   text.dataset.beatTo = 'show';
   row(menu, 'Strudel', [text]);
-  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBeatMenu(); });
-  const body = document.body ?? document.querySelector('body');
-  body.append(menu);
-  open = { menu, anchor };
-  place(menu, anchor);
-  globalThis.document?.addEventListener?.('pointerdown', outside, true);
-  return menu;
+  return show(menu, anchor);
 }
 
 // under the key, inside the window
@@ -202,6 +266,19 @@ export function beatKey(n) {
   b.addEventListener('click', () => {
     if (!(Number(zustand.decks[n]?.status) >= 1)) { melde('Load a track on this deck first.'); return; }
     openBeatMenu(b, { deck: n });
+  });
+  return b;
+}
+
+/** The NOTES key of deck n, beside BEAT. */
+export function notesKey(n) {
+  const b = el('button', 'tb tb-klein noteknopf', 'NOTES');
+  b.setAttribute('type', 'button');
+  b.dataset.notes = String(n);
+  b.title = `Read the chords and melody of this track (its loop, else from here) into a muted SEQ deck pattern. ${CHECK}`;
+  b.addEventListener('click', () => {
+    if (!(Number(zustand.decks[n]?.status) >= 1)) { melde('Load a track on this deck first.'); return; }
+    openNotesMenu(b, { deck: n });
   });
   return b;
 }

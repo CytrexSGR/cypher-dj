@@ -29,7 +29,7 @@ QUELLE="${QUELLE:-$(ls ~/.cache/cypherdj*/arr/audio/b3f393fcf7b9dcf7a1532c0bb77d
 [ -x "$KERN" ] || { echo "KERN nicht ausführbar: $KERN" >&2; exit 4; }
 if [ "$MODUS" = mit ]; then
   [ -x "$PY" ] || { echo "PY nicht ausführbar: $PY" >&2; exit 4; }
-  (cd "$DJK/werkstatt" && CUDA_VISIBLE_DEVICES=0 nice -n 19 "$PY" -c "import werkstatt.stems") >/dev/null 2>&1 \
+  (cd "$DJK/workshop" && CUDA_VISIBLE_DEVICES=0 nice -n 19 "$PY" -c "import werkstatt.stems") >/dev/null 2>&1 \
     || { echo "import werkstatt.stems scheitert mit PY=$PY" >&2; exit 4; }
   [ -f "$QUELLE" ] || { echo "QUELLE fehlt" >&2; exit 4; }
   # 120 s Stereo float32 bei 48 kHz = 120*48000*8 Bytes (die Schleife trennt --f1 120*48000)
@@ -60,7 +60,7 @@ if [ "$MODUS" = mit ]; then
   ELTERN=$$
   (
     exec 9>&-
-    cd "$DJK/werkstatt" || exit 4
+    cd "$DJK/workshop" || exit 4
     ENDE=$(( $(date +%s) + MIN * 60 + 150 )); i=0; FEHLER=0
     while [ "$(date +%s)" -lt "$ENDE" ] && kill -0 "$ELTERN" 2>/dev/null; do
       i=$((i + 1))

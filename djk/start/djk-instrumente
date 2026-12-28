@@ -196,6 +196,9 @@ if [ "$STOPP" = 1 ]; then
 fi
 . "$HIER/placement.sh"   # SLICE: where the transient units of this script run (production slice or off the studio CPUs)
 placement_args "$I" || exit 2
+# pw-jack -p forces the whole node.group: the running studio's block size (start.env), else the setting
+. "$HIER/quantum.sh"
+QUANTUM=$(quantum_laufend "$XDG_RUNTIME_DIR/cypherdj$SFX/start.env" djk-instrumente) || exit 2
 aktiv "cypherdj-kern$SFX" || { echo "djk-instrumente: kern cypherdj-kern$SFX is not running (start the studio with djk-start${I:+ --instanz $I} --strudel)" >&2; exit 2; }
 # Die DJ-Instrumente hängen an den MIDI-Strömen des Kerns; die Produktions-Slots nicht (ihre Ports prüft die Kanten-Schleife)
 if [ "$ARR1$ARR2" = 00 ]; then
@@ -315,7 +318,7 @@ for g in $GRUPPEN; do
     systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U" -p Restart=always -p RestartSec=2 -p RestartPreventExitStatus=2 \
       -p PartOf=cypherdj.target "${HOME_ENV[@]}" "${GRAPH_ENV[@]}" "${PLUG_ENV[@]}" \
       --setenv=PIPEWIRE_PROPS="{ node.async = true node.group = cypherdj$SFX node.lock-quantum = true }" \
-      /usr/bin/pw-jack -p 256 /usr/bin/python3 "$DJK/hosts/carla/instrument_host.py" --name "$C" "${INSTR_ARGS[@]}" --status "$ST" \
+      /usr/bin/pw-jack -p "$QUANTUM" /usr/bin/python3 "$DJK/hosts/carla/instrument_host.py" --name "$C" "${INSTR_ARGS[@]}" --status "$ST" \
       --sock "/dev/shm/cypherdj$SFX/wirt-$G.sock" \
       || fehler "wirt $G: systemd-run failed" "$U"
     for _ in $(seq 60); do

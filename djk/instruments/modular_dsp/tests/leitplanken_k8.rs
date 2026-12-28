@@ -35,7 +35,8 @@ fn abweichung_nach(a: &[(f32, f32)], b: &[(f32, f32)], von: usize) -> f32 {
 
 #[test]
 fn knob_names_follow_the_convention() {
-    let namen = |g: &str| -> Vec<String> { uebersetze(g, SR).unwrap().regler_namen.iter().map(|(_, s)| s.clone()).collect() };
+    // without `Velocity`, the knob behind the eight (tests/velocity.rs)
+    let namen = |g: &str| -> Vec<String> { uebersetze(g, SR).unwrap().regler_namen.iter().map(|(_, s)| s.clone()).filter(|s| s != "Velocity").collect() };
     let kopf = ["Cutoff", "Resonance", "Env amount", "Attack", "Release"];
     assert_eq!(namen(PAD_HALL), [&kopf[..], &["Hall mix", "Sub", "Chorus"]].concat());
     assert_eq!(namen(PAD_ECHO), [&kopf[..], &["Echo mix", "Echo time", "Hall mix"]].concat());

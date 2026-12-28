@@ -1,0 +1,154 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-amp"
+ },
+ "title": "Amp",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "pre",
+    "tone"
+   ],
+   [
+    "power",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "pre",
+   "title": "PREAMP",
+   "cols": 2,
+   "schema": "fx-amp.pre",
+   "controls": [
+    {
+     "id": "gain",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.4
+    },
+    {
+     "id": "tight",
+     "type": "knob",
+     "label": "Tight",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "hz",
+     "default": 0.4
+    }
+   ]
+  },
+  {
+   "id": "tone",
+   "title": "TONE",
+   "cols": 3,
+   "schema": "fx-amp.tone",
+   "controls": [
+    {
+     "id": "bass",
+     "type": "knob",
+     "label": "Bass",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    },
+    {
+     "id": "middle",
+     "type": "knob",
+     "label": "Middle",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    },
+    {
+     "id": "treble",
+     "type": "knob",
+     "label": "Treble",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    }
+   ]
+  },
+  {
+   "id": "power",
+   "title": "POWER + CAB",
+   "cols": 3,
+   "schema": "fx-amp.power",
+   "controls": [
+    {
+     "id": "sag",
+     "type": "knob",
+     "label": "Sag",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "cabinet",
+     "type": "selector",
+     "label": "Cabinet",
+     "bind": {
+      "param": "k7"
+     },
+     "options": [
+      "Off",
+      "Small",
+      "Big"
+     ],
+     "default": 2,
+     "span": 2
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 2,
+   "schema": "fx-amp.outsec",
+   "controls": [
+    {
+     "id": "room",
+     "type": "knob",
+     "label": "Room",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.2
+    },
+    {
+     "id": "output",
+     "type": "knob",
+     "label": "Output",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    }
+   ]
+  }
+ ]
+}

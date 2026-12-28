@@ -1,7 +1,8 @@
 // Learn page targets: the forwarding. A learn entry whose target the page server owns is not run by the core; the core reports the press as
 // `/e/seitenziel` (fields ziel, wert, quelle, sample, beat). Here a press of a hot cue, loop or jump target is carried out through the deck
 // functions of the DJ page (same checks, same answers), as Andreas' hand: the Traktor way of the desk (`deck_page.py`), so both meet one behaviour.
-// Releases are ignored. A live recorder target (`aufnahme/<aktion>`, S6) goes to areas/lernziele/recording.ts, a drum rack knob (`strom/<n>/rack/<key>`, W1-F) to areas/rack/lernen.ts. Calls of one deck run one after the other (a promise chain per deck); nothing throws out of the event hook.
+// Releases are ignored. A live recorder target (`aufnahme/<aktion>`, S6) goes to areas/lernziele/recording.ts, a drum rack knob (`strom/<n>/rack/<key>`, W1-F) to areas/rack/lernen.ts. Calls of one deck run one after the other (a promise chain per deck); nothing throws out of the event hook. A jump answers only once the
+// core has run it on the beat grid, so jump presses that arrive meanwhile are added up into one following jump: none is lost and none waits a grid step of its own.
 import type { DeckBruecke } from '../../http/router.ts';
 import type { Slot } from '../../project/live.ts';
 import type { Stem } from '../../project/stems.ts';
@@ -65,11 +66,16 @@ export interface LernzielOptionen {
   plan?: () => { taste(): void } | undefined;
 }
 
-type Aktion = { deck: number; lauf: (b: DeckBruecke) => Promise<{ code: number; j: unknown }> };
+type Antwort = { code: number; j: unknown };
+type Aktion = { deck: number; lauf: (b: DeckBruecke) => Promise<Antwort> };
+type Sprung = { deck: number; lauf?: never; schritt: 1 | -1 };
+/** Jump presses of one deck that wait together: the net number of jumps and the target of every press. */
+type Wartend = { schritte: number; druecke: string[] };
 
 export class LernzielWeiterleitung {
   private readonly o: LernzielOptionen;
   private readonly kette = new Map<number, Promise<void>>();
+  private readonly wartend = new Map<number, Wartend>();   // per deck: the queued jump that a further jump press still joins
   private readonly geloggt = new Map<string, number>();
   private readonly griffZeit = new Map<string, number>();   // target -> time of its last blend value
   private readonly zahlen = { ausgefuehrt: 0, abgelehnt: 0, ohne_wirkung: 0 };
@@ -123,10 +129,45 @@ export class LernzielWeiterleitung {
     const ziel = f.ziel;
     const a = this.aktion(ziel);
     if (!a) { this.ohneWirkung(ziel); return; }
-    const vorher = this.kette.get(a.deck) ?? Promise.resolve();
-    const dran = vorher.then(() => this.ausfuehren(ziel, a, bruecke));
-    this.kette.set(a.deck, dran);
-    void dran.finally(() => { if (this.kette.get(a.deck) === dran) this.kette.delete(a.deck); });
+    if ('schritt' in a) { this.springe(ziel, a, bruecke); return; }
+    this.wartend.delete(a.deck);   // a jump pressed after this action stays behind it
+    this.anstellen(a.deck, () => this.ausfuehren(ziel, a, bruecke));
+  }
+
+  private anstellen(deck: number, lauf: () => Promise<void>): void {
+    const dran = (this.kette.get(deck) ?? Promise.resolve()).then(lauf);
+    this.kette.set(deck, dran);
+    void dran.finally(() => { if (this.kette.get(deck) === dran) this.kette.delete(deck); });
+  }
+
+  // A jump on a free deck goes at once; behind a running action it waits, and further jump presses join the one that waits.
+  private springe(ziel: string, a: Sprung, b: DeckBruecke): void {
+    const offen = this.wartend.get(a.deck);
+    if (offen) { offen.schritte += a.schritt; offen.druecke.push(ziel); return; }
+    const s: Wartend = { schritte: a.schritt, druecke: [ziel] };
+    if (this.kette.has(a.deck)) this.wartend.set(a.deck, s);
+    this.anstellen(a.deck, () => {
+      if (this.wartend.get(a.deck) === s) this.wartend.delete(a.deck);
+      return this.sprungLauf(a.deck, s, b);
+    });
+  }
+
+  private async sprungLauf(deck: number, s: Wartend, b: DeckBruecke): Promise<void> {
+    const weite = Math.abs(s.schritte), art = s.schritte > 0 ? 'plus' : 'minus';
+    const ziel = s.druecke.findLast((z) => z.endsWith(art)) ?? s.druecke[0]!;
+    this.zahlen.ausgefuehrt += s.druecke.length - weite;   // presses of both directions that cancel each other are carried out
+    if (weite === 0) return;
+    const lauf = (n: number) => (br: DeckBruecke) => br.sprung({ deck, delta: Math.sign(s.schritte) * n * SPRUNG_BEATS, raster: RASTER, quittung: true });
+    if (weite === 1) return this.ausfuehren(ziel, { deck, lauf: lauf(1) }, b);
+    // The core takes or refuses a jump as a whole: an added-up one that would leave the track is pressed again step by step, as far as it goes.
+    let r: Antwort;
+    try { r = await lauf(weite)(b); } catch (e) { this.fehler(ziel, e, weite); return; }
+    if (!ohneBewegung(r)) { this.verbuche(ziel, r, weite); return; }
+    for (let i = 0; i < weite; i++) {
+      try { r = await lauf(1)(b); } catch (e) { this.fehler(ziel, e, weite - i); return; }
+      if (ohneBewegung(r)) { this.verbuche(ziel, r, weite - i); return; }
+      this.verbuche(ziel, r, 1);
+    }
   }
 
   // `modul/desk/...` (dub desk and morph fader) and `modul/snap/...` (tweak and snap back). Press AND release go through: these keys hold. A press counts once.
@@ -261,7 +302,7 @@ export class LernzielWeiterleitung {
     else { this.zahlen.abgelehnt++; this.o.log({ typ: 'lernziel_abgelehnt', ziel, code: e.code, fehler: e.fehler }); }
   }
 
-  private aktion(ziel: string): Aktion | null {
+  private aktion(ziel: string): Aktion | Sprung | null {
     const e = LOOP_EDGE.exec(ziel);
     if (e) {
       const deck = pultContainerPlayer[(pultPlaceIds as readonly string[]).indexOf(e[1]!)]!;   // modul/<X>/loop_in: the deck on place X
@@ -280,29 +321,42 @@ export class LernzielWeiterleitung {
       } };
     }
     if (art === 'loop') return { deck, lauf: (br) => br.loop({ deck, laenge: br.loopLaeuft(deck) ? 0 : LOOP_BEATS, raster: RASTER }) };
-    return { deck, lauf: (br) => br.sprung({ deck, delta: art === 'sprung_plus' ? SPRUNG_BEATS : -SPRUNG_BEATS, raster: RASTER, quittung: true }) };
+    return { deck, schritt: art === 'sprung_plus' ? 1 : -1 };
   }
 
   private async ausfuehren(ziel: string, a: Aktion, b: DeckBruecke): Promise<void> {
     try {
-      const r = await a.lauf(b);
-      // A jump the bridge answers with bewegt:false (delta 0, or refused by the core at the receipt: quittung) is a target without effect, not a carried-out action.
-      if (r.code < 400 && (r.j as { bewegt?: unknown } | null)?.bewegt === false) this.ohneWirkung(ziel);
-      else if (r.code < 400) this.zahlen.ausgefuehrt++;
-      else this.zahlen.abgelehnt++;
-      if (r.code >= 400) this.o.log({ typ: 'lernziel_abgelehnt', ziel, code: r.code, fehler: (r.j as { fehler?: unknown } | null)?.fehler });
+      this.verbuche(ziel, await a.lauf(b), 1);
     } catch (e) {
-      this.zahlen.abgelehnt++;
-      this.o.log({ typ: 'lernziel_fehler', ziel, fehler: (e as Error)?.message ?? String(e) });
+      this.fehler(ziel, e, 1);
     }
   }
 
-  private ohneWirkung(ziel: string): void {
-    this.zahlen.ohne_wirkung++;
+  // The answer of the deck bridge, for `druecke` presses. A jump the bridge answers with bewegt:false (delta 0, or refused by the core at the receipt:
+  // quittung) is a target without effect, not a carried-out action; the refusal reason of the core goes into the log line.
+  private verbuche(ziel: string, r: Antwort, druecke: number): void {
+    const j = r.j as { fehler?: unknown; abgelehnt?: unknown } | null;
+    if (ohneBewegung(r)) this.ohneWirkung(ziel, j?.abgelehnt, druecke);
+    else if (r.code < 400) this.zahlen.ausgefuehrt += druecke;
+    else {
+      this.zahlen.abgelehnt += druecke;
+      this.o.log({ typ: 'lernziel_abgelehnt', ziel, code: r.code, fehler: j?.fehler });
+    }
+  }
+
+  private fehler(ziel: string, e: unknown, druecke: number): void {
+    this.zahlen.abgelehnt += druecke;
+    this.o.log({ typ: 'lernziel_fehler', ziel, fehler: (e as Error)?.message ?? String(e) });
+  }
+
+  private ohneWirkung(ziel: string, grund?: unknown, druecke = 1): void {
+    this.zahlen.ohne_wirkung += druecke;
     const jetzt = Date.now();
     const zuletzt = this.geloggt.get(ziel);
     if (zuletzt !== undefined && jetzt - zuletzt < LOG_PAUSE_MS) return;
     this.geloggt.set(ziel, jetzt);
-    this.o.log({ typ: 'lernziel_ohne_wirkung', ziel });
+    this.o.log({ typ: 'lernziel_ohne_wirkung', ziel, ...(typeof grund === 'string' ? { grund } : {}) });
   }
 }
+
+const ohneBewegung = (r: Antwort): boolean => r.code < 400 && (r.j as { bewegt?: unknown } | null)?.bewegt === false;

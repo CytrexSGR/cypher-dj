@@ -383,7 +383,7 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
         const nur = Array.isArray(d.befehle) ? d.befehle.find((b) => NUR_SERVER.has((b as { befehl?: unknown })?.befehl as string)) : undefined;
         if (nur !== undefined) throw new ProjFehler(403, 'nur_server',
           { text: `${(nur as { befehl: string }).befehl} is written by the wave routes only (POST /wave/anwenden)` });
-        return s.aendern(d, quelle);
+        return s.aendern({ ...d, anfang: true }, quelle);   // a gesture of the page or a tool: a device it places takes its graph's `anfang` map
       }, kurzeAntwort),
       // tracker view (task 9): GET /tracker/song, GET and POST /tracker/text (areas/proj/tracker_routes.ts)
       ...trackerRouten({ zugang, antworte, leseKoerper, quelle: () => ctx.quelle(), kurz: kurzeAntwort,

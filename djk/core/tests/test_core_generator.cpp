@@ -76,7 +76,7 @@ static void lauf(const std::string& ab, bool mit_ereignissen, std::vector<int64_
   *quittungen = (int)q.size();
   if (q.size() == 1 && mit_ereignissen) {
     PRUEF(q[0].zeiger == f && q[0].deck == 1 && q[0].fassung == 7);
-    PRUEF(q[0].erz_zahl[2] == 2 && q[0].erz_zahl[3] == 0 && q[0].erz_zahl[4] == 0);  // eingefuegt, zu_spaet, ungehoert
+    PRUEF(q[0].erz_zahl[2] == 2 && q[0].erz_zahl[3] == 0 && q[0].erz_zahl[4] == 0 && q[0].erz_zahl[5] == 0);  // eingefuegt, zu_spaet, ungehoert, voll
   }
   delete f;
   *pegel_erz = -999.0f;

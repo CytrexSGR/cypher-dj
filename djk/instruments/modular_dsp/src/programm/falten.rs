@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Gefaltet {
     pub(super) aus: usize,
-    nr: usize,
+    pub(super) nr: usize,
     min: f32,
     max: f32,
     log: bool,
@@ -351,6 +351,7 @@ impl<const N: usize> Programm<N> {
         self.falten = an;
         // off: the chain runs completely at the start of every sample (`sample_stereo`)
         if an { self.schreibe_alle_gefaltet(); }
+        self.neutral_stellen();
     }
 
     /// Steps run per sample, counting the folded `regler` nodes when they are evaluated per sample (diagnostic for tests).

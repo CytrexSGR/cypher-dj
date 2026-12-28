@@ -29,8 +29,9 @@ Pick the skill that fits the request and follow it:
 - `djk-jam`: the human wants music that can become a song, played in a module with up to eight tracks and scenes ("jam with me", "build it up", "make a break").
 - `djk-production`: a track is to be built in the arrangement ("produce a track", "add a bass line", "mix it", "export").
 - `track-analysis`: a finished recording should become loops, stems or cue points.
+- `session-to-track`: the human has heard a version of a track and says what is wrong with it ("boring", "a mess", "the drop does not hit"), or a session is to become a finished track. Open it before you change anything.
 
-Those four tell you how to work the studio. **What to play** is in `djk-craft`: cards for genres, rhythm, bass, harmony,
+Those five tell you how to work the studio. **What to play** is in `djk-craft`: cards for genres, rhythm, bass, harmony,
 sequences, arrangement, motion, sound and mix, each with a pattern that plays as it stands. Open it before the first note
 of a new piece and whenever the human names a genre, a feeling or a problem ("hypnotic", "deep", "stumbling", "boring",
 "muddy"). Read only the file the moment needs, but for a new piece always two: the genre card and the motion file.

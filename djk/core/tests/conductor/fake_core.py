@@ -133,7 +133,7 @@ class FakeKern:
         fenster = [w for a, _, w in elemente if a == "/erz/fenster"]
         ev = sum(1 for a, _, _ in elemente if a == "/erz/ev")
         if fenster:
-            self.an_alle("/erz/quittung", ",iiiiiii", [fenster[0][0], fenster[0][1], 0, 0, ev, 0, 0])
+            self.an_alle("/erz/quittung", ",iiiiiiii", [fenster[0][0], fenster[0][1], 0, 0, ev, 0, 0, 0])
 
     def block(self):
         n0 = self.sample

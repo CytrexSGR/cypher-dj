@@ -20,8 +20,9 @@ const beatsPerBar = (p: Row): number => {
   const t = Array.isArray(p.taktart) ? p.taktart : [4, 4];
   return (num(t[0]) * 4) / (num(t[1]) || 4);
 };
-// the clips of a track that can be heard: not of a muted track, not resting, not a muted audio clip
-const heard = (track: Row): Row[] => (track.mute === true ? [] : rows(track.clips).filter((c) => c.ruht !== true && c.stumm !== true));
+// the clips of a track that can be heard: not of a muted track, not resting, not a muted audio clip, not a note clip without a note
+const heard = (track: Row): Row[] => (track.mute === true ? [] : rows(track.clips).filter((c) => c.ruht !== true && c.stumm !== true
+  && !(Array.isArray(c.noten) && c.noten.length === 0)));
 
 /** End of the arrangement: the end of the last clip, in project beats. */
 export const arrangementEnd = (p: Row): number =>

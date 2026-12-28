@@ -50,12 +50,15 @@ export const nameKey = (file: string): string => file.normalize('NFC').toLowerCa
 const fileName = (p: string): string => p.slice(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1);
 const sizeKbOf = (file: string): number | null => { try { return fs.statSync(file).size / 1024; } catch { return null; } };
 
+// half a second for a length stored in whole seconds (nml/read.ts) and a little for the padding of an MP3, which the other program counts
+const CLOSE_S = 0.65;
+
 /** Does size and length fit? A changed size (tags written later) is accepted when the length agrees closely. */
 export function sameRecording(a: { sizeKb: number | null; durationS: number | null }, sizeKb: number | null, durationS: number | null): boolean {
   const diff = a.durationS !== null && durationS !== null ? Math.abs(a.durationS - durationS) : null;
   if (diff !== null && diff > 2) return false;
   if (a.sizeKb === null || sizeKb === null) return diff !== null;
-  return Math.abs(a.sizeKb - sizeKb) <= Math.max(2, a.sizeKb * 0.001) || (diff !== null && diff <= 0.5);
+  return Math.abs(a.sizeKb - sizeKb) <= Math.max(2, a.sizeKb * 0.001) || (diff !== null && diff <= CLOSE_S);
 }
 
 // `file` is the workshop's byte copy of the source inside the material folder ("original.mp3"), not the path the track came from.

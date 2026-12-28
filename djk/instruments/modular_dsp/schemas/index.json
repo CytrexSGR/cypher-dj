@@ -201,6 +201,10 @@
   "envelope": "envelope",
   "eq": "eq",
   "filter": "filter",
+  "fx-amp.outsec": "output",
+  "fx-amp.power": "dynamics",
+  "fx-amp.pre": "crush",
+  "fx-amp.tone": "eq",
   "fx-bandecho.echo": "echo",
   "fx-breite.stereo": "stereo",
   "fx-build-up.build": "echo",
@@ -586,6 +590,24 @@
   "vox_riser": "vox_riser"
  },
  "machines": {
+  "fx-amp": {
+   "pre": {
+    "schema": "fx-amp.pre",
+    "family": "crush"
+   },
+   "tone": {
+    "schema": "fx-amp.tone",
+    "family": "eq"
+   },
+   "power": {
+    "schema": "fx-amp.power",
+    "family": "dynamics"
+   },
+   "outsec": {
+    "schema": "fx-amp.outsec",
+    "family": "output"
+   }
+  },
   "fx-bandecho": {
    "echo": {
     "schema": "fx-bandecho.echo",

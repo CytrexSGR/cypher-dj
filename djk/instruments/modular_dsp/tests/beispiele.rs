@@ -22,11 +22,16 @@ fn akkord(j: &str, regler: &[(usize, f32)]) -> Vec<f32> {
     (0..48_000).map(|_| p.sample()).collect()
 }
 
+/// the knob numbers of a graph without `Velocity`, the last knob that the velocity law brought (tests/velocity.rs)
+fn own_knobs(p: &baukasten_dsp::Programm) -> Vec<usize> {
+    p.regler_namen.iter().filter(|(_, s)| s.as_str() != "Velocity").map(|(n, _)| *n).collect()
+}
+
 #[test]
 fn beide_laden_mit_namen_fuer_alle_regler() {
     for j in [PAD, PAD_HALL, PAD_ECHO, PAD_DYN, LEAD] {
         let p = lade(j);
-        assert_eq!(p.regler_namen.iter().map(|(n, _)| *n).collect::<Vec<_>>(), (1..=8).collect::<Vec<_>>(), "{}", p.name);
+        assert_eq!(own_knobs(&p), (1..=8).collect::<Vec<_>>(), "{}", p.name);
     }
     assert_eq!(lade(PAD).stimmen, 8);
     assert_eq!(lade(LEAD).stimmen, 1);
@@ -165,7 +170,7 @@ const FX_ROEHRE: &str = include_str!("../demos/fx-roehre.json");
 fn s8_roehre_lead_bounds_at_knob_ends() {
     let p = lade(ROEHRE_LEAD);
     assert_eq!(p.stimmen, 4);
-    assert_eq!(p.regler_namen.iter().map(|(n, _)| *n).collect::<Vec<_>>(), vec![1, 2]);
+    assert_eq!(own_knobs(&p), vec![1, 2]);
     let mut leer = lade(ROEHRE_LEAD);
     assert!((0..48_000).all(|_| leer.sample() == 0.0), "silent without a note");
     for (a, b) in [(0.0f32, 0.0f32), (0.0, 1.0), (1.0, 0.0), (1.0, 1.0), (0.5, 0.5)] {
@@ -266,7 +271,7 @@ fn snare_hit(knobs: &[(usize, f32)]) -> Vec<f32> {
 #[test]
 fn s9_gated_hall_snare_loads_is_silent_without_note_and_bounded_at_knob_ends() {
     let mut p = lade(SNARE);
-    assert_eq!(p.regler_namen.len(), 2);
+    assert_eq!(own_knobs(&p).len(), 2);
     assert!((0..48_000).all(|_| p.sample() == 0.0), "silent without a note");
     for k1 in [0.0f32, 1.0] {
         for k2 in [0.0f32, 1.0] {
@@ -442,7 +447,7 @@ fn rms_l(x: &[(f32, f32)]) -> f32 { rms(&x.iter().map(|v| v.0).collect::<Vec<_>>
 fn s10_sampler_fairlight_loads_names_knobs_and_needs_a_root() {
     let p = lade_sampler();
     assert_eq!(p.stimmen, 4);
-    assert_eq!(p.regler_namen.iter().map(|(n, _)| *n).collect::<Vec<_>>(), vec![1, 2, 3]);
+    assert_eq!(own_knobs(&p), vec![1, 2, 3]);
     assert!(matches!(uebersetze(SAMPLER_FAIRLIGHT, SR), Err(baukasten_dsp::Fehler::Datei { .. })), "no root, no file access");
     let mut leer = lade_sampler();
     assert!((0..48_000).all(|_| leer.sample() == 0.0), "silent without a note");

@@ -93,7 +93,7 @@ export async function midiImport(s: ProjSitzung, d: Koerper, quelle: 'andreas' |
   let r;
   try {
     r = await s.aendern({ rev, label: typeof d.label === 'string' && d.label.trim() ? d.label.slice(0, 200) : `MIDI import: ${name}`,
-      befehle: plan.befehle }, quelle);
+      befehle: plan.befehle, anfang: true }, quelle);   // new tracks with devices placed now: the velocities of the file count
   } catch (e) {
     if (baute) nimmGmKitZurueck();
     throw e;

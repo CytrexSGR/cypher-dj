@@ -33,7 +33,7 @@ import { maschineAm } from './machine_am.ts';
 type Quelle = 'andreas' | 'cypher';
 type Maschine = NonNullable<ReturnType<typeof maschineAm>>;
 export type KlangHost = {
-  schreibe(platz: PlatzNr, quelle: Quelle, label: string, plane: (p: Projekt) => Record<string, unknown>[], schlank?: boolean): Promise<Antwort>;
+  schreibe(platz: PlatzNr, quelle: Quelle, label: string, plane: (p: Projekt) => Record<string, unknown>[], schlank?: boolean, anfang?: boolean): Promise<Antwort>;
   maschineDa(p: Projekt, platz: PlatzNr): Maschine;
   brauchLive(): { projekt: Projekt };
   ki(quelle: Quelle): void;

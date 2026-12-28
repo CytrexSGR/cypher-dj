@@ -13,6 +13,7 @@ import { BK_STROEME, STROM_MIDI_ZIEL } from '../contract/streams.ts';
 import { WECHSEL_ABSTAND } from './src/planner.mjs';
 import { StromLauf } from './src/stream_run.mjs';
 import { NeustartRegel } from './src/generation.mjs';
+import { lossLines } from './src/quittung.mjs';
 import { PORT_BASIS, PORT_SCHRITT } from '../contract/ports.ts';
 
 const I = process.env.CYPHERDJ_INSTANZ ?? '';
@@ -87,8 +88,8 @@ sock.on('message', (buf) => {
     if (!neustartRegel.neustart(m.werte[0])) return;   // S17: the heartbeat repeat of the same generation changes nothing
     for (const l of laeufe.values()) l.neustart();
     wecke();
-  } else if (m.adresse === '/erz/quittung' && laeufe.has(m.werte[0]) && m.werte[5] > 0) {
-    laeufe.get(m.werte[0]).log(`shipment ${m.werte[1]}: ${m.werte[5]} events late or queue full`);
+  } else if (m.adresse === '/erz/quittung' && laeufe.has(m.werte[0])) {
+    for (const line of lossLines(m.werte)) laeufe.get(m.werte[0]).log(line);
   }
 });
 

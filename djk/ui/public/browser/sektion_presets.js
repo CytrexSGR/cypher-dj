@@ -2,7 +2,7 @@
 // IMPORT PRESET, and the save form folded behind SAVE AS PRESET. Routes of the sibling plan answer 404 in older builds: that disables only the key.
 import { baueAbschnitt } from './abschnitt.js';
 import { bestaetige } from '../dock/bestaetigen.js';
-import { PresetPanel, registerId, presetId, filtere } from '../presets.js';
+import { PresetPanel, registerId, presetId, filtere as filterPresets } from '../presets.js';
 import { oeffneHoerbank } from './hoerbank.js';
 import { benchIds, newDrafts } from './hoerbank_logic.js';
 import { baueZucht } from './zucht.js';
@@ -162,7 +162,7 @@ export function bauePresetsAbschnitt(host) {
     if (bankKnopf.disabled) return;
     bankKnopf.disabled = true;
     try {
-      const passend = (liste) => filtere(liste, panel.z.filter, panel.z.geraete ?? []).filter((x) => !x.fehler);
+      const passend = (liste) => filterPresets(liste, panel.z.filter, panel.z.geraete ?? []).filter((x) => !x.fehler);
       const laeuft = (await holen('/presets/hoerbank/stand')).j?.aktiv === true;
       const neu = ungehoert.checked && !laeuft ? passend(await zaehleNeu()) : [];
       const ids = benchIds(passend(panel.z.liste ?? []).map((x) => registerId(presetId(x))).filter(Boolean), neu, ungehoert.checked);

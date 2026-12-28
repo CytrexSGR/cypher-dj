@@ -9,6 +9,7 @@
   "sections": [
     { "id": "exc", "title": "EXCITER", "cols": 3, "controls": [
       {"id": "bhue", "type": "huelle", "span": 3, "label": "Noise burst", "of": {"a": 0.001, "d": 0.02, "s": 0, "r": 0.01}},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k5"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"},
       {"id": "e1", "type": "label", "span": 3, "text": "White noise, one burst per note"}
     ]},
     { "id": "string", "title": "STRING", "cols": 4, "controls": [

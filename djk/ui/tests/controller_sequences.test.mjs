@@ -124,7 +124,7 @@ test('follow: a following place gets the factory instrument preset on the base, 
   await x.lern.ersetze(1, [{ pfad: 'erz/5/bk/9', kanal: 1, nr: 1 }]);   // place 1 does not follow: its own entry stays
   const vorher = x.mappings().length;
   const a = await x.fokus({ kanal: 'erz/5' });
-  assert.deepEqual(a.j.plaetze, [{ platz: 1, modell: 'lpd8', folgen: false, encoder_faktor: 1, preset: null }, { platz: 2, modell: 'lc3', folgen: true, encoder_faktor: 1, preset: 'werk:lc3/synth-poly' }]);
+  assert.deepEqual(a.j.plaetze, [{ platz: 1, modell: 'lpd8', folgen: false, encoder_faktor: 1, preset: null }, { platz: 2, modell: 'lc3', folgen: true, encoder_faktor: 1, endlos: true, preset: 'werk:lc3/synth-poly' }]);
   assert.deepEqual(x.ziele(2), ['erz/5/bk/45', 'erz/5/bk/52']);
   assert.deepEqual(x.lern.speicher.lies().zuordnungen.filter((z) => z.platz === 2).map((z) => [z.kanal, z.nr]).sort(), [[0, 13], [0, 14]]);
   assert.deepEqual(x.ziele(1), ['erz/5/bk/9']);

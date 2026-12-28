@@ -23,6 +23,10 @@
 //!    skipped tank would come back empty (or with an old tail) when the mix opens, which one hears; skipping only after the tail
 //!    has died away would need a silence test that is never true while a note plays. The cost of these two in a patch is not
 //!    in their mix knob anyway.
+//!  * knobs that came to a graph later (the keys of its `anfang` map, today `Velocity`): the steps that only serve such a knob
+//!    stand at 0 cost while the knob is exactly 0 (`neutral_plan` here, the switching in `programm/neutral.rs`). Which steps those
+//!    are is read off the step list: with the knob slot at 0, `mul` by 0 gives 0, `mul` by 1 and `add` of zeros pass their other
+//!    input on; what is then only read by such steps need not run.
 //!  * `adsr`: NOT skipped. The stage (attack, decay, sustain, release) depends on the gate history; a frozen envelope would be in
 //!    the wrong stage when it resumes, and its cost per sample is a few operations.
 //!  * `wavetable`: already takes the plain read when `pm` and `warp` are 0 (wavetable.rs); `stapel` 0 is the plain copy table.
@@ -37,6 +41,121 @@
 use crate::programm::{Quelle, Schritt};
 use crate::zweige::{ausgaenge, eingaenge};
 use std::collections::BTreeMap;
+
+/// What a step does while the late knob stands at 0.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Tat {
+    /// computes as always
+    Lauf,
+    /// nothing: its output is a constant, or only steps that do not run read it. Holds how many such steps follow each other
+    /// from here, so a run is left in one jump
+    Ruht(usize),
+    /// its output is its input `q` unchanged: copied into the slot `aus`
+    Kopie(Quelle, usize),
+}
+
+/// What the knob makes of a slot while it stands at 0.
+#[derive(Clone, Copy)]
+enum Wert {
+    Fest(f32),
+    Gleich(Quelle),
+}
+
+/// The plan of a late knob whose folded `regler` slots are `knopf` (all with the value 0 at knob 0): per step what it does at 0,
+/// and the slots that hold a constant then. `None` when no step would stand still. Only values that follow from the knob count: a
+/// constant of the graph alone is left as it is computed. `verzoegert` are the slots a delayed edge reads: their steps keep running.
+pub fn neutral_plan<const N: usize>(schritte: &[Schritt<N>], knopf: &[usize], verzoegert: &[usize]) -> Option<(Vec<Tat>, Vec<(usize, f32)>)> {
+    let ein: Vec<Vec<Quelle>> = schritte.iter().map(eingaenge).collect();
+    let aus: Vec<Vec<usize>> = schritte.iter().map(ausgaenge).collect();
+    let mut wert: BTreeMap<usize, Wert> = knopf.iter().map(|&s| (s, Wert::Fest(0.0))).collect();
+    let mut tat = vec![Tat::Lauf; schritte.len()];
+    let mut fest = Vec::new();
+    for (i, st) in schritte.iter().enumerate() {
+        // an input as the knob leaves it, and whether that follows from the knob
+        let lies = |q: Quelle, wert: &BTreeMap<usize, Wert>| match q {
+            Quelle::Fest(w) => (Wert::Fest(w), false),
+            Quelle::Slot(s) => wert.get(&s).map_or((Wert::Gleich(q), false), |w| (*w, true)),
+            Quelle::Vorher(_) => (Wert::Gleich(q), false),
+        };
+        let (neu, a) = match *st {
+            Schritt::Mul { a, b, aus } => {
+                let ((x, fx), (y, fy)) = (lies(a, &wert), lies(b, &wert));
+                let neu = match (x, y) {
+                    (Wert::Fest(x), _) if fx && x == 0.0 => Some(Wert::Fest(0.0)),
+                    (_, Wert::Fest(y)) if fy && y == 0.0 => Some(Wert::Fest(0.0)),
+                    (Wert::Fest(x), Wert::Fest(y)) if fx || fy => Some(Wert::Fest(x * y)),
+                    (Wert::Fest(x), q) if fx && x == 1.0 => Some(q),
+                    (q, Wert::Fest(y)) if fy && y == 1.0 => Some(q),
+                    _ => None,
+                };
+                (neu, aus)
+            }
+            Schritt::Add { a, b, c, d, aus } => {
+                let (mut summe, mut offen, mut vom_knopf) = (0.0f32, Vec::new(), false);
+                for q in [a, b, c, d] {
+                    let (w, f) = lies(q, &wert);
+                    vom_knopf |= f;
+                    match w {
+                        Wert::Fest(x) => summe += x,
+                        Wert::Gleich(q) => offen.push(q),
+                    }
+                }
+                let neu = match offen[..] {
+                    _ if !vom_knopf => None,
+                    [] => Some(Wert::Fest(summe)),
+                    [q] if summe == 0.0 => Some(Wert::Gleich(q)),
+                    _ => None,
+                };
+                (neu, aus)
+            }
+            _ => continue,
+        };
+        let Some(neu) = neu else { continue };
+        if verzoegert.contains(&a) {
+            continue;
+        }
+        wert.insert(a, neu);
+        match neu {
+            Wert::Fest(w) => {
+                tat[i] = Tat::Ruht(1);
+                fest.push((a, w));
+            }
+            Wert::Gleich(q) => tat[i] = Tat::Kopie(q, a),
+        }
+    }
+    // backwards: what only steps that do not compute read need not compute either (kinds whose state can start afresh)
+    for i in (0..schritte.len()).rev() {
+        let ruhbar = matches!(schritte[i], Schritt::Mul { .. } | Schritt::Add { .. } | Schritt::Glatt { .. } | Schritt::Svf { .. } | Schritt::Klemme { .. });
+        if !ruhbar && !matches!(tat[i], Tat::Kopie(..)) {
+            continue;
+        }
+        let liest = |q: &Quelle, s: usize| matches!(q, Quelle::Slot(x) | Quelle::Vorher(x) if *x == s);
+        let mut gelesen = false;
+        let gebraucht = aus[i].iter().any(|&s| {
+            verzoegert.contains(&s)
+                || (0..schritte.len()).any(|c| {
+                    let direkt = ein[c].iter().any(|q| liest(q, s));
+                    gelesen |= direkt;
+                    match tat[c] {
+                        Tat::Lauf => direkt,
+                        Tat::Ruht(_) => false,
+                        Tat::Kopie(q, _) => liest(&q, s),
+                    }
+                })
+        });
+        // a step nobody reads at all is not ours to stop
+        if !gebraucht && gelesen {
+            tat[i] = Tat::Ruht(1);
+        }
+    }
+    // a run of steps that stand still is left in one jump
+    for i in (0..tat.len().saturating_sub(1)).rev() {
+        if let (Tat::Ruht(_), Tat::Ruht(n)) = (tat[i], tat[i + 1]) {
+            tat[i] = Tat::Ruht(n + 1);
+        }
+    }
+    tat.iter().any(|t| *t != Tat::Lauf).then_some((tat, fest))
+}
 
 /// Finds, for every `chaos` step whose outputs are read only by `mul` steps, the factors that must all be 0 for the
 /// product to be 0, and writes them into the step (`betrag`). A factor made by a step that comes later in the list is

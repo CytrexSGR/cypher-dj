@@ -193,7 +193,7 @@ const PANEL_TRAEGT_STARTWERTE = ['fx-eq-pult', 'fx-eq-para', 'fx-eq-kerb', 'fx-z
   'fx-hall-stereoraum', 'fx-hall-typen', 'fx-drei-mikro', 'fx-hall-zerr', 'fx-hall-schimmer', 'fx-feder-physik',
   'fx-filter-chaos', 'fx-filter-motion', 'fx-pump', 'fx-rumble', 'fx-press', 'fx-mangler', 'fx-chord-resonator', 'fx-grain-cloud',
   'fx-build-up', 'fx-old-sampler', 'fx-talker', 'fx-exit',
-  'fx-level-keeper', 'fx-punch'];   // Mix at 100 %, and Punch's buttons rest at 0 while the 0.5 fill already reads them up
+  'fx-level-keeper', 'fx-punch', 'fx-amp'];   // Mix at 100 %, and Punch's buttons rest at 0 while the 0.5 fill already reads them up
 // where the plan's own knobs start: from this number on (and the Drift knob) the panel default must EQUAL the graph's vorgabe
 const ERWEITERT = { 'synth-mono': { ab: 33, extra: [32] }, 'synth-poly': { ab: 29, extra: [28] }, 'synth-neuro': { ab: 25, extra: [] } };
 
@@ -300,8 +300,11 @@ test('(c) POST /graph on the 53 graphs and the fixtures: one batch of /k/teil wi
     const teile = r.gesendet.slice(i + 1);
     assert.ok(teile.every((z) => z.adresse === '/k/teil'));
     const e = erwartet(n);
+    // a load without rows of its own is a fresh placement: the knobs of the graph's `anfang` map take their value from there
+    const g = JSON.parse(fs.readFileSync(path.join(ORDNER, `${n}.json`), 'utf8'));
+    for (const [nr, name] of Object.entries(g.regler_namen ?? {})) if (nr in e && g.anfang?.[name] !== undefined) e[nr] = g.anfang[name];
     const soll = Object.fromEntries(Object.entries(e).map(([nr, v]) => [`${kanal === 'erz/3' ? 'strom/3' : kanal}/bk/${nr}`, v]));
-    assert.deepEqual(zeilen(teile), soll, `${n}: rows = the graph's vorgabe for the knobs it defines`);
+    assert.deepEqual(zeilen(teile), soll, `${n}: rows = the graph's vorgabe for the knobs it defines, the anfang map over it`);
     assert.equal(teile.length, Object.keys(e).length, `${n}: one row per knob, once`);
     assert.ok(teile.every((z) => z.felder.dauer_beats === 0 && z.felder.politik === 1), `${n}: set at once, late means now`);
     letzteArt[a] = n;

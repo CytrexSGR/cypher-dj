@@ -83,6 +83,7 @@ Generated from djk/config/einstellungen.json, do not edit.
 
 | id | title | help | type | default | stored in | takes effect |
 |---|---|---|---|---|---|---|
+| leistung.quantum | Audio block size | Block size in samples (JACK quantum) of the audio core, fallback, plugin hosts, instruments and previewer; all of them must use the same one. 256 is 5.3 ms at 48 kHz; if a full set with all effects leaves gaps, 512 (10.7 ms) gives the core more time. | auswahl | `256` | `CYPHERDJ_QUANTUM` | studio restart |
 | leistung.kern_kerne | Cores for the audio core | Physical cores (with their SMT siblings) the audio core may use; all other cores go to the stem separation. Clamped to 1 .. cores-1. Has no effect while the core CPU list (CYPHERDJ_KERN_CPUS) is set: that list takes precedence. | ganzzahl | `4` | `CYPHERDJ_KERN_KERNE` | studio restart |
 | leistung.kern_cpus | Core CPU list | Explicit CPU list for the audio core; wins over the core count (setting leistung.kern_kerne, CYPHERDJ_KERN_KERNE): while it is set, changing the core count changes nothing. | text | unset | `CYPHERDJ_KERN_CPUS` | studio restart |
 | leistung.stems_cpus | Stems CPU list | Explicit CPU list for the stem separation; wins over the automatic choice. | text | unset | `CYPHERDJ_STEMS_CPUS` | studio restart |

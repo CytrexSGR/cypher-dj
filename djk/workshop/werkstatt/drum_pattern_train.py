@@ -1,8 +1,9 @@
 """Trains the network of werkstatt.drum_pattern and writes drum_pattern.npz. Run by hand when the sounds or the network change; the studio only
 reads the weights (in numpy).
 
-Training material: single hits of our own drum graphs (drums-909, drums-808, drum-synth, rendered offline with turned knobs), hits synthesized
-in numpy and, with --samples, hits of a local drum sample folder; each retuned at random, laid into random grooves with swing, with bass, pads
+Training material: single hits of our own drum graphs (GRAPHS and MORE_GRAPHS, rendered offline with turned knobs and as their factory
+presets set them), hits synthesized in numpy (two families), each coloured at random (envelope, room, tone, drive, coarse sampling) and, with
+--samples, hits of a local drum sample folder; each retuned at random, laid into random grooves with swing, with bass, pads
 and voice-like tones under them, then equalised, driven and reverberated at random. Toms, rims, crashes and percussion play too but carry no
 label: the network learns to leave them. A fifth of the sample kits (held_out) is never trained on, so the accuracy can be measured on them.
 
@@ -33,6 +34,16 @@ GRAPHS = {
     "drums-808": {"kick": [36, 35], "snare": [38, 40], "clap": [39], "hat": [42], "openhat": [46], "_other": [37, 41, 45, 48, 49, 56, 75]},
     "drum-synth": {"kick": [36], "snare": [38], "clap": [39], "hat": [42], "openhat": [46], "_other": [37, 41, 49]},
 }
+# Further drum graphs of this repository: (voice, graph, note, knob ranges that decide which voice the sound is). "_other" plays unlabelled.
+MORE_GRAPHS = [
+    ("kick", "kick-synth", 36, {}), ("kick", "recipes/drums-kick", 36, {}), ("snare", "recipes/drums-snare", 38, {}),
+    ("clap", "recipes/drums-clap", 39, {}), ("hat", "recipes/drums-hihat", 42, {2: (0.0, 0.3)}),
+    ("openhat", "recipes/drums-hihat", 46, {2: (0.6, 1.0)}), ("hat", "metall-hihat", 42, {}), ("openhat", "metall-hihat", 46, {}),
+    ("ride", "metall-ride", 51, {}), ("_other", "metall-crash", 49, {}), ("_other", "recipes/drums-cymbal", 49, {}),
+    ("_other", "recipes/percussion-conga", 60, {}), ("_other", "recipes/percussion-metallic", 60, {}),
+    ("_other", "recipes/percussion-rim", 60, {}), ("_other", "recipes/percussion-shaker", 60, {}),
+    ("_other", "recipes/percussion-tom", 45, {}),
+]
 LEVEL_KNOBS = {"k30", "k31", "k33", "k34", "k35", "k36", "k37", "k38", "k39"}
 CLIP_S = 4.0
 DILATIONS = (1, 2, 4, 8, 1, 1)
@@ -44,7 +55,7 @@ WIDTH = 48
 def knob_numbers(graph):
     """The knobs of a drum graph that shape a sound, from its front panel (none: the graph has no panel file)."""
     try:
-        panel = json.loads((ROOT / "instruments" / "modular_dsp" / "paneele" / f"{graph}.json").read_text())
+        panel = json.loads((ROOT / "instruments" / "modular_dsp" / "paneele" / f"{Path(graph).name}.json").read_text())
     except FileNotFoundError:
         return []
     found = [c["bind"]["param"] for s in panel["sections"] for c in s.get("controls", []) if "param" in c.get("bind", {})]
@@ -59,23 +70,49 @@ def read_wav_f32(path):
 
 def render_hit(program, graph, note, knobs, work):
     out = Path(work) / "hit.wav"
-    subprocess.run([str(program), str(ROOT / "instruments" / "modular_dsp" / "demos" / f"{graph}.json"), str(out), "--hits", f"{note}@0.01:1.0",
+    subprocess.run([str(program), str(graph_path(graph)), str(out), "--hits", f"{note}@0.01:1.0",
                     "--dauer", "2.0", "--off", "1.9", *[f"{n}={v:.3f}" for n, v in knobs.items()]], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
     return read_wav_f32(out)[int(0.01 * SR):]
 
 
-def graph_hits(program, rng, per_voice, work):
-    pool = {}
+def graph_path(graph):
+    return ROOT / "instruments" / "modular_dsp" / "demos" / f"{graph}.json"
+
+
+def graph_variants():
+    """(voice, graph, notes, knob ranges) of every drum sound the graphs of this repository are asked for."""
     for graph, voices in GRAPHS.items():
-        knobs_of = knob_numbers(graph)
         for voice, notes in voices.items():
-            for i in range(per_voice):
-                knobs = {} if i == 0 else {n: float(np.clip(rng.normal(0.5, 0.2), 0.05, 0.95)) for n in knobs_of}
-                x = render_hit(program, graph, int(rng.choice(notes)), knobs, work)
-                top = float(np.abs(x).max())
-                if top > 0.01:
-                    pool.setdefault(voice, []).append(x / top)
+            yield voice, graph, notes, {}
+    for voice, graph, note, base in MORE_GRAPHS:
+        yield voice, graph, [note], base
+
+
+def preset_knobs(graph):
+    """The knob settings of the factory presets of a graph."""
+    found = []
+    for path in sorted((ROOT / "ui" / "presets" / "factory" / "modular").glob(f"{Path(graph).name}-*.preset.json")):
+        values = json.loads(path.read_text())["werte"]
+        found.append({int(k[4:]): float(v) for k, v in values.items() if k.startswith("knob") and f"k{k[4:]}" not in LEVEL_KNOBS})
+    return found
+
+
+def graph_hits(program, rng, per_voice, work):
+    """Rendered hits per voice: the graph as it is, with turned knobs, and as its factory presets set it (also slightly off)."""
+    pool = {}
+    for voice, graph, notes, base in graph_variants():
+        knobs_of = knob_numbers(graph)
+        settings = [{}] + [{n: float(np.clip(rng.normal(0.5, 0.2), 0.05, 0.95)) for n in knobs_of} for _ in range(per_voice - 1)]
+        for preset in preset_knobs(graph):
+            settings += [preset, {n: float(np.clip(v + rng.normal(0, 0.1), 0.0, 1.0)) for n, v in preset.items()}]
+        for knobs in settings:
+            knobs = {**knobs, **{n: float(rng.uniform(*limits)) for n, limits in base.items()}}
+            x = render_hit(program, graph, int(rng.choice(notes)), knobs, work)
+            top = float(np.abs(x).max())
+            if top > 0.01:
+                sounding = np.flatnonzero(np.abs(x) > 0.001 * top)
+                pool.setdefault(voice, []).append(np.asarray(x[:sounding[-1] + 1] / top, np.float32))
     return pool
 
 
@@ -125,11 +162,14 @@ def sample_hits(folder, rng, per_voice):
     return pool
 
 
-def retune(x, rng):
+RINGING = {"openhat": 0.2, "ride": 0.5}      # their length is what names them: shortest decay (s) colouring may give them, never cut
+
+
+def retune(x, rng, voice=None):
     """The hit played faster or slower (up to four semitones), now and then cut shorter."""
     ratio = float(2 ** (rng.uniform(-4, 4) / 12))
     y = np.interp(np.arange(int(len(x) / ratio)) * ratio, np.arange(len(x)), x)
-    if rng.random() < 0.25 and len(y) > SR // 20:
+    if voice not in RINGING and rng.random() < 0.25 and len(y) > SR // 20:
         cut = int(rng.uniform(SR // 25, len(y)))
         fade = min(480, cut)
         y = y[:cut].copy()
@@ -149,8 +189,129 @@ def _norm(x):
     return (x / (np.abs(x).max() + 1e-9)).astype(np.float32)
 
 
+def _partials(n, freqs, amps, taus, rng):
+    """A sum of decaying sines."""
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for f, a, tau in zip(freqs, amps, taus):
+        x += a * np.sin(2 * np.pi * f * t + rng.uniform(0, 6.3)) * _env(n, tau)
+    return x
+
+
+MEMBRANE = np.array([1.0, 1.59, 2.14, 2.30, 2.65, 2.92, 3.16, 3.50])   # the modes of a drum head
+
+
+def modelled_hit(voice, rng):
+    """A second family of synthesized hits: struck heads and plates built from their modes, noise with its own envelope."""
+    u = rng.uniform
+    lu = lambda a, b: float(np.exp(u(np.log(a), np.log(b))))
+    noise = rng.standard_normal
+    if voice == "kick":
+        n = int(SR * lu(0.2, 1.2))
+        f0, tau = lu(38, 90), lu(0.03, 0.4)
+        bend = 1 + u(0, 1.5) * _env(n, lu(0.005, 0.04))
+        x = sum((1 if i == 0 else u(0, 0.4) / i) * np.sin(2 * np.pi * np.cumsum(f0 * r * bend) / SR) * _env(n, tau / r ** u(0.5, 2))
+                for i, r in enumerate(MEMBRANE[:int(rng.integers(1, 5))]))
+        x = x + u(0, 0.8) * _norm(_band(noise(n), lu(60, 400), lu(1500, 8000))) * _env(n, lu(0.002, 0.025))
+        return _norm(x * np.minimum(1, np.arange(n) / (lu(0.0002, 0.006) * SR)))
+    if voice == "snare":
+        n = int(SR * lu(0.2, 0.9))
+        f0, k = lu(140, 380), int(rng.integers(3, 9))
+        head = _norm(_partials(n, f0 * MEMBRANE[:k] * u(0.97, 1.03, k), u(0.2, 1, k) / np.arange(1, k + 1) ** 0.5,
+                               lu(0.02, 0.25) / MEMBRANE[:k], rng))
+        wires = _norm(_band(noise(n), lu(150, 2500), lu(5000, 18000), 1)) * _env(n, lu(0.02, 0.25))
+        wires *= np.minimum(1, np.arange(n) / (lu(0.0002, 0.008) * SR))
+        stick = _norm(_band(noise(n), 2000, 12000)) * _env(n, lu(0.001, 0.006))
+        return _norm(u(0.2, 1.0) * head + u(0.2, 1.2) * wires + u(0, 0.8) * stick)
+    if voice == "clap":
+        n = int(SR * lu(0.15, 0.8))
+        x = np.zeros(n)
+        lo, hi = lu(400, 1800), lu(3000, 14000)
+        for i in range(int(rng.integers(1, 8))):                                    # single hands, a few of them late
+            at = int(u(0, 0.03) * SR) if i else 0
+            x[at:] += u(0.3, 1) * _band(noise(n - at), lo * u(0.8, 1.25), hi) * _env(n - at, lu(0.002, 0.012))
+        return _norm(_norm(x) + u(0, 0.6) * _norm(_band(noise(n), lo, hi)) * _env(n, lu(0.02, 0.25)))
+    if voice in ("hat", "openhat", "ride"):
+        tau = lu(0.006, 0.06) if voice == "hat" else lu(0.1, 0.8) if voice == "openhat" else lu(0.4, 2.0)
+        n = int(SR * min(1.8, tau * 5 + 0.03))
+        k = int(rng.integers(30, 120))
+        low = lu(250, 900) if voice == "ride" else lu(600, 5000)
+        freqs = np.exp(u(np.log(low), np.log(17000), k))
+        plate = _norm(_partials(n, freqs, u(0.1, 1, k) * (freqs / 8000) ** u(-0.3, 1.0), tau * u(0.3, 1.4, k), rng))
+        wash = _norm(_band(noise(n), lu(1500, 9000), lu(11000, 20000), 1)) * _env(n, tau * u(0.5, 1.2))
+        x = u(0.2, 1) * plate + u(0, 1) * wash
+        if voice == "ride":                                                         # the tip of the stick, the bell
+            x = _norm(x) * u(0.2, 1) + u(0.2, 1.5) * _norm(_band(noise(n), 2500, 11000)) * _env(n, lu(0.002, 0.012))
+            bell = lu(500, 1800) * np.array([1, 1.48, 2.09, 2.83])
+            return _norm(x + u(0, 0.8) * _norm(_partials(n, bell, u(0.2, 1, 4), tau * u(0.3, 1, 4), rng)))
+        x = signal.sosfilt(signal.butter(2, lu(800, 8000), "highpass", fs=SR, output="sos"), x)
+        x = x * np.minimum(1, np.arange(n) / (lu(0.0001, 0.004) * SR))
+        if voice == "openhat":                                                      # the two plates chatter
+            x = x * (1 + u(0, 0.5) * np.sin(2 * np.pi * u(15, 60) * np.arange(n) / SR))
+        return _norm(x)
+    # not labelled: tom, shaker, block or bell, crash
+    kind = rng.integers(4)
+    n = int(SR * lu(0.2, 1.8))
+    if kind == 0:
+        f0 = lu(60, 320)
+        return _norm(_partials(n, f0 * MEMBRANE[:4], u(0.2, 1, 4) / np.arange(1, 5), lu(0.05, 0.4) / MEMBRANE[:4], rng)
+                     + u(0, 0.2) * _band(noise(n), 300, 6000) * _env(n, 0.01))
+    if kind == 1:                                                                    # a shaker swells, it does not start
+        x = _band(noise(n), lu(2500, 6000), lu(9000, 18000)) * _env(n, lu(0.02, 0.1))
+        return _norm(x * np.minimum(1, np.arange(n) / (u(0.015, 0.06) * SR)) ** 2)
+    if kind == 2:
+        f0 = lu(300, 2500)
+        return _norm(_partials(n, f0 * np.array([1, u(1.3, 1.9), u(2.3, 3.6)]), u(0.3, 1, 3), lu(0.005, 0.3) * u(0.5, 1, 3), rng))
+    k = int(rng.integers(40, 100))
+    freqs = np.exp(u(np.log(lu(200, 900)), np.log(16000), k))
+    metal = _norm(_partials(n, freqs, u(0.1, 1, k), lu(0.3, 1.5) * u(0.4, 1.3, k), rng))
+    return _norm(metal + u(0.3, 1.2) * _norm(_band(noise(n), 1000, 16000)) * _env(n, lu(0.2, 1.0)))
+
+
+def colour(x, rng, amount=1.0, voice=None):
+    """A hit as a recording of it could sound: another envelope, another tone, driven, coarse, in a room. amount scales how often each happens."""
+    u = rng.uniform
+    lu = lambda a, b: float(np.exp(u(np.log(a), np.log(b))))
+    some = lambda p: rng.random() < p * amount
+    y = np.array(x, np.float64)
+    if some(0.3):
+        y = y * _env(len(y), lu(RINGING.get(voice, 0.04), 1.0 + RINGING.get(voice, 0.0)))
+    if some(0.15):
+        attack = min(len(y), int(lu(0.0005, 0.006) * SR))
+        y[:attack] *= np.linspace(0, 1, attack)
+    if some(0.08 if voice == "hat" else 0.3):                                        # a room of its own (a long one would open a closed hat)
+        m = int(SR * u(0.03, 0.45))
+        ir = signal.sosfilt(signal.butter(1, lu(1500, 14000), "lowpass", fs=SR, output="sos"), rng.standard_normal(m) * _env(m, u(0.01, 0.15)))
+        wet = signal.fftconvolve(y, ir)
+        dry = np.pad(y, (0, len(wet) - len(y)))
+        y = dry + u(0.05, 0.6) * wet * (np.abs(dry).max() / (np.abs(wet).max() + 1e-9))
+    if some(0.6):                                                                    # tone
+        spec = np.fft.rfft(y)
+        f = np.fft.rfftfreq(len(y), 1 / SR)
+        points = np.array([30, 80, 180, 400, 900, 2000, 4500, 9000, 20000])
+        spec *= 10 ** (np.interp(np.log(f + 1), np.log(points), rng.normal(0, 6, len(points))) / 20)
+        if rng.random() < 0.3:
+            spec *= 1 / (1 + (f / lu(4000, 16000)) ** 6)
+        y = np.fft.irfft(spec, len(y))
+    y = y / (np.abs(y).max() + 1e-9)
+    if some(0.3):
+        drive = lu(1.0, 8.0)
+        y = np.tanh(drive * y) if rng.random() < 0.7 else np.clip(drive * y, -1, u(0.5, 1))
+    if some(0.15):                                                                   # pressed: the tail comes up
+        y = np.sign(y) * np.abs(y) ** u(0.5, 0.9)
+    if some(0.08):                                                                   # an old sampler
+        hold = int(rng.integers(2, 6))
+        bits = int(rng.integers(6, 13))
+        y = np.round(np.repeat(y[::hold], hold)[:len(y)] * 2 ** (bits - 1)) / 2 ** (bits - 1)
+    fade = min(240, len(y))
+    y[len(y) - fade:] *= np.linspace(1, 0, fade)
+    return _norm(y)
+
+
 def synth_hit(voice, rng):
     """One synthesized hit of a voice with random properties."""
+    if rng.random() < 0.6:
+        return modelled_hit(voice, rng)
     u = rng.uniform
     lu = lambda a, b: float(np.exp(u(np.log(a), np.log(b))))
     if voice == "kick":
@@ -313,7 +474,7 @@ def clip(pool, rng, tones):
     drums = np.zeros(n)
     times = {v: [] for v in dp.VOICES}
     present = {"kick": 0.95, "snare": 0.75, "clap": 0.35, "hat": 0.8, "openhat": 0.45, "ride": 0.25, "_other": 0.35}
-    chosen = {v: retune(pool[v][rng.integers(len(pool[v]))], rng) for v in present}
+    chosen = {v: colour(retune(pool[v][rng.integers(len(pool[v]))], rng, v), rng, 0.5, v) for v in present}
     levels = {v: 10 ** (rng.uniform(-14, 0) / 20) for v in present}
     steps = int(n / step)
     plan = {}
@@ -358,10 +519,10 @@ def labels(times, frames):
 
 
 # ---------- the network ----------
-def train(x, y, epochs, seed, device):
+def train(x, y, epochs, seed, device, threads):
     import torch
     torch.manual_seed(seed)
-    torch.set_num_threads(2)
+    torch.set_num_threads(threads)
     layers = []
     channels = 2 * dp.N_MEL
     for i, (k, d) in enumerate(zip(KERNELS, DILATIONS)):
@@ -501,9 +662,12 @@ def main(argv=None):
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--device", default="cpu", help="cpu or cuda (a few minutes, about 1 GB of graphics memory)")
     ap.add_argument("--hits-per-graph", type=int, default=16)
+    ap.add_argument("--colours-per-graph-hit", type=int, default=3)
+    ap.add_argument("--synth-per-voice", type=int, default=2000)
     ap.add_argument("--samples", help="a drum sample folder (Kick/, Snare/, Clap/, HiHat/, Cymbal/, ...)")
     ap.add_argument("--samples-per-voice", type=int, default=700)
     ap.add_argument("--workers", type=int, default=1, help="processes that make the material")
+    ap.add_argument("--threads", type=int, default=2, help="torch threads of the training")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", default=str(dp.MODEL))
     a = ap.parse_args(argv)
@@ -513,7 +677,8 @@ def main(argv=None):
     samples = sample_hits(a.samples, rng, a.samples_per_voice) if a.samples else {}
     for voice in (*dp.VOICES, "_other"):
         have = pool.setdefault(voice, [])
-        have += [synth_hit(voice, rng) for _ in range(max(250, 3 * len(have)))]
+        have += [colour(h, rng, voice=voice) for h in list(have) for _ in range(a.colours_per_graph_hit)]
+        have += [colour(synth_hit(voice, rng), rng, voice=voice) for _ in range(a.synth_per_voice)]
         real = samples.get(voice, [])
         have += real
         print(f"{voice}: {len(have)} hits, {len(real)} of them samples", flush=True)
@@ -528,7 +693,7 @@ def main(argv=None):
         x[i], y[i] = f, lab
         if i % 500 == 0:
             print(f"clip {i}", flush=True)
-    net = train(x, y, a.epochs, a.seed, a.device)
+    net = train(x, y, a.epochs, a.seed, a.device, a.threads)
     del x, y
     layers = export(net)
     threshold, offsets = calibrate(Path(a.out), layers, a.seed * 1_000_000 + a.clips, a.workers)

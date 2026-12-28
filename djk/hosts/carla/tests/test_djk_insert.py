@@ -7,6 +7,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 SKRIPT = Path(__file__).resolve().parents[3] / "start" / "djk-insert"
 from instance_choice import INST, busy_skip  # noqa: E402  (CYPHERDJ_TEST_INSTANZ or the first free letter, busy -> SKIP)
 KERN = f"cypherdj-kern-{INST}"
@@ -63,6 +65,7 @@ def _attrappen(tmp_path, host_modus="leer", kern_ports=True, h=1):
     (home / ".local/lib/cypherdj/vst3/Cypher EQ.vst3/Contents").mkdir(parents=True)
     env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", HOME=str(home), XDG_RUNTIME_DIR=str(tmp_path),
                DISPLAY=":1", XAUTHORITY="/run/user/1000/gdm/Xauthority", DJK_INSERT_WARTE="3")
+    env.pop("CYPHERDJ_QUANTUM", None)  # the default, not the caller's block size
     return env, log, home
 
 
@@ -114,6 +117,38 @@ def test_start_schreibt_vier_kanten_einmal_und_startet_die_unit_mit_echtem_home_
         assert r.returncode == 0, (r.stdout, r.stderr)
         assert len(_aufrufe(log)) == 1
         assert (shm / "kanten").read_text().splitlines() == kanten_soll(1)
+    finally:
+        shutil.rmtree(shm, ignore_errors=True)
+
+
+@pytest.mark.parametrize("umgebung, stand, soll", [
+    (None, None, "256"), ("512", None, "512"), ("1024", "MODID=\nQUANTUM=128\n", "128"), ("1024", "MODID=\n", "256")])
+def test_block_size_of_the_host_is_the_studios(tmp_path, umgebung, stand, soll):
+    """pw-jack -p forces the quantum of the whole node.group: the running studio's value (start.env) wins over the caller's
+    variable; a start.env without QUANTUM is from an older djk-start, which runs at 256."""
+    env, log, home = _attrappen(tmp_path)
+    if umgebung:
+        env["CYPHERDJ_QUANTUM"] = umgebung
+    if stand:
+        (tmp_path / f"cypherdj-{INST}").mkdir()
+        (tmp_path / f"cypherdj-{INST}" / "start.env").write_text(stand)
+    shm = _shm()
+    try:
+        r = _lauf(env, "start", "1", _vst3(home), "--instanz", INST)
+        assert r.returncode == 0, (r.stdout, r.stderr)
+        assert f"/usr/bin/pw-jack -p {soll} " in _aufrufe(log)[0], _aufrufe(log)
+    finally:
+        shutil.rmtree(shm, ignore_errors=True)
+
+
+def test_invalid_block_size_starts_nothing(tmp_path):
+    env, log, home = _attrappen(tmp_path)
+    env["CYPHERDJ_QUANTUM"] = "300"
+    shm = _shm()
+    try:
+        r = _lauf(env, "start", "1", _vst3(home), "--instanz", INST)
+        assert r.returncode == 2 and "CYPHERDJ_QUANTUM '300' invalid" in r.stderr, (r.returncode, r.stderr)
+        assert _aufrufe(log) == []
     finally:
         shutil.rmtree(shm, ignore_errors=True)
 

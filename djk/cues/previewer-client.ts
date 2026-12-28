@@ -10,6 +10,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import dgram from 'node:dgram';
 import { EventEmitter } from 'node:events';
 import { dekodiere, kodiere, type OscWert, vorhoererPort } from './osc.ts';
+import { studioQuantum } from './quantum.ts';
 
 export interface VorhoererOpt {
   bin: string; // Pfad zur Binärdatei djk/previewer/build/cypherdj-vorhoerer
@@ -19,7 +20,7 @@ export interface VorhoererOpt {
   name?: string; // --name: JACK-Namensbasis (Vorgabe cypherdj-vorhoerer; der Browser-Vorhörer heißt cypherdj-vorhoerer-mt)
   instanz?: string; // CYPHERDJ_INSTANZ für Kind + eigenen OSC-Port; Vorgabe process.env.CYPHERDJ_INSTANZ
   port?: number; // OSC-Port-Override, sonst aus instanz (47740 + 1000·k)
-  quantum?: number; // pw-jack -p, Vorgabe 256 wie docs/architecture/stand/vorhoerer.md „Starten“
+  quantum?: number; // pw-jack -p, Vorgabe: die Blockgröße des Studios (quantum.ts)
   log?: (z: Record<string, unknown>) => void;
 }
 
@@ -57,8 +58,8 @@ export class VorhoererKlient extends EventEmitter {
     const env: NodeJS.ProcessEnv = { ...process.env };
     if (this.opt.instanz !== undefined) env.CYPHERDJ_INSTANZ = this.opt.instanz;
     // pw-jack: der Vorhörer ist ein JACK-Client, läuft hier über PipeWires JACK-Kompatibilität (wie
-    // docs/architecture/stand/vorhoerer.md „Starten“: `pw-jack -p 256 …`).
-    this.proc = spawn('pw-jack', ['-p', String(this.opt.quantum ?? 256), ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    // docs/architecture/stand/vorhoerer.md „Starten“).
+    this.proc = spawn('pw-jack', ['-p', String(this.opt.quantum ?? studioQuantum(process.env, this.opt.instanz)), ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     this.proc.stdout?.on('data', (b: Buffer) => this.opt.log?.({ typ: 'vorhoerer_stdout', z: b.toString() }));
     this.proc.stderr?.on('data', (b: Buffer) => this.opt.log?.({ typ: 'vorhoerer_stderr', z: b.toString() }));
     let gestorben: string | null = null;

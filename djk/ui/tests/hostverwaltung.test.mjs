@@ -55,6 +55,19 @@ test('a host stage of class 5 of its bundle starts with spec @5, the project ide
   assert.equal(hostSpec(e.inserts()[0].plugin), e.spec);
 });
 
+test('the assumed round trip uses the block size of the studio (CYPHERDJ_QUANTUM, default 256), no constant of its own', (t) => {
+  const d = tmpOrdner(t, 'djk-host-q-');
+  const alt = { XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR, CYPHERDJ_QUANTUM: process.env.CYPHERDJ_QUANTUM };
+  t.after(() => { for (const [k, v] of Object.entries(alt)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+  process.env.XDG_RUNTIME_DIR = d;   // never the live studio's start.env
+  delete process.env.CYPHERDJ_QUANTUM;
+  const quantum = (zeiten) => { const v = new HostVerwaltung(hostAttrappe({ ordner: d }).abhaengig(), zeiten); v.halt(); return v.z.quantum; };
+  assert.equal(quantum(), 256);
+  process.env.CYPHERDJ_QUANTUM = '1024';
+  assert.equal(quantum(), 1024);
+  assert.equal(quantum({ quantum: 128 }), 128);
+});
+
 test('abgleich returns at once; a host start that sleeps 5 s does not hold it, lage says startet', async (t) => {
   const e = aufbau(t);
   e.A.startMs = 5000;

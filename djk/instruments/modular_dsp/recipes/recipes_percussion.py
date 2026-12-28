@@ -23,7 +23,7 @@ def percussion_tom(p):
     x = p.vca(x, p.env(0.0005, dec, 0, 0.4, id="env"))
     s = hall(p, mono(x), room, decay=0.5, groesse=15)
     s = komp(p, s, ratio=4, schwelle=-18)
-    ausgang(p, s, 1.0)
+    ausgang(p, p.velocity(s, dark=2000), 1.0)
 
 
 @rezept("percussion.shaker", "exact", None,
@@ -57,7 +57,7 @@ def percussion_conga(p):
     x = p.vca(x, p.env(0.0005, dec, 0, 0.15, id="env"))
     s = hall(p, mono(x), room, decay=0.4, groesse=10)
     s = komp(p, s, ratio=4, schwelle=-18)
-    ausgang(p, s, 1.0)
+    ausgang(p, p.velocity(s, dark=1200), 1.0)
 
 
 @rezept("percussion.rim", "exact", None,
@@ -73,6 +73,7 @@ def percussion_rim(p):
     fenv = p.env(0.0005, 1.19, 0, 0.1, id="fenv")
     x = p.ladder(p.mul(p.rauschen(id="noise"), 0.5, id="vor"), filter_env_cutoff(p, cut, fenv, amt), 1.0, id="filter")
     x = p.vca(x, p.env(0.0005, dec, 0, 0.01, id="env"))
+    x = p.velocity(x, dark=4000)
     s = hall(p, mono(x), room, decay=0.25, groesse=6)
     ausgang(p, s, 1.0)
 
@@ -96,4 +97,4 @@ def percussion_metallic(p):
     x = p.svf(x, 500, 0, aus="hp", id="eq_hp")
     s = hall(p, mono(x), room, decay=0.4, groesse=10)
     s = je_seite(p, s, lambda x, sd: p.saett(x, drive, id=f"drive{sd}"))
-    ausgang(p, s, 1.0)
+    ausgang(p, p.velocity(s, dark=2000), 1.0)

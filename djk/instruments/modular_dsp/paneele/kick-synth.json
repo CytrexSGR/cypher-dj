@@ -23,7 +23,8 @@
     ]},
     { "id": "out", "title": "OUT", "cols": 1, "controls": [
       {"id": "level", "type": "knob", "label": "Level", "bind": {"param": "k7"}, "format": "db", "default": 0.7},
-      {"id": "pol", "type": "selector", "label": "Polarity", "bind": {"param": "k8"}, "options": ["Normal", "Inverted"], "default": 0}
+      {"id": "pol", "type": "selector", "label": "Polarity", "bind": {"param": "k8"}, "options": ["Normal", "Inverted"], "default": 0},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k9"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"}
     ]}
   ]
 }

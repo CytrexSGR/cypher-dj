@@ -4,7 +4,7 @@ import { laengeFrames } from './wave.js';
 import { $, $$, BUCHSTABE, deckAnsicht, melde, zustand } from './page_state.js';
 import { exportTaste, holeJson } from './live_view.js';
 import { sichernTaste } from './deck_loop_sichern.js';
-import { beatKey } from './drum_pattern.js';
+import { beatKey, notesKey } from './drum_pattern.js';
 import { grabKey } from './grab.js';
 import { uhrKopf } from './loop_rec_view.js';
 import { holeAbschnitte, padTitel } from './deck_abschnitte.js';
@@ -207,6 +207,7 @@ export function bindeDeckBedienung(n, d) {
   loops.append(exportTaste(n));   // live modules task 4
   loops.append(sichernTaste(n, holeJson, melde));   // SAVE: the loop into the library (POST /deck/loop/sichern)
   loops.append(beatKey(n));   // BEAT: the drum pattern of the loop (or of 8 bars from here) into a machine, a SEQ deck or Strudel text
+  loops.append(notesKey(n));   // NOTES: its chords and melody into a muted SEQ deck pattern
   loops.append(grabKey(n));   // GRAB: 1, 2 or 4 bars of this deck as a break track in a groove box (POST /grab)
   bindeRoll(n, d);
   // Springen in der Übersicht: Klick → Quell-Beat, der Server rastet ein (stehend) bzw. hält die Phase (laufend)

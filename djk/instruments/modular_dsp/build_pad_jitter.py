@@ -4,19 +4,22 @@
 Pitch: every oscillator of the pad (saw, pulse, sub) reads the note frequency times `jit.ratio`, a 1/f drift of +-`Pitch depth` cents.
 Amplitude: the amplitude envelope is multiplied by `jit.gain`, a 1/f drift of +-`Amp depth` dB. Both curves are slow wander with small
 flutter on top, seeded and different for every voice, so the chord never sits perfectly still and no two voices drift in step.
-The knobs 1..8 are the ones of `juno-pad` (the pad family convention); knobs 9..11 are new.
+The knobs 1..8 are the ones of `juno-pad` (the pad family convention); knobs 9..11 are new. The knob `Velocity` of the
+velocity law (velocity_law.py) comes after them, so it is taken off the juno-pad first and put on again at the end.
 
 Run:  python3 build_pad_jitter.py   (writes demos/pad-jitter.json and paneele/pad-jitter.json, deterministic).
 """
 import json
 from pathlib import Path
 
+import build_velocity as bau_velocity
+
 HIER = Path(__file__).resolve().parent
 NAME = "pad-jitter"
 
 
 def graph():
-    g = json.loads((HIER / "demos" / "juno-pad.json").read_text())
+    g = bau_velocity.strip_graph(json.loads((HIER / "demos" / "juno-pad.json").read_text()))
     g["name"] = NAME
     g["regler_namen"].update({"9": "Jitter rate", "10": "Pitch depth", "11": "Amp depth"})
     g["knoten"] += [
@@ -40,11 +43,12 @@ def graph():
         {"von": "k_jrate.aus", "nach": "jit.rate"}, {"von": "k_jct.aus", "nach": "jit.ct"}, {"von": "k_jdb.aus", "nach": "jit.db"},
     ]
     g["kanten"] = kanten
-    return g
+    return bau_velocity.with_law(g, bau_velocity.STAGES["juno-pad"])[0]
 
 
 def paneel():
     p = json.loads((HIER / "paneele" / "juno-pad.json").read_text())
+    bau_velocity.panel_remove(p)
     p["geraet"]["graph"] = NAME
     p["title"] = "Jitter Pad"
     p["layout"]["rows"] = [["osc", "filter", "env", "fx", "jitter"]]
@@ -54,6 +58,7 @@ def paneel():
         {"id": "jd", "type": "knob", "label": "Amp depth", "bind": {"param": "k11"}, "format": "db", "default": 0.5},
         {"id": "jn", "type": "label", "span": 3, "text": "1/f drift per voice: slow wander, small flutter; Rate is the fastest part"},
     ]})
+    bau_velocity.panel_add(p, int(next(n for n, v in graph()["regler_namen"].items() if v == "Velocity")))
     return p
 
 

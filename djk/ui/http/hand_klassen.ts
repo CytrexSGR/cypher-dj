@@ -28,7 +28,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   // read
   lage: L, bestand: L, modul_stand: L, spuren: L, studio: L, loops: L, pegel: L, oszilloskop: L, hoeren: L,
   warte: L, graphen: L, graph_plaetze: L, graph_studio: L, bibliothek: L, anschluss: L, stoebern: L, klaenge: L, bestand_karte: L, sets: L, set_zeige: L,
-  proj_liste: L, module_suchen: L, proj_kits: L, proj_befehl: L, proj_lage: L, insert_info: L, proj_routing: L, proj_verlauf: L, proj_versionen: L, proj_kommentare: L,
+  proj_liste: L, module_suchen: L, proj_kits: L, proj_befehl: L, proj_lage: L, insert_info: L, proj_routing: L, proj_verlauf: L, proj_versionen: L, proj_kommentare: L, proj_count: L,
   proj_warp: L, proj_auto: L, geraete_lage: L, presets_suchen: L, presets_lesen: L, kollektionen: L, verwandt: L,
   deck_stems: L,
   // read, but sends a POST that only measures or resets a meter
@@ -61,7 +61,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   ohr: { ...S, aktionen: { lesen: L } },
   // the counter per voice: the reads (stand, set) are reads, the actions that move it are writes of the class the stream write has; plan counts only, but is
   // a POST on the same path, so a read token does not get it
-  gewissen: { ...S, aktionen: { stand: L, set: L } },
+  gewissen: { ...S, aktionen: { stand: L, set: L, sound: L } },
   // destructive: stops sound
   deck_stopp: stoppt('stops the deck, which silences the loop that is playing'),
   stille: stoppt('releases the generators and silences what plays'),

@@ -95,7 +95,11 @@ async function checkModular(s, id, preset) {
   fs.copyFileSync(graphFile(preset.graph), path.join(GRAPHS, `${preset.graph}.json`));   // as djk-start installs it
   const catalogue = await s.catalogue();
   assert.ok(catalogue[effect ? 'effekte' : 'instrumente'].some((e) => e.graph === preset.graph), `${id}: the studio does not offer ${preset.graph}`);
-  const knobs = knobsOf(graph, preset);
+  // a knob of the graph's `anfang` map (Velocity) that the preset does not carry is not the track's own either: applying the preset puts it back to
+  // its start value, on a track by dropping it and on a channel by sending it
+  const late = knobsOf(graph, preset).filter((n) => graph.anfang && graph.regler_namen[n] in graph.anfang && !(`knob${n}` in preset.werte));
+  const start = (n) => nodesOf(graph).find((k) => k.art === 'regler' && k.nr === n).vorgabe ?? 0.5;
+  const knobs = knobsOf(graph, preset).filter((n) => !late.includes(n));
   for (const n of knobs) assert.equal(typeof preset.werte[`knob${n}`], 'number', `${id}: knob ${n} is not in the preset`);
   const asKnobs = (of) => knobs.map((n) => [n, of(n)]);
   const wanted = asKnobs((n) => preset.werte[`knob${n}`]);
@@ -112,6 +116,7 @@ async function checkModular(s, id, preset) {
     assert.deepEqual(plan.uebersprungen, [], id);
     const device = run(p, plan).spuren[0].geraet;
     assert.deepEqual(asKnobs((n) => device.parameter[`k${n}`]), wanted, id);
+    for (const n of late) assert.equal(device.parameter[`k${n}`], undefined, `${id}: knob ${n} goes back to its start value`);
     assert.deepEqual(device.stifte, preset.stifte, `${id}: pins`);
     assert.deepEqual(device.modulation, preset.modulation, `${id}: modulation`);
   }
@@ -119,6 +124,7 @@ async function checkModular(s, id, preset) {
   const plan = await s.apply(id, { art: 'kanal', kanal: CHANNEL }, null, effect ? preset.graph : undefined);
   const sent = new Map(plan.anfragen.map((a) => [a.pfad, a.nach]));
   assert.deepEqual(asKnobs((n) => sent.get(`${CHANNEL}/bk/${n}`)), wanted, id);
+  for (const n of late) assert.equal(sent.get(`${CHANNEL}/bk/${n}`), start(n), `${id}: knob ${n} is sent at its start value`);
   // pins and a modulation list have no place on a channel, the plan says so; nothing else may be left out
   assert.deepEqual(plan.uebersprungen, ['stifte', 'modulation'].filter((k) => preset[k]), id);
 }

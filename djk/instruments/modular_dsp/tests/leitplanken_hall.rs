@@ -109,6 +109,13 @@ fn mit_mix_null_bitgleich_mit_pad_v2() {
     // S13: knob 6 of the hall variant is the Hall mix (it overrides the fixed node value), so it goes to 0 here; the pad
     // has PWM depth on knob 6, whose 0.5 position equals the value baked into the variant (0.4)
     b.setze_regler(6, 0.0);
+    // `Velocity` (the last knob) goes back to its start value: the two graphs carry different ceilings for a hard note (velocity_law.py)
+    for p in [&mut a, &mut b] {
+        let late: Vec<usize> = p.regler_namen.iter().filter(|(_, s)| s.as_str() == "Velocity").map(|(n, _)| *n).collect();
+        for nr in late {
+            p.setze_regler(nr, 0.0);
+        }
+    }
     for i in 0..48_000 {
         assert_eq!(a.sample_stereo(), b.sample_stereo(), "Sample {i}");
     }

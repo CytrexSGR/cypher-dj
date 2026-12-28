@@ -29,7 +29,13 @@ OK_TEST = 'use std::path::Path;\n#[test] fn t() { assert!(Path::new(env!("CARGO_
 def checkout(wurzel: Path, inhalt: str) -> Path:
     inst = wurzel / "djk" / "instruments"
     (inst / "tests").mkdir(parents=True)
-    (inst / "Cargo.toml").write_text('[package]\nname = "baukasten_dsp"\nversion = "0.1.0"\nedition = "2021"\n')
+    (inst / "Cargo.toml").write_text('[package]\nname = "baukasten_dsp"\nversion = "0.1.0"\nedition = "2021"\n[workspace]\nmembers = ["reverb_ffi"]\n')
+    ffi = inst / "reverb_ffi"   # the package of the third timing binary
+    (ffi / "tests").mkdir(parents=True)
+    (ffi / "src").mkdir()
+    (ffi / "Cargo.toml").write_text('[package]\nname = "hall_ffi"\nversion = "0.1.0"\nedition = "2021"\n')
+    (ffi / "src" / "lib.rs").write_text("")
+    (ffi / "tests" / "bk_block_budget.rs").write_text("#[test] fn t() {}\n")
     (inst / "src").mkdir()
     (inst / "src" / "lib.rs").write_text("")
     (inst / "marker").write_text(inhalt)

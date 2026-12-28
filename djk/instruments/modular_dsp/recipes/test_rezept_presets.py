@@ -2,6 +2,7 @@
 
     python3 -m pytest djk/instruments/modular_dsp/recipes/test_rezept_presets.py
 """
+import ast
 import json
 import pathlib
 import re
@@ -21,6 +22,9 @@ GRAPHEN = {p["datei"][:-5] for p in MANIFEST}
 # the presets the recipe builder owns: one (graph, name) per recipe in patches/recipes-patches.json. Other builders add more presets
 # on the same graphs (variants, genre sets), those are not recipe presets.
 EIGENE = {(e["graph"], e["name"]) for e in json.loads((MOD / "patches" / "recipes-patches.json").read_text())}
+
+# reworked by ear or levelled after the builder wrote them (the literal set in build_factory_presets.py, which runs on import)
+REWORKED = ast.literal_eval(re.search(r"^REWORKED = (\{.*?\})", (MOD / "build_factory_presets.py").read_text(), re.S | re.M).group(1))
 
 
 def rezept_presets():
@@ -50,10 +54,12 @@ def test_graph_is_a_recipe_file_and_keys_are_knobs_of_that_graph():
     for f, d in rezept_presets():
         graph = REZEPTE / (d["graph"] + ".json")
         assert graph.exists(), f.name
-        namen = json.loads(graph.read_text())["regler_namen"]
-        erlaubt = {f"knob{n}" for n in namen}
+        g = json.loads(graph.read_text())
+        erlaubt = {f"knob{n}" for n in g["regler_namen"]}
+        # a knob of the graph's `anfang` map (Velocity) may be left out: applying a preset puts it back to its start value
+        pflicht = {f"knob{n}" for n, name in g["regler_namen"].items() if name not in g.get("anfang", {})}
         assert d["werte"], f.name
-        assert set(d["werte"]) == erlaubt, f.name
+        assert pflicht <= set(d["werte"]) <= erlaubt, f.name
 
 
 def test_character_words_are_in_the_vocabulary_and_notiz_names_the_card():
@@ -99,7 +105,13 @@ def test_builder_leaves_every_preset_it_does_not_own_byte_identical(tmp_path):
     assert "synth-mono-evolving-lead.preset.json" not in namen
     # and the recipe presets are owned by it
     assert sum(1 for _, d in rezept_presets() if f"{d['graph']}" in GRAPHEN) == len(MANIFEST)
-    assert len([n for n in namen if n.split(".")[0] in {f.name.split(".")[0] for f, _ in rezept_presets()}]) >= len(MANIFEST)
+    recipes = {f.name.split(".")[0] for f, _ in rezept_presets()}
+    assert recipes - {n.split(".")[0] for n in namen} == recipes & REWORKED
+
+
+def test_every_reworked_preset_is_shipped():
+    """build_factory_presets.py leaves these alone; the shipped file is the only source."""
+    assert REWORKED and all((WERK / f"{s}.preset.json").exists() for s in REWORKED)
 
 
 def test_recipe_patch_builder_is_deterministic(tmp_path):

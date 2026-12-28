@@ -246,6 +246,10 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
       + 'bass_state ok | none | unsure | full and, if some were left out, bass_unclear; unsure = no bass was written because its notes are not certain, '
         + 'full = no free synth track was left for it). '
       + 'The answer holds counts and the Strudel text of the drum pattern; nothing is started. A few seconds; a mix is separated first) '
+    + 'notes_from_audio {deck | loop_track, cell | live_module, bars?, to?: show | seq, platz?} (the notes of the chords and melody there, from the stem '
+      + 'other: the first bars (1, 2 default, 4) of what from_audio would read. to: show (default, the notes as step, len, midi, vel) | seq (a new muted pattern '
+      + 'notes on the SEQ deck of platz, on fm-epiano). About one note in four is wrong or missing: tell the human to check by ear. key_warning = the notes '
+      + 'agree badly with the known key of the track; nothing is corrected) '
     + 'grab {platz | loop_player: 1, bars? 1 (default)|2|4, slices? 16 (default)|8, box?} (the AUDIO of what plays there, not its drum pattern: takes the '
       + 'next bars of that place or the loop player (1 bar from the next bar line, 2 and 4 from the next block of that length), before the fader, as a new break '
       + 'track in a groove box and starts that one track in time; box, else the box in front, else the earlier Grab box, else a new box on a free place; muted '
@@ -327,16 +331,16 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
     inputSchema: { type: 'object', required: ['aktion'], properties: {
       aktion: { type: 'string', enum: ['stand', 'neu', 'leeren', 'start', 'stopp', 'fill', 'raster', 'zelle', 'noten', 'muster', 'aufnahme', 'note',
         'aufnahme_zurueck', 'aufnahme_quant', 'aufnahme_nachquant', 'befehle', 'live', 'text', 'modul', 'ins_studio', 'boxen', 'werkboxen', 'verlauf', 'arrangement', 'kanal', 'zufall', 'mutiere',
-        'midi_hinaus', 'midi_herein', 'cue', 'from_audio', 'grab', 'klang', 'kit', 'life', 'keep', 'again', 'spur', 'satz', 'run', 'run_do'] },
+        'midi_hinaus', 'midi_herein', 'cue', 'from_audio', 'notes_from_audio', 'grab', 'klang', 'kit', 'life', 'keep', 'again', 'spur', 'satz', 'run', 'run_do'] },
       run: { type: 'object', description: 'run_do: {do: set|go|next|again|out|jump|keep, line?, parts?, end?, from?, ab?, at_bar?, index?, part?, append?}', additionalProperties: true },
       loop_player: { type: 'integer', enum: [0, 1], description: 'grab: 1 = take from the loop player instead of the place platz' },
       box: { type: 'integer', minimum: 1, maximum: MACHINE_PLACES, description: 'grab: the box it goes to (omit to let the studio choose)' },
-      deck: { type: 'integer', minimum: 1, maximum: 4, description: 'from_audio: the track deck to read' },
-      loop_track: { type: 'integer', minimum: 1, maximum: 8, description: 'from_audio: the loop player track of the cell to read' },
-      cell: { type: 'integer', minimum: 1, maximum: 8, description: 'from_audio: the loop player cell to read' },
-      live_module: { type: 'integer', minimum: 1, maximum: MACHINE_PLACES, description: 'from_audio: the place of the live module whose Drums stem to read' },
-      bars: { type: 'integer', enum: [1, 2, 4], description: 'from_audio: length of the pattern (default 2)' },
-      to: { type: 'string', enum: ['show', 'machine', 'seq'], description: 'from_audio: where the pattern goes (default show; machine and seq need platz)' },
+      deck: { type: 'integer', minimum: 1, maximum: 4, description: 'from_audio, notes_from_audio: the track deck to read' },
+      loop_track: { type: 'integer', minimum: 1, maximum: 8, description: 'from_audio, notes_from_audio: the loop player track of the cell to read' },
+      cell: { type: 'integer', minimum: 1, maximum: 8, description: 'from_audio, notes_from_audio: the loop player cell to read' },
+      live_module: { type: 'integer', minimum: 1, maximum: MACHINE_PLACES, description: 'from_audio, notes_from_audio: the place of the live module whose Drums stem (notes_from_audio: Other stem) to read' },
+      bars: { type: 'integer', enum: [1, 2, 4], description: 'from_audio, notes_from_audio: length of the pattern (default 2)' },
+      to: { type: 'string', enum: ['show', 'machine', 'seq'], description: 'from_audio, notes_from_audio: where the pattern goes (default show; machine and seq need platz; notes_from_audio: show or seq)' },
       geraet: { type: 'string', description: 'spur neu, tauschen: "rb338" or "bk:<graph>" (or factory instead)' },
       slices: { type: 'integer', enum: [0, 4, 8, 16, 32, 64], description: 'klang: cut the sound into slices (0 = one hit); spur with factory: 16 or 32' },
       satz: { type: 'string', description: 'satz: the id of a starting set (omit to list them)' },
@@ -492,6 +496,17 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
         if (r.code !== 200) return r;
         const { voices: _voices, ...kurz } = r.j as Json & { voices?: unknown };   // the Strudel text says the same, shorter
         return { code: 200, j: kurz };
+      }
+      if (p.aktion === 'notes_from_audio') {
+        const d: Json = {};
+        for (const k of ['deck', 'loop_track', 'cell', 'bars', 'to']) if (p[k] !== undefined) d[k] = p[k];
+        if (p.live_module !== undefined) d.module = p.live_module;
+        if (p.platz !== undefined && p.to !== undefined && p.to !== 'show') d.place = p.platz;
+        const r = await httpGrund('POST', '/pattern/notes_from_audio', d);
+        const j = r.j as Json & { notes?: unknown; written?: unknown };
+        if (r.code !== 200 || !j.written) return r;
+        const { notes: _notes, ...short } = j;                  // written: the pattern holds them
+        return { code: 200, j: short };
       }
       if (p.aktion === 'grab') {
         const d: Json = { place: p.loop_player === 1 ? MACHINE_PLACES + 1 : p.platz };   // the loop player is the place after the machine places

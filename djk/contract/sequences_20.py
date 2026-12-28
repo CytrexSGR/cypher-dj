@@ -347,7 +347,7 @@ def muster_ungehoert():
         msgs = [osc("/erz/fenster", strom, sendung, 66, 0, float(ab), float(ab + 8), 0)]
         msgs += [osc("/erz/ev", strom, muster, 100 * sendung + k, 36, float(ab + k), 0.25, 1.0) for k in range(n)]
         f.buendel(s, msgs, "erzeuger", "§4.8 Bündel: Fenster [n+1, n+3) Takte, 4 Ereignisse; t_send_us 0 (nur Diagnose)")
-        f.erwarte(s + MARGE, osc("/erz/quittung", strom, sendung, 0, 0, None, 0, ungehoert), "erzeuger", ab=s,
+        f.erwarte(s + MARGE, osc("/erz/quittung", strom, sendung, 0, 0, None, 0, ungehoert, 0), "erzeuger", ab=s,
                   herleitung=f"§4.8 I3c: {ungehoert} ungehoert (FORMAT.md Punkt 22 h: gezählt beim Einsetzen)")
         if ungehoert:
             f.erlaube(s, s + MARGE, osc("/e/invariante", "hoerschein", None, None, None, None), "invariante",

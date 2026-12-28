@@ -431,6 +431,7 @@ export async function projNoten(p: Json): Promise<{ code: number; j: Json }> {
   }
 }
 
+const LATE_TRIES = 5;   // a knob dropped as too late is sent at most this often
 // 1.16 rest U5: presets_anwenden. The server only COMPUTES the plan (POST /presets/anwenden changes nothing); this function sends it, with the
 // rules of check/b116_send.mjs sendePlan: weg 'proj' = ONE /proj/aendern {rev, label, befehle}; weg 'regler' = one /regler {pfad, nach, ab: jetzt}
 // per request in order, stopping at the first refusal; a refused plan sends nothing. Refusal of a /regler: HTTP >= 400 or a kern quittung with a
@@ -467,7 +468,9 @@ export async function presetsAnwenden(p: Json): Promise<{ code: number; j: Json 
     }
     for (let i = 0; i < anfragen.length; i++) {
       const a = anfragen[i];
-      const r = await http('POST', '/regler', { pfad: a.pfad, nach: a.nach, ab: 'jetzt' });
+      let r = await http('POST', '/regler', { pfad: a.pfad, nach: a.nach, ab: 'jetzt' });
+      // Status 4: the beat of "now" had passed when the command reached the kern (a busy moment). Nothing was set, so the knob is sent again: a preset must not stay half applied.
+      for (let n = 1; n < LATE_TRIES && r.code < 400 && (r.j.quittung as { status?: number } | null | undefined)?.status === 4; n++) r = await http('POST', '/regler', { pfad: a.pfad, nach: a.nach, ab: 'jetzt' });
       const q = r.j.quittung as { status: number; grund: string } | null | undefined;
       if (r.code >= 400 || (q && FEHL_STATUS.has(q.status))) {
         return { code: r.code >= 400 ? r.code : 409, j: { ...r.j, fehler: r.j.fehler ?? q?.grund ?? `http ${r.code}`,

@@ -106,7 +106,7 @@ import type { MLauf } from '../live/machine_run.ts';
 import { CueBereich } from '../cue/area.ts';
 import { CueCache } from '../cue/render.ts';
 import { cueCacheVorgabe } from '../../paths.ts';
-import { DrumPatternArea } from '../live/drum_pattern.ts';
+import { DrumPatternArea, drumWeights, noteWeights } from '../live/drum_pattern.ts';
 import { STANDARD_KIT } from '../../sampler/bar_kits.ts';
 import { LifeArea } from '../live/machine_life.ts';
 import { machineHand, plannedReplaced } from '../spur/machine_moves.ts';
@@ -437,6 +437,7 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   this.practice = practice;
   // the drum pattern tool: POST /pattern/from_audio (the pattern of a deck, a loop cell or a module's drums, into a drum box or a SEQ deck)
   this.router.melde(new DrumPatternArea(this.bereichKontext(), this.proj.zugang, { get python() { return jobs(); }, missing: this.workshopHint, cwd: REPO_PFADE.werkstatt, maschine: () => maschine, seq: () => live.seq,
+    weights: opt.drumWeights ?? drumWeights(REPO_PFADE.werkstatt), noteWeights: opt.noteWeights ?? noteWeights(REPO_PFADE.werkstatt),
     audioOf: (sha, hint) => this.proj.sitzung.quellePfadVon(sha, hint), kanalOffen: (k) => this.kanalGeoeffnet(k),
     deckLaeuft: (n) => { const st = this.deckStand(n); return st !== null && Number(st.z.status) >= 2; }, deckInput: (n) => this.deckPatternInput(n) }));
   // GRAB: POST /grab, a piece of what a place plays becomes a break track in a free box (areas/live/grab.ts)

@@ -41,8 +41,8 @@ fi
 PAR=${2:-4}; BAU=${3:-4}
 export CARGO_NET_OFFLINE=true
 # tests whose assertion is a time budget: they must not share the machine with the rest of the pass
-ZEIT=(kosten_je_stimme sechzehn_treffer_gleichzeitig_weit_unter_echtzeit)
-ZEIT_PAKET=baukasten_dsp; ZEIT_BINARIES=(drum_synth trommeln)   # where they live (modular_dsp/tests/drum_synth.rs, trommeln.rs)
+ZEIT=(kosten_je_stimme sechzehn_treffer_gleichzeitig_weit_unter_echtzeit no_graph_has_a_block_far_above_its_settled_cost)
+ZEIT_BINARIES=(baukasten_dsp/drum_synth baukasten_dsp/trommeln hall_ffi/bk_block_budget)   # package/test file they live in (modular_dsp/tests, reverb_ffi/tests)
 
 # CI only (im_container.sh sets CDJCI_CONTAINER=1; never on a developer's studio tree): give the tracked files of the workspace stable mtimes before cargo runs.
 # Cargo decides "dirty" by comparing source mtimes with its fingerprint, and a fresh checkout stamps every file with the checkout time, so every job rebuilt
@@ -126,7 +126,7 @@ PY
 [ -n "$JOBS_LISTE" ] || { echo "alles_cargo: the build named no test executable" >&2; exit 1; }
 ZEIT_LAUF=()   # the executables of the timing tests, found by package and name
 while IFS='|' read -r i pk n d exe; do
-  for b in "${ZEIT_BINARIES[@]}"; do [ "$pk" = "$ZEIT_PAKET" ] && [ "$n" = "$b" ] && ZEIT_LAUF+=("$d|$exe"); done
+  for b in "${ZEIT_BINARIES[@]}"; do [ "$pk/$n" = "$b" ] && ZEIT_LAUF+=("$d|$exe"); done
 done <<< "$JOBS_LISTE"
 [ "${#ZEIT_LAUF[@]}" = "${#ZEIT_BINARIES[@]}" ] || { echo "alles_cargo: the timing test binaries (${ZEIT_BINARIES[*]}) were not built" >&2; exit 1; }
 

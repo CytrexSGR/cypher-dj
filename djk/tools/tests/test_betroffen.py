@@ -1,6 +1,7 @@
 """betroffen.py: which suites a change touches, and when it escalates to the whole gate."""
 import os
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import alles_verteilen as av  # noqa: E402
@@ -481,7 +482,10 @@ def test_a_change_in_link_previewer_or_fallback_selects_that_suite_and_nothing_w
         for rel in (f"djk/{ordner}/src/x.cpp", f"djk/{ordner}/tests/y.c", f"djk/{ordner}/CMakeLists.txt"):
             g, suites, dateien, _ = plan(rel)
             fence = rel.endswith(".cpp")   # a product source of fallback (area fallback), link or previewer (area other) is scanned by the fence
-            assert not g and suites == {ordner} and dateien == ({"py-tools": {"tests/test_one_source_check.py"}} if fence else {}), rel
+            tools = {"tests/test_one_source_check.py"} if fence else set()
+            if rel.endswith("CMakeLists.txt"):
+                tools = {GUARD}            # it says which tests of the program are built: the guard reads it
+            assert not g and suites == {ordner} and dateien == ({"py-tools": tools} if tools else {}), rel
     g, suites, dateien, _ = plan("djk/link/tests/test_channel.py")
     assert not g and suites == {"link"} and not dateien
     # what is not a source or a test of the program keeps its old rule: measurement runs and the remote tool are no suite's input
@@ -606,9 +610,9 @@ def test_narrowing_reaches_project_and_http_and_a_hub_stays_wide():
 
 def test_instrument_demo_json_selects_the_instruments_suite():
     g, suites, dateien, _ = plan("djk/instruments/modular_dsp/demos/amiga.json")
-    assert not g and suites == {"instruments"}
+    assert not g and suites == {"instruments", "py-modular_dsp"}
     g, suites, dateien, _ = plan("djk/instruments/modular_dsp/demos/recipes/x.json")
-    assert not g and suites == {"instruments"}
+    assert not g and suites == {"instruments", "py-modular_dsp"}
     assert b.suite_von("djk/instruments/modular_dsp/Cargo.json") is None   # must NOT: only json under a demos folder
 
 
@@ -999,3 +1003,83 @@ def test_a_protected_preset_or_the_list_runs_the_render_guard_and_the_page_check
                 "djk/instruments/modular_dsp/paneele/synth-mono.json", "djk/instruments/modular_dsp/geraete.json"):
         g, suites, _, _ = plan(rel)
         assert g or "instruments" in suites, rel
+
+
+# suites wired on 2026-12-27: modular_dsp, the loose pytest files, djk/net, and the panel tests behind a panel or its builder
+def _plan(*pfade):
+    import betroffen as b
+    return b.plane(list(pfade))
+
+
+@pytest.mark.parametrize("pfad", ["djk/instruments/modular_dsp/build_familie_presets.py", "djk/instruments/modular_dsp/build_amp.py"])
+def test_a_builder_selects_the_modular_suite(pfad):
+    esk, suites, _, _ = _plan(pfad)
+    assert not esk and "py-modular_dsp" in suites
+
+
+def test_a_panel_builder_selects_the_panel_tests():
+    esk, _, dateien, _ = _plan("djk/instruments/modular_dsp/build_amp.py")
+    ui = {Path(n).name for s, ns in dateien.items() if s.startswith("ui") for n in ns}
+    assert not esk and "devices_vollstaendig.test.mjs" in ui and any(n.startswith("panel") for n in ui)
+
+
+@pytest.mark.parametrize("pfad,panel", [("djk/instruments/modular_dsp/paneele/synth-mono.json", True), ("djk/instruments/modular_dsp/build_amp.py", True),
+                                        ("djk/ui/presets/factory/modular/mono-current-deep-saw.preset.json", False)])
+def test_check_names_the_tests_of_a_panel_a_builder_or_a_preset(pfad, panel):
+    import check
+    found = check.select([pfad]).tests
+    assert "djk/instruments/modular_dsp/tests/test_familie_presets.py" in found
+    assert not panel or {"djk/ui/tests/devices_vollstaendig.test.mjs", "djk/ui/tests/panel.test.mjs"} <= found
+
+
+def test_a_net_file_selects_the_net_suite():
+    esk, suites, dateien, _ = _plan("djk/net/model.ts")
+    assert not esk and ("net" in suites or dateien.get("net"))
+
+
+def test_a_loose_pytest_file_selects_its_suite():
+    import betroffen as b
+    erste = b.loose_tests()[0]
+    esk, suites, _, _ = _plan("djk/" + erste)
+    assert not esk and "py-loose" in suites
+
+
+GUARD = "tests/test_every_test_has_a_suite.py"
+
+
+def _waechter(*dateien):
+    g, suites, by_file, _ = plan(*dateien)
+    return bool(g) or any(s == "py-tools" for s in suites) or GUARD in by_file.get("py-tools", set())
+
+
+def test_a_new_test_file_anywhere_runs_the_guard(monkeypatch, tmp_path):
+    for rel in ("docs/test_planted_a.py", "djk/newthing/tests/test_planted_c.py", "djk/core/tests/test_planted_h.cpp",
+                "djk/testbench/test_planted_b.py", "djk/workshop/sub/test_planted_p.py", "djk/start/test_planted.sh"):
+        pfad = b.REPO / rel
+        neu = [p for p in (pfad, *pfad.parents) if not p.exists()]
+        pfad.parent.mkdir(parents=True, exist_ok=True)
+        pfad.write_text("")
+        try:
+            assert b.waechter_noetig([rel]), rel
+            assert _waechter(rel), rel
+        finally:
+            pfad.unlink()
+            for p in neu[1:]:
+                p.rmdir()
+
+
+def test_an_old_test_file_does_not_run_the_guard():
+    assert not b.waechter_noetig(["djk/hand/tests/audit_wait_langsam.test.mjs", "djk/hand/hand.ts"])
+
+
+def test_the_lists_that_say_what_runs_select_the_guard():
+    for rel in ("djk/tools/pytest_loose.txt", "djk/tools/tests/tests_without_suite.txt", "djk/core/noten/CMakeLists.txt",
+                "djk/link/CMakeLists.txt"):
+        assert b.waechter_noetig([rel]), rel
+    assert b.waechter_noetig(["djk/sound/check/test_gone_schleuse_aufnahme.sh"]) is False   # deleted and not listed
+    assert b.waechter_noetig(["docs/veroeffentlichung/tests/test_export_gone.py"]) is False
+
+
+def test_a_deleted_file_with_an_exception_line_runs_the_guard(monkeypatch):
+    monkeypatch.setattr(b.betroffen_suites, "ausnahme_muster", lambda: ["docs/test_gone.py"])
+    assert b.waechter_noetig(["docs/test_gone.py"])

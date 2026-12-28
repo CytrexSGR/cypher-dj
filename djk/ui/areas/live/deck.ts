@@ -327,7 +327,8 @@ export function deckPatternInput(this: Oberflaeche, deck: number): PatternInput 
   let datei: string;
   try { datei = fassungQuelle(this.opt.bestand, st.f.material_id, st.f.basis_bpm, st.f.fassung).datei; } catch { return { code: 409, fehler: 'kein_bibliothekstrack' }; }
   return inputOfDeck({ folder: path.dirname(datei), datei, basis_bpm: st.f.basis_bpm, quell_beat: Number(st.z.quell_beat), eins: st.eins,
-    grid0: st.erster + this.rasterWert(st.deck, st.f).versatz_frames, loop: this.loopVon(st), title: this.moduleHerkunft(st.f.material_id)?.titel ?? '' });
+    grid0: st.erster + this.rasterWert(st.deck, st.f).versatz_frames, loop: this.loopVon(st), title: this.moduleHerkunft(st.f.material_id)?.titel ?? '',
+    key: this.tonartVon(st.f.material_id) });
 }
 // Task 11 (decision 19): the key of the deck on the master. Candidates: the playing decks (status 2+) with an open channel. The loudest channel on the
 // master wins (peak of the last 3 s in the unthrottled buffer, channel 'deck/<n>'); without a reading the lowest deck number. The key is the catalogue's

@@ -9,7 +9,7 @@
 //! filter; the metallic drums use the oscillator bank of `metall.rs`.
 //!
 //! **Note map (GM drum map).** 35 and below kick (808: 35 = Boom, the long bass drum), 36 kick, 37 rim, 38 snare, 39 clap,
-//! 40 snare (tighter, +2 st), 41 / 43 low tom, 45 / 47 mid tom, 48 / 50 high tom (the second note of each pair +3 st), 42
+//! 40 snare (tighter, +2 st), 41 / 43 low tom, 45 / 47 mid tom, 48 / 50 high tom (43 is +4 st, 47 and 50 are +3 st), 42
 //! closed hat, 44 pedal hat (short, darker), 46 open hat, 49 crash, 51 ride, 53 ride bell, 55 splash, 57 crash 2, 59 ride 2,
 //! 56 cowbell (808 only; on the 909 the note plays the splash), 75 and above clave (808 only; on the 909 silent). A note the
 //! table does not list plays the next listed note below it (52 ride, 54 ride bell, 58 crash 2, 60..74 ride 2).

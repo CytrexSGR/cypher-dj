@@ -18,7 +18,7 @@ a card takes the groove of the nearest card.
 - **lead** (lead.mono, lead.poly): graphs strong `synth-greif`, `synth-greif2`, `synth-hydra`, `synth-mono` (+2); usable `lead-poly`, `synth-poly`; presets `werk:baukasten/synth-kraken-hard-ms-20-lead`, `werk:baukasten/synth-mono-ms-20-screamer`, `werk:baukasten/synth-mono-mono-siren-rise` (+22)
 - **pad** (pad.strings, pad.atmosphere, pad.drone): graphs strong `pad-drone`, `engine-room`, `synth-kraken`, `synth-sylphe` (+3); usable `pad-atmosphere`, `pad-strings`, `synth-poly`, `synth-golem`; presets `werk:baukasten/synth-poly-string-machine`, `werk:baukasten/engine-room-far-foundry`, `werk:baukasten/pad-drone-pad-drone-dark-techno` (+12)
 - **fx** (fx.noise, fx.texture): graphs strong `dub-siren`, `engine-room`, `synth-kraken`, `synth-sylphe` (+3); usable `fx-noise`, `amiga`, `labor`; presets `werk:baukasten/fx-noise-noise-sweep-bright`, `werk:baukasten/dub-siren-bleep-computer`, `werk:baukasten/dub-siren-fire-alarm` (+7)
-- Effect presets tagged for it: compressor 16, delay 35, eq 13, filter 28, modulation 14, reverb 22, saturation 17, utility 8.
+- Effect presets tagged for it: compressor 16, delay 35, eq 13, filter 28, modulation 14, reverb 22, saturation 20, utility 8.
 - Open: sounds with factory presets, none of them tagged for this genre: drums.cymbal, percussion.rim, lead.poly.
 - Your own presets, installed kits and listening verdicts on top: `presets_suchen {genre: ["techno"], by_role: true}`.
 
@@ -36,7 +36,7 @@ a card takes the groove of the nearest card.
 - **lead** (lead.mono): graphs strong `lead-mono`, `synth-mono`; usable `synth-greif`, `synth-greif2`, `synth-kraken`; presets `werk:baukasten/lead-mono-mono-lead-short`, `werk:baukasten/lead-mono-mono-lead`, `werk:baukasten/sync-glide-ride` (+14)
 - **pad** (not a listed need): graphs strong `pad-strings`, `synth-poly`, `synth-hydra`, `saege-ladder`; usable `synth-phoenix`, `pad-analog`, `synth-sylphe`, `synth-greif` (+3); presets `werk:baukasten/pad-analog-pad-analog-warm-house`, `werk:baukasten/pad-strings-strings`, `werk:baukasten/disco-stab-x-swell-3` (+6)
 - **fx** (not a listed need): graphs strong `fx-downlifter`; usable `fx-impact`, `fx-noise`, `fx-riser`, `synth-kraken` (+4); presets `werk:baukasten/fx-riser-riser-short`, `werk:baukasten/fx-downlifter-downlifter-fall`, `werk:baukasten/fx-impact-impact-short-hit` (+2)
-- Effect presets tagged for it: compressor 12, delay 18, eq 13, filter 8, modulation 12, reverb 13, saturation 10, utility 4.
+- Effect presets tagged for it: compressor 12, delay 18, eq 13, filter 8, modulation 12, reverb 13, saturation 11, utility 4.
 - Open: sounds with factory presets, none of them tagged for this genre: bass.pluck.
 - Your own presets, installed kits and listening verdicts on top: `presets_suchen {genre: ["house"], by_role: true}`.
 
@@ -73,7 +73,7 @@ a card takes the groove of the nearest card.
 - **pad** (not a listed need): graphs strong `engine-room`, `synth-hydra`; usable `pad-analog`, `pad-drone`, `synth-sylphe`, `synth-greif` (+1); presets `werk:baukasten/pad-analog-pad-analog-minimal`, `werk:baukasten/engine-room-night-shift`, `werk:baukasten/pad-drone-pad-drone-dark-techno` (+1)
 - **fx** (fx.riser, fx.noise, fx.impact, fx.downlifter, fx.texture): graphs strong `engine-room`; usable `fx-downlifter`, `fx-impact`, `fx-noise`, `fx-riser` (+4); presets `werk:baukasten/fx-riser-riser-short`, `werk:baukasten/fx-noise-noise-sweep-bright`, `werk:baukasten/fx-impact-impact-short-hit` (+1)
 - **vocal** (fx.vocal): no graph; no preset
-- Effect presets tagged for it: compressor 7, delay 8, eq 2, filter 13, modulation 7, reverb 9, saturation 8, utility 3.
+- Effect presets tagged for it: compressor 7, delay 8, eq 2, filter 13, modulation 7, reverb 9, saturation 9, utility 3.
 - Open: roles without a factory preset tagged for it: clap, hats, kit, vocal; no graph can make: fx.vocal; no factory preset in any genre: fx.vocal; sounds with factory presets, none of them tagged for this genre: drums.clap, drums.snare, drums.hihat, drums.cymbal, percussion.tom, drums.kit, fx.texture; no mix curve of its own (nearest: house).
 - Your own presets, installed kits and listening verdicts on top: `presets_suchen {genre: ["tech_house"], by_role: true}`.
 
@@ -194,7 +194,7 @@ a card takes the groove of the nearest card.
 - **bass** (bass.analog, bass.acid): graphs strong `chip-dreieck`; usable `lowline-stimme`, `bass-analog`, `hartsync-bass`, `ms20-bass` (+5); presets `werk:baukasten/chip-dreieck-tri-bass`, `werk:rb338/screaming-acid`, `werk:baukasten/synth-greif-sync-stab-bass` (+10)
 - **lead** (lead.mono): graphs strong `chip-puls`, `chip-dreieck`; usable `lead-mono`, `synth-greif`, `synth-greif2`, `synth-mono`; presets `werk:rb338/bright-open`, `werk:baukasten/chip-dreieck-lofi-lead`, `werk:baukasten/chip-puls-nes-lead` (+9)
 - **fx** (not a listed need): graphs strong `chip-rauschen`; usable `dub-siren`, `sampler-fairlight`, `amiga`, `labor` (+3); presets `werk:baukasten/chip-rauschen-explosion`, `werk:baukasten/dub-siren-bleep-computer`
-- Effect presets tagged for it: compressor 4, delay 16, eq 6, filter 1, modulation 8, reverb 4, saturation 9, utility 2.
+- Effect presets tagged for it: compressor 4, delay 16, eq 6, filter 1, modulation 8, reverb 4, saturation 11, utility 2.
 - Open: roles without a factory preset tagged for it: clap; sounds with factory presets, none of them tagged for this genre: drums.snare; no hand-written genre card; no mix curve of its own (nearest: techno); 4 of 6 sounds rest on own judgement only: drums.kick, drums.snare, drums.hihat, lead.mono.
 - Your own presets, installed kits and listening verdicts on top: `presets_suchen {genre: ["electro"], by_role: true}`.
 
@@ -212,7 +212,7 @@ a card takes the groove of the nearest card.
 - **lead** (keys.mallet): graphs strong `vcsl-vibraphone`, `synth-golem`; usable `keys-mallet`; presets `werk:baukasten/synth-golem-vibraphone`, `werk:baukasten/vcsl-vibraphone-vibraphone-soft-ring`, `werk:baukasten/synth-golem-marimba-hall` (+28)
 - **pad** (pad.atmosphere): graphs strong `synth-sylphe`, `synth-greif`, `synth-greif2`; usable `pad-atmosphere`, `engine-room`, `synth-poly`, `synth-hydra` (+1); presets `werk:baukasten/synth-greif-chaos-drift-pad`, `werk:baukasten/synth-greif2-chaos-drift-pad`, `werk:baukasten/synth-golem-glass-harp` (+13)
 - **fx** (not a listed need): graphs strong `dub-siren`, `fx-noise`, `synth-sylphe`, `synth-greif` (+1); usable `fx-riser`, `sampler-fairlight`, `amiga`, `engine-room` (+2); presets `werk:baukasten/fx-riser-riser-wash`, `werk:baukasten/fx-noise-noise-wind-ocean`, `werk:baukasten/dub-siren-deep-drop-zap` (+12)
-- Effect presets tagged for it: compressor 1, delay 25, eq 4, filter 4, modulation 9, reverb 22, saturation 4, utility 1.
+- Effect presets tagged for it: compressor 1, delay 25, eq 4, filter 4, modulation 9, reverb 22, saturation 6, utility 1.
 - Open: roles without a factory preset tagged for it: kick, clap, hats; sounds with factory presets, none of them tagged for this genre: drums.kick, drums.snare, drums.hihat, percussion.shaker; no hand-written genre card; no mix curve of its own (nearest: deep_house); 8 of 8 sounds rest on own judgement only: drums.kick, drums.snare, drums.hihat, percussion.shaker, bass.sub, keys.electric_piano, keys.mallet, pad.atmosphere.
 - Your own presets, installed kits and listening verdicts on top: `presets_suchen {genre: ["downtempo"], by_role: true}`.
 
@@ -230,7 +230,7 @@ a card takes the groove of the nearest card.
 - **lead** (not a listed need): graphs usable `hartsync-lead`, `lead-fm`, `lead-sync`, `pluck-synth` (+2); presets `werk:rb338/bright-open`, `werk:baukasten/lead-sync-sync-lead-break`, `werk:baukasten/lead-fm-fm-lead-bite` (+2)
 - **pad** (not a listed need): graphs strong `engine-room`; usable `pad-atmosphere`, `pad-strings`, `synth-kraken`, `synth-hydra`; presets `werk:baukasten/pad-strings-strings-dub-pad`, `werk:baukasten/pad-atmosphere-atmosphere-liquid`
 - **fx** (not a listed need): graphs strong `engine-room`; usable `dub-siren`, `fx-downlifter`, `fx-impact`, `fx-riser` (+3); presets `werk:baukasten/fx-riser-riser-snap`, `werk:baukasten/fx-downlifter-downlifter-snap`, `werk:baukasten/fx-impact-impact-sub-drop` (+1)
-- Effect presets tagged for it: compressor 6, delay 18, eq 4, filter 7, modulation 3, reverb 14, saturation 10, utility 3.
+- Effect presets tagged for it: compressor 6, delay 18, eq 4, filter 7, modulation 3, reverb 14, saturation 12, utility 3.
 - Open: roles without a factory preset tagged for it: kick; no factory preset in any genre: percussion.loop; sounds with factory presets, none of them tagged for this genre: drums.kick, bass.reese; no hand-written genre card; no mix curve of its own (nearest: techno); 2 of 6 sounds rest on own judgement only: bass.sub, bass.reese.
 - Your own presets, installed kits and listening verdicts on top: `presets_suchen {genre: ["breaks"], by_role: true}`.
 
@@ -323,7 +323,7 @@ a card takes the groove of the nearest card.
 - **chords** (pluck.stab): graphs usable `pluck-stab`, `stab`, `synth-poly`, `synth-greif` (+4); presets `werk:baukasten/stab-offbeat-hard`, `werk:baukasten/synth-mono-rave-fifth`
 - **lead** (lead.mono, lead.poly): graphs usable `lead-mono`, `lead-poly`, `chip-puls`, `synth-greif` (+6); presets `werk:baukasten/synth-mono-mono-siren-rise`, `werk:baukasten/synth-neuro-neuro-stack`, `werk:baukasten/synth-mono-mono-bite` (+4)
 - **fx** (fx.noise): graphs strong `engine-room`; usable `amiga`; no tagged preset, untagged: `werk:baukasten/amiga-dusty-noise`, `werk:baukasten/fx-noise-noise-wind-ocean`, `werk:baukasten/fx-noise-noise-sweep-bright`
-- Effect presets tagged for it: compressor 1, delay 2, filter 7, reverb 3, saturation 6, utility 1.
+- Effect presets tagged for it: compressor 1, delay 2, filter 7, reverb 3, saturation 7, utility 1.
 - Open: roles without a factory preset tagged for it: clap, hats, percussion, fx; sounds with factory presets, none of them tagged for this genre: drums.clap, drums.hihat, drums.cymbal, percussion.rim, fx.noise; no mix curve of its own (nearest: techno); 2 of 10 sounds rest on own judgement only: lead.mono, fx.noise.
 - Your own presets, installed kits and listening verdicts on top: `presets_suchen {genre: ["hard_techno"], by_role: true}`.
 
@@ -369,7 +369,7 @@ a card takes the groove of the nearest card.
 - **chords** (pluck.stab): graphs usable `pluck-stab`, `stab`, `synth-poly`, `synth-greif` (+4); presets `werk:baukasten/stab-rave`, `werk:baukasten/stab-rave-fall`, `werk:baukasten/synth-mono-rave-fifth`
 - **lead** (lead.poly, lead.mono, lead.acid): graphs usable `lead-mono`, `lead-poly`, `chip-puls`, `synth-greif` (+7); presets `werk:baukasten/synth-neuro-neuro-stack`, `werk:baukasten/synth-mono-mono-siren-rise`, `werk:baukasten/rawline-scream-155` (+2)
 - **fx** (fx.riser): no graph claims the genre, can play it: `fx-riser`; no tagged preset, untagged: `werk:baukasten/fx-riser-riser`, `werk:baukasten/fx-riser-riser-long-climb`, `werk:baukasten/fx-riser-riser-short`
-- Effect presets tagged for it: filter 5, reverb 1, saturation 3.
+- Effect presets tagged for it: filter 5, reverb 1, saturation 5.
 - Open: roles without a factory preset tagged for it: clap, fx; sounds with factory presets, none of them tagged for this genre: drums.clap, fx.riser; no mix curve of its own (nearest: techno); 5 of 7 sounds rest on own judgement only: drums.kick, drums.clap, lead.mono, lead.acid, fx.riser.
 - Your own presets, installed kits and listening verdicts on top: `presets_suchen {genre: ["rave"], by_role: true}`.
 
@@ -385,7 +385,7 @@ a card takes the groove of the nearest card.
 - **chords** (keys.organ, keys.chord, pluck.stab): graphs strong `stab`; usable `vcsl-pipe-organ`, `keys-organ`, `pluck-stab`, `synth-hydra` (+4); presets `werk:baukasten/stab-organ-bubble`, `werk:baukasten/stab-deep-dub`, `werk:baukasten/stab-dub-chord` (+2)
 - **lead** (not a listed need): graphs usable `synth-greif`, `synth-greif2`, `synth-mono`, `synth-hydra` (+2); presets `werk:baukasten/ping-dub-drop`
 - **fx** (fx.noise): graphs strong `dub-siren`, `engine-room`; presets `werk:baukasten/dub-siren-deep-drop-zap`, `werk:baukasten/dub-siren-echo-pip`, `werk:baukasten/dub-siren-fire-alarm` (+9)
-- Effect presets tagged for it: compressor 1, delay 15, filter 4, reverb 1, saturation 4.
+- Effect presets tagged for it: compressor 1, delay 15, filter 4, reverb 1, saturation 6.
 - Open: roles without a factory preset tagged for it: clap, hats, percussion; sounds with factory presets, none of them tagged for this genre: drums.snare, drums.hihat, percussion.rim, keys.chord, fx.noise; 1 of 9 sounds rest on own judgement only: fx.noise.
 - Your own presets, installed kits and listening verdicts on top: `presets_suchen {genre: ["dub"], by_role: true}`.
 

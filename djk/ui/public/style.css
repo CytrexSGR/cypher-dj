@@ -983,6 +983,9 @@ body.lib-zu #bestand .register { display: none; }
 .register .reg-geraet-name { font-weight: 600; font-size: 13px; }
 .register .reg-geraet-info { color: var(--dim); overflow-wrap: anywhere; }   /* wraps: a line like "follows amiga on Amiga · default bank" is shown whole */
 .register .reg-geraet-tat { display: flex; gap: 4px; flex: none; }
+.register .reg-geraet.reg-mit-tempo { flex-wrap: wrap; row-gap: 4px; }
+.register .reg-tempo { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding-left: 16px; }
+.register .reg-tempo .reg-learn { padding: 2px 6px; font-size: 10px; letter-spacing: 0; min-width: 26px; }
 .register .reg-punkt { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--dim); }
 .register .reg-punkt.an { background: #2ecc71; border-color: #2ecc71; }
 .register .reg-leiste { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }

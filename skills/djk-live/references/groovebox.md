@@ -60,6 +60,9 @@ a track deck gets one; a playing deck or an open strip is refused), then `start`
 `counts` with what you expect before you play it over the source: a dense mix can lose quiet hats, and with foreign drum sounds open hats are often
 written as closed ones or missed. Where snare and clap hit together only one of them is written. The same as the BEAT key of a deck.
 
+`maschine {aktion: "notes_from_audio", deck: 1, to: "seq", platz: 3}` reads the chords and melody there into a muted SEQ pattern `notes`. About one
+note in four is wrong or missing: say so, pass on a `key_warning`, and let the human judge by ear.
+
 `to: "seq"` also writes the bass line of the source, as the muted pattern `bass` on synth-neuro. `notes.bass` says how many notes, `bass_state`
 says `ok`, `none` (no bass there) or `unsure` (there is one, but its notes cannot be told apart for certain, so nothing was written; a line
 that slides from note to note or changes in every pass ends up there) or `full` (all synth tracks of the studio are in use: the beat was written,

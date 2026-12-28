@@ -15,7 +15,8 @@
     { "id": "env", "title": "AMP ENV", "cols": 2, "controls": [
       {"id": "hue", "type": "huelle", "span": 2, "label": "Envelope", "of": {"a": "attack", "d": 10, "s": 1, "r": "release"}},
       {"id": "attack", "type": "knob", "label": "Attack", "bind": {"param": "k1"}, "format": "raw", "unit": "s", "default": 0.5},
-      {"id": "release", "type": "knob", "label": "Release", "bind": {"param": "k2"}, "format": "raw", "unit": "s", "default": 0.5}
+      {"id": "release", "type": "knob", "label": "Release", "bind": {"param": "k2"}, "format": "raw", "unit": "s", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k6"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"}
     ]},
     { "id": "fx", "title": "REVERB", "cols": 1, "controls": [
       {"id": "rmix", "type": "knob", "label": "Room mix", "bind": {"param": "k5"}, "format": "percent", "default": 0.5}

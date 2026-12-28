@@ -16,6 +16,17 @@ export const LIMITS = {
   alone_bars: 64,       // bars an element has played without ever standing alone
 } as const;
 
+/** The lines of the sound check (set_watch_sound.ts judges). Over a line: one sentence of advice, nothing is refused. */
+export const SOUND_LINES = {
+  low_end_db: 12,       // kick minus bass in the sub band, either way: past this one of the two is not heard under the other (measured 23.12.: FM bass 18 dB under the kick)
+  mono_above: 0.97,     // stereo correlation of the whole: above this it is almost mono (measured 23.12.: 0.99 an hour into a set)
+  apart_below: 0.2,     // ... below this much of it cancels when a club system sums to mono
+  mono_bars: 16,        // "almost mono" is said of a whole phrase: a kick and bass section alone is rightly mono for a while
+  min_bars: 4,          // bars before a low end or a falls-apart verdict: one bar can be a fill
+  stale_bars: 32,       // values that could not be measured again are kept this long (the longest break), then they are not measured
+  dead_side_db: 40,     // one side of the output this far under the other is a dead channel, not a stereo picture: no correlation is said
+} as const;
+
 export const STEPS = 16;                  // grid of one 4/4 bar
 export const REST_BARS = 8;               // a rest: at most REST_THINGS things for this many bars
 export const REST_THINGS = 2;
@@ -38,6 +49,7 @@ export interface Voice {
   role: VoiceRole;
   count: number;             // things it stands for (a groove machine: its running tracks)
   kick?: boolean;            // it carries the kick frame
+  lowKick?: boolean;         // a groove machine: one of its running tracks plays a kick (the sound check measures no other machine as kick)
   steps: number[] | null;    // onsets on the 16-step grid of this bar; null: not known
   tones: number[];           // MIDI notes in this bar
   figure?: string;           // fingerprint of its whole material

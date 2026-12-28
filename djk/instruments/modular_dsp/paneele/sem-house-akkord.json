@@ -24,6 +24,7 @@
       {"id": "hue", "type": "huelle", "span": 4, "label": "One envelope for both", "of": {"a": 0.003, "d": "decay", "s": 0.2, "r": "release"}},
       {"id": "decay", "type": "knob", "label": "Decay", "bind": {"param": "k5"}, "format": "raw", "unit": "s", "default": 0.5},
       {"id": "release", "type": "knob", "label": "Release", "bind": {"param": "k6"}, "format": "raw", "unit": "s", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k7"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"},
       {"id": "en", "type": "label", "span": 4, "text": "Attack 3 ms, sustain 20 % fixed"}
     ]}
   ]

@@ -37,6 +37,8 @@ export interface Szene {
   klang: Record<string, SzeneKlang>;
   spuren: SzeneSpur[];
   info: { plaetze: unknown; decks: unknown };
+  /** the rows of the graphs' `anfang` knobs (Velocity) as they stood at save time, by core row; a scene from before such a knob has none */
+  anfang?: Record<string, number>;
   /** the groove machines of the places (scene_machines.ts); a scene without the field leaves the machines alone */
   machines?: SavedMachines;
 }
@@ -76,6 +78,18 @@ export function mischpultStand(regler: Record<string, number>, ueberProjekt: (pf
     }
   }
   return aus;
+}
+
+/** The scene as it is restored: the row of every `anfang` knob of its graphs (graph_startwerte.ts anfangZeilen) takes the value the scene saved for it, else
+ *  the start value. Whatever else stands at that row is what the channel held before the knob existed, and must not turn a velocity on. */
+export function mitAnfang(s: Szene, zeilen: readonly { pfad: string; alias: string | null; vorgabe: number }[]): Szene {
+  if (zeilen.length === 0) return s;
+  const regler = { ...s.regler };
+  for (const z of zeilen) {
+    if (z.alias !== null) delete regler[z.alias];
+    regler[z.pfad] = s.anfang?.[z.pfad] ?? z.vorgabe;
+  }
+  return { ...s, regler };
 }
 
 /** True when no stream of the scene sounds: every pattern text is `silence` or empty (A3: then `_vor_stille` is not written). */

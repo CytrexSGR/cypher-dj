@@ -210,6 +210,8 @@ export class GewissenBuch {
     else if (playing && (other || (edited && !m.edited))) { m.seit = t; m.changed = 'pattern'; }
     m.slots = slots; m.edited = edited; m.playing = playing;
   }
+  /** The pattern each track of the machine on this place runs, in machine order (null: stopped). */
+  machineSlots(place: number): readonly (number | null)[] { return this.machines.get(place)?.slots ?? []; }
   /** How many tracks of the machine on this place run a pattern (0: stopped or never heard of). The set watch counts them as things. */
   machineTracks(place: number): number { return this.machines.get(place)?.slots.filter((s) => s !== null).length ?? 0; }
   /** Knobs of one track were written (a hand, a ramp, a kit, a controller): a value that differs is a change of sound. */
@@ -479,6 +481,7 @@ export interface GewissenRoutenOptionen {
     line(): string | null;
     nudge(): string | null;
     report(): unknown;
+    soundReport(): unknown;
     plan(d: Record<string, unknown>): Promise<Record<string, unknown>>;
   };
 }
@@ -492,7 +495,7 @@ export function istKlangFahrt(d: Record<string, unknown>): boolean {
 }
 
 /** GET /gewissen: the counter per stream. GET /gewissen/ruf (W31 G2): `{zeile, strom, rolle, takte_alt, gewissen, grenze_takte}` of a far overdue voice, else `{zeile: null}`. POST /gewissen {aktion: rolle {strom, rolle} | gelobt | zu_viel {strom} | faktor {wert} | lassen {strom, takte?}}: the human's words that move it.
- *  The set watch rides on the same routes: GET /gewissen carries `set_watch` (one line) while something is over, GET /gewissen?set=1 is its whole count,
+ *  The set watch rides on the same routes: GET /gewissen carries `set_watch` (one line) while something is over, GET /gewissen?set=1 is its whole count, GET /gewissen?sound=1 its sound check alone,
  *  GET /gewissen/ruf gives its line first, POST {aktion: 'plan', parts, bpm?} counts a set before it is played. It refuses nothing. */
 export function gewissenBereich(ctx: BereichKontext, o: GewissenRoutenOptionen): Bereich {
   const antwort = (): GewissenStand => { o.sehen(); return o.buch.stand(o.vorschlag); };
@@ -502,7 +505,9 @@ export function gewissenBereich(ctx: BereichKontext, o: GewissenRoutenOptionen):
   };
   const routen = (): Route[] => [
     { methode: 'GET', pfad: '/gewissen', schutz: 'offen', handler: (q, a) => {
-      if (o.set && new URL(q.url ?? '/', 'http://page').searchParams.get('set') === '1') return json(a, 200, { set: o.set.report() });
+      const query = new URL(q.url ?? '/', 'http://page').searchParams;
+      if (o.set && query.get('set') === '1') return json(a, 200, { set: o.set.report() });
+      if (o.set && query.get('sound') === '1') return json(a, 200, { sound: o.set.soundReport() });
       const line = o.set?.line() ?? null;
       json(a, 200, { ...antwort(), ...(line ? { set_watch: line } : {}) });
     } },

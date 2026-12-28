@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -75,6 +76,12 @@ def test_a_voice_that_does_not_hear_velocity_still_gets_ghosts_and_accents(tmp_p
     at = [float(np.abs(x[int(i * fl.STEP_S * RATE):][:2000]).max()) for i in (0, 4, 8)]
     assert sent == [{fl.VEL["x"]}]
     assert at[1] / at[0] == pytest.approx(fl.VEL["g"] / fl.VEL["x"]) and at[2] / at[0] == pytest.approx(fl.VEL["X"] / fl.VEL["x"])
+
+
+def test_only_the_law_behind_the_resting_knob_counts_as_not_hearing_velocity():
+    demos = Path(fl.__file__).resolve().parents[1] / "instruments/modular_dsp/demos"
+    assert fl.hears_velocity(demos / "stab.json") and fl.hears_velocity(demos / "ping.json")   # `vlaw_` nodes, no knob
+    assert not fl.hears_velocity(demos / "wavetable-supersaw.json")
 
 
 def test_the_gain_of_a_hit_is_reached_at_its_onset():

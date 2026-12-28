@@ -259,6 +259,23 @@ test('presets_anwenden weg regler: one POST /regler {pfad, nach, ab: jetzt} per 
   assert.deepEqual(d.offen, ['deck/1/komp/attack']);
 });
 
+test('presets_anwenden weg regler: a knob the kern drops as too late is sent again, so the preset is not left half applied; it gives up after five tries', async (t) => {
+  let n = 0;
+  let late = (k) => k === 2 || k === 3;
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/presets/anwenden' ? [200, PLAN_REGLER]
+    : u === '/regler' ? (late(++n) ? [200, { ok: true, quittung: { status: 4, grund: 'zu_spaet' } }] : [200, { ok: true, quittung: { status: 2, grund: '' } }]) : null));
+  const aw = { id: 'werk:komp/drum-bus', ziel: { art: 'kanal', kanal: 'master' } };
+  const pfade = PLAN_REGLER.anfragen.map((x) => x.pfad);
+  assert.equal(JSON.parse(text(await c.callTool({ name: 'presets_anwenden', arguments: aw }))).gesendet, pfade.length);
+  assert.deepEqual(gesehen.filter((x) => x.pfad === '/regler').map((x) => x.koerper.pfad), [pfade[0], pfade[1], pfade[1], pfade[1], ...pfade.slice(2)]);
+  gesehen.length = 0;
+  late = () => true;
+  const r = JSON.parse(text(await c.callTool({ name: 'presets_anwenden', arguments: aw })));
+  assert.equal(r.fehler, 'zu_spaet');
+  assert.equal(r.detail.abgelehnt, pfade[0]);
+  assert.equal(gesehen.filter((x) => x.pfad === '/regler').length, 5);
+});
+
 test('presets_anwenden weg regler: an HTTP refusal of /regler also stops; a bad id or a missing ziel is refused locally with nothing sent', async (t) => {
   let n = 0;
   const { c, gesehen } = await aufbau(t, (m, u) => (u === '/presets/anwenden' ? [200, PLAN_REGLER] : u === '/regler' ? (++n === 1 ? [409, { fehler: 'ueber_projekt', text: 'no' }] : [200, { ok: true }]) : null));

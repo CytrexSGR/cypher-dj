@@ -1,0 +1,123 @@
+{
+ "machine": "fx-amp",
+ "schemas": {
+  "fx-amp.pre": {
+   "extends": "crush",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "gain": {
+     "label": "Gain",
+     "kind": "continuous",
+     "role": "play",
+     "note": "How hard both stages are driven, from clean to a full rhythm sound; the loudness stays about the same",
+     "short": "GAIN",
+     "prio": 1
+    },
+    "tight": {
+     "label": "Tight",
+     "kind": "continuous",
+     "role": "play",
+     "note": "The high-pass before the first stage; higher makes low notes drier and keeps them from muddying",
+     "short": "TIGHT",
+     "prio": 5
+    }
+   }
+  },
+  "fx-amp.tone": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "bass": {
+     "label": "Bass",
+     "kind": "continuous",
+     "role": "play",
+     "note": "Low shelf between the two stages",
+     "short": "BASS",
+     "prio": 3
+    },
+    "middle": {
+     "label": "Middle",
+     "kind": "continuous",
+     "role": "play",
+     "note": "Bell around 650 Hz; up for a lead that sings, down for a scooped rhythm sound",
+     "short": "MID",
+     "prio": 4
+    },
+    "treble": {
+     "label": "Treble",
+     "kind": "continuous",
+     "role": "play",
+     "note": "High shelf between the two stages",
+     "short": "TREBLE",
+     "prio": 6
+    }
+   }
+  },
+  "fx-amp.power": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "sag": {
+     "label": "Sag",
+     "kind": "continuous",
+     "role": "play",
+     "note": "How far a loud note pulls the power stage down before it recovers",
+     "short": "SAG",
+     "prio": 7
+    },
+    "cabinet": {
+     "label": "Cabinet",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "role": "play",
+     "prio": 2,
+     "short": "CAB",
+     "note": "No speaker, a small box or a big one"
+    }
+   }
+  },
+  "fx-amp.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "room": {
+     "label": "Room",
+     "kind": "continuous",
+     "role": "play",
+     "note": "A little room around the speaker",
+     "short": "ROOM",
+     "prio": 8
+    },
+    "output": {
+     "label": "Output",
+     "kind": "continuous",
+     "role": "setup",
+     "note": "The level after everything, with a ceiling just under full scale"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "pre": {
+   "schema": "fx-amp.pre"
+  },
+  "tone": {
+   "schema": "fx-amp.tone"
+  },
+  "power": {
+   "schema": "fx-amp.power"
+  },
+  "outsec": {
+   "schema": "fx-amp.outsec"
+  }
+ }
+}

@@ -68,7 +68,8 @@ def eintraege():
         graph = p['datei'][:-5]
         g = json.load(open(os.path.join(REZEPTE, p['datei'])))
         start = start_stellung(g)
-        knobs = {str(int(n)): start.get(int(n), 0.5) for n in g['regler_namen']}
+        # an `anfang` knob (Velocity) is not part of these entries: a missing knob keeps its start value, so they sound as before
+        knobs = {str(int(n)): start.get(int(n), 0.5) for n, name in g['regler_namen'].items() if name not in g.get('anfang', {})}
         b = p['beschreibung']
         char, verworfen = [], []
         for w in b['charakter']:

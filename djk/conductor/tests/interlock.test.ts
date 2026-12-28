@@ -7,7 +7,7 @@ import { HoerscheinRegister, type Hoerschein } from '../src/listening_slips.ts';
 import { B2, H2 } from './support/cases.ts';
 import { ausMenschenform, type MenschenTeil, type Plan, type Teil } from '../src/plan.ts';
 import { Spiegel } from '../src/mirror.ts';
-import { pruefe, type Pruefumgebung } from '../src/interlock.ts';
+import { pruefe, vorlaufBeats, type Pruefumgebung } from '../src/interlock.ts';
 
 const JETZT = 20; // Beat
 function umgebung(extra: Partial<Pruefumgebung> = {}, meldungen: Dekodiert[] = [], hs: Hoerschein[] = [H2]): Pruefumgebung {
@@ -107,4 +107,19 @@ test('budget_stretcher: Tempo-Rampe braucht mehr Stretcher als max_stretcher', (
   p.teile = [{ nr: 0, art: 'tempo', ab_beat: 32, ziel_bpm: 130, dauer_beats: 8 }];
   assert.deepEqual(codes(p, umgebung({ maxStretcher: 1 })), ['budget_stretcher']); // Deck 1 und 2 geladen
   assert.deepEqual(codes(p, umgebung({ maxStretcher: 4 })), []);
+});
+
+test('lead time of a knob move follows the block size of the core: unchanged up to 256, two longer blocks above', () => {
+  const t = { art: 'regler' } as Teil;
+  const s = (q?: number) => (vorlaufBeats(t, 120, q) * 60) / 120;
+  assert.equal(s(), 0.025);
+  assert.equal(s(128), 0.025);
+  assert.equal(s(256), 0.025);
+  assert.ok(Math.abs(s(1024) - (0.025 + (2 * 768) / 48000)) < 1e-12);
+  const spiegel = new Spiegel(() => JETZT);
+  assert.equal(spiegel.quantum, 256);
+  spiegel.aufnehmen({ adresse: '/zustand/kern', felder: { quantum: 1024, ki_gestoppt: 0 } });
+  assert.equal(spiegel.quantum, 1024);
+  spiegel.aufnehmen({ adresse: '/zustand/kern', felder: { quantum: 0, ki_gestoppt: 0 } }); // before the first cycle
+  assert.equal(spiegel.quantum, 1024);
 });

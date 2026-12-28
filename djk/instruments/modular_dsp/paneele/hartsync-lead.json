@@ -28,6 +28,7 @@
     { "id": "aenv", "title": "AMP ENV", "cols": 3, "controls": [
       {"id": "ahue", "type": "huelle", "span": 3, "label": "Envelope", "of": {"a": 0.003, "d": 0.3, "s": 0.85, "r": "release"}},
       {"id": "release", "type": "knob", "label": "Release", "span": 3, "bind": {"param": "k8"}, "format": "raw", "unit": "s", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k9"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder", "span": 3},
       {"id": "an", "type": "label", "span": 3, "text": "A 3 ms, D 300 ms, S 85 % fixed"}
     ]},
     { "id": "voice", "title": "VIBRATO", "cols": 2, "controls": [

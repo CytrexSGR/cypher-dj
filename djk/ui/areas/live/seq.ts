@@ -306,7 +306,7 @@ export class SeqBereich {
     return this.schreibe(platz, quelle, `SEQ ${pultPlaceIds[platz - 1]}: pattern ${name}`, (p) => [{
       befehl: 'seq_folge_neu', gruppe_id: this.brauchDeck(p, platz).id, name, geraet, ...(d.loop_beats !== undefined ? { loop_beats: d.loop_beats } : {}),
       ...(quelle === 'cypher' ? { stumm: true } : {}),
-    }]);
+    }], true);   // the device is placed now: its `anfang` map applies
   }
 
   async text(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
@@ -321,7 +321,7 @@ export class SeqBereich {
     const r = await this.schreibe(platz, quelle, `SEQ ${pultPlaceIds[platz - 1]}: text`, (p) => {
       hinweise = [];   // the plan runs again after rev_veraltet: only the hints of the run that wrote
       return folgeBefehle(p, this.brauchDeck(p, platz).id, folgen, { stumm: quelle === 'cypher', geraetInfo: (g) => this.info(g), hinweise });
-    });
+    }, true);
     if (hinweise.length && r.code === 200) { const j = r.j as { hinweise?: string[] }; j.hinweise = [...(j.hinweise ?? []), ...hinweise]; }
     return r;
   }
@@ -335,7 +335,7 @@ export class SeqBereich {
     this.brauchLive();
     const label = (d.label as string | undefined) ?? `SEQ ${pultPlaceIds[platz - 1]}: edit`;
     let moved: Record<string, { fader_db: number }> = {};   // the tracks whose level was not the `if_fader_db` of the request
-    const a = await this.schreibe(platz, quelle, label, (p) => this.pruefeBefehle(p, this.brauchDeck(p, platz), d.befehle as unknown[], (moved = {})));
+    const a = await this.schreibe(platz, quelle, label, (p) => this.pruefeBefehle(p, this.brauchDeck(p, platz), d.befehle as unknown[], (moved = {})), true);
     return a.code === 200 && Object.keys(moved).length ? { code: 200, j: { ...(a.j as object), moved } } : a;
   }
 
@@ -530,7 +530,7 @@ export class SeqBereich {
 
   // One write in the queue: the commands are planned from the project as it is when the write's turn comes (plan is synchronous); rev_veraltet is retried once.
   // A list that comes out empty writes nothing and answers the current state.
-  schreibe(platz: number, quelle: Quelle, label: string, plane: (p: Projekt) => Befehl[]): Promise<Antwort> {
+  schreibe(platz: number, quelle: Quelle, label: string, plane: (p: Projekt) => Befehl[], anfang = false): Promise<Antwort> {
     const lauf = this.kette.then(async (): Promise<Antwort> => {
       for (let versuch = 0; ; versuch++) {
         const o = this.brauchLive();
@@ -542,7 +542,7 @@ export class SeqBereich {
         const vorher = seqGruppe(o.projekt, platz)?.id ?? '';
         if (befehle.length === 0) return { code: 200, j: { rev: o.projekt.rev, projekt: o.projekt, gruppe_id: vorher, ohne_aenderung: true } };
         let a: Antwort;
-        try { a = await this.zugang.aendern({ rev: o.projekt.rev, label, befehle }, quelle); } catch (e) {
+        try { a = await this.zugang.aendern({ rev: o.projekt.rev, label, befehle, anfang }, quelle); } catch (e) {
           if (versuch === 0 && e instanceof ProjFehler && e.fehler === 'rev_veraltet') continue;
           throw e;
         }

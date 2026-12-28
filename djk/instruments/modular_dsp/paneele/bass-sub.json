@@ -16,7 +16,8 @@
     { "id": "amp", "title": "AMP ENV", "cols": 2, "controls": [
       {"id": "ahue", "type": "huelle", "span": 2, "label": "Envelope", "of": {"a": 0.001, "d": "decay", "s": 0.85, "r": "release"}},
       {"id": "decay", "type": "knob", "label": "Decay", "bind": {"param": "k4"}, "format": "raw", "unit": "s", "default": 0.5},
-      {"id": "release", "type": "knob", "label": "Release", "bind": {"param": "k5"}, "format": "ms", "default": 0.5}
+      {"id": "release", "type": "knob", "label": "Release", "bind": {"param": "k5"}, "format": "ms", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k6"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"}
     ]}
   ]
 }

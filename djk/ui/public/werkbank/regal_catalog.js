@@ -1,5 +1,6 @@
 // Shelf tab SAMPLES, mode LIBRARY: the sample catalog (GET /stoebern) with a text search, one button per instrument class, reachable files
 // first (the server orders them), missing disks named. Preview and TO TRACK go by the catalog sha. All class names carry the prefix w-kat-.
+import { baueWavetable, wavetableKnopf } from './wavetable_key.js';
 import { naechsteZeile } from './regal_samples.js';
 import { spurAusSha } from './catalog_storage.js';
 import { sternKnopf } from '../usage.js';
@@ -187,7 +188,7 @@ export function bindeKatalog(ctx, { host, setzeHinweis = () => {}, refusalText =
     if (da) {
       const b = el('button', 'w-kat-spur', 'TO TRACK'); b.type = 'button'; markiere(b, 'katalog-spur');
       b.addEventListener('click', (ev) => { ev.stopPropagation?.(); zuSpur(z); });
-      r.append(b);
+      r.append(wavetableKnopf('w-kat-spur', () => baueWavetable(ctx, { art: 'katalog', ref: z.sha }, refusalText)), b);
     }
     r.addEventListener('click', (ev) => {
       if (ev.target?.closest?.('button')) return;

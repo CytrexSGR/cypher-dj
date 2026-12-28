@@ -130,6 +130,33 @@ def programme_von(panel, sperr=()):
     return aus
 
 
+def anfang_knoepfe(graph):
+    """The knob numbers of the graph's `anfang` map (Velocity): knobs that came to a graph after its pages were learned."""
+    for ordner in (DEMOS, os.path.join(DEMOS, 'recipes')):
+        pfad = os.path.join(ordner, f'{graph}.json')
+        if os.path.exists(pfad):
+            g = json.load(open(pfad))
+            return sorted(int(k) for k, name in (g.get('regler_namen') or {}).items() if name in (g.get('anfang') or {}))
+    return []
+
+
+def mit_spaeten(programme, panel, spaet):
+    """`programme` with the late knobs behind the last knob of the last program of their page (a new program when that one is full), so that no knob
+    that was there before changes its encoder or its program."""
+    sektionen = {nr(c): s for s in panel['sections'] for c in s['controls']}
+    for k in spaet:
+        s = sektionen.get(k)
+        if s is None:
+            continue
+        seite = s.get('page', ([p['id'] for p in panel.get('pages', [])] or ['main'])[0])
+        passend = [p for p in programme if p['seite'] == seite] or programme
+        if passend and len(passend[-1]['dreh']) < DREH_MAX:
+            passend[-1]['dreh'].append(k)
+        else:
+            programme.insert(programme.index(passend[-1]) + 1 if passend else 0, {'name': s.get('title') or s['id'], 'seite': seite, 'dreh': [k], 'wahl': []})
+    return programme
+
+
 def launchkey_knoepfe(panel, sperr=()):
     """The knob numbers of the Launchkey Mini MK4, Knob 1 first: the controls with `role: play` that a hand drives on an encoder (not a select, a switch or a lever,
     not a knob of `sperr`), by `prio` (equal prio: reading order; no prio: after all others), the first eight. [] when the panel has none."""
@@ -226,8 +253,9 @@ def panel_von(graph):
 def dateien_von(graph):
     """{model: preset dict} the generator makes for one graph."""
     panel = panel_von(graph)
+    spaet = anfang_knoepfe(graph)
     programme = []
-    for p in programme_von(panel, HAND_GESPERRT.get(graph, ())):
+    for p in mit_spaeten(programme_von(panel, HAND_GESPERRT.get(graph, set()) | set(spaet)), panel, spaet):
         eintraege = [{'regler': f'Enc {i + 1}', 'knopf': k} for i, k in enumerate(p['dreh']) if k is not None]
         eintraege += [{'regler': f'Btn {i + 1}', 'knopf': k, 'stufen': n} for i, (k, n) in enumerate(p['wahl'])]
         programme.append({'name': p['name'], 'seite': p['seite'], 'eintraege': eintraege})

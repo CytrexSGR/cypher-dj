@@ -30,6 +30,9 @@ const menue = () => attrappe.body.querySelectorAll('.ma-wahl')[0] ?? null;
 let dokTasten, dokKlick, ansicht, zustand, live, platz, fokusSender;
 
 before(async () => {
+  // the page clears a message after 6 s; on a loaded computer a test looks later than that, so here messages stay
+  const spaeter = globalThis.setTimeout;
+  globalThis.setTimeout = (f, ms, ...rest) => (ms === 6000 ? undefined : spaeter(f, ms, ...rest));
   lagePlaetze = LEER; stand = { 1: null, 2: eintrag(), 3: null, 4: null };
   installiere({
     html: fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'),
@@ -530,6 +533,7 @@ test('the key on a machine place opens the menu too: TAKT-16 replaces the RB-338
 });
 
 test('a refused machine puts the parked content back; an EMPTY place is not parked first', async () => {
+  attrappe.antworten['POST /plaetze'] = setzt;
   lagePlaetze = [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'seq', gruppe: 'g7' }];
   await ansicht.holeLage(); await warte();
   zustand.regler = {};

@@ -1,0 +1,9 @@
+# Pytest files outside the area suites: suite py-loose (alles.sh runs `pytest` on this list from djk/). Paths relative to djk/, one per line.
+# Fast files only; a slow one goes to tools/tests/tests_without_suite.txt with its seconds.
+core/tests/deck/test_stems_load_evaluation.py
+core/tests/deck/test_warp_load_evaluation.py
+core/tests/deck/test_target_run_arr.py
+core/tests/target/test_kanalzug_ziel.py
+core/tests/target/test_lauf31.py
+testbench/klang/tests/test_measure.py
+ui/tests/test_wave.py

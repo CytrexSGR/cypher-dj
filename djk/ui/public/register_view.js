@@ -381,9 +381,32 @@ export function registerZeilen(daten, filter, opt = {}) {
   return f === '' ? zeilen : zeilen.filter((z) => [z.geraet, z.quelle, z.ziel, z.modul, z.art, z.name ?? ''].some((s) => String(s).toLowerCase().includes(f)));
 }
 
+const TEMPO_STUFEN = [0.25, 0.5, 1, 2, 4, 8];
+/** The knob speed of a controller place for its device row: { faktor, eigen (set by hand) }, or null for a place without endless knobs (`stand` as above). */
+export function tempoAnsicht(stand, platz) {
+  const p = (stand?.plaetze ?? []).find((x) => x.platz === platz);
+  return p?.endlos ? { faktor: p.encoder_faktor, eigen: !!p.encoder_faktor_eigen } : null;
+}
+/** The stepped control under a device row: it posts `encoder_faktor` for the place (null: back to the default of the model). */
+function tempoZeile(z, opt) {
+  const reihe = document.createElement('div');
+  reihe.classList.add('reg-tempo');
+  const wort = (text) => { const w = zelle('span', text, 'reg-geraet-info'); w.classList.add('reg-tempo-text'); return w; };
+  const taste = (text, titel, wert, an) => {
+    const b = knopf(text, titel, () => opt?.schicken({ platz: z.platz, encoder_faktor: wert }));
+    b.classList.toggle('an', an);
+    b.setAttribute('aria-pressed', String(an));
+    return b;
+  };
+  reihe.append(wort('Knob speed: slower'), ...TEMPO_STUFEN.map((f) => taste(String(f), `${f} times the normal way per click of a knob`, f, z.tempo.faktor === f)),
+    wort('faster'), taste('DEFAULT', 'Back to the default speed of this model', null, !z.tempo.eigen));
+  if (!TEMPO_STUFEN.includes(z.tempo.faktor)) reihe.append(wort(`now ${z.tempo.faktor}`));   // set to a value between the steps (by the agent)
+  return reihe;
+}
+
 /**
  * Fills `el` with the DEVICES list. A click on a device picks it (`opt.waehle(schluessel)`, null = all); `opt.auswahl` is the picked key.
- * `opt.schicken(daten)` posts to /geraete/controller (ADD: {port}, REMOVE: {platz, port: null}, port change: {platz, port}). Only text is set from data.
+ * `opt.schicken(daten)` posts to /geraete/controller (ADD: {port}, REMOVE: {platz, port: null}, port change: {platz, port}, knob speed: {platz, encoder_faktor}). Only text is set from data.
  */
 export function baueGeraete(el, zeilen, opt) {
   const liste = document.createElement('div');
@@ -418,6 +441,7 @@ export function baueGeraete(el, zeilen, opt) {
     if (z.art === 'frei' && !z.gesperrt) tat.append(knopf('ADD', 'Give this controller a place: it can then be learned, and its CC numbers stay its own', () => opt?.schicken({ port: z.port })));
     if (z.entfernen) tat.append(knopf('REMOVE', 'Free this place (what it has learned is kept for the next device on it)', () => opt?.schicken({ platz: z.platz, port: null })));
     zeile.append(punkt, text, tat);
+    if (z.tempo) { zeile.classList.add('reg-mit-tempo'); zeile.append(tempoZeile(z, opt)); }   // its own line across the whole row
     if (z.schluessel) zeile.addEventListener('click', () => opt?.waehle?.(z.schluessel));
     liste.append(zeile);
   }
@@ -747,7 +771,7 @@ async function holeRegister() {
   if (Array.isArray(z?.ziele)) { zieleAlle = z.ziele; knopfNamen = new Map(z.ziele.filter((x) => x.name).map((x) => [x.pfad, x.name])); }
 }
 const folgenOpt = () => ({ kanalName: extra.kanalName, spurName: (id) => spurNamen.get(id) ?? null, presets: presetListe ?? [] });
-const geraeteListe = () => geraeteZeilen(stand, geraeteStand, lernHolen?.stand?.(), tablets).map((z) => (z.art === 'platz' && z.regler ? { ...z, folgen: folgenAnsicht(folgenStand, z.platz, folgenOpt()) } : z));
+const geraeteListe = () => geraeteZeilen(stand, geraeteStand, lernHolen?.stand?.(), tablets).map((z) => (z.art === 'platz' ? { ...z, tempo: tempoAnsicht(folgenStand, z.platz), ...(z.regler ? { folgen: folgenAnsicht(folgenStand, z.platz, folgenOpt()) } : {}) } : z));
 /** The tiles of the picked device (null: it has no layout or no place). */
 const kachelnVon = (g, bank = bankVon.get(g?.schluessel) ?? 0) => (g?.regler && g.platz ? makroKacheln(kacheln(g.regler, lernHolen?.stand?.()?.zuordnungen, { platz: g.platz, daw: g.daw, namen: knopfNamen, baenke: g.baenke, bank }), lernHolen?.stand?.()?.makros, g.platz) : null);
 const waehlerWaehle = () => document.activeElement?.classList?.contains?.('reg-waehler-suche');   // typing in the picker: a redraw would take the focus away

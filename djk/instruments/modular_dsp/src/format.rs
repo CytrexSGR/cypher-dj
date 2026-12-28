@@ -32,6 +32,11 @@ pub struct Graph {
     /// Modulation matrix (format /3): slots from sources to modulatable inputs, see `modmatrix.rs`. Empty = none.
     #[serde(default)]
     pub modulation: Vec<ModSlot>,
+    /// Knob name -> knob position 0..1 that the page server sets when the graph is put FRESH on a channel or a track, never when
+    /// something saved is loaded (ui/graph_startwerte.ts). A knob still starts at its `vorgabe` in the engine, which reads the map
+    /// only to learn which knob came late: the steps that only serve it rest while it stands at 0 (programm/neutral.rs).
+    #[serde(default)]
+    pub anfang: BTreeMap<String, f32>,
 }
 
 /// One slot of the modulation matrix. Only `quelle`, `ziel` and `tiefe` are required; the text fields are checked by

@@ -213,7 +213,14 @@
       "param": "k12"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "wirkt": {
+      "ueber": [
+       "c11",
+       0.001
+      ]
+     },
+     "wirkt_text": "Not heard: turn up Body Mix"
     },
     {
      "id": "c13",
@@ -224,7 +231,24 @@
      },
      "format": "raw",
      "default": 0.5,
-     "unit": "st"
+     "unit": "st",
+     "wirkt": {
+      "alle": [
+       {
+        "ueber": [
+         "c11",
+         0.001
+        ]
+       },
+       {
+        "ueber": [
+         "c12",
+         0.001
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Not heard: turn up Body Mix and Coupling"
     },
     {
      "id": "c14",
@@ -235,7 +259,24 @@
      },
      "format": "raw",
      "default": 0.5,
-     "unit": "ct"
+     "unit": "ct",
+     "wirkt": {
+      "alle": [
+       {
+        "ueber": [
+         "c11",
+         0.001
+        ]
+       },
+       {
+        "ueber": [
+         "c12",
+         0.001
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Not heard: turn up Body Mix and Coupling"
     },
     {
      "id": "c15",
@@ -245,7 +286,24 @@
       "param": "k15"
      },
      "format": "percent",
-     "default": 0.4
+     "default": 0.4,
+     "wirkt": {
+      "alle": [
+       {
+        "ueber": [
+         "c11",
+         0.001
+        ]
+       },
+       {
+        "ueber": [
+         "c12",
+         0.001
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Not heard: turn up Body Mix and Coupling"
     },
     {
      "id": "c16",
@@ -255,13 +313,58 @@
       "param": "k16"
      },
      "format": "percent",
-     "default": 1.0
+     "default": 1.0,
+     "wirkt": {
+      "alle": [
+       {
+        "ueber": [
+         "c11",
+         0.001
+        ]
+       },
+       {
+        "ueber": [
+         "c12",
+         0.001
+        ]
+       },
+       {
+        "eine": [
+         {
+          "ist": [
+           "c1",
+           [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7
+           ]
+          ]
+         },
+         {
+          "weg": [
+           "c13"
+          ]
+         },
+         {
+          "weg": [
+           "c14",
+           0.05
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Hardly heard: turn up Body Mix and Coupling; on Bar or Glass also move Body Tune or pick another Object"
     },
     {
      "id": "t_body",
      "type": "label",
      "span": 4,
-     "text": "Body Mix is the level of a second bank that the object drives (the body). Body Inharm 0 makes it harmonic, 1 a plate."
+     "text": "Body Mix: level of a body bank fed by Coupling. Body Inharm 0 is harmonic, 1 a plate; nearly alike on a Bar or Glass body in tune."
     }
    ]
   },
@@ -333,6 +436,12 @@
      "format": "raw",
      "default": 0.567674,
      "unit": "s"
+    },
+    {
+     "id": "t_env",
+     "type": "label",
+     "span": 4,
+     "text": "Release damps the object once the key is let go. A struck note that has already died away has nothing left to damp."
     }
    ]
   },

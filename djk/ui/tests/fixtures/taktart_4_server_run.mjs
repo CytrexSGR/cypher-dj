@@ -31,6 +31,8 @@ export async function lauf(t, mitProjekt) {
   await r('spur_stopp', post(url, '/spur/stopp', { name: 'gold' }));
   await r('tempo', post(url, '/tempo', { bpm: 130 }));
   const lage = await hole(url, '/lage');
+  delete lage.j.drum_pattern;   // these two say whether this checkout holds the weights of a detector: not a matter of bars
+  delete lage.j.note_pattern;
   a.lage_uhr = lage.j.uhr; a.lage_schluessel = Object.keys(lage.j).sort();
   a.lage = ohneFluechtiges(lage.j);
   a.an_kern = log.filter((z) => z.typ === 'an_kern' && ['/k/teil', '/k/tempo/rampe'].includes(z.adresse)).map((z) => ({ adresse: z.adresse, felder: ohneFluechtiges(z.felder) }));

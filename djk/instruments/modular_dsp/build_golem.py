@@ -298,16 +298,30 @@ def ctl(kid, **w):
 def panel():
     text = lambda tid, t, span: {"id": tid, "type": "label", "span": span, "text": t}
 
-    def sek(id, title, ids, *extra):
-        return {"id": id, "title": title, "cols": 4, "page": "main", "controls": [ctl(i) for i in ids] + list(extra)}
+    def sek(id, title, ids, *extra, regeln={}):
+        return {"id": id, "title": title, "cols": 4, "page": "main", "controls": [ctl(i, **regeln.get(i, {})) for i in ids] + list(extra)}
+
+    # when a body knob is heard (panel_wirkung.js). The body bank is off at Body Mix 0 and silent at Coupling 0 (identical render,
+    # tests/golem.rs). Body Inharm moves a third-octave band by at most 1.9 dB on Bar and Glass while the body is in tune, by 2.4 dB
+    # (Membrane) to 9.5 dB (Plate) on the other objects (measured 2026-12-27, A3, Body Inharm 0 against 1).
+    cid = lambda kid: f"c{KK[kid][0]}"
+    offen = [{"ueber": [cid("c_mix"), 0.001]}, {"ueber": [cid("c_amt"), 0.001]}]
+    inharm = [OPTIONEN["obj"].index(o) for o in OPTIONEN["obj"] if o not in ("Bar", "Glass")]
+    gespeist = {"wirkt": {"alle": offen}, "wirkt_text": "Not heard: turn up Body Mix and Coupling"}
+    body_regeln = {
+        "c_amt": {"wirkt": offen[0], "wirkt_text": "Not heard: turn up Body Mix"},
+        "c_tune": gespeist, "c_fine": gespeist, "c_mat": gespeist,
+        "c_inh": {"wirkt": {"alle": offen + [{"eine": [{"ist": [cid("obj"), inharm]}, {"weg": [cid("c_tune")]}, {"weg": [cid("c_fine"), 0.05]}]}]},
+                  "wirkt_text": "Hardly heard: turn up Body Mix and Coupling; on Bar or Glass also move Body Tune or pick another Object"},
+    }
 
     sektionen = [
         sek("object", "OBJECT", ["obj", "size", "inh"], text("t_obj", "Size: larger rings longer and darker. Inharmonicity stretches the partials of the six modal objects; strings stay harmonic.", 4)),
         sek("exciter", "EXCITER", ["exc", "hard", "pos", "vsens", "noise"], text("t_exc", "Strike: pick or mallet. Bow and Breath sound while the key is held. Noise: pick or mallet burst, bow rosin, breath turbulence.", 4)),
         sek("resonance", "RESONANCE", ["decay", "damp"], text("t_res", "Decay is the ring time of the object; Damping dulls the string loop and shortens the high modes.", 2)),
-        sek("body", "BODY", ["c_mix", "c_amt", "c_tune", "c_fine", "c_mat", "c_inh"], text("t_body", "Body Mix is the level of a second bank that the object drives (the body). Body Inharm 0 makes it harmonic, 1 a plate.", 4)),
+        sek("body", "BODY", ["c_mix", "c_amt", "c_tune", "c_fine", "c_mat", "c_inh"], text("t_body", "Body Mix: level of a body bank fed by Coupling. Body Inharm 0 is harmonic, 1 a plate; nearly alike on a Bar or Glass body in tune.", 4), regeln=body_regeln),
         sek("pitch", "PITCH", ["coarse", "fine", "vib"]),
-        sek("envelope", "ENVELOPE", ["a", "r"]),
+        sek("envelope", "ENVELOPE", ["a", "r"], text("t_env", "Release damps the object once the key is let go. A struck note that has already died away has nothing left to damp.", 4)),
         sek("filter", "FILTER", ["cut", "reso"]),
         sek("output", "OUTPUT", ["vol", "width", "chorus"], text("t_out", "Width and Chorus widen everything above 150 Hz; the bass stays mono. Volume is a squared curve with room above the default.", 4)),
     ]

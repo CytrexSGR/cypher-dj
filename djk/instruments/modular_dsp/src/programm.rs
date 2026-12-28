@@ -13,7 +13,8 @@ mod zugriff;
 mod falten;
 mod nachholen;
 mod parken;
-pub use schritt::Schritt;
+mod neutral;
+pub use schritt::{Fehlerprobe, Quelle, Schritt};
 use schritt::{spur, lese_spur, kandidaten, summe_lr, key_lr, in_stimme0, phase_weiter};
 
 /// Höchstzahl der Stimmen eines Graphen; `stimmen` im JSON darf 1..=MAX_STIMMEN sein.
@@ -26,15 +27,6 @@ pub type SpurN<const N: usize> = [f32; N];
 pub const REGLER: usize = 64;
 /// Inputs of the `mangler` block: audio x, l, r, ten knobs, six holds, sixteen steps
 pub const MANGLER_IN: usize = 35;
-
-/// Woher ein Eingang liest: aus einem Slot dieses Samples, aus einem Slot des vorigen Samples, oder fest 0.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Quelle {
-    Slot(usize),
-    Vorher(usize),
-    Fest(f32),
-}
-
 
 pub struct Programm<const N: usize = MAX_STIMMEN> {
     pub name: String,
@@ -89,6 +81,12 @@ pub struct Programm<const N: usize = MAX_STIMMEN> {
     regler: [f32; REGLER],
     /// Startstellung je Regler aus dem Graphen (`vorgabe` des ersten `regler`-Knotens der Nummer; 0.5 sonst)
     regler_vorgabe: [f32; REGLER],
+    /// The knob that costs nothing at 0 (neutral.rs); `ruht`: its steps stand still; `rampt`: it is on its way to a new place;
+    /// `gelaufen`: a sample has been computed since translation or reset
+    neutral: Option<Box<neutral::Neutral>>,
+    ruht: bool,
+    rampt: bool,
+    gelaufen: bool,
     /// Bit nr-1: the `regler` nodes of knob nr say `rastet` 1 (latched knob)
     regler_rastet: u64,
     /// (nr 1..8, Name) aus `regler_namen`, nur zur Anzeige
@@ -111,18 +109,6 @@ pub struct Programm<const N: usize = MAX_STIMMEN> {
     innen: f32,
 }
 
-/// Ways to break the branch rule on purpose, so that tests can show they would notice (tests/zweige.rs: every property
-/// they pin must turn red under the matching mutation). Not for hosts; `Keine` is the real rule.
-#[doc(hidden)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fehlerprobe {
-    Keine,
-    /// skip every branch, also the selected one
-    ZielAuslassen,
-    /// read only the selected candidate: the branch fading out is cut off as soon as the fade starts
-    FadeAbschneiden,
-}
-
 fn hz(note: u8) -> f32 { 440.0 * 2f32.powf((note as f32 - 69.0) / 12.0) }
 
 impl<const N: usize> Programm<N> {
@@ -141,6 +127,10 @@ impl<const N: usize> Programm<N> {
     /// beiden Seiten dasselbe, `sample` ist dann bitgleich mit Slice 2.
     #[inline]
     pub fn sample_stereo(&mut self) -> (f32, f32) {
+        if self.rampt {
+            self.neutral_weiter();
+        }
+        self.gelaufen = true;
         // the lanes to compute; `alle` also holds the parked voices (parken.rs)
         let (n, alle) = (self.aktiv, self.stimmen);
         let sr = self.sr;
@@ -150,8 +140,13 @@ impl<const N: usize> Programm<N> {
         let (bend, modrad) = (self.bend, self.modrad);
         let Programm {
             schritte, gefaltet, kette, falten, slots, vorher, hz, gate, vel, trig, erste, regler, ein, uebersprungen,
-            nullen: nullen_an, nullen_uebersprungen: nullen_zaehler, ..
+            nullen: nullen_an, nullen_uebersprungen: nullen_zaehler, neutral, ruht, ..
         } = self;
+        // the steps that stand still while the late knob is at 0; `None`: every step computes
+        let tat = match neutral {
+            Some(n) if *ruht => Some(n.tat.as_slice()),
+            _ => None,
+        };
         let nullen_an = *nullen_an;
         if !*falten {
             Self::werte_gefaltet_je_sample(gefaltet, slots, regler, alle);
@@ -166,6 +161,20 @@ impl<const N: usize> Programm<N> {
         while pc < laenge {
             let (kopf, rest) = schritte.split_at_mut(pc);
             let (s, folge) = rest.split_first_mut().unwrap();
+            if let Some(tat) = tat {
+                match tat[pc] {
+                    crate::nullen::Tat::Lauf => {}
+                    crate::nullen::Tat::Ruht(weiter) => {
+                        pc += weiter;
+                        continue;
+                    }
+                    crate::nullen::Tat::Kopie(q, aus) => {
+                        slots[aus] = spur(q, slots, vorher);
+                        pc += 1;
+                        continue;
+                    }
+                }
+            }
             match s {
                 Schritt::Note { hz: h, gate: g, vel: v, trig: t, erste: e, modrad: m } => {
                     if bend != 1.0 {

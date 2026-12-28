@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <vector>
 
 #include "cypherdj/cypher_bk_ffi.h"
@@ -149,7 +150,7 @@ int main() {
     w.erz.setze_strom(2, nullptr);
     w.erz.setze_midi(2, 1, 1);
     const cdj::ErzZaehler z = w.erz.fenster(fenster2(4.0, 16.0, {cc(5.0, 74, 0.5f), cc(9.0, 74, 0.5f)}), 6.0);
-    PRUEF(z.zu_spaet == 1 && z.eingefuegt == 1);
+    PRUEF(z.zu_spaet == 1 && z.eingefuegt == 1 && z.voll == 0);
     w.bis(12 * SPB);
     PRUEF(w.evs.size() == 1);
   }
@@ -193,11 +194,11 @@ int main() {
     w.bis(5 * SPB);
     PRUEF(w.evs.empty());
   }
-  {  // 10) the queue is as large as the event queue: the CCs beyond it count zu_spaet (never overflow)
+  {  // 10) the queue is as large as the event queue: the CCs beyond it count voll, not zu_spaet (never overflow)
     Welt w;
     w.erz.setze_strom(2, nullptr);
     w.erz.setze_midi(2, 1, 1);
-    int eingefuegt = 0, zu_spaet = 0;
+    int eingefuegt = 0, zu_spaet = 0, voll = 0;
     for (int k = 0; k < 20; ++k) {   // 20 windows of 64 CCs (a window carries at most ERZ_FENSTER_CC), beats 0.. spread over ranges
       cdj::ErzFenster f{};
       f.strom = 2;
@@ -208,9 +209,10 @@ int main() {
       const cdj::ErzZaehler z = w.erz.fenster(f, 0.0);
       eingefuegt += z.eingefuegt;
       zu_spaet += z.zu_spaet;
+      voll += z.voll;
     }
-    std::printf("cc: queue %d inserted, %d late\n", eingefuegt, zu_spaet);
-    PRUEF(eingefuegt == cdj::ERZ_SCHLANGE && zu_spaet == 20 * cdj::ERZ_FENSTER_CC - cdj::ERZ_SCHLANGE);
+    std::printf("cc: queue %d inserted, %d full, %d late\n", eingefuegt, voll, zu_spaet);
+    PRUEF(eingefuegt == cdj::ERZ_SCHLANGE && voll == 20 * cdj::ERZ_FENSTER_CC - cdj::ERZ_SCHLANGE && zu_spaet == 0);
   }
   {  // 11) leeren(): the CCs of the old time axis fall away like the events
     Welt w;

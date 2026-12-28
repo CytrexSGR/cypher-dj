@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "name": "Amp / Bass Dirt",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-amp",
+ "werte": {
+  "knob1": 0.55,
+  "knob2": 0.0,
+  "knob3": 0.7083,
+  "knob4": 0.4167,
+  "knob5": 0.5417,
+  "knob6": 0.2,
+  "knob7": 1.0,
+  "knob8": 0.0,
+  "knob9": 0.4771
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "tube",
+  "charakter": [
+   "dirty",
+   "deep",
+   "thick"
+  ],
+  "genre": [
+   "techno",
+   "tech_house"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 4,
+  "text": "Club dirt for a synth bass: Tight fully open so the low notes go through, no room."
+ },
+ "tags": [
+  "fx-amp"
+ ],
+ "notiz": "Set and measured offline (2026-12-27); no person has heard it yet.",
+ "angelegt": "2026-12-27T00:00:00.000Z",
+ "geaendert": "2026-12-27T00:00:00.000Z"
+}

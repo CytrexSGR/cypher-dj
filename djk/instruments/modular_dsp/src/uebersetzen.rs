@@ -1388,5 +1388,10 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
     };
     let mut p = Programm::neu(g.name, g.stimmen, sr, schritte, n_slots, verzoegert.into_iter().collect(), regler_namen, latenz, vorgaben, rastend);
     p.setze_wache(wache);
+    // a knob that came to the graph later costs nothing at 0 (nullen.rs)
+    if let Some((nr, _)) = p.regler_namen.iter().find(|(_, name)| g.anfang.contains_key(name)) {
+        let nr = *nr;
+        p.setze_spaeten_regler(nr);
+    }
     Ok(p)
 }

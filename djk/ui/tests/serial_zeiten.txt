@@ -263,6 +263,7 @@
 5.0 chain_route.test.mjs
 5.0 deck_loop_edges.test.mjs
 5.0 drum_pattern_deck.test.mjs
+6.5 drum_pattern_state.test.mjs
 5.0 play_history.test.mjs
 5.0 s8_view_route.test.mjs
 5.0 workshop.test.mjs
@@ -287,3 +288,5 @@
 22.7 schwarm_button.test.mjs
 3.6 set_watch_route.test.mjs
 1.2 throw_hands.test.mjs
+5.0 anfang_knob.test.mjs
+5.0 sampler_wavetable.test.mjs

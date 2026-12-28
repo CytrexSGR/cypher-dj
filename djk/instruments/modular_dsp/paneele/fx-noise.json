@@ -17,7 +17,8 @@
       {"id": "rate", "type": "knob", "label": "Swell rate", "bind": {"param": "k3"}, "format": "hz", "default": 0.5, "wirkt": {"ueber": ["depth", 0.02]}, "wirkt_text": "No swell: turn up Swell depth"}
     ]},
     { "id": "out", "title": "FX", "cols": 1, "schema": "fx-noise.out", "controls": [
-      {"id": "hall", "type": "knob", "label": "Hall mix", "bind": {"param": "k5"}, "format": "percent", "default": 0.5}
+      {"id": "hall", "type": "knob", "label": "Hall mix", "bind": {"param": "k5"}, "format": "percent", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k6"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"}
     ]}
   ]
 }

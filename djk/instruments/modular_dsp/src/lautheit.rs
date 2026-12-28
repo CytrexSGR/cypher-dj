@@ -53,12 +53,12 @@ fn lauf(p: &mut Programm, s: f32, l: &mut Vec<f32>, r: &mut Vec<f32>) {
     for _ in 0..(s * SR) as usize { let (a, b) = p.sample_stereo(); l.push(a); r.push(b); }
 }
 
-/// the pitched phrase: C3 held 2 s, then C4 held 2 s (velocity 100); both channels
-fn render_tonal(p: &mut Programm) -> (Vec<f32>, Vec<f32>) {
+/// the pitched phrase: C3 held 2 s, then C4 held 2 s; both channels
+fn render_tonal(p: &mut Programm, vel: f32) -> (Vec<f32>, Vec<f32>) {
     p.setze_takt(0.0, 2.0 / SR as f64); // 120 BPM
     let (mut l, mut r) = (vec![], vec![]);
     for n in [60u8, 72] {
-        p.note_an(n, VEL_PHRASE);
+        p.note_an(n, vel);
         lauf(p, 2.0, &mut l, &mut r);
         p.note_aus(n);
     }
@@ -67,10 +67,21 @@ fn render_tonal(p: &mut Programm) -> (Vec<f32>, Vec<f32>) {
 
 /// Loudness of the pitched reference phrase: C3 then C4 held 2 s each, velocity 100, power mean of the two 2.0 s windows.
 pub fn phrase_tonal(p: &mut Programm) -> f64 {
-    let (l, r) = render_tonal(p);
+    let (l, r) = render_tonal(p, VEL_PHRASE);
     let (kl, kr) = (k_gewicht(&l), k_gewicht(&r));
     let w = (2.0 * SR) as usize;
     lufs_aus_leistung((leistung(&kl, &kr, 0, w) + leistung(&kl, &kr, w, w)) / 2.0)
+}
+
+/// The reference phrase of an entry at any velocity (MIDI 0..127), both channels: the drum pattern when `trommel` names its
+/// notes, else the pitched phrase. Its loudness at velocity 100 over the whole signal is the number of the rule.
+pub fn phrase_signal(p: &mut Programm, trommel: Option<&[u8]>, velocity: u8) -> (Vec<f32>, Vec<f32>) {
+    // the core's own arithmetic (generator.cpp: vel / 127)
+    let vel = velocity as f32 / 127.0;
+    match trommel {
+        Some(noten) => render_drums(p, noten, vel),
+        None => render_tonal(p, vel),
+    }
 }
 
 /// The drum pattern, two bars at 120 BPM (4 s, the notes released a 16th after the strike). `noten` = `[kick, snare, hat]`: kick on
@@ -254,6 +265,27 @@ pub fn roster_in(w: &Path) -> Vec<Eintrag> {
         });
     }
     v
+}
+
+/// Every instrument that is played with notes: the roster of the rule plus the effect recipes (family `fx`, outside the rule:
+/// a riser is not meant to be as loud as a bass).
+pub fn instruments() -> Vec<Eintrag> {
+    let mut list = roster();
+    let folder = wurzel_crate().join("demos/recipes");
+    let manifest: Value = serde_json::from_str(&std::fs::read_to_string(folder.join("MANIFEST.json")).expect("MANIFEST.json"))
+        .expect("MANIFEST.json is not valid JSON");
+    for e in manifest["patches"].as_array().unwrap() {
+        if e["beschreibung"]["art"] != "fx" { continue; }
+        let file = e["datei"].as_str().unwrap();
+        list.push(Eintrag {
+            id: file.trim_end_matches(".json").to_string(),
+            familie: "fx".to_string(),
+            pfad: folder.join(file),
+            trommel: None,
+            einstimmig: e["stimmen"].as_u64() == Some(1),
+        });
+    }
+    list
 }
 
 /// A factory preset of a graph: file stem, knob values (1-based number, value) and the pin list when it has one.

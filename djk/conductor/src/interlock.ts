@@ -27,8 +27,11 @@ export const VORLAUF_REGLER_S = 0.025;
 export const VORLAUF_DECK_BEATS = 1;
 const ABSCHNITT_ZUGABE = 64; // §17 I3a: [quell_von, quell_bis + 64]
 
-export function vorlaufBeats(t: Teil, bpm: number): number {
-  return t.art === 'regler' ? (VORLAUF_REGLER_S * bpm) / 60 : VORLAUF_DECK_BEATS;
+// The reserve above covers two blocks of 256. Longer blocks (CYPHERDJ_QUANTUM 512, 1024) add their two extra lengths;
+// at 128 the reserve stays as it is, the early side is the safe one.
+export function vorlaufBeats(t: Teil, bpm: number, quantum = 256): number {
+  const s = VORLAUF_REGLER_S + (2 * Math.max(0, quantum - 256)) / 48000;
+  return t.art === 'regler' ? (s * bpm) / 60 : VORLAUF_DECK_BEATS;
 }
 
 // I4 (§17): Rampen schneiden sich offen; zwei Setzen nur am selben Beat; ein Setzen am Anfang oder Ende einer Rampe ist erlaubt
@@ -130,7 +133,7 @@ export function pruefe(plan: Plan, u: Pruefumgebung): Grund[] {
     const g = ((): Grund | null => {
       const f = formGrund(t);
       if (f) return { teil: t.nr, grund: f };
-      const frueh = u.jetztBeat + vorlaufBeats(t, u.bpm);
+      const frueh = u.jetztBeat + vorlaufBeats(t, u.bpm, u.spiegel.quantum);
       if (t.ab_beat < frueh) return { teil: t.nr, grund: 'zu_spaet', fruehestens_beat: Math.ceil(frueh) };
       if (t.art === 'regler' && u.spiegel.halter(t.pfad) === 'mensch') return { teil: t.nr, grund: 'regler_beim_menschen' };
       if (t.art === 'deck' && u.spiegel.halter(`deck/${t.deck}/transport`) === 'mensch') return { teil: t.nr, grund: 'deck_beruehrt' };

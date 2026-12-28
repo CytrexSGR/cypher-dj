@@ -19,7 +19,7 @@ const THIRTY = ['fx-eq-para', 'fx-eq-kerb', 'fx-zeitausgleich', 'fx-dynamik-wend
   'fx-filter-motion', 'fx-pump', 'fx-rumble', 'fx-press', 'fx-mangler', 'fx-chord-resonator', 'fx-grain-cloud',
   'fx-build-up', 'fx-talker', 'fx-exit',
   // of 2026-12-24: knobs that start at an end of their range (Mix, Width, Dust, Bits) cannot sit at the graph's 0.5, so the panel carries the start
-  'fx-old-sampler', 'fx-level-keeper', 'fx-punch'];
+  'fx-old-sampler', 'fx-level-keeper', 'fx-punch', 'fx-amp'];
 
 // the graph folder as djk-start installs it: demos and recipes side by side, the panels in panels/
 const ORDNER = fs.mkdtempSync(path.join(os.tmpdir(), 'startw-'));

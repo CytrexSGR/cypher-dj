@@ -64,6 +64,24 @@ regelnPruefen('Neuro Bass', 'synth-neuro', 15);
 regelnPruefen('Wavetable Reese', 'wavetable-reese', 4);
 regelnPruefen('Wavetable Supersaw', 'wavetable-supersaw', 4);
 regelnPruefen('Wavetable Choir', 'wavetable-chor', 4);
+regelnPruefen('Golem', 'synth-golem', 5);
+
+test('Golem: the body knobs rest without Body Mix or Coupling, Body Inharm also on a tuned Bar or Glass; Release never rests', () => {
+  // c1 object (8 options, Bar = 2/7), c11 Body Mix, c12 Coupling, c13 Body Tune, c14 Body Detune (both off at the middle)
+  const k = { k1: 2 / 7, k4: 0, k11: 0.5, k12: 0.5, k13: 0.5, k14: 0.5 };
+  const p = panel('synth-golem');
+  const r = (m) => ruhendeSteuerungen(p, { ...k, ...m });
+  for (const id of ['c12', 'c13', 'c14', 'c15', 'c16']) assert.ok(r({ k11: 0 })[id], id);
+  for (const id of ['c13', 'c14', 'c15', 'c16']) assert.ok(r({ k12: 0 })[id], id);
+  assert.equal(r({ k12: 0 }).c12, null);
+  for (const id of ['c12', 'c13', 'c14', 'c15']) assert.equal(r({})[id], null, id);
+  assert.ok(r({}).c16);                                    // Bar, body in tune
+  assert.ok(r({ k1: 5 / 7 }).c16);                         // Glass
+  for (const obj of [0, 1, 3, 4, 6, 7]) assert.equal(r({ k1: obj / 7 }).c16, null, `object ${obj}`);
+  assert.equal(r({ k13: 0.75 }).c16, null);                // Body Tune moved
+  assert.equal(r({ k14: 0.9 }).c16, null);                 // Body Detune moved
+  assert.equal(r({}).c21, undefined);                      // Release is heard with every exciter
+});
 
 test('Poly Synth: osc 2 off, no pulse, warp off and phase mod off grey their controls; the filter envelope and chorus stay', () => {
   // k46 osc 2 level 0, k47 osc 2 wave Saw, k12 pulse 0, k3 env amount 0.5, k7 chorus 0.5, k43 LFO 2 amount 0.5 (off), k59 warp 0, k53 phase mod 0

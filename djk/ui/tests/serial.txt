@@ -285,6 +285,7 @@ szene_mischstand.test.mjs
 chain_route.test.mjs
 deck_loop_edges.test.mjs
 drum_pattern_deck.test.mjs
+drum_pattern_state.test.mjs
 play_history.test.mjs
 s8_view_route.test.mjs
 workshop.test.mjs
@@ -303,3 +304,5 @@ run_server.test.mjs
 schwarm_button.test.mjs
 set_watch_route.test.mjs
 throw_hands.test.mjs
+anfang_knob.test.mjs
+sampler_wavetable.test.mjs

@@ -13,7 +13,7 @@ import { knopf, EQ_OPT, SEND_OPT, EQ_BAENDER, FX_EINHEITEN } from '../session/st
 import { markDoor } from '../face/wet_door.js';
 import { zeigeColorName } from '../color_kinds.js';
 import { baueMenue } from './menue.js';
-import { openBeatMenu } from '../drum_pattern.js';
+import { openBeatMenu, openNotesMenu } from '../drum_pattern.js';
 import { openGrabMenu } from '../grab.js';
 import { baueSetMenue } from './sets.js';
 import { schreibeZelle } from './drag.js';
@@ -278,7 +278,8 @@ function bauePlayer(wurzel) {
   };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { markiereSchnitt(); zeigeSpielende(); }).observe(rumpf);
   const zellmenue = baueMenue((koerper) => { const m = zellmenue.ctx; if (m) zelleAendern(m, koerper); },
-    (anker) => { const m = zellmenue.ctx; if (m && anker) openBeatMenu(anker, { loop_track: m.track, cell: m.zelle }); });
+    (anker) => { const m = zellmenue.ctx; if (m && anker) openBeatMenu(anker, { loop_track: m.track, cell: m.zelle }); },
+      (anker) => { const m = zellmenue.ctx; if (m && anker) openNotesMenu(anker, { loop_track: m.track, cell: m.zelle }); });
   zellmenue.ctx = null;
   // one RISER bar per half of the player (riser.js): the word cell of pad p is row ((p - 1) mod 8) + 1 of track ceil(p / 8) of the half
   const riser = Array.from({ length: SPUREN / HAELFTE }, (_, h) => {

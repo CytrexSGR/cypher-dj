@@ -5,9 +5,10 @@
 import type { BereichKontext } from '../../http/router.ts';
 import {
   BK_KANAELE, BK_REGLER_ZAHL, BK_VORGABE_WERT, bkDefVonId, bkKanalVon, bkKernZeile, bkKette, bkKettenFelder, bkReglerAuffuellen, vorgabenVonGraph,
-  type BkKanalDef,
+  type BkKanal, type BkKanalDef,
 } from '../../project/modular.ts';
 import { mixRow, onRow, orderDecode, orderEncode, orderRow } from '../../chain.ts';
+import { anfangKnoepfe } from '../../graph_startwerte.ts';
 import type { Befehl } from '../../project/commands.ts';
 import type { Projekt } from '../../project/model.ts';
 import type { Soll } from './mapping.ts';
@@ -25,6 +26,14 @@ const grundSetzen = (s: BkErgebnis, grund: string): void => { s.grund = grund; s
 const hinweisSetzen = (s: BkErgebnis, hinweis: string): void => { s.hinweis = hinweis; s.hinweis_text = grundText(hinweis); };
 const GLEICH_EPS = 0.0005;   // the page shows 3 decimals; stored and live values within this count as equal
 const KNOPF = Array.from({ length: BK_REGLER_ZAHL }, (_, i) => i + 1);
+
+// The knob values a stored sound stands for. A sound saved with another version of the graph file (sha256, or none) may hold at an `anfang` knob
+// (Velocity) what the channel happened to carry before the knob existed: the start value is taken there, unless the entry names the knob in `anfang`.
+function gespeicherteRegler(e: BkKanal, hash: string | null): number[] {
+  const r = bkReglerAuffuellen(e.regler, vorgabenVonGraph(e.graph));
+  if (e.sha256 !== hash) for (const [nr, vorgabe] of anfangKnoepfe(e.graph)) if (!e.anfang?.includes(nr)) r[nr - 1] = vorgabe;
+  return r;
+}
 
 export class ProjBk {
   private readonly ctx: BereichKontext;
@@ -87,7 +96,7 @@ export class ProjBk {
     for (const d of defs) {
       const name = geladen[d.kanal];
       const alt = p.baukasten?.find((e) => e.id === d.id);
-      const altRegler = alt ? bkReglerAuffuellen(alt.regler, vorgabenVonGraph(alt.graph)) : null;
+      const altRegler = alt ? gespeicherteRegler(alt, b.graphHash(alt.graph)) : null;
       const regler = KNOPF.map((n) => {
         const behalten = altRegler?.[n - 1] ?? vorgabenVonGraph(name)?.[n - 1] ?? BK_VORGABE_WERT;
         if (!d.regler) return behalten;   // the kern has no knobs here: nothing to read
@@ -96,7 +105,9 @@ export class ProjBk {
         return live;
       });
       const sha = b.graphHash(name);
-      befehle.push({ befehl: 'bk_setzen', kanal: d.kanal, graph: name, regler, ...(sha ? { sha256: sha } : {}), ...(d.strip ? this.kettenLive(d) : {}) });
+      const anfang = anfangKnoepfe(name).filter(([nr, vorgabe]) => regler[nr - 1] !== vorgabe).map(([nr]) => nr);
+      befehle.push({ befehl: 'bk_setzen', kanal: d.kanal, graph: name, regler, ...(sha ? { sha256: sha } : {}), ...(anfang.length ? { anfang } : {}),
+        ...(d.strip ? this.kettenLive(d) : {}) });
     }
     return { befehle, unbekannt, gemerkt: defs.map((d) => d.kanal) };
   }
@@ -156,7 +167,7 @@ export class ProjBk {
         if (hash === null) { hinweisSetzen(slot, 'bk_graph_fehlt'); return; }
         if (e.sha256 && hash !== e.sha256) hinweisSetzen(slot, 'bk_graph_geaendert');
         const soll: Soll[] = def.regler
-          ? bkReglerAuffuellen(e.regler, vorgabenVonGraph(e.graph)).map((w, k) => ({ pfad: bkKernZeile(def.kanal, k + 1), wert: w })) : [];
+          ? gespeicherteRegler(e, hash).map((w, k) => ({ pfad: bkKernZeile(def.kanal, k + 1), wert: w })) : [];
         if (def.strip) {
           const order = (p.baukasten ?? []).find((x) => x.order && bkDefVonId(x.id)?.strip === def.strip)?.order;
           soll.push({ pfad: onRow(def.kanal), wert: e.on ?? 1 }, { pfad: mixRow(def.kanal), wert: e.mix ?? 1 },
@@ -223,7 +234,7 @@ export class ProjBk {
     const kanaele = zeigen.map((d) => {
       const e = p.baukasten?.find((x) => x.id === d.id) ?? null;
       const live = geladen[d.kanal] ?? null;
-      const gespeichert = e ? bkReglerAuffuellen(e.regler, vorgabenVonGraph(e.graph)) : null;
+      const gespeichert = e ? gespeicherteRegler(e, this.ctx.baukasten?.graphHash(e.graph) ?? null) : null;
       const reglerLive = KNOPF.map((n) => (d.regler ? this.lage.reglerWert(bkKernZeile(d.kanal, n)) : null));
       let gleich: boolean | null = false;
       if (e && live === e.graph) {

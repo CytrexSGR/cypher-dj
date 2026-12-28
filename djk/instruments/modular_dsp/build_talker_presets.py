@@ -3,7 +3,8 @@
 
 Settings are physical: vowels, rates and shapes by name, Move, Follow, Sharp, Low and Air 0..1, Size in semitones, Drive and Output in dB,
 Release in ms. Output was set so that each preset comes out within about 1.5 LU of its dry input (measured offline on a synthetic line
-of the kind the preset is for).
+of the kind the preset is for). acid wah, acid yeah and bass roll were then turned down (2.5, 2.5, 1.5 dB) so that their peak on the
+factory sound check (tools/werkscheck.py) stays below -1 dBFS.
 Usage:  python3 build_talker_presets.py   then   node ui/presets/tool.ts bauen   (from djk/) to regenerate presets/register.json.
 """
 from build_talker import FORMEN, RATEN, VOKALE
@@ -26,16 +27,16 @@ def werte(**aender):
 
 
 P = {GERAET: ("filter", "sweep", [
-    ("Talker / acid wah", werte(Follow=0.6, Sharp=0.7, Drive=9, Release=110, Low=0.6, Air=0.2, Output=0.0),
+    ("Talker / acid wah", werte(Follow=0.6, Sharp=0.7, Drive=9, Release=110, Low=0.6, Air=0.2, Output=-2.5),
      ["punchy", "dirty"], ["acid", "techno"], ["build", "drop"], 4,
      "Every note of an acid line opens the mouth from U to A, wah on the accents and closed between them; Move holds it open."),
-    ("Talker / acid yeah", werte(From="O", To="I", Rate="1/2", Follow=0.2, Sharp=0.72, Drive=12, Low=0.5, Output=0.0),
+    ("Talker / acid yeah", werte(From="O", To="I", Rate="1/2", Follow=0.2, Sharp=0.72, Drive=12, Low=0.5, Output=-2.5),
      ["aggressive", "evolving", "dirty"], ["acid", "hard_techno", "schranz"], ["drop"], 5,
      "The mouth swings from O to I and back once every two beats, hard driven: one acid figure that keeps changing its word."),
     ("Talker / bass wow", werte(From="O", To="A", Follow=0.55, Sharp=0.4, Size=-3, Drive=6, Release=200, Low=1.0, Air=0.0, Output=0.0),
      ["deep", "thick"], ["tech_house", "house"], ["drop"], 3,
      "A big mouth on a rolling tech house bass: the low end stays where it is and each note says wow above it."),
-    ("Talker / bass roll", werte(From="O", To="E", Rate="3/16", Shape="Up", Follow=0.15, Sharp=0.55, Size=-2, Drive=8, Low=1.0, Air=0.1, Output=0.0),
+    ("Talker / bass roll", werte(From="O", To="E", Rate="3/16", Shape="Up", Follow=0.15, Sharp=0.55, Size=-2, Drive=8, Low=1.0, Air=0.1, Output=-1.5),
      ["thick", "evolving"], ["tech_house", "techno", "hypnotic"], ["build", "drop"], 3,
      "A three-sixteenth figure from O to E that rolls against the beat: a steady bass line turns into a hook."),
     ("Talker / drum chatter", werte(From="O", To="I", Rate="3/16", Shape="Step", Follow=0.3, Sharp=0.6, Size=4, Mix=0.65, Drive=8, Low=1.0, Air=0.6,

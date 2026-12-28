@@ -20,6 +20,7 @@
     ]},
     { "id": "play", "title": "PLAY", "cols": 4, "controls": [
       {"id": "rev", "type": "knob", "label": "Reverse", "span": 4, "bind": {"param": "k2"}, "format": "raw", "einheitlos": true, "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k4"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder", "span": 4},
       {"id": "p1", "type": "label", "span": 4, "text": "Reverse above 0.5 (top third of dial)"},
       {"id": "p2", "type": "label", "span": 4, "text": "Stereo, layers panned apart"}
     ]}

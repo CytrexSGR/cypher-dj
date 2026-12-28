@@ -10,6 +10,7 @@
     { "id": "body", "title": "BODY", "cols": 2, "controls": [
       {"id": "tune", "type": "knob", "label": "Tune", "span": 2, "bind": {"param": "k1"}, "format": "hz", "default": 0.5},
       {"id": "decay", "type": "knob", "label": "Decay", "span": 2, "bind": {"param": "k3"}, "format": "raw", "unit": "s", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k6"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder", "span": 2},
       {"id": "hue", "type": "huelle", "span": 2, "label": "Body envelope", "of": {"a": 0.0005, "d": "decay", "s": 0, "r": 0.27}}
     ]},
     { "id": "noise", "title": "SNARES", "cols": 2, "controls": [

@@ -30,7 +30,7 @@ use crate::granular::{Einstellung as GrEinstellung, Material as GrMaterial, Stim
 use crate::saite::{Einstellung as SaEinstellung, Stimme as SaStimme};
 use rb_dsp::MoogLadder as Ladder; // the "ladder" block stays the Moog-type W1 ladder; rb_dsp::Ladder is now the TB-303 diode ladder
 use saett_dsp::Adaa1;
-use super::{MAX_STIMMEN, Quelle, SpurN};
+use super::{MAX_STIMMEN, SpurN};
 mod buildup;
 mod delay;
 mod lanes;
@@ -38,6 +38,26 @@ mod lowline;
 mod mangler;
 mod rawline;
 pub(super) use lowline::{glatt_k_beats, glatt_k_s};
+
+/// Woher ein Eingang liest: aus einem Slot dieses Samples, aus einem Slot des vorigen Samples, oder fest 0.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Quelle {
+    Slot(usize),
+    Vorher(usize),
+    Fest(f32),
+}
+
+/// Ways to break the branch rule on purpose, so that tests can show they would notice (tests/zweige.rs: every property
+/// they pin must turn red under the matching mutation). Not for hosts; `Keine` is the real rule.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fehlerprobe {
+    Keine,
+    /// skip every branch, also the selected one
+    ZielAuslassen,
+    /// read only the selected candidate: the branch fading out is cut off as soon as the fade starts
+    FadeAbschneiden,
+}
 
 pub enum Schritt<const N: usize = MAX_STIMMEN> {
     Note { hz: usize, gate: usize, vel: usize, trig: usize, erste: usize, modrad: usize },

@@ -1146,6 +1146,32 @@
   "sicht": "intern"
  },
  {
+  "id": "leistung.quantum",
+  "gruppe": "leistung",
+  "titel": "Audio block size",
+  "hilfe": "Block size in samples (JACK quantum) of the audio core, fallback, plugin hosts, instruments and previewer; all of them must use the same one. 256 is 5.3 ms at 48 kHz; if a full set with all effects leaves gaps, 512 (10.7 ms) gives the core more time.",
+  "typ": "auswahl",
+  "vorgabe": "256",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_QUANTUM"
+  },
+  "leser": [
+   "start",
+   "seite"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "werte": [
+    "128",
+    "256",
+    "512",
+    "1024"
+   ]
+  }
+ },
+ {
   "id": "leistung.kern_kerne",
   "gruppe": "leistung",
   "titel": "Cores for the audio core",

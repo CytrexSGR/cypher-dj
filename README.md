@@ -46,7 +46,7 @@ and the studio crosses them into new ones for you to judge, on your own machine.
 
 ![A clipper with the measured input running on its curve and the waveform before and after](docs/screens/live-clipper.png)
 
-**Let an agent play.** The studio is an MCP server with 162 tools. The agent plays,
+**Let an agent play.** The studio is an MCP server with 163 tools. The agent plays,
 builds and measures beside you. When you grab a fader, your hand wins over its automation, and `Stop Cypher` locks it out while
 the music keeps playing.
 
@@ -134,7 +134,7 @@ The network is used only here:
 - **Effects:** Cypher EQ, Cypher Hall, Cypher Comp, Cypher Saturation (also as VST3), Cypher Remix, a limiter, a tempo-synced delay,
   Filterbox, Build Up, Exit, Mangler, Punch, Filter Motion, Voice Box and more, up to four in a row per channel. VST3 and LV2 plug-ins that exist for Linux run through Carla; Windows ones need yabridge and Wine and are
   an experiment.
-- **Presets:** 808 for our own instruments and effects. 757 of them are [Cypher Modular](docs/cypher-modular.md) graphs that you can open
+- **Presets:** 816 for our own instruments and effects. 765 of them are [Cypher Modular](docs/cypher-modular.md) graphs that you can open
   to see how the sound is built.
 - **Arrangement:** up to 128 tracks with audio and MIDI clips, piano roll, warp, automation, groups, returns, inserts and sidechain.
 - **Out of the studio:** the mix, or every track as a file of its own in WAV or FLAC, and the notes as MIDI files, so you can go on in
@@ -197,7 +197,7 @@ page. When it cannot do something it answers with a reason instead of guessing.
   once, take the command and path from that line (it names the bundled node), or from a checkout:
   `claude mcp add --scope user djk-hand -- node /path/to/cypher-dj/djk/hand/hand.ts --seite http://127.0.0.1:47300`.
   Start the studio first; without it every tool answers that the page cannot be reached.
-- **Teach it.** The folder [`skills/`](skills/) holds eight skills that teach an agent the studio and the music. Copy them into
+- **Teach it.** The folder [`skills/`](skills/) holds nine skills that teach an agent the studio and the music. Copy them into
   the skills folder of your agent (for Claude Code `.claude/skills` in your home directory). For Hermes there is a ready profile with
   tools, skills and a manual, installed by one script from a source checkout: [`hermes/`](hermes/README.md).
 - **Stop it.** `Stop Cypher` in the top bar refuses the agent's writes until you press `Release`. The agent cannot press it.
@@ -212,6 +212,7 @@ page. When it cannot do something it answers with a reason instead of guessing.
 | [`djk-measure`](skills/djk-measure/SKILL.md) | which meter answers which question about the sound, and when a reading is stale |
 | [`djk-set`](skills/djk-set/SKILL.md) | preparing a set away from the live play: the media library, getting tracks ready, a USB stick for CDJ players, broadcasting the master |
 | [`djk-release`](skills/djk-release/SKILL.md) | handing a finished track out: loudness, delivery files, tags, cover |
+| [`session-to-track`](skills/session-to-track/SKILL.md) | from a rough version to a finished track over several versions: what your verdict means in the material, and what helped |
 
 ## Demo song
 

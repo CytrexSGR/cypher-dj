@@ -1,9 +1,14 @@
 // The set watch in the studio (set_watch.ts counts): once a bar, late in the bar, it looks at what is audible on the master (history/audible.ts), takes the
 // onsets of the sounding stream patterns from the check child (evaluated once per pattern) and the filter rows, and feeds one sample. `plan` runs the same
 // count over planned parts (scenes, patterns, machine tracks) before a set. It reads only; nothing in the studio is changed.
-import { pultPlaceIds, pultContainerPfad } from '../../../contract/pult.ts';
+// Each bar it also takes the sound measurement (set_watch_sound.ts). While nothing is audible on the master (a set checked behind a closed master or on
+// headphones) the sound check takes the running streams and machines instead.
+import { ALLE_STROEME } from '../../../contract/streams.ts';
+import { pultPlaceIds, pultContainerPfad, pultFaderDefault } from '../../../contract/pult.ts';
 import { audibleItems, type Item, type StudioView } from '../history/audible.ts';
 import { SetWatch, streamVoices, namedVoice, LIMITS, type Hit, type Over, type Report, type StreamFacts, type Voice, type BarSample } from './set_watch.ts';
+import { SoundBook, soundSources, type SoundBar, type SoundBlock, type Source } from './set_watch_sound.ts';
+import type { TaktEin } from '../../../hand/mischung.ts';
 
 export const PROFILE_BARS = 16;       // bars of a pattern that are evaluated; a longer cycle is seen only in its first 16
 export const PLAN_BARS_MAX = 4000;    // about two hours
@@ -11,6 +16,8 @@ const PLAN_PARTS_MAX = 64;
 const SAMPLE_FROM = 0.6;              // share of the bar after which it is taken: the meters then speak of this bar
 const TICK_MS = 150;
 const CACHE_MAX = 64;
+const CLOSED_DB = -60;                // a fader at or below this is closed
+const RUNNING_DB = -60;               // a stream above this on its own meter plays
 const NOT_SEEN = 'onsets and notes of decks, loops, SEQ and groove machines; mutes inside a machine; what a module plays';
 
 export interface Entry { strom: number; text: string; zyklus: number; takte: number; anker: number; versatz: number; lane: unknown[]; midi: boolean }
@@ -27,10 +34,15 @@ export interface SetWatchStudio {
   view(): StudioView;                                      // its streamLabel has to give the stream number
   stream(strom: number): StreamNow;
   machineTracks(place: number): number;
+  machineKick(place: number): boolean;                    // a running track of the machine plays a kick
   filterRow(strom: number): string | null;                 // the core row of the stream's filter
   evaluate(entries: Entry[], proTakt: number): Promise<Evaluated>;
   scene(name: string): PlanScene | null;                   // a scene of the open live project
   roleOf(strom: number, graph: string | null, kit: boolean): string;
+  ringBar(channel: string): { take: TaktEin } | { why: string };      // the newest whole bar of a ring channel
+  correlation(): { correlation: number; on: 'master' | 'cue' } | { why: string; dead?: boolean };
+  trackRows(strom: number): { fader: number; trim: number; mute: boolean };   // the stream's own track: fader and trim in dB
+  stripOfStream(strom: number): string | null;                       // the place strip the stream sounds through
 }
 
 interface Profile { zyklus: number; bars: Hit[][] | null }   // bars null: the pattern did not evaluate
@@ -42,6 +54,7 @@ const silent = (text: string): boolean => text.trim() === '' || text.trim() === 
 
 export class SetWatchRun {
   readonly watch = new SetWatch();
+  private readonly sound = new SoundBook();
   private readonly studio: SetWatchStudio;
   private readonly now: () => number;
   private readonly profiles = new Map<string, Profile>();
@@ -100,7 +113,8 @@ export class SetWatchRun {
   }
 
   private machine(place: number, count: number): Voice {
-    return { id: `machine ${place}`, name: place > 0 ? `the machine on place ${place}` : 'the groove machine', role: 'drum', count: Math.max(1, count), kick: true, steps: null, tones: [] };
+    return { id: `machine ${place}`, name: place > 0 ? `the machine on place ${place}` : 'the groove machine', role: 'drum', count: Math.max(1, count), kick: true, steps: null, tones: [],
+      ...(place > 0 && this.studio.machineKick(place) ? { lowKick: true } : {}) };
   }
 
   private other(i: Item): Voice {
@@ -142,13 +156,53 @@ export class SetWatchRun {
     const streams = this.streams(sounding, cycle, proTakt);
     if (streams === null) return;
     const voices = [...streams, ...items.filter((i) => i.kind !== 'strudel').map((i) => this.other(i))];
+    const heard = voices.length > 0 ? voices : this.running(view, cycle, proTakt);
+    if (heard === null) return;
     this.lastBar = bar;
-    this.watch.add({ bar, ms: this.now(), voices, filters: this.filters(view, voices) });
+    const ms = this.now();
+    this.watch.add({ bar, ms, voices, filters: this.filters(view, voices) });
+    this.sound.add({ bar, ms, low: this.lowBar(view, heard), width: this.studio.correlation() });
+  }
+
+  /** What runs although the master does not carry it: the streams whose pattern plays, and the machines on the places. Null while a pattern is evaluated. */
+  private running(view: StudioView, cycle: number, proTakt: number): Voice[] | null {
+    const playing = ALLE_STROEME.filter((n) => (view.levels[`strom/${n}`]?.max_db ?? -200) > RUNNING_DB);
+    const streams = this.streams(playing, cycle, proTakt);
+    if (streams === null) return null;
+    const machines = (view.project?.plaetze ?? []).flatMap((p, i) => (p.typ === 'maschine' ? [this.machine(i + 1, this.studio.machineTracks(i + 1))] : []));
+    return [...streams, ...machines];
+  }
+
+  /** Kick and bass of this bar from the ring, with the faders that lie behind the tap. */
+  private lowBar(view: StudioView, voices: readonly Voice[]): SoundBar['low'] {
+    const found = soundSources(voices);
+    if ('why' in found) return found;
+    const channel = (s: Source): string => ('strom' in s ? `erz/${s.strom}` : pultContainerPfad[s.place - 1]!);
+    if (channel(found.kick) === channel(found.bass)) return { why: `${found.kick.name} and ${found.bass.name} share one channel` };
+    const strip = (s: Source): string | null => ('strom' in s ? this.studio.stripOfStream(s.strom) : channel(s));
+    const stripDb = (s: Source): number => { const p = strip(s); return p === null ? -200 : view.regler[`${p}/fader`] ?? pultFaderDefault(p); };
+    const strips = stripDb(found.kick) > CLOSED_DB && stripDb(found.bass) > CLOSED_DB;   // closed strips (pre-listening) say nothing about the balance
+    // a machine is tapped on its place strip, behind the trim; a stream is tapped before its own track and before the place strip
+    const side = (s: Source): { name: string; take: TaktEin } | { why: string } => {
+      const rows = 'strom' in s ? this.studio.trackRows(s.strom) : { fader: 0, trim: 0, mute: false };
+      if (rows.mute) return { why: `${s.name} is muted` };
+      if (rows.fader <= CLOSED_DB) return { why: `the fader of ${s.name} is closed` };
+      const place = 'strom' in s ? strip(s) : null;
+      const got = this.studio.ringBar(channel(s));
+      if ('why' in got) return { why: `${s.name}: ${got.why}` };
+      const gain = rows.fader + rows.trim + (place === null ? 0 : view.regler[`${place}/trim`] ?? 0) + (strips ? stripDb(s) : 0);
+      return { name: s.name, take: { ...got.take, baender_db: got.take.baender_db.map((d) => d + gain) } };
+    };
+    const kick = side(found.kick), bass = side(found.bass);
+    if ('why' in kick) return kick;
+    if ('why' in bass) return bass;
+    return { kick, bass, faders: strips ? 'stream and strip faders' : 'stream faders only (a place strip is closed or unknown)' };
   }
 
   line(): string | null { return this.watch.line(); }
   nudge(): string | null { return this.watch.nudge(); }
-  report(): Report & { not_seen: string } { return { ...this.watch.report(), not_seen: NOT_SEEN }; }
+  report(): Report & { not_seen: string; sound: SoundBlock } { return { ...this.watch.report(), not_seen: NOT_SEEN, sound: this.soundReport() }; }
+  soundReport(): SoundBlock { return this.sound.report(); }
 
   /** The same count over planned parts, before a set. Throws PlanError for a plan that cannot be read. */
   async plan(d: { parts?: unknown; bpm?: unknown }): Promise<Record<string, unknown>> {

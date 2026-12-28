@@ -112,6 +112,10 @@ After an hour you cannot feel any more how much you have piled up; the listener 
 take something out) on the next phrase, or decide knowingly; nothing is refused. `gewissen {aktion: "set"}` shows the whole
 count, `gewissen {aktion: "plan", parts}` counts a set before you play it (scenes, patterns, bars, the tricks you mean to use).
 
+**Sound check before a set.** Let the planned parts play behind a closed master or on headphones for 16 bars, then
+`gewissen {aktion: "sound"}`: kick against bass below 90 Hz and the stereo width, with one line of advice when over a line.
+During the set the same block is `set.sound`. `measured: false` means not measured, never fine.
+
 **Before you take the same instrument again, look at the device cards.** `graphen {art: "instrument", role: "bass"}` (or `"effekt"`, or a `genre`) lists each device with one line on what it is for; `graphen {name}` answers its card with the knobs to ride and settings to start from.
 
 ## First move
@@ -172,6 +176,10 @@ Read `references/hand-tools.md` for the other tools and full arguments (library,
 Pattern language: DRUMS (kit samples) understands `s n gain velocity begin end`; BASS and MELODY (MIDI to the instrument) take
 `note freq n velocity gain`. `speed shape pan` are swallowed: tone colour comes from the instrument (`klang setze/fahre`).
 **Samples (`s(...)`) only play on DRUMS.** `velocity("0 0.9 0.7 0.8")` over a 16-step line applies per QUARTER: write 16 values.
+On an instrument graph with a knob `Velocity` the velocity counts when that knob is up: a graph you load now starts at 100 %
+(40 is about 12 dB under 100, 127 at most 2 dB over and on many instruments no louder than 100: accent with the velocity
+under it, not above); one that came with a factory box, a starting set or a scene, project or preset from before stays at 0 %
+and plays every velocity alike until you turn it up (`klang`), which changes how their sound plays: say so first.
 Knob roles (`cutoff`, `drive`, `k1`...): `references/pattern-fields.md`; the dialect: `references/strudel.md`.
 
 ## What may reach their ears

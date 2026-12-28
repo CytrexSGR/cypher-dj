@@ -51,4 +51,8 @@ foreach(quelle ${NOTEN_TESTS})
   if(name MATCHES "^test_noten_(zeit|grenzen)_")
     set_tests_properties(${name} PROPERTIES LABELS ruhig TIMEOUT 300)
   endif()
+  # 45 s of rendering: the nightly slow stage, not the gate
+  if(name STREQUAL "test_notes_limits_render")
+    set_tests_properties(${name} PROPERTIES LABELS langsam)
+  endif()
 endforeach()

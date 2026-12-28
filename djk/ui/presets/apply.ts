@@ -13,7 +13,7 @@ import { rbNorm, rbPlain, RB_DEFS } from '../project/rb_mapping.ts';
 import { geraetVon, paramVon, type GeraetDef } from './devices.ts';
 import { PresetFehler, GRAPH_FEHLT_ANWENDEN, type Wert } from './model.ts';
 import { vorgabenVon } from '../graphs.ts';
-import { startwerteVon } from '../graph_startwerte.ts';
+import { anfangParameter, startwerteVon } from '../graph_startwerte.ts';
 import { type Stift } from '../steckfeld.ts';
 import type { ModSlot } from '../modulation_slots.ts';
 import { BK_REGLER_ZAHL } from '../project/modular.ts';
@@ -121,6 +121,8 @@ export function planeAnwendung(preset: AnzuwendenPreset, ziel: Ziel, projekt: Pr
       }
       // an exchanged graph starts from the preset: the old knob values mean other things there and are not carried over
       const parameter: Record<string, number> = tausch ? {} : { ...alt.parameter };
+      // an `anfang` knob (Velocity) goes back to its start value unless the preset carries it: the preset sounds as it was saved
+      for (const k of tausch ? [] : Object.keys(anfangParameter(alt.graph))) delete parameter[k];
       for (const [name, w] of Object.entries(preset.werte)) {
         const m = /^knob([1-9]|[1-5][0-9]|6[0-4])$/.exec(name);
         if (m && BK_PARAMETER.includes(`k${m[1]}`)) parameter[`k${m[1]}`] = w as number; else uebersprungen.push(name);   // lautstaerke: a bk track has none

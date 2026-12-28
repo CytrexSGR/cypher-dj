@@ -73,7 +73,7 @@ fn vorgabe_ist_g1_mit_49_hz_und_der_regler_ist_in_0_1_hz_aufgeloest() {
     let (a, b) = (tune_pos(49.0), tune_pos(49.1));
     assert!(b - a > 1e-3 && b > a);
     let names: Vec<&str> = p.regler_namen.iter().map(|(_, s)| s.as_str()).collect();
-    assert_eq!(names, ["Tune", "Decay", "Pitch amount", "Pitch decay", "Click", "Drive", "Level", "Polarity"]);
+    assert_eq!(names, ["Tune", "Decay", "Pitch amount", "Pitch decay", "Click", "Drive", "Level", "Polarity", "Velocity"]);
 }
 
 #[test]

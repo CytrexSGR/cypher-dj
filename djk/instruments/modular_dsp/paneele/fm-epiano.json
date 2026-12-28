@@ -23,6 +23,7 @@
     { "id": "env", "title": "OP 1 ENVELOPE", "cols": 3, "controls": [
       {"id": "hue", "type": "huelle", "span": 3, "label": "Operator 1 at Decay x1", "of": {"a": 0.001, "d": 3.5, "s": 0, "r": 0.25}},
       {"id": "decay", "type": "knob", "label": "Decay", "span": 3, "bind": {"param": "k2"}, "format": "raw", "unit": "x", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k5"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder", "span": 3},
       {"id": "en", "type": "label", "span": 3, "text": "Decay scales D and R of every operator"}
     ]},
     { "id": "trem", "title": "TREMOLO", "cols": 2, "controls": [

@@ -120,7 +120,7 @@ const ZUSTAND_OHNE: Readonly<Record<string, readonly string[]>> = {
   '/nb': ['w'],
 };
 
-const VERLUST_FELDER = ['verworfen', 'verworfen_anderes_muster', 'zu_spaet', 'ungehoert'];
+const VERLUST_FELDER = ['verworfen', 'verworfen_anderes_muster', 'zu_spaet', 'ungehoert', 'voll'];
 
 // Does this line go into the journal? voll: always. schlank: see the plan, decision 2.
 // merker: what the process wrote last per type (starts empty with the process, so the first line of each type is always

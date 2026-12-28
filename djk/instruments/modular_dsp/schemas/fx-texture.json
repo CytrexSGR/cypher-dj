@@ -62,6 +62,12 @@
      "prio": 6,
      "short": "SPR REV MIX",
      "note": "Level of the spring reverb that is added to the texture"
+    },
+    "velocity": {
+     "label": "Velocity",
+     "kind": "continuous",
+     "role": "setup",
+     "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"
     }
    }
   }

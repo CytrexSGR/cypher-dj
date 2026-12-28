@@ -212,10 +212,12 @@ fn laedt_mit_24_knoepfen_ohne_latenz() {
     let p = lade(GRAPH);
     assert_eq!(p.latenz(), 0, "engine latency");
     assert_eq!(p.stimmen, 1, "mono");
-    let mut nr: Vec<usize> = p.regler_namen.iter().map(|(n, _)| *n).collect();
+    // behind the 24 knobs of the builder sits `Velocity` (knob 25, tests/velocity.rs)
+    assert!(p.regler_namen.iter().any(|(n, s)| *n == 25 && s.as_str() == "Velocity"));
+    let mut nr: Vec<usize> = p.regler_namen.iter().map(|(n, _)| *n).filter(|n| *n != 25).collect();
     nr.sort();
     assert_eq!(nr, (1..=24).collect::<Vec<_>>());
-    assert!(p.regler_namen.len() >= 16 && p.regler_namen.len() <= 24);
+    assert!(nr.len() >= 16 && nr.len() <= 24);
     let j: serde_json::Value = serde_json::from_str(GRAPH).unwrap();
     assert!(j["knoten"].as_array().unwrap().iter().all(|k| k["art"] != "limiter"), "no limiter block (latency)");
     assert!(j["knoten"].as_array().unwrap().iter().any(|k| k["art"] == "kreuz"));

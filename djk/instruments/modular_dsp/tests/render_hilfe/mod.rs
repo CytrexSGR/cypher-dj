@@ -62,7 +62,9 @@ pub const EINSTELLUNGEN: [Option<f32>; 6] = [None, Some(0.0), Some(0.2), Some(0.
 pub fn spiele(p: &mut Programm, knopf: Option<f32>) -> Vec<f32> {
     p.setze_takt(0.0, 2.0 / SR as f64);
     if let Some(k) = knopf {
-        for nr in 1..=REGLER { p.setze_regler(nr, k); }
+        // the knob `Velocity` came after the references were taken: it stays at its start value, where it changes no sample
+        let late: Vec<usize> = p.regler_namen.iter().filter(|(_, n)| n.as_str() == "Velocity").map(|(nr, _)| *nr).collect();
+        for nr in 1..=REGLER { if !late.contains(&nr) { p.setze_regler(nr, k); } }
     }
     let mut aus = Vec::with_capacity(2 * 26_000);
     let mut zaehler = 0usize;

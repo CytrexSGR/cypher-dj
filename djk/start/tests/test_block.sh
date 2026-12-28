@@ -27,7 +27,7 @@ pruef() { if [ "$1" = 0 ]; then echo "OK   $2"; OK=$((OK + 1)); else echo "FEHL 
 
 # layout: $T/djk/{start,ablage,config,generator} like the package; start holds copies, so the stubs can stand beside them
 PK="$T/djk/start"; mkdir -p "$PK" "$T/home" "$T/run" "$T/shm" "$T/stub"
-for f in djk-baustein djk-stroeme djk-instrumente generator.sh controller.sh autostart.sh orte.sh ports.sh pult.sh kit_choice.sh placement.sh; do cp "$START/$f" "$PK/$f"; done
+for f in djk-baustein djk-stroeme djk-instrumente generator.sh controller.sh autostart.sh orte.sh ports.sh pult.sh kit_choice.sh placement.sh quantum.sh; do cp "$START/$f" "$PK/$f"; done
 ln -s "$DJK/ablage" "$T/djk/ablage"; ln -s "$DJK/config" "$T/djk/config"
 LOG="$T/log"; AKTIV="$T/aktiv"; EXECS="$T/execs"; mkdir -p "$AKTIV" "$EXECS"
 cat > "$T/stub/systemctl" <<STUB

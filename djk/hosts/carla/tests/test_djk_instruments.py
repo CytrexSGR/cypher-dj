@@ -73,6 +73,7 @@ def _attrappen(tmp_path, aktiv=(), aus_ports=(), ein_ports=(), status='{"bereit"
     (home / ".local/lib/cypherdj/lv2/Surge XT.lv2").mkdir(parents=True)
     (home / ".local/lib/cypherdj/lv2/Surge XT.lv2/manifest.ttl").write_text("")
     env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", HOME=str(home), XDG_RUNTIME_DIR=str(tmp_path))
+    env.pop("CYPHERDJ_QUANTUM", None)  # the default, not the caller's block size
     return env, log, home
 
 
@@ -94,6 +95,25 @@ ARR_KANTEN = [f"cypherdj-kern-{INST}:arr_midi_1\tcypherdj-wirt-arr1-{INST}:event
 
 WIRT_AUS = [f"cypherdj-wirt-arr1-{INST}:audio-out1", f"cypherdj-wirt-arr1-{INST}:audio-out2"]
 WIRT_EIN = [f"cypherdj-wirt-arr1-{INST}:events-in"]
+
+
+def test_block_size_of_an_instrument_is_the_studios(tmp_path):
+    # default 256; a running studio's value from start.env wins over the caller's variable (node.group, force-quantum)
+    for name, stand, soll in (("a", None, "256"), ("b", "QUANTUM=512\n", "512")):
+        (tmp_path / name).mkdir()
+        env, log, home = _attrappen(tmp_path / name, aus_ports=WIRT_AUS, ein_ports=WIRT_EIN)
+        if stand:
+            env["CYPHERDJ_QUANTUM"] = "1024"
+            (tmp_path / name / f"cypherdj-{INST}").mkdir()
+            (tmp_path / name / f"cypherdj-{INST}" / "start.env").write_text(stand)
+        shm = _shm()
+        try:
+            r = _lauf(env, "--arr1")
+            assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+            a = (log / "systemd-run").read_text()
+            assert f"/usr/bin/pw-jack -p {soll} " in a, a
+        finally:
+            shutil.rmtree(shm, ignore_errors=True)
 
 
 # 1.9 (L10): the same for any production slot n (arr1, arr2)

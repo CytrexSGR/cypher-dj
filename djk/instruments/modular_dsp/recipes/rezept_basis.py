@@ -2,7 +2,12 @@
 
 Moved unchanged out of build_recipes.py; build_recipes.py re-exports every name."""
 import re
+import sys
+from pathlib import Path
 from key_follow import folge, folge_hub
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import velocity_law
 
 
 def pw(w):
@@ -208,6 +213,46 @@ class Patch:
 
     def vca(self, x, env):
         return self.mul(x, env, id=self.neu("vca"))
+
+    # ---- velocity (velocity_law.py)
+    def _parts(self, parts):
+        nodes, edges = parts
+        for n in nodes:
+            rest = {k: v for k, v in n.items() if k not in ("id", "art")}
+            self.node(n["id"], n["art"], **rest)
+        for a, b in edges:
+            self.edge(a, b)
+
+    def velocity_knob(self):
+        """called once the recipe is built: the knob `Velocity` of the law takes the number after the last knob"""
+        if "vlaw_gain" not in self.ids:
+            return
+        nr = max(self.regler, default=0) + 1
+        node = velocity_law.knob_node(nr)
+        self.node(node["id"], node["art"], **{k: v for k, v in node.items() if k not in ("id", "art")})
+        self.regler[nr] = velocity_law.KNOB
+
+    def velocity(self, sig, dark=None):
+        """`sig` (a port or a ("m"/"s") signal) takes its level from the velocity by the knob `Velocity`, unity at 100 and at
+        knob 0; `dark` (Hz): it also gets darker above this frequency when played softly"""
+        if "vlaw_gain" not in self.ids:
+            self._parts(velocity_law.gain_parts("note", velocity_law.TOP.get(self.name)))
+        if dark and "vlaw_tilt" not in self.ids:
+            self._parts(velocity_law.tilt_parts())
+
+        def one(port):
+            if dark:
+                self.zaehler["vlaw_tone"] = n = self.zaehler.get("vlaw_tone", 0) + 1
+                nodes, edges, port = velocity_law.tone_stage(n, port, dark)
+                self._parts((nodes, edges))
+            self.zaehler["vlaw_mul"] = n = self.zaehler.get("vlaw_mul", 0) + 1
+            nodes, edges, port = velocity_law.gain_stage(n, port)
+            self._parts((nodes, edges))
+            return port
+
+        if isinstance(sig, str):
+            return one(sig)
+        return (sig[0], *[one(port) for port in sig[1:]])
 
 
 # ---- stereo signal helpers. A signal is ("m", port) or ("s", l, r).

@@ -36,6 +36,7 @@
       {"id": "ahue", "type": "huelle", "span": 3, "label": "Envelope", "of": {"a": "attack", "d": 0.4, "s": 0.85, "r": "release"}},
       {"id": "attack", "type": "knob", "label": "Attack", "bind": {"param": "k5"}, "format": "raw", "unit": "s", "default": 0.5},
       {"id": "release", "type": "knob", "label": "Release", "bind": {"param": "k6"}, "format": "raw", "unit": "s", "default": 0.5},
+      {"id": "velocity", "type": "knob", "label": "Velocity", "bind": {"param": "k17"}, "format": "percent", "default": 0, "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"},
       {"id": "an", "type": "label", "span": 3, "text": "Decay 400 ms, sustain 85 % fixed"}
     ]},
     {"id": "warp", "title": "WARP / STACK", "page": "mod", "cols": 3, "controls": [{"id": "warpmode", "type": "selector", "label": "Warp mode", "span": 3, "bind": {"param": "k10"}, "options": ["Off", "Bend", "Asym", "Sync"], "default": 0}, {"id": "warpdepth", "type": "knob", "label": "Warp depth", "bind": {"param": "k11"}, "format": "percent", "default": 0.75, "scale": {"labels": ["-100", "0", "+100"]}, "span": 3, "wirkt": {"ist": ["warpmode", [1, 2, 3]]}, "wirkt_text": "Warp is off: set Warp mode to Bend, Asym or Sync"}, {"id": "stack", "type": "selector", "label": "Stack", "span": 3, "bind": {"param": "k12"}, "options": ["Off", "Oct", "Oct+5th"], "default": 0}, {"id": "wn1", "type": "label", "span": 3, "text": "Stack is heard on the next note"}]},

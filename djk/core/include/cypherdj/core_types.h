@@ -225,7 +225,7 @@ struct Ereignis {
   int32_t keylock_unterlauf, keylock_aufgegeben;  // DECK (§5.5, Keylock Task 3): Zähler des Decks seit dem Laden des Kerns
   const void* zeiger;  // MAPPING_ALT: das abgelöste hand::Mapping
   float pegel[7];      // PEGEL: spitze_db, echtspitze_dbtp, lufs_m, lufs_s, band_tief_db, band_mitte_db, band_hoch_db
-  int32_t erz_zahl[5];  // ERZ_QUITTUNG: verworfen, verworfen_anderes_muster, eingefuegt, zu_spaet, ungehoert
+  int32_t erz_zahl[6];  // ERZ_QUITTUNG: verworfen, verworfen_anderes_muster, eingefuegt, zu_spaet, ungehoert, voll
   int32_t fx_art;       // FX (Beat-FX unit): kind
   double fx_beats;      // FX: period in beats
   float fx_wet;         // FX: share 0..1

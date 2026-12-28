@@ -137,6 +137,8 @@ export interface ServerOptionen {
   musterStarter?: string;      // Starter patterns (read-only), default <REPO>/djk/starter/muster; '' = none (tests)
   loopWerkzeug?: ImportOptionen['werkzeug'];   // Tests: Attrappen vor ffmpeg/rubberband des Loop-Imports (S6)
   katalog?: string;      // Browser (Plan 2026-10-10): katalog.sqlite, Vorgabe $CYPHERDJ_KATALOG bzw. neben der Mediathek
+  drumWeights?: string;   // weights of the drum pattern detector (default: workshop/werkstatt/drum_pattern.npz); tests give their own
+  noteWeights?: string;   // weights of the note reader (default: workshop/werkstatt/note_poly.npz); tests give their own
   stems?: Partial<StemsOptionen>;   // 1.13 Slice 6: Tests biegen zusatzArgs (Prüftrenner, P3) und killMs um
   vox?: Partial<VoxOptionen>;   // P3 vox: tests bend the programs, the time limit and the readable roots of /vox/*
   inhalt?: Partial<Pick<AnalyseLaufOptionen, 'aufnahmeLaeuft' | 'killMs' | 'zeitlimitMs' | 'aufnahmeWacheMs'>> & { analyse?: InhaltAnalyse; lauf?: Partial<AnalyseLaufOptionen['lauf']> };   // content model slice 1 (task 9): tests hand the job or bend its child and times

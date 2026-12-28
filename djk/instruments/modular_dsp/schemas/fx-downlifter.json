@@ -54,6 +54,12 @@
      "prio": 5,
      "short": "DELAY MIX",
      "note": "Level of the delay that is added to the sweep; adds repeats behind the sound"
+    },
+    "velocity": {
+     "label": "Velocity",
+     "kind": "continuous",
+     "role": "setup",
+     "note": "Velocity to level: 0 % as before the knob, 100 % soft notes quieter and hard ones a little louder"
     }
    }
   }

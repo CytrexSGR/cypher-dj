@@ -93,6 +93,17 @@ test('class: the read is a read, the actions are writes (the class of the stream
   assert.deepEqual([k.stufe, k.aktionen.stand.stufe, HAND_KLASSEN.strudel.stufe], ['schreiben', 'lesen', 'schreiben']);
 });
 
+test('set and sound are reads of their own, and the tool text says what the sound check measures', async (t) => {
+  const block = { sound: { low_end: { measured: false, why: 'no kick is playing' }, width: { measured: false, why: 'master and cue are silent' } } };
+  const { c, gesehen } = await aufbau(t, () => [200, block]);
+  assert.deepEqual(text(await ruf(c, { aktion: 'sound' })), block);
+  await ruf(c, { aktion: 'set' });
+  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad]), [['GET', '/gewissen?sound=1'], ['GET', '/gewissen?set=1']]);
+  assert.equal(HAND_KLASSEN.gewissen.aktionen.sound.stufe, 'lesen');
+  const x = (await c.listTools()).tools.find((y) => y.name === 'gewissen');
+  for (const wort of ['SOUND CHECK', 'kick_minus_bass_db', '12 dB', '0.97', '0.2', 'NOT MEASURED', 'headphones']) assert.ok(voll(x).includes(wort), `the description names ${wort}`);
+});
+
 test('the short form: highest voice and how many are due, nothing while all are fresh or the route is missing', () => {
   assert.deepEqual(gewissenFeld(STAND), { hoechster: { strom: 5, rolle: 'lead', takte_alt: 201, gewissen: 603, urteil: 'ueberfaellig' }, faellige: 3 });
   assert.equal(gewissenFeld({ stand: [zeile(1, 'geruest', 18, 7, 'frisch')] }), null);
