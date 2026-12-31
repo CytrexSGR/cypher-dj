@@ -205,5 +205,5 @@ fn werkspresets_sind_gestimmt_und_unter_1() {
         assert!(spitze(&y) < 1.0 && y[i] > 0.0, "{name}");
         n += 1;
     }
-    assert_eq!(n, 3, "three kick presets");
+    assert_eq!(n, 4, "four kick presets");
 }

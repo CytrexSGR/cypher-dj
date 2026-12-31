@@ -51,7 +51,10 @@ First word to groove card:
 | house | G11 |
 | tech house | G19 |
 | filter house, French house | G12 |
-| reggae, dub, roots | G13 |
+| reggae, roots | G13 |
+| dub | G23 |
+| dancehall | G31 |
+| ska | G32 |
 | drum and bass | G14 |
 
 Genres added to `genres.md` later work the same way: the card is the groove.
@@ -348,7 +351,7 @@ n(cat(
 **Avoid:** a second melody, a changing bass, a busy hat; every sound sits in a lot of echo, nothing fills the space. A copy of
 a known whistled tune is not an idiom: write your own line from wide leaps.
 
-## Part three: three worked pairings
+## Part three: worked pairings
 
 ### Reggae Mozart
 
@@ -473,10 +476,149 @@ note("<[a3,c4,e4]!2 [d4,f#4,a4]!2 [a3,c4,e4]!2 [d4,f#4,a4] [a3,c4,e4]>").struct(
 n("<0!2 3!2 0!2 3 0>").scale("A1:dorian").clip(1).struct("x ~ ~ ~")
 ```
 
+### Techno jazz
+
+Groove: G6 on its raw side (no tempo of its own) at 140 BPM, the hard kick in front. Language: jazz as colour and rhythm, not as a solo, in F dorian.
+
+- **Groove side:** straight four-on-the-floor kick, a plain offbeat hat, no swing on the kick, no half time, no bass note on a
+  kick step.
+- **Language side:** rootless four-note chords with one moving semitone (`harmony.md` H31), comping on the offbeats (H32),
+  walking moved off the kick (`bass.md` B19), a two-bar lead that asks and then lands on the root, toms that answer.
+- Say: "From techno I took the hard kick and the block form at 140, from jazz the rootless chords, the walking bass and the
+  question and answer."
+
+**Block plan**, 16 bars each (about 27 seconds at 140), one change per block:
+
+| Block | Change |
+|---|---|
+| 1 | kick and hat |
+| 2 | the walking bass comes in |
+| 3 | the chords come in, filtered half open |
+| 4 | the lead comes in |
+| 5 | the bass swaps to the root and fifth figure (B20) |
+| 6 | the toms take the lead's place; a tom run in bar 16 announces the break |
+| 7 | the bass leaves for the first 8 bars; kick, chords and toms stay |
+| 8 | the walking bass is back |
+
+**The set** (kick and hat, toms, bass, chords, lead):
+
+```strudel
+// kit
+// bars: 1
+s("[bd hh] [bd hh] [bd hh] [bd hh]").velocity("[1 0.6]*4")
+```
+
+```strudel
+// kit
+// bars: 2
+// from block 6, on a second kit track in the lead's place: low tom against the kick, high tom answers at the end of the bar
+s("<[~ ~ lt ~ ~ lt ~ ~ ~ lt ~ ~ ~ ht ht ~] [~ ~ lt ~ ~ lt ~ ~ ~ lt ~ ~ ~ ~ ht ht]>").velocity("0.7")
+```
+
+```strudel
+// key: F:dorian
+// bars: 2
+// out-of-key: 2
+note("<[~@2 f2@2 ~@2 ab1@2 ~@2 c2@2 ~@2 a1@2] [~@2 bb1@2 ~@2 d2@2 ~@2 f2@2 ~@2 e2@2]>").clip(0.9)
+```
+
+```strudel
+// key: F:dorian
+// bars: 2
+// Fm9 (ab c eb g) and Bb13 (ab c d g): eb moves to d
+note("<[ab3,c4,eb4,g4] [ab3,c4,d4,g4]>").struct("~ ~ ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~").clip(0.9).velocity("0.7")
+```
+
+```strudel
+// key: F:dorian
+// bars: 2
+// bar 1 asks and stays open on g, bar 2 lands on f, in the gap between the two chord hits
+note("<[~@9 c5 eb5 g4 ~@4] [~@9 eb5 c5 f4 ~@4]>").clip(0.8).velocity("0.7")
+```
+
+**Check:** read every bass step against 1, 5, 9, 13; count the changes per block (one). No pad is needed; if one comes, it stays
+low and under the chords.
+
+Source: the voicings are those of H31; the figures and the block plan are our own derivation (starting values, not sourced).
+Not played in the studio; the blocks are evaluated only.
+
+### Disco over a hard kick
+
+Groove: G6 at 140 BPM with the kick unchanged: not softer, not lower, not muted. Language: disco as a grid above it, in F
+dorian.
+
+- **Groove side:** the hard kick stays in front for every block; the disco colour comes from the upper middle (chuck, chords,
+  clap, open hat), not from more sub.
+- **Language side:** clap on beats 2 and 4, open hat on the offbeat, a muted chuck, short seventh and thirteenth chords,
+  an octave bass between the kicks, and one filter move as the arrangement. Long string beds stay out: at this tempo
+  the original sustains fight the kick and the bass.
+- Say: "From techno I kept the kick at 140, from disco the clap on two and four, the octave bass, short seventh chords and
+  the filter."
+
+**Block plan**, 16 bars each, one change per block:
+
+| Block | Change |
+|---|---|
+| 1 | kick and hat |
+| 2 | the octave bass comes in |
+| 3 | the clap joins the kit: the moment it becomes disco |
+| 4 | the chords come in behind a closed filter, which opens over bars 9 to 16 |
+| 5 | the chuck comes in, filter fully open on the one |
+| 6 | the chords leave; clap, chuck and bass carry; a clap run in bar 16 announces the next block |
+| 7 | the chords are back |
+| 8 | the filter closes over the 16 bars, back towards techno |
+
+**The set** (kick and hats, then kit with clap, bass, chords, chuck):
+
+```strudel
+// kit
+// bars: 1
+s("[bd ~ oh ~]*4").velocity("[1 0.6]*4")
+```
+
+```strudel
+// kit
+// bars: 1
+// from block 3: the clap on steps 5 and 13
+s("[bd ~ oh ~] [[bd,cp] ~ oh ~] [bd ~ oh ~] [[bd,cp] ~ oh ~]").velocity("[1 0.6]*4")
+```
+
+```strudel
+// key: F:dorian
+// bars: 1
+note("~@2 f1@2 ~@2 f2@2 ~@2 f1@2 ~@2 f2@2").clip(0.8)
+```
+
+```strudel
+// key: F:dorian
+// bars: 2
+// Fm7 and Bb13 without roots, hits on steps 4, 11 and 15
+note("<[ab3,c4,eb4] [ab3,d4,g4]>").struct("~ ~ ~ x ~ ~ ~ ~ ~ ~ x ~ ~ ~ x ~").clip(0.9).velocity("0.7")
+```
+
+```strudel
+// key: F:dorian
+// bars: 1
+// the chuck: one very short muted tone on the last sixteenth of each beat
+note("[~ ~ ~ c4]*4").clip(0.6).velocity("0.6 0.45")
+```
+
+**The filter:** on a chord instrument with a cutoff knob (`knobs.md`), one move per block, about 300 Hz to 9 kHz over 8 bars,
+fully open on the one of the next block; the close in block 8 takes all 16 bars (starting values, not sourced). Besides the
+filter, at most one echo throw on the last chord of a block.
+
+**Check:** the bass never on 1, 5, 9, 13; the clap only on 5 and 13; `pegel`: kick on top of chords and chuck.
+
+Source: Butler 2006, the 5/13 handclap as the disco backbeat that techno tends to avoid; Snoman 2025, house drum frame and
+the disco-style bass that disco house borrows (walking or minor pentatonic); Rodgers 2011, lecture on chucking and seventh
+to thirteenth chords. The octave figure (after B6), the other figures and the block plan are our own derivation (starting
+values, not sourced). Not played in the studio; the blocks are evaluated only.
+
 ## Status
 
-Written from the conventions of the idioms; every block evaluates, closes without a seam and stays inside its declared key. Every block was
-also played on a test instance (streams 1 drums, 2 bass, 3 melody, at the tempo of the card where one is named: 88, 74, 132, 120 BPM) and
+Written from the conventions of the idioms; every block evaluates, closes without a seam and stays inside its declared key (or declares
+the notes outside it). Every block except those of "Techno jazz" and "Disco over a hard kick" was also
+played on a test instance (streams 1 drums, 2 bass, 3 melody, at the tempo of the card where one is named: 88, 74, 132, 120 BPM) and
 measured: no error, no `hinweise`, level on every stream (peaks between -1 and -10 dB on the generator level, none more than 9 dB from the
 other streams of its card, the sub of the Satie pairing being the loudest). The Minimal Mozart block was played by an agent in a live session
 (one cell, G minor, 126 to 130 BPM) and not again on the test instance. Not heard by a human: what the pairings sound like is for the

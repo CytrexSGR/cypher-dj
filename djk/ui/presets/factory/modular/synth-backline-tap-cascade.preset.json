@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "name": "Tap Cascade",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-backline",
+  "werte": {
+    "knob1": 0.6168,
+    "knob2": 0.35,
+    "knob3": 0.3,
+    "knob4": 0.3571,
+    "knob5": 0.05,
+    "knob6": 0,
+    "knob7": 0,
+    "knob8": 0,
+    "knob9": 0.1443,
+    "knob10": 0.7375,
+    "knob11": 0.7829,
+    "knob12": 0,
+    "knob13": 0.5,
+    "knob14": 0.5,
+    "knob15": 0,
+    "knob16": 0.2,
+    "knob17": 0.55,
+    "knob18": 0.672,
+    "knob19": 0.5,
+    "knob20": 0.625,
+    "knob21": 0.75,
+    "knob22": 0,
+    "knob23": 0.6667,
+    "knob24": 0,
+    "knob25": 0,
+    "knob26": 0,
+    "knob27": 0.5114,
+    "knob28": 0,
+    "knob29": 0,
+    "knob30": 0.4105,
+    "knob31": 0.2597,
+    "knob32": 0,
+    "knob33": 0,
+    "knob34": 0.3924,
+    "knob35": 0.5,
+    "knob36": 0,
+    "knob37": 0,
+    "knob38": 0.705,
+    "knob39": 0,
+    "knob40": 0.6614,
+    "knob41": 0,
+    "knob42": 0
+  },
+  "beschreibung": {
+    "art": "lead",
+    "unterart": "mono",
+    "charakter": [
+      "tight",
+      "bright",
+      "aggressive"
+    ],
+    "genre": [
+      "rock"
+    ],
+    "einsatz": [
+      "drop",
+      "transition"
+    ],
+    "energie": 5,
+    "text": "Fast tapping lead: short, separate notes, every one alike; play sextuplet arpeggios between E4 and E6 and land on a high note."
+  },
+  "tags": [
+    "synth-backline",
+    "hard rock",
+    "metal",
+    "solo",
+    "tapping"
+  ],
+  "notiz": "Made on synth-backline, measured offline. At 155 bpm sextuplets the level dips about 11 dB (at least 8 dB) between notes. Every note is picked, real hammer-ons are not possible; accents in the part change nothing. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

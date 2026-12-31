@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "name": "Dusk Reed",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-brass-player",
+  "werte": {
+    "knob1": 0.375,
+    "knob2": 0.425,
+    "knob3": 0.4333,
+    "knob4": 0.5143,
+    "knob5": 0.6,
+    "knob6": 0.447,
+    "knob7": 0.3728,
+    "knob8": 0.4732,
+    "knob9": 0.35,
+    "knob10": 0.4681,
+    "knob11": 0.5667,
+    "knob12": 0.65,
+    "knob13": 0.2918,
+    "knob14": 0.5,
+    "knob15": 0.5714,
+    "knob16": 0.55,
+    "knob17": 0,
+    "knob18": 0,
+    "knob19": 0,
+    "knob20": 0,
+    "knob21": 0,
+    "knob22": 0.5,
+    "knob23": 0,
+    "knob24": 0.1,
+    "knob25": 0,
+    "knob26": 0,
+    "knob27": 0.45
+  },
+  "beschreibung": {
+    "art": "lead",
+    "unterart": "mono",
+    "charakter": [
+      "warm",
+      "airy",
+      "soft"
+    ],
+    "genre": [
+      "reggae",
+      "jazz"
+    ],
+    "einsatz": [
+      "breakdown",
+      "outro"
+    ],
+    "energie": 2,
+    "text": "Breathy reed lead, sax-like: sing short lines, hold the last note until the late vibrato comes; one peak per bar at .97; C2 to D4."
+  },
+  "tags": [
+    "synth-brass-player",
+    "rocksteady",
+    "lovers",
+    "reed",
+    "sax"
+  ],
+  "notiz": "Player graph, tenor body with more breath, Tongue .55 so a held note does not take a second to arrive. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

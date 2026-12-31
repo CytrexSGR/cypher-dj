@@ -1,7 +1,8 @@
 # Genres, the hard side: hard techno, schranz, rave and hoover, hypnotic, one-figure acid
 
 The same kind of card as in `genres.md`, for the styles where pressure is the point. The rule for all of them: move the body,
-few elements, each with a job, a break of 32 bars and then the drop comes. Read `motion.md` with any of these, and
+few elements, each with a job. Breaks differ by style: today's hard techno and rave take 32 bars and a drop; schranz, hardgroove and
+hypnotic have no long break, and the one-figure acid card keeps its break short. Read `motion.md` with any of these, and
 `arrangement.md` A26 before you play a long session next to the human.
 
 **Paths used below.** The drums play on drum stream 1, instruments on the Cypher Modular streams 5, 6 and 7. A stream 5, 6 or 7
@@ -18,21 +19,27 @@ factory boxes keep their own keys, named next to each box: a block played over a
 note numbers) moved to that key first, or the low end clashes.
 
 **Levels to start from.** Read `pegel` while the drums play and set each stream's fader so that its peak sits under the drum
-stream by the amount in the **Sounds** line. These are starting points, not judged by ear.
+stream by the amount in the **Sounds** line. These are starting values of our own, not judged by ear.
 
 ## G5: Hard techno and hardgroove
 
-**When:** "hard", "driving", "peak time", "hard tech", "rumble", or a pushing groove with swung 16ths.
+**When:** "hard", "driving", "peak time", "hard tech", "rumble". For "groove", "funky", "swung" take the hardgroove part below; do not mix the two.
 
-- Tempo: hard techno usually 140 to 155 BPM; hardgroove lower, around 135 to 145 BPM.
-- Swing: kick always straight. Hard techno straight (0); hardgroove 0.04 to 0.1 on hats, rim and percussion.
-- Key: minor, often the flat second; short riffs, very few notes.
-- Tonal centre: the kick with its tail tuned to the key, plus a rumble bass.
-- Elements: heavy kick, offbeat rumble, claps, ride or open hat, shuffled 16ths, a short stab riff.
-- The one thing that carries it: the low end as one machine, kick on the beat and rumble in every gap.
+- Tempo: today's wave 145 to 160 BPM, the measured median of the genre is about 146. Speed is not hardness.
+- Swing: straight (0), no shuffle.
+- Key: mostly minor, very little harmony; stabs, an acid line or a siren instead of chords.
+- Elements: heavy kick with rumble, clap on 2 and 4, offbeat hat with ghosts, ride as switch, two to four percussion loops with their own roles, a short stab.
+- The one thing that carries it: the kick is the lead, and it brings its own low end.
 
-**Sounds:** drum block on stream 1. Rumble block on `erz/5` with `werk:baukasten/lowline-stimme-accent-bass`, 3 to 6 dB under
-the drums. Riff block on `erz/7` with `werk:baukasten/stab-offbeat-hard`, 6 to 9 dB under.
+**Where the weight comes from:** kick body plus a high-passed click on top; drive in two or three small stages (soft, then hard
+clip), compression a few dB and parallel. The rumble is the kick's own reverb (1 to 4 s), low-passed at 150 to 400 Hz,
+distorted and ducked by the kick: it is the bass, its fundamental around 80 to 100 Hz. Mono below 120 Hz, loops high-passed at
+150 to 300 Hz. Contrast: strip the arrangement bare before a section, and leave one part dry.
+
+**Sounds:** drum block on stream 1. Best low end: `werk:baukasten/rumble-kick-hard-tech` on `erz/5`, `erz/5/bk/23` to 1 (Follow
+note on), `note("f1*4")` to stream 5, `s("bd*4")` out of the drum stack, no rumble block. Stand-in: the rumble block on `erz/5`
+with `werk:baukasten/lowline-stimme-accent-bass`, 3 to 6 dB under. Riff on `erz/7` with `werk:baukasten/stab-offbeat-hard`, 6 to
+9 dB under.
 
 **Play:**
 
@@ -41,38 +48,25 @@ the drums. Riff block on `erz/7` with `werk:baukasten/stab-offbeat-hard`, 6 to 9
 // bars: 8
 stack(
   s("bd*4"),
-  s("<[~ cp ~ cp]!7 [~ cp [cp cp] [cp*2 cp*4]]>"),
-  s("<[~ oh]*4!3 [~ oh ~ oh ~ oh ~ ~] [~ oh]*4!3 ~>").velocity(0.7),
+  s("<[~ cp ~ cp]!7 [~ cp [cp cp] [cp*2 cp*4]]>").velocity("<0.9 0.75 0.85 0.75>"),
+  s("<[~ oh]*4!7 [~ oh ~ oh ~ oh ~ ~]>").velocity("0.7 0.55"),
   s("<rim(5,16,2)!3 rim(7,16,2) rim(5,16,2)!4>").velocity(0.6),
-  s("hh*16").velocity("[0.5 0.3 0.9 0.4]*4")
+  s("<~!4 [~ rd]*4!4>").velocity(0.5)
 )
 ```
 
 ```strudel
 // key: F:phrygian
 // bars: 8
-// the rumble: offbeat eighths only, never on a kick
+// stand-in rumble: offbeat eighths only, never on a kick
 n("<[~ 0]*4!7 [~ 0 ~ 0 ~ 0 ~ ~]>").scale("F1:phrygian").clip(0.55)
 ```
 
 ```strudel
 // key: F:phrygian
 // bars: 8
-// the riff: two notes a semitone apart, two octaves over the rumble, never on a kick
+// the riff, own judgement: two notes a semitone apart, never on a kick
 n("<[~ ~ ~ 0 ~ ~ 1 ~]*2!3 [~ ~ ~ 0 ~ ~ 1 ~ ~ 0 ~ ~ ~ 1 ~ 1] [~ ~ ~ 0 ~ ~ 1 ~]*2!3 [~ ~ ~ 0 ~ ~ 1 ~ ~ 0 ~ 0 ~ 1 1 0]>").scale("F3:phrygian").clip(0.3)
-```
-
-```strudel
-// kit
-// bars: 8
-// hardgroove drums: the same floor, hats and rim swung, ride on the offbeat
-stack(
-  s("bd*4"),
-  s("<[~ cp ~ cp]!7 [~ cp [cp cp] cp]>"),
-  s("[~ rd]*4").velocity(0.55),
-  s("<rim(5,16,2)!3 rim(7,16,2) rim(5,16,2)!4>").velocity(0.6).swingBy(0.06, 8),
-  s("hh*16").velocity("[0.5 0.3 0.9 0.4]*4").swingBy(0.06, 8)
-)
 ```
 
 ```strudel
@@ -82,45 +76,80 @@ stack(
 s("<cp*4!3 cp*8!3 sd*16 [sd*4 sd*4 sd*4 ~]>").velocity("<0.45 0.5 0.55 0.6 0.65 0.7 0.8 0.9>")
 ```
 
-**Why it works:** the kick and the rumble alternate, so the low end pushes on every beat and every offbeat without two
-sounds sharing a step: the body gets eight pushes a bar instead of four. The riff sits on two notes a semitone apart, which gives
-tension without a melody, and it falls beside the kick, so the two never blur. Bar 4 drops the last open hat and moves the rim;
-bar 8 thins the rumble and the open hat and speeds the clap roll up, so the next downbeat lands hard.
+**Why it works:** kick and rumble alternate, so the low end pushes on every beat and between them without two sounds sharing a
+step. The riff falls beside the kick and gives tension without a melody.
 
-**Vary:** build by adding the riff and then a second percussion layer; break by cutting the rumble first, then the kick,
-then returning on the roll block. Hardgroove: the fourth block instead of the first. Kick and rumble as one voice: put
-`werk:baukasten/rumble-kick-hard-tech` on `erz/5` instead of the bass, set `erz/5/bk/23` to 1 (Follow note on), send
-`note("f1*4")` to stream 5 and take `s("bd*4")` out of the drum stack. Both kicks at once is the mistake to avoid; the rumble
-block then falls away.
+**Vary:** build by adding the riff, then a second percussion layer; break by cutting the rumble first, then the kick.
 
 **Keep it moving:**
 
-- Every 8 bars: the written rim shift, riff note and roll; add a crash or a rim on the first downbeat after a roll.
-- Every 16 bars: a single mute or a single comeback, never both (`strudel` with the layer left out, or the box mute); cut the rumble for one bar before the line.
-- Every 32 bars: swap the riff for a second version with one note moved, or swap open hat for ride. Ride the riff's filter or drive upward over the whole block and pull it down for the break, so each drop starts a little harder. See `motion.md`.
+- Every 8 bars: the written rim shift and roll; cells of eight that mutate a little.
+- Every 16 bars: a single mute or a single comeback, never both.
+- Every 32 bars: a second version of the riff, or ride for open hat; ride the riff's filter upward and pull it down for the break.
 
-**Break and drop (bar plan):**
+**Break and drop (bar plan):** the long break with a roll is today's peak-time form; the old school takes a few short ones.
 
-- Bars 1 to 8: rumble out, kick stays, riff low-passed. The floor drops but keeps walking.
-- Bars 9 to 24: kick out. Riff alone with percussion; its filter opens over these 16 bars.
-- Bars 25 to 32: the roll block on the drum stream, high-pass rising on the riff.
-- Drop, bar 1: kick, rumble, hats together. Nothing new for 8 bars.
+- Bars 1 to 8: rumble out, kick stays, riff low-passed. Bars 9 to 24: kick out, the riff's filter opens.
+- Bars 25 to 32: the roll block, high-pass rising on the riff.
+- Drop, bar 1: everything together. Nothing new for 8 bars.
 
 **Knob moves:**
 
-- Riff on `stab` at stream 7: chord `erz/7/bk/1` (0.75 is a fifth, 0.875 fourths), cutoff `erz/7/bk/2` from 0.3 up to 0.7 over the break, decay `erz/7/bk/5` shorter for more push.
-- With the rumble kick on stream 5: rumble level `erz/5/bk/5` (down to 0.15 in the break, back to the preset value on the drop), rumble tone `erz/5/bk/6`, drive `erz/5/bk/3` in steps of 0.05.
+- Riff on `stab` at stream 7: chord `erz/7/bk/1` (0.75 is a fifth, 0.875 fourths), cutoff `erz/7/bk/2` from 0.3 to 0.7 over the break, decay `erz/7/bk/5`.
+- Rumble kick: rumble level `erz/5/bk/5` (0.15 in the break), tone `erz/5/bk/6`, drive `erz/5/bk/3` in steps of 0.05.
 - Box `hard-tech-155` (F# phrygian): rumble cutoff `param: "k9"` on track 2, stab cutoff `param: "k1"` on track 4. Box `hard-techno-143` (G phrygian): loop filter `param: "k8"` on track 2.
 
-**Mix in, mix out:** come in with hats and percussion only, the low end killed (`erz/<n>/kill/tief` 1). On a phrase line swap the
-low end in one call: `regler {griffe: [...]}` with the old low end killed and yours opened, `ab: "takt"`. Leave by taking the
-riff away first, then the hats; the kick goes last.
+**Mix in, mix out:** short, 8 to 16 bars. Come in with percussion, low end killed (`erz/<n>/kill/tief` 1), then swap the low end
+in one call (`regler {griffe: [...]}`, `ab: "takt"`) and cut the old low end early.
 
-**Check:** `mischung` with `ziel` `techno`: `peak_db` below 0 with margin, and `lufs_s` steady between sections. Listen for
-the rumble: it must start after the kick hit, not on top.
+**Check:** `mischung` with `ziel` `techno`: `peak_db` below 0, `lufs_s` steady. The rumble starts after the kick hit, not on top.
 
-**Pitfall:** loud everywhere. Without a gap between the sections the drop has nothing to land on. A second bass under a
-rumble kick is the washing-machine sub: one owner of the low end.
+**Pitfall (the soft imitation):** a bass beside the rumble or two kicks (one owner of the low end); everything distorted
+equally; distortion before the filter; loudness or tempo instead of weight; a melody on the kick or a reverse bass (that is
+hardstyle); no contrast.
+
+### Hardgroove, a different style
+
+Swung, percussion-led, funky: a dry tight kick and **no rumble**. 135 to 145 BPM (classic 130 to 140); much faster and the swing
+smears. Swing 0.06 to 0.16 on hats, rim and percussion, the same on all, the kick never. The percussion is the melody: one
+or two loops of 1 or 2 bars with a conga or tom in front, ghost notes audible. The kick (30 to 80 Hz, short) owns the sub; a
+mid bass plays short notes between the kicks. Lead percussion near the kick's level, the rest a few dB under; a short
+minor seventh stab or vocal chop may sit on top. Kick on `bd`, conga on `erz/6` with `werk:baukasten/percussion-conga-conga`
+(knob 5 "Key follow" to 1), bass on `erz/5` with `werk:baukasten/bass-pluck-pluck`.
+
+```strudel
+// kit
+// bars: 8
+stack(
+  s("bd*4"),
+  s("<[~ cp ~ cp]!7 [~ cp [cp cp] cp]>"),
+  s("[~ oh]*4").velocity(0.5),
+  s("<rim(5,16,2)!7 rim(7,16,2)>").velocity(0.6).swingBy(0.12, 8),
+  s("hh*16").velocity("[0.5 0.3 0.9 0.4]*4").swingBy(0.12, 8)
+)
+```
+
+```strudel
+// key: F:minor
+// bars: 1
+// the lead conga, two pitches, own judgement
+n("~ ~ 0 ~ ~ 0 ~ ~ 0 ~ ~ 4 ~ ~ 0 ~").scale("F3:minor").velocity("0.5 0.5 0.7 0.5 0.5 0.8 0.5 0.5 0.6 0.5 0.5 1 0.5 0.5 0.7 0.5").swingBy(0.12, 8)
+```
+
+```strudel
+// key: F:minor
+// bars: 1
+// short bass between the kicks, own judgement
+n("~ ~ ~ 0 ~ 0 ~ ~ ~ ~ 0 ~ ~ 0 0 ~").scale("F2:minor").clip(0.5).swingBy(0.12, 8)
+```
+
+No long kick-out: at most 4 to 8 bars with stab muted and percussion high-passed while kick and conga go on; changes every 8 or
+16 bars by mute and filter. Mistakes: a bongo sample on top of straight techno, a full loop with its own kick, all percussion at
+one level, long reverbs, a squashed drum bus. Mix in with the percussion loop, swap the low end in one move.
+
+Source (both parts): tempo data (Mixgraph), an article by Schunk (2026), interviews with Sara Landry (2021), Perc (2021) and Mark Broom,
+producer guides (Darkground, Sample Agency, MusicRadar, Sinee). Ben Sims coined "hardgroove" in the mid-90s (hear "The Loops";
+Jeff Mills, "Alarms"). Step patterns, dB figures, the bar plan and the low-end swap are own judgement, as are the factory boxes.
 
 More: `bass.md` for kick and rumble, `rhythm.md` for swing and fills, `arrangement.md` for the build and the drop.
 
@@ -130,20 +159,25 @@ Studio stock (generated): section "hard techno" of `studio-stock.md` (graphs, pr
 
 **When:** "schranz", "hard loop techno", "grinding", "stomping", "harder, but not a melody".
 
-- Tempo: usually 145 to 155 BPM.
-- Swing: kick and hats straight (0); the loop layer may lean by 0.04 and no more.
-- Key: phrygian; the root and the flat second are nearly all the pitch there is.
-- Tonal centre: the kick. Everything else is rhythm with a colour.
-- Elements: clipped short kick, a dense distorted percussion loop, offbeat bass or a kick tail, hats and clap, one struck metal sound.
-- The one thing that carries it: the loop. A one or two bar figure of rim and toms, driven hard, that never stops; its filter and drive are the whole story.
+- Tempo: not what makes it. First wave (1997 to 2000) 135 to 145 BPM, second wave (2001 to 2007) 140 to 160, today 150 to 165. A
+  soft track does not become schranz by going faster.
+- Swing: straight (0). Swing and funk in the percussion make it hardgroove (G5).
+- Key: next to none. No melody and no pads. The rumble sits on the root (about 80 to 100 Hz: E2, F2, G2); a flat second is a colour at most.
+- Tonal centre: the kick. Everything below 200 Hz has to fit it.
+- Elements: a clipped kick **whose own distorted tail is the bass** (one system, not a kick plus a bassline), two to four distorted
+  percussion loops, a 909 ride as the energy switch, a clap at most.
+- The one thing that carries it: the loops, each with a job of its own (one percussive, one noisy and wide, one short and crushed).
+  Two loops with the same job: mute one. They never stop; roles coming and going, filter and drive are the whole story.
 
 **Sounds:** the fastest way is the box `schranz-150` (F phrygian, 150; tracks kick, loop, tops, metal, bass): its loop has its
 own drive and filter. Load it and start pattern 1; pattern 2 is the variation, pattern 6 the break (8 bars, let it run four
-times for 32) and pattern 5 the drop. Built from streams:
-drum block on stream 1; bass block on `erz/5` with `werk:baukasten/lowline-driven-offbeat`, 3 to 6 dB under the drums; loop
-block on `erz/6` with `werk:baukasten/drums-909-hard-industrial`, 6 to 9 dB under; metal block on `erz/7` with
-`werk:baukasten/percussion-metallic-metallic-percussion`, 10 to 12 dB under. The loop has its own stream so that it can be
-driven and filtered without touching the kick.
+times only for the modern kind with a big break) and pattern 5 the drop. Built from streams: the low end first, kick and rumble in
+one voice, `werk:baukasten/rumble-kick-schranz-clip` or `werk:baukasten/rumble-kick-schranz-gallop` on `erz/5`, set up as in G5
+(the kick of the drum stack goes, and there is no bass block). Loop block A on `erz/6` with
+`werk:baukasten/drums-909-hard-industrial`, loop block B on `erz/7` or as a percussion loop in the loop player. Start the loops
+6 to 9 dB under the kick and bring them up until they push; no source gives a figure, so read `pegel` and let the ear decide.
+High-pass every loop at 150 to 300 Hz and duck it from the kick. The loops have their own streams so that they can be driven and
+filtered without touching the kick.
 
 **Play:**
 
@@ -153,32 +187,40 @@ driven and filtered without touching the kick.
 stack(
   s("bd*4"),
   s("<[~ cp ~ cp]!7 [~ cp [~ cp] [cp cp cp cp]]>").velocity(0.8),
-  s("[~ oh]*4").velocity(0.6),
-  s("hh*16").velocity("[0.35 0.2 0.7 0.25]*4")
+  s("[~ rd]*4").velocity(0.6)
+)
+```
+
+The ride is the switch: in for a section, out for the next. Dense 16th hats on top of the loops only fill their holes.
+
+```strudel
+// key: F:phrygian
+// bars: 8
+// loop A, on a drum graph; the numbers are its drums, not a tune: 37 rim, 41 low tom, 48 high tom
+stack(
+  note("<[~ 37 ~ ~ ~ 37 ~ 37 ~ 37 ~ ~ 37 ~ ~ 37]!3 [~ 37 ~ ~ ~ 37 ~ 37 ~ 37 ~ ~ 37 ~ 37 37] [~ 37 ~ ~ ~ 37 ~ 37 ~ 37 ~ ~ 37 ~ ~ 37]!3 [~ 37 ~ 37 ~ 37 ~ 37 ~ 37 ~ 37 37 37 37 37]>").velocity("0.5 0.6 0.5 0.9"),
+  note("<[~ ~ ~ 41 ~ ~ 48 ~ ~ ~ ~ 41 ~ 41 ~ ~]!7 [~ ~ ~ 41 ~ ~ 48 ~ ~ ~ 41 41 48 48 41 41]>").velocity(0.85)
 )
 ```
 
 ```strudel
 // key: F:phrygian
 // bars: 8
-// the loop on a drum graph; the numbers are its drums, not a tune: 37 rim, 41 low tom, 48 high tom
-stack(
-  note("<[~ 37 ~ ~ ~ 37 ~ 37 ~ 37 ~ ~ 37 ~ ~ 37]!3 [~ 37 ~ ~ ~ 37 ~ 37 ~ 37 ~ ~ 37 ~ 37 37] [~ 37 ~ ~ ~ 37 ~ 37 ~ 37 ~ ~ 37 ~ ~ 37]!3 [~ 37 ~ 37 ~ 37 ~ 37 ~ 37 ~ 37 37 37 37 37]>").velocity("0.5 0.6 0.5 0.9"),
-  note("<[~ ~ ~ 41 ~ ~ 48 ~ ~ ~ ~ 41 ~ 41 ~ ~]!7 [~ ~ ~ 41 ~ ~ 48 ~ ~ ~ 41 41 48 48 41 41]>").velocity(0.85)
-).swingBy(0.04, 8)
+// loop B, the noisy one: denser, quieter, no toms; 42 closed hat, 39 clap. It comes in second and leaves first
+note("<[42 ~ 42 42 ~ 42 42 ~ 42 ~ 42 42 ~ 42 42 ~]!7 [42 ~ 42 42 ~ 42 42 ~ 42 39 42 42 39 42 39 39]>").velocity("0.7 0.45 0.6 0.5")
 ```
 
 ```strudel
 // key: F:phrygian
 // bars: 8
-// offbeat bass on the root, never on a kick; the flat second only as a turn at the phrase end
+// only when no rumble kick is loaded: an offbeat bass on the root, never on a kick. A running bassline exists in the style, but behind the loops
 n("<[~ 0]*4!3 [~ 0 ~ 0 ~ 0 ~ 1] [~ 0]*4!3 [~ 0 ~ 0 ~ 1 ~ 1]>").scale("F1:phrygian").clip(0.45)
 ```
 
 ```strudel
 // key: F:phrygian
 // seam-ok
-// struck metal: two hits in every twelve sixteenths, so it turns against the four and comes round after 3 bars.
+// optional, a studio habit and not part of the documented style: struck metal, two hits in every twelve sixteenths, so it turns against the four and comes round after 3 bars.
 // The preset does not follow the note; its pitch is the Tune knob.
 note("[41 ~ ~ ~ ~ ~ ~ 41 ~ ~ ~ ~]*4").slow(3).velocity(0.8)
 ```
@@ -198,9 +240,8 @@ feet keep the beat while the upper body follows the loop. Nothing asks to be lis
 stays the same while its colour moves. The metal does not fit the bar, so it lands somewhere else each time and marks three-bar
 turns under the eight. Bar 4 closes the rim figure with a double, bar 8 runs the toms and rim into the next downbeat.
 
-**Vary:** harder is more drive on the loop, not more parts. A kick and tail in one voice:
-`werk:baukasten/rumble-kick-schranz-gallop` or `werk:baukasten/rumble-kick-schranz-clip` on `erz/5`, set up as in G5 (the bass
-and the kick of the drum stack go). A second box: `schranz-147` (G phrygian; kick, press, hats, anvil, bass).
+**Vary:** harder is more drive on the loops, not more parts, and drive in several small stages, not one big one. The modern kind
+(since about 2021) allows one word, chopped, distorted and repeated, and one real build with a drop; the old kind has neither. A second box: `schranz-147` (G phrygian; kick, press, hats, anvil, bass).
 
 **Keep it moving:**
 
@@ -208,12 +249,14 @@ and the kick of the drum stack go). A second box: `schranz-147` (G phrygian; kic
 - Every 16 bars: the loop's filter from one position to another and hold; or the clap out for 8 and back on a one.
 - Every 32 bars: swap the loop figure for a second one (move two rim hits, keep the toms), or take the hats away so the loop stands naked for 8.
 
-**Break and drop (bar plan):**
+**64 bars instead of a break (own plan from the sources):**
 
-- Bars 1 to 8: kick stays, bass out, loop high-passed. Tension without losing the step.
-- Bars 9 to 24: kick out, loop and metal alone, the filter moving slowly down, then up.
-- Bars 25 to 32: the roll block; kick in quarters under a closed low-pass (`erz/1/filter` -0.4) for four bars, then claps alone and the last beat silent.
-- Drop, bar 1: everything back at once, filters open, no new part.
+- Bars 1 to 8: loops alone, high-passed at 300 to 500 Hz. Bars 9 to 16: kick and rumble in, loop A at full weight.
+- Bars 17 to 24: ride in, loop B in. Bars 25 to 32: loop B closes slowly under a low-pass while its drive rises; **the kick stays**.
+- Bars 33 to 40: filter open, a third loop. Bars 41 to 48: loop B, the third loop and the ride out; loop A and the kick go on.
+- Bars 49 to 56: everything, the clap denser. Bars 57 to 64: kick and loop A only, loop A thinning upward for the mix.
+- A stop is 2 to 4 bars, 8 at most: the kick goes, the loops keep pushing, the kick is back on a one. The tension comes from
+  monotony, not from effects. (Sources disagree on breaks: one producer guide of the scene wants one in the middle of the track.)
 
 **Knob moves:**
 
@@ -228,10 +271,14 @@ on a phrase line. Never two kicks and two loops at once for longer than 16 bars.
 **Check:** `mischung` with `ziel` `techno` (the nearest curve): the peak stays under the ceiling while the loudness rises with
 drive; if `peak_db` climbs, lower the fader, not the drive. Count onsets: the loop may be dense, the metal and hats must leave holes.
 
-**Pitfall:** a second melodic idea. Also: distortion on kick, loop and bass at once turns into one grey noise; keep one of the
+**Pitfall:** a melody at all. A pluck, a log drum figure, a walking bass or a 32-bar break makes it hard techno with a schranz loop on
+top, and somebody who knows the style hears that at once: do not announce it as schranz. Reverb or stereo on the low end. Also: distortion on kick, loop and bass at once turns into one grey noise; keep one of the
 three clean. A bass note on a kick step smears the clip.
 
-Source: the factory boxes `schranz-147` and `schranz-150` and own judgement; the patterns are not judged by ear yet.
+Source: research of 2026-12-29 over interviews and producer guides (Elektron 2010 and The Music 2012 with Chris Liebing, who coined
+the word; the USB forum's schranz howto; Sinee, Groove 2023 and 2026; Raveyard Sounds, Darkground and Sample Agency on production;
+Beatport for tempi). Documented: rumble as bass, loops with roles, no melody, ride as switch, tempo ranges, high-pass and ducking.
+Not documented anywhere: step patterns and dB relations; those and the 64-bar plan are own judgement, as are the factory boxes.
 
 More: `rhythm.md` R16 before you add a layer, `motion.md` M38 for filter figures, `arrangement.md` A9 and A10.
 
@@ -340,12 +387,16 @@ Studio stock (generated): section "rave" of `studio-stock.md` (graphs, presets, 
 
 **When:** "hypnotic", "rolling", "tunnel", "minimal but it must push", "one thing that turns".
 
-- Tempo: usually 128 to 136 BPM.
-- Swing: kick straight; hats and percussion 0.03 to 0.08, the figure straight.
-- Key: minor or phrygian; a figure of one to three notes.
+- Tempo: 125 to 136 BPM; documented examples around 133.
+- Swing: kick straight; hats and percussion 0.03 to 0.08 (our own starting value), the figure straight.
+- Key: mostly minor; a figure of one to three notes.
 - Tonal centre: the kick and the figure.
-- Elements: soft firm kick, short sub between the kicks, one figure, quiet hats with moving accents, one percussion wheel.
-- The one thing that carries it: the figure, unchanged in its notes, while its filter and length move so slowly that nobody sees it happen.
+- Elements: deep kick, short sub between the kicks, one figure, quiet hats with moving accents, one percussion wheel; usually no snare, no lead melody.
+- The one thing that carries it: the figure, unchanged in its notes, while filter, decay and delay move so slowly that nobody sees it happen.
+
+**Where the weight comes from:** kick and bass are one system: transient, body and a sub foundation, the kick tuned to the bass
+line, no bass note on a kick step, ducking up to about 6 dB without audible pumping. Percussion has roles (two hats with
+opposite envelopes, the rim never on a kick, random variation per hit). Drive and compression moderate and parallel: loud, not crushed.
 
 **Sounds:** drum block on stream 1. Sub block on `erz/5` with `werk:baukasten/lowline-still-sine`, 3 to 6 dB under the drums.
 Figure block on `erz/6` with `werk:baukasten/synth-mono-hypnotic-drop`, 6 to 9 dB under.
@@ -380,14 +431,13 @@ n("<[0 ~ ~ 0 ~ ~ 3 ~ ~ 0 ~ ~ 0 ~ ~ ~]!7 [0 ~ ~ 0 ~ ~ 3 ~ ~ 0 ~ ~ 1 ~ ~ ~]>").sca
 
 ```strudel
 // kit
-// bars: 8
-// bars 25 to 32 of the break: the hats come back with rising accents, no roll; the last two bars are empty
-s("<hh*16!6 ~!2>").velocity("<0.2 0.3 0.4 0.5 0.6 0.7 0.7 0.7>")
+// bars: 1
+// the dip, own judgement: open hat and wheel gone, the kick stays
+stack(s("bd*4"), s("hh*16").velocity("[0.55 0.3 0.8 0.3]*4").swingBy(0.05, 8))
 ```
 
 **Why it works:** the hips lock on kick and sub, which alternate; the figure falls on other places of the beat in every
-group, and the rim wheel passes it at its own length, so the two meet differently for three bars. Because the notes hold still,
-the smallest move of the filter is heard.
+group, and the rim wheel passes it at its own length. Because the notes hold still, the smallest move of the filter is heard.
 
 **Vary:** the box `hypnotic-129` (G minor; kick, hats, percussion, sub, figure) or `hypnotic-132-fm` (F minor; kick, hats, tom,
 sub, sequence). The kick with its own tail: `werk:baukasten/rumble-kick-hypnotic-roll` on `erz/5` instead of the sub, set
@@ -400,28 +450,29 @@ instead of the figure: `werk:baukasten/stab-hypnotic-fourths`.
 - Every 16 bars: one percussion layer in or out; turn the direction of the filter ride.
 - Every 32 bars: take the figure's accent to another step, or give the wheel another drum (`lt` for `rim`). The notes stay.
 
-**Break and drop (bar plan):**
+**Break and drop (bar plan):** there is no big break and no drop; the kick never goes.
 
-- Bars 1 to 8: sub out. The figure and the hats keep turning.
-- Bars 9 to 24: kick out. Only the figure, its echo and cutoff slowly opening.
-- Bars 25 to 32: the fourth block on the drum stream; no roll, no riser, bars 31 and 32 the figure alone.
-- Drop, bar 1: kick and sub on the one, the figure where its filter arrived; over the next 16 bars it closes again.
+- A dip of 2 to 4 bars: mute the sub, or play the fourth block, then bring it back on a phrase line. No roll, no riser.
+- Or no dip at all: figure cutoff slowly up over 32 bars, then down again over 16.
 
 **Knob moves:**
 
-- Figure on `synth-mono` at stream 6: cutoff `erz/6/bk/1` from 0.35 to 0.55 over 32 bars, resonance `erz/6/bk/2` just before a change, decay `erz/6/bk/4`.
+- Figure on `synth-mono` at stream 6: cutoff `erz/6/bk/1` from 0.35 to 0.5 over 32 bars, resonance `erz/6/bk/2` just before a change, decay `erz/6/bk/4`.
 - Rumble kick on stream 5: rumble level `erz/5/bk/5`, rumble tone `erz/5/bk/6`.
 - Box `hypnotic-129`: figure cutoff `param: "k9"` and resonance `param: "k10"` on track 5, open hat decay `param: "k6"` on track 2. Box `hypnotic-132-fm`: sequence cutoff `param: "k1"` and echo mix `param: "k57"` on track 5.
 
-**Mix in, mix out:** the longest blends of all: 32 to 64 bars. The new figure comes in low-passed under the old one, the low end
-changes hands once, on a phrase line, and the old figure fades behind (`motion.md` M18). No crash, no roll.
+**Mix in, mix out:** long blends, 32 to 64 bars (own judgement). The new figure comes in low-passed under the old one, the low
+end changes hands once, on a phrase line, and the old figure fades behind (`motion.md` M18). A third layer is never a new melody.
 
 **Check:** play 16 bars without touching anything: if nothing seems to move, one filter lane; if the change is noticed as a
 change, it was too big.
 
-**Pitfall:** a second figure. A lead. A fill every 8 bars. Also level rides instead of sound moves.
+**Pitfall:** a kick without sub or out of tune; a gap between the kicks; a bass that becomes a second melody; percussion as
+decoration; a second figure, lead or pad (one idea is enough); too clean; a 32-bar break; tempo as hardness.
 
-Source: the factory boxes `hypnotic-129` and `hypnotic-132-fm` and own judgement; the patterns are not judged by ear yet.
+Source: interviews with Mike Parker (the changes are in the low-pass filter; patterns in threes) and Rødhåd (kick pitched to
+the bass line, added last), technique articles of Attack Magazine and Sinee. Hear Donato Dozzy, "Gol". Step patterns, levels
+and bar counts are own judgement, as are the factory boxes; not judged by ear yet.
 
 More: `sequences.md` for figures against the beat, `motion.md` M12, M18 and M20, `rhythm.md` R32 for drift on the hats.
 
@@ -431,23 +482,28 @@ Studio stock (generated): section "hypnotic" of `studio-stock.md` (graphs, prese
 
 **When:** "acid" in the hard sense: "one line", "let the filter do it", "303 that stays", not a playful tune.
 
-- Tempo: usually 134 to 142 BPM.
-- Swing: straight (0).
-- Key: phrygian or minor; root, octave and flat second.
-- Tonal centre: the line, over a plain kick.
-- Elements: round kick tuned to the key, clap and hats as a frame, one acid line, a dry rim.
-- The one thing that carries it: one bar of sixteenths, written once and never changed; cutoff, resonance, decay and accent are the arrangement.
+- Tempo: 140 to 148 BPM. Under 138 it turns into acid trance or acid house.
+- Swing: straight (0); that is practice, no source states it as a rule.
+- Key: minor; root, octave, one or two more intervals.
+- Tonal centre: the line.
+- Elements: hard dry 909 kick (no need to tune it to the key), clap on 2 and 4, offbeat hat, ride; one leading line, at most a second that answers.
+- The one thing that carries it: one bar of sixteenths, written once; cutoff, resonance, decay and accent are the arrangement.
 
-**Sounds:** drum block on stream 1. Line blocks on `erz/6` with `werk:baukasten/rawline-stimme-acid-mid`, 3 to 6 dB under the
-drums while the filter is closed; lower as it opens.
+**Where the weight comes from:** the kick carries the low end, the line the mids, in front like a voice. Drive it, in stages;
+overdrive is part of the style but does not replace a hard kick. The line is the bass: no sub under it, a low cut near 85 Hz,
+ducking only where the ear wants punch. Resonance high (two thirds or more), cutoff low and opened slowly.
+
+**Sounds:** drum block on stream 1. Line on `erz/6` with `werk:baukasten/rawline-stimme-acid-mid`; second line on `erz/7` with
+`werk:baukasten/rawline-stimme-scream-accent`.
+No source gives a level: the line stands clearly in front.
 
 **Play:**
 
 ```strudel
-// key: F:phrygian
+// key: F:minor
 // bars: 1
-// the figure: write it once, then keep your hands off the notes; the long notes slide into the next one
-n("0 0 7 0 ~ 0 1 0 0 ~ 7 0 0 8 ~ 1").scale("F2:phrygian").velocity("1 0.45 0.55 0.45 0.45 0.45 0.95 0.45 0.45 0.45 0.55 0.45 1 0.6 0.45 0.9").clip("0.5 0.5 1.1 0.5 0.5 0.5 1.1 0.5 0.5 0.5 1.1 0.5 0.5 0.5 0.5 1.1")
+// the figure, own judgement: accents on steps 1, 5, 9 and 16, two slides
+n("0 0 ~ 0 0 ~ 7 ~ 0 0 ~ 6 7 ~ 4 0").scale("F2:minor").velocity("1 0.45 0.45 0.45 1 0.45 0.45 0.45 1 0.45 0.45 0.45 0.45 0.45 0.45 1").clip("0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 1.1 0.5 0.5 1.1 0.5")
 ```
 
 ```strudel
@@ -457,63 +513,60 @@ stack(
   s("bd*4"),
   s("<[~ cp ~ cp]!7 [~ cp ~ [cp cp]]>").velocity(0.7),
   s("[~ oh]*4").velocity(0.6),
-  s("~ ~ ~ rim ~ ~ rim ~ ~ ~ rim ~ ~ ~ rim ~").velocity(0.45)
+  s("<~!4 [~ rd]*4!4>").velocity(0.45)
 )
 ```
 
 ```strudel
-// key: F:phrygian
+// key: F:minor
 // bars: 1
-// the same figure with holes, for the way in and for the break: the accented notes only
-n("0 ~ ~ ~ ~ ~ 1 ~ ~ ~ ~ ~ 0 ~ ~ 1").scale("F2:phrygian").velocity("1 0.45 0.45 0.45 0.45 0.45 0.95 0.45 0.45 0.45 0.45 0.45 1 0.45 0.45 0.9").clip(0.6)
-```
-
-```strudel
-// kit
-// bars: 8
-// the roll: bars 25 to 32 of the break, claps first, snare in the last two; the last beat belongs to the line
-s("<cp*4!3 cp*8!3 sd*8 [sd*4 sd*4 sd*4 ~]>").velocity("<0.4 0.45 0.5 0.55 0.6 0.65 0.75 0.85>")
+// the accents only: the way in, and an octave up (F3:minor) the answer of the second machine
+n("0 ~ ~ ~ 0 ~ ~ ~ 0 ~ ~ ~ ~ ~ ~ 0").scale("F2:minor").velocity(0.9).clip(0.5)
 ```
 
 **Why it works:** after eight bars the body knows the line and stops listening to notes; from then on every turn of the filter
-is an event. Accents and the few long notes make the line syncopated against the kick. The kick is plain so the line can be wild.
+is an event. The kick is plain so the line can be wild.
 
-**Vary:** the sound: `werk:baukasten/rawline-filter-story` (closed, long story), `werk:baukasten/rawline-accent-whip`,
-`werk:baukasten/rawline-scream-155` for the peak, `werk:baukasten/rawline-square-stomp`. A real slide is a cell of a groove
-machine (`machines.md` N1); on a stream the overlapping notes are only the stand-in. Ready boxes: `acid-138-rawline` (A
-phrygian, RAWLINE voice) and `acid-136-rb338` (G phrygian, two 303 units). Bass: the line is the bass; on every kick step it
-ducks (`duck/tiefe` -6 to -9) and it gets no sub under it.
+**Vary:** `werk:baukasten/rawline-filter-story`, `werk:baukasten/rawline-accent-whip`, `werk:baukasten/rawline-scream-155` for
+the peak, `werk:baukasten/rawline-square-stomp`. A real slide is a cell of a groove machine (`machines.md` N1); on a stream
+overlapping notes are only the stand-in. Boxes: `acid-138-rawline` (A phrygian) and `acid-136-rb338` (G phrygian, two 303 units; 136 BPM, raise the tempo).
 
-**Keep it moving:**
+**Keep it moving (played by hand, own plan; one knob leads, never three at once):**
 
-- Every 8 bars: cutoff one step up or down; the written clap double.
-- Every 16 bars: a second knob takes over (resonance, then decay, then accent) while the first holds.
-- Every 32 bars: drop the hats for 8, or drop the kick for 2 and leave the line. The notes stay the same for the whole track.
+- 16 bars: 1 to 4 cutoff only, nearly closed; 5 to 8 up in four small steps; 9 to 12 half open, resonance a notch up and back before it whistles; 13 to 16 cutoff closes by a third, accent knob up.
+- 32 bars: then 17 to 24 touch nothing; 25 to 32 the big ride, cutoff and resonance nearly full with both hands, closed by a quarter in the last bar.
+- 64 bars: 1 to 16 open to the middle; 17 to 32 peak, the second line joins; 33 to 48 close by a third, change the notes of steps 12 and 15; 49 to 56 up again, 57 to 64 close slowly. No more than those two notes.
 
-**Break and drop (bar plan):**
+**Two machines answering (own plan):**
 
-- Bars 1 to 8: kick out, the thinned figure, cutoff low.
-- Bars 9 to 24: the full figure returns without drums, cutoff and resonance rising.
-- Bars 25 to 32: the roll block, decay longer.
-- Drop, bar 1: kick on the one, cutoff where it arrived; 8 bars later close it a third of the way.
+- Role answer: B plays only the accents, an octave up, filter half closed; at the peak B opens while A closes by a third.
+- Question and answer in 4 bars: A the full figure, then B a shorter variant (one slide less, an extra accent on step 15).
+- Never: the same figure in the same register, both filters open, slides on both at the same spot.
+
+**Break and drop (bar plan):** short, by our choice (London acid techno does use
+breakdowns); the filter does the work, no roll is needed.
+
+- 2 to 8 bars without kick, the line stays open or rides up.
+- Drop: kick on the one, cutoff where it arrived; 8 bars later close it a third.
 
 **Knob moves:**
 
-- Line on `rawline-stimme` at stream 6: cutoff `erz/6/bk/9`, resonance `erz/6/bk/10`, env mod `erz/6/bk/3`, decay `erz/6/bk/4`, accent `erz/6/bk/5`. The long ride: cutoff from 0.1 to 0.5 over 32 bars (`takte: 32`). One `regler {griffe: [...]}` moves two knobs on the same bar line.
+- Line on `rawline-stimme` at stream 6: cutoff `erz/6/bk/9`, resonance `erz/6/bk/10`, env mod `erz/6/bk/3`, decay `erz/6/bk/4`, accent `erz/6/bk/5`. One `regler {griffe: [...]}` moves two knobs on the same bar line.
 - Box `acid-138-rawline`: `param: "k9"` (cutoff), `"k10"` (resonance), `"k5"` (accent) on track 3.
 - Box `acid-136-rb338`: `param: "cutoff"`, `"resonanz"`, `"accent"` on track 3.
 
-**Mix in, mix out:** the line comes in closed (cutoff low) under the running drums and is hardly heard; open it over 32 bars and
-take the low end over at the end of them. Out: close it slowly until only the accents tick through, then swap kicks.
+**Mix in, mix out:** the line comes in closed under the running drums; open it over 16 to 32 bars. Out: close it until only the
+accents tick through, then swap kicks.
 
 **Check:** `spektrum` while the cutoff moves: the energy travels. `pegel`: an open filter with resonance is much louder; pull
 the fader as you open.
 
-**Pitfall:** changing notes because the knobs feel exhausted. Octave jumps everywhere, long slides, major intervals: that is
-playful acid, which the human does not want. A cutoff ridden fully open for minutes is a whistle. A snare roll every eight bars
-spends the roll the drop needs.
+**Pitfall:** changing notes because the knobs feel exhausted. Octave jumps everywhere, many slides, major intervals, more than
+four accents a bar: that is playful acid. A cutoff fully open for minutes is a whistle.
 
-Source: the factory boxes `acid-138-rawline` and `acid-136-rb338`, the RAWLINE presets and own judgement; not judged by ear yet.
+Source: DJ Pierre (FADER, 2014), Roland's articles on accent and slide, the TB-303 owner's manual, Mixmag on overdrive,
+interviews on London acid techno (Chris Liberator); Hardfloor for layered 303s. Patterns, bar plans and boxes are own
+judgement; not judged by ear yet.
 
 More: `machines.md` N1 for slide and accent lanes, `bass.md` B7, `motion.md` M20 and M30.
 

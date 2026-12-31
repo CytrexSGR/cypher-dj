@@ -128,5 +128,6 @@ sounds are not part of this repository; they come with your Surge XT installatio
 | Component | License | Note |
 |---|---|---|
 | Versilian Community Sample Library (VCSL, Versilian Studios) | CC0 1.0 Universal | the five acoustic key packs (grand piano, upright piano, harpsichord, pipe organ, vibraphone) are cut from it. They are not stored in this repository: `djk-starter` downloads the source notes, resamples and levels them on your machine and checks a sha256 per pack (`djk/instruments/modular_dsp/vcsl/SOURCES.md` names every source file). The result is CC0 as well |
+| Big Rusty Drums (Karoryfer Samples) | CC0 1.0 Universal | the recorded drum kit `drums-loft` is cut from it. It is not stored in this repository: `djk-starter` downloads the source hits, mixes, trims and levels them on your machine and checks a sha256 per file and for the pack (`djk/instruments/modular_dsp/drums-loft/SOURCES.md`, `packs.json`). The result is CC0 as well |
 
 The four Phoenix factory sounds that `djk-starter` installs are analyses of renders of this project's own instruments, so they fall under the paragraph above.

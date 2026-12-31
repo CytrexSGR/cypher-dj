@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "name": "Tar Pit Wall",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-backline",
+  "werte": {
+    "knob1": 0.585,
+    "knob2": 0.35,
+    "knob3": 0.35,
+    "knob4": 0.6905,
+    "knob5": 0.2,
+    "knob6": 0,
+    "knob7": 0.3,
+    "knob8": 0,
+    "knob9": 0.4517,
+    "knob10": 0.5082,
+    "knob11": 0.4446,
+    "knob12": 0,
+    "knob13": 0.5,
+    "knob14": 0.5,
+    "knob15": 0,
+    "knob16": 1,
+    "knob17": 0.52,
+    "knob18": 0.2889,
+    "knob19": 0.4167,
+    "knob20": 0.8333,
+    "knob21": 0.25,
+    "knob22": 0.3,
+    "knob23": 0.6667,
+    "knob24": 0,
+    "knob25": 0.15,
+    "knob26": 0,
+    "knob27": 0.5114,
+    "knob28": 0,
+    "knob29": 0,
+    "knob30": 0.422,
+    "knob31": 0,
+    "knob32": 0,
+    "knob33": 0,
+    "knob34": 0.3924,
+    "knob35": 0.5,
+    "knob36": 0,
+    "knob37": 0,
+    "knob38": 0.705,
+    "knob39": 0,
+    "knob40": 0.6614,
+    "knob41": 0,
+    "knob42": 0
+  },
+  "beschreibung": {
+    "art": "pluck",
+    "unterart": "string",
+    "charakter": [
+      "dark",
+      "thick",
+      "dirty"
+    ],
+    "genre": [
+      "rock"
+    ],
+    "einsatz": [
+      "breakdown",
+      "drop"
+    ],
+    "energie": 4,
+    "text": "Slow doom guitar with a touch of octave fuzz, heavy fifths D2 to D4 over half time; hit hard, soft strokes stay short and dark."
+  },
+  "tags": [
+    "synth-backline",
+    "metal",
+    "hard rock",
+    "doom",
+    "power chord"
+  ],
+  "notiz": "Made on synth-backline. For half-time riffs at 98 bpm. Much more low end than record guitars. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

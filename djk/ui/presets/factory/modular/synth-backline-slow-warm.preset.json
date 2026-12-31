@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "name": "Slow Warm",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-backline",
+  "werte": {
+    "knob1": 0.8784,
+    "knob2": 0.25,
+    "knob3": 0.55,
+    "knob4": 0.2857,
+    "knob5": 0.15,
+    "knob6": 0,
+    "knob7": 0,
+    "knob8": 0,
+    "knob9": 0.5049,
+    "knob10": 0.385,
+    "knob11": 0.7005,
+    "knob12": 0,
+    "knob13": 0.5,
+    "knob14": 0.5,
+    "knob15": 0,
+    "knob16": 0.4,
+    "knob17": 0.22,
+    "knob18": 0,
+    "knob19": 0.5,
+    "knob20": 0.6667,
+    "knob21": 0.5,
+    "knob22": 0.2,
+    "knob23": 1,
+    "knob24": 0,
+    "knob25": 0,
+    "knob26": 0,
+    "knob27": 0.5114,
+    "knob28": 0,
+    "knob29": 0,
+    "knob30": 0.3837,
+    "knob31": 0.2597,
+    "knob32": 0.3,
+    "knob33": 0,
+    "knob34": 0.3924,
+    "knob35": 0.5,
+    "knob36": 0.22,
+    "knob37": 0,
+    "knob38": 0.705,
+    "knob39": 0,
+    "knob40": 0.6614,
+    "knob41": 0,
+    "knob42": 0
+  },
+  "beschreibung": {
+    "art": "bass",
+    "unterart": "analog",
+    "charakter": [
+      "warm",
+      "dark",
+      "soft",
+      "mono"
+    ],
+    "genre": [
+      "rock"
+    ],
+    "einsatz": [
+      "intro",
+      "outro",
+      "breakdown"
+    ],
+    "energie": 1,
+    "text": "Long, soft, dark bass for ballads: whole and half notes, E1 to D2, under piano or clean guitar."
+  },
+  "tags": [
+    "synth-backline",
+    "ballad",
+    "indie",
+    "long notes",
+    "finger bass"
+  ],
+  "notiz": "synth-backline, bass cabinet: neck pickup, long decay and release for ballads. Volume does not scale the Clean Low path (Low Volume is off), so level and clean/drive balance are tied. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "name": "Quarter Clank Cowbell",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "percussion-metallic",
+  "werte": {
+    "knob1": 0.375,
+    "knob2": 0.7841,
+    "knob3": 0,
+    "knob4": 0.25,
+    "knob5": 0,
+    "knob6": 0.7
+  },
+  "beschreibung": {
+    "art": "percussion",
+    "unterart": "metallic",
+    "charakter": [
+      "metallic",
+      "punchy",
+      "dry"
+    ],
+    "genre": [
+      "rock"
+    ],
+    "einsatz": [
+      "intro",
+      "drop"
+    ],
+    "energie": 3,
+    "text": "Dry two-tone cowbell, short; play quarter notes for a song intro or to drive a classic or hard rock chorus."
+  },
+  "tags": [
+    "percussion-metallic",
+    "classic rock",
+    "hard rock",
+    "cowbell",
+    "quarter notes",
+    "intro"
+  ],
+  "notiz": "percussion-metallic tuned 3 semitones down (tones near 495 and 710 Hz), room off, little drive, T60 about 200 ms. The graph has no volume knob; a machine cowbell, not a struck hand bell. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

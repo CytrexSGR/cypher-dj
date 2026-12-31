@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "name": "Cloth Drop",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "drums-909",
+  "werte": {
+    "knob1": 0.8885,
+    "knob2": 0.2096,
+    "knob3": 0.1667,
+    "knob4": 0.4,
+    "knob5": 0.944,
+    "knob6": 0.5326,
+    "knob7": 0.1,
+    "knob8": 0.5,
+    "knob9": 0.2763,
+    "knob10": 0.15,
+    "knob11": 0.7324,
+    "knob12": 0.45,
+    "knob13": 0.1605,
+    "knob14": 0.2,
+    "knob15": 0.9758,
+    "knob16": 1,
+    "knob17": 0.973,
+    "knob18": 0.0883,
+    "knob19": 0.0714,
+    "knob20": 0.15,
+    "knob21": 0.1869,
+    "knob22": 0.5661,
+    "knob23": 0.1845,
+    "knob24": 0.238,
+    "knob25": 1,
+    "knob26": 0.2,
+    "knob27": 0.2,
+    "knob28": 0.6949,
+    "knob29": 0.4993,
+    "knob30": 0.2,
+    "knob31": 0.75,
+    "knob32": 0.2,
+    "knob33": 0.5,
+    "knob34": 0.5,
+    "knob35": 0.5417,
+    "knob36": 0.4167,
+    "knob37": 0.7083,
+    "knob38": 0.25,
+    "knob39": 0.5
+  },
+  "beschreibung": {
+    "art": "drums",
+    "unterart": "kit",
+    "charakter": [
+      "dry",
+      "tight",
+      "warm"
+    ],
+    "genre": [
+      "reggae",
+      "dub"
+    ],
+    "einsatz": [
+      "drop",
+      "intro"
+    ],
+    "energie": 2,
+    "text": "Dead dry one-drop kit with ringing snare and cross-stick: kick and rim on beats 2 and 4 at 70 to 84 BPM, off-beat hats a touch late."
+  },
+  "tags": [
+    "drums-909",
+    "roots",
+    "lovers",
+    "kit",
+    "one drop"
+  ],
+  "notiz": "drums-909 as a machine stand-in for a one-drop kit: kick about 75 Hz (t20 40 ms), snare about 290 Hz (t20 90 ms), cross-stick from rim tune 700 Hz (t20 20 ms), closed hat t20 20 ms, open 140 ms. Measured offline; not yet heard by a person. Under a round bass; in rocksteady lay kick and rim on beat 3.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

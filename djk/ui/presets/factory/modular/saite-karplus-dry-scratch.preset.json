@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "name": "Dry Scratch",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "saite-karplus",
+  "werte": {
+    "knob1": 0,
+    "knob2": 0.3,
+    "knob3": 0.3,
+    "knob4": 0.2083,
+    "knob5": 0
+  },
+  "beschreibung": {
+    "art": "pluck",
+    "unterart": "string",
+    "charakter": [
+      "thin",
+      "dry",
+      "tight"
+    ],
+    "genre": [
+      "reggae",
+      "dancehall",
+      "dub"
+    ],
+    "einsatz": [
+      "drop",
+      "build"
+    ],
+    "energie": 3,
+    "text": "Very short noise-struck scratch, three top notes on the off-beat strummed 5 ms apart; vary velocity and sit just behind the hat."
+  },
+  "tags": [
+    "saite-karplus",
+    "rockers",
+    "steppers",
+    "dub",
+    "dancehall",
+    "skank",
+    "mute",
+    "guitar"
+  ],
+  "notiz": "Karplus string with noise exciter, shortest decay, short release. Centre 2.5 kHz; 5..10 kHz at -12 dB is far brighter than the reference skank guitars (about -32), the graph has no filter: cut the top at the desk if it hisses. It may read as a percussive click rather than a guitar. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

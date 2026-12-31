@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "name": "Slow Dance Grand",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "vcsl-grand-piano",
+  "werte": {
+    "knob1": 0.9675,
+    "knob2": 0.3049
+  },
+  "beschreibung": {
+    "art": "keys",
+    "unterart": "piano",
+    "charakter": [
+      "soft",
+      "dark"
+    ],
+    "genre": [
+      "rock"
+    ],
+    "einsatz": [
+      "intro",
+      "breakdown"
+    ],
+    "energie": 2,
+    "text": "Mellow grand piano with a long ring after release for ballad arpeggios and slow block chords, C2 to C6; loads quiet."
+  },
+  "tags": [
+    "vcsl-grand-piano",
+    "ballad",
+    "classic rock",
+    "piano",
+    "arpeggio"
+  ],
+  "notiz": "vcsl-grand-piano with the top closed to 3.2 kHz and release 2.2 s. The graph has no volume knob: it loads about 9 dB under the other parts while a full chord already peaks near -2 dBFS, so raise the channel only as far as the master allows. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

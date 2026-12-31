@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "name": "Skank Sparks",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-brass-section",
+  "werte": {
+    "knob1": 0.2,
+    "knob2": 0.325,
+    "knob3": 0.2333,
+    "knob4": 0.6619,
+    "knob5": 0.2,
+    "knob6": 0.6462,
+    "knob7": 0.2122,
+    "knob8": 0.0656,
+    "knob9": 0,
+    "knob10": 0.4925,
+    "knob11": 0.5,
+    "knob12": 0.7,
+    "knob13": 0.2152,
+    "knob14": 0.5,
+    "knob15": 1,
+    "knob16": 0.92,
+    "knob17": 0.3889,
+    "knob18": 0,
+    "knob19": 0,
+    "knob20": 0,
+    "knob21": 0,
+    "knob22": 0.8,
+    "knob23": 0.35,
+    "knob24": 0,
+    "knob25": 0.4,
+    "knob26": 0.4286,
+    "knob27": 0.5
+  },
+  "beschreibung": {
+    "art": "pluck",
+    "unterart": "stab",
+    "charakter": [
+      "punchy",
+      "bright",
+      "dry"
+    ],
+    "genre": [
+      "ska",
+      "reggae"
+    ],
+    "einsatz": [
+      "drop"
+    ],
+    "energie": 4,
+    "text": "Ska horn stabs: three-note offbeat chords, gate 1/16; vary velocity .7 to 1 so each hit differs; end a phrase longer; C3 to C4."
+  },
+  "tags": [
+    "synth-brass-section",
+    "ska",
+    "horns",
+    "stab",
+    "section",
+    "funk"
+  ],
+  "notiz": "Tongue .92 shortens the attack to a tap; Blat opens the top on hard hits only. Very peaky: the level is set by the four-voice chord peak, so it reads quieter than a held horn. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

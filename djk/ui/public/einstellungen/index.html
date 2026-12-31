@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="einstellungen.css">
 <script type="module" src="einstellungen.js"></script>
 <script type="module" src="blocks.js"></script>
+<script type="module" src="stage.js"></script>
 </head>
 <body>
 <header class="kopf">
@@ -31,6 +32,11 @@
   <div id="einst-abschnitte"></div>
   <!-- BUILDING BLOCKS: the block switches (with their autostart setting) and their measured cost, after all setting groups. -->
   <section id="einst-bausteine" class="bereich" aria-label="Building blocks" hidden></section>
+  <!-- The optional add-on cypher-vision: closed by default, nothing is read until it is opened. -->
+  <details id="einst-stage" class="bereich">
+    <summary>Stage (optional)</summary>
+    <div id="einst-stage-inhalt"></div>
+  </details>
 </main>
 </body>
 </html>

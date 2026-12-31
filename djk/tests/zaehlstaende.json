@@ -2,16 +2,16 @@
  "insert_pfad_laenge_max": 24,
  "befehle_gesamt": 165,
  "befehle_main": 82,
- "hand_werkzeuge": 163,
- "routen_tabelle": 588,
+ "hand_werkzeuge": 164,
+ "routen_tabelle": 592,
  "routen_probe": 270,
  "routen_nur_agent": 63,
  "ui_luecken": 37,
- "graphs": 225,
- "graphs_with_knobs": 178,
+ "graphs": 230,
+ "graphs_with_knobs": 183,
  "fx_panels": 98,
- "devices": 161,
+ "devices": 166,
  "block_types": 83,
- "factory_presets": 816,
- "modular_presets": 765
+ "factory_presets": 956,
+ "modular_presets": 905
 }

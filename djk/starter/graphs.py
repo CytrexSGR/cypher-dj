@@ -66,9 +66,10 @@ FACTORY_HASHES = Path(__file__).with_name("factory_graphs.json")   # {"<graph>":
 
 def installiere_graphen(quellen: list[Path], ziel: Path, earlier: dict[str, list[str]] | None = None) -> dict[str, list[str]]:
     """Copies graphs that are absent in `ziel` and brings one up to date that a release shipped and nobody changed since (`earlier`, default
-    FACTORY_HASHES). Any other existing file is kept whatever it contains. VCSL graphs follow their pack (installiere_vcsl)."""
+    FACTORY_HASHES). Any other existing file is kept whatever it contains. Graphs of a sample pack built on this machine follow their pack
+    (installiere_vcsl, installiere_drums)."""
     earlier = json.loads(FACTORY_HASHES.read_text(encoding="utf-8")) if earlier is None else earlier
-    with_pack = {k for k in json.loads(VCSL_MANIFEST.read_text(encoding="utf-8")) if not k.startswith("_")}
+    with_pack = {k for m in (VCSL_MANIFEST, DRUMS_MANIFEST) for k in json.loads(m.read_text(encoding="utf-8")) if not k.startswith("_")}
     r: dict[str, list[str]] = {"neu": [], "updated": [], "behalten": [], "uebersprungen": []}
     for q in quellen:
         name = q.stem
@@ -142,6 +143,8 @@ def installiere_phoenix(ziel: Path) -> list[str]:
 
 VCSL_BAUER = Path(__file__).resolve().parents[1] / "instruments" / "modular_dsp" / "build_vcsl_samples.py"
 VCSL_MANIFEST = VCSL_BAUER.parent / "vcsl" / "packs.json"
+DRUMS_BAUER = VCSL_BAUER.parent / "build_drums_loft.py"
+DRUMS_MANIFEST = VCSL_BAUER.parent / "drums-loft" / "packs.json"
 
 
 def _sha256(pfad: Path) -> str:
@@ -152,16 +155,33 @@ def _sha256(pfad: Path) -> str:
     return h.hexdigest()
 
 
-def lade_vcsl_bauer():
-    """The pack builder as a module (loaded by path; it needs numpy, scipy and soundfile, which djk/requirements.txt lists)."""
-    spec = importlib.util.spec_from_file_location("baue_vcsl_proben", VCSL_BAUER)
+def _lade_bauer(pfad: Path, was: str):
+    """A pack builder as a module (loaded by path; it needs numpy, scipy and soundfile, which djk/requirements.txt lists)."""
+    spec = importlib.util.spec_from_file_location(pfad.stem, pfad)
     modul = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(modul)
     except ImportError as e:
-        raise WerkzeugFehlt("python", f"acoustic keys skipped: the sample builder needs numpy, scipy and soundfile ({e}); "
+        raise WerkzeugFehlt("python", f"{was} skipped: the sample builder needs numpy, scipy and soundfile ({e}); "
                                       "install djk/requirements.txt and run djk-starter again") from e
     return modul
+
+
+def lade_vcsl_bauer():
+    return _lade_bauer(VCSL_BAUER, "acoustic keys")
+
+
+def lade_drums_bauer():
+    return _lade_bauer(DRUMS_BAUER, "recorded drum kit")
+
+
+def _graph_nach(ziel: Path, graphen_quelle: Path):
+    """The follow-up after a pack was built: its graph from `graphen_quelle` over the installed one, so the zone table matches."""
+    def graph_nach(datei: str) -> None:
+        quelle = graphen_quelle / (Path(datei).stem + ".json")
+        if quelle.is_file():
+            ersetze_datei(quelle.read_bytes(), ziel / quelle.name)
+    return graph_nach
 
 
 def installiere_vcsl(ziel: Path, manifest: Path = VCSL_MANIFEST, lader=lade_vcsl_bauer,
@@ -169,12 +189,13 @@ def installiere_vcsl(ziel: Path, manifest: Path = VCSL_MANIFEST, lader=lade_vcsl
     """The acoustic key packs (VCSL, CC0) in <ziel>/samples, the folder the graphs read; returns the names built now.
     Each pack built now brings its graph (`graphen_quelle/<name>.json`) over the installed one, so the zone table matches.
     The graph follows right after its own pack is installed, so a failure at a later pack leaves no new pack beside an old graph."""
-    def graph_nach(datei: str) -> None:
-        quelle = graphen_quelle / (Path(datei).stem + ".json")
-        if quelle.is_file():
-            ersetze_datei(quelle.read_bytes(), ziel / quelle.name)
+    return baue_vcsl_packs(ziel / "samples", manifest, lader, nach_pack=_graph_nach(ziel, graphen_quelle))
 
-    return baue_vcsl_packs(ziel / "samples", manifest, lader, nach_pack=graph_nach)
+
+def installiere_drums(ziel: Path, manifest: Path = DRUMS_MANIFEST, lader=lade_drums_bauer,
+                      graphen_quelle: Path = DRUMS_BAUER.parent / "demos") -> list[str]:
+    """The recorded drum kit pack (CC0) in <ziel>/samples and, when built now, its graph; like installiere_vcsl."""
+    return baue_drums_packs(ziel / "samples", manifest, lader, nach_pack=_graph_nach(ziel, graphen_quelle))
 
 
 def ersetze_datei(daten: bytes, ziel: Path) -> None:
@@ -201,6 +222,15 @@ def baue_vcsl_packs(samples: Path, manifest: Path = VCSL_MANIFEST, lader=lade_vc
     verifies source and result and installs atomically. Nothing to do (no imports, no network) when all packs are in place.
     Raises WerkzeugFehlt (offline, missing libraries, hash mismatch); the caller skips the acoustic keys and goes on.
     `nach_pack("<name>.f32")` runs right after each pack is installed, also when a later pack then fails."""
+    return _baue_packs(samples, manifest, lader, nach_pack, "vcsl", "acoustic keys")
+
+
+def baue_drums_packs(samples: Path, manifest: Path = DRUMS_MANIFEST, lader=lade_drums_bauer, nach_pack=None) -> list[str]:
+    """The same for the recorded drum kit (CYPHERDJ_DRUMS names a local copy of the source recordings)."""
+    return _baue_packs(samples, manifest, lader, nach_pack, "drums", "recorded drum kit")
+
+
+def _baue_packs(samples: Path, manifest: Path, lader, nach_pack, werkzeug: str, was: str) -> list[str]:
     soll = {k: v["sha256"] for k, v in json.loads(manifest.read_text(encoding="utf-8")).items() if not k.startswith("_")}
     if all((samples / f"{n}.f32").is_file() and _sha256(samples / f"{n}.f32") == h for n, h in soll.items()):
         return []
@@ -210,5 +240,5 @@ def baue_vcsl_packs(samples: Path, manifest: Path = VCSL_MANIFEST, lader=lade_vc
         r = bauer.sorge_fuer_packs(str(samples), melde=lambda t: print(t, file=sys.stderr, flush=True),
                                    nach_pack=(lambda n: nach_pack(f"{n}.f32")) if nach_pack else None)
     except bauer.BauFehler as e:
-        raise WerkzeugFehlt("vcsl", f"acoustic keys skipped: {e}") from e
-    return [f"{n}.f32" for n, was in r.items() if was == "neu"]
+        raise WerkzeugFehlt(werkzeug, f"{was} skipped: {e}") from e
+    return [f"{n}.f32" for n, was_ in r.items() if was_ == "neu"]

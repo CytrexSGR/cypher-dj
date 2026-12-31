@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "name": "Amber Bite",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-backline",
+  "werte": {
+    "knob1": 0.835,
+    "knob2": 0.25,
+    "knob3": 0.85,
+    "knob4": 0.4048,
+    "knob5": 0.5,
+    "knob6": 0,
+    "knob7": 0,
+    "knob8": 0,
+    "knob9": 0.4517,
+    "knob10": 0.4508,
+    "knob11": 0.8503,
+    "knob12": 0,
+    "knob13": 0.5,
+    "knob14": 0.5,
+    "knob15": 0.2333,
+    "knob16": 1,
+    "knob17": 0.42,
+    "knob18": 0.7138,
+    "knob19": 0.25,
+    "knob20": 0.75,
+    "knob21": 0.8333,
+    "knob22": 0.55,
+    "knob23": 0.6667,
+    "knob24": 0,
+    "knob25": 0,
+    "knob26": 0,
+    "knob27": 0.5114,
+    "knob28": 0,
+    "knob29": 0,
+    "knob30": 0.4296,
+    "knob31": 0,
+    "knob32": 0,
+    "knob33": 0,
+    "knob34": 0.3924,
+    "knob35": 0.5,
+    "knob36": 0,
+    "knob37": 0,
+    "knob38": 0.705,
+    "knob39": 0,
+    "knob40": 0.6614,
+    "knob41": 0,
+    "knob42": 0
+  },
+  "beschreibung": {
+    "art": "lead",
+    "unterart": "mono",
+    "charakter": [
+      "warm",
+      "punchy"
+    ],
+    "genre": [
+      "rock"
+    ],
+    "einsatz": [
+      "breakdown",
+      "drop"
+    ],
+    "energie": 3,
+    "text": "Picked crunch lead that answers the touch: soft notes sit back, hard ones step out; single-note melodies and licks, B3 to E5, light vibrato."
+  },
+  "tags": [
+    "synth-backline",
+    "blues",
+    "classic rock",
+    "indie",
+    "solo",
+    "lead"
+  ],
+  "notiz": "Made on synth-backline, measured offline. Moderate gain, pickup between bridge and neck. Velocity .4 against .95 changes the level by 2 to 4 dB; centre about 600 to 1000 Hz from B3 to E5. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

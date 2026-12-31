@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "name": "Glass Riddim",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "fm-bass",
+  "werte": {
+    "knob1": 0.265,
+    "knob2": 0.28,
+    "knob3": 0.5693,
+    "knob4": 0.6417,
+    "knob5": 0.6
+  },
+  "beschreibung": {
+    "art": "bass",
+    "unterart": "fm",
+    "charakter": [
+      "punchy",
+      "tight",
+      "mono",
+      "dry"
+    ],
+    "genre": [
+      "dancehall",
+      "reggae"
+    ],
+    "einsatz": [
+      "drop"
+    ],
+    "energie": 4,
+    "text": "Short FM bass for late-80s digital riddims: bouncing roots and octaves, hit harder for accents."
+  },
+  "tags": [
+    "fm-bass",
+    "dancehall",
+    "bass"
+  ],
+  "notiz": "fm-bass, low brightness and feedback, velocity 60 %. In the digital line: att 10 ms, t20 240 ms, centre 113 Hz, 160-315 Hz -15 dB, -23.7 LUFS, peak -14.7. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

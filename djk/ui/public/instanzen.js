@@ -55,7 +55,7 @@ export function musterEditorHtml(n) {
     + '<input class="muster-name" placeholder="name" size="12" maxlength="48" aria-label="Pattern name" hidden></div>';
 }
 export function neueInstanz(w) {
-  const i = { strom: Number(w.dataset.strom), w, server: null, schmutzig: false, fremd: null, frage: 0, angewandt: 0, statusFehler: false, fehler: false, gesendetNr: null, gesendetZeit: null, satzPlay: false, eigenerText: null };
+  const i = { strom: Number(w.dataset.strom), w, server: null, schmutzig: false, gehalten: null, fremd: null, frage: 0, angewandt: 0, statusFehler: false, fehler: false, gesendetNr: null, gesendetZeit: null, satzPlay: false, eigenerText: null };
   const q = (s) => $(s, w);
   const zeigeAuto = (an) => { const k = q('.muster-auto'); k.classList.toggle('an', an); k.setAttribute('aria-pressed', String(an)); };
   // the large view shows the sentence on one line at the end of the action row: the full text is the tooltip
@@ -97,10 +97,11 @@ export function neueInstanz(w) {
     if (s.status?.fehler && !i.schmutzig) { zeigeFehler(s.status.fehler); i.statusFehler = true; }
     else if (i.statusFehler && !s.status?.fehler) { q('.muster-fehler').textContent = ''; i.statusFehler = false; i.fehler = false; }
     if (!neu) return;
-    if (!i.schmutzig) {
+    // the held text of a silenced stream is nobody's edit as long as it stands there untouched: the next pattern replaces it
+    if (!i.schmutzig || (i.gehalten !== null && q('.muster-feld').value === i.gehalten)) {
       // a stream stopped by anyone (STOP, Cypher's stille) keeps its text in the field, not played: the server holds it as `gehalten`
       const halt = String(s.text ?? '').trim() === 'silence' && typeof s.gehalten === 'string' && s.gehalten !== '' ? s.gehalten : null;
-      q('.muster-feld').value = halt ?? s.text; i.schmutzig = halt !== null; i.fremd = null; q('.muster-uebernehmen').hidden = true;
+      q('.muster-feld').value = halt ?? s.text; i.schmutzig = halt !== null; i.gehalten = halt; i.fremd = null; q('.muster-uebernehmen').hidden = true;
     }
     else {
       const t = String(s.text ?? '').trim();
@@ -147,14 +148,14 @@ export function neueInstanz(w) {
   // STOP (Andreas 2026-09-28): Stille ab dem nächsten Takt, AUTO dieser Instanz aus, der Text bleibt im Feld
   i.stoppe = async () => {
     const f = q('.muster-feld');
-    const text = f.value;
+    const text = f.value, eigener = i.schmutzig && text !== i.gehalten;   // typed and not played: stays the human's
     if (i.server?.autonom !== false) { i.server = { ...i.server, autonom: false }; await i.setzeAuto(false); }
     let r, j;
     try { r = await jsonPost('/strudel', { text: 'silence', strom: i.strom }); j = await r.json(); }
     catch { return zeigeFehler('page server unreachable, not stopped'); }
     if (!r.ok) { loescheHinweise(); return zeigeFehler(j.fehler); }
     merkeEigenen('silence');
-    f.value = text; i.schmutzig = text !== 'silence';
+    f.value = text; i.schmutzig = text !== 'silence'; i.gehalten = eigener ? null : text;
     zeigeOk('stopped from the next bar'); zeigeHinweise(j.hinweise);
     await i.hole();
     f.value = text;

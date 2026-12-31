@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "name": "Milestone Chug",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-backline",
+  "werte": {
+    "knob1": 0.6699,
+    "knob2": 0.3,
+    "knob3": 0.7,
+    "knob4": 0.1429,
+    "knob5": 0.15,
+    "knob6": 0.08,
+    "knob7": 0.4,
+    "knob8": 0,
+    "knob9": 0.2867,
+    "knob10": 0.1642,
+    "knob11": 0.8564,
+    "knob12": 0,
+    "knob13": 0.5,
+    "knob14": 0.5,
+    "knob15": 0,
+    "knob16": 0.6,
+    "knob17": 0.51,
+    "knob18": 0.4893,
+    "knob19": 0.4167,
+    "knob20": 0.6667,
+    "knob21": 0.7292,
+    "knob22": 0.35,
+    "knob23": 0.6667,
+    "knob24": 0,
+    "knob25": 0,
+    "knob26": 0,
+    "knob27": 0.5114,
+    "knob28": 0,
+    "knob29": 0,
+    "knob30": 0.4679,
+    "knob31": 0,
+    "knob32": 0,
+    "knob33": 0,
+    "knob34": 0.3924,
+    "knob35": 0.5,
+    "knob36": 0,
+    "knob37": 0,
+    "knob38": 0.705,
+    "knob39": 0,
+    "knob40": 0.6614,
+    "knob41": 0,
+    "knob42": 0
+  },
+  "beschreibung": {
+    "art": "pluck",
+    "unterart": "string",
+    "charakter": [
+      "punchy",
+      "dirty",
+      "tight"
+    ],
+    "genre": [
+      "rock"
+    ],
+    "einsatz": [
+      "build",
+      "drop"
+    ],
+    "energie": 3,
+    "text": "Medium-gain palm-muted crunch chug, eighth-note fifths E2 to D4; soft strokes are muted, accents open up."
+  },
+  "tags": [
+    "synth-backline",
+    "classic rock",
+    "hard rock",
+    "palm mute",
+    "riff"
+  ],
+  "notiz": "Made on synth-backline. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

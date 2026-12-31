@@ -519,3 +519,106 @@ to 1).
 kick instead).
 
 Source: Pejrolo/Metcalfe 2017, subtractive bass patches, sequencing and mixing the analog bass.
+
+## B19: Walking moved off the kick
+
+**When:** a jazz colour in the bass over a hard kick. A walking line in quarters lands on every kick; this one walks on the
+offbeat eighths (B5 is the funky pentatonic bass).
+
+**Play:** four notes a bar on steps 3, 7, 11 and 15, two sixteenths each: root, third, fifth, then an approach note a semitone
+from the next root:
+
+```strudel
+// key: D:dorian
+// bars: 2
+// out-of-key: 2
+// bar 1 under Dm9, f#2 leads to g; bar 2 under G13, c#2 leads back to d
+note("<[~@2 d2@2 ~@2 f2@2 ~@2 a2@2 ~@2 f#2@2] [~@2 g2@2 ~@2 b1@2 ~@2 d2@2 ~@2 c#2@2]>").clip(0.9)
+```
+
+**Why it works:** each note fills the gap between two kicks and ends before the next one. Root first and a chromatic approach
+last is what makes a line walk; moved to the offbeat it keeps that pull and leaves the kick alone.
+
+**Vary:** end a bar on the seventh instead of the approach; take the octave for the root in bar 2; over a held chord change only
+the last note from bar to bar.
+
+**Check:** no onset on steps 1, 5, 9, 13; the last note of each bar is one semitone from the first note of the next.
+
+**Pitfall:** an approach note that does not resolve: after a change of chords check where it leads.
+
+Source: web lessons on walking bass (root on one, approach on the last beat); the offbeat version is our own derivation
+(starting value, not sourced).
+
+## B20: The ostinato family: one small figure, held for a block
+
+**When:** the chords or the lead need room and the bass should be a figure the floor learns, not a line.
+
+**Play:** root and fifth over two bars, the second bar with one octave added:
+
+```strudel
+// key: F:dorian
+// bars: 2
+note("<[~@2 f1@2 ~@6 c2@2 ~@4] [~@2 f1@2 ~@2 f2 ~@3 c2@2 ~@4]>").clip(0.9)
+```
+
+The 3-3-2 answer, one bar: the cell turned so that it starts after the kick (gaps of 3, 2 and 3 sixteenths, twice a bar):
+
+```strudel
+// key: F:dorian
+// bars: 1
+note("~@2 f1@2 ~ f1@2 ab1 ~@2 c2@2 ~ f1@2 f1").clip(0.9)
+```
+
+**Why it works:** a figure that repeats persistently, with the tonic as a pedal, gives the ear a floor under which chords can
+move. Root/fifth is the calmest member of the family; the 3-3-2 one leans across the beat. The octave bounce is B6.
+
+**Vary:** a pedal version: root, root, then fifth or approach note on the last two offbeats, and only those last two change over
+four bars. Pick one member per 16-bar block; the next block swaps the figure and nothing else.
+
+**Check:** no onset on steps 1, 5, 9, 13 and no note running across one.
+
+**Pitfall:** a new figure every four bars: that is a line again and the floor stops learning it.
+
+Source: Perricone 2000, the bass ostinato and the tonic pedal; the figures are our own (starting values, not sourced).
+
+## B21: Machine bass figures: sixteenth pairs, a flat second, a sixth
+
+**When:** the bass should sound like a machine with teeth: hard techno weight, a little colour, no walking. B3 is the even
+roll; these have holes and accents.
+
+**Play:** a pair on the last two sixteenths of every beat, a fifth and an octave as the only other tones, accents on steps 3
+and 11:
+
+```strudel
+// key: F:minor
+// bars: 1
+note("[~ ~ f1 f1] [~ ~ f1 c2] [~ ~ f1 f1] [~ ~ f1 f2]").clip(0.9).velocity("0.7 0.7 1 0.7 0.7 0.7 0.7 0.7 0.7 0.7 1 0.7 0.7 0.7 0.7 0.7")
+```
+
+The flat second as a stab inside the line:
+
+```strudel
+// key: F:phrygian
+// bars: 1
+note("~ gb1 f1@2 ~@2 gb1 f1 ~@2 f1@2 ~ gb1 c2@2").clip(0.9)
+```
+
+The dorian sixth as a pop on steps 7 and 16:
+
+```strudel
+// key: F:dorian
+// bars: 1
+note("~@2 f1@2 ~ f1 d2 ~@3 c2@2 ~@2 f1 d2").clip(0.9)
+```
+
+**Why it works:** every note starts after a kick and ends by the next one (a note on the n-th sixteenth after a kick is at most
+4 minus n long, B11), so the line can be busy and the kick stays whole. One foreign or bright tone carries the mode.
+
+**Vary:** one figure per 16-bar block; for two bars, keep bar 1 and change only the last note of bar 2.
+
+**Check:** no onset on steps 1, 5, 9, 13; count the notes a bar: eight is already dense, so thin the percussion, not the kick.
+
+**Pitfall:** accents on every note. Two accents a bar are enough to make it speak.
+
+Source: Aisher, "Low-End Theory", Attack Magazine tutorial on common bassline styles (the offbeat bass between the kicks); the
+figures and accents are our own (starting values, not sourced).

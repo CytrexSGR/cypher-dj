@@ -505,6 +505,10 @@ def erzeuge_proben(beispiele: Path, ziel: Path) -> None:
     r = subprocess.run([sys.executable, str(MODULAR_DIR / "build_vcsl_samples.py"), "--aus", str(ziel)], capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"acoustic pack build failed: {r.stderr[-300:]}")
+    # the recorded drum kit (CC0) the same way (CYPHERDJ_DRUMS names a local copy of the recordings)
+    r = subprocess.run([sys.executable, str(MODULAR_DIR / "build_drums_loft.py"), "--aus", str(ziel)], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"drum pack build failed: {r.stderr[-300:]}")
 
 
 def layout_zu_presets(fabrik):

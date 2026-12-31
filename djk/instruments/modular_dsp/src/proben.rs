@@ -304,8 +304,30 @@ pub fn vcsl_stellvertreter(nr: usize) -> Vec<f32> {
     d
 }
 
-/// Writes the stand-in packs of the acoustic key graphs into `wurzel` (a sample root).
+/// The pack of the recorded drum kit `demos/drums-loft.json`, built on the user's machine like the VCSL packs
+/// (build_drums_loft.py, drums-loft/packs.json): file name and frames (48 kHz, stereo).
+pub const LOFT_DATEI: (&str, usize) = ("drums-loft.f32", 5_588_160);
+
+/// The stand-in of the drum pack: a decaying tone with a click every 0.05 s, so every zone of the graph holds a hit (deterministic).
+pub fn loft_stellvertreter() -> Vec<f32> {
+    let mut d = Vec::with_capacity(LOFT_DATEI.1 * 2);
+    for i in 0..LOFT_DATEI.1 {
+        let t = (i % 2_400) as f64 / 48_000.0;
+        let v = (0.3 * (std::f64::consts::TAU * 220.0 * t).sin() * (-t * 40.0).exp() + if i % 2_400 < 24 { 0.2 } else { 0.0 }) as f32;
+        d.push(v);
+        d.push(v * 0.7);
+    }
+    d
+}
+
+/// The name of every sample pack that is built on the user's machine and not stored: a real pack replaces its stand-in.
+pub fn gebaute_packs() -> impl Iterator<Item = &'static str> {
+    VCSL_DATEIEN.iter().map(|(n, _)| *n).chain(std::iter::once(LOFT_DATEI.0))
+}
+
+/// Writes the stand-in packs of the graphs that read a built pack (acoustic keys, recorded drum kit) into `wurzel` (a sample root).
 pub fn schreibe_vcsl_werk(wurzel: &std::path::Path) {
+    std::fs::write(wurzel.join(LOFT_DATEI.0), bytes(&loft_stellvertreter())).expect("drum stand-in pack not writable");
     for (nr, (name, _)) in VCSL_DATEIEN.iter().enumerate() {
         std::fs::write(wurzel.join(name), bytes(&vcsl_stellvertreter(nr))).expect("vcsl stand-in pack not writable");
     }

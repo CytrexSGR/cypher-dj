@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "name": "Velvet Porch",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-brass-section",
+  "werte": {
+    "knob1": 0.2,
+    "knob2": 0.225,
+    "knob3": 0.25,
+    "knob4": 0.4254,
+    "knob5": 0.35,
+    "knob6": 0.4595,
+    "knob7": 0.3728,
+    "knob8": 0.6114,
+    "knob9": 0.5,
+    "knob10": 0.3173,
+    "knob11": 0.5,
+    "knob12": 0.8,
+    "knob13": 0.2882,
+    "knob14": 0.5,
+    "knob15": 0.4286,
+    "knob16": 0.3,
+    "knob17": 0,
+    "knob18": 0,
+    "knob19": 0,
+    "knob20": 0,
+    "knob21": 0,
+    "knob22": 0.5,
+    "knob23": 0.75,
+    "knob24": 0.1667,
+    "knob25": 0.5,
+    "knob26": 0.5714,
+    "knob27": 0.4
+  },
+  "beschreibung": {
+    "art": "lead",
+    "unterart": "poly",
+    "charakter": [
+      "soft",
+      "warm",
+      "smooth"
+    ],
+    "genre": [
+      "reggae"
+    ],
+    "einsatz": [
+      "breakdown",
+      "outro"
+    ],
+    "energie": 2,
+    "text": "Lovers horns: soft held chords behind the singer, three players; start a chord quiet and answer it louder; notes 1.5 beats up, G2 to F3."
+  },
+  "tags": [
+    "synth-brass-section",
+    "lovers",
+    "rocksteady",
+    "horns",
+    "section"
+  ],
+  "notiz": "Slow breath: a chord keeps swelling while held, players arrive up to 30 ms apart. Short notes stay quiet: hold them. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

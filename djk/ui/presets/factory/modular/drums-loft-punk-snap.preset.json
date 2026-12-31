@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "name": "Punk Snap Kit",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "drums-loft",
+  "werte": {
+    "knob1": 0.5,
+    "knob2": 0.55,
+    "knob3": 0.48,
+    "knob4": 0.55,
+    "knob5": 0.5,
+    "knob6": 0.72,
+    "knob7": 0.85,
+    "knob8": 0.3,
+    "knob9": 0.05,
+    "knob10": 0.75,
+    "knob11": 0.5,
+    "knob12": 0.35,
+    "knob13": 0.591,
+    "knob14": 0.0
+  },
+  "beschreibung": {
+    "art": "drums",
+    "unterart": "kit",
+    "charakter": [
+      "tight",
+      "punchy",
+      "bright"
+    ],
+    "genre": [
+      "rock"
+    ],
+    "einsatz": [
+      "drop",
+      "transition"
+    ],
+    "energie": 5,
+    "text": "Tight high-tuned punk kit: fast eighth hats all hard, snare a shade early, crash with the kick on every chorus change."
+  },
+  "tags": [
+    "drums-loft",
+    "punk",
+    "drums",
+    "kit",
+    "fast",
+    "garage punk"
+  ],
+  "notiz": "Velocity picks the recording layer; repeated hits alternate and vary; hats 42 and 44 cut the open 46. Notes: 36 kick, 37 stick, 38 snare, 40 rim, 41 to 50 toms, 49 57 crash, 51 ride, 53 bell. Playing: 160 to 190 BPM, all hits .85 to 1, snare a few ms ahead when pushing, no ghost notes. CC0 recordings. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

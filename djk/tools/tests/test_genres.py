@@ -112,7 +112,7 @@ def test_a_church_instrument_is_not_offered_where_it_does_not_belong():
 
 def test_tech_house_stock_answers_by_role():
     t = STOCK["genres"]["tech_house"]
-    assert t["cards"] == ["G19", "G24"]
+    assert t["cards"] == ["G19", "G24", "G29"]
     for name in ("kick", "clap", "hats", "percussion", "bass", "chords", "vocal"):
         assert rolle("tech_house", name)["sounds"], name
     bass = rolle("tech_house", "bass")

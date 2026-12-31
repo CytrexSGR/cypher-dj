@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "name": "Shadow Picker",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "saite-gitarre",
+  "werte": {
+    "knob1": 0.1695,
+    "knob2": 0.55,
+    "knob3": 0.4,
+    "knob4": 0.1304,
+    "knob5": 0,
+    "knob6": 0.1274
+  },
+  "beschreibung": {
+    "art": "pluck",
+    "unterart": "string",
+    "charakter": [
+      "warm",
+      "dark",
+      "mono"
+    ],
+    "genre": [
+      "reggae",
+      "dub"
+    ],
+    "einsatz": [
+      "drop",
+      "build"
+    ],
+    "energie": 3,
+    "text": "Palm-muted picked line, about 110 ms per note, doubling the bass an octave up with short single notes from E2 to C4."
+  },
+  "tags": [
+    "saite-gitarre",
+    "rocksteady",
+    "roots",
+    "rockers",
+    "dub",
+    "guitar",
+    "picked line"
+  ],
+  "notiz": "String model, Decay 0.8 s and medium damping for the palm mute, no body; t20 about 110 ms measured with a 12 ms window. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

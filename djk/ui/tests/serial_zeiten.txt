@@ -290,3 +290,4 @@
 1.2 throw_hands.test.mjs
 5.0 anfang_knob.test.mjs
 5.0 sampler_wavetable.test.mjs
+5.0 stage_addon.test.mjs

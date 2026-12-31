@@ -356,6 +356,7 @@ const FURTHER_OFF: &[(&str, f64, f64, f32, Why)] = &[
     ("sem-house-akkord", 0.1, 3.1, 0.1, Why::Sum),
     ("sem-pad", 0.1, 0.7, 0.1, Why::Sum),
     ("synth-mono", 0.1, 1.1, 0.1, Why::Sum),
+    ("synth-poly", 0.1, 0.7, 0.1, Why::Sum),
 ];
 
 /// The limit of a graph, and the reason when it is not `LIMIT`

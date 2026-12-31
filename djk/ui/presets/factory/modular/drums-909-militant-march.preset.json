@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "name": "Militant March",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "drums-909",
+  "werte": {
+    "knob1": 0.7095,
+    "knob2": 0.4176,
+    "knob3": 0.4583,
+    "knob4": 0.9,
+    "knob5": 0.6364,
+    "knob6": 0.6471,
+    "knob7": 0.45,
+    "knob8": 0.6,
+    "knob9": 0.5638,
+    "knob10": 1,
+    "knob11": 0.6463,
+    "knob12": 0.3,
+    "knob13": 0.0883,
+    "knob14": 0.85,
+    "knob15": 0.8745,
+    "knob16": 0.8745,
+    "knob17": 0.9456,
+    "knob18": 0.3628,
+    "knob19": 0.2143,
+    "knob20": 0.75,
+    "knob21": 0.2718,
+    "knob22": 0.5947,
+    "knob23": 0.1845,
+    "knob24": 0.238,
+    "knob25": 1,
+    "knob26": 0.35,
+    "knob27": 0.2,
+    "knob28": 0.6327,
+    "knob29": 0.4993,
+    "knob30": 0.8,
+    "knob31": 0.4641,
+    "knob32": 0.7,
+    "knob33": 0.4167,
+    "knob34": 0.75,
+    "knob35": 0.75,
+    "knob36": 0.625,
+    "knob37": 0.75,
+    "knob38": 0.5,
+    "knob39": 0.5
+  },
+  "beschreibung": {
+    "art": "drums",
+    "unterart": "kit",
+    "charakter": [
+      "punchy",
+      "aggressive",
+      "dry"
+    ],
+    "genre": [
+      "reggae"
+    ],
+    "einsatz": [
+      "drop",
+      "build"
+    ],
+    "energie": 4,
+    "text": "Hard forward kit: clicking kick, fat snare with wires, long open hat; for rockers and steppers with the kick on every beat."
+  },
+  "tags": [
+    "drums-909",
+    "rockers",
+    "steppers",
+    "kit",
+    "four on the floor"
+  ],
+  "notiz": "drums-909: kick about 67 Hz with click and drive (t20 90 ms), snare about 215 Hz with more wires (centre 2.2 kHz, t20 100 ms), rim 700 Hz, closed hat 30 ms, open 180 ms. Rim and hats sit well under the kick. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

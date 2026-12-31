@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "name": "Soul Ember",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-backline",
+  "werte": {
+    "knob1": 0.8784,
+    "knob2": 0.3,
+    "knob3": 0.55,
+    "knob4": 0.5,
+    "knob5": 0.3,
+    "knob6": 0,
+    "knob7": 0.6,
+    "knob8": 0.3,
+    "knob9": 0.4517,
+    "knob10": 0.2788,
+    "knob11": 0.5943,
+    "knob12": 0,
+    "knob13": 0.5,
+    "knob14": 0.5,
+    "knob15": 0,
+    "knob16": 1,
+    "knob17": 0.22,
+    "knob18": 0.443,
+    "knob19": 0.5417,
+    "knob20": 0.625,
+    "knob21": 0.4583,
+    "knob22": 0.4,
+    "knob23": 0.3333,
+    "knob24": 0.22,
+    "knob25": 0,
+    "knob26": 0,
+    "knob27": 0.5114,
+    "knob28": 0,
+    "knob29": 0,
+    "knob30": 0.3263,
+    "knob31": 0,
+    "knob32": 0.12,
+    "knob33": 0,
+    "knob34": 0.3924,
+    "knob35": 0.5,
+    "knob36": 0,
+    "knob37": 0.3,
+    "knob38": 0.6114,
+    "knob39": 0.4,
+    "knob40": 0.7059,
+    "knob41": 1,
+    "knob42": 0
+  },
+  "beschreibung": {
+    "art": "lead",
+    "unterart": "mono",
+    "charakter": [
+      "clean",
+      "warm",
+      "soft"
+    ],
+    "genre": [
+      "rock",
+      "reggae"
+    ],
+    "einsatz": [
+      "intro",
+      "breakdown"
+    ],
+    "energie": 2,
+    "text": "Clean soulful lead guitar; one note at a time: hard notes slide up from a half tone below, long notes open into a gentle vibrato."
+  },
+  "tags": [
+    "synth-backline",
+    "clean",
+    "soul",
+    "ballad",
+    "solo",
+    "bend"
+  ],
+  "notiz": "Made on synth-backline with Hold Lock, so the sustain leaves no holes at low gain. Velocity 127 bends 120 ct, soft notes not at all. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

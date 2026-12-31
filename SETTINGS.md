@@ -192,4 +192,4 @@ Generated from djk/config/einstellungen.json, do not edit.
 
 ## Internal settings
 
-161 internal settings (test, build and diagnosis switches) are not listed here; see djk/config/einstellungen.json.
+163 internal settings (test, build and diagnosis switches) are not listed here; see djk/config/einstellungen.json.

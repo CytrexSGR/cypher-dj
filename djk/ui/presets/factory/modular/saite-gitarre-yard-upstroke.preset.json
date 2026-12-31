@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "name": "Yard Upstroke",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "saite-gitarre",
+  "werte": {
+    "knob1": 0.1695,
+    "knob2": 0.2,
+    "knob3": 0.36,
+    "knob4": 0.2174,
+    "knob5": 0.1,
+    "knob6": 0.1879
+  },
+  "beschreibung": {
+    "art": "pluck",
+    "unterart": "string",
+    "charakter": [
+      "bright",
+      "dry",
+      "clean"
+    ],
+    "genre": [
+      "ska",
+      "reggae"
+    ],
+    "einsatz": [
+      "drop",
+      "build"
+    ],
+    "energie": 4,
+    "text": "Ringing upstroke for every off-beat in ska or rocksteady: major triads C4 to G5, highest string first, vary velocity and speed."
+  },
+  "tags": [
+    "saite-gitarre",
+    "ska",
+    "rocksteady",
+    "skank",
+    "upstroke",
+    "guitar"
+  ],
+  "notiz": "String model, little damping and body, Decay 0.8 s (about 240 ms to -20 dB on a held note); gate 0.27 beat so the ring is heard. Upstroke order is written in noten. Measured offline; not yet heard by a person. Velocity changes level only on this graph, so the life has to come from the playing.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

@@ -3624,6 +3624,40 @@
   "sicht": "intern"
  },
  {
+  "id": "entwicklung.drums",
+  "gruppe": "entwicklung",
+  "titel": "Drum recordings folder",
+  "hilfe": "Local copy of the drum recordings for the drum pack builder.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_DRUMS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.drums_ref",
+  "gruppe": "entwicklung",
+  "titel": "Drum recordings commit",
+  "hilfe": "Commit of the drum recordings to download from; default is the pinned one.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_DRUMS_REF"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
   "id": "entwicklung.vertrag",
   "gruppe": "entwicklung",
   "titel": "Contract folder",

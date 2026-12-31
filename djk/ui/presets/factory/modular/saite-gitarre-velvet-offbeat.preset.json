@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "name": "Velvet Offbeat",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "saite-gitarre",
+  "werte": {
+    "knob1": 0.212,
+    "knob2": 0.13,
+    "knob3": 0.3,
+    "knob4": 0.4348,
+    "knob5": 0.2,
+    "knob6": 0.2373
+  },
+  "beschreibung": {
+    "art": "pluck",
+    "unterart": "string",
+    "charakter": [
+      "soft",
+      "warm",
+      "smooth"
+    ],
+    "genre": [
+      "reggae"
+    ],
+    "einsatz": [
+      "breakdown",
+      "drop"
+    ],
+    "energie": 2,
+    "text": "Soft, slow-strummed off-beat chop for lovers rock: seventh voicings F3 to C5, strings 11 ms apart, vary the velocity."
+  },
+  "tags": [
+    "saite-gitarre",
+    "lovers",
+    "rocksteady",
+    "skank",
+    "chop",
+    "guitar"
+  ],
+  "notiz": "String model, pick a quarter along the string, little body, dull exciter. The soft attack (about 30 ms) comes from the strum written in noten; a block chord from the keyboard starts hard. Measured offline; not yet heard by a person. Velocity changes level only on this graph, so the life has to come from the playing.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

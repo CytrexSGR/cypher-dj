@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "name": "Tight Riddim Punch",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "drums-909",
+  "werte": {
+    "knob1": 0.3802,
+    "knob2": 0.3643,
+    "knob3": 0.375,
+    "knob4": 0.55,
+    "knob5": 0.71,
+    "knob6": 0.5547,
+    "knob7": 0.2,
+    "knob8": 0.5,
+    "knob9": 0.209,
+    "knob10": 0.9,
+    "knob11": 0.5352,
+    "knob12": 0.3,
+    "knob13": 0.0883,
+    "knob14": 0.85,
+    "knob15": 0.8745,
+    "knob16": 0.8745,
+    "knob17": 0.889,
+    "knob18": 0,
+    "knob19": 0.0714,
+    "knob20": 0.3,
+    "knob21": 0.2718,
+    "knob22": 0.7692,
+    "knob23": 0.1845,
+    "knob24": 0.238,
+    "knob25": 1,
+    "knob26": 0.35,
+    "knob27": 0.2,
+    "knob28": 0.6327,
+    "knob29": 0.4993,
+    "knob30": 0.85,
+    "knob31": 0.5751,
+    "knob32": 0.6,
+    "knob33": 0.5,
+    "knob34": 0.625,
+    "knob35": 0.6667,
+    "knob36": 0.375,
+    "knob37": 0.75,
+    "knob38": 0.25,
+    "knob39": 0.5
+  },
+  "beschreibung": {
+    "art": "drums",
+    "unterart": "kit",
+    "charakter": [
+      "punchy",
+      "clean",
+      "tight",
+      "dry"
+    ],
+    "genre": [
+      "dancehall"
+    ],
+    "einsatz": [
+      "drop",
+      "build"
+    ],
+    "energie": 4,
+    "text": "Loud clean club kit: short hard kick that takes double hits, clap and rim, bright hats; for modern dancehall in three-three-two."
+  },
+  "tags": [
+    "drums-909",
+    "dancehall",
+    "kit",
+    "drum machine"
+  ],
+  "notiz": "drums-909: kick about 50 Hz with click and drive (t20 80 ms), snare 240 Hz (t20 60 ms), clap and rim forward, closed hat 35 ms, open 140 ms, 10 kHz band about -22 dB in the phrase. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

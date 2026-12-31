@@ -997,3 +997,116 @@ Measured amounts from the trial run: TODO(measured amounts): the numbers from th
 **Not for:** the rhythm of a melody (a melody whose rhythm wandered sounded bad; freeze it with `unruhe: 0`), a hook that must stay as it is, a break or a fill that is meant to happen on one bar.
 
 **Check:** `lage` shows `fern` and `neu` per voice; `schritte` shows the whole groove and its findings (`tief_auf_tief`, `ohne_loch`, `oben_dicht`). Say "keep that" with `heim` when the human likes the moment.
+
+## R34: Two drums that talk, low toms out of the kick's way
+
+**When:** A percussion layer runs under the kick and says the same thing every bar, or two drum parts play over each other.
+
+**Play:**
+
+```strudel
+// kit
+// bars: 2
+// low tom asks in bar 1, high tom answers in bar 2 while the low tom only murmurs
+stack(
+  s("bd*4"),
+  s("<[~ ~ lt ~ ~ ~ lt ~ ~ ~ lt ~ ~ ~ lt ~] [~ ~ ~ ~ ~ ~ ~ lt ~ ~ ~ ~ ~ ~ ~ lt]>").velocity("<0.75 0.3>"),
+  s("<~ [~ ~ ht ~ ~ ht ht ~ ~ ht ht ~ ~ ~ ht ~]>").velocity(0.7)
+)
+```
+
+**Why it works:** one voice speaks while the other steps back, so two drums read as one sentence and not as two loops. The
+low tom never lands on steps 1, 5, 9 or 13, so the kick keeps its own room in front.
+
+**Vary:** give each voice two bars for a four-bar exchange. After 16 bars swap the roles, or move the answer one sixteenth
+later. The same frame carries conga and bongo (G29 in `genres-rolling.md`); R9 is the call and answer inside one lane.
+
+**Check:** `jam {}` answers `periode_takte: 2`. Read the step sets: no low note on a kick step, and never both toms busy in the
+same bar. Across all percussion lanes at most two or three hits fall on any one sixteenth.
+
+**Pitfall:** both voices full in both bars. That is a thicker loop, and the answer disappears.
+
+Source: drum programming advice in the music press (MusicRadar 2017: keep low toms off the kick; MusicRadar 2025: two percussion
+loops that alternate); the step limit from one tutorial (Attack Magazine); the figures are our own, starting values.
+
+## R35: A bell line without the bell
+
+**When:** You want the pull of a West African or Cuban timeline, but a bell would stick out or the human does not like bells.
+
+**Play:** keep the steps, change the material. The widespread seven-stroke timeline on a rim (wood), accents louder:
+
+```strudel
+// kit
+s("rim ~ ~ rim ~ ~ rim rim ~ ~ rim ~ rim ~ ~ rim").velocity("0.75 0 0 0.4 0 0 0.75 0.75 0 0 0.4 0 0.75 0 0 0.75")
+```
+
+On a tom, leave out the two strokes that fall on the kick (steps 1 and 13):
+
+```strudel
+// kit
+s("~ ~ ~ mt ~ ~ mt mt ~ ~ mt ~ ~ ~ ~ mt").velocity(0.6)
+```
+
+The Cuban mambo bell on a closed hat, as a timbale lesson writes it for practice: every eighth, loud only on the five clave
+strokes (two bars). The bell as played in a band is sparser.
+
+```strudel
+// kit
+// bars: 2
+s("hh*8").velocity("<[0.75 0.3 0.3 0.75 0.3 0.3 0.75 0.3] [0.3 0.3 0.75 0.3 0.75 0.3 0.3 0.3]>")
+```
+
+**Why it works:** the figure is in the placement and the accents, not in the metal. Its uneven spacing runs against the four
+kicks and meets them again, which pulls the bar forward.
+
+**Vary:** play the hat version with the two bars swapped (2-3 instead of 3-2). Keep a soft shaker under the sparse versions so
+their gaps stay filled.
+
+**Check:** one timeline at a time. Count the accents: the loud strokes must be clearly louder, or you hear a plain row.
+
+**Pitfall:** layering the timeline on three sounds at once. One voice states it, the others leave room.
+
+Source: the bell pattern articles (Wikipedia "Bell pattern" for the seven-stroke line; timbale.net, "The Mambo Bell Pattern", for
+the practice grid). Playing them on wood, tom and hat and the accents of the seven-stroke line are our own choice; velocities are
+starting values.
+
+## R36: Three, three, two against the kick
+
+**When:** The percussion only repeats the kick's grid and nothing leans across it.
+
+**Play:** the three-three-two cell twice in a bar, on a rim over the kick, the first and third stroke of each half accented:
+
+```strudel
+// kit
+stack(
+  s("bd*4"),
+  s("rim ~ ~ rim ~ ~ rim ~ rim ~ ~ rim ~ ~ rim ~").velocity("0.7 0 0 0.45 0 0 0.7 0 0.7 0 0 0.45 0 0 0.7 0"),
+  s("[~ hh]*8").velocity(0.25)
+)
+```
+
+On a low drum the two strokes that share a kick step (1 and 9) come out:
+
+```strudel
+// kit
+stack(
+  s("bd*4"),
+  s("~ ~ ~ lt ~ ~ lt ~ ~ ~ ~ lt ~ ~ lt ~").velocity(0.7),
+  s("[~ hh]*8").velocity(0.25)
+)
+```
+
+**Why it works:** groups of three cross the groups of four of the kick and meet it again every half bar. The ear gets tension
+and release twice a bar without a new sound.
+
+**Vary:** high drum with all six strokes for eight bars, then the low drum with four. R7 has the Euclidean shorthand
+(`rim(3,8)`).
+
+**Check:** no low drum on steps 1, 5, 9, 13. One three-three-two voice only, and no more than two or three hits on any sixteenth
+(R34).
+
+**Pitfall:** the bass playing the same cell on the same steps. Then nothing holds against the figure; give the bass other steps
+(the turned cell in `bass.md` B20 starts after the kick).
+
+Source: the tresillo in Cuban music (Wikipedia "Bell pattern" and "Tumbao"); a djembe three-three-two from one teaching source
+(LucidSamples). Dropping the kick steps on the low drum is our own rule.

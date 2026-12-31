@@ -186,6 +186,11 @@
    "techno"
   ]
  },
+ "synth-backline": {"kann": ["pluck.string", "lead.mono", "bass.analog", "bass.pluck"], "arten": ["lead", "pluck", "bass"], "ohne_nicht_fuer": ["lead.*", "bass.*"], "nicht_fuer": ["keys.piano", "pluck.synth"], "ohne_kann": ["pluck.synth"], "genre_brauchbar": ["rock", "pop", "jazz", "reggae", "ska"]},
+ "synth-backline-solo": {"kann": ["pluck.string","lead.mono","bass.analog","bass.pluck"], "arten": ["lead","pluck","bass"], "ohne_nicht_fuer": ["lead.*","bass.*"], "nicht_fuer": ["keys.piano","pluck.synth"], "ohne_kann": ["pluck.synth"], "genre_brauchbar": ["rock","pop","jazz","reggae","ska"]},
+ "synth-brass-player": {"kann": ["lead.mono","pluck.stab"], "arten": ["lead","pluck"], "nicht_fuer": ["keys.piano","pluck.string","pluck.synth"], "genre_brauchbar": ["reggae","dub","dancehall","ska","jazz","disco"], "ohne_genre": ["techno","trance","hard_techno","rave"], "ohne_kann": ["lead.poly"]},
+ "synth-brass-section": {"kann": ["lead.poly","pluck.stab"], "arten": ["lead","pluck"], "nicht_fuer": ["keys.piano","pluck.string","pluck.synth"], "genre_brauchbar": ["reggae","dub","dancehall","ska","disco"], "ohne_genre": ["techno","trance","hard_techno","rave"]},
+ "drums-loft": {"kann": ["drums.kit","drums.kick","drums.snare","drums.hihat","drums.cymbal"], "arten": ["drums"], "genre_brauchbar": ["rock","pop","jazz","reggae"]},
  "synth-golem": {
   "ohne_kann": [
    "pad.strings",

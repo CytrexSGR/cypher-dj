@@ -3,6 +3,7 @@
 connection_cache.test.mjs
 cache_deckel.test.mjs
 area_context.test.mjs
+stage_addon.test.mjs
 deck_grid_get_s3.test.mjs
 desk_server.test.mjs
 e_auto_stream.test.mjs

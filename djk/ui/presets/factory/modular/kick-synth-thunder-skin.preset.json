@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "name": "Thunder Skin",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "kick-synth",
+  "werte": {
+    "knob1": 0.6297,
+    "knob2": 0.7317,
+    "knob3": 0.25,
+    "knob4": 0.3891,
+    "knob5": 0.1,
+    "knob6": 0.45,
+    "knob7": 0.487,
+    "knob8": 0,
+    "knob9": 0.6
+  },
+  "beschreibung": {
+    "art": "percussion",
+    "unterart": "tom",
+    "charakter": [
+      "deep",
+      "dark"
+    ],
+    "genre": [
+      "reggae",
+      "dub"
+    ],
+    "einsatz": [
+      "intro",
+      "breakdown"
+    ],
+    "energie": 3,
+    "text": "Deep soft-mallet hand-drum bass: open stroke on beat one, a softer one on three, under the other hand drums."
+  },
+  "tags": [
+    "kick-synth",
+    "roots",
+    "dub",
+    "nyabinghi",
+    "bass drum"
+  ],
+  "notiz": "Sine drum at 65 Hz with a short pitch drop, drive for a 195 Hz overtone (about 15 dB under) and a trace of click. The key and the note length do not change it; velocity changes level only (about 10 dB from 0.4 to 1.0), there is no damped stroke: every hit rings about 380 ms. Attack is faster than the 5 to 15 ms target (no attack knob). Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

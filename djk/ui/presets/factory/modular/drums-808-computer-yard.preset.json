@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "name": "Computer Yard",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "drums-808",
+  "werte": {
+    "knob1": 0.6185,
+    "knob2": 0.1245,
+    "knob3": 0.3333,
+    "knob4": 0.8,
+    "knob5": 0.8745,
+    "knob6": 0.4742,
+    "knob7": 0.4,
+    "knob8": 0.44,
+    "knob9": 0.2254,
+    "knob10": 0.25,
+    "knob11": 0.2103,
+    "knob12": 0.8,
+    "knob13": 0.4342,
+    "knob14": 0.5,
+    "knob15": 0.8674,
+    "knob16": 0.9151,
+    "knob17": 0.9849,
+    "knob18": 0.027,
+    "knob19": 0.1875,
+    "knob20": 0.15,
+    "knob21": 0.5808,
+    "knob22": 0.0283,
+    "knob23": 0.5,
+    "knob24": 0.2381,
+    "knob25": 0,
+    "knob26": 0.6496,
+    "knob27": 0.494,
+    "knob28": 0.887,
+    "knob29": 0.45,
+    "knob30": 0.9962,
+    "knob31": 0.1515,
+    "knob32": 0.35,
+    "knob33": 0.5833,
+    "knob34": 0.5833,
+    "knob35": 0.375,
+    "knob36": 0.5,
+    "knob37": 0.5,
+    "knob38": 0.375,
+    "knob39": 0.4167
+  },
+  "beschreibung": {
+    "art": "drums",
+    "unterart": "kit",
+    "charakter": [
+      "dry",
+      "clean",
+      "tight"
+    ],
+    "genre": [
+      "dancehall",
+      "reggae"
+    ],
+    "einsatz": [
+      "drop",
+      "intro"
+    ],
+    "energie": 3,
+    "text": "Cheap eighties machine kit: short round kick, rim tick, clap, ticking hats; for early digital riddims with a syncopated pattern."
+  },
+  "tags": [
+    "drums-808",
+    "dancehall",
+    "kit",
+    "drum machine",
+    "digital"
+  ],
+  "notiz": "drums-808: kick about 59 Hz (t20 50 ms), 5 ms rim tick (rim tune 600 Hz, quiet beside the clap), snare about 240 Hz, clap, closed hat 40 ms, open 170 ms, slight lowpass. Clap level -3 is a compromise: higher clips the clap, lower buries the rim. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

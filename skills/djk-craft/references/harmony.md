@@ -751,3 +751,97 @@ they repeat every four bars.
 different, harder sound; write it on purpose).
 
 Source: Snoman 2025, harmonic function: inversions, suspensions, sevenths and harmonic symmetry.
+
+## H31: Rootless four-note chords, one semitone moving, over a straight kick
+
+**When:** a jazz colour over a four-on-the-floor kick: the chord should be rich, stay out of the bass range and change without a jolt.
+
+**Play:**
+
+```strudel
+// key: D:dorian
+// bars: 2
+// Dm9 as 3-5-7-9 (f a c e), G13 as 7-9-3-13 (f a b e): only c moves to b
+note("<[f3,a3,c4,e4] [f3,a3,b3,e4]>").struct("~ ~ ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~").clip(0.9).velocity("0.75")
+```
+
+**Why it works:** the bass carries the root, so the chord leaves it out and takes 3-5-7-9 (or 7-9-3-5 with the seventh at the
+bottom). Between the two chords of a ii-V one tone falls by a semitone and three stay: a clear change that the floor takes as
+colour, not as a new part. H16 moves one tone inside one chord; here the moving tone is a change of chord.
+
+**Vary:** hold each chord two or four bars; start from the 7-9-3-5 form (`[c4,e4,f4,a4]` for the Dm9) for a higher stab; move
+the key by changing all note names together. Bass under it: B19.
+
+**Check:** count in the text: one note differs between the two chords. No chord tone below c3 (H25), and the bass plays d under
+the first and g under the second.
+
+**Pitfall:** adding the root on top of the rootless chord and a bass that also holds it: the voicing turns thick.
+
+Source: Tymoczko 2011, basic jazz voicings (left-hand forms, upper voices by step); web lessons on rootless A and B forms for
+the Dm9 to G13 move.
+
+## H32: Jazz comping on the offbeats over a straight kick
+
+**When:** H31 or any short chord is right but sits like an organ stab; it should answer and push like a player comping. H10 has
+the basic offbeat stab.
+
+**Play:** one rhythm per 16-bar block. The first pattern answers on the "and" of beats 2 and 4 (steps 7 and 15), the second
+leans one sixteenth before beats 2 and 4 (steps 4 and 12):
+
+```strudel
+// key: D:dorian
+// bars: 1
+note("[f3,a3,c4,e4]").struct("~ ~ ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~").clip(0.9).velocity("0.75")
+```
+
+```strudel
+// key: D:dorian
+// bars: 1
+note("[f3,a3,c4,e4]").struct("~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ ~").clip(0.9).velocity("0.75")
+```
+
+**Why it works:** none of the hits is on a kick step, so chord and kick read as two voices talking. Both patterns repeat every
+half bar, so the pulse stays readable although no hit is on a beat (H10, second pitfall). Jazz teaching names the
+"and of 2, and of 4" figure as a comping rhythm of its own. Its other stock figures (a hit on beat 1 plus the "and" of 2, or
+the "and" of 1 plus beat 3) put the chord on a kick: keep them for very short hits.
+
+**Vary:** a ghost pair two steps apart (steps 6 and 8, then 14 and 16) at half velocity; let bar 2 hold a single hit so a lead
+can speak. Keep the kick straight; swing belongs to the percussion if anywhere.
+
+**Check:** read the steps against 1, 5, 9, 13. Change the comping rhythm at a block line, never together with the chords.
+
+**Pitfall:** two comping rhythms layered on two tracks: the answer disappears into a shuffle of chords.
+
+Source: web lessons on jazz comping rhythms; carrying them onto a straight 16th grid at 136 to 146 BPM is our own derivation
+(starting value, not sourced).
+
+## H33: The pivot: the chord stays, only the bass moves
+
+**When:** the track should change harmony without the chord part changing at all.
+
+**Play:** the same four tones d f a c, first over D (Dm7), then over Bb (Bbmaj9 without its root in the chord):
+
+```strudel
+// key: D:minor
+// bars: 1
+note("[d3,f3,a3,c4]").struct("~ ~ ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~").clip(0.9).velocity("0.7")
+```
+
+```strudel
+// key: D:minor
+// bars: 2
+note("<[~ d2]*4 [~ bb1]*4>").clip(0.8)
+```
+
+**Why it works:** over Bb the tones d f a c are the third, fifth, seventh and ninth, so one new bass note turns i7 into
+bVImaj9. The ear hears a chord change that behaves like a bass figure, and the stab keeps its sound and place.
+
+**Vary:** hold each root four or eight bars; make the move the one change of a 16-bar block; let the bass walk into the new
+root (B19).
+
+**Check:** the chord block is the same under both roots; only the bass track changes, and its notes are on steps 3, 7, 11, 15.
+
+**Pitfall:** moving the chord as well "to help": then it is an ordinary progression and the surprise is gone.
+
+Source: Tymoczko 2011, bass and upper-voice tritone substitutions, for the idea of the same upper voices over a new root (there
+the new root is a tritone away); the Dm7 to Bbmaj9 pivot is our own derivation (starting value, not sourced).

@@ -112,7 +112,8 @@ test('a run leaves out the resting preset as a parent and still knows its sound;
 
 test('a drum instrument is listed and bred: the order says drums, groups and master level come from its panel, the drafts are kits', async (t) => {
   const s = kitLager(t); let auftrag;
-  const z = kitZucht(s, async (a) => { auftrag = a; return { children: [kind(0, 1, 0.5, { values: a.parents[0].knobs })], tried: 24, clean: 3, min_distance: 2, strikes: 11 }; });
+  // one knob moved: a child that equals a parent knob for knob is rightly reported as double when that parent writes every knob
+  const z = kitZucht(s, async (a) => { auftrag = a; return { children: [kind(0, 1, 0.5, { values: a.parents[0].knobs.map((v, i) => (i ? v : v > 0.5 ? v - 0.1 : v + 0.1)) })], tried: 24, clean: 3, min_distance: 2, strikes: 11 }; });
   assert.deepEqual(z.liste(), [{ graph: KIT, titel: 'Drums 909', eltern: ELTERN_MIN, bereit: true }]);
   const r = await z.zuechte({ graph: KIT, anzahl: 1, saat: 3 });
   assert.equal(auftrag.drums, true); assert.equal(auftrag.volume, 31);

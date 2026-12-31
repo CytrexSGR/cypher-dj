@@ -56,7 +56,7 @@ function erwartet(name) {
 const art = (name) => (JSON.parse(fs.readFileSync(path.join(ORDNER, `${name}.json`), 'utf8')).knoten.some((k) => k.art === 'eingang') ? 'effekt' : 'instrument');
 
 test('the walk covers the shipped graphs, the recipe graphs and the four fixtures', () => {
-  assert.equal(NAMEN.length, 129);
+  assert.equal(NAMEN.length, 134);
   assert.equal(BK_REGLER_ZAHL, 64);
   assert.equal(listeGraphen(ORDNER).graphen.length, NAMEN.length + 4);
 });

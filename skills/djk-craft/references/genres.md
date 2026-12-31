@@ -13,16 +13,17 @@ names its section). With your own presets, installed kits and listening verdicts
 **The hard side is in `genres-hard.md`:** G5 hard techno and hardgroove, G25 schranz, G26 rave and hoover, G27 hypnotic
 rolling techno, G28 acid with one figure.
 
-Studio stock (generated): no card yet for "dubstep", "electro", "downtempo", "breaks", "hardstyle", "disco", "garage", "IDM": take the groove from the nearest card and the sounds from their sections of `studio-stock.md`.
+Studio stock (generated): no card yet for "dubstep", "electro", "downtempo", "breaks", "hardstyle", "garage", "IDM": take the groove from the nearest card and the sounds from their sections of `studio-stock.md`.
 
 ## G1: Detroit techno
 
 **When:** the request is "Detroit", "soulful techno", "classic techno" or a machine-funk feel with strings and a human groove.
 
-- Tempo: usually 125 to 135 BPM.
-- Key: minor, often with a dorian lift; chords are 7ths and 9ths, kept simple.
-- Tonal centre: the bassline and chord stab together; the kick only keeps time.
-- Elements: kick, clap, open hat offbeat, busy 16th hats, rolling bass, a pad or string stab, one lead.
+- Tempo: two windows, 120 to 127 BPM (first wave) and 135 to 140 (the harder second wave).
+- Key: mostly minor, chords simple. The 7ths below are our own choice.
+- Tonal centre: in the melodic line the chord; in the tracky line kick and bass as one. The kick is part of the tone.
+- Elements: a 909 kick tuned down and saturated, snare or clap on 2 and 4, a rim against the kick, two closed hats (one sharp,
+  one soft), open hat on every offbeat; a stab or lead only in the melodic line.
 
 **Play:**
 
@@ -31,10 +32,11 @@ Studio stock (generated): no card yet for "dubstep", "electro", "downtempo", "br
 // bars: 8
 stack(
   s("bd*4"),
-  s("<[~ cp ~ cp]!7 [~ cp [~ cp] cp]>").velocity("0.9 0.8"),
-  s("<~!3 [~ ~ ~ [~ cp]] ~!4>").velocity(0.3),
-  s("[~ oh]*4").velocity(0.6),
-  s("hh*16").velocity("<[0.6 0.35 0.9 0.35]*4!7 [0.6 0.35 0.9 0.35 0.6 0.35 0.9 0.35 0.5 0.55 0.65 0.7 0.8 0.85 0.9 1]>")
+  s("<[~ cp ~ cp]!7 [~ cp [~ cp] cp]>").velocity(0.7),
+  s("[~ rim]*4").velocity(0.3),
+  s("<hh*8!3 [hh hh hh hh hh hh [hh hh] hh] hh*8!4>").velocity(0.35),
+  s("[~ hh]*4").velocity(0.25),
+  s("[~ oh]*4").velocity(0.3)
 )
 ```
 
@@ -50,23 +52,28 @@ n("<[0 ~ 0 ~ ~ 0 ~ 3]*2!7 [0 ~ 0 ~ ~ 0 ~ 3 0 ~ 0 ~ ~ 0 3 5]>").scale("D1:minor")
 note("<[[d3,f3,a3,c4] ~ ~ [d3,f3,a3,c4] ~ ~ [c3,e3,g3] ~]!3 [[d3,f3,a3,c4] ~ ~ [d3,f3,a3,c4] ~ ~ [c3,e3,g3,bb3] ~] [[d3,f3,a3,c4] ~ ~ [d3,f3,a3,c4] ~ ~ [c3,e3,g3] ~]!3 [[d3,f3,a3,c4] ~ ~ [d3,f3,a3,c4] ~ ~ [c3,e3,g3] [c3,e3,g3]]>")
 ```
 
-**Why it works:** the hats are the machine and the chord stab is the person. The accent figure on the hats moves the ear
-forward while the stab answers a beat late, so the bar leans. The bass keeps the notes few, which leaves the chords room.
-Bar 4 adds a ghost clap and a seventh on the last chord; bar 8 shuffles the clap, climbs the hats and doubles the last stab.
+**Why it works:** the drum machine barely changes its levels; the movement comes from how the lines interlock, and the stab
+answers a beat late, so the bar leans. Give the two closed hats different decays. Bar 4 doubles one hat, bar 8 shuffles the
+clap and doubles the last stab.
 
 **Vary:** build by adding the stab last and opening a filter on it; break by removing kick and bass and leaving the stab and
-hats for four bars; return with the bass first. Swing: a small amount on the hats via `noten_quantisieren` on a clip.
+hats for four bars; return with the bass first. Swing: 55 to 60 percent on the hats in the
+first-wave style (`noten_quantisieren`).
 
 **Keep it moving:**
 
-- Every 4 to 8 bars: the written bar 4 and bar 8 changes; push one more hat accent a step louder for the last bar before a change.
+- Every 4 to 8 bars: the written bar 4 and bar 8 changes; mute one hat for two bars before a change.
 - Every 16 to 32 bars: take the stab out with `jam {spur, stumm: true}` for four bars, then bring it back one voicing higher; add the bass note `5` at the end of the second 8 bars.
 - Long ride: raise the stab's filter or the hat level in small steps with `geraet_param_setzen` during the take, so the second section starts where the first one ended. See `motion.md`.
 
 **Check:** `mischung` with `ziel` `techno`: `baender` low and mid should be even, `urteil` without a warning. Listen for a
 groove that nods, not one that marches.
 
-**Pitfall:** stacking pad, strings and lead at once. One chord part carries the track.
+**Pitfall:** stacking pad, strings and lead at once. A clean, thin factory kick and polished drums also miss it: detune the
+kick, drive it, keep the sound rough.
+
+Source: drum tutorials (Attack Magazine), artist interviews and tempo listings, checked 2026-12-29. The bass figure, the step
+positions beyond backbeat and offbeat, and the levels are own judgement.
 
 More: `rhythm.md` for hat accents and swing, `harmony.md` for 7th chords and stabs, `bass.md` for the bass line.
 
@@ -76,10 +83,11 @@ Studio stock (generated): section "techno" of `studio-stock.md` (graphs, presets
 
 **When:** "minimal", "clicky", "sparse", "less is more", or a track that should run for a long time on very few parts.
 
-- Tempo: usually 124 to 130 BPM.
-- Key: one or two notes; the key matters little, a minor pentatonic is enough.
+- Tempo: 125 to 130 BPM in the Berlin kind; the Detroit origin runs faster, 134 to 142.
+- Key: one riff, one chord, no progression; the pentatonic below is our own choice.
 - Tonal centre: the kick and a very short bass figure.
-- Elements: kick, offbeat hat, a few small percussion hits, one blip or click figure, almost no reverb.
+- Elements: a kick with a hard click and subby body but no long tail, a tight offbeat hat over quiet ghost hats on the eighths,
+  clap or snare on 2 and 4, a ghost hit just before the next bar, a rim, one blip figure, only a little room.
 
 **Play:**
 
@@ -87,10 +95,12 @@ Studio stock (generated): section "techno" of `studio-stock.md` (graphs, presets
 // kit
 // bars: 8
 stack(
-  s("<bd*4!7 [bd bd bd ~]>"),
+  s("bd*4"),
   s("[~ hh]*4").velocity("0.5 0.8"),
-  s("<rim(5,16,2)!7 rim(7,16,2)>").velocity(0.7),
-  s("<cp(3,16,5)!3 ~ cp(3,16,5)!4>").velocity(0.4)
+  s("hh*8").velocity(0.2),
+  s("[~ cp]*2").velocity(0.45),
+  s("~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ sd ~").velocity(0.25),
+  s("<rim(5,16,2)!3 rim(5,16,3) rim(5,16,2)!3 rim(7,16,2)>").velocity(0.5)
 )
 ```
 
@@ -100,30 +110,30 @@ stack(
 n("<0 0 3 0 0 0 3 4>(5,16,2)").scale("A2:minor pentatonic").clip("<0.4!7 0.8>")
 ```
 
-**Why it works:** each element sits on steps the others leave free, so a small number of hits fills the bar without
-crowding it. Short notes and dry sounds make every hit clear, and the change of one note every few bars is enough to keep
-attention. The clap is missing in bar 4; bar 8 drops the last kick, packs the rim and lets the last note ring.
+**Why it works:** each part has its own job and the two hats differ, so a few short, dry hits fill the bar. The changing note
+and the moving rim are enough to keep attention. Swing the sixteenths, 55 to 70 percent; the kick stays straight.
 
-**Vary:** build by adding one percussion layer per eight bars; break by taking out the kick for two bars and letting the
-percussion carry. Change one Euclid rotation (the third number) instead of adding a part.
+**Vary:** build by adding one percussion layer per eight bars; break by taking out the bass or one percussion
+layer for two to four bars; the kick stays. Change one Euclid rotation (the third number) instead of adding a part.
 
 **Keep it moving:**
 
-- Every 4 to 8 bars: the written marker and fill; once per 8 bars move one Euclid rotation by one step in the live pattern.
+- Every 4 to 8 bars: the written rim change; once per 8 bars move one Euclid rotation by one step in the live pattern.
 - Every 16 to 32 bars: add or remove one small percussion layer with `jam {spur, stumm}`, never two at once.
 - Long ride: ride the decay of the hat or a send of the clap with `geraet_param_setzen` over 32 bars, tiny steps, so the same hits slowly change colour. See `motion.md`.
 
 **Check:** `jam {}` shows `periode_takte: 8` for the figure. `spektrum`: nothing below the kick and bass is filled; listen
 for space between the hits.
 
-**Pitfall:** adding a pad to "fill" the gap. The gap is the style.
+**Pitfall:** adding a pad to "fill" the gap, or a breakdown: the gap is the style.
 
 More: `rhythm.md` for interlocking percussion, `sequences.md` for the figure, `mix.md` for dry, clear levels.
 
-**Book check:** the snappy, controlled feel of minimal and tech house comes from cutting every instrument short, so that the sounds
-stay transient (flowing styles such as funky and French house let them run together). The techno book goes as far as a noise gate
-on every percussion channel, each set so a hit ends before the next one starts. Write the gap into the note length (`clip`
-below the step) before you reach for a gate. Source: Snoman 2025, house rhythms; techno ancillary instruments.
+**Book check:** the snappy feel comes from cutting every instrument short. Write the gap into the note length (`clip` below the
+step) before you reach for a noise gate.
+
+Source: Attack Magazine (Berlin minimal drums), Snoman 2025 (short sounds), artist interviews and tempo listings. Step
+positions and levels are own judgement.
 
 Studio stock (generated): section "minimal" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
@@ -131,10 +141,14 @@ Studio stock (generated): section "minimal" of `studio-stock.md` (graphs, preset
 
 **When:** "dub", "deep", "spacey", "chords with echo", "warm and slow".
 
-- Tempo: usually 118 to 126 BPM.
-- Key: minor with a 7th in the chord; one chord can carry a whole section.
-- Tonal centre: the chord. The bass comes last, so the order is chord, drums, bass.
-- Elements: soft kick, quiet offbeat hat, one short chord hit sent to an echo and a hall, a slow sub, a little noise.
+- Tempo: usually 118 to 126 BPM; early Berlin records 128 to 133, calm ones 109 to 119.
+- Key: minor; one chord for the whole track, a plain triad or with a 7th.
+- Tonal centre: the chord (Basic Channel) or a deep bass loop (Rhythm & Sound). Chord and effects first, the kick as a metronome,
+  then the bass.
+- Elements: soft kick, offbeat hat, a short chord hit into echo and hall, dry sub, constant noise.
+- Weight: a mono dry sub ducked by the kick, a soft saturated kick without a long tail, small compression on single tracks.
+- The echo is the second instrument: a dotted eighth, its loop filtered (tutorial values: high-pass about 200 to 280 Hz, low-pass about 5 kHz) with a
+  slight wobble. Ride the send over 16 to 32 bars, throw one hit at full send, or mute the chord and let the feedback carry.
 
 **Play:**
 
@@ -160,23 +174,25 @@ stack(
 n("<0 0 0 -1 0 0 0 -3>").scale("A1:minor").clip(1)
 ```
 
-**Why it works:** the chord is short on purpose; the echo makes the tail, so the track breathes in the gaps the dry hit
-leaves. The sub moves slowly, so the chord and the echo do the talking. Bar 4 lets the chord ring longer and ends the hats on an
-open one; bar 8 turns the chord over one inversion and drops the last kick.
+**Why it works:** the chord is short on purpose, so the echo makes the tail and the track breathes in the gaps. Bar 4 lets the
+chord ring longer and opens the last hat; bar 8 inverts the chord and drops the last kick. For the floor, add a clap on 2 and 4.
 
-**Vary:** build by sending more of the chord to the echo and by raising the hat; break by muting the kick and leaving the
-chord echo alone; return with the kick. Change the chord every eight bars at most.
+**Vary:** build by sending more chord to the echo and raising the hat; break by muting the kick and leaving the echo. A chord
+change is the exception: after 32 to 64 bars, if at all.
 
 **Keep it moving:**
 
-- Every 4 to 8 bars: the written inversion, the longer chord in bar 4 and the kick gap in bar 8; send one chord hit a little higher to the echo for one bar.
-- Every 16 to 32 bars: move the chord to a new voicing or a neighbour chord, or mute the kick with `jam {spur, stumm: true}` for four bars and let the echo fill them.
-- Long ride: ride the echo send or the filter of the chord track with `geraet_param_setzen` over 32 bars, up into a section and back down in its last bars. See `motion.md`.
+- Every 4 to 8 bars: the written bar 4 and bar 8.
+- Every 16 to 32 bars: move the filter on the return, or `jam {spur, stumm: true}` on the kick for four bars.
+- Long ride: the send or filter of the chord with `geraet_param_setzen` over 32 bars (`motion.md`).
 
-**Check:** the chord needs a send to the echo return, otherwise `room` and `delay` in text are ignored (the answer says so).
-`mischung` with `ziel` `dub`: low energy in `baender`, `korrelation` stays positive.
+**Check:** without a send to the echo return, `room` and `delay` in text are ignored (the answer says so). `mischung` `ziel` `dub`: low energy in `baender`, `korrelation` stays positive.
 
-**Pitfall:** reverb on the sub. It turns the low end to mud; keep the sub dry.
+**Pitfall:** techno with a filter on it: a long chord under a big reverb instead of a short hit into a filtered echo, a delay
+nobody plays, everything running with nothing taken away. Keep the sub out of echo and hall.
+
+Source: research of 2026-12-29 (Attack Magazine dub tutorials, Moritz von Oswald at the Red Bull Music Academy 2008, The Wire
+2003, store tempi). Documented: what stands above. Own judgement: patterns, bar counts. Listen: Basic Channel, "Quadrant Dub I".
 
 More: `harmony.md` for chord choice, `mix.md` for sends and low end, `bass.md` for a slow sub.
 
@@ -191,10 +207,14 @@ Studio stock (generated): section "techno" of `studio-stock.md` (graphs, presets
 
 **When:** "acid", "303", "squelch", "a line that bends and talks".
 
-- Tempo: usually 125 to 140 BPM, faster for harder variants.
-- Key: minor, often with the flat second; few notes, with octave jumps.
-- Tonal centre: the acid line itself, over a plain kick.
-- Elements: kick, clap, hat, one 303 line with accents, a drum bus that stays simple.
+- Tempo: acid house 120 to 130 BPM, acid trance 125 to 135, London acid techno 140 to 155, today's hard acid 140 to 146.
+- Key: minor as a rule; few notes, mostly root and octave with a few other steps of the scale.
+- Tonal centre: the acid line, over a plain kick. It is the bass; no second bass under it.
+- Elements: dry 909 or 808 kick, clap on 2 and 4, offbeat open hat, ride, one 303 line with accents (or two or three answering).
+- Weight: a 303 is one thin oscillator. Put the line in front and overdrive it; hard acid drives the whole bus and layers lines.
+  The kick stays hard: distortion does not repair a weak one. A low cut on the line near 85 Hz (a starting value) keeps the kick free, no duck needed.
+- Filter: resonance high, cutoff low, opened slowly. An accent raises level and cutoff and shortens the filter decay, and accents
+  in a row climb. A slide is set on the first of two notes, is lost over a rest, and between equal pitches only ties.
 
 **Play:**
 
@@ -215,32 +235,32 @@ stack(
 n("<[0 0 7 0 3 ~ 0 5 0 0 7 0 10 ~ 3 0]!3 [0 0 7 0 3 ~ 0 6 0 0 7 0 10 ~ 3 0] [0 0 7 0 3 ~ 0 5 0 0 7 0 10 ~ 3 0]!3 [0 0 7 0 3 ~ 0 5 0 0 7 0 12 ~ 1 0]>").scale("A1:minor").velocity("1 0.5 0.5 0.6 0.9 0.5 0.5 0.6 0.5 0.5 1 0.5 0.9 0.5 0.6 0.5").clip("<0.6!7 1>")
 ```
 
-**Why it works:** the line is one note repeated with a few jumps up and a few notes from the scale, so the ear learns it fast
-and waits for the change. The loud steps are the accents; the filter opening on them is where the squelch comes from. Bar 4
-changes one note, bar 8 changes two and lets the notes touch (the closest thing to a slide), over a clap roll.
+**Why it works:** one note repeated with a few jumps, so the ear learns it fast and waits for the change. The loud steps are
+the accents; the filter opening on them is the squelch. Bar 4 changes one note; bar 8 changes two and lets the notes touch, over a
+clap roll.
 
-**Vary:** build by opening the cutoff over eight or sixteen bars; break by dropping the kick and leaving the line with a
-more open cutoff; change one or two notes every four bars. The cutoff and resonance need an RB-338 track or a Baukasten graph with
-such a knob; without one the fields are ignored. A real slide is not a pattern field: in a Strudel pattern `.clip(1)` makes
-notes touch, which is the closest. It exists in the tracker of a production project: read a section with `tracker lesen`, put
-`GLD xx` in an effect column on the row of the target note (it glides from the previous pitch by xx/16 semitone per tick; `SLU`
-and `SLD` slide up and down in the same way), copy the row format from what `lesen` shows and write it back with `schreiben`.
-The pitch bend of the slide reaches only a Baukasten graph track; on any other track (an RB-338 included) the bend is
-dropped, but the note logic still runs: the target note of the `GLD` row does not start, and the note before it in the same
-column is lengthened over it (only when that note still sounds at the target row). So on an RB-338 acid line a `GLD` row
-silences its target note instead of sliding to it. The live container and workbench modules have no tracker
-(`tracker_live`, `tracker_werkbank`).
+**Vary:** open the cutoff over eight or sixteen bars; break by dropping the kick and opening the line; change one or two notes
+every 8 to 16 bars at most. Cutoff and resonance need an RB-338 track or a Baukasten graph with that knob. A real slide is not a
+pattern field: `.clip(1)` makes notes touch, the closest. In a production project's tracker (`tracker lesen`, then `schreiben`, in
+the row format `lesen` shows) `GLD xx` on the target note's row glides from the previous pitch by xx/16 semitone per tick (`SLU`,
+`SLD` likewise). The bend reaches only a Baukasten graph track; elsewhere, an RB-338 included, it is dropped and the target note
+of a `GLD` row is silent while the note before it is lengthened over it (if still sounding there). Live container and workbench
+modules have no tracker (`tracker_live`, `tracker_werkbank`).
 
 **Keep it moving:**
 
-- Every 4 to 8 bars: the written note changes and clap roll; keep the accents in the same places, they are the hook.
-- Every 16 to 32 bars: switch to a second line (two notes moved, one octave jump added) for 8 bars and come back; drop the kick for two bars with `jam {spur, stumm: true}` and leave the line alone.
-- Long ride: ride the cutoff of the line with `geraet_param_setzen` over 16 to 32 bars (open in a build, close in a break); a little resonance on top for the last 8 bars. See `motion.md`.
+- Every 4 to 8 bars: only the written changes; the accents stay put, they are the hook.
+- Every 16 to 32 bars: a second line (two notes moved) for 8 bars and back; drop the kick for two bars with `jam {spur, stumm: true}`.
+- Long ride: cutoff over 16 to 32 bars with `geraet_param_setzen`, a little resonance on top for the last 8 (`motion.md`).
 
-**Check:** `spektrum` while the cutoff moves: the energy should travel up and down. Listen for the accents; if every note
-sounds the same, the velocities are flat.
+**Check:** `spektrum` while the cutoff moves: the energy travels up and down. If every note sounds the same, none is written as
+an accent (on an RB-338 a velocity of 1, on a groove machine the accent lane).
 
-**Pitfall:** a different line every bar. The repeat is what makes it hypnotic.
+**Pitfall:** a different line every bar; the repeat makes it hypnotic. Soft acid: a quiet, clean line under the drums, weak
+resonance, a filter left open, a slide or accent on nearly every note, a long-tailed kick, pads over it.
+
+Source: research of 2026-12-29 (TB-303 owner's manual, Kernmayer 2020, Roland 2025, Mixmag 2014, store tempi). Documented: tempo,
+accent and slide, filter rides, overdrive and layering. Own judgement: patterns, bar counts, low cut. Listen: Phuture, "Acid Tracks".
 
 More: `sequences.md` for the repeating figure, `sound.md` for cutoff, resonance and distortion, `rhythm.md` for the frame.
 Acid with one figure that never changes is G28 in `genres-hard.md`.
@@ -251,10 +271,11 @@ Studio stock (generated): section "acid" of `studio-stock.md` (graphs, presets, 
 
 **When:** "hypnotic", "trance-like", "raw", "warehouse", "it should go round and round".
 
-- Tempo: usually 130 to 138 BPM.
-- Key: minor, one or two notes in a figure, a flat second for darkness.
+- Tempo: hypnotic 120 to 134 BPM, mostly 125 to 131. Raw has no tempo of its own.
+- Key: one to three notes, mostly minor. A flat second is not a documented trait of this style.
 - Tonal centre: the kick and one repeating figure.
-- Elements: kick, hats with moving accents, one or two odd percussion hits, one figure, almost no melody.
+- Elements: kick with a rumble or one short sub, one figure, hats with moving accents, one percussion wheel, a texture or drone;
+  mostly no snare and no lead. **Raw** is the sound side of the same music: grit, bit reduction, distorted layers, FM.
 
 **Play:**
 
@@ -272,7 +293,14 @@ stack(
 ```strudel
 // key: F:minor
 // bars: 8
-n("<[0 ~ ~ 0 ~ 0 ~ ~]*2 [0 ~ ~ 0 ~ 0 ~ 1]*2 [0 ~ ~ 0 ~ 0 ~ ~]*2 [0 ~ ~ 0 ~ 0 ~ 1]*2 [0 ~ ~ 0 ~ 0 ~ ~]*2 [0 ~ ~ 0 ~ 0 ~ 1]*2 [0 ~ ~ 0 ~ 0 ~ ~]*2 [0 ~ ~ 0 ~ 0 1 ~]*2>").scale("F2:minor").clip("<0.5!7 0.7>")
+n("<[0 ~ ~ 0 ~ 0 ~ ~]*2 [0 ~ ~ 0 ~ 0 ~ 1]*2 [0 ~ ~ 0 ~ 0 ~ ~]*2 [0 ~ ~ 0 ~ 0 ~ 1]*2 [0 ~ ~ 0 ~ 0 ~ ~]*2 [0 ~ ~ 0 ~ 0 ~ 1]*2 [0 ~ ~ 0 ~ 0 ~ ~]*2 [0 ~ ~ 0 ~ 0 1 ~]*2>").scale("F3:minor").clip("<0.5!7 0.7>")
+```
+
+```strudel
+// key: F:minor
+// bars: 1
+// the sub (our own pattern): one note, never on a kick. Leave it out when the kick has a rumble
+note("[~ ~ f1 ~]*4").clip(0.8)
 ```
 
 **Why it works:** the figure is almost the same every bar; one note differs in the second bar, and that small step is enough
@@ -292,26 +320,22 @@ percussion layer in another register; break by taking out the figure for four ba
 **Check:** `jam {}`: `periode_takte: 8`, no `naht`. Listen for the moment you stop hearing the loop; if you hear it again,
 the change was too large.
 
-**Pitfall:** adding a lead to make it "more". The repetition is the lead.
+**Pitfall:** adding a lead to make it "more"; a build and drop; a thin, untuned kick with a bassline beside it. The weight is
+kick and low end as one system (tune the kick to the sub, then duck), and the movement is in filter and decay.
 
 More: `sequences.md` for the figure and its variations, `rhythm.md` for three against four, `arrangement.md` for slow change.
 The rolling kind with one unchanged figure is G27 in `genres-hard.md`.
 
 **Book check:**
 
-- Techno is not harmonically driven. Pitched sounds are few, each limited to a few repeating notes, the lines are riff-like, and each
-  line seems to be conceived on its own and then combined with others that are mostly consonant; any tonal movement is set up in
-  a bar or two and then repeated for most of the track. That is the card's "the repetition is the lead". Source: Butler 2006,
-  harmony and melody in techno.
-- The bass line is the pitched loop that best marks the 8 and 16 bar spans, so a one-note change in it reads as a phrase boundary.
-  Source: Butler 2006, hypermeter and bass lines.
-- The simplest bass in the book is two quarter notes at two pitches, a half-bar loop that plays against the one-bar drum loop (a
-  polyrhythm), and it rarely goes longer than half a bar. Source: Snoman 2025, techno bass.
-- A second classic is the nervous sine bass: two low sine notes that overlap (C1 against D1, say) and make a slight warble from the
-  phase relation. It needs a polyphonic graph, and the low band must stay mono (X8). Source: Snoman 2025, techno bass.
-- Movement in the sound: the book modulates the open hat's low-pass over three bars and the closed hats over a different count of
-  bars, odd counts on purpose, so the changes never land on the downbeat of the four-bar structure (`motion.md` M37).
-  Source: Snoman 2025, techno hi-hats.
+- Pitched sounds are few, riff-like, set up in a bar or two and then repeated; a one-note change in the bass reads as a phrase
+  boundary. Source: Butler 2006.
+- A half-bar figure of two bass notes against the one-bar drum loop, or two low sines that warble against each other (mono,
+  X8), are enough. Source: Snoman 2025.
+- Modulate the hat filters over odd bar counts, so the changes miss the four-bar downbeat (`motion.md` M37). Source: Snoman 2025.
+
+Source: artist interviews (RBMA, RA, DJ Mag, MusicRadar), Attack Magazine and tempo listings, checked 2026-12-29. Step
+patterns are own judgement.
 
 Studio stock (generated): section "techno" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
@@ -319,10 +343,10 @@ Studio stock (generated): section "techno" of `studio-stock.md` (graphs, presets
 
 **When:** "industrial", "dark", "metal", "machine", "factory", a heavy low drone with hard hits.
 
-- Tempo: usually 130 to 150 BPM.
-- Key: phrygian or minor; the flat second and the tritone for dread.
-- Tonal centre: a low drone and the kick together.
-- Elements: distorted kick, metallic percussion, toms, a drone, noise, a short harsh riff.
+- Tempo: 116 to 128 BPM in the industrial techno of the 2010s; today's industrial hard techno runs around 140 and above.
+- Key: open. Bass runs, acid, minor pads and voices occur; no fixed scale is documented. Phrygian below is our own choice.
+- Tonal centre: a low drone and the kick together (own judgement).
+- Elements: distorted kick, metallic percussion, toms, a drone, noise, a short harsh riff, often a processed voice.
 
 **Play:**
 
@@ -366,7 +390,12 @@ Distortion and filter on the kick are sound design: see `sound.md`.
 **Check:** `spektrum` and `mischung`: the drone and the kick share the low end, so check that `korrelation` stays positive
 and the sub is not louder than the kick. Listen for a floor you can feel, not a wash.
 
-**Pitfall:** every layer distorted. Leave one dry part, otherwise nothing is hard against anything.
+**Pitfall:** every layer distorted: leave one dry part and give each sound its own band. The weight is one kick, saturated in
+stages, plus at most a high-passed click; two distorted kicks, or speed instead of pressure, turn it soft. Loops of unequal
+length make the machine feel.
+
+Source: producer interviews (Perc, Phase Fatale, Ancient Methods), Attack Magazine and measured tempi, checked 2026-12-29.
+Step patterns, the drone and the dry part are own judgement.
 
 More: `sound.md` for distortion and noise, `bass.md` for drone and kick, `mix.md` for levels.
 
@@ -686,13 +715,14 @@ as a request for the missing element, not for a new style: a horn section over a
 which element you add. Dub over a techno kick at 120 BPM is G3, not this card.
 
 - Tempo: 60 to 90 BPM, most often 70 to 80. This is a real tempo, not a half-time reading of 140: at 74 BPM one bar is
-  3.24 s, and the one drop needs exactly that space.
+  3.24 s, and the one drop needs exactly that space. Track databases often list roots steppers at twice this count.
 - Key: minor, one chord or a two-chord vamp (i and iv); the harmony hardly moves.
 - Tonal centre: the bass. It carries the tune and the chords accompany it, the opposite of techno. Write it like a melody,
   not like a foundation.
 - Elements: one-drop drums, a deep round bass, the skank on the offbeats, an organ bubble, a horn line, and the dub itself:
   drops, echo, space.
-- Build order: bass, drums, skank, bubble, then horns and melody.
+- Build order (our own habit): bass, drums, skank, bubble, then horns and melody.
+- Weight: the bass, mono and dry, held, high in the mix, accents off the main beats; hard compression on drums at the cut.
 - Instruments that fit: bass `synth-mono`, skank `synth-poly`, bubble `keys-organ`. Look up horns with `graphen`. In one
   session `graphen {text: "horn"}` found nothing on that instance; `lead-poly` (a "brassy poly lead") is the closest graph
   and reads as a section on a free stream (`erz/5`, 6, 7, 9 or 10). A shaker (`percussion-shaker`) or a conga (`percussion-conga`) on a
@@ -715,7 +745,7 @@ stack(
 ```strudel
 // key: G:minor
 // bars: 4
-// the bass starts on step 2, never on the one: that is the laziness
+// the bass starts on step 2, not on the one: that is the laziness
 n(cat(
   "~ 0@5 ~ 2@2 0@7",
   "~ 0@3 2@2 0@4 3@6",
@@ -756,7 +786,7 @@ note(cat(
    groove nod instead of march. Two samples on one step also make a one-drop kit sound fat without a big kick.
 2. **The bass leads and starts off the beat.** Every bar of the bass above begins on step 2, and the long notes sit on the
    offbeat. That one step of delay is the relaxed feel. It belongs in the writing, not in a `late()` call, which would move
-   the whole line including its relationship to the skank. A bass that starts on the one turns reggae into rock.
+   the whole line including its relationship to the skank. A bass that starts on the one turns reggae into rock (our rule of thumb, not a documented one).
 3. **Skank and bubble own the offbeats** while the kick owns beat 3. The skank sits on the eighth offbeats (steps 3, 7, 11,
    15) and is short; the bubble fills the sixteenth offbeats (steps 2, 4, 6 ... 16) an octave higher and is constant. They never
    share a step, and both follow the same chord change (Gm for two bars, Cm for two). Two layers interlocking is the sound, one
@@ -764,15 +794,15 @@ note(cat(
 4. **Dub is what you leave out.** The drop at the end of bar 4 is written into the pattern, and the echo fills what it leaves
    behind.
 
-**Vary:** steppers is the other direction: kick on every beat with the snare under it, which turns the same material into
-something a house floor accepts. Rockers moves the one-drop snare early. Instrumental: drop the melody and let horns and
-organ talk. Build by adding the bubble first and the horns second; break by dropping kick and snare and leaving bass and
-bubble alone, then return on the one drop.
+**The echo is played.** Open the send for one hit and close it; delay about 0.7 s or in triplets, the return filtered. Feed the
+return into its own delay, mute the source and keep the feedback alive by hand. The bass stays out.
 
-**If the human calls it boring, the steppers frame is the first move, not a new sound.** The one drop at 74 BPM is the
-slowest frame in this file, and a listener who wants drive hears it as standing still. One move: tempo to 78 to 82, kick on
-every beat with the snare under it, and a 16th shaker or conga on a free stream, all together. That reads as the same piece
-being pushed, not as a new one, which is what a correction like "I am falling asleep" asks for (`djk-live`, "Boring").
+**Vary:** steppers: kick on every beat, snare or rim on beat 3 (some put it on 2 and 4); the faster British line (128 to 148 BPM)
+is G23. Rockers moves the one-drop snare early (the name is also used for steppers). Instrumental: drop the melody and let horns
+and organ talk. Build bubble first, horns second; break by leaving bass and bubble alone, then return on the one drop.
+
+**If the human calls it boring,** move the frame before the sound: tempo to 78 to 82, kick on every beat with the snare on
+beat 3, and a 16th shaker or conga on a free stream, all together. That reads as the same piece pushed (`djk-live`, "Boring").
 
 **Keep it moving:** dub is not many instruments with reverb, it is an engineer taking things away. Six parts running
 continuously for ten minutes is the opposite of dub.
@@ -792,32 +822,35 @@ above the drums, the opposite of the techno cards (one balance that worked read 
 and snare peaking on the same step; a step apart means you wrote a two-drop. Listen for whether you can hum the bass line
 alone: that is the whole check.
 
-**Pitfall:** writing it as techno at half speed, or building the drums first and the bass last. Tempo down alone leaves the
-kick on the one and the whole thing reads as slow techno. Change the frame first (the one drop), then the tempo; and write the
-bass away from the drums so the one drop falls into its holes.
+**Pitfall:** techno at half speed: tempo down alone leaves the kick on the one. Change the frame first, then the tempo, and write
+the bass into the holes of the drums. Soft dub has everything in reverb, every part running, an unfiltered echo on the bass.
 
-**The way out into techno** is short, because both are 4/4 minor with a heavy low end. Keep the organ, the skank and the
-horns, they are the bridge, and change the frame underneath: tempo up in steps, kick to four on the floor, the bass from long
-notes to offbeat eighths. Old-genre voices over a new beat make a crossing sound like a development instead of a new track.
-Landing on industrial techno works the same way; a distorted riff over four-on-the-floor is the whole difference (A20).
+**The way out into techno** is short: keep organ, skank and horns as the bridge, take the tempo up in steps, kick to four on
+the floor, the bass to offbeat eighths. A distorted riff over it leads to industrial techno (A20).
+
+Source: research of 2026-12-29 (Sound On Sound 2007, Red Bull Music Academy 2018, Modern Drummer 2018). Documented: tempo, one
+drop, bass in front, skank, bubble, mutes and echo by hand. Own judgement: patterns, build order, step 2, balance, the way into techno.
+Listen: "King Tubby Meets Rockers Uptown".
 
 More: `bass.md` for a melodic bass, `rhythm.md` R17 for a percussion layer that does not go monotonous, `harmony.md` for the
 two-chord vamp, `mix.md` for the echo sends and the low end.
 
-Studio stock (generated): section "dub" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
+Studio stock (generated): section "reggae" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
 
 ## G14: Drum and bass (techstep)
 
 **When:** "drum and bass", "dnb", "techstep", "174", "reese", or a set that should speed up and darken.
 
-- Tempo: 174 BPM in the scenes this card comes from (played in a live session, not measured).
+- Tempo: drum and bass runs 165 to 185 BPM, usually 172 to 175; 174 is the habit of DJs and of the live session behind this card.
 - Key: minor, G minor there. The bass moves between three or four notes of the scale and never leaves the key.
 - Tonal centre: the bass, a reese (a thick, slowly moving bass sound) written in long notes. The stab and the pad only
-  colour it.
-- Elements: a kick and snare frame, ghost snares, a hat layer with a velocity ladder, a ride, a tom fill, a snare roll, the
-  long bass, a sparse chord stab.
-- Build order: the key sits in the bass, so the reese comes first or together with the drums. In the one played set the drums
-  and the reese came in together after silence, and the stab followed in a later scene (played in a live session, not measured).
+  colour it. Techstep is one dark branch of drum and bass, not the whole of it.
+- Elements: the two-step (kick on 1 and on the "and" of 3, snare on 2 and 4), ghost snares, a hat layer with a velocity ladder, the
+  long bass, a sparse chord stab; ride, tom fill and snare roll as our own colour.
+- Weight: not a bigger kick. The low end has two owners: a clean mono sub (about 30 to 60 Hz) and the reese above it, high-passed
+  around 100 Hz, detuned, distorted and moving. The kick is short, its body at 60 to 100 Hz, cut below 60 to 80 Hz. The snare is the
+  loudest hit. Speed comes from the hats on top.
+- Build order (from the one played set): drums and reese came in together after silence, the stab in a later scene.
 - Instruments that fit: look up a reese or a thick mono bass with `graphen`; the stab can be any short chord sound.
 
 **Play:**
@@ -825,12 +858,13 @@ Studio stock (generated): section "dub" of `studio-stock.md` (graphs, presets, k
 ```strudel
 // kit
 // bars: 8
-// the frame: kick on steps 1 and 13 (and 16 in bars 2 and 4), the snare on step 9, ghost snares on steps 7 and 15
+// the two-step: kick on steps 1 and 11 (and 16 in every second bar), snare on steps 5 and 13, ghost snares on steps 8, 10 and 15
 stack(
-  s("<[bd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ bd ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ bd ~ ~ bd] [bd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ bd ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ bd ~ ~ bd]>").velocity(0.95),
-  s("~ ~ ~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~").velocity(0.28),
+  s("<[bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ bd]>").velocity(0.9),
+  s("~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~").velocity(0.95),
+  s("~ ~ ~ ~ ~ ~ ~ sd ~ sd ~ ~ ~ ~ sd ~").velocity(0.28),
   s("hh*16").velocity("<[0.3 0.14 0.4 0.16]*4 [0.28 0.13 0.38 0.15]*4 [0.32 0.15 0.44 0.17]*4 [0.4 0.2 0.55 0.2]*4>"),
-  s("<[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ht ~ ~ lt] ~ [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ht ~ ~ lt] [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ht ~ ~ ht]>").velocity(0.4),
+  s("<[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ht ~ lt] ~ [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ht ~ lt] [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ht ~ ht]>").velocity(0.4),
   s("<~!6 [sd*4 sd*8] [sd*16]>").velocity(0.6),
   s("[~ ~ rd ~]*4").velocity(0.32)
 )
@@ -860,50 +894,52 @@ note(cat(
 )).clip(0.4).gain(0.9)
 ```
 
-All three blocks are played patterns from live scenes, not measured. The scene writes the repeated bars of the ghost snare, the
-tom fill and the ride out in full; the short forms above give the same events.
+Bass and stab are played patterns from live scenes; kick, snare, ghost snares and toms were moved to the two-step afterwards and
+have not been played in this form. Play the reese block twice: on a sine as the sub (dry, mono, unfiltered) and on the reese sound,
+high-passed around 100 Hz.
 
-**Why it works:** the kick sits on step 1 and step 13 and the snare on step 9, so the bar reads in half time at 174 BPM: the
-weight is on beat 3, not on 2 and 4. The ghost snares on steps 7 and 15 (level 0.28) fill the gaps without taking the
-snare's place. The hats run a ladder of four levels per beat with the loud step third, and the last bar of four is the highest
-(0.4 and 0.55 against 0.3 and 0.4). The ride on the offbeat eighths (steps 3, 7, 11, 15) sits low (0.32). The toms mark bars 1, 3 and 4 of four,
-and the snare roll fills bars 7 and 8 (`[sd*4 sd*8]` then `[sd*16]`): the eight-bar phrase announces its end. The bass holds
-each note for 2 to 6 steps and changes pitch a few times per bar; it does not play sixteenths against the hats.
+**Why it works:** kick on 1 and 11, snare on 5 and 13: an even snare every 690 ms at 174 BPM, and the extra kick pushes into the
+second one. The ghosts fill the gaps without taking the snare's place. The hats run four levels per beat, loudest third, and the
+last bar of four is highest. The roll in bars 7 and 8 announces the end. The bass holds each note and leaves the sixteenths to the
+hats.
 
-**Open: the snare on 3 against 2 and 4.** The patterns above put the snare on beat 3 (step 9). Whether this genre wants it
-there or on beats 2 and 4 (steps 5 and 13) is not settled by anything here: the scenes were played with beat 3 and the session
-went well, which is no test of either. Offer the other as a variant (move the snare to steps 5 and 13, keep the kick on 1
-and 13 or move it to 1 and 11) and let the human's ear decide; say which one you played.
+**The snare is on 2 and 4.** A single snare on beat 3 (step 9) is half time, another frame (G22 in `genres-broken.md`); use it only
+when that is what you mean, and say so.
 
-**Vary:** a second reese one octave up (`scale("G2:minor")`, same figure, `.gain(0.85)`), with its low band cut so the two do
-not fight for the sub (in the scenes: bass track low band +5 dB, mid layer low band -15 dB, mid layer fader at -14 and later
--20). Build by adding the ride and the mid reese last; break by dropping the kick and the snare roll and leaving the bass and
-the stab. The way from or to techno is A20; the key stays and the tempo moves last when going toward drum and bass.
+**Vary:** a second reese one octave up (`scale("G2:minor")`, same figure, `.gain(0.85)`), with its low band cut so it does not
+fight the sub (in the scenes: mid layer low band -15 dB, fader -14 to -20). Build by adding the ride and the mid reese last; break by
+dropping the kick and the snare roll and leaving the bass and the stab (breaks of 8 to 32 bars, drops of 16 to 64, all on a 16-bar
+grid so that a DJ can use it). The way from or to techno is A20; the key stays and the tempo moves last when going toward drum and
+bass.
 
 **Keep it moving:**
 
-- Every 4 to 8 bars: the written fill (toms in bars 1, 3 and 4, the extra kick in bars 2 and 4) and the roll in bars 7 and 8; change one stab bar.
-- Every 16 to 32 bars: take the stab out for eight bars and let the reese carry; replace the mid reese with the ride alone.
-- Long ride: the filter of the mid reese over 16 bars, up into a section and back down. See `motion.md`.
+- Every 4 to 8 bars: the written fills and roll; change one stab bar.
+- Every 16 to 32 bars: stab out for eight bars, or the mid reese swapped for the ride alone.
+- Long ride: the filter of the mid reese over 16 bars (`motion.md`).
 
-**Check:** `jam {}` shows `periode_takte: 8`. Read the kick and snare steps in the text (1, 13 and 9 as written, or your
-variant). Listen for whether the bass is a tune you can hum without the drums, and whether the mid reese adds body without
+**Check:** `jam {}` shows `periode_takte: 8`. Read the kick and snare steps in the text (kick 1 and 11, snare 5 and 13). Listen for whether the bass is a tune you can hum without the drums, and whether the mid reese adds body without
 clouding the sub.
 
-**Pitfall:** a busy bass over this frame. The played scenes kept the bass long and the hats busy; a bass in sixteenths was not
-tried, so do not expect the frame to carry it.
+**Pitfall:** an invented kick. Steps 1 and 11 carry the frame; a further kick on step 4, 7 or 14 sits right beside the snare or on nothing
+the break plays, and it is heard as a kick off the beat although it is on the grid (said in two played sets). Read the break's own kicks
+first. A busy bass over this frame. Techno with a drum and bass loop on top is the soft version: a fat kick that reaches the
+sub's range, one bass doing both sub and mid, the snare on 3, hats without a ladder, reverb or width on the low end, a reese
+detuned until it wobbles, fills and a stab melody that never let the loop roll.
+
+Source: research of 2026-12-29: Snoman, Dance Music Manual (5th ed.), Simon Reynolds in The Wire (1997), Noisia's producer Q&A on
+Dogs On Acid (2005), bass tutorials for the sub and reese split. Documented: two-step, long bass notes, sub and reese apart, kick
+trimmed to leave room for the sub, tempo range. Own judgement: ghost snare steps, toms, ride, roll, stab, build order, break and
+drop lengths. Listen: Ed Rush & Nico, "Technology".
 
 More: `bass.md` B15 for long notes under fast drums, `rhythm.md` R3 for the hat ladder and R10 and R11 for broken kicks and fills, `arrangement.md` A7 and A20.
 
 **Book check (Snoman 2025, drum and bass):**
 
-- **The open snare question.** The book puts the main snare of the 2-step on beats two and four of the bar (steps 5 and 13), with
-  ghost snares dancing around it and the kick landing on and off the beat; a good start in the book is a further kick an eighth
-  before the snare on beat four (step 11). In the same passage it once says "first and third", so the text is not consistent with
-  itself, and it also calls the kick and snare rhythm half-time, like dubstep, with the hats and percussion at 170 BPM and above
-  supplying the speed. The card's snare on step 9 is a played choice, not the book's default: offer steps 5 and 13 as the first
-  variant, and say which one you played.
-- Tempo and key: 165 to 185 BPM, often 172 or 175; any scale, with A minor, G minor, F major and G major common; 4/4 almost always.
+- The main snare of the 2-step is on beats two and four (steps 5 and 13), with ghost snares around it and a further kick an eighth
+  before the snare on beat four (step 11). At one point the same passage says "first and third", so the text is not fully consistent.
+- Keys: any scale, with A minor, G minor, F major and G major common; 4/4 almost always. Kick compression about 6:1 to 9:1, the
+  attack set to let the transient through.
 - The drum loop's weight trades with its speed: a more complex drum rhythm makes the music feel faster, so keep the loop plain when
   the tempo is high and let it be busier when the tempo is lower. Busy hats or percussion on top of a plain kick and snare frame is
   the usual answer (the card does this).
@@ -1344,10 +1380,12 @@ hat velocity is written `"[0.5 0.3]*4"`; `"0.5 0.3"` reads as a loud first half 
 More: `harmony.md` for chord loops and voicings, `sequences.md` for top lines and counter lines, `rhythm.md` for the backbeat
 and fills, `arrangement.md` for sections and transitions, `motion.md` for rides between sections.
 
+Studio stock (generated): section "pop" of `studio-stock.md` (graphs, presets, kits, mix target, gaps).
+
 ## G18: Liquid drum and bass
 
 **When:** "liquid", "liquid dnb", "melodic drum and bass", "jazzy dnb", "soulful", "smooth", "rolling", or a drum and bass
-piece that should open up and sound warm instead of dark. Plain "drum and bass" without a colour word is G14 (techstep);
+piece that should open up and sound warm instead of dark. "Drum and bass" is the umbrella (G14 is its dark techstep branch);
 if the human says only "dnb", pick by what was played last and say which of the two you chose.
 
 - Tempo: 172 to 176 BPM, usually 174. Same speed as G14, but it is meant to feel like a roll, not a stomp.
@@ -1357,6 +1395,7 @@ if the human says only "dnb", pick by what was played last and say which of the 
   root. This is the opposite of G14, where a reese carries the key and the chords only colour it.
 - Elements: a two-step break (kick on 1 and on the second half of 3, snare on 2 and 4), ghost snares, soft hats, a rolling
   sine sub, a Rhodes-like chord part, a pad, a little reverb.
+- Weight: the sub owns the bottom, mono and dry; a short kick trimmed low (below about 70 Hz) stays out of its way.
 - Build order: chords first (pad, then Rhodes), then the sub on their roots, then hats, kick and snare. A liquid piece starts
   as a chord piece and the drums arrive late.
 - Instruments that fit (names from the factory presets, check them with `presets_suchen` before you load them; look up the
@@ -1404,8 +1443,8 @@ note("<[g4,c5,eb5] [eb4,ab4,c5] [g4,bb4,eb5] [[f4,bb4,db5] [g4,bb4,db5]] [g4,c5,
 
 **Why it works:** four things separate this from G14.
 
-1. **The snare is on 2 and 4.** The two-step is kick on step 1, snare on step 5, kick on step 11 (the second half of beat 3),
-   snare on step 13. The bar reads at full time and rolls forward, where G14 reads in half time with its snare on beat 3.
+1. **The two-step.** Kick on step 1, snare on step 5, kick on step 11 (the second half of beat 3), snare on step 13, the same
+   frame as G14. The bar reads at full time and rolls forward.
    The second kick on step 11 is what keeps it from being a plain backbeat: it pushes into the snare on 13. The ghost snares
    (bars 4 and 8 only, velocity 0.25 to 0.3) and the hats under 0.65 keep the kit soft; nothing in it is hard. The kick on step 16 in bars 2 and 6 is the
    one pickup into the next one.
@@ -1420,9 +1459,9 @@ note("<[g4,c5,eb5] [eb4,ab4,c5] [g4,bb4,eb5] [[f4,bb4,db5] [g4,bb4,db5]] [g4,c5,
    a kick on step 7, two ghost snares and a bass walking down; bar 8 adds a run of ghost snares and the bass stepping
    up into the next bar one. The other six bars have no ghost snare; add one on step 8 or 15 there if the bar feels bare. There is no snare roll (G14 has one); the only crash is on the first bar of the cycle.
 
-**Against G14:** G14 is dark and carried by a reese in long notes; this card is warm and carried by chords. G14 puts its
-snare on beat 3, this one on 2 and 4 (the variant that G14 names as open; neither is settled by ear here). G14's stab is a
-short block chord, here the chords are held and extended. G14 builds with the bass first; here the pad and the Rhodes come
+**Against G14:** G14 is dark and carried by a reese in long notes; this card is warm and carried by chords. The snare sits on 2
+and 4 in both; the difference is what carries (reese against chords and sub), how hard the hits are and how dense. G14's stab is a
+short block chord, here the chords are held and extended. G14 brings drums and reese in together; here the pad and the Rhodes come
 first. G14's breaks drop the kick and keep the reese; here a break keeps the chords and the sub. The way into G14 from this
 card: keep the tempo and the snare, swap the sub for a reese in long notes and the chords for a sparse stab, and take the
 ninths out.
@@ -1437,7 +1476,7 @@ construction, so take the top off with `erz/<n>/eq/hoch` -3 to -4 rather than pu
 
 **Vary:** a pluck instead of the pad (`pluck-synth` "Pluck Liquid") on the same chords, played on steps 3, 6 and 11 of each
 bar with `.clip(0.3)`; a vibraphone an octave above the Rhodes on the first hit of each bar only; the kick on step 7 in every
-other bar instead of only in bar 4. Move the snare to the G14 position (step 9) if the human wants the half-time reading,
+other bar instead of only in bar 4. Move the snare to step 9 if the human wants half time (G22 in `genres-broken.md`),
 and say that you did.
 
 **Keep it moving:**
@@ -1467,13 +1506,17 @@ curve in the top bands is expected. It is a direction only. `pegel` of the sub a
 than the chords. With the default Surge patches the sub read about 4 dB above the Rhodes (median of `strom/2` -3.5 dB, `strom/3` -7.8 dB, both faders at -6), so lower `erz/2/fader` by about 4 dB first. Listen for whether you can hum the top of the Rhodes line; the sub should move with the chords and not
 against them.
 
-**Pitfall:** a hard reese or a loud snare on this frame: it turns the card back into G14. And a Rhodes that plays only on the
+**Pitfall:** a hard reese or a slamming snare on this frame: it turns the card back into G14. A big long kick or reverb on the sub takes the weight away. And a Rhodes that plays only on the
 kick steps (1 and 11): the bar goes stiff and the roll is gone. Keep the hits on 7 and 12.
 
 **Status:** played at 174 BPM on a test instance, not heard by a human; all blocks sit in F minor. `clip` sets the length of a hit on a live
 stream too, so the pad holds the chord. Pad and Rhodes are two parts on two streams, each with its own graph: the Rhodes on stream 3
 (`keys-electric-piano`), the pad on a free stream such as 5 (`pad-atmosphere`); when the streams are full, `machines.md` N2. The preset
 names come from the factory register; how they sound in this key is not heard.
+
+Source: research of 2026-12-29: Snoman, Dance Music Manual (5th ed.), Noisia's producer Q&A on Dogs On Acid (2005), store listings
+for tempi. Documented: tempo, two-step with the snare on 2 and 4, chords and a clean sub as the carriers, a dry mono low end. Own
+judgement: the voicings, the sub figure, the ghost snares, the build and break plan. Listen: High Contrast, "Racing Green".
 
 More: `harmony.md` H20 for four- and five-note chords that rotate, `bass.md` B15 for long notes under fast drums and B16 for kick and bass on separate steps, `rhythm.md` R3 for the hat ladder and R10 and R11 for broken kicks and fills, `sound.md` K25 for graph choices, `arrangement.md` A7 and A22.
 
@@ -1485,10 +1528,13 @@ Studio stock (generated): section "drum and bass" of `studio-stock.md` (graphs, 
 bass figure with swagger, a loud open hat on the offbeat, short percussion, little harmony.
 
 - Tempo: usually 122 to 128 BPM, most often 126.
-- Key: minor, almost always; few notes. The card is in G minor, root G1.
+- Key: mostly minor, but major occurs; often just a bass root and no cadence. The card is in G minor, root G1.
 - Tonal centre: the bass figure with the kick. The stab colours it and may stay away for long stretches.
-- Elements: a short tuned kick, clap on 2 and 4, open hat on the offbeat, quiet 16th hats, a rim or clave accent, conga or
-  bongo, shaker, a syncopated mid bass, a dry chord or organ stab, and often a short vocal chop as the hook.
+- Elements: a tuned kick (a short 909 kind, or a long bass tail with the sub kept apart), clap with snare on 2 and 4, open hat
+  on the offbeat, quiet 16th hats, rim or clave, conga or tom, shaker, a syncopated mid bass, a dry stab, often a vocal chop.
+- Weight: kick body near 50 to 65 Hz (a starting value of our own) plus a mid layer for the snap, saturation or clipping in small
+  stages, glue on the drum bus (about 2 dB), the bass ducked hard by the kick, toms and congas filling the middle. One book also
+  compresses the bass itself for growl (5:1, 5 to 7 dB of gain reduction).
 
 **Play:**
 
@@ -1544,9 +1590,9 @@ ends before the next one; the bass notes keep their length, which is where the s
   one note following the conga.
 - Peak time with a vocal hook: one short vocal chop played as a rhythm instrument, repeated and pitched, cut below the low
   mids; cut it from a recording with `sampler` (skill `djk-production`), then a riser into the drop.
-- Swing: kick straight. The blocks carry 55 percent on hats, rim, conga and bass as `.swingBy(0.1, 8)` (0 is straight, 0.24
-  is 62 percent; the textbook 60 to 70 is the upper edge). Swing a clip with `noten_quantisieren {clip_id, raster: "1/16",
-  swing: 55, noten_ids: [...]}` only when its pattern has none (`rhythm.md` R20, R21).
+- Swing: kick straight; hats, rim, conga and bass at 55 to 65 percent (books name 60 to 70 for house). The blocks use the low
+  end, 55, as `.swingBy(0.1, 8)` (0 is straight, 0.24 is 62 percent). Swing a clip with
+  `noten_quantisieren {clip_id, raster: "1/16", swing: 55, noten_ids: [...]}` only when its pattern has none (`rhythm.md` R20, R21).
 
 **Keep it moving:**
 
@@ -1556,10 +1602,9 @@ ends before the next one; the bass notes keep their length, which is where the s
 - Long ride: the bass filter or its drive in small steps with `geraet_param_setzen`; a send to a delay on the last stab of
   every eight bars. See `motion.md`.
 
-**Build and break:** three or four sections, one or two breaks of 16 bars, a change every 8 to 16 bars. Start with kick,
-offbeat hat and rim for 16 bars; let the bass in high-passed first and open it later; bring clap, conga and stab in one by
-one, not all at bar 17. In a break take kick and bass out, keep noise or percussion with a filter opening, and bring the new
-part there; before the drop a fill of one bar.
+**Build and break:** the groove never stops; a change every 8 to 16 bars, one layer at a time, not all at bar 17. Start with
+kick, offbeat hat and rim; let the bass in high-passed and open it later. If a break is needed, at most 8 bars (a starting value of our own), the kick stays,
+percussion and filtered bass carry it; low-cut the mix briefly so the return hits, then a fill of one bar.
 
 **Check:** `jam {}` shows `periode_takte: 8`. Read the bass onsets in the text: none on steps 1, 5, 9, 13. `mischung` with
 `ziel` `house` is only the nearest curve: tech house reads clearly under in `sub` and over in `luft` against it (the measured
@@ -1570,10 +1615,12 @@ finished track: about -9 to -7 LUFS integrated. Listen: does the body move befor
 
 **Pitfall:** notes cut too short and a line made by rule: the first tech house bass built in this studio was turned down as
 mechanical until real lengths, syncopation and small timing shifts came in. A held sub root under a moving mid bass sounded out
-of tune. And too much at once from bar 17: stagger the entries.
+of tune. Soft imitations have a thin kick, an unducked bass, one loop with everything equally loud, a 16-bar drop-out, pads or a
+big vocal, or swing on the kick.
 
-Source: The Secrets of House Music Production (2015), Snoman, Dance Music Manual (percussion short, house arrangement),
-practice notes and measurements of library tracks and two reference tracks (2026-12-22); the patterns are not judged by ear yet.
+Source: The Secrets of House Music Production (2015), Snoman, Dance Music Manual, Attack Magazine, Sound on Sound and Roland on
+the history (checked 2026-12-29). The level relations are own measurements of library tracks and two reference tracks
+(2026-12-22); the patterns are own judgement and not judged by ear yet.
 
 More: `bass.md` B3 and B16 for rolling bass and kick and bass on separate steps, `rhythm.md` R18 to R22 for the late
 backbeat, note length and swing, `arrangement.md` A21 and A22.

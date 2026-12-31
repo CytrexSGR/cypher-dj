@@ -1,0 +1,381 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "synth-brass-section"
+ },
+ "title": "Brass Section",
+ "akzent": "orange",
+ "pages": [
+  {
+   "id": "main",
+   "title": "Brass Section",
+   "all": true
+  }
+ ],
+ "layout": {
+  "rows": [
+   [
+    "phrase",
+    "breath"
+   ],
+   [
+    "tone",
+    "ends"
+   ],
+   [
+    "people",
+    "output"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "phrase",
+   "title": "PHRASING",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c1",
+     "type": "knob",
+     "label": "Scoop",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.275,
+     "unit": "ct"
+    },
+    {
+     "id": "c2",
+     "type": "knob",
+     "label": "Cry",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.4,
+     "unit": "ct"
+    },
+    {
+     "id": "c3",
+     "type": "knob",
+     "label": "Vibrato",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.366667,
+     "unit": "ct"
+    },
+    {
+     "id": "c24",
+     "type": "knob",
+     "label": "Vib Wait",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "x"
+    },
+    {
+     "id": "t_phr",
+     "type": "label",
+     "span": 4,
+     "text": "Scoop pulls every note up from below, Cry bends only the very hard ones further. Vibrato comes in late on held notes."
+    }
+   ]
+  },
+  {
+   "id": "breath",
+   "title": "BREATH",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c7",
+     "type": "knob",
+     "label": "Attack",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "raw",
+     "default": 0.450704,
+     "unit": "x100 s"
+    },
+    {
+     "id": "c8",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "raw",
+     "default": 0.36833,
+     "unit": "x10 s"
+    },
+    {
+     "id": "c9",
+     "type": "knob",
+     "label": "Swell",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.35
+    },
+    {
+     "id": "c16",
+     "type": "knob",
+     "label": "Tongue",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "t_br",
+     "type": "label",
+     "span": 4,
+     "text": "Long notes swell and open up, short ones stay soft. Tongue gives stabs."
+    }
+   ]
+  },
+  {
+   "id": "tone",
+   "title": "HORN",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c4",
+     "type": "knob",
+     "label": "Brightness",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "hz",
+     "default": 0.59241
+    },
+    {
+     "id": "c6",
+     "type": "knob",
+     "label": "Body",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "hz",
+     "default": 0.624823
+    },
+    {
+     "id": "c5",
+     "type": "knob",
+     "label": "Breath",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.25
+    },
+    {
+     "id": "c10",
+     "type": "knob",
+     "label": "Edge",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.442114,
+     "einheitlos": true
+    },
+    {
+     "id": "c27",
+     "type": "knob",
+     "label": "Bite",
+     "bind": {
+      "param": "k27"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c17",
+     "type": "knob",
+     "label": "Blat",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "st"
+    },
+    {
+     "id": "c21",
+     "type": "knob",
+     "label": "Mute",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "ends",
+   "title": "NOTE ENDS",
+   "cols": 3,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c20",
+     "type": "knob",
+     "label": "Slide",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "ms"
+    },
+    {
+     "id": "c18",
+     "type": "knob",
+     "label": "Droop",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "ct"
+    },
+    {
+     "id": "c19",
+     "type": "knob",
+     "label": "Fall Off",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "ct"
+    }
+   ]
+  },
+  {
+   "id": "people",
+   "title": "PLAYERS",
+   "cols": 3,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c15",
+     "type": "knob",
+     "label": "Player",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "einheitlos": true
+    },
+    {
+     "id": "c12",
+     "type": "knob",
+     "label": "Player drift",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c22",
+     "type": "knob",
+     "label": "Human",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c23",
+     "type": "knob",
+     "label": "Lag",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "ms"
+    },
+    {
+     "id": "c25",
+     "type": "knob",
+     "label": "Stage",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c26",
+     "type": "knob",
+     "label": "Blend",
+     "bind": {
+      "param": "k26"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "st"
+    }
+   ]
+  },
+  {
+   "id": "output",
+   "title": "OUTPUT",
+   "cols": 3,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c14",
+     "type": "knob",
+     "label": "Octave",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "c11",
+     "type": "knob",
+     "label": "Fine",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "c13",
+     "type": "knob",
+     "label": "Volume",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "raw",
+     "default": 0.380556,
+     "unit": "dB"
+    }
+   ]
+  }
+ ]
+}

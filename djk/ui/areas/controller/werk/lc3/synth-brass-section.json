@@ -1,0 +1,10 @@
+{"schema":1,"name":"synth-brass-section","modell":"lc3","art":"instrument","graph":"synth-brass-section",
+"eintraege":[{"regler":"Enc 1","knopf":1},{"regler":"Enc 2","knopf":2},{"regler":"Enc 3","knopf":3},{"regler":"Enc 4","knopf":24},{"regler":"Enc 5","knopf":7},{"regler":"Enc 6","knopf":8},{"regler":"Enc 7","knopf":9},{"regler":"Enc 8","knopf":16},{"regler":"Enc 9","knopf":4},{"regler":"Enc 10","knopf":6},{"regler":"Enc 11","knopf":5},{"regler":"Enc 12","knopf":10},{"regler":"Enc 13","knopf":27},{"regler":"Enc 14","knopf":17},{"regler":"Enc 15","knopf":21}],
+"seiten":{"main":[{"regler":"Enc 1","knopf":1},{"regler":"Enc 2","knopf":2},{"regler":"Enc 3","knopf":3},{"regler":"Enc 4","knopf":24},{"regler":"Enc 5","knopf":7},{"regler":"Enc 6","knopf":8},{"regler":"Enc 7","knopf":9},{"regler":"Enc 8","knopf":16},{"regler":"Enc 9","knopf":4},{"regler":"Enc 10","knopf":6},{"regler":"Enc 11","knopf":5},{"regler":"Enc 12","knopf":10},{"regler":"Enc 13","knopf":27},{"regler":"Enc 14","knopf":17},{"regler":"Enc 15","knopf":21}]},
+"programme":[
+{"name":"PHRASING \u00b7 BREATH \u00b7 HORN","seite":"main",
+"eintraege":[{"regler":"Enc 1","knopf":1},{"regler":"Enc 2","knopf":2},{"regler":"Enc 3","knopf":3},{"regler":"Enc 4","knopf":24},{"regler":"Enc 5","knopf":7},{"regler":"Enc 6","knopf":8},{"regler":"Enc 7","knopf":9},{"regler":"Enc 8","knopf":16},{"regler":"Enc 9","knopf":4},{"regler":"Enc 10","knopf":6},{"regler":"Enc 11","knopf":5},{"regler":"Enc 12","knopf":10},{"regler":"Enc 13","knopf":27},{"regler":"Enc 14","knopf":17},{"regler":"Enc 15","knopf":21}]},
+{"name":"NOTE ENDS \u00b7 PLAYERS","seite":"main",
+"eintraege":[{"regler":"Enc 1","knopf":20},{"regler":"Enc 2","knopf":18},{"regler":"Enc 3","knopf":19},{"regler":"Enc 9","knopf":15},{"regler":"Enc 10","knopf":12},{"regler":"Enc 11","knopf":22},{"regler":"Enc 12","knopf":23},{"regler":"Enc 13","knopf":25},{"regler":"Enc 14","knopf":26}]},
+{"name":"OUTPUT","seite":"main",
+"eintraege":[{"regler":"Enc 1","knopf":14},{"regler":"Enc 2","knopf":11},{"regler":"Enc 3","knopf":13}]}]}

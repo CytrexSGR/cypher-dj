@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "name": "Open Road Chords",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-backline",
+  "werte": {
+    "knob1": 0.835,
+    "knob2": 0.18,
+    "knob3": 0.65,
+    "knob4": 0.3333,
+    "knob5": 0.2,
+    "knob6": 0,
+    "knob7": 0.3,
+    "knob8": 0,
+    "knob9": 0.4517,
+    "knob10": 0.5021,
+    "knob11": 0.5754,
+    "knob12": 0,
+    "knob13": 0.5,
+    "knob14": 0.5,
+    "knob15": 0,
+    "knob16": 1,
+    "knob17": 0.36,
+    "knob18": 0.2889,
+    "knob19": 0.5,
+    "knob20": 0.5833,
+    "knob21": 0.25,
+    "knob22": 0.4,
+    "knob23": 0.6667,
+    "knob24": 0,
+    "knob25": 0,
+    "knob26": 0,
+    "knob27": 0.5114,
+    "knob28": 0,
+    "knob29": 0,
+    "knob30": 0.3875,
+    "knob31": 0,
+    "knob32": 0,
+    "knob33": 0,
+    "knob34": 0.3924,
+    "knob35": 0.5,
+    "knob36": 0,
+    "knob37": 0,
+    "knob38": 0.705,
+    "knob39": 0,
+    "knob40": 0.6614,
+    "knob41": 0,
+    "knob42": 0
+  },
+  "beschreibung": {
+    "art": "pluck",
+    "unterart": "string",
+    "charakter": [
+      "bright",
+      "thick"
+    ],
+    "genre": [
+      "rock"
+    ],
+    "einsatz": [
+      "drop",
+      "build"
+    ],
+    "energie": 4,
+    "text": "Ringing open-chord hard rock guitar: full six-string E, A and B shapes, held half a bar."
+  },
+  "tags": [
+    "synth-backline",
+    "hard rock",
+    "riff",
+    "open chord"
+  ],
+  "notiz": "Made on synth-backline. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

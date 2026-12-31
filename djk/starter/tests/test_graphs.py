@@ -127,6 +127,7 @@ def test_cli_ohne_cargo_gibt_4_und_graphen_stehen(tmp_path, isoliert):
     leer = tmp_path / "leere-vcsl"   # a local VCSL copy without files: the acoustic step fails at once, no download in a test
     leer.mkdir()
     env["CYPHERDJ_VCSL"] = str(leer)
+    env["CYPHERDJ_DRUMS"] = str(leer)   # the same for the recorded drum kit
     assert not any(Path(d, "cargo").exists() for d in env["PATH"].split(":"))
     r = subprocess.run([str(DJK / "start" / "djk-starter"), "--nur", "graphen"], env=env, capture_output=True,
                        text=True)
@@ -137,6 +138,7 @@ def test_cli_ohne_cargo_gibt_4_und_graphen_stehen(tmp_path, isoliert):
     assert len(list(ordner.glob("*.json"))) == GRAPHS
     assert "installed drums-909" in r.stdout
     assert "acoustic keys skipped" in r.stderr
+    assert "recorded drum kit skipped" in r.stderr
 
 
 def test_cli_aufruf_fehler_gibt_2(isoliert):
@@ -265,7 +267,10 @@ def test_stufe_graphen_geht_ohne_vcsl_weiter(tmp_path, monkeypatch, capsys):
     def offline(ziel):
         raise WerkzeugFehlt("vcsl", "acoustic keys skipped: offline")
     monkeypatch.setattr(graphen, "installiere_vcsl", offline)
+    drums = []
+    monkeypatch.setattr(graphen, "installiere_drums", lambda ziel: drums.append(ziel) or [])
     assert cli.stufe_graphen() == 4
+    assert drums == [graphen.graphen_ordner()]   # the missing keys do not stop the drum kit
     assert "acoustic keys skipped: offline" in capsys.readouterr().err
     assert len(list(graphen.graphen_ordner().glob("*.json"))) == GRAPHS   # the graphs are in place
 
@@ -278,3 +283,27 @@ def test_vcsl_manifest_nennt_quellen_und_hashes():
         assert re.fullmatch(r"[0-9a-f]{64}", v["sha256"]), name
         assert v["bytes"] == v["frames"] * 8 and len(v["sources"]) == v["zones"], name
         assert all(re.fullmatch(r"[0-9a-f]{64}", q["sha256"]) and q["path"].endswith(".wav") for q in v["sources"]), name
+
+
+# ---- recorded drum kit: the same mechanism as the acoustic keys
+
+def test_drums_pack_and_graph_are_installed_together_and_only_once(tmp_path):
+    packs = {"drums-a": b"aaaa"}
+    manifest = _manifest(tmp_path, packs)
+    demos = tmp_path / "demos"
+    demos.mkdir()
+    (demos / "drums-a.json").write_text('{"new":1}')
+    ziel = tmp_path / "bk"
+    ziel.mkdir()
+    (ziel / "drums-a.json").write_text('{"old":1}')
+    assert graphen.installiere_drums(ziel, manifest, lambda: _Bauer(packs), graphen_quelle=demos) == ["drums-a.f32"]
+    assert (ziel / "samples" / "drums-a.f32").read_bytes() == b"aaaa"
+    assert json.loads((ziel / "drums-a.json").read_text()) == {"new": 1}
+    assert graphen.installiere_drums(ziel, manifest, lambda: pytest.fail("builder loaded"), graphen_quelle=demos) == []
+
+
+def test_drums_failure_is_a_skipped_step_with_its_reason(tmp_path):
+    from starter.tools import WerkzeugFehlt
+    manifest = _manifest(tmp_path, {"drums-a": b"aaaa"})
+    with pytest.raises(WerkzeugFehlt, match="recorded drum kit skipped: cannot reach"):
+        graphen.installiere_drums(tmp_path / "bk", manifest, lambda: _Bauer({}, fehler="cannot reach raw.githubusercontent.com"))

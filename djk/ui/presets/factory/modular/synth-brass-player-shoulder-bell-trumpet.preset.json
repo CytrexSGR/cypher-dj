@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "name": "Shoulder Bell Trumpet",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-brass-player",
+  "werte": {
+    "knob1": 0.35,
+    "knob2": 0.275,
+    "knob3": 0.3,
+    "knob4": 0.677,
+    "knob5": 0.25,
+    "knob6": 0.6863,
+    "knob7": 0.415,
+    "knob8": 0.3683,
+    "knob9": 0.2,
+    "knob10": 0.4421,
+    "knob11": 0.4,
+    "knob12": 0.5,
+    "knob13": 0.3327,
+    "knob14": 0.5,
+    "knob15": 0.1429,
+    "knob16": 0,
+    "knob17": 0,
+    "knob18": 0,
+    "knob19": 0,
+    "knob20": 0,
+    "knob21": 0,
+    "knob22": 0,
+    "knob23": 0,
+    "knob24": 0,
+    "knob25": 0,
+    "knob26": 0,
+    "knob27": 0
+  },
+  "beschreibung": {
+    "art": "lead",
+    "unterart": "mono",
+    "charakter": [
+      "warm",
+      "bright",
+      "mono"
+    ],
+    "genre": [
+      "reggae",
+      "dancehall",
+      "disco",
+      "jazz",
+      "ska"
+    ],
+    "einsatz": [
+      "drop",
+      "breakdown"
+    ],
+    "energie": 3,
+    "text": "Second trumpet: play a third under the lead on its own channel, a few ms late and softer; G2 to E4."
+  },
+  "tags": [
+    "synth-brass-player",
+    "trumpet",
+    "dancehall",
+    "section",
+    "funk",
+    "brass"
+  ],
+  "notiz": "Brass Player, second trumpet (player 2): a setting liked in live play, identical to it except Volume, lowered to the library level. Attack is slow on purpose, so lines swell. Playing: hold notes, short notes barely sound.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

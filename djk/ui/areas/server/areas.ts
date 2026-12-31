@@ -90,6 +90,7 @@ import { cdjBereich } from '../cdj/area.ts';
 import { cdjQuellenFabrik } from '../cdj/sources.ts';
 import { registerOrdner as cdjRegisterOrdner } from '../../../cdj/assignment.ts';
 import { sendungBereich } from '../sendung/area.ts';
+import { stageArea } from '../stage/area.ts';
 import { konfigOrdner, shmSendung } from '../../../sendung/paths_sendung.ts';
 import { liveBereich } from '../live/export.ts';
 import { deckStemsBereich, StemJobs, stemsJobCommand } from '../live/deck_stems.ts';
@@ -260,6 +261,7 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
       bausteine: ladeBausteine(path.join(REPO, 'djk', 'config', 'bausteine.json')), fuehreAus: echteAusfuehrung, klingt: () => this.klingt(), instanz: inst, djk: path.join(REPO, 'djk'),
     }), { port: () => this.opt.port }));
   }
+  this.router.melde(stageArea(this.bereichKontext(), { port: () => this.opt.port }));   // /stage: the optional add-on cypher-vision
   this.router.melde(katalogBereich(this.bereichKontext(), this.katalogJob));   // /bibliothek/bauen, /bibliothek/stand, /bibliothek/midi
   this.einsammler = new Einsammler({ wechselplatte: (p) => this.quellen.wechselplatte(p), frei: () => this.proj.sitzung.lage.arr !== null && this.proj.sitzung.lage.arr.status === 0 && !this.proj.sitzung.lage.djLaeuft(),   // the page's own question: deck, loop box, stream
     log: (z) => opt.log?.(z) });

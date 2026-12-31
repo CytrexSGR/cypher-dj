@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the Hermes profile "music" for this Cypher DJ checkout.
-# It puts the profile files and the nine studio skills into one folder, hands that folder to
+# It puts the profile files and the ten studio skills into one folder, hands that folder to
 # `hermes profile install`, and writes the path of this checkout into the profile's .env.
 #
 #   hermes/install.sh            install as profile "music"
@@ -35,18 +35,18 @@ notizen="$bau.notizen"
 trap 'rc=$?; rm -rf "$bau"; if [ "$rc" -ne 0 ] && [ -d "$notizen" ]; then echo "The install stopped: your own notes are kept in $notizen" >&2; fi' EXIT
 cp -r "$hier/music/." "$bau/"
 mkdir -p "$bau/skills"
-for s in djk-live djk-jam djk-production track-analysis djk-craft djk-measure djk-set djk-release session-to-track; do cp -r "$skills/$s" "$bau/skills/"; done
+for s in djk-live djk-jam djk-production track-analysis djk-craft djk-measure djk-set djk-release djk-stage session-to-track; do cp -r "$skills/$s" "$bau/skills/"; done
 
 profil="${HERMES_HOME:-$HOME/.hermes}/profiles/$name"
 
-# The helper (node, already required) works on the nine skill folders only: what Hermes replaces whole.
+# The helper (node, already required) works on the ten skill folders only: what Hermes replaces whole.
 # `retten` copies local changes of the installed skills aside; `merken` writes the manifest of what was installed.
 helfer='
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 const [modus, live, neu, ziel] = process.argv.slice(1);
-const SKILLS = ["djk-live", "djk-jam", "djk-production", "track-analysis", "djk-craft", "djk-measure", "djk-set", "djk-release", "session-to-track"];
+const SKILLS = ["djk-live", "djk-jam", "djk-production", "track-analysis", "djk-craft", "djk-measure", "djk-set", "djk-release", "djk-stage", "session-to-track"];
 const MANIFEST = ".djk-installed.json";
 const NOTIZEN = "references/own-notes.md";
 const notizDatei = (s) => s + "/" + NOTIZEN;
@@ -150,9 +150,20 @@ touch "$env_datei"
 echo "CYPHER_DJ_HOME=$wurzel" >> "$env_datei.neu"
 chmod 600 "$env_datei.neu"
 mv "$env_datei.neu" "$env_datei"
+# Hermes keeps the tool list of the studio in a file and shows it to the model without asking the studio again: after an update a new
+# tool would stay unknown. The entry is taken out here, the next start of the profile reads the list anew.
+node --input-type=module -e '
+import fs from "node:fs";
+const f = process.argv[1];
+try {
+  const all = JSON.parse(fs.readFileSync(f, "utf8"));
+  if ("djk-hand" in all) { delete all["djk-hand"]; fs.writeFileSync(f, JSON.stringify(all)); }
+} catch { /* no list yet, or one Hermes writes anew by itself */ }
+' "$profil/cache/mcp_schema_cache.json"
 
 echo
 echo "Profile '$name' is installed and points at $wurzel."
 [ -d "$wurzel/djk/hand/node_modules" ] || echo "Note: djk/hand has no node_modules yet. Run (cd $wurzel/djk/hand && npm ci) first, see INSTALL.md."
 echo "Next: choose a model with   hermes -p $name setup"
 echo "Then start the studio and   hermes -p $name chat"
+echo "Does Hermes run as a service (hermes gateway)? Restart it once after an update: it holds the old tools in memory."

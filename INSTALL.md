@@ -411,6 +411,8 @@ and reported as `kept`. Steps:
   harpsichord, pipe organ, vibraphone). The key packs are cut from the CC0 Versilian Community Sample Library: the first run downloads the
   source notes (set `CYPHERDJ_VCSL` to a local copy instead), checks them against a sha256 and builds the packs on your machine. When that
   fails, for example offline, the starter reports it, skips the acoustic keys and goes on; the next run tries again.
+  The recorded rock kit (`drums-loft`) is built the same way from the CC0 recordings of Big Rusty Drums (about 47 MB of source hits; set
+  `CYPHERDJ_DRUMS` to a local copy instead). It fails on its own: without it only that kit is missing.
 - `kits`: the drum kits `starter` (909 style), `starter-808` and `gm` (a copy of `starter`, written only if you have
   neither `gm` nor `techno`) go into the kit folder (`~/.config/cypherdj/kits/`, a link to `~/cypherdj/werke/kits/`).
 - `loops`: three loops go into `~/.config/cypherdj/loops/` (a link to `~/cypherdj/werke/loops/`), and one loop of every factory
@@ -550,6 +552,17 @@ To let an AI agent play along, register the MCP server from `djk/hand/` with you
 `djk/hand/AUFRUF.md`.
 
 After the start, [First steps](docs/first-steps.md) walks through the demo, a first mix and a first project in about fifteen minutes.
+
+## 12. Stage (optional)
+
+cypher-vision is a visual stage for the studio: it draws moving pictures from what is playing, for a projector or a stream.
+It is a separate program with its own repository and its own `install.sh`. cypher-dj is complete without it: it does not depend
+on it and downloads nothing for it. The package only names it under `Suggests`.
+
+Get it from [CytrexSGR/cypher-vision](https://github.com/CytrexSGR/cypher-vision) and run its `install.sh`, which puts the command
+`cypher-vision` into `~/.local/bin`. The settings page of the studio then offers, under "Stage (optional)", START, a link to open
+it and STOP. An agent can start it too and choose what it shows (tool `stage`, skill `djk-stage`). What it reads from the studio is
+described in [Stage interface](docs/stage-interface.md).
 
 ## Controllers
 

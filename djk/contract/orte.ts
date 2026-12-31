@@ -11,8 +11,13 @@ const WURZEL = path.resolve(import.meta.dirname, '../..');   // this file is djk
 
 const istOrdner = (p: string): boolean => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 
-/** Folder that holds packages/: parent of STRUDEL_PAKETE (wins, as before), else CYPHERDJ_STRUDEL (must exist), else <root>/strudel when present, else ~/strudel. */
-export function strudelOrdner(): string {
+// The folder goes into node --permission --allow-fs-read. Node checks the real path of a file, so a linked folder (moved, with a link left behind) has to be
+// named by its target, else every pattern check and every erzeuger fails with ERR_ACCESS_DENIED. A path that does not exist stays as it is.
+const echt = (p: string): string => { try { return fs.realpathSync(p); } catch { return p; } };
+
+/** Folder that holds packages/, links resolved: parent of STRUDEL_PAKETE (wins, as before), else CYPHERDJ_STRUDEL (must exist), else <root>/strudel when present, else ~/strudel. */
+export function strudelOrdner(): string { return echt(strudelOrt()); }
+function strudelOrt(): string {
   if (process.env.STRUDEL_PAKETE) return path.dirname(process.env.STRUDEL_PAKETE);
   const wahl = process.env.CYPHERDJ_STRUDEL;
   if (wahl) {

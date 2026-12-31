@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "name": "Tight Booth Chop",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "vcsl-grand-piano",
+  "werte": {
+    "knob1": 0,
+    "knob2": 0.1541
+  },
+  "beschreibung": {
+    "art": "keys",
+    "unterart": "piano",
+    "charakter": [
+      "tight",
+      "warm",
+      "dry"
+    ],
+    "genre": [
+      "reggae",
+      "dub"
+    ],
+    "einsatz": [
+      "drop",
+      "breakdown"
+    ],
+    "energie": 3,
+    "text": "Sampled grand, top closed and release cut: clipped offbeat triads locked to the hat, mute it in and out for dub."
+  },
+  "tags": [
+    "vcsl-grand-piano",
+    "rockers",
+    "steppers",
+    "dub",
+    "skank",
+    "piano"
+  ],
+  "notiz": "Grand samples with the shortest release and Tone 2200 Hz. The samples are uneven: at full velocity notes 54 to 58 die in 35 to 70 ms, 59 and up in about 105 ms, with 3 to 4 dB level steps at 53/54 and 66/67. Nearest factory preset: Grand Piano House Stab (4.0 dB per band). Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

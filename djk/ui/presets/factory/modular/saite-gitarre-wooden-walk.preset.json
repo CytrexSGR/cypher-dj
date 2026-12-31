@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "name": "Wooden Walk",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "saite-gitarre",
+  "werte": {
+    "knob1": 0.4195,
+    "knob2": 0.88,
+    "knob3": 0.12,
+    "knob4": 0.6087,
+    "knob5": 0.5,
+    "knob6": 0.1274
+  },
+  "beschreibung": {
+    "art": "bass",
+    "unterart": "pluck",
+    "charakter": [
+      "warm",
+      "punchy",
+      "mono",
+      "dry"
+    ],
+    "genre": [
+      "ska",
+      "reggae"
+    ],
+    "einsatz": [
+      "drop",
+      "intro"
+    ],
+    "energie": 3,
+    "text": "Plucked wooden upright for ska, walking quarters on one, three, five and six; loads about 7 dB low, turn the channel up."
+  },
+  "tags": [
+    "saite-gitarre",
+    "ska",
+    "bass",
+    "upright"
+  ],
+  "notiz": "saite-gitarre with body 0.5, damped; more body made single notes jump out (about 4 dB spread left from midi 26 to 52). In the ska walk the attack is a few ms, a real upright takes 15-35 ms. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

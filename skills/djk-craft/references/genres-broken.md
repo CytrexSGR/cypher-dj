@@ -14,14 +14,20 @@ plus 64 plays that slice backwards. The maps below say which slice holds which h
 **When:** "jungle", "chopped break", "ragga", "rewind", or a drum and bass wish that should sound cut up and less like a
 machine.
 
-- Tempo: 160 to 170 BPM. The studio's jungle breaks are made at 170 (`Chop Yard`) and 165 (`Rim Talk`).
+- Tempo: 160 to 170 BPM. Records of the 1990s sit at about 150 to 170, mostly 160 to 165; 170 is the later convention. The
+  studio's jungle breaks are made at 170 (`Chop Yard`) and 165 (`Rim Talk`).
 - Swing: the breaks carry their own lean (ghosts late), so play them in order and add none to them. A programmed layer over
-  them on a kit stream may lean its sixteenths with `.swingBy(0.08, 8)`; no `shuffle` on a break track.
-- Key: minor, F or G. One chord, a stab or a pad; a second chord is already a lot.
+  them on a kit stream may lean its sixteenths with `.swingBy(0.08, 8)` (a starting value of our own); no `shuffle` on a
+  break track.
+- Key: minor, F or G, one chord (our own studio choice; no source fixes a key). A second chord is already a lot.
 - Tonal centre: the sub. It walks at half speed (the feel of 85), long notes, few of them.
 - What moves the body: two speeds at once. The snare chatters at 170 and the bass strolls; the backbeat stays findable while
   everything around it moves.
-- Elements: one break and a second version of it as the answer, a sub, one stab or pad, one siren or shot, nothing else.
+- Elements: one break and a second version of it as the answer, a sub, one stab or pad, one siren or shot, nothing else
+  (our own set).
+- Where the weight comes from: the low end is split. The sub is its own clean mono layer at about 30 to 60 Hz, in long
+  notes, without reverb; the break's kick stays above it (cut its bottom up to about 60 to 80 Hz if the two fight). Both
+  numbers come from neuro production and are carried over by us. Movement comes from the break, not from a busy bass.
 - The element that carries the track: the break. The bass holds the floor, the break tells the story.
 
 **Play:** set the box up once, then write patterns.
@@ -166,7 +172,13 @@ still clap on 2 and 4 after eight bars of cuts? If not, restore one straight bar
 
 **Pitfall:** cutting every bar. A break that never plays straight is not heard as cut, only as noise. A sub in sixteenths
 under a busy break. A break at a tempo far under its own without Repitch: a hole after every slice (`k6`: 0.5 is as recorded,
-the formula is 0.5 + log2(studio tempo / break tempo) / 4).
+the formula is 0.5 + log2(studio tempo / break tempo) / 4). The soft imitation: a programmed drum machine in place of the cut
+original break, reverb or width on the low end, a fat kick under everything, loudness bought with level instead of a range for
+each part.
+
+Source: research of 2026-12-29 (a dance music production book with a drum and bass chapter, 2025; a producer question and
+answer from 2005; music journalism of 1997 to 2021; platform tempo values). To listen to: "Valley of the Shadows" (Origin Unknown, 1993). The step
+patterns, levels, key and the 32-bar plan are own judgement.
 
 More: `rhythm.md` R11 and R27, `bass.md` B15, `arrangement.md` A9 and A10. Break tracks: skill `djk-live`, `groovebox.md`.
 
@@ -174,15 +186,22 @@ Studio stock (generated): section "jungle" of `studio-stock.md` (graphs, presets
 
 ## G21: Dark rollers and techstep at 170
 
-**When:** "roller", "dark", "techstep", "reese pressure", "darker and minimal" at drum and bass speed. G14 in `genres.md` has
-the stream patterns and the note on where the snare sits.
+**When:** "roller", "dark", "techstep", "reese pressure", "darker and minimal" at drum and bass speed. "Roller" names a way
+of building a track (an unbroken loop, long bass notes, late changes), not a subgenre; the genre here is techstep and its
+descendant neuro. G14 in `genres.md` has stream patterns. In this card the snare is on 2 and 4 (steps 5 and 13).
 
-- Tempo: 170 to 174 BPM; the studio's two techstep sources are made at 172.
-- Swing: none. Kick, snare and hats on the grid; only the ghosts may lean (`shuffle 52` on the ghost track at most).
-- Key: minor with the flat second (E phrygian: F against E). The studio's boxes use it.
+- Tempo: 170 to 174 BPM (the genre at large runs 165 to 185); the studio's two techstep sources are made at 172.
+- Swing: none. Kick, snare and hats on the grid; only the ghosts may lean (`shuffle 52` on the ghost track at most, our own
+  value; a production book swings the percussion other than the kick).
+- Key: minor. The studio's boxes use the flat second (E phrygian: F against E), our own choice; no source names a scale.
 - Tonal centre: the reese over a mono sub, one figure of two or three notes that stays.
 - What moves the body: the snare on 2 and 4 that never fails, and a bass whose tone moves while its notes do not.
 - Elements: programmed kick and snare, one break on top for the grain, sub, reese, one metallic hit, one dry stab at most.
+- Where the weight comes from: one range per part. Sub: a clean mono layer of its own, about 30 to 60 Hz (up to 70), no
+  reverb. Kick: 60 to 100 Hz, its own bottom cut up to 60 to 80 Hz. Reese (two or more detuned saws) from about 100 Hz up.
+  The snare on 2 and 4 is the loudest element, every 690 ms at 174. Bass in long notes; it moves by filter and pitch, not by
+  sixteenths. The 2005 producers more often group kick and sub under a limiter on bass or master than duck the sub from the
+  kick.
 - The element that carries the track: the reese. Its filter is the story (G4 does the same with acid).
 
 **Play:** the box `breaks-roller-172` or `techstep-172` is a full set (`maschine {aktion: "modul", platz: 6, werk:
@@ -270,10 +289,11 @@ n("<[~ 0@3 0@4 ~@4 0@2 1@2] [~ 0@3 0@4 ~@4 0@2 2@2] [~ 0@3 0@4 ~@4 0@2 1@2] [~ 0
 **Why it works:** kick on 1 and 11 is the two-step: the kick before the second snare is pushed to the eighth before it, and
 that push is the roll. Break and programmed kit hit the same backbeat, so the break adds grain without moving the weight. Sub
 and reese share the notes but not the register: the sub is mono and below about 100 Hz, the reese is high passed at
-145 Hz (the `kanal` call on track 4; on a stream `regler erz/2/eq/tief` down), so the kick owns the floor on its steps.
+145 Hz (the `kanal` call on track 4, a value of our own; teaching sources split near 100 Hz; on a stream `regler
+erz/2/eq/tief` down), so the kick owns the floor on its steps.
 The box writes notes one octave under the names a stream uses: `e1` in a pattern is E2 in Strudel.
 
-**Break editing with slices:** this music edits less than jungle. One cut every eight bars: the metal hit twice (`d-2 d-2`),
+**Break editing with slices:** this music edits less than jungle (our own judgement). One cut every eight bars: the metal hit twice (`d-2 d-2`),
 slices 1 to 4 repeated before the snare, or one reversed snare (`e4`) into the backbeat. Keep steps 5 and 13 whole.
 
 **Vary:** drop the break for eight bars and the programmed kit stands naked; drop the kit and the break turns thin and fast.
@@ -311,13 +331,21 @@ Start pattern 3 with `maschine {aktion: "start", platz: 6, muster: 3, raster: "t
 
 **Into it and out of it:** in from half time (G22) by switching the pattern on the bar; from techno see A25 in
 `arrangement.md`. Out: take the reese away over 16 bars and leave break and sub, or let the snare fall to beat 3 (G22) and the
-tempo stays while the floor slows down.
+tempo stays while the floor slows down. Between two tracks: work in 16 and 32 bar phrases, start the next one 16 bars before
+its drop with its lows closed, swap the bass in one move and never run two subs.
 
 **Check:** `spektrum` below 60 Hz: the sub is there between the kicks and does not stack on them. `mischung` with the dnb
 target. The reese alone (mute the rest) must not have level under 100 Hz.
 
-**Pitfall:** a washing-machine low end: two basses both playing the sub. Reese detune far up, so the pitch turns sea-sick.
-A fill every four bars. A second stab melody: the roller has one figure.
+**Pitfall:** a washing-machine low end: two basses both playing the sub, or one bass with no split into sub and reese. Reese
+detune far up, so the pitch turns sea-sick. A kick fat down to 40 Hz. The snare on beat 3 in a two-step. A sixteenth bass or
+static sixteenth hats without a velocity ladder. A raw, unprocessed snare. A fill every four bars, no 8, 16 or 32 bar grid, a
+second stab melody: the roller has one figure.
+
+Source: research of 2026-12-29 (a dance music production book with a drum and bass chapter, 2025; a producer question and
+answer from 2005; music journalism of 1997 and 2019; teaching articles). To listen to: "Technology" (Ed Rush & Nico, 1996), "Funktion" (Ed Rush &
+Optical, 1997), "Messiah" (Konflict, 2000). Ratios between levels and kick length are not documented; step patterns, key,
+box settings and the 32-bar plan are own judgement.
 
 More: `bass.md` B8 and B15, `sound.md` for the reese, `motion.md` for the long filter ride.
 
@@ -438,6 +466,10 @@ tail is too short or the sub fills the gap with too many notes.
 
 **Pitfall:** filling the space. Sixteenth bass, extra percussion, a melody: each one turns half time back into busy drum and
 bass. Also a snare without weight: a thin snare once per bar is nothing.
+
+Source: research of 2026-12-29 (music journalism of 1997, a drum and bass teaching source): the snare on beat 3 at 170 to
+175, felt as 85 to 87. To listen to: "Marka" (Dub Phizix & Skeptical feat. Strategy, 2011). The holes, the echo, the way in and
+out and the patterns are own judgement.
 
 More: `bass.md` B10 and B15, `rhythm.md` R10, `harmony.md` for the one-chord bed.
 

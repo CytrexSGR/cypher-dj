@@ -337,8 +337,8 @@ pub fn proben_wurzel() -> PathBuf {
         if let Some(fremd) = std::env::var_os("BK_PROBEN").map(PathBuf::from) {
             for e in std::fs::read_dir(fremd).into_iter().flatten().flatten() {
                 let ziel = w.join(e.file_name());
-                // a real VCSL pack replaces the generated stand-in; every other generated file stays
-                if crate::proben::VCSL_DATEIEN.iter().any(|(n, _)| std::ffi::OsStr::new(n) == e.file_name()) { let _ = std::fs::remove_file(&ziel); }
+                // a real built pack (VCSL, drum kit) replaces the generated stand-in; every other generated file stays
+                if crate::proben::gebaute_packs().any(|n| std::ffi::OsStr::new(n) == e.file_name()) { let _ = std::fs::remove_file(&ziel); }
                 if !ziel.exists() { let _ = std::os::unix::fs::symlink(e.path(), ziel); }
             }
         }
@@ -346,10 +346,11 @@ pub fn proben_wurzel() -> PathBuf {
     }).clone()
 }
 
-/// True when `id` is rendered against a generated stand-in instead of the real sample pack: a `vcsl-*` graph whose pack is not in
+/// True when `id` is rendered against a generated stand-in instead of the real sample pack: a graph of a built pack (`vcsl-*`,
+/// `drums-loft`) whose pack is not in
 /// `BK_PROBEN`. Such a loudness is the stand-in's (a plucked sine), not the instrument's; the tool marks the row.
 pub fn standin(id: &str) -> bool {
-    let Some((n, _)) = crate::proben::VCSL_DATEIEN.iter().find(|(n, _)| n.trim_end_matches(".f32") == id) else { return false };
+    let Some(n) = crate::proben::gebaute_packs().find(|n| n.trim_end_matches(".f32") == id) else { return false };
     !std::env::var_os("BK_PROBEN").is_some_and(|d| PathBuf::from(d).join(n).exists())
 }
 

@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "name": "Weeping Wire",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-backline-solo",
+  "werte": {
+    "knob1": 0.9151,
+    "knob2": 0.25,
+    "knob3": 0.45,
+    "knob4": 0.3571,
+    "knob5": 0.3,
+    "knob6": 0,
+    "knob7": 0,
+    "knob8": 0.6,
+    "knob9": 0.3301,
+    "knob10": 0.6154,
+    "knob11": 0.6181,
+    "knob12": 0,
+    "knob13": 0.5,
+    "knob14": 0.5,
+    "knob15": 0,
+    "knob16": 0.6,
+    "knob17": 0.85,
+    "knob18": 0.5,
+    "knob19": 0.5417,
+    "knob20": 0.7083,
+    "knob21": 0.4583,
+    "knob22": 0.6,
+    "knob23": 0.6667,
+    "knob24": 0.2,
+    "knob25": 0,
+    "knob26": 0,
+    "knob27": 0.5114,
+    "knob28": 0,
+    "knob29": 0,
+    "knob30": 0.487,
+    "knob31": 0,
+    "knob32": 0.3,
+    "knob33": 0.45,
+    "knob34": 0.358,
+    "knob35": 0.6833,
+    "knob36": 0,
+    "knob37": 0.75,
+    "knob38": 0.705,
+    "knob39": 0.5333,
+    "knob40": 0.6614,
+    "knob41": 0,
+    "knob42": 0
+  },
+  "beschreibung": {
+    "art": "lead",
+    "unterart": "mono",
+    "charakter": [
+      "warm",
+      "dirty"
+    ],
+    "genre": [
+      "dub",
+      "reggae",
+      "rock"
+    ],
+    "einsatz": [
+      "breakdown",
+      "drop"
+    ],
+    "energie": 3,
+    "text": "Crying lead guitar; one note at a time: hard notes are pulled up from below, long notes start to weep; leave room between phrases and add echo."
+  },
+  "tags": [
+    "synth-backline-solo",
+    "singing guitar",
+    "bend",
+    "late vibrato",
+    "wah"
+  ],
+  "notiz": "Made on synth-backline-solo (one voice) with the knobs Bend and Late Vibrato. Up to velocity 100 next to nothing bends; 115 bends about 60 ct, 127 the full 300 ct. A held note sinks several dB over 2 s (Comp with Hold). Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

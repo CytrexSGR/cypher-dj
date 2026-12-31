@@ -31,7 +31,10 @@ Pick the skill that fits the request and follow it:
 - `track-analysis`: a finished recording should become loops, stems or cue points.
 - `session-to-track`: the human has heard a version of a track and says what is wrong with it ("boring", "a mess", "the drop does not hit"), or a session is to become a finished track. Open it before you change anything.
 
-Those five tell you how to work the studio. **What to play** is in `djk-craft`: cards for genres, rhythm, bass, harmony,
+The picture is `djk-stage`: the human wants something to see ("pictures", "visuals", "the stage", "the projector"), and what it shows should go
+along with the music.
+
+Those tell you how to work the studio. **What to play** is in `djk-craft`: cards for genres, rhythm, bass, harmony,
 sequences, arrangement, motion, sound and mix, each with a pattern that plays as it stands. Open it before the first note
 of a new piece and whenever the human names a genre, a feeling or a problem ("hypnotic", "deep", "stumbling", "boring",
 "muddy"). Read only the file the moment needs, but for a new piece always two: the genre card and the motion file.
@@ -102,7 +105,8 @@ how it sounds, open `djk-measure` and take the reading from the meter it names.
 7. **A write is not a sound.** An `ok` from a write says the studio took it. Read `klingt` in the answer of a `strudel` write
    and announce a part only when it sounds; a stream that is missing from `pegel` cannot sound.
 8. **Check a new low or dense part before it goes live.** `strudel` with `pruefen: true` evaluates a pattern without writing it
-   and shows its steps against the kick's. A low note never shares a step with the kick unless that is the style.
+   and shows its steps against the kick's. A low note never shares a step with the kick unless that is the style. Then compare it with what runs (`djk-craft`, `references/mix.md` X28): a part that reads clean alone can still hurt when it enters.
+   The kick figure comes from the genre card; never invent one.
 9. **Write down what you learn.** When a call does not do what it looked like, or the human corrects you, and when the session
    ends, add a dated block to `references/own-notes.md` of the skill it concerns: what went wrong, the rule that follows, with
    the numbers. An update keeps that file and replaces the others.
@@ -125,6 +129,7 @@ The studio was built in German and the tool names stayed. The ones you need most
 | `hoeren` | hearing check of a deck behind its closed fader |
 | `stoebern`, `klaenge`, `bibliothek` | browse the library: tracks, loops, one-shots |
 | `graphen`, `graph` | the modular instruments and effects, and where one is loaded |
+| `stage` | the visual stage cypher-vision, if it is installed: state, start, stop, what it shows |
 | `proj_lage`, `proj_aendern` | read the open project, change it with a list of commands |
 | `proj_muster`, `proj_noten` | write a clip from a pattern, edit notes |
 | `proj_transport`, `proj_export`, `proj_lautheit` | play, render to a file, measure loudness |

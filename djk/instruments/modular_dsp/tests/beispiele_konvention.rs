@@ -30,6 +30,7 @@ const NASS_ARTEN: &[&str] = &["delay", "hall", "fdn", "rueckwaerts", "multitap",
 
 /// Graphs whose delay/hall mix is deliberately not a knob, each with its reason.
 const MIX_OHNE_KNOB: &[(&str, &str)] = &[
+    ("drums-loft", "wet-only room return: the dry kit is summed beside it and knob Hall is the level of the return"),
     ("fx-bandecho", "wet-only send return for fx/3, fx/4: the wet level is the send level, and those channels have no kern knobs yet"),
     ("fx-voice-box", "send effects: the echo and the hall run wet-only and their knobs (Echo, Space, the lever Throw) ride the send in front, so a tail rings on when they are turned down"),
     ("fx-space", "wet-only algorithmic tail; the blend and the dry/wet are knobs 6 and 1 after it"),
@@ -126,10 +127,10 @@ fn kanten(j: &serde_json::Value) -> Vec<(String, String)> {
 
 struct Mass { spitze: f32, rms_db: f32, dc: f32 }
 
-/// A drum kit graph (a `trommeln` node): its probe strikes the drums of the kit instead of A2 C#3 E3 A3.
+/// A drum kit graph (a `trommeln` node, or the sampled Loft Kit): its probe strikes the drums of the kit instead of A2 C#3 E3 A3.
 fn ist_kit(json: &str) -> bool {
     let j: serde_json::Value = serde_json::from_str(json).unwrap();
-    knoten(&j).iter().any(|k| k["art"] == "trommeln")
+    j["name"] == "drums-loft" || knoten(&j).iter().any(|k| k["art"] == "trommeln")
 }
 
 /// The probe driver. It steps one or two programs (lockstep) through the probe; after every output sample `f` sees the
@@ -347,7 +348,21 @@ const RAWLINE_BAND_AUS: &str = concat!(
     "tests/rawline_stimme.rs band_knoepfe_wirken_bei_band_mix_1 (k52..k54, k59..k61), band_solo_*, die_split_knoepfe_*, mod_ziel_band_drive_* and band_mix_0_* \
         play them"
 );
+const BACKLINE_GATE: &str = concat!(
+    "acts only through its gate (Tremolo, Wah, Bend, Late Vibrato, Hold or Clean Low), which the probe leaves at 0, so older settings ",
+    "sound as they did (tests/synth_backline.rs opens each gate)"
+);
 const REGLER_OHNE_WIRKUNG_AUF_DER_PROBE: &[(&str, usize, &str)] = &[
+    ("synth-brass-section", 20, "Slide glides a voice from the note it played before; the probe gives every note of this eight voice section a fresh voice. tests/synth_brass.rs `every_later_knob_changes_the_sound` plays two chords"),
+    ("synth-backline", 7, "Vel Mute chokes soft notes only; the probe plays at full velocity (tests/synth_backline.rs opens each gate of this graph)"),
+    ("synth-backline", 27, BACKLINE_GATE), ("synth-backline", 34, BACKLINE_GATE), ("synth-backline", 35, BACKLINE_GATE),
+    ("synth-backline", 38, BACKLINE_GATE), ("synth-backline", 40, BACKLINE_GATE), ("synth-backline", 41, BACKLINE_GATE),
+    ("synth-backline", 42, BACKLINE_GATE),
+    // the same graph with one voice
+    ("synth-backline-solo", 7, "Vel Mute chokes soft notes only; the probe plays at full velocity (tests/synth_backline.rs opens each gate of this graph)"),
+    ("synth-backline-solo", 27, BACKLINE_GATE), ("synth-backline-solo", 34, BACKLINE_GATE), ("synth-backline-solo", 35, BACKLINE_GATE),
+    ("synth-backline-solo", 38, BACKLINE_GATE), ("synth-backline-solo", 40, BACKLINE_GATE), ("synth-backline-solo", 41, BACKLINE_GATE),
+    ("synth-backline-solo", 42, BACKLINE_GATE),
     ("rawline-stimme", 52, RAWLINE_BAND_AUS), ("rawline-stimme", 53, RAWLINE_BAND_AUS), ("rawline-stimme", 54, RAWLINE_BAND_AUS),
     ("rawline-stimme", 56, RAWLINE_BAND_AUS), ("rawline-stimme", 57, RAWLINE_BAND_AUS), ("rawline-stimme", 58, RAWLINE_BAND_AUS),
     ("rawline-stimme", 59, RAWLINE_BAND_AUS), ("rawline-stimme", 60, RAWLINE_BAND_AUS), ("rawline-stimme", 61, RAWLINE_BAND_AUS),

@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "name": "Concrete Sub",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "glide-sub",
+  "werte": {
+    "knob1": 0.7,
+    "knob2": 0.7,
+    "knob3": 0.5,
+    "knob4": 0,
+    "knob5": 0.15,
+    "knob6": 0,
+    "knob7": 0.4376,
+    "knob8": 0.5,
+    "knob9": 0.5,
+    "knob10": 0.4089,
+    "knob11": 0.3948,
+    "knob12": 0.4
+  },
+  "beschreibung": {
+    "art": "bass",
+    "unterart": "sub",
+    "charakter": [
+      "deep",
+      "clean",
+      "mono",
+      "punchy"
+    ],
+    "genre": [
+      "dancehall"
+    ],
+    "einsatz": [
+      "drop"
+    ],
+    "energie": 4,
+    "text": "Heavy, near-sine dancehall sub: roots that land with the kick under sparse drums."
+  },
+  "tags": [
+    "glide-sub",
+    "dancehall",
+    "bass",
+    "sub"
+  ],
+  "notiz": "glide-sub, drop 30 st in 30 ms, click 0.7, little drive. Own notes: roots with the kick. att 10 ms, t20 505 ms, centre 67 Hz, 160-315 Hz -19 dB. Measured offline; not yet heard by a person. Demo notes moved to D, D, C, D (the progression of the style).",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

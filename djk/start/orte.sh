@@ -42,7 +42,12 @@ orte_node() {
   if [ -x "$w/node/bin/node" ]; then printf '%s\n' "$w/node/bin/node"; else printf '%s\n' /usr/bin/node; fi
 }
 
+# links resolved (twin of strudelOrdner in djk/contract/orte.ts): node --allow-fs-read checks the real path of a file
 orte_strudel() {
+  local o; o=$(orte_strudel_ort) || return $?
+  readlink -f -- "$o" 2>/dev/null || printf '%s\n' "$o"
+}
+orte_strudel_ort() {
   if [ -n "${STRUDEL_PAKETE:-}" ]; then dirname -- "$STRUDEL_PAKETE"; return 0; fi
   if [ -n "${CYPHERDJ_STRUDEL:-}" ]; then
     [ -d "$CYPHERDJ_STRUDEL" ] || { echo "CYPHERDJ_STRUDEL: $CYPHERDJ_STRUDEL does not exist" >&2; return 2; }

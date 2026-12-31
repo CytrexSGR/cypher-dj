@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "name": "Gravel Glide",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "glide-sub",
+  "werte": {
+    "knob1": 0.0833,
+    "knob2": 0.6,
+    "knob3": 0.5,
+    "knob4": 0.3,
+    "knob5": 0.8,
+    "knob6": 0.9,
+    "knob7": 0.8019,
+    "knob8": 0.3611,
+    "knob9": 0.5,
+    "knob10": 0.2507,
+    "knob11": 0.4324,
+    "knob12": 0.5
+  },
+  "beschreibung": {
+    "art": "bass",
+    "unterart": "sub",
+    "charakter": [
+      "deep",
+      "dirty",
+      "thick",
+      "mono"
+    ],
+    "genre": [
+      "dancehall"
+    ],
+    "einsatz": [
+      "drop"
+    ],
+    "energie": 5,
+    "text": "Driven sliding sub for modern dancehall that still reads on small speakers: overlap two notes to slide between them."
+  },
+  "tags": [
+    "glide-sub",
+    "dancehall",
+    "bass",
+    "sub"
+  ],
+  "notiz": "glide-sub, drop 3 st, much drive and second harmonic, glide on overlapped notes. att 18 ms, a held note falls 20 dB in 640 ms, centre 134 Hz. On a low root most energy is below 150 Hz, but far more lies above it than with a near-sine sub. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

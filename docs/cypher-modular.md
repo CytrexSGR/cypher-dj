@@ -386,6 +386,13 @@ Entries that say "Built and measured" were checked for function and cost on synt
   the last beat arms the next build on that line. Mix, Curve (early or late rise). While nothing runs the output is the input
   bit for bit; no latency; tempo changes and a restarted transport keep the drop on a bar line. On a live channel the Fire
   key, the effect's chip and the head line count down to the drop. The agent fires it with `regler <channel>/bk/1`. Eight presets. Measured; not yet heard by a person.
+- **Backline** (`synth-backline`): an electric guitar or bass with its amplifier and pedals in one instrument, from clean to high gain, with
+  a palm mute that the velocity can play. Factory presets for lead, rhythm and bass.
+- **Backline Solo** (`synth-backline-solo`): Backline with one voice, for solo guitar lines.
+- **Brass Player** and **Brass Section** (`synth-brass-player`, `synth-brass-section`): one horn or reed player, or up to four, where
+  velocity and note length drive breath, scoop and late vibrato. Measured; not yet heard by a person.
+- **Loft Kit** (`drums-loft`): a recorded acoustic rock drum kit (CC0 recordings) with velocity layers and takes; `djk-starter` builds
+  its sample pack on your machine. Measured; not yet heard by a person.
 - **Amp** (`fx-amp`, a graph of existing blocks), eight presets: a guitar amplifier with speaker cabinet and a little room. Gain,
   Tight, Bass, Middle, Treble, Sag, Cabinet (off, small, big), Room, Output; the loudness stays about equal while Gain turns. From a
   clean steel guitar to a hard palm-muted rhythm, also dirt for a synth bass or a stab. 80 samples of latency. Measured offline; not

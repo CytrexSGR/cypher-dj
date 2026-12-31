@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "name": "Ballroom Two Mic",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "drums-909",
+  "werte": {
+    "knob1": 1,
+    "knob2": 0.2297,
+    "knob3": 0.25,
+    "knob4": 0.12,
+    "knob5": 0.7565,
+    "knob6": 0.2019,
+    "knob7": 0.3,
+    "knob8": 0.4,
+    "knob9": 0.5638,
+    "knob10": 0.05,
+    "knob11": 0.6697,
+    "knob12": 0.25,
+    "knob13": 0.1261,
+    "knob14": 0.25,
+    "knob15": 0.9386,
+    "knob16": 0.9594,
+    "knob17": 0.8301,
+    "knob18": 0.2022,
+    "knob19": 0.1786,
+    "knob20": 0.2,
+    "knob21": 0.0966,
+    "knob22": 0.3271,
+    "knob23": 0,
+    "knob24": 0.1724,
+    "knob25": 0.3207,
+    "knob26": 0.1,
+    "knob27": 0.15,
+    "knob28": 0.1869,
+    "knob29": 0.1869,
+    "knob30": 0.6,
+    "knob31": 0.93,
+    "knob32": 0.15,
+    "knob33": 0.4167,
+    "knob34": 0.375,
+    "knob35": 0.5,
+    "knob36": 0.4167,
+    "knob37": 0.75,
+    "knob38": 0.5833,
+    "knob39": 0.5
+  },
+  "beschreibung": {
+    "art": "drums",
+    "unterart": "kit",
+    "charakter": [
+      "warm",
+      "dark",
+      "soft"
+    ],
+    "genre": [
+      "ska",
+      "reggae"
+    ],
+    "einsatz": [
+      "intro",
+      "drop"
+    ],
+    "energie": 3,
+    "text": "Small dull kit in a sixties manner for ska and rocksteady; its cross-stick is short, so lay Dry Side Stick over it for a full one."
+  },
+  "tags": [
+    "drums-909",
+    "ska",
+    "rocksteady",
+    "kit",
+    "sixties"
+  ],
+  "notiz": "drums-909 behind its lowpass filter: kick about 100 Hz (t20 55 ms), snare about 240 Hz (t20 60 ms), low rim near 800 Hz, 10 kHz band about -31 dB in the phrase. A synthesized kit in a sixties manner, not an acoustic one. Measured offline; not yet heard by a person. Ska: snare on two and four; rocksteady: the drop on beat three.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

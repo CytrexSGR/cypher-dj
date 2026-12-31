@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "name": "Tin Chime",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "fm-glocke",
+  "werte": {
+    "knob1": 0.3,
+    "knob2": 0,
+    "knob3": 0.15,
+    "knob4": 0,
+    "knob5": 0.5
+  },
+  "beschreibung": {
+    "art": "keys",
+    "unterart": "bell",
+    "charakter": [
+      "bright",
+      "metallic",
+      "clean",
+      "dry",
+      "mono"
+    ],
+    "genre": [
+      "dancehall",
+      "reggae"
+    ],
+    "einsatz": [
+      "drop",
+      "breakdown"
+    ],
+    "energie": 3,
+    "text": "Small glassy FM bell: two to four note answer hooks in digital dancehall or lovers, between the vocal lines."
+  },
+  "tags": [
+    "fm-glocke",
+    "dancehall",
+    "lovers",
+    "bell",
+    "hook"
+  ],
+  "notiz": "fm-glocke: hall off, decay at minimum, low feedback. Meant for single-note hooks, preferably roots or fifths in minor keys: it has strong partials besides the played note. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

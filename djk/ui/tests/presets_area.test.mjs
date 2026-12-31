@@ -216,7 +216,7 @@ test('vocabulary, register, register query and tool schema over HTTP', async (t)
   const s = await stapel(t);
   await post(s.url, '/presets', { name: 'Acid One', geraet: 'rb338', werte: { cutoff: 700 }, beschreibung: ACID });
   const v = (await hole(s.url, '/presets/vokabular')).j;
-  assert.equal(v.version, 3); assert.ok(v.inhalt.charakter.includes('warm')); assert.deepEqual(v.anzahl.charakter, [1, 6]);
+  assert.equal(v.version, 5); assert.ok(v.inhalt.charakter.includes('warm')); assert.deepEqual(v.anzahl.charakter, [1, 6]);
   const reg = (await hole(s.url, '/presets/register')).j;
   assert.deepEqual(reg.register.eintraege.map((e) => e.id), ['nutzer:rb338/acid-one', 'werk:komp/test-glue']);
   assert.deepEqual([reg.ungueltig, reg.doppelt], [[], []]);

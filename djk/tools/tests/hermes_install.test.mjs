@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const WURZEL = path.resolve(HIER, '..', '..', '..');
 const INSTALL = path.join(WURZEL, 'docs', 'veroeffentlichung', 'public', 'hermes', 'install.sh');
-const ALLE = ['djk-live', 'djk-jam', 'djk-production', 'track-analysis', 'djk-craft', 'djk-measure', 'djk-set', 'djk-release', 'session-to-track'];
+const ALLE = ['djk-live', 'djk-jam', 'djk-production', 'track-analysis', 'djk-craft', 'djk-measure', 'djk-set', 'djk-release', 'djk-stage', 'session-to-track'];
 
 const FAKE_HERMES = `#!/bin/sh
 # profile install <dir> --name N --force -y: every skill folder is replaced whole, the rest is copied over.
@@ -55,6 +55,21 @@ test('a first install writes a manifest of the installed files and keeps nothing
   for (const s of ALLE) assert.ok(Object.keys(m.dateien).some((k) => k.startsWith(`${s}/`)), `${s} is in the manifest`);
   assert.deepEqual(lokalOrdner(u.profil), [], 'nothing was set aside');
   assert.doesNotMatch(r.stdout, /skills-local/);
+  u.weg();
+});
+
+test('an update drops the stored tool list of the studio and leaves the other servers alone', () => {
+  const u = umgebung();
+  const list = path.join(u.profil, 'cache', 'mcp_schema_cache.json');
+  assert.equal(u.lauf().status, 0, 'without a stored list');
+  fs.mkdirSync(path.dirname(list), { recursive: true });
+  fs.writeFileSync(list, JSON.stringify({ 'djk-hand': { tools: [1] }, other: { tools: [2] } }));
+  const r = u.lauf();
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.deepEqual(JSON.parse(fs.readFileSync(list, 'utf8')), { other: { tools: [2] } });
+  assert.match(r.stdout, /Restart it once/);
+  fs.writeFileSync(list, 'not json');
+  assert.equal(u.lauf().status, 0, 'a broken list does not stop the install');
   u.weg();
 });
 

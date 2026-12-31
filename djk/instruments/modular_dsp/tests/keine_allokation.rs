@@ -438,12 +438,17 @@ fn echtzeitpfad_allokiert_nicht() {
     std::fs::write(wurzel.join("ir.f32"), baukasten_dsp::proben::bytes(&ir)).unwrap();
     baukasten_dsp::proben::schreibe_space_werk(&wurzel);
     baukasten_dsp::proben::schreibe_amiga_werk(&wurzel);
+    // the recorded drum kit reads a pack built on the user's machine: its stand-in
+    std::fs::write(wurzel.join(baukasten_dsp::proben::LOFT_DATEI.0), baukasten_dsp::proben::bytes(&baukasten_dsp::proben::loft_stellvertreter())).unwrap();
     std::fs::write(wurzel.join("feder-ir.f32"), baukasten_dsp::proben::bytes(&baukasten_dsp::proben::feder_ir(48_000.0))).unwrap();
     std::fs::write(wurzel.join("orchester-schlag-schichten.f32"), baukasten_dsp::proben::bytes(&baukasten_dsp::proben::orchester_schlag(48_000.0))).unwrap();
     let sylphen: Vec<String> = (0..3u8).map(sylphe).collect();
     let alle = GRAPHEN.iter().copied().chain(sylphen.iter().map(|s| s.as_str()))
         .chain([include_str!("../demos/synth-sylphe.json"), include_str!("../demos/lowline-stimme.json"),
-                 include_str!("../demos/rawline-stimme.json"), include_str!("../demos/synth-golem.json")]);
+                 include_str!("../demos/rawline-stimme.json"), include_str!("../demos/synth-golem.json"),
+                 include_str!("../demos/synth-backline.json"), include_str!("../demos/synth-backline-solo.json"),
+                 include_str!("../demos/synth-brass-player.json"), include_str!("../demos/synth-brass-section.json"),
+                 include_str!("../demos/drums-loft.json")]);
     for g in alle {
         let vor = ANFORDERUNGEN.load(Ordering::SeqCst);
         let mut p = uebersetze_mit_wurzel(g, 48_000.0, Some(&wurzel)).unwrap();

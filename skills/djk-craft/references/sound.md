@@ -630,6 +630,11 @@ from those tools, not from this list.
 | `fx-grain-cloud` | a catcher: Freeze (k1) holds what it is pressed on for a breakdown or a held last word, Smear (k12) lets the cloud run along; freeze on the chord or word itself, release on the one |
 | `fx-vocoder-robot` | a robot voice: the input is held to a pitch (Root), with a knob for the hiss (Zisch) |
 | `fx-filter-motion` | a repeating filter or gate figure that can be heard: sixteen drawn steps on the clock (acid off-beats, three against four, trance gate, dub sweep), and a ride that opens the filter over 4 to 64 bars (`regler` k4 = 1 starts it on the next bar, 0 closes at once) |
+| `synth-backline` | electric guitar or bass with amp and pedals, clean to high gain: Gain (k17), Vel Mute (k7, soft notes chug), Tone (k11), Cabinet (k23) |
+| `synth-backline-solo` | the same with one voice, for solo lines: Bend (k37) pulls the hardest notes up, Late Vibrato (k39) |
+| `synth-brass-player` | one trumpet, trombone or sax: hold notes, velocity .95+ bends them up; Brightness (k4), Attack (k7), Tongue (k16), Player (k15) |
+| `synth-brass-section` | up to four horns that do not move alike: riffs in octaves, stabs with Tongue (k16) up, at most four keys |
+| `drums-loft` | a recorded rock kit: ghost notes and backbeats by velocity, side stick 37; Room (k8), Snare Drag (k14) |
 | `fx-amp` | a guitar amp with speaker, clean to hard rhythm, also dirt for a synth bass or a stab: Gain (k1), Tight (k2), Cabinet (k7: 0 off, 0.5 small, 1 big), Room (k8) |
 | `fx-talker` | a filter that speaks, for acid lines, basses, hats, stabs and dull loops: From and To (k1, k2) pick two vowels, ride Move (k3); Rate (k4) moves them on the beat, Follow (k5) with each note; k10 up = plain envelope filter |
 | `fx-pump` | pumping without a kick key: a pad, a stab, a tail or a whole place breathes with the beat, also in a breakdown; Depth, Rate, Curve, Hold, or only the lows |

@@ -1,7 +1,7 @@
 {
  "_zweck": "Closed vocabulary for preset descriptions (presets/DECISIONS.md, P-V1..P-V6). Validation rejects every word not listed here. Changing any list is a deliberate edit: raise version, append a verlauf entry and set pruefsumme (node presets/tool.ts pruefsumme prints it).",
- "version": 3,
- "pruefsumme": "e81c2280a817d6a5",
+ "version": 5,
+ "pruefsumme": "d389ea647e38ddbc",
  "verlauf": [
   {
    "version": 1,
@@ -20,6 +20,18 @@
    "pruefsumme": "e81c2280a817d6a5",
    "datum": "2026-12-23",
    "aenderung": "Genre words for the hard side and for dub: hard_techno, schranz, hypnotic, rave, dub, jungle (presets could not be found by them)"
+  },
+  {
+   "version": 4,
+   "pruefsumme": "4bbef9dc83329ba8",
+   "datum": "2026-12-30",
+   "aenderung": "Genre words for the Jamaican styles: reggae (roots, rockers, rocksteady, lovers rock), dancehall (digital riddims and later), ska"
+  },
+  {
+   "version": 5,
+   "pruefsumme": "d389ea647e38ddbc",
+   "datum": "2026-12-30",
+   "aenderung": "Genre words for band music: rock (including heavy and metal), pop, jazz, nu_jazz"
   }
  ],
  "inhalt": {
@@ -227,7 +239,14 @@
    "hypnotic",
    "rave",
    "dub",
-   "jungle"
+   "jungle",
+   "reggae",
+   "dancehall",
+   "ska",
+   "rock",
+   "pop",
+   "jazz",
+   "nu_jazz"
   ],
   "einsatz": [
    "intro",

@@ -1,0 +1,218 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "drums-loft"
+ },
+ "title": "Loft Kit",
+ "akzent": "rot",
+ "pages": [
+  {
+   "id": "main",
+   "title": "Loft Kit",
+   "all": true
+  }
+ ],
+ "layout": {
+  "rows": [
+   [
+    "mix",
+    "kit"
+   ],
+   [
+    "room",
+    "output"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "mix",
+   "title": "LEVELS",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c1",
+     "type": "knob",
+     "label": "Kick",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c2",
+     "type": "knob",
+     "label": "Snare",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c3",
+     "type": "knob",
+     "label": "Toms",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c4",
+     "type": "knob",
+     "label": "Hats",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c5",
+     "type": "knob",
+     "label": "Cymbals",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "t_mix",
+     "type": "label",
+     "span": 3,
+     "text": "Kick 36, side stick 37, snare 38, rimshot 40, toms 41 to 50, hats 42, 44, 46, cymbals 49, 51, 53, 57."
+    }
+   ]
+  },
+  {
+   "id": "kit",
+   "title": "DRUMS",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c6",
+     "type": "knob",
+     "label": "Tune",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "c7",
+     "type": "knob",
+     "label": "Damp",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "s"
+    },
+    {
+     "id": "c14",
+     "type": "knob",
+     "label": "Snare Drag",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "ms"
+    },
+    {
+     "id": "t_kit",
+     "type": "label",
+     "span": 1,
+     "text": "Snare Drag sets the snare hand behind the beat."
+    }
+   ]
+  },
+  {
+   "id": "room",
+   "title": "ROOM",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c8",
+     "type": "knob",
+     "label": "Room",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c9",
+     "type": "knob",
+     "label": "Hall",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c10",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    }
+   ]
+  },
+  {
+   "id": "output",
+   "title": "BUS",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c11",
+     "type": "knob",
+     "label": "Crush",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c12",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c13",
+     "type": "knob",
+     "label": "Volume",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

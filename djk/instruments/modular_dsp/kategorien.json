@@ -157,6 +157,9 @@
      "downtempo"
     ],
     "brauchbar": [
+     "dancehall",
+     "reggae",
+     "dub",
      "minimal",
      "garage",
      "deep_house",
@@ -208,19 +211,23 @@
    ],
    "genre": {
     "stark": [
-     "techno",
-     "breaks",
-     "trance",
-     "progressive"
+     "techno"
     ],
     "brauchbar": [
+     "ska",
+     "reggae",
      "minimal",
+     "dub",
      "dnb",
+     "breaks",
      "downtempo",
+     "trance",
+     "progressive",
      "hardstyle",
      "house",
      "deep_house",
      "disco",
+     "dancehall",
      "electro",
      "tech_house"
     ]
@@ -277,7 +284,10 @@
    ],
    "genre": {
     "stark": [],
-    "brauchbar": []
+    "brauchbar": [
+     "dancehall",
+     "reggae"
+    ]
    },
    "nicht_fuer": [
     "bass.acid",
@@ -289,7 +299,9 @@
    ],
    "quelle": [
     "text",
-    "doc"
+    "doc",
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -349,6 +361,8 @@
    "genre": {
     "stark": [],
     "brauchbar": [
+     "dancehall",
+     "reggae",
      "garage"
     ]
    },
@@ -363,6 +377,7 @@
    "quelle": [
     "text",
     "doc",
+    "presets",
     "archetypen"
    ]
   }
@@ -879,10 +894,12 @@
   ],
   "eignung": {
    "arten": [
-    "drums"
+    "drums",
+    "percussion"
    ],
    "kann": [
-    "drums.kick"
+    "drums.kick",
+    "percussion.tom"
    ],
    "genre": {
     "stark": [
@@ -892,6 +909,8 @@
      "hardstyle",
      "minimal",
      "tech_house",
+     "reggae",
+     "dub",
      "hard_techno",
      "schranz"
     ]
@@ -1193,7 +1212,9 @@
    ],
    "genre": {
     "stark": [],
-    "brauchbar": []
+    "brauchbar": [
+     "jazz"
+    ]
    },
    "nicht_fuer": [
     "lead.*",
@@ -1204,6 +1225,7 @@
    "quelle": [
     "text",
     "doc",
+    "archetypen",
     "hand"
    ]
   }
@@ -1362,24 +1384,38 @@
   ],
   "eignung": {
    "arten": [
-    "pluck"
+    "pluck",
+    "bass"
    ],
    "kann": [
-    "pluck.string"
+    "pluck.synth",
+    "pluck.string",
+    "bass.pluck"
    ],
    "genre": {
-    "stark": [],
-    "brauchbar": []
+    "stark": [
+     "reggae",
+     "dub",
+     "ska"
+    ],
+    "brauchbar": [
+     "minimal",
+     "trance",
+     "disco",
+     "garage",
+     "jazz"
+    ]
    },
    "nicht_fuer": [
     "lead.*",
     "pad.*",
-    "bass.*",
     "fx.*"
    ],
    "quelle": [
     "text",
     "doc",
+    "presets",
+    "archetypen",
     "hand"
    ]
   }
@@ -1428,11 +1464,26 @@
     "pluck"
    ],
    "kann": [
+    "pluck.synth",
     "pluck.string"
    ],
    "genre": {
     "stark": [],
-    "brauchbar": []
+    "brauchbar": [
+     "reggae",
+     "dancehall",
+     "dub",
+     "minimal",
+     "trance",
+     "progressive",
+     "hardstyle",
+     "disco",
+     "garage",
+     "hypnotic",
+     "ska",
+     "rock",
+     "jazz"
+    ]
    },
    "nicht_fuer": [
     "lead.*",
@@ -1443,6 +1494,8 @@
    "quelle": [
     "text",
     "doc",
+    "presets",
+    "archetypen",
     "hand"
    ]
   }
@@ -1464,7 +1517,9 @@
    "genre": {
     "stark": [],
     "brauchbar": [
-     "house"
+     "house",
+     "reggae",
+     "ska"
     ]
    },
    "nicht_fuer": [
@@ -1588,6 +1643,246 @@
    ]
   }
  },
+ "synth-backline": {
+  "kategorie": "lead",
+  "prinzip": "physik",
+  "text": "Electric guitar or bass with its amplifier and pedals: clean, crunch, high gain, bass.",
+  "tags": [
+   "guitar",
+   "amp"
+  ],
+  "eignung": {
+   "arten": [
+    "lead",
+    "pluck",
+    "bass"
+   ],
+   "kann": [
+    "pluck.string",
+    "lead.mono",
+    "bass.analog",
+    "bass.pluck"
+   ],
+   "genre": {
+    "stark": [
+     "rock"
+    ],
+    "brauchbar": [
+     "garage",
+     "pop",
+     "reggae",
+     "jazz",
+     "ska"
+    ]
+   },
+   "nicht_fuer": [
+    "pad.*",
+    "fx.*",
+    "keys.piano",
+    "pluck.synth"
+   ],
+   "quelle": [
+    "text",
+    "doc",
+    "presets",
+    "archetypen",
+    "hand"
+   ]
+  }
+ },
+ "synth-backline-solo": {
+  "kategorie": "lead",
+  "prinzip": "physik",
+  "text": "Backline with one voice: a solo guitar line that bends and takes over its own notes.",
+  "tags": [
+   "guitar",
+   "solo"
+  ],
+  "eignung": {
+   "arten": [
+    "lead",
+    "pluck",
+    "bass"
+   ],
+   "kann": [
+    "lead.mono",
+    "pluck.string",
+    "bass.analog",
+    "bass.pluck"
+   ],
+   "genre": {
+    "stark": [
+     "reggae",
+     "dub",
+     "rock"
+    ],
+    "brauchbar": [
+     "hard_techno",
+     "hypnotic",
+     "rave",
+     "jazz",
+     "pop",
+     "ska"
+    ]
+   },
+   "nicht_fuer": [
+    "pad.*",
+    "fx.*",
+    "keys.piano",
+    "pluck.synth"
+   ],
+   "quelle": [
+    "text",
+    "doc",
+    "presets",
+    "archetypen",
+    "hand"
+   ]
+  }
+ },
+ "synth-brass-player": {
+  "kategorie": "lead",
+  "prinzip": "analog",
+  "text": "One horn or reed player: velocity and note length drive breath, scoop and vibrato.",
+  "tags": [
+   "brass",
+   "trumpet",
+   "trombone",
+   "sax"
+  ],
+  "eignung": {
+   "arten": [
+    "lead",
+    "pluck"
+   ],
+   "kann": [
+    "lead.mono",
+    "pluck.stab"
+   ],
+   "genre": {
+    "stark": [
+     "reggae",
+     "jazz",
+     "dancehall",
+     "disco",
+     "ska",
+     "dub"
+    ],
+    "brauchbar": [
+     "hypnotic",
+     "rock"
+    ]
+   },
+   "nicht_fuer": [
+    "keys.piano",
+    "pluck.string",
+    "pluck.synth"
+   ],
+   "quelle": [
+    "text",
+    "doc",
+    "presets",
+    "archetypen",
+    "hand"
+   ]
+  }
+ },
+ "synth-brass-section": {
+  "kategorie": "lead",
+  "prinzip": "analog",
+  "text": "Horn section of up to four players, each with own tuning, timing, vibrato and place.",
+  "tags": [
+   "brass",
+   "horns",
+   "section"
+  ],
+  "eignung": {
+   "arten": [
+    "lead",
+    "pluck"
+   ],
+   "kann": [
+    "lead.poly",
+    "pluck.stab"
+   ],
+   "genre": {
+    "stark": [
+     "reggae",
+     "dub"
+    ],
+    "brauchbar": [
+     "ska",
+     "house",
+     "deep_house",
+     "tech_house",
+     "hardstyle",
+     "disco",
+     "garage",
+     "dancehall",
+     "jazz"
+    ]
+   },
+   "nicht_fuer": [
+    "keys.piano",
+    "pluck.string",
+    "pluck.synth"
+   ],
+   "quelle": [
+    "text",
+    "doc",
+    "presets",
+    "archetypen",
+    "hand"
+   ]
+  }
+ },
+ "drums-loft": {
+  "kategorie": "drums",
+  "prinzip": "sampler",
+  "text": "Recorded acoustic rock kit (CC0): velocity layers, takes, room, hats that choke.",
+  "tags": [
+   "drums",
+   "acoustic",
+   "rock",
+   "kit"
+  ],
+  "sample": true,
+  "eignung": {
+   "arten": [
+    "drums"
+   ],
+   "kann": [
+    "drums.kick",
+    "drums.snare",
+    "drums.cymbal",
+    "drums.kit",
+    "drums.hihat"
+   ],
+   "genre": {
+    "stark": [
+     "reggae",
+     "rock",
+     "pop",
+     "jazz"
+    ],
+    "brauchbar": []
+   },
+   "nicht_fuer": [
+    "bass.acid",
+    "bass.reese",
+    "bass.wobble",
+    "lead.supersaw",
+    "lead.acid",
+    "lead.sync"
+   ],
+   "quelle": [
+    "text",
+    "doc",
+    "presets",
+    "hand"
+   ]
+  }
+ },
  "synth-golem": {
   "kategorie": "keys",
   "prinzip": "physik",
@@ -1629,7 +1924,11 @@
      "hardstyle",
      "disco",
      "garage",
-     "hypnotic"
+     "hypnotic",
+     "reggae",
+     "ska",
+     "rock",
+     "jazz"
     ]
    },
    "nicht_fuer": [
@@ -1696,7 +1995,10 @@
      "garage",
      "hard_techno",
      "rave",
-     "dub"
+     "dub",
+     "reggae",
+     "rock",
+     "jazz"
     ]
    },
    "nicht_fuer": [
@@ -1760,7 +2062,10 @@
      "garage",
      "hard_techno",
      "rave",
-     "dub"
+     "dub",
+     "reggae",
+     "rock",
+     "jazz"
     ]
    },
    "nicht_fuer": [
@@ -1832,10 +2137,10 @@
    "arten": [
     "keys",
     "pluck",
+    "percussion",
     "pad",
-    "bass",
     "lead",
-    "percussion"
+    "bass"
    ],
    "kann": [
     "lead.poly",
@@ -1848,7 +2153,10 @@
     "pad.atmosphere",
     "keys.organ",
     "keys.electric_piano",
+    "percussion.rim",
+    "percussion.conga",
     "bass.fm",
+    "percussion.tom",
     "bass.sub"
    ],
    "genre": {
@@ -1864,18 +2172,22 @@
      "deep_house",
      "acid",
      "downtempo",
+     "rock",
+     "dub",
      "dubstep",
+     "dancehall",
      "garage",
      "electro",
      "idm",
      "breaks",
      "dnb",
+     "pop",
      "minimal",
      "trance",
      "hardstyle",
      "hard_techno",
      "rave",
-     "dub"
+     "ska"
     ]
    },
    "nicht_fuer": [
@@ -1945,7 +2257,9 @@
      "progressive",
      "hardstyle",
      "garage",
-     "hypnotic"
+     "hypnotic",
+     "reggae",
+     "rock"
     ]
    },
    "nicht_fuer": [
@@ -1974,6 +2288,7 @@
    "arten": [
     "bass",
     "lead",
+    "percussion",
     "pluck"
    ],
    "kann": [
@@ -1986,9 +2301,11 @@
     "bass.reese",
     "bass.fm",
     "bass.pluck",
+    "percussion.tom",
     "pluck.synth",
+    "bass.rolling",
     "pluck.stab",
-    "bass.rolling"
+    "percussion.shaker"
    ],
    "genre": {
     "stark": [
@@ -1996,7 +2313,8 @@
      "house",
      "trance",
      "dnb",
-     "acid"
+     "acid",
+     "reggae"
     ],
     "brauchbar": [
      "deep_house",
@@ -2008,6 +2326,8 @@
      "idm",
      "garage",
      "disco",
+     "rock",
+     "dub",
      "dubstep",
      "progressive",
      "hardstyle",
@@ -2015,7 +2335,10 @@
      "schranz",
      "hard_techno",
      "rave",
-     "dub"
+     "dancehall",
+     "ska",
+     "pop",
+     "jazz"
     ]
    },
    "nicht_fuer": [
@@ -2088,7 +2411,11 @@
      "dub",
      "hardstyle",
      "disco",
-     "garage"
+     "garage",
+     "reggae",
+     "dancehall",
+     "ska",
+     "jazz"
     ]
    },
    "nicht_fuer": [
@@ -2117,6 +2444,7 @@
    "arten": [
     "pad",
     "pluck",
+    "keys",
     "lead"
    ],
    "kann": [
@@ -2125,9 +2453,12 @@
     "pad.strings",
     "pad.atmosphere",
     "pad.analog",
+    "keys.chord",
     "pluck.stab",
     "pluck.synth",
-    "lead.sync"
+    "keys.electric_piano",
+    "lead.sync",
+    "keys.organ"
    ],
    "genre": {
     "stark": [
@@ -2135,16 +2466,23 @@
      "trance",
      "dnb",
      "acid",
-     "deep_house",
-     "disco"
+     "reggae",
+     "deep_house"
     ],
     "brauchbar": [
+     "disco",
+     "rock",
+     "pop",
      "techno",
      "ambient",
+     "dub",
+     "dancehall",
      "garage",
      "progressive",
      "downtempo",
      "electro",
+     "ska",
+     "tech_house",
      "hardstyle",
      "hard_techno",
      "rave"
@@ -2437,7 +2775,8 @@
      "techno",
      "deep_house",
      "dub",
-     "jungle"
+     "jungle",
+     "reggae"
     ]
    },
    "nicht_fuer": [],
@@ -2529,7 +2868,8 @@
     "brauchbar": [
      "house",
      "garage",
-     "electro"
+     "electro",
+     "dancehall"
     ]
    },
    "nicht_fuer": [
@@ -2543,7 +2883,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -2630,7 +2971,8 @@
      "house",
      "deep_house",
      "disco",
-     "electro"
+     "electro",
+     "rock"
     ]
    },
    "nicht_fuer": [],
@@ -2699,7 +3041,9 @@
      "house",
      "minimal",
      "trance",
-     "disco"
+     "disco",
+     "ska",
+     "jazz"
     ]
    },
    "nicht_fuer": [],
@@ -2733,7 +3077,10 @@
      "electro",
      "hard_techno",
      "hypnotic",
-     "rave"
+     "rave",
+     "reggae",
+     "rock",
+     "jazz"
     ]
    },
    "nicht_fuer": [],
@@ -2767,7 +3114,11 @@
      "techno",
      "trance",
      "hard_techno",
-     "rave"
+     "rave",
+     "reggae",
+     "dancehall",
+     "ska",
+     "jazz"
     ]
    },
    "nicht_fuer": [],
@@ -3151,7 +3502,9 @@
     "brauchbar": [
      "house",
      "deep_house",
-     "downtempo"
+     "downtempo",
+     "reggae",
+     "ska"
     ]
    },
    "nicht_fuer": [],
@@ -3223,7 +3576,9 @@
      "downtempo",
      "ambient",
      "tech_house",
-     "dub"
+     "dub",
+     "reggae",
+     "rock"
     ]
    },
    "nicht_fuer": [],
@@ -3255,14 +3610,16 @@
     "brauchbar": [
      "ambient",
      "idm",
-     "downtempo"
+     "downtempo",
+     "jazz"
     ]
    },
    "nicht_fuer": [],
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3289,7 +3646,8 @@
      "deep_house",
      "progressive",
      "hardstyle",
-     "disco"
+     "disco",
+     "dancehall"
     ]
    },
    "nicht_fuer": [],
@@ -3429,7 +3787,11 @@
      "downtempo",
      "ambient",
      "garage",
-     "disco"
+     "disco",
+     "reggae",
+     "ska",
+     "rock",
+     "jazz"
     ]
    },
    "nicht_fuer": [],
@@ -3679,7 +4041,8 @@
      "trance",
      "progressive",
      "breaks",
-     "electro"
+     "electro",
+     "reggae"
     ]
    },
    "nicht_fuer": [
@@ -3692,7 +4055,8 @@
    "quelle": [
     "name",
     "text",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -3800,7 +4164,8 @@
      "idm",
      "dnb",
      "breaks",
-     "dubstep"
+     "dubstep",
+     "reggae"
     ]
    },
    "nicht_fuer": [
@@ -3841,6 +4206,7 @@
      "disco",
      "electro",
      "breaks",
+     "rock",
      "minimal",
      "schranz"
     ]
@@ -4075,7 +4441,11 @@
      "techno",
      "trance",
      "hard_techno",
-     "rave"
+     "rave",
+     "reggae",
+     "dancehall",
+     "ska",
+     "jazz"
     ]
    },
    "nicht_fuer": [
@@ -4125,7 +4495,10 @@
      "hardstyle",
      "hard_techno",
      "hypnotic",
-     "rave"
+     "rave",
+     "reggae",
+     "rock",
+     "jazz"
     ]
    },
    "nicht_fuer": [],
@@ -4164,7 +4537,10 @@
      "idm",
      "hard_techno",
      "hypnotic",
-     "rave"
+     "rave",
+     "reggae",
+     "rock",
+     "jazz"
     ]
    },
    "nicht_fuer": [],
@@ -4232,7 +4608,11 @@
      "dnb",
      "house",
      "deep_house",
-     "garage"
+     "garage",
+     "rock",
+     "reggae",
+     "dub",
+     "ska"
     ]
    },
    "nicht_fuer": [
@@ -4272,7 +4652,9 @@
      "disco",
      "deep_house",
      "downtempo",
-     "ambient"
+     "ambient",
+     "reggae",
+     "ska"
     ]
    },
    "nicht_fuer": [
@@ -4309,7 +4691,9 @@
     "brauchbar": [
      "idm",
      "downtempo",
-     "ambient"
+     "ambient",
+     "reggae",
+     "ska"
     ]
    },
    "nicht_fuer": [
@@ -4355,7 +4739,10 @@
      "trance",
      "hardstyle",
      "disco",
-     "dub"
+     "dub",
+     "reggae",
+     "dancehall",
+     "rock"
     ]
    },
    "nicht_fuer": [
@@ -4396,7 +4783,8 @@
      "dnb",
      "idm",
      "deep_house",
-     "ambient"
+     "ambient",
+     "jazz"
     ]
    },
    "nicht_fuer": [
@@ -4410,7 +4798,8 @@
    "quelle": [
     "text",
     "doc",
-    "presets"
+    "presets",
+    "archetypen"
    ]
   }
  },
@@ -4568,7 +4957,8 @@
    "genre": {
     "stark": [],
     "brauchbar": [
-     "garage"
+     "garage",
+     "jazz"
     ]
    },
    "nicht_fuer": [
@@ -4714,6 +5104,7 @@
     ],
     "brauchbar": [
      "hard_techno",
+     "dancehall",
      "dub",
      "downtempo",
      "breaks",
@@ -4724,7 +5115,8 @@
      "minimal",
      "jungle",
      "progressive",
-     "ambient"
+     "ambient",
+     "reggae"
     ]
    },
    "nicht_fuer": [],

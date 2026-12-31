@@ -3,7 +3,50 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
-## Unreleased
+## 2026-12-31, sixty-ninth update
+
+Instruments and presets that sound like a band, playing knowledge for reggae, rock, funk, disco, pop and jazz, and a visual stage that an agent
+can run. Source update; the package stays 2.1.0.
+
+**What has been heard and tried:** the guitar, the horns and the drum kit were played in long live sessions in the maintainer's studio and a person liked them.
+The 140 presets made from them and the examples in the new genre cards are measured and checked in software; most of them have not been judged by
+ear yet.
+
+**After an update from a source checkout:** restart the studio and run `djk-starter --nur graphen` once; the audio core did not change since the
+sixty-eighth update, so there is nothing to rebuild. With Hermes, run the installer of the Hermes profile again and restart its gateway, otherwise it does not see the new tool `stage`.
+
+### Sound
+
+- New instrument **Backline** (`synth-backline`): an electric guitar or bass with its amplifier and pedals in one graph, from clean to high
+  gain, with a palm mute that the velocity can play. Notes can be pulled up from below and take a late vibrato.
+- New instrument **Backline Solo** (`synth-backline-solo`): the same with one voice, for solo lines.
+- New instruments **Brass Player** (`synth-brass-player`) and **Brass Section** (`synth-brass-section`): trumpet, trombone or sax where
+  velocity and note length drive breath, scoop, cry and vibrato; in the section every player has own tuning, timing and place.
+- New instrument **Loft Kit** (`drums-loft`): a recorded acoustic rock drum kit with velocity layers and alternating takes. `djk-starter`
+  builds its sample pack on your machine from CC0 recordings.
+- 140 new factory presets for reggae, ska, rocksteady, dancehall, dub, rock and pop: horns, leads, guitars, basses, keys, pads
+  and drum kits that answer to velocity and note length.
+- New genre words for searching presets: `reggae`, `dancehall`, `ska`, `rock` (including heavy and metal), `pop`, `jazz` and `nu_jazz`.
+
+### Playing knowledge for agents (`djk-craft`)
+
+- New genre cards: rub-a-dub and lovers rock, dancehall, ska and rocksteady, rock from classic to heavy with the live way from techno into rock and
+  back, funk and disco, pop with a band, jazz, nu jazz, tribal house and tribal techno.
+- **How a part sounds played by a person** (`references/person.md`): bends from below, late vibrato, breath, a clock of its own for each player and
+  repeats that differ.
+- The genre cards that were there are checked against sourced research; the schranz card is corrected.
+
+### Stage
+
+- **cypher-vision**, the visual stage, is an optional add-on on the settings page: start and stop it, choose world and set, and see what the open
+  windows draw. It is a repository of its own: https://github.com/CytrexSGR/cypher-vision
+- **New agent tool `stage` and agent skill `djk-stage`:** an agent starts the stage, chooses set and world to the music, shows a title and announces
+  the break and the drop on the bar.
+
+### Fixed
+
+- **Strudel editor:** the next pattern replaces the held text of a stream that was silenced.
+- **Strudel folder:** a linked folder is granted by its real path.
 
 ## 2026-12-28, sixty-eighth update
 

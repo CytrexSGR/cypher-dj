@@ -10,6 +10,7 @@ diode-goa-linie.json	true	1
 drum-synth.json	true	1		
 drums-808.json	true	1		
 drums-909.json	true	1		
+drums-loft.json	false	0		block kind `sampler` (node kick): audio memory unknown
 dub-siren.json	false	0		a source that runs on its own reaches the output `aus.l`
 engine-room.json	false	0		block kind `resonator` (node re149): audio memory unknown
 falter-demo.json	true	1		
@@ -108,6 +109,10 @@ sampler-fairlight.json	false	0		block kind `sampler` (node smp_ab): audio memory
 sem-house-akkord.json	true	1		
 sem-pad.json	true	1		
 stab.json	true	262144	delay (echo)	
+synth-backline-solo.json	false	0		block kind `saite` (node saite): audio memory unknown
+synth-backline.json	false	0		block kind `saite` (node saite): audio memory unknown
+synth-brass-player.json	true	4096	leitung (dl)	
+synth-brass-section.json	true	4096	leitung (dl)	
 synth-golem.json	false	0		block kind `saite` (node o0): audio memory unknown
 synth-greif.json	true	65536	delay (delay)	
 synth-greif2.json	true	65536	delay (delay)	

@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "name": "Rubber Chop",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-backline",
+  "werte": {
+    "knob1": 0.7133,
+    "knob2": 0.3,
+    "knob3": 0.65,
+    "knob4": 0.2619,
+    "knob5": 0.15,
+    "knob6": 0.25,
+    "knob7": 0.5,
+    "knob8": 0,
+    "knob9": 0.1216,
+    "knob10": 0.4024,
+    "knob11": 0.6405,
+    "knob12": 0,
+    "knob13": 0.5,
+    "knob14": 0.5,
+    "knob15": 0,
+    "knob16": 0.6,
+    "knob17": 0.22,
+    "knob18": 0.5719,
+    "knob19": 0.5417,
+    "knob20": 0.5,
+    "knob21": 0.2917,
+    "knob22": 0.3,
+    "knob23": 0.6667,
+    "knob24": 0,
+    "knob25": 0,
+    "knob26": 0,
+    "knob27": 0.5114,
+    "knob28": 0,
+    "knob29": 0,
+    "knob30": 0.4411,
+    "knob31": 0,
+    "knob32": 0.4,
+    "knob33": 0.7,
+    "knob34": 0.4542,
+    "knob35": 0.6,
+    "knob36": 0,
+    "knob37": 0,
+    "knob38": 0.705,
+    "knob39": 0,
+    "knob40": 0.6614,
+    "knob41": 0,
+    "knob42": 0
+  },
+  "beschreibung": {
+    "art": "pluck",
+    "unterart": "string",
+    "charakter": [
+      "punchy",
+      "tight",
+      "dry"
+    ],
+    "genre": [
+      "rock"
+    ],
+    "einsatz": [
+      "drop",
+      "build"
+    ],
+    "energie": 4,
+    "text": "Funk-rock wah chop: short sixteenth strums on three high strings, soft strokes choke under the palm."
+  },
+  "tags": [
+    "synth-backline",
+    "classic rock",
+    "wah",
+    "chop",
+    "riff"
+  ],
+  "notiz": "synth-backline: short funky chop; harder strokes ring longer, are brighter and clearly louder. Volume does not scale the Clean Low path (Low Volume is off). Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

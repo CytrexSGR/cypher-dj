@@ -941,3 +941,244 @@ still ahead, and do the levels leave room for it (`pegel`, `mischung`)?
 
 **Pitfall:** playing the peak in act 1. Then there is nowhere to go, and the night gets louder instead of harder. The other one:
 answering every move of his with a move of your own.
+
+## A27: Block plans from real tracks
+
+**When:** you lay out a track or a long section and want a plan that released records have used, not only A12.
+
+**Play:** Steps. Take one row, keep its order of blocks, and write your own material into it. Bar counts come from published
+bar-by-bar analyses.
+
+| Track | The form | Break |
+|---|---|---|
+| Dave Angel, "Sighting" | intro 16, core 16, break 8, core 48, break 12, core 36, break 4, outro 64 (204 bars) | 8, 12 and 4 bars |
+| Krystal Klear, "Neutron Dance" | percussion intro, bass, stabs and strings, break, a teased drop, full, a second build with one silent beat, drop, outro | 32 bars, kick out, high-passed bass stays |
+| Jeff Mills, "The Bells" | a motif half, then a bass line half from bar 65; energy only by mute and unmute | no large one: 2 bars without kick and clap, 1 bar without hats, rides and claps |
+| Joey Beltram, "Energy Flash" | build (a new part every 4 to 8 bars), a cooling middle, the build again with a wilder filter, an 8 bar outro | 8 bars, no snare roll |
+| Drexciya, "Black Sea" | bass alone, the kick fades in, one part after another, a late break, fade | 11 bars, no roll, bass and hats stay |
+
+What the books add: a break is at least 4 bars and often 8 or 16 (A9); tracks built around drops usually have no more than one
+or two of them, with more builds and breakdowns than drops; producers often make the core more intense when it comes back, with
+a new element. Counted from the section lengths in two analysed records, the core sections (the thick ones, not every part at
+once) are just under half of "Sighting" (100 of 204 bars) and under a third of "Communication" (72 of 244); A12 has the share for
+all parts together. A long outro for the next DJ is common; 32 bars is a starting value ("Sighting" has 64, "Energy Flash" 8).
+
+**Why it works:** form in club music is mostly two readings, how many parts sound and whether the kick is there. A plan that
+moves those two in blocks gives the listener both.
+
+**Vary:** breaks of 24, 32 and 54 bars are on record. On a floor that should keep moving stay at 8 or 16, or keep the kick (A30).
+These analyses are mostly house, techno and electro from older decades; none covers current hardgroove, hard techno or tech
+house bar by bar.
+
+**Check:** write the block list down with a bar number each; count the sounding parts per block. Does one thing change at each
+boundary, and is the fullest block late?
+
+**Pitfall:** copying a plan's lengths and putting the same eight bars in every block (A13).
+
+Source: Butler 2006, form and the bar counts of "Sighting" and "Communication"; DeSantis 2015, layering as form; Attack
+Magazine "Deconstructed" series, bar analyses of the other four tracks in the table.
+
+## A28: The break announces itself
+
+**When:** a break is eight bars away, or the last one felt like a fault.
+
+**Play:** a chain of small warnings, one after another. The last eight bars before the break: the ride leaves after four, in the
+last bar the hats thin and a short roll fills the last two beats, and the break starts on the next one.
+
+```strudel
+// kit
+// bars: 8
+stack(
+  s("bd*4"),
+  s("<[[~ hh]*4]!7 [[~ hh] [~ hh] ~ ~]>").velocity(0.6),
+  s("<[rd*4]!4 ~!4>").velocity(0.4),
+  s("<~!7 [~ sd*8]>").velocity(0.5)
+)
+```
+
+Outside the pattern, over the same eight bars: a high-pass on the percussion loop rising from about 200 to about 600 Hz
+(`regler` with `takte`). Two or three means are enough.
+
+```
+8 bars before   the high-pass starts
+4 bars before   ride or open hat out (or a riser begins)
+last bar        hats thin, a roll on the last two beats
+next one        the break's first beat
+```
+
+**Why it works:** each warning is small and audible, so the listener knows something is coming before it comes. Published tracks
+use risers, sweeps and fills to announce a change; one analysed riser starts about 4 bars before its breakdown. No source gives
+this order or fixes eight bars, so the chain and its values are starting values.
+
+**Vary:** hold the kick back with a low cut instead of muting it. A rising sound from about 4 bars before. A roll that stops one
+bar early. A break may also come with no warning at all, as a sudden drop to a thin texture. Use other means for another break,
+so the chain does not become a jingle (A11).
+
+**Check:** read the bars in order: do the warnings arrive one after another, not all on one bar line? A silent gap belongs before
+the drop, not here, and lasts one beat to one bar (A10).
+
+**Pitfall:** everything at once in the last bar. That is a switch, not an announcement.
+
+Source: Attack Magazine, analyses of "Neutron Dance" and of the breakdown in "Good Life" (riser run-up); Butler 2006, the
+breakdown as a sudden drop to a thin texture. The chain, the high-pass range and the bar counts are starting values, not sourced.
+
+## A29: The drop lands when the depth comes back
+
+**When:** the drop is written and feels smaller than the build.
+
+**Play:** take the low end away for the break and give it back whole on the one. A bass track: four bars an octave up as a
+reminder, then four bars in the sub, in the gaps of the kick.
+
+```strudel
+// key: F:minor
+// bars: 8
+n("<[[~ ~ 7 ~]*4]!4 [[~ ~ 0 ~]*4]!4>").scale("F1:minor").clip(0.5)
+```
+
+Kick out for the first four bars. On bar 5 the kick comes back on the one and the low notes follow right behind it, between the
+kicks. On a whole place or box the same move is a low cut through the break, released on the one (`regler` on
+`place/<n>/kill/tief`; one published mix cut everything below about 240 Hz for its filtered intro and took the lows out of the
+breakdown too, so that the beat hits harder).
+
+**Why it works:** removing and returning bass and kick is one of the documented tension means of club music. In a laboratory
+study skin conductance was significantly higher in the drop than in the breakdown and the build; it went with amplitude and
+changes of the spectrum, not with measured loudness. The excerpt with the shortest break routine drew an especially strong
+response (it also was the loudest and had long risers and a roll), so a long wait is probably not needed.
+
+**Vary:** on the second drop add one thing that was not there before: a harder figure, a ride and shaker, a chord. A drop may be
+teased once (the riser fades out, the hats carry 8 bars) and then delivered.
+
+**Check:** `spektrum` in the break and after it: the lowest bands are gone and then back. `pegel` of the sum in the break should
+not already be as high as in the drop.
+
+**Pitfall:** bass that stayed full through the break. Then nothing returns and only the level can grow.
+
+Source: Solberg 2014, five tension means; Solberg and Dibben 2019, the break routine and skin conductance (24 listeners, short
+excerpts); Sound On Sound 2022, Inside Track on a LF System mix (lows cut before a drop).
+
+## A30: Keep the kick: a breather instead of a break
+
+**When:** tech house, hardgroove, minimal or hypnotic techno, dub techno, or any floor that should not stop. For tribal too,
+though writers on it disagree about breakdowns.
+
+**Play:** eight bars. The kick runs through; after four bars the hats leave and a low tom answers between the kicks.
+
+```strudel
+// kit
+// bars: 8
+stack(
+  s("bd*4"),
+  s("<[[~ hh]*4]!4 ~!4>").velocity(0.5),
+  s("<~!4 [~ ~ ~ lt ~ ~ lt ~ ~ ~ ~ lt ~ ~ ~ ~]!4>").velocity(0.7),
+  s("~ ~ ~ rim ~ ~ ~ ~ ~ ~ rim ~ ~ ~ ~ ~").velocity(0.4)
+)
+```
+
+Over the same bars a high-pass or low-pass on the loops, 4 to 8 bars, then open on the one.
+
+**Why it works:** these styles tend to make their valley from fewer layers and a narrower sound, not from a missing kick. The
+floor hears "closer", not "empty", and the return of one layer is already an event.
+
+**Vary:** swap one percussion loop for another over one bar instead of muting it (starting value, not sourced). Mute the stab and
+the top figure and leave the kick, bass and toms.
+
+**Check:** `jam {}` shows the kick track playing through; `spektrum` shows the low end unchanged and the upper bands thinned.
+
+**Pitfall:** a 16 bar breakdown with a roll pasted into a style that does not use one.
+
+Source: MusicRadar 2025, hardgroove (no breakdown or let-up); SONAA, hardgroove (4 or 8 bar high-pass breathers); SetFlow,
+mixing tech house (the groove never stops); Resident Advisor on Sleeparchive's "Trust" and Red Bull Music Academy, oral history
+of Berlin minimal (no big breaks); DeSantis 2015, dub techno form. The kit pattern is a starting value.
+
+## A31: A night of six to ten hours: waves, not one ramp
+
+**When:** a set or stream that runs for many hours.
+
+**Play:** Steps. Plan it as two to four waves. Each valley keeps the kick, each following peak sits a little higher, and the last
+stretch lands (A33). The number of waves and this timetable for eight hours are starting values, not sourced:
+
+```
+0:00 to 1:50   climb: groove at once, the strongest material held back
+1:50           valley 1, 20 to 30 minutes
+2:20 to 4:30   second peak, higher than the first
+4:30           valley 2, 20 to 30 minutes
+5:00 to 7:00   the highest peak late
+7:00 to 8:00   the last hour (A33)
+```
+
+Into a valley, over 8 bars, one layer every 2 bars: sub bass out, then the stab, then the top figure. Low toms take the bass's
+room between the kicks, and the percussion loops may close from about 8 kHz to 1.2 kHz (order and values are starting values,
+not sourced). The kick never leaves; a high-pass breather, where you use one, lasts 4 to 8 bars.
+
+**Why it works:** "riding the waves" is a known way to shape a set: the level falls back so that it can be built again. A valley
+that only loses layers rests the ear while the floor goes on. The tempo can stay narrow: in a study of DJ mixes the typical step
+from one track to the next was under 1 BPM, and one DJ in a field study reports allowing about 5 or 6 BPM each way when
+choosing. Energy then comes from choice and density.
+
+**Vary:** think of it as three sets in one (opening, headliner, after hours) and move from one to the next when the room does.
+Early on change colour often and narrow later; holding one direction for 40 minutes or more is a starting value. If a second
+floor closes and new people pour in late, reset and play straight ahead instead of going deeper.
+
+**Check:** every half hour: where in the wave are you, and is the highest peak still ahead? A written plan holds the times;
+`spur` or `bogen` carry out each stretch (`motion.md` M16).
+
+**Pitfall:** every bomb in the first hour, or a valley that drops the kick: that is a stop, not a rest.
+
+Source: Broughton and Brewster 2002, "riding the waves" (as described by Greasley and Prior 2013); Markus Schulz on long sets
+(EARMILK 2014); Saoirse on playing all night (Pioneer DJ blog); Anthony Parasole, "The art of DJing" (Resident Advisor); SONAA,
+hardgroove (high-pass breathers); Kell 2013 (ISMIR) and Ahmed, Benford and Crabtree 2012 (CHI), tempo in DJ practice.
+
+## A32: Coming back from the valley in steps
+
+**When:** a valley (A31) has lasted long enough.
+
+**Play:** Steps, three of them, about 8 minutes each (step length and all values are starting values, not sourced):
+
+```
+1  bass comes back thin: high-pass at about 250 Hz, opening to about 80 Hz over 16 bars
+2  the toms hand the low room back to the sub, one figure comes back
+3  the stab and the colour return; the 4 bars before, a pad opens from about 600 Hz and rises from -12 to -6 dB
+```
+
+Each step lands on the one of a 16 bar block.
+
+**Why it works:** a return in steps gives three small arrivals instead of one, and the floor is never asked to jump. The rising
+pad tells the ear the direction before anything heavy comes.
+
+**Vary:** one step only after a short valley, with a low cut released on the one (A29).
+
+**Check:** each step brings one audible arrival; the sub is back in full only from step 2.
+
+**Pitfall:** all three layers on one bar line after a long valley, at a level the room has not been led to.
+
+Source: Butler 2006 and Solberg and Dibben 2019, the returning bass drum and bass and the rising processes before it. The three
+steps, their length and all values are starting values, not sourced.
+
+## A33: The last hour
+
+**When:** the night has about an hour left and an end time.
+
+**Play:** Steps. The biggest moment 20 to 30 minutes before the end, then come down step by step: a few BPM slower, warmer,
+more voice, known material last.
+
+```
+60 to 30 min left   build to the last peak with what you held back
+30 to 20 min left   the biggest moment
+20 to 10 min left   step down: tempo in small steps, 6 to 12 BPM in all at most (starting value, not sourced)
+10 to 0 min left    the warmest colour you have, voices, a written ending (A23)
+last 16 bars        bass high-pass from about 60 to 200 Hz, drive down 1 dB, loops low-passed at about 3 kHz
+                    (starting values, not sourced)
+```
+
+**Why it works:** the floor remembers how it was let go. A landing turns the end into a part of the night; a cut at full tilt
+throws the last hour away.
+
+**Vary:** with a hard curfew at a festival, one last lift instead of a landing. A morning crowd may want it slower and more
+soulful; ask the human, and keep the kick firm if they do not like slow endings.
+
+**Check:** `lage` for the tempo at each step; the peak lies behind you before the first step down.
+
+**Pitfall:** the highest energy in the last five minutes and then silence.
+
+Source: diggerdigger, how to close a set; Markus Schulz on long sets (EARMILK 2014); Danny Tenaglia and Robbie Leslie, Red Bull
+Music Academy interviews.

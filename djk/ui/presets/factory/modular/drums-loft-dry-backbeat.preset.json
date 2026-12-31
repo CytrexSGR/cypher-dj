@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "name": "Dry Backbeat Kit",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "drums-loft",
+  "werte": {
+    "knob1": 0.5,
+    "knob2": 0.5,
+    "knob3": 0.5,
+    "knob4": 0.48,
+    "knob5": 0.48,
+    "knob6": 0.5,
+    "knob7": 0.55,
+    "knob8": 0.3,
+    "knob9": 0.0,
+    "knob10": 0.5,
+    "knob11": 0.15,
+    "knob12": 0.1,
+    "knob13": 0.557,
+    "knob14": 0.12
+  },
+  "beschreibung": {
+    "art": "drums",
+    "unterart": "kit",
+    "charakter": [
+      "dry",
+      "warm",
+      "punchy"
+    ],
+    "genre": [
+      "rock"
+    ],
+    "einsatz": [
+      "intro",
+      "drop"
+    ],
+    "energie": 3,
+    "text": "Dry close rock kit for classic backbeats: snare on 2 and 4, eighth hats loud and soft in turn, ghost notes under 0.3."
+  },
+  "tags": [
+    "drums-loft",
+    "classic rock",
+    "rock and roll",
+    "drums",
+    "kit",
+    "backbeat"
+  ],
+  "notiz": "Velocity picks the recording layer; repeated hits alternate and vary; hats 42 and 44 cut the open 46. Notes: 36 kick, 37 stick, 38 snare, 40 rim, 41 to 50 toms, 49 57 crash, 51 ride, 53 bell. Playing: kick .75 to .95, backbeat .85 to .95, hats .75 on the beat and .45 between, ghost snare .15 to .3. CC0 recordings. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

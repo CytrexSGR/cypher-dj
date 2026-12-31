@@ -11,11 +11,12 @@ What the profile carries:
 
 - **The studio's tools.** The MCP server `djk/hand/hand.ts` of this checkout, with all its tools. Hermes keeps them behind
   its tool search, so the model loads only the ones it needs.
-- **Nine skills**, from the folder [`skills/`](../skills/) of this repository (the installer copies them into the
+- **Ten skills**, from the folder [`skills/`](../skills/) of this repository (the installer copies them into the
   profile). `djk-live` (playing together with you over the decks), `djk-jam` (jamming in a module with eight tracks and scenes), `djk-production` (building a track in the arrangement),
   `track-analysis` (turning a recording into loops, stems and cue points), `djk-craft` (what to play: genres, grooves, bass,
   chords and melody, sequences, arrangement, sound and mix, as cards with patterns that play), `djk-measure` (which meter
-  answers which question about the sound) `djk-set` (the library, a USB stick for CDJ players and the broadcast), `djk-release` (a finished track to delivery files: loudness, format, tags, cover) and
+  answers which question about the sound) `djk-set` (the library, a USB stick for CDJ players and the broadcast), `djk-release` (a finished track to delivery files: loudness, format, tags, cover),
+  `djk-stage` (the visual stage cypher-vision, an optional add-on: which picture fits the music, when it changes, whether anybody sees it) and
   `session-to-track` (from a rough version to a finished track, one verdict of yours at a time).
 - **An operating manual for the model** ([`SOUL.md`](music/SOUL.md)): its role in the room (it plays, you steer), how a
   piece comes about from the brief to the arc, how to work with your ear (what plays and what you like stays, a wish is
@@ -37,6 +38,9 @@ The script installs the profile as `music` (another name: `bash hermes/install.s
 checkout into the profile's `.env` as `CYPHER_DJ_HOME`. Running it again updates the manual and the skills and keeps your
 `config.yaml` (model and settings), your keys, your sessions and the agent's memories.
 
+After an update of the studio run it again, and if Hermes runs as a service, restart that once (`hermes gateway restart`): a running
+Hermes holds the tool list of its start, and a new tool of the studio stays unknown to it.
+
 Then choose a model and talk to it, with the studio running:
 
     hermes -p music setup
@@ -47,7 +51,7 @@ Try "what is the state of the studio?", then "build me an eight bar techno loop 
 ## The agent's own notes
 
 The skills tell the agent to write down what it learns, and each of `djk-live`, `djk-jam`, `djk-production`, `djk-craft`,
-`djk-measure` and `djk-set` has a place for it: `references/own-notes.md`, shipped as a short template (what went wrong and the rule that
+`djk-measure`, `djk-set` and `djk-stage` has a place for it: `references/own-notes.md`, shipped as a short template (what went wrong and the rule that
 follows, the human's words, numbers measured here, one dated block per session). `bash hermes/install.sh` never overwrites
 or moves an `own-notes.md` that differs from the template: it holds the file back while Hermes replaces the skill folders and
 puts it back, and says so (`Kept your own notes`). An untouched template is replaced by the new one. Look into
@@ -58,7 +62,7 @@ Everything else the agent wrote into its installed skills (an edited file, a new
 copies each file you or the agent changed, and each file it did not install, to `~/.hermes/profiles/music/skills-local-<date>/`
 (same paths as in the skills), and prints the list and the folder. It knows what it installed from
 `skills/.djk-installed.json`, a manifest of file hashes that it writes after every install; without that manifest (an install
-from before this change) every file that differs from the new version is copied. Only the nine studio skills are looked at.
+from before this change) every file that differs from the new version is copied. Only the ten studio skills are looked at.
 The new version is installed as shipped: read the copies and move back what you want to keep, or send it upstream. A profile
 update through Hermes itself (`hermes profile update`) does not go through this script and replaces the skill folders without
 a copy, and that includes the own notes.

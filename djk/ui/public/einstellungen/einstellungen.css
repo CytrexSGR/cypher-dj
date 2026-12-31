@@ -51,8 +51,12 @@ input[type=text], input[type=password], select { width: 100%; }   /* the look is
   .baustein .kosten { grid-column: 1 / -1; justify-content: flex-start; }
   .baustein .autostart { grid-column: 1 / -1; }
 }
+/* the optional add-on cypher-vision (stage.js): a closed section, its head like the h2 of the other sections */
+#einst-stage summary { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); font-weight: 600; cursor: pointer; }
+#einst-stage-inhalt p { margin: 8px 0 0; }
+.stage-tasten { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 /* guided first start (?erststart=1) */
-.fuehrung-modus #einst-abschnitte, .fuehrung-modus #einst-bausteine { display: none; }
+.fuehrung-modus #einst-abschnitte, .fuehrung-modus #einst-bausteine, .fuehrung-modus #einst-stage { display: none; }
 .fuehrung { max-width: 640px; margin-left: auto; margin-right: auto; }
 .fuehrung[hidden] { display: none; }
 .fuehrung .schrittname { margin: 2px 0 8px; font-size: 22px; font-weight: 600; }

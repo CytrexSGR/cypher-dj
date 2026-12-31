@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "name": "Big Room Kit",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "drums-loft",
+  "werte": {
+    "knob1": 0.56,
+    "knob2": 0.55,
+    "knob3": 0.55,
+    "knob4": 0.46,
+    "knob5": 0.52,
+    "knob6": 0.46,
+    "knob7": 0.0,
+    "knob8": 0.9,
+    "knob9": 0.65,
+    "knob10": 0.62,
+    "knob11": 0.4,
+    "knob12": 0.28,
+    "knob13": 0.433,
+    "knob14": 0.1
+  },
+  "beschreibung": {
+    "art": "drums",
+    "unterart": "kit",
+    "charakter": [
+      "wet",
+      "thick",
+      "aggressive"
+    ],
+    "genre": [
+      "rock"
+    ],
+    "einsatz": [
+      "drop",
+      "build"
+    ],
+    "energie": 5,
+    "text": "Large roomy hard rock kit: hit at 0.9 and above, rimshot (40) for the loudest backbeats, open hat or crash on the one."
+  },
+  "tags": [
+    "drums-loft",
+    "hard rock",
+    "metal",
+    "drums",
+    "kit",
+    "anthem"
+  ],
+  "notiz": "Velocity picks the recording layer; repeated hits alternate and vary; hats 42 and 44 cut the open 46. Notes: 36 kick, 37 stick, 38 snare, 40 rim, 41 to 50 toms, 49 57 crash, 51 ride, 53 bell. Playing: open hat 46 at .6, rimshot 40 at .95 on 2 and 4 of the chorus, tom runs rising into the crash. CC0 recordings. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

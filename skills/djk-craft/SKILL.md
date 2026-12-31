@@ -42,20 +42,32 @@ and start. A neutral start gives you no measure for the next decision.
 | a genre or a mood ("hypnotic techno", "deep house", "tech house", "dub", "acid", "drum and bass", "ambient", "drone", "hip hop", "boom bap", "trap", "pop", "liquid") | `references/genres.md` first (drum and bass is G14, ambient and drone is G15, hip hop with boom bap and trap is G16, pop with verse and chorus is G17, liquid drum and bass is G18, tech house is G19), then the files it points to |
 | jungle, dark rollers or techstep at 170, half time: break chops by slice, sub against kick, a 32-bar break into the drop | `references/genres-broken.md` G20 (jungle), G21 (dark rollers, techstep), G22 (half time) |
 | dub steppers, or the rolling kind of tech house from about 1998 to 2010 | `references/genres-rolling.md` G23 (dub, steppers), G24 (rolling tech house) |
+| tribal, tribal house, tribal techno, congas, bongos and toms as the lead voice | `references/genres-rolling.md` G29 |
+| rub-a-dub, lovers rock, dancehall, ska, rocksteady | `references/genres-reggae.md` G30 (rub-a-dub and lovers), G31 (dancehall), G32 (ska and rocksteady) |
+| rock, from classic to heavy, a riff in drop D, the live way from techno into rock and back | `references/genres-rock.md` G33 (with G33a, G33b) |
+| funk, disco, nu disco, or pop played by a band | `references/genres-funk.md` G34 (funk and disco), G35 (pop) |
+| jazz with a small band, nu jazz, broken beat | `references/genres-jazz.md` G36 (jazz), G37 (nu jazz) |
+| any part that a person would play (horns, guitar, bass, lead, a real drum kit): bends from below, late vibrato, breath, a clock of its own for each player, repeats that differ | `references/person.md` P1 to P8, together with the genre card |
 | changing the tempo world in the middle of a set, from 138 to 172 and back | `references/arrangement.md` A25 |
 | the hard side: hard techno, hardgroove, schranz, rave and hoover, a rolling hypnotic figure, acid with one figure | `references/genres-hard.md` (hard techno is G5, schranz is G25, rave is G26, hypnotic is G27, acid is G28) |
 | a long session next to the human: three acts, when to leave him alone, how to answer his hand | `references/arrangement.md` A26 |
 | "what do I have for <genre>?", which graphs, presets and kits fit it and what is missing | `presets_suchen {genre: ["<genre>"], by_role: true}`; the factory part is the genre's section of the generated `references/studio-stock.md` |
-| a pairing of two styles ("reggae Mozart", "techno Bach", "dub techno Satie"), or no style given at all | `references/pairings.md` first, then the groove's card in `references/genres.md` |
+| a pairing of two styles ("reggae Mozart", "techno Bach", "dub techno Satie", "techno jazz", "disco over a hard kick"), or no style given at all | `references/pairings.md` first, then the groove's card in `references/genres.md` |
 | a written subject and its development ("compose", "be the <genre> Mozart") | `references/pairings.md`, "Reggae Mozart": the theme-and-development recipe is not tied to dub |
 | drums, groove, swing, percussion, fills | `references/rhythm.md` |
+| low and high toms in dialogue, a bell line without a bell, three-three-two against the kick | `references/rhythm.md` R34 to R36 |
 | the bassline, sub, rumble, kick and bass together | `references/bass.md` |
+| a walking bass off the kick, a small ostinato held for a block, a machine bass figure | `references/bass.md` B19 to B21 |
 | key, chords, stabs, pads, turning chords into a melody | `references/harmony.md` |
+| a jazz colour over a straight kick: rootless chords, offbeat comping, the bass alone changing the chord | `references/harmony.md` H31 to H33 |
 | synth sequences, riffs, arpeggios, a counter line, hypnotic repetition | `references/sequences.md` |
 | form: intro, build, break, drop, transitions, "it is only a loop" | `references/arrangement.md` |
+| a bar-by-bar block plan, announcing a break, landing the drop, a breather that keeps the kick | `references/arrangement.md` A27 to A30 |
+| a night of many hours: waves, the way back from a valley, the last hour | `references/arrangement.md` A31 to A33 |
 | what to start with when you begin from nothing; a 16-bar hat ramp; reverse crashes and riser devices | `references/arrangement.md` A22, A6, A11 |
 | a backbeat behind the beat ("hip"), or note length as part of the groove | `references/rhythm.md` R18, R19 |
 | keeping it alive over minutes: fills, variations, rides, takes instead of scene stitching | `references/motion.md` |
+| playing changes by hand: a loop swap on the one, echo throw and build, kick and snare envelope, machines in conversation, an effect budget | `references/motion.md` M39 to M43 |
 | which knob of an instrument moves its sound, and which knobs do nothing | `references/knobs.md` (measured for the older instruments; for any instrument `graphen {name}` lists its knobs) |
 | the groove machines as the sound source: acid with slide and accent (RAWLINE), a mono sub line (LOWLINE), a 16-track drum box (TAKT-16), polymeter by cell length, a drawn or mutated pattern | `references/machines.md` N1 |
 | the eight streams are taken and a part still has to play: merge, SEQ deck, loop player, session rows | `references/machines.md` N2 |
@@ -76,6 +88,7 @@ and start. A neutral start gives you no measure for the next decision.
 | movement inside a note or a bar (LFO fade-in, two LFO clocks, wobble rate, pan moves, swells, tempo bumps, a filter envelope of one bar), or modulation periods of odd bar counts | `references/motion.md` M21 to M37 |
 | detune sized by register or tempo, layers by arrival time, a synth snare, FM, grains, a rotary speaker, a moving flanger | `references/sound.md` K26 to K38 |
 | depth moves, reverb length by role, cold or liquid reverb chains, a short hit that sounds quiet | `references/mix.md` X21 to X27 |
+| the last look before a part, a box or a new piece takes over: loudness, sharpness, key, layers, kick figure, echo and tail | `references/mix.md` X28 |
 | phrases and breath, voices on separate lines, voicing by register, chord strum, a pure-ratio chord stack, chords over a held bass, a countable harmonic rhythm | `references/harmony.md` H23 to H30 |
 | arpeggio stages and holes, articulation per step, small pitch gestures | `references/sequences.md` S16 to S20 |
 | the octave double of a bass | `references/bass.md` B17 |
@@ -94,6 +107,7 @@ When the human describes a problem in their words, start here:
 | "too busy" | too many elements or every part plays every step | `arrangement.md`, `rhythm.md` |
 | "thin", "no power" | the sub is missing or the kick and bass are not tuned to the key | `bass.md`, `sound.md` |
 | "cold", "sterile" | no saturation, everything dry and straight on the grid | `mix.md` X15, `sound.md`, `rhythm.md` |
+| "like a keyboard", "nobody plays that", a horn or a guitar without life | the notes are right and no tone behaves like a player: no pull, no breath, every repeat the same | `person.md` |
 | "too smooth", "a machine", "the loop plays itself" | the parts are right but nothing leans or drifts: role offsets and a pink draw on the hats, the kick untouched | `rhythm.md` R32 |
 | "flat", "narrow" | everything in the middle, or width on the low parts | `mix.md` X10 |
 | "no punch" | the kick transient is lost, or kick and bass hit at the same moment | `mix.md` X12, X6 |
@@ -101,7 +115,11 @@ When the human describes a problem in their words, start here:
 | "a bit more", "a little less" | one named step on the same control, not a new idea | `mix.md` X18 |
 | "which of these is it?", "muddy" with several plausible causes | three candidates from different corners, heard by the owner and picked | `mix.md` X19 |
 | "annoying", "getting on my nerves", "tiring", "exhausting", "I cannot listen for long" (and no single melody is named) | hits per second with no gap (16th hats plus a ride, shaker, conga on top), not a level problem and not a missing colour: take onsets away before you add a voice. A hole in the densest layer, the thinnest layer down, measure, one sentence. Thinning is the fix, not filtering | `rhythm.md` R16, first |
-| "the percussion went monotonous" | one pitch on a fixed grid: add a second pitch, change the figure, leave a hole | `rhythm.md` R17 |
+| "the percussion went monotonous" | one pitch on a fixed grid: add a second pitch, change the figure, leave a hole | `rhythm.md` R17, R34 |
+| "the break came out of nowhere" | nothing warned of it: small signs over the eight bars before | `arrangement.md` A28 |
+| "the drop is weak", smaller than the build | the low end did not leave, or did not come back on the one | `arrangement.md` A29 |
+| "the change came late", "there was a gap" | the next loop was decided on the last bar | `motion.md` M39 |
+| "too many effects" | every phrase got one: a few per five minutes, one at a time | `motion.md` M43 |
 | "it sounds like a keyboard demo", every note equally round | all notes the same length: vary `clip` inside the bar | `rhythm.md` R19 |
 | "too upright", "no swagger" | the backbeat sits exactly on the grid: a late snare and late quiet hits, the kick stays on the grid | `rhythm.md` R18 |
 | "go toward techno", "now in a different genre", "straighter", "slower" | the big move, in stages: tempo, then the beat frame, then where the harmony lives | `arrangement.md` A20 |

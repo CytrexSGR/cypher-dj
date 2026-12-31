@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "name": "Ballad Stick Kit",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "drums-loft",
+  "werte": {
+    "knob1": 0.44,
+    "knob2": 0.52,
+    "knob3": 0.45,
+    "knob4": 0.4,
+    "knob5": 0.4,
+    "knob6": 0.5,
+    "knob7": 0.0,
+    "knob8": 0.45,
+    "knob9": 0.6,
+    "knob10": 0.22,
+    "knob11": 0.0,
+    "knob12": 0.15,
+    "knob13": 0.569,
+    "knob14": 0.28
+  },
+  "beschreibung": {
+    "art": "drums",
+    "unterart": "kit",
+    "charakter": [
+      "soft",
+      "warm",
+      "smooth"
+    ],
+    "genre": [
+      "rock",
+      "pop"
+    ],
+    "einsatz": [
+      "intro",
+      "breakdown",
+      "outro"
+    ],
+    "energie": 2,
+    "text": "Soft ballad kit: side stick (37) on 2 and 4 at 0.4 to 0.6, quiet closed hat, save the snare (38) for the last chorus."
+  },
+  "tags": [
+    "drums-loft",
+    "ballad",
+    "indie",
+    "drums",
+    "kit",
+    "side stick"
+  ],
+  "notiz": "Velocity picks the recording layer; repeated hits alternate and vary; hats 42 and 44 cut the open 46. Notes: 36 kick, 37 stick, 38 snare, 40 rim, 41 to 50 toms, 49 57 crash, 51 ride, 53 bell. Playing: kick .4 to .6, hats .25 to .45, ride 51 at .35 in the second half, one soft crash into the chorus. CC0 recordings. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

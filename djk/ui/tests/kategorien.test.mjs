@@ -73,13 +73,13 @@ test('djk-start installs the recipe graphs of demos/recipes/ (MANIFEST.json) und
 const DEMO_PRINZIP = {
   analog: ['bassmusik', 'diode-acid-bass', 'diode-goa-linie', 'ms20-bass', 'ms20-goa-lead', 'goa-blubber-lead', 'roehre-lead', 'saege-ladder', 'lead', 'hartsync-bass',
     'hartsync-lead', 'hartsync-pad', 'juno-pad', 'juno-pad-dyn', 'juno-pad-echo', 'juno-pad-hall', 'pad-jitter', 'sem-pad', 'sem-house-akkord', 'synth-mono', 'synth-poly', 'synth-neuro', 'synth-kraken',
-    'formant-neuro-bass', 'mseg-neuro-bass', 'falter-demo', 'chip-puls', 'chip-dreieck', 'chip-rauschen', 'lowline-stimme', 'rawline-stimme', 'dub-siren',
+    'formant-neuro-bass', 'mseg-neuro-bass', 'falter-demo', 'synth-brass-player', 'synth-brass-section', 'chip-puls', 'chip-dreieck', 'chip-rauschen', 'lowline-stimme', 'rawline-stimme', 'dub-siren',
     'glide-sub', 'engine-room'],
   wavetable: ['wavetable-chor', 'wavetable-reese', 'wavetable-supersaw', 'synth-greif', 'synth-greif2', 'bass-banddrive', 'bass-wobble-mod', 'stab'],
   fm: ['fm-bass', 'fm-epiano', 'fm-glocke', 'fm-lead', 'synth-hydra', 'ping'],
-  physik: ['saite', 'saite-gitarre', 'saite-harfe', 'saite-klavier', 'saite-karplus', 'resonator-glocke', 'resonator-marimba', 'resonator-metall', 'kamm-goa-zupf', 'synth-golem'],
+  physik: ['saite', 'saite-gitarre', 'saite-harfe', 'saite-klavier', 'saite-karplus', 'resonator-glocke', 'resonator-marimba', 'resonator-metall', 'kamm-goa-zupf', 'synth-golem', 'synth-backline', 'synth-backline-solo'],
   granular: ['granular-pad', 'granular-textur', 'granular-drone', 'synth-sylphe'],
-  sampler: ['sampler-fairlight', 'amiga', 'vcsl-grand-piano', 'vcsl-upright-piano', 'vcsl-harpsichord', 'vcsl-pipe-organ', 'vcsl-vibraphone', 'takt-stimme', 'synth-phoenix'],
+  sampler: ['sampler-fairlight', 'amiga', 'vcsl-grand-piano', 'vcsl-upright-piano', 'vcsl-harpsichord', 'vcsl-pipe-organ', 'vcsl-vibraphone', 'takt-stimme', 'synth-phoenix', 'drums-loft'],
   drums: ['drums-808', 'drums-909', 'drum-synth', 'kick-synth', 'gated-hall-snare', 'metall-hihat', 'metall-crash', 'metall-ride', 'resonator-conga', 'rumble-kick'],
   feedback: ['labor', 'rueckkopplung'],
 };

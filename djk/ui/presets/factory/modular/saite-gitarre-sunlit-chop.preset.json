@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "name": "Sunlit Chop",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "saite-gitarre",
+  "werte": {
+    "knob1": 0.3714,
+    "knob2": 0.6,
+    "knob3": 0.376,
+    "knob4": 0.0304,
+    "knob5": 0,
+    "knob6": 0.1879
+  },
+  "beschreibung": {
+    "art": "pluck",
+    "unterart": "string",
+    "charakter": [
+      "bright",
+      "dry",
+      "tight"
+    ],
+    "genre": [
+      "reggae",
+      "dub"
+    ],
+    "einsatz": [
+      "drop",
+      "build"
+    ],
+    "energie": 3,
+    "text": "Bright bridge-pick off-beat chop for roots and rockers: short triads strummed 8 ms apart, vary velocity, a soft chaka after."
+  },
+  "tags": [
+    "saite-gitarre",
+    "roots",
+    "rockers",
+    "dub",
+    "skank",
+    "chop",
+    "guitar"
+  ],
+  "notiz": "String model, pick at the bridge, body off, Decay 1.4 s so it also fades while held. Strum (8 ms per string) and chaka (135 ms, velocity 0.6, after the last off-beat of the bar) are written in noten; a block chord from the keyboard has no strum. Measured offline; not yet heard by a person. Velocity changes level only on this graph, so the life has to come from the playing.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

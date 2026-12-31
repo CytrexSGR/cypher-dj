@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "name": "Bright Pick",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-backline",
+  "werte": {
+    "knob1": 0.7133,
+    "knob2": 0.35,
+    "knob3": 0.85,
+    "knob4": 0.1667,
+    "knob5": 0.4,
+    "knob6": 0,
+    "knob7": 0,
+    "knob8": 0,
+    "knob9": 0.3301,
+    "knob10": 0.154,
+    "knob11": 0.7141,
+    "knob12": 0,
+    "knob13": 0.5,
+    "knob14": 0.5,
+    "knob15": 0,
+    "knob16": 0.6,
+    "knob17": 0.3,
+    "knob18": 0,
+    "knob19": 0.5,
+    "knob20": 0.5,
+    "knob21": 0.4167,
+    "knob22": 0.2,
+    "knob23": 0.6667,
+    "knob24": 0,
+    "knob25": 0,
+    "knob26": 0,
+    "knob27": 0.5114,
+    "knob28": 0,
+    "knob29": 0,
+    "knob30": 0.4487,
+    "knob31": 0,
+    "knob32": 0.3,
+    "knob33": 0,
+    "knob34": 0.3924,
+    "knob35": 0.5,
+    "knob36": 0.4,
+    "knob37": 0,
+    "knob38": 0.705,
+    "knob39": 0,
+    "knob40": 0.6614,
+    "knob41": 0,
+    "knob42": 0
+  },
+  "beschreibung": {
+    "art": "bass",
+    "unterart": "analog",
+    "charakter": [
+      "bright",
+      "punchy",
+      "mono",
+      "dry"
+    ],
+    "genre": [
+      "rock",
+      "garage"
+    ],
+    "einsatz": [
+      "drop",
+      "build"
+    ],
+    "energie": 4,
+    "text": "Bright picked bass with a clear attack: straight driving eighths for indie, garage and classic rock, E1 to D3."
+  },
+  "tags": [
+    "synth-backline",
+    "indie",
+    "classic rock",
+    "rock and roll",
+    "picked bass"
+  ],
+  "notiz": "synth-backline, bass cabinet: pick near the bridge, clean low path; on E1 to G1 the fundamental is far under the 2nd harmonic. Volume does not scale the Clean Low path (Low Volume is off), so level and clean/drive balance are tied. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

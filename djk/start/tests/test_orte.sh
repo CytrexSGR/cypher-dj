@@ -76,6 +76,9 @@ S="$O/fremd"; mkdir -p "$S/packages"
 pruef $? "O4 CYPHERDJ_STRUDEL wins over the root"
 [ "$(mit "$R1" CYPHERDJ_STRUDEL="$S" STRUDEL_PAKETE=/p/q/packages bash -c '. "$1/orte.sh"; orte_strudel' _ "$START")" = /p/q ]
 pruef $? "O4 the parent of STRUDEL_PAKETE wins over CYPHERDJ_STRUDEL"
+mkdir -p "$S.ziel" && ln -sfn "$S.ziel" "$S.link"
+[ "$(mit "$R1" CYPHERDJ_STRUDEL="$S.link" bash -c '. "$1/orte.sh"; orte_strudel' _ "$START")" = "$(readlink -f "$S.ziel")" ]
+pruef $? "O4 a linked strudel folder resolves to its target (node --allow-fs-read checks the real path)"
 E=$(mit "$R1" CYPHERDJ_STRUDEL=/missing bash -c '. "$1/orte.sh"; orte_strudel' _ "$START" 2>&1); RC=$?
 [ "$RC" = 2 ] && [ "$E" = "CYPHERDJ_STRUDEL: /missing does not exist" ]
 pruef $? "O4 missing CYPHERDJ_STRUDEL: rc 2 and the message (rc $RC: $E)"

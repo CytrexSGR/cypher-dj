@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "name": "Night Arpeggio",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "synth-backline",
+  "werte": {
+    "knob1": 0.7818,
+    "knob2": 0.25,
+    "knob3": 0.6,
+    "knob4": 0.3571,
+    "knob5": 0.15,
+    "knob6": 0.05,
+    "knob7": 0,
+    "knob8": 0,
+    "knob9": 0.6168,
+    "knob10": 0.3439,
+    "knob11": 0.8798,
+    "knob12": 0,
+    "knob13": 0.5,
+    "knob14": 0.5,
+    "knob15": 0,
+    "knob16": 1,
+    "knob17": 0.03,
+    "knob18": 0.4105,
+    "knob19": 0.25,
+    "knob20": 0.625,
+    "knob21": 0.8333,
+    "knob22": 0.3,
+    "knob23": 0.6667,
+    "knob24": 0,
+    "knob25": 0,
+    "knob26": 0,
+    "knob27": 0.5114,
+    "knob28": 0.55,
+    "knob29": 0.08,
+    "knob30": 0.4258,
+    "knob31": 0,
+    "knob32": 0.25,
+    "knob33": 0,
+    "knob34": 0.3924,
+    "knob35": 0.5,
+    "knob36": 0,
+    "knob37": 0,
+    "knob38": 0.705,
+    "knob39": 0,
+    "knob40": 0.6614,
+    "knob41": 0,
+    "knob42": 0
+  },
+  "beschreibung": {
+    "art": "pluck",
+    "unterart": "string",
+    "charakter": [
+      "clean",
+      "wide",
+      "soft"
+    ],
+    "genre": [
+      "rock",
+      "pop"
+    ],
+    "einsatz": [
+      "intro",
+      "breakdown"
+    ],
+    "energie": 2,
+    "text": "Chorused clean guitar for slow 12/8 ballad arpeggios between C3 and G4; let each note ring into the next."
+  },
+  "tags": [
+    "synth-backline",
+    "ballad",
+    "chorus",
+    "arpeggio"
+  ],
+  "notiz": "Made on synth-backline. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

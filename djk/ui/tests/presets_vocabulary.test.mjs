@@ -33,6 +33,15 @@ test('vocabulary 3: the hard and dub genre words exist, so that sounds can be fo
   for (const w of ['hard_techno', 'schranz', 'hypnotic', 'rave', 'dub', 'jungle']) assert.ok(vok.inhalt.genre.includes(w), w);
 });
 
+test('vocabulary 4: the Jamaican styles are genre words', () => {
+  for (const w of ['reggae', 'dancehall', 'ska']) assert.ok(vok.inhalt.genre.includes(w), w);
+});
+
+test('vocabulary 5: the band styles are genre words, heavy and metal are not', () => {
+  for (const w of ['rock', 'pop', 'jazz', 'nu_jazz']) assert.ok(vok.inhalt.genre.includes(w), w);
+  for (const w of ['heavy', 'metal']) assert.ok(!vok.inhalt.genre.includes(w), w);
+});
+
 const naechste = () => roh().version + 1;
 
 test('a character word without a meaning, or a meaning without a word, is refused', () => {
@@ -48,7 +57,7 @@ test('a character word without a meaning, or a meaning without a word, is refuse
 
 test('vocabulary pinned: every version has exactly this checksum (changing a list needs a bump and this line)', () => {
   const v = roh();
-  assert.deepEqual(v.verlauf.map((e) => [e.version, e.pruefsumme]), [[1, '78ff33768468f89f'], [2, 'e78925bea504cdb1'], [3, 'e81c2280a817d6a5']]);
+  assert.deepEqual(v.verlauf.map((e) => [e.version, e.pruefsumme]), [[1, '78ff33768468f89f'], [2, 'e78925bea504cdb1'], [3, 'e81c2280a817d6a5'], [4, '4bbef9dc83329ba8'], [5, 'd389ea647e38ddbc']]);
 });
 
 test('vocabulary edited without a version bump is refused with a hint', () => {

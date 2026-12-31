@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "name": "Lantern Line",
+  "geraet_typ": "instrument",
+  "geraet": "baukasten",
+  "graph": "saite-gitarre",
+  "werte": {
+    "knob1": 0.6462,
+    "knob2": 0.3,
+    "knob3": 0.3,
+    "knob4": 0.3478,
+    "knob5": 0.1,
+    "knob6": 0.3758
+  },
+  "beschreibung": {
+    "art": "pluck",
+    "unterart": "string",
+    "charakter": [
+      "clean",
+      "warm",
+      "smooth"
+    ],
+    "genre": [
+      "reggae",
+      "dub"
+    ],
+    "einsatz": [
+      "intro",
+      "breakdown"
+    ],
+    "energie": 2,
+    "text": "Clean ringing single-note guitar for melody lines and licks between the chops in roots, rockers and lovers; about F4 to G5, one note at a time."
+  },
+  "tags": [
+    "saite-gitarre",
+    "roots",
+    "rockers",
+    "lovers",
+    "dub",
+    "guitar",
+    "melody"
+  ],
+  "notiz": "String model with little body; notes ring for about 0.9 s to -20 dB. Dry on purpose: phaser, spring and echo come from the mixer. Measured offline; not yet heard by a person.",
+  "angelegt": "2026-12-31T00:00:00.000Z",
+  "geaendert": "2026-12-31T00:00:00.000Z"
+}

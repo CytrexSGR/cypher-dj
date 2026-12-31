@@ -916,6 +916,186 @@ same as the first.
 **Check:** `spektrum` on the place at an open and at a shut step differs clearly. A graph on a channel replaces the graph that sat
 there, so read `studio` before you load it over an effect the human chose.
 
+## M39: Prepare the change two bars ahead, release it on the one
+
+**When:** playing by hand: a loop leaves, a loop comes, and the change keeps arriving late or leaves a gap.
+
+**Play:** swap, do not remove. Loop A leaves on the same downbeat on which loop B enters. Decide two bars before the phrase line
+(bars 15 and 16 of a 16-bar phrase, bars 7 and 8 of an 8-bar one), send in the last bar, hear it on the one. Written into one
+pattern with 8-bar phrases, the result is this (B enters on bar 9, A returns on the next bar 1):
+
+```strudel
+// kit
+// bars: 16
+stack(
+  s("bd*4"),
+  s("~ ~ mt ~ ~ mt ~ ~ ~ ~ ~ mt ~ mt ~ ~").velocity(0.7).mask("<1!8 0!8>"),
+  s("~ ~ ~ rim ~ ~ rim ~ ~ ~ rim ~ ~ ~ ~ rim").velocity(0.55).mask("<0!8 1!8>")
+)
+```
+
+When both parts sit on jam tracks, send `jam {spur: <A>, stumm: true}` and `jam {spur: <B>, stumm: false}` inside the last bar of the phrase (a jam
+change lands on the next bar), or save both states as scenes and launch one. On the mixer put the moves in one call:
+`regler {griffe: [...]}` with `ab: "takt"`.
+
+**Why it works:** the phrase line is where the ear expects news. A change prepared early and released there sounds meant; the same
+change in mid bar sounds like a mistake. A swap keeps the density, so there is no hole.
+
+**Vary:** swap back after 8 bars. Mute the second percussion loop alone for the last 4 bars of every second 16-bar phrase, never
+two phrases running (starting values, not sourced).
+
+**Check:** the answer names the bar the change lands on (`takt_ab`): it must be the first bar of the phrase. If it is one late,
+send earlier next time.
+
+**Pitfall:** muting A now and B a bar later. Two hands, one downbeat.
+
+Source: a hardware sequencer manual that describes prepared mutes (Elektron Digitakt II); the bar counts and the swap are our own.
+
+## M40: The echo throw of one beat and the echo build of two bars
+
+**When:** a phrase needs an ending or a way into a break, on a stab, a clap, a lead or a voice.
+
+**Play:** put the echo on a send return (`djk-live`, "Dub throws") and send from a strip that carries neither kick nor bass. The
+whole strip goes into the echo, and `<strip>` is a place strip: a stream alias `erz/<n>` has no `send/3`. Set the send once before
+the first throw (`nach: -200`); a held move is refused on a value the server does not know.
+
+- **Throw:** one hit into the echo, then dry again: `regler {pfad: "<strip>/send/3", nach: 0, hold_beats: 1}` just before the last
+  hit of a 16-bar phrase.
+- **Build:** set the send to -30 dB (barely in the echo, a starting value), then ramp it open over two bars
+  (`regler {pfad: "<strip>/send/3", nach: 0, takte: 2, ab: "takt"}`), cut the source on the next downbeat and close the send
+  (`nach: -200`). The tail carries the gap while the kick goes on.
+
+The source for the build, two bars playing and two bars cut:
+
+```strudel
+// key: A:minor
+// bars: 4
+note("~ ~ [a3,c4,e4] ~ ~ ~ [a3,c4,e4] ~ ~ ~ [a3,c4,e4] ~ ~ ~ [a3,c4,e4] ~").clip(0.4).velocity(0.6).mask("<1 1 0 0>")
+```
+
+It is played once: write the line back without the mask when the tail is gone.
+
+**Why it works:** the throw marks one hit and leaves the groove untouched. The build piles repeats up until they crowd, and
+cutting the source turns that crowd into the transition.
+
+**Vary:** echo time 3/16 or a quarter, feedback around 55 to 70 percent, a low pass on the return near 3 kHz (all starting values,
+not sourced). On an analog or tape style echo, turning the delay time while a tail rings bends its pitch.
+
+**Check:** in the cut bars the source is silent and the tail is still heard under the kick, fading. It must be gone before the next
+effect (M43).
+
+**Pitfall:** leaving the send open. Every later hit goes into the echo and the groove drowns.
+
+Source: Sound On Sound, "Dub Mixing" (a send opened for one single hit); interruptor.ch, "The Dub Scrolls" (open over two bars,
+then take the source away).
+
+## M41: The hand on the envelope of kick and snare
+
+**When:** the drum pattern is right and should push toward something without a new part and without getting louder.
+
+**Play:** one of these per block, never two:
+
+| Move | Over | Ends |
+|---|---|---|
+| kick drive up in four small steps | 16 bars | back on the one of the next block |
+| kick tune from two semitones low up to home | 8 bars | home on the drop |
+| kick decay short in one move | first 4 bars of a break | long again on the drop |
+| snare decay short to long while it runs in sixteenths | bars 13 to 16 | short again in one move |
+
+The pattern for the snare move: the steps stay, the knob does the roll.
+
+```strudel
+// kit
+// bars: 16
+stack(
+  s("bd*4"),
+  s("sd*16").velocity("[0.35 0.2 0.25 0.2]*4").mask("<0!12 1!4>")
+)
+```
+
+On a groove box ride the knob with `maschine {aktion: "live", ..., takte: 4}` (on a `drums-909` track `k11` is Snare Decay, `k1`
+Kick Tune, `k2` Kick Decay, `k32` Kick Drive); for other instruments `graphen {name}` lists the knobs, and `knobs.md` says
+which of them move the sound.
+
+**Why it works:** length, drive and pitch change how hard a hit feels while its place in time stays. A short snare in sixteenths
+reads as a hat, the same notes long read as a roll. A kick made short loses its tail but keeps the pulse, so no hole opens.
+
+**Vary:** drive the toms instead of the kick. For a roll by note density, see the snare roll in `arrangement.md` A7.
+
+**Check:** `pegel` on the master: the peak stays about where it was. After the block the knob is back at its old value.
+
+**Pitfall:** forgetting the return. A drive or a long decay left behind is the new normal, and the next move has nowhere to go.
+
+Source: Florian Meindl on playing live (CDM 2020: he changes kick distortion, length and tune, and the snare length turns a hat
+into a roll). Bar counts and step sizes are starting values, not sourced.
+
+## M42: Machines in conversation over 16 to 64 bars
+
+**When:** two or three groove boxes or parts run at once and the set needs a form bigger than one loop.
+
+**Play:** give each box a role per 16 bars: it leads, it answers, or it keeps quiet. At the small scale call and answer never
+overlap, here inside one bar:
+
+```strudel
+// kit
+stack(
+  s("bd*4"),
+  s("~ ~ ~ ~ ~ ht ht ht ~ ~ ~ ~ ~ ~ ~ ~").velocity(0.6),
+  s("~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ mt lt lt").velocity(0.7)
+)
+```
+
+| Bars | Two boxes | Three boxes |
+|---|---|---|
+| 1 to 16 | A holds, B silent but for its kick-free fill in bar 16 | A leads, B answers, C quiet |
+| 17 to 32 | B answers A | C takes the answer, A steps back |
+| 33 to 48 | A's loop gives way to B's, same downbeat (M39) | B leads, the kick high-passed for the first 8 bars |
+| 49 to 64 | B leads, A answers | all three in turn, shorter turns, nothing new |
+
+Stop at bar 32 for a short dialogue.
+
+**Why it works:** the listener follows who is speaking, and a change of speaker is an event that costs no new material. A box that
+steps back makes its return audible.
+
+**Vary:** let the voice or the lead sample speak once, in the break, and give the drop to the drums. Swap caller and answerer at
+each new round.
+
+**Check:** per 16 bars, name who calls, who answers and who is quiet. In these plans every bar keeps a pulse: a break is a
+filtered kick or a held pad. The short silence right before a drop is another move (`arrangement.md` A10). M8 is the same idea
+inside two bars.
+
+**Pitfall:** three boxes calling at once, or a block where all drop out together.
+
+Source: live acts describe split roles (Roland 2023 on Octave One: one plays, one mixes; RA 2074 on Karenn: two setups feeding off
+each other). The block plans are our own, starting values.
+
+## M43: An effect budget for five minutes
+
+**When:** you play effects by hand and each phrase has begun to get one.
+
+**Play:** keep a count. In any 176 bars (about five minutes at 140 BPM) at most five effect events, from two or three kinds only
+(starting values, not sourced):
+
+- one event at a time: a ringing echo tail counts until it is gone;
+- at least one whole 32-bar block in that window with no effect at all;
+- the two heaviest in the same 8 bars before the peak, ending on its downbeat;
+- echo, reverb and stutter never on kick, bass or sub (the slow filter lane of a bass line, M20, and a high-passed kick in a
+  break are part of the music, not events);
+- drum fills, mutes, faders and EQ moves are free.
+
+**Why it works:** an effect works by contrast with the dry bars around it. When every phrase has one, it is part of the loop and
+stops marking anything.
+
+**Vary:** a quieter set takes three events. Spend the saved ones on mute swaps (M39). A genre card that makes the throw part of
+the style (a dub skank, a tom throw every 16 bars) keeps its own count.
+
+**Check:** before the next event, say how many the last 176 bars already had and whether a tail still rings.
+
+**Pitfall:** answering "boring" with more effects. Change what plays first (M1, M15).
+
+Source: djlearn.de, DJ effects guide (reverb and echo not on the bass, not two at once, effect through contrast); the counts and
+the rest of the list are our own.
+
 ## The rule behind this file
 
 Every 4 bars the material varies a little (see below), every 8 bars one audible small event, every 16 or 32 a bigger one (a

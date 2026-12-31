@@ -807,3 +807,36 @@ More bands need one more copy per band.
 **Pitfall:** the sub on the moving track. A pan or detune on frequencies below about 120 Hz makes the mono sum unstable; the sub stays on the still copy.
 
 Source: van Heerden 2016, embedding movement into a band of finished music.
+
+## X28: Compare the next part with the running one before it enters
+
+**When:** a prepared part, a groove box or a whole piece is about to take over from what runs.
+
+**Play:** nothing new. Read the running mix and the next part with the same meter, then change the next part, not the running one:
+
+| What | Limit | When it is over |
+|---|---|---|
+| loudness of the next part against the running one | within 3 dB | lower its strip before it enters |
+| presence (2.5 to 7 kHz) against the running one | within 3 dB | its high EQ band down, or fewer hats |
+| key | the running key, or a prepared change | transpose the part, or put a break between |
+| pitched voices with a figure of their own | two; a third only while the drums are thin (at 172 BPM: not three voices above about 85 events a bar) | cut the second echo of the chords, let the bass and the sub share one figure |
+| kick figure | the one on the genre card, and every kick of it also in the break under it | drop the extra kick |
+| echo repeats | whole sixteenths: 15000 / BPM ms each (87 ms at 172) | set the time from the tempo |
+| end of the tail | before the next snare: 120000 / BPM ms with the snare on 2 and 4 (698 ms at 172) | shorter decay, lower send |
+
+**Why it works:** a part can read clean on its own and still hurt at the seam, because the ear takes the running mix as its measure. The
+rows with a formula need no ear and no meter: work them out while you write.
+
+**Vary:** a drop may be louder than the break before it. Compare it with the last full section, not with the break.
+
+**Check:** `pegel` on `master` for four bars before and after the entry; `spektrum` or `mischung` for the presence. For a pattern the steps in
+its text are enough.
+
+**Pitfall:** trusting the name of a box: a set changes its notes, its velocities or its filter, and the same name then reads up to 7 dB duller
+or brighter. Measure what is loaded now. And measuring both parts without comparing them. In a set at 172 BPM a box entered about 5 dB louder and 7 dB sharper than the piece
+before it, and the human said "ouch"; both numbers had been read. Do not count drum layers: in the same set "too much" was said over chords
+with a double echo, a sub and a reese in three different figures (92 events a bar), while a part with 14 to 16 drum layers and two pitched
+voices (78 events a bar) was praised. And a kick on step 7, which none of the six breaks under it had, was running when he heard a kick "badly in the beat".
+
+Source: a played set of 2026-12-30, measured in its recording; the limits of 3 dB and of the pitched voices are our own. Reverb timed to the snare:
+Owsinski, The Mixing Engineer's Handbook (5th ed.).

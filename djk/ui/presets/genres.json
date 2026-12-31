@@ -3,6 +3,7 @@
  "sources": {
   "research-2026-12-16": "genre archetype research for techno, trance, disco, garage and hardstyle, checked adversarially",
   "research-2026-12-22": "tech house research: two production books, web practice notes, measurements of library tracks and two reference stems; not judged by ear",
+  "research-2026-12-30": "reggae, dancehall and ska research: sources per instrument family, and five reference records measured from separated stems; not judged by ear",
   "judgement": "own judgement, no card or book behind it yet; waits for the ear"
  },
  "roles": {
@@ -80,7 +81,7 @@
   },
   "tech_house": {
    "label": "tech house",
-   "cards": ["G19", "G24"],
+   "cards": ["G19", "G24", "G29"],
    "mix": {"target": "house", "own": false},
    "sounds": {
     "drums.kick": {"from": "research-2026-12-22", "archetypes": ["Short 909-type kick tuned to the key"]},
@@ -276,7 +277,7 @@
   },
   "disco": {
    "label": "disco",
-   "cards": [],
+   "cards": ["G34"],
    "mix": {"target": "house", "own": false},
    "sounds": {
     "drums.kick": {"from": "G12"},
@@ -386,7 +387,7 @@
   },
   "dub": {
    "label": "dub",
-   "cards": ["G13", "G23"],
+   "cards": ["G23"],
    "mix": {"target": "dub", "own": true},
    "sounds": {
     "drums.kick": {"from": "G13"},
@@ -411,6 +412,142 @@
     "bass.sub": {"from": "judgement", "archetypes": ["Long deep sub under the breaks"]},
     "bass.reese": {"from": "G14"},
     "fx.vocal": {"from": "judgement"},
+    "pad.atmosphere": {"from": "judgement"}
+   }
+  },
+  "reggae": {
+   "label": "reggae",
+   "cards": ["G13", "G30"],
+   "mix": {"target": "dub", "own": false},
+   "sounds": {
+    "drums.kit": {"from": "G13", "archetypes": ["Dry one drop kit"]},
+    "drums.kick": {"from": "G13"},
+    "drums.snare": {"from": "G13"},
+    "percussion.rim": {"from": "research-2026-12-30", "archetypes": ["Cross-stick on beat three"]},
+    "percussion.tom": {"from": "research-2026-12-30", "archetypes": ["High timbale that opens the tune"]},
+    "percussion.conga": {"from": "research-2026-12-30"},
+    "percussion.shaker": {"from": "G13"},
+    "bass.sub": {"from": "G13", "archetypes": ["Deep round bass that carries the tune"]},
+    "bass.analog": {"from": "research-2026-12-30"},
+    "pluck.string": {"from": "research-2026-12-30", "archetypes": ["Chopped offbeat guitar"]},
+    "keys.piano": {"from": "research-2026-12-30", "archetypes": ["Offbeat piano bang"]},
+    "keys.organ": {"from": "G13", "archetypes": ["Organ bubble"]},
+    "keys.electric_piano": {"from": "research-2026-12-30"},
+    "keys.chord": {"from": "research-2026-12-30"},
+    "lead.poly": {"from": "research-2026-12-30", "archetypes": ["Horn section line"]},
+    "lead.mono": {"from": "research-2026-12-30", "archetypes": ["Melodica line"]},
+    "pad.strings": {"from": "research-2026-12-30"}
+   }
+  },
+  "dancehall": {
+   "label": "dancehall",
+   "cards": ["G31"],
+   "mix": {"target": "dub", "own": false},
+   "sounds": {
+    "drums.kit": {"from": "research-2026-12-30", "archetypes": ["Drum machine riddim"]},
+    "percussion.metallic": {"from": "research-2026-12-30"},
+    "percussion.rim": {"from": "research-2026-12-30"},
+    "bass.fm": {"from": "research-2026-12-30", "archetypes": ["Short home keyboard bass"]},
+    "bass.sub": {"from": "research-2026-12-30"},
+    "keys.bell": {"from": "research-2026-12-30"},
+    "keys.chord": {"from": "research-2026-12-30", "archetypes": ["Digital offbeat chord"]},
+    "lead.poly": {"from": "research-2026-12-30", "archetypes": ["Digital brass stab"]},
+    "pad.strings": {"from": "research-2026-12-30"},
+    "fx.vocal": {"from": "judgement"}
+   }
+  },
+  "ska": {
+   "label": "ska",
+   "cards": ["G32"],
+   "mix": {"target": "dub", "own": false},
+   "sounds": {
+    "drums.kit": {"from": "research-2026-12-30", "archetypes": ["Dry sixties kit"]},
+    "drums.snare": {"from": "research-2026-12-30"},
+    "bass.pluck": {"from": "research-2026-12-30", "archetypes": ["Walking upright bass"]},
+    "pluck.string": {"from": "research-2026-12-30", "archetypes": ["Ringing guitar upstroke"]},
+    "keys.piano": {"from": "research-2026-12-30", "archetypes": ["Offbeat piano"]},
+    "keys.organ": {"from": "research-2026-12-30"},
+    "lead.poly": {"from": "research-2026-12-30", "archetypes": ["Short brass stab"]},
+    "lead.mono": {"from": "research-2026-12-30"}
+   }
+  },
+  "rock": {
+   "label": "rock",
+   "cards": ["G33"],
+   "mix": {"target": "house", "own": false},
+   "sounds": {
+    "drums.kit": {"from": "judgement", "archetypes": ["Live rock kit"]},
+    "drums.kick": {"from": "judgement"},
+    "drums.snare": {"from": "judgement"},
+    "drums.hihat": {"from": "judgement"},
+    "drums.cymbal": {"from": "judgement"},
+    "percussion.tom": {"from": "judgement"},
+    "bass.analog": {"from": "judgement", "archetypes": ["Picked electric bass"]},
+    "pluck.string": {"from": "judgement", "archetypes": ["Electric guitar through an amplifier"]},
+    "lead.mono": {"from": "judgement", "archetypes": ["Sustained lead guitar"]},
+    "keys.organ": {"from": "judgement", "archetypes": ["Organ behind the guitars"]},
+    "keys.piano": {"from": "judgement"}
+   }
+  },
+  "pop": {
+   "label": "pop",
+   "cards": ["G17", "G35"],
+   "mix": {"target": "house", "own": false},
+   "sounds": {
+    "drums.kit": {"from": "G17"},
+    "drums.kick": {"from": "G17"},
+    "drums.snare": {"from": "G17"},
+    "drums.clap": {"from": "G17"},
+    "drums.hihat": {"from": "G17"},
+    "drums.cymbal": {"from": "G17"},
+    "bass.analog": {"from": "G17"},
+    "keys.piano": {"from": "G17"},
+    "keys.electric_piano": {"from": "G17"},
+    "keys.mallet": {"from": "G17"},
+    "lead.mono": {"from": "G17"},
+    "pad.analog": {"from": "G17"},
+    "bass.sub": {"from": "judgement"},
+    "keys.chord": {"from": "judgement"},
+    "pluck.synth": {"from": "judgement"},
+    "pluck.string": {"from": "judgement"},
+    "lead.poly": {"from": "judgement"},
+    "pad.strings": {"from": "judgement"},
+    "fx.riser": {"from": "judgement"},
+    "fx.vocal": {"from": "judgement"}
+   }
+  },
+  "jazz": {
+   "label": "jazz",
+   "cards": ["G36"],
+   "mix": {"target": "deep_house", "own": false},
+   "sounds": {
+    "drums.kit": {"from": "judgement", "archetypes": ["Brushes and ride kit"]},
+    "drums.cymbal": {"from": "judgement"},
+    "bass.pluck": {"from": "judgement", "archetypes": ["Walking upright bass"]},
+    "keys.piano": {"from": "judgement"},
+    "keys.electric_piano": {"from": "judgement"},
+    "keys.organ": {"from": "judgement"},
+    "keys.mallet": {"from": "judgement", "archetypes": ["Vibraphone"]},
+    "lead.mono": {"from": "judgement", "archetypes": ["Solo horn line"]},
+    "lead.poly": {"from": "judgement", "archetypes": ["Horn section"]},
+    "pluck.string": {"from": "judgement", "archetypes": ["Hollow body guitar"]}
+   }
+  },
+  "nu_jazz": {
+   "label": "nu jazz",
+   "cards": ["G37"],
+   "mix": {"target": "deep_house", "own": false},
+   "sounds": {
+    "drums.kit": {"from": "judgement", "archetypes": ["Broken beat kit"]},
+    "percussion.shaker": {"from": "judgement"},
+    "percussion.rim": {"from": "judgement"},
+    "percussion.conga": {"from": "judgement"},
+    "bass.pluck": {"from": "judgement"},
+    "bass.sub": {"from": "judgement"},
+    "keys.electric_piano": {"from": "judgement"},
+    "keys.chord": {"from": "judgement"},
+    "keys.mallet": {"from": "judgement"},
+    "lead.mono": {"from": "judgement"},
     "pad.atmosphere": {"from": "judgement"}
    }
   }

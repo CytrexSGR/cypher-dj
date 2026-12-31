@@ -53,6 +53,8 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   sendung: { ...S, aktionen: { ziele: L, stand: L, verlauf: L } },
   // OBS next to the studio: the state is a read; the stream, the recording and the scene are writes (the page's OBS switch gates an agent's stream start)
   obs: { ...S, aktionen: { stand: L } },
+  // the optional visual stage: the state is a read; start, stop and the directions are writes (they change a picture, no sound and no file)
+  stage: { ...S, aktionen: { state: L } },
   // the settings: lesen is a read; setzen writes a setting file line (the page refuses what only the person may change, with nur_mensch)
   einstellungen: { ...S, aktionen: { lesen: L } },
   // the listening bench: state is a read, start and control change the queue and play a preview (the guard keeps speakers off a live set); the verdicts are a read

@@ -1,0 +1,596 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "synth-backline"
+ },
+ "title": "Backline",
+ "akzent": "orange",
+ "pages": [
+  {
+   "id": "main",
+   "title": "Backline",
+   "all": true
+  }
+ ],
+ "layout": {
+  "rows": [
+   [
+    "string",
+    "hand"
+   ],
+   [
+    "pickup",
+    "pitch",
+    "pedal"
+   ],
+   [
+    "player"
+   ],
+   [
+    "preamp",
+    "power"
+   ],
+   [
+    "mod",
+    "output"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "string",
+   "title": "STRING",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c1",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.71332,
+     "unit": "s"
+    },
+    {
+     "id": "c2",
+     "type": "knob",
+     "label": "Damping",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.35
+    },
+    {
+     "id": "c3",
+     "type": "knob",
+     "label": "Pick",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.45
+    },
+    {
+     "id": "c4",
+     "type": "knob",
+     "label": "Pick Position",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.357143
+    },
+    {
+     "id": "c5",
+     "type": "knob",
+     "label": "Pick Noise",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.2
+    },
+    {
+     "id": "c31",
+     "type": "knob",
+     "label": "Attack",
+     "bind": {
+      "param": "k31"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "s"
+    },
+    {
+     "id": "c9",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.330093,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "hand",
+   "title": "HAND",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c6",
+     "type": "knob",
+     "label": "Mute",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c7",
+     "type": "knob",
+     "label": "Vel Mute",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c8",
+     "type": "knob",
+     "label": "Hold",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c41",
+     "type": "selector",
+     "label": "Hold Lock",
+     "bind": {
+      "param": "k41"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c16",
+     "type": "knob",
+     "label": "Vel Sens",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "percent",
+     "default": 0.6
+    },
+    {
+     "id": "t_hand",
+     "type": "label",
+     "span": 3,
+     "text": "Mute is the palm on the string. Vel Mute: soft notes choke, hard ones ring. Hold keeps a note like feedback, Hold Lock starts it evenly."
+    }
+   ]
+  },
+  {
+   "id": "pickup",
+   "title": "PICKUP",
+   "cols": 3,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c10",
+     "type": "knob",
+     "label": "Pickup",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.461538
+    },
+    {
+     "id": "c11",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "hz",
+     "default": 0.700548
+    },
+    {
+     "id": "c12",
+     "type": "knob",
+     "label": "Body",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "t_pu",
+     "type": "label",
+     "span": 3,
+     "text": "Pickup: low is the bridge, high the neck. Body adds the wood of an acoustic guitar."
+    }
+   ]
+  },
+  {
+   "id": "pitch",
+   "title": "PITCH",
+   "cols": 3,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c13",
+     "type": "selector",
+     "label": "Octave",
+     "bind": {
+      "param": "k13"
+     },
+     "options": [
+      "-1",
+      "0",
+      "+1"
+     ],
+     "default": 1
+    },
+    {
+     "id": "c14",
+     "type": "knob",
+     "label": "Fine",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "c15",
+     "type": "knob",
+     "label": "Vibrato",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "ct"
+    },
+    {
+     "id": "t_pit",
+     "type": "label",
+     "span": 3,
+     "text": "Octave -1 turns the guitar into a bass."
+    }
+   ]
+  },
+  {
+   "id": "player",
+   "title": "PLAYER",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c37",
+     "type": "knob",
+     "label": "Bend",
+     "bind": {
+      "param": "k37"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "ct"
+    },
+    {
+     "id": "c38",
+     "type": "knob",
+     "label": "Bend Time",
+     "bind": {
+      "param": "k38"
+     },
+     "format": "raw",
+     "default": 0.705015,
+     "unit": "s"
+    },
+    {
+     "id": "c39",
+     "type": "knob",
+     "label": "Late Vibrato",
+     "bind": {
+      "param": "k39"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "ct"
+    },
+    {
+     "id": "c40",
+     "type": "knob",
+     "label": "Vibrato Delay",
+     "bind": {
+      "param": "k40"
+     },
+     "format": "raw",
+     "default": 0.661412,
+     "unit": "s"
+    },
+    {
+     "id": "t_play",
+     "type": "label",
+     "span": 4,
+     "text": "Bend pulls hard notes up from below; velocity 1 bends fully, soft notes not at all. Late Vibrato comes in while a note is held."
+    }
+   ]
+  },
+  {
+   "id": "pedal",
+   "title": "PEDALS",
+   "cols": 2,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c32",
+     "type": "knob",
+     "label": "Comp",
+     "bind": {
+      "param": "k32"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c33",
+     "type": "knob",
+     "label": "Wah",
+     "bind": {
+      "param": "k33"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c34",
+     "type": "knob",
+     "label": "Wah Freq",
+     "bind": {
+      "param": "k34"
+     },
+     "format": "hz",
+     "default": 0.392361
+    },
+    {
+     "id": "c35",
+     "type": "knob",
+     "label": "Wah Env",
+     "bind": {
+      "param": "k35"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "oct"
+    }
+   ]
+  },
+  {
+   "id": "preamp",
+   "title": "PREAMP",
+   "cols": 3,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c17",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c18",
+     "type": "knob",
+     "label": "Tight",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "c25",
+     "type": "knob",
+     "label": "Octave Fuzz",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c19",
+     "type": "knob",
+     "label": "Bass",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    },
+    {
+     "id": "c20",
+     "type": "knob",
+     "label": "Middle",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    },
+    {
+     "id": "c21",
+     "type": "knob",
+     "label": "Treble",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    }
+   ]
+  },
+  {
+   "id": "power",
+   "title": "POWER + CAB",
+   "cols": 3,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c22",
+     "type": "knob",
+     "label": "Sag",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "c23",
+     "type": "selector",
+     "label": "Cabinet",
+     "bind": {
+      "param": "k23"
+     },
+     "options": [
+      "Off",
+      "Small",
+      "Big",
+      "Bass"
+     ],
+     "default": 2
+    },
+    {
+     "id": "c24",
+     "type": "knob",
+     "label": "Room",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "mod",
+   "title": "MODULATION",
+   "cols": 3,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c26",
+     "type": "knob",
+     "label": "Tremolo",
+     "bind": {
+      "param": "k26"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c27",
+     "type": "knob",
+     "label": "Trem Rate",
+     "bind": {
+      "param": "k27"
+     },
+     "format": "raw",
+     "default": 0.511392,
+     "unit": "Hz"
+    },
+    {
+     "id": "c28",
+     "type": "knob",
+     "label": "Chorus",
+     "bind": {
+      "param": "k28"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "output",
+   "title": "OUTPUT",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c36",
+     "type": "knob",
+     "label": "Clean Low",
+     "bind": {
+      "param": "k36"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c42",
+     "type": "selector",
+     "label": "Low Volume",
+     "bind": {
+      "param": "k42"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c29",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k29"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c30",
+     "type": "knob",
+     "label": "Volume",
+     "bind": {
+      "param": "k30"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    }
+   ]
+  }
+ ]
+}

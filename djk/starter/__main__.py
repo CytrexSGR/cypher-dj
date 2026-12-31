@@ -47,12 +47,14 @@ def stufe_graphen() -> int:
         rc = 4
     for n in graphen.installiere_phoenix(ordner):
         print(f"installed samples/{n}")
-    try:  # the acoustic key packs (VCSL, CC0) are built on this machine; offline they are skipped, the rest still works
-        for n in graphen.installiere_vcsl(ordner):
-            print(f"installed samples/{n}")
-    except WerkzeugFehlt as e:
-        print(e.hinweis, file=sys.stderr)
-        rc = 4
+    # the acoustic key packs (VCSL, CC0) and the recorded drum kit (CC0) are built on this machine; offline they are skipped, the rest still works
+    for installiere in (graphen.installiere_vcsl, graphen.installiere_drums):
+        try:
+            for n in installiere(ordner):
+                print(f"installed samples/{n}")
+        except WerkzeugFehlt as e:
+            print(e.hinweis, file=sys.stderr)
+            rc = 4
     return rc
 
 
